@@ -10246,6 +10246,57 @@ STEPS[#STEPS + 1] = function()
 	db.rollPageV1 = true
 end
 
+-- Range Vision and Craft Vision have an Allow outside CineMode tick since 2026-12-25 (B172), off for new
+-- installs as the other Visions' (ns.HEADER_TICKS). They ran whatever CineMode did, so a player from
+-- before keeps that: on where the Vision is on, or where another Vision is on Always. Where it's off and
+-- every other Vision is held to CineMode, there's nothing to keep: it follows them, and the Visions
+-- heading reads CineMode still, not Mixed. Live settings, saved profiles, reset points, backups, deleted
+-- profiles' backups and older shared codes. Once. Cost: once ever, a base per saved profile and reset point.
+-- (Tools/offline/rangecraftcine.lua hands in old ones.)
+local RANGE_CRAFT = { outsideCineRange = "handleRangeHint", outsideCineCraft = "craftVision" }
+function ns.RangeCraftCineForImport(settings, base)
+	if type(settings) ~= "table" then return end
+	base = type(base) == "table" and base or ns.DEFAULTS
+	local function Now(key)
+		local value = settings[key]
+		if value == nil then value = base[key] end
+		return value
+	end
+	local always = false
+	for _, tick in ipairs(ns.HEADER_TICKS) do
+		if tick ~= "outsideCineCameras" and not RANGE_CRAFT[tick] and Now(tick) == true then always = true break end
+	end
+	for tick, switch in pairs(RANGE_CRAFT) do
+		if settings[tick] == nil and (always or Now(switch) == true) then settings[tick] = true end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.rangeCraftCineV1 then return end
+	if not ns.newInstall then
+		local function Keep(store, name)
+			local ok, base = pcall(ns.RawProfileBase, name)
+			ns.RangeCraftCineForImport(store, ok and base or nil)
+		end
+		Keep(db, db.liveProfile or db.profile)
+		for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+			for name, copy in pairs(type(list) == "table" and list or {}) do
+				Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+			end
+		end
+		local function Backups(list)
+			for _, backup in ipairs(type(list) == "table" and list or {}) do
+				if type(backup) == "table" then ns.RangeCraftCineForImport(backup.settings) end
+			end
+		end
+		for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+		for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+			if type(entry) == "table" then Backups(entry.backups) end
+		end
+	end
+	db.rangeCraftCineV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

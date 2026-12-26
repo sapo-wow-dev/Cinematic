@@ -251,6 +251,7 @@ SetCVar = function(name, value) cvars[name] = tostring(value) end
 -- (A real screen's height: the edge looks are shares of it.)
 UIParent.GetHeight = function() return 768 end -- luacheck: ignore 122
 env.RH, env.RL = ns.RangeHint, ns.RangeLooks
+ns.db.outsideCineRange = true -- (Always, as a player from before: these run with CineMode off. rangecraftcine.lua has the other)
 ns.db.handleRangeHint, ns.db.handleFrames = true, true
 ns.RangeHintPickSpell(116) -- (Frostbolt 30: Fireball 35 counts as a step, Fire Blast 20 doesn't)
 if env.RH then env.RH.frame:Show() end

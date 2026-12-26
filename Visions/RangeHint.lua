@@ -37,8 +37,15 @@ DEFAULTS.handleRangeHint = false
 -- CreateRangeHintPanel, 2026-12-11.)
 ns.RANGE_ALERTS_TABS = "Range Vision/page"
 local ALERTS_ON = "tabOn:" .. ns.RANGE_ALERTS_TABS .. ":1"
+-- On by its page's switches, held to CineMode or not (its page, a Test, Edit Mode).
+function ns.RangeHintPageOn()
+	return ns.PageSetting("handleRangeHint") and not (ns.db and ns.db[ALERTS_ON] == false) and true or false
+end
+local Testing -- (below: a Test or Edit Mode running)
+-- Running now: its page on, and CineMode on or its tick Always (ns.OUTSIDE_CINE), or a Test or Edit Mode up.
 function ns.RangeHintOn()
-	return ns.Setting("handleRangeHint") and not (ns.db and ns.db[ALERTS_ON] == false) and true or false
+	if ns.Setting("handleRangeHint") then return not (ns.db and ns.db[ALERTS_ON] == false) end
+	return Testing ~= nil and ns.RangeHintPageOn() and Testing() or false
 end
 
 -- Where: its own Show in row (as Damage Vision's: a Vision's, not a HUD row),
@@ -221,7 +228,6 @@ end
 local hereAt, hereNow = {}, {}
 local MASTER_PLACE = "All" -- (its row range:all: PLACE_ROW.All)
 PLACE_ROW.All = MASTER_ROW
-local Testing -- (below: a Test or Edit Mode running)
 -- Whether a place's Show in row says here now (nil: Under you's).
 function ns.RangeVisionHere(place)
 	if Testing and Testing() then return true end
@@ -2320,6 +2326,10 @@ function Wake()
 	if ns.RangeMarksRefresh then ns.RangeMarksRefresh() end
 end
 ns.RangeHintRefresh = Wake
+-- (CineMode came on or went off, ns.RefreshOutsideCine: only when that turns it on or off, so nothing up plays again.)
+function ns.RangeHintOutside()
+	if asleep == ns.RangeHintOn() then Wake() end
+end
 -- (A look that shows steps turned on or off: the checks and steps again.)
 function ns.RangeHintRecheck()
 	if asleep or not eventMode or Settling() then return end
@@ -2451,7 +2461,7 @@ do
 	-- Edit Mode from addon code can taint it, rule
 	-- forever.editmode.updatelayoutinfo-taints.)
 	local function EditEnter()
-		if not ns.RangeHintOn() then return end
+		if not ns.RangeHintPageOn() then return end
 		editing = true
 		Wake()
 		Mover()
@@ -2525,11 +2535,15 @@ ns.RangeHint = {
 	parts = parts, Redraw = Redraw,
 	-- (The Style page's Test: seconds, or 0 to stop; Demoing: running now.)
 	Demo = function(seconds)
-		if not ns.RangeHintOn() then -- (off: no Test either, and its loop not started to stop one)
+		if not ns.RangeHintPageOn() then -- (off: no Test either, and its loop not started to stop one)
 			demoUntil = 0
 			return
 		end
 		demoUntil = (seconds or 0) > 0 and GetTime() + seconds or 0
+		if asleep then -- (held to CineMode, and that's off: woken for the Test, back to sleep after it)
+			if demoUntil > 0 then Wake() end
+			return
+		end
 		checkIn = 0
 		ns.SetOnUpdate(frame, OnUpdate)
 		polling = true

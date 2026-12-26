@@ -326,8 +326,8 @@ do
 	local got = 0
 	for _, tick in ipairs(effects or {}) do if want[tick] then got = got + 1 end end
 	Check(effects ~= nil and #effects == 5 and got == 5, "Atmosphere's header dropdown holds all five outside-CineMode ticks")
-	local visions = ns.OverviewTicksOf("Visions General") -- (2026-12-18, the user: the header holds all ten ticks, its rows plain pills)
-	Check(visions ~= nil and #visions == 10, "Visions' header dropdown holds all ten outside-CineMode ticks")
+	local visions = ns.OverviewTicksOf("Visions General") -- (2026-12-18, the user: the header holds all its ticks, its rows plain pills; Range and Craft Vision's too, 2026-12-25)
+	Check(visions ~= nil and #visions == 12, "Visions' header dropdown holds all twelve outside-CineMode ticks")
 	Check(withDrop >= 3,("%d rows and headings have the dropdown (the pages with Allow outside CineMode)"):format(withDrop))
 	Check(plain >= 1, ("%d rows keep the pill"):format(plain))
 	Check(picked == withDrop, "every dropdown was picked through")

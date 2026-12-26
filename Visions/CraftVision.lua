@@ -1528,6 +1528,7 @@ function events.Sync()
 		if want then pcall(events.RegisterUnitEvent, events, e, "player") else pcall(events.UnregisterEvent, events, e) end
 	end
 end
+ns.CraftVisionSync = events.Sync -- (CineMode came on or went off: ns.RefreshOutsideCine)
 events:SetScript("OnEvent", ns.Profiled("Craft Vision events", OnEvent))
 -- What a Disenchant gave, two ways (the probes: q1c04 the window opened, q81b4 it never did, autoloot took it):
 -- the loot window's slots, read as it is ready or opens (only readable then); else the chat line "You receive loot: [item]x3."
@@ -1647,7 +1648,7 @@ function ns.CreateCraftVisionPanel(kit)
 		label:SetTextColor(0.62, 0.6, 0.52)
 		return label
 	end
-	local function PageOn() return ns.Setting("craftVision") and true or false end
+	local function PageOn() return ns.PageSetting("craftVision") and true or false end -- (open out of CineMode too)
 	local function Fit() if ns.GRID_KIT and ns.GRID_KIT.FitContentHeight then ns.GRID_KIT.FitContentHeight(content) end end
 	local function FilterOf(look, make) -- (db.craftVisionFilter[look]: made when asked to)
 		local db = ns.GetDB()

@@ -618,3 +618,6 @@ DROPPED tabOn:Roll Vision:1 | the Party tab's switch, gone with the tab (rollPag
 DROPPED tabOn:Roll Vision:2 | the Raid tab's switch, gone with the tab (rollPageV1). The user, 2026-12-25: "Yes, add and keep"
 CHANGED tabOn:Roll Vision:1: false -> true | the Party tab's switch, read by nothing now: its off is in the group's qualities (rollPageV1). The user, 2026-12-25: "Yes, add and keep"
 CHANGED tabOn:Roll Vision:2: false -> true | the Raid tab's switch, read by nothing now: its off is in the group's qualities (rollPageV1). The user, 2026-12-25: "Yes, add and keep"
+UPDATE rangeCraftCineV1 | changes nothing they see: Range Vision and Craft Vision can be held to CineMode as the other Visions (B172); they ran whatever CineMode did, so on is written where the Vision is on or another Vision is on Always; off with every other Vision held, they follow it. The user, 2026-12-25: "Range and Craft Vision join the dropdown, with a migration"
+NEW ON outsideCineRange | changes nothing: rangeCraftCineV1 above, Range Vision keeps running with CineMode off as it did
+NEW ON outsideCineCraft | changes nothing: rangeCraftCineV1 above, Craft Vision keeps running with CineMode off as it did

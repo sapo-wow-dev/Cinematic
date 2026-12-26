@@ -179,7 +179,7 @@ ns.TestKit.Define({
 			RH.EditEnter()
 			r:Verdict(not (RH.Mover() and RH.Mover():IsShown()), "page off: no Edit Mode box")
 			RH.EditExit()
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RH.EditEnter()
 			r:Sleep(1)
 			local mover = RH.Mover()
@@ -319,7 +319,7 @@ ns.TestKit.Define({
 		-- chevron that never showed in play). Hands off, no target.
 		{ key = "editicon", title = "Edit Mode's sample: the spell's icon", handsOff = true, run = function(r)
 			local RH = ns.RangeHint
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("shoulderCamFollowRangeHint", false)
 			r:Set("rangeLookYou", "trail:chevrons")
 			r:Set(("tabOn:%s:%d"):format(ns.RANGE_STYLE_TABS, 1), true)
@@ -369,7 +369,7 @@ ns.TestKit.Define({
 			probe:SetTexture(nil)
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			-- (At its first spot: run q84e2's shots had it at a spot saved from
 			-- an older default, 0.3, behind the personal bars.)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
@@ -479,7 +479,7 @@ ns.TestKit.Define({
 			r:Verdict(#bad == 0, ("every reticle art file loads (%d, %d not: %s)"):format(count, #bad, table.concat(bad, ", ")))
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
 			r:Set("rangeLookYou", "reticle")
@@ -587,7 +587,7 @@ ns.TestKit.Define({
 			if not (RH and RL and RL.frames) then return r:Fail("Visions/RangeLooks.lua not loaded") end
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
 			r:Set("rangeLookYou", "reticle")
@@ -672,7 +672,7 @@ ns.TestKit.Define({
 			end
 			local before = {}
 			for _, name in ipairs(NAMES) do before[name] = GetCVar(name) end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r)
 			r:Set("rangeLookYou", "none") -- (the ring alone under you in the shots)
 			r:Set("rangeHintStyle", false) -- (its style as it starts: Circle only)
@@ -770,7 +770,7 @@ ns.TestKit.Define({
 				end
 			end
 			r:Set("showInHighlight", true)
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r)
 			r:Set("rangeLookYou", "none")
 			r:Set("rangeHintStyle", false)
@@ -839,7 +839,7 @@ ns.TestKit.Define({
 			end
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
 			RowsAsNew(r)
@@ -1035,7 +1035,7 @@ ns.TestKit.Define({
 			end
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r)
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -1294,7 +1294,7 @@ ns.TestKit.Define({
 				local home = (tonumber(ns.db.rangeHintX) or ns.DEFAULTS.rangeHintX) * UIParent:GetWidth()
 				r:Verdict(x and math.abs(x * scale - home) < 2, "off: Shoulder Cam doesn't slide it")
 			end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Verdict(ns.RangeHintOn(), "its one switch on: on")
 			RH.Demo(2)
 			r:Sleep(1)
@@ -1308,7 +1308,7 @@ ns.TestKit.Define({
 			local RH = ns.RangeHint
 			r:Set("styleGeneral", true)
 			r:Set("rangeHintStyle", true)
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeLookYou", "spell")
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
@@ -1378,7 +1378,7 @@ ns.TestKit.Define({
 				return r:Skip(("Shoulder Cam not over your shoulder now (on %s, frames %s, shift %.0f)"):format(
 					tostring(ns.db.shoulderCam), tostring(ns.db.shoulderCamFrames), shift))
 			end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeLookYou", "spell") -- (the mark shows only as the Spell icon since 2026-12-05)
 			r:Set("shoulderCamFollowRangeHint", true)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
@@ -1408,7 +1408,7 @@ ns.TestKit.Define({
 		{ key = "shoulderheight", title = "Follow HUD heights reach ±300, and +250 lifts the mark",
 			proven = "q3202 2026-11-25 (span 600 read as 0..600; lifted 250)", run = function(r)
 			local RH = ns.RangeHint
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			local ok = pcall(ns.OpenOptions, "Shoulder Cam")
 			r:Sleep(1)
 			r:Verdict(ok, "Shoulder Cam page opened")
@@ -1468,7 +1468,7 @@ ns.TestKit.Define({
 			r:Log(("your saved spot: %s, %s; UIParent %.0f x %.0f, its scale %.3f; Layouts' 330 (under your feet) = %.3f up")
 				:format(tostring(ns.db.rangeHintX), tostring(ns.db.rangeHintY), UIParent:GetWidth(), UIParent:GetHeight(),
 				UIParent:GetEffectiveScale(), 330 / UIParent:GetHeight()))
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
 			-- (The ripple a choice of Under you's list since 2026-12-05, no longer a
@@ -1573,7 +1573,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "fight", title = "pull a mob (your one action)", proven = "qeb71 2026-11-25 7/7 (Forever: 30/30 plain in a fight)",
 			run = function(r)
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:WaitFor("Target a mob and start a fight with it", {
 				check = function() return UnitExists("target") and InCombatLockdown() end,
 			})
@@ -1639,7 +1639,7 @@ ns.TestKit.Define({
 		{ key = "friend", title = "a friendly NPC: no mark, no look, no plate look, even 3 steps out with a heal picked",
 			run = function(r)
 			local RH, RL = ns.RangeHint, ns.RangeLooks
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 			r:WaitFor("Target the friendly NPC next to you (a guard), not yourself", {
 				check = function()
@@ -1774,7 +1774,7 @@ ns.TestKit.Define({
 			run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and RL.frames and RL.ClickTest) then return r:Fail("Visions/RangeLooks.lua not loaded") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeLookClickArrive", false) -- (its first drawing, whole all the way: the new one breaks up when too far)
 			r:Set("rangeLookClickRingArrive", false) -- (its first drawing: one ring, whose pieces are read)
 			RowsAsNew(r)
@@ -1887,7 +1887,7 @@ ns.TestKit.Define({
 				for _, t in ipairs(ns.RANGE_LOOK_TICKS) do r:Set(t.key, false) end
 			end
 			local function Home() r:Set("rangeLookYou", ns.DEFAULTS.rangeLookYou) end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			AllOff()
 			Home()
 			-- (Each row on Auto too: the rows step leaves the plate on Melee, and a
@@ -2225,7 +2225,7 @@ ns.TestKit.Define({
 			proven = "qa509 2026-12-02: press 0.064 s before the change, drawn, 7 sprites, gone; facing readable", run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState) then return r:Skip("no click line (Visions left out)") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			-- (The line a list since 2026-12-05, the Streak gone: Tracer. Still
 			-- proven by qa509 for the press before the change; a full run checks
 			-- the beam's pieces.)
@@ -2273,7 +2273,7 @@ ns.TestKit.Define({
 		{ key = "clickagain", title = "Click line: clicking the enemy you already have draws it again", run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click line (Visions left out)") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeLookClick", "tracer") -- (a list since 2026-12-05, the Streak gone)
 			RowsAsNew(r)
 			r:Set("styleGeneral", true)
@@ -2327,7 +2327,7 @@ ns.TestKit.Define({
 		{ key = "clickclear", title = "Click ring: clicked out of range, then the target cleared, keeps its color", run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click ring (Visions left out)") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeLookClickRing", true)
 			r:Set("rangeLookClick", "tracer") -- (a list since 2026-12-05)
 			r:Set("rangeLookYou", "trail:chevrons") -- (WaitOut reads Under you's answer)
@@ -2378,7 +2378,7 @@ ns.TestKit.Define({
 			if not (RL and RL.ClickTest and RL.frames.clickBeams) then
 				return r:Skip("no beam shapes (Visions left out, or no Lines on this client)")
 			end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeLookClick", "tracer") -- (the Line list since 2026-12-05; each shape set below)
 			r:Set("rangeLookClickRing", false)
 			r:Set("rangeLookYou", "trail:chevrons") -- (WaitOut reads Under you's answer)
@@ -2509,7 +2509,7 @@ ns.TestKit.Define({
 			run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState and ns.RangeClickAnswer) then return r:Skip("no click looks (Visions left out)") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeLookClickRingArrive", false) -- (its first drawing: one ring, whose pieces are read)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
@@ -2592,7 +2592,7 @@ ns.TestKit.Define({
 			run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState and ns.RangeClickAnswer) then return r:Skip("no click looks (Visions left out)") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClick", "tracer")
@@ -2647,7 +2647,7 @@ ns.TestKit.Define({
 				return r:Skip("Too far not loaded (Visions left out)")
 			end
 			local _, class = UnitClass("player")
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -2809,7 +2809,7 @@ ns.TestKit.Define({
 				return r:Skip("Show for at least not loaded (Visions left out)")
 			end
 			local KEEP = 1.5
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto", KEEP)
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -2849,7 +2849,7 @@ ns.TestKit.Define({
 				ns.RangeHintRefresh()
 				r:Sleep(1)
 				watcher:Show()
-				r:Set("handleRangeHint", true)
+				r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 				ns.RangeHintRefresh()
 			end
 			r:Log("an enemy targeted before the wait: " .. tostring(has and true or false))
@@ -2878,7 +2878,7 @@ ns.TestKit.Define({
 			needs = "an enemy you can target, any distance", run = function(r)
 			local RH = ns.RangeHint
 			if not (RH and ns.RANGE_KEEP_KEY and GetCameraZoom) then return r:Skip("Range Vision not loaded") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto", 1.5)
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -2964,7 +2964,7 @@ ns.TestKit.Define({
 			if not (RH and RL and RL.Frame and portrait and ns.OpenOptions) then
 				return r:Skip("Range Vision or the game's target frame not here")
 			end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -3129,7 +3129,7 @@ ns.TestKit.Define({
 				ns.RangeHintRefresh()
 				ns.RangeLooksRefresh()
 			end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -3192,7 +3192,7 @@ ns.TestKit.Define({
 				ns.RangeLooksRefresh()
 			end
 			local function Anim(value) r:Set("rangeLookFrameRingAnim", value) end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -3463,7 +3463,7 @@ ns.TestKit.Define({
 			if not (RH and RH.FakeSteps and RL and RL.Click and RL.frames.clickBeams) then
 				return r:Skip("no click line (Visions left out, or no Lines on this client)")
 			end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeLookClickArrive", false) -- (its first drawing, whole all the way: the new one breaks up when too far)
 			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
 			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
@@ -3546,7 +3546,7 @@ ns.TestKit.Define({
 		{ key = "clickdead", title = "Click line: clicking a dead mob draws no line", run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and RL.ClickState and ns.RangeTargetWhyNot) then return r:Skip("no click line (Visions left out)") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeLookClick", "tracer") -- (a list since 2026-12-05)
 			RowsAsNew(r)
 			-- (And a nameplate look, 2026-12-03: the master gate keeps it off a corpse too.)
@@ -3592,7 +3592,7 @@ ns.TestKit.Define({
 					tostring(info and info.maxRange))
 			end
 			r:Log("melee attacks on your bars, first asked: " .. table.concat(names, ", "))
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set(ns.RangeHintSpellKey(), "melee")
 			if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 			r:Verdict(RH.Chosen() == melee[1], "Melee range picked: it asks " .. names[1])
@@ -3652,7 +3652,7 @@ ns.TestKit.Define({
 			if GetCVar("Sound_EnableAllSound") ~= "1" or GetCVar("Sound_EnableSFX") == "0" then
 				return r:Skip("the game's sound or its effects are off: nothing would play")
 			end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -3769,7 +3769,7 @@ ns.TestKit.Define({
 			r:Log(("the first row: %s (%s yd), the copies: %s (%s yd)"):format(tostring(C_Spell.GetSpellName(hit)),
 				tostring(yards[hit]), tostring(C_Spell.GetSpellName(far)), tostring(yards[far])))
 			for _, slot in ipairs(ns.RANGE_ALL_PLACES) do ns.RangeRowPin(slot, nil) end -- (no row kept from another step)
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r)
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -3888,7 +3888,7 @@ ns.TestKit.Define({
 			end
 			r:Log(("under you: %s (%s yd), the plate: %s (%s yd)"):format(tostring(C_Spell.GetSpellName(hit)),
 				tostring(yards[hit]), tostring(C_Spell.GetSpellName(far)), tostring(yards[far])))
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r)
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -4209,7 +4209,7 @@ ns.TestKit.Define({
 			local function Ours(c)
 				-- (Range Vision on and Brackets picked for the run; the kit puts both back.)
 				local was = ns.db.handleRangeHint
-				r:Set("handleRangeHint", true)
+				r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 				r:Set("rangeLookPlate", "brackets")
 				if live then live:SetAlpha(1) end
 				RL.Test(true)
@@ -4410,7 +4410,7 @@ ns.TestKit.Define({
 			local you = RL and RL.frames and RL.frames.you
 			if not you then return r:Fail("Visions/RangeLooks.lua's Under you frame isn't there") end
 			local guid = UnitGUID("target")
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			local parent = you:GetParent()
 			local okA, alpha = pcall(parent.GetEffectiveAlpha, parent)
 			r:Log(("Under you's frame on %s: shown %s, alpha %s"):format(tostring(parent:GetName()),
@@ -4621,7 +4621,7 @@ ns.TestKit.Define({
 			handsOff = true, seconds = 70, run = function(r)
 			local RL = ns.RangeLooks
 			if not (RL and RL.frames and ns.RangeLookGameArt) then return r:Skip("Range Vision not loaded (Visions left out)") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			local F = RL.frames
 			local missing = {}
 			for _, name in ipairs({ "tutorial", "cursor", "cursorwhite", "waypoint", "pageup", "target",
@@ -4774,7 +4774,7 @@ ns.TestKit.Define({
 			r:WaitFor("Target a living enemy MOB (not a player) nobody is fighting (don't attack), with its nameplate on screen. About a minute of shots follows, nothing more to do.",
 				{ handsOff = Ready() and true or nil, check = Ready })
 			local guid = UnitGUID("target")
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			-- Each art's atlas found on this client.
 			local missing = {}
 			for _, name in ipairs({ "bold", "ornate", "arrows", "pointers", "ring", "diamond", "arrow", "circle" }) do
@@ -4922,7 +4922,7 @@ ns.TestKit.Define({
 			end })
 			if InCombatLockdown() then return r:Skip("in a fight: plate settings can't change") end
 			local guid = UnitGUID("target")
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r)
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookPlate", "beacon")
@@ -5010,7 +5010,7 @@ ns.TestKit.Define({
 			handsOff = true, seconds = 15, needs = "stand still on open ground, off your mount", run = function(r)
 			local RL = ns.RangeLooks
 			if not (ns.ApplyShoulderCam and ns.ShoulderYouFromSpot and RL and RL.Landing) then return r:Skip("Shoulder Cam isn't loaded") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			r:Set("rangeLookClick", "tracer")
 			r:Set("shoulderCam", true)
 			r:Set("shoulderCamFrames", false)
@@ -5314,7 +5314,7 @@ ns.TestKit.Define({
 			for i, id in ipairs(free) do if i == 1 or i == 2 then C_Spell.EnableSpellRangeCheck(id, false) end end
 			ear:UnregisterAllEvents()
 			r:Verdict(#free >= 3 and told[free[1]] ~= nil and not told[free[3]], ("the probe could tell: %d spells, the one left on told, the one turned off not"):format(#free))
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			ns.RangeHintRefresh()
 		end },
 		-- The release audit's fixes on the real game (2026-12-12; offline:
@@ -5331,7 +5331,7 @@ ns.TestKit.Define({
 				ns.RangeHintRefresh()
 				ns.RangeLooksRefresh()
 			end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookClickRing", false)
@@ -5469,7 +5469,7 @@ ns.TestKit.Define({
 			r:Sleep(0.3)
 			r:Verdict(drew == true and lit > 0 and Lit() == 0, ("Range Vision off mid flight: %d parts lit, then %d"):format(lit, Lit()))
 			r:Shot("just after: nothing of the line left")
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RH.Fake(nil)
 			Refresh()
 		end },
@@ -5478,7 +5478,7 @@ ns.TestKit.Define({
 		{ key = "onepage", title = "Range Vision's one page: every place, its picture and its lines", handsOff = true, seconds = 60,
 			run = function(r)
 			if not (ns.RangeLooks and ns.OpenRangeLookStyle) then return r:Skip("Range Vision not loaded") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			for key, value in pairs({ rangeLookYou = "spell", rangeLookPlate = "brackets", rangeLookEdge = "vignette", rangeLookCamera = "lean",
@@ -5539,7 +5539,7 @@ ns.TestKit.Define({
 			needs = "an enemy you can target with its nameplate showing, out of a fight", run = function(r)
 			local RH, RL = ns.RangeHint, ns.RangeLooks
 			if not (RH and RL and ns.rangeMarkBoxes) then return r:Skip("Range Vision not loaded") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			for _, place in ipairs({ "You", "Plate", "Frame" }) do r:Set("rangePlaceWhen" .. place, "always") end
@@ -5632,7 +5632,7 @@ ns.TestKit.Define({
 			needs = "an enemy you can target with its nameplate showing, out of a fight", run = function(r)
 			local RH = ns.RangeHint
 			if not (RH and ns.rangeMarkBoxes and ns.RangeSpot) then return r:Skip("Range Vision not loaded") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			for _, place in ipairs({ "Plate", "Frame" }) do
@@ -5739,7 +5739,7 @@ ns.TestKit.Define({
 		{ key = "nameinbar", title = "the icon's height over the target's nameplate", seconds = 8,
 			needs = "an enemy you can target with its nameplate showing, out of a fight", run = function(r)
 			if not (ns.RangePlateBar and ns.rangeMarkBoxes) then return r:Skip("Range Vision not loaded") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookPlate", "spell")
@@ -5769,7 +5769,7 @@ ns.TestKit.Define({
 			needs = "an enemy over 45 yards away you can walk up to and fight", run = function(r)
 			local RH, Y = ns.RangeHint, ns.RangeYards
 			if not (RH and Y and Y.Can()) then return r:Skip("no item range answers on this client") end
-			r:Set("handleRangeHint", true)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 			RowsAsNew(r, "auto")
 			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
 			r:Set("rangeLookYou", "yards")

@@ -2486,7 +2486,7 @@ ns.TestKit.Define({
 			run = function(r)
 				local RH, RL = ns.RangeHint, ns.RangeLooks
 				if not (RH and RL and ns.RangeLookPreview) then return r:Skip("Range Vision not loaded (Visions left out)") end
-				r:Set("handleRangeHint", true)
+				r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
 				ns.RangeHintRefresh()
 				local s = RH.State()
 				r:Log(("Range Vision on: the game's range event %s, target %s, why %s, range checks on %d"):format(

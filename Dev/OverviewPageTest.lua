@@ -118,6 +118,49 @@ ns.TestKit.Define({
 			r:Verdict(cine ~= nil and cine.switch.painted == (ns.IsCineModeOn() and true or false),
 				("the CineMode card's switch painted for CineMode %s"):format(ns.IsCineModeOn() and "on" or "off"))
 		end },
+		-- The Visions heading (B171, B172, 2026-12-25): Range Vision on Always, the rest held: Mixed, its tooltip
+		-- naming them; CineMode picked: all twelve held, Range and Craft Vision stop as CineMode goes off and come
+		-- back with it, their pages still usable. Offline twin: Tools/offline/rangecraftcine.lua.
+		{ key = "visionscine", title = "Visions heading: Mixed, CineMode; Range and Craft Vision follow", seconds = 25, run = function(r)
+			pcall(ns.OpenCineModeOverview) -- (first: ns.OutsideTicksOf is made with the page, q58f0)
+			r:Sleep(1)
+			local keys = { "visionsAll", "handleRangeHint", "craftVision", "rollWindow" }
+			for _, tick in ipairs(ns.OutsideTicksOf and ns.OutsideTicksOf("Visions General") or {}) do keys[#keys + 1] = tick end
+			if #keys ~= 16 then return r:Fail(("%d ticks in the heading, 12 wanted"):format(#keys - 4)) end
+			for i, key in ipairs(keys) do r:Set(key, i <= 4 or key == "outsideCineRange") end
+			if not ns.TestSteps.Cine(r, false) then return end
+			pcall(ns.OpenCineModeOverview)
+			r:Sleep(1)
+			local canvas = OverviewBody()
+			local head
+			for _, tile in ipairs(canvas and canvas.overviewTiles or {}) do
+				if tile.def.general == "Visions General" then head = tile.generalRow end
+			end
+			if not (head and head.drop) then return r:Fail("no Visions dropdown") end
+			local L = ns.L
+			canvas.overviewPaint()
+			r:Verdict(head.drop.label:GetText() == L["Mixed"], ("Range Vision on Always, the rest held: reads %s"):format(tostring(head.drop.label:GetText())))
+			head.drop:GetScript("OnEnter")(head.drop)
+			r:Shot("the Visions heading on Mixed, its tooltip up", { behind = SettingsPanel })
+			head.drop:GetScript("OnLeave")(head.drop)
+			ns.OutsideApply(head.state, head.ticks, 2)
+			canvas.overviewPaint()
+			r:Sleep(0.5)
+			r:Verdict(head.drop.label:GetText() == L["CineMode"], ("CineMode picked: reads %s"):format(tostring(head.drop.label:GetText())))
+			r:Verdict(not ns.RangeHintOn() and not ns.Setting("craftVision") and not ns.Setting("rollWindow"),
+				"CineMode off: Range, Craft and Roll Vision are held")
+			for _, page in ipairs({ "Range Vision", "Craft Vision" }) do
+				ns.OpenOptions(page)
+				r:Sleep(1)
+				r:Shot(page .. "'s page with CineMode off: not greyed", { behind = SettingsPanel })
+			end
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not ns.TestSteps.Cine(r, true) then return end
+			r:Verdict(ns.RangeHintOn() and ns.Setting("craftVision") and ns.Setting("rollWindow") and true or false,
+				"CineMode on: all three are back")
+			if not ns.TestSteps.Cine(r, false) then return end
+			r:Verdict(not ns.RangeHintOn() and not ns.RangeHint.State().watching, "CineMode off again: Range Vision sleeps")
+		end },
 		{ key = "open", title = "Open » and a row's name", run = function(r)
 			pcall(ns.OpenCineModeOverview)
 			r:Sleep(1)

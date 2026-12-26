@@ -127,7 +127,8 @@ RH.EditEnter()
 Check(not (RH.Mover() and RH.Mover():IsShown()), "off: no Edit Mode box")
 RH.EditExit()
 
--- On.
+-- On. (Always, as a player from before: CineMode is off here.)
+ns.db.outsideCineRange = true
 ns.db.handleRangeHint = true
 -- (These check the looks apart from Show for at least, 2026-12-12, which keeps
 -- one up 1.5 s: at 0, gone as you cross, as before it. Its own: rangekeep.lua.)

@@ -8009,10 +8009,11 @@ function PageMakers.CreateRevealPanel()
 		Nameplates = { "outsideCinePlates" },
 		Effects = { "outsideCineVignette", "outsideCineWeather", "outsideCineTint", "outsideCineLetterbox",
 			"outsideCineMusic" }, -- (2026-12-18: the Atmosphere header's one Always, all of the hub's)
-		-- (Visions, 2026-12-18, the user: the header's one Always, as Atmosphere's: all ten Vision ticks.)
+		-- (Visions, 2026-12-18, the user: the header's one Always, as Atmosphere's: all twelve Vision ticks.
+		-- mixed: some on, some off reads Mixed, not CineMode, B171, 2026-12-25.)
 		["Visions General"] = { "outsideCineHeal", "outsideCineDamage", "outsideCineVitals", "outsideCineQuest",
 			"outsideCineRoll", "outsideCineTeleport", "outsideCineDuel", "outsideCineEmote", "outsideCineCards",
-			"outsideCineDeath" },
+			"outsideCineDeath", "outsideCineRange", "outsideCineCraft", mixed = true },
 		Tint = { "outsideCineTint" }, Letterbox = { "outsideCineLetterbox" },
 		Audio = { "outsideCineMusic" },
 		Cameras = { "outsideCineCameras" },
@@ -8022,6 +8023,7 @@ function PageMakers.CreateRevealPanel()
 		["Roll Vision"] = { "outsideCineRoll" }, ["Teleport Vision"] = { "outsideCineTeleport" },
 		["Duel Vision"] = { "outsideCineDuel" }, ["Emote Vision"] = { "outsideCineEmote" },
 		["Card Vision"] = { "outsideCineCards" },
+		["Range Vision"] = { "outsideCineRange" }, ["Craft Vision"] = { "outsideCineCraft" },
 		["Death Vision"] = { "outsideCineDeath" }, -- (Audit 2026-11-25: the user, as every other Vision)
 	}
 	-- (Held to CineMode while Cameras is: their Always does nothing then.)
@@ -8037,15 +8039,17 @@ function PageMakers.CreateRevealPanel()
 	end
 	local CHOICES_CINE = { L["Off"], L["CineMode"], L["Always"] }
 	local CHOICES_PLAIN = { L["Off"], L["On"] } -- (a page with no ticks)
-	-- (Which is picked: 1 Off, 2 On or CineMode, 3 Always.)
+	-- (Which is picked: 1 Off, 2 On or CineMode, 3 Always, 4 Mixed (a list marked so): no choice is it.)
 	local function Picked(entry, ticks)
 		if not entry.on then return 1 end
 		if not ticks or ticks.cineOnly then return 2 end
 		local db = ns.GetDB()
+		local on = 0
 		for _, tick in ipairs(ticks) do
-			if not TickOn(db, tick) then return 2 end
+			if TickOn(db, tick) then on = on + 1 end
 		end
-		return 3
+		if on == #ticks then return 3 end
+		return ticks.mixed and on > 0 and 4 or 2
 	end
 	-- A choice the row can't take now (its page off or on with another's
 	-- switch; Always on a camera while Cameras is CineMode only), and why.
@@ -8088,6 +8092,19 @@ function PageMakers.CreateRevealPanel()
 	-- be taken now, and the pick itself. A held Cameras tick (CAMERA_HELD) is
 	-- read here as the cards read it.
 	function ns.OutsideTicksOf(name) return TicksOf(name) end
+	-- (Mixed: the pages held to CineMode and those on Always, their names in a line each. On a hover only.)
+	function ns.OutsideMixedNames(ticks)
+		local db, cine, always = ns.GetDB(), {}, {}
+		for _, tick in ipairs(ticks) do
+			for name, own in pairs(OUTSIDE) do
+				if #own == 1 and own[1] == tick then
+					local list = TickOn(db, tick) and always or cine
+					list[#list + 1] = L[name]
+				end
+			end
+		end
+		return table.concat(cine, ", "), table.concat(always, ", ")
+	end
 	function ns.OutsidePicked(state, ticks) return Picked(state, ticks) end
 	function ns.OutsideInertLine(state, ticks, i)
 		local held = ticks and CAMERA_HELD[state.name] and ns.GetDB().outsideCineCameras == false or false

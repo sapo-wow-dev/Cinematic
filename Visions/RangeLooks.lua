@@ -188,8 +188,10 @@ end
 -- A look's on: Range Vision on, its choice picked (or its tick on). (Its
 -- tab's switch: gone with the folder tabs, 2026-12-11, the place rows; a tab
 -- left off had its looks set to none, Migrations.lua.)
-local function On(key)
-	if not (ns.RangeHintOn and ns.RangeHintOn()) then return false end
+-- (page: as its page shows it, held to CineMode or not.)
+local function On(key, page)
+	local Gate = page and ns.RangeHintPageOn or ns.RangeHintOn
+	if not (Gate and Gate()) then return false end
 	local db = ns.db
 	if not db then return false end
 	local tab = TAB_OF[key]
@@ -378,17 +380,18 @@ for _, t in ipairs(TICKS) do
 	table.insert(PLACE_LOOKS[place], t.key)
 end
 -- A place in use: any of its looks on (Range Hint asks its spell only then).
-function ns.RangePlaceOn(place)
+function ns.RangePlaceOn(place, page)
 	if ns.RangeSlotAdded and not ns.RangeSlotAdded(place) then return false end
 	local looks = PLACE_LOOKS[COPY.base[place] or place]
 	if not looks then return false end
 	-- (An icon or a distance: on by itself, whichever other rows have one.)
 	local key = COPY.key[place]
 	if key and ns.RANGE_MARK_LOOKS[Choice(key)] then
-		return ns.RangeHintOn ~= nil and ns.RangeHintOn() and not ns.RangePlaceOff(place)
+		local Gate = page and ns.RangeHintPageOn or ns.RangeHintOn
+		return Gate ~= nil and Gate() and not ns.RangePlaceOff(place)
 	end
 	for i = 1, #looks do
-		if On(looks[i]) and COPY.Holder(looks[i]) == place then return true end
+		if On(looks[i], page) and COPY.Holder(looks[i]) == place then return true end
 	end
 	return false
 end
@@ -4620,7 +4623,7 @@ ns.RangeLooks = {
 	-- for a shot of that moment: a shot takes a second or two, q29e4.)
 	Test = function(on, hold)
 		if on == nil then on = not demoAt end
-		if on and not ns.RangeHintOn() then return end -- (off: nothing would show)
+		if on and not ns.RangeHintPageOn() then return end -- (off: nothing would show)
 		demoHold = on and hold or nil
 		if on then
 			demoAt, live.wasIn, DEMO_CLICKS.past = GetTime(), false, 0

@@ -170,6 +170,7 @@ local DROP_LOOK = { -- (edge, fill, text) by pick: Off and CineMode are the pill
 	{ { 0.35, 0.35, 0.37 }, { 0.07, 0.07, 0.08 }, { 0.62, 0.62, 0.64 } },
 	{ { 0.42, 0.78, 0.48 }, { 0.23, 0.56, 0.29 }, { 0.92, 0.97, 0.92 } },
 	{ { 0.5, 0.74, 0.95 }, { 0.2, 0.42, 0.68 }, { 0.93, 0.96, 1 } },
+	{ { 0.8, 0.66, 0.36 }, { 0.44, 0.35, 0.16 }, { 1, 0.95, 0.82 } }, -- (Mixed: some CineMode, some Always)
 }
 local SHAPES
 local function PillArt(name)
@@ -220,7 +221,7 @@ local function MakeDrop(parent, onClick)
 	drop.caret:SetSize(11, 11)
 	drop.caret:SetPoint("RIGHT", drop, "RIGHT", -8, -1)
 	drop:SetScript("OnClick", onClick)
-	-- Painted: the pick (1 Off, 2 CineMode, 3 Always) and the words on it.
+	-- Painted: the pick (1 Off, 2 CineMode, 3 Always, 4 Mixed) and the words on it.
 	function drop.Paint(pick, text, dim)
 		local look = DROP_LOOK[pick] or DROP_LOOK[2]
 		drop.pick = pick
@@ -422,7 +423,7 @@ function ns.MakeOverviewInto(parent, kit)
 			menu:SetScript("OnHide", function() GameTooltip:Hide() end)
 			content:HookScript("OnHide", CloseMenu)
 		end
-		local WORDS = { L["Off"], L["CineMode"], L["Always"] }
+		local WORDS = { L["Off"], L["CineMode"], L["Always"], L["Mixed"] }
 		local function OpenMenu(row)
 			if menu and menu:IsShown() and menu.row == row then CloseMenu() return end
 			if not menu then MakeMenu() end
@@ -724,7 +725,7 @@ function ns.MakeOverviewInto(parent, kit)
 		local PLAIN_PILL = { Nameplates = true, Tint = true, Letterbox = true, Audio = true,
 			["Heal Vision"] = true, ["Damage Vision"] = true, ["Vitals Vision"] = true, ["Quest Vision"] = true,
 			["Roll Vision"] = true, ["Teleport Vision"] = true, ["Duel Vision"] = true, ["Emote Vision"] = true,
-			["Card Vision"] = true, ["Death Vision"] = true,
+			["Card Vision"] = true, ["Death Vision"] = true, ["Range Vision"] = true, ["Craft Vision"] = true,
 			-- (Camera, 2026-12-18, the user: only the heading has Off / CineMode / Always, the rows plain pills;
 			-- Shoulder and Skyriding Cam keep their own outside-CineMode tick on their pages.)
 			["Shoulder Cam"] = true, ["Skyriding Cam"] = true }
@@ -749,6 +750,17 @@ function ns.MakeOverviewInto(parent, kit)
 					row.drop:SetPoint("TOPRIGHT", row.frame, "TOPRIGHT", -18, -3) -- (right edge as the rows' controls; 20 high: centered on the heading, as the pill is)
 				end
 				row.drop.searchSkip = true
+				-- (Mixed: which are which, pointed at.)
+				row.drop:SetScript("OnEnter", function(self)
+					if self.pick ~= 4 or not row.ticks then return end
+					local cine, always = ns.OutsideMixedNames(row.ticks)
+					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+					GameTooltip:SetText(L["Mixed"], 1, 0.82, 0)
+					GameTooltip:AddLine(L["CineMode"] .. ": " .. cine, 1, 1, 1, true)
+					GameTooltip:AddLine(L["Always"] .. ": " .. always, 1, 1, 1, true)
+					GameTooltip:Show()
+				end)
+				row.drop:SetScript("OnLeave", function() GameTooltip:Hide() end)
 			end
 			if row.dropOn == want then return end
 			row.dropOn = want

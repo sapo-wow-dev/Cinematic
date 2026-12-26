@@ -30,7 +30,7 @@ end
 
 local db = ns.db
 ns.SwitchProfileLayout = function() end
-Check("eleven ticks: Cameras and ten Visions", #ns.HEADER_TICKS == 11)
+Check("thirteen ticks: Cameras and twelve Visions", #ns.HEADER_TICKS == 13)
 Check("every default is off", All(ns.DEFAULTS, false))
 Check("Shoulder, Skyriding, music keep their own on",
 	ns.DEFAULTS.outsideCineShoulder == true and ns.DEFAULTS.outsideCineSkyride == true and ns.DEFAULTS.outsideCineMusic == true)

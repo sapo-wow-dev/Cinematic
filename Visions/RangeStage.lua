@@ -348,19 +348,19 @@ function ns.MakeRangeStage(picture, how)
 
 	-- The settings read: each row in use, its look, spell and When.
 	local function Read()
-		on = ns.RangeHintOn()
+		on = ns.RangeHintPageOn()
 		wipe(slots)
 		wipe(ids)
 		wipe(used)
 		local st_of = ns.RANGE_LOOK_STYLE_OF
 		for _, look in ipairs(ns.RANGE_LOOKS) do
-			lookOn[look] = on and D.On(look) or false
+			lookOn[look] = on and D.On(look, true) or false
 			local id = st_of[look]
 			if lookOn[look] and id then ids[#ids + 1] = id end
 		end
 		for _, slot in ipairs(ns.RANGE_ALL_PLACES) do
 			local pl = pls[slot]
-			pl.used = on and ns.RangePlaceOn(slot) or false
+			pl.used = on and ns.RangePlaceOn(slot, true) or false
 			if pl.used then
 				slots[#slots + 1] = pl
 				local when = Setting("rangePlaceWhen" .. slot)

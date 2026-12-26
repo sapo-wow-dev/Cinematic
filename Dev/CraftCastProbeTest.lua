@@ -85,7 +85,7 @@ local function Show(v) if not Plain(v) then return "<secret>" end return tostrin
 local function SpotRun(r, focus)
 	r:Verdict(ns.ShoulderCraftSpot ~= nil and ns.CraftVisionFollowsShoulder, "the row's spot is loaded (dev copy)")
 	if not ns.ShoulderCraftSpot then return end
-	r:Set("craftVision", true)
+	r:Set("craftVision", true) r:Set("outsideCineCraft", true)
 	r:Set("craftVisionCamera", focus) -- (focus: the swing to the front; the shift stays there too, 2026-12-23)
 	r:Set("shoulderCam", true)
 	r:Set("shoulderCamFrames", true)
@@ -493,7 +493,7 @@ ns.TestKit.Define({
 				{ key = "animsback", title = "the animations, seen from behind", handsOff = true, run = AnimsFromBehind },
 				-- (Its page: opens, and each profession this client has has a tick that starts on.)
 				{ key = "page", title = "the Craft Vision page", handsOff = true, run = function(r)
-					r:Set("craftVision", true) -- (off, the page shows only "Turn on Craft Vision": its controls are what's judged)
+					r:Set("craftVision", true) r:Set("outsideCineCraft", true) -- (off, the page shows only "Turn on Craft Vision": its controls are what's judged)
 					local ok, err = pcall(ns.OpenOptions, "Craft Vision")
 					r:Sleep(1)
 					r:Verdict(ok, "the page opened" .. (ok and "" or (": " .. tostring(err))))
@@ -612,7 +612,7 @@ ns.TestKit.Define({
 					r:Verdict(not ns.CraftVisionState().running, "stopping the demo ends the look")
 				end },
 				{ key = "craft", title = "craft one item", run = function(r)
-				r:Set("craftVision", true)
+				r:Set("craftVision", true) r:Set("outsideCineCraft", true)
 				r:Set("craftVisionCamera", true)
 				r:Set("craftVisionEdge", true)
 				r:Set("craftVisionStay", false) -- (Stay holds the camera after a craft by design: this step checks it is put back, the held step checks the hold)
@@ -737,7 +737,7 @@ ns.TestKit.Define({
 		end },
 		-- (A Disenchant, as a probe: does it send CRAFT_BEGIN or an ITEM_CRAFTED_RESULT, or only loot? What does each carry, and when? The findings are in the log lines; the verdicts only say it was captured.)
 		{ key = "disenchant", title = "disenchant one item: which events, what they carry", run = function(r)
-			r:Set("craftVision", true)
+			r:Set("craftVision", true) r:Set("outsideCineCraft", true)
 			local known = _G.IsPlayerSpell and _G.IsPlayerSpell(13262) or (_G.IsSpellKnown and _G.IsSpellKnown(13262))
 			r:Log("Disenchant (13262) known: " .. tostring(known))
 			local DE = { "TRADE_SKILL_CRAFT_BEGIN", "TRADE_SKILL_ITEM_CRAFTED_RESULT", "TRADE_SKILL_CRAFT_RESULT", "TRADE_SKILL_CURRENCY_REWARD_RESULT",
@@ -805,7 +805,7 @@ ns.TestKit.Define({
 		end },
 		-- (The camera stays in front after a craft: two real casts (a craft or a Disenchant, one after the other), then one jump. The game says which of the jump's signs it sends.)
 		{ key = "held", title = "the camera stays in front after a craft, until you jump", run = function(r)
-			r:Set("craftVision", true)
+			r:Set("craftVision", true) r:Set("outsideCineCraft", true)
 			r:Set("craftVisionCamera", true)
 			r:Set("craftVisionStay", true)
 			ns.CraftProbeJumps = ns.CraftProbeJumps or 0
@@ -872,7 +872,7 @@ ns.TestKit.Define({
 		{ key = "record", title = "recording: a craft plays the next look", run = function(r)
 			r:Verdict(ns.CraftVisionRecord ~= nil, "the recording mode is loaded (dev copy)")
 			if not ns.CraftVisionRecord then return end
-			r:Set("craftVision", true)
+			r:Set("craftVision", true) r:Set("outsideCineCraft", true)
 			ns.HandleSlash("debug craftsreal") -- (the real-craft recording a video of real crafts is started with)
 			local n = ns.CraftVisionRecordState().n
 			local first = ThisClientsLooks()[1]
