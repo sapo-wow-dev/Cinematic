@@ -30,9 +30,9 @@ ns.TestKit.Define({
 			r:Sleep(2.5)
 			r:Verdict(panel:IsShown(), "the settings window is open")
 			local check = ns.menuBackingCheck
-			r:Verdict(opened and check ~= nil and check:IsVisible(), "the checkbox is on screen: " .. tostring(opened))
+			r:Verdict(opened and check ~= nil and check:IsVisible(), "its switch is on screen: " .. tostring(opened))
 			if check and check:IsVisible() then
-				r:Verdict(check:GetChecked() == false, "the checkbox starts unticked (off by default)")
+				r:Verdict(check.On() == false, "the switch starts off (its default)")
 				local lines, n = ns.TestSteps.Collisions(check:GetParent())
 				for i = 1, math.min(#lines, 6) do r:Log("  page: " .. lines[i]) end
 				r:Verdict(n > 0 and #lines == 0, ("the page: %d things looked at, %d collide"):format(n, #lines))

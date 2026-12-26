@@ -178,7 +178,7 @@ local DEFAULTS = {
 	offWhileMoving = false,   -- while walking, running (auto-run too) or riding about yourself (not RP walking or flights)
 	movingBackAfter = 15,     -- ...until you've kept moving this many seconds
 	movingStillAfter = 15,    -- ...or stood still this many seconds
-	exitByRow = false,        -- Exit CineMode by its Show in row (cine:exit) instead of the boxes above (and windows, NPCs)
+	exitByRow = false,        -- your own rule (its Show in row, cine:exit) takes you out of CineMode too, beside the switches above
 	cineExitAlways = false,   -- that row's Always: never in CineMode
 	fadeOutTime = 1.5,        -- every fade out, in fights and after them (once the Calm Timer is over) too
 	fadeInTime = 1.5,
@@ -3208,11 +3208,11 @@ function ns.WindowPausesCams()
 	return ns.NPCWindowOpen() or ns.MenuWindowOpen()
 end
 
--- Exit CineMode's boxes set aside for its Show in row (exitByRow): none of
--- them counts, CineMode staying on in fights unless the row says otherwise.
+-- What takes you out of CineMode (Settings > Turns off in): the switches, and your own rule beside them (exitByRow: its
+-- Show in row, cine:exit, counts). (Till 2026-12-25 the rule counted in the switches' place: Migrations.lua, cinePageV1.)
 function ns.StaysInCombat(db)
 	db = db or ns.db
-	return (db.exitByRow or db.stayInCombat) and true or false
+	return db.stayInCombat and true or false
 end
 -- (No locals of their own: this file's main chunk is near Lua's 200.)
 ns.EXIT_ROW = "cine:exit"
@@ -3220,11 +3220,11 @@ function ns.ExitRowOn()
 	return ns.db.exitByRow and ns.RowOnNow and ns.RowOnNow(ns.EXIT_ROW, ns.db.cineExitAlways, true) or false
 end
 function ns.WindowsExit()
-	return not ns.db.exitByRow and not ns.db.stayWithWindows
+	return not ns.db.stayWithWindows
 		and (AnyShown(REVEAL_WHILE_SHOWN) or AnyShown(REVEAL_ALSO)) or false
 end
 function ns.NPCsExit()
-	return not ns.db.exitByRow and ns.db.revealAtNPCs and AnyShown(REVEAL_AT_NPCS) or false
+	return ns.db.revealAtNPCs and AnyShown(REVEAL_AT_NPCS) or false
 end
 
 local function AnyRevealFrameShown()
@@ -3457,7 +3457,7 @@ end
 -- (say, pressing forward) without stopping.
 local movingOffSince
 local function MovingFor()
-	if not ns.db.offWhileMoving or ns.db.exitByRow or not ns.playerMoving or ns.OnTaxi()
+	if not ns.db.offWhileMoving or not ns.playerMoving or ns.OnTaxi()
 		or (ns.IsRPWalking and ns.IsRPWalking()) then
 		movingOffSince = nil
 		return nil
@@ -3916,7 +3916,6 @@ end
 ns.IsMinimapKeptInZone = OncePerFrame(ns.IsMinimapKeptInZone)
 
 local function IsInDisabledZone()
-	if ns.db.exitByRow then return false end
 	local place = ns.GetOptionPlace()
 	if place == nil then
 		-- The open world (inns too). Flights still go cinematic, as they do leaving a city.
@@ -3942,7 +3941,6 @@ end
 
 -- "Turn off in" a party or raid group: who you're with, not where you are.
 local function IsInDisabledGroup()
-	if ns.db.exitByRow then return false end
 	if ns.InRaid() then
 		return ns.db.offInRaidGroup
 	end
@@ -4055,7 +4053,7 @@ local function ShouldBeCinematic(now)
 		ns.cineOffCode = "moving"
 		return false
 	end
-	if instant or travelCine or not ns.db.offWhileMoving or ns.db.exitByRow then
+	if instant or travelCine or not ns.db.offWhileMoving then
 		lastMovingOff = -math.huge
 	elseif now - lastMovingOff < StillWait() then
 		ns.cineOffWhy = "just moved (Off while moving)"
@@ -4079,10 +4077,18 @@ end
 -- Inspect's card, Why.lua), and the settings page that says so (nil: the main
 -- page). Read from what ShouldBeCinematic last found (ns.cineOffCode), with
 -- "busy" looked at again here for which of its things it is.
-local PLACE_BOX = { city = "In cities", dungeon = "In dungeons", raid = "In raids", pvp = "In PvP" }
+-- What takes you out of CineMode, each { setting, name }, in the order Settings > Turns off in has them.
+ns.CINE_EXITS = { { "stayInCombat", "Fights" }, { "offInParty", "Parties" }, { "offInWorld", "The open world" },
+	{ "offInRaidGroup", "Raid groups" }, { "offInCities", "Cities" }, { "offInPvP", "PvP, flagged" }, { "offInDungeons", "Dungeons" },
+	{ "stayWithWindows", "Game windows" }, { "offInRaids", "Raids" }, { "revealAtNPCs", "Talking to NPCs" },
+	{ "offInBGs", "Battlegrounds" }, { "offWhileMoving", "Moving" }, { "revealOnCast", "Casting" }, { "revealOnDrag", "Dragging something" } }
 function ns.CineOffReason()
 	local code = ns.cineOffCode
-	local exit = L["Exit CineMode: %s is ticked."]
+	local function Exit(why, setting)
+		for _, exit in ipairs(ns.CINE_EXITS) do
+			if exit[1] == setting then return why .. " " .. L["Settings, Turns off in: %s is on."]:format(L[exit[2]]) end
+		end
+	end
 	if ns.IsSuspended() then
 		return L["Cinematic stopped itself for this session after an error. Type /cine resume to start it again."]
 	elseif code == "off" or not ns.db.enabled then
@@ -4090,41 +4096,38 @@ function ns.CineOffReason()
 	elseif code == "profile" then
 		return L["You haven't picked a profile yet: finish the welcome window first."]
 	elseif code == "notrigger" then
-		return L["Start in CineMode is unticked, so CineMode only comes on while one of your camera scenes runs."]
+		return L["Start in CineMode is off, so CineMode only comes on while one of your camera scenes runs."]
 	elseif code == "snoozed" then
 		return L["You turned it off for a while from the minimap button's menu."]
 	elseif code == "place" then
-		local place = ns.GetOptionPlace()
-		local box = ns.GetPlaceType() == "pvp" and "In battlegrounds" or PLACE_BOX[place] or "In the open world"
-		return L["CineMode is set to stay off here."] .. " " .. exit:format(L[box])
+		return Exit(L["CineMode is set to stay off here."], ns.GetPlaceType() == "pvp" and "offInBGs"
+			or OFF_IN[ns.GetOptionPlace()] or "offInWorld")
 	elseif code == "row" then
-		return L["Exit CineMode's Show in row is on here."]
+		return L["Your own rule in Settings, Turns off in, is on here."]
 	elseif code == "group" then
-		return L["CineMode is set to stay off in your group."] .. " "
-			.. exit:format(ns.InRaid() and L["In a raid group"] or L["In a party"])
+		return Exit(L["CineMode is set to stay off in your group."], ns.InRaid() and "offInRaidGroup" or "offInParty")
 	elseif code == "moving" then
-		return L["You're moving."] .. " " .. exit:format(L["When moving"])
+		return Exit(L["You're moving."], "offWhileMoving")
 	elseif code == "moved" then
 		return L["You just moved: CineMode comes back once you've stood still, or kept going, for a moment."]
 	elseif code == "waiting" then
-		return L["CineMode comes back in %d sec (Back into CineMode after)."]
+		return L["CineMode comes back in %d sec."]
 			:format(math.max(1, math.ceil(ns.cineOffLeft or 1))), "CineMode"
 	elseif code == "busy" then
 		if (InCombatLockdown() or Flag(UnitAffectingCombat("player"))) and not ns.StaysInCombat() then
-			return L["You're in combat."] .. " " .. exit:format(L["In combat"])
+			return Exit(L["You're in combat."], "stayInCombat")
 		elseif ns.InCalm and ns.InCalm() and not ns.StaysInCombat() then
 			return L["A fight just ended: CineMode comes back once the Calm Timer runs out."], "CineMode"
 		elseif Flag(UnitIsDead("player")) and not Flag(UnitIsGhost("player")) then
 			return L["You're dead: the UI comes back until you release or get up."]
 		elseif ns.db.revealOnCast and (Flag(UnitCastingInfo("player")) or Flag(UnitChannelInfo("player"))) then
-			return L["You're casting."] .. " " .. exit:format(L["While casting"]), "CineMode"
+			return Exit(L["You're casting."], "revealOnCast"), "CineMode"
 		elseif CursorBusy() then
-			return L["You're holding something on the cursor."] .. " " .. exit:format(L["While dragging something"]),
-				"CineMode"
+			return Exit(L["You're holding something on the cursor."], "revealOnDrag"), "CineMode"
 		elseif ns.WindowsExit() then
-			return L["A game window is open."] .. " " .. exit:format(L["Opening windows"]), "CineMode"
+			return Exit(L["A game window is open."], "stayWithWindows"), "CineMode"
 		elseif ns.NPCsExit() then
-			return L["An NPC's window is open."] .. " " .. exit:format(L["Talking to NPCs"]), "CineMode"
+			return Exit(L["An NPC's window is open."], "revealAtNPCs"), "CineMode"
 		end
 		return L["Something just brought the UI back (a fight, a cast or a window)."], "CineMode"
 	end

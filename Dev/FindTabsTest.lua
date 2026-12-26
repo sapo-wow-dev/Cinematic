@@ -373,13 +373,13 @@ ns.TestKit.Define({
 		-- (Combat Text Style turned on first, put back after: off, its page is
 		-- its off card and no setting on it shows, q8a24 2026-12-10, a find
 		-- that can't land by design.)
-		{ key = "rest", title = "Combat Text words, the gamepad button list, Settings sub-tab switches", run = function(r)
+		{ key = "rest", title = "Combat Text words, the gamepad button list, Settings' Turns off in", run = function(r)
 			r:Set("combatTextStyle", true)
 			if ns.Refresh then ns.Refresh() end
 			Cases({
 				{ "ct_missParry_Word", "Combat Text Style, Texts, Parry's own word" },
 				{ "gamepadPressButtons", "Gamepad Frames, Action bars tab, the button list opened" },
-				{ "tabOn:CineMode/settings:2", "Cinematic, Settings, Exit CineMode sub-tab's switch" },
+				{ "offInRaids", "Cinematic, Settings, Turns off in opened, Raids" },
 			})(r)
 		end },
 		-- (The flight line's slider all the way left reads Off, the line up the

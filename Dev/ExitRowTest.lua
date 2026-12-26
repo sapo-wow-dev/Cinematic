@@ -1,13 +1,13 @@
--- /cine debug exitrow: Exit CineMode's boxes in two columns, and Use a Show
--- in row instead (exitByRow) with its row (cine:exit). Nothing to do: it
--- runs and says DONE. Steps:
+-- /cine debug exitrow: Settings > Turns off in: its switches in two columns,
+-- and your own rule beside them (the row cine:exit, counting while exitByRow
+-- is on). Nothing to do: it runs and says DONE. Steps:
 --   1 live    the row on with its Always ticked: CineMode goes off for it
 --             (cineOffCode "row", the Why window's words); Always unticked:
 --             CineMode back by itself (PASS/FAIL)
---   2 layout  the settings open on the Exit CineMode tab: the second column
---             beside the first, When moving last in the first, the toggle under
---             its sliders, the row under the toggle; the boxes greyed with it
---             ticked, the row greyed with it unticked; a screenshot each way
+--   2 layout  the settings open on Turns off in: the second column beside
+--             the first, Moving's waits under the switches, the rule last;
+--             "+ Your own rule" with none, its words and an x with one, the
+--             switches live either way; a screenshot each way
 -- Settings put back after. Offline: Tools/offline/exitrow.lua.
 -- Into CinematicDB.exitRowTestLog. Dev copy only.
 local _, ns = ...
@@ -49,10 +49,11 @@ end
 ns.TestKit.Define({
 	name = "exitrow",
 	key = "exitRowTest",
-	title = "Exit CineMode: Show in row",
-	about = "Exit CineMode's two columns and its Show in row, nothing to do",
+	title = "Turns off in: switches and your rule",
+	about = "Settings' Turns off in and your own rule, nothing to do",
 	cineMode = true,
-	settings = { "exitByRow", "cineExitAlways", "fadeUI", "enabled" },
+	gamepad = false, -- (the mouse's settings window)
+	settings = { "exitByRow", "cineExitAlways", "fadeUI", "enabled", "offWhileMoving", "frameRules" },
 	context = function()
 		return ("exitByRow %s, stayInCombat %s, offWhileMoving %s, in CineMode %s"):format(
 			tostring(ns.db.exitByRow), tostring(ns.db.stayInCombat), tostring(ns.db.offWhileMoving),
@@ -74,44 +75,41 @@ ns.TestKit.Define({
 			r:Verdict(back, ("row nothing ticked: CineMode back by itself (code %s, why %s)"):format(
 				tostring(ns.cineOffCode), tostring(ns.cineOffWhy)))
 		end },
-		{ key = "layout", title = "the Exit CineMode tab", run = function(r)
+		{ key = "layout", title = "Settings > Turns off in", run = function(r)
 			r:Set("exitByRow", false)
-			ns.OpenOptions("CineMode")
-			r:Sleep(0.5)
-			local tab = ns.cineExitTab
-			if not tab then return r:Fail("no Exit CineMode tab frame") end
-			tab.openSection()
-			r:Sleep(0.5)
+			r:Set("cineExitAlways", false)
+			r:Set("offWhileMoving", true)
+			ns.OpenSettingByKey("offInRaids")
+			r:Sleep(1.5)
+			local tab = ns.settingsTab and ns.settingsTab.views.home
+			if not (tab and tab:IsVisible()) then return r:Fail("Settings' first view isn't on screen") end
 			local box = {}
-			for _, key in ipairs({ "stayInCombat", "offInRaids", "offInPvP", "offInBGs", "offWhileMoving",
-				"revealAtNPCs", "movingBackAfter", "exitByRow" }) do
+			for _, key in ipairs({ "stayInCombat", "offInParty", "offInBGs", "offWhileMoving", "movingBackAfter" }) do
 				box[key] = Find(tab, key)
-				if not box[key] then return r:Fail("not on the tab: " .. key) end
+				if not (box[key] and box[key]:IsVisible()) then return r:Fail("not on screen: " .. key) end
 			end
 			local row = FindRow(tab)
-			if not row then return r:Fail("the row isn't on the tab") end
-			local function L(f) return math.floor((f:GetLeft() or 0) + 0.5) end
-			local function T(f) return math.floor((f:GetTop() or 0) + 0.5) end
-			r:Log(("lefts: combat %d BGs %d moving %d toggle %d row %d; tops: combat %d BGs %d PvP %d moving %d NPCs %d sliders %d toggle %d row %d")
-				:format(L(box.stayInCombat), L(box.offInBGs), L(box.offWhileMoving), L(box.exitByRow), L(row),
-				T(box.stayInCombat), T(box.offInBGs), T(box.offInPvP), T(box.offWhileMoving), T(box.revealAtNPCs),
-				T(box.movingBackAfter), T(box.exitByRow), T(row)))
-			r:Verdict(L(box.offInBGs) > L(box.stayInCombat) + 150 and math.abs(T(box.offInBGs) - T(box.stayInCombat)) < 3,
+			if not (row and row:IsVisible()) then return r:Fail("your own rule's row isn't on screen") end
+			local function X(f) return math.floor((f:GetLeft() or 0) + 0.5) end
+			local function Y(f) return math.floor((f:GetTop() or 0) + 0.5) end
+			r:Verdict(X(box.offInParty) > X(box.stayInCombat) + 150 and math.abs(Y(box.offInParty) - Y(box.stayInCombat)) < 3,
 				"second column beside the first, level with it")
-			r:Verdict(T(box.offWhileMoving) < T(box.offInPvP) and math.abs(L(box.offWhileMoving) - L(box.stayInCombat)) < 3,
-				"When moving at the bottom of the first column")
-			r:Verdict(T(box.revealAtNPCs) > T(box.offWhileMoving), "the second column ends above When moving")
-			r:Verdict(T(box.exitByRow) < T(box.movingBackAfter) and T(row) < T(box.exitByRow),
-				"toggle under the sliders, the row under the toggle")
-			local function Usable(f) return f:IsEnabled() and true or false end
-			r:Verdict(Usable(box.stayInCombat) and Usable(box.revealAtNPCs), "unticked: boxes usable")
-			r:Shot("unticked: boxes usable, row greyed", { behind = tab })
-			box.exitByRow:Click()
+			r:Verdict(Y(box.movingBackAfter) < Y(box.offInBGs) and Y(row) < Y(box.movingBackAfter),
+				"Moving's waits under the switches, the rule last")
+			r:Verdict(row.add:IsVisible() and not row.rule:IsShown(), "no rule: + Your own rule")
+			local lines, n = ns.TestSteps.Collisions(tab.P.cards[1].frame)
+			for i = 1, math.min(#lines, 6) do r:Log("  card: " .. lines[i]) end
+			r:Verdict(n > 0 and #lines == 0, ("the card: %d things looked at, %d collide"):format(n, #lines))
+			r:Shot("Turns off in, no rule", { behind = tab })
+			r:Sleep(1)
+			r:Set("cineExitAlways", true)
+			r:Set("exitByRow", true)
+			ns.lowHealthKit.Refresh()
+			tab.P.Layout()
 			r:Sleep(0.3)
-			r:Verdict(ns.db.exitByRow == true, "clicking the toggle ticks it")
-			r:Verdict(not Usable(box.stayInCombat) and not Usable(box.revealAtNPCs) and not Usable(box.offWhileMoving),
-				"ticked: boxes greyed")
-			r:Shot("ticked: boxes greyed, row usable", { behind = tab })
+			r:Verdict(row.rule:IsVisible() and not row.add:IsShown() and row.clear:IsVisible(), "a rule: its words and an x")
+			r:Verdict(box.stayInCombat:IsEnabled() and box.offInParty:IsEnabled(), "the switches live beside it")
+			r:Shot("Turns off in, with a rule", { behind = tab })
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 	},

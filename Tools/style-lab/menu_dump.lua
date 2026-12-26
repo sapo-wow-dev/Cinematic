@@ -1156,6 +1156,60 @@ local function RollViews(page, entry)
 	P.Layout()
 end
 
+-- Cinematic > Settings (UI/SettingsPage.lua): its lines that open, + More, then Profile and Keybinds with theirs.
+local function SettingsViews(page, entry)
+	local tab, L = ns.settingsTab, ns.L
+	if not tab then entry.error = "no Settings tab" return end
+	local db, was = ns.GetDB(), {}
+	for key, value in pairs(db) do if type(value) ~= "table" then was[key] = value end end
+	local function At(name)
+		ns.lowHealthKit.Refresh()
+		Flush(panel, SETTLE)
+		Look(page, "Settings > " .. name, entry)
+	end
+	ns.OpenCineModeSettings()
+	local P, lines = tab.views.home.P, {}
+	At("Home")
+	for _, card in ipairs(P.cards) do
+		for _, row in ipairs(card.lines) do if row.label then lines[row.label] = row end end
+	end
+	for _, label in ipairs({ L["Fading"], L["After a fight"], L["Turns off in"], L["Left out"] }) do
+		if lines[label] then
+			P.Open(lines[label], true)
+			if label == L["Turns off in"] then
+				At(label)
+				db.offWhileMoving, db.offInParty, db.offInWorld, db.stayInCombat = true, true, true, false
+				db.exitByRow, db.cineExitAlways = true, true
+				At(label .. ", more on")
+				db.exitByRow, db.cineExitAlways = was.exitByRow, was.cineExitAlways
+			else
+				At(label)
+			end
+			P.Open(lines[label], false)
+		end
+	end
+	P.moreOpen = true
+	P.Open(lines[L["Minimap button"]], true)
+	At("More")
+	P.Open(lines[L["Minimap button"]], false)
+	P.moreOpen = false
+	P.Layout()
+	page.canvas.showProfiles()
+	At("Profile")
+	page.canvas.showKeybinds()
+	At("Keybinds")
+	local K = tab.views.keys.P
+	K.moreKeys.more:Click()
+	ns.AddKeyGroup("Raid frames")
+	K.Layout()
+	At("Keybinds > More")
+	ns.DeleteKeyGroup(#ns.KeyGroups())
+	K.moreKeys.more:Click()
+	for key in pairs(db) do if type(db[key]) ~= "table" and was[key] == nil then db[key] = nil end end
+	for key, value in pairs(was) do db[key] = value end
+	ns.OpenCineModeSettings()
+end
+
 -- After login: the timers it left, the pages' made-ahead job; CineMode as asked.
 Flush()
 if state.cine and ns.db then
@@ -1304,6 +1358,7 @@ for index, page in ipairs(pages) do
 			if page.key == "Camera/Cameras" then AutoCamViews(page, entry) end
 			if page.key == "Controls" then ControlTabs(page, entry) end
 			if page.key == "Roll Vision" then RollViews(page, entry) end
+			if page.key == "CineMode" then SettingsViews(page, entry) end
 			if page.key ~= "Range Vision" then CardRows(page, entry) end
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a
 			-- page of its own there.)

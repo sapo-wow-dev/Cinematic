@@ -44,6 +44,7 @@ Migrations.lua
 Skin.lua
 UI\GridRows.lua
 UI\CardKit.lua
+UI\SettingsPage.lua
 UI\RowPeek.lua
 UI\FrameScan.lua
 UI\RuleCatalog.lua

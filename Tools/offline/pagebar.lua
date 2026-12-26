@@ -170,16 +170,16 @@ if bar then
 	Check(not ns.IsFavorite(ns.FavoriteHere()), "Remove from Favorites took it off")
 end
 
--- Profiles: a tab of the Cinematic page's Settings since 2026-12-08 (the
--- user: "add a tab after General for profiles?"; "One tab, two headings"),
--- its old tabs, Profiles and Customize, headings one under the other. (Till
--- then the page in no hub here, its short path checked: no such page now.)
+-- Profiles: a view of the Cinematic page's Settings since 2026-12-26 (one
+-- page, UI/SettingsPage.lua; a tab of it from 2026-12-08), its Customize
+-- panel gone (the user: "Remove it").
 Check(ns.settingsCanvases.Profiles == nil, "Profiles no page of its own")
 Open("Profiles")
 if ns.MakeProfilesBody then ns.MakeProfilesBody() end
-local heads = ns.profileHeads or {}
-Check(heads[1] and heads[1]:GetText() == "Profiles" and heads[2] and heads[2]:GetText() == "Customize",
-	("its headings: %s, %s"):format(heads[1] and heads[1]:GetText() or "none", heads[2] and heads[2]:GetText() or "none"))
+local views = ns.settingsTab and ns.settingsTab.views or {}
+Check(views.profile and views.profile:IsShown() and not views.home:IsShown() and views.profile.head:GetText() == "Profile",
+	"Profiles opens Settings' Profile view")
+Check(ns.profileParts and #ns.profileParts.rows == #ns.ProfileNames(), "a row a profile there")
 
 -- Help & Community: the Help and Community hubs one line since 2026-12-05
 -- ("combine community and help"). Id kept Help; its line folds open into

@@ -10366,6 +10366,43 @@ STEPS[#STEPS + 1] = function()
 	ns.StyleTurnedOn() -- (turned on some way that didn't say)
 end
 
+-- Cinematic > Settings is one page since 2026-12-26 (UI/SettingsPage.lua), its tabs and their switches gone, and your own
+-- rule takes you out of CineMode beside the switches, not in their place (Core.lua's exitByRow). What each player sees
+-- stays: 1. The rule in use: the switches, which counted for nothing, are written off. 2. The CineMode tab off, or the
+-- whole Settings tab: Opacity while hidden read 0 (Frames.lua's ns.TabHiddenAlpha), and is written so. 3. The General
+-- tab off, or the Settings tab: the minimap button's glow was off with it, and is written so (nothing else of theirs
+-- asked their tabs' switches). The live settings, saved profiles, reset points, backups and older shared codes.
+-- Tools/offline/cinepagematrix.lua. Cost: once ever, a base per saved profile and reset point.
+local EXIT_OFF = { stayInCombat = true, stayWithWindows = true, revealAtNPCs = false, offInWorld = false, offInCities = false,
+	offInDungeons = false, offInRaids = false, offInPvP = false, offInBGs = false, offInParty = false, offInRaidGroup = false,
+	offWhileMoving = false }
+function ns.CinePageForImport(store, base)
+	if type(store) ~= "table" then return end
+	local function Live(key)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		if value == nil then value = ns.DEFAULTS[key] end
+		return value
+	end
+	if Live("exitByRow") then
+		for key, off in pairs(EXIT_OFF) do
+			if Live(key) ~= off then store[key] = off end
+		end
+	end
+	local all, SUB = Live("tabOn:CineMode:settings") == false, "tabOn:CineMode/settings:"
+	if (all or Live(SUB .. 1) == false) and Live("hiddenAlpha") ~= 0 then store.hiddenAlpha = 0 end
+	if (all or Live(SUB .. 3) == false) and Live("minimapHelper") then store.minimapHelper = false end
+	store["tabOn:CineMode:settings"] = nil
+	for tab = 1, 3 do store[SUB .. tab] = nil end
+	if type(store.sectionsOpen) == "table" then store.sectionsOpen["CineMode/settings"] = nil end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.cinePageV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(db, ns.CinePageForImport) end
+	db.cinePageV1 = true
+end
+
 -- The Controls page's Turning and Mouse tabs start off since 2026-12-25, and Turning's two lines (NPCs you talk to,
 -- Enemies you target) on, so the tab's switch is all it takes (the user: new installs and Resets only). A player from
 -- before keeps the old start wherever nothing's said: both tabs on, both lines off. The live settings, saved profiles,

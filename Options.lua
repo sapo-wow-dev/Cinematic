@@ -3567,195 +3567,19 @@ local function CreateSearch(canvas, parent, pages)
 	return box
 end
 
--- The old main page's settings (2026-11-17): made on a frame of their own,
--- named Cinematic still (ns.PageSettings, the profile modules' Cinematic/
--- General), then moved onto the landing page's Settings > General tab
--- (CreateRevealPanel). mainSettingsTop: the first of them, the rest hung under it.
-local mainSettingsTop
+-- The old main page's settings: a frame with nothing on it that they're counted on, named Cinematic still
+-- (ns.PageSettings, the profile modules' Cinematic/General). Their controls: Settings > + More (UI/SettingsPage.lua).
+-- (No Enable Cinematic box: off is the game's AddOns list, or /cine, which asks and reloads with it off there.
+-- ns.TurnOffCompletely.)
 function PageMakers.CreatePanel()
 	panel = CreateFrame("Frame")
 	panel:Hide()
 	panel:SetSize(600, 1)
 	panel.pageName = "Cinematic" -- (ns.PageSettings)
 	SetSection(panel, L["General"])
-
-	-- (No Enable Cinematic box: off is the game's AddOns list, or /cine,
-	-- which asks and reloads with it off there. ns.TurnOffCompletely.)
-	local minimapButton = Check(panel, "minimapButton", L["Show minimap button"],
-		L["Click it for quick options and a link to these settings, drag to move it."], function(value)
-			ns.GetDB().minimapButton = value
-			if ns.UpdateMinimapButton then ns.UpdateMinimapButton() end
-		end)
-	mainSettingsTop = minimapButton
-
-	-- (Only where the game has a compartment.)
-	local aboveGlow = minimapButton
-	if AddonCompartmentFrame then
-		aboveGlow = Check(panel, "addonCompartment", L["Show in addon compartment"],
-			L["Lists Cinematic in the game's addon list by the minimap."],
-			function(value)
-				ns.GetDB().addonCompartment = value
-				if ns.UpdateMinimapButton then ns.UpdateMinimapButton() end
-			end)
-		aboveGlow:SetPoint("TOPLEFT", minimapButton, "BOTTOMLEFT", 0, -2)
-	end
-
-	local glowHelper = Check(panel, "minimapHelper", L["Minimap Glow Helper"],
-		L["The minimap button glows while a vision is doing something."])
-	glowHelper:SetPoint("TOPLEFT", aboveGlow, "BOTTOMLEFT", 0, -2)
-
-	local slashComplete = Check(panel, "slashComplete", L["Suggest /cine commands while typing"],
-		L["Typing /cine in chat lists the commands that fit."])
-	slashComplete:SetPoint("TOPLEFT", glowHelper, "BOTTOMLEFT", 0, -2)
-
-	-- (Only the boat cards send anything yet, and they're Forever's: BoatRide.lua.)
-	local aboveLanguage = slashComplete
-	if ns.isForever then
-		aboveLanguage = Check(panel, "shareData", L["Share data with other Cinematic players"],
-			L["Sends your guild and party the time a boat or zeppelin you watched left, and takes theirs, for " ..
-				"the dock countdown. Nothing else is sent."], function(value)
-				ns.GetDB().shareData = value
-				if ns.BoatWake then ns.BoatWake() end
-			end)
-		aboveLanguage:SetPoint("TOPLEFT", slashComplete, "BOTTOMLEFT", 0, -2)
-	end
-
-	-- The language Cinematic's text is in: for the account, not a profile, and
-	-- set as the addon loads (Locales.lua), so a change asks to reload. Each
-	-- language is named in itself.
-	local languageLabel = Label(panel, "GameFontHighlight", L["Language"])
-	languageLabel:SetPoint("TOPLEFT", aboveLanguage, "BOTTOMLEFT", 4, -14)
-	local LANGUAGES = {
-		{ value = "auto", text = L["Game language"] },
-		{ value = "enUS", text = "English" },
-		{ value = "deDE", text = "Deutsch" },
-		{ value = "esES", text = "Español" },
-		{ value = "frFR", text = "Français" },
-		{ value = "itIT", text = "Italiano" },
-		{ value = "koKR", text = "한국어" },
-		{ value = "ptBR", text = "Português (Brasil)" },
-		{ value = "ruRU", text = "Русский" },
-		{ value = "zhCN", text = "简体中文" },
-		{ value = "zhTW", text = "繁體中文" },
-	}
-	local function CurrentLanguage()
-		return (CinematicDB and CinematicDB.language) or "auto"
-	end
-	local function ChooseLanguage(value)
-		if not CinematicDB or value == CurrentLanguage() then
-			return
-		end
-		CinematicDB.language = value ~= "auto" and value or nil
-		ns.ShowPopup("CINEMATIC_LANGUAGE_RELOAD")
-	end
-	local language
-	local ok, dropdown = ns.MenuDropdown(panel)
-	if ok and dropdown and dropdown.SetupMenu then
-		language = dropdown
-		language:SetWidth(180)
-		language:SetupMenu(function(_, root)
-			for _, choice in ipairs(LANGUAGES) do
-				root:CreateRadio(choice.text, function() return CurrentLanguage() == choice.value end,
-					function() ChooseLanguage(choice.value) end)
-			end
-		end)
-		language.Refresh = function(self) self:GenerateMenu() end
-	else
-		-- (No modern dropdown on this client: a button that steps through them.)
-		language = ns.PanelButton(panel)
-		language:SetSize(180, 22)
-		language:SetScript("OnClick", function()
-			for i, choice in ipairs(LANGUAGES) do
-				if choice.value == CurrentLanguage() then
-					ChooseLanguage(LANGUAGES[i % #LANGUAGES + 1].value)
-					break
-				end
-			end
-			language:Refresh()
-		end)
-		language.Refresh = function(self)
-			for _, choice in ipairs(LANGUAGES) do
-				if choice.value == CurrentLanguage() then self:SetText(choice.text) end
-			end
-		end
-	end
-	language.searchSkip = true -- (it shows the current choice, not a label)
-	language:SetPoint("TOPLEFT", languageLabel, "BOTTOMLEFT", -4, -6)
-	Tooltip(language, L["The language Cinematic's text is in; a change needs a reload."])
-	controls[#controls + 1] = language
-
-	-- The settings pages' and windows' look, for the account like the
-	-- language (ns.MenuSkin, Skin.lua).
-	do
-		local skinLabel = Label(panel, "GameFontHighlight", L["Menu look"])
-		skinLabel:SetPoint("TOPLEFT", language, "BOTTOMLEFT", 4, -14)
-		local SKINS = { { value = "auto" }, { value = "HD", text = L["HD (flat)"] },
-			{ value = "SD", text = L["SD (the game's look)"] } }
-		local function CurrentSkin()
-			return (CinematicDB and CinematicDB.menuSkin) or "auto"
-		end
-		-- (Auto says which it comes to here.)
-		local function SkinText(choice)
-			return choice.text or (L["Auto (%s)"]):format(ns.AutoMenuSkin())
-		end
-		local function ChooseSkin(value)
-			if CinematicDB then CinematicDB.menuSkin = value ~= "auto" and value or nil end
-			ns.ApplyMenuSkin()
-		end
-		local skinMenu
-		local made, skinDropdown = ns.MenuDropdown(panel)
-		if made and skinDropdown and skinDropdown.SetupMenu then
-			skinMenu = skinDropdown
-			skinMenu:SetWidth(180)
-			skinMenu:SetupMenu(function(_, root)
-				for _, choice in ipairs(SKINS) do
-					root:CreateRadio(SkinText(choice), function() return CurrentSkin() == choice.value end,
-						function() ChooseSkin(choice.value) end)
-				end
-			end)
-			skinMenu.Refresh = function(self) self:GenerateMenu() end
-		else
-			-- (No modern dropdown on this client: a button that steps through them.)
-			skinMenu = ns.PanelButton(panel)
-			skinMenu:SetSize(180, 22)
-			skinMenu.Refresh = function(self)
-				for _, choice in ipairs(SKINS) do
-					if choice.value == CurrentSkin() then self:SetText(SkinText(choice)) end
-				end
-			end
-			skinMenu:SetScript("OnClick", function(self)
-				for i, choice in ipairs(SKINS) do
-					if choice.value == CurrentSkin() then
-						ChooseSkin(SKINS[i % #SKINS + 1].value)
-						break
-					end
-				end
-				self:Refresh()
-			end)
-		end
-		skinMenu.searchSkip = true -- (it shows the current choice, not a label)
-		skinMenu:SetPoint("TOPLEFT", skinLabel, "BOTTOMLEFT", -4, -6)
-		Tooltip(skinMenu, L["The look of Cinematic's settings windows: HD is flat and dark, and SD looks like the game's own."])
-		controls[#controls + 1] = skinMenu
-
-		-- A solid backing behind the whole settings window (menuBacking, the
-		-- account's; Skin.lua ApplyMenuBacking). Off by default.
-		local backingCheck = Check(panel, "menuBacking", L["Solid settings background"],
-			L["Puts a solid backing behind the whole settings window, so the world does not show through it."],
-			function(value)
-				ns.GetDB().menuBacking = value
-				if ns.ApplyMenuBacking then ns.ApplyMenuBacking() end
-			end)
-		backingCheck:SetPoint("TOPLEFT", skinMenu, "BOTTOMLEFT", 0, -8)
-		ns.menuBackingCheck = backingCheck -- (for the checks)
-
-		-- (Allow offscreen nameplates in CineMode (plateOffscreen) was here till
-		-- 2026-12-18: it is on Interface > Nameplates > Settings now.)
-	end
-
-	-- (Start in CineMode: on the Settings tab's CineMode part, the same
-	-- setting; still counted here too, where it was, for the profile modules.)
-	RecordKey(panel, "fadeUI")
+	for _, key in ipairs({ "minimapButton", "minimapHelper", "slashComplete", "menuBacking", "fadeUI" }) do RecordKey(panel, key) end
+	if AddonCompartmentFrame then RecordKey(panel, "addonCompartment") end
+	if ns.isForever then RecordKey(panel, "shareData") end
 end
 
 -- Each sub-page by name, for ns.OpenOptions: its category, or its frame on
@@ -7969,7 +7793,20 @@ function PageMakers.CreateRevealPanel()
 		moreText = L["Reset..."], moreTip = L["Reset this page's settings, or all of Cinematic."],
 		more = function()
 			-- (ADDON in capitals, the user 2026-12-10.)
-			return { { L["Reset ADDON"], function() ns.ShowResetPopup() end, red = true } }
+			local list = { { L["Reset ADDON"], function() ns.ShowResetPopup() end, red = true } }
+			-- (Our Edit Mode layout made again from the code, undoing changes to it, while there's one: the Customize
+			-- panel's Regenerate till 2026-12-26. Edit Mode then back on the profile's layout if this isn't it.)
+			local layout = ns.LAYOUT_NAME
+			if ns.LayoutMakeable and ns.LayoutMakeable(layout) and ns.LayoutState(layout) then
+				table.insert(list, 1, { L["Regenerate layout"], function()
+					if not ns.RegenerateLayout(layout) then return end
+					if (ns.db.editModeLayout or "") ~= layout then
+						ns.chardb.layoutPending = nil
+						ns.ApplyProfileLayout()
+					end
+				end })
+			end
+			return list
 		end })
 	-- (The CineMode block left of the search icon, or of the box while it's
 	-- open. The Reset addon button made, never shown: its click is the menu's.)
@@ -8305,368 +8142,20 @@ function PageMakers.CreateRevealPanel()
 		FitContentHeight(content)
 	end
 
-	-- (What's on the page so far: the tabs, title and overview stay where they
-	-- are; whatever's made after goes onto the Settings tab's host, below.)
-	local before = {}
-	for _, object in ipairs({ content:GetChildren() }) do before[object] = true end
-	for _, object in ipairs({ content:GetRegions() }) do before[object] = true end
-
 	-- (The page's intro, for its card's "?"; no "?" here, the title's gone.)
 	content.introText = content.introText
 		or L["How fast the UI fades and what brings it back while CineMode is on."]
-	local subtitle = title
 
-	-- Folder tabs of its own (ns.PageTabsBelow): Settings and Exit. Each
-	-- section's controls, made on content, go onto its tab's frame as the next
-	-- section starts (TakeInto), each tab's stack starting at its top. (What
-	-- works outside CineMode: each page's row on the hubs' tabs, 2026-11-17.)
-	-- (Unloaded: after General, only while a part is left out, 2026-12-05.
-	-- Parts load at a reload, the page is made after that: never one to add
-	-- or take away while it shows.)
-	local subTabs = {
-		{ L["CineMode"], L["How fast the UI fades, the Calm Timer, and fights coming in."] },
-		{ L["Exit CineMode"], L["What takes you out of CineMode: fights, places, groups, moving and windows."] },
-		{ L["General"], L["The minimap button, /cine hints, language and the menus' look."] },
-		-- (Profiles: its own page in the left list till 2026-12-08, the user:
-		-- "with our new welcome menu ... maybe just add a tab after General for
-		-- profiles?". Its two tabs (Profiles, Customize) now headings on one:
-		-- ns.MakeProfilesTab. No switch: a profile can't be off.)
-		{ L["Profiles"], L["A profile is a whole set of settings you can switch between."], noSwitch = true },
-		-- (Keybinds: its own page in the left list till 2026-12-05, the user:
-		-- "keybinds could go in a tab after general?". Its tabs now headings,
-		-- each with its switch: ns.MakeKeybindsTab. No switch of its own.)
-		{ L["Keybinds"], L["Keys for Cinematic, the same as in the game's Key Bindings under AddOns."], noSwitch = true },
-	}
-	if ns.UnloadedParts()[1] then
-		subTabs[6] = { L["Unloaded"], L["The parts of Cinematic you left out. Tick one and reload to bring it back."],
-			noSwitch = true }
-	end
-	local subHosts, SubPick, SubShown, _, _, _, subTabFrames = ns.PageTabsBelow(content, subtitle, subTabs,
-		"CineMode/settings")
-	-- (Profiles and Keybinds, pages once: found by their name over a page
-	-- named like it, "profiles" gave the Profiler page first. UI/Find.lua's Score.)
-	for i = 4, 5 do subTabFrames[i].searchFormerPage = true end
-	ns.settingsSubTabs = subTabFrames -- (Dev/KeybindSwitchTest.lua)
-	ns.cineExitTab = subHosts[2] -- (Dev/ExitRowTest.lua: its openSection opens it)
-	-- (Search opens the nearest tab only: Settings first, then this one.)
-	for _, subHost in ipairs(subHosts) do
-		local open = subHost.openSection
-		subHost.openSection = function()
-			PickTab(SETTINGS_TAB)
-			open()
-		end
-	end
-	local taken = {}
-	for _, list in ipairs({ { content:GetChildren() }, { content:GetRegions() } }) do
-		for _, object in ipairs(list) do taken[object] = true end
-	end
-	local function TakeInto(i)
-		for _, list in ipairs({ { content:GetChildren() }, { content:GetRegions() } }) do
-			for _, object in ipairs(list) do
-				if not taken[object] then
-					taken[object] = true
-					object:SetParent(subHosts[i])
-				end
-			end
-		end
-	end
-	local function TabTop(i)
-		local top = CreateFrame("Frame", nil, subHosts[i])
-		top:SetSize(1, 1)
-		top:SetPoint("TOPLEFT", subHosts[i], "TOPLEFT", 0, 0)
-		return top
-	end
-
-	-- Each slider on one line with its name (an inline stack, as on Graphics+).
-	local stack = Stack(TabTop(1), "label", true)
-
-	-- Start in CineMode, its home since the main page went (2026-11-17).
-	local startCine = Check(content, "fadeUI", L["Start in CineMode"],
-		L["CineMode turns on by itself between fights and fades the UI."])
-	if startCine then stack:Add(startCine, "check") end
-
-	-- Fading: how fast the UI goes and comes back
-	stack:Header(content, L["Fading"])
-
-	local fadeIn = stack:Add(Slider(content, "fadeInTime", L["Fade in time"], 0, 10, 0.1, L["%.1f sec"]), "slider")
-	Tooltip(fadeIn, L["How long things take to fade in out of combat."])
-
-	local fadeOut = stack:Add(Slider(content, "fadeOutTime", L["Fade out time"], 0, 10, 0.1, L["%.1f sec"]), "slider")
-	Tooltip(fadeOut, L["How long things take to fade out."])
-
-	local combatFadeIn = stack:Add(Slider(content, "combatFadeInTime", L["Combat fade in time"], 0, 10, 0.1,
-		L["%.1f sec"]), "slider")
-	Tooltip(combatFadeIn, L["How long things take to fade in during a fight."] .. " " ..
-		L["Casts count too when a rule uses Casting."])
-
-	-- (Opacity while hidden: how much of what CineMode hides still shows; a
-	-- row's own in its Rule editor. Frames.lua ns.UpdateHiddenFloor.)
-	local hiddenAlpha = stack:Add(Slider(content, "hiddenAlpha", L["Opacity while hidden"], 0, 100, 5, L["%d%%"], 100,
-		function() ns.BumpSettings() end), "slider")
-	Tooltip(hiddenAlpha, L["How much of what CineMode hides still shows. 0%: hidden completely."] .. " " ..
-		L["A row's Rule editor can set its own."])
-
-	local calmFull, calmPet -- (below; hidden while the Calm Timer is Off)
-	local calm = stack:Add(Slider(content, "calmTime", L["Calm Timer"], 0, 120, 5, function(value)
-		return value == 0 and L["As soon as a fight ends"]
-			or L["%d sec after a fight"]:format(value)
-	end, nil, function()
-		if calmFull then calmFull:Refresh() end
-		if calmPet then calmPet:Refresh() end
-	end), "slider")
-	Tooltip(calm, L["How long after a fight before CineMode comes back."])
-
-	-- Off at the left end; past it, how long after you're back to full the
-	-- Calm Timer ends (calmEndsAtFull and calmFullAfter).
-	RecordKey(content, "calmEndsAtFull")
-	RecordKey(content, "calmFullAfter")
-	calmFull = Slider(content, {
-		key = "calmFullAfter",
-		get = function()
-			local db = ns.GetDB()
-			return db.calmEndsAtFull and (db.calmFullAfter or 0) or -1
-		end,
-		set = function(value)
-			local db = ns.GetDB()
-			db.calmEndsAtFull = value >= 0
-			if value >= 0 then
-				db.calmFullAfter = value
-			end
-		end,
-	}, L["Exit Calm Timer when healthy"], -1, 15, 1, function(value)
-		if value < 0 then
-			return L["Off"]
-		end
-		return value == 0 and L["as soon as you're healthy"] or L["%d sec after you're healthy"]:format(value)
-	end, nil, function()
-		-- (Just the checkbox below: a full Refresh on every step of a drag lags.)
-		if calmPet then calmPet:Refresh() end
-	end)
-	stack:Add(calmFull, "slider")
-	Tooltip(calmFull, L["Ends the Calm Timer early once your health and power are back to full."])
-
-	-- (Indented under it, as its sub-option.)
-	calmPet = Check(content, "calmEndsAtFullPet", L["Include your pet"],
-		L["With a pet out, its health must be full too."])
-	stack:Add(calmPet, "check", 16)
-	GreyUnless(calmPet, function(db) return db.calmEndsAtFull end)
-
-	-- (Both do nothing with the Calm Timer Off: hidden, their room kept.)
-	for _, control in ipairs({ calmFull, calmPet }) do
-		local refresh = control.Refresh
-		control.Refresh = function(self)
-			refresh(self)
-			local shown = (tonumber(ns.GetDB().calmTime) or 0) > 0
-			self:SetShown(shown)
-			if self.rowName then self.rowName:SetShown(shown) end
-		end
-	end
-
-	-- Set aside for now (hidden, their settings kept as they are): the Exit
-	-- CineMode section. (Mouseover has its own page.)
-	local setAside = {}
-
-	-- One column of sections, each below the last: what brings the UI back,
-	-- combat text, your portrait.
-	local revealHeader = Header(content, L["Exit CineMode"], calm, -24)
-	revealHeader:SetPoint("TOPLEFT", calm.rowName or calm, "BOTTOMLEFT", -2, -24)
-
-	local cast = Check(content, "revealOnCast", L["While casting"],
-		L["Includes mounting and hearthstone casts."])
-	cast:SetPoint("TOPLEFT", revealHeader, "BOTTOMLEFT", -2, -6)
-
-	-- (Opening windows and Talking to NPCs show, in the stack: see below.)
-	local npcs = Check(content, "revealAtNPCs", L["Talking to NPCs"],
-		L["Exit CineMode while an NPC window, like a quest giver or vendor, is open."])
-
-	-- Stored the other way round (stayWithWindows), like the rest of this
-	-- section reading as what brings the UI back.
-	local windows = Check(content, "stayWithWindows", L["Opening windows"],
-		L["Exit CineMode while a game window, like your bags or the map, is open."], function(value)
-			ns.GetDB().stayWithWindows = not value
-		end)
-	windows.Refresh = function(self) self:SetChecked(not ns.GetDB().stayWithWindows) end
-
-	local drag = Check(content, "revealOnDrag", L["While dragging something"],
-		L["Picking up an item or spell brings the UI back until you put it down."])
-	drag:SetPoint("TOPLEFT", cast, "BOTTOMLEFT", 0, -2)
-
-	local returnDelay = Slider(content, "returnDelay", L["Back into CineMode after"], 0, 60, 1, L["%d sec"])
-	returnDelay:SetPoint("TOPLEFT", drag, "BOTTOMLEFT", 4, -26)
-	Tooltip(returnDelay, L["How long things must stay calm before CineMode comes back."])
-
-	for _, control in ipairs({ revealHeader, cast, drag, returnDelay }) do
-		setAside[#setAside + 1] = control
-	end
-	for _, control in ipairs(setAside) do
-		control:Hide()
-		control.searchSkip = true -- (not on any page now: /run CinematicDB.key reaches them)
-	end
-
-	-- (Standard Frames' In combat rows, brought up early.)
-	local hostileCast = Check(content, "fadeInOnHostileCast", L["Cast fade into combat"],
-		L["Casting at an enemy out of combat brings up your combat frames."])
-	stack:Add(hostileCast, "check")
-	GreyUnless(hostileCast, function(db) return ns.StaysInCombat(db) end)
-
-	-- What takes you out of CineMode: fights, places, groups and moving (from
-	-- the main page, 2026-11-11), then windows (the rest of the section set
-	-- aside above): its own tab. (Windows and NPCs, made above, go with it.)
-	TakeInto(1)
-	for _, control in ipairs({ windows, npcs }) do control:SetParent(subHosts[2]) end
-	-- Two columns of boxes (2026-11-21): fights and places, When moving at
-	-- the bottom of the first with its sliders; the rest of the places,
-	-- groups, windows and NPCs in the second.
-	stack = Stack(TabTop(2), "label", true)
-	local column2Top = CreateFrame("Frame", nil, subHosts[2])
-	column2Top:SetSize(1, 1)
-	column2Top:SetPoint("TOPLEFT", subHosts[2], "TOPLEFT", 240, 0)
-	local stack2 = Stack(column2Top, "label", true)
-	SetSection(content, L["Exit CineMode"]) -- (no heading: the tab says it; for search and the modules)
-
-	-- Stored the other way round (stayInCombat), as the Standard Frames page's lists apply while staying.
-	local combat = Check(content, "stayInCombat", L["In combat"],
-		L["Being in combat brings the UI back."], function(value)
-			ns.GetDB().stayInCombat = not value
-			Refresh()
-		end)
-	combat.Refresh = function(self) self:SetChecked(not ns.GetDB().stayInCombat) end
-	stack:Add(combat, "check")
-
-	-- Places in the same order as every other place list (PlaceList).
-	local world = Check(content, "offInWorld", L["In the open world"],
-		L["Anywhere outside cities, dungeons and raids."])
-	stack:Add(world, "check")
-
-	local cities = Check(content, "offInCities", L["In cities"],
-		L["Capital cities, including Dalaran."])
-	stack:Add(cities, "check")
-
-	local dungeons = Check(content, "offInDungeons", L["In dungeons"],
-		L["Keep the normal UI in dungeons and scenarios."])
-	stack:Add(dungeons, "check")
-
-	local raids = Check(content, "offInRaids", L["In raids"])
-	stack:Add(raids, "check")
-
-	local pvp = Check(content, "offInPvP", L["In PvP"],
-		L["While you're flagged for PvP out in the world."])
-	stack:Add(pvp, "check")
-
-	local bgs = Check(content, "offInBGs", L["In battlegrounds"], L["Battlegrounds and arenas."])
-	stack2:Add(bgs, "check")
-
-	local party = Check(content, "offInParty", L["In a party"],
-		L["Keep the normal UI while you're in a party (but not a raid group)."])
-	stack2:Add(party, "check")
-
-	local raidGroup = Check(content, "offInRaidGroup", L["In a raid group"],
-		L["Keep the normal UI while you're in a raid group, wherever you are."])
-	stack2:Add(raidGroup, "check")
-
-	local moving = Check(content, "offWhileMoving", L["When moving"],
-		L["Walking or riding around brings the UI back."],
-		function(value)
-			ns.GetDB().offWhileMoving = value
-			Refresh()
-		end)
-	stack:Add(moving, "check")
-
-	-- (Indented under Moving, as its sub-options.)
-	local movingStill = Slider(content, "movingStillAfter", L["Back after stopping"], 1, 60, 1, L["%d sec"])
-	Tooltip(movingStill, L["CineMode comes back once you've stood still this long."])
-	GreyUnless(movingStill, function(db) return db.offWhileMoving and not db.exitByRow end)
-	stack:Add(movingStill, "slider", 16)
-
-	local movingBack = Slider(content, "movingBackAfter", L["Back after moving"], 1, 60, 1, L["%d sec"])
-	Tooltip(movingBack, L["CineMode comes back once you've kept moving this long."])
-	GreyUnless(movingBack, function(db) return db.offWhileMoving and not db.exitByRow end)
-	stack:Add(movingBack, "slider", 16)
-
-	stack2:Add(windows, "check")
-	stack2:Add(npcs, "check")
-
-	-- Or a Show in row instead (exitByRow): ticked, the boxes above grey and
-	-- count for nothing (Core.lua: ns.StaysInCombat, ns.ExitRowOn), the row
-	-- deciding where CineMode exits; unticked, the row greys.
-	local function BoxesUsed(db) return not db.exitByRow end
-	for _, box in ipairs({ combat, world, cities, dungeons, raids, pvp, bgs, party, raidGroup, moving, windows, npcs }) do
-		GreyUnless(box, BoxesUsed)
-	end
-	local useRow = Check(content, "exitByRow", L["Use a Show in row instead"],
-		L["The row below picks where CineMode exits, in place of the boxes above."], function(value)
-			ns.GetDB().exitByRow = value
-			Refresh()
-		end)
-	stack:Add(useRow, "check")
-	ns.ShowTable(content, useRow, {
-		opts = { quiet = true, anyFight = true },
-		{ key = ns.EXIT_ROW, label = L["Exit CineMode"], alwaysKey = "cineExitAlways",
-			alwaysOn = function() return ns.GetDB().cineExitAlways end,
-			setAlways = function(value) ns.GetDB().cineExitAlways = value end,
-			alwaysTip = L["Keeps CineMode off everywhere."],
-			usable = function() return ns.GetDB().exitByRow == true end },
-	}, L["Exit CineMode"])
-
-	-- Allow outside CineMode's ticks: set from each page's row on the hubs'
-	-- tabs now (2026-11-17), recorded here as this page's, in their section
-	-- still, for Reset page and the profile modules (ProfileModules.lua).
-	TakeInto(2)
-	SetSection(content, L["Allow outside CineMode"])
-	for _, tick in pairs(ns.OUTSIDE_EFFECT or {}) do RecordKey(content, tick) end
-	for _, tick in pairs(ns.OUTSIDE_CINE or {}) do RecordKey(content, tick) end
-	RecordKey(content, "outsideCinePlates")
-	RecordKey(content, "outsideCineCameras")
-
-	-- General: the old main page's settings (CreatePanel), moved onto its
-	-- tab (still counted as the Cinematic page's: the frame they were made on).
-	if panel and mainSettingsTop then
-		content.alsoResets = panel -- (Reset page covers them too)
-		for _, list in ipairs({ { panel:GetChildren() }, { panel:GetRegions() } }) do
-			for _, object in ipairs(list) do object:SetParent(subHosts[3]) end
-		end
-		mainSettingsTop:ClearAllPoints()
-		mainSettingsTop:SetPoint("TOPLEFT", subHosts[3], "TOPLEFT", -2, 0)
-	end
-
-	-- Unloaded: each left-out part, its Load button (as on its General page:
-	-- no Reset or sweep flips it) and what it is. Clicked, the one Reload box
-	-- for every change (ns.AskModulesReload).
-	ns.MakeProfilesTab(subHosts[4], content, canvas)
-	canvas.showProfiles = function()
-		PickTab(SETTINGS_TAB)
-		SubPick(4)
-	end
-	ns.MakeKeybindsTab(subHosts[5], content)
-	canvas.showKeybinds = function()
-		PickTab(SETTINGS_TAB)
-		SubPick(5)
-	end
-	if subHosts[6] then
-		ns.MakeUnloadedTab(subHosts[6], ns.UnloadedParts())
-		canvas.showUnloaded = function()
-			PickTab(SETTINGS_TAB)
-			SubPick(6)
-		end
-	end
-
-	-- The Settings tab: everything made since the overview, on a frame of its
-	-- own to show and hide (1 by 1: one with no height draws none of it).
-	-- Search still finds its settings with a hub's tab shown, and a match
-	-- opens this tab (ShowMatch's openSection).
+	-- The Settings tab: one page (UI/SettingsPage.lua), Profile and Keybinds
+	-- views of it. Search still finds its settings with a hub's tab shown, and
+	-- a match opens this tab (ShowMatch's openSection).
 	host = CreateFrame("Frame", nil, content)
-	host:SetSize(1, 1)
-	host:SetPoint("TOPLEFT")
+	host:SetSize(ns.CARD_WIDTH, 1)
+	host:SetPoint("TOPLEFT", tabsPanel, "BOTTOMLEFT", 8, -12)
 	host.searchAlways = true
 	host.openSection = function() PickTab(SETTINGS_TAB) end
-	for _, list in ipairs({ { content:GetChildren() }, { content:GetRegions() } }) do
-		for _, object in ipairs(list) do
-			if not before[object] and object ~= host then object:SetParent(host) end
-		end
-	end
-	-- (Settings a container of its own: the hubs' right-click isn't its.)
-	tabButtons[SETTINGS_TAB].canFlip = nil
-	ns.TabContainer(tabButtons[SETTINGS_TAB], host, "tabOn:CineMode:settings")
+	ns.MakeSettingsTab(host, content, canvas, host.openSection, panel)
+	tabButtons[SETTINGS_TAB].canFlip = nil -- (no switch: nothing to turn off)
 	-- The Favorites tab (Favorites.lua's tiles, made now with the page; after
 	-- the Settings tab's frame took everything made since the overview). Its
 	-- tab shows while you have a favorite, or while it's the one open (your
@@ -8749,7 +8238,6 @@ function PageMakers.CreateRevealPanel()
 		-- (Reset page: the Settings tab's alone, the only one with settings; in
 		-- "..." since 2026-12-06, canvas.pageBar's reset.)
 		if i < SETTINGS_TAB and ns.Flag(canvas:IsVisible()) then FillOverview() end
-		if i == SETTINGS_TAB then SubShown() end
 		FitContentHeight(content)
 		C_Timer.After(0, function() FitContentHeight(content) end)
 	end
@@ -8797,6 +8285,7 @@ function PageMakers.CreateRevealPanel()
 	function ns.OpenCineModeSettings()
 		if not MakeReveal("the Overview's fading link") then return end
 		PickTab(#(canvas.hubSections or {}) + 1) -- (the tab after the hubs': Settings)
+		if ns.settingsTab then ns.settingsTab.Show("home") end
 		ns.OpenOptions("CineMode")
 	end
 	-- (A left-out part's page asked for, ns.OpenOptions: Settings > Unloaded
@@ -20463,7 +19952,7 @@ do
 			button:SetText(L["Unload %s"]:format(name))
 			button.tip = L["From the next reload, none of it runs and its pages are gone."]
 		else
-			button:SetText(L["Load %s"]:format(name))
+			button:SetText(button.short and L["Load"] or L["Load %s"]:format(name)) -- (short: its name is beside it)
 			button.tip = L["Brings it back after a reload."]
 		end
 		local words = button:GetFontString()
@@ -20517,7 +20006,7 @@ function ns.LoadPartButton(content, part)
 end
 
 -- The parts left out now, in ns.PART_HUBS' order: { part, hub, what }
--- (what: its one line, the Cinematic page's tab's words).
+-- (what: its one line, its tooltip on Settings > Left out).
 function ns.UnloadedParts()
 	local WHAT = {
 		visions = "Effects that play over the world when something happens.",
@@ -20533,46 +20022,6 @@ function ns.UnloadedParts()
 		end
 	end
 	return list
-end
-
--- The Cinematic page's Settings > Unloaded tab (2026-12-05): a row for each
--- part left out (ns.UnloadedParts), its Load button (ns.MakeLoadButton, the
--- General pages' own) and its line beside it. Made once, with the page; the
--- buttons painted again as it shows. ns.unloadedButtons[part]: /cine debug
--- loadparts.
-function ns.MakeUnloadedTab(host, sections)
-	ns.unloadedButtons = {}
-	local intro = Label(host, "GameFontHighlightSmall",
-		L["These parts of Cinematic are left out: none of their code runs, and their pages are gone."])
-	intro:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
-	intro:SetWidth(560)
-	intro:SetJustifyH("LEFT")
-	-- (Every button as wide as the widest, so the lines beside them line up.)
-	local above, rows, widest = intro, {}, 0
-	for _, section in ipairs(sections) do
-		local part = section.part
-		if part then
-			local button = ns.MakeLoadButton(host, part)
-			button:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, above == intro and -14 or -8)
-			widest = math.max(widest, button:GetWidth() or 0)
-			local what = Label(host, "GameFontDisableSmall", section.what)
-			what:SetPoint("LEFT", button, "RIGHT", 12, 0)
-			what:SetWidth(400)
-			what:SetJustifyH("LEFT")
-			button.what = what
-			ns.unloadedButtons[part] = button
-			rows[#rows + 1] = button
-			above = button
-		end
-	end
-	for _, button in ipairs(rows) do
-		button.minWidth = widest
-		ns.PaintLoadButton(button)
-	end
-	-- (As it shows: each as saved now, a profile pick may have changed it.)
-	host:HookScript("OnShow", function()
-		for _, button in ipairs(rows) do ns.PaintLoadButton(button) end
-	end)
 end
 
 -- A hub's pages as cards (StylePages.lua's ns.MakeCardList), each band's
@@ -22970,26 +22419,29 @@ end
 -- Sub-page: keybinds. The same bindings as Key Bindings > AddOns, with two
 -- key slots each like Blizzard's page. heading: a header above that row.
 local KEYBINDS = {
-	{ action = "CINEMATIC_TOGGLE", label = L["Toggle CineMode"],
+	{ action = "CINEMATIC_TOGGLE", common = true, label = L["Toggle CineMode"],
 		tip = L["Turns CineMode on or off."] },
-	{ action = "CINEMATIC_HIDEUI", label = L["Hide the UI"],
+	{ action = "CINEMATIC_HIDEUI", common = true, label = L["Hide the UI"],
 		tip = L["Hides the whole UI but keeps the CineMode effects."] },
-	{ action = "CINEMATIC_SCREENSHOT", label = L["Take a CineShot"],
+	{ action = "CINEMATIC_SCREENSHOT", common = true, label = L["Take a CineShot"],
 		tip = L["Takes a screenshot with the UI hidden."] },
-	{ action = "CINEMATIC_TOGGLEEFFECTS", label = L["Toggle visual effects"],
-		tip = L["Turns the visual effects on or off."] },
-	{ action = "CINEMATIC_TOGGLELETTERBOX", show = function() return ns.ModuleLoaded("atmosphere") end, label = L["Toggle letterbox bars"],
-		tip = L["Shows or hides the letterbox bars."] },
-	{ action = "CINEMATIC_HIDECURSOR", label = L["Hide Cursor till moves"],
-		tip = L["Hides the cursor until you move the mouse."] },
-	{ action = "CINEMATIC_RELOAD", label = L["Reload the UI"],
-		tip = L["Reloads the UI."] },
-	{ action = "CINEMATIC_TOGGLESETTINGS", label = L["Toggle settings"],
+	{ action = "CINEMATIC_TOGGLESETTINGS", common = true, label = L["Open settings"],
 		tip = L["Opens or closes Cinematic's settings."] },
-	-- (The keyboard map and the wheels are Quality of Life's: no rows with it
-	-- left out, Modules.lua, 2026-12-05.)
-	{ action = "CINEMATIC_KEYMAP", show = function() return ns.ModuleLoaded("qol") end, label = L["Keyboard map"],
-		tip = L["Hold or tap to see what each key on your keyboard does."] },
+	{ action = "CINEMATIC_PINFRAME", common = true, label = L["Pin a frame"],
+		tip = L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] },
+	{ action = "CINEMATIC_TOGGLELETTERBOX", show = function() return ns.ModuleLoaded("atmosphere") end, label = L["Letterbox bars"],
+		tip = L["Shows or hides the letterbox bars."] },
+	{ action = "CINEMATIC_TOGGLEEFFECTS", label = L["Visual effects"],
+		tip = L["Turns the visual effects on or off."] },
+	{ action = "CINEMATIC_HIDECURSOR", label = L["Hide the cursor"],
+		tip = L["Hides the cursor until you move the mouse."] },
+	{ action = "CINEMATIC_TOGGLETOOLTIPS", label = L["Tooltips"], find = L["Show or hide tooltips"], -- (find: its name in the search)
+		tip = L["Turns the Tooltips page on or off (its Enable Page switch)."] },
+	{ action = "CINEMATIC_STOPCAM", show = function() return ns.ModuleLoaded("cameras") end, label = L["Stop the camera"],
+		tip = L["Stops whichever of Cinematic's cameras is running now, however it started."] },
+	-- (ChatCam.lua: its code runs after this file loads, Modules.lua: asked as the page shows.)
+	{ action = "CLICK CinematicChatTargetButton:LeftButton", show = function() return ns.ChatCamCommand ~= nil end,
+		label = L["Target the last speaker"], tip = L["Targets the last NPC who spoke near you."] },
 	-- (Its button only for who has it on, Core.lua; a key already set can still be cleared.)
 	{ action = "CLICK CinematicQuestItemButton:LeftButton", show = function()
 		return ns.ModuleLoaded("visions") and (ns.QuestRowShown("questItemButton")
@@ -22998,17 +22450,18 @@ local KEYBINDS = {
 		tip = L["Uses the item on Quest Vision's quest item button, while it shows."] },
 	{ action = "CINEMATIC_QUESTSENSE", show = function() return not ns.questSenseParked and ns.ModuleLoaded("visions") end, label = L["Quest Sense"],
 		tip = L["Lights up nearby quest mobs and objects for a few seconds."] },
-	-- (ChatCam.lua: its code runs after this file loads, Modules.lua: asked as the page shows.)
-	{ action = "CLICK CinematicChatTargetButton:LeftButton", show = function() return ns.ChatCamCommand ~= nil end,
-		label = L["Target the last speaker"], tip = L["Targets the last NPC who spoke near you."] },
-	{ action = "CINEMATIC_STOPCAM", show = function() return ns.ModuleLoaded("cameras") end, label = L["Stop the camera"],
-		tip = L["Stops whichever of Cinematic's cameras is running now, however it started."] },
+	-- (The keyboard map and the wheels are Quality of Life's: no rows with it
+	-- left out, Modules.lua, 2026-12-05.)
+	{ action = "CINEMATIC_KEYMAP", show = function() return ns.ModuleLoaded("qol") end, label = L["Keyboard map"],
+		tip = L["Hold or tap to see what each key on your keyboard does."] },
+	{ action = "CINEMATIC_RELOAD", label = L["Reload the UI"],
+		tip = L["Reloads the UI."] },
 }
+ns.KEYBIND_ROWS = KEYBINDS -- (Settings > Keybinds, UI/SettingsPage.lua: common ones first, the rest under + More)
 -- (No row here since 2026-12-25, the user: "no one uses the visions camera or scene keys": the visions'
 -- and cameras' own keys (Bindings.xml keeps them: a key already set works, and the game's Key Bindings
 -- lists them), the wheels' and Shoulder Cam's (on their pages), the scene keys (a trigger's Starts tab).)
--- The pin and tooltip keys, then key groups (built in ns.MakeKeybindsTab, Frames.lua's
--- db.keyGroups). The rows a group can hold, by
+-- Key groups (Frames.lua's db.keyGroups): the rows a group can hold, by
 -- the Standard Frames page's tabs, for its frame picker: ns.FRAME_KEY_ROWS,
 -- the rows a Mouseover group can hold (not the Highlight rows: game
 -- settings, no frame). (Single frames had keys of their own before key
@@ -23042,14 +22495,6 @@ do
 	end
 end
 
--- (Two single keys under one heading: the pin key and the tooltip key.)
-for _, each in ipairs({
-	{ action = "CINEMATIC_PINFRAME", label = L["Pin frame/group"], heading = L["Frame and tooltip keys"],
-		tip = L["Press it with the mouse on a frame to keep it and its group up, whatever its rows say. Press again to let them go."] },
-	-- (The one tooltip key; the Back to their Show in rows button and the key groups follow it.)
-	{ action = "CINEMATIC_TOGGLETOOLTIPS", label = L["Show or hide tooltips"],
-		tip = L["Turns the Tooltips page on or off (its Enable Page switch)."] },
-}) do KEYBINDS[#KEYBINDS + 1] = each end
 -- The Keybinds page's six tabs (till 2026-12-25: 1 General, 2 Wheels, 3 Visions, 4 Cameras, 5 Scene keys,
 -- 6 Frames) each had a switch ("tabOn:Keybinds:<n>"): off, the keys on it do nothing (Bindings.xml asks
 -- Cinematic_KeyOn; the frame keys' button asks too). The tabs are gone; one a player had off stays off till
@@ -23107,7 +22552,8 @@ local function KeyText(key)
 	return GetBindingText and GetBindingText(key) or key
 end
 
-local frameKeyLabels = {} -- (the Frames tab's row names: "hidden" or "shown" after one forced by its key)
+local frameKeyLabels = {} -- (the key groups' names: "hidden" or "shown" after one forced by its key)
+ns.frameKeyLabels = frameKeyLabels
 local function RefreshKeybinds()
 	for _, each in ipairs(frameKeyLabels) do
 		local state = ns.FrameKeyState(each.key)
@@ -23276,343 +22722,6 @@ local function CreateKeybindButton(parent, action, slot)
 	Tooltip(button, L["Click, then press a key; right-click to clear."])
 	keybindButtons[#keybindButtons + 1] = button
 	return button
-end
-
--- The Keybinds tab (Cinematic > Settings, 2026-12-05; its own page before):
--- host, the tab's frame; page, the Cinematic page's content (its height fit).
--- Each section (its tab once) under a heading with its switch, one under
--- another. Made the first time the tab shows.
-function ns.MakeKeybindsTab(host, page)
-	local content = host
-	local subtitle = CreateFrame("Frame", nil, host)
-	subtitle:SetSize(1, 1)
-	subtitle:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
-
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
-	-- step more, to keep the change small.)
-	local function MakeBody()
-	-- One page, every row one under another (2026-12-25, the user: "just merging that into keybinds one
-	-- tab"; a tab per section since 2026-12-06).
-	local SECTION_WIDTH = 530 -- (a row: its label, both slots and its "?")
-	local body = CreateFrame("Frame", nil, content)
-	body:SetSize(1, 1)
-	body:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -6)
-	body.searchAlways = true
-	local made -- (true once every row is made: the key groups lay the page out again)
-	-- Keys an old tab's switch left off (ns.KeybindsOff): a button over the rows turns them on, there
-	-- only while some are off; the rows hang on its frame, so they close up once it's gone.
-	local off = CreateFrame("Frame", nil, body)
-	off:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, 0)
-	off:SetSize(1, 1)
-	local turnOn = ns.PanelButton(off)
-	turnOn:SetSize(266, 22)
-	turnOn:SetPoint("TOPLEFT", off, "TOPLEFT", 0, -2)
-	turnOn:SetText(L["Turn keys back on"])
-	Tooltip(turnOn, L["Some of your Cinematic keys are switched off. Click to turn them all on."])
-	local last = off -- (what the next row goes under)
-	-- The tab as tall as its rows (the page's height counts its
-	-- frames two deep: the rows are three), the page fit to it.
-	local function Layout()
-		local anyOff = ns.KeybindsOff()
-		turnOn:SetShown(anyOff)
-		off:SetHeight(anyOff and 34 or 1)
-		local top, bottom = host:GetTop(), last:GetBottom()
-		if top and bottom then host:SetHeight(math.max(1, top - bottom + 8)) end
-		FitContentHeight(page)
-	end
-	turnOn:SetScript("OnClick", function()
-		ns.TurnKeybindsOn()
-		Layout()
-	end)
-
-	-- Key groups (the page's last, as the list grows): a key for the
-	-- frames you pick, showing or hiding just those (Frames.lua's
-	-- db.keyGroups). Each group: its name, two key slots, delete, and its
-	-- frames in a menu of ticks by heading. Laid out again on every change.
-	local function BuildKeyGroups(body, above)
-		local WIDTH, CARD, GAP = SECTION_WIDTH - 12, 54, 6
-		local KEY_W = 130
-		-- Heading, with New key group at its right; a line on what they do under it.
-		local heading = Label(body, "GameFontNormal", L["Key groups"])
-		heading:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -20)
-		local add = ns.PanelButton(body)
-		add:SetSize(KEY_W * 2 + 6, 22)
-		add:SetText(L["New key group"])
-		add:SetPoint("LEFT", heading, "LEFT", WIDTH - 2 - 22 - 4 - (KEY_W * 2 + 6), 0)
-		Tooltip(add, L["A key group of your own: name it, set its key and pick its frames."])
-		local intro = Label(body, "GameFontDisableSmall", L["A key for any set of frames of your own: press it to hide them, press it again to bring them back, in or out of " ..
-			"CineMode. Hover Groups have their own key, on the Mouseover page."])
-		intro:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
-		intro:SetWidth(WIDTH)
-		intro:SetJustifyH("LEFT")
-		local box = CreateFrame("Frame", nil, body)
-		box:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -8)
-		box:SetSize(WIDTH, 30)
-		local rows = {}
-		local none = Label(box, "GameFontDisableSmall", L["No key groups yet."])
-		none:SetPoint("TOPLEFT", box, "TOPLEFT", 4, -2)
-		local LayoutGroups -- (below)
-		-- A group's frames: the picked rows' names (all of them: the card's
-		-- line cuts it short, its tooltip shows the rest).
-		local function MembersText(group)
-			local names = {}
-			for _, picks in ipairs(ns.FRAME_KEY_ROWS or {}) do
-				for _, item in ipairs(picks) do
-					for _, member in ipairs(group.members or {}) do
-						if member == item.key then names[#names + 1] = item.hoverLabel or item.label break end
-					end
-				end
-			end
-			return names
-		end
-		local function HasMember(group, key)
-			for i, member in ipairs(group.members or {}) do
-				if member == key then return i end
-			end
-		end
-		-- A card per group: its icon down the left; its name and keys on the
-		-- top line, delete at the end; its frames under the name, and the
-		-- menu that picks them under the keys.
-		local function MakeRow()
-			local row = CreateFrame("Frame", nil, box)
-			row:SetSize(WIDTH, CARD)
-			row.bg = row:CreateTexture(nil, "BACKGROUND")
-			row.bg:SetAllPoints()
-			row.bg:SetColorTexture(1, 1, 1, 0.04)
-			row.edge = row:CreateTexture(nil, "BORDER")
-			row.edge:SetPoint("TOPLEFT")
-			row.edge:SetPoint("BOTTOMLEFT")
-			row.edge:SetWidth(2)
-			row.edge:SetColorTexture(0.8, 0.65, 0.2, 0.6)
-			-- (Its icon: the Hover Group's it was copied from, else a key.)
-			row.icon = row:CreateTexture(nil, "ARTWORK")
-			row.icon:SetSize(36, 36)
-			row.icon:SetPoint("LEFT", 9, 0)
-			row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-			row.name = ns.SkinEditBox(CreateFrame("EditBox", nil, row, "InputBoxTemplate"))
-			row.name:SetSize(WIDTH - 22 - KEY_W * 2 - 6 - 80, 20)
-			row.name:SetPoint("TOPLEFT", 58, -5)
-			row.name:SetAutoFocus(false)
-			row.name:SetMaxLetters(40)
-			row.name:SetFontObject("GameFontNormal")
-			row.name:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-			row.name:SetScript("OnEscapePressed", function(self)
-				self:SetText(row.group and row.group.name or "")
-				self:ClearFocus()
-			end)
-			row.name:SetScript("OnEditFocusLost", function(self)
-				local text = (self:GetText() or ""):match("^%s*(.-)%s*$")
-				local group = row.group
-				if group and text ~= "" and text ~= group.name then
-					group.name = text
-					ns.NameKeyGroupBinding(group)
-				end
-				self:SetText(group and group.name or "")
-			end)
-			Tooltip(row.name, L["The group's name: click to change it."])
-			row.delete = ns.SkinClose(CreateFrame("Button", nil, row, "UIPanelCloseButton"))
-			row.delete:SetSize(22, 22)
-			row.delete:SetPoint("TOPRIGHT", -2, -4)
-			Tooltip(row.delete, L["Deletes this group and its keys."])
-			row.second = CreateKeybindButton(row, "", 2)
-			row.second:SetWidth(KEY_W)
-			row.second:SetPoint("RIGHT", row.delete, "LEFT", -4, 0)
-			row.first = CreateKeybindButton(row, "", 1)
-			row.first:SetWidth(KEY_W)
-			row.first:SetPoint("RIGHT", row.second, "LEFT", -6, 0)
-			-- ("hidden" or "shown" while its key has them, on the frames' line: RefreshKeybinds.)
-			row.state = Label(row, "GameFontHighlightSmall", "")
-			row.state:SetPoint("TOPRIGHT", row.first, "BOTTOMLEFT", -10, -8)
-			row.stateEntry = { label = row.state, text = "" }
-			frameKeyLabels[#frameKeyLabels + 1] = row.stateEntry
-			-- Its frames, one line (cut short; the tooltip has them all).
-			row.frames = Label(row, "GameFontHighlightSmall", "")
-			row.frames:SetPoint("TOPLEFT", 64, -32)
-			row.frames:SetPoint("RIGHT", row.state, "LEFT", -6, 0)
-			row.frames:SetJustifyH("LEFT")
-			row.frames:SetWordWrap(false)
-			row.framesHit = CreateFrame("Frame", nil, row)
-			row.framesHit:SetAllPoints(row.frames)
-			row.framesHit:SetScript("OnEnter", function(self)
-				local names = row.group and MembersText(row.group) or {}
-				if #names == 0 then return end
-				GameTooltip:SetOwner(self, "ANCHOR_TOP")
-				GameTooltip:SetText(row.group.name or "", 1, 0.82, 0)
-				GameTooltip:AddLine(table.concat(names, ", "), 1, 1, 1, true)
-				GameTooltip:Show()
-			end)
-			row.framesHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
-			-- The frame picker: a button with the count, its menu of ticks (by
-			-- heading) made only when it's clicked: a dropdown per group built
-			-- every group's 200-odd ticks each time the page was laid out.
-			if MenuUtil and ns.ContextMenu then
-				local menu = ns.PanelButton(row)
-				row.menu = menu
-				menu:SetSize(KEY_W * 2 + 6, 20)
-				menu:SetPoint("TOPLEFT", row.first, "BOTTOMLEFT", 0, -4)
-				menu.searchSkip = true -- (it shows a count, not a label)
-				menu:SetScript("OnClick", function(self)
-					local group = row.group
-					if not group then return end
-					ns.ContextMenu(self, function(_, root)
-						for _, picks in ipairs(ns.FRAME_KEY_ROWS or {}) do
-							local shown = {}
-							for _, item in ipairs(picks) do
-								if ns.OptionAvailable(item) then shown[#shown + 1] = item end
-							end
-							if #shown > 0 then
-								local sub = root:CreateButton(picks.heading)
-								for _, item in ipairs(shown) do
-									sub:CreateCheckbox(item.hoverLabel or item.label,
-										function() return HasMember(group, item.key) ~= nil end,
-										function()
-											group.members = group.members or {}
-											local at = HasMember(group, item.key)
-											if at then
-												table.remove(group.members, at)
-											else
-												group.members[#group.members + 1] = item.key
-											end
-											ns.KeyGroupsChanged()
-											LayoutGroups()
-											return MenuResponse and MenuResponse.Refresh
-										end)
-								end
-							end
-						end
-					end)
-				end)
-				Tooltip(menu, L["Pick the frames this group's key shows and hides."])
-			end
-			return row
-		end
-		add:SetScript("OnClick", function()
-			-- (At the top, right under the button, its name picked to type over.)
-			-- (Named Key group 1, 2...: the lowest number no group's name has.)
-			local taken = {}
-			for _, group in ipairs(ns.KeyGroups()) do taken[group.name or ""] = true end
-			local number = 1
-			while taken[L["Key group %d"]:format(number)] do number = number + 1 end
-			ns.AddKeyGroup(L["Key group %d"]:format(number), nil, nil, true)
-			LayoutGroups()
-			local first = rows[1]
-			if first then
-				first.name:SetFocus()
-				first.name:HighlightText()
-			end
-		end)
-		function LayoutGroups()
-			StopListening()
-			local groups = ns.KeyGroups()
-			local y = 0
-			for index, group in ipairs(groups) do
-				local row = rows[index] or MakeRow()
-				rows[index] = row
-				row.group = group
-				row:ClearAllPoints()
-				row:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -y)
-				row:Show()
-				row.name:SetText(group.name or "")
-				row.name:SetCursorPosition(0)
-				row.icon:SetTexture(group.icon or "Interface\\Icons\\INV_Misc_Key_03")
-				local names = MembersText(group)
-				row.frames:SetText(#names > 0 and table.concat(names, ", ")
-					or "|cff808080" .. L["No frames yet: pick them on the right"] .. "|r")
-				local action = "CLICK " .. ns.FRAME_KEY_BUTTON .. ":g" .. tostring(group.id)
-				row.first.action, row.second.action = action, action
-				row.stateEntry.key = "g" .. tostring(group.id)
-				row.delete:SetScript("OnClick", function()
-					ns.DeleteKeyGroup(index)
-					LayoutGroups()
-				end)
-				if row.menu then
-					row.menu:SetText(L["Pick frames (%d)"]:format(#names))
-				end
-				y = y + CARD + GAP
-			end
-			for i = #groups + 1, #rows do
-				rows[i]:Hide()
-				rows[i].group = nil
-				rows[i].stateEntry.key = nil
-			end
-			none:SetShown(#groups == 0)
-			box:SetHeight(#groups == 0 and 18 or math.max(1, y - GAP))
-			RefreshKeybinds()
-			if made then Layout() end -- (the page, once its rows are made)
-		end
-		box:SetScript("OnShow", LayoutGroups)
-		LayoutGroups()
-		return box
-	end
-
-	ns.keybindRows = {} -- (the rows' actions, in order: the tests')
-	for _, bind in ipairs(KEYBINDS) do
-		-- (A key for something this client doesn't have, or in a part left out, Modules.lua: no row.)
-		if not bind.show or bind.show() then
-			if bind.heading then
-				SetSection(content, bind.heading)
-				local heading = Label(body, "GameFontNormal", bind.heading)
-				heading:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -18)
-				last = heading
-			end
-			ns.keybindRows[#ns.keybindRows + 1] = bind.action
-			local label = Label(body, "GameFontHighlight", bind.label)
-			label:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, last == off and -4 or -12)
-			label:SetWidth(200)
-			local first = CreateKeybindButton(body, bind.action, 1)
-			first:SetPoint("LEFT", label, "RIGHT", 10, 0)
-			local second = CreateKeybindButton(body, bind.action, 2)
-			second:SetPoint("LEFT", first, "RIGHT", 8, 0)
-			if bind.action == "CINEMATIC_PINFRAME" then first.pinClickSlot, second.pinClickSlot = true, true end
-			-- What the key does, behind a "?" after its slots.
-			last = PageIntro(body, second, bind.tip, label)
-		end
-	end
-	-- A button that hands every frame its key set back to its row, over the key columns, then the key groups.
-	-- (No tick for "reset frame keys after a reload": always on, Core.lua's frameKeysReset,
-	-- true to start with, a frame its key showed or hid is back to its row after a reload
-	-- or logging in. A player who had it off keeps it off, unseen.)
-	do
-		local clear = ns.PanelButton(body)
-		clear:SetSize(266, 22)
-		clear:SetText(L["Back to their Show in rows"])
-		local clearX = SECTION_WIDTH - 12 - 2 - 22 - 4 - 266 + 4
-		clear:SetPoint("TOPLEFT", last, "BOTTOMLEFT", clearX, -12)
-		local above = CreateFrame("Frame", nil, body)
-		above:SetSize(1, 1)
-		above:SetPoint("TOPLEFT", clear, "BOTTOMLEFT", -clearX, 0)
-		clear:SetScript("OnClick", function() ns.ShowAllFrameKeys() end)
-		Tooltip(clear, L["Frames you've shown or hidden with their keys below go back to what their Show in row says."])
-		SetSection(content, L["Key groups"])
-		last = BuildKeyGroups(body, above)
-	end
-	-- (The rows' "?"s aren't a title's: none taken for one.)
-	body.pageHelp, body.pageHelpLast, body.pageTitle = nil, nil, nil
-	ns.keybindsOffButton = turnOn -- (the tests')
-	made = true
-	Layout()
-
-	local events = CreateFrame("Frame", nil, host)
-	events:RegisterEvent("UPDATE_BINDINGS")
-	events:SetScript("OnEvent", RefreshKeybinds)
-	host:HookScript("OnShow", function()
-		RefreshKeybinds()
-		Layout()
-	end)
-	host:HookScript("OnHide", StopListening)
-	RefreshKeybinds()
-	-- (Laid out again a frame after, its rows' text measured by then.)
-	C_Timer.After(0, function()
-		if host:IsVisible() then
-			RefreshKeybinds()
-			Layout()
-		end
-	end)
-	end
-	-- (Made the first time the tab shows, or ahead at a quiet moment, as the
-	-- pages are: lazyPages, the tab's frame its canvas.)
-	ns.MakeKeybindsBody = lazyPages.Add(host, "Keybinds", MakeBody) -- (tests: made without showing)
 end
 
 ns.RefreshOptions = function() Refresh() end
@@ -24120,13 +23229,13 @@ StaticPopupDialogs.CINEMATIC_PROFILE_RESET_POINT = {
 }
 -- Save: the profile as it is now becomes what Reset goes back to (the one
 -- it replaces kept among the backups: Profiles.lua). No question asked.
-local function SaveResetPoint(name)
+function ns.SaveProfilePoint(name)
 	ns.SaveResetPoint(name)
 	ns.Print(L["profile %s saved: Reset puts it back to this"]:format(ns.ProfileLabel(name)))
 	Refresh()
 end
 -- Reset profile's question: back to the reset point, or to how it started.
-local function AskResetProfile()
+function ns.AskResetProfile()
 	local label = ns.ProfileLabel(ns.ActiveProfile())
 	ns.ShowPopup(ns.HasResetPoint() and "CINEMATIC_PROFILE_RESET_POINT" or "CINEMATIC_PROFILE_RESET", label)
 end
@@ -24219,456 +23328,6 @@ StaticPopupDialogs.CINEMATIC_ADDON_RESET_ALL = {
 	cineReload = 1,
 	timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
 }
-
--- The game's right-click menus (not on Classic Era): a profile card's.
-local PROFILE_MENUS = MenuUtil and MenuUtil.CreateContextMenu and true or false
-
--- The Profiles tab (Cinematic > Settings, 2026-12-08; its own page in the
--- left list before, with two tabs): host, the tab's frame; page, the
--- Cinematic page's content (its height fit); canvas, its scroll page. Two
--- headings, one under the other (the user's pick, 2026-12-08: "One tab, two
--- headings"): Profiles (the cards, their box, managing and sharing), then
--- Customize (the active profile's parts). Made the first time the tab shows.
-function ns.MakeProfilesTab(host, page, canvas)
-	local content = page
-
-	-- (Everything below is made the first time the tab is needed, not at
-	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
-	-- step more, to keep the change small.)
-	local function MakeBody()
-	-- Each part under its heading (its tab till 2026-12-08). The page's
-	-- height counts frames two deep and these are three: the tab's frame is
-	-- sized to them (FitTab, below).
-	local pickHead = Label(host, "GameFontNormalLarge", L["Profiles"])
-	pickHead:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
-	local pickHost = CreateFrame("Frame", nil, host)
-	pickHost:SetSize(1, 1)
-	pickHost:SetPoint("TOPLEFT", pickHead, "BOTTOMLEFT", 0, -10)
-	local customHead = Label(host, "GameFontNormalLarge", L["Customize"])
-	local customHost = CreateFrame("Frame", nil, host)
-	customHost:SetSize(1, 1)
-	customHost:SetPoint("TOPLEFT", customHead, "BOTTOMLEFT", 0, -10)
-	ns.profileHeads = { pickHead, customHead } -- (the tests')
-	-- (Its sections by the names it had: the profile modules find them,
-	-- ProfileModules.lua.)
-	SetSection(pickHost, L["Profiles"])
-	SetSection(customHost, L["Customize"])
-
-	-- Ticked, this character keeps the one it's on as its own.
-	local perChar = Check(pickHost, nil, L["Use a profile just for this character"],
-		L["This character keeps its own profile."], function(value)
-			ns.SetCharacterProfile(value)
-			Refresh()
-		end)
-	perChar.noSettingId = true -- (the character's, not a profile setting: no id for /cine find)
-	-- (With the profile your other characters use: the account's.)
-	perChar.Refresh = function(self)
-		self:SetChecked(ns.IsCharacterProfile())
-		local text = self.Text or self.text
-		if text and ns.GetDB() then
-			text:SetText((L["Use a profile just for this character |cff808080(other characters use %s)|r"])
-				:format(ns.ProfileLabel(ns.GetDB().profile or ns.ActiveProfile())))
-		end
-	end
-	perChar:SetPoint("TOPLEFT", pickHost, "TOPLEFT", -2, 0)
-
-	-- (Where the cards start: no "Profiles" header, the page's title says it.)
-	local header = CreateFrame("Frame", nil, pickHost)
-	header:SetSize(1, 1)
-	header:SetPoint("TOPLEFT", perChar, "BOTTOMLEFT", 2, -2)
-
-	-- Drawn as the welcome window is (Welcome.lua's flat look): a card per
-	-- profile (its icon, name and a line) and one to start a new one, a box
-	-- under them saying what the one pointed at does (a button's too, or else
-	-- the active profile's), the welcome window's Customize panel, then flat
-	-- buttons to manage and share. Clicking a card switches to it; clicking
-	-- yours when it's active picks its icon.
-	local S = ns.FlatStyle
-	local WIDTH, GAP, PER_ROW, CARD_H = 580, 10, 4, 124
-	local CARD_W = (WIDTH - (PER_ROW - 1) * GAP) / PER_ROW
-	local LEVELS = {} -- built-in profile -> its welcome level (the card's line)
-	for _, level in ipairs(ns.WELCOME_LEVELS) do LEVELS[level.profile] = level end
-	local active -- (the gold one, or nil until a new player picks one)
-	local cells = {}
-	local tips = {} -- (every button's, to size the box)
-	local Layout -- (below)
-	-- (Any icon the game has: IconBrowser.lua.)
-	local picker = ns.IconBrowser(canvas, function(name, file)
-		ns.SetProfileIcon(name, file)
-		Layout()
-	end)
-
-	local box = CreateFrame("Frame", nil, pickHost, BackdropTemplateMixin and "BackdropTemplate")
-	box:SetSize(WIDTH, 56)
-	S.Flat(box, S.BG)
-	S.Skinnable(box)
-	local about = S.Text(box, "GameFontHighlightSmall", "", S.SOFT, WIDTH - 24)
-	about:SetPoint("TOPLEFT", 12, -10)
-	about:SetSpacing(2)
-	about.searchSkip = true -- (it changes with the mouse)
-
-	-- A profile's description, with what a click on its card does.
-	local function ProfileText(cell)
-		local hint = cell.name ~= active and L["Click to switch to it."]
-			or not ns.IsBuiltinProfile(cell.name) and L["Click to pick its icon."]
-		if PROFILE_MENUS then
-			hint = (hint and hint .. " " or "") .. L["Right-click for more."]
-		end
-		return "|cffffd100" .. ns.ProfileLabel(cell.name) .. "|r   " .. cell.tip
-			.. (hint and "\n|cff808080" .. hint .. "|r" or "")
-	end
-	-- What the box says: the card or button pointed at, else the active profile.
-	local function Describe(text)
-		if text then
-			about:SetText(text)
-			return
-		end
-		for _, cell in ipairs(cells) do
-			if cell:IsShown() and cell.name and cell.name == active then
-				about:SetText(ProfileText(cell))
-				return
-			end
-		end
-		about:SetText(L["Pick a profile to switch to it."])
-	end
-
-	local function Card()
-		local cell = CreateFrame("Button", nil, pickHost, BackdropTemplateMixin and "BackdropTemplate")
-		cell:SetSize(CARD_W, CARD_H)
-		S.Flat(cell)
-		S.Skinnable(cell)
-		cell.icon = cell:CreateTexture(nil, "ARTWORK")
-		cell.icon:SetSize(40, 40)
-		cell.icon:SetPoint("TOP", 0, -14)
-		cell.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		S.Rounded(cell, cell.icon)
-		cell.label = S.Text(cell, "GameFontHighlightLarge", "", S.WHITE, CARD_W - 12)
-		cell.label:SetJustifyH("CENTER")
-		cell.label:SetWordWrap(false)
-		cell.label:SetPoint("TOP", cell.icon, "BOTTOM", 0, -7)
-		cell.line = S.Text(cell, "GameFontHighlightSmall", "", S.SOFT, CARD_W - 16)
-		cell.line:SetJustifyH("CENTER")
-		cell.line:SetJustifyV("TOP")
-		if cell.line.SetMaxLines then cell.line:SetMaxLines(3) end
-		cell.line:SetPoint("TOP", cell.label, "BOTTOM", 0, -4)
-		-- (its box ends inside the card: taller letters (Chinese) ran past the
-		-- card's bottom at 3 lines; now what doesn't fit ends in "...")
-		cell.line:SetPoint("BOTTOM", cell, "BOTTOM", 0, 5)
-		-- (A name wider than the card: a size smaller, then another, not cut;
-		-- measured when the name is set.)
-		local CARD_NAME_SIZES = { "GameFontHighlight", "GameFontHighlightSmall" }
-		function cell:SetName(text)
-			self.label:SetFontObject("GameFontHighlightLarge")
-			self.label:SetText(text)
-			for _, smaller in ipairs(CARD_NAME_SIZES) do
-				if (tonumber(self.label:GetUnboundedStringWidth()) or 0) <= CARD_W - 12 then break end
-				self.label:SetFontObject(smaller)
-			end
-			-- (the description: as many lines as fit under the name, 3 at most;
-			-- Chinese lines are taller and the third ran past the card, run q97e5)
-			if self.line.SetMaxLines then
-				local _, size = self.line:GetFont()
-				local room = CARD_H - 14 - 40 - 7 - (tonumber(self.label:GetStringHeight()) or 16) - 4 - 5
-				self.line:SetMaxLines(math.max(1, math.min(3, math.floor(room / ((tonumber(size) or 10) * 1.1)))))
-			end
-		end
-		cell:SetScript("OnEnter", function(self)
-			if self.name ~= active then self:SetBackdropBorderColor(unpack(S.LIT)) end
-			Describe(self.name and ProfileText(self) or self.tip)
-		end)
-		cell:SetScript("OnLeave", function(self)
-			if self.name ~= active then self:SetBackdropBorderColor(unpack(S.EDGE)) end
-			Describe()
-		end)
-		return cell
-	end
-
-	-- The last card: a new profile of your own, from the settings you have now.
-	local newTip = PROFILE_MENUS and L["Makes a copy of the active profile as your own."]
-		or L["Makes a copy of the active profile as your own."]
-	local newCard = Card()
-	newCard:SetName(L["New profile"])
-	newCard.line:SetText(L["From your settings now"])
-	newCard.tip = newTip
-	newCard.searchTip = newTip
-	newCard.icon:Hide()
-	-- (a plus where the icon goes: two thin bars)
-	for _, size in ipairs({ { 20, 2 }, { 2, 20 } }) do
-		local bar = newCard:CreateTexture(nil, "ARTWORK")
-		bar:SetSize(size[1], size[2])
-		bar:SetPoint("CENTER", newCard.icon, "CENTER")
-		bar:SetColorTexture(unpack(S.DIM))
-	end
-	-- (Named after the one it starts from, no asking: My Cinema, or a copy of
-	-- yours with a number; Rename is there for another name.)
-	local function NewFromActive()
-		local from = ns.ActiveProfile()
-		local base = ns.IsBuiltinProfile(from) and L["My %s"]:format(ns.ProfileLabel(from)) or from
-		local name, n = base, 1
-		while ns.ProfileExists(name) do
-			n = n + 1
-			name = base .. " " .. n
-		end
-		ns.NewProfile(name)
-		Refresh()
-	end
-	newCard:SetScript("OnClick", NewFromActive)
-	tips[#tips + 1] = newTip
-
-	local ProfileMenu -- (below)
-	local function GetCell(i)
-		if cells[i] then return cells[i] end
-		local cell = Card()
-		-- (a built-in that's been changed: a quiet tag in its corner)
-		cell.changed = S.Text(cell, "GameFontHighlightSmall", L["(changed)"], S.DIM)
-		cell.changed:SetPoint("TOPRIGHT", -6, -6)
-		cell.changed.searchSkip = true
-		cell:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		cell:SetScript("OnClick", function(self, mouse)
-			if mouse == "RightButton" then
-				ProfileMenu(self)
-			elseif self.name ~= active then
-				picker:Hide()
-				-- (The first pick asks about game settings first; Continue clicks again.)
-				if not ns.GameSettingsAgreed(function() self:Click("LeftButton") end) then return end
-				if not ns.SetProfile(self.name) then return end -- (in a fight: it said so)
-				ns.ProfilePartsPicked(self.name) -- (Auto-Hide UI, Blank Slate: no Visions; asks to reload)
-				ns.PreviewProfile(self.name)
-				-- (Cinema: Vitals Vision's screen edges for a moment, as on the
-				-- welcome window. Another profile ends that look at once.)
-				if ns.StopVitalsFlash then ns.StopVitalsFlash() end
-				local level = LEVELS[self.name]
-				if level and level.flash == "vitals" and ns.FlashVitals then ns.FlashVitals(2) end
-				-- (No Refresh here: switching refreshed every page already.)
-			elseif not ns.IsBuiltinProfile(self.name) then
-				picker:Open(self, self.name, ns.ProfileIcon(self.name))
-			end
-			Describe(ProfileText(self))
-		end)
-		cells[i] = cell
-		return cell
-	end
-
-	-- Customize: which profile it changes, then the welcome window's
-	-- Customize panel (Welcome.lua): one part of the active profile at a
-	-- time. A change to a built-in starts My setup.
-	-- (The active profile's icon first, as on its card.)
-	local editingIcon = customHost:CreateTexture(nil, "ARTWORK")
-	editingIcon:SetSize(24, 24)
-	editingIcon:SetPoint("TOPLEFT", customHost, "TOPLEFT", 0, 0)
-	editingIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	S.Rounded(customHost, editingIcon)
-	local editing = S.Text(customHost, "GameFontHighlight", "", S.SOFT)
-	editing:SetPoint("LEFT", editingIcon, "RIGHT", 8, 0)
-	editing.searchSkip = true -- (it names the active profile)
-	local customize = ns.CustomizePanel(customHost, WIDTH, function() Refresh() end, true)
-	customize:SetPoint("TOPLEFT", editingIcon, "BOTTOMLEFT", 0, -10)
-	-- (Its own height, 360: under the cards now, no longer filling a tab down
-	-- to the window's bottom. The tab's frame as tall as down to its end,
-	-- the page fit to that.)
-	local function FitTab()
-		local top, bottom = host:GetTop(), customize:GetBottom()
-		if top and bottom then host:SetHeight(math.max(1, top - bottom + 8)) end
-		FitContentHeight(content)
-	end
-
-	-- (Managing and sharing: a row under the cards' box, no header.)
-	local buttons = CreateFrame("Frame", nil, pickHost)
-	buttons:SetSize(WIDTH, 28)
-	buttons:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -12)
-	-- (The menu look's own buttons, HD or SD. Its tip goes in the box, not a
-	-- tooltip, as on the welcome window.)
-	local function Button(parent, text, width, tip, onClick)
-		local button = ns.PanelButton(parent)
-		button:SetText(text)
-		-- (at least its width, wider for longer words: "Резервные копии" ran out of 90)
-		local words = tonumber(button:GetFontString() and button:GetFontString():GetUnboundedStringWidth()) or 0
-		button:SetSize(math.max(width, math.ceil(words) + 20), 26)
-		button:SetScript("OnClick", onClick)
-		button.searchTip = tip
-		button:HookScript("OnEnter", function() Describe(tip) end)
-		button:HookScript("OnLeave", function() Describe() end)
-		tips[#tips + 1] = tip
-		return button
-	end
-	-- Sharing (Share.lua): a profile pasted in. Backups (Backups.lua): copies of
-	-- every profile to go back to, and deleted ones. The rest is on a
-	-- card's right-click menu (ProfileMenu below), for that profile; clients
-	-- without the game's menus have buttons for the active one instead.
-	local backups = Button(buttons, L["Backups"], 90, L["Brings back an older copy of a profile."], function()
-		ns.ShowBackups()
-	end)
-	backups:SetPoint("LEFT", buttons, "LEFT", 0, 0)
-	local import = Button(buttons, L["Import"], 84, L["Adds a profile someone shared with you."], function()
-		ns.ShowImport()
-	end)
-	import:SetPoint("LEFT", backups, "RIGHT", 8, 0)
-	-- (Export is on a card's right-click menu too, for that card's profile; this
-	-- one is the active profile, where players look for it: beside Import.)
-	local export = Button(buttons, L["Export"], 84, L["Gives you the active profile as text to share."], function()
-		ns.ShowExport()
-	end)
-	export:SetPoint("LEFT", import, "RIGHT", 8, 0)
-	local rename, note, delete, reset, savePoint
-	if not PROFILE_MENUS then
-		export:ClearAllPoints()
-		rename = Button(buttons, L["Rename"], 90, L["Rename the active profile (your own ones only)."], function()
-			local name = ns.ActiveProfile()
-			ns.ShowPopup("CINEMATIC_PROFILE_RENAME", nil, nil, name)
-		end)
-		rename:SetPoint("LEFT", import, "RIGHT", 8, 0)
-		note = Button(buttons, L["Description"], 96, L["Write what the active profile is for."], function()
-			local name = ns.ActiveProfile()
-			ns.ShowPopup("CINEMATIC_PROFILE_NOTE", nil, nil, name)
-		end)
-		note:SetPoint("LEFT", rename, "RIGHT", 8, 0)
-		delete = Button(buttons, L["Delete"], 84, L["Delete the active profile (your own ones only), switching to %s."]:format(
-			ns.ProfileLabel(ns.DEFAULT_PROFILE)), function()
-			local name = ns.ActiveProfile()
-			ns.ShowPopup("CINEMATIC_PROFILE_DELETE", name, nil, name)
-		end)
-		delete:SetPoint("LEFT", note, "RIGHT", 8, 0)
-		reset = Button(buttons, L["Reset"], 100, L["Puts the active profile back to how you last saved it."], AskResetProfile)
-		reset:SetPoint("TOPLEFT", backups, "BOTTOMLEFT", 0, -8)
-		export:SetPoint("LEFT", reset, "RIGHT", 8, 0)
-		savePoint = Button(buttons, L["Save"], 84, L["Saves the active profile as the point Reset goes back to."], function()
-			SaveResetPoint(ns.ActiveProfile())
-		end)
-		savePoint:SetPoint("LEFT", export, "RIGHT", 8, 0)
-	end
-	-- (Customize's heading under the last row of buttons: a second one,
-	-- Reset's, without the game's menus.)
-	customHead:SetPoint("TOPLEFT", reset or backups, "BOTTOMLEFT", 0, -24)
-	ns.profileParts = { host = host, box = box, lastButton = reset or backups, customize = customize } -- (the tests')
-	-- Right-clicking a card: what's done to a profile, for that one.
-	function ProfileMenu(cell)
-		if not PROFILE_MENUS then return end
-		local name = cell.name
-		local own = not ns.IsBuiltinProfile(name)
-		ns.ContextMenu(cell, function(_, root)
-			ns.MenuTitle(root, ns.ProfileLabel(name))
-			if name ~= active then
-				root:CreateButton(L["Switch to it"], function() cell:Click("LeftButton") end)
-			end
-			-- (A copy of that one: switched to first, as New profile copies the active one.)
-			root:CreateButton(L["Copy profile"], function()
-				picker:Hide()
-				-- (The first pick asks about game settings first; Continue copies.)
-				local function Copy()
-					if name ~= ns.ActiveProfile() and not ns.SetProfile(name) then return end
-					NewFromActive()
-				end
-				if ns.GameSettingsAgreed(Copy) then Copy() end
-			end)
-			if own then
-				root:CreateButton(L["Rename"], function() ns.ShowPopup("CINEMATIC_PROFILE_RENAME", nil, nil, name) end)
-				root:CreateButton(L["Description"], function() ns.ShowPopup("CINEMATIC_PROFILE_NOTE", nil, nil, name) end)
-				root:CreateButton(L["Change icon"], function() picker:Open(cell, name, ns.ProfileIcon(name)) end)
-			end
-			root:CreateButton(L["Export"], function() ns.ShowExport(name) end)
-			if name == active and (not own or ns.HasResetPoint(name)) then
-				root:CreateButton(L["Reset"], AskResetProfile)
-			end
-			-- (Reset points: what Reset goes back to, the player's own.)
-			root:CreateButton(L["Save"], function() SaveResetPoint(name) end)
-			root:CreateButton(L["Backups"], function() ns.ShowBackups(name) end)
-			if own then
-				ns.MenuDivider(root)
-				root:CreateButton("|cffff4040" .. L["Delete"] .. "|r", function()
-					ns.ShowPopup("CINEMATIC_PROFILE_DELETE", name, nil, name)
-				end)
-			end
-		end)
-	end
-
-	-- A card's place in the grid.
-	local function Place(cell, i)
-		cell:ClearAllPoints()
-		cell:SetPoint("TOPLEFT", header, "BOTTOMLEFT", ((i - 1) % PER_ROW) * (CARD_W + GAP),
-			-10 - math.floor((i - 1) / PER_ROW) * (CARD_H + GAP))
-		cell:Show()
-	end
-
-	function Layout()
-		if not ns.GetDB() then return end
-		-- (None gold until a new player picks one; Cinematic does nothing till then.)
-		active = ns.ProfileChosen() and ns.ActiveProfile() or nil
-		local names = ns.ProfileNames()
-		for i, name in ipairs(names) do
-			local cell = GetCell(i)
-			cell.name = name
-			local builtin
-			for _, profile in ipairs(ns.BUILTIN_PROFILES) do
-				if profile.name == name then builtin = profile end
-			end
-			cell:SetName(ns.ProfileLabel(name))
-			-- (Only a built-in's: one of yours saves as you go, so there's nothing to go back to.)
-			cell.changed:SetShown(name == active and builtin ~= nil and ns.ProfileChanged())
-			local written = ns.ProfileNote(name)
-			cell.line:SetText(LEVELS[name] and LEVELS[name].line or written or L["Your own profile"])
-			cell.tip = builtin and builtin.tip or written
-				or (PROFILE_MENUS and L["Your own profile."]
-				or L["Your own profile."])
-			-- (Gold for the active one, its name and edge.)
-			S.Color(cell.label, name == active and S.GOLD or S.WHITE)
-			cell:SetBackdropBorderColor(unpack(name == active and S.GOLD or S.EDGE))
-			cell.icon:SetTexture(ns.ProfileIcon(name))
-			Place(cell, i)
-		end
-		for i = #names + 1, #cells do cells[i]:Hide() end
-		Place(newCard, #names + 1)
-		-- (The box as tall as the longest it can say, in this language, so
-		-- what's under it doesn't move with the mouse.)
-		local tallest = 0
-		for i = 1, #names do
-			about:SetText(ProfileText(cells[i]))
-			tallest = math.max(tallest, about:GetStringHeight())
-		end
-		for _, tip in ipairs(tips) do
-			about:SetText(tip)
-			tallest = math.max(tallest, about:GetStringHeight())
-		end
-		box:SetHeight(math.max(56, math.ceil(tallest) + 20))
-		Describe()
-		local rows = math.ceil((#names + 1) / PER_ROW)
-		box:ClearAllPoints()
-		box:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -10 - rows * (CARD_H + GAP))
-		customize:Refresh()
-		-- (Customize's line names the active profile.)
-		local profileName = ns.ProfileLabel(ns.ActiveProfile())
-		editingIcon:SetTexture(ns.ProfileIcon(ns.ActiveProfile()))
-		local changed = active ~= nil and ns.IsBuiltinProfile(active) and ns.ProfileChanged()
-		editing:SetText(L["Customizing %s"]:format("|cffffd100" .. profileName .. "|r")
-			.. (changed and "  |cff808080" .. L["(changed)"] .. "|r" or ""))
-		local own = active ~= nil and not ns.IsBuiltinProfile(active)
-		if rename then
-			rename:SetEnabled(own)
-			note:SetEnabled(own)
-			delete:SetEnabled(own)
-			reset:SetEnabled(active ~= nil and (not own or ns.HasResetPoint(active)))
-			export:SetEnabled(active ~= nil)
-			savePoint:SetEnabled(active ~= nil)
-		end
-		FitTab()
-	end
-	controls[#controls + 1] = { debugName = "Profiles tab layout", owner = host, Refresh = function()
-		if host:IsVisible() then Layout() end -- (IsShown stays true with its page hidden: ~20 ms on every page switch)
-	end }
-
-	-- (Laid out as the tab shows, and again a frame after: its text measured by then.)
-	host:HookScript("OnShow", function()
-		Layout()
-		C_Timer.After(0, function() if host:IsVisible() then FitTab() end end)
-	end)
-	if host:IsVisible() then
-		Layout()
-		C_Timer.After(0, function() if host:IsVisible() then FitTab() end end)
-	end
-	end
-	-- (Made the first time the tab shows, or ahead at a quiet moment, as the
-	-- pages are: lazyPages, the tab's frame its canvas.)
-	ns.MakeProfilesBody = lazyPages.Add(host, "Profiles", MakeBody) -- (tests: made without showing)
-end
 
 function PageMakers.CreateMouseoverPanel()
 	local canvas, content = CreateScrollPage()
@@ -25746,7 +24405,7 @@ ns.lowHealthKit = { CreateScrollPage = CreateScrollPage, Label = Label, PageShow
 	Check = Check, Slider = Slider, GreyUnless = GreyUnless, Refresh = Refresh, Dropdown = Dropdown,
 	PageSwitch = PageSwitch, AddControl = function(control) controls[#controls + 1] = control end,
 	Header = Header, CreateKeybindButton = CreateKeybindButton, RefreshKeybinds = RefreshKeybinds,
-	StopListening = StopListening, FitContentHeight = FitContentHeight, SectionState = SectionState,
+	StopListening = StopListening, FitContentHeight = FitContentHeight, SetSection = SetSection, SectionState = SectionState,
 	Choice = Choice, OpenColorPicker = OpenColorPicker, BoxLine = BoxLine, RecordKey = RecordKey, ListBox = ListBox, RecordRow = RecordRow,
 	-- (fn after the page's Reset page has put its settings back)
 	OnReset = function(content, fn) resetHooks[content] = fn end }

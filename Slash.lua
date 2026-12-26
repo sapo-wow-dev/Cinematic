@@ -2263,7 +2263,7 @@ local function LeftOut()
 	return #names > 0 and table.concat(names, L[" or "]) or nil
 end
 local function LeftOutNote(names, err)
-	ns.Print(L["That needs %s, which you've left out (Cinematic > Settings > Unloaded)."]:format(names) ..
+	ns.Print(L["That needs %s, which you've left out (Cinematic > Settings > Left out)."]:format(names) ..
 		" |cff909090(" .. tostring(err):match("^[^\n]*") .. ")|r")
 end
 -- (Only a call into ns that's missing is a left-out part's: ns.X not there.

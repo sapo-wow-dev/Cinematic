@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Settings, one page (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:13px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;font-size:12px}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0}
+.tree div{height:22px;line-height:22px;padding-left:46px}.tree .sel{padding-left:36px;color:#ffd100;background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000)}
+.main{position:absolute;left:236px;top:64px;width:665px;bottom:46px;display:flex;flex-direction:column;padding-left:8px}
+.head{flex:none;height:46px;display:flex;align-items:center;gap:10px;color:#ffd100;margin-right:14px}.head b{font-weight:400;font-size:18px}
+.box{border:1px solid #4a4a50;border-radius:7px;height:24px;line-height:22px;padding:0 10px;font-size:12px;background:#101011}
+.box.s{width:190px;color:#77777c}.sp{flex:1}
+.tabs{flex:none;display:flex;gap:4px;align-items:flex-end;margin-right:14px;border-bottom:1px solid #55555a;height:28px}
+.tabs span{height:22px;line-height:21px;padding:0 9px;font-size:12px;color:#ffd100;background:#141415;border:1px solid #38383c;border-bottom:0;border-radius:6px 6px 0 0}
+.tabs .on{height:27px;line-height:26px;color:#fff;background:#232326;border-color:#ffd100}
+.tabs.two{margin:12px 14px 12px 0}
+#body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-bottom:4px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.sw{width:36px;height:18px;border-radius:9px;background:#333336;border:1px solid #55555a;position:relative;flex:none}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px}
+.seg{display:inline-flex;border:1px solid #4a4a50;border-radius:7px;background:#101011e0;overflow:hidden;flex:none}
+.seg button{padding:4px 11px;font-size:12px;color:#b9b9bd}.seg button.on{background:#4a3d12;color:#ffd100;border-radius:6px}
+.row{height:36px;display:flex;align-items:center;padding:0 12px 0 8px;position:relative}
+.row+.row:before,.sub+.row:before{content:"";position:absolute;top:0;left:6px;right:10px;height:1px;background:#ffffff12}
+.n{width:188px;flex:none;white-space:nowrap}.v{color:#909095;font-size:12px;white-space:nowrap;margin-right:8px}.v.gold{color:#ffd100}
+.go{cursor:pointer}.go:hover{background:#ffffff0a}.go.open{background:#ffd10012}
+.ch{color:#ffd100;width:14px;text-align:center;flex:none;height:26px}
+.sub{padding-bottom:6px}.sub .n{padding-left:16px}.sub .row:before{left:24px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;padding:0 0 0 24px}
+.grid2 .row{padding-left:0;height:32px}.grid2 .row:before{left:0!important;right:12px!important}.grid2 .row:nth-child(2):before{display:none}.grid2 .n{padding:0;width:auto}
+.sl{width:180px;height:20px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:8px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:8px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:3px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.val{color:#ffd100;font-size:12px;white-space:nowrap;margin-left:12px}
+.x{color:#ffd100;width:22px;height:26px}.add{color:#ffd100;padding-left:16px}
+.gap{height:12px}
+.back{display:flex;align-items:center;gap:10px;height:30px;margin-bottom:8px}.back button{color:#ffd100;height:26px;padding-right:4px}.back b{font-weight:400;font-size:16px;color:#ffd100}
+.more{color:#ffd100;height:26px;padding:0 8px}.lnk{color:#ffd100;height:26px;margin-left:18px}
+.ic{width:24px;height:24px;border-radius:5px;margin:0 10px 0 4px;flex:none;display:grid;place-items:center;color:#fff;font-size:12px}
+.pr{height:40px}.pr .n{width:auto}.pr.now .n{color:#ffd100}.ck{width:26px;height:26px;color:#ffd100;flex:none;display:grid;place-items:center}
+.dots{width:30px;height:28px;color:#b9b9bd;flex:none;letter-spacing:1px}.dots:hover{color:#ffd100}
+.menu{position:absolute;right:8px;top:36px;z-index:5;width:150px;background:#0d0d0ef5;border:1px solid #5a5a60;border-radius:7px;padding:6px 0}.menu button{display:block;width:100%;text-align:left;padding:4px 14px}.menu button:hover{background:#ffffff14}.menu hr{border:0;border-top:1px solid #ffffff1f;margin:5px 10px}
+.key{min-width:128px;height:24px;border:1px solid #4a4a50;border-radius:7px;background:#101011;color:#ffd100;font-size:12px;padding:0 10px}.key.no{color:#77777c}.key.hear{border-color:#ffd100;color:#fff}
+.plus{width:24px;height:24px;color:#77777c;margin-right:4px}.plus:hover{color:#ffd100}
+.drop{min-width:150px;height:24px;border:1px solid #4a4a50;border-radius:7px;background:#101011;font-size:12px;display:flex;align-items:center;justify-content:space-between;padding:0 10px}.drop i{font-style:normal;color:#ffd100}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,.sl:focus-visible{outline:2px solid #ffd100}
+</style></head><body>
+<div class="bar" id="views"></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="sel">Cinematic</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div><div>Help &amp; Community</div></div>
+<div class="main"><div class="head"><b>Cinematic</b><span class="sp"></span>CineMode <span id="top"></span><span class="box s">Search Cinematic's settings</span><span class="box">Reset...</span></div>
+<div class="tabs"><span>Overview</span><span class="on">Settings</span></div>
+<div style="flex:none;height:12px"></div>
+<div id="body"></div></div><div class="close">Close</div></div>
+<script>
+const SPEED={Quick:[.5,.5,.1],Normal:[1.5,1.5,.2],Slow:[3,3,.5]};
+const NEW={cine:true,start:true,in:1.5,out:1.5,fight:.2,cast:true,op:0,after:30,heal:true,still:15,backm:15, rule:"",mini:true,comp:true,glow:true,sugg:true,share:true,back:false,lang:0,look:"Auto",char:false,prof:2,menu:-1,mine:[],left:[],
+ keys:{toggle:["CTRL-Z"],hide:[],shot:["F12"],settings:[],pin:["Middle Mouse"],bars:[],fx:[],cursor:[],tips:[],stop:["CTRL-X"],speaker:[],quest:[],map:[],reload:[]},groups:[],
+ off:{fights:false,world:false,cities:false,dungeons:false,raids:false,bgs:false,pvp:false,party:false,group:false,windows:false,npcs:false,moving:false}};
+const OFF=[["fights","Fights"],["party","Parties"],["world","The open world"],["group","Raid groups"],["cities","Cities"],["pvp","PvP, flagged"],["dungeons","Dungeons"],["windows","Game windows"],["raids","Raids"],["npcs","Talking to NPCs"],["bgs","Battlegrounds"],["moving","Moving"]];
+const VIEWS=[["Settings","home",null],["+ More","home",null,()=>{more=true}],["Fading","home","speed"],["After a fight","home","after"],["Turns off in","home","off"],
+ ["A part left out","home","left",()=>{S.left=["Style","Quality of life"]}],["Profile","profile",null],["Profile's ...","profile",null,()=>{S.menu=2}],["Keybinds","keys",null],["Keybinds, all","keys",null,()=>{more=true;S.groups=[{n:"Raid bars",c:3,k:["F9"]}]}]];
+const PROFILES=[["Auto-Hide UI","#4d6b57","Just your UI hiding."],["Subtle","#4f6080","Your UI fades only when you're along for the ride."],["Balanced","#7a6a35","Your UI fades away, and comes back when you need it."],["Cinema","#7a3d3d","As little UI as possible, with every camera and effect."],["Shoulder Cam","#5d4a7a","Cinema, with the camera over your shoulder."],["Blank Slate","#4a4a4e","Everything off."],["My Balanced","#7a6a35","Your own profile.",1]];
+const KEYS=[["toggle","Toggle CineMode"],["hide","Hide the UI"],["shot","Take a CineShot"],["settings","Open settings"],["pin","Pin a frame","Press it with the mouse on a frame to keep it up. Again to let it go."]];
+const KEYS2=[["bars","Letterbox bars"],["fx","Visual effects"],["cursor","Hide the cursor"],["tips","Tooltips"],["stop","Stop the camera"],["speaker","Target the last speaker"],["quest","Use the quest item"],["map","Keyboard map"],["reload","Reload the UI"]];
+const LANG=["Game language","English","Deutsch","Español","Français","Italiano","한국어","Português (Brasil)","Русский","简体中文","繁體中文"];
+let page="home",more=false,hear=null;
+let S,open=null,view=0;
+const $=i=>document.getElementById(i),sec=v=>v.toFixed(1)+" sec";
+const speed=()=>Object.keys(SPEED).find(k=>SPEED[k].every((v,i)=>v===[S.in,S.out,S.fight][i]));
+const sw=(k,l,on,tip="")=>`<button class="sw ${on?"on":""}" role="switch" aria-checked="${!!on}" data-k="${k}" aria-label="${l}" title="${tip}"></button>`;
+const bar=(l,k,a,b,st,tip)=>{const p=(S[k]-a)/(b-a)*100;return `<div class="sl" title="${tip}" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${S[k]}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div>`};
+const slide=(l,k,a,b,st,f,tip="")=>`<div class="row"><span class="n">${l}</span>${bar(l,k,a,b,st,tip)}<span class="val">${f(S[k])}</span></div>`;
+const line=(l,k,on,tip)=>`<div class="row"><span class="n" style="width:auto">${l}</span><span class="sp"></span>${sw(k,l,on,tip)}</div>`;
+function row(id,l,mid,v,gold,sub,can=true){const o=open===id&&can;return `<div class="row ${can?"go":""} ${o?"open":""}" ${can?`data-open="${id}"`:""}><span class="n">${l}</span>${mid}<span class="sp"></span><span class="v ${gold?"gold":""}">${v}</span>${can?`<button class="ch" aria-expanded="${o}" aria-label="${l}">${o?"v":"&gt;"}</button>`:'<span class="ch"></span>'}</div>${o?`<div class="sub">${sub()}</div>`:""}`}
+function offWords(){const on=OFF.filter(o=>S.off[o[0]]).map(o=>o[1]);if(S.rule)on.push("your rule");return !on.length?"Nothing":on.length<4?on.join(", "):on.slice(0,2).join(", ")+" + "+(on.length-2)}
+function draw(){const sp=speed();
+ $("views").innerHTML=VIEWS.map((v,i)=>`<button data-view="${i}" class="${i===view?"on":""}">${v[0]}</button>`).join("");
+ $("top").innerHTML=sw("cine","CineMode",S.cine,"Off till you turn it back on, or reload.");$("top").firstChild.style.display="block";
+ $("body").innerHTML=(page==="home"?"":`<div class="back"><button data-go="home">&lt; Settings</button><b>${page==="keys"?"Keybinds":"Profile"}</b></div>`)+PAGES[page]()}
+const card=h=>`<div class="card">${h}</div>`,moreBtn=(v="")=>`<button class="more" data-more="1" aria-expanded="${more}">${more?"-":"+"} More</button>${more?"":`<span class="v">${v}</span>`}`;
+const go=(l,p,v)=>`<div class="row go" data-go="${p}"><span class="n">${l}</span><span class="sp"></span><span class="v gold">${v}</span><button class="ch" aria-label="${l}">&gt;</button></div>`;
+const PAGES={home(){const sp=speed(),set=Object.values(S.keys).filter(k=>k.length).length+S.groups.length;return card(
+  line("Start in CineMode","start",S.start,"CineMode turns on by itself when you log in.")
+ +row("speed","Fading",`<span class="seg">${Object.keys(SPEED).map(k=>`<button data-speed="${k}" class="${sp===k?"on":""}" aria-pressed="${sp===k}">${k}</button>`).join("")}</span>`,sp?"":"Custom",1,()=>
+   slide("Fade in","in",0,10,.1,sec)+slide("Fade out","out",0,10,.1,sec)+slide("In a fight","fight",0,10,.1,sec,"How long things take to come up in a fight.")
+   +slide("Opacity while hidden","op",0,100,5,v=>v+"%","How much of what CineMode hides still shows.")
+   +(S.off.fights?"":line("Start with your cast","cast",S.cast,"Casting at an enemy brings your combat frames up before the fight starts.")))
+ +row("after","After a fight",bar("After a fight","after",0,120,5,"How long your combat frames stay up.")+`<span class="val">${S.after?S.after+" sec":"Right away"}</span>`,"",0,()=>line("End early when healthy","heal",S.heal,"Once your health and power, and your pet's, are full."),S.after>0)
+ +row("off","Turns off in","",offWords(),offWords()!=="Nothing",()=>`<div class="grid2">${OFF.map(([k,l])=>line(l,"off:"+k,S.off[k],"")).join("")}</div>`
+   +(S.off.moving?slide("Back after stopping","still",1,60,1,v=>v+" sec")+slide("Back after moving","backm",1,60,1,v=>v+" sec"):"")
+   +`<div class="row">${S.rule?`<span class="n">Your rule</span><span class="v gold">${S.rule}</span><span class="sp"></span><button class="x" data-rm="1" aria-label="Remove your rule">x</button>`:`<button class="add" data-add="1">+ Your own rule</button>`}</div>`))
+ +`<div class="gap"></div>`+card(go("Profile","profile",[...PROFILES,...S.mine][S.prof][0])+go("Keybinds","keys",set?set+" set":"None set")
+  +(S.left.length?row("left","Left out",'',S.left.join(", "),1,()=>S.left.map(p=>`<div class="row"><span class="n">${p}</span><span class="sp"></span><button class="lnk" data-load="${p}" title="Loads it. Needs a reload.">Load</button></div>`).join("")):""))
+ +`<div style="padding-top:8px">${moreBtn()}</div>`
+ +(more?card(row("mini","Minimap button","",sw("mini","Minimap button",S.mini),0,()=>line("Glow while a Vision works","glow",S.glow)+line("In the game's addon list","comp",S.comp),S.mini)
+  +`<div class="row"><span class="n">Language</span><button class="drop" data-lang="1" title="Needs a reload.">${LANG[S.lang]}<i>v</i></button></div>`
+  +`<div class="row"><span class="n">Menu look</span><span class="seg">${["Auto","HD","SD"].map(k=>`<button data-look="${k}" class="${S.look===k?"on":""}">${k}</button>`).join("")}</span></div>`
+  +line("Solid background","back",S.back,"The world doesn't show through this window.")+line("Suggest /cine commands","sugg",S.sugg,"While you type /cine in chat.")
+  +line("Share boat times","share",S.share,"With your guild and party, for the dock countdown.")):"")},
+ profile(){return card([...PROFILES,...S.mine].map((p,i)=>`<div class="row pr go ${i===S.prof?"now":""}" data-prof="${i}" title="${p[2]}"><span class="ic" style="background:${p[1]}">${p[0][0]}</span><span class="n">${p[0]}</span><span class="sp"></span>${i===S.prof?'<span class="ck"><svg width="14" height="12"><path d="M1 6L5 10L13 1" fill="none" stroke="#ffd100" stroke-width="2"/></svg></span>':""}<button class="dots" data-menu="${i}" aria-label="${p[0]}: more">...</button>${S.menu===i?`<div class="menu">${(p[3]?["Copy","Rename","Description","Change icon","Export","Save","Backups"]:["Copy","Export","Save",...(i===S.prof?["Reset"]:[]),"Backups"]).map(m=>`<button data-act="1">${m}</button>`).join("")}${p[3]?'<hr><button data-act="1" style="color:#ff5050">Delete</button>':""}</div>`:""}</div>`).join("")
+  +`<div class="row pr"><button class="add" style="padding-left:6px" data-newp="1" title="A copy of the one you're on.">+ New profile</button><span class="sp"></span><button class="lnk" title="Adds a profile someone shared with you.">Import</button><button class="lnk" title="Older copies, and ones you deleted.">Backups</button></div>`)
+  +`<div class="gap"></div>`+card(line("Only for this character","char",S.char,"This character keeps its own profile."))},
+ keys(){const k=(id,l,t="",list=S.keys[id])=>`<div class="row" title="${t}"><span class="n" style="width:auto">${l}</span><span class="sp"></span>${list.length===1&&hear!==id+":1"?`<button class="plus" data-hear="${id}:1" title="A second key" aria-label="${l.split(" <")[0]}: a second key">+</button>`:""}${[0,1].map(n=>n&&!list[1]&&hear!==id+":1"?"":`<button class="key ${list[n]?"":"no"} ${hear===id+":"+n?"hear":""}" style="margin-left:${n?6:0}px" data-hear="${id}:${n}" title="Click, then press a key. Right-click to clear.">${hear===id+":"+n?"Press a key":list[n]||"Not set"}</button>`).join("")}</div>`;
+  const n=KEYS2.filter(x=>S.keys[x[0]].length).length;
+  return card(KEYS.map(x=>k(...x)).join("")+(more?KEYS2.map(x=>k(...x)).join(""):"")+`<div class="row">${moreBtn(n?n+" set":"")}</div>`)
+  +`<div class="gap"></div>`+card(S.groups.map((g,i)=>k("g"+i,g.n+` <button class="lnk" style="margin-left:12px;font-size:12px" data-pick="${i}" title="Pick its frames.">${g.c?g.c+" frames":"Pick frames"}</button><button class="x" data-delg="${i}" title="Deletes it." aria-label="Delete ${g.n}">x</button>`,"Its key hides those frames, and brings them back.",g.k)).join("")+`<div class="row"><button class="add" style="padding-left:6px" data-newg="1" title="One key that hides and shows the frames you pick.">+ Key for frames you pick</button></div>`)}};
+const keyList=id=>id[0]==="g"&&!isNaN(id[1])?S.groups[+id.slice(1)].k:S.keys[id];
+function show(i){view=i;S=structuredClone(NEW);page=VIEWS[i][1];open=VIEWS[i][2];more=false;hear=null;if(VIEWS[i][3])VIEWS[i][3]();draw();$("body").scrollTop=0;reveal();if(more&&page==="home")$("body").scrollTop=999}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(b=c("[data-view]"))return show(+b.dataset.view);
+ if(S.menu>=0&&!c("[data-menu]")){S.menu=-1;return draw()}
+ if(b=c("[data-menu]")){const m=+b.dataset.menu;S.menu=S.menu===m?-1:m;return draw()}
+ if(b=c("[data-prof]")){S.prof=+b.dataset.prof;return draw()}
+ if(b=c("[data-go]")){page=b.dataset.go;more=false;hear=null;open=null;draw();return void($("body").scrollTop=0)}
+ if(c("[data-more]")){more=!more;draw();if(more&&page==="home")$("body").scrollTop=999;return}
+ if(b=c("[data-hear]")){hear=hear===b.dataset.hear?null:b.dataset.hear;return draw()}
+ if(b=c("[data-load]")){S.left=S.left.filter(x=>x!==b.dataset.load);return draw()}
+ if(c("[data-lang]")){S.lang=(S.lang+1)%LANG.length;return draw()}
+ if(b=c("[data-look]")){S.look=b.dataset.look;return draw()}
+ if(c("[data-newp]")){const f=[...PROFILES,...S.mine][S.prof];S.mine.push([(f[3]?f[0]:"My "+f[0])+" "+(S.mine.length+2),f[1],"Your own profile.",1]);S.prof=PROFILES.length+S.mine.length-1;return draw()}
+ if(b=c("[data-pick]")){S.groups[+b.dataset.pick].c++;return draw()}
+ if(b=c("[data-delg]")){S.groups.splice(+b.dataset.delg,1);hear=null;return draw()}
+ if(c("[data-newg]")){S.groups.push({n:"Key group "+(S.groups.length+1),c:0,k:[]});return draw()}
+ if(b=c("[data-speed]")){[S.in,S.out,S.fight]=SPEED[b.dataset.speed];return draw()}
+ if(b=c("[data-k]")){const k=b.dataset.k;if(k.startsWith("off:")){const o=k.slice(4);S.off[o]=!S.off[o]}else S[k]=!S[k];return draw()}
+ if(c("[data-add]")){S.rule="Target: enemy";return draw()}if(c("[data-rm]")){S.rule="";return draw()}
+ if(c(".sl"))return;
+ if(b=c("[data-open]")){open=open===b.dataset.open?null:b.dataset.open;draw();reveal()}});
+/* an opened line that runs past the edge goes to the top of the list */
+function reveal(){const b=$("body"),r=b.querySelector(".go.open");if(!r)return;const q=b.getBoundingClientRect(),e=r.nextElementSibling.getBoundingClientRect();if(e.bottom>q.bottom)b.scrollTop+=r.getBoundingClientRect().top-q.top}
+function put(d,v){S[d.s]=+Math.min(+d.b,Math.max(+d.a,Math.round((v-d.a)/d.st)*d.st+ +d.a)).toFixed(2);draw()}
+document.addEventListener("contextmenu",e=>{const b=e.target.closest("[data-hear]");if(!b)return;e.preventDefault();const [id,n]=b.dataset.hear.split(":");keyList(id).splice(+n,1);hear=null;draw()});
+document.addEventListener("keydown",e=>{if(!hear||["Shift","Control","Alt"].includes(e.key))return;e.preventDefault();e.stopImmediatePropagation();const [id,n]=hear.split(":");if(e.key!=="Escape")keyList(id)[+n]=(e.ctrlKey?"CTRL-":"")+(e.shiftKey?"SHIFT-":"")+e.key.toUpperCase();hear=null;draw()},true);
+let drag=null;const slideTo=e=>put(drag.d,+drag.d.a+(drag.d.b-drag.d.a)*(e.clientX-drag.r.left)/drag.r.width);
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(s){drag={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(drag)slideTo(e)});document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k={...s.dataset};put(k,+s.getAttribute("aria-valuenow")+d*k.st);document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+show(Math.max(0,+location.hash.slice(1)||0));
+</script></body></html>

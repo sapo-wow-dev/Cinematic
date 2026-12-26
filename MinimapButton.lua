@@ -233,7 +233,7 @@ local function MakePadMenu()
 	label:SetText(L["CineMode"])
 	check:SetScript("OnClick", function(self)
 		if ns.CineOutForFight() then
-			ns.Print(L["CineMode comes back once the fight is over (Exit CineMode is set to In combat)."])
+			ns.Print(L["CineMode comes back once the fight is over."])
 		else
 			Cinematic_ToggleCineMode()
 		end
@@ -301,7 +301,7 @@ local function ShowMenu(owner)
 		root:CreateCheckbox(L["CineMode"],
 			function() return ns.IsCineModeOn() and not ns.CineOutForFight() end, function()
 				if ns.CineOutForFight() then
-					ns.Print(L["CineMode comes back once the fight is over (Exit CineMode is set to In combat)."])
+					ns.Print(L["CineMode comes back once the fight is over."])
 					return
 				end
 				Cinematic_ToggleCineMode()

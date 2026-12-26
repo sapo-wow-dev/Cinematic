@@ -270,7 +270,7 @@ local LEFT_OUT_LINE = {
 	cameras = "Cameras aren't loaded (Camera > General > Load Cameras)",
 	style = "Style isn't loaded (Style > General > Load Style)",
 	atmosphere = "Atmosphere isn't loaded (Atmosphere > General > Load Atmosphere)",
-	qol = "Quality of Life isn't loaded (Cinematic > Settings > Unloaded)",
+	qol = "Quality of Life isn't loaded (Cinematic > Settings > Left out)",
 }
 function ns.ModuleLeftOutLine(name)
 	local line = LEFT_OUT_LINE[name] or name
