@@ -468,6 +468,10 @@ local function SpellArt(id, fallback)
 	local SpellName = (C_Spell and C_Spell.GetSpellName) or function(each) return (GetSpellInfo(each)) end
 	local SpellIcon = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
 	local okName, name = pcall(SpellName, id)
+	if not (okName and name) and id == 2136 then -- (Fire Blast: retail's is another)
+		id = 108853
+		okName, name = pcall(SpellName, id)
+	end
 	local okIcon, icon = pcall(SpellIcon, id)
 	return okName and type(name) == "string" and name or "", okIcon and icon or fallback
 end

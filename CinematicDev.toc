@@ -329,6 +329,7 @@ Visions\DamageVision.lua
 Visions\DamageTypes.lua
 Visions\DamagePage.lua
 Visions\QuestPage.lua
+Visions\DuelPage.lua
 Visions\DamageReport.lua
 Atmosphere\Focus.lua
 Atmosphere\WeatherFX.lua

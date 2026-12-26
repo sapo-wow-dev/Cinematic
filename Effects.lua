@@ -2438,12 +2438,6 @@ do
 		end
 	end
 
-	-- Seconds the pretend duels have left, or nil when they're off (the
-	-- Duel Vision page's Test button).
-	function ns.DuelTestLeft()
-		return duels.test and math.max(duels.test.stopAt - GetTime(), 0) or nil
-	end
-
 	-- Pretend duels on or off: on (and why they won't show, if they won't).
 	-- They stop by themselves after seconds (five minutes when not given).
 	function ns.ToggleDuelTest(seconds)
@@ -2941,58 +2935,58 @@ do
 		end
 	end
 
-	-- Duel Vision page's preview (the user, 2026-12-11: a live "what it does"
-	-- on each Vision's main tab, HealVisionFrames.lua's ns.MakeVisionPreview):
-	-- two made-up duels at once (four plates, each duel its own color, the
-	-- second ending first), drawn as ShowOverlay dresses a duelist's
+	-- The plates in Duel Vision's page's picture (Visions/DuelPage.lua): two
+	-- made-up duels at once, the near one across the middle, a smaller one
+	-- behind it that ends first, drawn as ShowOverlay dresses a duelist's
 	-- (the duel's colored border, the class badge, the crowd control icon left
-	-- of it, the instant spells right of the bar), each part by its tick, then
-	-- the winner's crown and the loser's cross (or Fled) for RESULT_TIME, and
-	-- the plates fading out. Its rules are the real ones: DuelResult, ShowCC's
+	-- of it, the instant spells right of the bar), each part by its setting, then
+	-- the winner's crown and the loser's cross (or Fled) for RESULT_TIME. Its
+	-- rules are the real ones: DuelResult, ShowCC's
 	-- (duelCC, none once it's over), AddInstant's and Render's (duelInstants,
 	-- the last INSTANT_MAX, InstantAlpha over INSTANT_LIFE, the newest's name
 	-- with duelInstantNames, none once it's over), CCTick's time left. Plain
 	-- frames for the plates (the game's own would need a unit). Every frame
-	-- worked out from the scene's time alone. Cost: ten ticks a second while
-	-- the page shows, a few dozen setters, nothing made (the time left by
-	-- SetFormattedText).
+	-- worked out from the scene's time alone. Cost: drawn once a change; every
+	-- frame only while its eye plays, a few dozen setters, nothing made (the
+	-- time left by SetFormattedText).
 	do
 		local OVER, CC_FROM, CC_FOR = 8.6, 4, 3
-		local LOOP = OVER + RESULT_TIME + 1.5
+		-- (STILL: the moment it stands at, every part on show, the far duel just won. OUT: the near one fades, and the
+		-- eye's play ends with it: 3 seconds of its result are enough here.)
+		local STILL, OUT = 5, OVER + 3
 		local CC_SPELL, CC_ICON = 118, "Interface\\Icons\\Spell_Nature_Polymorph"
 		-- (Two duels at once, as the real one shows them: each its own color, ending
 		-- on its own. The second ends first, so it's over while the first goes on.)
 		local DUELS = {
 			{ over = OVER, color = 1, winner = "Varian", loser = "Jaina", flees = true },
-			{ over = 6.2, color = 2, winner = "Sylvanas", loser = "Thrall" },
+			{ over = 4.4, color = 2, winner = "Sylvanas", loser = "Thrall" },
 		}
+		-- (x, y: a bar's top left from the picture's, before its scale. In a duel, the
+		-- left one's three instants end before the right one's badge.)
 		local SIDES = {
-			-- (48 apart in a duel: the winner's Won or Fled under its bar, 15 px down
-			-- and 11 tall, clears the other's name, 4 px over its bar; 40 had them
-			-- touching, Menu Lab's boxes. Checkup 2026-12-11.)
-			{ duel = 1, top = -30, name = "Varian", class = "WARRIOR",
+			{ duel = 1, x = 70, y = -128, scale = 1, name = "Varian", class = "WARRIOR",
 				health = { { 0, 1 }, { 2.6, 1 }, { 3.6, 0.64 }, { 5.8, 0.64 }, { 6.4, 0.52 } },
 				instants = { { 1.8, 100, "Interface\\Icons\\Ability_Warrior_Charge" },
 					{ 3.0, 1715, "Interface\\Icons\\Ability_ShockWave" },
 					{ 7.3, 12294, "Interface\\Icons\\Ability_Warrior_SavageBlow" } } },
-			{ duel = 1, top = -78, name = "Jaina", class = "MAGE",
+			{ duel = 1, x = 324, y = -128, scale = 1, name = "Jaina", class = "MAGE",
 				health = { { 0, 1 }, { 1.9, 1 }, { 3.3, 0.7 }, { 7.3, 0.7 }, { 8.5, 0.04 } },
 				instants = { { 2.6, 122, "Interface\\Icons\\Spell_Frost_FrostNova" },
 					{ 3.5, 1953, "Interface\\Icons\\Spell_Arcane_Blink" },
 					{ 6.0, 2136, "Interface\\Icons\\Spell_Fire_Fireball" } } },
-			{ duel = 2, top = -126, name = "Thrall", class = "SHAMAN",
-				health = { { 0, 1 }, { 1.4, 1 }, { 2.6, 0.62 }, { 4.4, 0.48 }, { 6.1, 0.03 } },
-				instants = { { 1.0, 8042, "Interface\\Icons\\Spell_Nature_EarthShock" },
-					{ 3.4, 57994, "Interface\\Icons\\Spell_Nature_Cyclone" },
-					{ 4.6, 8050, "Interface\\Icons\\Spell_Fire_FlameShock" } } },
-			{ duel = 2, top = -174, name = "Sylvanas", class = "HUNTER",
-				health = { { 0, 1 }, { 1.9, 1 }, { 3.0, 0.74 }, { 4.8, 0.74 }, { 5.2, 0.6 } },
+			{ duel = 2, x = 180, y = -62, scale = 0.72, name = "Thrall", class = "SHAMAN",
+				health = { { 0, 0.8 }, { 1.4, 0.8 }, { 2.4, 0.42 }, { 3.4, 0.3 }, { 4.3, 0.03 } },
+				instants = { { 0.8, 8042, "Interface\\Icons\\Spell_Nature_EarthShock" },
+					{ 2.6, 8056, "Interface\\Icons\\Spell_Frost_FrostShock" },
+					{ 3.5, 8050, "Interface\\Icons\\Spell_Fire_FlameShock" } } },
+			{ duel = 2, x = 440, y = -62, scale = 0.72, name = "Sylvanas", class = "HUNTER",
+				health = { { 0, 0.9 }, { 1.2, 0.9 }, { 2.2, 0.74 }, { 3.0, 0.74 }, { 3.6, 0.6 } },
 				instants = { { 1.4, 5116, "Interface\\Icons\\Spell_Frost_Stun" },
 					{ 2.8, 781, "Interface\\Icons\\Ability_Rogue_Feint" },
-					{ 5.9, 53351, "Interface\\Icons\\Ability_Hunter_Assassinate2" } } },
+					{ 4.1, 3044, "Interface\\Icons\\Ability_ImpalingBolt" } } },
 		}
 		local CC_VICTIM = 1 -- (Varian polymorphed)
-		local BAR_W, BAR_H, LEFT = 130, 12, 74
+		local BAR_W, BAR_H = 130, 12
 		local function HealthAt(keys, t)
 			for i = #keys, 2, -1 do
 				local a, b = keys[i - 1], keys[i]
@@ -3003,44 +2997,48 @@ do
 			end
 			return keys[1][2]
 		end
+		-- (Fire Blast, Flame Shock, Frost Shock, Arcane Shot: retail's are others.)
+		local RETAIL_ID = { [2136] = 108853, [8050] = 188389, [8056] = 196840, [3044] = 185358 }
 		local function Art(id, fallback)
 			local okName, name = pcall(GetSpellName, id)
+			if not (okName and name) and RETAIL_ID[id] then
+				id = RETAIL_ID[id]
+				okName, name = pcall(GetSpellName, id)
+			end
 			local okIcon, icon = pcall(GetSpellIcon, id)
 			return okName and type(name) == "string" and name or "", okIcon and icon or fallback
 		end
 
-		function ns.MakeDuelVisionPreview(parent, get)
-			local plates, T, fled, loops = {}, 0, false, 0
+		-- parent: the picture's own frame. The plates' frame: .Draw(t) (nil: still) and .Seconds(), a play's length.
+		function ns.MakeDuelPlates(parent)
+			local plates = {}
 			local duelPairs = {}
 			for d, duel in ipairs(DUELS) do
 				duelPairs[d] ={ color = duel.color, winner = duel.winner, loser = duel.loser }
 			end
 			local WORDS = { won = L["Won"], lost = L["Lost"], fled = L["Fled"] }
-			local status = {}
-			local p = ns.MakeVisionPreview(parent, get, {
-				width = 560, height = 220, textLeft = LEFT + BAR_W + 2 + 3 * (LOOK.instant + 2) + 20,
-				keys = { "duelCC", "duelInstants", "duelInstantNames", "duelHideOthers" },
-				Step = function(_, dt)
-					T = T + dt
-					if T >= LOOP then
-						T, loops = T - LOOP, loops + 1
-						fled = loops % 2 == 1 -- (every other duel ends with Jaina fleeing)
+			local p = CreateFrame("Frame", nil, parent)
+			p:SetAllPoints()
+			function p.Seconds() return OUT + math.max(ns.FadeOutTime(), 0.05) end
+			local was, fled = nil, true
+			p.Draw = function(time, isFled)
+					local set, t, still = ns.GetDB(), time or STILL, time == nil
+					if isFled ~= nil then
+						fled = isFled
+					elseif time and (not was or time < was) then
+						fled = not fled -- (every other play ends with Jaina fleeing)
 					end
-				end,
-				Paint = function(self)
-					local set, t = self.set, T
-					local fadeIn = math.min(t / math.max(ns.FadeInTime(), 0.05), 1)
+					was = time
+					local fadeIn = still and 1 or math.min(t / math.max(ns.FadeInTime(), 0.05), 1)
 					local fadeOut = math.max(ns.FadeOutTime(), 0.05)
-					local hidden = self.hover == "hide" and set.duelHideOthers
 					for i, side in ipairs(SIDES) do
 						local plate, duel, pair = plates[i], DUELS[side.duel], duelPairs[side.duel]
 						local over = t >= duel.over
 						pair.endedAt, pair.fled = over and 1 or nil, duel.flees and fled
 						-- (In over the game's fade-in time, out over its fade-out once its duel's
-						-- result's shown; gone while you duel with Hide other duels, pointed at.)
-						local alpha, outAt = fadeIn, duel.over + RESULT_TIME
+						-- result's shown, or the play's about to end.)
+						local alpha, outAt = fadeIn, math.min(duel.over + RESULT_TIME, OUT)
 						if t > outAt then alpha = math.max(0, 1 - (t - outAt) / fadeOut) end
-						if hidden then alpha = 0.12 end
 						plate:SetAlpha(alpha)
 						plate.health:SetValue(HealthAt(side.health, t))
 						local result = DuelResult(pair, side.name) or "class"
@@ -3068,9 +3066,12 @@ do
 						local left = i == CC_VICTIM and CC_FROM + CC_FOR - t
 						if set.duelCC and not over and left and t >= CC_FROM and left > 0 then
 							local start = GetTime() - (t - CC_FROM)
-							if not cc.start or math.abs(cc.start - start) > 0.05 then
+							if still or cc.still or not cc.start or math.abs(cc.start - start) > 0.05 then
 								cc.start = start
+								if cc.still and cc.cooldown.Resume then cc.cooldown:Resume() end
 								cc.cooldown:SetCooldown(start, CC_FOR)
+								if still and cc.cooldown.Pause then cc.cooldown:Pause() end
+								cc.still = still
 							end
 							cc.left = left
 							cc.time:SetFormattedText(left >= 10 and "%d" or "%.1f", left)
@@ -3094,7 +3095,7 @@ do
 											each.n = n
 											each.icon:SetTexture(plate.art[n].icon)
 										end
-										each:SetAlpha(InstantAlpha(age))
+										each:SetAlpha(still and 1 or InstantAlpha(age))
 										each:Show()
 										if slot == 1 and plate.spellN ~= n then
 											plate.spellN = n
@@ -3118,43 +3119,13 @@ do
 						else
 							plate.spell:Hide()
 						end
-						local hover = self.hover
-						ns.VisionPreviewLight(plate.lights.cc, hover == "cc")
-						ns.VisionPreviewLight(plate.lights.instants, hover == "instants")
-						ns.VisionPreviewLight(plate.lights.names, hover == "names")
-						ns.VisionPreviewLight(plate.lights.plate, hover == "hide")
 					end
-					local now = t >= OVER and (fled and "fled" or "won") or t >= DUELS[2].over and "one" or "duel"
-					if status.now ~= now then
-						status.now = now
-						self:SetStatus(now == "duel" and L["Two duels near you"]
-							or now == "one" and L["Sylvanas won, Varian and Jaina go on"]
-							or now == "fled" and L["Jaina fled: Varian won"] or L["Varian won"])
-					end
-				end,
-				Explain = function(self, hover)
-					local set = self.set
-					if hover == "cc" then
-						return set.duelCC and L["Crowd control: while a duelist is stunned, feared, polymorphed or rooted, its icon shows left of their badge with the time left. Here Jaina polymorphs Varian."]
-							or L["Crowd control is off: no icon while a duelist is held."]
-					elseif hover == "instants" then
-						return set.duelInstants and L["Instant spells: each one a duelist uses shows as an icon right of their bar, the newest nearest, for a few seconds (the last 3). Spells with a cast time show on the game's cast bar instead."]
-							or L["Instant spells are off: no icons right of the bars."]
-					elseif hover == "names" then
-						if not set.duelInstants then return L["Spell names: only with Instant spells on."] end
-						return set.duelInstantNames and L["Spell names: the newest instant spell's name shows above its icon."]
-							or L["Spell names are off: just the icons."]
-					elseif hover == "hide" then
-						return set.duelHideOthers and L["While you're in a duel yourself, other players' duels aren't shown: these plates go."]
-							or L["Other players' duels still show while you're in one yourself."]
-					end
-					return L["In CineMode, players dueling near you get their plates back, however many duels there are: each duel's border in its own color and each player's class beside it. When a duel ends, its winner gets a crown and its loser a cross for a few seconds. Point at a setting to see its part."]
-				end,
-			})
+			end
 			for i, side in ipairs(SIDES) do
-				local plate = CreateFrame("Frame", nil, p.stage)
+				local plate = CreateFrame("Frame", nil, p)
 				plate:SetSize(BAR_W, BAR_H)
-				plate:SetPoint("TOPLEFT", p.stage, "TOPLEFT", LEFT, side.top)
+				plate:SetScale(side.scale)
+				plate:SetPoint("TOPLEFT", p, "TOPLEFT", side.x, side.y)
 				local r, g, b = unpack(COLORS[DUELS[side.duel].color])
 				plate.name = plate:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 				plate.name:SetPoint("BOTTOM", plate, "TOP", 0, 4)
@@ -3193,12 +3164,9 @@ do
 				plate.badge:SetPoint("RIGHT", overlay, "LEFT", -1, 0)
 				plate.result = overlay:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 				plate.result:SetPoint("TOP", overlay, "BOTTOM", 0, -1)
-				-- (The crowd control's spot: where its icon shows, lit pointed at.)
-				local ccSpot = CreateFrame("Frame", nil, overlay)
-				ccSpot:SetSize(LOOK.ccSize, LOOK.ccSize)
-				ccSpot:SetPoint("RIGHT", overlay, "LEFT", -1 - LOOK.badge - 2, 0)
 				local cc = CreateFrame("Frame", nil, overlay)
-				cc:SetAllPoints(ccSpot)
+				cc:SetSize(LOOK.ccSize, LOOK.ccSize)
+				cc:SetPoint("RIGHT", overlay, "LEFT", -1 - LOOK.badge - 2, 0)
 				local back = cc:CreateTexture(nil, "BACKGROUND")
 				back:SetPoint("TOPLEFT", -1, 1)
 				back:SetPoint("BOTTOMRIGHT", 1, -1)
@@ -3239,26 +3207,18 @@ do
 				plate.spell = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 				plate.spell:SetPoint("BOTTOMLEFT", plate.slots[1], "TOPLEFT", 0, 2)
 				plate.spell:SetWordWrap(false)
-				local nameSpot = CreateFrame("Frame", nil, row)
-				nameSpot:SetPoint("BOTTOMLEFT", plate.slots[1], "TOPLEFT", -2, 0)
-				nameSpot:SetSize(row:GetWidth() + 2, 16)
+				plate.spell:SetWidth(row:GetWidth() + 18) -- (a long one, as in some languages, cut before the next plate)
+				plate.spell:SetJustifyH("LEFT")
 				plate.art = {}
 				for n, each in ipairs(side.instants) do
 					local name, icon = Art(each[2], each[3])
 					plate.art[n] = { name = name, icon = icon }
 				end
-				plate.lights = { cc = ns.VisionPreviewOutline(ccSpot), instants = ns.VisionPreviewOutline(row),
-					names = ns.VisionPreviewOutline(nameSpot), plate = ns.VisionPreviewOutline(overlay) }
 				plates[i] = plate
 			end
 
-			-- (The test's: Dev/HealAurasTest.lua's vispreview, DUEL.)
-			function p:SetTime(t, isFled)
-				T, fled = t, isFled and true or false
-				self:Refresh()
-			end
-			function p:Time() return T end
-			-- A plate as drawn: its badge ("class", "won", "lost" or "fled"), result
+			p.plates = plates
+			-- (The tests', Tools/offline/duelpage.lua.) A plate as drawn: its badge ("class", "won", "lost" or "fled"), result
 			-- text, crowd control time left (nil: none), instants shown, spell name shown.
 			function p:Plate(i)
 				local plate, shown = plates[i], 0
@@ -3267,18 +3227,6 @@ do
 				end
 				return plate.state, plate.result:GetText(), plate.cc:IsShown() and plate.cc.left or nil, shown,
 					plate.spell:IsShown(), plate:GetAlpha()
-			end
-			-- (The crowd control icon's texture, its swipe's state: the shot's dark square, run qb077.)
-			function p:CCArt(i)
-				local cc = plates[i].cc
-				return cc.icon:GetTexture(), cc:IsShown(), cc.cooldown:IsShown()
-			end
-			function p:Lit(id)
-				local list = id == "hide" and "plate" or id
-				for _, plate in ipairs(plates) do
-					if plate.lights[list] and plate.lights[list].on then return true end
-				end
-				return false
 			end
 			return p
 		end

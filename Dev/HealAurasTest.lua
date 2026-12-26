@@ -1034,107 +1034,67 @@ VP.roll = {
 -- (Emote Vision's: its page's own picture since 2026-12-25, Tools/offline/emotepage.lua and /cine debug emotepage.)
 
 -- ==== DUEL ====
--- Duel Vision (Effects.lua's ns.MakeDuelVisionPreview): Varian and Jaina's
--- made-up duel, ShowOverlay's parts by their ticks. Varian polymorphed 4-7 s;
--- instants: Varian 1.8, 3.0, 7.3 s, Jaina 2.6, 3.5, 6.0 s (each 4.5 s, the
--- last 3); over at 8.6 s, Varian wins (Jaina flees every other round), the
--- result 6 s, then the plates fade. A second duel at once (plates 3, 4:
--- Thrall and Sylvanas, its own color) ends at 6.2 s, Sylvanas the winner,
--- never fled, no crowd control; its plates fade at 12.2 s.
-VP.duel = {
-	page = "Duel Vision",
-	settings = { duelCC = true, duelInstants = true, duelInstantNames = true, duelHideOthers = true },
-	points = {
-		{ "cc", "Crowd control" },
-		{ "instants", "Instant spells" },
-		{ "names", "Spell names" },
-		{ "hide", "Hide other duels" },
-	},
-	Rules = function(r, preview)
-		local function At(t, set, fled)
-			for key, value in pairs(set or {}) do r:Set(key, value) end
-			preview:SetTime(t, fled)
+-- Duel Vision's page (Visions/DuelPage.lua, 2026-12-25): its rules are checked offline (Tools/offline/duelpage.lua);
+-- here, what only the game draws: the painting, the plates, the paused swipe, the switches and the eye's play.
+local DUEL_SET = { duelPlates = true, duelCC = true, duelInstants = true, duelInstantNames = true, duelHideOthers = true }
+local function VpDuelPage(r)
+	for key, value in pairs(DUEL_SET) do r:Set(key, value) end
+	ns.TestKit.CloseSettings()
+	ns.OpenOptions("Duel Vision")
+	r:Sleep(1)
+	local P = ns.cardPages and ns.cardPages["Duel Vision"]
+	if not (P and P.pictureFrame:IsVisible()) then return r:Fail("duel: the page didn't open on its picture") end
+	local picture, plates = P.pictureFrame, P.plates
+	r:Verdict(picture.scene:GetTexture() ~= nil, ("duel: the painting is there (%s)"):format(tostring(picture.scene:GetTexture())))
+	local nameless = {}
+	for i, plate in ipairs(plates.plates) do
+		for n, art in ipairs(plate.art) do
+			if art.name == "" then nameless[#nameless + 1] = i .. "." .. n end
 		end
-		local function Plate(i) return preview:Plate(i) end
-		At(1)
-		local badge1, _, cc1 = Plate(1)
-		local badge2 = Plate(2)
-		r:Verdict(badge1 == "class" and badge2 == "class" and not cc1, ("duel: 1 s in: class badges, no crowd control, got %s/%s cc %s"):format(tostring(badge1), tostring(badge2), tostring(cc1)))
-		-- Crowd control: with its tick, while held, never once it's over.
-		At(5, { duelCC = true })
-		_, _, cc1 = Plate(1)
-		local _, _, cc2 = Plate(2)
-		r:Verdict(cc1 and math.abs(cc1 - 2) < 0.05 and not cc2, ("duel: 5 s, Crowd control on: Varian's icon, 2 s left, none on Jaina, got %s / %s"):format(tostring(cc1), tostring(cc2)))
-		-- (Run qb077's shot: a dark square. Its icon set, the swipe over 2/3 of it, as the real one's.)
-		local art, ccShown, swipe = preview:CCArt(1)
-		r:Verdict(ccShown and art ~= nil, ("duel: the crowd control icon shown has its texture, got %s (swipe %s)"):format(tostring(art), tostring(swipe)))
-		At(5, { duelCC = false })
-		_, _, cc1 = Plate(1)
-		r:Verdict(not cc1, "duel: 5 s, Crowd control off: no icon")
-		r:Set("duelCC", true)
-		-- Instants: the last 3 used, each while its 4.5 s last; names with their tick.
-		At(3.2, { duelInstants = true, duelInstantNames = true })
-		local _, _, _, n1, name1 = Plate(1)
-		local _, _, _, n2 = Plate(2)
-		r:Verdict(n1 == 2 and n2 == 1 and name1, ("duel: 3.2 s: Varian 2 icons, Jaina 1, a name, got %d/%d name %s"):format(n1, n2, tostring(name1)))
-		At(7.5)
-		_, _, _, n1 = Plate(1)
-		_, _, _, n2 = Plate(2)
-		r:Verdict(n1 == 1 and n2 == 2, ("duel: 7.5 s: Varian 1 (3.0 s one just out), Jaina 2, got %d/%d"):format(n1, n2))
-		At(3.2, { duelInstantNames = false })
-		_, _, _, n1, name1 = Plate(1)
-		r:Verdict(n1 == 2 and not name1, ("duel: Spell names off: icons, no name, got %d name %s"):format(n1, tostring(name1)))
-		At(3.2, { duelInstants = false, duelInstantNames = true })
-		_, _, _, n1, name1 = Plate(1)
-		r:Verdict(n1 == 0 and not name1, ("duel: Instant spells off: no icons, no name, got %d name %s"):format(n1, tostring(name1)))
-		r:Set("duelInstants", true)
-		-- The end: crown and Won, cross and Lost (or Fled); no crowd control or instants.
-		At(9)
-		local b1, t1, c1, i1 = Plate(1)
-		local b2, t2, c2, i2 = Plate(2)
-		local L = ns.L
-		r:Verdict(b1 == "won" and t1 == L["Won"] and b2 == "lost" and t2 == L["Lost"] and not c1 and not c2 and i1 == 0 and i2 == 0,
-			("duel: over: Won / Lost, nothing else, got %s %s / %s %s, cc %s %s, instants %d %d"):format(tostring(b1), tostring(t1),
-				tostring(b2), tostring(t2), tostring(c1), tostring(c2), i1, i2))
-		At(9, nil, true)
-		b2, t2 = Plate(2)
-		r:Verdict(b2 == "fled" and t2 == L["Fled"], ("duel: fled: Jaina's Fled, got %s %s"):format(tostring(b2), tostring(t2)))
-		-- The result held 6 s, then the plates fade.
-		At(14)
-		local a14 = select(6, Plate(1))
-		At(16)
-		local a16 = select(6, Plate(1))
-		r:Verdict(a14 > 0.99 and a16 < a14, ("duel: plates held through the result (14 s %.2f), fading after (16 s %.2f)"):format(a14, a16))
-		-- The second duel: there from the start, no crowd control, over on its own
-		-- (at 7 s Sylvanas won, Thrall lost, Varian and Jaina still dueling), faded
-		-- first, and never Fled (only the first duel's loser flees).
-		At(1)
-		local s3, s4 = Plate(3), Plate(4)
-		r:Verdict(s3 == "class" and s4 == "class", ("duel: second duel shown at 1 s with class badges, got %s/%s"):format(tostring(s3), tostring(s4)))
-		At(5, { duelCC = true })
-		local _, _, cc3 = Plate(3)
-		local _, _, cc4 = Plate(4)
-		r:Verdict(not cc3 and not cc4, ("duel: 5 s: no crowd control in the second duel, got %s / %s"):format(tostring(cc3), tostring(cc4)))
-		At(7)
-		local v1, v2 = Plate(1), Plate(2)
-		local w3, x3 = Plate(3)
-		local w4, x4, _, i4 = Plate(4)
-		r:Verdict(w4 == "won" and x4 == L["Won"] and w3 == "lost" and x3 == L["Lost"] and i4 == 0 and v1 == "class" and v2 == "class",
-			("duel: 7 s: second duel over (Sylvanas %s %s, Thrall %s %s, instants %d) while the first goes on (%s/%s)"):format(tostring(w4),
-				tostring(x4), tostring(w3), tostring(x3), i4, tostring(v1), tostring(v2)))
-		At(7, nil, true)
-		w3 = Plate(3)
-		r:Verdict(w3 == "lost", ("duel: fled round: the second duel's loser still Lost, got %s"):format(tostring(w3)))
-		At(13)
-		local f1, f3 = select(6, Plate(1)), select(6, Plate(3))
-		r:Verdict(f1 > 0.99 and f3 < 1, ("duel: 13 s: second duel fading (%.2f), first held (%.2f)"):format(f3, f1))
-		At(5)
-	end,
-	Lit = function(preview, id) return preview:Lit(id) end,
-}
+	end
+	r:Verdict(#nameless == 0, ("duel: every spell has its name (without, plate.spell: %s)"):format(table.concat(nameless, ", ")))
+	-- (Does this client have the ruins, Forever's own painting? Retail shows the keep in their place.)
+	for _, place in ipairs({ "lordaeron", "shadowfang" }) do
+		local path = "Interface\\Glues\\LoadingScreens\\" .. ns.PREVIEW_SCENES[place][1]
+		r:Log(("duel: %s's file is %s"):format(place, GetFileIDFromPath and tostring(GetFileIDFromPath(path)) or "not askable"))
+	end
+	local function Still(what)
+		local _, _, cc, instants, name = plates:Plate(1)
+		r:Log(("duel, %s: held %s, instants %d, name %s, far duel %s / %s"):format(what, tostring(cc), instants, tostring(name),
+			tostring((plates:Plate(3))), tostring((plates:Plate(4)))))
+		return cc, instants, name
+	end
+	local cc, instants, name = Still("still")
+	r:Verdict(cc and instants == 2 and name and plates:Plate(4) == "won", "duel: still, every part is on show")
+	r:Verdict(plates.plates[1].cc.icon:GetTexture() ~= nil, "duel: the crowd control icon has its texture")
+	r:Shot("duel: the page, still", { behind = SettingsPanel })
+	r:Sleep(1)
+	r:Verdict(select(3, plates:Plate(1)) == cc, "duel: still a second later")
+	P.controls.duelCC:Click()
+	for _, button in ipairs(P.controls.duelInstants.buttons) do
+		if button.value == "off" then button:Click() end
+	end
+	r:Sleep(0.2)
+	cc, instants = Still("both off")
+	r:Verdict(not cc and instants == 0, "duel: both off, gone from the picture at once")
+	r:Shot("duel: Crowd control and Instant spells off", { behind = SettingsPanel })
+	for key, value in pairs(DUEL_SET) do r:Set(key, value) end
+	P.Layout()
+	if not picture.eye then return r:Fail("duel: no eye on the picture") end
+	picture.eye:Click()
+	r:Sleep(5.2)
+	r:Verdict(picture.Playing(), "duel: its eye plays")
+	r:Shot("duel: 5 seconds into the play", { behind = SettingsPanel })
+	r:Sleep(4.2)
+	r:Shot("duel: the near duel over", { behind = SettingsPanel })
+	r:Sleep(math.max(0.5, plates.Seconds() - 9.4 + 0.8))
+	r:Verdict(not picture.Playing(), "duel: the play ends by itself")
+	Still("after the play")
+	r:Verdict(select(6, plates:Plate(1)) == 1, "duel: back to its still picture")
+end
 -- ==== END DUEL ====
 
-local VP_ORDER = { "roll", "duel" } -- (Range Vision's: its page's picture, Tools/offline/rangepage.lua)
+local VP_ORDER = { "roll" } -- (Range and Duel Vision's: their pages' own pictures, Tools/offline/rangepage.lua, duelpage.lua)
 local vpKeys = {}
 do
 	local seen = {}
@@ -1143,7 +1103,7 @@ do
 			if not seen[key] then seen[key] = true vpKeys[#vpKeys + 1] = key end
 		end
 	end
-	for _, key in ipairs({ "stylePreviewOut" }) do
+	for _, key in ipairs({ "stylePreviewOut", "duelPlates", "duelCC", "duelInstants", "duelInstantNames", "duelHideOthers" }) do
 		if not seen[key] then seen[key] = true vpKeys[#vpKeys + 1] = key end
 	end
 	table.sort(vpKeys)
@@ -1288,7 +1248,7 @@ ns.TestKit.Define({
 	steps = {
 		{ key = "roll", title = "Roll Vision's preview", handsOff = true, run = function(r) VpStep(r, "roll") end },
 		{ key = "range", title = "Range Vision's preview", handsOff = true, run = function(r) VpStep(r, "range") end },
-		{ key = "duel", title = "Duel Vision's preview", handsOff = true, run = function(r) VpStep(r, "duel") end },
+		{ key = "duel", title = "Duel Vision's page", handsOff = true, run = VpDuelPage },
 		{ key = "scroll", title = "each page scrolled: the preview held, back after", handsOff = true, run = function(r)
 			for _, id in ipairs(VP_ORDER) do
 				local entry, canvas = VpOpened(r, id)

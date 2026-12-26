@@ -55,6 +55,8 @@ ns.PREVIEW_SCENES = {
 	chasm = { "LoadScreenRagefireChasm", 0.004, 0.996, 0.285, 0.775 },
 	crypt = { "LoadScreenScholomance", 0.004, 0.996, 0.285, 0.775 },
 	dungeon = { "LoadScreenDungeon", 0.004, 0.996, 0.285, 0.775 },
+	shadowfang = { "LOADSCREENSHADOWFANGKEEP", 0.004, 0.996, 0.305, 0.845 },
+	lordaeron = { "Camelot160\\Main\\LoadScreen_Camelot_RuinsofLordaeron", 0.004, 0.996, 0.17, 0.828 }, -- (Forever's own)
 }
 -- Place name on texture, cut to a shape (width / height), never stretched: around focus down it and across across it
 -- (0 to 1, the middle by default). Cost: only as it's called, on a change; the file loads with the first one shown.
