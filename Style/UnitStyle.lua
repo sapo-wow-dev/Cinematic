@@ -1939,8 +1939,17 @@ local BAR_NUMBERS = { LeftText = { "LEFT", 4 }, RightText = { "RIGHT", -4 }, Tex
 local FitBars
 local function dressedSize(frame) return shapes[frame] and shapes[frame].sized end
 function FitBars(frame, bars, portrait, shape, on, name)
-	if InCombatLockdown() then return end
 	local state = fits[frame]
+	if InCombatLockdown() then
+		-- (In a fight only a party frame the game has just redrawn, later.Redrawn: the same rows back where they
+		-- were, if none of it is protected. Else at the fight's end.)
+		if not (on and state and state.redrawn and state.kind == shape .. ":" .. tostring(dressedSize(frame)) .. ":"
+			.. tostring(ns.ThemeGameArt() or "")) then return end
+		for _, bar in ipairs(bars) do
+			if bar:IsProtected() then return end
+		end
+		if name and name.IsProtected and name:IsProtected() then return end
+	end
 	if not on then
 		if state then
 			fits[frame] = nil
@@ -2101,6 +2110,7 @@ function FitBars(frame, bars, portrait, shape, on, name)
 		bars[i]:SetPoint("TOPLEFT", bars[i - 1], "BOTTOMLEFT", 0, -BAR_GAP)
 		bars[i]:SetWidth(state.wide)
 	end
+	state.redrawn = nil
 end
 
 -- What else a frame can show, which sits where the art or portrait was: on a bare bar
@@ -2972,6 +2982,24 @@ later.GameSet = ns.Profiled("Unit frame game set", later.GameSet)
 local frameInfo = setmetatable({}, { __mode = "k" })
 
 -- One frame (id) as the page says, every game frame it covers.
+-- The game draws a party member's frame anew (UpdateArt: someone joins, leaves, drops offline and comes back, a
+-- vehicle): its own art on the health bar, and the power bar back where its art has it, under a theme's health bar, so
+-- mana looked like health and never went down (a player, Hearthside, 2026-12-25). Dressed again at the next frame,
+-- once for however many frames and redraws.
+function later.Redrawn(frame, info)
+	if fits[frame] then fits[frame].redrawn = true end
+	if later.redraw then return end
+	later.redraw = true
+	C_Timer.After(0, function()
+		later.redraw = nil
+		if later.styled then Dress(info) end
+	end)
+end
+-- (For /cine debug themeart: the game's own UpdateArt can't be called from our code, it taints its health checks.)
+function ns.PartyRedrawnForTest(frame)
+	if frameInfo[frame] then later.Redrawn(frame, frameInfo[frame]) end
+end
+
 local function DressFrame(info)
 	-- (On with every look the game's: as off. Live, above.)
 	local active = ns.StyleOn("ufStyle") and inert.Live()
@@ -3067,6 +3095,11 @@ local function DressFrame(info)
 			-- (The game sets these again as the unit changes: ours after it.)
 			if not hooked[frame] then
 				hooked[frame] = true
+				if info[1] == "PARTY" and frame.UpdateArt then
+					hooksecurefunc(frame, "UpdateArt", function(self)
+						if later.styled then later.Redrawn(self, info) end
+					end)
+				end
 				-- (Each hook out on its first line once the page rests (off, or back at
 				-- the game's look, put back): later.styled. Hooks can't be taken off.)
 				-- (What was set, for later.Unchanged: the same again on a plain bar is skipped.)

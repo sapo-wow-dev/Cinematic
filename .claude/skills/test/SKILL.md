@@ -258,6 +258,9 @@ off card over it (`ns.PageOffCardWanted`), a shot behind `SettingsPanel`.
 only ever opened the page with Style left out. The user: "checking the menu
 should be a common step in development".)
 
+**A theme test sets each page's reach** (qb4ef, 2026-12-26): a page with the user's own look keeps the theme off it, so set
+`styleThemeReach<Page>` for the run and stop if the look on the frame isn't the theme's (copy `Dev/ThemeArtTest.lua` step 8).
+
 **The page must be seen, not only shown** (qbbaf, 2026-12-25): the game's own option was off, its "Turn on" card covered
 the page in all 8 shots, and 17 checks passed. `IsVisible` stays true under an off card (it only fades the page) and
 `ns.PageOffCardWanted` doesn't count the game's option: check `GetEffectiveAlpha` over 0.9, and set the option for the run
