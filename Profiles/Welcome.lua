@@ -2417,9 +2417,9 @@ do
 			S.layout = (LayoutRow() and FramesCine()) and "cine" or "default"
 		end
 		-- (No card switches since 2026-12-07: a part's rows read off while the
-		-- part is, and the part is on while any of its rows is. S.cams and
-		-- S.atmo follow the rows; touched: a part a row was switched on here,
-		-- the only ones closing leaves out or loads.)
+		-- part is. S.cams and S.atmo follow the rows; touched: a part a row was
+		-- switched on here, the only ones closing decides. S.camsWas, atmoWas:
+		-- the masters as the window found them, MasterStays.)
 		local cams = ns.ModuleWanted("cameras") and db.cameraModes ~= false
 		S.shoulder = cams and db.shoulderCam == true
 		S.auto = cams and not ns.SlotPartMatches("camera", "off")
@@ -2428,6 +2428,7 @@ do
 		S.letterbox = atmo and db.letterboxPage ~= false and db.letterbox ~= false
 		S.cams = S.shoulder or S.auto
 		S.atmo = S.tint or S.letterbox
+		S.camsWas, S.atmoWas = db.cameraModes ~= false, db.visualEffects ~= false
 		S.touched = {}
 		S.vis = {}
 		for _, v in ipairs(VISION_ROWS) do S.vis[v.key] = ns.ModuleWanted("visions") and db[v.setting] == true end
@@ -2670,13 +2671,27 @@ do
 	end
 	-- A part's master as its rows have it: on while any row is (a part off
 	-- coming on: its other row written off first, as it reads, so it doesn't
-	-- come back on with it); off with both, as the card switch did.
+	-- come back on with it). Off with both, but not while another page of the
+	-- part, with no row here, is on and ran before: Tint tried on and off again
+	-- turned Weather and Audio off (a player, B202, 2026-12-26).
+	-- Cost: a click, a few table reads.
+	local OTHER_PAGES = {
+		cameras = { "quickCams", "cameraControls", ns.isRetail and "skyrideCam" or nil },
+		atmosphere = { "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic" },
+	}
+	local function MasterStays(part, was)
+		if not was then return false end
+		for _, key in ipairs(OTHER_PAGES[part]) do
+			if ns.db[key] == true then return true end
+		end
+		return false
+	end
 	local function CamsFollow(wasOn)
 		if S.cams and not wasOn then
 			if not S.shoulder then ns.db.shoulderCam = false end
 			if not S.auto then ns.ApplyPart("camera", "off", OWN) end
 		end
-		ns.db.cameraModes = S.cams and true or false
+		ns.db.cameraModes = S.cams or MasterStays("cameras", S.camsWas)
 		S.touched.cameras = true
 	end
 	local function AtmoFollow(wasOn)
@@ -2684,7 +2699,7 @@ do
 			if not S.tint then ns.SetTint(false) end
 			if not S.letterbox then ns.db.letterboxPage = false end
 		end
-		ns.db.visualEffects = S.atmo and true or false
+		ns.db.visualEffects = S.atmo or MasterStays("atmosphere", S.atmoWas)
 		S.touched.atmosphere = true
 	end
 	local function WriteShoulder(on)
@@ -2709,7 +2724,7 @@ do
 			button1 = L["Agree"], button2 = _G.CANCEL or L["Cancel"],
 			OnAccept = function()
 				if InCombatLockdown() then ns.ProfileSwitchBlocked() return end
-				-- (The window closed under it: the close has decided Cameras, so
+				-- (The window closed under it: the window is done, so
 				-- nothing written now. OnClose hides this box too.)
 				if not (UI.window and UI.window:IsShown()) then
 					ns.Log("state", "welcome: Shoulder Cam box answered after the close: nothing written")
@@ -3281,8 +3296,10 @@ do
 		end
 	end
 
-	-- Closed: what's shown is kept. Parts with nothing on are left out from
-	-- the next login (no reload asked); one brought back asks to reload.
+	-- Closed: what's shown is kept. Visions with nothing on is left out from
+	-- the next login (no reload asked); a part brought back asks to reload.
+	-- (Cameras and Atmosphere are never left out here, B202, 2026-12-26: their
+	-- pages vanished at the next login with no word. Their Unload buttons do that.)
 	local afterClose2
 	local function Part(part, want)
 		if not (ns.MODULE_KEYS and ns.MODULE_KEYS[part] and ns.SetModuleWanted) then return false end
@@ -3293,7 +3310,7 @@ do
 		if ns.StopShowMe then ns.StopShowMe() end
 		if UI.notice then UI.notice:Hide() end
 		-- (The Shoulder Cam's question goes with the window: answered after the
-		-- close it turned the Shoulder Cam on with Cameras already left out.
+		-- close it turned the Shoulder Cam on with the window gone.
 		-- The welcome audit 2026-12-09.)
 		if ns.HidePopup then ns.HidePopup("CINEMATIC_WELCOME_SHOULDER") end
 		PadLeave()
@@ -3333,9 +3350,10 @@ do
 			reload = Part("visions", any)
 		end
 		-- (Cameras and Atmosphere only if a row of theirs was switched here:
-		-- opening and closing leaves a part as it was, Camera Wheel and all.)
-		if S.touched.cameras then reload = Part("cameras", S.cams) or reload end
-		if S.touched.atmosphere then reload = Part("atmosphere", S.atmo) or reload end
+		-- opening and closing leaves a part as it was, Camera Wheel and all.
+		-- A row on brings its part back; none on leaves it loaded or left out as it was.)
+		if S.touched.cameras and S.cams then reload = Part("cameras", true) or reload end
+		if S.touched.atmosphere and S.atmo then reload = Part("atmosphere", true) or reload end
 		ns.Log("state", ("welcome closed: visions %s, cameras %s, atmosphere %s, reload %s"):format(
 			tostring(any), tostring(S.cams), tostring(S.atmo), tostring(reload)))
 		if reload and ns.AskModulesReload then ns.AskModulesReload() end

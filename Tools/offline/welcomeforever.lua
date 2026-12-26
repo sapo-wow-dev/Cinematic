@@ -12,7 +12,7 @@
 --            keeps it, picked or not, the welcome's start too
 --   off      Tint off, Auto-hide UI off with the Letterbox on
 --            (outsideCineLetterbox ticked), then Letterbox and Auto Cams off:
---            Atmosphere and Cameras off (their cards' titles dimmed), left out at the close
+--            Atmosphere and Cameras off (their cards' titles dimmed), still loaded after the close
 --   layout   Cinematic = Retail Inspired; the Shoulder Cam only moves the
 --            camera (2026-12-13): the same layout, your portrait in fights, no
 --            Frames follow you. Cinema's UI
@@ -624,18 +624,21 @@ do
 	Check("off: the tint (off) not ticked", db.outsideCineTint ~= true)
 	Check("off: Cinematic layout still usable (its own switch)", not Row(ns, "layout")
 		or Row(ns, "layout").control.usable == true)
-	-- (Both rows off = the part off, 2026-12-07: no card switch.)
+	-- (Both rows off = the part off, 2026-12-07: no card switch; only with no other page of it on, 2026-12-26.)
 	Flip(ns, "letterbox")
-	Check("off: Letterbox off too: Atmosphere off", db.visualEffects == false and not ns.WelcomeForever.State().atmo)
+	Check("off: Letterbox off too: Atmosphere stays on, Weather and Audio are (B202)", db.visualEffects == true
+		and db.weatherPage == true and db.tintPage == false and db.letterboxPage == false
+		and not ns.WelcomeForever.State().atmo)
 	Check("off: its card's title dimmed", ns.WelcomeForever.Cards(1)[3].off == true)
 	Flip(ns, "auto")
-	Check("off: Auto Cams off, Shoulder Cam already off: Cameras off", db.cameraModes == false)
+	Check("off: Auto Cams off, Shoulder Cam already off: Cameras stays on, Quick Cams and Controls are", db.cameraModes == true
+		and db.quickCams == true and ns.SlotPartMatches("camera", "off"))
 	Check("off: its card's title dimmed", ns.WelcomeForever.Cards(1)[2].off == true)
 	Check("off: Interface never dimmed", not ns.WelcomeForever.Cards(1)[1].off)
 	Check("off: profile saved", type(db.profiles["My setup"]) == "table" and db.profiles["My setup"].tintPage == false)
 	Closed(ns)
-	Check("off: Cameras left out", ns.ModuleWanted("cameras") == false)
-	Check("off: Atmosphere left out", ns.ModuleWanted("atmosphere") == false)
+	Check("off: Cameras still loaded (never left out here, B202)", ns.ModuleWanted("cameras") == true)
+	Check("off: Atmosphere still loaded", ns.ModuleWanted("atmosphere") == true)
 	Check("off: no reload asked", not Has(popups, "reload"), table.concat(popups, ","))
 end
 
@@ -1073,6 +1076,58 @@ do
 	Check("partback: ... its master as it was", ns.db.cameraModes == false)
 end
 
+-- partkeep: B202 (a player, 2026-12-26): a row tried on and off again left the
+-- whole part out at the next login and its other pages off. Each page with no row here
+-- keeps its part's master on; with none on, or the master off before, it goes off;
+-- the part stays loaded every time, and one left out stays left out.
+for _, client in ipairs({ "forever", "retail" }) do
+	print("== partkeep " .. client)
+	local SPEC = {
+		{ part = "atmosphere", master = "visualEffects", rows = { "tint", "letterbox" },
+			pages = { "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic" } },
+		{ part = "cameras", master = "cameraModes", rows = { "auto" },
+			pages = { "quickCams", "cameraControls", "skyrideCam" } },
+	}
+	for _, spec in ipairs(SPEC) do
+		local ns, _, popups = Load(client, { profileChosen = true, gameSettingsNoticeSeen = true })
+		local W, db = ns.WelcomeForever, ns.db
+		local function Try(only, master, name, want)
+			for _, page in ipairs(spec.pages) do db[page] = page == only end
+			db.shoulderCam = false
+			db[spec.master] = true
+			W.Show()
+			for _, key in ipairs(spec.rows) do if Row(ns, key).control.on then Flip(ns, key) end end
+			Closed(ns)
+			for _, page in ipairs(spec.pages) do db[page] = page == only end
+			db[spec.master] = master
+			for _, key in ipairs(spec.rows) do
+				W.Show()
+				Flip(ns, key)
+				Check(("partkeep: %s, %s on: the master on"):format(name, key), db[spec.master] == true)
+				Flip(ns, key)
+				Closed(ns)
+				Check(("partkeep: %s, %s on and off: the master %s"):format(name, key, want and "on" or "off"),
+					db[spec.master] == want, tostring(db[spec.master]))
+				Check(("partkeep: %s, %s: %s still loaded"):format(name, key, spec.part), ns.ModuleWanted(spec.part) == true)
+				if only then Check(("partkeep: %s, %s: its page as it was"):format(name, key), db[only] == true) end
+			end
+		end
+		for _, page in ipairs(spec.pages) do
+			-- (Skyriding Cam: retail's only, saved on in Forever too, where it does nothing.)
+			Try(page, true, page .. " on", page ~= "skyrideCam" or client == "retail")
+			Try(page, false, page .. " on, master off before", false)
+		end
+		Try(nil, true, "no other page", false)
+		Check("partkeep: no reload asked", not Has(popups, "reload"), table.concat(popups, ","))
+		ns.SetModuleWanted(spec.part, false) -- (the Unload button)
+		W.Show()
+		Flip(ns, spec.rows[1])
+		Flip(ns, spec.rows[1])
+		Closed(ns)
+		Check("partkeep: " .. spec.part .. " unloaded by its button: stays so", ns.ModuleWanted(spec.part) == false)
+	end
+end
+
 -- qolnew: Quality of Life off by default for new installs only (the user
 -- 2026-12-09, "i want QoL off by default from now on", then "new installs
 -- only"). A new install never starts it, even its first session, and saves
@@ -1182,7 +1237,7 @@ do
 	Check("shoulderclose: Shoulder Cam asks", Has(popups, "CINEMATIC_WELCOME_SHOULDER"), table.concat(popups, ","))
 	Closed(ns)
 	Check("shoulderclose: the close hides its question", Has(hidden, "CINEMATIC_WELCOME_SHOULDER"), table.concat(hidden, ","))
-	Check("shoulderclose: Cameras left out", ns.ModuleWanted("cameras") == false)
+	Check("shoulderclose: Cameras still loaded", ns.ModuleWanted("cameras") == true)
 	StaticPopupDialogs.CINEMATIC_WELCOME_SHOULDER.OnAccept()
 	Check("shoulderclose: a yes after the close writes nothing", ns.db.shoulderCam ~= true
 		and not ns.db.shoulderCamNoticed, tostring(ns.db.shoulderCam))
