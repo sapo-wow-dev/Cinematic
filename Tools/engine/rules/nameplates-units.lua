@@ -112,7 +112,7 @@ return {
     api = { "SetStackingBoundsFrame", "nameplateStackingTypes", "nameplateOverlapV" },
     when = "nameplateStackingTypes A (enemy stacking on), out of a fight",
     rule = "The game keeps plates apart by everything shown on them, see-through parts too: a 512 x 512 texture at alpha 0 on two plates lifted one 272 px (50 without it), a 129 tall light 192. A plate faded to alpha 0 still pushes its neighbor; one whose UnitFrame is hidden doesn't. A texture never given a size takes its file's. plate:SetStackingBoundsFrame(frame) makes it go by that frame instead.",
-    works = { "plate:SetStackingBoundsFrame(box) with a box of its own size, a see-through texture on it; the plate itself gives the game's measure back", "Hide() on what draws nothing" },
+    works = { "plate:SetStackingBoundsFrame(box) with a box of its own size, a see-through texture on it; the plate itself gives the game's measure back", "a hidden box (or a 1 px one): the plate takes no room (run q7407)", "Hide() on what draws nothing" },
     fails = { "alpha 0 to take a part or a plate out of the stacking" },
     status = "tested",
     tested = "2026-12-26",
