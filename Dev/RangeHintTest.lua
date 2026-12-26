@@ -268,6 +268,52 @@ ns.TestKit.Define({
 			r:Verdict(not mover:IsShown(), "leaving Edit Mode hides the box")
 			r:Verdict(st.why ~= "edit mode" and (st.out or st.alpha == 0), "the sample is gone")
 		end },
+		-- The page's Left / right and Up / down (2026-12-25): the real sliders move the
+		-- mark, a drop in Edit Mode moves them. Hands off, no target.
+		{ key = "spotsliders", title = "Under you's Left / right and Up / down", handsOff = true, seconds = 12, run = function(r)
+			local RH = ns.RangeHint
+			if not (RH and ns.SetRangeHintSpot) then return r:Fail("Visions/RangeHint.lua is an older one: /reload") end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			r:Set("rangeLookYou", "spell")
+			r:Set("shoulderCamFollowRangeHint", false)
+			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX)
+			r:Set("rangeHintY", ns.DEFAULTS.rangeHintY)
+			ns.RangeHintRefresh()
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local page = ns.rangePage
+			if not page then return r:Fail("the page didn't open") end
+			page.Go("You")
+			if not page.P.moreOpen then page.P.moreButton:Click() end
+			r:Sleep(0.3)
+			local across, up = page.P.controls.rangeHintX, page.P.controls.rangeHintY
+			if not (across and up and across:IsVisible() and up:IsVisible()) then return r:Fail("the two sliders aren't shown under + More") end
+			local function At(x, y, words)
+				local scale = RH.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				local l, b, w, h = ns.ScreenRect()
+				local fx, fy = RH.frame:GetCenter()
+				r:Verdict(fx and math.abs(fx * scale - (l + x * w)) < 3 and math.abs(fy * scale - (b + y * h)) < 3,
+					("%s: the mark at %s, %s"):format(words, tostring(fx), tostring(fy)))
+			end
+			At(0.5, 0.4, "first spot")
+			across:SetValue(12)
+			up:SetValue(75)
+			RH.Demo(4) -- (the mark up with no target)
+			r:Sleep(0.8)
+			At(0.12, 0.75, "sliders at 12 and 75")
+			r:Shot("the sliders at 12% and 75%, the mark up left")
+			RH.Demo(0)
+			RH.EditEnter()
+			local mover = RH.Mover()
+			mover:ClearAllPoints()
+			mover:SetPoint("CENTER", UIParent, "BOTTOMLEFT", 0.8 * UIParent:GetWidth(), 0.6 * UIParent:GetHeight())
+			mover:GetScript("OnDragStop")(mover)
+			r:Sleep(0.3)
+			RH.EditExit()
+			local sx, sy = ns.RangeHintSpot()
+			r:Verdict(math.abs(across:GetValue() - sx * 100) <= 0.6 and math.abs(up:GetValue() - sy * 100) <= 0.6,
+				("dropped in Edit Mode: the sliders say %s, %s"):format(tostring(across:GetValue()), tostring(up:GetValue())))
+		end },
 		-- Edit Mode's sample is the mark players see, the spell's icon, whatever
 		-- Under you shows (the user, 2026-12-05: Shape and Line gone; it drew a
 		-- chevron that never showed in play). Hands off, no target.

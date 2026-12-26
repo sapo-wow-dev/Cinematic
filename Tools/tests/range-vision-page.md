@@ -13,6 +13,7 @@ Test: Dev/RangeHintTest.lua, steps onepage, newlooks, walkin. Offline: Tools/off
 | P5 | Distance counts down over a real walk in, 45 yd too, and still answers in a fight | forever | YES: over 40 yd to under 5, 41 reads in the fight, 1 blank | walkin |
 | P6 | A set range (20 yd) flips where the distance does | forever | YES: 140 of 140 reads agree at 20 yd | walkin |
 | P7 | P1, P3, P5, P6 | retail | open | the same steps, from past 45 yd |
+| P12 | Under you's Left / right and Up / down (2026-12-25): the real sliders move the mark; a drop in Edit Mode moves the sliders | both | YES on both (qd730, 2026-12-25: 3 pass, 0 errors each) | spotsliders |
 | P8 | Position (2026-12-25): icon and distance on every side of the target frame and nameplate, clear of the bars, the name and the level box | both | YES, every side opened; not judged: Below beside buffs (neither target had any) | q3dd3 |
 | P10 | Retail: the marks right over a name inside the bar, not a bar too high | retail | NO at q3dd3: the fix asked the name for its point, which the game refuses (rule forever.plate.name-restricted). Now from NamePlateSetupOptions.unitNameAnchorStyle and our Name in bar: YES, lift 0, the icon right over the bar | qce10 |
 | P11 | Out of range again as a look comes in: its flash fades, not cut | both | YES: biggest drop a frame 0.18 | q3dd3 |

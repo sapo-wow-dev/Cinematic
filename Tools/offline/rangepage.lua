@@ -291,6 +291,60 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	-- (Left set, to see Reset page take it back.)
 	db.rangeSpotFrame, db.rangeSpotFrameX, db.rangeSpotFrameY = "free", 44, 12
 
+	-- Under you's spot, two sliders: the mark goes there, Edit Mode's box and they agree, a dragged spot isn't rounded by the page.
+	do
+		local RH = ns.RangeHint
+		local function Near(a, b) return type(a) == "number" and math.abs(a - b) < 0.001 end
+		local at = {}
+		local point = RH.frame.SetPoint
+		RH.frame.SetPoint = function(self, a, to, b, x, y, ...) at.x, at.y = x, y return point(self, a, to, b, x, y, ...) end
+		R.Go("Plate")
+		if not P.moreOpen then P.moreButton:Click() end
+		Check(Line("Show for at least", true) and Line("Left / right", true) == nil and Line("Up / down", true) == nil, "the nameplate's + More: no spot sliders")
+		R.Go("You")
+		R.PickLook("spell")
+		P.Layout()
+		if not P.moreOpen then P.moreButton:Click() end
+		kit.Refresh()
+		local across, up = Line("Left / right", true), Line("Up / down", true)
+		Check(across and up, "Under you's + More: Left / right and Up / down")
+		if across and up then
+			local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+			Check(across.slider:GetValue() == 50 and up.slider:GetValue() == 40, "they start at 50 and 40", across.slider:GetValue())
+			Slide(across.slider, 30)
+			Check(Near(db.rangeHintX, 0.3) and Near(db.rangeHintY, 0.4), "Left / right 30: across only", tostring(db.rangeHintX) .. " " .. tostring(db.rangeHintY))
+			Slide(up.slider, 70)
+			Check(Near(db.rangeHintX, 0.3) and Near(db.rangeHintY, 0.7), "Up / down 70: up only", tostring(db.rangeHintX) .. " " .. tostring(db.rangeHintY))
+			Check(at.x and math.abs(at.x - 0.3 * W) < 1 and math.abs(at.y - 0.7 * H) < 1, "the mark is there", tostring(at.x) .. " " .. tostring(at.y))
+			RH.EditEnter()
+			local mover = RH.Mover()
+			mover.GetCenter = function() return 0.253 * W, 0.618 * H end
+			mover:GetScript("OnDragStop")(mover)
+			mover.GetCenter = nil
+			RH.EditExit()
+			Check(math.abs(across.slider:GetValue() - 25) <= 0.5 and math.abs(up.slider:GetValue() - 62) <= 0.5, "dragged in Edit Mode: the sliders follow",
+				across.slider:GetValue())
+			kit.Refresh()
+			Check(Near(db.rangeHintX, 0.253) and Near(db.rangeHintY, 0.618), "the page shown: the dragged spot kept as it was", db.rangeHintX)
+			Slide(across.slider, 50)
+			Slide(up.slider, 40)
+			Check(db.rangeHintX == ns.DEFAULTS.rangeHintX and db.rangeHintY == ns.DEFAULTS.rangeHintY, "back at 50 and 40: the first spot itself")
+			-- (A window over several screens, the game on the middle one: a step from the first spot moves it a step.)
+			local rect = ns.ScreenRect
+			ns.ScreenRect = function() return W / 4, 0, W / 2, H end
+			ns.RangeHintRefresh()
+			Check(math.abs(at.x - W / 2) < 1, "several screens: the first spot on the game's", at.x)
+			Slide(across.slider, 51)
+			Check(math.abs(at.x - (W / 4 + 0.51 * W / 2)) < 1 and math.abs(at.y - 0.4 * H) < 1, "several screens: one step, no jump", at.x)
+			kit.Refresh()
+			Check(math.abs(across.slider:GetValue() - 51) < 0.1, "several screens: the slider says the same", across.slider:GetValue())
+			ns.ScreenRect = rect
+			db.rangeHintX, db.rangeHintY = 0.3, 0.7 -- (left moved, for Reset page)
+			kit.Refresh()
+		end
+		RH.frame.SetPoint = nil
+		P.moreButton:Click()
+	end
 	-- Which attacks: the groups, then ones of your own.
 	R.Go("Plate")
 	Tile("brackets"):Click()

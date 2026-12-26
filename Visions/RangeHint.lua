@@ -1208,6 +1208,30 @@ local function Place()
 	frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", l + x * w, b + y * h)
 end
 
+-- The page's Left / right and Up / down (Visions/RangePage.lua): the same saved
+-- spot, as shares of the screen the game is on (a window over several: not the
+-- same as the whole window's, which a moved spot is saved in, Place above).
+function ns.RangeHintSpot()
+	local db = ns.GetDB()
+	local x, y = tonumber(db.rangeHintX) or DEFAULTS.rangeHintX, tonumber(db.rangeHintY) or DEFAULTS.rangeHintY
+	if x == DEFAULTS.rangeHintX and y == DEFAULTS.rangeHintY then return x, y end
+	local l, b, w, h = ns.ScreenRect()
+	return (x * UIParent:GetWidth() - l) / w, (y * UIParent:GetHeight() - b) / h
+end
+-- (x or y nil: that one stays where it is.)
+function ns.SetRangeHintSpot(x, y)
+	local db = ns.GetDB()
+	local nowX, nowY = ns.RangeHintSpot()
+	x, y = x or nowX, y or nowY
+	if math.abs(x - DEFAULTS.rangeHintX) < 0.0005 and math.abs(y - DEFAULTS.rangeHintY) < 0.0005 then
+		db.rangeHintX, db.rangeHintY = DEFAULTS.rangeHintX, DEFAULTS.rangeHintY
+		return
+	end
+	local l, b, w, h = ns.ScreenRect()
+	db.rangeHintX = math.floor((l + x * w) / UIParent:GetWidth() * 10000 + 0.5) / 10000
+	db.rangeHintY = math.floor((b + y * h) / UIParent:GetHeight() * 10000 + 0.5) / 10000
+end
+
 -- ---------------------------------------------------------------------------
 -- When it shows.
 -- ---------------------------------------------------------------------------
@@ -2409,6 +2433,7 @@ do
 			Place()
 			Snap()
 			self.draggedAt = GetTime() -- (the button-up ending a drag isn't a click)
+			if ns.RefreshOptions then pcall(ns.RefreshOptions) end -- (the page's two sliders)
 		end)
 		mover:SetScript("OnClick", function(self)
 			if self.draggedAt and GetTime() - self.draggedAt < 0.2 then return end

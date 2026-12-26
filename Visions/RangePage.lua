@@ -1056,6 +1056,15 @@ function ns.CreateRangePage(kit)
 		more:Line(L["Size"], { when = function() return Placed() and view ~= "Self" and MARKS[Look(slot)] and true or false end,
 			slider = { key = "rangeHintScale", min = 50, max = 300, step = 10, scale = 100, get = function() return Saved(MarkSize()) end,
 				set = function(value) DB()[MarkSize()] = value end } })
+		-- (Under you's spot, every look of it: the same one its Edit Mode box is dragged to.)
+		local function Spot(label, key, get, set)
+			more:Line(label, { when = function() return view == "You" and Placed() end,
+				slider = { key = key, min = 0, max = 100, step = 1, scale = 100, get = get, set = set,
+					fmt = function(value) return ("%d%%"):format(math.floor(value + 0.5)) end,
+					tip = L["Where it is on your screen. In Edit Mode you can drag it too."] } })
+		end
+		Spot(L["Left / right"], "rangeHintX", function() return (ns.RangeHintSpot()) end, function(value) ns.SetRangeHintSpot(value) end)
+		Spot(L["Up / down"], "rangeHintY", function() return (select(2, ns.RangeHintSpot())) end, function(value) ns.SetRangeHintSpot(nil, value) end)
 		more:Line(L["Show for at least"], { when = function() return Placed() and ns.RANGE_KEEP_KEY[slot] ~= nil end,
 			slider = { key = "rangePlaceKeepYou", min = 0, max = 5, step = 0.5, get = function() return tonumber(Saved(ns.RANGE_KEEP_KEY[slot] or "rangePlaceKeepYou")) end,
 				set = function(value) DB()[ns.RANGE_KEEP_KEY[slot]] = value end,
@@ -1144,7 +1153,7 @@ function ns.CreateRangePage(kit)
 		-- Every setting is this page's: Reset page, the profiles' lists. ----------------------------------------------------
 		local _, class = UnitClass("player")
 		for key in pairs(ns.DEFAULTS) do
-			if key:find("^range%u") and key ~= "rangeHintX" and key ~= "rangeHintY" and key ~= "rangeVisionAlways" then
+			if key:find("^range%u") and key ~= "rangeVisionAlways" then
 				local spells_ = key:match("^rangeHintSpell(%u+)$") or key:match("^rangePlaceSpell.-(%u%u%u+)$")
 					or key:match("^rangePlacePress.-(%u%u%u+)$")
 				if not spells_ or spells_:sub(-#(class or "?")) == class then kit.RecordKey(content, key) end
