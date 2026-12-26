@@ -839,6 +839,9 @@ Make["Mouseover groups"] = function()
 				kit.Tooltip(delete, L["Its frames come up on their own again (or with their other groups)."])
 				delete:SetScript("OnClick", function()
 					if not P.On() then return end
+					-- (A name half typed goes with it: let go of after, it'd name the group that takes its place.)
+					name:SetText(Group().name or "")
+					name:ClearFocus()
 					ns.ForgetHoverKey(Group()) -- (its keys unbound, its rows back to theirs)
 					table.remove(Writable(), index)
 					card.open, finding, P.pick = nil, nil, nil
