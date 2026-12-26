@@ -389,6 +389,10 @@ do
 	Pick("rangeLookBracketsArt", "ornate")
 	Check(c1._tex == 1000 + #"AdventuresFrame-Corner-Small-TopLeft" and c1._vc and c1._vc[1] == 1 and c1._vc[3] == 1,
 		"Brackets' Art ornate: Adventures' corner in its own colors")
+	Pick("rangeLookBracketsArt", "gold")
+	Check(A(c1) > 0.5 and type(c1._tex) == "string" and c1._tex:find("RangeArt_corner_gold", 1, true) ~= nil and c1._l == 0 and c1._t == 0
+		and c4._l == 1 and c4._t == 1 and c1._vc and c1._vc[1] == 1 and c1._vc[3] == 1 and not c1.flip,
+		"Brackets' Art gold: our solid corner, flipped to each, its own colors, nothing playing: " .. tostring(c1._tex))
 	Pick("rangeLookBracketsArt", nil)
 	Check(type(c1._tex) == "string" and c1._tex:find("RangeArt_corner_") ~= nil, "Brackets' Art back to ours: " .. tostring(c1._tex))
 	-- Arrows: picked, the brackets go (one look a tab).

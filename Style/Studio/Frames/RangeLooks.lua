@@ -190,7 +190,7 @@ local LOOKS = {
 		Group("Look",
 			R.Choice("rangeLookBracketsArt", L["Art"], { { "ours", "Cinematic" }, { "bold", L["Bold"] }, { "ornate", L["Ornate"] },
 				{ "gold", L["Gold"] } },
-				{ tip = L["Which corners: ours, or the game's bold, ornate or gold ones (the last two in their own colors)."] }),
+				{ tip = L["Which corners: ours, the game's bold or ornate ones, or gold ones (the last two in their own colors)."] }),
 			Common("Brackets"),
 			R.Slider("rangeLookBracketsCorner", L["Corner"], 4, 30, 1, "px", { tip = L["How long each corner's arms are."] }),
 			R.Slider("rangeLookBracketsThick", L["Thickness"], 1, 6, 1, nil, { tip = L["How thick our corners are."],

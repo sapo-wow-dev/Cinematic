@@ -39,7 +39,7 @@ end
 for _, art in ipairs({ "select", "swirl", "ping", "glow", "spinner" }) do
 	Add("halo-" .. art, "Halo: " .. art, "rangeLookHalo", { rangeLookHaloArt = art })
 end
-for _, art in ipairs({ "ours", "bold", "ornate" }) do
+for _, art in ipairs({ "ours", "bold", "ornate", "gold" }) do
 	Add("brackets-" .. art, "Brackets: " .. art, "rangeLookBrackets", { rangeLookBracketsArt = art })
 end
 for _, art in ipairs({ "arrows", "pointers" }) do

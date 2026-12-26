@@ -956,10 +956,11 @@ local GAME_ART = {
 	ping = { file = "Interface\\Minimap\\UI-Minimap-Ping-Expand", motion = "echo" },
 	glow = { file = "Interface\\Cooldown\\ping4", blend = "ADD", motion = "echo" }, -- (black ground: drawn additive)
 	spinner = { atlas = "Spinner_Ring", motion = "pulse", spins = true },
-	-- (2026-12-25: the game's ground circle for aiming a spell; the corner of its Timerunning frame, a sheet of 9 by 7
-	-- pictures (drawn moving by the game's own flipbook); a keystone's ring of runes, round the portrait.)
+	-- (2026-12-25: the game's ground circle for aiming a spell; a keystone's ring of runes, round the portrait.)
 	spellcircle = { file = "Interface\\SpellShadow\\Spell-Shadow-Acceptable", motion = "pulse", spins = true, gray = true, share = 1.25 },
-	gold = { atlas = "timerunning-fx-cornerswoop-flipbook", src = "TL", blend = "ADD", flip = { 7, 9, 63, 2.4 }, own = true, share = 2.4 },
+	-- (gold: ours, solid, Media/make_range_art.py. The game's Timerunning swoop until then: smoke made for a big frame, at
+	-- this size four smears that ran into each other and went white on snow, the user: "looks bad".)
+	gold = { file = ART .. "RangeArt_corner_gold", src = "TL", own = true, share = 1.5 },
 	runes = { file = "Interface\\Challenges\\ChallengeModeRunes", at = { 0, 262 / 1024, 712 / 1024, 978 / 1024 }, gray = true },
 }
 -- An art's sheet, coords and size, worked out the first time it's asked for
@@ -1214,29 +1215,6 @@ local function Run(group, on)
 		if not group:IsPlaying() then group:Play() end
 	elseif group:IsPlaying() then
 		group:Stop()
-	end
-end
--- A sheet of pictures played round and round on t by the game (UI/DemoEye.lua's way); nil: this game can't.
-function COPY.Flip(t, art)
-	if t.flip then return t.flip end
-	local group = t:CreateAnimationGroup()
-	local ok, anim = pcall(group.CreateAnimation, group, "FlipBook")
-	if not (ok and anim and anim.SetFlipBookFrames) then return nil end
-	anim:SetFlipBookRows(art.flip[1])
-	anim:SetFlipBookColumns(art.flip[2])
-	anim:SetFlipBookFrames(art.flip[3])
-	anim:SetFlipBookFrameWidth(0)
-	anim:SetFlipBookFrameHeight(0)
-	anim:SetDuration(art.flip[4])
-	group:SetLooping("REPEAT")
-	t.flip = group
-	return group
-end
-function COPY.FlipsOff(rig)
-	if not rig.cornerFlips then return end
-	rig.cornerFlips, rig.cornerArt = nil, nil -- (drawn again: played again)
-	for i = 1, 4 do
-		if rig.corners[i].flip then Run(rig.corners[i].flip, false) end
 	end
 end
 -- A look's alpha (the plate's, March's, Halo's): full while out of range;
@@ -1736,29 +1714,7 @@ local function PlaceCorners(rig, gap)
 		local x, y = sx * (6 + gap), sy * (4 + gap * 0.6)
 		local t = rig.corners[i]
 		if rig.cornerArt ~= art then -- (only when it changes: this runs every frame the brackets move)
-			local blend = game and art.blend or "BLEND"
-			if (t.blend or "BLEND") ~= blend then
-				t.blend = blend
-				t:SetBlendMode(blend)
-			end
-			-- (A sheet of pictures: played by the game's own flipbook, its group made once.)
-			local flip = game and art.flip and COPY.Flip(t, art) or nil
-			if t.flip and t.flip ~= flip then Run(t.flip, false) end
-			if flip then
-				if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
-				t:SetTexture(art.sheet)
-				t:SetTexCoord(art.l, art.r, art.t, art.b)
-				-- (Turned to its corner, as the game's own frame has it: a flipbook sets the coords itself.)
-				t:SetRotation((sx > 0 and sy > 0 and -0.5 or sx > 0 and 1 or sy > 0 and 0 or 0.5) * math.pi)
-				t.flipTurned = true
-				Run(flip, true)
-			elseif t.flipTurned then
-				t.flipTurned = nil
-				t:SetRotation(0)
-			end
-			if flip then
-				rig.cornerFlips = true
-			elseif game then
+			if game then
 				t:SetTexture(art.sheet) -- (no rim: ns.RangeArtPair leaves it empty for a path not ours)
 				t:SetTexCoord(Flipped(art.l, art.r, art.t, art.b, art.src:find("R") ~= nil, art.src:find("B") ~= nil, sx, sy))
 			else
@@ -1829,7 +1785,6 @@ function StopMotions(rig)
 		if t.nudge then Run(t.nudge, false) end
 	end
 	for _, group in pairs(rig.beacon.motions or NONE) do Run(group, false) end
-	COPY.FlipsOff(rig)
 	ns.RangeArrive.Hide(rig, true)
 end
 
@@ -1961,7 +1916,6 @@ function DrawPlate(rig, st, want, alphaIn, r, g, b, outIn)
 		end
 		ns.RangeArrive.Drift(rig, brackets and bracketA > 0 and per(alphaIn, "Brackets") > 0 and (st.m.Brackets or 0) == 0
 			and S("Brackets", "Motion") and true or false)
-		if not brackets then COPY.FlipsOff(rig) end
 		local cr, cg, cb = LookColor("Brackets", r, g, b)
 		local _, own = BracketArt()
 		if own then cr, cg, cb = 1, 1, 1 else cr, cg, cb = ns.RangeArrive.Tone(st, "Brackets", cr, cg, cb) end
@@ -4419,19 +4373,19 @@ local DRAW = {
 		t:SetPoint("CENTER", scene, "CENTER", 0, 0)
 	end,
 	brackets = function(scene, name)
-		-- (Gold: a big picture, down to dots this small, run q1a6a: our corner in its gold.)
-		local art = name ~= "ours" and name ~= "gold" and GameArt(name) or nil
+		local art = name ~= "ours" and GameArt(name) or nil
+		local px = art and 12 * (art.share or 1) or 12
+		local inward = (px - 12) / 2 -- (a bigger corner grows in over the bar, as on a plate)
 		Bar(scene, 38, 0)
 		for _, sign in ipairs(SIGNS) do
 			local sx, sy = sign[1], sign[2]
 			if art then
 				-- (Flipped from the corner its art is; tinted where the look tints it.)
-				local t = Game(scene, art, 12, sx * 22, sy * 8, 1, nil, sx == 1 and -1 or 1, sy == -1 and -1 or 1)
+				local t = Game(scene, art, px, sx * (22 - inward), sy * (8 - inward), 1, nil, sx == 1 and -1 or 1, sy == -1 and -1 or 1)
 				if not art.own then t:SetVertexColor(TINT[1], TINT[2], TINT[3]) end
 			else
-				local t = Ours(scene, "corner_bold", 12, 12, sx * 22, sy * 8, 1, sx == 1 and 1 or 0, sx == 1 and 0 or 1,
+				Ours(scene, "corner_bold", 12, 12, sx * 22, sy * 8, 1, sx == 1 and 1 or 0, sx == 1 and 0 or 1,
 					sy == 1 and 0 or 1, sy == 1 and 1 or 0)
-				if name == "gold" then t:SetVertexColor(1, 0.82, 0.2) end
 			end
 		end
 	end,

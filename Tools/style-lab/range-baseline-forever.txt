@@ -55,6 +55,9 @@ beacon-ring-live walk: size extra
 brackets-bold edge: overlap corners
 brackets-bold leave: overlap corners
 brackets-bold walk: overlap corners
+brackets-gold edge: overlap corners
+brackets-gold leave: overlap corners
+brackets-gold walk: overlap corners
 brackets-ornate edge: overlap corners
 brackets-ornate leave: overlap corners
 brackets-ornate walk: overlap corners

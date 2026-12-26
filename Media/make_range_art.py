@@ -17,6 +17,8 @@ the game's (its minimap arrows and gold rings).
   RangeArt_<shape>_glow.tga           a soft halo, the shape at 0.6 of it
   RangeArt_pill_rim/core.tga          the mark's background, a dark glass pill
   RangeArt_corner_<weight>_rim/core   a bracket's corner (top left; flipped)
+  RangeArt_corner_gold.tga            a bracket's corner in solid gold, one piece
+                                      (top left; its own colors), 64 x 64
   RangeArt_bead_rim/core.tga          the underline's tile (REPEAT, 32 x 32)
   RangeArt_wave_<weight>_rim/core     the ripple's ring, lying flat, 256 x 64:
                                       a soft line and its glow (tinted), and
@@ -29,7 +31,7 @@ texture: sizes in the code still hold).
                                       portrait ring, whole and a sixteenth of it
   RangeArt_portraitsweep_<weight>_core, _portraitdash_<weight>_core  its
                                       animations' streak and dashes (no rims)
-Usage: python Media/make_range_art.py Textures [--reticle-only | --wave-only | --portrait-only | --cone-only]"""
+Usage: python Media/make_range_art.py Textures [--reticle-only | --wave-only | --portrait-only | --cone-only | --gold-only]"""
 import os
 import sys
 
@@ -295,6 +297,27 @@ def corner(weight):
     depth = depth_of(spec, half, w, h, scale=1.0)
     rim, core = layers(depth, rim_w)
     return shrink(rim, w, h), shrink(core, w, h)
+
+
+def corner_gold():
+    """The brackets' Gold: a cut gold corner, top left, its arms narrowing to
+    their ends; the one down shorter, so two fit on a plate's height. 64 x 64."""
+    w = h = 64
+    polys = [[(3, 3), (60, 3), (52, 10), (18, 13), (13, 18), (10, 34), (3, 41)]]
+    depth = poly_depth(polys, w, h)
+    inside = smooth(depth + 0.5)
+    # Cut metal: a flat slope up from every edge to a ridge along the middle.
+    n = normals(ndimage.gaussian_filter(np.clip(depth, 0, None) * SS * 0.8, SS * 0.35))
+    lit = np.clip((n * LIGHT).sum(axis=2), 0, 1)
+    rgb = gold(0.40 + 0.62 * lit)
+    outline = (1 - smooth((depth - 0.9) / 1.1))[..., None]
+    rgb = rgb * (1 - outline) + OUTLINE * outline
+    # (A soft dark edge all round: it reads on grass, snow and the red bar.)
+    sh = ndimage.gaussian_filter(inside, 1.1 * SS)
+    sh = np.clip(sh * 1.3, 0, 1) * 0.6 * (1 - inside)
+    a = inside + sh
+    rgb = np.where(a[..., None] > 1e-4, rgb * inside[..., None] / np.maximum(a[..., None], 1e-4), 0)
+    return shrink(np.dstack((rgb, a)), w, h)
 
 
 def bead():
@@ -589,6 +612,10 @@ def main():
         cone()
         print(f"made 1 texture in {OUT}")
         return
+    if len(sys.argv) > 2 and sys.argv[2] == "--gold-only":
+        save(corner_gold(), "RangeArt_corner_gold")
+        print(f"made 1 texture in {OUT}")
+        return
     if len(sys.argv) > 2 and sys.argv[2] == "--wave-only":
         print(f"made {waves()} textures in {OUT}")
         return
@@ -631,6 +658,8 @@ def main():
         save(r, f"RangeArt_corner_{weight}_rim")
         save(c, f"RangeArt_corner_{weight}_core")
         count += 2
+    save(corner_gold(), "RangeArt_corner_gold")
+    count += 1
     print(f"made {count} textures in {OUT}")
 
 
