@@ -92,10 +92,18 @@ local function MakeView(picture, people, round)
 			end, 120, 118, 1) }
 	end
 	local youShade = Shade()
+	-- (A model is cut at its frame's edges, and seen from the side a cat or a bear is longer than you are tall: where you
+	-- turn, the frame is twice as big and its camera as much further off, so you're drawn the same size with room round you.)
+	local room = round and 2 or 1
+	local function Back(model)
+		if room ~= 1 then model:SetCamDistanceScale(room) end
+	end
 	local you = Figure(function(model)
 		model:SetUnit("player")
 		model:SetFacing(math.pi) -- (your back: the camera's behind you)
+		Back(model)
 	end, 130, 130, 3)
+	if room ~= 1 then you:HookScript("OnModelLoaded", function(self) pcall(Back, self) end) end -- (it can come a moment later)
 	view.you, view.foe, view.friend = you, foe, friend
 
 	-- (Where the place, then its mirror, is: the nearer way round.)
@@ -123,8 +131,8 @@ local function MakeView(picture, people, round)
 		end
 	end
 	function view.You(x, y, h)
-		you:SetSize(h, h)
-		you:SetPoint("BOTTOM", fx, "TOP", x, -(H - 14 + y))
+		you:SetSize(h * room, h * room)
+		you:SetPoint("BOTTOM", fx, "TOP", x, -(H - 14 + y) - h * (room - 1) / 2)
 		youShade:SetSize(h * 0.62, h * 0.17)
 		youShade:SetPoint("CENTER", fx, "TOP", x, -(H - 18 + y))
 	end

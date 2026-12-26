@@ -217,3 +217,14 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 - Answer (q7acf, Forever, Elwynn Forest, 12 pass, 0 fail, 0 errors, 0 blocked):
   - Q34 YES: 117 degrees off on auto-run, glided home (fastest 120 deg/s), the sway waiting all along; a second turn did the same. Q35 YES: 84 degrees on the RP walk. Q36 YES: the user: Yes, twice.
   - Not covered in game: Retail, mounted, a fight starting mid glide (simulator only).
+
+## The picture cut from the side (2026-12-26)
+
+- The user, a screenshot: a druid in Cat Form was cut at its head once the picture turned it side-on. Cause: the model sat in a 128 x 128 frame, and a model is cut at its frame's edges.
+- Built: a frame twice as big round the same middle, SetCamDistanceScale(2) (Camera/ControlsPage.lua). Only this picture turns you; the others keep theirs.
+- Q37 is all of the cat in it from both sides? Q38 are you drawn as big as before (the call halves the model, by its name only: not known)?
+- Tree: Q38 no -> tune the scale from the two "from behind" shots. Q37 no with Q38 yes -> a bigger room.
+- Step: sideform.
+- Answer (qcaa3, Forever, Tanaris, Cat Form, 1 pass, 0 errors, 0 blocked, all 4 shots opened):
+  - Q37 YES: nose to tail in the picture from both sides, with room left. Q38 YES: from behind, the body is as tall as with the old frame.
+  - Not covered in game: Retail, Bear and the other forms, mounted.

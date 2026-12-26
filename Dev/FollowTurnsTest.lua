@@ -1503,6 +1503,45 @@ ns.TestKit.Define({
 			r:Shot("Follow Turns: its last rows", { behind = panel })
 			ns.TestKit.CloseSettings()
 		end },
+		-- (2026-12-26, the user's screenshot: a cat seen from the side was cut at its head. The frame is twice as big now, its
+		-- camera twice as far: is all of you in it, and are you as big as before?)
+		{ key = "sideform", title = "The tab's picture from the side: all of you in it, a cat too", proven = "followturns qcaa3: the whole cat from both sides, as big as before", run = function(r)
+			if GetShapeshiftForm() == 0 then
+				r:WaitFor("Shift into Cat Form (or Bear). No druid here: click the button.",
+					{ check = function() return GetShapeshiftForm() ~= 0 end, buttons = { "No form" } })
+			end
+			r:Log("form " .. tostring(GetShapeshiftForm()))
+			r:Prompt("Hands off: pictures of the Follow Turns tab.", nil, nil, nil, true)
+			r:Set("outsideCineCameras", true)
+			r:Set("cameraModes", true) r:Set("cameraControls", true)
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+			ns.FollowTurnsAsk()
+			ns.OpenSettingByKey("followAnySpeed")
+			r:Sleep(1)
+			local tab, panel = ns.followTurnsTab, SettingsPanel or UIParent
+			if not (tab and tab.hero:IsVisible()) then r:Fail("the Follow Turns tab did not open") return end
+			local you, update = tab.view.you, tab.hero:GetScript("OnUpdate")
+			tab.hero:SetScript("OnUpdate", nil)
+			r:Log(("model file %s, frame %.0f x %.0f"):format(tostring(you:GetModelFileID()), you:GetWidth(), you:GetHeight()))
+			r:Verdict(you:GetWidth() > 200 and pcall(you.SetCamDistanceScale, you, 2), "the bigger frame, and the game takes the camera distance")
+			for _, at in ipairs({ { 0, 0, "from behind" }, { 90, -90, "from the side, turned left" }, { -90, 90, "from the side, turned right" } }) do
+				tab.Paint("follow", at[2], at[1])
+				r:Shot("Side view: " .. at[3], { behind = panel })
+			end
+			-- (As it was, for its size: the small frame round the same middle.)
+			local point, to, toPoint, x, y = you:GetPoint(1)
+			local w, h = you:GetSize()
+			tab.Paint("follow", 0, 0)
+			you:SetSize(w / 2, h / 2)
+			you:SetPoint(point, to, toPoint, x, y + h / 4)
+			you:SetCamDistanceScale(1)
+			r:Shot("Side view: from behind as it was before, for the size", { behind = panel })
+			you:SetSize(w, h)
+			you:SetPoint(point, to, toPoint, x, y)
+			you:SetCamDistanceScale(2)
+			tab.hero:SetScript("OnUpdate", update)
+			ns.TestKit.CloseSettings()
+		end },
 		{ key = "run", title = "Auto-run Cam: one real turn, by Follow Turns", proven = "followturns q7acf: 117 degrees off, glided home, the sway waiting; the user: Yes", run = function(r)
 			Live(r, "run")
 		end },
