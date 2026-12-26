@@ -15405,7 +15405,38 @@ function PageMakers.CreatePlatesPanel()
 			end
 		end
 		BeginSection(targetSection)
-		local targetTop = TableTop(targetSection.frame, PLATE_LAYOUT)
+		-- Which of your game options hold the Target row back, over it, only while
+		-- one does (a player had it on Always, his target's plate still hid:
+		-- B170). In the Respect boxes' words; the rows move down for it.
+		local targetNote = Label(content, "GameFontHighlightSmall", "")
+		targetNote:SetPoint("TOPLEFT", targetSection.frame, "BOTTOMLEFT", 0, -4)
+		targetNote:SetWidth(SECTION_WIDTH)
+		targetNote:SetJustifyH("LEFT")
+		targetNote:SetSpacing(4)
+		targetNote.searchSkip = true
+		local targetUnder = CreateFrame("Frame", nil, content)
+		targetUnder:SetSize(1, 1)
+		targetUnder:SetPoint("TOPLEFT", targetSection.frame, "BOTTOMLEFT", 0, 0)
+		local TARGET_KINDS = { { "EnemyNPCs", L["Enemy nameplates"] }, { "Friends", L["Friendly players"] },
+			{ "FriendlyNPCs", L["Friendly NPCs"] } }
+		function targetNote:Refresh()
+			if not ns.db then return end
+			local said, fights = {}, false
+			local function Say(name)
+				said[#said + 1] = ("%s: |c%s%s|r"):format(name, STATE_WORDS.off[2], STATE_WORDS.off[1])
+			end
+			for _, kind in ipairs(TARGET_KINDS) do
+				local by = ns.follow.TargetHeldBy(kind[1])
+				if by == "off" then Say(kind[2]) elseif by then fights = true end
+			end
+			if fights then Say(L["Always show nameplates"]) end
+			self:SetText(#said > 0 and L["Your game options"] .. "    " .. table.concat(said, "    ") or "")
+			targetUnder:SetPoint("TOPLEFT", targetSection.frame, "BOTTOMLEFT", 0,
+				#said > 0 and -math.ceil(self:GetStringHeight()) - 8 or 0)
+		end
+		controls[#controls + 1] = targetNote
+		ns.follow.targetNote = targetNote -- (Tools/offline/targetnote.lua)
+		local targetTop = TableTop(targetUnder, PLATE_LAYOUT)
 		AddPlateRow(targetTop, 1, { "YourTarget", L["Nameplates"] })
 		-- (The unit under the mouse: its whole plate. Off to start.)
 		AddPlateRow(targetTop, 2, { "YourMouseover", L["Mouseover nameplates"] })
