@@ -30,6 +30,12 @@ Lanes (2026-12-21, after run 8): each kind its own piece and color, newer tallie
 | Q12 | With the game's real text widths, do the lanes sit side by side, none over another, all on the screen, in their colors? | forever | colors yes; q494b: three pieces shared one lane 552 wide in 516 of room, its word off the screen. Now a piece with no room waits: open | q494b |
 | Q13 | Does a line fade out over its last 0.25 s (part way faded seen, near invisible at the end), and is the lane back at full alpha when reused? | forever | YES: alpha 0.83, 0.62, 0.40, 0.18 over the last 0.25 s, then hidden at alpha 1 | q3759 |
 
+Mail (2026-12-25, the user: "can the gains card show when you get money from mail?", the game's own "You gained" line in the shot, no card seen). Built to since run 6, never seen in game.
+
+| Q | Question | Client | Status | Proof |
+| --- | --- | --- | --- | --- |
+| Q14 | Does mail money come up on the card once the mailbox closes, and if not, which part fails: MAIL_SHOW / MAIL_CLOSED not sent or in another order, the money late, or something in the card's place? | forever | NO: MAIL_CLOSED never came, only PLAYER_INTERACTION_MANAGER_FRAME_HIDE 17. The card waits for MAIL_CLOSED, so it thinks the mailbox is open ("window" in the way 12 s later) and every later gain is held until a loading screen. Fixed 2026-12-25 (uncommitted): the card also closes a window on PLAYER_INTERACTION_MANAGER_FRAME_HIDE (mail, merchant, trade, banks); YES with the fix: the line came 1.8 s after the close, nothing held after | qf441, q96e4 |
+
 ## Reevaluation before run 10
 - Broke: the lanes plan assumed a shared lane would be short enough; with the game's widths it was wider than the room left of the bars, and the offline stand-in's widths never showed it. Its second shot also came after the lanes had gone.
 - Unknown: with waiting instead of sharing, does items + money sit beside each other on screen and does the skill piece come on the next turn?
@@ -57,3 +63,5 @@ bottom-center bars). Redrawn as one line with no box, left of the bars. Run 4 (q
 | 7 | 2026-12-21 | /cine debug gainscard tab tooltip (qffde) | 5 pass, tab by name up at 1 s | The tooltip passed with CineMode off; the fail was with CineMode on, which this step didn't turn on. The tab miss didn't recur |
 | 8 | 2026-12-21 | /cine debug gainscard tooltip (qd756) | 3 pass with CineMode ON: the tooltip is visible there and the card gets out of its way (shot) | Why runs 6's two checks failed: neither recurred, cause unknown (CineMode alone is not it) |
 | 9 | 2026-12-22 | /cine debug gainscard fadeout (q3759) | Q13: 6 pass | None |
+| 10 | 2026-12-25 | /cine debug gainscard mail (qf441) | Q14: no, and why | Whether trade, merchant and bank closes come on Forever (MERCHANT_CLOSED seen 2026-12-09): the fix covers all of them |
+| 11 | 2026-12-25 | /cine debug gainscard mail (q96e4) | Q14 yes with the fix: 2 pass | Merchant, trade, bank and retail: offline only |

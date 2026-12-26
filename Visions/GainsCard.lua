@@ -741,6 +741,20 @@ local WINDOWS = {
 }
 local CLOSES = { MAIL_CLOSED = true, MERCHANT_CLOSED = true, TRADE_CLOSED = true, BANKFRAME_CLOSED = true,
 	GUILDBANKFRAME_CLOSED = true }
+-- The game's general event for a window closing, and the close each kind stands
+-- for: Forever sends no MAIL_CLOSED (2026-12-25), and a window never closed holds
+-- every gain. Where both come, the second finds nothing open.
+local HIDE = "PLAYER_INTERACTION_MANAGER_FRAME_HIDE"
+local HIDES = {}
+do
+	local kinds = Enum and Enum.PlayerInteractionType
+	for name, event in pairs({ MailInfo = "MAIL_CLOSED", Merchant = "MERCHANT_CLOSED", TradePartner = "TRADE_CLOSED",
+			Banker = "BANKFRAME_CLOSED", CharacterBanker = "BANKFRAME_CLOSED", AccountBanker = "BANKFRAME_CLOSED",
+			GuildBanker = "GUILDBANKFRAME_CLOSED" }) do
+		local kind = kinds and kinds[name]
+		if kind then HIDES[kind] = event end
+	end
+end
 
 -- A window opened: what was gathering is said first; its own money adds up
 -- apart till it closes (net: what you pay comes off).
@@ -783,7 +797,7 @@ local watcher = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_MONEY", "PLAYER_XP_UPDATE", "CHAT_MSG_LOOT",
 		"CHAT_MSG_SKILL", "CHAT_MSG_COMBAT_FACTION_CHANGE", "LOOT_OPENED", "LOOT_CLOSED", "PLAYER_REGEN_ENABLED",
 		"QUEST_TURNED_IN", "MAIL_SHOW", "MAIL_CLOSED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRADE_SHOW",
-		"TRADE_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED" }) do
+		"TRADE_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED", HIDE }) do
 	pcall(watcher.RegisterEvent, watcher, event)
 end
 pcall(watcher.RegisterUnitEvent, watcher, "UNIT_SPELLCAST_SUCCEEDED", "player")
@@ -814,6 +828,10 @@ watcher:SetScript("OnEvent", ns.Profiled("Gains card", function(_, event, messag
 		Filters()
 	elseif WINDOWS[event] then
 		Window(event)
+	elseif event == HIDE then
+		local kind = Plain(message)
+		local close = kind and HIDES[kind]
+		if close then Window(close) end
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		fightAt = GetTime()
 		if tally then Doing("fight", "fight") end

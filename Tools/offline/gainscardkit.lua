@@ -28,6 +28,8 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 	LOOT_ITEM_PUSHED_SELF = "You receive item: %s."
 	FACTION_STANDING_INCREASED = "Reputation with %s increased by %d."
 	SKILL_RANK_UP = "Your skill in %s has increased to %d."
+	rawset(Enum, "PlayerInteractionType", { None = 0, TradePartner = 1, Merchant = 5, Banker = 8, GuildBanker = 10,
+		MailInfo = 17, CharacterBanker = 67, AccountBanker = 68 })
 	-- (Set before the addon loads: its files keep the timers they find.)
 	GetTime = function() return now end
 	C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
@@ -157,11 +159,29 @@ card.GetAlpha = function() return alpha end
 ns.MakeLazyPages("gainscardkit")
 Check("a kit test", ns.TestKit.Has("gainscard") ~= nil)
 ns.TestKitRun("gainscard full")
-local looted = false
+local looted, mailed = false, false
+local purse = 5000
+GetMoney = function() return purse end
+-- (The stand-in's bags answer with stubs, which the mailbox's count can't add up: empty ones.)
+C_Container.GetContainerNumSlots = function() return 0 end
 for _ = 1, 200 do
 	Advance(0.5)
 	-- (Its last step waits for a loot: one, once it asks.)
 	for _, line in ipairs(CinematicDB.gainsCardTestLog or {}) do
+		-- (Its mail step waits for a mailbox with money in it.)
+		if not mailed and line:find("asked: Open a mailbox", 1, true) then
+			mailed = true
+			Advance(1)
+			wow.Fire("PLAYER_MONEY")
+			wow.Fire("MAIL_SHOW")
+			Advance(1)
+			purse = purse + 116052
+			wow.Fire("PLAYER_MONEY")
+			Advance(1)
+			-- (As Forever closes it: no MAIL_CLOSED, qf441.)
+			wow.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17)
+			wow.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 0)
+		end
 		if not looted and line:find(" loot: one real loot", 1, true) then
 			looted = true
 			Advance(1)
@@ -181,6 +201,11 @@ for _, line in ipairs(CinematicDB.gainsCardTestLog or {}) do
 end
 Check("no Lua error", not bad, bad)
 Check("no FAIL verdict", not failed)
+local mailLine
+for _, line in ipairs(CinematicDB.gainsCardTestLog or {}) do
+	if line:find("from the mail came up on the card: Mail", 1, true) then mailLine = line end
+end
+Check("the mailbox step saw its money on the card", mailLine ~= nil and mailLine:find("PASS", 1, true) ~= nil, mailLine)
 Check("ran to its DONE", done ~= nil, done)
 print(fails == 0 and "all checks passed" or (fails .. " check(s) failed"))
 os.exit(fails == 0 and 0 or 1)

@@ -269,6 +269,58 @@ ns.TestKit.Define({
 			r:Sleep(5.5)
 			r:Verdict(not ns.Gains.State().shown and not ns.Gains.State().ticking, "then down, nothing ticking")
 		end },
+		{ key = "mail", title = "money from the mailbox",
+			proven = "gainscard q96e4: 1 copper said 1.8 s after the mailbox closed, nothing held after", run = function(r)
+			for _, key in ipairs({ "cards", "gainsCard", "gainsMoney", "outsideCineCards" }) do
+				r:Log(("yours before the test: %s = %s"):format(key, tostring(ns.Setting(key))))
+			end
+			if not Ready(r) then return end
+			if not Steps.Cine(r, true, { keep = "cine" }) then return end
+			-- (The order the game sends these in, with your money at each, is what the card stands on.)
+			local watch, start, had = CreateFrame("Frame"), GetTime(), GetMoney()
+			local mail = Enum.PlayerInteractionType and Enum.PlayerInteractionType.MailInfo
+			local opened, closed, shown, gained, last
+			for _, event in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "PLAYER_MONEY", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
+					"PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
+				watch:RegisterEvent(event)
+			end
+			watch:SetScript("OnEvent", function(_, event, kind)
+				r:Log(("%.2f %s %s, money %+d"):format(GetTime() - start, event, tostring(kind), GetMoney() - had))
+				if event == "MAIL_SHOW" then opened = true end
+				-- (Either one counts as closed: a MAIL_CLOSED that never comes is one of the answers.)
+				if opened and (event == "MAIL_CLOSED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" and kind == mail)) then
+					closed = closed or GetTime()
+				end
+			end)
+			local got = r:WaitFor("Open a mailbox, take money from a letter, close the mailbox, then wait", {
+				buttons = { "No money in my mail" }, check = function()
+					local state = ns.Gains.State()
+					local now = ("card up %s, gathering %s, waiting %d, in the way %s"):format(tostring(state.current ~= nil),
+						tostring(state.tally ~= nil), #state.ready, tostring(ns.Gains.InTheWay()))
+					if opened and now ~= last then
+						last = now
+						r:Log(("%.2f %s"):format(GetTime() - start, now))
+					end
+					gained = GetMoney() - had
+					if closed and state.current then shown = Said(state.current) return true end
+					return closed ~= nil and gained > 0 and GetTime() - closed > 12
+				end })
+			watch:UnregisterAllEvents()
+			if got == "button" then
+				r:Skip("no money in the mail")
+				ns.Gains.Clear()
+				return
+			end
+			r:Sleep(0.3)
+			Where(r, "after the mailbox")
+			r:Shot("money from the mailbox")
+			r:Verdict(shown ~= nil and shown:find("^Mail") ~= nil and shown:find("+", 1, true) ~= nil,
+				("%s copper from the mail came up on the card: %s"):format(tostring(gained), tostring(shown)))
+			-- (qf441: the mailbox stayed open for the card, and held every gain after it.)
+			local held = ns.Gains.InTheWay()
+			r:Verdict(held ~= "window", "no window holds the next gain (in the way: " .. tostring(held) .. ")")
+			ns.Gains.Clear()
+		end },
 		{ key = "loot", title = "one real loot", run = function(r)
 			if not Ready(r) then return end
 			local watch, lines = CreateFrame("Frame"), {}

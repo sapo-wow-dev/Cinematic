@@ -3410,4 +3410,17 @@ return {
     proof = "Queue qd627: Forever 71619 and retail 71586 both crashed at the /reload after it (_forever_/Errors/2026-12-25_16.26.43_Crash_36840, _retail_/Errors/2026-12-25_16.45.19_Crash_33736); qafc4, the same page before the boxes' regions were moved, reloaded fine on both. The cursor as the texture deleted twice is a reading of the dumps. qd89c, the same views with the regions left in place: a clean /reload on both, no crash report.",
     source = "Tools/tests/emotepage.md",
   },
+  {
+    id = "forever.mail.closed-event-not-sent",
+    area = "ui",
+    clients = { "forever" },
+    api = { "MAIL_SHOW", "MAIL_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "PLAYER_MONEY" },
+    when = "opening a mailbox, taking money from a letter and closing it, out of combat",
+    rule = "MAIL_CLOSED did not come when the mailbox closed, though the API docs list it. PLAYER_INTERACTION_MANAGER_FRAME_HIDE did, with 17 (Enum.PlayerInteractionType.MailInfo) and then 0. Opening sends both MAIL_SHOW and PLAYER_INTERACTION_MANAGER_FRAME_SHOW 17. The letter's money came with PLAYER_MONEY while it was open.",
+    works = { "PLAYER_INTERACTION_MANAGER_FRAME_HIDE with Enum.PlayerInteractionType.MailInfo for a mailbox closing" },
+    status = "tested",
+    tested = "2026-12-25",
+    proof = "/cine debug gainscard mail, queue qf441 (Forever 71619, Ironforge, one mailbox)",
+    source = "Dev/GainsCardTest.lua",
+  },
 }

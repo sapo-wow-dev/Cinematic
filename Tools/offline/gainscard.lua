@@ -19,6 +19,8 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", arg and arg[1], func
 	SKILL_RANK_UP = "Your skill in %s has increased to %d."
 	LOOT_ITEM_CREATED_SELF = "You create: %s."
 	GetMoney = function() return money end
+	rawset(Enum, "PlayerInteractionType", { None = 0, TradePartner = 1, Gossip = 3, Merchant = 5, Banker = 8,
+		GuildBanker = 10, MailInfo = 17, CharacterBanker = 67, AccountBanker = 68 })
 	UnitXP = function() return xp end
 	UnitXPMax = function() return xpMax end
 	C_Item = { GetItemQualityByID = function(id) return ({ [1] = 0, [2] = 1, [3] = 3 })[id] or 1 end }
@@ -232,6 +234,49 @@ Fire("MAIL_CLOSED")
 Pass(3.5)
 Check("...one line as it closes", Line_() == "Mail | Linen Cloth x4  \194\183  +12|cffffd700g 40|cffc7c7cfs"
 	or (Line_():find("^Mail | Linen Cloth x4") ~= nil and Line_():find("40", 1, true) ~= nil), Line_())
+
+-- Closed the way Forever says it (qf441: no MAIL_CLOSED, only the general event, the window's kind then 0),
+-- and by both events, either one first (a client that sends its own close as well).
+local HIDE = "PLAYER_INTERACTION_MANAGER_FRAME_HIDE"
+local function General(kind) Fire(HIDE, kind) Fire(HIDE, 0) end
+for _, case in ipairs({ { "mailbox", "MAIL_SHOW", 17, "MAIL_CLOSED", "Mail" },
+		{ "merchant", "MERCHANT_SHOW", 5, "MERCHANT_CLOSED", "Sold" },
+		{ "trade", "TRADE_SHOW", 1, "TRADE_CLOSED", "Trade" } }) do
+	local name, show, kind, own, word = unpack(case)
+	for _, order in ipairs({ "general event only", "general, then its own", "its own, then general" }) do
+		Reset()
+		Fire(show)
+		money = money + 300
+		Fire("PLAYER_MONEY")
+		General(3) -- (another window's close: not this one's)
+		Pass(5)
+		Check(name .. ", " .. order .. ": still open, nothing", not G.State().current)
+		if order == "its own, then general" then Fire(own) end
+		General(kind)
+		if order == "general, then its own" then Fire(own) end
+		Pass(3.5)
+		Check("...its money on one line as it closes", Line_() == word .. " | +3s" and #G.State().ready == 0, Line_())
+		Pass(8)
+		Check("...and no second line", not G.State().current and not Ticking())
+		G.Add({ kind = "money", amount = 5 })
+		Pass(3.5)
+		Check("...a later gain isn't held", G.State().current ~= nil, G.InTheWay())
+		Fire(own) -- (leaves no window open for the next one)
+	end
+end
+for _, kind in ipairs({ 8, 10, 67, 68 }) do
+	Reset()
+	Fire("BANKFRAME_OPENED")
+	money = money + 900
+	Fire("PLAYER_MONEY")
+	General(kind)
+	Pass(5)
+	Check("a bank (" .. kind .. ") by the general event: nothing said", not G.State().current and not G.State().tally)
+	G.Add({ kind = "money", amount = 5 })
+	Pass(3.5)
+	Check("...a later gain isn't held", G.State().current ~= nil, G.InTheWay())
+	Fire("BANKFRAME_CLOSED")
+end
 
 -- A merchant: what you made, not what you bought.
 Reset()
