@@ -693,13 +693,17 @@ function Kit.Page(kit, name, how, make)
 	ns.LazyPageBody(canvas, name, function() make(canvas, content) end)
 	-- (More than one section behind its switch: it reads on while any is, by the first that's on.)
 	if sections and #sections > 1 then
-		canvas:HookScript("OnShow", function()
-			local db, key = DB(), sections[1]
+		local function KeyNow()
+			local db = DB()
+			flips = sections[1]
 			for _, each in ipairs(sections) do
-				if db[each] ~= false then key = each break end
+				if db[each] ~= false then flips = each break end
 			end
-			flips = key
-			if ns.SetPageSwitchKey then ns.SetPageSwitchKey(content, key, switch) end
+			return flips
+		end
+		ns.sectionKeys[switch] = KeyNow
+		canvas:HookScript("OnShow", function()
+			if ns.SetPageSwitchKey then ns.SetPageSwitchKey(content, KeyNow(), switch) end
 		end)
 	end
 	canvas:Hide()

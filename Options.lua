@@ -1494,6 +1494,19 @@ function ns.SetPageSwitchKey(content, key, check)
 	end
 	Refresh()
 end
+-- A page of several sections (Unit Frames): its switch goes by the first that's on (sectionKeys, UI/ShowPages.lua). Asked
+-- here as it's read or flipped from outside, a right-click on its icon, before the page was ever opened: it went by the
+-- first, on or not. Checkup 2026-12-26.
+ns.sectionKeys = {} -- (such a switch's box -> the key it goes by now)
+function ns.PageSwitchNow(switch)
+	local KeyNow = switch.check and ns.sectionKeys[switch.check]
+	local key = KeyNow and KeyNow()
+	if key and key ~= switch.key then
+		switch.key = key
+		if switch.header then switch.header.key = key end
+	end
+	return switch
+end
 -- A page whose tabs all edit one set of controls (Heal Vision's roles,
 -- Vitals' parts): its controls greyed while the picked tab's switch (key,
 -- nil: none) is off too, its own header switch as it is. 2026-11-17.
@@ -5776,7 +5789,7 @@ do
 		if group and (asIcon or ns.GetDB()[group.key] == false) then return group end
 		local switch = tile.switchFrame and pageSwitches[tile.switchFrame]
 			or pageSwitches[tile.resetContent or tile.canvas.content or false]
-		if switch and switch.check then return switch end
+		if switch and switch.check then return ns.PageSwitchNow(switch) end
 		if tile.hub.master then
 			tile.follows = tile.follows or { key = tile.hub.master, follows = true }
 			return tile.follows
