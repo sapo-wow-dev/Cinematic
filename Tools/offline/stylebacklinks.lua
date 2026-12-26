@@ -124,7 +124,7 @@ local BACK = {
 	["Bubble Style"] = "Chat bubbles", ["Tooltip Style"] = "Tooltips",
 	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
 	["Name Style"] = "Nameplate Names", -- (a Style page again, 2026-12-10; the Names icon's tab 2026-12-06 to 12-10)
-	["Vitals Style"] = "Vitals Vision", ["Roll Style"] = "Roll Vision",
+	["Vitals Style"] = "Vitals Vision",
 }
 -- Those going to a HUD icon with sub-tabs: the one each opens at (another picked first:
 -- the user, 2026-11-24, Your Cast Bar's opened Unit frames; the tab back too, run qdfc4).
@@ -134,8 +134,7 @@ local SECTION = { ["Unit Style"] = "units", ["Unit Cast Style"] = "units" }
 local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Style Themes", "Style Overrides",
 	"Interface Recolor", "Visions Style" } -- (All Visions: Style General's tab since 2026-12-11, the user)
 -- Settings pages = the look its Style tab opens first (a row of looks: its first).
-local FORWARD = {
-	["Roll Vision"] = "Roll Style", -- (Vitals Vision: Edit theme under its More, vitalspage.lua)
+local FORWARD = { -- (Vitals Vision: Edit theme under its More, vitalspage.lua)
 	["Nameplates"] = "Nameplate Style", ["Nameplate Names"] = "Name Style",
 	["Chat bubbles"] = "Bubble Style", ["Tooltips"] = "Tooltip Style", ["Minimap"] = "Minimap Style",
 }
@@ -217,7 +216,7 @@ do
 end
 -- Every look (ns.STYLE_PAGES) is in one of the lists: a new one says where it lives.
 local looks = Sorted(ns.STYLE_PAGES)
-Check(#looks >= 16, ("the looks read (%d)"):format(#looks))
+Check(#looks >= 15,("the looks read (%d)"):format(#looks))
 for _, page in ipairs(looks) do
 	local known = BACK[page] ~= nil
 	for _, none in ipairs(NONE) do known = known or none == page end
@@ -226,7 +225,7 @@ end
 
 if #missing > 0 then print("SKIP not on " .. client .. ": " .. table.concat(missing, ", ")) end
 for _, text in ipairs(wow.warnings or {}) do print("WARN " .. text) end
-Check(opened >= 19, -- (22 till Quest Vision's two went onto its page, 2026-12-25; 24 till Emote Vision's look went onto its page, 2026-12-25; 26 till Damage Vision's look went onto its page, 2026-12-26; 28 till Range Vision's went onto its page, 2026-12-25; 30 till the Letterbox's and Weather's looks went onto their own pages, 2026-12-26)
+Check(opened >= 17, -- (19 till Roll Vision's look went onto its page, 2026-12-25; 22 till Quest Vision's two went onto its page, 2026-12-25; 24 till Emote Vision's look went onto its page, 2026-12-25; 26 till Damage Vision's look went onto its page, 2026-12-26; 28 till Range Vision's went onto its page, 2026-12-25; 30 till the Letterbox's and Weather's looks went onto their own pages, 2026-12-26)
  ("opened %d pages"):format(opened))
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

@@ -239,7 +239,6 @@ Plates\NameThemes.lua
 Atmosphere\VisualsPages.lua
 Style\TintStyle.lua
 Style\QuestItemStyle.lua
-Style\RollStyle.lua
 Visions\CombatSounds.lua
 Visions\CombatSoundRules.lua
 Visions\CombatVision.lua
@@ -329,6 +328,7 @@ Visions\DamageVision.lua
 Visions\DamageTypes.lua
 Visions\DamagePage.lua
 Visions\QuestPage.lua
+Visions\RollPage.lua
 Visions\DuelPage.lua
 Visions\DamageReport.lua
 Atmosphere\Focus.lua

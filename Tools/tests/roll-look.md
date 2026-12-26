@@ -1,6 +1,6 @@
 # Roll Vision's Classic card: test ledger
 Goal: the roll cards in Emote Vision's Classic look, with the game's loot roll art
-Code: Visions/RollWindow.lua, Style/RollStyle.lua, Dev/RollLookTest.lua; offline Tools/offline/rolllooks.lua; plan Tools/roll-vision-art-plan.md
+Code: Visions/RollWindow.lua, Visions/RollPage.lua, Dev/RollLookTest.lua; offline Tools/offline/rolllooks.lua, rollpage.lua; plan Tools/roll-vision-art-plan.md
 
 ## Questions
 | # | Question | Client | Answer | From |
@@ -41,6 +41,11 @@ Code: Visions/RollWindow.lua, Style/RollStyle.lua, Dev/RollLookTest.lua; offline
 - Unknown: Q16 does the page in game stand as the mock 6 (preview on top, Settings | Style under it, sub-tabs, rows), clear of everything; does the one-card preview show a card whole (Party and Raid) and the red bar near the end.
 - Covers: steps "vision" (preview above the tabs, Raid and Cards tabs, the timer bar step) and "tiles" (Style, one card). Hands off. Not covered: Retail, gamepad cursor, a real drop.
 
+## Reevaluation before run 21
+- Broke: nothing; the user asked for the one-page style (2026-12-25): the two tabs are one page (Visions/RollPage.lua), Try it and the two style pictures gone, the picture one card that follows the row open.
+- Unknown: Q17 does the page stand clear in game with real letters and art, the card whole in the picture at each quality, Raid, both looks; Q18 does its roll play and what does a frame cost; Q19 does Move work from the page.
+- Covers: step "page", hands off, both clients. Settings, rules and the update: offline (rollpage.lua, rolllooks.lua). Not covered: gamepad cursor, a real drop.
+
 ## Plan tree
 An atlas missing -> the card falls back to Plain: take that atlas's name from the log. Drawn over the words -> the art child's frame level. Overlaps -> the offsets (CLASSIC_X, the track's top, the rows' top).
 
@@ -58,6 +63,7 @@ An atlas missing -> the card falls back to Plain: take that atlas's name from th
 | 18 (q68ce) | 2026-12-21 | rolllook tiles | Q15b: tiles fill their tiles (scale 0.62); 9 pass, 0 fail, no errors, shots opened | a real drop beside the game's own popup; Q5 Retail |
 | 19 (q9588) | 2026-12-21 | rolllook tiles vision | Q16: the page stands as mock 6 (preview on top, Settings and Style under it); 22 pass, 5 fail: Move under the preview's status text (real, hidden now), 3 tile counts and a scroll check from the old layout (test) | the 5 fails, fixed
 | 20 (q48f2) | 2026-12-21 | rolllook tiles vision | Q16: 0 fail, no errors; Settings, Raid, Cards, Style Card, Rows, Text shots opened | Retail; gamepad cursor; a real drop beside the game's own popup |
+| 21 (q339e) | 2026-12-25 | rolllook page timer | Retail: Q5, Q17, Q18 (0.020 ms a frame), Q19 YES; 33 pass, 0 fail, no errors, 12 shots opened. Forever: the same, 33 pass, 0 fail, no errors, 12 shots opened | More's rows are under the window's edge in its shot (offline: clear); gamepad cursor; a real drop |
 
 ## Reevaluation before run 7
 - Broke: the mock copied today's card once, then the card moved on during the shot's 1.5 s settle (run 6: no winner, no roll, "Rolling"); the small card's red status style was never put back.

@@ -5452,7 +5452,6 @@ do
 			-- till then, here only with Style left out), tabOf the Vision. Ids kept. All Visions:
 			-- Style General's tab, in the Style hub above.)
 			{ "Vitals Style", "Interface\\Icons\\Spell_Shadow_LifeDrain02", label = "Vitals", tabOf = "Vitals Vision" },
-			{ "Roll Style", "Interface\\Icons\\INV_Misc_Dice_02", label = "Roll", tabOf = "Roll Vision" },
 		} },
 		-- (Wheels: a band of its own here since 2026-12-05, the user, "do the ...
 		-- wheels band": its own hub under this one till then, a second line in
@@ -21563,28 +21562,8 @@ end
 -- needs healing (HealVisionFrames.lua). Quest Vision: what you still need for
 -- your quests (QuestMobs.lua, QuestGlow.lua).
 function PageMakers.CreateVisionPanel()
-	local canvas, content, title, note
-
-	-- Roll Vision: a window of the group's loot rolls (RollWindow.lua). Only
-	-- where the game has a loot history. (Its switch: rollWindow, its Enable
-	-- before it had a page.)
-	if ns.hasRollWindow then
-		canvas, content = CreateScrollPage()
-		title = Label(content, "GameFontNormalLarge", L["Roll Vision"])
-		ns.RollTabs(content, title, 1)
-		note = PageIntro(content, title,
-			L["Shows group loot rolls in a window instead of only in chat."])
-		local rollSwitch = PageSwitch(content, "rollWindow", L["Enable Page"],
-			L["Turns Roll Vision on or off."], note, function() ns.RefreshRollWindow() end)
-		local rollCanvas, rollContent = canvas, content
-		lazyPages.Add(canvas, "Roll Vision", function()
-		-- (Its preview and panels, as the menu mock draws them: Style/RollStyle.lua.)
-		ns.BuildRollVisionBody(ns.lowHealthKit, rollContent, rollSwitch)
-		rollCanvas:SetScript("OnShow", PageShown(Refresh, rollContent))
-		end)
-		canvas:Hide()
-		RegisterSubpage(canvas, "Roll Vision")
-	end
+	-- Roll Vision (Visions/RollPage.lua: none on a game without a loot history).
+	if ns.CreateRollVisionPanel then ns.CreateRollVisionPanel(ns.lowHealthKit) end
 
 	-- Duel Vision (Visions/DuelPage.lua).
 	if ns.CreateDuelVisionPanel then ns.CreateDuelVisionPanel(ns.lowHealthKit) end
@@ -23681,6 +23660,7 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	["Emote Vision Settings"] = "Emote Vision", ["Emote Vision Nameplates"] = "Emote Vision",
 	["Emote Vision Style"] = "Emote Vision", -- (one page since 2026-12-25, Visions/EmotePage.lua)
 	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision", -- (one page since 2026-12-25, Visions/QuestPage.lua)
+	["Roll Style"] = "Roll Vision", -- (one page since 2026-12-25, Visions/RollPage.lua)
 	["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather", -- (one page each since 2026-12-26, VisualsPages.lua)
 	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
@@ -25915,10 +25895,6 @@ ns.OnLanguage(function()
 	if ns.CreateLetterboxPage then -- (VisualsPages.lua)
 		ns.CreateLetterboxPage(ns.lowHealthKit)
 		Lap("CreateLetterboxPage")
-	end
-	if ns.CreateRollStylePanel and ns.ModuleLoaded("visions") then -- (RollStyle.lua; a Vision's look: none with Visions left out)
-		ns.CreateRollStylePanel(ns.lowHealthKit)
-		Lap("CreateRollStylePanel")
 	end
 	if ns.CreateVitalsStylePanel then -- (LowHealth.lua)
 		ns.CreateVitalsStylePanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)

@@ -268,7 +268,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270105: Combat Text has no "Your damage" of its own, ns.CombatTextDamageForImport.)
 		-- (20270106: Quest Vision is one page and starts with all of it on, ns.QuestPageForImport.)
 		-- (20270107: Personal Resources' mana bar has its own gradient, ns.PersonalGradForImport.)
-		defaultsSince = 20270107,
+		-- (20270108: Roll Vision is one page, its tabs' switches gone, ns.RollGroupSwitchesToOff.)
+		defaultsSince = 20270108,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -479,6 +480,10 @@ function ns.ReadSharedProfile(text)
 	-- (And the personal mana bar's gradient, the power bar's before 20270107. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270107 and ns.PersonalGradForImport then
 		ns.PersonalGradForImport(data.settings)
+	end
+	-- (And Roll Vision's Party or Raid tab turned off, one page since 20270108. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270108 and ns.RollGroupSwitchesToOff then
+		ns.RollGroupSwitchesToOff(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

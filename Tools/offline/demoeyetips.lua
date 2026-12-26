@@ -56,7 +56,7 @@ for _, demo in ipairs(list) do
 	GameTooltip:Hide()
 end
 for _, demo in ipairs({ "vitals_picture", "death_picture", "teleport_picture", "letterbox_picture", "weather_picture",
-	"screeneffects_picture", "audio_picture", "emote_picture", "quest_picture", "rangePage" }) do
+	"screeneffects_picture", "audio_picture", "emote_picture", "quest_picture", "roll_picture", "rangePage" }) do
 	Check(eyes[demo] and rawget(eyes[demo], "ShowTip") ~= nil, demo .. ": has an eye with a tooltip")
 end
 Check(craft > 0, craft .. " of Craft Vision's eyes")

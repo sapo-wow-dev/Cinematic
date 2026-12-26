@@ -17,7 +17,7 @@ local VISIONS = {
 	{ "Damage Vision", "Damage Vision", "damageVision" },
 	{ "Dialogue", "Quest Vision", "questTalk" },
 	{ "Quest item button", "Quest Vision", "questItem" },
-	{ "Roll Vision", "Roll Style", "roll" },
+	{ "Roll Vision", "Roll Vision", "roll" },
 	{ "Card Vision", "Card Vision", "card" },
 	{ "Emote Vision", "Emote Vision", "emote" },
 }

@@ -346,6 +346,10 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, os.getenv("CINE_TOC") o
 	-- (A screen pixel in the interface's units, a 1080-line screen's: the stand-in's nothing made a made-up unit
 	-- frame's name row not a number, 2026-12-25. The rest of PixelUtil stays the stand-in's.)
 	_G.PixelUtil = setmetatable({ GetPixelToUIUnitFactor = function() return 768 / 1080 end }, { __index = _G.PixelUtil })
+	-- (Roll Vision's picture: each pick its own state, the stand-in's all one; and the game's quality colors.)
+	Enum.EncounterLootDropRollState = { NeedMainSpec = 0, NeedOffSpec = 1, Transmog = 2, Greed = 3, NoRoll = 4, Pass = 5 } -- luacheck: ignore 122
+	_G.ITEM_QUALITY_COLORS = { [2] = { r = 0.12, g = 1, b = 0, hex = "|cff1eff00" }, [3] = { r = 0, g = 0.44, b = 0.87, hex = "|cff0070dd" },
+		[4] = { r = 0.64, g = 0.21, b = 0.93, hex = "|cffa335ee" }, [5] = { r = 1, g = 0.5, b = 0, hex = "|cffff8000" } }
 	_G.C_Spell = _G.C_Spell or {}
 	_G.C_Spell.GetSpellInfo = function() return { name = "Spell", iconID = 134400 } end
 	_G.GetTime = function() return F.now or 0 end
@@ -1037,6 +1041,43 @@ local function CardRows(page, entry)
 	P.Layout()
 end
 
+-- Roll Vision's Look (Enable Style on: its line is there then), Classic's, then Plain's with each of its lines open and
+-- every color of your own; Winner under a quality; and the Raid rows.
+local function RollViews(page, entry)
+	local P = ns.cardPages and ns.cardPages[page.key]
+	if not (P and P.look) then return end -- (no loot history on this client)
+	local db, was = ns.GetDB(), {}
+	for key, value in pairs(db) do if type(value) ~= "table" then was[key] = value end end
+	local function At(name)
+		ns.lowHealthKit.Refresh()
+		Flush(panel, SETTLE)
+		Look(page, name, entry)
+	end
+	db.styleGeneral, db.rollStyle, db.rollLook = true, true, "classic"
+	P.Open(P.look, true)
+	At("Look, Classic")
+	db.rollLook, db.rollBarColor, db.rollPicks, db.rollWinnerColor = "plain", "custom", "words", "custom"
+	At("Look, Plain")
+	for _, row in ipairs(P.look.sub.lines) do
+		if row.sub then
+			P.Open(row, true)
+			At("Look, Plain > " .. row.label)
+			P.Open(row, false)
+		end
+	end
+	P.Open(P.look, false)
+	db.rollShowPartyEpic = "winner"
+	P.Open(P.rows.Party[3], true)
+	At("Epic, Winner")
+	P.groupPicks.buttons[2]:Click()
+	At("Raid")
+	P.groupPicks.buttons[1]:Click()
+	P.Open(P.rows.Party[3], false)
+	for key in pairs(db) do if type(db[key]) ~= "table" and was[key] == nil then db[key] = nil end end
+	for key, value in pairs(was) do db[key] = value end
+	P.Layout()
+end
+
 -- After login: the timers it left, the pages' made-ahead job; CineMode as asked.
 Flush()
 if state.cine and ns.db then
@@ -1182,6 +1223,7 @@ for index, page in ipairs(pages) do
 			if page.key == "Vitals Vision" then VitalsRows(page, entry) end
 			if page.key == "Death Vision" then DeathRows(page, entry) end
 			if page.key == "Heal Vision" then HealViews(page, entry) end
+			if page.key == "Roll Vision" then RollViews(page, entry) end
 			if page.key ~= "Range Vision" then CardRows(page, entry) end
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a
 			-- page of its own there.)

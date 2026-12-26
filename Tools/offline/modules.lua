@@ -38,7 +38,7 @@ local SPECS = {
 		-- cue cut short.)
 		allowed = { "from @Visions/CombatSoundRules.lua" },
 		pages = { "Heal Vision", "Damage Vision", "Quest Vision", "Roll Vision", "Duel Vision", "Emote Vision",
-			"Card Vision", "Roll Style",
+			"Card Vision",
 			"Visions Style", "Vitals Vision", "Death Vision", "Teleport Vision", "Vitals Style",
 			"Range Vision" }, -- (players' too since v2.1.56; its looks on its own page since 2026-12-25)
 		general = "Visions General", box = "Load Visions", ask = "Visions",
@@ -69,12 +69,12 @@ local SPECS = {
 			"Plates/PlateCopy.lua" },
 		loadedFiles = { "Style/StyleFonts.lua", "Style/StylePages.lua", "Style/ColorPalette.lua" },
 		-- (Loaded either way, in Style files: the Atmosphere effect pages and
-		-- their looks, Roll Vision's tabs (RollStyle.lua).)
+		-- their looks.)
 		-- (And the Visions' looks, with Visions loaded, Style or not, and the
 		-- Style Studio's core their pages are built in: 2026-12-06, fix card
 		-- Tools/audits/2026-12-06-vision-looks-without-style.md.)
 		-- (Anything they make: frames, scripts, events, hooks, timers.)
-		allowed = { "from @Style/RollStyle.lua", "from @Style/StylePages.lua",
+		allowed = { "from @Style/StylePages.lua",
 			"from @Style/ColorPalette.lua", "from @Style/StyleFonts.lua", "from @Style/VisionsStyle.lua",
 			"from @Style/QuestItemStyle.lua", "from @Style/RangeHintStyle.lua",
 			"from @Style/Studio/", "from @Style/TintStyle.lua" },

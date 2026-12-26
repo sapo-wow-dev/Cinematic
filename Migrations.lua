@@ -10201,6 +10201,31 @@ STEPS[#STEPS + 1] = function()
 	db.questPageV1 = true
 end
 
+-- Roll Vision is one page since 2026-12-25 (Visions/RollPage.lua): its Party and Raid tabs, which a right-click could
+-- turn off, are a picker now. A group turned off has its four qualities Off, so the same rolls show. Live settings,
+-- saved profiles, reset points, backups, older shared codes. Cost: once ever, two reads a profile.
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.rollPageV1 then return end
+	local Convert = ns.RollGroupSwitchesToOff
+	Convert(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, copy in pairs(type(list) == "table" and list or {}) do
+			if type(copy) == "table" then Convert(type(copy.settings) == "table" and copy.settings or copy) end
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Convert(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+	db.rollPageV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

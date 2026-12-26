@@ -154,7 +154,7 @@ local TOURS = {
 	-- (Every look in the Style hub since 2026-11-17: the Interface's frames', the Visions', Atmosphere's.)
 	{ "tour-style", "Style", { "Style General", "Interface Recolor", "Unit Style", "Personal Style", "Raid Style",
 		"Action Style", "Nameplate Style", "Name Style", "Combat Text Style", "Bubble Style",
-		"Tooltip Style", "Visions Style", "Vitals Style", "Roll Style" } },
+		"Tooltip Style", "Visions Style", "Vitals Style" } },
 	{ "tour-camera", "Camera", { "Cameras", "Scenes", "Camera Scripts", "My Shots" } },
 	{ "tour-look", "Atmosphere", { "Effects", "Tint", "Tint Zones", "Letterbox", "Weather", "Screen Effects", "Tint Style", "Graphics+", "Audio" } },
 	{ "tour-visions", "Visions", { "Heal Vision", "Vitals Vision", "Quest Vision", "Roll Vision", "Duel Vision",

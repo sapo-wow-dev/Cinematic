@@ -114,22 +114,14 @@ if won then
 end
 Check("classic: a winner's row has its check", won ~= nil)
 -- The timer: the cast bar, its fill cut to what's left, red for the last quarter.
--- (The Style preview is one won card now, 2026-12-21: the Vision page's preview has the timer.)
-local timed
-local function FindTimed(frame)
-	for _, child in ipairs({ frame:GetChildren() }) do
-		if child.bar and child.bar:IsShown() and child.castOn then return child end
-		local found = FindTimed(child)
-		if found then return found end
-	end
-end
-if ns.MakeRollVisionPreview and ns.MakeVisionPreview then
-	local vision = ns.MakeRollVisionPreview(UIParent, function(key) return db[key] end)
-	vision:SetTime(1)
-	timed = FindTimed(vision)
-end
-Check("classic: a card with a timer", timed ~= nil)
-if timed then
+-- (The Style preview is one won card now, 2026-12-21: the Vision page's picture has the timer.)
+local scene = ns.MakeRollScene(UIParent)
+local timed = scene.card
+scene.Draw("Party", 2, 1, true)
+Check("classic: no bar while your own choice is open (the game's roll frame has one)", not timed.bar:IsShown())
+scene.Draw("Party", 2, 3, true)
+Check("classic: a card with a timer", timed.bar:IsShown() and timed.castOn)
+do
 	Check("classic: the cast bar, its frame and spark", timed.castOn and timed.castFrame:IsShown()
 		and timed.castPip:IsShown())
 	local cut
@@ -249,23 +241,23 @@ cards = Draw()
 Check("page off, new player: classic", cards[1] and Art(cards[1]))
 db.rollStyle = true
 
--- The Style tab's two pictures: each its own look, whatever is picked.
-db.rollLook = "plain"
-ns.BumpSettings()
-ns.RefreshRollStyle()
-local tiles = {}
-for _, kind in ipairs({ "classic", "plain" }) do
-	local tile = ns.MakeRollStyleTile(UIParent, kind, kind)
-	tile:Draw(kind == "plain")
-	for _, holder in ipairs({ tile:GetChildren() }) do
-		for _, child in ipairs({ holder:GetChildren() }) do
-			if child.rows then tiles[kind] = child end
-		end
-	end
+-- One page since 2026-12-25: a tab turned off since then converted everywhere it's saved, once.
+do
+	local function Off() return { ["tabOn:Roll Vision:1"] = false } end
+	local was = { db.profiles, db.profileResetPoints, db.profileBackups, db.deletedProfiles, db.rollShowRaidRare }
+	db.profiles, db.profileResetPoints = { One = { settings = Off() } }, { One = Off() }
+	db.profileBackups, db.deletedProfiles = { One = { { settings = Off() } } }, { { backups = { { settings = Off() } } } }
+	db.rollPageV1, db["tabOn:Roll Vision:2"], db.rollShowRaidRare = nil, false, "all"
+	ns.RunMigrations()
+	Check("one page: live settings", db.rollShowRaidRare == "off" and db["tabOn:Roll Vision:2"] == true and db.rollPageV1 == true)
+	Check("one page: a profile, its reset point, backups, a deleted one's", db.profiles.One.settings.rollShowPartyRare == "off"
+		and db.profileResetPoints.One.rollShowPartyRare == "off" and db.profileBackups.One[1].settings.rollShowPartyRare == "off"
+		and db.deletedProfiles[1].backups[1].settings.rollShowPartyRare == "off")
+	db.rollShowRaidRare = "all"
+	ns.RunMigrations()
+	Check("one page: only once", db.rollShowRaidRare == "all")
+	db.profiles, db.profileResetPoints, db.profileBackups, db.deletedProfiles, db.rollShowRaidRare = unpack(was, 1, 5)
 end
-Check("style pictures: Classic drawn classic while Plain is picked", tiles.classic and Art(tiles.classic))
-Check("style pictures: Plain drawn plain", tiles.plain and not Art(tiles.plain) and tiles.plain.classic == false)
-Check("style pictures: drawing them leaves the pick alone", db.rollLook == "plain" and ns.RollClassic() == false)
 
 -- Try it and Move: sample cards held on screen till stopped.
 db.rollLook = "classic"
@@ -301,13 +293,13 @@ ns.RollTry()
 Check("Roll Vision off: nothing held", ns.RollHeld() == nil)
 db.rollWindow = true
 
--- The settings page: its segments and the quality rows.
+-- The settings page, by both its names (all of it: rollpage.lua).
 ns.BumpSettings()
 local ok, err = pcall(function()
 	ns.OpenOptions("Roll Vision")
 	ns.OpenOptions("Roll Style")
 end)
-Check("both tabs open without an error", ok, err)
+Check("the page opens without an error, by its old tab's name too", ok, err)
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

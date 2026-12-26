@@ -1,14 +1,15 @@
 -- /cine debug rolllook: Roll Vision's Classic card (Visions/RollWindow.lua,
 -- rollLook) in game: the art and atlases it rests on, the test rolls as they
 -- go (compact, whole, won) at text 100% and 140%, the Plain card as the
--- control, the Vision page's preview and the Style tab. Hands off. Offline:
--- Tools/offline/rolllooks.lua. Ledger Tools/tests/roll-look.md. Dev copy only.
+-- control, and the settings page (step page). Hands off. Offline:
+-- Tools/offline/rolllooks.lua, rollpage.lua. Ledger Tools/tests/roll-look.md. Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
 if not (ns.TestKit and Steps) then return end
 
 local SETTINGS = { "rollWindow", "rollStyle", "styleGeneral", "rollLook", "rollPlace", "rollTextSize",
-	"rollMaxPanels", "rollShowPartyUncommon", "rollShowPartyRare", "rollShowPartyEpic", "outsideCineRoll" }
+	"rollMaxPanels", "rollShowPartyUncommon", "rollShowPartyRare", "rollShowPartyEpic", "rollShowPartyLegendary",
+	"rollShowRaidUncommon", "rollShowRaidRare", "rollShowRaidEpic", "rollShowRaidLegendary", "outsideCineRoll" }
 
 local ATLASES = { "lootroll-icon-need", "lootroll-icon-greed", "lootroll-icon-transmog", "lootroll-icon-pass",
 	"lootroll-icon-checkmark", "lootroll-pendingdot", "loottoast-itemborder-green", "loottoast-itemborder-blue",
@@ -114,7 +115,7 @@ local function Rolls(r, label, classic)
 end
 
 -- Classic's timer: the game's cast bar on a live test roll, then red near the
--- end on the Vision page's preview (paused there; a test roll is over before).
+-- end in the page's picture (drawn there; a test roll is over before).
 local Timer
 do
 	local function Timed()
@@ -122,7 +123,7 @@ do
 			if card:IsVisible() and card.bar:IsShown() then return card end
 		end
 	end
-	Timer = function(r, Search)
+	Timer = function(r)
 		if not Ready(r, "classic") then return end
 		r:Set("rollTextSize", 1)
 		ns.RefreshRollStyle()
@@ -137,149 +138,123 @@ do
 		ns.CloseRollWindow()
 		ns.OpenOptions("Roll Vision")
 		r:Sleep(1.5)
-		local preview = Search(SettingsPanel, function(f) return f.SetTime ~= nil and f.Pause ~= nil end)
-		if not preview then
-			r:Fail("no preview on the Vision page")
+		local P = ns.cardPages and ns.cardPages["Roll Vision"]
+		if not P then
+			r:Fail("no Roll Vision page")
 		else
-			preview:Pause(true)
-			preview:SetTime(6)
-			r:Sleep(0.5)
-			local low = Search(preview, function(f) return f.castOn and f.bar:IsShown() end)
-			r:Verdict(low ~= nil and low.castFill == "red", "near the end the bar is red ("
-				.. tostring(low and low.castFill) .. ")")
-			r:Shot("the timer nearly out, in the preview", { behind = SettingsPanel })
-			preview:Pause(false)
+			P.scene.Draw("Party", 3, 6, true)
+			r:Verdict(P.scene.card.bar:IsVisible() and P.scene.card.castFill == "red", "near the end the bar is red ("
+				.. tostring(P.scene.card.castFill) .. ")")
+			r:Shot("the timer nearly out, in the page's picture", { behind = SettingsPanel })
+			P.Layout()
 		end
 		ns.TestKit.CloseSettings()
 	end
 end
 
--- The first shown frame under frame that passes test.
-local function Find(frame, test)
-	for _, child in ipairs({ frame:GetChildren() }) do
-		if child:IsVisible() then
-			if test(child) then return child end
-			local found = Find(child, test)
-			if found then return found end
+-- What's wrong on the page now: a name cut, or running into its control, of the lines shown.
+local function Wrong(P)
+	local list = {}
+	if ns.noRealLayout then return list end -- (offline: nothing to measure)
+	local function Look(lines)
+		for _, row in ipairs(lines) do
+			if row.label and row:IsVisible() then
+				if row.text:IsTruncated() then list[#list + 1] = row.label .. " cut" end
+				local control = row.picks or row.slider or row.button or row.switch
+				local left = control and control:IsVisible() and Steps.Num(control:GetLeft())
+				local ends = Steps.Num(row.text:GetLeft()) and Steps.Num(row.text:GetLeft()) + (Steps.Num(row.text:GetStringWidth()) or 0)
+				if left and ends and ends > left then list[#list + 1] = row.label .. " into its control" end
+				local right = control and control:IsVisible() and Steps.Num(control:GetRight())
+				if right and right > (Steps.Num(row:GetRight()) or right) then list[#list + 1] = row.label .. "'s control past the card" end
+			end
+			if row.sub and row.sub.host:IsVisible() then Look(row.sub.lines) end
 		end
 	end
-end
-local Lower, Top
--- A settings page's segment (its setting's key), a button by its words.
-local function Segment(key)
-	return Find(SettingsPanel, function(f) return f.settingKey == key and f.buttons ~= nil end)
-end
-local function Button(words)
-	return Find(SettingsPanel, function(f)
-		return f:GetObjectType() == "Button" and f.GetText ~= nil and f:GetText() == words
-	end)
-end
--- A control shown, with nothing over it.
-local function Clear(r, control, what)
-	if not control then
-		r:Fail("no " .. what .. " on the page")
-		return false
-	end
-	local hits = r:Overlaps(control, SettingsPanel)
-	r:Verdict(#hits == 0, what .. ": nothing over it" .. (#hits > 0 and (" (" .. table.concat(hits, ", ") .. ")") or ""))
-	return true
+	for _, card in ipairs(P.cards) do Look(card.lines) end
+	return list
 end
 
--- The settings page's scroll frame, to its foot and back.
-local function Scroller()
-	return Find(SettingsPanel, function(f)
-		return f:GetObjectType() == "ScrollFrame" and f:GetScrollChild() ~= nil and (f:GetVerticalScrollRange() or 0) > 1
-	end)
-end
-local scrolled
-function Lower(r)
-	scrolled = Scroller()
-	-- (A page that fits in the window has nothing to scroll: fine.)
-	if scrolled then
-		scrolled:SetVerticalScroll(scrolled:GetVerticalScrollRange())
-		r:Sleep(0.5)
-	end
-end
-function Top()
-	if scrolled then scrolled:SetVerticalScroll(0) end
-end
-
-local function Vision(r)
+-- The one page (Visions/RollPage.lua, 2026-12-25; its settings and rules: Tools/offline/rollpage.lua): here what only the
+-- game shows. Real letters and art, the card in the picture at every quality and in both looks, its roll played, what
+-- it costs, and Move from the page.
+local function Page(r)
 	if not Ready(r, "classic") then return end
-	r:Set("rollShowPartyRare", "all")
-	ns.OpenOptions("Roll Vision")
-	r:Sleep(2)
-	local show = Segment("rollShowPartyRare")
-	if not Clear(r, show, "Rare's Off / Winner / All Rolls") then return end
-	show.buttons[2]:Click()
-	r:Verdict(ns.Setting("rollShowPartyRare") == "winner", "clicked Winner: " .. tostring(ns.Setting("rollShowPartyRare")))
-	show.buttons[3]:Click()
-	r:Verdict(ns.Setting("rollShowPartyRare") == "all", "clicked All Rolls: " .. tostring(ns.Setting("rollShowPartyRare")))
-	local row = show:GetParent()
-	local below = Segment("rollShowPartyLegendary")
-	local was = below and Steps.Num(below:GetTop())
-	local function Rule()
-		return Find(SettingsPanel, function(f) return f.settingKey == "rollUsablePartyRare" end)
+	for _, group in ipairs({ "Party", "Raid" }) do
+		for _, quality in ipairs({ "Uncommon", "Rare", "Epic", "Legendary" }) do r:Set("rollShow" .. group .. quality, "all") end
 	end
-	if Clear(r, row and row.more, "Rare's ... button") then
-		row.more:Click()
-		r:Sleep(0.5)
-		local now = below and Steps.Num(below:GetTop())
-		r:Verdict(Rule() ~= nil and was and now and was - now > 60,
-			("... opens Rare's rules, the rows under it move down (%s to %s)"):format(Steps.Show(was), Steps.Show(now)))
-		r:Shot("Vision tab, Rare's rules open", { behind = SettingsPanel })
-		r:Sleep(1.2)
-		row.more:Click()
-		r:Verdict(Rule() == nil, "... again shuts them")
-	end
-	local try, move = Button(ns.L["Try it"]), Button(ns.L["Move"])
-	if not (Clear(r, try, "Try it") and Clear(r, move, "Move")) then return end
-	-- (The preview at the top, Settings | Style under it, left to right, 2026-12-21.)
-	local settings, style = Button(ns.L["Settings"]), Button(ns.L["Style"])
-	local tryTop, tabTop = Steps.Num(try:GetTop()), Steps.Num(settings and settings:GetTop())
-	r:Verdict(settings ~= nil and style ~= nil and tryTop ~= nil and tabTop ~= nil and tryTop > tabTop,
-		("the preview stands above the Settings and Style tabs (Try it %s, tab %s)"):format(Steps.Show(tryTop), Steps.Show(tabTop)))
-	r:Shot("Settings tab", { behind = SettingsPanel })
-	r:Sleep(1.2)
-	-- (One panel, three tabs: Party, Raid, Cards. No switch, no "Show a card for".)
-	local party, raid, cards = Button(ns.L["Party"]), Button(ns.L["Raid"]), Button(ns.L["Cards"])
-	r:Verdict(party ~= nil and raid ~= nil and cards ~= nil, "the panel's tabs: Party, Raid, Cards")
-	if raid then
-		raid:Click()
-		r:Sleep(0.6)
-		r:Verdict(Segment("rollShowRaidRare") ~= nil and Segment("rollShowPartyRare") == nil, "Raid tab: the Raid rows")
-		r:Shot("Vision tab, Raid", { behind = SettingsPanel })
+	r:Set("rollTextSize", 1)
+	ns.OpenOptions("Roll Style") -- (the old tab's name: it opens the page)
+	local P
+	r:WaitStable(function()
+		P = ns.cardPages and ns.cardPages["Roll Vision"]
+		return P ~= nil and P.pictureFrame:IsVisible()
+	end, 0.3, 6, 0.1)
+	if not r:Verdict(P ~= nil and P.pictureFrame:IsVisible(), "the page is up, by the old Style tab's name") then return end
+	local card = P.scene.card
+	local function At(name)
+		r:Sleep(0.4)
+		local wrong = Wrong(P)
+		r:Verdict(#wrong == 0, name .. ": words and controls clear" .. (#wrong > 0 and " (" .. table.concat(wrong, ", ") .. ")" or ""))
+		local top, over = Steps.Num(P.board:GetTop()), Steps.Num(P.pictureFrame:GetTop())
+		local foot, under = Steps.Num(P.board:GetBottom()), Steps.Num(P.pictureFrame:GetBottom())
+		local k = P.board:GetEffectiveScale() / P.pictureFrame:GetEffectiveScale()
+		r:Verdict(ns.noRealLayout or top and over and foot and under and top * k <= over and foot * k >= under,
+			name .. ": the card whole inside the picture (scale " .. Steps.Show(P.board:GetScale()) .. ")")
+		r:Shot(name, { behind = SettingsPanel })
 		r:Sleep(1.2)
 	end
-	if cards then
-		cards:Click()
-		r:Sleep(0.6)
-		Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollMaxPanels" end), "Cards at once")
-		Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollFade" end), "Step aside")
-		r:Shot("Vision tab, Cards", { behind = SettingsPanel })
-		r:Sleep(1.2)
+	for q, row in ipairs(P.rows.Party) do
+		P.Open(row, true)
+		r:Verdict(card.quality == q + 1 and Art(card), row.label .. ": its Classic card (quality " .. tostring(card.quality) .. ")")
+		if q == 3 or q == 2 then At(row.label .. " open") end
+		P.Open(row, false)
 	end
-	if party then
-		party:Click()
-		r:Sleep(0.6)
+	P.groupPicks.buttons[2]:Click()
+	At("Raid, eight players")
+	P.groupPicks.buttons[1]:Click()
+	P.Open(P.look, true)
+	At("Look, Classic")
+	r:Set("rollLook", "plain")
+	for _, line in ipairs(P.look.sub.lines) do
+		if line.sub then
+			P.Open(line, true)
+			r:Verdict(not Art(card), "Plain: the picture's card is plain")
+			At("Look, Plain > " .. line.label)
+			P.Open(line, false)
+		end
 	end
-	Lower(r)
-	r:Shot("Vision tab, scrolled down", { behind = SettingsPanel })
-	r:Sleep(1.2)
-	Top()
-	try:Click()
-	r:Sleep(2)
+	P.Open(P.look, false)
+	r:Set("rollLook", "classic")
+	P.moreOpen = true
+	P.Layout()
+	At("More")
+	P.moreOpen = false
+	P.Layout()
+	-- The eye: a whole roll.
+	P.pictureFrame.eye:Click()
+	r:Verdict(P.pictureFrame.Playing(), "the eye plays a roll")
+	r:Sleep(3)
+	r:Verdict(card.bar:IsVisible() and card.castOn, "3 s in: the time bar running")
+	r:Shot("the roll playing", { behind = SettingsPanel })
+	r:Sleep(P.scene.SECONDS - 1.5)
+	r:Verdict(not P.pictureFrame.Playing() and P.board:GetAlpha() == 1, "over: still again, won")
+	-- What a frame of it costs, a pick among them (a frame is 16.7 ms at 60).
+	local clock = debugprofilestop()
+	for i = 1, 200 do P.scene.Draw("Party", 2, i / 20) end
+	local ms = (debugprofilestop() - clock) / 200
+	r:Verdict(ms < 0.2, ("the picture playing: %.3f ms a frame"):format(ms))
+	P.Layout()
+	-- Move, from the page.
+	local move = P.controls.rollPlace
+	move:Click()
+	r:Sleep(1)
 	local window = ns.RollCards()[1] and ns.RollCards()[1]:GetParent()
-	r:Verdict(ns.RollHeld() == "try" and window and window:IsShown() and window:GetFrameStrata() == "FULLSCREEN_DIALOG",
-		"Try it: sample cards up, over the settings")
-	r:Verdict(try:GetText() == ns.L["Stop"], "the button says " .. tostring(try:GetText()))
-	r:Shot("Try it over the settings")
-	r:Sleep(12) -- (a roll through, the winner, and round again)
-	local card = ns.RollCards()[1]
-	r:Verdict(ns.RollHeld() == "try" and card and card:IsShown(), "still up after a whole roll (again, till Stop)")
-	try:Click()
-	r:Sleep(0.5)
-	r:Verdict(ns.RollHeld() == nil and not (window and window:IsShown()), "pressed again: gone")
+	r:Verdict(ns.RollHeld() == "move" and window and window:IsShown() and move:GetText() == ns.L["Stop"],
+		"Move: sample cards up, the button says " .. tostring(move:GetText()))
+	r:Shot("Move over the settings")
+	r:Sleep(1.2)
+	move:Click()
+	r:Verdict(ns.RollHeld() == nil and move:GetText() == ns.L["Move"], "pressed again: gone")
 	ns.CloseRollWindow()
 	ns.TestKit.CloseSettings()
 end
@@ -374,21 +349,6 @@ local function EditMode(r)
 	r:Shot("The pill in plain Move, after Edit Mode")
 	ns.RollMove()
 	r:Sleep(0.5)
-end
-
--- The preview's cards under frame: how many wear Classic, how many Plain.
-local function Worn(frame, count)
-	for _, child in ipairs({ frame:GetChildren() }) do
-		if child:IsVisible() then
-			if child.rows and child.track then
-				local classic = Art(child)
-				count[classic and "classic" or "plain"] = count[classic and "classic" or "plain"] + 1
-			else
-				Worn(child, count)
-			end
-		end
-	end
-	return count
 end
 
 -- A stand-in for the game's drop popup (size and art: GroupLootFrame.xml; the
@@ -511,10 +471,10 @@ end
 
 ns.TestKit.Define({
 	name = "rolllook", key = "rollLookTest", title = "Roll Vision: the Classic card",
-	about = "Roll Vision's Classic card with test rolls, the Plain card beside it, the preview and Style tab",
+	about = "Roll Vision's Classic card with test rolls, the Plain card beside it, and the settings page",
 	gamepad = false,
 	settings = SETTINGS,
-	files = { "Visions/RollWindow.lua", "Style/RollStyle.lua", "Options.lua" },
+	files = { "Visions/RollWindow.lua", "Visions/RollPage.lua", "UI/CardKit.lua" },
 	putBack = function(extra)
 		for _, key in ipairs({ "rollSpot", "rollDockPlace" }) do
 			if extra[key] ~= nil then ns.db[key] = extra[key] or nil end
@@ -547,55 +507,9 @@ ns.TestKit.Define({
 			r:Set("rollTextSize", 1)
 			Rolls(r, "plain", false)
 		end },
-		-- (The player's path: the boxes ticked on the page. The page draws its
-		-- preview before the look's own refresh: it threw, 2026-12-21.)
-		-- (The player's path: a picture clicked. The preview's two cards follow
-		-- it; the two pictures keep their own look.)
-		{ key = "tiles", title = "the Style tab's two pictures", seconds = 22, run = function(r)
-			if not Ready(r, "plain") then return end
-			ns.OpenOptions("Roll Style")
-			r:Sleep(1.5)
-			for _, pick in ipairs({ "classic", "plain", "classic" }) do
-				local tile = Find(SettingsPanel, function(f) return f.kind == pick and f.Draw ~= nil end)
-				if not tile then
-					r:Fail("no " .. pick .. " picture on the Style tab")
-					break
-				end
-				tile:Click()
-				r:Sleep(1)
-				local worn = Worn(SettingsPanel, { classic = 0, plain = 0 })
-				r:Verdict(ns.Setting("rollLook") == pick and worn[pick] == 2 and worn.classic + worn.plain == 3, -- (the preview's one card, and the two tiles)
-					("clicked %s: setting %s, cards Classic %d, Plain %d"):format(pick,
-						tostring(ns.Setting("rollLook")), worn.classic, worn.plain))
-				r:Shot("the Style tab, " .. pick .. " picked", { behind = SettingsPanel })
-				r:Sleep(1.2)
-			end
-			Clear(r, Button(ns.L["Try it"]), "Try it on the Style tab")
-			Clear(r, Button(ns.L["Move"]), "Move on the Style tab")
-			-- (One panel, three tabs: Card, Rows, Text.)
-			local rows, text = Button(ns.L["Rows"]), Button(ns.L["Text"])
-			r:Verdict(Button(ns.L["Card"]) ~= nil and rows ~= nil and text ~= nil, "the panel's tabs: Card, Rows, Text")
-			if rows then
-				rows:Click()
-				r:Sleep(0.6)
-				Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollNumbers" end), "Roll numbers")
-				r:Shot("the Style tab, Rows", { behind = SettingsPanel })
-				r:Sleep(1.2)
-			end
-			if text then
-				text:Click()
-				r:Sleep(0.6)
-				Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollFont" end), "the Font list")
-				Clear(r, Find(SettingsPanel, function(f) return f.settingKey == "rollShadow" end), "Shadow")
-				r:Shot("the Style tab, Text", { behind = SettingsPanel })
-				r:Sleep(1.2)
-			end
-			Top()
-			ns.TestKit.CloseSettings()
-		end },
-		{ key = "vision", title = "the Vision tab and Try it", seconds = 40, run = Vision },
+		{ key = "page", title = "the settings page", seconds = 45, handsOff = true, run = Page },
 		{ key = "timer", title = "the cast bar timer", proven = "rolllook qb510: 3 pass, shots right",
-			seconds = 15, run = function(r) Timer(r, Find) end },
+			seconds = 15, run = Timer },
 		{ key = "move", title = "Move: the sides and one drag", proven = "rolllook qaebf: 6 pass", run = Move },
 		{ key = "editmode", title = "Move in Edit Mode", proven = "rolllook qaebf: 2 pass, shot right", run = EditMode },
 	},

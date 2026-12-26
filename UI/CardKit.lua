@@ -259,6 +259,25 @@ function ns.CardPage(kit, canvas, content, spec)
 		return bar
 	end
 	P.Picks = Picks -- (a picture's own: the Weather page's)
+	-- A line's dropdown, for its button. list: a function giving { value, text } each. (None on a client with no dropdowns.)
+	function P.Drop(key, list, tip)
+		return function(row)
+			local drop = kit.Dropdown(content, key, list, 230, P.Touched)
+			if not drop then
+				drop = CreateFrame("Frame", nil, row)
+				drop.Wanted = function() return false end
+				return drop
+			end
+			drop:SetParent(row)
+			drop:ClearAllPoints()
+			drop:SetPoint("LEFT", row, "LEFT", AT, 0)
+			drop:SetFrameLevel(row:GetFrameLevel() + 2)
+			drop.searchLabel = row.label
+			if tip then kit.Tooltip(drop, tip) end
+			drop.Wanted = function() return true end
+			return Keep(drop, key)
+		end
+	end
 	-- Round color buttons, each with its name if it has one. how: { { keys = { r, g, b }, name, tip, before() }... }.
 	local function Colors(row, list)
 		local x = AT
@@ -318,13 +337,13 @@ function ns.CardPage(kit, canvas, content, spec)
 	local List
 	local Methods = {}
 	-- o: { slider = {}, switch = {}, picks = {}, colors = {}, value = function() return text, gold end, opens = true,
-	-- when = function() shown at all end, button = function(row) one of its own, with .Wanted() end, at = true: it starts where the others' controls do,
+	-- when = function() shown at all end, opensWhen = function() it has something to open now end, button = function(row) one of its own, with .Wanted() end, at = true: it starts where the others' controls do,
 	-- go = function(row) end: a click on it leads elsewhere (a view of the page's) }. A line that opens has .sub, the list under it.
 	function Methods.Line(list, label, o)
 		o = o or {}
 		local row = CreateFrame((o.opens or o.go) and "Button" or "Frame", nil, list.host)
 		row:SetSize(WIDTH - 8, ROW_H)
-		row.list, row.label, row.when = list, label, o.when
+		row.list, row.label, row.when, row.opensWhen = list, label, o.when, o.opensWhen
 		-- (Found by search or /cine find: the whole line glows; a line not shown now, the one it's under.)
 		local lit = o.when and list.owner or row
 		row.edges = { top = lit, bottom = lit, left = lit, right = lit }
@@ -424,8 +443,10 @@ function ns.CardPage(kit, canvas, content, spec)
 					row.value:SetTextColor(c[1], c[2], c[3])
 				end
 				if row.sub then
+					local can = not row.opensWhen or (row.opensWhen() and true or false)
+					if not can and list.open == row then list.open = nil end
 					local open = list.open == row
-					row.chev:SetShown(on or open)
+					row.chev:SetShown(can and on or open)
 					row.chev:SetText(open and "v" or ">")
 					row.opened:SetShown(open)
 					local host = row.sub.host

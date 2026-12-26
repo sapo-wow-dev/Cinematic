@@ -1,6 +1,6 @@
 -- Style Studio frames: the Visions band's World and RP looks (Tools/style-studio/plan.md
 -- section 7): Quest and Quest Item Button
--- (Quest Vision, Visions/QuestPage.lua), Roll (Roll Style, Style/RollStyle.lua)
+-- (Quest Vision, Visions/QuestPage.lua), Roll (Roll Vision, Visions/RollPage.lua)
 -- and Cards (Card Styles, Visions/CardsPage.lua: the card types as variants). Every look
 -- setting each page had, by its db key, in the recipes' order.
 local _, ns = ...
@@ -144,7 +144,7 @@ ns.StyleFrame("qitem", {
 	},
 })
 
--- Roll (Roll Style): only where the game has a loot history (its page isn't built without).
+-- Roll (Roll Vision's Look): only where the game has a loot history (its page isn't built without).
 local function RollPanels(db) return db.rollPanel ~= "none" end
 local function RollWords(db) return db.rollPicks == "words" end
 local function RollMarked(db) return db.rollWinner ~= "plain" end
@@ -154,7 +154,7 @@ local function RollCard(p, i)
 end
 
 ns.StyleFrame("roll", {
-	label = L["Roll"], band = "Visions", sub = "World", subRank = 2, page = "Roll Style", switch = "rollStyle",
+	label = L["Roll"], band = "Visions", sub = "World", subRank = 2, page = "Roll Vision", switch = "rollStyle",
 	shown = function() return ns.hasRollWindow and true or false end,
 	refresh = function() if ns.RefreshRollStyle then ns.RefreshRollStyle() end end,
 	preview = function(parent, width) return ns.MakeRollPreview(parent, width) end,

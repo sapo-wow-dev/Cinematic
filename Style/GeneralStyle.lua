@@ -37,7 +37,7 @@ local PAGES = {
 	{ "Dialogue", part = "Visions", "Quest Vision", { "questTalkFont", "questTalkOutline", "questTalkShadow" }, visions = true },
 	{ "Quest Item Button", part = "Visions", "Quest Vision", { "questItemFont", "questItemOutline", "questItemShadow", "questItemFrame" },
 		visions = true },
-	{ "Roll Vision", part = "Visions", "Roll Style", { "rollBarTexture", "rollFont", "rollOutline", "rollShadow" }, visions = true },
+	{ "Roll Vision", part = "Visions", "Roll Vision", { "rollBarTexture", "rollFont", "rollOutline", "rollShadow" }, visions = true },
 	{ "Card Vision", part = "Visions", "Card Vision",{ "cardFont", "cardOutline", "cardShadow" }, visions = true },
 	{ "Emote Vision", part = "Visions", "Emote Vision", { "emoteFont", "emoteOutline", "emoteShadow", "emoteBorder" }, visions = true },
 }
@@ -521,7 +521,7 @@ local GALLERY = {
 	{ "Visions", {
 		{ "Visions Style", "Style General" }, { "Damage Vision", "Damage Vision" }, { "Vitals Style", "Vitals Vision" },
 		{ "Range Vision", "Range Vision" }, { "Quest Vision", "Quest Vision" },
-		{ "Roll Style", "Roll Vision" }, { "Emote Vision", "Emote Vision" }, { "Card Vision", "Card Vision" },
+		{ "Roll Vision", "Roll Vision" }, { "Emote Vision", "Emote Vision" }, { "Card Vision", "Card Vision" },
 	} },
 	{ "Atmosphere", {
 		{ "Letterbox", "Letterbox" }, { "Weather", "Weather" }, -- (the Tint's look is the Color tint page, no Style page, 2026-12-18)

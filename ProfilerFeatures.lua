@@ -167,6 +167,7 @@ local RULES = {
 	{ "Other Visions", "file", "DeathVision" },
 	{ "Other Visions", "file", "BreathVision" },
 	{ "Other Visions", "file", "ZoneCard" },
+	{ "Other Visions", "file", "RollPage" },
 	{ "Other Visions", "prefix", "Visions/" },
 	{ "Other Visions", "prefix", "Atmosphere/TeleportVision" },
 	{ "Other Visions", "exact", "DeathCinematicWanted" },

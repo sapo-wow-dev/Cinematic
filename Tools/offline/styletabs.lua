@@ -43,7 +43,7 @@ local HOME = {
 	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
 	["Name Style"] = "Nameplate Names", ["Bubble Style"] = "HUD:chat", ["Tooltip Style"] = "Mouseover groups",
 	["Minimap Style"] = "HUD:minimap", ["Visions Style"] = noStyle and "Visions General" or "Style General",
-	["Vitals Style"] = "Vitals Vision", ["Roll Style"] = "Roll Vision",
+	["Vitals Style"] = "Vitals Vision",
 }
 -- Icons with several looks: their row of looks, in order (Layout: Forever only).
 local ROWS = {
@@ -186,8 +186,6 @@ for _, page in ipairs(made) do
 		Check(link == nil, page .. ": no All styles link, Style left out")
 	elseif page == "Visions Style" then
 		Check(link == nil, page .. ": no All styles link (in the Style hub, Pages a tab beside it)")
-	elseif page == "Roll Style" then
-		Check(link == nil, page .. ": no All styles link (the user, 2026-12-21)")
 	else
 		local alone = ns.isRetail and page == "Combat Text Style"
 		Check((link ~= nil) ~= alone, page .. (alone and ": no All styles link (no tab row)" or ": an All styles link"))
@@ -228,7 +226,7 @@ if not noStyle then
 	end
 	-- (Its look on the feature's own page: Card Vision's; the Letterbox's and Weather's since 2026-12-26.)
 	local OWN = { ["Card Vision"] = true, ["Letterbox"] = true, ["Weather"] = true, ["Cooldown Manager"] = true,
-		["Range Vision"] = true, ["Damage Vision"] = true, ["Emote Vision"] = true, ["Quest Vision"] = true }
+		["Range Vision"] = true, ["Damage Vision"] = true, ["Emote Vision"] = true, ["Quest Vision"] = true, ["Roll Vision"] = true }
 	for open, card in pairs(opens) do
 		Check(ns.STYLE_PAGES[open] == true or OWN[open] == true,"Style > Pages: " .. open .. "'s card opens a look")
 		card:GetScript("OnClick")(card, "LeftButton")

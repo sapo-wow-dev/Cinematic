@@ -32,13 +32,12 @@ local BACK = {
 	{ "Bubble Style", "Chat bubbles" }, { "Tooltip Style", "Tooltips" },
 	{ "Nameplate Style", "Nameplates" },
 	{ "Name Style", "Nameplate Names" },
-	{ "Vitals Style", "Vitals Vision" }, { "Roll Style", "Roll Vision" },
+	{ "Vitals Style", "Vitals Vision" },
 	{ "Card Styles", "Card Vision" },
 }
 -- Settings page = its palette's Style page.
 local FORWARD = {
-	{ "Roll Vision", "Roll Style" },
-	{ "Card Vision", "Card Styles" }, { "Nameplates", "Nameplate Style" },
+	{ "Card Vision", "Card Styles" },{ "Nameplates", "Nameplate Style" },
 	{ "Nameplate Names", "Name Style" }, { "Chat bubbles", "Bubble Style" }, { "Tooltips", "Tooltip Style" },
 	{ "Minimap", "Minimap Style" },
 }
