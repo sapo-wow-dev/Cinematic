@@ -1,4 +1,3 @@
-Activadores: cut: Visión de teletransporte
 Activadores: cut: You sit by a fire from its card or fire 
 Ajustes de cámara > Cámara AFK: past: Cámara de autocarrera (+223)
 Ajustes de cámara > Cámara AFK: past: Cámara de charla (+563)
@@ -85,7 +84,7 @@ Ajustes de cámara > Giro con ratón: past: Frame 131x24 in Giro con ratón (+65
 Ajustes de cámara > Giro con ratón: past: Frame 131x44 in Frame (+657)
 Ajustes de cámara > Giro con ratón: past: Giro con ratón (+657)
 Ajustes del activador > Termina: cut: Según diga el código de su cámara, po
-Ajustes del juego retenidos: cut: 263 more
+Ajustes del juego retenidos: cut: 338 more
 Ajustes del juego retenidos: cut: Floating combat text on
 Ajustes del juego retenidos: cut: Game's damage numbers off
 Ajustes del juego retenidos: cut: Game's heal numbers off
@@ -98,19 +97,6 @@ Ajustes del juego retenidos: cut: floatingCombatTextCombatDamage_v2
 Ajustes del juego retenidos: cut: floatingCombatTextCombatHealing
 Ajustes del juego retenidos: cut: floatingCombatTextCombatHealing_v2
 Ajustes del juego retenidos: cut: floatingCombatTextPetMeleeDamage
-Chat > Mensajes del juego: cut: Artesanía de otros jugadores
-Chat > Mensajes del juego: cut: Todos los demás mensajes del sistema
-CineMode > Opciones > CineMode: box: Salir del Temporizador de calma con buen (+95 right: 6 s después de tener buena salud)
-CineMode > Opciones > CineMode: box: Temporizador de calma (+18 right: 60 s tras un combate)
-CineMode > Opciones > Perfiles: cut: Cine, con la cámara sobre tu hombro.
-CineMode > Opciones > Perfiles: cut: Entre combates, y los combates traen men
-CineMode > Opciones > Perfiles: cut: Grupos al pasar el ratón
-CineMode > Opciones > Perfiles: cut: La menor interfaz posible, con todas las
-CineMode > Opciones > Perfiles: cut: Solo se oculta tu interfaz. Sin funcione
-CineMode > Opciones > Perfiles: cut: Todo desactivado. Activa solo las partes
-CineMode > Opciones > Perfiles: cut: Tu interfaz se desvanece y vuelve cuando
-CineMode > Opciones > Perfiles: cut: Tu interfaz se queda como la tiene el ju
-CineMode > Opciones > Perfiles: cut: Un toque ligero. Tu interfaz solo se ate
 Editor de módulos: cut: 21 more
 Editor de módulos: cut: Atenuar interfaz auto.
 Editor de módulos: cut: Casi siempre
@@ -125,37 +111,10 @@ Editor de módulos: cut: Lo que dicen los PNJ
 Editor de módulos: cut: Música en las cámaras
 Editor de módulos: cut: También General y Comercio
 Editor de módulos: cut: Vuelos, teletransportes y ausente
-Franjas: cut: Fuera de combate
-General > Pages: cut: Gestor de reutilización
-General > Pages: cut: Tu barra de lanzamiento
-Graphics+ > Cielo y agua: box: Detalle del cielo (skyCloudLod) (+31 right: 0  (la del juego))
-Graphics+ > Cielo y agua: box: Niebla volumétrica (volumeFog) (+100 right: Desactivado  (la del juego))
-Graphics+ > Cielo y agua: box: Ondas del agua (rippleDetail) (+31 right: 0  (la del juego))
-Graphics+ > Cielo y agua: box: Reflejos del agua (reflectionMode) (+31 right: 0  (la del juego))
-Graphics+ > Cámara: box: Distancia de las placas de nombre (namep (+31 right: 0  (la del juego))
-Graphics+ > Cámara: box: Distancia máxima del zoom (cameraDistan (+42 right: 0.0  (la del juego))
-Graphics+ > Efectos: box: Densidad de partículas (particleMTDensi (+31 right: 0  (la del juego))
-Graphics+ > Efectos: box: Enfocar siempre (ResampleAlwaysSharpen) (+100 right: Desactivado  (la del juego))
-Graphics+ > Efectos: box: Pantalla gris al morir (ffxDeath) (+100 right: Desactivado  (la del juego))
-Graphics+ > Efectos: box: Resplandor de pantalla completa (ffxGlow (+100 right: Desactivado  (la del juego))
-Graphics+ > Efectos: box: Sangre y vísceras (violenceLevel) (+31 right: 0  (la del juego))
-Graphics+ > HDR: box: Brillo de referencia (HDRBrightness) (+31 right: 0  (la del juego))
-Graphics+ > HDR: box: Brillo máximo (HDRPeakBrightness) (+31 right: 0  (la del juego))
-Graphics+ > HDR: box: Intensidad del HDR (HDRFactor) (+42 right: 0.0  (la del juego))
-Graphics+ > HDR: box: Salida HDR (HDROutput) (+100 right: Desactivado  (la del juego))
-Graphics+ > HDR: box: Usar brillo de referencia (useHDRBrightn (+100 right: Desactivado  (la del juego))
-Graphics+ > HDR: box: Usar brillo máximo (useHDRPeakBrightnes (+100 right: Desactivado  (la del juego))
-Graphics+ > Mundo: box: Densidad de vegetación (groundEffectDen (+31 right: 0  (la del juego))
-Graphics+ > Mundo: box: Desvanecimiento de vegetación (groundEf (+31 right: 0  (la del juego))
-Graphics+ > Mundo: box: Distancia de desvanecimiento de objetos  (+31 right: 0  (la del juego))
-Graphics+ > Mundo: box: Distancia de detalle de criaturas (entit (+31 right: 0  (la del juego))
-Graphics+ > Mundo: box: Distancia de detalle de edificios (wmoLo (+31 right: 0  (la del juego))
-Graphics+ > Mundo: box: Distancia de detalle de objetos (doodadL (+31 right: 0  (la del juego))
-Graphics+ > Mundo: box: Distancia de detalle del terreno (terrai (+31 right: 0  (la del juego))
-Graphics+ > Mundo: box: Distancia de vegetación (groundEffectDi (+31 right: 0  (la del juego))
-Graphics+ > Mundo: box: Distancia de visión (horizonStart, farc (+31 right: 0  (la del juego))
-Graphics+ > Mundo: box: Distancia del horizonte (horizonfarclip) (+31 right: 0  (la del juego))
-Graphics+ > Mundo: box: Nitidez de las sombras (shadowTextureSiz (+44 right: 512  (la del juego))
+Franjas > All on > More: cut: Fuera de combate
+Franjas > More: cut: Fuera de combate
+Graphics+ > All on > Cámara y placas de nombre: cut: Distancia de las placas de nombre
+Graphics+ > Cámara y placas de nombre: cut: Distancia de las placas de nombre
 Guiones > Guion: cut: Balancearse a menos de 45° de donde emp
 Interruptores de placas: cut: Battlegrounds
 Interruptores de placas: cut: Critters, minor mobs
@@ -171,21 +130,13 @@ Marcos avanzados > Not running: cut: On the personal resource display
 Marcos avanzados > Not running: cut: Su barra de progreso de vuelo (Show flig
 Marcos avanzados > Not running: cut: Su indicación de botón sobre lo que pu
 Marcos avanzados > Not running: cut: Sus alertas de procs alrededor del centr
-Marcos de unidad > Personal Resources: past: 95% (+17)
-Marcos de unidad: past: 95% (+17)
-Marcos del mando > Mostrar: cut: Aviso de selección grupal (LB)
-Marcos estándar > Action Bars: cut: Barra de acción 2 (abajo izq.)
-Marcos estándar > Action Bars: cut: Barra de acción 3 (abajo der.)
-Marcos estándar > Action Bars: cut: Barra de acción 5 (derecha 2)
-Marcos estándar > Menus & Info: cut: Quién habla en el chat de voz
-Marcos estándar > Menus & Info: cut: Recuadros de evento (arriba de la pantal
-Marcos estándar > Minimap: cut: Recuadros de objetivo (bajo el minimapa)
-Marcos estándar > Timers: cut: Medidor de daño (el del juego)
-Marcos estándar > Unit Frames > Marcos de unidad: cut: Objetivo del objetivo del foco
-Marcos estándar > Unit Frames > Marcos de unidad: cut: Temporizadores de tótems
-Marcos estándar > Unit Frames > Resaltado: cut: Círculo del objetivo: Desactivado
-Marcos estándar > Unit Frames > Resaltado: cut: Resaltado propio: Desactivado
-Opciones del juego: cut: 34 more
+Nameplates & Names > Game options Enemy, names: cut: Tus opciones del juego: Activado
+Nameplates & Names > Game options Enemy, plates: cut: Tus opciones del juego: Activado
+Nameplates & Names > Game options Friendly, names: cut: Tus opciones del juego: Activado
+Nameplates & Names > Game options Friendly, plates: cut: Tus opciones del juego: Activado
+Nameplates & Names > Game options NPCs, names: cut: Tus opciones del juego: Activado
+Nameplates & Names > Game options NPCs, plates: cut: Tus opciones del juego: Activado
+Opciones del juego: cut: 36 more
 Opciones del juego: cut: CineMode atenúa las placas
 Opciones del juego: cut: CineMode atenúa las placas, CineMode en
 Opciones del juego: cut: CineMode en mazmorras y bandas, CineMode
@@ -199,62 +150,12 @@ Opciones del juego: cut: Nombres de PNJ interactivos
 Opciones del juego: cut: Nombres de alimañas y mascotas
 Opciones del juego: cut: Placas de esbirros amistosos
 Opciones del juego: past: DropdownButton 130x26 in Opciones del juego (+31)
-Placas de nombre > Amistosos: cut: En combate JcJ
-Placas de nombre > Amistosos: cut: Jugadores amistosos
-Placas de nombre > Enemigos: cut: En combate JcJ
-Placas de nombre > Names > Objetivo: cut: Nombres al pasar el ratón
-Placas de nombre > Partes: cut: Iconos de misión/widgets
-Recursos personales: cut: General (La del juego)
 Registro de activadores: cut: Nada todavía. Haz algo que vigile uno d
-Requiere CineMode o Placas visibles: cut: Agradecer, Reverencia, Saludo militar
-Requiere CineMode o Placas visibles: cut: Saludar, Hola, Abrazar
-Requiere CineMode o Placas visibles: cut: Saludar, Hola, Saludo militar
-Texto sobre ti > Aspecto: past: Último combate ninguno todavía (+172)
-Texto sobre ti > General: cut: Restablecer
-Texto sobre ti > General: past: Último combate ninguno todavía (+172)
-Texto sobre ti > Tipos: past: Último combate ninguno todavía (+172)
-Tirada: cut: El marco del juego
-Tirada: cut: La calidad del objeto
-Tooltips: cut: General (La del juego)
-Tooltips: cut: tipenemy or (tipgather or tipquest or ti
-Visión de alcance > Alerts > Camera's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > Camera's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de alcance > Alerts > Click's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > Click's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de alcance > Alerts > Edge's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > Edge's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de alcance > Alerts > Frame's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > Frame's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de alcance > Alerts > Frame2's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > Frame2's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de alcance > Alerts > Plate's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > Plate's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de alcance > Alerts > Plate2's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > Plate2's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de alcance > Alerts > Plate3's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > Plate3's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de alcance > Alerts > Self's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > Self's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de alcance > Alerts > Sound's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > Sound's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de alcance > Alerts > You's range popup: past: "Automático" past its icon
-Visión de alcance > Alerts > You's range popup: past: "Cuerpo a cuerpo" past its icon
-Visión de tarjetas: cut: Progreso de misión
-Visión de tarjetas: cut: Rango de profesión
+Tooltips > All on > Tooltips: cut: tipenemy or (tipgather or tipquest or ti
+Tooltips > Tooltips: cut: tipenemy or (tipgather or tipquest or ti
+Visión de tiradas > Look, Plain > Filas: cut: Elecciones mostradas como
 Vínculos > Links: cut: Barra de recursos personal
 Vínculos > Links: cut: Barras de salud y poder
-Vínculos > Links: cut: Seguimiento de misiones
 Vínculos > Links: cut: Temporizador de golpes
-Vínculos > Links: past: Button 28x14 in Gestor de reutilización (+57)
-Vínculos > Links: past: Button 28x14 in Temporizador de golpes (+201)
-Vínculos > Links: past: Frame 176x24 in Gestor de reutilización (+64)
-Vínculos > Links: past: Frame 176x44 in Frame (+64)
-Vínculos > Links: past: Frame 181x24 in Temporizador de golpes (+208)
-Vínculos > Links: past: Frame 181x44 in Frame (+208)
-Vínculos > Links: past: Gestor de reutilización (+24)
-Vínculos > Links: past: Gestor de reutilización (+64)
-Vínculos > Links: past: Temporizador de golpes (+208)
 Vínculos: cut: Barra de recursos personal
 Vínculos: cut: Barras de salud y poder
-Vínculos: past: Gestor de reutilización (+64)
-Vínculos: past: Temporizador de golpes (+208)

@@ -1,45 +1,30 @@
-Camera/Cameras > 자동 카메라: utf8: a text with half a letter: "� 린 궤� �"
-Card Vision: cut: 새 탈것 또는 애완동물
-CineMode > 설정 > 프로필: cut: UI 숨기기만. 추가 기능 없음.
-CineMode > 설정 > 프로필: cut: UI가 사라졌다가 필요할 때 돌
-CineMode > 설정 > 프로필: cut: UI는 최소로, 모든 카메라와 효
-CineMode > 설정 > 프로필: cut: 가볍게. 그냥 따라가기만 할 
-CineMode > 설정 > 프로필: cut: 모두 꺼짐. 원하는 부분만 켜
-CineMode > 설정 > 프로필: cut: 어깨 너머 카메라를 곁들인 Cin
-게임 설정: cut: 8 more
+게임 설정: cut: 10 more
 게임 설정: cut: CineMode 이름표 흐리게, 던전과 
 게임 설정: cut: Duel Vision, CineMode 이름표 흐리
 게임 설정: cut: Nameplate Style: buff and debuff padding
 게임 설정: cut: Nameplate Style: buff and debuff scale
 게임 설정: cut: Nameplate Style: plate size
+게임 설정: cut: nameplateMaxScaleDistance
+게임 설정: cut: nameplateMinScaleDistance
 게임 설정: cut: 던전과 공격대에서 CineMode, Cine
-게임 설정: cut: 이름표 페이지: 화면 밖 이름
-게임 설정: cut: 전투 밖 CineMode, Game's pet numbers 
 게임 설정: cut: 흐려진 이름표는 클릭할 수 없
-게임패드 창 > 표시: cut: 적을 대상으로 지정
-고급 창 > Not running: cut: 203 more
+고급 창 > Not running: cut: 204 more
 고급 창 > Not running: cut: Controller Forever missing buffs
 고급 창 > Not running: cut: On the personal resource display
 고급 창 > Not running: cut: 대화하거나 주울 수 있는 대상
 고급 창 > Not running: cut: 적을 대상으로 지정
-기본 창 > Action Bars: cut: 적을 대상으로 지정
-기본 창 > Buffs & Debuffs: cut: 적을 대상으로 지정
-기본 창 > Menus & Info: cut: 적을 대상으로 지정
-기본 창 > Personal Resources: cut: 적을 대상으로 지정
-기본 창 > Unit Frames > 유닛 프레임: cut: 적을 대상으로 지정
-대화 > 게임 메시지: cut: 그 밖의 모든 시스템 메시지
 모듈 편집기: cut: 3 more
 모듈 편집기: cut: CineMode에서
+모듈 편집기: cut: NPC 대화 없음
 모듈 편집기: cut: UI 자동 흐리기
 모듈 편집기: cut: WoW Forever 배치
-모듈 편집기: cut: 가장 조용하게
 모듈 편집기: cut: 레터박스와 색조
 모듈 편집기: cut: 마우스오버 그룹
 모듈 편집기: cut: 비행, 순간이동, 자리 비움
 모듈 편집기: cut: 일반과 거래도
 모듈 편집기: cut: 카메라에 음악
 발동 조건: cut: You sit by a fire from its card or fire 
-유지 중인 게임 설정: cut: 262 more
+유지 중인 게임 설정: cut: 338 more
 유지 중인 게임 설정: cut: Floating combat text on
 유지 중인 게임 설정: cut: Game's damage numbers off
 유지 중인 게임 설정: cut: Game's heal numbers off
@@ -59,7 +44,6 @@ CineMode > 설정 > 프로필: cut: 어깨 너머 카메라를 곁들인 Cin
 이름표 스위치: cut: Friendly pets, totems
 이름표 스위치: cut: Open world
 이름표 스위치: cut: Outside CineMode
-일반 > 일반: utf8: a text with half a letter: "� 린 궤� �"
 카메라 설정 > RP 걷기 카메라: past: 대화 카메라 (+232)
 카메라 설정 > RP 걷기 카메라: past: 마우스 회전 (+304)
 카메라 설정 > RP 걷기 카메라: past: 자동 달리기 카메라 (+6)
@@ -125,4 +109,5 @@ CineMode > 설정 > 프로필: cut: 어깨 너머 카메라를 곁들인 Cin
 카메라 설정 > 풍경 카메라: past: 자동 달리기 카메라 (+6)
 카메라 설정 > 풍경 카메라: past: 죽음 카메라 (+78)
 카메라 설정 > 풍경 카메라: past: 퀘스트 카메라 (+160)
-툴팁: cut: tipenemy or (tipgather or tipquest or ti
+툴팁 > All on > 툴팁: cut: tipenemy or (tipgather or tipquest or ti
+툴팁 > 툴팁: cut: tipenemy or (tipgather or tipquest or ti

@@ -1,30 +1,7 @@
-Allgemein > Pages: cut: Abklingzeitenmanager
-Allgemein > Pages: cut: Persönliche Ressourcen
-Allgemein > Pages: cut: Questgegenstand-Knopf
 Auslöser-Einstellungen > Endet: cut: Vorerst, wie es der Code seiner Kamera s
 Auslöser: cut: Priorität
 Auslöser: cut: You sit by a fire from its card or fire 
 Auslöserprotokoll: cut: Noch nichts. Tu etwas, worauf einer dein
-Braucht CineMode oder Sichtbare Namensplaketten: cut: Winken, Hallo, Salutieren
-Chat > Gespräche: cut: Schlachtzugswarnungen
-Chat > Spielmeldungen: cut: Alle anderen Systemmeldungen
-Chat > Spielmeldungen: cut: Herstellen anderer Spieler
-CineMode > Einstellungen > CineMode: box: Ruhe-Timer (+14 right: 60 Sek. nach einem Kampf)
-CineMode > Einstellungen > CineMode: box: Ruhe-Timer bei voller Gesundheit beenden (+23 right: 6 s nachdem du gesund bist)
-CineMode > Einstellungen > Profile: cut: Alles aus. Schalte nur die Teile ein, di
-CineMode > Einstellungen > Profile: cut: Aus deinen aktuellen Einstellungen
-CineMode > Einstellungen > Profile: cut: Cinema, mit der Kamera über deiner Schu
-CineMode > Einstellungen > Profile: cut: Dein UI blendet aus und kommt zurück, w
-CineMode > Einstellungen > Profile: cut: Deine UI bleibt, wie das Spiel sie vorgi
-CineMode > Einstellungen > Profile: cut: Eine leichte Note. Deine UI blendet nur 
-CineMode > Einstellungen > Profile: cut: Nur deine UI ausblenden. Keine Extras.
-CineMode > Einstellungen > Profile: cut: So wenig UI wie möglich, mit jeder Kame
-CineMode > Einstellungen > Profile: cut: UI blendet automatisch aus
-CineMode > Einstellungen > Profile: cut: Zwischen Kämpfen, und Kämpfe holen wen
-Emote Vision > Add an emote, a card half full: cut: Cinematiccamerawheel  /cinematiccamerawh
-Emote Vision > Add an emote, a full card: cut: Cinematiccamerawheel  /cinematiccamerawh
-Emote Vision: cut: Dasselbe zurück, Winken, Lächeln
-Emote Vision: cut: Gratulieren, Jubeln, Applaudieren
 Erweiterte Rahmen > Not running: cut: 206 more
 Erweiterte Rahmen > Not running: cut: Controller Forever missing buffs
 Erweiterte Rahmen > Not running: cut: Feind anvisiert
@@ -34,7 +11,7 @@ Erweiterte Rahmen > Not running: cut: Seine Flugfortschrittsleiste (Show fligh
 Erweiterte Rahmen > Not running: cut: Seine Proc-Hinweise um die Bildschirmmit
 Farbtönung: cut: Dämmerungsverlauf
 Farbtönung: cut: Neue Tönung
-Gehaltene Spieleinstellungen: cut: 263 more
+Gehaltene Spieleinstellungen: cut: 338 more
 Gehaltene Spieleinstellungen: cut: Floating combat text on
 Gehaltene Spieleinstellungen: cut: Game's damage numbers off
 Gehaltene Spieleinstellungen: cut: Game's heal numbers off
@@ -117,9 +94,10 @@ Kameraeinstellungen > Todeskamera: past: Frame 123x44 in Frame (+192)
 Kameraeinstellungen > Todeskamera: past: Mausdrehung (+454)
 Kameraeinstellungen > Todeskamera: past: Questkamera (+278)
 Kameraeinstellungen > Todeskamera: past: Todeskamera (+192)
-Kampftext > Zauber: over: Kritische Treffer / Ticks
 Kinobalken > All on > More: cut: Außerhalb des Kampfes
 Kinobalken > More: cut: Außerhalb des Kampfes
+Minikarte > All on > Zeigen: cut: Vorkommen-Symbole
+Minikarte > Zeigen: cut: Vorkommen-Symbole
 Modul-Editor: cut: 21 more
 Modul-Editor: cut: Auch Allgemein und Handel
 Modul-Editor: cut: Classic-Gruppe
@@ -134,14 +112,47 @@ Modul-Editor: cut: NPC-Sprache
 Modul-Editor: cut: Retail-Gruppe
 Modul-Editor: cut: UI blendet automatisch aus
 Modul-Editor: cut: Zwischen Kämpfen
-Namensplaketten > Feind: cut: Im PvP-Kampf
-Namensplaketten > Freundlich: cut: Im PvP-Kampf
-Namensplaketten > Freundlich: cut: Kürzliche Verbündete
-Namensplaketten > Names > Extras: cut: Schlachtzugsmarkierung
-Namensplaketten > Teile: cut: Quest-/Element-Symbole
-Namensplaketten > Teile: cut: Schlachtzugsmarkierung
-Namensplaketten > Ziel: cut: Mouseover-Namensplaketten
-Persönliche Ressourcen: cut: Allgemein (Die des Spiels)
+Mouseover > A new group: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Abklingzeiten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Aktionsleisten 6-8: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Aktionsleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Abklingzeiten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Aktionsleisten 6-8: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Aktionsleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Chat: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Gamepad-Aktionsleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Gruppenrahmen: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > In no group: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Minikarte: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > More: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Objective tracker: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Persönliche Ressourcenleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Schlachtzugsrahmen-Manager: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Schlachtzugsrahmen: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Seitenleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Spieler: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Stärkungszauber: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Ziel und Fokus: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Chat: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Gamepad-Aktionsleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Gruppenrahmen: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > In no group: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Minikarte: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > More: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Objective tracker: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Off, open: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Persönliche Ressourcenleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Player, adding: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Player, its parts: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Player, nothing found: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Pointing at the player: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Schlachtzugsrahmen-Manager: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Schlachtzugsrahmen: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Seitenleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Spieler: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Stärkungszauber: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Ziel und Fokus: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Plakettenschalter: cut: Battlegrounds
 Plakettenschalter: cut: Critters, minor mobs
 Plakettenschalter: cut: Dungeons, raids
@@ -152,22 +163,11 @@ Plakettenschalter: cut: Outside CineMode
 Profiler > Aufzeichnung: clash: Leistungsmodus / Auf dem Bildschirm zeigen
 Profiler > Leistungsmodus: clash: Button 28x14 in Leistungsmodus / Auf dem Bildschirm zeigen
 Profiler > Nach Funktion: clash: Leistungsmodus / Auf dem Bildschirm zeigen
-Range Vision > Alerts > Camera's range popup: past: "Nahkampf" past its icon
-Range Vision > Alerts > Click's range popup: past: "Nahkampf" past its icon
-Range Vision > Alerts > Edge's range popup: past: "Nahkampf" past its icon
-Range Vision > Alerts > Frame's range popup: past: "Nahkampf" past its icon
-Range Vision > Alerts > Frame2's range popup: past: "Nahkampf" past its icon
-Range Vision > Alerts > Plate's range popup: past: "Nahkampf" past its icon
-Range Vision > Alerts > Plate2's range popup: past: "Nahkampf" past its icon
-Range Vision > Alerts > Plate3's range popup: past: "Nahkampf" past its icon
-Range Vision > Alerts > Self's range popup: past: "Nahkampf" past its icon
-Range Vision > Alerts > Sound's range popup: past: "Nahkampf" past its icon
-Range Vision > Alerts > You's range popup: past: "Nahkampf" past its icon
 Skripte > Skript: cut: Innerhalb von 45° um den Pendelbeginn p
 Smart: cut: Jede Einheit jenseits von 28 m
 Smart: cut: Jede Einheit jenseits von 40 m
 Smart: over: Markierung / Aussehen
-Spieleinstellungen: cut: 18 more
+Spieleinstellungen: cut: 20 more
 Spieleinstellungen: cut: Ausgeblendete Plaketten nicht anklickbar
 Spieleinstellungen: cut: Duel Vision, Plaketten in CineMode
 Spieleinstellungen: cut: Feindliche Namensplaketten
@@ -182,45 +182,19 @@ Spieleinstellungen: cut: Nameplate Style: buff and debuff padding
 Spieleinstellungen: cut: Nameplate Style: buff and debuff scale
 Spieleinstellungen: cut: Nameplate Style: plate size
 Spieleinstellungen: cut: Profil: persönliche Ressourcenanzeige
-Standardrahmen > Action Bars: cut: Aktionsleiste 3 (unten rechts)
-Standardrahmen > Buffs & Debuffs: cut: Stärkungs-/Schwächungszauber
-Standardrahmen > Menus & Info: cut: Ereigniskästen (oben am Bildschirm)
-Standardrahmen > Menus & Info: cut: Figur: Ausrüstung beschädigt
-Standardrahmen > Minimap: cut: Zielkästen (unter der Minikarte)
-Standardrahmen > Party & Raid: cut: Schlachtzugsrahmen-Manager
-Standardrahmen > Personal Resources: cut: Persönliche Gesundheitsleiste
-Standardrahmen > Personal Resources: cut: Persönliche Ressourcenleiste
-Standardrahmen > Timers: cut: Schadensanzeige (die des Spiels)
 Tageszeit: clash: Morgendämmerung / Tag
 Tageszeit: cut: Abenddämmerung
 Tageszeit: cut: Klicke auf die Leiste, um eine beliebige
 Tageszeit: cut: Morgendämmerung
 Tageszeit: over: Morgendämmerung / Tag
-Text über dir > Allgemein: cut: Zurücksetzen
-Text über dir > Allgemein: past: Letzter Kampf noch keiner (+30)
-Text über dir > Arten: past: Letzter Kampf noch keiner (+30)
-Text über dir > Aussehen: past: Letzter Kampf noch keiner (+30)
-Tooltips: cut: Allgemein (Die des Spiels)
-Tooltips: cut: tipenemy or (tipgather or tipquest or ti
+Tooltips > All on > Tooltips: cut: tipenemy or (tipgather or tipquest or ti
+Tooltips > Tooltips: cut: tipenemy or (tipgather or tipquest or ti
 Verknüpfungen > Links: cut: Gesundheits- und Ressourcenleisten
 Verknüpfungen > Links: cut: Pers. Ressourcenanzeige
 Verknüpfungen > Links: cut: Schwächungszauber
 Verknüpfungen > Links: cut: Stärkungs-/Schwächungszauber
 Verknüpfungen > Links: cut: Verfolgte Stärkungszauber
-Verknüpfungen > Links: past: Abklingzeitenmanager (+3)
-Verknüpfungen > Links: past: Abklingzeitenmanager (+43)
-Verknüpfungen > Links: past: Button 28x14 in Abklingzeitenmanager (+36)
-Verknüpfungen > Links: past: Button 28x14 in Schwungtimer (+130)
-Verknüpfungen > Links: past: Frame 131x24 in Schwungtimer (+137)
-Verknüpfungen > Links: past: Frame 131x44 in Frame (+137)
-Verknüpfungen > Links: past: Frame 171x24 in Abklingzeitenmanager (+43)
-Verknüpfungen > Links: past: Frame 171x44 in Frame (+43)
-Verknüpfungen > Links: past: Schwungtimer (+137)
 Verknüpfungen: cut: Gesundheits- und Ressourcenleisten
 Verknüpfungen: cut: Pers. Ressourcenanzeige
-Verknüpfungen: past: Abklingzeitenmanager (+43)
-Verknüpfungen: past: Schwungtimer (+137)
 Vitalwerte > Wirbel: past: Deckkraft (+12)
-Würfeln: cut: Qualität des Gegenstands
-Würfeln: cut: Rahmen des Spiels
 Zonen: cut: Eingebaute Stimmung: Keine Tönung

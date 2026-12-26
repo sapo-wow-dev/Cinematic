@@ -1,49 +1,32 @@
-Barres de nom > Amical: cut: En combat JcJ
-Barres de nom > Ennemi: cut: En combat JcJ
-Barres de nom > Éléments: cut: Icônes de quête/widget
 Cadres avancés > Not running: cut: Controller Forever missing buffs
 Cadres avancés > Not running: cut: Forever Enhanced Cooldown Manager (2)
 Cadres avancés > Not running: cut: On the personal resource display
 Cadres avancés > Not running: cut: Sa barre de progression de vol (Show fli
 Cadres avancés > Not running: cut: Ses alertes de proc autour du milieu de 
 Cadres avancés > Not running: cut: Son invite de bouton sur ce à quoi vous
-Cadres d'unité > Personal Resources: past: 95% (+11)
-Cadres d'unité: past: 95% (+11)
-Cadres de la manette > Afficher: cut: Invite de ciblage groupe (LB)
-Cadres standard > Action Bars: cut: Barre d'action 2 (bas gauche)
-Cadres standard > Chat: cut: Bouton Rejoindre rapidement
-Cadres standard > Menus & Info: cut: Cases d'événement (haut de l'écran)
-Cadres standard > Menus & Info: cut: Silhouette d'équipement abîmé
-Cadres standard > Minimap: cut: Cases d'objectif (sous la minicarte)
-Cadres standard > Timers: cut: Mètre de dégâts (celui du jeu)
-Cadres standard > Unit Frames > Cadres d'unité: cut: Cible de la cible de la focalisation
-Cadres standard > Unit Frames > Surbrillance: cut: Surbrillance perso: Désactivé
-Chat > Messages du jeu: cut: Artisanat des autres joueurs
-Chat > Messages du jeu: cut: Progression de compétences
-Chat > Messages du jeu: cut: Tous les autres messages système
-CineMode > Options > CineMode: box: Quitter le Minuteur de calme en pleine s (+50 right: 6 s après être en pleine santé)
-CineMode > Options > Profils: cut: Cinema, avec la caméra par-dessus votre
-CineMode > Options > Profils: cut: D'après vos réglages actuels
-CineMode > Options > Profils: cut: Entre les combats, et les combats en ram
-CineMode > Options > Profils: cut: Fondu auto de l'interface
-CineMode > Options > Profils: cut: Seulement masquer votre interface. Aucun
-CineMode > Options > Profils: cut: Tout désactivé. N'activez que les part
-CineMode > Options > Profils: cut: UI mini, caméras + effets
-CineMode > Options > Profils: cut: Une touche légère. Votre interface ne 
-CineMode > Options > Profils: cut: Votre interface reste telle que le jeu l
+Cadres standard > General: cut: Améliorations et affaiblissements
+Cadres standard: cut: Améliorations et affaiblissements
 Déclencheurs: cut: Donneurs de quêtes
 Déclencheurs: cut: You sit by a fire from its card or fire 
-Emote Vision: cut: Au revoir, Saluer de la main, Remercier
-Emote Vision: cut: Bienvenue, Saluer de la main, Bonjour
-Emote Vision: cut: Féliciter, Acclamer, Applaudir
-Emote Vision: cut: Pareil en retour, Saluer de la main, Sou
-Général > Pages: cut: Bouton d'objet de quête
-Général > Pages: cut: Gestionnaire de recharges
-Général > Pages: cut: Ressources personnelles
-Général > Pages: cut: Votre barre d'incantation
+Groupe et raid > All on > Cadres de groupe: cut: Classique  ·  En combat  ·  Instances 
+Groupe et raid > All on > Cadres de raid: cut: Classique  ·  En combat  ·  Instances 
+Groupe et raid > All on > Familiers: cut: Classique  ·  En combat  ·  Instances 
+Groupe et raid > All on > Gestionnaire de raid: cut: Classique  ·  En combat  ·  Instances 
+Groupe et raid > All on > Group changes: cut: Classique  ·  En combat  ·  Instances 
+Groupe et raid > Cadres de groupe: cut: Classique  ·  En combat  ·  Instances 
+Groupe et raid > Cadres de raid: cut: Classique  ·  En combat  ·  Instances 
+Groupe et raid > Familiers: cut: Classique  ·  En combat  ·  Instances 
+Groupe et raid > Gestionnaire de raid: cut: Classique  ·  En combat  ·  Instances 
+Groupe et raid > Group changes: cut: Classique  ·  En combat  ·  Instances 
+Groupe et raid: cut: Classique  ·  En combat  ·  Instances 
 Heure du jour: cut: Cliquez sur la barre pour prévisualiser
-Infobulles: cut: Général (Celui du jeu)
-Infobulles: cut: tipenemy or (tipgather or tipquest or ti
+Heure du jour: cut: Heure du jour  Jour (12:00)
+Heure du jour: cut: Teinte de couleur  Chaude / heure dorée
+Heure du jour: cut: ce que vous voyez
+Infobulles > All on > Infobulles: cut: tipenemy or (tipgather or tipquest or ti
+Infobulles > All on > More: cut: Afficher ou masquer les infobulles
+Infobulles > Infobulles: cut: tipenemy or (tipgather or tipquest or ti
+Infobulles > More: cut: Afficher ou masquer les infobulles
 Intelligent: cut: N'importe quelle unité au-delà de 28 m
 Intelligent: cut: N'importe quelle unité au-delà de 40 m
 Intelligent: cut: N'importe quelle unité à 11 m
@@ -54,28 +37,100 @@ Interrupteurs des barres: cut: Enemy + neutral NPCs
 Interrupteurs des barres: cut: Friendly pets, totems
 Interrupteurs des barres: cut: Open world
 Interrupteurs des barres: cut: Outside CineMode
-Jet: cut: La qualité de l'objet
 Journal des déclencheurs: cut: Rien pour l'instant. Faites quelque chos
 Liens > Links: cut: Affichage ressources perso
 Liens > Links: cut: Améliorations & affaibl.
 Liens > Links: cut: Améliorations suivies
 Liens > Links: cut: Barres de vie et de puissance
 Liens > Links: cut: Gestionnaire de recharges
-Liens > Links: past: Button 28x14 in Gestionnaire de recharges (+72)
-Liens > Links: past: Button 28x14 in Minuteur d'attaque (+191)
-Liens > Links: past: Frame 156x24 in Minuteur d'attaque (+198)
-Liens > Links: past: Frame 156x44 in Frame (+198)
-Liens > Links: past: Frame 192x24 in Gestionnaire de recharges (+79)
-Liens > Links: past: Frame 192x44 in Frame (+79)
-Liens > Links: past: Gestionnaire de recharges (+39)
-Liens > Links: past: Gestionnaire de recharges (+79)
-Liens > Links: past: Minuteur d'attaque (+198)
 Liens: cut: Affichage ressources perso
 Liens: cut: Barres de vie et de puissance
-Liens: past: Gestionnaire de recharges (+79)
-Liens: past: Minuteur d'attaque (+198)
-Nécessite le CineMode ou des barres de nom visibles: cut: Saluer de la main, Bonjour, Câlin
-Paramètres du jeu: cut: 29 more
+Nameplates & Names > All on > Alliés récents: cut: N'importe lequel
+Nameplates & Names > All on > Bestioles et mascottes: cut: N'importe lequel
+Nameplates & Names > All on > Cible: cut: N'importe lequel
+Nameplates & Names > All on > Enemies in: cut: N'importe lequel
+Nameplates & Names > All on > Icônes: cut: N'importe lequel
+Nameplates & Names > All on > Joueurs alliés: cut: N'importe lequel
+Nameplates & Names > All on > Joueurs ennemis: cut: N'importe lequel
+Nameplates & Names > All on > Marqueur de raid: cut: N'importe lequel
+Nameplates & Names > All on > Membres du groupe: cut: N'importe lequel
+Nameplates & Names > All on > Mon nom: cut: N'importe lequel
+Nameplates & Names > All on > More: cut: N'importe lequel
+Nameplates & Names > All on > Noms de guilde: cut: N'importe lequel
+Nameplates & Names > All on > PNJ alliés: cut: N'importe lequel
+Nameplates & Names > All on > PNJ de service: cut: N'importe lequel
+Nameplates & Names > All on > PNJ hostiles: cut: N'importe lequel
+Nameplates & Names > All on > PNJ neutres: cut: N'importe lequel
+Nameplates & Names > All on > Render distance: cut: N'importe lequel
+Nameplates & Names > All on > Serviteurs: cut: N'importe lequel
+Nameplates & Names > All on > Survol: cut: N'importe lequel
+Nameplates & Names > All on > Tous les noms: cut: N'importe lequel
+Nameplates & Names > All on > Votre familier: cut: N'importe lequel
+Nameplates & Names > All on > Éléments: cut: N'importe lequel
+Nameplates & Names > Alliés récents: cut: N'importe lequel
+Nameplates & Names > Answer Alliés récents, names: cut: N'importe lequel
+Nameplates & Names > Answer Alliés récents, plates: cut: N'importe lequel
+Nameplates & Names > Answer Bestioles et mascottes, names: cut: N'importe lequel
+Nameplates & Names > Answer Cible, names: cut: N'importe lequel
+Nameplates & Names > Answer Cible, plates: cut: N'importe lequel
+Nameplates & Names > Answer Enemies in, plates: cut: N'importe lequel
+Nameplates & Names > Answer Joueurs alliés, names: cut: N'importe lequel
+Nameplates & Names > Answer Joueurs alliés, plates: cut: N'importe lequel
+Nameplates & Names > Answer Joueurs ennemis, names: cut: N'importe lequel
+Nameplates & Names > Answer Joueurs ennemis, plates: cut: N'importe lequel
+Nameplates & Names > Answer Membres du groupe, names: cut: N'importe lequel
+Nameplates & Names > Answer Membres du groupe, plates: cut: N'importe lequel
+Nameplates & Names > Answer Mineurs, plates: cut: N'importe lequel
+Nameplates & Names > Answer Mon nom, names: cut: N'importe lequel
+Nameplates & Names > Answer PNJ alliés, names: cut: N'importe lequel
+Nameplates & Names > Answer PNJ alliés, plates: cut: N'importe lequel
+Nameplates & Names > Answer PNJ de service, names: cut: N'importe lequel
+Nameplates & Names > Answer PNJ de service, plates: cut: N'importe lequel
+Nameplates & Names > Answer PNJ hostiles, names: cut: N'importe lequel
+Nameplates & Names > Answer PNJ hostiles, plates: cut: N'importe lequel
+Nameplates & Names > Answer PNJ neutres, names: cut: N'importe lequel
+Nameplates & Names > Answer PNJ neutres, plates: cut: N'importe lequel
+Nameplates & Names > Answer Serviteurs, names: cut: N'importe lequel
+Nameplates & Names > Answer Serviteurs, plates: cut: N'importe lequel
+Nameplates & Names > Answer Survol, names: cut: N'importe lequel
+Nameplates & Names > Answer Survol, plates: cut: N'importe lequel
+Nameplates & Names > Answer Votre familier, plates: cut: N'importe lequel
+Nameplates & Names > Bestioles et mascottes: cut: N'importe lequel
+Nameplates & Names > Cible: cut: N'importe lequel
+Nameplates & Names > Enemies in: cut: N'importe lequel
+Nameplates & Names > Game options Enemy, names: cut: N'importe lequel
+Nameplates & Names > Game options Enemy, names: cut: Vos options de jeu: Activé
+Nameplates & Names > Game options Enemy, plates: cut: N'importe lequel
+Nameplates & Names > Game options Enemy, plates: cut: Vos options de jeu: Activé
+Nameplates & Names > Game options Friendly, names: cut: N'importe lequel
+Nameplates & Names > Game options Friendly, names: cut: Vos options de jeu: Activé
+Nameplates & Names > Game options Friendly, plates: cut: N'importe lequel
+Nameplates & Names > Game options Friendly, plates: cut: Vos options de jeu: Activé
+Nameplates & Names > Game options NPCs, names: cut: N'importe lequel
+Nameplates & Names > Game options NPCs, names: cut: Vos options de jeu: Activé
+Nameplates & Names > Game options NPCs, plates: cut: N'importe lequel
+Nameplates & Names > Game options NPCs, plates: cut: Vos options de jeu: Activé
+Nameplates & Names > Icônes: cut: N'importe lequel
+Nameplates & Names > Joueurs alliés: cut: N'importe lequel
+Nameplates & Names > Joueurs ennemis: cut: N'importe lequel
+Nameplates & Names > Marqueur de raid: cut: N'importe lequel
+Nameplates & Names > Membres du groupe: cut: N'importe lequel
+Nameplates & Names > Mon nom: cut: N'importe lequel
+Nameplates & Names > More: cut: N'importe lequel
+Nameplates & Names > Noms de guilde: cut: N'importe lequel
+Nameplates & Names > PNJ alliés: cut: N'importe lequel
+Nameplates & Names > PNJ de service: cut: N'importe lequel
+Nameplates & Names > PNJ hostiles: cut: N'importe lequel
+Nameplates & Names > PNJ neutres: cut: N'importe lequel
+Nameplates & Names > Render distance: cut: N'importe lequel
+Nameplates & Names > Serviteurs: cut: N'importe lequel
+Nameplates & Names > Survol: cut: N'importe lequel
+Nameplates & Names > Tous les noms: cut: N'importe lequel
+Nameplates & Names > Unfolded: cut: N'importe lequel
+Nameplates & Names > Votre familier: cut: N'importe lequel
+Nameplates & Names > Éléments: cut: N'importe lequel
+Nameplates & Names: cut: N'importe lequel
+Paramètres du jeu: cut: 31 more
 Paramètres du jeu: cut: Afficher les barres hors écran
 Paramètres du jeu: cut: Barres de nom des PNJ alliés
 Paramètres du jeu: cut: Barres de nom des gardiens alliés
@@ -92,7 +147,6 @@ Paramètres du jeu: past: DropdownButton 130x26 in Paramètres du jeu (+59)
 Profiler > Enregistrement: clash: Mode performance / Afficher à l'écran
 Profiler > Mode performance: clash: Button 28x14 in Mode performance / Afficher à l'écran
 Profiler > Par fonction: clash: Mode performance / Afficher à l'écran
-Ressources personnelles: cut: Général (Celui du jeu)
 Réglages des caméras > Caméra AFK: past: Caméra de course auto (+206)
 Réglages des caméras > Caméra AFK: past: Caméra de discussion (+553)
 Réglages des caméras > Caméra AFK: past: Caméra de marche RP (+66)
@@ -178,7 +232,7 @@ Réglages des caméras > Rotation à la souris: past: Frame 159x24 in Rotation �
 Réglages des caméras > Rotation à la souris: past: Frame 159x44 in Frame (+675)
 Réglages des caméras > Rotation à la souris: past: Rotation à la souris (+675)
 Réglages du déclencheur > Fin: cut: Selon le code de sa caméra, pour l'inst
-Réglages du jeu retenus: cut: 263 more
+Réglages du jeu retenus: cut: 338 more
 Réglages du jeu retenus: cut: Floating combat text on
 Réglages du jeu retenus: cut: Game's damage numbers off
 Réglages du jeu retenus: cut: Game's heal numbers off
@@ -193,10 +247,6 @@ Réglages du jeu retenus: cut: floatingCombatTextCombatHealing_v2
 Réglages du jeu retenus: cut: floatingCombatTextPetMeleeDamage
 Scripts > Script: cut: Balancement dans les 45° autour de son 
 Teinte de couleur: cut: Nouvelle teinte
-Texte sur vous > Aspect: past: Dernier combat aucun pour l'instant (+125)
-Texte sur vous > Général: cut: Réinitialiser
-Texte sur vous > Général: past: Dernier combat aucun pour l'instant (+125)
-Texte sur vous > Types: past: Dernier combat aucun pour l'instant (+125)
 Zones: cut: Ambiance intégrée: Pas de teinte
 Éditeur de modules: cut: 23 more
 Éditeur de modules: cut: Bandes et teinte

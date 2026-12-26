@@ -18,7 +18,7 @@ Game Settings: cut: Faded nameplates can't be clicked, CineM
 Game Settings: cut: Faded nameplates can't be clicked, Duel 
 Game Settings: cut: Friendly guardian nameplates
 Game Settings: cut: Friendly minion nameplates
-Held Game Settings: cut: 337 more
+Held Game Settings: cut: 338 more
 Held Game Settings: cut: Game's damage numbers off
 Held Game Settings: cut: Game's heal numbers off
 Held Game Settings: cut: Game's low health flash off

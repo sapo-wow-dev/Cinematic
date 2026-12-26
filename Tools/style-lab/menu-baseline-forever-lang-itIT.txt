@@ -1,40 +1,11 @@
 Attivatori: cut: You sit by a fire from its card or fire 
-Bande nere: cut: Fuori dal combattimento
-Barre dei nomi > Amici: cut: In combattimento PvP
-Barre dei nomi > Nemici: cut: In combattimento PvP
-Barre dei nomi > Parti: cut: Evidenziazione del bersaglio
-Barre dei nomi > Parti: cut: Icone missioni/elementi
-Barre dei nomi: cut: Predefinito
-Chat > Messaggi del gioco: cut: Creazioni degli altri giocatori
-Chat > Messaggi del gioco: cut: Tutti gli altri messaggi di sistema
-CineMode > Impostazioni > CineMode: box: Timer di calma (+15 right: 60 s dopo un combattimento)
-CineMode > Impostazioni > Profili: cut: Cinema, con la telecamera sopra la tua s
-CineMode > Impostazioni > Profili: cut: Dalle tue impostazioni attuali
-CineMode > Impostazioni > Profili: cut: Dissolvenza auto. interfaccia
-CineMode > Impostazioni > Profili: cut: Gruppi al passaggio del mouse
-CineMode > Impostazioni > Profili: cut: L'interfaccia resta com'è nel gioco, a 
-CineMode > Impostazioni > Profili: cut: L'interfaccia si dissolve, e torna quand
-CineMode > Impostazioni > Profili: cut: Lieve: l'UI sfuma in viaggio
-CineMode > Impostazioni > Profili: cut: Meno interfaccia possibile, con ogni tel
-CineMode > Impostazioni > Profili: cut: Solo l'interfaccia che si nasconde. Nien
-CineMode > Impostazioni > Profili: cut: Tra i combattimenti, e i combattimenti r
-CineMode > Impostazioni > Profili: cut: Tutto disattivato. Attiva solo le parti 
+Bande nere > All on > More: cut: Fuori dal combattimento
+Bande nere > More: cut: Fuori dal combattimento
 Collegamenti > Links: cut: Barre di salute e potere
 Collegamenti > Links: cut: Effetti benefici e penalizzanti
 Collegamenti > Links: cut: Effetti benefici seguiti
 Collegamenti > Links: cut: Gestore tempi di recupero
-Collegamenti > Links: past: Button 28x14 in Gestore tempi di recupero (+58)
-Collegamenti > Links: past: Button 28x14 in Timer dei colpi (+154)
-Collegamenti > Links: past: Frame 133x24 in Timer dei colpi (+161)
-Collegamenti > Links: past: Frame 133x44 in Frame (+161)
-Collegamenti > Links: past: Frame 192x24 in Gestore tempi di recupero (+65)
-Collegamenti > Links: past: Frame 192x44 in Frame (+65)
-Collegamenti > Links: past: Gestore tempi di recupero (+25)
-Collegamenti > Links: past: Gestore tempi di recupero (+65)
-Collegamenti > Links: past: Timer dei colpi (+161)
 Collegamenti: cut: Barre di salute e potere
-Collegamenti: past: Gestore tempi di recupero (+65)
-Collegamenti: past: Timer dei colpi (+161)
 Editor dei moduli: cut: 21 more
 Editor dei moduli: cut: Anche Generale e Commercio
 Editor dei moduli: cut: Bande nere e tinta
@@ -49,15 +20,19 @@ Editor dei moduli: cut: Niente musica
 Editor dei moduli: cut: Quella di WoW Forever
 Editor dei moduli: cut: Tra i combattimenti
 Editor dei moduli: cut: Voli, teletrasporti e AFK
-Emote Vision: cut: Ciao, Salutare con la mano, Ringraziare
-Emote Vision: cut: Congratularsi, Esultare, Applaudire
-Emote Vision: cut: Dare il benvenuto, Salutare con la mano,
-Emote Vision: cut: Ricambia, Salutare con la mano, Sorrider
-Emote Vision: cut: Salutare con la mano, Fare l'occhiolino,
-Generale > Pages: cut: Gestore tempi di recupero
-Generale > Pages: cut: Testo di combattimento
+Gruppo e incursione > All on > Famigli: cut: Classico  ·  Combattendo  ·  Istanze  
+Gruppo e incursione > All on > Gestore dei riquadri d'incursione: cut: Classico  ·  Combattendo  ·  Istanze  
+Gruppo e incursione > All on > Group changes: cut: Classico  ·  Combattendo  ·  Istanze  
+Gruppo e incursione > All on > Riquadri d'incursione: cut: Classico  ·  Combattendo  ·  Istanze  
+Gruppo e incursione > All on > Riquadri del gruppo: cut: Classico  ·  Combattendo  ·  Istanze  
+Gruppo e incursione > Famigli: cut: Classico  ·  Combattendo  ·  Istanze  
+Gruppo e incursione > Gestore dei riquadri d'incursione: cut: Classico  ·  Combattendo  ·  Istanze  
+Gruppo e incursione > Group changes: cut: Classico  ·  Combattendo  ·  Istanze  
+Gruppo e incursione > Riquadri d'incursione: cut: Classico  ·  Combattendo  ·  Istanze  
+Gruppo e incursione > Riquadri del gruppo: cut: Classico  ·  Combattendo  ·  Istanze  
+Gruppo e incursione: cut: Classico  ·  Combattendo  ·  Istanze  
 Impostazioni attivatore > Finisce: cut: Come dice il codice della sua telecamera
-Impostazioni di gioco trattenute: cut: 263 more
+Impostazioni di gioco trattenute: cut: 338 more
 Impostazioni di gioco trattenute: cut: Floating combat text on
 Impostazioni di gioco trattenute: cut: Game's damage numbers off
 Impostazioni di gioco trattenute: cut: Game's heal numbers off
@@ -70,7 +45,7 @@ Impostazioni di gioco trattenute: cut: floatingCombatTextCombatDamage_v2
 Impostazioni di gioco trattenute: cut: floatingCombatTextCombatHealing
 Impostazioni di gioco trattenute: cut: floatingCombatTextCombatHealing_v2
 Impostazioni di gioco trattenute: cut: floatingCombatTextPetMeleeDamage
-Impostazioni di gioco: cut: 18 more
+Impostazioni di gioco: cut: 20 more
 Impostazioni di gioco: cut: Barre dissolte non cliccabili, CineMode 
 Impostazioni di gioco: cut: Barre dissolte non cliccabili, Duel Visi
 Impostazioni di gioco: cut: CineMode in spedizioni e incursioni, Cin
@@ -179,44 +154,145 @@ Interruttori barre: cut: Enemy + neutral NPCs
 Interruttori barre: cut: Friendly pets, totems
 Interruttori barre: cut: Open world
 Interruttori barre: cut: Outside CineMode
+Nameplates & Names > All on > Alleati recenti: cut: In combattimento PvP +1
+Nameplates & Names > All on > Animaletti e compagni: cut: In combattimento PvP +1
+Nameplates & Names > All on > Bersaglio: cut: In combattimento PvP +1
+Nameplates & Names > All on > Enemies in: cut: In combattimento PvP +1
+Nameplates & Names > All on > Giocatori amici: cut: In combattimento PvP +1
+Nameplates & Names > All on > Giocatori nemici: cut: In combattimento PvP +1
+Nameplates & Names > All on > Icone: cut: In combattimento PvP +1
+Nameplates & Names > All on > Il mio nome: cut: In combattimento PvP +1
+Nameplates & Names > All on > Il tuo famiglio: cut: In combattimento PvP +1
+Nameplates & Names > All on > Membri del gruppo: cut: In combattimento PvP +1
+Nameplates & Names > All on > More: cut: In combattimento PvP +1
+Nameplates & Names > All on > Nomi delle gilde: cut: In combattimento PvP +1
+Nameplates & Names > All on > PNG amici: cut: In combattimento PvP +1
+Nameplates & Names > All on > PNG di servizio: cut: In combattimento PvP +1
+Nameplates & Names > All on > PNG neutrali: cut: In combattimento PvP +1
+Nameplates & Names > All on > PNG ostili: cut: In combattimento PvP +1
+Nameplates & Names > All on > Parti: cut: In combattimento PvP +1
+Nameplates & Names > All on > Passaggio del mouse: cut: In combattimento PvP +1
+Nameplates & Names > All on > Render distance: cut: In combattimento PvP +1
+Nameplates & Names > All on > Servitori: cut: In combattimento PvP +1
+Nameplates & Names > All on > Simbolo d'incursione: cut: In combattimento PvP +1
+Nameplates & Names > All on > Tutti i nomi: cut: In combattimento PvP +1
+Nameplates & Names > Alleati recenti: cut: In combattimento PvP +1
+Nameplates & Names > Animaletti e compagni: cut: In combattimento PvP +1
+Nameplates & Names > Answer Alleati recenti, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer Alleati recenti, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer Animaletti e compagni, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer Bersaglio, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer Bersaglio, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer Enemies in, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer Giocatori amici, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer Giocatori amici, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer Giocatori nemici, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer Giocatori nemici, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer Il mio nome, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer Il tuo famiglio, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer Membri del gruppo, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer Membri del gruppo, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer Minori, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer PNG amici, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer PNG amici, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer PNG di servizio, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer PNG di servizio, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer PNG neutrali, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer PNG neutrali, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer PNG ostili, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer PNG ostili, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer Passaggio del mouse, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer Passaggio del mouse, plates: cut: In combattimento PvP +1
+Nameplates & Names > Answer Servitori, names: cut: In combattimento PvP +1
+Nameplates & Names > Answer Servitori, plates: cut: In combattimento PvP +1
+Nameplates & Names > Bersaglio: cut: In combattimento PvP +1
+Nameplates & Names > Enemies in: cut: In combattimento PvP +1
+Nameplates & Names > Game options Enemy, names: cut: In combattimento PvP +1
+Nameplates & Names > Game options Enemy, names: cut: Le opzioni del tuo gioco: Attivato
+Nameplates & Names > Game options Enemy, plates: cut: In combattimento PvP +1
+Nameplates & Names > Game options Enemy, plates: cut: Le opzioni del tuo gioco: Attivato
+Nameplates & Names > Game options Friendly, names: cut: In combattimento PvP +1
+Nameplates & Names > Game options Friendly, names: cut: Le opzioni del tuo gioco: Attivato
+Nameplates & Names > Game options Friendly, plates: cut: In combattimento PvP +1
+Nameplates & Names > Game options Friendly, plates: cut: Le opzioni del tuo gioco: Attivato
+Nameplates & Names > Game options NPCs, names: cut: In combattimento PvP +1
+Nameplates & Names > Game options NPCs, names: cut: Le opzioni del tuo gioco: Attivato
+Nameplates & Names > Game options NPCs, plates: cut: In combattimento PvP +1
+Nameplates & Names > Game options NPCs, plates: cut: Le opzioni del tuo gioco: Attivato
+Nameplates & Names > Giocatori amici: cut: In combattimento PvP +1
+Nameplates & Names > Giocatori nemici: cut: In combattimento PvP +1
+Nameplates & Names > Icone: cut: In combattimento PvP +1
+Nameplates & Names > Il mio nome: cut: In combattimento PvP +1
+Nameplates & Names > Il tuo famiglio: cut: In combattimento PvP +1
+Nameplates & Names > Membri del gruppo: cut: In combattimento PvP +1
+Nameplates & Names > More: cut: In combattimento PvP +1
+Nameplates & Names > Nomi delle gilde: cut: In combattimento PvP +1
+Nameplates & Names > PNG amici: cut: In combattimento PvP +1
+Nameplates & Names > PNG di servizio: cut: In combattimento PvP +1
+Nameplates & Names > PNG neutrali: cut: In combattimento PvP +1
+Nameplates & Names > PNG ostili: cut: In combattimento PvP +1
+Nameplates & Names > Parti: cut: In combattimento PvP +1
+Nameplates & Names > Passaggio del mouse: cut: In combattimento PvP +1
+Nameplates & Names > Render distance: cut: In combattimento PvP +1
+Nameplates & Names > Servitori: cut: In combattimento PvP +1
+Nameplates & Names > Simbolo d'incursione: cut: In combattimento PvP +1
+Nameplates & Names > Tutti i nomi: cut: In combattimento PvP +1
+Nameplates & Names > Unfolded: cut: In combattimento PvP +1
+Nomi: cut: Una sola dimensione
 Ora del giorno: cut: Clicca la barra per vedere l'anteprima d
+Ora del giorno: cut: Ora del giorno  Giorno (12:00)
+Ora del giorno: cut: Tinta colorata  Calda / ora dorata
+Ora del giorno: cut: quello che vedi
+Passaggio del mouse > A new group: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Barre azioni del controller: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Barre della risorsa personale: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Barre delle azioni 6-8: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Barre delle azioni: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Barre laterali: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Bersaglio e focus: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Chat: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Effetti benefici: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Gestore dei riquadri d'incursione: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Giocatore: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > In no group: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Minimappa: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > More: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > More: cut: Resta dopo il passaggio del mouse
+Passaggio del mouse > All on > Objective tracker: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Riquadri d'incursione: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Riquadri del gruppo: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > All on > Tempi di recupero: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Barre azioni del controller: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Barre della risorsa personale: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Barre delle azioni 6-8: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Barre delle azioni: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Barre laterali: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Bersaglio e focus: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Chat: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Effetti benefici: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Gestore dei riquadri d'incursione: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Giocatore: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > In no group: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Minimappa: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > More: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > More: cut: Resta dopo il passaggio del mouse
+Passaggio del mouse > Objective tracker: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Off, open: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Player, adding: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Player, its parts: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Player, nothing found: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Pointing at the player: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Riquadri d'incursione: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Riquadri del gruppo: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse > Tempi di recupero: cut: Gestore dei riquadri d'incursione  ·  n
+Passaggio del mouse: cut: Gestore dei riquadri d'incursione  ·  n
 Perché è visibile?: cut: Quindi Cinematic non sta nascondendo nul
-Potenziamento grafico > Cielo e acqua: box: Dettaglio del cielo (skyCloudLod) (+26 right: 0  (del gioco))
-Potenziamento grafico > Cielo e acqua: box: Increspature dell'acqua (rippleDetail) (+26 right: 0  (del gioco))
-Potenziamento grafico > Cielo e acqua: box: Nebbia volumetrica (volumeFog) (+89 right: Disattivato  (del gioco))
-Potenziamento grafico > Cielo e acqua: box: Riflessi dell'acqua (reflectionMode) (+26 right: 0  (del gioco))
-Potenziamento grafico > Effetti: box: Aumenta sempre la nitidezza (ResampleAlw (+89 right: Disattivato  (del gioco))
-Potenziamento grafico > Effetti: box: Bagliore a schermo intero (ffxGlow) (+89 right: Disattivato  (del gioco))
-Potenziamento grafico > Effetti: box: Densità delle particelle (particleMTDen (+26 right: 0  (del gioco))
-Potenziamento grafico > Effetti: box: Sangue (violenceLevel) (+26 right: 0  (del gioco))
-Potenziamento grafico > Effetti: box: Schermo grigio alla morte (ffxDeath) (+89 right: Disattivato  (del gioco))
-Potenziamento grafico > HDR: box: Intensità HDR (HDRFactor) (+37 right: 0.0  (del gioco))
-Potenziamento grafico > HDR: box: Luminosità di picco (HDRPeakBrightness) (+26 right: 0  (del gioco))
-Potenziamento grafico > HDR: box: Luminosità di riferimento (HDRBrightnes (+26 right: 0  (del gioco))
-Potenziamento grafico > HDR: box: Usa la luminosità di picco (useHDRPeakB (+89 right: Disattivato  (del gioco))
-Potenziamento grafico > HDR: box: Usa la luminosità di riferimento (useHD (+89 right: Disattivato  (del gioco))
-Potenziamento grafico > HDR: box: Uscita HDR (HDROutput) (+89 right: Disattivato  (del gioco))
-Potenziamento grafico > Mondo: box: Densità dei dettagli del terreno (groun (+26 right: 0  (del gioco))
-Potenziamento grafico > Mondo: box: Dissolvenza dei dettagli del terreno (gr (+26 right: 0  (del gioco))
-Potenziamento grafico > Mondo: box: Distanza dei dettagli degli edifici (wmo (+26 right: 0  (del gioco))
-Potenziamento grafico > Mondo: box: Distanza dei dettagli degli oggetti (doo (+26 right: 0  (del gioco))
-Potenziamento grafico > Mondo: box: Distanza dei dettagli del terreno (groun (+26 right: 0  (del gioco))
-Potenziamento grafico > Mondo: box: Distanza dei dettagli del terreno (terra (+26 right: 0  (del gioco))
-Potenziamento grafico > Mondo: box: Distanza dei dettagli delle creature (en (+26 right: 0  (del gioco))
-Potenziamento grafico > Mondo: box: Distanza dell'orizzonte (horizonfarclip) (+26 right: 0  (del gioco))
-Potenziamento grafico > Mondo: box: Distanza di dissolvenza degli oggetti (l (+26 right: 0  (del gioco))
-Potenziamento grafico > Mondo: box: Distanza visiva (horizonStart, farclip) (+26 right: 0  (del gioco))
-Potenziamento grafico > Mondo: box: Nitidezza dell'ombra (shadowTextureSize) (+40 right: 512  (del gioco))
-Potenziamento grafico > Telecamera: box: Distanza delle barre dei nomi (nameplate (+26 right: 0  (del gioco))
-Potenziamento grafico > Telecamera: box: Distanza massima dello zoom (cameraDista (+37 right: 0.0  (del gioco))
 Profiler > Modalità prestazioni: clash: Button 28x14 in Modalità prestazioni / Mostra sullo schermo
 Profiler > Per funzione: clash: Modalità prestazioni / Mostra sullo schermo
 Profiler > Registrazione: clash: Modalità prestazioni / Mostra sullo schermo
+Range Vision > Home, More: cut: Evidenziazione di te stesso
+Range Vision: cut: Evidenziazione di te stesso
 Registro attivatori: cut: Ancora nulla. Fai qualcosa che uno dei t
-Richiede CineMode o barre dei nomi visibili: cut: Congratularsi, Esultare, Applaudire
-Richiede CineMode o barre dei nomi visibili: cut: Ringraziare, Inchinarsi, Salutare
-Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Abbracciare
-Richiede CineMode o barre dei nomi visibili: cut: Salutare con la mano, Salve, Salutare
 Riquadri avanzati > Not running: cut: 206 more
 Riquadri avanzati > Not running: cut: Controller Forever missing buffs
 Riquadri avanzati > Not running: cut: I suoi avvisi dei proc attorno al centro
@@ -224,30 +300,6 @@ Riquadri avanzati > Not running: cut: La sua barra di avanzamento del volo (Sh
 Riquadri avanzati > Not running: cut: La sua indicazione del pulsante su ciò 
 Riquadri avanzati > Not running: cut: Nemico mirato
 Riquadri avanzati > Not running: cut: On the personal resource display
-Riquadri del controller > Mostra: cut: Richiesta di bersaglio di gruppo (LB)
-Riquadri delle unità > Personal Resources: past: 95% (+13)
-Riquadri delle unità: past: 95% (+13)
-Riquadri standard > Action Bars: cut: Barra delle azioni 2 (in basso a sx)
-Riquadri standard > Action Bars: cut: Barra delle azioni 3 (in basso a dx)
-Riquadri standard > Action Bars: cut: Barra delle azioni 5 (destra 2)
-Riquadri standard > Buffs & Debuffs: cut: Effetti benefici e penalizzanti
-Riquadri standard > Chat: cut: Pulsante disattiva audio vocale
-Riquadri standard > Menus & Info: cut: Indicatore equip. danneggiato
-Riquadri standard > Menus & Info: cut: Riquadri degli eventi (in cima allo sche
-Riquadri standard > Minimap: cut: Intestazione della minimappa
-Riquadri standard > Minimap: cut: Riquadri degli obiettivi (sotto la minim
-Riquadri standard > Party & Raid: cut: Gestore dei riquadri d'incursione
-Riquadri standard > Timers: cut: Misuratore di danni (quello del gioco)
-Riquadri standard > Unit Frames > Evidenziazione: cut: Cerchio del bersaglio: Disattivato
-Riquadri standard > Unit Frames > Evidenziazione: cut: Evidenziazione di te stesso: Disattivato
-Riquadri standard > Unit Frames > Riquadri delle unità: cut: Bersaglio del bersaglio del focus
-Risorse personali: cut: Generale (Del gioco)
-Testo su di te > Aspetto: past: Ultimo combattimento ancora nessuno (+130)
-Testo su di te > Generale: cut: Ripristina
-Testo su di te > Generale: past: Ultimo combattimento ancora nessuno (+130)
-Testo su di te > Tipi: past: Ultimo combattimento ancora nessuno (+130)
-Tiro: cut: La cornice del gioco
-Tiro: cut: La qualità dell'oggetto
-Tooltip: cut: Generale (Del gioco)
-Tooltip: cut: tipenemy or (tipgather or tipquest or ti
+Tooltip > All on > Tooltip: cut: tipenemy or (tipgather or tipquest or ti
+Tooltip > Tooltip: cut: tipenemy or (tipgather or tipquest or ti
 Zone: cut: Atmosfera integrata: Nessuna tinta

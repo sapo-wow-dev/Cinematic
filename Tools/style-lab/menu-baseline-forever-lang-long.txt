@@ -1,3 +1,30 @@
+ActionAct BarsBa > ActionActActi barbaba artarar: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > ActionActActiAction barbababar 1: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > ActionActActiAction barbababar 2 (bottombotbottbottom leftlelefleft): cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > ActionActActiAction barbababar 3 (bottombotbottbottom rightririgrigh): cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > ActionActActiAction barbababar 4 (rightririgrigh): cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > ActionActActiAction barbababar 5 (rightririgrigh 2): cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > ActionActActiAction barbababar 6: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > ActionActActiAction barbababar 7: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > ActionActActiAction barbababar 8: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > ActionActActi barbaba artarar: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > ActionActActiAction barbababar 1: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > ActionActActiAction barbababar 2 (bottombotbottbottom leftlelefleft): cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > ActionActActiAction barbababar 3 (bottombotbottbottom rightririgrigh): cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > ActionActActiAction barbababar 4 (rightririgrigh): cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > ActionActActiAction barbababar 5 (rightririgrigh 2): cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > ActionActActiAction barbababar 6: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > ActionActActiAction barbababar 7: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > ActionActActiAction barbababar 8: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > More: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > PetPePePet barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > StanceStaStanStance barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > All on > TotemToTotTote barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > More: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > PetPePePet barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > StanceStaStanStance barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa > TotemToTotTote barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+ActionAct BarsBa: cut: In combatcom  ·  EnemyEnEne targetedtar
 AdvancedAdvaAdvan FramesFraFram > Loaded: cut: AlwaysAlw
 AdvancedAdvaAdvan FramesFraFram > Loaded: over: AlwaysAlw / CombatCom
 AdvancedAdvaAdvan FramesFraFram > Not running: cut: 422 more
@@ -15,6 +42,13 @@ AudioAu > All on > More: cut: AlwaysAlw
 AudioAu > All on > More: over: AlwaysAlw / CombatCom
 AudioAu > More: cut: AlwaysAlw
 AudioAu > More: over: AlwaysAlw / CombatCom
+BuffsBu & DebuffsDeb > All on > BuffsBuBufBuff andananand debuffsdebdebudebuff: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > All on > NewNe buffbu: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > All on > NewNe debuffdeb: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > BuffsBuBufBuff andananand debuffsdebdebudebuff: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > NewNe buffbu: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > NewNe debuffdeb: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb: cut: In combatcom  ·  EnemyEnEne targetedtar
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: ChatCh CamCa (+730)
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: DeathDe CamCa (+522)
@@ -116,104 +150,35 @@ CameraCam SettingsSett > VistaViVis CamCaCa: past: FishFiFis CamCaCa (+80)
 CameraCam SettingsSett > VistaViVis CamCaCa: past: MouseMo TurnTu (+843)
 CameraCam SettingsSett > VistaViVis CamCaCa: past: QuestQu CamCa (+629)
 CameraCam SettingsSett > VistaViVis CamCaCa: past: RP WalkWaWal CamCaCa (+238)
-CardCa VisionVis: cut: AchievementAchie stepst
-CardCa VisionVis: cut: BoatBo departuredepa
-CardCa VisionVis: cut: BossBo defeateddefe
-CardCa VisionVis: cut: DungeonDun clearedcle
-CardCa VisionVis: cut: EnteringEnte a PvPPv fightfi
-CardCa VisionVis: cut: EnteringEnte combatcom
-CardCa VisionVis: cut: ErrorEr messagesmess
-CardCa VisionVis: cut: ExploreExp progressprog
-CardCa VisionVis: cut: FlightFli departuredepa
-CardCa VisionVis: cut: LeavingLea combatcom
-CardCa VisionVis: cut: NewNe mountmo or petpe
-CardCa VisionVis: cut: ProfessionProf rankra
-CardCa VisionVis: cut: QuestQu progressprog
-CardCa VisionVis: cut: SleepingSlee bagba
-ChatCh > ConversationsConver: cut: AlwaysAlw
-ChatCh > ConversationsConver: cut: BossBoBos emotesemoemot
-ChatCh > ConversationsConver: cut: NPCNPNP speechspespee
-ChatCh > ConversationsConver: cut: RaidRaRai warningswarnwarni
-ChatCh > ConversationsConver: cut: YourYoYou questsqueques
-ChatCh > ConversationsConver: over: AlwaysAlw / CombatCom
-ChatCh > GameGa MessagesMess: cut: /whowhwh resultsresresu
-ChatCh > GameGa MessagesMess: cut: AchievementsAchieAchieve
-ChatCh > GameGa MessagesMess: cut: AllAlAl otherototh systemsyssyst message
-ChatCh > GameGa MessagesMess: cut: AlwaysAlw
-ChatCh > GameGa MessagesMess: cut: BG objectivesobjeobject
-ChatCh > GameGa MessagesMess: cut: GroupGrGro membersmemmemb
-ChatCh > GameGa MessagesMess: cut: GuildGuGui membersmemmemb
-ChatCh > GameGa MessagesMess: cut: OtherOtOth playersplaplay' craftingcrafc
-ChatCh > GameGa MessagesMess: cut: ServerSerServ messagesmessmessa
-ChatCh > GameGa MessagesMess: over: AlwaysAlw / CombatCom
-ChatCh BubblesBub > BubblesBub: cut: NothingNot changedcha herehe: allal inhe
-ChatCh BubblesBub: cut: AlwaysAlw
-ChatCh BubblesBub: over: AlwaysAlw / CombatCom
-CineModeCine > SettingsSett > CineModeCine: box: CalmCa TimerTi (+13 right: 60 secse afteraf a fightfi)
-CineModeCine > SettingsSett > CineModeCine: box: ExitEx CalmCa TimerTi whenwh healthyhea (+79 right: 6 secse afteraf youyo're healthyhea)
-CineModeCine > SettingsSett > ExitEx CineModeCine: cut: AlwaysAlw
-CineModeCine > SettingsSett > ExitEx CineModeCine: over: AlwaysAlw / CombatCom
-CineModeCine > SettingsSett > KeybindsKeyb > CamerasCamCame: box: GeneralGenGene (+88 right: FramesFraFram)
-CineModeCine > SettingsSett > KeybindsKeyb > CamerasCamCame: past: FramesFraFram (+88)
-CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: box: Frame 139x44 in Frame (+82 right)
-CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: box: GeneralGenGene (+82 right: Frame 139x44 in Frame)
-CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: past: Button 28x14 in FramesFraFram (+81)
-CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: past: Frame 139x24 in FramesFraFram (+88)
-CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: past: Frame 139x44 in Frame (+88)
-CineModeCine > SettingsSett > KeybindsKeyb > FramesFraFram: past: FramesFraFram (+88)
-CineModeCine > SettingsSett > KeybindsKeyb > GeneralGenGene: box: GeneralGenGene (+88 right: FramesFraFram)
-CineModeCine > SettingsSett > KeybindsKeyb > GeneralGenGene: past: FramesFraFram (+88)
-CineModeCine > SettingsSett > KeybindsKeyb > SceneScSce keyskekey: box: GeneralGenGene (+88 right: FramesFraFram)
-CineModeCine > SettingsSett > KeybindsKeyb > SceneScSce keyskekey: past: FramesFraFram (+88)
-CineModeCine > SettingsSett > KeybindsKeyb > VisionsVisVisi: box: GeneralGenGene (+88 right: FramesFraFram)
-CineModeCine > SettingsSett > KeybindsKeyb > VisionsVisVisi: past: FramesFraFram (+88)
-CineModeCine > SettingsSett > KeybindsKeyb > WheelsWheWhee: box: GeneralGenGene (+88 right: FramesFraFram)
-CineModeCine > SettingsSett > KeybindsKeyb > WheelsWheWhee: past: FramesFraFram (+88)
-CineModeCine > SettingsSett > ProfilesProf: cut: A lightli touchto. YourYo UI fadesfa onl
-CineModeCine > SettingsSett > ProfilesProf: cut: As littlelit UI as possibleposs, withwi 
-CineModeCine > SettingsSett > ProfilesProf: cut: BetweenBet fightsfig, andan fightsfig br
-CineModeCine > SettingsSett > ProfilesProf: cut: CinemaCin, withwi theth cameracam overov
-CineModeCine > SettingsSett > ProfilesProf: cut: EverythingEver offof. TurnTu on onlyon t
-CineModeCine > SettingsSett > ProfilesProf: cut: FromFr youryo settingssett nowno
-CineModeCine > SettingsSett > ProfilesProf: cut: JustJu youryo UI hidinghid. No extraex f
-CineModeCine > SettingsSett > ProfilesProf: cut: YourYo UI fadesfa awayaw, andan comesco 
-CineModeCine > SettingsSett > ProfilesProf: cut: YourYo UI staysst as theth gamega hasha 
+CardCa VisionVis > Card departure: cut: OnlyOn at theth startst andan enden
+CastCa BarsBa: cut: TheTh gamega's
+ChatCh BubblesBub: cut: NothingNot changedcha herehe: allal inhe
 ColorCo tintti: cut: DreamyDreDrea
 ColorCo tintti: cut: DuskDuDus gradientgradgradi
 ColorCo tintti: cut: SepiaSeSep-ishisis
-CombatCom TextTe > GeneralGen: box: YourYo petpe's damagedam (+5 right: GameGa's in groupsgro)
-CombatCom TextTe > GeneralGen: clash: NoneNo / GameGa's in groupsgro
-CombatCom TextTe > GeneralGen: cut: GameGa's in groupsgro
+ControlsCont > Action > All on > More: cut: AlwaysAlw
+ControlsCont > Action > FasterFas whenwh youyo scrollscr fastfa: cut: AlwaysAlw
+ControlsCont > Action > More: cut: AlwaysAlw
+ControlsCont > Follow Turns > on: cut: AlwaysAlw
 ControlsCont > FollowFol TurnsTu: cut: AlwaysAlw
 ControlsCont > FollowFol TurnsTu: over: AlwaysAlw / CombatCom
-ControlsCont > TurningTur: cut: AlwaysAlw
-ControlsCont > TurningTur: over: AlwaysAlw / CombatCom
+ControlsCont > Turning > All on > EnemiesEne youyo targettar: cut: AlwaysAlw
+ControlsCont > Turning > All on > NPCsNP youyo talkta to: cut: AlwaysAlw
+ControlsCont > Turning > EnemiesEne youyo targettar: cut: AlwaysAlw
+ControlsCont > Turning > NPCsNP youyo talkta to: cut: AlwaysAlw
 CraftCr VisionVis: cut: CastCaCas barbaba, ProfessionProfProfes 
-CursorCur HideHi: cut: AlwaysAlw
-DamageDam VisionVis: cut: AlwaysAlw
-DamageDam VisionVis: cut: InstancesInstInstanInstance
-DamageDam VisionVis: over: AlwaysAlw / CombatCom
-DamageDam: past: Button 18x18 in TypeTy (+19)
-EmoteEm VisionVis > Add an emote, a card half full: cut: Cinematiccamerawheel  /cinematiccamerawh
-EmoteEm VisionVis > Add an emote, a full card: cut: Cinematiccamerawheel  /cinematiccamerawh
-EmoteEm VisionVis: cut: AlwaysAlw
-EmoteEm VisionVis: cut: ByeBy, WaveWa, ThankTh
-EmoteEm VisionVis: cut: CongratulateCongr, CheerCh, ApplaudApp
-EmoteEm VisionVis: cut: SameSa backba, WaveWa, SmileSm
-EmoteEm VisionVis: cut: ThankTh, KneelKn, CheerCh
-EmoteEm VisionVis: cut: WelcomeWel, WaveWa, HelloHe
-EmoteEm VisionVis: over: AlwaysAlw / CombatCom
-EmoteEm: clash: AchievementAchie scrollscr / LootLo windowwin
-EmoteEm: clash: ParchmentParc letterlet / SpeechSpe bubblebub
-EmoteEm: cut: AchievementAchie scrollscr
-EmoteEm: cut: CosmeticCosm toastto
-EmoteEm: cut: ItemIt receivedrece
-EmoteEm: cut: ParchmentParc letterlet
-EmoteEm: cut: QuestQu windowwin
-EmoteEm: cut: SpeechSpe bubblebub
-EmoteEm: over: AchievementAchie scrollscr / LootLo windowwin
-EmoteEm: over: ParchmentParc letterlet / SpeechSpe bubblebub
-GameGa SettingsSett: cut: 64 more
+DamageDam VisionVis > All on > WhenWh: cut: AlwaysAlw
+DamageDam VisionVis > All on > WhenWh: cut: InstancesInstInstanInstance
+DamageDam VisionVis > WhenWh: cut: AlwaysAlw
+DamageDam VisionVis > WhenWh: cut: InstancesInstInstanInstance
+EmoteEm VisionVis > All on > More: cut: GamepadGam answerans buttonbut
+EmoteEm VisionVis > Moment Buff: cut: YouYo're welcomewel
+EmoteEm VisionVis > Moment Campfire: cut: YouYo're welcomewel
+EmoteEm VisionVis > Moment Emote, full: cut: YouYo're welcomewel
+EmoteEm VisionVis > Moment Res: cut: YouYo're welcomewel
+EmoteEm VisionVis > Moment Trade, off: cut: YouYo're welcomewel
+EmoteEm VisionVis > More: cut: GamepadGam answerans buttonbut
+GameGa SettingsSett: cut: 66 more
 GameGa SettingsSett: cut: AlwaysAlw showsh nameplatesname
 GameGa SettingsSett: cut: AlwaysAlw showsh namesna on nameplatesna
 GameGa SettingsSett: cut: CineModeCine fadesfa nameplatesname
@@ -230,36 +195,41 @@ GameGa SettingsSett: cut: FriendlyFrie totemto namesna
 GameGa SettingsSett: cut: InteractiveInter NPCNP namesna
 GameGa SettingsSett: cut: SpecialSpe NPCNP namesna
 GameGa SettingsSett: past: DropdownButton 130x26 in GameGa SettingsSett (+31)
-GamepadGam FramesFra > ShowSh: cut: AlwaysAlw
-GamepadGam FramesFra > ShowSh: cut: ButtonButButtButton hintshihinhint (topt
-GamepadGam FramesFra > ShowSh: cut: EnemyEn targetedtarg
-GamepadGam FramesFra > ShowSh: cut: ExperienceExpeExperi barbaba
-GamepadGam FramesFra > ShowSh: cut: GamepadGamGameGamepa actionactactiaction
-GamepadGam FramesFra > ShowSh: cut: GroupGrGro targetingtargtarget promptpro
-GamepadGam FramesFra > ShowSh: cut: ReputationRepuReputa barbaba
-GamepadGam FramesFra > ShowSh: cut: ReticleRetRetiReticl (centercencentcente
-GamepadGam FramesFra > ShowSh: over: AlwaysAlw / CombatCom
-GeneralGen > Pages: cut: CooldownCool ManagerMan
-GeneralGen > Pages: cut: PersonalPers ResourcesReso
-GeneralGen > Pages: cut: QuestQu ItemIt ButtonBut
-GeneralGen > Pages: cut: UnitUn FrameFr CastCa BarsBa
-GeneralGen > Pages: cut: YourYo CastCa BarBa
-HealHe VisionVis > NameplatesName: cut: AlwaysAlw
-HealHe VisionVis > NameplatesName: cut: GroupGr takesta a hithi
-HealHe VisionVis > NameplatesName: over: AlwaysAlw / CombatCom
-HealHe VisionVis > UnitUn FramesFra > DamageDam: cut: AlwaysAlw
-HealHe VisionVis > UnitUn FramesFra > DamageDam: cut: GroupGr takesta a hithi
-HealHe VisionVis > UnitUn FramesFra > DamageDam: over: AlwaysAlw / CombatCom
-HealHe VisionVis > UnitUn FramesFra > DefaultDef: cut: AlwaysAlw
-HealHe VisionVis > UnitUn FramesFra > DefaultDef: cut: GroupGr takesta a hithi
-HealHe VisionVis > UnitUn FramesFra > DefaultDef: over: AlwaysAlw / CombatCom
-HealHe VisionVis > UnitUn FramesFra > HealerHea: cut: AlwaysAlw
-HealHe VisionVis > UnitUn FramesFra > HealerHea: cut: GroupGr takesta a hithi
-HealHe VisionVis > UnitUn FramesFra > HealerHea: over: AlwaysAlw / CombatCom
-HealHe VisionVis > UnitUn FramesFra > TankTa: cut: AlwaysAlw
-HealHe VisionVis > UnitUn FramesFra > TankTa: cut: GroupGr takesta a hithi
-HealHe VisionVis > UnitUn FramesFra > TankTa: over: AlwaysAlw / CombatCom
-HeldHe GameGa SettingsSett: cut: 263 more
+GamepadGam FramesFra > All on > ButtonBut pressespre: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > All on > ButtonBut pressespre: cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > All on > ButtonButButtButton hintshihinhint (toptototop leftlelefleft): cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > All on > ButtonButButtButton hintshihinhint (toptototop leftlelefleft): cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > All on > ExperienceExpeExperi barbaba: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > All on > ExperienceExpeExperi barbaba: cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > All on > GamepadGamGameGamepa actionactactiaction barsbabarbars: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > All on > GamepadGamGameGamepa actionactactiaction barsbabarbars: cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > All on > GroupGrGro targetingtargtarget promptproprom (LB): cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > All on > GroupGrGro targetingtargtarget promptproprom (LB): cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > All on > More: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > All on > More: cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > All on > ReputationRepuReputa barbaba: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > All on > ReputationRepuReputa barbaba: cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > All on > ReticleRetRetiReticl (centercencentcenter dotdododot): cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > All on > ReticleRetRetiReticl (centercencentcenter dotdododot): cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > ButtonBut pressespre: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > ButtonBut pressespre: cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > ButtonButButtButton hintshihinhint (toptototop leftlelefleft): cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > ButtonButButtButton hintshihinhint (toptototop leftlelefleft): cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > ExperienceExpeExperi barbaba: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > ExperienceExpeExperi barbaba: cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > GamepadGamGameGamepa actionactactiaction barsbabarbars: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > GamepadGamGameGamepa actionactactiaction barsbabarbars: cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > GroupGrGro targetingtargtarget promptproprom (LB): cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > GroupGrGro targetingtargtarget promptproprom (LB): cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > More: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > More: cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > ReputationRepuReputa barbaba: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > ReputationRepuReputa barbaba: cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra > ReticleRetRetiReticl (centercencentcenter dotdododot): cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra > ReticleRetRetiReticl (centercencentcenter dotdododot): cut: SameSa as RaidRaRaiRaid framesfraframfra
+GamepadGam FramesFra: cut: In combatcom  ·  EnemyEnEne targetedtar
+GamepadGam FramesFra: cut: SameSa as RaidRaRaiRaid framesfraframfra
+HeldHe GameGa SettingsSett: cut: 338 more
 HeldHe GameGa SettingsSett: cut: Floating combat text on
 HeldHe GameGa SettingsSett: cut: Game's damage numbers off
 HeldHe GameGa SettingsSett: cut: Game's heal numbers off
@@ -272,8 +242,6 @@ HeldHe GameGa SettingsSett: cut: floatingCombatTextCombatDamage_v2
 HeldHe GameGa SettingsSett: cut: floatingCombatTextCombatHealing
 HeldHe GameGa SettingsSett: cut: floatingCombatTextCombatHealing_v2
 HeldHe GameGa SettingsSett: cut: floatingCombatTextPetMeleeDamage
-IconsIc: cut: AlwaysAlw
-IconsIc: over: AlwaysAlw / CombatCom
 LetterboxLett > All on > More: cut: AlwaysAlw
 LetterboxLett > All on > More: cut: OutOu of combatcom
 LetterboxLett > All on > More: over: AlwaysAlw / CombatCom
@@ -283,23 +251,122 @@ LetterboxLett > More: over: AlwaysAlw / CombatCom
 LinksLi > Links: cut: BuffsBu andan debuffsdeb
 LinksLi > Links: cut: CooldownCool ManagerMan
 LinksLi > Links: cut: HealthHea andan powerpo barsba
+LinksLi > Links: cut: ObjectiveObje trackertra
 LinksLi > Links: cut: PersonalPers resourcereso displaydis
 LinksLi > Links: cut: TargetTar of targettar
-LinksLi > Links: past: Button 28x14 in CooldownCool ManagerMan (+94)
-LinksLi > Links: past: Button 28x14 in SwingSw TimerTi (+208)
-LinksLi > Links: past: CooldownCool ManagerMan (+101)
-LinksLi > Links: past: CooldownCool ManagerMan (+61)
-LinksLi > Links: past: Frame 151x24 in SwingSw TimerTi (+215)
-LinksLi > Links: past: Frame 151x44 in Frame (+215)
-LinksLi > Links: past: Frame 208x24 in CooldownCool ManagerMan (+101)
-LinksLi > Links: past: Frame 208x44 in Frame (+101)
-LinksLi > Links: past: SwingSw TimerTi (+215)
 LinksLi: cut: HealthHea andan powerpo barsba
 LinksLi: cut: PersonalPers resourcereso displaydis
 LinksLi: cut: TargetTar of targettar
-LinksLi: past: CooldownCool ManagerMan (+101)
-LinksLi: past: SwingSw TimerTi (+215)
-MinimapMin > RevealRev: cut: MinimapMin partspa to revealrev
+MenusMe & InfoIn > All on > BagsBaBagBags: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > BagsBaBagBags: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > BagsBaBagBags: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > BagsBaBagBags: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > All on > DamagedDamDamaDamage geargegeagear figurefigfigufigure: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > DamagedDamDamaDamage geargegeagear figurefigfigufigure: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > DamagedDamDamaDamage geargegeagear figurefigfigufigure: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > DamagedDamDamaDamage geargegeagear figurefigfigufigure: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > All on > ErrorErErr messagesmessmessa: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > ErrorErErr messagesmessmessa: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > ErrorErErr messagesmessmessa: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > ErrorErErr messagesmessmessa: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > All on > EventEvEveEven boxesboboxboxe (toptototop of thethththe screenscrscrescreen): cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > EventEvEveEven boxesboboxboxe (toptototop of thethththe screenscrscrescreen): cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > EventEvEveEven boxesboboxboxe (toptototop of thethththe screenscrscrescreen): cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > EventEvEveEven boxesboboxboxe (toptototop of thethththe screenscrscrescreen): cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > All on > ExperienceExpeExperiExperien barbababar: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > ExperienceExpeExperiExperien barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > ExperienceExpeExperiExperien barbababar: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > ExperienceExpeExperiExperien barbababar: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > All on > FlagFlFlaFlag carrierscarrcarricarrier: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > FlagFlFlaFlag carrierscarrcarricarrier: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > FlagFlFlaFlag carrierscarrcarricarrier: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > FlagFlFlaFlag carrierscarrcarricarrier: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > All on > MicroMiMicMicr menumemenmenu: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > MicroMiMicMicr menumemenmenu: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > MicroMiMicMicr menumemenmenu: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > MicroMiMicMicr menumemenmenu: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > All on > More: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > More: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > More: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > More: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > All on > RaidRaRai warningswarnwarni: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > RaidRaRai warningswarnwarni: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > RaidRaRai warningswarnwarni: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > RaidRaRai warningswarnwarni: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > All on > ReputationRepuReputaReputati barbababar: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > ReputationRepuReputaReputati barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > ReputationRepuReputaReputati barbababar: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > ReputationRepuReputaReputati barbababar: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > All on > VoiceVoVoiVoic chatchchachat speakersspeaspeakspeaker: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > All on > VoiceVoVoiVoic chatchchachat speakersspeaspeakspeaker: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > All on > VoiceVoVoiVoic chatchchachat speakersspeaspeakspeaker: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > All on > VoiceVoVoiVoic chatchchachat speakersspeaspeakspeaker: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > BagsBaBagBags: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > BagsBaBagBags: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > BagsBaBagBags: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > BagsBaBagBags: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > DamagedDamDamaDamage geargegeagear figurefigfigufigure: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > DamagedDamDamaDamage geargegeagear figurefigfigufigure: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > DamagedDamDamaDamage geargegeagear figurefigfigufigure: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > DamagedDamDamaDamage geargegeagear figurefigfigufigure: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > ErrorErErr messagesmessmessa: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > ErrorErErr messagesmessmessa: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > ErrorErErr messagesmessmessa: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > ErrorErErr messagesmessmessa: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > EventEvEveEven boxesboboxboxe (toptototop of thethththe screenscrscrescreen): cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > EventEvEveEven boxesboboxboxe (toptototop of thethththe screenscrscrescreen): cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > EventEvEveEven boxesboboxboxe (toptototop of thethththe screenscrscrescreen): cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > EventEvEveEven boxesboboxboxe (toptototop of thethththe screenscrscrescreen): cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > ExperienceExpeExperiExperien barbababar: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > ExperienceExpeExperiExperien barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > ExperienceExpeExperiExperien barbababar: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > ExperienceExpeExperiExperien barbababar: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > FlagFlFlaFlag carrierscarrcarricarrier: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > FlagFlFlaFlag carrierscarrcarricarrier: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > FlagFlFlaFlag carrierscarrcarricarrier: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > FlagFlFlaFlag carrierscarrcarricarrier: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > MicroMiMicMicr menumemenmenu: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > MicroMiMicMicr menumemenmenu: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > MicroMiMicMicr menumemenmenu: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > MicroMiMicMicr menumemenmenu: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > More: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > More: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > More: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > More: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > RaidRaRai warningswarnwarni: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > RaidRaRai warningswarnwarni: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > RaidRaRai warningswarnwarni: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > RaidRaRai warningswarnwarni: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > ReputationRepuReputaReputati barbababar: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > ReputationRepuReputaReputati barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > ReputationRepuReputaReputati barbababar: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > ReputationRepuReputaReputati barbababar: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn > VoiceVoVoiVoic chatchchachat speakersspeaspeakspeaker: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn > VoiceVoVoiVoic chatchchachat speakersspeaspeakspeaker: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn > VoiceVoVoiVoic chatchchachat speakersspeaspeakspeaker: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn > VoiceVoVoiVoic chatchchachat speakersspeaspeakspeaker: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MenusMe & InfoIn: cut: EventEvEveEven boxesboboxboxe (toptototo
+MenusMe & InfoIn: cut: In combatcom  ·  EnemyEnEne targetedtar
+MenusMe & InfoIn: cut: SameSa as ExperienceExpeExperiExperien b
+MenusMe & InfoIn: cut: SameSa as ObjectiveObjeObjectObjectiv tr
+MinimapMin > All on > MinimapMinMiniMinima: cut: ObjectiveObjeObjectObjectiv boxesboboxbo
+MinimapMin > All on > MinimapMinMiniMinima: cut: SameSa as MinimapMinMiniMinima
+MinimapMin > All on > More: cut: ObjectiveObjeObjectObjectiv boxesboboxbo
+MinimapMin > All on > More: cut: SameSa as MinimapMinMiniMinima
+MinimapMin > All on > ObjectiveObjeObjectObjectiv boxesboboxboxe (belowbebelbelo thethththe minimapminminiminima): cut: ObjectiveObjeObjectObjectiv boxesboboxbo
+MinimapMin > All on > ObjectiveObjeObjectObjectiv boxesboboxboxe (belowbebelbelo thethththe minimapminminiminima): cut: SameSa as MinimapMinMiniMinima
+MinimapMin > All on > RevealRev: cut: ObjectiveObjeObjectObjectiv boxesboboxbo
+MinimapMin > All on > RevealRev: cut: SameSa as MinimapMinMiniMinima
+MinimapMin > MinimapMinMiniMinima: cut: ObjectiveObjeObjectObjectiv boxesboboxbo
+MinimapMin > MinimapMinMiniMinima: cut: SameSa as MinimapMinMiniMinima
+MinimapMin > More: cut: ObjectiveObjeObjectObjectiv boxesboboxbo
+MinimapMin > More: cut: SameSa as MinimapMinMiniMinima
+MinimapMin > ObjectiveObjeObjectObjectiv boxesboboxboxe (belowbebelbelo thethththe minimapminminiminima): cut: ObjectiveObjeObjectObjectiv boxesboboxbo
+MinimapMin > ObjectiveObjeObjectObjectiv boxesboboxboxe (belowbebelbelo thethththe minimapminminiminima): cut: SameSa as MinimapMinMiniMinima
+MinimapMin > RevealRev: cut: ObjectiveObjeObjectObjectiv boxesboboxbo
+MinimapMin > RevealRev: cut: SameSa as MinimapMinMiniMinima
+MinimapMin: cut: ObjectiveObjeObjectObjectiv boxesboboxbo
+MinimapMin: cut: SameSa as MinimapMinMiniMinima
 ModuleMod EditorEdi: cut: 28 more
 ModuleMod EditorEdi: cut: BetweenBet fightsfig
 ModuleMod EditorEdi: cut: ClassicCla groupgr
@@ -314,62 +381,456 @@ ModuleMod EditorEdi: cut: No musicmu
 ModuleMod EditorEdi: cut: SometimesSome
 ModuleMod EditorEdi: cut: UI AutoAu FadeFa
 ModuleMod EditorEdi: cut: WoWWo ForeverFor's
-MouseoverMous: cut: ActionActActiAction barbababar 4 (rightr
-MouseoverMous: cut: BuffsBuBufBuff andananand debuffsdebdebu
-MouseoverMous: cut: ChatChChaChat windowwinwindwindow
+MouseoverMous > A new group: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > A new group: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > A new group: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > A new group: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > A new group: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > A new group: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > A new group: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > A new group: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > ActionActActi barsbabar 6-8: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > ActionActActi barsbabar 6-8: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > ActionActActi barsbabar 6-8: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > ActionActActi barsbabar 6-8: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > ActionActActi barsbabar 6-8: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > ActionActActi barsbabar 6-8: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > ActionActActi barsbabar 6-8: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > ActionActActi barsbabar 6-8: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > ActionActActi barsbabar: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > ActionActActi barsbabar: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > ActionActActi barsbabar: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > ActionActActi barsbabar: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > ActionActActi barsbabar: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > ActionActActi barsbabar: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > ActionActActi barsbabar: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > ActionActActi barsbabar: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > ActionActActi barsbabar 6-8: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > ActionActActi barsbabar 6-8: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > ActionActActi barsbabar 6-8: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > ActionActActi barsbabar 6-8: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > ActionActActi barsbabar 6-8: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > ActionActActi barsbabar 6-8: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > ActionActActi barsbabar 6-8: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > ActionActActi barsbabar 6-8: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > ActionActActi barsbabar: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > ActionActActi barsbabar: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > ActionActActi barsbabar: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > ActionActActi barsbabar: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > ActionActActi barsbabar: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > ActionActActi barsbabar: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > ActionActActi barsbabar: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > ActionActActi barsbabar: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > BuffsBuBuf: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > BuffsBuBuf: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > BuffsBuBuf: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > BuffsBuBuf: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > BuffsBuBuf: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > BuffsBuBuf: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > BuffsBuBuf: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > BuffsBuBuf: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > ChatChCha: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > ChatChCha: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > ChatChCha: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > ChatChCha: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > ChatChCha: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > ChatChCha: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > ChatChCha: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > ChatChCha: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > CooldownsCoolCooldo: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > CooldownsCoolCooldo: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > CooldownsCoolCooldo: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > CooldownsCoolCooldo: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > CooldownsCoolCooldo: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > CooldownsCoolCooldo: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > CooldownsCoolCooldo: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > CooldownsCoolCooldo: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > GamepadGamGame actionactacti barsbabar: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > GamepadGamGame actionactacti barsbabar: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > GamepadGamGame actionactacti barsbabar: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > GamepadGamGame actionactacti barsbabar: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > GamepadGamGame actionactacti barsbabar: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > GamepadGamGame actionactacti barsbabar: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > GamepadGamGame actionactacti barsbabar: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > GamepadGamGame actionactacti barsbabar: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > In no groupgr: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > In no groupgr: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > In no groupgr: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > In no groupgr: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > In no groupgr: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > In no groupgr: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > In no groupgr: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > In no groupgr: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > MinimapMinMini: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > MinimapMinMini: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > MinimapMinMini: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > MinimapMinMini: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > MinimapMinMini: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > MinimapMinMini: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > MinimapMinMini: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > MinimapMinMini: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > More: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > More: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > More: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > More: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > More: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > More: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > More: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > More: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > ObjectiveObjeObject trackertratrac: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > ObjectiveObjeObject trackertratrac: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > ObjectiveObjeObject trackertratrac: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > ObjectiveObjeObject trackertratrac: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > ObjectiveObjeObject trackertratrac: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > ObjectiveObjeObject trackertratrac: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > ObjectiveObjeObject trackertratrac: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > ObjectiveObjeObject trackertratrac: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > PartyPaPar framesfrafram: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > PartyPaPar framesfrafram: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > PartyPaPar framesfrafram: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > PartyPaPar framesfrafram: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > PartyPaPar framesfrafram: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > PartyPaPar framesfrafram: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > PartyPaPar framesfrafram: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > PartyPaPar framesfrafram: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > PersonalPersPerso resourceresoresou barsbabar: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > PersonalPersPerso resourceresoresou barsbabar: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > PersonalPersPerso resourceresoresou barsbabar: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > PersonalPersPerso resourceresoresou barsbabar: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > PersonalPersPerso resourceresoresou barsbabar: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > PersonalPersPerso resourceresoresou barsbabar: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > PersonalPersPerso resourceresoresou barsbabar: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > PersonalPersPerso resourceresoresou barsbabar: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > PlayerPlaPlay: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > PlayerPlaPlay: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > PlayerPlaPlay: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > PlayerPlaPlay: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > PlayerPlaPlay: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > PlayerPlaPlay: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > PlayerPlaPlay: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > PlayerPlaPlay: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > RaidRaRai FrameFrFra ManagerManMana: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > RaidRaRai FrameFrFra ManagerManMana: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > RaidRaRai FrameFrFra ManagerManMana: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > RaidRaRai FrameFrFra ManagerManMana: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > RaidRaRai FrameFrFra ManagerManMana: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > RaidRaRai FrameFrFra ManagerManMana: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > RaidRaRai FrameFrFra ManagerManMana: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > RaidRaRai FrameFrFra ManagerManMana: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > RaidRaRai framesfrafram: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > RaidRaRai framesfrafram: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > RaidRaRai framesfrafram: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > RaidRaRai framesfrafram: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > RaidRaRai framesfrafram: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > RaidRaRai framesfrafram: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > RaidRaRai framesfrafram: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > RaidRaRai framesfrafram: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > SideSiSid barsbabar: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > SideSiSid barsbabar: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > SideSiSid barsbabar: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > SideSiSid barsbabar: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > SideSiSid barsbabar: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > SideSiSid barsbabar: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > SideSiSid barsbabar: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > SideSiSid barsbabar: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > All on > TargetTarTarg andanan focusfofoc: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > All on > TargetTarTarg andanan focusfofoc: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > All on > TargetTarTarg andanan focusfofoc: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > All on > TargetTarTarg andanan focusfofoc: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > All on > TargetTarTarg andanan focusfofoc: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > All on > TargetTarTarg andanan focusfofoc: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > All on > TargetTarTarg andanan focusfofoc: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > All on > TargetTarTarg andanan focusfofoc: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > BuffsBuBuf: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > BuffsBuBuf: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > BuffsBuBuf: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > BuffsBuBuf: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > BuffsBuBuf: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > BuffsBuBuf: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > BuffsBuBuf: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > BuffsBuBuf: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > ChatChCha: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > ChatChCha: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > ChatChCha: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > ChatChCha: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > ChatChCha: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > ChatChCha: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > ChatChCha: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > ChatChCha: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > CooldownsCoolCooldo: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > CooldownsCoolCooldo: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > CooldownsCoolCooldo: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > CooldownsCoolCooldo: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > CooldownsCoolCooldo: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > CooldownsCoolCooldo: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > CooldownsCoolCooldo: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > CooldownsCoolCooldo: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > GamepadGamGame actionactacti barsbabar: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > GamepadGamGame actionactacti barsbabar: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > GamepadGamGame actionactacti barsbabar: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > GamepadGamGame actionactacti barsbabar: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > GamepadGamGame actionactacti barsbabar: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > GamepadGamGame actionactacti barsbabar: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > GamepadGamGame actionactacti barsbabar: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > GamepadGamGame actionactacti barsbabar: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > In no groupgr: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > In no groupgr: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > In no groupgr: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > In no groupgr: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > In no groupgr: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > In no groupgr: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > In no groupgr: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > In no groupgr: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > MinimapMinMini: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > MinimapMinMini: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > MinimapMinMini: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > MinimapMinMini: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > MinimapMinMini: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > MinimapMinMini: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > MinimapMinMini: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > MinimapMinMini: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > More: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > More: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > More: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > More: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > More: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > More: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > More: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > More: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > ObjectiveObjeObject trackertratrac: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > ObjectiveObjeObject trackertratrac: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > ObjectiveObjeObject trackertratrac: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > ObjectiveObjeObject trackertratrac: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > ObjectiveObjeObject trackertratrac: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > ObjectiveObjeObject trackertratrac: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > ObjectiveObjeObject trackertratrac: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > ObjectiveObjeObject trackertratrac: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > Off, open: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > Off, open: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > Off, open: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > Off, open: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > Off, open: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > Off, open: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > Off, open: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > Off, open: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > PartyPaPar framesfrafram: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > PartyPaPar framesfrafram: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > PartyPaPar framesfrafram: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > PartyPaPar framesfrafram: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > PartyPaPar framesfrafram: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > PartyPaPar framesfrafram: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > PartyPaPar framesfrafram: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > PartyPaPar framesfrafram: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > PersonalPersPerso resourceresoresou barsbabar: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > PersonalPersPerso resourceresoresou barsbabar: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > PersonalPersPerso resourceresoresou barsbabar: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > PersonalPersPerso resourceresoresou barsbabar: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > PersonalPersPerso resourceresoresou barsbabar: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > PersonalPersPerso resourceresoresou barsbabar: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > PersonalPersPerso resourceresoresou barsbabar: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > PersonalPersPerso resourceresoresou barsbabar: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > Player, adding: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > Player, adding: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > Player, adding: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > Player, adding: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > Player, adding: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > Player, adding: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > Player, adding: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > Player, adding: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > Player, its parts: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > Player, its parts: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > Player, its parts: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > Player, its parts: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > Player, its parts: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > Player, its parts: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > Player, its parts: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > Player, its parts: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > Player, nothing found: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > Player, nothing found: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > Player, nothing found: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > Player, nothing found: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > Player, nothing found: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > Player, nothing found: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > Player, nothing found: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > Player, nothing found: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > PlayerPlaPlay: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > PlayerPlaPlay: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > PlayerPlaPlay: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > PlayerPlaPlay: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > PlayerPlaPlay: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > PlayerPlaPlay: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > PlayerPlaPlay: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > PlayerPlaPlay: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > Pointing at the player: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > Pointing at the player: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > Pointing at the player: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > Pointing at the player: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > Pointing at the player: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > Pointing at the player: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > Pointing at the player: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > Pointing at the player: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > RaidRaRai FrameFrFra ManagerManMana: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > RaidRaRai FrameFrFra ManagerManMana: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > RaidRaRai FrameFrFra ManagerManMana: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > RaidRaRai FrameFrFra ManagerManMana: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > RaidRaRai FrameFrFra ManagerManMana: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > RaidRaRai FrameFrFra ManagerManMana: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > RaidRaRai FrameFrFra ManagerManMana: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > RaidRaRai FrameFrFra ManagerManMana: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > RaidRaRai framesfrafram: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > RaidRaRai framesfrafram: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > RaidRaRai framesfrafram: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > RaidRaRai framesfrafram: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > RaidRaRai framesfrafram: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > RaidRaRai framesfrafram: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > RaidRaRai framesfrafram: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > RaidRaRai framesfrafram: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > SideSiSid barsbabar: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > SideSiSid barsbabar: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > SideSiSid barsbabar: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > SideSiSid barsbabar: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > SideSiSid barsbabar: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > SideSiSid barsbabar: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > SideSiSid barsbabar: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > SideSiSid barsbabar: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
+MouseoverMous > TargetTarTarg andanan focusfofoc: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous > TargetTarTarg andanan focusfofoc: cut: GamepadGamGame actionactacti barsbabar
+MouseoverMous > TargetTarTarg andanan focusfofoc: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous > TargetTarTarg andanan focusfofoc: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous > TargetTarTarg andanan focusfofoc: cut: PersonalPersPerso resourceresoresou bars
+MouseoverMous > TargetTarTarg andanan focusfofoc: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous > TargetTarTarg andanan focusfofoc: cut: RaidRaRai FrameFrFra ManagerManMana
+MouseoverMous > TargetTarTarg andanan focusfofoc: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
 MouseoverMous: cut: EssentialEsseEssentEssentia CooldownsCoo
+MouseoverMous: cut: GamepadGamGame actionactacti barsbabar
 MouseoverMous: cut: GamepadGamGameGamepa actionactactiaction
+MouseoverMous: cut: ObjectiveObjeObjectObjectiv trackertratr
+MouseoverMous: cut: PersonalPersPerso resourceresoresou bars
 MouseoverMous: cut: PersonalPersPersoPersona healthheahealhe
+MouseoverMous: cut: RaidRaRai FrameFrFra ManagerManMana
 MouseoverMous: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
-MouseoverMous: over: no keyke / +1
-MouseoverMous: over: no keyke / +2
-NameplatesName > EnemyEn: cut: AlwaysAlw
-NameplatesName > EnemyEn: cut: EnemiesEne in ~30 yd
-NameplatesName > EnemyEn: cut: In PvPPv combatcom
-NameplatesName > EnemyEn: cut: In combatcom
-NameplatesName > EnemyEn: over: AlwaysAlw / CombatCom
-NameplatesName > FriendlyFrie NPCsNP: cut: AlwaysAlw
-NameplatesName > FriendlyFrie NPCsNP: cut: FriendlyFrie NPCsNP
-NameplatesName > FriendlyFrie NPCsNP: over: CombatCom / AlwaysAlw
-NameplatesName > FriendlyFrie: cut: AlwaysAlw
-NameplatesName > FriendlyFrie: cut: BGsBG & arenasare
-NameplatesName > FriendlyFrie: cut: FriendlyFrie playerspla
-NameplatesName > FriendlyFrie: cut: GroupGr membersmem
-NameplatesName > FriendlyFrie: cut: In PvPPv combatcom
-NameplatesName > FriendlyFrie: over: CombatCom / AlwaysAlw
-NameplatesName > Names > EnemyEn: cut: AlwaysAlw
-NameplatesName > Names > EnemyEn: cut: CrittersCritCritt andanan petspepet
-NameplatesName > Names > EnemyEn: cut: EnemyEnEne playersplaplay
-NameplatesName > Names > EnemyEn: cut: HostileHosHost NPCsNPNPC
-NameplatesName > Names > EnemyEn: cut: NeutralNeuNeut NPCsNPNPC
-NameplatesName > Names > EnemyEn: over: AlwaysAlw / CombatCom
-NameplatesName > Names > EnemyEn: over: CombatCom / AlwaysAlw
-NameplatesName > Names > ExtrasExt: cut: AlwaysAlw
-NameplatesName > Names > ExtrasExt: cut: GuildGuGui namesnanam
-NameplatesName > Names > ExtrasExt: over: CombatCom / AlwaysAlw
-NameplatesName > Names > FriendlyFrie NPCsNP: cut: AlwaysAlw
-NameplatesName > Names > FriendlyFrie NPCsNP: cut: FriendlyFrieFrien NPCsNPNPC
-NameplatesName > Names > FriendlyFrie NPCsNP: cut: ServiceSerServ NPCsNPNPC
-NameplatesName > Names > FriendlyFrie NPCsNP: over: CombatCom / AlwaysAlw
-NameplatesName > Names > FriendlyFrie: cut: AlwaysAlw
-NameplatesName > Names > FriendlyFrie: cut: FriendlyFrieFrien playersplaplay
-NameplatesName > Names > FriendlyFrie: cut: GroupGrGro membersmemmemb
-NameplatesName > Names > FriendlyFrie: cut: RecentRecRece alliesallalli
-NameplatesName > Names > FriendlyFrie: over: CombatCom / AlwaysAlw
-NameplatesName > Names > TargetTar: cut: AlwaysAlw
-NameplatesName > Names > TargetTar: cut: MouseoverMous namesna
-NameplatesName > Names > TargetTar: over: CombatCom / AlwaysAlw
-NameplatesName > PartsPa: cut: AlwaysAlw
-NameplatesName > PartsPa: cut: QuestQu/widgetwid iconsic
-NameplatesName > PartsPa: over: CombatCom / AlwaysAlw
-NameplatesName > TargetTar: cut: AlwaysAlw
-NameplatesName > TargetTar: cut: MouseoverMous nameplatesname
-NameplatesName > TargetTar: over: CombatCom / AlwaysAlw
-NameplatesName: cut: DefaultDef
-NamesNa > LookLo: cut: OutlineOut colorco
-PersonalPers ResourcesReso: cut: GeneralGen (TheTh gamega's)
-PersonalPers ResourcesReso: cut: NothingNot changedcha herehe: allal inhe
-PersonalPers ResourcesReso: cut: TheTh gamega's
+NameplatesName & NamesNa > All on > AllAl namesna: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > CrittersCrit andan petspe: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > EnemiesEne in: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > EnemyEn playerspla: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > FriendlyFrie NPCsNP: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > FriendlyFrie playerspla: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > GroupGr membersmem: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > GuildGu namesna: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > HostileHos NPCsNP: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > IconsIc: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > MinionsMin: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > More: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > MouseoverMous: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > My namena: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > NeutralNeu NPCsNP: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > PartsPa: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > RaidRa markermar: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > RecentRec alliesall: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > RenderRen distancedist: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > ServiceSer NPCsNP: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > TargetTar: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > All on > YourYo petpe: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > AllAl namesna: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer CrittersCrit andan petspe, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer EnemiesEne in, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer EnemyEn playerspla, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer EnemyEn playerspla, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer FriendlyFrie NPCsNP, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer FriendlyFrie NPCsNP, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer FriendlyFrie playerspla, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer FriendlyFrie playerspla, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer GroupGr membersmem, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer GroupGr membersmem, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer HostileHos NPCsNP, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer HostileHos NPCsNP, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer MinionsMin, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer MinionsMin, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer MinorMi, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer MouseoverMous, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer MouseoverMous, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer My namena, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer NeutralNeu NPCsNP, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer NeutralNeu NPCsNP, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer RecentRec alliesall, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer RecentRec alliesall, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer ServiceSer NPCsNP, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer ServiceSer NPCsNP, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer TargetTar, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer TargetTar, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Answer YourYo petpe, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > CrittersCrit andan petspe: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > EnemiesEne in: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > EnemyEn playerspla: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > FriendlyFrie NPCsNP: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > FriendlyFrie playerspla: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Game options Enemy, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Game options Enemy, names: cut: YourYo gamega optionsopt: On
+NameplatesName & NamesNa > Game options Enemy, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Game options Enemy, plates: cut: YourYo gamega optionsopt: On
+NameplatesName & NamesNa > Game options Friendly, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Game options Friendly, names: cut: YourYo gamega optionsopt: On
+NameplatesName & NamesNa > Game options Friendly, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Game options Friendly, plates: cut: YourYo gamega optionsopt: On
+NameplatesName & NamesNa > Game options NPCs, names: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Game options NPCs, names: cut: YourYo gamega optionsopt: On
+NameplatesName & NamesNa > Game options NPCs, plates: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Game options NPCs, plates: cut: YourYo gamega optionsopt: On
+NameplatesName & NamesNa > GroupGr membersmem: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > GuildGu namesna: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > HostileHos NPCsNP: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > IconsIc: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > MinionsMin: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > More: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > MouseoverMous: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > My namena: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > NeutralNeu NPCsNP: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > PartsPa: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > RaidRa markermar: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > RecentRec alliesall: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > RenderRen distancedist: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > ServiceSer NPCsNP: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > TargetTar: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > Unfolded: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa > YourYo petpe: cut: FriendlyFrie NPCsNP
+NameplatesName & NamesNa: cut: FriendlyFrie NPCsNP
+NamesNa: cut: OneOn sizesi
+PartyPa & RaidRa > All on > GroupGr changescha: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa > All on > GroupGr changescha: cut: In combatcom  ·  InstancesInstInstan  
+PartyPa & RaidRa > All on > PartyPaParPart framesfraframframes: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa > All on > PartyPaParPart framesfraframframes: cut: In combatcom  ·  InstancesInstInstan  
+PartyPa & RaidRa > All on > PetsPePetPets: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa > All on > PetsPePetPets: cut: In combatcom  ·  InstancesInstInstan  
+PartyPa & RaidRa > All on > RaidRaRaiRaid FrameFrFraFram ManagerManManaManage: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa > All on > RaidRaRaiRaid FrameFrFraFram ManagerManManaManage: cut: In combatcom  ·  InstancesInstInstan  
+PartyPa & RaidRa > All on > RaidRaRaiRaid framesfraframframes: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa > All on > RaidRaRaiRaid framesfraframframes: cut: In combatcom  ·  InstancesInstInstan  
+PartyPa & RaidRa > GroupGr changescha: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa > GroupGr changescha: cut: In combatcom  ·  InstancesInstInstan  
+PartyPa & RaidRa > PartyPaParPart framesfraframframes: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa > PartyPaParPart framesfraframframes: cut: In combatcom  ·  InstancesInstInstan  
+PartyPa & RaidRa > PetsPePetPets: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa > PetsPePetPets: cut: In combatcom  ·  InstancesInstInstan  
+PartyPa & RaidRa > RaidRaRaiRaid FrameFrFraFram ManagerManManaManage: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa > RaidRaRaiRaid FrameFrFraFram ManagerManManaManage: cut: In combatcom  ·  InstancesInstInstan  
+PartyPa & RaidRa > RaidRaRaiRaid framesfraframframes: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa > RaidRaRaiRaid framesfraframframes: cut: In combatcom  ·  InstancesInstInstan  
+PartyPa & RaidRa: cut: ClassicCla  ·  In combatcom  ·  Instan
+PartyPa & RaidRa: cut: In combatcom  ·  InstancesInstInstan  
+PersonalPers ResourcesReso > All on > More: cut: In combatcom  ·  EnemyEnEne targetedtar
+PersonalPers ResourcesReso > All on > More: cut: SameSa as PersonalPersPersoPersona healt
+PersonalPers ResourcesReso > All on > PersonalPersPersoPersona healthheahealhealth barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+PersonalPers ResourcesReso > All on > PersonalPersPersoPersona healthheahealhealth barbababar: cut: SameSa as PersonalPersPersoPersona healt
+PersonalPers ResourcesReso > All on > PersonalPersPersoPersona resourceresoresouresourc barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+PersonalPers ResourcesReso > All on > PersonalPersPersoPersona resourceresoresouresourc barbababar: cut: SameSa as PersonalPersPersoPersona healt
+PersonalPers ResourcesReso > More: cut: In combatcom  ·  EnemyEnEne targetedtar
+PersonalPers ResourcesReso > More: cut: SameSa as PersonalPersPersoPersona healt
+PersonalPers ResourcesReso > PersonalPersPersoPersona healthheahealhealth barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+PersonalPers ResourcesReso > PersonalPersPersoPersona healthheahealhealth barbababar: cut: SameSa as PersonalPersPersoPersona healt
+PersonalPers ResourcesReso > PersonalPersPersoPersona resourceresoresouresourc barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+PersonalPers ResourcesReso > PersonalPersPersoPersona resourceresoresouresourc barbababar: cut: SameSa as PersonalPersPersoPersona healt
+PersonalPers ResourcesReso: cut: In combatcom  ·  EnemyEnEne targetedtar
+PersonalPers ResourcesReso: cut: SameSa as PersonalPersPersoPersona healt
 PlatePl SwitchesSwit: cut: Battlegrounds
 PlatePl SwitchesSwit: cut: Critters, minor mobs
 PlatePl SwitchesSwit: cut: Dungeons, raids
@@ -383,25 +844,30 @@ ProfilerProf > PerformancePerfo modemo: clash: ShowSh on screenscr / Button 28x1
 ProfilerProf > PerformancePerfo modemo: over: PerformancePerfo modemo / ShowSh on screenscr
 ProfilerProf > PerformancePerfo modemo: over: ShoulderShou CamCa, standingstan stillst / RecordRec on theth RecordingReco tabta t
 ProfilerProf > RecordingReco: clash: PerformancePerfo modemo / ShowSh on screenscr
-RangeRa VisionVis > Alerts > Camera's range popup: past: "MeleeMe" past its icon
-RangeRa VisionVis > Alerts > Click's range popup: past: "MeleeMe" past its icon
-RangeRa VisionVis > Alerts > Edge's range popup: past: "MeleeMe" past its icon
-RangeRa VisionVis > Alerts > Frame's range popup: past: "MeleeMe" past its icon
-RangeRa VisionVis > Alerts > Frame2's range popup: past: "MeleeMe" past its icon
-RangeRa VisionVis > Alerts > Plate's range popup: past: "MeleeMe" past its icon
-RangeRa VisionVis > Alerts > Plate2's range popup: past: "MeleeMe" past its icon
-RangeRa VisionVis > Alerts > Plate3's range popup: past: "MeleeMe" past its icon
-RangeRa VisionVis > Alerts > Self's range popup: past: "MeleeMe" past its icon
-RangeRa VisionVis > Alerts > Sound's range popup: past: "MeleeMe" past its icon
-RangeRa VisionVis > Alerts > You's range popup: past: "MeleeMe" past its icon
-RangeRa: cut: CustomCus colorco
-RangeRa: cut: RoundRo iconic
-RangeRa: cut: TintTi theth iconic
-RequiresRequ CineModeCine or VisibleVis NameplatesName: cut: CongratulateCongr, CheerCh, ApplaudApp
-RequiresRequ CineModeCine or VisibleVis NameplatesName: cut: WaveWa, HelloHe, HugHu
-RequiresRequ CineModeCine or VisibleVis NameplatesName: cut: WaveWa, HelloHe, SaluteSal
-RollRo: cut: TheTh gamega's framefr
-RollRo: cut: TheTh itemit's qualityqua
+RaidRa FramesFra: cut: GulGu'danda
+RaidRa FramesFra: cut: MalfurionMalf
+RaidRa FramesFra: cut: SaurfangSaur
+RaidRa FramesFra: cut: SylvanasSylv
+RangeRa VisionVis > Camera breathe, More: cut: AlwaysAlw
+RangeRa VisionVis > Click ring, More: cut: AlwaysAlw
+RangeRa VisionVis > Click tracer, More: cut: AlwaysAlw
+RangeRa VisionVis > Edge vignette, More: cut: AlwaysAlw
+RangeRa VisionVis > Frame portraitring, More: cut: AlwaysAlw
+RangeRa VisionVis > Frame spell right, More: cut: AlwaysAlw
+RangeRa VisionVis > Frame yards above, More: cut: AlwaysAlw
+RangeRa VisionVis > Frame yards below, More: cut: AlwaysAlw
+RangeRa VisionVis > Frame yards left, More: cut: AlwaysAlw
+RangeRa VisionVis > Home, More: cut: AlwaysAlw
+RangeRa VisionVis > Plate brackets, More: cut: AlwaysAlw
+RangeRa VisionVis > Plate claws, More: cut: AlwaysAlw
+RangeRa VisionVis > Plate spell left, More: cut: AlwaysAlw
+RangeRa VisionVis > Plate yards below, More: cut: AlwaysAlw
+RangeRa VisionVis > Plate yards, More: cut: AlwaysAlw
+RangeRa VisionVis > Self, More: cut: AlwaysAlw
+RangeRa VisionVis > Sound, More: cut: AlwaysAlw
+RangeRa VisionVis > You march, More: cut: AlwaysAlw
+RangeRa VisionVis > You spell, More: cut: AlwaysAlw
+RangeRa VisionVis > You trail:chevrons, More: cut: AlwaysAlw
 ScreenScr EffectsEff > All on > GlowGl: cut: AlwaysAlw
 ScreenScr EffectsEff > All on > GlowGl: over: AlwaysAlw / CombatCom
 ScreenScr EffectsEff > All on > HazeHa: cut: AlwaysAlw
@@ -415,107 +881,24 @@ ScreenScr EffectsEff > HazeHa: over: AlwaysAlw / CombatCom
 ScreenScr EffectsEff > VignetteVign: cut: AlwaysAlw
 ScreenScr EffectsEff > VignetteVign: over: AlwaysAlw / CombatCom
 ScriptsScr > ScriptScr: cut: SwaySw withinwit 45° of wherewh theth s
-ShoulderShou CamCa > ShoulderShou: cut: AlwaysAlw
-ShoulderShou CamCa > ShoulderShou: over: AlwaysAlw / CombatCom
+ShoulderShou CamCa > All on > CalibrateCali: cut: AlwaysAlw
+ShoulderShou CamCa > All on > FollowFol HUDHU: cut: AlwaysAlw
+ShoulderShou CamCa > All on > More: cut: AlwaysAlw
+ShoulderShou CamCa > All on > SelectingSele yourselfyour: cut: AlwaysAlw
+ShoulderShou CamCa > All on > StaysSt on duringdur: cut: AlwaysAlw
+ShoulderShou CamCa > All on > TimingTim: cut: AlwaysAlw
+ShoulderShou CamCa > All on > ZoomedZoo outou: cut: AlwaysAlw
+ShoulderShou CamCa > CalibrateCali: cut: AlwaysAlw
+ShoulderShou CamCa > FollowFol HUDHU: cut: AlwaysAlw
+ShoulderShou CamCa > More: cut: AlwaysAlw
+ShoulderShou CamCa > SelectingSele yourselfyour: cut: AlwaysAlw
+ShoulderShou CamCa > StaysSt on duringdur: cut: AlwaysAlw
+ShoulderShou CamCa > TimingTim: cut: AlwaysAlw
+ShoulderShou CamCa > ZoomedZoo outou: cut: AlwaysAlw
+ShoulderShou CamCa: cut: AlwaysAlw
 SmartSm: cut: AnyAn unitun pastpa 28 yd
 SmartSm: cut: AnyAn unitun pastpa 40 yd
 SmartSm: cut: TargetTar outou of rangera
-StandardStanStand FramesFraFram > Action Bars: cut: 3 more
-StandardStanStand FramesFraFram > Action Bars: cut: ActionActActi barbaba artarar
-StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 1
-StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 2 (bottom
-StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 3 (bottom
-StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 4 (rightr
-StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 5 (rightr
-StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 6
-StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 7
-StandardStanStand FramesFraFram > Action Bars: cut: ActionActActiAction barbababar 8
-StandardStanStand FramesFraFram > Action Bars: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Action Bars: cut: EnemyEn targetedtarg
-StandardStanStand FramesFraFram > Action Bars: cut: StanceStaStanStance barbababar
-StandardStanStand FramesFraFram > Action Bars: over: AlwaysAlw / CombatCom
-StandardStanStand FramesFraFram > Buffs & Debuffs: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Buffs & Debuffs: cut: BuffsBuBufBuff andananand debuffsdebdebu
-StandardStanStand FramesFraFram > Buffs & Debuffs: cut: EnemyEn targetedtarg
-StandardStanStand FramesFraFram > Buffs & Debuffs: over: AlwaysAlw / CombatCom
-StandardStanStand FramesFraFram > Chat: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Chat: cut: ChannelsChanChannChannel buttonbutbuttbu
-StandardStanStand FramesFraFram > Chat: cut: ChatChCha backgroundbackbackgr
-StandardStanStand FramesFraFram > Chat: cut: ChatChChaChat menumemenmenu buttonbutbut
-StandardStanStand FramesFraFram > Chat: cut: ChatChChaChat tabstatabtabs
-StandardStanStand FramesFraFram > Chat: cut: ChatChChaChat windowwinwindwindow
-StandardStanStand FramesFraFram > Chat: cut: FriendsFriFrieFriend buttonbutbuttbutton
-StandardStanStand FramesFraFram > Chat: cut: QuickQuQuiQuic JoinJoJoiJoin buttonbutbu
-StandardStanStand FramesFraFram > Chat: cut: TextTeTex to speechspespee buttonbutbutt
-StandardStanStand FramesFraFram > Chat: cut: VoiceVoVoiVoic deafendeadeafdeafen butto
-StandardStanStand FramesFraFram > Chat: cut: VoiceVoVoiVoic mutemumutmute buttonbutbu
-StandardStanStand FramesFraFram > Chat: over: AlwaysAlw / CombatCom
-StandardStanStand FramesFraFram > Cooldown Manager: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Cooldown Manager: cut: EssentialEsseEssentEssentia CooldownsCoo
-StandardStanStand FramesFraFram > Cooldown Manager: cut: TrackedTraTracTracke BarsBaBarBars
-StandardStanStand FramesFraFram > Cooldown Manager: cut: TrackedTraTracTracke BuffsBuBufBuff
-StandardStanStand FramesFraFram > Cooldown Manager: cut: UtilityUtiUtilUtilit CooldownsCoolCooldo
-StandardStanStand FramesFraFram > Cooldown Manager: over: CombatCom / AlwaysAlw
-StandardStanStand FramesFraFram > Menus & Info: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Menus & Info: cut: DamagedDamDamaDamage geargegeagear figur
-StandardStanStand FramesFraFram > Menus & Info: cut: EnemyEn targetedtarg
-StandardStanStand FramesFraFram > Menus & Info: cut: ErrorErErr messagesmessmessa
-StandardStanStand FramesFraFram > Menus & Info: cut: EventEvEveEven boxesboboxboxe (toptototo
-StandardStanStand FramesFraFram > Menus & Info: cut: ExperienceExpeExperiExperien barbababar
-StandardStanStand FramesFraFram > Menus & Info: cut: FlagFlFlaFlag carrierscarrcarricarrier
-StandardStanStand FramesFraFram > Menus & Info: cut: MicroMiMicMicr menumemenmenu
-StandardStanStand FramesFraFram > Menus & Info: cut: RaidRaRai warningswarnwarni
-StandardStanStand FramesFraFram > Menus & Info: cut: ReputationRepuReputaReputati barbababar
-StandardStanStand FramesFraFram > Menus & Info: cut: VoiceVoVoiVoic chatchchachat speakersspe
-StandardStanStand FramesFraFram > Menus & Info: over: CombatCom / AlwaysAlw
-StandardStanStand FramesFraFram > Minimap: cut: 6 more
-StandardStanStand FramesFraFram > Minimap: cut: AddonAdAddAddo buttonsbutbuttbutton
-StandardStanStand FramesFraFram > Minimap: cut: AddonAdAddAddo compartmentcompacompartco
-StandardStanStand FramesFraFram > Minimap: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Minimap: cut: CoordinatesCoordCoordinCoordinate
-StandardStanStand FramesFraFram > Minimap: cut: DayDaDaDay/nightninignigh dialdidiadial
-StandardStanStand FramesFraFram > Minimap: cut: InstancesInstInstanInstance
-StandardStanStand FramesFraFram > Minimap: cut: MinimapMinMiniMinima headerheaheadheader
-StandardStanStand FramesFraFram > Minimap: cut: ObjectiveObjeObjectObjectiv boxesboboxbo
-StandardStanStand FramesFraFram > Minimap: cut: TrackingTracTrackTrackin buttonbutbuttbu
-StandardStanStand FramesFraFram > Minimap: cut: ZoneZoZonZone namenanamname
-StandardStanStand FramesFraFram > Minimap: over: AlwaysAlw / CombatCom
-StandardStanStand FramesFraFram > Party & Raid: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Party & Raid: cut: PartyPaParPart framesfraframframes
-StandardStanStand FramesFraFram > Party & Raid: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
-StandardStanStand FramesFraFram > Party & Raid: over: CombatCom / AlwaysAlw
-StandardStanStand FramesFraFram > Personal Resources: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Personal Resources: cut: CineCiCinCine ManaMaManMana BarBaBaBar
-StandardStanStand FramesFraFram > Personal Resources: cut: EnemyEn targetedtarg
-StandardStanStand FramesFraFram > Personal Resources: cut: PersonalPersPersoPersona healthheahealhe
-StandardStanStand FramesFraFram > Personal Resources: cut: PersonalPersPersoPersona resourceresores
-StandardStanStand FramesFraFram > Personal Resources: over: CombatCom / AlwaysAlw
-StandardStanStand FramesFraFram > Quest Tracker: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Quest Tracker: cut: QuestQuQueQues trackertratractracke
-StandardStanStand FramesFraFram > Quest Tracker: over: CombatCom / AlwaysAlw
-StandardStanStand FramesFraFram > Swing Timer: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Swing Timer: cut: SwingSwSwiSwin timertitimtime
-StandardStanStand FramesFraFram > Swing Timer: over: AlwaysAlw / CombatCom
-StandardStanStand FramesFraFram > Timers: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Timers: cut: BreathBreBreaBreath barbababar
-StandardStanStand FramesFraFram > Timers: cut: DamageDamDamaDamage metermemetmete (thet
-StandardStanStand FramesFraFram > Timers: cut: EncounterEncoEncounEncounte barbababar
-StandardStanStand FramesFraFram > Timers: cut: StopwatchStopStopwaStopwatc
-StandardStanStand FramesFraFram > Timers: over: CombatCom / AlwaysAlw
-StandardStanStand FramesFraFram > Unit Frames > CastCa barba: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Unit Frames > CastCa barba: over: AlwaysAlw / CombatCom
-StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: cut: SelfSeSel highlighthighhighli: OffOf
-StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: cut: TargetTarTarg circlecircirc: OffOf
-StandardStanStand FramesFraFram > Unit Frames > HighlightHigh: over: AlwaysAlw / CombatCom
-StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: AlwaysAlw
-StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: EnemyEn targetedtarg
-StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: FocusFoFoc targettartarg of targettartar
-StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: PetPePePet framefrfrafram
-StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: PlayerPlaPlayPlayer framefrfrafram
-StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: TargetTarTargTarget of targettartargtarg
-StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: cut: TotemToTotTote timerstimtimetimers
-StandardStanStand FramesFraFram > Unit Frames > UnitUn framesfra: over: CombatCom / AlwaysAlw
 StyleSt OverridesOver > ActionAct barsba: clash: InterfaceInte pagepa / HideHi
 StyleSt OverridesOver > ActionAct barsba: over: InterfaceInte pagepa / HideHi
 StyleSt OverridesOver > NameplatesName: clash: InterfaceInte pagepa / HideHi
@@ -527,44 +910,60 @@ StyleSt OverridesOver > YouYo: clash: InterfaceInte pagepa / HideHi
 StyleSt OverridesOver > YouYo: over: InterfaceInte pagepa / HideHi
 StyleSt OverridesOver > YourYo petpe: clash: InterfaceInte pagepa / HideHi
 StyleSt OverridesOver > YourYo petpe: over: InterfaceInte pagepa / HideHi
-StyleSt ThemesThe: cut: CrimsonCri VanguardVang
-TextTe on YouYo > GeneralGen: cut: AlwaysAlw
-TextTe on YouYo > GeneralGen: over: AlwaysAlw / CombatCom
-TextTe on YouYo > GeneralGen: past: LastLa fightfi noneno yetye (+108)
-TextTe on YouYo > KindsKi: cut: AlwaysAlw
-TextTe on YouYo > KindsKi: over: AlwaysAlw / CombatCom
-TextTe on YouYo > KindsKi: past: LastLa fightfi noneno yetye (+108)
-TextTe on YouYo > LookLo: cut: AlwaysAlw
-TextTe on YouYo > LookLo: over: AlwaysAlw / CombatCom
-TextTe on YouYo > LookLo: past: LastLa fightfi noneno yetye (+108)
+StyleSt: cut: GulGu'danda
+StyleSt: cut: MalfurionMalf
+StyleSt: cut: SylvanasSylv
 TimeTi of dayda: clash: GoldenGol hourho / DuskDu
 TimeTi of dayda: cut: ClickCl theth barba to previewpre anyan 
-TimeTi of dayda: cut: ColorCo tintti
+TimeTi of dayda: cut: ColorCo tintti  WarmWaWar / goldengolgol
 TimeTi of dayda: cut: GoldenGol hourho
-TimeTi of dayda: cut: TimeTi of dayda
-TimeTi of dayda: cut: ZoneZo moodmo
+TimeTi of dayda: cut: TimeTi of dayda  DayDa (12:00)
 TimeTi of dayda: cut: whatwh youyo seese
-TooltipsTool: cut: AlwaysAlw
-TooltipsTool: cut: GeneralGen (TheTh gamega's)
-TooltipsTool: cut: NothingNot changedcha herehe: allal inhe
-TooltipsTool: cut: TheTh gamega's
-TooltipsTool: cut: tipenemy or (tipgather or tipquest or ti
-TooltipsTool: over: AlwaysAlw / CombatCom
+TooltipsTool > All on > TooltipsTool: cut: tipenemy or (tipgather or tipquest or ti
+TooltipsTool > TooltipsTool: cut: tipenemy or (tipgather or tipquest or ti
 TriggerTri LogLo: cut: NothingNot yetye. Do somethingsome oneon
 TriggerTri SettingsSett > EndsEn: cut: As itsit cameracam's codeco sayssa, forf
 TriggerTri SettingsSett > TimingTim: cut: WaitWa beforebef startingstar
-TriggersTrig: cut: 16 more
+TriggersTrig: cut: 11 more
 TriggersTrig: cut: CozyCoCoz momentsmommome
 TriggersTrig: cut: LookingLooLook outouou
 TriggersTrig: cut: PriorityPrio
 TriggersTrig: cut: RestingRes withwi a campfirecamp buffbu
-TriggersTrig: cut: TeleportTele VisionVis
 TriggersTrig: cut: TheTh 20-secondsec logoutlog countdownco
-TriggersTrig: cut: YouYo castca a teleporttele or portalpor
-TriggersTrig: cut: YouYo castca youryo HearthstoneHeart
 TriggersTrig: cut: YouYo sitsi (or presspr theth sitsi keyk
 TriggersTrig: cut: YouYo sitsi by a firefi fromfr itsit car
 TriggersTrig: cut: YouYo sitsi in a chairch or on a benchbe
+UnitUn FramesFra > All on > CastCaCasCast barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > FocusFoFoc targettartarg of targettartarg: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > FocusFoFocFocu: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > More: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > More: cut: SameSa as PlayerPlaPlayPlayer framefrfra
+UnitUn FramesFra > All on > PetPePePet framefrfrafram: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > PlayerPlaPlayPlayer framefrfrafram: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > SelfSeSel highlighthighhighli: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > SelfSeSel highlighthighhighli: cut: SameSa as PlayerPlaPlayPlayer framefrfra
+UnitUn FramesFra > All on > TargetTarTarg circlecircirc: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > TargetTarTarg circlecircirc: cut: SameSa as PlayerPlaPlayPlayer framefrfra
+UnitUn FramesFra > All on > TargetTarTargTarget of targettartargtarget: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > TargetTarTargTarget: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > TotemToTotTote timerstimtimetimers: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > All on > TotemToTotTote timerstimtimetimers: cut: SameSa as PlayerPlaPlayPlayer framefrfra
+UnitUn FramesFra > CastCaCasCast barbababar: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > FocusFoFoc targettartarg of targettartarg: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > FocusFoFocFocu: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > More: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > More: cut: SameSa as PlayerPlaPlayPlayer framefrfra
+UnitUn FramesFra > PetPePePet framefrfrafram: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > PlayerPlaPlayPlayer framefrfrafram: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > SelfSeSel highlighthighhighli: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > SelfSeSel highlighthighhighli: cut: SameSa as PlayerPlaPlayPlayer framefrfra
+UnitUn FramesFra > TargetTarTarg circlecircirc: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > TargetTarTarg circlecircirc: cut: SameSa as PlayerPlaPlayPlayer framefrfra
+UnitUn FramesFra > TargetTarTargTarget of targettartargtarget: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > TargetTarTargTarget: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > TotemToTotTote timerstimtimetimers: cut: In combatcom  ·  EnemyEnEne targetedtar
+UnitUn FramesFra > TotemToTotTote timerstimtimetimers: cut: SameSa as PlayerPlaPlayPlayer framefrfra
+UnitUn FramesFra: cut: In combatcom  ·  EnemyEnEne targetedtar
 VitalsVit > Blizzard: box: OpacityOpa (+11 right: RippleRip wavewa)
 VitalsVit VisionVis > More show: cut: AlwaysAlw
 VitalsVit VisionVis > More show: over: AlwaysAlw / CombatCom
@@ -590,3 +989,4 @@ WeatherWea > RainRa on theth lensle: cut: AlwaysAlw
 WeatherWea > RainRa on theth lensle: over: AlwaysAlw / CombatCom
 WhyWh Is It ShowingSho?: cut: So CinematicCine isnis't hidinghid anyth
 WhyWh Is It ShowingSho?: over: So CinematicCine isnis't hidinghid anyth / TurnTu CineModeCine On
+YourYo themesthe: cut: CrimsonCri VanguardVang

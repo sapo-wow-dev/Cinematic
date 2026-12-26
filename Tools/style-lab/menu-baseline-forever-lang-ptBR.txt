@@ -1,18 +1,3 @@
-Bate-papo > Mensagens do jogo: cut: Criação de outros jogadores
-Bate-papo > Mensagens do jogo: cut: Todas as outras mensagens do sistema
-CineMode > Configurações > CineMode: box: Cronômetro de calma (+15 right: 60 s após um combate)
-CineMode > Configurações > CineMode: box: Sair do Cronômetro de calma com saúde  (+48 right: 6 s depois de ficar saudável)
-CineMode > Configurações > Perfis: cut: A partir das suas configurações atuais
-CineMode > Configurações > Perfis: cut: A sua interface some e volta quando voc
-CineMode > Configurações > Perfis: cut: Cinema, com a câmera sobre seu ombro.
-CineMode > Configurações > Perfis: cut: Entre lutas, e as lutas trazem menos: se
-CineMode > Configurações > Perfis: cut: Esmaecer interface automaticamente
-CineMode > Configurações > Perfis: cut: Grupos ao passar o mouse
-CineMode > Configurações > Perfis: cut: O mínimo de interface possível, com to
-CineMode > Configurações > Perfis: cut: Sua interface fica como no jogo, a não 
-CineMode > Configurações > Perfis: cut: Só a sua interface se ocultando. Sem re
-CineMode > Configurações > Perfis: cut: Tudo desativado. Ative só as partes que
-CineMode > Configurações > Perfis: cut: Um toque leve. Sua interface só esmaece
 Configurações de câmera > Aconchegante: past: Câmera de bate-papo (+596)
 Configurações de câmera > Aconchegante: past: Câmera de corrida automática (+237)
 Configurações de câmera > Aconchegante: past: Câmera de missão (+464)
@@ -98,7 +83,7 @@ Configurações de câmera > Giro com o mouse: past: Frame 151x24 in Giro com o 
 Configurações de câmera > Giro com o mouse: past: Frame 151x44 in Frame (+710)
 Configurações de câmera > Giro com o mouse: past: Giro com o mouse (+710)
 Configurações do gatilho > Termina: cut: Como o código da câmera dele mandar, p
-Configurações do jogo retidas: cut: 263 more
+Configurações do jogo retidas: cut: 338 more
 Configurações do jogo retidas: cut: Floating combat text on
 Configurações do jogo retidas: cut: Game's damage numbers off
 Configurações do jogo retidas: cut: Game's heal numbers off
@@ -111,7 +96,7 @@ Configurações do jogo retidas: cut: floatingCombatTextCombatDamage_v2
 Configurações do jogo retidas: cut: floatingCombatTextCombatHealing
 Configurações do jogo retidas: cut: floatingCombatTextCombatHealing_v2
 Configurações do jogo retidas: cut: floatingCombatTextPetMeleeDamage
-Configurações do jogo: cut: 33 more
+Configurações do jogo: cut: 35 more
 Configurações do jogo: cut: CineMode em masmorras e raides, CineMode
 Configurações do jogo: cut: CineMode: placas somem, CineMode em masm
 Configurações do jogo: cut: Escala de bônus e penalidades nas placa
@@ -124,7 +109,8 @@ Configurações do jogo: cut: Placas de guardiões amistosos
 Configurações do jogo: cut: Placas esmaecidas não são clicáveis, 
 Configurações do jogo: cut: Página Placas: placas fora da tela
 Configurações do jogo: past: DropdownButton 130x26 in Configurações do jogo (+26)
-Dicas: cut: tipenemy or (tipgather or tipquest or ti
+Dicas > All on > Dicas: cut: tipenemy or (tipgather or tipquest or ti
+Dicas > Dicas: cut: tipenemy or (tipgather or tipquest or ti
 Editor de módulos: cut: 21 more
 Editor de módulos: cut: Esmaecer interface automaticamente
 Editor de módulos: cut: Faixas e tonalidade
@@ -139,15 +125,23 @@ Editor de módulos: cut: O do WoW Forever
 Editor de módulos: cut: Quase sempre
 Editor de módulos: cut: Sem música
 Editor de módulos: cut: Voos, teleportes e ausência
-Emote Vision: cut: Agradecer, Reverenciar, Comemorar
-Emote Vision: cut: O mesmo de volta, Acenar, Sorrir
-Emote Vision: cut: Parabenizar, Comemorar, Aplaudir
 Gatilhos: cut: Corrida automática
 Gatilhos: cut: Ficar ausente (LDT)
 Gatilhos: cut: You sit by a fire from its card or fire 
-Geral > Pages: cut: Botão do item de missão
-Geral > Pages: cut: Gerenciador de recargas
-Geral > Pages: cut: Sua barra de lançamento
+Grupo e raide > Ajudantes: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > All on > Ajudantes: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > All on > Gerenciador de quadros de raide: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > All on > Group changes: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > All on > Quadros de grupo: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > All on > Quadros de raide: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > Gerenciador de quadros de raide: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > Group changes: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > Quadros de grupo: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > Quadros de raide: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide: cut: Clássico  ·  Em combate  ·  Instânci
+Hora do dia: cut: Hora do dia  Dia (12:00)
+Hora do dia: cut: Tonalidade de cor  Quente / hora dourada
+Hora do dia: cut: o que você vê
 Inteligente: cut: Qualquer unidade além de 28 m
 Inteligente: cut: Qualquer unidade além de 40 m
 Interruptores das placas: cut: Battlegrounds
@@ -157,86 +151,65 @@ Interruptores das placas: cut: Enemy + neutral NPCs
 Interruptores das placas: cut: Friendly pets, totems
 Interruptores das placas: cut: Open world
 Interruptores das placas: cut: Outside CineMode
-Melhoria gráfica > Câmera: box: Distância das placas de identificação (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Câmera: box: Distância máxima de zoom (cameraDistan (+70 right: 0.0  (do próprio jogo))
-Melhoria gráfica > Céu e água: box: Detalhe do céu (skyCloudLod) (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Céu e água: box: Neblina volumétrica (volumeFog) (+121 right: Desativado  (do próprio jogo))
-Melhoria gráfica > Céu e água: box: Ondulações na água (rippleDetail) (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Céu e água: box: Reflexos na água (reflectionMode) (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Efeitos: box: Brilho de tela cheia (ffxGlow) (+121 right: Desativado  (do próprio jogo))
-Melhoria gráfica > Efeitos: box: Densidade de partículas (particleMTDens (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Efeitos: box: Sangue e violência (violenceLevel) (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Efeitos: box: Sempre aplicar nitidez (ResampleAlwaysSh (+121 right: Desativado  (do próprio jogo))
-Melhoria gráfica > Efeitos: box: Tela cinza ao morrer (ffxDeath) (+121 right: Desativado  (do próprio jogo))
-Melhoria gráfica > HDR: box: Brilho de pico (HDRPeakBrightness) (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > HDR: box: Brilho de referência (HDRBrightness) (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > HDR: box: Intensidade do HDR (HDRFactor) (+70 right: 0.0  (do próprio jogo))
-Melhoria gráfica > HDR: box: Saída HDR (HDROutput) (+121 right: Desativado  (do próprio jogo))
-Melhoria gráfica > HDR: box: Usar brilho de pico (useHDRPeakBrightnes (+121 right: Desativado  (do próprio jogo))
-Melhoria gráfica > HDR: box: Usar brilho de referência (useHDRBright (+121 right: Desativado  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Densidade da vegetação rasteira (groun (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Distância da vegetação rasteira (grou (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Distância de detalhe das construções  (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Distância de detalhe das criaturas (ent (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Distância de detalhe do terreno (terrai (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Distância de detalhe dos objetos (dooda (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Distância de esmaecimento dos objetos ( (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Distância de visão (horizonStart, farc (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Distância do horizonte (horizonfarclip) (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Esmaecimento da vegetação rasteira (gr (+59 right: 0  (do próprio jogo))
-Melhoria gráfica > Mundo: box: Nitidez da sombra (shadowTextureSize) (+73 right: 512  (do próprio jogo))
-Placas de nome > Amistoso: cut: Em combate JxJ
-Placas de nome > Amistoso: cut: Jogadores amistosos
-Placas de nome > Inimigo: cut: Em combate JxJ
-Placas de nome > Partes: cut: Ícones de missão/widget
+Melhoria gráfica > All on > Câmera e placas de identificação: cut: Distância das placas de identificação
+Melhoria gráfica > Câmera e placas de identificação: cut: Distância das placas de identificação
+Nameplates & Names > Game options Enemy, names: cut: Suas opções do jogo: Ativado
+Nameplates & Names > Game options Enemy, plates: cut: Suas opções do jogo: Ativado
+Nameplates & Names > Game options Friendly, names: cut: Suas opções do jogo: Ativado
+Nameplates & Names > Game options Friendly, plates: cut: Suas opções do jogo: Ativado
+Nameplates & Names > Game options NPCs, names: cut: Suas opções do jogo: Ativado
+Nameplates & Names > Game options NPCs, plates: cut: Suas opções do jogo: Ativado
 Quadros avançados > Not running: cut: A barra de progresso de voo dele (Show f
 Quadros avançados > Not running: cut: Controller Forever missing buffs
 Quadros avançados > Not running: cut: Forever Enhanced Cooldown Manager (2)
 Quadros avançados > Not running: cut: O aviso de botão dele sobre o que você
 Quadros avançados > Not running: cut: On the personal resource display
 Quadros avançados > Not running: cut: Os alertas de ativação dele em volta d
-Quadros de unidade > Personal Resources: past: 95% (+13)
-Quadros de unidade: past: 95% (+13)
-Quadros padrão > Chat: cut: Botão do menu de bate-papo
-Quadros padrão > Menus & Info: cut: Caixas de evento (topo da tela)
-Quadros padrão > Menus & Info: cut: Falantes do bate-papo de voz
-Quadros padrão > Menus & Info: cut: Indicador de equip. danificado
-Quadros padrão > Minimap: cut: Caixas de objetivo (abaixo do minimapa)
-Quadros padrão > Party & Raid: cut: Gerenciador de quadros de raide
-Quadros padrão > Unit Frames > Destaque: cut: Destaque próprio: Desativado
-Range Vision > Alerts > Camera's range popup: past: "Corpo a corpo" past its icon
-Range Vision > Alerts > Click's range popup: past: "Corpo a corpo" past its icon
-Range Vision > Alerts > Edge's range popup: past: "Corpo a corpo" past its icon
-Range Vision > Alerts > Frame's range popup: past: "Corpo a corpo" past its icon
-Range Vision > Alerts > Frame2's range popup: past: "Corpo a corpo" past its icon
-Range Vision > Alerts > Plate's range popup: past: "Corpo a corpo" past its icon
-Range Vision > Alerts > Plate2's range popup: past: "Corpo a corpo" past its icon
-Range Vision > Alerts > Plate3's range popup: past: "Corpo a corpo" past its icon
-Range Vision > Alerts > Self's range popup: past: "Corpo a corpo" past its icon
-Range Vision > Alerts > Sound's range popup: past: "Corpo a corpo" past its icon
-Range Vision > Alerts > You's range popup: past: "Corpo a corpo" past its icon
 Registro de gatilhos: cut: Nada ainda. Faça algo que um dos seus g
-Requer CineMode ou Placas visíveis: cut: Acenar, Olá, Prestar continência
-Requer CineMode ou Placas visíveis: cut: Agradecer, Reverenciar, Prestar continê
-Requer CineMode ou Placas visíveis: cut: Parabenizar, Comemorar, Aplaudir
-Rolagem: cut: A qualidade do item
-Texto sobre você > Aparência: past: Última luta nenhum ainda (+101)
-Texto sobre você > Geral: past: Última luta nenhum ainda (+101)
-Texto sobre você > Tipos: past: Última luta nenhum ainda (+101)
+Sob o mouse > A new group: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Alvo e foco: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Barras de ações 6-8: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Barras de ações do controle: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Barras de ações: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Barras de recurso pessoal: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Barras laterais: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Bate-papo: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Bônus: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Gerenciador de quadros de raide: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > In no group: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Jogador: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Minimapa: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > More: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Objective tracker: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Quadros de grupo: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Quadros de raide: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Recargas: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Alvo e foco: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Barras de ações 6-8: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Barras de ações do controle: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Barras de ações: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Barras de recurso pessoal: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Barras laterais: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Bate-papo: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Bônus: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Gerenciador de quadros de raide: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > In no group: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Jogador: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Minimapa: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > More: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Objective tracker: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Off, open: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Player, adding: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Player, its parts: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Player, nothing found: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Pointing at the player: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Quadros de grupo: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Quadros de raide: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Recargas: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse: cut: Gerenciador de quadros de raide  ·  not
 Tonalidade de cor: clash: Onírica / +
 Tonalidade de cor: cut: Nova tonalidade
 Vínculos > Links: cut: Barras de vida e poder
 Vínculos > Links: cut: Gerenciador de recargas
-Vínculos > Links: past: Button 28x14 in Cronômetro de golpes (+214)
-Vínculos > Links: past: Button 28x14 in Gerenciador de recargas (+78)
-Vínculos > Links: past: Cronômetro de golpes (+221)
-Vínculos > Links: past: Frame 173x24 in Cronômetro de golpes (+221)
-Vínculos > Links: past: Frame 173x44 in Frame (+221)
-Vínculos > Links: past: Frame 182x24 in Gerenciador de recargas (+85)
-Vínculos > Links: past: Frame 182x44 in Frame (+85)
-Vínculos > Links: past: Gerenciador de recargas (+45)
-Vínculos > Links: past: Gerenciador de recargas (+85)
 Vínculos: cut: Barras de vida e poder
-Vínculos: past: Cronômetro de golpes (+221)
-Vínculos: past: Gerenciador de recargas (+85)
 Zonas: cut: Clima embutido: Sem tonalidade

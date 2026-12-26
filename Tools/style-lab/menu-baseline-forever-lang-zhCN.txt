@@ -1,9 +1,4 @@
-CineMode > 设置 > 配置文件: cut: Cinema，镜头在你的肩膀上方。
-CineMode > 设置 > 配置文件: cut: 你的界面会淡出，在你需要时
-CineMode > 设置 > 配置文件: cut: 全部关闭。只开启你想要的部
-CineMode > 设置 > 配置文件: cut: 界面尽可能少，所有镜头和效
-CineMode > 设置 > 配置文件: cut: 轻度效果。只有在你随行观光
-保留的游戏设置: cut: 262 more
+保留的游戏设置: cut: 338 more
 保留的游戏设置: cut: Floating combat text on
 保留的游戏设置: cut: Game's damage numbers off
 保留的游戏设置: cut: Game's heal numbers off
@@ -28,18 +23,20 @@ CineMode > 设置 > 配置文件: cut: 轻度效果。只有在你随行观光
 模块编辑器: cut: 也包括综合和交易
 模块编辑器: cut: 宽银幕黑边和色调
 模块编辑器: cut: 战斗中也保持
+模块编辑器: cut: 没有NPC闲聊
 模块编辑器: cut: 飞行、传送和暂离
-游戏设置: cut: 8 more
+游戏设置: cut: 10 more
 游戏设置: cut: CineMode淡姓名板, 地下城和团队
 游戏设置: cut: Duel Vision, CineMode淡姓名板
 游戏设置: cut: Nameplate Style: buff and debuff padding
 游戏设置: cut: Nameplate Style: buff and debuff scale
 游戏设置: cut: Nameplate Style: plate size
+游戏设置: cut: nameplateMaxScaleDistance
+游戏设置: cut: nameplateMinScaleDistance
 游戏设置: cut: 地下城和团队副本中的CineMode, 
 游戏设置: cut: 淡出的姓名板无法点击, CineMode
 游戏设置: cut: 淡出的姓名板无法点击, Duel Vis
 游戏设置: cut: 淡出的姓名板无法点击, 地下
-游戏设置: cut: 脱战CineMode, 战斗文字风格, Game
 触发条件: cut: You sit by a fire from its card or fire 
 镜头设置 > RP漫步镜头: past: 聊天镜头 (+30)
 镜头设置 > RP漫步镜头: past: 鼠标转向 (+88)
@@ -72,4 +69,5 @@ CineMode > 设置 > 配置文件: cut: 轻度效果。只有在你随行观光
 高级框体 > Not running: cut: Forever Enhanced Cooldown Manager (2)
 高级框体 > Not running: cut: On the personal resource display
 高级框体 > Not running: cut: 其在可对话或可拾取对象上方
-鼠标提示: cut: tipenemy or (tipgather or tipquest or ti
+鼠标提示 > All on > 鼠标提示: cut: tipenemy or (tipgather or tipquest or ti
+鼠标提示 > 鼠标提示: cut: tipenemy or (tipgather or tipquest or ti

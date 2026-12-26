@@ -1,10 +1,4 @@
-CineMode > 設定 > 設定檔: cut: Cinema，鏡頭在你的肩膀上方。
-CineMode > 設定 > 設定檔: cut: 介面盡可能少，附上所有鏡頭
-CineMode > 設定 > 設定檔: cut: 你的介面會淡出,並在你需要時
-CineMode > 設定 > 設定檔: cut: 全部關閉。只開啟你想要的部
-CineMode > 設定 > 設定檔: cut: 只隱藏你的介面。沒有額外功
-CineMode > 設定 > 設定檔: cut: 輕度使用。只有在你單純乘坐
-保留的遊戲設定: cut: 262 more
+保留的遊戲設定: cut: 338 more
 保留的遊戲設定: cut: Floating combat text on
 保留的遊戲設定: cut: Game's damage numbers off
 保留的遊戲設定: cut: Game's heal numbers off
@@ -27,26 +21,28 @@ CineMode > 設定 > 設定檔: cut: 輕度使用。只有在你單純乘坐
 模組編輯器: cut: CineMode 中
 模組編輯器: cut: WoW Forever 的
 模組編輯器: cut: 也包括綜合和交易
+模組編輯器: cut: 沒有 NPC 閒聊
 模組編輯器: cut: 鏡頭播放音樂
 模組編輯器: cut: 飛行、傳送與暫離
-滑鼠提示: cut: tipenemy or (tipgather or tipquest or ti
+滑鼠提示 > All on > 滑鼠提示: cut: tipenemy or (tipgather or tipquest or ti
+滑鼠提示 > 滑鼠提示: cut: tipenemy or (tipgather or tipquest or ti
 觸發條件: cut: You sit by a fire from its card or fire 
 進階框架 > Not running: cut: Controller Forever missing buffs
 進階框架 > Not running: cut: Forever Enhanced Cooldown Manager (2)
 進階框架 > Not running: cut: On the personal resource display
 進階框架 > Not running: cut: 它在可對話或拾取對象上方的
-遊戲設定: cut: 6 more
+遊戲設定: cut: 8 more
 遊戲設定: cut: CineMode淡名條, 地城與團隊副本
 遊戲設定: cut: Duel Vision, CineMode淡名條
 遊戲設定: cut: Nameplate Style: buff and debuff padding
 遊戲設定: cut: Nameplate Style: buff and debuff scale
 遊戲設定: cut: Nameplate Style: plate size
+遊戲設定: cut: nameplateMaxScaleDistance
+遊戲設定: cut: nameplateMinScaleDistance
 遊戲設定: cut: 地城與團隊副本中的 CineMode, Ci
 遊戲設定: cut: 淡出的名條無法點擊, CineMode淡
 遊戲設定: cut: 淡出的名條無法點擊, Duel Vision
 遊戲設定: cut: 淡出的名條無法點擊, 地城與
-遊戲設定: cut: 非戰鬥CineMode, Game's heal numbers o
-遊戲設定: cut: 非戰鬥CineMode, Game's pet numbers of
 遊戲設定: cut: 非戰鬥CineMode, 戰鬥文字樣式, G
 鏡頭設定 > RP 漫步鏡頭: past: 滑鼠轉向 (+92)
 鏡頭設定 > RP 漫步鏡頭: past: 聊天鏡頭 (+34)
