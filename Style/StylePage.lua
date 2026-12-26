@@ -92,6 +92,8 @@ local function Unpack(text, part, writes)
 		if kind == "n" then value = tonumber(value) elseif kind == "b" then value = value == "true" end
 		-- (Only that part's own: a shared code's word is a stranger's.)
 		local at = ns.ThemePartOf(key)
+		-- (Which plate theme is on counts as Nameplates' own too, no part's by its name.)
+		if key == "plateTheme" then at = "Plates" end
 		if value ~= nil and at and (at == part.reach or at == part.more) and ns.KnownProfileSetting(key, value) then
 			writes[#writes + 1] = { key, value }
 		end
@@ -105,10 +107,11 @@ local function Edited()
 	for key in pairs(edited) do edited[key] = nil end
 	return ns.StylePartsEdited(edited)
 end
-local function Own(part)
-	return Set(REACH .. part.reach) == false or edited[part.reach] or part.more and edited[part.more]
+local function Differs(part) -- (from the theme's: settings of its own, or a plate theme of its own)
+	return edited[part.reach] or part.more and edited[part.more]
 		or part.reach == "Plates" and (Set("plateTheme") or "main") ~= "main"
 end
+local function Own(part) return Set(REACH .. part.reach) == false or Differs(part) end
 local State
 local function AllOf(part, found) if State(part) ~= "theme" then found.own = true end end
 local found = {}
@@ -158,9 +161,10 @@ function Choose(part, value, writes)
 		local themes = ns.StylePartWrites(part.reach, {})
 		if part.more then ns.StylePartWrites(part.more, themes) end
 		if part.reach == "Plates" then themes[#themes + 1] = { "plateTheme", "main" } end
-		if edited[part.reach] or part.more and edited[part.more] then Put(KEPT .. part.reach, Pack(themes)) end
+		if Differs(part) then Put(KEPT .. part.reach, Pack(themes)) end
 		for _, each in ipairs(themes) do writes[#writes + 1] = each end
-	elseif value == "own" and was == "theme" and Set(KEPT .. part.reach) ~= "" then
+	-- (From Off too, while what's there is the theme's still: Theme, Off, My own.)
+	elseif value == "own" and (was == "theme" or was == "off" and not Differs(part)) and Set(KEPT .. part.reach) ~= "" then
 		Unpack(Set(KEPT .. part.reach), part, writes)
 		Put(KEPT .. part.reach, "")
 	end
@@ -188,6 +192,8 @@ function P.Once(run, ...)
 end
 local function Write(words, writes)
 	if #writes == 0 then return end
+	-- (Every change here, as a theme picked: the frames it dresses can't all be touched in a fight.)
+	if not ns.StyleThemeOutOfFights() then return P.Draw() end
 	P.Once(Studio.Apply, Frame(), L["Style"] .. " · " .. words, writes)
 end
 local WORDS = { theme = "Theme", own = "My own", off = "Off", on = "On", game = "Game", cinematic = "Cinematic", yours = "Yours" }
