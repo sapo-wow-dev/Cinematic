@@ -360,9 +360,9 @@ function ns.MakeStyleJumbotron(kit, content, stack, width, list, fixed)
 	return preview
 end
 
--- "<" over a page opened from the Style page (StylePage.lua): Interface Recolor and Overrides (its Fonts, bars,
--- shapes), Your themes there too, and All Visions (a row of its list). title: the page's, put under it.
-function ns.StyleTabs(content, title, page)
+-- "<" over a page opened from the Style page's More (StylePage.lua): Interface Recolor, Overrides, Your themes and
+-- All Visions. title: the page's, put under it.
+function ns.StyleTabs(content, title)
 	local back = CreateFrame("Button", nil, content)
 	back.searchSkip = true
 	back:SetPoint("TOPLEFT", 8, -8)
@@ -371,11 +371,11 @@ function ns.StyleTabs(content, title, page)
 	arrow:SetText("<")
 	local words = back:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	words:SetPoint("LEFT", 20, 0)
-	words:SetText(page == "Visions Style" and L["Style"] or L["Fonts, bars, shapes"])
+	words:SetText(L["More"])
 	back:SetSize(24 + words:GetStringWidth(), 24)
 	back:SetScript("OnEnter", function() words:SetTextColor(1, 0.82, 0) end)
 	back:SetScript("OnLeave", function() words:SetTextColor(1, 1, 1) end)
-	back:SetScript("OnClick", function() ns.OpenOptions(page == "Visions Style" and "Style General" or "Style Quick") end)
+	back:SetScript("OnClick", function() ns.OpenOptions("Style Quick") end)
 	content.styleBack = back -- (the checks')
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", back, "BOTTOMLEFT", 8, -10)

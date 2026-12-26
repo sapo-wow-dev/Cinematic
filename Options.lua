@@ -4710,13 +4710,16 @@ function menu.MakePageBar(parent, box, opts)
 	local function PaintLoad()
 		local content = opts.content and opts.content()
 		local part = content and content.loadPart
+		-- (content.toolsInMenu: the search and this button in "..." there, the Style page; the user, 2026-12-26.)
+		local inMenu = content and content.toolsInMenu or false
+		find:SetShown(not inMenu and not box:IsShown())
 		if not part then
 			if load then load:Hide() end
 			return
 		end
 		if not load then
 			load = ns.MakeLoadButton(parent)
-			bar.load = load
+			bar.load, load.bar = load, bar
 			-- (Every hub's, the tests': the one up for a part, by ns.ShownLoadButton.)
 			ns.loadButtons = ns.loadButtons or {}
 			ns.loadButtons[#ns.loadButtons + 1] = load
@@ -4726,7 +4729,8 @@ function menu.MakePageBar(parent, box, opts)
 		load:ClearAllPoints()
 		load:SetPoint("RIGHT", find, "LEFT", -6, 0)
 		-- (Away while the search box is open in its place: the box is wide.)
-		load:SetShown(not box:IsShown())
+		load.inMenu = inMenu
+		load:SetShown(not inMenu and not box:IsShown())
 	end
 	bar.PaintLoad = PaintLoad
 	-- (Also as its hub shows again on the page it had, no repaint of the path
@@ -4844,6 +4848,11 @@ function menu.MakePageBar(parent, box, opts)
 	-- The page menu's entries ({ text, fn, red }): the tests' too.
 	function bar.MenuItems()
 		local items = {}
+		local shown = opts.content and opts.content()
+		if shown and shown.toolsInMenu then
+			items[1] = { L["Search this page"], bar.OpenSearch }
+			if load and load.part then items[2] = { load:GetText(), function() load:Click() end } end
+		end
 		local here = ns.FavoriteHere and ns.FavoriteHere()
 		if here and ns.SetFavorite then
 			local on = ns.IsFavorite(here)
@@ -19730,12 +19739,12 @@ do
 	end
 end
 
--- The top line's Load button on screen for part, or nil (the tests'). Also
+-- The top line's Load button on screen for part (or in its "...", inMenu), or nil (the tests'). Also
 -- what each one says, for a test's log when none is.
 function ns.ShownLoadButton(part)
 	local seen = {}
 	for _, button in ipairs(ns.loadButtons or {}) do
-		if button:IsVisible() and button.part == part then return button end
+		if button.part == part and (button:IsVisible() or button.inMenu and button:GetParent():IsVisible()) then return button end
 		seen[#seen + 1] = ("%s %s %s"):format(tostring(button.part), button:IsShown() and "shown" or "hidden",
 			button:IsVisible() and "visible" or "not visible")
 	end

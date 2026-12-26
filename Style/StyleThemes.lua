@@ -719,18 +719,6 @@ local function Vivid(color)
 	return out
 end
 ns.ThemeVivid = Vivid
--- A texture faded across, from one alpha to another.
-function ns.ThemeGradient(texture, r, g, b, from, to)
-	texture:SetColorTexture(1, 1, 1, 1)
-	if texture.SetGradient and CreateColor then
-		texture:SetGradient("HORIZONTAL", CreateColor(r, g, b, from), CreateColor(r, g, b, to))
-	elseif texture.SetGradientAlpha then
-		texture:SetGradientAlpha("HORIZONTAL", r, g, b, from, r, g, b, to)
-	else
-		texture:SetColorTexture(r, g, b, (from + to) / 2)
-	end
-end
-
 -- What a bar's fill fades from, toward its leading edge: so no bar's one color. r, g, b, a.
 function ns.ThemeBarDepth()
 	local theme = Active()

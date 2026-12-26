@@ -1,7 +1,8 @@
--- Cinematic: Style, one page (the mock the user OK'd 2026-12-25, Tools/style-one-page-mock.src.html; the plan
--- Tools/style-one-page-plan.md). On top a stage with one of everything a theme dresses, the themes in a strip under it,
--- then every part of the look: the theme's, your own, or off. Names have a box of their own, and Style has no switch: it
--- sits on the Interface heading, over the game's own frames only (Core.lua's OWN_LOOKS).
+-- Cinematic: Style, one page (Tools/style-one-page-plan.md; the choices in the picture since 2026-12-26, the user on the
+-- one before: "mostly just previewer": Tools/style-picture-mock.src.html). First a stage with one of everything a theme
+-- dresses, each with its name and its choice under it: the theme's, your own, or off. The themes in a strip under it, and
+-- one line, More: the parts with no sample, then fonts, bars and shapes. Style has no switch: it sits on Interface, over the game's own
+-- frames only (Core.lua's OWN_LOOKS); Names and Visions have a box of their own.
 -- What a choice sets: a part's page switch (Off), styleThemeReach<part> (a theme picked leaves My own and Off alone,
 -- StyleThemes.lua), and, back on Theme, that part's settings as the theme has them; yours are kept beside
 -- (styleOwnKept<part>) for My own. Every change is one step of Undo.
@@ -12,8 +13,10 @@ local K, Studio = ns.RowKit, ns.Studio
 if not (K and Studio and Studio.frames and Studio.frames.general and ns.StyleThemeWrites) then return end
 local L, C = ns.L, Studio.C
 local LOOK, Same = ns.LOOK_C, K.Same
-local WIDTH, STAGE, GAP = K.WIDTH, 138, 8
-local STRIP, LINE, NAMES, ROW, HEADING = 72, 34, 38, 36, 28
+local WIDTH, GAP = K.WIDTH, 8
+local STAGE, STAGE_LOW = 322, 146 -- (the first view's, and the pages' under it)
+local STRIP, LINE, ROW = 98, 36, 28
+local HALF = math.floor(WIDTH / 2) -- (two columns)
 local HIGH = 536 -- (all of it: to the window's bottom, no scroll bar)
 local PAGE, REACH, KEPT = "Style General", "styleThemeReach", "styleOwnKept"
 local P = { view = "home", pages = {}, rows = {} }
@@ -22,32 +25,43 @@ ns.stylePage = P
 -- The parts -----------------------------------------------------------------------------------------------
 -- kind: 3 Theme, My own, Off; 2 On, Off; 1 Theme, My own; "names". page: the one its name opens. switch: its look's
 -- (a Vision's off counts as My own: it's off on its own page). reach: its part of a theme, more: one that goes with it.
+-- into: has no row, goes with that one (Cast Bars by Unit Frames' own switch over them). all: every part into it at once.
 -- piece: its own on the stage. frame: whose refresh its switch needs, past the themes' own.
 local PARTS = {
 	{ id = "Names", group = "Names", kind = "names", page = "Name Style", piece = "name", icon = "INV_Misc_Note_01" },
 	{ id = "Unit Frames", group = "Interface", kind = 3, page = "Unit Style", switch = "ufStyle", reach = "Unit", piece = "unit" },
-	{ id = "Unit Frame Cast Bars", group = "Interface", kind = 2, page = "Unit Cast Style", switch = "unitCastStyle" },
+	{ id = "Unit Frame Cast Bars", group = "Interface", kind = 2, page = "Unit Cast Style", switch = "unitCastStyle", into = "Unit Frames" },
 	{ id = "Personal Resources", group = "Interface", kind = 3, page = "Personal Style", switch = "prdStyle", reach = "Personal", piece = "prd" },
 	{ id = "Raid Frames", group = "Interface", kind = 3, page = "Raid Style", switch = "rfStyle", reach = "Raid", piece = "raid" },
 	{ id = "Action Bars", group = "Interface", kind = 3, page = "Action Style", switch = "abStyle", reach = "Bars", piece = "action" },
 	{ id = "Cooldown Manager", group = "Interface", kind = 2, page = "Cooldown Manager", switch = "cdmStyle", frame = "cdm" },
-	{ id = "Combat Text", group = "Interface", kind = 2, page = "Combat Text Style", switch = "combatTextStyle", reach = "CombatText", frame = "ct" },
-	{ id = "Text on You", group = "Interface", kind = 2, page = "Self Text Style", switch = "selfTextStyle", frame = "self" },
 	{ id = "Nameplates", group = "Interface", kind = 3, page = "Nameplate Style", switch = "handlePlateStyle", reach = "Plates", more = "Casts", piece = "plate" },
 	{ id = "Chat Bubbles", group = "Interface", kind = 3, page = "Bubble Style", switch = "bubblesStyle", reach = "Bubbles" },
 	{ id = "Tooltips", group = "Interface", kind = 3, page = "Tooltip Style", switch = "tooltipStyle", reach = "Tooltips" },
 	{ id = "Minimap", group = "Interface", kind = 2, page = "Minimap Style", switch = "minimapStyle", reach = "Minimap" },
-	{ id = "All Visions", group = "Visions", kind = 1, page = "Visions Style", switch = "visionsStyle", reach = "AllVisions" },
-	{ id = "Damage Vision", group = "Visions", kind = 1, page = "Damage Vision", switch = "damageVisionLook", reach = "Damage" },
-	{ id = "Range Vision", group = "Visions", kind = 1, page = "Range Vision", switch = "rangeHintStyle", reach = "Range" },
-	{ id = "Quest Vision", group = "Visions", kind = 1, page = "Quest Vision", switch = "questTalkStyled", switch2 = "questItemStyle", reach = "Quest" },
-	{ id = "Roll Vision", group = "Visions", kind = 1, page = "Roll Vision", switch = "rollStyle", reach = "Roll" },
-	{ id = "Emote Vision", group = "Visions", kind = 1, page = "Emote Vision", switch = "emoteStyle", reach = "Emote" },
-	{ id = "Card Vision", group = "Visions", kind = 1, page = "Card Vision", reach = "Cards" },
+	{ id = "Combat Text", group = "Interface", kind = 2, page = "Combat Text Style", switch = "combatTextStyle", reach = "CombatText", frame = "ct" },
+	{ id = "Text on You", group = "Interface", kind = 2, page = "Self Text Style", switch = "selfTextStyle", frame = "self", into = "Combat Text" },
+	{ id = "Visions", group = "Visions", kind = 1, page = "Visions Style", all = true },
+	{ id = "All Visions", group = "Visions", kind = 1, page = "Visions Style", switch = "visionsStyle", reach = "AllVisions", into = "Visions" },
+	{ id = "Damage Vision", group = "Visions", kind = 1, page = "Damage Vision", switch = "damageVisionLook", reach = "Damage", into = "Visions" },
+	{ id = "Range Vision", group = "Visions", kind = 1, page = "Range Vision", switch = "rangeHintStyle", reach = "Range", into = "Visions" },
+	{ id = "Quest Vision", group = "Visions", kind = 1, page = "Quest Vision", switch = "questTalkStyled", switch2 = "questItemStyle", reach = "Quest", into = "Visions" },
+	{ id = "Roll Vision", group = "Visions", kind = 1, page = "Roll Vision", switch = "rollStyle", reach = "Roll", into = "Visions" },
+	{ id = "Emote Vision", group = "Visions", kind = 1, page = "Emote Vision", switch = "emoteStyle", reach = "Emote", into = "Visions" },
+	{ id = "Card Vision", group = "Visions", kind = 1, page = "Card Vision", reach = "Cards", into = "Visions" },
 }
 P.PARTS = PARTS
 for _, part in ipairs(PARTS) do
-	if part.kind == 3 or part.kind == 1 then ns.DEFAULTS[KEPT .. part.reach] = "" end
+	if part.reach and (part.kind == 3 or part.kind == 1) then ns.DEFAULTS[KEPT .. part.reach] = "" end
+end
+
+-- (One this client has.)
+local function Here(part)
+	return ns.PageMade(part.page) and not (ns.PageGone and ns.PageGone(part.page)) and (not part.switch or ns.DEFAULTS[part.switch] ~= nil)
+end
+-- The parts going with a row, called one by one.
+local function Into(part, run, ...)
+	for _, each in ipairs(PARTS) do if each.into == part.id and Here(each) then run(each, ...) end end
 end
 
 local function DB() return ns.GetDB and ns.GetDB() or ns.db or {} end
@@ -95,7 +109,15 @@ local function Own(part)
 	return Set(REACH .. part.reach) == false or edited[part.reach] or part.more and edited[part.more]
 		or part.reach == "Plates" and (Set("plateTheme") or "main") ~= "main"
 end
-local function State(part)
+local State
+local function AllOf(part, found) if State(part) ~= "theme" then found.own = true end end
+local found = {}
+function State(part)
+	if part.all then -- (one on its own: My own)
+		found.own = nil
+		Into(part, AllOf, found)
+		return found.own and "own" or "theme"
+	end
 	if part.kind == "names" then return Set("plateNameStyle") ~= false and ns.NameThemePicked() or nil end
 	local on = (not part.switch or Set(part.switch) ~= false) and (not part.switch2 or Set(part.switch2) ~= false)
 	if part.kind == 2 then return on and "on" or "off" end
@@ -107,7 +129,13 @@ P.State = function(part) Edited() return State(part) end
 local function Grey(part) return part.group == "Interface" and ns.MasterOff(part.switch) and true or false end
 
 -- What a choice writes, onto writes.
-local function Choose(part, value, writes)
+local Choose
+local function ChooseOf(part, value, writes) if State(part) ~= value then Choose(part, value, writes) end end
+function Choose(part, value, writes)
+	if part.all then
+		Into(part, ChooseOf, value, writes)
+		return writes
+	end
 	local function Put(key, to) writes[#writes + 1] = { key, to } end
 	if part.kind == "names" then
 		for _, each in ipairs(ns.NameThemeWrites(value) or {}) do writes[#writes + 1] = each end
@@ -117,6 +145,7 @@ local function Choose(part, value, writes)
 	if part.kind == 2 then
 		Put(part.switch, value == "on")
 		if part.reach then Put(REACH .. part.reach, value == "on") end -- (Off: a theme picked leaves it off)
+		Into(part, ChooseOf, value, writes)
 		return writes
 	end
 	local was = State(part)
@@ -167,14 +196,16 @@ local function Pick(part, value)
 	if value == State(part) then return end
 	Write(L[part.id] .. " > " .. L[WORDS[value]], Choose(part, value, {}))
 end
+-- Every part that can follow the theme, on it: a group's, or all (Interface's not while its switch is off).
+local function Follows(part, group)
+	return part.reach and (part.kind == 3 or part.kind == 1) and (not group or part.group == group) and Here(part)
+		and (part.group ~= "Interface" or Interface())
+end
 local function AllToTheme(group)
 	Edited()
 	local writes = {}
-	for _, row in ipairs(P.rows) do
-		local part = row.part
-		if part.group == group and (part.kind == 3 or part.kind == 1) and State(part) ~= "theme" then Choose(part, "theme", writes) end
-	end
-	Write(L[group] .. " > " .. L["All to Theme"], writes)
+	for _, part in ipairs(PARTS) do if Follows(part, group) then ChooseOf(part, "theme", writes) end end
+	Write(L["All to Theme"], writes)
 end
 -- The parts with settings of their own: a theme picked leaves them.
 local function Held()
@@ -198,9 +229,16 @@ end
 P.Pick, P.PickTheme, P.AllToTheme = Pick, PickTheme, AllToTheme
 
 -- The stage -------------------------------------------------------------------------------------------------
--- (Each piece drawn by its own page's code, at its middle and in the room the mock gives it.)
-local SPOTS = { unit = { 108, 45, 168, 58 }, prd = { 108, 101, 165, 24 }, plate = { 312, 47, 190, 84 }, action = { 312, 108, 160, 34 },
-	raid = { 506, 48, 150, 74 }, name = { 506, 111, 190, 34 } }
+-- (Each piece drawn by its own page's code, at its middle and in the room it has: on the first view, and under a page.)
+local BIG = { unit = { 105, 65, 180, 84 }, prd = { 304, 65, 178, 30 }, raid = { 503, 65, 172, 94 },
+	action = { 105, 208, 180, 48 }, plate = { 304, 207, 190, 84 }, name = { 503, 208, 188, 40 } }
+local LOW = { unit = { 105, 40, 150, 60 }, prd = { 304, 40, 150, 25 }, raid = { 503, 40, 150, 60 },
+	action = { 105, 108, 150, 40 }, plate = { 304, 103, 180, 84 }, name = { 503, 108, 186, 34 } }
+-- (The first view's cells, a sample and its choice in each: from the left, from the top, how high.)
+local CELL_W, CAP = 197, 34
+local CELLS = { unit = { 7, 10, 146 }, prd = { 206, 10, 146 }, raid = { 405, 10, 146 },
+	action = { 7, 164, 124 }, plate = { 206, 164, 124 }, name = { 405, 164, 124 } }
+local function Spot(id) return (P.view == "home" and BIG or LOW)[id] end
 local MAKE = {}
 function MAKE.unit(box)
 	local sample = ns.MakeUnitFrameSample(box, "PLAYER")
@@ -247,12 +285,12 @@ function MAKE.action(box)
 	end
 end
 function MAKE.plate(box)
-	local holder = ns.MakePlateRowLookPreview(box, SPOTS.plate[3], "others", { oneList = true })
+	local holder = ns.MakePlateRowLookPreview(box, BIG.plate[3], "others", { oneList = true })
 	holder:ClearAllPoints()
 	holder:SetAllPoints(box)
 	holder.zoomSkip, holder.noAutoFit, holder.plainStage, holder.iconRows = true, true, true, true
 	holder.lookD, holder.ownReserve, holder.ownGuides, holder.hideUnits = true, true, true, true
-	holder.maxScale, holder.fitToHeight, holder.stageH = 1.4, true, SPOTS.plate[4]
+	holder.maxScale, holder.fitToHeight = 1.4, true
 	for _, piece in ipairs({ holder.sceneButton, holder.unitDropdown, holder.stateDropdown }) do
 		if piece then
 			piece:Hide()
@@ -262,7 +300,9 @@ function MAKE.plate(box)
 	holder:EnableMouse(false)
 	return holder, function()
 		holder.states, holder.sample, holder.kind = {}, 1, "others"
-		ns.PlatePreviewFit(holder, SPOTS.plate[3], SPOTS.plate[4], 0)
+		local spot = Spot("plate")
+		holder.stageH = spot[4]
+		ns.PlatePreviewFit(holder, spot[3], spot[4], 0)
 	end
 end
 function MAKE.name(box)
@@ -270,7 +310,11 @@ function MAKE.name(box)
 	unit:SetAllPoints()
 	local sample = ns.MakeNameSample(unit)
 	return unit, function()
+		local room = Spot("name")[3]
 		local w, h, shift, lined = ns.DrawNameSample(sample, "ServiceNPCs", { px = 17 })
+		if w > room then -- (a long one, Russian: smaller)
+			w, h, shift, lined = ns.DrawNameSample(sample, "ServiceNPCs", { px = math.max(10, math.floor(17 * room / w)) })
+		end
 		sample.text:ClearAllPoints()
 		if shift > 0 and not lined then
 			sample.text:SetPoint("CENTER", unit, "CENTER", shift, 0)
@@ -284,28 +328,53 @@ local PART_OF = {}
 for _, part in ipairs(PARTS) do if part.piece then PART_OF[part.piece] = part end end
 
 local function MakePiece(id)
-	local spot = SPOTS[id]
+	local at = CELLS[id]
+	local cell = CreateFrame("Frame", nil, P.caps)
+	cell:SetPoint("TOPLEFT", at[1], -at[2])
+	cell:SetSize(CELL_W, at[3])
+	cell.back = CreateFrame("Frame", nil, cell)
+	cell.back:SetAllPoints()
+	cell.back:EnableMouse(false)
+	cell.back:Hide()
 	local box = CreateFrame("Frame", nil, P.stage)
-	box:SetPoint("CENTER", P.stage, "TOPLEFT", spot[1], -spot[2])
-	box:SetSize(spot[3], spot[4])
+	box:SetSize(BIG[id][3], BIG[id][4])
 	local sample, Dress = MAKE[id](box)
 	local over = CreateFrame("Button", nil, P.stage)
 	over:SetFrameLevel(P.stage:GetFrameLevel() + 80)
-	over:SetAllPoints(box)
 	over.lit = CreateFrame("Frame", nil, over)
 	over.lit:SetPoint("TOPLEFT", -3, 3)
 	over.lit:SetPoint("BOTTOMRIGHT", 3, -3)
 	over.lit:EnableMouse(false)
 	ns.RoundBox(over.lit, { 0, 0, 0, 0 }, { 0.75, 0.75, 0.75 }, 6)
 	over.lit:Hide()
-	over:SetScript("OnEnter", function(self) self.lit:Show() end)
-	over:SetScript("OnLeave", function(self) self.lit:Hide() end)
-	over:SetScript("OnClick", function() P.Show(PART_OF[id]) end)
-	local piece = { id = id, box = box, sample = sample, over = over }
+	-- (Pointed at: its cell on the first view, a line round it on More.)
+	function cell.Glow(on, gold)
+		if on then ns.RoundBox(cell.back, gold and { 1, 0.82, 0, 0.14 } or { 1, 1, 1, 0.05 }, { 0, 0, 0, 0 }, 10) end
+		cell.back:SetShown(on)
+	end
+	over:SetScript("OnEnter", function(self) if P.view == "home" then cell.Glow(true) else self.lit:Show() end end)
+	over:SetScript("OnLeave", function(self)
+		self.lit:Hide()
+		cell.Glow(false)
+	end)
+	over:SetScript("OnClick", function() ns.OpenOptions(PART_OF[id].page) end)
+	C.Tip(over, L[PART_OF[id].id])
+	local piece = { id = id, box = box, sample = sample, over = over, cell = cell }
 	function piece.Draw()
+		local spot = Spot(id)
+		box:ClearAllPoints()
+		box:SetPoint("CENTER", P.stage, "TOPLEFT", spot[1], -spot[2])
+		box:SetSize(spot[3], spot[4])
+		over:ClearAllPoints()
+		if P.view == "home" then
+			over:SetPoint("TOPLEFT", cell)
+			over:SetPoint("BOTTOMRIGHT", cell, 0, CAP)
+		else
+			over:SetAllPoints(box)
+		end
 		local w, h = Dress()
 		if not w then return end
-		local fit = math.min(spot[3] / math.max(1, w), spot[4] / math.max(1, h), 1.3)
+		local fit = math.min(spot[3] / math.max(1, w), spot[4] / math.max(1, h), 2)
 		sample:SetScale(fit)
 		sample:ClearAllPoints()
 		sample:SetPoint("TOPLEFT", box, "CENTER", -w / 2, h / 2)
@@ -321,15 +390,11 @@ function P.DrawStage()
 	local last = Studio.CanUndo()
 	P.undo:SetShown(last ~= nil and last:find(L["Style"] .. " · ", 1, true) == 1)
 end
--- A row pointed at: the stage's other pieces dimmed.
-local function Point(part)
-	for _, piece in ipairs(P.pieces) do piece.box:SetAlpha(part and part.piece and part.piece ~= piece.id and 0.25 or 1) end
-end
 
 -- The themes ------------------------------------------------------------------------------------------------
--- (Six at a time, a small player frame each in its theme: the cards turned to other themes as the strip goes along.
+-- (Five at a time, a small player frame each in its theme: the cards turned to other themes as the strip goes along.
 -- Unit frames of your own, or off, take nothing of the theme's: let in while a card's drawn.)
-local CARD_W, SHOWN = 94, 6
+local CARD_W, SHOWN = 112, 5
 local function DrawCard(card)
 	local db, theme = DB(), card.theme
 	local reach, look = db[REACH .. "Unit"], db.ufStyle
@@ -343,26 +408,26 @@ local function DrawCard(card)
 	if ns.BumpSettings then ns.BumpSettings() end
 	if not ok then error(err, 0) end
 	local w, h = card.sample:GetWidth(), card.sample:GetHeight()
-	local fit = math.min(80 / math.max(1, w), 32 / math.max(1, h))
+	local fit = math.min(98 / math.max(1, w), 42 / math.max(1, h))
 	card.sample:SetScale(fit)
 	card.sample:ClearAllPoints()
-	card.sample:SetPoint("TOPLEFT", card, "TOP", -w / 2, -(24 / fit - h / 2))
+	card.sample:SetPoint("TOPLEFT", card, "TOP", -w / 2, -(36 / fit - h / 2))
 end
 local function MakeThemeCard(strip, i)
 	local card = CreateFrame("Button", nil, strip)
 	card:SetPoint("LEFT", 24 + (i - 1) * CARD_W, 0)
-	card:SetSize(CARD_W, 68)
+	card:SetSize(CARD_W, 94)
 	card.sample = ns.MakeUnitFrameSample(card, "PLAYER")
 	card.sample:SetScript("OnShow", nil) -- (its own refresh would draw it in the theme in use)
 	card.over = CreateFrame("Frame", nil, card)
 	card.over:SetAllPoints()
 	card.over:SetFrameLevel(card:GetFrameLevel() + 40)
 	card.over:EnableMouse(false)
-	card.name = K.Text(card.over, "GameFontHighlightSmall", "", "BOTTOM", 0)
-	card.name:SetPoint("BOTTOM", 0, 7)
+	card.name = K.Text(card.over, K.WORD_FONT, "", "BOTTOM", 0)
+	card.name:SetPoint("BOTTOM", 0, 10)
 	function card:Paint()
 		local on = self.theme and self.theme.key == (Set("styleTheme") or "game")
-		ns.RoundBox(self.over, { 0, 0, 0, 0 }, on and { 1, 0.82, 0 } or { 0, 0, 0, 0 }, 8)
+		ns.RoundBox(self.over, { 0, 0, 0, 0 }, on and { 1, 0.82, 0 } or { 0, 0, 0, 0 }, 10)
 		local gold = on or P.try == (self.theme and self.theme.key)
 		if gold then self.name:SetTextColor(1, 0.82, 0) else self.name:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end
 	end
@@ -427,142 +492,263 @@ local function ToPicked()
 end
 
 -- The rows --------------------------------------------------------------------------------------------------
-local THEME = { { "theme", L["Theme"] }, { "own", L["My own"] } }
-local OWN = { THEME[1], THEME[2], { "off", L["Off"] } }
-local OFF = { { "on", L["On"] }, { "off", L["Off"] } }
+-- (Their words in your language: it's in place only after the files have loaded.)
+local THEME, OWN, OFF, NAME
+ns.OnLanguage(function()
+	THEME = { { "theme", L["Theme"] }, { "own", L["My own"] } }
+	OWN = { THEME[1], THEME[2], { "off", L["Off"] } }
+	OFF = { { "on", L["On"] }, { "off", L["Off"] } }
+	NAME = { { "game", L["Game"] }, { "cinematic", L["Cinematic"] } }
+end)
 local function Options(part)
 	if part.kind == 3 then return OWN elseif part.kind == 2 then return OFF elseif part.kind == 1 then return THEME end
-	local list = { { "game", L["Game"] }, { "cinematic", L["Cinematic"] } }
-	if ns.NameThemeYours() then list[3] = { "yours", L["Yours"] } end
-	return list
+	NAME[3] = ns.NameThemeYours() and { "yours", L["Yours"] } or nil
+	return NAME
 end
--- (Every row's segments in the same columns: as wide as their words need, in any language.)
-local wide = {}
-local function Wide(text, least)
-	if not wide[text] then
-		P.measure:SetText(text)
-		wide[text] = math.max(least, math.ceil(P.measure:GetStringWidth()) + 18)
+-- A name in half the page: too long, as some languages' are, a little smaller, and cut only after that.
+local function FitName(text, room)
+	text:SetTextScale(1)
+	text:SetWidth(0)
+	local scale = 1
+	while scale > 0.75 and text:GetStringWidth() > room do
+		scale = scale - 0.05
+		text:SetTextScale(scale)
 	end
-	return wide[text]
+	if text:GetStringWidth() > room then text:SetWidth(math.max(1, room)) end
 end
-local function Paint(row)
-	local part, seg = row.part, row.seg
-	seg:SetOptions(Options(part), State(part))
-	local own = math.max(Wide(L["Theme"], 62), Wide(L["My own"], 62))
-	local off = Wide(L["Off"], 46)
-	local x = 2
-	for i, b in ipairs(seg.buttons) do
-		if b:IsShown() then
-			local w = part.kind == "names" and math.max(Wide(L["Game"], 85), Wide(L["Cinematic"], 85), Wide(L["Yours"], 46))
-				or part.kind == 2 and i == 1 and own * 2 + 2 or b.value == "off" and off or own
-			b:SetWidth(w)
-			b:ClearAllPoints()
-			b:SetPoint("LEFT", x, 0)
-			x = x + w + 2
+-- A choice, in a small rounded button that opens the others: grey as the theme has it, white once it's yours.
+local TONES = { quiet = { LOOK.SOFT, { 0.34, 0.34, 0.36 } }, own = { { 1, 1, 1 }, { 0.68, 0.68, 0.7 } }, lit = { { 1, 0.82, 0 }, { 1, 0.82, 0 } } }
+local PILL = { 0.06, 0.06, 0.07, 0.7 }
+local PILL_ROOM = 32 -- (beside its words)
+local function Word(parent, onOpen)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetHeight(24)
+	b.words = K.Text(b, K.WORD_FONT, "", "LEFT", 10)
+	b.arrow = C.DownArrow(b)
+	b.arrow:SetDesaturated(true)
+	b.arrow:SetPoint("RIGHT", -8, -4) -- (its picture is in its upper half: level with the word)
+	b.arrow:SetVertexColor(0.6, 0.6, 0.62)
+	function b:Tone()
+		local open = P.menu and P.menu:IsShown() and P.menu.anchor == self
+		local tone = TONES[(open or self:IsMouseOver()) and "lit" or self.own and "own" or "quiet"]
+		self.words:SetTextColor(tone[1][1], tone[1][2], tone[1][3])
+		ns.RoundBox(self, PILL, tone[2], 12)
+	end
+	b:SetScript("OnEnter", b.Tone)
+	b:SetScript("OnLeave", b.Tone)
+	b:SetScript("OnClick", onOpen)
+	-- (room: beside a name; longer, as a font's or in some languages, cut.)
+	function b:Say(words, own, room)
+		self.own = own
+		self.words:SetWidth(0)
+		self.words:SetText(words)
+		local wide = math.ceil(self.words:GetStringWidth())
+		if wide + PILL_ROOM > room then
+			wide = room - PILL_ROOM
+			self.words:SetWidth(wide)
+		end
+		self:SetWidth(wide + PILL_ROOM)
+		self:Tone()
+	end
+	return b
+end
+-- Its choices, a small rounded list under it (over it where there's no room). Closed by a click elsewhere, Esc or its
+-- page going; the mouse is heard only while it's open.
+local function MakeMenu()
+	local m = CreateFrame("Frame", nil, P.root)
+	m:SetFrameStrata("FULLSCREEN_DIALOG")
+	m:EnableMouse(true)
+	m.searchSkip = true
+	ns.RoundBox(m, { 0.06, 0.06, 0.07 }, { 0.34, 0.34, 0.36 }, 8)
+	m.lit = m:CreateTexture(nil, "ARTWORK")
+	m.lit:SetColorTexture(1, 1, 1, 0.08)
+	m.buttons = {}
+	m:Hide()
+	m:SetScript("OnShow", function() m:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
+	m:SetScript("OnHide", function()
+		m:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+		m:Hide()
+		local anchor = m.anchor
+		m.anchor = nil
+		if anchor and anchor.Tone then anchor:Tone() end
+	end)
+	m:SetScript("OnEvent", function()
+		if not (m:IsMouseOver() or m.anchor and m.anchor:IsMouseOver()) then m:Hide() end
+	end)
+	return m
+end
+-- Under what opened it, or over it with no room there.
+local function OpenAt(m, anchor, wide, high)
+	m.anchor = anchor
+	m:SetSize(wide, high)
+	m:ClearAllPoints()
+	local low, floor = anchor:GetBottom(), P.root:GetBottom()
+	if low and floor and low - floor < high + 2 then
+		m:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 1)
+	else
+		m:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -1)
+	end
+	m:Show()
+end
+local function OpenMenu(anchor, options, value, onPick)
+	local m = P.menu or MakeMenu()
+	P.menu = m
+	local again = m:IsShown() and m.anchor == anchor
+	m:Hide()
+	if again then return end
+	local wide = 100
+	for i, option in ipairs(options) do
+		local b = m.buttons[i]
+		if not b then
+			b = CreateFrame("Button", nil, m)
+			b:SetPoint("TOPLEFT", 5, -5 - (i - 1) * 26)
+			b:SetPoint("RIGHT", -5, 0)
+			b:SetHeight(26)
+			b.words = K.Text(b, K.WORD_FONT, "", "LEFT", 9)
+			b:SetScript("OnEnter", function(self)
+				m.lit:SetAllPoints(self)
+				m.lit:Show()
+			end)
+			b:SetScript("OnLeave", function() m.lit:Hide() end)
+			b:SetScript("OnClick", function(self)
+				local pick, to = m.onPick, self.value
+				m:Hide()
+				pick(to)
+			end)
+			m.buttons[i] = b
+		end
+		b.value = option[1]
+		b.words:SetText(option[2])
+		if option[1] == value then b.words:SetTextColor(1, 0.82, 0) else b.words:SetTextColor(0.88, 0.88, 0.88) end
+		b:Show()
+		wide = math.max(wide, math.ceil(b.words:GetStringWidth()) + 28)
+	end
+	for i = #options + 1, #m.buttons do m.buttons[i]:Hide() end
+	m.lit:Hide()
+	m.onPick = onPick
+	OpenAt(m, anchor, wide, #options * 26 + 10)
+end
+local function CloseMenu()
+	local shut
+	for _, m in ipairs({ P.menu or false, P.colors or false }) do
+		if m and m:IsShown() then
+			m:Hide()
+			shut = true
 		end
 	end
-	seg:SetWidth(x)
-	local right = part.kind == 1 and 13 + off + 2 or 13
-	seg:ClearAllPoints()
-	seg:SetPoint("RIGHT", -right, 0)
-	K.Fit(row.name, WIDTH - right - x - 46 - 8)
+	return shut
+end
+P.CloseMenu = CloseMenu
+local function Paint(row)
+	local part, state = row.part, State(row.part)
+	local words = L["Off"] -- (names neither, their switch off on their own page)
+	for _, option in ipairs(Options(part)) do if option[1] == state then words = option[2] end end
+	row.pick:Say(words, state ~= Options(part)[1][1] and not (part.kind == "names" and state == "cinematic"), 112)
+	FitName(row.name, row.middle and P.stack and CELL_W - 8 or row.room - row.pick:GetWidth())
 	row.open:SetWidth(math.max(1, row.name:GetStringWidth()))
+	if row.middle and not P.stack then -- (under a sample: the two of them in its middle)
+		row.open:SetPoint("LEFT", (CELL_W - row.open:GetWidth() - 7 - row.pick:GetWidth()) / 2, 0)
+	end
 	local grey = Grey(part)
 	row:SetAlpha(grey and 0.35 or 1)
 	row.shield:SetShown(grey)
 end
-local function MakeRow(parent, part, y, high)
-	local row = CreateFrame("Frame", nil, parent)
-	row.part = part
-	row:SetPoint("TOPLEFT", 0, -y)
-	row:SetSize(WIDTH, high)
-	row.back = row:CreateTexture(nil, "BACKGROUND")
-	row.back:SetAllPoints()
-	row.back:SetColorTexture(1, 1, 1, 0.03)
-	row.back:Hide()
-	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(24, 24)
-	row.icon:SetPoint("LEFT", 12, 0)
-	row.icon:SetTexture(part.icon and "Interface\\Icons\\" .. part.icon or ns.PagePath(part.page).icon)
-	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+-- A part's name, which opens its page, and its choice.
+local function MakeRow(row, part, font, x, Glow)
+	row.part, row.Glow = part, Glow
 	row.open = CreateFrame("Button", nil, row)
-	row.open:SetPoint("LEFT", 46, 0)
-	row.open:SetHeight(high - 4)
-	row.name = K.Text(row.open, K.VALUE_FONT, L[part.id], "LEFT", 0)
-	row.seg = K.Segments(row, function(value) Pick(part, value) end)
+	row.open:SetPoint("LEFT", x, 0)
+	row.open:SetHeight(24)
+	row.name = K.Text(row.open, font, L[part.id], "LEFT", 0)
 	row.shield = CreateFrame("Button", nil, row)
 	row.shield:SetAllPoints()
 	row.shield:SetFrameLevel(row:GetFrameLevel() + 30)
-	local function Over(on)
-		row.back:SetShown(on)
-		Point(on and part or nil)
-	end
-	row:SetScript("OnEnter", function() Over(true) end)
-	row:SetScript("OnLeave", function() Over(row:IsMouseOver() and not row.shield:IsShown()) end)
+	row.pick = Word(row, function(self)
+		OpenMenu(self, Options(part), State(part), function(value) Pick(part, value) end)
+		self:Tone()
+	end)
+	local function Leave() Glow(row:IsMouseOver() and not row.shield:IsShown()) end
+	row.pick:HookScript("OnEnter", function() Glow(true) end)
+	row.pick:HookScript("OnLeave", Leave)
+	row:SetScript("OnEnter", function() Glow(true) end)
+	row:SetScript("OnLeave", Leave)
 	if row.SetMouseClickEnabled then row:SetMouseClickEnabled(false) end
 	row.open:SetScript("OnEnter", function()
 		row.name:SetTextColor(1, 0.82, 0)
-		Over(true)
+		Glow(true)
 	end)
 	row.open:SetScript("OnLeave", function()
 		row.name:SetTextColor(1, 1, 1)
-		Over(row:IsMouseOver())
+		Leave()
 	end)
 	row.open:SetScript("OnClick", function() ns.OpenOptions(part.page) end)
 	P.rows[#P.rows + 1] = row
 	return row
 end
--- A piece on the stage clicked, or a search match: its row brought into view, lit a moment.
+-- Under a sample on the stage.
+local function MakeCaption(piece)
+	local part = PART_OF[piece.id]
+	if not Here(part) then return end
+	local row = CreateFrame("Frame", nil, piece.cell)
+	row:SetFrameLevel(P.stage:GetFrameLevel() + 85)
+	row:SetPoint("BOTTOMLEFT")
+	row:SetSize(CELL_W, CAP)
+	row.middle, row.room = true, CELL_W - 4 - 7
+	MakeRow(row, part, K.WORD_FONT, 0, piece.cell.Glow)
+	row.pick:SetPoint("LEFT", row.open, "RIGHT", 7, 0)
+	piece.row = row
+end
+-- Where the words are too long for that (English too, in the game's own font), the choice under its name: all six alike, whatever each is set to
+-- (its longest choice measured, once).
+local function Stack()
+	if P.stack ~= nil then return end
+	P.stack = false
+	for _, piece in ipairs(P.pieces) do
+		local row = piece.row
+		if row then
+			local most = 0
+			for _, option in ipairs(Options(row.part)) do
+				row.pick:Say(option[2], false, 112)
+				most = math.max(most, row.pick:GetWidth())
+			end
+			row.name:SetWidth(0)
+			row.name:SetTextScale(1)
+			if row.name:GetStringWidth() > (row.room - most) / 0.85 then P.stack = true end
+		end
+	end
+	if not P.stack then return end
+	for _, piece in ipairs(P.pieces) do
+		local row = piece.row
+		if row then
+			row.open:ClearAllPoints()
+			row.open:SetPoint("CENTER", 0, 13)
+			row.open:SetHeight(14)
+			row.pick:ClearAllPoints()
+			row.pick:SetPoint("CENTER", 0, -7)
+		end
+	end
+end
+-- A search match: its row (the one it goes into), lit a moment.
 function P.Show(part)
-	if P.view ~= "home" then P.Go("home") end
+	local shown = part
+	for _, each in ipairs(PARTS) do if each.id == part.into then shown = each end end
+	P.Go(shown.piece and "home" or "more")
 	for _, row in ipairs(P.rows) do
-		if row.part == part then
-			if row.at then P.scroll.To(row.at - 70) end
-			row.back:SetColorTexture(1, 0.82, 0, 0.14)
-			row.back:Show()
-			C_Timer.After(1, function()
-				row.back:SetColorTexture(1, 1, 1, 0.03)
-				row.back:SetShown(row:IsMouseOver())
-			end)
+		if row.part == shown then
+			row.Glow(true, true)
+			C_Timer.After(1, function() row.Glow(row:IsMouseOver()) end)
 			return row
 		end
 	end
 end
 
--- A heading over a group, staying at the box's top while its rows pass under it.
-local function MakeHeading(view, group)
-	local head = CreateFrame("Frame", nil, view)
-	head:SetSize(WIDTH - 4, HEADING)
-	head:SetFrameLevel(view:GetFrameLevel() + 60)
-	head.ground = head:CreateTexture(nil, "BACKGROUND")
-	head.ground:SetAllPoints()
-	head.ground:SetColorTexture(LOOK.RAISED[1], LOOK.RAISED[2], LOOK.RAISED[3], 1)
-	head.title = K.Text(head, K.WORD_FONT, L[group], "LEFT", 11, { 1, 0.82, 0 })
-	if group == "Interface" then
-		head.switch = K.Switch(head, function(on)
-			Write(L["Interface"] .. " > " .. (on and L["On"] or L["Off"]), { { "styleGeneral", on } })
-		end)
-		head.switch:SetPoint("LEFT", head.title, "RIGHT", 10, 0)
-		C.Tip(head.switch, L["The look of the game's own frames. Names and your Visions keep theirs when it's off."])
-	end
-	head.all = CreateFrame("Button", nil, head)
-	head.all.words = K.Text(head.all, "GameFontHighlightSmall", L["All to Theme"], "RIGHT", 0, LOOK.SOFT)
-	head.all:SetSize(head.all.words:GetStringWidth() + 4, HEADING - 4)
-	head.all:SetPoint("RIGHT", -11, 0)
-	head.all:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-	head.all:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
-	head.all:SetScript("OnClick", function() AllToTheme(group) end)
-	head.group = group
-	return head
-end
-
--- What "Fonts, bars, shapes" holds: the shared look every part starts from, as the style editor has them
+-- Fonts, bars and shapes: the shared look every part starts from, as the style editor has them
 -- (Style/Studio/Frames/GeneralBand.lua), in the mock's order.
 local FINE = { "Text font", "Title font", "Small names font", "Bar texture", "Panel shape", "Bar shape", "Button shape",
 	"Nameplate style", "Outline", "Shadow", "Border", "Size", "Color" }
 local function FineRows()
-	local at, rows = {}, { high = 34 }
-	for i, name in ipairs(FINE) do at[L[name]] = i end
+	local at, rows = {}, {}
+	for i, name in ipairs(FINE) do at[name], at[L[name]] = i, i end -- (a label made before your language was in: English)
 	for _, part in ipairs(Frame().parts) do
 		for _, group in ipairs(part.groups) do
 			for _, prop in ipairs(group.props) do
@@ -619,147 +805,246 @@ local function Fine(row, value, words)
 	end
 	Write(L[row.l] .. (words and words ~= "" and " > " .. words or ""), writes)
 end
-local function CountFine()
-	local n = 0
-	for _, row in ipairs(P.fine) do if Has(row) and Changed(row) then n = n + 1 end end
-	return n
-end
 
 -- The pages under the stage ---------------------------------------------------------------------------------
 local PAGES = {}
 function PAGES.home()
 	local page = CreateFrame("Frame", nil, P.under)
 	page:SetAllPoints()
-	local line = K.Box(page, 0, LINE)
-	page.more = K.Line(line, 1, LINE, L["Fonts, bars, shapes"], function() P.Go("more") end)
-	local y = LINE + GAP
-	if ns.PageMade("Name Style") then
-		page.names = K.Box(page, y, NAMES)
-		MakeRow(page.names, PARTS[1], 1, NAMES - 2)
-		y = y + NAMES + GAP
-	end
-	local high = P.under:GetHeight() - y
-	local box = K.Box(page, y, high)
-	local view = CreateFrame("ScrollFrame", nil, box)
-	view:SetPoint("TOPLEFT", 0, -2)
-	view:SetPoint("BOTTOMRIGHT", 0, 2)
-	local child = CreateFrame("Frame", nil, view)
-	child:SetWidth(WIDTH)
-	view:SetScrollChild(child)
-	local heads, down = {}, 0
-	for _, group in ipairs({ "Interface", "Visions" }) do
-		local head
-		for _, part in ipairs(PARTS) do
-			if part.group == group and ns.PageMade(part.page) and not (ns.PageGone and ns.PageGone(part.page))
-				and (not part.switch or ns.DEFAULTS[part.switch] ~= nil) then
-				if not head then
-					head = MakeHeading(view, group)
-					head.at = down
-					heads[#heads + 1] = head
-					down = down + HEADING
-				end
-				local row = MakeRow(child, part, down, ROW)
-				row.line = K.Hair(row)
-				row.line:SetShown(down > head.at + HEADING)
-				row.at = down
-				down = down + ROW
-			end
-		end
-	end
-	child:SetHeight(down + 4)
-	page.heads = heads
-	local Signs = C.ScrollSigns(view, child)
-	local room = view:GetHeight()
-	if not room or room < 10 then room = high - 4 end
-	local function To(at)
-		at = math.max(0, math.min(at, math.max(0, child:GetHeight() - room)))
-		view:SetVerticalScroll(at)
-		for i, head in ipairs(heads) do
-			local top = math.max(0, head.at - at)
-			-- (The next one pushes it out.)
-			if heads[i + 1] then top = math.min(top, heads[i + 1].at - at - HEADING) end
-			head:ClearAllPoints()
-			head:SetPoint("TOPLEFT", view, "TOPLEFT", 2, -top)
-			head:SetShown(top > -HEADING and top < room)
-		end
-		if Signs then Signs() end
-	end
-	view:EnableMouseWheel(true)
-	view:SetScript("OnMouseWheel", function(_, delta) To(view:GetVerticalScroll() - delta * ROW) end)
-	P.scroll = { view = view, child = child, To = To }
-	To(0)
+	page.more = K.Line(K.Box(page, 0, LINE), 1, LINE, L["More"], function() P.Go("more") end)
+	-- (What's in there, after its name.)
+	page.what = K.Text(page.more, K.WORD_FONT, L["Tooltips, minimap, chat bubbles, fonts"], "LEFT", 0, LOOK.SOFT)
+	page.what:ClearAllPoints()
+	page.what:SetPoint("LEFT", page.more.name, "RIGHT", 14, 0)
+	page.what:SetPoint("RIGHT", -30, 0)
+	page.what:SetJustifyH("LEFT")
 	function page:Refresh()
 		Edited()
-		local n = CountFine()
-		self.more:SetSummary(n > 0 and L["%d changed"]:format(n) or L["From the theme"])
-		local loose = {}
-		for _, row in ipairs(P.rows) do
-			Paint(row)
-			local part = row.part
-			if (part.kind == 3 or part.kind == 1) and State(part) ~= "theme" then loose[part.group] = true end
-		end
-		for _, head in ipairs(heads) do
-			head.all:SetShown(loose[head.group] and (head.group ~= "Interface" or Interface()) or false)
-			if head.switch then head.switch:SetValue(Interface()) end
-		end
+		Stack()
+		for _, piece in ipairs(P.pieces) do if piece.row then Paint(piece.row) end end
+		P.turn.switch:SetValue(Interface())
+		P.turn:SetShown(not Interface())
 	end
 	return page
+end
+-- A quiet word at the right of a page's head.
+local function HeadWord(parent, words, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b.words = K.Text(b, "GameFontHighlightSmall", words, "RIGHT", 0, LOOK.SOFT)
+	b:SetSize(b.words:GetStringWidth() + 4, 24)
+	b:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
+	b:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
+	b:SetScript("OnClick", onClick)
+	return b
+end
+local function SetInterface(on) Write(L["Interface"] .. " > " .. (on and L["On"] or L["Off"]), { { "styleGeneral", on } }) end
+-- What a row of it is set to, in words, and its list: the theme's first.
+local function FineWords(row)
+	local now = Now(row)
+	if row.t == "slide" then return ("%d %s"):format(now or 0, row.unit) end
+	for _, option in ipairs(row.options()) do
+		local value = option.value
+		if value == nil then value = option[1] end
+		if Same(value, now) then return option.text or option[2] end
+	end
+	return tostring(now or L["Default"])
+end
+local THEMES = "=theme"
+local function OpenFine(anchor, row)
+	local list = { { value = THEMES, text = L["Theme"] } }
+	local options = row.options and row.options()
+	if not options then -- (a size: each of them)
+		options = {}
+		for size = row.min, row.max, row.step do options[#options + 1] = { size, ("%d %s"):format(size, row.unit) } end
+	end
+	for _, option in ipairs(options) do
+		local value = option.value
+		if value == nil then value = option[1] end
+		list[#list + 1] = { value = value, text = option.text or option[2], texture = option.texture, atlas = option.atlas,
+			font = option.font, color = option.color, tint = option.tint }
+	end
+	local value, words, plain = Changed(row) and Now(row) or THEMES, {}, #list <= 12
+	local function Picked(value)
+		if value == THEMES then return Fine(row, Usual(row), L["Theme"]) end
+		for _, option in ipairs(list) do if option.value == value then return Fine(row, value, option.text) end end
+	end
+	for i, option in ipairs(list) do
+		plain = plain and not (option.texture or option.atlas or option.font or option.color)
+		words[i] = { option.value, option.text }
+	end
+	if plain then return OpenMenu(anchor, words, value, Picked) end
+	-- (Fonts and textures, with their samples: the style editor's list, its right edge under the word's, in the window.)
+	local shown = C.OpenList(anchor, list, value, Picked) and _G.CinematicStudioList
+	if shown then
+		shown:ClearAllPoints()
+		shown:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
+		shown:SetClampedToScreen(true)
+	end
+end
+-- A color's: the theme's, the dots, and any other.
+local function OpenColors(anchor, row)
+	local m = P.colors or MakeMenu()
+	P.colors = m
+	local again = m:IsShown() and m.anchor == anchor
+	m:Hide()
+	if again then return end
+	if not m.dots then
+		m.dots = K.Swatches(m, function(value)
+			m:Hide()
+			if value == "theme" then Fine(m.row, Usual(m.row), L["Theme"]) else Fine(m.row, value) end
+		end)
+		m.dots:SetPoint("LEFT", 8, 0)
+	end
+	m.row = row
+	m.dots:SetValue({ lead = { "theme" }, leadColor = function() return Usual(row) end, leadTip = function() return L["Theme"] end },
+		Changed(row) and Now(row) or "theme")
+	OpenAt(m, anchor, m.dots:GetWidth() + 16, 36)
+end
+local function Placed(frame, i, high)
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", i >= high and HALF or 0, -4 - i % high * ROW)
 end
 function PAGES.more()
 	local page = CreateFrame("Frame", nil, P.under)
 	page:SetAllPoints()
 	page.head = K.Head(page, function() P.Go("home") end)
-	page.head:Set(L["Fonts, bars, shapes"])
-	local top = K.HEAD
-	local room = P.under:GetHeight() - top
-	local view = CreateFrame("ScrollFrame", nil, page)
-	view:SetPoint("TOPLEFT", 0, -top)
-	view:SetSize(WIDTH, room)
-	local child = CreateFrame("Frame", nil, view)
-	child:SetWidth(WIDTH)
-	view:SetScrollChild(child)
-	page.box = K.Rows({ Now = Now, Default = Usual, Has = Has, Own = Changed, Off = function() return false end,
-		Pick = Fine, Slid = function() end, Follow = function(row) Fine(row, Usual(row), L["From the theme"]) end,
-		ownTip = L["Back to the theme's"] })(child, 0, P.fine)
-	local links = K.Box(child, 0, LINE * 3)
-	page.links = {}
-	for i, each in ipairs({ { "Your themes", "Style Themes" }, { "Interface Recolor", "Interface Recolor" }, { "Overrides", "Style Overrides" } }) do
-		page.links[i] = K.Line(links, i, LINE, L[each[1]], function() ns.OpenOptions(each[2]) end)
+	page.head.onSwitch = SetInterface
+	page.head.note:SetTextColor(1, 0.82, 0)
+	page.switch = page.head.switch
+	C.Tip(page.switch, L["The look of the game's own frames. Names and your Visions keep theirs when it's off."])
+	page.all = HeadWord(page.head, L["All to Theme"], function() AllToTheme() end)
+	page.all:SetPoint("RIGHT", page.head.note, "LEFT", -18, 0)
+	-- (The parts with no sample, in two columns, down the first, then the second.)
+	local rest = {}
+	for _, part in ipairs(PARTS) do if not (part.into or part.piece) and Here(part) then rest[#rest + 1] = part end end
+	local high = math.ceil(#rest / 2)
+	local box = K.Box(page, K.HEAD, high * ROW + 8)
+	page.parts = {}
+	for i, part in ipairs(rest) do
+		local row = CreateFrame("Frame", nil, box)
+		row:SetSize(HALF, ROW)
+		Placed(row, i - 1, high)
+		row.room = HALF - 14 - 8 - 12
+		local back = row:CreateTexture(nil, "BACKGROUND")
+		back:SetPoint("TOPLEFT", 3, 0)
+		back:SetPoint("BOTTOMRIGHT", -3, 0)
+		back:Hide()
+		MakeRow(row, part, K.VALUE_FONT, 14, function(on, gold)
+			back:SetColorTexture(1, gold and 0.82 or 1, gold and 0 or 1, gold and 0.14 or 0.03)
+			back:SetShown(on)
+		end)
+		row.pick:SetPoint("RIGHT", -12, 0)
+		page.parts[i] = row
 	end
-	local Signs = C.ScrollSigns(view, child)
-	local function To(at)
-		view:SetVerticalScroll(math.max(0, math.min(at, math.max(0, child:GetHeight() - room))))
-		if Signs then Signs() end
+	-- (Fonts, bars, shapes; a border of your own's size and color with it; and the pages that go with them.)
+	page.box = K.Box(page, K.HEAD + box:GetHeight() + GAP, ROW + 8)
+	page.rows, page.links, page.lines = {}, {}, {}
+	local function Place(kind, name)
+		local frame = CreateFrame(kind, nil, page.box)
+		frame:SetSize(HALF, ROW)
+		frame.name = K.Text(frame, K.VALUE_FONT, L[name], "LEFT", 14)
+		page.lines[#page.lines + 1] = frame
+		return frame
 	end
-	view:EnableMouseWheel(true)
-	view:SetScript("OnMouseWheel", function(_, delta) To(view:GetVerticalScroll() - delta * 34) end)
-	page.To = To
-	function page:Refresh()
-		self.box:Refresh()
-		local y = self.box:GetHeight() + GAP
-		links:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
-		child:SetHeight(y + LINE * 3 + 4)
-		for i, key in ipairs({ false, "irStyle", "styleOverrides" }) do
-			self.links[i]:SetSummary(key and (Set(key) ~= false and L["On"] or L["Off"]) or "")
+	for _, row in ipairs(P.fine) do
+		local frame = Place("Frame", row.l)
+		frame.row = row
+		if row.t == "col" then
+			frame.pick = CreateFrame("Button", nil, frame)
+			frame.pick:SetSize(24, 24)
+			frame.pick.rim = K.Dot(frame.pick, 18, "BORDER")
+			frame.pick.rim:SetPoint("CENTER")
+			frame.pick.color = K.Dot(frame.pick, 15)
+			frame.pick.color:SetPoint("CENTER")
+			frame.pick.rim:SetVertexColor(0.68, 0.68, 0.7)
+			frame.pick:SetScript("OnEnter", function(self) self.rim:SetVertexColor(1, 0.82, 0) end)
+			frame.pick:SetScript("OnLeave", function(self) self.rim:SetVertexColor(0.68, 0.68, 0.7) end)
+			frame.pick:SetScript("OnClick", function(self) OpenColors(self, row) end)
+		else
+			frame.pick = Word(frame, function(self)
+				OpenFine(self, row)
+				self:Tone()
+			end)
 		end
-		To(view:GetVerticalScroll() or 0)
+		frame.pick:SetPoint("RIGHT", -12, 0)
+		page.rows[#page.rows + 1] = frame
+		P.fineRows[row] = frame
+	end
+	for _, link in ipairs({ { "Your themes", "Style Themes" }, { "Interface Recolor", "Interface Recolor", "irStyle" },
+		{ "Overrides", "Style Overrides", "styleOverrides" } }) do
+		local frame = Place("Button", link[1])
+		frame.arrow = K.Text(frame, K.VALUE_FONT, ">", "RIGHT", -20, LOOK.SOFT)
+		frame.sum = K.Text(frame, K.WORD_FONT, "", "RIGHT", -36, LOOK.SOFT)
+		frame.key = link[3]
+		frame:SetScript("OnEnter", function() frame.name:SetTextColor(1, 0.82, 0) end)
+		frame:SetScript("OnLeave", function() frame.name:SetTextColor(1, 1, 1) end)
+		frame:SetScript("OnClick", function() ns.OpenOptions(link[2]) end)
+		page.links[#page.links + 1] = frame
+	end
+	function page:Refresh()
+		Edited()
+		self.head:Set(L["More"], Interface(), L["Interface"])
+		local loose, shown = nil, {}
+		for _, part in ipairs(PARTS) do loose = loose or Follows(part) and State(part) ~= "theme" end
+		self.all:SetShown(loose and true or false)
+		P.undo:ClearAllPoints()
+		P.undo:SetPoint("RIGHT", loose and self.all or self.head.note, "LEFT", -18, 0)
+		for _, row in ipairs(self.parts) do Paint(row) end
+		for _, frame in ipairs(self.lines) do
+			local row = frame.row
+			local show = not row or Has(row)
+			frame:SetShown(show)
+			if show then shown[#shown + 1] = frame end
+			if row and show then
+				local own = Changed(row)
+				if row.t == "col" then
+					local color = Now(row)
+					frame.pick.color:SetVertexColor(color[1] or 1, color[2] or 1, color[3] or 1)
+				else
+					frame.pick:Say(own and FineWords(row) or L["Theme"], own, 150)
+				end
+				FitName(frame.name, HALF - 14 - 8 - frame.pick:GetWidth() - 12)
+			end
+		end
+		local n = math.ceil(#shown / 2)
+		for i, frame in ipairs(shown) do Placed(frame, i - 1, n) end
+		self.box:SetHeight(n * ROW + 8)
+		for _, frame in ipairs(self.links) do
+			frame.sum:SetText(frame.key and (Set(frame.key) ~= false and L["On"] or L["Off"]) or "")
+			FitName(frame.name, HALF - 14 - 8 - 36 - frame.sum:GetStringWidth())
+		end
 	end
 	return page
 end
+-- The stage and what's under it as the view has them.
+local function Layout()
+	local home = P.view == "home"
+	P.stage:SetHeight(home and STAGE or STAGE_LOW)
+	P.strip:SetShown(home)
+	P.caps:SetShown(home)
+	if home then
+		P.undo:ClearAllPoints()
+		P.undo:SetPoint("BOTTOMLEFT", P.stage, 14, 2)
+	end
+	P.under:SetHeight(HIGH - P.stage:GetHeight() - GAP - (home and STRIP + GAP or 0))
+	P.under:SetPoint("TOPLEFT", home and P.strip or P.stage, "BOTTOMLEFT", 0, -GAP)
+end
 function P.Go(name)
+	CloseMenu()
 	P.view = name
 	if P.KeysOn then if name == "home" then P.KeysOff() else P.KeysOn() end end
-	P.Draw(true)
+	P.Draw()
 end
 -- Everything again, as it is now. under: only the page under the stage changed.
 function P.Draw(under)
 	if P.held or not (P.under and P.under:IsVisible()) then return end
+	Layout()
 	local page = P.pages[P.view] or PAGES[P.view]()
 	P.pages[P.view] = page
 	for _, each in pairs(P.pages) do each:SetShown(each == page) end
 	page:Refresh()
 	if under == true then return end
-	P.DrawStrip()
+	if P.view == "home" then P.DrawStrip() end
 	P.DrawStage()
 end
 
@@ -784,24 +1069,24 @@ local function MakeStands()
 	P.stands:EnableMouse(false)
 	Stand(L["Theme"], "styleTheme", function() P.Go("home") end)
 	Stand(L["Interface"] .. " > " .. L["Enable Style"], "styleGeneral", function()
-		P.Go("home")
-		P.scroll.To(0)
+		P.Go("more")
+		return P.pages.more.switch
 	end)
 	for _, part in ipairs(PARTS) do
-		if ns.PageMade(part.page) then
+		if Here(part) then
 			Stand(L[part.id] .. " > " .. L["Theme"], part.reach and REACH .. part.reach or nil, function() return P.Show(part) end)
 		end
 	end
-	for i, row in ipairs(P.fine) do
-		Stand(L["Fonts, bars, shapes"] .. " > " .. L[row.l], type(row.prop.key) == "string" and row.prop.key or nil, function()
+	for _, row in ipairs(P.fine) do
+		Stand(L["More"] .. " > " .. L[row.l], type(row.prop.key) == "string" and row.prop.key or nil, function()
 			P.Go("more")
-			return P.pages.more.box.rows[i]
+			return P.fineRows[row]
 		end)
 	end
 end
 
 -- The page itself -----------------------------------------------------------------------------------------
--- Opened at "Fonts, bars, shapes" (the old Quick Settings' name: Options.lua's ns.OpenOptions).
+-- Opened at More (the old Quick Settings' name: Options.lua's ns.OpenOptions).
 function ns.StylePageAt(name)
 	P.asked = function() P.Go(name) end
 	if P.under and P.under:IsVisible() then
@@ -816,17 +1101,15 @@ function ns.CreateGeneralStylePanel(kit)
 	title:SetHeight(1)
 	content.fitTail = 0
 	content.introText = L["One look for everything: pick a theme, then choose what follows it."]
-	-- (Load or Unload Style: the top line's button, as every part's own page has it, Options.lua.)
+	-- (Unload Style, and the search, in the top line's "..." on this page alone: the user, 2026-12-26.)
 	ns.LoadPartButton(content, "style")
+	content.toolsInMenu = true
 	local function MakeBody()
-		P.fine = FineRows()
+		P.fine, P.fineRows = FineRows(), {}
 		local root = CreateFrame("Frame", nil, content)
 		root:SetPoint("TOPLEFT", 8, -10)
 		root:SetSize(WIDTH, HIGH)
 		P.root, P.canvas = root, canvas
-		P.measure = root:CreateFontString(nil, "OVERLAY", K.WORD_FONT)
-		P.measure:Hide()
-		P.measure.searchSkip = true
 		local stage = CreateFrame("Frame", nil, root)
 		stage:SetPoint("TOPLEFT")
 		stage:SetSize(WIDTH, STAGE)
@@ -834,15 +1117,25 @@ function ns.CreateGeneralStylePanel(kit)
 		if stage.SetClipsChildren then stage:SetClipsChildren(true) end
 		ns.LookDStage(stage)
 		P.stage = stage
+		-- (The first view's names and choices, over the samples.)
+		P.caps = CreateFrame("Frame", nil, stage)
+		P.caps:SetAllPoints()
 		P.pieces = {}
-		for _, id in ipairs({ "unit", "prd", "plate", "action", "raid", "name" }) do P.pieces[#P.pieces + 1] = MakePiece(id) end
-		P.undo = CreateFrame("Button", nil, stage)
-		P.undo.words = K.Text(P.undo, "GameFontHighlightSmall", L["Undo"], "LEFT", 0, LOOK.SOFT)
-		P.undo:SetSize(P.undo.words:GetStringWidth() + 8, 22)
-		P.undo:SetPoint("BOTTOMLEFT", 14, 0)
+		for _, id in ipairs({ "unit", "prd", "raid", "action", "plate", "name" }) do
+			local piece = MakePiece(id)
+			P.pieces[#P.pieces + 1] = piece
+			MakeCaption(piece)
+		end
+		-- (Interface's switch, here only while it's off; on More always.)
+		P.turn = CreateFrame("Frame", nil, P.caps)
+		P.turn:SetFrameLevel(stage:GetFrameLevel() + 85)
+		P.turn:SetPoint("BOTTOMRIGHT", -14, 2)
+		P.turn:SetSize(190, 22)
+		P.turn.switch = K.Switch(P.turn, SetInterface)
+		P.turn.switch:SetPoint("RIGHT")
+		P.turn.words = K.Text(P.turn, K.WORD_FONT, L["Interface"], "RIGHT", -40, { 1, 0.82, 0 })
+		P.undo = HeadWord(root, L["Undo"])
 		P.undo:SetFrameLevel(stage:GetFrameLevel() + 90)
-		P.undo:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-		P.undo:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
 		P.undo:SetScript("OnClick", function()
 			if ns.StyleThemeOutOfFights() then P.Once(Studio.Undo) end
 		end)
@@ -857,7 +1150,7 @@ function ns.CreateGeneralStylePanel(kit)
 		for i = 1, SHOWN do P.cards[i] = MakeThemeCard(strip, i) end
 		local function Arrow(words, point, by)
 			local b = CreateFrame("Button", nil, strip)
-			b:SetSize(24, 60)
+			b:SetSize(24, 80)
 			b:SetPoint(point)
 			b.words = K.Text(b, "GameFontNormalLarge", words, "CENTER", 0)
 			b:SetScript("OnClick", function() Along(by) end)
@@ -868,12 +1161,13 @@ function ns.CreateGeneralStylePanel(kit)
 		P.back, P.on = Arrow("<", "LEFT", -SHOWN), Arrow(">", "RIGHT", SHOWN)
 		local under = CreateFrame("Frame", nil, root)
 		under:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, -GAP)
-		under:SetSize(WIDTH, HIGH - STAGE - STRIP - 2 * GAP)
+		under:SetSize(WIDTH, LINE)
 		P.under = under
 		-- Esc, heard only while a page is open under the stage, never in a fight.
 		local keys = CreateFrame("Frame", nil, root)
 		P.KeysOn, P.KeysOff = K.Keys(keys, function(key)
 			if key ~= "ESCAPE" or P.view == "home" or C.ListShown() then return false end
+			if CloseMenu() then return true end
 			P.Go("home")
 			return true
 		end)
@@ -887,6 +1181,7 @@ function ns.CreateGeneralStylePanel(kit)
 		root:SetScript("OnHide", function()
 			keys:UnregisterAllEvents()
 			P.KeysOff()
+			CloseMenu()
 			P.try = nil
 		end)
 		if root:IsVisible() then root:GetScript("OnShow")(root) end

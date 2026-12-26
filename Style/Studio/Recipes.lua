@@ -36,7 +36,8 @@ function R.Font(key, opts)
 			local list = {}
 			if opts.first then list[1] = { value = opts.first[1], text = opts.first[2] } end
 			local base = BaseKey(key)
-			local general = type(base) == "string" and ns.GeneralStyleValue and ns.GeneralStyleValue(base)
+			local general -- (nil on General's own rows, whose key is a field: nothing over them to follow)
+			if type(base) == "string" and ns.GeneralStyleValue then general = ns.GeneralStyleValue(base) end
 			local choices = ns.StyleFontChoices()
 			if general ~= nil then
 				local entry = { value = "general", text = ns.SharedStyleSource(base) .. " (" .. ns.StyleFontName(general) .. ")" }
@@ -68,7 +69,8 @@ function R.Outline(key, opts)
 		options = function()
 			local list = {}
 			local base = BaseKey(key)
-			local general = type(base) == "string" and ns.GeneralStyleValue and ns.GeneralStyleValue(base)
+			local general -- (nil on General's own rows, whose key is a field: nothing over them to follow)
+			if type(base) == "string" and ns.GeneralStyleValue then general = ns.GeneralStyleValue(base) end
 			if general ~= nil then
 				local named = general == "game" and L["The game's"] or L[OUTLINE_NAMES[general] or "None"]
 				list[1] = { -1, ns.SharedStyleSource(base), ns.SharedStyleSource(base) .. " (" .. named .. ")" }

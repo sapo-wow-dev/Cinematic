@@ -46,6 +46,8 @@ local PARTS = {
 		-- (No Style General left out since 2026-12-06: no Style line, its box on
 		-- Settings > Unloaded; the user, "style should not show in the left nav".)
 		generalGone = true,
+		-- (Its button in "...", no switch on the page: 2026-12-26.)
+		inMenu = true, generalNoSwitch = true,
 		-- (Nor the Visions' looks: kept with Style left out, each opened from its
 		-- Vision's palette, 2026-12-06. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.)
 		-- (Name Style among them again since 2026-12-10, a Style page: Tools/audits/2026-12-10-name-style-back-in-style.md.)
@@ -378,6 +380,10 @@ ns.TestKit.Define({
 				local shown = button ~= nil
 				local want = ("Unload %s"):format(p.label)
 				local text = shown and button:GetText() or "none"
+				if p.inMenu then
+					r:Verdict(shown and text == want and not button:IsShown(), ("%s: %q in its \"...\", not on the line"):format(p.general, text))
+					return
+				end
 				local hits = shown and r:Overlaps(button, button:GetParent()) or { "no button shown" }
 				local spot = shown and ("%d,%d"):format(math.floor(button:GetRight() + 0.5), math.floor(button:GetTop() + 0.5)) or "none"
 				spots[#spots + 1] = spot
@@ -599,7 +605,7 @@ ns.TestKit.Define({
 				if p.noTab then tabShown = true end -- (never a tab there)
 				local hits = box and box:IsVisible() and r:Overlaps(box, main, { box.what })
 					or { "no button shown" }
-				local want = ns.ModuleWanted(p.part) and "Undo" or ("Load %s"):format(p.label)
+				local want = ns.ModuleWanted(p.part) and "Undo" or "Load" -- (its name is beside it: dc79410e)
 				local text = box and box:GetText() or "none"
 				r:Verdict(tabShown and main and main:IsVisible() and box and box:IsVisible()
 					and text == want and #hits == 0,

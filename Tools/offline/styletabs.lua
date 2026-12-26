@@ -215,12 +215,15 @@ if not noStyle then
 	RunTimers()
 	-- (Drawn by hand: this stand-in has the page shown already, no OnShow; stylepage.lua opens it as the window does.)
 	local P, opens = ns.stylePage, {}
-	if P then P.Draw() end
+	if P then P.Go("more") end -- (the first view's rows are made with the page)
 	Check(P ~= nil and #P.rows > 0, "Style: its rows are made")
+	-- (Cast Bars, Text on You and each Vision go with another's row, no row of their own.)
+	local into = {}
+	for _, part in ipairs(P and P.PARTS or {}) do if part.into then into[part.page] = true end end
 	for _, row in ipairs(P and P.rows or {}) do opens[row.part.page] = row end
 	local SKIP = { ["Nameplate Marks"] = true, ["Vitals Style"] = true }
 	for _, page in ipairs(made) do
-		if not SKIP[page] then Check(opens[page] ~= nil, "Style: a row for " .. page) end
+		if not SKIP[page] then Check(opens[page] ~= nil or into[page], "Style: a row for " .. page) end
 	end
 	for page, row in pairs(opens) do
 		row.open:GetScript("OnClick")(row.open, "LeftButton")

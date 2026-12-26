@@ -1,9 +1,11 @@
 -- /cine debug stylepage (Dev/StylePageTest.lua) itself, in pretend time in the Menu Lab's window, before the game sees it:
---   python -I Tools/offline/run.py Tools/offline/stylepagekit.lua [forever|retail] < /dev/null
+--   python -I Tools/offline/run.py Tools/offline/stylepagekit.lua [forever|retail] [custom] < /dev/null
+--   (custom: a border of your own saved before it starts, as on the user's Forever: q4866)
 -- luacheck: ignore 111 112 113 121 122 211 212 431
 local client = arg and arg[1] or ...
 client = client and client ~= "" and client or "forever"
 local fails = 0
+local custom = arg and arg[2] == "custom"
 _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local warned = #wow.warnings
 	-- (A scroll moves what it holds, as in the game: the lab only notes it.)
@@ -26,6 +28,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	StaticPopup_Visible, StaticPopup_Hide = function() end, function() end
 	ns.PadTestBox, ns.PadTestBoxHide = function() end, function() end
 	ns.IsCineModeOn = function() return false end
+	if custom then ns.db.styleBorder = "custom" if ns.BumpSettings then ns.BumpSettings() end end
 	local function Snap()
 		local made = {}
 		for key, value in pairs(ns.db) do if type(value) ~= "table" and ns.KnownProfileSetting(key, value) then made[key] = value end end

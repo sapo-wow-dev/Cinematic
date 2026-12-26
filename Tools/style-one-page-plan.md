@@ -1,5 +1,11 @@
 # Style: one page, its switch on the Interface heading, names on their own (build plan, nothing built)
 
+**2026-12-26: the page below was "too much" (the user). Now: a first view, Customize, Fonts, bars, shapes, as
+`Tools/style-simple-mock.src.html`; Cast Bars, Text on You and each Vision have no row of their own. "The page" below is the old one.**
+
+**2026-12-26, later: "mostly just previewer": built as `Tools/style-picture-mock.src.html`: name and choice under each
+sample, and one More page (Customize and Fonts, bars, shapes in one).**
+
 Status: 2026-12-25: step 1 (the rule) built, uncommitted (card `Tools/audits/2026-12-25-style-only-the-games-frames.md`); step 3 (the page, `Style/StylePage.lua`) built 2026-12-26, uncommitted, not seen in game (`Tools/tests/style-one-page.md`); Unload Style (step 2) not built. Mock: `Tools/style-one-page-mock.src.html`, built by
 `Tools/style-one-page-mock-build.py` into `Tools/style-lab/out/`; https://claude.ai/artifact/EFvh68w3uRzZgdd5WkyPVa
 How the addon works today is read from the code, not run in game. **Check** marks what the build has to prove.

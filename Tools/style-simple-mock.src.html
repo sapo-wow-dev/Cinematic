@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Style, simpler</title>
+<meta name="claude:search" content="A clickable mock of a game addon's simpler Style page: one large picture of the player's frames, a strip of 17 themes under it, and one Customize line. Customize lists each part with a single choice. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONT*/
+:root{color-scheme:dark;--raised:#1c1c1f;--edge:#575759;--gold:#ffd100;--soft:#c7c7c7;--green:#3b9150}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0c0d10;color:#eee;font:16px/1.45 MarcellusHere,Georgia,serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+[hidden]{display:none!important}
+.page{max-width:945px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;align-items:center;margin-bottom:14px}
+h1{font-weight:400;font-size:28px;line-height:1.1;margin:0;flex:1}
+#again{border:1px solid var(--edge);border-radius:8px;padding:8px 14px;background:var(--raised)}
+.note{color:var(--soft);font-size:14px}
+#fit{position:relative;overflow:hidden}
+#win{width:913px;height:725px;position:relative;transform-origin:0 0;font-size:13px;line-height:1.25;border:3px solid #6b5227;border-radius:6px;background:linear-gradient(#17120d,#121113 30%,#131316);user-select:none}
+.top{height:24px;text-align:center;color:var(--gold);line-height:24px;border-bottom:1px solid #4a381c}
+.gt{position:absolute;left:24px;top:39px;display:flex;gap:6px}
+.gt span{width:76px;height:27px;border:1px solid #57431f;border-bottom:0;border-radius:6px 6px 0 0;display:grid;place-items:center;font-size:12px;color:var(--gold)}
+.gt span+span{width:90px;color:#fff;background:#1a1613}
+.search{position:absolute;right:14px;top:36px;width:354px;height:19px;border:1px solid #6b5a38;border-radius:4px;font-size:11px;color:#777;padding:2px 20px}
+.body{position:absolute;left:10px;right:12px;top:66px;bottom:38px;border:1px solid #4a381c;border-radius:3px}
+.list{position:absolute;left:0;top:0;bottom:0;width:199px;border-right:1px solid #4a381c;padding:9px 0 0 36px;line-height:22px}
+.list div{padding-left:10px}.list .g{color:var(--gold);padding:0}.list .on{background:linear-gradient(90deg,transparent,#5c4a0c 60%,transparent)}
+.close{position:absolute;right:14px;bottom:9px;width:92px;height:20px;border:1px solid #6b5227;border-radius:3px;background:linear-gradient(#8e1010,#4e0505);color:var(--gold);text-align:center;line-height:18px}
+.pg{position:absolute;left:222px;top:0;bottom:0;width:612px}
+.crumb{height:50px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #55524c;color:var(--gold);padding-left:8px}.crumb span{color:#fff}
+.pb{border:1px solid #6b5227;border-radius:3px;width:28px;height:22px;text-align:center;color:var(--gold);background:#1a1613}.pb:hover{background:#2c2418}
+#stage{margin-top:12px;position:relative;border:1.5px solid #2b3134;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse 60% 80% at 50% 42%,#2c3b44,#1b2226 66%,#161a1d)}
+#stage .pc{position:absolute;transform:translate(-50%,-50%);border-radius:6px;line-height:0}
+#stage .pc:hover{box-shadow:0 0 0 3px #1b2226,0 0 0 4.5px #bfbfbf}
+#stage.lit .pc:not(.now){opacity:.25}
+#stage img{width:100%;display:block}
+#stage .nmp{line-height:1.1;white-space:nowrap;text-align:center;padding:2px 4px;color:#0f0;text-shadow:1px 1px 0 #000}
+.nmp small{display:block;font-size:.85em}
+#stage .nmp.cinematic{color:#f1ead9;-webkit-text-stroke:1.4px #000;paint-order:stroke fill;display:flex;align-items:center;gap:5px}#stage .nmp img{width:1.25em}
+#undo{position:absolute;left:14px;bottom:8px;color:var(--soft);font-size:12.5px}#undo:hover{color:var(--gold)}
+#strip{display:grid;grid-template-columns:24px 1fr 24px;align-items:center;margin-top:10px;height:98px}
+.ar{height:80px;color:var(--gold);font-size:20px;text-align:center}.ar:hover{color:#fff}.ar:disabled{opacity:.2;pointer-events:none}
+#themes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.th{flex:0 0 112.8px;scroll-snap-align:start;height:94px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 2px 9px;color:var(--soft);font-size:13px;white-space:nowrap}
+.th i{height:44px;display:grid;place-items:center}.th img{max-width:98px;max-height:42px;display:block}
+.th:hover{color:var(--gold)}.th.on{color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.box{background:var(--raised);border:1.5px solid var(--edge);border-radius:8px;margin-top:10px}
+.nav{width:100%;display:flex;align-items:center;height:36px;padding:0 13px;gap:10px;font-size:15px;color:#fff}
+.nav:hover{color:var(--gold)}.nav span{margin-left:auto;color:var(--soft);font-size:13px}.nav em{font-style:normal;color:var(--gold)}
+.hd{display:flex;align-items:center;height:36px;margin-top:8px}
+#back{font-size:18px;color:#fff;flex:1}#back::before{content:"<";color:var(--gold);margin:0 9px 0 4px;font-size:16px}#back:hover{color:var(--gold)}
+#all{color:var(--soft);font-size:12.5px;padding-right:13px}#all:hover{color:var(--gold)}
+.hd+.box{margin-top:2px}
+h2{font-weight:400;font-size:14px;color:var(--gold);margin:0;height:30px;padding:0 13px;display:flex;align-items:center;gap:10px}
+.sw{width:32px;height:16px;border-radius:8px;background:#17171a;border:1.5px solid #8f8f94;position:relative}
+.sw::after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;left:1px;top:1px;background:#c7c7cc}
+.sw.on{background:var(--green);border-color:#62b973}.sw.on::after{left:17px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;padding-bottom:3px}
+.r{display:flex;align-items:center;height:36px;padding:0 6px 0 12px;gap:10px}.r:hover{background:#ffffff08}
+.r img{width:24px;height:24px;border-radius:5px}
+.nm{font-size:15px;color:#fff;white-space:nowrap;flex:1;height:30px}.nm:hover{color:var(--gold)}
+.pick{color:#8d8d92;font-size:13px;height:26px;padding:0 8px;border-radius:6px;white-space:nowrap}.pick::after{content:"";display:inline-block;margin-left:7px;border:4px solid transparent;border-top-color:#8d8d92;border-bottom:0;vertical-align:2px}
+.pick.ch{color:#fff}.pick:hover,.pick.open{color:var(--gold);background:#0f0f12}
+.gone{opacity:.35;pointer-events:none}
+#menu{position:absolute;z-index:9;background:#101013;border:1.5px solid var(--edge);border-radius:8px;padding:4px;min-width:112px}
+#menu button{display:block;width:100%;height:26px;padding:0 10px;border-radius:5px;font-size:13px;color:#ddd;white-space:nowrap}#menu button:hover{background:#2a2a2e;color:var(--gold)}#menu .on{color:var(--gold)}
+.fr{display:flex;align-items:center;height:32px;padding:0 13px;font-size:14px;color:#fff}.fr span{flex:1}
+#say{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Style, simpler</h1><button id="again">Start over</button></header>
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div><div class="on">Style</div><div>Help &amp; Community</div><div>Dev</div></div>
+<div class="pg"><div class="crumb">Cinematic <span>&gt;</span> <span>Style</span><button class="pb" id="dots" aria-label="More" style="margin-left:auto">...</button></div>
+<div id="stage"></div><div id="strip"><button class="ar" id="prev" aria-label="Earlier themes">&lt;</button><div id="themes"></div><button class="ar" id="next" aria-label="More themes">&gt;</button></div>
+<div id="under"></div></div></div>
+<div class="close">Close</div><div id="menu" hidden></div><div id="say" role="status" hidden></div>
+</div></div>
+<p class="note">Mock. The Style Lab drew the frames, so some of the game's own art is a stand-in. "My own" shows a sample look.</p>
+</div>
+<script>
+{
+const DATA=/*DATA*/;
+const $=i=>document.getElementById(i),TH=DATA.themes,PIC=DATA.pics,OWN="reel";
+const T3=[["theme","Theme"],["own","My own"],["off","Off"]],ON=[["on","On"],["off","Off"]];
+// name, its choices, its page, its piece on the stage
+const PARTS=[["Unit Frames",T3,"Unit Frames > Style","unit"],["Personal Resources",T3,"Personal Resources > Style","prd"],["Raid Frames",T3,"Party & Raid > Style","raid"],["Action Bars",T3,"Action Bars > Style","action"],["Cooldown Manager",ON,"Cooldown Manager > Style"],
+["Nameplates",T3,"Nameplates > Style","plate"],["Chat Bubbles",T3,"Chat > Style"],["Tooltips",T3,"Tooltips > Style"],["Minimap",ON,"Minimap > Style"],["Combat Text",ON,"Combat Text"]];
+const LOOSE=[["Names",[["cinematic","Cinematic"],["game","Game"]],"Names","name"],["Visions",[["theme","Theme"],["own","My own"]],"Visions"]];
+const ALL=[...PARTS,...LOOSE],ICON={...DATA.icons,Visions:DATA.icons["All Visions"]};
+const FINE=["Text font","Title font","Small names font","Bar texture","Panel shape","Bar shape","Button shape","Nameplate style","Outline","Shadow","Border"],LINKS=["Your themes","Interface Recolor","Overrides"];
+const fresh=()=>({on:true,theme:"glade",page:"home",p:Object.fromEntries(ALL.map(([n,c])=>[n,c[0][0]]).concat([["Nameplates","own"]]))});
+let st=fresh(),past=[],hover=null,timer;
+const keep=()=>past.push(JSON.stringify({on:st.on,theme:st.theme,p:st.p}));
+const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(timer);timer=setTimeout(()=>$("say").hidden=true,2000)};
+const changed=()=>ALL.filter(([n,c])=>st.p[n]!==c[0][0]).length;
+const BIG={unit:[112,122,180,70],prd:[112,254,180,27],plate:[312,122,192,84],action:[312,254,190,44],raid:[511,122,172,100],name:[511,254,0,17]};
+const SMALL={unit:[108,58,180,62],prd:[108,136,175,25],plate:[312,60,215,72],action:[312,136,180,40],raid:[506,62,164,86],name:[506,142,0,17]};
+function stage(){const home=st.page==="home",S=home?BIG:SMALL;$("stage").style.height=(home?350:184)+"px";
+ $("stage").innerHTML=ALL.filter(p=>p[3]).map(([n,,,k])=>{const [x,y,w,h]=S[k],v=st.p[n];
+  if(k==="name")return `<button class="pc nmp ${v}" data-n="${n}" title="${n}" style="left:${x}px;top:${y}px;font-size:${h}px">${v==="cinematic"?`<img src="${DATA.inn}" alt="">Innkeeper Allison`:`Innkeeper Allison<small>&lt;Innkeeper&gt;</small>`}</button>`;
+  const look=hover&&v==="theme"?hover:!st.on||v==="off"?"game":v==="own"?OWN:st.theme,p=PIC[look+"_"+k],z=Math.min(w/p.w,h/p.h,2);
+  return `<button class="pc" data-n="${n}" title="${n}" style="left:${x}px;top:${y}px;width:${p.w*z}px"><img src="${p.src}" alt="${n}"></button>`}).join("")+(past.length?`<button id="undo">Undo</button>`:"");
+ $("stage").querySelectorAll(".pc").forEach(b=>b.onclick=()=>say("Opens "+ALL.find(p=>p[0]===b.dataset.n)[2]));
+ if($("undo"))$("undo").onclick=()=>{Object.assign(st,JSON.parse(past.pop()));draw()}}
+const light=n=>{const b=[...$("stage").querySelectorAll(".pc")];$("stage").classList.toggle("lit",b.some(e=>e.dataset.n===n));b.forEach(e=>e.classList.toggle("now",e.dataset.n===n))};
+function menu(at,list,now,pick){const m=$("menu"),z=$("win").getBoundingClientRect().width/913,w=$("win").getBoundingClientRect(),r=at.getBoundingClientRect();
+ document.querySelectorAll(".open").forEach(e=>e.classList.remove("open"));at.classList.add("open");
+ m.innerHTML=list.map(([v,l])=>`<button data-v="${v}" class="${v===now?"on":""}">${l}</button>`).join("");m.hidden=false;
+ m.style.left=(r.right-w.left)/z-m.offsetWidth-3+"px";m.style.top=(r.bottom-w.top)/z+"px";
+ m.querySelectorAll("button").forEach(b=>b.onclick=()=>{shut();pick(b.dataset.v)})}
+const shut=()=>{$("menu").hidden=true;document.querySelectorAll(".open").forEach(e=>e.classList.remove("open"))};
+addEventListener("pointerdown",e=>{if(!e.target.closest("#menu"))shut()});addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("menu").hidden)shut();else if(st.page!=="home")go(st.page==="fine"?"parts":"home")}});
+const row=(p,off)=>{const [n,c]=p,v=st.p[n];return `<div class="r ${off?"gone":""}" ${off?"inert":""} data-n="${n}"><img src="${ICON[n]}" alt=""><button class="nm">${n}</button><button class="pick ${v!==c[0][0]?"ch":""}" aria-label="${n}">${c.find(o=>o[0]===v)[1]}</button></div>`};
+const go=p=>{st.page=p;draw()};
+function under(){const u=$("under"),n=changed();$("strip").hidden=st.page!=="home";
+ if(st.page==="home"){u.innerHTML=`<div class="box"><button class="nav" id="more">Customize<span>${n?n+" changed":""}</span><em>&gt;</em></button></div>`;$("more").onclick=()=>go("parts");return}
+ if(st.page==="parts"){
+  u.innerHTML=`<div class="hd"><button id="back">Customize</button>${n?`<button id="all">All to Theme</button>`:""}</div>
+  <div class="box"><h2>Interface<button class="sw ${st.on?"on":""}" id="power" role="switch" aria-checked="${st.on}" aria-label="Interface"></button></h2><div class="two" style="grid-template-rows:repeat(5,36px)">${PARTS.map(p=>row(p,!st.on)).join("")}</div></div>
+  <div class="box two" style="padding:0">${LOOSE.map(p=>row(p)).join("")}</div>
+  <div class="box"><button class="nav" id="fine">Fonts, bars, shapes<span></span><em>&gt;</em></button></div>`;
+  $("back").onclick=()=>go("home");$("fine").onclick=()=>go("fine");$("power").onclick=()=>{keep();st.on=!st.on;draw()};
+  if($("all"))$("all").onclick=()=>{keep();ALL.forEach(([n,c])=>st.p[n]=c[0][0]);draw()};
+  u.querySelectorAll(".r").forEach(r=>{const p=ALL.find(a=>a[0]===r.dataset.n);r.onmouseenter=()=>light(p[0]);r.onmouseleave=()=>light();
+   r.querySelector(".nm").onclick=()=>say("Opens "+p[2]);
+   r.querySelector(".pick").onclick=e=>menu(e.currentTarget,p[1],st.p[p[0]],v=>{keep();st.p[p[0]]=v;draw()})});return}
+ u.innerHTML=`<div class="hd"><button id="back">Fonts, bars, shapes</button></div><div class="box two" style="grid-template-rows:repeat(7,32px);padding:3px 0">${FINE.map(n=>`<div class="fr"><span>${n}</span><button class="pick" data-f>Theme</button></div>`).join("")}${LINKS.map(n=>`<button class="fr" data-l="${n}"><span>${n}</span><em style="color:var(--gold);font-style:normal;padding-right:8px">&gt;</em></button>`).join("")}</div>`;
+ $("back").onclick=()=>go("parts");u.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>say("Its choices, as today"));u.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>say("Opens "+b.dataset.l))}
+$("themes").innerHTML=TH.map(t=>`<button class="th" id="t-${t.key}"><i><img src="${PIC[t.key+"_unit"].src}" alt=""></i>${t.name}</button>`).join("");
+const T=$("themes");
+TH.forEach(t=>{const b=$("t-"+t.key);b.onclick=()=>{keep();st.theme=t.key;st.on=true;hover=null;draw()};b.onmouseenter=()=>{hover=t.key;stage()};b.onmouseleave=()=>{hover=null;stage()}});
+const ends=()=>{$("prev").disabled=T.scrollLeft<4;$("next").disabled=T.scrollLeft>T.scrollWidth-T.clientWidth-4};
+T.onscroll=ends;$("prev").onclick=()=>{T.scrollLeft-=564};$("next").onclick=()=>{T.scrollLeft+=564};
+T.addEventListener("wheel",e=>{e.preventDefault();T.scrollLeft+=Math.sign(e.deltaY||e.deltaX)*113},{passive:false});
+$("dots").onclick=e=>menu(e.currentTarget,[["f","Find a setting"],["u","Unload Style"]],"",v=>say(v==="u"?"Asks for a reload, as today":"Opens the search"));
+function draw(){stage();under();TH.forEach(t=>$("t-"+t.key).classList.toggle("on",t.key===st.theme))}
+$("again").onclick=()=>{st=fresh();past=[];T.scrollLeft=0;draw()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();
+const h=self.claude?.hot;h?.snapshot?.(()=>st);
+const boot=d=>{if(d?.p)st={...fresh(),...d,p:{...fresh().p,...d.p}};if(/^#(parts|fine)$/.test(location.hash))st.page=location.hash.slice(1);draw();ends()};h?.ready?h.ready(boot):boot();
+}
+</script>
+</body>
+</html>

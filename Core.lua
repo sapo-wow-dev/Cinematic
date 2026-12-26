@@ -2540,6 +2540,19 @@ function ns.MasterOff(key, db)
 	end
 	return false
 end
+-- A texture faded across, from one alpha to another. (Here, not with the themes: Quest Vision's dialogue draws with it
+-- while Style's unloaded too, 2026-12-26.)
+function ns.ThemeGradient(texture, r, g, b, from, to)
+	texture:SetColorTexture(1, 1, 1, 1)
+	if texture.SetGradient and CreateColor then
+		texture:SetGradient("HORIZONTAL", CreateColor(r, g, b, from), CreateColor(r, g, b, to))
+	elseif texture.SetGradientAlpha then
+		texture:SetGradientAlpha("HORIZONTAL", r, g, b, from, r, g, b, to)
+	else
+		texture:SetColorTexture(r, g, b, (from + to) / 2)
+	end
+end
+
 -- Whether any look's feature went off or on since the last ask (the options'
 -- Refresh, after each change there): a look's own code reads ns.StyleOn when it
 -- refreshes, and Enable Style refreshes them all itself, but a feature's switch
