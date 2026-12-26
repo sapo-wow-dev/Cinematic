@@ -27,8 +27,19 @@ Code: Dev/ThemesTwo.lua, Dev/ThemesTwoHonor.lua (Honor: player, target, pet and 
 | Q20 | Are the game's border, dividers, griffins and button frames gone, and back on None? | forever | YES | q0e6c shots |
 | Q21 | Does a held button look right (the game's own pressed frame shows then)? | forever | YES: the game's gold frame, clean over the red rim | q0e6c shot |
 | Q22 | Could it get a button blocked in a fight? | forever | No sign of it: our panel isn't the bar's child, and no field of the bar or its 12 buttons was touched. No real fight yet | q0e6c |
+| Q23 | Your frame rebuilt on the game's own, gray and tinted (honor-guide.png, A): one piece, same place and size, band and bars in its boxes, lines whole? | forever | YES, exactly on the game's. The bars were thinner than the game's in their boxes (the fill's empty edge): made its size after the run, open | q601d shots |
+| Q24 | Does SetIsFrameBuffer fade it as one picture, nothing cut off or blurred? | forever | NO: bars stay solid, the rest still fades piece by piece; off again it broke the world's drawing (rule forever.frame.framebuffer-bars-dont-fade) | q601d shots, the user's picture |
+| Q25 | The game's frame with a third bar (druid): are its boxes where ours are? | forever | YES | q601d shot |
+| Q26 | With the overlaps cut away (leaves by a mask, a bar's ground only where it's empty, one band): an even fade, nothing left at 0, the leaves cut clean at the ring? | forever | YES, all of it | q4162 shots |
+| Q27 | Bars cut by the game's own mask (not a clipping frame): full color when solid, filling their boxes, still fading? | forever | YES, all (health 196,33,39 again) | q1770 shots |
+| Q28 | Target, pet and party rebuilt on the game's own frames in steel: same shape as the game's beside them, the band in the name's cell, bars and level circle in place, an even half fade? | forever | Shape and party: YES. NO: the target's band lay a row low (its cell measured from the frame, hung on the picture); the pet's fill is green, not gray, so dark brown when tinted; the ring showed through the level circle at half fade; short names cut for a role icon that isn't there. All fixed, then YES, all of it | q1770, then q8349 shots |
+| Q29 | Does an elite's dragon and a small mob's frame come along in steel? | forever | Dragon: YES. A small mob's picture is smaller than the bars Forever's code gives it: the full frame there now, without power: YES, bars in their boxes | q1770, then q8349 shots |
+| Q30 | The real target, pet and party frames: ours exactly on the game's, and back on None? | forever | YES, all three (Edit Mode showed the real party frames too) but Q28's faults | q1770 shots |
+| Q31 | A level circle's hole cut in what's under it (Textures/HonorHoleMask.tga, wrap CLAMP): nothing shows through at half fade, nothing else cut, yours too? | forever | YES, on yours, target, elite and small mob | q8349 shots |
 
 ## Plan tree
+Q28 a band off its cell -> SPECS.<kind>.name, from the shot; a bar off -> LIVE.<kind>. Q29 no -> the dragon keeps its gold, or goes. Q30 a game part seen -> its name into PARTS.
+Q23 a box off -> SPECS.player.box, from the shot beside "honor off". Q24 no -> cut what overlaps (no laurel under the panel, no ring under the face) and keep each piece's own fade. Q25 off -> its numbers from the shot. Q26 the leaves' cut seen -> the mask's circle (Textures/HonorLeavesMask.tga); still uneven -> what's darker in the 50% shot.
 Q19 off -> STEEL_SCALE, BUTTON_RIM. Q21 the bronze frame shows -> a pressed look of ours. Q22 a field touched -> what touched it goes.
 Q1/Q2 yes -> build the page with that theme. No -> the theme is off the list on that client (falls back to the game's plain frame).
 Q3 no -> a frame of ours one level under PlayerFrameContainer. Q4, Q5 -> numbers in ThemesTwo.lua, from the shots.
@@ -48,6 +59,16 @@ Not in Honor yet, on purpose: focus, target of target, party pets, the red glow 
 - Unknown: Q19 to Q22. Also a real fight, a vehicle's bar, a bar with several rows or standing up, icon sizes other than 100%, bar art hidden in Edit Mode.
 - Covers: step bar answers Q19 to Q21 by its shots, Q22 by the fields of the bar and its buttons before and after. Not covered: a real fight and the other Edit Mode layouts (the panel follows the bar's own box, and the art's length is worked out again on a new size).
 
+## Reevaluation before run 8
+- Broke: the look itself. The user saw it in play: pieces showing through each other in a fade (no run faded it), a third wider than the game's frame (no run compared sizes), and joins that don't meet. The frame was made of parts of other frames.
+- Unknown: Q23 to Q25; the ring's color out of a rest area; a real fight; retail (its frame has another shape, its boxes are from its code).
+- Covers: step honor answers all three by shots beside the game's own, and checks the steel lies exactly on the game's. Not covered: retail, a fight, a real druid.
+
+## Reevaluation before run 10
+- Broke: no plan; the user's next step. Target, pet and party were the last frames made of parts of other frames. The bars' clipping frame (run 8) was a guess that only a shot could show wrong. In q1770 all 17 checks passed with the target's band on its health bar: no check compared the two. One does now.
+- Unknown: Q28, Q29 and Q31 after q1770's fixes; a real fight; a real druid; retail.
+- Covers: others Q28, Q29, Q31 beside the game's own art, honor Q31 on yours. The real frames (Q30) have the same places as the board's, so no Edit Mode again. Not covered: a fight, a druid, retail (its name cells are from its code).
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
@@ -57,3 +78,7 @@ Not in Honor yet, on purpose: focus, target of target, party pets, the red glow 
 | 4 (session's 5, qcbb5) | 2026-12-26 | themestwo honor others editmode, both clients | Q11, Q14, Q15 and Q16 for target and pet on Forever | Q13: thin lines broken up. Party's real frame: raid-style on both. Retail: Edit Mode showed none of the three (the step should have asked for a target first) |
 | 5 (session's 6, q22f4) | 2026-12-26 | themestwo honor others target, forever (retail's half taken off, the user: no need for each client every time) | Q13, Q18; 10 pass, 0 fail, no errors | Not covered: a real party frame (needs raid-style party frames off and a group), retail's pet, a fight |
 | 6 (session's 7, q0e6c) | 2026-12-26 | themestwo bar, forever | Q19 to Q22; 5 pass, no errors | Its one FAIL was the test's: it wanted the lower edge on the screen, where the game's own isn't. Not covered: a fight, several rows, a standing bar, retail |
+| 7 (session's 8, q601d) | 2026-12-26 | themestwo honor page, forever | Q23 to Q25; 16 pass | Q24's check passed for nothing (IsFrameBuffer says it's set, not that it works): only the shots showed it |
+| 8 (session's 9, q4162) | 2026-12-26 | themestwo honor, forever | Q26; 5 pass | The bars came out dark when solid: the clipping frame made for this run; only the shots show a color |
+| 9 (session's 10, q1770) | 2026-12-26 | themestwo honor others editmode, forever | Q27, Q30, half of Q28 and Q29; 17 pass | Four faults only the shots showed: the first look at the three new frames |
+| 10 (session's 11) | 2026-12-26 | themestwo honor others, forever (q8349) | Q28, Q29, Q31; 9 pass, errors +0, all 10 shots looked at | Nothing of this build. Not checked: a real fight, a druid, a real group, retail |

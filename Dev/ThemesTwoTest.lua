@@ -4,8 +4,8 @@
 --             answer, rule any.texture.settexture-missing-not-false: the shots decide)
 --   2 board   every theme's art on a dark board of ours, no player frame: does each picture draw at all
 --   3 frame   each theme on your real player frame, the game's own look put on it for the run
---   4 honor   Honor on your player frame: its own bars, the game's look hidden and back, its bar fill beside two others
---   5 others  Honor's target, pet and party frames on a board of ours, you in all of them, each band and an offline one
+--   4 honor   Honor on your player frame: the game's frame in steel, faded, the game's look back
+--   5 others  Honor's target, pet and party frames on a board of ours beside the game's own art: each band, an elite, a small mob, one offline, half faded
 --   6 editmode the game's real target, pet and party frames, which Edit Mode shows with you in them: one click, then None
 --   7 target  your real target frame with you in it: one click, then None
 --   8 bar     Honor's steel on your real action bar 1, a button held down, then None; what a block in a fight would come from
@@ -112,7 +112,7 @@ ns.TestKit.Define({
 			r:Verdict(left == 0, "None: nothing of ours left on the frame (" .. left .. ")")
 			r:Shot("none", { behind = _G.PlayerFrame, pad = 50 })
 		end },
-		{ key = "honor", title = "Honor on your player frame", proven = "themestwo q22f4, 2026-12-26, forever: lines whole, None gives the game's back", run = function(r)
+		{ key = "honor", title = "Honor on your player frame", proven = "themestwo q8349, 2026-12-26, forever: full color, even fades, third bar, None", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
 			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
@@ -128,7 +128,7 @@ ns.TestKit.Define({
 			r:Log(("levels: frame %d, ours %d, bars %d, the game's icons %d, combo points' box %s"):format(frame:GetFrameLevel(), mine:GetFrameLevel(),
 				mine.health:GetFrameLevel(), frame.PlayerFrameContent.PlayerFrameContentContextual:GetFrameLevel(),
 				tostring(_G.PlayerBottomManagedFrameContainer and _G.PlayerBottomManagedFrameContainer:GetFrameLevel())))
-			r:Log("health " .. Rect(mine.health) .. "; power " .. Rect(mine.power) .. "; ring " .. Rect(mine.ring))
+			r:Log("health " .. Rect(mine.health) .. "; power " .. Rect(mine.power) .. "; steel " .. Rect(mine.frame) .. "; the game's art " .. Rect(container.FrameTexture))
 			r:Log(("power %s, second bar %s, fill atlas %s"):format(tostring(select(2, UnitPowerType("player"))), tostring(mine.grown),
 				tostring(mine.health:GetStatusBarTexture():GetAtlas())))
 			-- (Their alpha may read secret, as in q5469: then the shot decides.)
@@ -138,11 +138,22 @@ ns.TestKit.Define({
 				else r:Log(("%s: alpha %s, %s, the shot decides"):format(what, Steps.Show(container:GetAlpha()), Steps.Show(main:GetAlpha()))) end
 			end
 			Alphas(0, "the game's look is see-through")
-			local reach, bars = Steps.Num(mine.ring:GetRight()), Steps.Num(mine.health:GetLeft())
-			r:Verdict(reach and bars and reach - bars < 10, ("the bars begin where the laurel ends (ring to %s, bars from %s)"):format(Steps.Show(reach), Steps.Show(bars)))
-			r:Verdict((Steps.Num(frame:GetHitRectInsets()) or 9) < 0, "clicks reach the whole frame")
+			local art = container.FrameTexture
+			r:Verdict((Steps.Gap(mine.frame:GetLeft(), art:GetLeft()) or 9) < 0.5 and (Steps.Gap(mine.frame:GetTop(), art:GetTop()) or 9) < 0.5
+				and (Steps.Gap(mine.frame:GetWidth(), art:GetWidth()) or 9) < 0.5, "the steel frame is exactly where the game's is")
+			r:Verdict((Steps.Gap(frame:GetHitRectInsets(), 6) or 9) < 0.01, "the click area is the game's own")
+			r:Log(("status text %s %s; ours reads %s, %s"):format(tostring(GetCVar("statusText")), tostring(GetCVar("statusTextDisplay")),
+				Steps.Show(mine.healthText:GetText()), Steps.Show(mine.powerText:GetText())))
 			r:Shot("honor", { behind = frame, pad = 50 })
-			-- (Low, by hand: is the little that's left still seen beside the laurel?)
+			-- Faded over the world, as CineMode does. (Never SetIsFrameBuffer: bars stayed solid, and off again in a run it
+			-- turned the whole screen's colors, q601d.)
+			r:Verdict(not mine:IsFrameBuffer(), "it isn't a frame buffer")
+			for _, alpha in ipairs({ 0.5, 0.2, 0 }) do
+				frame:SetAlpha(alpha)
+				r:Shot(("honor faded to %d%%"):format(alpha * 100))
+			end
+			frame:SetAlpha(1)
+			r:Shot("honor, solid over the world")
 			mine.health:SetMinMaxValues(0, 1)
 			mine.health:SetValue(0.1)
 			mine.power:SetMinMaxValues(0, 1)
@@ -152,25 +163,7 @@ ns.TestKit.Define({
 			mine.second:SetMinMaxValues(0, 1)
 			mine.second:SetValue(0.6)
 			r:Shot("honor with a third bar", { behind = frame, pad = 50 })
-			-- The fill beside two others, plain, red and blue: in case one is wrong on a client.
-			local board = CreateFrame("Frame", nil, UIParent)
-			board:SetSize(520, 130)
-			board:SetPoint("CENTER")
-			board:SetFrameStrata("HIGH")
-			for i, atlas in ipairs({ "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status", "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Status",
-				"UI-HUD-UnitFrame-Target-PortraitOn-Bar-Health-Status" }) do
-				local has = C_Texture.GetAtlasInfo(atlas) ~= nil
-				r:Log(atlas .. ": " .. (has and "an atlas here" or "not on this client"))
-				for j, c in ipairs({ { 1, 1, 1 }, { 1, 0.17, 0.2 }, { 0.5, 0.6, 0.88 } }) do
-					local tex = board:CreateTexture(nil, "ARTWORK")
-					if has then tex:SetAtlas(atlas) end
-					tex:SetVertexColor(c[1], c[2], c[3])
-					tex:SetSize(160, 24)
-					tex:SetPoint("TOPLEFT", (j - 1) * 175, -(i - 1) * 42)
-				end
-			end
-			r:Shot("fills", { behind = board })
-			board:Hide()
+			ns.ThemesTwoHonor.Grow(mine, false)
 			CinematicDB.devThemesTwo = {}
 			ns.ApplyThemesTwo()
 			Alphas(1, "None: the game's look is back")
@@ -180,47 +173,104 @@ ns.TestKit.Define({
 				Steps.Show(top), Steps.Show(bottom)))
 			r:Shot("honor off", { behind = frame, pad = 50 })
 		end },
-		{ key = "others", title = "target, pet and party on a board", proven = "themestwo q22f4, 2026-12-26, forever: lines whole, bands told apart", run = function(r)
+		{ key = "others", title = "target, pet and party on a board, beside the game's", proven = "themestwo q8349, 2026-12-26, forever: bands, bars, dragon, small mob, half fade", run = function(r)
 			local Honor = ns.ThemesTwoHonor
 			local board = CreateFrame("Frame", nil, UIParent)
-			board:SetSize(520, 330)
+			board:SetSize(520, 460)
 			board:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
 			board:SetFrameStrata("HIGH")
-			local function One(key, x, y, w, h, health, power, band)
+			-- (The game's frames can't be put up without a target, a pet or a party, so stand-ins: its own art, places and
+			-- sizes, from Forever's Camelot/TargetFrame.lua, PetFrame.lua and PartyMemberFrame.lua. x, y, wide, high; no size: the art's.)
+			local TARGET, SMALL = "UI-HUD-UnitFrame-Target-PortraitOn", "UI-HUD-UnitFrame-TargetofTarget-PortraitOn"
+			local PARTY = "UI-HUD-UnitFrame-Party-PortraitOn"
+			local kinds = {
+				target = { 232, 100, face = { nil, 148, 19, 58, 58 }, frame = { TARGET }, dragon = { TARGET .. "-Boss-Gold", right = { 0, 1 } },
+					health = { TARGET .. "-Bar-Health", 21, 41, 126, 20 }, healthCut = { TARGET .. "-Bar-Health-Mask", 20, 35 },
+					power = { TARGET .. "-Bar-Mana", 17, 60, 134, 10 }, powerCut = { TARGET .. "-Bar-Mana-Mask", -44, 57 },
+					disc = { "UI-HUD-UnitFrame-SmallCircle", corner = { -13, 7 } } },
+				pet = { 120, 49, face = { nil, 5, 5, 37, 37 }, frame = { SMALL }, health = { SMALL .. "-Bar-Health", 45, 17.5, 70, 11 },
+					healthCut = { PARTY .. "-Bar-Health-Mask", 17, 14.5 }, power = { SMALL .. "-Bar-Mana", 42, 29.5, 77, 7 },
+					powerCut = { PARTY .. "-Bar-Mana-Mask", 15, 25.5 } },
+				party = { 120, 53, face = { nil, 7, 6, 37, 37 }, frame = { PARTY, 1, 2 }, health = { PARTY .. "-Bar-Health", 47, 20, 70, 10 },
+					healthCut = { PARTY .. "-Bar-Health-Mask", 17, 17 }, power = { PARTY .. "-Bar-Mana", 44, 31, 74, 7 },
+					powerCut = { PARTY .. "-Bar-Mana-Mask", 16, 26 } },
+			}
+			local function Game(key, x, y, shape)
+				local kind, live = kinds[key], {}
 				local host = CreateFrame("Frame", nil, board)
-				host:SetSize(w, h)
+				host:SetSize(kind[1], kind[2])
 				host:SetPoint("TOPLEFT", x, -y)
-				local o = Honor.Make(key, host, "player")
+				for name, part in pairs(kind) do
+					if type(part) == "table" then
+						local mask = name:find("Cut")
+						local tex = mask and host:CreateMaskTexture() or host:CreateTexture(nil, name == "face" and "BACKGROUND" or name == "frame" and "BORDER" or "ARTWORK")
+						local atlas = name == "frame" and shape or part[1]
+						if mask then tex:SetAtlas(atlas, true, nil, nil, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+						elseif atlas then tex:SetAtlas(atlas, not part[4]) end
+						if part[4] then tex:SetSize(part[4], part[5]) end
+						if part.right then tex:SetPoint("TOPRIGHT", part.right[1], part.right[2])
+						elseif part.corner then tex:SetPoint("BOTTOMRIGHT", part.corner[1], part.corner[2])
+						elseif part[2] then tex:SetPoint("TOPLEFT", part[2], -part[3])
+						else tex:SetPoint("CENTER") end
+						live[name] = tex
+					end
+				end
+				live.health:AddMaskTexture(live.healthCut)
+				live.power:AddMaskTexture(live.powerCut)
+				if live.dragon then live.dragon:Hide() end
+				live.level = live.disc
+				return host, live
+			end
+			local ours = {}
+			local function One(key, x, y, health, power, band, shape, elite)
+				local host, live = Game(key, x, y, shape)
+				if elite then live.dragon:Show() end
+				if shape then live.power:Hide() end
+				for name, part in pairs(live) do if not name:find("Cut") then part:SetAlpha(0) end end
+				local o = Honor.Make(key, host, "player", live)
 				Honor.Refresh(o)
 				o.f.health:SetMinMaxValues(0, 1)
 				o.f.health:SetValue(health)
 				o.f.power:SetMinMaxValues(0, 1)
 				o.f.power:SetValue(power)
 				if band then Honor.Band(o.f, band) end
-				return o.f
+				ours[#ours + 1] = o.f
+				return o.f, live
 			end
-			local target = One("target", 0, 0, 232, 100, 0.64, 0.8, Honor.RED)
-			One("target", 260, 0, 232, 100, 1, 1, Honor.GREEN)
-			One("target", 0, 110, 232, 100, 0.1, 0.1, Honor.GRAY)
-			One("pet", 290, 130, 120, 49, 0.88, 0.7)
-			local party = One("party", 20, 230, 120, 53, 0.52, 0.7)
-			local gone = One("party", 200, 230, 120, 53, 1, 1)
+			Game("target", 0, 0)
+			local enemy, at = One("target", 260, 0, 1, 1, Honor.RED)
+			local elite = One("target", 0, 110, 0.64, 0.8, Honor.GREEN, nil, true)
+			local minus = One("target", 260, 110, 0.3, 1, Honor.GRAY, "UI-HUD-UnitFrame-Target-MinusMob-PortraitOn")
+			Game("pet", 60, 230)
+			One("pet", 320, 230, 0.88, 0.7)
+			Game("party", 60, 300)
+			One("party", 320, 300, 1, 1)
+			local gone = One("party", 320, 370, 0.52, 0.7)
 			gone.health:SetStatusBarColor(0.5, 0.5, 0.5)
 			gone.face:SetDesaturated(true)
 			r:Sleep(0.5)
-			local bars, ring = Steps.Num(target.health:GetRight()), Steps.Num(target.ring:GetLeft())
-			r:Verdict(bars and ring and math.abs(bars - ring) < 4, ("target: the bars end where the ring starts (bars to %s, ring from %s)"):format(
-				Steps.Show(bars), Steps.Show(ring)))
-			local from, to = Steps.Num(party.health:GetLeft()), Steps.Num(party.ring:GetRight())
-			r:Verdict(from and to and math.abs(from - to) < 3, ("party: the bars begin where the ring ends (ring to %s, bars from %s)"):format(
-				Steps.Show(to), Steps.Show(from)))
-			local name, level = Steps.Num(target.name:GetRight()), Steps.Num(target.level:GetLeft())
-			r:Verdict(name and level and name <= level, ("target: the name stops before the level (%s, %s)"):format(Steps.Show(name), Steps.Show(level)))
-			r:Shot("target, pet and party", { behind = board })
+			local off = 0
+			for _, side in ipairs({ "GetLeft", "GetTop", "GetWidth", "GetHeight" }) do
+				off = math.max(off, Steps.Gap(enemy.frame[side](enemy.frame), at.frame[side](at.frame)) or 99)
+			end
+			r:Verdict(off < 0.1, ("target: the steel is exactly where the game's frame is (off by %s)"):format(Steps.Show(off)))
+			for _, f in ipairs(ours) do r:Log(("steel %s; name's cell %s; health %s"):format(Rect(f.frame), Rect(f.cell), Rect(f.health))) end
+			-- (q1770: the target's band lay on its health bar and every check passed.)
+			local low = {}
+			for i, f in ipairs(ours) do
+				local cell, bar, left = Steps.Num(f.cell:GetBottom()), Steps.Num(f.health:GetTop()), Steps.Gap(f.cell:GetLeft(), f.health:GetLeft())
+				if not (cell and bar and left) or cell < bar - 4 or left > 6 then low[#low + 1] = tostring(i) end
+			end
+			r:Verdict(#low == 0, "every name's cell is over its health bar " .. table.concat(low, ", "))
+			r:Verdict(elite.dragon:IsShown() and not enemy.dragon:IsShown(), "the dragon is on the elite only")
+			r:Verdict(not minus.power:IsShown() and enemy.power:IsShown(), "a small mob: no power bar")
+			r:Shot("target, pet and party beside the game's", { behind = board })
+			for _, f in ipairs(ours) do f:SetAlpha(0.5) end
+			r:Shot("target, pet and party, half faded")
 			board:Hide()
 		end },
 		{ key = "editmode", title = "the real target, pet and party",
-			proven = "themestwo qcbb5, 2026-12-26, forever: target and pet, and back. Retail's Edit Mode showed none of them", run = function(r)
+			run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
 			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
@@ -254,7 +304,9 @@ ns.TestKit.Define({
 					end
 					r:Verdict(f:IsVisible(), key .. ": Honor is on it")
 					r:Verdict(f.name:GetText() ~= nil, key .. ": it has a name")
-					r:Log(("%s: frame %s; panel %s; level %d, ours %d"):format(key, Rect(host), Rect(f.cloth), host:GetFrameLevel(), f:GetFrameLevel()))
+					local cell, bar = Steps.Num(f.cell:GetBottom()), Steps.Num(f.health:GetTop())
+					r:Verdict(cell and bar and cell >= bar - 4, key .. ": the name's cell is over its health bar")
+					r:Log(("%s: frame %s; steel %s; level %d, ours %d"):format(key, Rect(host), Rect(f.frame), host:GetFrameLevel(), f:GetFrameLevel()))
 					r:Shot("real " .. key, { behind = host, pad = 45 })
 					o.fixed = nil
 				end
@@ -263,19 +315,16 @@ ns.TestKit.Define({
 			ns.ApplyThemesTwo()
 			for _, kind in ipairs(kinds) do
 				local key, host, system = kind[1], kind[2], kind[3]
-				local f, _, o = Honor.State(key, host)
+				local f = Honor.State(key, host)
 				if f and host:IsVisible() then
-					local left = Steps.Num(host:GetHitRectInsets())
-					local spec = o.f.spec
 					r:Verdict(not f:IsShown(), key .. ", None: Honor is hidden")
-					if spec.insets then r:Verdict((Steps.Gap(left, spec.insets[1]) or 9) < 0.01, key .. ", None: the click area is the game's") end
 					r:Shot("real " .. key .. ", none", { behind = host, pad = 45 })
 				end
 				if system and system.Selection then system.Selection:SetAlpha(1) end
 			end
 			r:WaitFor("Close Edit Mode.", { check = function() return not manager:IsShown() end })
 		end },
-		{ key = "target", title = "your real target frame", proven = "themestwo q22f4, 2026-12-26, forever: on, green band, and back", run = function(r)
+		{ key = "target", title = "your real target frame", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
 			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
@@ -358,7 +407,7 @@ ns.TestKit.Define({
 			r:Verdict(not panel:IsShown(), "None: the steel is off")
 			r:Shot("bar, none", { behind = host, pad = 30 })
 		end },
-		{ key = "page", title = "the page, clicked", proven = "themestwo q5469, 2026-12-26, both clients: Dev list line, every tile, sliders, Reset, None", run = function(r)
+		{ key = "page", title = "the page, clicked", proven = "themestwo q601d, 2026-12-26, forever: Dev list line, every tile, sliders, Reset, None", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
 			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })

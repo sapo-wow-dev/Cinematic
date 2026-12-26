@@ -44,6 +44,12 @@ frame.SetHitRectInsets = function(_, ...) insets = { ... } end
 _G.PlayerFrame = frame
 SetPortraitTexture = function() end
 UnitHealthPercent = function() return 82 end
+UnitPowerPercent = function() return 40 end
+local cvars = { statusText = "1", statusTextDisplay = "NUMERIC" }
+local GetCVarWas = GetCVar
+GetCVar = function(name) return cvars[name] or GetCVarWas(name) end
+local GetAtlas = C_Texture.GetAtlasInfo
+C_Texture.GetAtlasInfo = function() return { width = 198, height = 71 } end
 CurveConstants = { ScaleTo100 = {} }
 CinematicDB = CinematicDB or {}
 local was = ns.GetDB().styleTheme
@@ -64,17 +70,47 @@ local function Host(name, unit)
 	host.SetHitRectInsets = function(self, ...) self.insets = { ... } end
 	return host
 end
+-- (The game's picture on a part, and whether it's up: what Honor follows.)
+local function Art(at, key, atlas)
+	local part, up = Part(at, key), true
+	part.GetAtlas = function() return part.atlas end
+	part.IsShown = function() return up end
+	part.SetShown = function(_, on) up = on end
+	part.atlas = atlas or key
+	return part
+end
 local target = Host("TargetFrame", "target")
-Part(target, "TargetFrameContainer")
+local box = Part(target, "TargetFrameContainer")
+Art(box, "FrameTexture", "normal")
+Art(box, "Portrait")
+Art(box, "BossPortraitFrameTexture"):SetShown(false)
 target.TargetFrameContent = CreateFrame("Frame", nil, target)
-Part(target.TargetFrameContent, "TargetFrameContentMain")
+local inner = Part(target.TargetFrameContent, "TargetFrameContentMain")
+Art(Art(inner, "HealthBarsContainer"), "HealthBar")
+Art(inner.HealthBarsContainer, "HealthBarMask")
+Art(Art(inner, "ManaBar"), "ManaBarMask")
+Art(inner, "LevelBackgroundCircle"):SetShown(client == "forever")
+Art(inner, "LevelText")
+target.CheckClassification = function() end
+-- (The stand-in's hook does nothing: a real one here, after the call as in the game.)
+hooksecurefunc = function(target, name, post)
+	local old = target[name]
+	target[name] = function(...)
+		old(...)
+		post(...)
+	end
+end
 Part(Part(target.TargetFrameContent, "TargetFrameContentContextual"), "HighLevelTexture")
 local pet = Host("PetFrame", "pet")
 for _, name in ipairs({ "PetPortrait", "PetFrameTexture", "PetFrameFlash", "PetAttackModeTexture", "PetName", "PetFrameHealthBar", "PetFrameManaBar",
-	"PetFrameHappiness" }) do _G[name] = Part(pet) end
+	"PetFrameHappiness", "PetFrameHealthBarMask", "PetFrameManaBarMask" }) do _G[name] = Art(pet, nil, name) end
 local member = Host(nil, "party1")
 member.unitToken, member.petUnitToken, member.layoutIndex = "party1", "partypet1", 1
-for _, key in ipairs({ "Portrait", "Texture", "VehicleTexture", "Flash", "Name", "HealthBarContainer", "ManaBar", "NotPresentIcon" }) do Part(member, key) end
+for _, key in ipairs({ "Portrait", "Texture", "VehicleTexture", "Flash", "Name", "HealthBarContainer", "ManaBar", "NotPresentIcon" }) do Art(member, key) end
+member.VehicleTexture:SetShown(false)
+Art(member.HealthBarContainer, "HealthBar")
+Art(member.HealthBarContainer, "HealthBarMask")
+Art(member.ManaBar, "ManaBarMask")
 Part(Part(member, "PartyMemberOverlay"), "Status")
 Part(member.PartyMemberOverlay, "RoleIcon")
 _G.PartyFrame = { PartyMemberFramePool = { EnumerateActive = function() return pairs({ [member] = true }) end } }
@@ -142,13 +178,31 @@ Check(mine ~= nil and not on and not mine:IsShown() and holder:GetAlpha() == 1 a
 CinematicDB.devThemesTwo.theme = "honor"
 local ok = ns.ApplyThemesTwo()
 Check(ok and mine:IsShown() and holder:GetAlpha() == 0 and main:GetAlpha() == 0 and not panel.shown, "Honor on: ours shown, the game's see-through, no crest panel")
-Check(insets[1] == -6 and insets[2] < 0, "Honor on: clicks to its edges")
+Check(insets == nil, "Honor on: the click area stays the game's, it's the game's size")
+local inside = true
+for _, b in pairs(mine.spec.box) do inside = inside and b[1] >= 85 and b[1] + b[3] <= 211 and b[2] >= 27 and b[2] + b[4] <= 83 end
+Check(inside and mine.rim == nil and mine.cloth == nil, "Honor on: the game's frame, every box inside it, no panel of ours")
+Check(#mine.band == 1, "Honor on: one band, no copies over each other (an even fade)")
+Check(mine.health:GetParent() == mine and mine.power:GetParent() == mine, "Honor on: the bars are the panel's own children (in a clipping frame it's drawn over them)")
+local _, _, own = Honor.State()
+local function Says() return mine.healthText:GetText(), mine.powerText:GetText() end
+local function Set(display)
+	cvars.statusText, cvars.statusTextDisplay = display == "NONE" and "0" or "1", display
+	own.events:GetScript("OnEvent")(own.events, "CVAR_UPDATE", "statusTextDisplay")
+	return Says()
+end
+local hp, mp = Set("NUMERIC")
+Check(hp == "82 / 100" and mp == "40 / 100", "its texts, numbers: " .. tostring(hp) .. ", " .. tostring(mp))
+hp, mp = Set("PERCENT")
+Check(hp == "82%" and mp == "40%", "its texts, percent: " .. tostring(hp) .. ", " .. tostring(mp))
+hp, mp = Set("NONE")
+Check((hp or "") == "" and (mp or "") == "", "its texts, none")
+Set("NUMERIC")
 local second = CreateFrame("StatusBar", nil, UIParent)
 second.powerType, second.powerName = 0, "MANA"
 _G.AlternatePowerBar = second
 CinematicDB.devThemesTwo.theme = nil
 ns.ApplyThemesTwo()
-Check(insets[1] == 6 and insets[4] == 9, "Honor off: the game's own click area")
 CinematicDB.devThemesTwo.theme = "honor"
 ns.ApplyThemesTwo()
 Check(mine.grown and mine.second:IsShown(), "a second power bar: a third bar of ours")
@@ -158,7 +212,19 @@ Check(aim and aim:IsShown() and target.TargetFrameContainer:GetAlpha() == 0 and 
 	"target: ours shown, the game's see-through")
 Check(target.TargetFrameContent.TargetFrameContentContextual:GetAlpha() == 1, "target: its icons stay")
 local function Look() Honor.Refresh(aimed) return aim.worn end
-Check(#aim.band == 4 and #aim.rim == 4 * 4 + 4 * 2, "smooth: four copies of the band, four a corner and two an edge of the rim")
+Check(#aim.band == 1, "target: one band, no copies over each other (an even fade)")
+Check(aim.frame.atlas == "normal" and aim.power:IsShown() and not aim.dragon:IsShown() and aim.disc:IsShown() == (client == "forever"),
+	"target: the game's picture, power bar, level circle; no dragon")
+box.FrameTexture.atlas = "minus"
+inner.ManaBar:SetShown(false)
+box.BossPortraitFrameTexture:SetShown(true)
+target:CheckClassification()
+Check(aim.frame.atlas == "minus" and not aim.power:IsShown() and aim.dragon:IsShown(), "target: another shape follows as the game picks it")
+inner.ManaBar:SetShown(true)
+box.BossPortraitFrameTexture:SetShown(false)
+box.FrameTexture.atlas = "normal"
+target:CheckClassification()
+Check(aim.frame.atlas == "normal" and aim.power:IsShown() and not aim.dragon:IsShown(), "target: and back")
 Check(Look() == Honor.RED and aim.level:GetText() == "12", "target, an enemy: red band, its level")
 world.reaction, world.rank = 4, "rareelite"
 Check(Look() == Honor.GRAY and aim.level:GetText() == "12+", "target, neutral and elite: gray band, 12+")
@@ -166,20 +232,31 @@ world.reaction, world.level = 5, -1
 Check(Look() == Honor.GREEN and aim.level:GetText() == "??", "target, a friend; a skull's level: green band, ??")
 world.reaction, world.tapped = 2, true
 Check(Look() == Honor.GRAY, "target, someone else's kill: gray band")
+box.FrameTexture.atlas = "UI-HUD-UnitFrame-Target-MinusMob-PortraitOn"
+target:CheckClassification()
+Check((aim.frame.atlas == "UI-HUD-UnitFrame-Target-PortraitOn") == (client == "forever") and (aim.celled == aim.spec.small) == (client == "retail"),
+	"target, a small mob: the full frame on Forever, its own on retail")
+box.FrameTexture.atlas = "normal"
+target:CheckClassification()
 local dog = Honor.State("pet")
-Check(dog and dog:IsShown() and _G.PetPortrait:GetAlpha() == 0 and _G.PetFrameHealthBar:GetAlpha() == 0 and _G.PetFrameHappiness.point[4] == 18
-	and pet.insets[2] == -18, "pet: ours shown, its happiness past our panel, clicks to its end")
+Check(dog and dog:IsShown() and _G.PetPortrait:GetAlpha() == 0 and _G.PetFrameHealthBar:GetAlpha() == 0 and _G.PetFrameHappiness.point == nil
+	and pet.insets == nil, "pet: ours shown, its happiness and its click area left alone")
 Check(Honor.State("party") == nil and member.Portrait:GetAlpha() == 1, "raid-style party frames: left alone")
 raid = false
 CinematicDB.devThemesTwo.theme = nil
 ns.ApplyThemesTwo()
-Check(not aim:IsShown() and target.TargetFrameContainer:GetAlpha() == 1 and _G.PetPortrait:GetAlpha() == 1 and _G.PetFrameHappiness.point[4] == 0
-	and pet.insets[1] == 7, "None: target and pet are the game's again")
+Check(not aim:IsShown() and target.TargetFrameContainer:GetAlpha() == 1 and _G.PetPortrait:GetAlpha() == 1, "None: target and pet are the game's again")
 CinematicDB.devThemesTwo.theme = "honor"
 ns.ApplyThemesTwo()
 local mate, _, mated = Honor.State("party")
-Check(mate and mate:IsShown() and member.HealthBarContainer:GetAlpha() == 0 and member.NotPresentIcon.point[4] == 20 and member.insets[2] == -18,
-	"party, the game's own frames: ours shown, its side icon past our panel")
+Check(mate and mate:IsShown() and member.HealthBarContainer:GetAlpha() == 0 and member.NotPresentIcon.point == nil and member.insets == nil,
+	"party, the game's own frames: ours shown, its side icon and click area left alone")
+member.VehicleTexture:SetShown(true)
+Honor.Refresh(mated)
+Check(mate.frame.atlas == "VehicleTexture", "party: a vehicle's frame while driving one")
+member.VehicleTexture:SetShown(false)
+Honor.Refresh(mated)
+Check(mate.frame.atlas == "Texture", "party: and its own after")
 local color
 mate.health.SetStatusBarColor = function(_, red) color = red end
 world.online = false
@@ -212,6 +289,13 @@ CinematicDB.devThemesTwo.theme = "honor"
 local worn, why = ns.ApplyThemesTwo()
 Check(worn == false and why ~= nil and holder:GetAlpha() == 1, "no art on a client: the game's frame stays (" .. tostring(why) .. ")")
 GetFileIDFromPath = GetFile
+C_Texture.GetAtlasInfo = function() end
+CinematicDB.devThemesTwo.theme = nil
+ns.ApplyThemesTwo()
+CinematicDB.devThemesTwo.theme = "honor"
+worn = ns.ApplyThemesTwo()
+Check(worn == false and holder:GetAlpha() == 1, "no such frame on a client: the game's stays")
+C_Texture.GetAtlasInfo = GetAtlas
 CinematicDB.devThemesTwo.theme = nil
 ns.ApplyThemesTwo()
 Check(ns.GetDB().styleTheme == was, "the live theme is untouched")
@@ -228,14 +312,6 @@ strip.UpdateDividers = function() end
 out[Part(strip)] = true
 local before
 _G.MainActionBar = strip
--- (The stand-in's hook does nothing: a real one here, after the call as in the game.)
-hooksecurefunc = function(target, name, post)
-	local old = target[name]
-	target[name] = function(...)
-		old(...)
-		post(...)
-	end
-end
 for i = 1, 12 do
 	local box = CreateFrame("Frame", nil, strip)
 	local button = CreateFrame("CheckButton", nil, box)

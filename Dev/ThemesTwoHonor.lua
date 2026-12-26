@@ -1,11 +1,10 @@
 -- Themes 2.0, Honor (Crimson made new; the user's pick, 2026-12-26): your, your target's, your pet's and your party's
--- frames in the game's own painted art. A cloth panel with a band for the name, a thin red rim; the laurel ring round
--- your portrait only, a plain steel ring round the others'.
--- The pictures it follows: Tools/style-lab/out/honor-1.png ("After"), honor-screen-2.png, honor-pet-close.png; the art
--- checked in game: Tools/tests/honor-art.md.
+-- frames in the game's own painted art: the game's own frames, gray and tinted to steel, a painted band behind the name
+-- and bars in their boxes. Yours has the laurel's leaves out from behind its ring (the picture:
+-- Tools/style-lab/out/honor-guide.png, A). The others hang on the game's own parts, so a rare's frame, an elite's
+-- dragon, a small mob's or a vehicle's shape come with them. The art checked in game: Tools/tests/honor-art.md.
 --
--- Its bars are its own, not the game's: the game's begin under the ring, where the first fifth of your health would
--- be hidden by the laurel. The game's art, bars and texts are see-through while it's on, and back as they were after;
+-- Its bars are its own, not the game's. The game's art, bars and texts are see-through while it's on, and back as they were after;
 -- its icons, buffs and debuffs stay. Raid-style party frames, target of target and focus are left alone.
 -- Action bar 1 goes in steel with them; the other bars, menu buttons and bags stay the game's.
 -- Health and power are secret in the game's hands, so they go from its calls straight into the bars, never read.
@@ -18,47 +17,37 @@ local _, ns = ...
 local HONOR = { "Interface\\PVPFrame\\PvPHonorSystem", 1024, 1024 }
 local STEEL = { "Interface\\FrameGeneral\\UIFrameVenthyr", 1024, 1024 }
 local BANDS = { "Interface\\QuestFrame\\QuestLogCampaignHeaders", 2048, 1024 }
-local HALL = { "Interface\\CovenantSanctum\\CovenantSanctumVenthyr", 2048, 1024 }
 -- (By atlas: its file is laid out its own way on each client, rule any.texture.unitframe-sheet-differs.)
 local FILL = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status"
+local HEALTH_CUT, POWER_CUT = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask", "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local CLAMP = "CLAMPTOBLACKADDITIVE"
 
 local HEALTH = { 1, 0.17, 0.2 }
 local MANA = { 0.5, 0.6, 0.88 }
 local OFFLINE = { 0.5, 0.5, 0.5 }
+-- (The game's own frame, by atlas: another shape on each client. The second for a druid's third bar.)
+local FRAME, FRAME_MORE = "UI-HUD-UnitFrame-Player-PortraitOn", "UI-HUD-UnitFrame-Player-PortraitOn-ClassResource"
+local STEEL_TINT = { 1, 0.92, 0.98 }
 local RED, GREEN, GRAY = { 1290, 284, 1660, 398 }, { 646, 144, 1016, 258 }, { 646, 8, 1016, 122 }
-local SECOND_H = 7.5 -- (a third bar, for a druid's mana in a form: the panel grows by it and a gap)
 
--- The rows of a panel, down from its top: the name's middle, then each bar's top and height.
-local BIG = { h = 50, band = 19.5, name = 9, percent = 30, health = { 20, 20 }, power = { 41.5, 8.5 },
-	font = "GameFontHighlight", rim = 0.27 }
-local SMALL = { h = 31, band = 12.5, name = 6, health = { 12.5, 11 }, power = { 25, 6 }, font = "GameFontHighlightSmall", rim = 0.2 }
-
--- A frame's numbers: points from its top left, down and right. cx, cy: the portrait's middle, the game's own.
--- r: the portrait. The panel (left, w) runs in under the ring, the bars (barLeft, barW) end or begin outside it.
--- up: levels over the game's frame, so its icons stay over ours. edge: how far the rim is outside the panel.
--- insets: the game's own click area; reach: ours, where it's wider.
-local function Steel(spec, wide, right)
-	local r = spec.r
-	spec.top, spec.w, spec.edge = spec.cy - spec.rows.h / 2, wide + r * 0.45, 4
-	if right then
-		spec.left = spec.cx - r * 0.8 - spec.w
-		spec.barLeft, spec.barW = spec.left, spec.cx - r * 1.25 - spec.left
-	else
-		spec.left, spec.barLeft = spec.cx + r * 0.8, spec.cx + r * 1.25
-		spec.barW = spec.left + spec.w - spec.barLeft
-	end
-	spec.nameX = 6
-	return spec
-end
+-- A frame's numbers. band: the name's color at first. up: levels over the game's frame, so its icons stay over ours.
+-- name: the name's cell in the game's art, from the frame's top left: x, y, wide, high. The others' from the top left of
+-- the game's picture, measured in screenshots of Forever's; retail's from its code.
 local SPECS = {
-	player = { rows = BIG, cx = 54, cy = 49, r = 29.5, left = 80.5, top = 25, w = 171.5, barLeft = 112, barW = 140, nameX = 16,
-		edge = 5, up = 1, band = RED, laurel = true, insets = { 6, 0, 4, 9 }, reach = { -6, 232 - 257, 0, 0 } },
-	target = Steel({ rows = BIG, cx = 177, cy = 48, r = 26, up = 1, band = RED, mirror = true, level = true }, 132, true),
-	pet = Steel({ rows = SMALL, cx = 23.5, cy = 23.5, r = 15, up = 0, band = GREEN, insets = { 7, 66, 6, 7 }, reach = { 0, -18, 0, 4 } }, 92),
-	party = Steel({ rows = SMALL, cx = 25.5, cy = 24.5, r = 15, up = 0, band = GREEN, insets = { 0, 0, 0, 0 }, reach = { 0, -18, 0, 0 },
-		role = true }, 92),
+	-- (Its boxes are the game's own, x, y, wide, high: the bars from its code, bigger than what shows: the game's mask cuts them.)
+	player = { own = true, cx = 54, cy = 49, r = 29.4, up = 1, band = RED, box = ns.isRetail and
+		{ name = { 86, 28, 123, 12 }, health = { 85, 41, 124, 19 }, power = { 85, 61, 124, 10 }, second = { 85, 73, 124, 9 } } or
+		{ name = { 89.5, 27.5, 121, 14.5 }, health = { 87, 43, 124, 20 }, power = { 87, 61, 124, 10 }, second = { 87, 73, 124, 9 } } },
+	-- (more: how much wider than the game's a bar is, left and right: the fill's picture has an empty edge. small: a small
+	-- mob's cell.)
+	target = { up = 1, band = RED, mirror = true, fill = "UI-HUD-UnitFrame-Target-PortraitOn-Bar-Health-Status",
+		name = ns.isRetail and { 4, 10, 125, 12 } or { 4.5, 10.5, 121, 15.5 }, small = { 4, 9.5, 104, 13 }, health = { 0, 0 }, power = { 0, 0 } },
+	-- (The party's fill: the pet's own is green, not gray.)
+	pet = { up = 0, band = GREEN, fill = "UI-HUD-UnitFrame-Party-PortraitOn-Bar-Health-Status", name = { 45.5, 6, 69, 10.5 },
+		health = { 3, 1 }, power = { -1, 0 } },
+	party = { up = 0, band = GREEN, fill = "UI-HUD-UnitFrame-Party-PortraitOn-Bar-Health-Status", name = { 45.5, 6, 69, 10.5 },
+		health = { 3, 0 }, power = { 0, 0 } },
 }
 
 local Honor = { SPECS = SPECS }
@@ -132,12 +121,12 @@ local function PlaceRim(rim, x, y, w, h, scale)
 	end
 end
 
-local function MakeBar(on, spec, y, h, color)
+local function MakeBar(on, x, y, w, h, color)
 	local bar = CreateFrame("StatusBar", nil, on)
 	-- (On the panel's own level, so the ring's layer is over it and the game's icons, a level up, over them all.)
 	bar:SetFrameLevel(on:GetFrameLevel())
-	bar:SetSize(spec.barW, h)
-	bar:SetPoint("TOPLEFT", spec.barLeft, -y)
+	bar:SetSize(w, h)
+	bar:SetPoint("TOPLEFT", x, -y)
 	bar:EnableMouse(false)
 	bar.ground = bar:CreateTexture(nil, "BORDER", nil, 2)
 	bar.ground:SetAllPoints()
@@ -159,67 +148,244 @@ end
 
 Honor.Band, Honor.RED, Honor.GREEN, Honor.GRAY = Band, RED, GREEN, GRAY -- (a test's board)
 
--- The whole look on any frame of the game's size for that kind (the real one, or a small one of the page's).
-function Honor.Draw(on, spec)
-	spec = spec or SPECS.player
-	local rows, cx, cy, r = spec.rows, spec.cx, spec.cy, spec.r
+local function Base(on, spec)
 	local f = CreateFrame("Frame", nil, on)
 	f.spec = spec
 	f:SetAllPoints(on)
 	f:SetFrameLevel(on:GetFrameLevel() + spec.up)
 	f:EnableMouse(false)
-	local out = spec.edge - 2
-	f.cloth = Cut(f, HONOR, 20, 20, 20 + (spec.w + 2 * out) * 2, 20 + (rows.h + 2 * out) * 2, spec.left - out, spec.top - out,
-		spec.w + 2 * out, rows.h + 2 * out, "BACKGROUND")
-	f.band = Soft(f, BANDS, 0, 0, 1, 1, spec.left, spec.top - 1, spec.w, rows.band, "BORDER", 0, 2, 2)
-	Band(f, spec.band)
-	f.health = MakeBar(f, spec, spec.top + rows.health[1], rows.health[2], HEALTH)
-	f.power = MakeBar(f, spec, spec.top + rows.power[1], rows.power[2], MANA)
-	f.rim = MakeRim(f, rows.rim)
-	-- (The steel ring's hole is a gray glass in its picture: the face goes over it. The laurel's is a hole, face under.)
-	local k
-	if spec.laurel then
-		k = r / 53
-		f.ring = Cut(f, HONOR, 650, 10, 888, 208, cx + (650 - 769) * k, cy + (10 - 108.5) * k, 238 * k, 198 * k, "OVERLAY", 1)
-	else
-		k = r / 89.5
-		f.ring = Soft(f, HALL, 55, 638, 291, 873, cx + (55 - 173.3) * k, cy + (638 - 755) * k, 236 * k, 235 * k, "OVERLAY", 0, 3, 3)[9]
-	end
-	f.face = f:CreateTexture(nil, "OVERLAY", nil, spec.laurel and 0 or 1)
-	f.face:SetSize(2.04 * r, 2.04 * r)
-	f.face:SetPoint("CENTER", f, "TOPLEFT", cx, -cy)
+	return f
+end
+local function Text(f, font, point, x, y)
+	local text = f:CreateFontString(nil, "OVERLAY", font, 2)
+	text:SetPoint(point, f, "TOPLEFT", x, -y)
+	text:SetTextColor(1, 0.92, 0.8)
+	return text
+end
+local function Round(f, tex, x, y, wide) -- (a round mask over it)
 	local mask = f:CreateMaskTexture()
 	mask:SetTexture(CIRCLE, CLAMP, CLAMP)
-	mask:SetAllPoints(f.face)
-	f.face:AddMaskTexture(mask)
-	local function Text(font, point, x, y)
-		local text = f:CreateFontString(nil, "OVERLAY", font, 2)
-		text:SetPoint(point, f, "TOPLEFT", x, -y)
-		text:SetTextColor(1, 0.92, 0.8)
-		return text
-	end
-	f.name = Text(rows.font, "LEFT", spec.barLeft + spec.nameX, spec.top + rows.name)
-	f.name:SetWidth(spec.barW - spec.nameX - (spec.level and 34 or spec.role and 20 or 4))
-	f.name:SetJustifyH("LEFT")
+	mask:SetSize(wide, wide)
+	mask:SetPoint("CENTER", f, "TOPLEFT", x, -y)
+	tex:AddMaskTexture(mask)
+end
+
+-- What's under a level circle, cut away: in a fade the ring would show through it. r: the circle's, to inside its rim.
+local function Hole(f, at, r, ...)
+	local hole = f:CreateMaskTexture()
+	hole:SetTexture(ns.TEXTURES .. "HonorHoleMask", "CLAMP", "CLAMP") -- (white past its edge)
+	hole:SetSize(r / 0.355, r / 0.355)
+	hole:SetPoint("CENTER", at)
+	for i = 1, select("#", ...) do select(i, ...):AddMaskTexture(hole) end
+	return hole
+end
+
+-- One of your bars, cut to its box by the game's own mask for it, up and h as the game's. (Never a clipping frame: the
+-- panel is drawn over what's in it, rule forever.frame.clipschildren-under-parent.) No ground: the panel is dark there.
+local function BoxBar(f, box, color, atlas, up, h)
+	local bar = MakeBar(f, box[1], box[2], box[3], box[4], color)
+	bar.ground:Hide()
+	bar.cut = bar:CreateMaskTexture()
+	bar.cut:SetAtlas(atlas, true, nil, nil, CLAMP, CLAMP)
+	bar.cut:SetPoint("TOPLEFT", -2, up)
+	if h then bar.cut:SetHeight(h) end
+	bar:GetStatusBarTexture():AddMaskTexture(bar.cut)
+	return bar
+end
+
+-- Yours: the game's own frame in steel, your face under it, the laurel's leaves behind. CineMode fades it piece by piece
+-- (SetIsFrameBuffer can't: rule forever.frame.framebuffer-bars-dont-fade), so pieces aren't laid over each other: the
+-- laurel's own ring, and what the panel covers, are cut out of its picture.
+local function DrawOwn(on, spec)
+	local f, box, cx, cy = Base(on, spec), spec.box, spec.cx, spec.cy
+	local k, b = 0.424, 0.46
+	f.leaves = Cut(f, HONOR, 650, 10, 888, 208, cx + (650 - 769) * k, cy + (10 - 108.5) * k, 238 * k, 198 * k, "BACKGROUND", 1)
+	local cut = f:CreateMaskTexture()
+	cut:SetTexture(ns.TEXTURES .. "HonorLeavesMask", CLAMP, CLAMP)
+	cut:SetAllPoints(f.leaves)
+	f.leaves:AddMaskTexture(cut)
+	f.face = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+	f.face:SetSize(2.04 * spec.r, 2.04 * spec.r)
+	f.face:SetPoint("CENTER", f, "TOPLEFT", cx, -cy)
+	Round(f, f.face, cx, cy, 2.04 * spec.r)
+	f.frame = f:CreateTexture(nil, "BORDER", nil, 0)
+	f.frame:SetTexelSnappingBias(0) -- (as the game draws it)
+	f.frame:SetSnapToPixelGrid(false)
+	local n = box.name
+	f.band = Soft(f, BANDS, 0, 0, 1, 1, n[1], n[2], n[3], n[4], "BORDER", 5, 1, 1) -- (one: copies fade unevenly)
+	Band(f, spec.band)
+	f.health = BoxBar(f, box.health, HEALTH, HEALTH_CUT, 6, 32)
+	f.power = BoxBar(f, box.power, MANA, POWER_CUT, 2)
+	-- (The laurel's own little disc for the level, over the ring.)
+	f.disc = Cut(f, HONOR, 745, 153, 793, 201, cx - 24 * b, cy + 31 - 24 * b, 48 * b, 48 * b, "OVERLAY", 1)
+	Round(f, f.disc, cx, cy + 31, 17.6)
+	Hole(f, f.disc, 8.2, f.frame, f.face, f.leaves)
+	local middle = n[1] + n[3] / 2
+	f.name = Text(f, "GameFontHighlightSmall", "CENTER", middle, n[2] + n[4] / 2)
+	f.name:SetWidth(n[3] - 6)
 	f.name:SetWordWrap(false)
-	if rows.percent then f.percent = Text("GameFontHighlightSmall", "LEFT", spec.barLeft + spec.nameX, spec.top + rows.percent) end
-	if spec.laurel then f.level = Text("GameFontNormalSmall", "CENTER", cx + 0.5, cy + 68.5 * k)
-	elseif spec.level then f.level = Text("GameFontNormalSmall", "RIGHT", spec.barLeft + spec.barW - 4, spec.top + rows.name) end
-	if f.level then f.level:SetTextColor(1, 0.82, 0) end
+	f.healthText = Text(f, "TextStatusBarText", "CENTER", middle, box.health[2] + box.health[4] / 2)
+	f.powerText = Text(f, "TextStatusBarText", "CENTER", middle, box.power[2] + box.power[4] / 2)
+	f.level = Text(f, "GameFontNormalSmall", "CENTER", cx + 0.5, cy + 31)
+	f.level:SetTextColor(1, 0.82, 0)
 	Honor.Grow(f, false)
 	return f
 end
 
--- The panel with or without the third bar.
+-- The game's parts each of the others hangs on. (Only hung on and looked at, never changed but for their alpha.)
+local LIVE = {
+	target = function(host)
+		local box, main = host.TargetFrameContainer, host.TargetFrameContent.TargetFrameContentMain
+		local health, power = main.HealthBarsContainer, main.ManaBar
+		return { frame = box.FrameTexture, face = box.Portrait, dragon = box.BossPortraitFrameTexture, health = health.HealthBar,
+			healthCut = health.HealthBarMask, power = power, powerCut = power.ManaBarMask, disc = main.LevelBackgroundCircle, level = main.LevelText }
+	end,
+	pet = function()
+		return { frame = _G.PetFrameTexture, face = _G.PetPortrait, health = _G.PetFrameHealthBar, healthCut = _G.PetFrameHealthBarMask,
+			power = _G.PetFrameManaBar, powerCut = _G.PetFrameManaBarMask }
+	end,
+	party = function(host)
+		local health, power = host.HealthBarContainer, host.ManaBar
+		return { frame = host.Texture, vehicle = host.VehicleTexture, face = host.Portrait, health = health.HealthBar,
+			healthCut = health.HealthBarMask, power = power, powerCut = power.ManaBarMask,
+			role = host.PartyMemberOverlay and host.PartyMemberOverlay.RoleIcon }
+	end,
+}
+
+local TARGET_FULL = "UI-HUD-UnitFrame-Target-PortraitOn"
+local function Seen(region)
+	local on = region and region:IsShown()
+	return Plain(on) and on
+end
+local function InSteel(tex)
+	tex:SetDesaturated(true)
+	tex:SetVertexColor(STEEL_TINT[1], STEEL_TINT[2], STEEL_TINT[3])
+end
+-- The picture the game has on its part now, on ours. (Said again only when it's another.)
+local function Same(tex, from, mask)
+	local atlas = from:GetAtlas()
+	-- (Forever leaves a small mob's bars where the full frame has them, so there it's the full frame, without power.)
+	if not ns.isRetail and Plain(atlas) and atlas and atlas:find("MinusMob") then atlas = TARGET_FULL end
+	if not (Plain(atlas) and atlas ~= tex.atlas) then return end
+	tex.atlas = atlas
+	if mask then return tex:SetAtlas(atlas, false, nil, nil, CLAMP, CLAMP) end
+	tex:SetAtlas(atlas, true)
+	InSteel(tex)
+end
+local function Follow(f)
+	local live = f.live
+	if not live then return end
+	local frame = Seen(live.vehicle) and live.vehicle or live.frame
+	if f.follows ~= frame then
+		f.follows = frame
+		f.frame:SetPoint("CENTER", frame)
+	end
+	Same(f.frame, frame)
+	local cell = f.spec.small and f.frame.atlas and f.frame.atlas:find("MinusMob") and f.spec.small or f.spec.name
+	if f.celled ~= cell then
+		f.celled = cell
+		f.cell:SetPoint("TOPLEFT", f.frame, "TOPLEFT", cell[1], -cell[2])
+		f.cell:SetSize(cell[3], cell[4])
+	end
+	-- (A party frame's role icon sits at the end of the name's cell.)
+	local room = Seen(live.role) and 12 or 0
+	f.name:SetWidth(cell[3] - 4 - room)
+	f.name:SetPoint("CENTER", f.cell, "CENTER", -room / 2, 0)
+	Same(f.health.cut, live.healthCut, true)
+	Same(f.power.cut, live.powerCut, true)
+	-- (A small mob has no power bar in the game's frame.)
+	local power = Seen(live.power)
+	f.power:SetShown(power)
+	f.powerText:SetShown(power)
+	if f.dragon then
+		local on = Seen(live.dragon)
+		if on then Same(f.dragon, live.dragon) end
+		f.dragon:SetShown(on)
+	end
+	if f.disc then
+		local on = Seen(live.disc)
+		if on then Same(f.disc, live.disc) end
+		f.disc:SetShown(on)
+	end
+end
+
+local function LiveBar(f, on, cut, color, fill, more)
+	local bar = MakeBar(f, 0, 0, 1, 1, color)
+	bar.ground:Hide()
+	bar:SetStatusBarTexture(fill)
+	bar:GetStatusBarTexture():SetDrawLayer("ARTWORK", 0)
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPLEFT", on, "TOPLEFT", -more[1], 0)
+	bar:SetPoint("BOTTOMRIGHT", on, "BOTTOMRIGHT", more[2], 0)
+	bar.cut = bar:CreateMaskTexture()
+	bar.cut:SetAllPoints(cut)
+	bar:GetStatusBarTexture():AddMaskTexture(bar.cut)
+	return bar
+end
+
+-- The others: the game's own frame in steel, piece on piece where the game has its own.
+local function DrawLive(on, spec, live)
+	local f, n = Base(on, spec), spec.name
+	f.live = live
+	f.face = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+	f.face:SetAllPoints(live.face)
+	local round = f:CreateMaskTexture()
+	round:SetTexture(CIRCLE, CLAMP, CLAMP)
+	round:SetAllPoints(f.face)
+	f.face:AddMaskTexture(round)
+	f.frame = f:CreateTexture(nil, "BORDER", nil, 0)
+	f.frame:SetTexelSnappingBias(live.frame:GetTexelSnappingBias()) -- (snapped to the screen's pixels as the game's is, or not)
+	f.frame:SetSnapToPixelGrid(live.frame:IsSnappingToPixelGrid())
+	f.cell = CreateFrame("Frame", nil, f)
+	f.band = Soft(f, BANDS, 0, 0, 1, 1, n[1], n[2], n[3], n[4], "BORDER", 5, 1, 1)
+	for _, tex in ipairs(f.band) do
+		tex:ClearAllPoints()
+		tex:SetAllPoints(f.cell)
+	end
+	Band(f, spec.band)
+	local fill = C_Texture.GetAtlasInfo(spec.fill) and spec.fill or FILL
+	f.health = LiveBar(f, live.health, live.healthCut, HEALTH, fill, spec.health)
+	f.power = LiveBar(f, live.power, live.powerCut, MANA, fill, spec.power)
+	f.healthText = Text(f, "TextStatusBarText", "CENTER", 0, 0)
+	f.healthText:SetPoint("CENTER", live.health)
+	f.powerText = Text(f, "TextStatusBarText", "CENTER", 0, 0)
+	f.powerText:SetPoint("CENTER", live.power)
+	f.name = Text(f, "GameFontHighlightSmall", "CENTER", 0, 0)
+	f.name:SetWordWrap(false)
+	if live.dragon then
+		f.dragon = f:CreateTexture(nil, "ARTWORK", nil, 2)
+		f.dragon:SetAllPoints(live.dragon)
+	end
+	if live.level then
+		local disc = Seen(live.disc)
+		f.disc = f:CreateTexture(nil, "OVERLAY", nil, 1)
+		f.disc:SetAllPoints(live.disc)
+		if disc then Hole(f, live.disc, 14.2, f.frame, f.face, f.dragon) end
+		f.level = Text(f, disc and "GameFontNormal" or "GameFontNormalSmall", "CENTER", 0, 0)
+		f.level:SetPoint("CENTER", disc and live.disc or live.level, "CENTER", 0, 0)
+	end
+	Follow(f)
+	return f
+end
+
+-- The whole look on one of the game's frames, by its parts (yours needs none: the page's small one too).
+function Honor.Draw(on, spec, live)
+	spec = spec or SPECS.player
+	if spec.own then return DrawOwn(on, spec) end
+	return DrawLive(on, spec, live)
+end
+
+-- Yours with or without the third bar: the game has a frame for each.
 function Honor.Grow(f, second)
 	if f.grown == second then return end
 	f.grown = second
-	local spec = f.spec
-	local more = second and SECOND_H + 1.5 or 0
-	if second and not f.second then f.second = MakeBar(f, spec, spec.top + 51.5, SECOND_H, MANA) end
+	local box = f.spec.box.second
+	if second and not f.second then f.second = BoxBar(f, box, MANA, POWER_CUT, 2) end
 	if f.second then f.second:SetShown(second) end
-	f.cloth:SetHeight(spec.rows.h + 2 * (spec.edge - 2) + more)
-	PlaceRim(f.rim, spec.left - spec.edge, spec.top - spec.edge, spec.w + 2 * spec.edge, spec.rows.h + 2 * spec.edge + more, spec.rows.rim)
+	f.frame:SetAtlas(second and FRAME_MORE or FRAME, true)
+	InSteel(f.frame)
+	f.frame:ClearAllPoints()
+	f.frame:SetPoint("CENTER", f, "CENTER", 0, second and -1.5 or 0)
 end
 
 -- The page's small one: numbers that never change, your face.
@@ -231,6 +397,7 @@ function Honor.Preview(on)
 	f.power:SetValue(0.55)
 	f.name:SetText((UnitName("player")))
 	f.level:SetText(UnitLevel("player"))
+	f.healthText:SetText("82%")
 	return f
 end
 
@@ -249,16 +416,28 @@ local function Fill(bar, value, most, snap)
 	bar:SetMinMaxValues(0, most)
 	Flow(bar, value, snap)
 end
+-- Your bars' texts, as the game's Status Text setting has them: numbers, percent, or none. (They may be secret: only passed on.)
+local says
+local function Says(text, value, most, percent)
+	if says == "PERCENT" and percent then text:SetFormattedText("%d%%", percent)
+	elseif says then text:SetFormattedText("%d / %d", value, most)
+	else text:SetText("") end
+end
 local function Health(o, snap)
 	local unit, f = Unit(o), o.f
 	Fill(f.health, UnitHealth(unit), UnitHealthMax(unit), snap)
-	if f.percent and UnitHealthPercent and CurveConstants then
-		f.percent:SetFormattedText("%d%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
+	if f.healthText then
+		Says(f.healthText, UnitHealth(unit), UnitHealthMax(unit), says == "PERCENT" and UnitHealthPercent and CurveConstants
+			and UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
 	end
 end
 local function Power(o, snap)
 	local unit, f = Unit(o), o.f
 	Fill(f.power, UnitPower(unit), UnitPowerMax(unit), snap)
+	if f.powerText then
+		Says(f.powerText, UnitPower(unit), UnitPowerMax(unit), says == "PERCENT" and UnitPowerPercent and CurveConstants
+			and UnitPowerPercent(unit, nil, false, CurveConstants.ScaleTo100))
+	end
 	if f.grown then Fill(f.second, UnitPower(unit, o.secondType), UnitPowerMax(unit, o.secondType), snap) end
 end
 local function Tint(bar, token)
@@ -284,7 +463,7 @@ local function Level(o, now)
 	local text, unit = o.f.level, Unit(o)
 	if not text then return end
 	local level = now or UnitLevel(unit)
-	if not o.f.spec.level then return text:SetText(level) end
+	if o.key == "player" then return text:SetText(level) end
 	-- (The target's: the game's own skull and dragon are see-through, so ?? for a skull and + for an elite.)
 	local rank = UnitClassification(unit)
 	if Plain(level) and level <= 0 then text:SetText("??")
@@ -322,6 +501,8 @@ local function Who(o)
 end
 local function Refresh(o)
 	if not UnitExists(Unit(o)) then return end
+	Follow(o.f)
+	if o.f.healthText then says = GetCVar("statusText") == "1" and GetCVar("statusTextDisplay") or nil end
 	Who(o)
 	Health(o, true)
 	Kind(o)
@@ -372,25 +553,6 @@ local PARTS = {
 		Clear(host.PartyMemberOverlay and host.PartyMemberOverlay.Status, clear)
 	end,
 }
-
--- The game's icons at a small frame's right end, where our panel is 18 points longer: out of its way, or back.
-local function Aside(o)
-	local more = wearing and 18 or 0
-	if o.key == "pet" and _G.PetFrameHappiness then
-		_G.PetFrameHappiness:ClearAllPoints()
-		_G.PetFrameHappiness:SetPoint("LEFT", o.host, "RIGHT", more, 0)
-	elseif o.key == "party" then
-		local away, over = o.host.NotPresentIcon, o.host.PartyMemberOverlay
-		if away then
-			away:ClearAllPoints()
-			away:SetPoint("LEFT", o.host, "RIGHT", 2 + more, -2)
-		end
-		if over and over.RoleIcon then -- (into the name's band)
-			over.RoleIcon:ClearAllPoints()
-			over.RoleIcon:SetPoint("TOPRIGHT", over, "TOPRIGHT", wearing and 12 or -5, wearing and -9 or ns.isRetail and -5 or -7)
-		end
-	end
-end
 
 -- Action bar 1 in steel, a red rim round each button (its picture: Tools/style-lab/out/honor-bar.png). The steel goes
 -- where the game's own border is: under the XP line, beside the menu buttons, there's no more room. The game's border,
@@ -565,22 +727,14 @@ local function WearBar(on)
 end
 function Honor.Bar() return bar end -- (what a test reads)
 
--- Our panels reach past the game's frames: clicks there too. Locked in fights, so then it waits for the end; the action
--- bar with it.
+-- The action bar is locked in fights: then it waits for the end.
 local after = CreateFrame("Frame")
-local function Clicks()
+local function BarLater()
 	if InCombatLockdown() then
 		after:RegisterEvent("PLAYER_REGEN_ENABLED")
 		return
 	end
 	after:UnregisterEvent("PLAYER_REGEN_ENABLED")
-	for host, o in pairs(worn) do
-		local spec = o.f.spec
-		if spec.reach then
-			local area = wearing and spec.reach or spec.insets
-			host:SetHitRectInsets(area[1], area[2], area[3], area[4])
-		end
-	end
 	WearBar(wearing)
 end
 
@@ -592,6 +746,8 @@ local function OnEvent(events, event, arg)
 	elseif event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" then
 		if arg == Unit(o) then Power(o) end
 	elseif event == "PLAYER_LEVEL_UP" then Level(o, arg)
+	elseif event == "CVAR_UPDATE" then
+		if arg == "statusText" or arg == "statusTextDisplay" then Refresh(o) end
 	elseif event == "UNIT_PORTRAIT_UPDATE" or event == "PORTRAITS_UPDATED" then SetPortraitTexture(o.f.face, Unit(o))
 	elseif event == "UNIT_FACTION" then Side(o)
 	elseif event == "UNIT_CONNECTION" then Online(o)
@@ -603,12 +759,12 @@ end
 
 -- Events every frame listens to, for its own units; then what only one kind needs.
 Honor.EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
-	"UNIT_PORTRAIT_UPDATE", "PORTRAITS_UPDATED", "UNIT_NAME_UPDATE", "PLAYER_ENTERING_WORLD" }
+	"UNIT_PORTRAIT_UPDATE", "PORTRAITS_UPDATED", "UNIT_NAME_UPDATE", "PLAYER_ENTERING_WORLD", "CVAR_UPDATE" }
 Honor.MORE = {
 	player = { "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "PLAYER_LEVEL_UP" },
 	target = { "PLAYER_TARGET_CHANGED", "UNIT_FACTION", "UNIT_LEVEL" },
 	pet = { "UNIT_PET", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" },
-	party = { "UNIT_CONNECTION", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" },
+	party = { "UNIT_CONNECTION", "PLAYER_ROLES_ASSIGNED", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" },
 }
 local function Listen(o)
 	local one, two = o.key, nil
@@ -626,9 +782,9 @@ local function Listen(o)
 	end
 end
 
--- A frame of the game's (or a test's stand-in, with the unit it shows) in Honor.
-function Honor.Make(key, host, fixed)
-	local o = { key = key, host = host, fixed = fixed, f = Honor.Draw(host, SPECS[key]) }
+-- A frame of the game's (or a test's stand-in, with the unit it shows and its parts) in Honor.
+function Honor.Make(key, host, fixed, live)
+	local o = { key = key, host = host, fixed = fixed, f = Honor.Draw(host, SPECS[key], live or LIVE[key] and LIVE[key](host)) }
 	o.Soon = function() if wearing and host:IsVisible() then Refresh(o) end end
 	return o
 end
@@ -641,12 +797,17 @@ local function PutOn(key, host)
 		o.events.o = o
 		o.events:SetScript("OnEvent", OnEvent)
 		host:HookScript("OnShow", o.Soon)
-		-- (The game deals its party frames out anew, and sets their icons back, here.)
+		-- (Another shape for another target: the game picks it here.)
+		if key == "target" then
+			for _, name in ipairs({ "CheckClassification", "CheckBattlePet" }) do
+				if host[name] then hooksecurefunc(host, name, function() if wearing then Follow(o.f) end end) end
+			end
+		end
+		-- (The game deals its party frames out anew here.)
 		if key == "party" and host.UpdateArt then
 			hooksecurefunc(host, "UpdateArt", function()
 				if not wearing then return end
 				Listen(o)
-				Aside(o)
 				o.Soon()
 			end)
 		end
@@ -655,7 +816,6 @@ local function PutOn(key, host)
 	o.on = true
 	o.f:Show()
 	PARTS[key](host, true)
-	Aside(o)
 	Listen(o)
 	Refresh(o)
 end
@@ -667,16 +827,16 @@ local function Members()
 end
 after:SetScript("OnEvent", function(_, event)
 	if event == "GROUP_ROSTER_UPDATE" and wearing then Members() end
-	Clicks()
+	BarLater()
 end)
 
 -- All its files on this client? (An id is nil for a file the game doesn't have.)
 function Honor.HasArt()
 	if not GetFileIDFromPath then return true end
-	for _, file in ipairs({ HONOR, STEEL, BANDS, HALL, SIDE }) do
+	for _, file in ipairs({ HONOR, STEEL, BANDS, SIDE }) do
 		if not GetFileIDFromPath(file[1]) then return false end
 	end
-	return true
+	return C_Texture.GetAtlasInfo(FRAME) ~= nil and C_Texture.GetAtlasInfo(FRAME_MORE) ~= nil
 end
 
 function Honor.Wear(on)
@@ -697,10 +857,9 @@ function Honor.Wear(on)
 			o.events:UnregisterAllEvents()
 			o.f:Hide()
 			PARTS[o.key](host, false)
-			Aside(o)
 		end
 	end
-	Clicks()
+	BarLater()
 	return true
 end
 

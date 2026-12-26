@@ -62,7 +62,7 @@ end
 -- The themes, in the page's order. option: one of two tries of the same theme, not both to ship. whole: a frame of its
 -- own in place of the game's (Dev/ThemesTwoHonor.lua), not a crest behind it: no pieces, no size and place to tune.
 local THEMES = {
-	{ key = "honor", name = "Honor", about = "Laurel ring for you, steel for target, pet, party and action bar 1", pieces = {}, whole = ns.ThemesTwoHonor },
+	{ key = "honor", name = "Honor", about = "The game's frame in steel and laurel for you, steel for target, pet, party and action bar 1", pieces = {}, whole = ns.ThemesTwoHonor },
 	{ key = "adventurer", name = "Adventurer", about = "The elite golden dragon", pieces = {
 		Piece("Interface\\HUD\\UIUnitFrameBoss2x", 512, 512, 1, 198, 1, 162, -14, 2, 0.6, { front = true, flip = true }) } },
 	{ key = "glade", name = "Moonlit Glade", about = "Night Elf crest", pieces = Crest("Nightelfcrest", 128, -3, 0) },
@@ -205,9 +205,6 @@ local function MakeTile(parent, theme, onClick)
 	small:SetPoint("TOPLEFT", tile, "TOPLEFT", 24 / SMALL, -14 / SMALL)
 	small:EnableMouse(false)
 	if theme and theme.whole then
-		-- (Wider than the game's: its laurel starts 12 to the left of the frame.)
-		small:SetScale(0.46)
-		small:SetPoint("TOPLEFT", tile, "TOPLEFT", 12 / 0.46, -10 / 0.46)
 		tile.face = theme.whole.Preview(small).face
 	else
 		if theme then Lay(small, {}, theme, PORTRAIT_X, PORTRAIT_Y, 1, 0, 0) end
