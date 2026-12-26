@@ -62,7 +62,8 @@ local function SpellIcon(parent, size)
 end
 
 -- picture: UI/CardKit.lua's (its .fx, .width, .height). how: { drag(spell, yards) a spell dragged to a new range, also() one
--- more spell to show on the ground (the page's, on its own list) }.
+-- more spell to show on the ground (the page's, on its own list), place() the place on the page whose icon or distance can be
+-- dragged there, spot(place, side, x, y) it dropped at a side or a spot of its own }.
 function ns.MakeRangeStage(picture, how)
 	local fx, W, H = picture.fx, picture.width, picture.height
 	local stage = CreateFrame("Frame", nil, fx)
@@ -160,8 +161,11 @@ function ns.MakeRangeStage(picture, how)
 		box.words:SetAlpha(0)
 		boxes[family] = box
 	end
-	boxes.Plate:SetPoint("BOTTOM", plateHost, "CENTER", 0, 22)
-	boxes.Frame:SetPoint("LEFT", small, "RIGHT", 8, 0)
+	-- (Each side's spot, from the bar's or the portrait's middle; px: the game's to the picture's, for a spot of your own.)
+	boxes.Plate.on, boxes.Plate.px = bar, 0.77
+	boxes.Plate.at = { above = { "BOTTOM", 0, 22 }, below = { "TOP", 0, -10 }, left = { "RIGHT", -45, 0 }, right = { "LEFT", 45, 0 } }
+	boxes.Frame.on, boxes.Frame.px = small.unit, 0.655
+	boxes.Frame.at = { above = { "BOTTOM", 0, 23 }, below = { "TOP", 0, -23 }, left = { "RIGHT", -88, 0 }, right = { "LEFT", 27, 0 } }
 	boxes.You:SetPoint("CENTER", youHost, "CENTER", 0, 0)
 	local mark = CreateFrame("Frame", nil, youHost) -- (Under you's first icon: Range Hint's own, drawn by it)
 	mark:SetSize(140, 40)
@@ -194,7 +198,7 @@ function ns.MakeRangeStage(picture, how)
 	local function XOf(yards) return X0 + yards * PX end
 
 	-- A spell's icon on the ground, draggable.
-	local dragging -- { enemy = true } or { spell = id }
+	local dragging -- { enemy = true }, { spell = id } or a box of marks ({ family = })
 	local function CursorYards()
 		local x = GetCursorPosition()
 		local left = stage:GetLeft()
@@ -229,6 +233,88 @@ function ns.MakeRangeStage(picture, how)
 		ground[spell] = icon
 		return icon
 	end
+	-- The icons and distance of the place on the page, draggable: near a side they go there, elsewhere they stay where dropped.
+	local SNAP = 9
+	-- (The middle of what's drawn, from its box's point.)
+	local function Middle(box, side)
+		if side == "right" then return box.wide / 2, 0 elseif side == "left" then return -box.wide / 2, 0 end
+		if side == "above" then return 0, box.tall / 2 elseif side == "below" then return 0, -box.tall / 2 end
+		return 0, 0
+	end
+	-- (The cursor from the bar's or the portrait's middle, in the picture's px.)
+	local function CursorFrom(box)
+		local x, y = GetCursorPosition()
+		local ax, ay = box.on:GetCenter()
+		if not (ax and x) then return nil end
+		local scale, theirs = stage:GetEffectiveScale(), box.on:GetEffectiveScale()
+		return (x - ax * theirs) / scale, (y - ay * theirs) / scale
+	end
+	local function SpotTo(box, x, y)
+		for _, side in ipairs(ns.RANGE_SPOT_SIDES) do
+			local at = box.at[side]
+			local mx, my = Middle(box, side)
+			local dx, dy = x - (at and at[2] or 0) - mx, y - (at and at[3] or 0) - my
+			if dx * dx + dy * dy < SNAP * SNAP then return side, 0, 0 end
+		end
+		local function Whole(n, most) return floor(max(-most, min(most, n / box.px)) + 0.5) end
+		return "free", Whole(x, 250), Whole(y, 110)
+	end
+	local function DragSpot(box)
+		local x, y = CursorFrom(box)
+		if not x then return end
+		local side, sx, sy = SpotTo(box, x + box.grabX, y + box.grabY)
+		if side ~= box.side or sx ~= box.sx or sy ~= box.sy then how.spot(box.family, side, sx, sy) end
+	end
+	for _, family in ipairs({ "Plate", "Frame" }) do
+		local box = boxes[family]
+		box.family, box.wide, box.tall = family, 1, 1
+		local grab = CreateFrame("Frame", nil, box)
+		grab:SetFrameLevel(box:GetFrameLevel() + 4)
+		grab:EnableMouse(true)
+		grab:Hide()
+		grab:SetScript("OnMouseDown", function()
+			local x, y = CursorFrom(box)
+			if not (x and how.spot) then return end
+			local at = box.at[box.side]
+			local mx, my = Middle(box, box.side)
+			local bx, by = at and at[2] or box.sx * box.px, at and at[3] or box.sy * box.px
+			box.grabX, box.grabY = bx + mx - x, by + my - y
+			GameTooltip:Hide()
+			StartDrag(box)
+		end)
+		grab:SetScript("OnMouseUp", StopDrag)
+		grab:SetScript("OnEnter", function()
+			GameTooltip:SetOwner(grab, "ANCHOR_TOP")
+			GameTooltip:SetText(L["Drag it where you want it."], 1, 0.82, 0)
+			GameTooltip:Show()
+		end)
+		grab:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		box.grab = grab
+	end
+	local function PlaceBox(box)
+		local side, x, y = ns.RangeSpot(box.family)
+		if box.side ~= side or box.sx ~= x or box.sy ~= y then
+			box.side, box.sx, box.sy = side, x, y
+			local at = box.at[side]
+			box:ClearAllPoints()
+			if at then box:SetPoint(at[1], box.on, "CENTER", at[2], at[3])
+			else box:SetPoint("CENTER", box.on, "CENTER", x * box.px, y * box.px) end
+		end
+	end
+	-- (The target frame: on its own page in from the corner, room all round to drag; else at the corner, only as far in as its
+	-- marks need to show: an enemy close by walks past there.)
+	local function PlaceSmall(marks)
+		local box, x, y = boxes.Frame, 14, -12
+		if marks and how.place and how.place() == "Frame" then x, y = 116, -28
+		elseif marks and box.side == "left" then x = 80
+		elseif marks and box.side == "above" then y = -28
+		elseif marks and box.side == "free" then x, y = 14 + max(0, min(66, -box.sx * box.px - 50)), -12 - max(0, min(16, box.sy * box.px - 18)) end
+		if small.x == x and small.y == y then return end
+		small.x, small.y = x, y
+		small:ClearAllPoints()
+		small:SetPoint("TOPLEFT", stage, "TOPLEFT", x, y)
+	end
+
 	local stacked = {}
 	local function Ground()
 		local reach = 0
@@ -289,6 +375,14 @@ function ns.MakeRangeStage(picture, how)
 				pl.show, pl.want, pl.reaches, st.targetOf[slot] = false, 0, nil, 0
 			end
 		end
+		PlaceBox(boxes.Plate)
+		PlaceBox(boxes.Frame)
+		local marks = false
+		for _, slot in ipairs(ns.RANGE_SLOTS_OF.Frame) do
+			local pl = pls[slot]
+			marks = marks or pl.used and (pl.choice == "spell" or pl.choice == "yards")
+		end
+		PlaceSmall(marks)
 		if #used == 0 then Use(ns.RangeHintChosenSpell("page")) end
 		if how.also then Use(how.also()) end
 		if not held then held = min(44, Yards(ns.RangeHintChosenSpell("page")) + 8) d = held end
@@ -367,9 +461,12 @@ function ns.MakeRangeStage(picture, how)
 			for _, icon in pairs(box.icons) do
 				if icon.k > 0 and icon.at then
 					icon:ClearAllPoints()
-					local x = family == "Frame" and size / 2 + (icon.at - 1) * step or (icon.at - (up + 1) / 2) * step
-					if family == "You" and markRow then x = (icon.at - 1) * step end
-					icon:SetPoint(family == "Plate" and "BOTTOM" or "CENTER", box, family == "Plate" and "BOTTOM" or "CENTER", x, 0)
+					if family == "You" then
+						icon:SetPoint("CENTER", box, "CENTER", markRow and (icon.at - 1) * step or (icon.at - (up + 1) / 2) * step, 0)
+					else
+						local point, x, y = ns.RangeIconAt(box.side, icon.at, up, size, step)
+						icon:SetPoint(point, box, point, x, y)
+					end
 				end
 			end
 			local want = words and 1 or 0
@@ -394,11 +491,35 @@ function ns.MakeRangeStage(picture, how)
 				end
 				box.words:SetTextHeight(12 * max(0.4, tonumber(Setting(keys.ySize)) or 1))
 				box.words:ClearAllPoints()
-				if family == "Plate" then box.words:SetPoint("BOTTOM", box, "BOTTOM", 0, up > 0 and size + 3 or 0)
-				elseif family == "Frame" then box.words:SetPoint("LEFT", box, "LEFT", up * step + 2, 0)
-				else box.words:SetPoint("TOP", box, "CENTER", 0, up > 0 and -size / 2 - 3 or 5) end
+				if family == "You" then box.words:SetPoint("TOP", box, "CENTER", 0, up > 0 and -size / 2 - 3 or 5)
+				else
+					local point, x, y = ns.RangeWordsAt(box.side, up, size, step)
+					box.words:SetPoint(point, box, box.at[box.side] and point or "CENTER", x, y)
+				end
 			end
-			if family == "Plate" then rig.beaconLift = (17 * PLATE_SCALE + (up > 0 and size + 4 or 0) + (words and 14 or 0)) / PLATE_SCALE end
+			if family == "Plate" then
+				local over = box.side == "above" and (up > 0 and size + 4 or 0) + (words and 14 or 0) or 0
+				rig.beaconLift = (17 * PLATE_SCALE + over) / PLATE_SCALE
+			end
+			-- (What a drag takes hold of: the icons, or the words alone; the page's own place, while they show.)
+			if box.grab then
+				local wide, tall = up * step - 3, size
+				if up == 0 then wide, tall = words and box.words:GetStringWidth() or 0, 12 * max(0.4, tonumber(Setting(keys.ySize)) or 1) end
+				local held_ = dragging == box
+				if wide > 0 then box.wide, box.tall = wide, tall end
+				local show = held_ or (wide > 0 and how.place ~= nil and how.place() == family)
+				if box.grab.up ~= show then
+					box.grab.up = show
+					box.grab:SetShown(show)
+				end
+				if show and (box.grab.side ~= box.side or box.grab.wide ~= box.wide or box.grab.tall ~= box.tall) then
+					box.grab.side, box.grab.wide, box.grab.tall = box.side, box.wide, box.tall
+					local mx, my = Middle(box, box.side)
+					box.grab:SetSize(box.wide + 6, box.tall + 6)
+					box.grab:ClearAllPoints()
+					box.grab:SetPoint("CENTER", box, "CENTER", mx, my)
+				end
+			end
 		end
 		return moving
 	end
@@ -432,8 +553,9 @@ function ns.MakeRangeStage(picture, how)
 	local function Step(_, dt)
 		clock = clock + dt
 		if dragging then
-			local yards = CursorYards()
-			if dragging.spell then
+			local yards = not dragging.family and CursorYards()
+			if dragging.family then DragSpot(dragging)
+			elseif dragging.spell then
 				local stop = Y.Nearest(yards)
 				if stop ~= Yards(dragging.spell) then how.drag(dragging.spell, stop) end
 			else

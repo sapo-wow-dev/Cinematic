@@ -5581,6 +5581,142 @@ ns.TestKit.Define({
 			RH.Fake(nil)
 			RH.FakeSteps(nil)
 		end },
+		-- Where the icon and distance sit: every side by the target frame and its nameplate, a spot of your own; the row on the page.
+		{ key = "spots", title = "the icon and distance on every side of the target frame and nameplate", seconds = 45,
+			needs = "an enemy you can target with its nameplate showing, out of a fight", run = function(r)
+			local RH = ns.RangeHint
+			if not (RH and ns.rangeMarkBoxes and ns.RangeSpot) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			for _, place in ipairs({ "Plate", "Frame" }) do
+				r:Set("rangeLook" .. place, "spell")
+				r:Set("rangePlaceWhen" .. place, "always")
+				r:Set("rangeCopy" .. place .. "2", true)
+				r:Set("rangeLook" .. place .. "2", "yards")
+				r:Set("rangePlaceWhen" .. place .. "2", "always")
+				r:Set("rangeSpot" .. place .. "X", place == "Plate" and 60 or -60)
+				r:Set("rangeSpot" .. place .. "Y", 45)
+			end
+			local function Near()
+				return UnitExists("target") and not ns.RangeTargetWhyNot() and C_NamePlate.GetNamePlateForUnit("target") ~= nil
+			end
+			r:WaitFor("Target an enemy whose nameplate shows, then hands off", { handsOff = Near() or nil, check = Near })
+			r:Log("Target of Target on: " .. tostring(GetCVarBool("showTargetOfTarget")))
+			local num = ns.TestSteps.Num
+			for _, side in ipairs({ "right", "left", "above", "below", "on", "free" }) do
+				for _, place in ipairs({ "Plate", "Frame" }) do r:Set("rangeSpot" .. place, side) end
+				ns.RangeHintRefresh()
+				ns.RangeLooksRefresh()
+				r:Sleep(0.6)
+				for _, place in ipairs({ "Plate", "Frame" }) do
+					local box = ns.rangeMarkBoxes[place]
+					local icon, words = box and box.icons[1], box and box.words[1]
+					r:Verdict(icon and icon:IsVisible() and words and words:IsVisible(), ("%s, %s: its icon and distance drawn"):format(place, side))
+				end
+				-- (The target frame's place can be read out of a fight; a plate's can't: the shot shows it.)
+				local icon, portrait = ns.rangeMarkBoxes.Frame and ns.rangeMarkBoxes.Frame.icons[1], ns.rangeMarkBoxes.portrait
+				if icon and portrait then
+					local s, ps = icon:GetEffectiveScale(), portrait:GetEffectiveScale()
+					local x, y = icon:GetCenter()
+					local px, py = portrait:GetCenter()
+					x, y, px, py = num(x), num(y), num(px), num(py)
+					if x and y and px and py then
+						local dx, dy = x * s - px * ps, y * s - py * ps
+						r:Verdict(side == "right" and dx > 0 or side == "left" and dx < 0 or side == "above" and dy > 0 or side == "below" and dy < 0
+							or side == "on" and math.abs(dx) + math.abs(dy) < 40 * s or side == "free" and dx < 0 and dy > 0,
+							("Frame, %s: the icon %.0f across, %.0f up from the portrait"):format(side, dx, dy))
+					else r:Log("Frame, " .. side .. ": its place unreadable") end
+				end
+				r:Shot(side .. ": icon and distance, target frame and nameplate")
+			end
+			-- Out of range again as a look comes in: what's lit fades, never cut off in a frame (Tools/offline/rangemotion.lua).
+			local RL = ns.RangeLooks
+			for _, place in ipairs({ "Plate", "Frame" }) do
+				r:Set("rangeSpot" .. place, "above")
+				r:Set("rangeCopy" .. place .. "2", nil)
+				r:Set("rangeLook" .. place, "none")
+			end
+			r:Set("rangePlaceWhenPlate", "out")
+			for _, look in ipairs({ "brackets", "arrows", "beacon" }) do
+				r:Set("rangeLookPlate", look)
+				RH.Fake(false)
+				RH.FakeSteps(3, 3)
+				ns.RangeHintRefresh()
+				ns.RangeLooksRefresh()
+				r:Sleep(1.2)
+				local most, cut, was, last = 0, 0, {}, GetTime()
+				local watch = CreateFrame("Frame")
+				watch:SetScript("OnUpdate", function()
+					local rig, now = RL.Rig(), GetTime()
+					local extra = rig and rig.extra or {}
+					for name, t in pairs({ flash = extra.barFlash or false, hit = extra.hits and extra.hits[1] or false,
+						ring = extra.beaconOut and extra.beaconOut[1] or false }) do
+						local a = t and num(t:GetAlpha()) or 0
+						most = math.max(most, a)
+						if now - last < 0.034 then cut = math.max(cut, (was[name] or 0) - a) end -- (a slow frame: not a cut)
+						was[name] = a
+					end
+					last = now
+				end)
+				RH.Fake(true)
+				r:Sleep(0.25)
+				RH.Fake(false)
+				r:Sleep(1)
+				watch:SetScript("OnUpdate", nil)
+				if most > 0.05 then
+					r:Verdict(cut < 0.3, ("%s: out again as it comes in, its flash fades (most %.2f, biggest drop a frame %.2f)"):format(look, most, cut))
+				else r:Log(look .. ": its flash never came up in the 0.25 s") end
+			end
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+			-- The page: the row there, the picture with room to drag.
+			for _, place in ipairs({ "Frame", "Plate" }) do
+				r:Set("rangeSpot" .. place, "left")
+				r:Set("rangeLook" .. place, "spell")
+				r:Set("rangePlaceWhen" .. place, "always")
+				pcall(ns.OpenOptions, "Range Vision")
+				r:Sleep(0.8)
+				local page = ns.rangePage
+				if not page then r:Fail("Range Vision's page not up")
+				else
+					page.Go(place)
+					page.stage.At(30, 1)
+					r:Verdict(page.stage.boxes[place].grab:IsVisible(), place .. ": its marks can be dragged in the picture")
+					r:Shot(place .. "'s page, Position Left", { behind = SettingsPanel })
+				end
+			end
+			if ns.rangePage then ns.rangePage.Go("home") end
+			if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
+		end },
+		-- The marks right over a name inside the bar: the lift in numbers, and a shot (a plate's own place can't be read).
+		{ key = "nameinbar", title = "the icon's height over the target's nameplate", seconds = 8,
+			needs = "an enemy you can target with its nameplate showing, out of a fight", run = function(r)
+			if not (ns.RangePlateBar and ns.rangeMarkBoxes) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookPlate", "spell")
+			r:Set("rangePlaceWhenPlate", "always")
+			r:Set("rangeSpotPlate", "above")
+			local function Plate() return C_NamePlate.GetNamePlateForUnit("target") end
+			local function Near() return UnitExists("target") and not ns.RangeTargetWhyNot() and Plate() ~= nil end
+			r:WaitFor("Target an enemy whose nameplate shows, then hands off", { handsOff = Near() or nil, check = Near })
+			ns.RangeHintRefresh()
+			ns.RangeLooksRefresh()
+			r:Sleep(0.6)
+			local setup, styles = _G.NamePlateSetupOptions, _G.NamePlateConstants and _G.NamePlateConstants.NAME_ANCHOR_STYLES
+			local inside = setup and styles and setup.unitNameAnchorStyle == styles.InsideHealthBar
+			local _, lift = ns.RangePlateBar(Plate())
+			r:Log(("nameplateStyle %s, the game's name anchor %s, inside is %s, lift %s"):format(tostring(GetCVar("nameplateStyle")),
+				tostring(setup and setup.unitNameAnchorStyle), tostring(styles and styles.InsideHealthBar), tostring(lift)))
+			r:Verdict(setup ~= nil and styles ~= nil and styles.InsideHealthBar ~= nil, "the game says where its names go")
+			if inside then r:Verdict(lift == 0, "the name inside the bar: no lift")
+			else r:Verdict(lift > 0 or ns.PlateLayoutActive and ns.PlateLayoutActive(), "the name over the bar: lifted over it") end
+			local icon = ns.rangeMarkBoxes.Plate and ns.rangeMarkBoxes.Plate.icons[1]
+			r:Verdict(icon and icon:IsVisible(), "the icon drawn")
+			r:Shot("the icon over the target's nameplate")
+		end },
 		-- The game's own answers, walking in from far: the distance counts down, a set range (20 yd) flips where the distance does,
 		-- and both still answer in the fight.
 		{ key = "walkin", title = "walk up to an enemy from far, then hit it: Distance and a set range",

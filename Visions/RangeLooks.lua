@@ -3234,18 +3234,23 @@ local function Hang()
 	rig.beaconLift = YouArt.NameLift(plate)
 	return true
 end
+-- Whether the target's name is inside its bar: Cinematic's Name in bar, or the game's Modern and Block. (From the settings: a
+-- plate's name refuses to say where it is, rule forever.plate.name-restricted; asked for its point, the marks stayed a bar
+-- too high on retail, run q3dd3.)
+function YouArt.NameInBar()
+	if ns.PlateLayoutActive and ns.PlateLayoutActive() and ns.PlateLayoutFor and ns.PlateLayoutPart then
+		local part = ns.PlateLayoutPart(ns.PlateLayoutFor(ns.PlateLayoutKindOf and ns.PlateLayoutKindOf("target")), "name")
+		if part and part.inbar then return true end
+	end
+	local setup, styles = _G.NamePlateSetupOptions, _G.NamePlateConstants and _G.NamePlateConstants.NAME_ANCHOR_STYLES
+	local inside = styles and styles.InsideHealthBar
+	return type(inside) == "number" and setup ~= nil and setup.unitNameAnchorStyle == inside or false
+end
 function YouArt.NameLift(plate)
 	local lift = 0
 	local name = plate.UnitFrame and plate.UnitFrame.name
-	-- (A name inside the bar, the game's Modern and Block or our Name in bar, is hung LEFT on the bar's LEFT: nothing to
-	-- clear. Lifted anyway, the marks sat on the next dummy's plate, retail q8596. Unreadable in a fight: the last answer.)
-	if name and name.GetPoint then
-		local ok, point, _, on = pcall(name.GetPoint, name, 1)
-		if ok and not (issecretvalue and (issecretvalue(point) or issecretvalue(on))) and point then
-			YouArt.nameInBar = point == "LEFT" and on == "LEFT"
-		end
-	end
-	if name and name.GetStringHeight and not YouArt.nameInBar then
+	-- (Inside the bar: nothing to clear.)
+	if name and name.GetStringHeight and not YouArt.NameInBar() then
 		local okS, shown = pcall(name.IsVisible, name)
 		local okH, h = pcall(name.GetStringHeight, name)
 		local secret = issecretvalue and ((okS and issecretvalue(shown)) or (okH and issecretvalue(h)))
@@ -3253,8 +3258,12 @@ function YouArt.NameLift(plate)
 	end
 	return lift
 end
--- A plate's bar, and how high its name stands over it (Visions/RangeMarks.lua hangs there too).
-function ns.RangePlateBar(plate) return BarOf(plate), YouArt.NameLift(plate) end
+-- A plate's bar, how high its name stands over it, and its right end: the level box, or the bar (Visions/RangeMarks.lua hangs
+-- there too).
+function ns.RangePlateBar(plate)
+	local bar = BarOf(plate)
+	return bar, YouArt.NameLift(plate), bar and not LevelBoxMovedOff() and LevelBoxOf(plate) or bar
+end
 
 -- ---------------------------------------------------------------------------
 -- The camera: breathes (eases back while out of range, back to your zoom in

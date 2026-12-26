@@ -258,6 +258,80 @@ local asks, draws = Y.asks, ns.rangeMarksStats.draws
 Run(5)
 Check(Y.asks == asks and ns.rangeMarksStats.draws == draws, "and nothing asked or drawn meanwhile")
 
+-- Where they sit (the user, 2026-12-25): each side at the frame and the plate, a spot of your own, Target of Target on --------
+do
+	local FAMS = { Plate = "rangeLookPlate", Frame = "rangeLookFrame" }
+	local START = { Plate = "above", Frame = "right" }
+	local EDGE = { right = "LEFT", left = "RIGHT", above = "BOTTOM", below = "TOP", on = "CENTER", free = "CENTER" }
+	local tot, sets = false, 0
+	local cvar = GetCVarBool
+	GetCVarBool = function(name, ...) if name == "showTargetOfTarget" then return tot end return cvar and cvar(name, ...) end
+	local plain = wow.Methods.SetPoint
+	local at = {}
+	wow.Methods.SetPoint = function(self, point, on, to, x, y, ...)
+		at[self] = { point, on, to, x or 0, y or 0 }
+		sets = sets + 1
+		return plain(self, point, on, to, x, y, ...)
+	end
+	env.Only()
+	db.rangeCopyPlate2, db.rangeCopyPlate3 = nil, nil
+	for family, key in pairs(FAMS) do
+		Check(ns.DEFAULTS["rangeSpot" .. family] == START[family] and ns.RangeSpot(family) == START[family], family .. ": starts where it was, " .. START[family])
+		db[key], db["rangePlaceWhen" .. family] = "spell", "always"
+	end
+	db.rangeCopyFrame2, db.rangeLookFrame2, db.rangePlaceWhenFrame2 = true, "yards", "always"
+	env.Target(true)
+	local function Set(family, side, x, y)
+		db["rangeSpot" .. family], db["rangeSpot" .. family .. "X"], db["rangeSpot" .. family .. "Y"] = side, x, y
+		ns.RangeHintRefresh()
+		ns.RangeLooksRefresh()
+		Run(0.3)
+	end
+	for family in pairs(FAMS) do
+		for _, side in ipairs({ "left", "above", "below", "on", "free", "right" }) do
+			Set(family, side, 31, -17)
+			local box = ns.rangeMarkBoxes[family]
+			local spot, icon = at[box] or {}, at[box.icons[1]] or {}
+			local name = family .. " " .. side
+			Check(spot[1] == EDGE[side], name .. ": hung by its near edge (" .. tostring(spot[1]) .. ")")
+			Check(icon[1] == (side == "above" and "BOTTOM" or side == "below" and "TOP" or "CENTER"), name .. ": its icon away from it (" .. tostring(icon[1]) .. ")")
+			if side == "free" then Check(spot[4] == 31 and spot[5] == -17, name .. ": where you put it (" .. spot[4] .. ", " .. spot[5] .. ")") end
+			if side == "left" then Check(spot[4] < 0 and icon[4] < 0, name .. ": it goes on to the left") end
+			if family == "Plate" then Check(side == "above" or (ns.rangeMarksUp or 0) == 0, name .. ": the beacon keeps its own height") end
+		end
+	end
+	-- (An icon with the distance: the words after it, away from the portrait.)
+	for side, sign in pairs({ right = 1, left = -1 }) do
+		Set("Frame", side)
+		local words = at[ns.rangeMarkBoxes.Frame.words[1].text]
+		Check(words[1] == EDGE[side] and words[4] * sign > 20, "Frame " .. side .. ": the distance past the icon (" .. words[4] .. ")")
+	end
+	Set("Frame", "nonsense")
+	Check(ns.RangeSpot("Frame") == "right", "a spot it doesn't know: where it starts")
+	-- (Target of Target's little frame hangs right under the portrait.)
+	Set("Frame", "below")
+	local high = at[ns.rangeMarkBoxes.Frame][5]
+	tot = true
+	ns.RangeMarksKick()
+	Check(at[ns.rangeMarkBoxes.Frame][5] <= high - 49, "below, with Target of Target on: under its frame (" .. high .. " to " .. at[ns.rangeMarkBoxes.Frame][5] .. ")")
+	tot = false
+	ns.RangeMarksKick()
+	Check(at[ns.rangeMarkBoxes.Frame][5] == high, "and up again with it off")
+	-- (Nothing placed again while nothing changes.)
+	local box, placed = ns.rangeMarkBoxes.Frame, 0
+	local wrapped = wow.Methods.SetPoint
+	wow.Methods.SetPoint = function(self, ...) if self == box or self == ns.rangeMarkBoxes.Plate then placed = placed + 1 end return wrapped(self, ...) end
+	for _ = 1, 20 do ns.RangeMarksKick() end
+	Run(2)
+	Check(placed == 0, "drawn again and again: the spots placed once (" .. placed .. ")")
+	Check(sets > 0, "spots placed at all")
+	wow.Methods.SetPoint, GetCVarBool = plain, cvar
+	for _, key in ipairs({ "rangeSpotFrame", "rangeSpotFrameX", "rangeSpotFrameY", "rangeSpotPlate", "rangeSpotPlateX", "rangeSpotPlateY",
+		"rangeCopyFrame2", "rangeLookFrame2", "rangePlaceWhenFrame2" }) do db[key] = nil end
+	env.Target(false)
+	Run(1)
+end
+
 -- A set range --------------------------------------------------------------------------------------------------------------
 env.Only()
 db.rangeCopyPlate2, db.rangeCopyPlate3 = nil, nil
@@ -307,26 +381,34 @@ for _, look in ipairs({ "brackets", "arrows", "beacon" }) do
 	for _ = 1, 40 do Run(1 / 60, 1 / 60) Look() end
 	Check(most > 0.3 and drop < 0.3, ("%s: out again as it comes in, its flash fades (most %.2f, biggest drop a frame %.2f)"):format(look, most, drop))
 end
--- The name over the bar: the marks clear it. Inside the bar (retail's Modern): nothing to clear, no lift (run q8596).
+-- The name over the bar: the marks clear it. Inside the bar (the game's Modern, our Name in bar): no lift. The name itself never
+-- asked where it is: the game refuses (rule forever.plate.name-restricted; a stand-in that answered let a wrong fix pass, q3dd3).
 do
 	local plate = C_NamePlate.GetNamePlateForUnit("target")
 	local name = plate.UnitFrame.name
-	local at
-	rawset(name, "GetPoint", function() return at[1], plate.UnitFrame.healthBar, at[2], 0, 0 end)
+	local asked = 0
+	for _, method in ipairs({ "GetPoint", "GetCenter", "GetTop", "GetBottom", "GetRect" }) do
+		rawset(name, method, function() asked = asked + 1 error("Can't measure restricted regions") end)
+	end
 	rawset(name, "GetStringHeight", function() return 12 end)
 	rawset(name, "IsVisible", function() return true end)
 	local function Lift() return (select(2, ns.RangePlateBar(plate))) end
-	at = { "BOTTOMLEFT", "TOPLEFT" }
+	local setup, constants, part, active = NamePlateSetupOptions, NamePlateConstants, ns.PlateLayoutPart, ns.PlateLayoutActive
+	NamePlateConstants = { NAME_ANCHOR_STYLES = { InsideHealthBar = 1, AboveHealthBar = 2, CenteredAboveHealthBar = 3 } }
+	NamePlateSetupOptions = { unitNameAnchorStyle = 3 }
+	ns.PlateLayoutActive = function() return false end
 	Check(Lift() == 15, "a name over the bar: the marks go over it, " .. tostring(Lift()))
-	at = { "LEFT", "LEFT" }
-	Check(Lift() == 0, "a name inside the bar: the marks sit on the bar, " .. tostring(Lift()))
-	local was, secret = issecretvalue, {}
-	issecretvalue = function(v) return v == secret end
-	at = { secret, secret }
-	Check(Lift() == 0, "its place unreadable in a fight: as last read")
-	at = { "BOTTOM", "TOP" }
-	Check(Lift() == 15, "over the bar again: lifted again")
-	issecretvalue = was
+	NamePlateSetupOptions.unitNameAnchorStyle = 1
+	Check(Lift() == 0, "the game's Modern or Block, the name inside the bar: the marks sit on the bar, " .. tostring(Lift()))
+	NamePlateSetupOptions.unitNameAnchorStyle = 3
+	ns.PlateLayoutActive, ns.PlateLayoutPart = function() return true end, function(_, key) return key == "name" and { inbar = true } or nil end
+	Check(Lift() == 0, "our Name in bar: on the bar too, " .. tostring(Lift()))
+	ns.PlateLayoutPart = function() return nil end
+	Check(Lift() == 15, "switched off: over the name again")
+	NamePlateSetupOptions, NamePlateConstants = nil, nil
+	Check(Lift() == 15, "a client without those settings: over the name")
+	NamePlateSetupOptions, NamePlateConstants, ns.PlateLayoutPart, ns.PlateLayoutActive = setup, constants, part, active
+	Check(asked == 0, "its place never asked (" .. asked .. ")")
 end
 env.Done("rangemotion")
 -- luacheck: pop

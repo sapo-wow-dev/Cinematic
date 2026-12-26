@@ -229,6 +229,68 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	end
 	Check(not Has((function() R.Go("Camera") Tile("breathe"):Click() return Line("When").button.List() end)(), "always"), "Breathes: no Always")
 
+	-- Where an icon or a distance sits: the Position row, and dragged in the picture. (Their other looks sit on the bar itself.)
+	for _, place in ipairs({ "Plate", "Frame" }) do
+		local key = "rangeSpot" .. place
+		R.Go(place)
+		Tile(place == "Plate" and "brackets" or "fade"):Click()
+		Check(not Line("Position"), place .. ": no Position for a look on the bar or portrait itself")
+		for _, look in ipairs({ "spell", "yards" }) do
+			Tile(look):Click()
+			Line("When").button.Pick("always")
+			local name, position = place .. " " .. look, Line("Position")
+			Check(position ~= nil, name .. ": Position")
+			Check(position.button.Get() == ns.DEFAULTS[key], name .. ": starts " .. ns.DEFAULTS[key], position.button.Get())
+			Check(not Has(position.button.List(), "free"), name .. ": your own spot is only listed once you have one")
+			local box = R.stage.boxes[place]
+			for _, each in ipairs(position.button.List()) do
+				position.button.Pick(each.value)
+				R.stage.At(30, 1)
+				Check(Value(key) == each.value and box.side == each.value and each.text ~= nil, name .. ": " .. each.value .. ", the picture too", box.side)
+				Check(box.grab:IsShown(), name .. " " .. each.value .. ": can be dragged")
+			end
+			-- (Dragged: picked up, moved, dropped; the spot follows the cursor, a side takes it when near.)
+			position.button.Pick("right")
+			R.stage.At(30, 1)
+			local cursor, down = GetCursorPosition, IsMouseButtonDown
+			local cx, cy = 400, 400
+			local centers = box.on.GetCenter
+			local ax, ay = 400, 400
+			box.on.GetCenter = function(self) local s = self:GetEffectiveScale() return ax / s, ay / s end
+			GetCursorPosition, IsMouseButtonDown = function() return cx, cy end, function() return true end
+			local scale = R.stage:GetEffectiveScale()
+			local tick = R.stage.driver:GetScript("OnUpdate")
+			box.grab:GetScript("OnMouseDown")(box.grab)
+			tick(R.stage.driver, 0.02)
+			Check(Value(key) == "right", name .. ": picked up and not moved, it stays", Value(key))
+			cx, cy = cx + 40 * scale, cy + 30 * scale
+			tick(R.stage.driver, 0.02)
+			Check(Value(key) == "free" and Value(key .. "X") > 40 and math.abs(Value(key .. "Y") - 30 / box.px) <= 1, name .. ": dragged up and right, it's there",
+				Value(key) .. " " .. Value(key .. "X") .. " " .. Value(key .. "Y"))
+			P.Layout()
+			Check(Line("Position").button.Get() == "free" and Has(Line("Position").button.List(), "free") ~= nil, name .. ": Position says so")
+			cx, cy = 403, 402 -- (back to within a few px of where it was picked up)
+			tick(R.stage.driver, 0.02)
+			Check(Value(key) == "right", name .. ": near a side, it goes there", Value(key))
+			cx, cy = 403 + 9000, 402 - 9000
+			tick(R.stage.driver, 0.02)
+			Check(Value(key .. "X") == 250 and Value(key .. "Y") == -110, name .. ": never dragged out of reach", Value(key .. "X"))
+			GetCursorPosition, IsMouseButtonDown, box.on.GetCenter = cursor, function() return false end, centers
+			tick(R.stage.driver, 0.02)
+			IsMouseButtonDown = down
+			local free = Value(key .. "X")
+			tick(R.stage.driver, 0.02)
+			Check(Value(key .. "X") == free, name .. ": let go, it stays")
+			db[key], db[key .. "X"], db[key .. "Y"] = nil, nil, nil
+			P.Layout()
+		end
+		R.Go("home")
+		R.stage.At(30, 1)
+		Check(not R.stage.boxes[place].grab:IsShown(), place .. ": not dragged by accident from home")
+	end
+	-- (Left set, to see Reset page take it back.)
+	db.rangeSpotFrame, db.rangeSpotFrameX, db.rangeSpotFrameY = "free", 44, 12
+
 	-- Which attacks: the groups, then ones of your own.
 	R.Go("Plate")
 	Tile("brackets"):Click()

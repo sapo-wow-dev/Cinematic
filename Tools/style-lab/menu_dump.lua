@@ -835,6 +835,8 @@ local function RangeViews(page, entry)
 	At("Spell")
 	for _, each in ipairs({ { "You", "trail:chevrons", "out" }, { "You", "spell", "always" }, { "You", "march", "pressout" },
 		{ "Plate", "brackets", "always" }, { "Plate", "yards", "out" }, { "Plate", "claws", "pressin" }, { "Frame", "portraitring", "always" },
+		{ "Frame", "spell", "always", "right" }, { "Frame", "yards", "always", "left" }, { "Frame", "yards", "always", "below" },
+		{ "Frame", "yards", "always", "above" }, { "Plate", "spell", "always", "left" }, { "Plate", "yards", "always", "below" },
 		{ "Edge", "vignette", "out" }, { "Camera", "breathe", "out" }, { "Click", "tracer", "any" }, { "Click", "ring", "out" } }) do
 		local type, look, when = each[1], each[2], each[3]
 		db[ns.RANGE_ROW_CHOICE[type]], db["rangePlaceWhen" .. type] = look, when
@@ -845,8 +847,9 @@ local function RangeViews(page, entry)
 				return list
 			end
 		end
+		if each[4] then db["rangeSpot" .. type] = each[4] end -- (its Position, its icon or distance there)
 		R.Go(type)
-		Both(type .. " " .. look)
+		Both(type .. " " .. look .. (each[4] and " " .. each[4] or ""))
 		ns.RangePressChoices = choices
 	end
 	db.rangeLookSelfHighlight = true

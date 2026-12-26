@@ -15,6 +15,11 @@ for _, family in ipairs(FAMILIES) do
 		DEFAULTS["rangeIcon" .. family .. "Size"] = 1
 		DEFAULTS["rangeIcon" .. family .. "Red"], DEFAULTS["rangeIcon" .. family .. "Cooldown"] = true, true
 	end
+	-- (Where they sit, by the bar or the portrait: a side, or "free", the user's own spot, that far from its middle.)
+	if family ~= "You" then
+		DEFAULTS["rangeSpot" .. family] = family == "Plate" and "above" or "right"
+		DEFAULTS["rangeSpot" .. family .. "X"], DEFAULTS["rangeSpot" .. family .. "Y"] = 0, 0
+	end
 	-- (A distance's colors: the page's till it has its own.)
 	local yards = "rangeYards" .. family
 	DEFAULTS[yards .. "Size"] = 1
@@ -28,7 +33,8 @@ for _, family in ipairs(FAMILIES) do
 	KEYS[family] = { size = family == "You" and "rangeHintScale" or icon .. "Size", red = family == "You" and "rangeHintRed" or icon .. "Red",
 		cooldown = family == "You" and "rangeHintCooldown" or icon .. "Cooldown", ySize = yards .. "Size", own = yards .. "Own",
 		r = yards .. "R", g = yards .. "G", b = yards .. "B", inOwn = yards .. "InOwn", inR = yards .. "InR", inG = yards .. "InG",
-		inB = yards .. "InB" }
+		inB = yards .. "InB", spot = family ~= "You" and "rangeSpot" .. family or nil,
+		spotX = "rangeSpot" .. family .. "X", spotY = "rangeSpot" .. family .. "Y" }
 end
 ns.RANGE_MARK_KEYS = KEYS
 local PX = { You = 24, Plate = 26, Frame = 22 } -- (an icon at 100%)
@@ -45,11 +51,46 @@ local function Get(family, name)
 	return value
 end
 
+-- Where a family's marks sit: its side ("right", "left", "above", "below", "on" or "free"), and how far off when free.
+local SIDES = { right = true, left = true, above = true, below = true, on = true, free = true }
+ns.RANGE_SPOT_SIDES = { "right", "left", "above", "below", "on" }
+function ns.RangeSpot(family)
+	if family == "You" then return nil, 0, 0 end
+	local side = Get(family, "spot")
+	if not SIDES[side] then side = DEFAULTS[KEYS[family].spot] end
+	if side ~= "free" then return side, 0, 0 end
+	return side, tonumber(Get(family, "spotX")) or 0, tonumber(Get(family, "spotY")) or 0
+end
+-- How they stand on their side, the game's and the page's picture alike: away from the bar or the portrait. An icon's point
+-- on the box, across and up (at: which of up icons); then the words'.
+local ICON_POINT = { above = "BOTTOM", below = "TOP" }
+function ns.RangeIconAt(side, at, up, size, step)
+	local x = (at - (up + 1) / 2) * step
+	if side == "right" then x = size / 2 + (at - 1) * step
+	elseif side == "left" then x = -size / 2 - (up - at) * step end
+	return ICON_POINT[side] or "CENTER", x, 0
+end
+function ns.RangeWordsAt(side, up, size, step)
+	if side == "right" then return "LEFT", up * step, 0 end
+	if side == "left" then return "RIGHT", -up * step, 0 end
+	if side == "above" then return "BOTTOM", 0, up > 0 and size + 5 or 0 end
+	if side == "below" then return "TOP", 0, up > 0 and -size - 5 or 0 end
+	if up > 0 then return "TOP", 0, -size / 2 - 4 end
+	return "CENTER", 0, 0
+end
+local spots = { Plate = {}, Frame = {} } -- (read with the settings; a change places the box again)
+
 -- What's picked: rows[family] = { spells = {slot...}, yards = {slot...} }, read at each settings change.
 local rows, any, anyYards, anyPlate = {}, false, false, false
 for _, family in ipairs(FAMILIES) do rows[family] = { spells = {}, yards = {} } end
 local function ReadRows()
 	any, anyYards, anyPlate = false, false, false
+	for family, spot in pairs(spots) do
+		local side, x, y = ns.RangeSpot(family)
+		if spot.side ~= side or spot.x ~= x or spot.y ~= y then
+			spot.side, spot.x, spot.y, spot.moved = side, x, y, true
+		end
+	end
 	local on = ns.RangeHintOn()
 	for _, family in ipairs(FAMILIES) do
 		local r = rows[family]
@@ -228,19 +269,42 @@ local function BoxOf(family)
 	box:Hide()
 	box.icons, box.words = {}, {}
 	boxes[family] = box
-	if family == "Frame" then box:SetPoint("LEFT", boxes.portrait, "RIGHT", 16, 0) end
+	if family == "Frame" then box:SetFrameLevel(parent:GetFrameLevel() + 20) end -- (over the portrait, set on it)
 	return box
+end
+-- By the portrait. Left: past the frame's far end (its art starts 157 from the portrait's middle, TargetFrame.xml). Below: beside
+-- the buffs, which end short of the portrait (where they are is the game's secret, rule
+-- forever.targetframe.aura-container-place-secret); under the target of target's little frame with that on.
+local FRAME_AT = { right = { "LEFT", "RIGHT", 16, 0 }, left = { "RIGHT", "LEFT", -138, 0 }, above = { "BOTTOM", "TOP", 0, 10 },
+	below = { "TOP", "BOTTOM", 0, -9 }, on = { "CENTER", "CENTER", 0, 0 } }
+local TOT_LOWER = 56
+local function FramePlace(box)
+	local spot = spots.Frame
+	local low = spot.side == "below" and GetCVarBool and GetCVarBool("showTargetOfTarget") and TOT_LOWER or 0
+	if box.placed and not spot.moved and box.low == low then return end
+	box.placed, spot.moved, box.low = true, false, low
+	local at = FRAME_AT[spot.side]
+	box:ClearAllPoints()
+	if at then box:SetPoint(at[1], boxes.portrait, at[2], at[3], at[4] - low)
+	else box:SetPoint("CENTER", boxes.portrait, "CENTER", spot.x, spot.y) end
 end
 local function PlatePlace(box)
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
 	if not plate or not (ns.Reachable and ns.Reachable(plate)) then return false end
-	if box.plate == plate then return true end
-	local bar, lift = ns.RangePlateBar(plate)
+	local spot = spots.Plate
+	if box.plate == plate and not spot.moved then return true end
+	local bar, lift, far = ns.RangePlateBar(plate)
 	if not bar then return false end
 	box:ClearAllPoints()
 	box.gap = lift > 0 and 14 or 6 -- (clear of the name: at 6 they touched it, run q1a6a)
-	if not pcall(box.SetPoint, box, "BOTTOM", bar, "TOP", 0, lift + box.gap) then return false end
-	box.plate = plate
+	local side, ok = spot.side
+	if side == "above" then ok = pcall(box.SetPoint, box, "BOTTOM", bar, "TOP", 0, lift + box.gap)
+	elseif side == "below" then ok = pcall(box.SetPoint, box, "TOP", bar, "BOTTOM", 0, -18) -- (its cast bar between)
+	elseif side == "left" then ok = pcall(box.SetPoint, box, "RIGHT", bar, "LEFT", -10, 0)
+	elseif side == "right" then ok = pcall(box.SetPoint, box, "LEFT", far, "RIGHT", 10, 0)
+	else ok = pcall(box.SetPoint, box, "CENTER", bar, "CENTER", spot.x, spot.y) end
+	if not ok then return false end
+	box.plate, spot.moved = plate, false
 	return true
 end
 
@@ -266,6 +330,8 @@ local function DrawFamily(family, foe, here)
 	local box = (#r.spells > 0 or #r.yards > 0) and foe and here and BoxOf(family) or nil
 	if box and family == "Plate" and not PlatePlace(box) then box = nil end
 	if box and family == "Frame" and ns.IsLeftAlone and ns.IsLeftAlone("TargetFrame") then box = nil end
+	if box and family == "Frame" then FramePlace(box) end
+	local side = family ~= "You" and spots[family].side or nil
 	local old = boxes[family]
 	if not box then
 		if old then
@@ -323,17 +389,16 @@ local function DrawFamily(family, foe, here)
 	end
 	for i = #r.spells + 1, #box.icons do Put(box.icons[i], false, true) end
 	local step = size + GAP
-	local first = family == "Frame" and size / 2 or -(up - 1) / 2 * step
-	if family == "You" then first = 0 end
 	for i = 1, #r.spells do
 		local icon = box.icons[i]
 		if icon and icon.on then
 			icon:ClearAllPoints()
-			icon:SetPoint(family == "Plate" and "BOTTOM" or "CENTER", box, family == "Plate" and "BOTTOM" or "CENTER",
-				first + (icon.at - 1) * step, 0)
+			if side then
+				local point, x, y = ns.RangeIconAt(side, icon.at, up, size, step)
+				icon:SetPoint(point, box, point, x, y)
+			else icon:SetPoint("CENTER", box, "CENTER", (icon.at - 1) * step, 0) end
 		end
 	end
-	local wide = up > 0 and up * step or 0
 	-- (The distance: one line however many rows show it, in the first one's color.)
 	local line = box.words[1]
 	local from
@@ -367,13 +432,15 @@ local function DrawFamily(family, foe, here)
 			line.text:SetTextColor(cr, cg, cb)
 			line.text:SetText(distance or "")
 			line.text:ClearAllPoints()
-			if family == "Plate" then line.text:SetPoint("BOTTOM", box, "BOTTOM", 0, up > 0 and size + 5 or 0)
-			elseif family == "Frame" then line.text:SetPoint("LEFT", box, "LEFT", wide, 0)
+			if side then
+				local point, x, y = ns.RangeWordsAt(side, up, size, step)
+				line.text:SetPoint(point, box, side ~= "on" and side ~= "free" and point or "CENTER", x, y)
 			else line.text:SetPoint("TOP", box, "BOTTOM", 0, up > 0 and -size / 2 - 4 or 6) end
 		end
 		Put(line, from ~= nil)
 	end
 	local tall = (up > 0 and size + 5 or 0) + (from and line.size + 3 or 0)
+	if side and side ~= "above" then return 0 end -- (nothing of it over the bar)
 	return tall > 0 and tall + (box.gap or 6) - 6 or 0
 end
 

@@ -789,9 +789,18 @@ do
 	TargetFrame = CreateFrame("Frame")
 	TargetFrame.TargetFrameContainer = CreateFrame("Frame", nil, TargetFrame)
 	TargetFrame.TargetFrameContainer.Portrait = TargetFrame.TargetFrameContainer:CreateTexture()
+	TargetFrame.TargetFrameContainer.Portrait.GetCenter = function() end -- (no layout here: its place unreadable)
 	ns.TestKitRun("rangehint newlooks")
 	Advance(90)
 	Judge("newlooks", "distance in all three: yards drawn at Frame")
+	NamePlateSetupOptions, NamePlateConstants = { unitNameAnchorStyle = 1 }, { NAME_ANCHOR_STYLES = { InsideHealthBar = 1 } }
+	ns.TestKitRun("rangehint nameinbar")
+	Advance(20)
+	Judge("nameinbar", "the name inside the bar: no lift")
+	NamePlateSetupOptions, NamePlateConstants = nil, nil
+	ns.TestKitRun("rangehint spots")
+	Advance(60)
+	Judge("spots", "Frame, free: its icon and distance drawn")
 	TargetFrame = frameWas
 	-- (The walk: from 60 yards in, then the fight, by the items' own yards.)
 	local far, fighting = 60, false

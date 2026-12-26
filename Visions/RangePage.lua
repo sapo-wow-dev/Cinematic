@@ -279,6 +279,9 @@ function ns.CreateRangePage(kit)
 			return button
 		end
 
+		-- (The icon or the distance picked, by the bar or the portrait: it has a spot of its own.)
+		local function HasSpot() return (view == "Plate" or view == "Frame") and (Look(slot) == "spell" or Look(slot) == "yards") end
+
 		-- The picture ----------------------------------------------------------------------------------------------------
 		local eyeWalks = false
 		local picture = P.Picture({ height = HEIGHT, key = "rangePage", name = L["Range Vision"],
@@ -288,6 +291,13 @@ function ns.CreateRangePage(kit)
 					also = function() return InSpell() and ns.RangeHintChosenSpell("page") or nil end,
 					drag = function(spell, yards)
 						Y.Set(spell, yards ~= ns.RangeSpellReach(spell) and yards or nil)
+						Touched()
+					end,
+					place = function() return HasSpot() and view or nil end,
+					spot = function(place, side, x, y)
+						if not P.On() then return end
+						local keys, db = ns.RANGE_MARK_KEYS[place], DB()
+						db[keys.spot], db[keys.spotX], db[keys.spotY] = side, x, y
 						Touched()
 					end })
 			end,
@@ -852,6 +862,20 @@ function ns.CreateRangePage(kit)
 		card:Line(L["In range color"], { at = true, when = function() return Colored() and Both() and ColorKeys(slot).inR ~= nil end,
 			button = RowDots(true) })
 
+		-- Where they sit: one spot for a place's icons and distance. (A spot of your own: dragged in the picture.)
+		local SIDE = { right = L["Right"], left = L["Left"], above = L["Above"], below = L["Below"], free = L["Where you put it"] }
+		card:Line(L["Position"], { at = true, when = HasSpot, button = Drop(
+			function() return HasSpot() and ns.RangeSpot(view) or nil end,
+			function(value) if HasSpot() then DB()[ns.RANGE_MARK_KEYS[view].spot] = value end end,
+			function()
+				local list = {}
+				for _, side in ipairs(ns.RANGE_SPOT_SIDES) do
+					list[#list + 1] = { value = side, text = SIDE[side] or view == "Frame" and L["On the portrait"] or L["On the bar"] }
+				end
+				if HasSpot() and ns.RangeSpot(view) == "free" then list[#list + 1] = { value = "free", text = SIDE.free } end
+				return list
+			end, L["Or drag it in the picture above."]) })
+
 		-- The spell icon's two, each place its own.
 		local MARK_ON = "tabOn:" .. ns.RANGE_STYLE_TABS .. ":1"
 		local function IconIs() return Placed() and view ~= "Self" and Look(slot) == "spell" end
@@ -1167,6 +1191,7 @@ function ns.CreateRangePage(kit)
 				Word(L["Going out"])
 			else
 				for _, value in ipairs(type == "Click" and ns.RANGE_CLICK_WHEN or ns.RANGE_WHEN) do Word(WHEN[value]) end
+				if ns.RANGE_MARK_KEYS[type] and type ~= "You" then Word(L["Position"]) end
 			end
 			stand.openSection = function() Go(type, nil, true) end
 		end
