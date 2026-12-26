@@ -130,7 +130,11 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	Check(P.look.value:GetText() == "Plain" and x == 200, "Look says which, clear of its switch", x)
 	db.styleGeneral = false
 	kit.Refresh()
-	Check(not P.look:IsShown(), "Enable Style off: no Look")
+	Check(P.look:IsShown(), "Enable Style off: Look stays, a Vision's own (since 2026-12-25)")
+	db.styleOffOld = true
+	kit.Refresh()
+	Check(not P.look:IsShown(), "off since before that: no Look, as it was for them")
+	db.styleOffOld = false
 	db.styleGeneral = true
 	kit.Refresh()
 
