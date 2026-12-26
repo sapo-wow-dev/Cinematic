@@ -157,8 +157,8 @@ end
 
 -- Suites: one addon sold as several folders. A folder that depends on another installed folder and is
 -- named after it is that folder's module (EllesmereUIBags needs EllesmereUI); the list nests it under it.
--- A folder is a suite when two or more are its modules (the known names below need one), and a suite is
--- never itself a module: one level.
+-- A folder is a suite when two or more are its modules (the known names below need one). One level: a
+-- module's own modules (Polestar_Nav_EK) are the suite's too, but a known suite is never another's module.
 AP.SUITES = { EllesmereUI = true, ElvUI = true, DaylightUI = true, ElvUI_Forever = true }
 
 -- names = the installed folders; depsOf(name) = the folders its TOC needs -> { [module] = suite }
@@ -178,7 +178,16 @@ function AP.FindSuites(names, depsOf)
 	local function IsSuite(n) return (count[n] or 0) >= 2 or (AP.SUITES[n] and (count[n] or 0) >= 1) or false end
 	local out = {}
 	for name, dep in pairs(upOf) do
-		if IsSuite(dep) and not IsSuite(name) then out[name] = dep end
+		if not (AP.SUITES[name] and IsSuite(name)) then
+			-- the topmost suite over it, no further than a known one (each step up is a shorter name: it ends)
+			while dep do
+				if IsSuite(dep) then
+					out[name] = dep
+					if AP.SUITES[dep] then break end
+				end
+				dep = upOf[dep]
+			end
+		end
 	end
 	return out
 end
