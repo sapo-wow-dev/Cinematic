@@ -194,14 +194,17 @@ ns.TestKit.Define({
 		{ key = "checkbox", title = "the setting shown only with the game's chat",
 			proven = "chatdefault run q7612 (2026-11-24): hidden with DaylightUI's chat",
 			run = function(r)
-			local entry = ns.FindEntryOf and ns.FindEntryOf("chatPeekLinesOnly")
-			local box = entry and entry.edges and entry.edges.top
-			if not (box and box.Refresh) then
+			-- (Its switch is in the Chat page's "A message shows" line since 2026-12-26: the line opened, its row looked at.)
+			local entry = ns.FindEntryOf and ns.FindEntryOf("chatPeekLinesOnly") -- (makes the page)
+			local P = ns.showPages and ns.showPages["HUD:chat"]
+			local box, line = P and P.controls.chatPeekLinesOnly, P and P.lineOf.chatpeek
+			if not (entry and box and line) then
 				r:Fail("Show just those messages not found in the settings")
 				return
 			end
-			box:Refresh()
-			local shown, isDefault = box:IsShown() and true or false, ns.ChatIsDefault()
+			P.Open(line, true)
+			local shown, isDefault = box:GetParent():IsShown() and true or false, ns.ChatIsDefault()
+			P.Open(line, false)
 			r:Verdict(shown == isDefault, ("checkbox shown %s (want %s)"):format(tostring(shown), tostring(isDefault)))
 		end },
 		{ key = "yours", title = "your chat as it is: a test line",

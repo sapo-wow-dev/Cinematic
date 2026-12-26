@@ -303,10 +303,14 @@ Make["HUD:chat"] = function()
 			{ switch = "handleChat" })[1],
 			{ text = L["Typing"], name = L["Typing"], own = typing,
 				tip = L["Pressing Enter brings up the chat window where ticked, and just the input box elsewhere."] } } }
-	local function Window() return not DB().chatPeekLinesOnly end
+	-- (Another addon's chat (DaylightUI...): the window's what comes up whatever the switch says, UI/Chat.lua, so no switch.)
+	local function Window() return not DB().chatPeekLinesOnly or not ns.ChatIsDefault() end
+	local lines = Kit.Switch("chatPeekLinesOnly", L["Show just those messages"],
+		L["Shows just the new messages, without the chat window around them."])
+	lines.need = ns.ChatIsDefault
 	local peek = { id = "chatpeek", switch = "handleChat", flag = "chatPeek", settingId = "chatPeek", label = L["A message shows"], of = { "chat" },
 		tip = L["A new message briefly shows the chat window while the UI is faded."], fields = {
-			Kit.Switch("chatPeekLinesOnly", L["Show just those messages"], L["Shows just the new messages, without the chat window around them."]),
+			lines,
 			{ kind = "chips", label = L["With"], need = Window, items = Kit.Flags({
 				{ "chatPeekBackground", L["Background"], L["Shows the chat window's background with a new message."] },
 				{ "chatPeekTabs", L["Tabs"], L["The chat window's tabs (General, Combat Log...) come up with a new message."] },
