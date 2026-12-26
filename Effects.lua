@@ -161,6 +161,15 @@ CVAR_SETS[#CVAR_SETS + 1] = ns.CVarSet("Names: All NPCs", "off unless all three 
 CVAR_SETS[#CVAR_SETS + 1] = ns.CVarSet("Names: enemies, for All NPCs",
 	"enemy names stay while All NPC names is held off",
 	{ key = "EnemiesForAll", values = { UnitNameHostleNPC = "1" }, secure = true, playerWins = true })
+-- Your target's name on its plate in dungeons and raids. "All plates on" (its
+-- nameplateForceShowUnitName) is let go there for the friendly plates' sake,
+-- and with its kind's names held off the game left your target a bar with no
+-- name out of fights (Windrunner Spire, 2026-12-26). This one names your
+-- target's plate alone (CompactUnitFrame's ShouldShowName). Fix card
+-- Tools/audits/2026-12-26-dungeon-target-name.md.
+CVAR_SETS[#CVAR_SETS + 1] = ns.CVarSet("Names: target, in dungeons",
+	"your target's plate keeps its name in dungeons and raids",
+	{ key = "TargetInInstances", values = { UnitNameFocused = "1" }, secure = true, playerWins = true })
 
 -- The Nameplates and Names icons' tabs (Options.lua's folder tabs, each a
 -- switch: tabOn:Nameplates:<key>, a right-click). Their rows are list rows,
@@ -891,6 +900,10 @@ function ns.UpdateCVars(cinematic, fightStarting)
 		if set.key == "EnemiesForAll" then
 			-- (After the Hostile and All NPCs sets above, which say what's held.)
 			want = allOff and not hostileOff and not immersive and ns.follow.Own(NPC_ALL) == "1"
+		elseif set.key == "TargetInInstances" then
+			-- (The Target set above holds the same setting off where the row doesn't keep the name: never both.)
+			want = not immersive and ns.PlatesCinematic(cinematic) and ns.PlateSuffix() == "Instances"
+				and ns.PageOn("handleNames") and NameKeptHere("YourTarget", inCombat)
 		else
 			want = forcedOff or (ns.PlatesCinematic(cinematic) and ns.PageOn("handleNames")
 				and not ns.NameTabOff(set.key) and not NameKeptHere(set.key, inCombat)

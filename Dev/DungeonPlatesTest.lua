@@ -162,9 +162,9 @@ local function RealInstance()
 end
 -- Waits for you inside one (qbdfe ran in Stormwind and skipped both steps:
 -- a wasted run). Skip step is on the box if you can't get to one.
-local function InRealInstance(r)
+local function InRealInstance(r, words)
 	if not RealInstance() then
-		r:WaitFor("GO INSIDE a dungeon (any), out of a fight, your pet summoned. Or click Skip step.",
+		r:WaitFor(words or "GO INSIDE a dungeon (any), out of a fight, your pet summoned. Or click Skip step.",
 			{ check = function() return RealInstance() and not InCombatLockdown() end })
 	end
 end
@@ -670,6 +670,100 @@ ns.TestKit.Define({
 			SetCine(false)
 			r:Sleep(3)
 			r:Verdict(Value(E) == "0", ("CineMode off: yours back, off (%s = %s)"):format(E, tostring(Value(E))))
+		end },
+		-- Your target's name on its plate in a REAL dungeon, out of a fight (fix card
+		-- Tools/audits/2026-12-26-dungeon-target-name.md): the kinds' names off, so only UnitNameFocused, held by
+		-- CineMode there, can name it. Then the Target's Names row off (the control: no name) and on again, and
+		-- CineMode off: yours back. One action: target an enemy.
+		{ key = "realname", title = "Real dungeon, your target's name on its plate",
+			needs = "Inside a (follower) dungeon, an enemy in sight, out of a fight",
+			proven = "q490e (retail, Windrunner Spire): the name up with the row, gone without it, yours back; shots checked",
+			run = function(r)
+			local Steps, FOCUSED = ns.TestSteps, "UnitNameFocused"
+			InRealInstance(r, "GO INSIDE a dungeon (a follower dungeon will do), out of a fight. Or click Skip step.")
+			if not Steps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			local yours = Own(FOCUSED)
+			for key, value in pairs({ handlePlates = true, handleNames = true, plateAlwaysYourTarget = true,
+				nameAlwaysAllNames = true, nameAlwaysYourTarget = true, plateAlwaysEnemyNPCs = false, plateAlwaysNeutralNPCs = false,
+				plateInInstancesEnemyNPCs = false, plateInInstancesNeutralNPCs = false, plateTargetEnemyEnemyNPCs = false,
+				plateTargetEnemyNeutralNPCs = false, plateGroupEnemyNPCs = false, plateGroupNeutralNPCs = false,
+				nameAlwaysHostileNPCs = false, nameInInstancesHostileNPCs = false, nameTargetEnemyHostileNPCs = false,
+				nameGroupHostileNPCs = false, nameInInstancesYourTarget = false, nameTargetEnemyYourTarget = false,
+				nameGroupYourTarget = false, ["tabOn:Nameplates:Target"] = true, ["tabOn:Nameplates:NamesTarget"] = true,
+				["tabOn:Nameplates:Names"] = true }) do
+				if ns.db[key] ~= value then r:Set(key, value) end
+			end
+			Wake()
+			-- (The setup's switch off followed first, a tick later: on in the same go, the wait hung in rehearsal.)
+			r:Sleep(2)
+			if not Steps.Cine(r, true, { settle = SETTLE }) then return end
+			local function Foe()
+				return ns.Flag(UnitExists("target")) and ns.Flag(UnitCanAttack("player", "target"))
+					and not ns.Flag(UnitIsDeadOrGhost("target")) and not InCombatLockdown()
+			end
+			-- (A target taken now, never one from before: its name could be left over from CineMode off.)
+			r:WaitFor("Target an enemy you can see, WITHOUT pulling it (another one if you have one). Then hands off.",
+				{ events = { "PLAYER_TARGET_CHANGED" }, filter = Foe })
+			r:Prompt("Hands off: keep your target", nil, 20, nil, true)
+			-- The name as drawn (the game's text or Name Style's in its place) and the plate; nil: no plate, or unreadable.
+			local function Drawn(region)
+				if not (region and region.IsVisible) then return nil end
+				local ok, up = pcall(region.IsVisible, region)
+				if not ok then return nil end
+				if not ns.Flag(up) then return 0 end
+				local okA, alpha = pcall(region.GetEffectiveAlpha or region.GetAlpha, region)
+				return okA and Steps.Num(alpha) or nil
+			end
+			local function Look(when)
+				local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+				plate = ok and plate or nil
+				local frame = plate and plate.UnitFrame
+				local body, name, ours = Drawn(frame), Drawn(frame and frame.name), Drawn(plate and ns.PlateNameText and ns.PlateNameText(plate))
+				if ours and ours > (name or 0) then name = ours end
+				local others, named = 0, 0
+				for _, other in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					if other ~= plate and other.UnitFrame then
+						others = others + 1
+						local okS, shown = pcall(function() return ns.Flag(other.UnitFrame.name:IsShown()) end)
+						if okS and shown then named = named + 1 end
+					end
+				end
+				r:Log(("%s: plate %s, body %s, name %s (ours %s); %s=%s, hostile %s, all NPCs %s, always on plates %s; %d other plates, %d with a name; fight %s")
+					:format(when, tostring(plate ~= nil), Steps.Show(body), Steps.Show(name), Steps.Show(ours), FOCUSED,
+					tostring(Value(FOCUSED)), tostring(Value("UnitNameHostleNPC")), tostring(Value("UnitNameNPC")),
+					tostring(Value("nameplateForceShowUnitName")), others, named, tostring(InCombatLockdown() and true or false)))
+				return body, name
+			end
+			r:Sleep(3)
+			local body, name = Look("row on")
+			if not Foe() then return r:Skip("the target was lost or a fight started") end
+			-- (The setup that had the bug: nothing else may name it, or a pass proves nothing.)
+			if Value("UnitNameHostleNPC") == "1" or Value("UnitNameNPC") == "1" or Value("nameplateForceShowUnitName") == "1" then
+				return r:Fail("setup not met: another game setting names enemies here, see the line above")
+			end
+			r:Verdict(Value(FOCUSED) == "1", ("CineMode holds %s at 1 here (yours %s)"):format(FOCUSED, tostring(yours)))
+			r:Verdict(body ~= nil and body > 0.5 and name ~= nil and name > 0.5,
+				("your target's plate shows its name out of a fight (plate %s, name %s)"):format(Steps.Show(body), Steps.Show(name)))
+			r:Shot("dungeon, out of a fight: the target's plate with its name")
+			-- The control. (The game may only look again at the next change of target: logged, no verdict.)
+			r:Set("nameAlwaysYourTarget", false)
+			Wake()
+			r:Sleep(4)
+			local _, bare = Look("row off")
+			r:Verdict(Value(FOCUSED) == "0" or InCombatLockdown(), "the Target's Names row off: the setting is let go")
+			r:Log("control: the name " .. (bare == nil and "unreadable" or bare < 0.05 and "went with the row" or "stayed up with the row off"))
+			r:Set("nameAlwaysYourTarget", true)
+			Wake()
+			r:Sleep(4)
+			_, name = Look("row on again")
+			r:Log("the row on again: the name " .. ((name or 0) > 0.5 and "is up with no new target" or "waits for a new target"))
+			r:Shot("dungeon, the row on again: the name")
+			SetCine(false)
+			r:Sleep(3)
+			Look("CineMode off")
+			if InCombatLockdown() then return r:Skip("a fight started: yours not looked at") end
+			r:Verdict(Value(FOCUSED) == yours, ("CineMode off: yours back (%s = %s, was %s)"):format(FOCUSED,
+				tostring(Value(FOCUSED)), tostring(yours)))
 		end },
 		-- Into a REAL dungeon, nothing faked. The player's 2026-12-10 /cine debug
 		-- plates, grouped in WoW Forever's City of Dalaran dungeon: "place=Cities",

@@ -1898,4 +1898,17 @@ return {
     proof = "/cine debug questmedal, queue qe2c1 (Forever 71619, Tanaris, Wastewander Shadow Mage 0 -> 1 of 10). When the tooltip's own number follows wasn't seen: the mob was dead and no other of its kind was near.",
     source = "Tools/tests/quest-vision-menu.md",
   },
+  {
+    id = "retail.plate.focused-names-target",
+    area = "nameplates",
+    clients = { "retail" },
+    api = { "UnitNameFocused", "nameplateForceShowUnitName", "UnitNameHostleNPC", "UnitNameNPC" },
+    when = "an enemy's nameplate up, out of a fight, in a dungeon",
+    rule = "With the kinds' name settings and nameplateForceShowUnitName off, a plate has no name; UnitNameFocused 1 names your target's plate alone. The plate follows a change of it with no new target (seen within 4 s). It needs the plate: with plates off it names nothing over the target (Forever, qce15). Forever's plate code reads the same (CompactUnitFrame ShouldShowName), not run there.",
+    works = { "SetCVar(\"UnitNameFocused\", \"1\") out of a fight" },
+    status = "tested",
+    tested = "2026-12-26",
+    proof = "/cine debug dungeonplates realname, queue q490e (retail 12.1.7 71586, Windrunner Spire): name 1 with it, 0 without, 1 again; the other plates none",
+    source = "Tools/tests/dungeon-enemy-plates.md",
+  },
 }

@@ -111,7 +111,7 @@ follow.LOOKS = {
 	nameplateShowDebuffsOnFriendly = true, nameplateShowFriendlyClassColor = true,
 	nameplateShowFriendlyRealmName = true, nameplateShowOffscreen = true,
 	nameplateShowSelf = true, -- (the personal resource display: its own rows)
-	UnitNameFocused = true, -- (the FOCUS unit's name, not your target's: run qce15, 2026-12-15)
+	UnitNameFocused = true, -- (names nothing with plates off, run qce15; your target's own plate, q490e)
 	UnitNameForceHideMinus = true, UnitNameGuildTitle = true, UnitNamePlayerPVPTitle = true,
 	UnitNamePlayerGuild = true, -- (no box in the game's options window: the Guild names row alone)
 	UnitNameFriendlyPetName = true, UnitNameFriendlyGuardianName = true, UnitNameFriendlyTotemName = true,
