@@ -231,7 +231,7 @@ local function MakeStory(picture)
 		end
 		Put(S.crateMark, "normal", "object", 0, lit and db.questObjectLook == "flare" and Come(1) or 0)
 
-		local marks = sensing or db.questMobsMark and not (db.questSenseOnly and db.questSense) and See("marks")
+		local marks = sensing or db.questMobsMark and not (db.questSenseOnly and db.questSense and not ns.questSenseParked) and See("marks")
 		local share = still and 0.62 or t < 3 and 0.62 or t < 4.6 and 0.81 or 1
 		Put(S.foeMark, "enemy", "loot", share, marks and not dead and Come(0) or 0)
 		Put(S.friendMark, "normal", "talk", 0, marks and not (still and row == "dialogue")
@@ -539,35 +539,37 @@ function ns.CreateQuestVisionPanel(kit)
 	end
 
 	-- Quest Sense ---------------------------------------------------------------------------------
-	local sense = Row("sense", L["Quest Sense"], { value = function() return KeyWords(), not GetBindingKey("CINEMATIC_QUESTSENSE") end,
-		switch = { key = "questSense", tip = L["A key that lights up nearby quest mobs for a few seconds, and a quest object close in front of you."] } })
-	sense:Line(L["Key"], { at = true, button = function(row)
-		local button = kit.CreateKeybindButton(row, "CINEMATIC_QUESTSENSE", 1)
-		button:SetPoint("LEFT", row, "LEFT", AT, 0)
-		button:SetFrameLevel(row:GetFrameLevel() + 2)
-		button.Wanted = function() return true end
-		P.senseKey = button
-		kit.RefreshKeybinds() -- (its words: blank till then)
-		return button
-	end })
-	sense:Line(L["Lasts"], { slider = { key = "questSenseTime", min = 3, max = 15, step = 1, fmt = Sec, scale = 1,
-		tip = L["How long it stays lit. Press the key again to end it."] } })
-	sense:Line(L["Dims the world"], { slider = { key = "questSenseDim", min = 0, max = 60, step = 5, scale = 100,
-		fmt = function(value) return value > 0 and ("%d%%"):format(value) or L["Off"] end,
-		tip = L["How dark the world gets while it's lit."] } })
-	sense:Line(L["Marks show only then"], { switch = { key = "questSenseOnly",
-		tip = L["Hides the marks until you press the key."] } })
-	-- (A key picked here or in the game's own list: its words.)
-	local keys = CreateFrame("Frame", nil, content)
-	keys:SetScript("OnShow", function(self) self:RegisterEvent("UPDATE_BINDINGS") end)
-	keys:SetScript("OnHide", function(self)
-		self:UnregisterEvent("UPDATE_BINDINGS")
-		kit.StopListening()
-	end)
-	keys:SetScript("OnEvent", function()
-		kit.RefreshKeybinds()
-		P.Layout()
-	end)
+	if not ns.questSenseParked then -- (hidden for now, Core.lua)
+		local sense = Row("sense", L["Quest Sense"], { value = function() return KeyWords(), not GetBindingKey("CINEMATIC_QUESTSENSE") end,
+			switch = { key = "questSense", tip = L["A key that lights up nearby quest mobs for a few seconds, and a quest object close in front of you."] } })
+		sense:Line(L["Key"], { at = true, button = function(row)
+			local button = kit.CreateKeybindButton(row, "CINEMATIC_QUESTSENSE", 1)
+			button:SetPoint("LEFT", row, "LEFT", AT, 0)
+			button:SetFrameLevel(row:GetFrameLevel() + 2)
+			button.Wanted = function() return true end
+			P.senseKey = button
+			kit.RefreshKeybinds() -- (its words: blank till then)
+			return button
+		end })
+		sense:Line(L["Lasts"], { slider = { key = "questSenseTime", min = 3, max = 15, step = 1, fmt = Sec, scale = 1,
+			tip = L["How long it stays lit. Press the key again to end it."] } })
+		sense:Line(L["Dims the world"], { slider = { key = "questSenseDim", min = 0, max = 60, step = 5, scale = 100,
+			fmt = function(value) return value > 0 and ("%d%%"):format(value) or L["Off"] end,
+			tip = L["How dark the world gets while it's lit."] } })
+		sense:Line(L["Marks show only then"], { switch = { key = "questSenseOnly",
+			tip = L["Hides the marks until you press the key."] } })
+		-- (A key picked here or in the game's own list: its words.)
+		local keys = CreateFrame("Frame", nil, content)
+		keys:SetScript("OnShow", function(self) self:RegisterEvent("UPDATE_BINDINGS") end)
+		keys:SetScript("OnHide", function(self)
+			self:UnregisterEvent("UPDATE_BINDINGS")
+			kit.StopListening()
+		end)
+		keys:SetScript("OnEvent", function()
+			kit.RefreshKeybinds()
+			P.Layout()
+		end)
+	end
 
 	-- Quest item button ---------------------------------------------------------------------------
 	local item = Row("item", L["Quest item button"], { value = function() return Px(DB().questItemSize) end,

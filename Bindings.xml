@@ -146,9 +146,9 @@
 	</Binding>
 	<Binding name="CLICK CinematicQuestItemButton:LeftButton" header="CINEMATIC_QUESTCHAT" category="Cinematic">
 	</Binding>
-	<Binding name="CINEMATIC_QUESTSENSE" category="Cinematic">
-		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_QUESTSENSE") then Cinematic_QuestSense() end
-	</Binding>
+	<!-- Quest Sense, hidden for now (Core.lua, ns.questSenseParked). Its key was, after the quest item button's:
+	Binding name="CINEMATIC_QUESTSENSE" category="Cinematic"
+		if not Cinematic_KeyOn or Cinematic_KeyOn("CINEMATIC_QUESTSENSE") then Cinematic_QuestSense() end -->
 	<Binding name="CLICK CinematicChatTargetButton:LeftButton" category="Cinematic">
 	</Binding>
 </Bindings>

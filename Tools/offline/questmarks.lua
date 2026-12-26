@@ -176,7 +176,14 @@ else
 	Check("the pretend mobs are quest mobs", false, "none")
 end
 
--- Quest Sense.
+-- Quest Sense: hidden for now, its key does nothing and holds nothing back, whatever's saved. Then as it is unhidden.
+Check("hidden for now", ns.questSenseParked)
+db.questSense, db.questMobsMark, db.questSenseOnly = true, true, true
+Cinematic_QuestSense()
+Check("hidden: its key does nothing", not (ns.QuestSenseState()) and not ns.questSensing)
+Check("hidden: Marks show only then hides no marks", ns.QuestMobsShow("mark") and ns.QuestIconRowOn())
+db.questSenseOnly = false
+ns.questSenseParked = nil
 db.questSense, db.questMobsMark, db.questObjectGlow, db.questSenseTime, db.questSenseDim = true, false, false, 6, 0.4
 db.questMarkLook = "medal"
 Check("before: no marks, Marks off", not ns.QuestMobsShow("mark") and not ns.QuestVisionSetting("questObjectGlow"))

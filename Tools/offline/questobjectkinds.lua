@@ -68,6 +68,7 @@ ns.IsCineModeOn = function() return false end
 ns.Reachable = function() return true end
 local db, stored = ns.db, pad.stored
 stored.SoftTargetInteractRange, stored.SoftTargetInteractArc = "15", "0"
+ns.questSenseParked = nil -- (hidden for now: checked as it is unhidden)
 db.questVision, db.questObjectGlow, db.questSense, db.hideObjectIcons = true, true, true, false
 ns.BumpSettings()
 local function Tick(seconds)

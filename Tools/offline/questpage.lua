@@ -27,7 +27,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	-- Every setting the three old tabs had, and the new ones.
 	local KEYS = { "questMobsMark", "questMobsPlate", "questMobsName", "targetQuestIcon", "plateAlwaysPartQuestIcon",
 		"questMarkStyle", "questMarkStyleEnemy", "questMarkFills", "questMarkBurst", "questMarkSize", "questItemButton",
-		"questItemFade", "questObjectGlow", "questSense", "questSenseTime", "questSenseDim", "questSenseOnly",
+		"questItemFade", "questObjectGlow",
 		"questItemSize", "questItemShape", "questItemFrame", "questItemFrameSize", "questItemFrameR", "questItemZoom",
 		"questItemGlow", "questItemGlowColor", "questItemGlowR", "questItemCooldown", "questItemNumbers", "questItemKey",
 		"questItemFont", "questItemOutline", "questItemOutlineR", "questItemShadow", "questItemTextColor", "questItemTextR",
@@ -41,6 +41,12 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	for _, key in ipairs(KEYS) do
 		Check(P.controls[key] ~= nil, "on the page: " .. key)
 		Check(ns.DEFAULTS[key] ~= nil, "has a default: " .. key)
+	end
+
+	-- (Quest Sense, hidden for now.)
+	Check(ns.questSenseParked and not P.rows.sense and not P.senseKey, "no Quest Sense row")
+	for _, key in ipairs({ "questSense", "questSenseTime", "questSenseDim", "questSenseOnly" }) do
+		Check(P.controls[key] == nil, "not on the page: " .. key)
 	end
 
 	-- Looks: tiles.
@@ -164,18 +170,18 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local S = P.story
 	db.questMobsMark, db.questObjectGlow, db.questSense, db.questItemButton, db.questTalk = true, true, true, true, true
 	db.questMarkBurst = true
-	for id, want in pairs({ marks = "foe", objects = "light", sense = "light", item = "item", dialogue = "talk" }) do
+	for id, want in pairs({ marks = "foe", objects = "light", item = "item", dialogue = "talk" }) do
 		P.Open(P.rows[id], true)
 		Check(S.item:IsShown() == (id == "item") and S.talk:IsShown() == (id == "dialogue")
-			and S.light:IsShown() == (id == "objects" or id == "sense") and S.foeMark:IsShown() == (id == "marks" or id == "sense"),
+			and S.light:IsShown() == (id == "objects") and S.foeMark:IsShown() == (id == "marks"),
 			"open " .. id .. ": the picture shows its " .. want)
-		Check(P.alive:IsShown() == (id == "objects" or id == "sense"), "open " .. id .. ": a loop only for what moves")
+		Check(P.alive:IsShown() == (id == "objects"), "open " .. id .. ": a loop only for what moves")
 	end
-	Check(S.dark:GetAlpha() == 0, "no dark but Quest Sense's")
-	P.Open(P.rows.sense, true)
-	Check((P.senseKey:GetText() or "") ~= "", "Quest Sense's key button has its words", P.senseKey:GetText())
-	Check(math.abs(S.dark:GetAlpha() - db.questSenseDim) < 0.01, "Quest Sense: as dark as it's set", S.dark:GetAlpha())
-	P.Open(P.rows.sense, false)
+	Check(S.dark:GetAlpha() == 0, "never dark")
+	db.questSenseOnly = true
+	P.Open(P.rows.marks, true)
+	Check(S.foeMark:IsShown(), "Marks show only then, saved from before: the picture keeps its marks")
+	db.questSenseOnly = false
 	local seen = {}
 	for t = 0, 13.1, 0.05 do
 		S.Draw(t, nil, true, t)

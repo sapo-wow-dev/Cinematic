@@ -3,6 +3,7 @@
 --   python -I Tools/offline/run.py Tools/offline/questpagekit.lua < /dev/null
 -- luacheck: push ignore 111 112 113 121 122
 local ns, WOW = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
+ns.questSenseParked = nil -- (hidden for now: its row and steps run here all the same, for when it's back)
 local fails, now = 0, 100
 ns.noRealLayout = true
 local function Check(ok, text)

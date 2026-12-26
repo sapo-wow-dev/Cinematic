@@ -1706,6 +1706,9 @@ DEFAULTS.questItemFade = true -- it stays away while another addon has a button 
 DEFAULTS.questObjectGlow = true -- the quest object soft targeting picks glows (see QuestGlow; changes interact settings)
 DEFAULTS.questObjectLook = "light" -- how: "light", "ring" or "flare" (Visions/QuestMarks.lua)
 -- Quest Sense (Visions/QuestSense.lua): its key lights your quest mobs and the quest object for a while, the world dimmed.
+-- Hidden for now (the user, 2026-12-25: "i dont like it"): no row, no key, nothing held to it. To bring it back: this line
+-- out, and its key back in Bindings.xml (the note there) and in Changelog.lua.
+ns.questSenseParked = true
 DEFAULTS.questSense = true
 DEFAULTS.questSenseTime = 6 -- seconds
 DEFAULTS.questSenseDim = 0.4 -- how dark (0 to 0.6)
@@ -2564,6 +2567,7 @@ function ns.QuestVisionSetting(key)
 	if ns.FeatureYieldedTo and ns.FeatureYieldedTo(key) then return false end
 	-- (Quest Sense lights the object too, its own row on or not: QuestSense.lua.)
 	if ns.questSensing and key == "questObjectGlow" then return true end
+	if key == "questSense" and ns.questSenseParked then return false end
 	return ns.Setting("questVision") and ns.Setting(key) or false
 end
 
@@ -2576,7 +2580,7 @@ function ns.QuestMobsShow(what)
 	local sensing = ns.questSensing
 	if sensing and (what == nil or what == "mark") then return true end
 	if not ns.QuestVisionSetting("questMobsMark") then return false end
-	if not sensing and what ~= "burst" and ns.Setting("questSenseOnly") and ns.Setting("questSense") then return false end
+	if not sensing and what ~= "burst" and ns.Setting("questSenseOnly") and ns.QuestVisionSetting("questSense") then return false end
 	local mark = ns.Setting("questMarkLook") ~= "none"
 	if what == "mark" then return mark end
 	if what then return ns.QuestVisionSetting(QUEST_MOBS_SHOW[what]) and true or false end
@@ -2586,7 +2590,7 @@ end
 -- Quest Sense as the marks are. (It kept them up with either: q3967, 2026-12-25. Once a plates' pass, no garbage.)
 function ns.QuestIconRowOn()
 	if not (ns.Setting("questVision") and ns.Setting("questMobsMark")) then return false end
-	return ns.questSensing or not (ns.Setting("questSenseOnly") and ns.Setting("questSense")) or false
+	return ns.questSensing or not (ns.Setting("questSenseOnly") and ns.QuestVisionSetting("questSense")) or false
 end
 DEFAULTS.unitPartsFocusSame = true
 DEFAULTS.unitPartsToTSame = true

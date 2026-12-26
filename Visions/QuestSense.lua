@@ -1,3 +1,4 @@
+-- (Hidden for now, the user 2026-12-25: ns.questSenseParked, Core.lua.)
 -- Cinematic: Quest Vision's Quest Sense (questSense): a key of yours (CINEMATIC_QUESTSENSE, none to start with) lights the
 -- mobs and NPCs near you that you still need, and a quest object close in front of you (about 10 yards), for some seconds, and dims the
 -- world: light gathers at your feet, bursts, and a wave runs out; the marks and the object answer as it passes, and a soft
@@ -181,7 +182,7 @@ end
 -- Whether its key does anything now: its row and Quest Vision's page on (and Enable Visions).
 function ns.QuestSenseReady()
 	local db = ns.db
-	return db and db.questVision and db.questSense and not ns.MasterOff("questVision", db) or false
+	return db and not ns.questSenseParked and db.questVision and db.questSense and not ns.MasterOff("questVision", db) or false
 end
 
 function ns.StartQuestSense(seconds)

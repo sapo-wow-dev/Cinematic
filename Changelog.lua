@@ -11,9 +11,8 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
-	{ date = "2026-12-25", page = "Quest Vision", title = "Quest Sense",
-		text = "Press a key and the quest mobs and objects near you light up for a few seconds. " ..
-			"Quest marks are now medals that fill as you progress." },
+	{ date = "2026-12-25", page = "Quest Vision", title = "Quest Vision's new page",
+		text = "Quest marks are now medals that fill as you progress." },
 	{ date = "2026-12-25", page = "Heal Vision", title = "Heal Vision: one page and a critical glow",
 		text = "Drag a line on each role's health bar to choose when they show, with a sample raid drawn live on top. " ..
 			"New, and off to start: a red glow on anyone in danger, hiding someone once a heal on the way will cover them, " ..
