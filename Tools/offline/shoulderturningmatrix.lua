@@ -8,7 +8,7 @@
 -- settings a player brings (a new install or not, the first tab's switch on,
 -- off or never saved, the Turning switch never saved or already off, the
 -- page's open tab saved or not), loaded and logged in. Outcome: the Turning
--- switch (unset reads on, its default) and the open tab, in the settings and
+-- switch (unset reads on, its default then) and the open tab, in the settings and
 -- a saved profile copy. Right: a player whose first tab was off keeps turning
 -- off; the open tab stays on the same tab (the ones after the first moved
 -- one on); a Turning switch already saved is left alone.
@@ -49,6 +49,7 @@ Matrix.Run({
 				CinematicDB = Store(c)
 				CinematicDB.profiles = { Mine = { settings = copy } }
 				CinematicDB.shoulderPageV1 = true -- (the later update that puts this page's open tab away: shoulderpagekeep.lua)
+				CinematicDB.controlsPageV1, CinematicDB.controlsPageV2 = true, true -- (the later move to the Controls page: controlsmatrix.lua)
 			end
 			-- luacheck: pop
 		end)
@@ -75,7 +76,7 @@ Matrix.Run({
 		{ "install=old turning=off tab=1", "turning=off tab=1; copy turning=off tab=1" },
 		{ "install=old turning=off tab=2", "turning=off tab=2; copy turning=off tab=2" },
 		{ "install=old turning=off tab=4", "turning=off tab=4; copy turning=off tab=4" },
-		-- A new install: the defaults.
-		{ "install=new", "turning=on tab=unset" },
+		-- A new install: the defaults (Turning off since 2026-12-25; controlsstart.lua).
+		{ "install=new", "turning=off tab=unset" },
 	},
 })

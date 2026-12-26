@@ -197,6 +197,7 @@ local function Setup(follow)
 	-- to CineMode, which this stand-in has none of. The gate has its own test, shouldercinegate.lua.)
 	db.outsideCineCameras = true
 	db.shoulderCamAlways, db.shoulderCamSide, db.shoulderCamSwapTime = true, "right", 1.5
+	db[ns.TURNING_TAB_KEY] = true -- (its tab is off to start since 2026-12-25)
 	db.shoulderCamTalkTurn, db.shoulderCamTalkTurnAlways = true, true
 	db.shoulderCamTargetTurn, db.shoulderCamTargetTurnAlways = true, true
 	db.shoulderCamFrames, db.shoulderCamFollowCast, db.shoulderCamFramesHeight = follow, true, 0
@@ -585,7 +586,7 @@ if ns.ShoulderDriveState then
 		end,
 		pins = { { "", "rests" }, { "frames=follow after=unticked", "(off's)" } },
 	})
-	-- (Off: no loop at all. Turning off too: on the Controls page it has its own switch, on to start, and
+	-- (Off: no loop at all. Turning off too: on the Controls page it has its own switch, on here, and
 	-- runs on the same loop. The user, 2026-12-24.)
 	db.shoulderCam, db.shoulderCamFrames, db["tabOn:Shoulder Cam/page:turning"] = false, false, false
 	ns.ApplyShoulderCam()

@@ -15,7 +15,7 @@
 local client = arg and arg[1] or "forever"
 local SHOULDER = { turning = "tabOn:Shoulder Cam/page:turning", sway = "tabOn:Shoulder Cam/page:headsway",
 	mouse = "tabOn:Shoulder Cam/page:mouselook", wheel = "tabOn:Shoulder Cam/page:wheelzoom" }
-local DEFAULT = { turning = true, sway = false, mouse = true, wheel = false }
+local DEFAULT = { turning = false, sway = false, mouse = false, wheel = false } -- (all four off since 2026-12-25; an old player has Turning and Mouse written on, controlsStartV1)
 local ORDER = { "turning", "sway", "mouse", "wheel" }
 local OLD, NEW = "Shoulder Cam/page", "Controls/page"
 
@@ -73,8 +73,8 @@ Matrix.Run({
 		local old = c.install == "old"
 		local off = old and c.cam ~= "on" -- (the Shoulder Cam off, or never saved: its default, off)
 		local function Four()
-			if off then return "turning=off sway=off mouse=off wheel=off" end
-			return ("turning=on sway=off mouse=on wheel=%s"):format(old and c.wheel == "on" and "on" or "off")
+			if off or not old then return "turning=off sway=off mouse=off wheel=off" end
+			return ("turning=on sway=off mouse=on wheel=%s"):format(c.wheel == "on" and "on" or "off")
 		end
 		local controls = "unset"
 		local t = old and tonumber(c.tab)

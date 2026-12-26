@@ -161,8 +161,6 @@ ns.LAZY_PAGE_DEFAULTS = {
 		["tabOn:Profiler/tab:3"] = true,
 		["tabOn:Range Vision/page:1"] = true,
 		["tabOn:Shoulder Cam/page:headsway"] = true,
-		["tabOn:Shoulder Cam/page:mouselook"] = true,
-		["tabOn:Shoulder Cam/page:turning"] = true,
 	},
 	-- forever: end
 	-- retail: start
@@ -304,8 +302,6 @@ ns.LAZY_PAGE_DEFAULTS = {
 		["tabOn:Profiler/tab:2"] = true,
 		["tabOn:Profiler/tab:3"] = true,
 		["tabOn:Range Vision/page:1"] = true,
-		["tabOn:Shoulder Cam/page:mouselook"] = true,
-		["tabOn:Shoulder Cam/page:turning"] = true,
 	},
 	-- retail: end
 }

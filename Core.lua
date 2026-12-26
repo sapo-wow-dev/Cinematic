@@ -685,6 +685,10 @@ local DEFAULTS = {
 	-- Tools/wheel-zoom-plan.md): the mouse wheel's zoom, how far a notch goes
 	-- and how long it glides there. Its tab's switch is its on/off, off to start.
 	["tabOn:Shoulder Cam/page:wheelzoom"] = false,
+	-- Turning and Mouse Look: off to start too since 2026-12-25 (the user), for new installs and Resets; a player from
+	-- before keeps theirs (Migrations.lua's ns.ControlsStartForImport).
+	["tabOn:Shoulder Cam/page:turning"] = false,
+	["tabOn:Shoulder Cam/page:mouselook"] = false,
 	wheelZoomStep = 1,        -- yards a notch (the game's 1)
 	wheelZoomGlide = 0.15,    -- seconds a notch glides (0: the game's own)
 	wheelZoomFast = true,     -- a notch while one is still far from done goes further
@@ -767,7 +771,7 @@ local DEFAULTS = {
 	shoulderCamFollowCombatTextAcross = 0,
 	shoulderCamFollowSelfTextAcross = 0,
 	shoulderCamFollowCraftVisionAcross = 0,
-	shoulderCamTalkTurn = false, -- (off to start with since 2026-11-17, user) ...the camera turns slowly to whoever you talk to (the game's interact focus, eased in)
+	shoulderCamTalkTurn = true, -- (on since 2026-12-25, user: the Turning tab is off to start instead) ...the camera turns slowly to whoever you talk to (the game's interact focus, eased in)
 	shoulderCamTalkTurnAlways = false, -- (since 2026-11-16) ...everywhere: its Show in row's Always (off: the row's ticks or rule, "not indoors and not combat" to start with)
 	shoulderCamTalkTime = 3, -- (3 since 2026-11-16, user) ...seconds the turn to your target takes
 	shoulderCamTargetBack = 3, -- (since 2026-11-16, 3: user; shoulderCamTalkTime did both before) ...seconds its glide back takes
@@ -775,7 +779,7 @@ local DEFAULTS = {
 	shoulderCamTalkOut = 3, -- (3 since 2026-11-16, user) ...seconds its glide back takes as the window closes
 	shoulderCamEscTarget = true, -- ...Escape in a talk window clears your target too, in the same press as it closes it
 	shoulderCamMultiQuestFix = true, -- (on since 2026-11-15, MultiQuestFix.lua) the game's Accept waits for the Shoulder Cam's glide back (dev copy: a two-quest test too)
-	shoulderCamTargetTurn = false, -- (off to start with since 2026-11-17, user; on 2026-11-15 till then) ...the camera turns slowly toward an enemy you target (the game's enemy focus, eased in)
+	shoulderCamTargetTurn = true, -- (on since 2026-12-25, user: as shoulderCamTalkTurn) ...the camera turns slowly toward an enemy you target (the game's enemy focus, eased in)
 	shoulderCamSoftGlide = true, -- (since 2026-11-16, user: an option, on) ...Turn to enemy holds the game's soft enemy target on while turned, so clearing the target glides back (off: it snaps, soft targeting untouched)
 	shoulderCamTargetTurnAlways = false, -- (off since 2026-11-15: the rule "not combat" instead) ...everywhere, in fights too: its Show in row's Always (off: the row's Combat and Location ticks or rule)
 	shoulderCamTargetFollow = false, -- ...and the cast bar and PRD slide along with that turn (guessed from where you clicked; experimental; off till the PRD-too-far-left bug is found)

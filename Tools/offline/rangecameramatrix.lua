@@ -97,6 +97,7 @@ Matrix.Run({
 		ns.db.cameraModes = true
 		ns.db.outsideCineCameras = true -- (the Cameras heading starts on CineMode since 5bfd869d: this cell is about Shoulder Cam on)
 		ns.db.shoulderCam, ns.db.shoulderCamTargetTurn = c.shoulder == "on", c.turn == "on"
+		ns.db[ns.TURNING_TAB_KEY] = true -- (its tab is off to start since 2026-12-25)
 		Fresh("rangeLookLean")
 		writes = {}
 		Answer(116, true, true)

@@ -44,6 +44,7 @@ local db = ns.db
 db.profileChosen, db.offUntilPicked, db.cameraModes, db.shoulderCam = true, nil, true, true
 ns.lastCinematic = true -- (the player plays in CineMode)
 db.shoulderCamNoticed = true
+db[ns.MOUSE_LOOK_TAB_KEY] = true -- (its tab is off to start since 2026-12-25: controlsstart.lua)
 
 -- The driver's OnUpdate, as MouseLook.lua sets it.
 local tick
@@ -75,7 +76,7 @@ local function Reset()
 	if ns.MouseLookWanted() then Key() end
 	looking, popup, typing, targeting, holding, taxi = false, false, false, false, nil, false
 	db.mouseLookComeBack, db.mouseLookLetGo = true, true
-	db[ns.MOUSE_LOOK_TAB_KEY] = nil
+	db[ns.MOUSE_LOOK_TAB_KEY] = true -- (off to start since 2026-12-25)
 	db.cameraModes, db.shoulderCam = true, true
 	if ns.BumpSettings then ns.BumpSettings() end
 end

@@ -10366,6 +10366,26 @@ STEPS[#STEPS + 1] = function()
 	ns.StyleTurnedOn() -- (turned on some way that didn't say)
 end
 
+-- The Controls page's Turning and Mouse tabs start off since 2026-12-25, and Turning's two lines (NPCs you talk to,
+-- Enemies you target) on, so the tab's switch is all it takes (the user: new installs and Resets only). A player from
+-- before keeps the old start wherever nothing's said: both tabs on, both lines off. The live settings, saved profiles,
+-- reset points (what they saved), backups and older shared codes; no built-in sets any of the four.
+-- Tools/offline/controlsstart.lua. Cost: once ever, four reads a profile.
+local CONTROLS_OLD = { ["tabOn:Shoulder Cam/page:turning"] = true, ["tabOn:Shoulder Cam/page:mouselook"] = true,
+	shoulderCamTalkTurn = false, shoulderCamTargetTurn = false }
+function ns.ControlsStartForImport(store)
+	if type(store) ~= "table" then return end
+	for key, old in pairs(CONTROLS_OLD) do
+		if store[key] == nil then store[key] = old end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.controlsStartV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(db, ns.ControlsStartForImport) end
+	db.controlsStartV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
