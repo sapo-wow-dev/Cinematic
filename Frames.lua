@@ -19029,10 +19029,11 @@ function ns.UpdateFrames(cinematic, elapsed)
 	local chatButtonsAlpha
 	-- (Every frame at its alpha, none fading: ns.framesSettled, so the tick
 	-- can run this pass less often, Core.lua.)
-	local settled = not ns.layoutFadeUntil and not ns.previewRows and not partsBusy and not ns.questFocusFading
+	-- (The quest tracker's focus says it's fading in the loop below: after it.)
+	local settled = not ns.layoutFadeUntil and not ns.previewRows and not partsBusy
 	if ns.profiling and not settled then
 		ns.ProfileCount("frames not settled: " .. (ns.layoutFadeUntil and "layout fade" or ns.previewRows and "preview"
-			or ns.questFocusFading and "quest tracker focus fading" or "unit frame parts held after the mouse"))
+			or "unit frame parts held after the mouse"))
 	end
 	if clock and partsBusy and ns.framePassTimes then
 		local unsettled = ns.framePassTimes.unsettled
@@ -19595,11 +19596,20 @@ function ns.UpdateFrames(cinematic, elapsed)
 			ns.FadeRelative(column, chatButtonsAlpha or 1)
 		end
 	end
+	-- (Just that quest's others still fading, said by the focus's tick in the
+	-- loop. Read before the loop it was never set yet: with no other frame
+	-- fading the tick idled a second between the fade's steps.
+	-- Tools/offline/questfocuspacematrix.lua, 2026-12-26.)
+	local questFading = ns.questFocusFading
+	if questFading then
+		if ns.profiling and settled then ns.ProfileCount("frames not settled: quest tracker focus fading") end
+		settled = false
+	end
 	ns.framesSettled = settled
 	if ns.profiling then tickTables.TimerProbe() end
 	-- (Not settled, and every frame left fading can go on alone: the tick
 	-- may run ns.UpdateFadingFrames instead of the whole pass, Core.lua.)
-	ns.framesFadeOnly = not settled and tickTables.fadeOnly and #tickTables.fading > 0
+	ns.framesFadeOnly = not settled and tickTables.fadeOnly and (#tickTables.fading > 0 or questFading) or false
 	-- (Profiling: why not, for the tick's count, Core.lua.)
 	ns.framesNotCheap = ns.profiling and not settled and not ns.framesFadeOnly
 		and (tickTables.notCheap or "nothing left fading, still not settled") or nil
