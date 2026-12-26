@@ -503,6 +503,79 @@ function Body:Slide(label, how, o)
 	return line
 end
 
+-- Where you are now on a limit's slider: a small arrow in the resource's color, over it. Gold is where the frame shows, so
+-- in the gold it's up. The game may hide the number (Forever): an unseen status bar takes it and its fill's edge carries
+-- the arrow (rule forever.statusbar.secret-clip-edge). Only on the slider that decides now, only for what counts now.
+-- Cost: its events are on while it's on screen, two calls each.
+local function PowerType(token)
+	for _, kind in ipairs(token and ns.POWER_KINDS or {}) do
+		if kind[1] == token then return kind[2] end
+	end
+end
+local COLORS = { MANA = { 0.36, 0.55, 1 }, ENERGY = { 1, 0.88, 0.29 }, FOCUS = { 1, 0.6, 0.3 }, RAGE = { 1, 0.29, 0.23 }, MAELSTROM = { 0.29, 0.66, 1 },
+	RUNIC_POWER = { 0.3, 0.85, 1 }, INSANITY = { 0.7, 0.4, 1 }, LUNAR_POWER = { 0.48, 0.63, 1 }, FURY = { 0.85, 0.35, 1 }, PAIN = { 1, 0.61, 0 },
+	health = { 0.29, 0.87, 0.31 } }
+ns.POWER_MARK_COLORS = COLORS
+local PHASES = { fight = 1, after = 2, out = 3 }
+local function Mark(slider, limit, which)
+	local bar = CreateFrame("StatusBar", nil, slider)
+	local thumb = slider:GetThumbTexture()
+	local half = (thumb and thumb:GetWidth() or 0) / 2
+	bar:SetPoint("BOTTOMLEFT", slider, "LEFT", half, 3)
+	bar:SetPoint("BOTTOMRIGHT", slider, "RIGHT", -half, 3)
+	bar:SetHeight(6)
+	bar:SetFrameLevel(slider:GetFrameLevel() + 3)
+	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+	local fill = bar:GetStatusBarTexture()
+	fill:SetVertexColor(0, 0, 0, 0)
+	local arrow = bar:CreateTexture(nil, "OVERLAY")
+	arrow:SetSize(9, 6)
+	arrow:SetPoint("BOTTOM", fill, "BOTTOMRIGHT", 0, 0)
+	local token = limit.res or limit.token
+	local color, kind, unit = COLORS[token or "health"], PowerType(token), limit.unit or "player"
+	arrow:SetColorTexture(color[1], color[2], color[3], 1)
+	-- (A triangle: its two lower corners meet.)
+	if arrow.SetVertexOffset then
+		arrow:SetVertexOffset(2, 4.5, 0)
+		arrow:SetVertexOffset(4, -4.5, 0)
+	end
+	bar.searchSkip, bar.arrow = true, arrow
+	local function Now()
+		local fighting, after = ns.KeepUpPhase()
+		local on = PHASES[which] == (fighting and 1 or after and 2 or 3)
+			and (not limit.res or ns.PowerCountsNow(ns.GetDB(), limit.base, limit.res))
+		arrow:SetShown(on and true or false)
+		if not on then return end
+		bar:SetMinMaxValues(0, kind and UnitPowerMax(unit, kind) or not kind and UnitHealthMax(unit) or 1)
+		bar:SetValue(kind and UnitPower(unit, kind) or not kind and UnitHealth(unit) or 0)
+	end
+	bar.Now = Now
+	bar:SetScript("OnEvent", Now)
+	bar:SetScript("OnShow", function(self)
+		for _, event in ipairs(kind and { "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }
+			or { "UNIT_HEALTH", "UNIT_MAXHEALTH" }) do self:RegisterUnitEvent(event, unit) end
+		self:RegisterEvent("PLAYER_REGEN_DISABLED")
+		self:RegisterEvent("PLAYER_REGEN_ENABLED")
+		Now()
+	end)
+	bar:SetScript("OnHide", function(self) self:UnregisterAllEvents() end)
+	local refresh = slider.Refresh
+	function slider:Refresh()
+		refresh(self)
+		if bar:IsVisible() then Now() end
+	end
+	if bar:IsVisible() then bar:GetScript("OnShow")(bar) end
+	slider.now = bar
+end
+-- One that rests empty: gold from its thumb up, not up to it.
+local function GoldOver(slider)
+	local fill, track, thumb = slider.skinFill, slider.skinTrack, slider:GetThumbTexture()
+	if not (fill and track and thumb) then return end
+	fill:ClearAllPoints()
+	fill:SetPoint("LEFT", thumb, "CENTER")
+	fill:SetPoint("RIGHT", track, "RIGHT")
+end
+
 -- A health or power limit: the share out of fights, and under its ">" the rest.
 function Body:Limit(row, limit, wanted)
 	local P = self.P
@@ -510,30 +583,52 @@ function Body:Limit(row, limit, wanted)
 	local function Shown() return wanted() end
 	local function Out() return (S.Limit(limit)) end
 	local function Deep() return Shown() and Out() > 0 and P.deep == id end
+	local over = limit.over
 	local function Percent(top) return function(value)
+		if over then return value >= 100 and L["Off"] or ("%d%%"):format(value) end
 		if value <= 0 then return L["Off"] end
 		if top and value >= 100 then return L["Always"] end
 		return ("%d%%"):format(value)
 	end end
+	-- (A resource's line: 5 to 95%, its switch turns it off.)
 	local function Share(which, at)
-		return function() return (select(at, S.Limit(limit))) end, function(value) S.SetLimit(limit, which, value) end
+		return function()
+			local share = select(at, S.Limit(limit))
+			return over and S.OverOf(share) or share
+		end, function(value)
+			if limit.res and which == "out" then value = math.max(over and 0 or 0.05, math.min(over and 0.95 or 1, value)) end
+			S.SetLimit(limit, which, over and S.ToShare(value) or value)
+			if limit.res then
+				P.resNow = limit.res
+				P.SetMoment(which == "fight" and "combat" or which == "out" and "res" or P.moment)
+			end
+		end
+	end
+	local key = limit.saved -- (its settings' name, for /cine find and the Why window; a row's other resources have none)
+	local function Drawn(line, which)
+		if over then GoldOver(line.slider) end
+		Mark(line.slider, limit, which)
 	end
 	local out, setOut = Share("out", 1)
-	self:Slide(limit.under, { key = limit.key .. "Always", get = out, set = setOut, min = 0, max = 100, step = 5, scale = 100,
+	Drawn(self:Slide(limit.under, { key = key and key .. "Always", get = out, set = setOut, min = 0, max = 100, step = 5, scale = 100,
 		fmt = Percent(false), tip = limit.tip,
 		off = { get = function() return Out() > 0 end, set = function(on)
 			S.LimitSwitch(limit, on)
 			P.deep = nil
 			if on and limit.kind == "health" then P.SetMoment("low") end
+			if on and (limit.res or limit.token) then
+				P.resNow = limit.res or limit.token
+				P.SetMoment("res")
+			end
 		end },
 		deep = { get = function() return P.deep == id end, set = function(open) P.deep = open and id or nil end } },
-		{ wanted = Shown })
+		{ wanted = Shown }), "out")
 	local fight, setFight = Share("fight", 2)
-	self:Slide(L["In combat"], { key = limit.key, get = fight, set = setFight, min = 0, max = 100, step = 5, scale = 100, fmt = Percent(true) },
-		{ wanted = function() return Deep() and not S.Lit(row, "combat") end, inset = 14 })
+	Drawn(self:Slide(L["In combat"], { key = key, get = fight, set = setFight, min = 0, max = 100, step = 5, scale = 100, fmt = Percent(true) },
+		{ wanted = function() return Deep() and not S.Lit(row, "combat") end, inset = 14 }), "fight")
 	local after, setAfter = Share("after", 3)
-	self:Slide(L["After a fight"], { key = limit.key .. "Calm", get = after, set = setAfter, min = 0, max = 100, step = 1, scale = 100,
-		fmt = Percent(true) }, { wanted = Deep, inset = 14 })
+	Drawn(self:Slide(L["After a fight"], { key = key and key .. "Calm", get = after, set = setAfter, min = 0, max = 100, step = 1, scale = 100,
+		fmt = Percent(true) }, { wanted = Deep, inset = 14 }), "after")
 	if limit.fade then
 		local full, setFull = Share("full", 4)
 		self:Slide(L["Fully shown at"], { key = limit.key .. "Fade", get = full, set = setFull, min = 0, max = 95, step = 5, scale = 100,
@@ -815,6 +910,10 @@ function ns.ShowPage(kit, canvas, content, page)
 		elseif not row.always then kit.RecordRow(content, "cineShow", row.key) end
 		for _, limit in ipairs(row.limits or {}) do
 			for _, path in ipairs(S.LimitPaths(limit)) do Record(path) end
+			if limit.base then -- (what they go by till each has its own)
+				Record("drainWhenNotEmpty")
+				if limit.base == "prPowerPlayer" then Record("prPowerLines") end
+			end
 			kit.RecordRow(content, "rowWas", "limit:" .. limit.key)
 			kit.RecordRow(content, "rowWas", "limit:" .. limit.key .. "/out")
 		end
@@ -857,7 +956,7 @@ function ns.ShowPage(kit, canvas, content, page)
 			for _, limit in ipairs(row.limits or {}) do
 				body:Limit(row, limit, function()
 					local kind = Answer()
-					return Free() and (kind == "when" or kind == "rule")
+					return Free() and (kind == "when" or kind == "rule") and (not limit.need or limit.need())
 				end)
 			end
 			for _, field in ipairs(row.fields or {}) do

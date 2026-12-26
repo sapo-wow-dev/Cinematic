@@ -167,19 +167,28 @@ end
 -- The bars' three, on both the pages with a health and a power limit.
 local function KeepUp()
 	return { { "fightWaitPull", L["Wait at pull"], L["At a fight's start, each bar waits until your health or power changes."] },
-		{ "drainWhenNotEmpty", L["Rage counts until 0"], L["Rage and similar resources keep the frame up until they drain to 0."] },
 		{ "manaAfterCast", L["Mana text"], L["While casting, your mana numbers show what you'll have left, paler."],
 			apply = function() if ns.UpdateManaCost then ns.UpdateManaCost() end end } }
 end
--- (Your power by its name now: Rage, Mana...)
-local function PowerName()
-	local _, token = UnitPowerType("player")
-	local name = type(token) == "string" and not (issecretvalue and issecretvalue(token)) and _G[token]
-	return type(name) == "string" and name ~= "" and name or L["Power"]
-end
 local function Limit(key, kind, switch, name, tip, fade)
-	return { key = key, kind = kind, switch = switch, name = name or kind == "health" and function() return L["Health"] end or PowerName,
-		under = kind == "health" and L["Health under"] or L["%s under"]:format(name and name() or PowerName()), tip = tip, fade = fade }
+	return { key = key, saved = key, kind = kind, switch = switch, name = name or function() return L["Health"] end,
+		under = kind == "health" and L["Health under"] or L["%s under"]:format(name()), tip = tip, fade = fade }
+end
+-- A limit for each resource you can have: "Mana under" for one that rests full, "Rage over" for one that rests empty.
+-- first: a limit before them. bar: a power bar's (your mana only while it's what the bar shows).
+local function Powers(first, key, switch, tip, bar)
+	local out, main, saved = { first }, ns.MainPower(), nil
+	for _, kind in ipairs(ns.POWER_KINDS) do
+		local token = kind[1]
+		local over, name = ns.EMPTY_AT_REST[token] or false, ns.PowerName(token)
+		local limit = { key = ns.OwnPowerId(key, token), base = key, res = token, over = over, kind = "power", switch = switch,
+			name = function() return ns.PowerName(token) end, under = (over and L["%s over"] or L["%s under"]):format(name), tip = tip,
+			need = function() return ns.HasPower(token, bar) end }
+		out[#out + 1] = limit
+		if token == main then limit.saved, saved = key, true end
+	end
+	if not saved then out[first and 2 or 1].saved = key end
+	return out
 end
 
 -- Unit Frames -------------------------------------------------------------------------------------
@@ -234,14 +243,19 @@ local function UnitRow(key, more)
 	if row then row.fields = Kit.List(UnitParts(key, row.label)) end
 	return row
 end
+local function PetLimit(switch)
+	local limit = Limit("prPetHealth", "health", switch, nil, L["Your pet frame, by your pet's health."])
+	limit.unit = "pet"
+	return limit
+end
 Make["HUD:units"] = function()
 	local SW = "personalResources"
 	return {
-		low = true,
+		low = true, res = true,
 		rows = Kit.List(
-			UnitRow("player", { limits = { Limit("prHealthPlayer", "health", SW, nil, L["Your player frame, by your health."], true),
-				Limit("prPowerPlayer", "power", SW, nil, L["Your player frame, kept up by your power."]) } }),
-			UnitRow("petframe", { limits = { Limit("prPetHealth", "health", SW, nil, L["Your pet frame, by your pet's health."]) } }),
+			UnitRow("player", { limits = Powers(Limit("prHealthPlayer", "health", SW, nil, L["Your player frame, by your health."], true),
+				"prPowerPlayer", SW, L["Your player frame, kept up by your power."]) }),
+			UnitRow("petframe", { limits = { PetLimit(SW) } }),
 			UnitRow("target"), UnitRow("tot"), UnitRow("focus"), UnitRow("focustot"), Kit.Row("castbar")),
 		more = Kit.List(Kit.Row("totemtimers"), Kit.Row("targetcircle"), Kit.Row("selfhighlight", { note = function()
 			local words = ns.SelfHighlightChoice and ns.SelfHighlightChoice()
@@ -253,6 +267,12 @@ Make["HUD:units"] = function()
 end
 
 -- Personal Resources ------------------------------------------------------------------------------
+local function ManaLimit(switch)
+	local limit = Limit("prPowerMana", "power", switch, function() return L["Mana"] end,
+		L["Our mana bar under the resource display, kept up by your mana."])
+	limit.token = "MANA"
+	return limit
+end
 Make["HUD:prd"] = function(kit)
 	local SW = "prdKeepUp"
 	local extra = KeepUp()
@@ -267,18 +287,17 @@ Make["HUD:prd"] = function(kit)
 	local bars = {}
 	for _, bar in ipairs(ns.ADDON_POWER_ROWS or {}) do
 		-- (Another addon's power bar: its own row, with the limit it had here.)
-		local row = Kit.Row("addon:" .. bar.addon, { limits = { Limit("prPower" .. bar.addon, "power", SW, nil, bar.tip) } })
+		local row = Kit.Row("addon:" .. bar.addon, { limits = Powers(nil, "prPower" .. bar.addon, SW, bar.tip, true) })
 		if row then row.section, bars[#bars + 1] = nil, row end
 	end
 	return {
-		low = true,
+		low = true, res = true,
 		rows = Kit.Join(Kit.List(
 			Kit.Row("prd", { limits = { Limit("prHealthPrd", "health", SW, nil, L["The game's personal resource display (PRD): its health bar."], true) } }),
-			Kit.Row("prdpower", { limits = { Limit("prPowerPrd", "power", SW, nil,
-				L["The game's personal resource display (PRD): its power bar (mana, rage, energy...)."]) } }),
+			Kit.Row("prdpower", { limits = Powers(nil, "prPowerPrd", SW,
+				L["The game's personal resource display (PRD): its power bar (mana, rage, energy...)."], true) }),
 			hasMana and Kit.Row("prdmana", { when = Mana,
-				limits = { Limit("prPowerMana", "power", SW, function() return L["Mana"] end,
-					L["Our mana bar under the resource display, kept up by your mana."]) },
+				limits = { ManaLimit(SW) },
 				fields = { Kit.Slider("prdManaRecent", L["After using mana"], 0, 60, 1, Kit.Zero(L["Always"], Kit.Seconds), { whenOnly = true,
 					tip = L["Shows the mana bar for this many seconds after you spend mana; 0 means always."],
 					changed = function() if ns.UpdatePersonalMana then ns.UpdatePersonalMana() end end }) } }) or nil), bars),

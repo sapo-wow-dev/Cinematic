@@ -27,7 +27,7 @@
 #moments .seg{background:#0c0c0fd8}
 .seg button{white-space:nowrap}
 .seg .on{background:#4a3d12;color:var(--gold)}
-#moments .seg button{font-size:12px;padding:0 10px}
+#moments .seg button{font-size:12px;padding:0 10px}#moments .seg button:nth-child(7),#moments .seg:has(button:nth-child(7)) button{padding:0 7px}
 #under{height:auto;position:absolute;left:0;right:-14px;top:252px;bottom:8px;margin:0;overflow-y:auto;padding-right:14px;scrollbar-width:thin;scrollbar-color:#57575e transparent}
 .pgin{position:absolute;inset:0;width:611px}
 .pg{bottom:0}
@@ -108,13 +108,17 @@ select.q{font-size:13px;min-width:0;flex:0 1 auto}.sr .seg,.sr .seg button{flex:
 .gopt{border-top:1px solid #6b591f88;margin-top:6px;padding-top:4px}.gopt .sr>.k{color:var(--gold)}
 .pp{transform-origin:0 0;width:62px;height:36px;transform:scale(1.25)}.pp>*{position:absolute}.pl{left:-2px;right:-2px;overflow-wrap:anywhere;top:102px;text-align:center;font:normal 9.5px/10.5px MarcellusHere,serif;color:#e8e4d8;text-shadow:1px 1px 0 #000,0 0 3px #000}
 #stage .f.man{opacity:1}.man .pp{transition:opacity .2s}.man.off .pp{opacity:.16}.man.off.lit .pp{opacity:.45}
+.lim{position:relative;display:block;flex:none;width:180px;height:22px}
+.sr .lim input[type=range]{background:linear-gradient(90deg,var(--l) var(--at),var(--r) var(--at)) center/100% 3px no-repeat;--at:calc(4px + var(--v)*1.72px)}
+.lim.under{--l:#c9a008;--r:#4b4b50}.lim.over{--l:#4b4b50;--r:#c9a008}
+.lim>i{position:absolute;top:1px;width:0;height:0;margin-left:-4px;left:calc(4px + var(--n)*1.72px);border:4px solid #0000;border-top:6px solid var(--c);border-bottom:0;filter:drop-shadow(0 0 1px #000);pointer-events:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div class="page">
 <header><h1>Show, one list</h1><button id="again">Start over</button>
-<div id="what"><label>Language <select id="lang"></select></label><label>Player <select id="who2"><option value="yours">Your screenshot</option><option value="fresh">New player</option><option value="custom">Heavily customized</option></select></label><label>Game <select id="game"><option value="forever">Forever</option><option value="retail">Retail</option><option value="old">Forever, older build</option></select></label></div></header>
+<div id="what"><label>Language <select id="lang"></select></label><label>Player <select id="who2"><option value="yours">Your screenshot</option><option value="fresh">New player</option><option value="custom">Heavily customized</option></select></label><label>Class <select id="cls"><option value="shaman">Elemental shaman</option><option value="warrior">Warrior</option><option value="rogue">Rogue</option><option value="druid">Druid</option></select></label><label>Game <select id="game"><option value="forever">Forever</option><option value="retail">Retail</option><option value="old">Forever, older build</option></select></label></div></header>
 <div id="fit"><div id="win">
 <div class="top" data-t>Options</div><div class="gt"><span data-t>Game</span><span data-t>AddOns</span></div><div class="search" data-t>Search</div>
 <div class="body">
@@ -141,13 +145,26 @@ const NAME=Object.fromEntries([...COMBAT,...PLACE]);
 // ---- the moments the picture can show; each is what's true then
 const MOMENTS={world:["Open world",["world"],"world"],city:["Cities",["city"],"city"],instance:["Instances",["instance","dungeon","group"],"instance"],
  enemy:["Enemy targeted",["world","enemy"],"world"],combat:["In combat",["world","enemy","combat"],"fight"],low:["Low health",["world","low"],"world"],
+ res:["",["world","res"],"world"],
  friend:["Friend targeted",["world","friend"],"world"],bg:["BGs & arenas",["bg","group"],"fight"],group:["Grouped",["world","group"],"world"],
  pvpfight:["In PvP combat",["world","enemy","combat","pvpfight","flagged"],"fight"],flagged:["PvP",["world","flagged"],"world"],infriend:["With a friendly target",["instance","dungeon","group","friend"],"instance"],camera:["In a camera mode",["world","camera","cam_flight"],"world"]};
+// ---- your resources: under (it rests full) or over (it rests empty). Each class has its own lines
+const RES={mana:["Mana","under","#5b8cff"],energy:["Energy","under","#ffe14a"],rage:["Rage","over","#ff4a3a"],mael:["Maelstrom","over","#4aa8ff"],astral:["Astral Power","over","#7aa0ff"],health:["Health","under","#4ade50"]};
+const CLASSES={shaman:()=>["mana","mael"],warrior:()=>["rage"],rogue:()=>["energy"],druid:()=>["mana","energy","rage",...only(RETAIL(),"astral")]};
+const cls=()=>$("cls").value,over=n=>RES[n]?.[1]==="over",hasRes=n=>CLASSES[cls()]().includes(n),limOn=(r,n)=>over(n)?r[n]!==false&&r[n]!==undefined:!!r[n];
+// (the bar your frame shows now: a druid is in Cat Form, or in the form of the resource the picture is at)
+const mainNow=()=>cls()==="druid"?facts.has("res")?st.resN:"energy":CLASSES[cls()]().at(-1);
+// (where each is now, 0-100; null: not yours at the moment, another form's)
+function nowAt(n,f){if(n==="health")return f.has("low")?30:f.has("combat")?86:100;if(!hasRes(n)||n!=="mana"&&n!==mainNow())return null;
+ if(f.has("res")&&st.resN===n)return 35;return over(n)?f.has("combat")?60:0:f.has("combat")?n==="mana"?70:45:100}
+const POW=(kind,on=true)=>({pow:kind,mana:on?50:0,energy:on?50:0,rage:on?0:false,mael:on?0:false,astral:on?0:false});
+const powOf=r=>!r.pow?[]:r.pow==="mana"?["mana"]:CLASSES[cls()]().filter(n=>r.pow==="all"||n!=="mana"||cls()==="druid"),limsOf=r=>[...only(r.health!==undefined,"health"),...powOf(r)];
+function limUp(r,n,f){const v=n==="health"&&r.petty?f.has("low")?30:100:nowAt(n,f),fight=f.has("combat"),at=fight?r[n+"Fight"]??(over(n)?100:0):limOn(r,n)?r[n]:over(n)?100:0;return v!==null&&(over(n)?at<100&&v>at:at>=100||v<at)}
 const FIRST=["world","city","instance","enemy","combat","low"];
 
 // ---- a row's settings. fields: what else its open line has, in order (chips, slider, sw, list); need: only while that's true
 const all=["combat","enemy","friend","instance"];
-const w=(on,more={})=>({mode:on.length||more.health||more.power||more.also?"when":"never",on:new Set(on),...more}),A=(more={})=>({mode:"always",on:new Set(),...more}),S=(of,more={})=>({mode:"same",of,on:new Set(),...more}),N=()=>w([]);
+const w=(on,more={})=>({mode:on.length||more.health||more.pow||more.also?"when":"never",on:new Set(on),...more}),A=(more={})=>({mode:"always",on:new Set(),...more}),S=(of,more={})=>({mode:"same",of,on:new Set(),...more}),N=()=>w([]);
 const set=(...x)=>new Set(x);
 const chipsF=(l,items,on,more={})=>({t:"chips",l,items,on:new Set(on),own:{},...more});
 const slide=(l,min,max,v,unit,zero,more={})=>({t:"slider",l,min,max,v,unit,zero,...more});
@@ -192,7 +209,7 @@ const CHATPARTS=["Chat background","Chat tabs","Chat menu button","Channels butt
 const SAID=["Say","Yell","Emotes","Whispers","Party","Raid","Raid warnings","Pings","Instance","Guild","Officer","NPC speech","Boss emotes","Your quests"];
 const GAMESAID=["Guild members","Group members","Server messages","Level ups","/who results","Skill ups","Achievements","Experience","Reputation","Honor","BG objectives","Loot rolls","All loot","Money","Other players' crafting","All other system messages"];
 const TRACKED=["Ore","Herbs","Treasure","Humanoids","Fish","Beasts","Demons","Undead","Dragonkin","Elementals","Giants","Hidden"];
-const KEEP=[["pull","Wait at pull","At a fight's start, each bar waits until your health or power changes.",true],["rage","Rage counts until 0","Rage and similar resources keep the frame up until they drain to 0.",true],["mana","Mana text","While casting, your mana numbers show what you'll have left, paler.",false]];
+const KEEP=[["pull","Wait at pull","At a fight's start, each bar waits until your health or power changes.",true],["mana","Mana text","While casting, your mana numbers show what you'll have left, paler.",false]];
 const GOES="Works in";
 const mapParts=()=>MAPPARTS.filter(x=>x!=="Day/night dial"||!RETAIL());
 // (Retail can't look at what's on the minimap. Forever could look for ore and other icons till its game 70862: "older build".)
@@ -225,12 +242,12 @@ const PAGES={
  units:{title:"Unit Frames",low:true,rows:{player:"Player frame",petframe:"Pet frame",target:"Target",tot:"Target of target",focus:"Focus",focustot:"Focus target of target",castbar:"Cast bar"},
   more:{totems:"Totem timers",circle:"Target circle",self:"Self highlight"},extra:KEEP,
   note:{self:()=>CUSTOM()?"Off":"Circle"},
-  fresh:()=>({player:w(["combat"],{health:95,power:50,fields:[parts("player")]}),petframe:w(["combat"],{health:50,fields:[parts("petframe")]}),target:w(["combat"],{fields:[parts("target")]}),tot:w(["combat"],{fields:asTarget("tot")}),focus:w(["combat"],{fields:asTarget("focus")}),focustot:A({fields:asTarget("focustot")}),castbar:A(),totems:S("player"),circle:A(),self:A()}),
-  yours:()=>({petframe:w(["combat"],{health:50}),target:A(),tot:w(all),focus:w(all)}),
-  custom:()=>({player:w(["enemy"],{health:95,power:50,healthFight:60}),target:{...rule("combat and elite or instance"),fields:[parts("target",{Auras:w(["combat"]),"Threat percent":rule("group and combat")},["PvP icon","Threat percent"])]},petframe:w([],{health:50}),focus:N()})},
- prd:{title:"Personal Resources",low:true,get rows(){return{prd:"Personal health bar",prdpower:"Personal resource bar",...(RETAIL()&&st?.sw?.manabar!==false?{prdmana:"Cine Mana Bar"}:{})}},more:{},
-  get extra(){return[...KEEP,...only(RETAIL(),["manabar","Show Cine Mana Bar","Adds a mana bar under your main power bar.",true])]},game:()=>[["prdgame","Personal Resource Display","Your own setting, as in the game's options window."]],
-  fresh:()=>({prd:w(["combat"],{health:95}),prdpower:w(["combat"],{power:50}),prdmana:w(["combat"],{power:0,pname:"Mana",fields:[slide("After using mana",0,60,3,"sec","Always",{sum:1})]})})},
+  fresh:()=>({player:w(["combat"],{health:95,...POW("all"),fields:[parts("player")]}),petframe:w(["combat"],{health:50,petty:1,fields:[parts("petframe")]}),target:w(["combat"],{fields:[parts("target")]}),tot:w(["combat"],{fields:asTarget("tot")}),focus:w(["combat"],{fields:asTarget("focus")}),focustot:A({fields:asTarget("focustot")}),castbar:A(),totems:S("player"),circle:A(),self:A()}),
+  yours:()=>({player:w(["combat","enemy"],{health:95,...POW("all")}),petframe:w(["combat","enemy"],{health:50,petty:1}),target:A(),tot:w(all),focus:w(all)}),
+  custom:()=>({player:w(["enemy"],{health:95,...POW("all"),healthFight:60,mana:30,energy:40,rage:60,mael:60,astral:60}),target:{...rule("combat and elite or instance"),fields:[parts("target",{Auras:w(["combat"]),"Threat percent":rule("group and combat")},["PvP icon","Threat percent"])]},petframe:w([],{health:50,petty:1}),focus:N()})},
+ prd:{title:"Personal Resources",low:true,get rows(){return{prd:"Personal health bar",prdpower:"Personal resource bar",...(RETAIL()&&hasRes("mana")&&st?.sw?.manabar!==false?{prdmana:"Cine Mana Bar"}:{})}},more:{},
+  get extra(){return[...KEEP,...only(RETAIL()&&hasRes("mana"),["manabar","Show Cine Mana Bar","Adds a mana bar under your main power bar.",true])]},game:()=>[["prdgame","Personal Resource Display","Your own setting, as in the game's options window."]],
+  fresh:()=>({prd:w(["combat"],{health:95}),prdpower:w(["combat"],POW("main",false)),prdmana:w(["combat"],{...POW("mana",false),fields:[slide("After using mana",0,60,3,"sec","Always",{sum:1})]})})},
  party:{title:"Party & Raid",group:true,get rows(){return{party:"Party frames",...(apart(st?.party?.party)?{partypets:"Party pets"}:{}),raid:"Raid frames",raidpets:"Pets",manager:"Raid Frame Manager"}},brings:{joins:"Group changes"},more:{},extra:[],
   fresh:()=>({party:w(["combat"],{fields:[CUSTOM()?say("Style",RETAIL()?"No known frames show your group":T("%s frames").replace("%s","ElvUI"),{first:1,addon:!RETAIL()}):pickOf("Style",["Classic","Raid style"],"Classic","The game's own setting for how your party is drawn. Changing it asks first.",{first:1}),
      pickOf("Settings",["Shared","Separate"],"Shared","Shared: your party follows the raid's rows. Separate: your party has rows of its own.",{first:1,need:r=>styleIs(r,"Raid style")}),
@@ -332,6 +349,7 @@ for(const p of Object.values(PAGES))if(p.groups)Object.defineProperty(p,"rows",{
 
 let page="units",st,open="",deep="",more=false,moment="combat",hot="",pick="",evOn=false,view="",dots,phase=0,find=null,hovF="",binding="";
 function reset(){st={};view="";game=$("game").value;const how=$("who2").value;for(const p in PAGES){if(p==='hover')st.hover=undefined;const f=PAGES[p].fresh(),o=PAGES[p][how]?.()||{};for(const k in o)o[k].fields??=f[k]?.fields;if(p==='hover')Object.assign(f,o);st[p]=p==='hover'?f:{...f,...o};for(const r of Object.values(st[p]))if(r.mode==="brief")r.sw??=true}
+ st.resN=CLASSES[cls()]().at(cls()==="druid"?1:-1);if(cls()==="shaman"&&how!=="fresh"){st.units.player.mana=0;st.units.player.manaWas=50} // (today a shaman's mana isn't counted on either game)
  gopen="";unfold.clear();far=loose=false;st.grp={}; // (a group's switch, off: false)
  if(noPage(page))page="units";if(!PAGES[page].moments&&moment==="camera")moment="combat";dots={kind:"All kinds",add:"Ore",list:Object.entries(DOTS).flatMap(([kind,l])=>l.map(name=>({name,kind,from:"Built in",show:true,up:true}))).concat({name:"Giant Clam",kind:"Treasure",from:"Learned",show:true,up:true})};
  st.sw=Object.fromEntries(Object.values(PAGES).flatMap(p=>p.extra.map(x=>[x[0],x[3]])));st.sw.prdgame=st.sw.poi=true;for(const p of["plates","names"])for(const[k,,o]of PAGES[p].game())st.sw[k]=o?.items?o.items[0]:k!=="pOff"&&!(CUSTOM()&&k==="pFriendMin");
@@ -365,7 +383,7 @@ function up(k,facts,turn=0){if(HEAD.test(k))return as(k,k=>up(k,facts,turn));con
   if(page==="plates"){if(!st.sw.pAlways&&!facts.has("combat"))return false;const l=P().lock[k];if(l&&facts.has("instance")){const v=fieldOf(R(l),"Dungeons & raids").v;return v==="Shown"||v!=="Hidden"&&facts.has("friend")}
   }if((page==="plates"||st.power.plates!==false)&&reach(k)<YARDS[k])return false}if(follows(r))return up("raid",facts,turn);if(r.hov&&!r.sw)return false;if(evOn&&!turn&&R(open)?.of?.includes(k))return true;
  if(r.mode==="always")return true;if(r.mode==="never"||r.mode==="brief")return false;if(r.mode==="same")return turn<5&&up(r.of,facts,turn+1);
- return holds(r,facts)||facts.has("low")&&r.health>30}
+ return holds(r,facts)||limsOf(r).some(n=>limUp(r,n,facts))}
 const holds=(r,facts)=>r.mode==="rule"?!!isTrue(r.rule,facts):[...r.on].some(x=>facts.has(x));
 // (a targeted bandit is still a hostile NPC: his plate has their parts. Effects.lua's PlateKind)
 const PARTKIND={target:"hostile",mouse:"hostile",near:"hostile",group:"friends",allies:"friends",trp:"friends",gminions:"fminions",pet:"fminions",service:"npcs"};
@@ -387,7 +405,8 @@ function answerOf(k){const r=R(k);
  if(r.mode==="brief"){const c=f[0].t==="chips"&&f[0],n=c&&c.items.filter(x=>c.on.has(x)||c.own[x]?.mode).length;if(r.sw===false||c&&!n)return T("Off");
   return[c&&(n===c.items.length?T("All"):n+" / "+c.items.length),len&&len.v?unitText(len):c?"":T("On")].filter(Boolean).join("  ·  ")}
  const out=r.mode==="rule"?[r.rule]:ticks(r);
- if(r.health)out.push(T("Health")+" < "+r.health+"%");if(r.power)out.push(T(r.pname||"Rage")+" < "+r.power+"%");
+ const lit=limsOf(r).filter(n=>limOn(r,n)),mine=lit.filter(n=>n!=="health"),first=mine.includes(mainNow())?mainNow():mine[0]; // (several resources: the one in use, and how many more)
+ for(const n of lit)if(n==="health"||n===first)out.push(T(RES[n][0])+(over(n)?" > ":" < ")+r[n]+"%");if(mine.length>1)out.push("+"+(mine.length-1));
  for(const x of f)if(x.says)out.push(...only(x.on,T(x.says)));else if(x.sumall)out.push(...x.items.filter(i=>x.on.has(i)||x.own[i]?.mode).map(T));else if(x.sum&&x.v)out.push(x.sum===1?T(x.l)+" "+unitText(x):T(x.sum).replace("%s",unitText(x)));
  return out.join("  ·  ")||T("Never")}
 
@@ -397,11 +416,13 @@ const BIG={w:198,h:71,art:"artPlayer",face:[6.7,5,60],health:[70,29,124,20],powe
 const FOE={w:194,h:68,art:"artTarget",face:[129.2,3.3,57.5],strip:[-1,10,132,15],health:[2,25,126,20],power:[2,45,126,9],name:[5,11,117,13]};
 const SMALL={w:120,h:49,art:"artSmall",face:[5,5,37],health:[45,17.5,70,11],power:[45,29.5,70,7],name:[44,5,70,11]};
 const PARTYHAS=new Set(["Portrait","Name","Health bar","Power bar","Frame art"]);
+const HUE={mana:"#2f62d8",energy:"#e6c714",rage:"#c4281c",mael:"#1f7fe0",astral:"#4d7ae0"};
+const powerPic=(a,b,n)=>`<i style="${b(a)}background:#0a0a0ccc"></i><i style="${b(a)}background:linear-gradient(#fff5,#0000 45%,#0004),${HUE[n]};clip-path:inset(0 ${100-(nowAt(n,facts)??0)}% 0 0)"></i>`;
 function unit(k,x,y,z,r,face,name,hp,strip){const b=a=>at(...a.map(v=>v*z)),low=moment==="low"&&!evOn&&k==="player",p=n=>UP[k]?UP[k].includes(n)&&partUp(k,n):PARTYHAS.has(n),fight=facts.has("combat"),look=n=>open===k&&pick===n,dead=look("Dead text");hp=dead?0:low?.3:hp;
  const pic=(a,name,css="")=>`<i style="${b(a)}background:${u(name)} center/100% 100%;${css}"></i>`,text=(a,s,css="")=>`<i class="n" style="${b(a)}font-style:normal;${css}">${s}</i>`,foe=r===FOE,big=r!==SMALL,lv=foe?[165,45,24]:[1,45,24],c=[r.face[0]+r.face[2]/2,r.face[1]+r.face[2]/2];
  return thing(k,x,y,r.w*z,r.h*z,(p("Threat")&&(fight&&k==="target"||look("Threat"))?[[1,9,132,46,"4px"],[...r.face.slice(0,2),r.face[2],r.face[2],"50%"]].map(a=>`<i style="${b(a.slice(0,4))}border-radius:${a[4]};box-shadow:0 0 5px 2px #ff2a1a"></i>`).join(""):"")+(p("Portrait")?pic([r.face[0],r.face[1],r.face[2],r.face[2]],"face"+face,"border-radius:50%"):"")+(p("Frame art")?pic([0,0,r.w,r.h],r.art):"")+
  (strip&&p("Name background")?`<i style="${b(r.strip)}background:${strip};opacity:.8;-webkit-mask:${u("strip")} 0 0/100% 100%;mask:${u("strip")} 0 0/100% 100%"></i>`:"")+
- (p("Health bar")?pic(r.health,"health",`clip-path:inset(0 ${100-hp*100}% 0 0)${low?";filter:hue-rotate(-95deg)":""}`):"")+(p("Power bar")?pic(r.power,"mana","clip-path:inset(0 35% 0 0)"):"")+(p("Name")?text(r.name,name):"")+
+ (p("Health bar")?pic(r.health,"health",`clip-path:inset(0 ${100-hp*100}% 0 0)${low?";filter:hue-rotate(-95deg)":""}`):"")+(p("Power bar")?k==="player"?powerPic(r.power,b,mainNow())+(hasRes("mana")&&mainNow()!=="mana"?powerPic([r.power[0]+4,r.power[1]+11,r.power[2]-8,6],b,"mana"):""):pic(r.power,"mana","clip-path:inset(0 35% 0 0)"):"")+(p("Name")?text(r.name,name):"")+
  (p("Bar numbers")&&UP[k]&&!dead?text(r.health,big?Math.round(hp*3640)+" / 3640":"820","color:#fff;font-size:7px"):"")+(p("Dead text")&&dead?text(r.health,T("Dead"),"font-size:8px"):"")+
  (p("Level background")?pic([lv[0],lv[1],24,24],"circle"):"")+(p("Level")?text([lv[0],lv[1],24,24],foe&&k==="target"?"12":"60","font-size:7px"):"")+
  (p("PvP icon")&&(k!=="target"||look("PvP icon"))?pic(foe?[182,18,20,20]:[-6,16,20,20],"pvp"):"")+(p("Icons")?pic([c[0]-8,r.face[1]-9,16,16],foe?"marker":k==="petframe"?"leader":"leader",k==="petframe"?"display:none":""):"")+
@@ -422,11 +443,11 @@ const QUESTS=[["The Defias Brotherhood",["Defias Bandits: 7/10"]],["Red Linen Go
 const petCell=(k,i,x,y)=>`<i style="${at(x,y,52,23)}background:#3f9b46;box-shadow:inset 0 0 0 1px #000;font:normal 8px MarcellusHere;color:#fff;text-shadow:1px 1px 0 #000;padding:2px 4px">${partUp(k,"Pet names")?["Wolf","Cat","Imp","Boar"][i]:""}</i>`;
 const cell=(k,name,i,x,y)=>{const p=n=>partUp(k,n),role=["#4a90ff","#40c060","#d84a3a","#d84a3a"][i%4];return `<i style="${at(x,y,52,23)}background:linear-gradient(90deg,${CLASS[i*3%10]} ${100-i*7%45}%,#1a1a1c 0);box-shadow:inset 0 0 0 1px ${i===7&&p("Target highlight")?"#fff":i===2&&p("Threat highlight")?"#ff3020":"#000"};font:normal 8px MarcellusHere;color:#fff;text-shadow:1px 1px 0 #000;padding:2px 4px">${p("Player names")?name:""}${p("Role icons")?`<b style="position:absolute;right:3px;top:3px;width:5px;height:5px;border-radius:50%;background:${role};box-shadow:0 0 0 1px #000"></b>`:""}${p("Buffs")&&i%3===0?icon(i,8,"position:absolute;right:2px;bottom:2px;border:0"):""}${p("Debuffs")&&i%4===1?icon(5,8,"position:absolute;left:3px;bottom:2px;border:0;outline:1px solid #d02020"):""}${open===k&&pick==="Ready check"&&p("Ready check")?`<b style="position:absolute;inset:0;display:grid;place-items:center;font:bold 14px sans-serif;color:#40e050">✓</b>`:""}</i>`};
 const PIC={
- units:()=>ring("circle",323,48,42,12,"#ff4030")+ring("self",272,104,52,15,"#50e060")+unit("player",116,34,.72,BIG,"PLAYER","Thrall",.86)+unit("target",372,34,.72,FOE,"TARGET","Gnoll Brute",.62,"#d01810")
+ units:()=>ring("circle",323,48,42,12,"#ff4030")+ring("self",272,104,52,15,"#50e060")+unit("player",116,34,.72,BIG,"PLAYER","Thrall",nowAt("health",facts)/100)+unit("target",372,34,.72,FOE,"TARGET","Gnoll Brute",.62,"#d01810")
   +thing("totems",120,88,62,14,icons(4,4,14,4))+unit("petframe",192,92,.62,SMALL,"PET","Wolf",1)+unit("tot",446,97,.66,SMALL,"PLAYER","Thrall",.86)
   +unit("focus",8,10,.5,FOE,"FOCUS","Jaina",.95,"#2050c8")+unit("focustot",14,60,.5,SMALL,"PARTY","Varian",.7)
   +thing("castbar",236,128,140,9,`<i style="inset:0;background:${u("castBack")} 0 0/100% 100%"></i><i style="inset:0;clip-path:inset(0 36% 0 0);background:${u("fillcast")} 0 0/100% 100%"></i><i style="inset:-1px;background:${u("castFrame")} 0 0/100% 100%"></i>`),
- prd:()=>`<i style="${at(279,18,54,54)}border-radius:50%;background:${u("facePLAYER")} center/100%;box-shadow:0 0 0 2px #0009"></i>`+bar("prd",221,82,170,13,moment==="low"&&!evOn?.3:.86,moment==="low"&&!evOn?"#c22416":"#2fa836")+bar("prdpower",221,98,170,9,.35,"#c4281c")+(P().rows.prdmana?bar("prdmana",221,110,170,7,.7,"#2f62d8"):""),
+ prd:()=>`<i style="${at(279,18,54,54)}border-radius:50%;background:${u("facePLAYER")} center/100%;box-shadow:0 0 0 2px #0009"></i>`+bar("prd",221,82,170,13,nowAt("health",facts)/100,moment==="low"&&!evOn?"#c22416":"#2fa836")+bar("prdpower",221,98,170,9,(nowAt(mainNow(),facts)??0)/100,HUE[mainNow()])+(P().rows.prdmana?bar("prdmana",221,110,170,7,nowAt("mana",facts)/100,"#2f62d8"):""),
  bars:()=>thing("art",176,110,262,24,`<i style="inset:0;border:1.5px solid #8b7a4a;border-radius:5px;background:#17140dcc"></i>`)+abar("bar1",182,113,12,0,18.9,12)+abar("bar2",182,90,12,3,18.9,12)+abar("bar3",182,67,12,6,18.9,12)
   +abar("bar4",588,6,12,2,9.4,1)+abar("bar5",574,6,12,5,9.4,1)+abar("pet",182,50,10,7,13,10)+abar("stance",350,50,4,3,13,4)+abar("bar6",16,60,12,1,16,6)+abar("bar7",16,98,12,4,16,6)+abar("bar8",448,114,6,8,16,6)+abar("totembar",448,92,4,4,18,4)+(RETAIL()?abar("zone",448,56,1,8,26,1):""),
  party:()=>(styleIs(R("party"),"Raid style")?thing("party",14,16,52,123,["Thrall","Varian","Jaina","Rexxar","Anduin"].map((n,i)=>cell("party",n,i,0,i*25)).join(""))+(P().rows.partypets?thing("partypets",70,16,52,23,petCell("partypets",0,0,0)):""):[0,1,2].map(i=>unit("party",14,8+i*42,.78,SMALL,["PARTY","FOCUS","PET"][i],partUp("party","Names")?["Varian","Jaina","Rexxar"][i]:"",[.7,.95,.5][i])).join(""))
@@ -502,14 +523,17 @@ PIC.tips=()=>{const r=R("tparts"),edit=open==="tparts"&&r.sw,has=(i,n)=>i===""||
   const html=thing("tip",X,8,w,h,`<i class="tt ${has(0)?"b":""}">${lines.map(l=>l[0]===1?`<span class="hp ${has(1)?"":"no"}" data-tp="1"></span>`:`<span class="${has(l[0])?"":"no"}" data-tp="${l[0]}" style="color:${l[2]}">${esc(l[1])}</span>`).join("")}</i>`,edit?"opacity:1;outline:0":"")+(mouse?`<img alt="" src="${IMG.cursors.Point}" style="left:${X+w-12}px;top:${h+4}px;width:20px;height:20px">`:"");facts=own;return html}).join("")};
 PIC.cursor=()=>{const r=R("swap"),art=r.sw?r.fields[0].v:"Point";return thing("hide",290,62,32,32,`<img alt="" src="${IMG.cursors[art]}" style="inset:0;width:32px;height:32px;border:0;${up("hide",facts)?"opacity:.12":""}">`,"opacity:1")};
 function drawStage(){const s=$("stage"),m=MOMENTS[evOn?"world":moment];facts=new Set(m[1]);if(!facts.has("combat"))facts.add("nocombat");s.style.backgroundImage=u("at"+m[2]);s.className=moment==="low"&&!evOn?"low":page==="hover"?"all":"";
- const list=[...FIRST.filter(k=>k!=="low"||P().low),...(P().group?["group"]:[]),...(P().moments||[])];if(!list.includes(moment))list.push(moment);
+ const list=[...FIRST.filter(k=>k!=="low"||P().low),...(page==="units"||page==="prd"?["res"]:[]),...(P().group?["group"]:[]),...(P().moments||[])];if(!list.includes(moment))list.push(moment);
  if(open==="tparts"&&R(open).sw){s.innerHTML=PIC[page]()+`<div id="moments">${seg(String(phase),[["0","On first hover"],["1",T("After %d sec").replace("%d",R(open).fields[1].v)]],"ph")}</div>`;return}
- s.innerHTML=PIC[page]()+`<div id="moments"><div class="seg" role="group" aria-label="Moment">${list.map(k=>`<button data-m="${k}" class="${k===moment&&!evOn?"on":""}" aria-pressed="${k===moment&&!evOn}">${esc(T(MOMENTS[k][0]))}</button>`).join("")}${R(open)?.mode==="brief"&&!R(open).quiet?`<button data-ev="1" class="${evOn?"on":""}" aria-pressed="${evOn}">${esc(T(nameOf(open)))}</button>`:""}</div></div>`;if(page==="hover")paintHover()}
+ s.innerHTML=PIC[page]()+`<div id="moments"><div class="seg" role="group" aria-label="Moment">${list.map(k=>`<button data-m="${k}" class="${k===moment&&!evOn?"on":""}" aria-pressed="${k===moment&&!evOn}">${esc(k==="res"?T(over(st.resN)?"Some %s":"Low %s").replace("%s",T(RES[st.resN][0])):T(MOMENTS[k][0]))}</button>`).join("")}${R(open)?.mode==="brief"&&!R(open).quiet?`<button data-ev="1" class="${evOn?"on":""}" aria-pressed="${evOn}">${esc(T(nameOf(open)))}</button>`:""}</div></div>`;if(page==="hover")paintHover()}
 
 // ---- the list
 const seg=(now,list,what="mode")=>`<div class="seg">${list.map(([v,t])=>`<button data-${what}="${v}" class="${v===now?"on":""}" aria-pressed="${v===now}">${esc(T(t))}</button>`).join("")}</div>`;
 const chips=(list,on)=>`<div class="chips">${list.map(([v,t])=>`<button data-w="${esc(v)}" class="${on.has(v)?"on":""}" aria-pressed="${on.has(v)}">${esc(T(t))}</button>`).join("")}</div>`;
 const line=(label,inner)=>`<div class="sr"><span class="k">${esc(T(label))}</span>${inner}</div>`;
+// (a limit's slider: gold is where the frame shows, the mark is where you are now)
+const limText=(n,v,key)=>over(n)?v>=100?T("Off"):v+"%":pct(v,key==="Fight"||key==="After");
+const limit=(n,key,label,v,max,step,live)=>{const now=live?nowAt(n,facts):null;return `<span class="lim ${RES[n][1]}" style="--v:${v}" ${now===null?"":`data-tip="${esc(T("Now: %d%%").replace("%d%%",now+"%"))}"`}><input type="range" min="0" max="100" step="${step}" value="${v}" data-top="${max}" data-n="${key}" aria-label="${esc(label)}">${now===null?"":`<i style="--n:${now};--c:${RES[n][2]}"></i>`}</span>`};
 const pct=(v,top)=>!v?T("Off"):v>=100&&top?T("Always"):`${v}%`;
 const quill=`<button class="quill" data-edit="1" aria-label="Edit as a rule" data-tip="Edit as a rule"><img alt="" src="${IMG.quill}"></button>`;
 const ruleLine=(r,label="Rule")=>line(label,`<button class="rule" data-edit="1">${paint(r.rule)}</button><button class="tiny" data-norule="1" style="margin:0" aria-label="Remove rule" data-tip="Back to the choices, as they were.">x</button>`);
@@ -566,10 +590,10 @@ function sub(k){if(HEAD.test(k))return as(k,sub);const r=R(k);let h="";if(r.hov)
  else{h=lead+line(["all","guild","marker"].includes(k)?"Show":page==="names"?"Name":page==="plates"?"Nameplate":"Show",seg(r.mode,[["always","Always"],["when","When..."],...only(!P().over&&Object.keys({...P().rows,...P().more}).length>1,["same","Same as..."]),["never","Never"]])
   +(r.mode==="same"?`<select class="q" data-of="1" aria-label="Same as">${[...(R(r.of)?[]:[[r.of,r.of]]),...Object.entries({...P().rows,...P().more}).filter(([o])=>o!==k&&R(o).mode!=="same")].map(([o,n])=>`<option value="${o}" ${r.of===o?"selected":""}>${esc(T(n))}</option>`).join("")}</select>`:"")+(r.mode==="when"?quill:""));
   if(r.mode==="when")h+=tickLines(r)}
- if(r.mode==="when"||r.mode==="rule")for(const [n,label] of [["health","Health under"],["power",(r.pname||"Rage")+" under"]])if(r[n]!==undefined){
-   h+=line(label,(r[n]?`<input type="range" min="0" max="100" step="5" value="${r[n]}" data-n="${n}" aria-label="${label}"><span class="val">${pct(r[n])}</span><button class="tiny" data-deep="${n}" aria-expanded="${deep===n}" aria-label="${label}: more">${deep===n?"v":"&gt;"}</button>`:"")+flick(`data-non="${n}"`,r[n],label));
-   if(deep===n&&r[n]){const s=(key,l,v,max,step,top)=>line(l,`<input type="range" min="0" max="${max}" step="${step}" value="${v}" data-n="${n+key}" aria-label="${l}"><span class="val">${pct(v,top)}</span>`);
-    h+=`<div class="inr">${r.on.has("combat")?"":s("Fight","In combat",r[n+"Fight"]??0,100,5,1)}${s("After","After a fight",r[n+"After"]??99,100,1)}${n==="health"?s("Full","Fully shown at",r.healthFull??0,95,5):""}</div>`}}
+ if(r.mode==="when"||r.mode==="rule")for(const n of limsOf(r)){const o=over(n),label=T(o?"%s over":"%s under").replace("%s",T(RES[n][0])),on=limOn(r,n),fight=facts.has("combat"),
+   s=(key,l,v,max,step,live)=>line(l,limit(n,n+key,l,v,max,step,live&&!r.petty)+`<span class="val">${limText(n,v,key)}</span>`),row=s("",label,r[n],o?95:95,5,!fight);
+   h+=on?row.replace(/<\/div>$/,`<button class="tiny" data-deep="${n}" aria-expanded="${deep===n}" aria-label="${label}: more">${deep===n?"v":"&gt;"}</button>${flick(`data-non="${n}"`,true,label)}</div>`):line(label,flick(`data-non="${n}"`,false,label));
+   if(deep===n&&on)h+=`<div class="inr">${r.on.has("combat")?"":s("Fight","In combat",r[n+"Fight"]??(o?100:0),100,5,fight)}${s("After","After a fight",r[n+"After"]??(o?0:99),100,1)}${n==="health"&&!r.petty?s("Full","Fully shown at",r.healthFull??0,95,5):""}</div>`}
  h+=(r.fields||[]).map((f,i)=>f.first||r.mode==="never"&&page!=="plates"&&(f.l==="Parts"||f.part)?"":field(r,f,i)).join("")+(P().over?gameLines(k):"");
  return `<div class="sub">${h}</div>`}
 // (the game's own option for this kind, where it's set: it can hold the line off)
@@ -636,7 +660,7 @@ function reveal(k){const el=$("under"),b=el.querySelector(`[data-k="${k}"],[data
  const z=$("win").getBoundingClientRect().width/913,e=el.getBoundingClientRect(),y=r.getBoundingClientRect().top,over=(s.getBoundingClientRect().bottom-e.bottom)/z+6;
  if(over>0)el.scrollTop+=Math.min(over,(y-e.top)/z-2);else if(y<e.top)el.scrollTop-=(e.top-y)/z+2}
 function openRow(k){view="";if(P().people&&HEAD.test(k)){const g=P().people.find(x=>x[1].some(y=>y[0]===k.split(":")[1]))?.[0];if(g)unfold.add(g)}gopen="";find=null;binding="";open=open===k?"":k;deep=pick="";evOn=R(open)?.mode==="brief"&&!R(open).quiet;if(open&&st.grp[page+groupOf(open)]===false)delete st.grp[page+groupOf(open)];if(open&&P().more[open])more=true;draw();if(open)reveal(open)}
-function goPage(p){gopen="";if(p==="plates"||p==="names")p="heads";const was=!!P().nav;page=p;view="";find=null;hot=hovF=binding="";if(P().nav||was)moment=startAt(p);open=P().open||"";deep=pick="";more=evOn=false;if(!P().low&&moment==="low"||!P().group&&moment==="group")moment="combat";$("under").scrollTop=0;draw()}
+function goPage(p){gopen="";if(p==="plates"||p==="names")p="heads";const was=!!P().nav;page=p;view="";find=null;hot=hovF=binding="";if(P().nav||was)moment=startAt(p);open=P().open||"";deep=pick="";more=evOn=false;if(!P().low&&(moment==="low"||moment==="res")||!P().group&&moment==="group")moment="combat";$("under").scrollTop=0;draw()}
 
 // ---- the rule editor: today's window, only shorter here (UI/RuleEditor.lua)
 let ed=null;function closeEd(){ed=null;$("ed")?.remove()}
@@ -682,7 +706,7 @@ $("win").addEventListener("click",e=>{
  if(d.grp){st.grp[d.grp]=st.grp[d.grp]===false;if(st.grp[d.grp]===false&&page+groupOf(open)===d.grp)open="";return draw()}
  if(d.xc){const x=st.sw[d.xc];x.has(d.v)?x.delete(d.v):x.add(d.v);return draw()}if(d.held){st.held=false;return draw()}
  if(d.fon){const f=r.fields[d.fon];if(f.v){f.was=f.v;f.v=0}else f.v=f.was||(f.max>25?30:5);if(f.l==="Fade out after"&&f.v===30)f.v=5;draw();return reveal(open)}
- if(d.non){if(r[d.non]){r[d.non+"Was"]=r[d.non];r[d.non]=0}else r[d.non]=r[d.non+"Was"]||(d.non==="health"?95:50);if(d.non==="health"&&r.health)moment="low";deep="";draw();return reveal(open)}
+ if(d.non){const n=d.non,o=over(n);if(limOn(r,n)){r[n+"Was"]=r[n];r[n]=o?false:0}else r[n]=r[n+"Was"]||(o?0:n==="health"?95:50);if(limOn(r,n))goRes(n);deep="";draw();return reveal(open)}
  if(d.edit){const[t,name]=target(b);return openEd(t,name)}
  if(d.norule){const[t]=target(b);t.mode="when";delete t.rule;return draw()}
  if(d.mode){const[t,,f]=target(b);if(f){t.mode=d.mode==="when"?t.rule?"rule":"when":"";d.mode==="never"?f.on.delete(pick):f.on.add(pick);if(!t.mode&&!t.on.size&&!t.rule)delete f.own[pick]}
@@ -693,7 +717,9 @@ $("win").addEventListener("click",e=>{
  if(d.fx){r.fields[d.fx].items.splice(d.n,1);return draw()}
  if(d.fadd){const f=r.fields[d.fadd];if(f.l==="In these zones"&&!f.items.length)f.items.push("Elwynn Forest");return draw()}
  if(d.deep){deep=deep===d.deep?"":d.deep;draw();return reveal(open)}});
-$("win").addEventListener("input",e=>{const d=e.target.dataset,r=open&&R(open),v=+e.target.value;if(d.xr){st.sw[d.xr]=v;e.target.nextElementSibling.textContent=T(P().nav?"%d sec":"%d yd").replace("%d",v);return}if(d.hs){r[d.hs]=v;e.target.nextElementSibling.textContent=d.hs==="stay"?stayText(r):T("%d px").replace("%d",v);return}if(e.target.id==="hfind"){find=e.target.value;$("hfound").innerHTML=found(hframes().filter(f=>!r.frames.includes(f)&&T(HF[f]).toLowerCase().includes(find.toLowerCase())));return}if(e.target.id==="hname"){r.name=e.target.value;$("under").querySelector(".ln.open .nm").textContent=r.name;return}if(d.fs){const f=r.fields[d.fs];f.v=v;e.target.nextElementSibling.textContent=unitText(f)}else if(d.n){r[d.n]=v;e.target.nextElementSibling.textContent=pct(v,d.n.endsWith("Fight"));if(d.n==="health")moment="low"}else return;
+// (the picture goes to the resource you're setting)
+function goRes(n){evOn=false;if(n==="health"){moment="low";return}st.resN=n;moment="res"}
+$("win").addEventListener("input",e=>{const d=e.target.dataset,r=open&&R(open);let v=+e.target.value;if(d.xr){st.sw[d.xr]=v;e.target.nextElementSibling.textContent=T(P().nav?"%d sec":"%d yd").replace("%d",v);return}if(d.hs){r[d.hs]=v;e.target.nextElementSibling.textContent=d.hs==="stay"?stayText(r):T("%d px").replace("%d",v);return}if(e.target.id==="hfind"){find=e.target.value;$("hfound").innerHTML=found(hframes().filter(f=>!r.frames.includes(f)&&T(HF[f]).toLowerCase().includes(find.toLowerCase())));return}if(e.target.id==="hname"){r.name=e.target.value;$("under").querySelector(".ln.open .nm").textContent=r.name;return}if(d.fs){const f=r.fields[d.fs];f.v=v;e.target.nextElementSibling.textContent=unitText(f)}else if(d.n){const[,n,key]=d.n.match(/^(.+?)(Fight|After|Full|)$/);if(v>+d.top)v=e.target.value=+d.top;if(!key&&!over(n)&&!v)v=e.target.value=5;r[d.n]=v;const l=e.target.parentElement;l.style.setProperty("--v",v);l.nextElementSibling.textContent=limText(n,v,key);if(key==="Fight")moment="combat";else if(key!=="After")goRes(n)}else return;
  $("under").querySelector(".ln.open .sum,.cl.on .sum").textContent=says(open);drawStage()});
 $("win").addEventListener("change",e=>{if(e.target.dataset.of){R(open).of=e.target.value;draw()}else if(e.target.dataset.fm){const f=R(open).fields[e.target.dataset.fm];f.v=e.target.value;if(f.inside)moment=f.v==="With a friendly target"?"infriend":"instance";draw()}else if(e.target.dataset.kadd){const k="plates:"+e.target.value;if(R(k)){makeOwn(R(k));openRow(k)}}else if(e.target.dataset.rm){st.plates[e.target.dataset.rm].fields.find(f=>f.row).v=e.target.value;draw()}else if(e.target.dataset.xm){st.sw[e.target.dataset.xm]=e.target.value;draw()}else if(e.target.dataset.n||e.target.dataset.fs)draw()});
 addEventListener("keydown",e=>{if(binding){e.preventDefault();if(["Control","Shift","Alt"].includes(e.key))return;const k=e.key==="Escape"?"":(e.ctrlKey?"CTRL-":"")+(e.shiftKey?"SHIFT-":"")+(e.altKey?"ALT-":"")+e.key.toUpperCase();st.keys[binding]=k;if(binding.startsWith("g:")&&st.hover[binding.slice(2)])st.hover[binding.slice(2)].key=k;binding="";return draw()}if(e.key==="Enter"&&e.target.id==="lname"){$("under").querySelector("[data-ladd]").click();return}if(e.key==="Enter"&&e.target.id==="dname")addDot();else if(ed&&e.key==="Escape"){closeEd()}else if(ed&&e.key==="Enter"&&!$("eddone").disabled)edDone(words(ed.text).length?ed.text.trim():"")});
@@ -705,11 +731,11 @@ $("win").addEventListener("mouseover",e=>{const l=e.target.closest(".ln[data-k],
  hideTip();const t=e.target.closest("[data-tip]");if(t&&t.dataset.tip){tip=document.createElement("div");tip.className="tipbox";tip.textContent=T(t.dataset.tip);document.body.append(tip);const b=t.getBoundingClientRect();tip.style.left=Math.max(4,Math.min(innerWidth-260,b.left))+"px";tip.style.top=b.bottom+5+"px"}});
 $("lang").innerHTML=`<option value="">English</option>`+[["deDE","Deutsch"],["frFR","Français"],["esES","Español"],["itIT","Italiano"],["ptBR","Português"],["ruRU","Русский"],["koKR","한국어"],["zhCN","简体中文"],["zhTW","繁體中文"]].map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
 $("lang").onchange=e=>{lang=e.target.value;closeEd();draw()};
-$("who2").onchange=$("game").onchange=()=>{reset();draw()};$("again").onclick=()=>{page="units";reset();draw()};
+$("who2").onchange=$("cls").onchange=$("game").onchange=()=>{reset();draw()};$("again").onclick=()=>{page="units";reset();draw()};
 const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};addEventListener("resize",fit);
 reset();fit();draw();
 // (a view by the address: page, line or "more", language, player, the picked chip or "edit")
-{const [p,k,l,who,c,g]=location.hash.slice(1).split(",").map(decodeURIComponent);if(PAGES[p]&&p!=="plates"&&p!=="names"){page=p;lang=l||"";$("lang").value=lang;if(who)$("who2").value=who;if(g)$("game").value=g;reset();draw();if(k?.includes("|")){gopen=k;draw();reveal(k)}else if(k==="more"){more=true;draw();$("under").scrollTop=999}else if(k&&open!==k)openRow(k);if(c==="edit")$("under").querySelector("[data-edit]").click();else if(c==="names"){view="dots";draw();$("under").scrollTop=0}else if(c){pick=c;draw();reveal(k)}}}
+{const [p,k,l,who,c,g,cl]=location.hash.slice(1).split(",").map(decodeURIComponent);if(PAGES[p]&&p!=="plates"&&p!=="names"){page=p;lang=l||"";$("lang").value=lang;if(who)$("who2").value=who;if(g)$("game").value=g;if(cl)$("cls").value=cl;reset();draw();if(k?.includes("|")){gopen=k;draw();reveal(k)}else if(k==="more"){more=true;draw();$("under").scrollTop=999}else if(k&&open!==k)openRow(k);if(c==="edit")$("under").querySelector("[data-edit]").click();else if(c==="names"){view="dots";draw();$("under").scrollTop=0}else if(c){pick=c;draw();reveal(k)}}}
 </script>
 </body>
 </html>

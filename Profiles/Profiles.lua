@@ -59,6 +59,7 @@ local PROFILE_TABLES = {
 	"frameRules", -- (none in any built-in profile: each starts with no Custom Visibility Rules)
 	"rowFollow", -- (the grids' Follow: which row each follows; Cinema's mana bar its resource bar)
 	"rowHiddenAlpha", -- (a row's own Opacity while hidden, its Rule editor: Frames.lua ns.RowHiddenAlpha)
+	"prOwn", -- (each resource's own numbers, Mana, Rage...: UI/PersonalResources.lua. Not in db until one's changed)
 	"rowWas", -- (what a line was before Never or its switch: UI/ShowRow.lua. Not in db until a click needs it)
 	"tankHide", "healerHide", "damageHide", -- (the old Roles column's: loaded to become rules, ns.MigrateRoleHides)
 	"markNames", -- (the Nameplates page's rows' own names)
@@ -1015,6 +1016,11 @@ do
 			PAD_KEYS[#PAD_KEYS + 1] = row .. part
 		end
 	end
+	-- (Each resource's own numbers go with their rows: UI/PersonalResources.lua.)
+	PAD_ROWS.prOwn = {}
+	for _, row in ipairs({ "prPowerPlayer", "prPowerPrd" }) do
+		for _, kind in ipairs(ns.POWER_KINDS) do PAD_ROWS.prOwn[#PAD_ROWS.prOwn + 1] = ns.OwnPowerId(row, kind[1]) end
+	end
 	ns.PAD_VALUE_ROWS, ns.PAD_VALUE_KEYS = PAD_ROWS, PAD_KEYS -- (offline checks)
 
 	-- The live values of the settings that differ by input.
@@ -1618,6 +1624,10 @@ function ns.ProfileTableShaped(key, value)
 		-- at every fade of that row. 2026-12-10.)
 		for _, alpha in pairs(value) do
 			if type(alpha) ~= "number" then return false end
+		end
+	elseif key == "prOwn" then
+		for _, text in pairs(value) do
+			if type(text) ~= "string" then return false end
 		end
 	elseif key == "rowWas" then
 		for _, was in pairs(value) do

@@ -401,3 +401,30 @@ Forever moving over lines and chips.
 1. Done: the user OK'd every page, 2026-12-26.
 2. Settled: "Raid frames", as in the mock the user OK'd (today's row says "Players"); the build uses it everywhere.
 3. New words (Objective tracker, Hide outside CineMode, Nameplates & Names, Not respected, Off in game, Show within, When..., Same as..., Also, Also for, With it, Party pets, In no group, No wait for quest objective mobs) are English only till the release: their translated widths aren't checked.
+
+## Mana and Power lines (mocked and OK'd 2026-12-26; built and tested in game the same day, run q4420)
+
+The user, on a shaman: "its just so confusing when it says show maelstrom under 50% and its not showing", then "maybe a section
+for mana and another for power".
+
+**Today:** one share (`prPowerPlayer`) for every resource. For the ones that rest at 0 (`EMPTY_AT_REST`, `Frames.lua`) the number is
+ignored: `RowRules` (`UI/PersonalResources.lua`) turns "below" into "not drained yet", and only with `drainWhenNotEmpty`. The page still
+says "Maelstrom under 50%". (Wrong before: a shaman's mana isn't counted on
+either game. Mana beside another resource counts only with the Cine Mana Bar up and a resource that rests full, a druid's energy.)
+
+**Drawn** (the mock's Class pick: shaman, warrior, rogue, druid):
+- A line per resource your class has: Mana, Energy, Focus "under"; Rage, Maelstrom, Runic Power, Insanity, Astral Power, Fury "over".
+  Each has its own number. A druid has all of theirs, whatever the form; another form's has no mark.
+- Over 0% = while you have any. In its `>`, 100% is Off.
+- Gold on the slider = where the frame shows; the mark = where you are now, on the slider that decides now (in a fight, In combat's).
+- "Rage counts until 0" goes; the line's switch does it.
+- The closed line says the resource in use, then "+1" for the others. The picture gets a moment for it ("Some Maelstrom", "Low Mana").
+- The same lines on the personal resource bar; other addons' power bars too (not drawn).
+
+**Built** (`UI/PersonalResources.lua`, `ShowRow`, `ShowKit`, `ShowPages`, `ShowPicture`, `ShowScenes`):
+- `db.prOwn["prPowerPlayer:RAGE"]` = a resource's own three numbers, written only when its line is touched, stamped with the row's three:
+  the row changed since (a profile, a welcome choice), it counts again. Nothing is migrated.
+- `prPowerLines`: an untouched line counts as it says (mana beside another resource; "over" by the game's hidden number). On for new
+  installs and a Reset, off for players from before: there mana beside starts Off, and on Forever an untouched "over 0%" still goes by the old
+  "it changed in the last 3 seconds" until the line is touched.
+- Proof: `Tools/offline/powerlinesmatrix.lua` with `Tools/audit.py diff --base bda94b27`: 11,520 cells, 0 changed.

@@ -65,6 +65,10 @@ DEFAULTS.prHealthPrdFade = 0
 for _, bar in ipairs(ns.ADDON_POWER_ROWS or {}) do
 	ns.KeepUpDefaults("prPower" .. bar.addon, unpack(ns.KEEP_UP_POWER))
 end
+-- A resource with no number of its own yet counts as its line says: your mana beside another resource (an Elemental
+-- shaman's, a druid's in forms), and one that rests empty by what's left of it even when the game hides it. Off for
+-- players from before it (Migrations.lua): theirs as it was till they change the line.
+DEFAULTS.prPowerLines = true
 DEFAULTS.prdMana = true             -- a mana bar of ours under them, when mana isn't your power (PersonalMana.lua)
 DEFAULTS.prdManaRecent = 3          -- ...only for this many seconds after you use mana (0: always)
 
@@ -225,6 +229,147 @@ local function ColumnShare(db, key, col)
 end
 ns.PrColumnKey, ns.PrColumnShare = ColumnKey, ColumnShare
 ns.PR_COLUMN_SUFFIX, ns.PR_LINK_SUFFIX = COLUMN_SUFFIX, LINK_SUFFIX
+-- Each resource's own numbers (Mana, Energy, Rage... since 2026-12-26, the user: "its just so confusing when it says show
+-- maelstrom under 50% and its not showing"). One not touched yet goes by its row's columns above, as ever: nothing is
+-- migrated. db.prOwn["prPowerPlayer:RAGE"] = "in combat/after/out@the row's three as they were": its row's columns
+-- changed since (a profile, a welcome window choice, the gamepad UI's own) and the row's count again.
+-- A share is the part it's kept up by: for one that rests full, under it; for one that rests empty (Rage, Maelstrom),
+-- over what's left of it: 0.4 is over 60%, 0.99 and up over 0%, while you have any. 0: never; 1: always, for both.
+-- Cost: with none of its own, one table read a pass; each saved text is taken apart once.
+ns.POWER_KINDS = { { "MANA", 0 }, { "ENERGY", 3 }, { "FOCUS", 2 }, { "RAGE", 1 }, { "MAELSTROM", 11 }, { "RUNIC_POWER", 6 },
+	{ "INSANITY", 13 }, { "LUNAR_POWER", 8 }, { "FURY", 17 }, { "PAIN", 18 } }
+local ownIds, ownTexts = {}, {}
+local function OwnId(key, token)
+	local ids = ownIds[key]
+	if not ids then
+		ids = {}
+		ownIds[key] = ids
+	end
+	local id = ids[token]
+	if not id then
+		id = key .. ":" .. token
+		ids[token] = id
+	end
+	return id
+end
+ns.OwnPowerId = OwnId
+local function Taken(text)
+	local own = ownTexts[text]
+	if own == nil then
+		own = false
+		local parts = { text:match("^([%d.]+)/([%d.]+)/([%d.]+)@([%d.]+)/([%d.]+)/([%d.]+)$") }
+		if #parts == 6 then
+			own = {}
+			for i = 1, 6 do own[i] = tonumber(parts[i]) or 0 end
+		end
+		ownTexts[text] = own
+	end
+	return own
+end
+local function OwnShares(db, key, token)
+	local all = db.prOwn
+	local text = type(all) == "table" and token and all[OwnId(key, token)]
+	local own = type(text) == "string" and Taken(text)
+	if not own then return nil end
+	for col = 1, 3 do
+		if math.abs(own[col + 3] - ColumnShare(db, key, col)) > 0.0001 then return nil end
+	end
+	return own
+end
+-- A resource's share in a column. (Its row's, for one resting at 0: any share is "while you have any".)
+local function PowerShare(db, key, token, col)
+	local own = OwnShares(db, key, token)
+	if own then return own[col], true end
+	local share = ColumnShare(db, key, col)
+	if token and ns.EMPTY_AT_REST[token] and share > 0 and share < 1 then
+		share = db.drainWhenNotEmpty and NOT_FULL or 0
+	end
+	return share, false
+end
+-- Your mana while something else is your power: as its own line says, or as its row's does (prPowerLines); a player
+-- from before: only where it counted, beside the Cine Mana Bar and a resource that rests full.
+local function BesideShare(db, key, col, token, manaBar)
+	local share, own = PowerShare(db, key, "MANA", col)
+	if own then return share, true end
+	if share >= 1 then return 0, false end -- (the row's Always: the other one's already)
+	if db.prPowerLines then return share, false end
+	if manaBar and Rule(share) == "below" and not (token and ns.EMPTY_AT_REST[token]) then return share, false end
+	return 0, false
+end
+
+-- For the pages (UI/ShowRow.lua). bar: a power bar's row, not the player frame's.
+local function MainPower()
+	local powerType, token = UnitPowerType("player")
+	if issecretvalue and (issecretvalue(powerType) or issecretvalue(token)) then return nil end
+	return token, powerType
+end
+ns.MainPower = MainPower
+local CLASS_POWERS = { WARRIOR = { "RAGE" }, ROGUE = { "ENERGY" }, HUNTER = { "FOCUS", "MANA" }, DRUID = { "MANA", "ENERGY", "RAGE", "LUNAR_POWER" },
+	SHAMAN = { "MANA", "MAELSTROM" }, PRIEST = { "MANA", "INSANITY" }, MONK = { "MANA", "ENERGY" }, DEATHKNIGHT = { "RUNIC_POWER" },
+	DEMONHUNTER = { "FURY", "PAIN" } }
+local FORMS = { MANA = true, ENERGY = true, RAGE = true } -- (a druid's, whatever the form)
+-- Whether you have this resource now: your power, one your class or spec has, a druid's in another form.
+function ns.HasPower(token, bar)
+	local main = MainPower()
+	if token == main then return true end
+	local _, class = UnitClass("player")
+	local mine = false
+	for _, each in ipairs(CLASS_POWERS[class] or { "MANA" }) do mine = mine or each == token end
+	if not mine then return false end
+	if class == "DRUID" and FORMS[token] then return true end
+	if bar and token == "MANA" then return false end -- (a bar shows your power: mana only as that)
+	for _, kind in ipairs(ns.POWER_KINDS) do
+		if kind[1] == token then
+			local most = UnitPowerMax("player", kind[2])
+			return not (type(most) == "number" and not (issecretvalue and issecretvalue(most)) and most <= 0)
+		end
+	end
+	return false
+end
+-- What its line says: its share in a column. (A druid's mana: as in caster form.)
+function ns.PowerLineShare(db, key, token, col)
+	local main = MainPower()
+	if token == "MANA" and main and main ~= "MANA" and key == "prPowerPlayer" and select(2, UnitClass("player")) ~= "DRUID" then
+		return (BesideShare(db, key, col, main, ns.PersonalManaShown and ns.PersonalManaShown()))
+	end
+	return (PowerShare(db, key, token, col))
+end
+-- Whether it counts at this moment: not a druid's in another form, nor mana that isn't counted beside it.
+function ns.PowerCountsNow(db, key, token)
+	local main = MainPower()
+	if main == nil or token == main then return true end
+	if token ~= "MANA" or key ~= "prPowerPlayer" then return false end
+	return (OwnShares(db, key, token) or db.prPowerLines) and true or false
+end
+local OWN_TEXT = "%.4f/%.4f/%.4f@%.4f/%.4f/%.4f"
+local function WriteOwn(db, key, token, fight, after, out)
+	if type(db.prOwn) ~= "table" then db.prOwn = {} end
+	db.prOwn[OwnId(key, token)] = OWN_TEXT:format(fight, after, out, ColumnShare(db, key, 1), ColumnShare(db, key, 2), ColumnShare(db, key, 3))
+end
+-- One column of one resource, the player's: all three its own from then on, the others as they were.
+function ns.SetPowerLine(db, key, token, col, share)
+	local shares = { ns.PowerLineShare(db, key, token, 1), ns.PowerLineShare(db, key, token, 2), ns.PowerLineShare(db, key, token, 3) }
+	shares[col] = share
+	WriteOwn(db, key, token, shares[1], shares[2], shares[3])
+end
+-- The row's three columns written, each its own; the resources' own numbers kept, their In combat off if fightOff.
+local function WriteRow(db, key, fight, after, out)
+	db[key], db[key .. "Calm"], db[key .. "Always"] = fight, after, out
+	db[key .. "LinkCalm"], db[key .. "LinkAlways"] = false, false
+end
+function ns.PowerRowFightOff(db, key)
+	local kept = {}
+	for _, kind in ipairs(ns.POWER_KINDS) do kept[kind[1]] = OwnShares(db, key, kind[1]) end
+	WriteRow(db, key, 0, ColumnShare(db, key, 2), ColumnShare(db, key, 3))
+	for token, own in pairs(kept) do WriteOwn(db, key, token, 0, own[2], own[3]) end
+end
+function ns.PowerRowOff(db, key)
+	WriteRow(db, key, 0, 0, 0)
+	for _, kind in ipairs(ns.POWER_KINDS) do
+		if type(db.prOwn) == "table" then db.prOwn[OwnId(key, kind[1])] = nil end
+	end
+end
+
 -- In a fight now, and in the after-combat window (Frames.lua's
 -- ns.AfterFightCause), for the passes that aren't told.
 local function PhaseNow()
@@ -234,6 +379,7 @@ end
 -- A row's share now (nil: no such key): its column for now's, In combat
 -- in a fight, After combat after one, else Out of combat. Also which
 -- column.
+ns.KeepUpPhase = PhaseNow
 local function ShareNow(db, key, fighting, afterFight)
 	if not key then return nil end
 	local col = fighting and 1 or afterFight and 2 or 3
@@ -247,20 +393,6 @@ end
 
 local function RestsAtZero(token)
 	return type(token) == "string" and not (issecretvalue and issecretvalue(token)) and ns.EMPTY_AT_REST[token] or false
-end
-
--- Rage, runic power and the others that rest at 0 (Frames.lua's
--- EMPTY_AT_REST) not drained yet. Secret: still changing.
-local function PowerDraining()
-	local _, token = UnitPowerType("player")
-	if not RestsAtZero(token) then
-		return false
-	end
-	local power = UnitPower("player")
-	if Readable(power) then
-		return power > 0
-	end
-	return not RestedNow("power", GetTime())
 end
 
 -- A frame's row on the page's table: player, prd (health), prdpower, prdmana,
@@ -298,36 +430,6 @@ local function RowPower(row, manaBar)
 	return powerType, token
 end
 
--- The lowest share of the powers a row goes by now, and the power type the
--- game won't say (secret; nil: none). Rage and the like aren't counted
--- (they rest at 0: Not full's drain). The player frame: your mana too while
--- it isn't your power (the Cine Mana Bar up for it).
-local function PowerShareNow(row, manaBar)
-	local powerType, token = RowPower(row, manaBar)
-	local low, unknown
-	if powerType ~= nil and not RestsAtZero(token) then
-		local now = Share(UnitPower("player", powerType), UnitPowerMax("player", powerType))
-		if now then low = now else unknown = powerType end
-	end
-	if row == "player" and manaBar and powerType ~= 0 then
-		local mana = Share(UnitPower("player", 0), UnitPowerMax("player", 0))
-		if mana then
-			low = low and math.min(low, mana) or mana
-		elseif unknown == nil then
-			unknown = 0
-		end
-	end
-	return low, unknown
-end
--- Whether a row's power is under the share: true, false, or nil and the
--- power type when the game won't say.
-local function PowerBelow(row, share, manaBar)
-	local low, unknown = PowerShareNow(row, manaBar)
-	if low and low < share then return true end
-	if unknown ~= nil then return nil, unknown end
-	return false
-end
-
 local function HealthShare(unit)
 	return Share(UnitHealth(unit), UnitHealthMax(unit))
 end
@@ -350,24 +452,6 @@ local function HealthNotFull()
 	return not RestedNow("health", GetTime())
 end
 
--- Your power not full: the Cine Mana Bar's row, your mana; rage, runic
--- power and the like (resting at 0), not drained yet (Rage counts until 0).
--- Secret: still changing.
-local function PowerNotFull(db, row, manaBar)
-	if row == "prdmana" then
-		return manaBar and ManaRecovering() or false
-	end
-	local _, token = UnitPowerType("player")
-	if RestsAtZero(token) then
-		return db.drainWhenNotEmpty and PowerDraining() or false
-	end
-	local power, maxPower = UnitPower("player"), UnitPowerMax("player")
-	if Readable(power) and Readable(maxPower) then
-		return maxPower > 0 and power < maxPower
-	end
-	return not RestedNow("power", GetTime())
-end
-
 -- Whether a frame's Not full health the game won't say goes by the game's
 -- curve (ThresholdSecret) rather than the guess from health's change events:
 -- the guess comes and goes between them (up 3 seconds after each change),
@@ -381,22 +465,62 @@ local function HealthNotFullByCurve(entry)
 		and ns.HealthCurveReady() or false
 end
 
--- Whether a row's power goes by Not full now though its share is under 99%:
--- rage and the like (they rest at 0, so "under" means nothing for them).
-local function PowerRestsAtZero(row)
-	if row == "prdmana" then return false end
-	local _, token = UnitPowerType("player")
-	return RestsAtZero(token)
+-- The powers a row goes by now, 1 or 2 (0: none): the one it shows, and for the player frame your mana beside it. Each:
+-- type and token (nil: secret, or no Cine Mana Bar), share, rule (Rule) and over (it rests at 0). The same two tables
+-- every time: read before the next call.
+local lines = { {}, {} }
+local function PowerLines(db, row, key, col, manaBar)
+	if not key or not col then return 0 end
+	local powerType, token = RowPower(row, manaBar)
+	if token ~= nil and (type(token) ~= "string" or issecretvalue and issecretvalue(token)) then token = nil end
+	local line = lines[1]
+	line.type, line.token, line.over, line.row = powerType, token, RestsAtZero(token), row
+	local mine
+	if row == "prdmana" then line.share = ColumnShare(db, key, col) else line.share, mine = PowerShare(db, key, token, col) end
+	line.exact = mine or db.prPowerLines
+	line.rule = Rule(line.share)
+	if row ~= "player" or powerType == 0 then return 1 end
+	local share, own = BesideShare(db, key, col, token, manaBar)
+	if share <= 0 then return 1 end
+	local most = UnitPowerMax("player", 0)
+	if Readable(most) and most <= 0 then return 1 end
+	-- (A player from before: both hidden, only the first one's was asked.)
+	if not own and not db.prPowerLines and powerType ~= nil and not Readable(UnitPower("player", powerType)) then return 1 end
+	line = lines[2]
+	line.type, line.token, line.over, line.row, line.share, line.rule = 0, "MANA", false, row, share, Rule(share)
+	return 2
 end
-
--- A row's rules now, by its shares now (ShareNow): health's and power's
--- (Rule), and whether each goes by Not full.
-local function RowRules(row, healthShare, powerShare)
-	local health = Rule(healthShare)
-	local power = Rule(powerShare)
-	local nfHealth = health == "notfull"
-	local nfPower = power == "notfull" or power == "below" and PowerRestsAtZero(row)
-	return health, power, nfHealth, nfPower
+-- What one that rests empty has to be over (0-1).
+local function OverShare(share) return share >= NOT_FULL - 1e-6 and 0 or 1 - share end
+-- Whether a power keeps its row up: true, false, or nil when the game won't say (its curve does it, ThresholdSecret).
+local function LineUp(line, entry)
+	local rule, powerType = line.rule, line.type
+	if rule == "off" then return false end
+	if rule == "always" then return true end
+	if line.row == "prdmana" then
+		if powerType == nil then return false end
+		if rule == "notfull" then return ManaRecovering() end
+	end
+	if line.over then
+		local power, most = UnitPower("player", powerType), UnitPowerMax("player", powerType)
+		if Readable(power) then
+			local over = OverShare(line.share)
+			if over <= 0 then return power > 0 end
+			return (Share(power, most) or 0) > over
+		end
+		if line.exact and UnitPowerPercent and ns.ManaCurveReady() and not ns.NO_SECRET_ALPHA[entry.name] then return nil end
+		return not RestedNow("power", GetTime())
+	end
+	if rule == "notfull" then
+		if line == lines[2] then return ManaRecovering() end
+		local power, most = UnitPower("player"), UnitPowerMax("player")
+		if Readable(power) and Readable(most) then return most > 0 and power < most end
+		return not RestedNow("power", GetTime())
+	end
+	if powerType == nil then return false end
+	local share = Share(UnitPower("player", powerType), UnitPowerMax("player", powerType))
+	if share then return share < line.share end
+	return nil
 end
 
 -- A health row's Fade to under its share now: the share it fades in from
@@ -437,9 +561,11 @@ function ns.KeepYourFrameUp(setting, entry, afterFight, fighting)
 	end
 	local healthKey, powerKey = RowKeys(row, entry)
 	local manaBar = ns.PersonalManaShown and ns.PersonalManaShown()
-	local hShare, pShare = ShareNow(db, healthKey, fighting, afterFight), ShareNow(db, powerKey, fighting, afterFight)
-	local health, power, nfHealth, nfPower = RowRules(row, hShare, pShare)
-	if health == "always" or power == "always" then
+	local hShare = ShareNow(db, healthKey, fighting, afterFight)
+	local health = Rule(hShare)
+	local nfHealth = health == "notfull"
+	local count = PowerLines(db, row, powerKey, fighting and 1 or afterFight and 2 or 3, manaBar)
+	if health == "always" or count > 0 and lines[1].rule == "always" or count > 1 and lines[2].rule == "always" then
 		return true
 	end
 	if PlayerFrameWhileDead(setting) then
@@ -455,8 +581,8 @@ function ns.KeepYourFrameUp(setting, entry, afterFight, fighting)
 		local _, full = FadeRange(db, healthKey, hShare)
 		if share and share < (full or hShare) then return true end
 	end
-	if power == "below" and not nfPower and PowerBelow(row, pShare, manaBar) then
-		return true
+	for i = 1, count do
+		if LineUp(lines[i], entry) then return true end
 	end
 	-- (WoW Forever's personal health bar is your nameplate, faded through a
 	-- stand-in whose alpha the plates work with: no curve for it. Secret
@@ -464,15 +590,14 @@ function ns.KeepYourFrameUp(setting, entry, afterFight, fighting)
 	if health == "below" and entry.name == "CinematicPersonalResource" and not HealthShare("player") then
 		nfHealth = true
 	end
-	if not (nfHealth or nfPower) then
+	if not nfHealth then
 		return false
 	end
 	if pet then
-		return nfHealth and ns.IsPetRecovering() or false
+		return ns.IsPetRecovering() or false
 	end
 	-- (Secret health: the game's curve sets the alpha instead, ThresholdSecret.)
-	return nfHealth and not HealthNotFullByCurve(entry) and HealthNotFull()
-		or nfPower and PowerNotFull(db, row, manaBar) or false
+	return not HealthNotFullByCurve(entry) and HealthNotFull() or false
 end
 
 -- In a fight and held back at its start (Wait at pull), for the passes that
@@ -547,6 +672,29 @@ end
 function ns.ManaCurveReady()
 	return CurveAt(0.5) ~= nil and UnitPowerPercent ~= nil
 end
+-- The same turned around, for a power that rests empty: 0 up to the share, 1 over it (over 0: while there's any).
+local overCurves = {}
+local function OverCurveAt(over)
+	local key = math.floor(over * 1000 + 0.5)
+	if overCurves[key] == nil then
+		overCurves[key] = false
+		local ok, curve
+		if C_CurveUtil and C_CurveUtil.CreateCurve and Enum.LuaCurveType then ok, curve = pcall(C_CurveUtil.CreateCurve) end
+		if ok and curve then
+			curve:SetType(Enum.LuaCurveType.Linear)
+			curve:AddPoint(0, 0)
+			if over > 0 then curve:AddPoint(over, 0) end
+			curve:AddPoint(math.min(0.999, over + 0.004), 1)
+			curve:AddPoint(1, 1)
+			overCurves[key] = curve
+		end
+	end
+	return overCurves[key] or nil
+end
+local function PowerCurveAt(share, over, range, floor)
+	if over then return OverCurveAt(OverShare(share)) end
+	return CurveAt(share, range, floor)
+end
 -- Not full's share on the game's health curve: just short of full.
 local NOT_FULL_CURVE = 0.999
 function ns.HealthCurveReady()
@@ -564,33 +712,45 @@ local function Clamp(value, low, high)
 	bar:SetValue(value)
 	return bar:GetValue()
 end
--- The game's answer now: health's curve, power's, or with both the higher of
--- the two, so either one keeps the frame up. (One at a time, the frame went at
+-- The game's answer now: health's curve, power's, or the highest of what's
+-- given, so any one keeps the frame up. (One at a time, the frame went at
 -- full health and came back for low mana: a player's report 2026-12-19.)
-local function Sample(health, curve, powerType, powerCurve)
-	if not health then return UnitPowerPercent("player", powerType, false, curve) end
-	local answer = UnitHealthPercent("player", true, curve)
-	if powerCurve then
-		-- (The clamp refused: health's answer alone, not none.)
-		local ok, higher = pcall(Clamp, UnitPowerPercent("player", powerType, false, powerCurve), answer, 1)
-		if ok then answer = higher end
+local function Higher(answer, powerType, curve)
+	-- (The clamp refused: the first answer alone, not none.)
+	local ok, higher = pcall(Clamp, UnitPowerPercent("player", powerType, false, curve), answer, 1)
+	return ok and higher or answer
+end
+local function Sample(health, curve, powerType, powerCurve, secondType, secondCurve)
+	local answer
+	if health then
+		answer = UnitHealthPercent("player", true, curve)
+		if powerCurve then answer = Higher(answer, powerType, powerCurve) end
+	else
+		answer = UnitPowerPercent("player", powerType, false, curve)
 	end
+	if secondCurve then answer = Higher(answer, secondType, secondCurve) end
 	return answer
 end
--- A spec's curves (ns.ThresholdSecret's): the first, and power's beside health's.
+-- A spec's curves (ns.ThresholdSecret's): the first, power's beside health's, and your mana's beside your power's.
 local function SpecCurves(spec)
-	local curve = CurveAt(spec.share, spec.range, spec.floor)
-	local powerCurve = spec.health and spec.powerType and CurveAt(spec.powerShare, 0, spec.floor) or nil
-	return curve, powerCurve
+	local curve, powerCurve
+	if spec.health then
+		curve = CurveAt(spec.share, spec.range, spec.floor)
+		powerCurve = spec.powerType and PowerCurveAt(spec.powerShare, spec.powerOver, 0, spec.floor) or nil
+	else
+		curve = PowerCurveAt(spec.share, spec.powerOver, spec.range, spec.floor)
+	end
+	return curve, powerCurve, spec.secondType and PowerCurveAt(spec.secondShare, false, 0, spec.floor) or nil
 end
-local function SecretAlpha(frame, health, curve, powerType, powerCurve)
-	frame:SetAlpha(Sample(health, curve, powerType, powerCurve))
+local function SecretAlpha(frame, ...)
+	frame:SetAlpha(Sample(...))
 end
 
 -- Whether a frame's Show below can't be told because the game won't say,
 -- so the game sets its alpha (ns.SetThresholdSecretAlpha): what it goes by
 -- ({ health = true, share } and/or { powerType = n }: health's share in
--- share, power's beside it in powerShare, alone in share), or false. As
+-- share, power's beside it in powerShare, alone in share; powerOver: it rests
+-- empty; secondType, secondShare: your mana beside them), or false. As
 -- KeepYourFrameUp picks the rows. (One table per row, filled again: asked for
 -- every frame, every pass.)
 local secretSpecs = {}
@@ -606,8 +766,9 @@ function ns.ThresholdSecret(setting, entry)
 	local healthKey, powerKey = RowKeys(row, entry)
 	local manaBar = ns.PersonalManaShown and ns.PersonalManaShown()
 	local fighting, afterFight = PhaseNow()
-	local hShare, pShare = ShareNow(db, healthKey, fighting, afterFight), ShareNow(db, powerKey, fighting, afterFight)
-	local health, power, nfHealth, nfPower = RowRules(row, hShare, pShare)
+	local hShare = ShareNow(db, healthKey, fighting, afterFight)
+	local health = Rule(hShare)
+	local nfHealth = health == "notfull"
 	local spec = secretSpecs[row]
 	if not spec then
 		spec = {}
@@ -626,29 +787,34 @@ function ns.ThresholdSecret(setting, entry)
 		and CurveAt(NOT_FULL_CURVE, 0, spec.floor) then
 		healthSecret, healthShare, healthRange = true, NOT_FULL_CURVE, 0
 	end
-	local powerType
-	if power == "below" and not nfPower and UnitPowerPercent then
-		local below, unknown = PowerBelow(row, pShare, manaBar)
-		if below == nil and CurveAt(pShare, spec.range, spec.floor) then
-			powerType = unknown
+	-- (The powers the game won't say: LineUp's nil.)
+	spec.powerType, spec.powerOver, spec.secondType = nil, nil, nil
+	local count = UnitPowerPercent and PowerLines(db, row, powerKey, fighting and 1 or afterFight and 2 or 3, manaBar) or 0
+	for i = 1, count do
+		local line = lines[i]
+		if line.type ~= nil and LineUp(line, entry) == nil and PowerCurveAt(line.share, line.over, 0, spec.floor) then
+			if spec.powerType == nil then
+				spec.powerType, spec.powerShare, spec.powerOver = line.type, line.share, line.over
+			else
+				spec.secondType, spec.secondShare = line.type, line.share
+			end
 		end
 	end
 	if healthSecret then
 		spec.health, spec.share, spec.range = true, healthShare, healthRange
-		spec.powerType, spec.powerShare = powerType, pShare
 		return spec
 	end
-	if powerType ~= nil then
-		spec.health, spec.powerType, spec.share = nil, powerType, pShare
+	if spec.powerType ~= nil then
+		spec.health, spec.share = nil, spec.powerShare
 		return spec
 	end
 	return false
 end
 function ns.SetThresholdSecretAlpha(frame, spec)
 	if not spec then return end
-	local curve, powerCurve = SpecCurves(spec)
+	local curve, powerCurve, secondCurve = SpecCurves(spec)
 	if not curve then return end
-	local ok, err = pcall(SecretAlpha, frame, spec.health, curve, spec.powerType, powerCurve)
+	local ok, err = pcall(SecretAlpha, frame, spec.health, curve, spec.powerType, powerCurve, spec.secondType, secondCurve)
 	ns.lowManaSecretError = not ok and tostring(err) or nil
 end
 
@@ -714,7 +880,8 @@ do
 		local n = ease.n
 		if n > 0 and now - ease.at[n] < math.max(ns.FadeInTime(), ns.FadeOutTime()) / TRACKS then return end
 		n = n + 1
-		ease.to[n], ease.at[n], ease.n = Sample(ease.health, ease.curve, ease.powerType, ease.powerCurve), now, n
+		ease.to[n], ease.at[n], ease.n = Sample(ease.health, ease.curve, ease.powerType, ease.powerCurve,
+			ease.secondType, ease.secondCurve), now, n
 		ease.stamp = stamp
 	end
 
@@ -781,7 +948,7 @@ do
 	-- from hidden, fading in. bars: the resource bars' stand-in. False: not here.
 	function ns.BeginSecretEase(entry, spec, up, bars)
 		if ns.secretEaseOff then return false end
-		local curve, powerCurve = SpecCurves(spec)
+		local curve, powerCurve, secondCurve = SpecCurves(spec)
 		if not curve then return false end
 		local ease = entry.ease
 		if not ease then
@@ -791,16 +958,18 @@ do
 		local health, powerType = spec.health, spec.powerType
 		if eased[entry] then
 			if ease.curve ~= curve or ease.health ~= health or ease.powerType ~= powerType
-				or ease.powerCurve ~= powerCurve then
+				or ease.powerCurve ~= powerCurve or ease.secondCurve ~= secondCurve then
+				ease.secondType, ease.secondCurve = spec.secondType, secondCurve
 				ease.health, ease.curve, ease.powerType, ease.powerCurve, ease.stamp = health, curve, powerType, powerCurve, nil
 				Wake()
 			end
 			return true
 		end
 		ease.health, ease.curve, ease.powerType, ease.powerCurve, ease.bars = health, curve, powerType, powerCurve, bars
+		ease.secondType, ease.secondCurve = spec.secondType, secondCurve
 		ease.n, ease.base, ease.stamp = 0, 0, nil
 		if up then
-			local ok, now = pcall(Sample, health, curve, powerType, powerCurve)
+			local ok, now = pcall(Sample, health, curve, powerType, powerCurve, spec.secondType, secondCurve)
 			if not ok then return false end
 			ease.base, ease.stamp = now, Stamp(ease)
 		end
@@ -824,7 +993,7 @@ end
 -- under the player frame's share now; the game's answer on a frame.)
 local function PlayerPowerShareNow()
 	local fighting, afterFight = PhaseNow()
-	return ShareNow(ns.db, "prPowerPlayer", fighting, afterFight) or 0
+	return PowerShare(ns.db, "prPowerPlayer", "MANA", fighting and 1 or afterFight and 2 or 3) or 0
 end
 function ns.LowManaNow()
 	local share = PlayerPowerShareNow()
@@ -869,6 +1038,12 @@ local COLUMN_NAMES = { L["In combat"], L["In Calm Timer"], L["Out of combat"] }
 local COLUMN_WHEN = { L["In a fight it goes by %s for %s"], L["In the Calm Timer it goes by %s for %s"],
 	L["Out of combat it goes by %s for %s"] }
 
+-- A resource by the game's own name for it: Mana, Rage, Maelstrom...
+function ns.PowerName(token)
+	local name = type(token) == "string" and not (issecretvalue and issecretvalue(token)) and _G[token]
+	return type(name) == "string" and name ~= "" and name or L["Power"]
+end
+
 -- The same, in words, for the Why window (Why.lua): each of this page's
 -- settings that can keep this frame up, and whether it is now, every one
 -- that applies (overlapping too). add(state, text, settingKey): "on" keeping
@@ -882,8 +1057,17 @@ function ns.YourFrameWhy(setting, entry, afterFight, fighting, add)
 	local healthKey, powerKey = RowKeys(row, entry)
 	local manaBar = ns.PersonalManaShown and ns.PersonalManaShown()
 	local hShare, hCol = ShareNow(db, healthKey, fighting, afterFight)
-	local pShare, pCol = ShareNow(db, powerKey, fighting, afterFight)
-	local health, power, nfHealth, nfPower = RowRules(row, hShare, pShare)
+	local nowCol = fighting and 1 or afterFight and 2 or 3
+	local health = Rule(hShare)
+	local nfHealth = health == "notfull"
+	-- (Each power it goes by, taken off the lists: they're filled again below.)
+	local powers = {}
+	for i = 1, PowerLines(db, row, powerKey, nowCol, manaBar) do
+		local line = lines[i]
+		powers[i] = { rule = line.rule, share = line.share, over = line.over, token = line.token, up = LineUp(line, entry), name = ns.PowerName(line.token) }
+	end
+	local power = "off"
+	for _, line in ipairs(powers) do if line.rule ~= "off" then power = line.rule == "always" and "always" or power == "off" and line.rule or power end end
 	if not ns.PersonalResourcesOn(db, row) then
 		if health ~= "off" or power ~= "off" then
 			add("off", L["The %s page is off, so its settings don't keep this up"]:format(page), "personalResources")
@@ -893,33 +1077,38 @@ function ns.YourFrameWhy(setting, entry, afterFight, fighting, add)
 	-- (Each line links to the column it goes by: its own setting, or the one
 	-- it's linked to.)
 	local hKey = healthKey and ColumnKey(db, healthKey, hCol)
-	local pKey = powerKey and ColumnKey(db, powerKey, pCol)
+	local pKey = powerKey and ColumnKey(db, powerKey, nowCol)
 	-- (A row with only health or only power has no column for the other: nil.)
 	local function Tag(col, share)
 		if not col then return nil end
 		return ("%s: %s"):format(COLUMN_NAMES[col], ShareText(share))
 	end
+	local function PowerSays(line, share)
+		if line.over and share > 0 and share < 1 then return ("> %d%%"):format(math.floor(OverShare(share) * 100 + 0.5)) end
+		return ShareText(share)
+	end
+	local function PowerTag(line, col, share) return ("%s: %s"):format(COLUMN_NAMES[col], PowerSays(line, share)) end
 	-- (A column not in play now that would keep it up more: when it would.)
-	local nowCol = fighting and 1 or afterFight and 2 or 3
-	for _, key in ipairs({ healthKey or false, powerKey or false }) do
-		if key then
-			local shareNow = key == healthKey and hShare or pShare
-			for col = 1, 3 do
-				local share = ColumnShare(db, key, col)
-				if col ~= nowCol and share > shareNow then
-					local what = key == healthKey and (pet and L["your pet's health"] or L["your health"]) or L["your power"]
-					add("off", COLUMN_WHEN[col]:format(Tag(col, share), what), ColumnKey(db, key, col))
-				end
-			end
+	for col = 1, 3 do
+		local share = healthKey and ColumnShare(db, healthKey, col) or 0
+		if healthKey and col ~= nowCol and share > hShare then
+			add("off", COLUMN_WHEN[col]:format(Tag(col, share), pet and L["your pet's health"] or L["your health"]), ColumnKey(db, healthKey, col))
+		end
+	end
+	for col = 1, powerKey and 3 or 0 do
+		local line = powers[1]
+		local share = row == "prdmana" and ColumnShare(db, powerKey, col) or PowerShare(db, powerKey, line.token, col)
+		if col ~= nowCol and share > line.share then
+			add("off", COLUMN_WHEN[col]:format(PowerTag(line, col, share), line.token and line.name or L["your power"]), ColumnKey(db, powerKey, col))
 		end
 	end
 	if health == "off" and power == "off" then return end
-	local hTag, pTag = Tag(hCol, hShare), Tag(pCol, pShare)
+	local hTag = Tag(hCol, hShare)
 	if health == "always" then
 		add("on", L["Kept up always (%s)"]:format(hTag), hKey)
 	end
 	if power == "always" then
-		add("on", L["Kept up always (%s)"]:format(pTag), pKey)
+		add("on", L["Kept up always (%s)"]:format(Tag(nowCol, 1)), pKey)
 	end
 	if health == "always" or power == "always" then return end
 	if fighting and not pet and ns.FightHold(row) then
@@ -949,44 +1138,45 @@ function ns.YourFrameWhy(setting, entry, afterFight, fighting, add)
 				"sets the opacity itself"]:format(ShareText(hShare):gsub("^< ", ""), hTag), hKey)
 		end
 	end
-	if power == "below" and not nfPower then
-		local below = PowerBelow(row, pShare, manaBar)
-		if below then
-			add("on", L["Your power is under %s (%s)"]:format(ShareText(pShare):gsub("^< ", ""), pTag), pKey)
-			if pCol == 2 then calmKey = calmKey or pKey end
-		elseif below == false then
-			add("off", L["Shows while your power is under %s (%s)"]:format(ShareText(pShare):gsub("^< ", ""), pTag), pKey)
+	for _, line in ipairs(powers) do
+		local tag = PowerTag(line, nowCol, line.share)
+		local at = line.over and OverShare(line.share) or line.share
+		at = ("%d%%"):format(math.floor(at * 100 + 0.5))
+		local on, off
+		if line.rule == "off" then
+			on = nil
+		elseif line.over then
+			on, off = L["%s is over %s (%s)"], L["Shows while %s is over %s (%s)"]
+		elseif line.rule == "below" then
+			on, off = L["%s is under %s (%s)"], L["Shows while %s is under %s (%s)"]
+		elseif line.up then
+			add("on", L["%s isn't full yet (%s)"]:format(line.name, tag), pKey)
 		else
-			add("off", L["Shows while your power is under %s (%s): the game won't say your power, so it " ..
-				"sets the opacity itself"]:format(ShareText(pShare):gsub("^< ", ""), pTag), pKey)
+			add("off", L["Stays up while %s isn't full (%s): it is"]:format(line.name, tag), pKey)
 		end
+		if on then
+			add(line.up and "on" or "off", (line.up and on or off):format(line.name, at, tag)
+				.. (line.up == nil and L[": the game won't say how much you have, so it sets the opacity itself"] or ""), pKey)
+		end
+		if line.up and nowCol == 2 then calmKey = calmKey or pKey end
 	end
-	if nfHealth or nfPower then
-		local key = nfHealth and hKey or pKey
+	if nfHealth then
 		local shown = false
-		if nfHealth then
-			if pet and ns.IsPetRecovering() then
-				add("on", L["Your pet's health isn't full yet (%s)"]:format(hTag), hKey)
-				shown = true
-			elseif not pet and HealthNotFullByCurve(entry) then
-				add("off", L["Shows while your health isn't full (%s): the game won't say your health, so it " ..
-					"sets the opacity itself"]:format(hTag), hKey)
-				shown = true
-			elseif not pet and HealthNotFull() then
-				add("on", L["Your health isn't full yet (%s)"]:format(hTag), hKey)
-				shown = true
-			end
-			if shown and hCol == 2 then calmKey = calmKey or hKey end
-		end
-		if nfPower and PowerNotFull(db, row, manaBar) then
-			add("on", (row == "prdmana" and L["Your mana isn't full yet (%s)"]
-				or L["Your power isn't full yet, or your rage (or similar) isn't empty yet (%s)"]):format(pTag), pKey)
+		if pet and ns.IsPetRecovering() then
+			add("on", L["Your pet's health isn't full yet (%s)"]:format(hTag), hKey)
 			shown = true
-			if pCol == 2 then calmKey = calmKey or pKey end
+		elseif not pet and HealthNotFullByCurve(entry) then
+			add("off", L["Shows while your health isn't full (%s): the game won't say your health, so it " ..
+				"sets the opacity itself"]:format(hTag), hKey)
+			shown = true
+		elseif not pet and HealthNotFull() then
+			add("on", L["Your health isn't full yet (%s)"]:format(hTag), hKey)
+			shown = true
 		end
+		if shown and hCol == 2 then calmKey = calmKey or hKey end
 		if not shown then
 			add("off", pet and L["Stays up while your pet's health isn't full (%s): it is"]:format(hTag)
-				or L["Stays up while its health or power isn't full (%s): it is"]:format(nfHealth and hTag or pTag), key)
+				or L["Stays up while its health or power isn't full (%s): it is"]:format(hTag), hKey)
 		end
 	end
 	if calmKey then

@@ -239,6 +239,64 @@ Check(S.Limit(limit) == 0 and not S.Says(player):find("Health"), "the folded swi
 S.LimitSwitch(limit, true)
 Check(db.personalResources == true and S.Limit(limit) > 0 and S.Limit(power) == 0, "turned on by one, only that one: " .. S.Limit(power))
 
+-- A row's resources, each its own number (2026-12-26): "Mana under", "Maelstrom over".
+do
+	local class, main = "SHAMAN", "MAELSTROM"
+	local TYPES = { MANA = 0, RAGE = 1, ENERGY = 3, MAELSTROM = 11 }
+	local realClass, realType, realMax = UnitClass, UnitPowerType, UnitPowerMax
+	UnitClass = function() return class, class end
+	UnitPowerType = function() return TYPES[main], main end
+	UnitPowerMax = function(_, kind) return (kind == 0 or kind == nil or kind == TYPES[main]) and 100 or 0 end
+	local function Has(bar)
+		local out = {}
+		for _, kind in ipairs(ns.POWER_KINDS) do if ns.HasPower(kind[1], bar) then out[#out + 1] = kind[1] end end
+		return table.concat(out, " ")
+	end
+	for _, case in ipairs({ { "SHAMAN", "MAELSTROM", "MANA MAELSTROM", "MAELSTROM" }, { "SHAMAN", "MANA", "MANA", "MANA" },
+		{ "DRUID", "RAGE", "MANA ENERGY RAGE", "MANA ENERGY RAGE" }, { "MAGE", "MANA", "MANA", "MANA" } }) do
+		class, main = case[1], case[2]
+		Check(Has() == case[3] and Has(true) == case[4], ("%s with %s has %s, its bar %s"):format(class, main, Has(), Has(true)))
+	end
+	class, main = "SHAMAN", "MAELSTROM"
+	Reset()
+	db.personalResources, db.prPowerLines, db.prOwn = true, false, nil
+	ns.SetKeepUp(function(k, v) db[k] = v end, "prPowerPlayer", 1, 0.99, 0.5)
+	local limits = {}
+	for i, kind in ipairs(ns.POWER_KINDS) do
+		local token = kind[1]
+		limits[i] = { key = ns.OwnPowerId("prPowerPlayer", token), base = "prPowerPlayer", res = token, over = ns.EMPTY_AT_REST[token] or false,
+			kind = "power", switch = "personalResources", name = function() return token end, need = function() return ns.HasPower(token) end }
+		limits[token] = limits[i]
+	end
+	local row = { key = "player", label = "Player frame", page = { rows = {} }, limits = limits }
+	S.GateRow(row)
+	local mana, mael, rage = limits.MANA, limits.MAELSTROM, limits.RAGE
+	Check(S.OverOf(S.Limit(mael)) == 0 and S.Limit(mana) == 0, "a player from before: over 0%, mana beside it off")
+	Check(S.Says(row):find("MAELSTROM > 0%%") and not S.Says(row):find("MANA") and not S.Says(row):find("RAGE"), "said: " .. S.Says(row))
+	Check(db.prOwn == nil, "reading wrote none of its own")
+	S.SetLimit(mael, "out", S.ToShare(0.6))
+	Check(math.abs(S.OverOf(S.Limit(mael)) - 0.6) < 0.001 and select(2, S.Limit(mael)) == 1 and S.OverOf(S.Limit(rage)) == 0, "over 60%, nothing else moved")
+	S.LimitSwitch(mana, true)
+	Check(S.Limit(mana) == 0.5 and S.Says(row):find("MAELSTROM > 60%%.*%+1"), "mana on beside it: " .. S.Says(row))
+	S.LimitSwitch(mael, false)
+	Check(S.Limit(mael) == 0 and S.Limit(mana) == 0.5, "one off, the other stays")
+	S.LimitSwitch(mael, true)
+	Check(math.abs(S.OverOf(S.Limit(mael)) - 0.6) < 0.001, "and on again as it was")
+	S.SetWord(row, "combat", false)
+	Check(select(2, S.Limit(mael)) == 0 and select(2, S.Limit(mana)) == 0 and select(2, S.Limit(rage)) == 0 and S.Limit(mana) == 0.5, "In combat off: every resource's, the rest stays")
+	S.SetNever(row)
+	Check(S.Read(row) == "never" and S.Limit(mael) == 0 and S.Limit(mana) == 0, "Never: all off")
+	S.SetWhen(row)
+	Check(S.Limit(mana) == 0.5 and math.abs(S.OverOf(S.Limit(mael)) - 0.6) < 0.001, "When again: their own numbers back")
+	db.personalResources = false
+	S.LimitSwitch(mana, true)
+	Check(S.Limit(mana) == 0.5 and S.Limit(mael) == 0 and S.Limit(rage) == 0, "the folded switch on by one: only that one")
+	for percent = 0, 100 do
+		Check(math.abs(S.OverOf(S.ToShare(percent / 100)) - percent / 100) < 0.0011, "over " .. percent .. "% there and back")
+	end
+	UnitClass, UnitPowerType, UnitPowerMax = realClass, realType, realMax
+end
+
 -- An event under a folded switch, chips and switch.
 local shows = { "groupRevealYouStart", "groupRevealYouJoin", "groupRevealJoins", "groupRevealLeaves" }
 local event = { id = "joins", switch = "handleGroupReveal", shows = shows }

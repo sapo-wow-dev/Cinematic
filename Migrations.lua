@@ -10526,6 +10526,15 @@ STEPS[#STEPS + 1] = function()
 	ns.db.barMenusKeepV1 = true
 end
 
+-- Your mana counts beside another resource (UI/PersonalResources.lua, an Elemental shaman's, a druid's in forms) for a new
+-- install and a Reset; off for a player from before (2026-12-26). Cost: once ever.
+ns.POWER_LINES_ON_NEW = { "prPowerLines" }
+STEPS[#STEPS + 1] = function()
+	if ns.db.powerLinesOnNewV1 then return end
+	if not ns.newInstall then ns.CardsOnForNewOnly(ns.db, ns.POWER_LINES_ON_NEW) end
+	ns.db.powerLinesOnNewV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

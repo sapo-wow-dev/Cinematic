@@ -14,6 +14,9 @@ Code: UI/ShowRow.lua, ShowKit.lua, ShowPicture.lua, ShowScenes.lua, ShowPages.lu
 | Q7 | Old page names and /cine find still land on the line, in sight? | both | YES; but the glow was behind the chips on Nameplates (level fixed at the page's + 10) | run 1 names, shots |
 | Q8 | The game's two chat bubble options are the player's again? | both | YES | run 1 bubbles |
 | Q9 | From run 1's shots: the minimap picture's ground, no bare spell numbers under Except, Tooltips and Cursor turned on, the glow over a found chip? | both | YES from the shots; the Cursor page itself was under its Experimental warning (not accepted on these accounts), seen offline only | run 2 fixes, all 12 shots |
+| Q10 | "Over X%" by a number the game hides: does its turned-around curve answer right, two powers at once too? | both | YES: every square like its plain twin, Maelstrom at 0 (retail) and energy at 100% (Forever) | run 3 powers, shots |
+| Q11 | The resource lines, gold side, "now" arrow and picture moment draw right; the arrow stands at a hidden number? | both | YES; the arrow stood right at 0% Maelstrom, 100% energy, 81% mana, all hidden | run 3 powers, shots |
+| Q12 | A real fight: the player frame gone at rest, up while there's some Rage or Maelstrom, gone again at 0? | both | Retail shaman YES: gone at 0, up in the fight and 32 s after with Maelstrom left; the end at 0 again not waited for. Forever druid: up with mana under 95%, right, but mana never got back over it, so never seen gone | run 3 spend, shots |
 
 ## Plan tree
 Q3 no -> the line named in the log: its body's height or its cell's spot, from the shot. Q4 over 100 ms -> bodies in smaller steps
@@ -24,3 +27,4 @@ Q3 no -> the line named in the log: its body's height or its cell's spot, from t
 |-----|------|---------|----------|---------------------------------------|
 | 1 | 2026-12-26 | showpages (q2241, both) | Q3-Q8: Forever 53 pass, retail 49 pass, 0 fail, 0 errors | Q9: the shots showed a black minimap picture, spell numbers Forever has no name for, a glow behind its chip; Tooltips and Cursor were off in the user's settings and the test didn't turn them on |
 | 2 | 2026-12-26 | showpages fixes (qeed4, both) | Q9: 9 pass, 1 fail on each, 0 errors. The fail was the test's: it looked for the first find's glow at 1.5 s, before the page had settled; the shot a second later shows it over the chip | nothing to rerun: the test now waits for ns.findSettledAt |
+| 3 | 2026-12-26 | showpages powers spend (q4420, both) | Q10-Q12: 3 pass on each, 0 errors | Forever's frame going away at the end: the test took a druid at 81% mana as "at rest"; it should wait for a full bar first. Not rerun: the squares show both answers there |

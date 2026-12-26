@@ -566,6 +566,7 @@ function ns.SkinSlider(slider)
 		knob:SetPoint("CENTER", thumb, "CENTER")
 		Tone(knob, "knob", 1)
 	end
+	slider.skinTrack, slider.skinFill = track, fill -- (gold on its other side: UI/ShowKit.lua's "over")
 	local function Dim()
 		local alpha = Enabled(slider) and 1 or 0.45
 		track:SetAlpha(alpha)

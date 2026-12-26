@@ -277,7 +277,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270114: Turning and Mouse Look start off, Turning's two lines on, ns.ControlsStartForImport.)
 		-- (20270115: the tint's three parts each have a switch and tick of their own, ns.TintPartsForImport.)
 		-- (20270116: the Pet ability card, on for a new install, ns.PET_CARD_ON_NEW.)
-		defaultsSince = 20270116,
+		-- (20270118: your mana counts beside another resource, on for a new install, ns.POWER_LINES_ON_NEW.)
+		defaultsSince = 20270118,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -370,6 +371,10 @@ function ns.ReadSharedProfile(text)
 	-- (And the Pet ability card, on since 20270116: one from before had none.)
 	if (tonumber(data.defaultsSince) or 0) < 20270116 and ns.CardsOnForImport and ns.PET_CARD_ON_NEW then
 		ns.CardsOnForImport(data.settings, ns.PET_CARD_ON_NEW)
+	end
+	-- (And your mana beside another resource, on since 20270118: one from before had none.)
+	if (tonumber(data.defaultsSince) or 0) < 20270118 and ns.CardsOnForImport and ns.POWER_LINES_ON_NEW then
+		ns.CardsOnForImport(data.settings, ns.POWER_LINES_ON_NEW)
 	end
 	-- (And the Gains card, on for a new install since 20261223: one from before had none, so off.
 	-- Migrations.lua's GAINS_CARD_ON_NEW. No export of a released version has 20261223 or more.)

@@ -2023,6 +2023,8 @@ local function HandleSlash(msg)
 			Columns("prHealthPlayer"), Columns("prPowerPlayer"), Columns("prHealthPrd"), Columns("prPowerPrd"),
 			Columns("prPowerMana"), tostring(ns.AfterFightCause and ns.AfterFightCause()),
 			tostring(ns.db.fightWaitPull), tostring(ns.IsPlayerRecovering()), tostring(InCombatLockdown())))
+		-- (A resource's own numbers, over its row's: UI/PersonalResources.lua.)
+		for id, text in pairs(type(ns.db.prOwn) == "table" and ns.db.prOwn or {}) do ns.Print("  " .. id .. " " .. tostring(text)) end
 		for _, entry in ipairs(ns.managed) do
 			if entry.name == "PlayerFrame" then
 				ns.Print(("PlayerFrame alpha %.2f, group %s, nested %s"):format(

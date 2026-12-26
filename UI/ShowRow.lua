@@ -129,7 +129,8 @@ end
 -- A row's limits and what else brings it up, an event: under their switches.
 function S.GateRow(row)
 	for _, limit in ipairs(row.limits or {}) do
-		Each(limit.switch, function(key) S.Gate(key, limit.key, function() S.LimitOff(limit) end) end)
+		-- (A row's resources: one gate, all of them off, then the clicked one on.)
+		Each(limit.switch, function(key) S.Gate(key, limit.base or limit.key, function() S.LimitOff(limit) end) end)
 	end
 	if row.fold then Each(row.fold, function(key) S.Gate(key, row.key, function() S.Off(row) end) end) end
 	for _, also in ipairs(row.also or {}) do
@@ -202,10 +203,19 @@ function S.Ticked(row, word)
 	return BY_WORD[word] ~= nil and BY_WORD[word][3](row.key) and true or false
 end
 
--- A health or power limit's three shares and where it's fully shown (UI/PersonalResources.lua's columns).
+-- A health or power limit's three shares and where it's fully shown (UI/PersonalResources.lua's columns). limit.res: one
+-- resource's own (limit.key), of a row's (limit.base); limit.need: only while you have it.
+-- A share for the page: a resource that rests empty (limit.over) is over 1 less it. ToShare: back again; over 100%: off.
+function S.OverOf(share) return share <= 0 and 1 or share >= ns.PR_NOT_FULL - 1e-6 and 0 or 1 - share end
+function S.ToShare(over) return over >= 1 and 0 or over <= 0.001 and ns.PR_NOT_FULL or math.min(1 - over, ns.PR_NOT_FULL - 0.001) end
+local function Yours(limit) return not limit.need or limit.need() end
 function S.Limit(limit)
 	local db, key = DB(), limit.key
 	if S.Held(limit.switch) then return 0, 0, 0, 0 end
+	if limit.res then
+		return ns.PowerLineShare(db, limit.base, limit.res, 3), ns.PowerLineShare(db, limit.base, limit.res, 1),
+			ns.PowerLineShare(db, limit.base, limit.res, 2), 0
+	end
 	return ns.PrColumnShare(db, key, 3), ns.PrColumnShare(db, key, 1), ns.PrColumnShare(db, key, 2),
 		tonumber(limit.fade and db[key .. "Fade"]) or 0
 end
@@ -215,7 +225,7 @@ local function LimitOn(limit)
 end
 local function AnyLimit(row)
 	for _, limit in ipairs(row.limits or {}) do
-		if LimitOn(limit) then return true end
+		if Yours(limit) and LimitOn(limit) then return true end
 	end
 	return false
 end
@@ -225,19 +235,31 @@ function S.Lit(row, word)
 	if word ~= "combat" then return false end
 	for _, limit in ipairs(row.limits or {}) do
 		local _, fight = S.Limit(limit)
-		if fight >= 1 then return true end
+		if fight >= 1 and Yours(limit) then return true end
 	end
 	return false
 end
 -- What else brings it up, said after its words (row.also: { says = function() a text or nil end, off = fn, switch }).
 local function Extras(row, out)
+	-- (Several resources: the one you use now, and how many more. All of them ran over the line's name.)
+	local said, more, at = nil, 0, nil
 	for _, limit in ipairs(row.limits or {}) do
-		local share = S.Limit(limit)
+		local share = Yours(limit) and S.Limit(limit) or 0
 		if share > 0 then
-			out[#out + 1] = share >= 1 and L["Always"]
-				or ("%s < %d%%"):format(limit.name(), math.floor(share * 100 + 0.5))
+			local main = limit.res and limit.res == ns.MainPower()
+			if limit.res and said and not main then
+				more = more + 1
+			else
+				local text = share >= 1 and L["Always"]
+					or (limit.over and "%s > %d%%" or "%s < %d%%"):format(limit.name(),
+						math.floor((limit.over and S.OverOf(share) or share) * 100 + 0.5))
+				if limit.res and said then more = more + 1 else at = #out + 1 end
+				out[at] = text
+				if limit.res then said = true end
+			end
 		end
 	end
+	if more > 0 then out[#out + 1] = "+" .. more end
 	for _, also in ipairs(row.also or {}) do
 		local text = not S.Held(also.switch) and also.says()
 		if type(text) == "table" then
@@ -379,6 +401,10 @@ function S.Up(row, facts)
 		local out, fight = S.Limit(limit)
 		if facts.combat and fight >= 1 then return true end
 		if facts.low and limit.kind == "health" and out > 0.3 then return true end
+		-- (The picture's own moment: this resource at S.RES_AT.)
+		if facts.res and facts.res == (limit.res or limit.token) and out > 0 then
+			if limit.over and S.OverOf(out) < S.RES_AT or not limit.over and S.RES_AT < out then return true end
+		end
 	end
 	return false
 end
@@ -557,7 +583,11 @@ function S.SetWord(row, word, on)
 	if word == "combat" and not on then
 		for _, limit in ipairs(row.limits or {}) do
 			local _, fight = S.Limit(limit)
-			if fight > 0 then S.SetLimit(limit, "fight", 0) end
+			if limit.base then
+				if fight > 0 then ns.PowerRowFightOff(DB(), limit.base) end
+			elseif fight > 0 then
+				S.SetLimit(limit, "fight", 0)
+			end
 		end
 	end
 	Changed(row)
@@ -576,10 +606,12 @@ end
 
 -- The limits. A touched share is its own from then on, the ones by it staying where they are.
 local SUFFIX = { fight = 1, after = 2, out = 3 }
+S.RES_AT = 0.35 -- (what the picture's resource is at in its own moment)
 function S.LimitPaths(limit)
-	local key = limit.key
+	local key = limit.base or limit.key
 	local out = { key, key .. "Calm", key .. "Always", key .. "LinkCalm", key .. "LinkAlways" }
 	if limit.fade then out[6] = key .. "Fade" end
+	for _, kind in ipairs(limit.base and ns.POWER_KINDS or {}) do out[#out + 1] = "prOwn|" .. ns.OwnPowerId(key, kind[1]) end
 	return out
 end
 local function Unlink(limit)
@@ -591,7 +623,9 @@ end
 function S.SetLimit(limit, which, share)
 	S.Need(limit.switch, limit.key)
 	local db, key = DB(), limit.key
-	if which == "full" then
+	if limit.res then
+		ns.SetPowerLine(db, limit.base, limit.res, SUFFIX[which], share)
+	elseif which == "full" then
 		db[key .. "Fade"] = share
 	else
 		Unlink(limit)
@@ -602,6 +636,7 @@ end
 function S.LimitOff(limit)
 	local db, key = DB(), limit.key
 	S.Stash("limit:" .. key, S.LimitPaths(limit))
+	if limit.base then return ns.PowerRowOff(db, limit.base) end -- (every resource's: another character's too)
 	db[key], db[key .. "Calm"], db[key .. "Always"] = 0, 0, 0
 	db[key .. "LinkCalm"], db[key .. "LinkAlways"] = false, false
 end
@@ -617,7 +652,7 @@ function S.LimitSwitch(limit, on)
 	end
 	local was = DB().rowWas and DB().rowWas[id]
 	local share = type(was) == "table" and tonumber(was.share) or 0
-	if share <= 0 then share = limit.kind == "health" and 0.95 or 0.5 end
+	if share <= 0 then share = limit.kind == "health" and 0.95 or limit.over and ns.PR_NOT_FULL or 0.5 end
 	S.SetLimit(limit, "out", share)
 	if DB().rowWas then DB().rowWas[id] = nil end
 end

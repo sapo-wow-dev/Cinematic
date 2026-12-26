@@ -36,6 +36,14 @@ local function OpenEvent(P)
 	return open and open.event and open.event.id
 end
 
+-- Your resource in the picture, and how much of it: at rest, in a fight, or in its own moment.
+local function Resource(facts)
+	local token = facts.res or ns.MainPower() or "MANA"
+	local over = ns.EMPTY_AT_REST[token]
+	if facts.res then return token, ns.ShowRow.RES_AT end
+	if facts.combat then return token, over and 0.6 or token == "MANA" and 0.7 or 0.45 end
+	return token, over and 0 or 1
+end
 local function Unit(stage, D, key, x, y, scale, kind, face, name, health, strip)
 	local shape = ns.SHOW_UNIT_SHAPES[kind]
 	local unit
@@ -47,7 +55,10 @@ local function Unit(stage, D, key, x, y, scale, kind, face, name, health, strip)
 	f.Paint = function(facts, _, moment)
 		local up, picked = PartsUp(stage.P, key, facts)
 		unit.Parts(up, facts.combat, picked)
-		if kind == "player" then unit.Low(moment == "low") end
+		if kind == "player" then
+			unit.Low(moment == "low")
+			unit.Power(Resource(facts))
+		end
 	end
 	return f
 end
@@ -98,7 +109,15 @@ Scenes["HUD:prd"] = function(stage, D)
 			health.art.fill:SetColorTexture(low and 0.76 or 0.18, low and 0.14 or 0.66, low and 0.09 or 0.21)
 		end
 	end
-	Bar(stage, D, "prdpower", 221, 98, 170, 9, 0.35, 0.77, 0.16, 0.11)
+	local power = Bar(stage, D, "prdpower", 221, 98, 170, 9, 0.35, 0.77, 0.16, 0.11)
+	if power then
+		power.Paint = function(facts)
+			local token, share = Resource(facts)
+			local color = ns.POWER_MARK_COLORS[token] or ns.POWER_MARK_COLORS.MANA
+			power.art.fill:SetWidth(math.max(0.01, 168 * share))
+			power.art.fill:SetColorTexture(color[1] * 0.85, color[2] * 0.85, color[3] * 0.85)
+		end
+	end
 	Bar(stage, D, "prdmana", 221, 110, 170, 7, 0.7, 0.18, 0.38, 0.85)
 	-- (Another addon's power bar: in the game's own place, its row's.)
 	for i, bar in ipairs(ns.ADDON_POWER_ROWS or {}) do

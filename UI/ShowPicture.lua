@@ -19,6 +19,7 @@ local MOMENTS = {
 	enemy = { L["Enemy targeted"], { "world", "enemy" }, "forest" },
 	combat = { L["In combat"], { "world", "enemy", "combat" }, "arathi" },
 	low = { L["Low health"], { "world", "low" }, "forest" },
+	res = { "", { "world" }, "forest" }, -- (one of your resources in play: P.resNow, its words LayBar's)
 	friendly = { L["Friend targeted"], { "world", "friendly" }, "forest" },
 	bg = { L["BGs & arenas"], { "bg", "group" }, "arathi" },
 	group = { L["Grouped"], { "world", "group" }, "forest" },
@@ -223,6 +224,13 @@ function Draw.Unit(on, o)
 		health:SetDesaturated(low and true or false)
 		health:SetVertexColor(1, low and 0.2 or 1, low and 0.15 or 1)
 	end
+	-- (Your power: which it is, and how much.)
+	function f.Power(token, share)
+		local power, color = parts.Power[1], ns.POWER_MARK_COLORS[token] or ns.POWER_MARK_COLORS.MANA
+		power:SetWidth(math.max(0.01, p[3] * share))
+		power:SetDesaturated(token ~= "MANA")
+		if token == "MANA" then power:SetVertexColor(1, 1, 1) else power:SetVertexColor(color[1], color[2], color[3]) end
+	end
 	f.parts, f.shape = parts, shape
 	return f
 end
@@ -324,6 +332,7 @@ function ns.ShowPicture(P, page)
 	local list = {}
 	for _, id in ipairs(FIRST) do list[#list + 1] = id end
 	if page.low then list[#list + 1] = "low" end
+	if page.res then list[#list + 1] = "res" end
 	if page.group then list[#list + 1] = "group" end
 	for _, id in ipairs(page.moments or {}) do list[#list + 1] = id end
 	local function Button(id)
@@ -368,6 +377,12 @@ function ns.ShowPicture(P, page)
 			extra.id = event and "event" or P.moment
 			extra.words:SetText(event and event.label or MOMENTS[extra.id][1])
 		end
+		for _, button in ipairs(buttons) do
+			if button.id == "res" then
+				local token = P.resNow or ns.MainPower()
+				button.words:SetText((token and ns.EMPTY_AT_REST[token] and L["Some %s"] or L["Low %s"]):format(ns.PowerName(token)))
+			end
+		end
 		local all = {}
 		for _, button in ipairs(other and phases or buttons) do all[#all + 1] = button end
 		if extra:IsShown() then all[#all + 1] = extra end
@@ -402,6 +417,7 @@ function ns.ShowPicture(P, page)
 		for fact in pairs(P.facts) do P.facts[fact] = nil end
 		for _, fact in ipairs(how[2]) do P.facts[fact] = true end
 		if not P.facts.combat then P.facts.nocombat = true end
+		if moment == "res" then P.facts.res = P.resNow or ns.MainPower() or "MANA" end
 		red:SetShown(moment == "low")
 		if shownScene ~= how[3] then
 			shownScene = how[3]

@@ -8,6 +8,10 @@
 --   5 bubbles  the game's own two chat bubble options are yours again: none kept by us
 --   6 fixes    what run 1's shots showed: the minimap picture's ground, no bare spell numbers, Tooltips and
 --              Cursor turned on, a found chip's glow over it
+--   7 powers   each resource's own line (UI/PersonalResources.lua): "over" by the game's own hidden numbers, squares over
+--              plain twins of the right answer; the lines, the "now" arrow and the picture's moment, shots
+--   8 spend    one fight: your player frame gone at rest, up while you have some Rage or Maelstrom (or your mana or
+--              energy isn't back), gone again after; a shot a second
 -- Into CinematicDB.showPagesTestLog. Dev copy only.
 local _, ns = ...
 local Steps, S = ns.TestSteps, ns.ShowRow
@@ -84,6 +88,54 @@ local function Walk(r, pages)
 	return made, slowest
 end
 
+-- The arrows on a line's sliders that are up: how many of how many.
+local function Arrows(frame, out)
+	out = out or { up = 0, all = 0 }
+	local now = rawget(frame, "now")
+	if type(now) == "table" and now.arrow then
+		out.all = out.all + 1
+		if now:IsVisible() and now.arrow:IsShown() then out.up = out.up + 1 end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do Arrows(child, out) end
+	return out
+end
+-- Squares the game sets the opacity of, each over a plain one at what it should be.
+local squares
+local function Squares(show, cases)
+	if not squares then
+		squares = CreateFrame("Frame", nil, UIParent)
+		squares:SetFrameStrata("FULLSCREEN_DIALOG")
+		squares:SetPoint("CENTER", 0, 120)
+		local back = squares:CreateTexture(nil, "BACKGROUND")
+		back:SetAllPoints()
+		back:SetColorTexture(0, 0, 0, 1)
+		for i, case in ipairs(cases) do
+			for row = 0, 1 do
+				local box = CreateFrame("Frame", nil, squares)
+				box:SetSize(60, 40)
+				box:SetPoint("TOPLEFT", 20 + (i - 1) * 150, -30 - row * 50)
+				local art = box:CreateTexture()
+				art:SetAllPoints()
+				if row == 0 then art:SetColorTexture(0.2, 0.7, 1) else art:SetColorTexture(1, 0.8, 0.2) end
+				if row == 0 then squares[i] = box else box:SetAlpha(case.want) end
+			end
+			local words = squares:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			words:SetPoint("TOPLEFT", 20 + (i - 1) * 150, -10)
+			words:SetText(case.name)
+		end
+		squares:SetSize(20 + #cases * 150, 130)
+	end
+	squares:SetShown(show)
+	for i, case in ipairs(show and cases or {}) do ns.SetThresholdSecretAlpha(squares[i], case.spec) end
+end
+local POWER_SETTINGS = { "prHealthPlayer", "prHealthPlayerCalm", "prHealthPlayerAlways", "prHealthPlayerLinkCalm", "prHealthPlayerLinkAlways",
+	"prPowerPlayer", "prPowerPlayerCalm", "prPowerPlayerAlways", "prPowerPlayerLinkCalm", "prPowerPlayerLinkAlways" }
+local function OwnPowers(r)
+	for _, list in ipairs({ "cineShow", "frameRules", "rowFollow", "rowWas", "rowHiddenAlpha", "prOwn" }) do r:Set(list, Copy(ns.db[list] or {})) end
+	for _, key in ipairs(POWER_SETTINGS) do r:Set(key, ns.db[key]) end
+	for _, key in ipairs({ "personalResources", "portraitWhenNotFull", "showInUnits", "handleFrames" }) do r:Set(key, true) end
+end
+
 ns.TestKit.Define({
 	name = "showpages",
 	key = "showPagesTest",
@@ -92,7 +144,7 @@ ns.TestKit.Define({
 	needs = "Out of a fight, not in an instance",
 	gamepad = false,
 	files = { "Options.lua", "Frames.lua", "UI/CardKit.lua", "UI/ShowRow.lua", "UI/ShowKit.lua", "UI/ShowPicture.lua", "UI/ShowScenes.lua",
-		"UI/ShowPages.lua", "UI/ShowPagesMore.lua", "UI/ShowHeads.lua", "UI/ShowMouse.lua", "UI/Bubbles.lua", "UI/Chat.lua" },
+		"UI/ShowPages.lua", "UI/ShowPagesMore.lua", "UI/ShowHeads.lua", "UI/ShowMouse.lua", "UI/Bubbles.lua", "UI/Chat.lua", "UI/PersonalResources.lua" },
 	settings = { "cineShow", "frameRules", "rowFollow", "rowWas", "rowHiddenAlpha", "hiddenAlpha", "mouseover", "showInUnits", "portraitWhenNotFull",
 		"handleFrames" },
 	steps = {
@@ -186,6 +238,99 @@ ns.TestKit.Define({
 				r:Sleep(1)
 			end
 			ns.TestKit.CloseSettings()
+		end },
+		{ key = "powers", title = "each resource's own line", handsOff = true, seconds = 25, run = function(r)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			local token, kind = ns.MainPower()
+			r:Log(("your power: %s (%s), %s of %s; curves ready %s"):format(tostring(token), tostring(kind), Steps.Show(UnitPower("player")),
+				Steps.Show(UnitPowerMax("player")), tostring(ns.ManaCurveReady())))
+			local rests = ns.EMPTY_AT_REST[token]
+			-- (At rest: a full bar is over everything, an empty one over nothing.)
+			local want = rests and 0 or 1
+			local cases = { { name = "over 0%", want = want, spec = { powerType = kind, share = ns.PR_NOT_FULL, powerOver = true } },
+				{ name = "over 60%", want = want, spec = { powerType = kind, share = 0.4, powerOver = true } },
+				{ name = "under 50%", want = 1 - want, spec = { powerType = kind, share = 0.5 } },
+				{ name = "both", want = 1, spec = { powerType = kind, share = ns.PR_NOT_FULL, powerOver = true, secondType = kind, secondShare = 0.5 } } }
+			Squares(true, cases)
+			r:Sleep(0.5)
+			r:Verdict(ns.lowManaSecretError == nil, "the game took every curve: " .. tostring(ns.lowManaSecretError))
+			r:Shot("blue squares (the game's answer) like the yellow ones under them")
+			r:Sleep(1)
+			Squares(false)
+			OwnPowers(r)
+			ns.OpenOptions("HUD:units")
+			r:Sleep(0.8)
+			local P = ns.showPages["HUD:units"]
+			local row = P.rowOf.player
+			P.Open(P.lineOf.player, true)
+			r:Sleep(0.5)
+			r:Log("the line says: " .. tostring(P.lineOf.player.value:GetText()))
+			for _, limit in ipairs(row.limits) do
+				if limit.res and limit.need() then
+					local out, fight, after = S.Limit(limit)
+					r:Log(("%s: out %.3f, fight %.3f, after %.3f, counts now %s"):format(limit.under, out, fight, after,
+						tostring(ns.PowerCountsNow(ns.db, limit.base, limit.res))))
+				end
+			end
+			r:Shot("the Player frame's resources, as yours are", { behind = SettingsPanel })
+			r:Sleep(1)
+			for _, limit in ipairs(row.limits) do
+				if limit.res == token then S.SetLimit(limit, "out", limit.over and S.ToShare(0.3) or 0.7) end
+			end
+			P.resNow = token
+			P.SetMoment("res")
+			P.kit.Refresh()
+			r:Sleep(0.5)
+			local arrows = Arrows(P.lineOf.player.sub.host)
+			r:Verdict(arrows.up >= 1 and arrows.up < arrows.all, ("%d of %d arrows up: only on what decides now"):format(arrows.up, arrows.all))
+			r:Shot("yours at 30% or 70%: gold where it shows, the arrow at what you have", { behind = SettingsPanel })
+			r:Sleep(1)
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "spend", title = "one fight: the frame while you have some", seconds = 60, run = function(r)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first" })
+			local token = ns.MainPower()
+			local over = ns.EMPTY_AT_REST[token]
+			OwnPowers(r)
+			r:Set("hiddenAlpha", 0) r:Set("mouseover", false)
+			local db = ns.db
+			db.rowHiddenAlpha.player = nil
+			local row = { key = "player", fold = "portraitWhenNotFull" }
+			S.SetNever(row)
+			for _, part in ipairs({ "", "Calm", "Always" }) do db["prHealthPlayer" .. part] = 0 end
+			ns.PowerRowOff(db, "prPowerPlayer")
+			local share = over and ns.PR_NOT_FULL or 0.95
+			for col = 1, 3 do ns.SetPowerLine(db, "prPowerPlayer", token, col, share) end
+			ns.BumpSettings()
+			local entry
+			for _, each in ipairs(ns.managed) do if each.name == "PlayerFrame" then entry = each end end
+			local function Say(when)
+				local spec = entry.manaSecret
+				r:Log(("%s: %s %s, fade %s, the game's curve %s, kept up %s"):format(when, tostring(token), Steps.Show(UnitPower("player")), Steps.Show(entry.alpha),
+					spec and ("on %s at %s%s"):format(tostring(spec.powerType), tostring(spec.share), spec.powerOver and " over" or "") or "none",
+					tostring(ns.KeepYourFrameUp("portraitWhenNotFull", entry, false, InCombatLockdown()))))
+			end
+			if not Steps.Cine(r, true) then return end
+			-- (A druid at 81% mana was "at rest": the frame was rightly up. The number's hidden, so you say when it's full. q4420.)
+			if not over then r:WaitFor(("Wait till your %s is full, in the form you're in"):format(ns.PowerName(token)), { buttons = { "It's full" } }) end
+			r:Sleep(2)
+			Say("at rest")
+			r:Shot("at rest: no player frame")
+			r:Sleep(1)
+			local name = ns.PowerName(token)
+			if not Steps.Need(r, "fight", { ask = over and ("Hit any mob till you have some %s, then finish it"):format(name)
+				or ("Fight any mob, using up some %s"):format(name) }) then return r:Skip("no fight") end
+			r:Sleep(5)
+			Say("5 s into the fight")
+			r:Shot("in the fight, some " .. name .. ": the player frame is up")
+			Steps.Need(r, "outOfFight", { ask = "Finish the fight, then stand still" })
+			for second = 1, 20 do
+				Say(second .. " s after")
+				if second <= 4 or second % 4 == 0 then r:Shot(second .. " s after the fight") end
+				r:Sleep(1)
+			end
+			r:Verdict(ns.lowManaSecretError == nil, "the game took every curve: " .. tostring(ns.lowManaSecretError))
+			Steps.Cine(r, false)
 		end },
 	},
 })
