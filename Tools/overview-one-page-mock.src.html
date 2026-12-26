@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Overview and left list (mock)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:13px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;font-size:12px}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0}
+.tree button{display:block;width:100%;text-align:left;height:22px;line-height:22px;padding-left:46px}
+.tree button:hover{color:#ffd100}.tree .top{padding-left:36px;color:#ffd100}
+.tree .sel{color:#ffd100;background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000)}
+.main{position:absolute;left:236px;top:64px;width:665px;bottom:46px;display:flex;flex-direction:column;padding-left:8px}
+.head{flex:none;height:46px;display:flex;align-items:center;gap:10px;margin-right:14px;color:#ffd100}.head b{font-weight:400;font-size:18px}
+.head .back{color:#ffd100;height:26px;margin-right:4px}
+.box{border:1px solid #4a4a50;border-radius:7px;height:24px;line-height:22px;padding:0 10px;font-size:12px;background:#101011}
+.box.s{width:190px;color:#77777c}.sp{flex:1}
+#body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-bottom:0;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.sw{width:32px;height:16px;border-radius:8px;background:#333336;border:1px solid #55555a;position:relative;flex:none}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:12px;height:12px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:17px;background:#ebf7eb}
+.card{background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px}
+.card{width:600px}
+.r{height:36px;display:flex;align-items:center;gap:10px;padding:0 12px 0 8px;position:relative}
+.r+.r{box-shadow:inset 0 1px #ffffff12}.r:hover{background:#ffffff0a}
+.r .n{text-align:left;white-space:nowrap;height:100%;flex:1}.r .n:hover{color:#ffd100}
+.r img{width:22px;height:22px;border-radius:4px;flex:none}
+.r.off img{filter:grayscale(1);opacity:.6}.r.off .n{color:#909095}.r.held{opacity:.5;pointer-events:none}
+.r.big{height:58px;gap:14px}.r.big img{width:30px;height:30px;border-radius:6px}.r.big .n{font-size:15px;color:#ffd100}.r.big .n:hover{color:#fff}
+.r.big.off .n{color:#909095}.ex{display:block;font-size:11px;color:#8fc4f2;margin-top:3px}.ch{color:#ffd100;width:14px;height:26px}
+.two{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;width:640px}.two .r{height:32px;box-shadow:none}
+.two i{grid-column:1/3;font-style:normal;color:#ffd100;padding:9px 8px 3px;font-size:12px}
+.seg{display:inline-flex;border:1px solid #4a4a50;border-radius:7px;background:#101011e0;overflow:hidden;flex:none}
+.seg button{width:78px;height:26px;font-size:12px;color:#909095}.seg button:hover{color:#fff}
+.seg button.on{border-radius:6px;color:#fff}.seg .o0.on{background:#3a3a3e}.seg .o1.on{background:#3b8f4a}.seg .o2.on{background:#336bad}
+/* a row's one control: what it is now, and the choices under it */
+.dd{position:relative;flex:none}.pick{width:96px;height:22px;border-radius:11px;font-size:12px;text-align:left;padding:0 10px;border:1px solid;display:flex;align-items:center;justify-content:space-between}
+.p0{color:#9e9ea3;background:#121214;border-color:#59595e}.p1{color:#ebf7eb;background:#3b8f4a;border-color:#6bc77a}.p2{color:#edf5ff;background:#336bad;border-color:#80bdf2}
+.menu{position:absolute;right:0;top:26px;z-index:5;width:96px;background:#0d0d0ef8;border:1px solid #5a5a60;border-radius:9px;padding:4px}
+.menu button{display:block;width:100%;height:24px;border-radius:7px;text-align:left;padding:0 9px;font-size:12px}.menu button:hover{background:#ffffff1a}.menu .now{color:#ffd100}
+.r .t{height:auto}.n.t:hover{color:#fff!important}.v{color:#ffd100;font-size:12px}
+.stub{width:560px;height:150px;display:grid;place-items:center;color:#77777c}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible{outline:2px solid #ffd100}
+</style></head><body>
+<div class="bar" id="views"></div>
+<div class="win"><div class="ttl">Options</div><div class="tree" id="tree"></div>
+<div class="main"><div class="head" id="head"></div><div id="body"></div></div><div class="close">Close</div></div>
+<script>
+const ICON=/*ICONS*/{};
+/* [name, icon, has the CineMode / Always choice today (its outsideCine key), indented] */
+const A={
+Interface:[["Unit Frames","units"],["Personal Resources","prd"],["Party & Raid","party"],["Action Bars","bars"],["Gamepad Frames","pad"],["Buffs & Debuffs","buffs"],["Cooldown Manager","cdm"],["Swing Timer","swing"],["Combat Text","ctext"],["Nameplates","plates"],["Names","names"],["Chat","chat"],["Minimap","map"],["Mouseover","mouse"],["Quest Tracker","quests"],["Timers","timers"],["Menus & Info","bag"],["Addons","gear"]],
+Camera:[["Shoulder Cam","shoulder",1],["Auto Cams","auto",1],["Quick Cams","quick"],["Controls","controls"]],
+Atmosphere:[["Tint","tint",1],["Letterbox","letter",1],["Weather","weather",1],["Screen Effects","fx",1],["Graphics Boost","gfx"],["Audio","audio",1]],
+Visions:[["Heal Vision","heal",1],["Damage Vision","damage",1],["Vitals Vision","vitals",1],["Range Vision","range",1],["Quest Vision","quest",1],["Roll Vision","roll",1],["Duel Vision","bars",1],["Death Vision","death",1],["Teleport Vision","tele",1],["Emote Vision","emote",1],["Card Vision","card",1],["Craft Vision","craft",1]]};
+const NAV=["Interface","Camera","Atmosphere","Visions","Help & Community"];
+const AI={Interface:"units",Camera:"range",Atmosphere:"tint",Visions:"card"},SAY=["Off","CineMode","Always"];
+const GROUPS={0:"Combat",9:"Nameplates",11:"Info"};
+let S,page,feat,open,view=0;
+/* a feature's state: 0 Off, 1 CineMode (or On, for one with no choice), 2 Always */
+const fresh=()=>{S={cine:true,start:true,area:{},f:{}};open=null;for(const a in A){S.area[a]=true;for(const f of A[a])S.f[f[0]]=1}for(const k of ["Graphics Boost","Combat Text","Letterbox"])S.f[k]=0};
+const VIEWS=[["Overview",()=>go("Overview")],["Visions",()=>go("Visions")],["Picking Always",()=>{open="Roll Vision";go("Visions",null,1)}],["Overview after",()=>{S.f["Roll Vision"]=2;go("Overview")}],["Roll Vision's page",()=>{S.f["Roll Vision"]=2;go("Visions","Roll Vision")}],["Interface",()=>go("Interface")],["Atmosphere",()=>go("Atmosphere")],["Settings",()=>go("Settings")]];
+const $=i=>document.getElementById(i),esc=s=>s.replace("&","&amp;");
+const can=a=>A[a].filter(f=>f[2]);
+const most=a=>{const l=can(a).filter(f=>S.f[f[0]]);return l.filter(f=>S.f[f[0]]===2).length*2>l.length?2:1};
+const areaAt=a=>S.area[a]?most(a):0;
+const apart=a=>{if(!S.area[a])return "";const m=most(a),l=can(a).filter(f=>S.f[f[0]]&&S.f[f[0]]!==m).map(f=>f[0]);return l.length?`${SAY[3-m]}: ${l.slice(0,2).join(", ")}${l.length>2?" + "+(l.length-2):""}`:""};
+const TIP=["Does nothing.","Works only while CineMode is on.","Works while CineMode is off too."];
+const seg=a=>`<span class="seg" role="group" aria-label="${a}">${(can(a).length?[0,1,2]:[0,1]).map(i=>`<button class="o${i} ${areaAt(a)===i?"on":""}" data-seg="${a}" data-i="${i}" title="${TIP[i]}" aria-pressed="${areaAt(a)===i}">${SAY[i]}</button>`).join("")}</span>`;
+const sw=(k,on,l)=>`<button class="sw ${on?"on":""}" role="switch" aria-checked="${!!on}" aria-label="${esc(l)}" data-sw="${esc(k)}"></button>`;
+const say=(f,i)=>i===1&&!f[2]?"On":SAY[i];
+const pick=f=>{const v=S.f[f[0]];return `<span class="dd"><button class="pick p${v}" data-dd="${f[0]}" aria-label="${f[0]}: ${say(f,v)}">${say(f,v)}<svg width="8" height="6"><path d="M1 1L4 5L7 1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>${open===f[0]?`<span class="menu">${(f[2]?[0,1,2]:[0,1]).map(i=>`<button class="${i===v?"now":""}" data-set="${f[0]}" data-i="${i}" title="${TIP[i]}">${say(f,i)}</button>`).join("")}</span>`:""}</span>`};
+const row=(a,f)=>`<div class="r ${S.f[f[0]]?"":"off"} ${S.area[a]?"":"held off"}"><img src="${ICON[f[1]]||""}" alt=""><button class="n" data-f="${esc(f[0])}" data-a="${a}">${esc(f[0])}</button>${can(a).length?pick(f):sw(f[0],S.f[f[0]],f[0])}</div>`;
+function draw(){
+ $("views").innerHTML=VIEWS.map((v,i)=>`<button data-view="${i}" class="${i===view?"on":""}">${v[0]}</button>`).join("");
+ $("tree").innerHTML=`<button class="top ${page==="Overview"||page==="Settings"?"sel":""}" data-go="Overview">Cinematic</button>`+NAV.map(n=>`<button class="${page===n?"sel":""}" ${A[n]?`data-go="${n}"`:""}>${esc(n)}</button>`).join("");
+ if(page==="Overview"){
+  $("head").innerHTML=`<b>Cinematic</b><span class="sp"></span>CineMode ${sw("cine",S.cine,"CineMode")}<span class="box s">Search Cinematic's settings</span><span class="box">Reset...</span>`;
+  $("body").innerHTML=`<div class="card">${Object.keys(A).map(a=>`<div class="r big ${S.area[a]?"":"off"}"><img src="${ICON[AI[a]]}" alt=""><button class="n" data-go="${a}">${a}${apart(a)?`<span class="ex">${apart(a)}</span>`:""}</button>${seg(a)}<button class="ch" data-go="${a}" aria-label="Open ${a}">&gt;</button></div>`).join("")}<div class="r big"><img src="${ICON.controls}" alt=""><button class="n" data-go="Settings">Settings</button><button class="ch" data-go="Settings" aria-label="Open Settings">&gt;</button></div></div>`;
+ }else if(page==="Settings"){
+  /* the first view of Tools/settings-one-page-mock.src.html, whose own mock has it working */
+  const l=(n,v,c=1)=>`<div class="r"><span class="n t">${n}</span>${v}${c?'<span class="ch t">&gt;</span>':""}</div>`,g=t=>`<span class="v">${t}</span>`;
+  $("head").innerHTML=`<button class="back" data-go="Overview">&lt; Cinematic</button><b>Settings</b><span class="sp"></span><span class="box s">Search this page</span>`;
+  $("body").innerHTML=`<div class="card">${l("Start in CineMode",sw("start",S.start,"Start in CineMode"),0)}${l("Fading",g("Normal"))}${l("After a fight",g("30 sec"))}${l("Turns off in",g("Nothing"))}</div><div class="card" style="margin-top:12px">${l("Profile",g("Balanced"))}${l("Keybinds",g("4 set"))}</div><div class="v" style="padding:12px 8px">+ More</div>`;
+ }else if(feat){const f=A[page].find(x=>x[0]===feat);
+  $("head").innerHTML=`<button class="back" data-go="${page}">&lt; ${page}</button><b>${esc(feat)}</b>${can(page).length?pick(f):sw(feat,S.f[feat],feat)}<span class="sp"></span><span class="box s">Search this page</span>`;
+  $("body").innerHTML=`<div class="card stub">The page as it is today</div>`;
+ }else{const two=page==="Interface";
+  $("head").innerHTML=`<b>${page}</b>${seg(page)}<span class="sp"></span><span class="box s">Search this page</span>`;
+  $("body").innerHTML=`<div class="card ${two?"two":""}">${A[page].map((f,i)=>(two&&GROUPS[i]?`<i>${GROUPS[i]}</i>`:"")+row(page,f)).join("")}</div>`;
+ }}
+function go(p,f,keep){page=p;feat=f||null;if(!keep)open=null;draw();$("body").scrollTop=0}
+function show(i){view=i;fresh();VIEWS[i][1]()}
+document.addEventListener("click",e=>{let b;const c=s=>e.target.closest(s);
+ if(b=c("[data-view]"))return show(+b.dataset.view);
+ if(b=c("[data-set]")){S.f[b.dataset.set]=+b.dataset.i;open=null;return draw()}
+ if(b=c("[data-dd]")){open=open===b.dataset.dd?null:b.dataset.dd;return draw()}
+ if(open){open=null;return draw()}
+ if(b=c("[data-seg]")){const a=b.dataset.seg,i=+b.dataset.i;S.area[a]=i>0;if(i&&i!==most(a))can(a).forEach(f=>{if(S.f[f[0]])S.f[f[0]]=i});return draw()}
+ if(b=c("[data-go]"))return go(b.dataset.go);
+ if(b=c("[data-f]"))return go(b.dataset.a,b.dataset.f);
+ if(b=c("[data-sw]")){const k=b.dataset.sw;if(k==="cine"||k==="start")S[k]=!S[k];else S.f[k]=S.f[k]?0:1;return draw()}});
+show(Math.max(0,+location.hash.slice(1)||0));
+</script></body></html>

@@ -77,9 +77,23 @@ end
 Check("no Favorites line under Cinematic", root and not HasLine(root), root and Names(root.subcategories))
 -- (The Cinematic page made, at its Favorites tab: as ns.OpenOptions("Favorites") does.)
 ns.ShowFavoritesTab()
-local favTab = ns.FavoritesTabButton()
-Check("favorites saved: the Cinematic page's Favorites tab shown and its frame up", favTab and favTab:IsShown()
-	and ns.FavoritesPage() and ns.FavoritesPage():IsShown(), favTab and tostring(favTab:IsShown()) or "no tab")
+-- (No tab row since 2026-12-25: a line on the Overview while you have one, "< Cinematic" back from them.)
+local function Line(nsx)
+	local main = nsx.settingsCanvases.CineMode
+	local overview = main.hubLists[1]
+	if overview then overview.overviewPaint() end
+	return overview and overview.overviewFavorites:IsShown() or false
+end
+local function OpenOverview(nsx)
+	nsx.OpenCineModeOverview()
+	local main = nsx.settingsCanvases.CineMode
+	local frame = main
+	while frame and frame ~= UIParent do frame:Show() frame = frame:GetParent() end -- (its body is made as it shows)
+	main.PickTab(1)
+end
+local function Back(nsx) return nsx.settingsCanvases.CineMode.backLink:IsShown() end
+Check("favorites saved: ns.ShowFavoritesTab shows them, < Cinematic over them", ns.FavoritesPage() and ns.FavoritesPage():IsShown()
+	and Back(ns))
 local ARROW = " " .. string.char(226, 128, 186) .. " " -- (the arrow between a page and its tab)
 -- (the tiles, as the page shows them)
 local function TileNames()
@@ -128,7 +142,9 @@ Check("taken off", ns.SetFavorite(place, false) == true and #ns.Favorites() == 3
 Check("its tile gone at once", not TileNames():find("Wheels", 1, true), TileNames())
 Check("still no popup", Popups() == 0)
 Check("no line made or changed after login", #registered == count and not HasLine(root))
-Check("3 left: the Favorites tab still shown", favTab:IsShown())
+OpenOverview(ns)
+Check("3 left: the Overview's line there", Line(ns))
+ns.ShowFavoritesTab()
 
 -- A favorite's tabs opened again: each row found by its key and clicked at
 -- its tab, top row first, a frame apart; a row not found ends it.
@@ -303,30 +319,29 @@ ns.ShownOptionsPage = function() return "" end
 Check("on the Cinematic page (its Favorites tab): no place to star", ns.FavoriteHere() == nil)
 ns.ShownOptionsPage = keptShown
 
--- 2. No favorites: no Favorites tab; the first one shows it at once, the last
--- one gone takes it away (by a place or a page's name), unless it's the tab
--- open (it goes as you open another). Never a line in the left list.
+-- 2. No favorites: no Favorites line on the Overview; the first one shows it at once, the last
+-- one gone takes it away (by a place or a page's name). Never a line in the left list.
 local ns2, _, registered2 = Load({})
 local root2 = Root(registered2)
 Check("no favorites: no Favorites line under Cinematic", root2 and not HasLine(root2), root2 and Names(root2.subcategories))
 Check("no favorites: an empty saved list", ns2.Favorites() and #ns2.Favorites() == 0)
-ns2.OpenCineModeOverview() -- (the Cinematic page made, at its first tab)
-local tab2 = ns2.FavoritesTabButton()
-Check("no favorites: the Favorites tab made, not shown", tab2 and not tab2:IsShown())
-Check("first favorite (a place): the tab shown at once", ns2.SetFavorite({ page = "Profiles", tabs = {} }, true)
-	and tab2:IsShown())
+OpenOverview(ns2) -- (the Cinematic page made, at its first tab)
+local over2 = ns2.settingsCanvases.CineMode.hubLists[1].overviewFavorites
+Check("no favorites: no line on the Overview", not over2:IsShown() and not Line(ns2))
+Check("first favorite (a place): its line there at once", ns2.SetFavorite({ page = "Profiles", tabs = {} }, true)
+	and over2:IsShown())
 ns2.SetFavorite("Combat Text Style", true)
 ns2.SetFavorite({ page = "Profiles", tabs = {} }, false)
-Check("one of two taken off: still shown", tab2:IsShown() and #ns2.Favorites() == 1)
-Check("the last taken off (by its page's name), another tab open: the tab gone",
-	ns2.SetFavorite("Combat Text Style", false) and not tab2:IsShown())
+Check("one of two taken off: still there", over2:IsShown() and #ns2.Favorites() == 1)
+Check("the last taken off (by its page's name), the Overview open: the line gone",
+	ns2.SetFavorite("Combat Text Style", false) and not over2:IsShown())
 ns2.SetFavorite("Profiles", true)
 ns2.ShowFavoritesTab()
-Check("Favorites opened: its tab and tiles shown", tab2:IsShown() and ns2.FavoritesPage():IsShown())
+Check("Favorites opened: its tiles shown, < Cinematic over them", Back(ns2) and ns2.FavoritesPage():IsShown())
 ns2.SetFavorite("Profiles", false)
-Check("the last taken off on the Favorites tab: the tab stays while open", tab2:IsShown())
-ns2.OpenCineModeOverview()
-Check("then another tab opened: the Favorites tab gone", not tab2:IsShown() and not ns2.FavoritesPage():IsShown())
+Check("the last taken off with them open: they stay open", Back(ns2) and ns2.FavoritesPage():IsShown())
+OpenOverview(ns2)
+Check("then the Overview opened: no line, no back link", not Line(ns2) and not Back(ns2) and not ns2.FavoritesPage():IsShown())
 Check("still no Favorites line, nothing registered since", not HasLine(root2))
 
 -- 3. Every page's "..." menu: a Favorites submenu while you have one, its
@@ -365,7 +380,7 @@ if item then item.sub[2][2]() end
 ns2.OpenFavorite = keptOpen2
 Check("a favorite picked in it: opened there", picked == ns2.Favorites()[2])
 if item then item.sub[3][2]() end
-Check("Edit favorites...: the Favorites tab", tab2:IsShown() and ns2.FavoritesPage():IsShown())
+Check("Edit favorites...: they open", Back(ns2) and ns2.FavoritesPage():IsShown())
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop

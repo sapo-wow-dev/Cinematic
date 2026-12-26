@@ -459,11 +459,10 @@ local function Sweep(r)
 end
 
 -- Help & Community (2026-12-05, "combine community and help"): the two hubs
--- one line. The old name Community opens New Features, its own line lit
--- under Updates (left list folded open), the path through its band; the
--- hub's list Help then a submenu each band; Thanks opens on its own line.
+-- one line, lit for each of its pages (no lines under it since 2026-12-26).
+-- The old name Community opens New Features; the hub's list flat, Help first.
 local function HelpCommunity(r)
-	if not (ns.OpenOptions and ns.TestHubMenuItems and ns.TestLineOf) then
+	if not (ns.OpenOptions and ns.TestHubMenuItems) then
 		return r:Skip("the settings' test calls aren't there (reload?)")
 	end
 	local L = ns.L
@@ -477,25 +476,22 @@ local function HelpCommunity(r)
 	local page = ns.ShownOptionsPage and ns.ShownOptionsPage()
 	local bar = BarOf("New features")
 	local path = bar and PathText(bar) or "no top line"
-	local want = ("%s > %s > %s > %s"):format(L["Cinematic"], L["Help & Community"], L["Updates"], L["New Features"])
+	local want = ("%s > %s > %s"):format(L["Cinematic"], L["Help & Community"], L["New Features"])
 	r:Verdict(path == want, ("Community opens New Features: page %s, path %s (want %s)"):format(tostring(page), path, want))
-	r:Verdict(Lit() == L["New Features"], ("its own line lit in the left list: %q"):format(Lit()))
+	r:Verdict(Lit() == L["Help & Community"], ("its area's line lit in the left list: %q"):format(Lit()))
 	local over = bar and BarOverlaps(bar) or {}
 	r:Verdict(#over == 0, "its top line overlaps nothing: " .. (#over == 0 and "none" or table.concat(over, "; ")))
-	local list, bands = ns.TestHubMenuItems("Help") or {}, {}
-	for _, item in ipairs(list) do if item.band then bands[#bands + 1] = item[1] .. " (" .. #item.items .. ")" end end
-	-- (Exactly its three bands and Help, nothing else: its dev copy's Module
-	-- Editor once sat there as a Dev band over the Dev hub's line, q65e1.)
-	r:Verdict(list[1] and list[1].page == "Help" and #bands == 3 and #list == 4,
-		("the hub's list: %s first, bands %s, %d lines"):format(tostring(list[1] and list[1].page),
-		table.concat(bands, ", "), #list))
+	local list, groups = ns.TestHubMenuItems("Help") or {}, 0
+	for _, item in ipairs(list) do if item.band or item.items then groups = groups + 1 end end
+	r:Verdict(list[1] and list[1].page == "Help" and groups == 0 and #list == #ns.HubIcons("Help"),
+		("the hub's list: %s first, %d pages, %d groups"):format(tostring(list[1] and list[1].page), #list, groups))
 	local devHas
 	for _, icon in ipairs(ns.HubIcons("Dev")) do if icon.name == "Module Editor" then devHas = true end end
-	r:Verdict(not ns.isDev or (devHas and not ns.TestLineOf("Help", "Module Editor")),
+	r:Verdict(not ns.isDev or devHas,
 		("Module Editor in the Dev hub (%s), not Help & Community's"):format(tostring(devHas)))
 	local kitBox = ns.padTestBox
 	if kitBox then kitBox:Hide() end
-	r:Shot("Help & Community at New Features, the left list folded open")
+	r:Shot("Help & Community at New Features, its line lit")
 	local hubStep
 	for _, crumb in ipairs(bar and bar.crumbs or {}) do
 		if crumb:IsVisible() and crumb.step and crumb.step.list then hubStep = crumb end
@@ -515,8 +511,8 @@ local function HelpCommunity(r)
 	r:Sleep(0.8)
 	local thanks = BarOf("Thanks")
 	local thanksPath = thanks and PathText(thanks) or "no top line"
-	r:Verdict(Lit() == L["Thanks"] and thanksPath:find(L["Community"] .. " > " .. L["Thanks"], 1, true) ~= nil,
-		("Thanks on its own line (%q), path %s"):format(Lit(), thanksPath))
+	r:Verdict(Lit() == L["Help & Community"] and thanksPath:find(L["Help & Community"] .. " > " .. L["Thanks"], 1, true) ~= nil,
+		("Thanks on its area's line (%q), path %s"):format(Lit(), thanksPath))
 	-- (2026-12-09, the user: Addons out of the left list, the Interface hub's
 	-- last band. Help's "Another addon's frames?" button opens it, as does the
 	-- old name Addons; on its own line, lit, under Interface.)
@@ -863,397 +859,28 @@ local function HubCards(r)
 				Want(hub, function(state) return state.name ~= page end), page)
 		end
 	end
-	-- Every band's General page: opened by its band's line in the left list
-	-- (as a click on it: the line's page shown), its top line, its cards.
-	local ids = {}
-	for id in pairs(ns.bandPages or {}) do ids[#ids + 1] = id end
-	table.sort(ids)
-	r:Verdict(#ids > 0, ("%d band pages: %s"):format(#ids, table.concat(ids, ", ")))
-	for _, id in ipairs(ids) do
-		local hub, band, sub = id:match("^([^/]+)/([^/]+)/?(.*)$")
-		if sub == "" then sub = nil end
-		local page = ns.settingsCanvases[id]
-		local line = ns.TestLineFrame and ns.TestLineFrame(id)
-		r:Verdict(hub == "Style" and line == nil or line ~= nil and line.target == id,
-			("%s: its band's line opens it (%s)"):format(id, hub == "Style" and "Style: no lines" or tostring(line and line.target)))
-		local category = ns.TestLineCategory and ns.TestLineCategory(id)
-		local _, shown = Page(id, function()
-			-- (Its line picked, as a click on it does; Style's bands have none: opened by id.)
-			if category and type(category) == "table" and ns.PickSettingsCategory and _G.SettingsPanel then
-				ns.OpenOptions(ns.HubIcons(hub)[1].name) -- (the window open, on its hub)
-				ns.PickSettingsCategory(_G.SettingsPanel, category)
-			else
-				ns.OpenOptions(id)
-			end
-		end, function() return page and page.bandLists and page.bandLists[id] or nil end, page and page.content,
-			Want(hub, function(state) return state.section == band and (not sub or state.sub == sub) end))
-		r:Verdict(shown == id, ("%s: the page shown %s, its line lit %s"):format(id, tostring(shown),
-			tostring(ns.TestLineOf(hub, id))))
-		-- (No heading saying the page's title again: qe792's shots had
-		-- "Visions" under "Visions" on Style > Visions.)
-		local list = page and page.bandLists and page.bandLists[id]
-		local own, repeated = sub and ns.L[sub] or ns.BandLabel(band), {}
-		for _, group in ipairs(list and list.groups or {}) do
-			if group[1] == own then repeated[#repeated + 1] = tostring(group[1]) end
-		end
-		r:Verdict(#repeated == 0, ("%s: no heading repeats its title %s: %s"):format(id, tostring(own),
-			#repeated == 0 and "none" or table.concat(repeated, ", ")))
-		local bar = BarOf(id)
-		local path = bar and PathText(bar) or "no top line"
-		local _, hubLabel = ns.HubCardPages(hub)
-		local want = ns.L["Cinematic"] .. " > " .. tostring(hubLabel) .. " > " .. ns.BandLabel(band) .. (sub and (" > " .. ns.L[sub]) or "")
-		r:Verdict(path == want, ("%s: its top line %s"):format(id, path))
-	end
 	-- A card's click opens its page (the Addons hub's, its General new).
 	-- (Opened first: its cards are made as it's first opened, and a proven
 	-- Addons above left it unopened, q8e8b "no Addons card to click".)
 	-- (Proven 2026-12-06 on the Addons hub's General; moved to Interface > Addons
 	-- 2026-12-09, so checked again: proven mark taken off.)
-	-- (Interface > Addons since 2026-12-09: its band page's cards.)
-	ns.OpenOptions("UI Manager/Addons")
+	ns.OpenOptions("HUD:hud")
 	r:Sleep(0.5)
-	local holder = ns.hubCardsMade and ns.hubCardsMade["UI Manager/Addons"]
+	local holder = ns.hubCardsMade and ns.hubCardsMade["UI Manager"]
 	local first = holder and holder.groups[1] and holder.groups[1][2][1]
 	if first then
 		ns.OpenOptions(first.open) -- (what the card's OnClick does)
 		r:Sleep(0.8)
 		local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
-		r:Verdict(shown == first.open, ("Addons' %s card opens it: %s shown"):format(first.open, tostring(shown)))
+		r:Verdict(shown == first.open, ("Interface's %s row opens it: %s shown"):format(first.open, tostring(shown)))
 	else
-		r:Fail("no Addons card to click")
+		r:Fail("no Interface row to click")
 	end
 	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
 		pcall(HideUIPanel, _G.SettingsPanel)
 	end
 end
 
--- The Camera page in two tabs (2026-12-06, the user: "When a player sees this
--- page they see all this scripts scenes triggers etc and get confused"):
--- General, the cameras that play by themselves (their switches: step
--- cameratoggles) under the Special Cams' tiles; Advanced, the Scenes, Triggers and
--- Scripts cards. Each tab as shown: what's on it, nothing overlapping, the
--- room around the cards, a shot.
-local function CameraTabs(r)
-	local canvas = ns.settingsCanvases and ns.settingsCanvases.Cameras
-	if not (ns.OpenOptions and canvas) then return r:Skip("no Cameras page (Cameras left out?)") end
-	ns.OpenOptions("Cameras")
-	r:Sleep(0.8)
-	local special = canvas.cameraGrid
-	-- (2026-12-18: no Advanced tab, no cards for Scenes, Triggers, Scripts: Auto Cams' lines.)
-	local making = ns.hubCardsMade and ns.hubCardsMade["Camera:Cameras"]
-	if not special then
-		return r:Fail("the page isn't there: no Special Cams (reload?)")
-	end
-	r:Verdict(making == nil, "no Advanced cards made (the tab is gone): " .. tostring(making ~= nil))
-	local root = canvas.content or canvas
-	local function Look(label, holder)
-		local hits = r:Overlaps(holder, root)
-		r:Verdict(#hits == 0, label .. ": the cards overlap nothing: " .. (#hits == 0 and "none" or table.concat(hits, "; ")))
-		local above, aboveWhat, below, belowWhat = CardGaps(holder, root)
-		local function Fits(gap) return gap == nil or (gap >= 6 and gap <= 40) end
-		r:Verdict(Fits(above) and Fits(below), ("%s: room above the cards %s (%s), below %s (%s)"):format(label,
-			above and ("%.0f"):format(above) or "none", tostring(aboveWhat), below and ("%.0f"):format(below) or "none",
-			tostring(belowWhat)))
-	end
-	-- Everything drawn under the cards, in the page's view (2026-12-06, the
-	-- user: "find them": faint icons under the Shoulder Cam card on General,
-	-- two blue ones lower on Advanced, the same spots in q2c42's shots and
-	-- qbcbf's). Every frame the game has (EnumerateFrames: a test, once a tab),
-	-- each shown texture of it whose middle is in the view's width and between
-	-- the cards' bottom and the view's: named, its file, alpha, place, owner.
-	local function Name(frame)
-		if not frame then return "nil" end
-		local ok, name = pcall(frame.GetDebugName, frame)
-		if ok and name and name ~= "" then return name end
-		return frame.GetName and frame:GetName() or tostring(frame)
-	end
-	local function Below(label, holder)
-		-- (In screen pixels: frames behind the window have another scale.)
-		local view = canvas.scroll or canvas
-		local vs, hs = view:GetEffectiveScale(), holder:GetEffectiveScale()
-		local left, right, bottom = view:GetLeft(), view:GetRight(), view:GetBottom()
-		local top = holder:GetBottom()
-		if not (left and right and bottom and top) then return r:Log(label .. ": below the cards: no place to look") end
-		left, right, bottom, top = left * vs, right * vs, bottom * vs, top * hs
-		local panel = _G.SettingsPanel
-		local found, seen = {}, { inside = 0, behind = 0 }
-		-- (Plates left out: unmeasurable (q0897) and secret (qcdc5). pcall and
-		-- the secret check kept, in case.)
-		local secret = _G.issecretvalue
-		local Walk, skipped = nil, 0
-		local function Visit(frame, where)
-			if frame == panel and where == "behind" then return end -- (walked as inside)
-			-- (Forbidden first: even GetName errors on one, q670a.)
-			if frame.IsForbidden and frame:IsForbidden() then return end
-			local name = frame.GetName and frame:GetName()
-			if name and name:find("^NamePlate") then return end
-			if not (frame:IsVisible() and frame.GetRegions) then return end
-			for _, region in ipairs({ frame:GetRegions() }) do
-				if region:IsObjectType("Texture") and region:IsVisible() then
-					local ok, x, y = pcall(region.GetCenter, region)
-					if ok and secret and (secret(x) or secret(y)) then ok = false end
-					local s = ok and x and region:GetEffectiveScale() or 1
-					if ok and x then x, y = x * s, y * s end
-					if ok and x and x > left and x < right and y < top - 2 and y > bottom then
-						seen[where] = seen[where] + 1
-						if #found < 40 then
-							local file = region.GetTextureFileID and region:GetTextureFileID() or region:GetTexture()
-							local w, h = region:GetSize()
-							-- (GetEffectiveAlpha: not on Forever's textures, qde10.)
-							local alpha = region.GetEffectiveAlpha and region:GetEffectiveAlpha() or region:GetAlpha()
-							found[#found + 1] = ("%s: %s (file %s, alpha %.2f, frame alpha %.2f, %dx%d at %d,%d px, layer %s, frame %s level %d %s, parent %s)")
-								:format(where, Name(region), tostring(file), alpha or -1, frame:GetEffectiveAlpha() or -1,
-									w or 0, h or 0, x - left, top - y, tostring(region:GetDrawLayer()), Name(frame),
-									frame:GetFrameLevel(), tostring(frame:GetFrameStrata()), Name(frame:GetParent()))
-						end
-					end
-				end
-			end
-			for _, child in ipairs({ frame:GetChildren() }) do Walk(child, where) end
-		end
-		-- (Each frame on its own: one the game won't let us read is counted
-		-- and left, not the end of the walk: q0897, qcdc5, q670a stopped on one.)
-		function Walk(frame, where)
-			if not pcall(Visit, frame, where) then skipped = skipped + 1 end
-		end
-		if panel then Walk(panel, "inside") end
-		Walk(UIParent, "behind")
-		r:Log(("%s: shown textures under the cards, in the page's view: %d in the settings window, %d behind it (%d frame(s) unreadable)")
-			:format(label, seen.inside, seen.behind, skipped))
-		for _, line in ipairs(found) do r:Log("  under: " .. line) end
-	end
-	-- The settings window's own background, read as it is (2026-12-06, the
-	-- user: why does the window let things behind show through?). Blizzard's
-	-- source: SettingsFrameTemplate's Bg (FlatPanelBackgroundTemplate, its
-	-- TopSection, BottomEdge and corners tinted PANEL_BACKGROUND_COLOR, a
-	-- color the game sets, not in the exported Lua), plus the Options_InnerFrame
-	-- atlas over the middle. Logged: that color, each piece's alpha and tint,
-	-- the window's own alpha.
-	local function WindowBack()
-		local panel = _G.SettingsPanel
-		if not panel then return r:Log("window back: no SettingsPanel") end
-		local color = _G.PANEL_BACKGROUND_COLOR
-		local cr, cg, cb, ca
-		if color and color.GetRGBA then cr, cg, cb, ca = color:GetRGBA() end
-		r:Log(("window back: PANEL_BACKGROUND_COLOR %s; window alpha %.2f, effective %.2f"):format(
-			cr and ("%.2f %.2f %.2f a %.2f"):format(cr, cg, cb, ca or -1) or "nil", panel:GetAlpha(), panel:GetEffectiveAlpha()))
-		local bg = panel.Bg
-		for _, key in ipairs({ "TopSection", "BottomEdge", "BottomLeft", "BottomRight" }) do
-			local tex = bg and bg[key]
-			if tex then
-				local vr, vg, vb, va = tex:GetVertexColor()
-				r:Log(("window back: Bg.%s shown %s, alpha %.2f, tint %.2f %.2f %.2f a %.2f, file %s"):format(key,
-					tostring(tex:IsShown()), tex:GetAlpha(), vr or -1, vg or -1, vb or -1, va or -1,
-					tostring(tex.GetTextureFileID and tex:GetTextureFileID() or tex:GetTexture())))
-			else
-				r:Log("window back: no Bg." .. key)
-			end
-		end
-		if bg then
-			r:Log(("window back: Bg frame shown %s, alpha %.2f, level %d"):format(tostring(bg:IsShown()), bg:GetAlpha(),
-				bg:GetFrameLevel()))
-		end
-		for _, region in ipairs({ panel:GetRegions() }) do
-			if region:IsObjectType("Texture") then
-				local atlas = region.GetAtlas and region:GetAtlas()
-				local va = select(4, region:GetVertexColor())
-				r:Log(("window back: own texture %s, atlas %s, alpha %.2f, tint a %.2f, layer %s"):format(
-					tostring(region.GetTextureFileID and region:GetTextureFileID()), tostring(atlas), region:GetAlpha(),
-					va or -1, tostring(region:GetDrawLayer())))
-			end
-		end
-	end
-	local kitBox = ns.padTestBox
-	WindowBack()
-	-- No backing of ours under the page (2026-12-10, the user didn't like the
-	-- solid one, added 2026-12-06): the window's page area (its Container)
-	-- holds only pages, so no shown frame there but our page has a shown
-	-- texture over the page's whole view. Our pages sit on the game's own 80%
-	-- window, as its pages do.
-	local function NoBacking(label)
-		local box = _G.SettingsPanel and _G.SettingsPanel.Container
-		local view = canvas.scroll or canvas
-		if not box then return r:Fail(label .. ": no SettingsPanel.Container") end
-		local vs = view:GetEffectiveScale()
-		local found = {}
-		for _, child in ipairs({ box:GetChildren() }) do
-			if child ~= canvas and child:IsVisible() and not ns.shownSettingsCanvases[child] then
-				for _, region in ipairs({ child:GetRegions() }) do
-					if region:IsObjectType("Texture") and region:IsVisible() and region:GetLeft() and view:GetLeft() then
-						local s = region:GetEffectiveScale()
-						if region:GetLeft() * s <= view:GetLeft() * vs + 1 and region:GetRight() * s >= view:GetRight() * vs - 1
-							and region:GetTop() * s >= view:GetTop() * vs - 1 and region:GetBottom() * s <= view:GetBottom() * vs + 1 then
-							found[#found + 1] = (child:GetDebugName() or "?") .. " / " .. tostring(region:GetDrawLayer())
-						end
-					end
-				end
-			end
-		end
-		r:Verdict(#found == 0, ("%s: no backing over the page's view (window's own 80%% back shows): %s"):format(label,
-			#found == 0 and "none" or table.concat(found, ", ")))
-	end
-	NoBacking("General")
-	r:Sleep(0.4)
-	r:Verdict(special:IsVisible(), "General: the Special Cams' grid " .. tostring(special:IsVisible()))
-	local shoulderTile = false
-	for _, tile in ipairs(canvas.specialTiles or {}) do
-		if tile:IsVisible() and tile.page == "Shoulder Cam" then shoulderTile = true end
-	end
-	r:Verdict(shoulderTile, "General: Shoulder Cam is a Special Cams tile: " .. tostring(shoulderTile))
-	Look("General, Special Cams", special)
-	Below("General", special)
-	if kitBox then kitBox:Hide() end
-	r:Shot("Camera > General: the Special Cams only", { behind = _G.SettingsPanel })
-	if kitBox then kitBox:Show() end
-	-- (As a player sees it: no kit panel behind the window, the game's own
-	-- window back alone, as on its own pages.)
-	r:Sleep(0.3)
-	if kitBox then kitBox:Hide() end
-	r:Shot("Camera > General as a player sees it (no test background behind the window)")
-	if kitBox then kitBox:Show() end
-	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
-		pcall(HideUIPanel, _G.SettingsPanel)
-	end
-	r:Sleep(0.3)
-	-- (Closed: none of our pages counted as shown.)
-	r:Verdict(next(ns.shownSettingsCanvases or {}) == nil,
-		"window closed: none of our pages counted as shown: " .. tostring(next(ns.shownSettingsCanvases or {}) == nil))
-end
-
--- The on/off switches under the cameras' icons on Camera > General
--- (2026-12-12, the user: "a control on this page to turn cams off easily"):
--- each where it should be as drawn (in its tile, under the whole name, over
--- nothing), none on a camera no scene plays; the Fish camera's and Shoulder
--- Cam's clicked twice, each scene and the page back as they were; greyed with
--- the Scenes page off. (Which scenes come back, every camera:
--- Tools/offline/cameratoggles.lua.)
-local function CameraToggles(r)
-	local canvas = ns.settingsCanvases and ns.settingsCanvases.Cameras
-	if not (ns.OpenOptions and canvas) then return r:Skip("no Cameras page (Cameras left out?)") end
-	local db = ns.GetDB()
-	-- (The undo first: a stop between two clicks puts these back.)
-	local kept = {}
-	for key, value in pairs(db.groupKept or {}) do kept[key] = value end
-	r:Set("groupKept", kept)
-	if db.sceneOffFishing ~= nil then r:Set("sceneOffFishing", db.sceneOffFishing) end
-	local shoulderKey = ns.PageSwitchKey("Shoulder Cam")
-	if shoulderKey then r:Set(shoulderKey, db[shoulderKey]) end
-	r:Set("cameraModes", true)
-	r:Set("cameraScenes", true)
-	local general = canvas
-	ns.OpenOptions("Cameras")
-	r:Sleep(0.8)
-	local all, fish, shoulder = {}, nil, nil
-	for _, tile in ipairs(general.specialTiles or {}) do
-		if tile:IsVisible() then
-			all[#all + 1] = tile
-			if tile.page == "Shoulder Cam" then shoulder = tile end
-		end
-	end
-	if not canvas.cameraTiles then return r:Fail("no camera tiles to look at (reload?)") end
-	local root = canvas.content or canvas
-	for _, tile in ipairs(canvas.cameraTiles) do
-		if tile:IsVisible() then
-			all[#all + 1] = tile
-			if tile.script and tile.script.id == "fish" then fish = tile end
-		end
-	end
-	local bad, switches = {}, 0
-	for _, tile in ipairs(all) do
-		local name, switch = tile.name:GetText() or "?", tile.switch
-		if switch and switch:IsVisible() then
-			switches = switches + 1
-			-- (A row since 2026-12-18: the name left of its switch, the switch inside the row.)
-			local gap = switch:GetLeft() - tile.name:GetRight()
-			local inside = tile:GetRight() - switch:GetRight()
-			r:Log(("  %s: name %.1f wide, %.1f left of its switch, %.1f in from the row's end, %s%s"):format(name,
-				tile.name:GetWidth(), gap, inside, switch.on and "on" or "off", switch.why and ", greyed" or ""))
-			if gap < 0.5 or inside < 2 then bad[#bad + 1] = ("%s: %.1f apart, %.1f in"):format(name, gap, inside) end
-			for _, hit in ipairs(r:Overlaps(switch, root)) do bad[#bad + 1] = name .. " covers " .. hit end
-		else
-			r:Log(("  %s: no switch, its line %q"):format(name, tile.count:GetText() or ""))
-			if tile.script and (tile.count:GetText() or "") == "" then bad[#bad + 1] = name .. ": no switch and no words" end
-		end
-	end
-	r:Verdict(switches >= 9 and #bad == 0, ("%d switches on %d tiles, each right of its name and inside its row: %s"):format(
-		switches, #all, #bad == 0 and "all" or table.concat(bad, "; ")))
-	-- (Three rows of cameras fit the window: no scroll bar. The grid counted an
-	-- empty gap under its last row, a bar for nothing: qf031's shots.)
-	local range = canvas.scroll and canvas.scroll:GetVerticalScrollRange() or 0
-	r:Log(("  page: content %.1f tall, the view %.1f, scroll range %.1f"):format(root:GetHeight(),
-		canvas.scroll and canvas.scroll:GetHeight() or 0, range))
-	if #all - #(general.specialTiles or {}) <= 18 then
-		r:Verdict(range < 0.5, ("nothing to scroll to: range %.1f"):format(range))
-	end
-	local function Shot(label)
-		local kitBox = ns.padTestBox
-		if kitBox then kitBox:Hide() end
-		r:Shot(label, { behind = _G.SettingsPanel })
-		if kitBox then kitBox:Show() end
-	end
-	Shot("Camera > Auto Cams: a switch beside each camera")
-	local function Close()
-		if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
-			pcall(HideUIPanel, _G.SettingsPanel)
-		end
-	end
-	if r:Proven("the clicks and the greying, seen in qf031 (Forever, 5/5)") then return Close() end
-	-- Every scene, on or off, as text.
-	local function Scenes()
-		local list = {}
-		for _, row in ipairs(ns.CameraRowOrder()) do list[#list + 1] = row .. (ns.CameraRowOn(row) and "+" or "-") end
-		return table.concat(list, " ")
-	end
-	if fish and fish.switch and fish.switch:IsVisible() then
-		local before, was = Scenes(), fish.switch.on
-		fish.switch:Click()
-		r:Sleep(0.3)
-		local middle, now = Scenes(), fish.switch.on
-		r:Verdict(now == not was and middle ~= before, ("Fish camera: a click turns it %s (was %s)"):format(
-			now and "on" or "off", was and "on" or "off"))
-		Shot("Camera > Auto Cams: the Fish camera's switch flipped")
-		fish.switch:Click()
-		r:Sleep(0.3)
-		r:Verdict(Scenes() == before and fish.switch.on == was, "Fish camera: a second click, every scene as it was: " ..
-			(Scenes() == before and "yes" or before .. " | " .. Scenes()))
-	else
-		r:Skip("Fish camera: in no scene here, no switch to click")
-	end
-	-- (Its tile paints only while General shows: that page for this.)
-	ns.OpenOptions("Cameras")
-	r:Sleep(0.6)
-	if shoulder and shoulder.switch and shoulderKey then
-		local was = db[shoulderKey] and true or false
-		shoulder.switch:Click()
-		r:Sleep(0.3)
-		local flipped = (db[shoulderKey] and true or false) == not was and shoulder.switch.on == not was
-		shoulder.switch:Click()
-		r:Sleep(0.3)
-		r:Verdict(flipped and (db[shoulderKey] and true or false) == was and shoulder.switch.on == was,
-			("Shoulder Cam: its switch turns its page %s and back (%s)"):format(was and "off" or "on", shoulderKey))
-	else
-		r:Fail("Shoulder Cam: no switch on its tile")
-	end
-	r:Set("cameraScenes", false)
-	ns.lowHealthKit.Refresh() -- (as the Scenes page's own switch does)
-	r:Sleep(0.4)
-	local greyed, before = 0, Scenes()
-	for _, tile in ipairs(canvas.cameraTiles) do
-		if tile:IsVisible() and tile.switch and tile.switch:IsVisible() and tile.switch.why then greyed = greyed + 1 end
-	end
-	if fish and fish.switch then fish.switch:Click() end
-	r:Sleep(0.2)
-	r:Verdict(greyed >= 8 and Scenes() == before, ("Scenes page off: %d switches greyed, a click changes nothing"):format(greyed))
-	Shot("Camera > General with the Scenes page off: the switches greyed")
-	r:Set("cameraScenes", true)
-	r:Sleep(0.3)
-	Close()
-end
-
--- Camera > Auto Cams, the one page (2026-12-25, the user: "build it all"): every camera's row, a camera's page with
--- what starts it, where and how it moves, a trigger's switch, a camera of yours renamed or deleted from + More, the order
--- and the log. As drawn: nothing over anything, the picture moving, a shot of each. (Which settings each writes, every
--- camera and trigger: Tools/offline/autocamspage.lua.) What it changes it puts back.
 local function CameraView(r)
 	local canvas = ns.settingsCanvases and ns.settingsCanvases["Camera/Cameras"]
 	if not (ns.OpenOptions and canvas) then return r:Skip("no Auto Cams page (Cameras left out?)") end
@@ -1362,132 +989,6 @@ local function CameraView(r)
 	r:Verdict(not (made and ns.MyCameraScript(made.id)), "the test camera is cleaned up")
 end
 
--- Every hub folds open in the left list (2026-12-06, the user: "the
--- cascading options for pages like atmoshere"): Camera, Atmosphere, Quality
--- of Life (Wheels a band again, the user's pick) and Addons, as Interface,
--- Visions and Help & Community. A page of each opened: the left list folded
--- open to its own line, lit. A band of one page (Audio, Forever's Shoulder
--- Cam) its own line, no band line over it. A shot a hub.
-local FOLD_PAGES = {
-	{ "Atmosphere", "Tint", "Atmosphere/Tint/Tint" }, { "Atmosphere", "Audio", "Atmosphere/Audio" },
-	{ "Camera", "Scenes", "Camera/Cameras" }, { "Camera", "Shoulder Cam" },
-	{ "Quality of life", "Fishing", "Quality of life/Helpers/Fishing" },
-	{ "Quality of life", "Master wheel", "Quality of life/Wheels/Master wheel" },
-	{ "UI Manager", "Addon Links", "UI Manager/Addons/Addon Links" }, -- (Interface > Addons since 2026-12-09)
-}
--- (The left list's arrows, 2026-12-06, the user: "hide the > unless one is
--- expanded": of our lines that fold, only an open one shows its arrow. Lines
--- with the game's +/- hidden under ours (cineToggle): shown arrows, hidden.)
-local function Arrows(panel)
-	local list = panel and panel.GetCategoryList and panel:GetCategoryList()
-	local box = list and list.ScrollBox
-	local shown, hidden = 0, 0
-	if box and box.ForEachFrame then
-		box:ForEachFrame(function(button)
-			if button.cineToggle and button.cineArrow then
-				if button.cineArrow:IsShown() then shown = shown + 1 else hidden = hidden + 1 end
-			end
-		end)
-	end
-	return shown, hidden
-end
--- (What the list should show: from Cinematic's line down, each drawn line
--- with lines under it open or folded. Earlier steps' hubs stay open (q888b:
--- Camera, Atmosphere and Addons at once), so counted, not guessed.)
-local function FoldLines()
-	local open, folded = 0, 0
-	local function Walk(category)
-		for _, kid in ipairs(category.GetSubcategories and category:GetSubcategories() or {}) do
-			local kids = kid.GetSubcategories and kid:GetSubcategories() or {}
-			if #kids > 0 then
-				if kid.IsExpanded and kid:IsExpanded() then
-					open = open + 1
-					Walk(kid)
-				else
-					folded = folded + 1
-				end
-			end
-		end
-	end
-	if ns.settingsCategory then Walk(ns.settingsCategory) end
-	return open, folded
-end
-local function HubFold(r)
-	if not (ns.OpenOptions and ns.TestLineOf) then return r:Skip("the settings' test calls aren't there (reload?)") end
-	local panel = _G.SettingsPanel
-	local function Lit()
-		local category = panel and panel.GetCurrentCategory and panel:GetCurrentCategory()
-		return category and category.GetName and category:GetName() or "?"
-	end
-	local kitBox, shot = ns.padTestBox, {}
-	for _, each in ipairs(FOLD_PAGES) do
-		local hub, page, want = each[1], each[2], each[3]
-		if not ns.settingsCanvases[page] then
-			r:Log(hub .. ": no " .. page .. " page here (part left out, or this client has none)")
-		else
-			local line = ns.TestLineOf(hub, page)
-			r:Verdict(line ~= nil and (want == nil or line == want),
-				("%s: %s's line %s%s"):format(hub, page, tostring(line), want and (" (want " .. want .. ")") or ""))
-			ns.OpenOptions(page)
-			r:Sleep(0.8)
-			local label
-			for _, icon in ipairs(ns.HubIcons(hub)) do if icon.name == page then label = icon.label end end
-			r:Verdict(Lit() == label, ("%s: opening %s lights its own line: %q lit (want %q)"):format(hub, page,
-				Lit(), tostring(label)))
-			-- (An arrow on each open line, none on a folded one, and some of each.)
-			local shown, hidden = Arrows(panel)
-			local open, folded = FoldLines()
-			r:Verdict(shown == open and hidden == folded and open >= 1 and folded >= 1,
-				("%s: arrows only on open lines: %d shown (%d open), %d without (%d folded)"):format(hub,
-				shown, open, hidden, folded))
-			if not shot[hub] then
-				shot[hub] = true
-				if kitBox then kitBox:Hide() end
-				r:Shot(hub .. " folded open in the left list at " .. tostring(label), { behind = panel })
-				if kitBox then kitBox:Show() end
-			end
-		end
-	end
-	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
-end
-
--- Addons' Loaded card: one line, its chips Find frames, Not running, Support
--- files kept on it (2026-12-06, the user: "Keep Loaded's chips", the one card
--- with chips once the rest went to one line; qea58's shot showed Loaded draws
--- no tabs for them). Each inside the card, on its line, left of its dot; the
--- Not running chip clicked (the one real action) opens that part, its line lit.
-local function HubChips(r)
-	if not ns.OpenOptions then
-		return r:Skip("the settings' test calls aren't there (reload?)")
-	end
-	local panel = _G.SettingsPanel
-	-- (Interface > Addons since 2026-12-09: its band page's cards.)
-	ns.OpenOptions("UI Manager/Addons")
-	r:Sleep(0.6)
-	local holder = ns.hubCardsMade and ns.hubCardsMade["UI Manager/Addons"]
-	if not holder then return r:Fail("Interface > Addons' cards not made") end
-	local card
-	for _, each in ipairs(holder.cards or {}) do
-		if each.entry.open == "Advanced Frames" then card = each end
-	end
-	if not card then return r:Fail("no Loaded card on Addons General") end
-	r:Verdict(math.abs(card:GetHeight() - 44) < 0.5, ("the Loaded card one line: %.0f tall"):format(card:GetHeight()))
-	-- (Each chip by its words: StylePages' Chip keeps them in chip.text.)
-	local found = {}
-	for _, chip in ipairs(card.chips or {}) do found[chip.text:GetText()] = chip end
-	-- (No chips on Loaded's row since 2026-12-17, the user: its parts stay in the left list.)
-	r:Verdict(next(found) == nil, "the Loaded row draws no chips")
-	-- (Its hits returned, not said: a verdict, q7d65 judged nothing.)
-	local hits = r:Overlaps(holder, panel)
-	r:Verdict(#hits == 0, "Addons' cards overlap nothing: " .. (#hits > 0 and table.concat(hits, "; ") or "none"))
-	local kitBox = ns.padTestBox
-	if kitBox then kitBox:Hide() end
-	if _G.GameTooltip then _G.GameTooltip:Hide() end
-	r:Shot("Addons > General, the Loaded card one line with its three chips", { behind = panel })
-	if kitBox then kitBox:Show() end
-	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
-end
-
 -- Style in the Cinematic page (2026-12-09: no line of its own; hidden with
 -- redirectCategory a line cost gamepad blocked lines, stylelinepad): its pages
 -- opening by code under the page's Style tab with their path, the Cinematic
@@ -1535,12 +1036,12 @@ local function StyleLine(r)
 	-- (Placed under the page's tabs, the page's full height: no outer scroll.)
 	local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
 	local holder = main and main.hubHolder
-	local tabBottom = main and main.settingsTab and main.settingsTab:GetBottom()
+	local tabBottom = main and main:GetTop() and main:GetTop() - 20 -- (no tab row since 2026-12-25: under the page's title)
 	local top, bottom = holder and holder:GetTop(), holder and holder:GetBottom()
 	local viewBottom = main and main:GetBottom()
 	local range = main and main.scroll and main.scroll:GetVerticalScrollRange()
 	r:Verdict(top and tabBottom and top <= tabBottom + 0.5 and bottom and viewBottom and bottom >= viewBottom - 1
-		and (range or 99) <= 20, ("the hub under the tabs (top %s, tabs' bottom %s), down to the page's bottom (%s, view %s), "
+		and (range or 99) <= 20, ("the hub under the title (top %s, under %s), down to the page's bottom (%s, view %s), "
 		.. "outer scroll %s"):format(tostring(top), tostring(tabBottom), tostring(bottom), tostring(viewBottom), tostring(range)))
 	local hubOver = bar and BarOverlaps(bar) or {}
 	r:Verdict(#hubOver == 0, "the hub's top line overlaps nothing: " .. (#hubOver == 0 and "none" or table.concat(hubOver, "; ")))
@@ -1629,7 +1130,7 @@ local function QolBand(r)
 	r:Sleep(0.8)
 	local bar = BarOf("Master wheel")
 	local path = bar and PathText(bar) or "no top line"
-	local want = ("%s > %s > %s > %s"):format(L["Cinematic"], L["Quality of Life"], L["Wheels"], L["Master Wheel"])
+	local want = ("%s > %s > %s"):format(L["Cinematic"], L["Quality of Life"], L["Master Wheel"])
 	r:Verdict(path == want, ("the old name Wheels opens the Master Wheel: %s (want %s)"):format(path, want))
 	local current = panel and panel.GetCurrentCategory and panel:GetCurrentCategory()
 	r:Verdict(qol ~= nil and current == qol, "the Quality of Life line lit")
@@ -1659,84 +1160,6 @@ local function QolBand(r)
 	if ns.padTestBox then ns.padTestBox:Hide() end
 	r:Shot("Quality of Life at the Master Wheel, its Wheels band")
 	if ns.padTestBox then ns.padTestBox:Show() end
-	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
-end
-
--- A band's step in the path a list too (2026-12-06, the user's Visions >
--- Combat > Heal Vision: "combat should have links to the combat visions"):
--- its arrow, its click opens only its band's pages, Heal Vision marked; shot open.
-local function BandList(r)
-	if not ns.ModuleLoaded("visions") then return r:Skip("Visions left out: no Heal Vision page") end
-	if not ns.TestHubMenuItems then return r:Skip("the settings' test calls aren't there (reload?)") end
-	ns.OpenOptions("Heal Vision")
-	r:Sleep(0.8)
-	local bar = BarOf("Heal Vision")
-	local path = bar and PathText(bar) or "no top line"
-	local bandStep
-	for _, crumb in ipairs(bar and bar.crumbs or {}) do
-		if crumb:IsVisible() and crumb.step and crumb.step.band then bandStep = crumb end
-	end
-	r:Verdict(bandStep ~= nil and bandStep.arrow:IsVisible() and bandStep:IsMouseEnabled(),
-		("its band's step a list, its arrow shown: %s (path %s)"):format(
-		bandStep and tostring(bandStep.text:GetText()) or "none", path))
-	if not bandStep then return end
-	local list = ns.TestHubMenuItems("Visions", bandStep.step.band) or {}
-	local names, here, folded = {}, nil, false
-	for _, item in ipairs(list) do
-		names[#names + 1] = tostring(item.page)
-		if item.here then here = item.page end
-		if item.band then folded = true end
-	end
-	r:Verdict(#list >= 2 and here == "Heal Vision" and not folded,
-		("its list: %d pages, flat, Heal Vision marked (%s): %s"):format(#list, tostring(here), table.concat(names, ", ")))
-	local over = BarOverlaps(bar)
-	r:Verdict(#over == 0, "its top line overlaps nothing: " .. (#over == 0 and "none" or table.concat(over, "; ")))
-	local kitBox = ns.padTestBox
-	if kitBox then kitBox:Hide() end
-	bandStep:GetScript("OnClick")(bandStep)
-	r:Sleep(1)
-	r:Shot("Visions > Combat: the band's list open")
-	local manager = _G.Menu and _G.Menu.GetManager and _G.Menu.GetManager()
-	if manager and manager.CloseMenus then manager:CloseMenus() end
-	r:Sleep(0.5)
-	-- The Cinematic step: a plain link, no arrow or list (its list gone
-	-- 2026-12-06, the user: "we have the left nav panel").
-	local topStep = bar.crumbs[1]
-	r:Verdict(topStep and topStep:IsVisible() and not topStep.arrow:IsVisible() and topStep.step.top == nil
-		and topStep.step.open == "", "the Cinematic step a plain link, no list arrow")
-	-- (The one you're on drawn gold in each list, the rest plain: the game's
-	-- menus draw every entry white, so white marked nothing, q1a26. What a
-	-- click draws caught by a stand-in menu, then the real one shot.)
-	local function Drawn(step)
-		local texts, kept = {}, ns.ContextMenu
-		local fake = {}
-		function fake:CreateButton(text) texts[#texts + 1] = text return fake end
-		ns.ContextMenu = function(_, make) make(nil, fake) end
-		local ran, why = pcall(step:GetScript("OnClick"), step)
-		ns.ContextMenu = kept
-		local gold, plain = {}, 0
-		for _, text in ipairs(texts) do
-			local name = text:match("^|cffffd100(.-)|r$")
-			if name then gold[#gold + 1] = name elseif not text:find("|c", 1, true) or text:find("(dev only)", 1, true) then
-				plain = plain + 1
-			end
-		end
-		return ran and table.concat(gold, ",") or ("error: " .. tostring(why)), plain, #texts
-	end
-	local gold, plain, all = Drawn(bandStep)
-	r:Verdict(gold == ns.L["Heal Vision"] and plain == all - 1,
-		("the Combat list draws %s gold, %d of %d plain"):format(gold, plain, all))
-	if kitBox then kitBox:Show() end
-	-- (One picked from it: its page opens, the path follows.)
-	local other
-	for _, item in ipairs(list) do if not item.here then other = other or item end end
-	if other then
-		other[2]()
-		r:Sleep(0.8)
-		local now = ns.ShownOptionsPage and ns.ShownOptionsPage()
-		r:Verdict(now == other.page, ("%s picked from it: page shown %s"):format(tostring(other.page), tostring(now)))
-	end
-	local panel = _G.SettingsPanel
 	if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 end
 
@@ -1852,8 +1275,6 @@ ns.TestKit.Define({
 		{ key = "sweep", title = "every page's top line and star", handsOff = true, run = Sweep },
 		{ key = "helpcommunity", title = "Help & Community: Community opens New Features, Thanks on its line, Open Addons to Interface > Addons",
 			handsOff = true, run = HelpCommunity },
-		{ key = "bandlist", title = "Visions > Combat: the band's step lists its pages",
-			handsOff = true, run = BandList },
 		{ key = "blockedways", title = "which page opens print Interface action failed, 3 tries each",
 			handsOff = true, run = BlockedWays },
 		{ key = "styleline", title = "Style: in the Cinematic page's Style tab, no left-list line, Combat Text in the Style hub",
@@ -1876,16 +1297,8 @@ ns.TestKit.Define({
 			handsOff = true, run = HubCards },
 		{ key = "unitcard", title = "Unit Frames' card: Off and On flip its three tabs' switches, CineMode on",
 			handsOff = true, run = UnitCard },
-		{ key = "cameratabs", title = "Camera: General has the automatic cameras and Special Cams, no Advanced tab",
-			handsOff = true, run = CameraTabs },
-		{ key = "cameratoggles", title = "Camera > General: an on/off switch under each camera, clicked and back",
-			handsOff = true, run = CameraToggles },
 		{ key = "cameraview", title = "Auto Cams: every view of the page, a trigger's switch, Delete asks first",
 			handsOff = true, run = CameraView },
-		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Interface > Addons fold open in the left list, arrows on open lines only",
-			handsOff = true, run = HubFold },
-		{ key = "hubchips", title = "Interface > Addons' Loaded card one line, its Find frames, Not running and Support files chips kept",
-			handsOff = true, run = HubChips },
 		-- (Quality of Life left out (qea63: loadQoL false from loadparts runs): no
 		-- line or band to look at. Loaded for the next step, one Reload; put back at
 		-- the end. Its own step: a reload picks up at the step after the one asking.)

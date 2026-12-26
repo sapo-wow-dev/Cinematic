@@ -9,8 +9,9 @@
 --           elsewhere  open on another hub's line (Cameras)
 --           first      open on the page's own line, at its first tab
 --   then    none       nothing more
---           line       a moment later its line in the left list clicked: the
---                      first tab (the user, 2026-12-11)
+--           line       a moment later away and back to its line in the left list:
+--                      still that page (its line is its hub's since 2026-12-26;
+--                      a page's own line opened its first tab before)
 --   page    a first tab, looks (Style tabs), and pages under another's icon
 -- Each cell: "asked page" / "first tab" / the page showing.
 -- (Found by the prerelease sweep, 2026-12-13: "page didn't show" on 30 pages.)
@@ -126,8 +127,6 @@ Matrix.Run({
 		return "another page"
 	end,
 	pins = {
-		{ "then=none", "asked page" },
-		{ "then=line", "another page" }, -- (its line's first tab)
-		{ "then=line page=Nameplates", "asked page" }, -- (it is the first tab)
+		{ "", "asked page" },
 	},
 })

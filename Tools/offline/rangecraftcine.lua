@@ -1,6 +1,6 @@
--- Range Vision and Craft Vision held to CineMode, and the Visions heading's Mixed (B171, B172; offline, Lua 5.1):
+-- Range Vision and Craft Vision held to CineMode, and the Overview's Visions line (B171, B172; offline, Lua 5.1):
 --   python -I Tools/offline/run.py Tools/offline/rangecraftcine.lua [forever|retail] < /dev/null
--- The heading's CineMode holds all twelve Visions; some held and some not reads Mixed; a player from before keeps
+-- The line's CineMode holds all twelve Visions; the fewer on another choice are named under it; a player from before keeps
 -- Range and Craft Vision as they ran (Migrations.lua's rangeCraftCineV1); their pages, a Test and Edit Mode work
 -- out of CineMode. Says PASS or FAIL.
 -- luacheck: push ignore 111 112 113 121 122 143
@@ -61,43 +61,37 @@ code = Save(false, { handleRangeHint = true, outsideCineRange = false })
 ns.RangeCraftCineForImport(code)
 Is("one that says held stays held", code, "false nil")
 
--- The heading.
+-- The Overview's line.
 local main = ns.settingsCanvases.CineMode
 if ns.MakeLazyPages then ns.MakeLazyPages("range craft cine") end
 main:Show()
 main.PickTab(1)
 local canvas = main.hubLists[1]
-local head
-for _, tile in ipairs(canvas.overviewTiles) do if tile.def.general == "Visions General" then head = tile.generalRow end end
+local line
+for _, row in ipairs(canvas.overviewRows) do if row.area and row.area.general == "Visions General" then line = row end end
 db.visionsAll, db.handleRangeHint, db.craftVision = true, true, true
-local function Reads() canvas.overviewPaint() return head.drop.label:GetText() end
-Check("Range Vision Always, the rest held: Mixed", Reads() == "Mixed", Reads())
-local cine, always = ns.OutsideMixedNames(head.ticks)
-Check("its tooltip names them", always == "Range Vision" and select(2, cine:gsub(",", "")) == 10, always .. " / " .. cine)
 local VISIONS = { "handleHealVision", "damageVision", "lowHealth", "questVision", "rollWindow", "teleportVision", "duelPlates",
 	"emoteVision", "cards", "deathScreen", "handleRangeHint", "craftVision" }
 for _, key in ipairs(VISIONS) do db[key] = true end
+local WORDS = { "Off", "CineMode", "Always" }
+local function Reads() canvas.overviewPaint() return WORDS[line.seg.pick] end
+Check("Range Vision Always, the rest held: CineMode, Range Vision named", Reads() == "CineMode"
+	and line.apart:GetText() == "Always: Range Vision", Reads() .. " / " .. tostring(line.apart:GetText()))
 local function On()
 	local n = 0
 	for _, key in ipairs(VISIONS) do if ns.Setting(key) then n = n + 1 end end
 	return n
 end
 ns.lastCinematic = false
-ns.OutsideApply(head.state, head.ticks, 2)
+ns.AreaPick("Visions General", 3)
+ns.AreaPick("Visions General", 2)
 Check("CineMode picked: reads CineMode", Reads() == "CineMode", Reads())
 Check("...no Vision on with CineMode off", On() == 0, On())
 ns.lastCinematic = true
 Check("...all twelve on with it on", On() == 12, On())
-ns.OutsideApply(head.state, head.ticks, 3)
+ns.AreaPick("Visions General", 3)
 ns.lastCinematic = false
 Check("Always picked: all twelve on, reads Always", On() == 12 and Reads() == "Always", On() .. " " .. Reads())
-for _, row in ipairs(canvas.overviewTiles) do
-	for _, r in ipairs(row.rows) do
-		if r.name == "Range Vision" or r.name == "Craft Vision" then
-			Check(r.name .. "'s row: the plain pill", not (r.drop and r.drop:IsShown()))
-		end
-	end
-end
 -- The Atmosphere heading reads as it did (its music starts on Always: no Mixed there).
 local fx = ns.OutsideTicksOf("Effects")
 for _, tick in ipairs(fx) do db[tick] = tick == "outsideCineMusic" end
@@ -105,7 +99,7 @@ Check("Atmosphere's heading: as before", ns.OutsidePicked({ on = true }, fx) == 
 
 -- CineMode going off and on: asleep and back, only then.
 local R = ns.RangeHint
-ns.OutsideApply(head.state, head.ticks, 2)
+ns.AreaPick("Visions General", 2)
 local function Flip(on) ns.lastCinematic = on ns.RefreshOutsideCine() end
 local refreshes, real = 0, ns.RangeLooksRefresh
 ns.RangeLooksRefresh = function(...) refreshes = refreshes + 1 return real(...) end

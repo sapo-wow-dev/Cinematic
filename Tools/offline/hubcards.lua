@@ -91,6 +91,26 @@ local ONE_LINE = 44 -- (StylePages.lua's picture, 28, and its room, 8, over and 
 -- the list's width.)
 local function Layout(label, holder)
 	local bad = {}
+	-- (Interface's: each column filled top to bottom, Interface's list, 2026-12-26. Every row right under the one
+	-- before it, the second column from the top at the page it starts with, the list as tall as the longer one.)
+	if holder == made["UI Manager"] then
+		local x, y, columns, low = nil, 0, 0, 0
+		for i, p in ipairs(holder.placed or {}) do
+			if p.left ~= x then
+				columns, x, y = columns + 1, p.left, 0
+				if columns == 2 and p.frame.entry.open ~= "Nameplates" then bad[#bad + 1] = "the second column starts at " .. p.frame.entry.open end
+			end
+			if p.top ~= y then bad[#bad + 1] = ("#%d at %s, not %s"):format(i, p.top, y) end
+			if p.width ~= holder.cardWidth or p.height ~= p.frame.natural then bad[#bad + 1] = ("#%d stretched"):format(i) end
+			y = p.top + p.height
+			low = math.max(low, y)
+		end
+		if columns ~= 2 then bad[#bad + 1] = columns .. " columns" end
+		if low ~= holder.layoutHeight then bad[#bad + 1] = ("the list %s tall, its rows reach %s"):format(tostring(holder.layoutHeight), low) end
+		Check(#bad == 0, ("%s: %d rows, two columns filled down%s"):format(label, #(holder.cards or {}),
+			#bad == 0 and "" or (": " .. table.concat(bad, "; "))))
+		return
+	end
 	local allowed = {}
 	for _, gap in ipairs(holder.gaps or {}) do allowed[gap] = true end
 	local cardGap = holder.colGap or (holder.gaps or {})[1] or 0
@@ -138,7 +158,8 @@ local function Layout(label, holder)
 		end
 		-- (A compact row, 2026-12-17: the Overview's 24-high row, no chips.)
 		local wantLine, wantChips = ONE_LINE, own
-		if card.compact then wantLine = 24 end
+		-- (A roomy one, 2026-12-25: 36, Atmosphere's and Visions' lists.)
+		if card.compact then wantLine = (holder == made.Atmosphere or holder == made.Visions or holder == made.Camera) and 36 or 24 end
 		if card.natural ~= wantLine or #(card.chips or {}) ~= wantChips or card.note then
 			bad[#bad + 1] = ("%s not one line: %s tall, %d chips of %d own"):format(tostring(card.entry.open),
 				tostring(card.natural), #(card.chips or {}), own)
@@ -279,27 +300,7 @@ end
 -- Cams as tiles of the camera grid since 2026-12-10, the user: "make shoulder
 -- cam an icon like the auto cam section": no cards for them.)
 local making = made["Camera:Cameras"]
-local wantSpecial = client == "retail" and "Shoulder Cam,Skyriding Cam" or "Shoulder Cam"
-Check(made["Camera:Special Cams"] == nil, "Camera General: no Special Cams cards (tiles now)")
 local cameraCanvas = ns.settingsCanvases.Cameras
-local special = cameraCanvas and cameraCanvas.cameraGrid
--- (The tiles shown, by their pages; each click opens its page. button: the
--- click's, LeftButton unless given.)
-local function SpecialTiles(button)
-	local names, opened = {}, {}
-	local was = ns.OpenOptions
-	ns.OpenOptions = function(page) opened[#opened + 1] = page end
-	for _, tile in ipairs(cameraCanvas and cameraCanvas.specialTiles or {}) do
-		if tile:IsShown() then
-			names[#names + 1] = tile.page
-			tile:GetScript("OnClick")(tile, button or "LeftButton")
-		end
-	end
-	ns.OpenOptions = was
-	table.sort(names)
-	table.sort(opened)
-	return table.concat(names, ","), table.concat(opened, ",")
-end
 -- (2026-12-18, the user: the Advanced tab goes; Scenes, Triggers and Scripts are
 -- Auto Cams' lines in the left list. No cards made for them, no Advanced tab.)
 Check(making == nil, "Camera: no Advanced cards made (the tab is gone)")
@@ -330,27 +331,21 @@ do
 		db.cameraAuto = keep[2]
 	end
 end
-if special then
-	ns.OpenOptions("Cameras")
-	special.Refresh()
-	Check(special:IsShown(), "Camera: General shows the Special Cams'")
-	local shown, opened = SpecialTiles()
-	Check(shown == wantSpecial, "Camera General: Special Cams' tiles " .. shown)
-	Check(opened == wantSpecial, "Camera General: each tile opens its page: " .. opened)
-	-- (A right click opens nothing: the cameras' tiles use it for their menu;
-	-- audit 2026-12-10, Tools/audits/2026-12-10-camera-special-tile-right-click.md.)
-	local _, openedRight = SpecialTiles("RightButton")
-	Check(openedRight == "", "Camera General: a right click on a tile opens no page: " .. openedRight)
-	-- (The pages left: the checks below read which page shows.)
-	cameraCanvas:Hide()
-	ns.settingsCanvases["Camera/Cameras"]:Hide()
-	ns.OpenOptions("")
-end
--- The band of the pages that make cameras shows "Auto Cams", its id still
--- Cameras (2026-12-06, the user: "Camera and Cameras is too confusing").
+-- Camera's page (2026-12-26): a row a page and Auto Cams one row, its folded pages (Scenes, Triggers, Scripts) none.
 do
-	local line = ns.TestLineFrame and ns.TestLineFrame("Camera/Cameras")
-	Check(line ~= nil and line.name == L["Auto Cams"], "Camera: its band's line reads " .. tostring(line and line.name))
+	local names = {}
+	for _, card in ipairs((made.Camera or {}).cards or {}) do names[#names + 1] = card.entry.open end
+	local order, want = {}, {}
+	for _, icon in ipairs(ns.HubIcons("Camera")) do
+		local page = icon.frame.folded and "Camera/Cameras" or icon.name
+		if page ~= "Cameras" and not order[page] then
+			order[page] = true
+			want[#want + 1] = page
+		end
+	end
+	Check(#want == (client == "retail" and 5 or 4), #want .. " rows on Camera's page")
+	want = table.concat(want, ",")
+	Check(table.concat(names, ",") == want, "Camera: its rows, in the hub's order: " .. table.concat(names, ","))
 end
 -- The left list's Camera lines go by its icons' order (ns.AddBandShortcuts):
 -- Shoulder Cam over Auto Cams' pages, as on Camera > General (2026-12-10,
@@ -362,36 +357,6 @@ do
 		("Camera: Shoulder Cam's line over Auto Cams' (Shoulder Cam %s, Scenes %s)"):format(
 			tostring(at["Shoulder Cam"]), tostring(at["Scenes"])))
 end
-
--- Every hub folds open in the left list (2026-12-06, the user: "the
--- cascading options for pages like atmoshere"), Style not (one short line, the
--- user's pick 2026-12-05): each page past the first has a line, under its
--- band's, or under the hub's when its band has only it ("Audio > Audio" not).
-for _, hub in ipairs({ "UI Manager", "Visions", "Help", "Camera", "Atmosphere", "Quality of life" }) do
-	local icons, inBand = ns.HubIcons(hub), {}
-	for _, icon in ipairs(icons) do
-		if icon.band ~= "" then inBand[icon.band] = (inBand[icon.band] or 0) + 1 end
-	end
-	for i, icon in ipairs(icons) do
-		local line = ns.TestLineOf(hub, icon.name)
-		if i > 1 or icon.band ~= "" then
-			Check(line ~= nil, ("%s: %s has a line in the left list (%s)"):format(hub, icon.name, tostring(line)))
-			-- (Auto Cams is one page since 2026-12-25: the old ones open from it, its line lit while they show.)
-			if line and icon.band == ns.BandLabel("Cameras") then
-				Check(line == "Camera/Cameras", ("Camera: %s lights Auto Cams' line, none of its own (%s)"):format(icon.name, line))
-			elseif line and icon.band ~= "" and hub ~= "UI Manager" then
-				local banded = line:find("/", #hub + 2, true) ~= nil
-				Check(banded == (inBand[icon.band] > 1), ("%s: %s under its band %s only with others there (%s)"):format(
-					hub, icon.name, icon.band, line))
-			end
-		end
-	end
-end
-local styleLines = 0
-for _, icon in ipairs(ns.HubIcons("Style")) do
-	if ns.TestLineOf("Style", icon.name) then styleLines = styleLines + 1 end
-end
-Check(styleLines == 0, ("Style: one short line, no line a look (%d)"):format(styleLines))
 
 -- Addons' Loaded card: its page's other icons as chips, as the left list has
 -- them (2026-12-06, the user: "Yes, add them"), each opening its own part.
@@ -440,8 +405,6 @@ do
 		Check(shown ~= nil and shown ~= "Standard Frames", ("Interface: %s still opens by its name (%s)"):format(name, tostring(shown)))
 	end
 	Check(afterInfo, "Interface: the Addons band is the last")
-	Check(ns.TestLineOf("UI Manager", "Advanced Frames") == "UI Manager/Advanced Frames",
-		"Interface: the Addons page's plain line: " .. tostring(ns.TestLineOf("UI Manager", "Advanced Frames")))
 	for _, old in ipairs({ "Addons", "Addons General" }) do
 		ns.OpenOptions(old)
 		local shown = ns.ShownOptionsPage and ns.ShownOptionsPage()
@@ -469,52 +432,27 @@ end
 local visions = made.Visions
 local flipped
 for _, page in ipairs(ns.HubPageStates("Visions") or {}) do
-	if not flipped and page.hasSwitch and not page.held and visions and visions.dots[page.name] then
+	if not flipped and page.hasSwitch and not page.held and page.name ~= "Visions General" then
 		flipped = page
 	end
 end
 Check(flipped ~= nil, "Visions: a card with a dot to flip: " .. tostring(flipped and flipped.name))
 if flipped then
-	local dot = visions.dots[flipped.name]
-	-- (The stand-in's textures keep no file: kept here as it's painted.)
-	local painted
-	dot.SetTexture = function(_, file) painted = file end
-	dot.GetTexture = function() return painted end
-	painted = ns.HUB_DOTS[flipped.on]
-	local before = dot:GetTexture()
+	-- (A dropdown in the dot's place, 2026-12-25: its menu and what each choice saves are Tools/offline/overview.lua's.)
+	local drop
+	for _, card in ipairs(visions.cards) do if card.entry.open == flipped.name then drop = card.control end end
+	Check(drop ~= nil and visions.dots[flipped.name] == nil, "Visions: a row's dropdown, no dot")
+	visions.Refresh()
+	local before = drop.pick
 	ns.FlipPageSwitch(flipped.name)
 	visions.Refresh()
-	local after = dot:GetTexture()
-	Check(before ~= after and after == ns.HUB_DOTS[not flipped.on],
-		("Visions: %s's dot %s -> %s"):format(flipped.name, tostring(before), tostring(after)))
+	Check((before == 1) ~= (drop.pick == 1), ("Visions: %s's dropdown %s -> %s"):format(flipped.name, before, drop.pick))
 	ns.FlipPageSwitch(flipped.name)
 	visions.Refresh()
-	Check(dot:GetTexture() == before, "Visions: back as it was")
+	Check(drop.pick == before, "Visions: back as it was")
 	Check(made.Visions == visions, "Visions: the same cards, not made again")
-	-- (Compact rows, 2026-12-17, the user: "copy the style from the Overview": a
-	-- click on the pill flips the page's switch, two columns on a wide list.)
-	Check(visions.cards[1] and visions.cards[1].compact and visions.columns == 2,
-		"Visions General: compact rows, two columns: " .. tostring(visions.columns))
-	-- (A compact list sits on the Unit frames panel's look, 2026-12-17, the user: "too see
-	-- through": a backing texture filled 0.12/0.12/0.13 at 0.9 as ns.FolderTabs' panel.)
-	Check(visions.backing ~= nil, "Visions General: the compact list has its panel backing")
-	local fill = visions.backingFill or {}
-	Check(fill[1] == 0.12 and fill[2] == 0.12 and fill[3] == 0.13 and fill[4] == 0.9,
-		"Visions General: panel fill is the Unit frames panel's (0.12, 0.12, 0.13, 0.9)")
-	local click = dot.GetScript and dot:GetScript("OnClick")
-	Check(click ~= nil, "Visions: the pill has a click")
-	if click then
-		local wasOn = flipped.on
-		click(dot)
-		local now
-		for _, page in ipairs(ns.HubPageStates("Visions") or {}) do
-			if page.name == flipped.name then now = page.on end
-		end
-		Check(now == (not wasOn), ("Visions: a click on %s's pill flips its switch (%s -> %s)"):format(
-			flipped.name, tostring(wasOn), tostring(now)))
-		ns.FlipPageSwitch(flipped.name)
-		visions.Refresh()
-	end
+	Check(visions.cards[1].compact and visions.columns == 1, "Visions General: compact rows, one column: " .. tostring(visions.columns))
+	Check(visions.backing ~= nil, "Visions General: the list has its rounded card behind it")
 end
 
 -- A card's note: its hover tip now, not a line under its name.
@@ -546,10 +484,14 @@ local function SwitchStates(entries)
 	return table.concat(list, ",")
 end
 local combatHead
-for _, head in ipairs(visions and visions.heads or {}) do
-	if head.group[1] == L["Combat"] then combatHead = head end
+for _, head in ipairs(made["Quality of life"] and made["Quality of life"].heads or {}) do
+	local n = 0
+	for _, entry in ipairs(head.group[2]) do if ns.HasPageSwitch(entry.open) then n = n + 1 end end
+	if n > 1 and not combatHead then combatHead = head end
 end
-Check(combatHead ~= nil, "Visions General: a Combat heading")
+Check(combatHead ~= nil, "Quality of Life General: a heading over switches")
+Check(made["UI Manager"] and #made["UI Manager"].heads == 0, "Interface: no headings")
+Check(visions and #visions.heads == 0, "Visions General: no headings")
 -- (Each turned on first, the way a click on its switch would: any on, the
 -- right-click turns all off; all off, all on. Put back after.)
 local function AllOn(entries)
@@ -573,10 +515,10 @@ if combatHead then
 	local before = SwitchStates(entries)
 	combatHead:GetScript("OnClick")(combatHead, "RightButton")
 	local off = SwitchStates(entries)
-	Check(off ~= "" and not off:find("=true", 1, true), "Visions General: Combat's right-click turns them all off: " .. off)
+	Check(off ~= "" and not off:find("=true", 1, true), "Quality of Life General: a heading's right-click turns them all off: " .. off)
 	combatHead:GetScript("OnClick")(combatHead, "RightButton")
 	local on = SwitchStates(entries)
-	Check(on == before and not on:find("=false", 1, true), "Visions General: again, all on: " .. on)
+	Check(on == before and not on:find("=false", 1, true), "Quality of Life General: again, all on: " .. on)
 	PutBack(was)
 end
 
@@ -840,103 +782,31 @@ do
 	ns.OpenOptions("Style General")
 end
 
--- Every band's General page.
-local bandIds = {}
-for id in pairs(ns.bandPages or {}) do bandIds[#bandIds + 1] = id end
-table.sort(bandIds)
-Check(#bandIds > 0, "band pages: " .. table.concat(bandIds, ", "))
-for _, id in ipairs(bandIds) do
-	local hub, band, sub = id:match("^([^/]+)/([^/]+)/?(.*)$")
-	if sub == "" then sub = nil end
-	ns.OpenOptions(id)
-	local page = ns.settingsCanvases[id]
-	Check(page and page.bandShown == id and page:IsShown(), id .. ": ns.OpenOptions opens it")
-	local lists = page and rawget(page, "bandLists")
-	local list = lists and lists[id] or nil
-	if id == "Camera/Cameras" then
-		Check(list == nil and ns.autoCams and ns.autoCams.State() == "home", id .. ": the cameras shown, no cards")
-	else
-		Check(list ~= nil and list ~= false and list:IsShown(), id .. ": its cards made and shown")
-	end
-	-- (No Turn all off / on button: the user took it out 2026-12-06.)
-	local turnAll = 0
-	local function Walk(frame)
-		for _, child in ipairs({ frame:GetChildren() }) do
-			local text = child.GetText and child:GetText()
-			if text == L["Turn all off"] or text == L["Turn all on"] then turnAll = turnAll + 1 end
-			Walk(child)
+-- The groups' own pages are gone (2026-12-26): a group's old name (a favorite, a link, /cine find) opens its hub's
+-- page. Auto Cams' stays, the one group that is a page.
+do
+	local ids = {}
+	for id in pairs(ns.bandPages or {}) do ids[#ids + 1] = id end
+	Check(#ids == 1 and ids[1] == "Camera/Cameras", "groups with a page of their own: " .. table.concat(ids, ", "))
+	local asked = 0
+	for _, hub in ipairs({ "UI Manager", "Visions", "Atmosphere", "Help", "Quality of life" }) do
+		local count, first = {}, ns.HubIcons(hub)[1]
+		for _, icon in ipairs(ns.HubIcons(hub)) do
+			local band = icon.frame.band
+			if band then count[band] = (count[band] or 0) + 1 end
+		end
+		for band, n in pairs(count) do
+			if n > 1 then
+				asked = asked + 1
+				ns.OpenOptions("Cameras")
+				ns.OpenOptions(hub .. "/" .. band)
+				local path = ns.TestHubPath(hub) or {} -- (two steps on a hub's own page: Cinematic > the hub)
+				Check(#path == 2, ("%s/%s opens %s: %s"):format(hub, band, first.name, table.concat(path, " > ")))
+			end
 		end
 	end
-	if page then Walk(page) end
-	Check(turnAll == 0, ("%s: no Turn all button (%d)"):format(id, turnAll))
-	if list then
-		local entries = Carded(list)
-		local want = Want(hub, function(state) return state.section == band and (not sub or state.sub == sub) end)
-		Check(Names(entries) == Names(want) and #entries > 0, ("%s: a card for each of its pages: %s"):format(id, Names(entries)))
-		Layout(id, list)
-		DotsAsSwitches(id, hub, list)
-		ChipsOpen(id, entries)
-		-- (No Open » to itself; a sub's own heading is the page's title.)
-		local selfLink = false
-		for _, group in ipairs(list.groups) do selfLink = selfLink or group.band == id end
-		Check(not selfLink, id .. ": no Open » to itself")
-		-- (No heading saying the page's title again: qe792's shots, "Visions"
-		-- under "Visions" on Style > Visions, "Combat" under "Combat".)
-		local own, repeated = sub and L[sub] or ns.BandLabel(band), {}
-		for _, group in ipairs(list.groups) do
-			if group[1] == own then repeated[#repeated + 1] = tostring(group[1]) end
-		end
-		Check(#repeated == 0, ("%s: no heading repeats its title %s: %s"):format(id, own,
-			#repeated == 0 and "none" or table.concat(repeated, ", ")))
-	end
-	-- Its top line: Cinematic > Visions > Combat (> a group in it, Style's).
-	local path = table.concat(ns.TestHubPath(hub) or {}, " > ")
-	local _, hubLabel = ns.HubCardPages(hub)
-	local want = L["Cinematic"] .. " > " .. tostring(hubLabel) .. " > " .. ns.BandLabel(band) .. (sub and (" > " .. L[sub]) or "")
-	Check(path == want, ("%s: its top line %s"):format(id, path))
-	-- Its band's line opens it and stays lit (menu.MarkLine by menu.lineOf).
-	local line = ns.TestLineFrame(id)
-	if hub == "Style" then
-		Check(line == nil, id .. ": no line (Style one short line)")
-	else
-		Check(line ~= nil and line.target == id, ("%s: its band's line opens it (%s)"):format(id, tostring(line and line.target)))
-		Check(ns.TestLineOf(hub, id) == id, id .. ": its band's line lit while it shows")
-		if line then
-			ns.OpenOptions(hub == "Help" and "Help" or ns.HubIcons(hub)[1].name) -- (elsewhere first)
-			-- (A moment later, as a line shows in game: the stand-in's clock stands
-			-- still, so the page just asked by name (52bb78dd's menu.askedTile, kept
-			-- for that moment only) read as asked now and won over the line's own.)
-			local clock = GetTime
-			GetTime = function() return clock() + 1 end
-			line:GetScript("OnShow")(line)
-			GetTime = clock
-			Check(page.bandShown == id and page:IsShown(), id .. ": shown from its line")
-			local onHide = line:GetScript("OnHide")
-			if onHide then onHide(line) end
-		end
-	end
-	-- Search finds it by its path.
-	local _, _, results = ns.FindSetting(path:gsub("^" .. L["Cinematic"] .. " > ", ""), true)
-	local found = false
-	for _, result in ipairs(results or {}) do found = found or result.page.key == id end
-	Check(found, id .. ": search finds it")
+	Check(asked >= 10, asked .. " old group names asked for")
 end
--- A band of one page has none, as it has no line ("Audio > Audio").
-Check(not (ns.bandPages or {})["Atmosphere/Audio"], "Atmosphere/Audio: a band of one page, no page of its own")
-for _, hub in ipairs({ "Visions", "UI Manager", "Help" }) do
-	local count = {}
-	for _, icon in ipairs(ns.HubIcons(hub)) do
-		local band = icon.frame.band
-		if band then count[band] = (count[band] or 0) + 1 end
-	end
-	for band, n in pairs(count) do
-		Check((ns.bandPages[hub .. "/" .. band] ~= nil) == (n > 1), ("%s/%s: %d pages, a page of its own: %s"):format(hub,
-			band, n, tostring(ns.bandPages[hub .. "/" .. band] ~= nil)))
-	end
-end
--- A General's heading links its band's page: Visions General's Combat.
-Check(combatHead and combatHead.group.band == "Visions/Combat" and combatHead.band == "Visions/Combat" and combatHead.open == nil,
-	"Visions General: Combat's heading is the link to Visions/Combat, no Open »")
 
 print(("hubcards %s: %d fail"):format(client, failed))
 print(failed == 0 and "ALL PASS" or "FAILED")

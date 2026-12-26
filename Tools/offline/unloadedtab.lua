@@ -183,15 +183,9 @@ if leaveOut then
 	Check(style == nil, "no Style line: its hub is in the Cinematic page's Style tab")
 else
 	Check(#hidden == 0, ("all loaded: every line made (%d not: %s)"):format(#hidden, table.concat(hidden, ", ")))
-	Check(visions ~= nil and Under(visions) > 0 and atmosphere ~= nil,
-		("Visions' line (%d under it) and Atmosphere's made"):format(visions and Under(visions) or 0))
-	-- (Wheels a band of Quality of Life since 2026-12-05, its hub's line gone;
-	-- since 2026-12-06 Quality of Life folds open as every hub (the user's pick,
-	-- "Fold it open"): Wheels its band's line, under Quality of Life's.)
-	Check(qol ~= nil and wheels ~= nil and wheels.parent == qol and Under(wheels) >= 6,
-		("Quality of life's line made, Wheels a band under it (QoL %s, Wheels %s, %d under Wheels)"):format(
-		tostring(qol ~= nil), tostring(wheels ~= nil and (wheels.parent == qol and "under it" or "elsewhere") or nil),
-		wheels and Under(wheels) or 0))
+	-- (One line an area since 2026-12-26, none under it.)
+	Check(visions ~= nil and atmosphere ~= nil and qol ~= nil, "Visions', Atmosphere's and Quality of Life's lines made")
+	Check(wheels == nil and Under(visions) + Under(atmosphere) + Under(qol) == 0, "no line under any of them")
 end
 
 -- The Cinematic page, made as it's first shown.
@@ -199,13 +193,10 @@ local opened0 = #opened
 if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
 local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
 Check(main and main.leftOut ~= nil, "the Cinematic page made")
--- (2026-12-06, the user: "remove the gap" before the Settings tab, set 18 px
--- apart. Now as every other tab: 3 px after the one before it, a shown one.)
-local settingsTab = main and main.settingsTab
-local at = settingsTab and points[settingsTab]
-Check(at and at.x == 3 and at.rel ~= nil and at.rel:IsShown(),
-	("the Settings tab 3 px after a shown tab: x %s, after a shown one %s"):format(
-	tostring(at and at.x), tostring(at and at.rel and at.rel:IsShown())))
+-- (No tab row since 2026-12-25: Settings is a line on the Overview.)
+local shownTabs = 0
+for _, button in ipairs(main and main.tabButtonsOf or {}) do if button:IsShown() then shownTabs = shownTabs + 1 end end
+Check(shownTabs == 0, ("no tab shown (%d)"):format(shownTabs))
 local leftOut = {}
 for _, each in ipairs(main and main.leftOut or {}) do leftOut[#leftOut + 1] = each[1] end
 if leaveOut then

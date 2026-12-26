@@ -64,62 +64,34 @@ if bar then
 	Check(bar.crumbs[2].arrow:IsShown() and not bar.crumbs[1].arrow:IsShown(), "the hub's step has the list arrow")
 	Check(bar.find:IsShown() and not bar.box:IsShown(), "search: the icon shown, the box put away")
 	Check(bar.more:IsShown(), "the page menu's button shown")
-	-- The hub's list: every icon's page, a band's pages folded into it (a
-	-- submenu; 2026-12-05, "dropdown too big"), the one shown marked (and
-	-- its band), the note last.
+	-- The hub's list: every icon's page, flat and in order (no groups since 2026-12-26, as the left list and the hub's
+	-- page), the first named by the hub, the one shown marked.
 	local list = ns.TestHubMenuItems and ns.TestHubMenuItems("UI Manager") or {}
-	local pages, bands, top, here, hereBand, note, flat = 0, 0, #list, nil, nil, nil, {}
-	for _, item in ipairs(list) do
-		if item.band then
-			bands = bands + 1
-			Check(#item.items >= 2, ("band %s: %d pages folded in"):format(item[1], #item.items))
-			for _, each in ipairs(item.items) do
-				flat[#flat + 1] = each
-				if each.here then hereBand = item.here and item[1] or "NOT MARKED" end
-			end
-		else
-			flat[#flat + 1] = item
-		end
-		-- (Since 2026-12-23 Advanced Frames is the Addons page, a plain page: the note was a line
-		-- that opened it from another page's list, in no band's items.)
-		if item.page == "Advanced Frames" and item[1] ~= ns.L["Addons"] then note = item.page end
-	end
-	for _, item in ipairs(flat) do
-		pages = pages + 1
+	local bands, here, order = 0, nil, true
+	local icons = ns.HubIcons("UI Manager")
+	for i, item in ipairs(list) do
+		if item.band or item.items then bands = bands + 1 end
 		if item.here then here = item.page end
+		if not icons[i] or icons[i].name ~= item.page then order = false end
 	end
-	Check(pages == #ns.HubIcons("UI Manager") and bands >= 3,
-		("the hub's list: %d pages (%d icons, no note), %d bands"):format(pages, #ns.HubIcons("UI Manager"), bands))
-	Check(top <= 8, ("short: %d lines at the top (was every page and band)"):format(top))
+	Check(#list == #icons and bands == 0 and order, ("the hub's list: %d pages of %d in their order, %d groups"):format(
+		#list, #icons, bands))
+	Check(list[1] and list[1][1] == ns.L["Interface"], "its first is the hub's own page, by its name: " .. tostring(list[1] and list[1][1]))
 	Check(here == "Nameplates", "the page shown marked in it: " .. tostring(here))
-	Check(hereBand and hereBand ~= "NOT MARKED", "its band marked too: " .. tostring(hereBand))
-	-- (No "Addon frames moved to the Addons hub >" line since 2026-12-06, user.)
-	Check(note == nil, "no line opening Advanced Frames: " .. tostring(note))
 	-- Picking another from the list: the path follows.
-	for _, item in ipairs(flat) do
+	for _, item in ipairs(list) do
 		if item.page == "HUD:units" then item[2]() end
 	end
 	bar.Paint()
-	Check(Shown(bar):find("^Cinematic > Interface > Combat > ") ~= nil, "Unit Frames picked from it: " .. Shown(bar))
-	-- The band's step a list too (2026-12-06, the user: "combat should have
-	-- links to the combat visions"): its arrow, only its band's pages, flat,
-	-- the one shown marked, no note.
-	local bandCrumb = bar.crumbs[3]
-	local bandName = bandCrumb.step and bandCrumb.step.band
-	Check(bandCrumb.arrow:IsShown() and bandName == "Combat", "the band's step has the list arrow: " .. tostring(bandName))
-	local bandList = ns.TestHubMenuItems("UI Manager", bandName) or {}
-	local hereUnits, foldedOrNote = false, false
-	for _, item in ipairs(bandList) do
-		if item.band or item.page == "Advanced Frames" then foldedOrNote = true end
-		if item.page == "HUD:units" and item.here then hereUnits = true end
+	Check(Shown(bar) == "Cinematic > Interface > Unit Frames", "Unit Frames picked from it, no group in its path: " .. Shown(bar))
+	-- On the hub's own page the path ends at the hub, its list still there.
+	list[1][2]()
+	bar.Paint()
+	Check(Shown(bar) == "Cinematic > Interface" and bar.crumbs[2].arrow:IsShown(), "the hub's own page: " .. Shown(bar))
+	for _, item in ipairs(list) do
+		if item.page == "HUD:units" then item[2]() end
 	end
-	local want = 0
-	for _, icon in ipairs(ns.HubIcons("UI Manager")) do
-		if icon.band == (ns.L and ns.L.Combat or "Combat") then want = want + 1 end
-	end
-	Check(#bandList >= 2 and #bandList == want and not foldedOrNote,
-		("its list: the band's %d pages only (%d icons in it), flat, no note"):format(#bandList, want))
-	Check(hereUnits, "Unit Frames marked in the band's list")
+	bar.Paint()
 	-- The Cinematic step: a plain link to the Cinematic page, no list or arrow
 	-- (its list of the top lines gone 2026-12-06, the user: "we have the left
 	-- nav panel").
@@ -136,12 +108,6 @@ if bar then
 	local goldText, plainText = ns.TestCrumbItemText({ "A", here = true }), ns.TestCrumbItemText({ "B" })
 	Check(goldText == "|cffffd100A|r" and plainText == "B", ("the one you're on gold: %q, others plain: %q"):format(
 		goldText, plainText))
-	-- (The full list unchanged by it: the same band folded in, as many pages.)
-	for _, item in ipairs(ns.TestHubMenuItems("UI Manager") or {}) do
-		if item.band and item.items[1] and item.items[1].page == bandList[1].page then
-			Check(#item.items == #bandList, ("the hub's list folds the same %d pages: %d"):format(#bandList, #item.items))
-		end
-	end
 	-- The search: open, then shut again as it loses focus empty.
 	bar.find:GetScript("OnClick")(bar.find)
 	Check(bar.box:IsShown() and not bar.find:IsShown(), "the search icon opens the box in its place")
@@ -182,34 +148,25 @@ Check(views.profile and views.profile:IsShown() and not views.home:IsShown() and
 Check(ns.profileParts and #ns.profileParts.rows == #ns.ProfileNames(), "a row a profile there")
 
 -- Help & Community: the Help and Community hubs one line since 2026-12-05
--- ("combine community and help"). Id kept Help; its line folds open into
--- Tools, Updates, Community (and Dev in the dev copy), each page a line;
--- its list Help then a submenu each band; "Community" opens New features.
+-- ("combine community and help"). Id kept Help; one line, none under it, its
+-- list flat (2026-12-26); "Community" opens New features.
 local helpList = ns.TestHubMenuItems and ns.TestHubMenuItems("Help") or {}
-local helpBands, helpPages = {}, 0
-Check(helpList[1] and not helpList[1].band and helpList[1].page == "Help", "Help & Community's list starts with Help: "
-	.. tostring(helpList[1] and helpList[1].page))
-for _, item in ipairs(helpList) do
-	if item.band then
-		helpBands[#helpBands + 1] = item[1]
-		Check(#item.items >= 1, ("band %s: %d pages"):format(item[1], #item.items))
-		helpPages = helpPages + #item.items
-	else
-		helpPages = helpPages + 1
-	end
-end
-local bandText = table.concat(helpBands, ", ")
 local L = ns.L or {}
-Check(bandText:find("^" .. (L["Tools"] or "Tools") .. ", " .. (L["Updates"] or "Updates") .. ", "
-	.. (L["Community"] or "Community") .. "$") ~= nil, "its bands, in order, only these: " .. bandText)
-Check(helpPages == #ns.HubIcons("Help"), ("every page in its list: %d of %d"):format(helpPages, #ns.HubIcons("Help")))
-local missing = {}
-for _, page in ipairs({ "Why showing", "Profiler", "Game settings", "New features", "All changes", "Help Links", "Socials", "Thanks" }) do
-	if not (ns.TestLineOf and ns.TestLineOf("Help", page)) then missing[#missing + 1] = page end
+Check(helpList[1] and helpList[1].page == "Help", "Help & Community's list starts with Help: "
+	.. tostring(helpList[1] and helpList[1].page))
+Check(#helpList == #ns.HubIcons("Help"), ("every page in its list: %d of %d"):format(#helpList, #ns.HubIcons("Help")))
+-- (No page or group line under any hub's, so a click on one can't be hidden in a folded one.)
+do
+	local under = {}
+	for _, hub in ipairs(ns.HubNames()) do
+		for _, icon in ipairs(ns.HubIcons(hub)) do
+			for _, key in ipairs({ hub .. "/" .. icon.name, hub .. "/" .. icon.band, hub .. "/" .. icon.band .. "/" .. icon.name }) do
+				if ns.TestLineCategory(key) then under[#under + 1] = key end
+			end
+		end
+	end
+	Check(#under == 0, "no line under any hub's in the left list " .. table.concat(under, ", "))
 end
-Check(#missing == 0, "each page a line under its band in the left list; missing: " .. table.concat(missing, ", "))
-Check(ns.TestLineOf and ns.TestLineOf("Help", "New features") == "Help/Updates/New features",
-	"New Features' line under Updates: " .. tostring(ns.TestLineOf and ns.TestLineOf("Help", "New features")))
 local hubNames = table.concat(ns.HubNames(), ",")
 Check(not ("," .. hubNames .. ","):find(",Community,"), "no Community hub of its own: " .. hubNames)
 Open("Community")
@@ -221,8 +178,7 @@ Check(helpBar ~= nil, "the old name Community opens the merged hub, with its top
 if helpBar then
 	helpBar.Paint()
 	local path = Shown(helpBar)
-	local want = ("Cinematic > %s > %s > %s"):format(L["Help & Community"] or "Help & Community",
-		L["Updates"] or "Updates", L["New Features"] or "New Features")
+	local want = ("Cinematic > %s > %s"):format(L["Help & Community"] or "Help & Community", L["New Features"] or "New Features")
 	Check(path == want, "at New Features: " .. path)
 end
 
@@ -288,11 +244,6 @@ for _, file in ipairs({ "Options.lua", "UI/Favorites.lua" }) do
 	for _ in text:gmatch("%.redirectCategory%s*=[^=]") do marks = marks + 1 end
 end
 Check(marks == 0, ("no left-list line hidden with redirectCategory (%d set)"):format(marks))
-local under = {}
-for _, icon in ipairs(ns.HubIcons("Style")) do
-	if ns.TestLineOf("Style", icon.name) then under[#under + 1] = icon.name end
-end
-Check(#under == 0, "Style one short line, no band or page lines under it: " .. table.concat(under, ", "))
 local PATH_HUB = { ["Style General"] = "Style", ["Style Themes"] = "Style", ["Unit Style"] = "Interface",
 	["Tint Style"] = "Atmosphere" }
 for _, page in ipairs({ "Style General", "Style Themes", "Unit Style", "Tint Style" }) do
@@ -304,7 +255,7 @@ for _, page in ipairs({ "Style General", "Style Themes", "Unit Style", "Tint Sty
 	local styleBar = hub and hub.pageBar
 	if styleBar then styleBar.Paint() end
 	local path = styleBar and Shown(styleBar) or "none"
-	Check(path:find("^Cinematic > " .. (L[PATH_HUB[page]] or PATH_HUB[page]) .. " > ") ~= nil, page .. " opens, its path: " .. path)
+	Check(path:find("^Cinematic > " .. (L[PATH_HUB[page]] or PATH_HUB[page])) ~= nil, page .. " opens, its path: " .. path)
 end
 -- (No Style line since 2026-12-09, the user: "remove style from the left nav
 -- since we have it in this general tab". Its hub shows in the Cinematic page
@@ -403,11 +354,6 @@ for _, icon in ipairs(ns.HubIcons("Quality of life")) do
 	if icon.band == (L["Wheels"] or "Wheels") then wheelPages = wheelPages + 1 end
 end
 Check(wheelPages >= 6, ("Quality of Life's Wheels band: %d wheel pages"):format(wheelPages))
--- (Since 2026-12-06 Quality of Life folds open as every hub does (the user's
--- pick, "Fold it open"): the wheels' lines under its Wheels band, no hub's.)
-local masterLine = ns.TestLineOf("Quality of life", "Master wheel")
-Check(masterLine == "Quality of life/Wheels/Master wheel",
-	"the Master Wheel's line under Quality of Life's Wheels band: " .. tostring(masterLine))
 Open("Wheels")
 local master = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Master wheel")
 local qolHub = master and master:GetParent()
@@ -415,8 +361,7 @@ qolHub = qolHub and qolHub:GetParent()
 if qolHub and qolHub.pageBar then
 	qolHub.pageBar.Paint()
 	local path = Shown(qolHub.pageBar)
-	local want = ("Cinematic > %s > %s > %s"):format(L["Quality of Life"] or "Quality of Life", L["Wheels"] or "Wheels",
-		L["Master Wheel"] or "Master Wheel")
+	local want = ("Cinematic > %s > %s"):format(L["Quality of Life"] or "Quality of Life", L["Master Wheel"] or "Master Wheel")
 	Check(path == want, "the old name Wheels opens the Master Wheel: " .. path)
 else
 	Check(false, "the old name Wheels opens the Master Wheel: no top line")

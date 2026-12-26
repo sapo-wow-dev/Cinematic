@@ -14,6 +14,7 @@
 -- luacheck: push ignore 111 112 113 121 122 212 432
 local made = 0 -- (times the list was made)
 local drawn = {}
+local NewLine -- (a line of the stand-in's: name, the line it's under)
 local combat = false
 -- The list's headers and gaps: plain frames, no PreClick (the game's
 -- Blizzard_CategoryList.xml), and hooking one errors. Asked, never hooked.
@@ -50,6 +51,7 @@ local ns, wowStub = dofile("Tools/offline/load.lua")("forever", "CinematicDev.to
 		if parent then table.insert(parent.subcategories, c) end
 		return c
 	end
+	NewLine = New
 	local roots = {}
 	Settings = setmetatable({
 		RegisterCanvasLayoutCategory = function(_, name) local c = New(name) roots[#roots + 1] = c return c end,
@@ -183,13 +185,31 @@ list:CreateCategories()
 local root = drawn[1]
 if root then root.expanded = true list:CreateCategories() end -- (Cinematic's own line open)
 Check("the addon's settings tree was made", root and #root.subcategories > 3, root and #root.subcategories)
--- (A top line with a group line under it that has lines of its own: Style's
--- once; Style left the top lines, so the first top line that has one.)
-local style, group
-for _, top in ipairs(root and root.subcategories or {}) do
-	for _, c in ipairs(top.subcategories or {}) do
-		if not group and c:HasSubcategories() then style, group = top, c end
+-- (Ours have one line an area since 2026-12-26, only Cinematic's folding: two areas with a group each stand in here, so
+-- the fold's rules stay checked for lines at any depth, as an area with lines under it would need them again.)
+local folding = 0
+for _, top in ipairs(root and root.subcategories or {}) do if top:HasSubcategories() then folding = folding + 1 end end
+Check("our areas are plain lines, none under them", folding == 0, folding)
+local style, other = NewLine("Test area", root), NewLine("Test area 2", root)
+local group, otherGroup = NewLine("Test group", style), NewLine("Test group 2", other)
+for i = 1, 3 do NewLine("Test page " .. i, group) NewLine("Test page 2." .. i, otherGroup) end
+-- (Among ours: Options.lua's own tables of its lines, as its fold asks them.)
+do
+	local function Upvalue(fn, want)
+		for i = 1, 60 do
+			local name, value = debug.getupvalue(fn, i)
+			if name == want then return value end
+		end
 	end
+	local subpages, menu = Upvalue(ns.TestLineCategory, "subpages"), Upvalue(ns.TestHubPath, "menu")
+	Check("Options.lua's tables of lines found", subpages and menu and menu.fold and menu.parentOf)
+	local function Add(line, under)
+		subpages[line.name], menu.parentOf[line.name] = line, under and under.name or nil
+		if #line.subcategories > 0 then menu.fold[line.name] = true end
+		for _, kid in ipairs(line.subcategories) do Add(kid, line) end
+	end
+	Add(style)
+	Add(other)
 end
 -- (A plain page line to go to: Profiles once; Profiles left the top lines
 -- (2026-12-08), so the first top line with none under it.)
@@ -217,7 +237,7 @@ list.ScrollBox:ForEachFrame(function(b) kept[b] = b:GetScript("PreClick") b:SetS
 Click(page)
 Click(style)
 local open, shown = style.expanded, Drawn(group)
-Check("control (no PreClick): Style's arrow open but no lines under it (the bug)", open and not shown,
+Check("control (no PreClick): Style clicked, no lines under it (the bug)", not shown,
 	("open %s, lines drawn %s"):format(tostring(open), tostring(shown)))
 for b, fn in pairs(kept) do b:SetScript("PreClick", fn) end
 
@@ -237,9 +257,7 @@ Check("clicked a second time: its lines drawn again", Drawn(group.subcategories[
 
 -- Leaving a section folds it, both ways (2026-12-06, the user: Interface >
 -- Camera folded Interface, Camera > Interface left Camera open).
-local ui = root and FindNamed(root, ns.L and ns.L["Interface"] or "Interface")
-local cam = root and FindNamed(root, ns.L and ns.L["Camera"] or "Camera")
-Check("Interface and Camera lines, both with lines under them", ui and cam and ui:HasSubcategories() and cam:HasSubcategories())
+local ui, cam = style, other
 if ui and cam then
 	Click(page)
 	Click(ui)
@@ -256,20 +274,14 @@ end
 -- A hub's line clicked again opens its first page (2026-12-06, the user:
 -- Addons > Loaded, then Addons clicked, and Loaded stayed). Control: the
 -- line's PostClick hook off (ns.testNoLinePage), the old bug (Loaded stays).
--- (Interface > Addons since 2026-12-09, a band's line; since 2026-12-23 one page, the Addons
--- page, a plain line: the same checks on Interface > Nameplates and its Names line, and
--- the Addons line is a plain one.)
-local addons = ns.TestLineCategory("UI Manager/Nameplates")
-local loadedKey = ns.TestLineOf("UI Manager", "Nameplate Names")
-local loaded = loadedKey and ns.TestLineCategory(loadedKey)
-Check("Interface > Nameplates and its Names line", addons and loaded, loadedKey)
-Check("Interface > Addons is one plain line", ns.TestLineCategory("UI Manager/Advanced Frames") ~= nil
-	and ns.TestLineCategory("UI Manager/Addons") == nil, ns.TestLineOf("UI Manager", "Advanced Frames"))
+-- (Interface's own line since 2026-12-26; Loaded = Names, opened from the page's list.)
+local addons = ns.TestLineCategory("UI Manager") or root and FindNamed(root, ns.L["Interface"])
+Check("Interface's line", addons ~= nil)
 local function Shown()
 	local path = ns.TestHubPath("UI Manager") or {}
 	return path[#path]
 end
-local general, loadedName = ns.L["Nameplates"], ns.L["Names"]
+local general, loadedName = ns.L["Interface"], ns.L["Names"]
 -- (A line under folded ones isn't drawn, so no click lands: each line over
 -- it clicked open first, top down, as a player would. Missed clicks counted.)
 local missed = 0
@@ -288,27 +300,30 @@ Click = function(category)
 	if not ok then missed = missed + 1 end
 	return ok
 end
-if addons and loaded then
+local function OpenNames()
+	for _, item in ipairs(ns.TestHubMenuItems("UI Manager")) do if item.page == "Nameplate Names" then item[2]() end end
+end
+if addons then
 	Click(page)
 	Click(addons)
 	Check("Addons clicked: General shown", Shown() == general, Shown())
-	Click(loaded)
+	OpenNames()
 	Check("Loaded clicked: Loaded shown", Shown() == loadedName, Shown())
 	-- (Control: the game's click alone, as before.)
 	ns.testNoLinePage = true
 	Click(addons)
 	Check("control (no line page pick): Addons clicked, Loaded stays (the bug)", Shown() == loadedName, Shown())
 	ns.testNoLinePage = nil
-	Click(loaded)
+	OpenNames()
 	Click(addons)
 	Check("Addons clicked again: General shown", Shown() == general, Shown())
 	Click(addons)
 	Check("Addons clicked while picked: General still", Shown() == general, Shown())
-	Click(loaded)
+	OpenNames()
 	Click(addons)
-	Click(loaded)
+	OpenNames()
 	Check("Loaded clicked after: Loaded shown", Shown() == loadedName, Shown())
-	Check("every Addons and Loaded click landed on a drawn line", missed == 0, missed .. " missed")
+	Check("every click on it landed on a drawn line", missed == 0, missed .. " missed")
 end
 Click = Clicked
 

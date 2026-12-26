@@ -73,6 +73,9 @@ local function Run(ns, _, _, Flush)
 				not key and "none" or #line == 1 and "ok" or "MISSING", hub, root, name, tostring(key), #line,
 				table.concat(body, ",")))
 		end
+		-- (Atmosphere, Visions and Camera General: the area's Off, CineMode or Always there instead, 2026-12-25.)
+		local drop = tile.canvas.content.areaDrop
+		if drop and drop:IsVisible() then line[#line + 1] = drop end
 		if key and #line == 1 then
 			seen = seen + 1
 		-- (2026-12-18, the user: "camera missing enable toggle": a folder tab carrying the page's switch

@@ -58,8 +58,39 @@ _G.MENU_DUMP_AFTER = function(ns, _, _, Flush)
 	end
 	Run("keybindswitch", "onepage")
 	Run("keybindswitch", "profiles")
+	Run("keybindswitch", "back")
 	Run("keybindswitch", "lines")
 	Run("exitrow", "layout")
+	-- Left on Settings: the window shut and opened keeps it, another page picked goes back to the Overview.
+	local home = ns.settingsTab.views.home
+	ns.OpenCineModeSettings()
+	r.Sleep()
+	r:Verdict(home:IsVisible(), "Settings asked for: on screen")
+	panel:Hide()
+	r.Sleep()
+	panel:Show()
+	r.Sleep()
+	r:Verdict(home:IsVisible(), "the window shut and opened: still Settings")
+	ns.OpenOptions("Help")
+	r.Sleep()
+	r:Verdict(not canvas:IsVisible(), "another page picked: that one shows")
+	ns.OpenOptions("CineMode")
+	r.Sleep()
+	r:Verdict(canvas:IsVisible() and not home:IsVisible(), "Cinematic picked again: its Overview")
+	-- "< Cinematic" only over Settings' first view: a link with the window shut fires no OnShow or OnHide (q36a6's shots).
+	local function Back(open, name, wanted)
+		ns.OpenCineModeSettings()
+		r.Sleep()
+		panel:Hide()
+		r.Sleep()
+		open()
+		r.Sleep()
+		r:Verdict(ns.settingsTab.views[name]:IsVisible() and canvas.backLink:IsShown() == wanted,
+			name .. " by a link, the window shut: < Cinematic " .. (wanted and "there" or "not there"))
+	end
+	Back(function() ns.OpenOptions("Keybinds") end, "keys", false)
+	Back(function() ns.OpenOptions("Profiles") end, "profile", false)
+	Back(ns.OpenCineModeSettings, "home", true)
 	ns.TestKit, ns.TestSteps = realKit, realSteps
 end
 assert(loadfile("Tools/style-lab/menu_dump.lua"))(client, out, "only=cinematic")

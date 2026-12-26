@@ -1,62 +1,164 @@
--- The Overview page (2026-12-17, Tools/menu-simplify-plan.md, design in
--- Tools/menu-overview-design.md): the first line under Cinematic in the left
--- list. A CineMode card (its switch, Start in CineMode, a link to its fading
--- settings) and a card for each of Interface, Camera, Atmosphere and Visions.
--- A card holds its hub's General switch in its heading, a line on
--- what the part is, and every page of the part as a row: the page's icon and
--- name (a click opens the page) and its own switch. Every switch here is one
--- a page already has (ns.FlipPageSwitch, the CineMode banner's, db.fadeUI): no
--- new setting, no new saved key.
---
--- Look (2026-12-17, the user: "2x2 scrolling tiles"): four sections of one
--- size in two columns, the page itself fits one screen. A section's rows
--- scroll inside it (the wheel or its thumb, a whole row at a time, so none
--- is ever cut), seven showing at once. One column under 560 wide, where the
--- page scrolls. Switches are the menus' green on/off pill.
---
--- Made the first time the page shows (ns.LazyPageBody); the rows made once and
--- painted again after: as it shows, after a click, and as the options' Refresh
--- runs while it's visible (four ns.HubCardPages walks, the states the hubs'
--- tabs read). A half-second tick while it shows paints the CineMode card only
--- (the banner's way), no table made. A row that comes or goes moves the rows
--- under it, and the cards, once, not per paint.
+-- The Overview (the mock Tools/overview-one-page-mock.src.html, 2026-12-26) and what it shares with the areas' General
+-- pages: one card, a line for each of Interface, Camera, Atmosphere and Visions, each with Off, CineMode or Always in
+-- sight and a click to its own list, then Settings. A feature that works at another time than its area is named under
+-- it ("Always: Roll Vision"); its own choice is on the area's list (ns.AreaList), a dropdown a row.
+-- Every choice is one the settings already had (the pages' switches, Allow outside CineMode's ticks): no new saved key.
+-- (Before it, 2026-12-17: every page of the four as rows, 2x2 scrolling tiles.)
+-- Cost: nothing per frame. Painted as it shows, after a click and with the options' Refresh while it's visible: one
+-- ns.HubCardPages walk an area. The dropdowns' one menu made at the first click.
 local _, ns = ...
 local L = ns.L
 
-local GAP = 12
-local ROW_H = 24
-local LIST_ROWS = 8 -- (rows a section shows at once; the rest scroll, a whole row at a time)
-local HEAD_H = 32 -- (a section: its title (a link to the hub) and General switch)
-local FOOT_H = 0 -- (nothing under the list: the heading is the link)
-local TILE_H = HEAD_H + LIST_ROWS * ROW_H + FOOT_H
-local HERO_H = 0
-local WIDE_FROM = 560 -- (a page this wide: two columns, all on one screen; narrower: one column, the page scrolls)
-
--- Each card: its hub (as ns.HubCardPages names it), the heading it shows, the
--- hub's General page (the switch in its heading), and a line on what it is.
--- Its rows are the hub's other pages that have a switch (not the Dev ones), in
--- the hub's order, taken where this client has the page.
-local TILES = {
-	{ hub = "UI Manager", label = "Interface", general = "HUD:hud", about = "The parts of your screen CineMode fades." },
-	{ hub = "Camera", label = "Cameras", general = "Cameras", about = "How the camera moves and frames you.",
-		holdBand = "Cameras" },
-	{ hub = "Atmosphere", label = "Atmosphere", general = "Effects", about = "Color, weather, sound and screen effects." },
-	{ hub = "Visions", label = "Visions", general = "Visions General", about = "Screen cues for what happens to you." },
+-- The areas, in the left list's order: the hub, its General page (whose switch turns the area off) and its picture.
+-- cineOnly: Interface, whose Always would keep every part on through CineMode (the user, 2026-12-18). own: Camera's
+-- General page has a tick of its own, over its cameras'; the other two's choice is what most of their features are on.
+local AREAS = {
+	{ hub = "UI Manager", label = "Interface", general = "HUD:hud", icon = "INV_Misc_Head_Human_01", cineOnly = true },
+	{ hub = "Camera", label = "Camera", general = "Cameras", icon = "INV_Misc_Spyglass_03", own = true },
+	{ hub = "Atmosphere", label = "Atmosphere", general = "Effects", icon = "INV_Misc_Gem_Variety_02" },
+	{ hub = "Visions", label = "Visions", general = "Visions General", icon = "INV_Misc_Book_09" },
 }
-ns.OVERVIEW_TILES = TILES -- (the tests')
--- Atmosphere's Tint section (2026-12-18, the user: the tint's pages under one Tint): its first page, the
--- tint's own switch and Show in, is the section's line (labelled Tint, no heading over it), and Zones and
--- Color tint are indented under it.
-local LEAD_ROW = { page = "Tint", band = "Tint", label = "Tint" }
-ns.OVERVIEW_LEAD = LEAD_ROW -- (the tests')
+ns.OVERVIEW_AREAS = AREAS -- (the tests')
+local AREA_OF = {}
+for _, area in ipairs(AREAS) do AREA_OF[area.general] = area end
 
--- The demo eye (2026-12-18, the user: "could we add the demo eyes to our menu", the
--- eye before the icon, as the welcome window's; plan Tools/overview-eyes-plan.md): a row
--- whose page has a demo (ShowMe.lua's DEMOS key) has the eye, which plays it on the real
--- screen with the Settings window faded and a Stop notice at the top (UI/DemoEye.lua).
--- By the row's page name. A row with none keeps the eye's place empty, so the names line
--- up. Only a demo this client has (ns.ShowMeAvailable) gets its eye. The Screen Effects
--- row's is the vignette's. (A page of a hub that isn't on a card: none.)
+-- (Read as they're drawn: this file loads before the player's language does.)
+local function Word(i, plain)
+	return i == 1 and L["Off"] or i == 3 and L["Always"] or plain and L["On"] or L["CineMode"]
+end
+local function ChoiceTip(i, plain)
+	return i == 1 and L["This page does nothing."] or i == 3 and L["Works while CineMode is off too."]
+		or plain and L["This page works as its settings say."] or L["Works only while CineMode is on."]
+end
+
+-- When a feature works -------------------------------------------------------
+
+-- A page's Allow outside CineMode ticks (Core.lua's OUTSIDE_CINE and OUTSIDE_EFFECT), by its English name: with them
+-- its choices are Off, CineMode and Always. (In Options.lua till 2026-12-26, made with the Cinematic page's body.)
+local OUTSIDE = {
+	Nameplates = { "outsideCinePlates" },
+	Effects = { "outsideCineVignette", "outsideCineWeather", "outsideCineTint", "outsideCineLetterbox",
+		"outsideCineMusic" },
+	["Visions General"] = { "outsideCineHeal", "outsideCineDamage", "outsideCineVitals", "outsideCineQuest",
+		"outsideCineRoll", "outsideCineTeleport", "outsideCineDuel", "outsideCineEmote", "outsideCineCards",
+		"outsideCineDeath", "outsideCineRange", "outsideCineCraft" },
+	Tint = { "outsideCineTint" }, Letterbox = { "outsideCineLetterbox" }, Audio = { "outsideCineMusic" },
+	Weather = { "outsideCineWeather" }, ["Screen Effects"] = { "outsideCineVignette" },
+	Cameras = { "outsideCineCameras" },
+	["Shoulder Cam"] = { "outsideCineShoulder" }, ["Skyriding Cam"] = { "outsideCineSkyride" },
+	["Heal Vision"] = { "outsideCineHeal" }, ["Damage Vision"] = { "outsideCineDamage" },
+	["Vitals Vision"] = { "outsideCineVitals" }, ["Quest Vision"] = { "outsideCineQuest" },
+	["Roll Vision"] = { "outsideCineRoll" }, ["Teleport Vision"] = { "outsideCineTeleport" },
+	["Duel Vision"] = { "outsideCineDuel" }, ["Emote Vision"] = { "outsideCineEmote" },
+	["Card Vision"] = { "outsideCineCards" }, ["Death Vision"] = { "outsideCineDeath" },
+	["Range Vision"] = { "outsideCineRange" }, ["Craft Vision"] = { "outsideCineCraft" },
+}
+-- (Held to CineMode while Cameras is: their Always does nothing then.)
+local CAMERA_HELD = { ["Shoulder Cam"] = true, ["Skyriding Cam"] = true }
+
+-- Whether a saved setting is on, as saved or as it starts.
+local function KeyOn(key)
+	local value = ns.GetDB()[key]
+	if value == nil then value = ns.DEFAULTS and ns.DEFAULTS[key] end
+	return value and true or false
+end
+
+-- The page's ticks (nil: no choice, just off and on).
+function ns.OutsideTicksOf(name)
+	if name == "Shoulder Cam" and not (ns.ShoulderCamUnlocked and ns.ShoulderCamUnlocked()) then return nil end
+	return OUTSIDE[name]
+end
+
+-- Which is picked for a page's state (ns.HubCardPages'): 1 Off, 2 CineMode (or On, with no ticks), 3 Always.
+function ns.OutsidePicked(state, ticks)
+	if not state.on then return 1 end
+	if not ticks or ticks.cineOnly then return 2 end
+	for _, tick in ipairs(ticks) do
+		if not KeyOn(tick) then return 2 end
+	end
+	return 3
+end
+
+-- Why a page can't take choice i now, or nil: held by the switch over it, on and off with another's, or a camera's
+-- Always while Cameras is on CineMode.
+function ns.OutsideInertLine(state, ticks, i)
+	if state.held then return ns.HeldSwitchLine(state.key) end
+	if state.fixed and (i == 1 or not ticks) then return L["On and off with the General page's switch."] end
+	if i == 3 and ticks and CAMERA_HELD[state.name] and ns.GetDB().outsideCineCameras == false then
+		return L["Cameras (Camera tab) is set to CineMode."]
+	end
+end
+
+-- The writes of a pick: the page's own switch, then its ticks. Gives whether it was taken.
+local function Write(name, ticks, i)
+	local on = not ns.PageSwitchOff(name) -- (read again: the page may be painted from before)
+	if on ~= (i > 1) then ns.FlipPageSwitch(name) end -- (its click plays the sound)
+	if i > 1 and ticks then
+		local db = ns.GetDB()
+		for _, tick in ipairs(ticks) do db[tick] = i == 3 end
+		if ns.RefreshOutsideCine then ns.RefreshOutsideCine(true) end
+		if on and PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+	end
+	if ns.RefreshOptions then ns.RefreshOptions() end
+end
+function ns.OutsideApply(state, ticks, i)
+	if not state or ns.OutsideInertLine(state, ticks, i) then return false end
+	Write(state.name, ticks, i)
+	return true
+end
+
+-- An area as its settings are now: its General page's state (nil: not on this client), the choice it's on, off or
+-- not (what most of its features that are on work at; Camera's own tick), and the names of those on another.
+local function Read(area)
+	local general, cine, always = nil, {}, {}
+	for _, page in ipairs(ns.HubCardPages(area.hub) or {}) do
+		if page.name == area.general then
+			general = page
+		elseif not area.cineOnly and page.hasSwitch and not page.dev then
+			local ticks = ns.OutsideTicksOf(page.name)
+			-- (Held by the area's own switch: on by its own.)
+			if ticks and (page.on or page.held and page.key and KeyOn(page.key)) then
+				local list = KeyOn(ticks[1]) and always or cine
+				list[#list + 1] = page.label
+			end
+		end
+	end
+	if not general then return nil end
+	local ticks = not area.cineOnly and OUTSIDE[area.general] or nil
+	local mode = 2
+	if area.own then
+		mode = KeyOn(ticks[1]) and 3 or 2
+		if mode == 2 then always = {} end -- (held to CineMode with it)
+	elseif #cine + #always > 0 then
+		mode = #always > #cine and 3 or 2
+	elseif ticks then -- (none on: the ticks themselves)
+		mode = ns.OutsidePicked({ on = true }, ticks)
+	end
+	return general, mode, mode == 3 and cine or always, ticks
+end
+
+-- An area's choice (1 Off, 2 CineMode, 3 Always), by its General page's name; then the choice it's on or comes back
+-- to, and the names on the other one.
+function ns.AreaPicked(name)
+	local general, mode, apart = Read(AREA_OF[name])
+	if not general then return nil end
+	return (general.held or not general.on) and 1 or mode, mode, apart
+end
+
+-- An area's choice picked: its switch, and every feature's ticks when it's another choice than it was on. Off and back
+-- on, or the same one again, leaves the ones set apart as they are.
+function ns.AreaPick(name, i)
+	local general, mode, _, ticks = Read(AREA_OF[name])
+	if not general or ns.OutsideInertLine(general, ticks, i) then return false end
+	Write(name, i ~= mode and ticks or nil, i)
+	return true
+end
+
+-- The demo eyes --------------------------------------------------------------
+
+-- A page with a demo (ShowMe.lua's DEMOS key) has an eye on its row, in its icon's place while the mouse is on it: a
+-- click plays it on the real screen, the Settings window faded and a Stop notice up (UI/DemoEye.lua,
+-- Tools/overview-eyes-plan.md; on the Overview's rows till 2026-12-26). Only a demo this client has.
 local DEMO_OF = {
 	["HUD:units"] = "mouseoverUnits", ["HUD:bars"] = "mouseover", ["HUD:cdm"] = "cooldowns",
 	["HUD:prd"] = "mouseoverPrd", ["HUD:party"] = "mouseoverParty", ["Gamepad"] = "mouseoverGamepad", ["HUD:buffs"] = "mouseoverBuffs", ["Nameplates"] = "plates", ["Combat Text Style"] = "combatText",
@@ -67,9 +169,6 @@ local DEMO_OF = {
 	["Card Vision"] = "cards",
 }
 ns.OVERVIEW_DEMOS = DEMO_OF -- (the tests')
-local EYE_SIZE = 18 -- (the demo eye's size: the row icon's, which it replaces while the mouse is on the row)
-ns.OVERVIEW_EYE = { size = EYE_SIZE } -- (the tests')
-
 -- The frame the demo fades while it plays: the Settings window (the row's top-level
 -- parent), as the welcome window fades itself.
 local function TopOf(frame)
@@ -93,84 +192,60 @@ local function EyeTip(eye)
 	GameTooltip:Show()
 end
 
--- The page sits on the Unit frames panel's look (2026-12-17, the user's screenshot of it):
--- 0.12/0.12/0.13 at 90% and a gray line, the cards inset PANEL_X, PANEL_Y inside it.
-local PANEL_X, PANEL_Y = 10, 8
-local function MakePanel(frame)
-	local bg = frame:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints()
-	bg:SetColorTexture(0.12, 0.12, 0.13, 0.9)
-	local function Line(a, b, w, h)
-		local line = frame:CreateTexture(nil, "BORDER")
-		line:SetColorTexture(0.42, 0.42, 0.42, 1)
-		if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false) end
-		if line.SetTexelSnappingBias then line:SetTexelSnappingBias(0) end
-		line:SetPoint(a, frame, a)
-		line:SetPoint(b, frame, b)
-		if w then line:SetWidth(w) end
-		if h then line:SetHeight(h) end
+-- A list row's eye (StylePages.lua's compact rows): row the row's button, icon its picture, name its page. Made with the
+-- row; nothing per frame: shown and hidden as the mouse comes and goes and as a demo starts or ends.
+local eyes -- (every eye made, for the demos' one listener)
+function ns.RowEye(row, icon, name, size)
+	local demo = DEMO_OF[name]
+	if not (demo and ns.MakeDemoEye and ns.ShowMeAvailable and ns.ShowMeAvailable(demo)) then return end
+	local eye = ns.MakeDemoEye(row, demo, { size = size, notice = true, fade = function() return TopOf(row) end })
+	eye:SetPoint("CENTER", icon, "CENTER")
+	eye:SetFrameLevel(row:GetFrameLevel() + 2) -- (over the row's button: q712b)
+	eye:Hide()
+	-- (From the row onto the eye the mouse leaves neither: the row's area holds the eye's.)
+	function eye.Sync()
+		eye:Update()
+		local show = eye.running or row:IsMouseOver() or eye:IsMouseOver()
+		eye:SetShown(show and true or false)
+		icon:SetShown(not show)
 	end
-	Line("TOPLEFT", "BOTTOMLEFT", 1)
-	Line("TOPRIGHT", "BOTTOMRIGHT", 1)
-	Line("TOPLEFT", "TOPRIGHT", nil, 1)
-	Line("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
-	frame.panelFill = bg
-end
-
-local DIVIDER = { 0.55, 0.45, 0.2, 0.6 } -- (the game's heading line, as Combat's on the Interface page)
-
--- A thin line under a heading (one texture), as the pages' section headings have.
-local function Divider(parent, left, right, y)
-	local line = parent:CreateTexture(nil, "ARTWORK")
-	line:SetHeight(1)
-	line:SetPoint("TOPLEFT", parent, "TOPLEFT", left, y)
-	line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -right, y)
-	line:SetColorTexture(DIVIDER[1], DIVIDER[2], DIVIDER[3], DIVIDER[4])
-	return line
-end
-
--- What a switch built here has for the tests and the tips: painted (the state
--- shown), inert (dimmed: the page can't be flipped from here), Pick(want) (what
--- a click does), tip (a function giving the line over it while inert).
-local function Tip(self)
-	local line = self.tip and self.tip()
-	if not line then return end
-	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	GameTooltip:SetText(line, 1, 1, 1, 1, true)
-	GameTooltip:Show()
-end
-
--- The menus' one on/off switch (ns.MakeSwitchLook: the green pill with a round
--- knob, as the CineMode page's), 32 x 16 in the rows and the heading, bigger
--- (2:1) for CineMode's.
-local function MakeToggle(parent, onPick, big)
-	local toggle = CreateFrame("Button", nil, parent)
-	ns.MakeSwitchLook(toggle, big and 48 or 32, big and 24 or 16)
-	toggle.Pick = onPick
-	toggle:SetScript("OnClick", function(self) onPick(not self.painted) end)
-	toggle:SetScript("OnEnter", Tip)
-	toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	function toggle.Paint(on, inert)
-		toggle.painted, toggle.inert = on and true or false, inert and true or false
-		ns.PaintSwitchLook(toggle, toggle.painted, toggle.inert)
+	eye.RowEnter = function() eye:LookRound() EyeTip(eye) end
+	eye.RowLeave = function()
+		if GameTooltip:IsOwned(eye) then GameTooltip:Hide() end
+		eye.Sync()
 	end
-	return toggle
+	row:HookScript("OnEnter", function()
+		eye:Show()
+		icon:Hide()
+		eye:Update()
+		eye:LookRound()
+	end)
+	row:HookScript("OnLeave", eye.Sync)
+	-- (The page gone, or the settings: a demo it started ends, whose window is faded.)
+	row:HookScript("OnHide", function() if eye.running and ns.DemoEyeStop then ns.DemoEyeStop() end end)
+	if not eyes then
+		eyes = {}
+		if ns.ShowMeListen then
+			ns.ShowMeListen(function()
+				for _, each in ipairs(eyes) do
+					if each:GetParent():IsVisible() then each.Sync() end
+				end
+			end)
+		end
+	end
+	eyes[#eyes + 1] = eye
+	return eye
 end
 
--- The rounded dropdown (2026-12-17, B86, the user: "make it nicer. rounded"): on a
--- row whose page can work outside CineMode (ns.OutsideTicksOf), in place of
--- the pill: Off, CineMode or Always, as the hub cards had them (the same
--- writes: ns.OutsideApply). Its look is the switches' pill art cut in three
--- (both ends a half disc, the middle stretched: the art is 2:1), colored by
--- the pick: grey Off, green CineMode, blue Always. One menu for the whole
--- page, made at the first click (not at login), shown under the button
--- clicked and closed by a pick, a click elsewhere or the page hiding.
-local DROP_W, DROP_H = 96, 20
-local DROP_LOOK = { -- (edge, fill, text) by pick: Off and CineMode are the pill switch's own colors
+-- The dropdown ---------------------------------------------------------------
+
+-- Off, CineMode or Always on a list's row (Off or On for a page with no such choice), rounded: the switches' pill art cut
+-- in three (both ends a half disc, the middle stretched), its color the pick's: gray, green, blue.
+local DROP_W, DROP_H = 96, 22
+local DROP_LOOK = { -- (edge, fill, text) by pick: Off and CineMode the pill switch's own colors
 	{ { 0.35, 0.35, 0.37 }, { 0.07, 0.07, 0.08 }, { 0.62, 0.62, 0.64 } },
 	{ { 0.42, 0.78, 0.48 }, { 0.23, 0.56, 0.29 }, { 0.92, 0.97, 0.92 } },
 	{ { 0.5, 0.74, 0.95 }, { 0.2, 0.42, 0.68 }, { 0.93, 0.96, 1 } },
-	{ { 0.8, 0.66, 0.36 }, { 0.44, 0.35, 0.16 }, { 1, 0.95, 0.82 } }, -- (Mixed: some CineMode, some Always)
 }
 local SHAPES
 local function PillArt(name)
@@ -206,688 +281,401 @@ local function PillLayer(button, layer, art, inset)
 	return parts
 end
 
-local function MakeDrop(parent, onClick)
+-- The one menu, for every dropdown: made at the first click, shown under the one clicked, shut by a pick, a click
+-- anywhere else or its page going.
+local menu
+local ITEM_H = 24
+local function CloseMenu()
+	if menu then
+		menu:Hide()
+		menu.catch:Hide()
+	end
+end
+local function MakeMenu()
+	local C = ns.CardColors()
+	menu = CreateFrame("Frame", nil, UIParent)
+	menu:SetFrameStrata("FULLSCREEN_DIALOG")
+	menu:EnableMouse(true)
+	menu:Hide()
+	ns.CardBox(menu, C.GROUND, C.HOVER_EDGE, 8)
+	menu.catch = CreateFrame("Button", nil, UIParent)
+	menu.catch:SetFrameStrata("FULLSCREEN_DIALOG")
+	menu.catch:SetFrameLevel(1)
+	menu.catch:SetAllPoints(UIParent)
+	menu.catch:Hide()
+	menu.catch:SetScript("OnClick", CloseMenu)
+	menu:SetFrameLevel(5)
+	menu.items = {}
+	for i = 1, 3 do
+		local item = CreateFrame("Button", nil, menu)
+		item:SetSize(DROP_W, ITEM_H)
+		item.index = i
+		local hover = item:CreateTexture(nil, "HIGHLIGHT")
+		hover:SetAllPoints()
+		hover:SetColorTexture(1, 1, 1, 0.08)
+		item.label = item:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		item.label:SetPoint("LEFT", item, "LEFT", 10, 0)
+		item:SetScript("OnClick", function(self)
+			local drop = menu.drop
+			CloseMenu()
+			if not drop then return end
+			if drop.area then ns.AreaPick(drop.area, self.index) else ns.OutsideApply(drop.state, drop.ticks, self.index) end
+		end)
+		item:SetScript("OnEnter", function(self)
+			local drop = menu.drop
+			if not drop then return end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(self.label:GetText() or "", 1, 0.82, 0)
+			GameTooltip:AddLine(ChoiceTip(self.index, not drop.ticks), 1, 1, 1, true)
+			local why = ns.OutsideInertLine(drop.state, drop.ticks, self.index)
+			if why then GameTooltip:AddLine(why, 1, 0.25, 0.25, true) end
+			GameTooltip:Show()
+		end)
+		item:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		menu.items[i] = item
+	end
+	menu:SetScript("OnHide", function() GameTooltip:Hide() end)
+	ns.choiceMenu = menu -- (the tests')
+end
+local function OpenMenu(drop)
+	if menu and menu:IsShown() and menu.drop == drop then return CloseMenu() end
+	if not drop.state then return end
+	if not menu then MakeMenu() end
+	menu.drop = drop
+	local last = drop.ticks and not drop.ticks.cineOnly and 3 or 2
+	local pick = drop.pick
+	for i, item in ipairs(menu.items) do
+		item:SetShown(i <= last)
+		item:ClearAllPoints()
+		item:SetPoint("TOP", menu, "TOP", 0, -4 - (i - 1) * ITEM_H)
+		item.label:SetText(Word(i, not drop.ticks))
+		if i == pick then item.label:SetTextColor(1, 0.82, 0) else item.label:SetTextColor(0.9, 0.9, 0.9) end
+		item:SetAlpha(ns.OutsideInertLine(drop.state, drop.ticks, i) and 0.4 or 1)
+	end
+	menu:SetSize(DROP_W + 8, last * ITEM_H + 8)
+	menu:SetScale(drop:GetEffectiveScale() / UIParent:GetEffectiveScale())
+	menu:ClearAllPoints()
+	menu:SetPoint("TOPRIGHT", drop, "BOTTOMRIGHT", 0, -2)
+	menu.catch:Show()
+	menu:Show()
+end
+
+-- The dropdown itself: Look(state, ticks, pick) paints it. (area: an area's General page, its pick ns.AreaPick's.)
+local CINE_ONLY = { cineOnly = true } -- (Interface's: Off or CineMode)
+local function MakeDrop(parent, area)
 	local drop = CreateFrame("Button", nil, parent)
 	drop:SetSize(DROP_W, DROP_H)
+	drop.area = area
+	drop.searchSkip = true
 	drop.edge = PillLayer(drop, "BACKGROUND", "Pill", 0)
 	drop.fill = PillLayer(drop, "BORDER", "Track", 0)
-	drop.glow = PillLayer(drop, "HIGHLIGHT", "Track", 0)
-	drop.glow.Color(1, 1, 1, 0.1)
+	local glow = PillLayer(drop, "HIGHLIGHT", "Track", 0)
+	glow.Color(1, 1, 1, 0.1)
 	drop.label = drop:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	drop.label:SetPoint("LEFT", drop, "LEFT", 11, 0)
 	drop.caret = drop:CreateTexture(nil, "OVERLAY")
 	drop.caret:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
-	drop.caret:SetDesaturated(true) -- (the art is gold: grey it, so the pick's color is the one shown)
+	drop.caret:SetDesaturated(true) -- (the art is gold: gray it, so the pick's color is the one shown)
 	drop.caret:SetSize(11, 11)
 	drop.caret:SetPoint("RIGHT", drop, "RIGHT", -8, -1)
-	drop:SetScript("OnClick", onClick)
-	-- Painted: the pick (1 Off, 2 CineMode, 3 Always, 4 Mixed) and the words on it.
-	function drop.Paint(pick, text, dim)
-		local look = DROP_LOOK[pick] or DROP_LOOK[2]
-		drop.pick = pick
+	drop:SetScript("OnClick", function(self)
+		if not (self.state and self.state.held) then OpenMenu(self) end
+	end)
+	drop:SetScript("OnEnter", function(self)
+		local why = self.state and self.state.held and ns.HeldSwitchLine(self.state.key)
+		if not why then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(why, 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	drop:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	drop:SetScript("OnHide", function(self) if menu and menu.drop == self then CloseMenu() end end)
+	function drop.Look(state, ticks, pick)
+		drop.state, drop.ticks, drop.pick = state, ticks, pick
+		local look = DROP_LOOK[pick]
 		drop.edge.Color(look[1][1], look[1][2], look[1][3])
 		drop.fill.Color(look[2][1], look[2][2], look[2][3])
-		drop.label:SetText(text)
+		drop.label:SetText(Word(pick, not ticks))
 		drop.label:SetTextColor(look[3][1], look[3][2], look[3][3])
 		drop.caret:SetVertexColor(look[3][1], look[3][2], look[3][3])
-		drop:SetAlpha(dim and 0.4 or 1)
+		drop:SetAlpha(state.held and 0.4 or 1)
 	end
 	return drop
 end
 
--- A link in the gold of the game's own: a button with its text, white pointed at.
-local function MakeLink(parent, text, onClick)
-	local link = CreateFrame("Button", nil, parent)
-	link.text = link:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	link.text:SetPoint("RIGHT")
-	link.text:SetText(text)
-	link:SetSize(math.ceil(link.text:GetStringWidth()) + 4, 16)
-	link:SetScript("OnClick", onClick)
-	link:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
-	link:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
-	return link
+-- A row's (ns.MakeCardList's opts.control): Paint(state) as the list is painted.
+local function RowChoice(card, entry)
+	if entry.state == nil then return nil end -- (a page with no switch)
+	local drop = MakeDrop(card)
+	drop:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+	function drop.Paint(state)
+		if not state then return end
+		local ticks = ns.OutsideTicksOf(state.name)
+		-- (Held by the area's switch: what it comes back to, dim.)
+		local on = state.on or state.held and state.key and KeyOn(state.key)
+		local pick = on and ns.OutsidePicked({ on = true }, ticks) or 1
+		drop.Look(state, ticks, pick)
+		local dim = pick == 1 or state.held
+		card.picture:SetDesaturated(dim)
+		card.picture:SetAlpha(dim and 0.6 or 1)
+		card.name:SetAlpha(dim and 0.6 or 1)
+	end
+	return drop
 end
 
--- Why a row can't be flipped from here (a page held by its hub's General
--- switch, as the hubs' tabs say it), or nil.
-local function InertLine(state)
-	if not state then return nil end
-	if state.held then return ns.HeldSwitchLine(state.key) end
-	if state.fixed then return L["On and off with the General page's switch."] end
+-- An area's list on its own page: a row a page, no headings. Atmosphere's and Visions' have a dropdown each; Interface's
+-- (two columns, the fight's down the left) and Camera's (its Auto Cams one row) are on or off only, so a switch.
+-- (Atmosphere's Zones and Color tint are a step in under Tint, whose own page reads Time of day.)
+local LIST_OPTS = { compact = true, roomy = true, flat = true, control = RowChoice,
+	labels = { Tint = "Tint" }, indent = { ["Tint Zones"] = true, ["Tint Style"] = true } }
+local SWITCH_OPTS = { ["UI Manager"] = { compact = true, roomy = true, flat = true, columns = 2,
+		secondColumn = "Nameplates" },
+	Camera = { compact = true, roomy = true, flat = true, bands = true } }
+function ns.AreaList(kit, content, hub, own)
+	local list = ns.HubCards(content, hub, own, 600, SWITCH_OPTS[hub] or LIST_OPTS)
+	if not list then return end
+	list.Refresh()
+	-- (Painted with the options' Refresh while it shows: a pick here, or a switch flipped elsewhere.)
+	local control = CreateFrame("Frame", nil, list)
+	control:SetSize(1, 1)
+	control.searchSkip = true
+	control.Refresh = function() if list:IsVisible() then list.Refresh() end end
+	kit.AddControl(control)
+	return list
 end
 
--- The Overview tab's body, made into the Cinematic page's tab frame the first
--- time the tab is picked (Options.lua's FillOverview): the frame it gives has
--- Refresh() (paints it as the settings are now) and is the tests' door
--- (overviewTiles, overviewCard, overviewCine, overviewPaint).
+-- An area's choice by its General page's title, in the page's switch's place (Options.lua's MakeHeaderSwitch, whose
+-- switch goes hidden): name, that page's. A dropdown as its rows': the path has no room for three side by side.
+function ns.AreaChoice(kit, toggle, name)
+	local drop = MakeDrop(toggle:GetParent(), name)
+	drop:SetFrameLevel(toggle:GetFrameLevel())
+	drop:SetPoint("LEFT", toggle, "LEFT", 4, 0)
+	toggle:Hide()
+	drop.Refresh = function()
+		if not (drop:IsVisible() and ns.GetDB()) then return end
+		local area = AREA_OF[name]
+		local general, mode, _, ticks = Read(area)
+		if area.cineOnly then ticks = CINE_ONLY end
+		if general then drop.Look(general, ticks, (general.held or not general.on) and 1 or mode) end
+	end
+	drop:SetScript("OnShow", drop.Refresh)
+	kit.AddControl(drop)
+	drop.Refresh()
+	return drop
+end
+
+-- Off, CineMode, Always, side by side ----------------------------------------
+
+local SEG_W, SEG_H = 78, 26
+local SEG_FILL = { { 0.23, 0.23, 0.245 }, { 0.23, 0.56, 0.29 }, { 0.2, 0.42, 0.68 } }
+local CLEAR = { 0, 0, 0, 0 }
+-- count: 2 (Off, CineMode) or 3. The one picked lit in its color. Paint(pick, why): why, the line it can't change for.
+local function MakeSegments(parent, count, onPick)
+	local C = ns.CardColors()
+	local box = CreateFrame("Frame", nil, parent)
+	box.searchSkip = true
+	ns.CardBox(box, C.GROUND, C.HOVER_EDGE, 7)
+	box.buttons = {}
+	local width = SEG_W
+	for i = 1, count do
+		local button = CreateFrame("Button", nil, box)
+		local lit = CreateFrame("Frame", nil, button)
+		lit:SetAllPoints()
+		lit:SetFrameLevel(button:GetFrameLevel())
+		ns.CardBox(lit, SEG_FILL[i], CLEAR, 6)
+		lit:Hide()
+		local words = CreateFrame("Frame", nil, button) -- (over the lit ground)
+		words:SetAllPoints()
+		words:SetFrameLevel(button:GetFrameLevel() + 2)
+		button.lit = lit
+		button.label = words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		button.label:SetPoint("CENTER")
+		button.label:SetText(Word(i))
+		width = math.max(width, math.ceil(button.label:GetStringWidth()) + 18)
+		button:SetScript("OnClick", function()
+			if not box.why then onPick(i) end
+		end)
+		button:SetScript("OnEnter", function(self)
+			if box.pick ~= i and not box.why then self.label:SetTextColor(1, 1, 1) end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(Word(i), 1, 0.82, 0)
+			GameTooltip:AddLine(ChoiceTip(i), 1, 1, 1, true)
+			if box.why then GameTooltip:AddLine(box.why, 1, 0.25, 0.25, true) end
+			GameTooltip:Show()
+		end)
+		button:SetScript("OnLeave", function() box.PaintWords() GameTooltip:Hide() end)
+		box.buttons[i] = button
+	end
+	for i, button in ipairs(box.buttons) do
+		button:SetSize(width, SEG_H - 2)
+		button:SetPoint("LEFT", box, "LEFT", 1 + (i - 1) * width, 0)
+	end
+	box:SetSize(count * width + 2, SEG_H)
+	function box.PaintWords()
+		for i, button in ipairs(box.buttons) do
+			local tone = i == box.pick and 1 or 0.6
+			button.label:SetTextColor(tone, tone, tone)
+		end
+	end
+	function box.Paint(pick, why)
+		box.why = why
+		box:SetAlpha(why and 0.4 or 1)
+		if box.pick == pick then return end
+		box.pick = pick
+		for i, button in ipairs(box.buttons) do button.lit:SetShown(i == pick) end
+		box.PaintWords()
+	end
+	return box
+end
+
+-- The page -------------------------------------------------------------------
+
+local CARD_W, LINE_H, PAD = 600, 58, 4
+local BLUE = { 0.56, 0.77, 0.95 }
+
+-- "Always: Roll Vision", two names at most, then "+ 3"; all: every name.
+local function ApartLine(mode, names, all)
+	if #names == 0 then return "" end
+	local text = #names > 2 and not all and names[1] .. ", " .. names[2] .. " + " .. (#names - 2) or table.concat(names, ", ")
+	return Word(5 - mode) .. ": " .. text
+end
+
+-- Made into the Cinematic page's Overview the first time it shows (Options.lua's FillOverview). Gives the frame, with
+-- Refresh(); overviewRows: the tests'.
 function ns.MakeOverviewInto(parent, kit)
 	local content = CreateFrame("Frame", nil, parent)
-	local canvas = content -- (what the tests read the fields off)
-	MakePanel(content)
-	content:SetHeight(2 * (TILE_H + GAP))
 	content:SetWidth(math.max(300, parent:GetWidth() or 0))
-	local function MakeBody()
-		local tiles = {}
-		local Repaint, PaintCine, Layout -- (below)
-		local layoutDirty = true
+	content.searchSkip = true -- (the settings' own pages are what search finds)
+	local C = ns.CardColors()
+	local card = CreateFrame("Frame", nil, content)
+	card:SetPoint("TOPLEFT")
+	ns.CardBox(card, C.RAISED, C.EDGE, 10)
+	local rows = {}
+	local Refresh -- (below)
 
-		-- The CineMode card ---------------------------------------------
-		local card = CreateFrame("Frame", nil, content)
-		card:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
-		card:SetHeight(HERO_H)
-		card:Hide() -- (a duplicate of the page's CineMode status block, the user)
-		card.searchSkip = true -- (the settings' own pages are what search finds)
-		local status = kit.Label(card, "GameFontNormalLarge", L["CineMode"])
-		status:SetPoint("TOPLEFT", card, "TOPLEFT", 2, -4)
-		local cineSwitch = MakeToggle(card, function(want)
-			if want ~= (ns.IsCineModeOn() and true or false) and Cinematic_ToggleCineMode then
-				Cinematic_ToggleCineMode()
+	local function Line(label, icon, onClick)
+		local row = CreateFrame("Button", nil, card)
+		row:SetHeight(LINE_H)
+		row.over = row:CreateTexture(nil, "HIGHLIGHT")
+		row.over:SetAllPoints()
+		row.over:SetColorTexture(1, 1, 1, 0.04)
+		row.hair = row:CreateTexture(nil, "ARTWORK")
+		row.hair:SetHeight(1)
+		row.hair:SetPoint("TOPLEFT", 8, 0)
+		row.hair:SetPoint("TOPRIGHT", -8, 0)
+		row.hair:SetColorTexture(1, 1, 1, 0.07)
+		row.icon = row:CreateTexture(nil, "ARTWORK")
+		row.icon:SetSize(30, 30)
+		row.icon:SetPoint("LEFT", 8, 0)
+		row.icon:SetTexture("Interface\\Icons\\" .. icon)
+		row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		row.chev = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		row.chev:SetPoint("RIGHT", -14, 0)
+		row.chev:SetText(">")
+		row.name = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		row.name:SetText(label)
+		row.name:SetPoint("LEFT", row.icon, "RIGHT", 14, 0)
+		row:SetScript("OnClick", onClick)
+		row:SetScript("OnEnter", function(self)
+			self.name:SetTextColor(1, 1, 1)
+			if self.apart and self.apart:IsShown() and (self.short or self.apart:IsTruncated()) then
+				GameTooltip:SetOwner(self, "ANCHOR_TOP")
+				GameTooltip:SetText(ApartLine(self.mode, self.names, true), 1, 1, 1, 1, true)
+				GameTooltip:Show()
 			end
-			PaintCine(true)
-		end, true)
-		cineSwitch:SetPoint("TOPRIGHT", card, "TOPRIGHT", -2, -2)
-
-		-- Inside it: Start in CineMode (db.fadeUI as the Settings tab's box has
-		-- it), then the link to the fading settings, which stay on the Settings tab.
-		local startLabel = kit.Label(card, "GameFontHighlight", L["Start in CineMode"])
-		startLabel:SetPoint("TOPLEFT", card, "TOPLEFT", 2, -36)
-		local startSwitch = MakeToggle(card, function(want)
-			local db = ns.GetDB()
-			if db then db.fadeUI = want end
-			if kit.Refresh then kit.Refresh() end
-			PaintCine(true)
 		end)
-		startSwitch:SetPoint("LEFT", startLabel, "RIGHT", 10, 0)
-		local startHit = CreateFrame("Frame", nil, card)
-		startHit:SetPoint("TOPLEFT", startLabel, "TOPLEFT", 0, 0)
-		startHit:SetPoint("BOTTOMRIGHT", startLabel, "BOTTOMRIGHT", 0, 0)
-		startHit:EnableMouse(true)
-		kit.Tooltip(startHit, L["CineMode turns on by itself between fights and fades the UI."])
-		local fading = MakeLink(card, L["Fading, Calm Timer and more »"], function()
-			if ns.OpenCineModeSettings then ns.OpenCineModeSettings() end
+		row:SetScript("OnLeave", function(self)
+			if self.off then self.name:SetTextColor(0.565, 0.565, 0.585) else self.name:SetTextColor(1, 0.82, 0) end
+			GameTooltip:Hide()
 		end)
-		fading:SetPoint("RIGHT", cineSwitch, "LEFT", -14, 0)
-		card.startSwitch = startSwitch
-		-- (Start in CineMode: hidden for now, 2026-12-17, the user. Made, so its
-		-- saved key and the tests' press still reach it; the Settings tab has the box.)
-		startLabel:Hide()
-		startSwitch:Hide()
-		startHit:Hide()
-		fading:Hide() -- (the link to the fading settings: hidden too, the user)
-		startSwitch.searchSkip, startLabel.searchSkip, fading.searchSkip, startHit.searchSkip = true, true, true, true
-
-		local shownCine, shownOn, shownStart
-		function PaintCine(force)
-			local db = ns.GetDB()
-			if not db then return end
-			local lit, on, start = ns.lastCinematic and true or false, ns.IsCineModeOn() and true or false,
-				db.fadeUI and true or false
-			if not force and lit == shownCine and on == shownOn and start == shownStart then return end
-			shownCine, shownOn, shownStart = lit, on, start
-			cineSwitch.Paint(on)
-			startSwitch.Paint(start)
-		end
-
-		-- The cards -------------------------------------------------------
-		local scratch = {} -- (a hub's states by page name, filled again each paint)
-		local function States(hub)
-			for key in pairs(scratch) do scratch[key] = nil end
-			local pages = ns.HubCardPages(hub) or {}
-			-- (A band's own switch is a row too: Camera's Auto Cams, by the band's id: Options.lua's BAND_SWITCH.)
-			for id, def in pairs(ns.BAND_SWITCH or {}) do
-				if def.hub == hub then
-					local state = ns.BandSwitchState(id)
-					if state then pages[#pages + 1] = state end
-				end
-			end
-			for _, page in ipairs(pages) do scratch[page.name] = page end
-			return scratch, pages
-		end
-
-		local function Pick(state, want)
-			if not state or InertLine(state) then return end
-			if (state.on and true or false) ~= want then
-				if ns.BAND_SWITCH and ns.BAND_SWITCH[state.name] then ns.FlipBandSwitch(state.name) else ns.FlipPageSwitch(state.name) end
-			end
-			Repaint()
-			PaintCine()
-		end
-
-		-- The dropdown's menu: made at the first click, one for the page. Its
-		-- choices are the page's Off, CineMode and Always (a page held to
-		-- CineMode in the nameplates' way, ticks.cineOnly: just Off and
-		-- CineMode); one the page can't take now is dim and does nothing.
-		local menu
-		local CHOICE_TIPS = {
-			L["This page does nothing."], L["Works only while CineMode is on."], L["Works while CineMode is off too."],
-		}
-		local function CloseMenu()
-			if menu then menu:Hide() menu.catch:Hide() end
-		end
-		local function MakeMenu()
-			menu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-			menu:SetFrameStrata("FULLSCREEN_DIALOG")
-			menu:SetSize(DROP_W + 12, 3 * 22 + 8)
-			menu:EnableMouse(true)
-			menu:Hide()
-			if menu.SetBackdrop then
-				menu:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-					edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
-					insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-				menu:SetBackdropColor(0.07, 0.07, 0.08, 1)
-				menu:SetBackdropBorderColor(0.54, 0.45, 0.2, 1)
-			end
-			menu.catch = CreateFrame("Button", nil, UIParent)
-			menu.catch:SetFrameStrata("FULLSCREEN_DIALOG")
-			menu.catch:SetFrameLevel(1)
-			menu.catch:SetAllPoints(UIParent)
-			menu.catch:Hide()
-			menu.catch:SetScript("OnClick", CloseMenu)
-			menu:SetFrameLevel(5)
-			menu.items = {}
-			for i = 1, 3 do
-				local item = CreateFrame("Button", nil, menu)
-				item:SetSize(DROP_W, 22)
-				item:SetPoint("TOP", menu, "TOP", 0, -4 - (i - 1) * 22)
-				local hover = PillLayer(item, "HIGHLIGHT", "Track", 0)
-				hover.Color(1, 1, 1, 0.1)
-				local mark = PillLayer(item, "BACKGROUND", "Track", 0)
-				mark.Color(0, 0, 0, 0)
-				item.mark = mark
-				item.label = item:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-				item.label:SetPoint("LEFT", item, "LEFT", 11, 0)
-				item:SetScript("OnClick", function(self)
-					local row = menu.row
-					CloseMenu()
-					if row and ns.OutsideApply(row.state, row.ticks, self.index) then
-						Repaint()
-						PaintCine()
-					end
-				end)
-				item:SetScript("OnEnter", function(self)
-					local row = menu.row
-					if not row then return end
-					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-					GameTooltip:SetText(self.label:GetText() or "", 1, 0.82, 0)
-					GameTooltip:AddLine(row.ticks and row.ticks.cineOnly and not row.ticks.plain and self.index == 2
-						and L["Works while CineMode is on, and outside it while friendly nameplates show."]
-						or CHOICE_TIPS[self.index], 1, 1, 1, true)
-					local why = ns.OutsideInertLine(row.state, row.ticks, self.index)
-					if why then GameTooltip:AddLine(why, 1, 0.25, 0.25, true) end
-					GameTooltip:Show()
-				end)
-				item:SetScript("OnLeave", function() GameTooltip:Hide() end)
-				item.index = i
-				menu.items[i] = item
-			end
-			menu:SetScript("OnHide", function() GameTooltip:Hide() end)
-			content:HookScript("OnHide", CloseMenu)
-		end
-		local WORDS = { L["Off"], L["CineMode"], L["Always"], L["Mixed"] }
-		local function OpenMenu(row)
-			if menu and menu:IsShown() and menu.row == row then CloseMenu() return end
-			if not menu then MakeMenu() end
-			local state, ticks = row.state, row.ticks
-			if not state then return end
-			menu.row = row
-			local last = ticks and not ticks.cineOnly and 3 or 2
-			local first = state.fixed and not state.held and 2 or 1 -- (a page on its hub's switch: no Off)
-			local pick = ns.OutsidePicked(state, ticks)
-			local at = 0
-			for i, item in ipairs(menu.items) do
-				if i < first or i > last then
-					item:Hide()
-				else
-					item:Show()
-					item:ClearAllPoints()
-					item:SetPoint("TOP", menu, "TOP", 0, -4 - at * 22)
-					at = at + 1
-					item.label:SetText(WORDS[i])
-					local look = DROP_LOOK[i]
-					item.label:SetTextColor(look[3][1], look[3][2], look[3][3])
-					if i == pick then
-						item.mark.Color(look[2][1], look[2][2], look[2][3], 0.55)
-					else
-						item.mark.Color(0, 0, 0, 0)
-					end
-					item:SetAlpha(ns.OutsideInertLine(state, ticks, i) and 0.4 or 1)
-				end
-			end
-			menu:SetHeight(at * 22 + 8)
-			menu:SetScale(row.drop:GetEffectiveScale() / UIParent:GetEffectiveScale())
-			menu:ClearAllPoints()
-			menu:SetPoint("TOPRIGHT", row.drop, "BOTTOMRIGHT", 0, -2)
-			menu.catch:Show()
-			menu:Show()
-		end
-
-		-- The list's scroll: the wheel and the thumb move it a whole row at a time.
-		local function MakeList(tile)
-			local list = CreateFrame("ScrollFrame", nil, tile)
-			list:SetPoint("TOPLEFT", tile, "TOPLEFT", 0, -HEAD_H)
-			list:SetPoint("BOTTOMRIGHT", tile, "BOTTOMRIGHT", -10, FOOT_H) -- (TILE_H: seven rows between)
-			local child = CreateFrame("Frame", nil, list)
-			child:SetSize(1, 1)
-			list:SetScrollChild(child)
-			local track = tile:CreateTexture(nil, "ARTWORK")
-			track:SetColorTexture(1, 1, 1, 0.06)
-			track:SetWidth(4)
-			track:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -2, -HEAD_H)
-			track:SetHeight(LIST_ROWS * ROW_H)
-			local thumb = CreateFrame("Button", nil, tile)
-			thumb:SetWidth(8)
-			local fill = thumb:CreateTexture(nil, "OVERLAY")
-			fill:SetPoint("TOPLEFT", 2, 0)
-			fill:SetPoint("BOTTOMRIGHT", -2, 0)
-			fill:SetColorTexture(0.75, 0.62, 0.25, 0.9)
-			local function Thumb()
-				local range = list:GetVerticalScrollRange() or 0
-				if range <= 0 then thumb:Hide() track:Hide() return end
-				local height = LIST_ROWS * ROW_H
-				local size = math.max(18, height * height / (range + height))
-				thumb:SetHeight(size)
-				thumb:ClearAllPoints()
-				thumb:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -0, -HEAD_H - (list:GetVerticalScroll() / range) * (height - size))
-				thumb:Show()
-				track:Show()
-			end
-			local snapping
-			list:SetScript("OnVerticalScroll", function(self, offset)
-				local snapped = math.floor(offset / ROW_H + 0.5) * ROW_H
-				if snapped ~= offset and not snapping then
-					snapping = true
-					self:SetVerticalScroll(snapped)
-					snapping = nil
-				end
-				Thumb()
-			end)
-			list:SetScript("OnScrollRangeChanged", Thumb)
-			list:EnableMouseWheel(true)
-			list:SetScript("OnMouseWheel", function(self, delta)
-				local range = self:GetVerticalScrollRange() or 0
-				local want = math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * ROW_H))
-				self:SetVerticalScroll(want)
-			end)
-			-- (The thumb dragged: the pointer's height maps to the scroll, only while held.)
-			thumb:SetScript("OnMouseDown", function(self)
-				local _, y = GetCursorPosition()
-				self.fromY, self.fromScroll = y, list:GetVerticalScroll() or 0
-				self:SetScript("OnUpdate", function(button)
-					local range = list:GetVerticalScrollRange() or 0
-					local height = LIST_ROWS * ROW_H
-					local travel = height - button:GetHeight()
-					if range <= 0 or travel <= 0 then return end
-					local _, now = GetCursorPosition()
-					local moved = (button.fromY - now) / (button:GetEffectiveScale() or 1)
-					list:SetVerticalScroll(math.max(0, math.min(range, button.fromScroll + moved / travel * range)))
-				end)
-			end)
-			thumb:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
-			thumb:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
-			tile.list, tile.child, tile.thumb = list, child, thumb
-		end
-
-		local function MakeTile(def)
-			local states, pages = States(def.hub)
-			local general = states[def.general]
-			local rows = {}
-			-- (holdBand, Camera: the hub's General page is Enable Cameras, the switch in the heading with the
-			-- Off / CineMode / Always dropdown (2026-12-18, the user: one switch for all cameras, in or out of
-			-- CineMode). The band's pages (Scenes, Triggers, Scripts) have no row: the switch holds them, and
-			-- Shoulder and Skyriding Cam; each keeps its own switch on its page.)
-			for _, page in ipairs(pages) do
-				if page.name ~= def.general and page.hasSwitch and not page.dev
-					and not (def.holdBand and general and general.hasSwitch and page.section == def.holdBand
-					and not (ns.BAND_SWITCH and ns.BAND_SWITCH[page.name])) then
-					if page.name == LEAD_ROW.page and page.section == LEAD_ROW.band then
-						-- (The Tint section's own line: no heading, the tint's Show in dropdown on it,
-						-- its other pages indented under it.)
-						rows[#rows + 1] = { name = page.name, label = L[LEAD_ROW.label], lead = true }
-						-- (And the same page again as Time of day, indented with the others: its pill is the
-						-- same switch as the Tint line's Off, no dropdown, no demo eye. 2026-12-18, the user:
-						-- "where is time of day?")
-						rows[#rows + 1] = { name = page.name, section = LEAD_ROW.band, label = L["Time of day"], twin = true }
-					else
-						rows[#rows + 1] = { name = page.name, section = page.section }
-					end
-				end
-			end
-			if not general and #rows == 0 then return nil end
-			local tile = CreateFrame("Frame", nil, content)
-			tile.def, tile.rows = def, rows
-			tile.searchSkip = true
-			tile:SetHeight(TILE_H)
-			-- (The heading is a link to the hub: gold, white pointed at.)
-			local open = CreateFrame("Button", nil, tile)
-			open.text = open:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-			open.text:SetPoint("LEFT")
-			open.text:SetText(L[def.label])
-			open:SetSize(math.ceil(open.text:GetStringWidth()) + 6, 22)
-			open:SetPoint("TOPLEFT", tile, "TOPLEFT", 2, -2)
-			open:SetScript("OnClick", function() ns.OpenOptions(def.hub) end)
-			open:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
-			open:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
-			tile.open = open
-			if general and general.hasSwitch then
-				tile.general = MakeToggle(tile, function(want) Pick(tile.generalState, want) end)
-				tile.general:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -18, -5) -- (right edge as the rows' controls; 16 high: centered on the 22-high heading, as the dropdown is)
-				tile.general.tip = function() return InertLine(tile.generalState) end
-				-- (Its dropdown as a row's, when its page has the choice: Atmosphere's General
-				-- page is Effects, the vignette's and weather's Allow outside CineMode.)
-				tile.generalRow = { name = def.general, frame = tile, segment = tile.general }
-			end
-			Divider(tile, 0, 0, -HEAD_H + 2)
-			MakeList(tile)
-			-- A heading over each area of the hub (its bands, as the left list has
-			-- them: Combat, Nameplates, Info...), its rows tabbed in under it.
-			local heads, area = {}, nil
-			for _, row in ipairs(rows) do
-				local section = row.section
-				if section and (not area or area.section ~= section) then
-					area = { section = section, label = ns.BandLabel and ns.BandLabel(section) or L[section],
-						noHead = section == LEAD_ROW.band }
-					area.frame = CreateFrame("Frame", nil, tile.child)
-					area.frame:SetHeight(ROW_H)
-					area.text = area.frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-					area.text:SetPoint("LEFT", 2, -2)
-					area.text:SetText(area.label)
-					heads[#heads + 1] = area
-				elseif not section then
-					area = nil
-				end
-				row.head = area
-			end
-			tile.heads = heads
-			local tabbed = false
-			for _, row in ipairs(rows) do
-				local frame = CreateFrame("Frame", nil, tile.child)
-				frame:SetHeight(ROW_H)
-				local hover = frame:CreateTexture(nil, "HIGHLIGHT")
-				hover:SetAllPoints()
-				hover:SetColorTexture(1, 1, 1, 0.05)
-				-- (The icon and name on the row, not on its button: a button's text wider
-				-- than the button reads as cut to the layout check.)
-				row.icon = frame:CreateTexture(nil, "ARTWORK")
-				row.icon:SetSize(18, 18)
-				-- (The demo eye takes the icon's place while the mouse is on the row.)
-				-- (A row of no section after a heading, as Quick Cams and Controls: in line with the rows over it.)
-				tabbed = tabbed or row.head ~= nil
-				local base = tabbed and not row.lead and 14 or 2
-				row.icon:SetPoint("LEFT", base, 0)
-				row.indent = base -- (the tests')
-				row.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-				row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-				row.text:SetJustifyH("LEFT")
-				row.text:SetHeight(ROW_H) -- (a long name in another language wraps to a second line)
-				row.text:SetMaxLines(2)
-				local goes = CreateFrame("Button", nil, frame)
-				goes:SetPoint("TOPLEFT")
-				goes:SetPoint("BOTTOM")
-				goes:SetScript("OnClick", function() ns.OpenOptions(row.name) end)
-				-- (A name cut short in a longer language: the whole of it in a tip.)
-				goes:SetScript("OnEnter", function(self)
-					row.text:SetTextColor(1, 0.82, 0)
-					if row.text:IsTruncated() then
-						GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-						GameTooltip:SetText(row.text:GetText() or "", 1, 1, 1)
-						GameTooltip:Show()
-					end
-				end)
-				goes:SetScript("OnLeave", function()
-					row.text:SetTextColor(1, 1, 1)
-					GameTooltip:Hide()
-				end)
-				row.frame, row.goes = frame, goes
-				-- (The demo eye, made after the name's button so it takes the mouse over it; its
-				-- look round and its tip when the mouse comes on the row anywhere.)
-				local demo = not row.twin and DEMO_OF[row.name] or nil
-				if demo and ns.MakeDemoEye and ns.ShowMeAvailable and ns.ShowMeAvailable(demo) then
-					local eye = ns.MakeDemoEye(frame, demo, { size = EYE_SIZE, notice = true,
-						fade = function() return TopOf(frame) end })
-					eye:SetPoint("CENTER", row.icon, "CENTER")
-					-- (Above the name's button: both were made at the same level, MEDIUM/13, on every row (q712b), and
-					-- the name's button took the click, so the eye could be seen but not clicked.)
-					eye:SetFrameLevel(goes:GetFrameLevel() + 2)
-						eye:Hide()
-						-- (The eye or the icon: the eye while the mouse is on the row or its demo plays.
-						-- The mouse going from the name's button onto the eye leaves the button: each
-						-- asks whether the mouse is still on the other, so nothing flickers; no timer.)
-						row.Sync = function()
-							eye:Update()
-							local show = eye.running or eye:IsMouseOver() or goes:IsMouseOver()
-							eye:SetShown(show and true or false)
-							row.icon:SetShown(not show)
-							if show then eye:Update() end
-						end
-					eye.RowEnter = function() eye:LookRound() EyeTip(eye) end
-					eye.RowLeave = function()
-							if GameTooltip:IsOwned(eye) then GameTooltip:Hide() end
-							row.Sync()
-						end
-					goes:HookScript("OnEnter", function()
-							eye:Show()
-							row.icon:Hide()
-							eye:Update()
-							eye:LookRound()
-						end)
-						goes:HookScript("OnLeave", function() row.Sync() end)
-					row.eye = eye
-				end
-				row.segment = MakeToggle(frame, function(want) Pick(row.state, want) end)
-				row.segment:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
-				row.segment.tip = function() return InertLine(row.state) end
-				goes:SetPoint("RIGHT", row.segment, "LEFT", -6, 0)
-				row.text:SetPoint("RIGHT", goes, "RIGHT", -2, 0)
-				row.dropOn = false
-			end
-			return tile
-		end
-
-		-- The rows that show, one under the other in the list: made again only
-		-- when a row came or went (layoutDirty), not on every paint.
-		local function Stack(tile, width)
-			for _, head in ipairs(tile.heads) do head.placed = false end
-			local at = 0
-			for _, row in ipairs(tile.rows) do
-				if row.frame:IsShown() then
-					local head = row.head
-					if head and not head.placed then
-						head.placed = true
-						if not head.noHead then
-							head.frame:ClearAllPoints()
-							head.frame:SetPoint("TOPLEFT", tile.child, "TOPLEFT", 0, -at * ROW_H)
-							head.frame:SetWidth(width)
-							at = at + 1
-						end
-					end
-					row.frame:ClearAllPoints()
-					row.frame:SetPoint("TOPLEFT", tile.child, "TOPLEFT", 0, -at * ROW_H)
-					row.frame:SetWidth(width)
-					at = at + 1
-				end
-			end
-			for _, head in ipairs(tile.heads) do head.frame:SetShown(head.placed and not head.noHead) end
-			tile.shownRows = at
-			tile.child:SetSize(width, math.max(1, at * ROW_H))
-		end
-
-		-- A row whose page can work outside CineMode shows the dropdown, not
-		-- the pill (made the first time one is wanted, the pill hidden then);
-		-- the pill is painted all the same, the tests' read of it.
-		-- Pages that keep the plain on/off pill here although they have the outside-CineMode
-		-- choice (2026-12-18, the user: Nameplates "having a CineMode dropdown doesn't make
-		-- sense, needs to just be on off"); the choice stays on the page itself.
-		-- (Atmosphere, 2026-12-18, the user: the header's dropdown is the only Always there, its ticks all five
-		-- of the hub's (Options.lua OUTSIDE.Effects); Tint, Letterbox and Audio are plain pills here and keep
-		-- their own Show in on their pages.)
-		-- (Visions, 2026-12-18, the user: "plain pills", the header's dropdown the one Always there, its ticks
-		-- all ten of the hub's; each Vision keeps its own Show in on its page.)
-		local PLAIN_PILL = { Nameplates = true, Tint = true, Letterbox = true, Audio = true,
-			["Heal Vision"] = true, ["Damage Vision"] = true, ["Vitals Vision"] = true, ["Quest Vision"] = true,
-			["Roll Vision"] = true, ["Teleport Vision"] = true, ["Duel Vision"] = true, ["Emote Vision"] = true,
-			["Card Vision"] = true, ["Death Vision"] = true, ["Range Vision"] = true, ["Craft Vision"] = true,
-			-- (Camera, 2026-12-18, the user: only the heading has Off / CineMode / Always, the rows plain pills;
-			-- Shoulder and Skyriding Cam keep their own outside-CineMode tick on their pages.)
-			["Shoulder Cam"] = true, ["Skyriding Cam"] = true }
-		-- (Interface, 2026-12-18, the user: its heading is the dropdown like the others but only Off and
-		-- CineMode, no Always: Always would show every part through CineMode. No ticks to write: a pick is
-		-- the General switch alone. One shared table, nothing made per paint.)
-		local INTERFACE_TICKS = { cineOnly = true, plain = true }
-		local function TicksFor(name)
-			if name == "HUD:hud" then return INTERFACE_TICKS end
-			if PLAIN_PILL[name] or not ns.OutsideTicksOf then return nil end
-			return ns.OutsideTicksOf(name)
-		end
-		ns.OverviewTicksOf = TicksFor -- (the tests')
-		local function RowMode(row, ticks)
-			row.ticks = ticks
-			local want = ticks ~= nil
-			if want and not row.drop then
-				row.drop = MakeDrop(row.frame, function() OpenMenu(row) end)
-				if row.goes then
-					row.drop:SetPoint("RIGHT", row.frame, "RIGHT", -4, 0)
-				else
-					row.drop:SetPoint("TOPRIGHT", row.frame, "TOPRIGHT", -18, -3) -- (right edge as the rows' controls; 20 high: centered on the heading, as the pill is)
-				end
-				row.drop.searchSkip = true
-				-- (Mixed: which are which, pointed at.)
-				row.drop:SetScript("OnEnter", function(self)
-					if self.pick ~= 4 or not row.ticks then return end
-					local cine, always = ns.OutsideMixedNames(row.ticks)
-					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-					GameTooltip:SetText(L["Mixed"], 1, 0.82, 0)
-					GameTooltip:AddLine(L["CineMode"] .. ": " .. cine, 1, 1, 1, true)
-					GameTooltip:AddLine(L["Always"] .. ": " .. always, 1, 1, 1, true)
-					GameTooltip:Show()
-				end)
-				row.drop:SetScript("OnLeave", function() GameTooltip:Hide() end)
-			end
-			if row.dropOn == want then return end
-			row.dropOn = want
-			row.segment:SetShown(not want)
-			if row.drop then row.drop:SetShown(want) end
-			if row.goes then -- (a tile's heading has no row to open the page from)
-				local at = want and row.drop or row.segment
-				row.goes:ClearAllPoints()
-				row.goes:SetPoint("TOPLEFT")
-				row.goes:SetPoint("BOTTOM")
-				row.goes:SetPoint("RIGHT", at, "LEFT", -6, 0)
-			end
-		end
-
-		function Repaint()
-			if not ns.GetDB() then return end
-			for _, tile in ipairs(tiles) do
-				local states = States(tile.def.hub)
-				local general = states[tile.def.general]
-				tile.generalState = general
-				if tile.general and general then
-					tile.general.Paint(general.on and not general.held, InertLine(general) ~= nil)
-					local gRow = tile.generalRow
-					gRow.state = general
-					local gTicks = TicksFor(gRow.name)
-					RowMode(gRow, gTicks)
-					if gTicks then
-						local pick = ns.OutsidePicked(general, gTicks)
-						gRow.drop.Paint(pick, WORDS[pick], InertLine(general) ~= nil)
-					end
-				end
-				for _, row in ipairs(tile.rows) do
-					local state = states[row.name]
-					row.state = state
-					local shown = state ~= nil
-					if row.frame:IsShown() ~= shown then
-						row.frame:SetShown(shown)
-						layoutDirty = true
-					end
-					if state then
-						row.text:SetText(row.label or state.label or row.name)
-						if state.icon then row.icon:SetTexture(state.icon) end
-						row.icon:SetDesaturated(not state.on)
-						row.icon:SetAlpha(state.on and 1 or 0.6)
-						row.text:SetAlpha(state.on and not state.held and 1 or 0.6)
-						row.segment.Paint(state.on and not state.held, InertLine(state) ~= nil)
-						if row.Sync then row.Sync() end
-						local ticks = state.hasSwitch ~= false and not row.twin and TicksFor(row.name) or nil
-						RowMode(row, ticks)
-						if ticks then
-							local pick = ns.OutsidePicked(state, ticks)
-							-- (A page the hub's switch holds: dim, as its pill is.)
-							row.drop.Paint(pick, WORDS[pick], InertLine(state) ~= nil)
-						end
-					end
-				end
-			end
-			if layoutDirty then Layout() end
-		end
-
-		for _, def in ipairs(TILES) do
-			local tile = MakeTile(def)
-			if tile then tiles[#tiles + 1] = tile end
-		end
-		canvas.overviewTiles, canvas.overviewCard = tiles, card -- (the tests')
-		canvas.overviewMenu = function() return menu end -- (the dropdown's menu, once made: the tests')
-		canvas.overviewCine = { switch = cineSwitch, start = startSwitch, fading = fading }
-		canvas.overviewPaint = function() Repaint() PaintCine(true) end -- (the tests': a stand-in's Show runs no OnShow)
-
-		-- Two columns of sections of one size when the page is wide (all on one
-		-- screen under the CineMode card), one column when it is narrow. Again
-		-- as the page's width changes or a row comes or goes.
-		function Layout()
-			layoutDirty = false
-			local width = content:GetWidth()
-			if not width or width < 300 then width = 640 end
-			local inner = width - 2 * PANEL_X
-			card:SetWidth(inner)
-			local columns = inner >= WIDE_FROM and 2 or 1
-			local colW = columns == 2 and math.floor((inner - GAP) / 2) or inner
-			for i, tile in ipairs(tiles) do
-				local col, line = (i - 1) % columns, math.floor((i - 1) / columns)
-				tile:SetWidth(colW)
-				tile:ClearAllPoints()
-				tile:SetPoint("TOPLEFT", content, "TOPLEFT", PANEL_X + col * (colW + GAP), -PANEL_Y - line * (TILE_H + GAP))
-				Stack(tile, colW - 14)
-			end
-			content:SetHeight(math.ceil(#tiles / columns) * (TILE_H + GAP) - GAP + 2 * PANEL_Y)
-		end
-		content:HookScript("OnSizeChanged", Layout)
-		Layout()
-
-		-- (The options' Refresh while the page shows: a switch flipped elsewhere.)
-		local control = CreateFrame("Frame", nil, content)
-		control:SetSize(1, 1)
-		control.Refresh = function()
-			if canvas:IsVisible() then
-				Repaint()
-				PaintCine(true)
-			end
-		end
-		control.searchSkip = true
-		kit.AddControl(control)
-
-		-- The eyes: painted as a demo starts or ends (ShowMe.lua's listeners), only while the
-		-- page shows; the settings closing (or this tab leaving) ends a demo it started, whose
-		-- window is faded (UI/DemoEye.lua).
-		if ns.ShowMeListen then
-			ns.ShowMeListen(function()
-				if not canvas:IsVisible() then return end
-				for _, tile in ipairs(tiles) do
-					for _, row in ipairs(tile.rows) do
-						if row.Sync and row.frame:IsShown() then row.Sync() end
-					end
-				end
-			end)
-		end
-		content:HookScript("OnHide", function() if ns.DemoEyeStop then ns.DemoEyeStop() end end)
-
-		-- (No tick: the CineMode card is hidden, the page's own status block above shows it.)
-		canvas.Refresh = function() Repaint() Layout() PaintCine(true) end
-		canvas:HookScript("OnShow", (function()
-			Repaint()
-			Layout()
-			PaintCine(true)
-		end))
+		rows[#rows + 1] = row
+		return row
 	end
-	MakeBody()
+
+	for _, area in ipairs(AREAS) do
+		if not ns.HubLeftOut(area.hub) and ns.HubCardPages(area.hub) then
+			local row = Line(L[area.label], area.icon, function() ns.OpenOptions(area.hub) end)
+			row.area = area
+			row.seg = MakeSegments(row, area.cineOnly and 2 or 3, function(i)
+				ns.AreaPick(area.general, i)
+				Refresh()
+			end)
+			row.seg:SetPoint("RIGHT", row, "RIGHT", -38, 0)
+			row.apart = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			row.apart:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
+			row.apart:SetPoint("RIGHT", row.seg, "LEFT", -10, 0)
+			row.apart:SetJustifyH("LEFT")
+			row.apart:SetWordWrap(false)
+			row.apart:SetTextColor(BLUE[1], BLUE[2], BLUE[3])
+		end
+	end
+	-- (Style: a page of its own under Visions, no Off, CineMode or Always: it dresses whatever shows.)
+	if ns.ModuleLoaded("style") then Line(L["Style"], "INV_Misc_Gem_Variety_01", function() ns.OpenOptions("Style General") end) end
+	Line(L["Settings"], "INV_Misc_Gear_08", function() ns.OpenCineModeSettings() end)
+	-- (Only for who has one: Favorites had a tab here till 2026-12-26.)
+	local favorites = Line(L["Favorites"], "INV_Misc_Note_01", function() ns.ShowFavoritesTab() end)
+	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("auctionhouse-icon-favorite") then
+		favorites.icon:SetTexCoord(0, 1, 0, 1)
+		favorites.icon:SetAtlas("auctionhouse-icon-favorite")
+	end
+
+	local function Layout()
+		local width = math.min(CARD_W, math.max(300, content:GetWidth() or CARD_W))
+		local y = PAD
+		for _, row in ipairs(rows) do
+			if row:IsShown() then
+				row:SetWidth(width - 2 * PAD)
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+				row.hair:SetShown(y > PAD)
+				y = y + LINE_H
+			end
+		end
+		card:SetSize(width, y + PAD)
+		content:SetHeight(y + PAD)
+	end
+
+	function Refresh()
+		if not ns.GetDB() then return end
+		for _, row in ipairs(rows) do
+			if row.area then
+				local general, mode, names = Read(row.area)
+				row.seg:SetShown(general ~= nil and general.hasSwitch)
+				if general then
+					local pick = (general.held or not general.on) and 1 or mode
+					row.seg.Paint(pick, general.held and ns.HeldSwitchLine(general.key) or nil)
+					row.off, row.mode, row.names, row.short = pick == 1, mode, names, #names > 2
+					local line = pick > 1 and ApartLine(mode, names) or ""
+					row.apart:SetText(line)
+					row.apart:SetShown(line ~= "")
+					row.name:ClearAllPoints()
+					row.name:SetPoint("LEFT", row.icon, "RIGHT", 14, line ~= "" and 8 or 0)
+					row.icon:SetDesaturated(row.off)
+					row.icon:SetAlpha(row.off and 0.6 or 1)
+					if row.off then row.name:SetTextColor(0.565, 0.565, 0.585) else row.name:SetTextColor(1, 0.82, 0) end
+				end
+			end
+		end
+		local has = ns.HasFavorites and ns.HasFavorites() and true or false
+		if favorites:IsShown() ~= has then
+			favorites:SetShown(has)
+			Layout()
+		end
+	end
+
+	content.overviewRows, content.overviewPaint, content.overviewFavorites = rows, Refresh, favorites -- (the tests')
+	content:HookScript("OnSizeChanged", Layout)
+	Layout()
+	Refresh()
+	-- (The options' Refresh while the page shows: a switch flipped elsewhere.)
+	local control = CreateFrame("Frame", nil, content)
+	control:SetSize(1, 1)
+	control.searchSkip = true
+	control.Refresh = function() if content:IsVisible() then Refresh() end end
+	kit.AddControl(control)
+	content.Refresh = function()
+		Refresh()
+		Layout()
+	end
 	return content
 end

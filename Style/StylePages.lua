@@ -2563,8 +2563,12 @@ function ns.MakeCardList(parent, groups, width, opts)
 	-- Overview tab": flat 24-high rows, an 18 icon, the green switch pill, two
 	-- columns when the list is wide; the hubs' General pages and band pages.)
 	local compact = opts and opts.compact and true or false
-	local ROW_H, ROW_ICON, SWITCH_W, SWITCH_H = 24, 18, 32, 16
-	local GAP, GROUP_GAP, SUB_GAP, HEAD_GAP = compact and 2 or 4, 16, 10, 6 -- (cards apart; groups; a heading over its cards)
+	-- (opts.roomy, 2026-12-26: the areas' lists, ns.AreaList: 36-high rows in one column, or opts.columns of them, a
+	-- hair line between them. opts.indent: the pages a step in, by name. opts.secondColumn: the page the second of
+	-- two columns starts at, each filled top to bottom, not left to right: Interface's Nameplates.)
+	local roomy = compact and opts.roomy and true or false
+	local ROW_H, ROW_ICON, SWITCH_W, SWITCH_H = roomy and 36 or 24, roomy and 22 or 18, 32, 16
+	local GAP, GROUP_GAP, SUB_GAP, HEAD_GAP = roomy and 0 or compact and 2 or 4, 16, 10, 6 -- (cards apart; groups; a heading over its cards)
 	local COL_GAP = compact and 14 or GAP -- (columns apart)
 	local function Edge(frame, r, g, b)
 		local edges = ns.MakeStyleEdges(frame)
@@ -2628,7 +2632,8 @@ function ns.MakeCardList(parent, groups, width, opts)
 		card.entry, card.compact = entry, true
 		local picture = card:CreateTexture(nil, "ARTWORK")
 		picture:SetSize(ROW_ICON, ROW_ICON)
-		picture:SetPoint("LEFT", card, "LEFT", 2, 0)
+		local lead = (roomy and 4 or 2) + (opts and opts.indent and opts.indent[entry.open] and 24 or 0)
+		picture:SetPoint("LEFT", card, "LEFT", lead, 0)
 		picture:SetTexture(entry.texture)
 		picture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		card.picture = picture
@@ -2651,12 +2656,21 @@ function ns.MakeCardList(parent, groups, width, opts)
 		if not control and entry.state ~= nil then
 			toggle = CreateFrame("Button", nil, card)
 			ns.MakeSwitchLook(toggle, SWITCH_W, SWITCH_H)
-			toggle:SetPoint("RIGHT", card, "RIGHT", -4, 0)
+			toggle:SetPoint("RIGHT", card, "RIGHT", roomy and -12 or -4, 0)
 			toggle.painted, toggle.inert = entry.state and true or false, false
 			ns.PaintSwitchLook(toggle, toggle.painted, false)
+			-- (An area's list: a row that's off is dim, as with its dropdowns.)
+			local function Dim()
+				if not roomy then return end
+				picture:SetDesaturated(not toggle.painted)
+				picture:SetAlpha(toggle.painted and 1 or 0.6)
+				name:SetAlpha(toggle.painted and 1 or 0.6)
+			end
+			Dim()
 			function toggle.SetTexture(self, file)
 				self.painted = file == ns.HUB_DOTS[true]
 				ns.PaintSwitchLook(self, self.painted, self.inert)
+				Dim()
 			end
 			function toggle.GetTexture(self) return ns.HUB_DOTS[self.painted] end
 			function toggle.SetHeld(self, page)
@@ -2665,7 +2679,8 @@ function ns.MakeCardList(parent, groups, width, opts)
 			end
 			toggle:SetScript("OnClick", function(self)
 				if self.inert then return end
-				ns.FlipPageSwitch(entry.open)
+				local flip = ns.BAND_SWITCH[entry.open] and ns.FlipBandSwitch or ns.FlipPageSwitch
+				flip(entry.open)
 				if ns.RefreshOptions then ns.RefreshOptions() end
 				if opts and opts.onFlip then opts.onFlip() end
 			end)
@@ -2683,7 +2698,7 @@ function ns.MakeCardList(parent, groups, width, opts)
 		end
 		local mark = control or toggle
 		card.dot, card.control = toggle, control
-		local right = 4 + (mark and math.ceil(mark:GetWidth()) + 6 or 0)
+		local right = (roomy and toggle and 12 or 4) + (mark and math.ceil(mark:GetWidth()) + 6 or 0)
 		card.mid, card.right = ROW_H / 2, right -- (where the caller's own controls go)
 		-- (Own-tab chips, "Keep Loaded's chips": drawn as on a card, ending left of
 		-- the pill; a list with any is one column, so a row has the room.)
@@ -2700,8 +2715,10 @@ function ns.MakeCardList(parent, groups, width, opts)
 			end
 		end
 		card.chips = chips
-		name:SetPoint("LEFT", picture, "RIGHT", 6, 0)
-		name:SetPoint("RIGHT", card, "TOPLEFT", math.max(2 + ROW_ICON + 46, x - 6), -ROW_H / 2)
+		name:SetPoint("LEFT", picture, "RIGHT", roomy and 10 or 6, 0)
+		name:SetPoint("RIGHT", card, "TOPLEFT", math.max(lead + ROW_ICON + 46, x - 6), -ROW_H / 2)
+		-- (Its demo's eye, in the picture's place while the mouse is on the row: UI/OverviewPage.lua.)
+		card.eye = ns.RowEye and ns.RowEye(card, picture, entry.open, ROW_ICON) or nil
 		card.natural = ROW_H
 		return card
 	end
@@ -2859,7 +2876,7 @@ function ns.MakeCardList(parent, groups, width, opts)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder.cards, holder.heads, holder.groups = {}, {}, groups
 	local columns = math.max(1, opts and opts.columns or 1)
-	if compact and not (opts and opts.columns) then columns = width >= 460 and 2 or 1 end
+	if compact and not (opts and opts.columns) then columns = not roomy and width >= 460 and 2 or 1 end
 	-- (A compact group with own-tab chips ("Keep Loaded's chips") is one column, its rows
 	-- the list's width, so a row has the room; the other groups keep the columns.)
 	local function Chipped(entries)
@@ -2905,47 +2922,51 @@ function ns.MakeCardList(parent, groups, width, opts)
 			if compact and columns > 1 and (Chipped(entries) or (not (opts and opts.columns) and #list <= 5)) then
 				gColumns, gWidth = 1, width
 			end
+			-- (down: how many are in the first column, filled top to bottom.)
+			local down
+			for n, entry in ipairs(gColumns > 1 and opts and opts.secondColumn and list or {}) do
+				if entry.open == opts.secondColumn and n > 1 then down = n - 1 end
+			end
+			local top = y
 			for n, entry in ipairs(list) do
-				local col = (n - 1) % gColumns
+				local col = down and (n > down and 1 or 0) or (n - 1) % gColumns
 				local left = col * (gWidth + COL_GAP)
 				local card = Card(holder, entry, gWidth)
+				if down then y = top + (n - 1 - col * down) * (card.natural + GAP) end
 				card:SetPoint("TOPLEFT", holder, "TOPLEFT", left, -y)
+				if roomy and (down and y > top or not down and n > gColumns) then
+					local hair = card:CreateTexture(nil, "BORDER")
+					hair:SetHeight(1)
+					hair:SetPoint("TOPLEFT")
+					hair:SetPoint("TOPRIGHT")
+					hair:SetColorTexture(1, 1, 1, 0.07)
+				end
 				holder.cards[#holder.cards + 1] = card
 				holder.placed[#holder.placed + 1] = { frame = card, top = y, height = card.natural, width = gWidth,
 					left = left, col = col }
-				if col == gColumns - 1 or n == #list then y = y + card.natural + GAP end
+				if n == #list and down then
+					y = top + math.max(down, n - down) * (card.natural + GAP)
+				elseif col == gColumns - 1 or n == #list then
+					y = y + card.natural + GAP
+				end
 			end
 			if cards then y = y - GAP end
 		end
 	end
 	holder:SetSize(width, math.max(y, 1))
 	holder.layoutWidth, holder.layoutHeight = width, math.max(y, 1)
-	-- (A compact list sits on the Unit frames panel's look, 2026-12-17, the user: "too see
-	-- through": the same fill and edge as ns.FolderTabs' panel, 0.12/0.12/0.13 at 90% and a
-	-- gray line, a few pixels past the rows so they keep their places. Five textures made
-	-- once with the list; nothing per frame. holder.backing: the checks'.)
+	-- (A compact list sits on a rounded card, a few pixels past the rows so they keep their places: look C's, as the
+	-- one-page settings', 2026-12-26; a flat gray panel before. Made once with the list; nothing per frame.
+	-- holder.backing: the checks'.)
 	if compact and y > 1 then
 		local PAD_X, PAD_Y = 8, 6
-		local bg = holder:CreateTexture(nil, "BACKGROUND")
+		local C = ns.CardColors()
+		local bg = CreateFrame("Frame", nil, holder)
+		bg:SetFrameLevel(holder:GetFrameLevel())
 		bg:SetPoint("TOPLEFT", holder, "TOPLEFT", -PAD_X, PAD_Y)
 		bg:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", PAD_X, -PAD_Y)
-		holder.backingFill = { 0.12, 0.12, 0.13, 0.9 }
-		bg:SetColorTexture(unpack(holder.backingFill))
+		ns.CardBox(bg, C.RAISED, C.EDGE, 10)
 		holder.backing = bg
-		local function Line(a, b, w, h)
-			local line = holder:CreateTexture(nil, "BORDER")
-			line:SetColorTexture(0.42, 0.42, 0.42, 1)
-			if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false) end
-			if line.SetTexelSnappingBias then line:SetTexelSnappingBias(0) end
-			line:SetPoint(a, bg, a)
-			line:SetPoint(b, bg, b)
-			if w then line:SetWidth(w) end
-			if h then line:SetHeight(h) end
-		end
-		Line("TOPLEFT", "BOTTOMLEFT", 1)
-		Line("TOPRIGHT", "BOTTOMRIGHT", 1)
-		Line("TOPLEFT", "TOPRIGHT", nil, 1)
-		Line("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
 	end
 	function holder.PaintHeads()
 		for _, head in ipairs(holder.heads) do head.Paint() end

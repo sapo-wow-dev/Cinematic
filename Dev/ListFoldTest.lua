@@ -15,8 +15,8 @@
 --               both away (PASS/FAIL), a screenshot of the list
 --   sections    Interface then Camera clicked: Interface folds; Camera then
 --               Interface: Camera folds (2026-12-06) (PASS/FAIL)
---   5 hubline   Addons, Loaded, Addons clicked: Addons shows General again,
---               not Loaded (2026-12-06) (PASS/FAIL)
+--   5 hubline   Interface, Names, Interface clicked: Interface shows its own page
+--               again, not Names (2026-12-06) (PASS/FAIL)
 --   guides      Interface > its group > a page clicked: guide lines drawn, the
 --               path to the page bright with a rounded turn, Interface and the
 --               group labels gold (still after a hover), a shot (2026-12-06)
@@ -182,7 +182,13 @@ ns.TestKit.Define({
 				page = function() return NameOf(lines.page) end,
 				shown = function() return _G.SettingsPanel and _G.SettingsPanel:IsShown() end,
 			})
-			r:Verdict(found ~= nil and List() ~= nil, "Style, a group line under it and Profiles found")
+			-- (One line an area since 2026-12-26, none under any: the steps that need a group line skip.)
+			local under = {}
+			for _, top in ipairs(Kids(lines.root)) do if #Kids(top) > 0 then under[#under + 1] = NameOf(top) end end
+			if not found then
+				r:Verdict(#under == 0 and lines.page ~= nil and List() ~= nil, ("a flat list: %d areas, lines under: %s"):format(
+					#Kids(lines.root), #under == 0 and "none" or table.concat(under, ", ")))
+			end
 			-- (Our lines hooked as the arrows are painted, a few times a second.)
 			local hookedLine = false
 			local box = List() and List().ScrollBox
@@ -242,6 +248,7 @@ ns.TestKit.Define({
 			local ui = Child(lines.root or ns.settingsCategory, L["Interface"] or "Interface")
 			local cam = Child(lines.root or ns.settingsCategory, L["Camera"] or "Camera")
 			if not (ui and cam) then return r:Skip(("Interface %s, Camera %s: not found"):format(NameOf(ui), NameOf(cam))) end
+			if #Kids(ui) == 0 or #Kids(cam) == 0 then return r:Skip("a flat list: nothing under Interface or Camera to fold") end
 			if not (_G.SettingsPanel and _G.SettingsPanel:IsShown()) then ns.OpenOptions("Profiles"); r:Sleep(1) end
 			local uiFirst, camFirst = Kids(ui)[1], Kids(cam)[1]
 			Click(r, ui, "Interface")
@@ -259,45 +266,32 @@ ns.TestKit.Define({
 		-- stayed: "reclicking something in the left nav should reload the page it
 		-- defaults to". menu.OpenLineDefault after the game's click.)
 		{ key = "hubline", title = "a hub's line clicked again opens its first page", run = function(r)
-			-- (Interface > Addons since 2026-12-09: the band's line, opening the
-			-- band's page, as the Addons hub's line opened General.)
-			local addons = ns.TestLineCategory and ns.TestLineCategory("UI Manager/Addons")
-			local loadedKey = ns.TestLineOf and ns.TestLineOf("UI Manager", "Advanced Frames")
-			local loaded = loadedKey and ns.TestLineCategory(loadedKey)
-			if not (addons and loaded) then return r:Skip(("Addons %s, its Loaded line %s: not found")
-				:format(NameOf(addons), tostring(loadedKey))) end
+			-- (Interface's own line since 2026-12-26; Names opened from the page's list.)
+			local hub = ns.TestLineCategory and ns.TestLineCategory("UI Manager")
+			local names
+			for _, item in ipairs(ns.TestHubMenuItems and ns.TestHubMenuItems("UI Manager") or {}) do
+				if item.page == "Nameplate Names" then names = item[2] end
+			end
+			if not (hub and names) then return r:Skip(("Interface's line %s, Names %s: not found")
+				:format(NameOf(hub), tostring(names))) end
 			if not (_G.SettingsPanel and _G.SettingsPanel:IsShown()) then ns.OpenOptions("Profiles"); r:Sleep(1) end
 			local function Shown()
 				local path = ns.TestHubPath("UI Manager") or {}
 				return tostring(path[#path])
 			end
-			local general, loadedName = L["Addons"] or "Addons", L["Loaded"] or "Loaded"
-			-- (Under Interface now, folded: no line drawn to click, q83a5. Each line
-			-- over it clicked open first, top down, as a player would; a click
-			-- that lands on no line counted.)
-			local missed = 0
-			local function Down(category, label)
-				local chain, up = {}, category.GetParentCategory and category:GetParentCategory()
-				while up and not Drawn(category) and up ~= (lines.root or ns.settingsCategory) do
-					table.insert(chain, 1, up)
-					up = up.GetParentCategory and up:GetParentCategory()
-				end
-				for _, each in ipairs(chain) do
-					if not Open(each) or not Drawn(category) then Click(r, each, NameOf(each)) end
-				end
-				if not Click(r, category, label) then missed = missed + 1 end
-			end
-			Down(addons, "Addons")
+			local general, namesText = L["Interface"] or "Interface", L["Names"] or "Names"
+			local landed = Click(r, hub, "Interface")
 			local first = Shown()
-			Down(loaded, "Loaded")
-			local onLoaded = Shown()
-			Down(addons, "Addons")
+			names()
+			r:Sleep(0.4)
+			local onNames = Shown()
+			landed = Click(r, hub, "Interface") and landed
 			local back = Shown()
-			r:Verdict(missed == 0, ("every Addons and Loaded click landed on a drawn line (%d missed)"):format(missed))
-			r:Shot("Addons > Loaded > Addons clicked", { behind = _G.SettingsPanel })
-			r:Verdict(first == general and onLoaded == loadedName and back == general,
-				("Addons shows %s, Loaded %s, Addons again %s (want %s, %s, %s; the bug: Loaded again)")
-					:format(first, onLoaded, back, general, loadedName, general))
+			r:Verdict(landed, "every click landed on a drawn line")
+			r:Shot("Interface > Names > Interface clicked", { behind = _G.SettingsPanel })
+			r:Verdict(first == general and onNames == namesText and back == general,
+				("Interface shows %s, Names %s, Interface again %s (want %s, %s, %s; the bug: Names again)")
+					:format(first, onNames, back, general, namesText, general))
 		end },
 		-- (2026-12-06, the user: "lines + lit path", then Discord-style rounded
 		-- turns. menu.PaintGuides; offline: Tools/offline/listguides.lua.)

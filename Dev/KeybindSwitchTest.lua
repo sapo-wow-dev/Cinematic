@@ -13,7 +13,9 @@
 --            profile, the active one alone ticked, New profile, Import and
 --            Backups on it, nothing colliding; < Settings goes back; a shot
 --            (PASS/FAIL)
---   3 lines  Settings' first view: each line opened in turn, + More, a key
+--   3 back   Settings from the Overview's line, kept as the window shuts
+--            and opens, the Overview after another page (PASS/FAIL)
+--   4 lines  Settings' first view: each line opened in turn, + More, a key
 --            group, the rule editor opened from + Your own rule: nothing
 --            colliding or cut, the Language list there; a shot each (PASS/FAIL)
 -- Into CinematicDB.keybindSwitchTestLog. Dev copy only.
@@ -112,6 +114,34 @@ ns.TestKit.Define({
 			r:Sleep(0.3)
 			r:Verdict(views.home:IsVisible() and not view:IsShown(), "< Settings: back on the first view")
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+		end },
+		{ key = "back", proven = "keybindswitch q36a6, both clients: the line, shut and opened, another page", title = "Settings from its line, the window shut and opened, another page", run = function(r)
+			-- (The game's window hides and shows its last page as it opens: q65bd's links ended on the Overview.)
+			ns.OpenCineModeOverview()
+			r:Sleep(1)
+			local canvas, tab = ns.settingsCanvases.CineMode, ns.settingsTab
+			local home = tab and tab.views.home
+			local list, line = canvas.hubLists and canvas.hubLists[1], nil
+			for _, row in ipairs(list and list.overviewRows or {}) do
+				if row.name:GetText() == ns.L["Settings"] then line = row end
+			end
+			if not (home and line and line:IsVisible()) then return r:Fail("no Settings line on the Overview") end
+			r:Verdict(not home:IsVisible(), "the Overview first, Settings not up")
+			line:Click()
+			r:Sleep(0.5)
+			r:Verdict(home:IsVisible(), "the Overview's Settings line: Settings on screen")
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.5)
+			ns.OpenOptions()
+			r:Sleep(0.7)
+			r:Verdict(home:IsVisible(), "the window shut and opened: still Settings")
+			ns.OpenOptions("Help")
+			r:Sleep(0.7)
+			r:Verdict(not canvas:IsVisible(), "another page picked: that one shows")
+			ns.OpenOptions()
+			r:Sleep(0.7)
+			r:Verdict(canvas:IsVisible() and not home:IsVisible(), "Cinematic picked again: its Overview")
+			ns.TestKit.CloseSettings()
 		end },
 		{ key = "lines", proven = "keybindswitch q36a6, both clients: every line, More, the rule editor, a key group", title = "Settings: every line opened", run = function(r)
 			r:Set("exitByRow", false)

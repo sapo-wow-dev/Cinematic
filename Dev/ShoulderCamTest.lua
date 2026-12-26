@@ -11901,44 +11901,25 @@ if ns.TestKit then
 				r:Set("shoulderCamNoticed", true)
 				ns.ApplyShoulderCam()
 			end },
-			-- (2026-12-22: the menu as shown. General's Quick Cams and Controls bands, a Controls row's
-			-- click opening the Controls page on its tab, and the Controls page itself: shots,
-			-- nothing over anything.)
-			{ key = "controlsmenu", title = "General's Quick Cams and Controls bands, and the Controls page, as shown", seconds = 4,
+			-- (2026-12-22: the menu as shown. Camera's Controls row opening the Controls page, and the
+			-- page itself: shots. The rows themselves: /cine debug overview's lists step.)
+			{ key = "controlsmenu", title = "Camera's Controls row, and the Controls page, as shown", seconds = 4,
 				run = function(r)
 				if ns.TestKit.CloseSettings and SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 				r.cineAllowed = true
 				r:Set("cameraControls", true)
 				pcall(ns.OpenOptions, "Cameras")
 				r:Sleep(0.8)
-				local canvas = ns.settingsCanvases and ns.settingsCanvases["Cameras"]
-				local tiles = canvas and canvas.cameraTailTiles
-				if not tiles then return r:Fail("General has no cameraTailTiles") end
-				local names = {}
-				for _, tile in ipairs(tiles) do
-					if tile:IsShown() then names[#names + 1] = tile.name:GetText() end
+				local controls
+				for _, card in ipairs(ns.hubCardsMade and ns.hubCardsMade.Camera and ns.hubCardsMade.Camera.cards or {}) do
+					if card.entry.open == "Controls" then controls = card end
 				end
-				r:Verdict(table.concat(names, ", ") == "Quick Cams, Turning, Head Sway, Mouse Look, Wheel Zoom",
-					("General's rows: %s"):format(table.concat(names, ", ")))
-				local panel = SettingsPanel or UIParent
-				for _, tile in ipairs(tiles) do
-					if tile:IsShown() then
-						local hits = r:Overlaps(tile, panel)
-						r:Verdict(hits and #hits == 0, ("%s: nothing over it"):format(tile.name:GetText()))
-					end
-				end
-				r:Shot("General: Quick Cams and Controls bands", { behind = SettingsPanel })
-				-- A Controls row: its click opens the Controls page on its tab (Wheel Zoom: the fourth).
-				local wheel
-				for _, tile in ipairs(tiles) do
-					if tile:IsShown() and tile.name:GetText() == "Wheel Zoom" then wheel = tile end
-				end
-				if not wheel then return r:Fail("no Wheel Zoom row") end
-				wheel:GetScript("OnClick")(wheel, "LeftButton")
+				if not controls then return r:Fail("no Controls row") end
+				controls:GetScript("OnClick")(controls, "LeftButton")
 				r:Sleep(0.8)
 				local page = ns.controlsPage
-				r:Verdict(page and page.canvas:IsVisible() and page.hosts[page.WHEEL_ZOOM_TAB]:IsVisible(),
-					"its click: the Controls page on its Wheel tab")
+				r:Verdict(page and page.canvas:IsVisible(), "its click: the Controls page")
+				if page then page.Pick(page.WHEEL_ZOOM_TAB) r:Sleep(0.5) end
 				r:Shot("Controls page, Wheel tab", { behind = SettingsPanel })
 				if page then
 					page.Pick(page.TURNING_TAB)

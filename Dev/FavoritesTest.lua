@@ -117,11 +117,15 @@ local function LeftLine()
 	end
 	return false
 end
--- The Cinematic page's Favorites tab: drawn now (the page shown), shown at all.
+-- Favorites on the Cinematic page (no tab row since 2026-12-25): "shown" while its tiles are up, else the Overview's
+-- line for them; the second value: is that line there.
 local function TabText()
-	local tab = ns.FavoritesTabButton and ns.FavoritesTabButton()
-	if not tab then return "not made", false end
-	return tab:IsShown() and (tab:IsVisible() and "shown" or "shown, page closed") or "hidden", tab:IsShown()
+	local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
+	if not main then return "not made", false end
+	local body = main.hubLists and main.hubLists[1]
+	local line = body and body.overviewFavorites:IsShown() or false
+	local page = ns.FavoritesPage and ns.FavoritesPage()
+	return page and page:IsVisible() and "shown" or line and "a line on the Overview" or "hidden", line
 end
 -- A page opened from our code, then a second on.
 local function Pick(r, page)

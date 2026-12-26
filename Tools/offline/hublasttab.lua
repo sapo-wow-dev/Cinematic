@@ -89,48 +89,23 @@ if plateIcon then
 	-- line's own OnShow, as the game shows it; Select saves the tab it opened.
 	local first = ns.FirstHubTab and ns.FirstHubTab(plateIcon)
 	Check(first and first.english == "Nameplates", "its first tab is Show (" .. tostring(first and first.english) .. ")")
-	local line = ns.TestLineFrame and ns.TestLineFrame("UI Manager/Nameplates/Nameplates")
-	Check(line ~= nil, "the Nameplates line is there")
-	if line then
+	-- (Since 2026-12-26 no line of its own: picked from the path's list, as the line did.)
+	local pick
+	for _, item in ipairs(ns.TestHubMenuItems("UI Manager")) do if item.page == "Nameplates" then pick = item[2] end end
+	Check(pick ~= nil, "Nameplates is in the path's list")
+	if pick then
 		Open("Nameplate Style")
-		Later() -- (the line clicked: a later moment than the open)
-		-- (Its OnShow called: the stub's Show fires none for a frame with no parent.)
-		line:GetScript("OnShow")(line)
-		Check(Last("Nameplates") == "Nameplates", "Style open last: its line opens Show ("
+		Later()
+		pick()
+		Check(Last("Nameplates") == "Nameplates", "Style open last: picked from the list it opens Show ("
 			.. tostring(Last("Nameplates")) .. ")")
-		line:GetScript("OnHide")(line)
-		-- The window opened to a page by name (a link, search, favorite, /cine find; the
-		-- window closed): its line shows in that same moment and keeps that page, not the
-		-- icon's first tab. Run qd36d: Nameplate Style opened at Nameplates > Show.
 		for _, page in ipairs({ "Nameplate Style", "Nameplate Marks" }) do
-			-- (Only the client's pages: Layout is Forever's alone.)
-			if ns.IsHubPage(page) then
-			Later()
-			ns.OpenOptions(page)
-			line:GetScript("OnShow")(line)
-			Check(Last("Nameplates") == page, "opened by name: " .. page .. " kept as its line shows ("
-				.. tostring(Last("Nameplates")) .. ")")
-			line:GetScript("OnHide")(line)
-			-- (Closed on this line, the window opening shows it, then the game picks it again: runs q506a, qffa1.)
-			Later()
-			line:GetScript("OnShow")(line) -- (left on Show)
-			Later()
-			ns.OpenOptions(page)
-			for _ = 1, 2 do
-				line:GetScript("OnHide")(line)
-				line:GetScript("OnShow")(line)
-			end
-			Check(Last("Nameplates") == page, "closed on its line, opened by name: " .. page .. " kept though the line shows twice ("
-				.. tostring(Last("Nameplates")) .. ")")
-			line:GetScript("OnHide")(line)
+			if ns.IsHubPage(page) then -- (only the client's pages)
+				Later()
+				ns.OpenOptions(page)
+				Check(Last("Nameplates") == page, "opened by name: " .. page .. " (" .. tostring(Last("Nameplates")) .. ")")
 			end
 		end
-		-- (and only that moment: the line shown again later opens Show)
-		Later()
-		line:GetScript("OnShow")(line)
-		Check(Last("Nameplates") == "Nameplates", "a moment later its line opens Show again ("
-			.. tostring(Last("Nameplates")) .. ")")
-		line:GetScript("OnHide")(line)
 	end
 end
 
@@ -140,19 +115,18 @@ end
 do
 	ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Controls"] } })
 	local page = ns.controlsPage
-	local line = ns.TestLineFrame and (ns.TestLineFrame("Camera/Controls")
-		or ns.TestLineFrame("Camera/Controls/Controls"))
-	Check(page ~= nil and line ~= nil, "Controls' page and its line are there")
-	if page and line then
+	local pick
+	for _, item in ipairs(ns.TestHubMenuItems("Camera")) do if item.page == "Controls" then pick = item[2] end end
+	Check(page ~= nil and pick ~= nil, "Controls' page is there, and in the path's list")
+	if page and pick then
 		local function Tab() return ns.db.sectionsOpen and ns.db.sectionsOpen["Controls/page"] end
 		Open("Controls")
 		page.Pick(page.MOUSE_LOOK_TAB)
 		Check(Tab() == page.MOUSE_LOOK_TAB, "Mouse picked is saved (" .. tostring(Tab()) .. ")")
 		Later() -- (the line clicked: a later moment than the open)
-		line:GetScript("OnShow")(line)
-		Check(Tab() == 1, "Mouse open last: its line opens the first tab (" .. tostring(Tab()) .. ")")
+		pick()
+		Check(Tab() == 1, "Mouse open last: picked from the list it opens the first tab (" .. tostring(Tab()) .. ")")
 		Check(page.hosts[1]:IsShown() and not page.hosts[page.MOUSE_LOOK_TAB]:IsShown(), "the first tab's frame shows")
-		line:GetScript("OnHide")(line)
 	end
 end
 

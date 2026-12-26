@@ -1,19 +1,16 @@
--- /cine debug overview: the Overview page (UI/OverviewPage.lua, 2026-12-17,
--- Tools/menu-simplify-plan.md): the Cinematic page's first tab, a CineMode card
--- and a tile each for Interface, Camera, Atmosphere and Visions. Nothing to do:
--- it opens the page and says DONE. Steps:
---   1 page   Overview tab picked (ns.OpenCineModeOverview): shown, no line in the
---            left list, the CineMode card and a tile each (Interface, Camera,
---            Atmosphere, Visions) made; each row's Off/On painted as its page's
---            switch is (ns.PageSwitchOff); a shot (PASS/FAIL)
---   2 flip   a row of a free page (one not held by its hub's General switch)
---            pressed: its page's switch follows and nothing else saved changes;
---            pressed back; a shot of each
---   3 open   "Open »" on a tile and a row's name: each opens its page and the
---            Overview goes (PASS/FAIL)
---   4 eyes   the demo eyes (UI/DemoEye.lua): the Screen Effects row's eye plays the
---            vignette, the Settings window faded and a Stop notice up; Stop brings the
---            window back; closing the settings mid-demo ends it (PASS/FAIL, two shots)
+-- /cine debug overview: the Overview (UI/OverviewPage.lua, one page since 2026-12-25; Tools/overview-one-page-plan.md)
+-- and the areas' lists. Nothing to do: it opens the pages, presses their controls and says DONE. Steps:
+--   page     the Overview: a line each for Interface, Camera, Atmosphere, Visions and Settings, no tab row, each area's
+--            choice lit as its switch and ticks say, every word whole, nothing past the card; a shot
+--   pick     Visions: Always, Off, CineMode pressed: lit, saved, nothing else saved
+--   apart    the player's case: Visions on CineMode, Roll Vision on Always, picked in the Visions list's own dropdown;
+--            named on the Overview; CineMode off: Roll Vision runs, the rest are held; on: all run
+--   lists    the four areas' pages: the area's choice by the title, rows whole; Interface's two columns filled down, its
+--            menu Off and CineMode only; Camera's Auto Cams switch flips cameraAuto and back; shots
+--   leftlist one line an area, none under it, lit for each of its pages; the path ends at the area on its own page; an
+--            old group's name (Visions/Combat) opens the area
+--   settings Settings and back; Favorites' line with a favorite, none without
+--   eyemouse, eyes, combat  the demo eyes, on the lists' rows
 -- Offline twin: Tools/offline/overview.lua. Ledger: Tools/tests/overview-page.md.
 -- Into CinematicDB.overviewTest. Dev copy only.
 local _, ns = ...
@@ -41,188 +38,240 @@ local function OverviewBody()
 	return main and main.hubLists and main.hubLists[1]
 end
 
--- The tiles' first row of a page nobody holds (nil: none this client has).
-local function FreeRow(canvas)
-	for _, tile in ipairs(canvas.overviewTiles or {}) do
-		for _, row in ipairs(tile.rows) do
-			local state = row.state
-			if state and not state.held and not state.fixed and state.hasSwitch then return tile, row end
-		end
+-- The Overview opened: its body and its lines by area (nil: the step failed).
+local function Open(r)
+	pcall(ns.OpenCineModeOverview)
+	r:Sleep(1)
+	local canvas = OverviewBody()
+	if not (canvas and canvas.overviewRows and canvas:IsVisible()) then r:Fail("the Overview isn't shown") return end
+	local rows = {}
+	for _, row in ipairs(canvas.overviewRows) do rows[row.area and row.area.general or row.name:GetText()] = row end
+	return canvas, rows
+end
+local function Press(r, button)
+	button:GetScript("OnClick")(button)
+	r:Sleep(0.4)
+end
+-- Every saved key an area's choices write, put back at the test's end; start: the ticks' value here.
+local function Hold(r, general, start)
+	local allowed = { [ns.PageSwitchKey(general)] = true }
+	r:Set(ns.PageSwitchKey(general), true)
+	for _, tick in ipairs(ns.OutsideTicksOf(general) or {}) do
+		allowed[tick] = true
+		r:Set(tick, start)
 	end
+	return allowed
+end
+-- A list's rows with an eye, as { name, frame, goes, icon, eye }: its page opened first.
+local function EyeRows(r, page, hub)
+	pcall(ns.OpenOptions, page)
+	r:Sleep(1)
+	local list, rows, byName = ns.hubCardsMade and ns.hubCardsMade[hub], {}, {}
+	for _, card in ipairs(list and list:IsVisible() and list.cards or {}) do
+		local row = { name = card.entry.open, frame = card, goes = card, icon = card.picture, eye = card.eye }
+		rows[#rows + 1], byName[row.name] = row, row
+	end
+	return rows, byName
 end
 
 ns.TestKit.Define({
 	name = "overview",
 	key = "overviewTest",
 	title = "Overview page",
-	about = "Opens Cinematic > Overview: its card and tiles, a row flipped and put back, Open » and a name. Nothing to do",
+	about = "Opens Cinematic's Overview and the areas' lists, presses their choices and puts them back. Nothing to do",
 	gamepad = false, -- (the mouse's settings window)
 	steps = {
-		{ key = "page", title = "Overview opened: first line, card, four tiles", run = function(r)
+		{ key = "page", title = "Overview: five lines, no tabs, choices as saved", run = function(r)
 			local L = ns.L
-			if not (ns.OpenOptions and ns.MakeOverviewInto and ns.OpenCineModeOverview) then return r:Fail("no ns.OpenOptions or Overview tab") end
-			pcall(ns.OpenCineModeOverview)
-			r:Sleep(1)
-			local canvas = OverviewBody()
-			r:Verdict(canvas ~= nil and canvas:IsVisible(), ("the page is %s"):format(canvas and (canvas:IsVisible() and "shown" or "NOT SHOWN") or "NOT MADE"))
+			local canvas, rows = Open(r)
 			if not canvas then return end
-			local root = ns.settingsCategory
-			local first
-			for _, c in ipairs(root and root.GetSubcategories and root:GetSubcategories() or {}) do
-				first = first or (c.GetName and c:GetName() or c.name)
+			local main = ns.settingsCanvases.CineMode
+			local tabs, listed = 0, nil
+			for _, button in ipairs(main.tabButtonsOf or {}) do if button:IsShown() then tabs = tabs + 1 end end
+			for _, c in ipairs(ns.settingsCategory and ns.settingsCategory.GetSubcategories and ns.settingsCategory:GetSubcategories() or {}) do
+				local name = c.GetName and c:GetName() or c.name
+				if name == L["Settings"] or name == L["Overview"] then listed = name end
 			end
-			r:Verdict(first ~= L["Overview"], ("no Overview line under Cinematic: the first is %s"):format(tostring(first)))
-			local tiles = canvas.overviewTiles or {}
-			r:Verdict(#tiles >= 3 and canvas.overviewCard ~= nil, ("the card and %d tiles made (3 or more wanted)"):format(#tiles))
-			local wrong = {}
-			for _, tile in ipairs(tiles) do
-				for _, row in ipairs(tile.rows) do
-					local state = row.state
-					local want = state and state.on and not state.held and not ns.PageSwitchOff(row.name) or false
-					if not state or row.segment.painted ~= want then wrong[#wrong + 1] = row.name end
+			r:Verdict(tabs == 0 and listed == nil, ("no tab row (%d tabs), no Overview or Settings line in the left list (%s)"):format(tabs, tostring(listed)))
+			local wrong, cut = {}, {}
+			for _, area in ipairs(ns.OVERVIEW_AREAS) do
+				local row = rows[area.general]
+				if not (row and row:IsVisible()) then
+					wrong[#wrong + 1] = area.label .. " not shown"
+				else
+					local pick = ns.AreaPicked(area.general)
+					if row.seg.pick ~= pick then wrong[#wrong + 1] = ("%s lit %s, saved %s"):format(area.label, tostring(row.seg.pick), tostring(pick)) end
+					if #row.seg.buttons ~= (area.cineOnly and 2 or 3) then wrong[#wrong + 1] = area.label .. " has " .. #row.seg.buttons .. " choices" end
+					if row.name:IsTruncated() or row.apart:IsShown() and row.apart:IsTruncated() then cut[#cut + 1] = area.label end
+					if row.name:GetRight() and row.seg:GetLeft() and row.name:GetLeft() + row.name:GetStringWidth() > row.seg:GetLeft() then
+						cut[#cut + 1] = area.label .. " under its choices"
+					end
 				end
 			end
-			r:Verdict(#wrong == 0, ("every row painted as its page's switch is: %s"):format(#wrong == 0 and "yes" or table.concat(wrong, ", ")))
-			r:Shot("the Overview page", { behind = SettingsPanel })
+			r:Verdict(#wrong == 0, "each area's choice lit as saved: " .. (#wrong == 0 and "yes" or table.concat(wrong, "; ")))
+			r:Verdict(#cut == 0 and rows[L["Settings"]] ~= nil, "every word whole, Settings the last line: " .. (#cut == 0 and "yes" or table.concat(cut, "; ")))
+			r:Shot("the Overview", { behind = SettingsPanel })
 		end },
-		{ key = "flip", title = "A row flipped and put back", run = function(r)
-			pcall(ns.OpenCineModeOverview) -- (alone, step 1 hasn't opened it)
-			r:Sleep(1)
-			local canvas = OverviewBody()
-			if not canvas then return r:Fail("no Overview page") end
-			local _, row = FreeRow(canvas)
-			if not row then return r:Skip("no row of a free page here (all held)") end
-			local was = ns.PageSwitchOff(row.name)
-			-- (The page's own switch first, for the saved keys it moves; a page's
-			-- switch may be several keys, so the row must move the same set.)
+		{ key = "pick", title = "Visions: Always, Off, CineMode pressed", run = function(r)
+			local allowed = Hold(r, "Visions General", false)
+			local canvas, rows = Open(r)
+			if not canvas then return end
+			local seg, ticks = rows["Visions General"].seg, ns.OutsideTicksOf("Visions General")
+			local function On() local n = 0 for _, tick in ipairs(ticks) do if ns.GetDB()[tick] then n = n + 1 end end return n end
 			local snap = Snapshot()
-			ns.FlipPageSwitch(row.name)
-			r:Sleep(0.3)
-			local want = Changed(snap, Snapshot())
-			ns.FlipPageSwitch(row.name)
-			r:Sleep(0.3)
-			r:Verdict(ns.PageSwitchOff(row.name) == was, ("%s: its own switch flipped and put back"):format(row.name))
-			snap = Snapshot()
-			row.segment:GetScript("OnClick")(row.segment) -- (its switch: a click flips it)
-			r:Sleep(0.5)
-			local changed = Changed(snap, Snapshot())
-			r:Verdict(ns.PageSwitchOff(row.name) == not was and table.concat(changed, ",") == table.concat(want, ","),
-				("%s's row: the page's switch %s, saved changes %s (the page's own switch: %s)"):format(row.name,
-				ns.PageSwitchOff(row.name) == not was and "followed" or "DID NOT FOLLOW",
-				#changed == 0 and "none" or table.concat(changed, ","), #want == 0 and "none" or table.concat(want, ",")))
-			r:Shot(("%s flipped"):format(row.name), { behind = SettingsPanel })
-			row.segment:GetScript("OnClick")(row.segment)
-			r:Sleep(0.5)
-			r:Verdict(ns.PageSwitchOff(row.name) == was, ("%s put back"):format(row.name))
-			local cine = canvas.overviewCine
-			r:Verdict(cine ~= nil and cine.switch.painted == (ns.IsCineModeOn() and true or false),
-				("the CineMode card's switch painted for CineMode %s"):format(ns.IsCineModeOn() and "on" or "off"))
+			for _, each in ipairs({ { 3, #ticks }, { 1, #ticks }, { 3, #ticks }, { 2, 0 } }) do
+				Press(r, seg.buttons[each[1]])
+				r:Verdict(seg.pick == each[1] and On() == each[2] and ns.PageSwitchOff("Visions General") == (each[1] == 1),
+					("choice %d pressed: %s lit, %d of %d Visions Always, Visions %s"):format(each[1], tostring(seg.pick), On(), #ticks,
+						ns.PageSwitchOff("Visions General") and "off" or "on"))
+				if each[1] == 3 then r:Shot("Visions on Always", { behind = SettingsPanel }) end
+			end
+			local other = {}
+			for _, key in ipairs(Changed(snap, Snapshot())) do if not allowed[key] then other[#other + 1] = key end end
+			r:Verdict(#other == 0, "nothing else saved: " .. (#other == 0 and "yes" or table.concat(other, ", ")))
 		end },
-		-- The Visions heading (B171, B172, 2026-12-25): Range Vision on Always, the rest held: Mixed, its tooltip
-		-- naming them; CineMode picked: all twelve held, Range and Craft Vision stop as CineMode goes off and come
-		-- back with it, their pages still usable. Offline twin: Tools/offline/rangecraftcine.lua.
-		{ key = "visionscine", title = "Visions heading: Mixed, CineMode; Range and Craft Vision follow", seconds = 25, run = function(r)
-			pcall(ns.OpenCineModeOverview) -- (first: ns.OutsideTicksOf is made with the page, q58f0)
-			r:Sleep(1)
-			local keys = { "visionsAll", "handleRangeHint", "craftVision", "rollWindow" }
-			for _, tick in ipairs(ns.OutsideTicksOf and ns.OutsideTicksOf("Visions General") or {}) do keys[#keys + 1] = tick end
-			if #keys ~= 16 then return r:Fail(("%d ticks in the heading, 12 wanted"):format(#keys - 4)) end
-			for i, key in ipairs(keys) do r:Set(key, i <= 4 or key == "outsideCineRange") end
+		{ key = "apart", title = "Visions on CineMode, Roll Vision on Always", seconds = 30, run = function(r)
+			Hold(r, "Visions General", false)
+			for _, key in ipairs({ "rollWindow", "craftVision", "handleRangeHint" }) do r:Set(key, true) end
 			if not ns.TestSteps.Cine(r, false) then return end
-			pcall(ns.OpenCineModeOverview)
-			r:Sleep(1)
-			local canvas = OverviewBody()
-			local head
-			for _, tile in ipairs(canvas and canvas.overviewTiles or {}) do
-				if tile.def.general == "Visions General" then head = tile.generalRow end
-			end
-			if not (head and head.drop) then return r:Fail("no Visions dropdown") end
-			local L = ns.L
-			canvas.overviewPaint()
-			r:Verdict(head.drop.label:GetText() == L["Mixed"], ("Range Vision on Always, the rest held: reads %s"):format(tostring(head.drop.label:GetText())))
-			head.drop:GetScript("OnEnter")(head.drop)
-			r:Shot("the Visions heading on Mixed, its tooltip up", { behind = SettingsPanel })
-			head.drop:GetScript("OnLeave")(head.drop)
-			ns.OutsideApply(head.state, head.ticks, 2)
-			canvas.overviewPaint()
-			r:Sleep(0.5)
-			r:Verdict(head.drop.label:GetText() == L["CineMode"], ("CineMode picked: reads %s"):format(tostring(head.drop.label:GetText())))
-			r:Verdict(not ns.RangeHintOn() and not ns.Setting("craftVision") and not ns.Setting("rollWindow"),
-				"CineMode off: Range, Craft and Roll Vision are held")
-			for _, page in ipairs({ "Range Vision", "Craft Vision" }) do
-				ns.OpenOptions(page)
-				r:Sleep(1)
-				r:Shot(page .. "'s page with CineMode off: not greyed", { behind = SettingsPanel })
-			end
-			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			local _, rows = EyeRows(r, "Visions General", "Visions")
+			local drop = rows["Roll Vision"] and rows["Roll Vision"].frame.control
+			if not drop then return r:Fail("no Roll Vision dropdown") end
+			Press(r, drop)
+			local menu = ns.choiceMenu
+			r:Verdict(menu and menu:IsVisible() and menu.items[3]:IsVisible(), "its menu is open, with Always")
+			local gap = menu and ns.TestSteps.Num(menu:GetTop()) and menu:GetTop() * menu:GetEffectiveScale() - drop:GetBottom() * drop:GetEffectiveScale()
+			r:Verdict(gap ~= nil and gap <= 0.5 and gap > -8, ("the menu is right under it (%s)"):format(tostring(gap)))
+			r:Shot("Roll Vision's menu open", { behind = SettingsPanel })
+			Press(r, menu.items[3])
+			r:Verdict(not menu:IsShown() and ns.GetDB().outsideCineRoll == true and drop.pick == 3, "Always picked: saved, shown, the menu gone")
+			local canvas, lines = Open(r)
+			if not canvas then return end
+			local line = lines["Visions General"]
+			r:Verdict(line.seg.pick == 2 and line.apart:IsVisible() and (line.apart:GetText() or ""):find(ns.L["Roll Vision"], 1, true) ~= nil,
+				("the Overview: choice %s lit, under it %s"):format(tostring(line.seg.pick), tostring(line.apart:GetText())))
+			r:Shot("the Overview naming Roll Vision", { behind = SettingsPanel })
+			r:Verdict(ns.Setting("rollWindow") and not ns.Setting("craftVision") and not ns.RangeHintOn(),
+				"CineMode off: Roll Vision runs, Craft and Range Vision are held")
+			ns.TestKit.CloseSettings()
 			if not ns.TestSteps.Cine(r, true) then return end
-			r:Verdict(ns.RangeHintOn() and ns.Setting("craftVision") and ns.Setting("rollWindow") and true or false,
-				"CineMode on: all three are back")
+			r:Verdict(ns.Setting("rollWindow") and ns.Setting("craftVision") and ns.RangeHintOn() and true or false, "CineMode on: all three run")
 			if not ns.TestSteps.Cine(r, false) then return end
-			r:Verdict(not ns.RangeHintOn() and not ns.RangeHint.State().watching, "CineMode off again: Range Vision sleeps")
+			r:Verdict(ns.Setting("rollWindow") and not ns.RangeHintOn(), "CineMode off again: Roll Vision alone")
 		end },
-		{ key = "open", title = "Open » and a row's name", run = function(r)
-			pcall(ns.OpenCineModeOverview)
-			r:Sleep(1)
-			local canvas = OverviewBody()
-			if not canvas then return r:Fail("no Overview page") end
-			local tile = canvas.overviewTiles and canvas.overviewTiles[2] or canvas.overviewTiles and canvas.overviewTiles[1]
-			if not tile then return r:Fail("no tile") end
-			tile.open:GetScript("OnClick")(tile.open)
-			r:Sleep(1)
-			r:Verdict(not canvas:IsVisible(), ("%s's Open »: the Overview went, its hub opened (%s)"):format(tile.def.label,
-				canvas:IsVisible() and "STILL SHOWN" or "gone"))
-			r:Shot(("%s opened from Open »"):format(tile.def.label), { behind = SettingsPanel })
-			pcall(ns.OpenCineModeOverview)
-			r:Sleep(1)
-			local row = tile.rows[1]
-			if row then
-				row.goes:GetScript("OnClick")(row.goes)
-				r:Sleep(1)
-				r:Verdict(not canvas:IsVisible(), ("%s's name: its page opened, the Overview went"):format(row.name))
+		{ key = "lists", title = "The areas' pages: the choice by the title, rows whole", seconds = 25, run = function(r)
+			for _, area in ipairs(ns.OVERVIEW_AREAS) do
+				local rows, byName = EyeRows(r, area.general, area.hub)
+				-- (Interface's page is the HUD page's, by its own name: q4594 looked for HUD:hud.)
+				local canvas = ns.settingsCanvases[area.general] or area.cineOnly and ns.settingsCanvases["Standard Frames"]
+				local content = canvas and canvas.content
+				local drop = content and content.areaDrop
+				r:Verdict(drop ~= nil and drop:IsVisible() and drop.pick == ns.AreaPicked(area.general),
+					("%s: its choice by the title reads %s"):format(area.label, drop and tostring(drop.label:GetText()) or "NOT MADE"))
+				local bad, lefts, firsts, panel = {}, {}, {}, SettingsPanel
+				for _, row in ipairs(rows) do
+					local card = row.frame
+					if card.name:IsTruncated() then bad[#bad + 1] = row.name .. " cut" end
+					if math.abs(card:GetHeight() - 36) > 0.01 then bad[#bad + 1] = row.name .. " " .. card:GetHeight() .. " high" end
+					if card.control and card.control.label and card.control.label:IsTruncated() then bad[#bad + 1] = row.name .. "'s choice cut" end
+					local mark = card.control or card.dot
+					if mark and mark:GetLeft() and card.name:GetLeft() + card.name:GetStringWidth() > mark:GetLeft() then
+						bad[#bad + 1] = row.name .. " under its switch"
+					end
+					if card:GetRight() > panel:GetRight() or card:GetBottom() < panel:GetBottom() then bad[#bad + 1] = row.name .. " past the window" end
+					local left = math.floor(card:GetLeft() + 0.5)
+					if not lefts[left] then lefts[left] = true firsts[#firsts + 1] = row.name end
+				end
+				r:Verdict(#rows > 0 and #bad == 0, ("%s: %d rows whole: %s"):format(area.label, #rows, #bad == 0 and "yes" or table.concat(bad, "; ")))
+				if area.cineOnly then
+					r:Verdict(#firsts == 2 and firsts[2] == "Nameplates", "Interface: two columns, starting at " .. table.concat(firsts, " and "))
+				else
+					r:Verdict(#firsts == 1, area.label .. ": " .. #firsts .. " column")
+				end
+				r:Shot(area.label .. "'s page", { behind = SettingsPanel })
+				if area.cineOnly and drop then
+					Press(r, drop)
+					local menu = ns.choiceMenu
+					r:Verdict(menu and menu:IsVisible() and menu.items[2]:IsVisible() and not (menu.items[3] and menu.items[3]:IsShown()), "Interface's menu: Off and CineMode only")
+					r:Shot("Interface's menu open", { behind = SettingsPanel })
+					if menu then menu:Hide() end
+				end
+				local auto = byName["Camera/Cameras"]
+				if area.hub == "Camera" then
+					local switch = auto and auto.frame.dot
+					if not switch then
+						r:Fail("no switch on Auto Cams' row")
+					else
+						r:Set("cameraModes", true)
+						r:Set("cameraAuto", true)
+						ns.RefreshOptions()
+						r:Sleep(0.3)
+						local snap = Snapshot()
+						Press(r, switch)
+						local changed = Changed(snap, Snapshot())
+						r:Verdict(ns.GetDB().cameraAuto == false and #changed == 1, "Auto Cams' switch: off, saved: " .. table.concat(changed, ", "))
+						Press(r, switch)
+						r:Verdict(ns.GetDB().cameraAuto == true, "and on again")
+					end
+				end
 			end
-			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
-		-- The Tint section (2026-12-18): Atmosphere's tile shows Tint (the tint's own page, with Show in) as
-		-- the section's line, Zones and Color tint indented under it, then the Visuals heading; the name opens
-		-- the Time of day page; the page's sidebar line sits under a Tint section ahead of Visuals.
-		{ key = "tint", title = "Tint section: its line, Zones and Color tint under it, the sidebar", run = function(r)
-			pcall(ns.OpenCineModeOverview)
-			r:Sleep(1)
-			local canvas = OverviewBody()
-			if not canvas then return r:Fail("no Overview page") end
-			local atmo
-			for _, tile in ipairs(canvas.overviewTiles or {}) do
-				if tile.def.hub == "Atmosphere" then atmo = tile end
+		{ key = "leftlist", title = "The left list: one line an area, lit for its pages", seconds = 12, run = function(r)
+			local L, panel = ns.L, SettingsPanel
+			local tops, under = {}, {}
+			for _, top in ipairs(ns.settingsCategory:GetSubcategories()) do
+				tops[#tops + 1] = top:GetName()
+				for _, kid in ipairs(top:GetSubcategories() or {}) do under[#under + 1] = top:GetName() .. " > " .. kid:GetName() end
 			end
-			if not atmo then return r:Skip("no Atmosphere tile here") end
-			local at, twin = {}, nil
-			for _, row in ipairs(atmo.rows) do
-				if row.twin then twin = row else at[row.name] = row end
+			r:Verdict(#under == 0, ("%d lines (%s), under them: %s"):format(#tops, table.concat(tops, ", "), #under == 0 and "none" or table.concat(under, ", ")))
+			for _, each in ipairs({ { "HUD:hud", "UI Manager", "Interface" }, { "Nameplate Names", "UI Manager", "Interface", "Names" },
+				{ "Visions/Combat", "Visions", "Visions" }, { "Heal Vision", "Visions", "Visions", "Heal Vision" },
+				{ "UI Manager/Combat", "UI Manager", "Interface" }, { "Cameras", "Camera", "Camera" },
+				{ "Shoulder Cam", "Camera", "Camera", "Shoulder Cam" } }) do
+				ns.OpenOptions(each[1])
+				r:Sleep(0.7)
+				local want = L["Cinematic"] .. " > " .. L[each[3]] .. (each[4] and " > " .. L[each[4]] or "")
+				local path = table.concat(ns.TestHubPath(each[2]) or {}, " > ")
+				local lit = panel:GetCurrentCategory()
+				lit = lit and lit:GetName()
+				r:Verdict(path == want and lit == L[each[3]], ("%s opens %s, %s lit"):format(each[1], path, tostring(lit)))
 			end
-			local lead, zones, look, box = at["Tint"], at["Tint Zones"], at["Tint Style"], at["Letterbox"]
-			r:Verdict(lead and twin and zones and look and box, "the Tint, Time of day, Zones, Color tint and Letterbox rows are made")
-			if not (lead and twin and zones and look and box) then return end
-			r:Verdict(lead.frame:IsShown() and twin.frame:IsShown() and zones.frame:IsShown() and look.frame:IsShown(),
-				"the four rows show")
-			r:Verdict(twin.text:GetText() == ns.L["Time of day"] and twin.drop == nil and twin.eye == nil,
-				"the Time of day row reads Time of day, a plain pill, no dropdown or eye")
-			r:Verdict(lead.text:GetText() == ns.L["Tint"], ("the line reads Tint (%s)"):format(tostring(lead.text:GetText())))
-			r:Verdict((lead.drop == nil or not lead.drop:IsShown()) and lead.segment:IsShown(),
-				"the Tint line is a plain pill (2026-12-18: the header's dropdown is the one Always)")
-			local top = function(row) return row.frame:GetTop() end
-			r:Verdict(top(lead) > top(twin) and top(twin) > top(zones) and top(zones) > top(look) and top(look) > top(box),
-				("top to bottom: Tint, Time of day, Zones, Color tint, then Letterbox (%s, %s, %s, %s, %s)"):format(top(lead) or "?", top(twin) or "?", top(zones) or "?", top(look) or "?", top(box) or "?"))
-			local x = function(row) return row.icon:GetLeft() end
-			r:Verdict(x(zones) > x(lead) and x(look) == x(zones) and x(twin) == x(zones), ("Time of day, Zones and Color tint indented under Tint (%s, %s, %s, %s)"):format(x(lead) or "?", x(twin) or "?", x(zones) or "?", x(look) or "?"))
-			r:Verdict(zones.head and not zones.head.frame:IsShown() and look.head and not look.head.frame:IsShown(), "no heading drawn over Zones")
-			r:Verdict(box.head and box.head.frame:IsShown() and box.head.frame:GetTop() < top(look), "the Visuals heading is under Color tint")
-			r:Shot("Overview: Atmosphere's Tint section", { behind = SettingsPanel })
-			lead.goes:GetScript("OnClick")(lead.goes)
-			r:Sleep(1)
-			r:Verdict(not canvas:IsVisible(), "a click on Tint opens its page (the Time of day page)")
-			r:Shot("Atmosphere > Time of day, the left list under its Tint section", { behind = SettingsPanel })
-			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			r:Shot("Shoulder Cam, Camera lit in the left list", { behind = panel })
+			-- An area's line clicked from one of its pages: the area's own page again.
+			ns.OpenOptions("Nameplate Names")
+			r:Sleep(0.7)
+			local list, clicked = panel:GetCategoryList(), false
+			list.ScrollBox:ForEachFrame(function(button)
+				local data = button.GetElementData and button:GetElementData()
+				local category = data and data.data and data.data.category
+				if not clicked and category and category:GetName() == L["Interface"] then
+					clicked = true
+					button:Click("LeftButton")
+				end
+			end)
+			r:Sleep(0.7)
+			local path = table.concat(ns.TestHubPath("UI Manager") or {}, " > ")
+			r:Verdict(clicked and path == L["Cinematic"] .. " > " .. L["Interface"], ("Interface's line clicked from Names (%s): %s"):format(tostring(clicked), path))
+		end },
+		{ key = "settings", title = "Settings and back, Favorites' line", run = function(r)
+			local canvas, rows = Open(r)
+			if not canvas then return end
+			local main = ns.settingsCanvases.CineMode
+			Press(r, rows[ns.L["Settings"]])
+			r:Verdict(not canvas:IsVisible() and main.backLink:IsVisible() and ns.settingsTab.views.home:IsVisible(), "Settings opened, < Cinematic over it")
+			r:Shot("Settings, < Cinematic over it", { behind = SettingsPanel })
+			Press(r, main.backLink)
+			r:Verdict(canvas:IsVisible() and not main.backLink:IsVisible(), "< Cinematic: the Overview again")
+			local had = ns.HasFavorites()
+			r:Verdict(canvas.overviewFavorites:IsShown() == had, ("Favorites' line %s, with %s favorites"):format(had and "there" or "not there", had and "some" or "no"))
+			if not had then
+				ns.SetFavorite("Roll Vision", true)
+				r:Sleep(0.4)
+				r:Verdict(canvas.overviewFavorites:IsVisible(), "one starred: its line is there at once")
+				ns.SetFavorite("Roll Vision", false)
+				r:Sleep(0.4)
+				r:Verdict(not canvas.overviewFavorites:IsShown(), "taken off: the line is gone")
+			end
 		end },
 		-- The eye under a real mouse (2026-12-18, the user: "i cant click the eyes"; the eyes step below runs the
 		-- eye's OnClick directly, which skips the game's mouse routing). No cursor to move here, so what the
@@ -231,15 +280,10 @@ ns.TestKit.Define({
 		-- eye of every row (the user's was Letterbox), the numbers in each line.
 		{ key = "eyemouse", title = "Demo eyes under a real mouse: stacking, mouse on, rect, per row", seconds = 8,
 			run = function(r)
-				pcall(ns.OpenCineModeOverview)
-				r:Sleep(1)
-				local canvas = OverviewBody()
-				if not canvas then return r:Fail("no Overview page") end
-				canvas.overviewPaint()
 				local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
 				local count, letter = 0, nil
-				for _, tile in ipairs(canvas.overviewTiles or {}) do
-					for _, row in ipairs(tile.rows) do
+				for _, page in ipairs({ { "HUD:hud", "UI Manager" }, { "Effects", "Atmosphere" }, { "Visions General", "Visions" } }) do
+					for _, row in ipairs((EyeRows(r, page[1], page[2]))) do
 						local eye, goes = row.eye, row.goes
 						if row.name == "Letterbox" then letter = row end
 						if eye and goes then
@@ -270,30 +314,19 @@ ns.TestKit.Define({
 		-- Stop brings the window back; closing the settings mid-demo ends it too.
 		{ key = "eyes", title = "Demo eyes: the vignette played from its row, Stop, then the settings closed mid-demo", seconds = 14,
 			run = function(r)
-				pcall(ns.OpenCineModeOverview)
-				r:Sleep(1)
-				local canvas = OverviewBody()
-				if not canvas then return r:Fail("no Overview page") end
 				r:Set("screenEffectsPage", true)
 				r:Set("visualEffects", true)
 				r:Set("vignette", true)
 				r:Set("vignetteStrength", 60)
-				local count, screen = 0, nil
-				for _, tile in ipairs(canvas.overviewTiles or {}) do
-					for _, row in ipairs(tile.rows) do
-						if row.eye then count = count + 1 end
-						if row.name == "Screen Effects" then screen = row end
-					end
-				end
-				r:Verdict(count >= 8, ("%d rows have an eye (8 or more wanted)"):format(count))
+				local _, rows = EyeRows(r, "Effects", "Atmosphere")
+				local screen = rows["Screen Effects"]
 				r:Verdict(screen ~= nil and screen.eye ~= nil, "the Screen Effects row has its eye")
 				if not (screen and screen.eye) then return end
-				canvas.overviewPaint()
 				local eye = screen.eye
 				-- Hover (the user 2026-12-18: the eye replaces the icon while the mouse is on the row): no real
 				-- mouse here, so the row's own enter and leave scripts are run.
 				r:Verdict(not eye:IsShown() and screen.icon:IsShown(), "at rest: the icon shows, the eye is hidden")
-				r:Shot("the Overview at rest: icons, no eyes", { behind = SettingsPanel })
+				r:Shot("Atmosphere's list at rest: icons, no eyes", { behind = SettingsPanel })
 				screen.goes:GetScript("OnEnter")(screen.goes)
 				r:Sleep(0.5)
 				r:Verdict(eye:IsShown() and not screen.icon:IsShown(), "row entered: the eye shows in the icon's place")
@@ -322,7 +355,7 @@ ns.TestKit.Define({
 				ns.TestKit.CloseSettings()
 				r:Sleep(1)
 				r:Verdict(not ns.ShowMeRunning("screenEffects"), "closing the settings ended it")
-				pcall(ns.OpenCineModeOverview)
+				pcall(ns.OpenOptions, "Effects")
 				r:Sleep(1)
 				r:Verdict(SettingsPanel:GetAlpha() == before, ("reopened: the window is whole (%.2f)"):format(SettingsPanel:GetAlpha()))
 				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
@@ -334,15 +367,7 @@ ns.TestKit.Define({
 		-- screen (Gamepad without a gamepad, Personal Resources off) must say why, not play.
 		{ key = "combat", title = "Combat rows' eyes: Personal Resources, Party & Raid, Gamepad Frames, Buffs & Debuffs", seconds = 60,
 			run = function(r)
-				pcall(ns.OpenCineModeOverview)
-				r:Sleep(1)
-				local canvas = OverviewBody()
-				if not canvas then return r:Fail("no Overview page") end
-				canvas.overviewPaint()
-				local rowOf = {}
-				for _, tile in ipairs(canvas.overviewTiles or {}) do
-					for _, row in ipairs(tile.rows) do rowOf[row.name] = row end
-				end
+				local _, rowOf = EyeRows(r, "HUD:hud", "UI Manager")
 				local SHOWN = { prd = true, party = true, raid = true, gamepad = true, buffs = true }
 				for _, group in ipairs(ns.GetHoverGroups and ns.GetHoverGroups() or {}) do
 					if SHOWN[group.preset] then
