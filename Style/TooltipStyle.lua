@@ -433,6 +433,7 @@ local function ColorName(tooltip)
 	if not Live() then return end
 	local look = Look()
 	if not (ns.StyleOn("tooltipStyle") and look.tooltipNames == "class") then return end
+	if not ns.Reachable(tooltip) then return end
 	local unit = ns.TooltipUnitToken(tooltip)
 	if not unit then return end
 	local r, g, b = UnitColor(unit)
@@ -449,6 +450,8 @@ local function Apply(tooltip)
 	-- (This tooltip not dressed since its last put-back: nothing to do.
 	-- Audit 2026-11-25: any skin or faded piece made, the preview's too, ran it all.)
 	if not active and not worn[tooltip] then return end
+	-- (One the game has locked, or won't let an addon touch in this fight: left as it is.)
+	if not ns.Reachable(tooltip) then return end
 	Dress(tooltip, active and Look() or nil, ColorOf(tooltip))
 	worn[tooltip] = active or nil -- (the game's tooltips only, not the preview's. Audit 2026-11-25)
 end
