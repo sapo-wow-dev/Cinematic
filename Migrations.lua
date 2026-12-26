@@ -10480,6 +10480,19 @@ STEPS[#STEPS + 1] = function()
 	db.tintPartsV1 = true
 end
 
+-- The Pet ability card (Forever, CardMoments.lua) is on for a new install and
+-- a Reset, off for a player from before, as the boat cards (the user,
+-- 2026-12-26). Cost: once ever.
+ns.PET_CARD_ON_NEW = { "cardPetAbilityOn" }
+STEPS[#STEPS + 1] = function()
+	if ns.db.petCardOnNewV1 then return end
+	if not ns.newInstall then
+		if ns.DEFAULTS.cardPetAbilityOn == nil then return end -- (Visions left out, or not Forever)
+		ns.CardsOnForNewOnly(ns.db, ns.PET_CARD_ON_NEW)
+	end
+	ns.db.petCardOnNewV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

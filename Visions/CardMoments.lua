@@ -1411,6 +1411,114 @@ end
 samples.profession = function() return ProfessionCard(L["Tailoring"], 150) end
 
 ---------------------------------------------------------------------------
+-- Pet ability (Forever): your pet taught one (a demon's grimoire, Beast
+-- Training) or, a hunter, one picked up off a tamed beast. Told by the game's
+-- chat line, in any language (its own wordings, rule forever.pet.learned-line);
+-- the pet's spellbook has the ability only a moment after it.
+-- Cost: only a hunter or warlock with the card ticked listens, up to four
+-- matches a system line.
+if ns.isForever then
+	DEFAULTS.cardPetAbilityOn = true -- (off for players from before it: Migrations.lua's petCardOnNewV1)
+	DEFAULTS.cardPetAbilityYou = true -- you learn one off a beast (hunters)
+	DEFAULTS.cardPetAbilityPet = true -- your pet learns one
+
+	local BOOK_WAIT = 0.2 -- (seconds till the spellbook has it: 0.1 was enough, q0b1a)
+	local YOU, PET = {}, {}
+	for list, keys in pairs({ [YOU] = { "ERR_LEARN_SPELL_S", "ERR_LEARN_ABILITY_S" },
+		[PET] = { "ERR_PET_LEARN_SPELL_S", "ERR_PET_LEARN_ABILITY_S" } }) do
+		for _, key in ipairs(keys) do list[#list + 1] = Pattern(_G[key]) end
+	end
+	local function Match(list, text)
+		for _, pattern in ipairs(list) do
+			local what = text:match(pattern)
+			if what then return what end
+		end
+	end
+	-- "Fire Shield (Rank 1)", or a spell's link: its name, rank and spell ID.
+	local function Parts(what)
+		local id = tonumber(what:match("|Hspell:(%d+)"))
+		what = (what:match("|h%[?(.-)%]?|h") or what):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+		local name, rank = what:match("^(.-)%s*%(([^()]+)%)$")
+		return name or what, rank, id
+	end
+	-- The ability in your pet's spellbook: its icon and rank (nil: not there).
+	local function InBook(name, rank)
+		local book, bank = C_SpellBook, Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet
+		if not (book and book.HasPetSpells and book.GetSpellBookItemInfo and bank) then return nil end
+		local found
+		for slot = 1, Plain(book.HasPetSpells()) or 0 do
+			local info = book.GetSpellBookItemInfo(slot, bank)
+			if info and Plain(info.name) == name then
+				found = info
+				if not rank or Plain(info.subName) == rank then break end
+			end
+		end
+		if found then return Plain(found.iconID), Plain(found.subName) end
+		return nil
+	end
+	-- (The ability's own icon, unless you picked one for the card.)
+	local function Card(who, name, rank, icon)
+		if rank and rank ~= "" then name = ("%s (%s)"):format(name, rank) end
+		return { meta = who, name = name, sub = "",
+			look = icon and ns.CardRaw("petAbility", "Icon") == "event"
+				and ns.CardLookWith("petAbility", { Icon = icon }) or nil }
+	end
+	local function YourCard(name, rank, icon) return Card(L["You learned"], name, rank, icon) end
+	local function PetCard(name, rank, icon)
+		local pet = Plain(UnitName("pet"))
+		return Card(pet and L["%s learned"]:format(pet) or L["Your pet learned"], name, rank, icon)
+	end
+	local function Line(text)
+		text = Plain(text)
+		if type(text) ~= "string" then return end
+		local db = ns.GetDB()
+		local what, yours = db.cardPetAbilityPet and Match(PET, text) or nil, false
+		if not what and db.cardPetAbilityYou and select(2, UnitClass("player")) == "HUNTER" then
+			what, yours = Match(YOU, text), true
+		end
+		if not what then return end
+		local name, rank, id = Parts(what)
+		C_Timer.After(BOOK_WAIT, function()
+			local icon, bookRank = InBook(name, rank)
+			-- (A spell of the hunter's own, from the trainer, comes in the same
+			-- words: only one the pet has is off a beast.)
+			if yours and not icon then return end
+			if not icon and id and C_Spell and C_Spell.GetSpellTexture then icon = Plain((C_Spell.GetSpellTexture(id))) end
+			ns.Cards.Fire("petAbility", (yours and YourCard or PetCard)(name, rank or bookRank, icon))
+		end)
+	end
+
+	local ears, hearing = CreateFrame("Frame"), false
+	ears:SetScript("OnEvent", ns.Profiled("Card moments pet ability", function(_, _, text) Line(text) end))
+	local Wanted = ns.SettingsGate(function()
+		local _, class = UnitClass("player")
+		return (class == "HUNTER" or class == "WARLOCK") and Ticked("petAbility")
+	end)
+	local function Sync()
+		if not ns.db then return end
+		local want = Wanted() and true or false
+		if want == hearing then return end
+		hearing = want
+		if want then ears:RegisterEvent("CHAT_MSG_SYSTEM") else ears:UnregisterEvent("CHAT_MSG_SYSTEM") end
+	end
+	ns.Listen("SETTINGS_CHANGED", Sync)
+	local start = CreateFrame("Frame")
+	start:RegisterEvent("PLAYER_ENTERING_WORLD")
+	start:SetScript("OnEvent", Sync)
+	-- (For tests: a line as the game says it, and whether it's listening.)
+	ns.PetAbilityLine = Line
+	function ns.PetAbilityHearing() return hearing end
+
+	local function Icon(id) return C_Spell and C_Spell.GetSpellTexture and Plain((C_Spell.GetSpellTexture(id))) or nil end
+	samples.petAbility = function()
+		return PetCard(L["Fire Shield"], L["Rank %d"]:format(1), Icon(2947))
+	end
+	ns.CardSequences.petAbility = function()
+		return { samples.petAbility(), YourCard(L["Charge"], L["Rank %d"]:format(1), Icon(7371)) }
+	end
+end
+
+---------------------------------------------------------------------------
 -- Story quest: a campaign, important or legendary quest, or a dungeon, raid
 -- or elite one, as you turn it in. (Its title and kind read as its reward
 -- window opens: it's gone from the log by the turn-in.)

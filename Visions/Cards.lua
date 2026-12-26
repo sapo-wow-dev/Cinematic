@@ -143,6 +143,10 @@ local EVENTS = {
 		has = C_MountJournal ~= nil or C_PetJournal ~= nil, inFight = "wait" },
 	{ id = "profession", name = "Profession rank", on = "cardProfessionOn", priority = 45,
 		icon = "Interface\\Icons\\Trade_BlackSmithing", inFight = "wait" },
+	-- (A hunter's beast or a warlock's demon taught something, or a hunter
+	-- picking it up off a beast: retail's pets learn nothing.)
+	{ id = "petAbility", name = "Pet ability", on = "cardPetAbilityOn", priority = 45,
+		icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", has = ns.isForever, inFight = "wait" },
 	{ id = "quest", name = "Story quest", on = "cardQuestOn", priority = 55,
 		icon = "Interface\\Icons\\INV_Misc_Book_07", inFight = "wait" },
 	-- (The game's yellow "Handful of Oats: 5/8" line as a quest's objective
@@ -185,7 +189,8 @@ ns.CARD_GROUPS = {
 	{ name = "Places and travel", "zone", "subzone", "discover", "newZone", "departure", "arrival",
 		"boatDock", "boatDeparture", "boatArrival", "rested", "sleepBag" },
 	{ name = "Your story", "login", "time", "quest", "questProgress" },
-	{ name = "Progress", "levelUp", "achievement", "explore", "almost", "step", "reputation", "collect", "profession" },
+	{ name = "Progress", "levelUp", "achievement", "explore", "almost", "step", "reputation", "collect", "profession",
+		"petAbility" },
 	{ name = "Player vs. player", "duel", "battleground" },
 }
 -- The events in the tab's order, each with its group's name (event.group).
@@ -342,7 +347,7 @@ local BASES = { combatIn = "danger", combatPvp = "follow", combatOut = "respite"
 	zone = "place", subzone = "follow", departure = "follow", arrival = "follow", boatDock = "follow", boatDeparture = "follow", boatArrival = "follow",
 	login = "place", boss = "place", duel = "place",
 	time = "milestone",
-	reputation = "ticker", collect = "ticker", explore = "ticker", almost = "ticker", step = "ticker", profession = "ticker", rested = "ticker", sleepBag = "ticker", questProgress = "ticker",
+	reputation = "ticker", collect = "ticker", explore = "ticker", almost = "ticker", step = "ticker", profession = "ticker", petAbility = "ticker", rested = "ticker", sleepBag = "ticker", questProgress = "ticker",
 	streak = "ticker", rare = "rare", bossDown = "triumph", felled = "victory", revived = "victory" }
 -- (What each started from before the families, for the update moving
 -- yours onto them: Core.lua's cardsV7.)
@@ -361,6 +366,7 @@ for _, event in ipairs(EVENTS) do
 end
 DEFAULTS.cardAlign_rested = "center" -- (the Ticker's top bar, in its middle)
 DEFAULTS.cardAlign_streak = "center"
+if BY_ID.petAbility then DEFAULTS.cardIconShow_petAbility = true end -- (the ability's own icon)
 -- (The Sleeping bag line was always in the middle, whatever Align said, till
 -- 2026-12-11: it still starts there. Migrations.lua's sleepBagAlignV1.)
 DEFAULTS.cardAlign_sleepBag = "center"

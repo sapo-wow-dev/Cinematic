@@ -173,7 +173,7 @@ ns.TestKit.Define({
 	about = "the one-screen page: the list, the picked card's settings, the Quest progress and Error messages cards, " ..
 		"nothing to do",
 	gamepad = false,
-	settings = { "cards", "cardQuestProgressOn", "cardErrorOn", "cardBarFallback_error", "visualEffects", "letterboxPage",
+	settings = { "cards", "cardPetAbilityOn", "cardPetAbilityYou", "cardPetAbilityPet", "cardQuestProgressOn", "cardErrorOn", "cardBarFallback_error", "visualEffects", "letterboxPage",
 		"cardQuestDoneCenter", "loadVisions", "cardRestedOn", "cardPlace_rested", "cardBase_rested",
 		"cardAlign_rested", "cardNotchClear", "cardSleepBagOn", "cardAlign_sleepBag", "cardAlign_questProgress", "cardBase_questProgress",
 		"cardRevivedOn", "cardFelledOn", "cardOffsetY_revived", "cardOffsetY_felled",
@@ -992,6 +992,111 @@ ns.TestKit.Define({
 			r:Shot("/cine find cardReputationOn", { behind = SettingsPanel })
 		end },
 		]==]
+		-- (2026-12-26, a player: a card for a pet's new ability. The game's lines given to its own reader; the
+		-- hunter's lookup is offline, petabilitycard.lua.)
+		{ key = "petability", title = "Pet ability: its two ticks clicked, the game's line as a card in CineMode", handsOff = true, run = function(r)
+			r:Require(ns.isForever, "Forever: retail has no Pet ability card")
+			r:Require(ns.Cards ~= nil and ns.PetAbilityLine ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			r:Set("cards", true)
+			r:Set("cardPetAbilityOn", true)
+			r:Set("cardPetAbilityYou", true)
+			r:Set("cardPetAbilityPet", true)
+			r:Set("visualEffects", true)
+			r:Set("letterboxPage", true)
+			local page = Open(r)
+			if not page then return r:Fail("no ns.cardEventsPage") end
+			r:Verdict(ns.PageOffCardWanted(PAGE) == false, "no off card over the page")
+			page.Pick("petAbility")
+			page.SetScope("one")
+			page.Fine(false)
+			r:Sleep(0.6)
+			r:Verdict(page.Picked() == "petAbility", "Pet ability picked in the list")
+			r:Verdict(PartsClear(r, { one = page.one, all = page.all, look = page.look }))
+			-- (Run q41da: no card's Options showed. Now this one's and three others', each in view and clear.)
+			for _, id in ipairs({ "zone", "duel", "boatDeparture", "petAbility" }) do
+				page.Pick(id)
+				r:Sleep(0.4)
+				page.bodyScroll:SetVerticalScroll(page.bodyScroll:GetVerticalScrollRange() or 0)
+				r:Sleep(0.3)
+				local box = page.optionsBox
+				r:Verdict(box:IsVisible() and box:GetHeight() > 40 and page.soundsBox:GetTop() < box:GetBottom() + 0.5,
+					("%s: its Options shown (%s tall), Sounds under them"):format(id, ns.TestSteps.Show(box:GetHeight())))
+				local clash = {}
+				for _, line in ipairs(ns.TestSteps.Collisions(page.options)) do
+					if line:find("overlap", 1, true) or line:find("cut short", 1, true) then clash[#clash + 1] = line end
+				end
+				r:Verdict(#clash == 0, id .. ": nothing over or cut in its Options" .. (#clash > 0 and ": " .. table.concat(clash, "; ") or ""))
+				if id == "zone" then -- (its value ran past the card, run q17b6)
+					local entry = ns.FindEntryOf("storyZoneGap")
+					local slider = entry and entry.edges and entry.edges.bottom
+					local right = slider and slider.title and slider.title:GetRight()
+					r:Verdict(right ~= nil and right <= box:GetRight() - 2, ("Not again within: its value inside the card (%s of %s)"):format(
+						ns.TestSteps.Show(right), ns.TestSteps.Show(box:GetRight())))
+				end
+				if id ~= "petAbility" then r:Shot(id .. "'s Options", { behind = SettingsPanel }) end
+			end
+			local ticks = {}
+			for _, key in ipairs({ "cardPetAbilityYou", "cardPetAbilityPet" }) do
+				local entry = ns.FindEntryOf(key)
+				local tick = entry and entry.edges and entry.edges.top
+				ticks[key] = tick
+				if tick and page.bodyScroll and not InView(tick, true) then
+					page.bodyScroll:SetVerticalScroll(page.bodyScroll:GetVerticalScrollRange() or 0)
+					r:Sleep(0.3)
+				end
+				r:Verdict(tick ~= nil and tick:IsVisible() and InView(tick, true), key .. ": its tick shown, in view")
+				if tick and tick.Click then
+					tick:Click()
+					local off = ns.GetDB()[key]
+					tick:Click()
+					r:Verdict(off == false and ns.GetDB()[key] == true, key .. ": a click turns it off, another on")
+				else
+					r:Fail(key .. ": no tick to click")
+				end
+			end
+			if ticks.cardPetAbilityYou and ticks.cardPetAbilityPet then
+				r:Verdict(PartsClear(r, { you = ticks.cardPetAbilityYou, pet = ticks.cardPetAbilityPet }))
+			end
+			r:Shot("Card Vision: Pet ability", { behind = SettingsPanel })
+			if SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			for _, id in ipairs({ "rested", "zone", "subzone", "discover", "error", "questProgress", "petAbility" }) do ns.Cards.Cut(id) end
+			local _, class = UnitClass("player")
+			r:Verdict(ns.PetAbilityHearing() == (class == "WARLOCK" or class == "HUNTER"),
+				("listening %s on a %s"):format(tostring(ns.PetAbilityHearing()), tostring(class)))
+			if not ns.TestSteps.Cine(r, true, { keep = "cine" }) then return end
+			-- The card up: its name, whose line, whether in a bar, its icon's texture.
+			local function Up()
+				for _, slot in pairs(ns.Cards.Spots()) do
+					local cue = slot.current and slot.current.id == "petAbility" and slot.frame and slot.frame.cue
+					if cue then
+						return cue.text:GetText(), ns.Flag(cue.sub:IsShown()) and cue.sub:GetText() or nil,
+							cue.barSide, ns.Flag(cue.icon:IsShown()) and cue.icon:GetTexture() or nil, cue.icon:GetLeft()
+					end
+				end
+			end
+			local function See(label, name, whose)
+				r:Sleep(1)
+				local text, sub, bar, icon, left = Up()
+				r:Log(("%s: \"%s\", beside \"%s\", bar %s, icon %s"):format(label, tostring(text), tostring(sub),
+					tostring(bar), tostring(icon)))
+				r:Verdict(text == name and (whose == nil or sub == whose), label .. ": the ability and whose it is")
+				r:Verdict(icon ~= nil and left ~= nil and left >= 0, ("%s: an icon beside it, all on the screen (left edge %s)"):format(label,
+					ns.TestSteps.Show(left)))
+				r:Shot(label, { behind = _G.CinematicCard })
+				ns.Cards.Cut("petAbility")
+				r:Sleep(1.2)
+			end
+			ns.PetAbilityLine(_G.ERR_PET_LEARN_SPELL_S:format("Fire Shield (Rank 1)"))
+			See("your pet learned one", "Fire Shield (Rank 1)")
+			local both = ns.CardSequences.petAbility()
+			ns.Cards.Fire("petAbility", both[2], true)
+			See("you learned one (the Test's)", both[2].name, ns.L["You learned"])
+			r:Set("cardPetAbilityPet", false)
+			ns.PetAbilityLine(_G.ERR_PET_LEARN_SPELL_S:format("Fire Shield (Rank 1)"))
+			r:Sleep(1)
+			r:Verdict(Up() == nil, "Your pet learns one off: no card")
+			ns.TestSteps.Cine(r, false)
+		end },
 		{ key = "pageoff", title = "Card Vision switched off", proven = "run 1, 2026-11-23: 1/1", run = function(r)
 			r:Set("cards", false)
 			ns.lowHealthKit.Refresh()

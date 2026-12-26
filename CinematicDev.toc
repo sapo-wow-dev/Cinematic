@@ -744,6 +744,7 @@ Dev\BoatCardsTest.lua
 Dev\FollowRowTest.lua
 Dev\GainsCardTest.lua
 Dev\GainsFlowProbeTest.lua
+Dev\PetLearnProbeTest.lua
 Dev\LayoutGroupsTest.lua
 
 Dev\RadialProbeTest.lua

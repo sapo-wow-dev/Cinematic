@@ -39,11 +39,12 @@ end
 local db = ns.db
 -- (The boat cards' three, 2026-12-20: the same for them, by their own step.)
 local KEYS = {}
-for _, list in ipairs({ ns.CARDS_ON_NEW or {}, ns.BOAT_CARDS_ON_NEW or {} }) do
+for _, list in ipairs({ ns.CARDS_ON_NEW or {}, ns.BOAT_CARDS_ON_NEW or {}, ns.PET_CARD_ON_NEW or {} }) do
 	for _, key in ipairs(list) do KEYS[#KEYS + 1] = key end
 end
 Check("the rows' list is there", #KEYS >= 27, #KEYS)
 Check("the boat cards' update marked done", db.boatCardsOnNewV1 == true)
+Check("the Pet ability card's update marked done", db.petCardOnNewV1 == true)
 
 -- 1: every row of the Cards page on to start with, New zone too.
 local rows = 0

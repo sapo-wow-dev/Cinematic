@@ -12564,3 +12564,7 @@ L["One page, with your card live on top: click a moment to pick its emotes from 
 -- What's new: Style's new page (Changelog.lua, 2026-12-26)
 L["Style's new page"] = "Nueva página de Estilo"
 L["Pick a theme from the strip and see it live on top. Then choose Theme, My own or Off for each part of your interface, and undo a theme in one click. Your settings are kept."] = "Elige un tema de la tira y míralo en vivo arriba. Luego elige Tema, El mío o Desactivado para cada parte de tu interfaz, y deshaz un tema con un clic. Tus ajustes se conservan."
+
+-- What's new: the Pet ability card (Changelog.lua, 2026-12-26)
+L["Pet ability card"] = "Tarjeta de habilidad de mascota"
+L["A card when your hunter pet or demon learns a new ability, or when you learn one from a beast you tamed. On to start for new installs; if you had Cinematic before, turn it on on Card Vision."] = "Una tarjeta cuando tu mascota de cazador o tu demonio aprende una habilidad nueva, o cuando tú aprendes una de una bestia que domaste. Activada de inicio en instalaciones nuevas; si ya tenías Cinematic, actívala en Visión de tarjetas."

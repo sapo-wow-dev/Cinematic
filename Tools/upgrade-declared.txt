@@ -685,3 +685,11 @@ CHANGED tintStyle: true -> false | only with Time of day off, which hid the zone
 NEW ON outsideCineTintColor | the Color tint keeps the tint's own Always (tintPartsV1). The user, 2026-12-26: "Build it", to "Existing players see no change. If they had the tint off, all three start off. If it was on Always, the parts they use stay on Always"
 NEW ON outsideCineZones | Zones keeps the tint's own Always (tintPartsV1). The user, 2026-12-26: "Build it", to "Existing players see no change. If they had the tint off, all three start off. If it was on Always, the parts they use stay on Always"
 NEW ON bbpMoveIcons | only with BetterBlizzPlates loaded and its Quest Indicator on: the icon goes beside the name while only the name shows, where it floated beside a missing bar. The user, 2026-12-26: "ok, build the quest mark finder with BBP support", to a plan with the switch on by default
+UPDATE petCardOnNewV1 | the Pet ability card (Forever) is on for new installs and a Reset; existing players' live settings, saved profiles, backups and older shared codes get it off, as the boat cards (the user, 2026-12-26: "Build it", to that plan)
+NEW ON cardAlways_petAbility | a setting inside the Pet ability card, which is off for existing players (petCardOnNewV1 above): nothing shows until they turn the card on
+NEW ON cardIconShow_petAbility | a setting inside the Pet ability card, which is off for existing players (petCardOnNewV1 above): nothing shows until they turn the card on
+NEW ON cardPetAbilityPet | a setting inside the Pet ability card, which is off for existing players (petCardOnNewV1 above): nothing shows until they turn the card on
+NEW ON cardPetAbilityYou | a setting inside the Pet ability card, which is off for existing players (petCardOnNewV1 above): nothing shows until they turn the card on
+NEW ON tabOn:Card:petAbility:settings | a setting inside the Pet ability card, which is off for existing players (petCardOnNewV1 above): nothing shows until they turn the card on
+NEW ON tabOn:Card:petAbility:sounds | a setting inside the Pet ability card, which is off for existing players (petCardOnNewV1 above): nothing shows until they turn the card on
+NEW ON tabOn:Card:petAbility:style | a setting inside the Pet ability card, which is off for existing players (petCardOnNewV1 above): nothing shows until they turn the card on

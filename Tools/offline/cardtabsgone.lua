@@ -54,6 +54,7 @@ local ticks = {}
 -- (The boat cards came after the tabs went, 2026-12-22: never under a tab, so not listed there.)
 local afterTabs = {}
 for _, key in ipairs(ns.BOAT_CARDS_ON_NEW or {}) do afterTabs[key] = true end
+for _, key in ipairs(ns.PET_CARD_ON_NEW or {}) do afterTabs[key] = true end -- (Pet ability, 2026-12-26: the same)
 for _, event in ipairs(ns.CARD_EVENTS or {}) do
 	if event.on and not afterTabs[event.on] then ticks[event.on] = true end
 end

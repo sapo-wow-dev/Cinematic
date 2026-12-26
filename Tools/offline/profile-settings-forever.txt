@@ -17,6 +17,7 @@ Auto-Hide UI|cardDuelOn=false
 Auto-Hide UI|cardExploreOn=false
 Auto-Hide UI|cardFelledOn=false
 Auto-Hide UI|cardLevelUpOn=false
+Auto-Hide UI|cardPetAbilityOn=false
 Auto-Hide UI|cardProfessionOn=false
 Auto-Hide UI|cardQuestOn=false
 Auto-Hide UI|cardRareOn=false

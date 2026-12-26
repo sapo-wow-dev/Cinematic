@@ -1482,6 +1482,7 @@ local TIPS = {
 		"last Renown level and a friendship's top rank.",
 	collect = "A new mount in your collection shows big, like Level up; a new pet shows small in the top bar.",
 	profession = "A profession learned, or its cap raised (Journeyman, Expert...).",
+	petAbility = "A new ability for your pet: one a hunter picks up from a tamed beast, or one your pet or demon is taught.",
 	quest = "As you turn in a story quest (campaign, important or legendary) or a dungeon, raid or elite one: " ..
 		"its title.",
 	questProgress = "As a quest's objective counts up (\"Handful of Oats 5/8\"): small in the top bar's left " ..
@@ -1921,6 +1922,15 @@ local function BuildOptions(kit, content, stack)
 			stack:Note(content, L["The line goes where the Flight departure card's does, with its time format."], NOTE_W)
 			stack:Note(content, L["To get times from other players, see General, Share data with other Cinematic players."],
 				NOTE_W)
+		end)
+	end
+	if ns.CARD_BY_ID.petAbility then
+		parts.Part("petAbility", function()
+			Header(L["When"])
+			Check("cardPetAbilityYou", L["You learn one"], L["As a hunter learns an ability from a beast they tamed."])
+			Check("cardPetAbilityPet", L["Your pet learns one"],
+				L["As your pet is taught an ability, by Beast Training or a demon's grimoire."])
+			FightRow("petAbility")
 		end)
 	end
 	for _, id in ipairs({ "cleared", "discover", "newZone", "arrival", "rested", "levelUp", "achievement", "explore", "almost", "step",

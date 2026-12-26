@@ -276,7 +276,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270113: a theme reaches each part by a setting of its own, ns.StylePartsForImport.)
 		-- (20270114: Turning and Mouse Look start off, Turning's two lines on, ns.ControlsStartForImport.)
 		-- (20270115: the tint's three parts each have a switch and tick of their own, ns.TintPartsForImport.)
-		defaultsSince = 20270115,
+		-- (20270116: the Pet ability card, on for a new install, ns.PET_CARD_ON_NEW.)
+		defaultsSince = 20270116,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -365,6 +366,10 @@ function ns.ReadSharedProfile(text)
 	-- (And the boat cards, on since 20261222: one from before had none.)
 	if (tonumber(data.defaultsSince) or 0) < 20261222 and ns.CardsOnForImport and ns.BOAT_CARDS_ON_NEW then
 		ns.CardsOnForImport(data.settings, ns.BOAT_CARDS_ON_NEW)
+	end
+	-- (And the Pet ability card, on since 20270116: one from before had none.)
+	if (tonumber(data.defaultsSince) or 0) < 20270116 and ns.CardsOnForImport and ns.PET_CARD_ON_NEW then
+		ns.CardsOnForImport(data.settings, ns.PET_CARD_ON_NEW)
 	end
 	-- (And the Gains card, on for a new install since 20261223: one from before had none, so off.
 	-- Migrations.lua's GAINS_CARD_ON_NEW. No export of a released version has 20261223 or more.)

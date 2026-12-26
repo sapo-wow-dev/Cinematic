@@ -2198,7 +2198,7 @@ for page, keys in pairs({
 		"timeOfDayMessage", "timeOfDayChange", "chatAttackAlert", "cardDuelOn", "cardDeathOn", "cardLevelUpOn",
 		"cardDiscoverOn", "cardNewZoneOn", "cardDepartureOn", "cardArrivalOn", "cardBoatDockOn", "cardBoatDepartureOn", "cardBoatArrivalOn", "cardRestedOn", "cardSleepBagOn", "cardAchievementOn", "cardExploreOn", "cardAlmostOn", "cardStepOn",
 		"cardReputationOn", "cardCollectOn",
-		"cardProfessionOn", "cardQuestOn", "cardClearedOn", "cardRareOn", "cardBattlegroundOn", "cardStreakOn",
+		"cardProfessionOn", "cardPetAbilityOn", "cardQuestOn", "cardClearedOn", "cardRareOn", "cardBattlegroundOn", "cardStreakOn",
 		"cardBossDownOn", "cardFelledOn", "cardRevivedOn", "cardCombatPvpOn", "cardQuestProgressOn", "cardErrorOn" },
 	cameraModes = { "shoulderCam", "skyrideCam" }, -- Cameras > General's Enable Cameras: Shoulder Cam, Skyriding Cam
 	-- Visions > General's Enable Visions over every Vision page's switch: a master,
