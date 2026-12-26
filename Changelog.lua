@@ -15,7 +15,8 @@ ns.CHANGELOG_FEATURES = {
 		text = "Every card on one page, with a picture on top that shows each change. Click a card to change its look, " ..
 			"or drag its words where you want them. Your cards look as they did." },
 	{ date = "2026-12-26", page = "Bubble Style", title = "Chat bubbles",
-		text = "Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles." },
+		text = "Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles. " ..
+			"Bubbles for speech from behind you are gone." },
 	{ date = "2026-12-26", page = "Card Vision", client = "forever", title = "Pet ability card",
 		text = "A card when your hunter pet or demon learns a new ability, or when you learn one from a beast you tamed. " ..
 			"On to start for new installs; if you had Cinematic before, turn it on on Card Vision." },
@@ -23,7 +24,8 @@ ns.CHANGELOG_FEATURES = {
 		text = "Pick a theme from the strip and see it live on top. Then choose Theme, My own or Off for each part of your " ..
 			"interface, and undo a theme in one click. Your settings are kept." },
 	{ date = "2026-12-25", page = "Quest Vision", title = "Quest Vision's new page",
-		text = "Quest marks are now medals that fill as you progress." },
+		text = "New installs mark quest mobs with a medal that fills as you progress. If you had Cinematic before, " ..
+			"your marks are as they were: pick Medal on Quest Vision to try it." },
 	{ date = "2026-12-25", page = "Heal Vision", title = "Heal Vision: one page and a critical glow",
 		text = "Drag a line on each role's health bar to choose when they show, with a sample raid drawn live on top. " ..
 			"New, and off to start: a red glow on anyone in danger, hiding someone once a heal on the way will cover them, " ..
@@ -529,9 +531,6 @@ ns.CHANGELOG_FEATURES = {
 		text = "As your health drops, dark edges creep in around the screen with art themed to your class " ..
 		"and talents (blood, frost, fire...), a heartbeat that quickens and a flash on big hits, so you can " ..
 		"tell how you're doing at a glance." },
-	{ date = "2026-10-23", page = "Chat", title = "Speech from behind you",
-		text = "Tick Show speech from behind you on the Chat page and says and yells from people behind you " ..
-		"or out of view show as bubbles low on the screen, rising up from below, instead of bringing up chat." },
 	{ date = "2026-10-23", page = "Quality Settings", title = "Copy chat",
 		text = "Tick Copy chat button on the Quality of life page and a small icon in a chat window's corner " ..
 		"opens its lines, ready to select and copy with Ctrl+C." },
@@ -628,8 +627,6 @@ ns.CHANGELOG_FEATURES = {
 		text = "Hold a key to pick a camera from a ring of icons." },
 	{ date = "2026-10-14", page = "General", title = "Campfire Sit button",
 		text = "By a campfire a button lets you sit, kneel or lie down, with a cozy camera of its own." },
-	{ date = "2026-10-14", page = "Chat bubbles", title = "Chat bubbles page",
-		text = "Hide chat bubbles by place, show just their text, and set its size." },
 	{ date = "2026-10-14", page = "Profiles", title = "Share profiles",
 		text = "Export a profile as a line of text for a friend to import." },
 	{ date = "2026-10-14", title = "Ten languages",

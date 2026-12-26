@@ -12570,7 +12570,7 @@ L["Pet ability card"] = "Tarjeta de habilidad de mascota"
 L["A card when your hunter pet or demon learns a new ability, or when you learn one from a beast you tamed. On to start for new installs; if you had Cinematic before, turn it on on Card Vision."] = "Una tarjeta cuando tu mascota de cazador o tu demonio aprende una habilidad nueva, o cuando tú aprendes una de una bestia que domaste. Activada de inicio en instalaciones nuevas; si ya tenías Cinematic, actívala en Visión de tarjetas."
 
 -- What's new: chat bubbles are the game's again (Changelog.lua, 2026-12-26)
-L["Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles."] = "Los bocadillos de chat vuelven a seguir las opciones del propio juego. Su aspecto está en Estilo > Bocadillos de chat."
+L["Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles. Bubbles for speech from behind you are gone."] = "Los bocadillos de chat vuelven a seguir las opciones del propio juego. Su aspecto está en Estilo > Bocadillos de chat. Ya no hay bocadillos para lo que se dice a tu espalda."
 
 -- What's new: Card Vision's new page (Changelog.lua, 2026-12-26)
 L["Card Vision's new page"] = "Nueva página de Visión de tarjetas"
