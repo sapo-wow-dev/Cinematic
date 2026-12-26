@@ -1487,6 +1487,8 @@ function ns.ShowMeSwitch(key, on, batch)
 			Set(trigger.sceneOff, false)
 			if db[trigger.camera] == trigger.off then Set(trigger.camera, CAM_SCENE[key][2]) end
 		end
+		-- (Death Vision's page holds its camera: off, the camera's switch turned nothing on.)
+		if key == "deathCam" and ns.DeathPageHolds() then Set("deathScreen", true) end
 		local effect = EFFECT_OF[key]
 		if effect then
 			Set("visualEffects", true)
