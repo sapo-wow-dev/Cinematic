@@ -10493,6 +10493,39 @@ STEPS[#STEPS + 1] = function()
 	ns.db.petCardOnNewV1 = true
 end
 
+-- Retail's Retail group choice hides the micro menu, bags and XP bars in fights and with an enemy targeted again
+-- (ProfileChoices.lua, 2026-12-26): new installs, a built-in picked for the first time and a Reset. A player from before
+-- keeps theirs: a list never touched was left out of what's saved, so it would take the built-in's new one. It's written
+-- as the built-in had it, without those four rows (none left: empty, which a save keeps now, Profiles.lua's Snapshot).
+-- Saved profiles and reset points of the built-ins with that choice; the live settings hold their lists already, and your
+-- own profiles, backups and shared codes are stored against the defaults, which didn't change.
+-- Tools/offline/barmenuskeep.lua. Cost: once ever, a base per copy.
+function ns.BarMenusKeep(db)
+	local function Keep(store, name)
+		if type(store) ~= "table" or not ns.ProfileHasModule(name, "micro-off-in-fights") then return end
+		local ok, base = pcall(ns.RawProfileBase, name)
+		for _, list in ipairs({ "combatShow", "enemyShow" }) do
+			if store[list] == nil then
+				local rows = {}
+				for row, on in pairs(ok and type(base[list]) == "table" and base[list] or {}) do rows[row] = on end
+				rows.micro, rows.bags, rows.xp, rows.rep = nil, nil, nil, nil
+				store[list] = rows
+			end
+		end
+	end
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+		end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.barMenusKeepV1 then return end
+	-- (Retail's only: on Forever that choice, split, always hid them.)
+	if ns.isRetail and not ns.newInstall then ns.BarMenusKeep(ns.db) end
+	ns.db.barMenusKeepV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

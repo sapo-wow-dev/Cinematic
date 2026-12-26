@@ -389,7 +389,12 @@ local function Snapshot(name)
 		end
 	end
 	for _, k in ipairs(PROFILE_TABLES) do
-		if type(db[k]) == "table" and next(db[k]) ~= nil then saved[k] = CopyTable(db[k]) end
+		if type(db[k]) == "table" then
+			-- (An empty one too where the base's has rows: left out, Load took the base's for it, so Classic
+			-- group picked on retail came back with Retail group's menus hidden in fights. 2026-12-26.)
+			local from = base[k]
+			if next(db[k]) ~= nil or (type(from) == "table" and next(from) ~= nil) then saved[k] = CopyTable(db[k]) end
+		end
 	end
 	-- (The Style hub's Nameplates page's added rows: all of theirs.)
 	EachRowSetting(db, function(k, v) saved[k] = v end)

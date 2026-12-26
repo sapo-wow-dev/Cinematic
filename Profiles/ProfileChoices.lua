@@ -127,8 +127,11 @@ ns.SLOT_CHOICES = {
 		{ part = "split", hidden = "retail", barAddon = "grouped", label = "Retail group",
 			line = "Point at the bars, the menus or the XP bar; fights bring up just the bars",
 			modules = { "retail-groups", "micro-off-in-fights" } },
+		-- (No menus, bags or XP bar in fights here too, as Retail Default had it till its profiles were
+		-- merged (67b9164a): lost then, back 2026-12-26. Migrations.lua's barMenusKeepV1: players from before keep theirs.)
 		{ part = "standard", client = "retail", label = "Retail group",
-			line = "Point at the bars, the menus or the XP bar", modules = { { retail = "retail-groups" } } },
+			line = "Point at the bars, the menus or the XP bar; fights bring up just the bars",
+			modules = { { retail = "retail-groups" }, { retail = "micro-off-in-fights" } } },
 		{ part = "pure", noCDM = "grouped", label = "Cooldown Manager",
 			line = "In fights just the Cooldown Manager: no bars or menus",
 			modules = { { retail = "retail-groups" }, "pure-cdm" } },

@@ -66,7 +66,6 @@ Matrix.Run({
 		{ "groups=default-copy put=always asked=always", "match" },
 		{ "groups=default-copy put=classic asked=classic", "match" },
 		{ "client=forever groups=default-copy put=cdm asked=cdm", "match" },
-		-- (Retail: Retail group is Classic group's settings with its own groups.)
-		{ "client=retail groups=default-copy put=retail asked=classic", "match" },
+		-- (Retail's Retail group with the default groups is no choice's since 2026-12-26: it hides the menus in fights.)
 	},
 })
