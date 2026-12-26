@@ -280,7 +280,9 @@ do
 	Check(have >= 8, ("eyes: %d rows have one"):format(have))
 	for page, demo in pairs({ ["HUD:units"] = "mouseoverUnits", ["HUD:bars"] = "mouseover", ["HUD:prd"] = "mouseoverPrd",
 		["HUD:party"] = "mouseoverParty", ["HUD:buffs"] = "mouseoverBuffs", ["Screen Effects"] = "screenEffects", Tint = "atmoTime",
-		["Tint Zones"] = "atmoZones", ["Tint Style"] = "atmoColor", Weather = "atmoWeather", Letterbox = "bars", Audio = "atmoAudio" }) do
+		["Tint Zones"] = "atmoZones", ["Tint Style"] = "atmoColor", Weather = "atmoWeather", Letterbox = "bars", Audio = "atmoAudio",
+		["Range Vision"] = "range", ["Quest Vision"] = "quest", ["Craft Vision"] = "craft",
+		["Vitals Vision"] = "vitalsFall", ["Card Vision"] = "cardMoments" }) do
 		if eyes[page] or ns.ShowMeAvailable(demo) then
 			Check(eyes[page] and eyes[page].eye.demo == demo, "eyes: " .. page .. "'s plays " .. demo)
 		end

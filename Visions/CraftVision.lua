@@ -81,6 +81,7 @@ ns.CRAFT_VISION_LOOKS = ORDER
 local NAME_OF = { alchemy = "Alchemy", cooking = "Cooking", blacksmithing = "Blacksmithing", enchanting = "Enchanting",
 	jewelcrafting = "Jewelcrafting", engineering = "Engineering", inscription = "Inscription", tailoring = "Tailoring",
 	leatherworking = "Leatherworking", firstaid = "First Aid" }
+ns.CRAFT_VISION_NAMES = NAME_OF
 local RETAIL_ONLY = { jewelcrafting = true, inscription = true }
 local CLASSIC_ONLY = { firstaid = true }
 local function Has(look)

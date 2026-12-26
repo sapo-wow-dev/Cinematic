@@ -74,6 +74,77 @@ local function EyeRows(r, page, hub)
 	return rows, byName
 end
 
+-- The other nine Visions' demos, each from its row's eye (only: those rows, nil for all).
+local function VisionRows(r, only)
+	r.cineAllowed = true
+	local was = ns.IsCineModeOn()
+	if not was then _G.Cinematic_ToggleCineMode() end
+	r:Sleep(1)
+	local _, rows = EyeRows(r, "Visions General", "Visions")
+	local db = ns.GetDB()
+	local KEYS = { "lowHealth", "lowHealthEdges", "rollWindow", "deathScreen", "damageVision", "emoteVision", "teleportVision", "cards" }
+	local function Box(frame)
+		if not (frame and frame:IsVisible() and frame:GetLeft()) then return end
+		local scale = frame:GetEffectiveScale()
+		return frame:GetLeft() * scale, frame:GetRight() * scale, frame:GetBottom() * scale, frame:GetTop() * scale
+	end
+	local function CardUp(id) return function() return ns.Cards.Playing(id) ~= nil end end
+	-- { the row, its moments { seconds in, name, check (nil: the demo running) }, its frame (nil: none to place) }
+	local PLAYS = {
+		{ "Heal Vision", { { 4.2, "the tank hit" } }, function() return (select(3, ns.HealDemoState())) end },
+		{ "Damage Vision", { { 5, "the fight" } }, function() return _G.CinematicDamageVision end },
+		{ "Vitals Vision", { { 2.5, "falling", ns.VitalsTestShare }, { 6, "low", ns.VitalsTestShare } } },
+		{ "Roll Vision", { { 4, "the picks" }, { 9.5, "the winners" } }, function() return _G.CinematicRolls end },
+		{ "Duel Vision", { { 5, "the duel" } } },
+		{ "Death Vision", { { 3.6, "the banner", function() return CardUp("death")() == ns.CardOn("death") end }, { 5.5, "the edges" } } },
+		{ "Teleport Vision", { { 2.5, "the portal" } } },
+		{ "Emote Vision", { { 2, "the card" } } },
+		{ "Card Vision", { { 1.5, "zone", CardUp("zone") }, { 6.5, "level up", CardUp("levelUp") }, { 11, "a fight", CardUp("combatIn") } } },
+	}
+	for _, play in ipairs(PLAYS) do
+		local skipped = only and not only[play[1]]
+		local name, moments, frameOf = play[1], play[2], play[3]
+		local eye = rows[name] and rows[name].eye
+		if eye then eye:Update() end
+		if skipped then
+			r:Log(name .. ": not in this step")
+		elseif not eye or eye.blocked then
+			r:Fail(("%s: %s"):format(name, eye and "greyed: " .. tostring(eye.blocked) or "no eye"))
+		else
+			local kept = {}
+			for _, key in ipairs(KEYS) do kept[key] = tostring(db[key]) end
+			local at = GetTime()
+			eye:GetScript("OnClick")(eye)
+			r:Sleep(0.3)
+			local notice = ns.DemoNotice()
+			r:Verdict(ns.ShowMeRunning(eye.demo) and SettingsPanel:GetAlpha() == 0 and notice and notice:IsShown(),
+				("%s: plays, the window at %.2f, the notice up"):format(name, SettingsPanel:GetAlpha()))
+			for _, moment in ipairs(moments) do
+				r:WaitFor(nil, { handsOff = true, check = function() return GetTime() - at >= moment[1] end })
+				local up = ns.ShowMeRunning(eye.demo) and (not moment[3] or moment[3]())
+				r:Verdict(up, ("%s: %s is up (notice: %s)"):format(name, moment[2], tostring(notice.says:IsShown() and notice.says:GetText())))
+				if frameOf then
+					local left, right, bottom, top = Box(frameOf())
+					local width = UIParent:GetWidth() * UIParent:GetEffectiveScale()
+					r:Verdict(left and left >= 0 and right <= width and bottom >= 0 and top <= select(3, Box(notice)),
+						("%s: on screen, under the notice (%.0f to %.0f of %.0f, top %.0f)"):format(name, left or -1, right or -1, width, top or -1))
+				end
+				r:Shot(name .. ": " .. moment[2], { before = 0.2 })
+			end
+			ns.StopShowMe()
+			r:Sleep(1.2)
+			local changed
+			for _, key in ipairs(KEYS) do if tostring(db[key]) ~= kept[key] then changed = key end end
+			r:Verdict(SettingsPanel:GetAlpha() == 1 and not notice:IsShown() and not changed
+				and not (ns.Cards.Playing("death") or ns.Cards.Playing("zone") or ns.Cards.Playing("levelUp") or ns.Cards.Playing("combatIn")),
+				("%s: stopped, the window back, its cards gone, no setting changed (%s)"):format(name, tostring(changed)))
+		end
+	end
+	if not was then _G.Cinematic_ToggleCineMode() end
+	r.cineAllowed = nil
+	ns.TestKit.CloseSettings()
+end
+
 ns.TestKit.Define({
 	name = "overview",
 	key = "overviewTest",
@@ -430,6 +501,76 @@ ns.TestKit.Define({
 				if not was then _G.Cinematic_ToggleCineMode() end
 				r.cineAllowed = nil
 				ns.TestKit.CloseSettings()
+			end },
+		-- Range, Quest and Craft Vision's demos (2026-12-26, Visions/VisionDemos.lua), CineMode on: each from its row's eye,
+		-- with your settings; then Range Vision's with its switch off (it's off for a new player). No setting changed after.
+		{ key = "visiondemos", title = "Range, Quest and Craft Vision's demos, from their rows' eyes, CineMode on", seconds = 40, handsOff = true,
+			run = function(r)
+				r.cineAllowed = true
+				local was = ns.IsCineModeOn()
+				if not was then _G.Cinematic_ToggleCineMode() end
+				r:Sleep(1)
+				local _, rows = EyeRows(r, "Visions General", "Visions")
+				local db = ns.GetDB()
+				local KEYS = { "handleRangeHint", "rangeLookYou", "questMobsMark", "questMarkLook", "craftVision" }
+				local function Play(name, label, shots)
+					local eye = rows[name] and rows[name].eye
+					if not eye then return r:Fail(label .. ": no eye") end
+					eye:Update()
+					if eye.blocked then return r:Fail(label .. ": greyed: " .. tostring(eye.blocked)) end
+					local kept = {}
+					for _, key in ipairs(KEYS) do kept[key] = db[key] end
+					eye:GetScript("OnClick")(eye)
+					r:Sleep(0.3)
+					local run, notice = ns.VisionDemoNow(), ns.DemoNotice()
+					r:Verdict(run and ns.ShowMeRunning(eye.demo) and SettingsPanel:GetAlpha() == 0 and notice and notice:IsShown(),
+						("%s: plays, the window at %.2f, the notice up"):format(label, SettingsPanel:GetAlpha()))
+					if not run then return end
+					local card = run.card
+					if card then
+						local scale, ui = card:GetEffectiveScale(), UIParent:GetEffectiveScale()
+						local left, right, top = card:GetLeft() * scale, card:GetRight() * scale, card:GetTop() * scale
+						r:Verdict(card:IsVisible() and left > 0 and right < UIParent:GetWidth() * ui
+							and top < notice:GetBottom() * notice:GetEffectiveScale(),
+							("%s: the card is on screen, under the notice (%.0f to %.0f of %.0f)"):format(label, left, right, UIParent:GetWidth() * ui))
+					end
+					for _, each in ipairs(shots) do
+						r:WaitFor(nil, { handsOff = true, check = function() return GetTime() - run.startAt >= each[1] end })
+						if run.story then run.hold = each[1] end
+						if name == "Craft Vision" then
+							local state = ns.CraftVisionState()
+							r:Verdict(state.running and state.drawn > 0, ("%s: %s draws %d pieces"):format(label, tostring(state.look), state.drawn))
+						elseif run.stage then
+							r:Log(("%s: the enemy at %.0f yd"):format(label, run.stage.Distance()))
+						end
+						r:Shot(label .. ": " .. each[2], { before = 0.2 })
+						run.hold = nil
+					end
+					ns.StopShowMe()
+					r:Sleep(0.4)
+					local changed
+					for _, key in ipairs(KEYS) do if db[key] ~= kept[key] then changed = key end end
+					r:Verdict(SettingsPanel:GetAlpha() == 1 and not notice:IsShown() and not (card and card:IsShown()) and not changed,
+						("%s: stopped, the window back, no setting changed (%s)"):format(label, tostring(changed)))
+				end
+				Play("Range Vision", "Range Vision", { { 1, "out of range" }, { 6, "in range" } })
+				Play("Quest Vision", "Quest Vision", { { 2.5, "the marks" }, { 4.8, "the burst" }, { 6.8, "the farmer" } })
+				Play("Craft Vision", "Craft Vision", { { 1.4, "the craft" }, { 3, "its finish" } })
+				r:Set("handleRangeHint", false)
+				Play("Range Vision", "Range Vision, its switch off", { { 1, "out of range" } })
+				if not was then _G.Cinematic_ToggleCineMode() end
+				r.cineAllowed = nil
+				ns.TestKit.CloseSettings()
+			end },
+		-- The other nine Visions' demos (2026-12-26), CineMode on, each from its row's eye with the window all the way out:
+		-- what it plays is on screen, clear of the notice, at its moments; stopped, all of it gone and no setting changed.
+		{ key = "visionrows", title = "The other nine Visions' demos, from their rows' eyes, CineMode on", seconds = 75, handsOff = true,
+			run = function(r) VisionRows(r) end },
+		-- (Those q387d's shots changed: Heal left of your character, Damage over its head, Emote's notice on one line; and
+		-- Death's banner as its card's row and Card Vision say.)
+		{ key = "visionspots", title = "Heal, Damage, Death and Emote Vision's demos, clear of your character", seconds = 30, handsOff = true,
+			run = function(r)
+				VisionRows(r, { ["Heal Vision"] = true, ["Damage Vision"] = true, ["Death Vision"] = true, ["Emote Vision"] = true })
 			end },
 		-- The Interface > Combat rows' eyes (2026-12-18, the user: a demo for each row, like the Unit Frames
 		-- one; ShowMe.lua ROW_HOVER): each row's eye played from its row. Per row: its blocked line, its

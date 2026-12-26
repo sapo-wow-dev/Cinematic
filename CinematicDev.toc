@@ -364,6 +364,7 @@ Conflicts.lua
 UI\AddonsPage.lua
 Profiles\ShowMe.lua
 Atmosphere\AtmosphereDemos.lua
+Visions\VisionDemos.lua
 Profiles\Layouts.lua
 Dev\ModuleEditor.lua
 Dev\HeldSettingsPage.lua

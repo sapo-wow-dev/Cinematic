@@ -359,6 +359,7 @@ Conflicts.lua
 UI\AddonsPage.lua
 Profiles\ShowMe.lua
 Atmosphere\AtmosphereDemos.lua
+Visions\VisionDemos.lua
 Profiles\Layouts.lua
 Camera\CameraScriptsPage.lua
 Camera\CameraManager.lua

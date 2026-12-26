@@ -69,6 +69,11 @@ local EXTRA = {
 	atmoWeather = { "Weather", "Rain, snow and a sandstorm on the screen." },
 	screenEffects = { "Screen Effects", "The vignette, glow and haze, each strong and then as you have it." },
 	atmoAudio = { "Audio", "Music fading in and out, as with a camera." },
+	range = { "Range Vision", "An enemy walks in to you and back out." },
+	quest = { "Quest Vision", "Plays a short quest." },
+	cardMoments = { "Card Vision", "Title cards when you enter a new zone, level up or start a fight." },
+	vitalsFall = { "Vitals Vision", "The screen's edges close in as your health drops." },
+	craft = { "Craft Vision", "A sample craft for each profession you know, three at most." },
 	mouseoverUnits = { "Mouseover", "Mouse over the spot where your unit frames sit and they come back, along with their group." },
 	mouseoverPrd = { "Mouseover", "Mouse over the spot where your personal resource bars sit and they come back." },
 	mouseoverParty = { "Mouseover", "Mouse over the spot where your party and raid frames sit and they come back. Without a group, a party of its own shows." },
@@ -79,6 +84,7 @@ local EXTRA = {
 -- A demo in steps (Atmosphere/AtmosphereDemos.lua): key = fn() -> its steps ({ name } each), the room for the words beside
 -- them (nil: none). The notice names them all, the one playing lit: ns.DemoNoticeStep(index, words).
 ns.DemoSteps = {}
+ns.DemoLow = {} -- [key] = true: the notice at the bottom of the screen, what it plays being at the top
 ns.DemoNames = {} -- (a page's own demos, ns.ShowMeAdd: key = { name, line }, said as the page says them)
 function ns.DemoInfo(key)
 	local named = ns.DemoNames[key]
@@ -101,7 +107,6 @@ local function UpdateNotice()
 	if not notice then
 		notice = CreateFrame("Frame", nil, nil)
 		notice:SetFrameStrata("FULLSCREEN_DIALOG")
-		notice:SetPoint("TOP", ns.ScreenFrame(), "TOP", 0, -60)
 		ns.CardBox(notice, { 0.07, 0.07, 0.08, 0.95 }, { GOLD[1], GOLD[2], GOLD[3], 1 }, 10)
 		notice.steps = {}
 		notice.says = notice:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -120,6 +125,9 @@ local function UpdateNotice()
 		notice.stop:SetScript("OnClick", function() ns.StopShowMe() end)
 	end
 	local label, line = ns.DemoInfo(key)
+	local low = ns.DemoLow[key]
+	notice:ClearAllPoints()
+	notice:SetPoint(low and "BOTTOM" or "TOP", ns.ScreenFrame(), low and "BOTTOM" or "TOP", 0, low and 24 or -60)
 	notice:SetScale(UIParent:GetEffectiveScale())
 	local list, room
 	if ns.DemoSteps[key] then list, room = ns.DemoSteps[key]() end
@@ -159,7 +167,7 @@ local function UpdateNotice()
 	notice.title:SetText((L["Playing %s"]):format("|cffffd100" .. (label or key) .. "|r"))
 	notice.line:SetWidth(0)
 	notice.line:SetText(line or "")
-	local w = math.max(notice.title:GetStringWidth(), math.min(460, notice.line:GetStringWidth()))
+	local w = math.max(notice.title:GetStringWidth(), math.min(520, notice.line:GetStringWidth()))
 	notice.line:SetWidth(w)
 	notice:SetSize(w + 14 + 12 + 72 + 16, notice.title:GetStringHeight() + notice.line:GetStringHeight() + 25)
 	notice:Show()

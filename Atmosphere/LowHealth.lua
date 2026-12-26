@@ -1643,6 +1643,17 @@ local function GameFlashHidden(hide)
 	gameFrame:SetAlpha(hide and 0 or 1)
 end
 
+-- The test's made-up health, t seconds in.
+local function TestShare(t)
+	local progress = math.min(1, t / math.max(0.1, test.time))
+	if test.hits then -- (in steps, each a hit)
+		local steps = math.max(1, math.floor(test.time / TEST_HIT_EVERY))
+		progress = math.min(1, math.ceil(progress * steps - 0.001) / steps)
+	end
+	return test.from + (test.to - test.from) * progress
+end
+function ns.VitalsTestShare() return test and TestShare(GetTime() - test.start) or nil end -- (the list's demo says it)
+
 local function Wanted(now)
 	if test then
 		local t = now - test.start
@@ -1651,12 +1662,7 @@ local function Wanted(now)
 			test = nil
 			if not quiet then ns.Print(L["Vitals Vision test done."]) end
 		else
-			local progress = math.min(1, t / math.max(0.1, test.time))
-			if test.hits then -- (in steps, each a hit)
-				local steps = math.max(1, math.floor(test.time / TEST_HIT_EVERY))
-				progress = math.min(1, math.ceil(progress * steps - 0.001) / steps)
-			end
-			return test.from + (test.to - test.from) * progress, db.lowHealthEdges, true
+			return TestShare(t), db.lowHealthEdges, true
 		end
 	end
 	if not ns.Setting(ns.VITALS_HEALTH_TAB) or not db.lowHealthEdges or GameSaysNoFlash() or not RowShows(now) then
@@ -1898,10 +1904,11 @@ end
 -- with nothing said in chat. Health falls in hits to low, so the theme's art
 -- soaks in with its flashes, held for seconds, then back to yours.
 local GLIMPSE_FROM, GLIMPSE_TO, GLIMPSE_TIME = 0.7, 0.1, 1.4
-function ns.FlashVitals(seconds)
+-- (from, time: the health it falls from and how long it takes, in place of those.)
+function ns.FlashVitals(seconds, from, time)
 	db = db or ns.GetDB()
 	ns.Log("vitals", "quick look from " .. tostring((ns.Stack(3, 1, 0):match(".+") or "?"):gsub("\n", " ")))
-	test ={ from = GLIMPSE_FROM, to = GLIMPSE_TO, time = GLIMPSE_TIME, start = GetTime(), hits = true,
+	test ={ from = from or GLIMPSE_FROM, to = GLIMPSE_TO, time = time or GLIMPSE_TIME, start = GetTime(), hits = true,
 		hold = seconds or 2, quiet = true }
 	glimpse = true
 	lastHealth = test.from

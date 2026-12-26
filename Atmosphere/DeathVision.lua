@@ -314,7 +314,7 @@ local function UpdateDeathScreen(elapsed)
 		if creepTarget > deathCreep then
 			-- Closing in (after you die, released early, walking away, a new
 			-- wave): never faster than the creep after you die.
-			creepTime = math.max(db.deathVignetteTime, run and CORPSE_FOLLOW or 0)
+			creepTime = test and test.creep or math.max(db.deathVignetteTime, run and CORPSE_FOLLOW or 0)
 		elseif run then
 			creepTime = CORPSE_FOLLOW
 		else
@@ -410,14 +410,23 @@ end
 -- Settings page only). Its switch is deathScreen, over its three parts: Darkness
 -- (deathVisionDark), Camera (the Die scene's tick) and Banner (the Death card's).
 -- Test: the death screen as if you'd just died, for its creep time and a few
--- seconds more (again: stop).
-function ns.TestDeathVision()
+-- seconds more (again: stop). creep: its creep time, in place of yours; banner: with the Death card, as a death has
+-- it, if its row's ticked (both: the Visions list's demo, ShowMe.lua).
+function ns.TestDeathVision(creep, banner)
 	if ns.deathVisionTest then
+		if ns.deathVisionTest.banner and ns.Cards then ns.Cards.Cut("death") end
 		ns.deathVisionTest = nil
 		return
 	end
 	db = db or ns.GetDB()
-	ns.deathVisionTest = { endsAt = GetTime() + (db.deathVignetteTime or 10) + 5 }
+	local test = { endsAt = GetTime() + (creep or db.deathVignetteTime or 10) + 5, creep = creep }
+	ns.deathVisionTest = test
+	if banner and ns.Cards and ns.CardOn and ns.CardOn("death") then
+		test.banner = true
+		C_Timer.After(db.deathBannerStyle == "wasted" and WASTED_WAIT or BANNER_WAIT, function()
+			if ns.deathVisionTest == test then ns.Cards.Fire("death", DeathCard(), true) end
+		end)
+	end
 end
 function ns.DeathVisionTesting() return ns.deathVisionTest ~= nil end
 -- (A safety stop: the death screen put away, its test with it. The tint's

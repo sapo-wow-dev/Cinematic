@@ -166,13 +166,15 @@ local DEMO_OF = {
 	["Shoulder Cam"] = "shoulder", ["Cameras"] = "camera", ["Camera/Cameras"] = "camera", -- (Auto Cams' band switch row, by the band's id: the welcome window's Auto Cams demo)
 	["Tint"] = "atmoTime", ["Tint Zones"] = "atmoZones", ["Tint Style"] = "atmoColor", ["Letterbox"] = "bars",
 	["Weather"] = "atmoWeather", ["Screen Effects"] = "screenEffects", ["Audio"] = "atmoAudio",
-	["Heal Vision"] = "heal", ["Damage Vision"] = "damage", ["Vitals Vision"] = "vitals", ["Roll Vision"] = "roll",
+	["Heal Vision"] = "heal", ["Damage Vision"] = "damage", ["Vitals Vision"] = "vitalsFall", ["Roll Vision"] = "roll",
 	["Duel Vision"] = "duel", ["Death Vision"] = "deathVision", ["Teleport Vision"] = "tele", ["Emote Vision"] = "emote",
-	["Card Vision"] = "cards",
+	["Card Vision"] = "cardMoments", ["Range Vision"] = "range", ["Quest Vision"] = "quest", ["Craft Vision"] = "craft",
 }
--- Those the window goes all the way out for: Atmosphere's, drawn over the whole screen (the user 2026-12-26).
+-- Those the window goes all the way out for: Atmosphere's, drawn over the whole screen (the user 2026-12-26), and the
+-- Visions', in the middle of it or where they really come up (Visions/VisionDemos.lua, Profiles/ShowMe.lua).
 local HIDES = { atmoTime = true, atmoZones = true, atmoColor = true, bars = true, atmoWeather = true, screenEffects = true,
-	atmoAudio = true }
+	atmoAudio = true, range = true, quest = true, craft = true, heal = true, damage = true, vitalsFall = true, roll = true,
+	duel = true, deathVision = true, tele = true, emote = true, cardMoments = true }
 ns.OVERVIEW_DEMOS = DEMO_OF -- (the tests')
 -- The frame the demo fades while it plays: the Settings window (the row's top-level
 -- parent), as the welcome window fades itself.

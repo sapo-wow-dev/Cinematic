@@ -75,7 +75,9 @@ local function KeyWords()
 end
 
 -- The picture's parts ----------------------------------------------------------------------------
-local function MakeStory(picture)
+-- (read: a function giving the settings it's drawn with; none: yours. The list's demo, Visions/VisionDemos.lua.)
+local function MakeStory(picture, read)
+	local DB = read or DB -- luacheck: ignore 431
 	local fx, S = picture.fx, {}
 	local function Shade(x, y, w)
 		local shade = fx:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -259,6 +261,8 @@ local function MakeStory(picture)
 	end
 	return S
 end
+ns.QuestStory = { Make = MakeStory, height = HEIGHT, scene = "arathi",
+	Seconds = function(db) return db.questTalk and STORY or SHORT end }
 
 function ns.CreateQuestVisionPanel(kit)
 	local canvas, content = kit.CreateScrollPage()

@@ -374,12 +374,19 @@ local function StopHealDemo()
 	ns.SetOnUpdate(healStepFrame, nil)
 	if healFrame then healFrame:Hide() end
 end
-local function StartHealDemo(window)
+local HEAL_OUT = 1.6 -- (its size with the window all the way out, over the game's own frames')
+local HEAL_ASIDE = 0.16 -- (and how far left of the middle, a share of the screen's width: in it, it covered your character, q387d)
+local function StartHealDemo(window, out)
 	StopHealDemo()
 	local tiles = HealTiles()
+	healFrame:SetScale(out and HEAL_OUT or 1)
 	-- (Beside the window that plays it: by the screen's left edge it was too
-	-- far from the welcome window to see, the user 2026-12-08.)
-	if not (window and ns.BesideWindow(healFrame, window)) then
+	-- far from the welcome window to see, the user 2026-12-08. The window all
+	-- the way out, a list row's eye: left of your character.)
+	if out then
+		healFrame:ClearAllPoints()
+		healFrame:SetPoint("CENTER", UIParent, "CENTER", -UIParent:GetWidth() * HEAL_ASIDE / HEAL_OUT, 0)
+	elseif not (window and ns.BesideWindow(healFrame, window)) then
 		healFrame:ClearAllPoints()
 		healFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 24, -220)
 	end
@@ -411,6 +418,7 @@ function MockShow(on)
 		tile:SetAlpha(1)
 		tile.health:SetValue(1)
 	end
+	healFrame:SetScale(1)
 	healFrame:ClearAllPoints()
 	healFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", MOCK_X, -MOCK_Y)
 	healFrame:Show()
@@ -672,12 +680,12 @@ local function StopDuelDemo()
 end
 -- (window: the window the demo fades; the duel just under it, clear of the
 -- Playing notice at the top of the screen. With none, a third of the way down.)
-local function StartDuelDemo(window)
+local function StartDuelDemo(window, out)
 	StopDuelDemo()
 	if not ns.DuelLook then error("no Duel Vision here") end
 	local plates = DuelPlates()
 	duelFrame:ClearAllPoints()
-	if window and window.GetBottom then
+	if window and window.GetBottom and not out then
 		duelFrame:SetPoint("CENTER", window, "BOTTOM", 0, -50)
 	else
 		duelFrame:SetPoint("CENTER", UIParent, "TOP", 0, -260)
@@ -896,7 +904,9 @@ function ns.LayoutGhost() return ghost end
 -- check clears a tick late: run q3cd1 cut Damage, Death and Teleport at
 -- exactly their times); the time is also its cap, its stop called then.
 -- Each is checked in game: WelcomeWinTest's lengths (ns.showMeEndedBy).
+-- (start and seconds are also told whether that window goes all the way out, not just faint: ns.ShowMe's "hide".)
 local DAMAGE_DEMO = 10 -- seconds of Damage Vision's made-up fight in its demo
+local DEATH_CREEP = 4 -- seconds Death Vision's edges take at most, from a list row's eye
 local DEMOS = {
 	-- (start: given the window the demo fades, as the camera demos fade it)
 	fadeUI = { seconds = 7, fade = true, start = function(window) StartFade(window, nil, nil, true) end,
@@ -950,8 +960,9 @@ local DEMOS = {
 	-- (RollWindow.lua's test: five picks 1.2 s apart, the rolls at 7.2 s,
 	-- revealed ~1.4 s, LINGER 3 s, three cards out 0.8 s each: ~14 s.)
 	roll = { seconds = 14.5, setting = "rollWindow", switches = { "rollWindow" },
-		start = function(window)
-			ns.rollDemoSpot = window and function(roll) return RollBeside(roll, window) end or nil
+		-- (The window all the way out: where it really comes up.)
+		start = function(window, out)
+			ns.rollDemoSpot = window and not out and function(roll) return RollBeside(roll, window) end or nil
 			ns.TestRollWindow(true)
 		end,
 		running = function() return ns.RollVisionActive() end,
@@ -966,8 +977,14 @@ local DEMOS = {
 	-- (Its made-up fight for DAMAGE_DEMO seconds, not the page Test's 25 s:
 	-- "way too long", the user 2026-12-08. It ends by itself just before.)
 	damage = { seconds = DAMAGE_DEMO + 0.5, setting = "damageVision",
-		start = function(window)
-			ns.damageDemoSpot = window and function(f) return ns.BesideWindow(f, window, 24) end or nil
+		start = function(window, out)
+			ns.damageDemoSpot = window and function(f)
+				if not out then return ns.BesideWindow(f, window, 24) end
+				-- (The window all the way out: over your character's head. In the middle it was on it, q387d.)
+				f:ClearAllPoints()
+				f:SetPoint("CENTER", UIParent, "CENTER", 0, UIParent:GetHeight() * 0.18 / f:GetScale())
+				return true
+			end or nil
 			ns.TestDamageVision(true, nil, DAMAGE_DEMO)
 		end,
 		running = function() return ns.DamageVisionTesting() end,
@@ -1066,11 +1083,17 @@ local DEMOS = {
 	-- fade), the window too, the user's ask 2026-11-20; the death screen kept
 	-- out of the whole UI's fade.)
 	-- (DeathVision.lua's test: your vignette time, 10 s by default, + 5.)
-	deathVision = { seconds = function() return (ns.db.deathVignetteTime or 10) + 5.5 end,
+	-- (From a list row's eye, the window all the way out: the edges in within DEATH_CREEP, and the banner with them.)
+	deathVision = { seconds = function(out)
+			local creep = ns.db.deathVignetteTime or 10
+			return (out and math.min(creep, DEATH_CREEP) or creep) + 5.5
+		end,
 		switches = { "deathScreen" }, fade = true,
-		start = function(window)
+		start = function(window, out)
 			StartFade(window, 13, { ns.DeathScreenFrame and ns.DeathScreenFrame() })
-			if not ns.DeathVisionTesting() then ns.TestDeathVision() end
+			if not ns.DeathVisionTesting() then
+				ns.TestDeathVision(out and math.min(ns.db.deathVignetteTime or 10, DEATH_CREEP) or nil, out)
+			end
 		end,
 		running = function() return ns.DeathVisionTesting() end,
 		stop = function()
@@ -1860,13 +1883,14 @@ function ns.ShowMe(key, hideFrame, force, seconds, fadeAll)
 	if not def or ns.ShowMeBlocked(key, force) then return false end
 	-- (Another camera of ours moving the view, or you: none.)
 	-- (def.seconds: a number, or a function giving it from your settings.)
-	seconds = seconds or (type(def.seconds) == "function" and def.seconds()) or def.seconds
+	local out = hideFrame ~= nil and fadeAll == "hide"
+	seconds = seconds or (type(def.seconds) == "function" and def.seconds(out)) or def.seconds
 	if def.camera and not StartOrbit(seconds, def.turn, def.zoom) then return false end
 	-- (Not for a once demo: nothing's left running to put them back after.)
 	local switched = force and def.switches and not def.once and not InCombatLockdown()
 	if switched then SwitchesOn(def) end
 	local started, err = true, nil
-	if def.start then started, err = pcall(def.start, hideFrame) end
+	if def.start then started, err = pcall(def.start, hideFrame, out) end
 	if not started then
 		ns.Log("showme", ("%s didn't start: %s"):format(key, tostring(err)))
 		if switched then SwitchesBack() end

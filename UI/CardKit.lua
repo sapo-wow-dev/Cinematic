@@ -110,6 +110,39 @@ local function Hair(row, x)
 	return line
 end
 
+-- A picture's frame, for a page (P.Picture below, how: as there) and for a demo over the world (Visions/VisionDemos.lua).
+function ns.PictureFrame(parent, how)
+	local picture = CreateFrame("Frame", nil, parent)
+	picture:SetSize(WIDTH, how.height)
+	ns.CardBox(picture, { 0.047, 0.05, 0.06 }, { 1, 1, 1, 0.07 }, 14)
+	if picture.SetClipsChildren then picture:SetClipsChildren(true) end
+	local fx = CreateFrame("Frame", nil, picture)
+	fx:SetAllPoints()
+	picture.fx, picture.width, picture.height = fx, WIDTH, how.height
+	if how.scene then
+		local scene = fx:CreateTexture(nil, "BACKGROUND", nil, -8)
+		scene:SetAllPoints()
+		ns.PreviewScene(scene, how.scene, WIDTH / how.height)
+		picture.scene = scene
+	end
+	how.made(picture)
+	function picture.Round(frame)
+		if not frame.CreateMaskTexture then return end
+		local shape = frame:CreateMaskTexture()
+		shape:SetAllPoints(frame)
+		shape:SetTexture(ns.TEXTURES .. "PortalCard", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		local function Cut(each)
+			for _, region in ipairs({ each:GetRegions() }) do
+				if region:GetObjectType() == "Texture" then region:AddMaskTexture(shape) end
+			end
+			for _, child in ipairs({ each:GetChildren() }) do Cut(child) end
+		end
+		Cut(frame)
+	end
+	picture.Round(how.rounds and how.rounds(picture) or fx)
+	return picture
+end
+
 function ns.CardPage(kit, canvas, content, spec)
 	local LC = ns.CardColors()
 	local P = { controls = {}, cards = {} }
@@ -576,34 +609,8 @@ function ns.CardPage(kit, canvas, content, spec)
 	-- to end it. Its parts go on picture.fx (over the scene, picture.scene) before how.made's end: cut to the card's
 	-- rounded corners then.
 	function P.Picture(how)
-		local picture = CreateFrame("Frame", nil, spec.tab and content or canvas)
-		picture:SetSize(WIDTH, how.height)
-		ns.CardBox(picture, { 0.047, 0.05, 0.06 }, { 1, 1, 1, 0.07 }, 14)
-		if picture.SetClipsChildren then picture:SetClipsChildren(true) end
-		local fx = CreateFrame("Frame", nil, picture)
-		fx:SetAllPoints()
-		picture.fx, picture.width, picture.height = fx, WIDTH, how.height
-		if how.scene then
-			local scene = fx:CreateTexture(nil, "BACKGROUND", nil, -8)
-			scene:SetAllPoints()
-			ns.PreviewScene(scene, how.scene, WIDTH / how.height)
-			picture.scene = scene
-		end
-		how.made(picture)
-		function picture.Round(frame)
-			if not frame.CreateMaskTexture then return end
-			local shape = frame:CreateMaskTexture()
-			shape:SetAllPoints(frame)
-			shape:SetTexture(ns.TEXTURES .. "PortalCard", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-			local function Cut(each)
-				for _, region in ipairs({ each:GetRegions() }) do
-					if region:GetObjectType() == "Texture" then region:AddMaskTexture(shape) end
-				end
-				for _, child in ipairs({ each:GetChildren() }) do Cut(child) end
-			end
-			Cut(frame)
-		end
-		picture.Round(how.rounds and how.rounds(picture) or fx)
+		local picture = ns.PictureFrame(spec.tab and content or canvas, how)
+		local fx = picture.fx
 
 		local playedAt
 		local player = CreateFrame("Frame", nil, picture) -- (its loop: only while the eye plays)
