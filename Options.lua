@@ -22980,7 +22980,7 @@ local KEYBINDS = {
 		tip = L["Hold or tap to see what each key on your keyboard does."] },
 	{ action = "CLICK CinematicQuestItemButton:LeftButton", show = function() return ns.ModuleLoaded("visions") end, label = L["Use the quest item"],
 		tip = L["Uses the item on Quest Vision's quest item button, while it shows."] },
-	{ action = "CINEMATIC_QUESTSENSE", show = function() return ns.ModuleLoaded("visions") end, label = L["Quest Sense"],
+	{ action = "CINEMATIC_QUESTSENSE", show = function() return not ns.questSenseParked and ns.ModuleLoaded("visions") end, label = L["Quest Sense"],
 		tip = L["Lights up nearby quest mobs and objects for a few seconds."] },
 	-- (ChatCam.lua: its code runs after this file loads, Modules.lua: asked as the page shows.)
 	{ action = "CLICK CinematicChatTargetButton:LeftButton", show = function() return ns.ChatCamCommand ~= nil end,
