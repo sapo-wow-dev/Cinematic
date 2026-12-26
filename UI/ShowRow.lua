@@ -480,7 +480,7 @@ end
 function S.OpenSection(row)
 	if not SectionOff(row) then return end
 	DB()[row.section] = true
-	for _, other in ipairs(row.page.rows) do
+	for _, other in ipairs(row.page.all or row.page.rows) do -- (all: the lines under More too)
 		if other.section == row.section and other.key ~= row.key then S.SetAlways(other) end
 	end
 end
