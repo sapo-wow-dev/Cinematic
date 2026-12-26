@@ -4370,8 +4370,8 @@ do
 end
 
 -- A page's top line (2026-12-05, the user's "clean top row", the Design
--- mock's Clean board): at the left, a hub's path (Cinematic > Interface v >
--- General: each step a link, the hub's a list of its pages, the page shown
+-- mock's Clean board): at the left, a hub's path (Cinematic > Interface >
+-- Chat: each step a link, the hub's to its main page, the page shown
 -- in white, its favorite star after it); at the right a search icon (the
 -- page's search box in its place while open) and "..." (the page menu: Add
 -- to or Remove from Favorites, Reset page). The old Reset page button
@@ -4379,7 +4379,7 @@ end
 -- a page or hub; menu.MakePageBar(parent, box, opts) gives the bar (bar:Paint()
 -- as the page shown changes). opts: anchor { point, relativeTo, relativePoint,
 -- x, y } for "...", reset() the content Reset page puts back (nil: none
--- there), path() the steps ({ text, open = page, list = hub, here = true }).
+-- there), path() the steps ({ text, open = page, hub = hub, here = true }).
 -- (Fields on menu, not locals: the file's main chunk is near Lua's 200.)
 -- A page's title line taken into its top line (2026-12-05, the user: "feels
 -- like we can get rid of the header?"): the title hidden, the path's last step
@@ -4538,13 +4538,6 @@ function menu.PlaceTitleLine(line, target, stop)
 		end
 	end
 end
-
--- (In a path step's list the one you're on (or its band) in gold: the game's
--- menus draw every entry white, so white marked nothing, 2026-12-06 q1a26.)
-function menu.CrumbItemText(item)
-	return item.here and ("|cffffd100" .. item[1] .. "|r") or item[1]
-end
-ns.TestCrumbItemText = menu.CrumbItemText
 
 function menu.MakePageBar(parent, box, opts)
 	local bar = { parent = parent, box = box, opts = opts, crumbs = {} }
@@ -4776,7 +4769,7 @@ function menu.MakePageBar(parent, box, opts)
 			for _, item in ipairs(bar.MenuItems()) do
 				local button = root:CreateButton(item.red and ("|cffff8080" .. item[1] .. "|r") or item[1], item[2])
 				if button and button.SetResponse and MenuResponse then button:SetResponse(MenuResponse.Close) end
-				-- (A submenu: Favorites' places, the hub crumbs' way, cd0f4d37.)
+				-- (A submenu: Favorites' places.)
 				for _, each in ipairs(item.sub or {}) do
 					if each.dim then ns.MenuDivider(button) end
 					local entry = button:CreateButton(each.dim and ("|cffaaaaaa" .. each[1] .. "|r") or each[1], each[2])
@@ -4785,8 +4778,9 @@ function menu.MakePageBar(parent, box, opts)
 			end
 		end)
 	end)
-	-- A step of the path: a link (gold, white under the mouse), the hub's
-	-- with an arrow and its pages' list, the page shown in white, plain dim.
+	-- A step of the path: a link (gold, white under the mouse), the page shown
+	-- in white, plain dim. (The hub's had an arrow and its pages' list till
+	-- 2026-12-26, the user: "just make them take you to the main page".)
 	local function Crumb(i)
 		local crumb = bar.crumbs[i]
 		if crumb then return crumb end
@@ -4795,14 +4789,10 @@ function menu.MakePageBar(parent, box, opts)
 		crumb:SetHeight(18)
 		crumb.text = crumb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		crumb.text:SetPoint("LEFT")
-		crumb.arrow = crumb:CreateTexture(nil, "OVERLAY")
-		crumb.arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
-		crumb.arrow:SetSize(12, 12)
-		crumb.arrow:SetPoint("LEFT", crumb.text, "RIGHT", 1, -3)
 		crumb.gap = parent:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 		crumb.gap:SetText(">")
 		crumb:SetScript("OnEnter", function(self)
-			if self.step and (self.step.open or self.step.list) then self.text:SetTextColor(1, 1, 1) end
+			if self.step and (self.step.open or self.step.hub) then self.text:SetTextColor(1, 1, 1) end
 		end)
 		crumb:SetScript("OnLeave", function(self)
 			local c = self.color or GOLD
@@ -4811,13 +4801,8 @@ function menu.MakePageBar(parent, box, opts)
 		crumb:SetScript("OnClick", function(self)
 			local step = self.step
 			if not step then return end
-			if step.list and menu.HubMenuItems and MenuUtil and MenuUtil.CreateContextMenu then
-				ns.ContextMenu(self, function(_, root)
-					for _, item in ipairs(menu.HubMenuItems(step.list, step.band)) do
-						local button = root:CreateButton(menu.CrumbItemText(item), item[2])
-						if button and button.SetResponse and MenuResponse then button:SetResponse(MenuResponse.Close) end
-					end
-				end)
+			if step.hub then
+				ns.OpenFirstTabs(step.hub.tiles[1]) -- (its main page, as its left list line)
 			elseif step.back and ns.ShowHubTab then
 				ns.ShowHubTab(step.back)
 			elseif step.open ~= nil then
@@ -4837,12 +4822,11 @@ function menu.MakePageBar(parent, box, opts)
 			local crumb = Crumb(i)
 			crumb.step = step
 			crumb.text:SetText(step.text)
-			local drop = step.list ~= nil
-			crumb.color = step.here and not drop and WHITE or (step.open or drop) and GOLD or DIM
+			local link = step.open ~= nil or step.hub ~= nil
+			crumb.color = step.here and WHITE or link and GOLD or DIM
 			crumb.text:SetTextColor(crumb.color[1], crumb.color[2], crumb.color[3])
-			crumb.arrow:SetShown(drop)
-			crumb:EnableMouse(step.open ~= nil or drop)
-			local width = crumb.text:GetStringWidth() + (drop and 14 or 0)
+			crumb:EnableMouse(link)
+			local width = crumb.text:GetStringWidth()
 			crumb:SetWidth(math.max(1, width))
 			crumb:ClearAllPoints()
 			crumb:SetPoint("LEFT", parent, "TOPLEFT", opts.left + x, opts.top)
@@ -4856,8 +4840,7 @@ function menu.MakePageBar(parent, box, opts)
 			else
 				crumb.gap:Hide()
 			end
-			-- (With its list's arrow, the whole step: what follows goes past the arrow.)
-			if step.here then bar.pageText = drop and crumb or crumb.text end
+			if step.here then bar.pageText = crumb.text end
 		end
 		for i = #steps + 1, #bar.crumbs do
 			bar.crumbs[i]:Hide()
@@ -5664,7 +5647,7 @@ do
 
 	-- An icon's first tab: its Show in list's (icon.showIn, ns.ShowInTabs) first under it, the
 	-- user 2026-12-03: Style > Nameplates in the left list opened Default, Quick is first. Else
-	-- the icon's own page. (The left list's lines and the path's lists open this one, the user
+	-- the icon's own page. (The left list's lines and the path's hub step open this one, the user
 	-- 2026-12-11: Action Bars opened on Style, the tab last open there. One small list per click.)
 	function ns.FirstHubTab(icon)
 		if icon.showIn and ns.ShowInTabs then
@@ -5676,7 +5659,7 @@ do
 		return icon
 	end
 	-- An icon's first tab picked, and the page's own rows of tabs (ns.PageTabsBelow:
-	-- Shoulder Cam's) at their first too: the left list's lines and the path's lists.
+	-- Shoulder Cam's) at their first too: the left list's lines and the path's hub step.
 	function ns.OpenFirstTabs(icon)
 		local tab = ns.FirstHubTab(icon)
 		Select(tab)
@@ -6439,7 +6422,7 @@ do
 	end
 
 	-- The hub's top line's path (menu.MakePageBar): Cinematic, the hub it's
-	-- under, the hub (its pages' list), its band, the page shown (its icon's:
+	-- under, the hub (its main page), its band, the page shown (its icon's:
 	-- a tab's page is its icon's). Made each time the page shown changes.
 	function menu.HubPath(hub)
 		-- (Cinematic: a plain link to its page. Its list of the left list's top
@@ -6447,60 +6430,25 @@ do
 		-- (A hub in the Cinematic page (menu.inPage): its tab's overview again.)
 		local steps = { { text = L["Cinematic"], open = "", back = menu.inPage[hub.name] and hub.name or nil } }
 		for _, each in ipairs(HUBS) do
-			-- (A hub over this one: its pages' list too, where it has any.)
 			if each.name == hub.under then
-				steps[#steps + 1] = { text = L[each.label or each.name], open = each.name, list = each.tiles and each or nil }
+				steps[#steps + 1] = { text = L[each.label or each.name], open = each.name }
 			end
 		end
 		local tile = hub.current and Lit(hub.current)
 		local look = hub.current and hub.current.look
 		-- (On the hub's own page, its step is the last: "Cinematic > Visions", no "> General", 2026-12-26.)
 		local own = tile and tile == hub.tiles[1]
-		steps[#steps + 1] = { text = L[hub.label or hub.name], list = hub, here = own or nil }
+		steps[#steps + 1] = { text = L[hub.label or hub.name], hub = tile and not own and hub or nil, here = own or nil }
 		if tile and not own then
 			local text = L[tile.label or tile.english]
-			-- (A page opened from a band's own page, Scripts from Auto Cams: that band's step, its pages' list.)
+			-- (A page opened from a band's own page, Scripts from Auto Cams: that band's step, back to it.)
 			if tile.band and tile.folded and ns.BandLabel(tile.band) ~= text then
-				steps[#steps + 1] = { text = ns.BandLabel(tile.band), list = hub, band = tile.band }
+				steps[#steps + 1] = { text = ns.BandLabel(tile.band), open = hub.name .. "/" .. tile.band }
 			end
 			steps[#steps + 1] = look and { text = text, open = tile.english } or { text = text, here = true }
 			if look then steps[#steps + 1] = { text = L[look], here = true } end
 		end
 		return steps
-	end
-	-- The list under a hub's step in the path: its own page by the hub's name, then its pages in order, as the hub's page
-	-- lists them, the one shown marked (here); the hub's note last (none has one since 2026-12-06). Entries { text, fn }.
-	-- only: a band's name, just that band's pages (its step's list).
-	-- (No groups since 2026-12-26, as on the page and in the left list.)
-	function menu.HubMenuItems(hub, only)
-		local items, folded = {}, nil
-		local lit = hub.current and Lit(hub.current)
-		for i, tile in ipairs(hub.tiles) do
-			local section = tile.band or tile.section or nil
-			local page = tile.folded and hub.name .. "/" .. section or nil
-			if page and not only then
-				-- (Folded: one item for the band's page, lit for any of its own.)
-				if section ~= folded then
-					items[#items + 1] = { ns.BandLabel(section), function() ns.OpenOptions(page) end, page = page }
-				end
-				folded = section
-				if lit and (lit.band or lit.section) == section then items[#items].here = true end
-			elseif not only or section == only then -- (another band's: not in this list)
-				local text = i == 1 and L[hub.label or hub.name] or L[tile.label or tile.english]
-				if tile.dev then text = text .. " |cffff4040(dev only)|r" end
-				items[#items + 1] = { text, function() ns.OpenFirstTabs(tile) end, here = tile == lit or nil, page = tile.english }
-			end
-		end
-		if hub.note and not only then
-			items[#items + 1] = { L[hub.note[1]], function() ns.OpenOptions(hub.note[2]) end, page = hub.note[2] }
-		end
-		return items
-	end
-	-- (By the hub's name: Tools/offline/pagebar.lua, /cine debug pagebar.)
-	function ns.TestHubMenuItems(hubName, band)
-		for _, hub in ipairs(HUBS) do
-			if hub.name == hubName and hub.tiles then return menu.HubMenuItems(hub, band) end
-		end
 	end
 	-- (Tools/offline/pagebar.lua, /cine debug favstars: a left-out part's page,
 	-- and a line's category by its key.)

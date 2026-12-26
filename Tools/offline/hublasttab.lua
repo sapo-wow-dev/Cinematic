@@ -89,22 +89,16 @@ if plateIcon then
 	-- line's own OnShow, as the game shows it; Select saves the tab it opened.
 	local first = ns.FirstHubTab and ns.FirstHubTab(plateIcon)
 	Check(first and first.english == "Nameplates", "its first tab is Show (" .. tostring(first and first.english) .. ")")
-	-- (Since 2026-12-26 no line of its own: picked from the path's list, as the line did.)
-	local pick
-	for _, item in ipairs(ns.TestHubMenuItems("UI Manager")) do if item.page == "Nameplates" then pick = item[2] end end
-	Check(pick ~= nil, "Nameplates is in the path's list")
-	if pick then
-		Open("Nameplate Style")
-		Later()
-		pick()
-		Check(Last("Nameplates") == "Nameplates", "Style open last: picked from the list it opens Show ("
-			.. tostring(Last("Nameplates")) .. ")")
-		for _, page in ipairs({ "Nameplate Style", "Nameplate Marks" }) do
-			if ns.IsHubPage(page) then -- (only the client's pages)
-				Later()
-				ns.OpenOptions(page)
-				Check(Last("Nameplates") == page, "opened by name: " .. page .. " (" .. tostring(Last("Nameplates")) .. ")")
-			end
+	-- (Since 2026-12-26 no line of its own: opened by its row on Interface's page, as the line did.)
+	Open("Nameplate Style")
+	Later()
+	ns.OpenOptions("Nameplates")
+	Check(Last("Nameplates") == "Nameplates", "Style open last: its row opens Show (" .. tostring(Last("Nameplates")) .. ")")
+	for _, page in ipairs({ "Nameplate Style", "Nameplate Marks" }) do
+		if ns.IsHubPage(page) then -- (only the client's pages)
+			Later()
+			ns.OpenOptions(page)
+			Check(Last("Nameplates") == page, "opened by name: " .. page .. " (" .. tostring(Last("Nameplates")) .. ")")
 		end
 	end
 end
@@ -116,8 +110,11 @@ do
 	ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Controls"] } })
 	local page = ns.controlsPage
 	local pick
-	for _, item in ipairs(ns.TestHubMenuItems("Camera")) do if item.page == "Controls" then pick = item[2] end end
-	Check(page ~= nil and pick ~= nil, "Controls' page is there, and in the path's list")
+	-- (What a left list line and the path's hub step call.)
+	for _, icon in ipairs(ns.HubIcons("Camera")) do
+		if icon.name == "Controls" then pick = function() ns.OpenFirstTabs(icon.frame) end end
+	end
+	Check(page ~= nil and pick ~= nil, "Controls' page is there")
 	if page and pick then
 		local function Tab() return ns.db.sectionsOpen and ns.db.sectionsOpen["Controls/page"] end
 		Open("Controls")
@@ -125,7 +122,7 @@ do
 		Check(Tab() == page.MOUSE_LOOK_TAB, "Mouse picked is saved (" .. tostring(Tab()) .. ")")
 		Later() -- (the line clicked: a later moment than the open)
 		pick()
-		Check(Tab() == 1, "Mouse open last: picked from the list it opens the first tab (" .. tostring(Tab()) .. ")")
+		Check(Tab() == 1, "Mouse open last: opened as a line's click it shows the first tab (" .. tostring(Tab()) .. ")")
 		Check(page.hosts[1]:IsShown() and not page.hosts[page.MOUSE_LOOK_TAB]:IsShown(), "the first tab's frame shows")
 	end
 end

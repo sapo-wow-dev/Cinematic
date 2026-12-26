@@ -266,32 +266,27 @@ ns.TestKit.Define({
 		-- stayed: "reclicking something in the left nav should reload the page it
 		-- defaults to". menu.OpenLineDefault after the game's click.)
 		{ key = "hubline", title = "a hub's line clicked again opens its first page", run = function(r)
-			-- (Interface's own line since 2026-12-26; Names opened from the page's list.)
+			-- (Interface's own line since 2026-12-26; a page of its, Unit Frames, opened as its row does.)
 			local hub = ns.TestLineCategory and ns.TestLineCategory("UI Manager")
-			local names
-			for _, item in ipairs(ns.TestHubMenuItems and ns.TestHubMenuItems("UI Manager") or {}) do
-				if item.page == "Nameplate Names" then names = item[2] end
-			end
-			if not (hub and names) then return r:Skip(("Interface's line %s, Names %s: not found")
-				:format(NameOf(hub), tostring(names))) end
+			if not hub then return r:Skip("Interface's line not found") end
 			if not (_G.SettingsPanel and _G.SettingsPanel:IsShown()) then ns.OpenOptions("Profiles"); r:Sleep(1) end
 			local function Shown()
 				local path = ns.TestHubPath("UI Manager") or {}
 				return tostring(path[#path])
 			end
-			local general, namesText = L["Interface"] or "Interface", L["Names"] or "Names"
+			local general, unitText = L["Interface"] or "Interface", L["Unit Frames"] or "Unit Frames"
 			local landed = Click(r, hub, "Interface")
 			local first = Shown()
-			names()
+			ns.OpenOptions("HUD:units")
 			r:Sleep(0.4)
-			local onNames = Shown()
+			local onUnits = Shown()
 			landed = Click(r, hub, "Interface") and landed
 			local back = Shown()
 			r:Verdict(landed, "every click landed on a drawn line")
-			r:Shot("Interface > Names > Interface clicked", { behind = _G.SettingsPanel })
-			r:Verdict(first == general and onNames == namesText and back == general,
-				("Interface shows %s, Names %s, Interface again %s (want %s, %s, %s; the bug: Names again)")
-					:format(first, onNames, back, general, namesText, general))
+			r:Shot("Interface > Unit Frames > Interface clicked", { behind = _G.SettingsPanel })
+			r:Verdict(first == general and onUnits == unitText and back == general,
+				("Interface shows %s, Unit Frames %s, Interface again %s (want %s, %s, %s; the bug: Unit Frames again)")
+					:format(first, onUnits, back, general, unitText, general))
 		end },
 		-- (2026-12-06, the user: "lines + lit path", then Discord-style rounded
 		-- turns. menu.PaintGuides; offline: Tools/offline/listguides.lua.)

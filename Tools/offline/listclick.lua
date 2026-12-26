@@ -274,14 +274,14 @@ end
 -- A hub's line clicked again opens its first page (2026-12-06, the user:
 -- Addons > Loaded, then Addons clicked, and Loaded stayed). Control: the
 -- line's PostClick hook off (ns.testNoLinePage), the old bug (Loaded stays).
--- (Interface's own line since 2026-12-26; Loaded = Names, opened from the page's list.)
+-- (Interface's own line since 2026-12-26; Loaded = Chat, opened from Interface's page.)
 local addons = ns.TestLineCategory("UI Manager") or root and FindNamed(root, ns.L["Interface"])
 Check("Interface's line", addons ~= nil)
 local function Shown()
 	local path = ns.TestHubPath("UI Manager") or {}
 	return path[#path]
 end
-local general, loadedName = ns.L["Interface"], ns.L["Names"]
+local general, loadedName = ns.L["Interface"], ns.L["Chat"]
 -- (A line under folded ones isn't drawn, so no click lands: each line over
 -- it clicked open first, top down, as a player would. Missed clicks counted.)
 local missed = 0
@@ -301,7 +301,7 @@ Click = function(category)
 	return ok
 end
 local function OpenNames()
-	for _, item in ipairs(ns.TestHubMenuItems("UI Manager")) do if item.page == "Nameplate Names" then item[2]() end end
+	ns.OpenOptions("HUD:chat") -- (Names till it joined Nameplates' page, 2026-12-26)
 end
 if addons then
 	Click(page)

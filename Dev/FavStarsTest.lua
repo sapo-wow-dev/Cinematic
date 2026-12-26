@@ -1,7 +1,7 @@
 -- /cine debug favstars [words]: every settings page's top line and its
 -- Favorites star, looked at as drawn. Since 2026-12-05 (the user's "clean
 -- top row", Options.lua menu.MakePageBar): no hub icon row; a hub page's top
--- line has its path (Cinematic > Interface v > ... > the page), every page a
+-- line has its path (Cinematic > Interface > ... > the page), every page a
 -- search icon and "..." (the page menu: Add to / Remove from Favorites,
 -- Reset page); the star drawn only while the page is a favorite, after
 -- the page's name in a hub's path, else left of the search icon. It opens
@@ -17,8 +17,7 @@
 --   the page menu's Add to Favorites: the star drawn where it goes, then
 --   Remove (a page that's a favorite already left as it is)
 --   everything drawn the icon, "...", the path and the star overlap (0 wanted)
--- Then, on the first hub page, the hub's list and the page menu opened for a
--- shot each (closed after).
+-- Then, on the first hub page, the page menu opened for a shot (closed after).
 -- PASS when all hold; FAIL otherwise, with a screenshot (paced: one a page).
 -- Summary at the end. A kit test (Dev/TestKit.lua), hands off, one step:
 --   1 sweep  every page (or the words' ones) as above, a verdict a page
@@ -386,32 +385,11 @@ local function Page(r, name, i)
 		local kitBox = ns.padTestBox
 		if kitBox then kitBox:Hide() end
 		r:Shot(name .. " top line", { behind = bar.more })
-		-- (On the first hub page: its list and the page menu opened, a shot each.)
+		-- (On the first hub page: the page menu opened, a shot.)
 		if kind == "hub" and MenuUtil and MenuUtil.CreateContextMenu then
 			local function Shut()
 				local manager = _G.Menu and _G.Menu.GetManager and _G.Menu.GetManager()
 				if manager and manager.CloseMenus then manager:CloseMenus() end
-			end
-			local hubStep
-			for _, crumb in ipairs(bar.crumbs) do
-				if crumb:IsVisible() and crumb.step and crumb.step.list then hubStep = crumb end
-			end
-			if hubStep then
-				hubStep:GetScript("OnClick")(hubStep)
-				r:Sleep(1)
-				r:Shot(name .. ": the hub's list open", { behind = bar.more })
-				-- (Short since its bands fold into submenus, 2026-12-05: "dropdown
-				-- too big". Was ~350 px with a scroll bar on Interface.)
-				local manager = _G.Menu and _G.Menu.GetManager and _G.Menu.GetManager()
-				local open = manager and manager.GetOpenMenu and manager:GetOpenMenu()
-				local tall = open and open:GetHeight()
-				r:Log(("the hub's list %s px tall"):format(tall and ("%.0f"):format(tall) or "?"))
-				if not tall or tall > 200 then
-					fine = false
-					problems[#problems + 1] = ("its hub's list %s px tall, not short"):format(tostring(tall and math.floor(tall)))
-				end
-				Shut()
-				r:Sleep(1)
 			end
 			bar.more:GetScript("OnClick")(bar.more)
 			r:Sleep(1)
@@ -460,9 +438,10 @@ end
 
 -- Help & Community (2026-12-05, "combine community and help"): the two hubs
 -- one line, lit for each of its pages (no lines under it since 2026-12-26).
--- The old name Community opens New Features; the hub's list flat, Help first.
+-- The old name Community opens New Features; the path's area step clicked
+-- there opens its main page, no list (2026-12-26).
 local function HelpCommunity(r)
-	if not (ns.OpenOptions and ns.TestHubMenuItems) then
+	if not (ns.OpenOptions and ns.HubIcons) then
 		return r:Skip("the settings' test calls aren't there (reload?)")
 	end
 	local L = ns.L
@@ -481,10 +460,6 @@ local function HelpCommunity(r)
 	r:Verdict(Lit() == L["Help & Community"], ("its area's line lit in the left list: %q"):format(Lit()))
 	local over = bar and BarOverlaps(bar) or {}
 	r:Verdict(#over == 0, "its top line overlaps nothing: " .. (#over == 0 and "none" or table.concat(over, "; ")))
-	local list, groups = ns.TestHubMenuItems("Help") or {}, 0
-	for _, item in ipairs(list) do if item.band or item.items then groups = groups + 1 end end
-	r:Verdict(list[1] and list[1].page == "Help" and groups == 0 and #list == #ns.HubIcons("Help"),
-		("the hub's list: %s first, %d pages, %d groups"):format(tostring(list[1] and list[1].page), #list, groups))
 	local devHas
 	for _, icon in ipairs(ns.HubIcons("Dev")) do if icon.name == "Module Editor" then devHas = true end end
 	r:Verdict(not ns.isDev or devHas,
@@ -494,17 +469,19 @@ local function HelpCommunity(r)
 	r:Shot("Help & Community at New Features, its line lit")
 	local hubStep
 	for _, crumb in ipairs(bar and bar.crumbs or {}) do
-		if crumb:IsVisible() and crumb.step and crumb.step.list then hubStep = crumb end
+		if crumb:IsVisible() and crumb.step and crumb.step.hub then hubStep = crumb end
 	end
 	if hubStep then
-		hubStep:GetScript("OnClick")(hubStep)
+		hubStep:Click()
 		r:Sleep(1)
-		r:Shot("Help & Community: its list open")
 		local manager = _G.Menu and _G.Menu.GetManager and _G.Menu.GetManager()
-		if manager and manager.CloseMenus then manager:CloseMenus() end
-		r:Sleep(0.5)
+		local open = manager and manager.GetOpenMenu and manager:GetOpenMenu()
+		local main = PathText(bar)
+		r:Verdict(main == L["Cinematic"] .. " > " .. L["Help & Community"] and not open,
+			("the path's Help & Community clicked: %s, menu open %s"):format(main, tostring(open ~= nil)))
+		r:Shot("the path's Help & Community clicked: its main page, no list")
 	else
-		r:Fail("no hub step with a list in the path: " .. path)
+		r:Fail("no area step to click in the path: " .. path)
 	end
 	if kitBox then kitBox:Show() end
 	ns.OpenOptions("Thanks")
@@ -1171,7 +1148,6 @@ end
 local blockedStacks -- (a list while a step counts them; the hook stays, as hooks do)
 local function BlockedWays(r)
 	if not ns.ModuleLoaded("visions") then return r:Skip("Visions left out: no Heal Vision page") end
-	if not ns.TestHubMenuItems then return r:Skip("the settings' test calls aren't there (reload?)") end
 	if not ns.favStarsBlockedHook and hooksecurefunc and _G.DisplayInterfaceActionBlockedMessage then
 		ns.favStarsBlockedHook = true
 		hooksecurefunc("DisplayInterfaceActionBlockedMessage", function()
@@ -1190,16 +1166,16 @@ local function BlockedWays(r)
 	local function Close()
 		if panel and panel:IsShown() and HideUIPanel and not InCombatLockdown() then pcall(HideUIPanel, panel) end
 	end
-	local function Pick(list, page)
-		for _, item in ipairs(list) do if item.page == page then return item[2]() end end
-		error("no " .. page .. " in the list")
+	local function ClickArea(page)
+		for _, crumb in ipairs(BarOf(page).crumbs) do
+			if crumb:IsVisible() and crumb.step and crumb.step.hub then return crumb:Click() end
+		end
+		error("no area step in " .. page .. "'s path")
 	end
 	local WAYS = {
 		{ "open Settings at Heal Vision (closed first)", function() ns.OpenOptions("Heal Vision") end, before = Close },
 		{ "path link / page asked by name, Settings open (Damage Vision)", function() ns.OpenOptions("Damage Vision") end },
-		{ "Combat list: Damage Vision (in the hub)", function()
-			Pick(ns.TestHubMenuItems("Visions", "Combat"), "Damage Vision")
-		end, before = function() ns.OpenOptions("Heal Vision") end },
+		{ "the path's Visions clicked (in the hub)", function() ClickArea("Heal Vision") end, before = function() ns.OpenOptions("Heal Vision") end },
 	}
 	r:Log(("gamepad UI cvar GamePadEnable=%s, Settings shown %s"):format(tostring(GetCVar and GetCVar("GamePadEnable")),
 		tostring(panel and panel:IsShown())))

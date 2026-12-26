@@ -1,8 +1,8 @@
 -- The settings pages' top line (offline, Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/pagebar.lua <forever|retail>
 -- 2026-12-05, the user: "build it" (the Design mock's Clean board): no hub
--- icon row; a hub's top line has its path (Cinematic > Interface v > ...,
--- the hub's step a list of its pages), a search icon (the box in its place
+-- icon row; a hub's top line has its path (Cinematic > Interface > ...,
+-- the hub's step a link to its main page), a search icon (the box in its place
 -- while open) and "..." (Add to / Remove from Favorites, Reset page).
 -- Pages in no hub: the search icon and "..." at the top right. The old Reset
 -- page button and the off star never drawn. Says PASS or FAIL per check;
@@ -61,53 +61,56 @@ if bar then
 	bar.Paint()
 	local path = Shown(bar)
 	Check(path == "Cinematic > Interface > Nameplates & Names", "Interface > Nameplates' path: " .. path)
-	Check(bar.crumbs[2].arrow:IsShown() and not bar.crumbs[1].arrow:IsShown(), "the hub's step has the list arrow")
+	Check(bar.crumbs[2].arrow == nil and bar.crumbs[2].step.hub ~= nil, "the hub's step a plain link, no arrow or list")
 	Check(bar.find:IsShown() and not bar.box:IsShown(), "search: the icon shown, the box put away")
 	Check(bar.more:IsShown(), "the page menu's button shown")
-	-- The hub's list: every icon's page, flat and in order (no groups since 2026-12-26, as the left list and the hub's
-	-- page), the first named by the hub, the one shown marked.
-	local list = ns.TestHubMenuItems and ns.TestHubMenuItems("UI Manager") or {}
-	local bands, here, order = 0, nil, true
-	local icons = ns.HubIcons("UI Manager")
-	for i, item in ipairs(list) do
-		if item.band or item.items then bands = bands + 1 end
-		if item.here then here = item.page end
-		if not icons[i] or icons[i].name ~= item.page then order = false end
+	-- The hub's step clicked: its main page, no menu opened (2026-12-26, the user: "get rid of these dropdowns and just
+	-- make them take you to the main page"). There the path ends at the hub, no link to itself.
+	local menus, keptMenu = 0, ns.ContextMenu
+	ns.ContextMenu = function() menus = menus + 1 end
+	local function Click(crumb) crumb:GetScript("OnClick")(crumb) end
+	Click(bar.crumbs[2])
+	Check(Shown(bar) == "Cinematic > Interface" and menus == 0, ("Interface clicked: its main page: %s, %d menus"):format(
+		Shown(bar), menus))
+	Check(bar.crumbs[2].step.here and not bar.crumbs[2].step.hub and bar.pageText == bar.crumbs[2].text,
+		"on it, its step is the page shown, not a link")
+	-- (Every area the same, from its last page: a page opened from Auto Cams has a step back to it, then the area's.)
+	for _, hub in ipairs({ "Camera", "Visions", "Atmosphere", "Quality of life", "Help" }) do
+		local icons = ns.HubIcons(hub)
+		Open(icons[#icons].name)
+		local canvas = ns.settingsCanvases[icons[#icons].name]
+		local its = canvas and canvas:GetParent() and canvas:GetParent():GetParent()
+		its = its and its.pageBar
+		local from = its and Shown(its) or "no top line"
+		if its then Click(its.crumbs[2]) end
+		Check(its and from ~= Shown(its) and its.crumbs[2].step.here and select(2, Shown(its):gsub(" > ", "")) == 1,
+			("%s: from %s to %s"):format(hub, from, its and Shown(its) or "?"))
 	end
-	Check(#list == #icons and bands == 0 and order, ("the hub's list: %d pages of %d in their order, %d groups"):format(
-		#list, #icons, bands))
-	Check(list[1] and list[1][1] == ns.L["Interface"], "its first is the hub's own page, by its name: " .. tostring(list[1] and list[1][1]))
-	Check(here == "Nameplates", "the page shown marked in it: " .. tostring(here))
-	-- Picking another from the list: the path follows.
-	for _, item in ipairs(list) do
-		if item.page == "HUD:units" then item[2]() end
-	end
+	Open("Camera Scripts")
+	local scripts = ns.settingsCanvases["Camera Scripts"]
+	local camBar = scripts and scripts:GetParent():GetParent().pageBar
+	local from = camBar and Shown(camBar) or "no top line"
+	Check(from == "Cinematic > Camera > Auto Cams > Scripts", "Scripts' path: " .. from)
+	if camBar then Click(camBar.crumbs[3]) end
+	Check(camBar and Shown(camBar) == "Cinematic > Camera > Auto Cams", "its Auto Cams step opens that page: "
+		.. (camBar and Shown(camBar) or "?"))
+	Check(menus == 0, "no step opened a menu")
+	ns.ContextMenu = keptMenu
+	Open("HUD:units")
 	bar.Paint()
-	Check(Shown(bar) == "Cinematic > Interface > Unit Frames", "Unit Frames picked from it, no group in its path: " .. Shown(bar))
-	-- On the hub's own page the path ends at the hub, its list still there.
-	list[1][2]()
-	bar.Paint()
-	Check(Shown(bar) == "Cinematic > Interface" and bar.crumbs[2].arrow:IsShown(), "the hub's own page: " .. Shown(bar))
-	for _, item in ipairs(list) do
-		if item.page == "HUD:units" then item[2]() end
-	end
-	bar.Paint()
+	Check(Shown(bar) == "Cinematic > Interface > Unit Frames", "Unit Frames, no group in its path: " .. Shown(bar))
 	-- The Cinematic step: a plain link to the Cinematic page, no list or arrow
 	-- (its list of the top lines gone 2026-12-06, the user: "we have the left
 	-- nav panel").
 	local topCrumb = bar.crumbs[1]
-	Check(not topCrumb.arrow:IsShown() and topCrumb.step.top == nil and topCrumb.step.open == ""
-		and ns.TestTopMenuItems == nil, "the Cinematic step a plain link, no list arrow")
+	Check(topCrumb.step.top == nil and topCrumb.step.open == "" and ns.TestTopMenuItems == nil,
+		"the Cinematic step a plain link")
 	local opened = "none"
 	local keptOpen = ns.OpenOptions
 	ns.OpenOptions = function(page) opened = tostring(page) end
 	topCrumb:GetScript("OnClick")(topCrumb)
 	ns.OpenOptions = keptOpen
 	Check(opened == "nil", "a click opens the Cinematic page: " .. opened)
-	-- (Marked in gold, the rest as they are: the game's menus draw all white, q1a26.)
-	local goldText, plainText = ns.TestCrumbItemText({ "A", here = true }), ns.TestCrumbItemText({ "B" })
-	Check(goldText == "|cffffd100A|r" and plainText == "B", ("the one you're on gold: %q, others plain: %q"):format(
-		goldText, plainText))
 	-- The search: open, then shut again as it loses focus empty.
 	bar.find:GetScript("OnClick")(bar.find)
 	Check(bar.box:IsShown() and not bar.find:IsShown(), "the search icon opens the box in its place")
@@ -148,13 +151,12 @@ Check(views.profile and views.profile:IsShown() and not views.home:IsShown() and
 Check(ns.profileParts and #ns.profileParts.rows == #ns.ProfileNames(), "a row a profile there")
 
 -- Help & Community: the Help and Community hubs one line since 2026-12-05
--- ("combine community and help"). Id kept Help; one line, none under it, its
--- list flat (2026-12-26); "Community" opens New features.
-local helpList = ns.TestHubMenuItems and ns.TestHubMenuItems("Help") or {}
+-- ("combine community and help"). Id kept Help; one line, none under it;
+-- "Community" opens New features.
+local helpList = ns.HubIcons("Help")
 local L = ns.L or {}
-Check(helpList[1] and helpList[1].page == "Help", "Help & Community's list starts with Help: "
-	.. tostring(helpList[1] and helpList[1].page))
-Check(#helpList == #ns.HubIcons("Help"), ("every page in its list: %d of %d"):format(#helpList, #ns.HubIcons("Help")))
+Check(helpList[1] and helpList[1].name == "Help", "Help & Community's main page is Help: "
+	.. tostring(helpList[1] and helpList[1].name))
 -- (No page or group line under any hub's, so a click on one can't be hidden in a folded one.)
 do
 	local under = {}
