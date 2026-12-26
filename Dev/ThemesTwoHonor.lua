@@ -7,6 +7,7 @@
 -- Its bars are its own, not the game's: the game's begin under the ring, where the first fifth of your health would
 -- be hidden by the laurel. The game's art, bars and texts are see-through while it's on, and back as they were after;
 -- its icons, buffs and debuffs stay. Raid-style party frames, target of target and focus are left alone.
+-- Action bar 1 goes in steel with them; the other bars, menu buttons and bags stay the game's.
 -- Health and power are secret in the game's hands, so they go from its calls straight into the bars, never read.
 --
 -- Cost: nothing until picked. Then unit events of the units shown only (a few a second each in a fight), each a call
@@ -67,7 +68,7 @@ local function Plain(value) return value ~= nil and not (issecretvalue and issec
 
 local function Cut(on, file, l, t, r, b, x, y, w, h, layer, sub)
 	local tex = on:CreateTexture(nil, layer, nil, sub or 0)
-	tex:SetTexture(file[1])
+	if file[4] then tex:SetTexture(file[1], file[4], file[5]) else tex:SetTexture(file[1]) end -- (4, 5: how it repeats)
 	tex:SetTexCoord(l / file[2], r / file[2], t / file[3], b / file[3])
 	tex:SetSize(w, h)
 	tex:SetPoint("TOPLEFT", x, -y)
@@ -106,14 +107,14 @@ local function Soft(on, file, l, t, r, b, x, y, w, h, layer, sub, nx, ny)
 end
 
 -- The red rim (2..205 x 240..347 in its file) round a box, cut in nine with its middle left out. Its corners are round.
-local function MakeRim(on, scale)
+local function MakeRim(on, scale, layer, sub)
 	local rim, c = {}, 30 * scale
 	local sx, sy = { 2, 32, 175, 205 }, { 240, 270, 317, 347 }
 	for j = 1, 3 do
 		for i = 1, 3 do
 			if i ~= 2 or j ~= 2 then
 				-- (Smooth across the line only: along it the picture is plain.)
-				for _, tex in ipairs(Soft(on, STEEL, sx[i], sy[j], sx[i + 1], sy[j + 1], 0, 0, c, c, "ARTWORK", 5, i == 2 and 1 or 2, j == 2 and 1 or 2)) do
+				for _, tex in ipairs(Soft(on, STEEL, sx[i], sy[j], sx[i + 1], sy[j + 1], 0, 0, c, c, layer or "ARTWORK", sub or 5, i == 2 and 1 or 2, j == 2 and 1 or 2)) do
 					tex.i, tex.j = i, j
 					rim[#rim + 1] = tex
 				end
@@ -391,7 +392,181 @@ local function Aside(o)
 	end
 end
 
--- Our panels reach past the game's frames: clicks there too. Locked in fights, so then it waits for the end.
+-- Action bar 1 in steel, a red rim round each button (its picture: Tools/style-lab/out/honor-bar.png). The steel goes
+-- where the game's own border is: under the XP line, beside the menu buttons, there's no more room. The game's border,
+-- dividers, button frames and griffins are see-through meanwhile. The other bars are left alone.
+-- Our panel hangs on the first button's holder, never on the bar: the bar measures all it holds, in fights too, and a
+-- frame of ours among them could get it blocked.
+local RAIL = { STEEL[1], 1024, 1024, "REPEAT", "CLAMP" }
+local SIDE = { "Interface\\FrameGeneral\\UIFrameVenthyrVertical", 64, 256, "CLAMP", "REPEAT" }
+local STEEL_SCALE, BUTTON_RIM = 0.2, 0.24
+local CORNER, THICK = 166, 30 -- (the steel's corners and straight parts, in its file's pixels)
+
+-- The straight parts repeat, so how much of the picture they read goes with the panel's length.
+local function StretchSteel(steel)
+	local wide, tall = steel:GetSize()
+	if not (Plain(wide) and Plain(tall)) then return end
+	local across, down = wide - 2 * CORNER, tall - 2 * CORNER
+	for _, rail in ipairs(steel.rails) do
+		local length = rail.down and down or across
+		for _, tex in ipairs(rail) do
+			tex:SetShown(length > 0)
+			if length > 0 then
+				if rail.down then
+					tex.h = length
+					Coords(tex, rail.from, 0, rail.from + THICK, length)
+				else
+					tex.w = length
+					Coords(tex, 0, rail.from, length, rail.from + THICK)
+				end
+			end
+		end
+	end
+end
+local function MakeSteel(on)
+	local steel = CreateFrame("Frame", nil, on) -- (its lengths are the art's pixels)
+	steel:SetScale(STEEL_SCALE)
+	steel:SetAllPoints(on)
+	steel:SetFrameLevel(on:GetFrameLevel())
+	steel:EnableMouse(false)
+	-- (One mask cut in nine rounds the four square corners, run qddf0.)
+	local mask = steel:CreateMaskTexture()
+	mask:SetTexture(ns.TEXTURES .. "ActionRoundedMask", CLAMP, CLAMP)
+	mask:SetTextureSliceMargins(40, 40, 40, 40)
+	mask:SetAllPoints(steel)
+	for _, corner in ipairs({ { "TOPLEFT", 518 }, { "TOPRIGHT", 854 }, { "BOTTOMLEFT", 350 }, { "BOTTOMRIGHT", 686 } }) do
+		for _, tex in ipairs(Soft(steel, STEEL, 1, corner[2], 1 + CORNER, corner[2] + CORNER, 0, 0, CORNER, CORNER, "ARTWORK", 7, 3, 3)) do
+			tex:ClearAllPoints()
+			tex:SetPoint(corner[1])
+			tex:AddMaskTexture(mask)
+		end
+	end
+	steel.rails = {}
+	for _, r in ipairs({ { "TOP", 1 }, { "BOTTOM", 33 }, { "LEFT", 1, true }, { "RIGHT", 33, true } }) do
+		local side, from, down = r[1], r[2], r[3]
+		local rail = Soft(steel, down and SIDE or RAIL, 0, 0, 1, 1, 0, 0, THICK, THICK, "BORDER", 7, down and 3 or 1, down and 1 or 3)
+		rail.from, rail.down = from, down
+		for _, tex in ipairs(rail) do
+			tex:ClearAllPoints()
+			if down then
+				tex:SetPoint("TOP" .. side, 0, -CORNER)
+				tex:SetPoint("BOTTOM" .. side, 0, CORNER)
+			else
+				tex:SetPoint(side .. "LEFT", CORNER, 0)
+				tex:SetPoint(side .. "RIGHT", -CORNER, 0)
+			end
+		end
+		steel.rails[#steel.rails + 1] = rail
+	end
+	steel:SetScript("OnSizeChanged", StretchSteel)
+	return steel
+end
+
+-- The game's own parts of it. What they're set to meanwhile (CineMode fades the border and griffins) is kept, not shown,
+-- and is what they go back to.
+local veiled, asked, veiling = {}, {}, false
+local function Veil(region)
+	if not region or veiled[region] then return end
+	if asked[region] == nil then
+		local function Again(self)
+			if veiling or not veiled[self] then return end
+			veiling = true
+			self:SetAlpha(0)
+			veiling = false
+		end
+		hooksecurefunc(region, "SetAlpha", function(self, alpha)
+			if veiling then return end
+			asked[self] = Plain(alpha) and alpha or 1
+			Again(self)
+		end)
+		if region.SetVertexColor then hooksecurefunc(region, "SetVertexColor", Again) end
+	end
+	local now = region:GetAlpha()
+	asked[region] = Plain(now) and now or 1
+	veiled[region] = true
+	veiling = true
+	region:SetAlpha(0)
+	veiling = false
+end
+local function Unveil()
+	veiling = true
+	for region in pairs(veiled) do
+		veiled[region] = nil
+		region:SetAlpha(asked[region])
+	end
+	veiling = false
+end
+
+local bar -- { host, panel, rims, grounds, on }
+local function Dividers()
+	if not (bar and bar.on) then return end
+	for _, key in ipairs({ "HorizontalDividersPool", "VerticalDividersPool" }) do
+		local pool = bar.host[key]
+		if pool then for divider in pool:EnumerateActive() do Veil(divider) end end
+	end
+end
+-- Whose bar 1 is it? Nil: the game's own, ours to dress. Else why not.
+function Honor.BarTaken()
+	local host, first = _G.MainActionBar, _G.ActionButton1
+	local holder = first and first:GetParent()
+	if not (host and host.BorderArt and holder and holder ~= host and holder:GetParent() == host) then return "not the game's own bar 1" end
+	local other = ns.ActionBarsSkinnedBy and ns.ActionBarsSkinnedBy()
+	if other then return other .. " dresses the buttons" end
+	if ns.StyleOn and ns.StyleOn("abStyle") then return "Action Bars Style is on" end
+end
+local function MakeBar1()
+	local host, holder = _G.MainActionBar, _G.ActionButton1:GetParent()
+	local panel = CreateFrame("Frame", nil, holder)
+	panel:SetFrameLevel(host:GetFrameLevel())
+	panel:SetPoint("TOPLEFT", host, "TOPLEFT", -6, 6) -- (the game's border's own place)
+	panel:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 4, -5)
+	panel:EnableMouse(false)
+	local cloth = Cut(panel, HONOR, 20, 20, 620, 132, 0, 0, 1, 1, "BACKGROUND")
+	cloth:ClearAllPoints()
+	cloth:SetPoint("TOPLEFT", 2, -2)
+	cloth:SetPoint("BOTTOMRIGHT", -2, 2)
+	bar = { host = host, panel = panel, steel = MakeSteel(panel), rims = {}, grounds = {} }
+	for i = 1, 12 do
+		local button = _G["ActionButton" .. i]
+		if button then
+			-- (Where the game's frame for it was drawn, so its texts, sweeps and glows stay over it.)
+			local rim = MakeRim(button, BUTTON_RIM, "OVERLAY", 0)
+			PlaceRim(rim, 0, 0, button:GetWidth(), button:GetHeight(), BUTTON_RIM)
+			local ground = button:CreateTexture(nil, "BACKGROUND", nil, -8)
+			ground:SetPoint("TOPLEFT", 2, -2)
+			ground:SetPoint("BOTTOMRIGHT", -2, 2)
+			ground:SetColorTexture(0.05, 0.04, 0.05, 0.8)
+			bar.rims[i], bar.grounds[i] = rim, ground
+		end
+	end
+	if host.UpdateDividers then hooksecurefunc(host, "UpdateDividers", Dividers) end
+end
+local function WearBar(on)
+	on = on and not Honor.BarTaken() or false
+	if on == (bar ~= nil and bar.on or false) then return end
+	if on and not bar then MakeBar1() end
+	bar.on = on
+	bar.panel:SetShown(on)
+	for i, rim in pairs(bar.rims) do
+		for _, tex in ipairs(rim) do tex:SetShown(on) end
+		bar.grounds[i]:SetShown(on)
+	end
+	if not on then return Unveil() end
+	Veil(bar.host.BorderArt)
+	Veil(bar.host.EndCaps)
+	for i in pairs(bar.rims) do
+		local button = _G["ActionButton" .. i]
+		Veil(button:GetNormalTexture())
+		Veil(button.SlotArt)
+		Veil(button.SlotBackground)
+	end
+	Dividers()
+	StretchSteel(bar.steel)
+end
+function Honor.Bar() return bar end -- (what a test reads)
+
+-- Our panels reach past the game's frames: clicks there too. Locked in fights, so then it waits for the end; the action
+-- bar with it.
 local after = CreateFrame("Frame")
 local function Clicks()
 	if InCombatLockdown() then
@@ -406,6 +581,7 @@ local function Clicks()
 			host:SetHitRectInsets(area[1], area[2], area[3], area[4])
 		end
 	end
+	WearBar(wearing)
 end
 
 local function OnEvent(events, event, arg)
@@ -497,7 +673,7 @@ end)
 -- All its files on this client? (An id is nil for a file the game doesn't have.)
 function Honor.HasArt()
 	if not GetFileIDFromPath then return true end
-	for _, file in ipairs({ HONOR, STEEL, BANDS, HALL }) do
+	for _, file in ipairs({ HONOR, STEEL, BANDS, HALL, SIDE }) do
 		if not GetFileIDFromPath(file[1]) then return false end
 	end
 	return true

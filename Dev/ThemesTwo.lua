@@ -62,7 +62,7 @@ end
 -- The themes, in the page's order. option: one of two tries of the same theme, not both to ship. whole: a frame of its
 -- own in place of the game's (Dev/ThemesTwoHonor.lua), not a crest behind it: no pieces, no size and place to tune.
 local THEMES = {
-	{ key = "honor", name = "Honor", about = "Laurel ring for you, steel for target, pet and party", pieces = {}, whole = ns.ThemesTwoHonor },
+	{ key = "honor", name = "Honor", about = "Laurel ring for you, steel for target, pet, party and action bar 1", pieces = {}, whole = ns.ThemesTwoHonor },
 	{ key = "adventurer", name = "Adventurer", about = "The elite golden dragon", pieces = {
 		Piece("Interface\\HUD\\UIUnitFrameBoss2x", 512, 512, 1, 198, 1, 162, -14, 2, 0.6, { front = true, flip = true }) } },
 	{ key = "glade", name = "Moonlit Glade", about = "Night Elf crest", pieces = Crest("Nightelfcrest", 128, -3, 0) },
@@ -276,7 +276,12 @@ function ns.CreateThemesTwoPage(kit)
 			end
 			reset:SetShown(on)
 			-- (Cinematic's own look on the unit frames hides the game's art the crest goes behind.)
-			styled:SetShown(ns.StyleOn ~= nil and ns.StyleOn("ufStyle") and true or false)
+			-- (Or, for Honor, its look on action bar 1.)
+			local frames = ns.StyleOn ~= nil and ns.StyleOn("ufStyle")
+			local bars = not frames and now ~= nil and now.whole ~= nil and ns.StyleOn ~= nil and ns.StyleOn("abStyle")
+			styled.page = bars and "Action Style" or "Unit Style"
+			styled:SetText(bars and "Action Bars Style is on" or "Unit Frames Style is on")
+			styled:SetShown((frames or bars) and true or false)
 		end
 		local function Pick(theme)
 			Saved().theme = theme and theme.key or nil
@@ -324,8 +329,7 @@ function ns.CreateThemesTwoPage(kit)
 		styled = ns.PanelButton(content)
 		styled:SetSize(200, 22)
 		styled:SetPoint("TOPRIGHT", content, "TOPLEFT", 16 + COLUMNS * TILE_W + (COLUMNS - 1) * GAP, -16)
-		styled:SetText("Unit Frames Style is on")
-		styled:SetScript("OnClick", function() ns.OpenOptions("Unit Style") end)
+		styled:SetScript("OnClick", function(self) ns.OpenOptions(self.page) end)
 		ns.themesTwoPage = { tiles = tiles, sliders = sliders, reset = reset, styled = styled }
 		canvas:SetScript("OnShow", kit.PageShown(Refresh, content))
 	end

@@ -419,8 +419,9 @@ wakes the session: read the log, then end the turn with the findings. Exit 2
   first client that runs it). Each client's picker runs only its own and
   lists the rest under "Waiting for ..."; `wait` holds until every client
   asked for has saved a result. `testqueue.py list --client retail` is what
-  retail still owes. A fix for one client that must not change the other:
-  queue it `--client both`.
+  retail still owes. **Queue `--client forever` (USER RULE, 2026-12-26: "we
+  shouldn't need to test each client every time")**; retail only when the
+  user asks or the change is retail's own.
 - Kit tests and older tests (Dev/TestKitWrap.lua's OLD list) can both be
   queued. An older test never says when it's done: the game runs its
   command and the user clicks Done on a strip at the top when its box says

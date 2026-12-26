@@ -8,7 +8,8 @@
 --   5 others  Honor's target, pet and party frames on a board of ours, you in all of them, each band and an offline one
 --   6 editmode the game's real target, pet and party frames, which Edit Mode shows with you in them: one click, then None
 --   7 target  your real target frame with you in it: one click, then None
---   8 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
+--   8 bar     Honor's steel on your real action bar 1, a button held down, then None; what a block in a fight would come from
+--   9 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
 -- Your style is put back at the end (the kit's undo). Into CinematicDB.themesTwoTestLog. Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -111,7 +112,7 @@ ns.TestKit.Define({
 			r:Verdict(left == 0, "None: nothing of ours left on the frame (" .. left .. ")")
 			r:Shot("none", { behind = _G.PlayerFrame, pad = 50 })
 		end },
-		{ key = "honor", title = "Honor on your player frame", run = function(r)
+		{ key = "honor", title = "Honor on your player frame", proven = "themestwo q22f4, 2026-12-26, forever: lines whole, None gives the game's back", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
 			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
@@ -179,7 +180,7 @@ ns.TestKit.Define({
 				Steps.Show(top), Steps.Show(bottom)))
 			r:Shot("honor off", { behind = frame, pad = 50 })
 		end },
-		{ key = "others", title = "target, pet and party on a board", run = function(r)
+		{ key = "others", title = "target, pet and party on a board", proven = "themestwo q22f4, 2026-12-26, forever: lines whole, bands told apart", run = function(r)
 			local Honor = ns.ThemesTwoHonor
 			local board = CreateFrame("Frame", nil, UIParent)
 			board:SetSize(520, 330)
@@ -274,7 +275,7 @@ ns.TestKit.Define({
 			end
 			r:WaitFor("Close Edit Mode.", { check = function() return not manager:IsShown() end })
 		end },
-		{ key = "target", title = "your real target frame", run = function(r)
+		{ key = "target", title = "your real target frame", proven = "themestwo q22f4, 2026-12-26, forever: on, green band, and back", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
 			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
@@ -297,6 +298,65 @@ ns.TestKit.Define({
 			ns.ApplyThemesTwo()
 			r:Verdict(not f:IsShown(), "None: Honor is hidden")
 			r:Shot("real target, none", { behind = host, pad = 45 })
+		end },
+		{ key = "bar", title = "steel on your action bar 1", proven = "themestwo q0e6c, 2026-12-26, forever: on, a held button, and back, nothing touched", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+			r:Keep("snapshot", ns.StyleSnapshot())
+			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+			ns.ApplyStyleTheme("game", true)
+			CinematicDB.devThemesTwo = {}
+			ns.ApplyThemesTwo()
+			r:Sleep(1)
+			local host, Honor = _G.MainActionBar, ns.ThemesTwoHonor
+			if not (host and host:IsVisible()) then return r:Skip("action bar 1 isn't on screen") end
+			-- (A field of the game's written while our code runs is what gets a button blocked in a fight.)
+			local function Tainted()
+				local list = {}
+				local function Look(name, frame)
+					for key in pairs(frame) do
+						if type(key) == "string" then
+							local ok, by = issecurevariable(frame, key)
+							if not ok then list[#list + 1] = name .. "." .. key .. " (" .. tostring(by) .. ")" end
+						end
+					end
+				end
+				Look("bar", host)
+				for i = 1, 12 do Look("button" .. i, _G["ActionButton" .. i]) end
+				table.sort(list)
+				return list
+			end
+			local before = Tainted()
+			r:Log(("bar %s; border %s, art hidden in Edit Mode %s, rows %s, padding %s, scale %s"):format(Rect(host), Rect(host.BorderArt),
+				tostring(host.hideBarArt), tostring(host.numRows), tostring(host.buttonPadding), Steps.Show(host.BorderArt:GetScale())))
+			r:Shot("bar, the game's", { behind = host, pad = 30 })
+			CinematicDB.devThemesTwo = { theme = "honor", tune = {} }
+			local ok, why = ns.ApplyThemesTwo()
+			local bar = Honor.Bar()
+			if not (ok and bar and bar.on) then return r:Fail("steel didn't go on: " .. tostring(why or Honor.BarTaken())) end
+			r:Sleep(0.5)
+			local panel, first = bar.panel, _G.ActionButton1
+			r:Log(("panel %s, level %d; bar level %d, button level %d; button 1 %s"):format(Rect(panel), panel:GetFrameLevel(), host:GetFrameLevel(),
+				first:GetFrameLevel(), Rect(first)))
+			r:Verdict(panel:IsVisible(), "the steel is on")
+			local gap = Steps.Gap(panel:GetLeft(), host:GetLeft())
+			r:Verdict(gap and gap > 0 and gap < 12, ("it starts just outside the bar (%s)"):format(Steps.Show(gap)))
+			r:Verdict(panel:GetFrameLevel() < first:GetFrameLevel(), "it is under the buttons")
+			-- (The bar sits 2 points over the screen's edge on Forever: the game's border runs 3 off it too, q0e6c.)
+			r:Verdict((Steps.Gap(panel:GetBottom(), host.BorderArt:GetBottom()) or 9) < 0.5, "its lower edge is where the game's border has it")
+			r:Shot("bar, steel", { behind = host, pad = 30 })
+			r:Shot("bar, steel, over the world")
+			first:SetButtonState("PUSHED")
+			r:Shot("button 1 held down", { behind = host, pad = 30 })
+			first:SetButtonState("NORMAL")
+			local more, had = {}, {}
+			for _, line in ipairs(before) do had[line] = true end
+			for _, line in ipairs(Tainted()) do if not had[line] then more[#more + 1] = line end end
+			r:Log(("fields not the game's before: %d %s"):format(#before, table.concat(before, ", ", 1, math.min(#before, 8))))
+			r:Verdict(#more == 0, "no field of the bar or its buttons touched by us " .. table.concat(more, ", ", 1, math.min(#more, 12)))
+			CinematicDB.devThemesTwo = {}
+			ns.ApplyThemesTwo()
+			r:Verdict(not panel:IsShown(), "None: the steel is off")
+			r:Shot("bar, none", { behind = host, pad = 30 })
 		end },
 		{ key = "page", title = "the page, clicked", proven = "themestwo q5469, 2026-12-26, both clients: Dev list line, every tile, sliders, Reset, None", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end

@@ -216,6 +216,74 @@ CinematicDB.devThemesTwo.theme = nil
 ns.ApplyThemesTwo()
 Check(ns.GetDB().styleTheme == was, "the live theme is untouched")
 
+-- Action bar 1: hung on the first button's holder (never the bar, which measures all it holds), the game's parts back after.
+local strip = CreateFrame("Frame", nil, UIParent)
+strip:SetSize(562, 45)
+Part(strip, "BorderArt")
+Part(strip, "EndCaps")
+local out = {}
+local function Pool() return { EnumerateActive = function() return pairs(out) end } end
+strip.HorizontalDividersPool, strip.VerticalDividersPool = Pool(), { EnumerateActive = function() return pairs({}) end }
+strip.UpdateDividers = function() end
+out[Part(strip)] = true
+local before
+_G.MainActionBar = strip
+-- (The stand-in's hook does nothing: a real one here, after the call as in the game.)
+hooksecurefunc = function(target, name, post)
+	local old = target[name]
+	target[name] = function(...)
+		old(...)
+		post(...)
+	end
+end
+for i = 1, 12 do
+	local box = CreateFrame("Frame", nil, strip)
+	local button = CreateFrame("CheckButton", nil, box)
+	button:SetSize(45, 45)
+	local normal = Part(button, "SlotArt") and Part(button, "SlotBackground") and Part(button)
+	button.GetNormalTexture = function() return normal end
+	_G["ActionButton" .. i] = button
+end
+before = select("#", strip:GetChildren()) + select("#", strip:GetRegions())
+local function Pick(key)
+	CinematicDB.devThemesTwo.theme = key
+	ns.ApplyThemesTwo()
+end
+InCombatLockdown = function() return true end
+Pick("honor")
+Check(Honor.Bar() == nil, "bar 1, picked in a fight: waits for its end")
+InCombatLockdown = Locked
+Pick(nil)
+local StyleOn = ns.StyleOn
+ns.StyleOn = function(key) return key == "abStyle" end
+Pick("honor")
+Check(Honor.Bar() == nil and Honor.BarTaken() ~= nil, "bar 1 with Action Bars Style on: left alone")
+ns.StyleOn = StyleOn
+Pick(nil)
+strip.BorderArt:SetAlpha(0.6) -- (CineMode, half faded)
+Pick("honor")
+local steel = Honor.Bar()
+local first = _G.ActionButton1
+Check(steel and steel.on and steel.panel:IsShown() and #steel.rims == 12, "bar 1: steel on, a rim on all 12 buttons")
+Check(steel.panel:GetParent() == first:GetParent() and select("#", strip:GetChildren()) + select("#", strip:GetRegions()) == before,
+	"bar 1: nothing of ours on the bar itself")
+Check(strip.BorderArt:GetAlpha() == 0 and strip.EndCaps:GetAlpha() == 0 and next(out):GetAlpha() == 0 and first:GetNormalTexture():GetAlpha() == 0
+	and first.SlotArt:GetAlpha() == 0, "bar 1: the game's border, griffins, dividers and button frames see-through")
+strip.BorderArt:SetAlpha(0.8)
+Check(strip.BorderArt:GetAlpha() == 0, "bar 1: CineMode fading its border doesn't bring it back")
+local late = Part(strip)
+out[late] = true
+strip:UpdateDividers()
+Check(late:GetAlpha() == 0, "bar 1: a divider made later is see-through too")
+Pick(nil)
+Check(not steel.panel:IsShown() and strip.BorderArt:GetAlpha() == 0.8 and strip.EndCaps:GetAlpha() == 1 and late:GetAlpha() == 1
+	and first:GetNormalTexture():GetAlpha() == 1, "None: bar 1 is the game's again, its border as faded as it was last set")
+strip.BorderArt:SetAlpha(1)
+Check(strip.BorderArt:GetAlpha() == 1, "None: the border's alpha is the game's to set")
+Pick("honor")
+Check(Honor.Bar() == steel and steel.on and strip.BorderArt:GetAlpha() == 0, "bar 1 on again: nothing made twice")
+Pick(nil)
+
 -- The Dev hub's list: a line for every page of the hub this client makes (read from Options.lua's HUBS), each opening it.
 local list = ns.AddonsPage.BuildTools(UIParent, 560)
 list.Refresh()
