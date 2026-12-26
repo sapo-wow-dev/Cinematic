@@ -1256,6 +1256,27 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
     source = "test queue q9c83, rangehint step 13 sections, Forever, 2026-12-03 06:53:33",
   },
   {
+    id = "quest-light-own-point",
+    status = "fixed",
+    title = "Can't measure restricted regions: Quest Vision's light read its own point under a nameplate",
+    match = { all = { "Can't measure restricted regions", "Frame:GetPoint()", "QuestGlow.lua" } },
+    why = {
+      call = "glow.light:GetPoint() in GlowOn (Visions/QuestGlow.lua), our own frame under the glow, which is parented to the object's nameplate",
+      caller = "ours, never released: written and found 2026-12-25",
+      path = "an object lights up -> GlowOn asks whether the light has a place yet -> error each check, 5 in 3 s, so Cinematic stopped for the session",
+      rule = "engine rule forever.plate.region-restricted",
+      pattern = "a measuring read (GetCenter, GetPoint, GetRect...) on anything parented to a nameplate, our own frames too",
+    },
+    dont = "Don't read a frame under a nameplate to know whether it's placed: keep that in a field of ours.",
+    fix = "2026-12-25: glow.placed holds the look it was placed for. Offline questobjectkinds.lua refuses the read as the game does.",
+    seen = { "2026-12-25" },
+    example = [[Frame:GetPoint(): Action[FrameMeasurement] failed because[Can't measure restricted regions]: attempted from: Frame:GetPoint().
+Lua Taint: CinematicDev
+[C]: in function 'GetPoint'
+[CinematicDev/Visions/QuestGlow.lua]:531: in function <CinematicDev/Visions/QuestGlow.lua:529>]],
+    source = "test queue q4053, questpage step objects, Forever, 2026-12-25 19:12:35",
+  },
+  {
     id = "timer-game-function-callback",
     status = "fixed",
     title = "C_Timer.After refuses a game function as its callback (Forever)",

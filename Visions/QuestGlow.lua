@@ -7,7 +7,10 @@
 -- one your interact key would use.
 -- A quest object: the game shows its quest cursor over it, or says it's
 -- related to a quest you're on, or its name is in an objective you haven't
--- finished. Unreadable (secret) counts as no.
+-- finished, or it's of a kind that gave you one before (KINDS below).
+-- Unreadable (secret) counts as no. While Quest Sense is lit (QuestSense.lua)
+-- it looks behind you and further out too, and lights a usable object nothing
+-- tells about, while a quest near needs one (Guessed).
 local _, ns = ...
 local CreateFrame, _, C_Timer = ns.TimedFile("Visions/QuestGlow.lua")
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
@@ -31,6 +34,11 @@ local CVARS = ns.CVarSet("Quest soft targeting", "Quest Vision: interact soft ta
 		SoftTargetInteractOnlyInRange = "0", SoftTargetNameplateInteract = "1",
 		SoftTargetIconGameObject = "1", nameplateGameObjectMaxDistance = "60",
 	} })
+
+-- What Quest Sense has soft targeting look for, and what it goes back to (KeepHeld writes them, the range not in a
+-- fight). The game holds each object to its own range too, whatever's asked here: a Fishing Trap from 10 yards in
+-- front, never behind you (run qf245).
+local REACH = { [false] = { range = "20", arc = "1" }, [true] = { range = "40", arc = "2" } } -- (arc 2: all around you)
 
 -- Quest Vision's Hide object icons (hideObjectIcons): the game's icon and name
 -- over the object soft targeting picks (a gear on a gate...) kept off while
@@ -61,23 +69,27 @@ local QUEST_CURSORS = { "Quest", "QuestRepeatable", "QuestTurnIn", "QuestInterac
 	"RecurringTurnIn", "Wrapper", "WrapperTurnIn" }
 local CURSOR_FOLDERS = { "Interface\\Cursor\\", "Interface\\Cursor\\Crosshair\\" }
 local probe = CreateFrame("Frame"):CreateTexture()
-local questCursorFiles
+-- (And those over a thing to use or open, in reach or not. A mailbox, a vein, a herb have their own.)
+local USE_CURSORS = { "Interact", "UnableInteract", "PickUp", "UnablePickUp", "LootAll", "UnableLootAll" }
+local cursorFiles = {}
 
-local function QuestCursorFiles()
-	if not questCursorFiles then
-		questCursorFiles = {}
+local function CursorFiles(names)
+	local files = cursorFiles[names]
+	if not files then
+		files = {}
+		cursorFiles[names] = files
 		for _, folder in ipairs(CURSOR_FOLDERS) do
-			for _, name in ipairs(QUEST_CURSORS) do
+			for _, name in ipairs(names) do
 				probe:SetTexture(nil)
 				pcall(probe.SetTexture, probe, folder .. name)
 				local file = probe:GetTexture()
 				if type(file) == "number" and Known(file) then
-					questCursorFiles[file] = true
+					files[file] = true
 				end
 			end
 		end
 	end
-	return questCursorFiles
+	return files
 end
 
 -- The cursor the game would show over the unit: its file (number or path)
@@ -103,7 +115,7 @@ end
 
 local function QuestCursor(cursor)
 	if type(cursor) == "number" then
-		return QuestCursorFiles()[cursor] or false
+		return CursorFiles(QUEST_CURSORS)[cursor] or false
 	end
 	if type(cursor) == "string" then
 		local name = cursor:lower()
@@ -113,15 +125,26 @@ local function QuestCursor(cursor)
 	return false
 end
 
+local function UseCursor(cursor)
+	if type(cursor) == "number" then
+		return CursorFiles(USE_CURSORS)[cursor] or false
+	end
+	local name = type(cursor) == "string" and cursor:lower() or ""
+	return (name:find("interact", 1, true) or name:find("pickup", 1, true) or name:find("lootall", 1, true)) and true or false
+end
+
 -- The objectives you haven't finished, in lower case (made as needed, again
--- when the quest log changes).
+-- when the quest log changes). objectiveQuest, objectiveIndex: whose each is.
 local objectives
+local objectiveQuest, objectiveIndex = {}, {}
 
 local function Objectives()
 	if objectives then
 		return objectives
 	end
 	objectives = {}
+	wipe(objectiveQuest)
+	wipe(objectiveIndex)
 	local log = C_QuestLog
 	if not (log and log.GetNumQuestLogEntries and log.GetQuestIDForLogIndex and log.GetQuestObjectives) then
 		return objectives
@@ -130,10 +153,11 @@ local function Objectives()
 		for index = 1, log.GetNumQuestLogEntries() or 0 do
 			local questID = log.GetQuestIDForLogIndex(index)
 			local open = type(questID) == "number" and not ns.QuestDone(questID)
-			for _, objective in ipairs(open and log.GetQuestObjectives(questID) or {}) do
+			for i, objective in ipairs(open and log.GetQuestObjectives(questID) or {}) do
 				local text = objective.text
 				if not objective.finished and type(text) == "string" and Known(text) then
 					objectives[#objectives + 1] = text:lower()
+					objectiveQuest[#objectives], objectiveIndex[#objectives] = questID, i
 				end
 			end
 		end
@@ -263,6 +287,109 @@ local function QuestInTooltip(unit)
 	return false
 end
 
+-- KINDS: objects known to count for an objective, by the kind's number in their GUID: one Fishing Trap known, all of
+-- them light up. Learned from the game's tooltip (up only now and then: runs qcd40, q8275), and from one you looted or
+-- used that moved an objective. ns.chardb.questObjectKinds[questID] = { [kind] = objective }, till the quest is gone.
+local answers = {} -- by GUID, until the quest log changes
+
+local function GUIDOf(unit)
+	local ok, guid = pcall(UnitGUID, unit)
+	return ok and type(guid) == "string" and Known(guid) and guid or nil
+end
+
+local function KindOf(guid)
+	if not guid then return nil end
+	local what, _, _, _, _, id = strsplit("-", guid)
+	return what == "GameObject" and tonumber(id) or nil
+end
+
+local function Learn(kind, questID, index)
+	local chardb = ns.chardb
+	if not (chardb and kind and questID and index) then return end
+	chardb.questObjectKinds = chardb.questObjectKinds or {}
+	local kinds = chardb.questObjectKinds[questID] or {}
+	chardb.questObjectKinds[questID] = kinds
+	if kinds[kind] ~= index then
+		kinds[kind] = index
+		wipe(answers)
+		ns.LogDetail("quest", ("objects of kind %d count for quest %d, objective %d"):format(kind, questID, index))
+	end
+end
+
+local function KnownKind(unit)
+	local all = ns.chardb and ns.chardb.questObjectKinds
+	local kind = all and next(all) and KindOf(GUIDOf(unit))
+	if not kind then return false end
+	for i in ipairs(Objectives()) do
+		local kinds = all[objectiveQuest[i]]
+		if kinds and kinds[kind] == objectiveIndex[i] then return true end
+	end
+	return false
+end
+
+-- The object you just looted or used, and the counts then: { kind, at, loot, before }. Which one moved: Settle.
+-- (Asked per cast and loot while a quest near needs an object, not otherwise: one small table.)
+local USED_FOR = 10 -- seconds
+local usedNow
+
+local function ObjectCounts()
+	local counts, log = {}, C_QuestLog
+	pcall(function()
+		for index = 1, log.GetNumQuestLogEntries() or 0 do
+			local questID = log.GetQuestIDForLogIndex(index)
+			if type(questID) == "number" and questID > 0 then
+				for i, objective in ipairs(log.GetQuestObjectives(questID) or {}) do
+					local have = objective.numFulfilled
+					if NEEDS_GLOW[objective.type] and type(have) == "number" and Known(have) then
+						counts[questID * 100 + i] = have + (objective.type == "object" and 0.5 or 0)
+					end
+				end
+			end
+		end
+	end)
+	return counts
+end
+
+local function Used(kind, loot)
+	if not (kind and NeededFor()) then
+		usedNow = nil
+	elseif usedNow and usedNow.kind == kind and GetTime() - usedNow.at < USED_FOR then
+		usedNow.loot = usedNow.loot or loot -- (cast on, then looted: the counts from before it)
+	else
+		usedNow = { kind = kind, at = GetTime(), loot = loot, before = ObjectCounts() }
+	end
+end
+
+local function Settle()
+	if not usedNow then return end
+	if GetTime() - usedNow.at > USED_FOR then
+		usedNow = nil
+		return
+	end
+	-- (Every one that moved, kept till its time is up: one trap can hold two quests' things, their counts one after
+	-- the other.)
+	for key, have in pairs(ObjectCounts()) do
+		local before = usedNow.before[key]
+		-- (Something to collect: only if it was looted from the object, a mob can drop it meanwhile. .5: one to use.)
+		if before and have > before and (usedNow.loot or have % 1 > 0) then
+			Learn(usedNow.kind, math.floor(key / 100), key % 100)
+			usedNow.before[key] = have
+		end
+	end
+end
+
+-- What the open loot is from: the one kind of object, or nil (a mob's in it, or two kinds).
+local function LootKind()
+	local found
+	for slot = 1, GetNumLootItems and GetLootSourceInfo and GetNumLootItems() or 0 do
+		local ok, guid = pcall(GetLootSourceInfo, slot)
+		local kind = ok and type(guid) == "string" and Known(guid) and KindOf(guid)
+		if not kind or found and found ~= kind then return nil end
+		found = kind
+	end
+	return found
+end
+
 -- Whether the game's own tooltip, shown for this unit, lists one of your open objectives. A game object has no
 -- unit tooltip data (C_TooltipInfo.GetUnit nil, GetHyperlink nil, a private SetUnit 0 lines), no quest cursor
 -- (UnableInteract) and "related" false, yet the tooltip the game shows for it reads, for the Fishing Trap of A Net
@@ -295,8 +422,9 @@ local function QuestInGameTooltip(unit)
 		end
 		if Known(text) then
 			text = text:lower()
-			for _, objective in ipairs(open) do
+			for i, objective in ipairs(open) do
 				if objective == text then
+					Learn(KindOf(GUIDOf(unit)), objectiveQuest[i], objectiveIndex[i])
 					return true
 				end
 			end
@@ -321,19 +449,20 @@ local function QuestReason(unit)
 	if QuestInTooltip(unit) then
 		return "tooltip"
 	end
+	if KnownKind(unit) then
+		return "known kind"
+	end
 	if QuestInGameTooltip(unit) then
 		return "game tooltip"
 	end
 	return nil
 end
 
--- Answers by GUID until the quest log changes.
-local answers = {}
 local askedAt = {} -- guid -> when a "no" was last asked again (twice a second at most, not every frame)
 
 local function IsQuestObject(unit)
-	local ok, guid = pcall(UnitGUID, unit)
-	if not (ok and type(guid) == "string" and Known(guid)) then
+	local guid = GUIDOf(unit)
+	if not guid then
 		return QuestReason(unit) ~= nil
 	end
 	-- (A "no" is asked again while the game's tooltip is up for this unit: it comes after the object is picked.)
@@ -351,6 +480,12 @@ local function IsObject(unit)
 		return Ask(UnitIsGameObject, unit)
 	end
 	return not Ask(UnitExists, unit)
+end
+
+-- Quest Sense lit: an object to use that nothing says is for a quest, lit all the same (a quest near needs one, or soft
+-- targeting isn't held: Wanted). A chest or a door can be.
+local function Guessed(unit)
+	return ns.questSensing and IsObject(unit) and UseCursor(CursorOf(unit)) or false
 end
 
 -- An object's plate while the glow isn't holding its settings: the game's
@@ -371,9 +506,7 @@ glow:Hide()
 glow:SetSize(110, 110)
 glow:SetIgnoreParentAlpha(true)
 do
-	-- (Its foot below the middle, where the object stands under its plate.)
-	glow.light = ns.NewQuestLight(glow)
-	glow.light:SetPoint("CENTER", glow, "CENTER", 0, -24)
+	glow.light = ns.NewQuestLight(glow) -- (its place: GlowOn)
 	local spot = CreateFrame("Frame", nil, glow)
 	spot:SetSize(24, 24)
 	spot:SetPoint("BOTTOM", glow, "TOP", 0, -30)
@@ -397,7 +530,15 @@ end)
 -- after the glow goes: back on the same object, no light again).
 local function GlowOn(plate, guid)
 	local look = ns.Setting("questObjectLook")
-	glow.light.Set(look)
+	-- (placed: kept here, never read off it: under a nameplate GetPoint errors, run q4053.)
+	if glow.light.look ~= look or glow.placed ~= look then
+		glow.placed = look
+		glow.light.Set(look)
+		-- (Light and Ring end just above the object, by its plate: its size on the screen isn't told, and a ring at a
+		-- fixed drop for its foot lay on the water behind a trap near you, the user 2026-12-25.)
+		glow.light:ClearAllPoints()
+		glow.light:SetPoint("CENTER", glow, "CENTER", 0, look == "flare" and -24 or -8)
+	end
 	glow.markSpot:SetShown(look == "flare")
 	if look == "flare" then
 		ns.SizeQuestMark(glow.mark, glow.markSpot, true)
@@ -436,6 +577,9 @@ local function GlowOff()
 	glow.plate = nil
 	glow:SetParent(nil)
 end
+
+-- (For the offline checks and the test: the light, its look in .look.)
+function ns.QuestGlowLight() return glow.light end
 
 -- Whether an object glows now (Quest Vision's part of the minimap button's glow).
 function ns.QuestGlowShown()
@@ -479,11 +623,6 @@ local function Position()
 	return nil
 end
 
-local function GUIDOf(unit)
-	local ok, guid = pcall(UnitGUID, unit)
-	return ok and type(guid) == "string" and Known(guid) and guid or nil
-end
-
 -- A plate's unit (some clients only give it on the unit frame: Forever's
 -- plates have no namePlateUnitToken, secret probe run q6b2f).
 local function UnitOf(plate)
@@ -519,10 +658,12 @@ end
 function ns.QuestGlowWhy()
 	local okName, name = pcall(UnitName, SOFT)
 	local picked = okName and name ~= nil
-	return ("wanted %s, switch %s, quest needs objects %s, settings held %s, soft target %s, object %s, counts %s, glow shown %s"):format(
+	return ("wanted %s, switch %s, quest needs objects %s, settings held %s, soft target %s, object %s, counts %s, guessed %s, range %s, arc %s, glow shown %s"):format(
 		tostring(Wanted()), tostring(ns.db and ns.QuestVisionSetting("questObjectGlow")), tostring(NeededFor()),
 		tostring(CVARS.active), picked and (Known(name) and tostring(name) or "(secret)") or "none",
 		picked and tostring(IsObject(SOFT)) or "-", picked and tostring(QuestReason(SOFT)) or "-",
+		picked and tostring(Guessed(SOFT)) or "-",
+		tostring(GetCVar("SoftTargetInteractRange")), tostring(GetCVar("SoftTargetInteractArc")),
 		tostring(glow:IsShown()))
 end
 
@@ -791,7 +932,7 @@ local HEAL = { "SoftTargetInteract", "SoftTargetInteractRange", "SoftTargetInter
 local healed = false
 
 local function HealSaved()
-	if healed or not CVARS.active then
+	if healed or not CVARS.active or ns.questSensing then
 		return
 	end
 	healed = true
@@ -823,6 +964,11 @@ local function Update()
 	if ns.isRetail then
 		CVARS.values.SoftTargetIconInteract = OwnIconShows(false) and "1" or "0"
 	end
+	local reach = REACH[ns.questSensing and true or false]
+	if CVARS.values.SoftTargetInteractRange ~= reach.range then
+		CVARS.values.SoftTargetInteractRange, CVARS.values.SoftTargetInteractArc = reach.range, reach.arc
+		keepAt = 0
+	end
 	ns.ApplyCVarSet(CVARS, on)
 	UpdateIconHold()
 	HealSaved()
@@ -836,25 +982,48 @@ local function Update()
 	end
 	if lock then
 		local plate, unit = LockedPlate()
-		if Usable(plate) and IsQuestObject(unit) and not LockReleased() then
+		-- (A guessed one: no longer than LOCK_TIME, and not over one that counts.)
+		local keep = Usable(plate) and (IsQuestObject(unit) and not LockReleased() or lock.guess and Guessed(unit)
+			and GetTime() - lock.at < LOCK_TIME and not (IsObject(SOFT) and IsQuestObject(SOFT)))
+		if keep then
 			GlowOn(plate, lock.guid)
 			return
 		end
 		lock = nil
 	end
 	local plate = SoftPlate()
-	if Usable(plate) and IsObject(SOFT) and IsQuestObject(SOFT) then
+	local counts = Usable(plate) and IsObject(SOFT) and IsQuestObject(SOFT)
+	if counts or Usable(plate) and Guessed(SOFT) then
 		local guid = GUIDOf(SOFT)
 		GlowOn(plate, guid)
 		if guid then
 			local x, y = Position()
-			lock = { guid = guid, at = GetTime(), x = x, y = y }
+			lock = { guid = guid, at = GetTime(), x = x, y = y, guess = not counts }
 		end
 	else
 		GlowOff()
 	end
 end
 ns.UpdateQuestGlow = Update
+
+-- What you loot and use, listened to while the light or Quest Sense is on (KINDS).
+local learner = CreateFrame("Frame")
+learner:SetScript("OnEvent", function(_, event)
+	if event ~= "UNIT_SPELLCAST_SENT" then
+		Used(LootKind(), true)
+	elseif NeededFor() and IsObject(SOFT) then
+		Used(KindOf(GUIDOf(SOFT)))
+	end
+end)
+local function ListenForUse(want)
+	if want == learner.listening then return end
+	learner.listening = want
+	learner:UnregisterAllEvents()
+	if not want then return end
+	learner:RegisterEvent("LOOT_READY")
+	learner:RegisterEvent("LOOT_OPENED")
+	learner:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
+end
 
 local ticker = CreateFrame("Frame")
 -- (Runs only while the glow's switched on, or something of it is still on
@@ -871,6 +1040,7 @@ end, function()
 		-- (Hide object icons, its own switch, goes by this loop too.)
 		or (ns.db and ns.QuestVisionSetting("hideObjectIcons")) or ICON_CVARS.active
 	want = want and true or false
+	ListenForUse(ns.db and ns.db.questVision and (ns.QuestVisionSetting("questObjectGlow") or ns.QuestVisionSetting("questSense")) and true or false)
 	-- (A new plate or soft target listened to only while this loop runs: they
 	-- came about 33 a second in a city for nothing with the glow off, each one
 	-- asking this loop's question again. 2026-12-03, Tools/inert-plan.md.)
@@ -898,7 +1068,11 @@ for _, event in ipairs({ "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "QUEST_AC
 	"QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS" }) do
 	pcall(watcher.RegisterEvent, watcher, event)
 end
-watcher:SetScript("OnEvent", function()
+watcher:SetScript("OnEvent", function(_, event, questID)
+	Settle()
+	if event == "QUEST_REMOVED" and ns.chardb and ns.chardb.questObjectKinds and Known(questID) and questID then
+		ns.chardb.questObjectKinds[questID] = nil
+	end
 	wipe(answers)
 	wipe(askedAt)
 	objectives = nil
@@ -1124,7 +1298,7 @@ function ns.PrintQuestGlowDebug()
 		plate and ("yes, alpha " .. (okAlpha and alpha or "?")) or "no",
 		tostring(cursor), tostring(QuestReason(SOFT)), tostring(glow:IsShown())))
 	local known = 0
-	for _ in pairs(QuestCursorFiles()) do
+	for _ in pairs(CursorFiles(QUEST_CURSORS)) do
 		known = known + 1
 	end
 	ns.Print(("  each check: cursor=%s (%d quest cursors known), related=%s, objective=%s, tooltip=%s"):format(

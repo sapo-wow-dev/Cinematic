@@ -135,7 +135,6 @@ local function MakeStory(picture)
 	S.over:SetAllPoints()
 	S.over:SetFrameLevel(level + 12)
 	S.light = ns.NewQuestLight(S.over)
-	S.light:SetPoint("CENTER", fx, "TOPLEFT", CRATE[1], -210)
 	local function Mark(x, y)
 		local holder = CreateFrame("Frame", nil, S.over)
 		holder:SetSize(24, 24)
@@ -185,6 +184,8 @@ local function MakeStory(picture)
 		S.talk:ClearAllPoints()
 		S.talk:SetPoint("LEFT", fx, "LEFT", 178 / scale, 0)
 		S.light.Set(DB().questObjectLook)
+		S.light:ClearAllPoints()
+		S.light:SetPoint("CENTER", fx, "TOPLEFT", CRATE[1], DB().questObjectLook == "flare" and -210 or -162) -- (over it, as in the game)
 		S.over:SetAlpha(on and 1 or 0)
 	end
 	-- (Models draw through a faded page: gone while it's one.)
@@ -442,7 +443,7 @@ function ns.CreateQuestVisionPanel(kit)
 	-- Marks ---------------------------------------------------------------------------------------
 	local PlatesOff = function() return not DB().handlePlates end
 	local marks = Row("marks", L["Marks"], { value = function()
-		return NameOf(LOOKS, DB().questMarkLook) .. (PlatesOff() and (", " .. L["the Nameplates page is off"]) or "")
+		return PlatesOff() and L["Nameplates page off"] or NameOf(LOOKS, DB().questMarkLook)
 	end, switch = { key = "questMobsMark", tip = L["Marks the mobs and NPCs you still need for a quest."] } })
 	local SMALL = { medal = 46, bang = 40, beacon = 19, icon = 32, diamond = 24, own = 26, none = 24 }
 	Tiles(marks, "questMarkLook", LOOKS, function(tile, look)
@@ -537,7 +538,7 @@ function ns.CreateQuestVisionPanel(kit)
 
 	-- Quest Sense ---------------------------------------------------------------------------------
 	local sense = Row("sense", L["Quest Sense"], { value = function() return KeyWords(), not GetBindingKey("CINEMATIC_QUESTSENSE") end,
-		switch = { key = "questSense", tip = L["A key that lights up nearby quest mobs and objects for a few seconds."] } })
+		switch = { key = "questSense", tip = L["A key that lights up nearby quest mobs for a few seconds, and a quest object close in front of you."] } })
 	sense:Line(L["Key"], { at = true, button = function(row)
 		local button = kit.CreateKeybindButton(row, "CINEMATIC_QUESTSENSE", 1)
 		button:SetPoint("LEFT", row, "LEFT", AT, 0)

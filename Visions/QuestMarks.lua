@@ -253,10 +253,10 @@ function ns.PlayQuestBurst(anchor, scale)
 end
 function ns.QuestBurstPlaying() return live and live:IsShown() and live or nil end
 
--- A quest object's light, its foot at the frame's middle. --------------------------------------------------------------
+-- A quest object's light, its foot at the frame's middle (just over the object). ----------------------------------------
 ns.QUEST_OBJECT_LOOKS = {
-	{ "light", L["Light"], L["A shaft of light over it."] },
-	{ "ring", L["Ring"], L["A ring that spreads on the ground."] },
+	{ "light", L["Light"], L["A beam of light down to it."] },
+	{ "ring", L["Ring"], L["A ring that spreads over it."] },
 	{ "flare", L["Flare"], L["A short flash, then a mark over it."] },
 }
 local RISING = 8
@@ -266,7 +266,7 @@ function ns.NewQuestLight(parent)
 	local light = CreateFrame("Frame", nil, parent)
 	light:SetSize(1, 1)
 	light.glow = Tex(light, T .. "CraftGlow", "BACKGROUND", 1, true, GOLD)
-	light.glow:SetSize(130, 44)
+	light.glow:SetSize(54, 34)
 	light.glow:SetAlpha(0.6)
 	light.ring = Tex(light, T .. "CraftRing", "BACKGROUND", 2, true, GOLD)
 	light.ring2 = Tex(light, T .. "CraftRing", "BACKGROUND", 3, true, GOLD)
@@ -296,15 +296,11 @@ function ns.NewQuestLight(parent)
 		light.look = look
 		local ground, up = look ~= "flare", look == "light"
 		light.glow:SetShown(ground)
-		light.ring:SetShown(ground)
+		light.ring:SetShown(look == "ring")
 		light.ring2:SetShown(look == "ring")
 		light.star:SetShown(look == "flare")
 		light.shaft:SetShown(up)
 		for _, mote in ipairs(light.motes) do mote:SetShown(up) end
-		if up then
-			light.ring:SetSize(69, 23)
-			light.ring:SetAlpha(0.75)
-		end
 	end
 	function light.Draw(t)
 		local look = light.look
@@ -319,7 +315,7 @@ function ns.NewQuestLight(parent)
 			light.shaft:SetAlpha(0.7 + 0.1 * math.sin(t * 1.6))
 			for i, mote in ipairs(light.motes) do
 				local q = (t * 0.22 + (i - 1) * 0.127) % 1
-				mote:SetPoint("CENTER", light, "CENTER", math.sin((i - 1) * 2.7 + q * 3) * 18, 4 + q * 88)
+				mote:SetPoint("CENTER", light, "CENTER", math.sin((i - 1) * 2.7 + q * 3) * 14, 92 - q * 88) -- (down it)
 				mote:SetAlpha(math.sin(q * math.pi))
 			end
 		end

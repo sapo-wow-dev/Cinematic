@@ -1,5 +1,5 @@
 -- Cinematic: Quest Vision's Quest Sense (questSense): a key of yours (CINEMATIC_QUESTSENSE, none to start with) lights the
--- mobs and NPCs near you that you still need, and the quest object in front of you, for some seconds, and dims the
+-- mobs and NPCs near you that you still need, and a quest object close in front of you (about 10 yards), for some seconds, and dims the
 -- world. The marks and the light are Quest Vision's own (ns.questSensing: Core.lua's ns.QuestMobsShow and
 -- ns.QuestVisionSetting); this only starts and ends it, and draws the dim and the ring that runs out from you.
 -- In a fight: the marks (the object's light needs settings the game locks then; one already on goes on). It works

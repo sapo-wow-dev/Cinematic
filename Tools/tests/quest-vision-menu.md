@@ -22,6 +22,10 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 | Q14 | Quest Sense with CineMode on: marks only then, the dark, its end | forever | Lights, darkens 40%, ends. FAIL: "Marks show only then" left the mark up: the plates' own Quest Icon row (starts ticked) held it, the Marks switch off too. Fixed: under that switch and Sense (ns.QuestIconRowOn) | run 2; run 3: PASS, none before, 2 lit, none after |
 | Q15 | A killed mob's burst: can one hung on its gone mark be seen, or only one over you? | forever | Only one over you can be seen; one hung on the gone mark draws nothing | run 2 shot |
 | Q16 | Cost in the game: the picture, a mark, the light, the burst | forever | picture 0.025 ms a frame, light 0.007, burst 0.020; a mark set again 0.009 | runs 2, 3 |
+| Q17 | Quest Sense at a Fishing Trap nothing knows (the user, 2026-12-25: nothing lit beside one): lit, and where does its light sit, near and far? | forever | YES (qf245): guessed and lit; the beam ends just above the trap beside you and a few yards off (shots) | run 5 |
+| Q18 | With SoftTargetInteractRange 40 and Arc 2, from how far is a trap picked, behind you and in front? | forever | 10 yards in front, 0 behind, with 40 / arc 2 asked on every line; rule forever.softtarget.object-reach. The tooltip says so now | run 5 |
+| Q19 | Does looting one teach its kind (questObjectKinds)? | forever | YES (q4053, qf245): kind 694772 for quest 99127: A Net Disaster (the fish went 4 to 5, the junk stayed 0; 99143 is the other one) | run 4, 5 |
+| Q20 | ClosestGameObjectPosition(kind): a place and distance, plain, from how far? (it could point to every known kind) | forever | NO (q4053): nothing at every yard; rule forever.object.closest-position-nil | run 4 |
 | Q11 | All of it on retail | retail | open: after the build | later |
 
 ## Plan tree
@@ -42,3 +46,13 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 | 1 | 2026-12-25 | questmedal (qe2c1, Forever, druid 43, Tanaris) | Q1, Q3, Q4, Q6 to Q9 | Q2's fade (the plate was off the screen, the test's fault: fixed); a mob on two quests in a fight not met |
 | 2 | 2026-12-25 | questpage (q3967, Forever, druid 43, Tanaris): 31 pass, 2 fail, 1 skip | Q2, Q10, Q12, Q13, Q15, Q16 | Q14 (a real bug, fixed); the count after a kill: no second marked mob was near, the test now waits for one |
 | 3 | 2026-12-25 | questpage page world kill back (q42b6, Forever, Tanaris): 18 pass, 0 fail | Q14; the Key box's words, no crate behind the dialogue; after a kill 2 marks at the log's count | Q11 (retail) only |
+| 4 | 2026-12-25 | questpage objects (q4053, Forever, Elwynn, Crystal Lake): 5 pass, 2 fail | Q19, Q20; the page's picture with its beam over the crate; guessed at the trap | Q17, Q18: our light errored under the nameplate and Cinematic stopped itself; the stand-in let GetPoint through (now refused) |
+| 5 | 2026-12-25 | questpage objects (qf245, Forever, Crystal Lake): 6 pass, 1 fail (behind you: the game's limit) | Q17, Q18, Q19 | Q11 (retail) only |
+
+## Reevaluation before run 4
+- Broke: runs 1 to 3 proved Quest Sense on mobs only. Its object half rested on QuestGlow.lua, whose ledger (questglow-lock.md, Q6) already
+  said a Fishing Trap counts only while the game's tooltip is up. No run stood at an object.
+- Unknown: whether an unknown object lights (Q17), where the light sits near and far (Q17), the real reach behind and in front (Q18), the
+  kind learned from loot (Q19), whether ClosestGameObjectPosition reads for our kind (Q20), the page's picture with the light moved.
+- Covers: one step, objects: beside the trap (Q17), one walk 30 yards out and back (Q18, Q20 at each yard, the far shot), looting it (Q19), the
+  page shot. Not covered: a second trap lit from memory without Sense (offline only), the gamepad UI (the game lays its own range and arc), retail.

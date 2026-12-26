@@ -9,7 +9,10 @@
 --   4 kill    you kill ONE quest mob: how far along its mark says against the log's count (PASS/FAIL); a burst hung on
 --             the dead mob's mark and one over you, both held still: a shot (which can be seen?)
 --   5 cost    ms and garbage: the picture's frame, a mark set again, the light (logged, a limit each: PASS/FAIL)
---   6 back    the plate setup put back (PASS/FAIL)
+--   objects  at a quest object (the Fishing Traps of A Net Disaster): Quest Sense lights one nothing knows yet, near and
+--             far shots of its light; you walk 30 yards away and back: how far it's still found, behind you and in front
+--             (logged, PASS/FAIL it's found at all); you loot it: its kind remembered (PASS/FAIL)
+--   back    the plate setup put back (PASS/FAIL)
 -- Into CinematicDB.questPageTestLog. Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -113,6 +116,138 @@ local function Panel()
 	return panel
 end
 
+-- The usable object soft targeting has now: its guid, kind and name.
+local function SoftObject()
+	local ok, guid = pcall(UnitGUID, "softinteract")
+	if not ok or type(guid) ~= "string" or issecretvalue and issecretvalue(guid) then return nil end
+	local what, _, _, _, _, id = strsplit("-", guid)
+	if what ~= "GameObject" then return nil end
+	return guid, tonumber(id), Steps.Show(UnitName("softinteract"))
+end
+local function Yards(from)
+	local ok, y, x = pcall(UnitPosition, "player")
+	x, y = ok and Steps.Num(x), ok and Steps.Num(y)
+	if not (x and y) then return nil end
+	if not from then return { x = x, y = y } end
+	return math.sqrt((x - from.x) ^ 2 + (y - from.y) ^ 2)
+end
+Steps.DefineNeed("questObjectNear", {
+	ask = "Stand right beside a Fishing Trap you still need (A Net Disaster), facing it, out of a fight. Don't loot it yet.",
+	read = function(_, info)
+		local guid, _, name = SoftObject()
+		info.name, info.fight, info.why = name, InCombatLockdown() and true or false, ns.QuestGlowWhy()
+		return guid ~= nil and not info.fight and info.why:find("wanted true", 1, true) ~= nil
+	end,
+	line = function(info) return ("object %s%s; %s"):format(tostring(info.name), info.fight and ", in a fight" or "", tostring(info.why)) end,
+})
+local kindsWas -- (what your character had learned, put back over the test's)
+
+local function ObjectsStep(r)
+	if not Steps.Need(r, "outOfFight") then return end
+	AsNew(r, true)
+	if not kindsWas then kindsWas = { ns.chardb.questObjectKinds } end
+	ns.chardb.questObjectKinds = nil
+	-- (The page's own picture: its light over the crate, not on the ground.)
+	local P = Open(r)
+	if P then
+		P.Open(P.rows.objects, true)
+		r:Sleep(1)
+		r:Shot("the page, Quest objects open", { behind = _G.SettingsPanel })
+		P.Open(P.rows.objects, false)
+	end
+	ns.TestKit.CloseSettings()
+	if not Steps.Cine(r, true) then return end
+	if not Steps.Need(r, "questObjectNear") then return Steps.Cine(r, false) end
+	local _, kind, name = SoftObject()
+	r:Log(("the object: %s, kind %s; before Quest Sense: %s"):format(tostring(name), tostring(kind), ns.QuestGlowWhy()))
+	for _, line in ipairs(ns.QuestGlowFacts()) do r:Log("  fact: " .. line) end
+	-- Lit with nothing known of it.
+	ns.StartQuestSense(600)
+	r:Sleep(1.5)
+	r:Verdict(ns.QuestGlowShown(), "Quest Sense: a light by the object you're at: " .. ns.QuestGlowWhy())
+	r:Verdict(tonumber(GetCVar("SoftTargetInteractRange")) == 40 and GetCVar("SoftTargetInteractArc") == "2",
+		("it looks further, all around: range %s, arc %s"):format(tostring(GetCVar("SoftTargetInteractRange")), tostring(GetCVar("SoftTargetInteractArc"))))
+	-- (Stopped by its own error, run q4053: the walk after it told nothing for sure.)
+	if ns.IsSuspended() or not ns.QuestGlowShown() then
+		r:Fail("no light, or Cinematic stopped itself: the walk is left out")
+		ns.StopQuestSense()
+		return Steps.Cine(r, false)
+	end
+	r:Shot("Quest Sense, right beside the object")
+	local guid
+	guid, kind = SoftObject()
+	local from = Yards()
+	if not (guid and from) then
+		r:Fail("the object or your place can't be read")
+		ns.StopQuestSense()
+		return Steps.Cine(r, false)
+	end
+	-- Away and back: found how far behind you, and from how far in front.
+	local out, back, far, farShot, lastLine, others = 0, 0, 0, false, nil, {}
+	r:Prompt("Walk straight away from the trap for about 30 yards, then turn round and walk back to it. It goes on by itself.")
+	local till = GetTime() + 180
+	while GetTime() < till do
+		local yards = Yards(from) or 0
+		local now, _, its = SoftObject()
+		far = math.max(far, yards)
+		local coming = far >= 25 and yards < far - 3
+		if now == guid then
+			if coming then back = math.max(back, yards) else out = math.max(out, yards) end
+		elseif now then
+			others[now] = ("%s at %.0f yd"):format(tostring(its), yards)
+		end
+		local line = ("%2.0f yd %s: %s, lit %s"):format(yards, coming and "back" or "out", now == guid and "the trap" or now and "another" or "nothing", tostring(ns.QuestGlowShown()))
+			.. (" (asks %s yd, arc %s)"):format(tostring(GetCVar("SoftTargetInteractRange")), tostring(GetCVar("SoftTargetInteractArc")))
+		if line ~= lastLine then
+			lastLine = line
+			r:Log("  " .. line)
+			r:Sub(("%.0f yards from it%s. Your turn."):format(yards, coming and ", walk back to it" or far >= 25 and ", turn round now" or ", keep walking"))
+		end
+		if coming and ns.QuestGlowShown() and yards > 4 and not farShot then
+			farShot = true
+			r:Shot(("lit from %.0f yards, walking back"):format(yards))
+		end
+		if coming and yards < 3 then break end
+		r:Sleep(0.2)
+	end
+	r:Verdict(far >= 25, ("you walked %.0f yards away"):format(far))
+	r:Verdict(back > 0, -- (behind you never: the game's own, run qf245)
+		 ("found behind you up to %.0f yards, in front from %.0f yards"):format(out, back))
+	for _, text in pairs(others) do r:Log("  another object picked: " .. text) end
+	r:Log("at the end: " .. ns.QuestGlowWhy())
+	ns.StopQuestSense()
+	r:Sleep(1.5)
+	r:Verdict(tonumber(GetCVar("SoftTargetInteractRange")) == 20 and GetCVar("SoftTargetInteractArc") == "1",
+		("Quest Sense over: range %s, arc %s"):format(tostring(GetCVar("SoftTargetInteractRange")), tostring(GetCVar("SoftTargetInteractArc"))))
+	-- Looted: its kind remembered. (From the tooltip too, if the mouse is over it: which one is in the log.)
+	ns.chardb.questObjectKinds = nil
+	local function Learned()
+		local _, kinds = next(ns.chardb.questObjectKinds or {})
+		return kinds and next(kinds) ~= nil
+	end
+	local byTip
+	local _, answer = r:WaitFor("Now loot the trap.", { buttons = { "Can't do it" }, check = function()
+		if Learned() and byTip == nil then
+			byTip = not (_G.LootFrame and _G.LootFrame:IsShown()) and GameTooltip:IsShown() and true or false
+		end
+		return Learned()
+	end })
+	if answer == "Can't do it" then
+		r:Skip("the trap wasn't looted")
+	else
+		r:Sleep(2) -- (a second quest's thing in it counts a moment later)
+		local ours, what = false, {}
+		for questID, kinds in pairs(ns.chardb.questObjectKinds or {}) do
+			for learned, objective in pairs(kinds) do
+				ours = ours or learned == kind
+				what[#what + 1] = ("kind %s for quest %s, objective %s"):format(tostring(learned), tostring(questID), tostring(objective))
+			end
+		end
+		r:Verdict(ours, ("remembered: %s (the tooltip was up: %s)"):format(table.concat(what, "; "), tostring(byTip)))
+	end
+	Steps.Cine(r, false)
+end
+
 local shown = {} -- (what the test itself put up)
 ns.TestKit.Define({
 	name = "questpage",
@@ -126,6 +261,13 @@ ns.TestKit.Define({
 	settings = { "questVision", "visionsAll", "handlePlates", "outsideCineQuest" },
 	putBack = function()
 		if ns.StopQuestSense then ns.StopQuestSense() end
+		if kindsWas and kindsWas[1] and ns.chardb then
+			-- (Yours again, and what the run learned kept: it's true.)
+			local now = ns.chardb.questObjectKinds or {}
+			for questID, kinds in pairs(kindsWas[1]) do now[questID] = now[questID] or kinds end
+			ns.chardb.questObjectKinds = now
+		end
+		kindsWas = nil
 		for _, frame in ipairs(shown) do frame:Hide() end
 		wipe(shown)
 	end,
@@ -355,6 +497,8 @@ ns.TestKit.Define({
 			Time("a burst's frame", 200, 0.15, function(i) burst.At(i / 200) end)
 			burst:Hide()
 		end },
+		{ key = "objects", title = "a quest object, near and far", run = ObjectsStep,
+			proven = "qf245: lit by the trap and from 10 yards, the light just above it, its kind learned from loot" },
 		{ key = "back", title = "the plate setup put back", handsOff = true, run = function(r)
 			if not Steps.Need(r, "outOfFight") then return end
 			if r:PlateSetupEnd() == nil then r:Log("no plate setup to put back") end

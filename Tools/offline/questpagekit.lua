@@ -2,7 +2,7 @@
 -- with no fail, your settings back after it, and a test that can fail: a row off, a stray mark.
 --   python -I Tools/offline/run.py Tools/offline/questpagekit.lua < /dev/null
 -- luacheck: push ignore 111 112 113 121 122
-local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
+local ns, WOW = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc")
 local fails, now = 0, 100
 ns.noRealLayout = true
 local function Check(ok, text)
@@ -75,6 +75,36 @@ CreateFrame = function(...)
 end
 
 local dead, gone = false, false
+-- (The Fishing Trap: beside it, walked away from and back, found 12 yards behind you and 18 in front, looted.)
+local TRAP, TRAP_PLATE = "GameObject-0-1-1-1-694772-1", CreateFrame("Frame")
+local trap = { yards = 0, reach = 12, caught = 4 }
+local function TrapThere() return trap.near and trap.yards <= trap.reach end
+do
+	local GUID, Name, Goals = UnitGUID, UnitName, C_QuestLog.GetQuestObjectives
+	UnitGUID = function(unit) if unit == "softinteract" then return TrapThere() and TRAP or nil end return GUID(unit) end
+	UnitName = function(unit) if unit == "softinteract" then return TrapThere() and "Fishing Trap" or nil end return Name(unit) end
+	UnitIsGameObject = function(unit) return unit == "softinteract" and TrapThere() or false end
+	UnitPosition = function() return 0, trap.yards end
+	C_QuestLog.GetQuestIDForLogIndex = function() return 12 end
+	local function None() return nil end
+	C_QuestLog.IsOnMap, C_QuestLog.GetDistanceSqToQuest, C_QuestLog.GetQuestTagInfo = function() return true end, None, None
+	ns.QuestDone = function() return false end
+	local Related = C_QuestLog.UnitIsRelatedToActiveQuest
+	C_QuestLog.UnitIsRelatedToActiveQuest = function(unit) if unit == "softinteract" then return false end return Related and Related(unit) end
+	C_QuestLog.GetQuestObjectives = function(id)
+		local list = Goals(id)
+		list[2] = { type = "item", text = trap.caught .. "/7 Half-Eaten Fish", numFulfilled = trap.caught, numRequired = 7, finished = false }
+		return list
+	end
+	C_NamePlate.GetNamePlateForUnit = function(unit) return unit == "softinteract" and TrapThere() and TRAP_PLATE or nil end
+	SetUnitCursorTexture = function(texture) texture.GetAtlas = function() return "Crosshair_UnableInteract_64" end texture:SetTexture(nil) return true end
+	GetNumLootItems = function() return 1 end
+	GetLootSourceInfo = function() return TRAP, 1 end
+	local cvars, Get, Set = {}, GetCVar, SetCVar
+	GetCVar = function(name) if name:find("^SoftTargetInteract") then return cvars[name] or "0" end return Get(name) end
+	SetCVar = function(name, value) if name:find("^SoftTargetInteract") then cvars[name] = tostring(value) return true end return Set(name, value) end
+	C_CVar.GetCVar, C_CVar.SetCVar = GetCVar, SetCVar
+end
 UnitExists = function(unit) return unit == "nameplate1" and not gone or unit == "player" or unit == "target" and not gone end
 UnitIsUnit = function(a, b) return a == b or (a == "nameplate1" and b == "target") end
 UnitIsDead = function(unit) return unit == "target" and dead end
@@ -115,12 +145,28 @@ local function Lines(pattern)
 	return found
 end
 local function Go(what, wantFails, steps)
+	trap.yards, trap.reach, trap.caught, trap.near, trap.turned = 0, 12, 4, nil, nil
 	shots, box, dead, gone, have, cine, ns.lastCinematic = 0, "", false, false, 4, false, false
 	local was = {}
 	for key, value in pairs(ns.db) do if type(value) ~= "table" then was[key] = value end end
 	ns.HandleSlash("debug questpage " .. (steps or "full"))
 	Step(600, function()
 		if not gone then ns.SetQuestMark(mark, "nameplate1") end
+		if box:find("beside a Fishing Trap", 1, true) then trap.near = true end
+		if trap.near and ns.db.questVision then ns.UpdateQuestGlow() end
+		if box:find("Walk straight away", 1, true) then
+			trap.yards = trap.yards + (trap.turned and -0.3 or 0.3)
+			if trap.yards >= 30 then trap.turned, trap.reach = true, trap.lost and 0 or 18 end
+			if trap.turned and trap.yards <= 0 then trap.yards, box = 0, "" end
+		end
+		if box:find("Now loot", 1, true) then
+			box = ""
+			C_Timer.After(1, function()
+				WOW.Fire("LOOT_READY", true)
+				trap.caught = trap.caught + 1
+				WOW.Fire("QUEST_LOG_UPDATE")
+			end)
+		end
 		if box:find("kill it", 1, true) then
 			box, dead, gone, have = "", true, true, 5
 			C_Timer.After(2, function() dead, gone = false, false end)
@@ -135,6 +181,9 @@ local function Go(what, wantFails, steps)
 end
 ns.db.questMarkLook, ns.db.questSense, ns.db.questVision = "own", false, false -- (settings of your own, to find again)
 Go("as it should be", 0)
+trap.lost = true
+Go("the trap never found coming back", 1, "objects")
+trap.lost = nil
 -- (It can fail: a mark on someone who isn't a quest mob.)
 local other = CreateFrame("Frame", nil, plate.UnitFrame):CreateTexture(nil, "OVERLAY")
 ns.SetQuestMark(other, "nameplate1")
