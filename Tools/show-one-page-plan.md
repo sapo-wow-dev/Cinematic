@@ -11,7 +11,8 @@ retail), Chat, Minimap, Objective Tracker, Timers, Menus & Info; Nameplates & Na
 ## The page
 
 - **No tabs** (next section). Show Advanced and every inner tab go too.
-- One switch, by the title. A picture with moments. Box 1: a line per frame. Box 2: a line per event. Then + More.
+- One switch, by the title. A picture with three buttons under it (2026-12-26, in place of a row of seven moments): a fight or not, your
+  target, the place; each click goes to its next choice. Low health and the like have a button beside them only while a line asks for them. Box 1: a line per frame. Box 2: a line per event. Then + More.
 - A line says when its frame shows. Open: **Always / When... / Same as... / Never**, then only what that answer needs.
 - A click on a frame in the picture opens its line. A chip clicked moves the picture to its moment.
 

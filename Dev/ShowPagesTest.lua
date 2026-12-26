@@ -12,6 +12,9 @@
 --              plain twins of the right answer; the lines, the "now" arrow and the picture's moment, shots
 --   8 spend    one fight: your player frame gone at rest, up while you have some Rage or Maelstrom (or your mana or
 --              energy isn't back), gone again after; a shot a second
+--   9 buttons  the three buttons under every picture (UI/ShowPicture.lua) clicked through all 18 mixes: each says its
+--              choice, holds its words, stays put, never past the picture; a shot of a dungeon fight, the open world, low
+--              health's own button, Cursor's camera mode; what a click costs; nothing saved
 -- Into CinematicDB.showPagesTestLog. Dev copy only.
 local _, ns = ...
 local Steps, S = ns.TestSteps, ns.ShowRow
@@ -331,6 +334,83 @@ ns.TestKit.Define({
 			end
 			r:Verdict(ns.lowManaSecretError == nil, "the game took every curve: " .. tostring(ns.lowManaSecretError))
 			Steps.Cine(r, false)
+		end },
+		{ key = "buttons", title = "the three buttons under the picture", handsOff = true, seconds = 45, run = function(r)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			for _, key in ipairs({ "handleTooltips", "cursorHide", "mouseover" }) do r:Set(key, true) end
+			local before = Settings()
+			local function Shot(P, words)
+				P.kit.Refresh()
+				r:Sleep(0.5)
+				r:Shot(words, { behind = SettingsPanel })
+				r:Sleep(1)
+			end
+			local worst, tried = 0, 0
+			for _, name in ipairs(PAGES) do
+				ns.OpenOptions(name)
+				r:Sleep(0.8)
+				local P = ns.showPages and ns.showPages[name]
+				local pic = P and P.pic
+				if pic then
+					tried = tried + 1
+					local bad, wide = {}, {}
+					P.SetMoment("combat")
+					P.Paint()
+					for at, pill in ipairs(pic.choose) do wide[at] = pill:GetWidth() end
+					for mix = 0, 17 do
+						local want = { math.floor(mix / 9) + 1, math.floor(mix / 3) % 3 + 1, mix % 3 + 1 }
+						for at, pill in ipairs(pic.choose) do
+							local up = 0
+							for i, text in ipairs(pill.words) do
+								if text:IsShown() then
+									up = up + 1
+									if i ~= want[at] then bad[#bad + 1] = ("mix %d: button %d says %s"):format(mix, at, tostring(text:GetText())) end
+									if text:GetStringWidth() > pill:GetWidth() - 8 then bad[#bad + 1] = tostring(text:GetText()) .. " is wider than its button" end
+								end
+							end
+							if up ~= 1 then bad[#bad + 1] = ("mix %d: button %d has %d texts"):format(mix, at, up) end
+							if math.abs(pill:GetWidth() - wide[at]) > 0.5 then bad[#bad + 1] = ("mix %d: button %d changed its width"):format(mix, at) end
+						end
+						local start = debugprofilestop()
+						pic.choose[3]:Click()
+						if mix % 3 == 2 then pic.choose[2]:Click() end
+						if mix % 9 == 8 then pic.choose[1]:Click() end
+						worst = math.max(worst, debugprofilestop() - start)
+					end
+					local left, right = pic.choose[1]:GetLeft() * pic.choose[1]:GetEffectiveScale(), 0
+					for _, pill in ipairs({ pic.choose[3], pic.own[1] }) do right = math.max(right, pill:GetRight() * pill:GetEffectiveScale()) end
+					local scale = pic.frame:GetEffectiveScale()
+					if left < pic.frame:GetLeft() * scale or right > pic.frame:GetRight() * scale then bad[#bad + 1] = "past the picture" end
+					r:Verdict(#bad == 0, ("%s: 18 mixes%s"):format(name, #bad > 0 and (": " .. table.concat(bad, " / ", 1, math.min(4, #bad))) or ""))
+					if name == "HUD:units" then
+						P.SetMoment("instance")
+						pic.choose[2]:Click()
+						pic.choose[1]:Click()
+						Shot(P, "Unit Frames, a dungeon fight with an enemy targeted")
+						P.SetMoment("combat")
+						Shot(P, "Unit Frames, an open world fight")
+						P.SetMoment("world")
+						Shot(P, "Unit Frames, calm in the open world: the same place behind")
+						P.SetMoment("low")
+						Shot(P, "Unit Frames, Low health beside the three")
+						r:Verdict(pic.extra:IsVisible(), "Low health has its button")
+						pic.choose[1]:Click()
+						r:Verdict(not pic.extra:IsShown(), "and it's gone at the next click")
+					elseif name == "Cursor Hide" then
+						P.SetMoment("camera")
+						Shot(P, "Cursor, In a camera mode beside the three")
+					elseif name == "HUD:party" or name == "Nameplates" or name == "Tooltips" then
+						P.SetMoment("instance")
+						pic.choose[1]:Click()
+						Shot(P, name .. ", a dungeon fight")
+					end
+				end
+			end
+			r:Verdict(tried >= 13, "pages with the buttons: " .. tried)
+			r:Verdict(worst < 16, ("the slowest click: %.1f ms"):format(worst))
+			local moved = Diff(before, Settings(), "", {})
+			r:Verdict(#moved == 0, "settings written: " .. (#moved == 0 and "none" or table.concat(moved, ", ", 1, math.min(12, #moved))))
+			ns.TestKit.CloseSettings()
 		end },
 	},
 })

@@ -1,6 +1,7 @@
 -- The picture over an Interface page's list (UI/ShowKit.lua): the frames it's about where they are on the screen, in the
--- moment picked under it. One that shows then is there, one that's hidden is faint; a click opens its line, and the line
--- under the mouse or open has a gold edge. What shows is S.Up's answer (UI/ShowRow.lua), the game code's own rules.
+-- moment picked under it: three buttons, a fight or not, your target, the place, each click its next choice (2026-12-26).
+-- One that shows then is there, one that's hidden is faint; a click opens its line, and the line under the mouse or open
+-- has a gold edge. What shows is S.Up's answer (UI/ShowRow.lua), the game code's own rules.
 -- Drawn from the game's art only, as Style can be left out. Places as in Tools/show-one-page-mock.src.html (611 wide).
 -- Cost: made with its page. A moment, a click or a line pointed at: one alpha and one edge a frame, about 10. No loop.
 local _, ns = ...
@@ -10,6 +11,7 @@ if not (S and ns.ShowPage) then return end
 local WIDTH, HEIGHT = ns.CARD_WIDTH, 178
 local SCALE = WIDTH / 611 -- (the mock's own coordinates)
 local LOW = 0.3
+local PILL, PILL_LIT, PILL_OVER = { 0.05, 0.05, 0.06, 0.9 }, { 0.212, 0.212, 0.231 }, { 0.5, 0.5, 0.53, 1 }
 
 -- Each moment: its name, what's true then (ns.CompileRule's facts), the place behind.
 local MOMENTS = {
@@ -17,13 +19,13 @@ local MOMENTS = {
 	city = { L["Cities"], { "city", "resting" }, "monastery" },
 	instance = { L["Instances"], { "instance", "dungeon", "group" }, "dungeon" },
 	enemy = { L["Enemy targeted"], { "world", "enemy" }, "forest" },
-	combat = { L["In combat"], { "world", "enemy", "combat" }, "arathi" },
+	combat = { L["In combat"], { "world", "enemy", "combat" }, "forest" },
 	low = { L["Low health"], { "world", "low" }, "forest" },
 	res = { "", { "world" }, "forest" }, -- (one of your resources in play: P.resNow, its words LayBar's)
 	friendly = { L["Friend targeted"], { "world", "friendly" }, "forest" },
 	bg = { L["BGs & arenas"], { "bg", "group" }, "arathi" },
 	group = { L["Grouped"], { "world", "group" }, "forest" },
-	pvpfight = { L["In PvP combat"], { "world", "enemy", "combat", "pvpfight", "flagged" }, "arathi" },
+	pvpfight = { L["In PvP combat"], { "world", "enemy", "combat", "pvpfight", "flagged" }, "forest" },
 	flagged = { L["PvP"], { "world", "flagged" }, "forest" },
 	infriend = { L["With a friendly target"], { "instance", "dungeon", "group", "friendly" }, "dungeon" },
 	camera = { L["In a camera mode"], { "world", "camera", "cam_flight" }, "forest" },
@@ -31,7 +33,13 @@ local MOMENTS = {
 }
 ns.SHOW_MOMENTS = MOMENTS
 ns.OnLanguage(function() for _, how in pairs(MOMENTS) do how[1] = L[how[1]] end end)
-local FIRST = { "world", "city", "instance", "enemy", "combat" }
+-- The three buttons: their choices, in the order a click goes through them. (A place's facts and scene: its moment's.)
+local CHOICES = { { "combat", "nocombat" }, { "enemy", "friendly", "none" }, { "world", "instance", "bg" } } -- (no Cities: the user, 2026-12-26)
+-- Where the three stand in a moment a line's own click asks for; in one that isn't here, as in the open world.
+local STANDS = { combat = { 1, 1, 1 }, world = { 2, 3, 1 }, instance = { 2, 3, 2 }, bg = { 2, 3, 3 },
+	enemy = { 2, 1, 1 }, friendly = { 2, 2, 1 }, infriend = { 2, 2, 2 }, pvpfight = { 1, 1, 1 } }
+-- (The moments with more to them than the three can say: a button of their own beside them while they're on.)
+local ASIDE = { city = true, low = true, res = true, group = true, pvpfight = true, flagged = true, camera = true }
 
 -- The art, by the game's own names for it (both clients').
 local ART = {
@@ -236,7 +244,8 @@ function Draw.Unit(on, o)
 end
 
 -- ns.ShowPicture(P, page): page.picture(stage) makes its frames with stage:Frame(id, x, y, w, h, draw). A frame may have
--- .Paint(facts, up), called when the moment or a setting changes. page.low, page.group: their moments too; page.moments: more.
+-- .Paint(facts, up), called when the moment or a setting changes. page.moments: moments with a button beside the three for
+-- good. (page.low, page.group: the demos' moments, UI/InterfaceDemos.lua.)
 function ns.ShowPicture(P, page)
 	local kit, canvas = P.kit, P.canvas
 	local LC = ns.CardColors()
@@ -320,108 +329,152 @@ function ns.ShowPicture(P, page)
 		return f
 	end
 
-	-- The moments, under it: a pick each.
+	-- The buttons under it: the three, then a moment of its own where one is on (or for good: page.moments).
 	local bar = CreateFrame("Frame", nil, picture)
-	bar:SetHeight(24)
-	bar:SetPoint("BOTTOM", 0, 7)
+	bar:SetHeight(28)
+	bar:SetPoint("BOTTOM", 0, 5)
 	bar:SetFrameLevel(stage:GetFrameLevel() + 20)
-	ns.CardBox(bar, { 0.05, 0.05, 0.06, 0.9 }, LC.EDGE, 8)
 	bar.searchSkip = true
-	local on = CreateFrame("Frame", nil, bar)
-	on:SetFrameLevel(bar:GetFrameLevel() + 1)
-	ns.CardBox(on, { 0.212, 0.212, 0.231 }, { 0, 0, 0, 0 }, 7) -- (as the picks: UI/CardKit.lua)
-	local buttons = {}
-	local list = {}
-	for _, id in ipairs(FIRST) do list[#list + 1] = id end
-	if page.low then list[#list + 1] = "low" end
-	if page.res then list[#list + 1] = "res" end
-	if page.group then list[#list + 1] = "group" end
-	for _, id in ipairs(page.moments or {}) do list[#list + 1] = id end
-	local function Button(id)
-		local button = CreateFrame("Button", nil, bar)
-		button:SetHeight(20)
-		button:SetFrameLevel(bar:GetFrameLevel() + 2)
-		button.id = id
-		button.words = P.Text(button, "GameFontHighlightSmall", MOMENTS[id][1], "CENTER")
-		button:SetScript("OnClick", function(self)
-			P.SetMoment(self.id)
+	local now, choose, own, phases, extra = { 1, 1, 1 }, {}, {}, {}, nil
+	local function Pill(click)
+		local pill = CreateFrame("Button", nil, bar)
+		pill:SetHeight(28)
+		pill:SetFrameLevel(bar:GetFrameLevel() + 2)
+		function pill.Look()
+			local look = (pill.lit and 1 or 0) + (pill.over and 2 or 0)
+			if pill.look == look then return end
+			pill.look = look
+			ns.CardBox(pill, pill.lit and PILL_LIT or PILL, pill.over and PILL_OVER or LC.EDGE, 9)
+		end
+		pill:SetScript("OnClick", function(self)
+			click(self)
 			P.Paint()
 		end)
-		return button
+		pill:SetScript("OnEnter", function() pill.over = true pill.Look() end)
+		pill:SetScript("OnLeave", function() pill.over = nil pill.Look() end)
+		return pill
 	end
-	for i, id in ipairs(list) do buttons[i] = Button(id) end
-	-- (One more while an event's line is open, or a chip asks for a moment that isn't there: its own.)
-	local extra = Button("event")
-	extra:Hide()
-	-- (page.Phases: a line of its own that has the picture show something else while it's open: { id, words } each.)
-	local phases = {}
+	-- (An event has the open world to itself: the three say so, and stand where they were once it's over.)
+	local function Stand() return P.moment == "event" and STANDS.world or now end
+	-- (One text a choice, the one it's on shown: as wide as its longest, so nothing moves with a click.)
+	local function Choice(at)
+		local pill = Pill(function()
+			local stand = Stand()
+			for i = 1, 3 do now[i] = stand[i] end
+			now[at] = now[at] % #CHOICES[at] + 1
+			P.SetMoment("mix")
+		end)
+		pill.words, pill.dots = {}, {}
+		for i, word in ipairs(CHOICES[at]) do
+			local text = P.Text(pill, "GameFontHighlightSmall", S.WORD_NAMES[word] or L["No target"], "CENTER")
+			text:ClearAllPoints()
+			text:SetPoint("CENTER", 0, 3)
+			local dot = pill:CreateTexture(nil, "ARTWORK")
+			dot:SetTexture(ns.HELP_DISC)
+			dot:SetSize(4, 4)
+			dot:SetPoint("BOTTOM", (i - (#CHOICES[at] + 1) / 2) * 8, 4)
+			pill.words[i], pill.dots[i] = text, dot
+		end
+		return pill
+	end
+	-- (On or off: off, the three as they stand.)
+	local function Aside(id)
+		local pill = Pill(function(self) P.SetMoment(P.moment == self.id and "mix" or self.id) end)
+		pill.id = id
+		pill.text = P.Text(pill, "GameFontHighlightSmall", MOMENTS[id][1], "CENTER")
+		return pill
+	end
+	if not page.demo then
+		for at = 1, 3 do choose[at] = Choice(at) end
+		for i, id in ipairs(page.moments or {}) do own[i] = Aside(id) end
+		extra = Aside("event")
+	end
+	local laid = {}
 	local function LayBar()
+		-- (page.Phases: a line of its own that has the picture show something else while it's open: { id, words } each.)
 		local other = page.Phases and page.Phases()
 		for i, each in ipairs(other or {}) do
-			local button = phases[i] or Button("event")
-			phases[i], button.id = button, each[1]
-			button.words:SetText(each[2])
-			button:SetScript("OnClick", function(self)
-				page.phase = self.id
-				P.Paint()
-			end)
+			if not phases[i] then
+				phases[i] = Pill(function(self) page.phase = self.id end)
+				phases[i].text = P.Text(phases[i], "GameFontHighlightSmall", "", "CENTER")
+			end
+			phases[i].id = each[1]
+			phases[i].text:SetText(each[2])
 		end
-		for _, button in ipairs(phases) do button:SetShown(other ~= nil) end
-		for _, button in ipairs(buttons) do button:SetShown(other == nil) end
 		local open = P.OpenNow and P.OpenNow()
-		local event, there = open and open.event and not open.event.quiet and open.event, false
-		for _, id in ipairs(list) do if id == P.moment then there = true end end
+		local event = open and open.event and not open.event.quiet and open.event or nil
 		-- (Its line closed: back to the moment before, the picture with it.)
-		if P.moment == "event" and not event and P.pic then return P.SetMoment(P.lastMoment) end
-		extra:SetShown(event ~= nil and event ~= false or not there)
-		if other then extra:Hide() end
-		if extra:IsShown() then
+		if P.moment == "event" and not event and P.pic then P.SetMoment(P.lastMoment) end
+		local aside = event ~= nil or ASIDE[P.moment] or false
+		for _, pill in ipairs(own) do if not event and pill.id == P.moment then aside = false end end
+		if aside then
 			extra.id = event and "event" or P.moment
-			extra.words:SetText(event and event.label or MOMENTS[extra.id][1])
-		end
-		for _, button in ipairs(buttons) do
-			if button.id == "res" then
+			if extra.id == "res" then
 				local token = P.resNow or ns.MainPower()
-				button.words:SetText((token and ns.EMPTY_AT_REST[token] and L["Some %s"] or L["Low %s"]):format(ns.PowerName(token)))
+				extra.text:SetText((token and ns.EMPTY_AT_REST[token] and L["Some %s"] or L["Low %s"]):format(ns.PowerName(token)))
+			else
+				extra.text:SetText(event and event.label or MOMENTS[extra.id][1])
 			end
 		end
-		local all = {}
-		for _, button in ipairs(other and phases or buttons) do all[#all + 1] = button end
-		if extra:IsShown() then all[#all + 1] = extra end
-		local words = 0
-		for _, button in ipairs(all) do words = words + math.ceil(button.words:GetStringWidth()) end
-		-- (As wide as its words, closer together where they're long; never past the picture.)
-		local pad = math.max(4, math.min(20, (WIDTH - 24 - words) / #all))
-		local x, found = 2, nil
-		for _, button in ipairs(all) do
-			button:SetWidth(math.ceil(button.words:GetStringWidth()) + pad)
-			button:ClearAllPoints()
-			button:SetPoint("LEFT", x, 0)
-			x = x + button:GetWidth()
-			local picked = button.id == (other and page.phase or not other and P.moment)
-			if picked then found = button end
-			button.words:SetTextColor(picked and 1 or 0.74, picked and 1 or 0.74, picked and 1 or 0.76)
+		for _, pill in ipairs(phases) do pill:SetShown(other ~= nil) end
+		for _, pill in ipairs(choose) do pill:SetShown(other == nil) end
+		for _, pill in ipairs(own) do pill:SetShown(other == nil) end
+		extra:SetShown(aside and other == nil)
+		for i = #laid, 1, -1 do laid[i] = nil end
+		for _, pill in ipairs(other and phases or choose) do laid[#laid + 1] = pill end
+		if not other then
+			for _, pill in ipairs(own) do laid[#laid + 1] = pill end
+			if aside then laid[#laid + 1] = extra end
 		end
-		bar:SetWidth(x + 2)
-		bar:SetScale(math.min(1, (WIDTH - 12) / (x + 2)))
-		on:SetShown(found ~= nil)
-		if found then
-			on:ClearAllPoints()
-			on:SetAllPoints(found)
+		local stand, x = Stand(), 0
+		for i, pill in ipairs(laid) do
+			local wide = 0
+			if pill.dots then
+				for at, text in ipairs(pill.words) do
+					local on = at == stand[i]
+					wide = math.max(wide, text:GetStringWidth())
+					text:SetShown(on)
+					pill.dots[at]:SetVertexColor(on and 1 or 0.42, on and 0.82 or 0.42, on and 0 or 0.44)
+				end
+			else
+				wide = pill.text:GetStringWidth()
+				pill.lit = pill.id == (other and page.phase or not other and P.moment)
+				local c = pill.lit and 1 or 0.74
+				pill.text:SetTextColor(c, c, c)
+			end
+			pill.Look()
+			pill:SetWidth(math.ceil(wide) + 26)
+			pill:ClearAllPoints()
+			pill:SetPoint("LEFT", x, 0)
+			x = x + pill:GetWidth() + 8
 		end
+		-- (Never past the picture: smaller in the languages where they're long.)
+		bar:SetWidth(x - 8)
+		bar:SetScale(math.min(1, (WIDTH - 12) / (x - 8)))
 	end
 
-	local pic, shownScene = { frame = picture, stage = stage, bar = bar, buttons = buttons, extra = extra }, nil
+	local pic, shownScene = { frame = picture, stage = stage, bar = bar, choose = choose, own = own, extra = extra, now = now }, nil
 	P.pic, P.pictureFrame = pic, picture
 	function pic.Moment(moment)
 		local how = MOMENTS[moment] or MOMENTS.world
+		local mix = not page.demo and moment ~= "event" and not ASIDE[moment]
+		if moment ~= "mix" and moment ~= "event" then
+			local stand = STANDS[moment] or STANDS.world
+			for i = 1, 3 do now[i] = stand[i] end
+		end
+		local fight, target, spot = CHOICES[1][now[1]], CHOICES[2][now[2]], CHOICES[3][now[3]]
+		if mix then how = MOMENTS[spot] end
 		-- (One table for good: each fact there or not.)
 		for fact in pairs(P.facts) do P.facts[fact] = nil end
 		for _, fact in ipairs(how[2]) do P.facts[fact] = true end
+		if mix then
+			P.facts[fight] = true
+			if target ~= "none" then P.facts[target] = true end
+		end
 		if not P.facts.combat then P.facts.nocombat = true end
 		if moment == "res" then P.facts.res = P.resNow or ns.MainPower() or "MANA" end
 		red:SetShown(moment == "low")
-		local place = page.demo and "forest" or how[3]
+		local place = page.demo and "forest" or how[3] -- (the place's own: a fight doesn't change it)
 		if shownScene ~= place then
 			shownScene = place
 			ns.PreviewScene(scene, place, WIDTH / height, 0.55)

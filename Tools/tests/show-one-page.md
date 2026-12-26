@@ -17,6 +17,8 @@ Code: UI/ShowRow.lua, ShowKit.lua, ShowPicture.lua, ShowScenes.lua, ShowPages.lu
 | Q10 | "Over X%" by a number the game hides: does its turned-around curve answer right, two powers at once too? | both | YES: every square like its plain twin, Maelstrom at 0 (retail) and energy at 100% (Forever) | run 3 powers, shots |
 | Q11 | The resource lines, gold side, "now" arrow and picture moment draw right; the arrow stands at a hidden number? | both | YES; the arrow stood right at 0% Maelstrom, 100% energy, 81% mana, all hidden | run 3 powers, shots |
 | Q12 | A real fight: the player frame gone at rest, up while there's some Rage or Maelstrom, gone again at 0? | both | Retail shaman YES: gone at 0, up in the fight and 32 s after with Maelstrom left; the end at 0 again not waited for. Forever druid: up with mana under 95%, right, but mana never got back over it, so never seen gone | run 3 spend, shots |
+| Q13 | The three buttons under the picture (2026-12-26): all 24 mixes right on every page, the words inside their button, nothing moves, nothing saved? | both | YES offline on both (showpicturebuttons.lua, Menu Lab in six languages) and in game on Forever; retail not run in game | run 4 buttons, shots |
+| Q14 | The user's changes: no Cities button, a fight keeps the place behind, the open world is Hyjal's loading screen: does it load and look right? | both | YES in game on Forever and offline on both; retail not run in game | run 5 buttons, shots |
 
 ## Plan tree
 Q3 no -> the line named in the log: its body's height or its cell's spot, from the shot. Q4 over 100 ms -> bodies in smaller steps
@@ -28,3 +30,7 @@ Q3 no -> the line named in the log: its body's height or its cell's spot, from t
 | 1 | 2026-12-26 | showpages (q2241, both) | Q3-Q8: Forever 53 pass, retail 49 pass, 0 fail, 0 errors | Q9: the shots showed a black minimap picture, spell numbers Forever has no name for, a glow behind its chip; Tooltips and Cursor were off in the user's settings and the test didn't turn them on |
 | 2 | 2026-12-26 | showpages fixes (qeed4, both) | Q9: 9 pass, 1 fail on each, 0 errors. The fail was the test's: it looked for the first find's glow at 1.5 s, before the page had settled; the shot a second later shows it over the chip | nothing to rerun: the test now waits for ns.findSettledAt |
 | 3 | 2026-12-26 | showpages powers spend (q4420, both) | Q10-Q12: 3 pass on each, 0 errors | Forever's frame going away at the end: the test took a druid at 81% mana as "at rest"; it should wait for a full bar first. Not rerun: the squares show both answers there |
+| 4 | 2026-12-26 | showpages buttons (qc7d8, Forever) | Q13: 21 pass, 0 fail, 0 errors; 16 pages, slowest click 2.6 ms, nothing saved; all 7 shots opened | Cursor's camera button drawn in game: the page was under its Experimental warning, so its checks passed but the shot shows only the warning. Offline only |
+| 5 | 2026-12-26 | showpages buttons (q9074, Forever) | Q14: 21 pass, 0 fail, 0 errors during it; Hyjal loads, the same in a fight and out; slowest click 4.7 ms, nothing saved; all 8 shots opened | Cursor's camera button, as in run 4 |
+
+After run 5 (2026-12-26): Hyjal was blurry in game (a 512 pixel file), so the user put Dark forest (LoadScreenEnviroment) back behind the open world. Not run again in game: run 4's Low health shot shows that picture behind the same buttons.
