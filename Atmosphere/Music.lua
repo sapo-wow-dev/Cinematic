@@ -780,7 +780,10 @@ ns.musicPace.Plain = ns.SettingsGate(function()
 	return ns.PageSetting("musicInCinematic") and not db.musicPauseWhenMoving and always
 		and not (ns.RuleTest and ns.RuleTest("music")) and true or false
 end)
+-- (ns.musicDemoing: a demo of ours has the music (AtmosphereDemos.lua, ShowMe.lua), its fade not to be taken for your
+-- own new volume, nor CineMode's music started over it: that waits till it's over.)
 function ns.UpdateMusic(cinematic, elapsed)
+	if ns.musicDemoing then return end
 	local pace = ns.musicPace
 	-- (The Audio page off and nothing of the music held: nothing here can do
 	-- anything, so nothing is read. Its volume isn't kept as yours meanwhile:

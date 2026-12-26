@@ -354,6 +354,7 @@ Add("atmoAudio", { wide = 150,
 		song = { volume = volume, on = GetCVar("Sound_EnableMusic") == "1", fade = steps.fade, total = Total(steps), lit = 0,
 			silent = GetCVar("Sound_EnableAllSound") == "0" and L["Your sound is off"]
 				or volume < 0.005 and L["Your music is at 0"] or nil }
+		ns.musicDemoing = true
 		ns.SaveCVar("Sound_EnableMusic")
 		ns.SaveCVar("Sound_MusicVolume")
 		song.written = song.on and volume or 0
@@ -373,6 +374,7 @@ Add("atmoAudio", { wide = 150,
 	stop = function()
 		ns.RestoreCVar("Sound_EnableMusic")
 		ns.RestoreCVar("Sound_MusicVolume")
+		ns.musicDemoing = nil
 		if wave then wave:Hide() end
 	end,
 	-- (Cinematic holding the music, a camera's or a fight's: two fades at once would write over each other.)

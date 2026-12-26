@@ -674,6 +674,7 @@ local function StopMusicDemo()
 	if was.ours then
 		ns.RestoreCVar("Sound_EnableMusic")
 		ns.RestoreCVar("Sound_MusicVolume")
+		ns.musicDemoing = nil
 	end
 end
 local function MusicStep()
@@ -695,6 +696,7 @@ local function StartMusicDemo()
 		ns.Print(L["your game music volume is 0, so cinematic music can't be heard. " ..
 			"Turn Music up in the game's Sound settings."])
 	end
+	ns.musicDemoing = true
 	ns.SaveCVar("Sound_EnableMusic")
 	ns.SaveCVar("Sound_MusicVolume")
 	SetCVar("Sound_MusicVolume", "0")
