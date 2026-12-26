@@ -1,64 +1,12 @@
--- Cinematic: chat bubbles. Where the game shows them (say and yell, party; by
--- place, as the page's grid says), and how they look (the Style hub's Chat
--- bubbles page: their back, font, outline and text size).
+-- Cinematic: chat bubbles: how they look (Style > Chat Bubbles: their back,
+-- font, outline and text size), and whether one shows (chat's wait for it).
+-- Where they show is the game's own two options: the page that wrote them went
+-- 2026-12-26 (Tools/show-one-page-plan.md).
 local _, ns = ...
-local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("UI/Bubbles.lua")
-
--- Where the bubbles show is the game's own two settings, written as you
--- enter each place: chatBubbles (say, yell, NPC speech) and chatBubblesParty.
--- Your own values are put back when the page's switch goes off. Kinds share
--- them (players' say and yell and NPCs' speech chatBubbles, players' and NPCs'
--- party chatBubblesParty): each on while any of its kinds is, and the off
--- kinds' bubbles hidden by us (HideKindBubbles).
-local CVARS = { chatBubbles = { "Say", "Yell", "NPC" }, chatBubblesParty = { "Party", "NPC" } }
-
--- Whether that kind of bubble is off here and now: its Show in row
--- (bubble:<kind>, the page's grid) off.
-local BUBBLE_ROWS = { Say = "bubble:Say", Yell = "bubble:Yell", Party = "bubble:Party", NPC = "bubble:NPC" }
-local function OffHere(db, kind)
-	return not ns.RowOnNow(BUBBLE_ROWS[kind], db["bubbles" .. kind .. "Always"], true)
-end
-
--- Whether the page is on, with the switches it's under (Chat's Show tab, the HUD's
--- General). (Audit 2026-11-25: its loop, events and the speech-behind read the page's
--- own switch alone, so with Chat's Show off the bubble settings kept being written.)
-local function BubblesOn(db)
-	return db and db.handleBubbles and not ns.MasterOff("handleBubbles", db) and true or false
-end
-ns.BubblesOn = BubblesOn -- (Chat.lua's speech from behind; Audit 2026-11-25)
-
--- Whether the page has that kind (Say, Yell, Party, NPC) off now. (Chat.lua: such a line
--- has no bubble to wait for.)
-function ns.BubbleKindOff(kind)
-	local db = ns.db
-	return BubblesOn(db) and BUBBLE_ROWS[kind] and OffHere(db, kind) or false
-end
-
-local function ApplyCVars(db)
-	local where = ns.EffectPlace()
-	for cvar, kinds in pairs(CVARS) do
-		if GetCVar(cvar) ~= nil then
-			ns.SaveCVar(cvar)
-			local on = false
-			for _, kind in ipairs(kinds) do on = on or not OffHere(db, kind) end
-			local want = on and "1" or "0"
-			if GetCVar(cvar) ~= want then
-				ns.LogDetail("cvar", ("%s -> %s (chat bubbles, %s)"):format(cvar, want, where))
-				SetCVar(cvar, want)
-			end
-		end
-	end
-end
-
-local function RestoreCVars()
-	for cvar in pairs(CVARS) do
-		ns.RestoreCVar(cvar)
-	end
-end
+local CreateFrame, _, C_Timer = ns.TimedFile("UI/Bubbles.lua")
 
 -- The look: the Style hub's Chat bubbles page (bubblesStyle: on; off, these
--- defaults, whatever the page's set to). It works with the UI Manager's Chat
--- bubbles page off too. Speech from behind you (Speech.lua) has it as well.
+-- defaults, whatever the page's set to).
 local DEFAULTS = ns.DEFAULTS
 DEFAULTS.bubblesStyle = false -- (off to start, the game's look: StylePages.lua's STYLE_GAME_OFF)
 DEFAULTS.bubblesBack = "game"   -- behind the words: "game" (the game's bubble), "dark", "custom" (bubblesBackR/G/B), "none"
@@ -162,8 +110,7 @@ function ns.DressBubbleSkin(skin, look)
 		ns.DressStyleEdges(skin.border, size, er, eg, eb, look.bubblesEdge == "custom" and alpha or 0.7 * alpha, false)
 	end
 	-- (Its tail to match: the game's art has no line, and hangs off a lined panel.)
-	-- (Not on Speech's own bubbles: those turn their tail with its texture's corners.)
-	local ours = (shaped or kind == "line") and not skin.gameTail
+	local ours = shaped or kind == "line"
 	if ours then
 		-- (Its top level with the top of the panel's line, so the two lines meet: a
 		-- shaped panel's is two thick, a pixel in from its edge.)
@@ -400,7 +347,7 @@ end
 ns.RefreshBubbleStyle = StyleBubbles -- (the Style pages, as their settings change)
 
 -- A bubble like the game's: its nine-slice where the client has one, else
--- the older bubble textures. (Speech from behind you, the Style page's preview.)
+-- the older bubble textures. (The Style page's preview, Emote Vision's.)
 function ns.MakeGameBubble(parent)
 	local bubble
 	if _G.NineSliceUtil and _G.NineSliceUtil.ApplyLayoutByName then
@@ -421,7 +368,7 @@ function ns.MakeGameBubble(parent)
 	end
 	if bubble then
 		bubble:SetFrameLevel(parent:GetFrameLevel() + 1)
-		-- Its tail (placed by TailAt).
+		-- Its tail (placed by whoever makes it).
 		local tail = bubble:CreateTexture(nil, "OVERLAY")
 		if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("ChatBubble-Tail") then
 			tail:SetAtlas("ChatBubble-Tail", true)
@@ -442,393 +389,8 @@ local function Styled()
 	return next(faded) or next(scaled) or next(restyled) or next(skins)
 end
 
--- Kept on the screen (bubblesOffTop, the page's Keep bubbles on screen): the
--- game pins a bubble to the screen's top edge, under the letterbox bar. It's
--- brought down until its top is below the bar, or 10% from the top while the
--- bars are off: classic's moved itself (Lift), retail's drawn again by us
--- (LiftText). The game places the bubble itself each frame, so this is looked
--- at each frame while it shows. Bubbles the game keeps from addons (in
--- instances, on retail) are left as they are.
-local TOP_MARGIN = 0.1
-DEFAULTS.bubblesOffTop = true
-local lifted = setmetatable({}, { __mode = "k" }) -- inside frame -> { points, by }
-
 local function Readable(value)
 	return type(value) == "number" and not (issecretvalue and issecretvalue(value))
-end
-
--- The line, in screen pixels from the bottom, a bubble's top stays under.
-local function TopLine()
-	local height = UIParent:GetHeight()
-	local bar = 0
-	local letterbox = ns.letterbox
-	if letterbox and ns.Flag(letterbox:IsShown()) and letterbox:GetAlpha() > 0 then
-		bar = letterbox.top:GetHeight()
-	end
-	if bar < 1 then
-		bar = height * TOP_MARGIN
-	end
-	return (height - bar) * UIParent:GetEffectiveScale()
-end
-
--- /cine debug bubbles: each bubble's lift logged as it changes, frame by
--- frame (a bubble glitching up off the top on retail).
-local tracing = false
-local lastTrace = setmetatable({}, { __mode = "k" }) -- inside frame -> its last line
-
-local function Num(value)
-	if value == nil then return "nil" end
-	if not Readable(value) then return "secret" end
-	return ("%.1f"):format(value)
-end
-
-local function Trace(inside, text)
-	local said = inside.String and inside.String:GetText()
-	said = type(said) == "string" and not (issecretvalue and issecretvalue(said)) and said:sub(1, 16) or "?"
-	local bubble = inside:GetParent()
-	-- (Also what the game itself does to it: shown, its own animation, where
-	-- across, how tall: a jump the lift doesn't explain shows up in these.)
-	local games = {}
-	if bubble and bubble.GetAnimationGroups then
-		for _, group in ipairs({ bubble:GetAnimationGroups() }) do
-			games[#games + 1] = group:IsPlaying() and ("playing " .. Num(group:GetProgress())) or "still"
-		end
-	end
-	local textX = inside.String and select(4, inside.String:GetPoint(1))
-	local line = ("\"%s\" %s; bubble top %s, alpha %s, visible %s, left %s, x %s, height %s, game anim %s"):format(
-		said, text, Num(bubble and bubble:GetTop()), Num(bubble and bubble:GetAlpha()),
-		tostring(bubble and ns.Flag(bubble:IsVisible())), Num(inside:GetLeft()), Num(textX),
-		Num(inside:GetHeight()), #games > 0 and table.concat(games, "/") or "none")
-	if lastTrace[inside] ~= line then
-		lastTrace[inside] = line
-		ns.Log("bubbles", ("frame %d: %s"):format(ns.bubbleTraceFrame or 0, line))
-	end
-end
-
--- Once per bubble: what each part hangs off, and the game's own animations
--- on it (another way to keep it down might hang off these).
-local function Name(frame)
-	if frame == nil then return "nil" end
-	local name = frame.GetDebugName and frame:GetDebugName()
-	return (type(name) == "string" and name ~= "") and name or tostring(frame)
-end
-
-local function DumpAnchors(inside)
-	local bubble = inside:GetParent()
-	for _, part in ipairs({ { "bubble", bubble }, { "inside", inside }, { "text", inside.String } }) do
-		local label, frame = part[1], part[2]
-		if frame then
-			local points = {}
-			for i = 1, ns.NumPoints(frame) do
-				local point, relative, relativePoint, x, y = frame:GetPoint(i)
-				points[#points + 1] = ("%s to %s %s %s,%s"):format(tostring(point), Name(relative),
-					tostring(relativePoint), Num(x), Num(y))
-			end
-			ns.Log("bubbles", ("  %s %s: parent %s, %s; clamped %s; %s"):format(label, Name(frame),
-				Name(frame:GetParent()), #points > 0 and table.concat(points, "; ") or "no points",
-				tostring(frame.IsClampedToScreen and frame:IsClampedToScreen()),
-				frame.GetAnimationGroups and (select("#", frame:GetAnimationGroups()) .. " animation groups") or ""))
-		end
-	end
-end
-
-local function Place(inside, state, by)
-	state.moving = true
-	inside:ClearAllPoints()
-	for _, point in ipairs(state.points) do
-		inside:SetPoint(point[1], point[2], point[3], point[4], point[5] - by)
-	end
-	state.moving = false
-	state.by = by
-end
-
--- Retail's inside hangs off its text (String), which the engine itself places,
--- at no set time in the frame (no Lua call to catch). Moving the text lost to
--- it every few frames, and the bubble flicked up under the bar; drawing the
--- bubble lower with a Translation flicked too, the engine drawing it without
--- the offset on some frames. So a bubble that would reach the bar is hidden
--- (its inside faded out) and our copy of it shown under the bar instead: the
--- engine never touches ours. It's placed from the game's bubble each frame (a
--- frame behind at most), and handed back as the game's drops under the line,
--- where the two are in the same place.
-local TAIL_EDGE = 14 -- (the copy's tail stays this far in from the bubble's sides)
-
--- Our copy: a bubble like the Style page's preview (back, tail and words).
-local function MakeCopy()
-	local frame = CreateFrame("Frame", nil, WorldFrame)
-	frame:Hide()
-	frame.game = ns.MakeGameBubble(frame)
-	frame.skin = ns.MakeBubbleSkin(frame)
-	ours[frame.skin] = true
-	for _, back in ipairs({ frame.game or false, frame.skin }) do
-		if back then
-			back:SetAllPoints()
-			back:SetFrameLevel(frame:GetFrameLevel() + 1)
-		end
-	end
-	local words = CreateFrame("Frame", nil, frame)
-	words:SetAllPoints()
-	words:SetFrameLevel(frame:GetFrameLevel() + 5)
-	frame.text = words:CreateFontString(nil, "OVERLAY")
-	frame.text:SetWordWrap(true)
-	return frame
-end
-
--- Dressed as the game's bubble is now: its words (font, size, color, wrap,
--- already styled by StyleText), the look's back, and the tail where the
--- game's is along the bottom.
-local function DressCopy(copy, inside, text)
-	-- (The game's font object, not its file: a file loses the font family, and
-	-- Russian, Korean and Chinese show as boxes. Restyled, it's our family:
-	-- ns.SetTextFont.)
-	local object = text:GetFontObject()
-	if object then
-		copy.text:SetFontObject(object)
-	else
-		local file, height, flags = text:GetFont()
-		if file then copy.text:SetFont(file, height, flags or "") end
-	end
-	copy.text:SetShadowColor(text:GetShadowColor())
-	copy.text:SetShadowOffset(text:GetShadowOffset())
-	copy.text:SetTextColor(text:GetTextColor())
-	if text.GetTextScale and copy.text.SetTextScale then copy.text:SetTextScale(text:GetTextScale()) end
-	copy.text:SetJustifyH(text:GetJustifyH())
-	copy.text:SetWidth(text:GetWidth())
-	copy.text:SetText(text:GetText())
-	copy.text:ClearAllPoints()
-	copy.text:SetPoint("TOPLEFT", copy, "TOPLEFT", text:GetLeft() - inside:GetLeft(), text:GetTop() - inside:GetTop())
-	local look = ns.StyleOn("bubblesStyle") and Look() or nil
-	local tint = ns.BubbleThemeTint(look)
-	local own = look and not tint and ns.BubbleBackColor(look)
-	local boxed = not look or look.bubblesBack ~= "none"
-	if look then ns.DressBubbleSkin(copy.skin, look) end
-	copy.skin:SetShown(boxed and own ~= nil)
-	local tailOn = not look or look.bubblesTail and true or false
-	if copy.game then
-		copy.game:SetShown(boxed and not own)
-		copy.game:SetAlpha(look and tonumber(look.bubblesAlpha) or 1)
-		copy.game.tail:SetShown(tailOn)
-		for _, region in ipairs({ copy.game:GetRegions() }) do
-			if region:GetObjectType() == "Texture" then TintArt(region, tint) end
-		end
-	end
-	copy.skin.tail:SetShown(tailOn)
-	copy.skin.tailEdge:SetShown(tailOn and copy.skin.tailOurs and true or false)
-	local gameTail = inside.Tail
-	if not gameTail then
-		for i = 1, select("#", inside:GetRegions()) do
-			local region = select(i, inside:GetRegions())
-			if region:GetObjectType() == "Texture" and IsTail(region, inside) then gameTail = region end
-		end
-	end
-	-- (The game slides its tail toward the speaker, out past the bubble's
-	-- corner with them off to the side: ours stays along the bottom edge, and
-	-- turned the way the game's is.)
-	local left, right = gameTail and gameTail:GetLeft(), gameTail and gameTail:GetRight()
-	local x = Readable(left) and Readable(right) and (left + right) / 2 - inside:GetLeft() or 20
-	local wide = inside:GetWidth()
-	-- (Its corners only when it's the same art as ours.)
-	local coords = gameTail and gameTail.GetAtlas and gameTail:GetAtlas() == "ChatBubble-Tail"
-		and { gameTail:GetTexCoord() }
-	for _, back in ipairs({ copy.game or false, copy.skin }) do
-		if back then
-			local tail = back.tail
-			local half = (tail:GetWidth() or 0) / 2
-			local most = math.max(TAIL_EDGE + half, wide - TAIL_EDGE - half)
-			tail:ClearAllPoints()
-			tail:SetPoint("TOP", back, "BOTTOMLEFT", math.max(TAIL_EDGE + half, math.min(most, x)), back.tailInto)
-			if coords and #coords == 8 then tail:SetTexCoord(unpack(coords)) end
-		end
-	end
-end
-
--- The game's bubble back, our copy put away.
-local function Release(inside, state)
-	if state.copy and state.copy:IsShown() then
-		state.copy:Hide()
-		inside:SetAlpha(1)
-		local skin = skins[inside:GetParent()]
-		if skin then skin:SetAlpha(1) end
-	end
-	state.said, state.by = nil, 0
-end
-
--- Our copy shown by the game's bubble's place, its top down by.
-local function ShowCopy(inside, state, text, scale, by)
-	local bubble = inside:GetParent()
-	local copy = state.copy
-	if not copy then
-		copy = MakeCopy()
-		state.copy = copy
-	end
-	local said = text:GetText()
-	if not copy:IsShown() or said ~= state.said then
-		state.said = said
-		copy:SetFrameStrata(bubble:GetFrameStrata())
-		copy:SetFrameLevel(bubble:GetFrameLevel() + 1)
-		copy:SetScale(scale / WorldFrame:GetEffectiveScale())
-		DressCopy(copy, inside, text)
-	end
-	copy:SetSize(inside:GetWidth(), inside:GetHeight())
-	copy:ClearAllPoints()
-	copy:SetPoint("TOPLEFT", WorldFrame, "BOTTOMLEFT", inside:GetLeft(), inside:GetTop() - by)
-	copy:SetAlpha(bubble:GetAlpha())
-	if not copy:IsShown() then
-		copy:Show()
-		inside:SetAlpha(0)
-		local skin = skins[bubble]
-		if skin then skin:SetAlpha(0) end
-	end
-	state.by = by
-end
-
-local function LiftText(inside, state)
-	local on = ns.db and ns.db.handleBubbles and not ns.MasterOff("handleBubbles") and ns.db.bubblesOffTop
-	local text = inside.String
-	local top, scale = inside:GetTop(), inside:GetEffectiveScale()
-	if not (Readable(top) and Readable(scale)) or scale <= 0 then
-		if tracing then Trace(inside, ("text: top %s, scale %s unreadable"):format(Num(top), Num(scale))) end
-		return
-	end
-	local by = 0
-	if on then
-		-- (Its top as the game places it: the copy doesn't move it.)
-		local over = top - TopLine() / scale
-		by = over > 0 and over or 0
-	end
-	-- (/cine debug bubbles drop: every bubble far down, to see the copy.)
-	if ns.bubbleDropTest then by = by + 200 end
-	local was = state.by
-	if by > 0 and not state.hidden then -- (hidden: ours shows off screen for it)
-		ShowCopy(inside, state, text, scale, by)
-	elseif was ~= 0 or (state.copy and state.copy:IsShown()) then
-		Release(inside, state)
-	end
-	if tracing then
-		if not state.dumped then
-			state.dumped = true
-			DumpAnchors(inside)
-		end
-		Trace(inside, ("text: page %s, top %s, line %s, by %s -> %s, %s"):format(
-			on and "on" or "off", Num(top), Num(TopLine() / scale), Num(was), Num(state.by),
-			state.copy and state.copy:IsShown() and "copy" or "game's"))
-	end
-end
-
--- A bubble's state, made once with its hook, wherever it's first needed:
--- one first made text-anchored, or hidden off the screen, had no hook, so
--- a pooled bubble used the other way later went back to a stale spot.
--- Audit 2026-11-22.
-local function StateOf(inside)
-	local state = lifted[inside]
-	if not state then
-		state = { by = 0 }
-		lifted[inside] = state
-		-- (Something else placing it: that's where it goes from now.)
-		hooksecurefunc(inside, "SetPoint", function()
-			if not state.moving then
-				state.points, state.by = nil, 0
-			end
-		end)
-	end
-	return state
-end
-
-local function Lift(inside)
-	local state = StateOf(inside)
-	local text = inside.String
-	if text and text.GetPoint and select(2, inside:GetPoint(1)) == text then
-		LiftText(inside, state)
-		return
-	end
-	local on = ns.db and ns.db.handleBubbles and not ns.MasterOff("handleBubbles") and ns.db.bubblesOffTop
-	if not on then
-		if state.by ~= 0 and state.points then Place(inside, state, 0) end
-		if tracing then Trace(inside, ("inside: page off, top %s"):format(Num(inside:GetTop()))) end
-		return
-	end
-	local top, scale = inside:GetTop(), inside:GetEffectiveScale()
-	if not (Readable(top) and Readable(scale)) or scale <= 0 then
-		return
-	end
-	if not state.points then
-		if ns.NumPoints(inside) == 0 then return end
-		state.points = {}
-		for i = 1, ns.NumPoints(inside) do
-			state.points[i] = { inside:GetPoint(i) }
-		end
-	end
-	local over = (top + state.by) - TopLine() / scale
-	local by = over > 0 and over or 0
-	local was = state.by
-	if math.abs(by - state.by) > 0.5 or (by == 0 and state.by ~= 0) then
-		Place(inside, state, by)
-	end
-	if tracing then
-		Trace(inside, ("inside: top %s, line %s, by %s -> %s"):format(Num(top), Num(TopLine() / scale),
-			Num(was), Num(state.by)))
-	end
-end
-
-local hooked = setmetatable({}, { __mode = "k" }) -- bubble -> true
-local function HookBubbles()
-	if not (C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles) then
-		return
-	end
-	for _, bubble in ipairs(C_ChatBubbles.GetAllChatBubbles(false)) do
-		if not hooked[bubble] and ns.Reachable(bubble) then
-			local inside = bubble:GetChildren()
-			if inside and ns.Reachable(inside) then
-				hooked[bubble] = true
-				ns.HookOnUpdate(bubble, function() Lift(inside) end)
-				-- (Gone or reused: our copy goes too, and the game's comes back.)
-				ns.TimedHookScript("UI/Bubbles.lua", bubble, "OnHide", function()
-					local state = lifted[inside]
-					if state and state.hidden then
-						state.hidden = nil
-						inside:SetAlpha(1)
-						local skin = skins[bubble]
-						if skin then skin:SetAlpha(1) end
-					end
-					if state and state.copy then Release(inside, state) end
-				end)
-			end
-		end
-	end
-end
-
--- Returns whether it's on now. (Hooks the bubbles as they show even with the
--- page off, to see the game's own place.)
-local traceHooker = CreateFrame("Frame")
-function ns.ToggleBubbleTrace()
-	tracing = not tracing
-	ns.bubbleTraceFrame = 0
-	local zoom, count
-	ns.SetOnUpdate(traceHooker, tracing and function()
-		ns.bubbleTraceFrame = ns.bubbleTraceFrame + 1
-		HookBubbles()
-		-- (The camera bumping on stairs moves every bubble at once.)
-		local now = GetCameraZoom and GetCameraZoom()
-		if Readable(now) and (not zoom or math.abs(now - zoom) > 0.05) then
-			zoom = now
-			ns.Log("bubbles", ("frame %d: camera zoom %s"):format(ns.bubbleTraceFrame, Num(now)))
-		end
-		local bubbles = C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles and #C_ChatBubbles.GetAllChatBubbles(false)
-		if bubbles ~= count then
-			count = bubbles
-			ns.Log("bubbles", ("frame %d: %s bubbles"):format(ns.bubbleTraceFrame, tostring(bubbles)))
-		end
-	end or nil)
-	if tracing then
-		local letterbox = ns.letterbox
-		ns.Log("bubbles", ("tracing; page %s, %s, screen %s x %s, UI scale %s, letterbox %s, top line %s"):format(
-			ns.db and ns.db.handleBubbles and "on" or "off", ns.isRetail and "retail" or "classic",
-			Num(UIParent:GetWidth()), Num(UIParent:GetHeight()), Num(UIParent:GetEffectiveScale()),
-			letterbox and ns.Flag(letterbox:IsShown()) and Num(letterbox.top:GetHeight()) or "off", Num(TopLine())))
-	else
-		ns.Log("bubbles", "tracing stopped")
-	end
-	return tracing
 end
 
 -- Whether a bubble saying exactly this text is showing on screen (so its chat
@@ -863,16 +425,10 @@ function ns.IsBubbleOnScreen(text)
 	for _, bubble in ipairs(C_ChatBubbles.GetAllChatBubbles(false)) do
 		if ns.Reachable(bubble) and ns.Flag(bubble:IsVisible())
 			and SaysText(bubble, text) then
-			-- (Ours showing for it, below the bar: on screen, wherever the game's is.)
 			local inside = bubble:GetChildren()
-			local state = inside and lifted[inside]
-			if state and state.copy and state.copy:IsShown() then
-				return true
-			end
 			-- (The whole of it - the box you see, its inside - in the world
 			-- frame's own units, inside the screen: one cut off at an edge can't
-			-- be read. Past the top counts too while Keep bubbles on screen
-			-- brings it down. Its centre where the edges can't be read.)
+			-- be read. Its centre where the edges can't be read.)
 			local box = inside and ns.Reachable(inside) and inside or bubble
 			local left, right, bottom, top = box:GetLeft(), box:GetRight(), box:GetBottom(), box:GetTop()
 			if not (Readable(left) and Readable(right) and Readable(bottom) and Readable(top)) then
@@ -884,40 +440,18 @@ function ns.IsBubbleOnScreen(text)
 				-- (From the world's own bottom: between the letterbox bars, Letterbox.lua.)
 				local up = ns.worldSqueeze or 0
 				left, right, bottom, top = left * scale, right * scale, bottom * scale - up, top * scale - up
-				local lifting = BubblesOn(ns.db) and ns.db.bubblesOffTop -- (Audit 2026-11-25)
 				if ns.speechWatch and placeTold ~= text then
 					placeTold = text -- (once a line: this is asked each frame while chat waits)
-					ns.Print(("speech: its bubble from %.0f, %.0f to %.0f, %.0f of %.0f x %.0f%s"):format(left, bottom,
-						right, top, width, height, lifting and " (kept on screen)" or ""))
+					ns.Print(("speech: its bubble from %.0f, %.0f to %.0f, %.0f of %.0f x %.0f"):format(left, bottom,
+						right, top, width, height))
 				end
-				if left >= 0 and right <= width and bottom >= 0 and (top <= height or lifting) then
+				if left >= 0 and right <= width and bottom >= 0 and top <= height then
 					return true
 				end
 			end
 		end
 	end
 	return false
-end
-
--- Our off-screen bubble showing for this line (Speech.lua): the game's, cut off
--- at the screen's edge, is hidden till it goes (or is reused), so its sliver
--- doesn't show beside ours.
-function ns.HideOffScreenBubble(text)
-	if not (C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles) then
-		return
-	end
-	HookBubbles() -- (its OnHide gives it back)
-	for _, bubble in ipairs(C_ChatBubbles.GetAllChatBubbles(false)) do
-		local inside = ns.Reachable(bubble) and bubble:GetChildren()
-		if inside and hooked[bubble] and SaysText(bubble, text) then
-			local state = StateOf(inside)
-			if state.copy then Release(inside, state) end
-			state.hidden = true
-			inside:SetAlpha(0)
-			local skin = skins[bubble]
-			if skin then skin:SetAlpha(0) end
-		end
-	end
 end
 
 -- How many bubbles the game keeps from addons (in instances, on retail): their
@@ -978,107 +512,30 @@ local BUBBLE_EVENTS = {
 local WATCH_FOR = 0.5
 local watchLeft = 0
 
--- A kind off while another sharing its game setting is on: a line of the off
--- kind has its bubble hidden as it shows, found by its text. Bubbles the game
--- keeps from addons (in instances, on retail) can't be read, so stay.
-local KIND_OF = { CHAT_MSG_SAY = "Say", CHAT_MSG_YELL = "Yell", CHAT_MSG_PARTY = "Party",
-	CHAT_MSG_PARTY_LEADER = "Party", CHAT_MSG_MONSTER_SAY = "NPC", CHAT_MSG_MONSTER_YELL = "NPC",
-	CHAT_MSG_MONSTER_PARTY = "NPC" }
-ns.BUBBLE_KIND_OF = KIND_OF -- (Chat.lua)
-local hideLines = {} -- text -> until when its bubble is looked for
-
-local function HideKindBubbles()
-	local now = GetTime()
-	for text, untilTime in pairs(hideLines) do
-		if now > untilTime then
-			hideLines[text] = nil
-		else
-			ns.HideOffScreenBubble(text) -- (its OnHide gives it back)
-		end
-	end
-end
-
 local watcher = CreateFrame("Frame")
 local function OnUpdate(self, elapsed)
-	if next(hideLines) then HideKindBubbles() end
 	StyleBubbles()
-	if BubblesOn(ns.db) then HookBubbles() end -- (Audit 2026-11-25)
 	watchLeft = watchLeft - elapsed
 	if watchLeft <= 0 then
 		ns.SetOnUpdate(self, nil)
 	end
 end
 
--- And once a second while the page is on: the Calm Timer running out, a
--- camera mode starting, a rule's other words.
-local ticker = CreateFrame("Frame")
--- (Runs only while the page is on, once a second on a game timer: no loop
--- at all otherwise.)
--- (Audit 2026-11-25: with the switch it's under turned off, it runs once more
--- to put the game's bubble settings back, then stops.)
-local wasOn = false
--- Whether any kind's row can change where it is (not Always, or a rule):
--- with every row shown everywhere, the game's settings are written as you
--- enter a place or a fight starts or ends (ns.ApplyBubbles) and the second's
--- look finds nothing new. Read once per settings change (ns.SettingsGate).
--- It read both settings and saved them every second, with nothing set.
--- 2026-12-03, Tools/inert-plan.md.
-local RowsVary = ns.SettingsGate(function()
-	local db = ns.db
-	for kind, row in pairs(BUBBLE_ROWS) do
-		if not db["bubbles" .. kind .. "Always"] or (ns.RuleTest and ns.RuleTest(row)) then return true end
-	end
-	return false
-end)
-ns.FeatureLoop(ticker, function()
-	if BubblesOn(ns.db) then
-		ApplyCVars(ns.db)
-		wasOn = true -- (written: put back as the page goes off)
-	elseif wasOn then
-		ns.ApplyBubbles()
-	end
-end, function()
-	local on = BubblesOn(ns.db)
-	-- (On and not yet written, or off with ours still to put back: once.)
-	return on and (RowsVary() or not wasOn) or (not on and wasOn)
-end, 1)
-
--- The settings changing (on the page, a profile, a reset) or a new place.
-function ns.ApplyBubbles()
-	local db = ns.db
-	if not db then return end
-	local on = BubblesOn(db) -- (Audit 2026-11-25: with the switches it's under)
-	if on then
-		ApplyCVars(db)
-	elseif wasOn then
-		RestoreCVars()
-	end
-	wasOn = on
-	StyleBubbles()
-	if on then HookBubbles() end
-end
-
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
-watcher:RegisterEvent("ZONE_CHANGED_NEW_AREA")
--- (The grid's rows can follow fights, your target and your group, too.)
-local SITUATION_EVENTS = { PLAYER_REGEN_DISABLED = true, PLAYER_REGEN_ENABLED = true, PLAYER_TARGET_CHANGED = true,
-	GROUP_ROSTER_UPDATE = true }
-for event in pairs(SITUATION_EVENTS) do watcher:RegisterEvent(event) end
 for _, event in ipairs(BUBBLE_EVENTS) do
 	pcall(watcher.RegisterEvent, watcher, event) -- (not every client has every event)
 end
-watcher:SetScript("OnEvent", ns.Profiled("chat bubbles event", function(self, event, text)
-	if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" or SITUATION_EVENTS[event] then
-		ns.ApplyBubbles()
-	elseif KIND_OF[event] and ns.BubbleKindOff(KIND_OF[event]) then
-		if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
-			hideLines[text] = GetTime() + WATCH_FOR
-		end
-		watchLeft = WATCH_FOR
-		ns.SetOnUpdate(self, OnUpdate)
-	-- (Also while the Style page is on, or any bubble is still styled from
-	-- before.) (And while the page is on at all, to keep new bubbles off the top.)
-	elseif ns.db and (BubblesOn(ns.db) or ns.StyleOn("bubblesStyle") or Styled()) then -- (Audit 2026-11-25)
+watcher:SetScript("OnEvent", ns.Profiled("chat bubbles event", function(self, event)
+	if event == "PLAYER_ENTERING_WORLD" then
+		self:UnregisterEvent(event)
+		-- (The Chat Bubbles page wrote the game's two options over yours, and kept yours: put back
+		-- once, the page being gone. A frame on: after a cut off shoulder calibration's own.)
+		C_Timer.After(0, function()
+			ns.RestoreCVar("chatBubbles")
+			ns.RestoreCVar("chatBubblesParty")
+		end)
+	-- (Only while the Style page is on, or any bubble is still styled from before.)
+	elseif ns.StyleOn("bubblesStyle") or Styled() then
 		watchLeft = WATCH_FOR
 		ns.SetOnUpdate(self, OnUpdate)
 	end
@@ -1170,36 +627,4 @@ function ns.MakeBubblePreview(parent, width)
 	end
 	holder:SetScript("OnShow", holder.Refresh)
 	return holder
-end
-
--- The welcome window's Chat Bubbles demo (ShowMe.lua): the preview's two
--- bubbles over the world, in your bubble look: a /say in the middle of the
--- screen, a yell to its right. Over the faded window (no one need speak:
--- a real /say from here would go to everyone around you).
-local demoBubbles
-function ns.ShowBubbleDemo(on)
-	if not on then
-		if demoBubbles then demoBubbles:Hide() end
-		return
-	end
-	if not demoBubbles then
-		demoBubbles = CreateFrame("Frame", nil, UIParent)
-		demoBubbles:SetAllPoints(UIParent)
-		demoBubbles:SetFrameStrata("FULLSCREEN")
-		demoBubbles:EnableMouse(false)
-		demoBubbles.say, demoBubbles.yell = PreviewBubble(demoBubbles), PreviewBubble(demoBubbles)
-		demoBubbles.say:SetPoint("BOTTOM", demoBubbles, "CENTER", -60, 120)
-		demoBubbles.yell:SetPoint("BOTTOMLEFT", demoBubbles, "CENTER", 260, 40)
-	end
-	local look, info = Look(), _G.ChatTypeInfo or {}
-	DressPreviewBubble(demoBubbles.say, look, ns.L["Has anyone seen my turnip? It was right here a moment ago."],
-		info.SAY or { r = 1, g = 1, b = 1 }, 240)
-	DressPreviewBubble(demoBubbles.yell, look, ns.L["For the Alliance!"], info.YELL or { r = 1, g = 0.25, b = 0.25 }, 240)
-	demoBubbles:Show()
-end
--- (For the shelf's test: shown, and the /say bubble's place and size.)
-function ns.BubbleDemoState()
-	if not (demoBubbles and demoBubbles:IsShown()) then return false end
-	local say = demoBubbles.say
-	return say:IsVisible(), say:GetWidth(), say:GetHeight()
 end

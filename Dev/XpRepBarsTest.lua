@@ -433,25 +433,5 @@ ns.TestKit.Define({
 			TraceDump(r, "steps 1-4, by anything but StatusBars.lua")
 			r:Verdict(others == 0, ("only the stand-ins set the bars' alpha (%d other sets)"):format(others))
 		end },
-		{ key = "page", title = "the Show Advanced page", seconds = 5, run = function(r)
-			r:Set("xpPeek", true) r:Set("repPeek", false)
-			ns.OpenOptions("Info bars")
-			r:Sleep(1.5)
-			local controls = ns.infoBarsControls
-			r:Verdict(controls ~= nil, "the page was made")
-			if controls then
-				local clear = true
-				for i, control in ipairs(controls) do
-					local hits = r:Overlaps(control, controls.root)
-					if #hits > 0 then
-						clear = false
-						r:Log(("control %d overlaps: %s"):format(i, table.concat(hits, "; ")))
-					end
-				end
-				r:Verdict(clear, "no control overlaps another")
-			end
-			r:Shot("Menus & Info, Show Advanced (XP on, rep off: greyed)")
-			ns.TestKit.CloseSettings()
-		end },
 	},
 })

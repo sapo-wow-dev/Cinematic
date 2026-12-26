@@ -322,7 +322,7 @@ local ALIASES = {
 	minimapzone = "zone name|location",
 	minimaptracking = "tracking|find herbs|find minerals",
 	minimapcalendar = "calendar|events",
-	quests = "quest|quests|objectives|quest log|tracker|quest tracker",
+	quests = "quest|quests|objectives|quest log|tracker|quest tracker|objective tracker",
 	waypoint = "waypoint|quest arrow|arrow",
 	buffs = "auras|debuffs|status effects|buff bar|debuff bar",
 	swing = "auto attack|melee timer|swing",
@@ -477,20 +477,18 @@ local function InterfaceTops()
 			table.sort(item.parts, function(a, b) return a.at < b.at end)
 		end
 	end
-	-- Nameplates and chat bubbles: a row each for its whole page (one per unit
+	-- Nameplates: a row for its whole page (one per unit
 	-- would be a row for everyone nearby), with no frame to point at.
-	for i, overhead in ipairs({ { "overhead:plates", "Nameplates", ns.PlatesWhy },
-		{ "overhead:bubbles", "Chat Bubbles", why.BubblesWhy } }) do
+	for i, overhead in ipairs({ { "overhead:plates", "Nameplates", ns.PlatesWhy } }) do
 		local ok, status, reasons = pcall(overhead[3] or error)
 		if ok and type(reasons) == "table" then
 			local item = { key = overhead[1], title = L[overhead[2]], status = status, kind = Kind(status),
 				reasons = reasons, main = MainReason(reasons), section = "overhead",
-				sectionLabel = L[SECTION_LABEL.overhead], at = i, wholePage = true, settingsPage = overhead[2] == "Nameplates"
-					and "Nameplates" or "Chat bubbles" }
+				sectionLabel = L[SECTION_LABEL.overhead], at = i, wholePage = true, settingsPage = overhead[2] }
 			tops[#tops + 1] = item
 			-- The nameplates showing now, each a row under it with what holds
 			-- it up (ns.PlateItemsWhy, Effects): listed while it's open.
-			local okPlates, plates = pcall(overhead[2] == "Nameplates" and ns.PlateItemsWhy or tostring)
+			local okPlates, plates = pcall(ns.PlateItemsWhy or tostring)
 			if okPlates and type(plates) == "table" and #plates > 0 then
 				item.parts, item.partsLabel = {}, L["%d plates"]
 				for at, plate in ipairs(plates) do

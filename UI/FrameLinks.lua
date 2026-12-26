@@ -33,9 +33,9 @@ ns.LINK_GROUPS = {
 	} },
 	-- (Its addons' trackers fade with the Quest tracker row as their support
 	-- files add them, linked or not: the link says which addon's it is.)
-	{ key = "quests", label = "Quest tracker", page = "Quest Tracker Links", parts = {
+	{ key = "quests", label = "Objective tracker", page = "Quest Tracker Links", parts = {
 		{ key = "questtracker", label = "Tracker",
-			tip = "The quest list. It comes up as the Quest tracker row and this page say." },
+			tip = "The quest list. It comes up as the Objective tracker row and this page say." },
 	} },
 	-- (These fade as their support files set them up, linked or not: the
 	-- link says which addon's frame each part is.)
@@ -736,12 +736,12 @@ end
 local LINK_TABS = {
 	{ page = "Unit Frame Links", label = "Unit Frames", name = "Unit Frame Links", groups = { "units", "prd" },
 		tip = "Which supported addon's frames stand in for the unit frames and your resource bars." },
-	{ page = "Buffs Links", label = "Buffs & Debuffs", name = "Buff Links", groups = { "buffs" },
+	{ page = "Buffs Links", label = "Buffs", name = "Buff Links", groups = { "buffs" },
 		tip = "Which supported addon's frames stand in for your buffs and debuffs." },
 	{ page = "Minimap Links", label = "Minimap", name = "Minimap Links", groups = { "minimap" },
 		tip = "Which supported addon's frames stand in for the minimap's parts." },
-	{ page = "Quest Tracker Links", label = "Quest Tracker", name = "Quest Tracker Links", groups = { "quests" },
-		tip = "Which supported addon's frames stand in for the quest tracker." },
+	{ page = "Quest Tracker Links", label = "Objective Tracker", name = "Objective Tracker Links", groups = { "quests" },
+		tip = "Which supported addon's frames stand in for the objective tracker." },
 	{ page = "Chat Links", label = "Chat", name = "Chat Links", groups = { "chat" },
 		tip = "Which frame each part of the chat is: the game's, or an addon's that draws its own." },
 	{ page = "Cooldown Links", label = "Cooldown Manager", name = "Cooldown Manager Links", groups = { "cooldowns" },

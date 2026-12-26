@@ -358,23 +358,6 @@ ns.TestKit.Define({
 			ns.plates.nearYards = nil
 			r:Sleep(2)
 			r:Shot("CineMode: Enemies within ~30 yd")
-			-- The row on the Nameplates page: its label whole, before the grid.
-			if InCombatLockdown() then return r:Skip("in a fight: the settings stay shut") end
-			pcall(ns.OpenOptionsAt, "Nameplates", ns.L["Enemies in"])
-			r:Sleep(0.8)
-			local label = ns.nearbyRowLabel
-			if not (label and label:IsVisible()) then
-				r:WaitFor("Open Interface > Nameplates, Enemy tab.", {
-					check = function() return ns.nearbyRowLabel and ns.nearbyRowLabel:IsVisible() end })
-				label = ns.nearbyRowLabel
-			end
-			if not (label and label:IsVisible()) then return r:Fail("the Enemies within ~30 yd row isn't shown") end
-			local grid = ns.nearbyYardsGrid
-			r:Verdict(not label:IsTruncated(), "the label whole: " .. tostring(label:GetText()))
-			local labelRight, gridLeft = label:GetLeft() and (label:GetLeft() + label:GetStringWidth()), grid and grid:GetLeft()
-			r:Verdict(labelRight and gridLeft and labelRight <= gridLeft, ("the label ends before the grid (%s of %s)"):format(
-				tostring(labelRight and math.floor(labelRight)), tostring(gridLeft and math.floor(gridLeft))))
-			r:Shot("Nameplates page: Enemies within ~30 yd", { behind = label:GetParent() })
 		end },
 		-- 5 fight: both on (a Smart row within ~30 and Enemies within ~30 yd,
 		-- CineMode on), your pet's plate up if you have one: no blocked action
@@ -422,20 +405,15 @@ ns.TestKit.Define({
 		{ key = "ladder", title = "Show within, Enemies in and the render distances", run = function(r)
 			local W = ns.PlateWithin
 			if InCombatLockdown() then return r:Skip("in a fight") end
-			for _, tab in ipairs({ { "plateWithinNPCs", "Friendly NPCs" },
-				{ "plateNearYards", "Enemy" }, { W.RENDER.NPCs, "Settings" } }) do
-				pcall(ns.OpenOptionsAt, "Nameplates", nil, tab[1])
-				r:Sleep(0.8)
-				local box = tab[1] == "plateNearYards" and ns.nearbyYardsPick or tab[1] == W.RENDER.NPCs and ns.plateRenderBox
-					or ns.plateWithinRows and ns.plateWithinRows[tab[1]]
-				r:Verdict(box and box:IsVisible() or false, "the " .. tab[2] .. " tab's new row is on screen")
-				if box and box:IsVisible() then r:Shot("Nameplates page, " .. tab[2], { behind = box:GetParent() }) end
+			for _, tab in ipairs({ { "plateWithinNPCs", "Friendly NPCs" }, { "plateNearYards", "Enemies" },
+				{ W.RENDER.NPCs, "Render distance" } }) do
+				r:Verdict(ns.OpenSettingByKey(tab[1]) and true or false, tab[2] .. ": its choice found on the Nameplates page")
+				r:Sleep(1)
+				local entry = ns.FindEntryOf(tab[1])
+				local spot = entry and entry.edges and entry.edges.top
+				r:Verdict(spot and spot:IsVisible() or false, tab[2] .. ": its choice is on screen")
+				r:Shot("Nameplates page, " .. tab[2], { behind = SettingsPanel })
 			end
-			local label, pick, grid = ns.nearbyRowLabel, ns.nearbyYardsPick, ns.nearbyYardsGrid
-			local right, left = pick and pick:GetRight(), grid and grid:GetLeft()
-			r:Verdict(label and not label:IsTruncated() and right and left and right <= left or false,
-				("Enemies in: its label whole (cut %s), its pick before the grid (%s of %s)"):format(
-					tostring(label and label:IsTruncated()), tostring(right), tostring(left)))
 			-- (What each step measures with: qc10b's 20 answered as 30 and nothing said so. Looked for as long as
 			-- it takes to load, 15 s at most.)
 			for _, key in ipairs({ "helpful", "harmful" }) do

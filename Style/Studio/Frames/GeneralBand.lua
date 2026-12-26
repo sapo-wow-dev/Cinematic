@@ -138,11 +138,11 @@ do
 	local function Ringed() return ns.ThemeRing and ns.ThemeRing() ~= nil end
 	local function S(key, label, tip) return R.Switch(key, label, { tip = tip, test = Ringed }) end
 	local parts = {
-		{ id = "tracker", label = L["Quest tracker"], groups = {
+		{ id = "tracker", label = L["Objective tracker"], groups = {
 			R.Group("Look",
-				S("qtHeaders", L["Header bars"], L["Gives the quest tracker's header bars the theme's panel look."]),
+				S("qtHeaders", L["Header bars"], L["Gives the objective tracker's header bars the theme's panel look."]),
 				S("qtTitles", L["Quest name color"], L["Colors quest names in the theme's color."])),
-			R.Group("Text", S("qtFont", L["Text font"], L["Uses General's text font for the quest tracker headers."])),
+			R.Group("Text", S("qtFont", L["Text font"], L["Uses General's text font for the objective tracker headers."])),
 			R.Group("Bar", S("qtBars", L["Bars and buttons"],
 				L["Uses General's bar texture for progress bars, and the theme's color for the fold buttons."])),
 		} },

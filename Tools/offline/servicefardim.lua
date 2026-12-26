@@ -36,10 +36,11 @@ ns.SetPlateBody(plate, 0, 1, 0, 0.5, 1)
 ns.SetPlateBody(plate, 1, 0)
 Check("14 name gone: mark gone", ns.plateSightNear.service[plate] == nil, ns.plateSightNear.service[plate])
 
--- The slider is on the Friendly NPCs tab's page (made on first open: made here).
+-- The slider is in the Nameplates page's NPC lines (made on first open: made here, its closed lines too).
 for _, entry in ipairs(ns.lazySettingsPages or {}) do
 	if not entry.made then entry.Make("servicefardim") end
 end
+if ns.MakeShowBodies then ns.MakeShowBodies() end
 -- (Found by what dragging it sets: the stand-in's sliders keep no range.)
 local found
 for i = 1, 2000 do
@@ -56,7 +57,7 @@ Check("15 its slider sets it", found ~= nil)
 if found then
 	ns.db.nameServiceFarDim = 0
 	found:Refresh()
-	Check("16 its value reads 0%", tostring(found.title:GetText() or ""):find("^|cffffd1000%%|r$") ~= nil,
+	Check("16 its value at 0 reads Hidden", tostring(found.title:GetText() or ""):find("^|cffffd100Hidden|r$") ~= nil,
 		found.title:GetText())
 end
 ns.db.nameServiceFarDim = 0

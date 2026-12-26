@@ -33,7 +33,7 @@ local WORDS = { ERR_INV_FULL = "Inventory is full.", ERR_SPELL_FAILED_S = "%s", 
 local SECRET = {}
 local frame
 -- luacheck: push ignore 111 112 113 121 122 142 143
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
 	InCombatLockdown = function() return fighting end
 	UnitAffectingCombat = function() return fighting end
 	GetTime = function() return now end
@@ -229,7 +229,7 @@ Pass(false)
 -- 2b Errors with a blank in their text ("Missing reagent: %s"), filled in as
 -- the game sends them. (sharedSecret is on from above: a fresh copy of the file.)
 do
-	local first, firstPage = E, ns.CreateErrorTextPage
+	local first = E
 	local chunk = assert(loadfile("UI/ErrorText.lua"))
 	chunk("Cinematic", ns)
 	E = ns.ErrorText
@@ -306,7 +306,7 @@ do
 	E.SetHidden(Find("twins need"), true)
 	Check(twins == 1 and Send(57, "Twins need 4 here") == 0 and Send(57, "Twins need Foo here") == 0, "two texts that read alike: one line, both hidden", twins)
 	E.SetHidden(Find("twins need"), false)
-	E, ns.ErrorText, ns.CreateErrorTextPage = first, first, firstPage
+	E, ns.ErrorText = first, first
 end
 
 -- 3 The lists and the page.
@@ -325,35 +325,32 @@ local seen, hidden = E.Others()
 Check(#seen == 2 and seen[1].text == "Interrupted" and #hidden == 0, "seen: newest first, once each, the common ones left out", #seen)
 for i = 1, 40 do E.OnError(nil, nil, 57, "line " .. i) end
 Check(#E.recent == 20, "20 kept at most", #E.recent)
-local canvas
-for _, f in ipairs(wow.frames) do if f.pageName == "Error Messages" then canvas = f end end
-Check(canvas ~= nil, "the page is there")
-if ns.MakeLazyPages then pcall(ns.MakeLazyPages) end
-if canvas and canvas._scripts.OnShow then
-	local ok, err = pcall(canvas._scripts.OnShow, canvas)
-	Check(ok, "it opens", err)
-end
-local page = E.page
-Check(page ~= nil, "its lines are made")
-if page then
-	page.Lay()
-	local function Row(text)
-		for _, row in ipairs(page.rows) do if row:IsShown() and row.entry.text:find(text, 1, true) then return row end end
+-- Its line on Menus & Info: a chip per common message, and per one you've hidden.
+for _, entry in ipairs(ns.lazySettingsPages) do if entry.name == "HUD:interface" then entry.Make("errortext") end end
+local P = ns.showPages and ns.showPages["HUD:interface"]
+Check(P ~= nil and P.lineOf.errors ~= nil, "its line is there")
+if P then P.MakeAll() end
+local function Chip(text)
+	for _, field in ipairs(P.lineOf.errors.row.fields) do
+		for _, chip in ipairs(type(field.items) == "function" and field.items() or field.items or {}) do
+			local words = type(chip.text) == "function" and chip.text() or chip.text
+			if type(words) == "string" and words:find(text, 1, true) then return chip end
+		end
 	end
-	local row = Row("Not enough rage")
-	Check(row ~= nil and not row:GetChecked(), "Not enough rage listed, not ticked")
-	if row then
-		row:SetChecked(true)
-		row._scripts.OnClick(row)
-		Check(db.hideErrorTypes == "ERR_OUT_OF_RAGE" and Row("Not enough rage"):GetChecked(), "its tick hides it")
+end
+do
+	local chip = Chip("Not enough rage")
+	Check(chip ~= nil and not chip.on(), "Not enough rage listed, not lit")
+	if chip then
+		chip.click(true)
+		Check(db.hideErrorTypes == "ERR_OUT_OF_RAGE" and Chip("Not enough rage").on(), "its chip hides it")
 		Check(Send(359, "Not enough rage") == 0, "and it's gone")
+		chip.click(false)
+		Check(db.hideErrorTypes == "" and not chip.on(), "and clicked again it's back")
 	end
 end
 -- DaylightUI drawing the errors itself (its calls as read in its Core.lua and ErrorText.lua).
-if page then
-	local function Line(text)
-		for _, row in ipairs(page.rows) do if row:IsShown() and row.entry.text:find(text, 1, true) then return row end end
-	end
+do
 	db.hideErrorTypes = ""
 	Pass(false)
 	local addonUp, up, style = ns.AddonUp, true, true
@@ -362,14 +359,16 @@ if page then
 		return style and id and "errortext" or BLACK_LISTED_MESSAGE_TYPES[id] and "game" or nil end })
 	local before = BLACK_LISTED_MESSAGE_TYPES[3]
 	BLACK_LISTED_MESSAGE_TYPES[3] = true -- (claimed)
-	local function Says(text) page.Lay() local row = Line("Inventory is full") return row and row.liveTip:find(text, 1, true) ~= nil, row end
-	-- (The stand-in's IsEnabled is always true: what the page sets, kept here.)
-	for _, each in ipairs(page.rows) do rawset(each, "SetEnabled", function(self, on) self.usable = on end) end
-	local says, row = Says("DaylightUI shows")
-	Check(E.DrawnByDaylight() and says and not row:GetChecked() and not row.usable, "DaylightUI draws the errors: said so, not ticked as hidden")
+	local function Says(text)
+		local chip = Chip("Inventory is full")
+		local dim = chip and chip.dim()
+		return type(dim) == "string" and dim:find(text, 1, true) ~= nil, chip
+	end
+	local says, chip = Says("DaylightUI shows")
+	Check(E.DrawnByDaylight() and says and not chip.on(), "DaylightUI draws the errors: said so, not lit as hidden")
 	style = false
-	says, row = Says("Already hidden")
-	Check(not E.DrawnByDaylight() and says and row:GetChecked(), "its error text off: as any other addon's hiding")
+	says, chip = Says("Already hidden")
+	Check(not E.DrawnByDaylight() and says and not chip.on(), "its error text off: as any other addon's hiding")
 	style, up = true, false
 	Check(not E.DrawnByDaylight(), "DaylightUI not running: nothing asked")
 	BLACK_LISTED_MESSAGE_TYPES[3], ns.AddonUp = before, addonUp

@@ -380,37 +380,6 @@ ns.TestKit.Define({
 		-- the cards (a rounded box a group: arrow, icon, name, frames as chips,
 		-- On/Off; the open one its settings and Delete): Test A open, Test Off
 		-- shut with its Off line.
-		{ key = "stagepage", title = "the Hover Groups page: an open group shows its frames", handsOff = true,
-			run = function(r)
-			r:Set("mouseover", true)
-			r:Set("hoverGroups", { { name = "Test A", members = { "quests", "buffs" }, triggers = {} },
-				{ name = "Test Off", members = { "minimap" }, triggers = {}, off = true } })
-			ns.db.sectionsOpen = ns.db.sectionsOpen or {}
-			r:Keep("open", { ["Mouseover groups/name:Test A"] = ns.db.sectionsOpen["Mouseover groups/name:Test A"] })
-			ns.previewRows = nil
-			ns.db.sectionsOpen["Mouseover groups/name:Test A"] = true
-			ns.OpenOptions("Mouseover groups")
-			r:Sleep(2)
-			local rows = ns.previewRows
-			-- (The mouse is wherever it was left: a card it's on holds its frames up
-			-- too, by design, so the minimap is expected exactly when it's on Test
-			-- Off's card. ns.hoverPagePointed: the card's number, nil for none.)
-			local pointed = ns.hoverPagePointed
-			local pointedGroup = pointed and ns.db.hoverGroups[pointed]
-			local pointedName = pointedGroup and pointedGroup.name
-			r:Log(("preview rows with Test A open: quests %s, buffs %s, minimap %s; the mouse is on card %s"):format(
-				tostring(rows and rows.quests), tostring(rows and rows.buffs), tostring(rows and rows.minimap),
-				tostring(pointedName)))
-			r:Verdict(rows and rows.quests and rows.buffs and (rows.minimap and true or false) == (pointedName == "Test Off"),
-				"an open group's frames are up (the rest faded), no other group's unless the mouse is on its card")
-			r:Sleep(1)
-			r:Shot("the Hover Groups page: Test A open, its frames up, the rest faded")
-			ns.db.sectionsOpen["Mouseover groups/name:Test A"] = nil
-			local window = _G.SettingsPanel
-			if window and window:IsShown() and HideUIPanel then pcall(HideUIPanel, window) end
-			r:Sleep(1)
-			r:Verdict(ns.previewRows == nil, "the page left: the frames are let go")
-		end },
 	},
 })
 

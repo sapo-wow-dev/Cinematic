@@ -502,7 +502,9 @@ local DEFAULTS = {
 	chatShowWhileTyping = false, -- typing brings up the chat windows, not just the input box
 	chatHideOwn = false, -- your own messages (emotes, say, party...) don't show chat (off to start since 2026-11-30; setups from before keep it on: Migrations.lua's hideOwnOnV1)
 	chatOwnNoBubble = true, -- ...except lines you type that have no bubble (whispers, guild...)
-	chatHideBubbled = true, -- say/yell you can see as a bubble on screen doesn't show chat
+	-- (Unread since 2026-12-26, speech from behind you gone, kept for the profiles that carry them: from here
+	-- to speechBehindTailPos.)
+	chatHideBubbled = true, -- say/yell you can see as a bubble on screen doesn't show chat (always so now)
 	chatSpeechBehind = false, -- ...and one with no bubble on screen shows low on the screen instead
 	chatSpeechEmotes = true, -- ...emotes (no bubble ever) show there too, in a bubble with no tail
 	speechBehindName = true, -- ...with who said it ("Name says: ")
@@ -516,7 +518,7 @@ local DEFAULTS = {
 	speechBehindTailTop = true, -- ...its bubble's tail on top, pointing up
 	speechBehindTailFlip = true, -- ...mirrored, curling the other way
 	speechBehindTailPos = 0.8, -- ...along the bubble: 0 its left end, 0.5 the middle, 1 its right end
-	-- (Where those lines show: speechBehindX/Y, the Move box's middle and
+	-- (Where those lines showed, Emote Vision's card still over it: speechBehindX/Y, the Move box's middle and
 	-- bottom as a share of the screen's width and height (0-1), so it keeps
 	-- its place at any resolution or UI scale; none: beside the chat window.)
 	chatPeekBackground = true, -- a message shows the chat window's background with it
@@ -1780,8 +1782,10 @@ DEFAULTS.handleMinimap = true
 DEFAULTS.handleQuests = true -- Quest tracker
 DEFAULTS.handleBuffs = true -- Buffs/debuffs
 DEFAULTS.handleChat = true
--- Chat bubbles page (off: the game's own settings, as you left them).
+-- Chat bubbles page: gone 2026-12-26, the game's own two options decide. Unread, kept for the profiles that carry them.
 DEFAULTS.handleBubbles = false
+DEFAULTS.bubblesOffTop = true
+DEFAULTS["tabOn:Bubble Style/page:2"] = true
 -- Its grid: bubbles<Say|Yell|Party|NPC>OffAlways, and OffIn<where> (ns.EFFECT_OFF_WHERE),
 -- ticked = no bubbles there. Say, Yell and Party are players'; NPC all NPCs'
 -- speech. (Yell and NPC were never old settings: they only get their defaults

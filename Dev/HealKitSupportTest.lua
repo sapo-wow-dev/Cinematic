@@ -576,9 +576,9 @@ local function TargetShow(r)
 	ns.TestSteps.Cine(r, false)
 end
 
--- The In a party card with HealKit on and raid-style party frames (stood in:
--- the game's answer alone is replaced): it reads "Drawn by HealKit" and sets
--- the Party frames row HealKit follows (ns.PartyStandIn).
+-- The Party & Raid page with HealKit on and raid-style party frames (stood in:
+-- the game's answer alone is replaced): the Party frames line HealKit follows
+-- is there and opens (ns.PartyStandIn).
 local raidStyleWas
 local function RaidStyleBack()
 	if raidStyleWas then ns.RaidStyleParty, raidStyleWas = raidStyleWas, nil end
@@ -593,22 +593,10 @@ local function Page(r)
 	ns.RaidStyleParty = function() return true end
 	ns.HandleSlash("find row:party")
 	r:Sleep(2)
-	local seen = {}
-	local function Walk(frame, depth)
-		if depth > 25 or (frame.IsForbidden and frame:IsForbidden()) then return end
-		for _, region in ipairs({ frame:GetRegions() }) do
-			if region.GetText and ns.Flag(region:IsVisible()) then
-				local text = region:GetText()
-				if type(text) == "string" and text:find("^Drawn by") then seen[#seen + 1] = text end
-			end
-		end
-		for _, child in ipairs({ frame:GetChildren() }) do Walk(child, depth + 1) end
-	end
-	if SettingsPanel then Walk(SettingsPanel, 0) end
-	table.sort(seen)
-	local said = table.concat(seen, " | ")
-	r:Verdict(said:find("Drawn by HealKit", 1, true) ~= nil and ns.GroupFrames.PartyPage() == "party",
-		"the card reads: " .. said .. ", its rows " .. ns.GroupFrames.PartyPage())
+	local page = ns.showPages and ns.showPages["HUD:party"]
+	local line = page and page.lineOf.party
+	r:Verdict(ns.GroupFrames.PartyPage() == "party" and line ~= nil and ns.Flag(line:IsVisible()) and page.OpenNow() ~= nil,
+		"the Party & Raid page: the Party frames line there and open, its rows " .. ns.GroupFrames.PartyPage())
 	r:Shot("the Party tab, HealKit and raid-style party frames", { before = 0.3 })
 	RaidStyleBack()
 	Kit.CloseSettings()

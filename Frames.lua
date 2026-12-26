@@ -1027,7 +1027,7 @@ ns.SHOW_IN_CHILDREN = {
 	-- (Menus & Info's Show Advanced: the XP and rep bars' N% reveal, 2026-12-06.
 	-- Its Error Messages tab: UI/ErrorText.lua, 2026-12-11.)
 	showInInterface = { "handleInfoBars", "handleErrors" },
-	showInChat = { "handleChat", "handleBubbles" }, showInBuffs = { "handleBuffs" },
+	showInChat = { "handleChat" }, showInBuffs = { "handleBuffs" },
 	showInCooldowns = { "handleCooldowns" }, showInSwing = { "handleSwing" },
 	showInTimers = { "handleTimers" }, -- (Timers' Show Advanced: the stopwatch's reveal, GameTimers.lua, 2026-12-24)
 	mouseover = { "handleTooltips", "cursorHide" }, handlePlates = { "handlePlateIcons" },
@@ -1045,6 +1045,42 @@ for master, keys in pairs(ns.SHOW_IN_CHILDREN) do
 	for _, key in ipairs(keys) do
 		if ns.DEFAULTS[key] == nil then ns.DEFAULTS[key] = true end
 	end
+end
+-- The tabs those pages had until 2026-12-26 (Tools/show-one-page-plan.md: each page one list now). A tab's
+-- switch was made as its page was built; the switches a player turned off then are kept, so they're here, over
+-- the same settings. (Names' and Nameplates' tabs: Effects.lua reads theirs too.)
+do
+	local function Tab(key, page, settings, prefix)
+		ns.DEFAULTS[key] = true
+		ns.SetPageMaster({ key }, page)
+		for name in settings:gmatch("%S+") do ns.SetPageMaster({ (prefix or "") .. name }, key) end
+	end
+	local SERVICES = "Bank ClassOnly Flight Inn Other Profession Quest Repair Stable Trainer Vendor"
+		.. (ns.isRetail and "" or " Questie")
+	for page = 2, 5 do Tab("tabOn:Chat/page:" .. page, "handleChat", page == 5 and "updateNotice" or "") end
+	if not ns.isRetail then
+		Tab("tabOn:Gamepad/tab:1", "handleGamepad", "showInteractPrompt")
+		Tab("tabOn:Gamepad/tab:2", "handleGamepad",
+			"gamepadBarsFadeIn gamepadBarsFadeOut gamepadPressButtons gamepadPressHold gamepadPressReveal padEditModeLayout")
+	end
+	local P, plates, names = "tabOn:Nameplates:", "handlePlates", "handleNames"
+	Tab(P .. "Enemy", plates, "followEnemyPlates plateNearYards plateOwnPartsEnemies plateOwnPartsEnemyMinions "
+		.. "plateOwnPartsEnemyMinor plateOwnPartsEnemyNPCs plateOwnPartsNeutralMinor plateOwnPartsNeutralNPCs")
+	Tab(P .. "Friendly", plates, "followFriendlyPlates plateOwnPartsFriendlyMinions plateOwnPartsFriends plateWithinFriendly")
+	Tab(P .. "FriendlyNPCs", plates, "followFriendlyNPCs plateOwnPartsFriendlyNPCs plateWithinNPCs")
+	Tab(P .. "FriendlyNPCs", plates, SERVICES, "plateService")
+	Tab(P .. "Instances", plates, "plateInstanceFriendlyMinions plateInstanceFriendlyNPCs plateInstanceFriends")
+	Tab(P .. "Settings", plates, "nameplateMaxDistance nameplatePlayerMaxDistance plateOffscreen")
+	Tab(P .. "Parts", plates, "")
+	Tab(P .. "Target", plates, "")
+	Tab(P .. "Names", names, "followEnemyNames")
+	Tab(P .. "NamesPlayers", names, "followFriendlyNames")
+	Tab(P .. "NamesService", names, "followFriendlyNPCNames nameServiceFarDim nameServiceShow")
+	Tab(P .. "NamesService", names, SERVICES, "nameService")
+	Tab(P .. "NamesExtras", names, "")
+	Tab(P .. "NamesTarget", names, "")
+	ns.SetPageMaster({ "minimapIndoors", "minimapKeepOre", "minimapKeepQuest", "minimapKeepQuestFor",
+		ns.isRetail and "minimapKeepPrey" or nil }, "minimapKeepOpen")
 end
 -- The fade groups that are no row's own, and the section of a frame in them
 -- that no row names (the possess bar, the quest timer).
@@ -3384,7 +3420,7 @@ ns.COMBAT_SHOW = {
 	-- The raid frames (raid-style party frames too), members and pets apart,
 	-- and the Raid Frame Manager (the tab at the left edge): the Standard
 	-- Frames page's Raid frames section (page = "raid").
-	{ key = "raidplayers", label = L["Players"], default = true, addon = "Blizzard_CompactRaidFrames",
+	{ key = "raidplayers", label = L["Raid frames"], default = true, addon = "Blizzard_CompactRaidFrames",
 		page = "raid", groups = { "raidplayers" } },
 	{ key = "raidpets", label = L["Pets"], default = true, addon = "Blizzard_CompactRaidFrames",
 		page = "raid", groups = { "raidpets" } },
@@ -3455,7 +3491,7 @@ ns.COMBAT_SHOW = {
 		frames = FRAME_GROUPS.belowminimap,
 		tip = L["Boxes under the minimap for a quest or scenario step, like a capture bar."] },
 	-- (groups too: an addon's unnamed tracker parts, found by its scanner.)
-	{ key = "quests", label = L["Quest tracker"], default = false, frames = FRAME_GROUPS.quests, groups = { "quests" },
+	{ key = "quests", label = L["Objective tracker"], default = false, frames = FRAME_GROUPS.quests, groups = { "quests" },
 		morePage = "Quest tracker" },
 	-- Retail's quest waypoint: its Always tick is the Minimap page's "Always
 	-- show the quest waypoint" (CINE_SHOW_SETTING).
@@ -3926,7 +3962,7 @@ ns.HOVER_TRIGGERS = {
 	{ key = "ping", label = L["Minimap ping"], tip = L["A group member pinging the minimap (Minimap page)."] },
 	{ key = "tracking", label = L["Tracking"],
 		tip = L["While the minimap stays up for herb, mineral or other tracking (Minimap page)."] },
-	{ key = "quest", label = L["Quest progress"], tip = L["Accepting a quest or progress on one (Quest tracker page)."] },
+	{ key = "quest", label = L["Quest progress"], tip = L["Accepting a quest or progress on one (Objective tracker page)."] },
 	{ key = "gamepad", label = L["Gamepad input"], gamepad = true, tip = L["Pressing a gamepad button (Gamepad Frames page)."] },
 	{ key = "roster", label = L["Group joins or leaves"],
 		tip = L["Someone joining or leaving your party or raid, or you joining or leaving one (Party & Raid page)."] },
@@ -3973,7 +4009,7 @@ ns.HOVER_GROUPS_DEFAULT = {
 		triggers = { ping = true, tracking = true } },
 	{ preset = "buffs", icon = "Interface\\Icons\\Spell_Holy_WordFortitude", name = L["Buffs"],
 		members = { "buffs", "buffcollapse" }, triggers = { aura = true } },
-	{ preset = "quests", icon = "Interface\\Icons\\INV_Misc_Note_01", name = L["Quest tracker"],
+	{ preset = "quests", icon = "Interface\\Icons\\INV_Misc_Note_01", name = L["Objective tracker"],
 		members = { "quests" }, triggers = { quest = true } },
 	{ preset = "gamepad", icon = "Interface\\Icons\\INV_Gizmo_01", name = L["Gamepad action bars"],
 		members = { "gamepadbars" }, triggers = { gamepad = true } },
@@ -4254,7 +4290,7 @@ do
 	-- A group of yours renamed: its Show in row's settings go with it, to the
 	-- new key (the ticks' lists, the rule, what it follows and its opacity).
 	local LISTS = { "cineShow", "combatShow", "quietShow", "camShow", "enemyShow", "friendlyShow", "bgShow", "worldShow",
-		"cityShow", "groupShow", "instanceShow", "frameRules", "rowFollow", "rowHiddenAlpha" }
+		"cityShow", "groupShow", "instanceShow", "frameRules", "rowFollow", "rowHiddenAlpha", "rowWas" }
 	function ns.RenameHoverGroupRow(settings, from, to)
 		if from == to then return end
 		for _, list in ipairs(LISTS) do

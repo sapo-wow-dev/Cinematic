@@ -111,34 +111,23 @@ if noStyle then
 	return
 end
 
--- (Since 2026-12-11, the user: "a style per page design but a master page that shows
--- all the styles": every look a Style tab on its feature's page, in its hub. No
--- palettes or gears left: the tab row is the way there and back. Each pair below:
--- the look's page shows a tab to its feature's page, the feature's page a tab to
--- the look, and neither any link icon.)
--- Style page = its feature's page, a tab on its row.
-local BACK = {
-	["Unit Style"] = "HUD:units", ["Unit Cast Style"] = "HUD:units",
-	["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
-	["Minimap Style"] = "HUD:minimap",
-	["Bubble Style"] = "Chat bubbles", ["Tooltip Style"] = "Tooltips",
-	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
-	["Name Style"] = "Nameplate Names", -- (a Style page again, 2026-12-10; the Names icon's tab 2026-12-06 to 12-10)
-	["Vitals Style"] = "Vitals Vision",
+-- (Since 2026-12-26, the user: "we added style to the left nav, so maybe we think about getting rid of tabs": a frame's
+-- look is a line under its page in the left list, its page has a gold link to it right of its title, and neither has tabs.
+-- Vitals Vision's look is still a tab of its page.)
+-- Style page = its feature's page: a gold link there, no tab here.
+local LINKS = {
+	["Unit Style"] = "HUD:units", ["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
+	["Minimap Style"] = "HUD:minimap", ["Bubble Style"] = "HUD:chat", ["Tooltip Style"] = "Tooltips",
+	["Nameplate Style"] = "Nameplates", ["Name Style"] = "Nameplates",
 }
--- Those going to a HUD icon with sub-tabs: the one each opens at (another picked first:
--- the user, 2026-11-24, Your Cast Bar's opened Unit frames; the tab back too, run qdfc4).
-local SECTION = { ["Unit Style"] = "units", ["Unit Cast Style"] = "units" }
+-- (Opened from the look before: Unit Style's Cast Bars, Nameplate Style's Smart.)
+local UNDER = { ["Unit Cast Style"] = "HUD:units", ["Nameplate Marks"] = "Nameplates" }
+-- Style page = its feature's page, a tab on its row.
+local BACK = { ["Vitals Style"] = "Vitals Vision" }
 -- Style pages with no feature page of their own: Combat Text (an icon of its own),
 -- Style's own.
 local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Style Themes", "Style Overrides",
 	"Interface Recolor", "Visions Style" } -- (All Visions: Style General's tab since 2026-12-11, the user)
--- Settings pages = the look its Style tab opens first (a row of looks: its first).
-local FORWARD = { -- (Vitals Vision: Edit theme under its More, vitalspage.lua)
-	["Nameplates"] = "Nameplate Style", ["Nameplate Names"] = "Name Style",
-	["Chat bubbles"] = "Bubble Style", ["Tooltips"] = "Tooltip Style", ["Minimap"] = "Minimap Style",
-}
-
 local function Open(name)
 	if ns.MakeLazyPages then ns.MakeLazyPages("stylebacklinks test") end
 	ns.OpenOptions(name)
@@ -179,12 +168,6 @@ local function TabCheck(page, want)
 	Check(tab ~= nil and Shown(content) == 0, ("%s: a tab to %s, no palette or gear (tab %s, %d links)"):format(page, want,
 		tostring(tab ~= nil), Shown(content)))
 	if tab and ns.PageMade(want) then
-		local section = SECTION[page]
-		if section and ns.OpenFramesSection then
-			ns.OpenFramesSection(section == "highlight" and "units" or "highlight")
-			content = Open(page)
-			tab = TabTo(content, want) or tab
-		end
 		local ok, err = pcall(tab:GetScript("OnClick"), tab, "LeftButton")
 		RunTimers()
 		-- (A row's Style tab opens the look last picked there: any of the looks, then.)
@@ -193,15 +176,32 @@ local function TabCheck(page, want)
 			for look in pairs(ns.STYLE_PAGES) do landed = landed or ns.PageOnScreen(look) end
 		end
 		Check(ok and landed, page .. ": its tab opens " .. want .. (ok and "" or (" (" .. tostring(err) .. ")")))
-		if section then
-			local now = ns.FramesSectionOpen and ns.FramesSectionOpen()
-			Check(now == section, ("%s: its tab back at the %s sub-tab (%s)"):format(page, section, tostring(now)))
-		end
 	end
 end
 
 for _, page in ipairs(Sorted(BACK)) do TabCheck(page, BACK[page]) end
-for _, page in ipairs(Sorted(FORWARD)) do TabCheck(page, FORWARD[page]) end
+for _, look in ipairs(Sorted(LINKS)) do
+	local page = LINKS[look]
+	local content = Open(page)
+	opened = opened + 1
+	local link
+	for _, each in ipairs(content and content.looks or {}) do if each.linkPage == look then link = each end end
+	Check(link ~= nil and TabTo(content, look) == nil and Shown(content) == 0,
+		("%s: a gold link to %s, no tab, palette or gear (%d links)"):format(page, look, Shown(content)))
+	if link then
+		local ok, err = pcall(link:GetScript("OnClick"), link, "LeftButton")
+		RunTimers()
+		Check(ok and ns.PageOnScreen(look), ("%s: its link opens %s%s"):format(page, look, ok and "" or " (" .. tostring(err) .. ")"))
+	end
+end
+for _, list in ipairs({ LINKS, UNDER }) do
+	for _, look in ipairs(Sorted(list)) do
+		local content = Open(look)
+		opened = opened + 1
+		Check(content ~= nil and TabTo(content, list[look]) == nil and Shown(content) == 0, look .. ": no tab back, palette or gear")
+		Check(ns.PageHub(look) == ns.PageHub(list[look]), look .. ": in its feature's hub")
+	end
+end
 for _, page in ipairs(NONE) do
 	if ns.settingsCanvases and ns.settingsCanvases[page] then
 		local content = Open(page)
@@ -218,14 +218,13 @@ end
 local looks = Sorted(ns.STYLE_PAGES)
 Check(#looks >= 15,("the looks read (%d)"):format(#looks))
 for _, page in ipairs(looks) do
-	local known = BACK[page] ~= nil
+	local known = BACK[page] ~= nil or LINKS[page] ~= nil or UNDER[page] ~= nil
 	for _, none in ipairs(NONE) do known = known or none == page end
 	Check(known, page .. " is in this test's lists")
 end
 
 if #missing > 0 then print("SKIP not on " .. client .. ": " .. table.concat(missing, ", ")) end
 for _, text in ipairs(wow.warnings or {}) do print("WARN " .. text) end
-Check(opened >= 17, -- (19 till Roll Vision's look went onto its page, 2026-12-25; 22 till Quest Vision's two went onto its page, 2026-12-25; 24 till Emote Vision's look went onto its page, 2026-12-25; 26 till Damage Vision's look went onto its page, 2026-12-26; 28 till Range Vision's went onto its page, 2026-12-25; 30 till the Letterbox's and Weather's looks went onto their own pages, 2026-12-26)
- ("opened %d pages"):format(opened))
+Check(opened >= 21, ("opened %d pages"):format(opened))
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

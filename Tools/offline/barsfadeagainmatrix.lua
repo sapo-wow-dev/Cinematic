@@ -107,19 +107,12 @@ Matrix.Run({
 	name = "bars-fade-again",
 	fixed = { client = client, qol = tostring(qol) },
 	dims = {
-		{ "window", { "speech", "rolls", "rollpanel" } },
+		{ "window", { "rolls", "rollpanel" } },
 		{ "fade", { "in", "out" } },
 	},
 	cell = function(c)
 		-- (The bars as they start: faded out in CineMode, or up out of it.)
 		Passes(c.fade == "in", 6)
-		if c.window == "speech" then
-			if not ns.SpeechBehindSpot then return "no speech" end
-			ns.SpeechBehindSpot() -- (made once, the first time: placed with the bars as they are)
-			Passes(c.fade == "out", 6)
-			local _, _, _, _, floor = ns.SpeechBehindSpot()
-			return Out(floor)
-		end
 		db.rollWindow, db.rollPlace = c.window == "rollpanel", "down"
 		if ns.CloseRollWindow then ns.CloseRollWindow() end
 		box:Show()
@@ -141,9 +134,8 @@ Matrix.Run({
 	pins = {
 		-- (Bars up after the fade: clear of them, 15 over their top 104.)
 		{ "fade=in", "bottom 119" },
-		-- (Bars gone: the game's spot (35), the speech lines' floor 10.)
+		-- (Bars gone: the game's spot, 35.)
 		{ "fade=out window=rolls", "bottom 35" },
-		{ "fade=out window=speech", "bottom 10" },
 		-- (Roll Vision on: since 2026-12-11 the game's rolls open in the top-left
 		-- area (ns.RollsTopLeft, the user's pick), its panels under them, far
 		-- above the bars either way: the fade doesn't move them. Were 119 in,

@@ -180,9 +180,6 @@ ns.SLOT_CHOICES = {
 			modules = {} },
 		{ part = "quietnpcs", label = "No NPC chatter", line = "Neither NPC speech nor public channels bring chat up",
 			modules = { "no-npc-chat" } },
-		{ part = "pure", label = "Quietest",
-			line = "No NPC chatter; speech from behind you shows low on the screen",
-			modules = { "no-npc-chat", "pure-chat" } },
 	} },
 	sound = { label = "Sound", page = "Audio", question = "How much music?",
 		about = "Cinematic can bring in music while its cameras play.", default = "standard", choices = {
@@ -234,7 +231,7 @@ ns.BUILTIN_PROFILES = {
 			"emote at you."],
 		picks = { layout = { forever = "preset" }, frames = "nofade", camera = "travel", vfx = "cinebars",
 			sound = "nomusic" },
-		modules = With("zone-card", "travel-cards", "no-visions", "no-custom-bubbles", "tint-light",
+		modules = With("zone-card", "travel-cards", "no-visions", "tint-light",
 			"advanced-pages-off", "exit-in-combat"),
 	},
 	{
@@ -265,7 +262,7 @@ ns.BUILTIN_PROFILES = {
 		-- (On Forever, the Cinematic layout and its Retail group bars; on retail
 		-- your own layout since 2026-12-13, Personal Resource Centered before.)
 		picks = { layout = { forever = "retail" }, frames = "pure",
-			bars = { forever = "split", retail = "pure" }, camera = "pure", vfx = "pure", chat = "pure" },
+			bars = { forever = "split", retail = "pure" }, camera = "pure", vfx = "pure", chat = "quietnpcs" },
 		-- (Its own Visions and cards, apart from the slots' choices: picking a
 		-- choice for a slot then leaves them as they are.)
 		-- (No view distance in bad weather since 2026-11-23: no profile changes your
@@ -286,7 +283,7 @@ ns.BUILTIN_PROFILES = {
 			"screen. Everything else is Cinema's: as little UI as possible, every camera, Vision and all the " ..
 			"atmosphere."],
 		picks = { layout = { forever = "retail" }, frames = "pure",
-			bars = { forever = "split", retail = "pure" }, camera = "pure", vfx = "pure", chat = "pure" },
+			bars = { forever = "split", retail = "pure" }, camera = "pure", vfx = "pure", chat = "quietnpcs" },
 		-- (The Shoulder Cam: its own, apart from the slots' choices.)
 		modules = With("zone-card", "travel-cards", "story-cards", "damage-vision", "vitals-vision",
 			"combat-vision", "cursor-hide", "music-calm",

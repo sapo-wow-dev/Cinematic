@@ -59,6 +59,7 @@ local PROFILE_TABLES = {
 	"frameRules", -- (none in any built-in profile: each starts with no Custom Visibility Rules)
 	"rowFollow", -- (the grids' Follow: which row each follows; Cinema's mana bar its resource bar)
 	"rowHiddenAlpha", -- (a row's own Opacity while hidden, its Rule editor: Frames.lua ns.RowHiddenAlpha)
+	"rowWas", -- (what a line was before Never or its switch: UI/ShowRow.lua. Not in db until a click needs it)
 	"tankHide", "healerHide", "damageHide", -- (the old Roles column's: loaded to become rules, ns.MigrateRoleHides)
 	"markNames", -- (the Nameplates page's rows' own names)
 	"cameraRows", -- (the Cameras page's rows: CameraRows.lua)
@@ -567,7 +568,7 @@ local function SettingsChanged(oneSetting)
 	if ns.BuildManagedList then ns.BuildManagedList() end
 	if ns.ForgetCombatShown then ns.ForgetCombatShown() end -- (the kept Show in list: Frames.lua)
 	if ns.plates and ns.plates.seen then ns.plates.seen.at = nil end -- (the plates' pass in full next: Effects.lua)
-	if ns.ApplyBubbles then ns.ApplyBubbles() end
+	if ns.RefreshBubbleStyle then ns.RefreshBubbleStyle() end
 	if ns.ApplyUnitFrameParts then ns.ApplyUnitFrameParts() end
 	if ns.RefreshActionBarStyle then ns.RefreshActionBarStyle() end
 	if ns.RefreshMinimapStyle then ns.RefreshMinimapStyle() end
@@ -1545,7 +1546,7 @@ function AgainstDefaults(saved, base)
 	for _, k in ipairs(PROFILE_TABLES) do
 		local list = saved[k] or base[k]
 		-- (Not Yours: a way back to a look on this profile, not part of how it looks.)
-		if type(list) == "table" and next(list) ~= nil and k ~= "plateThemeYours" then shared[k] = CopyTable(list) end
+		if type(list) == "table" and next(list) ~= nil and k ~= "plateThemeYours" and k ~= "rowWas" then shared[k] = CopyTable(list) end
 	end
 	EachRowSetting(saved, function(k, v) shared[k] = v end)
 	-- (Always said, so a code keeps each box as its maker had it.)
@@ -1612,6 +1613,10 @@ function ns.ProfileTableShaped(key, value)
 		-- at every fade of that row. 2026-12-10.)
 		for _, alpha in pairs(value) do
 			if type(alpha) ~= "number" then return false end
+		end
+	elseif key == "rowWas" then
+		for _, was in pairs(value) do
+			if type(was) ~= "table" then return false end
 		end
 	elseif key == "padStash" then
 		-- (The other input's kept values, as Take makes them: per side, rows' lists of

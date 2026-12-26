@@ -602,26 +602,6 @@ ns.TestKit.Define({
 			PanelsAt(r, "right")
 			PanelsAt(r, "left")
 		end },
-		{ key = "speech", title = "the speech box and its sinking lines", handsOff = true,
-			run = function(r)
-			if not ns.SpeechBehindSpot then return r:Skip("no speech from behind (UI/Speech.lua)") end
-			local db = ns.db or {}
-			if db.speechBehindX and db.speechBehindY then
-				r:Log("the Move box was dropped: the player's spot, not the rule's")
-			end
-			local left, bottom, width, height, floor = ns.SpeechBehindSpot()
-			if type(left) ~= "number" then return r:Fail("no spot") end
-			local barsTop = BarsTopUnder(left, left + width)
-			r:Fields("speech", {
-				box = function() return ("%s-%s x %s-%s"):format(R(left), R(left + width), R(bottom), R(bottom + height)) end,
-				sinkFloor = function() return Round(floor) end,
-				chat = function() return RectText(_G.ChatFrame1) end,
-				barsTopUnder = function() return Round(barsTop) end,
-			})
-			if db.speechBehindX and db.speechBehindY then return end
-			r:Verdict(not barsTop or bottom >= barsTop - 0.5, ("the box's bottom %s, the bars' top under it %s"):format(R(bottom), R(barsTop)))
-			r:Verdict(not barsTop or (floor or 0) >= barsTop - 0.5, ("the lines sink no lower than %s, the bars' top %s"):format(R(floor), R(barsTop)))
-		end },
 		-- Q9: the real bars' edges as the rule reads them (counted: shown,
 		-- bottom in the lower half, across from the holder). Q10: the lifted
 		-- holder against the game's frames stacked over the bars.

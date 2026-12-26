@@ -36,8 +36,8 @@ local KEY_ADDRESSES = {
 	editModeLayout = "CineMode/Edit Mode layout",
 	cooldownManagerOn = "Cooldown Manager/top", -- (the game's own switch: no box of ours)
 	prdOn = "CineMode/Edit Mode layout", -- (the game's own switch, with the layout centred on it)
-	prdOnFights = "Personal Resources", -- (the same switch, for fights that show it)
-	chatPeekChannelList = "Chat/Other",
+	prdOnFights = "HUD:prd", -- (the same switch, for fights that show it)
+	chatPeekChannelList = "HUD:chat",
 	-- (the effects' switches, set from their row of the Screen Effects grid, or the Letterbox page's)
 	-- (A teleport's camera goes with the other cameras' choices, though its switches are on Teleport Vision's page.)
 	teleportVisionCamera = "Scenes/Teleport Vision", teleportVisionScene = "Scenes/Teleport Vision",
@@ -181,8 +181,7 @@ ns.LAYOUT_PRESET = "*preset"
 -- its group replaces the one before.)
 local function Layout(key, name, layout, client, tip, also)
 	return { key = key, name = name, client = client, group = "layout", editMode = layout,
-		scope = { "CineMode/Edit Mode layout", "Standard Frames/Unit frames",
-			"Standard Frames/Personal Resource Display", "Personal Resources/Keep up" }, tip = tip,
+		scope = { "CineMode/Edit Mode layout", "HUD:units", "HUD:prd" }, tip = tip,
 		apply = function(set, onClient)
 			set("editModeLayout", layout)
 			if also then also(set, onClient) end
@@ -232,15 +231,15 @@ ns.PROFILE_MODULES = {
 	-- (In fights: the layout's to say, as every layout does. With an enemy
 	-- targeted: the frames'.)
 	{ key = "follow-fights", name = "Follow HUD: up in fights",
-		scope = { "Standard Frames/Personal Resource Display" },
+		scope = { "HUD:prd" },
 		tip = "The personal resource display and its power come up in fights.",
 		apply = function(set) set("combatShow", { prd = true, prdpower = true }) end },
 	{ key = "follow-enemy", name = "Follow HUD: up with an enemy targeted",
-		scope = { "Standard Frames/Personal Resource Display" },
+		scope = { "HUD:prd" },
 		tip = "The personal resource display and its power come up with an enemy targeted.",
 		apply = function(set) set("enemyShow", { prd = true, prdpower = true }) end },
 	{ key = "follow-no-portrait", name = "Follow HUD: in place of your portrait",
-		scope = { "Standard Frames/Unit frames", "Standard Frames/top", "Personal Resources" },
+		scope = { "HUD:units", "HUD:prd" },
 		tip = "Your portrait stays down in fights and with an enemy targeted, and the personal resource display, " ..
 		"not your portrait, stays up while your health or power isn't full.",
 		apply = function(set)
@@ -250,7 +249,7 @@ ns.PROFILE_MODULES = {
 		end },
 
 	-- What fades, and when
-	{ key = "recovering", name = "Up while recovering", scope = { "Standard Frames/top", "Personal Resources" },
+	{ key = "recovering", name = "Up while recovering", scope = { "HUD:units", "HUD:prd" },
 		tip = "The player frame stays up in fights, after them while health or power isn't full (for rage and " ..
 		"the like, until it's back to 0), and out of combat while health is under 95% or power under " ..
 		"50%.",
@@ -271,13 +270,13 @@ ns.PROFILE_MODULES = {
 				set("offIn" .. where, true)
 			end
 		end },
-	{ key = "minimap-off-in-fights", name = "No minimap in fights", scope = { "Standard Frames/Minimap" },
+	{ key = "minimap-off-in-fights", name = "No minimap in fights", scope = { "HUD:minimap" },
 		tip = "Hides the minimap in fights, along with its header, buttons, zone name, clock and the objective boxes under it.",
 		apply = function(set)
 			set("combatShow", All({ "minimap", "minimapheader", "minimaptracking", "minimapcalendar", "minimapzone",
 				"minimapclock", "belowminimap" }, false))
 		end },
-	{ key = "fewer-group-plates", name = "Fewer group nameplates", scope = { "Nameplates/Friendly nameplates" },
+	{ key = "fewer-group-plates", name = "Fewer group nameplates", scope = { "Nameplates" },
 		tip = "Group members' pets, and the Grouped column for friendly players and minions, don't stay up.",
 		apply = function(set)
 			set("plateAlwaysGroupMinions", false)
@@ -291,7 +290,7 @@ ns.PROFILE_MODULES = {
 		"bars each come up on their own when you point at one.",
 		apply = SplitBarGroups },
 	{ key = "micro-off-in-fights", name = "No micro menu or XP bar in fights",
-		scope = { "Standard Frames/Info and menus" },
+		scope = { "HUD:interface" },
 		tip = "No micro menu, bags or XP bars in fights or with an enemy targeted.",
 		apply = function(set)
 			set("combatShow", All(MICRO_ROWS, false))
@@ -299,7 +298,7 @@ ns.PROFILE_MODULES = {
 		end },
 
 	{ key = "bars-always", name = "Action bars always up",
-		scope = { "Standard Frames/Action bars" },
+		scope = { "HUD:bars" },
 		tip = "Action bars 1 to 8, and the pet, stance, totem and extra action bars, shown all through CineMode.",
 		apply = function(set)
 			local rows = {}
@@ -311,7 +310,8 @@ ns.PROFILE_MODULES = {
 
 	-- Cinema's, page by page (keys pure-: what it was called before)
 	{ key = "pure-frames", name = "Cinema: frames",
-		scope = { "Standard Frames", "Personal Resources", "Advanced Frames/Supported addons", "Gamepad/top" },
+		scope = { "HUD:units", "HUD:prd", "HUD:party", "HUD:buffs", "HUD:swingtimer", "HUD:chat", "HUD:minimap", "HUD:quests", "HUD:combat",
+			"HUD:interface", "Advanced Frames/Supported addons", "Gamepad/top" },
 		tip = "Fights bring up your portrait, target, target of target, focus and focus's target of target, " ..
 		"plus the swing timer. Those frames also show with an enemy or friend targeted, and in dungeons " ..
 		"and raids. No buffs or minimap in fights, though the minimap is up in dungeons and raids, and " ..
@@ -351,7 +351,8 @@ ns.PROFILE_MODULES = {
 	-- shoulder-frames, which turned the Shoulder Cam on too: that's the
 	-- profile's own shoulder-cam-on now.)
 	{ key = "prd-frames", name = "Cinema: frames, personal resources",
-		scope = { "Standard Frames", "Personal Resources", "Advanced Frames/Supported addons", "Gamepad/top" },
+		scope = { "HUD:units", "HUD:prd", "HUD:party", "HUD:buffs", "HUD:swingtimer", "HUD:chat", "HUD:minimap", "HUD:quests", "HUD:combat",
+			"HUD:interface", "Advanced Frames/Supported addons", "Gamepad/top" },
 		tip = "Cinema's frames. The personal resource display is left to the modules after this one.",
 		apply = function(set, client)
 			-- (What the Follow HUD's pieces after it set, left to them.)
@@ -382,13 +383,13 @@ ns.PROFILE_MODULES = {
 	{ key = "shoulder-cam-on", name = "Shoulder Cam on", scope = { "Shoulder Cam" },
 		tip = "The Shoulder Cam on.",
 		apply = function(set) set("shoulderCam", true) end },
-	{ key = "pure-minimap", name = "Cinema: minimap", scope = { "Minimap" },
+	{ key = "pure-minimap", name = "Cinema: minimap", scope = { "HUD:minimap" },
 		tip = "A reveal, ping or Keep open brings up just the map, none of its header, buttons or coordinates " ..
 		"(hovering shows them).",
 		apply = function(set)
 			set("minimapRevealParts", "")
 		end },
-	{ key = "node-icons", name = "Ore and herb icons", scope = { "Minimap" },
+	{ key = "node-icons", name = "Ore and herb icons", scope = { "HUD:minimap" },
 		tip = "The minimap comes up for nearby ore, herbs and treasure, pings each where it shows up, and " ..
 		"puts the ore's or herb's icon on it while it's on the minimap.",
 		apply = function(set)
@@ -399,8 +400,8 @@ ns.PROFILE_MODULES = {
 			set("minimapNodeIcons", "")
 		end },
 	{ key = "pure-cdm", name = "Cinema: Cooldown Manager only",
-		scope = { "Cooldown Manager", "Standard Frames/Timers", "Standard Frames/Action bars",
-			"Standard Frames/Info and menus", "Advanced Frames/Supported addons",
+		scope = { "Cooldown Manager", "HUD:combat", "HUD:bars",
+			"HUD:interface", "Advanced Frames/Supported addons",
 			"Gamepad/top" },
 		tip = "No action bars, micro menu, bags or XP bar in fights, with an enemy targeted or in instances; " ..
 		"the Cooldown Manager in fights, and up after one until its cooldowns are ready, within the Calm Timer. " ..
@@ -422,7 +423,7 @@ ns.PROFILE_MODULES = {
 			set("enemyShow", fights)
 			set("instanceShow", EveryRow(true, false))
 		end },
-	{ key = "pure-plates", name = "Cinema: nameplates", scope = { "Nameplates", "Plate Icons", "Nameplate Style" },
+	{ key = "pure-plates", name = "Cinema: nameplates", scope = { "Nameplates", "Nameplate Style" },
 		tip = "Enemy nameplates (and their minions') show in fights and aren't kept up otherwise. None in PvP " ..
 		"and battlegrounds. In instances, friendly players' and NPCs' plates are hidden. No plates for " ..
 		"group members or friendly targets. Your target's name always shows, with an arrow over its " ..
@@ -518,7 +519,7 @@ ns.PROFILE_MODULES = {
 	-- (Key kept from when it hid the frame's parts until a fight: profiles
 	-- pick it by it.)
 	{ key = "minimal-target", name = "Target frame up",
-		scope = { "Standard Frames/Unit frames" },
+		scope = { "HUD:units" },
 		tip = "The target frame stays through CineMode, every part of it showing.",
 		apply = function(set)
 			set("cineShow", { target = true })
@@ -535,13 +536,13 @@ ns.PROFILE_MODULES = {
 	-- profile's picked (ns.OFF_UNTIL_PICKED, Profiles.lua), for players who
 	-- turn on just the pages they want.)
 	{ key = "all-pages-off", name = "Every page off", scope = WithKeysOff({ "Action Style/top", "Advanced Frames/Supported addons",
-		"Audio/top", "Bubble Style/top", "Buffs/debuffs/top", "Cameras/top", "Card Vision/top",
-		"Chat/top", "Cooldown Manager/top", "Death Vision/top", "Duel Vision/top", "Effects/top", "Fishing/top", "Gamepad/top",
+		"Audio/top", "Bubble Style/top", "HUD:buffs/top", "Cameras/top", "Card Vision/top",
+		"HUD:chat/top", "Cooldown Manager/top", "Death Vision/top", "Duel Vision/top", "Effects/top", "Fishing/top", "Gamepad/top",
 		"Quality Settings/top", "Graphics+/top", "Heal Vision/top", "Hunter/top", "Letterbox/top", "Weather/top",
-		"Screen Effects/top", "Minimap/top",
-		"Interface Recolor/top", "Minimap Style/top", "Mouseover groups/top", "Name Style/top", "Nameplate Style/top", "Nameplates/top", "Personal Resources/top",
-		"Personal Style/top", "Quest Vision/top", "Quest tracker/top", "Raid Style/top", "Roll Vision/top",
-		"Skyriding Cam/top", "Standard Frames/top", "Style General/top", "Swing timer/top", "Tint/top", "Tint Zones/top",
+		"Screen Effects/top", "HUD:minimap/top",
+		"Interface Recolor/top", "Minimap Style/top", "Mouseover groups/top", "Name Style/top", "Nameplate Style/top", "Nameplates/top", "HUD:prd/top",
+		"Personal Style/top", "Quest Vision/top", "HUD:quests/top", "Raid Style/top", "Roll Vision/top",
+		"Skyriding Cam/top", "Standard Frames/top", "HUD:units", "Style General/top", "HUD:swingtimer/top", "Tint/top", "Tint Zones/top",
 		"Tooltip Style/top", "Unit Style/top" }),
 		tip = "Every page's Enable switch off: Cinematic does nothing until you turn a page on.",
 		apply = function(set)
@@ -588,26 +589,19 @@ ns.PROFILE_MODULES = {
 			end
 			KeysOff(set) -- (the wheels and Keyboard Map too, the user 2026-11-22)
 		end },
-	{ key = "no-custom-bubbles", name = "No custom bubbles", scope = { "Chat bubbles/Custom bubbles" },
-		tip = "Only the game's own chat bubbles: no off-screen ones, and none brought down from the top of the screen.",
-		apply = function(set)
-			set("chatSpeechBehind", false)
-			set("bubblesOffTop", false)
-		end },
 	-- (The Interface hub's frame pages (once Autohide Advanced), each
 	-- frame's own rules: Subtle's UI stays as the game has it.)
-	{ key = "advanced-pages-off", name = "Advanced pages off", scope = { "Personal Resources/top",
-		"Buffs/debuffs/top", "Cooldown Manager/top", "Swing timer/top", "Minimap/top", "Quest tracker/top",
-		"Tooltips/top", "Chat/top", "Nameplates/top", "Chat bubbles/top" },
+	{ key = "advanced-pages-off", name = "Advanced pages off", scope = { "HUD:units/top", "HUD:prd/top",
+		"HUD:buffs/top", "Cooldown Manager/top", "HUD:swingtimer/top", "HUD:minimap/top", "HUD:quests/top",
+		"Tooltips/top", "HUD:chat/top", "Nameplates/top" },
 		tip = "The Interface hub's frame pages off: the personal resources, " ..
-			"buffs, Cooldown Manager, swing timer, minimap, quest tracker, tooltips, chat, nameplates and chat " ..
-			"bubbles keep the game's own ways.",
+			"buffs, Cooldown Manager, swing timer, minimap, objective tracker, tooltips, chat and nameplates " ..
+			"keep the game's own ways.",
 		apply = function(set)
 			-- (prdKeepUp and minimapKeepOpen: the halves of personalResources and
 			-- handleMinimap since 2026-11-17, off with them.)
 			for _, key in ipairs({ "personalResources", "prdKeepUp", "handleBuffs", "handleCooldowns", "handleSwing",
-				"handleMinimap", "minimapKeepOpen", "handleQuests", "handleTooltips", "handleChat", "handlePlates", "handleNames",
-				"handleBubbles" }) do
+				"handleMinimap", "minimapKeepOpen", "handleQuests", "handleTooltips", "handleChat", "handlePlates", "handleNames" }) do
 				set(key, false)
 			end
 		end },
@@ -830,10 +824,10 @@ ns.PROFILE_MODULES = {
 		-- combat: what Reset to grid leaves.)
 		settings = { musicAlways = false, quietShow = { music = true }, calmShow = { music = false },
 			frameRules = { music = "not (combat or calm)" } } },
-	{ key = "no-npc-chat", name = "No NPC chatter", scope = { "Chat/Other" },
+	{ key = "no-npc-chat", name = "No NPC chatter", scope = { "HUD:chat" },
 		tip = "Chat doesn't peek for NPC speech (guards, vendors, ambient chatter).",
 		apply = function(set) set("chatPeekTypes", { npc = false }) end },
-	{ key = "lite-channels", name = "General and Trade chat", scope = { "Chat/Other" },
+	{ key = "lite-channels", name = "General and Trade chat", scope = { "HUD:chat" },
 		tip = "Chat shows for General and Trade (others joined later stay off; LocalDefense attacks show " ..
 		"on the screen instead).",
 		apply = function(set)
@@ -841,12 +835,6 @@ ns.PROFILE_MODULES = {
 				TradeLocal = false })
 		end },
 	-- (Public channels are off to start with: nothing to turn off.)
-	{ key = "pure-chat", name = "Cinema: chat", scope = { "Chat bubbles/top", "Chat bubbles/Custom bubbles" },
-		tip = "Speech from behind you shows low on the screen (the Chat bubbles page on, which it needs).",
-		apply = function(set)
-			set("handleBubbles", true)
-			set("chatSpeechBehind", true)
-		end },
 }
 local function CopyValue(value)
 	if type(value) ~= "table" then return value end

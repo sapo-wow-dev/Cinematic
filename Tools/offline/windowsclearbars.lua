@@ -171,12 +171,9 @@ local function Speech(c)
 	end
 	rawset(_G, "ChatFrame1", c.window == "speech-chat" and chat or nil)
 	if not ns.SpeechBehindSpot then return "no speech" end
-	local left, bottom, width, height, floor = ns.SpeechBehindSpot()
+	local left, bottom, width, height = ns.SpeechBehindSpot()
 	rawset(_G, "ChatFrame1", chat)
-	local verdict = Verdict(left, left + width, bottom, bottom + height)
-	if verdict ~= "clear" then return verdict end
-	-- (The lines sink to the floor: the lowest one's bottom there.)
-	return Verdict(left, left + width, floor or 10, (floor or 10) + 20)
+	return Verdict(left, left + width, bottom, bottom + height)
 end
 
 local standIn

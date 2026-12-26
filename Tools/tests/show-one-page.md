@@ -1,0 +1,26 @@
+# Interface pages, one list: test ledger
+Goal: each Interface page is one list of lines, each saying when its frame shows; a click opens it. Plan: Tools/show-one-page-plan.md.
+Code: UI/ShowRow.lua, ShowKit.lua, ShowPicture.lua, ShowScenes.lua, ShowPages.lua, ShowPagesMore.lua, ShowHeads.lua, ShowMouse.lua.
+
+## Questions
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q1 | Each line reads, says and writes what the old switches did; an update writes nothing? | both | YES offline | showrowmatrix.lua, upgrade-check.py |
+| Q2 | Every line opens, its controls write their own settings only? | both | YES offline | showpagesmatrix.lua |
+| Q3 | In the real game: every page and line draws, nothing over anything? | both | YES, both; Tooltips and Cursor were off, so only their way to turn on was seen | run 1 pages, every shot opened |
+| Q4 | How long does a page's first open take? (offline 2-23 ms) | both | Forever 12-44 ms, retail 11-64 ms, once per page a session | run 1 pages |
+| Q5 | Opening everything saves nothing? | both | YES | run 1 nothing |
+| Q6 | Never and Always on a line move its frame in CineMode? | both | YES, alpha 0 and 1 | run 1 answers |
+| Q7 | Old page names and /cine find still land on the line, in sight? | both | YES; but the glow was behind the chips on Nameplates (level fixed at the page's + 10) | run 1 names, shots |
+| Q8 | The game's two chat bubble options are the player's again? | both | YES | run 1 bubbles |
+| Q9 | From run 1's shots: the minimap picture's ground, no bare spell numbers under Except, Tooltips and Cursor turned on, the glow over a found chip? | both | YES from the shots; the Cursor page itself was under its Experimental warning (not accepted on these accounts), seen offline only | run 2 fixes, all 12 shots |
+
+## Plan tree
+Q3 no -> the line named in the log: its body's height or its cell's spot, from the shot. Q4 over 100 ms -> bodies in smaller steps
+(ns.PageBuildStep). Q6 no -> /cine why on the frame, the row's fold. Q7 no -> ns.ShowPageOfOld's list. All in run 1.
+
+## Runs
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| 1 | 2026-12-26 | showpages (q2241, both) | Q3-Q8: Forever 53 pass, retail 49 pass, 0 fail, 0 errors | Q9: the shots showed a black minimap picture, spell numbers Forever has no name for, a glow behind its chip; Tooltips and Cursor were off in the user's settings and the test didn't turn them on |
+| 2 | 2026-12-26 | showpages fixes (qeed4, both) | Q9: 9 pass, 1 fail on each, 0 errors. The fail was the test's: it looked for the first find's glow at 1.5 s, before the page had settled; the shot a second later shows it over the chip | nothing to rerun: the test now waits for ns.findSettledAt |

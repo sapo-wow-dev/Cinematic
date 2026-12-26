@@ -42,11 +42,11 @@ local LANDS = {
 	{ "letterbox size", "Letterbox", "page" }, { "letterbox height", "Letterbox", "page" }, { "cinematic bars", "Letterbox", "page" },
 	{ "shoulder", "Shoulder Cam", "page" }, { "shoulder cam", "Shoulder Cam", "page" },
 	{ "camera", "Cameras", "page" }, { "chat", "Chat", "page" }, { "chat bubbles", "Chat Bubbles", "page" },
-	{ "bubbles", "Chat Bubbles", "page" }, { "action bars", "Action Bar Style", "page" },
-	{ "actionbar", "Action Bar Style", "page" }, { "tooltip", "Tooltips", "page" },
+	{ "bubbles", "Chat Bubbles", "page" }, { "action bars", "Action Bars", "page" },
+	{ "actionbar", "Action Bars", "page" }, { "tooltip", "Tooltips", "page" },
 	{ "cursor", "Cursor Hide", "page" }, { "hide cursor", "Cursor Hide", "page" },
 	{ "mouse", "Cursor Hide", "page" }, { "cinemode", "CineMode", "page" }, { "cine mode", "CineMode", "page" },
-	{ "quest tracker", "Quest Tracker", "page" }, { "quest talk", "Dialogue", "page" },
+	{ "quest tracker", "Objective Tracker", "page" }, { "quest talk", "Dialogue", "page" },
 	-- (Keybinds and Profiles: tabs of the Cinematic page's Settings since
 	-- 2026-12-05 and 2026-12-08, found over the Profiler page; Import and
 	-- Export on the Profiles tab.)
@@ -62,7 +62,7 @@ local LANDS = {
 	{ "death", "Death Vision", "page" }, { "teleport", "Teleport Vision", "page" },
 	{ "duel", "Duel Vision", "page" }, { "roll", "Roll Vision", "page" }, { "low health", "Vitals Vision", "page" },
 	{ "quest vision", "Quest Vision", "page" }, { "raid frames", "Raid Frame Style", "page" },
-	{ "unit frames", "Unit Frame Style", "page" }, { "language", "Language" }, { "translation", "Language" },
+	{ "unit frames", "Unit Frames", "page" }, { "language", "Language" }, { "translation", "Language" },
 	{ "how do i hide the minimap", "Minimap", "page" },
 }
 -- (A page this client hasn't, retail's Gamepad Frames: skipped.)

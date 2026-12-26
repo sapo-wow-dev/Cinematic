@@ -8,19 +8,19 @@
 -- ran ns.PickFramesIcon with panel nil (Options.lua:9401 then), PickPlatesIcon
 -- called a local never set. (The gamepad UI's slowdown itself: lazyPages.OffNav,
 -- 69e122db. This is the safety net for any page the game stops.)
--- Dimensions: the page (HUD, Nameplates, Smart's grid: each with icons or
--- tabs that read the body's locals), how it's made (opened: at once, from its
+-- Dimensions: the page (Action Bars, Nameplates: lines, UI/ShowKit.lua; Smart's
+-- grid), how it's made (opened: at once, from its
 -- OnShow; ahead: a few ms a frame, then opened), whether the build is stopped
 -- partway (ns.PageBuildStep, at the start of each widget maker, raising on its
--- Nth call in the build), and whether another page (Cooldown Manager: its
--- build sets three ns functions) is made
+-- Nth call in the build), and whether another page (Tint: its
+-- build sets an ns function) is made
 -- while this build is open (inside it when opened; between its frames when
 -- made ahead: a page opened while one is made ahead).
 -- Each cell (a fresh load each: a page is made once a session), what the
 -- player gets:
 --   open:  opening the page: ok, or the error it throws, or "loop" (its OnShow
 --          run again and again)
---   picks: its icons / tabs picked, and ns.OpenFramesSection (HUD): ok or the error
+--   picks: its icons / tabs picked: ok or the error
 --   note:  the line on the page that says to /reload: yes or no
 --   calls: the ns functions the build set: "set" (made in full), "back" (all as
 --          before the build: stopped partway and put back) or "half" (some set:
@@ -40,8 +40,8 @@ local function Load()
 	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 	ns.ReportError = function() end -- (the stand-in's report of the stop: expected here)
 	local clock = 0
-	-- (Time moves 0.4 ms a call: a build made ahead stops at its budget and goes on next frame.)
-	debugprofilestop = function() clock = clock + 0.4 return clock end -- luacheck: ignore 111 121 122
+	-- (Time moves 1 ms a call: a build made ahead stops at its budget and goes on next frame.)
+	debugprofilestop = function() clock = clock + 1 return clock end -- luacheck: ignore 111 121 122
 	return ns, wow
 end
 local function Waiting(ns, name)
@@ -87,14 +87,14 @@ Matrix.Run({
 	name = "lazypage-fail",
 	fixed = { client = client },
 	dims = {
-		{ "page", { "HUD", "Nameplates", "Nameplate Marks" } },
+		{ "page", { "HUD:bars", "Nameplates", "Nameplate Marks" } },
 		{ "made", { "opened", "ahead" } },
 		{ "stop", { "none", "partway" } },
 		{ "other", { "none", "during" } },
 	},
 	cell = function(c)
 		local ns, wow = Load()
-		local entry, other = Waiting(ns, c.page), Waiting(ns, "Cooldown Manager")
+		local entry, other = Waiting(ns, c.page), Waiting(ns, "Tint")
 		if not (entry and other) then return "no page" end
 		if entry.made or other.made then return "made at login" end
 		local canvas = entry.canvas
@@ -133,8 +133,8 @@ Matrix.Run({
 			local mine = inTarget or (entry.job and coroutine.running() == entry.job.co)
 			if mine then
 				calls = calls + 1
-				if c.made == "opened" and calls == 10 then MakeOther() end
-				if c.stop == "partway" and calls == 30 then error("script ran too long (offline stand-in)") end
+				if c.made == "opened" and calls == 4 then MakeOther() end
+				if c.stop == "partway" and calls == 12 then error("script ran too long (offline stand-in)") end
 			end
 			return realStep(...)
 		end
@@ -151,26 +151,22 @@ Matrix.Run({
 			for i = 1, 20000 do
 				if coroutine.status(entry.job.co) == "dead" then break end
 				Tick()
-				if i == 3 then MakeOther() end
+				if i == 1 then MakeOther() end
 			end
 			if coroutine.status(entry.job.co) ~= "dead" then return "never ended" end
 			open = Open()
 		end
 		ns.PageBuildStep = realStep
-		if c.stop == "partway" and calls < 30 then return "stop never reached (" .. calls .. " steps)" end
+		if c.stop == "partway" and calls < 12 then return "stop never reached (" .. calls .. " steps)" end
 		if c.other == "during" and not otherMade then return "other never made" end
 
-		-- Its icons / tabs, and the HUD's sections opened from elsewhere.
+		-- Its icons / tabs.
 		local picks = "ok"
 		for _, tab in ipairs(canvas.hubTabs or {}) do
 			if tab.onSelect then
 				local ok, err = pcall(tab.onSelect)
 				if not ok and picks == "ok" then picks = "error " .. Short(err) end
 			end
-		end
-		if c.page == "HUD" and picks == "ok" then
-			local ok, err = pcall(ns.OpenFramesSection, "target")
-			if not ok then picks = "error " .. Short(err) end
 		end
 		local note = canvas.buildFailedNote and canvas.buildFailedNote:IsShown() and "yes" or "no"
 
@@ -198,8 +194,13 @@ Matrix.Run({
 	end,
 	pins = {
 		-- (Made in full: as before, its calls set, no note.)
-		{ "stop=none", "open=ok picks=ok note=no calls=set other=-" },
-		{ "stop=none other=during", "open=ok picks=ok note=no calls=set other=kept" },
+		{ "stop=none page=Nameplate Marks", "open=ok picks=ok note=no calls=set other=-" },
+		{ "stop=none page=Nameplate Marks other=during", "open=ok picks=ok note=no calls=set other=kept" },
+		-- (The pages of lines set no ns functions: nothing to put back.)
+		{ "stop=none page=HUD:bars", "open=ok picks=ok note=no calls=back other=-" },
+		{ "stop=none page=HUD:bars other=during", "open=ok picks=ok note=no calls=back other=kept" },
+		{ "stop=none page=Nameplates", "open=ok picks=ok note=no calls=back other=-" },
+		{ "stop=none page=Nameplates other=during", "open=ok picks=ok note=no calls=back other=kept" },
 		-- (Stopped partway: put back, the /reload note, nothing throws; the other page kept.)
 		{ "stop=partway", "open=ok picks=ok note=yes calls=back other=-" },
 		{ "stop=partway other=during", "open=ok picks=ok note=yes calls=back other=kept" },

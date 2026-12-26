@@ -148,9 +148,9 @@ end
 -- Standard Frames is HUD.)
 local TOURS = {
 	{ "tour-main", "Main page and Profiles", { "", "Profiles" } },
-	{ "tour-ui", "Interface", { "Standard Frames", "Advanced Frames", "Mouseover groups", "Gamepad",
-		"Personal Resources", "Buffs/debuffs", "Minimap", "Chat", "Chat bubbles", "Quest tracker",
-		"Cooldown Manager", "Swing timer", "Tooltips", "Nameplates" } },
+	{ "tour-ui", "Interface", { "HUD:hud", "HUD:units", "Mouseover groups", "Gamepad",
+		"HUD:prd", "HUD:party", "HUD:bars", "HUD:buffs", "HUD:minimap", "HUD:chat", "HUD:quests", "HUD:combat", "HUD:interface",
+		"Cooldown Manager", "HUD:swingtimer", "Tooltips", "Cursor Hide", "Nameplates" } },
 	-- (Every look in the Style hub since 2026-11-17: the Interface's frames', the Visions', Atmosphere's.)
 	{ "tour-style", "Style", { "Style General", "Interface Recolor", "Unit Style", "Personal Style", "Raid Style",
 		"Action Style", "Nameplate Style", "Name Style", "Combat Text Style", "Bubble Style",
@@ -202,15 +202,6 @@ Add("1. Settings & menus", { key = "tour-ui-shots", name = "Settings tour: Inter
 		CinematicDB.pageTimesOn = true
 		ns.OpenOptions("Standard Frames")
 		d.Wait(1.5)
-		-- (An icon's other tabs that are pages of their own: shot after it.)
-		-- (Their looks: the Style hub's since 2026-11-17.)
-		local MORE = { ["HUD:units"] = { "Personal Resources" }, ["HUD:prd"] = { "PRD Keep Up" },
-			["HUD:party"] = { "HUD:raid", "Group Reveal" },
-			["HUD:chat"] = { "Chat", "Chat bubbles" },
-			["Mouseover groups"] = { "Tooltips", "Cursor Hide" },
-			["HUD:buffs"] = { "Buffs/debuffs" },
-			["HUD:minimap"] = { "Minimap" }, ["HUD:quests"] = { "Quest tracker" },
-			["Nameplates"] = { "Plate Icons" } }
 		local function Shoot(name, label, band)
 			d.Cue("icon: " .. label)
 			ns.OpenOptions(name)
@@ -224,7 +215,6 @@ Add("1. Settings & menus", { key = "tour-ui-shots", name = "Settings tour: Inter
 		local icons = ns.HubIcons("UI Manager")
 		for _, icon in ipairs(icons) do
 			Shoot(icon.name, icon.label, icon.band)
-			for _, tab in ipairs(MORE[icon.name] or {}) do Shoot(tab, icon.label .. " > " .. tab, icon.band) end
 		end
 		CinematicDB.pageTimesOn = timesWere
 		ns.Print(("Interface shots: %d taken. /reload to save their list."):format(#list))
@@ -344,22 +334,6 @@ Add("2. Town & inn", { key = "chat-peek", name = "Chat pops up",
 			d.Wait(4)
 		end
 		d.Wait(4)
-	end })
-local SPEECH_LINES = {
-	{ "CHAT_MSG_MONSTER_SAY", "Town Crier", "Hear ye! The harvest festival begins at dusk!" },
-	{ "CHAT_MSG_MONSTER_SAY", "Guard Thomas", "Keep your weapons sheathed inside the walls, traveler." },
-	{ "CHAT_MSG_MONSTER_YELL", "Blacksmith Argus", "Fresh steel! Get it while the forge is hot!" },
-}
-Add("2. Town & inn", { key = "speech", name = "Speech from behind you",
-	tip = "Three made-up NPC lines rise from the bottom of the screen, as speech from behind you does.",
-	script = function(d)
-		d.Cine(true)
-		d.Wait(1.5)
-		for _, line in ipairs(SPEECH_LINES) do
-			ns.ShowSpeechBehind(line[1], line[2], line[3])
-			d.Wait(4.5)
-		end
-		d.Wait(3)
 	end })
 Add("2. Town & inn", { key = "attack", name = "\"Under attack!\" warning", tip = "/cine attacktest",
 	run = function() ns.HandleSlash("attacktest") end })
@@ -723,7 +697,7 @@ local COMMANDS = {
 	{ "doftest", "doftest", "Depth of field for 30 seconds (again stops)" },
 	{ "deathtest", "deathtest", "Death camera, 30 seconds (again stops)" },
 	{ "tinttest", "tinttest", "Every time of day, 8 seconds each (again stops)" },
-	{ "speech-sample", "debug speech", "A sample line of speech from behind, and print each say (again stops)" },
+	{ "speech-sample", "debug speech", "Print what happens to each say (again stops)" },
 	{ "whatsnew-line", "debug whatsnew", "The update notice's chat line" },
 	{ "tent", "debug tent cozy", "As if a Camp Tent were moused over, and the cozy camera" },
 	{ "starttest", "starttest gentle", "One slow camera move, to find what snaps" },

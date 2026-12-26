@@ -11,6 +11,8 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-26", page = "Bubble Style", title = "Chat bubbles",
+		text = "Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles." },
 	{ date = "2026-12-26", page = "Card Vision", client = "forever", title = "Pet ability card",
 		text = "A card when your hunter pet or demon learns a new ability, or when you learn one from a beast you tamed. " ..
 			"On to start for new installs; if you had Cinematic before, turn it on on Card Vision." },

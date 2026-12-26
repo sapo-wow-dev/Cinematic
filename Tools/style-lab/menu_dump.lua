@@ -1093,6 +1093,96 @@ local function CardRows(page, entry, P, before)
 	P.Layout()
 end
 
+-- Nameplates & Names (UI/ShowHeads.lua): its sections unfolded, each person's two answers open, each section's game box.
+local function HeadCells(page, entry)
+	local P = ns.cardPages and ns.cardPages.Nameplates
+	local people = P and P.page and P.page.persons
+	if not people then entry.error = "no people" return end
+	for _, group in ipairs(P.page.groups) do
+		if group.label then ns.lowHealthKit.SectionState.Save({ id = "Nameplates/list/" .. group.key }, true) end
+	end
+	if P.Unfold then P.Unfold() end
+	P.Layout()
+	ns.lowHealthKit.Refresh()
+	Flush(panel, SETTLE)
+	Look(page, "Unfolded", entry)
+	for _, line in ipairs(people) do
+		if line:IsShown() then
+			for _, side in ipairs({ "plates", "names" }) do
+				if line.cells[side] then
+					P.OpenSide(line, side, true)
+					Flush(panel, SETTLE)
+					Look(page, ("Answer %s, %s"):format(line.label, side), entry)
+				end
+			end
+		end
+	end
+	P.cards[2].open = nil
+	for _, group in ipairs(P.page.groups) do
+		for _, side in ipairs(group.label and { "plates", "names" } or {}) do
+			P.OpenGame(side .. "|" .. group.key)
+			Flush(panel, SETTLE)
+			Look(page, ("Game options %s, %s"):format(group.key, side), entry)
+		end
+	end
+	P.gameOpen = nil
+	P.Layout()
+end
+
+local function CursorViews(page, entry)
+	local P = ns.cardPages and ns.cardPages[page.key]
+	if not (P and P.gate) then entry.error = "no Cursor page" return end
+	CinematicDB.cursorHideAccepted = nil
+	P.gate:Show()
+	Flush(panel, SETTLE)
+	Look(page, "The warning", entry)
+	CinematicDB.cursorHideAccepted = true
+	P.gate:Hide()
+end
+
+-- Mouseover (UI/ShowMouse.lua): a unit frame's parts under its chip, the search for a frame to add (with something
+-- typed too), a frame of the picture pointed at, a new group, and one Off.
+local function HoverViews(page, entry)
+	local P = ns.cardPages and ns.cardPages[page.key]
+	if not P then entry.error = "no Mouseover page" return end
+	local function Slot(preset)
+		for i, group in ipairs(ns.GetHoverGroups()) do if group.preset == preset then return P.lineOf["group:" .. i] end end
+	end
+	local function At(name)
+		P.Layout()
+		Flush(panel, SETTLE)
+		Look(page, name, entry)
+	end
+	P.hot = "player"
+	P.Lit()
+	At("Pointing at the player")
+	P.hot = nil
+	local line = Slot("player")
+	P.Open(line, true)
+	P.pick = "player"
+	At("Player, its parts")
+	P.pick = nil
+	local function Chip(words)
+		for _, chip in ipairs(line.body.parts[1].frame.chips) do
+			if chip:IsShown() and (chip.words:GetText() or ""):find(words, 1, true) then return chip:Click() end
+		end
+	end
+	Chip("+ ")
+	At("Player, adding")
+	line.search:SetText("zzz")
+	line.search:GetScript("OnTextChanged")(line.search, true)
+	At("Player, nothing found")
+	P.Open(line, false)
+	P.page.newGroup:Click()
+	At("A new group")
+	ns.db.hoverGroups[1].off = true
+	P.Open(P.lineOf["group:1"], true)
+	At("Off, open")
+	P.Open(P.lineOf["group:1"], false)
+	ns.db.hoverGroups = nil
+	P.Layout()
+end
+
 -- The Controls page's tabs (2026-12-25), each with its switch on: their lines, + More, and the wheel's Action.
 local function ControlTabs(page, entry)
 	local C, db = ns.controlsPage, ns.GetDB()
@@ -1251,6 +1341,14 @@ if state.hovercards and ns.db then
 		Open(groups[#groups - 1])
 	end
 end
+-- (Nameplates & Names has a switch over each column and none of its own, so no card to click: both on.)
+if ns.db then ns.db.handlePlates, ns.db.handleNames = true, true end
+-- (A distance the game always has: 0 drew "0 yd".)
+SetCVar("nameplateMaxDistance", "41")
+-- (Cursor's warning accepted, so its lines are seen; the warning itself: CursorViews.)
+CinematicDB = CinematicDB or {}
+CinematicDB.cursorHideAccepted = true
+SetCVar("nameplatePlayerMaxDistance", "60")
 for _, key in ipairs(state.on) do
 	if ns.db then ns.db[key] = true end
 end
@@ -1356,6 +1454,9 @@ for index, page in ipairs(pages) do
 			if page.key == "Death Vision" then DeathRows(page, entry) end
 			if page.key == "Heal Vision" then HealViews(page, entry) end
 			if page.key == "Camera/Cameras" then AutoCamViews(page, entry) end
+			if page.key == "Nameplates" then HeadCells(page, entry) end
+			if page.key == "Cursor Hide" then CursorViews(page, entry) end
+			if page.key == "Mouseover groups" then HoverViews(page, entry) end
 			if page.key == "Controls" then ControlTabs(page, entry) end
 			if page.key == "Roll Vision" then RollViews(page, entry) end
 			if page.key == "CineMode" then SettingsViews(page, entry) end

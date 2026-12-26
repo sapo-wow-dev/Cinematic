@@ -1,5 +1,5 @@
 Addons > Loaded: cut: Enemy targeted
-Addons > Not running: cut: 205 more
+Addons > Not running: cut: 206 more
 Addons > Not running: cut: Controller Forever missing buffs
 Addons > Not running: cut: Enemy targeted
 Addons > Not running: cut: Its button prompt over what you can talk
@@ -7,17 +7,7 @@ Addons > Not running: cut: Its flight progress bar (Show flight tim
 Addons > Not running: cut: Its proc alerts around the middle of the
 Addons > Not running: cut: On the personal resource display
 Card Vision: cut: Entering a PvP fight
-Chat > Game Messages: cut: All other system messages
-CineMode > Settings > Profiles: cut: A light touch. Your UI fades only when y
-CineMode > Settings > Profiles: cut: As little UI as possible, with every cam
-CineMode > Settings > Profiles: cut: Between fights, and fights bring back le
-CineMode > Settings > Profiles: cut: Cinema, with the camera over your should
-CineMode > Settings > Profiles: cut: Everything off. Turn on only the parts y
-CineMode > Settings > Profiles: cut: Just your UI hiding. No extra features.
-CineMode > Settings > Profiles: cut: Your UI fades away, and comes back when 
-CineMode > Settings > Profiles: cut: Your UI stays as the game has it, unless
-Cursor Hide: clash: Keep the mouse here: 5 / Not bound
-Game Settings: cut: 27 more
+Game Settings: cut: 28 more
 Game Settings: cut: Always show names on nameplates
 Game Settings: cut: CineMode fades nameplates
 Game Settings: cut: CineMode fades nameplates, CineMode in d
@@ -29,9 +19,7 @@ Game Settings: cut: Faded nameplates can't be clicked, CineM
 Game Settings: cut: Faded nameplates can't be clicked, Duel 
 Game Settings: cut: Friendly guardian nameplates
 Game Settings: cut: Friendly minion nameplates
-HUD > Menus & Info: cut: Event boxes (top of the screen)
-HUD > Minimap: cut: Objective boxes (below the minimap)
-Held Game Settings: cut: 260 more
+Held Game Settings: cut: 337 more
 Held Game Settings: cut: Game's damage numbers off
 Held Game Settings: cut: Game's heal numbers off
 Held Game Settings: cut: Game's low health flash off
@@ -47,7 +35,7 @@ Links > Links: cut: Health and power bars
 Links > Links: cut: Personal resource display
 Links: cut: Health and power bars
 Links: cut: Personal resource display
-Module Editor: cut: 13 more
+Module Editor: cut: 15 more
 Module Editor: cut: Almost always
 Module Editor: cut: Between fights
 Module Editor: cut: Cooldown Manager
@@ -58,12 +46,10 @@ Module Editor: cut: In CineMode
 Module Editor: cut: Letterbox and tint
 Module Editor: cut: Music on cameras
 Module Editor: cut: NPC speech
+Module Editor: cut: No NPC chatter
 Module Editor: cut: Retail group
 Module Editor: cut: Through fights
 Module Editor: cut: UI Auto Fade
-Nameplates > Enemy: cut: In PvP combat
-Nameplates > Friendly: cut: In PvP combat
-Personal Resources: cut: General (The game's)
 Plate Switches: cut: Battlegrounds
 Plate Switches: cut: Critters, minor mobs
 Plate Switches: cut: Dungeons, raids
@@ -82,6 +68,5 @@ Skyriding Cam > Surge Forward: past: Frame 665x160 in Skyriding Cam (+42)
 Skyriding Cam > Take off: past: Frame 682x134 in Skyriding Cam (+59)
 Skyriding Cam > Turning: past: Frame 725x188 in Skyriding Cam (+102)
 Skyriding Cam > Whirling Surge: past: Frame 665x160 in Skyriding Cam (+42)
-Tooltips: cut: General (The game's)
 Trigger Log: cut: Nothing yet. Do something one of your tr
 Triggers: cut: You sit by a fire from its card or fire 

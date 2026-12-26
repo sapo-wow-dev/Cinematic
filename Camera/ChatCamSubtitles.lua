@@ -2,7 +2,7 @@
 -- a conversation has the camera, every say and yell shows as a subtitle in
 -- the letterbox's bottom bar (twice its height then: Effects.lua), the
 -- speaker's name over their words (the chat bubbles still show). Each
--- line stays up as long as speech from behind you would (ns.SpeechLife); a
+-- line stays up longer the longer it is; a
 -- new one takes its place.
 local _, ns = ...
 local CreateFrame = ns.TimedFile("Camera/ChatCamSubtitles.lua")
@@ -10,6 +10,7 @@ ns.Module("cameras", function() -- (the rest of this file: only with Cameras loa
 local L = ns.L
 
 local FADE_IN, FADE_OUT = 0.25, 0.4 -- seconds
+local BASE_TIME, PER_LETTER, MOST_TIME = 3, 0.06, 12 -- seconds a line stays up
 local WIDTH = 0.6  -- share of the screen's width the words wrap at
 local NAME_GAP = 2 -- between the name and the words
 local LOW_EDGE = 12 -- the words kept at least this far up off the screen's bottom
@@ -120,7 +121,7 @@ function ns.ShowSubtitle(event, author, words)
 	slot.name:SetText(author and author ~= "?" and (_G.Ambiguate and _G.Ambiguate(author, "none") or author) or "")
 	local info = _G.ChatTypeInfo and _G.ChatTypeInfo[(event or ""):gsub("^CHAT_MSG_", "")]
 	slot.name:SetTextColor(info and info.r or 1, info and info.g or 0.82, info and info.b or 0)
-	slot.born, slot.life, slot.fading = GetTime(), ns.SpeechLife and ns.SpeechLife(words) or 5, nil
+	slot.born, slot.life, slot.fading = GetTime(), math.min(MOST_TIME, BASE_TIME + #words * PER_LETTER), nil
 	slot.frame:SetAlpha(0)
 	slot.frame:Show()
 	Place(slot)

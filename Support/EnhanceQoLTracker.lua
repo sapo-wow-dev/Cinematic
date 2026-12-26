@@ -27,8 +27,8 @@ local WALK_EVERY = 0.25
 
 table.insert(ns.ADDON_NOTES, {
 	addon = ADDON, label = "EnhanceQoL",
-	works = L["Follows the Quest tracker row"],
-	about = L["EnhanceQoL's objective tracker fades with the Quest tracker row and shows just that quest."],
+	works = L["Follows the Objective tracker row"],
+	about = L["EnhanceQoL's objective tracker fades with the Objective tracker row and shows just that quest."],
 })
 
 local function Container(panel)

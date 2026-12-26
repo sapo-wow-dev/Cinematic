@@ -583,8 +583,8 @@ if main and main.PickTab then
 		db.outsideCineHeal = was
 	end
 	-- Unit Frames' Off / On (2026-12-07, the user: "cant off disable all these
-	-- rules?"): its card flips its three tabs' switches (Unit frames, Cast bar,
-	-- Highlight), not the HUD's; On puts back just the ones that were on.
+	-- rules?"): its card flips its page's three parts (Unit frames, Cast bar, Highlight: one switch over
+	-- them since 2026-12-26), not the HUD's; On puts back just the ones that were on.
 	local uiTab
 	for i, section in ipairs(main.hubSections) do
 		if section[1] == "UI Manager" then uiTab = i end
@@ -597,8 +597,8 @@ if main and main.PickTab then
 	local KEYS = { "showInUnits", "showInPlayerCast", "showInHighlight" }
 	Check(unitCard and unitCard.control and unitCard.control.choices[1]:IsShown()
 		and unitCard.control.choices[2]:IsShown(), "Cinematic > Interface: Unit Frames' card has Off and On")
-	Check(unitCard and #ns.PageSwitchKeys(unitCard.entry.open) == 3,
-		"Cinematic > Interface: Unit Frames' card goes by its three tabs' switches")
+	Check(unitCard and #ns.PageSwitchKeys(unitCard.entry.open) == 1,
+		"Cinematic > Interface: Unit Frames' card goes by its page's one switch")
 	if unitCard and unitCard.control then
 		local db = ns.GetDB()
 		local was = {}

@@ -106,16 +106,6 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
 .list .ic { width: 16px; text-align: center; font-weight: 700 }
 .win-foot { color: var(--win-dim); font-size: 14px; padding: 12px 16px 14px; border-top: 1px solid var(--win-edge) }
 
-/* Speech from behind you */
-.behind { position: relative; height: 170px; border-radius: 6px; overflow: hidden; border: 1px solid var(--win-edge);
-  background: linear-gradient(#52667a 0%, #8a8463 50%, #3d4a33 51%, #26301f 100%) }
-.behind .line { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; padding: 6px 12px; border-radius: 8px; font-size: 14.5px; white-space: nowrap;
-  background: rgba(247,247,242,.85); color: #1d1d1d; border: 1px solid #c9c9c0; opacity: .8 }
-.behind .line b { color: #2a6ec0 }
-.behind .line.up { bottom: 54px; opacity: .5 }
-.behind .line::before { content: ""; position: absolute; left: 50%; top: -7px; width: 10px; height: 10px; margin-left: -5px; transform: rotate(45deg);
-  background: inherit; border-left: 1px solid #c9c9c0; border-top: 1px solid #c9c9c0 }
-
 dl.faq { display: grid; gap: 16px; margin: 0 }
 dl.faq dt { font-weight: 600 }
 dl.faq dd { margin: 2px 0 0; color: var(--muted) }
@@ -155,42 +145,20 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
     <p class="legend">Dashed: off to start with. <b>Channels</b> you've joined (General, Trade...) are listed one by one below them.</p>
     <div class="opts">
       <div class="opt"><span class="l">Hide your messages</span><span class="d">Your own emotes (a /bow, or sitting at the campfire) and what you say don't bring up chat. Other people's still do.</span></div>
-      <div class="opt"><span class="l">Hide speech you can see as a bubble</span><span class="d">Says and yells don't bring up chat when their bubble shows on your screen: you can read it there. Ones from out of view still do.</span></div>
       <div class="opt"><span class="l">Typing</span><span class="d">Pressing Enter brings up just the input box, so you can type without the chat window. Tick the Typing row where you'd like the whole window.</span></div>
       <div class="opt"><span class="l">Keep chat up until whispers are read</span><span class="d">A whisper in its own tab keeps the chat window up while that tab flashes, until you click it.</span></div>
       <div class="opt"><span class="l">A message shows</span><span class="d">What comes up with a new message: the <b>Background</b> (to start with), the <b>Tabs</b>, the <b>Buttons</b> beside it.</span></div>
     </div>
+    <p>Says and yells don't bring up chat when their bubble shows on your screen: you can read it there. Ones from out of view do.</p>
     <p class="muted">To keep the chat window up somewhere (cities, instances, in fights...), tick its <b>Chat window</b> row on the Chat page's Show in tab. Its <b>Chat tabs</b> and <b>Chat background</b> rows under it, and one for each button beside the chat (<b>Chat menu button</b>, <b>Channels button</b> and so on), do what it does until you change them: untick one to hide that part even while the chat is up (hovering the chat still brings it).</p>
     <p class="muted">To copy lines out of chat, tick <b>Copy chat button</b> on the Quality of life page: a small icon in a chat window's corner opens its lines, ready for Ctrl+C. <b>Keep chat history</b>, there too, brings back each window's last 200 lines after a reload or login. A place under attack ("Dun Algaz is under attack!") shows on the screen as Card Vision's <a href="visions.html#cards">Under attack</a> card, with your faction's city bell.</p>
   </section>
 
   <section id="bubbles">
-    <div class="eyebrow">The Chat bubbles page</div>
+    <div class="eyebrow">Style &gt; Chat Bubbles</div>
     <h2>Chat bubbles</h2>
-    <p>Choose where bubbles show and how they look. The page starts switched off, leaving the game's own bubble settings as you had them; turn it on and they're Cinematic's to set, and yours come back when you turn it off.</p>
-    <div class="opts">
-      <div class="opt"><span class="l">Show in</span><span class="d">A row each for players' <b>Say</b>, <b>Yell</b> and <b>Party</b> bubbles, and one for <b>NPCs</b>' (all their speech): Always, or only in fights, with a target, or in certain places. Nothing ticked: never.</span></div>
-      <div class="opt"><span class="l">Text only (no background or border)</span><span class="d">Just the words, floating over the speaker, with a <b>Black outline round the text</b>: Thin, Thick or Thick + shadow.</span></div>
-      <div class="opt"><span class="l">Text size</span><span class="d">From 50% to 200%. Bubbles already up change with the next thing said.</span></div>
-    </div>
-    <p>While the page is on, a bubble that would sit at the very top of the screen is moved down below the letterbox bar, or 10% from the top when the bars are off, so you can read all of it.</p>
-    <p class="note">On retail, the game doesn't let addons change bubbles in instances, so Text only, the text size and keeping bubbles off the top don't apply there.</p>
-  </section>
-
-  <section id="behind">
-    <div class="eyebrow">Speech from behind you</div>
-    <h2>Words from out of view</h2>
-    <p>Someone behind you says something, and there's no bubble on your screen to read it in. Tick <b>Show off-screen bubbles</b> in the Chat bubbles page's Custom bubbles section (with the page on) and their words show in a bubble low in the middle of the screen, with their name, instead of bringing up chat. The same section's <b>Keep bubbles on screen</b> brings a bubble the game would put at the very top of the screen (someone above you, up some stairs) down below the letterbox bar.</p>
-    <div class="behind" aria-label="Two lines of speech low on the screen, the older one higher and fainter">
-      <div class="line up"><b>Tomas</b> says: Did you hear that?</div>
-      <div class="line"><b>Mira</b> yells: Over here! Bring the lantern!</div>
-    </div>
-    <div class="opts">
-      <div class="opt"><span class="l">Show who said it · In class color</span><span class="d">Start with the speaker's name, players' in their class color.</span></div>
-      <div class="opt"><span class="l">Move</span><span class="d">Shows a box to drag where the lines appear.</span></div>
-      <div class="opt"><span class="l">Max width · Align</span><span class="d">How wide a line gets before it wraps onto the next row, as a bubble overhead does, and whether the lines line up on the left, center or right (to start with, by which side of the screen they're on).</span></div>
-      <div class="opt"><span class="l">Rise · Size · Opacity · Tail on top</span><span class="d"><b>Rise up from below the screen</b>, and the <b>Tail on top</b>. <b>Size</b> and <b>Opacity</b> start as big and solid as a bubble overhead; lower them so it sounds further off. With the page on, it also takes the page's text only, outline and text size.</span></div>
-    </div>
+    <p>When bubbles show is up to the game's own chat bubble options. How they look is yours: the font, size and outline, and what's behind the words.</p>
+    <p class="note">On retail, the game doesn't let addons change bubbles in instances, so they look as the game draws them there.</p>
   </section>
 
   <section id="talk">
@@ -235,7 +203,7 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
     <div class="eyebrow">Questions</div>
     <h2>Good to know</h2>
     <dl class="faq">
-      <div><dt>Chat keeps popping up for things I don't care about.</dt><dd>Untick those kinds on the Chat page, or untick a channel by name. Your own messages and speech you can already see in a bubble don't count, as long as their ticks are on.</dd></div>
+      <div><dt>Chat keeps popping up for things I don't care about.</dt><dd>Untick those kinds on the Chat page, or untick a channel by name. Speech you can already see in a bubble doesn't bring it up, and neither do your own messages with <b>Hide your messages</b> on.</dd></div>
       <div><dt>An addon expects the game's quest window.</dt><dd>The game's windows stay open while you talk, just out of sight, so other addons still see a conversation. If you'd like to read a quest the usual way, tick the "Show the game's window" link.</dd></div>
       <div><dt>The number keys didn't pick a reply.</dt><dd>They don't work in a fight, where the game doesn't let addons borrow keys. Click the reply instead.</dd></div>
     </dl>

@@ -10,7 +10,7 @@
 -- one thing set, and the cost (a loop running, a hook reading the tooltip,
 -- events kept, tables made, game timers) with what's seen (a Missing icon
 -- shown, a tooltip's hint line, a chat window peeking, a chat line kept,
--- the tooltip's border, the bubbles setting).
+-- the tooltip's border).
 local client = arg and arg[1] or "forever"
 local now = 1000
 local loaded = false
@@ -18,7 +18,7 @@ local tickers, timers = {}, 0
 local afterQueue = {} -- (C_Timer.After's, run by Second)
 local hooks = {} -- { obj, name, fn, source }
 local frameSource = {} -- frame -> the file that made it
-local cvars, bubbleReads = {}, 0
+local cvars = {}
 -- (The profiler's ns.TimedFile, Modules.lua, sits between a file and the
 -- game: its CreateFrame one stack level more, its hooks a tail call (the
 -- caller gone from the stack) with the file's function wrapped, the
@@ -56,7 +56,6 @@ local function Install(wow)
 	-- luacheck: push ignore 111 112 113 121 122
 	GetTime = function() return now end
 	GetCVar = function(name)
-		if name == "chatBubbles" then bubbleReads = bubbleReads + 1 end
 		return cvars[name] or "1"
 	end
 	SetCVar = function(name, value) cvars[name] = tostring(value) end
@@ -262,7 +261,7 @@ do
 		},
 		cell = function(c)
 			Switches("handleChat")
-			db.chatPeek, db.chatSpeechBehind = true, false
+			db.chatPeek = true
 			db.cineShow.chat = c.chat == "always" or nil
 			db.cineShow.chattabs = nil
 			if c.tabs == "own" then db.cineShow.chattabs = false end
@@ -385,57 +384,7 @@ do
 	})
 end
 
--- 6. The Chat bubbles page (UI/Bubbles.lua): its once-a-second look at the
--- game's two settings. Every kind's row Always (as it starts) or the
--- players' and NPCs' speech rows not Always (so no bubbles here); then left
--- as it is, or the switch it's under (Chat's Show tab) turned off.
-do
-	local function EverySecond(t) return t.every == 1 end
-	local KINDS = { "Say", "Yell", "Party", "NPC" }
-	Matrix.Run({
-		name = "inert-ui-bubbles",
-		fixed = { client = client },
-		dims = {
-			{ "page", { "off", "on" } },
-			{ "rows", { "always", "varies" } },
-			{ "then", { "stay", "showoff" } },
-		},
-		cell = function(c)
-			Switches("handleBubbles")
-			db.handleBubbles = c.page == "on"
-			for _, kind in ipairs(KINDS) do
-				db["bubbles" .. kind .. "Always"] = not (c.rows == "varies" and kind ~= "Party")
-			end
-			cvars.chatBubbles, cvars.chatBubblesParty = "1", "1"
-			Bump()
-			ns.ApplyBubbles() -- (the page's Changed)
-			Second(EverySecond)
-			if c["then"] == "showoff" then
-				db.showInChat = false
-				Bump()
-				Second(EverySecond)
-				Second(EverySecond)
-			end
-			bubbleReads = 0
-			Second(EverySecond)
-			local out = ("loop=%s bubbles=%s"):format(bubbleReads > 0 and "on" or "off",
-				cvars.chatBubbles == "0" and "off" or "on")
-			-- (Back to off and the game's own, for the next cell.)
-			Switches("handleBubbles")
-			db.handleBubbles = false
-			for _, kind in ipairs(KINDS) do db["bubbles" .. kind .. "Always"] = true end
-			Bump()
-			ns.ApplyBubbles()
-			Second(EverySecond)
-			return out
-		end,
-		pins = {
-			{ "", "loop=off bubbles=on" },
-			{ "page=on rows=varies then=stay", "loop=on bubbles=off" },
-		},
-	})
-end
-
+-- 6. (Chat bubbles' once-a-second look went with the bubbles page, 2026-12-26: bubblesgonematrix.lua.)
 -- 7. Health & Resources (UI/PersonalResources.lua): your health and power
 -- events, kept for its Wait at pull and Not full.
 do

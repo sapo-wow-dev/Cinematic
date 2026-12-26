@@ -88,10 +88,6 @@ local function Judge(r, entry, state, before, label)
 			if not ok then errs[#errs + 1] = ("%d %s: %s"):format(i, tostring(tab.name), tostring(err)) end
 		end
 	end
-	if entry.name == "HUD" and ns.OpenFramesSection then
-		local ok, err = pcall(ns.OpenFramesSection, "target")
-		if not ok then errs[#errs + 1] = "OpenFramesSection: " .. tostring(err) end
-	end
 	r:Verdict(#errs == 0, ("%s: its icons and tabs picked: no error%s"):format(label,
 		#errs > 0 and (" (" .. table.concat(errs, "; ") .. ")") or ""))
 end

@@ -1020,7 +1020,6 @@ local DEMOS = {
 				return L["It flashes the game's Cooldown Manager icons: pick a level that shows them."]
 			end
 		end },
-	speech = { once = true, start = function() ns.TestSpeechBehind() end },
 	-- (Nameplates: the plate code told it's CineMode (Core.lua's
 	-- ns.PlatesCinematic), so the plates that don't matter fade and your
 	-- target's stays, as your level has them; its switch on meanwhile.)
@@ -1046,9 +1045,6 @@ local DEMOS = {
 		start = function() if not ns.StyleDemo("plates") then error("can't now") end end,
 		running = function() return ns.StyleDemoRunning() end,
 		stop = function() ns.StyleDemo(nil) end },
-	-- (Chat Bubbles: two in your bubble look over the world, Bubbles.lua.)
-	bubbles = { seconds = 7, fade = true, start = function() ns.ShowBubbleDemo(true) end,
-		stop = function() ns.ShowBubbleDemo(false) end },
 	-- (Heal Vision: its own party, above; the window faded.)
 	heal = { seconds = HEAL_END, fade = true, start = StartHealDemo, stop = StopHealDemo,
 		running = function() return healDemo ~= nil end },
@@ -1144,7 +1140,7 @@ end
 local NEEDS = { vitals = "FlashVitals", tele = "TestTeleportVision", emote = "TestEmoteVision",
 	roll = "TestRollWindow", damage = "TestDamageVision", shoulder = "ShoulderCamDemo",
 	timeTitle = "TestTimeChangeTitle", cards = "CardTest", recap = "TestDamageRecap", cooldowns = "TestCooldownFlash",
-	speech = "TestSpeechBehind", audio = "SaveCVar", bubbles = "ShowBubbleDemo", combatText = "ShowCombatTextDemo", deathVision = "TestDeathVision",
+	audio = "SaveCVar", combatText = "ShowCombatTextDemo", deathVision = "TestDeathVision",
 	styleThemes = "StyleDemo", unitStyle = "StyleDemo", plateStyle = "StyleDemo" }
 for key in pairs(CAM_DEMOS) do NEEDS[key] = "CameraTestStart" end
 -- (Cameras left out, Modules.lua: no camera demo at all, the half turn too.)
@@ -1267,13 +1263,11 @@ local IN_PROFILE = { fadeUI = { "handleFrames" }, bars = { "letterboxPage", "let
 	deathVision = { "deathScreen" }, duel = { "duelPlates" }, audio = { "musicInCinematic" },
 	mouseover = { "handleFrames", "mouseover" }, mouseoverUnits = { "handleFrames", "mouseover" },
 	heal = { "handleHealVision" }, plates = { "handlePlates" },
-	bubbles = { "handleBubbles" }, combatText = { "combatTextStyle" },
+	combatText = { "combatTextStyle" },
 	-- (Style's: Themes by Style's own switch (General), the pages by theirs.)
 	styleThemes = { "styleGeneral" }, unitStyle = { "ufStyle" }, plateStyle = { "handlePlateStyle" },
-	-- (Speech: the Chat bubbles page's off-screen bubbles, with the chat peeks
-	-- it hangs on, as Speech.lua checks; Cooldown Manager: its page's switch,
+	-- (Cooldown Manager: its page's switch,
 	-- the whole feature, the user 2026-11-22.)
-	speech = { "handleBubbles", "chatPeek", "chatHideBubbled", "chatSpeechBehind" },
 	cooldowns = { "handleCooldowns" } }
 -- Features on with any one of theirs (all of them for Turn on, none for Turn
 -- off): Fight Recap's two (a boss, a dungeon), under Damage Vision, which its

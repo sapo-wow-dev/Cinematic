@@ -163,56 +163,23 @@ local function EmoteTags(token)
 	return table.concat(tags, " ")
 end
 
--- Words-only emotes (no gesture, sound or voice: nothing to see or hear) a
--- card's button or the page's > button plays show with the speech from
--- behind you too, when that's on with its emotes (the Chat page's): your
--- own line as the game words it, caught from chat for a moment after the click.
-local ECHO_WAIT = 2
-local echoUntil
-local lastEcho -- (for /cine debug emotevision: the last button's emote and what came of it)
-local function WordsOnly(token)
-	return not (EMOTE_MOVES[token] or EMOTE_SOUND[token] or GameEmotes().isVoice[token])
+local lastPlayed -- (for /cine debug emotevision: the last button's emote)
+local function NotePlayed(token, test)
+	lastPlayed = { token = token, at = GetTime(), test = test }
 end
-local function SpeechBehindOn()
-	local db = ns.db
-	return db and db.handleBubbles and db.chatSpeechBehind and db.chatSpeechEmotes and ns.ShowSpeechBehind and true
-end
--- (A button about to play token: wait for its line if it's words only.)
-local function ArmEcho(token, test)
-	local db = ns.db or {}
-	lastEcho = { token = token, at = GetTime(), test = test, words = WordsOnly(token),
-		speech = ("bubbles page %s, behind you %s, emotes too %s"):format(tostring(db.handleBubbles),
-			tostring(db.chatSpeechBehind), tostring(db.chatSpeechEmotes)) }
-	if not test and lastEcho.words and SpeechBehindOn() then echoUntil = GetTime() + ECHO_WAIT end
-end
--- (CHAT_MSG_TEXT_EMOTE: your own, while one's awaited.)
-local function EchoOwn(text, author, guid)
-	local function Clean(value)
-		if issecretvalue and issecretvalue(value) then return nil end
-		return value
-	end
-	-- (The game's line for a card button's emote, in the log: who it went to.)
-	if lastEcho and not lastEcho.test and not lastEcho.logged and GetTime() - lastEcho.at < 2
-		and Clean(guid) == Clean(UnitGUID("player")) then
-		lastEcho.logged = true
-		ns.Log("emote", "the game's line: " .. tostring(Clean(text)))
-	end
-	if not echoUntil or GetTime() > echoUntil then return end
-	text, author, guid = Clean(text), Clean(author), Clean(guid)
-	if type(text) ~= "string" or guid ~= Clean(UnitGUID("player")) then
-		if lastEcho then lastEcho.other = ("%s (guid %s)"):format(tostring(text), tostring(guid)) end
-		return
-	end
-	echoUntil = nil
-	if lastEcho then lastEcho.caught = text end
-	ns.ShowSpeechBehind("CHAT_MSG_TEXT_EMOTE", author, text, guid)
+-- (CHAT_MSG_TEXT_EMOTE: the game's line for a card button's emote, in the log: who it went to.)
+local function LogOwn(text, guid)
+	if not (lastPlayed and not lastPlayed.test and not lastPlayed.logged and GetTime() - lastPlayed.at < 2) then return end
+	if issecretvalue and (issecretvalue(text) or issecretvalue(guid)) or guid ~= UnitGUID("player") then return end
+	lastPlayed.logged = true
+	ns.Log("emote", "the game's line: " .. tostring(text))
 end
 
 -- Plays an emote to try it (the page's > buttons, a right-click in the
 -- picker): at no one, so your target isn't bothered. (Same back: nothing to play.)
 local function TryEmote(token)
 	if not token or token == SAME then return end
-	ArmEcho(token)
+	NotePlayed(token)
 	pcall(DoEmote, token, "none")
 end
 
@@ -710,7 +677,7 @@ end
 --   classic    a dark panel, its border Visions Style's, buttons in a row
 --   parchment  a letter: cream paper, a brown double edge, the name in
 --              Morpheus, a red seal round the face, the emotes underlined words
---   bubble     the game's own chat bubble (as speech from behind you), its
+--   bubble     the game's own chat bubble, its
 --              tail at their face beside it, the emotes small tabs
 --   subtitle   no panel: outlined words, the emotes gold words in a row
 --   banner     a dark band between two gold lines, the moment's heading
@@ -944,7 +911,7 @@ local LOOK_TIPS = {
 	classic = "The first Classic: a dark panel with the Visions Style border and the emotes as the game's buttons.",
 	parchment = "A letter on the game's mail paper with a brown edge, their face in a red seal, and the emotes " ..
 		"on brown tabs.",
-	bubble = "The game's own chat bubble, as speech from behind you, pointing at their face.",
+	bubble = "The game's own chat bubble, pointing at their face.",
 	subtitle = "Outlined words on a dark band that fades out at both ends, like movie subtitles, with the " ..
 		"emotes on dark tabs. Their face isn't shown.",
 	banner = "A dark panel with a heading like A KINDNESS or SAVED above the name. " ..
@@ -994,14 +961,70 @@ local function LookNow()
 	return style
 end
 
+-- Where the lines of speech from behind you showed (gone 2026-12-26): the card sits just over that
+-- spot until it's moved, so it stays where it always was. Their box's left and bottom in UIParent's units, its
+-- width and height: where the player put it (speechBehindX/Y, its middle and bottom as shares of the screen),
+-- else beside the main chat window (on its right; on its left if chat is on the right of the screen), else low
+-- in the middle, clear of the action bars. (Worked out as the card's placed, never per frame.)
+do
+	local BOX_W, BOX_H = 360, 48
+	local BESIDE_CHAT_X, BESIDE_CHAT_Y = 12, -30 -- the box's corner from the chat window's top corner
+	-- A frame's edges in UIParent's units (nil if any can't be read).
+	local function Edges(frame)
+		local left, right, top = frame:GetLeft(), frame:GetRight(), frame:GetTop()
+		local function Readable(value)
+			return type(value) == "number" and not (issecretvalue and issecretvalue(value))
+		end
+		if not (Readable(left) and Readable(right) and Readable(top)) then return nil end
+		local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		return left * scale, right * scale, top * scale
+	end
+	function ns.SpeechBehindSpot()
+		local db = ns.db
+		local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+		-- (Spots saved before as the box's corner in UI units: turned into shares of this screen once.)
+		local oldLeft, oldBottom = tonumber(db.speechBehindLeft), tonumber(db.speechBehindBottom)
+		if oldLeft and oldBottom and width > 0 and height > 0 then
+			db.speechBehindX = (oldLeft + BOX_W / 2) / width
+			db.speechBehindY = oldBottom / height
+		end
+		db.speechBehindLeft, db.speechBehindBottom = nil, nil
+		local left, bottom
+		local x, y = tonumber(db.speechBehindX), tonumber(db.speechBehindY)
+		if x and y then
+			left, bottom = x * width - BOX_W / 2, y * height
+		else
+			local chatLeft, chatRight, chatTop
+			if _G.ChatFrame1 then chatLeft, chatRight, chatTop = Edges(_G.ChatFrame1) end
+			if chatLeft then
+				if (chatLeft + chatRight) / 2 > width / 2 then
+					left = chatLeft - BESIDE_CHAT_X - BOX_W
+				else
+					left = chatRight + BESIDE_CHAT_X
+				end
+				bottom = chatTop + BESIDE_CHAT_Y
+			else
+				left, bottom = (width - BOX_W) / 2, 170
+			end
+			if ns.BottomBarsTop then bottom = bottom + ns.BarsLift(left, left + BOX_W, bottom, bottom + BOX_H) end
+		end
+		-- (On whole screen pixels.)
+		local pixel = ns.PixelsToUnits and ns.PixelsToUnits(UIParent, 1)
+		if pixel then
+			left, bottom = math.floor(left / pixel + 0.5) * pixel, math.floor(bottom / pixel + 0.5) * pixel
+		end
+		return left, bottom, BOX_W, BOX_H
+	end
+end
+
 local function Place()
 	local scale = tonumber(ns.EmoteOpt("emoteVisionScale")) or 1
 	card:SetScale(scale)
 	card:ClearAllPoints()
 	-- (To start with: its left edge on theirs, a little above their box.)
-	if ns.EmoteOpt("emoteVisionSpot") ~= "own" and ns.SpeechBehindSpot then
+	if ns.EmoteOpt("emoteVisionSpot") ~= "own" then
 		local left, bottom, _, height = ns.SpeechBehindSpot()
-		if type(left) == "number" and type(bottom) == "number" then
+		do
 			-- (Whole units: a card between pixels draws its thin edges broken.)
 			card:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", math.floor(left / scale + 0.5),
 				math.floor((bottom + height + SPEECH_GAP) / scale + 0.5))
@@ -1444,7 +1467,7 @@ end
 local function Answer(token)
 	local moment = showing
 	if not moment then return end
-	ArmEcho(token, moment.test)
+	NotePlayed(token, moment.test)
 	if moment.test then
 		ns.Print(moment.atSelf and L["Emote Vision test: you'd %s."]:format(Command(token))
 			or L["Emote Vision test: you'd %s %s."]:format(Command(token), moment.name))
@@ -3897,7 +3920,7 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 		nameLink.Stalking(Plain((...)), event)
 	elseif event == "CHAT_MSG_TEXT_EMOTE" then
 		local text, author = ...
-		EchoOwn(text, author, (select(12, ...)))
+		LogOwn(text, (select(12, ...)))
 		Emoted(text, author, (select(12, ...)))
 	elseif event == "RESURRECT_REQUEST" then
 		local name = Plain((...))
@@ -4307,11 +4330,8 @@ function ns.EmoteVisionDebug()
 			C_UnitAuras and C_UnitAuras.GetAuraDataByAuraInstanceID and "yes" or "no, old client",
 			tostring(GetCVar("nameplateShowFriendlyPlayers")),
 			tostring(ns.plates and ns.plates.friendWants and ns.plates.friendWants.plateCards)))
-	if lastEcho then
-		ns.Print(("  last button: %s %d s ago; test %s; words only %s; %s; own line caught: %s%s"):format(
-			lastEcho.token, GetTime() - lastEcho.at, tostring(lastEcho.test), tostring(lastEcho.words),
-			lastEcho.speech, tostring(lastEcho.caught or "no"),
-			lastEcho.other and ("; other emote line: " .. lastEcho.other) or ""))
+	if lastPlayed then
+		ns.Print(("  last button: %s %d s ago; test %s"):format(lastPlayed.token, GetTime() - lastPlayed.at, tostring(lastPlayed.test)))
 	else
 		ns.Print("  last button: none clicked since /reload")
 	end

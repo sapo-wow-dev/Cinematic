@@ -587,13 +587,6 @@ ns.StyleFrame("names", {
 -- Chat bubbles -------------------------------------------------------------------------
 local function Boxed(db) return db.bubblesBack ~= "none" end
 local function Own(db) return db.bubblesBack == "dark" or db.bubblesBack == "custom" end
--- Speech from behind you shows only with the Chat pages' four switches on (Speech.lua).
-local function Behind(db)
-	return db.handleBubbles and not (ns.MasterOff and ns.MasterOff("handleBubbles", db)) and db.chatPeek and db.chatHideBubbled
-		and db.chatSpeechBehind and true or false
-end
-ns.SpeechBehindOn = Behind
-local function Tailed(db) return Behind(db) and db.bubblesBack ~= "none" and db.bubblesTail end
 
 -- The outline: 0 none, 1 thin, 2 thick, 3 thick with a drop shadow (-1 General's):
 -- read as Outline (Thick for 3) and Shadow (On for 3), each writing the one key.
@@ -627,31 +620,10 @@ do -- (No None: without a thick outline it's the game's shadow.)
 	end
 end
 
--- The Chat pages' switches speech from behind you needs, the first missing one's page.
-local BEHIND_SWITCHES = {
-	{ "handleBubbles", "Chat Bubbles", "Chat bubbles" },
-	{ "chatPeek", "Show chat when a message arrives", "Chat" },
-	{ "chatHideBubbled", "Hide speech you can see as a bubble", "Chat" },
-	{ "chatSpeechBehind", "Show off-screen bubbles", "Chat bubbles" },
-}
-
 ns.StyleFrame("bubbles", {
 	label = L["Chat bubbles"], band = "Interface", sub = "Info", subRank = 1, page = "Bubble Style", switch = "bubblesStyle",
 	refresh = function() if ns.RefreshBubbleStyle then ns.RefreshBubbleStyle() end end,
 	preview = function(parent, width) return ns.MakeBubblePreview(parent, width) end,
-	status = function(db)
-		if Behind(db) then return nil end
-		local missing, page = {}, nil
-		for _, each in ipairs(BEHIND_SWITCHES) do
-			local off = not db[each[1]] or (each[1] == "handleBubbles" and ns.MasterOff and ns.MasterOff("handleBubbles", db))
-			if off then
-				missing[#missing + 1] = L[each[2]]
-				page = page or each[3]
-			end
-		end
-		return L["Speech from behind you shows once these are on: %s."]:format(table.concat(missing, ", ")), "warn",
-			L["Open"], function() ns.OpenOptions(page) end
-	end,
 	parts = {
 		{ id = "bubble", label = L["Bubble"], region = function(p) return p.say end, groups = {
 			R.Group("Border", R.Border("bubblesEdge", { test = Own, tip = L["The outline around Dark or Custom bubbles."] })),
@@ -677,37 +649,6 @@ ns.StyleFrame("bubbles", {
 			R.Group("Look",
 				R.Switch("bubblesTail", L["Tail"], { tip = L["Shows the little point under the bubble, pointing at who's talking."],
 					test = Boxed })),
-		} },
-		{ id = "behind", label = L["Behind bubbles"], region = function(p) return p.behind end, groups = {
-			R.Group("Look",
-				R.Button(L["Test"], function() ns.TestSpeechBehind() end, { test = Behind,
-					tip = L["Shows a line of speech from behind you, from you, as it looks now."] }),
-				R.Button(L["Move"], function() ns.MoveSpeechBehind() end, { test = Behind,
-					tip = L["Shows a box where speech from behind you appears: drag it where you want the lines."] }),
-				R.Switch("speechBehindName", L["Show who said it"], { tip = L["Starts each line with the speaker's name."], test = Behind }),
-				R.Switch("speechBehindClassColor", L["In class color"], { tip = L["Shows players' names in their class color."],
-					test = function(db) return Behind(db) and db.speechBehindName end })),
-			R.Group("Text",
-				R.Slider("speechBehindScale", L["Size"], 50, 100, 5, "%", { scale = 100, test = Behind,
-					tip = L["How big speech from behind you is compared to a bubble overhead. Smaller makes it seem farther away."] }),
-				R.Slider("speechBehindAlpha", L["Opacity"], 30, 100, 5, "%", { scale = 100, test = Behind,
-					tip = L["How solid speech from behind you looks. Fainter makes it seem muffled and out of view."] }),
-				R.Slider("speechBehindWidth", L["Max width"], 200, 1000, 20, "px", { test = Behind,
-					tip = L["How wide a line gets before it wraps."] }),
-				R.Choice("speechBehindAlign", L["Align"], { { "auto", L["By where it's moved to"] }, { "LEFT", L["Left"] },
-					{ "CENTER", L["Center"] }, { "RIGHT", L["Right"] } }, { test = Behind,
-					tip = L["How the lines line up: left, center or right."] })),
-			R.Group("Place",
-				R.Switch("speechBehindTailTop", L["Tail on top"], { tip = L["Puts the bubble's tail on top, pointing up."], test = Tailed }),
-				R.Switch("speechBehindTailFlip", L["Flip the tail"], { tip = L["The tail curls the other way, as if seen in a mirror."],
-					test = Tailed }),
-				R.Slider("speechBehindTailPos", L["Tail position"], 0, 100, 5, "%", { scale = 100, test = Tailed,
-					tip = L["Where the tail sits along the bubble, from left to right."] })),
-			R.Group("Motion",
-				R.Switch("speechBehindRise", L["Rise up from below the screen"], { tip = L["Lines slide up from the bottom of the screen."],
-					test = Behind }),
-				R.Switch("speechBehindSink", L["Sink as lines come in"], { tip = L["Older lines slide down as new ones come in."],
-					test = Behind })),
 		} },
 	},
 })
@@ -757,8 +698,6 @@ end
 TabSwitch("bubbles", { "bubble", "words", "tail" }, "tabOn:Bubble Style/page:1", "bubblesStyle", L["Bubbles"],
 	L["Turns the bubbles' look on or off: off, they look as the game draws them."], nil)
 ns.SetPageMaster({ "bubblesOutline" }, "tabOn:Bubble Style/page:1") -- (its two rows' field)
-TabSwitch("bubbles", { "behind" }, "tabOn:Bubble Style/page:2", "bubblesStyle", L["Behind Bubbles"],
-	L["Turns the look of speech from behind you on or off."], nil)
 -- (Name Style's two tabs' switches, WoW Forever: the tabs are gone since 2026-12-25, one page
 -- (Plates/NamePage.lua), but a player who turned one off still has it off: Size and distance's switch there.)
 if not ns.isRetail then

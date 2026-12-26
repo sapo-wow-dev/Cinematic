@@ -214,11 +214,9 @@ local function PrintDebugHelp()
 	print("  /cine debug fakebuff [e] - a player near you seems to buff you: their Buff card, as if their plate had gone (Thank plays at them by name, or with e sends your own /e line)")
 	print("  /cine debug damagevision - Damage Vision: showing or why not, the session and meter it reads, your place and whether the totals are secret")
 	print("  /cine debug modules - profile modules: any writing outside their pages and sections, or two of a profile's setting the same thing (in the log)")
-	print("  /cine debug speech - show a sample line of speech from behind you, and print what happens to each say and yell (again to stop)")
-	print("  /cine debug emote - show a sample NPC emote as an off-screen bubble, and the settings real ones need")
+	print("  /cine debug speech - print what happens to each say and yell: whether chat waits for its bubble (again to stop)")
 	print("  /cine debug target - print where your target's plate is on screen (x, y, angle off the middle), even faded (again to stop, /reload to save)")
 	print("  /cine debug speakers -log where each speaking NPC's bubble and plate are on screen, and the angle off the middle (again to stop, /reload to save)")
-	print("  /cine debug bubbles - log each chat bubble's place, frame by frame as it changes, and how far it's moved off the top (again to stop, /reload to save)")
 	print("  /cine debug layout - Edit Mode's layouts and where the personal resource display is")
 	print("  /cine debug layoutbase - check our layouts made on each of yours (party frames, places kept), saving nothing")
 	print("  /cine debug followtest - one run checking the Follow HUD tab: its tick, the slide next to your player frame, and off (dev copy; again to stop)")
@@ -616,19 +614,6 @@ local function HandleSlash(msg)
 	elseif cmd == "debug" and arg == "speech" then
 		ns.speechWatch = not ns.speechWatch
 		ns.Print("print what happens to each say and yell: " .. OnOff(ns.speechWatch) .. " (until you /reload)")
-		if ns.speechWatch and ns.ShowSpeechBehind then
-			ns.ShowSpeechBehind("CHAT_MSG_SAY", "Cinematic", "This is how speech from behind you looks.")
-		end
-	elseif cmd == "debug" and arg == "emote" then
-		-- (An NPC's emote as an off-screen bubble shows it, and what lets real ones show.)
-		local db = ns.db
-		ns.Print(("emote test; Chat bubbles page %s, off-screen bubbles %s, emotes too %s, hide bubbled %s, "
-			.. "show chat on message %s, hide own %s, except no bubble %s"):format(OnOff(db.handleBubbles),
-			OnOff(db.chatSpeechBehind), OnOff(db.chatSpeechEmotes), OnOff(db.chatHideBubbled), OnOff(db.chatPeek),
-			OnOff(db.chatHideOwn), OnOff(db.chatOwnNoBubble)))
-		if ns.ShowSpeechBehind then
-			ns.ShowSpeechBehind("CHAT_MSG_MONSTER_EMOTE", "Dariness the Learned", "%s looks around thoughtfully.")
-		end
 	elseif cmd == "demo" and ns.DemoCommand then -- (DemoHub.lua: the dev copy only)
 		ns.DemoCommand(arg)
 	elseif cmd == "profiler" then -- (ProfilerPage.lua)
@@ -643,13 +628,6 @@ local function HandleSlash(msg)
 	elseif cmd == "debug" and arg == "speakers" then
 		ns.Print("log where speaking NPCs' bubbles and plates are on screen: " .. OnOff(ns.ToggleSpeakerWatch())
 			.. " (/reload afterwards to save the log)")
-	elseif cmd == "debug" and arg == "bubbles drop" then
-		ns.bubbleDropTest = not ns.bubbleDropTest
-		ns.Print("chat bubbles drawn 200 lower, to test the lift is drawn: " .. OnOff(ns.bubbleDropTest)
-			.. " (until you /reload)")
-	elseif cmd == "debug" and arg == "bubbles" then
-		ns.Print("log each chat bubble's place and how far it's moved off the top, as it changes: "
-			.. OnOff(ns.ToggleBubbleTrace()) .. " (/reload afterwards to save the log)")
 	elseif cmd == "debug" and arg == "alpha" then
 		ns.alphaWatch = not ns.alphaWatch
 		ns.Print("print frames setting their own alpha: " .. OnOff(ns.alphaWatch) .. " (until you /reload)")

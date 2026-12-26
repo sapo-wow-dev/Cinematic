@@ -1,17 +1,7 @@
--- /cine debug stylelinks: the links between a frame's settings and its Style
--- page (2026-11-24, "we have links from a page's settings to its style but we
--- don't have a link back"). A test kit test (Dev/TestKit.lua), nothing to do:
--- CineMode off (the kit's), each page opened, its link icon found, checked
--- and clicked. Steps:
---   1 back      each Style page: its gear (ns.SettingsIcon) shown after its
---               tabs, its art loaded, nothing over it; clicked, its settings
---               page is the one on screen. A shot each. Unit Frames' three:
---               another HUD sub-tab picked first, then landed at their own
---               (Your Cast Bar at Cast bar), a shot of where.
---   2 offcard   Bubble Style with its switch off: the gear still shown
---               over the off card, and still opens Chat Bubbles
---   3 forward   each settings page: its palette (ns.StyleIcon) shown,
---               clicked, its Style page on screen
+-- /cine debug stylelinks: the links between a feature's settings and its look (2026-11-24; gold links on the Interface
+-- pages since 2026-12-26). A test kit test (Dev/TestKit.lua), nothing to do: CineMode off (the kit's). Steps:
+--   1 back      the Visions' looks: the tab back to their page, clicked
+--   2 forward   each settings page: its gold link or Style tab, nothing over it, clicked, its look on screen
 --   openprobe   (before none) a page on another line opened 3 ways, the
 --               game's chain logged (OpenToCategory, SETTINGS_PANEL_OPEN,
 --               SelectCategory): q225b's clicks left the window on Cinematic
@@ -23,23 +13,13 @@
 -- CinematicDB.styleLinksTestLog. Dev copy only.
 local _, ns = ...
 
--- Style page = where its gear goes back to.
-local BACK = {
-	-- (third: the HUD sub-tab it opens at, not the last one picked there)
-	{ "Unit Style", "HUD:units", "units" }, { "Unit Cast Style", "HUD:units", "units" },
-	{ "Personal Style", "HUD:prd" }, { "Raid Style", "HUD:party" }, { "Action Style", "HUD:bars" },
-	{ "Minimap Style", "HUD:minimap" },
-	{ "Bubble Style", "Chat bubbles" }, { "Tooltip Style", "Tooltips" },
-	{ "Nameplate Style", "Nameplates" },
-	{ "Name Style", "Nameplate Names" },
-	{ "Vitals Style", "Vitals Vision" },
-	{ "Card Styles", "Card Vision" },
-}
--- Settings page = its palette's Style page.
+-- Style page = its feature's page and back by a tab (the Interface pages' looks are lines of the left list since 2026-12-26).
+local BACK = { { "Vitals Style", "Vitals Vision" }, { "Card Styles", "Card Vision" } }
+-- Settings page = the look it leads to: a gold link right of its title, or its Style tab.
 local FORWARD = {
-	{ "Card Vision", "Card Styles" },{ "Nameplates", "Nameplate Style" },
-	{ "Nameplate Names", "Name Style" }, { "Chat bubbles", "Bubble Style" }, { "Tooltips", "Tooltip Style" },
-	{ "Minimap", "Minimap Style" },
+	{ "HUD:units", "Unit Style" }, { "HUD:prd", "Personal Style" }, { "HUD:party", "Raid Style" }, { "HUD:bars", "Action Style" },
+	{ "HUD:minimap", "Minimap Style" }, { "HUD:chat", "Bubble Style" }, { "Tooltips", "Tooltip Style" },
+	{ "Nameplates", "Nameplate Style" }, { "Nameplates", "Name Style" }, { "Card Vision", "Card Styles" },
 }
 -- (All Visions: Style General's tab since 2026-12-11, the user; no way back to Visions General.)
 local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Visions Style" }
@@ -52,6 +32,9 @@ local function Panel() return _G.SettingsPanel or _G.InterfaceOptionsFrame or UI
 -- The shown tab going to want on page's rows; any link icon shown (none wanted).
 local function ShownLink(_, want, page)
 	local canvas = page and ns.PageCanvas and ns.PageCanvas(page)
+	for _, link in ipairs(canvas and canvas.content and canvas.content.looks or {}) do
+		if (not want or link.linkPage == want) and link:IsVisible() then return link end
+	end
 	for _, tab in ipairs(canvas and canvas.content and canvas.content.pageTabs and canvas.content.pageTabs.frames or {}) do
 		if (not want or tab.switchPage == want) and tab:IsVisible() then return tab end
 	end
@@ -89,7 +72,7 @@ end
 
 -- Opens page, finds its link to want, checks it and clicks it. shot: one
 -- screenshot of the page first. Returns the icon.
-local function Walk(r, page, kind, want, shot, section)
+local function Walk(r, page, kind, want, shot)
 	if not ns.PageMade(page) then
 		r:Log(page .. ": not on this client, left out")
 		return nil, true
@@ -98,21 +81,14 @@ local function Walk(r, page, kind, want, shot, section)
 	r:Sleep(0.6)
 	local icon = ShownLink(kind, want, page)
 	if not icon then
-		r:Verdict(false, ("%s: no tab to %s shown; %s"):format(page, want, ScreenNow()))
+		r:Verdict(false, ("%s: no link or tab to %s shown; %s"):format(page, want, ScreenNow()))
 		return
 	end
 	local links = LinkIconsShown()
 	local hits = r:Overlaps(icon, Panel())
-	r:Verdict(links == 0 and #hits == 0, ("%s: a tab to %s, %d palettes or gears shown, covers %s"):format(page, want,
+	r:Verdict(links == 0 and #hits == 0, ("%s: a link or tab to %s, %d palettes or gears shown, covers %s"):format(page, want,
 		links, #hits == 0 and "nothing" or table.concat(hits, ", ")))
 	if shot then r:Shot(page, { behind = Panel() }) end
-	-- (A HUD sub-tab: another one picked there first, out of sight, so a
-	-- gear going by the last one picked lands wrong: the user, 2026-11-24.)
-	if section and ns.OpenFramesSection then
-		ns.OpenFramesSection(section == "highlight" and "units" or "highlight")
-		ns.OpenOptions(page)
-		r:Sleep(0.6)
-	end
 	icon:Click()
 	r:Sleep(0.6)
 	-- (A row's Style tab opens the look last picked there: any look, then.)
@@ -121,11 +97,6 @@ local function Walk(r, page, kind, want, shot, section)
 		for look in pairs(ns.STYLE_PAGES) do landed = landed or ns.PageOnScreen(look) end
 	end
 	r:Verdict(landed, ("%s: clicked, %s on screen%s"):format(page, want, landed and "" or ("; " .. ScreenNow())))
-	if section then
-		local now = ns.FramesSectionOpen and ns.FramesSectionOpen()
-		r:Verdict(now == section, ("%s: at its %s sub-tab (%s)"):format(page, section, tostring(now)))
-		r:Shot(page .. " landed", { behind = Panel() })
-	end
 	return icon
 end
 
@@ -150,18 +121,11 @@ ns.TestKit.Define({
 			if ns.MakeLazyPages then ns.MakeLazyPages("stylelinks test") end
 			local found, left = 0, 0
 			for _, each in ipairs(BACK) do
-				local icon, out = Walk(r, each[1], "settings", each[2], true, each[3])
+				local icon, out = Walk(r, each[1], "settings", each[2], true)
 				if icon then found = found + 1 elseif out then left = left + 1 end
 			end
 			r:Verdict(found + left == #BACK, ("%d of %d tabs back found and working, %d not on this client"):format(
 				found, #BACK - left, left))
-		end },
-		{ key = "offcard", title = "a gear over an off card", seconds = 8, run = function(r)
-			local key = ns.PageSwitchKey and ns.PageSwitchKey("Bubble Style")
-			if not key then return r:Skip("Bubble Style has no switch") end
-			r:Set(key, false)
-			local icon = Walk(r, "Bubble Style", "settings", "Chat bubbles", true)
-			r:Verdict(icon ~= nil, "Bubble Style off: its tab back still there, and it opens Chat Bubbles")
 		end },
 		{ key = "forward", title = "each settings page's palette", seconds = 30, run = function(r)
 			local found, left = 0, 0
@@ -307,8 +271,8 @@ ns.TestKit.Define({
 				end
 				last = now
 			end
-			for _, each in ipairs({ { "Unit Style", "HUD:units" }, { "Tooltip Style", "Tooltips" },
-					{ "Tooltips", "Tooltip Style" }, { "Bubble Style", "Chat bubbles" } }) do
+			for _, each in ipairs({ { "HUD:units", "Unit Style" }, { "HUD:bars", "Action Style" },
+					{ "Tooltips", "Tooltip Style" }, { "HUD:chat", "Bubble Style" } }) do
 				ns.OpenOptions(each[1])
 				r:Sleep(0.6)
 				Note(each[1] .. " opened")
@@ -317,7 +281,7 @@ ns.TestKit.Define({
 					tab:Click()
 					r:Sleep(0.6)
 				end
-				Note(each[1] .. "'s tab to " .. each[2] .. (tab and " clicked" or " NOT FOUND"), true)
+				Note(each[1] .. "'s link to " .. each[2] .. (tab and " clicked" or " NOT FOUND"), true)
 			end
 			ns.PickSettingsCategory = realPick
 			local after, allAfter = ListTaint()
@@ -428,7 +392,7 @@ ns.TestKit.Define({
 				end
 			end
 			local worst, worstPage = 0, nil
-			for _, page in ipairs({ "Tooltips", "Minimap", "Minimap", "Letterbox", "Nameplates", "Chat bubbles",
+			for _, page in ipairs({ "Tooltips", "Minimap", "Minimap", "Letterbox", "Nameplates", "HUD:chat",
 				"Tooltips", "Minimap" }) do
 				if ns.PageMade(page) then
 					measured, measureMs = 0, 0

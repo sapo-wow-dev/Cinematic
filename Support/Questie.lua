@@ -21,8 +21,8 @@ local L = ns.L
 -- Advanced Frames page (no columns: it follows the Quest tracker row).
 table.insert(ns.ADDON_NOTES, {
 	addon = "Questie", label = "Questie",
-	works = L["Follows the Quest tracker row"],
-	about = L["Questie's tracker and quest item buttons fade with the Quest tracker row."],
+	works = L["Follows the Objective tracker row"],
+	about = L["Questie's tracker and quest item buttons fade with the Objective tracker row."],
 })
 
 -- Quest Vision's Questie's icons choice: "ours", "questie" or "both".

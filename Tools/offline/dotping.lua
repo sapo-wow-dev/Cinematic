@@ -145,60 +145,44 @@ Check("Mark: a dot no name fits (a quest giver's !) doesn't ping, herbs tracked"
 	pinged == 1 and last.pinged == false and last.kinds == "unknown", last.kinds)
 tracking = {}
 
--- The Reveal tab as WoW Forever builds it (the cursor sweep): the Nearby Dots
--- row with its tick, the ping dropdown, Reveal for, each found by /cine find.
+-- The Minimap page as WoW Forever builds it (the cursor sweep): Nearby Dots, a line of its own with its chips, each
+-- found by /cine find.
 Check("built as the cursor sweep's client", not ns.CanSweepMinimap() and ns.CanRevealQuestsOnly()
 	and ns.CanCursorSweepMinimap())
-db.minimapDotPing = "ore,herb,treasure,unknown"
-if ns.MakeLazyPages then ns.MakeLazyPages("dotping test") end
-Check("the Nearby Dots row's !", ns.dotsRowWarn ~= nil)
-local ping, also = ns.dotPingMenu, ns.revealAlsoMenu
-Check("Ping the dot it finds: a dropdown of ticks", ping ~= nil and ping.TickSet ~= nil, ping and ping:GetObjectType())
-Check("Reveal for: a dropdown of ticks", also ~= nil and also.TickSet ~= nil)
-if ping and ping.TickSet then
-	ping.TickSet(2, false)
-	Check("ping: Herbs unticked saves the rest", db.minimapDotPing == "ore,treasure,unknown", db.minimapDotPing)
-	ping.TickSet(2, true)
-	Check("ping: Herbs ticked again", db.minimapDotPing == "ore,herb,treasure,unknown", db.minimapDotPing)
-	Check("ping: shows the ticked names", ping.TickShown() == table.concat(ping.TickLabels(), ", "), ping.TickShown())
-end
-if also and also.searchKeys then
-	local keys = {}
-	for _, each in ipairs(also.searchKeys) do keys[#keys + 1] = each.key end
-	print("Reveal for's ticks: " .. table.concat(keys, ", "))
-	Check("Reveal for has Pings, Nearby Dots, then turn-ins, areas, map pin", table.concat(keys, ","):find(
-		"minimapRevealOnPing,minimapNodesByCursor,minimapRevealTurnIns,minimapRevealAreas,minimapRevealMapPin",
-		1, true) == 1)
-	local was = db.minimapRevealAreas and true or false
-	also.TickSet(4, not was)
-	Check("Reveal for: ticking Quest areas saves it", (db.minimapRevealAreas and true or false) == not was)
-	also.TickSet(4, was)
-	-- Nearby Dots' tick: its section's switch (the user 2026-12-01), greying
-	-- its settings (their grey rule here: the stand-in has no enabled state).
-	also.TickSet(2, false)
-	Check("Nearby Dots unticked: saved, its settings' grey rule says off", db.minimapNodesByCursor == false
-		and ns.dotPingMenu and ns.dotPingMenu.greyTest and ns.dotPingMenu.greyTest(db) == false)
-	also.TickSet(2, true)
-	Check("Nearby Dots ticked: they're on again", db.minimapNodesByCursor == true
-		and ns.dotPingMenu.greyTest(db) == true)
+db.minimapDotPing, db.minimapNodesByCursor = "ore,herb,treasure,unknown", true
+for _, entry in ipairs(ns.lazySettingsPages) do if entry.name == "HUD:minimap" then entry.Make("dotping test") end end
+local P = ns.showPages["HUD:minimap"]
+P.MakeAll()
+local dots = P.lineOf.dots
+Check("a Nearby Dots line", dots ~= nil)
+if dots then
+	local ping
+	for _, field in ipairs(dots.event.fields) do
+		if field.records and field.records[1] == "minimapDotPing" then ping = field.items end
+	end
+	Check("Ping the dot it finds: a chip per kind", ping ~= nil and #ping == 4)
+	ping[2].click(false)
+	Check("ping: Herbs off saves the rest", db.minimapDotPing == "ore,treasure,unknown", db.minimapDotPing)
+	Check("ping: and reads so", not ping[2].on() and ping[1].on())
+	ping[2].click(true)
+	Check("ping: Herbs on again", db.minimapDotPing == "ore,herb,treasure,unknown", db.minimapDotPing)
+	ns.ShowRow.SetEvent(dots.event, false)
+	Check("Nearby Dots off: saved, its kinds kept", db.minimapNodesByCursor == false and db.minimapDotPing == "ore,herb,treasure,unknown")
+	ns.ShowRow.SetEvent(dots.event, true)
+	Check("Nearby Dots on again", db.minimapNodesByCursor == true)
 end
 if ns.FindEntryOf then
-	for _, key in ipairs({ "minimapDotPing", "minimapRevealTurnIns", "minimapRevealAreas",
+	for _, key in ipairs({ "minimapNodesByCursor", "minimapRevealTurnIns", "minimapRevealAreas",
 		"minimapRevealMapPin", "minimapDotSwitch", "minimapRevealParts", "minimapDotUnknown",
 		"row:" .. ns.MINIMAP_REVEAL_ROW, "row:" .. ns.MINIMAP_DOTS_ROW }) do
 		local entry = ns.FindEntryOf(key)
 		Check("/cine find " .. key .. " finds it", entry ~= nil and entry.edges ~= nil)
 	end
-	local entry = ns.FindEntryOf("minimapRevealTurnIns")
-	Check("...Quest turn-ins lands on Reveal for", entry and entry.edges and entry.edges.bottom == also)
-	-- (Nearby Dots' box went 2026-12-01: a tick of Reveal for, its section's switch.)
-	entry = ns.FindEntryOf("minimapNodesByCursor")
-	Check("...Nearby Dots lands on Reveal for", entry and entry.edges and entry.edges.bottom == also)
 end
 if ns.SettingIds then
 	local with = ns.SettingIds()
 	local listed = table.concat(with, "\n")
-	for _, key in ipairs({ "minimapDotPing", "minimapRevealTurnIns", "row:" .. ns.MINIMAP_DOTS_ROW }) do
+	for _, key in ipairs({ "minimapDotUnknown", "minimapRevealTurnIns", "row:" .. ns.MINIMAP_DOTS_ROW }) do
 		Check("setting ids list " .. key, listed:find(key .. " |", 1, true) ~= nil)
 	end
 end

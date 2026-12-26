@@ -130,7 +130,7 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
   <section id="hub">
     <div class="eyebrow">Where it all is</div>
     <h2>The Interface hub</h2>
-    <p>Every kind of frame has one icon on the <b>Interface</b> hub, grouped into <b>Combat</b> (Unit Frames, Personal Resources, Party &amp; Raid, Action Bars, Buffs &amp; Debuffs, Cooldown Manager, Swing Timer, Gamepad Frames), <b>Nameplates</b> and <b>Info</b> (Chat, Minimap, Quest Tracker, Mouseover, Timers, Menus &amp; Info). An icon's tabs hold everything about that frame: <b>Show</b> first (its rows below: when it shows in CineMode), then what brings it back (<b>Show Advanced</b>, Reveal, Keep up), and a link to how it looks on the <a href="style.html">Style hub</a>. The hub's <b>General</b> icon has the switch for all of them.</p>
+    <p>Every kind of frame has one icon on the <b>Interface</b> hub, grouped into <b>Combat</b> (Unit Frames, Personal Resources, Party &amp; Raid, Action Bars, Buffs &amp; Debuffs, Cooldown Manager, Swing Timer, Gamepad Frames), <b>Nameplates</b> and <b>Info</b> (Chat, Minimap, Objective Tracker, Mouseover, Timers, Menus &amp; Info). An icon's tabs hold everything about that frame: <b>Show</b> first (its rows below: when it shows in CineMode), then what brings it back (<b>Show Advanced</b>, Reveal, Keep up), and a link to how it looks on the <a href="style.html">Style hub</a>. The hub's <b>General</b> icon has the switch for all of them.</p>
     <p class="muted">Other addons' frames are on the Addons hub: see <a href="other-addons.html">Other addons</a>.</p>
   </section>
 
@@ -181,7 +181,7 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
         <tr><td>Trackers</td><td>Buffs and debuffs, swing timer (Classic clients), cast bar, the game's damage meter, Essential and Utility Cooldowns, Tracked Buffs, Tracked Bars, encounter bar</td></tr>
         <tr><td>Action bars</td><td>Action bars 1 to 3 and the art round bar 1, pet bar, stance bar, totem bar, and on retail the extra action button and zone ability</td></tr>
         <tr><td>Extra action bars</td><td>Action bars 4 and 5, and on retail 6 to 8</td></tr>
-        <tr><td>Info and menus</td><td>Quest tracker, micro menu, bags, experience and reputation bars, the chat window, voice chat speakers, and on retail the quest waypoint</td></tr>
+        <tr><td>Info and menus</td><td>Objective tracker, micro menu, bags, experience and reputation bars, the chat window, voice chat speakers, and on retail the quest waypoint</td></tr>
         <tr><td>Minimap</td><td>The minimap, and apart from it its header, tracking button, calendar, zone name, clock and (not on retail) the day/night dial</td></tr>
         <tr><td>Party frames</td><td>Party frames, role icons, names and status icons. Raid-style party frames follow the raid rows until you untick <b>Same as raid frames</b>, which gives them rows of their own.</td></tr>
         <tr><td>Raid frames</td><td>Players and pets, and their parts one by one: role icons, threat highlight, target highlight, ready check, player names, pet names, group titles, buffs, debuffs, and the Raid Frame Manager</td></tr>
@@ -269,7 +269,7 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
       </article>
 
       <article class="pg">
-        <div class="name">Quest tracker</div>
+        <div class="name">Objective tracker</div>
         <ul>
           <li><b>Reveal</b> on a new quest, on objective progress, or on scenario progress, optionally showing <b>just that quest</b>.</li>
           <li><b>Stay up for the Calm Timer</b> after a fight, with the tracker ticked In combat.</li>
@@ -338,7 +338,7 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
     { name: "Cast bar", ticks: ["combat"] },
     { name: "Party frames", ticks: ["grouped"] },
     { name: "Minimap", ticks: ["instance"] },
-    { name: "Quest tracker", ticks: [] }
+    { name: "Objective tracker", ticks: [] }
   ];
 
   var state = { sit: "calm" };
@@ -375,7 +375,7 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
       gridEl.appendChild(row);
     });
     document.getElementById("foot").textContent = up + " of " + ROWS.length + " rows up. Gold ticks match this moment. " +
-      (sit.id === "calm" ? "The quest tracker, with nothing ticked, still comes up on its page's reveals, or when you hover it." : "");
+      (sit.id === "calm" ? "The objective tracker, with nothing ticked, still comes up on its page's reveals, or when you hover it." : "");
   }
 
   document.querySelectorAll(".copy").forEach(function (b) {

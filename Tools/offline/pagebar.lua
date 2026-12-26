@@ -60,7 +60,7 @@ end
 if bar then
 	bar.Paint()
 	local path = Shown(bar)
-	Check(path == "Cinematic > Interface > Nameplates", "Interface > Nameplates' path: " .. path)
+	Check(path == "Cinematic > Interface > Nameplates & Names", "Interface > Nameplates' path: " .. path)
 	Check(bar.crumbs[2].arrow:IsShown() and not bar.crumbs[1].arrow:IsShown(), "the hub's step has the list arrow")
 	Check(bar.find:IsShown() and not bar.box:IsShown(), "search: the icon shown, the box put away")
 	Check(bar.more:IsShown(), "the page menu's button shown")

@@ -115,19 +115,4 @@ W.SetOn(false)
 cine = false
 log = Run("plates that never fade", true)
 Check(log:find("FAIL ladder: near ones shown, far ones hidden", 1, true) ~= nil, "plates that never fade: fails on it")
--- (Your game options have friendly NPCs off: its Show within dims with the rows under it; the pets keep Friendly's up.)
-local RowOff, off = ns.follow.RowOff, {}
-ns.follow.RowOff = function(head, row) if head == "plate" then return off[row] or false end return RowOff(head, row) end
-local function Dim(key)
-	local box = ns.plateWithinRows[key]
-	local alpha
-	box.SetAlpha = function(_, value) alpha = value end
-	box.bar:Refresh()
-	return alpha
-end
-Check(Dim("plateWithinNPCs") == 1 and Dim("plateWithinFriendly") == 1, "game options on: both rows bright")
-off = { FriendlyNPCs = true, Friends = true }
-Check(Dim("plateWithinNPCs") == 0.55 and Dim("plateWithinFriendly") == 1, "friendly NPCs off: dimmed; minions still on: Friendly bright")
-off.FriendlyMinions = true
-Check(Dim("plateWithinFriendly") == 0.55, "minions off too: Friendly dimmed")
 if fails > 0 then os.exit(1) end

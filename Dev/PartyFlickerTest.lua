@@ -576,37 +576,6 @@ function reveal.Unticked()
 	end
 	return groups
 end
-function reveal.Page(r)
-	reveal.Defaults(r)
-	ns.OpenOptions("Group Reveal")
-	r:Sleep(1.5)
-	local c = ns.groupRevealControls
-	if not c then return r:Fail("the page wasn't made") end
-	r:Verdict(c[1]:IsVisible() and c[2]:IsVisible(), "Show Advanced opens on its own tab")
-	local clear = true
-	for i, control in ipairs(c) do
-		local hits = r:Overlaps(control, c.root)
-		if #hits > 0 then
-			clear = false
-			r:Log(("control %d overlaps: %s"):format(i, table.concat(hits, "; ")))
-		end
-	end
-	r:Verdict(clear, "no control overlaps another")
-	r:Verdict(c[1]:IsEnabled() and c[2]:IsEnabled() and c[3]:IsEnabled() and c[4]:IsEnabled() and c[5]:IsEnabled(), "all on: nothing greyed")
-	r:Shot("Show Advanced: everything on, the slider Off")
-	for _, key in ipairs(reveal.TICKS) do r:Set(key, false) end
-	r:Sleep(0.5)
-	r:Verdict(not c[1]:IsEnabled() and c[2]:IsEnabled(), "none ticked: only the slider greyed")
-	for _, key in ipairs(reveal.TICKS) do r:Set(key, true) end
-	r:Set("hoverGroups", reveal.Unticked())
-	r:Sleep(0.5)
-	r:Verdict(not c[1]:IsEnabled() and not c[2]:IsEnabled() and not c[3]:IsEnabled() and not c[4]:IsEnabled()
-		and not c[5]:IsEnabled(),
-		"no Hover Group with the event: the slider and ticks greyed")
-	r:Shot("Show Advanced: greyed, an orange line says why")
-	ns.TestKit.CloseSettings()
-	reveal.Defaults(r)
-end
 -- (Each call to ns.GroupSizeNow, till reveal.Unwatch.)
 function reveal.Watch(r)
 	reveal.was = reveal.was or ns.GroupSizeNow
@@ -823,8 +792,6 @@ ns.TestKit.Define({
 		{ key = "ghost", title = "a member dead far from you", say = STEPS[5].say, seconds = READ + STEPS[5].length,
 			run = Step(STEPS[5]) },
 		{ key = "hidden", title = "hidden raid-style frames, a fight with your group", run = HiddenStep },
-		{ key = "advpage", title = "Party & Raid, Show Advanced: the page", seconds = 9, handsOff = true,
-			run = function(r) reveal.Page(r) end },
 		{ key = "join", title = "you join a group", run = function(r) reveal.Join(r) end },
 		{ key = "changes", title = "someone joins or leaves, each setting", run = function(r) reveal.Changes(r) end },
 		{ key = "invite", title = "you invite someone, then they invite you", run = function(r) reveal.Invite(r) end },

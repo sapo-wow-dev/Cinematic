@@ -84,7 +84,7 @@ local PINNED = {
 	chat = "Chat", chatmenu = "Chat", chattabs = "Chat", chatbackground = "Chat",
 	player = "Unit Frames", target = "Unit Frames", castbar = "Unit Frames",
 	prd = "Personal Resources", party = "Party & Raid", raidplayers = "Party & Raid",
-	mainbar = "Action Bars", minimap = "Minimap", quests = "Quest Tracker", buffs = "Buffs & Debuffs",
+	mainbar = "Action Bars", minimap = "Minimap", quests = "Objective Tracker", buffs = "Buffs & Debuffs",
 	cooldowns = "Cooldown Manager", swing = "Swing Timer", meters = "Timers",
 	micro = "Menus & Info", bags = "Menus & Info", ["addon:cmcUtility"] = "Addon Frames",
 }

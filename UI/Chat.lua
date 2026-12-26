@@ -1051,16 +1051,13 @@ local function IsFromPlayer(author, guid)
 	return author == name or (realm ~= nil and author == name .. "-" .. realm)
 end
 
--- With "Hide speech you can see as a bubble" (db.chatHideBubbled), speech you
+-- Speech you
 -- can see as a bubble on screen (a yell from someone in view) doesn't need the
 -- chat window: such a line waits BUBBLE_WAIT seconds for its
 -- bubble (it shows a frame or so after the message), and peeks only if none
 -- with its text showed on screen. Bubbles kept from addons (in instances, on
 -- retail) can't be read: a new one turning up counts as the line's. Bubbles
--- switched off peek as before. With "Show speech from behind
--- you" (db.chatSpeechBehind, with the Chat bubbles page on), one with no
--- bubble shows low on the screen instead (Speech.lua), while its chat window
--- is faded, and never keeps chat up.
+-- switched off peek as before. (Always so since 2026-12-26, chatHideBubbled's switch gone.)
 local BUBBLE_SPEECH = {
 	CHAT_MSG_SAY = true, CHAT_MSG_YELL = true, CHAT_MSG_MONSTER_SAY = true, CHAT_MSG_MONSTER_YELL = true,
 }
@@ -1074,23 +1071,19 @@ local SPEAKER_BUBBLE = 8
 local bubbledSpeakers = {} -- [GUID or name] = { when, unreadable bubbles then }
 local bubbleWatch = CreateFrame("Frame")
 
--- A chat window you can't read now: faded or fading (in CineMode), or hidden
--- with the UI.
-local function ChatUnseen(chatFrame)
+-- (The window up enough to read: its own lines show, no copies needed. Not one faded or
+-- fading in CineMode, or hidden with the UI.)
+function ns.ChatSeen(chatFrame)
 	if not ns.Flag(chatFrame:IsVisible()) then
 		-- (Its lines on a linked panel instead, Glass's: that one's seen or not.)
 		local panel = ns.chatPeekPanels[chatFrame]
 		if not (panel and ns.Flag(panel:IsVisible())) then
-			return true
+			return false
 		end
 		chatFrame = panel
 	end
 	local alpha = chatFrame:GetEffectiveAlpha()
-	return type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)) and alpha < 0.95
-end
--- (The window up enough to read: its own lines show, no copies needed.)
-function ns.ChatSeen(chatFrame)
-	return not ChatUnseen(chatFrame)
+	return not (type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)) and alpha < 0.95)
 end
 
 -- /cine debug speech: prints what happens to each say and yell.
@@ -1098,25 +1091,6 @@ local function SpeechTrace(text)
 	if ns.speechWatch then
 		ns.Print("speech: " .. text)
 	end
-end
-
-local function SpeakOrPeek(line)
-	local chatFrame = line[1]
-	if ns.speechWatch then
-		SpeechTrace(("no bubble on screen; %s shown %s visible %s alpha %s; option %s"):format(
-			tostring(chatFrame:GetName()), tostring(chatFrame:IsShown()), tostring(chatFrame:IsVisible()),
-			tostring(chatFrame:GetEffectiveAlpha()), tostring(ns.db.chatSpeechBehind)))
-	end
-	-- (Audit 2026-11-25: with the switches the bubbles page is under, ns.BubblesOn.)
-	if not (ns.BubblesOn and ns.BubblesOn(ns.db) and ns.db.chatSpeechBehind and ns.ShowSpeechBehind
-			and ns.ChatWindowShown(chatFrame)) then
-		PeekWindow(chatFrame, line[2], nil, line[5])
-	elseif ChatUnseen(chatFrame) then
-		ns.ShowSpeechBehind(line[4], line[5], line[2], line[6])
-		if ns.HideOffScreenBubble then ns.HideOffScreenBubble(line[2]) end
-	end
-	-- (Otherwise chat is up and the line is in it. Either way it doesn't keep
-	-- chat up: in a busy place the speech never stops, and chat never faded.)
 end
 
 -- Who said a line: their GUID, else their name (nil if neither can be read).
@@ -1171,11 +1145,8 @@ local function WatchBubbles()
 			table.remove(waiting, i)
 		elseif now >= line[3] then
 			table.remove(waiting, i)
-			if line[8] then
-				PeekWindow(line[1], line[2], nil, line[5]) -- (your own line: chat, not speech from behind you)
-			else
-				SpeakOrPeek(line)
-			end
+			SpeechTrace("no bubble on screen: chat comes up")
+			PeekWindow(line[1], line[2], nil, line[5])
 		end
 	end
 	if #waiting == 0 then
@@ -1185,20 +1156,10 @@ end
 local OnBubbleWatch = ns.Profiled("Bubble watch", WatchBubbles)
 
 local function PeekUnlessBubble(chatFrame, event, text, author, guid)
-	-- (An emote never has a bubble: with "Show emotes" too, it shows with the
-	-- off-screen bubbles while its chat window is faded, as speech does.)
-	if ns.SPEECH_EMOTES and ns.SPEECH_EMOTES[event] and ns.db.chatSpeechEmotes and ns.db.chatHideBubbled
-			and type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
-		SpeakOrPeek({ chatFrame, text, 0, event, author, guid })
-		return
-	end
-	-- (Its kind off on the Chat bubbles page: no bubble to wait for.)
-	local kind = ns.BUBBLE_KIND_OF and ns.BUBBLE_KIND_OF[event]
-	if not (ns.db.chatHideBubbled and BUBBLE_SPEECH[event] and type(text) == "string" and not (issecretvalue and issecretvalue(text))
-			and GetCVarBool and GetCVarBool("chatBubbles") and not (kind and ns.BubbleKindOff(kind))) then
+	if not (BUBBLE_SPEECH[event] and type(text) == "string" and not (issecretvalue and issecretvalue(text))
+			and GetCVarBool and GetCVarBool("chatBubbles")) then
 		if BUBBLE_SPEECH[event] then
-			SpeechTrace(("not waiting for a bubble (hide bubbled %s, bubbles CVar %s)"):format(
-				tostring(ns.db.chatHideBubbled), tostring(GetCVar("chatBubbles"))))
+			SpeechTrace(("not waiting for a bubble (bubbles CVar %s)"):format(tostring(GetCVar("chatBubbles"))))
 		end
 		PeekWindow(chatFrame, text, nil, author)
 		return
@@ -1209,17 +1170,16 @@ local function PeekUnlessBubble(chatFrame, event, text, author, guid)
 end
 
 -- A line you typed, with Hide your messages on and its exception ticked: peeks
--- unless its bubble shows, whatever Hide speech you can see as a bubble says.
+-- unless its bubble shows.
 -- bubbleCVar: from TYPED_LINES.
 local function PeekOwnLine(chatFrame, event, text, author, guid, bubbleCVar)
-	local kind = ns.BUBBLE_KIND_OF and ns.BUBBLE_KIND_OF[event]
 	if bubbleCVar == true or type(text) ~= "string" or (issecretvalue and issecretvalue(text))
-			or not (GetCVarBool and GetCVarBool(bubbleCVar)) or (kind and ns.BubbleKindOff(kind)) then
+			or not (GetCVarBool and GetCVarBool(bubbleCVar)) then
 		PeekWindow(chatFrame, text, nil, author)
 		return
 	end
 	waiting[#waiting + 1] = { chatFrame, text, GetTime() + BUBBLE_WAIT, event, author, guid,
-		ns.UnreadableBubbles and ns.UnreadableBubbles() or 0, true }
+		ns.UnreadableBubbles and ns.UnreadableBubbles() or 0 }
 	ns.SetOnUpdate(bubbleWatch, OnBubbleWatch)
 end
 
@@ -1257,14 +1217,11 @@ end
 
 -- Whether a peek can show nothing: true only with the chat window's row, its
 -- tabs', buttons' and background's at Always with no rule (up all through
--- CineMode: nothing to bring up), no Mouseover group brought up by a chat
--- message with a member that can fade, and Show speech from behind you off
--- (it shows lines while chat is hidden with the UI too). Worked out once per
+-- CineMode: nothing to bring up), and no Mouseover group brought up by a chat
+-- message with a member that can fade. Worked out once per
 -- settings change (ns.SettingsGate): the filter runs on every chat line. (An
 -- error in it: false, peeks as before.) 2026-12-03, Tools/inert-plan.md.
 local ChatStaysUp = ns.SettingsGate(function()
-	local db = ns.db
-	if db.chatSpeechBehind then return false end
 	if not ns.AlwaysTickOn("chat") or not ns.AlwaysTickOn("chatbackground") then return false end
 	for _, key in ipairs(ns.CHAT_PART_ROWS or {}) do
 		if not ns.AlwaysTickOn(key) then return false end

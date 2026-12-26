@@ -9,7 +9,7 @@
 -- luacheck: push ignore 111 112 113 121 122
 local client = arg and arg[1] or "forever"
 local now = 100
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
 	GetTime = function() return now end
 	InCombatLockdown = function() return false end
 	UnitAffectingCombat = function() return false end
@@ -56,13 +56,10 @@ now = now + 10
 Check(ns.RowOnNow("durability") == false, "a camera mode: hidden")
 ns.activeCam = nil
 
--- 3: the Info bars page as it was before (XP and rep, nothing else).
-local canvas
-for _, f in ipairs(wow.frames) do
-	if f.pageName == "Info bars" then canvas = f end
-end
-if canvas and canvas._scripts.OnShow then pcall(canvas._scripts.OnShow, canvas) end
-Check(#(ns.infoBarsControls or {}) == 6, "Info bars page: 6 controls, XP and rep: " .. #(ns.infoBarsControls or {}))
+-- 3: its line on Menus & Info, beside XP and rep.
+for _, entry in ipairs(ns.lazySettingsPages) do if entry.name == "HUD:interface" then entry.Make("durabilitypage") end end
+local lines = ns.showPages["HUD:interface"].lineOf
+Check(lines.durability ~= nil and lines.xp ~= nil and lines.rep ~= nil, "Menus & Info has the gear figure, XP and rep")
 
 -- 4: the migration, one settings table each.
 local function Rule(t)
@@ -78,8 +75,8 @@ Case({ durabilityShow = true, durabilityHideInCam = true }, nil, "both on: no ru
 Case({ durabilityShow = false }, "", "Damaged gear off: cleared")
 Case({ durabilityShow = false, durabilityHideInCam = false }, "", "both off: cleared")
 Case({ durabilityHideInCam = false }, "always", "Hide in camera modes off: always")
-Case({ handleQuests = false }, "", "Quest tracker page off: cleared")
-Case({ showInQuests = false, durabilityHideInCam = false }, "", "Quest tracker icon off: cleared")
+Case({ handleQuests = false }, "", "Objective Tracker page off: cleared")
+Case({ showInQuests = false, durabilityHideInCam = false }, "", "Objective Tracker icon off: cleared")
 Case({ durabilityShow = false, frameRules = { durability = "combat" } }, "combat", "a rule there already: kept")
 local t = { durabilityShow = false, frameRules = { minimap = "always" } }
 Rule(t)

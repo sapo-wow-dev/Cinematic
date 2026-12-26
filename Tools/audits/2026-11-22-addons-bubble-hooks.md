@@ -20,8 +20,8 @@ Base: bdb2e1d^
 ## States (the matrix)
 The bubble's first use (new / text-anchored / hidden off screen, then reused) x Keep bubbles on screen (on / off /
 turned off after its lines), per client. Then the game places it near the top twice.
-Test: Tools/offline/bubblehookmatrix.lua forever
-Test: Tools/offline/bubblehookmatrix.lua retail
+Test (gone 2026-12-26 with the bubbles page): Tools/offline/bubblehookmatrix.lua forever
+Test (gone 2026-12-26 with the bubbles page): Tools/offline/bubblehookmatrix.lua retail
 
 ## Meant to change
 | Matrix | Cell | Before | After |

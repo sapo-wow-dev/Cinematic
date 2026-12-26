@@ -9,7 +9,6 @@
 -- while (plateIconWhen<part>, targetArrowWhen): moved over once, below.
 
 local _, ns = ...
-local L = ns.L
 
 local DEFAULTS = ns.DEFAULTS
 DEFAULTS.handlePlateIcons = true -- (its page's switch: off, no class or role icons at all)
@@ -168,67 +167,3 @@ local ROLE_COORDS = {
 	RoleDamager = { 20, 39, 22, 41 },
 }
 ns.PLATE_ROLE_COORDS = ROLE_COORDS -- (names' icons: NameIcons.lua)
-local function IconText(part)
-	local role = ROLE_COORDS[part]
-	if role then
-		return ("|TInterface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES:16:16:0:0:64:64:%d:%d:%d:%d|t "):format(unpack(role))
-	end
-	local ok, _, class = pcall(UnitClass, "player")
-	local c = ok and type(class) == "string" and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
-	if not c then return "" end
-	return ("|TInterface\\TargetingFrame\\UI-Classes-Circles:16:16:0:0:256:256:%d:%d:%d:%d|t "):format(
-		c[1] * 256, c[2] * 256, c[3] * 256, c[4] * 256)
-end
-
-local function Changed()
-	if ns.RefreshPlateIcons then ns.RefreshPlateIcons() end
-end
-
-function ns.CreatePlateIconsPage(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Nameplate Icons"])
-	-- (The Nameplates icon's Icons tab, 2026-11-16: its tabs over the title.)
-	local tabs = ns.PageTabs(content, ns.ShowInTabs("plates"), ns.ShowInIndex("plates", "Plate Icons"))
-	title:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 8, -14)
-	local intro = kit.PageIntro(content, title, L["Class and role icons beside players' health bars on their nameplates."])
-	local switch = kit.PageSwitch(content, "handlePlateIcons", L["Enable Page"],
-		L["Turns this page's icons on or off."], intro, Changed)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
-	-- step more, to keep the change small.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
-	local header = stack:Header(content, L["Show in"])
-	local ROWS = {
-		{ "ClassFriendly", L["Friendly class"], L["A class icon beside friendly players' health bars."] },
-		{ "ClassEnemy", L["Enemy class"], L["A class icon beside enemy players' health bars."] },
-		{ "RoleTank", L["Tanks"], L["A role icon beside your group's tanks' health bars."] },
-		{ "RoleHealer", L["Healers"], L["A role icon beside your group's healers' health bars."] },
-		{ "RoleDamager", L["Damage"], L["A role icon beside your group's damage dealers' health bars."] },
-	}
-	local rows = { opts = { anyFight = true }, underHeader = true }
-	for _, row in ipairs(ROWS) do
-		local always = ALWAYS_KEY[row[1]]
-		rows[#rows + 1] = { key = ROW_KEY[row[1]], label = IconText(row[1]) .. row[2], tip = row[3],
-			alwaysKey = always,
-			alwaysOn = function() return ns.GetDB()[always] end,
-			setAlways = function(value) ns.GetDB()[always] = value Changed() end,
-			alwaysTip = L["Shows everywhere, in and out of CineMode, so the other columns don't matter."],
-			apply = Changed }
-	end
-	local lastRow = ns.ShowTable(content, header, rows, L["Nameplate Icons"])
-	stack:Continue(lastRow, "label")
-
-	stack:Header(content, L["Look"])
-	local size = kit.Slider(content, "plateIconSize", L["Size"], 50, 200, 5, "%d%%", 100, Changed)
-	stack:Add(size, "slider")
-	kit.GreyUnless(size, function(db) return db.handlePlateIcons end)
-	kit.Tooltip(size, L["How big the class and role icons are."])
-
-	canvas:SetScript("OnShow", kit.PageShown(kit.Refresh, content))
-	end
-	ns.LazyPageBody(canvas, "Plate Icons", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Plate Icons", L["Nameplate Icons"])
-end
-

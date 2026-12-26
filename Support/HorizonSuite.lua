@@ -12,8 +12,8 @@ local L = ns.L
 -- Advanced Frames page (no columns: it follows the Quest tracker row).
 table.insert(ns.ADDON_NOTES, {
 	addon = "HorizonSuite", label = "Horizon Suite",
-	works = L["Follows the Quest tracker row"],
-	about = L["Its quest tracker, dungeon banner and quest item button fade with the Quest tracker row."],
+	works = L["Follows the Objective tracker row"],
+	about = L["Its objective tracker, dungeon banner and quest item button fade with the Objective tracker row."],
 })
 
 -- Its dungeon banner (and retail's Mythic+ one) sit on UIParent rather than

@@ -41,6 +41,14 @@ Migrations.lua
 Skin.lua
 UI\GridRows.lua
 UI\CardKit.lua
+UI\ShowRow.lua
+UI\ShowKit.lua
+UI\ShowPicture.lua
+UI\ShowScenes.lua
+UI\ShowPages.lua
+UI\ShowPagesMore.lua
+UI\ShowHeads.lua
+UI\ShowMouse.lua
 UI\SettingsPage.lua
 UI\RowPeek.lua
 UI\FrameScan.lua
@@ -139,7 +147,6 @@ Visions\HealVisionPage.lua
 UI\Chat.lua
 UI\ChatCopy.lua
 UI\Bubbles.lua
-UI\Speech.lua
 UI\SpeakerWatch.lua
 UI\ShareWindow.lua
 Camera\ChatCam.lua
@@ -446,10 +453,10 @@ Dev\QuestMarkSpotTest.lua
 Dev\QuestMedalTest.lua
 Dev\QuestPageTest.lua
 Dev\GroupCardsTest.lua
+Dev\ShowPagesTest.lua
 Dev\AzertyKeysTest.lua
 Dev\PadOpenTest.lua
 Dev\OffhandScreenTest.lua
-Dev\ServiceKindsTest.lua
 Dev\FlightNodesTest.lua
 Dev\FlightTraceTest.lua
 Dev\FlightEstimateTest.lua

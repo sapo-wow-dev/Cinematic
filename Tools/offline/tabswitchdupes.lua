@@ -91,8 +91,6 @@ for _, hud in ipairs({ "HUD:units", "HUD:prd", "HUD:party", "HUD:bars", "HUD:cdm
 	names[#names + 1] = hud
 end
 table.sort(names)
-local SECTIONS = { "units", "prd", "playercast", "bars", "buffs", "combat", "cdm", "swingtimer", "chat", "interface",
-	"minimap", "quests", "party", "raid", "rsparty", "highlight", "other" }
 local opened = 0
 for _, name in ipairs(names) do
 	local ok = pcall(ns.OpenOptions, name)
@@ -102,14 +100,6 @@ for _, name in ipairs(names) do
 		opened = opened + 1
 		current = ns.PageCanvas and ns.PageCanvas(name) or nil
 		Scan(name)
-		if name:find("^HUD:") and ns.OpenFramesSection then
-			for _, key in ipairs(SECTIONS) do
-				if pcall(ns.OpenFramesSection, key) then
-					RunTimers()
-					Scan(name .. " > " .. key)
-				end
-			end
-		end
 	end
 end
 print(("pages opened: %d of %d, client %s"):format(opened, #names, client))

@@ -23,7 +23,7 @@ local L = ns.L
 table.insert(ns.ADDON_FRAMES, {
 	key = "legacyTracker", addon = "LegacyForever", suite = "LegacyForever",
 	label = "Legacy Forever tracker", short = "Legacy Forever tracker",
-	about = L["its Legacy section under the quest tracker"],
+	about = L["its Legacy section under the objective tracker"],
 	names = { "ForeverTrackerCompanion" }, follows = "quests",
 })
 

@@ -638,34 +638,6 @@ ns.TestKit.Define({
 				FilterRounds(r, "Two or more dots", Passes, Picture)
 				ns.MinimapCopyPings(nil)
 			end },
-		-- (2026-12-21, the user: "add a button here to try this new experimental scan feature". The dev-only row on the
-		-- Minimap page, Nearby Dots: its box turns the copy and its scan on and off live, a click each way.)
-		{ key = "row", title = "the dev-only box on the Minimap page", handsOff = true,
-			run = function(r)
-				ns.OpenOptions("Minimap")
-				r:Sleep(1)
-				local row = ns.copyTryRow
-				r:Verdict(row ~= nil, "the Try the copy scan box was made on the Minimap page")
-				if not row then return end
-				r:Log(("  box: shown %s, label %q, scanning now %s"):format(tostring(ns.Flag(row:IsVisible())),
-					tostring(row.labelText and row.labelText:GetText()), tostring(ns.MinimapCopyIsScanning())))
-				r:Verdict(not ns.MinimapCopyIsScanning(), "it starts off (nothing is saved)")
-				row:Click()
-				r:Sleep(3)
-				r:Verdict(ns.MinimapCopyIsScanning() and row:GetChecked(), "one click: the copy scan is on and the box ticked")
-				r:Shot("the box ticked, the copy up", { behind = SettingsPanel })
-				-- (Run q1fb1: with the options window open the minimap is shown, not faded, so no pass ran in 30 s: the scan
-				-- waits for the fade. Close the window, as the user would, then wait for a pass.)
-				ns.TestKit.CloseSettings()
-				r:Verdict(r:WaitStable(function() return ns.MinimapCopyDotState().done >= 1 end, 0, 40),
-					"the scan finished a whole pass once the options window was closed")
-				ns.OpenOptions("Minimap")
-				r:Sleep(1)
-				row:Click()
-				r:Sleep(1)
-				row:Refresh()
-				r:Verdict(not ns.MinimapCopyIsScanning() and not row:GetChecked(), "a second click: the scan is off and the box clear")
-			end },
 		-- (2026-12-22, the user: "sometimes the blobs/ore dots disappear for a few seconds", Build and queue. The
 		-- timeline (Dev/MinimapCopy.lua) says what the scan did around it: whole or cut passes, dots lost from a
 		-- list while in view, who drew the dots, the minimap's fade, each SetTracking call. Part 1 stands still

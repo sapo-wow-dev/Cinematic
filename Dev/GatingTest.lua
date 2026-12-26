@@ -12,7 +12,7 @@
 --                reads off by ns.MasterOff, ns.PageOn, ns.PageSetting,
 --                ns.Setting and ns.StyleOn alike; Enable Style off: the ten
 --                Style page keys (C9) off by all of them; the tree's shape kept
---   2 hud        chat bubbles' settings let go with Chat's Show or the HUD off
+--   2 hud
 --                (C12), tooltips' fade off with Mouseover's Show off (C13),
 --                Gamepad and Cooldown Manager tabs (C7, C8), Hover Groups and
 --                Minimap gates, the error text's alpha left alone (E5), the
@@ -263,8 +263,8 @@ ns.TestKit.Define({
 	-- a reload: the queue runs it last, Q.Order.)
 	leavesPartsOut = true,
 	settings = { "styleGeneral", "visualEffects", "cameraModes", "handleFrames", "handlePlates", "handleNames",
-		"handleQuality", "handleBubbles", "handleTooltips", "mouseover", "showInChat", "handleCooldowns" },
-	cvars = { "chatBubbles", "chatBubblesParty", "farclip", "horizonStart", "Sound_MusicVolume", "weatherDensity",
+		"handleQuality", "handleTooltips", "mouseover", "handleCooldowns" },
+	cvars = { "farclip", "horizonStart", "Sound_MusicVolume", "weatherDensity",
 		"enableFloatingCombatText", "test_cameraOverShoulder", "CameraKeepCharacterCentered" },
 	-- (The fixes' files, from the cards' Code lines: their errors are this test's.)
 	files = { "Core.lua", "Frames.lua", "Effects.lua", "Graphics.lua", "Options.lua", "Modules.lua", "Conflicts.lua",
@@ -400,32 +400,7 @@ ns.TestKit.Define({
 				Joined(empty)))
 		end },
 		-- 2 ---------------------------------------------------------------
-		{ key = "hud", title = "HUD: bubbles, tooltips, gamepad, CDM, minimap, errors", run = function(r)
-			-- C12: Chat Bubbles' game settings let go with Chat's Show tab or the HUD off.
-			if ns.ApplyBubbles and GetCVar("chatBubbles") ~= nil then
-				Apply(r, { { "handleBubbles", true }, { "showInChat", true }, { "handleFrames", true } }, 2.5)
-				local yours = Saved("chatBubbles")
-				r:Verdict(yours ~= nil, ("on: the page holds chatBubbles (yours saved: %s, now %s)"):format(tostring(yours),
-					tostring(GetCVar("chatBubbles"))))
-				for _, off in ipairs({ "showInChat", "handleFrames" }) do
-					Apply(r, { { off, false } }, 2.5)
-					local audit = Loops(r, 2.2)
-					-- (The page's own loop only: its settings ticker, Bubbles.lua ~1015. The
-					-- bubble watcher further down, ~1057-1062, is also Bubble Style's, a
-					-- Style page of its own, and runs as people talk: run 3 saw it x15.)
-					local running = Running(audit, { ["Bubbles.lua"] = { 990, 1030 } })
-					r:Verdict(Saved("chatBubbles") == nil and Saved("chatBubblesParty") == nil
-						and (yours == nil or GetCVar("chatBubbles") == yours) and #running == 0,
-						("%s off: chatBubbles %s (yours %s), still saved %s, the page's loop: %s"):format(off,
-						tostring(GetCVar("chatBubbles")), tostring(yours), tostring(Saved("chatBubbles")), Joined(running)))
-					Apply(r, { { off, true } }, 2.5)
-					r:Verdict(Saved("chatBubbles") ~= nil, off .. " on again: the page holds chatBubbles again")
-				end
-				r:Skip("C12 speech from behind you with Chat's Show off: needs someone talking behind you")
-				PutBackKeys(r, { "handleBubbles", "showInChat", "handleFrames" }, 2.5)
-			else
-				r:Skip("no chat bubbles here")
-			end
+		{ key = "hud", title = "HUD: tooltips, gamepad, CDM, minimap, errors", run = function(r)
 			-- C13: tooltips don't fade with Mouseover's Show off.
 			local tip = _G.GameTooltip
 			if ns.noRealLayout then
@@ -973,7 +948,7 @@ ns.TestKit.Define({
 		-- 9 ---------------------------------------------------------------
 		{ key = "alloff", title = "every page and part switch off at once", run = function(r)
 			local keys = { "styleGeneral", "visualEffects", "cameraModes", "handleFrames", "handleAddonFrames", "handleGamepad",
-				"handlePlates", "handleNames", "handleQuality", "handleHunter", "handleFishing", "handleBubbles",
+				"handlePlates", "handleNames", "handleQuality", "handleHunter", "handleFishing",
 				"handleTooltips", "mouseover" }
 			for _, key in ipairs(VISION_PAGES) do keys[#keys + 1] = key end
 			local changes = {}

@@ -182,7 +182,7 @@ function ns.CardPage(kit, canvas, content, spec)
 			local value = not sw.On()
 			if how.set then how.set(value) else DB()[how.key] = value end
 			-- (Turned off here, its line closes; by its Show in, under it, it stays open.)
-			if not value and row.list.open == row then row.list.open = nil end
+			if not value and row.list.open == row and not row.opensOff then row.list.open = nil end
 			P.Touched()
 			kit.Refresh()
 		end)
@@ -304,6 +304,7 @@ function ns.CardPage(kit, canvas, content, spec)
 		return bar
 	end
 	P.Picks = Picks -- (a picture's own: the Weather page's)
+	P.Slider = Slider -- (a line's own part, UI/ShowKit.lua: placed again there)
 	P.Switch, P.Text, P.Hair, P.Fit = Switch, Text, Hair, Fit -- (a part that draws its own rows: UI/SettingsPage.lua)
 	-- A line's dropdown, for its button. list: a function giving { value, text } each. (None on a client with no dropdowns.)
 	function P.Drop(key, list, tip)
@@ -384,8 +385,11 @@ function ns.CardPage(kit, canvas, content, spec)
 	local Methods = {}
 	-- o: { slider = {}, switch = {}, picks = {}, colors = {}, value = function() return text, gold end, opens = true,
 	-- when = function() shown at all end, opensWhen = function() it has something to open now end, button = function(row) one of its own, with .Wanted() end, at = true: it starts where the others' controls do,
+	-- dot = true: room for a dot before its name (row.dot); wide = true: its value may be as long as the room it has, in
+	-- its own colors, its switch between it and the arrow; opensOff: it opens with its switch off too (UI/ShowKit.lua).
 	-- go = function(row) end: a click on it leads elsewhere (a view of the page's) }. A line that opens has .sub, the list under it.
 	function Methods.Line(list, label, o)
+		if ns.PageBuildStep then ns.PageBuildStep() end -- (a settings page made ahead: may stop here till the next frame)
 		o = o or {}
 		local row = CreateFrame((o.opens or o.go) and "Button" or "Frame", nil, list.host)
 		row:SetSize(WIDTH - 8, ROW_H)
@@ -397,6 +401,14 @@ function ns.CardPage(kit, canvas, content, spec)
 		local deep = list.under and list.owner.list.under and 16 or 0
 		row.hair = Hair(row, list.under and SUB_X + deep or 10)
 		local x = list.under and SUB_X + deep or NAME_X
+		if o.dot then
+			row.dot = row:CreateTexture(nil, "ARTWORK")
+			row.dot:SetTexture(ns.HELP_DISC)
+			row.dot:SetSize(8, 8)
+			row.dot:SetPoint("LEFT", x, 0)
+			x = x + 16
+		end
+		row.opensOff = o.opensOff
 		row.text = Text(row, "GameFontHighlight", label, "LEFT", x)
 		-- (Found by its control's name; with none, its own. Not shown now: found all the same.)
 		if not (o.slider or o.switch or o.picks or o.colors) then row.text.searchSkip = nil end
@@ -424,6 +436,13 @@ function ns.CardPage(kit, canvas, content, spec)
 		if o.value then
 			row.value = Text(row, "GameFontHighlightSmall", "", "RIGHT", (o.opens or o.go or o.switch) and -36 or -14)
 			row.Value = o.value
+			if o.wide then
+				row.wide = true
+				row.value:ClearAllPoints()
+				row.value:SetPoint("RIGHT", row, "RIGHT", o.switch and -82 or -36, 0)
+				row.value:SetPoint("LEFT", row.text, "RIGHT", 12, 0)
+				row.value:SetJustifyH("RIGHT")
+			end
 		end
 		if o.switch then row.switch = Switch(row, o.switch) end
 		if o.slider then row.slider = Slider(row, o.slider) end
@@ -486,7 +505,7 @@ function ns.CardPage(kit, canvas, content, spec)
 				if row.button then row.button:SetShown(row.button.Wanted()) end
 				if row.value then
 					local words, gold = row.Value()
-					row.value:SetText(on and words or "")
+					row.value:SetText((on or row.opensOff) and words or "")
 					local c = gold and GOLD or GRAY
 					row.value:SetTextColor(c[1], c[2], c[3])
 				end
@@ -494,7 +513,7 @@ function ns.CardPage(kit, canvas, content, spec)
 					local can = not row.opensWhen or (row.opensWhen() and true or false)
 					if not can and list.open == row then list.open = nil end
 					local open = list.open == row
-					row.chev:SetShown(can and on or open)
+					row.chev:SetShown(can and (on or row.opensOff) or open)
 					row.chev:SetText(open and "v" or ">")
 					row.opened:SetShown(open)
 					local host = row.sub.host

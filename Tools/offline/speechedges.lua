@@ -1,7 +1,7 @@
 -- The lines from behind you find their spot with the chat window unplaced
 -- (offline, Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/speechedges.lua [forever|retail] < /dev/null
--- UI/Speech.lua's spot goes beside the main chat window, by its edges. A
+-- Emote Vision's spot for its captions (Speech.lua's till 2026-12-26) goes beside the main chat window, by its edges. A
 -- window with no place yet gives nil for its left (or right, or top): the
 -- old check (an ipairs over the three) stopped at the first nil and let it
 -- through, then errored on it (Speech.lua:351, the in-game gating test

@@ -860,7 +860,7 @@ function Explain(entry)
 			if why then Add(out, "on", why, page, key) end
 		end
 		if n.tick.trackerTimerUp and entry.group == "quests" and entry.frame == _G.ObjectiveTrackerFrame then
-			Add(out, "on", L["A timer in the quest tracker is running (Show timers in the quest tracker)"], "Quest tracker",
+			Add(out, "on", L["A timer in the objective tracker is running (Show timers in the objective tracker)"], "Quest tracker",
 				"questTimerShow")
 		end
 		if n.tick.flashTestUp and ns.COOLDOWN_BAR_GROUPS and ns.COOLDOWN_BAR_GROUPS[entry.name] then
@@ -1519,43 +1519,10 @@ local function LookAway()
 	if not ns.whyPicking and ns.whyLook == rowLook then ns.whyLook = nil end
 end
 
--- The Chat Bubbles page in one row: each kind of bubble (its Show in row,
--- Bubbles.lua) showing or not here and now, and why. Status and reasons.
-local BUBBLE_KINDS = { { "Say", "Say" }, { "Yell", "Yell" }, { "Party", "Party" }, { "NPC", "NPCs" } }
-local function BubblesWhy()
-	local out, page = {}, "Chat bubbles"
-	if not ns.db.handleBubbles then
-		Add(out, "on", L["The Chat Bubbles page is off, so the game's own chat bubble settings decide"], page)
-		return "shown", out
-	end
-	local shown, hidden, off = {}, {}, {}
-	for _, kind in ipairs(BUBBLE_KINDS) do
-		local label = L[kind[2]]
-		local columns = {}
-		Columns("bubble:" .. kind[1], columns, ns.db["bubbles" .. kind[1] .. "Always"] or false, true, page)
-		if ns.BubbleKindOff and ns.BubbleKindOff(kind[1]) then
-			hidden[#hidden + 1] = label
-		else
-			shown[#shown + 1] = label
-		end
-		-- (Each kind's own lines, named: what's doing it now first, then what would.)
-		for _, reason in ipairs(columns) do
-			local line = { state = reason.state, text = ("%s: %s"):format(label, reason.text), page = page }
-			if reason.state == "off" then off[#off + 1] = line else out[#out + 1] = line end
-		end
-	end
-	if #shown > 0 then table.insert(out, 1, { state = "on", page = page,
-		text = L["Showing here and now: %s"]:format(table.concat(shown, ", ")) }) end
-	if #hidden > 0 then table.insert(out, #shown > 0 and 2 or 1, { state = "block", page = page,
-		text = L["Hidden here and now: %s"]:format(table.concat(hidden, ", ")) }) end
-	for _, line in ipairs(off) do out[#out + 1] = line end
-	return (#hidden == 0 and "shown") or (#shown == 0 and "hidden") or "partly", out
-end
-
 -- For WhyPanel.lua, the Why window and page.
 ns.why = {
 	Explain = Explain, RowEntries = RowEntries, LookAtRows = LookAtRows, LookAway = LookAway,
 	RowItem = RowItem, RowKey = RowKey, FramePage = FramePage, EntryRect = EntryRect, StatusText = StatusText,
-	MakeBox = MakeBox, PlaceOver = PlaceOver, ICON = ICON, Columns = Columns, BubblesWhy = BubblesWhy,
+	MakeBox = MakeBox, PlaceOver = PlaceOver, ICON = ICON, Columns = Columns,
 	NOTE_FRESH = NOTE_FRESH, NOTE_REFRESH = NOTE_REFRESH,
 }

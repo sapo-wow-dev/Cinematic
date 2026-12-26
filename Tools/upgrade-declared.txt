@@ -693,3 +693,7 @@ NEW ON cardPetAbilityYou | a setting inside the Pet ability card, which is off f
 NEW ON tabOn:Card:petAbility:settings | a setting inside the Pet ability card, which is off for existing players (petCardOnNewV1 above): nothing shows until they turn the card on
 NEW ON tabOn:Card:petAbility:sounds | a setting inside the Pet ability card, which is off for existing players (petCardOnNewV1 above): nothing shows until they turn the card on
 NEW ON tabOn:Card:petAbility:style | a setting inside the Pet ability card, which is off for existing players (petCardOnNewV1 above): nothing shows until they turn the card on
+
+CHANGED chatSpeechBehind: true -> false | read by nothing now: the speech from behind you went with the Interface pages' redesign, the game's own two bubble options decide again. Kept saved. The user, 2026-12-26: "Commit the working tree changes", to the question naming these three
+CHANGED handleBubbles: true -> false | read by nothing now: the Chat bubbles page went with the Interface pages' redesign, the game's own two bubble options decide again. Kept saved. The user, 2026-12-26: "Commit the working tree changes", to the question naming these three
+CHANGED bubblesOffTop: false -> true | read by nothing now: the bubbles kept off the top of the screen went with the Interface pages' redesign, the game's own two bubble options decide again. Kept saved. The user, 2026-12-26: "Commit the working tree changes", to the question naming these three

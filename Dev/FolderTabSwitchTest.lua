@@ -153,20 +153,14 @@ ns.TestKit.Define({
 				end
 				return twins, palettes, tabSwitches
 			end
-			-- (Every HUD section, each opened as its own icon's page does, and the Cameras page.)
+			-- (Every Interface page, and the Cameras page.)
 			local places = { { "Cameras" } }
-			for _, key in ipairs({ "units", "playercast", "highlight", "prd", "bars", "buffs", "combat", "cdm", "swingtimer",
-				"chat", "interface", "minimap", "quests", "party", "raid", "rsparty", "other" }) do
-				places[#places + 1] = { "HUD:units", key }
-			end
+			for name in pairs(ns.showPages or {}) do places[#places + 1] = { name } end
+			table.sort(places, function(a, b) return a[1] < b[1] end)
 			for _, place in ipairs(places) do
 				local ok = pcall(ns.OpenOptions, place[1])
 				r:Sleep(0.8)
-				if ok and place[2] and ns.OpenFramesSection then
-					pcall(ns.OpenFramesSection, place[2])
-					r:Sleep(0.8)
-				end
-				local name = place[1] .. (place[2] and (" > " .. place[2]) or "")
+				local name = place[1]
 				if not ok then
 					r:Skip(name .. ": would not open")
 				else

@@ -568,8 +568,6 @@ local SHELF_MORE = {
 		tip = "Title cards when you enter a new zone, level up or start a fight." },
 	{ key = "plates", label = "Nameplates", icon = "Interface\\Icons\\Ability_Hunter_SniperShot", group = "ui",
 		tip = "Nameplates show only when you need them: your target, a mob attacking you, a friend who needs help." },
-	{ key = "bubbles", label = "Chat Bubbles", icon = "Interface\\Icons\\Ability_Warrior_BattleShout", group = "ui",
-		tip = "Chat bubbles get a cleaner look, so you can still read them with your UI hidden." },
 	{ key = "combatText", label = "Combat Text", icon = "Interface\\Icons\\Ability_Warrior_Riposte", group = "style",
 		tip = "Damage and heal numbers in a cleaner style." },
 	-- (Style's pages as tiles, each a theme on your frames for a moment
@@ -587,8 +585,6 @@ local SHELF_MORE = {
 	-- was a bad name for a part of it, the user 2026-11-22. Its demo flashes the icons.)
 	{ key = "cooldowns", label = "Cooldown Manager", icon = "Interface\\Icons\\Spell_Nature_TimeStop", group = "ui",
 		tip = "Your Cooldown Manager's spells show when they matter, and flash as they come off cooldown." },
-	{ key = "speech", label = "Speech", icon = "Interface\\Icons\\Ability_Warrior_RallyingCry", group = "ui",
-		tip = "What's said behind you shows as a bubble, so you don't miss it." },
 }
 -- While one plays, the notice at the top of the screen says what it is in a
 -- line (the plan's, docs/design/welcome-shelf.md; others: their tip's first

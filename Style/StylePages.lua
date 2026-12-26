@@ -629,18 +629,9 @@ end
 -- The way back: a small gear on a Style page opening its frame's settings
 -- page (the page whose palette led here). Icon: Media/make_settings_gear.py.
 -- 2026-11-24.
--- section: a HUD section's key (page: its icon's page), opened at its own
--- sub-tab, not the one last picked there: Your Cast Bar's gear opens Unit
--- Frames' Cast bar (the user, 2026-11-24).
-function ns.SettingsIcon(parent, anchor, page, Tooltip, section)
+function ns.SettingsIcon(parent, anchor, page, Tooltip)
 	local button = LinkIcon(parent, anchor, page, Tooltip, GEAR, ns.L["Opens its settings: when it shows, and what it does."])
 	button.linkKind = "settings"
-	button.linkSection = section
-	if section then
-		button:SetScript("OnClick", function()
-			if ns.OpenFramesSection then ns.OpenFramesSection(section) else ns.OpenOptions(page) end
-		end)
-	end
 	return button
 end
 
@@ -716,10 +707,6 @@ function ns.PageTabs(content, list, picked, noPalette)
 	-- (On a Style page, the way back: the first tab in another hub, its icon's
 	-- landing tab, or the picked tab's back (SHOW_IN_TABS): a gear, 2026-11-24.)
 	local backPage = hub == "Style" and list[picked].back or nil
-	local backSection = hub == "Style" and list[picked].backSection or nil -- (a HUD sub-tab: ns.SettingsIcon)
-	-- (A look's HUD sub-tab (SHOW_IN_TABS backSection): its Show tab opens the HUD page there, not
-	-- at the sub-tab last picked (Your Cast Bar's at Cast bar). The gear's before 2026-12-11.)
-	local lookSection = list[picked] and list[picked].backSection
 	if hub then
 		local kept = {}
 		for i, each in ipairs(list) do
@@ -736,7 +723,7 @@ function ns.PageTabs(content, list, picked, noPalette)
 				backPage = each[2]
 			end
 		end
-		if #kept == 1 and #list > 1 then
+		if #kept == 1 then
 			local only = kept[1]
 			kept[1] = { ns.PageTileLabel(only[2]), only[2], only[3], only[4] }
 		end
@@ -858,7 +845,7 @@ function ns.PageTabs(content, list, picked, noPalette)
 	local tabs = {}
 	-- (off: its page's switch off, its name greyed; quietOff: the tip's line is ns.PageSwitchTip's.)
 	for i, each in ipairs(list) do
-		tabs[i] = { each[1], each[3], quietOff = true, gone = each.gone, rename = each.rename,
+		tabs[i] = { each[1], each[3], quietOff = true,
 			off = function()
 				if each.styleRow then return LooksOff() end
 				return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false
@@ -886,8 +873,6 @@ function ns.PageTabs(content, list, picked, noPalette)
 				for _, look in ipairs(looks or {}) do isLook = isLook or look[2] == saved end
 				ns.ShowHubPage(isLook and saved or lastLook[lookKey] or list[i][2])
 			end
-		elseif lookSection and ns.OpenFramesSection and list[i][2]:find("^HUD:") then
-			ns.OpenFramesSection(lookSection)
 		elseif i ~= current or list[i][4] then
 			ns.ShowHubPage(list[i][2])
 		end
@@ -897,16 +882,6 @@ function ns.PageTabs(content, list, picked, noPalette)
 	local function ShowAt(i)
 		current = i
 		ShowTab(i)
-	end
-	-- (A tab that hides or renames itself: read again each time the page shows,
-	-- only for the set on screen, its panel up.)
-	for _, each in ipairs(list) do
-		if each.gone or each.rename then
-			content:HookScript("OnShow", function()
-				if panel:IsShown() then ShowAt(current) end
-			end)
-			break
-		end
 	end
 	local ShowLook -- (the row of looks' own, when it's drawn)
 	-- (Show: by the list's index as given; a tab in another hub, none here.)
@@ -923,7 +898,17 @@ function ns.PageTabs(content, list, picked, noPalette)
 		end)
 	end
 	-- (The pill bar stands 18 taller than the folder tabs.)
-	base:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(ns.FOLDER_TAB_HEIGHT + 16 + (pills and 18 or 0)))
+	-- (A frame's one look: no tab over it, the top line names it and has its On/Off: Options.lua's look in HUBS.)
+	local lone = #list == 1 and hub == "UI Manager" and ns.STYLE_PAGES[list[1][2]]
+	if lone then
+		for _, tab in ipairs(tabFrames) do
+			tab:Hide()
+			tab.Show, tab.SetShown = tab.Hide, tab.Hide
+		end
+		panel:SetAlpha(0)
+		content.noAllStyles = true -- (the left list's Style has them)
+	end
+	base:SetPoint("TOPLEFT", content, "TOPLEFT", 8, lone and 6 or -(ns.FOLDER_TAB_HEIGHT + 16 + (pills and 18 or 0)))
 	-- (the panel: just its top edge, a line across the page under the tabs)
 	panel:SetPoint("TOPLEFT", base)
 	panel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
@@ -996,10 +981,11 @@ function ns.PageTabs(content, list, picked, noPalette)
 	-- (content.styleLinkIcons: each made, a page with two tab lines has two:
 	-- Tools/offline/stylebacklinks.lua)
 	local made
-	if stylePage and lastTab and not content.headingStyleIcons and not noPalette then
+	if lone then -- luacheck: ignore 542 (the way back: the top line's step before it)
+	elseif stylePage and lastTab and not content.headingStyleIcons and not noPalette then
 		made = ns.StyleIcon(lastTab, lastTab, stylePage)
 	elseif backPage and lastTab then
-		made = ns.SettingsIcon(lastTab, lastTab, backPage, nil, backSection)
+		made = ns.SettingsIcon(lastTab, lastTab, backPage)
 	end
 	if made then
 		content.styleLinkIcons = content.styleLinkIcons or {}
@@ -1353,130 +1339,31 @@ function ns.DropPageHeader(content)
 	end
 end
 
--- An Interface hub icon's three tabs, each its own hub page (2026-11-16):
--- Show in (the HUD page at its section: Options.lua's HUD_ICONS, tabs =
--- its key), the frame's own page's settings, and its looks. (Its Frame
--- Links once last: the Addons hub's Links page since 2026-11-17.)
--- For ns.PageTabs: { label, page, tip } each.
+-- A row of tabs that are pages of their own, by its name, for ns.PageTabs: { label, page, tip } each. Only looks since
+-- 2026-12-26 (a frame's own settings are one page: UI/ShowPages.lua), and the Cooldown Manager's three while Style is
+-- left out. back: the page a look's gear opens, its frame's.
 local SHOW_IN_TABS = {
-	-- (PersonalResources.lua's page)
-	-- (The looks here are the Style hub's since 2026-11-17: ns.PageTabs shows a
-	-- page only its own hub's tabs. The PRD its own icon since then too.)
 	units = {
-		{ "Show", "HUD:units", "CineMode hides your unit frames: pick which show, and when." },
-		{ "Show Advanced", "Personal Resources", "Brings your hidden player and pet frames back while your health or " ..
-			"power is low." },
-		-- (UnitStyle.lua's page, a tab here too: its look by its rows, 2026-11-16)
-		-- (backSection: its gear opens Show at that sub-tab, not the last one
-		-- picked there: Your Cast Bar's at Cast bar. The user, 2026-11-24.)
-		{ "Unit Frames", "Unit Style", "How the unit frames look.", backSection = "units" },
-		-- (UnitPage.lua too: yours, target & focus, boss & arena. Yours a tab of its own 2026-11-20 to 2026-12-26.)
-		{ "Cast Bars", "Unit Cast Style", "How the unit frames' cast bars look.", backSection = "units" },
+		{ "Unit Frames", "Unit Style", "How the unit frames look.", back = "HUD:units" }, -- (UnitPage.lua)
+		{ "Cast Bars", "Unit Cast Style", "How the unit frames' cast bars look.", back = "HUD:units" },
 	},
-	-- (The personal resource display: the HUD's PRD section, PersonalResources.lua's
-	-- page at its PRD parts, PersonalStyle.lua's look.)
-	prd = {
-		{ "Show", "HUD:prd", "CineMode hides your personal resource display: pick which bars show, and when." },
-		{ "Show Advanced", "PRD Keep Up", "Brings your hidden resource bars back while your health or power is low.",
-			has = function() return _G.CinematicPersonalPower ~= nil end },
-		{ "Personal Resources", "Personal Style", "How the personal resource display's bars look." },
-	},
-	-- (Two of the HUD page's sections, then RaidStyle.lua's page)
-	party = {
-		-- (While the party follows the raid rows there's one tab, "Party & Raid":
-		-- gone() hides a tab, rename() names it, read each time the tabs are shown.)
-		{ "Party", "HUD:party", "CineMode hides the party frames: pick when they show.",
-			gone = function() return ns.GroupFrames.Shared() end },
-		{ "Raid", "HUD:raid", "CineMode hides the raid frames: pick when they show.",
-			rename = function() return ns.L[ns.GroupFrames.Shared() and "Party & Raid" or "Raid"] end },
-		-- (Options.lua's CreateGroupRevealPanel: both tabs' frames, 2026-12-13.)
-		{ "Show Advanced", "Group Reveal", "What brings the hidden party and raid frames up for a while." },
-		{ "Raid Style", "Raid Style", "How the raid frames and raid-style party frames look." },
-	},
-	minimap = {
-		{ "Show", "HUD:minimap", "CineMode hides the minimap: pick which parts show, and when." },
-		-- (Keep Open: a tab inside Show Advanced since 2026-11-30, not one here.)
-		{ "Show Advanced", "Minimap", "What brings the hidden minimap up for a while, or keeps it up." },
-		{ "Minimap Style", "Minimap Style", "How the minimap looks: its shape, border and ring." }, -- (MinimapStyle.lua)
-	},
-	quests = {
-		{ "Show", "HUD:quests", "CineMode hides the quest tracker: pick when it shows." },
-		{ "Show Advanced", "Quest tracker", "What brings the hidden quest tracker up for a while." },
-		{ "QoL", "Quest QoL", "Extras for the quest tracker, like its search box.",
-			has = function() return ns.OptionAvailable({ frames = { "QuestScrollFrame" } }) end },
-	},
-	-- (The Chat page (Options.lua's CreateChatPanel: Reveal, its own sub-tabs
-	-- under it), then the bubbles' two pages.)
-	chat = {
-		{ "Show", "HUD:chat", "CineMode hides the chat window: pick when it shows." },
-		{ "Show Advanced", "Chat", "What brings the hidden chat up, like new messages or typing." },
-		{ "Bubbles", "Chat bubbles", "Where chat bubbles show in CineMode." },
-		-- (back: its gear's page, not the first tab's: the bubbles' own, 2026-11-24)
-		{ "Bubble Style", "Bubble Style", "How chat bubbles look, and speech from behind you.", back = "Chat bubbles",
-			has = function() return not (ns.PageGone and ns.PageGone("Bubble Style")) end },
-	},
-	-- (The HUD page's Timers section (Trackers till 2026-11-18). Cooldown Manager and Swing Timer its
-	-- tabs till 2026-11-17, their own icons since; Breath Bar's parked then.)
-	timers = {
-		{ "Show", "HUD:combat", "CineMode hides timers and meters: pick which show, and when." },
-		{ "Show Advanced", "Timers", "What brings the hidden stopwatch up." },
-	},
-	-- (Out of Timers', 2026-11-17: the HUD page's section, then Options.lua's page.)
-	-- (With Style loaded, one page: Style/CooldownPage.lua, its old tabs gone.)
+	prd = { { "Personal Resources", "Personal Style", "How the personal resource display's bars look.", back = "HUD:prd" } },
+	party = { { "Raid Style", "Raid Style", "How the raid frames and raid-style party frames look.", back = "HUD:party" } },
+	minimap = { { "Minimap Style", "Minimap Style", "How the minimap looks: its shape, border and ring.", back = "HUD:minimap" } },
+	chat = { { "Bubble Style", "Bubble Style", "How chat bubbles look.",
+		has = function() return not (ns.PageGone and ns.PageGone("Bubble Style")) end } },
+	-- (One page since 2026-12-24, PlatePage.lua. The fourth: opened again while picked, from Smart's grid under it.)
+	plates = { { "Style", "Nameplate Style", "How the nameplates look, and what changes it: your target, aggro...", true,
+		back = "Nameplates" } },
+	names = { { "Name Style", "Name Style", "How names over heads look.", back = "Nameplates" } },
+	mouse = { { "Tooltip Style", "Tooltip Style", "How the game's tooltips look.", back = "Tooltips" } },
+	bars = { { "Style", "Action Style", "How the action buttons look.", back = "HUD:bars" } },
 	cdm = {
 		{ "Show", "HUD:cdm", "CineMode hides the Cooldown Manager: pick which bars show, and when.",
 			has = function() return not ns.cooldownPage end },
-		-- (Its page's two parts on this line since 2026-11-19, tabs under the
-		-- title before: CDM, its spells' icons, and Settings, the rest.)
 		{ "CDM", "Cooldown Manager", "Each bar's and spell's icons: when they show, numbers, keybinds and more." },
 		{ "Settings", "Cooldown Settings", "Smart set, and how icons flash when a cooldown ends.",
 			has = function() return not ns.cooldownPage end },
-	},
-	-- (Not on retail: the game has no swing timer there, so neither page is made.)
-	swing = {
-		{ "Show", "HUD:swingtimer", "CineMode hides your swing timer: pick when it shows.",
-			has = function() return not ns.isRetail end },
-		{ "Settings", "Swing timer", "Which of the game's swing timer bars show.",
-			has = function() return not ns.isRetail end },
-	},
-	-- (The Nameplates hub's two icons, 2026-11-16: Nameplates (the Nameplates
-	-- page's grids but Names, then its icons and looks) and Names (that page's
-	-- Names grid, then Name Style).)
-	plates = {
-		{ "Show", "Nameplates", "CineMode hides nameplates: pick which show, and when." },
-		{ "Icons", "Plate Icons", "Icons beside players' health bars on their nameplates." },
-		-- (One page since 2026-12-24, PlatePage.lua: Quick, Default, Layout, Auras, Cast Bars and Smart were
-		-- six tabs. The fourth: opened again while picked, from Smart's grid under it.)
-		{ "Style", "Nameplate Style", "How the nameplates look, and what changes it: your target, aggro...", true },
-	},
-	names = {
-		{ "Show", "Nameplate Names", "CineMode hides names over heads: pick which show, and when." },
-		{ "Name Style", "Name Style", "How names over heads look." },
-	},
-	-- (The HUD page's buffs section, then the Buffs/debuffs page's parts)
-	buffs = {
-		{ "Show", "HUD:buffs", "CineMode hides your buffs and debuffs: pick when they show." },
-		{ "Show Advanced", "Buffs/debuffs", "What brings your hidden buffs and debuffs up for a while." },
-	},
-	-- (The HUD page's Menus & Info section, then Options.lua's Info bars page:
-	-- the XP and rep bars' N% reveal, 2026-12-06.)
-	interface = {
-		{ "Show", "HUD:interface", "CineMode hides the XP bar, bags, micro menu and the like: pick when they show." },
-		{ "Show Advanced", "Info bars", "What brings the hidden XP and reputation bars up for a while." },
-		{ "Error Messages", "Error Messages", "Which of the game's error messages never show." }, -- (UI/ErrorText.lua)
-	},
-	-- (What the pointer brings up, what it shows, then the pointer itself: the
-	-- Hover Groups page (the icon), Tooltips, TooltipStyle.lua's, CursorHide.lua's.)
-	mouse = {
-		{ "Hover Groups", "Mouseover groups", "Frames that come up together when you point at one of them." },
-		{ "Tooltips", "Tooltips", "Which tooltips show in CineMode, and when." },
-		{ "Tooltip Style", "Tooltip Style", "How the game's tooltips look.", back = "Tooltips" },
-		{ "Cursor", "Cursor Hide", "In CineMode, the cursor gets out of the way." },
-	},
-	-- (ActionBarStyle.lua's. Gamepad's page its own icon since 2026-11-17.)
-	bars = {
-		{ "Show", "HUD:bars", "CineMode hides the action bars: pick which show, and when." },
-		{ "Style", "Action Style", "How the action buttons look." },
 	},
 }
 -- (has: whether this client has that tab's page; one it hasn't, left out.)
@@ -1491,8 +1378,7 @@ function ns.ShowInTabs(key)
 	local L, list = ns.L, {}
 	for _, each in ipairs(SHOW_IN_TABS[key]) do
 		if not each.has or each.has() then
-			list[#list + 1] = { L[each[1]], each[2], L[each[3]], each[4], back = each.back, backSection = each.backSection,
-				gone = each.gone, rename = each.rename }
+			list[#list + 1] = { L[each[1]], each[2], L[each[3]], each[4], back = each.back }
 		end
 	end
 	return list

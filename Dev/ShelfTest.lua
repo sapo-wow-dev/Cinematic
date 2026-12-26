@@ -56,7 +56,7 @@ local SHOT_AT_FOR = { mouseover = 4, heal = 5, plates = 3, styleThemes = 4.5, un
 local SKIP = { shoulder = "trying it agrees to its experimental camera setting" }
 -- (ShowMe.lua's once demos: shown and done, no Stop. Any other not running
 -- right after its click didn't start: the quest camera, 2026-11-20.)
-local ONCE = { cards = true, recap = true, cooldowns = true, speech = true }
+local ONCE = { cards = true, recap = true, cooldowns = true }
 local run -- this run: verdicts, results by tile, what to put back
 -- Whether it's on screen, by the feature's own reading, at the screenshot
 -- (these showed nothing before a level's picked, 2026-11-20: their switches
@@ -102,30 +102,6 @@ local function CameraMoving()
 	local who = ns.CameraHolder and ns.CameraHolder()
 	return who ~= nil and who ~= "you", ("view held by %s, zoom %.1f"):format(tostring(who),
 		GetCameraZoom and GetCameraZoom() or -1)
-end
--- A line of text on screen, a few levels under UIParent and our overlay holder.
-local function TextOnScreen(words)
-	local function Find(frame, depth)
-		-- (a forbidden frame, a nameplate's: not ours to read, 2026-11-20 errored here)
-		if frame.IsForbidden and frame:IsForbidden() then return false end
-		if not ns.Flag(frame:IsVisible()) then return false end
-		for _, region in ipairs({ frame:GetRegions() }) do
-			if region.GetText and not (region.IsForbidden and region:IsForbidden()) and region:IsVisible() then
-				local text = region:GetText()
-				if type(text) == "string" and not (issecretvalue and issecretvalue(text)) and text:find(words, 1, true) then
-					return true
-				end
-			end
-		end
-		if depth < 5 then
-			for _, child in ipairs({ frame:GetChildren() }) do
-				if Find(child, depth + 1) then return true end
-			end
-		end
-		return false
-	end
-	local holder = _G.CinematicOverlayHolder
-	return Find(UIParent, 0) or (holder and Find(holder, 0)) or false
 end
 -- The nameplates now: how many there are, how many Cinematic is fading (the
 -- alpha it keeps them at, Effects.lua's cinematicAlpha: their own alpha
@@ -276,22 +252,12 @@ local SHOWS = {
 				hasTarget and "set" or "none",
 				hasTarget and (targetFaded and ", its plate FADED" or ", its plate kept") or "")
 	end,
-	-- (the two bubbles up, the /say one with a size)
-	bubbles = function()
-		if not ns.BubbleDemoState then return false, "no demo" end
-		local shown, w, h = ns.BubbleDemoState()
-		return shown and (w or 0) > 40 and (h or 0) > 10, ("bubbles shown %s, /say bubble %s x %s"):format(
-			tostring(shown), w and ("%.0f"):format(w) or "?", h and ("%.0f"):format(h) or "?")
-	end,
 	-- (the preview up and hits played on it)
 	combatText = function()
 		if not ns.CombatTextDemoState then return false, "no demo" end
 		local shown, played, pieces = ns.CombatTextDemoState()
 		return shown and played > 2 and (pieces or 0) == 0, ("preview shown %s, %d hits played, %d of the page's own parts showing"):format(
 			tostring(shown), played, pieces or 0)
-	end,
-	speech = function()
-		return TextOnScreen(ns.L["Speech from behind you shows here."]), "its line searched for on screen"
 	end,
 }
 -- (Style's: a theme on over yours while it plays, Style/StyleDemos.lua; the

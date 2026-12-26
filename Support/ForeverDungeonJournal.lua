@@ -12,7 +12,7 @@ local L = ns.L
 local ADDON = "ForeverDungeonJournal"
 
 for _, known in ipairs({
-	{ key = "djQuests", label = "DungeonJournal quest trackers", about = L["its dungeon quest tracker windows"],
+	{ key = "djQuests", label = "DungeonJournal objective trackers", about = L["its dungeon objective tracker windows"],
 		names = { "ForeverDungeonJournalQuestTracker" }, patterns = { "^ForeverDungeonJournalQuestTracker%d+$" },
 		follows = "quests" },
 	{ key = "djRun", label = "DungeonJournal run tracker", about = L["its dungeon run tracker"],

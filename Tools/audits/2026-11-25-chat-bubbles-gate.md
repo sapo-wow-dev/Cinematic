@@ -25,8 +25,8 @@ Base: baabf86
 
 ## States (the matrix)
 What's off: nothing, the page's own switch, Chat's Show tab, the HUD's General; two seconds then pass.
-Test: Tools/offline/bubblesgatematrix.lua forever
-Test: Tools/offline/bubblesgatematrix.lua retail
+Test (gone 2026-12-26 with the bubbles page): Tools/offline/bubblesgatematrix.lua forever
+Test (gone 2026-12-26 with the bubbles page): Tools/offline/bubblesgatematrix.lua retail
 
 ## Meant to change
 | Matrix | Cell | Before | After |
