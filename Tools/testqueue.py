@@ -23,7 +23,8 @@ then reloads to save. Each session's `wait` sees its own result then.
     python -I Tools/testqueue.py selftest        checks this script on a scratch copy
 
 The list is Dev/TestQueueList.lua (git-ignored), read by the game at /reload; a lock file keeps two sessions from
-writing it at once. A test changed after it was queued runs with the code loaded at that /reload.
+writing it at once. It also names what either account of a client has already finished (ns.TestQueueDone, from
+every account's saved file), so a second account isn't offered the first one's tests. A test changed after it was queued runs with the code loaded at that /reload.
 """
 import argparse
 import importlib.util
@@ -101,14 +102,92 @@ def catalog_line(name, c):
             part(s["asks"], s["reloads"], s["first"], s["key"]) for s in steps))
 
 
+DONE_HEAD = "-- What an account of each client has finished (testqueue.py reads every account's saved file).\n"
+DONE_LINE = re.compile(r'^\t(\w+) = \{(.*)\},$')
+DONE_ID = re.compile(r'\["(q\w+)"\] = true')
+
+
+def finished():
+    """{client: ids run or dropped there}, from every account's saved CinematicDB.testQueueDone. (The user,
+    2026-12-25: a second account offered 8 tests the main one had finished; each account saves its own marks.)"""
+    out = {}
+    for client, path in savedlogs.saved_files():
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                inside = False
+                for line in f:
+                    if inside:
+                        m = DONE_ID.match(line)
+                        if not m:
+                            break
+                        out.setdefault(client, set()).add(m.group(1))
+                    elif line.startswith('["testQueueDone"] = {'):
+                        inside = True
+        except OSError:  # (the game rewriting it as it saves: the marks already in the list stay)
+            continue
+    return out
+
+
+def read_done(path):
+    """{client: ids} as the list has them now."""
+    out, inside = {}, False
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                m = inside and DONE_LINE.match(line)
+                if m:
+                    out[m.group(1)] = set(DONE_ID.findall(m.group(2)))
+                inside = inside or line.startswith("ns.TestQueueDone")
+    return out
+
+
+def done_marks(path, entries):
+    """The list's own marks and the saved files', for the entries still in it (an id is never used twice)."""
+    ids, had, now = {e.get("id") for e in entries}, read_done(path), finished()
+    marks = {c: (had.get(c, set()) | now.get(c, set())) & ids for c in set(had) | set(now)}
+    return {c: found for c, found in marks.items() if found}
+
+
+def done_text(marks):
+    return DONE_HEAD + "ns.TestQueueDone = {\n" + "".join("\t%s = { %s },\n" % (
+        c, ", ".join('["%s"] = true' % i for i in sorted(marks[c]))) for c in sorted(marks)) + "}\n"
+
+
+def refresh_done(path):
+    """The marks alone brought up to date (no rescan of the tests); True when they changed."""
+    if not os.path.exists(path) or done_marks(path, read(path)) == read_done(path):
+        return False
+    with Lock(path):
+        marks = done_marks(path, read(path))
+        with open(path, encoding="utf-8") as f:
+            text = f.read().split(DONE_HEAD)[0]
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text + done_text(marks))
+        os.replace(tmp, path)
+    return True
+
+
+def saved_times():
+    """When each saved file was last written: a wait refreshes the marks only when one changed."""
+    out = {}
+    for _, path in savedlogs.saved_files():
+        try:
+            out[path] = os.path.getmtime(path)
+        except OSError:
+            pass
+    return out
+
+
 def write(path, entries, catalog=None):
     catalog = scan() if catalog is None else catalog
     body = "".join("\t{ %s },\n" % ", ".join("%s = %s" % (k, lua_str(e.get(k, ""))) for k in FIELDS) for e in entries)
     cat = "".join(catalog_line(name, c) for name, c in sorted(catalog.items()))
+    done = done_text(done_marks(path, entries))
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(HEAD + body + "}\n-- What each kit test asks of you (testqueue.py scans the tests' code).\n"
-                "ns.TestQueueCatalog = {\n" + cat + "}\n")
+                "ns.TestQueueCatalog = {\n" + cat + "}\n" + done)
     os.replace(tmp, path)
 
 
@@ -915,8 +994,15 @@ def wait(path, qid, timeout_min, keep, poll=5.0, found=results, catalog=None, re
     if entry is None and qid not in found():
         raise SystemExit("testqueue: no %s in the queue" % qid)
     stop = time.time() + timeout_min * 60
-    said, errs = set(), 0
+    said, errs, seen = set(), 0, None
     while True:
+        try:
+            times = saved_times()
+            if times != seen:
+                refresh_done(path)
+                seen = times
+        except (Exception, SystemExit) as exc:  # (a locked list: tried again next round, the wait goes on)
+            print("testqueue: finished marks not refreshed (%s)" % exc)
         got = found().get(qid, {})
         for client, (saved, r) in sorted(got.items()):
             if client not in said:
@@ -1158,6 +1244,28 @@ def _selftest(fails, sweep):
         fake = {a: {"forever": (time.time(), {"result": m.group(4), "log": m.group(5), "line": line})}}
         code = wait(path, a, 0.01, False, poll=0.01, found=lambda: fake, catalog=cat)
         check("wait: a clean result is exit 0, entry taken off", code == 0 and [e["id"] for e in read(path)] == [b], code)
+        # Finished on either account (2026-12-25): each client's marks from all its accounts, only for queued ids.
+        saves = []
+        for n, (client, ids) in enumerate((("forever", ["qzzzz"]), ("forever", [b]), ("retail", []))):
+            saves.append((client, os.path.join(tmp, "saved%d.lua" % n)))
+            with open(saves[-1][1], "w", encoding="utf-8") as f:
+                f.write('CinematicDB = {\n["testQueueDone"] = {\n' + "".join('["%s"] = true,\n' % i for i in ids)
+                        + '},\n["other"] = {\n["%s"] = true,\n},\n}\n' % b)
+        savedlogs.saved_files = lambda: saves
+        try:
+            check("finished: every account of a client counts, the next table doesn't",
+                  finished() == {"forever": {b, "qzzzz"}}, finished())
+            changed = refresh_done(path)
+            check("finished: marked for its client only, unqueued ids left out", changed
+                  and read_done(path) == {"forever": {b}}, read_done(path))
+            check("finished: the queue and catalog kept", [e["id"] for e in read(path)] == [b]
+                  and '["asktest"]' in open(path, encoding="utf-8").read())
+            check("finished: nothing new, nothing written", refresh_done(path) is False)
+            savedlogs.saved_files = lambda: []
+            write(path, read(path), cat)
+            check("finished: marks stay when a saved file is gone for a moment", read_done(path) == {"forever": {b}})
+        finally:
+            savedlogs.saved_files = real_files
         code = wait(path, b, 0.001, True, poll=0.01, found=lambda: {}, catalog=cat)
         check("wait: no result in time is exit 2, entry kept", code == 2 and len(read(path)) == 1, code)
         check("classic era: named in --needs, its own client, owed by it alone",

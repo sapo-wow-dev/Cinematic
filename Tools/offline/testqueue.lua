@@ -929,8 +929,34 @@ local function RunClient(client)
 	ns.Print = print0
 	Check("nothing here: nothing runs, and it says where", CinematicDB.testQueueRun == nil
 		and (printed or ""):find("1 waits for: WETLANDS, druid", 1, true) ~= nil, printed)
-	ns.TestQueueList = {}
 	Q.awayWords = nil
+
+	-- Finished on another account (testqueue.py's ns.TestQueueDone, the user,
+	-- 2026-12-25: an alt account was offered the main one's finished tests).
+	local other = client == "retail" and "forever" or "retail"
+	CinematicDB.testQueueDone = { own = true }
+	ns.TestQueueList = {
+		{ id = "own", test = "kitcheck", args = "1", session = "S" },
+		{ id = "alt", test = "kitcheck", args = "1", session = "S", client = "both" },
+		{ id = "left", test = "kitcheck", args = "1", session = "S", client = "both" },
+		{ id = "far", test = "kitcheck", args = "1", session = "S", client = other },
+		{ id = "farleft", test = "kitcheck", args = "1", session = "S", client = other },
+	}
+	local function Ids(list)
+		local out = {}
+		for n, entry in ipairs(list) do out[n] = entry.id end
+		return table.concat(out, " ")
+	end
+	ns.TestQueueDone = nil
+	Check("accounts: no shared marks, only this account's own", Ids(Q.Pending()) == "alt left"
+		and Ids(Q.Elsewhere()) == "far farleft", Ids(Q.Pending()) .. " / " .. Ids(Q.Elsewhere()))
+	ns.TestQueueDone = { [client] = { alt = true }, [other] = { left = true, far = true } }
+	Check("accounts: another account's finished test skipped, the other client's marks don't count here",
+		Ids(Q.Pending()) == "left", Ids(Q.Pending()))
+	Check("accounts: the other client's finished test isn't listed as waiting", Ids(Q.Elsewhere()) == "farleft",
+		Ids(Q.Elsewhere()))
+	Check("accounts: this account's own marks untouched", CinematicDB.testQueueDone.alt == nil)
+	ns.TestQueueDone, ns.TestQueueList, CinematicDB.testQueueDone = nil, {}, {}
 end
 
 RunClient("forever")

@@ -21,6 +21,8 @@
 --     ("id=q1a2b test=... session=... result=DONE pass=3 fail=0 skip=1 ..."),
 --     its log copied to CinematicDB.testQueue_<id>Log (read_log.py reads it),
 --     its id kept in CinematicDB.testQueueDone so it isn't run again.
+--     Finished on another account of this client counts too: testqueue.py
+--     reads every account's marks into ns.TestQueueDone (client -> ids).
 --   * A test's own Reload button: the run picks up after the reload, the
 --     queue with it. A /reload of your own mid-test cuts the queue off; what's
 --     left is offered again.
@@ -239,22 +241,32 @@ function Q.RunAsks(name, entry, cat)
 	return asks, reloads, first or "", said
 end
 
+-- What any account of a client has finished, as of the last /reload.
+local NONE = {}
+local function DoneOn(client)
+	return type(ns.TestQueueDone) == "table" and ns.TestQueueDone[client] or NONE
+end
+
 -- The entries not run yet, in the order queued.
 function Q.Pending()
-	local done, out = DoneIds(), {}
+	local done, shared, out = DoneIds(), DoneOn(Q.client), {}
 	for _, entry in ipairs(Entries()) do
-		if type(entry) == "table" and entry.id and entry.test and not done[entry.id] and ForHere(entry) then
+		if type(entry) == "table" and entry.id and entry.test and not done[entry.id] and not shared[entry.id]
+			and ForHere(entry) then
 			out[#out + 1] = entry
 		end
 	end
 	return out
 end
 
--- Queued for the other client only: listed, not run here.
+-- Queued for the other client only and not finished there: listed, not run here.
 function Q.Elsewhere()
 	local out = {}
 	for _, entry in ipairs(Entries()) do
-		if type(entry) == "table" and entry.id and entry.test and not ForHere(entry) then out[#out + 1] = entry end
+		if type(entry) == "table" and entry.id and entry.test and not ForHere(entry)
+			and not DoneOn(entry.client)[entry.id] then
+			out[#out + 1] = entry
+		end
 	end
 	return out
 end
