@@ -152,6 +152,8 @@ local function Go(what, wantFails, steps)
 	ns.HandleSlash("debug questpage " .. (steps or "full"))
 	Step(600, function()
 		if not gone then ns.SetQuestMark(mark, "nameplate1") end
+		-- (No quest giver here: questtalksheet.lua runs that step.)
+		if box:find("Talk to someone", 1, true) then box = "" ns.TestKit.Running():SkipStep() end
 		if box:find("beside a Fishing Trap", 1, true) then trap.near = true end
 		if trap.near and ns.db.questVision then ns.UpdateQuestGlow() end
 		if box:find("Walk straight away", 1, true) then

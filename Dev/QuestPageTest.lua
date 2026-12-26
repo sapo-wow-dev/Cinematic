@@ -15,6 +15,9 @@
 --   answer   wherever you are, then by a quest mob, CineMode on: Quest Sense's animation, its key again for each shot: gathering, the burst, the
 --             marks answering, out, a soft ring; the burst close in and far out (does it start at your feet? logged: where
 --             it's put, the zoom, the tilt); the marks bigger while it's lit and back after (PASS/FAIL); ms a frame; the page
+--   sheet   the page's picture of the dialogue in each look (shots)
+--   talk    you open ONE quest at a quest giver, and leave it open: the real dialogue as parchment (one sheet, a page
+--             turned, a row lit, the card beside it and apart) and in the other looks (PASS/FAIL, shots)
 --   back    the plate setup put back (PASS/FAIL)
 -- Into CinematicDB.questPageTestLog. Dev copy only.
 local _, ns = ...
@@ -354,6 +357,101 @@ local function AnswerStep(r)
 	Steps.Cine(r, false)
 end
 
+-- The dialogue's looks in the page's picture.
+local function SheetStep(r)
+	AsNew(r, true)
+	local P = Open(r)
+	if not P then return end
+	P.Open(P.rows.dialogue, true)
+	for _, look in ipairs({ "parchment", "bubble", "dark", "none" }) do
+		r:Set("questTalkStyle", look)
+		ns.BumpSettings()
+		if ns.lowHealthKit then ns.lowHealthKit.Refresh() end
+		r:Shot("the picture, " .. look, { behind = SettingsPanel })
+	end
+	ns.TestKit.CloseSettings()
+end
+
+-- The real dialogue, on one quest left open: every look and side, by itself.
+local function TalkStep(r)
+	AsNew(r, true)
+	ns.TestKit.CloseSettings()
+	local bubble, panel
+	local function Up()
+		bubble, panel = _G.CinematicQuestTalkBubble, _G.CinematicQuestTalkPanel
+		return ns.QuestTalkActive() and panel and ns.Flag(panel:IsShown()) == true
+	end
+	local GIVE_UP = "Can't do it"
+	local function Quest() return Up() and _G.QuestFrameDetailPanel and ns.Flag(_G.QuestFrameDetailPanel:IsVisible()) == true end
+	local _, answer = r:WaitFor("Talk to someone who has a quest for you.", { buttons = { GIVE_UP }, check = Up })
+	if answer == GIVE_UP then return r:Skip("no quest giver") end
+	r:Sleep(0.6)
+	if Up() and not Quest() then
+		r:Shot("the talk list", { behind = { bubble, panel } })
+		_, answer = r:WaitFor("Click one of their new quests, and leave it open.", { buttons = { GIVE_UP }, check = Quest })
+		if answer == GIVE_UP then return r:Skip("no quest opened") end
+		r:Sleep(0.6)
+	end
+	local function Look(style, side, name, world)
+		r:Set("questTalkStyle", style)
+		r:Set("questTalkCardSide", side)
+		ns.BumpSettings()
+		ns.RefreshQuestTalkStyle()
+		r:Sleep(0.4)
+		if not Up() then r:Fail(name .. ": the talk closed") return false end
+		local paper = style == "parchment"
+		local own = bubble.sheet and ns.Flag(bubble.sheet:IsShown()) == true
+		local cards = panel.sheet and ns.Flag(panel.sheet:IsShown()) == true or false
+		r:Verdict(own == paper and cards == (paper and side ~= "below"), ("%s: sheets: words %s, card %s"):format(name, tostring(own), tostring(cards)))
+		local gap = Steps.Gap(bubble:GetBottom(), panel:GetTop())
+		if side == "below" then
+			local want = paper and 0 or 12
+			r:Verdict(gap ~= nil and math.abs(gap - want) < 1, ("%s: gap %s, wants %d"):format(name, Steps.Show(gap), want))
+		end
+		local low = Steps.Num(panel:GetBottom())
+		r:Verdict(low ~= nil and low > -1, ("%s: its bottom on the screen, %s"):format(name, Steps.Show(low)))
+		-- (Off parchment, its texts are their fonts' own again: the brown and the missing shadow stayed, run q4d46.)
+		local link, _, drop = panel.full:GetFontString(), bubble.title:GetShadowOffset()
+		local _, fonts = _G.QuestTitleFont:GetShadowOffset()
+		local red, _, blue = link:GetTextColor()
+		r:Verdict(Steps.Num(drop) == (paper and 0 or fonts) and (red - blue > 0.05) == paper,
+			("%s: heading's shadow %s (font's %s), the link's red %s, blue %s"):format(name, Steps.Show(drop), Steps.Show(fonts), Steps.Show(red), Steps.Show(blue)))
+		r:Shot(name, not world and { behind = { bubble, panel } } or nil)
+		return true
+	end
+	if not Look("parchment", "below", "parchment, over the world", true) then return end
+	r:Log(("title font %s, name %s, sheet %s x %s"):format(Steps.Show((select(2, bubble.title:GetFont()))),
+		Steps.Show((select(2, bubble.name:GetFont()))), Steps.Show(bubble.sheet:GetWidth()), Steps.Show(bubble.sheet:GetHeight())))
+	-- (Seen on Forever; retail hasn't had its run yet.)
+	if not ns.isRetail and r:Proven("a page turned, the card beside and apart: run q4d46") then
+		Look("dark", "below", "dark")
+		Look("none", "below", "none", true)
+		Look("parchment", "below", "parchment again")
+		return
+	end
+	-- (A low bubble, so a short quest has pages too.)
+	r:Set("questTalkLines", 2)
+	ns.BumpSettings()
+	ns.RefreshQuestTalkStyle()
+	r:Sleep(0.4)
+	local tall = Steps.Num(bubble.sheet:GetHeight())
+	if (bubble.count:GetText() or "") ~= "" then
+		bubble:GetScript("OnClick")(bubble, "LeftButton")
+		r:Verdict(Steps.Num(bubble.sheet:GetHeight()) == tall, "a page turned: the same size")
+		r:Shot("parchment, page 2", { behind = { bubble, panel } })
+	else
+		r:Skip("one page only: turning not seen")
+	end
+	r:Set("questTalkLines", ns.DEFAULTS.questTalkLines)
+	ns.BumpSettings()
+	Look("parchment", "right", "parchment, the card beside it")
+	Look("parchment", "separate", "parchment, the card apart", true)
+	Look("bubble", "below", "chat bubble")
+	Look("dark", "below", "dark")
+	Look("none", "below", "none")
+	Look("parchment", "below", "parchment again")
+end
+
 local shown = {} -- (what the test itself put up)
 ns.TestKit.Define({
 	name = "questpage",
@@ -608,6 +706,8 @@ ns.TestKit.Define({
 			proven = "qf245: lit by the trap and from 10 yards, the light just above it, its kind learned from loot" },
 		{ key = "answer", title = "Quest Sense's animation", run = AnswerStep,
 			proven = "qc6a6: the wave at your feet at zoom 5, 9 and 16, a wolf's mark answered and went back, 0.023 ms a frame" },
+		{ key = "sheet", title = "the dialogue's looks in the picture", handsOff = true, run = SheetStep },
+		{ key = "talk", title = "a real quest giver's dialogue", run = TalkStep },
 		{ key = "back", title = "the plate setup put back", handsOff = true, run = function(r)
 			if not Steps.Need(r, "outOfFight") then return end
 			if r:PlateSetupEnd() == nil then r:Log("no plate setup to put back") end

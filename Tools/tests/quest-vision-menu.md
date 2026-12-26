@@ -31,8 +31,14 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 | Q23 | Do real nameplate marks scale, flash and go back, with no blocked action or measuring error? | forever | YES for one mark (a Gray Forest Wolf): answered, stayed at 1.25, back to 1, no errors or blocked actions | run 7 (qc6a6) |
 | Q24 | What a frame costs, the wave running and between | forever | 0.0233 ms with the wave running, 0.0038 ms between rings, no garbage (one mark at most) | run 7 (qc6a6) |
 | Q11 | All of it on retail | retail | open: after the build | later |
+| Q25 | Dialogue on one parchment sheet (Visions/QuestTalk.lua SHEET): torn on all sides with no seam, bronze ring round the face, a legible heading, in the real dialogue and the picture? | both | forever YES; retail open | run 8 |
+| Q26 | Its page turned keeps its size; card beside / apart get their own sheets; Chat bubble, Dark, None as before | both | forever: size and sheets YES; the other looks NO, see Q28; retail open | run 8 |
+| Q27 | Does BlueMenuRing exist on retail? (the picture shows no ring if not) | retail | not tested: the user, 2026-12-25, "we can just test forever" | - |
+| Q28 | After parchment, do the other looks get their own text color and shadow back? (SetFontObject leaves both: rule forever.fontstring.own-color-shadow-outlive-font-object) | both | YES, fixed (SHEET.Font); forever in game, retail offline | run 9 |
+| Q29 | The rewards' numbers (coins, experience) on Parchment in dark ink, no outline (the user, 2026-12-25), still white and outlined on the other looks? | both | YES; forever in game, retail offline | run 9 |
 
 ## Plan tree
+- Q25 a seam or a doubled blotch: a wider middle piece. Q27 no: the ring from Forever's frame corner, or our own art.
 - Q1 both work: the long one (no pause to undo). One works: that one. Neither: a set of drawn rings, as CdmRing's textures.
 - Q2 the ring doesn't fade: drawn rings instead. Q3 none bright enough: a bag of our own drawing.
 - Q4 secret in fights: the ring keeps its last count, set again as the fight ends; the kill's number from the quest log if
@@ -54,6 +60,8 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 | 5 | 2026-12-25 | questpage objects (qf245, Forever, Crystal Lake): 6 pass, 1 fail (behind you: the game's limit) | Q17, Q18, Q19 | Q11 (retail) only |
 | 6 | 2026-12-25 | questpage answer (q1487, Forever, druid, Stormwind): 1 pass, stopped | the page's picture plays it (shot) | Q21 to Q24: the step waited for a quest mob before anything else (the test's fault: the wave runs anywhere now, the mob last) |
 | 7 | 2026-12-25 | questpage answer (qc6a6, Forever, rogue, Elwynn Forest): 6 pass, 0 fail, 0 errors | Q21 to Q24 | a quest object's own flash (offline only), several marks near and far at once, retail: not in this run |
+| 8 | 2026-12-25 | questpage sheet talk (q4d46, Forever, rogue, Goldshire): 21 pass, 0 fail, 0 errors | Q25, Q26 on Forever | Q28, seen only in the shots (no check looked at text colors: now one does); the talk list (Marshal Dughan opened straight on his quest); Q27 waits for retail |
+| 9 | 2026-12-25 | questpage talk (q9283, Forever, rogue, Goldshire): 16 pass, 0 fail, 0 errors | Q28, Q29 | Q27: retail not run, the user's decision; the talk list, a campaign page and a reward choice only offline |
 
 ## Reevaluation before run 4
 - Broke: runs 1 to 3 proved Quest Sense on mobs only. Its object half rested on QuestGlow.lua, whose ledger (questglow-lock.md, Q6) already
@@ -68,3 +76,9 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 - Unknown: how the wave reads in the game and where it starts at three zooms (Q21, Q22), real marks scaling and going back (Q23), ms a frame (Q24).
 - Covers: step answer: the wave's shots, the zooms and the cost wherever you are (Q21, Q22, Q24), then the marks by a quest mob (Q23), skipped with
   Can't do it. Not covered: a quest object's own flash (offline only), the gamepad UI, retail.
+
+## Reevaluation before run 8
+- Broke: nothing from runs 1 to 7: a new part (the dialogue's look, session "Dialogue window improvements").
+- Unknown: Q25 to Q27.
+- Covers: step sheet (the picture, four looks), step talk (one quest left open: the list if there is one, one sheet, a page turned, beside,
+  apart, the other looks). Not covered: a campaign quest's page with a picture on it (offline only), over the head, the turn-in's reward choice.

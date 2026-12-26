@@ -56,8 +56,8 @@ local GREY = { 0.6, 0.6, 0.6 }
 local INK = {
 	dark = { text = { 1, 1, 1 }, title = GOLD, header = { 0.7, 0.67, 0.55 }, sub = { 0.8, 0.8, 0.8 },
 		dim = GREY, red = { 1, 0.3, 0.3 } },
-	parchment = { text = { 0, 0, 0 }, title = { 0, 0, 0 }, header = { 0.30, 0.18, 0 },
-		sub = { 0.3, 0.22, 0.12 }, dim = { 0.45, 0.4, 0.33 }, red = { 0.62, 0.1, 0.06 } },
+	parchment = { text = { 0, 0, 0 }, title = { 0.22, 0.11, 0.02 }, header = { 0.30, 0.18, 0 },
+		sub = { 0.12, 0.06, 0 }, dim = { 0.36, 0.3, 0.22 }, red = { 0.62, 0.1, 0.06 } },
 }
 local ink = INK.dark
 local function Ink(color)
@@ -72,7 +72,7 @@ end
 -- bubbles look), dark, or none (just the words, over the world).
 local LOOKS = {
 	parchment = { bg = { 0.93, 0.86, 0.70, 0.97 }, edge = { 0.45, 0.33, 0.16, 1 }, text = { 0, 0, 0 },
-		name = { 0.40, 0.27, 0.10 }, title = { 0, 0, 0 }, font = "QuestFont", art = true },
+		name = INK.parchment.sub, title = INK.parchment.title, font = "QuestFont", sheet = true, spacing = 2 },
 	bubble = { text = { 1, 1, 1 }, name = { 1, 0.82, 0 }, title = { 1, 0.82, 0 }, font = "ChatBubbleFont" },
 	dark = { bg = { 0.03, 0.04, 0.05, 0.88 }, edge = { 0.42, 0.35, 0.19, 1 }, text = { 1, 1, 1 },
 		name = { 1, 0.82, 0 }, title = { 1, 0.82, 0 }, font = "QuestFont" },
@@ -466,6 +466,7 @@ local function Measure(words)
 	local look = CurrentLook()
 	measurer:SetFontObject(_G[look.font] or GameFontHighlight)
 	Font(measurer)
+	measurer:SetSpacing(look.spacing or 0)
 	measurer:SetWidth(TEXT_WIDTH)
 	measurer:SetText(words)
 	return Plain(measurer:GetStringHeight()) or 0
@@ -476,7 +477,7 @@ end
 local function FullHeight()
 	local look = CurrentLook()
 	local lines = math.max(1, math.floor(tonumber(Styled("questTalkLines")) or 7))
-	local key = look.font .. ":" .. FontKey() .. ":" .. lines
+	local key = look.font .. ":" .. (look.spacing or 0) .. ":" .. FontKey() .. ":" .. lines
 	if not fullHeights[key] then
 		fullHeights[key] = Measure(("Wordy\n"):rep(lines - 1) .. "Wordy")
 	end
@@ -871,7 +872,19 @@ end
 -- The quest window's own page: its background's art where the client's
 -- window has one (an atlas or a file), else the classic page, cropped out of
 -- the frame art it's drawn in. Nil if neither can be read.
-local CLASSIC_PAGE = { file = "Interface\\QuestFrame\\QuestBG", coords = { 0, 0.586, 0.02, 0.655 } }
+-- (SHEET: the parchment look's sizes, art and functions, below. One table: the file's at Lua's 200 locals.)
+local SHEET = {
+	CLASSIC = { file = "Interface\\QuestFrame\\QuestBG", coords = { 0, 0.586, 0.02, 0.655 }, aspect = 300 / 325 },
+	PLAIN = "QuestBG-Parchment", -- (the page with no picture on it: an atlas)
+	WIDE = 299,         -- the page's width as drawn, for its torn edge at its own size
+	MARGIN = 24,        -- its words in from its edges, clear of the tears
+	FOOT = 20,          -- ...and up from its bottom
+	FACE = 64,          -- the portrait, across; its middle this far in and down from the corner:
+	FACE_IN = 16,
+	ROW = 24,           -- a reply's height
+	SHADE = { 0.43, 0.24, 0.05 }, -- the reply under the mouse, and the line over the replies
+	RING = "Interface\\COMMON\\BlueMenuRing", -- (bronze, whatever its name; its hole is off the art's middle)
+}
 -- A texture's art, as the game set it: { atlas } or { file, coords }; nil
 -- if it has none (or it can't be read).
 local function ReadArt(texture)
@@ -915,7 +928,7 @@ end
 
 local function PageArt()
 	local panel = QuestPanel()
-	return ReadArt(panel and panel.Bg) or CLASSIC_PAGE
+	return ReadArt(panel and panel.Bg) or SHEET.CLASSIC
 end
 
 -- The emblem the panel up now has over its page (a campaign's sky, say), or
@@ -947,33 +960,20 @@ local function ArtRegion(art)
 	return art.file, c[1], c[2], c[3], c[4], art.aspect or SEAL_ASPECT
 end
 
--- Art on a texture w by h without stretching it: as much as fits that shape
--- (the rest cropped off). part: "top" or "bottom", that half of the art only
--- (the bubble and the card share the game's page between them, as one page),
--- lined up on its outer edge; nil, the whole art, from its middle.
-local function SetArtFitted(texture, art, w, h, part)
+-- Art on a texture w by h without stretching it: as much as fits that shape,
+-- from its middle (the rest cropped off).
+local function SetArtFitted(texture, art, w, h)
 	local file, l, r, t, b, aspect = ArtRegion(art)
 	if not file or not (w > 0 and h > 0) then
 		SetArt(texture, art)
 		return
 	end
 	texture:SetTexture(file)
-	if part then
-		local mid = (t + b) / 2
-		if part == "top" then b = mid else t = mid end
-		aspect = aspect * 2
-	end
 	local shape = w / h
 	if shape > aspect then
 		local keep = (b - t) * aspect / shape
-		if part == "top" then
-			b = t + keep
-		elseif part == "bottom" then
-			t = b - keep
-		else
-			local mid = (t + b) / 2
-			t, b = mid - keep / 2, mid + keep / 2
-		end
+		local mid = (t + b) / 2
+		t, b = mid - keep / 2, mid + keep / 2
 	else
 		local mid, half = (l + r) / 2, (r - l) * shape / aspect / 2
 		l, r = mid - half, mid + half
@@ -990,12 +990,177 @@ function SetArt(texture, art)
 	end
 end
 
+-- The parchment look (2026-12-25, mock Tools/quest-talk-look-mock.py): the
+-- words and the replies on one sheet, torn on all four sides. The sheet's on
+-- a frame of its own under frame's words (the bubble's or, on its own, the
+-- card's), from its top left, w by h: past the bubble's bottom, behind the
+-- card, when the card's joined to it. A page with a picture on it (a
+-- campaign's) stays whole, in a thin edge: mirrored, its picture would double.
+-- Per screen built, never per frame. 6 textures a sheet, made once.
+function SHEET.Lay(frame, art, seal, w, h)
+	local back = frame.sheet
+	if not back then
+		back = CreateFrame("Frame", nil, frame, BackdropTemplateMixin and "BackdropTemplate")
+		back:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
+		back:SetPoint("TOPLEFT")
+		back.quarters = {}
+		for i = 1, 4 do back.quarters[i] = back:CreateTexture(nil, "BACKGROUND", nil, 2) end
+		back.page = back:CreateTexture(nil, "BACKGROUND", nil, 2)
+		back.seal = back:CreateTexture(nil, "BACKGROUND", nil, 3)
+		for _, texture in ipairs({ back.page, back.seal }) do
+			texture:SetPoint("TOPLEFT", 3, -3)
+			texture:SetPoint("BOTTOMRIGHT", -3, 3)
+		end
+		frame.sheet = back
+	end
+	back:SetSize(w, h)
+	back:SetAlpha(Styled("questTalkAlpha"))
+	local plain = art == SHEET.CLASSIC or art.atlas == SHEET.PLAIN
+	local file, l, r, t, b, aspect = ArtRegion(art)
+	if plain and not file then
+		file, l, r, t, b, aspect = ArtRegion(SHEET.CLASSIC)
+	end
+	if plain then
+		-- (The page's own bottom right corner, turned over into the other three:
+		-- no fold and no seam, both sides of each middle being the same.)
+		local halfW, halfH = w / 2, h / 2
+		local u = r - (r - l) * math.min(1, halfW / SHEET.WIDE)
+		local v = b - (b - t) * math.min(1, halfH / (SHEET.WIDE / aspect))
+		for i, quarter in ipairs(back.quarters) do
+			local right, low = i % 2 == 0, i > 2
+			quarter:SetTexture(file)
+			quarter:SetTexCoord(right and u or r, right and r or u, low and v or b, low and b or v)
+			quarter:SetSize(halfW, halfH)
+			quarter:ClearAllPoints()
+			quarter:SetPoint("TOPLEFT", right and halfW or 0, low and -halfH or 0)
+		end
+	else
+		SetArtFitted(back.page, art, w - 6, h - 6)
+	end
+	for _, quarter in ipairs(back.quarters) do quarter:SetShown(plain) end
+	back.page:SetShown(not plain)
+	if back.SetBackdrop and back.edged ~= not plain then
+		back.edged = not plain
+		back:SetBackdrop(back.edged and { edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14 } or nil)
+		if back.edged then
+			local edge = LOOKS.parchment.edge
+			back:SetBackdropBorderColor(edge[1], edge[2], edge[3], edge[4])
+		end
+	end
+	-- (The quest's emblem over its page, as the game's.)
+	if seal then SetArtFitted(back.seal, seal, w - 6, h - 6) end
+	back.seal:SetShown(seal and true or false)
+	back:Show()
+end
+
+-- Words in ink: its color, and no shadow (a black one under brown letters
+-- smudged the name). Not with a Shadow of the page's own.
+function SHEET.Ink(fs, color)
+	if Styled("questTalkShadow") == "game" then fs:SetShadowOffset(0, 0) end
+	fs:SetTextColor(color[1], color[2], color[3])
+end
+
+-- A text in one of the game's fonts, with that font's own color and shadow:
+-- the ones set by hand stay on through SetFontObject, so parchment's brown ink
+-- and missing shadow stayed on the dark looks. (Before Font, which reads them.)
+function SHEET.Font(fs, font)
+	font = _G[font] or font
+	fs:SetFontObject(font)
+	if type(font) ~= "table" or not font.GetShadowOffset then return end
+	fs.cineShadow = nil
+	fs:SetShadowOffset(font:GetShadowOffset())
+	fs:SetShadowColor(font:GetShadowColor())
+	fs:SetTextColor(font:GetTextColor())
+end
+
+-- The sheet's top, w wide: the heading beside the portrait (the quest's name,
+-- else who's talking), who's talking small under a quest's, the page count on
+-- the right. f: title, name, text and count, over a frame. Returns how far
+-- down the words start.
+function SHEET.Head(f, heading, sub, face, w)
+	local left, margin = face and 56 or SHEET.MARGIN, SHEET.MARGIN
+	f.title:ClearAllPoints()
+	f.title:SetPoint("TOPLEFT", left, -14)
+	f.title:SetWidth(w - left - margin - 46) -- (clear of the count)
+	f.title:SetText(heading)
+	local down = 14 + (Plain(f.title:GetStringHeight()) or 18)
+	f.name:ClearAllPoints()
+	f.name:SetPoint("TOPLEFT", left, -down - 1)
+	f.name:SetText(sub)
+	if sub ~= "" then down = down + 1 + (Plain(f.name:GetStringHeight()) or 10) end
+	down = math.floor(math.max(face and 46 or 0, down) + 8.5)
+	f.text:ClearAllPoints()
+	f.text:SetPoint("TOPLEFT", margin, -down)
+	f.count:ClearAllPoints()
+	f.count:SetPoint("TOPRIGHT", -margin, -20)
+	return down
+end
+
+-- A band w wide that fades out at both ends: the line over the replies, and
+-- the one under the mouse. Two textures, for the caller to place the first.
+function SHEET.Band(parent, layer, w, h, alpha)
+	local c = SHEET.SHADE
+	local a, b = parent:CreateTexture(nil, layer), parent:CreateTexture(nil, layer)
+	ns.ThemeGradient(a, c[1], c[2], c[3], 0, alpha)
+	ns.ThemeGradient(b, c[1], c[2], c[3], alpha, 0)
+	b:SetPoint("LEFT", a, "RIGHT")
+	local band = {}
+	function band.Size(wide, high)
+		a:SetSize(wide / 2, high)
+		b:SetSize(wide / 2, high)
+	end
+	function band.Show(on)
+		a:SetShown(on)
+		b:SetShown(on)
+	end
+	band.Size(w, h)
+	return band, a
+end
+
+-- The portrait as the sheet has it (bigger, in a bronze ring), or as the other looks do.
+function SHEET.Face(portrait, look)
+	local on = look.sheet or false
+	if portrait.sheeted ~= on then
+		portrait.sheeted = on
+		local ring, face = portrait.ring, portrait.face
+		local size, inset = on and SHEET.FACE or PORTRAIT, on and 5 or 3
+		portrait:SetSize(size, size)
+		portrait:ClearAllPoints()
+		portrait:SetPoint("CENTER", portrait:GetParent(), "TOPLEFT", on and SHEET.FACE_IN or 4, on and -SHEET.FACE_IN or -4)
+		face:SetPoint("TOPLEFT", inset, -inset)
+		face:SetPoint("BOTTOMRIGHT", -inset, inset)
+		ring:ClearAllPoints()
+		if on then
+			-- (The hole's middle, 52 and 54 of the art's 128, on the face's.)
+			ring:SetTexture(SHEET.RING)
+			ring:SetDrawLayer("OVERLAY")
+			ring:SetSize(115, 115)
+			ring:SetPoint("TOPLEFT", portrait, "CENTER", -46.7, 48.5)
+		else
+			ring:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+			ring:SetDrawLayer("BACKGROUND")
+			ring:SetAllPoints()
+		end
+	end
+	local edge = on and { 1, 1, 1 } or look.edge or { 0.6, 0.6, 0.6 }
+	portrait.ring:SetVertexColor(edge[1], edge[2], edge[3], 1)
+end
+
 -- Dresses a frame (the bubble; the card with questTalkCardSame) in a look:
 -- the game's chat bubble (frame.slice, where the client has it), or a flat
--- fill and edge, with the quest window's page over it for parchment
--- (frame.page); look nil: the card's own dark one. Returns the page art used.
+-- fill and edge; look nil: the card's own dark one. The parchment's sheet is
+-- laid once its size is known (SHEET.Lay): here only the rest goes.
 local CARD = { bg = { 0.03, 0.04, 0.03, 0.88 }, edge = { 0.42, 0.35, 0.19, 1 } }
 local function Dress(frame, look)
+	if look and look.sheet then
+		if frame.slice then frame.slice:Hide() end
+		frame:SetBackdrop(nil)
+		ns.HideThemeSlice(frame)
+		if frame.themeOrnament then frame.themeOrnament:Hide() end
+		return
+	end
+	if frame.sheet then frame.sheet:Hide() end
+	if frame.themeOrnament then frame.themeOrnament:Show() end
 	local chat = look == LOOKS.bubble and frame.slice ~= nil
 	local alpha = Styled("questTalkAlpha") -- (the page's opacity)
 	if frame.slice then
@@ -1008,8 +1173,7 @@ local function Dress(frame, look)
 		-- (A flat fill for a look: the tooltip's own background darkens the
 		-- color, and the bubble's point under it wouldn't match.)
 		-- (Dark panels in the style theme's color and grain; the parchment stays paper.)
-		local themeBack, themeEdge, grain
-		if look ~= LOOKS.parchment then themeBack, themeEdge, grain = ns.ThemePanel(true) end
+		local themeBack, themeEdge, grain = ns.ThemePanel(true)
 		frame:SetBackdrop({
 			bgFile = grain or (look and "Interface\\Buttons\\WHITE8X8" or "Interface\\Tooltips\\UI-Tooltip-Background"),
 			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -1023,7 +1187,7 @@ local function Dress(frame, look)
 	end
 	-- (A shaped panel in place of the backdrop, on the theme's dark ones.)
 	local themeBack, themeEdge = nil, nil
-	if look ~= LOOKS.parchment and not chat and not (look and look.bare) then themeBack, themeEdge = ns.ThemePanel(true) end
+	if not chat and not (look and look.bare) then themeBack, themeEdge = ns.ThemePanel(true) end
 	if themeBack and ns.DressThemeSlice(frame, themeBack[1], themeBack[2], themeBack[3], themeBack[4] * alpha,
 		themeEdge[1], themeEdge[2], themeEdge[3], alpha, ns.ThemePanelShape(true)) then
 		frame:SetBackdropColor(0, 0, 0, 0)
@@ -1032,12 +1196,6 @@ local function Dress(frame, look)
 		ns.HideThemeSlice(frame)
 	end
 	if not chat then ns.ThemeOrnament(frame, true) end
-	local art = not chat and look and look.art and PageArt()
-	if art then SetArt(frame.page, art) end
-	frame.page:SetShown(art and true or false)
-	frame.page:SetAlpha(alpha)
-	frame.seal:SetAlpha(alpha)
-	return art
 end
 
 -- What a frame's dressing goes by (its look, the page's opacity and font),
@@ -1046,7 +1204,7 @@ local function DressKey(look)
 	return tostring(look) .. ":" .. Styled("questTalkAlpha") .. ":" .. FontKey() .. ":" .. ns.ActiveStyleTheme(true).key
 end
 
--- What Dress needs on a frame: its chat bubble nine-slice and page texture.
+-- What Dress needs on a frame: its chat bubble nine-slice.
 local function Dressable(frame)
 	if not frame.SetBackdrop then
 		frame.SetBackdrop = function() end
@@ -1062,15 +1220,6 @@ local function Dressable(frame)
 		end
 		slice:Hide()
 	end
-	local page = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-	page:SetPoint("TOPLEFT", 3, -3)
-	page:SetPoint("BOTTOMRIGHT", -3, 3)
-	page:Hide()
-	frame.page = page
-	local seal = frame:CreateTexture(nil, "BACKGROUND", nil, 3)
-	seal:SetAllPoints(page)
-	seal:Hide()
-	frame.seal = seal
 end
 
 local function ApplyLook()
@@ -1079,22 +1228,22 @@ local function ApplyLook()
 		return look
 	end
 	bubble.look, bubble.lookKey = look, DressKey(look)
-	local art = Dress(bubble, look)
+	Dress(bubble, look)
 	if not (look == LOOKS.bubble and bubble.slice) then
 		local bg, edge = look.bg or { 0, 0, 0, 0.85 }, look.edge or { 0.6, 0.6, 0.6, 1 }
 		local alpha = Styled("questTalkAlpha")
 		bubble.pointFill:SetColorTexture(bg[1], bg[2], bg[3], (look.bare and 0 or 1) * alpha)
 		bubble.pointEdge:SetColorTexture(edge[1], edge[2], edge[3], edge[4] * alpha)
 		-- (The point: it's turned, so any part of the page will do.)
-		if art then SetArt(bubble.pointFill, art) end
+		if look.sheet then SetArt(bubble.pointFill, PageArt()) end
 	end
 	local font = _G[look.font] or GameFontHighlight
-	bubble.text:SetFontObject(font)
+	SHEET.Font(bubble.text, font)
 	-- (Each from its own font again, then the page's size and outline on it;
 	-- the name's put back after, so its letters take the font.)
-	bubble.name:SetFontObject("GameFontNormalSmall")
-	bubble.title:SetFontObject("QuestTitleFont")
-	bubble.count:SetFontObject("GameFontNormalSmall")
+	SHEET.Font(bubble.name, "GameFontNormalSmall")
+	SHEET.Font(bubble.title, "QuestTitleFont")
+	SHEET.Font(bubble.count, "GameFontNormalSmall")
 	for _, fs in ipairs({ bubble.text, bubble.name, bubble.title, bubble.count }) do Font(fs) end
 	bubble.name:SetText(bubble.name:GetText() or "")
 	bubble.text:SetTextColor(unpack(WordsColor(look.text)))
@@ -1102,17 +1251,69 @@ local function ApplyLook()
 	bubble.title:SetTextColor(unpack(look.title))
 	bubble.count:SetTextColor(look.name[1], look.name[2], look.name[3])
 	bubble.count:SetAlpha(Styled("questTalkNumberAlpha"))
+	bubble.text:SetSpacing(look.spacing or 0)
+	if look.sheet then
+		SHEET.Ink(bubble.name, look.name)
+		SHEET.Ink(bubble.title, look.title)
+		SHEET.Ink(bubble.count, look.name)
+	else
+		-- (Where they go on the other looks; the name's own point: Show.)
+		bubble.name:ClearAllPoints()
+		bubble.title:ClearAllPoints()
+		bubble.title:SetPoint("TOPLEFT", bubble.name, "BOTTOMLEFT", 0, -3)
+		bubble.title:SetWidth(TEXT_WIDTH)
+		bubble.text:ClearAllPoints()
+		bubble.text:SetPoint("TOPLEFT", bubble.title, "BOTTOMLEFT", 0, -4)
+		bubble.count:ClearAllPoints()
+		bubble.count:SetPoint("BOTTOM", 0, PAD_Y - 4)
+	end
 	return look
 end
 
+-- The bubble on the parchment look. With the card under it (or in a spot of
+-- its own) as tall as this talk's longest page, so turning one never moves
+-- it; the card beside it, a full page, as the other looks.
+function SHEET.ShowPage()
+	local width = TEXT_WIDTH + SHEET.MARGIN * 2
+	local many = #talk.pages > 1
+	bubble.count:SetText(many and ("%d / %d%s"):format(talk.page, #talk.pages, talk.page < #talk.pages and "  >" or "") or "")
+	bubble.more:Hide()
+	local speaker = bubble.speaker or ""
+	local down = SHEET.Head(bubble, talk.title or speaker, talk.title and speaker or "", bubble.portrait:IsShown(), width)
+	if talk.tallestOf ~= talk.pages then
+		talk.tallestOf, talk.tallest = talk.pages, 0
+		for _, page in ipairs(talk.pages) do talk.tallest = math.max(talk.tallest, Measure(page)) end
+	end
+	local side = ns.db.questTalkCardSide
+	local high = (side == "below" or side == "separate") and talk.tallest or math.max(talk.tallest, FullHeight())
+	bubble.tall = math.floor(down + high + (SHEET.Joined() and 10 or SHEET.FOOT) + 0.5)
+	bubble:SetSize(width, bubble.tall)
+end
+
+-- Whether the words and the replies are on one sheet: both parchment, the
+-- card below, and there are words.
+function SHEET.Joined()
+	return ink == INK.parchment and talk.cardBelow and #talk.pages > 0
+end
+
 -- One size always: as wide as the words can go, as tall as a full page
--- (FullHeight), whatever's on the page.
+-- (FullHeight), whatever's on the page. (Parchment: SHEET.ShowPage.)
 local function ShowPage()
-	ApplyLook()
+	local look = ApplyLook()
 	local words = talk.pages[talk.page] or ""
 	local text = bubble.text
 	text:SetWidth(TEXT_WIDTH)
 	text:SetText(words)
+	if look.sheet then
+		SHEET.ShowPage()
+		bubble:SetScale(tonumber(Styled("questTalkScale")) or 1)
+		bubble:SetShown(words ~= "")
+		Place()
+		return
+	end
+	-- (Its words start right of the portrait, under it in the corner.)
+	bubble.name:SetPoint("TOPLEFT", bubble.indent or PAD_X, -PAD_Y)
+	bubble.name:SetText(bubble.speaker or "")
 	local many = #talk.pages > 1
 	bubble.count:SetText(many and ("%d / %d"):format(talk.page, #talk.pages) or "")
 	bubble.more:SetShown(many and talk.page < #talk.pages)
@@ -1125,20 +1326,6 @@ local function ShowPage()
 	bubble:SetSize(math.floor(TEXT_WIDTH + (bubble.indent or PAD_X) + PAD_X + 0.5),
 		math.floor(height + PAD_Y * 2 + 0.5))
 	bubble.tall = height + PAD_Y * 2
-	-- (On parchment, the quest's emblem over the page, as the game's.)
-	local seal = talk.seal and bubble.page:IsShown() and talk.seal
-	-- (The top half of the game's page, with the card right below it to have the
-	-- bottom. Apart, each cut half shows a straight edge: the page's middle.)
-	local part = talk.cardBelow and "top" or nil
-	local artW = math.floor(TEXT_WIDTH + (bubble.indent or PAD_X) + PAD_X + 0.5) - 6
-	local artH = math.floor(height + PAD_Y * 2 + 0.5) - 6
-	if talk.pageArt and bubble.page:IsShown() then
-		SetArtFitted(bubble.page, talk.pageArt, artW, artH, part)
-	end
-	if seal then
-		SetArtFitted(bubble.seal, seal, artW, artH, part)
-	end
-	bubble.seal:SetShown(seal and true or false)
 	bubble:SetScale(tonumber(Styled("questTalkScale")) or 1)
 	-- (No words, as some gossip has: just the list.)
 	bubble:SetShown(words ~= "")
@@ -1188,6 +1375,7 @@ local function CreateBubble()
 			L["Fade if another addon competes: it stays away while another addon has the conversation"] })
 	end
 	bubble:SetFrameStrata("HIGH")
+	bubble:SetFrameLevel(10) -- (its sheet goes on behind the card: under the card's 30, CreatePanel)
 	bubble:SetClampedToScreen(true)
 	bubble:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	bubble:SetScript("OnClick", function(_, button)
@@ -1307,7 +1495,7 @@ local Draggable                    -- (below)
 
 -- On parchment, text as the game's quest and gossip windows have it: dark
 -- ink with no shadow (a shadow under black text smudges it). After
--- SetFontObject, which brings the font's own shadow back. (Not with a
+-- SHEET.Font, which brings the font's own shadow back. (Not with a
 -- Shadow of the page's own.)
 local function Shade(fs)
 	if ink == INK.parchment and Styled("questTalkShadow") == "game" then
@@ -1315,11 +1503,48 @@ local function Shade(fs)
 	end
 end
 
+-- How far the card's words are in from its edges.
+function SHEET.Margin() return ink == INK.parchment and SHEET.MARGIN or 14 end
+
+-- A number key's label by a button or a reward: in ink on parchment, grey elsewhere.
+function SHEET.Key(fs)
+	SHEET.Font(fs, "GameFontDisableSmall")
+	if ink == INK.parchment then SHEET.Ink(fs, ink.sub) end
+	fs:SetAlpha(Styled("questTalkNumberAlpha"))
+end
+
+-- A reply laid out for the look it's on now (rows are reused across them).
+-- On parchment: its icon under the words' left edge, its number at the right,
+-- and a soft shade on it under the mouse; elsewhere as it was made.
+function SHEET.Row(row)
+	local on = ink == INK.parchment
+	if row.sheeted == on then return end
+	row.sheeted = on
+	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	local shine = row:GetHighlightTexture()
+	if shine then shine:SetAlpha(on and 0 or 1) end
+	if on and not row.shade then
+		local first
+		row.shade, first = SHEET.Band(row, "HIGHLIGHT", 10, SHEET.ROW, 0.3)
+		first:SetPoint("LEFT")
+	end
+	if row.shade then row.shade.Show(on) end
+	row.key:ClearAllPoints()
+	row.key:SetPoint(on and "RIGHT" or "LEFT", on and -6 or 4, 0)
+	row.key:SetJustifyH(on and "RIGHT" or "CENTER")
+	row.icon:SetPoint("LEFT", on and 6 or 24, 0)
+	row.text:SetPoint("LEFT", row.icon, "RIGHT", on and 8 or 6, 0)
+	row.tag:SetPoint("RIGHT", on and -28 or -6, 0)
+end
+
 local function ResetPanel()
 	for i = 1, rowCount do rows[i]:Hide() end
 	for i = 1, iconCount do icons[i]:Hide() end
 	for i = 1, textCount do texts[i]:Hide() end
-	for i = 1, valueCount do values[i]:Hide() end
+	for i = 1, valueCount do
+		if values[i] then values[i]:Hide() end
+		if SHEET.values[i] then SHEET.values[i]:Hide() end
+	end
 	for _, button in ipairs(buttons) do button:Hide() end
 	rowCount, iconCount, textCount, valueCount = 0, 0, 0, 0
 	wipe(keyed)
@@ -1335,43 +1560,53 @@ local function AddText(words, font, color, gap)
 		fs:SetWordWrap(true)
 		texts[textCount] = fs
 	end
-	fs:SetFontObject(font or "GameFontHighlight")
+	SHEET.Font(fs, font or "GameFontHighlight")
 	Font(fs)
 	Shade(fs)
-	fs:SetWidth(panelWidth - 28)
+	fs:SetWidth(panelWidth - SHEET.Margin() * 2)
 	fs:SetText(words)
 	fs:SetTextColor(unpack(Ink(color) or ink.text))
 	cursor = cursor + (gap or 4)
 	fs:ClearAllPoints()
-	fs:SetPoint("TOPLEFT", 14, -cursor)
+	fs:SetPoint("TOPLEFT", SHEET.Margin(), -cursor)
 	fs:Show()
 	cursor = cursor + (Plain(fs:GetStringHeight()) or 12)
 	return fs
 end
 
 -- Words and a value after them, as the game's "Experience:  15,900": the
--- words in the quest font, the value in its number font, white and outlined, 15 after.
+-- words in the quest font, the value in its number font, white and outlined, 15
+-- after. On parchment the value is in ink, in the words' font (texts of its own:
+-- the outline would stay on a shared one).
+SHEET.values = {}
 local function AddPair(words, value, color, gap)
 	local label = AddText(words, "QuestFont", color, gap)
 	local wide = label.GetUnboundedStringWidth and label:GetUnboundedStringWidth() or label:GetStringWidth()
 	label:SetWidth((Plain(wide) or 100) + 2)
 	valueCount = valueCount + 1
-	local fs = values[valueCount]
+	local sheet = ink == INK.parchment
+	local pool = sheet and SHEET.values or values
+	local fs = pool[valueCount]
 	if not fs then
 		fs = panel:CreateFontString(nil, "OVERLAY")
 		fs:SetJustifyH("LEFT")
-		values[valueCount] = fs
+		pool[valueCount] = fs
 	end
-	fs:SetFontObject("NumberFontNormalLarge")
-	-- (Its own font and outline whatever the page says, only its size: without
-	-- the outline, white is lost on parchment.)
-	local file, height, flags = fs:GetFont()
-	if file and height then
-		fs:SetFont(file, height * Styled("questTalkTextSize"), flags or "")
+	if sheet then
+		SHEET.Font(fs, "QuestFont")
+		Font(fs)
+		Shade(fs)
+	else
+		fs:SetFontObject("NumberFontNormalLarge")
+		-- (Its own font and outline whatever the page says, only its size.)
+		local file, height, flags = fs:GetFont()
+		if file and height then
+			fs:SetFont(file, height * Styled("questTalkTextSize"), flags or "")
+		end
 	end
 	fs:SetWidth(0)
 	fs:SetText(value)
-	fs:SetTextColor(1, 1, 1)
+	fs:SetTextColor(unpack(sheet and ink.text or { 1, 1, 1 }))
 	fs:ClearAllPoints()
 	fs:SetPoint("LEFT", label, "RIGHT", 15, 0)
 	fs:Show()
@@ -1418,11 +1653,15 @@ local function AddRow(entry)
 		rows[rowCount] = row
 	end
 	row:ClearAllPoints()
-	row:SetPoint("TOPLEFT", 6, -cursor)
-	row:SetPoint("RIGHT", panel, "RIGHT", -6, 0)
+	SHEET.Row(row)
+	local sheet = ink == INK.parchment
+	local side = SHEET.Margin() - (sheet and 6 or 8)
+	row:SetPoint("TOPLEFT", side, -cursor)
+	row:SetPoint("RIGHT", panel, "RIGHT", -side, 0)
 	-- (taller for bigger words: the Style hub's Quest talk page)
-	local rowHeight = ROW_HEIGHT * math.max(1, Styled("questTalkTextSize"))
+	local rowHeight = (sheet and SHEET.ROW or ROW_HEIGHT) * math.max(1, Styled("questTalkTextSize"))
 	row:SetHeight(rowHeight)
+	if sheet then row.shade.Size(panelWidth - side * 2, rowHeight) end
 	cursor = cursor + rowHeight
 	local key
 	if entry.onClick and not entry.locked and #keyed < 10 then
@@ -1431,9 +1670,9 @@ local function AddRow(entry)
 	end
 	-- (On parchment, the words in the game's gossip font, as its window has
 	-- them; each time, as a row is reused across looks.)
-	row.text:SetFontObject(ink == INK.parchment and "QuestFont" or "GameFontHighlight")
-	row.key:SetFontObject(ink == INK.parchment and "QuestFont" or "GameFontDisableSmall")
-	row.tag:SetFontObject("GameFontNormalSmall")
+	SHEET.Font(row.text, ink == INK.parchment and "QuestFont" or "GameFontHighlight")
+	SHEET.Font(row.key, ink == INK.parchment and "QuestFont" or "GameFontDisableSmall")
+	SHEET.Font(row.tag, "GameFontNormalSmall")
 	Font(row.text)
 	Font(row.key)
 	Font(row.tag)
@@ -1442,7 +1681,7 @@ local function AddRow(entry)
 	Shade(row.tag)
 	-- (Its number: the key that picks it, shown only while the keys do.)
 	row.key:SetText(key and Setting("questTalkKeys") and tostring(key % 10) or "")
-	row.key:SetTextColor(unpack(ink == INK.parchment and ink.dim or GREY))
+	row.key:SetTextColor(unpack(sheet and ink.sub or GREY))
 	row.key:SetAlpha(Styled("questTalkNumberAlpha"))
 	row.icon:SetTexture(entry.icon)
 	row.icon:SetDesaturated(entry.dim or entry.locked or false)
@@ -1451,7 +1690,10 @@ local function AddRow(entry)
 	local color = Ink(entry.color) or ((entry.dim or entry.locked) and ink.dim) or ink.text
 	row.text:SetTextColor(unpack(color))
 	row.tag:SetText(entry.tag or "")
-	row.tag:SetTextColor(unpack(Ink(entry.tagColor) or ink.dim))
+	local tagColor = Ink(entry.tagColor) or ink.dim
+	-- (Its light blues and oranges are for the dark card: half as bright on paper.)
+	local deep = sheet and entry.tagColor and entry.tagColor ~= GOLD and entry.tagColor ~= GREY and 0.5 or 1
+	row.tag:SetTextColor(tagColor[1] * deep, tagColor[2] * deep, tagColor[3] * deep)
 	row.onClick = not entry.locked and entry.onClick or nil
 	row.tip = entry.tip
 	row:SetEnabled(row.onClick ~= nil)
@@ -1460,9 +1702,14 @@ local function AddRow(entry)
 end
 
 -- A heading: in the quest window's title font on a quest's card (Quest
--- Objectives, Rewards), small over the talk list's groups.
+-- Objectives, Rewards), small over the talk list's groups (on the parchment
+-- sheet, only a gap between them: their icons tell them apart).
 local function AddHeader(words)
 	if talk.kind == "gossip" or talk.kind == "greeting" then
+		if SHEET.Joined() then
+			if rowCount > 0 then cursor = cursor + 6 end
+			return
+		end
 		AddText(words, "GameFontNormalSmall", ink.header, 6)
 	else
 		AddText(words, "QuestTitleFont", ink.title, 8)
@@ -1472,7 +1719,7 @@ end
 
 -- An item (or currency, spell...) with its icon, name and count; tooltip by
 -- tip(GameTooltip). pick: clicking chooses it (a reward choice).
-local function IconWidth() return (panelWidth - 36) / 2 end
+local function IconWidth() return (panelWidth - SHEET.Margin() * 2 - 8) / 2 end
 -- The game's reward button art (QuestInfoRewardsFrameQuestInfoItem1, /cine
 -- debug questart): its icon size, the name frame, the quality frame over the
 -- icon and the highlight on a chosen one.
@@ -1573,7 +1820,7 @@ local function AddIcon(entry)
 	b.name:SetPoint("LEFT", b.nameFrame[1], "LEFT", 15, 0)
 	b.name:SetWidth(wide - ART.ICON + 10 - 15 - 16)
 	b:ClearAllPoints()
-	b:SetPoint("TOPLEFT", 14 + iconColumn * (wide + 8), -cursor - 4)
+	b:SetPoint("TOPLEFT", SHEET.Margin() + iconColumn * (wide + 8), -cursor - 4)
 	if iconColumn == 1 then
 		cursor = cursor + ART.ROW_STEP
 	end
@@ -1616,7 +1863,7 @@ local function AddIcon(entry)
 		keyed[key] = entry.pick
 	end
 	b.key:SetText(key and Setting("questTalkKeys") and tostring(key % 10) or "")
-	b.key:SetAlpha(Styled("questTalkNumberAlpha"))
+	SHEET.Key(b.key)
 	for _, part in ipairs(b.chosen) do
 		part:SetShown(entry.chosen and true or false)
 	end
@@ -1648,7 +1895,7 @@ local function SetButtons(first, second)
 				end
 			end
 			b.key:SetText(key and Setting("questTalkKeys") and tostring(key % 10) or "")
-			b.key:SetAlpha(Styled("questTalkNumberAlpha"))
+			SHEET.Key(b.key)
 			b:Show()
 		end
 	end
@@ -1696,7 +1943,7 @@ local function PlacePanel()
 		end
 		return
 	elseif panel.following and talk.cardBelow then
-		panel:SetPoint("TOP", bubble, "BOTTOM", 0, -FOLLOW_GAP)
+		panel:SetPoint("TOP", bubble, "BOTTOM", 0, SHEET.Joined() and 0 or -FOLLOW_GAP)
 		return
 	end
 	-- questTalkCardSide: "left", "right", or "side": with Opposite clicked the
@@ -1849,15 +2096,19 @@ end
 
 local function FinishPanel()
 	cursor = cursor + 6
+	local sheet, joined = ink == INK.parchment, SHEET.Joined()
 	panel.full:ClearAllPoints()
-	panel.full:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -10, 8)
+	panel.full:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", sheet and -SHEET.MARGIN or -10, sheet and 16 or 8)
 	local full = Setting("questTalkGameButton") and true or false
 	panel.full:SetShown(full)
+	panel.full.Paint(false)
 	local pager = panel.pager
+	pager:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", sheet and SHEET.MARGIN or 12, sheet and 16 or 8)
 	if talk.split then
 		pager:SetText(talk.cardPage == 2 and "<< " .. L["Back"] or L["More rewards"] .. " >>")
 		pager:SetWidth((Plain(pager:GetFontString():GetStringWidth()) or 80) + 4)
-		pager:GetFontString():SetTextColor(unpack(ink.title))
+		SHEET.Font(pager:GetFontString(), "GameFontNormalSmall")
+		if sheet then SHEET.Ink(pager:GetFontString(), ink.title) else pager:GetFontString():SetTextColor(unpack(ink.title)) end
 	end
 	pager:SetShown(talk.split and true or false)
 	-- (Room at the bottom for the link and the pager, when either shows.)
@@ -1866,25 +2117,32 @@ local function FinishPanel()
 	end
 	-- Beside the bubble over their head, it matches it: as tall on its right
 	-- (taller only for more than fits), and below it, as wide (Show).
-	local high = cursor + 6
+	local high = sheet and math.floor(cursor + SHEET.FOOT - 5.5) or cursor + 6
 	local over = bubble.follow == true and bubble:IsShown()
 	if over and not talk.cardBelow then
 		high = math.max(high, bubble.tall)
 	end
 	panel:SetHeight(high)
-	-- (A parchment card: the quest's emblem over its page, fitted to it.)
-	local seal = talk.seal and panel.page:IsShown() and talk.seal
-	local part = talk.cardBelow and "bottom" or nil -- (as the bubble's: ShowPage)
-	if talk.pageArt and panel.page:IsShown() then
-		SetArtFitted(panel.page, talk.pageArt, panelWidth - 6, high - 6, part)
+	-- (The parchment: one sheet for both, on the bubble; else one each.)
+	if CurrentLook().sheet then
+		SHEET.Lay(bubble, talk.pageArt, talk.seal, TEXT_WIDTH + SHEET.MARGIN * 2, bubble.tall + (joined and high or 0))
 	end
-	if seal then
-		SetArtFitted(panel.seal, seal, panelWidth - 6, high - 6, part)
+	if sheet and not joined then
+		SHEET.Lay(panel, talk.pageArt, talk.seal, panelWidth, high)
+	elseif panel.sheet then
+		panel.sheet:Hide()
 	end
-	panel.seal:SetShown(seal and true or false)
+	if joined and not panel.rule then
+		local first
+		panel.rule, first = SHEET.Band(panel, "BORDER", TEXT_WIDTH, 1, 0.7)
+		first:SetPoint("TOPLEFT", SHEET.MARGIN, -2)
+	end
+	if panel.rule then panel.rule.Show(joined) end
+	-- (Kept on the screen as one: the bubble's hold on it counts the card.)
+	bubble:SetClampRectInsets(0, 0, 0, joined and -high or 0)
 	panel:SetScale(tonumber(Styled("questTalkScale")) or 1)
 	-- Below it: the bubble goes up by the card's height.
-	local under = over and talk.cardBelow and high + FOLLOW_GAP or 0
+	local under = over and talk.cardBelow and high + (joined and 0 or FOLLOW_GAP) or 0
 	if under ~= (bubble.under or 0) then
 		bubble.under = under
 		Place()
@@ -1971,7 +2229,7 @@ local function QuestRows(available, active)
 end
 
 local function Goodbye(close)
-	AddRow({ text = G("GOODBYE", "Goodbye"), color = GREY, onClick = close })
+	AddRow({ text = G("GOODBYE", "Goodbye"), color = ink ~= INK.parchment and GREY or nil, onClick = close })
 end
 
 ---------------------------------------------------------------------------
@@ -2287,7 +2545,8 @@ local function DetailScreen()
 	QuestTitle()
 	local objective = Plain(Call(GetObjectiveText))
 	if objective and objective ~= "" then
-		AddHeader(G("QUEST_OBJECTIVES", "Quest Objectives"))
+		-- (On the one sheet, the line over it already sets it apart.)
+		if not SHEET.Joined() then AddHeader(G("QUEST_OBJECTIVES", "Quest Objectives")) end
 		AddText(objective, "QuestFont")
 	end
 	Rewards()
@@ -2372,24 +2631,21 @@ function Show(keepPage)
 	for _, name in ipairs(WINDOWS) do
 		if _G[name] and not parked[_G[name]] then NoteHome(_G[name]) end
 	end
-	bubble.name:SetText(SpeakerName())
+	bubble.speaker = SpeakerName()
 	local portrait = bubble.portrait
 	local face = Styled("questTalkPortrait") and ns.Flag(UnitExists("npc"))
 	if face then
 		SetPortraitTexture(portrait.face, "npc")
-		local edge = CurrentLook().edge or { 0.6, 0.6, 0.6, 1 }
-		portrait.ring:SetVertexColor(edge[1], edge[2], edge[3], 1)
+		SHEET.Face(portrait, CurrentLook())
 	end
 	portrait:SetShown(face and true or false)
-	-- (Its words start right of the portrait, under it in the corner.)
 	bubble.indent = face and PORTRAIT / 2 + 6 or PAD_X
-	bubble.name:SetPoint("TOPLEFT", bubble.indent, -PAD_Y)
 	-- The card: below the bubble (questTalkCardSide), as wide as it; and
 	-- dressed as it (questTalkCardSame), its colors to suit.
 	talk.cardBelow = ns.db.questTalkCardSide == "below"
-	panelWidth = talk.cardBelow and TEXT_WIDTH + bubble.indent + PAD_X or PANEL_WIDTH
-	panel:SetWidth(panelWidth)
 	local look = CurrentLook()
+	panelWidth = talk.cardBelow and TEXT_WIDTH + (look.sheet and SHEET.MARGIN * 2 or bubble.indent + PAD_X) or PANEL_WIDTH
+	panel:SetWidth(panelWidth)
 	local cardLook = Styled("questTalkCardSame") and look or nil
 	if panel.look ~= (cardLook or CARD) or panel.lookKey ~= DressKey(cardLook or CARD) then
 		panel.look, panel.lookKey = cardLook or CARD, DressKey(cardLook or CARD)
@@ -2561,6 +2817,7 @@ local function CreatePanel()
 			L["Fade if another addon competes: it stays away while another addon has the conversation"] })
 	end
 	panel:SetFrameStrata("HIGH")
+	panel:SetFrameLevel(30)
 	panel:SetWidth(PANEL_WIDTH)
 	panel:SetClampedToScreen(true)
 	panel:EnableMouse(true)
@@ -2587,8 +2844,13 @@ local function CreatePanel()
 	full:SetText(L["Show the game's window"])
 	full:SetWidth((Plain(fullText:GetStringWidth()) or 120) + 4)
 	full:SetScript("OnClick", ShowGameWindow)
-	full:SetScript("OnEnter", function() fullText:SetFontObject("GameFontHighlightSmall") end)
-	full:SetScript("OnLeave", function() fullText:SetFontObject("GameFontDisableSmall") end)
+	-- (In ink on parchment, darker under the mouse; grey and white elsewhere.)
+	function full.Paint(over)
+		SHEET.Font(fullText, over and "GameFontHighlightSmall" or "GameFontDisableSmall")
+		if ink == INK.parchment then SHEET.Ink(fullText, over and ink.text or ink.dim) end
+	end
+	full:SetScript("OnEnter", function() full.Paint(true) end)
+	full:SetScript("OnLeave", function() full.Paint(false) end)
 	panel.full = full
 	-- The card's pages (talk.split): its rewards' "also received" on the second.
 	local pager = CreateFrame("Button", nil, panel)
@@ -3080,11 +3342,15 @@ function ns.MakeQuestTalkPreview(parent, width, bare)
 	text:SetWordWrap(true)
 	-- (A page count as a long talk shows it, faded by questTalkNumberAlpha.)
 	local count = sample:CreateFontString(nil, "OVERLAY")
-	count:SetPoint("BOTTOM", 0, PAD_Y - 4)
+	local title = sample:CreateFontString(nil, "OVERLAY", "QuestTitleFont") -- (the parchment's heading)
+	title:SetJustifyH("LEFT")
+	local head = { title = title, name = name, text = text, count = count }
 	local list = CreateFrame("Frame", nil, holder, BackdropTemplateMixin and "BackdropTemplate")
 	list:SetWidth(inner)
-	list:SetPoint("TOP", sample, "BOTTOM", 0, -FOLLOW_GAP)
+	list:SetFrameLevel(sample:GetFrameLevel() + 4) -- (over the sheet they share)
 	Dressable(list)
+	local rule, first = SHEET.Band(list, "BORDER", inner - SHEET.MARGIN * 2, 1, 0.7)
+	first:SetPoint("TOPLEFT", SHEET.MARGIN, -2)
 	local lines = {}
 	for i, entry in ipairs(PREVIEW_ROWS) do
 		local line = { key = list:CreateFontString(nil, "OVERLAY"), icon = list:CreateTexture(nil, "ARTWORK"),
@@ -3099,8 +3365,8 @@ function ns.MakeQuestTalkPreview(parent, width, bare)
 		local look = CurrentLook()
 		-- The bubble: their name, then their words, in the look's fonts.
 		Dress(sample, look)
-		name:SetFontObject("GameFontNormalSmall")
-		text:SetFontObject(_G[look.font] or GameFontHighlight)
+		SHEET.Font(name, "GameFontNormalSmall")
+		SHEET.Font(text, _G[look.font] or GameFontHighlight)
 		Font(name)
 		Font(text)
 		name:SetTextColor(unpack(look.name))
@@ -3108,7 +3374,7 @@ function ns.MakeQuestTalkPreview(parent, width, bare)
 		name:SetText(L["Farmer Brennick"])
 		text:SetText(L["Something has been taking the turnips at night, and nobody here is brave enough to " ..
 			"keep watch. Would you?"])
-		count:SetFontObject("GameFontNormalSmall")
+		SHEET.Font(count, "GameFontNormalSmall")
 		Font(count)
 		count:SetTextColor(unpack(look.name))
 		count:SetAlpha(Styled("questTalkNumberAlpha"))
@@ -3117,51 +3383,83 @@ function ns.MakeQuestTalkPreview(parent, width, bare)
 		portrait:SetShown(face)
 		if face then
 			SetPortraitTexture(portrait.face, "player")
-			local edge = look.edge or { 0.6, 0.6, 0.6, 1 }
-			portrait.ring:SetVertexColor(edge[1], edge[2], edge[3], 1)
+			SHEET.Face(portrait, look)
 		end
-		local indent = face and PORTRAIT / 2 + 6 or PAD_X
-		name:SetPoint("TOPLEFT", indent, -PAD_Y)
-		text:SetWidth(inner - indent - PAD_X)
-		local high = (Plain(name:GetStringHeight()) or 12) + 4 + (Plain(text:GetStringHeight()) or 40) + PAD_Y * 2
-			+ (Plain(count:GetStringHeight()) or 10) + 4
-		sample:SetHeight(high)
-		local art = sample.page:IsShown() and PageArt()
-		if art then SetArtFitted(sample.page, art, inner - 6, high - 6, "top") end
-		-- The list: as its card is dressed (questTalkCardSame), its words to suit.
+		local sheet = look.sheet or false
+		-- (The sheet's wider: its heading needs the room beside the portrait and the count.)
+		inner = width - (sheet and 40 or 100)
+		sample:SetWidth(inner)
+		list:SetWidth(inner)
+		text:SetSpacing(look.spacing or 0)
+		title:SetShown(sheet)
 		local cardLook = Styled("questTalkCardSame") and look or nil
+		local joined = sheet and cardLook ~= nil
+		local high
+		if sheet then
+			SHEET.Font(title, "QuestTitleFont")
+			Font(title)
+			SHEET.Ink(title, look.title)
+			SHEET.Ink(name, look.name)
+			SHEET.Ink(count, look.name)
+			count:SetText("1 / 2  >")
+			text:SetWidth(inner - SHEET.MARGIN * 2)
+			local down = SHEET.Head(head, L["Farmer Brennick"], "", face, inner)
+			high = math.floor(down + (Plain(text:GetStringHeight()) or 40) + (joined and 10 or SHEET.FOOT) + 0.5)
+		else
+			local indent = face and PORTRAIT / 2 + 6 or PAD_X
+			name:ClearAllPoints()
+			name:SetPoint("TOPLEFT", indent, -PAD_Y)
+			text:ClearAllPoints()
+			text:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
+			count:ClearAllPoints()
+			count:SetPoint("BOTTOM", 0, PAD_Y - 4)
+			text:SetWidth(inner - indent - PAD_X)
+			high = (Plain(name:GetStringHeight()) or 12) + 4 + (Plain(text:GetStringHeight()) or 40) + PAD_Y * 2
+				+ (Plain(count:GetStringHeight()) or 10) + 4
+		end
+		sample:SetHeight(high)
+		-- The list: as its card is dressed (questTalkCardSame), its words to suit.
 		Dress(list, cardLook)
-		local colors = cardLook == LOOKS.parchment and INK.parchment or INK.dark
-		local rowHeight = ROW_HEIGHT * math.max(1, Styled("questTalkTextSize"))
+		local gap = joined and 0 or FOLLOW_GAP
+		list:ClearAllPoints()
+		list:SetPoint("TOP", sample, "BOTTOM", 0, -gap)
+		rule.Size(inner - SHEET.MARGIN * 2, 1)
+		rule.Show(joined)
+		local colors = joined and INK.parchment or INK.dark
+		local rowHeight = (joined and SHEET.ROW or ROW_HEIGHT) * math.max(1, Styled("questTalkTextSize"))
 		local y = -12
 		for i, line in ipairs(lines) do
-			line.key:SetFontObject(colors == INK.parchment and "QuestFont" or "GameFontDisableSmall")
-			line.text:SetFontObject(colors == INK.parchment and "QuestFont" or "GameFontHighlight")
+			SHEET.Font(line.key, colors == INK.parchment and "QuestFont" or "GameFontDisableSmall")
+			SHEET.Font(line.text, colors == INK.parchment and "QuestFont" or "GameFontHighlight")
 			Font(line.key)
 			Font(line.text)
-			if colors == INK.parchment then
-				line.key:SetShadowOffset(0, 0)
-				line.text:SetShadowOffset(0, 0)
+			if joined then
+				SHEET.Ink(line.key, colors.sub)
+				SHEET.Ink(line.text, colors.text)
 			end
-			line.key:SetTextColor(unpack(colors.dim))
+			line.key:SetTextColor(unpack(joined and colors.sub or colors.dim))
 			line.key:SetAlpha(Styled("questTalkNumberAlpha"))
 			line.text:SetTextColor(unpack(colors.text))
 			line.key:SetText(Setting("questTalkKeys") and tostring(i) or "")
 			line.text:SetText(L[line.words])
 			line.key:ClearAllPoints()
 			line.key:SetWidth(18)
-			line.key:SetPoint("LEFT", list, "TOPLEFT", 10, y - rowHeight / 2)
+			line.key:SetJustifyH(joined and "RIGHT" or "CENTER")
+			if joined then
+				line.key:SetPoint("RIGHT", list, "TOPRIGHT", -SHEET.MARGIN, y - rowHeight / 2)
+			else
+				line.key:SetPoint("LEFT", list, "TOPLEFT", 10, y - rowHeight / 2)
+			end
 			line.icon:ClearAllPoints()
-			line.icon:SetPoint("LEFT", list, "TOPLEFT", 30, y - rowHeight / 2)
+			line.icon:SetPoint("LEFT", list, "TOPLEFT", joined and SHEET.MARGIN or 30, y - rowHeight / 2)
 			line.text:ClearAllPoints()
-			line.text:SetPoint("LEFT", list, "TOPLEFT", 52, y - rowHeight / 2)
+			line.text:SetPoint("LEFT", list, "TOPLEFT", joined and SHEET.MARGIN + 24 or 52, y - rowHeight / 2)
 			y = y - rowHeight
 		end
-		local listHigh = -y + 12
+		local listHigh = math.floor(-y + (joined and SHEET.FOOT or 12) + 0.5)
 		list:SetHeight(listHigh)
-		art = list.page:IsShown() and PageArt()
-		if art then SetArtFitted(list.page, art, inner - 6, listHigh - 6, "bottom") end
-		local total = 26 + high + FOLLOW_GAP + listHigh + 14
+		if sheet then SHEET.Lay(sample, PageArt(), nil, inner, high + (joined and listHigh or 0)) end
+		local total = 26 + high + gap + listHigh + 14
 		if bare then
 			holder:SetHeight(total)
 		elseif holder:GetHeight() ~= total or not holder.styleScene then
