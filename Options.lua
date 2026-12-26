@@ -5334,6 +5334,7 @@ do
 			{ "Name Sizing", "Interface\\Icons\\INV_Misc_Spyglass_02", dev = true }, -- (NameSizingPage.lua: how names are sized, Forever)
 			{ "Demo Commands", "Interface\\Icons\\INV_Misc_Film_01", dev = true }, -- (DemoHub.lua)
 			{ "Minimap Copy", "Interface\\Icons\\INV_Misc_Map_01", dev = true }, -- (MinimapCopy.lua)
+			{ "Themes 2.0", "Interface\\Icons\\INV_Misc_Gem_Variety_01", dev = true }, -- (ThemesTwo.lua: the next themes, before their release)
 			{ "Module Editor", "Interface\\Icons\\INV_Misc_Wrench_01", dev = true }, -- (ModuleEditor.lua)
 			-- (Camera settings no script step uses, a tab per camera: out of the
 			-- Camera hub 2026-12-09, the user's pick, so that hub is the players'.)
@@ -24523,6 +24524,10 @@ ns.OnLanguage(function()
 	if ns.isDev and ns.CreateMinimapCopyPage then -- (MinimapCopy.lua: the Dev hub)
 		ns.CreateMinimapCopyPage(ns.lowHealthKit)
 		Lap("CreateMinimapCopyPage")
+	end
+	if ns.isDev and ns.CreateThemesTwoPage then -- (ThemesTwo.lua: the Dev hub)
+		ns.CreateThemesTwoPage(ns.lowHealthKit)
+		Lap("CreateThemesTwoPage")
 	end
 	if ns.CreateQuickCamsPage then -- (QuickCams.lua: the Camera hub)
 		ns.CreateQuickCamsPage(ns.lowHealthKit)

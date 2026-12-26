@@ -1,6 +1,20 @@
 -- Frames, fonts, textures, CVars, minimap, chat frames, tooltips, Edit Mode, Settings, gamepad, files and /reload, Lua 5.1 traps, which client is which.
 return {
   {
+    id = "any.playerframe.art-behind-portrait",
+    area = "frames",
+    clients = { "forever", "retail" },
+    api = { "Frame:CreateTexture", "Texture:SetTexture" },
+    when = "out of a fight",
+    rule = "An addon texture on PlayerFrame.PlayerFrameContainer at BACKGROUND -8 to -1 draws behind the portrait (BACKGROUND 1) and the frame art (BACKGROUND 2), and may stick out past them. The login credits' art draws in play by path (Interface\\Glues\\CREDITS\\Nightelfcrest1 to 4: 256x256 tiles, two by two), as do UNITPOWERBARALT, ExtraButton, Runecarving and HUD\\UIUnitFrameBoss2x. FrameTexture:GetAlpha() is secret; a class with a second bar shows AlternatePowerFrameTexture in its place.",
+    works = { "container:CreateTexture(nil, \"BACKGROUND\", nil, -8) + SetTexture(path) + SetTexCoord" },
+    fails = { "PlayerFrameContainer.FrameTexture:GetAlpha() as a plain number" },
+    status = "tested",
+    tested = "2026-12-26",
+    proof = "/cine debug themestwo, queue q427f (Forever 71619, retail 71586): 14 screenshots each",
+    source = "test log testQueue_q427f",
+  },
+  {
     id = "forever.atlas.two-sheet-sizes",
     area = "frames",
     clients = { "forever" },
