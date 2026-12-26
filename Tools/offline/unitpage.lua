@@ -277,9 +277,50 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		db[P.spec.switch] = false
 		P.Draw()
 		Check(P.shield:IsShown() and P.note:IsShown(), "the page off: grey, with its note")
+		if P.unused then Check(not P.unused:IsShown(), "off: no second note") end
 		db[P.spec.switch] = true
 		P.Draw()
 		Check(not P.shield:IsShown() and not P.note:IsShown(), "the page on again")
+		-- (Cast Bars: said while all three go by the game's look, on the first page and the shared ones alone.)
+		if P.unused then
+			local was = {}
+			for _, id in ipairs({ "PLAYER", "TARGET", "BOSS" }) do
+				was[id] = db["plateCastOn_" .. id]
+				db["plateCastOn_" .. id] = false
+			end
+			ns.BumpSettings()
+			Open(P, "home")
+			Check(P.unused:IsShown(), "all three the game's: the first page says so")
+			-- (Clear of the bars and of the pick at the top right, its words half as long again too.)
+			local function Clear(where)
+				local note = P.unused
+				local wide, low, high = note:GetStringWidth() * 1.5, note:GetBottom(), note:GetTop()
+				local left = note:GetLeft()
+				for id, unit in pairs(P.units) do
+					if unit:IsVisible() then
+						local k = unit:GetEffectiveScale() / note:GetEffectiveScale()
+						local l, r, b, top = unit:GetLeft() * k, unit:GetRight() * k, unit:GetBottom() * k, unit:GetTop() * k
+						Check(l >= left + wide or r <= left or b >= high or top <= low, where .. ": the note clear of " .. id,
+							("note %.0f-%.0f, %.0f-%.0f; bar %.0f-%.0f, %.0f-%.0f"):format(left, left + wide, low, high, l, r, b, top))
+					end
+				end
+				if P.pick:IsVisible() then Check(P.pick:GetLeft() >= left + wide, where .. ": the note clear of the pick") end
+			end
+			Clear("first page")
+			for _, view in ipairs({ "bar", "text", "icon", "border" }) do
+				Open(P, view)
+				Check(P.unused:IsShown(), "...and the shared page " .. view)
+				Clear(view)
+			end
+			Open(P, "bar", "TARGET")
+			Check(not P.unused:IsShown(), "...not one bar's own page")
+			db.plateCastOn_BOSS = true
+			ns.BumpSettings()
+			Open(P, "home")
+			Check(not P.unused:IsShown(), "one of them by the shared look: no note")
+			for id, value in pairs(was) do db["plateCastOn_" .. id] = value end
+			ns.BumpSettings()
+		end
 		if cast then
 			-- Going by another look: only what counts over it can be changed.
 			page = Open(P, "one", "TARGET")

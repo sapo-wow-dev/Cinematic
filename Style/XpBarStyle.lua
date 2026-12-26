@@ -280,13 +280,13 @@ local function SetFont(info, file)
 	local text, fontObject, oldFile, size, flags = info[1], info[2], info[3], info[4], info[5]
 	if file and size then
 		info.fonted = true
-		text:SetFont(file, size, flags or "")
+		ns.SetGameTextFont(text, file, size, flags, fontObject)
 		return
 	end
 	if not info.fonted then return end
 	info.fonted = nil
 	if fontObject then
-		text:SetFontObject(fontObject)
+		ns.FontObjectBack(text, fontObject)
 	elseif oldFile and size then
 		text:SetFont(oldFile, size, flags or "")
 	end

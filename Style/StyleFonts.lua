@@ -132,6 +132,37 @@ function ns.StyleFontFile(value)
 	if path and Readable(path) then return path end
 end
 
+-- A game text's own font object back over ours, as a look goes off. Measured (/cine debug stylewalk, Forever run q77c0,
+-- 2026-12-25): once SetFont is called on a text, no font object gives its file, size or outline back, ever; over a font
+-- object of ours (ns.SetGameTextFont) its own does. A height set on it goes only through another object first: a blank
+-- one, as the game's leave their shadow behind. Its color as it was. A text something else called SetFont on: its own
+-- file, size and outline by hand. Once per text.
+local blankFont
+local function HasFontOf(text, object)
+	local ok, file, size, flags = pcall(text.GetFont, text)
+	local okO, wantFile, wantSize, wantFlags = pcall(object.GetFont, object)
+	if not (ok and okO and size and wantSize) then return true end -- (can't be told: left at that)
+	return file == wantFile and math.abs(size - wantSize) < 0.05 and (flags or "") == (wantFlags or ""), wantFile, wantSize, wantFlags
+end
+function ns.FontObjectBack(text, object)
+	local ok, r, g, b, a = pcall(text.GetTextColor, text)
+	if not blankFont and _G.CreateFont then
+		blankFont = _G.CreateFont("CinematicBlankFont")
+		blankFont:SetFont("Fonts\\FRIZQT__.TTF", 9, "")
+	end
+	if blankFont then text:SetFontObject(blankFont) end
+	text:SetFontObject(object)
+	local has, file, size, flags = HasFontOf(text, object)
+	if not has then pcall(text.SetFont, text, file, size, flags or "") end
+	if ok then pcall(text.SetTextColor, text, r, g, b, a) end
+end
+-- A font of ours on a game text, by a font object, never SetFont (above). Nothing to do when it's on already.
+function ns.SetGameTextFont(text, file, size, flags, object)
+	local ok, now, nowSize, nowFlags = pcall(text.GetFont, text)
+	if ok and now == file and nowSize and math.abs(nowSize - size) < 0.05 and (nowFlags or "") == (flags or "") then return end
+	ns.SetTextFont(text, file, size, flags, object)
+end
+
 -- A text's font from a file, every alphabet's letters still drawn: a font
 -- family (CreateFontFamily) with the file for Latin letters and the game's
 -- own for Cyrillic, Korean and Chinese, then its words set again so they take

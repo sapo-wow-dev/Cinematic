@@ -9,6 +9,10 @@
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> values <profile> [from-to] [words]
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> plant|plantvalues <profile> [from-to] [words]
 --   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> broken|brokenvalues <profile> [from-to] [words]
+--   python -I Tools/offline/run.py Tools/offline/switchreload.lua <forever|retail> follows <page> [1/3]
+-- follows: the one-page Style pages (page: raidPage, unitPage...): each choice must show on the game's frames, and
+-- Undo put them back; one login, no reload. What nothing here follows is listed as STILL (no group, fight or tooltip
+-- on the bench): the in-game run looks at those.
 -- settings: the checkboxes. values: the sliders, dropdowns, number boxes and round picks, two
 -- values each (a slider's and a box's lowest and highest; a list's Off, None or The game's, and
 -- the last other one), moved as a player does. Their items read "slider:key=high".
@@ -34,6 +38,7 @@
 -- "broken": the same break, judged as settings and values are: its run must FAIL.
 -- luacheck: push ignore 111 112 113 121 122 142 143
 local client, mode, argA, argB, argC = arg[1] or "forever", arg[2] or "profiles", arg[3], arg[4], arg[5]
+if mode == "follows" then argA, argB, argC = "Blank Slate+codex", arg[4], arg[3] or "raidPage" end
 local FPS = 20
 local BATCH = 30 -- settings clicked at once (settings mode)
 -- (SETTLE after the login, CHANGED after the change: a switch keeps the UI up a while before it fades.)
@@ -67,6 +72,30 @@ dofile = function(path)
 	return function(who, toc, onInstall)
 		return load(who, toc, function(wow, ns)
 			onInstall(wow, ns)
+			-- (The one-page Style pages' rows, Style/RowKit.lua: each made with its page's own reading and writing (api),
+			-- kept on the row. Without it all eleven pages were left out here from 2026-12-25, and nothing said so.)
+			local meta = getmetatable(ns) or {}
+			local set = meta.__newindex
+			meta.__newindex = function(t, key, value)
+				if key == "RowKit" and type(value) == "table" then
+					setmetatable(value, { __newindex = function(K, name, fn)
+						if name == "Rows" then
+							local rows = fn
+							fn = function(api)
+								local make = rows(api)
+								return function(...)
+									local box = make(...)
+									for _, frame in ipairs(box.rows or {}) do rawset(frame, "_srApi", api) end
+									return box
+								end
+							end
+						end
+						rawset(K, name, fn)
+					end })
+				end
+				if type(set) == "function" then set(t, key, value) else rawset(t, key, value) end
+			end
+			setmetatable(ns, meta)
 			local M = wow.Methods
 			-- (A game bar's fill: a file to start with, read back as last set. With none, Cinematic had
 			-- nothing to put back and every look switched off read as left on, 2026-12-12.)
@@ -746,12 +775,12 @@ if mode == "profiles" then
 		end
 	end
 	print(("done: %d differences"):format(found))
-elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "plantvalues"
+elseif mode == "settings" or mode == "values" or mode == "follows" or mode == "plant" or mode == "plantvalues"
 	or mode == "broken" or mode == "brokenvalues" then
 	-- The settings' controls, as the sweep finds them (Dev/Sweep.lua Collect); each
 	-- changed as a click would, a batch at a time: argB "1-60" does those only.
 	local profile = argA or "Cinema"
-	local values = mode == "values" or mode == "plantvalues" or mode == "brokenvalues"
+	local values = mode == "values" or mode == "follows" or mode == "plantvalues" or mode == "brokenvalues"
 	local broken = mode == "broken" or mode == "brokenvalues"
 	local function Fire(f, script, ...)
 		local fn = f:GetScript(script)
@@ -909,6 +938,117 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 			return rows
 		end
 	end
+	-- The one-page Style pages: every view opened by its buttons' clicks, each row given a handle as above. (A page
+	-- with the same rows for each of several frames, Target's, Raid's: All's, and the first one's own.)
+	local ONE_PAGES = { "actionPage", "unitPage", "castPage", "raidPage", "personalPage", "tooltipPage", "minimapPage", "namePage",
+		"platePage", "combatTextPage", "selfTextMenu" }
+	local function PageRows(ns, P, name, give)
+		local function At()
+			local view = P.View and P.View() or P.view
+			if type(view) ~= "table" then return tostring(view), nil end
+			local own = view.r ~= "all" and view.r or nil
+			return tostring(view.t) .. (view.part and "." .. tostring(view.part) or "") .. (own and ":" .. tostring(own) or ""), own
+		end
+		local function Home()
+			if P.Home then P.Home() else P.Go("home") end
+			if P.scope then P.scope = "all" P.Draw() end
+		end
+		local function Doors()
+			local list = {}
+			local function Walk(f, depth)
+				if depth > 20 or rawget(f, "_shown") == false then return end
+				if rawget(f, "_srApi") then
+					if f:GetObjectType() == "Button" and f:GetScript("OnClick") then list[#list + 1] = f end
+					return
+				end
+				-- (K.Line's: a name, a summary and an arrow. Not a theme's or a tile's button: those change settings.)
+				if f:GetObjectType() == "Button" and rawget(f, "SetSummary") and f:GetScript("OnClick") then list[#list + 1] = f end
+				for _, child in ipairs({ f:GetChildren() }) do Walk(child, depth + 1) end
+			end
+			Walk(P.under, 0)
+			return list
+		end
+		local first
+		Home()
+		local met, list, i = { [(At())] = true }, { {} }, 1
+		while list[i] do
+			local path = list[i]
+			i = i + 1
+			local function Follow()
+				Home()
+				for _, f in ipairs(path) do f:GetScript("OnClick")(f, "LeftButton") end
+			end
+			Follow()
+			local at = At()
+			local function Walk(f, depth)
+				if depth > 20 or rawget(f, "_shown") == false then return end
+				local api = rawget(f, "_srApi")
+				if api then return give(f, api, name .. "/" .. at) end
+				for _, child in ipairs({ f:GetChildren() }) do Walk(child, depth + 1) end
+			end
+			Walk(P.under, 0)
+			for _, f in ipairs(Doors()) do
+				local open = ns.OpenOptions
+				ns.OpenOptions = function() end -- (a line to another page)
+				local ok = pcall(f:GetScript("OnClick"), f, "LeftButton")
+				ns.OpenOptions = open
+				local new, own = At()
+				if ok and own then first = first or own end
+				if ok and not met[new] and (not own or own == first) then
+					met[new] = true
+					local on = {}
+					for n, each in ipairs(path) do on[n] = each end
+					on[#on + 1] = f
+					list[#list + 1] = on
+				end
+				Follow()
+			end
+		end
+		Home()
+	end
+	local function OneRow(f, api)
+		local row = rawget(f, "row")
+		local kind = row.t
+		local sr = { kind = kind, label = tostring(row.l), get = function() return Show(api.Now(row)) end }
+		if kind == "slide" then
+			sr.tries = function() return { { "low", row.min }, { "high", row.max } } end
+			sr.pick = function(value) api.Pick(row, value) end
+		elseif kind == "sw" then
+			sr.tries = function() if api.Now(row) == row.yes then return { { "off", row.no } } end return { { "on", row.yes } } end
+			sr.pick = function(value) api.Pick(row, value) end
+		elseif kind == "col" then
+			sr.get = function()
+				local c = api.Now(row)
+				return type(c) == "table" and ("%.2f %.2f %.2f"):format(c[1] or 0, c[2] or 0, c[3] or 0) or Show(c)
+			end
+			sr.tries = function()
+				local out = row.only and {} or { { "pink", { 1, 0.2, 0.6 } } }
+				local now = api.Now(row)
+				for _, lead in ipairs(row.lead or {}) do if lead ~= now then out[#out + 1] = { Show(lead), lead } break end end
+				return out
+			end
+			sr.pick = function(value) api.Pick(row, value) end
+		elseif row.options then
+			local function All()
+				local all = {}
+				for _, option in ipairs(row.options()) do
+					local value = option.value
+					if value == nil then value = option[1] end
+					if value ~= nil and not option.title then all[#all + 1] = value end
+				end
+				return all
+			end
+			sr.tries = function()
+				local two, out = Two(All(), api.Now(row)), {}
+				for n = 1, 2 do if two[n] ~= nil then out[#out + 1] = { Show(two[n]), two[n] } end end
+				return out
+			end
+			sr.pick = function(value) api.Pick(row, value, Show(value)) end
+		else
+			return nil
+		end
+		return sr
+	end
 	local function KindOf(f)
 		if values and rawget(f, "_sr") then return "styled" end
 		if type(f.Refresh) ~= "function" or not f.GetObjectType then return nil end
@@ -983,6 +1123,24 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 				for _, child in ipairs({ f:GetChildren() }) do Walk(child, depth + 1) end
 			end
 			Walk(page[1], 0)
+		end
+		for _, name in ipairs(values and ONE_PAGES or {}) do
+			local P = ns[name]
+			if P and P.under and (not argC or argC:lower():find("style", 1, true) or argC:find(name, 1, true)) then
+				-- (Drawn with no window: only its stage's picture is left out, which nobody looks at here.)
+				rawset(P.under, "IsVisible", function() return true end)
+				PageRows(ns, P, name, function(f, api, at)
+					if rawget(f, "_sr") then return end
+					local sr = OneRow(f, api)
+					if not sr or (api.Has and not api.Has(f.row)) then return end
+					rawset(f, "_sr", sr)
+					local id = (sr.kind .. ":" .. at .. "/" .. (type(f.row.k) == "string" and f.row.k or sr.label)):gsub("[%s,=]+", "_")
+					local whole, n = id, 1
+					while had[whole] do n = n + 1 whole = id .. "#" .. n end
+					had[whole] = { id = whole, frame = f, kind = KINDS.styled, page = name .. " style page", frames = { f } }
+					list[#list + 1] = had[whole]
+				end)
+			end
 		end
 		table.sort(list, function(x, y) return x.id < y.id end)
 		return list
@@ -1059,8 +1217,8 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 			print(("KNOWN %d %s | %s"):format(n, has[n] and "here" or "not here", table.concat(entry.change, " ")))
 		end
 	end
-	local control = Case(state, function(bench) Controls(bench.ns) end)
-	Print(profile .. " (pages opened, nothing changed)", control, nil, 40)
+	local control = mode ~= "follows" and Case(state, function(bench) Controls(bench.ns) end) or {}
+	if mode ~= "follows" then Print(profile .. " (pages opened, nothing changed)", control, nil, 40) end
 	-- What a change writes in the settings, for the planted breaks ({ key = { value } }).
 	local function Writes(id)
 		local function Copy(v)
@@ -1108,6 +1266,91 @@ elseif mode == "settings" or mode == "values" or mode == "plant" or mode == "pla
 		print(("done: %d of %d settings written with no refresh were found"):format(caught, tried))
 		Forget(state)
 		return
+	end
+	-- Does the real thing follow? (mode follows: the one-page Style pages' choices alone, one login.) Each choice made:
+	-- something of the game's, or drawn by Cinematic on it, must look otherwise; then Undo, and it must look as before.
+	-- A choice that shows nothing here isn't always a bug: the bench has no tooltip up, no fight and no numbers flying.
+	-- Those are listed (STILL), not counted: /cine debug stylepages looks at them in the game.
+	if mode == "follows" then
+		local bench = Login(state)
+		Play(bench, SETTLE)
+		local controls = Controls(bench.ns)
+		Play(bench, 2)
+		local function Seen()
+			local look = Look(bench)
+			for k in pairs(look) do if not (k:find("^game ") or k:find("^art ") or k:find("^ours ") or k:find("^cvar ")) then look[k] = nil end end
+			return look
+		end
+		local function Apart(a, b, but)
+			local list = {}
+			-- (A text's shadow said black in words where nothing was said: black either way.)
+			local function Black(k) return k:find("SetShadowColor$") and (a[k] == nil or a[k] == "0,0,0,1") and (b[k] == nil or b[k] == "0,0,0,1") end
+			-- (-0 is 0. The game's font's own shadow, said where nothing was. A cast bar's width, its border's, height: measured off the stand-in, 100 by 20 whatever it was set to, so never back.)
+			local function Lab(k)
+				if a[k] and b[k] and a[k]:gsub("%-0%f[^%d.]", "0") == b[k]:gsub("%-0%f[^%d.]", "0") then return true end
+				return (k:find("[Cc]astBar | Set[WH]") or k:find("CastingBarFrame%.Background | Set[WH]")
+					or k:find("CastingBarFrame%.Border | SetWidth") or (a[k] == nil and b[k] == "1,-1" and k:find("SetShadowOffset$"))) ~= nil
+			end
+			for k in pairs(a) do if not Same(k, a[k], b[k]) and not (but and but[k]) and not Black(k) and not Lab(k) then list[#list + 1] = k end end
+			for k in pairs(b) do if a[k] == nil and not (but and but[k]) and not Black(k) and not Lab(k) then list[#list + 1] = k end end
+			table.sort(list)
+			return list
+		end
+		-- (What moves by itself: looked at twice with nothing changed.)
+		local moves, still = {}, Seen()
+		for _ = 1, 2 do
+			Play(bench, 1)
+			local now = Seen()
+			for _, k in ipairs(Apart(still, now)) do moves[k] = true end
+			still = now
+		end
+		local tried, quiet, finds = 0, {}, 0
+		-- (argB "2/3": the second third of them, so a page's can run side by side.)
+		local nth, of = (argB or ""):match("^(%d+)/(%d+)$")
+		nth, of = tonumber(nth) or 1, tonumber(of) or 1
+		local at, before = 0, Seen()
+		for _, c in ipairs(controls) do
+			local mine = Wanted(c) and rawget(c.frame, "_srApi") ~= nil
+			if mine then
+				at = at + 1
+				mine = (at - 1) % of == nth - 1
+			end
+			if mine then
+				local shows, any = 0, 0
+				for _, item in ipairs(Items(c)) do
+					local good, err, took = Change(bench, c, item)
+					Play(bench, 0.5)
+					tried, any = tried + 1, any + 1
+					if not good then
+						finds = finds + 1
+						print("FIND errors | " .. item[1] .. " | " .. tostring(err))
+					elseif took then
+						if #Apart(before, Seen(), moves) > 0 then shows = shows + 1 end
+						bench.ns.Studio.Undo()
+						Play(bench, 0.5)
+						local now = Seen()
+						local left = Apart(before, now, moves)
+						local was = before
+						before = now
+						if #left > 0 then
+							finds = finds + 1
+							print(("FIND doesn't go back | %s | %d: %s: %s > %s"):format(item[1], #left, left[1],
+								tostring(was[left[1]]):sub(1, 160), tostring(now[left[1]]):sub(1, 160)))
+						end
+					end
+				end
+				if any > 0 and shows == 0 then quiet[#quiet + 1] = c.id end
+			end
+		end
+		for _, id in ipairs(quiet) do print("STILL " .. id) end
+		-- (PlateCopy.lua's soft target icon: the bench's own answer to a game setting is a table.)
+		for text in pairs(bench.count.errors) do
+			if not text:find("PlateCopy.lua:%d+: attempt to compare number with table") then finds = finds + 1 print("FIND error | " .. text:sub(1, 300)) end
+		end
+		print(("%s %s follows %s %d/%d: %d choices, %d finds, %d settings nothing here follows"):format(finds == 0 and tried > 0 and "PASS" or "FAIL",
+			client, tostring(argC), nth, of, tried, finds, #quiet))
+		Forget(state)
+		os.exit(finds == 0 and tried > 0 and 0 or 1)
 	end
 	-- (A batch clicked at once; what differs is narrowed to the one setting it
 	-- takes by halves. A difference that needs two is said so.)

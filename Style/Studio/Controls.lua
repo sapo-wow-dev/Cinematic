@@ -830,6 +830,7 @@ function C.Slider(parent, width, prop, onSet, onSlide)
 		self.setting = false
 		Paint()
 		edit:SetText(Shown(tonumber(value) or 0))
+		edit:SetCursorPosition(0) -- (its start in view: a longer number showed only its end, "240 px" as "0 px", q5181)
 		local lo, hi = s:GetMinMaxValues()
 		if tonumber(default) and hi > lo then
 			tick:ClearAllPoints()

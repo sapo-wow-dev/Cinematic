@@ -571,12 +571,13 @@ local function DressTile(tile, view, class, health, r, g, b, ground)
 	elseif kind == "game" then
 		ns.DressStyleEdges(tile.edge, 1, 0.3, 0.3, 0.3, 1, false)
 	end
-	tile.ground:SetAlpha(ground[4] * (tonumber(view.ufGround) or 1))
 	if view.ufGroundColor == "custom" then
 		tile.ground:SetVertexColor(view.ufGroundR or 1, view.ufGroundG or 1, view.ufGroundB or 1, 1)
 	else
 		tile.ground:SetVertexColor(ground[1], ground[2], ground[3], 1)
 	end
+	-- (After its color: a texture's opacity and its color's are one. Before, 0 % showed solid, 2026-12-25.)
+	tile.ground:SetAlpha(ground[4] * (tonumber(view.ufGround) or 1))
 	local object = _G.GameFontHighlightSmall
 	tile.name:SetFontObject(object)
 	local file, height, flags = object:GetFont()

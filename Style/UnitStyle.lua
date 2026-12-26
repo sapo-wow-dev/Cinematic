@@ -986,7 +986,7 @@ local function DressName(text, view, unit)
 	local size = view and tonumber(view.ufNameSize) or 1
 	if font == "game" and outline <= 0 and size == 1 then
 		if saved.fonted and saved.object then
-			text:SetFontObject(saved.object)
+			ns.FontObjectBack(text, saved.object)
 			pcall(function() text:SetText(text:GetText()) end)
 			saved.fonted = nil
 		end
@@ -1107,11 +1107,11 @@ local function DressBarText(bar, view)
 			if object then file, size, flags = object:GetFont() end
 			if view and file and size and Readable(height) and height > 4 then
 				local font = ns.StyleFontFile(view.ufFont) or file
-				pcall(text.SetFont, text, font, ns.BarTextSize(size, height, flags), flags or "")
+				ns.SetGameTextFont(text, font, ns.BarTextSize(size, height, flags), flags, object)
 				saved.fitted = true
 			elseif saved.fitted and object then
 				saved.fitted = nil
-				text:SetFontObject(object)
+				ns.FontObjectBack(text, object)
 				pcall(function() text:SetText(text:GetText()) end)
 			end
 		end

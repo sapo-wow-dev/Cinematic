@@ -546,6 +546,7 @@ Dev\NameScaleTest.lua
 Dev\NameStylePageTest.lua
 Dev\UnitStylePageTest.lua
 Dev\RaidStylePageTest.lua
+Dev\StyleWalkTest.lua
 Dev\PersonalStylePageTest.lua
 Dev\TooltipStylePageTest.lua
 Dev\MinimapStylePageTest.lua

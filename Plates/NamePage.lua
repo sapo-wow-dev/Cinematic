@@ -307,7 +307,8 @@ function ROWS.nameMore(r)
 			{ has = function(row) return IsAll(row) or Odd(row) end }),
 		Sw(nil, "Class colors for friendly names", true, false, { now = function() return Fields.GAME_CLASS.get() end, pick = GameClass,
 			has = function(row) return IsAll(row) and Value("all", "Colour") == "game" end }),
-		Percent("Alpha", "Opacity", 20, 100), OutlineColor("OutlineColor"),
+		Percent("Alpha", "Opacity", 20, 100),
+		OutlineColor("OutlineColor", { has = function(row) return (tonumber(Value(row.r, "Outline")) or 0) > 0 end }),
 		Slide("MinPx", "Min size", 6, 30, 1, { has = r ~= "all" and Limit or function() return false end }),
 		Slide("MaxPx", "Max size", 12, 80, 1, { has = r ~= "all" and Limit or function() return false end }),
 	}

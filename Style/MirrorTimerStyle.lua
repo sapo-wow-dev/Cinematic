@@ -78,11 +78,11 @@ local function StyleText(entry, font, scale)
 	local words = text:GetText()
 	local picked = ROMAN and font and font ~= "game" and ns.StyleFontFile and ns.StyleFontFile(font)
 	if picked and size then
-		text:SetFont(picked, size * scale, flags or "")
+		ns.SetGameTextFont(text, picked, size * scale, flags, object)
 	else
 		-- (The game's own: its font object back, which keeps its other alphabets.)
 		if object then
-			text:SetFontObject(object)
+			ns.FontObjectBack(text, object)
 		elseif file and size then
 			text:SetFont(file, size, flags or "")
 		end

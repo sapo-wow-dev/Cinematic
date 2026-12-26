@@ -755,16 +755,28 @@ ns.SAMPLE_TYPES = { Hostile = "hostile", Neutral = "neutral", Friendly = "friend
 -- A preview's bar at your Width and Height, as PlateParts.lua's SetPlateSize lays out a real plate: the
 -- cast bar container held in, the health bar's height, the rest hanging on them. The game's own anchors
 -- first where ours were on. Per draw: nothing asked while both are 1 and were.
+local function YourSize(key, plateType)
+	if not (ns.StyleOn and ns.StyleOn("handlePlateStyle")) then return 1 end
+	return tonumber(plateType and ns.PlateTypeOwn(plateType, key)) or tonumber((ns.db or {})[key]) or 1
+end
+local function YourSizes(plateType)
+	local can = ns.plateSizes or {}
+	return can.width and YourSize("plateStyleWidth", plateType) or 1, can.height and YourSize("plateStyleHeight", plateType) or 1
+end
+-- (The name's opacity as on your plates: Nameplate Quick's Name list, PlateParts.lua.)
+local function YourNameAlpha(plateType)
+	return plateType and tonumber(ns.PlateTypeOwn(plateType, "plateNameAlpha")) or ns.PlateNameAlpha and ns.PlateNameAlpha() or 1
+end
+-- (A part's Shown: "hide", "show" or its row's; a kind's own first.)
+local function PartOver(part, plateType)
+	local over = ns.StyleOverride("platePart" .. part)
+	local ownOn = plateType and (not ns.StyleOverrideOn or ns.StyleOverrideOn("platePart" .. part))
+	return ownOn and ns.PlateTypeOwn(plateType, "styleOver_platePart" .. part) or over
+end
 local function SizeCopy(holder, copy, plateType)
 	local bar, cast = copy and copy.HealthBarsContainer, copy and copy.CastBarsContainer
 	if not (bar and cast and ns.plateSizes and copy.UpdateAnchors) then return end
-	local db = ns.db or {}
-	local on = ns.StyleOn and ns.StyleOn("handlePlateStyle")
-	local function Now(key)
-		return on and (tonumber(plateType and ns.PlateTypeOwn(plateType, key)) or tonumber(db[key])) or 1
-	end
-	local width = ns.plateSizes.width and Now("plateStyleWidth") or 1
-	local height = ns.plateSizes.height and Now("plateStyleHeight") or 1
+	local width, height = YourSizes(plateType)
 	local none = math.abs(width - 1) < 0.001 and math.abs(height - 1) < 0.001
 	if none and not holder.copySized then return end
 	holder.copySized = not none
@@ -779,6 +791,7 @@ local function SizeCopy(holder, copy, plateType)
 		bar:SetHeight(own * height)
 	end)
 end
+local DRAWN_W, DRAWN_H = 118, 10 -- (the drawn plate's health bar)
 function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 	local L = ns.L
 	local holder = CreateFrame("Frame", nil, parent)
@@ -801,7 +814,7 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 	plate:SetSize(160, 34)
 	plate:SetPoint("CENTER", holder, "CENTER", 0, 13) -- (up a little: the cast bar under it)
 	local health = CreateFrame("StatusBar", nil, plate)
-	health:SetSize(118, 10)
+	health:SetSize(DRAWN_W, DRAWN_H)
 	health:SetPoint("BOTTOM", plate, "BOTTOM", 0, 4)
 	health:SetMinMaxValues(0, 1)
 	health:SetValue(0.72)
@@ -838,7 +851,7 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 	if cast then
 		cast:SetPoint("TOP", health, "BOTTOM", 0, -3)
 		cast:SetScale(0.75)
-		cast:SetWidth(health:GetWidth() / 0.75) -- (as wide as the plate's bar, under its scale)
+		cast:SetWidth(DRAWN_W / 0.75) -- (as wide as the plate's bar, under its scale)
 	end
 	-- (The game's own plate, PlateCopy.lua, where it can be built: dressed by
 	-- the code that dresses real plates. Else the drawn plate above.)
@@ -1094,15 +1107,10 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 				local unitFrame = game.UnitFrame or game.gameCopy
 				self.overHidden = self.overHidden or {}
 				local crowd = unitFrame.AurasFrame and unitFrame.AurasFrame.CrowdControlListFrame
-				local crowdOver = ns.StyleOverride("platePartCrowd")
-				local ownOn = plateType and (not ns.StyleOverrideOn or ns.StyleOverrideOn("platePartCrowd"))
-				crowdOver = ownOn and ns.PlateTypeOwn(plateType, "styleOver_platePartCrowd") or crowdOver
+				local crowdOver = PartOver("Crowd", plateType)
 				for _, part in ipairs(ns.PLATE_PARTS) do
-					local over1 = ns.StyleOverride("platePart" .. part)
-					over1 = ownOn and ns.PlateTypeOwn(plateType, "styleOver_platePart" .. part) or over1
-					-- (The name's opacity as on your plates: Nameplate Quick's Name list, PlateParts.lua.)
-					local alpha = part == "Name" and ns.PlateNameAlpha and ns.PlateNameAlpha() or 1
-					if part == "Name" and plateType then alpha = tonumber(ns.PlateTypeOwn(plateType, "plateNameAlpha")) or alpha end
+					local over1 = PartOver(part, plateType)
+					local alpha = part == "Name" and YourNameAlpha(plateType) or 1
 					for _, frame in ipairs(ns.PlatePartFrames(unitFrame, part)) do
 						local hide = over1 == "hide"
 						if frame == crowd and (crowdOver == "hide" or crowdOver == "show") then hide = crowdOver == "hide" end
@@ -1132,6 +1140,18 @@ function ns.MakePlateRowLookPreview(parent, width, startKind, opts)
 			end
 			return
 		end
+
+		-- (Drawn here: your Width, Height, the name's opacity and the parts you hid too, as on the game's above. Retail
+		-- has only this one: its picture stood still for them, the walk's shots 2026-12-25.)
+		local wide, tall = YourSizes(plateType)
+		health:SetSize(DRAWN_W * wide, DRAWN_H * tall)
+		local parts = ns.StyleOverride ~= nil
+		if cast then
+			cast:SetWidth(DRAWN_W * wide / 0.75)
+			cast:SetAlpha(parts and PartOver("CastBar", plateType) == "hide" and 0 or 1)
+		end
+		health:SetAlpha(parts and PartOver("Health", plateType) == "hide" and 0 or 1)
+		name:SetAlpha(parts and PartOver("Name", plateType) == "hide" and 0 or YourNameAlpha(plateType))
 
 		-- Its fill: the row's texture, else the plate theme's (General's while
 		-- it follows it), else the game's.

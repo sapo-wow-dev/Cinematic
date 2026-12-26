@@ -651,11 +651,15 @@ local function DrawTip(tip, look, least)
 		if own and type(own[1]) == "string" and type(own[2]) == "number" then
 			text:SetFont(Letters({ own[1], own[2], own[3] or "" }, look))
 		end
+		text:SetWidth(0)
 		text:SetText(Words(line))
 		local color = line[3] or look.tooltipNames ~= "class" and tip.info.name or tip.color
 		text:SetTextColor(color[1], color[2], color[3])
 		local w, h = text:GetStringWidth(), text:GetStringHeight()
 		wide = math.max(wide, type(w) == "number" and w or 0)
+		-- (A little room of its own, inside the tooltip's edge: drawn smaller, an outlined word came out wider than
+		-- measured and broke in two, "Thral" over "l", 2026-12-25.)
+		if type(w) == "number" and w > 0 then text:SetWidth(w + 8) end
 		high = high + (type(h) == "number" and h or 12) + 2
 	end
 	tip:SetSize(math.max(least or 0, wide + 20), high)

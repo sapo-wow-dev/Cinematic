@@ -215,7 +215,8 @@ function api.Pick(row, value, words)
 			words = type(value) == "string" and (row.options and NameIn(row.options(), value) or row.leadTip and row.leadTip(value)) or ""
 		end
 	end
-	if row.mana then P.asMana = true end
+	-- (The Power bar's page alone: as mana, a druid's second mana bar isn't there to show the rest of its page.)
+	if row.mana and P.view == "power" then P.asMana = true end
 	P.peek = nil
 	Write(L[row.l] .. " > " .. words, Writes(row, value))
 end

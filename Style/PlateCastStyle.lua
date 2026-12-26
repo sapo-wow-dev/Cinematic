@@ -516,7 +516,7 @@ local function SetFontOnly(state, text, look, which)
 	if not wanted then
 		if own and own.ours then
 			if own.object then
-				text:SetFontObject(own.object)
+				ns.FontObjectBack(text, own.object)
 			elseif own.file then
 				pcall(text.SetFont, text, own.file, own.size, own.flags)
 			end
@@ -1186,7 +1186,16 @@ local function Apply(bar, look, sample, sized)
 		if not (state.filled or sample) then
 			local fill = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
 			local atlas = fill and fill.GetAtlas and fill:GetAtlas()
-			if atlas and Known(atlas) then state.ownFill = atlas end
+			if atlas and Known(atlas) then
+				state.ownFill = atlas
+			else
+				-- (A plain file: a plate in the Classic style.)
+				local file = fill and fill.GetTexture and fill:GetTexture()
+				if file and Known(file) then state.ownFill = file end
+			end
+			-- (Its color too: the game sets it seldom, and ours stayed on the bar once the look went off.)
+			local ok, r, g, b, a = pcall(bar.GetStatusBarColor, bar)
+			if ok and r and Known(r) and Known(g) and Known(b) and Known(a) then state.ownColor = { r, g, b, a or 1 } end
 		end
 		busy = true
 		pcall(bar.SetStatusBarTexture, bar, ours)

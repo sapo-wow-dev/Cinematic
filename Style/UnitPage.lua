@@ -587,6 +587,11 @@ local function MakePage(spec)
 		page:Refresh()
 		local off = not ns.StyleOn(spec.switch, DB())
 		P.note:SetShown(off)
+		-- (spec.unused: what to say where the shared rows reach none of them; not on one's own page.)
+		if P.unused then
+			local r = P.view.r
+			P.unused:SetShown(not off and (r == nil or r == "all") and spec.unused())
+		end
 		P.under:SetAlpha(off and 0.4 or 1)
 		P.shield:SetShown(off)
 	end
@@ -704,6 +709,13 @@ local function MakePage(spec)
 			local over = CreateFrame("Frame", nil, stage)
 			over:SetAllPoints()
 			P.note:SetParent(over)
+			if spec.unused then
+				P.unused = K.Text(over, "GameFontHighlightSmall", L[spec.unusedText], "TOPLEFT", 14, { 1, 0.55, 0.3 })
+				P.unused:ClearAllPoints()
+				P.unused:SetPoint("TOPLEFT", 14, -8)
+				P.unused.searchSkip = true
+				P.unused:Hide()
+			end
 			for _, corner in ipairs({ P.pick, P.undo, over }) do corner:SetFrameLevel(stage:GetFrameLevel() + 60) end
 			local under = CreateFrame("Frame", nil, root)
 			under:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -K.GAP)
@@ -1042,6 +1054,13 @@ local CASTS = {
 		end },
 		{ t = "border", keys = { "plateCastBorder" }, sum = function(P, id) return NameIn(BORDERS, P.Value(id, "plateCastBorder")) end },
 	},
+	unusedText = "All three use the game's look",
+	unused = function()
+		for _, id in ipairs({ "PLAYER", "TARGET", "BOSS" }) do
+			if LookFrom(id) ~= "game" and not (id == "PLAYER" and DB().playerCastStyle == false) then return false end
+		end
+		return true
+	end,
 	kindSum = function(_, id) return FROM[LookFrom(id)] and L[FROM[LookFrom(id)]] or "" end,
 	ownToo = function(id) return LookFrom(id) ~= "default" or id == "PLAYER" and (WIDE_OVER.own() or QUICK_OVER.own()) end,
 	clearAll = function(P, id)

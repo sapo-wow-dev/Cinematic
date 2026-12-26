@@ -412,6 +412,18 @@ function K.Rows(api)
 			function(value) api.Pick(row, row.step and math.floor(value / row.step + 0.5) * row.step or value) end,
 			function(value) api.Slid(row, value) end)
 		s.edit:SetFontObject(WORD_FONT)
+		-- (The box as wide as its widest number, the track shorter for it: "200 px" lost its end, run q1c03.)
+		local words = s.edit:CreateFontString(nil, "OVERLAY", WORD_FONT)
+		local room = s.edit:GetWidth()
+		for _, most in ipairs({ row.min or 0, row.max or 0 }) do
+			words:SetText(("%d %s"):format(most * (row.scale or 1), row.unit or ""))
+			room = math.max(room, math.ceil(words:GetStringWidth() or 0) + 14)
+		end
+		words:Hide()
+		if room > s.edit:GetWidth() then
+			s.slider:SetWidth(s.slider:GetWidth() - (room - s.edit:GetWidth()))
+			s.edit:SetWidth(room)
+		end
 		return s, function(value) s:SetValue(value, api.Default(row)) end
 	end
 	function Make.seg(frame, row)

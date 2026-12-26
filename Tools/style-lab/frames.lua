@@ -507,7 +507,11 @@ function F.Install(wow)
 	Set("GetNumChildren", function(self) return select("#", self:GetChildren()) end)
 
 	-- Shown, alpha, levels.
-	Set("SetAlpha", function(self, a) self._alpha = a end)
+	Set("SetAlpha", function(self, a)
+		self._alpha = a
+		local color = rawget(self, "_vc")
+		if color then color[4] = 1 end
+	end)
 	Set("GetAlpha", function(self) return rawget(self, "_alpha") or 1 end)
 	Set("GetEffectiveAlpha", function(self) return Alpha(self) end)
 	Set("IsVisible", function(self) return Visible(self) end)
@@ -577,7 +581,11 @@ function F.Install(wow)
 	Set("SetColorTexture", function(self, r, g, b, a)
 		self._color, self._file, self._atlas = { r or 0, g or 0, b or 0, a or 1 }, nil, nil
 	end)
-	Set("SetVertexColor", function(self, r, g, b, a) self._vc = { r or 1, g or 1, b or 1, a or 1 } end)
+	Set("SetVertexColor", function(self, r, g, b, a)
+		-- (Its opacity and SetAlpha's are one, the last set wins; a gradient's gone, as in the game.)
+		if a and rawget(self, "_alpha") then self._alpha = 1 end
+		self._vc, self._grad = { r or 1, g or 1, b or 1, a or 1 }, nil
+	end)
 	Set("GetVertexColor", function(self)
 		local c = rawget(self, "_vc") or { 1, 1, 1, 1 }
 		return c[1], c[2], c[3], c[4]
@@ -594,6 +602,7 @@ function F.Install(wow)
 	-- (0 to 1 in the game; drawn here gray past the half.)
 	Set("SetDesaturation", function(self, share) self._desat = (tonumber(share) or 0) > 0.5 end)
 	Set("SetBlendMode", function(self, mode) self._blend = mode end)
+	Set("GetBlendMode", function(self) return rawget(self, "_blend") or "BLEND" end)
 	Set("SetRotation", function(self, angle) self._rot = angle end)
 	Set("SetGradient", function(self, orient, a, b)
 		if type(a) == "table" and type(b) == "table" then
@@ -613,7 +622,7 @@ function F.Install(wow)
 		local info = type(source) == "table" and rawget(source, "_fontInfo")
 		if not info then return end
 		-- (The object's font as it is now: the Tooltips page sets the game's own.)
-		self._font, self._fontSize = rawget(source, "_font"), rawget(source, "_fontSize")
+		self._font, self._fontSize, self._tall = rawget(source, "_font"), rawget(source, "_fontSize"), nil
 		self._fontFlags = rawget(source, "_fontFlags") or ""
 		self._textColor = { info[3][1], info[3][2], info[3][3], 1 }
 		self._fontObject = source
@@ -624,7 +633,7 @@ function F.Install(wow)
 	end)
 	Set("GetFontObject", function(self) return rawget(self, "_fontObject") end)
 	Set("SetFont", function(self, file, size, flags)
-		self._font, self._fontSize, self._fontFlags = file, size, flags or ""
+		self._font, self._fontSize, self._fontFlags, self._tall = file, size, flags or "", nil
 		Dirty()
 		return true
 	end)
@@ -673,6 +682,8 @@ function F.Install(wow)
 	-- (Text scale: widths follow it, as the game's GetStringWidth does (engine
 	-- rule all.fontstring.scale-steps-by-font-size). 2026-12-10.)
 	Set("SetTextScale", function(self, scale) self._textScale = scale end)
+	-- (Drawn that tall for now, till its font's set again: a crit's pop.)
+	Set("SetTextHeight", function(self, height) self._tall = height end)
 	Set("GetTextScale", function(self) return rawget(self, "_textScale") or 1 end)
 	Set("GetStringWidth", function(self)
 		return TextWidth(rawget(self, "_text"), rawget(self, "_fontSize") or 12, rawget(self, "_font")) * (rawget(self, "_textScale") or 1)
@@ -1022,7 +1033,7 @@ function F.Dump(root)
 			item.k = "text"
 			item.text = tostring(text)
 			item.font = get("_font") or FRIZ
-			item.size = (get("_fontSize") or 12) * Scale(region) * (get("_textScale") or 1)
+			item.size = (get("_tall") or get("_fontSize") or 12) * Scale(region) * (get("_textScale") or 1)
 			item.flags = get("_fontFlags") or ""
 			item.color = get("_textColor") or { 1, 1, 1, 1 }
 			item.shadow = get("_shadow")

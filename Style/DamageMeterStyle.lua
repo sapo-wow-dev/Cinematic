@@ -109,7 +109,7 @@ local function DressText(text)
 	if not plan.font then
 		if own then
 			if own[1] then
-				text:SetFontObject(own[1])
+				ns.FontObjectBack(text, own[1])
 			elseif own[2] and own[3] then
 				text:SetFont(own[2], own[3], own[4] or "")
 			end
@@ -123,7 +123,7 @@ local function DressText(text)
 	if not own then
 		texts[text] = { text:GetFontObject(), Plain(file, "string"), size, Plain(flags, "string") }
 	end
-	if Plain(file, "string") ~= plan.font then text:SetFont(plan.font, size, Plain(flags, "string") or "") end
+	if Plain(file, "string") ~= plan.font then ns.SetGameTextFont(text, plan.font, size, Plain(flags, "string"), texts[text][1]) end
 end
 
 local counts = { bars = 0, texts = 0, windows = 0 }

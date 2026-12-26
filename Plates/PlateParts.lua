@@ -3574,6 +3574,15 @@ do
 	-- [region] = { r, g, b, getter, setter, unit frame, part }: the color it had first
 	local saved = {}
 
+	-- The game colors a plate's bar again (its own function: it works the color out, and writes nothing on the frame),
+	-- so a color hook hears the true one. Without it a kind's color and Fades to taken off together left the bars white
+	-- till the game's next (run q3924's shots, 2026-12-25; gone in qd035). Once per bar, as we first color it.
+	function ns.GameColorsPlateBar(unitFrame)
+		local unit, colour = unitFrame and unitFrame.unit, _G.CompactUnitFrame_UpdateHealthColor
+		if not (colour and Known(unit) and type(unit) == "string" and unit:find("^nameplate")) then return false end
+		return (pcall(colour, unitFrame))
+	end
+
 	-- A region's color, if the game will say: r, g, b and its alpha (or nil).
 	local function ReadColour(region, getter)
 		local ok, r, g, b, a = pcall(region[getter], region)
@@ -3670,6 +3679,7 @@ do
 			first = { r, g, b, getter, setter, unitFrame, part, a }
 			saved[region] = first
 			Hook(region, setter)
+			if part == "bar" then ns.GameColorsPlateBar(unitFrame) end -- (the hook keeps what it sets)
 		elseif a then
 			first[8] = a
 		end

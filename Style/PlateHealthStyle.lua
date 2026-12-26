@@ -525,7 +525,13 @@ local function Shade(bar, r, g, b)
 	-- (Not given: the color the game last set, else read. WoW Forever reads
 	-- a plate bar's color back as white.)
 	if r == nil and state.color then r, g, b = unpack(state.color) end
-	if r == nil then r, g, b = bar:GetStatusBarColor() end
+	if r == nil then
+		r, g, b = bar:GetStatusBarColor()
+		-- (Kept, as Full does: with none kept, a gradient taken off left the bar white. Forever's white reading isn't one.)
+		if state.color == nil and Known(r) and Known(g) and Known(b) and r and not (r > 0.99 and g > 0.99 and b > 0.99) then
+			state.color = { r, g, b }
+		end
+	end
 	if not (Known(r) and Known(g) and Known(b) and r) then return end
 	local fill = bar:GetStatusBarTexture()
 	if not (fill and fill.SetGradient and CreateColor) then return end
@@ -630,6 +636,8 @@ local function Gradient(bar, state)
 			colorHooked[bar] = true
 			hooksecurefunc(bar, "SetStatusBarColor", ColorSet)
 		end
+		-- (Its true color, heard by the hook, not one of ours read back.)
+		if state.color == nil and state.unitFrame and ns.GameColorsPlateBar then ns.GameColorsPlateBar(state.unitFrame) end
 		state.gradient = fade
 		Shade(bar)
 	elseif state.gradient then
@@ -677,7 +685,7 @@ local function StylePlate(plate)
 	end
 	Dress(bar)
 	-- (Its unit first: Gradient reads Default's Fade by it, a preview's by its kind.)
-	states[bar].unit, states[bar].kind = unit, previewKind
+	states[bar].unit, states[bar].kind, states[bar].unitFrame = unit, previewKind, unitFrame
 	Gradient(bar, states[bar])
 	Full(bar, states[bar], states[bar].unit)
 end

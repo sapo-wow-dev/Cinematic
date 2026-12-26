@@ -374,7 +374,7 @@ local function BorderColor(stem)
 		end }
 end
 -- (Cast colors: only a fill of ours takes them, so picking one with the game's fill gives it a plain one.)
-local PLAIN = "Interface\\TargetingFrame\\UI-StatusBar"
+local PLAIN = "smooth" -- (a texture as the settings name it, not its file: that read as the game's, and no color showed)
 local function Cast(base, label, state)
 	local id = "cast:" .. base
 	local row = { t = "col", l = label, id = id .. "R", ids = { id .. "R", id .. "G", id .. "B" }, all = true, state = state,
@@ -716,7 +716,8 @@ function MakeControl.prop(frame, row)
 		return value
 	end
 	local function Set(value)
-		Studio.Set(f, prop, P.scope, value)
+		-- (Named as this page's changes are: Undo's there for those alone.)
+		Studio.Apply(f, L[PAGE] .. " · " .. Studio.Describe(f, prop, P.scope, nil, value), { { Key(), value } })
 		P.Draw()
 	end
 	if prop.kind == "slider" then
@@ -803,7 +804,8 @@ function P.DrawStage()
 		local states, sample, kind, alpha = StageWants()
 		holder.states, holder.sample, holder.kind = states, sample, kind
 		ns.PlatePreviewFit(holder, WIDTH, STAGE, 14)
-		if holder.gamePlate then holder.gamePlate:SetAlpha(alpha) end
+		local plate = holder.gamePlate or holder.drawnPlate
+		plate:SetAlpha(alpha) -- (retail: the drawn one, its only one)
 	end
 	P.picker.Update()
 	-- (A part pointed at in the Parts list: its outline, as the picked one's.)
