@@ -998,16 +998,27 @@ function ns.CreateAutoCamsPage(kit, canvas, content, key)
 		box:SetAutoFocus(false)
 		box:SetMaxLetters(60)
 		box.searchSkip = true
+		-- (typing: the trigger it was typed for. The line can be another's, or no one's, by the time the box is let go of:
+		-- a camera picked, its trigger moved.)
+		local typing
 		local function Save(self)
-			local lib, kind, what = Lib(), Kind()
+			local lib = typing or Lib()
+			typing = nil
+			if not lib or not ns.IsLibTrigger(lib) then return end
+			local kind, what = tostring(ns.TriggerField(lib, "src") or ""):match("^(%a+):(.*)$")
 			local text = self:GetText():gsub("|", ""):match("^%s*(.-)%s*$")
-			if not lib or text == what then return end
+			if not kind or FIXED[kind] or text == what then return end
 			ns.SetTriggerField(lib, "src", kind .. ":" .. (kind == "emote" and text:gsub("^/", "") or text))
 			Redraw()
 		end
+		box:SetScript("OnEditFocusGained", function() typing = Lib() end)
 		box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 		box:SetScript("OnEditFocusLost", Save)
-		box:SetScript("OnEscapePressed", function(self) self:SetText(select(2, Kind()) or "") self:ClearFocus() end)
+		box:SetScript("OnEscapePressed", function(self)
+			typing = nil
+			self:SetText(select(2, Kind()) or "")
+			self:ClearFocus()
+		end)
 		function typed.fit()
 			label:SetText(KindName())
 			if not box:HasFocus() then box:SetText(select(2, Kind()) or "") end
