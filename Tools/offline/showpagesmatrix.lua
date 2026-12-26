@@ -6,6 +6,7 @@
 -- 3. An old page's name opens its line on the page it's on now.
 -- 4. What only some clients or addons have: Nearby Dots, the party frames another addon draws.
 -- 5. What a page answers for: Reset page and the profiles.
+-- 6. A chip's look: on, off, a button, one that can't be picked, pointed at.
 -- luacheck: ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, nil, function()
@@ -164,6 +165,68 @@ for _, part in ipairs({ "minimapzone", "minimapheader", "minimaptracking", "mini
 	end
 end
 Check(tips and tips.rows.calmShow and tips.rows.calmShow["tooltip:All"] ~= nil, "Tooltips answers for calmShow.tooltip:All")
+-- 6. A chip's look (ns.PaintSoftChip, 2026-12-26): on, off, a button, one that can't be picked, pointed at; never gold.
+do
+	local chip = CreateFrame("Button", nil, UIParent)
+	chip.words = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	local fill, edge, words, drawn, box = nil, nil, nil, 0, ns.CardBox
+	ns.CardBox = function(_, f, e) fill, edge, drawn = f[4] or 1, e[4] or 1, drawn + 1 end
+	chip.words.SetTextColor = function(_, r, g, b)
+		words = r
+		Check(math.abs(r - g) < 0.01 and math.abs(r - b) < 0.05, ("a chip's words are gray: %.2f %.2f %.2f"):format(r, g, b))
+	end
+	ns.SoftChipHover(chip)
+	ns.PaintSoftChip(chip, true, 11)
+	local on = words
+	Check(fill == 1 and edge == 0, "on: a shape, no edge")
+	ns.PaintSoftChip(chip, true, 11)
+	Check(drawn == 1, "the same look isn't drawn twice")
+	ns.PaintSoftChip(chip, false, 11)
+	Check(fill == 0 and edge == 0 and words < on, "off: its words alone, dimmer")
+	local off = words
+	chip:GetScript("OnEnter")(chip)
+	Check(edge == 1 and words > off, "pointed at: an edge")
+	chip:GetScript("OnLeave")(chip)
+	Check(edge == 0 and words == off, "and gone again")
+	ns.PaintSoftChip(chip, false, 11, nil, true)
+	chip:GetScript("OnEnter")(chip)
+	Check(edge == 0 and words == off, "one that can't be picked doesn't light up")
+	chip:GetScript("OnLeave")(chip)
+	ns.PaintSoftChip(chip, false, 11, true)
+	Check(fill == 1 and edge == 1, "a button keeps its shape")
+	ns.PaintSoftChip(chip, true, 11, nil, nil, true)
+	Check(edge == 1, "the one opened under the chips: an edge")
+	ns.CardBox = box
+	-- (On a page: each chip as faint as what it is. The stand-in's GetAlpha is always 1: what's set is kept here.
+	-- Twice: as they are, then with none that can be picked.)
+	local seen, dims = 0, 0
+	for _, name in ipairs(names) do
+		local P, faint, was = ns.showPages[name], {}, {}
+		for _, each in pairs(P.controls) do
+			if type(each) == "table" and each.how and each.words then
+				each.SetAlpha = function(self, a) faint[self] = a end
+			end
+		end
+		local function Look()
+			for id in pairs(P.lineOf) do P.OpenLine(id) end
+			for each, a in pairs(faint) do
+				local want = each.dimmed and ns.CHIP_DIM or each.pale and 0.55 or 1
+				Check(math.abs(a - want) < 0.001, name .. ": how faint " .. tostring(each.words:GetText()) .. " is: " .. a)
+				seen = seen + 1
+				if each.dimmed then dims = dims + 1 end
+			end
+		end
+		Look()
+		for each in pairs(faint) do
+			was[each.how] = each.how.dim or false
+			each.how.dim = function() return "not now" end
+		end
+		Look()
+		for how, dim in pairs(was) do how.dim = dim or nil end
+	end
+	Check(seen > 100 and dims > 50, ("chips drawn on the pages: %d, not to be picked: %d"):format(seen, dims))
+end
+
 print(("%s: %d pages, %d chips, %d checks, %d fail"):format(client, #names, clicked, checks, fails))
 print(fails == 0 and "PASS" or "FAIL")
 os.exit(fails == 0 and 0 or 1)

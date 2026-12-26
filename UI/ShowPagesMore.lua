@@ -529,6 +529,7 @@ local function DotNamesList(_, line, P)
 			shown = each[1]
 			P.Layout()
 		end)
+		ns.SoftChipHover(chip)
 		head[i] = chip
 	end
 	local count = P.Text(line, "GameFontDisableSmall", "", "TOPRIGHT", -14)
@@ -644,9 +645,7 @@ local function DotNamesList(_, line, P)
 		for i = n + 1, #rows do rows[i]:Hide() end
 		count:SetText(L["%d names, %d of them too alike to tell apart"]:format(n, same))
 		for _, chip in ipairs(head) do
-			local on = chip.kind == shown
-			ns.CardBox(chip, on and { 0.29, 0.24, 0.07 } or { 0.06, 0.06, 0.07 }, on and { 0.66, 0.54, 0.09, 1 } or { 0.27, 0.27, 0.29, 1 }, 11)
-			chip.words:SetTextColor(on and 1 or 0.74, on and 0.82 or 0.74, on and 0 or 0.76)
+			ns.PaintSoftChip(chip, chip.kind == shown, 11)
 		end
 		foot:ClearAllPoints()
 		foot:SetPoint("TOPLEFT", 0, -y)

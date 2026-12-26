@@ -327,7 +327,7 @@ function ns.ShowPicture(P, page)
 	bar.searchSkip = true
 	local on = CreateFrame("Frame", nil, bar)
 	on:SetFrameLevel(bar:GetFrameLevel() + 1)
-	ns.CardBox(on, { 0.29, 0.24, 0.07 }, { 0, 0, 0, 0 }, 7)
+	ns.CardBox(on, { 0.212, 0.212, 0.231 }, { 0, 0, 0, 0 }, 7) -- (as the picks: UI/CardKit.lua)
 	local buttons = {}
 	local list = {}
 	for _, id in ipairs(FIRST) do list[#list + 1] = id end
@@ -398,7 +398,7 @@ function ns.ShowPicture(P, page)
 			x = x + button:GetWidth()
 			local picked = button.id == (other and page.phase or not other and P.moment)
 			if picked then found = button end
-			button.words:SetTextColor(picked and 1 or 0.74, picked and 0.82 or 0.74, picked and 0 or 0.76)
+			button.words:SetTextColor(picked and 1 or 0.74, picked and 1 or 0.74, picked and 1 or 0.76)
 		end
 		bar:SetWidth(x + 2)
 		bar:SetScale(math.min(1, (WIDTH - 12) / (x + 2)))

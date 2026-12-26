@@ -23,7 +23,7 @@ local AT, SLIDER_W = 200, 180 -- (where a line's control starts, on every line; 
 local NAME_X, SUB_X = 12, 28
 local GRAY = { 0.565, 0.565, 0.585 }
 local GOLD = { 1, 0.82, 0 }
-local WELL, PICKED, NO_EDGE = { 0.06, 0.06, 0.07 }, { 0.29, 0.24, 0.07 }, { 0, 0, 0, 0 }
+local WELL, PICKED, NO_EDGE = { 0.06, 0.06, 0.07 }, { 0.212, 0.212, 0.231 }, { 0, 0, 0, 0 }
 local WELL_EDGE = { 0.29, 0.29, 0.31, 1 }
 ns.CARD_WIDTH = WIDTH
 
@@ -44,6 +44,40 @@ function ns.CardBox(frame, fill, edge, corner)
 		frame.cardFlat = flat
 	end
 	flat:SetColorTexture(fill[1], fill[2], fill[3], fill[4] or 1)
+end
+
+-- The settings pages' chips, soft gray (2026-12-26, the user: gold on each was "too much gold"): on, a gray shape with
+-- white words; off, its words alone; one that can't be picked, fainter than off. button: one that does something in
+-- place of being on or off ("+ Add"), a dark shape. picked: the one opened under the chips, a light edge.
+-- Cost: drawn as a page is laid out, clicked or pointed at, and only when its look changed; no garbage.
+local CHIP_ON, CHIP_BUTTON, NOTHING = { 0.173, 0.173, 0.188 }, { 0.06, 0.06, 0.07 }, { 0, 0, 0, 0 }
+local BUTTON_EDGE, OVER_EDGE, OPEN_EDGE = { 0.27, 0.27, 0.29, 1 }, { 0.36, 0.36, 0.38, 1 }, { 0.62, 0.62, 0.65, 1 }
+ns.CHIP_DIM = 0.5 -- (how much of one that can't be picked shows)
+local function DrawChip(chip)
+	local on, button, dim, picked = chip.softOn, chip.softButton, chip.softDim, chip.softPicked
+	local over = chip.softOver and not dim
+	local look = (on and 1 or 0) + (button and 2 or 0) + (picked and 4 or 0) + (over and 8 or 0)
+	if chip.softLook == look then return end
+	chip.softLook = look
+	ns.CardBox(chip, on and CHIP_ON or button and CHIP_BUTTON or NOTHING,
+		picked and OPEN_EDGE or over and OVER_EDGE or button and not on and BUTTON_EDGE or NOTHING, chip.softCorner)
+	local c = over and 1 or on and 0.9 or button and 0.74 or 0.467
+	chip.words:SetTextColor(c, c, math.min(1, c + 0.02))
+end
+function ns.PaintSoftChip(chip, on, corner, button, dim, picked)
+	chip.softOn, chip.softCorner, chip.softButton, chip.softDim, chip.softPicked = on, corner, button, dim, picked
+	DrawChip(chip)
+end
+-- (After its tooltip is set: that takes OnEnter over.)
+function ns.SoftChipHover(chip)
+	chip:HookScript("OnEnter", function(self)
+		self.softOver = true
+		DrawChip(self)
+	end)
+	chip:HookScript("OnLeave", function(self)
+		self.softOver = nil
+		DrawChip(self)
+	end)
 end
 
 -- The places behind the previews: the game's own loading screens, each { file, left, right, top, bottom }: its
@@ -201,7 +235,7 @@ function ns.CardPage(kit, canvas, content, spec)
 				if how.changed then how.changed(value) end
 				P.Touched()
 			end)
-		slider.valueOnly = true
+		slider.valueOnly, slider.valueColor = true, "|cffe6e6e8"
 		slider.searchLabel = how.label or row.label
 		slider.searchAlways = true -- (hidden while its line is off: found all the same)
 		slider.searchEdges = row.edges
@@ -283,7 +317,7 @@ function ns.CardPage(kit, canvas, content, spec)
 			for _, button in ipairs(self.buttons) do
 				local picked = button.value == now
 				if picked then found = button end
-				button.words:SetTextColor(picked and 1 or 0.74, picked and 0.82 or 0.74, picked and 0 or 0.76)
+				button.words:SetTextColor(picked and 1 or 0.74, picked and 1 or 0.74, picked and 1 or 0.76)
 			end
 			on:SetShown(found ~= nil)
 			if found then

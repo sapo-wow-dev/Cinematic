@@ -705,7 +705,7 @@ local function Slider(parent, key, label, minV, maxV, step, fmt, scale, onChange
 	end
 
 	local function UpdateTitle(value)
-		local shown = "|cffffd100" .. (type(fmt) == "function" and fmt(value) or fmt:format(value)) .. "|r"
+		local shown = (slider.valueColor or "|cffffd100") .. (type(fmt) == "function" and fmt(value) or fmt:format(value)) .. "|r"
 		title:SetText((label == "" or slider.valueOnly) and shown or label .. ": " .. shown)
 	end
 	slider.title = title

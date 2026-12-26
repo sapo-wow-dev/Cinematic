@@ -135,25 +135,16 @@ local function RowChoices()
 	return list
 end
 
--- A chip: gold while picked.
-local CHIP = { { 0.063, 0.063, 0.067 }, { 0.30, 0.30, 0.32, 1 }, { 0.165, 0.141, 0.063 }, { 0.79, 0.59, 0, 1 } }
-local function Chip(parent, words)
+-- A chip, in the settings pages' one look (ns.PaintSoftChip, UI/CardKit.lua). button: it does something, it isn't on or off.
+local function Chip(parent, words, button)
 	local chip = CreateFrame("Button", nil, parent)
 	chip:SetHeight(24)
 	chip:SetFrameLevel(parent:GetFrameLevel() + 2)
 	chip.words = Words(chip, "GameFontHighlightSmall", words, "CENTER")
 	chip:SetWidth(math.ceil(chip.words:GetStringWidth()) + 20)
-	local over = chip:CreateTexture(nil, "HIGHLIGHT")
-	over:SetPoint("TOPLEFT", 2, -2)
-	over:SetPoint("BOTTOMRIGHT", -2, 2)
-	over:SetColorTexture(1, 1, 1, 0.05)
 	function chip:Paint(on, dim)
-		if self.on ~= on then
-			self.on = on
-			ns.CardBox(self, on and CHIP[3] or CHIP[1], on and CHIP[4] or CHIP[2], 7)
-		end
-		self.words:SetTextColor(on and 1 or 0.6, on and 0.82 or 0.6, on and 0 or 0.62)
-		self:SetAlpha(dim and 0.45 or 1)
+		ns.PaintSoftChip(self, on, 11, button, dim)
+		self:SetAlpha(dim and ns.CHIP_DIM or 1)
 	end
 	return chip
 end
@@ -170,7 +161,7 @@ local function Flow(chips, frame, x0, room)
 	end
 	return y + 24 + 6
 end
--- Where a scene plays, as chips: the places, then Rule (its editor), gold while one decides in their place. how: { id =
+-- Where a scene plays, as chips: the places, then Rule (its editor), lit while one decides in their place. how: { id =
 -- function giving the scene's row (nil: none), changed, combat = true (In combat and Calm Timer too), x = its left edge }.
 -- frame.fit() lays it out and gives its height.
 function ns.SceneWhereChips(parent, kit, how)
@@ -178,8 +169,8 @@ function ns.SceneWhereChips(parent, kit, how)
 	frame:SetSize(W - 8, ROW_H)
 	local chips = {}
 	local function Held(id) return RuleOf(id) ~= nil or LeaderOf(id) ~= nil end
-	local function Add(words, isOn, flip, shown, tip)
-		local chip = Chip(frame, words)
+	local function Add(words, isOn, flip, shown, tip, button)
+		local chip = Chip(frame, words, button)
 		chip.isOn, chip.shown = isOn, shown
 		chip:SetScript("OnClick", function()
 			local id = how.id()
@@ -190,6 +181,7 @@ function ns.SceneWhereChips(parent, kit, how)
 			kit.Refresh()
 		end)
 		if tip then kit.Tooltip(chip, tip) end
+		if not button then ns.SoftChipHover(chip) end
 		chips[#chips + 1] = chip
 		return chip
 	end
@@ -206,7 +198,7 @@ function ns.SceneWhereChips(parent, kit, how)
 	end
 	frame.rule = Add(L["Rule"], Held, function(id)
 		OpenRule(kit, frame, id, RowChoices, function() ns.SyncAllSceneGroups() how.changed() end)
-	end)
+	end, nil, nil, true)
 	frame.rule:SetScript("OnEnter", function(self)
 		local id = how.id()
 		if not id then return end
@@ -217,6 +209,7 @@ function ns.SceneWhereChips(parent, kit, how)
 		GameTooltip:Show()
 	end)
 	frame.rule:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	ns.SoftChipHover(frame.rule)
 	frame.chips = chips
 	function frame.fit()
 		local id = how.id()
@@ -1087,13 +1080,14 @@ function ns.CreateAutoCamsPage(kit, canvas, content, key)
 	end
 	addPanel.order = {}
 	local function AddChip(words, tip, click)
-		local chip = Chip(addPanel, words)
+		local chip = Chip(addPanel, words, true)
 		chip:SetScript("OnClick", function()
 			if not P.On() then return end
 			adding = false
 			click()
 		end)
 		if tip then kit.Tooltip(chip, tip) end
+		ns.SoftChipHover(chip)
 		addPanel.order[#addPanel.order + 1] = chip
 		return chip
 	end

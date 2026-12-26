@@ -676,7 +676,7 @@ Make["Mouseover groups"] = function()
 					chips[key] = how
 					return how
 				end
-				local add = { text = "+ " .. L["Add"], on = function() return finding == index end, click = function()
+				local add = { text = "+ " .. L["Add"], button = true, on = function() return finding == index end, click = function()
 					finding, text = finding ~= index and index or nil, nil
 					if finding then Scan() end
 				end }

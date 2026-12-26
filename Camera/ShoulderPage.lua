@@ -415,10 +415,7 @@ function ns.BuildShoulderCamPage(kit, canvas, content)
 			button.words.searchSkip = true
 			button:SetSize(math.ceil(button.words:GetStringWidth()) + 20, 24)
 			function button:Refresh()
-				local on = DB()[key] and true or false
-				ns.CardBox(self, on and { 0.24, 0.2, 0.06 } or { 0.06, 0.06, 0.07 },
-					on and { 1, 0.82, 0, 0.55 } or { 0.29, 0.29, 0.31, 1 }, 7)
-				self.words:SetTextColor(on and 1 or 0.74, on and 0.82 or 0.74, on and 0 or 0.76)
+				ns.PaintSoftChip(self, DB()[key] and true or false, 11)
 			end
 			button:SetScript("OnClick", function()
 				if not P.On() then return end
@@ -431,6 +428,7 @@ function ns.BuildShoulderCamPage(kit, canvas, content)
 			kit.RecordKey(content, key)
 			kit.AddControl(button)
 			kit.Tooltip(button, each[3])
+			ns.SoftChipHover(button)
 			if hot then
 				button:HookScript("OnEnter", function() hot(key) end)
 				button:HookScript("OnLeave", function() hot(nil) end)

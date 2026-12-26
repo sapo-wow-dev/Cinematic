@@ -17,10 +17,7 @@ if not (S and ns.CardPage) then return end
 
 local INNER = ns.CARD_WIDTH - 8
 local LABEL_X, CTRL_X, LINE_H = 28, 146, 32
-local GOLD = { 1, 0.82, 0 }
-local CHIP_ON, CHIP_ON_EDGE = { 0.29, 0.24, 0.07 }, { 0.66, 0.54, 0.09, 1 }
 local CHIP_OFF, CHIP_OFF_EDGE = { 0.06, 0.06, 0.07 }, { 0.27, 0.27, 0.29, 1 }
-local PICK_EDGE = { 1, 0.82, 0, 1 }
 
 -- What a rule may say and still be plain ticks (ns.ReadGridRule).
 local GRID = {}
@@ -156,7 +153,9 @@ end
 
 -- A chip: { text (or fn), on = fn, click = fn(on now), tip, dim = fn (why it can't be picked now, or nil), dots = fn (it has
 -- a When of its own), picked = fn (the one opened under the chips), key, rowId, x = true (a click takes it off), remove = fn
--- (its own "x" does, beside what a click on it does) }.
+-- (its own "x" does, beside what a click on it does), button = true (it does something, it isn't on or off; so is one with
+-- no on) }. Its look: ns.PaintSoftChip (UI/CardKit.lua).
+local function ChipAlpha(chip) chip:SetAlpha(chip.dimmed and ns.CHIP_DIM or chip.pale and 0.55 or 1) end
 local function PaintChip(chip)
 	local how = chip.how
 	local dim = how.dim and how.dim()
@@ -189,15 +188,9 @@ local function PaintChip(chip)
 		chip.cut:SetShown(how.remove ~= nil)
 		chip.words:SetPoint("CENTER", how.remove and -8 or 0, 0)
 	end
-	local look = (on and 1 or 0) + (picked and 2 or 0) + (dim and 4 or 0)
-	if chip.look ~= look or chip.wide ~= width then
-		chip.look, chip.wide = look, width
-		ns.CardBox(chip, on and CHIP_ON or CHIP_OFF, picked and PICK_EDGE or on and CHIP_ON_EDGE or CHIP_OFF_EDGE, 11)
-		local c = on and GOLD
-		chip.words:SetTextColor(c and 1 or 0.74, c and 0.82 or 0.74, c and 0 or 0.76)
-		chip:SetAlpha(dim and 0.4 or 1)
-	end
 	chip.dimmed = dim
+	ns.PaintSoftChip(chip, on, 11, how.button or not how.on, dim and true or false, picked)
+	ChipAlpha(chip)
 	return width
 end
 local function MakeChip(P, line)
@@ -206,10 +199,6 @@ local function MakeChip(P, line)
 	chip:SetFrameLevel(line:GetFrameLevel() + 2)
 	chip.P = P
 	chip.words = P.Text(chip, "GameFontHighlightSmall", "", "CENTER")
-	local over = chip:CreateTexture(nil, "HIGHLIGHT")
-	over:SetPoint("TOPLEFT", 6, -2)
-	over:SetPoint("BOTTOMRIGHT", -6, 2)
-	over:SetColorTexture(1, 1, 1, 0.06)
 	chip:SetScript("OnClick", function(self)
 		if not P.On() or self.dimmed or not self.how.click then return end
 		self.how.click(not (self.how.on and self.how.on()), self)
@@ -225,6 +214,7 @@ local function MakeChip(P, line)
 		GameTooltip:Show()
 	end)
 	chip:SetScript("OnLeave", GameTooltip_Hide)
+	ns.SoftChipHover(chip)
 	return chip
 end
 local function BindChip(P, chip, how)
@@ -234,7 +224,7 @@ local function BindChip(P, chip, how)
 	chip.searchTip = type(how.tip) == "string" and how.tip or nil
 	chip.RowId = how.rowId and function() return how.rowId end or nil
 	chip.noSettingId = not how.key or nil
-	chip.look = nil
+	chip.softLook = nil
 	if how.key then P.controls[how.key] = chip end
 	if how.rowId then P.controls["row:" .. how.rowId] = chip end
 end
@@ -703,7 +693,8 @@ function Fields.chips(body, field, wanted)
 		body:Add(CreateFrame("Frame", nil, body.frame), wanted, function() return 0.1 end, function()
 			local same = like.get()
 			for i, chip in ipairs(line.chips) do
-				if i > 1 then chip:SetAlpha(same and 0.55 or 1) end
+				chip.pale = i > 1 and same or nil
+				ChipAlpha(chip)
 			end
 		end)
 	end
