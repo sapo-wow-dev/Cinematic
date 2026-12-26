@@ -49,11 +49,12 @@ for _, client in ipairs({ "forever", "retail" }) do
 		Check(client .. ": " .. kind .. ": a theme on", db.styleTheme ~= themeBefore and db.styleTheme ~= nil, db.styleTheme)
 		Check(client .. ": " .. kind .. ": yours kept meanwhile", type(db.styleDemoRestore) == "table")
 		if kind == "frames" then
-			Check(client .. ": frames: only Frames reached", db.styleThemeReachFrames == true and db.styleThemeReachPlates == false,
-				tostring(db.styleThemeReachFrames) .. " " .. tostring(db.styleThemeReachPlates))
+			Check(client .. ": frames: only the frames reached", db.styleThemeReachUnit == true and db.styleThemeReachPersonal == true
+				and db.styleThemeReachRaid == true and db.styleThemeReachPlates == false,
+				tostring(db.styleThemeReachUnit) .. " " .. tostring(db.styleThemeReachPlates))
 		elseif kind == "plates" then
-			Check(client .. ": plates: only plates reached", db.styleThemeReachPlates == true and db.styleThemeReachFrames == false,
-				tostring(db.styleThemeReachPlates) .. " " .. tostring(db.styleThemeReachFrames))
+			Check(client .. ": plates: only plates reached", db.styleThemeReachPlates == true and db.styleThemeReachUnit == false,
+				tostring(db.styleThemeReachPlates) .. " " .. tostring(db.styleThemeReachUnit))
 
 		end
 		Check(client .. ": " .. kind .. ": running", ns.StyleDemoRunning())

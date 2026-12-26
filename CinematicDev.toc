@@ -310,6 +310,7 @@ Style\CooldownPage.lua
 Style\ActionBarPage.lua
 Style\PersonalPage.lua
 Style\TooltipPage.lua
+Style\StylePage.lua
 Style\TextPageKit.lua
 Style\CombatTextMenu.lua
 Style\SelfTextMenu.lua
@@ -494,6 +495,7 @@ Dev\ResetPopupTest.lua
 Dev\ResetCvarsTest.lua
 Dev\KeybindSwitchTest.lua
 Dev\OverviewPageTest.lua
+Dev\StylePageTest.lua
 Dev\GeneralPagesTest.lua
 Dev\OverlayGuardTest.lua
 Dev\CdmRoundTest.lua

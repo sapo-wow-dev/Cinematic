@@ -285,7 +285,7 @@ end
 local TITLES = { border = "Border", more = "More" }
 local ROWS = {
 	home = { title = "Look", high = HIGH,
-		{ t = "line", l = "Theme", go = "»", open = function() ns.OpenOptions("Style Themes") end, sum = function()
+		{ t = "line", l = "Theme", go = "»", open = function() ns.OpenOptions("Style General") end, sum = function()
 			local theme = ns.ActiveStyleTheme and ns.ActiveStyleTheme()
 			return theme and L[theme.name] or L["The game's"]
 		end },

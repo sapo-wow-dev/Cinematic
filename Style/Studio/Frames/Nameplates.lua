@@ -834,7 +834,7 @@ do
 			Tick("plateGameSimpleMinor", "UNIT_NAMEPLATES_SIMPLIFIED_MINUS_MOBS", L["Simplify minor units"]),
 			Tick("plateGameSimpleFriendPlayer", "UNIT_NAMEPLATES_SIMPLIFIED_FRIENDLY_PLAYERS", L["Simplify friendly players"]),
 			Tick("plateGameSimpleFriendNpc", "UNIT_NAMEPLATES_SIMPLIFIED_FRIENDLY_NPCS", L["Simplify friendly NPCs"]),
-			R.Button(L["Open Nameplate style"], function() ns.OpenStylePage("Style Themes") end, {
+			R.Button(L["Open Nameplate style"], function() ns.OpenStylePage("Style General") end, {
 				shown = function(_, v) return AllOnly(nil, v) and ns.GamePlateStyles and ns.GamePlateStyles() ~= nil end,
 				tip = L["The game's plate Style is set on the Style hub's Themes page: Nameplate style."] })),
 	} }

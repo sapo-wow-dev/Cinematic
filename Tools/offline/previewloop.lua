@@ -1,4 +1,4 @@
--- Style General's preview anchor loop (offline, Lua 5.1 via run.py):
+-- Your themes' preview anchor loop (Style General's till 2026-12-26) (offline, Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/previewloop.lua <forever|retail> < /dev/null
 -- A theme's drawn frame hangs the preview Player's portrait off its health bar
 -- (UnitFrameParts MeasuredBody); drawn again, the health bar was pinned to that
@@ -31,10 +31,10 @@ ns.UnitHangs = function(id)
 end
 
 if ns.MakeLazyPages then ns.MakeLazyPages("previewloop test") end
-ns.OpenOptions("Style General")
-if ns.ShowHubPage then ns.ShowHubPage("Style General") end
+ns.OpenOptions("Style Themes")
+if ns.ShowHubPage then ns.ShowHubPage("Style Themes") end
 local preview = ns.generalStylePreview
-Check("Style General has its preview", preview ~= nil)
+Check("Your themes has its preview", preview ~= nil)
 if not preview then os.exit(1) end
 local up = preview
 while up and up ~= UIParent do
@@ -77,7 +77,7 @@ end
 Check("no portrait hung on its health bar when the bar was pinned", ns.previewLoops == 0, ns.previewLoops)
 
 -- /cine debug previewloop (Dev/PreviewLoopTest.lua, a test kit test) on the
--- stand-in, pretend time: it opens the page, clicks the tabs, no loop seen.
+-- stand-in, pretend time: it opens the page, the Style page and it in turn, no loop seen.
 -- luacheck: push ignore 121 122
 do
 	local now, timers, tickers = 100, {}, {}
@@ -107,7 +107,7 @@ do
 	for _, line in ipairs(CinematicDB.previewLoopTestLog or {}) do
 		if line:find("verdict FAIL", 1, true) then print("  " .. line) end
 	end
-	-- (13: each click's preview shown on General, hidden on Pages too, 2026-12-06.)
+	-- (13: each click's preview shown on Your themes, hidden on Style.)
 	Check("/cine debug previewloop: DONE, 13 pass, 0 fail", done and done:find(" 13 pass, 0 fail", 1, true) ~= nil, done)
 end
 -- luacheck: pop

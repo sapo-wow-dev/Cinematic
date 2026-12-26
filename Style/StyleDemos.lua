@@ -18,7 +18,7 @@ ns.Module("style", function() -- (only with Style loaded, Modules.lua)
 local DEMO_THEMES = { "codex", "reel", "forge", "glade" }
 local EVERY = 3 -- seconds on each theme in the themes demo
 -- The parts each kind keeps reaching (ns.THEME_PARTS); the rest left alone.
-local KIND_PARTS = { frames = { Frames = true }, plates = { Plates = true, Names = true, Casts = true } }
+local KIND_PARTS = { frames = { Unit = true, Personal = true, Raid = true }, plates = { Plates = true, Names = true, Casts = true } }
 
 local running -- { kind, round }
 -- Each kind's board at the top of the screen: its Style pages' own previews,

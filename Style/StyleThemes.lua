@@ -112,7 +112,7 @@ end
 -- (The minimap and the nameplates too since 2026-12-10: their switches start
 -- off now, as the game's look, and a theme dresses both: the minimap's ring
 -- only with one, the plates following it on "main". The plates only while
--- the Pages tab's Plates is on: PART_PATTERNS.)
+-- the Style page has Nameplates on Theme: PART_PATTERNS.)
 local SWITCHES = { "ufStyle", "rfStyle", "prdStyle", "tooltipStyle", "bubblesStyle", "abStyle", "plateCastStyle",
 	"questTalkStyled", "questItemStyle", "rollStyle", "minimapStyle", "handlePlateStyle" }
 -- (Range Vision's: only with Visions loaded, its settings there, Visions/RangeHint.lua.)
@@ -1232,26 +1232,30 @@ function ns.ThemeSetting(key)
 	return SettingsOf(theme)[key]
 end
 
--- The parts a theme reaches (General's Pages tab: a switch each,
--- styleThemeReach<part>, on to start). A part switched off is left alone
+-- The parts a theme reaches (the Style page's Theme, My own and Off: styleThemeReach<part> each,
+-- on to start; one each since 2026-12-26, before that Frames, Panels and Visions were one each for
+-- several: Migrations.lua's stylePartsV1). A part switched off is left alone
 -- by a pick: its settings aren't written, Reapply and the "with your
 -- changes" line ignore them, and plates and names keep the theme they had.
-ns.THEME_PARTS = { "Frames", "Panels", "Bars", "Plates", "Names", "Casts", "Visions" }
+ns.THEME_PARTS = { "Unit", "Personal", "Raid", "Tooltips", "Bubbles", "Bars", "Plates", "Names", "Casts", "Minimap", "CombatText",
+	"AllVisions", "Damage", "Range", "Quest", "Roll", "Emote", "Cards" }
 -- (Under Style's General switch from login, as they've been since v2.1.40: through the Pages tab's own
 -- switches till 2026-12-06, then through LazyPageDefaults.lua's stale links to those. Fix card
 -- Tools/audits/2026-12-11-lazy-defaults-stale.md.)
+local OURS = { Names = true, AllVisions = true, Damage = true, Range = true, Quest = true, Roll = true, Emote = true, Cards = true }
 for _, part in ipairs(ns.THEME_PARTS) do
 	ns.DEFAULTS["styleThemeReach" .. part] = true
-	ns.SetPageMaster({ "styleThemeReach" .. part }, "styleGeneral")
+	-- (Names and the Visions aren't under that switch: Core.lua's OWN_LOOKS.)
+	if not OURS[part] then ns.SetPageMaster({ "styleThemeReach" .. part }, "styleGeneral") end
 end
 -- (A setting's part by its key; nil: General's own, always reached.)
 local PART_PATTERNS = {
-	{ "^uf", "Frames" }, { "^rf", "Frames" }, { "^prd", "Frames" }, { "^styleOver_unitPart", "Frames" },
-	{ "^tooltip", "Panels" }, { "^bubbles", "Panels" },
+	{ "^uf", "Unit" }, { "^rf", "Raid" }, { "^prd", "Personal" }, { "^styleOver_unitPart", "Unit" },
+	{ "^tooltip", "Tooltips" }, { "^bubbles", "Bubbles" }, { "^minimapStyle$", "Minimap" }, { "^combatTextStyle$", "CombatText" },
 	{ "^ab", "Bars" }, { "^styleOver_barArt", "Bars" },
 	{ "^plateCast", "Casts" }, { "^handlePlateStyle$", "Plates" },
-	{ "^card", "Visions" }, { "^deathBanner", "Visions" }, { "^questTalk", "Visions" }, { "^questItem", "Visions" }, { "^roll", "Visions" },
-	{ "^emote", "Visions" }, { "^damageVision", "Visions" }, { "^visionStyle", "Visions" }, { "^rangeHint", "Visions" },
+	{ "^card", "Cards" }, { "^deathBanner", "Cards" }, { "^questTalk", "Quest" }, { "^questItem", "Quest" }, { "^roll", "Roll" },
+	{ "^emote", "Emote" }, { "^damageVision", "Damage" }, { "^visionStyle", "AllVisions" }, { "^rangeHint", "Range" },
 }
 local partOf = {}
 function ns.ThemePartOf(key)
@@ -1336,7 +1340,7 @@ local function Judged(theme, key, db)
 	return Reached(key, db) and not PlainSwitch(theme, key) and not NOT_JUDGED[key]
 end
 
--- Everything back on after a pick.
+-- Everything back on after a pick. (ns.ShowStyleTheme: the Style page's changes and their Undo.)
 local function ShowTheme()
 	if ns.BumpSettings then ns.BumpSettings() end -- (a pick changes settings: every ns.SettingsGate asks again)
 	-- (Each step's time in the log when the whole is slow: a pick's hitch.)
@@ -1408,13 +1412,10 @@ local function OutOfFights()
 	return false
 end
 
-function ns.ApplyStyleTheme(key, noUndo)
-	if not OutOfFights() then return false end
-	local db = ns.GetDB()
-	local theme = Find(key)
-	if not (db and theme) then return end
-	local keys = ThemeKeys()
-	if not noUndo then db.styleThemeKept = ns.StyleSnapshot() end
+ns.ShowStyleTheme, ns.StyleThemeOutOfFights = ShowTheme, OutOfFights
+
+-- A theme's settings over the ones there, nothing drawn yet.
+local function PutTheme(db, theme, keys)
 	-- (Plates and names switched off on the Pages tab while they follow the
 	-- main theme: kept on the theme they had, picked for them.)
 	local before = Find(db.styleTheme or "game") or BY_KEY.game
@@ -1425,8 +1426,7 @@ function ns.ApplyStyleTheme(key, noUndo)
 		db.plateTheme = before.key == "game" and "game" or before.plates
 	end
 	db.styleGeneral = true
-	ns.StyleTurnedOn()
-	db.styleTheme = key
+	db.styleTheme = theme.key
 	local settings, base = SettingsOf(theme), Base()
 	for _, each in ipairs(keys) do
 		if Reached(each, db) and not PlainSwitch(theme, each) then db[each] = ThemeValue(each, settings, base) end
@@ -1442,10 +1442,131 @@ function ns.ApplyStyleTheme(key, noUndo)
 	for each, value in pairs(theme.alsoSets or {}) do
 		if Reached(each, db) and not (each == "deathBannerStyle" and db[each] == "custom") then db[each] = value end
 	end
+end
+
+function ns.ApplyStyleTheme(key, noUndo)
+	if not OutOfFights() then return false end
+	local db = ns.GetDB()
+	local theme = Find(key)
+	if not (db and theme) then return end
+	local keys = ThemeKeys()
+	if not noUndo then db.styleThemeKept = ns.StyleSnapshot() end
+	PutTheme(db, theme, keys)
+	ns.StyleTurnedOn()
 	-- (The game's: each Interface page left at the game's look by it, off.)
 	if theme.plain and ns.SettleStyleToGame then ns.SettleStyleToGame("theme") end
 	ShowTheme()
 	return true
+end
+
+-- For the Style page (Style/StylePage.lua). ------------------------------------------------------
+-- Every setting a pick can change, by name. Made as it's first asked and again once a theme of yours
+-- changes: some hundred names, not worth making per hover.
+local touched
+local function Touched()
+	if touched then return touched.list, touched.keys end
+	local list, seen, keys = {}, {}, ThemeKeys()
+	local function Add(key)
+		if not seen[key] then
+			seen[key] = true
+			list[#list + 1] = key
+		end
+	end
+	for _, key in ipairs({ "styleTheme", "styleGeneral", "styleOffOld", "plateTheme", "nameTheme" }) do Add(key) end
+	for _, key in ipairs(keys) do Add(key) end
+	for _, theme in ipairs(All()) do
+		for _, key in ipairs(theme.turnsOn or {}) do Add(key) end
+		for key in pairs(theme.alsoSets or {}) do Add(key) end
+	end
+	for _, key in ipairs(ns.STYLE_GAME_OFF or {}) do Add(key) end
+	touched = { list = list, keys = keys }
+	return list, keys
+end
+-- What picking a theme would change, { { key, value } ... }, the settings left as they are, for one step
+-- of Undo. hold: parts it leaves alone from now on ({ part = true }: they have changes of their own).
+function ns.StyleThemeWrites(key, hold, pointed)
+	local db, theme = ns.GetDB(), Find(key)
+	if not (db and theme) then return nil end
+	local list, keys = Touched()
+	local before, writes = {}, {}
+	for _, each in ipairs(list) do before[each] = db[each] end
+	local reach = {}
+	for part in pairs(hold or {}) do
+		local each = "styleThemeReach" .. part
+		if db[each] ~= false then
+			reach[each] = db[each]
+			db[each] = false
+			writes[#writes + 1] = { each, false }
+		end
+	end
+	local ok, err = pcall(function()
+		PutTheme(db, theme, keys)
+		if theme.plain and ns.SettleStyleToGame then ns.SettleStyleToGame(not pointed and "theme" or nil) end
+	end)
+	for _, each in ipairs(list) do
+		if ok and db[each] ~= before[each] then writes[#writes + 1] = { each, db[each] } end
+		db[each] = before[each]
+	end
+	for each, value in pairs(reach) do db[each] = value end
+	if not ok then error(err, 0) end
+	return writes
+end
+-- run() with a theme's settings in place, a theme only pointed at: yours back before it returns.
+function ns.WithStyleTheme(key, hold, run)
+	local writes = ns.StyleThemeWrites(key, hold, true)
+	if not writes then return run() end
+	local db, before = ns.GetDB(), {}
+	for i, each in ipairs(writes) do
+		before[i] = db[each[1]]
+		db[each[1]] = each[2]
+	end
+	if ns.BumpSettings then ns.BumpSettings() end -- (kept answers asked again, there and back)
+	local ok, err = pcall(run)
+	for i, each in ipairs(writes) do db[each[1]] = before[i] end
+	if ns.BumpSettings then ns.BumpSettings() end
+	if not ok then error(err, 0) end
+end
+-- The parts with settings that aren't the theme's, into out ({ part = true }). (A part's switch isn't
+-- one: the page shows it as Off. Every part, whether a pick reaches it or not.)
+local switchSet
+local function IsSwitch(key)
+	if not switchSet then
+		switchSet = { damageVisionLook = true, emoteStyle = true, visionsStyle = true }
+		for _, each in ipairs(SWITCHES) do switchSet[each] = true end
+	end
+	return switchSet[key] == true
+end
+function ns.StylePartsEdited(out)
+	local db = ns.GetDB()
+	local theme = db and (Find(db.styleTheme or "game") or BY_KEY.game)
+	if not theme then return out end
+	local settings, base = SettingsOf(theme), Base()
+	local _, keys = Touched()
+	for _, key in ipairs(keys) do
+		local part = ns.ThemePartOf(key)
+		if part and not out[part] and not IsSwitch(key) then
+			local value, own = ThemeValue(key, settings, base), db[key]
+			if own == nil then own = "default" end
+			if value == nil then value = "default" end
+			if own ~= value then out[part] = true end
+		end
+	end
+	return out
+end
+-- A part's settings back to the theme's, onto writes.
+function ns.StylePartWrites(part, writes)
+	local db = ns.GetDB()
+	local theme = db and (Find(db.styleTheme or "game") or BY_KEY.game)
+	if not theme then return writes end
+	local settings, base = SettingsOf(theme), Base()
+	local _, keys = Touched()
+	for _, key in ipairs(keys) do
+		if ns.ThemePartOf(key) == part and not IsSwitch(key) then writes[#writes + 1] = { key, ThemeValue(key, settings, base) } end
+	end
+	for key, value in pairs(theme.alsoSets or {}) do
+		if ns.ThemePartOf(key) == part and not (key == "deathBannerStyle" and db[key] == "custom") then writes[#writes + 1] = { key, value } end
+	end
+	return writes
 end
 
 -- The settings as they were before the last pick.
@@ -1504,7 +1625,7 @@ local function EditsOver(theme)
 end
 
 local function MineChanged()
-	mineDirty = true
+	mineDirty, touched = true, nil
 	EnsureMine()
 end
 ns.MyStyleThemesChanged = MineChanged -- (the store changed from outside: Tools/offline/check.lua)

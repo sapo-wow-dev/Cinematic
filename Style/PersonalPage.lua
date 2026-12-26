@@ -380,7 +380,7 @@ local function MakeHome()
 	local one = K.Column(page.panel, TITLE_H, (#LOOKS + 1) * PART_H, 0, K.COL_W)
 	local two = K.Column(page.panel, TITLE_H, #PARTS * PART_H, K.COL_X, K.COL_W)
 	page.looks, page.parts = {}, {}
-	page.theme = K.Line(one, 1, PART_H, L["Theme"], function() ns.OpenOptions("Style Themes") end)
+	page.theme = K.Line(one, 1, PART_H, L["Theme"], function() ns.OpenOptions("Style General") end)
 	for i, part in ipairs(LOOKS) do
 		page.looks[part] = K.Line(one, i + 1, PART_H, L[LABEL[part]], function() P.Open(part) end)
 	end

@@ -12560,3 +12560,7 @@ L["Everything is on one page with a live picture. Show your spell's icon or the 
 -- What's new: Emote Vision's new page (Changelog.lua, 2026-12-25)
 L["Emote Vision's new page"] = "Nueva página de Visión de gestos"
 L["One page, with your card live on top: click a moment to pick its emotes from every one the game has, drag the card's buttons to reorder them, and choose a look from the card drawn in each. Your cards look and show as before."] = "Una sola página, con tu tarjeta en vivo arriba: haz clic en un momento para elegir sus gestos entre todos los del juego, arrastra los botones de la tarjeta para reordenarlos y elige un aspecto viendo la tarjeta dibujada en cada uno. Tus tarjetas se ven y se muestran como antes."
+
+-- What's new: Style's new page (Changelog.lua, 2026-12-26)
+L["Style's new page"] = "Nueva página de Estilo"
+L["Pick a theme from the strip and see it live on top. Then choose Theme, My own or Off for each part of your interface, and undo a theme in one click. Your settings are kept."] = "Elige un tema de la tira y míralo en vivo arriba. Luego elige Tema, El mío o Desactivado para cada parte de tu interfaz, y deshaz un tema con un clic. Tus ajustes se conservan."

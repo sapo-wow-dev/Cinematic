@@ -1,4 +1,4 @@
--- The Pages tab's Theme tick for Visions and Range Vision's own style keys
+-- The Style page's choice for Range Vision and Range Vision's own style keys
 -- (the audit kit's matrix, Tools/offline/matrix.lua; fix card
 -- Tools/audits/2026-12-12-range-theme-tick.md):
 --   python -I Tools/offline/run.py Tools/offline/rangethemereachmatrix.lua [forever|retail] < /dev/null
@@ -25,11 +25,11 @@ Matrix.Run({
 	name = "range-theme-reach", fixed = { client = client },
 	dims = { { "tick", { "on", "off" } }, { "how", { "picked", "update" } }, { "own", { "none", "red" } } },
 	cell = function(c)
-		db.styleThemeReachVisions = nil
+		db.styleThemeReachRange = nil
 		ns.ApplyStyleTheme("game")
 		Strip()
 		Fill()
-		if c.tick == "off" then db.styleThemeReachVisions = false end
+		if c.tick == "off" then db.styleThemeReachRange = false end
 		if c.own == "red" then db.rangeHintR = 0.123 end
 		ns.ApplyStyleTheme("reel")
 		if c.how == "update" then
@@ -45,7 +45,7 @@ Matrix.Run({
 		end
 		local out = ("%s, color %s"):format(ns.StyleThemeEdited() and "changed" or "as picked",
 			db.rangeHintR == 0.123 and "yours" or theirs and "the theme's" or "default")
-		db.styleThemeReachVisions = nil
+		db.styleThemeReachRange = nil
 		return out
 	end,
 	expect = function(c)

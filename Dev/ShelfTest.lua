@@ -308,7 +308,7 @@ local function StyleShows()
 	on = on and board and previews > 0 or false
 	return on, ("theme %s over yours %s, reach frames %s plates %s, %d nameplates up, board %s with %s previews"):format(
 		tostring(db and db.styleTheme), tostring(type(kept) == "table" and kept.styleTheme),
-		tostring(db and db.styleThemeReachFrames), tostring(db and db.styleThemeReachPlates), plates, tostring(board), tostring(previews))
+		tostring(db and db.styleThemeReachUnit), tostring(db and db.styleThemeReachPlates), plates, tostring(board), tostring(previews))
 end
 SHOWS.styleThemes, SHOWS.unitStyle, SHOWS.plateStyle = StyleShows, StyleShows, StyleShows
 for _, key in ipairs({ "afk", "questCam", "flight", "cozy", "vista", "fish", "deathCam", "walk", "run" }) do

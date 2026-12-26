@@ -9,40 +9,6 @@ local CreateFrame = ns.TimedFile("Style/GeneralStyle.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
 local L = ns.L
 
--- The list on the Pages tab, in the hubs' order: name, the page to open
--- (ns.OpenOptions), its shared settings. fixed: what it says instead, for a
--- page with no shared settings of its own. group: a heading over it. visions:
--- it follows the Visions hub's Style page first. part: the part of a theme
--- it's in (StyleThemes.lua's THEME_PARTS), for its Theme switch.
-local PAGES = {
-	{ "Unit Frames", part = "Frames", "Unit Style", { "ufTexture", "ufFont", "ufOutline", "ufShadow", "ufBorder" }, group = "Interface" },
-	{ "Raid Frames", part = "Frames", "Raid Style", { "rfTexture", "rfFont", "rfOutline", "rfShadow", "rfBorder" } },
-	{ "Action Bars", part = "Bars", "Action Style", {}, fixed = "Its own settings" },
-	{ "Interface Recolor", "Interface Recolor", {}, fixed = "Follows General" },
-	{ "Minimap", "Minimap Style", {}, fixed = "Follows General" }, -- (MinimapStyle.lua, 2026-11-23)
-	{ "Personal Resource Display", part = "Frames", "Personal Style", { "prdTexture", "prdBorder" } },
-	{ "Tooltips", part = "Panels", "Tooltip Style", { "tooltipBarTexture", "tooltipFont", "tooltipOutline", "tooltipShadow", "tooltipEdge" } },
-	-- (These two go by their plate and name themes: PlateThemes.lua, NameThemes.lua.
-	-- Names kept since Name Style left Style (2026-12-06): its Theme tick, whether
-	-- a theme picked changes the name theme, is Style's.)
-	{ "Nameplates", part = "Plates", "Nameplate Style", {}, fixed = "Its plate theme" },
-	{ "Names", part = "Names", "Name Style", {}, fixed = "Its name theme" },
-	{ "Cast Bars", part = "Casts", "Cast Bar Style", { "plateCastFill", "plateCastFont", "plateCastOutline", "plateCastShadow", "plateCastBorder" } },
-	{ "Chat Bubbles", part = "Panels", "Bubble Style", { "bubblesFont", "bubblesOutline", "bubblesEdge" } },
-	{ "Visions Style", part = "Visions", "Visions Style", { "visionStyleTexture", "visionStyleFont", "visionStyleOutline", "visionStyleShadow",
-		"visionStyleBorder" }, group = "Visions" },
-	{ "Damage Vision", part = "Visions", "Damage Vision", { "damageVisionTexture", "damageVisionFont", "damageVisionOutline",
-		"damageVisionShadow" }, visions = true },
-	{ "Range Vision", part = "Visions", "Range Vision", { "rangeHintFont" } },
-	{ "Dialogue", part = "Visions", "Quest Vision", { "questTalkFont", "questTalkOutline", "questTalkShadow" }, visions = true },
-	{ "Quest Item Button", part = "Visions", "Quest Vision", { "questItemFont", "questItemOutline", "questItemShadow", "questItemFrame" },
-		visions = true },
-	{ "Roll Vision", part = "Visions", "Roll Vision", { "rollBarTexture", "rollFont", "rollOutline", "rollShadow" }, visions = true },
-	{ "Card Vision", part = "Visions", "Card Vision",{ "cardFont", "cardOutline", "cardShadow" }, visions = true },
-	{ "Emote Vision", part = "Visions", "Emote Vision", { "emoteFont", "emoteOutline", "emoteShadow", "emoteBorder" }, visions = true },
-}
-local KIND_NAMES = { texture = "Texture", font = "Font", outline = "Outline", shadow = "Shadow", border = "Border" }
-
 -- Every page's look again (General's settings changing).
 local REFRESH_NAMES = { "personal", "tooltip", "bubble", "quest talk", "quest item", "roll", "plate cast", "unit",
 	"raid", "target arrows", "plate name", "action bar", "minimap", "quest tracker", "recolor", "plate health", "combat text" }
@@ -394,454 +360,53 @@ function ns.MakeStyleJumbotron(kit, content, stack, width, list, fixed)
 	return preview
 end
 
--- The pages list: each page, whether it follows General, and a button to
--- put it back on General. Gives what's the page's own, and whether any of it
--- is as the theme set it (that isn't yours: the themes' raid names, say).
-local function PageStatus(keys)
-	local db = ns.GetDB()
-	local own, themed = {}, false
-	for _, key in ipairs(keys) do
-		if db and not ns.IsGeneralStyle(db[key]) then
-			local theme = ns.ThemeSetting(key)
-			if theme ~= nil and db[key] == theme then
-				themed = true
-			else
-				local entry = ns.SHARED_STYLE[key]
-				own[#own + 1] = L[KIND_NAMES[entry and entry.kind] or "Texture"]
-			end
-		end
-	end
-	return own, themed
-end
-
-
--- General's folder tabs (2026-11-18): General (Enable Style, the preview and
--- the theme you're using), Pages (every Style page as a card, two a row, its
--- Theme tick: 2026-12-06, the user: "style in the new menu layout is not
--- great. its like a mile long", then "maybe two columns on a different
--- page?", "Tab next to General") and Themes. Themes has a row of its own
--- under them: Themes (the picker), Quick Settings, Interface Recolor and
--- Overrides. page: the page these are on (its English name). title: the
--- page's, put under them. Gives Show(i): another tab picked, of the Themes
--- row on a Themes page, of the top row on General's (General and Pages, one
--- page).
-local TOP_TABS = {
-	{ "General", "Style General", "The switch for every Style page, the preview and the theme you're using." },
-	{ "Pages", "Style Pages", "Every Style page: whether a theme picked changes it, and whether it's on." },
-	{ "Themes", "Style Themes", "The theme, your changes to it, the game's interface in its color, and overrides." },
-	-- (The look every Vision shares (VisionsStyle.lua), 2026-12-11: Visions General's Style
-	-- tab that morning, the user: "i dont think i like it here". Only with Visions loaded.)
-	{ "All Visions", "Visions Style", "The look every Vision shares.", visions = true },
-}
-local THEMES_AT = 3 -- (TOP_TABS' Themes)
-local THEME_TABS = {
-	{ "Themes", "Style Themes", "A whole look for the addon in one pick." },
-	{ "Quick Settings", "Style Quick", "Make a theme your own: fonts, bars, shapes, outline and border." },
-	{ "Interface Recolor", "Interface Recolor", "The game's quest tracker, windows and the rest in your theme's color." },
-	{ "Overrides", "Style Overrides", "Hide or show parts of unit frames, nameplates and action bars, no matter what their rows say." },
-}
-local function StyleTabs(content, title, page)
-	local top, sub = 1, nil
-	for i, each in ipairs(TOP_TABS) do
-		if each[2] == page then top = i end
-	end
-	for i, each in ipairs(THEME_TABS) do
-		if each[2] == page then sub = i end
-	end
-	if sub then top = THEMES_AT end
-	-- (Themes opens its page even from one of its own tabs: [4].)
-	local list = {}
-	for i, each in ipairs(TOP_TABS) do
-		if not each.visions or ns.ModuleLoaded("visions") then
-			list[#list + 1] = { L[each[1]], each[2], L[each[3]], i == THEMES_AT or nil }
-		end
-	end
-	local panel, TopShow = ns.PageTabs(content, list, top)
-	local below = panel
-	local Show = TopShow or function() end
-	if sub then
-		-- (The Themes row, under the line of the first: each its own hub page as
-		-- the tabs over it, a right-click flipping its switch.)
-		local tabs = {}
-		for i, each in ipairs(THEME_TABS) do
-			tabs[i] = { L[each[1]], L[each[3]], quietOff = true,
-				off = function() return ns.PageSwitchOff and ns.PageSwitchOff(each[2]) or false end }
-		end
-		local current = sub
-		local subPanel, frames, ShowTab, base = ns.FolderTabs(content, tabs, function(i)
-			if i ~= current then ns.ShowHubPage(THEME_TABS[i][2]) end
-		end, nil, nil, function(i) ns.FlipPageSwitch(THEME_TABS[i][2]) end)
-		frames.shotSkip = true
-		for i, tab in ipairs(frames) do
-			tab.switchPage = THEME_TABS[i][2]
-			tab:HookScript("OnEnter", function(self) ns.PageSwitchTip(self, THEME_TABS[i][2]) end)
-		end
-		base:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -(ns.FOLDER_TAB_HEIGHT + 12))
-		subPanel:SetPoint("TOPLEFT", base)
-		subPanel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
-		subPanel:SetHeight(1)
-		Show = function(i)
-			if not frames[i] then return end
-			current = i
-			ShowTab(i)
-		end
-		Show(sub)
-		-- (Both rows kept over the page's off card, the card under the second;
-		-- the title, dropped, under it too: ns.DropPageHeader.)
-		local tabSet = content.pageTabs
-		local all = {}
-		for _, tab in ipairs(tabSet.frames) do all[#all + 1] = tab end
-		all[#all + 1] = tabSet.panel
-		for _, tab in ipairs(frames) do all[#all + 1] = tab end
-		content.pageTabs = { panel = subPanel, frames = all, height = 2 * ns.FOLDER_TAB_HEIGHT + 34 }
-		below = subPanel
-	end
+-- "<" over a page opened from the Style page (StylePage.lua): Interface Recolor and Overrides (its Fonts, bars,
+-- shapes), Your themes there too, and All Visions (a row of its list). title: the page's, put under it.
+function ns.StyleTabs(content, title, page)
+	local back = CreateFrame("Button", nil, content)
+	back.searchSkip = true
+	back:SetPoint("TOPLEFT", 8, -8)
+	local arrow = back:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	arrow:SetPoint("LEFT", 4, 0)
+	arrow:SetText("<")
+	local words = back:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	words:SetPoint("LEFT", 20, 0)
+	words:SetText(page == "Visions Style" and L["Style"] or L["Fonts, bars, shapes"])
+	back:SetSize(24 + words:GetStringWidth(), 24)
+	back:SetScript("OnEnter", function() words:SetTextColor(1, 0.82, 0) end)
+	back:SetScript("OnLeave", function() words:SetTextColor(1, 1, 1) end)
+	back:SetScript("OnClick", function() ns.OpenOptions(page == "Visions Style" and "Style General" or "Style Quick") end)
+	content.styleBack = back -- (the checks')
 	title:ClearAllPoints()
-	title:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 8, -14)
-	return Show
+	title:SetPoint("TOPLEFT", back, "BOTTOMLEFT", 8, -10)
 end
 
-ns.StyleTabs = StyleTabs -- (StyleOverrides.lua, InterfaceRecolor.lua)
-
--- Every look in one place (2026-12-11, the user: "a style per page design but a
--- master page that shows all the styles"; mock https://claude.ai/artifact/18ERo9ng4AqobT6ebqe3gz):
--- each look a Style tab on its own page now (ns.STYLE_PAGES), here a card each,
--- under where it lives, opening that tab. { group, { look, its page } ... } each,
--- in the hubs' order. Its note: where it lives (Interface > Nameplates).
-local GALLERY = {
-	{ "Interface", {
-		-- ([3]: its card's name, where its tab's (Cast Bars) is another's too)
-		{ "Unit Style", "HUD:units" }, { "Unit Cast Style", "HUD:units", "Unit Frame Cast Bars" },
-		{ "Personal Style", "HUD:prd" }, { "Raid Style", "HUD:party" }, { "Action Style", "HUD:bars" },
-		{ "Cooldown Manager", "HUD:cdm" }, { "Combat Text Style" }, { "Self Text Style", "Combat Text Style" },
-		{ "Nameplate Style", "Nameplates" },
-		{ "Name Style", "Nameplate Names" },
-		{ "Bubble Style", "HUD:chat" }, { "Tooltip Style", "Mouseover groups" }, { "Minimap Style", "HUD:minimap" },
-	} },
-	{ "Visions", {
-		{ "Visions Style", "Style General" }, { "Damage Vision", "Damage Vision" }, { "Vitals Style", "Vitals Vision" },
-		{ "Range Vision", "Range Vision" }, { "Quest Vision", "Quest Vision" },
-		{ "Roll Vision", "Roll Vision" }, { "Emote Vision", "Emote Vision" }, { "Card Vision", "Card Vision" },
-	} },
-	{ "Atmosphere", {
-		{ "Letterbox", "Letterbox" }, { "Weather", "Weather" }, -- (the Tint's look is the Color tint page, no Style page, 2026-12-18)
-	} },
-}
--- The gallery's cards (ns.MakeCardList, opts its), made once as the Pages tab is
--- first made: only the looks this session has (ns.PageMade), their dots by their
--- switches. Gives the holder, its Refresh painting the dots (as the page shows,
--- never per frame), or nil with none.
-local function MakeGallery(parent, width, opts)
-	local groups, dots = {}, {}
-	for _, group in ipairs(GALLERY) do
-		local entries = {}
-		for _, each in ipairs(group[2]) do
-			local look, home = each[1], each[2]
-			if ns.PageMade(look) then
-				-- (All Visions lives in this hub: "Style > General", not its group's name.)
-				local where = home and ((ns.PageHub(home) == "Style" and L["Style"] or L[group[1]]) .. " > "
-					.. ns.PageTileLabel(home)) or L[group[1]]
-				entries[#entries + 1] = { label = each[3] and L[each[3]] or ns.PageTileLabel(look),
-					texture = ns.PagePath(look).icon, open = look, note = where, tabs = {},
-					state = not ns.PageSwitchOff(look) }
-			end
-		end
-		if #entries > 0 then groups[#groups + 1] = { L[group[1]], entries } end
-	end
-	if #groups == 0 then return end
-	opts.dots = dots
-	local holder
-	opts.onFlip = function() holder.Refresh() end
-	holder = ns.MakeCardList(parent, groups, width, opts)
-	-- (Kept as the Style hub's cards were, for the checks: Tools/offline/hubcards.lua, styletabs.lua.)
-	holder.dots, holder.hub, holder.key = dots, "Style", "Style"
-	ns.hubCardsMade = ns.hubCardsMade or {}
-	ns.hubCardsMade.Style = holder
-	function holder.Refresh()
-		for page, dot in pairs(dots) do dot:SetTexture(ns.HUB_DOTS[not ns.PageSwitchOff(page)]) end
-		holder.PaintHeads()
-	end
-	return holder
-end
-
--- The General tab: Enable Style, and the pages list: which pages follow the
--- theme, a tab for each of the hub's bands (Interface, Visions).
-function ns.CreateGeneralStylePanel(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["General"])
-	local ShowTop = StyleTabs(content, title, "Style General")
-	local intro = kit.PageIntro(content, title,
-		L["One switch for every Style page, and which pages follow the theme."])
-	local pageRows = {}
-	local function Changed()
-		ns.StyleTurnedOn()
-		RefreshAll()
-		ns.ApplyMenuSkin() -- (Style off or on: the theme's menu colors go or come back)
-		if ns.generalStylePreview then ns.generalStylePreview:Refresh() end
-		if ns.themesStylePreview then ns.themesStylePreview:Refresh() end
-		for _, row in ipairs(pageRows) do row:Refresh() end
-	end
-
-	local switch = kit.PageSwitch(content, "styleGeneral", L["Enable Style"],
-		L["The look of the game's own frames. Names, Zones and your Visions keep theirs when it's off."],
-		intro, Changed)
-	-- Load Style (2026-11-22, Modules.lua): its top line's Load button
-	-- (Options.lua ns.LoadPartButton), as every part's General page.
-	ns.LoadPartButton(content, "style")
-
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
-	-- a step more, to keep the change small. Interface Recolor and Overrides
-	-- show its preview: their builds make it first, ns.MakeStyleGeneralPage.)
-	local PickPart -- (made with the body)
-	local function MakeBody()
-	-- (Only the pages this client has: one it lacks, like Roll Vision with no
-	-- loot history, never set its defaults.)
-	local pages, byPage = {}, {}
-	for _, page in ipairs(PAGES) do
-		-- (Nor one left out this session, ns.PageGone: Bubble Style under DaylightUI's bubbles.)
-		if (not page[3][1] or ns.DEFAULTS[page[3][1]] ~= nil) and not (ns.PageGone and ns.PageGone(page[2])) then
-			pages[#pages + 1] = page
-			byPage[page[2]] = page
-		end
-	end
-	-- General: the preview, the theme picked now under it (StyleThemes.lua: a
-	-- click opens the Themes tab).
-	local stack = kit.Stack(switch, "check")
-	local preview = ns.MakeStyleJumbotron(kit, content, stack, 480)
-	ns.generalStylePreview = preview -- (ns.SharePreview; the Themes tab's settings draw it again)
-	local strip = ns.MakeCurrentThemeStrip(kit, content, 480)
-	stack:Add(strip, "label")
-	-- Two parts, picked by the top row (General, Pages), its tabs not drawn
-	-- here: General's on the page (the preview, the strip), Pages' on its
-	-- frame. The preview hidden on Pages, unless popped out (its window kept).
-	local hosts, Pick, PartsShown = ns.PageTabsBelow(content, switch, {
-		{ L["General"], L["The preview and the theme you're using."] },
-		{ L["Pages"], L["Every Style page: whether a theme picked changes it, and whether it's on."] },
-	}, "Style General/part", nil, nil, nil, function(i)
-		local general = i == 1
-		if not ns.StylePreviewIsPopped(preview) then preview:SetShown(general) end
-		if preview.stackSpot then preview.stackSpot:SetShown(general) end
-		strip:SetShown(general)
-		ShowTop(i)
-	end, true)
-	PickPart = Pick
-
-	-- Pages: the hub's pages as cards, two a row, under each band's heading and
-	-- its groups' (Interface: Combat, Nameplates, Info; Visions; Atmosphere),
-	-- with what the old list under the preview had (2026-11-18 till
-	-- 2026-12-06): its part's Theme tick at the card's left, a turn-back
-	-- arrow left of its dot while it has settings of its own, what it follows
-	-- in its hover tip. Cast Bars, Names and Quest Item Button: no icon of the
-	-- hub (tabs of Nameplate Style and Dialogue; Name Style in the Interface
-	-- hub), cards here for their ticks and arrows.
-	local TICK_W, BACK_W = 22, 22
-	local function Status(page)
-		local own, themed = PageStatus(page[3])
-		if #own > 0 then return L["Its own:"] .. " " .. table.concat(own, ", ") end
-		local follows = page.visions and L["Follows Visions Style"] or L["Follows General"]
-		return page.fixed and L[page.fixed] or themed and L["From the theme"] or follows
-	end
-	local cards = MakeGallery(hosts[2], 524, {
-		columns = 2, leadWidth = TICK_W, rightRoom = BACK_W,
-		-- (Worked out as a card's hovered, not kept: PageStatus reads a few keys.)
-		tip = function(entry)
-			local page = byPage[entry.open]
-			return page and Status(page)
-		end,
-	})
-	if cards then
-		cards:SetPoint("TOPLEFT", hosts[2], "TOPLEFT", 0, 0)
-		hosts[2]:SetSize(cards.layoutWidth, cards.layoutHeight)
-	end
-	for _, card in ipairs(cards and cards.cards or {}) do
-		local page = byPage[card.entry.open]
-		-- (Its part's Theme switch: the same for each page of a part.)
-		if page and page.part then
-			local reachKey = "styleThemeReach" .. page.part
-			local reach = kit.Check(card, reachKey, "", L["When ticked, picking a theme changes this part."], function(value)
-				ns.GetDB()[reachKey] = value
-				Changed()
-				kit.Refresh()
-			end)
-			reach:ClearAllPoints()
-			reach:SetPoint("LEFT", card, "TOPLEFT", 2, -card.mid)
-			reach.searchLabel = L[page[1]] .. " - " .. L["Theme"]
-			card.themeTick = reach -- (the checks')
-		end
-		if page and #page[3] > 0 then
-			local back = CreateFrame("Button", nil, card)
-			back:SetSize(18, 18)
-			back:SetPoint("RIGHT", card, "TOPRIGHT", -(card.right - BACK_W), -card.mid)
-			back:SetNormalTexture("Interface\\Buttons\\UI-RotationLeft-Button-Up")
-			back:SetPushedTexture("Interface\\Buttons\\UI-RotationLeft-Button-Down")
-			back:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-			kit.Tooltip(back, L["Use General"] .. ": " .. L["This page's shared settings back on General, or as the theme set them."])
-			back:SetScript("OnClick", function()
-				local db = ns.GetDB()
-				for _, key in ipairs(page[3]) do
-					local theme = ns.ThemeSetting(key)
-					if theme ~= nil then db[key] = theme else db[key] = ns.DEFAULTS[key] end
-				end
-				Changed()
-				kit.Refresh()
-			end)
-			card.useGeneral = back -- (the checks')
-			-- (Shown while the page has settings of its own: as the page shows
-			-- and after a change, never per frame.)
-			pageRows[#pageRows + 1] = { Refresh = function() back:SetShown(#(PageStatus(page[3])) > 0) end }
-		end
-	end
-	ns.stylePagesCards = cards -- (Tools/offline/hubcards.lua, /cine debug stylepages)
-
-	-- (Reset page: the pages listed back on General, as the profile has them.)
-	kit.OnReset(content, function()
-		local db, base = ns.GetDB(), ns.ResetBase()
-		for _, page in ipairs(pages) do
-			for _, key in ipairs(page[3]) do db[key] = base[key] end
-		end
-		Changed()
-	end)
-
-	canvas:SetScript("OnShow", kit.PageShown(function()
-		for _, row in ipairs(pageRows) do row:Refresh() end
-		kit.Refresh()
-		if cards then cards.Refresh() end
-		PartsShown()
-	end, content))
-	end
-	local MakeGeneral = ns.LazyPageBody(canvas, "Style General", MakeBody)
-	ns.MakeStyleGeneralPage = MakeGeneral
-	-- Each part a hub tile, Pages hidden under General's (tabOf), opened by its
-	-- name too (own: ns.OpenOptions("Style Pages")), picked by the top row.
-	local function PickTab(i)
-		if MakeGeneral("its tab picked") and PickPart then PickPart(i) end -- (false: its build stopped partway)
-	end
-	canvas.hubTabs = {
-		{ name = "Style General", icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "General",
-			onSelect = function() PickTab(1) end },
-		{ name = "Style Pages", icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "Pages", own = true,
-			tabOf = "Style General", onSelect = function() PickTab(2) end },
-	}
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Style General", L["General"])
-end
-
--- The Themes tab (2026-11-18: once General's): the theme picker and Quick
--- Settings, one page, each picked by the Themes row over the title (its
--- Interface Recolor and Overrides: pages of their own). Over both, General's
--- rotating preview, one of its own (user 2026-11-20): a theme picked shows in it.
+-- Your themes: the theme picker, for making, sharing and changing your own (the themes themselves are on the
+-- Style page's strip too). Over it, a rotating preview; Interface Recolor and Overrides show it as well.
 function ns.CreateStyleThemesPanel(kit)
 	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Themes"])
-	local ShowStyleTab = StyleTabs(content, title, "Style Themes")
+	local title = kit.Label(content, "GameFontNormalLarge", L["Your themes"])
+	ns.StyleTabs(content, title, "Style Themes")
 	local intro = kit.PageIntro(content, title,
 		L["A whole look for the addon, and your changes to it."])
 
-	-- (Both previews drawn again as each setting changes: this page's and General's.)
 	local function Changed()
 		RefreshAll()
 		ns.ApplyMenuSkin()
-		if ns.generalStylePreview then ns.generalStylePreview:Refresh() end
 		if ns.themesStylePreview then ns.themesStylePreview:Refresh() end
 	end
 
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: Options.lua's lazyPages, Tools/lazy-pages-plan.md. Not indented
 	-- a step more, to keep the change small. Its hub tiles make it first.)
-	local ShowPart -- (made with the body)
 	local function MakeBody()
 	local stack = kit.Stack(intro, "label")
-	-- (The rotating preview, General's screens, under the intro: over the theme
-	-- picker and Quick Settings both.)
 	local preview = ns.MakeStyleJumbotron(kit, content, stack, 480)
-	ns.themesStylePreview = preview
-	-- (Its place under the Themes row as far down as the page's sections are:
-	-- under the title, which a page under tabs empties and pulls up to the tabs,
-	-- its name sat right on their line, user 2026-11-20. Its spot, kept when popped out.)
-	local spot = preview.stackSpot or preview
-	local tabLine = content.pageTabs and content.pageTabs.panel
-	if tabLine then
-		spot:ClearAllPoints()
-		spot:SetPoint("TOPLEFT", tabLine, "BOTTOMLEFT", 8, -14)
-	end
-	local rows = ns.StyleRows(kit, content, stack, Changed, "styleGeneral")
-
-	-- Two parts (ns.PageTabsBelow, its tabs not drawn: the Themes row over the
-	-- title picks them): Themes and Quick Settings, each at its top, under the preview.
-	local hosts, PickPart, TabsShown, AdoptTab = ns.PageTabsBelow(content, spot, {
-		{ L["Themes"], L["The theme."] },
-		{ L["Quick Settings"], L["Make a theme your own."] },
-	}, "Style General/page", nil, nil, 1, nil, true)
-
+	ns.themesStylePreview, ns.generalStylePreview = preview, preview -- (the second name: ns.SharePreview's)
 	-- (The whole look in one pick: StyleThemes.lua.)
-	local themeHeader = stack:Header(content, L["Theme"])
+	stack:Header(content, L["Theme"])
 	stack:Help(content, L["A whole look for the addon that you can still change after you pick it."])
 	stack:Add(ns.MakeThemePicker(kit, content, 600, function() Changed() end), "label")
-
-	-- (The theme onto the General part, at its top; what's made from here on
-	-- onto Quick Settings, at the end.)
-	AdoptTab()
-	themeHeader:ClearAllPoints()
-	themeHeader:SetPoint("TOPLEFT", hosts[1], "TOPLEFT", 0, 0)
-	local made = {}
-	for _, object in ipairs({ content:GetChildren() }) do made[object] = true end
-	for _, object in ipairs({ content:GetRegions() }) do made[object] = true end
-
-	-- (On top of whichever theme's picked: each shows as the theme's "with your changes".)
-	local quickHeader = stack:Header(content, L["Quick settings"])
-	stack:Help(content, L["Make the theme your own."])
-	local titleFont = ns.ThemeTitleFontField()
-	rows.Font(ns.ThemeQuickField("styleFont"), L["The text font for pages that follow General."], nil, nil, L["Text font:"])
-	rows.Font(titleFont, L["The big title font on cards."],
-		nil, nil, L["Title font:"])
-	rows.Font(ns.ThemeSmallFontField(), L["The font for names on unit and raid frames."], nil, nil, L["Small names font:"])
-	rows.Texture(L["Bar texture:"], ns.ThemeQuickField("styleTexture"), L["The bar texture for pages that follow General."], nil,
-		{ 0.25, 0.75, 0.3 })
-	rows.Dropdown(L["Panel shape:"], ns.ThemeQuickField("stylePanel"), function()
-		return { { value = "square", text = L["Square"] }, { value = "round", text = L["Rounded"] },
-			{ value = "chamfer", text = L["Chamfered"] }, { value = "blade", text = L["Blade"] },
-			{ value = "notch", text = L["Notched"] }, { value = "sigil", text = L["Sigil"] },
-			{ value = "veil", text = L["Veil"] },
-			{ value = "plate", text = L["Plate"] }, { value = "leaf", text = L["Leaf"] },
-			{ value = "facet", text = L["Faceted"] }, { value = "soft", text = L["Soft"] },
-			{ value = "frame", text = L["Slightly rounded"] } }
-	end, L["The outline of tooltips, chat bubbles, dialogue and roll panels."])
-	rows.Dropdown(L["Bar shape:"], ns.ThemeQuickField("styleBarShape"), function()
-		return { { value = "square", text = L["Square"] }, { value = "capsule", text = L["Capsule"] },
-			{ value = "chisel", text = L["Chiseled"] }, { value = "soft", text = L["Soft"] },
-			{ value = "bevel", text = L["Beveled"] } }
-	end, L["The shape of unit frame and resource bar ends."])
-	-- (The Action Bars page's Shape row, ActionBarStyle.lua.)
-	rows.Dropdown(L["Button shape:"], ns.ThemeQuickField("abShape"), function()
-		local list = {}
-		for i, shape in ipairs(ns.ActionShapes()) do list[i] = { value = shape[1], text = shape[2] } end
-		return list
-	end, L["The shape of the action buttons."])
-	-- (The game's own nameplate Style, retail's Options > Nameplates: held while
-	-- one's picked, yours back after, PlateHealthStyle.lua. Only where the client
-	-- has it: the classic clients keep the CVar, 6 there, with no such option.)
-	local styles = ns.GamePlateStyles()
-	if styles then
-		rows.Dropdown(L["Nameplate style:"], "stylePlate", function()
-			local list = { { value = "game", text = L["The game's"], tip = L["Whatever the game's own Options have."] } }
-			for _, choice in ipairs(ns.GamePlateStyleChoices(ns.db and ns.db.stylePlate) or {}) do list[#list + 1] = choice end
-			return list
-		end, L["The size and shape of the game's nameplates."])
-	end
-
-	rows.Look(L["Outline and border:"], L["Shared look"], {
-		texture = false,
-		font = false,
-		outline = { "styleOutline", L["A black outline around the letters on pages that follow General."], names = { [0] = L["None"], L["Thin"], L["Thick"] },
-			own = L["The game's"] },
-		outlineColor = false, -- (most pages' text is the game's: its outline is always black)
-		shadow = { "styleShadow" },
-		-- (Each page's own: its colors and sizes mean its own parts.)
-		barColor = false, ground = false, textSize = false, textColor = false,
-		border = { "styleBorder", L["The border around bars, panels and buttons that follow General."],
-			opts = { game = true } },
-	})
 
 	-- (Reset page: the theme's palette and art as the profile has them; every
 	-- other page's own settings stay theirs.)
@@ -850,37 +415,12 @@ function ns.CreateStyleThemesPanel(kit)
 		Changed()
 	end)
 
-	-- (Quick settings onto their part, the heading at its top.)
-	for _, set in ipairs({ { content:GetChildren() }, { content:GetRegions() } }) do
-		for _, object in ipairs(set) do
-			if not made[object] then object:SetParent(hosts[2]) end
-		end
-	end
-	quickHeader:ClearAllPoints()
-	quickHeader:SetPoint("TOPLEFT", hosts[2], "TOPLEFT", 0, 0)
-	-- Each part a hub tile, both hidden under the Style hub's icon (tabOf),
-	-- picked by the Themes row over the title.
-	ShowPart = function(i)
-		PickPart(i)
-		ShowStyleTab(i)
-	end
-
 	canvas:SetScript("OnShow", kit.PageShown(function()
 		kit.Refresh()
-		TabsShown()
 	end, content))
 	end
-	local MakeThemes = ns.LazyPageBody(canvas, "Style Themes", MakeBody)
-	local function Pick(i)
-		if MakeThemes("its tab picked") and ShowPart then ShowPart(i) end -- (false: its build stopped partway)
-	end
-	canvas.hubTabs = {
-		{ name = "Style Themes", icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "Themes",
-			onSelect = function() Pick(1) end },
-		{ name = "Style Quick", icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "Quick Settings", own = true,
-			tabOf = "Style General", onSelect = function() Pick(2) end },
-	}
+	ns.MakeStyleGeneralPage = ns.LazyPageBody(canvas, "Style Themes", MakeBody) -- (made first by who shares its preview)
 	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Style Themes", L["Themes"])
+	kit.RegisterSubpage(canvas, "Style Themes", L["Your themes"])
 end
 end) -- (ns.Module "style")

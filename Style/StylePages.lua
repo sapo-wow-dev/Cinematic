@@ -412,7 +412,8 @@ function ns.SettleStyleToGame(reason, only)
 	end
 	if not turned then return false end
 	if ns.BumpSettings then ns.BumpSettings() end
-	if ns.Log then ns.Log("state", ("style pages at the game's look turned off (%s): %s"):format(tostring(reason), turned)) end
+	-- (No reason: a theme only pointed at, put back at once, StyleThemes.lua's ns.WithStyleTheme.)
+	if ns.Log and reason then ns.Log("state", ("style pages at the game's look turned off (%s): %s"):format(tostring(reason), turned)) end
 	return true
 end
 
@@ -1016,7 +1017,7 @@ function ns.PageTabs(content, list, picked, noPalette)
 		text:SetPoint("RIGHT")
 		link:SetSize(text:GetStringWidth() + 4, 16)
 		link:SetPoint("BOTTOMRIGHT", topPanel or panel, "TOPRIGHT", -4, 6)
-		link:SetScript("OnClick", function() ns.OpenOptions("Style Pages") end)
+		link:SetScript("OnClick", function() ns.OpenOptions("Style General") end)
 		link:SetScript("OnEnter", function(self)
 			text:SetTextColor(1, 1, 1)
 			GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")

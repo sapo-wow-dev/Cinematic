@@ -1,11 +1,11 @@
 -- The Themes page's rotating preview (offline, Lua 5.1 via run.py):
 --   python -I Tools/offline/run.py Tools/offline/themespreview.lua <forever|retail> < /dev/null
--- Style > Themes has General's rotating preview of its own (user 2026-11-20),
+-- Your themes (opened from the Style page) has the rotating preview (user 2026-11-20),
 -- on the style lab's real-layout stand-in (Tools/style-lab/frames.lua):
---   the page has it, and it's its own, not General's;
+--   the page has it;
 --   it sits under the page's intro, over the theme picker (the Theme header
---   under it, nothing on it), as wide as General's;
---   a theme picked draws it again, General's too.
+--   under it, nothing on it);
+--   a theme picked draws it again.
 -- Says PASS or FAIL per check; exits 1 on any FAIL.
 local F = dofile("Tools/style-lab/frames.lua")
 local client = ... or "forever"
@@ -30,11 +30,6 @@ if ns.ShowHubPage then ns.ShowHubPage("Style Themes") end
 local preview = ns.themesStylePreview
 Check("the Themes page has a rotating preview", preview ~= nil)
 if not preview then os.exit(1) end
-Check("its own, not General's", preview ~= ns.generalStylePreview)
-Check("as wide as General's", ns.generalStylePreview == nil
-	or math.abs(preview:GetWidth() - ns.generalStylePreview:GetWidth()) < 1,
-	("%s vs %s"):format(tostring(preview:GetWidth()), tostring(ns.generalStylePreview and ns.generalStylePreview:GetWidth())))
-
 -- (The page shown, as the settings window shows it: every frame up to the screen.)
 local up = preview
 while up and up ~= UIParent do
@@ -74,13 +69,10 @@ if header then
 		("preview bottom %s, header top %s"):format(tostring(bottom), tostring(top)))
 end
 
--- (A theme picked draws both previews again.)
-local drawn = { mine = 0, general = 0 }
-local own, general = preview.Refresh, ns.generalStylePreview and ns.generalStylePreview.Refresh
+-- (A theme picked draws it again.)
+local drawn = { mine = 0 }
+local own = preview.Refresh
 preview.Refresh = function(self, ...) drawn.mine = drawn.mine + 1 return own(self, ...) end
-if general then
-	ns.generalStylePreview.Refresh = function(self, ...) drawn.general = drawn.general + 1 return general(self, ...) end
-end
 local db = ns.GetDB()
 local themes = ns.StyleThemeList and ns.StyleThemeList() or {}
 local pick = themes[2] and (themes[2].id or themes[2].key or themes[2][1]) or "slate"

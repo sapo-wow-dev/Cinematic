@@ -10403,6 +10403,34 @@ STEPS[#STEPS + 1] = function()
 	db.cinePageV1 = true
 end
 
+-- A theme reaches each part by a setting of its own since 2026-12-26 (Style/StylePage.lua): unit frames, personal
+-- resources and raid frames were one, tooltips and chat bubbles one, every Vision one. A part the theme was kept off
+-- stays kept off; nothing drawn changes. The live settings, saved profiles, reset points, backups and older shared codes,
+-- and a welcome window demo's cut short by a reload (StyleDemos.lua: its own are up till login puts yours back).
+-- Tools/offline/stylepage.lua. Cost: once ever, three reads a profile.
+local STYLE_PARTS = { Frames = { "Unit", "Personal", "Raid" }, Panels = { "Tooltips", "Bubbles" },
+	Visions = { "AllVisions", "Damage", "Range", "Quest", "Roll", "Emote", "Cards" } }
+function ns.StylePartsForImport(store)
+	if type(store) ~= "table" then return end
+	local demo = type(store.styleDemoRestore) == "table" and store.styleDemoRestore.__reach
+	demo = type(demo) == "table" and demo or nil
+	for old, parts in pairs(STYLE_PARTS) do
+		local key = "styleThemeReach" .. old
+		for _, part in ipairs(parts) do
+			if store[key] == false then store["styleThemeReach" .. part] = false end
+			if demo and demo[old] ~= nil then demo[part] = demo[old] end
+		end
+		store[key] = nil
+		if demo then demo[old] = nil end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.stylePartsV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(db, ns.StylePartsForImport) end
+	db.stylePartsV1 = true
+end
+
 -- The Controls page's Turning and Mouse tabs start off since 2026-12-25, and Turning's two lines (NPCs you talk to,
 -- Enemies you target) on, so the tab's switch is all it takes (the user: new installs and Resets only). A player from
 -- before keeps the old start wherever nothing's said: both tabs on, both lines off. The live settings, saved profiles,

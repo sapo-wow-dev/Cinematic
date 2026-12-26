@@ -36,7 +36,7 @@ ns.OpenOptions("HUD:hud")
 local HUBS = {
 	{ "UI Manager", "HUD:hud" },
 	-- (Camera: no cards since 2026-12-18, its Advanced tab went; checked below.)
-	{ "Atmosphere", "Effects" }, { "Style", "Style General" },
+	{ "Atmosphere", "Effects" }, -- (Style: one page, no cards, since 2026-12-26, stylepage.lua)
 	{ "Visions", "Visions General" }, { "Quality of life", "General" },
 	{ "Help", "Help" }, -- (Addons: the Interface hub's Addons band since 2026-12-09)
 }
@@ -231,10 +231,6 @@ local function Want(hub, keep)
 	end
 	return list
 end
--- (Looks on their feature's own page: its card on Style > Pages opens that.)
-local OWN_LOOKS = { ["Card Vision"] = true, ["Range Vision"] = true, ["Damage Vision"] = true, ["Letterbox"] = true,
-	["Weather"] = true, ["Cooldown Manager"] = true, ["Emote Vision"] = true, ["Quest Vision"] = true,
-	["Roll Vision"] = true }
 local function DotsAsSwitches(label, hub, holder)
 	local states = {}
 	for _, page in ipairs(ns.HubCardPages(hub) or {}) do states[page.name] = page end
@@ -243,11 +239,6 @@ local function DotsAsSwitches(label, hub, holder)
 		local wantState
 		-- (Not "a and false or nil": that gives nil for off.)
 		if page and page.hasSwitch then wantState = page.on and not page.held end
-		-- (Style > Pages: the looks, no icons of the hub since 2026-12-11: on unless greyed off.)
-		-- (Card Vision's card: its look is on the feature's page since 2026-12-21; Range Vision's since 2026-12-25.)
-		if hub == "Style" and (ns.STYLE_PAGES[entry.open] or OWN_LOOKS[entry.open]) then
-			wantState = not ns.PageSwitchOff(entry.open)
-		end
 		Check(entry.state == wantState, ("%s: %s's dot as its switch (%s)"):format(label, entry.open, tostring(wantState)))
 	end
 end
@@ -269,24 +260,6 @@ for _, each in ipairs(HUBS) do
 		local want = Want(hub, function(page)
 			return page.name ~= own and not (hub == "Camera" and page.section == "Special Cams")
 		end)
-		-- (Style > Pages: Cast Bars, Names and Quest Item Button too, no icons
-		-- of the hub, for their Theme ticks; where this client made them.)
-		-- (Only where the page isn't a card of the hub already: Names is a Style page
-		-- again since d6797251, one card, checkup 2026-12-10.)
-		-- (Since 2026-12-11 the looks are Style tabs on their feature pages, Style > Pages their
-		-- gallery: a card each look this client made, but Nameplates' other looks (its card
-		-- opens the row).)
-		if hub == "Style" then
-			want = {}
-			local SKIP = { ["Nameplate Quick"] = true, ["Nameplate Layout"] = true, ["Nameplate Auras"] = true,
-				["Nameplate Marks"] = true }
-			for name in pairs(ns.STYLE_PAGES) do
-				if not SKIP[name] and ns.PageMade(name) then want[#want + 1] = { name = name } end
-			end
-			for name in pairs(OWN_LOOKS) do
-				if ns.PageMade(name) then want[#want + 1] = { name = name } end
-			end
-		end
 		Check(Names(entries) == Names(want) and #entries > 0, ("%s General: a card a page: %s"):format(hub, Names(entries)))
 		local ownCard = false
 		for _, entry in ipairs(entries) do ownCard = ownCard or entry.open == own end
@@ -681,105 +654,6 @@ if main and main.PickTab then
 	-- Favorites: its tab only while you have one.
 	Check(main.favTab ~= nil and main.favTab:IsShown() == (ns.HasFavorites and ns.HasFavorites() or false),
 		"Cinematic page: the Favorites tab only with a favorite")
-end
-
--- Style > General and Pages (2026-12-06, the user: "style in the new menu
--- layout is not great. its like a mile long", then "Tab next to General"):
--- General the preview and the theme strip, no cards; Pages the cards, two a
--- row, each Style page's Theme tick and Use General arrow on its card; the
--- top row General, Pages, Themes, the one shown lit.
-do
-	local styleCards = made.Style
-	local canvas = ns.settingsCanvases["Style General"]
-	local preview = ns.generalStylePreview
-	Check(styleCards ~= nil and styleCards == ns.stylePagesCards and styleCards.columns == 2,
-		"Style Pages: its cards two a row (" .. tostring(styleCards and styleCards.columns) .. ")")
-	local labels = {}
-	local tabs = canvas and canvas.content and canvas.content.pageTabs and canvas.content.pageTabs.frames or {}
-	for _, tab in ipairs(tabs) do
-		local text = tab.text or tab.label or tab.Text
-		labels[#labels + 1] = tostring(text and text.GetText and text:GetText() or tab.GetText and tab:GetText())
-	end
-	-- (All Visions last, the look every Vision shares: Visions General's Style tab till
-	-- 2026-12-11, the user's pick.)
-	local want = { L["General"], L["Pages"], L["Themes"] }
-	if ns.ModuleLoaded("visions") then want[#want + 1] = L["All Visions"] end
-	Check(table.concat(labels, ",") == table.concat(want, ","),
-		"Style General: its tabs " .. table.concat(labels, ","))
-	-- (The stand-in's IsVisible is the frame's own: its part's frame asked.)
-	local part = styleCards and styleCards:GetParent()
-	ns.OpenOptions("Style General")
-	Check(canvas and canvas:IsShown() and preview and preview:IsShown() and part and not part:IsShown(),
-		"Style General: the preview, no cards")
-	ns.OpenOptions("Style Pages")
-	Check(canvas and canvas:IsShown() and part and part:IsShown() and preview
-		and (not preview:IsShown() or ns.StylePreviewIsPopped(preview)), "Style Pages: the cards, no preview")
-	-- (A tick on each card of a page with a theme part, those only; Cast
-	-- Bars' and Names' cards among them.)
-	local parts = { ["Unit Style"] = true, ["Raid Style"] = true, ["Action Style"] = true, ["Personal Style"] = true,
-		["Tooltip Style"] = true, ["Nameplate Style"] = true, ["Name Style"] = true, ["Cast Bar Style"] = true,
-		["Bubble Style"] = true, ["Visions Style"] = true, ["Damage Vision"] = true, ["Quest Vision"] = true,
-		["Roll Vision"] = true, ["Card Vision"] = true, ["Emote Vision"] = true,
-		["Range Vision"] = true }
-	local wrong, ticked = {}, {}
-	for _, card in ipairs(styleCards and styleCards.cards or {}) do
-		local open = card.entry.open
-		if card.themeTick then ticked[#ticked + 1] = open end
-		if (card.themeTick ~= nil) ~= (parts[open] == true and (ns.settingsCanvases[open] ~= nil or ns.IsHubPage(open))) then
-			wrong[#wrong + 1] = open
-		end
-	end
-	Check(#wrong == 0, "Style Pages: a Theme tick on each card of a theme part, those only: "
-		.. (#wrong == 0 and table.concat(ticked, ",") or ("wrong " .. table.concat(wrong, ","))))
-	-- (Every page the list under the preview had a Use General for, before
-	-- 2026-12-06: its arrow on a card here, none lost to a page that's no icon.)
-	local shared = { "Unit Style", "Raid Style", "Personal Style", "Tooltip Style", "Cast Bar Style", "Bubble Style",
-		"Visions Style", "Damage Vision", "Quest Vision", "Roll Vision", "Card Vision",
-		"Emote Vision" }
-	local arrowed, lost = {}, {}
-	for _, card in ipairs(styleCards and styleCards.cards or {}) do
-		if card.useGeneral then arrowed[card.entry.open] = true end
-	end
-	for _, name in ipairs(shared) do
-		if (ns.settingsCanvases[name] or ns.IsHubPage(name)) and not arrowed[name] then lost[#lost + 1] = name end
-	end
-	Check(#lost == 0, "Style Pages: a Use General arrow for each page with shared settings: "
-		.. (#lost == 0 and "all" or ("missing " .. table.concat(lost, ","))))
-	-- (Use General: shown while a page has its own font, a click puts it back.)
-	local tooltipCard
-	for _, card in ipairs(styleCards and styleCards.cards or {}) do
-		if card.entry.open == "Tooltip Style" then tooltipCard = card end
-	end
-	local back = tooltipCard and tooltipCard.useGeneral
-	Check(back ~= nil, "Style Pages: Tooltips' card has a Use General arrow")
-	if back and canvas then
-		local db = ns.GetDB()
-		local was = db.tooltipFont
-		db.tooltipFont = "Cinematic test font"
-		canvas:Hide()
-		ns.OpenOptions("Style Pages")
-		Check(back:IsShown(), "Style Pages: its own font, the arrow shows")
-		back:GetScript("OnClick")(back)
-		Check(db.tooltipFont ~= "Cinematic test font" and not back:IsShown(), "Style Pages: a click puts it back, the arrow gone ("
-			.. tostring(db.tooltipFont) .. ")")
-		db.tooltipFont = was
-		canvas:Hide()
-	end
-	-- (Hovered: its tip says what it follows.)
-	if tooltipCard then
-		local lines = {}
-		local AddLine, SetText, Show = GameTooltip.AddLine, GameTooltip.SetText, GameTooltip.Show
-		GameTooltip.SetText = function(_, text) lines[#lines + 1] = text end
-		GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
-		GameTooltip.Show = function() end
-		tooltipCard:GetScript("OnEnter")(tooltipCard)
-		GameTooltip.AddLine, GameTooltip.SetText, GameTooltip.Show = AddLine, SetText, Show
-		tooltipCard:GetScript("OnLeave")(tooltipCard)
-		local last = lines[#lines]
-		Check(last == L["Follows General"] or last == L["From the theme"] or (last or ""):find(L["Its own:"], 1, true) ~= nil,
-			"Style Pages: Tooltips' tip says what it follows: " .. table.concat(lines, " | "))
-	end
-	ns.OpenOptions("Style General")
 end
 
 -- The groups' own pages are gone (2026-12-26): a group's old name (a favorite, a link, /cine find) opens its hub's

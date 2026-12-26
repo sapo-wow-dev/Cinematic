@@ -328,7 +328,7 @@ local function MakeHome()
 	page.panel = K.Box(page, 0, TITLE_H + (#PARTS + 1) * PART_H + 2)
 	page.title = K.Title(page.panel, 0, L["Look"])
 	local column = K.Column(page.panel, TITLE_H, (#PARTS + 1) * PART_H, 0, WIDTH)
-	page.theme = K.Line(column, 1, PART_H, L["Theme"], function() ns.OpenOptions("Style Themes") end)
+	page.theme = K.Line(column, 1, PART_H, L["Theme"], function() ns.OpenOptions("Style General") end)
 	page.parts = {}
 	for i, part in ipairs(PARTS) do
 		local line = K.Line(column, i + 1, PART_H, L[LABEL[part]], function() P.Open(part) end)

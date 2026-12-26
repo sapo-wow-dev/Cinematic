@@ -63,7 +63,8 @@ local function Run(ns, _, _, Flush)
 		end
 		if line[1] then Over(tile.hub.frame, line[1]) end
 		local keys = ns.PageSwitchKeys(root)
-		local key = keys[1]
+		-- (The Style page has no switch; Overrides, Interface Recolor and All Visions, opened from it, have their own.)
+		local key = keys[1] or ns.PageSwitchKeys(name)[1]
 		for _, each in ipairs(body) do
 			if each == key and #keys == 1 then Fail(("%s (tab %s): its switch %s drawn twice"):format(root, name, key)) end
 		end

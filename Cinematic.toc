@@ -307,6 +307,7 @@ Style\CooldownPage.lua
 Style\ActionBarPage.lua
 Style\PersonalPage.lua
 Style\TooltipPage.lua
+Style\StylePage.lua
 Style\TextPageKit.lua
 Style\CombatTextMenu.lua
 Style\SelfTextMenu.lua

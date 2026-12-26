@@ -177,10 +177,8 @@ if leaveOut then
 	end
 	Check(#stray == 0, ("no line hung loose (a left-out one's): %s; not made: %s"):format(
 		#stray > 0 and table.concat(stray, ", ") or "none", table.concat(hidden, ", ")))
-	-- (No Style line since 2026-12-09, the user: "remove style from the left
-	-- nav since we have it in this general tab": its hub shows in the
-	-- Cinematic page under its tab, menu.inPage.)
-	Check(style == nil, "no Style line: its hub is in the Cinematic page's Style tab")
+	-- (One page with a line of its own since 2026-12-26, Style/StylePage.lua.)
+	Check(style ~= nil, "the Style line made")
 else
 	Check(#hidden == 0, ("all loaded: every line made (%d not: %s)"):format(#hidden, table.concat(hidden, ", ")))
 	-- (One line an area since 2026-12-26, none under it.)
@@ -277,9 +275,8 @@ if leaveOut then
 	-- A loaded part's page still opens itself.
 	local before = #opened
 	ns.OpenOptions("Style")
-	local cine = Named("Cinematic")
-	Check(#opened == before + 1 and opened[#opened] == (cine and cine.id) and ns.HubInPage() == "Style",
-		("Style asked for: the Cinematic page, the hub in its Style tab (%s)"):format(tostring(ns.HubInPage())))
+	Check(#opened == before + 1 and opened[#opened] == (style and style.id) and ns.HubInPage() == nil,
+		("Style asked for: its own line (%s)"):format(tostring(ns.HubInPage())))
 	Check(ns.HasOptionsPage("Style") == true, "Style reads as a page")
 else
 	Check(#leftOut == 0 and main.showUnloaded == nil and next(ns.unloadedButtons or {}) == nil,

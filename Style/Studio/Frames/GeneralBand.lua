@@ -38,8 +38,8 @@ local PANEL_SHAPES = {
 
 ns.StyleFrame("general", {
 	-- (sub: the Themes row they're on, General > Themes; the Studio's crumbs need one.)
-	label = L["Everything"], band = "General", sub = "Themes", subRank = 0, page = "Style Themes",
-	-- (Both of General's pages open it; the editor sits on Themes' Quick settings.)
+	label = L["Everything"], band = "General", sub = "Themes", subRank = 0, page = "Style General",
+	-- (Its settings are the Style page's Fonts, bars, shapes, StylePage.lua, which gives it a refresh of its own.)
 	pages = { ["Style General"] = false, ["Style Themes"] = false },
 	switch = "styleGeneral",
 	refresh = RefreshGeneral,
@@ -197,7 +197,7 @@ do
 		status = function()
 			if not Ringed() then
 				return L["These colors come from a theme: with the game's look there's nothing to color. Pick a theme."], "warn",
-					L["Open"], function() ns.OpenOptions("Style Themes") end
+					L["Open"], function() ns.OpenOptions("Style General") end
 			end
 		end,
 		parts = parts,

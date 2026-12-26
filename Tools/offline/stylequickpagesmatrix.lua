@@ -63,7 +63,6 @@ Matrix.Run({
 		{ "reach=off", "switch=off" },
 		-- (The Minimap: no part, doesn't follow them: left off.)
 		{ "page=minimapStyle", "switch=off" },
-		{ "page=minimapStyle reach=off", "no part" },
 	},
 })
 -- luacheck: pop

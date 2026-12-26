@@ -8,8 +8,8 @@
 --    Nameplates, Quest Vision) shows them as a second row, the look's own tab picked.
 -- 3. The Style tab of a row opens the look last picked there.
 -- 4. Combat Text: an icon of its own in the Interface hub's Combat group.
--- 5. Style > Pages: a card for every look made, each opening its look's page.
--- 6. All Visions (Visions Style): a tab of Style General's named All Visions (the user
+-- 5. The Style page (one page since 2026-12-26): a row for every look made, its name opening its page.
+-- 6. All Visions (Visions Style): opened from the Style page (the user
 --    2026-12-11: "i dont think i like it here", on Visions General's Style tab), Visions
 --    General no tabs; with Style left out, Visions General's Style tab as before.
 -- nostyle: Style left out (Load Style unticked): only the Visions' and Atmosphere effects'
@@ -104,7 +104,9 @@ for _, page in ipairs(made) do
 	local content = Content(page)
 	local tabs = content and content.pageTabs
 	-- (Retail: no Text on You, so Combat Text alone, no tab row, nor its All styles link.)
-	local alone = ns.isRetail and page == "Combat Text Style"
+	-- (All Visions: a page opened from Style's, "< Style" over it, since 2026-12-26.)
+	local alone = ns.isRetail and page == "Combat Text Style" or page == "Visions Style" and not noStyle
+	if page == "Visions Style" and not noStyle then Check(content.styleBack ~= nil, page .. ": < Style over it") end
 	Check((tabs ~= nil) ~= alone, page .. (alone and ": no tabs (alone)" or ": has tabs"))
 	if tabs then
 		local styleTabs, unnamed = 0, 0
@@ -115,12 +117,7 @@ for _, page in ipairs(made) do
 		-- (Only tabs in frames: the first row's line once sat among them, read as a "nil" tab by
 		-- Dev/PlateMatchTest's quickpage. It's tabs.extra.)
 		Check(unnamed == 0, page .. ": every frame in its tab list a named tab (" .. unnamed .. " not)")
-		if page == "Visions Style" and not noStyle then
-			local labels = Row(tabs.frames)
-			Check(styleTabs == 0 and table.concat(labels, ", ")
-				== table.concat({ L["General"], L["Pages"], L["Themes"], L["All Visions"] }, ", "),
-				page .. ": Style General's tabs, All Visions last, no Style tab (" .. table.concat(labels, ", ") .. ")")
-		elseif page == "Combat Text Style" or page == "Self Text Style" then
+		if page == "Combat Text Style" or page == "Self Text Style" then
 			Check(styleTabs == 0, page .. ": its own tab names, no Style tab (" .. styleTabs .. ")")
 		else
 			Check(styleTabs == 1, page .. ": one Style tab (" .. styleTabs .. ")")
@@ -178,7 +175,7 @@ if not noStyle and ns.PageMade("Nameplate Auras") and ns.PageMade("Nameplates") 
 	end
 end
 
--- 3b. Each look's "All styles" link: there with Style, none without; it opens Style > Pages.
+-- 3b. Each look's "All styles" link: there with Style, none without; it opens the Style page.
 for _, page in ipairs(made) do
 	local content = Content(page)
 	local link = content and content.allStylesLink
@@ -198,7 +195,7 @@ if not noStyle and made[1] then
 		RunTimers()
 		link:GetScript("OnClick")(link, "LeftButton")
 		RunTimers()
-		Check(ns.PageOnScreen("Style Pages"), made[1] .. "'s All styles opens Style > Pages")
+		Check(ns.PageOnScreen("Style General"), made[1] .. "'s All styles opens the Style page")
 	end
 end
 
@@ -212,26 +209,23 @@ if not noStyle and ns.PageMade("Combat Text Style") then
 		"Combat Text: an icon in the Interface hub's Combat group (" .. tostring(found and (found.band or found.group)) .. ")")
 end
 
--- 5. Style > Pages: every look as a card.
+-- 5. The Style page: a row for every part, each opening its page (Smart, Vitals: from their own pages only).
 if not noStyle then
-	ns.OpenOptions("Style Pages")
+	ns.OpenOptions("Style General")
 	RunTimers()
-	local cards = ns.stylePagesCards
-	Check(cards ~= nil, "Style > Pages: the gallery is made")
-	local opens = {}
-	for _, card in ipairs(cards and cards.cards or {}) do opens[card.entry.open] = card end
-	local SKIP = { ["Nameplate Marks"] = true } -- (Nameplates' rules' grid, opened from its Style page)
+	-- (Drawn by hand: this stand-in has the page shown already, no OnShow; stylepage.lua opens it as the window does.)
+	local P, opens = ns.stylePage, {}
+	if P then P.Draw() end
+	Check(P ~= nil and #P.rows > 0, "Style: its rows are made")
+	for _, row in ipairs(P and P.rows or {}) do opens[row.part.page] = row end
+	local SKIP = { ["Nameplate Marks"] = true, ["Vitals Style"] = true }
 	for _, page in ipairs(made) do
-		if not SKIP[page] then Check(opens[page] ~= nil, "Style > Pages: a card for " .. page) end
+		if not SKIP[page] then Check(opens[page] ~= nil, "Style: a row for " .. page) end
 	end
-	-- (Its look on the feature's own page: Card Vision's; the Letterbox's and Weather's since 2026-12-26.)
-	local OWN = { ["Card Vision"] = true, ["Letterbox"] = true, ["Weather"] = true, ["Cooldown Manager"] = true,
-		["Range Vision"] = true, ["Damage Vision"] = true, ["Emote Vision"] = true, ["Quest Vision"] = true, ["Roll Vision"] = true }
-	for open, card in pairs(opens) do
-		Check(ns.STYLE_PAGES[open] == true or OWN[open] == true,"Style > Pages: " .. open .. "'s card opens a look")
-		card:GetScript("OnClick")(card, "LeftButton")
+	for page, row in pairs(opens) do
+		row.open:GetScript("OnClick")(row.open, "LeftButton")
 		RunTimers()
-		Check(ns.PageOnScreen(open), "Style > Pages: " .. open .. "'s card opens it")
+		Check(ns.PageOnScreen(page), "Style: " .. page .. "'s name opens it")
 	end
 end
 
@@ -248,20 +242,6 @@ if ns.PageMade("Visions Style") then
 		Check(toAll ~= nil, "Style left out: Visions General keeps its Style tab to All Visions")
 	else
 		Check(general ~= nil and general.pageTabs == nil, "Visions General: no tabs, All Visions not here")
-		ns.OpenOptions("Style General")
-		RunTimers()
-		local styleGeneral = Content("Style General")
-		local tab
-		for _, each in ipairs(styleGeneral and styleGeneral.pageTabs and styleGeneral.pageTabs.frames or {}) do
-			if each.switchPage == "Visions Style" then tab = each end
-		end
-		Check(tab ~= nil and tab.label and tab.label:GetText() == L["All Visions"],
-			"Style General: an All Visions tab (" .. tostring(tab and tab.label and tab.label:GetText()) .. ")")
-		if tab and tab:GetScript("OnClick") then
-			tab:GetScript("OnClick")(tab, "LeftButton")
-			RunTimers()
-			Check(ns.PageOnScreen("Visions Style"), "Style General's All Visions tab opens it")
-		end
 	end
 end
 

@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-26", page = "Style General", title = "Style's new page",
+		text = "Pick a theme from the strip and see it live on top. Then choose Theme, My own or Off for each part of your " ..
+			"interface, and undo a theme in one click. Your settings are kept." },
 	{ date = "2026-12-25", page = "Quest Vision", title = "Quest Vision's new page",
 		text = "Quest marks are now medals that fill as you progress." },
 	{ date = "2026-12-25", page = "Heal Vision", title = "Heal Vision: one page and a critical glow",

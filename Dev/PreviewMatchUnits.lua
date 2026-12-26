@@ -1325,7 +1325,7 @@ local function Begin(r)
 		CinematicDB.previewMatchUnitsKept.theme = ns.StyleSnapshot()
 	end
 	Log(("themes to read: %d (your theme %s, themes reach the frames: %s)"):format(#run.themes, tostring(db.styleTheme),
-		tostring(db.styleThemeReachFrames ~= false)))
+		tostring(db.styleThemeReachUnit ~= false)))
 	local okTot, tot = pcall(GetCVar, "showTargetOfTarget")
 	Log("the game's Target of Target setting (showTargetOfTarget): " .. tostring(okTot and tot))
 	Log(("start: %s %s, screen %dx%d, UI scale %s; ufStyle=%s, Style on %s, theme layout %s, look %s; read first: %s"):format(

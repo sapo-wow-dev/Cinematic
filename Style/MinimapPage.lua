@@ -535,7 +535,7 @@ local function Places()
 end
 local ROWS = {
 	home = { title = "Look",
-		{ t = "nav", l = "Theme", open = function() ns.OpenOptions("Style Themes") end, sum = function()
+		{ t = "nav", l = "Theme", open = function() ns.OpenOptions("Style General") end, sum = function()
 			local theme = ns.ActiveStyleTheme and ns.ActiveStyleTheme()
 			return theme and L[theme.name] or L["The game's"]
 		end },

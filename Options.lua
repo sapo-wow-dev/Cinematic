@@ -3617,10 +3617,10 @@ ns.PART_HUBS = { { part = "visions", hub = "Visions" }, { part = "style", hub = 
 	{ part = "qol", hub = "Quality of life" } } -- (its Wheels band too)
 menu.hidden = {} -- (key -> true: a line not made, a left-out part's or one under it)
 -- Hubs with no line of their own, shown inside the Cinematic page under their
--- tab instead (menu.HubFrameInto): the user 2026-12-09, "remove style from the
--- left nav since we have it in this general tab". Not menu.hidden: their pages
--- are there, ns.OpenOptions opens them on the Cinematic page.
-menu.inPage = { Style = true }
+-- tab instead (menu.HubFrameInto). None since 2026-12-26: Style, the only one
+-- (2026-12-09), is one page with a line of its own again, right after Visions.
+-- Not menu.hidden: their pages are there, ns.OpenOptions opens them on the Cinematic page.
+menu.inPage = {}
 -- Whether a line's page is a left-out part's (its hub, or a line under it).
 function menu.LeftOut(key, parent)
 	if parent then return menu.hidden[parent] == true end
@@ -5228,14 +5228,14 @@ do
 			["Interface/Info"] = { 0.45, 0.75, 0.45 },
 			["Visions/Combat"] = { 0.85, 0.3, 0.25 }, ["Visions/World"] = { 0.35, 0.6, 0.9 },
 			["Visions/Moments"] = { 0.7, 0.45, 0.85 } }, pages = {
-			{ "Style General", "Interface\\Icons\\INV_Misc_Gear_08", label = "General" },
-			{ "Style Themes", "Interface\\Icons\\INV_Misc_Gear_08", tabOf = "Style General" }, -- (GeneralStyle.lua: the theme + Quick Settings)
-			{ "Style Overrides", "Interface\\Icons\\INV_Misc_Gear_08", tabOf = "Style General" }, -- (StyleOverrides.lua)
-			{ "Interface Recolor", "Interface\\Icons\\INV_Misc_Gem_01", tabOf = "Style General" }, -- (InterfaceRecolor.lua: the Themes tab's last)
+			{ "Style General", "Interface\\Icons\\INV_Misc_Gear_08", label = "Style" }, -- (StylePage.lua: one page, 2026-12-26; forget: its line opens it, not one of these)
+			{ "Style Themes", "Interface\\Icons\\INV_Misc_Gear_08", label = "Your themes", tabOf = "Style General", forget = true }, -- (GeneralStyle.lua)
+			{ "Style Overrides", "Interface\\Icons\\INV_Misc_Gear_08", tabOf = "Style General", forget = true }, -- (StyleOverrides.lua)
+			{ "Interface Recolor", "Interface\\Icons\\INV_Misc_Gem_01", tabOf = "Style General", forget = true }, -- (InterfaceRecolor.lua: the Themes tab's last)
 			-- (All Visions, the look every Vision shares (VisionsStyle.lua): a tab of Style General's
 			-- since 2026-12-11, the user ("i dont think i like it here. should just be per vision"):
 			-- Visions General's Style tab that morning. With Style left out: still there, PageGroups.)
-			{ "Visions Style", "Interface\\Icons\\INV_Misc_Book_11", label = "All Visions", tabOf = "Style General" },
+			{ "Visions Style", "Interface\\Icons\\INV_Misc_Book_11", label = "All Visions", tabOf = "Style General", forget = true },
 			-- (Every frame's, Vision's and effect's look: a Style tab on its own page since
 			-- 2026-12-11, the user ("style per page, a master page that shows all the
 			-- styles"): each in its feature's hub below, tabOf its page; ns.STYLE_PAGES.
@@ -22532,6 +22532,7 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	["Emote Vision Style"] = "Emote Vision", -- (one page since 2026-12-25, Visions/EmotePage.lua)
 	["Quest Talk Style"] = "Quest Vision", ["Quest Item Style"] = "Quest Vision", -- (one page since 2026-12-25, Visions/QuestPage.lua)
 	["Roll Style"] = "Roll Vision", -- (one page since 2026-12-25, Visions/RollPage.lua)
+	["Style Pages"] = "Style General", ["Style Quick"] = "Style General", -- (one page since 2026-12-26, Style/StylePage.lua)
 	["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather", -- (one page each since 2026-12-26, VisualsPages.lua)
 	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
@@ -22588,6 +22589,7 @@ function ns.OpenOptions(page)
 		ns.ShowHubTab(mainCanvas.hubIn)
 	end
 	if page and ns.CardsOldPage then ns.CardsOldPage(page) end
+	if page == "Style Quick" and ns.StylePageAt then ns.StylePageAt("more") end
 	if page and ns.UnitOldPage then ns.UnitOldPage(page) end -- (your cast bar's old tab: Cast Bars, at your bar)
 	page = MOVED_PAGES[page] or page
 	if page and ns.PlateOldPage then page = ns.PlateOldPage(page) end -- (Quick, Layout...: Nameplate Style, there)

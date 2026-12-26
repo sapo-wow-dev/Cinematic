@@ -506,7 +506,7 @@ local function MakePage(spec)
 		local one = K.Column(page.panel, TITLE_H, looks * PART_H, 0, K.COL_W)
 		local two = K.Column(page.panel, TITLE_H, #spec.ids * PART_H, K.COL_X, K.COL_W)
 		page.looks, page.kinds = {}, {}
-		if spec.theme then page.theme = K.Line(one, 1, PART_H, L["Theme"], function() ns.OpenOptions("Style Themes") end) end
+		if spec.theme then page.theme = K.Line(one, 1, PART_H, L["Theme"], function() ns.OpenOptions("Style General") end) end
 		for i, part in ipairs(spec.parts) do
 			page.looks[part.t] = K.Line(one, i + (spec.theme and 1 or 0), PART_H, L[TITLE[part.t]], function() P.Open(part.t) end)
 		end

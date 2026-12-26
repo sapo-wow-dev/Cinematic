@@ -273,6 +273,7 @@ function ns.ExportProfile(name, longForm)
 		-- (20270110: the Shoulder Cam is one page, its tabs' switches gone, ns.ShoulderPageForImport.)
 		-- (20270111: Enable Style is over the game's own frames only, ns.StyleOwnLooksForImport.)
 		-- (20270112: CineMode's settings are one card, your own rule beside the switches, ns.CinePageForImport.)
+		-- (20270113: a theme reaches each part by a setting of its own, ns.StylePartsForImport.)
 		-- (20270114: Turning and Mouse Look start off, Turning's two lines on, ns.ControlsStartForImport.)
 		defaultsSince = 20270114,
 	}
@@ -505,6 +506,10 @@ function ns.ReadSharedProfile(text)
 	-- (And CineMode's exit rule in the switches' place, and its tabs' switches, before 20270112. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270112 and ns.CinePageForImport then
 		ns.CinePageForImport(data.settings)
+	end
+	-- (And the theme kept off several parts by one setting, before 20270113. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270113 and ns.StylePartsForImport then
+		ns.StylePartsForImport(data.settings)
 	end
 	-- (And Turning and Mouse Look on, Turning's two lines off, left out as the start before 20270114. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270114 and ns.ControlsStartForImport then
