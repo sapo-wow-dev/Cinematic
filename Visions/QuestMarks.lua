@@ -107,12 +107,17 @@ local function Art(texture)
 	art.icon = Tex(top, nil, "ARTWORK", 1)
 	art.icon2 = Tex(top, nil, "ARTWORK", 2, true)
 	art.flash = Tex(top, T .. "CraftFlare", "OVERLAY", 1, true, { 1, 0.91, 0.59 })
+	-- (Hidden but for its half second, and never without a size: till its first flash it was its file's own, 512 across, on
+	-- every mark's plate, and the game keeps plates apart by all that's on them. Tools/tests/plate-stacking.md.)
+	art.flash:SetSize(1, 1)
 	art.flash:SetAlpha(0)
+	art.flash:Hide()
 	local group = art.flash:CreateAnimationGroup()
 	local fade = group:CreateAnimation("Alpha")
 	fade:SetFromAlpha(0.9)
 	fade:SetToAlpha(0)
 	fade:SetDuration(0.5)
+	group:SetScript("OnFinished", function() art.flash:Hide() end)
 	art.lit = group
 	arts[texture] = art
 	return art
@@ -188,6 +193,7 @@ function ns.DrawQuestMark(texture, look, size, kind, share, gray)
 	if grew then
 		art.flash:SetSize(size * 1.7, size * 1.7)
 		art.lit:Stop()
+		art.flash:Show()
 		art.lit:Play()
 	end
 	return true

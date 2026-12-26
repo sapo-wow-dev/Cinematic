@@ -122,3 +122,385 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug platestack: what lifts a plate far over its mob, by the game's
+-- stacking (Tools/tests/plate-stacking.md). Run q1155: a pirate's plate stood
+-- ~50 px over the target's with CineMode off, ~430 px in it, no plate asleep.
+-- The game spaces plates by what is drawn on them, and a plate's place can't
+-- be read, so each enemy plate gets a colored square (your target's magenta)
+-- and the screenshots are measured, one thing changed at a time.
+-- (In this file, not one of its own: a new file needs a game restart.)
+-- The user: "only happens with quest vision on". Its mark's flash had no size
+-- till it first flashed, so it was its file's, 512 across, on every marked plate.
+--   1 cause  hands off once you stand there. In CineMode: as it is (the flash
+--            fixed), the old flash, that with a box of one size on every plate,
+--            as it is; Quest Sense's answer held on the marks, that with the
+--            box; nothing of ours; your target's plate faded, then hidden;
+--            stacking off. Every part's size in the log.
+do
+	local Steps = ns.TestSteps
+	local STACK = "nameplateStackingTypes"
+	local COLORS = { { "magenta", 1, 0, 1 }, { "cyan", 0, 1, 1 }, { "yellow", 1, 1, 0 }, { "green", 0, 1, 0 },
+		{ "blue", 0, 0, 1 }, { "white", 1, 1, 1 } }
+	local CVARS = { STACK, "nameplateOverlapV", "nameplateOverlapH", "nameplateMotionSpeed", "nameplateShowEnemies",
+		"nameplateShowAll", "nameplateForceShowUnitName", "nameplateTargetRadialPosition", "nameplateSize", "nameplateMinScale",
+		"nameplateMaxScale", "nameplateMinScaleDistance", "nameplateMaxScaleDistance", "nameplateSelectedScale" }
+	local seen = {} -- { plate =, unit =, color = }, your target's first
+	local boxes, marks, boxed = {}, {}, {} -- (kept for good: a frame can't be thrown away)
+	local hiding = {} -- [region or frame] = true: shown before, held hidden
+	local oldFlash, answering = {}, {} -- (the marks changed: see OldFlash, Answer)
+	local targetMode -- "faded" or "hidden": your target's plate; nil: left alone
+	local driver = CreateFrame("Frame")
+	driver:Hide()
+
+	local function EnemyPlates()
+		local list = {}
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local unit = plate.UnitFrame and Steps.UnitOf(plate)
+			if unit and ns.Flag(UnitCanAttack("player", unit)) and not ns.Flag(UnitIsDead(unit)) then
+				list[#list + 1] = { plate = plate, unit = unit }
+			end
+		end
+		table.sort(list, function(a, b) return a.unit < b.unit end)
+		return list
+	end
+
+	-- What on a unit frame is ours: made on it, and not under a name of the
+	-- game's.
+	local function Ours(unitFrame)
+		local game = {}
+		for key, value in pairs(unitFrame) do
+			if type(value) == "table" and not tostring(key):find("^cine") then game[value] = true end
+		end
+		local list = {}
+		for _, region in ipairs({ unitFrame:GetRegions() }) do
+			if not game[region] then list[#list + 1] = region end
+		end
+		for _, child in ipairs({ unitFrame:GetChildren() }) do
+			if not game[child] then list[#list + 1] = child end
+		end
+		return list
+	end
+
+	-- Each frame: the game and our own code show these again.
+	local function Hold()
+		for part in pairs(hiding) do part:Hide() end
+		local target = seen[1] and seen[1].plate.UnitFrame
+		if target and targetMode then
+			if targetMode == "hidden" then
+				target:Hide()
+			else
+				if not target:IsShown() then target:Show() end
+				target:SetAlpha(0)
+			end
+		end
+	end
+	driver:SetScript("OnUpdate", Hold)
+	ns.plateStackHold = function() if driver:IsShown() then Hold() end end -- (Tools/offline/platestackkit.lua)
+
+	local function HideOurs()
+		for _, each in ipairs(seen) do
+			local frame = each.plate.UnitFrame
+			for _, part in ipairs(frame and Ours(frame) or {}) do
+				if ns.Flag(part:IsShown()) then hiding[part] = true end
+			end
+		end
+		local n = 0
+		for _ in pairs(hiding) do n = n + 1 end
+		return n
+	end
+	local function ShowOurs()
+		for part in pairs(hiding) do pcall(part.Show, part) end
+		wipe(hiding)
+	end
+
+	local function MakeFrames()
+		for i, color in ipairs(COLORS) do
+			if not marks[i] then
+				local box = CreateFrame("Frame", nil, UIParent)
+				local clear = box:CreateTexture(nil, "BACKGROUND") -- (the game measures what is drawn)
+				clear:SetColorTexture(0, 0, 0, 0)
+				clear:SetAllPoints()
+				boxes[i] = box
+				local mark = CreateFrame("Frame", nil, UIParent)
+				mark:SetSize(12, 12)
+				local fill = mark:CreateTexture(nil, "OVERLAY")
+				fill:SetColorTexture(color[2], color[3], color[4], 1)
+				fill:SetAllPoints()
+				mark:Hide()
+				marks[i] = mark
+			end
+		end
+	end
+
+	local function Gather(r)
+		MakeFrames()
+		wipe(seen)
+		local target = C_NamePlate.GetNamePlateForUnit("target")
+		for _, each in ipairs(EnemyPlates()) do
+			if each.plate == target then table.insert(seen, 1, each) else seen[#seen + 1] = each end
+		end
+		while #seen > #COLORS do table.remove(seen) end
+		local words = {}
+		for i, each in ipairs(seen) do
+			each.color = COLORS[i][1]
+			marks[i]:SetParent(each.plate)
+			marks[i]:SetFrameStrata("HIGH")
+			marks[i]:ClearAllPoints()
+			marks[i]:SetPoint("CENTER", each.plate, "CENTER")
+			marks[i]:Show()
+			words[#words + 1] = each.color .. " " .. each.unit .. (each.plate == target and " (target)" or "")
+		end
+		r:Log("marked: " .. table.concat(words, ", "))
+	end
+
+	-- A box on a plate (its size), or the plate its own measure again (nil).
+	local function Box(i, wide, high)
+		local each = seen[i]
+		local ok, err
+		if wide then
+			ok, err = pcall(function()
+				boxes[i]:SetParent(each.plate)
+				boxes[i]:SetSize(wide, high)
+				boxes[i]:ClearAllPoints()
+				boxes[i]:SetPoint("CENTER", each.plate, "CENTER")
+				each.plate:SetStackingBoundsFrame(boxes[i])
+			end)
+			if ok then boxed[each.plate] = true end
+		else
+			ok, err = pcall(each.plate.SetStackingBoundsFrame, each.plate, each.plate)
+			if ok then boxed[each.plate] = nil end
+		end
+		return ok, err
+	end
+
+	local function Stacking(on)
+		return pcall(C_CVar.SetCVarBitfield, STACK, (Enum.NamePlateStackType and Enum.NamePlateStackType.Enemy) or 1, on)
+	end
+	-- The quest marks on the plates: { art =, texture =, size = }.
+	local function QuestMarks()
+		local list = {}
+		for texture, what in pairs(ns.QuestMarkShows and ns.QuestMarkShows() or {}) do
+			local art = ns.QuestMarkArt(texture)
+			for _, each in ipairs(EnemyPlates()) do
+				if art and what.unit == each.unit and ns.Flag(texture:IsVisible()) then
+					list[#list + 1] = { art = art, texture = texture, size = what.size or 28 }
+				end
+			end
+		end
+		return list
+	end
+	-- The mark's flash as it was till 2026-12-26 (see-through, no size of its own), or as it is.
+	local function OldFlash(r, on)
+		for _, mark in ipairs(on and QuestMarks() or oldFlash) do
+			local flash = mark.art.flash
+			flash:SetSize(on and 0 or 1, on and 0 or 1)
+			flash:SetShown(on)
+			if on then
+				oldFlash[#oldFlash + 1] = mark
+				if r then
+					local ok, wide, high = pcall(flash.GetSize, flash)
+					r:Log("the old flash's size: " .. (ok and Steps.Show(wide) .. " x " .. Steps.Show(high) or "unreadable"))
+				end
+			end
+		end
+		if not on then wipe(oldFlash) end
+	end
+	-- Quest Sense's answer held as it is a moment in (its shaft and flash are bigger than the mark).
+	local function Answer(on)
+		for _, mark in ipairs(on and QuestMarks() or answering) do
+			ns.DrawQuestAnswer(mark.texture, on and 0.3 or -1, mark.size, 1)
+			if on then answering[#answering + 1] = mark end
+		end
+		if not on then wipe(answering) end
+	end
+	local function BoxAll(r, on)
+		local good, why = 0, nil
+		for i in ipairs(seen) do
+			local ok, err = Box(i, on and 130, on and 34)
+			if ok then good = good + 1 else why = err end
+		end
+		if on then
+			r:Verdict(good == #seen, ("one box size taken on %d of %d plates%s"):format(good, #seen,
+				why and (" (" .. tostring(why) .. ")") or ""))
+		end
+	end
+
+	-- The parts of the first two plates with a size, the tallest first: what the game may measure.
+	local function Sizes(r, label)
+		for i = 1, math.min(3, #seen) do
+			local list = {}
+			local root = seen[i].plate
+			local function Walk(frame, path, depth)
+				if depth > 6 or #list > 300 then return end
+				local names = {}
+				for key, value in pairs(frame) do if type(value) == "table" then names[value] = tostring(key) end end
+				for _, get in ipairs({ "GetRegions", "GetChildren" }) do
+					local ok, found = pcall(function() return { frame[get](frame) } end)
+					for n, part in ipairs(ok and found or {}) do
+						local name = path .. "." .. (names[part] or (part:GetObjectType() .. n))
+						local okSize, wide, high = pcall(part.GetSize, part)
+						wide, high = okSize and Steps.Num(wide), okSize and Steps.Num(high)
+						local okScale, scale = pcall(part.GetEffectiveScale, part)
+						list[#list + 1] = { name = name, wide = wide or 0, high = high or 0, scale = okScale and Steps.Num(scale) or 0,
+							shown = ns.Flag(part:IsVisible()), alpha = Steps.Num(part:GetAlpha()) }
+						if get == "GetChildren" then Walk(part, name, depth + 1) end
+					end
+				end
+			end
+			Walk(root, "plate", 1)
+			table.sort(list, function(a, b) return a.high * a.scale > b.high * b.scale end)
+			local out, shown = {}, 0
+			for _, part in ipairs(list) do
+				if part.shown and shown < 14 then
+					shown = shown + 1
+					out[shown] = ("%s %.0fx%.0f scale %.2f alpha %s"):format(part.name, part.wide, part.high, part.scale,
+						part.alpha and ("%.2f"):format(part.alpha) or "?")
+				end
+			end
+			r:Log(("sizes %s, %s, %d parts: %s"):format(label, seen[i].color, #list, table.concat(out, " | ")))
+		end
+	end
+
+	local function CVars(r, label)
+		local out = {}
+		for i, name in ipairs(CVARS) do out[i] = name .. "=" .. tostring(GetCVar(name)) end
+		r:Log("settings " .. label .. ": " .. table.concat(out, " "))
+	end
+
+	local function State(r, label)
+		driver:Show()
+		r:Sleep(2.2)
+		local gone = {}
+		for _, each in ipairs(seen) do
+			if C_NamePlate.GetNamePlateForUnit(each.unit) ~= each.plate then gone[#gone + 1] = each.color end
+		end
+		r:Verdict(gone[1] ~= "magenta", ("%s: your target's plate still there%s"):format(label,
+			#gone > 0 and (", gone: " .. table.concat(gone, " ")) or ""))
+		r:Shot(label, { before = 0.4 })
+	end
+
+	local function LetGo()
+		driver:Hide()
+		ShowOurs()
+		if targetMode then
+			targetMode = nil
+			local frame = seen[1] and seen[1].plate.UnitFrame
+			if frame then pcall(frame.Show, frame) pcall(frame.SetAlpha, frame, 1) end
+		end
+		OldFlash(nil, false)
+		Answer(false)
+		for plate in pairs(boxed) do pcall(plate.SetStackingBoundsFrame, plate, plate) end
+		wipe(boxed)
+		for i, mark in ipairs(marks) do
+			mark:Hide()
+			mark:SetParent(UIParent)
+			mark:ClearAllPoints()
+			boxes[i]:SetParent(UIParent)
+			boxes[i]:ClearAllPoints()
+		end
+		wipe(seen)
+	end
+
+	-- What the start waits for, and the line that says what it sees.
+	-- (Run qd2af: asked for 4 plates, two over 0.9 alpha, and said nothing of what was missing. The user stood
+	-- there with a target for 48 s and nothing happened. Now two plates, one your target's, or the button.)
+	local function Look()
+		local target = C_NamePlate.GetNamePlateForUnit("target")
+		local list, alphas, mine = EnemyPlates(), {}, false
+		for i, each in ipairs(list) do
+			local alpha = Steps.Num(each.plate.UnitFrame:GetAlpha())
+			alphas[i] = (alpha and ("%.2f"):format(alpha) or "?") .. (ns.Flag(each.plate.UnitFrame:IsShown()) and "" or " hidden")
+			if each.plate == target then mine = true end
+		end
+		local marked = #QuestMarks()
+		return mine and #list >= 2 and marked > 0, ("%d enemy nameplates (alpha %s), %d with a quest icon, %s"):format(#list,
+			table.concat(alphas, ", "), marked,
+			mine and "your target's is one" or target and "your target isn't an enemy you can attack" or "no target with a nameplate")
+	end
+	local START = "Start now"
+	local function StandThere(r)
+		local ready, line = Look()
+		r:Log("at the start: " .. line)
+		if ready then return end
+		local ticker
+		ticker = C_Timer.NewTicker(1, function()
+			if ns.TestKit.Running() ~= r or r.stopped then ticker:Cancel() return end
+			local _, now = Look()
+			r:Sub("It sees " .. now)
+		end)
+		r:WaitFor("Stand near two quest mobs right beside each other, quest icons showing, and target one. It starts by itself, or click Start now",
+			{ check = function() return (Look()) end, buttons = { START } })
+		ticker:Cancel()
+		r:Log("it started with: " .. select(2, Look()))
+	end
+
+	ns.TestKit.Define({
+		name = "platestack",
+		key = "plateStackTest",
+		title = "What lifts nameplates far over their mob",
+		about = "one plate over another by the game's stacking, one thing changed at a time",
+		needs = "Quest Vision on. Two quest mobs right beside each other, one of them targeted (the pirate camp in Tanaris). No fight",
+		files = { "Visions/QuestMarks.lua", "Plates/PlateParts.lua" },
+		cvars = CVARS,
+		gamepad = false,
+		putBack = function(extra)
+			LetGo()
+			if extra.stacking ~= nil then
+				pcall(C_CVar.SetCVar, STACK, extra.stacking)
+				return "stacking back to " .. tostring(extra.stacking)
+			end
+			return "plates let go"
+		end,
+		steps = {
+			{ key = "cause", title = "what lifts a plate, in CineMode", run = function(r)
+				r:Require(not InCombatLockdown(), "out of combat")
+				r:Require(C_CVar and C_CVar.SetCVarBitfield and GetCVar(STACK), "this client has nameplate stacking")
+				r:Require(not (ns.addonPlateAlpha or ns.addonPlateHidden), "no nameplate addon draws the plates")
+				r:Keep("stacking", GetCVar(STACK))
+				Stacking(true)
+				if not Steps.Cine(r, true) then return end
+				StandThere(r)
+				r:Prompt("Hands off for about 40 seconds", "Don't move, turn the camera or attack", nil, nil, true)
+				r:Sleep(2)
+				Gather(r)
+				r:Require(#seen >= 2, "two enemy nameplates to compare")
+				CVars(r, "in CineMode")
+				r:Verdict(#QuestMarks() > 0, #QuestMarks() .. " quest icons on enemy plates")
+				State(r, "1 as it is")
+				Sizes(r, "as it is")
+				OldFlash(r, true)
+				State(r, "2 the old flash")
+				Sizes(r, "the old flash")
+				BoxAll(r, true)
+				State(r, "3 the old flash, one box size")
+				BoxAll(r, false)
+				OldFlash(r, false)
+				State(r, "4 as it is again")
+				Answer(true)
+				State(r, "5 Quest Sense's answer")
+				BoxAll(r, true)
+				State(r, "6 Quest Sense's answer, one box size")
+				BoxAll(r, false)
+				Answer(false)
+				r:Verdict(HideOurs() > 0, "our parts found to hide")
+				State(r, "7 nothing of ours")
+				ShowOurs()
+				marks[1]:Hide() -- (your target's plate to draw nothing at all)
+				targetMode = "faded"
+				State(r, "8 the target's plate faded")
+				targetMode = "hidden"
+				State(r, "9 the target's plate hidden")
+				targetMode = nil
+				local frame = seen[1].plate.UnitFrame
+				if frame then frame:Show() frame:SetAlpha(1) end
+				marks[1]:Show()
+				Stacking(false)
+				State(r, "10 stacking off")
+				Stacking(true)
+				r:Verdict(not InCombatLockdown(), "no fight all through")
+				LetGo()
+			end },
+		},
+	})
+end
