@@ -9846,6 +9846,12 @@ function ns.RangePageForImport(store, base)
 			store[key] = page
 		end
 	end
+	-- (Its old Alerts tab off, a switch the page hasn't any more: the page's own off instead. The user, 2026-12-26.)
+	local ALERTS = "tabOn:" .. ns.RANGE_ALERTS_TABS .. ":1"
+	if Now(ALERTS) == false then
+		Put("handleRangeHint", false)
+		Put(ALERTS, true)
+	end
 	-- Its looks.
 	local PART = "tabOn:" .. ns.RANGE_STYLE_TABS .. ":"
 	local styleOff = ns.ModuleLoaded("style") and Now("styleGeneral") == false
@@ -9853,6 +9859,7 @@ function ns.RangePageForImport(store, base)
 		local apart = {} -- (the rows' own choices and ticks: no look's settings)
 		for _, tick in ipairs(ns.RANGE_LOOK_TICKS or {}) do apart[tick.key] = true end
 		for _, choice in ipairs(ns.RANGE_LOOK_CHOICES or {}) do apart[choice.key] = true end
+		for _, key in pairs(ns.RANGE_ROW_CHOICE) do apart[key] = true end -- (every further row's too: rangeLookClick2 to 4)
 		for key in pairs(ns.RANGE_STYLE_TAB_OF) do Put(key, DEFAULTS[key]) end
 		for id in pairs(ns.RANGE_LOOK_STYLE) do
 			local prefix = "rangeLook" .. id
