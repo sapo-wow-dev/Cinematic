@@ -48,6 +48,7 @@ end
 ns.PREVIEW_SCENES = {
 	arathi = { "Loadingscreen_ArathiBasin_update_wide", 0.004, 0.996, 0.305, 0.845 },
 	monastery = { "LoadScreenScarletMonastery2", 0.004, 0.996, 0.285, 0.815 },
+	raid = { "LoadScreenRaid", 0.004, 0.996, 0.25, 0.78 }, -- (between its logo and its frame)
 	winter = { "Loadingscreen_ArathiBasinwinter", 0.004, 0.996, 0.305, 0.845 },
 	caverns = { "LoadScreenWailingCaverns", 0.004, 0.996, 0.285, 0.775 },
 	desert = { "LoadScreenZulFarrak", 0.004, 0.996, 0.285, 0.775 },

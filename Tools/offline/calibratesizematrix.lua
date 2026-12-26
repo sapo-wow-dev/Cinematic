@@ -14,13 +14,11 @@ local client = arg and arg[1] or "forever"
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local db = ns.db
 
--- The Shoulder Cam page and its Calibrate tab, as the menu makes them.
+-- The Shoulder Cam page and its Calibrate grid, as the menu makes them.
+ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Shoulder Cam"] } })
+ns.shoulderCamPage.Pick("cal")
 for _, f in ipairs(wow.frames) do
 	if f.pageName == "Shoulder Cam" and f._scripts and f._scripts.OnShow then pcall(f._scripts.OnShow, f) end
-end
-if not ns.shoulderCalibrateRows and ns.BuildShoulderCalibrateTab and ns.MakeSettingsKit then
-	local host = wow.CreateFrame("Frame", nil, UIParent)
-	pcall(ns.BuildShoulderCalibrateTab, host, ns.MakeSettingsKit(host))
 end
 
 local KINDS = {

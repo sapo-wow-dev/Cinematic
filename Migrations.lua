@@ -10297,6 +10297,45 @@ STEPS[#STEPS + 1] = function()
 	db.rangeCraftCineV1 = true
 end
 
+-- The Shoulder Cam is one page since 2026-12-25 (Camera/ShoulderPage.lua): its tabs' switches ("tabOn:...", a right-click
+-- on a tab) are gone. Only Cameras' did anything: off, the camera stayed on through none of ours, so none is ticked now.
+-- Shoulder's and Calibrate's only greyed their settings, which kept working. (Follow HUD's is a setting of its own, and
+-- the Controls page's tabs keep theirs.) The live settings, saved profiles, reset points, backups and older shared codes.
+-- Tools/offline/shoulderpagekeep.lua. Cost: once ever, a few reads a profile.
+local SHOULDER_ALLOWS = { "Vista", "Fish", "Cozy", "AFK", "Tele", "Flight", "Death", "Walk", "Run", "Quest", "Chat", "Yours" }
+function ns.ShoulderPageForImport(store)
+	if type(store) ~= "table" then return end
+	local TAB = "tabOn:Shoulder Cam/page:"
+	if store[TAB .. 3] == false then
+		for _, cam in ipairs(SHOULDER_ALLOWS) do store["shoulderCamAllow" .. cam] = false end
+	end
+	for _, tab in ipairs({ 1, 3, 4, 5 }) do store[TAB .. tab] = nil end -- (4: retail's Calibrate; Forever's Gamepad tab, long gone)
+	if type(store.sectionsOpen) == "table" then store.sectionsOpen["Shoulder Cam/page"] = nil end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.shoulderPageV1 then return end
+	if not ns.newInstall then
+		local Convert = ns.ShoulderPageForImport
+		Convert(db)
+		for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+			for _, copy in pairs(type(list) == "table" and list or {}) do
+				Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+			end
+		end
+		local function Backups(list)
+			for _, backup in ipairs(type(list) == "table" and list or {}) do
+				if type(backup) == "table" then Convert(backup.settings) end
+			end
+		end
+		for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+		for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+			if type(entry) == "table" then Backups(entry.backups) end
+		end
+	end
+	db.shoulderPageV1 = true
+end
+
 -- Enable Style is only over the game's own frames since 2026-12-25 (Core.lua's OWN_LOOKS, ns.NameStyleOn): names, Zones
 -- and the Visions keep their look with it off. Who has it off already sees no change: Name Style's own switch off
 -- (names stay the game's, till they turn it on), and for the rest styleOffOld keeps it over them till they turn Style

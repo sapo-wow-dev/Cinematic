@@ -234,7 +234,7 @@ local function Finish(why)
 		if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
 		Log(("%s: %s"):format(done.key, table.concat(shownSides, ", ")))
 		ns.PadTestBox(("%s: %s"):format(ns.ShoulderKeyName(done.key), SidesText(sides)),
-			both and L["Saved, and in use now. Share it from the Calibrate tab."]
+			both and L["Saved, and in use now. Share it under Calibrate on the Shoulder Cam page."]
 				or L["One side's readings disagree: try again somewhere open and flat."],
 			both and 0.3 or 1, both and 1 or 0.3, 0.3)
 		C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
@@ -268,7 +268,7 @@ local function Finish(why)
 	Log(("%s = %.2f (%s: readings %s, spread %.3f)"):format(done.key, factor, good and "good" or "redo",
 		table.concat(shown, " "), spread))
 	ns.PadTestBox(("%s: %.2f"):format(ns.ShoulderKeyName(done.key), factor),
-		good and L["Saved, and in use now. Share it from the Calibrate tab."]
+		good and L["Saved, and in use now. Share it under Calibrate on the Shoulder Cam page."]
 			or (L["The readings disagree (%.2f apart): try again somewhere open and flat."]):format(spread),
 		good and 0.3 or 1, good and 1 or 0.3, 0.3)
 	C_Timer.After(12, function() if not run then ns.PadTestBoxHide() end end)
@@ -565,69 +565,55 @@ function ns.ShoulderFormOffsetSet(key, which, value)
 	Changed()
 end
 
--- The Calibrate tab: built by the Shoulder Cam page (ShoulderCam.lua).
-function ns.BuildShoulderCalibrateTab(host, kit)
-	local top = CreateFrame("Frame", nil, host)
-	top:SetSize(1, 1)
-	top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 1)
-	local stack = kit.Stack(top, "check")
-	stack:Header(host, L["Calibrate"])
-	stack:Note(host, L["If your character sits too far to the side or too close to the middle, calibrate it. Do it on " ..
-		"foot, in each form and on each mount. Share sends us your numbers so everyone gets them. Type in a row's " ..
-		"boxes to give that form its own size and offsets."], 440)
-	local now = stack:Add(kit.Label(host, "GameFontNormal", ""), "label")
-	now:SetWidth(440)
-	now:SetJustifyH("LEFT")
-	local go = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
-	go:SetSize(150, 24)
-	go:SetText(L["Calibrate"])
-	if ns.SkinButton then ns.SkinButton(go) end
-	stack:Add(go, "label")
+-- What Calibrate opens on the Shoulder Cam's page (ShoulderPage.lua): the two buttons, the size in use now, and a table
+-- of your forms: who and which, size, how sure, its own Horizontal and Vertical offsets, and a Reset each. The date is in
+-- Result's tooltip. under: the opened row's; P: the page's kit (UI/CardKit.lua).
+function ns.BuildShoulderCalibrate(under, kit, P)
+	-- (Columns' x from the row's left. Size: a mount's side letter, then its box.)
+	local COLS = { who = 0, what = 98, size = 170, sure = 248, h = 318, v = 406, reset = 476 }
+	local WIDE, TOP, ROW = 528, 76, 24
+	local host = CreateFrame("Frame", nil, under.host)
+	local function Button(text)
+		local button = ns.PanelButton(host)
+		button:SetSize(110, 22)
+		button:SetText(text)
+		return button
+	end
+	local go, share = Button(L["Calibrate"]), Button(L["Share"])
+	go:SetPoint("TOPLEFT", 12, -10)
+	share:SetPoint("LEFT", go, "RIGHT", 8, 0)
 	go:SetScript("OnClick", function()
 		if run then ns.ShoulderCalibrateStop() else ns.ShoulderCalibrateAsk() end
 	end)
 	kit.Tooltip(go, L["Measures your current form or mount; stand still for 10 seconds while it says a line in /say."])
-	local share = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
-	share:SetSize(150, 24)
-	share:SetText(L["Share"])
-	if ns.SkinButton then ns.SkinButton(share) end
-	share:SetPoint("LEFT", go, "RIGHT", 10, 0)
 	share:SetScript("OnClick", function()
 		local line = ns.ShoulderCalibrationLine()
 		if line and ns.ShowCameraShare then ns.ShowCameraShare(line, L["Your Shoulder Cam measurements"]) end
 	end)
 	kit.Tooltip(share, L["Your measurements on one line: copy it and paste it to us on Discord or GitHub."])
-	-- (Follow strength: a calibration of where you are on screen, so here, by the
-	-- measuring: on the Follow HUD tab till mock C, the user 2026-12-11. Above Your
-	-- forms, whose rows grow as forms are measured.)
-	stack:Header(host, L["Follow HUD"])
-	local strength = stack:Add(kit.Slider(host, "shoulderCamFramesStrength", L["Follow strength"], 0, 200, 5,
-		"%d%%", 100, function() if ns.ShoulderFollowWake then ns.ShoulderFollowWake() end end), "slider")
-	kit.Tooltip(strength, L["How far the frames slide; adjust it if they land short of you or past you."])
-	kit.GreyUnless(strength, function() return ns.PageSetting("shoulderCam") and ns.GetDB().shoulderCamFrames end)
-
-	stack:Header(host, L["Your forms"])
-	-- (A table: who, form, size, how sure, its own Horizontal and Vertical
-	-- offsets, and a Reset each. Columns' x from the row's left. The date
-	-- went into Result's tooltip for the offsets' room: the Menu Lab had the
-	-- table 77 past the page's edge with it.)
-	-- (Size: a mount's side letter, then a box wide enough for "1.2346".)
-	local COLS = { who = 0, what = 120, size = 206, sure = 290, h = 358, v = 448, reset = 540 }
-	local WIDE = 596
+	local now = kit.Label(host, "GameFontHighlightSmall", "")
+	now:SetPoint("LEFT", share, "RIGHT", 14, 0)
+	now:SetWidth(WIDE - 110 - 8 - 110 - 14)
+	now:SetJustifyH("LEFT")
+	now.searchSkip = true
 	local head = CreateFrame("Frame", nil, host)
-	head:SetSize(WIDE, 16)
-	stack:Add(head, "label")
-	local function HeadText(text, x)
-		local label = head:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		label:SetPoint("LEFT", head, "LEFT", x, 0)
+	head:SetSize(WIDE, 26)
+	head:SetPoint("TOPLEFT", 12, -(TOP - 30))
+	local function HeadText(text, x, width)
+		local label = head:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		label:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", x, 2)
+		label:SetWidth(width)
+		label:SetJustifyH("LEFT")
+		label:SetNonSpaceWrap(true) -- (a long word on two lines, not cut)
 		label:SetText(text)
+		label.searchSkip = true
 	end
-	HeadText(L["Character"], COLS.who)
-	HeadText(L["Form"], COLS.what)
-	HeadText(L["Size"], COLS.size)
-	HeadText(L["Result"], COLS.sure)
-	HeadText(L["Horizontal"], COLS.h)
-	HeadText(L["Vertical"], COLS.v)
+	HeadText(L["Character"], COLS.who, COLS.what - 6)
+	HeadText(L["Form"], COLS.what, COLS.size - COLS.what - 6)
+	HeadText(L["Size"], COLS.size, COLS.sure - COLS.size - 6)
+	HeadText(L["Result"], COLS.sure, COLS.h - COLS.sure - 4)
+	HeadText(L["Horizontal"], COLS.h, COLS.v - COLS.h - 4)
+	HeadText(L["Vertical"], COLS.v, WIDE - COLS.v) -- (nothing over the Resets)
 	local rows = {}
 	-- A number with as many decimals as it has, up to 4: 0.87, 1.2346, 2.
 	local function Places(value)
@@ -646,7 +632,7 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	local function NumberBox(row, x, which, least, most, percent, title, tip)
 		local box = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
 		if ns.SkinEditBox then ns.SkinEditBox(box) end
-		box:SetSize(56, 18)
+		box:SetSize(which == SizeField and 54 or 48, 18)
 		box:SetPoint("LEFT", row, "LEFT", x, 0)
 		box:SetAutoFocus(false)
 		box:SetMaxLetters(8)
@@ -701,8 +687,8 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 	local function Row(i)
 		if rows[i] then return rows[i] end
 		local row = CreateFrame("Frame", nil, host)
-		row:SetSize(WIDE, 22)
-		row:SetPoint("TOPLEFT", i == 1 and head or rows[i - 1], "BOTTOMLEFT", 0, i == 1 and -4 or 0)
+		row:SetSize(WIDE, ROW)
+		row:SetPoint("TOPLEFT", host, "TOPLEFT", 12, -(TOP + (i - 1) * ROW))
 		-- (Every other row a faint band, for the eye along it.)
 		if i % 2 == 0 then
 			local band = row:CreateTexture(nil, "BACKGROUND")
@@ -714,14 +700,14 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 		-- The size, typed (the user, 2026-12-10: up to 4 decimals). A mount's
 		-- for the side your camera's on now (R or L before it): its sides differ.
 		row.side = Cell(row, COLS.size, 12, "GameFontNormalSmall")
-		row.sizeBox = NumberBox(row, COLS.size + 18, SizeField, 0.05, 10, false, L["Size"],
+		row.sizeBox = NumberBox(row, COLS.size + 14, SizeField, 0.05, 10, false, L["Size"],
 			L["Type a size from 0.05 to 10, up to 4 decimals, then press Enter. Empty: the measured or built-in one again."])
 		row.sure = Cell(row, COLS.sure, COLS.h - COLS.sure - 6, "GameFontHighlightSmall")
 		-- (This form's own offsets, as a share of the screen, over the page's
 		-- sliders: the same ranges as theirs.)
-		row.h = NumberBox(row, COLS.h + 6, "spot", 5, 40, true, L["Horizontal"],
+		row.h = NumberBox(row, COLS.h + 4, "spot", 5, 40, true, L["Horizontal"],
 			L["This form's own Horizontal offset, 5 to 40%, then press Enter. Empty: the Shoulder Cam page's again."])
-		row.v = NumberBox(row, COLS.v + 6, "height", -100, 100, true, L["Vertical"],
+		row.v = NumberBox(row, COLS.v + 4, "height", -100, 100, true, L["Vertical"],
 			L["This form's own Vertical offset, -100 to 100%, then press Enter. Empty: the Shoulder Cam page's again."])
 		-- (When it was measured: Result's tooltip.)
 		row.sureHit = CreateFrame("Frame", nil, row)
@@ -736,7 +722,7 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 		end)
 		row.sureHit:SetScript("OnLeave", GameTooltip_Hide)
 		row.reset = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-		row.reset:SetSize(56, 18)
+		row.reset:SetSize(WIDE - COLS.reset, 18)
 		row.reset:SetPoint("LEFT", row, "LEFT", COLS.reset, 0)
 		row.reset:SetText(L["Reset"])
 		if ns.SkinButton then ns.SkinButton(row.reset) end
@@ -759,6 +745,7 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 		return "|cff9d9d9d-|r"
 	end
 
+	local shown = 1 -- (how many rows, for the height)
 	local function Refresh()
 		local key = ns.ShoulderModelKey and ns.ShoulderModelKey() or "?"
 		local scale, from = 1, "?"
@@ -842,15 +829,27 @@ function ns.BuildShoulderCalibrateTab(host, kit)
 		end
 		for i = #keys + 1, #rows do rows[i]:Hide() end
 		share:SetEnabled(measured > 0)
+		shown = #keys
 	end
-	kit.AddControl({ debugName = "shoulder calibrate tab", owner = host, Refresh = Refresh })
-	ns.ShoulderCalibrateChanged = function() if host:IsVisible() then Refresh() end end
-	-- (Shifting form with the tab open: "You now" follows.)
+	-- (Laid out with the page: more rows as forms are measured.)
+	function host.fit()
+		Refresh()
+		return TOP + shown * ROW + 6
+	end
+	under:Part(host)
+	ns.ShoulderCalibrateChanged = function() if host:IsVisible() then P.Layout() end end
+	-- (Shifting form with the row open: "You now" follows.)
 	local watch = CreateFrame("Frame", nil, host)
-	watch:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
-	watch:RegisterUnitEvent("UNIT_MODEL_CHANGED", "player")
-	watch:RegisterEvent("PLAYER_MOUNT_DISPLAY_CHANGED")
-	watch:SetScript("OnEvent", function() if host:IsVisible() then C_Timer.After(0.3, Refresh) end end)
-	host:HookScript("OnShow", Refresh)
+	watch:SetScript("OnShow", function(self)
+		self:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
+		self:RegisterUnitEvent("UNIT_MODEL_CHANGED", "player")
+		self:RegisterEvent("PLAYER_MOUNT_DISPLAY_CHANGED")
+	end)
+	watch:SetScript("OnHide", watch.UnregisterAllEvents)
+	watch:SetScript("OnEvent", function()
+		C_Timer.After(0.3, function() if host:IsVisible() then P.Layout() end end)
+	end)
+	host.go, host.share, host.now = go, share, now
+	return host
 end
 end) -- (ns.Module "cameras")

@@ -1928,6 +1928,19 @@ function Kit.ContextLines(def, run)
 end
 Kit.Counts = Counts
 
+-- Our own popups an earlier test left open, closed: three of them covered the page's picture in every shot
+-- (q5a1f, 2026-12-25). The game's own (a resurrect, a summon) stay.
+local function ClosePopups(run)
+	for i = 1, 4 do
+		local popup = _G["StaticPopup" .. i]
+		local which = popup and popup:IsShown() and popup.which
+		if type(which) == "string" and which:find("^CINEMATIC_") then
+			popup:Hide()
+			Say(run, "  a popup an earlier test left open, closed: " .. which)
+		end
+	end
+end
+
 local function ContextLine(run)
 	for _, part in ipairs(Kit.ContextLines(run.def, run)) do Say(run, part) end
 end
@@ -2227,6 +2240,7 @@ function Kit.Start(name, arg, resume)
 		CinematicDB[UndoKey(def)] = { cineWas = run.cineWas or nil }
 	end
 	ContextLine(run)
+	ClosePopups(run)
 	ConsoleStart(run)
 	run.errors0, run.blocked0 = Counts()
 	run.errorSnap = Snapshot() -- (the inspection at the end: which errors, whose)

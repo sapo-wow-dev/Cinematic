@@ -1,15 +1,16 @@
 -- Turning, Sway, Mouse and Wheel after an update, every state (the audit kit's
 -- matrix, Tools/offline/matrix.lua): they moved off the Shoulder Cam page onto a
 -- Controls page, and now run with the Shoulder Cam on or off (2026-12-22).
---   python -I Tools/offline/run.py Tools/offline/controlsmatrix.lua [forever|retail] < /dev/null
+--   python -I Tools/offline/run.py Tools/offline/controlsmatrix.lua [forever|retail] [old|new] [on|off|unset] < /dev/null
+-- (The last two take only that install and Shoulder Cam: whole, its 144 cells run past 7 minutes.)
 -- Each cell: the saved settings a player brings (a new install or not, the Shoulder
 -- Cam on, off or never saved, one of the four tab switches saved on or never saved,
 -- the Shoulder Cam page's open tab saved or not), loaded and logged in. Outcome: the
 -- four tab switches (unset reads its default) and the open tabs, in the settings and a
 -- saved profile copy. Right: a profile with the Shoulder Cam off keeps all four off
 -- (they were off with it: no update turns one on); one with it on is left alone; the
--- open tab follows the move (one of the four goes to the Controls page's own, the ones
--- after them four back).
+-- open tab follows the move (one of the four goes to the Controls page's own; the
+-- Shoulder Cam's own is cleared, it's one page now).
 
 local client = arg and arg[1] or "forever"
 local SHOULDER = { turning = "tabOn:Shoulder Cam/page:turning", sway = "tabOn:Shoulder Cam/page:headsway",
@@ -45,8 +46,8 @@ Matrix.Run({
 	name = "controls-move",
 	fixed = { client = client },
 	dims = {
-		{ "install", { "old", "new" } },
-		{ "cam", { "on", "off", "unset" } },
+		{ "install", arg and arg[2] and { arg[2] } or { "old", "new" } },
+		{ "cam", arg and arg[3] and { arg[3] } or { "on", "off", "unset" } },
 		{ "wheel", { "unset", "on" } },
 		{ "turning", { "unset", "on" } },
 		{ "tab", { "unset", "1", "2", "5", "6", "8" } },
@@ -75,14 +76,13 @@ Matrix.Run({
 			if off then return "turning=off sway=off mouse=off wheel=off" end
 			return ("turning=on sway=off mouse=on wheel=%s"):format(old and c.wheel == "on" and "on" or "off")
 		end
-		local shoulder, controls = "unset", "unset"
+		local controls = "unset"
 		local t = old and tonumber(c.tab)
 		if t then
-			if t == 1 then shoulder = 1
-			elseif t <= 5 then shoulder, controls = 1, t - 1
-			else shoulder = t - 4 end
+			-- (The Shoulder Cam is one page since 2026-12-25: its saved open tab is cleared, shoulderPageV1.)
+			if t >= 2 and t <= 5 then controls = t - 1 end
 		end
-		local text = ("%s shoulderTab=%s controlsTab=%s"):format(Four(), shoulder, controls)
+		local text = ("%s shoulderTab=unset controlsTab=%s"):format(Four(), controls)
 		return old and (text .. "; copy " .. text) or text
 	end,
 })

@@ -1,9 +1,9 @@
--- The Shoulder Cam page as rebuilt on 2026-12-09 (offline, Lua 5.1 via run.py):
+-- The Shoulder Cam page, one page since 2026-12-25 (Camera/ShoulderPage.lua), and the Controls page's tabs:
 --   python -I Tools/offline/run.py Tools/offline/shoulderpage.lua <forever|retail>
--- Offsets first (Horizontal offset, Vertical offset), Turning its own tab,
--- each tab's switch keeping the name it had by its old place (switchId), and
--- every offset slider applying the Shoulder Cam as it moves (the lag the
+-- Every setting there, its rows opening, its picture placing you by the game's own sums, you dragged in it,
+-- and every offset slider applying the Shoulder Cam as it moves (the lag the
 -- user saw: the slider only saved it, the driver read it up to 0.5 s later).
+-- (The update for players with its old Cameras tab off: shoulderpagekeep.lua.)
 -- In game: /cine debug shoulderpage (Dev/ShoulderCamTest.lua). Says PASS or
 -- FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122
@@ -34,7 +34,7 @@ Check(canvas ~= nil, "the Shoulder Cam page is made")
 if not canvas then os.exit(1) end
 ns.MakeLazyPages("test", { { canvas = canvas } })
 local page = ns.shoulderCamPage
-Check(page ~= nil and page.hosts ~= nil, "the page gives its tabs (ns.shoulderCamPage)")
+Check(page ~= nil and page.P ~= nil, "the page gives its rows (ns.shoulderCamPage)")
 if not page then os.exit(1) end
 -- (Turning, Sway, Mouse and Wheel are the Controls page's tabs since 2026-12-22, built with this page's body.)
 local cpage = ns.controlsPage
@@ -54,12 +54,12 @@ local function Find(root, key)
 end
 
 -- Where each setting is.
-local first, turning = page.hosts[1], cpage.hosts[cpage.TURNING_TAB]
+local P, first, turning = page.P, page.content, cpage.hosts[cpage.TURNING_TAB]
 Check(cpage.TURNING_TAB == 1, "Turning is the Controls page's first tab")
 for _, key in ipairs({ "shoulderCamSpot", "shoulderCamHeight", "shoulderCamSide", "shoulderCamSpotFar",
 	"shoulderCamSpotFarAt", "shoulderCamSwapTime", "shoulderCamPauseTime", "shoulderCamBackAfter",
 	"shoulderCamFakeSelf", "shoulderCamSelfTime" }) do
-	Check(Find(first, key) ~= nil and Find(turning, key) == nil, "first tab: " .. key)
+	Check(Find(first, key) ~= nil and Find(turning, key) == nil, "on the page: " .. key)
 end
 for _, key in ipairs({ "shoulderCamEscTarget", "shoulderCamTalkIn", "shoulderCamTalkOut", "shoulderCamTalkTime",
 	"shoulderCamTargetBack", "shoulderCamSoftGlide", "shoulderCamTargetFollow" }) do
@@ -71,8 +71,6 @@ end
 -- no Show in row (user, same day); Tools/offline/mouselook.lua checks what they do.)
 -- (Wheel Zoom fifth, after Mouse Look, 2026-12-17: its own switch, off to
 -- start; Tools/offline/wheelzoom.lua checks what it does.)
-local follow = page.FOLLOW_TAB
-Check(follow == 2, "Follow HUD is the Shoulder Cam page's second tab (" .. tostring(follow) .. ")")
 Check(cpage.HEAD_SWAY_TAB == 2, "Head Sway is the Controls page's second tab ("
 	.. tostring(cpage.HEAD_SWAY_TAB) .. ")")
 Check(cpage.MOUSE_LOOK_TAB == 3 and Find(cpage.hosts[3], "mouseLookComeBack") ~= nil
@@ -205,14 +203,8 @@ local mlt = ns.mouseLookTab or {}
 Check(mlt.tip and mlt.tip.searchTip and mlt.tip:GetScript("OnEnter") and true or false,
 	"Mouse Look's header has the tip, no paragraph under it")
 -- (Short tab names, one row, 2026-12-17, the user: "Shoulder. Sway. Mouse. Wheel."; each tip starts with the full name.)
-local want = { "Shoulder", "Follow HUD", "Cameras", "Calibrate" }
 -- (Follow, 2026-12-24: Camera/FollowTurns.lua's tab.)
 local controlWant = { "Turning", "Sway", "Mouse", "Wheel", "Follow Turns" }
-for i, name in ipairs(want) do
-	local tab = page.tabs and page.tabs[i]
-	Check(tab and tab.label:GetText() == name, "Shoulder tab " .. i .. " reads " .. name .. " ("
-		.. tostring(tab and tab.label:GetText()) .. ")")
-end
 for i, name in ipairs(controlWant) do
 	local tab = cpage.tabs and cpage.tabs[i]
 	Check(tab and tab.label:GetText() == name, "Controls tab " .. i .. " reads " .. name .. " ("
@@ -232,7 +224,6 @@ local function Rows(of, names)
 	for _, tab in ipairs(of.tabs) do last = math.max(last, tab.row or 1) end
 	return last
 end
-Check(Rows(page, want) == 1, "the Shoulder Cam page's four tabs on one row")
 Check(Rows(cpage, controlWant) == 1, "the Controls page's five tabs on one row")
 Check(Rows(cpage, { "Turning", "Head Sway", "Mouse Look", "Wheel Zoom", "Follow Turns" }) >= 1, "the long names laid out")
 Rows(cpage, controlWant)
@@ -365,21 +356,25 @@ do
 	for key, value in pairs(was) do db[key] = value end
 	db.followAnySpeed, db.followAnyWait = was.followAnySpeed, was.followAnyWait
 end
-Check(Find(page.hosts[follow], "shoulderCamFrames") ~= nil, "Follow HUD is tab " .. follow)
-Check(Find(page.hosts[follow + 1], "shoulderCamAllowVista") ~= nil, "Cameras is tab " .. (follow + 1))
+for _, key in ipairs({ "shoulderCamFrames", "shoulderCamFramesHeight", "shoulderCamFramesStrength", "shoulderCamFramesFloor",
+	"shoulderCamFollowCast", "shoulderCamFollowCastAcross", "shoulderCamAllowVista", "shoulderCamTimeVista", "shoulderCamAllowYours" }) do
+	Check(Find(first, key) ~= nil, "on the page: " .. key)
+end
 
 -- The labels.
 local spot, height = Find(first, "shoulderCamSpot"), Find(first, "shoulderCamHeight")
 Check(spot and spot.searchLabel == "Horizontal offset", "Side on screen is Horizontal offset (" .. tostring(spot and spot.searchLabel) .. ")")
 Check(height and height.searchLabel == "Vertical offset", "Height on screen is Vertical offset (" .. tostring(height and height.searchLabel) .. ")")
 
--- Each tab's switch: its old name kept, Turning its own.
+-- What each is off with: the page, Follow HUD's frames its switch, Turning's its own tab's.
 ns.MapTabContainers()
 local function Under(key) return tostring(ns.PageSwitchOf(key)) end
-Check(Under("shoulderCamAllowVista") == "tabOn:Shoulder Cam/page:3", "Cameras' switch still page:3 (" .. Under("shoulderCamAllowVista") .. ")")
-Check(Under("shoulderCamSpot") == "tabOn:Shoulder Cam/page:1", "the first tab's switch still page:1 (" .. Under("shoulderCamSpot") .. ")")
-Check(Under("shoulderCamTalkIn") == "tabOn:Shoulder Cam/page:turning", "Turning's own switch (" .. Under("shoulderCamTalkIn") .. ")")
-Check(Under("tabOn:Shoulder Cam/page:turning") == "cameraControls", "Turning's switch under the Controls page's (" .. Under("tabOn:Shoulder Cam/page:turning") .. ")")
+for key, want in pairs({ shoulderCamAllowVista = "shoulderCam", shoulderCamSpot = "shoulderCam", shoulderCamFrames = "shoulderCam",
+	shoulderCamFollowCast = "shoulderCamFrames", shoulderCamFollowCastHeight = "shoulderCamFrames", shoulderCamFramesStrength = "shoulderCamFrames",
+	shoulderCamTalkIn = "tabOn:Shoulder Cam/page:turning", ["tabOn:Shoulder Cam/page:turning"] = "cameraControls" }) do
+	Check(Under(key) == want, key .. " is off with " .. want .. " (" .. Under(key) .. ")")
+end
+for tab = 1, 5 do Check(ns.DEFAULTS["tabOn:Shoulder Cam/page:" .. tab] == nil, "no switch for the old tab " .. tab) end
 
 -- Every offset slider applies as it moves. (Vertical offset runs -100 to 100: the slider itself 0 to 200, so 150 is 50%: Options.lua Slider.)
 local applied = 0
@@ -397,116 +392,217 @@ Check(math.abs((ns.db.shoulderCamSpot or 0) - 0.25) < 1e-6, "Horizontal offset s
 Check(math.abs((ns.db.shoulderCamHeight or 0) - 0.5) < 1e-6, "Vertical offset saved (" .. tostring(ns.db.shoulderCamHeight) .. ")")
 ns.ApplyShoulderCam = real
 
--- The little screen: you left of the middle over the right shoulder, right over the left, lower with the tilt.
-local preview = page.preview
-Check(preview ~= nil and preview.you ~= nil, "the little screen is made")
-if preview then
-	-- (The stand-in frames keep no points: the portrait's last SetPoint kept here.)
-	local point = {}
-	preview.you.SetPoint = function(_, ...) point = { ... } end
-	local function Spot() return tonumber(point[4]) or 0, tonumber(point[5]) or 0 end
-	ns.db.shoulderCamSide, ns.db.shoulderCamSpot, ns.db.shoulderCamSpotFar, ns.db.shoulderCamHeight = "right", 0.2, false, 0
-	preview.Paint()
-	local x, y = Spot()
-	Check(x < 0 and math.abs(y) < 1e-6, ("right shoulder, no tilt: left of the middle, level (%.1f, %.1f)"):format(x, y))
-	ns.db.shoulderCamSide = "left"
-	preview.Paint()
-	local x2 = Spot()
-	Check(math.abs(x2 + x) < 1e-6, ("left shoulder: the same distance right (%.1f)"):format(x2))
-	ns.db.shoulderCamHeight = 1
-	preview.Paint()
-	local _, y2 = Spot()
-	Check(y2 < 0, ("Vertical offset 100%%: lower (%.1f)"):format(y2))
-	ns.db.shoulderCamSpot = 0.4
-	preview.Paint()
-	local x3 = Spot()
-	Check(x3 > x2, ("Horizontal offset 40%%: further out than 20%% (%.1f against %.1f)"):format(x3, x2))
+-- The page on, as a player with it on sees it. (Enable Cameras over it, off on a fresh install.)
+local db, view = ns.db, page.view
+db.cameraModes, db.shoulderCam = true, true
+local realSetting = ns.Setting -- (CineMode on: the Shoulder Cam's off outside it)
+ns.Setting = function(key) if key == "shoulderCam" then return db.shoulderCam end return realSetting(key) end
+local function Near(a, b, by) return type(a) == "number" and type(b) == "number" and math.abs(a - b) <= (by or 0.01) end
+local function Slide(control, value) control:GetScript("OnValueChanged")(control, value) end
+local function Click(button, which) button:GetScript("OnClick")(button, which or "LeftButton") end
+
+-- The picture: you where the game puts you (a share of half the screen's width: SpotYards), the frames with you.
+local W, H = ns.CARD_WIDTH, 268
+local at = {} -- (the stand-in frames keep no points: what the pieces and the box over you were last put on)
+for _, piece in pairs(view.pieces) do piece.SetPoint = function(self, _, _, _, x, y) at[self] = { x, y } end end
+local function Settle()
+	P.pictureFrame.Paint()
+	local run = view.mover:GetScript("OnUpdate")
+	for _ = 1, 400 do run(view.mover, 1 / 60) end
+	return view.Now()
+end
+local function Set(values) for key, value in pairs(values) do db[key] = value end end
+page.Pick(nil)
+Set({ shoulderCamSide = "right", shoulderCamSpot = 0.2, shoulderCamSpotFar = false, shoulderCamSpotFarAt = 15, shoulderCamHeight = 0, shoulderCamFrames = true })
+local x, y, z = Settle()
+Check(P.On(), "the page reads as on")
+Check(Near(x, -ns.ShoulderSpotAt(8, true) * W / 2, 1) and Near(y, 0) and z == 8, ("right shoulder: left of the middle by the game's sums, level (%s, %s)"):format(tostring(x), tostring(y)))
+Set({ shoulderCamSide = "left" })
+local x2 = Settle()
+Check(Near(x2, -x), ("left shoulder: the same distance right (%s)"):format(tostring(x2)))
+Set({ shoulderCamHeight = 1 })
+local _, y2 = Settle()
+Check(Near(y2, ns.ShoulderTilt.Drop(1, 8) / 100 * H / 2), ("Vertical offset 100%%: lower, the tilt's own drop (%s)"):format(tostring(y2)))
+Set({ shoulderCamHeight = 0, shoulderCamSpot = 0.4 })
+local x3 = Settle()
+Check(x3 > x2, ("Horizontal offset 40%%: further out than 20%% (%s against %s)"):format(tostring(x3), tostring(x2)))
+Set({ shoulderCamSpot = 0.2, shoulderCamSide = "right", shoulderCamFramesStrength = 1, shoulderCamFramesAcross = 0,
+	shoulderCamFollowCast = true, shoulderCamFollowCastAcross = 0 })
+x = Settle()
+local cast = view.pieces.shoulderCamFollowCast
+Check(cast and Near(at[cast][1], x, 0.5), "the cast bar slides with you")
+Set({ shoulderCamFollowCast = false })
+Settle()
+Check(Near(at[cast][1], 0), "unticked: it stays in the middle")
+Set({ shoulderCamFollowCast = true })
+-- (Only a few buffs and debuffs and the Cooldown Manager's rows; another frame while it's the one picked, the user 2026-12-25.)
+do
+	local CALM = { shoulderCamFollowBuffIcons = true, shoulderCamFollowEssential = true, shoulderCamFollowUtility = true }
+	for key, piece in pairs(view.pieces) do
+		Check((piece:IsShown() and true or false) == (CALM[key] == true), "in the picture: " .. key .. (CALM[key] and " there" or " away"))
+	end
+	for key in pairs(CALM) do Check(view.pieces[key] ~= nil, "the picture has " .. key) end
+end
+page.Pick("far")
+Check(select(3, Settle()) == 15, "Zoomed out open: the picture is that far away")
+page.Pick(nil)
+Check(select(3, Settle()) == 8, "closed: near again")
+
+-- You, dragged: where you're let go is what's saved, and where the picture then has you.
+do
+	local touched, apply = 0, ns.ApplyShoulderCam
+	ns.ApplyShoulderCam = function() touched = touched + 1 end
+	for _, spot in ipairs({ { "right", 0.12, 0 }, { "left", 0.2, 0.5 }, { "right", 0.3, -0.5 }, { "left", 0.4, 1 } }) do
+		Set({ shoulderCamSide = spot[1], shoulderCamSpot = spot[2], shoulderCamHeight = spot[3], shoulderCamSpotFar = false })
+		local wantX, wantY = Settle()
+		Set({ shoulderCamSide = "right", shoulderCamSpot = 0.2, shoulderCamHeight = 0 })
+		local fromX, fromY = Settle()
+		view.Grab(fromX, fromY)
+		view.DragTo(wantX, wantY)
+		view.Drop()
+		Check(db.shoulderCamSide == spot[1] and Near(db.shoulderCamSpot, spot[2], 0.021) and Near(db.shoulderCamHeight, spot[3], 0.051),
+			("dragged to %s %d%% %d%%: saved %s %s %s"):format(spot[1], spot[2] * 100, spot[3] * 100, tostring(db.shoulderCamSide),
+			tostring(db.shoulderCamSpot), tostring(db.shoulderCamHeight)))
+		local gotX, gotY = Settle()
+		Check(Near(gotX, wantX, 3) and Near(gotY, wantY, 3), ("... and you stay there (%.1f, %.1f)"):format(gotX - wantX, gotY - wantY))
+	end
+	Check(touched >= 4, "dragged: the camera follows at once")
+	db.shoulderCam = false
+	P.pictureFrame.Paint()
+	local was = db.shoulderCamSpot
+	view.Grab(0, 0)
+	Check(not view.held and db.shoulderCamSpot == was, "the page off: no drag")
+	db.shoulderCam = true
+	P.pictureFrame.Paint()
+	ns.ApplyShoulderCam = apply
 end
 
--- The Follow HUD tab (2026-12-13): on to start with; turned off, its right-click turns it on, another
--- off (followhud.lua: nothing else changes).
-local tab, turnRow = page.followTab, page.turnRow
-Check(ns.DEFAULTS.shoulderCamFrames == true and ns.db.shoulderCamFrames == true, "Frames follow you on to start with")
-ns.db.shoulderCamFrames = false
-Check(tab ~= nil and tab.flipKey == "shoulderCamFrames" and Find(page.hosts[follow], "shoulderCamFrames").hiddenSwitch == true,
-	"the tab is its switch, no box shown on it")
-Check(turnRow ~= nil and Find(page.hosts[follow], "shoulderCamTargetFollow") == nil, "the turn's row is on the Turning tab only")
-if tab and turnRow then
-	-- (Enable Cameras over it, off on a fresh install.)
-	local camerasWas = ns.db.cameraModes
-	ns.db.cameraModes = true
-	ns.db.shoulderCam, ns.db.shoulderCamTargetTurn = true, true
+-- Zoomed out: its slider ends where the camera's own cap does; a saved value past it stays saved; its end follows Horizontal offset.
+do
+	Set({ shoulderCamSpot = 0.2, shoulderCamSpotFar = 0.35, shoulderCamSpotFarAt = 15 })
+	page.Pick("far")
+	local slider = P.controls.shoulderCamSpotFar
+	P.pictureFrame.Paint()
+	Check(db.shoulderCamSpotFar == 0.35, "opening the row keeps a saved value past the cap")
+	Slide(slider, 4)
+	Check(Near(db.shoulderCamSpotFar, 0.04), "dragged to 4: saved (" .. tostring(db.shoulderCamSpotFar) .. ")")
+	Slide(slider, 40)
+	Check(db.shoulderCamSpotFar == false, "dragged to its end: it follows Horizontal offset (" .. tostring(db.shoulderCamSpotFar) .. ")")
+end
+
+-- Rows open one at a time, each with its lines.
+for _, id in ipairs({ "hud", "far", "cams", "self", "time", "cal" }) do
+	page.Pick(id)
+	local open = 0
+	for _, row in pairs(page.rows) do if row.sub and row.list.open == row then open = open + 1 end end
+	Check(page.rows[id] and page.rows[id].list.open == page.rows[id] and open == 1, "row " .. id .. " opens, alone")
+end
+
+-- Follow HUD: on to start with; its switch moves the frames at once (followhud.lua: nothing else changes). The Turning
+-- tab's row that needs it greys and says why.
+local turnRow, switch = cpage.turnRow, P.controls.shoulderCamFrames
+Check(ns.DEFAULTS.shoulderCamFrames == true, "Frames follow you on to start with")
+Check(turnRow ~= nil and Find(first, "shoulderCamTargetFollow") == nil, "the turn's row is on the Turning tab only")
+do
+	db.shoulderCamFrames, db.shoulderCamTargetTurn = false, true
 	local woken, update = 0, ns.ShoulderUpdateFollow
 	ns.ShoulderUpdateFollow = function(...) woken = woken + 1 return update(...) end
-	local realSetting = ns.Setting -- (CineMode on: the Shoulder Cam's off outside it)
-	ns.Setting = function(key) if key == "shoulderCam" then return true end return realSetting(key) end
 	-- (The page is out of sight here: its rows refreshed by hand, as its showing does.)
 	local usable -- (the stand-in always says enabled: kept from its SetEnabled)
 	rawset(turnRow.check, "SetEnabled", function(_, on) usable = on and true or false end)
 	local function Look() turnRow.check:Refresh() turnRow.why:Refresh() end
 	for _, on in ipairs({ true, false, true, false }) do
-		tab:GetScript("OnClick")(tab, "RightButton")
-		Check(ns.db.shoulderCamFrames == on and woken == 1, on and "right-clicked: on, the frames moved at once" or "again: off, at once")
+		Click(switch)
+		Check(db.shoulderCamFrames == on and woken >= 1, on and "Follow HUD switched on: the frames moved at once" or "again: off, at once")
 		Look()
 		Check((turnRow.why:IsShown() and true or false) == not on and usable == on,
 			on and "the turn's row usable, no note" or "the turn's row greyed, its note there")
 		woken = 0
 	end
-	ns.db.shoulderCamFrames, ns.db.shoulderCamTargetTurn = true, false
+	db.shoulderCamFrames, db.shoulderCamTargetTurn = true, false
 	Look()
 	Check(usable == false and not turnRow.why:IsShown(), "Turn to enemy off, Follow HUD on: greyed, no note")
-	ns.db.shoulderCamFrames = false
-	ns.Setting, ns.ShoulderUpdateFollow = realSetting, update
+	-- A frame's chip: ticked and unticked, the frames moved at once.
+	woken = 0
+	local chip, was = P.controls.shoulderCamFollowSwing, db.shoulderCamFollowSwing
+	Click(chip)
+	Check(db.shoulderCamFollowSwing == not was and woken == 1, "a frame's button clicked: flipped, at once")
+	Click(chip)
+	Check(db.shoulderCamFollowSwing == was, "... and back")
+	ns.ShoulderUpdateFollow = update
 	rawset(turnRow.check, "SetEnabled", nil)
-	ns.db.cameraModes = camerasWas
 end
 
--- The Personal Resource Display's row: with the game's off, that's said in its sliders' place.
-local prdRow = page.prdRow
-Check(prdRow ~= nil, "the Personal Resource Display's row is there")
-if prdRow then
-	local realOn = ns.PersonalDisplayOn
+-- Move: All frames' own sliders, then the picked frame's only. The game's own Personal Resource Display off, or Text on
+-- You drawn by its Style page: that's said in the sliders' place.
+page.Pick("hud")
+local function Shown(key) return P.controls[key]:GetParent():IsShown() and true or false end
+local function Sliders(key) return Shown(key .. "Height") and Shown(key .. "Across") end
+page.Frame("shoulderCamFrames")
+Check(Sliders("shoulderCamFrames") and not Sliders("shoulderCamFollowCast"), "All frames: its two sliders")
+page.Frame("shoulderCamFollowCast")
+Check(Sliders("shoulderCamFollowCast") and not Sliders("shoulderCamFrames"), "Cast bar: its own two, not All frames'")
+do
+	local key, realOn = "shoulderCamFollowPRD", ns.PersonalDisplayOn
+	db[key] = true
 	for _, on in ipairs({ true, false, true }) do
 		ns.PersonalDisplayOn = function() return on end
-		prdRow.off:Refresh()
-		Check((prdRow.up:IsShown() and prdRow.across:IsShown() and true or false) == on
-			and (prdRow.off:IsShown() and true or false) == not on,
+		page.Frame(key)
+		Check(Sliders(key) == on and (page.rows[key]:IsShown() and true or false) == not on,
 			on and "the game's display on: its sliders" or "off: Off in the game, no sliders")
 	end
 	ns.PersonalDisplayOn = realOn
 end
-
--- Its Text on You row (2026-12-13, WoW Forever): a tick and its own sliders; while the Text
--- on You page draws it, where it's set in the sliders' place.
-local textRow = page.textRow
-Check((textRow ~= nil) == (client == "forever"), "Text on You's row: WoW Forever only")
-if textRow then
-	local function Look()
-		for _, part in pairs(textRow) do if part.Refresh then part:Refresh() end end
-		return textRow.up:IsShown() and true or false, textRow.across:IsShown() and true or false,
-			textRow.why:IsShown() and true or false
-	end
-	ns.db.styleGeneral, ns.db.selfTextStyle = true, false
-	local up, across, why = Look()
-	Check(up and across and not why, "the page off: its sliders there")
-	ns.db.selfTextStyle = true
-	up, across, why = Look()
-	Check(not up and not across and why, "the page on: the hint in their place")
-	ns.db.selfTextStyle = false
-	ns.db.shoulderCam, ns.db.shoulderCamFrames = true, true
-	local realSetting = ns.Setting -- (CineMode on: it's off outside it)
-	ns.Setting = function(key) if key == "shoulderCam" then return ns.db.shoulderCam end return realSetting(key) end
-	textRow.check:SetChecked(true)
-	textRow.check:GetScript("OnClick")(textRow.check)
-	Check(ns.db.shoulderCamFollowSelfText == true and ns.ShoulderTextFollows() == true and ns.SelfTextState().row == true,
-		"ticked: the game's text follows at once, the page still off")
-	ns.Setting = realSetting
-	Check(ns.db.selfTextStyle == false, "the Style page not turned on")
+Check((P.controls.shoulderCamFollowSelfText ~= nil) == (client == "forever"), "Text on You: WoW Forever only")
+if P.controls.shoulderCamFollowSelfText then
+	local key = "shoulderCamFollowSelfText"
+	db.styleGeneral, db.selfTextStyle, db[key] = true, false, false
+	Click(P.controls[key])
+	Check(db[key] == true and ns.ShoulderTextFollows() == true and ns.SelfTextState().row == true,
+		"ticked: the game's text follows at once, its Style page still off")
+	Check(db.selfTextStyle == false, "the Style page not turned on")
+	page.Frame(key)
+	Check(Sliders(key) and not page.rows[key]:IsShown(), "the Style page off: its sliders there")
+	db.selfTextStyle = true
+	page.Frame(key)
+	Check(not Sliders(key) and page.rows[key]:IsShown(), "the Style page on: the hint in their place")
+	db.selfTextStyle = false
 end
+
+-- Stays on during: a camera ticked needs no transition, so the time shown is another's.
+page.Pick("cams")
+for _, cam in ipairs({ "Vista", "Fish", "Cozy", "AFK", "Tele", "Flight", "Death", "Walk", "Run", "Quest", "Chat", "Yours" }) do
+	db["shoulderCamAllow" .. cam] = false
+end
+P.Layout()
+Check(Shown("shoulderCamTimeVista") and not Shown("shoulderCamTimeFish"), "none ticked: the first's time")
+Click(P.controls.shoulderCamAllowVista)
+Check(db.shoulderCamAllowVista == true and Shown("shoulderCamTimeFish") and not Shown("shoulderCamTimeVista"), "Vista ticked: the next one's time")
+Slide(P.controls.shoulderCamTimeFish, 6)
+Check(db.shoulderCamTimeFish == 3 or db.shoulderCamTimeFish == 6, "its time saved (" .. tostring(db.shoulderCamTimeFish) .. ")")
+
+-- No garbage a frame while the picture glides.
+do
+	page.Pick(nil)
+	Settle()
+	for _, piece in pairs(view.pieces) do piece.SetPoint = function() end end
+	for _, part in ipairs({ view.you, view.grab, P.pictureFrame.scene }) do part.SetPoint = function() end end -- (the recorder makes tables)
+	db.shoulderCamSpot = 0.4
+	P.pictureFrame.Paint()
+	local run = view.mover:GetScript("OnUpdate")
+	run(view.mover, 1 / 60)
+	collectgarbage() collectgarbage("stop")
+	local before = collectgarbage("count")
+	for _ = 1, 60 do run(view.mover, 1 / 60) end
+	local grown = collectgarbage("count") - before
+	collectgarbage("restart")
+	print(("INFO the picture's glide: %.2f KB over 60 frames"):format(grown))
+end
+ns.Setting = realSetting
 
 -- Reset page on Controls puts back Follow Turns' settings, those that lost their control too. (Last: it resets the page.)
 do
-	local db, D = ns.db, ns.DEFAULTS
+	local D = ns.DEFAULTS
 	db.followAnySpeed, db.followAnyWait, db.followAnyChase, db.followAnyDrift = 80, 2, 0, 0
 	db.followAnyCorners, db.followAnySteer = false, false
 	StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, cpage.hosts[5].recordAs)

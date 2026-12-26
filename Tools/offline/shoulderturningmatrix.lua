@@ -48,6 +48,7 @@ Matrix.Run({
 			if c.install == "old" then
 				CinematicDB = Store(c)
 				CinematicDB.profiles = { Mine = { settings = copy } }
+				CinematicDB.shoulderPageV1 = true -- (the later update that puts this page's open tab away: shoulderpagekeep.lua)
 			end
 			-- luacheck: pop
 		end)

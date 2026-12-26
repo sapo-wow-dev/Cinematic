@@ -270,6 +270,7 @@ function ns.ExportProfile(name, longForm)
 		-- (20270107: Personal Resources' mana bar has its own gradient, ns.PersonalGradForImport.)
 		-- (20270108: Roll Vision is one page, its tabs' switches gone, ns.RollGroupSwitchesToOff.)
 		-- (20270109: Range and Craft Vision can be held to CineMode, ns.RangeCraftCineForImport.)
+		-- (20270110: the Shoulder Cam is one page, its tabs' switches gone, ns.ShoulderPageForImport.)
 		-- (20270111: Enable Style is over the game's own frames only, ns.StyleOwnLooksForImport.)
 		defaultsSince = 20270111,
 	}
@@ -490,6 +491,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Range and Craft Vision, on outside CineMode whatever the rest did before 20270109. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270109 and ns.RangeCraftCineForImport then
 		ns.RangeCraftCineForImport(data.settings)
+	end
+	-- (And the Shoulder Cam's Cameras tab turned off, one page since 20270110. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270110 and ns.ShoulderPageForImport then
+		ns.ShoulderPageForImport(data.settings)
 	end
 	-- (And Enable Style off, over names, Zones and the Visions too before 20270111. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270111 and ns.StyleOwnLooksForImport then

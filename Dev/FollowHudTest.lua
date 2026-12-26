@@ -360,24 +360,29 @@ ns.TestKit.Define({
 		return type(was) == "table" and "your Follow HUD, the frames' rows and the game's display" or "nothing of its own to put back"
 	end,
 	steps = {
-		{ key = "page", title = "the tab: turned on, and the display's row with the game's off and on", handsOff = true, run = function(r)
+		{ key = "page", title = "Follow HUD: turned on, and the display's row with the game's off and on", handsOff = true, run = function(r)
 			Begin(r)
 			r:Verdict(ns.DEFAULTS.shoulderCamFrames == true, "on to start with")
 			ns.OpenOptionsAt("Shoulder Cam", nil, "shoulderCamFollowPRD")
 			r:Sleep(1)
 			local page = ns.shoulderCamPage
-			local tab, row = page and page.followTab, page and page.prdRow
-			if not (tab and tab:IsVisible() and page.hosts[page.FOLLOW_TAB]:IsVisible()) then return r:Fail("the Follow HUD tab isn't open") end
-			tab:Click("RightButton")
+			local controls = page and page.P.controls
+			local switch, row = controls and controls.shoulderCamFrames, page and page.rows.shoulderCamFollowPRD
+			if not (switch and switch:IsVisible() and controls.shoulderCamFollowPRD:IsVisible()) then return r:Fail("Follow HUD isn't open") end
+			switch:Click()
 			r:Sleep(0.5)
 			State(r, "turned on")
 			local changed = {}
 			for _, line in ipairs(Differs(r.followStart)) do
 				if not line:find("^shoulderCamFrames ") then changed[#changed + 1] = line r:Log("  " .. line) end
 			end
-			r:Verdict(ns.db.shoulderCamFrames == true, "right-clicked: frames follow you")
+			r:Verdict(ns.db.shoulderCamFrames == true, "switched on: frames follow you")
 			r:Verdict(#changed == 0, "... and no other setting changed")
-			if not (row and row.check:IsVisible()) then return r:Fail("no Personal Resource Display row on the tab") end
+			if not row then return r:Fail("no Personal Resource Display row") end
+			r:Set("shoulderCamFollowPRD", true)
+			page.Pick("hud")
+			page.Frame("shoulderCamFollowPRD")
+			local up, across = controls.shoulderCamFollowPRDHeight, controls.shoulderCamFollowPRDAcross
 			local marks = ns.ProfileSwitchMarks()
 			local was = GetCVar("nameplateShowSelf")
 			if was == nil then return r:Skip("this client has no setting for the display") end
@@ -386,14 +391,14 @@ ns.TestKit.Define({
 			for _, value in ipairs({ "0", "1" }) do
 				ShowSelf(value)
 				r:Sleep(0.3)
-				ns.RefreshOptions()
+				page.Frame("shoulderCamFollowPRD")
 				r:Sleep(0.3)
 				local on = value == "1"
-				r:Verdict(GetCVar("nameplateShowSelf") == value and row.off:IsVisible() == not on and row.up:IsVisible() == on
-					and row.across:IsVisible() == on, on and "the game's display on: the row's sliders"
+				r:Verdict(GetCVar("nameplateShowSelf") == value and row:IsVisible() == not on and up:GetParent():IsVisible() == on
+					and across:GetParent():IsVisible() == on, on and "the game's display on: the row's sliders"
 					or "the game's display off: Off in the game, no sliders")
-				if not on then r:Overlaps(row.off, page.hosts and page.hosts[4]) end
-				r:Shot("the Follow HUD tab, the game's display " .. (on and "on" or "off"))
+				if not on then r:Overlaps(row, page.content) end
+				r:Shot("Follow HUD, the game's display " .. (on and "on" or "off"))
 			end
 			ShowSelf(was, kept)
 			ns.TestKit.CloseSettings()
@@ -453,7 +458,7 @@ ns.TestKit.Define({
 			ns.SettingsChanged(true)
 			r:Sleep(2)
 		end },
-		{ key = "tab", title = "the Follow HUD tab's right-click, and the turn's row on the Turning tab", handsOff = true,
+		{ key = "tab", title = "Follow HUD's switch, and the turn's row on the Turning tab", handsOff = true,
 			proven = "followtest q3f24: slid to -100 and back to 0, the row and its note right, four shots clean", run = function(r)
 			Begin(r)
 			r:Set("shoulderCamTargetTurn", ns.db.shoulderCamTargetTurn)
@@ -461,34 +466,35 @@ ns.TestKit.Define({
 			SetCine(true)
 			ns.ApplyShoulderCam()
 			if not ns.PageSetting("shoulderCam") then return r:Skip("the Shoulder Cam's held off (Enable Cameras?)") end
-			ns.OpenOptionsAt("Shoulder Cam", nil, "shoulderCamTargetFollow")
+			ns.OpenOptionsAt("Controls", nil, "shoulderCamTargetFollow")
 			r:Sleep(1)
-			local page = ns.shoulderCamPage
-			local tab, row = page and page.followTab, page and page.turnRow
-			if not (tab and row and row.check:IsVisible()) then return r:Fail("the turn's row isn't on the Turning tab") end
+			local page, shoulder = ns.controlsPage, ns.shoulderCamPage
+			local switch, row = shoulder and shoulder.P.controls.shoulderCamFrames, page and page.turnRow
+			if not (switch and row and row.check:IsVisible()) then return r:Fail("the turn's row isn't on the Turning tab") end
 			r:Verdict(ns.db.shoulderCamFrames == false and row.why:IsVisible() and not row.check:IsEnabled(),
 				"Follow HUD off: the row greyed, why beside it")
 			r:Overlaps(row.check, page.hosts[page.TURNING_TAB])
 			r:Overlaps(row.why, page.hosts[page.TURNING_TAB])
 			r:Shot("the Turning tab, Follow HUD off")
-			r:Sleep(5) -- (the Shoulder Cam at rest: the right-click has to wake it)
-			tab:Click("RightButton")
+			r:Sleep(5) -- (the Shoulder Cam at rest: the switch has to wake it)
+			switch:Click()
 			r:Sleep(2)
 			local _, slide = ns.ShoulderFollowDebug()
 			r:Verdict(ns.db.shoulderCamFrames == true and not row.why:IsVisible() and row.check:IsEnabled(),
-				"right-clicked on: the row usable, the note gone")
+				"switched on: the row usable, the note gone")
 			r:Verdict(math.abs(slide or 0) > 20, ("... and the frames slid over (%s)"):format(Num(slide)))
 			r:Shot("the Turning tab, Follow HUD on")
-			page.Pick(page.FOLLOW_TAB)
+			ns.OpenOptionsAt("Shoulder Cam", nil, "shoulderCamFrames")
+			shoulder.Pick("hud")
 			r:Sleep(0.5)
-			r:Shot("the Follow HUD tab, on")
+			r:Shot("Follow HUD, on")
 			r:Sleep(4)
-			tab:Click("RightButton")
+			switch:Click()
 			r:Sleep(2)
 			local _, back, _, free = ns.ShoulderFollowDebug()
 			r:Verdict(ns.db.shoulderCamFrames == false and math.abs(back or 0) < 1 and math.abs(free or 0) < 1,
-				("right-clicked off: the frames back (%s, %s)"):format(Num(back), Num(free)))
-			r:Shot("the Follow HUD tab, off")
+				("switched off: the frames back (%s, %s)"):format(Num(back), Num(free)))
+			r:Shot("Follow HUD, off")
 			ns.TestKit.CloseSettings()
 			r:Sleep(0.5)
 		end },
@@ -523,19 +529,23 @@ ns.TestKit.Define({
 			r:Require(GetCVar("enableFloatingCombatText") == "1", "the game's floating combat text is on")
 			ns.OpenOptionsAt("Shoulder Cam", nil, "shoulderCamFollowSelfText")
 			r:Sleep(1)
-			local row = ns.shoulderCamPage and ns.shoulderCamPage.textRow
-			if not (row and row.check:IsVisible()) then return r:Fail("no Text on You row on the Follow HUD tab") end
-			row.check:Click()
+			local page, key = ns.shoulderCamPage, "shoulderCamFollowSelfText"
+			local controls = page and page.P.controls
+			local check, why = controls and controls[key], page and page.rows[key]
+			if not (check and why and check:IsVisible()) then return r:Fail("no Text on You button under Follow HUD") end
+			local raise, across = controls[key .. "Height"], controls[key .. "Across"]
+			check:Click()
+			page.Frame(key)
 			r:Sleep(0.3)
 			r:Verdict(ns.db.shoulderCamFollowSelfText == true and ns.db.selfTextStyle == false
-				and row.up:IsVisible() and row.across:IsVisible() and not row.why:IsVisible(),
+				and raise:IsVisible() and across:IsVisible() and not why:IsVisible(),
 				"ticked, the Style page off: its two sliders there")
 			r:Shot("the Text on You row, ticked")
 			ns.db.selfTextStyle = true
 			ns.RefreshSelfTextStyle()
-			ns.RefreshOptions()
+			page.Frame(key)
 			r:Sleep(0.3)
-			r:Verdict(not row.up:IsVisible() and not row.across:IsVisible() and row.why:IsVisible(),
+			r:Verdict(not raise:IsVisible() and not across:IsVisible() and why:IsVisible(),
 				"the Style page on: the hint in the sliders' place")
 			r:Shot("the row with the Style page on")
 			ns.db.selfTextStyle = false

@@ -23107,7 +23107,8 @@ local function RefreshKeybinds()
 		if button == listening then
 			button:SetText(L["Press a key"])
 		else
-			button:SetText(key and KeyText(key) or L["|cff808080Not bound|r"])
+			-- (Words: a button that names itself, with or without its key: the Shoulder Cam's swap key.)
+			button:SetText(type(button.Words) == "function" and button.Words(key and KeyText(key)) or key and KeyText(key) or L["|cff808080Not bound|r"])
 		end
 	end
 end

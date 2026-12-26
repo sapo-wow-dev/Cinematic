@@ -337,21 +337,6 @@ if canvas then
 		"DynamicCam on: the tab's line says its Head Tracking is used, no button (" .. tostring(text) .. ")")
 end
 
--- The other tabs keep their switches' names (a saved one off stays its own):
--- Head Sway put in third, 2026-12-12 on retail, mustn't take Follow HUD's,
--- Cameras' or Calibrate's (4 on retail, 5 on Forever).
-ns = Load(client, Copy(ON))
-canvas = ns.settingsCanvases and ns.settingsCanvases["Shoulder Cam"]
-if canvas then
-	ns.MakeLazyPages("test", { { canvas = canvas } })
-	ns.MapTabContainers()
-	Check(ns.PageSwitchOf("shoulderCamAllowVista") == "tabOn:Shoulder Cam/page:3",
-		"Cameras' settings still under its switch, 3 (" .. tostring(ns.PageSwitchOf("shoulderCamAllowVista")) .. ")")
-	local last = client == "retail" and 4 or 5
-	Check(ns.DEFAULTS["tabOn:Shoulder Cam/page:" .. last] == true and ns.DEFAULTS["tabOn:Shoulder Cam/page:" .. (9 - last)] == nil,
-		"Calibrate's switch still " .. last)
-end
-
 -- What's new lists it on this client.
 local listed = 0
 for _, entry in ipairs(ns.CHANGELOG_FEATURES) do

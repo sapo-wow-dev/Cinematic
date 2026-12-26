@@ -1,7 +1,7 @@
 -- Follow HUD test (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/followhud.lua [forever|retail] < /dev/null
--- The Shoulder Cam page's Follow HUD tab is only the slide since
--- 2026-12-13 (the user): its right-click, its only switch, changes no other setting, whatever your
+-- The Shoulder Cam page's Follow HUD is only the slide since
+-- 2026-12-13 (the user): its switch changes no other setting, whatever your
 -- personal resource display and its rows are. And what the tab's old Your
 -- health and power menu changed goes back once (ns.FollowHudPicksBack,
 -- Migrations.lua): live, in saved profiles, reset points and the other
@@ -54,10 +54,10 @@ local function Differs(was)
 	return table.concat(out, " ")
 end
 
--- 1: the tab right-clicked as a player does, from every start.
+-- 1: its switch clicked as a player does, from every start.
 ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Shoulder Cam"] } })
-local tab = ns.shoulderCamPage.followTab
-local function Click() tab:GetScript("OnClick")(tab, "RightButton") end
+local switch = ns.shoulderCamPage.P.controls.shoulderCamFrames
+local function Click() switch:GetScript("OnClick")(switch, "LeftButton") end
 for _, self in ipairs({ "0", "1" }) do
 	for _, rows in ipairs({ "player", "prd", "both", "neither" }) do
 		cvars.nameplateShowSelf = self

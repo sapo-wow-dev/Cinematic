@@ -135,22 +135,23 @@ if plateIcon then
 end
 
 -- A page's own row of tabs (ns.PageTabsBelow, db.sectionsOpen) opens at its first too from
--- its left list line (the user 2026-12-11: Shoulder Cam's line opened Head sway, open last).
+-- its left list line (the user 2026-12-11: Shoulder Cam's line opened Head sway, open last; the
+-- Controls page's own now, the Shoulder Cam one page since 2026-12-25).
 do
-	local page = ns.shoulderCamPage
-	-- (Retail: under the Special Cams band; Forever: the band of one page, a line of its own.)
-	local line = ns.TestLineFrame and (ns.TestLineFrame("Camera/Shoulder Cam")
-		or ns.TestLineFrame("Camera/Special Cams/Shoulder Cam"))
-	Check(page ~= nil and line ~= nil, "Shoulder Cam's page and its line are there")
+	ns.MakeLazyPages("test", { { canvas = ns.settingsCanvases["Controls"] } })
+	local page = ns.controlsPage
+	local line = ns.TestLineFrame and (ns.TestLineFrame("Camera/Controls")
+		or ns.TestLineFrame("Camera/Controls/Controls"))
+	Check(page ~= nil and line ~= nil, "Controls' page and its line are there")
 	if page and line then
-		local function Tab() return ns.db.sectionsOpen and ns.db.sectionsOpen["Shoulder Cam/page"] end
-		Open("Shoulder Cam")
-		page.Pick(page.FOLLOW_TAB)
-		Check(Tab() == page.FOLLOW_TAB, "Follow HUD picked is saved (" .. tostring(Tab()) .. ")")
+		local function Tab() return ns.db.sectionsOpen and ns.db.sectionsOpen["Controls/page"] end
+		Open("Controls")
+		page.Pick(page.MOUSE_LOOK_TAB)
+		Check(Tab() == page.MOUSE_LOOK_TAB, "Mouse picked is saved (" .. tostring(Tab()) .. ")")
 		Later() -- (the line clicked: a later moment than the open)
 		line:GetScript("OnShow")(line)
-		Check(Tab() == 1, "Follow HUD open last: its line opens the first tab (" .. tostring(Tab()) .. ")")
-		Check(page.hosts[1]:IsShown() and not page.hosts[page.FOLLOW_TAB]:IsShown(), "the first tab's frame shows")
+		Check(Tab() == 1, "Mouse open last: its line opens the first tab (" .. tostring(Tab()) .. ")")
+		Check(page.hosts[1]:IsShown() and not page.hosts[page.MOUSE_LOOK_TAB]:IsShown(), "the first tab's frame shows")
 		line:GetScript("OnHide")(line)
 	end
 end

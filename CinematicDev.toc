@@ -190,6 +190,7 @@ Camera\ZoomGuard.lua
 Camera\QuestCam.lua
 Camera\ShoulderCam.lua
 Camera\ShoulderCalibrate.lua
+Camera\ShoulderPage.lua
 Camera\MouseLook.lua
 Camera\FollowTurns.lua
 Camera\CameraFollower.lua

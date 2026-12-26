@@ -169,10 +169,10 @@ do
 		Has(Log("followTest"), "verdict FAIL") or Has(Log("followTest"), "SKIP") or done)
 	if Running() then Run("followtest") Advance(1) end
 	ns.db.cameraModes = modesWas
-	-- followtest's tab step: the Follow HUD tab right-clicked on and off; good, or the
+	-- followtest's tab step: Follow HUD switched on and off; good, or the
 	-- frames left where they were after either (both must fail).
 	do
-		local row, debugNow, camerasWas = ns.shoulderCamPage.turnRow, ns.ShoulderFollowDebug, ns.db.cameraModes
+		local row, debugNow, camerasWas = ns.controlsPage.turnRow, ns.ShoulderFollowDebug, ns.db.cameraModes
 		ns.db.cameraModes = true
 		local usable = true -- (the stand-in always says enabled)
 		rawset(row.check, "SetEnabled", function(_, on) usable = on and true or false end)

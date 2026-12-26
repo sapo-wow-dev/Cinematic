@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Shoulder Cam menu mock</title>
+<style>/*CSS*/
+.pic{height:268px}.row{height:34px}#cv{cursor:grab;touch-action:none}#cv.drag{cursor:grabbing}
+.show{height:50px;align-items:flex-end;padding-bottom:9px}.show .c{width:72px;text-align:center;font-size:12px;color:#777;position:relative;flex:none}
+.show .c em{position:absolute;left:0;right:0;top:-19px;font-style:normal;font-size:11px}.show .c.w{width:138px;color:#7ab8e8}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 8px}
+.chips button{padding:4px 10px;font-size:12px;color:#8a8a90;border:1px solid #3d3d42;border-radius:7px;background:#101011}
+.chips button.on{color:#ffd100;border-color:#ffd1008c;background:#3d3310}
+select{font:inherit;font-size:12px;color:#ffd100;background:#101011;border:1px solid #4a4a50;border-radius:7px;padding:4px 8px;width:180px}
+.cap{color:#909095;font-size:12px;padding:10px 12px 0}
+.btn{border:1px solid #6b5a22;border-radius:6px;padding:4px 14px;color:#ffd100;background:#101011;font-size:12px}
+table{border-collapse:collapse;margin:2px 12px 8px;font-size:12px;width:510px}th{font-weight:400;color:#909095;text-align:left;padding:4px 0}td{padding:5px 0;border-top:1px solid #ffffff12}
+td.in span{display:inline-block;min-width:52px;border:1px solid #3d3d42;border-radius:5px;background:#101011;padding:2px 7px;color:#9e9e9e}
+.main.no .pic{opacity:.45}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<div class="win"><div class="ttl">Options</div><nav class="tree" id="tree"></nav>
+<div class="main"><div class="crumb" id="crumb"></div><div class="pic"><canvas id="cv" width="1120" height="536" style="width:560px;height:268px" aria-label="Your screen: drag yourself to where you want to sit"></canvas></div><div id="body"><div id="rows"></div></div></div>
+<div class="close">Close</div></div>
+<script>
+const ART=/*ART*/{};
+/* every setting keeps its saved name and its default */
+const D={shoulderCam:true,shoulderCamSpot:20,shoulderCamHeight:25,shoulderCamSide:"Right",shoulderCamSpotFar:20,shoulderCamSpotFarAt:15,
+ shoulderCamFrames:true,shoulderCamFramesHeight:0,shoulderCamFramesAcross:0,shoulderCamFramesStrength:100,shoulderCamFramesFloor:0,
+ shoulderCamSwapTime:1.5,shoulderCamPauseTime:1.5,shoulderCamBackAfter:2,shoulderCamFakeSelf:false,shoulderCamSelfTime:1};
+const FRAMES=[["shoulderCamFollowCast","Cast bar"],["shoulderCamFollowPRD","Personal Resource Display"],["shoulderCamFollowSwing","Swing timers"],["shoulderCamFollowRangeHint","Range Vision"],["shoulderCamFollowEssential","Cooldowns: essential"],["shoulderCamFollowUtility","Cooldowns: utility"],["shoulderCamFollowBuffIcons","Tracked buffs: icons"],["shoulderCamFollowBuffBars","Tracked buffs: bars"],["shoulderCamFollowSpellAlerts","Spell alerts"],["shoulderCamFollowLossOfControl","Loss of control"],["shoulderCamFollowSelfText","Text on You"],["shoulderCamFollowCraftVision","Craft Vision"]];
+/* (retail also has shoulderCamFollowCombatText, Floating combat text, in Text on You's place) */
+const CAMS=[["shoulderCamAllowVista","Vista",10],["shoulderCamAllowFish","Fish",10],["shoulderCamAllowCozy","Cozy",5],["shoulderCamAllowAFK","AFK",10],["shoulderCamAllowTele","Tele",5],["shoulderCamAllowFlight","Flight",5],["shoulderCamAllowDeath","Death",5],["shoulderCamAllowWalk","Walk",5],["shoulderCamAllowRun","Auto-run",5],["shoulderCamAllowQuest","Quest",2],["shoulderCamAllowChat","Chat",2],["shoulderCamAllowYours","Your own",5]];
+FRAMES.forEach(([k])=>{D[k]=true;D[k+"Height"]=0;D[k+"Across"]=0});CAMS.forEach(([k,,s])=>{D[k]=/Walk|Run/.test(k);D[k.replace("Allow","Time")]=s});
+let S={...D};const $=i=>document.getElementById(i),Q=new URLSearchParams(location.search);
+let open=Q.get("open"),more=Q.has("more"),deep=Q.has("deep"),frame="shoulderCamFrames",cam="shoulderCamAllowVista",hot=null;
+const pc=v=>v+"%",sec=v=>v.toFixed(1)+" sec",plus=v=>(v>0?"+":"")+v;
+const sw=(k,l)=>`<button class="sw ${S[k]?"on":""}" role="switch" aria-checked="${!!S[k]}" data-k="${k}" aria-label="${l}"></button>`;
+const slide=(l,k,a,b,st,f=pc,tip="")=>{const p=(S[k]-a)/(b-a)*100;return `<div class="row" title="${tip}"><span class="n">${l}</span><div class="sl" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${S[k]}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${f(S[k])}</span></div>`};
+const chips=list=>`<div class="chips">${list.map(([k,l])=>`<button data-k="${k}" data-hot="${k}" class="${S[k]?"on":""}" aria-pressed="${S[k]}">${l}</button>`).join("")}</div>`;
+const drop=(l,id,list,now)=>`<div class="row"><span class="n">${l}</span><select id="${id}" aria-label="${l}">${list.map(([k,n])=>`<option value="${k}" ${k===now?"selected":""}>${n}</option>`).join("")}</select></div>`;
+/* a row that opens under itself. k: its switch, if it has one */
+function row(id,l,v,sub,k){const can=!k||S[k],is=open===id&&can;return `<div class="row ${can?"go":""} ${is?"open":""}" ${can?`data-open="${id}"`:""}><span class="n">${l}</span><span class="v">${can?v:""}</span><span class="sp"></span>${k?sw(k,l):""}${can?`<button class="ch" aria-expanded="${is}" aria-label="${l}">${is?"\u2212":"\u203a"}</button>`:'<span class="ch"></span>'}</div>${is?`<div class="sub">${sub()}</div>`:""}`}
+const deeper=h=>`<div class="row go" data-deep="1"><span class="n">More</span><span class="sp"></span><button class="ch" aria-expanded="${deep}" aria-label="More">${deep?"\u2212":"\u203a"}</button></div>${deep?h():""}`;
+const onOf=list=>list.filter(([k])=>S[k]);
+const stays=()=>{const on=onOf(CAMS);return on.length?on.length<4?on.map(c=>c[1]).join(", "):on.length+" of "+CAMS.length:"None"};
+const ROWS=()=>`<div class="card">`
++`<div class="row show" title="Where the camera sits over your shoulder" data-was="shoulderCamAlways"><span class="n" style="width:112px">Show in</span><span class="c"><em style="color:#ffd100">Always</em>&#9675;</span><span class="c"><em style="color:#e8685a">Combat</em>any</span><span class="c"><em style="color:#e89a3c">Target</em>any</span><span class="c w"><em>Location</em>not indoors, instance</span></div>`
++slide("Horizontal offset","shoulderCamSpot",5,40,1)
++slide("Vertical offset","shoulderCamHeight",-100,100,5)
++`<div class="row"><span class="n">Shoulder</span><span class="seg">${["Left","Right"].map(o=>`<button data-seg="shoulderCamSide" data-o="${o}" class="${S.shoulderCamSide===o?"on":""}" aria-pressed="${S.shoulderCamSide===o}">${o}</button>`).join("")}</span><span class="sp"></span><button class="btn" title="The key that swaps shoulders">Swap key</button></div></div>`
++`<div class="card" style="margin-top:12px">`
++row("hud","Follow HUD",`${onOf(FRAMES).length} of ${FRAMES.length} frames`,()=>chips(FRAMES)+drop("Move","frame",[["shoulderCamFrames","All frames"],...onOf(FRAMES)],frame)
+  +slide("Up / down",frame+"Height",frame==="shoulderCamFrames"?-200:-300,frame==="shoulderCamFrames"?200:300,5,plus)+slide("Left / right",frame+"Across",frame==="shoulderCamFrames"?-200:-300,frame==="shoulderCamFrames"?200:300,5,plus)
+  +deeper(()=>slide("Follow strength","shoulderCamFramesStrength",0,200,5)+slide("Lowest point","shoulderCamFramesFloor",-100,400,5,plus)),"shoulderCamFrames")
++row("far","Zoomed out",`${S.shoulderCamSpotFar}% at ${S.shoulderCamSpotFarAt} yards`,()=>slide("Horizontal offset","shoulderCamSpotFar",0,40,1)+slide("From","shoulderCamSpotFarAt",8,30,1,v=>v+" yards"))
++row("cams","Stays on during",stays(),()=>chips(CAMS)+(CAMS.some(([k])=>!S[k])?drop("Transition","cam",CAMS.filter(([k])=>!S[k]),cam)+slide("Takes",cam.replace("Allow","Time"),0,30,1,sec):""))
++`</div><button class="more" data-more="1" aria-expanded="${more}">${more?"\u2212":"+"} More</button>`
++(more?`<div class="card"><div class="row"><span class="n">On / off key</span><button class="btn">Not bound</button></div>`
++row("self","Selecting yourself",S.shoulderCamFakeSelf?"Keeps the shoulder":"Steps back",()=>`<div class="row"><span class="n" style="width:auto">Keep the shoulder</span><span class="sp"></span>${sw("shoulderCamFakeSelf","Keep the shoulder")}</div>`+slide("Back over takes","shoulderCamSelfTime",0,3,.1,sec))
++row("time","Timing",sec(S.shoulderCamSwapTime),()=>slide("Swap takes","shoulderCamSwapTime",0,3,.1,sec)+slide("Off and on again takes","shoulderCamPauseTime",0,3,.1,sec)+slide("Back after","shoulderCamBackAfter",0,10,.5,sec))
++row("cal","Calibrate","2 forms",()=>`<div class="row"><button class="btn">Calibrate</button><button class="btn">Share</button></div><table><tr><th>Form</th><th>Size</th><th>Horizontal</th><th>Vertical</th><th></th></tr>${[["Human","1"],["Horse","1.42"]].map(([n,s])=>`<tr><td>${n}</td><td class="in"><span>${s}</span></td><td class="in"><span>${S.shoulderCamSpot}</span> %</td><td class="in"><span>${S.shoulderCamHeight}</span> %</td><td style="color:#ffd100">Reset</td></tr>`).join("")}</table>`)
++`</div>`:"");
+const TREE=[["l0","Cinematic"],["l1 w","Interface"],["l1","Camera"],["l2 sel","Shoulder Cam"],["l2 w","Auto Cams"],["l2 w","Quick Cams"],["l2 w","Controls"],["l1 w","Atmosphere"],["l1 w","Visions"],["l1 w","Help & Community"]];
+function draw(){
+ if(frame!=="shoulderCamFrames"&&!S[frame])frame="shoulderCamFrames";
+ if(S[cam]){const c=CAMS.find(([k])=>!S[k]);if(c)cam=c[0]}
+ $("bar").innerHTML=`<button data-reset="1">Reset the mock</button>`;
+ $("tree").innerHTML=TREE.map(([c,n])=>`<div class="${c}">${n}</div>`).join("");
+ $("crumb").innerHTML=`Cinematic <i>&gt;</i> Camera <i>&gt;</i> <b>Shoulder Cam</b>${sw("shoulderCam","Shoulder Cam")}<span class="sp"></span>...`;
+ $("body").className=S.shoulderCam?"":"off";$("body").parentNode.className=S.shoulderCam?"main":"main no";const at=$("body").scrollTop;$("rows").innerHTML=ROWS();$("body").scrollTop=at}
+/* ---- the picture: your screen, W by H. The places are Camera/ShoulderCam.lua's own sums (SpotYards, the page's little screen). */
+const img={},W=560,H=268,HOLD=7.5,NEAR=8,cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const spotAt=z=>{const k=cl((z-5)/(Math.max(6,S.shoulderCamSpotFarAt)-5)),n=S.shoulderCamSpot,f=S.shoulderCamSpotFar;return Math.min(n+(f-n)*k*k*(3-2*k),n*HOLD/z)/100};
+const lower=()=>{const h=S.shoulderCamHeight/100;return h>0?.125+.131*h:.125*h};
+const goal=()=>{const z=open==="far"?S.shoulderCamSpotFarAt:NEAR,on=S.shoulderCam;return {z,x:on?(S.shoulderCamSide==="Left"?1:-1)*spotAt(z)*W:0,y:on?lower()*H/2:0}};
+let now=null,held=false,last=0;
+function bar(x,l,t,w,h,f,c){x.fillStyle="#000b";x.beginPath();x.roundRect(l-1,t-1,w+2,h+2,2);x.fill();x.fillStyle=c;x.fillRect(l,t,w*f,h)}
+function icons(x,cx,y,n,z,from){for(let i=0;i<n;i++){const l=cx-(n*(z+2)-2)/2+i*(z+2);x.fillStyle="#000";x.fillRect(l-1,y-1,z+2,z+2);x.drawImage(img["i"+(from+i)%8],l,y,z,z)}}
+/* each frame: where it is from the middle of the screen, and its drawing. [bottom] keeps it off the action bars. */
+const HUD={
+ shoulderCamFollowPRD:[50,9,(x,c,y)=>{bar(x,c-42,y,84,4,.86,"#3fae4a");bar(x,c-42,y+5,84,3,.6,"#3d78d8")}],
+ shoulderCamFollowSwing:[62,3,(x,c,y)=>bar(x,c-42,y,84,2.5,.4,"#e8e2d0")],
+ shoulderCamFollowCast:[68,7,(x,c,y)=>bar(x,c-46,y,92,6,.55,"#e8b020")],
+ shoulderCamFollowEssential:[79,14,(x,c,y)=>icons(x,c,y,6,14,0)],
+ shoulderCamFollowUtility:[96,9,(x,c,y)=>icons(x,c,y,7,9,3)],
+ shoulderCamFollowBuffIcons:[-86,12,(x,c,y)=>icons(x,c,y,3,12,5)],
+ shoulderCamFollowBuffBars:[-30,16,(x,c,y)=>{for(let i=0;i<3;i++)bar(x,c+44,y+i*7,44,4,[.8,.5,.3][i],"#b98ae0")}],
+ shoulderCamFollowSelfText:[-46,10,(x,c,y)=>{x.font="11px Georgia,serif";x.fillStyle="#000";x.fillText("+214",c-59,y+11);x.fillStyle="#6fdc6f";x.fillText("+214",c-60,y+10)}],
+ shoulderCamFollowSpellAlerts:[-52,80,(x,c,y)=>{x.lineWidth=5;x.strokeStyle="#ff9a3caa";for(const s of [0,Math.PI]){x.beginPath();x.arc(c,y+40,48,s-.55,s+.55);x.stroke()}},1],
+ shoulderCamFollowRangeHint:[-104,8,(x,c,y)=>{x.fillStyle="#ffd100";x.beginPath();x.moveTo(c-7,y);x.lineTo(c+7,y);x.lineTo(c,y+8);x.fill()},1],
+ shoulderCamFollowLossOfControl:[-20,26,(x,c,y)=>icons(x,c,y,1,24,2),1],
+ shoulderCamFollowCraftVision:[-40,60,(x,c,y)=>{x.lineWidth=2;x.strokeStyle="#ffd100aa";x.beginPath();x.arc(c,y+36,34,0,7);x.stroke()},1]};
+function paint(t){const dt=Math.min(.25,(t-last)/1000);last=t;const g=goal();if(!now)now={...g};
+ /* a swap takes Swap takes; the rest eases */
+ const far=Math.sign(g.x)!==Math.sign(now.x)&&!held,k=held?1:1-Math.exp(-dt*(far||now.swap?5/Math.max(.05,S.shoulderCamSwapTime):7));
+ now.swap=far||now.swap&&Math.abs(g.x-now.x)>2;for(const n of ["x","y","z"])now[n]+=(g[n]-now[n])*k;
+ const x=$("cv").getContext("2d");x.setTransform(2,0,0,2,0,0);const s=1.12+.16*NEAR/now.z,bw=W*s,bh=H*s;
+ x.drawImage(img.field,(W-bw)/2+now.x*.06,(H-bh)/2+now.y*.5,bw,bh);
+ const h=112*NEAR/now.z,cx=W/2+now.x,cy=H/2+now.y-16,w=h*img.you.width/img.you.height;
+ x.save();x.translate(cx,cy+h*.47);x.scale(1,.25);const sh=x.createRadialGradient(0,0,2,0,0,h*.42);sh.addColorStop(0,"#0009");sh.addColorStop(1,"#0000");x.fillStyle=sh;x.fillRect(-h,-h,h*2,h*2);x.restore();
+ x.drawImage(img.you,cx-w/2,cy-h/2,w,h);
+ if(held||hot==="cross"){x.fillStyle="#ffffff55";x.fillRect(W/2-.5,0,1,H);x.fillRect(0,H/2-.5,W,1)}
+ icons(x,W/2,H-19,12,15,1);
+ const hudOpen=open==="hud",U=H/768,side=Math.sign(now.x)||-1,most=H-25-S.shoulderCamFramesFloor*U;
+ for(const [k,[at,tall,make,only]] of Object.entries(HUD)){const on=S.shoulderCam&&S.shoulderCamFrames&&S[k];if(only&&!(hudOpen&&(hot===k||frame===k)))continue;
+  const str=S.shoulderCamFramesStrength/100,ox=on?now.x*str-side*(S.shoulderCamFramesAcross+S[k+"Across"])*U:0,
+   dy=on?now.y*str-(S.shoulderCamFramesHeight+S[k+"Height"])*U:0;
+  let y=H/2-6+at+dy;if(on&&dy>0)y=Math.min(y,Math.max(H/2-6+at,most-(105-at)));
+  x.save();x.globalAlpha=hudOpen&&!on?.4:1;make(x,W/2+ox,y);x.restore();
+  if(hudOpen&&(hot===k||frame===k)){x.strokeStyle="#ffd100";x.lineWidth=1;x.beginPath();x.roundRect(W/2+ox-52,y-4,104,tall+8,4);x.stroke()}}
+ requestAnimationFrame(paint)}
+/* drag yourself: across for the offset and the shoulder, down for the height */
+const cv=$("cv");let grab=null;
+function sit(e){const r=cv.getBoundingClientRect(),dx=e.clientX-r.left-W/2-grab.x,dy=e.clientY-r.top-H/2-grab.y,z=NEAR;
+ S.shoulderCamSide=dx>0?"Left":"Right";S.shoulderCamSpot=cl(Math.round(Math.abs(dx)/W*z/HOLD*100),5,40);
+ const l=dy/(H/2);S.shoulderCamHeight=cl(Math.round((l<0?l/.125:l<.0625?0:Math.max(.05,(l-.125)/.131))*20)*5,-100,100);draw()}
+cv.addEventListener("pointerdown",e=>{if(!S.shoulderCam)return;const r=cv.getBoundingClientRect();if(open==="far")open=null;const g=goal();const px=e.clientX-r.left-W/2-g.x,py=e.clientY-r.top-H/2-g.y;if(Math.abs(px)>45||Math.abs(py)>75)return;grab={x:px,y:py};held=true;cv.className="drag";cv.setPointerCapture(e.pointerId);draw();e.preventDefault()});
+cv.addEventListener("pointermove",e=>{if(grab)sit(e)});cv.addEventListener("pointerup",()=>{grab=null;held=false;cv.className=""});
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(c("[data-reset]")){S={...D};open=null;more=deep=false;return draw()}
+ if(b=c("[data-k]")){S[b.dataset.k]=!S[b.dataset.k];return draw()}
+ if(b=c("[data-seg]")){S[b.dataset.seg]=b.dataset.o;return draw()}
+ if(c("[data-more]")){more=!more;return draw()}
+ if(c("[data-deep]")){deep=!deep;return draw()}
+ if(b=c("[data-open]")){open=open===b.dataset.open?null:b.dataset.open;deep=false;return draw()}});
+document.addEventListener("change",e=>{if(e.target.id==="frame"){frame=e.target.value;draw()}if(e.target.id==="cam"){cam=e.target.value;draw()}});
+document.addEventListener("pointerover",e=>{const b=e.target.closest("[data-hot]"),s=e.target.closest('[data-s="shoulderCamSpot"],[data-s="shoulderCamHeight"]');hot=b?b.dataset.hot:s?"cross":null});
+let drag=null;const slideTo=e=>{const d=drag.d;S[d.s]=+cl(Math.round((+d.b-d.a)*(e.clientX-drag.r.left)/drag.r.width/d.st)*d.st+ +d.a,+d.a,+d.b).toFixed(2);draw()};
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(s){drag={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(drag)slideTo(e)});document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k=s.dataset;S[k.s]=+cl(S[k.s]+d*k.st,+k.a,+k.b).toFixed(2);draw();document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+Promise.all(Object.entries(ART).map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>{draw();requestAnimationFrame(paint)});
+</script></body></html>
