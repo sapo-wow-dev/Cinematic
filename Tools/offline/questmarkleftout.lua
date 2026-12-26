@@ -48,11 +48,12 @@ end
 do
 	local plate = Plate()
 	local mark = plate.UnitFrame:CreateTexture()
-	ns.eqolMarks, ns.eqolHolders = { [plate] = mark }, {}
+	ns.plateQuestMarks.Start({ setting = "eqolMoveIcons", floats = true, find = function() return mark end })
+	ns.plateQuestMarks.Find(plate)
 	local ok, err = pcall(ns.RefreshPlateLook, plate)
 	Check(ok, "EnhanceQoL's mark, no error" .. (ok and "" or ": " .. tostring(err)))
-	Check(ns.eqolHolders[plate] ~= nil and mark:GetParent() == ns.eqolHolders[plate], "EnhanceQoL's mark held")
-	ns.eqolMarks, ns.eqolHolders = false, nil
+	Check(mark:GetParent() ~= plate.UnitFrame and mark:GetParent():GetParent() == plate, "EnhanceQoL's mark held")
+	ns.plateQuestMarks.up = false
 end
 
 -- Questie's: a frame on the plate.

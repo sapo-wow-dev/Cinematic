@@ -1,0 +1,143 @@
+# version v2.2.7
+SetAlpha hook in BetterBlizzPlates/classics/BetterBlizzPlates.lua
+SetAlpha hook in BetterBlizzPlates/classics/modules/pet.lua
+SetAlpha hook in BetterBlizzPlates/forever/BetterBlizzPlates.lua
+SetAlpha hook in BetterBlizzPlates/forever/modules/camelotFrames.lua
+SetAlpha hook in BetterBlizzPlates/forever/modules/pet.lua
+SetAlpha hook in BetterBlizzPlates/retail/BetterBlizzPlates.lua
+SetAlpha hook in BetterBlizzPlates/retail/modules/pet.lua
+SetAlpha hook in BetterBlizzPlates/shared/midnightBorder.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/forever/BetterBlizzPlates.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/forever/modules/absorb.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/forever/modules/castbar.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/forever/modules/faction.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/forever/modules/pet.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/forever/modules/totem.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/retail/BetterBlizzPlates.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/retail/modules/absorb.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/retail/modules/castbar.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/retail/modules/faction.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/retail/modules/pet.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/retail/modules/totem.lua
+SetAlphaFromBoolean (secret alpha) in BetterBlizzPlates/shared/threatTweaks.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/classics/BetterBlizzPlates.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/classics/gui.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/classics/modules/classIcon.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/classics/modules/partyPointer.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/forever/BetterBlizzPlates.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/forever/gui.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/forever/modules/classIcon.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/forever/modules/partyPointer.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/forever/modules/prd.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/retail/BetterBlizzPlates.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/retail/gui.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/retail/modules/classIcon.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/retail/modules/partyPointer.lua
+SetIgnoreParentAlpha(true) in BetterBlizzPlates/retail/modules/prd.lua
+frame BBGPopup
+frame BBPAuraTimerColorOptionsFrame
+frame BBPCastBarTextOptionsFrame
+frame BBPComboPointBar
+frame BBPFriendIndicatorOptionsFrame
+frame BBPGuildNameOptionsFrame
+frame BBPIntro
+frame BBPLevelEliteIconOptionsFrame
+frame BBPLevelTextOptionsFrame
+frame BBPMaelstromWeaponBar
+frame BBPMoveNormalBuffsOptionsFrame
+frame BBPNameplateShadowOptionsFrame
+frame BBPNpcTitleOptionsFrame
+frame BBPPreMidnightBorderOptionsFrame
+frame BBPSearchFrame
+frame BBPSmallPetsOptionsFrame
+frame BBPThreatColorRoleFrame
+frame BBPTipOfTheSpearBar
+frame BBPUpdate
+frame BBP_DruidComboPointTemplate
+frame BBP_RogueComboPointTemplate
+frame ClassOptionsFrame
+frame HiddenTooltip
+frame NPC_EditFrame
+frame ThreatPlates_Tooltip
+frame totemIndicator
+hooks CastingBarMixin:OnUpdate
+hooks CastingBarMixin:SetLook
+hooks CompactUnitFrame_UpdateCenterStatusIcon
+hooks CompactUnitFrame_UpdateHealPrediction
+hooks CompactUnitFrame_UpdateHealthColor
+hooks CompactUnitFrame_UpdateName
+hooks CompactUnitFrame_UpdatePlayerLevelDiff
+hooks DruidComboPointBarFrame:UpdatePower
+hooks EditModeManagerFrame:ExitEditMode
+hooks MageArcaneChargesFrame:UpdatePower
+hooks MonkHarmonyBarFrame:UpdatePower
+hooks MonkStaggerBar:SetStatusBarTexture
+hooks NamePlateAuraItemMixin:SetAura
+hooks NamePlateCastingBarMixin:ApplyStyleAndAnchoring
+hooks NamePlateCastingBarMixin:OnUpdate
+hooks NamePlateClassificationFrameMixin:ShouldShowPvPClassificationIndicator
+hooks NamePlateDriverFrame:OnNamePlateAdded
+hooks NamePlateDriverFrame:UpdateNamePlateOptions
+hooks NamePlateDriverFrame:UpdateNamePlateSize
+hooks NamePlateUnitFrameMixin:OnUnitFactionChanged
+hooks NamePlateUnitFrameMixin:UpdateAnchors
+hooks PaladinPowerBarFrame:UpdatePower
+hooks PersonalResourceDisplayFrame:Setup
+hooks PersonalResourceDisplayFrame:UpdateAdditionalBarAnchors
+hooks PersonalResourceDisplayFrame:UpdateAlternatePowerBar
+hooks PersonalResourceDisplayFrame:UpdatePowerBar
+hooks PersonalResourceDisplayMixin:UpdateAdditionalBarAnchors
+hooks PersonalResourceDisplayMixin:UpdatePowerBarAnchor
+hooks RogueComboPointBarFrame:UpdatePower
+hooks SettingsPanel:DisplayLayout
+partial mouse handling in BetterBlizzPlates/classics/gui.lua
+partial mouse handling in BetterBlizzPlates/classics/modules/auras.lua
+partial mouse handling in BetterBlizzPlates/forever/BetterBlizzPlates.lua
+partial mouse handling in BetterBlizzPlates/forever/gui.lua
+partial mouse handling in BetterBlizzPlates/forever/modules/auras.lua
+partial mouse handling in BetterBlizzPlates/forever/modules/classIcon.lua
+partial mouse handling in BetterBlizzPlates/forever/modules/totem.lua
+partial mouse handling in BetterBlizzPlates/retail/BetterBlizzPlates.lua
+partial mouse handling in BetterBlizzPlates/retail/gui.lua
+partial mouse handling in BetterBlizzPlates/retail/modules/auras.lua
+partial mouse handling in BetterBlizzPlates/retail/modules/classIcon.lua
+partial mouse handling in BetterBlizzPlates/retail/modules/totem.lua
+sets CVar NamePlateClassificationScale
+sets CVar NamePlateHorizontalScale
+sets CVar NamePlateVerticalScale
+sets CVar UnitNameEnemyTotemName
+sets CVar UnitNameFriendlyPlayerName
+sets CVar nameplateAuraScale
+sets CVar nameplateDebuffPadding
+sets CVar nameplateGlobalScale
+sets CVar nameplateHorizontalScale
+sets CVar nameplateLargerScale
+sets CVar nameplateMaxAlpha
+sets CVar nameplateMaxAlphaDistance
+sets CVar nameplateMaxDistance
+sets CVar nameplateMaxScale
+sets CVar nameplateMinAlpha
+sets CVar nameplateMinAlphaDistance
+sets CVar nameplateMinScale
+sets CVar nameplateMotion
+sets CVar nameplateMotionSpeed
+sets CVar nameplateNotSelectedAlpha
+sets CVar nameplateOccludedAlphaMult
+sets CVar nameplateOverlapH
+sets CVar nameplateOverlapV
+sets CVar nameplatePlayerLargerScale
+sets CVar nameplateResourceOnTarget
+sets CVar nameplateSelectedAlpha
+sets CVar nameplateSelectedScale
+sets CVar nameplateShowAll
+sets CVar nameplateShowClassColor
+sets CVar nameplateShowFriendlyClassColor
+sets CVar nameplateShowFriendlyPlayerPets
+sets CVar nameplateShowFriendlyPlayers
+sets CVar nameplateShowFriends
+sets CVar nameplateShowOnlyNameForFriendlyPlayerUnits
+sets CVar nameplateSimplifiedScale
+sets CVar nameplateSize
+sets CVar nameplateStyle
+sets CVar nameplateUseClassColorForFriendlyPlayerUnitNames
+sets CVar tooltipShowAuraSpellIDs

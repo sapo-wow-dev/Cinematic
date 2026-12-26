@@ -1698,8 +1698,10 @@ DEFAULTS.questieIcons = "ours"
 -- of Life > Addon Support; PlateParts' RefreshQuestIcon.)
 DEFAULTS.questieMoveIcons = true
 -- EnhanceQoL's nameplate quest "!" moved the same way, off the faded part of
--- the plate (Addons > General; PlateParts' ns.EQoLMark).
+-- the plate (Addons > General; Plates/PlateQuestMarks.lua).
 DEFAULTS.eqolMoveIcons = true
+-- Better Blizz Plates' Quest Indicator beside a name shown alone (elsewhere BBP's own spot).
+DEFAULTS.bbpMoveIcons = true
 -- The nearest tracked quest's item to use on a big button at the extra ability button's spot (see QuestItemButton)
 -- (Off, and like Dialogue below on the page only for who had it on, ns.QuestRowShown: the user, 2026-12-25, "i dont see a lot
 -- of value"; the tracker has its own. The mark's rows are on under the page's switch, itself off.)
@@ -2189,7 +2191,7 @@ for page, keys in pairs({
 		"reloadButton", "reloadKeepWindows", "addonListAll", "xpLeft", "hideCombatText" },
 	handleHunter = { "hunterRightClickShot", "hunterAmmoSort", "hunterQuiverFill", "petUnhappyShow" },
 	handleDruid = { "druidCatProwl" },
-	handleAddonSupport = { "questieMoveIcons", "eqolMoveIcons" },
+	handleAddonSupport = { "questieMoveIcons", "eqolMoveIcons", "bbpMoveIcons" },
 	duelPlates = { "duelCC", "duelInstants", "duelInstantNames", "duelHideOthers" }, -- Duel Vision's page
 	-- The Cards page's rows (Cards.lua) and the time of day at login.
 	cards = { "combatOnEnter", "combatOnLeave", "cardBossOn", "storyZoneCard", "storyZoneSubzones", "storyRecap",

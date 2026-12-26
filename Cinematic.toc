@@ -65,6 +65,7 @@ Support\Plater.lua
 Support\Platynator.lua
 Support\ThreatPlates.lua
 Support\BlizzThreatPlates.lua
+Support\BetterBlizzPlates.lua
 Support\HorizonSuite.lua
 Support\FlareUI.lua
 Support\FramesForever.lua
@@ -178,6 +179,7 @@ Atmosphere\Letterbox.lua
 Plates\NameRowLook.lua
 UI\TooltipParts.lua
 Plates\PlateTypes.lua
+Plates\PlateQuestMarks.lua
 Plates\PlateParts.lua
 Plates\PlateIcons.lua
 Plates\PlateGuild.lua

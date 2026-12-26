@@ -1933,8 +1933,8 @@ function ns.DescribeEQoLMarker(unit)
 			found = region
 		end
 	end
-	-- (Moved onto our frame on the plate: held in PlateParts' ns.eqolMarks.)
-	local held = ns.eqolMarks and ns.eqolMarks[plate]
+	-- (Moved onto our frame on the plate: held by Plates/PlateQuestMarks.lua.)
+	local held = ns.plateQuestMarks.Of("eqolMoveIcons", plate)
 	found = found or held
 	if not found then
 		lines[2] = "eqol marker: none on this plate (EQoL hasn't made one: not a quest mob to it, or its option off)"

@@ -2148,7 +2148,7 @@ local function ApplyPlate(plate, personal)
 	-- (And the guild line under a name shown alone: PlateGuild.lua. It sits
 	-- under our text, so it fades in with its new look.)
 	ns.SetPlateGuild(plate, plate ~= personal and nameAlpha or 0, nameOnly and textShare[plate] or nil)
-	if nameOnly or crossfading or questieIcons[plate] or (ns.eqolMarks and ns.eqolMarks[plate]) then
+	if nameOnly or crossfading or questieIcons[plate] or (ns.plateQuestMarks.up and ns.plateQuestMarks.Held(plate)) then
 		RefreshQuestIcon(plate)
 	end
 	if next(held) then
@@ -2570,7 +2570,17 @@ local function PastSideIcons(icon, unitFrame, x)
 	return x
 end
 
+-- The line the mark goes by instead of the name: a title shown alone (its
+-- name there, see-through: the mark sat up and left of the title, by a name
+-- nobody saw, run qf554 2026-12-26), or a service icon in front of the name.
+local function LineForMark(plate, body, kept)
+	if not kept or body >= 0.5 or not ns.PlateLine2Text then return nil end
+	local line = ns.PlateLine2Text(plate)
+	return line and ((textShare[plate] or 1) < 0.5 or line.iconFront) and line or nil
+end
+
 local function QuestIconSpot(icon, plate, body, kept, shown, mark)
+	if LineForMark(plate, body, kept) then return nil, nil, true end
 	local half = HalfMark(icon)
 	local width = Measure(icon.bar, "GetWidth")
 	if not width then
@@ -2674,7 +2684,7 @@ function PlaceQuestIcon(icon, plate, body, kept, shown, mark)
 		return -- (unreadable for a moment: kept where it was, not jumped to the fallback spots)
 	else
 		local text = kept and body < 0.5 and texts[plate.UnitFrame]
-		anchor = (text and text.drawn) and text or icon.bar
+		anchor = LineForMark(plate, body, kept) or (text and text.drawn) and text or icon.bar
 		x, y = mark > shown and "alone" or "left", 0
 	end
 	if icon.anchor == anchor and icon.x == x and icon.y == y then
@@ -2887,12 +2897,17 @@ function RefreshQuestIcon(plate)
 	local icon = questIcons[plate]
 	local personal = plate == PersonalPlate()
 	local unit = not personal and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)) or nil
-	-- (Questie's and EnhanceQoL's parts only with them in: ns.AddonUp.)
+	-- (Questie's parts only with it in: ns.AddonUp.)
 	local questieUp = ns.AddonUp("Questie")
 	local questie = not personal and questieUp and QuestieIcon(plate)
 	local stay = questie and ns.Setting("questieMoveIcons") == false
-	-- (EnhanceQoL's quest "!": held while Addon Support moves it. See ns.EQoLMark.)
-	local eqol = not personal and ns.eqolMarks and ns.EQoLMark(plate)
+	-- (EnhanceQoL's or Better Blizz Plates' quest mark: held while Addon
+	-- Support moves it. floats: it stays up with the plate faded out.)
+	local theirs, floats = false, false
+	if not personal and ns.plateQuestMarks.up then theirs, floats = ns.plateQuestMarks.Showing(plate) end
+	-- (Its strength: the name's while that shows alone, then the bar's, from
+	-- nothing at the change so it never jumps from one spot to the other.)
+	local theirShare = (nameOnly or kept == nil) and share or math.max(0, 2 * body - 1)
 	-- (OneMoreQuest's lines on the plate, its Addon Conflicts row picked
 	-- theirs: Support/OneMoreQuest.lua. Only with it in.)
 	if level > 0 and (not (unit and ns.IsQuestMob(unit)) or GameIconShows(plate, unit)
@@ -2900,7 +2915,9 @@ function RefreshQuestIcon(plate)
 		or (ns.OneMoreQuestMarks and ns.AddonUp("OneMoreQuest") and ns.OneMoreQuestMarks(unit))) then
 		level = 0
 	end
-	if level <= 0 and (not questie or stay) and not eqol then
+	if level <= 0 and (not questie or stay) and not (theirs and (floats or nameOnly)) then
+		-- (The bar's there: on the addon's own spot, by its own settings.)
+		if theirs then ns.plateQuestMarks.Pin(plate, nil, false, theirShare, false) end
 		-- (Not moved: left as Questie has it, ours not needed to hold it.)
 		if stay then
 			ReleaseQuestieIcon(questie)
@@ -2918,7 +2935,8 @@ function RefreshQuestIcon(plate)
 	-- page's Size: the spot below goes by the icon's width.)
 	ns.SizeQuestMark(icon.texture, icon)
 	ns.SetQuestMark(icon.texture, unit)
-	if level > 0 then
+	-- (Theirs by a name shown alone goes just where ours would, ours at nothing there.)
+	if level > 0 or (theirs and not floats and (not questie or stay)) then
 		-- (What shows of the plate for the slide from the middle: the name alone's
 		-- share drops as the bar fills in, so the bar's own counts too, or the
 		-- mark slid back to the middle and jumped out again at the switch.)
@@ -2948,126 +2966,15 @@ function RefreshQuestIcon(plate)
 		local both = level > 0 and ns.QuestieIconsMode and ns.QuestieIconsMode() == "both"
 		PinQuestieIcon(questie, icon, both, level > 0 and not both, stay)
 	end
-	if eqol then
+	if theirs then
 		-- (Under our own mark where that shows: two "!" marks in one spot.)
-		ns.PinEQoLMark(plate, eqol, icon, level > 0)
+		ns.plateQuestMarks.Pin(plate, icon, level > 0, theirShare, nameOnly)
 	end
 end
 
--- EnhanceQoL's quest "!" on a plate (its Nameplates' Show quest icons): a
--- texture on the plate's unit frame, right of the health bar, so it fades
--- with the plate (Effects' SetPlateAlpha) and sits under our level box. With
--- Addon Support's switch on it goes on a frame of ours on the plate (not
--- faded) and where Questie's icon goes: over the unit with the plate faded
--- out, sliding left of the bar as it comes in. EQoL anchors it again as it
--- updates (ClearAllPoints, SetPoint): its SetPoint hooked, put back on ours.
--- Found by its atlas, QuestNormal, and its .progress text. (On ns, and its
--- state in ns tables by plate: this file's near the 200 locals cap.)
-function ns.EQoLMark(plate)
-	local marks = ns.eqolMarks
-	local mark = marks and marks[plate]
-	if not mark then
-		return nil
-	end
-	if ns.Setting("eqolMoveIcons") == false then
-		ns.ReleaseEQoLMark(plate, mark)
-		marks[plate] = nil
-		return nil
-	end
-	return mark
-end
-
-function ns.EQoLRepin(mark)
-	local on = mark.cineOn
-	if not on then
-		return
-	end
-	mark.cinePinning = true
-	mark:ClearAllPoints()
-	mark:SetPoint("CENTER", on, "CENTER")
-	mark.cinePinning = nil
-end
-
-function ns.FindEQoLMark(plate)
-	local marks = ns.eqolMarks
-	if not marks or marks[plate] or not ns.Reachable(plate) then
-		return marks and marks[plate]
-	end
-	local unitFrame = plate.UnitFrame
-	if not unitFrame or not ns.Reachable(unitFrame) then
-		return nil
-	end
-	local ok, regions = pcall(function() return { unitFrame:GetRegions() } end)
-	for _, region in ipairs(ok and regions or {}) do
-		local get = region.GetAtlas
-		local okAtlas, atlas = false, nil
-		if get then okAtlas, atlas = pcall(get, region) end
-		if okAtlas and Known(atlas) and atlas == "QuestNormal" and rawget(region, "progress") then
-			if not region.cineHooked then
-				region.cineHooked = true
-				ns.TimedHook("Plates/PlateParts.lua", region, "SetPoint", function(self, ...)
-					if self.cinePinning then
-						return
-					end
-					-- (EQoL's own spot, kept to give it back: Release.)
-					self.cineTheirs = { n = select("#", ...), ... }
-					ns.EQoLRepin(self)
-				end)
-			end
-			marks[plate] = region
-			return region
-		end
-	end
-end
-
-function ns.PinEQoLMark(plate, mark, icon, under)
-	local holders = ns.eqolHolders
-	local holder = holders[plate]
-	if not holder then
-		holder = CreateFrame("Frame", nil, plate)
-		holder:SetSize(1, 1)
-		holder:SetPoint("CENTER")
-		holder:SetFrameStrata("HIGH")
-		holders[plate] = holder
-	end
-	if mark:GetParent() ~= holder then
-		mark:SetParent(holder)
-	end
-	local alpha = under and 0 or 1
-	if mark.cineAlpha ~= alpha then
-		mark.cineAlpha = alpha
-		mark:SetAlpha(alpha)
-	end
-	if mark.cineOn ~= icon then
-		mark.cineOn = icon
-		ns.EQoLRepin(mark)
-	end
-end
-
--- Back on the plate's unit frame where EQoL put it (or its default spot,
--- right of the bar, if it hasn't anchored it since we took it).
-function ns.ReleaseEQoLMark(plate, mark)
-	local unitFrame = plate.UnitFrame
-	if unitFrame and mark:GetParent() ~= unitFrame then
-		mark:SetParent(unitFrame)
-	end
-	if mark.cineAlpha then
-		mark.cineAlpha = nil
-		mark:SetAlpha(1)
-	end
-	if mark.cineOn then
-		mark.cineOn = nil
-		mark.cinePinning = true
-		mark:ClearAllPoints()
-		local theirs = mark.cineTheirs
-		if theirs then
-			mark:SetPoint(unpack(theirs, 1, theirs.n))
-		elseif unitFrame then
-			mark:SetPoint("LEFT", unitFrame.HealthBarsContainer or unitFrame, "RIGHT", 2, 0)
-		end
-		mark.cinePinning = nil
-	end
-end
+-- Other addons' quest marks on plates (EnhanceQoL's, Better Blizz Plates'):
+-- held on our spot by Plates/PlateQuestMarks.lua, refreshed from there too.
+ns.RefreshPlateQuestMark = RefreshQuestIcon
 
 -- /cine debug questiepin: shows the spot Questie's icon is pinned to as a
 -- quest mark (again to hide it), and what each Questie icon we hold is on.
@@ -3092,10 +2999,12 @@ end
 -- A plate's fade changed (Effects' SetPlateAlpha): Questie's icon on it slides
 -- with it, from over the unit (faded out) to left of the bar (shown).
 function ns.QuestiePlateFaded(plate, alpha)
-	local frame = questieIcons[plate] or (ns.eqolMarks and ns.eqolMarks[plate])
+	local frame = questieIcons[plate]
 	if frame and frame.cinePlateAlpha ~= alpha then
 		frame.cinePlateAlpha = alpha
 		RefreshQuestIcon(plate)
+	elseif not frame and ns.plateQuestMarks.up then
+		ns.plateQuestMarks.PlateFaded(plate, alpha)
 	end
 end
 
@@ -5163,10 +5072,12 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		if ns.AddonUp("Questie") then
 			ns.FindQuestieIconSoon(plate)
 		end
-		-- (EnhanceQoL makes its "!" as the plate comes, after us or before.)
-		if ns.eqolMarks and ns.Setting("eqolMoveIcons") ~= false then
+		-- (Other addons make their quest mark as the plate comes, after us or
+		-- before: one it has from another unit held at once, a new one a frame on.)
+		if ns.plateQuestMarks.up then
+			ns.plateQuestMarks.Find(plate)
 			ns.TimedAfter("Plates/PlateParts.lua", 0, function()
-				if ns.FindEQoLMark(plate) then RefreshQuestIcon(plate) end
+				if ns.plateQuestMarks.Find(plate) or ns.plateQuestMarks.Held(plate) then RefreshQuestIcon(plate) end
 			end)
 		end
 	end
@@ -5236,6 +5147,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 			questIcons[plate]:Hide()
 		end
 		questieIcons[plate] = nil
+		if ns.plateQuestMarks.up then ns.plateQuestMarks.Gone(plate) end
 		if arrows[plate] then
 			arrows[plate]:Hide()
 			arrows[plate].styled = false
@@ -5802,7 +5714,7 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 		questIconsAt = now + QUEST_ICONS_EVERY
 		if not apart then
 			plates = C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}
-			ns.eqolMarksAt, ns.questieIconsAt = math.min(ns.eqolMarksAt or 0, now), math.min(ns.questieIconsAt or 0, now)
+			ns.plateQuestMarksAt, ns.questieIconsAt = math.min(ns.plateQuestMarksAt or 0, now), math.min(ns.questieIconsAt or 0, now)
 		end
 		for _, plate in ipairs(plates or C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
 			RefreshQuestIcon(plate)
@@ -5813,20 +5725,20 @@ function ns.UpdatePlateParts(active, elapsed, cinematic)
 	-- or it stayed on Questie's anchor, the faded plate's left edge.)
 	-- (Its timer on ns: this file's near the 200 locals cap.)
 	-- (Not with Addon Support's page or its Questie switch off: ns.Setting reads both.)
-	-- (EnhanceQoL's "!", the same: its tables made once you're in, with it
-	-- loaded; false without it, so nothing more is done.)
-	if ns.eqolMarks == nil and _G.IsLoggedIn and _G.IsLoggedIn() then
-		ns.eqolMarks = ns.AddOnLoaded("EnhanceQoL") and setmetatable({}, { __mode = "k" }) or false
-		ns.eqolHolders = ns.eqolMarks and setmetatable({}, { __mode = "k" }) or nil
+	-- (Other addons' quest marks, the same: EnhanceQoL asked for once you're
+	-- in; with none of those addons in, nothing more is done.)
+	if not ns.plateQuestMarks.asked and _G.IsLoggedIn and _G.IsLoggedIn() then
+		ns.plateQuestMarks.AskEnhanceQoL()
 	end
-	if ns.eqolMarks and now >= (ns.eqolMarksAt or 0) and ns.Setting("eqolMoveIcons") ~= false then
-		ns.eqolMarksAt = now + QUEST_ICONS_EVERY
+	if ns.plateQuestMarks.up and now >= (ns.plateQuestMarksAt or 0) then
+		ns.plateQuestMarksAt = now + QUEST_ICONS_EVERY
 		if not apart then
 			plates = plates or C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}
 			ns.questieIconsAt = math.min(ns.questieIconsAt or 0, now)
 		end
 		for _, plate in ipairs(plates or C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
-			if not ns.eqolMarks[plate] and ns.FindEQoLMark(plate) then
+			-- (One held already too: a title read late moves its spot.)
+			if ns.plateQuestMarks.Find(plate) or ns.plateQuestMarks.Held(plate) then
 				RefreshQuestIcon(plate)
 			end
 		end

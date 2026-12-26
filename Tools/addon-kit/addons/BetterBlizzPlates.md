@@ -24,6 +24,7 @@ More features on the game's own nameplates. Unlike Plater or Platynator, it draw
 - `BBPComboPointBar`: playing a druid or rogue, a target, and points.
 
 ## Set up for a test
+- by code: quest marks on every plate with no quest: `questIndicator` and `questIndicatorTestMode` true, then `BBP.QuestIndicator(plate.UnitFrame)` on each plate (Test is cleared at login: forever/BetterBlizzPlates.lua:2473). The ready recipe does it.
 - by code: its saved table, r:Keep'd, then a reload for parts made at plate setup: `classIndicator`, `partyPointer`, `totemIndicator`, `enableNpNonTargetAlpha` = true (each read into a plate's config at :2811-2860).
 - by code: `BBP.UpdateNameplateToggles(true, true)` re-runs its zone nameplate pass (shared/nameplateToggles.lua:760).
 - by hand: stand near a few mobs and target one; for the party pointer, be in a group; for the combo bar, a druid or rogue.
@@ -32,7 +33,7 @@ More features on the game's own nameplates. Unlike Plater or Platynator, it draw
 ## Surprises
 - It writes the game's "which plates show" settings at every zone change, on loading screens and after fights, from its per-zone toggle sets (shared/nameplateToggles.lua:684-700, :821-826). Those are the settings the Nameplates page's rows decide.
 - At every login it writes nameplate scale, alpha, overlap and motion settings from its saved copy (:3320-3352), and at logout it writes back the ones it found before it (:1513).
-- Quest mark (`questIndicator`, off to start; a player reported it 2026-12-11): a texture on its own child frame of the plate's unit frame (`bbpPlateOverlay`, forever/modules/quest.lua:119-140). It fades with the whole unit frame, but none of Cinematic's part fades reach it: on a plate kept up for its name, it stays up (a player's shot showed marks with no bars; not proven here).
+- Quest mark (`questIndicator`, off to start; a player reported it 2026-12-11): a texture on its own child frame of the plate's unit frame (`bbpPlateOverlay`, forever/modules/quest.lua:119-140). It fades with the whole unit frame. On a plate kept up for its name alone, Cinematic puts it beside the name (Plates/PlateQuestMarks.lua, 2026-12-26; till then it stayed at full by the missing bar; proven on forever, run qd0b0). With the game's own bar hidden, BBP itself puts it over the name: left there.
 - Parts that ignore the plate's alpha, so they stay up when the plate fades: class icon (classIcon.lua:767), party pointer (partyPointer.lua:138), raid marker with its "full alpha" option (:5663).
 - It sets the plate unit frame's alpha itself: non-target alpha (:5550-5590), a hidden NPC kept at 0 by a SetAlpha hook (:4369).
 - It skips its login settings writes when Plater is loaded with its `skipCVarsPlater` (:3318).

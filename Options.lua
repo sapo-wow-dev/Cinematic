@@ -12104,12 +12104,21 @@ function PageMakers.CreateQualityPanel()
 						RefreshPlates()
 					end), "check")
 			end },
-			-- (Its Nameplates' Show quest icons; the mark's pin in PlateParts' ns.EQoLMark.)
+			-- (Its Nameplates' Show quest icons; moved by Plates/PlateQuestMarks.lua.)
 			{ addon = "EnhanceQoL", label = "EnhanceQoL", build = function(page, list)
 				list:Add(Check(page, "eqolMoveIcons", L["Move EnhanceQoL's nameplate quest marks"],
 					L["Keeps EnhanceQoL's quest marks up, beside the name where Cinematic's would go."],
 					function(value)
 						KeyPut("eqolMoveIcons", value)
+						RefreshPlates()
+					end), "check")
+			end },
+			-- (Its Quest Indicator, moved the same way.)
+			{ addon = "BetterBlizzPlates", label = "Better Blizz Plates", build = function(page, list)
+				list:Add(Check(page, "bbpMoveIcons", L["Move Better Blizz Plates' quest icons"],
+					L["Moves its quest icons beside the name when only the name shows."],
+					function(value)
+						KeyPut("bbpMoveIcons", value)
 						RefreshPlates()
 					end), "check")
 			end },

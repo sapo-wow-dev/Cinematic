@@ -1574,8 +1574,8 @@ function ns.SetPlateAlpha(plate, alpha, bodyAlpha)
 		end
 		frame:SetAlpha(alpha)
 		KeepRaidMarker(frame, alpha, plate)
-		-- (PlateParts: Questie's or EnhanceQoL's icon slides with it; only with one in.)
-		if ns.QuestiePlateFaded and (ns.eqolMarks or ns.AddonUp("Questie")) then ns.QuestiePlateFaded(plate, alpha) end
+		-- (PlateParts: Questie's or another addon's quest mark slides with it; only with one in.)
+		if ns.QuestiePlateFaded and (ns.plateQuestMarks.up or ns.AddonUp("Questie")) then ns.QuestiePlateFaded(plate, alpha) end
 	end
 end
 
