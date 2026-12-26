@@ -1509,12 +1509,82 @@ do
 	local function Hidden(r)
 		return r:WaitStable(function() return (TrackerAlpha() or 1) < 0.02 end, 1, 25)
 	end
+	-- (The scenario section seen whole with CineMode off, everything at its
+	-- defaults: what the later steps compare with. True once seen.)
+	local function SeeWhole(r)
+		Defaults(r)
+		if not ns.TestSteps.Cine(r, false) then return false end
+		local up = r:WaitStable(function()
+			local section = _G.ScenarioObjectiveTracker
+			return section and ns.Flag(section:IsVisible()) and (Num(section:GetEffectiveAlpha()) or 0) > 0.95
+		end, 1, 15)
+		Log(r, "CineMode off")
+		if not up then return false end
+		whole = {}
+		EachPart(function(part, _, alpha) if alpha and alpha > 0.1 then whole[part] = alpha end end)
+		return true
+	end
+	-- (A step run alone looks for itself: q312e, letgo queued without step 1, skipped.)
 	local function Ready(r)
-		if not whole then
-			r:Skip("the section was never seen whole (step 1)")
+		if not ns.TestSteps.Need(r, "instance", { kind = "dungeon" }) then return false end
+		if not whole and not (ns.TestSteps.Need(r, "outOfFight") and SeeWhole(r)) then
+			r:Skip("the scenario section isn't up with CineMode off")
 			return false
 		end
-		return ns.TestSteps.Need(r, "instance", { kind = "dungeon" })
+		return true
+	end
+
+	-- The player's second report (2026-12-26): with the row kept up, the boss
+	-- list keeps its place and its tooltips but isn't drawn. Do its parts refuse
+	-- addon code while the game limits it (then the fade back in would skip them)?
+	-- No, not even in a fight (q2687). The tracker let go mid-reveal did leave
+	-- them at 0 (step letgo; fixed, ns.QuestFocusLetGo). (Reads guarded: a part that refuses errors.)
+	local FORCED = { "addonEncounterRestrictionsForced", "addonCombatRestrictionsForced",
+		"addonChallengeModeRestrictionsForced", "addonMapRestrictionsForced" }
+	local function SetForced(name, value) pcall(C_CVar and C_CVar.SetCVar or SetCVar, name, value) end
+	local function Alpha(part)
+		local ok, alpha = pcall(part.GetAlpha, part)
+		return not ok and "refused" or ns.TestSteps.Show(alpha)
+	end
+	local function LockLine()
+		local tracker, section = _G.ObjectiveTrackerFrame, _G.ScenarioObjectiveTracker
+		local parts = { { "tracker", tracker }, { "section", section }, { "header", section.Header },
+			{ "contents", section.ContentsFrame }, { "stage", section.StageBlock }, { "bosses", section.ObjectivesBlock },
+			{ "quests", _G.QuestObjectiveTracker }, { "campaign", _G.CampaignQuestObjectiveTracker } }
+		local out = {}
+		for _, item in ipairs(parts) do
+			local part = item[2]
+			if type(part) == "table" then
+				local ok, can = pcall(part.CanBeAccessedInContext, part)
+				out[#out + 1] = ("%s access=%s reach=%s alpha=%s"):format(item[1], ok and ns.TestSteps.Show(can) or "error",
+					tostring(ns.Reachable(part)), Alpha(part))
+			end
+		end
+		return table.concat(out, "; ")
+	end
+	-- (Whole again: the two parts the walk fades at full, the tracker up.)
+	local function PartsBack()
+		local section = _G.ScenarioObjectiveTracker
+		local okH, header = pcall(section.Header.GetAlpha, section.Header)
+		local okC, contents = pcall(section.ContentsFrame.GetAlpha, section.ContentsFrame)
+		header, contents = okH and Num(header) or -1, okC and Num(contents) or -1
+		return header > 0.95 and contents > 0.95 and (TrackerAlpha() or 0) > 0.95
+	end
+	-- (A quest's reveal, held: the boss list's parts faded out.)
+	local function FadeBosses(r)
+		if not Hidden(r) then r:Skip("the tracker never hid") return false end
+		r:Set("questRevealTime", 600)
+		r:Set("questRevealOnScenario", false) -- (a boss killed meanwhile would show the list itself)
+		local quest = ns.PerfQuestReveal()
+		if not quest then ns.TestQuestReveal(1) end
+		local contents = _G.ScenarioObjectiveTracker.ContentsFrame
+		local gone = r:WaitStable(function() return (Num(contents:GetAlpha()) or 1) < 0.02 end, 0.5, 10)
+		r:Log(("quest %s revealed, boss list faded %s: %s"):format(tostring(quest or "made up"), tostring(gone), LockLine()))
+		if not gone then r:Skip("the reveal didn't fade the boss list") end
+		return gone
+	end
+	local function EndReveal()
+		if ns.QuestSearchBoxHold then ns.QuestSearchBoxHold(false) end
 	end
 
 	ns.TestKit.Define({
@@ -1529,23 +1599,21 @@ do
 			"questRevealOnProgress", "questRevealOnlyThat", "questTimerShow", "offInDungeons", "offInParty",
 			"offInRaidGroup", "questSearchBox", "questRevealTime" },
 		files = { "Frames.lua" },
-		putBack = function() whole = nil end,
+		putBack = function(extra)
+			whole = nil
+			for _, name in ipairs(FORCED) do
+				if extra and extra["force:" .. name] ~= nil then SetForced(name, extra["force:" .. name]) end
+			end
+			EndReveal()
+		end,
 		steps = {
 			{ key = "whole", title = "CineMode off: the boss list is there", run = function(r)
 				local Steps = ns.TestSteps
 				if not Steps.Need(r, "instance", { kind = "dungeon" }) then return r:Skip("not in a dungeon") end
 				if not Steps.Need(r, "outOfFight") then return r:Skip("in a fight") end
-				Defaults(r)
-				if not Steps.Cine(r, false) then return end
-				local up = r:WaitStable(function()
-					local section = _G.ScenarioObjectiveTracker
-					return section and ns.Flag(section:IsVisible()) and (Num(section:GetEffectiveAlpha()) or 0) > 0.95
-				end, 1, 15)
-				Log(r, "CineMode off")
+				local up = SeeWhole(r)
 				r:Verdict(up, "the scenario section shows with CineMode off")
 				if not up then return end
-				whole = {}
-				EachPart(function(part, _, alpha) if alpha and alpha > 0.1 then whole[part] = alpha end end)
 				r:Shot("CineMode off", { behind = _G.ScenarioObjectiveTracker })
 			end },
 			{ key = "hidden", title = "CineMode on, as it comes: hidden", proven = "qc575 2026-12-26, retail, Windrunner Spire", handsOff = true, run = function(r)
@@ -1591,6 +1659,63 @@ do
 				r:Verdict(up, "Dungeons ticked under Exit CineMode: the boss list is back whole: "
 					.. tostring(select(2, Back()) or "all parts back"))
 				r:Set("offInDungeons", false)
+			end },
+			{ key = "locks", title = "the boss list faded in while the game limits addons", proven = "q2687 2026-12-26, retail, Windrunner Spire", handsOff = true, run = function(r)
+				if not Ready(r) or not ns.TestSteps.Cine(r, true) then return end
+				r:Log("no limits: " .. LockLine())
+				for _, name in ipairs(FORCED) do
+					local was = GetCVar(name)
+					if was == nil then
+						r:Log(name .. ": not on this client")
+					else
+						if not FadeBosses(r) then return end
+						r:Keep("force:" .. name, was)
+						SetForced(name, "1")
+						r:Sleep(0.5)
+						r:Log(name .. " on: " .. LockLine())
+						Tick(r, "instanceShow", true)
+						r:Sleep(4)
+						r:Log(name .. " on, Instances ticked: " .. LockLine())
+						SetForced(name, was)
+						r:Sleep(4)
+						r:Log(name .. " off again: " .. LockLine())
+						r:Verdict(PartsBack(), name .. ": the boss list is back once the limit is over")
+						Tick(r, "instanceShow", nil)
+						EndReveal()
+					end
+				end
+			end },
+			{ key = "fight", title = "the boss list faded in during a real fight", proven = "q2687 2026-12-26, retail, Windrunner Spire", run = function(r)
+				if not Ready(r) or not ns.TestSteps.Cine(r, true) then return end
+				if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+				if not FadeBosses(r) then return end
+				if not ns.TestSteps.Need(r, "fight", { ask = "Pull anything, then fight on for about 6 s" }) then
+					EndReveal()
+					return r:Skip("no fight")
+				end
+				r:Sleep(0.5)
+				r:Log("in the fight: " .. LockLine())
+				Tick(r, "instanceShow", true)
+				r:Sleep(5)
+				r:Log(("Instances ticked, still fighting %s: %s"):format(tostring(InCombatLockdown()), LockLine()))
+				if not ns.TestSteps.Need(r, "outOfFight", { ask = "Finish the fight" }) then return end
+				r:Sleep(4)
+				r:Log("after the fight: " .. LockLine())
+				r:Verdict(PartsBack(), "the boss list is back after the fight")
+				r:Shot("after the fight", { behind = _G.ObjectiveTrackerFrame })
+				Tick(r, "instanceShow", nil)
+				EndReveal()
+			end },
+			{ key = "letgo", title = "the tracker let go while the boss list is faded", proven = "q28b0 2026-12-26, retail, Windrunner Spire", handsOff = true, run = function(r)
+				if not Ready(r) or not ns.TestSteps.Cine(r, true) then return end
+				if not FadeBosses(r) then return end
+				r:Set("showInQuests", false)
+				r:Sleep(4)
+				r:Log("the page's Show in off: " .. LockLine())
+				r:Verdict(PartsBack(), "the page's Show in switched off mid-reveal: the boss list is back")
+				r:Shot("Show in off", { behind = _G.ObjectiveTrackerFrame })
+				r:Set("showInQuests", true)
+				EndReveal()
 			end },
 		},
 	})

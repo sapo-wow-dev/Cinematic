@@ -1650,6 +1650,8 @@ local function RemoveFrame(frame, keepAlpha)
 			-- over managed frames let go of them, so a portrait held as the
 			-- frame was let go stayed hidden till a reload. Audit 2026-11-22.)
 			if entry.name and ns.HoldUnitParts then ns.HoldUnitParts(entry.name, false, false) end
+			-- (The quest tracker's parts Just that quest had faded: only its tick put them back.)
+			if entry.group == "quests" and ns.QuestFocusLetGo then ns.QuestFocusLetGo(entry) end
 			ns.Reattach(frame)
 			if entry.group == "raidmanager" then ns.Reattach(_G.CompactRaidFrameContainer) end
 			seen[frame] = nil
@@ -11661,6 +11663,22 @@ do
 				tostring(showAll), tostring(timers ~= nil), tostring(focus.on), tostring(want),
 				focus.othersAlpha or -1, tostring(found), entry.alpha or -1))
 		end
+	end
+	-- The tracker let go (RemoveFrame) with the rest of it still faded: all of
+	-- it back now, copies and stand-in gone, as no tick comes to do it. The
+	-- boss list kept its place and tooltips but stayed at 0 (B190, run q2687
+	-- 2026-12-26; fix card Tools/audits/2026-12-26-quest-tracker-letgo.md).
+	-- Not under the search's own list: its end puts them back (ns.QuestSearchSet).
+	function ns.QuestFocusLetGo(entry)
+		if focus.entry ~= entry or focus.listed
+			or (focus.othersAlpha == 1 and not questGaps.up and not ns.questFocusOthersUp) then
+			return
+		end
+		focus.othersAlpha, focus.timers, ns.questFocusFading = 1, nil, nil
+		ApplyFocus(entry.frame, 1, nil, false)
+		focus.walkedAt, focus.walkAlpha = GetTime(), nil
+		if ns.QuestStandInHide then ns.QuestStandInHide() end
+		for _, apply in ipairs(ns.QUEST_FOCUS_TRACKERS) do apply(1, focus.quests, nil, false) end
 	end
 	local function Reveal(setting, questID)
 		-- (A search not holding the tracker: a reveal still brings it up, filtered.)
