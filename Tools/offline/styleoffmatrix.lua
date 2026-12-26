@@ -3,6 +3,7 @@
 -- card Tools/audits/2026-12-12-style-off-leftovers.md), on the replay bench:
 --   python -I Tools/offline/run.py Tools/offline/styleoffmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/styleoffmatrix.lua forever --base <ref>
+-- (Over 10 min whole. One look alone, about a minute: many.py "styleoffmatrix forever irStyle" "styleoffmatrix forever ufStyle" ...)
 -- The switch clicked as a player does: Enable Style, and the Personal
 -- Resource, Unit Frame, Interface Recolor and Damage Meter Bars switches,
 -- and the two Border picks set to The game's, each under three themes. Looked at on, off, on again, and off after a
@@ -275,7 +276,7 @@ Matrix.Run({
 	name = "style-off",
 	fixed = { client = client },
 	dims = {
-		{ "look", { "styleGeneral", "prdStyle", "ufStyle", "irStyle", "dmBars", "prdBorder", "ufBorder" } },
+		{ "look", arg and arg[2] and { arg[2] } or { "styleGeneral", "prdStyle", "ufStyle", "irStyle", "dmBars", "prdBorder", "ufBorder" } },
 		{ "theme", { "codex", "slate", "forge" } },
 		{ "when", { "on", "offopen", "off", "againopen", "again", "login" } },
 		{ "part", { "prd", "uf", "numbers", "header", "meter" } },
