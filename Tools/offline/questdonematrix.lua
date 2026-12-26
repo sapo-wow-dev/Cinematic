@@ -78,6 +78,7 @@ db.cards, db.cardQuestProgressOn = true, true
 db.styleGeneral = true -- (the Cards page's own looks read only with Style on: ns.StyleOn)
 db.letterbox, ns.lastCinematic = true, true
 ns.LetterboxHeight = function() return 60, 60 end
+db.letterboxPage, db.visualEffects = true, true -- (its page's switch, off on a new install since then)
 local n = 0
 
 local Matrix = dofile("Tools/offline/matrix.lua")

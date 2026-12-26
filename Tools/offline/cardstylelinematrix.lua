@@ -1,9 +1,9 @@
--- What a card's Style tab shows, for each kind of card (the audit kit's matrix,
+-- What a card's page shows of its look, + More open, for each kind of card (the audit kit's matrix,
 -- Tools/offline/matrix.lua; fix card Tools/audits/2026-12-11-sleepbag-style-tab.md):
 --   python -I Tools/offline/run.py Tools/offline/cardstylelinematrix.lua forever < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/cardstylelinematrix.lua forever --base <ref>
 -- The Sleeping bag is a line of its own, not a card: of the tab's settings it
--- follows its Align, Scale, Font, Color, Outline and Shadow; the rest did
+-- follows its Align, Size in the bar, Font, Color, Outline and Shadow; the rest did
 -- nothing (a player, 2026-12-11). Each cell: the names of the settings in
 -- sight with card picked, after another card was (before), the picked one's
 -- Place in a bar or not (a bar's group goes with it) and a Size of its own or
@@ -25,54 +25,28 @@ local function RunTimers()
 	end
 end
 ns.MakeLazyPages("cardstyleline")
--- The tab with a card picked: a "Card Vision" link's own click (it picks the
--- card and opens its Settings tab), then the Style tab.
-local links = {}
+ns.OpenOptions("Card Vision")
+RunTimers()
+local page = ns.cardPages["Card Vision"]
 local function Open(id)
-	if not links[id] then
-		local holder = ns.CardsLink(UIParent, "x", id)
-		for _, child in ipairs({ holder:GetChildren() }) do
-			if child:GetScript("OnClick") then links[id] = child end
-		end
-	end
-	links[id]:GetScript("OnClick")(links[id])
-	ns.OpenOptions("Card Style")
+	page.Go("card", id, true)
 	RunTimers()
-	ns.lowHealthKit.Refresh()
 end
-
-local WORDS = { "Where", "Move across", "Timing and extras", "Stays", "Edge pulse", "Icon", "In the bar", "Align", "Scale",
-	"No letterbox", "Text", "Animation", "Font", "Size", "Capitals", "Word per line", "Color", "Outline", "Shadow",
-	"Small lines" }
-local want = {}
-for i, word in ipairs(WORDS) do want[ns.L[word]] = i end
-local function Content() return ns.PageCanvas("Card Style").content end
--- The names in sight on it, in the list's order.
+-- The names of the look's lines in sight, + More open, in the page's order.
 local function Shown()
-	local have = {}
-	local function Note(object)
-		if object._shown == false then return end
-		for _, text in ipairs({ object.GetText and object:GetText() or "", object.tooltipLabel and object.tooltipLabel:GetText() or "" }) do
-			local i = type(text) == "string" and want[text]
-			if i then have[i] = true end
-		end
-	end
-	for _, region in ipairs({ Content():GetRegions() }) do Note(region) end
-	for _, child in ipairs({ Content():GetChildren() }) do
-		Note(child)
-		if child._shown ~= false then
-			for _, region in ipairs({ child:GetRegions() }) do Note(region) end
-		end
-	end
 	local out = {}
-	for i, word in ipairs(WORDS) do if have[i] then out[#out + 1] = word end end
+	for _, card in ipairs({ page.look, page.more, page.small, page.place }) do
+		for _, row in ipairs(card.frame:IsShown() and card.lines or {}) do
+			if row:IsShown() and row.label then out[#out + 1] = row.label end
+		end
+	end
 	return table.concat(out, ",")
 end
 
 Matrix.Run({
 	name = "card-style-tab",
 	dims = {
-		{ "card", { "combatIn", "sleepBag" } },
+		{ "card", client == "forever" and { "combatIn", "sleepBag" } or { "combatIn" } },
 		{ "before", { "combatIn", "sleepBag", "zone" } },
 		{ "place", { "bar", "screen" } },
 		{ "own", { "none", "size" } },
@@ -86,10 +60,11 @@ Matrix.Run({
 		return Shown()
 	end,
 	pins = {
-		{ "card=combatIn place=bar", "Where,Move across,Timing and extras,Stays,Edge pulse,Icon,In the bar,Align,Scale,"
-			.. "No letterbox,Text,Animation,Font,Size,Capitals,Word per line,Color,Outline,Shadow,Small lines" },
-		{ "card=combatIn place=screen", "Where,Move across,Timing and extras,Stays,Edge pulse,Icon,Text,Animation,Font,"
-			.. "Size,Capitals,Word per line,Color,Outline,Shadow,Small lines" },
-		{ "card=sleepBag", "In the bar,Align,Scale,Text,Font,Color,Outline,Shadow" },
+		{ "card=combatIn place=bar", "Look,Position,Color,Size,Stays for,Animation,Font,Layout,Outline,Outline color,Shadow,"
+			.. "Capitals,Word per line,Icon,Small font,Small size,Small color,Edge pulse,Move across,Move up,Align,"
+			.. "With no letterbox,No bar size" },
+		{ "card=combatIn place=screen", "Look,Position,Color,Size,Stays for,Animation,Font,Layout,Outline,Outline color,Shadow,"
+			.. "Capitals,Word per line,Icon,Small font,Small size,Small color,Edge pulse,Move across,Move up" },
+		{ "card=sleepBag", "Color,Size,Font,Outline,Shadow,Align" },
 	},
 })

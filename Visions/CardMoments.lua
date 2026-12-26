@@ -631,7 +631,6 @@ end
 local function Ticked(id)
 	local event = ns.CARD_BY_ID and ns.CARD_BY_ID[id]
 	if not (event and ns.PageSetting("cards") and ns.PageSetting(event.on)) then return false end
-	if ns.CardPartOff and ns.CardPartOff(id, "settings") then return false end
 	return not event.needs or Ticked(event.needs)
 end
 ns.CardTicked = Ticked -- (for tests)

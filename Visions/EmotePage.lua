@@ -93,6 +93,7 @@ function ns.CreateEmoteVisionPanel(kit)
 	local drag -- (a button being moved: { from, to })
 	local own, Draw, Go
 	local groups = {}
+	local NOTE = L["Never in a fight: a card that comes up in one waits for it to end."]
 	local spec = { key = "emoteVision", changed = Changed }
 	local P = ns.CardPage(kit, canvas, content, spec)
 	local function Home() return view == "home" end
@@ -116,70 +117,9 @@ function ns.CreateEmoteVisionPanel(kit)
 		P.Touched()
 	end
 
+	local Words, Lit, HoverEye, Rounded, Keeps, RuleBox = P.Words, P.Lit, P.HoverEye, P.Rounded, P.RowKeys, P.RuleBox
+
 	-- Small parts -----------------------------------------------------------------------------------------------------
-	local function Words(parent, font, point, x, text)
-		local words = parent:CreateFontString(nil, "OVERLAY", font)
-		words:SetPoint(point, parent, point, x or 0, 0)
-		words:SetWordWrap(false)
-		words:SetText(text or "")
-		words.searchSkip = true
-		return words
-	end
-	local function Lit(frame)
-		local over = frame:CreateTexture(nil, "HIGHLIGHT")
-		over:SetPoint("TOPLEFT", 2, -2)
-		over:SetPoint("BOTTOMRIGHT", -2, 2)
-		over:SetColorTexture(1, 1, 1, 0.05)
-	end
-	-- An eye that comes up on the row (or chip) pointed at, one for all of them. Its host watched while it's up: the
-	-- mouse on a switch of the row's is still on the row.
-	local function HoverEye(size, tip, onClick, onGone)
-		local eye = ns.MakeDemoEye(content, "emote_row", { size = size })
-		local host
-		local watch = CreateFrame("Frame", nil, content)
-		watch:Hide()
-		local function Gone()
-			local was = host
-			host = nil
-			watch:Hide()
-			eye:Hide()
-			if was and onGone then onGone(was) end
-		end
-		ns.SetOnUpdate(watch, function()
-			if not (host and host:IsVisible() and host:IsMouseOver()) then Gone() end
-		end)
-		eye:SetScript("OnClick", function() if host then onClick(host) end end)
-		kit.Tooltip(eye, tip)
-		eye:HookScript("OnEnter", function() eye:LookRound() end)
-		eye:Hide()
-		watch:SetScript("OnHide", function() if host then Gone() end end)
-		-- (withEye: false for one with nothing to play.)
-		function eye.On(frame, point, x, withEye)
-			if host == frame then return end
-			if host then Gone() end
-			host = frame
-			eye:SetParent(frame)
-			eye:SetFrameLevel(frame:GetFrameLevel() + 5)
-			eye:ClearAllPoints()
-			eye:SetPoint(point, frame, point, x, 0)
-			eye:SetShown(withEye ~= false)
-			watch:Show()
-		end
-		return eye
-	end
-	-- An edit box in the page's rounded box, like Show in's: its own square art (ns.SkinEditBox's) unseen, whatever the
-	-- skin. (Seen through, never moved to another frame: an edit box's regions given another parent crashed the game at
-	-- the next /reload, 2026-12-25.)
-	local function Rounded(box)
-		local art = {}
-		for _, name in ipairs({ "Left", "Middle", "Right", "skinEdge", "skinWell" }) do art[#art + 1] = box[name] end
-		ns.OnMenuSkin(box, function() for _, piece in ipairs(art) do piece:SetAlpha(0) end end)
-		local back = CreateFrame("Frame", nil, box)
-		back:SetPoint("TOPLEFT", -8, 1)
-		back:SetPoint("BOTTOMRIGHT", 2, -1)
-		back:SetFrameLevel(math.max(0, box:GetFrameLevel() - 1))
-		ns.CardBox(back, C.GROUND, C.EDGE, 7)
-	end
 	-- Jobs too many for one frame (chips, the looks' cards): what fits in 4 ms, then the next frame.
 	local jobs = {}
 	local worker = CreateFrame("Frame", nil, content)
@@ -218,67 +158,6 @@ function ns.CreateEmoteVisionPanel(kit)
 			drop.Wanted = function() return true end
 			P.controls[key] = drop
 			return drop
-		end
-	end
-
-	-- A Show in row as one box with its rule in words, a click opens the rule editor. Key, Always: the row's key and its
-	-- Always setting's, asked each time (the moment page has one box for all its moments).
-	local LISTS = { "combatShow", "calmShow", "quietShow", "camShow", "enemyShow", "friendlyShow", "bgShow", "worldShow",
-		"cityShow", "groupShow", "instanceShow", "frameRules" }
-	local function Keeps(key, always)
-		kit.RecordKey(content, always)
-		for _, list in ipairs(LISTS) do
-			kit.RecordKey(content, list)
-			kit.RecordRow(content, list, key)
-		end
-	end
-	local quiet = CreateFrame("Frame", nil, content) -- (holds the rows whose ways in and out of the ticks the boxes use)
-	quiet:Hide()
-	local function RuleBox(Key, Always, name, opts)
-		return function(line)
-			local function SetAlways(value) DB()[Always()] = value end
-			local function AlwaysOn() return DB()[Always()] and true or false end
-			local parts = ns.ListRowParts(Key, ns.FRAME_COLUMNS, nil, SetAlways, opts)
-			local row = ns.GridRow(setmetatable({ controls = {} }, { __index = ns.GRID_KIT }), quiet, 0, { edit = true }, {
-				always = { isOn = AlwaysOn, set = SetAlways }, menus = parts.menus, changed = P.Touched,
-				rule = { key = Key, label = name, grid = parts.grid, words = parts.words, apply = parts.apply } })
-			row.searchSkip, row.RowId = true, nil
-			local box = CreateFrame("Button", nil, line)
-			box:SetSize(INNER - AT - 12, 24)
-			box:SetPoint("LEFT", line, "LEFT", AT, 0)
-			box:SetFrameLevel(line:GetFrameLevel() + 2)
-			ns.CardBox(box, C.GROUND, C.EDGE, 7)
-			Lit(box)
-			box.words = Words(box, "GameFontHighlightSmall", "LEFT", 10)
-			box.words:SetWidth(INNER - AT - 34)
-			box.words:SetJustifyH("LEFT")
-			box.RowId, box.searchLabel, box.searchEdges = Key, L["Show in"], line.edges
-			local function Rule()
-				local rule = DB().frameRules and DB().frameRules[Key()]
-				if type(rule) == "string" and rule:find("%S") then return rule end
-				if AlwaysOn() then return "always" end -- (not "always or nocombat": the ticks under Always add nothing)
-				return ns.GridRule(AlwaysOn(), parts.words())
-			end
-			function box:Refresh()
-				local rule = Rule()
-				self.words:SetText(ns.ColoredRule(rule))
-				self.broken = not ns.CompileRule(rule)
-				ns.CardBox(self, C.GROUND, self.broken and { 0.9, 0.35, 0.35, 0.9 } or C.EDGE, 7)
-			end
-			box:SetScript("OnClick", function() if P.On() then ns.OpenRuleEditor(row.RuleTarget()) end end)
-			box:SetScript("OnEnter", function(self)
-				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-				GameTooltip:SetText(L["Show in"], 1, 0.82, 0)
-				GameTooltip:AddLine(ns.ColoredRule(Rule()), 1, 1, 1, true)
-				GameTooltip:AddLine(L["Never in a fight: a card that comes up in one waits for it to end."], 0.8, 0.8, 0.8, true)
-				GameTooltip:Show()
-			end)
-			box:SetScript("OnLeave", GameTooltip_Hide)
-			box.Wanted = function() return true end
-			box.Rule = Rule
-			P.controls.showIn = P.controls.showIn or box -- (the tests': home's)
-			kit.AddControl(box)
-			return box
 		end
 	end
 
@@ -490,7 +369,7 @@ function ns.CreateEmoteVisionPanel(kit)
 	back:SetScript("OnClick", function() Go("home") end)
 
 	-- Home: the moments, a group open at a time ------------------------------------------------------------------------
-	local rowEye = HoverEye(18, L["Shows the real card on your screen."], function(row) ns.TestEmoteVision(row.momentId) end,
+	local rowEye = HoverEye("emote_row", 18, L["Shows the real card on your screen."], function(row) ns.TestEmoteVision(row.momentId) end,
 		function() Point(nil, nil) end)
 	local list = P.Card({ when = Home })
 	-- The names a line has room for, then how many more: "Emotes, Eyes meet +5".
@@ -588,7 +467,7 @@ function ns.CreateEmoteVisionPanel(kit)
 	end })
 	Keeps(ns.EMOTE_MASTER_KEY, ns.EMOTE_MASTER_ALWAYS)
 	card:Line(L["Show in"], { at = true, button = RuleBox(function() return ns.EMOTE_MASTER_KEY end,
-		function() return ns.EMOTE_MASTER_ALWAYS end, function() return L["Emote Vision"] end, { anyFight = true }) })
+		function() return ns.EMOTE_MASTER_ALWAYS end, function() return L["Emote Vision"] end, { anyFight = true }, NOTE) })
 
 	local more = P.More({ when = Home })
 	more:Line(L["Stays for"], { slider = { key = "emoteVisionHold", min = 3, max = 20, step = 1,
@@ -615,7 +494,7 @@ function ns.CreateEmoteVisionPanel(kit)
 	local where = P.Card({ when = InMoment })
 	where:Line(L["Show in"], { at = true, button = RuleBox(function() return E.RowKey(at) end, function() return E.AlwaysKey(at) end,
 		function() return L[MOMENT[at].name] end,
-		{ anyFight = true, quiet = true, omit = { enemyShow = true, friendlyShow = true } }) })
+		{ anyFight = true, quiet = true, omit = { enemyShow = true, friendlyShow = true } }, NOTE) })
 	where:Line(L["From your group too"], { when = Is("Buff"), switch = { key = "emoteVisionGroupBuffs",
 		get = function() return not DB().emoteVisionGroupBuffs end, set = function(on) DB().emoteVisionGroupBuffs = not on end,
 		tip = L["Off, only buffs from strangers bring up a card, not buffs from your party or raid."] } })
@@ -702,7 +581,7 @@ function ns.CreateEmoteVisionPanel(kit)
 		saved[#saved + 1] = token
 		Save(moment, saved)
 	end
-	local chipEye = HoverEye(16, L["Your character does it, at no one."], function(chip) E.Try(chip.token) end,
+	local chipEye = HoverEye("emote_row", 16, L["Your character does it, at no one."], function(chip) E.Try(chip.token) end,
 		function(chip) chip.words:SetWidth(CHIP_W - 14) end)
 	local function Chip(i)
 		local chip = chips.pool[i]

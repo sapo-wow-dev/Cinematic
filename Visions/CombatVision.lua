@@ -280,7 +280,9 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 	-- middle of the screen; "bar": a bar of its own. Old saves: true, false.)
 	local fallback = look.combatBarFallback
 	if fallback == true then fallback = "third" elseif fallback ~= "third" and fallback ~= "screen" then fallback = nil end
-	if (place == "top" or place == "bottom") and fallback
+	-- (pictureBar: a small picture's bars, always up and this tall: the Card Vision page's.)
+	local drawnBar = look.pictureBar
+	if (place == "top" or place == "bottom") and fallback and not drawnBar
 		and not (ns.db.letterbox and ns.PageSetting("letterboxPage") and (scale ~= 1 or ns.lastCinematic)
 		and select(place == "top" and 1 or 2, ns.LetterboxHeight(ns.LetterboxLook(), width, height)) >= 1) then
 		place = fallback
@@ -323,8 +325,8 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 		-- text scales with the bar (combatBarScale).
 		local barLook = ns.LetterboxLook()
 		-- (Its own side's bar: the two can differ, the Letterbox page's link.)
-		local full = select(place == "top" and 1 or 2, ns.LetterboxHeight(barLook, width, height))
-		local active = ns.db.letterbox and ns.PageSetting("letterboxPage") and (scale ~= 1 or ns.lastCinematic) and full >= 1
+		local full = drawnBar or select(place == "top" and 1 or 2, ns.LetterboxHeight(barLook, width, height))
+		local active = drawnBar or ns.db.letterbox and ns.PageSetting("letterboxPage") and (scale ~= 1 or ns.lastCinematic) and full >= 1
 		local want = full >= 1 and full or size * 1.5
 		size = math.max(want * look.combatBarScale, 6 * scale)
 		-- (Too wide for either side of a Mac's camera notch: smaller, Cards.lua's ShrinkToFit.)
@@ -1151,6 +1153,18 @@ end
 -- width x height, scale next to the real screen.
 function ns.PlayCard(frame, look, width, height, scale, card, after)
 	Play(frame, look, true, width, height, scale, card, after)
+end
+
+-- The card at rest: whole, as it stands once it has come in, nothing moving, for Card Vision's picture (CardsPage.lua).
+-- Its own bar left out: the picture has the letterbox's. (look's hold: longer than STILL_AT.)
+local STILL_AT = 4
+function ns.StillCard(frame, look, width, height, scale, card)
+	local cue = frame.cue or MakeCue(frame)
+	Setup(cue, look, true, width, height, scale, card)
+	cue.cut, cue.cutAt, cue.click = nil, nil, nil
+	cue.ownBar, cue.barLead = false, 0
+	ns.SetOnUpdate(frame, nil)
+	Draw(cue, STILL_AT + (cue.typeTime or 0))
 end
 
 -- /cine debug cardchat: a zone card on your screen, and what the lift made of

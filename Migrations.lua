@@ -10493,6 +10493,166 @@ STEPS[#STEPS + 1] = function()
 	ns.db.petCardOnNewV1 = true
 end
 
+-- Card Vision is one page (Visions/CardsPage.lua), and two of a card's four switches are gone. Every card looks and shows as
+-- it did (Tools/card-vision-one-page-plan.md):
+-- 1. Options off showed no card: its own switch is off. The login's time of day asked for Zone's Options too.
+-- 2. Settings of its own off: the card's own look is emptied. Not back to its defaults: some cards ship with a look of
+--    their own, and others follow it (Subzone follows Zone), so what then reads another way than before is written on
+--    that card, parents first.
+-- Sounds off keeps its key: it's the Sound row's None. The live settings, saved profiles, reset points, backups and older
+-- shared codes. Tools/offline/cardpagekeep.lua (it fails too if the copy below stops matching Cards.lua). Cost: once
+-- ever, two reads a card and profile; with a look off, each card's 33 settings read twice.
+-- (A copy of Cards.lua's tables, the cards of both clients: that file isn't there with Visions left out.)
+local CARDS = { -- { id, its switch, the look it starts from, the card it follows }: parents first
+	{ "combatIn", "combatOnEnter", "danger" }, { "combatPvp", "cardCombatPvpOn", "follow", "combatIn" },
+	{ "combatOut", "combatOnLeave", "respite" }, { "error", "cardErrorOn", "danger" }, { "boss", "cardBossOn", "place" },
+	{ "bossDown", "cardBossDownOn", "triumph" }, { "cleared", "cardClearedOn", "milestone" },
+	{ "zone", "storyZoneCard", "place" }, { "subzone", "storyZoneSubzones", "follow", "zone" },
+	{ "discover", "cardDiscoverOn", "milestone", "zone" }, { "newZone", "cardNewZoneOn", "headline", "discover" },
+	{ "departure", "cardDepartureOn", "follow", "zone" }, { "arrival", "cardArrivalOn", "follow", "zone" },
+	{ "boatDock", "cardBoatDockOn", "follow", "zone" }, { "boatDeparture", "cardBoatDepartureOn", "follow", "zone" },
+	{ "boatArrival", "cardBoatArrivalOn", "follow", "zone" }, { "rested", "cardRestedOn", "ticker" },
+	{ "sleepBag", "cardSleepBagOn", "ticker" }, { "login", "storyRecap", "place" }, { "time", "timeOfDayChange", "milestone" },
+	{ "levelUp", "cardLevelUpOn", "milestone" }, { "achievement", "cardAchievementOn", "milestone" },
+	{ "explore", "cardExploreOn", "ticker" }, { "almost", "cardAlmostOn", "ticker" }, { "step", "cardStepOn", "ticker" },
+	{ "reputation", "cardReputationOn", "ticker" }, { "collect", "cardCollectOn", "ticker" },
+	{ "profession", "cardProfessionOn", "ticker" }, { "petAbility", "cardPetAbilityOn", "ticker" },
+	{ "quest", "cardQuestOn", "milestone" }, { "questProgress", "cardQuestProgressOn", "ticker" }, { "rare", "cardRareOn", "rare" },
+	{ "felled", "cardFelledOn", "victory" }, { "attack", "chatAttackAlert", "danger" }, { "duel", "cardDuelOn", "place" },
+	{ "battleground", "cardBattlegroundOn", "place" }, { "streak", "cardStreakOn", "ticker" }, { "death", "cardDeathOn", "death" },
+	{ "revived", "cardRevivedOn", "victory" },
+}
+local CARD_ROOT = { Place = "third", Align = "center", OffsetX = 0, OffsetY = 0, BarScale = 0.5, BarFallback = "third",
+	Style = "chapter", Anim = "track", Font = "general", Size = 36, Caps = false, Stack = false, Outline = -1, OutlineR = 0,
+	OutlineG = 0, OutlineB = 0, Shadow = "general", R = 1, G = 0.82, B = 0, Hold = 3, Pulse = 0, PulseR = 0.89, PulseG = 0.79,
+	PulseB = 0.34, SmallFont = "same", SmallSize = 1, SmallColor = "auto", SmallR = 0.8, SmallG = 0.78, SmallB = 0.72,
+	IconShow = false, Icon = "event" }
+local CARD_LOOKS = {
+	milestone = { Place = "screen", Style = "title", Anim = "fade", Size = 44, Outline = 1, R = 1, G = 0.82, B = 0.35,
+		Hold = 3.5, PulseR = 1, PulseG = 0.82, PulseB = 0.35, SmallSize = 1.4 },
+	rare = { Place = "screen", Style = "title", Anim = "track", Size = 60, Outline = 1, R = 0.35, G = 0.65, B = 1, Hold = 4.5,
+		Pulse = 0.35, PulseR = 0, PulseG = 0.44, PulseB = 0.87, SmallSize = 1.3, IconShow = true },
+	place = { Size = 52, Outline = 1, R = 0.95, G = 0.88, B = 0.65, PulseR = 0.95, PulseG = 0.88, PulseB = 0.65,
+		SmallSize = 1.3 },
+	ticker = { Place = "top", Align = "left", BarScale = 0.55, BarFallback = "third", Style = "title", Anim = "fade",
+		Outline = 1, R = 0.95, G = 0.88, B = 0.65, Hold = 2.5, SmallColor = "custom", SmallR = 1, SmallG = 0.82, SmallB = 0.35 },
+	danger = { Place = "top", BarScale = 0.62, BarFallback = "third", Style = "title", Anim = "fade", Size = 34, Outline = 1,
+		R = 0.89, G = 0.13, B = 0.22, Hold = 1.5, Pulse = 0.03 },
+	third = { Outline = 0 },
+	combat = { Place = "top", BarScale = 0.62, BarFallback = "bar", Style = "title", Anim = "fade", Size = 34, R = 0.89,
+		G = 0.13, B = 0.22, Hold = 1, Pulse = 0.03 },
+	respite = { Place = "top", BarScale = 0.62, BarFallback = "bar", Style = "title", Anim = "fade", Size = 34, Outline = 1,
+		R = 0.71, G = 0.73, B = 0.51, Hold = 1, Pulse = 0.01, PulseR = 0.71, PulseG = 0.73, PulseB = 0.51 },
+	boss = { BarScale = 0.62, Size = 44, Outline = 0, R = 0.85, G = 0.71, B = 0.35, Hold = 2.5, PulseR = 0.85, PulseG = 0.71,
+		PulseB = 0.35 },
+	journal = { Anim = "type", Size = 30, Outline = 0, R = 0.85, G = 0.78, B = 0.6, Hold = 10 },
+	title = { Place = "screen", Style = "title", Anim = "fade", Size = 32, R = 1, G = 0.86, B = 0.6, Hold = 4 },
+	alert = { Place = "screen", Style = "title", Anim = "fade", Size = 32, R = 1, G = 0.3, B = 0.2, Hold = 4 },
+	death = { Style = "banner", Anim = "fade", Size = 60, R = 0.72, G = 0.11, B = 0.14, Hold = 4 },
+	victory = { Style = "banner", Anim = "fade", Size = 60, R = 0.93, G = 0.76, B = 0.3, Hold = 4 },
+	triumph = { Place = "top", BarScale = 0.62, BarFallback = "third", Style = "title", Anim = "fade", Size = 34, Outline = 1,
+		R = 0.93, G = 0.76, B = 0.3, Hold = 2.5, PulseR = 0.93, PulseG = 0.76, PulseB = 0.3 },
+	film = { Place = "screen", Style = "title", Anim = "fade", Font = "morpheus", Size = 40 },
+	reel = { Place = "bottom", Style = "title", Anim = "reveal" },
+	storybook = { Place = "screen", Anim = "type", Font = "morpheus", Size = 40, Outline = 1, Shadow = "on", R = 0.96,
+		G = 0.88, B = 0.7, SmallSize = 1.4 },
+	minimal = { Place = "screen", Style = "subtitle", Anim = "fade", Font = "friz" },
+	arcade = { Place = "screen", Style = "title", Font = "skurri", Size = 46, Outline = 2, R = 0.94, G = 0.62, B = 0.15,
+		Pulse = 0.9, PulseR = 0.94, PulseG = 0.62, PulseB = 0.15, IconShow = true },
+	headline = { Place = "screen", Style = "title", Anim = "slam", Size = 96, Caps = true, Stack = true, Outline = 1, R = 1,
+		G = 0.82, B = 0.35, Hold = 3.5, PulseR = 1, PulseG = 0.82, PulseB = 0.35, SmallSize = 1.2 },
+	quiet = { Place = "top", Align = "right", BarScale = 0.45, Style = "chapter", Hold = 2 },
+}
+local CARD_OWN = { cardBarFallback_combatIn = "none", cardPulse_combatIn = 0, cardBarFallback_combatOut = "none",
+	cardPulse_combatOut = 0, cardBarFallback_error = "words", cardPulse_error = 0, cardAlign_rested = "center",
+	cardAlign_sleepBag = "center", cardIconShow_petAbility = true, cardAlign_streak = "center", cardOffsetY_revived = 0.15 }
+ns.CARD_PAGE_COPY = { cards = CARDS, root = CARD_ROOT, looks = CARD_LOOKS, own = CARD_OWN } -- (for its check)
+function ns.CardPageForImport(store, base)
+	if type(store) ~= "table" then return end
+	base = type(base) == "table" and base or nil
+	local function Live(key, shipped)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		if value == nil then value = shipped end
+		return value
+	end
+	local function Part(id, part) return ("tabOn:Card:%s:%s"):format(id, part) end
+	local off, any = {}, false
+	for _, card in ipairs(CARDS) do
+		local id, on = card[1], card[2]
+		if Live(Part(id, "settings")) == false then
+			if Live(on) ~= false then store[on] = false end
+			if id == "zone" and Live("timeOfDayMessage") ~= false then store.timeOfDayMessage = false end
+		end
+		if Live(Part(id, "style")) == false then off[id], any = true, true end
+	end
+	if any then
+		local byId, shows = {}, {}
+		for _, card in ipairs(CARDS) do byId[card[1]] = card end
+		-- (As Cards.lua's Resolve. skip: the cards whose switch is off, theirs and their parents' own left out.)
+		local function Read(id, field, skip)
+			local card = not (skip and skip[id]) and byId[id] or nil
+			while card do
+				local key = "card" .. field .. "_" .. card[1]
+				local value = Live(key, CARD_OWN[key])
+				if value ~= nil and value ~= "default" then return value end
+				card = byId[card[4]]
+			end
+			card = byId[id]
+			local look = "third"
+			while card do
+				local from = Live("cardBase_" .. card[1], card[3])
+				if from ~= "follow" then
+					look = CARD_LOOKS[from] and from or "third"
+					break
+				end
+				card = byId[card[4]]
+			end
+			local value = Live("cardLook" .. field .. "_" .. look)
+			if value ~= nil and value ~= "default" then return value end
+			if CARD_LOOKS[look][field] ~= nil then return CARD_LOOKS[look][field] end
+			return Live("card" .. field, CARD_ROOT[field])
+		end
+		for _, card in ipairs(CARDS) do
+			local id = card[1]
+			shows[id] = {}
+			for field in pairs(CARD_ROOT) do shows[id][field] = Read(id, field, off) end
+		end
+		for id in pairs(off) do
+			for field in pairs(CARD_ROOT) do
+				local key = "card" .. field .. "_" .. id
+				if Live(key, CARD_OWN[key] or "default") ~= "default" then store[key] = "default" end
+			end
+		end
+		for _, card in ipairs(CARDS) do
+			local id = card[1]
+			for field in pairs(CARD_ROOT) do
+				local was = shows[id][field]
+				if Read(id, field) ~= was then store["card" .. field .. "_" .. id] = was end
+			end
+		end
+	end
+	for _, card in ipairs(CARDS) do
+		store[Part(card[1], "settings")], store[Part(card[1], "style")] = nil, nil
+	end
+end
+
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.cardPageV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(db, ns.CardPageForImport) end
+	db.cardPageV1 = true
+end
+
+-- Your mana counts beside another resource (UI/PersonalResources.lua, an Elemental shaman's, a druid's in forms) for a new
+-- install and a Reset; off for a player from before (2026-12-26). Cost: once ever.
+ns.POWER_LINES_ON_NEW = { "prPowerLines" }
+STEPS[#STEPS + 1] = function()
+	if ns.db.powerLinesOnNewV1 then return end
+	if not ns.newInstall then ns.CardsOnForNewOnly(ns.db, ns.POWER_LINES_ON_NEW) end
+	ns.db.powerLinesOnNewV1 = true
+end
+
 -- Retail's Retail group choice hides the micro menu, bags and XP bars in fights and with an enemy targeted again
 -- (ProfileChoices.lua, 2026-12-26): new installs, a built-in picked for the first time and a Reset. A player from before
 -- keeps theirs: a list never touched was left out of what's saved, so it would take the built-in's new one. It's written
@@ -10524,15 +10684,6 @@ STEPS[#STEPS + 1] = function()
 	-- (Retail's only: on Forever that choice, split, always hid them.)
 	if ns.isRetail and not ns.newInstall then ns.BarMenusKeep(ns.db) end
 	ns.db.barMenusKeepV1 = true
-end
-
--- Your mana counts beside another resource (UI/PersonalResources.lua, an Elemental shaman's, a druid's in forms) for a new
--- install and a Reset; off for a player from before (2026-12-26). Cost: once ever.
-ns.POWER_LINES_ON_NEW = { "prPowerLines" }
-STEPS[#STEPS + 1] = function()
-	if ns.db.powerLinesOnNewV1 then return end
-	if not ns.newInstall then ns.CardsOnForNewOnly(ns.db, ns.POWER_LINES_ON_NEW) end
-	ns.db.powerLinesOnNewV1 = true
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the

@@ -394,6 +394,7 @@ DEFAULTS.cardPulse_error = 0
 -- Each row's Always (its Show in row's: ns.CINE_SHOW_SETTING), on to start with.
 for _, event in ipairs(EVENTS) do
 	DEFAULTS["cardAlways_" .. event.id] = true
+	DEFAULTS["tabOn:Card:" .. event.id .. ":sounds"] = true -- (its sound's switch)
 	ns.CINE_SHOW_SETTING[ROW .. event.id] = "cardAlways_" .. event.id
 end
 -- The font, outline and shadow start on the Style hub's General page's.
@@ -474,14 +475,13 @@ end
 
 -- A look setting from source for an event (nil: the base look's): its own,
 -- else its parent's, else the style it starts from's.
--- An event's Settings, Style or Sounds tab switched off (CardsPage.lua,
--- 2026-11-17, each tab a container): "settings" (no card), "style" (its
--- card type's look, none of its own), "sounds" (no sound).
+-- An event's sound switched off ("sounds"; its Settings and Style tabs had a switch each too till the page was one,
+-- 2026-12-26: Migrations.lua's ns.CardPageForImport).
 function ns.CardPartOff(id, part)
 	return id ~= nil and ns.db ~= nil and ns.db[("tabOn:Card:%s:%s"):format(id, part)] == false
 end
 local function Resolve(source, id, field)
-	local event = not ns.CardPartOff(id, "style") and BY_ID[id] or nil
+	local event = BY_ID[id]
 	while event do
 		local value = source[Key(field, event.id)]
 		if value ~= nil and value ~= "default" then return value end
@@ -501,7 +501,7 @@ end
 -- type's, not the one it comes with (Style off: none does).
 function ns.CardPicked(id, field)
 	local source = ns.StyleLook("cards")
-	local event = not ns.CardPartOff(id, "style") and BY_ID[id] or nil
+	local event = BY_ID[id]
 	while event do
 		if ns.CardIsOwn(event.id, field, source) then return true end
 		event = BY_ID[event.parent]
@@ -603,7 +603,6 @@ end
 function ns.CardOn(id)
 	local event = BY_ID[id]
 	if not (event and ns.Setting("cards") and ns.Setting(event.on)) then return false end
-	if ns.CardPartOff(id, "settings") then return false end -- (its Settings tab off)
 	if ns.FeatureYieldedTo("card:" .. id) then return false end -- (another addon's own is on)
 	return not event.needs or ns.CardOn(event.needs)
 end
@@ -627,7 +626,6 @@ function ns.CardAllowed(id, edge)
 		end
 		return false, L["%s is unticked"]:format(L[event.name])
 	end
-	if ns.CardPartOff(id, "settings") then return false, L["Card Vision's Settings tab is off"] end
 	local other = ns.FeatureYieldReason("card:" .. id)
 	if other then return false, other, "yield" end
 	if event.needs and not ns.CardOn(event.needs) then
@@ -1067,8 +1065,8 @@ end
 local function Announce(slot, card)
 	Note(card, L["shown"], "on", card.afterFight and L["Held through a fight, shown once it was over"]
 		or (card.queuedAt and L["Waited for the card before it to finish"]) or L["Its moment came"])
-	-- (Its own sound, or its event's rules on the Sounds tab: CombatSoundRules.lua.)
-	-- (Not with its Sounds tab off, nor with another spot's card up: the
+	-- (Its own sound, or its event's rules: CombatSoundRules.lua.)
+	-- (Not with its sound off, nor with another spot's card up: the
 	-- first one's sound only, so a fight's burst of cards doesn't stack them.)
 	if not ns.CardPartOff(card.id, "sounds") and not OthersUp(slot) then
 		if card.sound then pcall(card.sound) elseif ns.PlayCardCueSound then pcall(ns.PlayCardCueSound, card.id) end

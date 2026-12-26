@@ -1,4 +1,4 @@
--- A card's Style tab: "Reset all" and the gold dots, for each kind of card (the
+-- A card's page: "Reset" and a right-click on a gold name (dots), for each kind of card (the
 -- audit kit's matrix; fix card Tools/audits/2026-12-12-sleepbag-reset.md):
 --   python -I Tools/offline/run.py Tools/offline/cardresetownmatrix.lua forever < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/cardresetownmatrix.lua forever --base <ref>
@@ -24,33 +24,27 @@ local function RunTimers()
 	end
 end
 ns.MakeLazyPages("cardresetown")
-local links = {}
+ns.OpenOptions("Card Vision")
+RunTimers()
+local page = ns.cardPages["Card Vision"]
 local function Open(id)
-	if not links[id] then
-		local holder = ns.CardsLink(UIParent, "x", id)
-		for _, child in ipairs({ holder:GetChildren() }) do
-			if child:GetScript("OnClick") then links[id] = child end
-		end
-	end
-	links[id]:GetScript("OnClick")(links[id])
-	ns.OpenOptions("Card Style")
+	page.Go("card", id, true)
 	RunTimers()
-	ns.lowHealthKit.Refresh()
 end
--- What's on the tab to click: the dots (ownVisibility), or the Reset all button.
+-- What's there to click: each gold name in sight (its right-click), or Reset.
 local function Find(way)
 	local found = {}
-	local function Walk(frame, depth)
-		for _, child in ipairs({ frame:GetChildren() }) do
-			if child._shown ~= false then
-				local dot = child.ownVisibility and child.searchSkip and child:GetScript("OnClick")
-				local all = child.GetText and child:GetText() == ns.L["Reset all"] and child:GetScript("OnClick")
-				if way == "dots" and dot or way == "all" and all then found[#found + 1] = child end
-				if depth < 6 then Walk(child, depth + 1) end
-			end
+	if way == "all" then
+		if page.also.list.frame:IsShown() then found[1] = page.resetCard end
+		return found
+	end
+	for _, card in ipairs(page.cards) do
+		for _, row in ipairs(card.frame:IsShown() and card.lines or {}) do
+			local own = false
+			for _, field in ipairs(row:IsShown() and row.ownFields or {}) do own = own or ns.CardIsOwn(page.cardNow(), field) end
+			if own then found[#found + 1] = row.ownName end
 		end
 	end
-	Walk(ns.PageCanvas("Card Style").content, 1)
 	return found
 end
 local FONT = "Fonts\\MORPHEUS.TTF"
@@ -74,16 +68,18 @@ local cells = Matrix.Run({
 		Open(c.card)
 		local buttons = Find(c.way)
 		if #buttons == 0 then return "untouched" end
-		for _, button in ipairs(buttons) do button:GetScript("OnClick")(button, "LeftButton") end
+		for _, button in ipairs(buttons) do button:GetScript("OnClick")(button, "RightButton") end
 		return ("align=%s font=%s"):format(tostring(db[align]), tostring(db[font]))
 	end,
 	pins = {
 		{ "", "align=default font=default" },
 		{ "align=start font=start", "untouched" },
 		{ "card=sleepBag", "align=center font=default" },
+		-- (Rested comes with its Align in the middle too: back to it, not to its type's, since the page is one, 2026-12-26.)
+		{ "card=rested", "align=center font=default" },
+		{ "card=rested align=start font=start", "untouched" },
 		{ "card=sleepBag align=start font=start", "untouched" },
 		-- (A dot resets its own setting only.)
-		{ "card=rested align=start font=own way=dots", "align=center font=default" },
 		-- (The Zone card isn't in a bar to start with: no Align on its tab, so no dot for it.)
 		{ "card=zone align=picked font=start way=dots", "untouched" },
 		{ "card=zone align=picked font=own way=dots", "align=right font=default" },

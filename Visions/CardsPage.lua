@@ -1,48 +1,19 @@
--- The Cards page (Cards.lua's), in the Visions hub: one screen (2026-12-21),
--- every card in a list and the picked one's preview and settings beside it.
--- Its parts below: the preview, the look's rows (LookGrid), a card's own
--- settings (BuildOptions), what's for every card (BuildGeneral), its sounds
--- (BuildSounds) and the page itself.
+-- Card Vision's page (Tools/card-vision-one-page-plan.md, the mock Tools/card-vision-one-page-mock.src.html): the real card
+-- stays on top, over your screen with its letterbox up, and under it one of three views: home (the six groups, each with
+-- its cards), a card (its look, its own settings, + More), Gains. The words on the picture drag to one of the five spots.
+-- A change is the card's own; a line under it then offers it to the card's whole type or its group. Lines and boxes:
+-- UI/CardKit.lua's; each card's own settings: CardOptions.lua; the card: CombatVision.lua's own code, so what's shown is
+-- what you get. One set of rows for all the cards, filled for the one that's open.
+-- Cost: nothing outside the open page. A change draws the picture's card once; a loop runs only while its eye plays, its
+-- words are dragged or a card's row is pointed at. The looks' tiles are made the first time Look opens, a card's sound
+-- rules the first time its Sound does.
 
 local _, ns = ...
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)
 local L = ns.L
 
-local NOTE_W = 360
--- What the page shows: the card picked in its list, which of "card", "all"
--- (every card's) or "gains" is up, whether a change is this card's ("one")
--- or its card type's ("all"), and Fine-tune open.
--- ("group": a group's page, 2026-12-21: its settings are every card's of the
--- group, CARD.group its name, CARD.now the card its preview plays; CARD.find
--- and CARD.filter: what the list is narrowed to.)
-local CARD = { now = "combatIn", sel = "card", scope = "one", find = "" }
--- A choice the pointer is over in a picker, by the look's field names (Place,
--- Anim, R...): shown on the preview, never saved.
-local TRIAL = {}
--- The cards of a group (ids, in the list's order; the Sleeping bag, a line of
--- its own with settings of its own, left out). Made once for each.
-local groupCards = {}
-local function GroupCards(name)
-	if not groupCards[name] then
-		local list = {}
-		for _, event in ipairs(ns.CardEventsGrouped()) do
-			if event.group == name and event.id ~= "sleepBag" then list[#list + 1] = event.id end
-		end
-		groupCards[name] = list
-	end
-	return groupCards[name]
-end
-local function IsGroup() return CARD.sel == "group" end
--- The card the preview plays: the picked one, or one of the group's (CARD.view,
--- the Next button moves it on).
-local function Viewed() return IsGroup() and CARD.view or CARD.now end
--- What a change on the page is written to: the group's cards, or the picked card.
-local one = {}
-local function Targets()
-	if IsGroup() then return GroupCards(CARD.group) end
-	one[1] = CARD.now
-	return one
-end
+-- What the page shows: a view ("home", "card" or "gains") and the card that's open.
+local CARD = { view = "home", now = "zone" }
 
 -- For the pages its moments used to be on: a line saying where they are
 -- now, and a button there (event: the page with that one picked).
@@ -63,6 +34,7 @@ function ns.CardsLink(content, text, event)
 end
 -- An event's card settings opened (nil: the Card Vision page).
 function ns.OpenCardSettings(event)
+	if event and not ns.CARD_BY_ID[event] then event = nil end -- (a card the other client has)
 	if event then CARD.now = event end
 	ns.OpenOptions(event and "Card Settings" or "Card Vision")
 end
@@ -336,1100 +308,13 @@ function ns.MakeCardPreview(parent, width, fixedH, which, lookOf, opts)
 	return preview
 end
 
--- (Dropdowns: { value, text, tip } each, read as it opens.)
-local function List(choices)
-	return function()
-		local list = {}
-		for i, choice in ipairs(choices) do list[i] = { value = choice[1], text = choice[2], tip = choice[3] } end
-		return list
-	end
-end
-
--- The settings an event can have of its own, as the Style tab lists them.
-local GROUPS = {
-	{ "Place", { "Place" } }, { "Position", { "OffsetX", "OffsetY" } }, { "In the bar", { "Align" } }, { "Letterbox scale", { "BarScale" } },
-	{ "No letterbox", { "BarFallback" } }, { "Style", { "Style" } }, { "Animation", { "Anim" } },
-	{ "Font", { "Font" } }, { "Size", { "Size" } }, { "Capitals", { "Caps" } }, { "Word per line", { "Stack" } },
-	{ "Outline", { "Outline" } },
-	{ "Outline color", { "OutlineR", "OutlineG", "OutlineB" } }, { "Shadow", { "Shadow" } },
-	{ "Color", { "R", "G", "B" } }, { "Small lines' font", { "SmallFont" } }, { "Small lines' size", { "SmallSize" } },
-	{ "Small lines' color", { "SmallColor", "SmallR", "SmallG", "SmallB" } },
-	{ "Stays", { "Hold" } }, { "Edge pulse", { "Pulse" } },
-	{ "Pulse color", { "PulseR", "PulseG", "PulseB" } }, { "Icon", { "IconShow" } }, { "Icon picture", { "Icon" } },
-}
-local function OwnGroup(id, group)
-	for _, field in ipairs(group[2]) do
-		if ns.CardIsOwn(id, field) then return true end
-	end
-	return false
-end
-local function Follow(id, group)
-	local db = ns.GetDB()
-	for _, field in ipairs(group[2]) do
-		local key = ns.CardKey(field, id)
-		-- (The Sleeping bag line starts in the middle, not where its type has
-		-- it: reset to follow that, it jumped to the left. Checkup 2026-12-12.)
-		db[key] = id == "sleepBag" and ns.DEFAULTS[key] or "default"
-	end
-end
--- What of them the Sleeping bag line follows: it's a line of its own
--- (SleepingBag.lua), not a card, so the rest did nothing on its Style tab (a
--- player, 2026-12-11, had changed four of those looking for its place).
-local LINE_GROUPS = { ["In the bar"] = true, ["Letterbox scale"] = true, Font = true, Outline = true, Shadow = true,
-	Color = true }
--- The names of an event's own settings, in the list's order.
-local function OwnNames(id)
-	local names = {}
-	for _, group in ipairs(GROUPS) do
-		if (id ~= "sleepBag" or LINE_GROUPS[group[1]]) and OwnGroup(id, group) then names[#names + 1] = L[group[1]] end
-	end
-	return names
-end
--- The picked card's look, one column under the preview (2026-12-21, the
--- user's mock, "think apple"): the few things you change (position, size,
--- color, animation, how long it stays), then Fine-tune for the rest. Each row
--- is an ordinary style row (ns.StyleRows), placed by the grid instead of a
--- stack. fieldOf: the event's settings or its card type's (CARD.scope). own:
--- { Is(group), Put(group), Tip() }: a setting changed here shows a gold dot,
--- and a click on it puts that one back. icon: a button for an event's own
--- icon, after the Icon tick. bagLine: the Sleeping bag line's, LINE_GROUPS'
--- rows only.
-local CELL_ROW, CELL_W = 28, 372
-local CELL_NAME = 82                       -- the names' width: controls start past it
-local CELL_LEFT = 14                       -- (room for the dots, left of the rows)
-local CELL_BOX_NUDGE = 5                   -- a number box draws this far left of where it's put
-local CELL_TICK_NUDGE = 5                  -- ...and a tick's box this far right
-local SWATCHES = { { 0.95, 0.88, 0.65, "Parchment" }, { 1, 0.82, 0.35, "Gold" }, { 0.89, 0.13, 0.22, "Red" },
-	{ 0.35, 0.65, 1, "Blue" }, { 0.71, 0.73, 0.51, "Sage" }, { 1, 1, 1, "White" } }
------------------------------------------------------------- the pop-up picker
--- One value on a row, a click for the rest (2026-12-21, the user's mock,
--- "think apple"): ONE frame for every choice on the page, its tiles made once
--- and kept. spec = { anchor, align ("LEFT": under its left edge, else its
--- right), columns = { { title, kind, cols, tw, th, items = { { value, text,
--- ... } } } }, lit(value), pick(value), try(value) (pointed at; nil: left),
--- done() }. A tile's picture by its column's kind (an item's own overrides):
--- "spot" (item.spot), "look" (item.style, item.rgb), "color" (item.rgb), "word"
--- (item.word, item.motion, item.rgb), "item" (a line: item.rgb a dot, item.count).
-local SPOT_TILES = { -- the mark's left and width over the screen's, its bottom and height up it
-	{ "top", "Top bar", "Top letterbox bar", 0.2, 0.6, 0.76, 0.16 },
-	{ "bottom", "Bottom bar", "Bottom letterbox bar", 0.2, 0.6, 0.08, 0.16 },
-	{ "screen", "Screen center", "In the middle of the screen, or low on it for a subtitle.", 0.25, 0.5, 0.42, 0.18 },
-	{ "third", "Lower third", "Lower third: low on the left of the screen, like a name caption in a movie, its line " ..
-		"fading out to the right.", 0.08, 0.45, 0.2, 0.16 },
-	{ "banner", "Banner", "Big words across the middle of the screen on a dark band.", 0, 1, 0.36, 0.28 },
-}
-local SPOT_BY = {}
-for _, spot in ipairs(SPOT_TILES) do SPOT_BY[spot[1]] = spot end
------------------------------------------------------------- rounded parts
--- No square corners on this page (the user, 2026-12-21: "i hate sharp corners"): a box is
--- ns.RoundBox's (the Round panel art, its 18 textures made once for the frame, colors set again
--- after: nothing per frame). Used on boxes, buttons and tiles; the list's rows share one moving box
--- (their highlights), never one each.
-local CLEAR = { 0, 0, 0, 0 }
-local WELL, WELL_EDGE = { 0.07, 0.07, 0.08, 0.95 }, { 0.24, 0.24, 0.26, 0.9 }
-local RAISED, RAISED_EDGE = { 0.11, 0.11, 0.12, 0.95 }, { 0.24, 0.24, 0.26, 0.8 }
-local HOVER, HOVER_EDGE = { 0.15, 0.15, 0.16, 0.95 }, { 0.36, 0.36, 0.38, 0.9 }
-local PICK, PICK_EDGE = { 0.24, 0.2, 0.06, 0.95 }, { 1, 0.82, 0, 0.55 }
-local SHARED = { 0.16, 0.13, 0.04, 0.9 }
-local function Round(frame, fill, edge, corner)
-	if ns.RoundBox then return ns.RoundBox(frame, fill, edge or CLEAR, corner or 6) end
-	return false
-end
--- A rounded button: lit (button.lit) gold, hovered lighter. :SetText sets its words.
-local function RoundButton(parent, width, height, text)
-	local button = CreateFrame("Button", nil, parent)
-	button:SetSize(width, height)
-	button.searchSkip = true
-	button.pageSwitch = false
-	local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	label:SetPoint("LEFT", button, "LEFT", 4, 0)
-	label:SetPoint("RIGHT", button, "RIGHT", -4, 0)
-	label:SetWordWrap(false)
-	button.label = label
-	function button:SetText(words) label:SetText(words or "") end
-	function button:GetText() return label:GetText() end -- (a plain Button's own would say nothing: its text is on our label)
-	function button:Paint()
-		if self.lit then Round(self, PICK, PICK_EDGE, 6)
-		elseif self.over then Round(self, HOVER, HOVER_EDGE, 6)
-		elseif self.flat then Round(self, CLEAR, CLEAR, 6)
-		else Round(self, RAISED, RAISED_EDGE, 6) end
-		local on = self.lit or self.over
-		label:SetTextColor(on and 1 or 0.9, on and 0.85 or 0.88, on and 0.4 or 0.8)
-	end
-	button:HookScript("OnEnter", function(self) self.over = true self:Paint() end)
-	button:HookScript("OnLeave", function(self) self.over = false self:Paint() end)
-	button:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
-	button:SetScript("OnDisable", function(self) self:SetAlpha(0.4) end)
-	button:SetText(text)
-	button:Paint()
-	return button
-end
-
--- A spot's small screen: the screen's texture sized W x H, the mark where its words go.
-local function DrawMini(screen, mark, W, H, spot, r, g, b)
-	screen:SetSize(W, H)
-	screen:SetColorTexture(0.17, 0.21, 0.26, 1)
-	local at = SPOT_BY[spot]
-	if not at then mark:Hide() return end
-	mark:SetSize(math.max(2, W * at[5]), math.max(2, H * at[7]))
-	mark:ClearAllPoints()
-	mark:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", W * at[4], H * at[6])
-	mark:SetColorTexture(r or 0.95, g or 0.75, b or 0.25, 1)
-	mark:Show()
-end
-
-local picker, catcher
-local MOTION_SECS = 1.6
--- An animation's tile: its word as the animation plays it (looping).
-local function Motion(tile, kind, phase)
-	local full = tile.full
-	local text, alpha, scale = full, 1, 1
-	if kind == "fade" then
-		alpha = phase < 0.5 and phase * 2 or 1
-	elseif kind == "reveal" then
-		local half = math.floor(#full / 2)
-		local k = phase < 0.6 and math.floor(phase / 0.6 * (half + 1)) or half
-		text = full:sub(half - k + 1, #full - half + k)
-	elseif kind == "track" then
-		local gap = phase < 0.6 and math.floor((1 - phase / 0.6) * 3 + 0.5) or 0
-		text = (full:gsub(".", "%0" .. string.rep(" ", gap)))
-		alpha = phase < 0.2 and phase * 5 or 1
-	elseif kind == "type" then
-		text = full:sub(1, phase < 0.6 and math.floor(phase / 0.6 * #full + 0.5) or #full)
-	elseif kind == "slam" then
-		scale = phase < 0.35 and (1 + (1 - phase / 0.35) * 1.4) or 1
-		alpha = phase < 0.35 and phase / 0.35 or 1
-	end
-	if tile.shownText ~= text then
-		tile.shownText = text
-		tile.word:SetText(text)
-	end
-	if tile.shownScale ~= scale then
-		tile.shownScale = scale
-		tile.holder:SetScale(scale)
-	end
-	tile.holder:SetAlpha(alpha)
-end
-
-local function MakeTile(parent)
-	local tile = CreateFrame("Button", nil, parent)
-	tile.searchSkip = true
-	tile.pageSwitch = false
-	-- (Rounded: gold-edged while lit, gold-tinted while pointed at.)
-	function tile:Paint()
-		if self.lit then Round(self, PICK, PICK_EDGE, 5)
-		elseif self.over then Round(self, PICK, CLEAR, 5)
-		else Round(self, CLEAR, CLEAR, 5) end
-	end
-	tile.screen = tile:CreateTexture(nil, "ARTWORK")
-	tile.mark = tile:CreateTexture(nil, "OVERLAY")
-	tile.swatch = tile:CreateTexture(nil, "ARTWORK")
-	tile.holder = CreateFrame("Frame", nil, tile)
-	tile.holder:SetSize(60, 20)
-	tile.word = tile.holder:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	tile.word:SetPoint("CENTER")
-	tile.dot = tile:CreateTexture(nil, "ARTWORK")
-	tile.dot:SetSize(8, 8)
-	tile.label = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	tile.label:SetWordWrap(false)
-	tile.count = tile:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	tile:SetScript("OnEnter", function(self)
-		self.over = true
-		self:Paint()
-		picker.hovered = self.value
-		local spec = picker.spec
-		if spec and spec.try then spec.try(self.value) end
-		if self.tip then
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
-			GameTooltip:Show()
-		end
-	end)
-	tile:SetScript("OnLeave", function(self)
-		self.over = false
-		self:Paint()
-		GameTooltip_Hide()
-		picker.hovered = nil
-		local spec = picker.spec
-		-- (Gone from this tile, onto the next one: no look at the card in between.)
-		if spec and spec.try then
-			C_Timer.After(0, function()
-				if picker.spec == spec and picker.hovered == nil then spec.try(nil) end
-			end)
-		end
-	end)
-	tile:SetScript("OnClick", function(self)
-		local spec = picker.spec
-		local value = self.value
-		if spec and spec.try then spec.try(nil) end
-		picker:Hide()
-		if spec and spec.pick then spec.pick(value) end
-	end)
-	return tile
-end
-
--- A tile for item: its picture by kind, its name, lit while spec.lit(value).
-local function FillTile(tile, item, column, spec)
-	local kind = item.kind or column.kind
-	local w, h = column.tw, column.th
-	tile.value, tile.tip, tile.full = item.value, item.tip, item.word
-	tile:SetSize(w, h)
-	local lit = spec.lit and spec.lit(item.value) and true or false
-	tile.lit, tile.over = lit, false
-	tile:Paint()
-	tile.screen:Hide()
-	tile.mark:Hide()
-	tile.swatch:Hide()
-	tile.holder:Hide()
-	tile.dot:Hide()
-	tile.count:SetText("")
-	tile.shownText, tile.shownScale = nil, nil
-	tile.label:ClearAllPoints()
-	tile.count:ClearAllPoints()
-	if kind == "item" then
-		tile.label:SetPoint("LEFT", tile, "LEFT", item.rgb and 20 or 8, 0)
-		tile.label:SetPoint("RIGHT", tile, "RIGHT", -28, 0)
-		tile.label:SetJustifyH("LEFT")
-		tile.count:SetPoint("RIGHT", tile, "RIGHT", -8, 0)
-		tile.count:SetText(item.count and tostring(item.count) or "")
-		if item.rgb then
-			tile.dot:SetColorTexture(item.rgb[1], item.rgb[2], item.rgb[3], 1)
-			tile.dot:ClearAllPoints()
-			tile.dot:SetPoint("LEFT", tile, "LEFT", 8, 0)
-			tile.dot:Show()
-		end
-	else
-		tile.label:SetPoint("BOTTOMLEFT", tile, "BOTTOMLEFT", 2, 4)
-		tile.label:SetPoint("BOTTOMRIGHT", tile, "BOTTOMRIGHT", -2, 4)
-		tile.label:SetJustifyH("CENTER")
-		local pictureH = h - (item.text and item.text ~= "" and 22 or 8) -- (no name under it: the picture's tile)
-		if kind == "spot" or kind == "look" then
-			local rgb = item.rgb
-			tile.screen:ClearAllPoints()
-			tile.screen:SetPoint("TOP", tile, "TOP", 0, -5)
-			DrawMini(tile.screen, tile.mark, w - 10, pictureH, item.spot, rgb and rgb[1], rgb and rgb[2], rgb and rgb[3])
-			tile.screen:Show()
-		elseif kind == "color" then
-			tile.swatch:SetSize(math.min(pictureH, 26), math.min(pictureH, 26))
-			tile.swatch:ClearAllPoints()
-			tile.swatch:SetPoint("TOP", tile, "TOP", 0, -5 - (pictureH - math.min(pictureH, 26)) / 2)
-			tile.swatch:SetColorTexture(item.rgb[1], item.rgb[2], item.rgb[3], 1)
-			tile.swatch:Show()
-		elseif kind == "word" then
-			tile.holder:ClearAllPoints()
-			tile.holder:SetPoint("TOP", tile, "TOP", 0, -5 - (pictureH - 20) / 2)
-			tile.holder:SetScale(1)
-			tile.holder:SetAlpha(1)
-			tile.word:SetText(item.word or "")
-			tile.word:SetTextColor(item.rgb and item.rgb[1] or 0.95, item.rgb and item.rgb[2] or 0.88,
-				item.rgb and item.rgb[3] or 0.65)
-			tile.holder:Show()
-		end
-	end
-	tile.label:SetText(item.text or "")
-	tile:Show()
-end
-
-local function PickerFrame()
-	if picker then return picker end
-	catcher = CreateFrame("Button", nil, UIParent)
-	catcher:SetAllPoints(UIParent)
-	catcher:SetFrameStrata("FULLSCREEN_DIALOG")
-	catcher:SetFrameLevel(1)
-	catcher:RegisterForClicks("AnyUp")
-	catcher:Hide()
-	catcher:SetScript("OnClick", function() picker:Hide() end)
-	picker = CreateFrame("Frame", nil, UIParent)
-	picker:SetFrameStrata("FULLSCREEN_DIALOG")
-	picker:SetFrameLevel(20)
-	picker:SetClampedToScreen(true)
-	picker:EnableMouse(true) -- (a click in its gaps isn't the catcher's)
-	picker:Hide()
-	Round(picker, { 0.08, 0.08, 0.09, 0.98 }, { 0.55, 0.46, 0.12, 0.9 }, 8)
-	picker.tiles, picker.heads, picker.motion = {}, {}, {}
-	picker:SetScript("OnShow", function(self) self:EnableKeyboard(true) end)
-	picker:SetScript("OnKeyDown", function(self, key)
-		if key == "ESCAPE" then
-			self:SetPropagateKeyboardInput(false)
-			self:Hide()
-		else
-			self:SetPropagateKeyboardInput(true)
-		end
-	end)
-	picker:SetScript("OnHide", function(self)
-		local spec = self.spec
-		self.spec = nil
-		self:EnableKeyboard(false)
-		self:SetScript("OnUpdate", nil)
-		catcher:Hide()
-		GameTooltip_Hide()
-		if spec and spec.done then spec.done() end
-	end)
-	return picker
-end
-local function ClosePicker()
-	if picker and picker:IsShown() then picker:Hide() end
-end
-local function OpenPicker(spec)
-	local frame = PickerFrame()
-	frame:Hide() -- (one open: the last one's done, its trial undone)
-	frame.spec = spec
-	local PAD, GAP = 10, 6
-	local x, height, used = PAD, 0, 0
-	wipe(frame.motion)
-	for index, column in ipairs(spec.columns) do
-		local y = PAD
-		if column.title then
-			local head = frame.heads[index]
-			if not head then
-				head = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-				frame.heads[index] = head
-			end
-			head:ClearAllPoints()
-			head:SetPoint("TOPLEFT", frame, "TOPLEFT", x + 4, -y)
-			head:SetText(column.title)
-			head:Show()
-			y = y + 18
-		elseif frame.heads[index] then
-			frame.heads[index]:Hide()
-		end
-		local cols = column.cols or 1
-		local tw, th = column.tw, column.th
-		for i, item in ipairs(column.items) do
-			used = used + 1
-			local tile = frame.tiles[used]
-			if not tile then
-				tile = MakeTile(frame)
-				frame.tiles[used] = tile
-			end
-			tile:ClearAllPoints()
-			tile:SetPoint("TOPLEFT", frame, "TOPLEFT", x + ((i - 1) % cols) * (tw + GAP),
-				-(y + math.floor((i - 1) / cols) * (th + GAP)))
-			FillTile(tile, item, column, spec)
-			if item.motion then frame.motion[#frame.motion + 1] = { tile, item.motion } end
-		end
-		local lines = math.ceil(#column.items / cols)
-		height = math.max(height, y + lines * (th + GAP) - GAP)
-		x = x + cols * tw + (cols - 1) * GAP + 16
-	end
-	for i = used + 1, #frame.tiles do frame.tiles[i]:Hide() end
-	for i = #spec.columns + 1, #frame.heads do frame.heads[i]:Hide() end
-	frame:SetSize(x - 16 + PAD, height + PAD)
-	-- (Where it was asked for: under its button, over it with no room under.)
-	local anchor = spec.anchor
-	frame:SetScale(anchor:GetEffectiveScale() / UIParent:GetEffectiveScale())
-	frame:ClearAllPoints()
-	local low = (anchor:GetBottom() or 0) * anchor:GetEffectiveScale() / frame:GetEffectiveScale()
-	local side = spec.align == "LEFT" and "LEFT" or "RIGHT"
-	if low > frame:GetHeight() + 12 then
-		frame:SetPoint("TOP" .. side, anchor, "BOTTOM" .. side, 0, -4)
-	else
-		frame:SetPoint("BOTTOM" .. side, anchor, "TOP" .. side, 0, 4)
-	end
-	catcher:Show()
-	frame:Show()
-	if #frame.motion > 0 then
-		local wait = 0
-		for _, each in ipairs(frame.motion) do Motion(each[1], each[2], 1) end
-		frame:SetScript("OnUpdate", function(self, elapsed)
-			wait = wait - elapsed
-			if wait > 0 then return end
-			wait = 0.05
-			local phase = (GetTime() % MOTION_SECS) / MOTION_SECS
-			for _, each in ipairs(self.motion) do Motion(each[1], each[2], phase) end
-		end)
-	end
-	return frame
-end
-ns.CardPickerOpen = function() return picker and picker:IsShown() and picker.spec or nil end
-ns.CardPickerClose = function() ClosePicker() end
-ns.CardPickerFrame = function() return picker end -- (the tests click its tiles)
-
--- A row's one value: its picture, its words and a small arrow, a click for the
--- rest (the picker). :Set(kind, ...) draws it: ("spot", spot, text), ("look",
--- spot, text, r, g, b), ("color", r, g, b, text), ("plain", text). A spot of
--- nil (mixed, in a group) is the empty screen.
-local function ValueButton(kit, parent, width)
-	local button = CreateFrame("Button", nil, parent)
-	button:SetSize(width, 24)
-	-- (A rounded well; gold-lit while pointed at.)
-	function button:Paint()
-		if self.over and self:IsEnabled() then Round(self, PICK, PICK_EDGE, 6) else Round(self, WELL, WELL_EDGE, 6) end
-	end
-	button:HookScript("OnEnter", function(self) self.over = true self:Paint() end)
-	button:HookScript("OnLeave", function(self) self.over = false self:Paint() end)
-	button:Paint()
-	local screen = button:CreateTexture(nil, "ARTWORK")
-	screen:SetPoint("LEFT", button, "LEFT", 5, 0)
-	local mark = button:CreateTexture(nil, "OVERLAY")
-	local swatch = button:CreateTexture(nil, "ARTWORK")
-	swatch:SetSize(16, 16)
-	swatch:SetPoint("LEFT", button, "LEFT", 9, 0)
-	local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	text:SetJustifyH("LEFT")
-	text:SetWordWrap(false)
-	local arrow = button:CreateTexture(nil, "OVERLAY")
-	arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
-	arrow:SetSize(12, 12)
-	arrow:SetPoint("RIGHT", button, "RIGHT", -6, 0)
-	arrow:SetAlpha(0.7)
-	button.text = text
-	function button:Set(kind, a, b, c, d, e)
-		local shown
-		screen:Hide()
-		mark:Hide()
-		swatch:Hide()
-		if kind == "spot" or kind == "look" then
-			DrawMini(screen, mark, 32, 18, a, c, d, e) -- (a look's mark in its color)
-			screen:Show()
-			shown = b
-			text:SetPoint("LEFT", button, "LEFT", 44, 0)
-		elseif kind == "color" then
-			swatch:SetColorTexture(a, b, c, 1)
-			swatch:Show()
-			shown = d
-			text:SetPoint("LEFT", button, "LEFT", 32, 0)
-		else
-			shown = a
-			text:SetPoint("LEFT", button, "LEFT", 8, 0)
-		end
-		text:SetPoint("RIGHT", button, "RIGHT", -20, 0)
-		text:SetText(shown or "")
-	end
-	button:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
-	button:SetScript("OnDisable", function(self) self:SetAlpha(0.4) end)
-	kit.AddControl(button)
-	return button
-end
-
-local function LookGrid(kit, content, stack, fieldOf, changed, own, icon, bagLine)
-	local grid = CreateFrame("Frame", nil, content)
-	grid.choosers = {}
-	stack:Add(grid, "label")
-	-- (The stack set it a little under its holder's top; the page measures from the holder's top, so
-	-- the look's card ended 6 short of its last row and Fine-tune's sat 6 low: run q90e1, 2026-12-21.)
-	grid:ClearAllPoints()
-	grid:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
-	-- (What the rows place themselves with, in stack's place.)
-	local at = { x = CELL_LEFT, y = 0, name = CELL_NAME }
-	function at:Add(control)
-		control:SetPoint("TOPLEFT", grid, "TOPLEFT", self.x, -self.y)
-		self.last = control
-		self.y = self.y + CELL_ROW
-		return control
-	end
-	local rows = ns.StyleRows(kit, content, at, changed, "cards", fieldOf)
-	local On, Get = rows.On, rows.Get
-	local function Banner() return Get("cardStyle") == "banner" end
-	local function BarUp()
-		if bagLine then return true end -- (always the top bar, whatever the place says)
-		local place = Get("cardPlace")
-		return not Banner() and (place == "top" or place == "bottom")
-	end
-	local function InBar(db) return On(db) and BarUp() end
-	local function NotBar(db) return On(db) and not BarUp() end
-
-	-- A control's width after a row's name.
-	local function Field() return CELL_W - at.name - 4 end
-	-- This row's dot (the groups it stands for by their names in GROUPS),
-	-- shown while any has a value of its own. only: and while this holds.
-	local function Dot(names, only)
-		local dot = CreateFrame("Button", nil, content)
-		dot:SetSize(7, 7)
-		dot:SetPoint("TOPLEFT", grid, "TOPLEFT", at.x - 13, -(at.y + 8))
-		local mark = dot:CreateTexture(nil, "ARTWORK")
-		mark:SetAllPoints()
-		mark:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
-		mark:SetVertexColor(1, 0.82, 0, 1)
-		dot:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(own.Tip(), 1, 1, 1, 1, true)
-			GameTooltip:Show()
-		end)
-		dot:SetScript("OnLeave", GameTooltip_Hide)
-		dot.pageSwitch = false
-		dot.searchSkip = true
-		dot.isDot = true -- (Tools/offline/check.lua's Card grid)
-		dot.ownVisibility = true -- (the watch and the Fine-tune block)
-		local function Each(fn)
-			for _, group in ipairs(GROUPS) do
-				for _, name in ipairs(names) do
-					if group[1] == name and fn(group) then return true end
-				end
-			end
-		end
-		dot:SetScript("OnClick", function()
-			Each(function(group) own.Put(group) end)
-			changed()
-			kit.Refresh()
-		end)
-		dot.Refresh = function(self)
-			self:SetShown((not only or only()) and Each(own.Is) or false)
-		end
-		kit.AddControl(dot)
-		return dot
-	end
-	local function Name(label)
-		local name = at:Add(kit.Label(content, "GameFontHighlight", label))
-		name:SetSize(at.name, 24)
-		name:SetJustifyH("LEFT")
-		name:SetJustifyV("MIDDLE")
-		-- (Wider than its box: a size smaller, "Ausrichtung" cut, run qd552.)
-		if (tonumber(name:GetUnboundedStringWidth()) or 0) > at.name then name:SetFontObject("GameFontHighlightSmall") end
-		return name
-	end
-	-- A row's name as a style row left it, narrowed; dropdown: its dropdown.
-	local function Narrow(dropdown, width, label)
-		if not dropdown then return end
-		at.last:SetSize(at.name, 24)
-		if label then at.last:SetText(label) end
-		if at.last.GetUnboundedStringWidth and (tonumber(at.last:GetUnboundedStringWidth()) or 0) > at.name then
-			at.last:SetFontObject("GameFontHighlightSmall")
-		end
-		dropdown:SetWidth(width or Field())
-		return dropdown
-	end
-	-- A number with its name at the left, its box where the controls start.
-	local dimmed = {}
-	local function Number(key, label, minV, maxV, step, fmt, scale, tip, test)
-		local x, width = at.x, at.name
-		local name = Name(label)
-		at.x, at.y = at.x + width + 4 + CELL_BOX_NUDGE, at.y - CELL_ROW + 1
-		local line = rows.Slider(key, "", minV, maxV, step, fmt, scale, tip, test)
-		-- (Its box in a rounded well: the kit's number box is square, so its well is drawn round, a
-		-- little bigger than it, behind.)
-		for _, child in ipairs({ line:GetChildren() }) do
-			if child.GetObjectType and child:GetObjectType() == "EditBox" and not child.roundWell then
-				local well = CreateFrame("Frame", nil, line)
-				child.roundWell = well
-				well:SetFrameLevel(math.max(0, child:GetFrameLevel() - 1))
-				well:SetPoint("TOPLEFT", child, "TOPLEFT", -8, 2)
-				well:SetPoint("BOTTOMRIGHT", child, "BOTTOMRIGHT", 3, -2)
-				well.searchSkip = true
-				Round(well, WELL, WELL_EDGE, 6)
-				-- (The kit's own square edge and fill are drawn on the box itself, over the well: clear.)
-				for _, region in ipairs({ child:GetRegions() }) do
-					if region.GetObjectType and region:GetObjectType() == "Texture" then region:SetAlpha(0) end
-				end
-			end
-		end
-		at.x, at.y = x, at.y - 1
-		if test then dimmed[#dimmed + 1] = { name, test } end
-		return line, name
-	end
-	-- A tick, its box in line with the rows' names.
-	local function Tick(key, label, tip, test)
-		at.x = at.x - CELL_TICK_NUDGE
-		local check = rows.Check(key, label, tip, test)
-		at.x = at.x + CELL_TICK_NUDGE
-		return check
-	end
-	-- A flat button, lit while lit() holds; a click does pick().
-	local function Flat(width, height, text, tip, test, lit, pick)
-		local button = CreateFrame("Button", nil, content)
-		button:SetSize(width, height)
-		local level = button:GetFrameLevel()
-		local edge = button:CreateTexture(nil, "BACKGROUND")
-		edge:SetAllPoints()
-		local fill = button:CreateTexture(nil, "BORDER")
-		fill:SetPoint("TOPLEFT", 1, -1)
-		fill:SetPoint("BOTTOMRIGHT", -1, 1)
-		local glow = button:CreateTexture(nil, "HIGHLIGHT")
-		glow:SetAllPoints(fill)
-		glow:SetColorTexture(1, 1, 1, 0.08)
-		local label = kit.Label(button, "GameFontHighlightSmall", text)
-		label:SetPoint("BOTTOMLEFT", 2, 5)
-		label:SetPoint("BOTTOMRIGHT", -2, 5)
-		label:SetJustifyH("CENTER")
-		label:SetWordWrap(false)
-		label.searchSkip = true
-		button.searchLabel = text
-		if tip then kit.Tooltip(button, tip) end
-		button:SetScript("OnClick", function()
-			pick()
-			changed()
-			kit.Refresh()
-		end)
-		button:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
-		button:SetScript("OnDisable", function(self) self:SetAlpha(0.4) end)
-		button.Refresh = function()
-			local on = lit()
-			button:SetFrameLevel(level + (on and 1 or 0)) -- (over its neighbors, whose edges overlap its)
-			edge:SetColorTexture(on and 1 or 0.34, on and 0.82 or 0.29, on and 0 or 0.2, 1)
-			fill:SetColorTexture(on and 0.3 or 0, on and 0.23 or 0, on and 0.05 or 0, 0.85)
-			local r, g, b = 0.75, 0.72, 0.65
-			if on then r, g, b = 1, 0.85, 0.4 end
-			label:SetTextColor(r, g, b, 1)
-			label:SetVertexColor(r, g, b, 1) -- (one and the same on Forever)
-		end
-		kit.GreyUnless(button, test or On)
-		kit.AddControl(button)
-		return button
-	end
-	-- A row of them: { value, text, tip } each, after a row's name.
-	local function Buttons(name, key, list, test, width)
-		width = width or Field()
-		local each = (width + #list - 1) / #list -- (their edges overlap by 1)
-		local holder = CreateFrame("Frame", nil, content)
-		holder:SetSize(width, 22)
-		holder:SetPoint("LEFT", name, "RIGHT", 4, 0)
-		for i, choice in ipairs(list) do
-			local button = Flat(each, 22, choice[2], choice[3], test,
-				function() return Get(key) == choice[1] end, function() rows.Put(key, choice[1]) end)
-			button:SetPoint("LEFT", holder, "LEFT", (i - 1) * (each - 1), 0)
-		end
-		return holder
-	end
-
-	-- A choice's row: its name, then the one value and the picker behind it
-	-- (2026-12-21). show(button) draws what it is now; open(button) gives the
-	-- picker's spec, or nil.
-	local function Chooser(label, show, open)
-		local name = Name(label)
-		local button = ValueButton(kit, content, Field())
-		button:SetPoint("LEFT", name, "RIGHT", 4, 0)
-		button.searchLabel = label
-		button.Refresh = show
-		button:SetScript("OnClick", function(self)
-			local spec = open(self)
-			if spec then
-				spec.anchor = self
-				OpenPicker(spec)
-			end
-		end)
-		kit.GreyUnless(button, On)
-		grid.choosers[label] = button -- (the tests click them)
-		return button
-	end
-	-- What the pointer's over, on the preview for as long.
-	local function Trial(swap)
-		wipe(TRIAL)
-		if swap then
-			for field, value in pairs(swap) do TRIAL[field] = value end
-		end
-		changed()
-	end
-	-- A setting's value over the cards a change is written to: the first's, and
-	-- whether they differ (a group's).
-	local function Spread(valueOf)
-		local first, mixed
-		for i, id in ipairs(Targets()) do
-			local value = valueOf(id)
-			if i == 1 then first = value elseif value ~= first then mixed = true end
-		end
-		return first, mixed
-	end
-	local function SpotValue(style, place)
-		if style == "banner" then return "banner" end
-		if place == "top" or place == "bottom" or place == "third" then return place end
-		return "screen"
-	end
-
-	-- Position: the one spot, as a small screen with a mark where the words go.
-	if not bagLine then
-		Dot({ "Place", "Style" })
-		local function SpotNow()
-			if IsGroup() then
-				return Spread(function(id) return SpotValue(ns.CardRaw(id, "Style"), ns.CardRaw(id, "Place")) end)
-			end
-			return SpotValue(Get("cardStyle"), Get("cardPlace")), false
-		end
-		Chooser(L["Position"], function(self)
-			local spot, mixed = SpotNow()
-			self:Set("spot", not mixed and spot or nil, mixed and L["Mixed"] or L[SPOT_BY[spot][2]])
-		end, function()
-			local items, now, mixed = {}, SpotNow()
-			for _, tile in ipairs(SPOT_TILES) do
-				items[#items + 1] = { value = tile[1], text = L[tile[2]], tip = L[tile[3]], spot = tile[1] }
-			end
-			return { columns = { { kind = "spot", cols = 5, tw = 78, th = 58, items = items } },
-				lit = function(value) return not mixed and now == value end,
-				try = function(value)
-					if not value then return Trial() end
-					if value == "banner" then return Trial({ Style = "banner" }) end
-					Trial({ Place = value, Style = Get("cardStyle") == "banner" and "title" or nil })
-				end,
-				pick = function(value)
-					if IsGroup() then
-						local db = ns.GetDB()
-						for _, id in ipairs(Targets()) do
-							if value == "banner" then
-								db[ns.CardKey("Style", id)] = "banner"
-							else
-								if ns.CardRaw(id, "Style") == "banner" then db[ns.CardKey("Style", id)] = "title" end
-								db[ns.CardKey("Place", id)] = value
-							end
-						end
-					elseif value == "banner" then
-						rows.Put("cardStyle", "banner")
-					else
-						if Banner() then rows.Put("cardStyle", "title") end
-						rows.Put("cardPlace", value)
-					end
-					changed()
-					kit.Refresh()
-				end,
-				done = function() Trial() end }
-		end)
-	end
-
-	-- Size: the words' own, or in a letterbox bar the share of the bar.
-	local sizeParts, scaleParts = {}, {}
-	local function Snapshot()
-		local seen = {}
-		for _, object in ipairs({ content:GetChildren() }) do seen[object] = true end
-		for _, object in ipairs({ content:GetRegions() }) do seen[object] = true end
-		return seen
-	end
-	local function Made(before, into)
-		for _, object in ipairs({ content:GetChildren() }) do if not before[object] then into[#into + 1] = object end end
-		for _, object in ipairs({ content:GetRegions() }) do if not before[object] then into[#into + 1] = object end end
-	end
-	local sizeY = at.y
-	if not bagLine then
-		local before = Snapshot()
-		Dot({ "Size" }, function() return not BarUp() end)
-		Number("cardSize", L["Size"], 14, 1000, 1, "%d", 1, L["How tall the words are."], NotBar)
-		Made(before, sizeParts)
-		at.y = sizeY
-	end
-	do
-		local before = Snapshot()
-		Dot({ "Letterbox scale" }, BarUp)
-		Number("cardBarScale", L["Size"], 20, 100, 1, "%d%%", 100,
-			L["The words' size compared to the letterbox bar."], InBar)
-		Made(before, scaleParts)
-	end
-
-	-- Color: the cards' own, and the game's picker for any other.
-	Dot({ "Color" })
-	do
-		local function Near(a, b) return math.abs((tonumber(a) or 0) - b) < 0.01 end
-		local function ColorNow()
-			local r, g, b = tonumber(Get("cardR")) or 0, tonumber(Get("cardG")) or 0, tonumber(Get("cardB")) or 0
-			local mixed = false
-			if IsGroup() then
-				for _, id in ipairs(Targets()) do
-					if not (Near(ns.CardRaw(id, "R"), r) and Near(ns.CardRaw(id, "G"), g) and Near(ns.CardRaw(id, "B"), b)) then
-						mixed = true
-					end
-				end
-			end
-			return r, g, b, mixed
-		end
-		local function Pick(r, g, b)
-			rows.Put("cardR", r)
-			rows.Put("cardG", g)
-			rows.Put("cardB", b)
-			changed()
-			kit.Refresh()
-		end
-		Chooser(L["Color"], function(self)
-			local r, g, b, mixed = ColorNow()
-			local text = mixed and L["Mixed"] or L["Custom"]
-			if not mixed then
-				for _, color in ipairs(SWATCHES) do
-					if Near(r, color[1]) and Near(g, color[2]) and Near(b, color[3]) then text = L[color[4]] end
-				end
-			end
-			if mixed then r, g, b = 0.22, 0.26, 0.32 end -- (the cards differ: no one color to show)
-			self:Set("color", r, g, b, text)
-		end, function()
-			local r, g, b, mixed = ColorNow()
-			local items = {}
-			for _, color in ipairs(SWATCHES) do
-				items[#items + 1] = { value = color, text = L[color[4]], rgb = color }
-			end
-			items[#items + 1] = { value = "more", text = L["More colors"], kind = "word", word = "...", tip =
-				L["The game's color picker, for any other color."] }
-			return { columns = { { kind = "color", cols = 4, tw = 78, th = 52, items = items } },
-				lit = function(value)
-					return not mixed and type(value) == "table" and Near(r, value[1]) and Near(g, value[2]) and Near(b, value[3])
-				end,
-				try = function(value)
-					if type(value) == "table" then Trial({ R = value[1], G = value[2], B = value[3] }) else Trial() end
-				end,
-				pick = function(value)
-					if type(value) == "table" then return Pick(value[1], value[2], value[3]) end
-					kit.OpenColorPicker(r, g, b, function(nr, ng, nb) Pick(nr, ng, nb) end)
-				end,
-				done = function() Trial() end }
-		end)
-	end
-
-	if not bagLine then
-		Dot({ "Animation" })
-		local ANIMS = {
-			{ "fade", "Fade", "The card fades in and out." },
-			{ "reveal", "Reveal", "The words open out from their middle." },
-			{ "track", "Tracking", "The letters start spread apart and close up, like a movie title." },
-			{ "type", "Type", "The words appear a letter at a time, as if typed." },
-			{ "slam", "Slam", "The words start big and slam down to size." },
-		}
-		Chooser(L["Animation"], function(self)
-			local anim, mixed = Get("cardAnim"), false
-			if IsGroup() then anim, mixed = Spread(function(id) return ns.CardRaw(id, "Anim") end) end
-			local text = mixed and L["Mixed"] or ""
-			for _, each in ipairs(ANIMS) do
-				if not mixed and each[1] == anim then text = L[each[2]] end
-			end
-			self:Set("plain", text)
-		end, function()
-			local now, mixed
-			if IsGroup() then now, mixed = Spread(function(id) return ns.CardRaw(id, "Anim") end) else now = Get("cardAnim") end
-			local items = {}
-			for _, each in ipairs(ANIMS) do
-				items[#items + 1] = { value = each[1], text = L[each[2]], tip = L[each[3]], word = L["Zone"], motion = each[1] }
-			end
-			return { columns = { { kind = "word", cols = 5, tw = 76, th = 52, items = items } },
-				lit = function(value) return not mixed and now == value end,
-				try = function(value) Trial(value and { Anim = value } or nil) end,
-				pick = function(value)
-					rows.Put("cardAnim", value)
-					changed()
-					kit.Refresh()
-				end,
-				done = function() Trial() end }
-		end)
-		Dot({ "Stays" })
-		Number("cardHold", L["Stays"], 0.5, 12, 0.5, "%.1f s", 1,
-			L["How long the card stays between fading in and out. With Typewriter, this starts once it's done typing."])
-	end
-
-	-- Fine-tune: the rest, a card of its own under the look's (2026-12-21, "fine tune is weird and
-	-- overlaps"), folded away until asked for. Its head is one row (+ or - and its name); the page
-	-- lays the two cards out again as it opens, so what's under it moves down.
-	local splitY = at.y + 2 -- (the look's card ends here)
-	at.y = at.y + 10 -- (a gap, then the card of its own)
-	local foldTop = at.y
-	local toggle = CreateFrame("Button", nil, content)
-	toggle:SetSize(CELL_W + CELL_LEFT, 30)
-	toggle:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, -at.y)
-	toggle.searchSkip = true
-	toggle.pageSwitch = false
-	local toggleLabel = toggle:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	toggleLabel:SetPoint("LEFT", toggle, "LEFT", CELL_LEFT, 0)
-	function toggle:SetText(words) toggleLabel:SetText(words or "") end
-	toggle:SetScript("OnEnter", function() toggleLabel:SetTextColor(1, 1, 1) end)
-	toggle:SetScript("OnLeave", function() toggleLabel:SetTextColor(1, 0.82, 0) end)
-	toggle:SetScript("OnClick", function()
-		CARD.fine = not CARD.fine
-		kit.Refresh()
-		if CARD.layout then CARD.layout() end
-	end)
-	at.y = at.y + 32
-	local foldedEnd = at.y
-	grid.splitY, grid.foldTop, grid.toggle, grid.toggleLabel = splitY, foldTop, toggle, toggleLabel
-	-- A small name over a group of rows in the card.
-	local function Sub(text)
-		local label = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-		label:SetPoint("TOPLEFT", grid, "TOPLEFT", CELL_LEFT, -(at.y + 6))
-		label:SetText(text)
-		at.y = at.y + 24
-		return label
-	end
-	local fineBefore = Snapshot()
-	local barParts, afterBar = {}
-	Sub(L["Words"])
-	if not bagLine then
-		Dot({ "Style" })
-		local STYLES = {
-			{ "title", "Title", "Big words in the middle of the screen, the rest under them." },
-			{ "subtitle", "Subtitle", "A small line low on the screen, where a movie's subtitles go." },
-			{ "chapter", "Chapter", "The words over a line that draws out, as a new scene starts." },
-			{ "banner", "Banner", "Big words across the middle of the screen on a dark band." },
-		}
-		local function StyleNow()
-			if IsGroup() then return Spread(function(id) return ns.CardRaw(id, "Style") end) end
-			return Get("cardStyle"), false
-		end
-		Chooser(L["Style"], function(self)
-			local now, mixed = StyleNow()
-			local text = mixed and L["Mixed"] or ""
-			for _, each in ipairs(STYLES) do
-				if not mixed and each[1] == now then text = L[each[2]] end
-			end
-			self:Set("plain", text)
-		end, function()
-			local now, mixed = StyleNow()
-			local items = {}
-			for _, each in ipairs(STYLES) do
-				items[#items + 1] = { value = each[1], text = "", tip = L[each[3]], word = L[each[2]] }
-			end
-			return { columns = { { kind = "word", cols = 4, tw = 84, th = 34, items = items } },
-				lit = function(value) return not mixed and now == value end,
-				try = function(value) Trial(value and { Style = value } or nil) end,
-				pick = function(value)
-					rows.Put("cardStyle", value)
-					changed()
-					kit.Refresh()
-				end,
-				done = function() Trial() end }
-		end)
-	end
-	Dot({ "Font" })
-	Narrow(rows.Font("cardFont", L["Words in Russian, Korean or Chinese keep the game's font, so their letters show."],
-		nil, nil, L["Font"]))
-	Dot({ "Outline", not bagLine and "Outline color" or nil })
-	local outline = Narrow(rows.Outline("cardOutline", L["Outline"], 2, { [0] = L["None"], L["Thin"], L["Thick"] },
-		L["A border around the letters."]), Field() - (bagLine and 0 or 28), L["Outline"])
-	if outline and not bagLine then
-		local after = CreateFrame("Frame", nil, content)
-		after:SetSize(1, 1)
-		after:SetPoint("LEFT", outline, "RIGHT", 0, 0)
-		rows.Swatch(after, nil, { "cardOutlineR", "cardOutlineG", "cardOutlineB" }, L["Pick the outline's color."],
-			function(db)
-				local value = Get("cardOutline")
-				if value == -1 then value = ns.GeneralStyleValue("cardOutline") end
-				return On(db) and (tonumber(value) or 0) > 0
-			end)
-	end
-	Dot({ "Shadow" })
-	Narrow(rows.Dropdown(L["Shadow"], "cardShadow", function()
-		return {
-			{ value = "general", text = ns.SharedStyleSource("cardShadow") },
-			{ value = "game", text = L["The game's"] },
-			{ value = "on", text = L["Shadow"], tip = L["A dark shadow behind the letters, down and to the right."] },
-			{ value = "none", text = L["None"] },
-		}
-	end))
-	if not bagLine then
-		Dot({ "Capitals" })
-		local caps = Tick("cardCaps", L["Capitals"], L["Shows the words in capital letters."])
-		if caps then caps.noSettingId = true end
-		Dot({ "Word per line" })
-		local stacked = Tick("cardStack", L["Word per line"], L["Puts each word on a line of its own."])
-		if stacked then stacked.noSettingId = true end
-		Dot({ "Icon", "Icon picture" })
-		local iconCheck = Tick("cardIconShow", L["Icon"], L["Shows an icon before the words."])
-		iconCheck.noSettingId = true
-		if icon then icon(iconCheck) end
-		Sub(L["Small lines"])
-		Dot({ "Small lines' font" })
-		Narrow(rows.Font("cardSmallFont", L["The small lines' font, over and under the words."], nil,
-			{ "same", L["Same as the words"] }, L["Small font"]))
-		Dot({ "Small lines' size" })
-		Number("cardSmallSize", L["Small size"], 50, 250, 5, "%d%%", 100,
-			L["Makes the small lines bigger or smaller."])
-		Dot({ "Small lines' color" })
-		local smallColor = Buttons(Name(L["Small color"]), "cardSmallColor", {
-			{ "auto", L["Automatic"], L["Picks a matching color automatically."] },
-			{ "custom", L["Custom"], L["A color of your own (the swatch), for both lines."] },
-		}, nil, Field() - 28)
-		rows.Swatch(smallColor, "cardSmallColor", { "cardSmallR", "cardSmallG", "cardSmallB" },
-			L["Pick the small lines' color."])
-		Sub(L["On the screen"])
-		Dot({ "Edge pulse", "Pulse color" })
-		local pulse = Number("cardPulse", L["Edge pulse"], 0, 100, 1, "%d%%", 100,
-			L["How strongly the screen edges flash as the card shows. Set to 0 for no flash."])
-		local pulseColor = rows.Swatch(pulse, nil, { "cardPulseR", "cardPulseG", "cardPulseB" },
-			L["Pick the pulse's color."], function(db) return On(db) and (tonumber(Get("cardPulse")) or 0) > 0 end)
-		pulseColor:ClearAllPoints()
-		pulseColor:SetPoint("TOPLEFT", grid, "TOPLEFT", at.x + CELL_W - 18, -(at.y - CELL_ROW + 3))
-		Dot({ "Position" })
-		Number("cardOffsetX", L["Move across"], -50, 50, 0.5, "%.1f%%", 100,
-			L["Moves the card right. Below 0 moves it left."])
-		Dot({ "Position" })
-		Number("cardOffsetY", L["Move up"], -50, 50, 0.5, "%.1f%%", 100,
-			L["Moves the card up. Below 0 moves it down."])
-	end
-	-- (The bar's rows last: hidden without a bar, nothing under them to gap.)
-	local plainEnd = at.y
-	do
-		local before = Snapshot()
-		Sub(L["In the bar"])
-		Dot({ "In the bar" }, BarUp)
-		Buttons(Name(L["Align"]), "cardAlign", {
-			{ "left", L["Left"] },
-			{ "center", L["Center"] },
-			{ "right", L["Right"] },
-		}, InBar)
-		if not bagLine then
-			Dot({ "No letterbox" }, BarUp)
-			Narrow(rows.Dropdown(L["No letterbox"], "cardBarFallback", List({
-				{ "bar", L["Its own bar"], L["A bar as tall as your letterbox's comes in for the card."] },
-				{ "words", L["Same spot, no bar"], L["The words show where the bar would be, without a bar."] },
-				{ "third", L["Lower third"], L["The card shows in the lower third."] },
-				{ "screen", L["Screen center"], L["The card shows in the middle of the screen."] },
-				{ "none", L["Don't show"], L["The card shows only while a letterbox is up."] },
-			}), L["Where the card shows while no letterbox is up."], InBar))
-			-- (With no letterbox up, a bar's card moved elsewhere is sized by
-			-- Size, CombatVision.lua.)
-			Dot({ "Size" }, BarUp)
-			Number("cardSize", L["No bar size"], 14, 1000, 1, "%d", 1,
-				L["How tall the words are with no letterbox up."], InBar)
-		end
-		Made(before, barParts)
-		afterBar = at.y
-	end
-	local fineParts = {}
-	Made(fineBefore, fineParts)
-	for _, list in ipairs({ sizeParts, scaleParts, fineParts }) do
-		for _, part in ipairs(list) do part.ownVisibility = true end
-	end
-
-	local watch = CreateFrame("Frame", nil, content)
-	watch:SetSize(1, 1)
-	watch:Hide()
-	watch.pageSwitch = false
-	watch.Refresh = function()
-		if not grid:IsShown() then return end
-		local bar, fine = BarUp(), CARD.fine and true or false
-		for _, part in ipairs(sizeParts) do part:SetShown(not bar) end
-		for _, part in ipairs(scaleParts) do part:SetShown(bar) end
-		for _, part in ipairs(fineParts) do part:SetShown(fine) end
-		if fine then
-			for _, part in ipairs(barParts) do part:SetShown(bar) end
-		end
-		-- (The dots among them shown again only where they're set.)
-		for _, list in ipairs({ sizeParts, scaleParts, fineParts }) do
-			for _, part in ipairs(list) do
-				if part.searchSkip and part.Refresh and part:IsShown() then part:Refresh() end
-			end
-		end
-		toggle:SetText((fine and "- " or "+ ") .. L["Fine-tune"])
-		grid:SetHeight(not fine and foldedEnd or (bar and afterBar or plainEnd) + 8) -- (+8: room under the last row, in its card)
-		for _, each in ipairs(dimmed) do each[1]:SetAlpha(each[2](ns.GetDB()) and 1 or 0.5) end
-	end
-	grid:SetSize(CELL_W + CELL_LEFT, foldedEnd)
-	kit.AddControl(watch)
-	grid.parts = {}
-	Made(fineBefore, grid.parts)
-	return grid
-end
--- The preview on these tabs: low, so the settings fit under it. (As the screen
--- it's the page's width: the words are as big as in a taller one.)
-local CARD_PREVIEW_H = 150
--- A card's Size next to the size its type comes with: a style's (Card Types),
--- or with id an event's own (its Card Style tab). The previews zoom in on the
--- card as it comes and times this, so a Size changed shows bigger or smaller.
-local function CardSizeShare(style, id)
-	if id == "sleepBag" then return 1 end -- (the top bar's size, whatever its Size says)
-	if id then style = ns.CardBase(id) end
-	local shipped = tonumber(ns.CardStyleRaw(style, "Size", true)) or 36
-	local size = id and ns.CardValue(id, "Size") or ns.CardStyleRaw(style, "Size")
-	return (tonumber(size) or shipped) / math.max(shipped, 1)
-end
--- (As the Card Vision Events tab's jumbotron screens: up to 6 times, till the
--- card's 70% of the screen, no "Preview" in the corner, played again.)
-local function JumboOpts(zoomBy)
-	return { zoom = 6, share = 0.7, loop = true, zoomBy = zoomBy, noCaption = true }
-end
-local function LowPreview(preview)
-	local refresh = preview.Refresh
-	preview.headHeight = CARD_PREVIEW_H - ns.StylePreviewHeight()
-	function preview.Refresh(self)
-		self.headHeight = CARD_PREVIEW_H - ns.StylePreviewHeight()
-		return refresh(self)
-	end
-end
--- Events: each event's tick and Show in row.
+-- What each card is, on its row and its name.
 local TIPS = {
 	combatIn = "As a fight starts: a word (Combat), a pulse around the screen's edges and a sound.",
 	combatPvp = "As a fight against players starts (in a battleground, an arena or out in the world), its own " ..
 		"words and look in place of the Entering combat card.",
 	combatOut = "As a fight ends: a word (Respite) and a sound. Skipped after fights shorter than the time set " ..
-		"here under Options.",
+		"here.",
 	error = "The game's red error line (\"Ability is not ready yet.\") in the letterbox, in its place. Only " ..
 		"the newest; with no letterbox up, the game's line shows.",
 	boss ="A boss's name as its fight starts, or earlier as you first target it or get near it, with the " ..
@@ -1448,7 +333,7 @@ local TIPS = {
 	attack = "When the LocalDefense channel says a place is under attack (\"Dun Algaz is under attack!\"), with " ..
 		"your faction's city bell. The same place at most once every 90 seconds.",
 	duel = "Your own duels: as you challenge someone or they challenge you, as it starts, and who won. " ..
-		"Pick which of those show, and their words, under Options.",
+		"Pick which of those show, and their words,.",
 	cleared = "As a dungeon's or raid's last boss goes down: its name, the time since you came in and how many " ..
 		"times you died.",
 	discover = "A place new to you: a zone the first time you're there, a subzone as the game says you " ..
@@ -1494,1935 +379,1405 @@ local TIPS = {
 	death = "A moment after you die: YOU DIED across the middle of the screen, \"wasted\" or words of your own. " ..
 		"Only with Death Vision on.",
 	bossDown = "As a dungeon or raid boss goes down, or a world boss you fought: VICTORY ACHIEVED in the top " ..
-		"bar in gold, its name under it. Change its words under Options.",
+		"bar in gold, its name under it. Change its words.",
 	felled = "As a rare you have targeted dies (yours, not someone else's): ENEMY FELLED across the middle " ..
-		"of the screen in gold, its name under it. Change its words under Options.",
+		"of the screen in gold, its name under it. Change its words.",
 	revived = "As you come back to life, resurrected or back in your body: VITALITY RESTORED across the " ..
 		"middle of the screen in gold, the flip side of YOU DIED.",
 }
 local FIGHT_OPTS = { anyFight = true, omit = { combatShow = true, enemyShow = true, friendlyShow = true } }
 local STORY_OPTS = { anyFight = true, quiet = true, omit = { enemyShow = true, friendlyShow = true } }
 
--- The lists a Show in row's ticks are kept in (its Always: cardAlways_<id>).
-local ROW_LISTS = { "combatShow", "calmShow", "quietShow", "camShow", "enemyShow", "friendlyShow", "bgShow",
-	"worldShow", "cityShow", "groupShow", "instanceShow", "frameRules" }
-
--- A Test button says Stop while its card's moments play in turn (Now: its
--- event's id).
-local function TestStops(button, Now)
-	local wait = 0
-	ns.HookOnUpdate(button, function(self, elapsed)
-		wait = wait - elapsed
-		if wait > 0 then return end
-		wait = 0.2
-		self:SetText(ns.CardTestRunning(Now()) and L["Stop"] or L["Test"])
-	end)
-end
--- The tiles' groups, one for each spot on the screen a type's words go
+local W, HEIGHT, HEAD = ns.CARD_WIDTH, 220, 40 -- (the picture, and a card's name under it)
+local AT, INNER = 200, 552 -- (where a line's control starts, a box's inside: UI/CardKit.lua's)
+local BAR = 30 -- (the picture's letterbox bars: always up, and tall enough for a bar card's words to be read)
+local ZOOM = 1.5 -- (the picture's words, over how big they'd be on a screen its size: to read them)
+local GOLD, NONE = { 1, 0.82, 0, 1 }, { 0, 0, 0, 0 }
+local SCENES = { Combat = "arathi", ["Bosses and rares"] = "dungeon", ["Places and travel"] = "forest",
+	["Your story"] = "monastery", Progress = "winter", ["Player vs. player"] = "arathi" }
+-- (A card's name in a word, for its group's line.)
+local SHORT = { combatIn = "Entering", combatPvp = "PvP", combatOut = "Leaving", error = "Errors", departure = "Flights" }
+local SWATCHES = { { 0.95, 0.88, 0.65, "Parchment" }, { 1, 0.82, 0.35, "Gold" }, { 0.89, 0.13, 0.22, "Red" },
+	{ 0.35, 0.65, 1, "Blue" }, { 0.71, 0.73, 0.51, "Sage" }, { 1, 1, 1, "White" } }
+-- The five spots: name, tip; the mark on a 46 x 26 screen; its place on the picture as the words are dragged.
 local SPOTS = {
-	{ "top", "Top bar" }, { "bottom", "Bottom bar" }, { "screen", "Screen center" },
-	{ "third", "Lower third" }, { "banner", "Banner" },
+	{ "top", "Top bar", "Top letterbox bar", { 8, 2, 30, 4 }, { 100, 2, 360, 26 } },
+	{ "screen", "Screen center", "In the middle of the screen, or low on it for a subtitle.", { 11, 10, 24, 6 }, { 130, 78, 300, 64 } },
+	{ "banner", "Banner", "Big words across the middle of the screen on a dark band.", { 1, 9, 44, 8 }, { 4, 84, 552, 52 } },
+	{ "third", "Lower third", "Lower third: low on the left of the screen, like a name caption in a movie, its line " ..
+		"fading out to the right.", { 4, 15, 20, 4 }, { 26, 140, 240, 44 } },
+	{ "bottom", "Bottom bar", "Bottom letterbox bar", { 8, 20, 30, 4 }, { 100, 192, 360, 26 } },
 }
--- Which spot a type's words go in (its look as the cards draw it: a banner
--- across the screen whatever its place, else its place).
-local function SpotOf(style)
-	local look = ns.CardStyleLook(style)
-	if look.combatStyle == "banner" then return "banner" end
-	local place = look.combatPlace
-	if place == "top" or place == "bottom" or place == "third" then return place end
-	return "screen"
+-- The types shown first, the rest under More looks.
+local FIRST = { "milestone", "rare", "place", "headline", "danger", "respite", "triumph", "ticker", "victory", "death" }
+local ROW_LISTS_FIGHT = { "combatIn", "combatPvp", "combatOut" } -- (one sound list between them)
+-- What a card can have of its own, as one thing to a player: { name, its look's settings }.
+local OWN = {
+	{ "Position", { "Place", "Style" } }, { "Color", { "R", "G", "B" } }, { "Size", { "Size" } }, { "Size in the bar", { "BarScale" } },
+	{ "Stays for", { "Hold" } }, { "Animation", { "Anim" } }, { "Font", { "Font" } }, { "Outline", { "Outline" } },
+	{ "Outline color", { "OutlineR", "OutlineG", "OutlineB" } }, { "Shadow", { "Shadow" } }, { "Capitals", { "Caps" } },
+	{ "Word per line", { "Stack" } }, { "Icon", { "IconShow" } }, { "Icon picture", { "Icon" } }, { "Small font", { "SmallFont" } },
+	{ "Small size", { "SmallSize" } }, { "Small color", { "SmallColor", "SmallR", "SmallG", "SmallB" } },
+	{ "Edge pulse", { "Pulse" } }, { "Pulse color", { "PulseR", "PulseG", "PulseB" } }, { "Move across", { "OffsetX" } },
+	{ "Move up", { "OffsetY" } }, { "Align", { "Align" } }, { "With no letterbox", { "BarFallback" } },
+}
+-- (The Sleeping bag is a line in the top bar, not a card: only these do anything there.)
+local BAG = { R = true, G = true, B = true, BarScale = true, Font = true, Outline = true, Shadow = true, Align = true }
+
+local function DB() return ns.GetDB() end
+local function Near(a, b) return math.abs((tonumber(a) or 0) - (tonumber(b) or 0)) < 0.0005 end
+local function Same(a, b) return a == b or type(a) == "number" and type(b) == "number" and Near(a, b) end
+local function Raw(field, id) return ns.CardRaw(id or CARD.now, field) end
+-- A look setting of a card's own. The same as it has without one: none, so it still follows its type.
+local function Put(field, value, id)
+	local key = ns.CardKey(field, id or CARD.now)
+	DB()[key] = ns.DEFAULTS[key]
+	if not Same(Raw(field, id), value) then DB()[key] = value end
 end
--- The styles an event can start from, for a dropdown: for a subzone its
--- zone's first, then the ready-made ones under their spot's name (a
--- { title = } row), in SPOTS' order as the tiles' groups (2026-12-11: one
--- flat list of 20 was hard to find a type in). Built when a menu opens.
-local function StyleChoices(id)
-	local list = {}
-	local event = ns.CARD_BY_ID[id]
-	if event and event.parent then
-		list[#list + 1] = { value = "follow", text = L["Follows %s"]:format(L[ns.CARD_BY_ID[event.parent].name]),
-			tip = L["Whatever card type that event starts from."] }
+local function IsOwn(fields, id)
+	id = id or CARD.now
+	for _, field in ipairs(fields) do
+		if (id ~= "sleepBag" or BAG[field]) and ns.CardIsOwn(id, field) then return true end
 	end
-	local bySpot = {}
-	for _, style in ipairs(ns.CARD_STYLES) do
-		local spot = SpotOf(style.id)
-		bySpot[spot] = bySpot[spot] or {}
-		local into = bySpot[spot]
-		into[#into + 1] = { value = style.id, text = L[style.name] }
-	end
-	for _, spot in ipairs(SPOTS) do
-		local styles = bySpot[spot[1]]
-		if styles then
-			list[#list + 1] = { title = L[spot[2]] }
-			for _, choice in ipairs(styles) do list[#list + 1] = choice end
-		end
-	end
-	return list
+	return false
 end
--- (Its words' color a touch lighter: the dark red of Death reads on the dark tile.)
-local function Lift(value)
-	value = tonumber(value) or 1
-	return value + (1 - value) * 0.25
+local function Clear(fields, id)
+	for _, field in ipairs(fields) do
+		local key = ns.CardKey(field, id or CARD.now)
+		DB()[key] = ns.DEFAULTS[key]
+	end
 end
-local function TypeColor(style)
-	local look = ns.CardStyleLook(style)
-	return Lift(look.combatInR), Lift(look.combatInG), Lift(look.combatInB)
+local function OwnNames(id)
+	local names = {}
+	for _, each in ipairs(OWN) do if IsOwn(each[2], id) then names[#names + 1] = L[each[1]] end end
+	return names
+end
+local function Spot(style, place)
+	if style == "banner" then return "banner" end
+	return (place == "top" or place == "bottom" or place == "third") and place or "screen"
+end
+local function SpotNow() return Spot(Raw("Style"), Raw("Place")) end
+local function Bag() return CARD.now == "sleepBag" end
+local function InBar()
+	local spot = SpotNow()
+	return Bag() or spot == "top" or spot == "bottom"
+end
+-- (Its whole card a souls banner: that has a look of its own, so none of the card's does anything.)
+local function Souled() return (CARD.now == "cleared" or CARD.now == "streak") and DB()["cardSouls_" .. CARD.now] == "souls" end
+local function PutSpot(value)
+	-- (A card that ships higher than its spot, Revived: from there no more.)
+	local shipped = ns.DEFAULTS[ns.CardKey("OffsetY", CARD.now)]
+	if value ~= SpotNow() and type(shipped) == "number" and shipped ~= 0 and Near(Raw("OffsetY"), shipped) then Put("OffsetY", 0) end
+	if value == "banner" then
+		Put("Style", "banner")
+	else
+		if Raw("Style") == "banner" then Put("Style", "title") end
+		Put("Place", value)
+	end
 end
 
--- What a page builds for each event, shown only while it's the one picked
--- (Now()): Part(id, build) then Finish() once the page is built. Each part
--- starts where the first began. A control that shows and hides itself
--- (ownVisibility) is left to do so on its event. A search match on a part's
--- control picks its event first (ShowMatch's openSection): /cine find
--- cardDepartureLineEdges opened the page on Entering combat, the glow on an
--- empty spot, 2026-11-25.
--- groups: the parts aren't each an event's (the Style tab's two grids).
-local function Parts(kit, content, stack, Now, groups)
-	local owner, hidden, start = {}, {}, nil
-	local function Each(fn)
-		for _, object in ipairs({ content:GetChildren() }) do fn(object) end
-		for _, object in ipairs({ content:GetRegions() }) do fn(object) end
+-- The cards of a group, in the list's order (made once). all: the Sleeping bag too.
+local groups
+local function Groups()
+	if groups then return groups end
+	groups = {}
+	local byName = {}
+	for _, group in ipairs(ns.CARD_GROUPS) do
+		byName[group.name] = { name = group.name, all = {}, cards = {} }
+		groups[#groups + 1] = byName[group.name]
 	end
-	local parts = {}
-	function parts.Part(id, build)
-		if start then stack:Continue(start[1], start[2]) else start = { stack.last, stack.kind } end
-		local before = {}
-		Each(function(object) before[object] = true end)
-		build()
-		Each(function(object)
-			if not before[object] then
-				owner[object] = id
-				if not (groups or object.openSection) then
-					object.openSection = function()
-						if Now() ~= id or CARD.sel ~= "card" then
-							CARD.sel, CARD.now = "card", id
-							kit.Refresh()
-						end
-					end
-				end
-			end
-		end)
+	for _, event in ipairs(ns.CardEventsGrouped()) do
+		local group = byName[event.group]
+		group.all[#group.all + 1] = event
+		if event.id ~= "sleepBag" then group.cards[#group.cards + 1] = event end
 	end
-	function parts.Finish()
-		local apply = CreateFrame("Frame", nil, content)
-		apply:SetSize(1, 1)
-		apply:Hide()
-		apply.pageSwitch = false
-		apply.Refresh = function()
-			local now = Now()
-			Each(function(object)
-				local id = owner[object]
-				if id == now then
-					if hidden[object] then
-						hidden[object] = nil
-						if not object.ownVisibility then object:Show() end
-					end
-				elseif id and object:IsShown() then
-					hidden[object] = true
-					object:Hide()
-				end
-			end)
-		end
-		kit.AddControl(apply)
+	return groups
+end
+local function GroupOf(id)
+	for _, group in ipairs(Groups()) do
+		if id == "gains" and group.name == "Progress" then return group end
+		for _, event in ipairs(group.all) do if event.id == id then return group end end
 	end
-	return parts
+end
+local function TypeUsers(style)
+	local n = 0
+	for _, event in ipairs(ns.CardStyleUsers(style)) do if event.id ~= "sleepBag" then n = n + 1 end end
+	return n
 end
 
--- A row with an edit box for words (key: "" for none; the defaults shown
--- and kept as such in any language).
-local function WordsRow(kit, content, stack, key, label, tip)
-	local name = stack:Add(kit.Label(content, "GameFontHighlight", label), "label")
-	name:SetSize(150, 22)
-	local box = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
-	if ns.SkinEditBox then ns.SkinEditBox(box) end
-	box:SetSize(180, 22)
-	box:SetAutoFocus(false)
-	box:SetMaxLetters(40)
-	box:SetPoint("LEFT", name, "LEFT", 160, 0)
-	kit.Tooltip(box, tip)
-	kit.RecordKey(content, key)
-	local default = ns.DEFAULTS[key]
-	local function Save(self)
-		local words = (self:GetText() or ""):match("^%s*(.-)%s*$")
-		ns.GetDB()[key] = (default ~= "" and words == L[default]) and default or words
-		self:ClearFocus()
+-- The three buttons under a changed card. Its own values onto its type (then off the card, unless without them it'd show
+-- something else: a card that follows another's); onto its group's cards; off.
+local function OwnFields()
+	local fields = {}
+	for _, each in ipairs(OWN) do
+		if IsOwn(each[2]) then
+			for _, field in ipairs(each[2]) do fields[#fields + 1] = { field, Raw(field) } end
+		end
 	end
-	box:SetScript("OnEnterPressed", Save)
-	box:SetScript("OnEditFocusLost", Save)
-	box:SetScript("OnEscapePressed", function(self)
-		self:SetText(ns.CardWords(key))
-		self:ClearFocus()
-	end)
-	box.Refresh = function(self)
-		if not self:HasFocus() then self:SetText(default == "" and (ns.GetDB()[key] or "") or ns.CardWords(key)) end
+	return fields
+end
+local function ToType()
+	local style, fields = ns.CardBase(CARD.now), OwnFields()
+	for _, each in ipairs(fields) do
+		DB()[ns.CardStyleKey(each[1], style)] = Same(ns.CardStyleRaw(style, each[1], true), each[2]) and "default" or each[2]
 	end
-	kit.AddControl(box)
-	return box
+	for _, each in ipairs(fields) do
+		local key = ns.CardKey(each[1], CARD.now)
+		DB()[key] = "default"
+		if not Same(Raw(each[1]), each[2]) then DB()[key] = each[2] end
+	end
+end
+local function ToGroup()
+	local fields = OwnFields()
+	for _, event in ipairs(GroupOf(CARD.now).cards) do
+		for _, each in ipairs(fields) do
+			Put(each[1], each[2], event.id)
+			-- (One that follows another's look: its own all the same, or a Reset on that one would take it back here.)
+			if event.parent and Same(Raw(each[1], event.id), each[2]) then DB()[ns.CardKey(each[1], event.id)] = each[2] end
+		end
+	end
+end
+local function ResetCard()
+	for _, each in ipairs(OWN) do Clear(each[2]) end
+end
+local function TypeChanged(style)
+	for _, field in ipairs(ns.CARD_FIELDS) do if ns.CardStyleIsOwn(style, field[1]) then return true end end
+	return false
+end
+local function ResetType(style)
+	for _, field in ipairs(ns.CARD_FIELDS) do DB()[ns.CardStyleKey(field[1], style)] = "default" end
 end
 
--- A picked card's own settings (when it fires, its lines, its words), made
--- into content, each card's part shown while it's picked.
-local function BuildOptions(kit, content, stack)
-	local function Now() return CARD.now end
-
-	-- What's each event's alone.
-	local parts = Parts(kit, content, stack, Now)
-	local function Check(key, label, tip, test)
-		local check = stack:Add(kit.Check(content, key, label, tip), "check")
-		if test then kit.GreyUnless(check, test) end
-		return check
-	end
-	local function Header(text) stack:Header(content, text) end
-	-- Zone's and Subzone's gap: one setting, on both their tabs.
-	local function GapRow()
-		local gap = stack:Add(kit.Slider(content, "storyZoneGap", L["Not again within"], 0, 30, 1, "%d s"), "slider")
-		kit.Tooltip(gap, L["No new Zone or Subzone card for this long after one. Set to 0 to show one every time."])
-	end
-	-- In a fight (or just out of one): shown now, held till after, or not at
-	-- all. (Not for the fight's own cards.)
-	local function FightRow(id)
-		if not (ns.CARD_BY_ID[id] and ns.CARD_BY_ID[id].inFight) then return end
-		Header(L["In a fight"])
-		local choice = kit.Dropdown(content, "cardFight_" .. id, List({
-			{ "show", L["Show it now"] },
-			{ "wait", L["Wait till after"], L["Waits until you've been out of the fight for 5 seconds."] },
-			{ "skip", L["Skip it"], L["Not shown at all in a fight, or in the 5 seconds after one."] },
-		}), 200)
-		if choice then
-			local name = stack:Add(kit.Label(content, "GameFontHighlight", L["In a fight:"]), "label")
-			name:SetSize(150, 30)
-			name:SetJustifyV("MIDDLE")
-			choice:SetPoint("LEFT", name, "RIGHT", 4, 0)
-			kit.Tooltip(choice, L["What this card does if it comes while you're in a fight, or in the 5 seconds " ..
-				"after one."])
+-- A font's list, Visions Style's first by the font it gives. first: another first choice, { value, text }.
+local function Fonts(key, first)
+	return function()
+		local list = { first }
+		local general = ns.GeneralStyleValue and ns.GeneralStyleValue(key)
+		if general ~= nil then
+			list[#list + 1] = { value = "general", text = ns.SharedStyleSource(key) .. " (" .. ns.StyleFontName(general) .. ")" }
 		end
+		for _, choice in ipairs(ns.StyleFontChoices()) do list[#list + 1] = choice end
+		return list
 	end
-	parts.Part("combatIn", function()
-		Header(L["Words"])
-		WordsRow(kit, content, stack, "combatTextIn", L["Words:"],
-			L["The words as you go into a fight; leave empty for none."])
-	end)
-	parts.Part("combatPvp", function()
-		Header(L["Words"])
-		WordsRow(kit, content, stack, "combatTextPvp", L["Words:"],
-			L["The words as you go into a fight against players; leave empty for none."])
-	end)
-	parts.Part("combatOut", function()
-		Header(L["Words"])
-		WordsRow(kit, content, stack, "combatTextOut", L["Words:"],
-			L["The words as you leave a fight; leave empty for none."])
-		Header(L["When"])
-		local minFight = stack:Add(kit.Slider(content, "combatMinFight", L["Not after fights under"], 0, 10, 1,
-			"%d s"), "slider")
-		kit.Tooltip(minFight, L["No card after fights shorter than this. Set to 0 for every fight."])
-	end)
-	parts.Part("boss", function()
-		Header(L["When"])
-		Check("combatBossPull", L["Boss pulled"], L["Shows the boss's name as its fight starts."])
-		Check("combatBossTarget", L["Boss targeted"], L["Shows the boss's name when you first target it."])
-		Check("combatBossNear", L["Boss nearby"], L["Shows the boss's name when you first get near it."])
-		Header(L["Lines"])
-		Check("combatBossSub", L["Dungeon line"],
-			L["Shows the dungeon or raid and its difficulty under the boss's name."])
-		if EJ_GetInstanceForMap and EJ_GetEncounterInfoByIndex then
-			Check("combatBossCount", L["Boss number"],
-				L["Shows \"Boss 2 of 3\" over the name."])
-		end
-	end)
-	parts.Part("zone", function()
-		Header(L["Lines"])
-		Check("storyZoneTerritory", L["Territory"], L["Shows the zone's type under its name, such as Sanctuary."])
-		Check("timeOfDayMessage", L["Time of day at login"], L["Shows the time of day when you log in."])
-		Header(L["When"])
-		GapRow()
-		Check("storyZoneNotFlying", L["Not on flights"], L["No Zone or Subzone cards while on a flight path."])
-		FightRow("zone")
-	end)
-	parts.Part("subzone", function()
-		stack:Note(content, L["Needs Zone ticked, which takes away the game's zone text. It looks like Zone's card until you " ..
-			"give it its own look here, and uses Zone's lines."], NOTE_W)
-		Header(L["When"])
-		GapRow()
-		FightRow("subzone")
-	end)
-	parts.Part("login", function()
-		Header(L["Where"])
-		Check("storyRecapUnder", L["Under the zone name"], L["Shows one line under the game's zone name instead of a card."])
-		stack:Add(kit.Slider(content, "storyRecapDelay", L["After"], 0, 8, 0.5, "%.1f s"), "slider")
-		Header(L["Details"])
-		local heading = kit.Dropdown(content, "storyRecapHeading", List({
-			{ "lasttime", L["Last time"] },
-			{ "previously", L["Previously"] },
-			{ "previouslyon", L["Previously, on %s"]:format(UnitName("player") or "...") },
-			{ "sofar", L["Your story so far"] },
-			{ "none", L["None"] },
-		}), 200)
-		if heading then
-			local name = stack:Add(kit.Label(content, "GameFontHighlight", L["Heading:"]), "label")
-			name:SetSize(150, 30)
-			name:SetJustifyV("MIDDLE")
-			heading:SetPoint("LEFT", name, "RIGHT", 4, 0)
-			kit.Tooltip(heading, L["The opening words (on a card, over the zone name)."])
-		end
-		for _, pair in ipairs({
-			{ "storyRecapZone", L["Zone"], L["The zone you spent the most time in (on a card, its big name)."] },
-			{ "storyRecapPlayed", L["Time played"], L["How long the session was."] },
-			{ "storyRecapQuests", L["Quests done"], L["How many quests you turned in."] },
-			{ "storyRecapLevel", L["Level reached"], L["The level you reached, if you went up."] },
-			{ "storyRecapBosses", L["Bosses down"], L["How many dungeon or raid bosses you killed."] },
-			{ "storyRecapDeaths", L["Deaths"], L["How many times you died."] },
-			{ "storyRecapGold", L["Gold earned"], L["How much richer you came out, if you did."] },
-			{ "storyRecapIcons", L["Icons"], L["A little icon before each detail: a map, a watch, a quest mark, a " ..
-				"skull, coins..."] },
-		}) do
-			Check(pair[1], pair[2], pair[3])
-		end
-		stack:Note(content, L["It shows only if something happened that's ticked here: quests, a level, bosses, " ..
-			"deaths or gold. The zone and time played come with it."], NOTE_W)
-		FightRow("login")
-	end)
-	parts.Part("attack", function()
-		stack:Note(content, L["The same place shows at most once every 90 seconds."], NOTE_W)
-	end)
-	-- A dropdown on a row of its own, its label before it.
-	local function PickRow(key, label, items, tip)
-		local box = kit.Dropdown(content, key, List(items), 200)
-		if not box then return end
-		local name = stack:Add(kit.Label(content, "GameFontHighlight", label), "label")
-		name:SetSize(150, 30)
-		name:SetJustifyV("MIDDLE")
-		box:SetPoint("LEFT", name, "RIGHT", 4, 0)
-		kit.Tooltip(box, tip)
-	end
-	-- A win's (and loss's) card as it was or as a souls banner (Cards.lua's
-	-- ns.SoulsCard).
-	local function SoulsRow(id, tip)
-		Header(L["Banner"])
-		PickRow("cardSouls_" .. id, L["Shows as:"], {
-			{ "usual", L["Its card"], L["Its usual card, in its own look."] },
-			{ "souls", L["Souls banner"], L["Big words across the middle of the screen, like YOU DIED."] },
-		}, tip)
-	end
-	-- Boss defeated's, Rare felled's and Revived's words (SOULS_WORDS, or your
-	-- own).
-	local function SoulsWordsRows(id)
-		Header(L["Words"])
-		local items = {}
-		for _, entry in ipairs(ns.SOULS_WORDS[id]) do
-			items[#items + 1] = { entry[1], L[entry[2]]:format(L["<NAME>"]) }
-		end
-		items[#items + 1] = { "custom", L["Custom"], L["Your own words."] }
-		PickRow(id .. "Words", L["Banner words:"], items,
-			L["The big words across the screen."])
-		local box = WordsRow(kit, content, stack, id .. "Text", L["Your words:"],
-			L["Your own words for the banner."])
-		kit.GreyUnless(box, function(db) return db[id .. "Words"] == "custom" end)
-	end
-	-- (The wins that can show as a souls banner, and their Banner's tooltip.)
-	local SOULS_TIPS = {
-		cleared = "Shows the dungeon's end as its card or as a souls banner: VICTORY ACHIEVED across the middle " ..
-			"of the screen, with its name, the time and deaths under it (in place of the last boss's own " ..
-			"card).",
-		battleground = "Shows the result as its card in the top bar or as a souls banner: VICTORY ACHIEVED or DEFEATED " ..
-			"across the middle of the screen (the game's scoreboard may cover it).",
-		streak = "Shows it as its card or as a souls banner: PREY SLAUGHTERED across the middle of the screen, " ..
-			"with the count and who you killed under it.",
-	}
-	parts.Part("duel", function()
-		Header(L["When"])
-		Check("cardDuelAsk", L["You challenge"], L["The other player's name as you challenge them to a duel."])
-		Check("cardDuelAsked", L["You're challenged"], L["The other player's name as they challenge you to a duel."])
-		Check("cardDuelStart", L["Duel starts"], L["Both names as the duel is accepted and its countdown starts."])
-		Check("cardDuelResult", L["Result"], L["Whether you won or lost (or someone fled) as the duel ends."])
-		Header(L["Words"])
-		local start = WordsRow(kit, content, stack, "duelTextStart", L["Starts:"],
-			L["The words under both names as the duel starts."])
-		kit.GreyUnless(start, function(db) return db.cardDuelStart end)
-		for _, row in ipairs({ { "duelTextWon", L["Won:"], L["The big words as you win a duel."] },
-			{ "duelTextLost", L["Lost:"], L["The big words as you lose a duel."] } }) do
-			local box = WordsRow(kit, content, stack, row[1], row[2], row[3])
-			kit.GreyUnless(box, function(db) return db.cardDuelResult end)
-		end
-		SoulsRow("duel", L["Shows the result as its card or as a big banner."])
-	end)
-	for _, id in ipairs({ "bossDown", "felled", "revived" }) do
-		parts.Part(id, function()
-			SoulsWordsRows(id)
-			if ns.CARD_BY_ID[id].inFight then FightRow(id) end
-		end)
-	end
-	parts.Part("death", function()
-		Header(L["Words"])
-		local banner = kit.Dropdown(content, "deathBannerStyle", List({
-			{ "youdied", L["YOU DIED"] },
-			{ "wasted", L["wasted"], L["A picture in its own colors: red with a dark outline on a flat black band."] },
-			{ "custom", L["Custom"], L["Your own words."] },
-		}), 200)
-		if banner then
-			local name = stack:Add(kit.Label(content, "GameFontHighlight", L["Death banner:"]), "label")
-			name:SetSize(150, 30)
-			name:SetJustifyV("MIDDLE")
-			banner:SetPoint("LEFT", name, "RIGHT", 4, 0)
-			kit.Tooltip(banner, L["YOU DIED, \"wasted\" (a picture) or words of your own."])
-		end
-		local box = WordsRow(kit, content, stack, "deathBannerText", L["Your words:"],
-			L["Your own words for the banner; blank shows YOU DIED."])
-		kit.GreyUnless(box, function(db) return db.deathBannerStyle == "custom" end)
-		stack:Note(content, L["Only with Death Vision on."], NOTE_W)
-	end)
-	parts.Part("time", function()
-		FightRow("time")
-	end)
-	parts.Part("departure", function()
-		FightRow("departure")
-		Header(L["Progress line"])
-		Check("cardDepartureLine", L["Show a line as you fly"],
-			L["Shows a line that fills up as you fly, when the flight's time is known."])
-		local where = kit.Dropdown(content, "cardDepartureLinePlace", List({
-			{ "top", L["Top bar"] },
-			{ "bottom", L["Bottom bar"] },
-		}), 200)
-		if where then
-			local name = stack:Add(kit.Label(content, "GameFontHighlight", L["Where:"]), "label")
-			name:SetSize(150, 30)
-			name:SetJustifyV("MIDDLE")
-			where:SetPoint("LEFT", name, "RIGHT", 4, 0)
-			kit.Tooltip(where, L["The letterbox bar the line and its time go in, or that edge of the screen when no letterbox is " ..
-				"up."])
-			kit.GreyUnless(where, function(db) return db.cardDepartureLine end)
-		end
-		-- (0 reads Off: the limit's off, the line up the whole way. "0 s" read as
-		-- never shown, 2026-11-25.)
-		local edges = stack:Add(kit.Slider(content, "cardDepartureLineEdges", L["Only at the start and end"], 0, 30, 1,
-			function(value) return value <= 0 and L["Off"] or ("%d s"):format(value) end), "slider")
-		kit.Tooltip(edges, L["Shows the line only this long at the start and end. All the way left (Off) shows it the whole way."])
-		kit.GreyUnless(edges, function(db) return db.cardDepartureLine end)
-		local clock = kit.Dropdown(content, "cardDepartureClock", List({
-			{ "minutes", L["Minutes only"], L["\"2 min\", rounded, then \"<1 min\"."] },
-			{ "clock", L["Minutes and seconds"], L["\"1:12\", counting down."] },
-			{ "none", L["Don't show"], L["Just the line."] },
-		}), 200)
-		if clock then
-			local name = stack:Add(kit.Label(content, "GameFontHighlight", L["Time left:"]), "label")
-			name:SetSize(150, 30)
-			name:SetJustifyV("MIDDLE")
-			clock:SetPoint("LEFT", name, "RIGHT", 4, 0)
-			kit.Tooltip(clock, L["The time left at the line's end."])
-			kit.GreyUnless(clock, function(db) return db.cardDepartureLine end)
-		end
-	end)
-	if ns.CARD_BY_ID.boatDeparture then
-		parts.Part("boatDeparture", function()
-			FightRow("boatDeparture")
-			Header(L["Progress line"])
-			Check("cardBoatLine", L["Show a line as you sail"],
-				L["Shows a line that fills up on the way, once you've made the crossing before."])
-			Check("cardBoatCountdown", L["Count down at the dock"],
-				L["Shows at a dock when its boat or zeppelin arrives or leaves, once you've ridden that line."])
-			stack:Note(content, L["The line goes where the Flight departure card's does, with its time format."], NOTE_W)
-			stack:Note(content, L["To get times from other players, see General, Share data with other Cinematic players."],
-				NOTE_W)
-		end)
-	end
-	if ns.CARD_BY_ID.petAbility then
-		parts.Part("petAbility", function()
-			Header(L["When"])
-			Check("cardPetAbilityYou", L["You learn one"], L["As a hunter learns an ability from a beast they tamed."])
-			Check("cardPetAbilityPet", L["Your pet learns one"],
-				L["As your pet is taught an ability, by Beast Training or a demon's grimoire."])
-			FightRow("petAbility")
-		end)
-	end
-	for _, id in ipairs({ "cleared", "discover", "newZone", "arrival", "rested", "levelUp", "achievement", "explore", "almost", "step",
-		"reputation", "collect", "boatDock", "boatArrival",
-		"profession", "quest", "questProgress", "error", "rare", "battleground", "streak" }) do
-		parts.Part(id, function()
-			if SOULS_TIPS[id] then SoulsRow(id, L[SOULS_TIPS[id]]) end
-			-- (Whose alert a rare RareScanner finds shows as: only with it
-			-- loaded. Support/RareScanner.lua.)
-			if id == "rare" and ns.AddOnWillLoad("RareScanner") then
-				Header(L["RareScanner"])
-				stack:Note(content, L["Whether a rare RareScanner finds shows this card or RareScanner's own button is set on its row " ..
-					"on Addons > Conflicts."], NOTE_W)
-			end
-			if ns.CARD_BY_ID[id] and ns.CARD_BY_ID[id].inFight then FightRow(id) end
-		end)
-	end
-	parts.Finish()
 end
 
--- What's for every card (All cards' row).
-local function BuildGeneral(kit, content, stack)
-		stack:Add(kit.Check(content, "cardClearChat", L["Move cards clear of the chat"],
-			L["Moves lower third cards up so they don't cover the chat."]), "check")
-		-- (Shown everywhere, greyed without a notched screen: the user,
-		-- 2026-12-11, "show the setting even without a notch but make it look
-		-- disabled". Cards.lua's rows.)
-		local notch = stack:Add(kit.Check(content, "cardNotchClear", L["Keep cards clear of the camera notch"],
-			L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it. Only on a screen with a camera notch."]), "check")
-		kit.GreyUnless(notch, function() return ns.NotchPresent and ns.NotchPresent() end)
-		local function PutLeatrix(key, value)
-			ns.GetDB()[key] = value
-			if ns.RefreshLeatrixBar then ns.RefreshLeatrixBar() end
-			kit.Refresh()
-		end
-		local leatrix = stack:Add(kit.Check(content, "cardDepartureLeatrix", L["Use Leatrix Plus flight times"],
-			L["On a route you haven't flown, the Flight departure card and its line use the time on Leatrix Plus's flight bar. Needs Show flight times turned on in Leatrix Plus."],
-			function(value) PutLeatrix("cardDepartureLeatrix", value) end), "check")
-		-- (Retail's Leatrix Plus has no flight bar.)
-		kit.GreyUnless(leatrix, function() return not ns.isRetail and ns.AddonUp("Leatrix_Plus") end)
-		local hide = stack:Add(kit.Check(content, "cardDepartureLeatrixHide", L["Hide Leatrix Plus's flight bar"],
-			L["Keeps its flight bar out of sight. Its flight times are still used."],
-			function(value) PutLeatrix("cardDepartureLeatrixHide", value) end), "check", 16)
-		kit.GreyUnless(hide, function(db)
-			return not ns.isRetail and db.cardDepartureLeatrix and ns.AddonUp("Leatrix_Plus")
-		end)
-end
-
-local function BuildSounds(kit, content, stack)
-		-- (Each event's sound rules: CombatSoundRules.lua. Entering and Leaving
-		-- combat's one list, shown on both; Boss's its own; Time of day's a rule for each time; the rest's
-		-- own, read as the card shows.)
-		local parts = Parts(kit, content, stack, function() return CARD.now end)
-		parts.Part("combatIn", function() ns.CombatSoundRulesSection(kit, content, stack) end)
-		parts.Part("combatPvp", function() ns.CombatSoundRulesSection(kit, content, stack) end)
-		parts.Part("combatOut", function() ns.CombatSoundRulesSection(kit, content, stack) end)
-		parts.Part("boss", function() ns.CombatSoundRulesSection(kit, content, stack, true) end)
-		parts.Part("time", function() ns.CombatSoundRulesSection(kit, content, stack, "time") end)
-		for _, id in ipairs(ns.CARD_SOUND_LISTS) do
-			parts.Part(id, function() ns.CombatSoundRulesSection(kit, content, stack, id) end)
-		end
-		parts.Finish()
-end
-
--- The page (2026-12-21, the user's mock: "card vision and its style pages are
--- so hard to understand", "think apple"): one screen, no tabs. Every card in a
--- list at the left, with its switch; the picked one's preview and settings at
--- the right. "Only this card" or "All <type> cards" says what a change to its
--- look writes: the card's own setting, or its card type's (nothing new is
--- saved: the settings the old tabs wrote). "All cards" holds what's for every
--- card, Gains its own settings. (Before: Events, Card Types, Settings and
--- Gains tabs, and Settings, Style and Sounds pages for each card.)
-local LIST_W, COLUMN_GAP, BAR_W = 190, 10, 22
-local ROW_H, PREVIEW_H, BODY_W = 22, CARD_PREVIEW_H, 390
-local FIND_H = 28 -- (the search box over the list)
-
--- How far below its top a frame's shown widgets reach (laid out or not yet).
-local function Depth(frame)
-	local top = frame:GetTop()
-	if not top then return 0 end
-	local lowest = top
-	local function Take(object)
-		if object:IsShown() then
-			local bottom = object:GetBottom()
-			if bottom and bottom < lowest then lowest = bottom end
-		end
-	end
-	for _, child in ipairs({ frame:GetChildren() }) do
-		Take(child)
-		if child:IsShown() then
-			for _, grandchild in ipairs({ child:GetChildren() }) do Take(grandchild) end
-			for _, region in ipairs({ child:GetRegions() }) do Take(region) end
-		end
-	end
-	for _, region in ipairs({ frame:GetRegions() }) do Take(region) end
-	return top - lowest
-end
-
--- (Its old pages' names, still asked for by links and saved ones: what each
--- shows of the one page now.)
+-- (Its old pages' names, still asked for by links and saved ones: what each showed, on the one page.)
 function ns.CardsOldPage(page)
-	if page == "Card Styles" then CARD.sel, CARD.scope = "card", "all"
-	elseif page == "Card General" then CARD.sel = "all"
-	elseif page == "Card Gains" then CARD.sel = "gains"
-	elseif page == "Card Settings" or page == "Card Style" or page == "Card Sounds" then CARD.sel, CARD.scope = "card", "one" end
+	local view = page == "Card Gains" and "gains" or (page == "Card Settings" or page == "Card Style" or page == "Card Sounds") and "card"
+		or (page == "Card General" or page == "Card Styles") and "home"
+	if not view then return end
+	CARD.view, CARD.more = view, page == "Card General"
+	if CARD.Go then CARD.Go(view, nil, CARD.more) end
 end
 
 function ns.CreateCardsPanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	local title = kit.Label(content, "GameFontNormalLarge", L["Card Vision"])
-	title:SetPoint("TOPLEFT", content, "TOPLEFT", 16, -16)
-	local intro = kit.PageIntro(content, title,
-		L["Cards that put words on your screen for moments like fights, zones and duels."])
-	local switch = kit.PageSwitch(content, "cards", L["Enable Page"],
-		L["Turns all cards on or off."], intro)
-	-- (Everything below is made the first time the page is needed: Options.lua's lazyPages.)
-	local function MakeBody()
-		local grid = ns.GRID_KIT
-		local columns = ns.FRAME_COLUMNS
-		local events = ns.CardEventsGrouped()
-		local rows, drawers = {}, {}
-		local Select, Repaint, Layout
+	title:SetPoint("TOPLEFT", 16, -16)
+	local titleSpot = CreateFrame("Frame", nil, content)
+	titleSpot:SetSize(1, 18)
+	titleSpot:SetPoint("LEFT", title, "RIGHT", 1, 0)
+	content.pageHelp, content.pageTitle = titleSpot, title
+	kit.PageSwitch(content, "cards", L["Enable Page"], L["Turns all cards on or off."], title)
 
-		-- What the page's Reset puts back.
-		for _, field in ipairs(ns.CARD_FIELDS) do
-			kit.RecordKey(content, ns.CardKey(field[1]))
-			for _, event in ipairs(ns.CARD_EVENTS) do kit.RecordKey(content, ns.CardKey(field[1], event.id)) end
-			for _, style in ipairs(ns.CARD_STYLES) do kit.RecordKey(content, ns.CardStyleKey(field[1], style.id)) end
-		end
-		for _, event in ipairs(events) do
-			kit.RecordKey(content, event.on)
-			kit.RecordKey(content, "cardAlways_" .. event.id)
-			kit.RecordKey(content, "cardBase_" .. event.id)
-			for _, list in ipairs(ROW_LISTS) do
-				kit.RecordKey(content, list)
-				grid.RecordRow(content, list, "card:" .. event.id)
+	ns.LazyPageBody(canvas, "Card Vision", function()
+	local C = ns.CardColors()
+	local hover, trial -- (a card's row pointed at; a look not picked yet: { Base = } or settings by name)
+	local play, drag, Draw, Go
+	local spec = { key = "cards" }
+	local P = ns.CardPage(kit, canvas, content, spec)
+	local Words, Lit = P.Words, P.Lit
+	local function Home() return CARD.view == "home" end
+	local function InCard() return CARD.view == "card" end
+	local function InGains() return CARD.view == "gains" end
+	local function Looks() return not Souled() end
+	-- (Its look under Enable Style, off: for who had it off before 2026-12-25, Core.lua's StyleHoldsOwn.)
+	local function LookHeld() return P.On() and not ns.StyleOn("cards") end
+	local function HasMore() return InCard() and Looks() and not LookHeld() end
+	local function InMore() return HasMore() and P.moreOpen and true or false end
+	local function Card() return not Bag() and not Souled() end
+	local function Viewed() return hover or InGains() and "gains" or CARD.now end
+	local function Changed()
+		P.Touched()
+		kit.Refresh()
+	end
+
+	-- What the page's Reset puts back.
+	for _, field in ipairs(ns.CARD_FIELDS) do
+		kit.RecordKey(content, ns.CardKey(field[1]))
+		for _, event in ipairs(ns.CARD_EVENTS) do kit.RecordKey(content, ns.CardKey(field[1], event.id)) end
+		for _, style in ipairs(ns.CARD_STYLES) do kit.RecordKey(content, ns.CardStyleKey(field[1], style.id)) end
+	end
+	for _, event in ipairs(ns.CARD_EVENTS) do
+		kit.RecordKey(content, "cardBase_" .. event.id)
+		kit.RecordKey(content, "tabOn:Card:" .. event.id .. ":sounds")
+		if event.inFight then kit.RecordKey(content, "cardFight_" .. event.id) end
+		if ns.DEFAULTS["cardSounds_" .. event.id] ~= nil then kit.RecordKey(content, "cardSounds_" .. event.id) end
+		P.RowKeys("card:" .. event.id, "cardAlways_" .. event.id)
+	end
+	kit.RecordKey(content, "cardThirdX") -- (the lower third's spot, moved in Edit Mode: Reset puts it back)
+	kit.RecordKey(content, "cardThirdY")
+	kit.RecordKey(content, "combatSounds") -- (the fights' and the bosses' sound rules; Time of day's)
+	kit.RecordKey(content, "cardTimeSounds")
+
+	-- The picture -----------------------------------------------------------------------------------------------------
+	local stage, bars, gainsWords
+	local function HandOver() return P.On() and InCard() and Card() end
+	local function Group() return CARD.group or GroupOf(CARD.now).name end
+	-- What the eye plays: the card that's open, else its group's cards that are on.
+	local function Playing()
+		if trial or not Home() then return { Viewed() } end
+		local list = {}
+		for _, group in ipairs(Groups()) do
+			if group.name == Group() then
+				for _, event in ipairs(group.all) do if DB()[event.on] then list[#list + 1] = event.id end end
+				if group.name == "Progress" and DB().gainsCard then list[#list + 1] = "gains" end
 			end
 		end
-		kit.RecordKey(content, "cardThirdX") -- (the lower third's spot, moved in Edit Mode: Reset puts it back)
-		kit.RecordKey(content, "cardThirdY")
-
-		local function Frame(parent)
-			local frame = CreateFrame("Frame", nil, parent)
-			frame.recordAs = content -- (its settings are the page's: RecordKey)
-			return frame
-		end
-		local function Scroll(parent, width)
-			local scroll = ns.SkinScroll(CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate"))
-			local child = Frame(scroll)
-			child:SetSize(width, 1)
-			scroll:SetScrollChild(child)
-			scroll.depthSkip = true -- (what it scrolls doesn't lengthen the page)
-			return scroll, child
-		end
-
-		local area = Frame(content)
-		area:SetPoint("TOPLEFT", switch, "BOTTOMLEFT", 2, -8)
-		area:SetSize(LIST_W + COLUMN_GAP + BODY_W + BAR_W, 420)
-
-		----------------------------------------------------------------- the list
-		local listScroll, list = Scroll(area, LIST_W - BAR_W)
-		listScroll:SetPoint("TOPLEFT", area, "TOPLEFT", 0, -FIND_H)
-		listScroll:SetPoint("BOTTOMLEFT", area, "BOTTOMLEFT")
-		listScroll:SetWidth(LIST_W - BAR_W)
-
-		-- The search box and the filter button over it (2026-12-21): the list
-		-- narrows to the cards whose name, group or card type has the words.
-		local Relayout, OpenFilter
-		local search
-		do
-			local ok, box = pcall(CreateFrame, "EditBox", nil, area, "SearchBoxTemplate")
-			if not ok or not box then box = ns.SkinEditBox(CreateFrame("EditBox", nil, area, "InputBoxTemplate")) end
-			search = box
-			search:SetSize(LIST_W - BAR_W - 28, 20)
-			search:SetPoint("TOPLEFT", area, "TOPLEFT", 6, -3)
-			search:SetAutoFocus(false)
-			search.searchSkip = true
-			if search.Instructions then search.Instructions:SetText(L["Search"]) end
-			-- (Its clear button and its words' hint are the template's: kept.)
-			search:SetScript("OnTextChanged", function(self)
-				local template = _G.SearchBoxTemplate_OnTextChanged
-				if template then template(self) end
-				local words = self:GetText():match("^%s*(.-)%s*$"):lower()
-				if words == CARD.find then return end
-				CARD.find = words
-				Relayout()
-			end)
-			search:SetScript("OnEnterPressed", function(self)
-				self:ClearFocus()
-				for _, row in ipairs(rows) do
-					if row:IsShown() and row.id ~= "all" then return Select(row.id) end
-				end
-			end)
-			search:SetScript("OnEscapePressed", function(self)
-				self:SetText("")
-				self:ClearFocus()
-			end)
-		end
-		local filterButton = RoundButton(area, 24, 22)
-		filterButton:SetPoint("LEFT", search, "RIGHT", 6, 0)
-		for i, width in ipairs({ 12, 8, 4 }) do -- (three lines, shorter down: a filter)
-			local line = filterButton:CreateTexture(nil, "OVERLAY")
-			line:SetSize(width, 2)
-			line:SetPoint("TOP", filterButton, "TOP", 0, -5 - (i - 1) * 4)
-			line:SetColorTexture(0.9, 0.85, 0.7, 1)
-			filterButton["line" .. i] = line
-		end
-		kit.Tooltip(filterButton, L["Show only one group or card type."])
-		filterButton:SetScript("OnClick", function(self) OpenFilter(self) end)
-
-		-- A group's name over its cards: a click opens the group.
-		local heads = {}
-		-- (From the bottom up: each group's panel, the highlights, then the heads and rows. One
-		-- box each for hover and pick, moved to the row: never 40 rounded rows.)
-		local LEVEL = list:GetFrameLevel()
-		local panels, shareBoxes = {}, {}
-		local function MakeBox(level, fill, edge, corner)
-			local box = CreateFrame("Frame", nil, list)
-			box:SetFrameLevel(level)
-			box.searchSkip = true
-			Round(box, fill, edge, corner or 6)
-			box:Hide()
-			return box
-		end
-		local hoverBox, pickBox = MakeBox(LEVEL + 2, HOVER, CLEAR), MakeBox(LEVEL + 2, PICK, PICK_EDGE)
-		local function Head(text, group)
-			local head = CreateFrame("Button", nil, list)
-			head:SetSize(LIST_W - BAR_W, 22)
-			head:SetFrameLevel(LEVEL + 3)
-			head:HookScript("OnEnter", function(self) self.over = true if Repaint then Repaint() end end)
-			head:HookScript("OnLeave", function(self) self.over = false if Repaint then Repaint() end end)
-			local label = head:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-			label:SetPoint("LEFT", head, "LEFT", 8, 0)
-			label:SetText(text)
-			head.label = label
-			local arrow = head:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-			arrow:SetPoint("RIGHT", head, "RIGHT", -6, 0)
-			arrow:SetText(">")
-			head.searchLabel = text
-			head.group = group
-			head:SetScript("OnClick", function() ns.CardGroupPick(group) end)
-			kit.Tooltip(head, L["Opens the group: its settings change every card in it."])
-			heads[group] = head
-			return head
-		end
-		-- A row: a dot in its card type's color, its name, its switch (key; a
-		-- right click on the row flips it too).
-		local function Row(id, text, key, tip, group)
-			local row = CreateFrame("Button", nil, list)
-			row:SetSize(LIST_W - BAR_W - 8, ROW_H)
-			row:SetFrameLevel(LEVEL + 3)
-			row.id, row.key, row.group = id, key, group
-			row:HookScript("OnEnter", function(self)
-				if pickBox.row ~= self then
-					hoverBox:ClearAllPoints()
-					hoverBox:SetAllPoints(self)
-					hoverBox:Show()
-				end
-			end)
-			row:HookScript("OnLeave", function() hoverBox:Hide() end)
-			local dot = row:CreateTexture(nil, "ARTWORK")
-			dot:SetSize(8, 8)
-			dot:SetPoint("LEFT", row, "LEFT", 7, 0)
-			row.dot = dot
-			local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-			name:SetPoint("LEFT", row, "LEFT", 21, 0)
-			name:SetPoint("RIGHT", row, "RIGHT", key and -36 or -4, 0)
-			name:SetJustifyH("LEFT")
-			name:SetWordWrap(false)
-			name:SetText(text)
-			row.name = name
-			row.searchLabel = text
-			if key then
-				-- (/cine find <the card's setting>: this row, picked and scrolled to.)
-				row.settingKey = key
-				row.searchEdges = { top = row, bottom = row, left = row, right = row }
-				row.openSection = function() ns.CardEventFlash(id) end
-				row.openWhenHidden = true
+		return list
+	end
+	local picture = P.Picture({ height = HEIGHT, scene = "forest", key = "card_picture", name = L["Card Vision"],
+		tip = L["Plays the card here."],
+		seconds = function()
+			local all = 3
+			for _, id in ipairs(Playing()) do all = all + (tonumber(id ~= "gains" and Raw("Hold", id)) or 3) + 5 end
+			return all
+		end,
+		made = function(made)
+			made.scene:SetVertexColor(0.8, 0.8, 0.8)
+			bars = {}
+			for i, side in ipairs({ "TOP", "BOTTOM" }) do
+				bars[i] = made.fx:CreateTexture(nil, "ARTWORK")
+				bars[i]:SetColorTexture(0, 0, 0, 1)
+				bars[i]:SetHeight(BAR)
+				bars[i]:SetPoint(side .. "LEFT")
+				bars[i]:SetPoint(side .. "RIGHT")
 			end
-			if tip then kit.Tooltip(row, tip) end
-			local function Flip()
-				if not key then return end
-				local value = not ns.GetDB()[key]
-				ns.GetDB()[key] = value
-				if id == "gains" and ns.GainsSwitched then ns.GainsSwitched(value) end
-				kit.Refresh()
-			end
-			if key then
-				local pill = CreateFrame("Button", nil, row)
-				ns.MakeSwitchLook(pill, 28, 14)
-				pill:SetPoint("RIGHT", row, "RIGHT", -3, 0)
-				pill:SetScript("OnClick", Flip)
-				row.pill = pill
-			end
-			row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-			row:SetScript("OnClick", function(_, mouse)
-				if mouse == "RightButton" then return Flip() end
-				Select(id)
-			end)
-			rows[#rows + 1] = row
-			rows[id] = row
-			return row
+			stage = CreateFrame("Frame", nil, made)
+			stage:SetSize(W, HEIGHT)
+			stage:SetPoint("TOPLEFT")
+		end,
+		draw = function(_, t) return Draw(t) end })
+	-- Gains' words: its lines as they sit by your bars.
+	gainsWords = CreateFrame("Frame", nil, picture)
+	gainsWords:SetAllPoints()
+	do
+		local money, small, skill = Words(gainsWords, "GameFontHighlight", "BOTTOMRIGHT"), Words(gainsWords, "GameFontHighlightSmall", "RIGHT"),
+			Words(gainsWords, "GameFontHighlight", "RIGHT")
+		money:SetPoint("BOTTOMRIGHT", -18, 44)
+		small:ClearAllPoints()
+		small:SetPoint("RIGHT", money, "LEFT", -10, 0)
+		skill:ClearAllPoints()
+		skill:SetPoint("RIGHT", small, "LEFT", -26, 0)
+		small:SetTextColor(0.8, 0.8, 0.8)
+		function gainsWords.Paint()
+			local look = ns.CardLook()
+			for _, text in ipairs({ money, skill }) do text:SetTextColor(look.combatInR, look.combatInG, look.combatInB) end
+			money:SetText(_G.GetCoinText and _G.GetCoinText(21400, " ") or "2g 14s")
+			small:SetText(L["Money"])
+			skill:SetText(L["Skinning"] .. " 74")
 		end
+	end
 
-		Row("all", L["All cards"], nil, L["What's for every card."])
-		local group
-		local groupOrder = {}
-		local function GainsRow()
-			Row("gains", L["Gains"], "gainsCard", L["One small card that says what you gained, once you're done."], "Progress")
+	-- A card's look as the picture draws it: what's tried out swapped in.
+	local bagLook
+	local function LookOf(id)
+		if id == "sleepBag" then
+			bagLook = bagLook or ns.CardLookWith("sleepBag", { Place = "top", Style = "title", Anim = "fade", OffsetX = 0,
+				OffsetY = 0, Caps = false, Stack = false, Pulse = 0, IconShow = false })
+			return bagLook
 		end
-		local progress -- (Gains goes under Progress)
-		for _, event in ipairs(events) do
-			if event.group ~= group then
-				if progress then GainsRow() end
-				group = event.group
-				progress = group == "Progress"
-				Head(L[group], group)
-				groupOrder[#groupOrder + 1] = group
-			end
-			Row(event.id, L[event.name], event.on, L[TIPS[event.id]], group)
+		if not trial or id ~= CARD.now then return ns.CardLook(id) end
+		if trial.Base then return ns.CardStyleCardLook(trial.Base, id) end
+		return ns.CardLookWith(id, trial)
+	end
+	local function Sample(id)
+		local card = ns.CardSample(id)
+		card.sound = nil
+		return card, not trial and card.look or LookOf(id)
+	end
+	local function Scale() return math.min(0.99, W / math.max(UIParent:GetWidth(), 1) * ZOOM) end
+	-- A card put in the picture by draw (ns.StillCard, ns.PlayCard). Too long for it, as it wouldn't be for your screen: smaller.
+	local function Fitted(draw, look, card, done)
+		draw(stage, look, W, HEIGHT, Scale(), card, done)
+		local wide = stage.cue.text:GetStringWidth()
+		if type(wide) ~= "number" or issecretvalue and issecretvalue(wide) or wide <= W - 40 then return end
+		local fit = (W - 40) / wide
+		-- (In a bar its size is the bar's, whatever the scale: card.fit.)
+		if stage.cue.barSide then draw(stage, look, W, HEIGHT, Scale(), setmetatable({ fit = fit }, { __index = card }), done)
+		else draw(stage, look, W, HEIGHT, Scale() * fit, card, done) end
+	end
+	local grab
+	local rounded, sceneNow = false, "forest"
+	local function Still()
+		local id = Viewed()
+		local scene = SCENES[GroupOf(id).name] or "forest"
+		if sceneNow ~= scene then
+			sceneNow = scene
+			ns.PreviewScene(picture.scene, scene, W / HEIGHT)
 		end
-		if progress or not rows.gains then GainsRow() end
+		gainsWords:SetShown(id == "gains")
+		if id == "gains" then
+			ns.ClearCard(stage)
+			gainsWords.Paint()
+			gainsWords:SetAlpha(P.On() and DB().gainsCard and 1 or 0.35)
+			return grab:Hide()
+		end
+		local card, look = Sample(id)
+		look = setmetatable({ combatHoldIn = 3600, combatHoldOut = 3600, pictureBar = BAR }, { __index = look })
+		Fitted(ns.StillCard, look, card)
+		if not rounded then
+			rounded = true
+			picture.Round(stage)
+		end
+		stage:SetAlpha(P.On() and DB()[ns.CARD_BY_ID[id].on] and 1 or 0.35)
+		local l, r, b, t = CardBounds(stage)
+		grab:SetShown(l ~= nil and P.On() and (HandOver() or Home()) and true or false)
+		if l then
+			grab:ClearAllPoints()
+			grab:SetPoint("BOTTOMLEFT", picture, "BOTTOMLEFT", math.max(l - 6, 0), math.max(b - 4, 0))
+			grab:SetPoint("TOPRIGHT", picture, "BOTTOMLEFT", math.min(r + 6, W), math.min(t + 4, HEIGHT))
+		end
+	end
+	local function Start(id)
+		play.over, play.since = false, GetTime()
+		gainsWords:SetShown(id == "gains")
+		grab:Hide()
+		stage:SetAlpha(1)
+		if id == "gains" then
+			ns.ClearCard(stage)
+			gainsWords.Paint()
+			gainsWords:SetAlpha(1)
+			return
+		end
+		local mine, card, look = play, Sample(id)
+		Fitted(ns.PlayCard, setmetatable({ pictureBar = BAR }, { __index = look }), card, function() mine.over = true end)
+	end
+	-- t: nil, the still picture; else the seconds its eye has played (true: played them all).
+	function Draw(t)
+		if not t then
+			play = nil
+			return Still()
+		end
+		if not play then
+			play = { list = Playing(), at = 1 }
+			if not play.list[1] then return true end
+			Start(play.list[1])
+		elseif play.over or play.list[play.at] == "gains" and GetTime() - play.since > 4 then
+			play.at = play.at + 1
+			if not play.list[play.at] then return true end
+			Start(play.list[play.at])
+		end
+	end
+	local function StopPlaying()
+		if not picture.Playing() then return end
+		ns.StopShowMe()
+		picture.Stop()
+	end
+	-- Shown in the picture, nothing saved: a card's row pointed at, a look or a spot. moving: played.
+	local function Point(id, try, moving)
+		if hover == id and trial == try then return end
+		hover, trial = id, try
+		if moving then
+			play = nil
+			return picture.Play()
+		end
+		StopPlaying()
+		Draw()
+	end
 
-		-- Whether a card's row is in the list now: the words in its name, its
-		-- group's or its card type's, and the filter's group or card type.
-		local function Matches(row)
-			local id = row.id
-			if id == "all" then return CARD.find == "" and not CARD.filter end
-			local event = ns.CARD_BY_ID[id]
-			local style = event and ns.CardBase(id)
-			local info = style and ns.CARD_STYLE_BY_ID[style]
-			local filter = CARD.filter
-			if filter then
-				if filter[1] == "group" and row.group ~= filter[2] then return false end
-				if filter[1] == "look" and style ~= filter[2] then return false end
-			end
-			local words = CARD.find
-			if words == "" then return true end
-			if row.name:GetText():lower():find(words, 1, true) then return true end
-			if L[row.group]:lower():find(words, 1, true) then return true end
-			return info ~= nil and L[info.name]:lower():find(words, 1, true) ~= nil
+	-- The words dragged to a spot: the five come up, the nearest lit.
+	local spots = {}
+	local mover = CreateFrame("Frame", nil, picture) -- (its loop: only while they're dragged)
+	mover:Hide()
+	local function Cursor()
+		local x, y = GetCursorPosition()
+		local scale = picture:GetEffectiveScale()
+		return x / scale - (picture:GetLeft() or 0), (picture:GetTop() or 0) - y / scale
+	end
+	local function NearestSpot(x, y)
+		if y < 34 then return "top" elseif y > HEIGHT - 34 then return "bottom" end
+		if x < 266 and y > 140 then return "third" end -- (its box's, SPOTS)
+		return x > 130 and x < 430 and "screen" or "banner"
+	end
+	ns.SetOnUpdate(mover, function()
+		local x, y = Cursor()
+		stage:SetPoint("TOPLEFT", x - drag.x, drag.y - y)
+		local to = NearestSpot(x, y)
+		drag.nowX, drag.nowY = x, y
+		if to == drag.to then return end
+		drag.to = to
+		for id, box in pairs(spots) do
+			ns.CardBox(box, id == to and { 1, 0.82, 0, 0.13 } or NONE, id == to and GOLD or { 1, 1, 1, 0.35 }, 7)
 		end
-		local empty = kit.Label(list, "GameFontDisable", L["No cards"])
-		empty:SetPoint("TOP", list, "TOP", 0, -30)
-		empty.searchSkip = true
-		local chip = CreateFrame("Button", nil, list)
-		chip:SetSize(LIST_W - BAR_W - 8, 20)
-		chip:SetPoint("TOPLEFT", list, "TOPLEFT", 4, -2)
-		Round(chip, PICK, PICK_EDGE, 8)
-		chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		chip.text:SetPoint("LEFT", chip, "LEFT", 8, 0)
-		local chipX = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		chipX:SetPoint("RIGHT", chip, "RIGHT", -8, 0)
-		chipX:SetText("x")
-		chip.searchSkip = true
-		chip:SetScript("OnClick", function()
-			CARD.filter = nil
-			CARD.scopeFilter = nil
-			Relayout()
+	end)
+	local function LetGo()
+		local was = drag
+		drag = nil
+		mover:Hide()
+		for _, box in pairs(spots) do box:Hide() end
+		stage:ClearAllPoints()
+		stage:SetPoint("TOPLEFT")
+		stage:SetAlpha(1)
+		return was
+	end
+	grab = CreateFrame("Button", nil, picture)
+	grab:SetFrameLevel(picture:GetFrameLevel() + 26) -- (over the card, under the eye)
+	grab:RegisterForDrag("LeftButton")
+	grab.searchSkip = true
+	grab:SetScript("OnEnter", function(self)
+		if drag then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(Home() and L["Click to change this card."] or L["Drag it to another spot."], 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	grab:SetScript("OnLeave", GameTooltip_Hide)
+	grab:SetScript("OnClick", function() if Home() then Go("card", Viewed()) end end)
+	grab:SetScript("OnDragStart", function()
+		if not HandOver() or play then return end
+		GameTooltip:Hide()
+		local x, y = Cursor()
+		drag = { x = x, y = y }
+		for _, each in ipairs(SPOTS) do
+			local box, at = spots[each[1]], each[5]
+			if not box then
+				box = CreateFrame("Frame", nil, picture)
+				box:SetFrameLevel(picture:GetFrameLevel() + 1)
+				box:SetPoint("TOPLEFT", at[1], -at[2])
+				box:SetSize(at[3], at[4])
+				spots[each[1]] = box
+			end
+			box:Show()
+		end
+		stage:SetAlpha(0.75)
+		mover:Show()
+	end)
+	grab:SetScript("OnDragStop", function()
+		if not drag then return end
+		local was = LetGo()
+		P.dropped = was -- (the in-game test's)
+		if was.to then PutSpot(was.to) end
+		Changed()
+	end)
+	picture:HookScript("OnHide", function() if drag then LetGo() end end)
+
+	-- A card's name, under the picture: back, the card, its switch ------------------------------------------------------
+	local head = CreateFrame("Frame", nil, canvas)
+	head:SetSize(W, HEAD - 8)
+	head:SetPoint("TOPLEFT", canvas, "TOPLEFT", 16, -(10 + HEIGHT + 6))
+	local back = CreateFrame("Button", nil, head)
+	back:SetSize(30, 26)
+	back:SetPoint("LEFT")
+	ns.CardBox(back, C.RAISED, C.EDGE, 7)
+	Lit(back)
+	Words(back, "GameFontNormal", "CENTER", 0, "<")
+	kit.Tooltip(back, L["Back"])
+	local function SwitchKey() return InGains() and "gainsCard" or ns.CARD_BY_ID[CARD.now].on end
+	local function Turn(key, on)
+		DB()[key] = on
+		if key == "gainsCard" and ns.GainsSwitched then ns.GainsSwitched(on) end
+	end
+	local headName = Words(head, "GameFontNormalLarge", "LEFT", 42)
+	headName:SetWidth(W - 110)
+	headName:SetJustifyH("LEFT")
+	local function NeedsOff(event) return event and event.needs and not DB()[ns.CARD_BY_ID[event.needs].on] and ns.CARD_BY_ID[event.needs] or nil end
+	local function CardTip(event)
+		local tip = L[TIPS[event.id]]
+		if event.id == "rare" and ns.AddOnWillLoad("RareScanner") then
+			tip = tip .. "\n\n" .. L["Whether a rare RareScanner finds shows this card or RareScanner's own button is set on its row " ..
+				"on Addons > Conflicts."]
+		end
+		return tip
+	end
+	local headTip = CreateFrame("Frame", nil, head)
+	headTip:SetPoint("TOPLEFT", 42, 0)
+	headTip:SetPoint("BOTTOMRIGHT", -70, 0)
+	headTip:EnableMouse(true)
+	headTip:SetScript("OnEnter", function(self)
+		if InGains() then return end
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+		GameTooltip:SetText(L[ns.CARD_BY_ID[CARD.now].name], 1, 0.82, 0)
+		GameTooltip:AddLine(CardTip(ns.CARD_BY_ID[CARD.now]), 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	headTip:SetScript("OnLeave", GameTooltip_Hide)
+	local headSwitch = CreateFrame("Button", nil, head)
+	ns.MakeSwitchLook(headSwitch, 36, 18)
+	headSwitch:SetPoint("RIGHT", -14, 0)
+	headSwitch.searchSkip = true -- (the one on its home row is found)
+	function headSwitch:Refresh() ns.PaintSwitchLook(self, DB()[SwitchKey()] and true or false) end
+	headSwitch:SetScript("OnClick", function()
+		if not P.On() then return end
+		Turn(SwitchKey(), not DB()[SwitchKey()])
+		Changed()
+	end)
+	kit.AddControl(headSwitch)
+	head:Hide()
+
+	local lookLine, soundLine
+	function Go(view, id, more)
+		if id and not ns.CARD_BY_ID[id] then view, id = "home", nil end -- (a card the other client has)
+		StopPlaying()
+		if ns.Gains and ns.Gains.State().moving then ns.Gains.Moving(false) end
+		if id and id ~= CARD.now or view ~= "card" then
+			if lookLine then lookLine.list.open = nil end
+			if soundLine then soundLine.list.open = nil end
+		end
+		CARD.view, CARD.now = view, id or CARD.now
+		hover, trial, P.moreOpen = nil, nil, more and true or false
+		canvas.PinTop(picture, HEIGHT + (Home() and 0 or HEAD), 16)
+		head:SetShown(not Home())
+		headName:SetText(InGains() and L["Gains"] or L[ns.CARD_BY_ID[CARD.now].name])
+		canvas.scroll:SetVerticalScroll(0)
+		P.Layout()
+		kit.Refresh()
+	end
+	CARD.Go = Go
+	back:SetScript("OnClick", function() Go("home") end)
+
+	-- A line held back: greyed, with why on it. test: it may be used. (One cover over it, made with it.)
+	local function Held(row, test, why)
+		local cover = CreateFrame("Button", nil, row)
+		cover:SetAllPoints()
+		cover:SetFrameLevel(row:GetFrameLevel() + 12)
+		cover:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+			GameTooltip:SetText(type(why) == "function" and why() or why, 1, 1, 1, 1, true)
+			GameTooltip:Show()
 		end)
-		-- The list as it is now: each group's name over the cards that are in.
-		function Relayout()
-			local y, shown = 0, 0
-			local filter = CARD.filter
-			chip:SetShown(filter ~= nil)
-			if filter then
-				chip.text:SetText(filter[3])
-				y = 26
-			end
-			filterButton.lit = filter ~= nil
-			filterButton:Paint()
-			for i = 1, 3 do
-				filterButton["line" .. i]:SetColorTexture(filter and 1 or 0.9, filter and 0.82 or 0.85, filter and 0 or 0.7, 1)
-			end
-			for _, panel in pairs(panels) do panel:Hide() end
-			-- (Each group's cards in a rounded panel of their own, its name over it.)
-			local previous, panelTop
-			local function ClosePanel()
-				if not (previous and panelTop) then return end
-				y = y + 3
-				local panel = panels[previous]
-				if not panel then
-					panel = MakeBox(LEVEL + 1, RAISED, RAISED_EDGE, 8)
-					panels[previous] = panel
-				end
-				panel:ClearAllPoints()
-				panel:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -panelTop)
-				panel:SetSize(LIST_W - BAR_W, y - panelTop)
-				panel:Show()
-				panelTop = nil
-			end
-			for _, row in ipairs(rows) do
-				local show = Matches(row)
-				local key = row.group or "all"
-				if key ~= previous then
-					ClosePanel()
-					previous = key
-					local head = row.group and heads[key]
-					if head then
-						local any = false
-						for _, each in ipairs(rows) do
-							if each.group == key and Matches(each) then any = true break end
-						end
-						head:SetShown(any)
-						if any then
-							head:ClearAllPoints()
-							head:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -(y + 4))
-							y = y + 24
-						end
-					end
-				end
-				row:SetShown(show)
-				if show then
-					if not panelTop then
-						panelTop = y
-						y = y + 3
-					end
-					row:ClearAllPoints()
-					row:SetPoint("TOPLEFT", list, "TOPLEFT", 4, -y)
-					y = y + ROW_H
-					shown = shown + 1
-				end
-			end
-			ClosePanel()
-			empty:SetShown(shown == 0)
-			list:SetHeight(y + 4)
-			listScroll:SetVerticalScroll(0)
-			if Repaint then Repaint() end -- (the pick's box follows its row, or goes when search hides it)
+		cover:SetScript("OnLeave", GameTooltip_Hide)
+		function row.fit(self)
+			local ok = test() and true or false
+			cover:SetShown(not ok)
+			if self.switch then self.switch:SetEnabled(ok) end
+			self:SetAlpha(ok and 1 or 0.45)
+			return 36
 		end
-		Relayout()
-		-- The filter's picker: the groups and the card types (each with how many
-		-- cards), one at a time; the one lit again takes it off.
-		function OpenFilter(anchor)
-			local groups, looks = {}, {}
-			for _, name in ipairs(groupOrder) do
-				local count = 0
-				for _, row in ipairs(rows) do
-					if row.group == name then count = count + 1 end
-				end
-				groups[#groups + 1] = { value = { "group", name, L[name] }, text = L[name], count = count }
-			end
-			for _, style in ipairs(ns.CARD_STYLES) do
-				local count = #ns.CardStyleUsers(style.id)
-				if count > 0 then
-					looks[#looks + 1] = { value = { "look", style.id, L[style.name] }, text = L[style.name], count = count,
-						rgb = { TypeColor(style.id) } }
-				end
-			end
-			local function Same(value)
-				local filter = CARD.filter
-				return filter ~= nil and filter[1] == value[1] and filter[2] == value[2]
-			end
-			OpenPicker({ anchor = anchor, align = "LEFT",
-				columns = { { title = L["Group"], kind = "item", tw = 150, th = 22, items = groups },
-					{ title = L["Type"], kind = "item", tw = 150, th = 22, items = looks } },
-				lit = Same,
-				pick = function(value)
-					CARD.filter = not Same(value) and value or nil
-					CARD.scopeFilter = nil
-					Relayout()
-				end })
-		end
+		return row
+	end
 
-		--------------------------------------------------------------- the detail
-		local detail = Frame(area)
-		detail:SetPoint("TOPLEFT", area, "TOPLEFT", LIST_W + COLUMN_GAP, 0)
-		detail:SetPoint("BOTTOMRIGHT", area, "BOTTOMRIGHT")
-		detail.depthSkip = true
-		local name = kit.Label(detail, "GameFontNormalLarge", "")
-		name:SetPoint("TOPLEFT", detail, "TOPLEFT", 2, -2)
-		name.searchSkip = true
-		local test = RoundButton(detail, 70, 22, L["Test"])
-		test:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -BAR_W, 0)
-
-		-- The preview, held above what scrolls.
-		local lineLook
-		-- (A choice the pointer's over in a picker: the look with it swapped in,
-		-- by the settings' field names as ns.CardLookWith; Base, a card type.)
-		local function WithTrial(look)
-			local swapped
-			for _, field in ipairs(ns.CARD_FIELDS) do
-				local value = TRIAL[field[1]]
-				if value ~= nil then
-					swapped = swapped or {}
-					for _, key in ipairs(field[2]) do swapped[key] = value end
-				end
-			end
-			return swapped and setmetatable(swapped, { __index = look }) or look
+	-- Home: the groups, one open at a time ----------------------------------------------------------------------------
+	local rowEye = P.HoverEye("card_row", 18, L["Shows the real card on your screen."], function(row)
+		if row.cardId == "gains" then return ns.Gains.Demo() end
+		ns.CardTest(row.cardId)
+	end, function() Point(nil, nil) end)
+	local list = P.Card({ when = Home })
+	-- The names a line has room for, then how many more: "Zone, Subzone +5".
+	local function Fitting(line, names)
+		local room, words = INNER - 12 - line.text:GetStringWidth() - 24 - 36, line.value
+		for n = #names, 1, -1 do
+			local text = table.concat(names, ", ", 1, n) .. (n < #names and " +" .. (#names - n) or "")
+			words:SetText(text)
+			if n == 1 or words:GetStringWidth() <= room then return text end
 		end
-		local function PreviewLook()
-			if CARD.now == "sleepBag" then
-				lineLook = lineLook or ns.CardLookWith("sleepBag", { Place = "top", Style = "title", Anim = "fade", OffsetX = 0,
-					OffsetY = 0, Caps = false, Stack = false, Pulse = 0, IconShow = false })
-				return lineLook
-			end
-			if TRIAL.Base then return ns.CardStyleLook(TRIAL.Base, Viewed()) end
-			if CARD.scope == "all" and not IsGroup() then
-				return WithTrial(ns.CardStyleLook(ns.CardBase(CARD.now), CARD.now))
-			end
-			return WithTrial(ns.CardLook(Viewed()))
+	end
+	local rows, groupLines = {}, {}
+	for _, group in ipairs(Groups()) do
+		local gains = group.name == "Progress"
+		local function Keys()
+			local keys = {}
+			for i, event in ipairs(group.all) do keys[i] = event.on end
+			if gains then keys[#keys + 1] = "gainsCard" end
+			return keys
 		end
-		-- (The card rests in the preview: it fades in and stays, held for an hour, not gone a few
-		-- seconds later with an empty box left. Test plays it for real, on the screen.)
-		local function RestLook()
-			return setmetatable({ combatHoldIn = 3600, combatHoldOut = 3600 }, { __index = PreviewLook() })
-		end
-		local preview = ns.MakeCardPreview(detail, BODY_W, PREVIEW_H, Viewed, RestLook,
-			JumboOpts(function()
-				if CARD.scope == "all" and not IsGroup() then return CardSizeShare(ns.CardBase(CARD.now)) end
-				return CardSizeShare(nil, Viewed())
-			end))
-		preview.pageSwitch = false
-		-- (A rounded stage: its scene clear, the dark box behind rounded, as the Style pages' look D.)
-		preview.lookD = true
-		if ns.LookDStage then ns.LookDStage(preview) end
-		LowPreview(preview)
-		preview:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -28)
-		kit.AddControl(preview)
-		local function Changed()
-			if preview:IsVisible() then preview:Refresh() end
-			if Repaint then Repaint() end
-		end
-		test:SetScript("OnClick", function()
-			if CARD.sel == "gains" then
-				if ns.Gains then ns.Gains.Demo() end
-				return
-			end
-			preview:Refresh()
-			ns.CardTest(Viewed())
-		end)
-		kit.Tooltip(test, L["Plays the card in the preview and on your screen."])
-		TestStops(test, Viewed)
-
-		-- A group's: the card the preview plays moves on to the next of the group.
-		local nextCard = RoundButton(detail, 64, 22, L["Next"])
-		nextCard:SetPoint("RIGHT", test, "LEFT", -4, 0)
-		nextCard:SetScript("OnClick", function()
-			local cards = GroupCards(CARD.group)
-			for i, id in ipairs(cards) do
-				if id == CARD.view then
-					CARD.view = cards[i % #cards + 1]
-					break
-				end
-			end
-			preview:Refresh()
-			kit.Refresh()
-		end)
-		kit.Tooltip(nextCard, L["The preview plays the next card of the group."])
-		-- ...and its one switch for every card in it.
-		local groupPill = CreateFrame("Button", nil, detail)
-		ns.MakeSwitchLook(groupPill, 28, 14)
-		groupPill:SetPoint("RIGHT", nextCard, "LEFT", -8, 0)
-		local function GroupOn()
-			for _, id in ipairs(GroupCards(CARD.group)) do
-				if not ns.GetDB()[ns.CARD_BY_ID[id].on] then return false end
-			end
+		local function AllOn()
+			for _, key in ipairs(Keys()) do if not DB()[key] then return false end end
 			return true
 		end
-		groupPill:SetScript("OnClick", function()
-			local value = not GroupOn()
-			for _, id in ipairs(GroupCards(CARD.group)) do ns.GetDB()[ns.CARD_BY_ID[id].on] = value end
-			kit.Refresh()
-		end)
-		kit.Tooltip(groupPill, L["Turns every card in the group on or off."])
-		nextCard:Hide()
-		groupPill:Hide()
-
-		local bodyScroll, body = Scroll(detail, BODY_W)
-		local function PlaceBody()
-			bodyScroll:ClearAllPoints()
-			bodyScroll:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, (CARD.sel == "card" or CARD.sel == "gains" or IsGroup()) and -(28 + PREVIEW_H + 8) or -28)
-			bodyScroll:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -BAR_W, 0)
+		local line
+		line = list:Line(L[group.name], { opens = true, opensOff = true,
+			switch = { get = AllOn, set = function(on) for _, key in ipairs(Keys()) do Turn(key, on) end end,
+				tip = L["Turns every card in the group on or off."] },
+			value = function()
+				if list.open == line then return "" end
+				local on = {}
+				for _, event in ipairs(group.all) do if DB()[event.on] then on[#on + 1] = L[SHORT[event.id] or event.name] end end
+				if gains and DB().gainsCard then on[#on + 1] = L["Gains"] end
+				return #on > 0 and Fitting(line, on) or L["None"]
+			end })
+		line.switch.searchSkip, line.group = true, group
+		groupLines[#groupLines + 1] = line
+		line.sub.host.openSection = function()
+			if not Home() then Go("home") end
+			P.Open(line, true)
 		end
-
-		-------------------------------------------------------- a card's settings
-		local card = Frame(body)
-		card:SetPoint("TOPLEFT", body, "TOPLEFT")
-		card:SetSize(BODY_W, 1)
-		-- (The look's rows in one rounded panel, behind them: Layout sizes it.)
-		local panelBox = Frame(card)
-		panelBox:SetPoint("TOPLEFT", card, "TOPLEFT")
-		panelBox:SetSize(BODY_W, 1)
-		panelBox.searchSkip = true
-		Round(panelBox, RAISED, RAISED_EDGE, 8)
-		local function Block(height)
-			local block = Frame(card)
-			block:SetSize(BODY_W, height)
-			return block
-		end
-
-		-- What a change writes: the card's own, or its card type's.
-		local scope = Block(26)
-		Round(scope, WELL, WELL_EDGE, 8) -- (one rounded bar, the lit half a rounded box in it)
-		local function Segment(x, value)
-			local button = RoundButton(scope, BODY_W / 2 - 4, 20)
-			button:SetPoint("LEFT", scope, "LEFT", x + 3, 0)
-			button.text = button.label
-			button.flat = true
-			button:Paint()
-			button:SetScript("OnClick", function()
-				CARD.scope = value
-				-- (All of its type: the list narrows to those cards; back to this card, it opens again.)
-				local style = CARD.sel == "card" and ns.CardBase(CARD.now)
-				local info = style and ns.CARD_STYLE_BY_ID[style]
-				if value == "all" and info then
-					CARD.filter = { "look", style, L[info.name] }
-					CARD.scopeFilter = true
-				elseif CARD.scopeFilter then
-					CARD.filter = nil
-					CARD.scopeFilter = nil
-				end
-				if Relayout then Relayout() end
-				kit.Refresh()
-				Layout()
+		local function Row(id, name, key, tip, event)
+			local row = line.sub:Line(name, { go = function() Go(id == "gains" and "gains" or "card", id ~= "gains" and id or nil) end,
+				switch = { key = key, set = function(on) Turn(key, on) end, tip = tip } })
+			row.cardId = id
+			rows[id] = row
+			function row.fit(self)
+				local on = DB()[key] and not NeedsOff(event)
+				self.text:SetTextColor(on and 1 or 0.5, on and 1 or 0.5, on and 1 or 0.52)
+				return 36
+			end
+			row:HookScript("OnEnter", function(self)
+				rowEye.On(self, "RIGHT", -84)
+				Point(id, nil)
 			end)
-			return button
+			return row
 		end
-		local oneButton, allButton = Segment(0, "one"), Segment(BODY_W / 2 + 1, "all")
-		oneButton.text:SetText(L["Only this card"])
-		kit.Tooltip(oneButton, L["A change below is this card's alone."])
-		kit.Tooltip(allButton, L["A change below is for every card of this type, lit in the list. A card keeps what it was given of its own."])
-
-		-- The card type it starts from, and how much it has of its own.
-		-- (As tall as one of the look's rows, so the rows under it keep one step: 2026-12-21.)
-		-- (A card of its own, under the scope bar, its edge a little gold: the one choice the rest rests on.)
-		local lookRow = Block(40)
-		Round(lookRow, RAISED, { 0.38, 0.3, 0.1, 0.9 }, 8)
-		local lookName = kit.Label(lookRow, "GameFontHighlight", L["Type"])
-		lookName:SetPoint("LEFT", lookRow, "LEFT", CELL_LEFT, 0)
-		-- (For "all of its type": the type's name, plain, where the card's own Look would be.)
-		local lookType = kit.Label(lookRow, "GameFontHighlight", "")
-		lookType:SetPoint("LEFT", lookRow, "LEFT", CELL_LEFT + CELL_NAME + 4, 0)
-		lookType.searchSkip = true
-		lookType:Hide()
-		-- (A choice the pointer's over: on the preview, nothing saved.)
-		local function Try(swap)
-			wipe(TRIAL)
-			if swap then
-				for field, value in pairs(swap) do TRIAL[field] = value end
-			end
-			Changed()
-		end
-		-- The card type of the cards a change is written to: the first's, and
-		-- whether they differ (a group's).
-		local function LookNow()
-			local first, mixed
-			for i, id in ipairs(Targets()) do
-				local style = ns.CardBase(id)
-				if i == 1 then first = style elseif style ~= first then mixed = true end
-			end
-			return first, mixed
-		end
-		local base = ValueButton(kit, lookRow, 190)
-		base:SetPoint("LEFT", lookRow, "LEFT", CELL_LEFT + CELL_NAME + 4, 0)
-		base.searchLabel = L["Type"]
-		kit.Tooltip(base, L["The card type this card starts from."])
-		base.Refresh = function(self)
-			local style, mixed = LookNow()
-			local info = style and ns.CARD_STYLE_BY_ID[style]
-			if mixed or not info then return self:Set("look", nil, mixed and L["Mixed"] or "", 0.95, 0.75, 0.25) end
-			local r, g, b = TypeColor(style)
-			self:Set("look", SpotOf(style), L[info.name], r, g, b)
-		end
-		base:SetScript("OnClick", function(self)
-			local style, mixed = LookNow()
-			local items = {}
-			for _, choice in ipairs(StyleChoices(not IsGroup() and CARD.now or nil)) do
-				if choice.value == "follow" then
-					items[#items + 1] = { value = "follow", text = L["Follows"], tip = choice.tip, kind = "word", word = "~" }
-				elseif choice.value then
-					local r, g, b = TypeColor(choice.value)
-					items[#items + 1] = { value = choice.value, text = choice.text, kind = "look", spot = SpotOf(choice.value),
-						rgb = { r, g, b } }
-				end
-			end
-			local follows = not IsGroup() and ns.GetDB()["cardBase_" .. CARD.now] == "follow"
-			OpenPicker({ anchor = self,
-				columns = { { kind = "look", cols = 5, tw = 78, th = 52, items = items } },
-				lit = function(value)
-					if follows then return value == "follow" end
-					return not mixed and value == style
-				end,
-				try = function(value) Try(value and value ~= "follow" and { Base = value } or nil) end,
-				pick = function(value)
-					for _, id in ipairs(Targets()) do ns.GetDB()["cardBase_" .. id] = value end
-					Changed()
-					kit.Refresh()
-					Layout()
-				end,
-				done = function() Try() end })
-		end)
-		local ownReset = RoundButton(lookRow, 84, 22)
-		ownReset:SetPoint("RIGHT", lookRow, "RIGHT", -6, 0)
-		ownReset:SetScript("OnClick", function()
-			if CARD.scope == "all" and not IsGroup() and CARD.now ~= "sleepBag" then
-				local db = ns.GetDB()
-				for _, field in ipairs(ns.CARD_FIELDS) do db[ns.CardStyleKey(field[1], ns.CardBase(CARD.now))] = "default" end
-			else
-				for _, id in ipairs(Targets()) do
-					for _, each in ipairs(GROUPS) do Follow(id, each) end
-				end
-			end
-			Changed()
-			kit.Refresh()
-		end)
-		kit.Tooltip(ownReset, L["Puts the settings changed here back: this card's own, or your changes to its card type."])
-
-		-- The look's rows: the card's own settings, or its type's.
-		local isField = {}
-		for _, field in ipairs(ns.CARD_FIELDS) do isField[field[1]] = true end
-		local fields = {}
-		local function All() return CARD.sel == "card" and CARD.scope == "all" and CARD.now ~= "sleepBag" end
-		-- (A group's: what its first card has shows; a change goes to every card of it.)
-		local function FieldOf(key)
-			local field = type(key) == "string" and key:match("^card(%u%w*)$")
-			if not (field and isField[field]) then return key end
-			fields[field] = fields[field] or {
-				get = function()
-					if All() then return ns.CardStyleRaw(ns.CardBase(CARD.now), field) end
-					return ns.CardRaw(CARD.now, field)
-				end,
-				set = function(value)
-					if All() then
-						ns.GetDB()[ns.CardStyleKey(field, ns.CardBase(CARD.now))] = value
-					else
-						for _, id in ipairs(Targets()) do ns.GetDB()[ns.CardKey(field, id)] = value end
-					end
-				end,
-			}
-			return fields[field]
-		end
-		local own = {
-			Is = function(each)
-				if not All() then
-					for _, id in ipairs(Targets()) do
-						if OwnGroup(id, each) then return true end
-					end
-					return false
-				end
-				local style = ns.CardBase(CARD.now)
-				for _, field in ipairs(each[2]) do
-					if ns.CardStyleIsOwn(style, field) then return true end
-				end
-				return false
-			end,
-			Put = function(each)
-				if not All() then
-					for _, id in ipairs(Targets()) do Follow(id, each) end
-					return
-				end
-				local db, style = ns.GetDB(), ns.CardBase(CARD.now)
-				for _, field in ipairs(each[2]) do db[ns.CardStyleKey(field, style)] = "default" end
-			end,
-			Tip = function()
-				if All() then return L["Changed from the card type; click to reset it."] end
-				if IsGroup() then return L["Changed for some of these cards; click to reset it for all."] end
-				return L["This card's own setting; click to reset it."]
-			end,
-		}
-
-		-- The icon's own picture: a button after the Icon tick opening every icon
-		-- the game has (IconBrowser.lua). Right-click: back to the event's own.
-		local function PutIcon(key, icon)
-			if IsGroup() then
-				for _, id in ipairs(Targets()) do ns.GetDB()[ns.CardKey("Icon", id)] = icon end
-			else
-				ns.GetDB()[key] = icon
-			end
-		end
-		local browser = ns.IconBrowser(canvas, function(key, icon)
-			PutIcon(key, icon)
-			Changed()
-			kit.Refresh()
-		end)
-		local looks = {} -- (the two grids: a card's, the Sleeping bag line's)
-		local function IconButton(parent, after)
-			local button = CreateFrame("Button", nil, parent)
-			button:SetSize(22, 22)
-			button:SetPoint("LEFT", after.Text or after.text or after, "RIGHT", 10, 0)
-			local border = button:CreateTexture(nil, "BACKGROUND")
-			border:SetAllPoints()
-			border:SetColorTexture(0.45, 0.38, 0.2, 1)
-			local icon = button:CreateTexture(nil, "ARTWORK")
-			icon:SetPoint("TOPLEFT", 2, -2)
-			icon:SetPoint("BOTTOMRIGHT", -2, 2)
-			icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-			kit.Tooltip(button, L["Click to pick an icon; right-click to reset it."])
-			button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-			button:SetScript("OnClick", function(self, mouse)
-				local key = All() and ns.CardStyleKey("Icon", ns.CardBase(CARD.now)) or ns.CardKey("Icon", CARD.now)
-				if mouse == "RightButton" then
-					PutIcon(key, "default")
-					Changed()
-					kit.Refresh()
-					return
-				end
-				browser:Open(self, key, PreviewLook().combatIconIn)
-			end)
-			button.Refresh = function() icon:SetTexture(PreviewLook().combatIconIn) end
-			button.ownVisibility = true
-			kit.AddControl(button)
-			return button
-		end
-		local function Look(bagLine)
-			local holder = Block(1)
-			local anchor = CreateFrame("Frame", nil, holder)
-			anchor:SetSize(1, 1)
-			anchor:SetPoint("TOPLEFT")
-			holder.grid = LookGrid(kit, holder, kit.Stack(anchor, "label"), FieldOf, Changed, own,
-				not bagLine and function(after) IconButton(holder, after) end, bagLine)
-			return holder
-		end
-		looks.card = Look(false)
-		if not ns.isRetail then looks.line = Look(true) end -- (no such bag there)
-
-		-- Where it shows (2026-12-21, as the Tint page's): a rounded card with the name and one pill,
-		-- Always or Set below; a click opens its Show in row under it, made as the card's first picked.
-		local SHOW_H = 36
-		local SHOW_OPEN_H = 34 + 28 + grid.headingHeight + 8
-		local shows = Block(SHOW_H)
-		Round(shows, RAISED, RAISED_EDGE, 8)
-		local showsName = kit.Label(shows, "GameFontHighlight", L["Show in"])
-		showsName:SetPoint("TOPLEFT", shows, "TOPLEFT", CELL_LEFT, -11)
-		local showPill = ValueButton(kit, shows, 150)
-		showPill:SetPoint("TOPRIGHT", shows, "TOPRIGHT", -8, -6)
-		kit.Tooltip(showPill, L["Where and when the card shows. Click to change."])
-		local function PaintShow()
-			local always = ns.GetDB()["cardAlways_" .. tostring(CARD.now)]
-			showPill:Set("plain", always and L["Always"] or L["Set below"])
-		end
-		showPill.Refresh = PaintShow
-		showPill:SetScript("OnClick", function()
-			CARD.showOpen = not CARD.showOpen
-			kit.Refresh()
-			Layout()
-			C_Timer.After(0, Layout)
-		end)
-		local function Drawer(id)
-			if drawers[id] then return drawers[id] end
-			local event = ns.CARD_BY_ID[id]
-			local key, alwaysKey = "card:" .. id, "cardAlways_" .. id
-			local opts = event.fight and FIGHT_OPTS or STORY_OPTS
-			local function Key() return key end
-			local function SetAlways(value)
-				ns.GetDB()[alwaysKey] = value
-				PaintShow()
-			end
-			local parts = ns.ListRowParts(Key, columns, nil, SetAlways, opts)
-			local drawer = Frame(shows)
-			drawer:SetPoint("TOPLEFT", shows, "TOPLEFT", CELL_LEFT, -34)
-			drawer:SetSize(BODY_W - CELL_LEFT, 28 + grid.headingHeight)
-			local layout = { groups = event.fight and { ns.GRID_LOCATION } or { ns.GRID_COMBAT, ns.GRID_LOCATION }, edit = true }
-			local control = ns.GridRow(grid, drawer, 0, layout, {
-				band = 1,
-				always = { isOn = function() return ns.GetDB()[alwaysKey] and true or false end, set = SetAlways,
-					tip = L["Shows everywhere, so the other columns don't change anything."] },
-				menus = parts.menus,
-				rule = { key = Key, label = function() return L[event.name] end, grid = parts.grid,
-					words = parts.words, apply = parts.apply },
-			})
-			-- (The columns' names over its menus: without them they read "-".)
-			ns.GridHeadings(grid, drawer, drawer, 0, layout)
-			if control and control.SetPoint then
-				control:SetPoint("TOPLEFT", drawer, "TOPLEFT", 0, -grid.headingHeight - 2)
-			end
-			drawers[id] = drawer
-			return drawer
-		end
-
-		-- The card's own settings and its sounds, each with its switch (what its
-		-- Settings and Sounds pages' tabs had: "tabOn:Card:<id>:<part>"); the
-		-- look's is on its own header too.
-		local function PartKey(part) return ("tabOn:Card:%s:%s"):format(CARD.now, part) end
-		for _, event in ipairs(ns.CARD_EVENTS) do
-			for _, part in ipairs({ "settings", "style", "sounds" }) do
-				local key = ("tabOn:Card:%s:%s"):format(event.id, part)
-				ns.DEFAULTS[key] = true -- (on to start; /cine debug sweep: not a leak)
-				if ns.db and ns.db[key] == nil then ns.db[key] = true end
-				kit.RecordKey(content, key)
-			end
-		end
-		-- A card's head: its name, its switch, and (fold) what's in it and a click that opens it.
-		local function Section(text, part, tip, fold)
-			local block = Block(34)
-			if fold then
-				local hit = CreateFrame("Button", nil, block)
-				hit:SetAllPoints()
-				hit.searchSkip = true
-				hit.pageSwitch = false
-				hit:SetScript("OnClick", function()
-					if ns.CardPartOff(CARD.now, part) then return end
-					CARD.soundsOpen = not CARD.soundsOpen
-					kit.Refresh()
-					Layout()
-					C_Timer.After(0, Layout)
-				end)
-				block.hit = hit
-			end
-			local label = kit.Label(block, "GameFontNormal", text)
-			label:SetPoint("LEFT", block, "LEFT", CELL_LEFT, 0)
-			block.label, block.text = label, text
-			local pill = CreateFrame("Button", nil, block)
-			ns.MakeSwitchLook(pill, 28, 14)
-			pill:SetPoint("RIGHT", block, "RIGHT", -12, 0)
-			if fold then
-				block.summary = kit.Label(block, "GameFontDisableSmall", "")
-				block.summary:SetPoint("RIGHT", pill, "LEFT", -10, 0)
-			end
-			pill:SetScript("OnClick", function()
-				ns.GetDB()[PartKey(part)] = ns.CardPartOff(CARD.now, part) and true or false
-				Changed()
-				kit.Refresh()
-				Layout()
-			end)
-			kit.Tooltip(pill, tip)
-			block.pill, block.part = pill, part
-			return block
-		end
-		local lookHead = Section(L["Settings of its own"], "style",
-			L["Off, the card looks like its card type, whatever it was given of its own."])
-		local optionsHead = Section(L["Options"], "settings", L["Off, the card doesn't show."])
-		local function Holder(build)
-			local holder = Block(1)
-			local anchor = CreateFrame("Frame", nil, holder)
-			anchor:SetSize(1, 1)
-			anchor:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-			local stack = kit.Stack(anchor, "header")
-			build(kit, holder, stack)
-			holder.stack = stack
-			return holder
-		end
-		local options = Holder(BuildOptions)
-		-- (Placed from the start: Layout shows it only if it's tall enough, and a frame
-		-- never placed has no top to measure from: no card had its options, run q41da.)
-		options:SetPoint("TOPLEFT", card, "TOPLEFT", 8, 0)
-		-- (Each slider short enough for its value to fit the card, "10 s" was cut to "1(" in run
-		-- q17b6: Layout fits them once, as soon as the page has a place.)
-		for _, each in ipairs(options.stack.rows or {}) do
-			if each.control.WidestValue then each.control.trailing = 10 + math.ceil(each.control.WidestValue()) end
-		end
-		-- Sounds start shut, whatever card is picked (the user, 2026-12-21).
-		local soundsHead = Section(L["Sounds"], "sounds", L["Off, the card plays no sound."], true)
-		local sounds = Holder(BuildSounds)
-		-- (A rounded card round Options and one round Sounds, and one for Fine-tune: Layout sizes them.)
-		local function CardBox()
-			local box = Frame(card)
-			box:SetFrameLevel(card:GetFrameLevel())
-			box:SetPoint("TOPLEFT", card, "TOPLEFT")
-			box:SetSize(BODY_W, 1)
-			box.searchSkip = true
-			Round(box, RAISED, RAISED_EDGE, 8)
-			box:Hide()
-			return box
-		end
-		local fineBox, optionsBox, soundsBox = CardBox(), CardBox(), CardBox()
-
-		------------------------------------------------- every card's, and Gains
-		local every = Frame(body)
-		every:SetPoint("TOPLEFT", body, "TOPLEFT")
-		every:SetSize(BODY_W, 1)
-		do
-			local anchor = CreateFrame("Frame", nil, every)
-			anchor:SetSize(1, 1)
-			anchor:SetPoint("TOPLEFT")
-			local stack = kit.Stack(anchor, "header")
-			-- (One font for every card type at once.)
-			local function Mixed()
-				local first
-				for n, style in ipairs(ns.CARD_STYLES) do
-					local value = tostring(ns.CardStyleRaw(style.id, "Font"))
-					if n == 1 then first = value elseif value ~= first then return true end
-				end
-				return false
-			end
-			local font = ns.StyleFontChoices and kit.Dropdown(every, {
-				get = function() if Mixed() then return "mixed" end return ns.CardStyleRaw(ns.CARD_STYLES[1].id, "Font") end,
-				set = function(value)
-					if value == "mixed" then return end
-					for _, style in ipairs(ns.CARD_STYLES) do ns.GetDB()[ns.CardStyleKey("Font", style.id)] = value end
-				end,
-			}, function()
-				local choices = {}
-				if Mixed() then choices[1] = { value = "mixed", text = L["Mixed"] } end
-				local general = ns.GeneralStyleValue and ns.GeneralStyleValue("cardFont")
-				if general ~= nil then
-					choices[#choices + 1] = { value = "general",
-						text = ns.SharedStyleSource("cardFont") .. " (" .. ns.StyleFontName(general) .. ")" }
-				end
-				for _, choice in ipairs(ns.StyleFontChoices()) do choices[#choices + 1] = choice end
-				return choices
-			end, 220)
-			if font then
-				local label = stack:Add(kit.Label(every, "GameFontHighlight", L["Font"]), "label")
-				label:SetSize(90, 30)
-				label:SetJustifyV("MIDDLE")
-				font:SetPoint("LEFT", label, "RIGHT", 4, 0)
-				kit.Tooltip(font, L["The words' font, for every card type."])
-			end
-			BuildGeneral(kit, every, stack)
-		end
-		local gains = Frame(body)
-		gains:SetPoint("TOPLEFT", body, "TOPLEFT")
-		gains:SetSize(BODY_W, 1)
-		-- (2026-12-21: Gains' page as every card's: what it shows and its items in rounded cards, its spot a
-		-- row of its own with the others' look; its drawing is its own file's.)
-		local gainsBoxes, gainsSpot, gainsStage, PaintGainsStage = {}
-		do
-			if ns.Gains then ns.Gains.page = canvas end
-			for _, key in ipairs({ "gainsCard", "gainsQuality", "gainsHideChat" }) do kit.RecordKey(gains, key) end
-			-- The stage over it, as every card's has: the card's lines as they sit on the screen (a sample;
-			-- Test plays the real one).
-			gainsStage = CreateFrame("Frame", nil, detail)
-			gainsStage:SetSize(BODY_W, PREVIEW_H)
-			gainsStage:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -28)
-			gainsStage.searchSkip = true
-			if ns.LookDStage then ns.LookDStage(gainsStage) end
-			local function Lane(parent) return parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight") end
-			local lineA, metaA, lineB = Lane(gainsStage), Lane(gainsStage), Lane(gainsStage)
-			lineA:SetPoint("BOTTOMRIGHT", gainsStage, "BOTTOMRIGHT", -18, 22)
-			metaA:SetPoint("RIGHT", lineA, "LEFT", -10, 0)
-			lineB:SetPoint("RIGHT", metaA, "LEFT", -26, 0)
-			function PaintGainsStage()
-				local look = ns.CardLook and ns.CardLook()
-				local r, g, b = look and look.combatInR or 1, look and look.combatInG or 0.82, look and look.combatInB or 0
-				lineA:SetText(_G.GetCoinText and _G.GetCoinText(21400, " ") or "2g 14s")
-				metaA:SetText(L["Money"])
-				lineB:SetText(L["Skinning"] .. " 74")
-				for _, text in ipairs({ lineA, lineB }) do text:SetTextColor(r, g, b) end
-				metaA:SetTextColor(0.8, 0.8, 0.8)
-			end
-			gainsStage:Hide()
-			-- What it shows: a switch each, in one rounded card with the quality of the items (one value,
-			-- a click for the rest), as a card's own rows.
-			local ROW = CELL_ROW
-			local valueX = CELL_LEFT + CELL_NAME + 4
-			local shownCard = CreateFrame("Frame", nil, gains)
-			shownCard:SetFrameLevel(gains:GetFrameLevel())
-			shownCard:SetSize(BODY_W, 10 + (#ns.GAINS_ROWS + 1) * ROW)
-			shownCard.searchSkip = true
-			Round(shownCard, RAISED, RAISED_EDGE, 8)
-			local function Rowed(card, y, text)
-				local name = kit.Label(card, "GameFontHighlight", text)
-				name:SetPoint("TOPLEFT", card, "TOPLEFT", CELL_LEFT, -(y + 7))
-				return name
-			end
-			local function Switch(card, y, key, tip, x, right)
-				local pill = CreateFrame("Button", nil, card)
-				ns.MakeSwitchLook(pill, 28, 14)
-				if right then pill:SetPoint("RIGHT", card, "RIGHT", -12, 0) else pill:SetPoint("TOPLEFT", card, "TOPLEFT", x, -(y + 7)) end
-				pill.searchSkip = true
-				pill.Refresh = function(self) ns.PaintSwitchLook(self, ns.GetDB()[key] and true or false) end
-				pill:SetScript("OnClick", function(self)
-					local value = not ns.GetDB()[key]
-					if key == "gainsHideChat" then ns.GainsChat(value) else ns.GetDB()[key] = value end
-					kit.Refresh()
-				end)
-				kit.Tooltip(pill, tip)
-				kit.AddControl(pill)
-				card.pills = card.pills or {}
-				card.pills[key] = pill
-				return pill
-			end
-			for i, row in ipairs(ns.GAINS_ROWS) do
-				local y = 4 + (i - 1) * ROW
-				Rowed(shownCard, y, L[row[2]])
-				Switch(shownCard, y, row[1], L[row[3]], valueX)
-				kit.RecordKey(gains, row[1])
-			end
-			local qualityY = 4 + #ns.GAINS_ROWS * ROW
-			Rowed(shownCard, qualityY, L["Item quality"])
-			local quality = ValueButton(kit, shownCard, 190)
-			quality:SetPoint("TOPLEFT", shownCard, "TOPLEFT", valueX, -(qualityY + 2))
-			quality.searchLabel = L["Item quality"]
-			kit.Tooltip(quality, L["The lowest quality of the items it shows."])
-			quality.Refresh = function(self)
-				local now = ns.GetDB().gainsQuality or 0
-				for _, each in ipairs(ns.GAINS_QUALITY) do
-					if each[1] == now then self:Set("plain", L[each[2]]) end
-				end
-				self:SetEnabled(ns.GetDB().gainsItems and true or false)
-			end
-			quality:SetScript("OnClick", function(self)
-				local items = {}
-				for _, each in ipairs(ns.GAINS_QUALITY) do items[#items + 1] = { value = each[1], text = L[each[2]] } end
-				OpenPicker({ anchor = self,
-					columns = { { kind = "item", tw = 170, th = 22, items = items } },
-					lit = function(value) return value == (ns.GetDB().gainsQuality or 0) end,
-					pick = function(value)
-						ns.GetDB().gainsQuality = value
-						kit.Refresh()
-					end })
-			end)
-			-- Its chat lines: a card of its own, the name and one switch (as Show in's).
-			local chatCard = CreateFrame("Frame", nil, gains)
-			chatCard:SetFrameLevel(gains:GetFrameLevel())
-			chatCard:SetSize(BODY_W, 36)
-			chatCard.searchSkip = true
-			Round(chatCard, RAISED, RAISED_EDGE, 8)
-			local chatName = kit.Label(chatCard, "GameFontHighlight", L["Keep these lines out of chat"])
-			chatName:SetPoint("LEFT", chatCard, "LEFT", CELL_LEFT, 0)
-			Switch(chatCard, 0, "gainsHideChat", L["The chat lines for what the card shows aren't printed."], nil, true)
-			gainsBoxes[1], gainsBoxes[2] = shownCard, chatCard
-			shownCard.quality = quality
-			-- The spot: its row, as the card pages' own (Move it, or back to the default).
-			gainsSpot = Frame(gains)
-			gainsSpot:SetSize(BODY_W, 40)
-			Round(gainsSpot, RAISED, RAISED_EDGE, 8)
-			local spotName = kit.Label(gainsSpot, "GameFontHighlight", L["Position"])
-			spotName:SetPoint("LEFT", gainsSpot, "LEFT", CELL_LEFT, 0)
-			local function Moving() return ns.Gains and ns.Gains.State().moving end
-			local back = RoundButton(gainsSpot, 100, 22, L["Default spot"])
-			back:SetPoint("RIGHT", gainsSpot, "RIGHT", -8, 0)
-			local move = RoundButton(gainsSpot, 110, 22, L["Move the card"])
-			move:SetPoint("RIGHT", back, "LEFT", -6, 0)
-			local function PaintMove()
-				move.lit = Moving() and true or false
-				move:SetText(move.lit and L["Done"] or L["Move the card"])
-				move:Paint()
-			end
-			move:SetScript("OnClick", function()
-				ns.Gains.Moving(not Moving())
-				PaintMove()
-			end)
-			back:SetScript("OnClick", function()
-				ns.GetDB().gainsSpot = nil
-				if Moving() then ns.Gains.Moving(true) end
-			end)
-			kit.Tooltip(move, L["Drag the card where you want it."])
-			-- (Left as dragged once its settings are away: another row picked, or the page shut.)
-			gains:HookScript("OnHide", function()
-				if Moving() then
-					ns.Gains.Moving(false)
-					PaintMove()
-				end
-			end)
-			gainsSpot.moveButton, gainsSpot.backButton = move, back
-		end
-
-		----------------------------------------------------------------- painting
-		function Layout()
-			local y = 0
-			local function Put(block, height, inset)
-				block:ClearAllPoints()
-				block:SetPoint("TOPLEFT", card, "TOPLEFT", inset or 0, -y)
-				if inset then block:SetWidth(BODY_W - inset) end -- (inside its card's right edge too)
-				block:Show()
-				if height then block:SetHeight(height) end
-				y = y + block:GetHeight() + 4
-			end
-			if CARD.sel == "card" or IsGroup() then
-				-- (A group: the look's rows for all its cards, and nothing of a card's alone.)
-				local grouped = IsGroup()
-				local bag = not grouped and CARD.now == "sleepBag"
-				local styleOff = not grouped and ns.CardPartOff(CARD.now, "style")
-				if bag or grouped then scope:Hide() else Put(scope) end
-				-- (The Sleeping bag's line has no card type: its card is only the Reset, and only when it has changes.)
-				if bag and #OwnNames(CARD.now) == 0 then lookRow:Hide() else Put(lookRow) end
-				local boxTop = y -- (the settings' card starts under the Type card)
-				-- (Its Look is of the card, not of "all of its type".)
-				local ownLook = grouped or CARD.scope ~= "all"
-				base:SetShown(ownLook and not bag)
-				lookName:SetShown(not bag)
-				lookType:SetShown(not ownLook and not bag)
-				-- (Its switch only when there's something for it to switch off.)
-				if not grouped and (styleOff or #OwnNames(CARD.now) > 0) then Put(lookHead) else lookHead:Hide() y = y + 3 end
-				local lookHolder, holderY
-				for kind, holder in pairs(looks) do
-					local shown = not styleOff and (kind == "line") == bag
-					if shown then
-						lookHolder, holderY = holder, y
-						Put(holder, holder.grid:GetHeight())
-					else
-						holder:Hide()
-					end
-				end
-				-- (One rounded panel round the look's rows, from Look to Stays; Fine-tune's its own, under it.)
-				panelBox:ClearAllPoints()
-				panelBox:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -boxTop)
-				if lookHolder then
-					local foldAt = holderY + lookHolder.grid.foldTop
-					panelBox:SetSize(BODY_W, math.max(1, holderY + lookHolder.grid.splitY - boxTop))
-					fineBox:ClearAllPoints()
-					fineBox:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -foldAt)
-					fineBox:SetSize(BODY_W, math.max(1, y - 4 - foldAt))
-					fineBox:Show()
-				else
-					panelBox:SetSize(BODY_W, math.max(1, y - 4 - boxTop))
-					fineBox:Hide()
-				end
-				panelBox:Show()
-				if grouped then
-					shows:Hide()
-					optionsHead:Hide()
-					options:Hide()
-					optionsBox:Hide()
-					soundsHead:Hide()
-					sounds:Hide()
-					soundsBox:Hide()
-				else
-					Put(shows, CARD.showOpen and SHOW_OPEN_H or SHOW_H)
-					-- (No settings of its own: no header, unless switched off before.)
-					local optionsDeep = Depth(options)
-					if optionsDeep < 2 and not ns.CardPartOff(CARD.now, "settings") then
-						optionsHead:Hide()
-						options:Hide()
-						optionsBox:Hide()
-					else
-						local top = y
-						Put(optionsHead)
-						Put(options, optionsDeep + 6, 8) -- (room under its last line)
-						if not options.fitted and options:GetLeft() then
-							options.fitted = true
-							options.stack:FitInline()
-						end
-						optionsBox:ClearAllPoints()
-						optionsBox:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -top)
-						optionsBox:SetSize(BODY_W, math.max(1, y - 4 - top))
-						optionsBox:Show()
-					end
-					-- (A card with no sound rules of its own has no Sounds card, as with no Options.)
-					local noSounds = ns.CardSoundCount and ns.CardSoundCount(CARD.now) == nil
-						and not ns.CardPartOff(CARD.now, "sounds")
-					if bag or noSounds then soundsHead:Hide() sounds:Hide() soundsBox:Hide() else
-						local top = y
-						Put(soundsHead)
-						-- (Shut to start: its rules come only as the head is opened, and not while it's switched off.)
-						if ns.CardPartOff(CARD.now, "sounds") or not CARD.soundsOpen then
-							sounds:Hide()
-						else
-							Put(sounds, math.max(1, Depth(sounds)), 8)
-						end
-						soundsBox:ClearAllPoints()
-						soundsBox:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -top)
-						soundsBox:SetSize(BODY_W, math.max(1, y - 4 - top))
-						soundsBox:Show()
-					end
-				end
-				card:SetHeight(y)
-				body:SetHeight(y + 8)
-			else
-				panelBox:Hide()
-				if CARD.sel == "gains" then
-					-- (Each part in a rounded card, a step apart; then its spot's row.)
-					local gy = 0
-					for _, box in ipairs(gainsBoxes) do
-						box:ClearAllPoints()
-						box:SetPoint("TOPLEFT", gains, "TOPLEFT", 0, -gy)
-						box:Show()
-						gy = gy + box:GetHeight() + 4
-					end
-					gainsSpot:ClearAllPoints()
-					gainsSpot:SetPoint("TOPLEFT", gains, "TOPLEFT", 0, -gy)
-					gy = gy + gainsSpot:GetHeight() + 4
-					gains:SetHeight(gy)
-					body:SetHeight(gy + 8)
-				else
-					every:SetHeight(math.max(1, Depth(every)))
-					body:SetHeight(every:GetHeight() + 8)
-				end
-			end
-		end
-
-		CARD.layout = Layout -- (Fine-tune's head lays the cards out again as it opens)
-
-		function Repaint()
-			local db = ns.GetDB()
-			local base2 = CARD.sel == "card" and CARD.scope == "all" and ns.CardBase(CARD.now)
-			local grouped = IsGroup()
-			for group, head in pairs(heads) do
-				local lit = (grouped and CARD.group == group) or head.over
-				head.label:SetTextColor(lit and 1 or 0.5, lit and 0.82 or 0.5, lit and 0 or 0.5)
-			end
-			pickBox.row = nil
-			for _, row in ipairs(rows) do
-				local picked = (CARD.sel == "card" and row.id == CARD.now) or row.id == CARD.sel
-				local event = ns.CARD_BY_ID[row.id]
-				local shared = base2 and event and ns.CardBase(row.id) == base2 or grouped and row.group == CARD.group
-				if picked and row:IsShown() then
-					pickBox:ClearAllPoints()
-					pickBox:SetAllPoints(row)
-					pickBox.row = row
-					hoverBox:Hide()
-				end
-				-- (The cards the change reaches: a faint rounded box each, made the first time.)
-				local share = shareBoxes[row]
-				if shared and not picked and row:IsShown() then
-					if not share then
-						share = MakeBox(LEVEL + 2, SHARED, CLEAR)
-						shareBoxes[row] = share
-					end
-					share:ClearAllPoints()
-					share:SetAllPoints(row)
-					share:Show()
-				elseif share then
-					share:Hide()
-				end
-				if event then
-					row.dot:SetColorTexture(TypeColor(ns.CardBase(row.id)))
-				else
-					row.dot:SetColorTexture(1, 0.82, 0, 1)
-				end
-				local on = not row.key or db[row.key] and (not (event and event.needs) or db[ns.CARD_BY_ID[event.needs].on])
-				row.name:SetAlpha(on and 1 or 0.45)
-				if row.pill then ns.PaintSwitchLook(row.pill, db[row.key] and true or false) end
-			end
-			pickBox:SetShown(pickBox.row ~= nil)
-			if grouped then
-				local count = 0
-				for _, each in ipairs(GROUPS) do
-					if own.Is(each) then count = count + 1 end
-				end
-				ownReset:SetShown(count > 0)
-				ownReset:SetText(L["Reset (%d)"]:format(count))
-				ns.PaintSwitchLook(groupPill, GroupOn())
-				return
-			end
-			if CARD.sel ~= "card" then return end
-			local style = ns.CardBase(CARD.now)
-			local info = ns.CARD_STYLE_BY_ID[style]
-			local typeName = info and L[info.name] or L["Lower third"]
-			local users = #ns.CardStyleUsers(style)
-			allButton.text:SetText(L["All %s cards (%d)"]:format(typeName, users))
-			lookType:SetText(typeName)
-			for _, button in ipairs({ oneButton, allButton }) do
-				local on = (button == allButton) == (CARD.scope == "all")
-				button.lit = on
-				button:Paint()
-			end
-			local count = 0
-			if CARD.scope == "all" and CARD.now ~= "sleepBag" then
-				for _, each in ipairs(GROUPS) do
-					for _, field in ipairs(each[2]) do
-						if ns.CardStyleIsOwn(style, field) then count = count + 1 break end
-					end
-				end
-			else
-				count = #OwnNames(CARD.now)
-			end
-			ownReset:SetShown(count > 0)
-			ownReset:SetText(L["Reset (%d)"]:format(count))
-			for _, head in ipairs({ lookHead, optionsHead, soundsHead }) do
-				ns.PaintSwitchLook(head.pill, not ns.CardPartOff(CARD.now, head.part))
-			end
-			-- (Sounds: a + or - on its name, and what's in it, or Off.)
-			local soundsOff = ns.CardPartOff(CARD.now, "sounds")
-			soundsHead.label:SetText((CARD.soundsOpen and not soundsOff and "- " or "+ ") .. soundsHead.text)
-			local rules = ns.CardSoundCount and ns.CardSoundCount(CARD.now)
-			soundsHead.summary:SetText(soundsOff and L["Off"] or rules and
-				(rules == 1 and L["1 rule"] or L["%d rules"]:format(rules)) or "")
-		end
-
-		function Select(id)
-			ClosePicker()
-			if id == "all" or id == "gains" then
-				CARD.sel = id
-			else
-				-- (A card's Show in and Sounds start shut, whichever was open before.)
-				if CARD.now ~= id then CARD.showOpen, CARD.soundsOpen = false, false end
-				CARD.sel, CARD.now = "card", id
-			end
-			bodyScroll:SetVerticalScroll(0)
-			kit.Refresh()
-			Layout()
-			C_Timer.After(0, Layout)
-		end
-		-- A group's page (2026-12-21): the first of its cards plays in the preview.
-		local function SelectGroup(name)
-			ClosePicker()
-			local cards = GroupCards(name)
-			if not cards[1] then return end
-			CARD.sel, CARD.group, CARD.scope = "group", name, "one"
-			CARD.showOpen, CARD.soundsOpen = false, false
-			CARD.now, CARD.view = cards[1], cards[1]
-			bodyScroll:SetVerticalScroll(0)
-			kit.Refresh()
-			Layout()
-			C_Timer.After(0, Layout)
-		end
-		ns.CardGroupPick = SelectGroup
-
-		-- Last of the page's refreshes: which part shows, and each at its height.
-		local watch = CreateFrame("Frame", nil, content)
-		watch:SetSize(1, 1)
-		watch:Hide()
-		watch.pageSwitch = false
-		watch.Refresh = function()
-			local grouped = IsGroup()
-			local isCard = CARD.sel == "card" or grouped
-			card:SetShown(isCard)
-			every:SetShown(CARD.sel == "all")
-			gains:SetShown(CARD.sel == "gains")
-			gainsStage:SetShown(CARD.sel == "gains")
-			if CARD.sel == "gains" then PaintGainsStage() end
-			preview:SetShown(isCard)
-			test:SetShown(isCard or CARD.sel == "gains") -- (Gains plays its own, on the screen)
-			nextCard:SetShown(grouped)
-			groupPill:SetShown(grouped)
-			PlaceBody()
-			if grouped then
-				name:SetText(("%s (%d)"):format(L[CARD.group], #GroupCards(CARD.group)))
-				for _, drawer in pairs(drawers) do drawer:Hide() end
-			elseif isCard then
-				local event = ns.CARD_BY_ID[CARD.now] or ns.CARD_EVENTS[1]
-				CARD.now = event.id
-				name:SetText(L[event.name])
-				-- (Its Show in row only while the Show in pill is open.)
-				Drawer(event.id)
-				for id, drawer in pairs(drawers) do drawer:SetShown(id == event.id and CARD.showOpen == true) end
-				PaintShow()
-			else
-				name:SetText(CARD.sel == "gains" and L["Gains"] or L["All cards"])
-			end
-			Repaint()
-			Layout()
-		end
-		kit.AddControl(watch)
-
-		-- (As tall as the window shows: the list and the settings scroll, not the page.)
-		local function Fit()
-			local scroll = content:GetParent()
-			local top, mine = content:GetTop(), area:GetTop()
-			local view = scroll and scroll:GetHeight() or 0
-			if not (top and mine and view > 0) then return end
-			-- (The page is its lowest widget plus 16: under that, no page scroll.)
-			area:SetHeight(math.max(360, view - (top - mine) - 24))
-		end
-		local function Show()
-			Fit()
-			kit.Refresh()
-			C_Timer.After(0, function()
-				Fit()
-				Layout()
-			end)
-		end
-
-		-- (A row shown and scrolled to: links, /cine find and the tests.)
-		function ns.CardEventFlash(id)
-			-- (Its row is in the list: whatever the list was narrowed to is let go.)
-			if (CARD.find ~= "" or CARD.filter) and rows[id] and not rows[id]:IsShown() then
-				CARD.filter = nil
-				search:SetText("")
-				CARD.find = ""
-				Relayout()
-			end
-			Select(id)
-			local row = rows[id]
-			if row then
-				local _, _, _, _, y = row:GetPoint(1)
-				local room = math.max(0, list:GetHeight() - listScroll:GetHeight())
-				listScroll:SetVerticalScroll(math.max(0, math.min(room, -(y or 0) - 40)))
-			end
-		end
-		-- (What the page tests read.)
-		ns.cardEventsPage = { rows = rows, list = list, area = area, preview = preview, scope = scope,
-			one = oneButton, all = allButton, look = base, looks = looks, options = options, sounds = sounds,
-			listScroll = listScroll, bodyScroll = bodyScroll, canvas = canvas,
-			Pick = function(id) Select(id) end, Picked = function() return CARD.sel == "card" and CARD.now or CARD.sel end,
-			Scope = function() return CARD.scope end,
-			SetScope = function(value) CARD.scope = value kit.Refresh() end,
-			Fine = function(value) CARD.fine = value kit.Refresh() Layout() end,
-			-- (2026-12-21: Fine-tune, Show in and Sounds as cards of their own.)
-			fineBox = fineBox, optionsBox = optionsBox, soundsBox = soundsBox, shows = shows, showPill = showPill,
-			soundsHead = soundsHead, optionsHead = optionsHead,
-			ShowIn = function(value) CARD.showOpen = value kit.Refresh() Layout() end,
-			Sounds = function(value) CARD.soundsOpen = value kit.Refresh() Layout() end,
-			Drawers = drawers,
-			StyleChoices = StyleChoices, SpotOf = SpotOf, FieldOf = FieldOf,
-			-- (2026-12-21: the search, the filter, the groups and the pickers.)
-			heads = heads, search = search, filterButton = filterButton, nextCard = nextCard, groupPill = groupPill,
-			-- (2026-12-21: the rounded boxes.)
-			panels = panels, pickBox = pickBox, hoverBox = hoverBox, panelBox = panelBox, test = test, scopeBar = scope,
-			-- (The words typed; its script run once more: the same words do nothing.)
-			Find = function(words)
-				search:SetText(words or "")
-				local typed = search:GetScript("OnTextChanged")
-				if typed then typed(search) end
-			end,
-			Filter = function(kind, id)
-				CARD.filter = kind and { kind, id, id } or nil
-				Relayout()
-			end,
-			FilterNow = function() return CARD.filter end, lookType = lookType, typeBox = lookRow,
-			Relayout = Relayout, OpenFilter = OpenFilter, PickGroup = SelectGroup,
-			Group = function() return IsGroup() and CARD.group or nil end,
-			-- (2026-12-21: Gains' page.)
-			gains = gains, gainsStage = gainsStage, gainsBoxes = gainsBoxes, gainsSpot = gainsSpot,
-			Viewed = Viewed, Targets = function() return { unpack(Targets()) } end, Trial = TRIAL }
-
-		canvas:SetScript("OnShow", kit.PageShown(Show, content))
-		canvas:HookScript("OnHide", ClosePicker)
+		for _, event in ipairs(group.all) do Row(event.id, L[event.name], event.on, CardTip(event), event) end
+		if gains then Row("gains", L["Gains"], "gainsCard", L["What you gained, in one line once you're done: items, money, skills..."]) end
 	end
-	ns.LazyPageBody(canvas, "Card Vision", MakeBody)
+	function spec.opened(row)
+		if not row.group then return end
+		CARD.group = row.group.name
+		for _, event in ipairs(row.group.all) do
+			if event.id == CARD.now then return end
+		end
+		CARD.now = row.group.all[1].id
+	end
+
+	-- Home: one font for every card type, and what's for every card.
+	local function MixedFont()
+		local first
+		for n, style in ipairs(ns.CARD_STYLES) do
+			local value = tostring(ns.CardStyleRaw(style.id, "Font"))
+			if n == 1 then first = value elseif value ~= first then return true end
+		end
+		return false
+	end
+	local every = P.Card({ when = Home, gap = 12 })
+	every:Line(L["Font"], { at = true, button = P.Drop({
+		get = function() return MixedFont() and "mixed" or ns.CardStyleRaw(ns.CARD_STYLES[1].id, "Font") end,
+		set = function(value)
+			if value == "mixed" then return end
+			for _, style in ipairs(ns.CARD_STYLES) do DB()[ns.CardStyleKey("Font", style.id)] = value end
+		end }, function() return Fonts("cardFont", MixedFont() and { value = "mixed", text = L["Mixed"] } or nil)() end,
+		L["The words' font, for every card type."]) })
+	local general = P.More({ when = Home })
+	general:Line(L["Keep clear of the chat"], { switch = { key = "cardClearChat", tip = L["Moves lower third cards up so they don't cover the chat."] } })
+	Held(general:Line(L["Keep clear of the camera notch"], { switch = { key = "cardNotchClear", tip = L["Moves top bar cards beside a Mac's camera notch when the game's Notch Mode lets the screen run under it. Only on a screen with a camera notch."] } }),
+		function() return ns.NotchPresent and ns.NotchPresent() end, L["Only on a screen with a camera notch."])
+	local function Leatrix(key)
+		return function(value)
+			DB()[key] = value
+			if ns.RefreshLeatrixBar then ns.RefreshLeatrixBar() end
+		end
+	end
+	-- (Retail's Leatrix Plus has no flight bar.)
+	local function HasLeatrix() return not ns.isRetail and ns.AddonUp("Leatrix_Plus") end
+	Held(general:Line(L["Use Leatrix Plus flight times"], { switch = { key = "cardDepartureLeatrix", set = Leatrix("cardDepartureLeatrix"), tip = L["On a route you haven't flown, the Flight departure card and its line use the time on Leatrix Plus's flight bar. Needs Show flight times turned on in Leatrix Plus."] } }),
+		HasLeatrix, L["Only with Leatrix Plus, on WoW Forever."])
+	Held(general:Line(L["Hide Leatrix Plus's flight bar"], { switch = { key = "cardDepartureLeatrixHide", set = Leatrix("cardDepartureLeatrixHide"),
+		tip = L["Keeps its flight bar out of sight. Its flight times are still used."] } }),
+		function() return HasLeatrix() and DB().cardDepartureLeatrix end, L["Only with Leatrix Plus's flight times in use."])
+
+	-- A card: its look --------------------------------------------------------------------------------------------------
+	-- A row for a look setting: its name gold while the card has its own, a right-click on it puts that back.
+	local owned = {}
+	local function Owned(row, fields, tip)
+		local name = CreateFrame("Button", nil, row)
+		name:SetPoint("TOPLEFT")
+		name:SetSize(AT - 8, 36)
+		name:SetFrameLevel(row:GetFrameLevel() + 3)
+		name:RegisterForClicks("RightButtonUp")
+		name.searchSkip = true
+		name:SetScript("OnClick", function()
+			if not (P.On() and IsOwn(fields)) then return end
+			GameTooltip:Hide()
+			Clear(fields)
+			Changed()
+		end)
+		name:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(row.label, 1, 0.82, 0)
+			if tip then GameTooltip:AddLine(tip, 1, 1, 1, true) end
+			if IsOwn(fields) then GameTooltip:AddLine(L["This card's own. Right-click to reset it."], 0.7, 0.7, 0.7, true) end
+			GameTooltip:Show()
+		end)
+		name:SetScript("OnLeave", GameTooltip_Hide)
+		row.ownName, row.ownFields = name, fields
+		owned[#owned + 1] = row
+		return row
+	end
+	local function Slide(box, label, field, how)
+		how.get, how.set = function() return Raw(field) end, function(value) Put(field, value) end
+		how.label = label
+		local row = box:Line(label, { when = how.when, slider = how })
+		row.slider.noSettingId = true -- (the open card's: no one setting for /cine find, which opens a card's by its own id)
+		return Owned(row, { field }, how.tip)
+	end
+	local function Tick(box, label, field, tip, when)
+		return Owned(box:Line(label, { when = when, switch = { tip = tip, get = function() return Raw(field) == true end,
+			set = function(value) Put(field, value) end } }), { field }, tip)
+	end
+	-- (moving: pointing at one plays it.)
+	local function Pick(box, label, field, choices, tip, when, moving)
+		local row = box:Line(label, { when = when, picks = { choices = choices, tip = tip, get = function() return Raw(field) end,
+			set = function(value) Put(field, value) end } })
+		for _, button in ipairs(row.picks.buttons) do
+			button:HookScript("OnEnter", function(self) if P.On() then Point(nil, { [field] = self.value }, moving) end end)
+			button:HookScript("OnLeave", function()
+				Point(nil, nil)
+				StopPlaying()
+			end)
+		end
+		return Owned(row, { field }, tip)
+	end
+	local function Drop(box, label, field, choices, tip, when)
+		return Owned(box:Line(label, { at = true, when = when, button = P.Drop({ get = function() return Raw(field) end,
+			set = function(value) Put(field, value) end }, choices, tip) }), { field }, tip)
+	end
+	local function Dot(parent, size, r, g, b, layer)
+		local disc = parent:CreateTexture(nil, layer or "ARTWORK")
+		disc:SetTexture(ns.HELP_DISC)
+		disc:SetSize(size, size)
+		disc:SetPoint("CENTER")
+		disc:SetVertexColor(r, g, b)
+		if disc.SetSnapToPixelGrid then disc:SetSnapToPixelGrid(false) end
+		if disc.SetTexelSnappingBias then disc:SetTexelSnappingBias(0) end
+		return disc
+	end
+	-- One round button in the color it has now; a click opens the game's colors. fields: its three settings.
+	local function ColorDot(row, x, fields, tip)
+		local button = CreateFrame("Button", nil, row)
+		button:SetSize(24, 24)
+		button:SetPoint("LEFT", row, "LEFT", x, 0)
+		button:SetFrameLevel(row:GetFrameLevel() + 2)
+		button.searchSkip = true
+		button.ring = Dot(button, 24, 0.5, 0.5, 0.52, "BACKGROUND")
+		Dot(button, 20, 0.1, 0.1, 0.11, "BORDER")
+		local color = Dot(button, 16, 1, 1, 1)
+		function button:Refresh() color:SetVertexColor(Raw(fields[1]) or 1, Raw(fields[2]) or 1, Raw(fields[3]) or 1) end
+		button:SetScript("OnClick", function()
+			if not P.On() then return end
+			local id = CARD.now
+			kit.OpenColorPicker(Raw(fields[1]) or 1, Raw(fields[2]) or 1, Raw(fields[3]) or 1, function(r, g, b)
+				if CARD.now ~= id then return end -- (another card open since)
+				Put(fields[1], r)
+				Put(fields[2], g)
+				Put(fields[3], b)
+				Changed()
+			end)
+		end)
+		kit.Tooltip(button, tip)
+		kit.AddControl(button)
+		button.Wanted = function() return true end
+		return button
+	end
+
+	local look = P.Card({ when = function() return InCard() and Looks() end })
+	-- Look: the card types, each a small screen, opening under the line.
+	local function BaseName()
+		local style = ns.CARD_STYLE_BY_ID[ns.CardBase(CARD.now)]
+		return style and L[style.name] or ""
+	end
+	lookLine = look:Line(L["Look"], { when = Card, opens = true, value = function()
+		local event = ns.CARD_BY_ID[CARD.now]
+		if DB()["cardBase_" .. CARD.now] == "follow" and event.parent then
+			return L["Same as %s"]:format(L[ns.CARD_BY_ID[event.parent].name]) .. "  \194\183  " .. BaseName()
+		end
+		return BaseName()
+	end })
+	local tiles = lookLine.sub:Part(CreateFrame("Frame", nil, lookLine.sub.host))
+	local TILE_W, TILE_H, COLUMNS = 102, 72, 5
+	tiles.made = {}
+	local function Tile(value)
+		local tile = tiles.made[value]
+		if tile then return tile end
+		tile = CreateFrame("Button", nil, tiles)
+		tile:SetSize(TILE_W, TILE_H)
+		tile.value = value
+		tile.searchSkip = true
+		local screen = CreateFrame("Frame", nil, tile)
+		screen:SetSize(92, 46)
+		screen:SetPoint("TOP", 0, -5)
+		ns.CardBox(screen, { 0.15, 0.19, 0.23, 1 }, NONE, 5)
+		for _, side in ipairs({ "TOP", "BOTTOM" }) do
+			local bar = screen:CreateTexture(nil, "BORDER")
+			bar:SetColorTexture(0, 0, 0, 1)
+			bar:SetHeight(9)
+			bar:SetPoint(side .. "LEFT", 1, 0)
+			bar:SetPoint(side .. "RIGHT", -1, 0)
+		end
+		local band = screen:CreateTexture(nil, "BORDER")
+		band:SetColorTexture(0, 0, 0, 0.65)
+		band:SetHeight(18)
+		band:SetPoint("LEFT", 1, 0)
+		band:SetPoint("RIGHT", -1, 0)
+		local word = screen:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		word.searchSkip = true
+		local file = word:GetFont()
+		local name = Words(tile, "GameFontHighlightSmall", "BOTTOM", 0)
+		name:SetPoint("BOTTOM", 0, 4)
+		name:SetWidth(TILE_W)
+		local changed = tile:CreateTexture(nil, "OVERLAY")
+		changed:SetTexture(ns.HELP_DISC)
+		changed:SetSize(7, 7)
+		changed:SetPoint("TOPRIGHT", -8, -8)
+		changed:SetVertexColor(1, 0.82, 0)
+		function tile.Style() return value == "follow" and ns.CardBase(ns.CARD_BY_ID[CARD.now].parent) or value end
+		function tile.Paint()
+			local style = tile.Style()
+			local how = ns.CardStyleLook(style)
+			local spot = P.SpotOf(style)
+			local r, g, b = tonumber(how.combatInR) or 1, tonumber(how.combatInG) or 1, tonumber(how.combatInB) or 1
+			-- (A touch lighter: Death's dark red reads on the dark tile.)
+			word:SetTextColor(r * 0.75 + 0.25, g * 0.75 + 0.25, b * 0.75 + 0.25)
+			local bar = spot == "top" or spot == "bottom"
+			word:SetFont(file, bar and 8 or spot == "third" and 9 or spot == "banner" and 13 or math.min(18, 8 + (tonumber(how.combatSize) or 36) / 8), "")
+			word:SetText(how.combatCaps == true and L["Zone"]:upper() or L["Zone"])
+			word:ClearAllPoints()
+			if bar then
+				local side, align = spot == "top" and "TOP" or "BOTTOM", how.combatAlign
+				local edge = align == "left" and "LEFT" or align == "right" and "RIGHT" or ""
+				word:SetPoint(edge ~= "" and edge or "CENTER", screen, side .. edge, edge == "LEFT" and 5 or edge == "RIGHT" and -5 or 0, side == "TOP" and -4.5 or 4.5)
+			elseif spot == "third" then
+				word:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", 8, 13)
+			else
+				word:SetPoint("CENTER")
+			end
+			band:SetShown(spot == "banner")
+			local picked = DB()["cardBase_" .. CARD.now] == value
+			ns.CardBox(tile, picked and { 0.24, 0.2, 0.06 } or NONE, picked and GOLD or NONE, 8)
+			name:SetTextColor(picked and 1 or 0.8, picked and 0.82 or 0.8, picked and 0 or 0.8)
+			name:SetText(value == "follow" and L["Same as %s"]:format(L[ns.CARD_BY_ID[ns.CARD_BY_ID[CARD.now].parent].name])
+				or L[ns.CARD_STYLE_BY_ID[value].name])
+			changed:SetShown(value ~= "follow" and TypeChanged(value))
+		end
+		Lit(tile)
+		tile:SetScript("OnEnter", function(self) if P.On() then Point(nil, { Base = self.Style() }) end end)
+		tile:SetScript("OnLeave", function() Point(nil, nil) end)
+		tile:SetScript("OnClick", function()
+			if not P.On() then return end
+			DB()["cardBase_" .. CARD.now] = value
+			trial = nil
+			Changed()
+		end)
+		tiles.made[value] = tile
+		return tile
+	end
+	local function Link(parent, onClick)
+		local button = CreateFrame("Button", nil, parent)
+		button:SetHeight(22)
+		button.words = Words(button, "GameFontNormalSmall", "CENTER")
+		button.searchSkip = true
+		Lit(button)
+		function button.Say(text)
+			button.words:SetText(text)
+			button:SetWidth(math.ceil(button.words:GetStringWidth()) + 14)
+		end
+		button:SetScript("OnClick", function() if P.On() then onClick() end end)
+		return button
+	end
+	local moreLooks = Link(tiles, function()
+		tiles.all = true
+		P.Layout()
+	end)
+	moreLooks:SetPoint("BOTTOMLEFT", 8, 6)
+	moreLooks.Say(L["More looks"])
+	local resetType = Link(tiles, function()
+		ResetType(ns.CardBase(CARD.now))
+		Changed()
+	end)
+	resetType:SetPoint("BOTTOMRIGHT", -10, 6)
+	kit.Tooltip(resetType, L["Puts this look back to how it comes, for every card that has it."])
+	local first = {}
+	for _, id in ipairs(FIRST) do first[id] = true end
+	function tiles.fit()
+		if look.open ~= lookLine then return 1 end
+		local now, order = DB()["cardBase_" .. CARD.now], {}
+		if ns.CARD_BY_ID[CARD.now].parent then order[1] = "follow" end
+		for _, id in ipairs(FIRST) do order[#order + 1] = id end
+		local all = tiles.all or now ~= "follow" and not first[now]
+		if all then
+			for _, style in ipairs(ns.CARD_STYLES) do if not first[style.id] then order[#order + 1] = style.id end end
+		end
+		for _, tile in pairs(tiles.made) do tile:Hide() end
+		for i, value in ipairs(order) do
+			local tile = Tile(value)
+			tile:ClearAllPoints()
+			tile:SetPoint("TOPLEFT", 10 + (i - 1) % COLUMNS * (TILE_W + 5), -4 - math.floor((i - 1) / COLUMNS) * (TILE_H + 4))
+			tile.Paint()
+			tile:Show()
+		end
+		local style = ns.CardBase(CARD.now)
+		local mine = TypeChanged(style)
+		moreLooks:SetShown(not all)
+		resetType:SetShown(mine)
+		if mine then resetType.Say(L["Reset %s"]:format(L[ns.CARD_STYLE_BY_ID[style].name])) end
+		return 4 + math.ceil(#order / COLUMNS) * (TILE_H + 4) + ((not all or mine) and 28 or 4)
+	end
+
+	-- Position: five little screens.
+	local spotButtons = {}
+	Owned(look:Line(L["Position"], { when = Card, at = true, button = function(row)
+		local x = AT
+		for _, each in ipairs(SPOTS) do
+			local button = CreateFrame("Button", nil, row)
+			button:SetSize(46, 26)
+			button:SetPoint("LEFT", row, "LEFT", x, 0)
+			button:SetFrameLevel(row:GetFrameLevel() + 2)
+			button.searchSkip = true
+			local mark = button:CreateTexture(nil, "ARTWORK")
+			mark:SetPoint("TOPLEFT", each[4][1], -each[4][2])
+			mark:SetSize(each[4][3], each[4][4])
+			function button:Refresh()
+				local picked = SpotNow() == each[1]
+				ns.CardBox(self, { 0.15, 0.19, 0.23, 1 }, picked and GOLD or { 0.29, 0.29, 0.31, 1 }, 5)
+				mark:SetColorTexture(picked and 1 or 0.72, picked and 0.82 or 0.72, picked and 0 or 0.72, 1)
+			end
+			button:SetScript("OnClick", function()
+				if not P.On() then return end
+				trial = nil
+				PutSpot(each[1])
+				Changed()
+			end)
+			kit.Tooltip(button, L[each[2]] .. "\n" .. L[each[3]])
+			button:HookScript("OnEnter", function()
+				if not P.On() then return end
+				Point(nil, each[1] == "banner" and { Style = "banner" }
+					or { Place = each[1], Style = Raw("Style") == "banner" and "title" or nil })
+			end)
+			button:HookScript("OnLeave", function() Point(nil, nil) end)
+			kit.AddControl(button)
+			spotButtons[each[1]] = button
+			x = x + 52
+		end
+		local holder = CreateFrame("Frame", nil, row)
+		holder.Wanted = function() return true end
+		return holder
+	end }), { "Place", "Style" }, L["Or drag the words in the picture."])
+
+	-- Color: the cards' own six, and any other.
+	local dots = {}
+	Owned(look:Line(L["Color"], { at = true, button = function(row)
+		local function Now(color) return Near(Raw("R"), color[1]) and Near(Raw("G"), color[2]) and Near(Raw("B"), color[3]) end
+		for i, color in ipairs(SWATCHES) do
+			local dot = CreateFrame("Button", nil, row)
+			dot:SetSize(24, 24)
+			dot:SetPoint("LEFT", row, "LEFT", AT + (i - 1) * 28, 0)
+			dot:SetFrameLevel(row:GetFrameLevel() + 2)
+			dot.searchSkip = true
+			local ring = Dot(dot, 24, 1, 0.82, 0, "BACKGROUND")
+			local gap = Dot(dot, 20, 0.1, 0.1, 0.11, "BORDER")
+			Dot(dot, 16, color[1], color[2], color[3])
+			function dot:Refresh()
+				local on = Now(color)
+				ring:SetShown(on)
+				gap:SetShown(on)
+			end
+			dot:SetScript("OnClick", function()
+				if not P.On() then return end
+				trial = nil
+				for k, field in ipairs({ "R", "G", "B" }) do Put(field, color[k]) end
+				Changed()
+			end)
+			kit.Tooltip(dot, L[color[4]])
+			dot:HookScript("OnEnter", function() if P.On() then Point(nil, { R = color[1], G = color[2], B = color[3] }) end end)
+			dot:HookScript("OnLeave", function() Point(nil, nil) end)
+			kit.AddControl(dot)
+			dots[i] = dot
+		end
+		local any = ColorDot(row, AT + #SWATCHES * 28 + 8, { "R", "G", "B" }, L["Any color"])
+		local refresh = any.Refresh
+		function any:Refresh()
+			refresh(self)
+			local known = false
+			for _, color in ipairs(SWATCHES) do known = known or Now(color) end
+			self.ring:SetVertexColor(known and 0.5 or 1, known and 0.5 or 0.82, known and 0.52 or 0)
+		end
+		dots.any = any
+		return any
+	end }), { "R", "G", "B" })
+
+	Slide(look, L["Size"], "Size", { min = 14, max = 1000, step = 1, fmt = "%d", tip = L["How tall the words are."], when = function() return not InBar() end })
+	Slide(look, L["Size"], "BarScale", { min = 20, max = 100, step = 1, scale = 100, tip = L["The words' size compared to the letterbox bar."], when = InBar })
+	Slide(look, L["Stays for"], "Hold", { min = 0.5, max = 12, step = 0.5, fmt = "%.1f s", when = Card,
+		tip = L["How long the card stays between fading in and out. With Typewriter, this starts once it's done typing."] })
+
+	-- A card changed: the same for its whole type, or its group, or back.
+	local function HasOwn() return InCard() and Looks() and #OwnNames() > 0 end
+	local also = P.Card({ when = HasOwn, bare = true }):Part(CreateFrame("Frame", nil, content))
+	also:SetParent(also.list.host)
+	local alsoName = Words(also, "GameFontDisableSmall", "TOPLEFT")
+	alsoName:SetText(L["Also change"])
+	local function AlsoButton(onClick, tip)
+		local button = Link(also, function()
+			onClick()
+			Changed()
+		end)
+		ns.CardBox(button, C.RAISED, C.EDGE, 7)
+		button.words:SetFontObject("GameFontHighlightSmall")
+		button:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(table.concat(OwnNames(), ", "), 1, 0.82, 0, 1, true)
+			GameTooltip:AddLine(tip, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		button:SetScript("OnLeave", GameTooltip_Hide)
+		return button
+	end
+	local toType = AlsoButton(ToType, L["Gives every card with this look what you changed here. A card with its own setting keeps it."])
+	local toGroup = AlsoButton(ToGroup, L["Gives every card of the group what you changed here."])
+	local reset = AlsoButton(ResetCard, L["Puts this card's look back to how it comes."])
+	reset.Say(L["Reset"])
+	function also.fit()
+		local bag = Bag()
+		alsoName:SetShown(not bag)
+		toType:SetShown(not bag)
+		toGroup:SetShown(not bag)
+		for _, button in ipairs({ toType, toGroup, reset }) do button:ClearAllPoints() end
+		reset:SetPoint("TOPRIGHT", -8, -6)
+		if bag then return 32 end
+		local style, group = ns.CardBase(CARD.now), GroupOf(CARD.now)
+		toType.Say(L["All %s cards (%d)"]:format(L[ns.CARD_STYLE_BY_ID[style].name], TypeUsers(style)))
+		toGroup.Say(L["All %s cards (%d)"]:format(L[group.name], #group.cards))
+		alsoName:ClearAllPoints()
+		alsoName:SetPoint("TOPLEFT", 8, -11)
+		local x = 8 + math.ceil(alsoName:GetStringWidth()) + 10
+		toType:SetPoint("TOPLEFT", x, -6)
+		-- (Too long side by side, as in some languages: one under the other.)
+		local two = x + toType:GetWidth() + 6 + toGroup:GetWidth() + 10 + reset:GetWidth() + 8 > INNER
+		if two then toGroup:SetPoint("TOPLEFT", x, -32) else toGroup:SetPoint("LEFT", toType, "RIGHT", 6, 0) end
+		return two and 58 or 32
+	end
+
+	-- A card: its own settings, where it shows, its sound --------------------------------------------------------------
+	local mine = P.Card({ when = InCard, gap = 12 })
+	local options = {}
+	for _, o in ipairs(ns.CARD_OPTIONS) do
+		local cards = type(o[1]) == "table" and o[1] or { o[1] }
+		local here, known = {}, nil
+		for _, id in ipairs(cards) do
+			if ns.CARD_BY_ID[id] then here[id], known = true, known or id end
+		end
+		if known then
+			local kind, key, label, tip = o[2], o[3], L[o[4]], L[o[5]]
+			local how = { at = kind ~= "switch" or nil, when = function() return here[CARD.now] and (not o.when or o.when(DB())) and true or false end }
+			local choices
+			if o.words then
+				choices = {}
+				for i, each in ipairs(ns.SOULS_WORDS[o.words]) do choices[i] = { value = each[1], text = L[each[2]]:format(L["<NAME>"]) } end
+				choices[#choices + 1] = { value = "custom", text = L["Custom"], tip = L["Your own words."] }
+			elseif o.choices then
+				choices = {}
+				for i, each in ipairs(o.choices) do
+					local text = L[each[2]]
+					if each.you then text = text:format(UnitName("player") or "...") end
+					choices[i] = kind == "picks" and { each[1], text, each[3] and L[each[3]] } or { value = each[1], text = text, tip = each[3] and L[each[3]] }
+				end
+			end
+			if kind == "switch" then
+				how.switch = { key = key, tip = tip }
+			elseif kind == "slider" then
+				local fmt = o.fmt
+				how.slider = { key = key, min = o.min, max = o.max, step = o.step, tip = tip,
+					fmt = o.off and function(value) return value <= 0 and L["Off"] or fmt:format(value) end or fmt }
+			elseif kind == "picks" then
+				how.picks = { key = key, choices = choices, tip = tip }
+			elseif kind == "list" then
+				how.button = P.Drop(key, function() return choices end, tip)
+			else
+				kit.RecordKey(content, key)
+				how.button = function(row)
+					local default = ns.DEFAULTS[key]
+					local box = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+					if ns.SkinEditBox then ns.SkinEditBox(box) end
+					box:SetSize(220, 22)
+					box:SetPoint("LEFT", row, "LEFT", AT + 8, 0)
+					box:SetFrameLevel(row:GetFrameLevel() + 2)
+					box:SetAutoFocus(false)
+					box:SetMaxLetters(40)
+					P.Rounded(box)
+					kit.Tooltip(box, tip)
+					box.settingKey, box.searchLabel, box.searchEdges = key, label, row.edges
+					local function Shown() return default == "" and (DB()[key] or "") or ns.CardWords(key) end
+					local function Save(self)
+						local words = (self:GetText() or ""):match("^%s*(.-)%s*$")
+						words = (default ~= "" and words == L[default]) and default or words
+						if DB()[key] ~= words then
+							DB()[key] = words
+							P.Touched()
+						end
+						self:ClearFocus()
+					end
+					box:SetScript("OnEnterPressed", Save)
+					box:SetScript("OnEditFocusLost", Save)
+					box:SetScript("OnEscapePressed", function(self)
+						self:SetText(Shown())
+						self:ClearFocus()
+					end)
+					function box:Refresh() if not self:HasFocus() then self:SetText(Shown()) end end
+					box.Wanted = function() return true end
+					kit.AddControl(box)
+					P.controls[key] = box
+					return box
+				end
+			end
+			local row = mine:Line(label, how)
+			row.openSection = function() if not (InCard() and here[CARD.now]) then Go("card", known) end end
+			row.openWhenHidden, row.cardId = true, known
+			options[key] = row
+		end
+	end
+	local function ShowIn(fight, opts)
+		mine:Line(L["Show in"], { at = true, when = function() return (ns.CARD_BY_ID[CARD.now].fight or false) == fight end,
+			button = P.RuleBox(function() return "card:" .. CARD.now end, function() return "cardAlways_" .. CARD.now end,
+				function() return L[ns.CARD_BY_ID[CARD.now].name] end, opts) })
+	end
+	ShowIn(true, FIGHT_OPTS)
+	ShowIn(false, STORY_OPTS)
+	mine:Line(L["In a fight"], { when = function() return ns.CARD_BY_ID[CARD.now].inFight ~= nil end, picks = {
+		get = function() return DB()["cardFight_" .. CARD.now] end, set = function(value) DB()["cardFight_" .. CARD.now] = value end,
+		choices = { { "show", L["Show it now"] },
+			{ "wait", L["Wait till after"], L["Waits until you've been out of the fight for 5 seconds."] },
+			{ "skip", L["Skip it"], L["Not shown at all in a fight, or in the 5 seconds after one."] } },
+		tip = L["What this card does if it comes while you're in a fight, or in the 5 seconds after one."] } })
+	-- Sound: a card's silence is its own even where its rules are shared (the fights' three have one list).
+	local SHARED = {}
+	for _, id in ipairs(ROW_LISTS_FIGHT) do SHARED[id] = "fight" end
+	local function SoundKey() return "tabOn:Card:" .. CARD.now .. ":sounds" end
+	soundLine = mine:Line(L["Sound"], { opens = true, wide = true, when = function() return ns.CardSoundCount(CARD.now) ~= nil end,
+		value = function() return ns.CardSoundWords(CARD.now) end,
+		switch = { get = function() return DB()[SoundKey()] ~= false end, set = function(on) DB()[SoundKey()] = on end,
+			tip = L["The card's sound. The fight cards' sound rules are one list."] } })
+	soundLine.switch.searchSkip = true
+	soundLine.sub:Line(L["Cue volume"], { slider = { key = "combatCueVolume", min = 0, max = 100, step = 5, scale = 100,
+		tip = L["How loud the sounds are, compared to your sound effects volume. Never quieter than your Ambience volume."] } })
+	local rules = soundLine.sub:Part(CreateFrame("Frame", nil, soundLine.sub.host))
+	rules.made = {}
+	function rules.fit()
+		if mine.open ~= soundLine then return 1 end
+		local which = SHARED[CARD.now] or CARD.now
+		local holder = rules.made[which]
+		for _, each in pairs(rules.made) do each:SetShown(each == holder) end
+		if not holder then
+			holder = CreateFrame("Frame", nil, rules)
+			holder.recordAs = content
+			holder:SetPoint("TOPLEFT", 28, -4)
+			holder:SetSize(INNER - 40, 10)
+			local anchor = CreateFrame("Frame", nil, holder)
+			anchor:SetSize(1, 1)
+			anchor:SetPoint("TOPLEFT")
+			-- (Its height changed by a rule added or gone: the page laid out again.)
+			local tall
+			local own = setmetatable({ FitContentHeight = function()
+				local now = holder.box and holder.box:GetHeight()
+				if now == tall then return end
+				tall = now
+				P.Layout()
+			end }, { __index = kit })
+			rules.made[which] = holder
+			local what = which == "boss" and true or which ~= "fight" and which or nil
+			holder.box = ns.CombatSoundRulesSection(own, holder, kit.Stack(anchor, "label"), what, true)
+		end
+		holder:SetHeight(holder.box:GetHeight())
+		return holder.box:GetHeight() + 14
+	end
+
+	-- A card, + More: the rest of its look ------------------------------------------------------------------------------
+	local more = P.More({ when = HasMore })
+	Pick(more, L["Animation"], "Anim", { { "fade", L["Fade"], L["The card fades in and out."] },
+		{ "reveal", L["Reveal"], L["The words open out from their middle."] },
+		{ "track", L["Tracking"], L["The letters start spread apart and close up, like a movie title."] },
+		{ "type", L["Type"], L["The words appear a letter at a time, as if typed."] },
+		{ "slam", L["Slam"], L["The words start big and slam down to size."] } }, nil, Card, true)
+	Drop(more, L["Font"], "Font", Fonts("cardFont"), L["Words in Russian, Korean or Chinese keep the game's font, so their letters show."])
+	Pick(more, L["Layout"], "Style", { { "title", L["Title"], L["Big words in the middle of the screen, the rest under them."] },
+		{ "subtitle", L["Subtitle"], L["A small line low on the screen, where a movie's subtitles go."] },
+		{ "chapter", L["Chapter"], L["The words over a line that draws out, as a new scene starts."] },
+		{ "banner", L["Banner"], L["Big words across the middle of the screen on a dark band."] } }, nil, Card)
+	Pick(more, L["Outline"], "Outline", { { -1, L["General"], ns.SharedStyleSource("cardOutline") }, { 0, L["None"] }, { 1, L["Thin"] }, { 2, L["Thick"] } },
+		L["A border around the letters."])
+	local function Color(box, label, fields, tip, when)
+		return Owned(box:Line(label, { at = true, when = when, button = function(row) return ColorDot(row, AT, fields, tip) end }), fields, tip)
+	end
+	Color(more, L["Outline color"], { "OutlineR", "OutlineG", "OutlineB" }, L["Pick the outline's color."], function()
+		local value = Raw("Outline")
+		if value == -1 then value = ns.GeneralStyleValue("cardOutline") end
+		return Card() and (tonumber(value) or 0) > 0
+	end)
+	Pick(more, L["Shadow"], "Shadow", { { "general", L["General"], ns.SharedStyleSource("cardShadow") }, { "game", L["The game's"] },
+		{ "on", L["Shadow"], L["A dark shadow behind the letters, down and to the right."] }, { "none", L["None"] } })
+	Tick(more, L["Capitals"], "Caps", L["Shows the words in capital letters."], Card)
+	Tick(more, L["Word per line"], "Stack", L["Puts each word on a line of its own."], Card)
+	Tick(more, L["Icon"], "IconShow", L["Shows an icon before the words."], Card)
+	local browser = ns.IconBrowser(canvas, function(_, icon)
+		Put("Icon", icon)
+		Changed()
+	end)
+	Owned(more:Line(L["Icon picture"], { at = true, when = function() return Card() and Raw("IconShow") == true end, button = function(row)
+		local button = CreateFrame("Button", nil, row)
+		button:SetSize(24, 24)
+		button:SetPoint("LEFT", row, "LEFT", AT, 0)
+		button:SetFrameLevel(row:GetFrameLevel() + 2)
+		button.searchSkip = true
+		local icon = button:CreateTexture(nil, "ARTWORK")
+		icon:SetAllPoints()
+		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		function button:Refresh() icon:SetTexture(ns.CardLook(CARD.now).combatIconIn) end
+		button:SetScript("OnClick", function(self)
+			if P.On() then browser:Open(self, ns.CardKey("Icon", CARD.now), ns.CardLook(CARD.now).combatIconIn) end
+		end)
+		kit.Tooltip(button, L["Click to pick an icon."])
+		kit.AddControl(button)
+		button.Wanted = function() return true end
+		P.iconButton = button
+		return button
+	end }), { "Icon" })
+	local function BagAlign() return Bag() end
+	local ALIGN = { { "left", L["Left"] }, { "center", L["Center"] }, { "right", L["Right"] } }
+	Pick(more, L["Align"], "Align", ALIGN, nil, BagAlign)
+
+	local function Titled(name)
+		local box = P.Card({ when = function() return InMore() and Card() end, gap = 12 })
+		local caption = box:Part(CreateFrame("Frame", nil, box.host))
+		Words(caption, "GameFontDisableSmall", "LEFT", 12, name)
+		function caption.fit() return 22 end
+		return box
+	end
+	local small = Titled(L["Small lines"])
+	Drop(small, L["Small font"], "SmallFont", Fonts("cardFont", { value = "same", text = L["Same as the words"] }),
+		L["The small lines' font, over and under the words."])
+	Slide(small, L["Small size"], "SmallSize", { min = 50, max = 250, step = 5, scale = 100, tip = L["Makes the small lines bigger or smaller."] })
+	Pick(small, L["Small color"], "SmallColor", { { "auto", L["Automatic"], L["Picks a matching color automatically."] }, { "custom", L["Custom"] } })
+	Color(small, L["Custom color"], { "SmallR", "SmallG", "SmallB" }, L["Pick the small lines' color."], function() return Raw("SmallColor") == "custom" end)
+	local place = Titled(L["On the screen"])
+	Slide(place, L["Edge pulse"], "Pulse", { min = 0, max = 100, step = 1, scale = 100,
+		tip = L["How strongly the screen edges flash as the card shows. Set to 0 for no flash."] })
+	Color(place, L["Pulse color"], { "PulseR", "PulseG", "PulseB" }, L["Pick the pulse's color."], function() return (tonumber(Raw("Pulse")) or 0) > 0 end)
+	Slide(place, L["Move across"], "OffsetX", { min = -50, max = 50, step = 0.5, scale = 100, fmt = "%.1f%%", tip = L["Moves the card right. Below 0 moves it left."] })
+	Slide(place, L["Move up"], "OffsetY", { min = -50, max = 50, step = 0.5, scale = 100, fmt = "%.1f%%", tip = L["Moves the card up. Below 0 moves it down."] })
+	Pick(place, L["Align"], "Align", ALIGN, nil, InBar)
+	Drop(place, L["With no letterbox"], "BarFallback", function()
+		return { { value = "bar", text = L["Its own bar"], tip = L["A bar as tall as your letterbox's comes in for the card."] },
+			{ value = "words", text = L["Same spot, no bar"], tip = L["The words show where the bar would be, without a bar."] },
+			{ value = "third", text = L["Lower third"], tip = L["The card shows in the lower third."] },
+			{ value = "screen", text = L["Screen center"], tip = L["The card shows in the middle of the screen."] },
+			{ value = "none", text = L["Don't show"], tip = L["The card shows only while a letterbox is up."] } }
+	end, L["Where the card shows while no letterbox is up."], InBar)
+	-- (With no letterbox up, a bar's card moved elsewhere is sized by Size: CombatVision.lua.)
+	Slide(place, L["No bar size"], "Size", { min = 14, max = 1000, step = 1, fmt = "%d", tip = L["How tall the words are with no bars up."], when = InBar })
+
+	-- Gains -------------------------------------------------------------------------------------------------------------
+	if ns.Gains then ns.Gains.page = canvas end
+	kit.RecordKey(content, "gainsQuality")
+	local kinds = P.Card({ when = InGains })
+	for _, row in ipairs(ns.GAINS_ROWS or {}) do kinds:Line(L[row[2]], { switch = { key = row[1], tip = L[row[3]] } }) end
+	kinds:Line(L["Item quality"], { at = true, when = function() return DB().gainsItems end, button = P.Drop("gainsQuality", function()
+		local all = {}
+		for i, each in ipairs(ns.GAINS_QUALITY) do all[i] = { value = each[1], text = L[each[2]] } end
+		return all
+	end, L["The lowest quality of the items it shows."]) })
+	local spot = P.Card({ when = InGains, gap = 12 })
+	local function Moving() return ns.Gains and ns.Gains.State().moving and true or false end
+	spot:Line(L["Position"], { button = function(row)
+		local move = ns.PanelButton(row)
+		move:SetSize(90, 22)
+		move:SetPoint("RIGHT", -12, 0)
+		move:SetFrameLevel(row:GetFrameLevel() + 2)
+		kit.Tooltip(move, L["Drag the card where you want it."])
+		local putBack = Link(row, function()
+			DB().gainsSpot = nil
+			if Moving() then ns.Gains.Moving(true) end
+			P.Layout()
+		end)
+		putBack:SetPoint("RIGHT", move, "LEFT", -6, 0)
+		putBack:SetFrameLevel(row:GetFrameLevel() + 2)
+		putBack.Say(L["Reset"])
+		kit.Tooltip(putBack, L["Puts the card back in its starting spot."])
+		move:SetScript("OnClick", function()
+			if not P.On() then return end
+			ns.Gains.Moving(not Moving())
+			P.Layout()
+		end)
+		move.Wanted = function()
+			move:SetText(Moving() and L["Done"] or L["Move"])
+			putBack:SetShown(DB().gainsSpot ~= nil)
+			return true
+		end
+		P.moveGains, P.resetGains = move, putBack -- (the tests')
+		return move
+	end })
+	spot:Line(L["Keep these lines out of chat"], { switch = { key = "gainsHideChat", set = function(on) ns.GainsChat(on) end,
+		tip = L["The chat lines for what the card shows aren't printed."] } })
+	-- (Left as dragged once the page is shut.)
+	content:HookScript("OnHide", function() if Moving() then ns.Gains.Moving(false) end end)
+
+	-- What a search finds in a view: that view opened first.
+	for _, each in ipairs({ { every }, { general, true } }) do
+		each[1].frame.searchAlways = true
+		each[1].frame.openSection = function() Go("home", nil, each[2]) end
+	end
+	list.frame.searchAlways = true
+	for _, each in ipairs({ { look }, { mine }, { more, true }, { small, true }, { place, true } }) do
+		each[1].frame.searchAlways = true
+		each[1].frame.openSection = function() if not InCard() or each[2] and not P.moreOpen then Go("card", nil, each[2]) end end
+	end
+	for _, box in ipairs({ kinds, spot }) do
+		box.frame.searchAlways = true
+		box.frame.openSection = function() if not InGains() then Go("gains") end end
+	end
+
+	-- What a card turned off, or one whose own needs another, keeps from clicks.
+	local cover = CreateFrame("Button", nil, content)
+	cover:SetFrameLevel(content:GetFrameLevel() + 60)
+	cover:SetPoint("TOPLEFT")
+	cover:SetPoint("BOTTOMRIGHT")
+	cover.depthSkip = true
+	cover:Hide()
+	cover:SetScript("OnEnter", function(self)
+		if not self.why then return end
+		GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+		GameTooltip:SetText(self.why, 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	cover:SetScript("OnLeave", GameTooltip_Hide)
+	local lookCover = CreateFrame("Button", nil, look.frame) -- (its look held by a switch over it: Enable Style's, for who had it off)
+	lookCover:SetAllPoints()
+	lookCover:SetFrameLevel(look.frame:GetFrameLevel() + 40)
+	lookCover:Hide()
+	lookCover:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+		GameTooltip:SetText(ns.HeldSwitchLine("cards"), 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	lookCover:SetScript("OnLeave", GameTooltip_Hide)
+	function spec.paint(on)
+		for _, line in ipairs(groupLines) do line.switch:SetShown(list.open == line) end
+		if InCard() then
+			for _, row in ipairs(owned) do
+				if row:IsShown() then
+					local own = IsOwn(row.ownFields)
+					row.text:SetTextColor(1, own and 0.82 or 1, own and 0 or 1)
+				end
+			end
+		end
+		local needs = InCard() and NeedsOff(ns.CARD_BY_ID[CARD.now])
+		local rest = not Home() and (not on or needs or not DB()[SwitchKey()])
+		cover.why = on and needs and L["Only with %s on."]:format(L[needs.name]) or nil
+		cover:SetShown(rest and true or false)
+		local held = InCard() and LookHeld()
+		lookCover:SetShown(held and true or false)
+		more.more:SetAlpha(rest and 0.4 or 1)
+		for _, box in ipairs(P.cards) do
+			if box.frame:IsShown() and (rest or held and box == look) then box.frame:SetAlpha(0.4) end
+		end
+		head:SetAlpha(on and 1 or 0.45)
+		headSwitch:Refresh()
+	end
+
+	-- A card opened on its own page: links, /cine find and the tests.
+	function ns.CardEventFlash(id) Go(id == "gains" and "gains" or "card", id ~= "gains" and id or nil) end
+	P.Go, P.Point, P.PutSpot, P.ToType, P.ToGroup, P.ResetCard, P.rows, P.groupLines = Go, Point, function(value) PutSpot(value) Changed() end,
+		function() ToType() Changed() end, function() ToGroup() Changed() end, function() ResetCard() Changed() end, rows, groupLines
+	P.look, P.mine, P.more, P.small, P.place, P.lookLine, P.soundLine, P.tiles, P.spotButtons, P.dots, P.options = look, mine, more, small, place,
+		lookLine, soundLine, tiles, spotButtons, dots, options
+	P.also, P.toType, P.toGroup, P.resetCard, P.resetType, P.grab, P.stage, P.cover, P.back, P.headSwitch, P.rules = also, toType, toGroup, reset,
+		resetType, grab, stage, cover, back, headSwitch, rules
+	function P.View() return CARD.view, CARD.now end
+	function P.cardNow() return CARD.now end
+	function P.SpotOfCard() return SpotNow() end
+	P.SpotOf = function(style)
+		local how = ns.CardStyleLook(style)
+		return Spot(how.combatStyle, how.combatPlace)
+	end
+	P.Done("Card Vision")
+	if not Home() or CARD.more then Go(CARD.view, nil, CARD.more) end
+	end)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Card Vision")
 end

@@ -1,16 +1,20 @@
--- Card Vision's one screen (dev tool, offline, Lua 5.1 via
--- Tools/offline/run.py):
---   python -I Tools/offline/run.py Tools/offline/cardpage.lua [forever|retail] < /dev/null
--- Every card picked, both "Only this card" and "All <type> cards", Fine-tune
--- open and shut, All cards and Gains: no errors; a change writes the card's
--- setting or its card type's by what's picked; the old pages' names open what
--- they showed. PASS or FAIL per check.
+-- Card Vision's one page (Visions/CardsPage.lua, 2026-12-26; dev tool, offline, Lua 5.1 via Tools/offline/run.py):
+--   python -I Tools/offline/many.py --clients cardpage
+-- Every card's page, its Look, Sound and + More: no errors. Every setting there is a row or a Reset for. A change is the
+-- card's own, and gone once it says what its type does; "All <type> cards", "All <group> cards" and Reset; a look's own
+-- Reset; the five spots, by button and by a drag; the old pages' names; the switches; Gains; nothing runs at rest.
+-- PASS or FAIL per check.
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, arg and arg[2] or "CinematicDev.toc")
-GetClockTime = function() return 12, 0 end -- luacheck: ignore 111 (the stand-in's gives a table: Time of day's card)
-
+_G.GetGameTime = function() return 12, 0 end -- (the stand-in's gives a table: Time of day's card)
+_G.GetCoinTextureString = function(money) return ("%dg"):format(math.floor(money / 10000)) end
 local queue = {}
 C_Timer.After = function(_, fn) queue[#queue + 1] = fn end -- luacheck: ignore 122 (the stand-in's timer)
+local fails = 0
+local function Check(name, ok, detail)
+	if not ok then fails = fails + 1 end
+	print((ok and "PASS " or "FAIL ") .. name .. (detail ~= nil and (" (" .. tostring(detail) .. ")") or ""))
+end
 local function RunTimers()
 	for _ = 1, 10 do
 		local now = queue
@@ -18,288 +22,265 @@ local function RunTimers()
 		queue = {}
 		for _, fn in ipairs(now) do
 			local ok, err = pcall(fn)
-			if not ok then print("FAIL timer: " .. tostring(err)) end
+			if not ok then Check("a timer", false, err) end
 		end
 	end
 end
-
-local fails = 0
-local function Check(name, ok, detail)
-	if not ok then fails = fails + 1 end
-	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
-end
-
 local db = ns.db
-db.cards = true
+db.visions, db.cards, db.styleGeneral = true, true, true
 ns.MakeLazyPages("cardpage")
 ns.OpenOptions("Card Vision")
 RunTimers()
-local page = ns.cardEventsPage
-if not page then
-	Check("the page built", false, "no ns.cardEventsPage")
+local P = ns.cardPages and ns.cardPages["Card Vision"]
+if not P then
+	Check("the page built", false)
 	os.exit(1)
 end
+local function Value(field, id) return db[ns.CardKey(field, id)] end
+local function TypeValue(field, style) return db[ns.CardStyleKey(field, style)] end
+local function Clean()
+	for key, value in pairs(ns.DEFAULTS) do if key:find("^card") and type(value) ~= "table" then db[key] = value end end
+end
+local function Set(field, id, value) db[ns.CardKey(field, id)] = value end
 
+-- Every card, every part of its page.
 local bad = {}
+local function Try(what, fn)
+	local ok, err = pcall(fn)
+	if not ok then bad[#bad + 1] = what .. ": " .. tostring(err) end
+end
 for _, event in ipairs(ns.CARD_EVENTS) do
-	-- (Time of day's sample reads the tint's clock, which the stand-in can't give.)
-	if event.id == "time" then event = { id = "combatIn" } end
-	for _, scope in ipairs({ "one", "all" }) do
-		for _, fine in ipairs({ true, false }) do
-			local ok, err = pcall(function()
-				page.Pick(event.id)
-				page.SetScope(scope)
-				page.Fine(fine)
-				RunTimers()
-			end)
-			if not ok then bad[#bad + 1] = event.id .. " " .. scope .. ": " .. tostring(err) end
+	Try(event.id, function() P.Go("card", event.id) end)
+	Try(event.id .. " More", function() P.Go("card", event.id, true) end)
+	Try(event.id .. " Look", function() P.Open(P.lookLine, true) end)
+	if ns.CardSoundCount(event.id) then Try(event.id .. " Sound", function() P.Open(P.soundLine, true) end) end
+	Try(event.id .. " tried", function()
+		P.Point(nil, { Style = "banner" })
+		P.Point(nil, { Base = "danger" })
+		P.Point(nil, nil)
+	end)
+	Try(event.id .. " pointed at on home", function()
+		P.Go("home")
+		P.Point(event.id, nil)
+	end)
+end
+for i, line in ipairs(P.groupLines) do Try("group " .. i, function() P.Go("home") P.Open(line, true) end) end
+Try("Gains", function() P.Go("gains") end)
+Try("a card the other client has", function() P.Go("card", "nosuchcard") end)
+Check("every card's page, Look, Sound, More and home opens", #bad == 0, bad[1])
+Check("a card this client hasn't: home", P.View() == "home")
+
+-- Every setting: what the page records (its Reset, search and profiles go by it).
+local settings = ns.PageSettings()["Card Vision"]
+local missing = {}
+local function Has(key) if ns.DEFAULTS[key] ~= nil and settings.keys[key] == nil then missing[#missing + 1] = key end end
+for _, field in ipairs(ns.CARD_FIELDS) do
+	Has(ns.CardKey(field[1]))
+	for _, style in ipairs(ns.CARD_STYLES) do Has(ns.CardStyleKey(field[1], style.id)) end
+	for _, event in ipairs(ns.CARD_EVENTS) do Has(ns.CardKey(field[1], event.id)) end
+end
+for _, event in ipairs(ns.CARD_EVENTS) do
+	for _, key in ipairs({ event.on, "cardBase_" .. event.id, "cardAlways_" .. event.id, "cardFight_" .. event.id,
+		"cardSounds_" .. event.id, "cardSouls_" .. event.id, "tabOn:Card:" .. event.id .. ":sounds" }) do Has(key) end
+	if (settings.rows.combatShow or {})["card:" .. event.id] == nil then missing[#missing + 1] = event.id .. "'s Show in" end
+end
+for key in ([[cards combatSounds cardTimeSounds combatCueVolume cardClearChat cardNotchClear cardDepartureLeatrix cardDepartureLeatrixHide
+	cardThirdX cardThirdY gainsCard gainsItems gainsMoney gainsSkill gainsRep gainsXP gainsQuality gainsHideChat
+	combatTextIn combatTextOut combatTextPvp combatMinFight combatBossPull combatBossTarget combatBossNear combatBossSub
+	storyZoneTerritory timeOfDayMessage storyZoneGap storyZoneNotFlying storyRecapHeading storyRecapDelay storyRecapUnder
+	storyRecapZone storyRecapPlayed storyRecapQuests storyRecapLevel storyRecapBosses storyRecapDeaths storyRecapGold
+	storyRecapIcons cardDuelAsk cardDuelAsked cardDuelStart cardDuelResult duelTextStart duelTextWon duelTextLost
+	deathBannerStyle deathBannerText cardDepartureLine cardDepartureLinePlace cardDepartureLineEdges cardDepartureClock
+	bossDownWords bossDownText felledWords felledText revivedWords revivedText]]):gmatch("%S+") do Has(key) end
+if client == "forever" then
+	for key in ("cardBoatLine cardBoatCountdown cardPetAbilityYou cardPetAbilityPet"):gmatch("%S+") do Has(key) end
+end
+Check("every setting the old tabs had is on it", #missing == 0, table.concat(missing, " ", 1, math.min(6, #missing)))
+
+-- A change: the card's own, none once it's what it shows without one.
+Clean()
+P.Go("card", "combatIn", true)
+local function Row(field)
+	for _, card in ipairs(P.cards) do
+		for _, row in ipairs(card.frame:IsShown() and card.lines or {}) do
+			if row:IsShown() and row.ownFields and row.ownFields[1] == field then return row end
 		end
 	end
 end
-Check("every card shows, both ways", #bad == 0, bad[1])
-for _, id in ipairs({ "all", "gains" }) do
-	local ok, err = pcall(function() page.Pick(id) RunTimers() end)
-	Check(id .. " shows", ok and page.Picked() == id, err)
+local hold = Row("Hold").slider
+local shipped = ns.CardRaw("combatIn", "Hold")
+local function Slide(slider, value) slider:SetValue(value) slider:GetScript("OnValueChanged")(slider, value, true) end
+Check("nothing changed: no Also change line", not P.also.list.frame:IsShown())
+Slide(hold, 5)
+RunTimers()
+Check("a slider writes this card's own", Value("Hold", "combatIn") == 5 and TypeValue("Hold", "danger") == "default", Value("Hold", "combatIn"))
+ns.lowHealthKit.Refresh()
+P.Layout()
+Check("...and Also change comes up", P.also.list.frame:IsShown())
+Slide(hold, shipped)
+RunTimers()
+Check("back at what it shows without one: none of its own", Value("Hold", "combatIn") == ns.DEFAULTS[ns.CardKey("Hold", "combatIn")], Value("Hold", "combatIn"))
+
+-- "All <type> cards".
+Clean()
+Set("Hold", "combatIn", 7)
+Set("Hold", "combatPvp", 2)
+P.Go("card", "combatIn")
+P.ToType()
+Check("All type: on the type, off the card", TypeValue("Hold", ns.CardBase("combatIn")) == 7 and Value("Hold", "combatIn") == "default")
+Check("...the card shows it still", ns.CardRaw("combatIn", "Hold") == 7)
+Check("...a card with its own keeps it", ns.CardRaw("combatPvp", "Hold") == 2)
+P.Open(P.lookLine, true)
+Check("Reset <type> comes up with the type changed", P.resetType:IsShown())
+P.resetType:GetScript("OnClick")(P.resetType)
+Check("...and puts it back", TypeValue("Hold", ns.CardBase("combatIn")) == "default" and not P.resetType:IsShown())
+-- (A card that follows one with its own: off the card, it would show that one's. It keeps its own.)
+Clean()
+db.cardBase_subzone = "follow"
+Set("Hold", "zone", 2)
+Set("Hold", "subzone", 9)
+P.Go("card", "subzone")
+P.ToType()
+Check("All type on a card that follows another: it shows the same", ns.CardRaw("subzone", "Hold") == 9, ns.CardRaw("subzone", "Hold"))
+
+-- "All <group> cards", and Reset.
+Clean()
+Set("Size", "zone", 77)
+P.Go("card", "zone")
+P.ToGroup()
+local all, n = true, 0
+for _, event in ipairs(ns.CARD_EVENTS) do
+	if event.group == "Places and travel" and event.id ~= "sleepBag" then
+		n = n + 1
+		all = all and ns.CardRaw(event.id, "Size") == 77
+	end
 end
--- Gains' page as every card's (2026-12-21): rounded cards, a Position row, the shared Test.
-page.Pick("gains")
-RunTimers()
-Check("Gains: its page is up and the card's isn't", page.gains:IsShown() and not page.preview:IsShown())
-Check("Gains: Test is the page's own, shown", page.test:IsShown())
-Check("Gains: a stage over it, as a card's", page.gainsStage:IsShown() and page.gainsStage.themeSlice ~= nil)
-Check("Gains: two rounded cards (what it shows, its chat)", #page.gainsBoxes == 2 and page.gainsBoxes[1].themeSlice ~= nil
-	and page.gainsBoxes[2].themeSlice ~= nil)
-Check("Gains: its Position row is a rounded card with Move and Default", page.gainsSpot.themeSlice ~= nil
-	and page.gainsSpot.moveButton ~= nil and page.gainsSpot.backButton ~= nil)
-page.Pick("all")
-RunTimers()
-Check("another page: Gains' is away", not page.gains:IsShown())
+Check("All group: every card in it", all and n >= 6, n)
+if ns.CARD_BY_ID.sleepBag then Check("...not the Sleeping bag", Value("Size", "sleepBag") == ns.DEFAULTS[ns.CardKey("Size", "sleepBag")]) end
+P.ResetCard()
+Check("Reset: this card's off, the others' kept", Value("Size", "zone") == ns.DEFAULTS[ns.CardKey("Size", "zone")] and ns.CardRaw("departure", "Size") == 77 and ns.CardRaw("subzone", "Size") == 77
+	and not P.also.list.frame:IsShown())
 
--- A change writes what the segment says.
-page.Pick("combatIn")
-page.SetScope("one")
-page.FieldOf("cardSize").set(50)
-Check("only this card: its own", db[ns.CardKey("Size", "combatIn")] == 50 and db[ns.CardStyleKey("Size", "danger")] == "default")
-page.SetScope("all")
-page.FieldOf("cardSize").set(40)
-Check("all cards: the card type's", db[ns.CardStyleKey("Size", "danger")] == 40 and db[ns.CardKey("Size", "combatIn")] == 50)
-Check("...and shows it", page.FieldOf("cardSize").get() == 40, page.FieldOf("cardSize").get())
+-- The five spots.
+Clean()
+for _, id in ipairs({ "zone", "combatIn", "revived" }) do
+	for _, spot in ipairs({ "bottom", "banner", "third", "screen", "top" }) do
+		P.Go("card", id)
+		P.spotButtons[spot]:GetScript("OnClick")(P.spotButtons[spot])
+		local style, place = ns.CardRaw(id, "Style"), ns.CardRaw(id, "Place")
+		Check(id .. " to " .. spot, spot == "banner" and style == "banner" or spot ~= "banner" and place == spot and style ~= "banner", place .. " " .. style)
+	end
+end
+Check("Revived, moved: no longer raised", ns.CardRaw("revived", "OffsetY") == 0, ns.CardRaw("revived", "OffsetY"))
+Clean()
+P.Go("card", "revived")
+P.PutSpot("banner")
+Check("Revived where it is: raised as it comes", ns.CardRaw("revived", "OffsetY") == ns.DEFAULTS[ns.CardKey("OffsetY", "revived")])
+-- (And by a drag: the pointer let go over each.)
+local mouse = { 0, 0 }
+_G.GetCursorPosition = function() return mouse[1], mouse[2] end
+local picture = P.stage:GetParent()
+rawset(picture, "GetEffectiveScale", function() return 1 end)
+rawset(picture, "GetLeft", function() return 100 end)
+rawset(picture, "GetTop", function() return 700 end)
+local mover
+for _, child in ipairs({ picture:GetChildren() }) do
+	if child:GetScript("OnUpdate") and child ~= P.stage then mover = child end
+end
+for spot, at in pairs({ top = { 280, 12 }, bottom = { 280, 210 }, third = { 230, 160 }, screen = { 280, 100 }, banner = { 520, 110 } }) do
+	Clean()
+	P.Go("card", spot == "top" and "zone" or "combatIn")
+	mouse[1], mouse[2] = 100 + 150, 700 - 150
+	P.grab:GetScript("OnDragStart")(P.grab)
+	mouse[1], mouse[2] = 100 + at[1], 700 - at[2]
+	if mover then mover:GetScript("OnUpdate")(mover, 0.02) end
+	P.grab:GetScript("OnDragStop")(P.grab)
+	local id = P.cardNow()
+	Check("dragged to " .. spot, mover and P.SpotOfCard() == spot, ns.CardRaw(id, "Place") .. " " .. ns.CardRaw(id, "Style"))
+end
+Check("let go: nothing runs", not mover or not mover:IsShown())
 
-for old, want in pairs({ ["Card Styles"] = { "combatIn", "all" }, ["Card Style"] = { "combatIn", "one" },
-	["Card General"] = { "all" }, ["Card Gains"] = { "gains" } }) do
-	page.Pick("combatIn")
+-- A color, a look, a tried look saves nothing.
+Clean()
+P.Go("card", "combatIn")
+P.dots[4]:GetScript("OnClick")(P.dots[4])
+Check("a color dot: this card's color", math.abs(Value("R", "combatIn") - 0.35) < 0.01 and Value("B", "combatIn") == 1)
+P.Point(nil, { Size = 200 })
+P.Point(nil, nil)
+Check("a look tried saves nothing", Value("Size", "combatIn") == "default")
+P.Open(P.lookLine, true)
+P.tiles.made.headline:GetScript("OnClick")(P.tiles.made.headline)
+Check("a look picked: the card's type", db.cardBase_combatIn == "headline")
+
+-- The old pages' names, and links.
+Clean()
+for old, want in pairs({ ["Card Styles"] = "home", ["Card General"] = "home", ["Card Gains"] = "gains", ["Card Style"] = "card",
+	["Card Settings"] = "card", ["Card Sounds"] = "card" }) do
+	P.Go("card", "combatIn")
 	ns.OpenOptions(old)
 	RunTimers()
-	Check(old .. " opens its part", page.Picked() == want[1] and (not want[2] or page.Scope() == want[2]),
-		page.Picked() .. " " .. page.Scope())
+	Check(old .. " opens its part", P.View() == want, P.View())
 end
+P.Go("home")
+ns.OpenCardSettings("death")
+RunTimers()
+Check("a link opens its card", select(2, P.View()) == "death" and P.View() == "card")
 ns.CardEventFlash("reputation")
-Check("a flashed card is picked", page.Picked() == "reputation", page.Picked())
+Check("a flashed card is open", select(2, P.View()) == "reputation")
 
--- A group's page: every group opens (Fine-tune open and shut), a change goes to
--- every card in it, the Sleeping bag line (a line of its own) left out.
-page.SetScope("one")
-local badGroups = {}
-for _, name in ipairs({ "Combat", "Bosses and rares", "Places and travel", "Your story", "Progress", "Player vs. player" }) do
-	for _, fine in ipairs({ true, false }) do
-		local ok, err = pcall(function()
-			page.PickGroup(name)
-			page.Fine(fine)
-			RunTimers()
-		end)
-		if not ok then badGroups[#badGroups + 1] = name .. ": " .. tostring(err) end
-	end
+-- Switches: a group's, one that needs another, the page's.
+P.Go("home")
+local combat = P.groupLines[1]
+P.Open(combat, true)
+local function AllCombat(on)
+	for _, event in ipairs(combat.group.all) do if db[event.on] ~= on then return false end end
+	return true
 end
-Check("every group opens", #badGroups == 0, badGroups[1])
-page.PickGroup("Places and travel")
-local cards = page.Targets()
-local sawBag
-for _, id in ipairs(cards) do if id == "sleepBag" then sawBag = true end end
-Check("a group's cards: not the Sleeping bag", #cards >= 6 and not sawBag, #cards)
-page.FieldOf("cardSize").set(77)
-local all77 = true
-for _, id in ipairs(cards) do if db[ns.CardKey("Size", id)] ~= 77 then all77 = false end end
-Check("a group change goes to every card in it", all77)
-Check("...and the Sleeping bag's is left", db[ns.CardKey("Size", "sleepBag")] ~= 77)
-Check("a group page: the group's name is picked", page.Group() == "Places and travel" and page.Picked() == "group")
-page.Pick("combatIn")
-Check("a card picked leaves the group", page.Group() == nil and page.Picked() == "combatIn")
+combat.switch:GetScript("OnClick")(combat.switch)
+if not AllCombat(true) then combat.switch:GetScript("OnClick")(combat.switch) end
+Check("a group's switch: every card on", AllCombat(true))
+combat.switch:GetScript("OnClick")(combat.switch)
+Check("...and off", AllCombat(false))
+combat.switch:GetScript("OnClick")(combat.switch)
+db.storyZoneCard = false
+P.Go("card", "subzone")
+Check("Subzone with Zone off: held", P.cover:IsShown() and P.cover.why ~= nil, P.cover.why)
+db.storyZoneCard = true
+ns.lowHealthKit.Refresh()
+P.Go("card", "subzone")
+Check("...let go with it on", not P.cover:IsShown())
+P.headSwitch:GetScript("OnClick")(P.headSwitch)
+Check("its own switch, under the picture", db.storyZoneSubzones == false and P.cover:IsShown())
+P.headSwitch:GetScript("OnClick")(P.headSwitch)
 
--- The search and the filter narrow the list; a group's heading goes with its last card.
-local function Shown()
-	local n = 0
-	for _, row in ipairs(page.rows) do if row:IsShown() and row.id ~= "all" then n = n + 1 end end
-	return n
-end
-local every = Shown()
-page.Find("flight")
-Check("search: flight gives its two cards", Shown() == 2, Shown())
-Check("...under one heading", page.heads["Places and travel"]:IsShown() and not page.heads["Combat"]:IsShown())
-page.Find("danger")
-Check("search by card type (danger)", Shown() >= 4 and page.rows[1]:IsShown() == false, Shown())
-page.Find("progress")
-Check("search by group (progress)", Shown() >= 9, Shown())
-page.Find("zzz")
-Check("search with no match: none", Shown() == 0, Shown())
-page.Find("")
-Check("search cleared: every card", Shown() == every, Shown())
-page.Filter("group", "Combat")
-Check("filter: one group", Shown() == 8, Shown())
-page.Filter("look", "danger")
-Check("filter: one card type", Shown() >= 4 and Shown() < every, Shown())
-page.Find("flight")
-Check("filter and search together", Shown() == 0, Shown())
-page.Find("")
-page.Filter(nil)
-Check("filter off: every card", Shown() == every, Shown())
-
--- "All <Look> cards" narrows the list to them; "Only this card" opens it again (2026-12-21).
-page.Pick("combatIn")
-page.SetScope("one")
-page.one:GetScript("OnClick")(page.one)
-page.all:GetScript("OnClick")(page.all)
-local now = page.FilterNow()
-Check("all cards: the filter is the card's look", now ~= nil and now[1] == "look" and now[2] == ns.CardBase("combatIn"))
-Check("all cards: the list is narrowed to them", Shown() >= 2 and Shown() < every, Shown())
-Check("all cards: the card's own Look says its type, not a picker", page.lookType:IsShown() and not page.look:IsShown()
-	and page.lookType:GetText() ~= "")
-page.one:GetScript("OnClick")(page.one)
-Check("only this card: the list opens again", page.FilterNow() == nil and Shown() == every, Shown())
-Check("the Type card is rounded and holds the picker", page.typeBox.themeSlice ~= nil and page.look:GetParent() == page.typeBox)
-Check("only this card: its Look is the picker again", page.look:IsShown() and not page.lookType:IsShown())
-page.Filter("group", "Combat")
-page.all:GetScript("OnClick")(page.all)
-page.one:GetScript("OnClick")(page.one)
-Check("all, then only this card: no filter left", page.FilterNow() == nil)
-page.Filter(nil)
-page.Find("zzz")
-ns.CardEventFlash("arrival")
-Check("a flashed card lets go of the search", page.Picked() == "arrival" and page.rows.arrival:IsShown())
-page.Find("")
-
--- The pickers: the filter's, then Position, Color, Animation on a card, and Position on a group.
-page.OpenFilter(page.filterButton)
-local spec = ns.CardPickerOpen()
-Check("the filter's picker opens: groups and card types", spec and #spec.columns == 2 and #spec.columns[1].items == 6, spec and #spec.columns)
-spec.pick(spec.columns[1].items[1].value)
-ns.CardPickerClose()
-Check("...a pick narrows the list", Shown() == 8, Shown())
-page.Filter(nil)
-page.Pick("combatIn")
-page.SetScope("one")
-RunTimers()
-local choosers = page.looks.card.grid.choosers
-local function Open(label)
-	choosers[label]:GetScript("OnClick")(choosers[label])
-	return ns.CardPickerOpen()
-end
-for _, label in ipairs({ "Position", "Color", "Animation" }) do
-	local picked = Open(label)
-	Check(label .. ": its picker opens", picked ~= nil and #picked.columns[1].items >= 5, picked and #picked.columns[1].items)
-	if picked then
-		picked.try(picked.columns[1].items[2].value)
-		picked.try(nil)
-		ns.CardPickerClose()
-	end
-end
-local position = Open("Position")
-position.pick("bottom")
-ns.CardPickerClose()
-Check("Position: a pick writes this card's place", db[ns.CardKey("Place", "combatIn")] == "bottom", db[ns.CardKey("Place", "combatIn")])
--- (From check.lua's old Card grid: Banner is a style, and Top off a banner puts the style back to title.)
-position = Open("Position")
-position.pick("banner")
-ns.CardPickerClose()
-Check("Position: Banner writes the banner style", db[ns.CardKey("Style", "combatIn")] == "banner", db[ns.CardKey("Style", "combatIn")])
-position = Open("Position")
-position.pick("top")
-ns.CardPickerClose()
-Check("Position: Top off a banner puts the style back to title and the place to top",
-	db[ns.CardKey("Style", "combatIn")] == "title" and db[ns.CardKey("Place", "combatIn")] == "top",
-	tostring(db[ns.CardKey("Style", "combatIn")]) .. "/" .. tostring(db[ns.CardKey("Place", "combatIn")]))
-position = Open("Position")
-position.pick("bottom")
-ns.CardPickerClose()
-local anim = Open("Animation")
-anim.pick("slam")
-ns.CardPickerClose()
-Check("Animation: a pick writes this card's", db[ns.CardKey("Anim", "combatIn")] == "slam")
-local color = Open("Color")
-color.pick(color.columns[1].items[3].value)
-ns.CardPickerClose()
-Check("Color: a pick writes this card's color", math.abs((db[ns.CardKey("R", "combatIn")] or 0) - 0.89) < 0.01)
-page.PickGroup("Combat")
-local gp = Open("Position")
-gp.pick("screen")
-ns.CardPickerClose()
-local allScreen = true
-for _, id in ipairs(page.Targets()) do if db[ns.CardKey("Place", id)] ~= "screen" then allScreen = false end end
-Check("Position on a group: a pick goes to every card", allScreen)
-Check("the picker is closed after", ns.CardPickerOpen() == nil)
-page.Pick("combatIn")
-
--- (2026-12-21: no sharp corners: the list's panels, its one pick box, the buttons and the preview.)
-page.Find("")
-page.Filter(nil)
-local panelsShown, flatPanels = 0, 0
-for _, panel in pairs(page.panels) do
-	if panel:IsShown() then
-		panelsShown = panelsShown + 1
-		if not panel.themeSlice then flatPanels = flatPanels + 1 end
-	end
-end
-Check("a panel for each of the 6 groups and All cards (7)", panelsShown == 7, panelsShown)
-Check("...each of them rounded", flatPanels == 0, flatPanels)
-local pickedRow
-for _, row in ipairs(page.rows) do if row.id == "combatIn" then pickedRow = row end end
-Check("one pick box, on the picked row", page.pickBox.row == pickedRow and page.pickBox:IsShown())
-for name, frame in pairs({ filterButton = page.filterButton, test = page.test, one = page.one, all = page.all,
-	scopeBar = page.scopeBar, panelBox = page.panelBox, preview = page.preview }) do
-	Check("rounded: " .. name, frame.themeSlice ~= nil)
-end
-page.Find("flight")
-local left = 0
-for _, panel in pairs(page.panels) do if panel:IsShown() then left = left + 1 end end
-Check("search flight: one panel left", left == 1, left)
-page.Find("")
-Check("search cleared: the pick box is back on its row", page.pickBox.row == pickedRow)
-
--- (2026-12-21: Fine-tune, Show in and Sounds as folded cards of their own.)
-page.Pick("combatIn")
-page.SetScope("one")
-page.Fine(false)
-page.ShowIn(false)
-page.Sounds(false)
-RunTimers()
-Check("Fine-tune, Show in and Sounds are rounded cards", page.fineBox.themeSlice ~= nil and page.shows.themeSlice ~= nil
-	and page.soundsBox.themeSlice ~= nil and page.optionsBox.themeSlice ~= nil)
-Check("Sounds starts shut: its rules hidden, its card shown", not page.sounds:IsShown() and page.soundsBox:IsShown())
-Check("Fine-tune starts shut and has a card of its own", page.fineBox:IsShown())
-Check("Show in's row starts shut", not page.Drawers.combatIn:IsShown())
-Check("Show in's pill says Always (the default) or Set below", page.showPill.text:GetText() == "Always"
-	or page.showPill.text:GetText() == "Set below", page.showPill.text:GetText())
-page.Sounds(true)
-RunTimers()
-Check("Sounds opened: its rules show", page.sounds:IsShown())
-Check("Sounds says what's in it: a + or - on its name", (page.soundsHead.label:GetText() or ""):find("^%- ") ~= nil,
-	page.soundsHead.label:GetText())
-page.Pick("zone")
-RunTimers()
-Check("another card: Sounds is shut again", not page.sounds:IsShown())
-Check("its name says + again", (page.soundsHead.label:GetText() or ""):find("^%+ ") ~= nil, page.soundsHead.label:GetText())
-page.ShowIn(true)
-RunTimers()
-Check("Show in opened: its row shows", page.Drawers.zone:IsShown())
-page.Pick("combatIn")
-RunTimers()
-Check("another card: Show in is shut again", not page.Drawers.combatIn:IsShown())
-db["tabOn:Card:combatIn:sounds"] = false
-page.Sounds(true)
-RunTimers()
-Check("Sounds off: shut whatever was asked, and it says Off", not page.sounds:IsShown()
-	and page.soundsHead.summary:GetText() == "Off", page.soundsHead.summary:GetText())
-db["tabOn:Card:combatIn:sounds"] = true
+-- A card's sound: silent without its rules touched.
+P.Go("card", "combatIn")
+local rules = db.combatSounds
+P.soundLine.switch:GetScript("OnClick")(P.soundLine.switch)
+Check("Sound's switch: this card's alone, its rules kept", db["tabOn:Card:combatIn:sounds"] == false
+	and db["tabOn:Card:combatOut:sounds"] ~= false and db.combatSounds == rules)
+P.soundLine.switch:GetScript("OnClick")(P.soundLine.switch)
 Check("rule counts: Entering combat has some, a card with no list none", (ns.CardSoundCount("combatIn") or 0) > 0
 	and ns.CardSoundCount("nosuchcard") == nil, tostring(ns.CardSoundCount("combatIn")))
+-- (The Dungeon cleared card as a souls banner: that has a look of its own, so none is offered.)
+P.Go("card", "cleared")
+Check("Dungeon cleared as a souls banner: no look lines", not P.look.frame:IsShown() and P.mine.frame:IsShown())
+
+-- Gains: Move, Reset, and leaving puts it down.
+P.Go("gains")
+P.moveGains:GetScript("OnClick")(P.moveGains)
+Check("Gains: Move", ns.Gains.State().moving and true or false)
+P.Go("home")
+Check("...put down on leaving", not ns.Gains.State().moving)
+-- The picture's bars are always up: a top bar card is in them, big enough to read, whatever your letterbox (qa26d: with
+-- it off, Revived was drawn low on the left; with it on, its words were 3 tall).
+for _, on in ipairs({ true, false }) do
+	ns.db.letterboxPage, ns.db.letterbox = on, on
+	P.Go("card", "revived")
+	P.PutSpot("top")
+	local cue = P.stage.cue
+	Check(("letterbox %s: the picture's top bar card is in the bar"):format(on and "on" or "off"),
+		cue.barSide == "TOP" and cue.barSize >= 11, tostring(cue.barSide) .. " " .. tostring(cue.barSize))
+end
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

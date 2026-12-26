@@ -30,10 +30,11 @@ end
 ns.db.cards = true
 ns.MakeLazyPages("cardoptionsplaced")
 ns.OpenOptions("Card Vision")
-local page = ns.cardEventsPage
+local page = ns.cardPages["Card Vision"]
 -- (On the screen, as the game's settings window has it: the stand-in leaves the window with no place.)
 do
-	local at, top = page.canvas, nil
+	local canvas = ns.PageCanvas("Card Vision")
+	local at, top = canvas, nil
 	while at and at ~= UIParent do
 		at:Show()
 		top, at = at, at:GetParent()
@@ -41,29 +42,34 @@ do
 	top:ClearAllPoints()
 	top:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
 	top:SetSize(900, 700)
-	page.canvas:ClearAllPoints()
-	page.canvas:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
-	page.canvas:SetSize(660, 560)
+	canvas:ClearAllPoints()
+	canvas:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+	canvas:SetSize(660, 560)
 end
-page.Pick("zone")
-Check("the page itself has a place", page.canvas:GetTop() ~= nil and page.shows:GetParent():GetTop() ~= nil)
-local ids = { "zone", "duel", "profession" }
-if client == "forever" then ids[#ids + 1] = "petAbility" end
-for _, id in ipairs(ids) do
-	page.Pick(id)
+local function Pick(id)
+	page.Go("card", id)
 	local now = queue
 	queue = {}
 	for _, fn in ipairs(now) do pcall(fn) end
-	Check(id .. ": its Options are shown, at their height", page.options:IsShown() and page.optionsBox:IsShown()
-		and page.optionsBox:GetHeight() > 40, page.optionsBox:IsShown() and page.optionsBox:GetHeight() or "hidden")
+end
+Pick("zone")
+Check("the page itself has a place", ns.PageCanvas("Card Vision"):GetTop() ~= nil and page.mine.frame:GetTop() ~= nil)
+local ids = { zone = "storyZoneTerritory", duel = "cardDuelAsk", cleared = "cardSouls_cleared", login = "storyRecapHeading" }
+if client == "forever" then ids.petAbility = "cardPetAbilityYou" end
+for id, key in pairs(ids) do
+	Pick(id)
+	local row = page.options[key]
+	local top, bottom = row:GetTop(), row:GetBottom()
+	Check(id .. ": its own settings are there, inside their box", row:IsShown() and top and top <= page.mine.frame:GetTop() + 1
+		and bottom >= page.mine.frame:GetBottom() - 1 and page.mine.frame:GetHeight() > 40, page.mine.frame:GetHeight())
+	Check(id .. ": another card's aren't", not page.options[id == "zone" and "cardDuelAsk" or "storyZoneTerritory"]:IsShown())
 end
 -- (Run q17b6, 2026-12-26: Zone's "10 s" ran past the card and was cut to "1(".)
 for key, id in pairs({ storyZoneGap = "zone", combatMinFight = "combatOut", cardDepartureLineEdges = "departure" }) do
-	page.Pick(id)
-	local entry = ns.FindEntryOf(key)
-	local slider = entry and entry.edges and entry.edges.bottom
+	Pick(id)
+	local slider = page.controls[key]
 	local value = slider and slider.title
-	local right, edge = value and value:GetRight(), page.optionsBox:GetRight()
+	local right, edge = value and value:GetRight(), page.mine.frame:GetRight()
 	Check(key .. ": its value inside the card", right and edge and right <= edge - 2 and slider:GetWidth() >= 100,
 		("ends %s, the card %s, track %s"):format(tostring(right), tostring(edge), tostring(slider and slider:GetWidth())))
 end

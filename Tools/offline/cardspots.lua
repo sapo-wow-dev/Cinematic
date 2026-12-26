@@ -1,14 +1,11 @@
 -- Card Vision's card types and their spots (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/cardspots.lua [forever|retail] < /dev/null
--- 2026-12-11: the types sit in a spot each (Top bar, Screen center, Lower third, Banner), and the
--- type dropdowns list them under their spot's name, each type once, in the spots' order.
--- 2026-12-21: Card Vision is one screen (Visions/CardsPage.lua). The spot groups, the panel's header
--- and chips and "Show which" went with the Events tab; what stays is each type's spot and the types'
--- grouping in the Type picker. The page's own rows are checked in Tools/offline/cardpage.lua.
+-- 2026-12-11: the types sit in a spot each (Top bar, Screen center, Lower third, Banner).
+-- 2026-12-26: Card Vision is one page of lines (Visions/CardsPage.lua): the types are Look's tiles, no headings.
+-- What stays is each type's spot, and every type once. The page's own rows: Tools/offline/cardpage.lua.
 -- PASS or FAIL per check. (Optional second argument: another .toc.)
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, arg and arg[2] or "CinematicDev.toc")
-local L = ns.L
 
 local queue = {}
 C_Timer.After = function(_, fn) queue[#queue + 1] = fn end -- luacheck: ignore 122 (the stand-in's timer)
@@ -32,12 +29,11 @@ db.cards = true
 ns.MakeLazyPages("cardspots")
 ns.OpenOptions("Card Vision")
 RunTimers()
-local page = ns.cardEventsPage
+local page = ns.cardPages and ns.cardPages["Card Vision"]
 if not page then
-	Check("the page built", false, "no ns.cardEventsPage")
+	Check("the page built", false, "no page")
 	os.exit(1)
 end
-page.Pick("danger")
 
 -- Each shipped type in its spot.
 local WANT = { danger = "top", respite = "top", ticker = "top", triumph = "top", place = "third",
@@ -54,43 +50,39 @@ db[placeKey] = "top"
 Check("Milestone moved to the top bar: its spot follows", page.SpotOf("milestone") == "top", page.SpotOf("milestone"))
 db[placeKey], db.styleGeneral = wasPlace, wasStyle
 
--- The card type choices (the Type picker, a row's Starts from): the types under their spot's name, in
--- the spots' order, each type once and under its own spot; a card that follows another has "Follows" first.
-local SPOT_ORDER = { top = 1, bottom = 2, screen = 3, third = 4, banner = 5 }
-local function CheckChoices(label, list)
-	local seen, under, lastOrder, wrong, count = {}, nil, 0, {}, 0
-	for i, choice in ipairs(list) do
-		if choice.title then
-			under = nil
-			for key, name in pairs({ top = "Top bar", bottom = "Bottom bar", screen = "Screen center", third = "Lower third",
-				banner = "Banner" }) do
-				if choice.title == L[name] then under = key end
-			end
-			if not under or SPOT_ORDER[under] <= lastOrder then wrong[#wrong + 1] = "heading " .. tostring(choice.title) end
-			lastOrder = under and SPOT_ORDER[under] or lastOrder
-			if not list[i + 1] or list[i + 1].title then wrong[#wrong + 1] = "empty " .. tostring(choice.title) end
-		elseif choice.value == "follow" then
-			if i ~= 1 then wrong[#wrong + 1] = "Follows not first" end
-		else
-			count = count + 1
-			if seen[choice.value] then wrong[#wrong + 1] = "twice " .. choice.value end
-			seen[choice.value] = true
-			if page.SpotOf(choice.value) ~= under then wrong[#wrong + 1] = choice.value .. " under " .. tostring(under) end
+-- Look's tiles: the ten, then every type once; a card that follows another has "Same as" first.
+local function Tiles()
+	local seen, count, follow = {}, 0, nil
+	for value, tile in pairs(page.tiles.made) do
+		if tile:IsShown() then
+			if value == "follow" then follow = true else count = count + 1 end
+			seen[value] = true
 		end
 	end
-	Check(label .. ": every type once, under its spot, spots in order", #wrong == 0 and count == #ns.CARD_STYLES,
-		#wrong > 0 and table.concat(wrong, "; ") or count .. " of " .. #ns.CARD_STYLES)
+	return seen, count, follow
 end
-CheckChoices("danger's types", page.StyleChoices("danger"))
-local child
-for id, event in pairs(ns.CARD_BY_ID) do
-	if event.parent then child = id break end
-end
-if child then
-	local list = page.StyleChoices(child)
-	Check(child .. ": Follows first", list[1] and list[1].value == "follow", list[1] and list[1].text)
-	CheckChoices(child .. "'s types", list)
-end
+page.Go("card", "combatIn")
+page.Open(page.lookLine, true)
+local seen, count, follow = Tiles()
+Check("Look opens on ten types, its own there", count == 10 and seen.danger and not follow, count)
+page.tiles.all = true
+page.Layout()
+seen, count = Tiles()
+local missing
+for _, style in ipairs(ns.CARD_STYLES) do if not seen[style.id] then missing = style.id end end
+Check("More looks: every type", count == #ns.CARD_STYLES and not missing, missing or count)
+page.tiles.all = nil
+db.cardBase_combatIn = "film"
+page.Go("card", "zone")
+page.Go("card", "combatIn")
+page.Open(page.lookLine, true)
+seen = Tiles()
+Check("a type past the ten picked: it's shown", seen.film)
+db.cardBase_combatIn = "danger"
+page.Go("card", "subzone")
+page.Open(page.lookLine, true)
+count, follow = select(2, Tiles())
+Check("a card that follows another: Same as is there", follow, count)
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 if fails > 0 then os.exit(1) end

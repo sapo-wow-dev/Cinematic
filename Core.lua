@@ -9029,13 +9029,11 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		-- session either way).
 		if arg1 or arg2 then
 			local recap = ns.RecapLogin and ns.RecapLogin(arg1)
-			-- (Each by its event's Settings tab too, a container: Last time's
-			-- own, and the Zone event's for the time of day. Audit 2026-11-25.)
 			-- (Visions left out: none, not a call into its stand-in: modules.lua. Audit 2026-11-25)
 			if not (ns.ModuleLoaded("visions") and ns.CardOn("login")) or InCombatLockdown() or UnitAffectingCombat("player") then
 				recap = nil
 			end
-			local timeOfDay = ns.Setting("timeOfDayMessage") and not (ns.CardPartOff and ns.CardPartOff("zone", "settings"))
+			local timeOfDay = ns.Setting("timeOfDayMessage")
 			-- (With Story Vision's zone card, the time of day goes on it.)
 			if timeOfDay and ns.ProfileChosen() and ns.ZoneCardTime and ns.ZoneCardTime() then timeOfDay = false end
 			if (timeOfDay or recap) and ns.ProfileChosen() then

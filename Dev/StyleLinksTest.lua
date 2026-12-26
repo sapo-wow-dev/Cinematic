@@ -14,12 +14,12 @@
 local _, ns = ...
 
 -- Style page = its feature's page and back by a tab (the Interface pages' looks are lines of the left list since 2026-12-26).
-local BACK = { { "Vitals Style", "Vitals Vision" }, { "Card Styles", "Card Vision" } }
+local BACK = { { "Vitals Style", "Vitals Vision" } }
 -- Settings page = the look it leads to: a gold link right of its title, or its Style tab.
 local FORWARD = {
 	{ "HUD:units", "Unit Style" }, { "HUD:prd", "Personal Style" }, { "HUD:party", "Raid Style" }, { "HUD:bars", "Action Style" },
 	{ "HUD:minimap", "Minimap Style" }, { "HUD:chat", "Bubble Style" }, { "Tooltips", "Tooltip Style" },
-	{ "Nameplates", "Nameplate Style" }, { "Nameplates", "Name Style" }, { "Card Vision", "Card Styles" },
+	{ "Nameplates", "Nameplate Style" }, { "Nameplates", "Name Style" },
 }
 -- (All Visions: Style General's tab since 2026-12-11, the user; no way back to Visions General.)
 local NONE = { "Combat Text Style", "Self Text Style", "Style General", "Visions Style" }

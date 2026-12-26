@@ -12571,3 +12571,7 @@ L["A card when your hunter pet or demon learns a new ability, or when you learn 
 
 -- What's new: chat bubbles are the game's again (Changelog.lua, 2026-12-26)
 L["Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles."] = "Los bocadillos de chat vuelven a seguir las opciones del propio juego. Su aspecto está en Estilo > Bocadillos de chat."
+
+-- What's new: Card Vision's new page (Changelog.lua, 2026-12-26)
+L["Card Vision's new page"] = "Nueva página de Visión de tarjetas"
+L["Every card on one page, with a picture on top that shows each change. Click a card to change its look, or drag its words where you want them. Your cards look as they did."] = "Todas las tarjetas en una página, con una imagen arriba que muestra cada cambio. Haz clic en una tarjeta para cambiar su aspecto, o arrastra sus palabras a donde quieras. Tus tarjetas se ven como antes."

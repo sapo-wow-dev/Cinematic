@@ -277,6 +277,7 @@ function ns.ExportProfile(name, longForm)
 		-- (20270114: Turning and Mouse Look start off, Turning's two lines on, ns.ControlsStartForImport.)
 		-- (20270115: the tint's three parts each have a switch and tick of their own, ns.TintPartsForImport.)
 		-- (20270116: the Pet ability card, on for a new install, ns.PET_CARD_ON_NEW.)
+		-- (20270117: Card Vision one page, no switch over a card's settings or its look.)
 		-- (20270118: your mana counts beside another resource, on for a new install, ns.POWER_LINES_ON_NEW.)
 		defaultsSince = 20270118,
 	}
@@ -529,6 +530,10 @@ function ns.ReadSharedProfile(text)
 	-- (And the tint's parts all under Time of day's switch and tick, before 20270115. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270115 and ns.TintPartsForImport then
 		ns.TintPartsForImport(data.settings)
+	end
+	-- (And a card's Settings or Style tab off, one page since 20270117. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270117 and ns.CardPageForImport then
+		ns.CardPageForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

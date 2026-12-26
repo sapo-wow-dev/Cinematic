@@ -256,6 +256,7 @@ Visions\CombatSounds.lua
 Visions\CombatSoundRules.lua
 Visions\CombatVision.lua
 Visions\Cards.lua
+Visions\CardOptions.lua
 Visions\CardsPage.lua
 Visions\GainsCard.lua
 Visions\Recap.lua
@@ -502,6 +503,7 @@ Dev\PvpCardTest.lua
 Dev\MinimapSquareTest.lua
 Dev\WindowSpotsTest.lua
 Dev\CardEventsTest.lua
+Dev\CardVisionPageTest.lua
 Dev\LevelUpCardTest.lua
 Dev\PerfTest.lua
 Dev\ResetPopupTest.lua

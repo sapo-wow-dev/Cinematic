@@ -104,11 +104,12 @@ ns.TestKit.Define({
 			ns.OpenOptions("Card Vision")
 			r:Sleep(0.8)
 			local panel = SettingsPanel or UIParent
-			-- (The Events tab has a folder tab per situation: its row's tab
-			-- picked and the row scrolled to, as the page's search does.)
-			if not ns.CardEventFlash then return r:Fail("no ns.CardEventFlash: the Events tab wasn't built") end
-			ns.CardEventFlash("combatPvp")
-			r:Sleep(0.8)
+			-- (Its group opened on the page's home, where the cards are lines.)
+			local page = ns.cardPages and ns.cardPages["Card Vision"]
+			if not page then return r:Fail("the page wasn't built") end
+			page.Go("home")
+			for _, line in ipairs(page.groupLines) do page.Open(line, line.label == ns.L["Combat"]) end
+			r:Sleep(0.5)
 			local label = FindText(panel, ns.L["Entering a PvP fight"])
 			if not label then
 				r:Shot("Card Vision page, no PvP row seen", { behind = panel })
@@ -120,7 +121,7 @@ ns.TestKit.Define({
 				"under Entering combat, with its card type")
 			local hits = r:Overlaps(label:GetParent(), panel) -- (its row: the name with its tick and +)
 			r:Verdict(#hits == 0, "nothing over its row")
-			r:Shot("Card Vision Events tab: the PvP row", { behind = panel })
+			r:Shot("Card Vision: the PvP row", { behind = panel })
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "duel", title = "a pretend duel starts, then a pretend mob fight", proven = "run 4, 2026-11-23: 4/4", run = function(r)

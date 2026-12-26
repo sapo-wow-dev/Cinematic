@@ -253,6 +253,7 @@ Visions\CombatSounds.lua
 Visions\CombatSoundRules.lua
 Visions\CombatVision.lua
 Visions\Cards.lua
+Visions\CardOptions.lua
 Visions\CardsPage.lua
 Visions\GainsCard.lua
 Visions\Recap.lua

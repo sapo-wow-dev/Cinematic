@@ -259,9 +259,7 @@ function ns.RecapDemo()
 	end
 	local carded = ns.RecapCard(parts)
 	if ns.ShowTimeOfDayTitle then
-		-- (Not with the Zone event's Settings tab off, as at login. Audit 2026-11-25.)
-		local showTime = ns.Setting("timeOfDayMessage") and not ns.CardPartOff("zone", "settings")
-			and not (ns.ZoneCardTime and ns.ZoneCardTime())
+		local showTime = ns.Setting("timeOfDayMessage") and not (ns.ZoneCardTime and ns.ZoneCardTime())
 		ns.ShowTimeOfDayTitle(showTime, not carded and line or nil)
 	end
 	return line, sample

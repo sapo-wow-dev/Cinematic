@@ -77,6 +77,7 @@ db.cards, db.cardQuestProgressOn = true, true
 db.styleGeneral = true -- (the Cards page's own looks read only with Style on: ns.StyleOn)
 db.letterbox, ns.lastCinematic = true, true
 ns.LetterboxHeight = function() return 60, 60 end
+db.letterboxPage, db.visualEffects = true, true -- (its page's switch, off on a new install since then)
 local n = 0
 local OWN, TYPE, TAB = "cardAlign_questProgress", ns.CardStyleKey("Align", ns.CardBase("questProgress")),
 	"tabOn:Card:questProgress:style"
@@ -101,7 +102,9 @@ Matrix.Run({
 		db[OWN] = c.own == "none" and "default" or c.own
 		db[TYPE] = c.type == "none" and "default" or c.type
 		db.styleGeneral = c.style ~= "off"
+		db.styleOffOld = c.style == "off" or nil -- (whose Style was off before 2026-12-25: it holds the page's looks)
 		db[TAB] = c.style ~= "taboff"
+		ns.CardPageForImport(db) -- (the Style tab's switch went on 2026-12-26: as the update leaves an old player's)
 		local name = "Pelt" .. n
 		if c.count == "up" then
 			GameFirst(290, name .. ": 8/8")

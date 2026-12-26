@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-26", page = "Card Vision", title = "Card Vision's new page",
+		text = "Every card on one page, with a picture on top that shows each change. Click a card to change its look, " ..
+			"or drag its words where you want them. Your cards look as they did." },
 	{ date = "2026-12-26", page = "Bubble Style", title = "Chat bubbles",
 		text = "Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles." },
 	{ date = "2026-12-26", page = "Card Vision", client = "forever", title = "Pet ability card",

@@ -28,6 +28,7 @@ Matrix.Run({
 		db.cardBossOn = c.row == "on"
 		db["tabOn:Card:boss:settings"] = c.settingsTab == "on"
 		db["tabOn:Card:boss:sounds"] = c.soundsTab == "on"
+		ns.CardPageForImport(db) -- (the Settings tab's switch went on 2026-12-26: as the update leaves an old player's)
 		played = nil
 		wow.Fire("ENCOUNTER_START", 1, "Ragnaros", 1, 20)
 		wow.Fire("ENCOUNTER_END", 1, "Ragnaros", 1, 20, c.result == "win" and 1 or 0)

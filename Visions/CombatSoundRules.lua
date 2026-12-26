@@ -420,6 +420,24 @@ function ns.CardSoundCount(id)
 	end
 end
 
+-- What a card's list plays, for its line on the page: the sound's name, or how many rules have one. nil: no list.
+function ns.CardSoundWords(id)
+	if ns.CardSoundCount(id) == nil then return nil end
+	local db = ns.GetDB() or ns.DEFAULTS
+	local fight = id == "combatIn" or id == "combatPvp" or id == "combatOut"
+	local key = (fight or id == "boss") and "combatSounds" or id == "time" and "cardTimeSounds" or "cardSounds_" .. id
+	local n, last = 0, nil
+	for _, rule in ipairs(ns.ParseCombatSounds(db[key])) do
+		local mine = key ~= "combatSounds" or IsBossRule(rule) == (id == "boss") and (not fight or rule.edge == (id == "combatOut" and "out" or "in"))
+		if mine and #rule.sounds > 0 then
+			n = n + 1
+			last = #rule.sounds == 1 and rule.sounds[1][1] or nil
+		end
+	end
+	if n == 0 then return L["None"] end
+	return n == 1 and last and ns.CombatSoundName(last) or n == 1 and L["1 rule"] or L["%d rules"]:format(n)
+end
+
 -- The page's part: the cue volume, the rules (each its condition, its
 -- sounds with their volume, a play and remove button) and a window to pick
 -- sounds from. kit, content, stack: the Cards page's. boss: true for the Boss
@@ -427,9 +445,8 @@ end
 -- (a list of its own); another event's id for its own list (Zone, Last
 -- time...); else the Combat event's, the rest of the fights'. (One list
 -- saved for the fights, each tab showing its own.)
--- (The card page's column is 390 wide: at 520 the move, remove and play
--- buttons were cut off, run q1794.)
-local RULE_W, ROW_H = 376, 24 -- (386 left the remove button 3 past the column, run qd5b3)
+-- (The Card Vision page's lines are 552 wide, these 28 in from their left.)
+local RULE_W, ROW_H = 500, 24
 local picker -- (below)
 
 -- No sharp corners (the user, 2026-12-21): a button and a rule's card are ns.RoundBox's panel art,
@@ -504,7 +521,8 @@ for i, time in ipairs(TIMES) do TIME_NEXT[time] = TIMES[i % #TIMES + 1] end
 local TIME_NAME = { dawn = "Dawn", morning = "Morning", midday = "Midday", afternoon = "Afternoon",
 	evening = "Evening", dusk = "Dusk", night = "Night" }
 
-function ns.CombatSoundRulesSection(kit, content, stack, boss)
+-- (noVolume: the page has the cue volume on a line of its own. Gives the box the rules are in.)
+function ns.CombatSoundRulesSection(kit, content, stack, boss, noVolume)
 	local time = boss == "time"
 	local card = type(boss) == "string" and not time and boss
 	if time or card then boss = false end
@@ -523,10 +541,12 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 	end
 	local function Mine(rule) return time or card or IsBossRule(rule) == (boss and true or false) end
 	-- (No heading or help of its own: the card page's "Sounds" switch is above.)
-	local cueVolume = stack:Add(kit.Slider(content, "combatCueVolume", L["Cue volume"], 0, 100, 5, "%d%%", 100),
-		"slider")
-	kit.Tooltip(cueVolume, L["How loud the sounds are, compared to your sound effects volume. Never quieter " ..
-		"than your Ambience volume."])
+	if not noVolume then
+		local cueVolume = stack:Add(kit.Slider(content, "combatCueVolume", L["Cue volume"], 0, 100, 5, "%d%%", 100),
+			"slider")
+		kit.Tooltip(cueVolume, L["How loud the sounds are, compared to your sound effects volume. Never quieter " ..
+			"than your Ambience volume."])
+	end
 
 	local box = CreateFrame("Frame", nil, content)
 	box:SetSize(RULE_W, 40)
@@ -556,9 +576,9 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 		head:SetSize(RULE_W - 12, ROW_H)
 		head.number = kit.Label(head, "GameFontDisable", "")
 		head.number:SetPoint("LEFT", 2, 0)
-		head.edge = SmallButton(head, "", 118)
+		head.edge = SmallButton(head, "", 156)
 		head.edge:SetPoint("LEFT", 22, 0)
-		head.rule = SmallButton(head, "", RULE_W - 212)
+		head.rule = SmallButton(head, "", RULE_W - 250)
 		head.rule:SetPoint("LEFT", head.edge, "RIGHT", 6, 0)
 		head.rule:GetFontString():SetWordWrap(false)
 		head.up = SmallButton(head, "^")
@@ -617,6 +637,9 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 	local addRule = SmallButton(box, L["Add a rule"], 120)
 	local defaults = SmallButton(box, L["Back to the defaults"], 160)
 	defaults:SetPoint("LEFT", addRule, "RIGHT", 8, 0)
+	for _, button in ipairs({ addRule, defaults }) do -- (long in some languages)
+		button:SetWidth(math.max(button:GetWidth(), math.ceil(button:GetFontString():GetStringWidth()) + 16))
+	end
 	kit.Tooltip(addRule, card and L["A new rule at the end, for the places you pick (move it up to read it first)."]
 		or time and L["A new rule at the end, for the time of day and places you pick."]
 		or boss and L["A new rule for boss fights, first on this tab."]
@@ -778,6 +801,7 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss)
 	kit.AddControl(box)
 	Load()
 	Rebuild()
+	return box
 end
 
 -- The window to pick sounds from: the groups down the left (the rule's side

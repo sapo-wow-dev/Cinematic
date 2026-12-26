@@ -51,11 +51,17 @@ Matrix.Run({
 		db["tabOn:Card:login:settings"] = c.loginSettings == "on"
 		db["tabOn:Card:login:sounds"] = c.loginSounds == "on"
 		db["tabOn:Card:zone:settings"] = c.zoneSettings == "on"
+		ns.CardPageForImport(db) -- (those two switches went on 2026-12-26: as the update leaves an old player's)
 		ns.chardb.session = { saved = time(), begun = time() - 3600, lastZone = "Darkshore",
 			zones = { Darkshore = 600 }, quests = 3, bosses = 0, deaths = 0 }
 		shown, sounds, fired, timers = nil, 0, false, {}
 		wow.Fire("PLAYER_ENTERING_WORLD", true, false)
-		for _, fn in ipairs(timers) do pcall(fn) end
+		-- (Five rounds: a timer that starts itself again, the boats' own on Forever, would never run out.)
+		for _ = 1, 5 do
+			local due = timers
+			timers = {}
+			for _, fn in ipairs(due) do pcall(fn) end
+		end
 		local recap = fired and "card" or (shown and shown.recap and "line") or "none"
 		return ("time=%s recap=%s sound=%s"):format(shown and shown.time and "yes" or "no", recap,
 			sounds > 0 and "yes" or "no")

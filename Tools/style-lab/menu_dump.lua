@@ -505,6 +505,9 @@ end
 -- (The game's options the card turns on (Cooldown Manager, Personal Resource
 -- Display, Damage Meter): kept, not the stand-in's every-CVar "0".)
 local cvars, getCVar = {}, _G.GetCVar
+-- (Coins as words: the stand-in gives a table. Card Vision's Last time card, its Gains.)
+_G.GetCoinTextureString = function(money) return ("%dg"):format(math.floor(money / 10000)) end
+_G.GetCoinText = function(money) return ("%dg %ds"):format(math.floor(money / 10000), math.floor(money / 100) % 100) end
 _G.SetCVar = function(name, value) cvars[name] = value ~= nil and tostring(value) or nil end
 _G.GetCVar = function(name) return cvars[name] or getCVar(name) end
 -- (The card's Turn on asks first since 3cb5edac, 2026-12-18: accepted here, as a player's click on Accept,
@@ -921,6 +924,54 @@ local function EmoteViews(page, entry)
 	P.Go("home")
 end
 
+-- Card Vision's other views (2026-12-26; home's groups: CardRows): a card of each kind, its Look and Sound open, + More, one
+-- changed, one off, one whose own needs another that's off, its look held by Enable Style, Gains.
+local function CardViews(page, entry)
+	local P = ns.cardPages and ns.cardPages[page.key]
+	if not (P and P.Go) then entry.error = "no Card Vision page" return end
+	local db, was = ns.GetDB(), {}
+	for key, value in pairs(db) do if type(value) ~= "table" then was[key] = value end end
+	local function Shoot(name)
+		Flush(panel, SETTLE)
+		Look(page, name, entry)
+	end
+	local function At(name, view, id, more)
+		P.Go(view, id, more)
+		Shoot(name)
+	end
+	for _, id in ipairs({ "zone", "combatIn", "boss", "login", "duel", "departure", "questProgress", "sleepBag", "revived", "cleared", "death", "petAbility" }) do
+		if ns.CARD_BY_ID[id] then At("Card " .. id, "card", id) end
+	end
+	At("Card zone, More", "card", "zone", true)
+	At("Card combatIn, More", "card", "combatIn", true)
+	At("Card revived, More", "card", "revived", true)
+	if ns.CARD_BY_ID.sleepBag then At("Card sleepBag, More", "card", "sleepBag", true) end
+	P.Go("card", "zone")
+	P.Open(P.lookLine, true)
+	Shoot("Card zone, Look")
+	P.tiles.all = true
+	P.Layout()
+	Shoot("Card zone, every Look")
+	P.tiles.all = nil
+	P.Go("card", "combatIn")
+	P.Open(P.soundLine, true)
+	Shoot("Card combatIn, Sound")
+	P.Go("card", "zone")
+	P.PutSpot("third")
+	db.cardSize_zone, db.cardHold_zone, db.cardOutline_zone, db.cardSmallColor_zone, db.cardPulse_zone, db.cardIconShow_zone = 60, 5, 2, "custom", 0.4, true
+	At("Card zone, changed, More", "card", "zone", true)
+	db[ns.CARD_BY_ID.zone.on] = false
+	At("Card zone, off", "card", "zone")
+	At("Card subzone, Zone off", "card", "subzone")
+	db.styleGeneral, db.styleOffOld = false, true
+	At("Card combatIn, look held", "card", "combatIn")
+	db.gainsCard = true
+	At("Gains", "gains")
+	for key in pairs(db) do if type(db[key]) ~= "table" and was[key] == nil then db[key] = nil end end
+	for key, value in pairs(was) do db[key] = value end
+	P.Go("home")
+end
+
 -- Vitals Vision's rows (2026-12-24): each opened in turn, + More's too, a state each. (Its page test's own calls.)
 local function VitalsRows(page, entry)
 	local P = ns.VitalsVisionPageTest
@@ -1046,7 +1097,8 @@ local function CardRows(page, entry, P, before)
 	local function Lines(name)
 		for _, card in ipairs(P.cards) do
 			for _, row in ipairs(card.lines) do
-				if row.sub and row:IsShown() or row.sub and card.more then
+				-- (Card Vision's and any other page of views: the lines of the one that's up.)
+				if row.sub and (row:IsShown() or card.more) and (page.key ~= "Card Vision" or card.frame:IsShown()) then
 					P.Open(row, true)
 					Flush(panel, SETTLE)
 					Look(page, name .. row.label, entry)
@@ -1450,6 +1502,7 @@ for index, page in ipairs(pages) do
 			Explore(page, entry, {}, "")
 			if page.key == "Range Vision" then RangeViews(page, entry) end
 			if page.key == "Emote Vision" then EmoteViews(page, entry) end
+			if page.key == "Card Vision" then CardViews(page, entry) end
 			if page.key == "Vitals Vision" then VitalsRows(page, entry) end
 			if page.key == "Death Vision" then DeathRows(page, entry) end
 			if page.key == "Heal Vision" then HealViews(page, entry) end

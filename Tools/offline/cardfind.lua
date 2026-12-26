@@ -85,9 +85,8 @@ Check("cardClearChat (no event): /cine find still finds it", ok and text ~= nil,
 -- The flight line's slider at 0 reads Off (the limit off: the line up the
 -- whole way), not "0 s" (read as never shown, 2026-11-25).
 do
-	local entry = ns.FindEntryOf("cardDepartureLineEdges")
-	local slider = entry and entry.edges and entry.edges.bottom
-	local title = slider and slider.tooltipLabel
+	local slider = ns.cardPages["Card Vision"].controls.cardDepartureLineEdges
+	local title = slider and slider.title
 	local function Read(value)
 		ns.GetDB().cardDepartureLineEdges = value
 		if slider.Refresh then slider:Refresh() end
