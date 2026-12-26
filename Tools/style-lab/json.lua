@@ -1,6 +1,13 @@
 -- JSON for the labs' dumps (numbers to three places: the pages draw at pixels).
 -- Tables with [1] or empty: arrays; else objects (string keys only; functions
 -- and the stand-in's own objects left out).
+-- ToJson(value) gives the text; ToJson(value, file) writes it there in pieces
+-- as it goes (the Menu Lab's, whole in memory, went past run.py's 3 GB).
+local PIECES = 4096
+local function Flush(out)
+	out.file:write(table.concat(out))
+	for i = #out, 1, -1 do out[i] = nil end
+end
 local function Json(value, out)
 	local kind = type(value)
 	if kind == "nil" then
@@ -40,13 +47,15 @@ local function Json(value, out)
 			end
 			out[#out + 1] = "}"
 		end
+		if out.file and #out > PIECES then Flush(out) end
 	else
 		out[#out + 1] = "null"
 	end
 end
 
-return function(value)
-	local out = {}
+return function(value, file)
+	local out = { file = file }
 	Json(value, out)
+	if file then return Flush(out) end
 	return table.concat(out)
 end

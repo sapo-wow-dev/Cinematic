@@ -1255,7 +1255,7 @@ for _, line in ipairs(reportedErrors) do wow.warnings[#wow.warnings + 1] = line 
 result.warnings = wow.warnings
 
 local file = assert(io.open(outPath, "w"))
-file:write(ToJson(result))
+ToJson(result, file)
 file:close()
 local states, flagged = 0, 0
 for _, entry in ipairs(result.pages) do
