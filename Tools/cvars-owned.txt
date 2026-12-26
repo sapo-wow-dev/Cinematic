@@ -166,6 +166,7 @@ name | shadowTextureSize | player a Graphics+ slider: stays after a logout, put 
 name | showQuestDifficultyColor | read
 name | showQuestLevel | read
 name | showSwingTimer | read
+name | showTargetOfTarget | read
 name | showTimestamps | read
 name | skyCloudLod | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
 name | SoftTargetEnemy | own shoulderlogoutmatrix.lua:SoftTargetEnemy
@@ -273,6 +274,9 @@ name | WorldTextScreenY | read
 name | WorldTextStartPosRandomness | read
 name | xpBarText | read
 
+write | Atmosphere/AtmosphereDemos.lua | SetCVar("Sound_EnableMusic", 1) | hold
+write | Atmosphere/AtmosphereDemos.lua | SetCVar("Sound_MusicVolume", "0") | hold
+write | Atmosphere/AtmosphereDemos.lua | SetCVar("Sound_MusicVolume", ("%.3f"):format(volume)) | hold
 write | Atmosphere/Music.lua | SetCVar("Sound_EnableMusic", 1) (x2) | hold
 write | Atmosphere/Music.lua | SetCVar("Sound_EnableMusic", deathSong.enable) | own cvarputbackmatrix.lua:deathsong
 write | Atmosphere/Music.lua | SetCVar("Sound_EnableMusic", off and 0 or 1) | hold
@@ -329,6 +333,7 @@ write | Effects.lua | if tonumber(now) == old and default then pcall(SetCVar, na
 write | Graphics.lua | SetCVar(cvar, value) | player Graphics+ sliders (graphicsleavematrix.lua); the bad weather view distance: hold
 write | Options.lua | if not ns.CVarFightStops(cvar) then pcall(SetCVar, cvar, "1") end | player the off card's own button, after its ask box (the user OK 2026-12-19)
 write | Options.lua | pcall(SetCVar, game.cvar, "0") | player the Your game options box's own untick, after its ask box (the user OK 2026-12-19)
+write | Plates/PlateWithin.lua | SetCVar(cvar, tostring(yards)) | player the Nameplates page's Render distance slider: your own game setting, meant to stay
 write | Profiles/Profiles.lua | SetCVar(cvar, want) | own cvarputbackmatrix.lua:profileswitch
 write | Profiles/Profiles.lua | SetCVar(switch.cvar, "0") | own cvarputbackmatrix.lua:profileswitch
 write | Profiles/Profiles.lua | if Marks()[switch.turnedOn] and GetCVar(switch.cvar) == "1" then SetCVar(switch.cvar, "0") end | own cvarputbackmatrix.lua:profileswitch
@@ -339,7 +344,6 @@ write | Style/PlateHealthStyle.lua | local ok, err = pcall(C_CVar.SetCVarBitfiel
 write | Style/Studio/Frames/Names.lua | pcall(SetCVar, GAME_CLASS_CVAR, on and "1" or "0") | player the Name Style class-color switch's own click, after its ask box (the user OK 2026-12-19)
 write | Style/ThemeShots.lua | for name, value in pairs(db.themeShotsCVars) do pcall(SetCVar, name, value) end | own cvarputbackmatrix.lua:themeshots
 write | Style/ThemeShots.lua | pcall(SetCVar, name, "1") | own cvarputbackmatrix.lua:themeshots
-write | UI/Bubbles.lua | SetCVar(cvar, want) | hold
 write | UI/CursorHide.lua | local ok, err = pcall(SetCVar, SIZE_CVAR, tostring(value)) | dev /cine debug cursorsize, and /cine reset putting it back
 write | UI/CursorHide.lua | pcall(SetCVar, "HardwareCursor", "1") | dev /cine debug cursorsize, and /cine reset putting it back
 write | UI/CursorHide.lua | pcall(SetCVar, "HardwareCursor", tostring(db.debugHardwareCursorWas or "1")) | dev /cine debug cursorsize, and /cine reset putting it back

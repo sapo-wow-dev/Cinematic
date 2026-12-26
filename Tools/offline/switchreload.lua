@@ -280,7 +280,7 @@ local KNOWN = {
 		why = "portraits and bar numbers put back where they were, places the recording doesn't hold" },
 	{ change = { "buttons:Look_Your_Cast_Bar_Cast_bars:_You/These_bars=own",
 			"buttons:Look_Your_Cast_Bar_Cast_bars:_You/plateCastOutline=game",
-			"buttons:Look_Your_Cast_Bar_Cast_bars:_You/plateCastShadow=game" }, reloaded = "-",
+			"buttons:Look_Your_Cast_Bar_Cast_bars:_You/plateCastShadow=game", "unitCastStyle" }, reloaded = "-",
 		differs = { "game UIParent, .*CastingBarFrame%.Text | SetShadowColor",
 			"game UIParent, .*CastingBarFrame%.Text | SetShadowOffset" },
 		why = "the cast bar text's shadow put back, where the recording has none: this check CAN'T TELL whether"
