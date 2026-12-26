@@ -502,9 +502,10 @@ local DEFAULTS = {
 	chatShowWhileTyping = false, -- typing brings up the chat windows, not just the input box
 	chatHideOwn = false, -- your own messages (emotes, say, party...) don't show chat (off to start since 2026-11-30; setups from before keep it on: Migrations.lua's hideOwnOnV1)
 	chatOwnNoBubble = true, -- ...except lines you type that have no bubble (whispers, guild...)
+	-- (No switch since 2026-12-26: whoever had it off keeps it off, UI/Chat.lua's PeekUnlessBubble.)
+	chatHideBubbled = true, -- say/yell you can see as a bubble on screen doesn't show chat
 	-- (Unread since 2026-12-26, speech from behind you gone, kept for the profiles that carry them: from here
 	-- to speechBehindTailPos.)
-	chatHideBubbled = true, -- say/yell you can see as a bubble on screen doesn't show chat (always so now)
 	chatSpeechBehind = false, -- ...and one with no bubble on screen shows low on the screen instead
 	chatSpeechEmotes = true, -- ...emotes (no bubble ever) show there too, in a bubble with no tail
 	speechBehindName = true, -- ...with who said it ("Name says: ")

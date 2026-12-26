@@ -1057,7 +1057,8 @@ end
 -- bubble (it shows a frame or so after the message), and peeks only if none
 -- with its text showed on screen. Bubbles kept from addons (in instances, on
 -- retail) can't be read: a new one turning up counts as the line's. Bubbles
--- switched off peek as before. (Always so since 2026-12-26, chatHideBubbled's switch gone.)
+-- switched off peek as before. (chatHideBubbled: its switch is gone since 2026-12-26, whoever had it
+-- off keeps that, each line peeks at once. The user, 2026-12-26.)
 local BUBBLE_SPEECH = {
 	CHAT_MSG_SAY = true, CHAT_MSG_YELL = true, CHAT_MSG_MONSTER_SAY = true, CHAT_MSG_MONSTER_YELL = true,
 }
@@ -1156,7 +1157,7 @@ end
 local OnBubbleWatch = ns.Profiled("Bubble watch", WatchBubbles)
 
 local function PeekUnlessBubble(chatFrame, event, text, author, guid)
-	if not (BUBBLE_SPEECH[event] and type(text) == "string" and not (issecretvalue and issecretvalue(text))
+	if not (ns.db.chatHideBubbled ~= false and BUBBLE_SPEECH[event] and type(text) == "string" and not (issecretvalue and issecretvalue(text))
 			and GetCVarBool and GetCVarBool("chatBubbles")) then
 		if BUBBLE_SPEECH[event] then
 			SpeechTrace(("not waiting for a bubble (bubbles CVar %s)"):format(tostring(GetCVar("chatBubbles"))))
