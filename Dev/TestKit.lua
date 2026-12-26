@@ -1571,6 +1571,7 @@ end
 -- could not say anything). addonsEnable = false in Define: never turn any on,
 -- just stop. Not asked again after a step's own reload (midRun): the test's
 -- own solo steps change the list.
+-- addonsLater = { ... }: ones that load on demand, ticked on the same way but never expected loaded.
 local function AddonInstalled(name)
 	local A = C_AddOns
 	if not (A and A.GetAddOnInfo) then return false end
@@ -1581,6 +1582,10 @@ function Kit.AddonsGate(run)
 	local list = run.def.addons
 	if type(list) ~= "table" or run.midRun then return end
 	local missing = {}
+	for _, name in ipairs(run.def.addonsLater or {}) do
+		local ok, state = pcall(C_AddOns.GetAddOnEnableState, name) -- (no character: the same rule)
+		if not (ok and type(state) == "number" and state > 0) then missing[#missing + 1] = name end
+	end
 	for _, name in ipairs(list) do
 		if not (ns.AddonUp and ns.AddonUp(name)) then missing[#missing + 1] = name end
 	end

@@ -794,6 +794,23 @@ local function RunClient(client)
 	Check("addons: after the reload the step runs, the addons are turned off again, one run's log",
 		ranStep == 1 and table.concat(disabledCalls, ",") == "GoneA,GoneB" and Verdicts(alog) == 0
 			and Has(alog, "addons turned off again: GoneA, GoneB") ~= nil, table.concat(disabledCalls, ","))
+	-- addonsLater: one that loads on demand is ticked on with them, and not expected loaded.
+	do
+		local stateWas, on = rawget(C_AddOns, "GetAddOnEnableState"), false
+		rawset(C_AddOns, "GetAddOnEnableState", function(_, who) return who == nil and on and 2 or 0 end)
+		installed.Later, enabledCalls, disabledCalls, ranStep = true, {}, {}, 0
+		ns.TestKit.Define({ name = "kitlater", key = "kitLaterTest", title = "Kit later", addons = { "Here" }, addonsLater = { "Later" },
+			steps = { { key = "one", run = function(r) ranStep = ranStep + 1 r:Pass("ran") end } } })
+		ns.HandleSlash("debug kitlater")
+		Advance(3)
+		Check("addonsLater: ticked on, Reload asked, no step yet", ranStep == 0 and table.concat(enabledCalls, ",") == "Later")
+		on = true
+		Reloaded()
+		Check("addonsLater: after the reload it runs though it isn't loaded, then it's off again",
+			ranStep == 1 and Verdicts(CinematicDB.kitLaterTestLog) == 0 and table.concat(disabledCalls, ",") == "Later")
+		rawset(C_AddOns, "GetAddOnEnableState", stateWas)
+		enabledCalls, disabledCalls, ranStep = {}, {}, 0
+	end
 	-- Still not loaded after the reload: stop, ONE FAIL, put back.
 	loaded.GoneA, loaded.GoneB = false, false
 	enabledCalls, disabledCalls, ranStep = {}, {}, 0

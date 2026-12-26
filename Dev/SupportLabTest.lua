@@ -825,3 +825,140 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug addonspage: two answers only the game gives about the Addons page (UI/AddonsPage.lua), in seconds
+-- (fix cards Tools/audits/2026-12-26-addons-on-demand.md and -addons-scroll.md):
+--   1 ondemand  the reason GetAddOnInfo gives for an addon that is ticked on and loads on demand, and the page's word
+--   2 scroll    a page opens at its top and a back button returns to the place left, on the real scroll frame
+-- Hands off but for one Reload click (TipTac and its options ticked on, off again at the end).
+ns.TestKit.Define({
+	name = "addonspage",
+	key = "addonsPageTest",
+	title = "Addons page: On demand and scrolling",
+	about = "What the game says of an addon that loads on demand, and where the page is scrolled to",
+	addons = { "TipTac" },
+	addonsLater = { "TipTacOptions" },
+	gamepad = false,
+	files = { "UI/AddonsPage.lua" },
+	settings = {},
+	steps = {
+		{ key = "ondemand", title = "an addon that loads when needed says On demand", handsOff = true,
+			proven = "addonspage run 1 (q0e0a, Forever): DEMAND_LOADED, On demand under Loaded, an unticked one Off", run = function(r)
+			local AP = ns.AddonsPage
+			local function Up() local p = AP.Panel() return p and p:IsVisible() end
+			AP.SetFilter("loaded", "all", "")
+			AP.Show()
+			Wait(r, Up, 10)
+			r:Verdict(Up() == true, "the Addons page is up")
+			if not Up() then return end
+			-- every addon's reason, counted, and each load-on-demand one's own line
+			local entry, off, reasons = nil, nil, {}
+			for _, e in ipairs(AP.Installed()) do
+				local _, _, _, loadable, reason = C_AddOns.GetAddOnInfo(e.name)
+				local kind = (e.loaded and "loaded" or "not loaded") .. "/" .. tostring(reason)
+				reasons[kind] = (reasons[kind] or 0) + 1
+				local demand = C_AddOns.IsAddOnLoadOnDemand(e.name)
+				local ticked = C_AddOns.GetAddOnEnableState(e.name) > 0
+				if demand and ticked then
+					r:Log(("on demand, ticked: %s loaded=%s loadable=%s reason=%s waits=%s"):format(e.name, tostring(e.loaded),
+						tostring(loadable), tostring(reason), tostring(e.waits)))
+				end
+				if e.name == "TipTacOptions" then entry = e end
+				if demand and not ticked and not e.loaded and not off then off = e end
+			end
+			for kind, n in pairs(reasons) do r:Log(("reason %s: %d"):format(kind, n)) end
+			local reason = select(5, C_AddOns.GetAddOnInfo("TipTacOptions"))
+			r:Verdict(entry ~= nil and not entry.loaded and reason == "DEMAND_LOADED",
+				"the game says DEMAND_LOADED for TipTacOptions, not loaded: " .. tostring(reason))
+			if not entry then return end
+			r:Verdict((AP.StateOf(entry)) == "later", "the page's status for it: " .. tostring((AP.StateOf(entry))))
+			if off then
+				r:Verdict((AP.StateOf(off)) == "off", "one that is unticked is still Off: " .. off.name .. " " .. tostring((AP.StateOf(off))))
+			else
+				r:Skip("no unticked load-on-demand addon here to compare")
+			end
+			local H = AP.homeView
+			local function RowOf(name)
+				for _, row in ipairs(H.rows) do if row:IsShown() and row.addon == name then return row end end
+			end
+			H.whereBtns.loaded:Click()
+			r:Sleep(0.3)
+			local row = RowOf("TipTacOptions")
+			r:Verdict(row ~= nil and row.pill:GetText() == ns.L["On demand"] and row.sub:GetText() == ns.L["Loads when needed"],
+				"its row under Loaded: " .. (row and (tostring(row.pill:GetText()) .. " / " .. tostring(row.sub:GetText())) or "none"))
+			r:Shot("addons page, an On demand row", { behind = AP.Panel() })
+			AP.SetFilter("off", "all", "tiptac")
+			AP.Redraw()
+			r:Sleep(0.3)
+			r:Verdict(RowOf("TipTacOptions") == nil, "it isn't listed under Off")
+			AP.SetFilter("loaded", "all", "")
+			AP.Redraw()
+			row = RowOf("TipTacOptions")
+			if row then
+				row:Click()
+				r:Sleep(0.3)
+				r:Verdict(AP.state.addon == "TipTacOptions" and not AP.detailView.scanBtn:IsShown(), "its page has no Scan button")
+				r:Shot("an On demand addon's page", { behind = AP.Panel() })
+			end
+			AP.Home()
+			r:Sleep(0.2)
+		end },
+		{ key = "scroll", title = "pages open at their top, back returns to your place", handsOff = true,
+			proven = "addonspage run 1 (q0e0a, Forever): each page at 0, back at 300 where it was left", run = function(r)
+			local AP = ns.AddonsPage
+			local function Up() local p = AP.Panel() return p and p:IsVisible() end
+			AP.SetFilter("all", "all", "")
+			AP.Show()
+			Wait(r, Up, 10)
+			r:Sleep(0.5)
+			if not Up() then r:Fail("the Addons page isn't up") return end
+			local scroll = AP.Panel():GetParent()
+			while scroll and scroll:GetObjectType() ~= "ScrollFrame" do scroll = scroll:GetParent() end
+			if not scroll then r:Fail("no scroll frame over the page") return end
+			local function At() return Steps.Num(scroll:GetVerticalScroll()) or -1 end
+			local function Range() return Steps.Num(scroll:GetVerticalScrollRange()) or -1 end
+			-- scrolled down as far as the page goes, 300 at most, and read back: the place to come back to
+			local function Down(what)
+				scroll:SetVerticalScroll(math.max(0, math.min(300, Range())))
+				r:Sleep(0.3)
+				r:Log(("%s: scrolled to %.1f of %.1f"):format(what, At(), Range()))
+				return At()
+			end
+			-- a click, the offset right after it, a frame later and settled
+			local function Go(what, button)
+				button:Click()
+				local first = At()
+				r:Sleep(0.05)
+				local soon = At()
+				r:Sleep(0.5)
+				r:Log(("%s: %.1f at once, %.1f a moment later, %.1f settled, range %.1f"):format(what, first, soon, At(), Range()))
+				return At()
+			end
+			-- the listed suite with the most modules: its page is the longest
+			local suite, most = nil, 0
+			for _, row in ipairs(AP.homeView.rows) do
+				local n = row:IsShown() and row.addon and #AP.ModulesOf(row.addon) or 0
+				if n > most then suite, most = row, n end
+			end
+			if not suite then r:Skip("no suite in the list") return end
+			local name = suite.addon
+			local home = Down("the list")
+			r:Verdict(home > 30, ("the list scrolls: %.1f"):format(home))
+			r:Verdict(Go("open " .. name .. ", " .. most .. " modules", suite) < 1, "a suite's page opens at its top")
+			local place = Down("the suite's page")
+			r:Verdict(place > 30, ("the suite's page scrolls: %.1f"):format(place))
+			local card
+			for _, c in ipairs(AP.detailView.cards) do if c:IsShown() then card = c end end
+			if not card then r:Fail("no module card on " .. name) return end
+			r:Verdict(Go("open its last module, " .. tostring(card.addon), card) < 1 and AP.state.addon == card.addon,
+				"a module opened from far down is at its top")
+			r:Shot("a module's page at its top", { behind = AP.Panel() })
+			local back = Go("back to the suite", AP.detailView.back)
+			r:Verdict(AP.state.addon == name and math.abs(back - place) < 1.5, ("back on the suite where it was: %.1f, left at %.1f"):format(back, place))
+			back = Go("back to the list", AP.detailView.back)
+			r:Verdict(AP.state.view == "home" and math.abs(back - home) < 1.5, ("back on the list where it was: %.1f, left at %.1f"):format(back, home))
+			r:Shot("the list where it was left", { behind = SettingsPanel }) -- (the page itself is taller than the window)
+			AP.SetFilter("loaded", "all", "")
+		end },
+	},
+})
