@@ -45,7 +45,7 @@ local function FromFile(fn)
 end
 local watcher
 for _, frame in ipairs(wow.frames) do
-	if frame._events.UNIT_AURA and frame._events.UNIT_SPELLCAST_SUCCEEDED and frame._scripts.OnEvent
+	if frame._events.UNIT_AURA and frame._events.PLAYER_REGEN_ENABLED and frame._scripts.OnEvent
 		and FromFile(frame._scripts.OnEvent) then
 		watcher = frame
 	end

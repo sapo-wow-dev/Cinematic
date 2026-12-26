@@ -14,6 +14,7 @@ Code: Visions/SleepingBag.lua, Visions/Cards.lua (CardAllowed), Dev/SleepBagTest
 | Q7 | Its Style tab: only the settings the line follows, laid out clear, its preview right? | forever | YES: Align, Scale, Font, Color, Outline, Shadow, none over another; the preview shows the line in the top bar | qeb22 |
 | Q8 | A finished objective on the left with Left picked? | both | YES on forever (top_left; nothing picked: top_center); retail offline only, questdoneleftmatrix.lua | qeb22 |
 | Q9 | A Chapter card's words beside a (stand-in) notch? | both | YES on forever (words and Warsong Gulch left of it, the line with them); a real Mac's notch not seen; retail offline only | qeb22 |
+| Q10 | "Fully rested" stays up after getting up (2026-12-25)? | forever | Two causes reproduced offline, both fixed: another buff learned as Resting (sleepbagwolf.lua), and the read dropped as a fight ends (sleepbagfight.lua). Resting is 1331671 always now, nothing learned. Which one the user hit: not known, not seen in game since | offline |
 
 ## Plan tree
 Q1 wrong buff or Q2 > 1 -> learn Resting by duration/name check, re-learn when the saved one never shows up in the bag; confirm run.

@@ -17,7 +17,6 @@ end
 local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", Install)
 local db = ns.db
 db.enabled, db.visions, db.cards, db.cardSleepBagOn = true, true, true, true
-db.sleepBagRestingID = RESTING
 
 -- (Its handler is wrapped by ns.Profiled: the file is looked for in the
 -- wrapper's functions too, else another addon frame was taken and nothing
@@ -34,7 +33,7 @@ local function FromBag(fn, depth)
 end
 local watcher
 for _, frame in ipairs(wow.frames) do
-	if frame._events.UNIT_AURA and frame._events.UNIT_SPELLCAST_SUCCEEDED and frame._scripts.OnEvent
+	if frame._events.UNIT_AURA and frame._events.PLAYER_REGEN_ENABLED and frame._scripts.OnEvent
 		and FromBag(frame._scripts.OnEvent, 0) then
 		watcher = frame
 		break

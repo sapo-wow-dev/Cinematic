@@ -45,21 +45,11 @@ local function Text(value)
 	end
 end
 
--- The bag's use is Unroll Bag (429961, tested: the item's spell), a cast; the
--- Resting aura comes after it, an ID of its own nothing tells. So it's
--- learned: the buff new on you within LEARN_TIME seconds of Unroll Bag (in
--- the saved settings: sleepBagRestingID), else by its name in English.
-local UNROLL = 429961
-local LEARN_TIME = 5
-local RESTING_EN = "Resting"
-
--- Shapeshift buffs are never the bag's Resting aura (a player, 2026-12-16:
--- Ghost Wolf, shifted into within LEARN_TIME of Unroll Bag, was learned as it,
--- and the card stuck on "Well-Rested 0/3" in wolf form). Skipped as it learns,
--- and one already saved is forgotten.
-local FORM_BUFFS = { [768] = true, [5487] = true, [9634] = true, [783] = true, [1066] = true,
-	[2645] = true, [24858] = true, [33943] = true, [40120] = true, [114282] = true, [210053] = true,
-	[15473] = true }
+-- The bag's own buff while you lie in it, Resting (tested: runs 1 and 2 of
+-- Tools/tests/sleepbag.md). It was learned till 2026-12-25, as the first buff
+-- new on you after Unroll Bag: another one cast just then (Ghost Wolf, Thorns)
+-- was taken for it, and the line stayed up as long as you had that one.
+local RESTING = 1331671
 
 -- Your buffs now, each { id, name, count, duration, ends } (what the game
 -- will say: nil where it won't).
@@ -81,58 +71,6 @@ local function Buffs()
 			duration = Number(duration), ends = Number(ends) }
 	end
 	return list
-end
-
--- The Resting aura's ID: the learned one, else the buff named Resting (in
--- English), learned then too. Nil till then.
-local function RestingID()
-	local saved = ns.db and Number(ns.db.sleepBagRestingID)
-	if saved and FORM_BUFFS[saved] then
-		ns.db.sleepBagRestingID, saved = nil, nil
-		ns.Log("sleepbag", "saved Resting aura was a shapeshift buff: forgotten")
-	end
-	if saved then return saved end
-	if not GetLocale():match("^en") then return nil end
-	for _, buff in ipairs((Buffs())) do
-		if buff.name == RESTING_EN and buff.id then
-			if ns.db then ns.db.sleepBagRestingID = buff.id end
-			ns.Log("sleepbag", ("Resting aura learned by its name: %d"):format(buff.id))
-			return buff.id
-		end
-	end
-end
-
--- After Unroll Bag: the buffs you had, to tell the new one (Resting) from them.
-local learn -- { at = GetTime(), had = { [id] = true } }
-local function Learn()
-	if not learn then return end
-	if GetTime() - learn.at > LEARN_TIME then
-		ns.Log("sleepbag", "Unroll Bag: no new buff within " .. LEARN_TIME .. " s")
-		learn = nil
-		return
-	end
-	local now = GetTime()
-	for _, buff in ipairs((Buffs())) do
-		-- (New since the cast, or put on as it went off: on you already as the
-		-- cast's event came, its time started since.)
-		local fresh = buff.duration and buff.duration > 0 and buff.ends
-			and buff.duration - (buff.ends - now) <= now - learn.at + 1.5
-		if buff.id and not FORM_BUFFS[buff.id] and (not learn.had[buff.id] or fresh) and buff.id ~= WELL_RESTED then
-			if ns.db then ns.db.sleepBagRestingID = buff.id end
-			ns.Log("sleepbag", ("Resting aura learned after Unroll Bag: %d %s, %s s"):format(buff.id,
-				tostring(buff.name), tostring(buff.duration)))
-			learn = nil
-			return
-		end
-	end
-end
-local function Unrolled()
-	learn = { at = GetTime(), had = {} }
-	for _, buff in ipairs((Buffs())) do
-		if buff.id then learn.had[buff.id] = true end
-	end
-	ns.Log("sleepbag", "Unroll Bag cast: watching for the Resting aura")
-	C_Timer.After(LEARN_TIME + 0.1, Learn)
 end
 
 -- Well-Rested's name in the game's language.
@@ -194,12 +132,17 @@ local logged      -- the last line logged (only changes logged)
 local Start -- (below)
 
 local function Read()
-	Learn()
-	local id = RestingID()
-	local inBag, _, restDuration, restEnds = false, nil, nil, nil
-	if id then inBag, _, restDuration, restEnds = Aura(id) end
+	-- (The buff learned before 2026-12-25, right or wrong: forgotten.)
+	if ns.db and ns.db.sleepBagRestingID ~= nil then
+		ns.Log("sleepbag", "learned Resting aura forgotten: " .. tostring(ns.db.sleepBagRestingID))
+		ns.db.sleepBagRestingID = nil
+	end
+	local inBag, _, restDuration, restEnds = Aura(RESTING)
 	local has, count, duration, ends = Aura(WELL_RESTED, WellRestedName())
-	if inBag == nil or has == nil then return end -- (couldn't be read: kept as it was)
+	if inBag == nil or has == nil then -- (couldn't be read: kept as it was, asked again by catchUp)
+		state.unread = true
+		return
+	end
 	local now = GetTime()
 	local stacks = has and math.max(1, count or 1) or 0
 	if inBag and not state.inBag then
@@ -224,7 +167,7 @@ local function Read()
 	state.inBag, state.stacks, state.duration, state.ends = inBag and true or false, stacks, duration, ends
 	state.restDuration, state.restEnds = restDuration, restEnds
 	local line = ("in bag %s (Resting %s: %s s of %s); Well-Rested %d/%d, %s s of %s"):format(tostring(inBag),
-		tostring(id), restEnds and ("%.1f"):format(restEnds - now) or "?", tostring(restDuration),
+		tostring(RESTING), restEnds and ("%.1f"):format(restEnds - now) or "?", tostring(restDuration),
 		stacks, MAX, ends and ("%.0f"):format(ends - now) or "?", tostring(duration))
 	-- (Only what changed: the time left moving on doesn't count.)
 	local key = ("%s|%d|%s|%s"):format(tostring(inBag), stacks, ends and math.floor(ends + 0.5) or "?",
@@ -606,22 +549,18 @@ function ns.SleepBagTestRunning() return test ~= nil end
 
 -- /cine debug sleepbag: what it reads now, and why it shows or not.
 function ns.SleepBagReport()
-	local id = RestingID()
 	local lines = {}
 	local function Add(text) lines[#lines + 1] = text end
 	Add(("Sleeping bag: client %s, in combat %s, CineMode %s"):format(ns.isRetail and "retail" or "classic",
 		tostring(InCombatLockdown()), tostring(ns.lastCinematic and true or false)))
-	Add(("Resting aura ID: %s (%s)%s"):format(tostring(id),
-		ns.db and ns.db.sleepBagRestingID and "learned" or "not learned yet: lie in the bag",
-		learn and ", watching after Unroll Bag" or ""))
 	local now = GetTime()
 	local function Say(what, has, count, duration, ends)
 		Add(("%s: %s, stacks %s, %s s of %s"):format(what, tostring(has), tostring(count),
 			ends and ("%.1f"):format(ends - now) or "?", tostring(duration)))
 	end
-	if id then Say("Resting", Aura(id)) end
+	Say("Resting (" .. RESTING .. ")", Aura(RESTING))
 	Say("Well-Rested (" .. WELL_RESTED .. ")", Aura(WELL_RESTED, WellRestedName()))
-	-- (Every buff on you, to find Resting's ID by eye if it wasn't learned.)
+	-- (Every buff on you, by eye.)
 	local list, unread = Buffs()
 	local buffs = {}
 	for _, buff in ipairs(list) do
@@ -649,7 +588,7 @@ end
 function ns.SleepBagState()
 	local allowed, why = ns.CardAllowed("sleepBag")
 	return { inBag = state.inBag, stacks = state.stacks, unread = state.unread, fullAt = fullAt,
-		savedID = ns.db and ns.db.sleepBagRestingID, learning = learn ~= nil, shown = frame:IsShown(),
+		restingID = RESTING, shown = frame:IsShown(),
 		alpha = frame:GetAlpha(), wanted = wanted, allowed = allowed, why = why, text = label:GetText(),
 		frame = frame, share = drawn.share, parts = drawn.parts, refreshWait = refreshWait == true,
 		inBar = inBar, inRow = inRow, align = align, shift = shiftNow, blocked = select(2, RowShift()),
@@ -739,19 +678,16 @@ local function BagWanted()
 end
 local watcher = CreateFrame("Frame")
 watcher:RegisterUnitEvent("UNIT_AURA", "player")
-watcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 watcher:RegisterEvent("PLAYER_REGEN_ENABLED") -- (read again after a fight)
-watcher:SetScript("OnEvent", ns.Profiled("UNIT_AURA (sleeping bag)", function(_, event, _, castGUID, spellID)
+watcher:SetScript("OnEvent", ns.Profiled("UNIT_AURA (sleeping bag)", function(_, event)
 	if ns.isRetail then return end
 	-- (In a fight Forever says Well-Rested is gone, tested 2026-11-18: 0/3
 	-- each fight. Not read till after it, as it was; no bag in a fight anyway.)
-	if InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) then return end
-	if event == "UNIT_SPELLCAST_SUCCEEDED" then
-		-- (The ID, or else read off the cast's GUID: Cast-3-...-429961-...)
-		local id = Number(spellID)
-		if not id and Text(castGUID) then id = tonumber(castGUID:match("^Cast%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")) end
-		if id == UNROLL then Unrolled() end
+	if InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) then
+		-- (The fight's end, still told as a fight: no other event may come, and
+		-- getting up in it was never seen. catchUp below reads it soon after.)
+		if event == "PLAYER_REGEN_ENABLED" then state.unread = true end
 		return
 	end
 	-- (Not read while nothing can show it: the Sleeping bag row and the camp
@@ -765,7 +701,8 @@ watcher:SetScript("OnEvent", ns.Profiled("UNIT_AURA (sleeping bag)", function(_,
 	Read()
 end))
 -- (Audit 2026-11-25: the read skipped while off, done once as it comes on,
--- not at the next aura change; then this loop's off again.)
+-- not at the next aura change; then this loop's off again. A read a fight's
+-- end skipped too: asked again each half second till the fight is over.)
 local catchUp = CreateFrame("Frame")
 ns.FeatureLoop(catchUp, function()
 	if not state.unread or InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) then return end

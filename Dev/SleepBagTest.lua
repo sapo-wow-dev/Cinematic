@@ -2,15 +2,13 @@
 -- (Discord 2026-11-27, "Inconsistent Progress Bars"; ledger
 -- Tools/tests/sleepbag.md). One thing to do: lie in a Cozy Sleeping Bag and
 -- stay till DONE (about 3 minutes). Steps:
---   1 setup  hands off: the saved Resting ID and what spell it is, the
---            language, Well-Rested now, may the row show here (and why not);
---            the saved ID cleared so this stay learns it afresh (put back after).
+--   1 setup  hands off: the bag's Resting ID and what spell it is, the
+--            language, Well-Rested now, may the row show here (and why not).
 --            Already lying in the bag: the card's read vs the game's buffs, is
---            it on screen, a shot; the ID kept and step 2 skipped
+--            it on screen, a shot; step 2 skipped
 --            (started where you are)
 --   2 bag    YOUR TURN: use the bag. Every buff new or refreshed in the 6 s
---            after Unroll Bag (what Learn() picks from), the ID it learned and
---            its name: Resting or another buff (cause 1)
+--            after Unroll Bag, Resting among them, and it reads you in the bag
 --   3 stay   hands off, lying: every change of in bag / stacks / shown / alpha /
 --            may show, till 3/3 has faded or you get up. Shown the whole stay
 --            below 3/3 (PASS/FAIL); already 3/3 at the start = only 5 s (cause 3)
@@ -19,7 +17,7 @@ local _, ns = ...
 
 local UNROLL = 429961
 local WELL_RESTED = 429959
-local WINDOW = 6 -- seconds after Unroll Bag watched (Learn's 5, and a bit)
+local WINDOW = 6 -- seconds after Unroll Bag watched
 
 local function SpellName(id)
 	if not id then return nil end
@@ -63,57 +61,57 @@ local function BuffLine(list)
 end
 
 local function StateLine(s)
-	return ("in bag %s, stacks %s, full for %s, unread %s, saved ID %s, learning %s, may show %s%s, frame shown %s, alpha %.2f, wanted %s, text %q"):format(
+	return ("in bag %s, stacks %s, full for %s, unread %s, may show %s%s, frame shown %s, alpha %.2f, wanted %s, text %q"):format(
 		tostring(s.inBag), tostring(s.stacks), s.fullAt and ("%.0f s"):format(GetTime() - s.fullAt) or "-",
-		tostring(s.unread), tostring(s.savedID), tostring(s.learning),
+		tostring(s.unread),
 		tostring(s.allowed), s.why and (" (" .. s.why .. ")") or "", tostring(s.shown), s.alpha or 0,
 		tostring(s.wanted), tostring(s.text))
 end
 
--- In the bag by the game's own buffs: the saved Resting ID on you, or a buff
+-- In the bag by the game's own buffs: the Resting ID on you, or a buff
 -- named Resting (English).
-local function GameInBag(buffs, savedID)
-	if savedID and buffs[savedID] then return true end
+local function GameInBag(buffs, restingID)
+	if restingID and buffs[restingID] then return true end
 	for _, b in pairs(buffs) do
 		if b.name == "Resting" then return true end
 	end
 	return false
 end
 
-local startStacks, learnedID, alreadyIn
+local startStacks, alreadyIn
 
 ns.TestKit.Define({
 	name = "sleepbagtest",
 	key = "sleepBagTest",
 	title = "Sleeping bag: why it sometimes doesn't show",
-	about = "lie in a Cozy Sleeping Bag once; the test watches what it learns and whether the line shows",
+	about = "lie in a Cozy Sleeping Bag once; the test watches whether the line shows",
 	needs = "A Cozy Sleeping Bag in your bags; out of combat, not in an instance",
-	settings = { "sleepBagRestingID", "cardSleepBagOn", "cards" },
+	settings = { "cardSleepBagOn", "cards" },
 	files = { "Visions/SleepingBag.lua", "Visions/Cards.lua" },
 	context = function()
 		return ("locale %s, GetPlayerAuraBySpellID %s"):format(GetLocale(),
 			tostring(C_UnitAuras ~= nil and C_UnitAuras.GetPlayerAuraBySpellID ~= nil))
 	end,
 	steps = {
-		{ key = "setup", title = "what it has saved, may it show here", handsOff = true, run = function(r)
+		{ key = "setup", title = "may it show here", handsOff = true, run = function(r)
 			if not ns.SleepBagState then
 				r:Fail("ns.SleepBagState missing: Visions not loaded (loadVisions?) or an old SleepingBag.lua")
 				return
 			end
 			local s = ns.SleepBagState()
 			r:Log("state: " .. StateLine(s))
-			r:Log(("saved Resting ID %s = %s (the English name is Resting)"):format(tostring(s.savedID),
-				tostring(SpellName(s.savedID))))
+			r:Log(("Resting ID %s = %s (the English name is Resting)"):format(tostring(s.restingID),
+				tostring(SpellName(s.restingID))))
 			local buffs = Buffs()
 			r:Log("buffs now: " .. BuffLine(buffs))
 			startStacks = buffs[WELL_RESTED] and math.max(1, tonumber(buffs[WELL_RESTED].count) or 1) or 0
 			r:Log(("Well-Rested now %d/3%s"):format(startStacks,
 				startStacks >= 3 and ": already full, so the line shows Fully rested and the time left the whole stay" or ""))
 			r:Verdict(s.allowed, "the row may show here: " .. tostring(s.allowed) .. (s.why and (" (" .. s.why .. ")") or ""))
-			-- (Already lying in the bag as it starts: started where you are, the
-			-- saved ID kept and the bag step skipped. 2026-12-01: "im in a
+			-- (Already lying in the bag as it starts: started where you are,
+			-- the bag step skipped. 2026-12-01: "im in a
 			-- sleeping bag and the card isnt showing".)
-			local gameIn = GameInBag(buffs, s.savedID)
+			local gameIn = GameInBag(buffs, s.restingID)
 			alreadyIn = gameIn or s.inBag == true
 			r:Log(("in the bag by the game's buffs %s, by the card %s"):format(tostring(gameIn), tostring(s.inBag)))
 			if alreadyIn then
@@ -124,11 +122,10 @@ ns.TestKit.Define({
 				r:Shot("lying in the bag as the test starts", { behind = s.frame })
 				return
 			end
-			r:Set("sleepBagRestingID", nil) -- (this stay learns it afresh; the old one put back after)
 		end },
-		{ key = "bag", title = "use the bag: what it learns", run = function(r)
+		{ key = "bag", title = "use the bag: does it see you lie down", run = function(r)
 			if alreadyIn then
-				r:Log("already lying in the bag: nothing to use, the saved ID kept")
+				r:Log("already lying in the bag: nothing to use")
 				return
 			end
 			local before = Buffs()
@@ -144,7 +141,7 @@ ns.TestKit.Define({
 				end })
 			local at = GetTime()
 			r:Log("Unroll Bag cast seen")
-			-- Every buff new or refreshed in the window, as Learn() would see it.
+			-- Every buff new or refreshed in the window.
 			local seen, candidates = {}, {}
 			while GetTime() - at < WINDOW do
 				local now = Buffs()
@@ -162,18 +159,9 @@ ns.TestKit.Define({
 				r:Sleep(0.2)
 			end
 			local s = ns.SleepBagState()
-			learnedID = s.savedID
-			local name = SpellName(learnedID)
-			r:Log(("learned %s = %s; %d buff(s) new or refreshed in the window"):format(tostring(learnedID),
-				tostring(name), #candidates))
+			r:Log(("%d buff(s) new or refreshed in the window"):format(#candidates))
 			r:Log("state: " .. StateLine(s))
-			r:Verdict(learnedID ~= nil, "a Resting ID was learned: " .. tostring(learnedID))
-			if GetLocale():match("^en") then
-				r:Verdict(name == "Resting", ("the learned buff is Resting: %s (another buff = cause 1)"):format(tostring(name)))
-			else
-				r:Log("not an English client: the learned buff's name above, by eye")
-			end
-			r:Verdict(#candidates <= 1, ("only one buff could be taken for Resting: %d (more = cause 1 can happen)"):format(#candidates))
+			r:Verdict(seen[s.restingID] == true, "the bag gave Resting " .. tostring(s.restingID))
 			r:Verdict(s.inBag == true, "it reads you as in the bag: " .. tostring(s.inBag))
 		end },
 		{ key = "stay", title = "lying in the bag: does the line show", say = "Hands off: stay lying in the bag till DONE.", handsOff = true, run = function(r)
