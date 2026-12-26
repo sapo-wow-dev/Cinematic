@@ -3,7 +3,8 @@
 --   python -I Tools/offline/many.py --clients cardpagekit
 -- luacheck: ignore 111 112 113 121 122 143 211 212 431 631
 local client = arg and arg[1] or "forever"
-local out = "Tools/style-lab/out/cardpagekit-" .. client .. ".json"
+-- (Its own file each run: two at once shared one, 2026-12-26.)
+local out = ("Tools/style-lab/out/cardpagekit-%s-%s%d.json"):format(client, tostring({}):match("%x+$"), os.time() % 100000)
 local fails, tried = 0, 0
 local function Check(ok, text, more)
 	tried = tried + 1
@@ -23,7 +24,9 @@ _G.MENU_DUMP_AFTER = function(ns, _, _, Flush)
 	local before = Snap()
 	local now, timers = 1000, {}
 	GetTime = function() return now end
-	debugprofilestop = function() return os.clock() * 1000 end
+	-- (Pretend time too: its cost step's limits are for the game. By the PC's clock a layout took 17 of its 25 ms alone and
+	-- failed with other checks running beside it, 2026-12-26.)
+	debugprofilestop = function() return now * 1000 end
 	C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
 	C_Timer.NewTicker = function(every, fn)
 		local t = { at = now + every, every = every, fn = fn, Cancel = function(self) self.off = true end }

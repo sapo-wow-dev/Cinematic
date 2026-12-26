@@ -12,6 +12,7 @@ Checks, exit 1 on any problem:
 - every picture our code names by its whole path exists, and ships with the
   file naming it.
 """
+import glob
 import os
 import re
 import sys
@@ -52,7 +53,8 @@ def ignored(path, ignores):
 # an ignored folder: Range Vision's click line drew with three of Wind Guide's,
 # which is never packaged, so players would have got a click line with no art
 # (audit 2026-12-12). A name put together from parts can't be read here.
-# (Nor a folder, "...\\", or a numbered set's start, ActionRing1 to 10.)
+# (Nor a folder, "...\\", or a numbered set's start, ActionRing1 to 10, or a
+# family's, "RangeArt_" kept for the names joined to it: some picture starts so.)
 PICTURE = re.compile(r'"\\\\Textures\\\\([\w\\]*\w)"(?!\s*\.\.)')
 
 
@@ -71,6 +73,8 @@ def pictures(release, dev, ignores):
             files = [name + ext for ext in (".tga", ".blp", ".png") if os.path.exists(os.path.join(ROOT, name + ext))]
             folder = os.path.dirname(name)
             if not files and os.path.exists(os.path.join(ROOT, name + "1.tga")):
+                continue
+            if not files and name.endswith("_") and glob.glob(os.path.join(ROOT, glob.escape(name) + "*")):
                 continue
             if not files:
                 problems.append("%s: names %s, no such picture" % (f, name))

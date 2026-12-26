@@ -655,6 +655,10 @@ do
 			+ (calls.threat or 0) + (calls.aura or 0)
 	end
 	wow.Fire("PLAYER_ENTERING_WORLD")
+	-- (2026-12-26: the first look after the event asks, once; the Chat Bubbles page's code, gone with bda94b27, did it
+	-- within the event, so 10 looks had none.)
+	local _, first = Works(1)
+	Check("event words: asked once after the loading screen", first > 0 and first <= 5, first .. " calls")
 	local new, asked = Works(10)
 	local old, askedOld = Old("eventWords", function() return Works(10) end)
 	Check("event words: the same answers as polled", new == old, new .. " / old " .. old)

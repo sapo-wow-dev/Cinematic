@@ -75,8 +75,11 @@ local PAGES = {
 	["Vitals Style"] = "Vitals Vision",
 	-- (Weather Style's went into Weather's own page, 2026-12-26.)
 	["Tooltips"] = "Mouseover groups",
-	["Error Messages"] = "HUD:info",
+	["Error Messages"] = "HUD:interface",
 }
+-- (A page folded into another since bda94b27, 2026-12-26: its old name opens that one at its line, still "asked page"
+-- here. The errors' line on Menus & Info.)
+local LINES = { ["Error Messages"] = "errors" }
 local names = {}
 for name in pairs(PAGES) do names[#names + 1] = name end
 table.sort(names)
@@ -96,7 +99,8 @@ Matrix.Run({
 	},
 	cell = function(c)
 		local name = c.page:gsub("_", " ")
-		local canvas = canvases[name]
+		local at, line = LINES[name] and PAGES[name] or name, nil
+		local canvas = canvases[at]
 		if not canvas then return "no page" end
 		-- The window as it was: on Cameras, then shut, or on the page's own line.
 		clock = clock + 10
@@ -115,15 +119,21 @@ Matrix.Run({
 			ns.OpenOptions(PAGES[name])
 		end
 		clock = clock + 10
+		if LINES[name] then
+			line = ns.showPages[at].lineOf[LINES[name]]
+			line.list.open = nil
+		end
 		ns.OpenOptions(name)
 		if c["then"] == "line" then
 			clock = clock + 10
-			local line = current
+			local category = current
 			ns.OpenOptions("Camera")
 			clock = clock + 10
-			Settings.OpenToCategory(line)
+			Settings.OpenToCategory(category)
 		end
-		if ns.HubTileShowing(canvas) == name then return "asked page" end
+		if ns.HubTileShowing(canvas) == at then
+			return (not line or line.list.open == line) and "asked page" or "its line shut"
+		end
 		return "another page"
 	end,
 	pins = {

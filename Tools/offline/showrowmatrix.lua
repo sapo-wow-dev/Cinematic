@@ -316,5 +316,5 @@ db.rowWas = {}
 S.SetEvent(event, true)
 Check(db[shows[1]] and db[shows[2]] and db[shows[3]] and db[shows[4]], "on with nothing kept: all of it")
 print(("%s: %d checks, %d fail"):format(client, checks, fails))
-print(fails == 0 and "PASS" or "FAIL")
+print(fails == 0 and "ALL PASS" or "FAIL")
 os.exit(fails == 0 and 0 or 1)

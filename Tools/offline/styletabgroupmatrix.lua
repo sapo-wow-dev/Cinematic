@@ -75,10 +75,8 @@ Matrix.Run({
 	dims = { { "u", { "on", "off" } }, { "c", { "on", "off" } } },
 	cell = function(c) return Cell(UNITS, c) end,
 	pins = {
-		-- (Unit Style off holds the cast looks off: off is right; on, they come back as they were.)
-		{ "u=on c=on", "lit, 1: -, 2: uc" },
-		{ "u=on c=off", "lit, 1: -, 2: u" },
-		{ "u=off c=on", "greyed, 1: uc, 2: -" },
-		{ "u=off c=off", "greyed, 1: u, 2: -" },
+		-- (Unit Frames' look is one page with its own switches since 2026-12-26: no Style tab over two looks. Till then:
+		-- lit or greyed, both off, both back. OK'd by the user 2026-12-26.)
+		{ "", "no Style tab" },
 	},
 })

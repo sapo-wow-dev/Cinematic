@@ -6,7 +6,10 @@
 -- lines 175 x 20, 2 apart, 10 in per level, the toggle 22 wide 9 in, the
 -- label 36 in; hover sets the label's font again), on real layout
 -- (Tools/style-lab/frames.lua), so where each bar lands is measured.
--- Checked: Interface open, its group open, a page under the group shown:
+-- Since 2026-12-26 our areas have no lines under them: groups and pages of the
+-- test's own hang under Interface and Visions here (as listclick.lua does), so
+-- the drawing stays checked at any depth.
+-- Checked: the real list has no guides and no gold; then Interface open, its group open, a page under the group shown:
 -- every bar lines up with its arrow, the lines join across the 2 px gaps,
 -- a last line's bar stops at its middle, the path to the page shown is the
 -- bright one, the labels above it gold (back to white as the page moves,
@@ -15,6 +18,7 @@
 -- luacheck: push ignore 111 112 113 121 122 212 432
 local F = dofile("Tools/style-lab/frames.lua")
 local panel, list, roots, pool, drawn = nil, nil, {}, {}, {}
+local NewLine -- (a line of the stand-in's: name, the line it's under)
 fontKeepsColor = false -- (the stand-in's SetFontObject leaves the color, as the real one may)
 
 local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function(wow)
@@ -46,6 +50,7 @@ local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", funct
 		if parent then table.insert(parent.subcategories, c) end
 		return c
 	end
+	NewLine = New
 	Settings = setmetatable({
 		RegisterCanvasLayoutCategory = function(_, name) local c = New(name) roots[#roots + 1] = c return c end,
 		RegisterCanvasLayoutSubcategory = function(parent, _, name) return New(name, parent) end,
@@ -152,6 +157,39 @@ end
 
 local root = roots[1]
 local ui = Named(root, ns.L["Interface"])
+local visionsLine = Named(root, ns.L["Visions"])
+-- (2026-12-26: one line an area since 6bf7f5a8; were groups and pages under Interface and Visions.)
+local under, marked = 0, 0
+for _, top in ipairs(root.subcategories) do under = under + #top.subcategories end
+root.expanded, panel.current = true, ui
+list:CreateCategories()
+for i, line in ipairs(drawn) do
+	local end_ = pool[i].cineEnd
+	if #Bars(pool[i]) > 0 or (end_ and end_:IsShown()) or (Gold(pool[i]) and line.category ~= root) then marked = marked + 1 end
+end
+Check("our areas are plain lines, none under them", ui and visionsLine and under == 0, under)
+Check("plain lines: no guide, end mark or gold on any with Interface shown", #drawn > 3 and marked == 0, marked .. " of " .. #drawn)
+do
+	local function Upvalue(fn, want)
+		for i = 1, 60 do
+			local name, value = debug.getupvalue(fn, i)
+			if name == want then return value end
+		end
+	end
+	-- (Among ours: Options.lua's own tables of its lines, as its painting asks them.)
+	local subpages, menu = Upvalue(ns.TestLineCategory, "subpages"), Upvalue(ns.TestHubPath, "menu")
+	Check("Options.lua's tables of lines found", subpages and menu and menu.fold and menu.parentOf)
+	local function Add(name, parent, parentKey)
+		local line = NewLine(name, parent)
+		subpages[name], menu.parentOf[name], menu.fold[parentKey] = line, parentKey, true
+		return line
+	end
+	Add("Test page 1", ui, "UI Manager")
+	local testGroup = Add("Test group", ui, "UI Manager")
+	for i = 1, 3 do Add("Test group page " .. i, testGroup, "Test group") end
+	Add("Test last page", ui, "UI Manager")
+	for i = 1, 2 do Add("Test vision " .. i, visionsLine, "Visions") end
+end
 local group
 for _, c in ipairs(ui and ui.subcategories or {}) do
 	if not group and c:HasSubcategories() and #c.subcategories >= 2 then group = c end

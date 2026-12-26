@@ -73,3 +73,4 @@ Check("the marker goes along with a profile", ns.DEFAULTS.styleOffOld, false)
 
 print(("%s style own looks: %d checks, %d failed"):format(client, count, fails))
 if fails > 0 then os.exit(1) end
+print("ALL PASS")

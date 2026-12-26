@@ -1127,7 +1127,9 @@ Core.HOOKED_FUNCTIONS = { "MultiCastActionBarFrame_Update", "TakeTaxiNode", "Set
 	-- this list to every game function Cinematic hooks, 2026-12-02.)
 	"MoveAndSteerStart", "MoveAndSteerStop", "StrafeLeftStart", "StrafeLeftStop", "StrafeRightStart",
 	"StrafeRightStop", "TurnLeftStop", "TurnRightStop", "StartAutoRun", "StopAutoRun", "ToggleRun",
-	"GameTooltip_SetDefaultAnchor" }
+	"GameTooltip_SetDefaultAnchor",
+	-- (Turning with no button held: Camera/CameraFollower.lua, Camera/Director.lua, 2026-12-26.)
+	"MouselookStart", "MouselookStop" }
 -- The methods on a mapped frame whose calls are written (status bars' values
 -- and colors: Cinematic's unit frame hooks; alpha: its fades put back).
 -- (AddMessage: a chat window's lines, from chat and from loot, XP and the

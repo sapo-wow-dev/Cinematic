@@ -96,7 +96,14 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 							now = Snap()
 							b:Click()
 							Check(#Changed(now) > 0, name .. ": from another to " .. tostring(b.value))
-							Check(select(1, b.words:GetTextColor()) == 1 and select(3, b.words:GetTextColor()) == 0, name .. ": shown picked")
+							-- (White on gray since 3ead0848, 2026-12-26; was gold. The others' words gray, so one alone reads picked.)
+							local lit = 0
+							for _, other in ipairs(row.picks.buttons) do
+								local r, g, blue = other.words:GetTextColor()
+								if r == 1 and g == 1 and blue == 1 then lit = lit + 1 end
+							end
+							local r, g, blue = b.words:GetTextColor()
+							Check(r == 1 and g == 1 and blue == 1 and lit == 1, name .. ": shown picked, it alone", lit)
 							db.effectpagesTried = true -- (the one it had: no change by itself)
 						end)
 						db.effectpagesTried = nil

@@ -12,7 +12,7 @@
 --   3 off    setting off: the window open again, the group stays down
 --            (the buttons too, as before)
 --   4 page   a group's own Stays after mouseover (2026-12-12): its slider in
---            the opened Quest tracker group, dragged to 8 and to Default;
+--            the opened Objective tracker group, dragged to 8 and to Default;
 --            what it covers, in that group and beside Hover reach
 --   5 stay   the mouse on your quest tracker 15 s without moving (up the
 --            whole time: Blu on Discord said it fades), then off it: the
@@ -125,19 +125,21 @@ local function RowAlpha(row)
 	return best
 end
 
--- A Hover Groups page slider by the group it's for and the field only it has.
-local function GroupSlider(root, preset, stay)
-	for _, child in ipairs({ root:GetChildren() }) do
-		if child.index and child.WidestValue and child:IsVisible() and (child.widest ~= nil) == stay then
-			local group = ns.GetHoverGroups()[child.index]
-			if group and group.preset == preset then return child end
-		end
-		local found = GroupSlider(child, preset, stay)
-		if found then return found end
+-- A group's line on the Mouseover page (UI/ShowMouse.lua), and its place in the list.
+local function GroupLine(P, preset)
+	for index, group in ipairs(ns.GetHoverGroups()) do
+		if group.preset == preset then return P.lineOf["group:" .. index], index end
+	end
+end
+-- A slider in an opened line, by the name a search finds it by.
+local function GroupSlider(line, label)
+	for _, part in ipairs(line and line.body and line.body.parts or {}) do
+		local slider = part.frame.slider
+		if slider and slider.searchLabel == label and slider:IsVisible() then return slider end
 	end
 end
 
-local PAGE, OPEN_IDS = "Mouseover groups", { "Mouseover groups/preset:quests", "Mouseover groups/preset:bars" }
+local PAGE = "Mouseover groups"
 
 ns.TestKit.Define({
 	name = "bookgroup",
@@ -147,15 +149,12 @@ ns.TestKit.Define({
 	needs = "Out of a fight, CineMode off to start (the test turns it on)",
 	gamepad = false,
 	settings = { "barsWithSpellbook", "mouseover", "mouseoverHold", "hoverGroups" },
-	files = { "Frames.lua", "UI/Why.lua", "Options.lua" },
+	files = { "Frames.lua", "UI/Why.lua", "Options.lua", "UI/ShowMouse.lua" },
 	context = function() return "Edit Mode layout " .. Layout() end,
 	putBack = function(extra)
 		if _G.MacroFrame and _G.MacroFrame:IsShown() then HideUIPanel(_G.MacroFrame) end
-		if extra and type(extra.open) == "table" and ns.db.sectionsOpen then
-			for _, id in ipairs(OPEN_IDS) do ns.db.sectionsOpen[id] = extra.open[id] end
-		end
 		if extra and tonumber(extra.tracked) then pcall(C_QuestLog.RemoveQuestWatch, tonumber(extra.tracked)) end
-		return "the macros window shut, the page's groups as they were"
+		return "the macros window shut"
 	end,
 	steps = {
 		{ key = "mouse", title = "the mouse off the bars", run = function(r)
@@ -212,50 +211,46 @@ ns.TestKit.Define({
 			r:Verdict(#bad == 0, #bad == 0 and "nothing came up with the setting off"
 				or "came up anyway: " .. table.concat(bad, ", "))
 		end },
-		{ key = "page", title = "a group's own stay time: its slider", handsOff = true,
-			proven = "bookgroup q673f (Forever, 2026-12-12): saves, its words, covers nothing, both shots seen", run = function(r)
+		-- (q673f proved the old page's slider. The page is one list since 2026-12-26, not seen in game by this step yet.)
+		{ key = "page", title = "a group's own stay time: its slider", handsOff = true, run = function(r)
 			r:Set("mouseover", true)
 			r:Set("mouseoverHold", 3)
 			r:Set("hoverGroups", nil) -- (the default groups, till the drag makes them yours)
-			ns.db.sectionsOpen = ns.db.sectionsOpen or {}
-			local was = {}
-			for _, id in ipairs(OPEN_IDS) do
-				was[id] = ns.db.sectionsOpen[id]
-			end
-			r:Keep("open", was)
-			for _, id in ipairs(OPEN_IDS) do ns.db.sectionsOpen[id] = true end
 			ns.OpenOptions(PAGE)
 			r:Sleep(1.5)
 			local canvas = ns.settingsCanvases and ns.settingsCanvases[PAGE]
-			if not canvas then return r:Fail("no Hover Groups page") end
+			local P = ns.showPages and ns.showPages[PAGE]
+			if not (canvas and P) then return r:Fail("no Mouseover page") end
 			for _, preset in ipairs({ "quests", "bars" }) do
-				local slider = GroupSlider(canvas, preset, true)
+				local line, index = GroupLine(P, preset)
+				if line then
+					P.Open(line, true)
+					P.RevealLine(line)
+					r:Sleep(0.5)
+				end
+				local slider = GroupSlider(line, ns.L["Stays after mouseover"])
 				if not slider then
 					r:Fail(preset .. ": no Stays after mouseover slider in the opened group")
 				else
-					local scroll = canvas.scroll
-					if scroll and scroll:GetTop() and slider:GetTop() then
-						scroll:SetVerticalScroll(math.max(0, math.min(scroll:GetVerticalScrollRange() or 0,
-							scroll:GetVerticalScroll() + scroll:GetTop() - slider:GetTop() - 200)))
-					end
-					r:Sleep(0.5)
 					local first = tostring(slider.title:GetText())
 					r:Verdict(first:find("(", 1, true) and first:find("3", 1, true), preset .. " starts on Default: " .. first)
 					local hits = r:Overlaps(slider, canvas, { slider.title })
 					r:Verdict(#hits == 0, preset .. " covers " .. (#hits == 0 and "nothing" or table.concat(hits, "; ")))
 					if preset == "bars" then
-						r:Verdict(GroupSlider(canvas, preset, false) ~= nil, "bars: Hover reach is there too")
+						r:Verdict(GroupSlider(line, ns.L["Hover reach"]) ~= nil, "bars: Hover reach is there too")
 					end
 					-- (A drag: the slider runs from 0, -1 moved up one, Options.lua's Slider.)
 					slider:SetValue(8 + 1)
-					local group = ns.GetHoverGroups()[slider.index]
-					r:Verdict(group.preset == preset and group.stay == 8 and tostring(slider.title:GetText()):find("8", 1, true),
-						("%s dragged to 8: saved %s, says %s"):format(preset, tostring(group.stay), tostring(slider.title:GetText())))
+					local group = ns.GetHoverGroups()[index]
+					local says = tostring(slider.title:GetText()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") -- (its color has an 8)
+					r:Verdict(group.preset == preset and group.stay == 8 and says:find("8", 1, true),
+						("%s dragged to 8: saved %s, says %s"):format(preset, tostring(group.stay), says))
 					r:Shot(preset .. ": its stay time at 8", { behind = SettingsPanel })
 					slider:SetValue(0)
-					group = ns.GetHoverGroups()[slider.index]
+					group = ns.GetHoverGroups()[index]
 					r:Verdict(group.stay == nil, preset .. " all the way left: saved " .. tostring(group.stay))
 				end
+				if line then P.Open(line, false) end
 			end
 			ns.TestKit.CloseSettings()
 		end },

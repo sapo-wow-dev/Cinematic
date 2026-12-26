@@ -16,9 +16,12 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local db = ns.GetDB()
 
 db.styleGeneral = true
-Check("Enable Style on: nothing holds emoteStyle", ns.HeldMasterKey("emoteStyle") == nil, ns.HeldMasterKey("emoteStyle"))
+-- (The held one: Text on You's, emoteStyle till 2026-12-26. Enable Style isn't over the Visions' looks since 31ff8c34.)
+Check("Enable Style on: nothing holds selfTextStyle", ns.HeldMasterKey("selfTextStyle") == nil, ns.HeldMasterKey("selfTextStyle"))
 db.styleGeneral = false
-Check("Enable Style off: emoteStyle is held by styleGeneral", ns.HeldMasterKey("emoteStyle") == "styleGeneral",
+Check("Enable Style off: selfTextStyle is held by styleGeneral", ns.HeldMasterKey("selfTextStyle") == "styleGeneral",
+	ns.HeldMasterKey("selfTextStyle"))
+Check("Enable Style off: a Vision's look isn't held (emoteStyle)", ns.HeldMasterKey("emoteStyle") == nil,
 	ns.HeldMasterKey("emoteStyle"))
 Check("Enable Style off: a Style page's own switch too (abStyle)", ns.HeldMasterKey("abStyle") == "styleGeneral",
 	ns.HeldMasterKey("abStyle"))
@@ -37,7 +40,7 @@ local _, tabs = ns.FolderTabs(parent, { { "A" }, { "B" } }, function() end)
 local tab = tabs and tabs[1]
 Check("a folder tab was made", tab ~= nil)
 if tab and tab.SetFlip then
-	tab:SetFlip("emoteStyle")
+	tab:SetFlip("selfTextStyle")
 	db.styleGeneral = false
 	tab:Flip()
 	Check("held: Flip opens Enable Style", opened == "styleGeneral", opened)

@@ -49,41 +49,55 @@ Check(ran == true, "Accept applies")
 -- 2. The page's boxes: Nameplates and Names tabs have Your game options.
 ns.OpenOptions("Nameplates")
 local follow = ns.follow
--- (The boxes are laid out while their Respect box is ticked.)
-for _, items in pairs(follow.edits or {}) do if items.layout then items.layout(true) end end
-local clicked = 0
-for key, items in pairs(follow and follow.edits or {}) do
-	for _, item in ipairs(items) do
-		if item.check and item.cvar and item.check:IsShown() and item.check:IsEnabled() then
-			Reset()
-			local cvar = item.cvar
-			local was = follow.IsOn(cvar)
-			local liveWas = GetCVar(cvar)
-			item.check:SetChecked(not was) -- (the click's own flip)
-			local onClick = item.check:GetScript("OnClick")
-			onClick(item.check)
-			clicked = clicked + 1
-			local name = ("%s / %s"):format(key, item.spec.label)
-			Check(which == "CINEMATIC_GAME_SETTING" and shown and shown:find(item.spec.label, 1, true) and true or false,
-				name .. ": the click asks, naming it")
-			Check(item.check:GetChecked() == was and GetCVar(cvar) == liveWas, name .. ": box and setting unchanged before Accept")
-			-- Cancel: apply never called, still as it was.
-			Reset()
-			item.check:SetChecked(not was)
-			onClick(item.check)
-			Check(item.check:GetChecked() == was and follow.IsOn(cvar) == was, name .. ": Cancel leaves it as it was")
-			Reset()
-			item.check:SetChecked(not was)
-			onClick(item.check)
-			apply()
-			Check(follow.IsOn(cvar) == (not was) and item.check:GetChecked() == (not was), name .. ": Accept writes it",
-				("%s was %s, now live %s, reads %s, box %s"):format(cvar, tostring(was), tostring(GetCVar(cvar)),
-				tostring(follow.IsOn(cvar)), tostring(item.check:GetChecked())))
-			follow.SetGame(cvar, was)
+for _, key in ipairs({ "followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followEnemyNames",
+	"followFriendlyNames", "followFriendlyNPCNames" }) do ns.db[key] = true end
+-- (Since bda94b27, 2026-12-26: switches in a gold box a heading, one open at a time, made as it's first opened, its
+-- lines shown while its Respect switch is on.)
+local page = ns.showPages.Nameplates
+local clicked, tested = 0, {}
+local function Boxes()
+	for key, items in pairs(follow.edits or {}) do
+		for _, item in ipairs(items) do
+			local switch = item.check
+			if not tested[item] and switch and item.cvar and switch:GetParent():IsShown() then
+				tested[item] = true
+				Reset()
+				local cvar = item.cvar
+				local was = follow.IsOn(cvar)
+				local liveWas = GetCVar(cvar)
+				local click = switch:GetScript("OnClick")
+				click(switch)
+				clicked = clicked + 1
+				local name = ("%s / %s"):format(key, item.spec.label)
+				Check(which == "CINEMATIC_GAME_SETTING" and shown and shown:find(item.spec.label, 1, true) and true or false,
+					name .. ": the click asks, naming it")
+				-- (Accept never pressed here: Cancel's the same.)
+				Check(switch.On() == was and GetCVar(cvar) == liveWas and follow.IsOn(cvar) == was,
+					name .. ": switch and setting unchanged before Accept, or with Cancel")
+				Reset()
+				click(switch)
+				apply()
+				Check(follow.IsOn(cvar) == (not was) and switch.On() == (not was), name .. ": Accept writes it",
+					("%s was %s, now live %s, reads %s, switch %s"):format(cvar, tostring(was), tostring(GetCVar(cvar)),
+					tostring(follow.IsOn(cvar)), tostring(switch.On())))
+				follow.SetGame(cvar, was)
+			end
 		end
 	end
 end
-Check(clicked > 0, "at least one Your game options box found and clicked (" .. clicked .. ")")
+Boxes() -- (Show offscreen nameplates, on the page itself)
+local made = 0
+for _, side in ipairs({ "plates", "names" }) do
+	for _, group in ipairs({ "Enemy", "Friendly", "NPCs" }) do
+		page.OpenGame(side .. "|" .. group)
+		Boxes()
+	end
+end
+for key in pairs(follow.edits) do
+	if key ~= "plateOffscreen" then made = made + 1 end
+end
+Check(made == 6, "a box for each heading's nameplates and names (" .. made .. ")")
+Check(clicked >= 14, "every Your game options switch found and clicked (" .. clicked .. ")")
 
 ns.ShowPopup = keptPopup
 print(("gamesettingask %s: %d fail"):format(client, failed))

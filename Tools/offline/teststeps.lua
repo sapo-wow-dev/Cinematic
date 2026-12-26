@@ -358,6 +358,8 @@ do
 		function o:GetRight() return r end
 		function o:GetTop() return t end
 		function o:GetBottom() return b end
+		-- (A text has none of its own: its parent's is read, as in game. All at one scale here, 2026-12-26.)
+		if kind ~= "FontString" then function o:GetEffectiveScale() return self.scale or 1 end end
 		function o:GetWidth() return r - l end
 		function o:GetStringWidth() return r - l end
 		function o:GetText() return self.text end

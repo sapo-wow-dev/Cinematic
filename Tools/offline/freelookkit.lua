@@ -82,9 +82,11 @@ local Make = CreateFrame
 CreateFrame = function(...)
 	local frame = Make(...)
 	-- (mlmenu clicks a row's switch: the stand-in's frames have no Click of their own.)
-	if (...) == "CheckButton" then
+	-- (The switch is a plain Button since 2026-12-25.)
+	if (...) == "CheckButton" or (...) == "Button" then
+		local ticks = (...) == "CheckButton"
 		frame.Click = function(self)
-			self:SetChecked(not self:GetChecked())
+			if ticks then self:SetChecked(not self:GetChecked()) end
 			for _, what in ipairs({ "OnClick", "PostClick" }) do
 				local fn = self:GetScript(what)
 				if fn then fn(self, "LeftButton") end

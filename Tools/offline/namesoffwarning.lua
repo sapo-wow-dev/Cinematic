@@ -50,13 +50,18 @@ end
 
 -- (Enable Style isn't over names since 2026-12-25, OK'd by the user:
 -- Tools/audits/2026-12-25-style-only-the-games-frames.md.)
+-- (Its switch: the Style page's Interface one, 582e050f, no box ns.FlipSettingKey finds: set as that writes it. 2026-12-26.)
+local function EnableStyle(on)
+	ns.Studio.Apply(ns.Studio.frames.general, "Interface", { { "styleGeneral", on } })
+	ns.RefreshOptions()
+end
 Reset()
-ns.FlipSettingKey("styleGeneral")
+EnableStyle(false)
 Check(asked == nil and ns.GetDB().styleGeneral == false and ns.NameStyleOn() == true, "Enable Style off: names still styled, no ask")
 ns.NameStyleOffNote()
 Check(not Note(), "Enable Style off: no note, names are styled")
-ns.FlipSettingKey("styleGeneral")
-Check(ns.GetDB().styleGeneral == true and ns.NameStyleOn() == true, "Enable Style on again")
+EnableStyle(true)
+Check(ns.GetDB().styleGeneral == true and asked == nil and ns.NameStyleOn() == true, "Enable Style on again")
 
 -- (Names off holds the style off and keeps Name Style's own choice.)
 Reset()

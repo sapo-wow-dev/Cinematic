@@ -220,6 +220,8 @@ local function Garbage(fn)
 	return after - before > 0.05
 end
 
+-- (Core's tick says which of the tint's parts may draw, since 2026-12-26: all of them here, "want" is this test's.)
+if ns.tintGate then ns.tintGate.time, ns.tintGate.zone, ns.tintGate.color = true, true, true end
 local TINT = {
 	tint = function(state) db.tintPreset, db.tintStrength = "night", state == "picked" and 1 or 0 end,
 	vignette = function(state) db.vignette, db.vignetteStrength = true, state == "picked" and 0.3 or 0 end,
@@ -230,6 +232,8 @@ local TINT = {
 local PARTS = {}
 for layer, Set in pairs(TINT) do
 	PARTS[layer] = function(c)
+		-- (Time of day and Zones on, as they are for who had them: off for new installs since 2026-12-26.)
+		db.tintPage, db.tintStyle = true, true
 		if c.state ~= "off" then Set(c.state) end
 		Settled()
 		-- (Wanted: the page on, in CineMode. Off, or out of CineMode: not.)

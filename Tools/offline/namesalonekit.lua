@@ -118,8 +118,17 @@ ns.noRealLayout = true
 SettingsPanel = CreateFrame("Frame") -- (shown: the Names page's line, step 1)
 HideUIPanel = function() end
 if ns.MakeLazyPages then ns.MakeLazyPages("names alone kit") end
-if ns.namesHeldNote then -- (the stand-in has no text widths, and its Click runs nothing)
-	rawset(ns.namesHeldNote.text, "IsTruncated", function() return false end)
+if ns.namesHeldNote then -- (the stand-in's Click runs nothing)
+	local row = ns.namesHeldNote.button:GetParent()
+	rawset(row, "IsVisible", function(self) -- (the stand-in's doesn't look at the parents: hidden with its card since 2026-12-26)
+		local up = self
+		for _ = 1, 3 do
+			if not up then break end
+			if not up:IsShown() then return false end
+			up = up:GetParent()
+		end
+		return true
+	end)
 	rawset(ns.namesHeldNote.button, "Click", function(self) self:GetScript("OnClick")(self) end)
 end
 IsInInstance = function() return false, "none" end
@@ -223,7 +232,7 @@ for _, broken in ipairs({ false, true }) do
 	cine = false
 	Advance(10)
 	local back = Get(ENEMIES) == "1" and Get("nameplateShowAll") == "0" and ns.db.handleNames == false
-	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 82)
+	local ok = back and (broken and fail > 0 or not broken and done ~= nil and fail == 0 and pass == 80)
 	if not ok then fails = fails + 1 end
 	print(("%s %s (%d pass, %d fail, own back %s; %s)"):format(ok and "PASS" or "FAIL",
 		broken and "names never on their own: told" or "every verdict passes", pass, fail, tostring(back), tostring(done)))

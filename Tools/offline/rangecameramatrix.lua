@@ -97,7 +97,8 @@ Matrix.Run({
 		ns.db.cameraModes = true
 		ns.db.outsideCineCameras = true -- (the Cameras heading starts on CineMode since 5bfd869d: this cell is about Shoulder Cam on)
 		ns.db.shoulderCam, ns.db.shoulderCamTargetTurn = c.shoulder == "on", c.turn == "on"
-		ns.db[ns.TURNING_TAB_KEY] = true -- (its tab is off to start since 2026-12-25)
+		ns.db[ns.TURNING_TAB_KEY], ns.db.cameraControls = true, true -- (its part and its page are off to start since 2026-12-25)
+		ns.db.shoulderCamNoticed = true -- (its one-time notice said Agree to: the Controls page asks it since then)
 		Fresh("rangeLookLean")
 		writes = {}
 		Answer(116, true, true)
@@ -113,15 +114,18 @@ Matrix.Run({
 		ns.RangeHintRefresh()
 		Run(3)
 		ns.db.shoulderCam, ns.db.shoulderCamTargetTurn = false, false
+		ns.ApplyShoulderCam() -- (as its switch does)
+		Run(3)
 		local back = env.cvars.test_cameraTargetFocusEnemyStrengthYaw == "0.7"
 			and env.cvars.test_cameraTargetFocusEnemyEnable == "0"
 		return ("%s in range, %s out of range, warning %s, yours %s"):format(on and inYaw > 0 and "turned" or "straight",
 			turned and "leans" or "stays", quiet and "quiet" or "could show", back and "back" or "lost")
 	end,
 	expect = function(c)
-		-- (Its turn to your target has the settings: Range Vision writes none.)
-		if c.shoulder == "on" and c.turn == "on" then
-			return "straight in range, stays out of range, warning could show, yours back"
+		-- (Its turn to your target has the settings: Range Vision writes none. With the Shoulder Cam off too since
+		-- 2026-12-22, and the turning keeps the warning quiet itself: till then "could show". OK'd by the user 2026-12-26.)
+		if c.turn == "on" then
+			return "straight in range, stays out of range, warning quiet, yours back"
 		end
 		return "straight in range, leans out of range, warning quiet, yours back"
 	end,

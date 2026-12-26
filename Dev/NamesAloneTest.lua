@@ -316,13 +316,11 @@ ns.TestKit.Define({
 			local note, panel = ns.namesHeldNote, SettingsPanel
 			if not (note and panel and panel:IsShown()) then return r:Fail("the Names page never showed") end
 			WatchWindow(panel)
-			r:Verdict(note:IsVisible() and not ns.plates.alone, "held back: the line shows, names not on their own")
+			r:Verdict(note:IsShown() and not ns.plates.alone, "held back: the line shows, names not on their own")
 			if not r:Proven("the line's place on the page (run q4ea1)") then
-				for what, part in pairs({ button = note.button, words = note.text }) do
-					local hits = r:Overlaps(part, panel, { note.button, note.text })
-					r:Verdict(#hits == 0, "nothing over its " .. what .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
-				end
-				r:Verdict(not note.text:IsTruncated(), "its words aren't cut")
+				-- (The line's words are the page's own since 2026-12-26: what's ours to look at is its button.)
+				local hits = r:Overlaps(note.button, panel, { note.button })
+				r:Verdict(#hits == 0, "nothing over its button" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
 				r:Shot("Names page, names held back", { behind = panel })
 			end
 			SayWindow(r, "before the press", panel)
@@ -334,7 +332,7 @@ ns.TestKit.Define({
 				if ns.plates.alone and ns.db.savedCVars[ENEMIES] ~= nil then took = took or i / 2 end
 			end
 			-- (The window up too: closed, the line is "gone" whatever the press did.)
-			r:Verdict(panel:IsShown() and note:GetParent():IsVisible(), "the Names page still open after the press")
+			r:Verdict(panel:IsShown() and ns.ShownOptionsPage() == "Nameplates", "the Names page still open after the press")
 			r:Verdict(ns.db.namesAlone == true and not note:IsShown(), "Show names: let go, the line gone")
 			r:Verdict(took ~= nil, "names on their own after it, plates held " .. (took and ("(%.1f s)"):format(took) or "(never in 3 s)"))
 			r:Shot("Names page after Show names", { behind = panel })

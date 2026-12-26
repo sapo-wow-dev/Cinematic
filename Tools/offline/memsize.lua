@@ -79,9 +79,12 @@ Check("Cinematic's named frame held in a local found and sized, the game's left 
 Check("the rest worked out",Has(log, "the rest .* MB: code") ~= nil, Has(log, "the rest"))
 Check("the store loaded by the test and measured", loads == 1 and Has(log, "the store, loaded now") ~= nil
 	and Has(log, "minutes there: 2 %(city, quest%)") ~= nil, Has(log, "minutes there"))
-local data
-for _, d in pairs(CinematicDB.memSizeTestData or {}) do data = d end
-Check("its numbers saved", data and data.collected and data.db and data.ns and data.store ~= nil)
+-- (The test files them by the PC's clock, to the minute: a run over the turn of a minute has two parts, 2026-12-26.)
+local data = {}
+for _, part in pairs(CinematicDB.memSizeTestData or {}) do
+	for key, value in pairs(part) do data[key] = value end
+end
+Check("its numbers saved", data.collected and data.db and data.ns and data.store ~= nil)
 
 -- (The sizer's per-object sizes against Lua 5.1's own: the sample's scale near 1.)
 local scaleLine = Has(log, "sample: ")

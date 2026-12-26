@@ -57,7 +57,8 @@ Check("15 its slider sets it", found ~= nil)
 if found then
 	ns.db.nameServiceFarDim = 0
 	found:Refresh()
-	Check("16 its value at 0 reads Hidden", tostring(found.title:GetText() or ""):find("^|cffffd100Hidden|r$") ~= nil,
+	-- (Its value gray, not gold, since 3ead0848. 2026-12-26)
+	Check("16 its value at 0 reads Hidden", tostring(found.title:GetText() or ""):find("^|cffe6e6e8Hidden|r$") ~= nil,
 		found.title:GetText())
 end
 ns.db.nameServiceFarDim = 0

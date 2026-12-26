@@ -221,3 +221,4 @@ do
 end
 print(("%s: %d passed, %d failed"):format(client, passed, failed))
 if failed > 0 then os.exit(1) end
+print("ALL PASS")

@@ -123,6 +123,7 @@ Record(p.holder)
 local db = ns.db
 db.styleGeneral = true
 db.handleRangeHint = true
+db.outsideCineRange = true -- (Always, as a player from before: only in CineMode since 510d8d2b, off here. 2026-12-26)
 -- (The mark's own motion, apart from Show for at least, 2026-12-12, at 0 here: rangekeep.lua.)
 for _, key in pairs(ns.RANGE_KEEP_KEY or {}) do db[key] = 0 end
 db.showInRange = true

@@ -137,7 +137,7 @@ layer.GetLeft, layer.GetBottom = function() return 0 end, function() return 0 en
 layer.GetWidth, layer.GetHeight = function() return W end, function() return H end
 RL.frames.clickFlash.SetPoint = function(_, _, _, _, fx2, fy2) at = { fx2, fy2 } end
 ns.RangeLooksRefresh()
-RL.Click(2183, 241, false)
+RL.Click(2183, 241, true) -- (In range: since 273fb1e9 a click too far breaks up before it gets to you, no flash. 2026-12-26)
 for _ = 1, 120 do
 	clock = clock + 1 / 60
 	local draw = RL.driver:IsShown() and RL.driver:GetScript("OnUpdate")

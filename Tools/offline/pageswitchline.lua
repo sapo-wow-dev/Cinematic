@@ -24,6 +24,17 @@ local function Fail(text)
 	print("FAIL " .. text)
 end
 
+-- Where a frame is on screen: left, right, middle. (2026-12-26: a frame's own numbers are in its own scale; the
+-- Interface pages' pictures, drawn smaller, read as on the top line, 66 under it as they are.)
+local function Place(frame)
+	local scale = frame:GetEffectiveScale()
+	local _, y = frame:GetCenter()
+	if not y then return end
+	return frame:GetLeft() * scale, frame:GetRight() * scale, y * scale
+end
+-- (An icon's two looks: no switch in the top line, each tab has its look's own, since bda94b27.)
+local TAB_LOOKS = { ["Unit Style"] = "ufStyle", ["Unit Cast Style"] = "unitCastStyle" }
+
 local function Run(ns, _, _, Flush)
 	local panel = _G.SettingsPanel
 	local function Switches(frame, into)
@@ -38,10 +49,10 @@ local function Run(ns, _, _, Flush)
 		Flush(panel, 0.3)
 		local bar = tile.hub.bar
 		local here = bar.pageText
-		local _, y = here:GetCenter()
+		local _, _, y = Place(here)
 		local line, body = {}, {}
 		for _, switch in ipairs(Switches(tile.hub.frame, {})) do
-			local _, at = switch:GetCenter()
+			local _, _, at = Place(switch)
 			if at and math.abs(at - y) < 10 then line[#line + 1] = switch else body[#body + 1] = tostring(switch.key or "own") end
 		end
 		-- (Nothing on it: the "?" sat on it on Party & Raid > Raid.)
@@ -49,9 +60,9 @@ local function Run(ns, _, _, Flush)
 			for _, child in ipairs({ frame:GetChildren() }) do
 				if child:IsVisible() and child ~= switch and not child.mouseOff then -- (mouseOff: the star while off, not drawn)
 					if child:GetObjectType() == "Button" then
-						local _, at = child:GetCenter()
-						if at and math.abs(at - y) < 10 and child:GetLeft() < switch:GetRight() - 1
-							and child:GetRight() > switch:GetLeft() + 1 then
+						local left, right, at = Place(child)
+						local from, to = Place(switch)
+						if at and math.abs(at - y) < 10 and left < to - 1 and right > from + 1 then
 							Fail(("%s (tab %s): %s on its switch"):format(root, name, child == tile.canvas.content.pageHelp
 								and "the ?" or "a button"))
 						end
@@ -77,7 +88,12 @@ local function Run(ns, _, _, Flush)
 		-- (Atmosphere, Visions and Camera General: the area's Off, CineMode or Always there instead, 2026-12-25.)
 		local drop = tile.canvas.content.areaDrop
 		if drop and drop:IsVisible() then line[#line + 1] = drop end
-		if key and #line == 1 then
+		if TAB_LOOKS[name] then
+			if #line > 0 or not ns.TabCarriesSwitch(TAB_LOOKS[name]) then
+				Fail(("%s (tab %s): %d switches in its top line, its tab's own %s"):format(root, name, #line,
+					ns.TabCarriesSwitch(TAB_LOOKS[name]) and "there" or "missing"))
+			end
+		elseif key and #line == 1 then
 			seen = seen + 1
 		-- (2026-12-18, the user: "camera missing enable toggle": a folder tab carrying the page's switch
 		-- no longer takes it out of the top line, so a page with a switch fails here with none in it.
@@ -105,96 +121,102 @@ local function Run(ns, _, _, Flush)
 		end
 	end
 
-	-- What the switch does, on a page under tabs (Card Vision, from its Settings tab).
+	-- What the switch does: a page's own by its name (Damage Vision, one page since adc8cb9b, 2026-12-26: was checked as a
+	-- page under tabs), and the one that stands in for it on a page under tabs (Auto Cams' Triggers).
 	local function Open(root, name)
 		ns.OpenOptions(root)
 		ns.ShowHubPage(name or root)
 		Flush(panel, 0.3)
 		for _, hub in ipairs(ns.HubNames()) do
 			for _, icon in ipairs(ns.HubIcons(hub)) do
-				if icon.name == root then return icon.frame.hub.bar end
+				if icon.name == root then return icon.frame.hub.bar, icon.frame.canvas.content end
 			end
 		end
 	end
 	local function Check(ok, text)
 		if ok then print("PASS " .. text) else Fail(text) end
 	end
-	ns.db.visionsAll, ns.db.damageVision = true, true
-	local bar = Open("Damage Vision")
-	local toggle = bar.switch
-	Check(toggle:IsVisible() and toggle.on, "Damage Vision on: its switch on")
-	toggle:Click()
-	Flush(panel, 0.3)
-	Check(ns.db.damageVision == false and toggle:IsVisible() and not toggle.on, "clicked: Damage Vision off, the switch still there, off")
-	toggle:Click()
-	Flush(panel, 0.3)
-	Check(ns.db.damageVision == true and toggle.on, "clicked again: back on")
-	ns.FlipPageSwitch("Damage Vision")
-	ns.PaintPageSwitches()
-	Check(not toggle.on, "turned off elsewhere (a tab's right-click): the switch follows")
-	ns.FlipPageSwitch("Damage Vision")
-	ns.db.visionsAll = false
-	ns.PaintPageSwitches()
-	local was = ns.db.damageVision
-	toggle:Click()
-	Check(not toggle.on and toggle.why and ns.db.damageVision == was, "Visions off: shown off, a click changes nothing: " .. tostring(toggle.why))
-	ns.db.visionsAll = true
-	ns.PaintPageSwitches()
-	Check(toggle.on and not toggle.why, "Visions on again: on")
-	-- An icon over tabs with a switch each (Unit Frames): all off, all back.
-	ns.db.handleFrames = true -- (off for a new install: all of Interface held off)
-	bar = Open("HUD:units")
-	local before = {}
-	for _, key in ipairs(ns.PageSwitchKeys("HUD:units")) do ns.db[key] = true before[#before + 1] = key end
-	ns.PaintPageSwitches()
-	bar.switch:Click()
-	local off = 0
-	for _, key in ipairs(before) do if ns.db[key] == false then off = off + 1 end end
-	Check(#before > 1 and off == #before and not bar.switch.on, ("Unit Frames off: %d of its %d switches"):format(off, #before))
-	bar.switch:Click()
-	off = 0
-	for _, key in ipairs(before) do if ns.db[key] == false then off = off + 1 end end
-	Check(off == 0 and bar.switch.on, "Unit Frames on: all back")
-	-- Raid: a tab of Party & Raid with a switch of its own, kept by its heading.
-	Open("HUD:party", "HUD:raid")
-	local raid, party = 0, 0
-	for _, switch in ipairs(Switches(panel, {})) do
-		if switch.key == "showInRaid" then raid = raid + 1 elseif switch.key == "showInParty" then party = party + 1 end
-	end
-	-- (2026-12-16, 4dce64cc: the Raid tab carries its switch inside itself while picked; the heading's is hidden, so not twice.)
-	local carried = ns.TabCarriesSwitch("showInRaid")
-	-- (2026-12-18, both shown; 2026-12-25, the user: "toggles should just be in the tab": one place again.)
-	Check(raid == 0 and carried and party == 0,
-		("Raid's own switch by its heading (%d), carried by its tab (%s), Party's not there either (%d)"):format(raid, tostring(carried), party))
-	-- Unit Frames' sub-tabs the same, and the tab's switch flips its section
-	-- though the hidden one was last painted disabled (a switch above it off).
-	Open("HUD:units")
-	local inPage, unitsTab = 0, nil
-	for _, switch in ipairs(Switches(panel, {})) do if switch.key == "showInUnits" then inPage = inPage + 1 end end
-	for _, row in ipairs(ns.tabRows) do
-		for _, tab in ipairs(row.tabs or {}) do
-			if tab.switchKey == "showInUnits" and tab.switch and tab:IsVisible() then unitsTab = tab end
+	local db = ns.db
+	db.cameraModes, db.cameraAuto = true, true
+	for _, case in ipairs({ { "Damage Vision", "damageVision", "visionsAll", "Visions" }, { "Triggers", "cameraTriggers", "cameraModes", "Cameras", true } }) do
+		local page, key, area, areaName, tabbed = case[1], case[2], case[3], case[4], case[5]
+		db[area], db[key] = true, true
+		local bar, content = Open(page)
+		local toggle = tabbed and bar.switch or not tabbed and content.pageSwitch
+		ns.PaintPageSwitches()
+		ns.PaintHeaderSwitches()
+		Check(toggle and toggle:IsVisible() and toggle.on, page .. " on: its switch on")
+		if toggle then
+			toggle:Click()
+			Flush(panel, 0.3)
+			Check(db[key] == false and toggle:IsVisible() and not toggle.on, "clicked: " .. page .. " off, the switch still there, off")
+			toggle:Click()
+			Flush(panel, 0.3)
+			Check(db[key] == true and toggle.on, "clicked again: back on")
+			ns.FlipPageSwitch(page)
+			ns.PaintPageSwitches()
+			Check(not toggle.on, page .. " turned off elsewhere (its icon's right-click): the switch follows")
+			ns.FlipPageSwitch(page)
+			db[area] = false
+			ns.PaintPageSwitches()
+			ns.PaintHeaderSwitches()
+			local was = db[key]
+			toggle:Click()
+			Check(not toggle.on and db[key] == was, areaName .. " off: shown off, a click changes nothing")
+			Check(tabbed and toggle.why ~= nil or not tabbed and not toggle:IsEnabled(), areaName .. " off: held: " .. tostring(toggle.why))
+			db[area] = true
+			ns.PaintPageSwitches()
+			ns.PaintHeaderSwitches()
+			Check(toggle.on and not toggle.why and toggle:IsEnabled(), areaName .. " on again: on")
+			-- A favorite: the star by the name, the switch right of it.
+			ns.SetFavorite(ns.FavoriteHere(), true)
+			bar.Paint()
+			Flush(panel, 0.3)
+			local star = bar.box.favoriteStar
+			Check(star and star.on and toggle:GetLeft() >= star:GetRight(), page .. " a favorite: the switch right of its star")
+			ns.SetFavorite(ns.FavoriteHere(), false)
+			bar.Paint()
 		end
 	end
-	Check(inPage == 0 and unitsTab and unitsTab.switch:IsShown(), ("Unit frames: %d switches by its heading, its tab's shown"):format(inPage))
-	if unitsTab then
-		for _, switch in pairs(ns.pageSwitches) do
-			if switch.key == "showInUnits" and switch.header then switch.header:SetEnabled(false) end
+	-- Unit Frames, and Party & Raid: one switch each for all of the page (2026-12-26, bda94b27: were a switch a tab, Raid's
+	-- in its tab); the old Raid tab's name opens the page both are on.
+	db.handleFrames = true -- (off for a new install: all of Interface held off)
+	for _, case in ipairs({ { "HUD:units", "HUD:units", { "showInUnits" } }, { "HUD:party", "HUD:raid", { "showInParty", "showInRaid" } } }) do
+		local page, keys = case[1], case[3]
+		for _, key in ipairs(keys) do db[key] = true end
+		local _, content = Open(page, case[2])
+		local mine = {}
+		for _, switch in ipairs(Switches(panel, {})) do
+			for _, key in ipairs(keys) do if switch.key == key then mine[#mine + 1] = switch end end
 		end
-		local shown = ns.db.showInUnits ~= false
-		unitsTab.switch:GetScript("OnClick")(unitsTab.switch)
-		local flipped = (ns.db.showInUnits ~= false) ~= shown
-		unitsTab.switch:GetScript("OnClick")(unitsTab.switch)
-		Check(flipped and (ns.db.showInUnits ~= false) == shown, "Unit frames: its tab's switch flips it and back")
+		Check(#mine == 1 and mine[1] == content.pageSwitch, ("%s: %d switch for all of it, by its name"):format(page, #mine))
+		if mine[1] then
+			local function Count(value) local n = 0 for _, key in ipairs(keys) do if db[key] == value then n = n + 1 end end return n end
+			mine[1]:Click()
+			Check(Count(false) == #keys and not mine[1].on, ("%s off: %d of its %d parts"):format(page, Count(false), #keys))
+			mine[1]:Click()
+			Check(Count(true) == #keys and mine[1].on, page .. " on: all back")
+		end
 	end
-	-- A favorite: the star by the name, the switch right of it.
-	bar = Open("Damage Vision")
-	ns.SetFavorite(ns.FavoriteHere(), true)
-	bar.Paint()
-	local star = bar.box.favoriteStar
-	Check(star and star.on and bar.switch:GetLeft() >= star:GetRight(), "a favorite: the switch right of its star")
-	ns.SetFavorite(ns.FavoriteHere(), false)
-	bar.Paint()
+	-- A tab's own switch (Unit Frames' two looks) flips that look, and it alone.
+	db.styleGeneral, db.ufStyle, db.unitCastStyle = true, true, true -- (Style off holds them off)
+	for name, key in pairs(TAB_LOOKS) do
+		Open("HUD:units", name)
+		local found
+		for _, row in ipairs(ns.tabRows) do
+			for _, tab in ipairs(row.tabs or {}) do
+				if ns.TabSwitchKey(tab) == key and tab.switch and tab:IsVisible() and tab.switch:IsShown() then found = tab.switch end
+			end
+		end
+		Check(found ~= nil, name .. ": its tab has its switch")
+		if found then
+			local was, other = db[key] ~= false, db.showInUnits
+			found:GetScript("OnClick")(found)
+			local flipped = (db[key] ~= false) ~= was and db.showInUnits == other
+			found:GetScript("OnClick")(found)
+			Check(flipped and (db[key] ~= false) == was, name .. ": its tab's switch flips it and back")
+		end
+	end
 	print(("%d pages and tabs, %d with their switch by the name, %d FAIL"):format(total, seen, failed))
 end
 

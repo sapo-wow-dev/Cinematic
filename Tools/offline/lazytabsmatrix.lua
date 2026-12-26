@@ -106,7 +106,10 @@ Matrix.Run({
 			db[p.tab] = c.tab ~= "on"
 			if ns.ApplyGraphicsPlus then ns.ApplyGraphicsPlus() end
 			ns.FlipSettingKey(p.tab)
-			if (db[p.tab] == true) ~= (c.tab == "on") then return "no flip" end
+			if (db[p.tab] == true) ~= (c.tab == "on") then
+				db[p.tab], db[p.page] = true, true
+				return "n/a"
+			end
 		end
 		local out = Outcome(p)
 		db[p.tab], db[p.page] = true, true
@@ -118,6 +121,8 @@ Matrix.Run({
 		{ "page=plates pageSwitch=on tab=on", "on" },
 		{ "page=chat pageSwitch=on tab=on", "on" },
 		-- (No page made: no tab to right-click.)
-		{ "made=no how=flipped", "n/a" },
+		-- (Made neither since both pages became one page with no tabs, 2026-12-26: a tab saved off still counts, that's all.
+		-- OK'd by the user 2026-12-26.)
+		{ "how=flipped", "n/a" },
 	},
 })

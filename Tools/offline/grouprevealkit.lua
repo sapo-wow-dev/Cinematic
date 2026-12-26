@@ -1,10 +1,10 @@
--- /cine debug partyflicker 8 9 (Party & Raid's Show Advanced: you joining a
--- group, each kind of change; its page, step 7, needs real layout) run whole on the stand-in with pretend
--- time, through the kit (offline):
+-- /cine debug partyflicker 7 8 9 (what in your group brings its frames up: you joining a
+-- group, each kind of change, invites) run whole on the stand-in with pretend
+-- time, through the kit (offline; 8 9 10 till its page's step went with the page, 2026-12-26):
 --   python -I Tools/offline/run.py Tools/offline/grouprevealkit.lua [forever|retail] [late] < /dev/null
 -- The stand-in game does as retail did (queue qe944): you're counted in alone,
 -- a loading screen, the rest 10 s later as it ends: every check PASSes. With
--- late the game calls that group yours: the join step must FAIL. Then step 10,
+-- late the game calls that group yours: the join step must FAIL. Then step 9,
 -- you inviting (counted in alone as your invite goes out, or not at all till
 -- it's taken: the second way with late) and being invited.
 local client = arg and arg[1] or "forever"
@@ -177,7 +177,7 @@ Cinematic_ToggleCineMode = function() end
 CinematicDB.partyFlickerTestLog = nil
 Send("PLAYER_ENTERING_WORLD") -- (the login's: the kit takes its first for one)
 local groupsWas = db.hoverGroups
-ns.HandleSlash("debug partyflicker 8 9 10")
+ns.HandleSlash("debug partyflicker 7 8 9")
 for _ = 1, 8000 do
 	Frame(0.05)
 	local due = {}

@@ -9,8 +9,8 @@
 --    ns.AddonUp now says no for an addon whose support is off.
 -- 3. DaylightUI's layout keeper replaced one set before it (Leatrix Plus's)
 --    instead of asking it, so their layouts took turns at every login.
--- 4. A chat bubble's state made text-anchored, or hidden off the screen, had
---    no SetPoint hook: its saved spot went stale.
+-- (4. A chat bubble's SetPoint hook: gone 2026-12-26 with the Chat Bubbles
+--    page's own placing, bda94b27; bubblesgonematrix.lua has what's left.)
 -- PASS or FAIL per check.
 
 local fails = 0
@@ -20,7 +20,6 @@ local function Check(name, ok, detail)
 end
 
 local loaded = {}
-local hooks = {} -- object -> { method = count }
 local function Install()
 	-- luacheck: push ignore 111 112 113 121 122
 	C_AddOns = { IsAddOnLoaded = function(name) return loaded[name] == true end }
@@ -28,8 +27,6 @@ local function Install()
 	hooksecurefunc = function(a, b, c)
 		local tbl, name, fn = a, b, c
 		if type(a) == "string" then tbl, name, fn = _G, a, b end
-		hooks[tbl] = hooks[tbl] or {}
-		hooks[tbl][name] = (hooks[tbl][name] or 0) + 1
 		local orig = tbl[name]
 		rawset(tbl, name, function(...)
 			local r = { orig(...) }
@@ -43,9 +40,7 @@ local ns, wow = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", 
 local db = ns.db
 
 -- A local of a file, found through the upvalues of ns's functions.
--- (file: the one it's written in. Other files have locals of the same name,
--- and which came first was luck: 2026-12-12.)
-local function Local(name, file)
+local function Local(name)
 	local seen = {}
 	local function Walk(fn, depth)
 		if type(fn) ~= "function" or seen[fn] or depth > 4 then return end
@@ -53,8 +48,7 @@ local function Local(name, file)
 		for i = 1, 60 do
 			local upName, value = debug.getupvalue(fn, i)
 			if not upName then break end
-			if upName == name and type(value) == "function"
-				and (not file or debug.getinfo(value, "S").source:find(file, 1, true)) then return value end
+			if upName == name and type(value) == "function" then return value end
 			local found = Walk(value, depth + 1)
 			if found then return found end
 		end
@@ -119,26 +113,6 @@ wow.Fire("ADDON_LOADED", "DaylightUI")
 Check("3 DaylightUI's keeper set", ns.layoutKeeper ~= nil)
 Check("3 the keeper before it still asked", ns.layoutKeeper and ns.layoutKeeper() == "Leatrix Plus",
 	tostring(ns.layoutKeeper and ns.layoutKeeper()))
-
--- 4: a bubble first seen text-anchored gets its SetPoint hook.
-local StateOf = Local("StateOf", "Bubbles.lua")
-Check("4 the bubble state maker found", StateOf ~= nil)
-if StateOf then
-	local inside = wow.CreateFrame("Frame")
-	StateOf(inside)
-	Check("4 its SetPoint hooked once made", hooks[inside] and hooks[inside].SetPoint == 1)
-	StateOf(inside)
-	Check("4 and only once", hooks[inside] and hooks[inside].SetPoint == 1)
-end
-local Lift = Local("Lift", "Bubbles.lua")
-if Lift then
-	local inside = wow.CreateFrame("Frame")
-	local text = wow.CreateFrame("Frame")
-	inside.String = text
-	rawset(inside, "GetPoint", function() return "TOP", text, "TOP", 0, 0 end)
-	pcall(Lift, inside)
-	Check("4 one text-anchored: hooked too", hooks[inside] and hooks[inside].SetPoint == 1)
-end
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

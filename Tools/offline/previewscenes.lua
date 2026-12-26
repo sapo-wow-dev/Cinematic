@@ -22,4 +22,5 @@ for name, place in pairs(ns.PREVIEW_SCENES) do
 	end
 end
 print(("previewscenes: %d cuts, %d failed"):format(tried, fails))
-if fails > 0 then error("previewscenes failed", 0) end
+if fails > 0 then os.exit(1) end
+print("ALL PASS")

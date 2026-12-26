@@ -201,6 +201,12 @@ local function Click(bench, key)
 		end
 		Walk(page.canvas, 0)
 	end
+	-- (Enable Style has no checkbox since the Style page's Interface switch, 2026-12-26: written as that does.)
+	if not done and key == "styleGeneral" then
+		local was = ns.db[key] and true or false
+		ns.Studio.Apply(ns.Studio.frames.general, "Interface", { { key, not was } })
+		done = (ns.db[key] and true or false) ~= was
+	end
 	assert(done, "no checkbox for " .. key)
 	Play(bench, 3)
 	local open = Seen(bench)

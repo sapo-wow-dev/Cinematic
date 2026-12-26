@@ -15,7 +15,8 @@
 --    feature, the General page's for one held by Enable Style.
 -- 7. Every look's switch is under Enable Style (styleGeneral): with it off, held and its
 --    tab greyed, as ns.StyleOn already reads it (Range Vision's was missed 2026-12-02 to
---    12-11: its look went off, its tab stayed on). Card Styles' switch is Card Vision's own.
+--    12-11: its look went off, its tab stayed on). Names' and the Visions' aren't, since
+--    31ff8c34 (NOT_UNDER): on, not held, with it off. (2026-12-26)
 -- Exit 1 on any FAIL.
 local client = arg and arg[1] or "forever"
 local timers = {}
@@ -82,7 +83,8 @@ for page in pairs(ns.STYLE_PAGES) do
 		end
 	end
 end
-Check(checked >= 20, "looks made: " .. checked)
+-- (Text on You's only on WoW Forever. 20 or more till 2026-12-26: the one page each redesigns took the rest.)
+Check(checked >= (client == "retail" and 14 or 15), "looks made: " .. checked)
 
 -- 2.
 local function Set(keys, value)
@@ -176,11 +178,12 @@ end
 
 -- 7. (Before the kit's step, 6, which swaps the clock.)
 do
-	local ownSwitch = { cards = true } -- (Card Styles: Card Vision's own switch, under Enable Visions)
+	-- (What Cinematic draws itself: its own switch, never Enable Style's.)
+	local NOT_UNDER = { plateNameStyle = true, lowHealthStyle = true, visionsStyle = true }
 	local seen = {}
 	for page in pairs(ns.STYLE_PAGES) do
 		local key = (not ns.PageMade or ns.PageMade(page)) and ns.PageSwitchKey(page) or nil
-		if key and not ownSwitch[key] and not seen[key] then
+		if key and not seen[key] then
 			seen[key] = true
 			local under, m = false, key
 			for _ = 1, 10 do
@@ -188,11 +191,18 @@ do
 				if not m then break end
 				if m == "styleGeneral" then under = true break end
 			end
-			Check(under, ("%s (%s): under Enable Style (styleGeneral)"):format(page, key))
-			local all = Chain({ key })
+			local free = NOT_UNDER[key] == true
+			Check(under == not free, ("%s (%s): %s Enable Style (styleGeneral)"):format(page, key, free and "not under" or "under"))
+			local on = { key }
+			for _, feature in ipairs(List(FeatureOf(key))) do on[#on + 1] = feature end
+			local all = Chain(on)
 			local was = Set(all, true)
 			db.styleGeneral = false
-			Check(ns.MasterOff(key) and ns.PageSwitchOff(page) and not ns.StyleOn(key),
+			-- (Name Style's own answer is ns.NameStyleOn.)
+			local drawn = ns.StyleOn(key) and true or false
+			if key == "plateNameStyle" then drawn = drawn and ns.NameStyleOn() end
+			local held, off = ns.MasterOff(key) and true or false, ns.PageSwitchOff(page) and true or false
+			Check(held == not free and off == not free and drawn == free,
 				("%s (%s): Enable Style off: held %s, greyed %s, StyleOn %s"):format(page, key,
 				tostring(ns.MasterOff(key)), tostring(ns.PageSwitchOff(page)), tostring(ns.StyleOn(key))))
 			Put(all, was)

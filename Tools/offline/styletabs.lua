@@ -1,12 +1,13 @@
 -- Every look a Style tab on its own feature's page (2026-12-11, the user: "a style per
 -- page design but a master page that shows all the styles"), on the stand-in:
 --   python -I Tools/offline/run.py Tools/offline/styletabs.lua [forever|retail] [nostyle] < /dev/null
--- 1. Each look's page (ns.STYLE_PAGES) made is in its feature's hub, not the Style hub, a
---    tab of its feature's icon (tabOf); the Style hub's only icon is General.
--- 2. Each opened: the tab row over it has one tab named Style, picked (Combat Text's, a
---    page of only looks, keeps its own names); an icon with several looks (Unit Frames,
---    Nameplates, Quest Vision) shows them as a second row, the look's own tab picked.
--- 3. The Style tab of a row opens the look last picked there.
+-- 1. Each look's page (ns.STYLE_PAGES) made is in its feature's hub, not the Style hub, under
+--    its feature's icon (tabOf); the Style hub's only icon is General.
+-- 2. Each opened. A frame's look (since bda94b27, 2026-12-26, the user: "we added style to the
+--    left nav, so maybe we think about getting rid of tabs"): no tab over it, the top line's path
+--    its feature's page then the look, the page's gold link opening it. Two looks of one frame
+--    (Unit Frames): a tab each, by name, no Style tab. Vitals Vision's: still its page's Style tab.
+-- 3. A frame's page: a gold link to each look, that opens it; no tab.
 -- 4. Combat Text: an icon of its own in the Interface hub's Combat group.
 -- 5. The Style page (one page since 2026-12-26): a row for every look made, its name opening its page.
 -- 6. All Visions (Visions Style): opened from the Style page (the user
@@ -41,30 +42,38 @@ local HOME = {
 	["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
 	["Cooldown Manager Style"] = "HUD:cdm", ["Self Text Style"] = "Combat Text Style",
 	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
-	["Name Style"] = "Nameplate Names", ["Bubble Style"] = "HUD:chat", ["Tooltip Style"] = "Mouseover groups",
+	["Name Style"] = "Nameplates", ["Bubble Style"] = "HUD:chat", ["Tooltip Style"] = "Tooltips",
 	["Minimap Style"] = "HUD:minimap", ["Visions Style"] = noStyle and "Visions General" or "Style General",
 	["Vitals Style"] = "Vitals Vision",
 }
--- Icons with several looks: their row of looks, in order (Layout: Forever only).
+-- An icon with several looks: a tab each, in order (on every one of their pages).
 local ROWS = {
 	["HUD:units"] = { "Unit Style", "Unit Cast Style" },
+	["Combat Text Style"] = { "Combat Text Style", "Self Text Style" }, -- (a page of only looks, no path step of theirs)
 }
 local ROW_OF = {}
 for home, row in pairs(ROWS) do
 	for _, page in ipairs(row) do ROW_OF[page] = home end
 end
+-- The top line's last step on a frame's look (Options.lua's HUBS: look). Smart's rows open from Nameplate Style's page,
+-- its icon's label Nameplate Style's (ns.PageLabel names it by its own).
+local STEP = {
+	["Unit Style"] = "Style", ["Unit Cast Style"] = "Style", ["Personal Style"] = "Style", ["Raid Style"] = "Style",
+	["Action Style"] = "Style", ["Minimap Style"] = "Style", ["Tooltip Style"] = "Style", ["Nameplate Style"] = "Nameplate Style",
+	["Nameplate Marks"] = "Smart", ["Name Style"] = "Name Style", ["Bubble Style"] = "Chat Bubbles",
+}
 
 local function Content(page)
 	local canvas = ns.PageCanvas(page)
 	return canvas and canvas.content
 end
--- The labels of a row of folder tabs.
-local function Row(frames)
-	local labels = {}
-	for _, tab in ipairs(frames or {}) do
-		if tab.label then labels[#labels + 1] = tab.label:GetText() end
+-- The tabs shown over a page (one look's own is hidden).
+local function TabsShown(content)
+	local shown = {}
+	for _, tab in ipairs(content and content.pageTabs and content.pageTabs.frames or {}) do
+		if tab:IsShown() then shown[#shown + 1] = tab end
 	end
-	return labels
+	return shown
 end
 
 -- 1. Where each look is.
@@ -103,79 +112,85 @@ for _, page in ipairs(made) do
 	Check(ns.PageOnScreen(page), page .. ": opens")
 	local content = Content(page)
 	local tabs = content and content.pageTabs
-	-- (Retail: no Text on You, so Combat Text alone, no tab row, nor its All styles link.)
-	-- (All Visions: a page opened from Style's, "< Style" over it, since 2026-12-26.)
-	local alone = ns.isRetail and page == "Combat Text Style" or page == "Visions Style" and not noStyle
-	if page == "Visions Style" and not noStyle then Check(content.styleBack ~= nil, page .. ": < Style over it") end
-	Check((tabs ~= nil) ~= alone, page .. (alone and ": no tabs (alone)" or ": has tabs"))
+	local shown = TabsShown(content)
+	local row = ROW_OF[page]
+	local want = 0
+	for _, each in ipairs(row and ROWS[row] or {}) do
+		if ns.PageMade(each) then want = want + 1 end
+	end
+	if page == "Visions Style" and not noStyle then
+		-- (All Visions: a page opened from Style's, "< Style" over it, since 2026-12-26.)
+		Check(content.styleBack ~= nil, page .. ": < Style over it")
+		Check(tabs == nil, page .. ": no tabs (alone)")
+	elseif want > 1 then
+		local here = 0
+		for i, tab in ipairs(shown) do
+			if tab.switchPage == ROWS[row][i] and tab.label and tab.label:GetText() == ns.PageLabel(tab.switchPage) then here = here + 1 end
+		end
+		Check(#shown == want and here == want, ("%s: a tab for each of its frame's looks, by its name (%d of %d)"):format(page, here, want))
+		Check(tabs ~= nil and tabs.panel ~= nil, page .. ": its tabs kept over the page's off card")
+		-- (Folder tabs, not pills, the user 2026-12-11 "i dont like that the tab on this page is
+		-- different". A folder tab has its top line (tab.top), a pill none.)
+		for _, tab in ipairs(shown) do Check(tab.top ~= nil, page .. ": folder tabs, no pill") end
+	elseif STEP[page] then
+		Check(#shown == 0, page .. ": no tab over it (" .. #shown .. ")")
+	elseif want == 1 then
+		Check(tabs == nil, page .. ": no tabs (alone)") -- (retail: no Text on You, so Combat Text alone)
+	else
+		local styleTabs, home = 0, 0
+		for _, tab in ipairs(shown) do
+			if tab.label and tab.label:GetText() == L["Style"] and tab.switchPage == page then styleTabs = styleTabs + 1 end
+			if tab.switchPage == HOME[page] then home = home + 1 end
+		end
+		Check(styleTabs == 1, page .. ": one Style tab (" .. styleTabs .. ")")
+		Check(home == 1, page .. ": a tab back to its feature's page (" .. home .. ")")
+	end
+	if STEP[page] then
+		local path = ns.TestHubPath(ns.PageHub(page))
+		Check(path[#path] == L[STEP[page]] and path[#path - 1] == ns.PageLabel(HOME[page]),
+			page .. ": its top line ends at its feature's page, then it (" .. table.concat(path, " > ") .. ")")
+	end
 	if tabs then
-		local styleTabs, unnamed = 0, 0
+		local unnamed = 0
 		for _, tab in ipairs(tabs.frames) do
-			if tab.label and tab.label:GetText() == L["Style"] then styleTabs = styleTabs + 1 end
 			if not (tab.label and tab.label:GetText()) then unnamed = unnamed + 1 end
 		end
 		-- (Only tabs in frames: the first row's line once sat among them, read as a "nil" tab by
 		-- Dev/PlateMatchTest's quickpage. It's tabs.extra.)
 		Check(unnamed == 0, page .. ": every frame in its tab list a named tab (" .. unnamed .. " not)")
-		if page == "Combat Text Style" or page == "Self Text Style" then
-			Check(styleTabs == 0, page .. ": its own tab names, no Style tab (" .. styleTabs .. ")")
-		else
-			Check(styleTabs == 1, page .. ": one Style tab (" .. styleTabs .. ")")
-		end
-		local home = ROW_OF[page]
-		if home then
-			local labels = Row(content.lookTabs)
-			local want = 0
-			for _, each in ipairs(ROWS[home]) do
-				if ns.PageMade(each) then want = want + 1 end
-			end
-			Check(content.lookTabs ~= nil and #labels == want, page .. ": its row of looks (" .. table.concat(labels, ", ")
-				.. ", want " .. want .. ")")
-			Check(tabs.height ~= nil and tabs.panel ~= nil, page .. ": both rows kept over the page's off card")
-			-- (The first row folder tabs on every page, Nameplates' too: its Show, Icons and
-			-- Style were pills, the user 2026-12-11 "i dont like that the tab on this page is
-			-- different". A folder tab has its top line (tab.top), a pill none.)
-			local inLooks, pills = {}, {}
-			for _, tab in ipairs(content.lookTabs or {}) do inLooks[tab] = true end
-			for _, tab in ipairs(tabs.frames or {}) do
-				if not inLooks[tab] and not tab.top then pills[#pills + 1] = tab.label and tab.label:GetText() or "?" end
-			end
-			Check(#pills == 0, page .. ": first row folder tabs (pills: " .. table.concat(pills, ", ") .. ")")
-			-- (No solid backing under the page or its panel: Nameplate Style's two (mockSolid) went,
-			-- the user 2026-12-11 "why does this page have a background?" ... "remove both".)
-			local canvas = content:GetParent() and content:GetParent():GetParent()
-			Check(not (canvas and canvas.mockSolid) and not (tabs.panel and tabs.panel.mockSolid),
-				page .. ": no solid backing under the page")
-		else
-			Check(content.lookTabs == nil, page .. ": no row of looks")
-		end
 	end
+	Check(content ~= nil and content.lookTabs == nil, page .. ": no second row of looks")
+	-- (No solid backing under the page or its panel: Nameplate Style's two (mockSolid) went,
+	-- the user 2026-12-11 "why does this page have a background?" ... "remove both".)
+	local canvas = content and content:GetParent() and content:GetParent():GetParent()
+	Check(not (canvas and canvas.mockSolid) and not (tabs and tabs.panel and tabs.panel.mockSolid),
+		page .. ": no solid backing under the page")
 end
 
--- 3. A row's Style tab opens the look last picked there (Nameplates: Auras, then from Show).
-if not noStyle and ns.PageMade("Nameplate Auras") and ns.PageMade("Nameplates") then
-	ns.OpenOptions("Nameplate Auras")
-	RunTimers()
-	ns.OpenOptions("Nameplates")
-	RunTimers()
-	local content = Content("Nameplates")
-	local styleTab
-	for _, tab in ipairs(content and content.pageTabs and content.pageTabs.frames or {}) do
-		if tab.label and tab.label:GetText() == L["Style"] then styleTab = tab end
-	end
-	Check(styleTab ~= nil, "Nameplates' Show page: a Style tab")
-	if styleTab and styleTab:GetScript("OnClick") then
-		styleTab:GetScript("OnClick")(styleTab, "LeftButton")
+-- 3. The way to each from its frame's page. (Cast Bars: the tab beside Unit Style's. Smart: from Nameplate Style's page.)
+local NO_LINK = { ["Unit Cast Style"] = true, ["Nameplate Marks"] = true }
+for _, page in ipairs(made) do
+	if STEP[page] and not NO_LINK[page] then
+		ns.OpenOptions(HOME[page])
 		RunTimers()
-		local up = {}
-		for look in pairs(ns.STYLE_PAGES) do if ns.PageOnScreen(look) then up[#up + 1] = look end end
-		local db = ns.GetDB()
-		Check(ns.PageOnScreen("Nameplate Style"), ("Nameplates' Style tab opens its one page (saved %s, up: %s)")
-			:format(tostring(db.hubLastTab and db.hubLastTab.Nameplates), table.concat(up, ", ")))
+		local content = Content(HOME[page])
+		local link
+		for _, each in ipairs(content and content.looks or {}) do if each.linkPage == page then link = each end end
+		Check(link ~= nil, page .. ": a gold link on its frame's page")
+		for _, tab in ipairs(TabsShown(content)) do
+			Check(tab.switchPage ~= page, page .. ": no tab to it on its frame's page")
+		end
+		if link then
+			link:GetScript("OnClick")(link, "LeftButton")
+			RunTimers()
+			Check(ns.PageOnScreen(page), page .. ": its frame's gold link opens it")
+		end
 	end
 end
 
 -- 3b. Each look's "All styles" link: there with Style, none without; it opens the Style page.
+-- (None on a frame's one look since 2026-12-26: the left list's Style line has them, and it has no tab row.)
+local linked
 for _, page in ipairs(made) do
 	local content = Content(page)
 	local link = content and content.allStylesLink
@@ -184,18 +199,20 @@ for _, page in ipairs(made) do
 	elseif page == "Visions Style" then
 		Check(link == nil, page .. ": no All styles link (in the Style hub, Pages a tab beside it)")
 	else
-		local alone = ns.isRetail and page == "Combat Text Style"
+		local alone = #TabsShown(content) == 0
 		Check((link ~= nil) ~= alone, page .. (alone and ": no All styles link (no tab row)" or ": an All styles link"))
+		if link then linked = linked or page end
 	end
 end
-if not noStyle and made[1] then
-	local link = Content(made[1]) and Content(made[1]).allStylesLink
-	if link then
-		ns.OpenOptions(made[1])
+if not noStyle then
+	Check(linked ~= nil, "a look with an All styles link")
+	if linked then
+		local link = Content(linked).allStylesLink
+		ns.OpenOptions(linked)
 		RunTimers()
 		link:GetScript("OnClick")(link, "LeftButton")
 		RunTimers()
-		Check(ns.PageOnScreen("Style General"), made[1] .. "'s All styles opens the Style page")
+		Check(ns.PageOnScreen("Style General"), linked .. "'s All styles opens the Style page")
 	end
 end
 

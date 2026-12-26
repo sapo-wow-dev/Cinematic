@@ -63,9 +63,16 @@ Check(client .. ": 3 the page's switch flipped", flipped and db.graphicsPlus == 
 Check(client .. ": 3 its flip writes Sky again", cvars.skyCloudLod == "3", cvars.skyCloudLod)
 ns.FlipSettingKey("graphicsPlus")
 Check(client .. ": 3 flipped off: the game's own back", cvars.skyCloudLod == "1", cvars.skyCloudLod)
--- (And a tab's own flip, the Enemy tab's.)
-ns.FlipSettingKey("tabOn:Nameplates:Enemy")
-Check(client .. ": 3 a tab flipped off: its setting reads off", not ns.Setting("plateOwnPartsEnemies"))
+-- (And a tab's own flip: Vitals Vision's Breath, the Nameplates page's tabs gone in bda94b27. Their saved offs still
+-- count, 1 above. 2026-12-26)
+local vitals = Waiting("Vitals Vision")
+if vitals and not vitals.made then vitals.Make("lazytabs") end
+db.visionsAll, db.lowHealth, db.lowBreathPulse = true, true, true
+local BREATH = "tabOn:VitalsVision:breath"
+db[BREATH] = true
+Check(client .. ": 3 a tab on: its setting reads on", ns.Setting("lowBreathPulse") == true)
+ns.FlipSettingKey(BREATH)
+Check(client .. ": 3 a tab flipped off: its setting reads off", db[BREATH] == false and not ns.Setting("lowBreathPulse"))
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

@@ -1,144 +1,87 @@
--- /cine debug servicekinds (Dev/ServiceKindsTest.lua) on the stand-in with pretend
--- time, before it goes in game (offline, Lua 5.1):
+-- Service NPCs' Kinds on the Nameplates & Names page, both copies (names and nameplates), offline, Lua 5.1:
 --   python -I Tools/offline/run.py Tools/offline/servicekindskit.lua [forever|retail] < /dev/null
--- The run must reach DONE with no FAIL, find the dropdown on both pages, and leave
--- the kinds' settings as they were. KIT_LOG=1 prints the test's whole log.
+-- They were a dropdown of ticks with an in-game test this rehearsed (/cine debug servicekinds) till the page became one
+-- list of lines (2026-12-26): now chips, UI/ShowHeads.lua's Kinds. Each copy: /cine find lands on it, a chip a kind, a click
+-- saves the kind's own key and is told to the plates, and clicked back it's as it was; Your class only is there while Trainers
+-- is ticked; nothing of the other copy moves.
 -- luacheck: push ignore 111 112 113 121 122 143 212 431
-local F = dofile("Tools/style-lab/frames.lua")
 local client = arg and arg[1] or "forever"
 local fails = 0
 local function Check(name, ok, detail)
 	if not ok then fails = fails + 1 end
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
-local function All(log, pattern)
-	local out = {}
-	for _, line in ipairs(log or {}) do if line:find(pattern, 1, true) then out[#out + 1] = line end end
-	return out
-end
 
-local saved = os.getenv("CINE_SAVED")
-local now, timers = 100, {}
-local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
-	F.SetUISize(2133, 1200)
-	F.Install(w)
-	rawset(_G, "CreateFontFamily", false)
-	w.Methods.Click = function(self)
-		local click = self:GetScript("OnClick")
-		if click then click(self, "LeftButton") end
-	end
-	GetTime = function() return now end
-	C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + (delay or 0), fn = fn } end
-	C_Timer.NewTicker = function(every, fn)
-		local ticker = {}
-		function ticker:Cancel() self.off = true end
-		function ticker:IsCancelled() return self.off == true end
-		local function Tick()
-			if ticker.off then return end
-			fn(ticker)
-			C_Timer.After(every, Tick)
-		end
-		C_Timer.After(every, Tick)
-		return ticker
-	end
+local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
 	InCombatLockdown = function() return false end
 	UnitAffectingCombat = function() return false end
-	UnitIsDeadOrGhost = function() return false end
-	if saved then dofile(saved) end
 end)
-C_EditMode = C_EditMode or {}
--- (Set either way: the stand-in game's own stub gives a table for activeLayout, the game a number.)
-C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
-Screenshot = function() end
--- (The game's settings: the kit's two for its shots, as run 1 in game had them.)
-local game = { screenshotFormat = "jpeg", screenshotQuality = "3" }
-local getCVar, setCVar = C_CVar.GetCVar, C_CVar.SetCVar
-C_CVar.GetCVar = function(name) return game[name] or getCVar(name) end
-C_CVar.SetCVar = function(name, value, ...)
-	if game[name] then game[name] = tostring(value) return true end
-	return setCVar(name, value, ...)
+local told, Changed = 0, ns.ServiceKindsChanged
+ns.ServiceKindsChanged = function(...) told = told + 1 return Changed(...) end
+
+local COPIES = { { "nameService", "Names" }, { "plateService", "Nameplates" } }
+local function Kinds()
+	local out = {}
+	for _, copy in ipairs(COPIES) do
+		for _, kind in ipairs(ns.SERVICE_KINDS) do out[copy[1] .. kind.key] = ns.db[copy[1] .. kind.key] or false end
+		out[copy[1] .. "ClassOnly"] = ns.db[copy[1] .. "ClassOnly"] or false
+	end
+	return out
 end
-GetCVar, SetCVar = C_CVar.GetCVar, C_CVar.SetCVar
-C_Console = C_Console or {}
-C_Console.GetAllCommands = function()
-	local list = {}
-	for name in pairs(game) do list[#list + 1] = { command = name, commandType = Enum.ConsoleCommandType and Enum.ConsoleCommandType.Cvar or 0 } end
-	return list
+-- What differs, by name: "" for nothing.
+local function Moved(from)
+	local out = {}
+	for key, value in pairs(Kinds()) do if from[key] ~= value then out[#out + 1] = key end end
+	table.sort(out)
+	return table.concat(out, ", ")
 end
-ns.PadTestBox = function() end
-ns.PadTestBoxHide = function() end
-ns.PlayCardCueSound = function() end
-local errors = {}
--- (The frames' own pass needs real frames: a Player frame whose level goes to
--- its Always tick, as the addon answers it, over 0.5 s.)
-local player = { name = "PlayerFrame", alpha = 1, frame = CreateFrame("Frame", nil, UIParent) }
-local function PlayerFades()
-	local there
-	for _, entry in ipairs(ns.managed) do there = there or entry == player end
-	if not there then table.insert(ns.managed, player) end
-	local want = ns.IsCineShowOn("player") and 1 or 0
-	player.alpha = math.max(math.min(want, player.alpha + 0.1), player.alpha - 0.1)
-end
-local function Advance(seconds)
-	local stop = now + seconds
-	while now < stop do
-		now = now + 0.05
-		local due = {}
-		for i = #timers, 1, -1 do
-			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
+
+local before = Kinds()
+for _, copy in ipairs(COPIES) do
+	local prefix, where = copy[1], copy[2]
+	Check(where .. ": /cine find lands on the kinds", ns.OpenSettingByKey(prefix .. "Vendor") == ns.L["Vendors"])
+	local P = ns.showPages and ns.showPages["Nameplates"]
+	local function Chip(key) return P and P.controls[prefix .. key] end
+	-- (What it shows is there only while its line isn't Never, as Nameplates' is to start.)
+	local line = P and P.lineOf[(prefix == "nameService" and "name:" or "plate:") .. "ServiceNPCs"]
+	if line then
+		ns.ShowRow.SetAlways(line.row)
+		P.Layout()
+	end
+	Check(where .. ": its Kinds are on screen", Chip("Vendor") and Chip("Vendor"):GetParent():IsShown() and true or false)
+	local missing, wrong, clicked = {}, {}, 0
+	for _, kind in ipairs(ns.SERVICE_KINDS) do
+		local key, chip = prefix .. kind.key, Chip(kind.key)
+		if not chip then
+			-- (Quest givers: only where the game or Questie can say who has one.)
+			if kind.key ~= "Quest" then missing[#missing + 1] = kind.key end
+		else
+			local click = chip:GetScript("OnClick")
+			local was, all, tell = ns.db[key] or false, Kinds(), told
+			click(chip, "LeftButton")
+			if (ns.db[key] or false) == was or Moved(all) ~= key or told == tell then wrong[#wrong + 1] = key .. " moved " .. Moved(all) end
+			click(chip, "LeftButton")
+			if (ns.db[key] or false) ~= was or Moved(all) ~= "" then wrong[#wrong + 1] = key .. " not back" end
+			clicked = clicked + 1
 		end
-		table.sort(due, function(a, b) return a.at < b.at end)
-		for _, timer in ipairs(due) do
-			local ok, err = pcall(timer.fn)
-			if not ok then errors[#errors + 1] = tostring(err) end
+	end
+	Check(where .. ": a chip a kind", #missing == 0 and clicked >= 5, #missing > 0 and table.concat(missing, ", ") or clicked)
+	Check(where .. ": each saves its own kind, tells the plates, and back", #wrong == 0, wrong[1])
+
+	local trainer, only = Chip("Trainer"), Chip("ClassOnly")
+	Check(where .. ": Your class only is a chip too", trainer ~= nil and only ~= nil)
+	if trainer and only then
+		local was = ns.db[prefix .. "Trainer"]
+		for _, on in ipairs({ true, false }) do
+			ns.db[prefix .. "Trainer"] = not on
+			trainer:GetScript("OnClick")(trainer, "LeftButton")
+			Check(("%s: Trainers ticked %s: saved, Your class only %s"):format(where, tostring(on), on and "there" or "gone"),
+				(ns.db[prefix .. "Trainer"] or false) == on and (only:IsShown() and true or false) == on)
 		end
-		PlayerFades()
-		local line = ns.SleepBagState and ns.SleepBagState().frame
-		local update = line and line:IsShown() and line:GetScript("OnUpdate")
-		if update then update(line, 0.05) end
+		ns.db[prefix .. "Trainer"] = was
 	end
 end
--- (No settings window here: an opened page's canvas and all over it shown.)
-ns.noRealLayout = true
-local open = ns.OpenOptions
-ns.OpenOptions = function(page, ...)
-	open(page, ...)
-	ns.MakeLazyPages("offline", { { canvas = ns.PageCanvas(page) } })
-	local frame = ns.PageCanvas(page) and ns.PageCanvas(page).content
-	while frame do
-		frame:Show()
-		frame = frame:GetParent()
-	end
-end
-if not saved then
-	ns.SetProfile("Cinema")
-	ns.NewProfile("Yours")
-	ns.db.cineShow.player = true
-end
-Advance(5)
--- (A login gone through already: its once-only marks made, as in any settings in use.)
-ns.TestKit.ResetLogin()
-wow.Fire("PLAYER_ENTERING_WORLD", false, true)
-Advance(5)
-ns.SaveProfile()
-
-
-local function Log() return CinematicDB.serviceKindsTestLog end
-local before = {}
-for _, key in ipairs({ "nameServiceVendor", "nameServiceTrainer", "nameServiceClassOnly", "plateServiceVendor", "plateServiceTrainer", "plateServiceClassOnly" }) do before[key] = ns.db[key] end
-ns.TestKitRun("servicekinds full")
-Advance(120)
-local log = Log()
-if os.getenv("KIT_LOG") then for _, line in ipairs(log or {}) do print("   | " .. line) end end
-local done = All(log, "DONE: ")[1]
-Check("it finished", done ~= nil and not ns.TestKit.Running(), done or (log and log[#log]))
-local failed = All(log, "verdict FAIL")
-Check("no FAIL", #failed == 0, failed[1])
-Check("ticks logged for both copies", #All(log, "ticks: All / None") >= 2)
-Check("Trainers ticked through the dropdown, both copies", #All(log, "ticking Trainers saves") >= 2)
-for key, value in pairs(before) do
-	Check("put back: " .. key, ns.db[key] == value, tostring(ns.db[key]))
-end
+Check("every kind as it was", Moved(before) == "", Moved(before))
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)
 -- luacheck: pop

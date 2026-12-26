@@ -22,10 +22,9 @@
 --   4 fight  CineMode on, a fight with the party close by
 --   5 ghost  CineMode on, a member dead far from you (or you, released)
 --   6 hidden CineMode on, the raid-style frames hidden: a fight with your group (retail: a follower dungeon)
---   7 advpage   Party & Raid > Show Advanced: the page, its greying, shots (anywhere)
---   8 join      you join a group: how the game counts it in, and that each step of it is you joining
---   9 changes   in that group, hidden frames: each kind of change with its tick on, off, the page off, a set time
---   10 invite   you invite someone (you start a group), then they invite you (you join one): a second player
+--   7 join      you join a group: how the game counts it in, and that each step of it is you joining
+--   8 changes   in that group, hidden frames: each kind of change with its tick on, off, the page off, a set time
+--   9 invite    you invite someone (you start a group), then they invite you (you join one): a second player
 -- "partyflicker 3 5": only those. Into CinematicDB.partyFlickerTestLog.
 -- Dev copy only (CinematicDev.toc).
 local _, ns = ...

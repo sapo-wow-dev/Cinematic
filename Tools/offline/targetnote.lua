@@ -1,9 +1,12 @@
--- The note over Nameplates > Target's Nameplates row: which of your game
--- options hold your target's plate back (offline, Lua 5.1 via Tools/offline/run.py):
+-- What Interface > Nameplates & Names says of the game options that hold your
+-- target's plate back (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/targetnote.lua [forever|retail] < /dev/null
--- Every mix of the game's options and the three Respect boxes: what the note
--- names is what follow.HoldsTarget holds, no more and no less, and nothing
--- held says nothing. Says PASS or FAIL.
+-- Every mix of the game's options and the three Respect boxes: what the
+-- sections' headings name is what follow.HoldsTarget holds, no more and no
+-- less, nothing held says nothing, and the Target line says Off in game only
+-- with every side held. (2026-12-26: was the note over the Target tab's row,
+-- a994ca72; bda94b27 put it on the headings, always there to see.)
+-- Says PASS or FAIL.
 local client = arg and arg[1] or "forever"
 local cvars = setmetatable({}, { __index = function() return "1" end })
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
@@ -15,7 +18,8 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function
 end)
 ns.SettingIds() -- (builds every page)
 ns.db.savedCVars, ns.db.cvarsBefore = {}, {}
-local follow, note = ns.follow, ns.follow.targetNote
+local follow, P = ns.follow, ns.showPages and ns.showPages.Nameplates
+ns.db.handlePlates, ns.db.plateAlwaysYourTarget = true, true
 local cells, fails = 0, 0
 local function Check(name, ok, detail)
 	cells = cells + 1
@@ -24,34 +28,56 @@ local function Check(name, ok, detail)
 		print("FAIL " .. name .. ": " .. tostring(detail))
 	end
 end
-Check("the note is built", note ~= nil)
+-- (Each section's button over its Nameplate column, and the orange line over the list.)
+local headings, note = {}, nil
+local function Walk(frame)
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if rawget(child, "fold") and rawget(child, "buttons") then headings[child.fold.words:GetText()] = child.buttons.plates end
+		if rawget(child, "show") and rawget(child, "switch") and rawget(child, "fit") then note = child end
+		Walk(child)
+	end
+end
+if P then Walk(P.content) end
+local function Drawn(frame) -- (up to the page)
+	while frame and frame ~= P.content do
+		if not frame:IsShown() then return false end
+		frame = frame:GetParent()
+	end
+	return true
+end
+local target = P and P.lineOf.target and P.lineOf.target.cells.plates
+Check("the page's headings, orange line and Target line are built", note and target and headings.Enemy and headings.Friendly
+	and headings["Friendly NPCs"], P and "not all of them" or "no page")
 local SIDES = {
-	{ box = "followEnemyPlates", cvars = { "nameplateShowEnemies" }, name = "Enemy nameplates", kind = "EnemyNPCs" },
+	{ box = "followEnemyPlates", cvars = { "nameplateShowEnemies" }, name = "Enemy nameplates", kind = "EnemyNPCs", under = "Enemy" },
 	{ box = "followFriendlyPlates", cvars = { "nameplateShowFriends", "nameplateShowFriendlyPlayers" },
-		name = "Friendly players", kind = "Friends" },
-	{ box = "followFriendlyNPCs", cvars = { "nameplateShowFriendlyNPCs" }, name = "Friendly NPCs", kind = "FriendlyNPCs" },
+		name = "Friendly players", kind = "Friends", under = "Friendly" },
+	{ box = "followFriendlyNPCs", cvars = { "nameplateShowFriendlyNPCs" }, name = "Friendly NPCs", kind = "FriendlyNPCs", under = "Friendly NPCs" },
 }
 local function Bit(n, i) return math.floor(n / 2 ^ i) % 2 == 1 end
-for n = 0, note and 127 or -1 do
+for n = 0, fails == 0 and 127 or -1 do
 	local always = Bit(n, 6)
 	cvars.nameplateShowAll = always and "1" or "0"
-	local want, fights = {}, false
+	local heldSides = 0
 	for i, side in ipairs(SIDES) do
 		local box, on = Bit(n, i - 1), Bit(n, i + 2)
 		ns.db[side.box] = box
 		for _, cvar in ipairs(side.cvars) do cvars[cvar] = on and "1" or "0" end
-		want[side.name] = box and not on
-		fights = fights or (box and on and not always)
+		side.held = box and not on
+		if side.held then heldSides = heldSides + 1 end
 	end
-	want["Always show nameplates"] = fights
 	follow.Changed()
-	note:Refresh()
-	local text, any = note:GetText() or "", false
-	for name, held in pairs(want) do
-		any = any or held
-		Check(("mix %d, %s"):format(n, name), (text:find(name .. ":", 1, true) ~= nil) == held, text)
+	P.Layout()
+	P.Paint()
+	for _, side in ipairs(SIDES) do
+		local button = headings[side.under]
+		local text = button:IsShown() and button.words:GetText() or ""
+		Check(("mix %d, %s's heading"):format(n, side.under), text == (side.held and "|cffff6040Off in game:|r " .. side.name or ""), text)
 	end
-	Check(("mix %d, empty or not"):format(n), (text ~= "") == any, text)
+	-- (Up with the game's option off whatever is respected, as the old page's red line was.)
+	Check(("mix %d, Always show nameplates"):format(n), (Drawn(note) and note.switch:IsShown()
+		and (note.text:GetText() or ""):find("Always Show Nameplates is off", 1, true) ~= nil) == not always, note.text:GetText())
+	Check(("mix %d, the Target line"):format(n), (target.full == "|cffff5a4aOff in game|r") == (heldSides == #SIDES), target.full)
 	for i, side in ipairs(SIDES) do
 		Check(("mix %d, %s as HoldsTarget"):format(n, side.name),
 			(follow.HoldsTarget(side.kind, true) and true or false) == (Bit(n, i - 1) and not Bit(n, i + 2)))

@@ -31,6 +31,7 @@ Screenshot = function() end
 ns.PadTestBox = function() end
 ns.PadTestBoxHide = function() end
 InCombatLockdown = function() return false end
+GetCameraZoom = function() return 8 end -- (deathtest's camera step writes it: a number, as the game's)
 local cine = false
 ns.IsCineModeOn = function() return cine end
 Cinematic_ToggleCineMode = function() cine = not cine ns.lastCinematic = cine end
@@ -113,7 +114,8 @@ RunKit("namestest", "namesTest", "1 4", 60)
 RunKit("dimname", "dimName", "1 2", 60)
 Check("dimname: opacity put back", ns.db.abAlpha ~= 0.5, tostring(ns.db.abAlpha))
 RunKit("stylerevamp", "styleRevamp", "3", 40)
-RunKit("deathtest", "deathTest", "1 3 5", 60)
+-- (Wiring, the camera, its Test, the page off: 1 3 5 before two steps came in between, 2026-12-26.)
+RunKit("deathtest", "deathTest", "1 3 5 7", 90)
 Check("deathtest: its settings put back", CinematicDB.deathTestUndo == nil)
 
 -- apidocs: step 1 walks a made-up APIDocumentation, step 3 (after the reload) finds it.

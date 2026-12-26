@@ -228,5 +228,5 @@ do
 end
 
 print(("%s: %d pages, %d chips, %d checks, %d fail"):format(client, #names, clicked, checks, fails))
-print(fails == 0 and "PASS" or "FAIL")
+print(fails == 0 and "ALL PASS" or "FAIL")
 os.exit(fails == 0 and 0 or 1)

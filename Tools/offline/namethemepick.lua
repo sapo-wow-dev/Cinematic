@@ -36,8 +36,9 @@ local ICON = "!TInterface\\Minimap\\Tracking\\Innkeeper:26:26!t"
 local function Line(who, which) return Look(who):match(which .. "=(%S*)") end
 -- (An innkeeper, whose kind starts unticked on the Show tab: its icon all the same.)
 Check("the icon beside its name", Line("inn", "under"), ICON .. "@RIGHT>name.LEFT:-5,0#ffffff%1")
--- (Where a title hangs: WoW Forever's on the plate's bottom edge, the name on it, 2026-12-25; retail's under the name.)
-local UNDER = (client == "retail" or not ns.PlacePlateName) and "@TOP>name.BOTTOM:0,-1#" or "@BOTTOM>?.BOTTOM:0,0#"
+-- (Where a title hangs: on the plate's bottom edge, the name on it: WoW Forever 2026-12-25, retail too since 6d731f38,
+-- 2026-12-26; was under the name there.)
+local UNDER = "@BOTTOM>?.BOTTOM:0,0#"
 Check("the icon alone", Line("inn", "alone"), ICON .. UNDER .. "ffffff%1")
 Check("no title, no icon", Line("npc", "under"), "none")
 db.nameServiceIconScale = 1.5
