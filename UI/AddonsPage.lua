@@ -31,6 +31,7 @@ local PILL = {
 	ok = { L["Working"], { 0.44, 0.81, 0.54 } }, look = { L["Needs a look"], { 0.94, 0.66, 0.23 } },
 	new = { L["New"], GOLD }, off = { L["Off"], { 0.74, 0.74, 0.72 } }, suite = { L["Suite"], { 0.74, 0.74, 0.72 } },
 	nodata = { L["No data"], { 0.74, 0.74, 0.72 } }, supportoff = { L["Support off"], { 0.74, 0.74, 0.72 } },
+	later = { L["On demand"], { 0.74, 0.74, 0.72 } },
 }
 
 -- "1 row" / "8 rows"
@@ -194,6 +195,8 @@ function AP.ParentOf(name)
 end
 
 -- Every installed addon but Cinematic's own and the game's, loaded or off: { name =, loaded =, parent = }.
+-- waits: ticked on and not loaded yet, as it loads when something asks for it (the game's own reason says so;
+-- one whose needed addon is off gives another reason, and is off).
 -- (The Support Lab's SL.Installed adds a stand-in list for its tests.) One pass over the list.
 function AP.Installed()
 	local out = {}
@@ -201,9 +204,11 @@ function AP.Installed()
 	local GetInfo = C_AddOns and C_AddOns.GetAddOnInfo or _G.GetAddOnInfo
 	local okN, count = pcall(GetNum)
 	for i = 1, (okN and type(count) == "number" and count or 0) do
-		local name = GetInfo(i)
+		local name, _, _, _, reason = GetInfo(i)
 		if type(name) == "string" and not name:find("^Cinematic") and not name:find("^Blizzard_") then
-			out[#out + 1] = { name = name, loaded = ns.AddOnLoaded(name) and true or false }
+			local loaded = ns.AddOnLoaded(name) and true or false
+			out[#out + 1] = { name = name, loaded = loaded,
+				waits = not loaded and (reason == "DEMAND_LOADED" or reason == "DEP_DEMAND_LOADED") or nil }
 		end
 	end
 	if not parents and #out > 0 then
@@ -249,9 +254,14 @@ function AP.StateOf(entry)
 	if kind == "ok" and ns.AddonSupportOffAtLoad(entry.name) then
 		state, sub = "supportoff", rows == 0 and L["Supported"] or RowsText(rows)
 	end
-	if not entry.loaded then state, sub = "off", L["Off"] end
+	if not entry.loaded then
+		if entry.waits then state, sub = "later", L["Loads when needed"] else state, sub = "off", L["Off"] end
+	end
 	return state, sub, kind
 end
+
+-- Not loaded now, whether off or waiting to be needed: its page only shows what is saved for it.
+local function Idle(state) return state == "off" or state == "later" end
 
 -- entries ({ name =, loaded = }), where ("loaded" | "off" | "all"), status ("all" | a state), a name
 -- search -> { rows =, counts = { where = {loaded, off, all}, status = {key = n} },
@@ -260,7 +270,7 @@ function AP.List(entries, where, status, query)
 	local items, byName = {}, {}
 	for _, e in ipairs(entries) do
 		local state, sub, kind = AP.StateOf(e)
-		local it = { addon = e.name, loaded = e.loaded, state = state, sub = sub, kind = kind, parent = e.parent }
+		local it = { addon = e.name, loaded = e.loaded, waits = e.waits, state = state, sub = sub, kind = kind, parent = e.parent }
 		items[#items + 1] = it
 		byName[e.name] = it
 	end
@@ -293,7 +303,7 @@ function AP.List(entries, where, status, query)
 	end
 	local function Hit(it) return q == "" or it.addon:lower():find(q, 1, true) ~= nil end
 	for _, it in ipairs(tops) do
-		local w = it.loaded and "loaded" or "off"
+		local w = (it.loaded or it.waits) and "loaded" or "off" -- (Off: only the ones that are off)
 		if not it.modules then
 			if Hit(it) then
 				local nConf = conf[it.addon] or 0
@@ -332,11 +342,11 @@ function AP.List(entries, where, status, query)
 			if state == "ok" and switchedOff and not supported then state = "supportoff" end
 			if match then any = true end
 			if any then
-				if not it.loaded then state = "off" end
+				if not it.loaded then state = it.waits and "later" or "off" end
 				it.state = state
 				it.suite = true
 				it.sub = (q ~= "" and not Hit(it) and match) and L["Suite · matches %s"]:format(match)
-					or it.loaded and L["Suite · %d modules · %d loaded"]:format(#it.modules, on)
+					or (it.loaded or it.waits) and L["Suite · %d modules · %d loaded"]:format(#it.modules, on)
 					or L["Suite · %d modules · off"]:format(#it.modules)
 				out.counts.where[w] = out.counts.where[w] + 1
 				out.counts.where.all = out.counts.where.all + 1
@@ -385,13 +395,13 @@ function AP.Tabs(addon, state, lab)
 		-- a suite: what needs a decision first, then every frame of every module, the modules last
 		tabs = {}
 		if #AP.ConflictsAll(addon) > 0 then tabs[#tabs + 1] = "Conflicts" end
-		if state ~= "off" and #AP.LinksAll(addon) > 0 then tabs[#tabs + 1] = "Links" end
+		if not Idle(state) and #AP.LinksAll(addon) > 0 then tabs[#tabs + 1] = "Links" end
 		if #AP.RowGroups(addon) + #AP.NotesAll(addon) + #AP.AddedAll(addon) > 0 then tabs[#tabs + 1] = "Frames" end
 		tabs[#tabs + 1] = "Modules"
 		return tabs
 	end
 	if #AP.ConflictsOf(addon) > 0 then tabs[#tabs + 1] = "Conflicts" end
-	if state ~= "off" and #AP.LinksOf(addon) > 0 then tabs[#tabs + 1] = "Links" end
+	if not Idle(state) and #AP.LinksOf(addon) > 0 then tabs[#tabs + 1] = "Links" end
 	if lab and (state == "ok" or state == "look") then tabs[#tabs + 1] = "Test" end
 	return tabs
 end
@@ -822,7 +832,7 @@ local function BuildHome(v)
 		if not S.chosen and #entries > 0 then
 			-- (open on Off when nothing else is loaded, so the list isn't empty)
 			local loaded = 0
-			for _, e in ipairs(entries) do if e.loaded then loaded = loaded + 1 end end
+			for _, e in ipairs(entries) do if e.loaded or e.waits then loaded = loaded + 1 end end
 			if loaded == 0 then S.where = "off" end
 			S.chosen = true
 		end
@@ -1856,7 +1866,7 @@ local function BuildDetail(v)
 		v.heads:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
 		v.heads:Hide()
 		-- Scan its frames: only for an addon we have no support for (one that is on)
-		local scannable = kind == "nodata" and state ~= "off"
+		local scannable = kind == "nodata" and not Idle(state)
 		v.scanBtn:SetShown(scannable)
 		if scannable then
 			-- one word, Scan; while it runs the seconds left and Stop; after, Scan again
@@ -1930,7 +1940,7 @@ local function BuildDetail(v)
 				local sub = ns.ConflictTheirsOn(row) and L["Its version is on"] or L["Its version is off"]
 				local item = CardRow(y, L[row.label], each.tag and (each.tag .. " · " .. sub) or sub, true)
 				local pick = ns.ConflictPick(row)
-				if state ~= "off" then
+				if not Idle(state) then
 					local choices = {}
 					for _, p in ipairs(row.noBoth and { "theirs", "ours" } or { "theirs", "ours", "both" }) do
 						choices[#choices + 1] = { label = ns.ConflictPickLabel(p, row), picked = not each.todo and pick == p, ask = each.todo,
@@ -2010,7 +2020,7 @@ local function BuildDetail(v)
 				v.gridCard:Show()
 				y = y + 14
 			end
-			if state == "off" then
+			if Idle(state) then
 				if #knowns + #mine == 0 then Line(L["Nothing saved for it"], y0 + 40, true) end
 				for _, known in ipairs(knowns) do
 					CardRow(y, known.short or known.label, known.about)
