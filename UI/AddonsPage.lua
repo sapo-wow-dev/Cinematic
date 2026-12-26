@@ -263,6 +263,9 @@ end
 -- Not loaded now, whether off or waiting to be needed: its page only shows what is saved for it.
 local function Idle(state) return state == "off" or state == "later" end
 
+-- Whether its page has Scan and lists what a scan found: only a loaded addon we have no support for.
+local function Scannable(kind, state) return kind == "nodata" and not Idle(state) end
+
 -- entries ({ name =, loaded = }), where ("loaded" | "off" | "all"), status ("all" | a state), a name
 -- search -> { rows =, counts = { where = {loaded, off, all}, status = {key = n} },
 -- empty = nil | { line =, link = "off" | "clear" } }
@@ -864,8 +867,8 @@ local function BuildHome(v)
 				row.tile:Set(it.addon)
 				row.name:SetText(it.addon)
 				row.sub:SetText(it.sub)
-				-- after a home scan: how many frames it found for an addon we have no support for
-				if S.homeScanned then
+				-- after a home scan: how many frames it found, where its page lists them
+				if S.homeScanned and Scannable(it.kind, it.state) then
 					local found = #AP.ScanOf(it.addon).rows
 					if found > 0 then row.sub:SetText(it.sub .. "  ·  " .. L["%d found"]:format(found)) end
 				end
@@ -1866,7 +1869,7 @@ local function BuildDetail(v)
 		v.heads:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
 		v.heads:Hide()
 		-- Scan its frames: only for an addon we have no support for (one that is on)
-		local scannable = kind == "nodata" and not Idle(state)
+		local scannable = Scannable(kind, state)
 		v.scanBtn:SetShown(scannable)
 		if scannable then
 			-- one word, Scan; while it runs the seconds left and Stop; after, Scan again
