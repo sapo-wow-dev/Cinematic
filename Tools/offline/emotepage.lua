@@ -270,10 +270,11 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	Check(laid.look == "ribbon" and db.emoteVisionLook == "quest", "pointed at: only on the picture", laid.look)
 	P.Point(nil, nil)
 	Check(laid.look == nil and ns.emoteTry == nil, "and back")
-	-- Enable Style off: the look view held.
+	-- Enable Style off: the look view still works (since 2026-12-25, OK'd by the user:
+	-- Tools/audits/2026-12-25-style-only-the-games-frames.md).
 	db.styleGeneral = false
 	P.Layout()
-	Check(P.cover:IsShown() and P.cover.why ~= nil, "Enable Style off: the look view held, and says why")
+	Check(not P.cover:IsShown(), "Enable Style off: the look view not held")
 	db.styleGeneral = true
 	P.Go("home")
 

@@ -906,7 +906,7 @@ local function MarkColor(spell, inside)
 	if inside then return look.rangeHintInR or 1, look.rangeHintInG or 1, look.rangeHintInB or 1 end
 	local by = look.rangeHintColorBy
 	if by == "theme" and ns.ThemeAccent then
-		local c = ns.ThemeAccent()
+		local c = ns.ThemeAccent(true)
 		if type(c) == "table" and c[1] then return c[1], c[2], c[3] end
 	elseif by == "class" then
 		local _, class = UnitClass("player")
@@ -1155,7 +1155,7 @@ function ns.RangeHintDraw(p, info)
 		mid:SetPoint("TOPLEFT", left, "TOPRIGHT")
 		mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
 	elseif back == "panel" then
-		local c = ns.ThemePanel and ns.ThemePanel()
+		local c = ns.ThemePanel and ns.ThemePanel(true)
 		local t = p.back[1]
 		t:SetTexture(WHITE)
 		t:SetTexCoord(0, 1, 0, 1)

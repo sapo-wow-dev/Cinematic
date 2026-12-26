@@ -10297,6 +10297,33 @@ STEPS[#STEPS + 1] = function()
 	db.rangeCraftCineV1 = true
 end
 
+-- Enable Style is only over the game's own frames since 2026-12-25 (Core.lua's OWN_LOOKS, ns.NameStyleOn): names, Zones
+-- and the Visions keep their look with it off. Who has it off already sees no change: Name Style's own switch off
+-- (names stay the game's, till they turn it on), and for the rest styleOffOld keeps it over them till they turn Style
+-- on. No look of theirs is written over. (Style left out: names were off with it; the others weren't, and
+-- styleOffOld doesn't count then either.) The live settings, saved profiles, reset points, backups and older shared
+-- codes. Tools/offline/styleownlooks.lua. Cost: once ever, a base per saved profile and reset point.
+function ns.StyleOwnLooksForImport(store, base)
+	if type(store) ~= "table" then return end
+	-- (Before a profile's picked every switch is off, its own value kept there: Profiles.lua.)
+	local kept = type(store.offUntilPicked) == "table" and store.offUntilPicked or nil
+	local style = kept and kept.styleGeneral
+	if style == nil then style = store.styleGeneral end
+	if style == nil and base then style = base.styleGeneral end
+	if style ~= false then return end
+	store.styleOffOld = true
+	store.plateNameStyle = false
+	if kept then kept.plateNameStyle = false end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if not db.styleOwnLooksV1 then
+		if not ns.newInstall then ns.PersonalFormForOld(db, ns.StyleOwnLooksForImport) end
+		db.styleOwnLooksV1 = true
+	end
+	ns.StyleTurnedOn() -- (turned on some way that didn't say)
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

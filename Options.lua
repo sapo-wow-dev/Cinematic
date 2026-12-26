@@ -6140,7 +6140,7 @@ do
 		-- (Enable Style off says so first: with the feature off too, turning the page
 		-- on left the look greyed by it. Checkup 2026-12-11.)
 		local db = ns.GetDB()
-		if db and db.styleGeneral == false then return L["Off with the General page's switch."] end
+		if db and db.styleGeneral == false and key and ns.UnderStyle(key) then return L["Off with the General page's switch."] end
 		-- (The Auto Cams pages under their own switch, 2026-12-18: Enable Cameras off says its own first.)
 		if db and db.cameraAuto == false and db.cameraModes ~= false and ns.PageSwitchOf(key or "") == "cameraAuto" then
 			return L["Off with the Auto Cams switch."]

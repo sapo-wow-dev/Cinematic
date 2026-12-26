@@ -33,7 +33,7 @@ local function Note() return ns.nameStyleOffText and ns.nameStyleOffText:IsShown
 
 Check(ns.nameStyleOffText ~= nil, "the Name Style page has its off note")
 Check(StaticPopupDialogs.CINEMATIC_NAMES_OFF == nil and ns.NamesOffWouldUnstyle == nil, "the warning is gone")
-for _, key in ipairs({ "plateNameStyle", "handleNames", "styleGeneral" }) do
+for _, key in ipairs({ "plateNameStyle", "handleNames" }) do
 	Reset()
 	Check(ns.NameStyleOn() == true, key .. ": names styled before")
 	ns.FlipSettingKey(key)
@@ -47,6 +47,16 @@ for _, key in ipairs({ "plateNameStyle", "handleNames", "styleGeneral" }) do
 	ns.NameStyleOffNote()
 	Check(not Note(), key .. ": the note hidden once styled again")
 end
+
+-- (Enable Style isn't over names since 2026-12-25, OK'd by the user:
+-- Tools/audits/2026-12-25-style-only-the-games-frames.md.)
+Reset()
+ns.FlipSettingKey("styleGeneral")
+Check(asked == nil and ns.GetDB().styleGeneral == false and ns.NameStyleOn() == true, "Enable Style off: names still styled, no ask")
+ns.NameStyleOffNote()
+Check(not Note(), "Enable Style off: no note, names are styled")
+ns.FlipSettingKey("styleGeneral")
+Check(ns.GetDB().styleGeneral == true and ns.NameStyleOn() == true, "Enable Style on again")
 
 -- (Names off holds the style off and keeps Name Style's own choice.)
 Reset()

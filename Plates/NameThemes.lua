@@ -120,10 +120,10 @@ function ns.NameThemeByKey(key)
 end
 
 -- The name theme a key gives: "main", the main theme's own (none on the
--- game's look, or with the Style hub off).
+-- game's look). Enable Style on or off (2026-12-25).
 local function ThemeOf(key)
 	if key == "main" then
-		local main = ns.ActiveStyleTheme and ns.ActiveStyleTheme()
+		local main = ns.ActiveStyleTheme and ns.ActiveStyleTheme("names")
 		if not main or main.plain then return nil end -- (plain: the game's, or one of yours on it)
 		return ns.NameThemeByKey(main.names or main.key)
 	end

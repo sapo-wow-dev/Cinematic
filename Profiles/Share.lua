@@ -270,7 +270,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270107: Personal Resources' mana bar has its own gradient, ns.PersonalGradForImport.)
 		-- (20270108: Roll Vision is one page, its tabs' switches gone, ns.RollGroupSwitchesToOff.)
 		-- (20270109: Range and Craft Vision can be held to CineMode, ns.RangeCraftCineForImport.)
-		defaultsSince = 20270109,
+		-- (20270111: Enable Style is over the game's own frames only, ns.StyleOwnLooksForImport.)
+		defaultsSince = 20270111,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -489,6 +490,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Range and Craft Vision, on outside CineMode whatever the rest did before 20270109. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270109 and ns.RangeCraftCineForImport then
 		ns.RangeCraftCineForImport(data.settings)
+	end
+	-- (And Enable Style off, over names, Zones and the Visions too before 20270111. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270111 and ns.StyleOwnLooksForImport then
+		ns.StyleOwnLooksForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

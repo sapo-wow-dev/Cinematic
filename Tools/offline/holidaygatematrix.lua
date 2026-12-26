@@ -105,6 +105,7 @@ Matrix.Run({
 	-- with Holiday moods ticked under an on Tint page (and Enable Style).
 	pins = {
 		{ "", "title=plain now=none reads=no tint=plain" },
-		{ "moods=on styleGeneral=on page=on", "title=holiday now=Feast_of_Winter_Veil reads=yes tint=lean" },
+		-- (Enable Style on or off since 2026-12-25, OK'd by the user: Tools/audits/2026-12-25-style-only-the-games-frames.md.)
+		{ "moods=on page=on", "title=holiday now=Feast_of_Winter_Veil reads=yes tint=lean" },
 	},
 })

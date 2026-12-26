@@ -9,7 +9,7 @@ ns.Module("visions", function() -- (a Vision's look: with Visions loaded, Style 
 local L = ns.L
 
 ns.DEFAULTS.visionsStyle = true -- this page at all (its switch)
-ns.SetPageMaster({ "visionsStyle" }, "styleGeneral") -- (under Enable Style, as the other Style pages)
+-- (Not under Enable Style since 2026-12-25: Core.lua's OWN_LOOKS.)
 
 -- The Visions that share settings, as the list shows them: name, the page
 -- to open (ns.OpenOptions), how their shared settings' keys start.

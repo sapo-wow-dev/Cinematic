@@ -126,13 +126,14 @@ Matrix.Run({
 		if not ok then return "error: " .. tostring(err) end
 		return out
 	end,
+	-- (Enable Style on or off since 2026-12-25, OK'd by the user: Tools/audits/2026-12-25-style-only-the-games-frames.md.)
 	pins = client == "retail" and {
 		{ "", "text=game class=no far=no" },
-		{ "styleGeneral=on module=loaded nameStyle=on names=on", "text=ours class=held far=no" },
-		{ "styleGeneral=on module=loaded nameStyle=unset names=on", "text=ours class=held far=no" },
+		{ "module=loaded nameStyle=on names=on", "text=ours class=held far=no" },
+		{ "module=loaded nameStyle=unset names=on", "text=ours class=held far=no" },
 	} or {
 		{ "", "text=game class=no far=no" },
-		{ "styleGeneral=on module=loaded nameStyle=on names=on", "text=ours class=held far=held" },
-		{ "styleGeneral=on module=loaded nameStyle=unset names=on", "text=ours class=held far=held" },
+		{ "module=loaded nameStyle=on names=on", "text=ours class=held far=held" },
+		{ "module=loaded nameStyle=unset names=on", "text=ours class=held far=held" },
 	},
 })

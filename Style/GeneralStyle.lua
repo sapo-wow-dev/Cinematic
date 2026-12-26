@@ -574,6 +574,7 @@ function ns.CreateGeneralStylePanel(kit)
 		L["One switch for every Style page, and which pages follow the theme."])
 	local pageRows = {}
 	local function Changed()
+		ns.StyleTurnedOn()
 		RefreshAll()
 		ns.ApplyMenuSkin() -- (Style off or on: the theme's menu colors go or come back)
 		if ns.generalStylePreview then ns.generalStylePreview:Refresh() end
@@ -582,7 +583,8 @@ function ns.CreateGeneralStylePanel(kit)
 	end
 
 	local switch = kit.PageSwitch(content, "styleGeneral", L["Enable Style"],
-		L["Turns all Style pages on or off."], intro, Changed)
+		L["The look of the game's own frames. Names, Zones and your Visions keep theirs when it's off."],
+		intro, Changed)
 	-- Load Style (2026-11-22, Modules.lua): its top line's Load button
 	-- (Options.lua ns.LoadPartButton), as every part's General page.
 	ns.LoadPartButton(content, "style")

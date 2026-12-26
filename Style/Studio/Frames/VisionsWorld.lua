@@ -287,7 +287,7 @@ local function ChipKey(names)
 	end
 end
 
-local function On(db) return ns.StyleOn(nil, db) end
+local function On(db) return ns.StyleReachesOwn(db) end
 local function Gate(test)
 	return function(db, v) return On(db) and (not test or test(db, v)) and true or false end
 end

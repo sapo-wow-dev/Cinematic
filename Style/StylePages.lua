@@ -99,6 +99,7 @@ local function MarkVision(key, entry)
 	for _, prefix in ipairs(VISION_PREFIXES) do
 		if key:sub(1, #prefix) == prefix then entry.visions = true return end
 	end
+	if key:sub(1, 9) == "rangeHint" then entry.ours = true end -- (Range Vision's: straight on General, no step between)
 end
 for key, entry in pairs(shared) do MarkVision(key, entry) end
 setmetatable(shared, { __newindex = function(list, key, entry)
@@ -109,9 +110,21 @@ end })
 local VISION_SIZES = { damageVisionTextSize = true, questTalkTextSize = true, rollTextSize = true }
 -- (Style left out: Visions Style is the Visions', so still. Core.lua's KEPT_LOOKS.)
 local function StyleLeftOut() return ns.LEFT_OUT_SWITCHES ~= nil and ns.LEFT_OUT_SWITCHES.styleGeneral == true end
+-- Whether General's values and the theme reach what Cinematic draws itself (the Visions): Style loaded, Enable
+-- Style on or off (since 2026-12-25; not for who had it off then: Core.lua's StyleHoldsOwn).
+-- (A few table reads, no garbage.)
+function ns.StyleReachesOwn(db)
+	db = db or ns.db
+	return db ~= nil and not StyleLeftOut() and not ns.StyleHoldsOwn(db)
+end
+-- The font names over heads take on "usual": General's, Enable Style on or off. nil: the game's.
+function ns.NamesUsualFont()
+	local db = ns.db
+	return db and not StyleLeftOut() and ns.StyleFontFile(db.styleFont) or nil
+end
 function ns.VisionTextScale()
 	local db = ns.db
-	return db and (ns.StyleOn(nil, db) or StyleLeftOut()) and db.visionsStyle ~= false and tonumber(db.visionStyleTextSize)
+	return db and (ns.StyleReachesOwn(db) or StyleLeftOut()) and db.visionsStyle ~= false and tonumber(db.visionStyleTextSize)
 		or 1
 end
 ns.SHARED_STYLE = shared -- (the General page's list of who follows it)
@@ -137,7 +150,7 @@ end
 local function FromGeneral(entry, gameOnly)
 	local db = ns.db
 	if gameOnly or not db then return entry.own end
-	local styleOn = ns.StyleOn(nil, db)
+	local styleOn = ns.StyleOn(nil, db) or (entry.visions or entry.ours) and ns.StyleReachesOwn(db)
 	if not (styleOn or entry.visions and StyleLeftOut()) then return entry.own end
 	local value = entry.visions and db.visionsStyle ~= false and db[VISION_KEYS[entry.kind]] or nil
 	if value == nil or IsGeneral(value) then
@@ -150,6 +163,9 @@ local function FromGeneral(entry, gameOnly)
 	return entry.map and entry.map(value) or value
 end
 
+-- (Never under Enable Style since 2026-12-26, on their own pages: whoever had it off then too.)
+local ALWAYS_OWN = { letterboxStyle = true, weatherStyle = true, rangeHintStyle = true, damageVisionLook = true,
+	questTalkStyled = true, questItemStyle = true }
 -- Whether a Style page (its switch's key) is on: General's and its own.
 -- (db: the settings to ask, for the options' tests; else the saved ones.)
 function ns.StyleOn(switchKey, db)
@@ -158,18 +174,17 @@ function ns.StyleOn(switchKey, db)
 	db = db or ns.db
 	-- (And every switch it's under, 2026-11-17: an icon's other tabs under its
 	-- first, the Nameplates icon's Smart and Cast Bars under Default.)
-	-- (Style left out, Modules.lua: off whatever's saved, Core.lua's LEFT_OUT_SWITCHES;
-	-- a Vision's or an Atmosphere effect's look by its own switch, under Enable
-	-- Visions or the Atmosphere hub's Enable then: Core.lua's KEPT_LOOKS. Fix cards
-	-- Tools/audits/2026-12-06-vision-looks-without-style.md, -atmosphere-looks-without-style.md.)
-	-- (The letterbox's, the weather's, Range, Damage and Quest Vision's always so, Style loaded or not: their looks are on
-	-- their own pages, not Style's, since 2026-12-26.)
-	if switchKey == "letterboxStyle" or switchKey == "weatherStyle" or switchKey == "rangeHintStyle" or switchKey == "damageVisionLook"
-		or switchKey == "questTalkStyled" or switchKey == "questItemStyle"
-		or ns.LEFT_OUT_SWITCHES and ns.LEFT_OUT_SWITCHES.styleGeneral then
-		if not (switchKey and ns.KEPT_LOOKS and ns.KEPT_LOOKS[switchKey]) then return false end
+	-- (A Vision's or an Atmosphere effect's look, and names': by its own switch and those over it, never Enable
+	-- Style's: we draw them (Core.lua's KEPT_LOOKS; the user, 2026-12-25). Fix cards
+	-- Tools/audits/2026-12-06-vision-looks-without-style.md, 2026-12-25-style-only-the-games-frames.md.)
+	-- (But for who had Enable Style off before that: it holds those it held, Core.lua's StyleHoldsOwn.)
+	-- (Style left out, Modules.lua: the rest off whatever's saved, names too: their themes are in it.)
+	local out = StyleLeftOut()
+	if switchKey and (ns.KEPT_LOOKS[switchKey] and (ALWAYS_OWN[switchKey] or StyleLeftOut() or not ns.StyleHoldsOwn(db))
+		or switchKey == "plateNameStyle" and not out) then
 		return db and db[switchKey] and not ns.MasterOff(switchKey, db) and true or false
 	end
+	if out then return false end
 	return db and db.styleGeneral and (not switchKey or (db[switchKey] and not ns.MasterOff(switchKey, db))) and true
 		or false
 end
@@ -196,7 +211,7 @@ function ns.StyleLook(switchKey, off)
 					if on and db and IsGeneral(source[entry.follows]) then
 						local visions = entry.visions and db.visionsStyle ~= false and not IsGeneral(db.visionStyleBorder)
 						-- (Style left out: only Visions Style's, the Visions' own.)
-						if ns.StyleOn(nil, db) or visions and StyleLeftOut() then
+						if ns.StyleOn(nil, db) or entry.visions and ns.StyleReachesOwn(db) or visions and StyleLeftOut() then
 							local from = visions and VISION_KEYS or GENERAL_KEYS
 							if db[from.border] == "custom" then return db[from[entry.kind]] end
 						end

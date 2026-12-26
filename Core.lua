@@ -2210,17 +2210,15 @@ for page, keys in pairs({
 		-- (These two looks: on their effect's own page, not Style's, since 2026-12-26. ns.StyleOn.)
 		"letterboxStyle", "weatherStyle" },
 	-- Style > General's Enable Style: the Style hub's pages' switches.
-	-- (Name Style back among them 2026-12-10, a Style page again (the user); its
-	-- own feature 2026-12-06 to 12-10. Fix card Tools/audits/2026-12-10-name-style-back-in-style.md.)
-	styleGeneral = { "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle", "plateNameStyle",
+	-- (Only the game's own frames since 2026-12-25, the user: "if someone disables style it will break a lot of
+	-- things they dont intend". Names, Zones and the Visions go by their own pages' switches. Name Style's only
+	-- one over it is its feature's, LOOK_FEATURE. Fix card Tools/audits/2026-12-25-style-only-the-games-frames.md.)
+	styleGeneral = { "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle",
 		"plateCastStyle", "bubblesStyle", "irStyle", "minimapStyle", "combatTextStyle", "cdmStyle",
-		-- (Audit 2026-11-25: the Visions' and Atmosphere's Style pages too, and
-		-- Text on You: off with Enable Style, as ns.StyleOn already read them.)
-		"selfTextStyle", "lowHealthStyle", "rollStyle",
-		"emoteStyle", "tintStyle",
-		-- (And the Overrides tab and Visions Style: their masters were set in
-		-- Style's part, so lost with it left out. Audit 2026-11-25.)
-		"styleOverrides", "visionsStyle" },
+		-- (Audit 2026-11-25: Text on You too: off with Enable Style, as ns.StyleOn already read it.)
+		"selfTextStyle",
+		-- (And the Overrides tab: its master was set in Style's part, so lost with it left out. Audit 2026-11-25.)
+		"styleOverrides" },
 }) do
 	for _, key in ipairs(keys) do PAGE_SWITCH[key] = page end
 end
@@ -2317,9 +2315,9 @@ ns.ModuleLeftOut("style", function() LEFT_OUT.styleGeneral = true end)
 -- Vision's and Quest talk's own, the switches their look rows go by
 -- (ns.StyleRows: greyed by ns.StyleOn), read as looks): we make the Visions, so they keep their looks with
 -- Style left out (the user, 2026-12-06: "we still need to style our visions
--- because we make them"). Style's Enable Style is gone with it, so they're
--- under Enable Visions then. With Style loaded Enable Style holds them as
--- before. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.
+-- because we make them"), under Enable Visions. With Style loaded and Enable
+-- Style off too since 2026-12-25 (OWN_LOOKS, below). Fix cards
+-- Tools/audits/2026-12-06-vision-looks-without-style.md, 2026-12-25-style-only-the-games-frames.md.
 -- The same for the Atmosphere effects' looks (Tint, Letterbox and Weather
 -- Style): we draw the tint, the bars and the weather, so with Style left out
 -- they're under the Atmosphere hub's Enable (the user, 2026-12-06: "i think
@@ -2334,12 +2332,39 @@ for _, key in ipairs({ "damageVisionLook", "lowHealthStyle", "questTalkStyled", 
 end
 for _, key in ipairs({ "tintStyle", "letterboxStyle", "weatherStyle" }) do KEPT_LOOKS[key] = "visualEffects" end
 ns.KEPT_LOOKS = KEPT_LOOKS
--- The switch a switch is under now. (Per step of ns.Setting's walk: a table
--- read and a compare, no garbage.)
-local function MasterOf(key)
-	local master = PAGE_SWITCH[key]
-	if master == "styleGeneral" and LEFT_OUT.styleGeneral and KEPT_LOOKS[key] then return KEPT_LOOKS[key] end
-	return master
+-- The looks Enable Style held till 2026-12-25. Who had it off at that update keeps seeing what they saw
+-- (styleOffOld, Migrations.lua's styleOwnLooksV1): these stay under it, till they turn Style on
+-- (ns.StyleTurnedOn). Nothing of theirs is written over. With Style loaded they're under no switch but their own
+-- (as with Enable Style on before), left out under KEPT_LOOKS' as before.
+local OWN_LOOKS = { lowHealthStyle = true, rollStyle = true, emoteStyle = true, visionsStyle = true, tintStyle = true }
+DEFAULTS.styleOffOld = false
+-- Whether Enable Style, off, holds them still. (Style left out never did.)
+local function StyleHoldsOwn(db)
+	return db ~= nil and db.styleOffOld == true and db.styleGeneral == false and not LEFT_OUT.styleGeneral
+end
+ns.StyleHoldsOwn = StyleHoldsOwn
+function ns.StyleTurnedOn()
+	local db = ns.db
+	if db and db.styleOffOld and db.styleGeneral then db.styleOffOld = false end
+end
+-- The switch a switch is under now. (Per step of ns.Setting's walk: two table
+-- reads, no garbage.)
+local function MasterOf(key, db)
+	if OWN_LOOKS[key] then
+		if LEFT_OUT.styleGeneral then return KEPT_LOOKS[key] end
+		return StyleHoldsOwn(db) and "styleGeneral" or nil
+	end
+	return PAGE_SWITCH[key]
+end
+-- Whether Enable Style is over key, any level up: a look of the game's frames.
+function ns.UnderStyle(key, db)
+	db = db or ns.db
+	local master, steps = MasterOf(key, db), 0
+	while master and steps < 10 do
+		if master == "styleGeneral" then return true end
+		master, steps = MasterOf(master, db), steps + 1
+	end
+	return false
 end
 -- A look's second master, its feature's switch (the user, 2026-12-11: a look,
 -- its feature's Style tab since 5a57ca8b, goes off with that feature too, not
@@ -2413,10 +2438,10 @@ function ns.Setting(key)
 	local db = ns.db
 	if not db then return false end
 	if LEFT_OUT[key] or OutsideBlocked(db, key) or FeatureHeld(db, key, true) then return false end
-	local page, steps = MasterOf(key), 0
+	local page, steps = MasterOf(key, db), 0
 	while page and steps < 10 do -- (10 steps at most, as ns.MasterOff: a loop in the tree can't hang it. Audit 2026-11-25)
 		if db[page] == false or LEFT_OUT[page] or OutsideBlocked(db, page) or FeatureHeld(db, page, true) then return false end
-		page, steps = MasterOf(page), steps + 1
+		page, steps = MasterOf(page, db), steps + 1
 	end
 	return db[key]
 end
@@ -2426,10 +2451,10 @@ function ns.PageSetting(key)
 	local db = ns.db
 	if not db then return false end
 	if LEFT_OUT[key] or FeatureHeld(db, key) then return false end
-	local page, steps = MasterOf(key), 0
+	local page, steps = MasterOf(key, db), 0
 	while page and steps < 10 do -- (capped too. Audit 2026-11-25)
 		if db[page] == false or LEFT_OUT[page] or FeatureHeld(db, page) then return false end
-		page, steps = MasterOf(page), steps + 1
+		page, steps = MasterOf(page, db), steps + 1
 	end
 	return db[key]
 end
@@ -2499,11 +2524,11 @@ function ns.MasterOff(key, db)
 	db = db or ns.db
 	if LEFT_OUT[key] then return true end -- (its own part left out too, as ns.Setting reads it. Audit 2026-11-25)
 	if db and FeatureHeld(db, key) then return true end -- (a look: its feature's off)
-	local master, steps = MasterOf(key), 0
+	local master, steps = MasterOf(key, db), 0
 	while master and steps < 10 do
 		if db and db[master] == false or LEFT_OUT[master] then return true end
 		if db and FeatureHeld(db, master) then return true end
-		master, steps = MasterOf(master), steps + 1
+		master, steps = MasterOf(master, db), steps + 1
 	end
 	return false
 end
@@ -2535,23 +2560,22 @@ function ns.FeatureHeldOff(key, db)
 	local node, steps = key, 0
 	while node and steps < 10 do
 		if FeatureHeld(db, node) then return true end
-		node, steps = MasterOf(node), steps + 1
+		node, steps = MasterOf(node, db), steps + 1
 	end
 	return false
 end
 -- Whether names over heads take Name Style's look (our own text on a plate
--- showing its name alone): a Style page again since 2026-12-10 (the user:
--- "names should be in style"), so Enable Style on and the Style part loaded
--- (Load Style), its own switch (its default when unset), and the Names icon's
--- switch too. Otherwise the game's plate text. Another addon's own look
--- (Addon Conflicts' Theirs) stands it aside. Fix card
--- Tools/audits/2026-12-10-name-style-back-in-style.md.
+-- showing its name alone): the Style part loaded (Load Style: its themes are
+-- there), its own switch (its default when unset), and the Names icon's switch
+-- too. Not Enable Style since 2026-12-25 (the user: names must outlast it).
+-- Otherwise the game's plate text. Another addon's own look (Addon Conflicts'
+-- Theirs) stands it aside. Fix card
+-- Tools/audits/2026-12-25-style-only-the-games-frames.md.
 -- (Per name-only plate as it's laid out: a few table reads, no garbage.)
 function ns.NameStyleOn(db)
 	db = db or ns.db
 	if not db then return false end
-	-- (Enable Style, off with Style left out: StylePages.lua, loaded either way.)
-	if not (ns.StyleOn and ns.StyleOn(nil, db)) then return false end
+	if LEFT_OUT.styleGeneral then return false end
 	local on = db.plateNameStyle
 	if on == nil then on = DEFAULTS.plateNameStyle end
 	if not on or ns.MasterOff("plateNameStyle", db) then return false end
@@ -2563,7 +2587,7 @@ function ns.NameStyleOn(db)
 end
 -- The switch a setting's page is under, or nil (the options pages grey by it).
 function ns.PageSwitchOf(key)
-	return MasterOf(key)
+	return MasterOf(key, ns.db)
 end
 -- A Quest Vision tick as its Enable leaves it (off while another addon's own
 -- version of it is on: ns.FeatureYieldedTo).

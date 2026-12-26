@@ -76,13 +76,15 @@ Matrix.Run({
 		-- (Name Style a Style page again since 2026-12-10 (fix card
 		-- Tools/audits/2026-12-10-name-style-back-in-style.md): held only with
 		-- Enable Style on and Style loaded, as before 2026-12-06.)
+		-- (Enable Style on or off since 2026-12-25, OK'd by the user:
+		-- Tools/audits/2026-12-25-style-only-the-games-frames.md.)
 		-- (0.98 since 2026-12-25: the 2% each name's distance is read by. Retail with plates of its own at 0.8, as
 		-- here: they tell the distance themselves, nothing held.)
-		{ "client=forever cine=on plates=on styleGeneral=on module=loaded nameStyle=on testOff=no", "held=true min=0.98" },
-		{ "client=forever cine=on plates=on styleGeneral=on module=loaded nameStyle=unset testOff=no", "held=true min=0.98" },
+		{ "client=forever cine=on plates=on module=loaded nameStyle=on testOff=no", "held=true min=0.98" },
+		{ "client=forever cine=on plates=on module=loaded nameStyle=unset testOff=no", "held=true min=0.98" },
 		-- (The Nameplates page off too since 2026-12-12: names show on their own
 		-- there, ns.NamesAlone; fix card Tools/audits/2026-12-12-names-without-nameplates.md.)
-		{ "client=forever cine=on plates=off styleGeneral=on module=loaded nameStyle=on testOff=no", "held=true min=0.98" },
-		{ "client=forever cine=on plates=off styleGeneral=on module=loaded nameStyle=unset testOff=no", "held=true min=0.98" },
+		{ "client=forever cine=on plates=off module=loaded nameStyle=on testOff=no", "held=true min=0.98" },
+		{ "client=forever cine=on plates=off module=loaded nameStyle=unset testOff=no", "held=true min=0.98" },
 	},
 })

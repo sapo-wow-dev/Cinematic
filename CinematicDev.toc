@@ -516,6 +516,7 @@ Dev\AtmosphereTest.lua
 Dev\TintSwitchesTest.lua
 Dev\FolderTabSwitchTest.lua
 Dev\StyleLinksTest.lua
+Dev\StyleOwnTest.lua
 Dev\WholeManaTest.lua
 Dev\GradientTest.lua
 Dev\QuestFocusTest.lua

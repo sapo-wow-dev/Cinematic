@@ -22,7 +22,9 @@ local MASTERS = {
 	["tabOn:Vitals:effect"] = "lowHealth", ["tabOn:Vitals:mana"] = "tabOn:VitalsVision:mana",
 	["tabOn:VitalsVision:health"] = "lowHealth", ["tabOn:VitalsVision:mana"] = "lowHealth",
 	-- (Style's Overrides tab and Visions Style: set in Style's part, lost with it left out. Audit 2026-11-25)
-	styleOverrides = "styleGeneral", visionsStyle = "styleGeneral",
+	-- (Visions Style under no other switch with Style loaded, since 2026-12-25, OK'd by the user:
+	-- Tools/audits/2026-12-25-style-only-the-games-frames.md.)
+	styleOverrides = "styleGeneral", visionsStyle = "none",
 }
 local KEYS = {}
 for key in pairs(MASTERS) do KEYS[#KEYS + 1] = key end

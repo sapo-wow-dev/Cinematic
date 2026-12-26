@@ -122,10 +122,10 @@ Matrix.Run({
 		-- (Each rule for every Vision: one with no shared font says "-" for it.)
 		local rules = {
 			{ "", "default", "grey", "own", "1" },
-			-- (Loaded, Enable Style on: the scale whatever the page; the look by its page.)
-			{ "module=loaded styleGeneral=on visionsStyle=on", "default", "grey", "own", "1.2" },
-			{ "module=loaded styleGeneral=on look=on visionsStyle=on", "saved", "on", "visions", "1.2" },
-			{ "module=loaded styleGeneral=on look=on visionsStyle=off", "saved", "on", "general", "1" },
+			-- (Loaded, Enable Style on or off since 2026-12-25, OK'd by the user, Tools/audits/2026-12-25-style-only-the-games-frames.md: the scale whatever the page; the look by its page.)
+			{ "module=loaded visionsStyle=on", "default", "grey", "own", "1.2" },
+			{ "module=loaded look=on visionsStyle=on", "saved", "on", "visions", "1.2" },
+			{ "module=loaded look=on visionsStyle=off", "saved", "on", "general", "1" },
 			-- (Left out: Visions Style's scale whatever the page.)
 			{ "module=out visionsStyle=on", "default", "grey", "own", "1.2" },
 			{ "module=out look=on visions=on visionsStyle=on", "saved", "on", "visions", "1.2" },
@@ -135,23 +135,16 @@ Matrix.Run({
 		-- loaded or not. Emote Vision Style's page greys by Enable Style alone.)
 		for _, name in ipairs({ "cards", "emote" }) do
 			local page = name == "emote" and "on" or "grey"
-			rules[#rules + 1] = { "module=loaded styleGeneral=on look=on visions=off visionsStyle=on",
+			rules[#rules + 1] = { "module=loaded look=on visions=off visionsStyle=on",
 				"default", page, "own", "1.2", only = name }
-			rules[#rules + 1] = { "module=loaded styleGeneral=on look=on visions=off visionsStyle=off",
+			rules[#rules + 1] = { "module=loaded look=on visions=off visionsStyle=off",
 				"default", page, "own", "1", only = name }
 		end
-		-- (Card Vision's switch is the Vision's own, under Enable Visions, not
-		-- Enable Style: its page isn't greyed by Enable Style.)
-		for _, size in ipairs({ { "on", "1" }, { "off", "1" } }) do
-			rules[#rules + 1] = { "module=loaded styleGeneral=off look=on visions=on visionsStyle=" .. size[1],
-				"default", "on", "own", size[2], only = "cards" }
-		end
 		-- (Damage Vision's look is on its own page since 2026-12-26: under Enable Visions, not Enable Style, loaded or
-		-- not. Style General's shared font still needs Enable Style.)
+		-- not.)
 		for _, rule in ipairs({
-			{ "module=loaded styleGeneral=on look=on visions=off visionsStyle=on", "default", "grey", "own", "1.2" },
-			{ "module=loaded styleGeneral=on look=on visions=off visionsStyle=off", "default", "grey", "own", "1" },
-			{ "module=loaded styleGeneral=off look=on visions=on", "saved", "on", "own", "1" },
+			{ "module=loaded look=on visions=off visionsStyle=on", "default", "grey", "own", "1.2" },
+			{ "module=loaded look=on visions=off visionsStyle=off", "default", "grey", "own", "1" },
 		}) do
 			-- (The dialogue's and the quest item button's too, on Quest Vision's page since 2026-12-25.)
 			for _, name in ipairs({ "damage", "questtalk", "questitem" }) do
@@ -167,7 +160,9 @@ Matrix.Run({
 		-- Visions off, its look is the default. Pins updated at the checkup of
 		-- 2026-12-11, OK'd by the user.)
 		for _, rule in ipairs({
-			{ "module=loaded styleGeneral=off look=on", "default", "grey", "-", "1" },
+			-- (Loaded: under Enable Visions, not Enable Style, since its look is on its own page, 273fb1e9. OK'd by the user, 2026-12-25.)
+			{ "module=loaded look=on visions=off visionsStyle=on", "default", "grey", "-", "1.2" },
+			{ "module=loaded look=on visions=off visionsStyle=off", "default", "grey", "-", "1" },
 			{ "module=out look=on visions=off visionsStyle=on", "default", "grey", "-", "1.2" },
 			{ "module=out look=on visions=off visionsStyle=off", "default", "grey", "-", "1" },
 		}) do

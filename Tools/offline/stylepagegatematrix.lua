@@ -132,5 +132,13 @@ Matrix.Run({
 		{ "key=letterboxStyle", "on" },
 		{ "key=weatherStyle", "on" },
 		{ "load=style key=tintLook", "yours" },
+		-- (And the rest we draw, Enable Style on or off, since 2026-12-25, OK'd by the user:
+		-- Tools/audits/2026-12-25-style-only-the-games-frames.md.)
+		{ "load=all key=lowHealthStyle", "on" }, { "load=visions key=lowHealthStyle", "on" },
+		{ "load=all key=rollStyle", "on" }, { "load=visions key=rollStyle", "on" },
+		{ "load=all key=emoteStyle", "on" }, { "load=visions key=emoteStyle", "on" },
+		{ "load=all key=tintStyle", "on" }, { "load=visions key=tintStyle", "on" },
+		{ "load=all key=tintLook", "yours" }, { "load=visions key=tintLook", "yours" },
+		{ "load=all key=emoteLook", "yours" },
 	},
 })

@@ -313,7 +313,7 @@ function ns.MakePartThemeStrip(kit, parent, kind, changed)
 		local db = ns.GetDB()
 		local picked = db and db[key] or "main"
 		Arrange(picked)
-		local on = db and db.styleGeneral and (kind == "plate" or db.plateNameStyle) and true or false
+		local on = db and (kind == "plate" and db.styleGeneral or kind ~= "plate" and db.plateNameStyle) and true or false
 		for _, tile in ipairs(tiles) do
 			local theme = tile.theme
 			if theme.key == picked then

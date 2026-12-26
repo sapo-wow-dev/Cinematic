@@ -1346,10 +1346,9 @@ local function DrawName(text, name, unit)
 		-- (Its font: its row's, else All names', else the usual: the Style
 		-- hub's General font, a style theme's. The family keeps the game's for
 		-- other alphabets.)
-		local db = ns.db
 		local font = NameStyle(row, "Font")
 		if font == "usual" then
-			file = db and ns.StyleOn(nil, db) and ns.StyleFontFile(db.styleFont) or file -- (StyleOn: Style left out too)
+			file = ns.NamesUsualFont() or file -- (Enable Style off too; not Style left out)
 		elseif font ~= "game" then
 			file = ns.StyleFontFile(font) or file
 		end

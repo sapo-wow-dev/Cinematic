@@ -338,6 +338,7 @@ function Studio.Apply(f, desc, writes)
 		if not Same(before, w[2]) then
 			step.changes[#step.changes + 1] = { key = w[1], before = before, after = w[2] }
 			Put(w[1], w[2])
+			if w[1] == "styleGeneral" then ns.StyleTurnedOn() end
 			if type(w[1]) == "string" and ns.lowHealthKit and ns.lowHealthKit.RecordKey and f and f.pageCanvas then
 				-- (Counted on its page, for Reset page: StylePages' RecordKey.)
 				ns.lowHealthKit.RecordKey(f.pageCanvas, w[1])
@@ -655,7 +656,8 @@ function Studio.Status(f, variant, partId)
 	local partText = f.partStatus and f.partStatus(db, variant, partId) or nil
 	if f.switch and not ns.StyleOn(f.switch, db) then
 		local chain = {}
-		if not db.styleGeneral then chain[#chain + 1] = L["Enable Style"] end
+		local styleOff = not db.styleGeneral and (f.switch == "styleGeneral" or ns.UnderStyle(f.switch, db))
+		if styleOff then chain[#chain + 1] = L["Enable Style"] end
 		if not db[f.switch] then chain[#chain + 1] = f.label end
 		if #chain == 0 then chain[1] = L["a switch above it"] end
 		local text = L["Off: %s. Nothing here shows in the game."]:format(table.concat(chain, " > "))
@@ -663,7 +665,7 @@ function Studio.Status(f, variant, partId)
 		return text, "off", L["Turn on"],
 			function()
 				local writes = {}
-				if not db.styleGeneral then writes[#writes + 1] = { "styleGeneral", true } end
+				if styleOff then writes[#writes + 1] = { "styleGeneral", true } end
 				if not db[f.switch] then writes[#writes + 1] = { f.switch, true } end
 				-- (Every switch it's under, too: ns.PageSwitchOf's chain.)
 				local at, guard = f.switch, 0

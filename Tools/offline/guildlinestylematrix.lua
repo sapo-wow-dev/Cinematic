@@ -112,12 +112,13 @@ Matrix.Run({
 		{ "tab=off", "line=Baker alpha=full size=usual kept=no" },
 		-- (Name Style on with Enable Style on: its look. A Style page again since
 		-- 2026-12-10 (Tools/audits/2026-12-10-name-style-back-in-style.md);
-		-- 2026-12-06 to 12-10 page=on alone.)
-		{ "style=on page=on icons=off tab=on", "line=<Baker> alpha=half size=big kept=yes" },
-		{ "style=on page=on icons=off tab=off", "line=<Baker> alpha=half size=big kept=no" },
+		-- 2026-12-06 to 12-10 page=on alone, and again since 2026-12-25, OK'd by the user:
+		-- Tools/audits/2026-12-25-style-only-the-games-frames.md.)
+		{ "page=on icons=off tab=on", "line=<Baker> alpha=half size=big kept=yes" },
+		{ "page=on icons=off tab=off", "line=<Baker> alpha=half size=big kept=no" },
 		-- (Icons on: a Vendor's icon; with its kind off (the tab), none: the name alone.)
-		{ "style=on page=on icons=on tab=on", "line=icon alpha=half size=big kept=yes" },
-		{ "style=on page=on icons=on tab=off", "line=none alpha=- size=- kept=no" },
+		{ "page=on icons=on tab=on", "line=icon alpha=half size=big kept=yes" },
+		{ "page=on icons=on tab=off", "line=none alpha=- size=- kept=no" },
 	},
 })
 

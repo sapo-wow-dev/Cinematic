@@ -886,9 +886,8 @@ local function Refresh(plate)
 		local base = object or _G.SystemFont_NamePlate or _G.GameFontNormal
 		local baseFile = base.GetFont and base:GetFont() or file
 		local font = look.font
-		local db = ns.db
 		if font == "usual" then
-			baseFile = db and ns.StyleOn(nil, db) and ns.StyleFontFile(db.styleFont) or baseFile -- (StyleOn: Style left out too)
+			baseFile = ns.NamesUsualFont() or baseFile -- (Enable Style off too; not Style left out)
 		elseif font ~= "game" and ns.StyleFontFile then
 			baseFile = ns.StyleFontFile(font) or baseFile
 		end

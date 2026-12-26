@@ -44,7 +44,7 @@ local function PlateFont()
 end
 local function FontFile(font, file)
 	if not ROMAN or font == "game" then return file end
-	if font == "usual" then return ns.db.styleGeneral and ns.StyleFontFile(ns.db.styleFont) or file end
+	if font == "usual" then return ns.NamesUsualFont() or file end
 	return ns.StyleFontFile(font) or file
 end
 local function Shadow(text, on, alpha)

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Style, one page</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Style page on one screen: a stage with the player's frame, a nameplate, buttons and raid frames, a strip of 17 themes under it, then a list of parts, each set to Theme, My own or Off. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONT*/
+:root{color-scheme:dark;--raised:#1c1c1f;--edge:#575759;--gold:#ffd100;--soft:#c7c7c7;--green:#3b9150}
+*{box-sizing:border-box;min-width:0}#under,#scroll{min-height:0}
+body{margin:0;background:#0c0d10;color:#eee;font:16px/1.45 MarcellusHere,Georgia,serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.page{max-width:945px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-bottom:14px}
+h1{font-weight:400;font-size:30px;line-height:1.1;margin:0;flex:1 1 240px}
+#again{border:1px solid var(--edge);border-radius:8px;padding:8px 14px;background:var(--raised)}#again:hover{background:#29292d}
+.pb{border:1px solid #6b5227;border-radius:3px;height:22px;padding:0 12px;color:var(--gold);background:#1a1613;font-size:13px}.pb:hover{background:#2c2418}
+#ask{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:320px;background:#121113;border:2px solid #6b5227;border-radius:8px;padding:16px;text-align:center;z-index:10;font-size:14px}#ask p{margin:0 0 14px}#ask .pb{margin:0 5px;min-width:96px;text-align:center}
+#after{position:relative;height:138px;max-width:612px;overflow:hidden;border-radius:14px;margin-top:8px}#after #stage{margin:0}
+[hidden]{display:none!important}
+.note{color:var(--soft);font-size:14px;margin:12px 0 0}
+#fit{position:relative;overflow:hidden}
+#win{width:913px;height:725px;position:relative;transform-origin:0 0;font-size:13px;line-height:1.25;border:3px solid #6b5227;border-radius:6px;background:linear-gradient(#17120d,#121113 30%,#131316);box-shadow:inset 0 0 0 1px #1d140a;user-select:none}
+.top{height:24px;text-align:center;color:var(--gold);line-height:24px;border-bottom:1px solid #4a381c}
+.gt{position:absolute;left:24px;top:39px;display:flex;gap:6px}
+.gt span{width:76px;height:27px;border:1px solid #57431f;border-bottom:0;border-radius:6px 6px 0 0;display:grid;place-items:center;font-size:12px;color:var(--gold)}
+.gt span+span{width:90px;color:#fff;background:#1a1613}
+.search{position:absolute;right:14px;top:36px;width:354px;height:19px;border:1px solid #6b5a38;border-radius:4px;font-size:11px;color:#777;padding:2px 20px}
+.body{position:absolute;left:10px;right:12px;top:66px;bottom:38px;border:1px solid #4a381c;border-radius:3px}
+.list{position:absolute;left:0;top:0;bottom:0;width:199px;border-right:1px solid #4a381c;padding:9px 0 0 36px;line-height:22px}
+.list .g{color:var(--gold)}.list .on{background:linear-gradient(90deg,transparent,#5c4a0c 60%,transparent)}
+.close{position:absolute;right:14px;bottom:9px;width:92px;height:20px;border:1px solid #6b5227;border-radius:3px;background:linear-gradient(#8e1010,#4e0505);color:var(--gold);text-align:center;line-height:18px}
+.pg{position:absolute;left:222px;top:0;bottom:0;width:612px;display:flex;flex-direction:column}
+.crumb{flex:none;height:50px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #55524c;color:var(--gold);padding-left:8px}.crumb span{color:#fff}
+.sw{width:32px;height:16px;border-radius:8px;background:#17171a;border:1.5px solid #8f8f94;position:relative;flex:none}
+.sw::after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;left:1px;top:1px;background:#c7c7cc}
+.sw.on{background:var(--green);border-color:#62b973}.sw.on::after{left:17px;background:#fff}
+#stage{flex:none;height:138px;margin-top:12px;position:relative;border:1.5px solid #2b3134;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse 60% 80% at 50% 42%,#2c3b44,#1b2226 66%,#161a1d)}
+#stage button{position:absolute;transform:translate(-50%,-50%);transition:opacity .12s;border-radius:4px;line-height:0}
+#stage img{width:100%;display:block}#stage .nmp{line-height:1.1;font-size:17px;white-space:nowrap;text-align:center;padding:2px 4px;color:#0f0;text-shadow:1px 1px 0 #000}.nmp small{display:block;font-size:14px}#stage .nmp.cinematic{color:#f1ead9;-webkit-text-stroke:1.4px #000;paint-order:stroke fill;display:flex;align-items:center;gap:5px}#stage .nmp img{width:21px}#stage.lit button:not(.now){opacity:.25}
+#stage button:hover{box-shadow:0 0 0 1.5px #ffffffa0,0 0 0 4px #0003}
+#strip{flex:none;display:grid;grid-template-columns:24px 1fr 24px;align-items:center;margin-top:8px;height:72px}
+.ar{height:60px;color:var(--gold);font-size:20px;text-align:center;border-radius:8px}.ar:hover{background:#ffffff12}.ar:disabled{opacity:.2;pointer-events:none}
+#themes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;height:70px}#themes::-webkit-scrollbar{display:none}
+.th{flex:0 0 94px;scroll-snap-align:start;height:68px;margin:1px 0;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 2px 6px;color:var(--soft);font-size:11.5px;white-space:nowrap}
+.th i{height:32px;display:grid;place-items:center}.th img{max-width:80px;max-height:32px;display:block}
+.th:hover{color:var(--gold);background:#ffffff0c}.th.on{color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
+#under{flex:1;margin-top:8px;display:flex;flex-direction:column;padding-bottom:10px}
+.box{background:var(--raised);border:1.5px solid var(--edge);border-radius:8px}
+.nav{width:100%;display:flex;align-items:center;height:34px;padding:0 13px;gap:10px;font-size:15px;color:#fff;flex:none}
+.nav:hover{color:var(--gold)}.nav .sum{margin-left:auto;color:var(--soft);font-size:13px}.nav em{font-style:normal;color:var(--gold)}
+#scroll{flex:1;margin-top:8px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#77777c #0000;position:relative}
+h2{font-weight:400;font-size:14px;color:var(--gold);margin:0;height:28px;padding:0 13px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--raised);z-index:2;border-radius:7px 7px 0 0}
+#names{margin-top:8px}#names .seg{margin:0}#names .seg button{width:85px}h2 .sw{margin:0 auto 0 10px}h2 button{color:var(--soft);font-size:12.5px}h2 button:hover{color:var(--gold)}
+.r{position:relative;display:flex;align-items:center;height:36px;padding:0 13px 0 12px;gap:10px}
+.r+.r::before,.nav+.nav::before{content:"";position:absolute;left:13px;right:13px;top:0;height:1px;background:#ffffff12}
+.nav{position:relative}.r:hover{background:#ffffff08}.r.lit{background:#ffd10024}
+.r>img{width:24px;height:24px;border-radius:5px;flex:none}
+.nm{font-size:15px;color:#fff;white-space:nowrap;height:30px;flex:1}.nm:hover{color:var(--gold)}
+.seg{display:flex;padding:2px;border-radius:7px;background:#0f0f12;flex:none}
+.seg button{height:22px;border-radius:6px;font-size:12.5px;color:#b3b3b3;text-align:center;width:62px}
+.seg [data-v=off]{width:46px}.seg.two [data-v=on]{width:124px}.seg.no{margin-right:46px}
+.seg .on{background:#3b3b40;color:#fff}.seg button:hover:not(.on){color:var(--gold)}
+.gone{opacity:.35;pointer-events:none}
+#back{font-size:18px;color:#fff;height:34px;flex:none}#back::before{content:"<";color:var(--gold);margin:0 9px 0 4px;font-size:16px}#back:hover{color:var(--gold)}
+.r select{appearance:none;border:0;background:#0f0f12;border-radius:7px;height:26px;padding:0 12px;min-width:170px;font-size:13px;color:#ddd;cursor:pointer}.r select:hover{color:var(--gold)}.r select.ch{color:var(--gold)}
+option{background:#1c1c1f;color:#eee}
+#say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){#stage button{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Style, one page</h1><button id="again">Start over</button></header>
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div style="padding-left:10px">Interface</div><div style="padding-left:20px">Combat</div><div style="padding-left:30px">Unit Frames</div><div style="padding-left:30px">Personal Resources</div><div style="padding-left:30px">Party &amp; Raid</div><div style="padding-left:30px">Action Bars</div><div style="padding-left:30px">Gamepad Frames</div><div style="padding-left:30px">Buffs &amp; Debuffs</div><div style="padding-left:30px">Cooldown Manager</div><div style="padding-left:30px">Swing Timer</div><div style="padding-left:30px">Combat Text</div><div style="padding-left:20px">Nameplates</div><div style="padding-left:20px">Info</div><div style="padding-left:20px">Addons</div><div style="padding-left:10px">Camera</div><div style="padding-left:10px">Atmosphere</div><div style="padding-left:10px">Visions</div><div class="on" id="nav" style="padding-left:10px">Style</div><div style="padding-left:10px">Help &amp; Community</div></div>
+<div class="pg" id="pgU" hidden><div class="crumb">Cinematic <span>&gt;</span> <span>Settings</span> <span>&gt;</span> <span>Unloaded</span></div><div style="display:flex;align-items:center;gap:12px;padding:18px 8px"><button class="pb" id="load">Load Style</button><span style="color:var(--soft)">Themes and looks for the game's frames</span></div></div>
+<div class="pg" id="pgS">
+<div class="crumb">Cinematic <span>&gt;</span> <span>Style</span><button class="pb" id="unload" style="margin-left:auto" title="From the next reload, none of it runs and its pages are gone. Names over heads and your Visions keep their look."></button></div>
+<div id="stage"></div>
+<div id="strip"><button class="ar" id="prev" aria-label="Earlier themes">&lt;</button><div id="themes"></div><button class="ar" id="next" aria-label="More themes" style="text-align:right;padding-right:4px">&gt;</button></div>
+<div id="under"></div>
+</div></div>
+<div class="close">Close</div><div id="ask" hidden><p>Cinematic needs a reload for some changes to take effect.</p><button class="pb" id="yes">Reload</button><button class="pb" id="later">Later</button></div><div id="say" role="status" hidden></div>
+</div></div>
+<div id="world" hidden><p class="note" style="margin-bottom:0">In the game, with Style unloaded</p><div id="after"></div></div>
+<p class="note">Mock. The Style Lab drew the frames from the addon's own theme code, so the game's own art is partly stand-ins. "My own" shows a sample look.</p>
+</div>
+<script>
+{
+const DATA=/*DATA*/;
+const $=i=>document.getElementById(i),TH=DATA.themes,PIC=DATA.pics;
+const OWN="reel"; // the sample look behind My own
+// name, choices (3: Theme, My own, Off; 2: On, Off; 1: Theme, My own), its page, its piece on the stage
+const PARTS={Names:[["Names",4,"Interface > Nameplates > Names","name"]],Interface:[["Unit Frames",3,"Interface > Unit Frames > Style","unit"],["Unit Frame Cast Bars",2,"Interface > Unit Frames > Style > Cast Bars"],["Personal Resources",3,"Interface > Personal Resources > Style","prd"],["Raid Frames",3,"Interface > Party & Raid > Style","raid"],["Action Bars",3,"Interface > Action Bars > Style","action"],["Cooldown Manager",2,"Interface > Cooldown Manager > Style"],["Combat Text",2,"Interface > Combat Text"],["Text on You",2,"Interface > Combat Text > Text on You"],["Nameplates",3,"Interface > Nameplates > Style","plate"],["Chat Bubbles",3,"Interface > Info > Chat > Style"],["Tooltips",3,"Interface > Info > Mouseover > Style"],["Minimap",2,"Interface > Info > Map & Quests > Style"]],
+Visions:[["All Visions",1,"the look every Vision shares"],["Damage Vision",1,"Visions > Damage Vision"],["Range Vision",1,"Visions > Range Vision"],["Quest Vision",1,"Visions > Quest Vision"],["Roll Vision",1,"Visions > Roll Vision > Style"],["Emote Vision",1,"Visions > Emote Vision"],["Card Vision",1,"Visions > Card Vision"]]};
+const ALL=Object.values(PARTS).flat(),CH={3:[["theme","Theme"],["own","My own"],["off","Off"]],2:[["on","On"],["off","Off"]],1:[["theme","Theme"],["own","My own"]],4:[["game","Game"],["cinematic","Cinematic"]]};
+const ready=c=>c===2?"on":c===4?"cinematic":"theme",follows=c=>c===3||c===1;
+const FONTS=["Friz Quadrata","Arial Narrow","Morpheus","Marcellus","Philosopher","Rajdhani","Outfit"];
+const MORE=[["Text font",FONTS],["Title font",["Almendra","Bebas Neue","Cinzel Decorative","Germania One","Marcellus"]],["Small names font",FONTS],["Bar texture",["Brushed","Worn","Linen","Satin","Hammered"]],["Panel shape",["Square","Rounded","Chamfered","Blade","Notched","Plate","Leaf","Faceted","Soft"]],["Bar shape",["Square","Capsule","Chiseled","Soft","Beveled"]],["Button shape",["Square","Round","Beveled"]],["Outline",["None","Thin","Thick"]],["Shadow",["On","None"]],["Border",["None","Thin","Thick","My own"]]];
+const fresh=()=>({on:true,theme:"glade",page:"home",set:{},p:Object.fromEntries(ALL.map(([n,c])=>[n,ready(c)]).concat([["Nameplates","own"],["Cooldown Manager","off"]]))});
+let ask=false,gone=false,st=fresh(),try1=null,sayT;
+const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>$("say").hidden=true,2200)};
+const SPOT={unit:[108,45,168,58],prd:[108,106,165,24],plate:[312,45,176,58],action:[312,108,160,34],raid:[506,48,146,74],name:[506,111,170,30]};
+const lookOf=(n,t)=>{const v=st.p[n];return !st.on||v==="off"?"game":v==="own"?OWN:t};
+function stage(){const t=try1||st.theme;$("stage").innerHTML=ALL.filter(p=>p[3]).map(([n,,,k])=>{if(k==="name")return `<button data-n="Names" aria-label="Names" class="nmp ${st.p.Names}" style="left:506px;top:111px">${st.p.Names==="cinematic"?`<img src="${DATA.inn}" alt="">Innkeeper Allison`:`Innkeeper Allison<small>Innkeeper</small>`}</button>`;const p=PIC[(try1&&!st.on?try1:lookOf(n,t))+"_"+k],[x,y,w,h]=SPOT[k],z=Math.min(w/p.w,h/p.h);return `<button data-n="${n}" aria-label="${n}" style="left:${x}px;top:${y}px;width:${p.w*z}px"><img src="${p.src}" alt=""></button>`}).join("");
+ $("stage").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(gone)return;if(st.page!=="home"){st.page="home";under()}const r=document.querySelector(`.r[data-n="${b.dataset.n}"]`),s=$("scroll");s.scrollTop=r.offsetTop-70;r.classList.add("lit");setTimeout(()=>r.classList.remove("lit"),1000)})}
+const light=n=>{const b=n&&$("stage").querySelector(`[data-n="${n}"]`);$("stage").classList.toggle("lit",!!b);$("stage").querySelectorAll("button").forEach(e=>e.classList.toggle("now",e===b))};
+$("themes").innerHTML=TH.map(t=>`<button class="th" id="t-${t.key}" title="${t.tip}"><i><img src="${PIC[t.key+"_unit"].src}" alt=""></i>${t.name}</button>`).join("");
+const T=$("themes");
+TH.forEach(t=>{const b=$("t-"+t.key);b.onclick=()=>{st.theme=t.key;st.on=true;st.set={};try1=null;draw()};b.onmouseenter=()=>{try1=t.key;stage()};b.onmouseleave=()=>{try1=null;stage()}});
+const ends=()=>{$("prev").disabled=T.scrollLeft<4;$("next").disabled=T.scrollLeft>T.scrollWidth-T.clientWidth-4};
+T.onscroll=ends;$("prev").onclick=()=>{T.scrollLeft-=564};$("next").onclick=()=>{T.scrollLeft+=564};
+T.addEventListener("wheel",e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();T.scrollLeft+=Math.sign(e.deltaY)*94}},{passive:false});
+const rows=(g,l)=>{const off=g==="Interface"&&!st.on;return l.map(([n,c])=>`<div class="r ${off?"gone":""}" ${off?"inert":""} data-n="${n}"><img src="${DATA.icons[n]}" alt=""><button class="nm">${n}</button><div class="seg ${c===2?"two":c===1||c===4?"no":""}" role="group" aria-label="${n}">${CH[c].map(([v,l])=>`<button id="${n.replace(/ /g,"")}-${v}" data-v="${v}" class="${st.p[n]===v?"on":""}" aria-pressed="${st.p[n]===v}">${l}</button>`).join("")}</div></div>`).join("")};
+function under(){const u=$("under"),top=$("scroll")?.scrollTop||0,was=u.dataset.page;u.dataset.page=st.page;
+ if(st.page==="home"){const n=Object.keys(st.set).length;
+  u.innerHTML=`<div class="box"><button class="nav" id="more">Fonts, bars, shapes<span class="sum">${n?n+" changed":"From the theme"}</span><em>»</em></button></div><div class="box" id="names">${rows("Names",PARTS.Names)}</div><div class="box" id="scroll">${Object.entries(PARTS).filter(([g])=>g!=="Names").map(([g,l])=>`<h2>${g}${g==="Interface"?`<button class="sw ${st.on?"on":""}" id="power" role="switch" aria-checked="${st.on}" aria-label="Interface"></button>`:""}${(g!=="Interface"||st.on)&&l.some(([n,c])=>follows(c)&&st.p[n]!=="theme")?`<button data-g="${g}">All to Theme</button>`:""}</h2>`+rows(g,l)).join("")}</div>`;
+  $("more").onclick=()=>{st.page="more";under()};$("power").onclick=()=>{st.on=!st.on;draw()};
+  u.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{PARTS[b.dataset.g].forEach(([n,c])=>{if(follows(c))st.p[n]="theme"});draw()});
+  u.querySelectorAll(".r").forEach(r=>{const n=r.dataset.n,p=ALL.find(a=>a[0]===n);r.onmouseenter=()=>light(n);r.onmouseleave=()=>light();r.querySelector(".nm").onclick=()=>say("Opens "+p[2]);
+   r.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{st.p[n]=b.dataset.v;draw();light(n)})});
+ }else{
+  u.innerHTML=`<button id="back">Fonts, bars, shapes</button><div class="box" id="scroll">${MORE.map(([n,l],i)=>`<div class="r"><span class="nm" style="line-height:30px">${n}</span><select id="m${i}" class="${st.set[n]?"ch":""}" aria-label="${n}"><option value="">Theme's</option>${l.map(o=>`<option ${st.set[n]===o?"selected":""}>${o}</option>`).join("")}</select></div>`).join("")}<button class="nav" data-o="Interface Recolor, as it is today">Interface Recolor<span class="sum"></span><em>»</em></button><button class="nav" data-o="Overrides, as they are today">Overrides<span class="sum"></span><em>»</em></button></div>`;
+  $("back").onclick=()=>{st.page="home";under()};
+  MORE.forEach(([n],i)=>$("m"+i).onchange=e=>{if(e.target.value)st.set[n]=e.target.value;else delete st.set[n];under();$("m"+i).focus()});
+  u.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>say("Opens "+b.dataset.o))}
+ if(was===st.page)$("scroll").scrollTop=top}
+function draw(){const id=document.activeElement?.id;stage();under();TH.forEach(t=>{$("t-"+t.key).classList.toggle("on",t.key===st.theme);$("t-"+t.key).setAttribute("aria-pressed",t.key===st.theme)});if(id)$(id)?.focus({preventScroll:true})}
+function unload(){$("unload").textContent=ask?"Undo":"Unload Style";$("nav").hidden=gone;$("pgS").hidden=gone;$("pgU").hidden=!gone;$("world").hidden=!gone;(gone?$("after"):$("pgS")).insertBefore($("stage"),gone?null:$("strip"))}
+$("unload").onclick=()=>{ask=!ask;$("ask").hidden=!ask;unload()};
+$("later").onclick=()=>{$("ask").hidden=true};
+let wasOn=true;
+$("yes").onclick=()=>{$("ask").hidden=true;ask=false;gone=true;wasOn=st.on;st.on=false;draw();unload()};
+$("load").onclick=()=>{gone=false;st.on=wasOn;draw();unload()};
+
+$("again").onclick=()=>{ask=gone=false;$("ask").hidden=true;st=fresh();unload();T.scrollLeft=0;draw();$("scroll").scrollTop=0};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();
+const h=self.claude?.hot;h?.snapshot?.(()=>st);
+const boot=d=>{if(d?.p)st={...fresh(),...d,p:{...fresh().p,...d.p,Names:["game","cinematic"].includes(d.p.Names)?d.p.Names:"cinematic"}};draw();unload();ends()};h?.ready?h.ready(boot):boot();
+}
+</script>
+</body>
+</html>

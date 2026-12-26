@@ -680,17 +680,19 @@ function ns.StyleThemeList()
 end
 
 -- The theme whose palette and art show now: none with Style off.
-local function Active()
+-- (own: for what Cinematic draws itself, the Visions and names: the one picked, Enable Style on or off.
+-- "names": whoever had it off before 2026-12-25 too, theirs have a switch of their own.)
+local function Active(own)
 	local db = ns.db
-	if not (db and db.styleGeneral) then return BY_KEY.game end
+	if not (db and (db.styleGeneral or own == "names" or own and ns.StyleReachesOwn(db))) then return BY_KEY.game end
 	return Find(db.styleTheme) or BY_KEY.game
 end
 ns.ActiveStyleTheme = Active
 
 -- A dark panel's color and edge for windows of our own (r, g, b, a tables),
 -- and its grain's file: nil with no theme, for the window's own.
-function ns.ThemePanel()
-	local theme = Active()
+function ns.ThemePanel(own)
+	local theme = Active(own)
 	if not theme.panel then return nil end
 	local p, e = theme.panel, theme.line
 	return { p[1], p[2], p[3], theme.panelAlpha or 1 }, { e[1], e[2], e[3], 1 }, theme.grain and ART .. theme.grain .. "Grain"
@@ -698,8 +700,8 @@ end
 
 -- The theme's accent (a name's color) and ornament (the frames' rings): nil
 -- with no theme.
-function ns.ThemeAccent()
-	local theme = Active()
+function ns.ThemeAccent(own)
+	local theme = Active(own)
 	return theme.nameColor or (theme.menu and theme.menu.accent)
 end
 function ns.ThemeRing() return Active().ornament end
@@ -884,9 +886,10 @@ function ns.DressThemeVeil(bar, kind)
 end
 
 -- The panel shape in use (nil: plain rectangles).
-local function PanelShape()
+-- (own: as Active's, for a Vision's panel.)
+local function PanelShape(own)
 	local db = ns.db
-	return db and db.styleGeneral and PANEL_ART[db.stylePanel] and db.stylePanel or nil
+	return db and (db.styleGeneral or own and ns.StyleReachesOwn(db)) and PANEL_ART[db.stylePanel] and db.stylePanel or nil
 end
 ns.ThemePanelShape = PanelShape
 
@@ -1166,8 +1169,8 @@ local CORNER_REACH = 3 -- (how far past the edge, at a size of 32)
 local function Plain(value)
 	if type(value) == "number" and not (issecretvalue and issecretvalue(value)) then return value end
 end
-function ns.DressThemeCorners(holder, alpha)
-	local theme = Active()
+function ns.DressThemeCorners(holder, alpha, own)
+	local theme = Active(own)
 	local file = theme.corner
 	if not holder.corners then
 		if not file then return end
@@ -1202,16 +1205,16 @@ end
 
 -- The ornament alone on a frame that's no lines of ours (a window with a
 -- backdrop, a card): over it, on a holder of its own.
-function ns.ThemeOrnament(frame)
+function ns.ThemeOrnament(frame, own)
 	local holder = frame.themeOrnament
 	if not holder then
-		if not Active().corner then return end
+		if not Active(own).corner then return end
 		holder = CreateFrame("Frame", nil, frame)
 		holder:SetAllPoints()
 		holder:SetFrameLevel(frame:GetFrameLevel() + 3)
 		frame.themeOrnament = holder
 	end
-	ns.DressThemeCorners(holder, 1)
+	ns.DressThemeCorners(holder, 1, own)
 end
 
 -- A theme's settings, its cards' with them.
@@ -1422,6 +1425,7 @@ function ns.ApplyStyleTheme(key, noUndo)
 		db.plateTheme = before.key == "game" and "game" or before.plates
 	end
 	db.styleGeneral = true
+	ns.StyleTurnedOn()
 	db.styleTheme = key
 	local settings, base = SettingsOf(theme), Base()
 	for _, each in ipairs(keys) do
@@ -1823,6 +1827,7 @@ end
 local function PagesOn()
 	local db = ns.GetDB()
 	db.styleGeneral = true
+	ns.StyleTurnedOn()
 	for _, key in ipairs(SWITCHES) do
 		if key ~= "minimapStyle" and Reached(key, db) then db[key] = true end
 	end
