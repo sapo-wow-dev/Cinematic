@@ -3520,6 +3520,7 @@ local function LongMove()
 end
 local lastMovingOff = -math.huge -- when Moving last kept CineMode off
 
+-- ns.cineOffCorpse: CineMode is off only because you lie dead (no death camera): Death Vision still counts it as on.
 local function IsBusy()
 	local inCombat = InCombatLockdown() or Flag(UnitAffectingCombat("player"))
 	-- (Off for fights: the Calm Timer after one is the fight still, CineMode
@@ -3533,13 +3534,15 @@ local function IsBusy()
 	-- release button, a popup, shows anyway). A ghost keeps cinematic mode as
 	-- usual: the corpse run is just travel (Return to Graveyard isn't faded).
 	local corpse = Flag(UnitIsDead("player")) and not Flag(UnitIsGhost("player"))
-	return (corpse and not (ns.DeathCinematicWanted and ns.DeathCinematicWanted()))
-		or (ns.db.revealOnCast and (Flag(UnitCastingInfo("player")) or Flag(UnitChannelInfo("player")))
+	corpse = corpse and not (ns.DeathCinematicWanted and ns.DeathCinematicWanted())
+	local busy = (ns.db.revealOnCast and (Flag(UnitCastingInfo("player")) or Flag(UnitChannelInfo("player")))
 			and not (ns.IsFishingEvent and ns.IsFishingEvent())
 			and not (ns.IsDepartEvent and ns.IsDepartEvent())
 			and not (ns.CustomCastCounts and ns.CustomCastCounts()))
 		or CursorBusy()
 		or AnyRevealFrameShown()
+	if corpse and not busy then ns.cineOffCorpse = true end
+	return corpse or busy
 end
 
 -- Places the player chose to keep the normal UI. Cities have no API of their
@@ -4014,6 +4017,8 @@ end })
 local function ShouldBeCinematic(now)
 	ns.cineOffWhy = "an error (see /cine log)" -- (until a return below says otherwise)
 	ns.cineOffCode = "error" -- (the same, for ns.CineOffReason: the Why window's words)
+	local lay = ns.cineOffCorpse
+	ns.cineOffCorpse = nil
 	local changed = OffInChanged()
 	MovingFor() -- (each tick, so its timer sees every auto-run and stop)
 	-- Switched off, or in a place or group where it's off: once that ends
@@ -4099,6 +4104,7 @@ local function ShouldBeCinematic(now)
 		switchedOn = false
 		return true
 	end
+	ns.cineOffCorpse = lay -- (released: a ghost, on its way back in)
 	ns.cineOffWhy = ("waiting out Back into CineMode after (%.0f of %d sec)"):format(now - lastBusy, delay)
 	ns.cineOffCode = "waiting"
 	ns.cineOffLeft = delay - (now - lastBusy)

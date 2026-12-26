@@ -120,8 +120,11 @@ function ns.DeathVisionMoment()
 	return ns.DeathConditionsMet() and PlaceFits()
 end
 -- The dark wanted: its page and row on. (inCine: Allow outside CineMode asked too.)
+-- (Held to CineMode, its Outside CineMode row's start since 2026-12-18: on too while CineMode is off only because you lie dead,
+-- with no death camera to keep it. A new player with that camera off never saw the dark. Checkup 2026-12-26.)
 local function DarkOn(inCine)
-	return db.enabled and db.deathVisionDark ~= false and (inCine and ns.Setting or ns.PageSetting)("deathScreen") and true or false
+	return db.enabled and db.deathVisionDark ~= false
+		and (inCine and not ns.cineOffCorpse and ns.Setting or ns.PageSetting)("deathScreen") and true or false
 end
 
 -- How much dark is left (0-1) with value (seconds or yards) still to go:
