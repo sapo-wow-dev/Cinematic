@@ -9,7 +9,8 @@
 --   and camera drags through it to the world; as it was after. force: a
 --   Vision's test with its switch off (the levels page's See it first row).
 --   ns.ShowMe(key, hideFrame, force, seconds, fadeAll): fadeAll, every demo
---   fades hideFrame (WoW Forever's new welcome window).
+--   fades hideFrame (WoW Forever's new welcome window); "hide": all the way out
+--   (the Atmosphere list's: a faint window still covered what they show).
 -- ns.ShowMeRunning(key), ns.ShowMeBlocked(key) (why it can't run now, or
 -- nil), ns.StopShowMe(), ns.ShowMeListen(fn) (fn runs when one starts or
 -- stops), ns.ShowMeInProfile(key, profile) (whether a profile has that look),
@@ -896,7 +897,6 @@ function ns.LayoutGhost() return ghost end
 -- exactly their times); the time is also its cap, its stop called then.
 -- Each is checked in game: WelcomeWinTest's lengths (ns.showMeEndedBy).
 local DAMAGE_DEMO = 10 -- seconds of Damage Vision's made-up fight in its demo
-local VIGNETTE_DEMO = 5 -- seconds of the vignette in the Screen Effects row's demo
 local DEMOS = {
 	-- (start: given the window the demo fades, as the camera demos fade it)
 	fadeUI = { seconds = 7, fade = true, start = function(window) StartFade(window, nil, nil, true) end,
@@ -916,21 +916,7 @@ local DEMOS = {
 	layout = C_EditMode and C_EditMode.GetLayouts and { seconds = 6, fade = true, start = LayoutStart,
 		stop = LayoutStop } or nil,
 	letterbox = { seconds = 6, effects = ALL_EFFECTS },
-	-- (The vignette alone, the Screen Effects row's eye (the user 2026-12-18: "just
-	-- demo vignette"): the page's Preview, ns.PreviewEffect, at your strength, the
-	-- window faded to see it. It shows what you have: no switch forced on, so it
-	-- is greyed, with why, while the page is off. The vignette itself may be off: the
-		-- demo draws it anyway, at your strength or 0.1, 2026-12-18.)
-	screenEffects = { seconds = VIGNETTE_DEMO + 0.5, fade = true,
-		start = function() ns.PreviewEffect("vignette", VIGNETTE_DEMO) end,
-		running = function() return ns.EffectPreviewing("vignette") end,
-		stop = function() if ns.StopEffectPreview then ns.StopEffectPreview() end end,
-		blocked = function()
-			local db = ns.db
-			if db.screenEffectsPage == false or db.visualEffects == false then
-				return L["Turn on the Screen Effects page to see the vignette."]
-			end
-		end },
+	-- (The Atmosphere list's own demos, screenEffects with them: Atmosphere/AtmosphereDemos.lua, 2026-12-26.)
 	-- (The day's colors in turn, quietly: the tint as it is now, at night,
 	-- only darkened the scene, no color seen, 2026-11-20. The user's pick.)
 	tint = { seconds = 4 * TINT_STOP + 1, effects = { tint = true, vignette = true, weather = true },
@@ -1136,8 +1122,7 @@ local NEEDS = { vitals = "FlashVitals", tele = "TestTeleportVision", emote = "Te
 	roll = "TestRollWindow", damage = "TestDamageVision", shoulder = "ShoulderCamDemo",
 	timeTitle = "TestTimeChangeTitle", cards = "CardTest", recap = "TestDamageRecap", cooldowns = "TestCooldownFlash",
 	speech = "TestSpeechBehind", audio = "SaveCVar", bubbles = "ShowBubbleDemo", combatText = "ShowCombatTextDemo", deathVision = "TestDeathVision",
-	styleThemes = "StyleDemo", unitStyle = "StyleDemo", plateStyle = "StyleDemo",
-	screenEffects = "PreviewEffect" }
+	styleThemes = "StyleDemo", unitStyle = "StyleDemo", plateStyle = "StyleDemo" }
 for key in pairs(CAM_DEMOS) do NEEDS[key] = "CameraTestStart" end
 -- (Cameras left out, Modules.lua: no camera demo at all, the half turn too.)
 ns.ModuleLeftOut("cameras", function()
@@ -1147,7 +1132,7 @@ end)
 -- (Atmosphere left out: no letterbox, tint, vignette or music demo. The cameras' look
 -- plays its camera alone.)
 ns.ModuleLeftOut("atmosphere", function()
-	for _, key in ipairs({ "bars", "letterbox", "tint", "audio", "screenEffects" }) do DEMOS[key] = nil end
+	for _, key in ipairs({ "bars", "letterbox", "tint", "audio" }) do DEMOS[key] = nil end
 end)
 -- A page's own demo (Craft Vision's, one a profession): def as the DEMOS' above. Made
 -- once, when the page is (made again: the new page's).
@@ -1899,7 +1884,7 @@ function ns.ShowMe(key, hideFrame, force, seconds, fadeAll)
 		-- (Faded, the world showing through, and the mouse passing through
 		-- it to the world: Escape still closes it.)
 		current.hidden, current.alpha, current.mice = hideFrame, hideFrame:GetAlpha(), {}
-		hideFrame:SetAlpha(FADED_ALPHA)
+		hideFrame:SetAlpha(fadeAll == "hide" and 0 or FADED_ALPHA)
 		MouseOff(hideFrame, current.mice)
 		GameTooltip:Hide()
 	end

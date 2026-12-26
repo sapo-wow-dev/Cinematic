@@ -363,6 +363,7 @@ Profiles\Welcome.lua
 Conflicts.lua
 UI\AddonsPage.lua
 Profiles\ShowMe.lua
+Atmosphere\AtmosphereDemos.lua
 Profiles\Layouts.lua
 Dev\ModuleEditor.lua
 Dev\HeldSettingsPage.lua

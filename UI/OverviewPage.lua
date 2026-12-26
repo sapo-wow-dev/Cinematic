@@ -164,11 +164,15 @@ local DEMO_OF = {
 	["HUD:units"] = "mouseoverUnits", ["HUD:bars"] = "mouseover", ["HUD:cdm"] = "cooldowns",
 	["HUD:prd"] = "mouseoverPrd", ["HUD:party"] = "mouseoverParty", ["Gamepad"] = "mouseoverGamepad", ["HUD:buffs"] = "mouseoverBuffs", ["Nameplates"] = "plates", ["Combat Text Style"] = "combatText",
 	["Shoulder Cam"] = "shoulder", ["Cameras"] = "camera", ["Camera/Cameras"] = "camera", -- (Auto Cams' band switch row, by the band's id: the welcome window's Auto Cams demo)
-	["Tint"] = "tint", ["Letterbox"] = "bars", ["Screen Effects"] = "screenEffects", ["Audio"] = "audio",
+	["Tint"] = "atmoTime", ["Tint Zones"] = "atmoZones", ["Tint Style"] = "atmoColor", ["Letterbox"] = "bars",
+	["Weather"] = "atmoWeather", ["Screen Effects"] = "screenEffects", ["Audio"] = "atmoAudio",
 	["Heal Vision"] = "heal", ["Damage Vision"] = "damage", ["Vitals Vision"] = "vitals", ["Roll Vision"] = "roll",
 	["Duel Vision"] = "duel", ["Death Vision"] = "deathVision", ["Teleport Vision"] = "tele", ["Emote Vision"] = "emote",
 	["Card Vision"] = "cards",
 }
+-- Those the window goes all the way out for: Atmosphere's, drawn over the whole screen (the user 2026-12-26).
+local HIDES = { atmoTime = true, atmoZones = true, atmoColor = true, bars = true, atmoWeather = true, screenEffects = true,
+	atmoAudio = true }
 ns.OVERVIEW_DEMOS = DEMO_OF -- (the tests')
 -- The frame the demo fades while it plays: the Settings window (the row's top-level
 -- parent), as the welcome window fades itself.
@@ -199,7 +203,8 @@ local eyes -- (every eye made, for the demos' one listener)
 function ns.RowEye(row, icon, name, size)
 	local demo = DEMO_OF[name]
 	if not (demo and ns.MakeDemoEye and ns.ShowMeAvailable and ns.ShowMeAvailable(demo)) then return end
-	local eye = ns.MakeDemoEye(row, demo, { size = size, notice = true, fade = function() return TopOf(row) end })
+	local eye = ns.MakeDemoEye(row, demo, { size = size, notice = true, hide = HIDES[demo],
+		fade = function() return TopOf(row) end })
 	eye:SetPoint("CENTER", icon, "CENTER")
 	eye:SetFrameLevel(row:GetFrameLevel() + 2) -- (over the row's button: q712b)
 	eye:Hide()

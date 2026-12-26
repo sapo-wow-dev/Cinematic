@@ -337,7 +337,7 @@ ns.TestKit.Define({
 				r:Verdict(eye.blocked == nil, ("the vignette's eye is free (%s)"):format(tostring(eye.blocked)))
 				eye:GetScript("OnClick")(eye)
 				r:Sleep(1)
-				r:Verdict(ns.ShowMeRunning("screenEffects") and ns.EffectPreviewing("vignette"), "the vignette demo plays")
+				r:Verdict(ns.ShowMeRunning("screenEffects") and ns.atmosphereDemoLook.vignette > 0, "the vignette is up, the first of its three")
 				r:Verdict(SettingsPanel:GetAlpha() < before, ("the Settings window is faded (%.2f from %.2f)"):format(SettingsPanel:GetAlpha(), before))
 				local notice = ns.DemoNotice and ns.DemoNotice()
 				r:Verdict(notice ~= nil and notice:IsShown(), ("the notice with Stop is up (%s)"):format(notice and notice.title:GetText() or "none"))
@@ -359,6 +359,77 @@ ns.TestKit.Define({
 				r:Sleep(1)
 				r:Verdict(SettingsPanel:GetAlpha() == before, ("reopened: the window is whole (%.2f)"):format(SettingsPanel:GetAlpha()))
 				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			end },
+		-- Atmosphere's seven demos (2026-12-26, Atmosphere/AtmosphereDemos.lua), CineMode on, as it's played: each from its
+		-- row's eye, moved on to the moments worth a shot; Audio's volume read as it fades, your settings back after.
+		{ key = "atmodemos", title = "Atmosphere's seven demos, from their rows' eyes, CineMode on", seconds = 45, handsOff = true,
+			run = function(r)
+				local MOMENTS = {
+					{ "Tint", { { 1.8, "Dawn" }, { 11, "Night" } } },
+					{ "Tint Zones", { { 5.7, "Swamp and jungle" }, { 9.6, "Deep twilight" } } },
+					{ "Tint Style", { { 5.6, "Dusk gradient" }, { 9.6, "Dreamy" } } },
+					{ "Letterbox", {} },
+					{ "Weather", { { 1.2, "Rain" }, { 6.8, "Snow, frost" }, { 9.8, "Sandstorm" } } },
+					{ "Screen Effects", { { 1.2, "Vignette strong" }, { 3, "Vignette yours" }, { 4.8, "Glow strong" }, { 8.4, "Haze strong" } } },
+					{ "Audio", {} },
+				}
+				r.cineAllowed = true
+				local was = ns.IsCineModeOn()
+				if not was then _G.Cinematic_ToggleCineMode() end
+				r:Sleep(1)
+				local _, rows = EyeRows(r, "Effects", "Atmosphere")
+				r:Verdict(rows["Graphics+"] ~= nil and rows["Graphics+"].eye == nil, "Graphics Boost has no eye")
+				local music, volume = GetCVar("Sound_EnableMusic"), GetCVar("Sound_MusicVolume")
+				r:Log(("CineMode %s, music %s at %s"):format(tostring(ns.IsCineModeOn()), tostring(music), tostring(volume)))
+				for _, each in ipairs(MOMENTS) do
+					local name, row = each[1], rows[each[1]]
+					local eye = row and row.eye
+					if not eye then
+						r:Fail(name .. ": no eye")
+					else
+						eye:Update()
+						if eye.blocked then
+							r:Fail(name .. ": greyed: " .. tostring(eye.blocked))
+						else
+							eye:GetScript("OnClick")(eye)
+							r:Sleep(0.3)
+							local notice = ns.DemoNotice()
+							r:Verdict(ns.ShowMeRunning(eye.demo) and SettingsPanel:GetAlpha() == 0 and notice and notice:IsShown(),
+								("%s: plays, the window at %.2f, the notice up"):format(name, SettingsPanel:GetAlpha()))
+							for _, moment in ipairs(each[2]) do
+								ns.AtmosphereDemoAt(moment[1])
+								r:Sleep(0.15)
+								r:Shot(name .. ": " .. moment[2], { before = 0.3 })
+								local right = notice:GetRight()
+								local last = notice.steps[#ns.DemoSteps[eye.demo]()]
+								r:Verdict(right and last:GetRight() and last:GetRight() < notice.stop:GetLeft()
+									and (not notice.says:IsShown() or last:GetRight() <= notice.says:GetLeft()) and not notice.says:IsTruncated(),
+									("%s: the notice's words fit (%s)"):format(name, tostring(notice.says:GetText())))
+							end
+							if name == "Letterbox" then
+								r:Sleep(4)
+								r:Shot("Letterbox: the bars", { before = 0.3 })
+							elseif name == "Audio" then
+								local least, most = 1, 0
+								for i = 1, 30 do
+									r:Sleep(0.15)
+									local now = tonumber(GetCVar("Sound_MusicVolume")) or 0
+									least, most = math.min(least, now), math.max(most, now)
+									if i == 22 then r:Shot("Audio: the wave", { before = 0.3 }) end
+								end
+								r:Verdict(most > least or tonumber(volume) == 0, ("Audio: the game's music volume moved, %.2f to %.2f"):format(least, most))
+							end
+							ns.StopShowMe()
+							r:Sleep(0.4)
+							r:Verdict(SettingsPanel:GetAlpha() == 1 and not notice:IsShown(), name .. ": stopped, the window back")
+						end
+					end
+				end
+				r:Verdict(GetCVar("Sound_EnableMusic") == music and GetCVar("Sound_MusicVolume") == volume,
+					("your music as it was: %s at %s"):format(tostring(GetCVar("Sound_EnableMusic")), tostring(GetCVar("Sound_MusicVolume"))))
+				if not was then _G.Cinematic_ToggleCineMode() end
+				r.cineAllowed = nil
+				ns.TestKit.CloseSettings()
 			end },
 		-- The Interface > Combat rows' eyes (2026-12-18, the user: a demo for each row, like the Unit Frames
 		-- one; ShowMe.lua ROW_HOVER): each row's eye played from its row. Per row: its blocked line, its

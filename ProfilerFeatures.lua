@@ -244,6 +244,7 @@ local RULES = {
 	{ "Visual effects", "file", "Tint" },
 	{ "Visual effects", "file", "Letterbox" },
 	{ "Visual effects", "file", "WeatherFX" },
+	{ "Visual effects", "file", "AtmosphereDemos" },
 	{ "Visual effects", "file", "ScreenEffects" },
 	{ "Visual effects", "file", "Holidays" },
 	{ "Visual effects", "file", "Focus" },

@@ -63,7 +63,12 @@ end
 -- What the notice says of a demo: its name and one line. The welcome window's lists have
 -- most (Welcome.lua's ns.WelcomeDemoInfo); these two it has none of.
 local EXTRA = {
-	screenEffects = { "Vignette", "Darkens the edges of the screen." },
+	atmoTime = { "Time of day", "The colors of the day, from dawn to night." },
+	atmoZones = { "Zones", "A few of the zones' colors, one after another." },
+	atmoColor = { "Color tint", "A few of the color looks, one after another." },
+	atmoWeather = { "Weather", "Rain, snow and a sandstorm on the screen." },
+	screenEffects = { "Screen Effects", "The vignette, glow and haze, each strong and then as you have it." },
+	atmoAudio = { "Audio", "Music fading in and out, as with a camera." },
 	mouseoverUnits = { "Mouseover", "Mouse over the spot where your unit frames sit and they come back, along with their group." },
 	mouseoverPrd = { "Mouseover", "Mouse over the spot where your personal resource bars sit and they come back." },
 	mouseoverParty = { "Mouseover", "Mouse over the spot where your party and raid frames sit and they come back. Without a group, a party of its own shows." },
@@ -71,6 +76,9 @@ local EXTRA = {
 	mouseoverBuffs = { "Mouseover", "Mouse over the spot where your buffs sit and they come back." },
 	duel = { "Duel Vision", "In CineMode, the nameplates of players dueling near you show, every duel at once." },
 }
+-- A demo in steps (Atmosphere/AtmosphereDemos.lua): key = fn() -> its steps ({ name } each), the room for the words beside
+-- them (nil: none). The notice names them all, the one playing lit: ns.DemoNoticeStep(index, words).
+ns.DemoSteps = {}
 ns.DemoNames = {} -- (a page's own demos, ns.ShowMeAdd: key = { name, line }, said as the page says them)
 function ns.DemoInfo(key)
 	local named = ns.DemoNames[key]
@@ -81,6 +89,7 @@ function ns.DemoInfo(key)
 end
 
 -- The notice, for the demo an Overview eye started (menuKey).
+local STEP_GAP = 16
 local notice, menuKey, listening
 local function UpdateNotice()
 	local key = ns.ShowMeNow and ns.ShowMeNow()
@@ -90,14 +99,14 @@ local function UpdateNotice()
 		return
 	end
 	if not notice then
-		notice = CreateFrame("Frame", nil, nil, BackdropTemplateMixin and "BackdropTemplate")
+		notice = CreateFrame("Frame", nil, nil)
 		notice:SetFrameStrata("FULLSCREEN_DIALOG")
 		notice:SetPoint("TOP", ns.ScreenFrame(), "TOP", 0, -60)
-		if notice.SetBackdrop then
-			notice:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-			notice:SetBackdropColor(0.07, 0.07, 0.08, 0.95)
-			notice:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1)
-		end
+		ns.CardBox(notice, { 0.07, 0.07, 0.08, 0.95 }, { GOLD[1], GOLD[2], GOLD[3], 1 }, 10)
+		notice.steps = {}
+		notice.says = notice:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		notice.says:SetJustifyH("RIGHT")
+		notice.says:SetWordWrap(false)
 		notice.title = notice:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		notice.title:SetPoint("TOPLEFT", 14, -10)
 		notice.line = notice:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -112,6 +121,41 @@ local function UpdateNotice()
 	end
 	local label, line = ns.DemoInfo(key)
 	notice:SetScale(UIParent:GetEffectiveScale())
+	local list, room
+	if ns.DemoSteps[key] then list, room = ns.DemoSteps[key]() end
+	notice.line:SetShown(not list)
+	notice.says:SetShown(room ~= nil)
+	notice.says:SetText("")
+	for i = 1, math.max(#notice.steps, list and #list or 0) do
+		local text = notice.steps[i]
+		if not text then
+			text = notice:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			if i == 1 then
+				text:SetPoint("TOPLEFT", notice.title, "BOTTOMLEFT", 0, -5)
+			else
+				text:SetPoint("LEFT", notice.steps[i - 1], "RIGHT", STEP_GAP, 0)
+			end
+			notice.steps[i] = text
+		end
+		text:SetText(list and list[i] and list[i].name or "")
+		text:SetShown(list ~= nil and list[i] ~= nil)
+	end
+	if list then
+		notice.title:SetText(label or key)
+		local w = -STEP_GAP
+		for i = 1, #list do w = w + notice.steps[i]:GetStringWidth() + STEP_GAP end
+		w = math.max(w, notice.title:GetStringWidth())
+		if room then
+			notice.says:SetWidth(room)
+			notice.says:ClearAllPoints()
+			notice.says:SetPoint("RIGHT", notice.stop, "LEFT", -14, 0)
+			w = w + STEP_GAP + room
+		end
+		notice:SetSize(w + 14 + 14 + 72 + 12, notice.title:GetStringHeight() + notice.steps[1]:GetStringHeight() + 25)
+		ns.DemoNoticeStep(1, "")
+		notice:Show()
+		return
+	end
 	notice.title:SetText((L["Playing %s"]):format("|cffffd100" .. (label or key) .. "|r"))
 	notice.line:SetWidth(0)
 	notice.line:SetText(line or "")
@@ -119,6 +163,14 @@ local function UpdateNotice()
 	notice.line:SetWidth(w)
 	notice:SetSize(w + 14 + 12 + 72 + 16, notice.title:GetStringHeight() + notice.line:GetStringHeight() + 25)
 	notice:Show()
+end
+function ns.DemoNoticeStep(index, words)
+	if not notice then return end
+	for i, text in ipairs(notice.steps) do
+		local c = i == index and WHITE or i < index and SOFT or DIM
+		text:SetTextColor(c[1], c[2], c[3])
+	end
+	notice.says:SetText(words or "")
 end
 function ns.DemoNotice() return notice end -- (the tests')
 
@@ -129,6 +181,7 @@ end
 
 -- An eye for demo (a ShowMe key), parented to parent. opts.size: its width (20);
 -- opts.fade: a function giving the frame to fade while it plays (nil: none);
+-- opts.hide: true to take that frame all the way out;
 -- opts.notice: true where the notice here is the one that says what plays (the
 -- Overview's; the welcome window has its own).
 function ns.MakeDemoEye(parent, demo, opts)
@@ -193,7 +246,7 @@ function ns.MakeDemoEye(parent, demo, opts)
 				ns.ShowMeListen(UpdateNotice)
 			end
 		end
-		ns.ShowMe(demo, opts.fade and opts.fade() or nil, true, nil, true) -- (every demo fades the window)
+		ns.ShowMe(demo, opts.fade and opts.fade() or nil, true, nil, opts.hide and "hide" or true) -- (every demo fades the window)
 	end)
 	-- Its look round: when the mouse comes onto its row, anywhere on it (the user
 	-- 2026-12-08: the eye alone was too small a spot). The row's Lit calls it.
