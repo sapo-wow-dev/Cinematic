@@ -24,7 +24,8 @@ local _, ns = ...
 local Steps = ns.TestSteps
 -- (Quest Sense is hidden for now, ns.questSenseParked: its row and steps left out.)
 local ROWS = { "marks", "objects", "sense", "item", "dialogue" }
-local FIVE = { "questMobsMark", "questSense", "questItemButton", "questTalk" }
+-- (The item button and Dialogue: off and no row for a new player, as Quest objects: ns.QuestRowShown.)
+local KEPT = { item = "questItemButton", dialogue = "questTalk", objects = "questObjectGlow" }
 
 local function Ours(key)
 	if key == "targetQuestIcon" then return true end
@@ -360,6 +361,8 @@ end
 -- The dialogue's looks in the page's picture.
 local function SheetStep(r)
 	AsNew(r, true)
+	r:Set("questTalk", true) -- (off for a new player, its row not there)
+	ns.BumpSettings()
 	local P = Open(r)
 	if not P then return end
 	P.Open(P.rows.dialogue, true)
@@ -375,6 +378,8 @@ end
 -- The real dialogue, on one quest left open: every look and side, by itself.
 local function TalkStep(r)
 	AsNew(r, true)
+	r:Set("questTalk", true) -- (off for a new player)
+	ns.BumpSettings()
 	ns.TestKit.CloseSettings()
 	local bubble, panel
 	local function Up()
@@ -477,13 +482,14 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "page", title = "the page, as a new player", handsOff = true,
-			proven = "questpage run 3 (q42b6): five rows on, nothing cut or covered, the Key box's words", run = function(r)
+			proven = "questpage run 10 (qc62a): Marks alone for a new player, the kept rows back once on, nothing cut or covered", run = function(r)
 			r:Verdict(CinematicDB.questPageV1 == true, "the update of old saves ran")
 			local yours = {}
 			for _, key in ipairs({ "questVision", "questMarkLook", "questMarkStyle", "questMobsMark", "questObjectGlow", "questObjectLook",
 				"questSense", "questItemButton", "questTalk", "handlePlates" }) do yours[#yours + 1] = key .. "=" .. tostring(ns.db[key]) end
 			r:Log("yours after it: " .. table.concat(yours, " "))
 			AsNew(r, false)
+			wipe(ns.questRowsSeen) -- (yours: a row you turned off since the last reload)
 			local P = Open(r)
 			if not P then return end
 			r:Shot("the page off", { behind = SettingsPanel })
@@ -492,10 +498,25 @@ ns.TestKit.Define({
 			if ns.lowHealthKit then ns.lowHealthKit.Refresh() end
 			r:Sleep(1)
 			r:Verdict((Steps.Num(P.pictureFrame:GetEffectiveAlpha()) or 0) > 0.9, "the page is seen, no off card over it")
-			local off = {}
-			for _, key in ipairs(FIVE) do if ns.db[key] ~= true then off[#off + 1] = key end end
-			r:Verdict(#off == 0, "turned on, all five rows are on: " .. (#off == 0 and "yes" or table.concat(off, ", ")))
-			r:Shot("the page on", { behind = SettingsPanel })
+			-- (A new player's: Marks alone. The three kept features have a row only for who has them on.)
+			local kept = {}
+			for id, key in pairs(KEPT) do if ns.db[key] ~= false or P.rows[id]:IsShown() then kept[#kept + 1] = id end end
+			r:Verdict(ns.db.questMobsMark == true and P.rows.marks:IsShown() and #kept == 0,
+				"a new player sees Marks alone, on " .. table.concat(kept, ", "))
+			r:Shot("the page on, a new player's", { behind = SettingsPanel })
+			for _, at in ipairs({ 2.5, 6.5, 9 }) do
+				P.alive:Hide()
+				P.story.Draw(at, nil, true, at)
+				r:Shot(("a new player's picture at %.1f s"):format(at), { behind = SettingsPanel })
+			end
+			P.story.Draw(nil, nil, true)
+			for _, key in pairs(KEPT) do r:Set(key, true) end
+			ns.BumpSettings()
+			if ns.lowHealthKit then ns.lowHealthKit.Refresh() end
+			local missing = {}
+			for id in pairs(KEPT) do if not P.rows[id]:IsShown() then missing[#missing + 1] = id end end
+			r:Verdict(#missing == 0, "on already: their rows are there " .. table.concat(missing, ", "))
+			r:Shot("the page, all of it on", { behind = SettingsPanel })
 			for _, id in ipairs(ROWS) do if P.rows[id] and P.rows[id]:IsShown() then
 				P.Open(P.rows[id], true)
 				r:Sleep(0.4)
@@ -515,6 +536,7 @@ ns.TestKit.Define({
 				r:Shot(("the picture at %.1f s"):format(at), { behind = SettingsPanel })
 			end
 			P.story.Draw(nil, nil, true)
+			wipe(ns.questRowsSeen)
 			ns.TestKit.CloseSettings()
 		end },
 		{ key = "looks", title = "every look at game size", handsOff = true,

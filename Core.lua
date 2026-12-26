@@ -1700,8 +1700,9 @@ DEFAULTS.questieMoveIcons = true
 -- the plate (Addons > General; PlateParts' ns.EQoLMark).
 DEFAULTS.eqolMoveIcons = true
 -- The nearest tracked quest's item to use on a big button at the extra ability button's spot (see QuestItemButton)
--- (Quest Vision's rows, these and the mark's, all but the objects', are on under its page's switch, off: the user, 2026-12-25.)
-DEFAULTS.questItemButton = true
+-- (Off, and like Dialogue below on the page only for who had it on, ns.QuestRowShown: the user, 2026-12-25, "i dont see a lot
+-- of value"; the tracker has its own. The mark's rows are on under the page's switch, itself off.)
+DEFAULTS.questItemButton = false
 DEFAULTS.questItemFade = true -- it stays away while another addon has a button for the item (ns.QuestieItemButton)
 -- The quest object soft targeting picks glows (see QuestGlow; changes interact settings). Off, and its row on the page only
 -- for who had it on (the user, 2026-12-25: it "doesn't work well": the game tells of one object, about 10 yards in front).
@@ -1717,8 +1718,8 @@ DEFAULTS.questSenseDim = 0.4 -- how dark (0 to 0.6)
 DEFAULTS.questSenseOnly = false -- the marks show only then
 DEFAULTS.hideObjectIcons = false -- the game's icon over objects held off while the glow isn't (QuestGlow)
 -- Talking to an NPC: their words in a bubble over them, the replies in a list,
--- instead of the game's gossip and quest windows (see QuestTalk).
-DEFAULTS.questTalk = true
+-- instead of the game's gossip and quest windows (see QuestTalk). Off and hidden, as the item button above.
+DEFAULTS.questTalk = false
 -- The game's talking head closes at once on a line you've seen before (dailies,
 -- world quests), seen by this character (see TalkingHeads)
 DEFAULTS.talkingHeadRepeats = true
@@ -2601,6 +2602,13 @@ function ns.QuestVisionSetting(key)
 	if ns.questSensing and key == "questObjectGlow" then return true end
 	if key == "questSense" and ns.questSenseParked then return false end
 	return ns.Setting("questVision") and ns.Setting(key) or false
+end
+-- Whether the settings show one of Quest Vision's features kept only for who has it on (questObjectGlow, questItemButton,
+-- questTalk): on now, or seen on since the last reload, so turning it off doesn't take its row away at once.
+ns.questRowsSeen = {}
+function ns.QuestRowShown(key)
+	if ns.db and ns.db[key] == true then ns.questRowsSeen[key] = true end
+	return ns.questRowsSeen[key] == true
 end
 
 -- Whether Quest Vision shows that of quest mobs now ("plate", "name", "mark",

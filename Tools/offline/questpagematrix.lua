@@ -96,12 +96,17 @@ for _, page in ipairs(YES) do
 									and V("questObjectLook") == "flare")
 								if mark ~= false then Check(name .. ": its icons", V("questMarkLook") == (own == "none" and "diamond" or "own")) end
 							else
-								Check(name .. ": turned on, all of it is", V("questMobsMark") and not V("questObjectGlow") and V("questItemButton")
-									and V("questTalk") and V("questSense") and V("targetQuestIcon"))
+								Check(name .. ": turned on, its marks are", V("questMobsMark") and V("questSense") and V("targetQuestIcon"))
+								-- (The three kept only for who had them on: a saved on stays, even with the page off.)
+								Check(name .. ": its three rows as they had them", V("questObjectGlow") == (row == true)
+									and V("questItemButton") == (row == true) and V("questTalk") == (row == true))
+								ns.QuestObjectsOff(s)
+								Check(name .. ": objects as they looked", V("questObjectGlow") == (row == true)
+									and V("questObjectLook") == (row == true and "flare" or "light"), V("questObjectLook"))
 								Check(name .. ": its look", V("questMarkLook") == (own == "none" and "medal" or "own"), V("questMarkLook"))
 							end
 							Check(name .. ": its own icons kept", V("questMarkStyle") == (own == "friend" and OWN or D.questMarkStyle))
-							Check(name .. ": the dialogue's look", V("questTalkScale") == ((style == "on" or page ~= true) and 1.3 or 1)
+							Check(name .. ": the dialogue's look", V("questTalkScale") == ((style == "on" or page ~= true and row ~= true) and 1.3 or 1)
 								and V("questTalkStyled") == true, V("questTalkScale"))
 						end
 					end
@@ -152,18 +157,23 @@ do
 	end
 	Check("new: no objects' glow", D.questObjectGlow == false and D.hideObjectIcons == false)
 end
--- A new player: off, and all of it on inside.
+-- A new player: off, its marks on inside, the three kept features off.
 Check("new: the page off", D.questVision == false)
-for _, key in ipairs({ "questMobsMark", "targetQuestIcon", "questMarkFills", "questMarkBurst", "questSense",
-	"questItemButton", "questTalk" }) do Check("new: on inside: " .. key, D[key] == true) end
+for _, key in ipairs({ "questMobsMark", "targetQuestIcon", "questMarkFills", "questMarkBurst", "questSense" }) do
+	Check("new: on inside: " .. key, D[key] == true)
+end
+for _, key in ipairs({ "questItemButton", "questTalk", "questObjectGlow" }) do Check("new: off inside: " .. key, D[key] == false) end
 Check("new: the medal", D.questMarkLook == "medal" and D.questObjectLook == "light" and D.questSenseOnly == false)
 -- ...and as a real new install starts: Cinematic's own starting profile, not only the defaults.
 CinematicDB = nil
 local fresh = dofile("Tools/offline/load.lua")(client, "Cinematic.toc")
 Check("a new install: the page off", fresh.newInstall and fresh.db.questVision == false)
 for _, key in ipairs({ "questMobsMark", "targetQuestIcon", "questMarkFills", "questMarkBurst", "questSense",
-	"questItemButton", "questTalk", "questItemStyle", "questTalkStyled" }) do
+	"questItemStyle", "questTalkStyled" }) do
 	Check("a new install: on inside: " .. key, fresh.db[key] == true, fresh.db[key])
+end
+for _, key in ipairs({ "questItemButton", "questTalk", "questObjectGlow" }) do
+	Check("a new install: off inside, no row: " .. key, fresh.db[key] == false and not fresh.QuestRowShown(key), fresh.db[key])
 end
 print(fails == 0 and ("PASS questpagematrix %s: %d checks"):format(client, tried) or ("FAIL questpagematrix %s: %d of %d"):format(client, fails, tried))
 if fails > 0 then os.exit(1) end

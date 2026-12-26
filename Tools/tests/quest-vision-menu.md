@@ -36,6 +36,7 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 | Q27 | Does BlueMenuRing exist on retail? (the picture shows no ring if not) | retail | not tested: the user, 2026-12-25, "we can just test forever" | - |
 | Q28 | After parchment, do the other looks get their own text color and shadow back? (SetFontObject leaves both: rule forever.fontstring.own-color-shadow-outlive-font-object) | both | YES, fixed (SHEET.Font); forever in game, retail offline | run 9 |
 | Q29 | The rewards' numbers (coins, experience) on Parchment in dark ink, no outline (the user, 2026-12-25), still white and outlined on the other looks? | both | YES; forever in game, retail offline | run 9 |
+| Q30 | Dialogue and Quest item button off and hidden for a new player (the user, 2026-12-25: "i dont see a lot of value"): Marks alone, the picture's shorter story right, their rows back for who has them on? | forever | YES: in game on Forever; offline on both clients (questpage, questpagematrix) | run 10 |
 
 ## Plan tree
 - Q25 a seam or a doubled blotch: a wider middle piece. Q27 no: the ring from Forever's frame corner, or our own art.
@@ -62,6 +63,7 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 | 7 | 2026-12-25 | questpage answer (qc6a6, Forever, rogue, Elwynn Forest): 6 pass, 0 fail, 0 errors | Q21 to Q24 | a quest object's own flash (offline only), several marks near and far at once, retail: not in this run |
 | 8 | 2026-12-25 | questpage sheet talk (q4d46, Forever, rogue, Goldshire): 21 pass, 0 fail, 0 errors | Q25, Q26 on Forever | Q28, seen only in the shots (no check looked at text colors: now one does); the talk list (Marshal Dughan opened straight on his quest); Q27 waits for retail |
 | 9 | 2026-12-25 | questpage talk (q9283, Forever, rogue, Goldshire): 16 pass, 0 fail, 0 errors | Q28, Q29 | Q27: retail not run, the user's decision; the talk list, a campaign page and a reward choice only offline |
+| 10 | 2026-12-25 | questpage page (qc62a, Forever, rogue, Goldshire): 9 pass, 0 fail, 0 errors | Q30 | Q11, Q27 (retail) only: not run, the user's decision |
 
 ## Reevaluation before run 4
 - Broke: runs 1 to 3 proved Quest Sense on mobs only. Its object half rested on QuestGlow.lua, whose ledger (questglow-lock.md, Q6) already

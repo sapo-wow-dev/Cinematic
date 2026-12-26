@@ -10116,9 +10116,10 @@ STEPS[#STEPS + 1] = function()
 	db.combatTextDamageV1 = true
 end
 
--- Quest Vision is one page since 2026-12-25 (Visions/QuestPage.lua): it starts off, and turned on, all of it is on, its
--- marks the Medal (the user). Who had it on sees what they saw: the diamond or the icons they picked, the rows they
--- had off still off, no Quest Sense. Who had it off starts as a new player does, their own icons and looks kept: a row
+-- Quest Vision is one page since 2026-12-25 (Visions/QuestPage.lua): it starts off, and turned on, its marks are on, their look
+-- the Medal (the user). Who had it on sees what they saw: the diamond or the icons they picked, the rows they
+-- had off still off, no Quest Sense. Who had it off starts as a new player does, their own icons and looks kept, and any
+-- of its three features they had on (each off to start with now, and its row hidden: ns.QuestRowShown): a row
 -- saved off then isn't a choice (past updates wrote it for everyone). Its two tabs' switches are gone: with the
 -- page on, one off, or Enable Style, writes that look as it showed. Live settings (before the new defaults fill in), saved profiles, reset
 -- points, backups, older shared codes. store: such settings; base: what a profile's unsaved ones come to.
@@ -10136,6 +10137,7 @@ local QUEST_LOOK_OFF = {
 		questTalkScale = 1, questTalkLines = 7, questTalkFont = "game", questTalkTextSize = 1, questTalkNumberAlpha = 0.5,
 		questTalkOutline = 0, questTalkShadow = "game", questTalkTextColor = "game" },
 }
+local QUEST_LOOK_ROWS = { questItemStyle = "questItemButton", questTalkStyled = "questTalk" }
 function ns.QuestPageForImport(store, base)
 	if type(store) ~= "table" then return end
 	local function Now(key)
@@ -10148,7 +10150,7 @@ function ns.QuestPageForImport(store, base)
 	local styleOff = ns.ModuleLoaded("style") and Now("styleGeneral") == false
 	for switch, look in pairs(QUEST_LOOK_OFF) do
 		local off = Now(switch) == false
-		if Now("questVision") == true and (styleOff or off) then
+		if (Now("questVision") == true or Now(QUEST_LOOK_ROWS[switch]) == true) and (styleOff or off) then
 			for key, value in pairs(look) do -- (only what differs is written)
 				local now = Now(key)
 				if now ~= value and (off or now ~= "general" and now ~= -1) then store[key] = value end
@@ -10158,7 +10160,8 @@ function ns.QuestPageForImport(store, base)
 	end
 	local own = Now("questMarkStyle") ~= ns.DEFAULTS.questMarkStyle or Now("questMarkStyleEnemy") ~= ns.DEFAULTS.questMarkStyleEnemy
 	if Now("questVision") ~= true then
-		for _, key in ipairs(QUEST_ROWS) do store[key] = nil end
+		for _, key in ipairs(QUEST_ROWS) do if store[key] ~= true then store[key] = nil end end
+		if store.questObjectGlow then store.questObjectLook = "flare" end
 		store.questMobsMark = nil
 		if own then store.questMarkLook, store.questMarkFills, store.questMarkBurst = "own", false, false end
 		return

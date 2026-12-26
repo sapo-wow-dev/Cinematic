@@ -22990,7 +22990,11 @@ local KEYBINDS = {
 	-- left out, Modules.lua, 2026-12-05.)
 	{ action = "CINEMATIC_KEYMAP", show = function() return ns.ModuleLoaded("qol") end, label = L["Keyboard map"],
 		tip = L["Hold or tap to see what each key on your keyboard does."] },
-	{ action = "CLICK CinematicQuestItemButton:LeftButton", show = function() return ns.ModuleLoaded("visions") end, label = L["Use the quest item"],
+	-- (Its button only for who has it on, Core.lua; a key already set can still be cleared.)
+	{ action = "CLICK CinematicQuestItemButton:LeftButton", show = function()
+		return ns.ModuleLoaded("visions") and (ns.QuestRowShown("questItemButton")
+			or GetBindingKey("CLICK CinematicQuestItemButton:LeftButton") ~= nil)
+	end, label = L["Use the quest item"],
 		tip = L["Uses the item on Quest Vision's quest item button, while it shows."] },
 	{ action = "CINEMATIC_QUESTSENSE", show = function() return not ns.questSenseParked and ns.ModuleLoaded("visions") end, label = L["Quest Sense"],
 		tip = L["Lights up nearby quest mobs and objects for a few seconds."] },

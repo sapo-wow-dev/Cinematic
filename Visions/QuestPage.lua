@@ -12,6 +12,7 @@ local W, HEIGHT = ns.CARD_WIDTH, 240
 local AT = 200 -- (where a line's control starts, as the kit's)
 local LOOKS, OBJECTS = ns.QUEST_LOOKS, ns.QUEST_OBJECT_LOOKS
 local STORY = 13.2 -- (seconds)
+local SHORT = 9.4 -- (...with Dialogue off: it ends as the farmer's mark goes)
 local BIG = 1.5 -- (the picture's marks over the game's: its mobs stand closer than in the world)
 -- Where the three stand in the picture, from its top left.
 local FOE, FRIEND, CRATE = { 428, 42 }, { 122, 72 }, { 280, 206 }
@@ -278,8 +279,9 @@ function ns.CreateQuestVisionPanel(kit)
 		return card and card.open and card.open.id or nil
 	end
 
+	function P.StorySeconds() return DB().questTalk and STORY or SHORT end
 	local picture = P.Picture({ height = HEIGHT, scene = "arathi", key = "quest_picture", name = L["Quest Vision"],
-		tip = L["Plays a short quest."], seconds = function() return STORY end,
+		tip = L["Plays a short quest."], seconds = P.StorySeconds,
 		draw = function(_, t)
 			if S then S.Draw(P.On() and t or nil, OpenRow(), P.On(), t) end
 		end,
@@ -291,7 +293,7 @@ function ns.CreateQuestVisionPanel(kit)
 	hit:SetScript("OnClick", function(self)
 		if not P.On() then return end
 		local x = GetCursorPosition() / self:GetEffectiveScale() - (self:GetLeft() or 0)
-		P.Open(rows[x < 200 and "dialogue" or x < 340 and DB().questObjectGlow and "objects" or "marks"], true)
+		P.Open(rows[x < 200 and DB().questTalk and "dialogue" or x >= 200 and x < 340 and DB().questObjectGlow and "objects" or "marks"], true)
 	end)
 	-- (Still, but for what only shows moving: the open row's light, and Quest Sense's ring.)
 	local alive, since = CreateFrame("Frame", nil, picture), 0
@@ -443,6 +445,16 @@ function ns.CreateQuestVisionPanel(kit)
 		return rows[id].sub
 	end
 
+	-- A row only for who has it on (ns.QuestRowShown): not there, a search doesn't find it or its lines either.
+	local function Kept(id, key)
+		return function()
+			local shown = ns.QuestRowShown(key)
+			local row = rows[id]
+			if row then row.searchAlways, row.sub.host.searchAlways = shown or nil, shown or nil end
+			return shown
+		end
+	end
+
 	-- Marks ---------------------------------------------------------------------------------------
 	local PlatesOff = function() return not DB().handlePlates end
 	local marks = Row("marks", L["Marks"], { value = function()
@@ -523,11 +535,7 @@ function ns.CreateQuestVisionPanel(kit)
 		{ "targetQuestIcon", L["Target frame"], L["Marks your target's frame too."] } }) })
 
 	-- Quest objects -------------------------------------------------------------------------------
-	-- (Only for who has it on, Core.lua; turned off here, the row stays till the next reload.)
-	local objects = Row("objects", L["Quest objects"], { when = function()
-		P.hadObjects = P.hadObjects or DB().questObjectGlow == true
-		return P.hadObjects
-	end, value = function() return NameOf(OBJECTS, DB().questObjectLook) end,
+	local objects = Row("objects", L["Quest objects"], { when = Kept("objects", "questObjectGlow"), value = function() return NameOf(OBJECTS, DB().questObjectLook) end,
 		switch = { key = "questObjectGlow", tip = L["Lights the quest object in front of you."] } })
 	Tiles(objects, "questObjectLook", OBJECTS, function(tile, look)
 		local light = ns.NewQuestLight(tile)
@@ -537,7 +545,6 @@ function ns.CreateQuestVisionPanel(kit)
 		tile.light = light
 		return function() light.Draw(1.4) end
 	end)
-	rows.objects.searchAlways, objects.host.searchAlways = nil, nil -- (not there: not found by search)
 
 	-- Quest Sense ---------------------------------------------------------------------------------
 	if not ns.questSenseParked then -- (hidden for now, Core.lua)
@@ -573,7 +580,7 @@ function ns.CreateQuestVisionPanel(kit)
 	end
 
 	-- Quest item button ---------------------------------------------------------------------------
-	local item = Row("item", L["Quest item button"], { value = function() return Px(DB().questItemSize) end,
+	local item = Row("item", L["Quest item button"], { when = Kept("item", "questItemButton"), value = function() return Px(DB().questItemSize) end,
 		switch = { key = "questItemButton", tip = L["A big button for the nearest tracked quest's usable item."] } })
 	local function Glowing() return DB().questItemGlow ~= "none" end
 	item:Line(L["Size"], { slider = { key = "questItemSize", min = 32, max = 80, step = 2, fmt = Px, scale = 1,
@@ -621,7 +628,7 @@ function ns.CreateQuestVisionPanel(kit)
 	local TALKS = { { "parchment", L["Parchment"], L["Like the quest window's page."] },
 		{ "bubble", L["Chat bubble"], L["The game's own chat bubble."] }, { "dark", L["Dark"] },
 		{ "none", L["None"], L["Just the words, with no bubble. An outline makes them easier to read."] } }
-	local talk = Row("dialogue", L["Dialogue"], { value = function() return NameOf(TALKS, DB().questTalkStyle) end,
+	local talk = Row("dialogue", L["Dialogue"], { when = Kept("dialogue", "questTalk"), value = function() return NameOf(TALKS, DB().questTalkStyle) end,
 		switch = { key = "questTalk", tip = L["NPC dialogue shows in a speech bubble and reply list instead of the game's windows."] } })
 	local Head, Opposite = Own("questTalkPlace", "head"), Own("questTalkPlace", "opposite")
 	talk:Line(L["Look"], { picks = { key = "questTalkStyle", choices = TALKS } })

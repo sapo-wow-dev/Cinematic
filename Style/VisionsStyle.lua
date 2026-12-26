@@ -12,11 +12,12 @@ ns.DEFAULTS.visionsStyle = true -- this page at all (its switch)
 -- (Not under Enable Style since 2026-12-25: Core.lua's OWN_LOOKS.)
 
 -- The Visions that share settings, as the list shows them: name, the page
--- to open (ns.OpenOptions), how their shared settings' keys start.
+-- to open (ns.OpenOptions), how their shared settings' keys start. kept: only for
+-- who has that on (ns.QuestRowShown), here and in CELLS.
 local VISIONS = {
 	{ "Damage Vision", "Damage Vision", "damageVision" },
-	{ "Dialogue", "Quest Vision", "questTalk" },
-	{ "Quest item button", "Quest Vision", "questItem" },
+	{ "Dialogue", "Quest Vision", "questTalk", kept = "questTalk" },
+	{ "Quest item button", "Quest Vision", "questItem", kept = "questItemButton" },
 	{ "Roll Vision", "Roll Vision", "roll" },
 	{ "Card Vision", "Card Vision", "card" },
 	{ "Emote Vision", "Emote Vision", "emote" },
@@ -24,11 +25,12 @@ local VISIONS = {
 -- The preview's screens, in turn (GeneralStyle.lua's ns.MakeStyleJumbotron):
 -- the Visions that have a preview of their own.
 local CELLS = {
-	{ "Dialogue", "MakeQuestTalkPreview" },
-	{ "Quest item button", "MakeQuestItemPreview" },
+	{ "Dialogue", "MakeQuestTalkPreview", kept = "questTalk" },
+	{ "Quest item button", "MakeQuestItemPreview", kept = "questItemButton" },
 	{ "Roll Vision", "MakeRollPreview" },
 	{ "Card Vision", "MakeCardPreview", sized = true },
 }
+local function Here(each) return not each.kept or ns.QuestRowShown(each.kept) end
 local KIND_NAMES = { texture = "Texture", font = "Font", outline = "Outline", shadow = "Shadow", border = "Border" }
 -- (Its own settings, for Reset.)
 local OWN_KEYS = { "visionStyleTexture", "visionStyleFont", "visionStyleOutline", "visionStyleShadow",
@@ -108,7 +110,9 @@ function ns.CreateVisionsStylePanel(kit)
 	local rows = ns.StyleRows(kit, content, stack, Changed, "visionsStyle")
 	local OWN = L["Each Vision's own"]
 	-- (Style General's preview: none with Style left out, Modules.lua.)
-	preview = ns.MakeStyleJumbotron and ns.MakeStyleJumbotron(kit, content, stack, 480, CELLS) or nil
+	local cells = {}
+	for _, cell in ipairs(CELLS) do if Here(cell) then cells[#cells + 1] = cell end end
+	preview = ns.MakeStyleJumbotron and ns.MakeStyleJumbotron(kit, content, stack, 480, cells) or nil
 
 	stack:Header(content, L["Shared look"])
 	rows.Font("visionStyleFont", L["The font for every Vision that follows this page."])
@@ -132,7 +136,7 @@ function ns.CreateVisionsStylePanel(kit)
 		local keys = KeysOf(vision[3])
 		-- (Only the ones this client has: one it lacks, like Roll Vision with
 		-- no loot history, never set its defaults.)
-		if #keys > 0 and ns.DEFAULTS[keys[1]] ~= nil then
+		if Here(vision) and #keys > 0 and ns.DEFAULTS[keys[1]] ~= nil then
 			lists[#lists + 1] = keys
 			local row = CreateFrame("Frame", nil, content)
 			row:SetSize(480, 22)

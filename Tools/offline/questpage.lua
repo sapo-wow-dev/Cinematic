@@ -49,9 +49,44 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Check(P.controls[key] == nil, "not on the page: " .. key)
 	end
 
+	-- Quest item button and Dialogue: as Quest objects below, only for who has them on.
+	for id, key in pairs({ item = "questItemButton", dialogue = "questTalk" }) do
+		local row = P.rows[id]
+		Check(ns.DEFAULTS[key] == false, id .. ": off to start with")
+		db[key] = false
+		wipe(ns.questRowsSeen) -- (the lab's own clicks turned each switch on)
+		P.Layout()
+		Check(not row:IsShown() and not row.searchAlways and not row.sub.host.searchAlways, id .. ": no row, not found by a search")
+		db[key] = true
+		P.Layout()
+		Check(row:IsShown() and row.searchAlways and row.sub.host.searchAlways, id .. ": on already: its row, found with its lines")
+		db[key] = false
+		P.Layout()
+		Check(row:IsShown(), id .. ": turned off: the row still there to turn it on again")
+	end
+	-- (With both off: the story shows neither, and ends with the farmer's mark, no empty wait after it.)
+	do
+		wipe(ns.questRowsSeen)
+		P.Layout()
+		local n, seen, last = 0, false, 0
+		for _, row in ipairs(P.cards[1].lines) do if row.label and row:IsShown() then n = n + 1 end end
+		Check(n == 1 and P.rows.marks:IsShown(), "a new player: one row, Marks", n)
+		local short = P.StorySeconds()
+		for t = 0, short, 0.05 do
+			P.story.Draw(t, nil, true, t)
+			seen = seen or P.story.item:IsShown() or P.story.talk:IsShown()
+			if P.story.friendMark:IsShown() and P.story.friendMark:GetAlpha() > 0 then last = t end
+		end
+		Check(not seen, "no item button or dialogue in its story")
+		Check(short > last and short - last < 0.6, "its story ends as the last mark goes", short .. ", " .. last)
+		db.questTalk = true
+		Check(P.StorySeconds() == 13.2, "Dialogue on: the whole story", P.StorySeconds())
+		P.story.Draw(nil, nil, true)
+	end
+
 	-- Quest objects: no row, no crate, unless you have it on; turned off there, the row stays till a reload.
 	Check(db.questObjectGlow == false, "Quest objects off to start with", db.questObjectGlow)
-	P.hadObjects = nil -- (the lab's own clicks turned each switch on)
+	wipe(ns.questRowsSeen)
 	P.Layout()
 	Check(not P.rows.objects:IsShown(), "no Quest objects row to start with")
 	Check(not P.rows.objects.searchAlways and not P.rows.objects.sub.host.searchAlways, "nor found by a search")
@@ -69,7 +104,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	db.questObjectGlow = false
 	P.Layout()
 	Check(P.rows.objects:IsShown() and not P.story.crate:IsShown(), "turned off: the row still there to turn it on again")
-	db.questObjectGlow = true
+	db.questObjectGlow, db.questItemButton, db.questTalk = true, true, true
+	P.Layout()
 
 	-- Looks: tiles.
 	local function Shown()
