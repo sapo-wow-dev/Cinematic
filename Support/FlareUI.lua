@@ -387,6 +387,31 @@ ns.WhenAddonLoads("FlareUI", function()
 		end,
 		ours = function() return ns.StyleOn("minimapStyle") end,
 		onPick = function() if ns.RefreshMinimapStyle then ns.RefreshMinimapStyle() end end })
+	-- Its action bars (its Action Bars module, off to start with) put a frame of its own on each of the game's buttons
+	-- in place of theirs (its Skin Action Bars tick, on in it). Theirs: the Action Bars look stands aside, its opacity
+	-- too. Ours: its frames held hidden, while our look draws one of its own.
+	-- (Most often it builds bars of its own, the game's parked out of sight: ours can't reach those, so no pick, ours
+	-- stands aside, on the stance and pet buttons it keeps too. The pick is for the game's buttons: the Gamepad UI, or
+	-- another bar addon beside it. Run q7929, 2026-12-26.)
+	local function FlareSkinsBars()
+		local mod = FlareModule("actionbars")
+		return mod and mod.enabled and mod.flareBorders and true or false
+	end
+	local function FlareOwnBars()
+		local own = _G.FlareUI.OwnBars
+		return type(own) == "table" and type(own.Active) == "function" and own.Active() == true
+	end
+	ns.AddStyleYield("abStyle", function() return FlareSkinsBars() and FlareOwnBars() and "FlareUI" or nil end)
+	function ns.ButtonFrameTheirs(button)
+		return button.FlareUI_Bordered and FlareSkinsBars() and ns.StyleSwitchYielded("abStyle") ~= nil or false
+	end
+	ns.AddConflict({ key = "style:actionBars", addon = "FlareUI", label = "Action button look", group = "style",
+		noBoth = true, styleSwitch = "abStyle",
+		about = "How your action buttons look: the Style hub's Action Bars page, or FlareUI's frames",
+		theirs = function() return FlareSkinsBars() and not FlareOwnBars() end,
+		ours = function() return ns.StyleOn("abStyle") and ns.ActionBarsOwnFrame ~= nil and ns.ActionBarsOwnFrame() end,
+		hide = function() return ns.ActionBarsFrames and ns.ActionBarsFrames("FlareUI_Border") or {} end,
+		onPick = function() if ns.RefreshActionBarStyle then ns.RefreshActionBarStyle() end end })
 	-- Its tooltips (its Tooltips module, off to start with) color the game's
 	-- tooltip border and background.
 	ns.AddConflict({ key = "style:tooltip", addon = "FlareUI", label = "Tooltip look", group = "style",

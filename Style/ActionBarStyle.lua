@@ -76,10 +76,24 @@ local function Look()
 	return ns.StyleLook("abStyle")
 end
 
--- Addons that do the game's buttons' look themselves.
+-- Whether Masque skins any of the game's buttons now: its own note on each button it was given, on while that
+-- button's group is. (Loaded for other addons' buttons only: the bars are ours to dress. Until 2026-12-26 its being
+-- loaded was enough. A look at each button, on a refresh or the page's draw, with Masque loaded only.)
+local function MasqueSkinsThem()
+	for _, bar in ipairs(BARS) do
+		for i = 1, bar[2] or 1 do
+			local button = _G[bar[2] and bar[1] .. i or bar[1]]
+			local note = type(button) == "table" and button._MSQ_CFG
+			if type(note) == "table" and note.Enabled then return true end
+		end
+	end
+	return false
+end
+-- Addons that do the game's buttons' look themselves. (FlareUI's: an Addon Conflicts row, Support/FlareUI.lua.)
 function ns.ActionBarsSkinnedBy()
 	local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-	return IsLoaded and (IsLoaded("Dominos") and "Dominos" or IsLoaded("Masque") and "Masque") or nil
+	if not IsLoaded then return nil end
+	return IsLoaded("Dominos") and "Dominos" or IsLoaded("Masque") and MasqueSkinsThem() and "Masque" or nil
 end
 local function OthersSkinThem() return ns.ActionBarsSkinnedBy() ~= nil end
 
@@ -615,7 +629,10 @@ local function Dress(button, plan)
 	part.inset = part.retail and plan.own and RETAIL_INSET or (part.bevel or new) and FOREVER_INSET or 0
 	HookProcs() -- (a square button's proc glow is lifted over our outline too)
 
-	SetHidden(button.GetNormalTexture and button:GetNormalTexture(), plan.own)
+	local normal = button.GetNormalTexture and button:GetNormalTexture()
+	SetHidden(normal, plan.own)
+	-- (Put back under another addon's own frame: hidden, as that addon had it.)
+	if normal and not plan.own and ns.ButtonFrameTheirs and ns.ButtonFrameTheirs(button) then normal:SetAlpha(0) end
 	-- (A dark ground for empty slots: on the classic clients the game's slot art is
 	-- the normal texture just hidden, which leaves them see-through.)
 	if plan.own and not part.ground then
@@ -1058,14 +1075,17 @@ local function SetOpacity(button)
 end
 
 local waiting = false -- (a change made in a fight: done as it ends)
+local styled = false -- (the last pass put a look of ours on: another addon taking the buttons over, it comes off)
 function ns.RefreshActionBarStyle()
 	if InCombatLockdown() then
 		waiting = true
 		return
 	end
 	waiting = false
-	if OthersSkinThem() then return end
-	local plan = Plan()
+	local others = OthersSkinThem()
+	if others and not styled then return end
+	local plan = Plan(others and ns.StyleLook("abStyle", true) or nil)
+	styled = plan.own or not plan.slots or plan.alpha < 1
 	roundNow = plan.loose
 	opacityNow = plan.alpha
 	local failed
@@ -1084,6 +1104,18 @@ function ns.RefreshActionBarStyle()
 	if ns.ApplyBarArtOverride then ns.ApplyBarArtOverride() end
 	-- (The square band bar 1 sits on: round or hexagon buttons on it look out of place.)
 	if ns.SetBarBorderOff then ns.SetBarBorderOff(plan.loose) end
+end
+
+-- For another addon's frames on the same buttons (Support/FlareUI.lua): whether our look draws a frame of its own, and
+-- each button's part by that name. (Asked twice a second while its Addon Conflicts row is on Ours: one list, reused.)
+function ns.ActionBarsOwnFrame() return Plan().own end
+local theirFrames = {}
+function ns.ActionBarsFrames(key)
+	wipe(theirFrames)
+	EachButton(function(button)
+		if button[key] then theirFrames[#theirFrames + 1] = button[key] end
+	end)
+	return theirFrames
 end
 
 -- For the shots' log: what the page means to do and what's come of it.

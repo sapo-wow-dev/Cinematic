@@ -46,6 +46,8 @@ A whole-UI suite: one addon, a module per part, each with its own page and switc
 - out of reach: modules start only at PLAYER_LOGIN (Core.lua:3749); calling `FlareUI.modules.X:Init()` from a test would skip its login order and make secure frames mid-session: don't. Battleground-only states (flag carriers, the objectives box showing): the support test's "own" step skips them when not made (Dev/FlareUISupportTest.lua).
 
 ## Surprises
+- Its saved profile on this PC has Action Bars, Minimap, Tooltips, Unit Frames and Quest Tracker on (read 2026-12-26): "off by default" isn't what a test meets. Read the profile first, and turn a module off (a reload) where our look must show.
+- Action Bars on builds bars of its own (`FlareUI.OwnBars.Active()`, ActionBarsOwn.lua) and parks the game's, so `ActionButton1` is out of sight; not in the Gamepad UI or beside another bar addon, where it frames the game's buttons (run q7929).
 - Every module is off on a fresh install: no FlareUI frame at all until the tour or the pages turn some on, and a reload.
 - In the Gamepad UI it keeps the game's TargetFrame shown at alpha 0 over its own (Support/FlareUI.lua: left alone by us); its buffs, buff reminders and loot/toast movers don't load there at all.
 - Its unit frames, XP bar and the game's bars fade themselves (Visibility.lua, Show choices); the XP bar drops the mouse below 5% (Support/FlareUI.lua).
