@@ -1354,6 +1354,9 @@ end
 
 -- The professions this character has learned, as a set of looks (retail: its profession list, then a skill line's
 -- number; Classic: its skill lines by name). nil when the client can't tell: the page then lists all.
+-- Mining isn't a look: Smelting plays Blacksmithing's, under its switch. set.mining is its name as the game says it,
+-- so the page's row says Mining to a miner who is no blacksmith.
+local MINING_LINE, MINING_SPELL = 186, 2575
 local SPELL_OF = { alchemy = 2259, blacksmithing = 2018, enchanting = 7411, jewelcrafting = 25229, engineering = 4036,
 	inscription = 45357, tailoring = 3908, leatherworking = 2108, cooking = 2550, firstaid = 3273 } -- (each one's first rank)
 local function Learned()
@@ -1363,9 +1366,10 @@ local function Learned()
 		local list = { GetProfessions() }
 		for i = 1, 5 do
 			if list[i] then
-				local ok, _, _, _, _, _, _, line = pcall(GetProfessionInfo, list[i])
+				local ok, name, _, _, _, _, _, line = pcall(GetProfessionInfo, list[i])
 				local look = ok and Plain(line) and LOOK_OF[line]
-				if look then set[look] = true end
+				if look and line == MINING_LINE then set.mining = name
+				elseif look then set[look] = true end
 			end
 		end
 	end
@@ -1379,10 +1383,13 @@ local function Learned()
 			local ok, name = pcall(SpellName, SPELL_OF[look])
 			if ok and type(name) == "string" and Plain(name) then names[name] = look end
 		end
+		names.Mining = "mining"
+		local ok, mining = pcall(SpellName, MINING_SPELL)
+		if ok and type(mining) == "string" and Plain(mining) then names[mining] = "mining" end
 		for i = 1, tonumber(GetNumSkillLines()) or 0 do
 			local name, header = GetSkillLineInfo(i)
 			local look = not header and Plain(name) and names[name]
-			if look then set[look] = true end
+			if look then set[look] = look == "mining" and name or true end
 		end
 	end
 	return told and set or nil
@@ -1686,6 +1693,11 @@ function ns.CreateCraftVisionPanel(kit)
 	stack:Add(card, "label", 2)
 	local rows, open, learned = {}, nil, nil
 	local Relayout, RefreshDetail
+	local function Mined(look) -- (Blacksmithing's row for a miner who is no blacksmith: Mining's name, else nil)
+		return look == "blacksmithing" and learned and not learned.blacksmithing and learned.mining or nil
+	end
+	local function NameOf(look) return Mined(look) or L[NAME_OF[look]] end
+	local function IconOf(look) return "Interface\\Icons\\" .. (Mined(look) and "Trade_Mining" or ICON[look]) end
 
 	local function Hover(each) -- (the eye shows while the row is pointed at, or while it plays)
 		if each.eye then each.eye:SetAlpha((each.row:IsMouseOver() or each.eye.running) and 1 or 0) end
@@ -1731,7 +1743,7 @@ function ns.CreateCraftVisionPanel(kit)
 
 		ns.DemoNames[demo] = { name, L["Plays this look in the picture."] }
 		ns.ShowMeAdd(demo, { seconds = 6.8, -- (3.5 s of craft and its 3.0 s finish, a sample epic)
-			start = function() ns.CraftVisionDemo(look, 3.5, true, hero) pill:SetText(name) end,
+			start = function() ns.CraftVisionDemo(look, 3.5, true, hero) pill:SetText(NameOf(look)) end,
 			running = function() return ns.CraftVisionState().running end,
 			stop = function() ns.CraftVisionStop() pill:SetText("") end })
 
@@ -1763,7 +1775,8 @@ function ns.CreateCraftVisionPanel(kit)
 			eye:SetTip(name, L["Click to see it."])
 			eye:SetAlpha(0)
 		end
-		local each = { row = row, eye = eye, tick = tick, line = line, tag = tag, chev = chev, look = look }
+		local each = { row = row, eye = eye, tick = tick, line = line, tag = tag, chev = chev, look = look, text = text, icon = icon,
+			name = name, demo = demo }
 		row:SetScript("OnClick", function() -- (a click opens this profession's options, or closes them)
 			open = (open ~= look) and look or nil
 			Relayout()
@@ -2020,8 +2033,8 @@ function ns.CreateCraftVisionPanel(kit)
 			return
 		end
 		detail:Show()
-		dHead:SetText(L[NAME_OF[open]])
-		dIcon:SetTexture("Interface\\Icons\\" .. ICON[open])
+		dHead:SetText(NameOf(open))
+		dIcon:SetTexture(IconOf(open))
 		local y = 28 + look:GetHeight() + 22
 		skipCap:ClearAllPoints()
 		skipCap:SetPoint("TOPLEFT", detail, "TOPLEFT", 14, -(y - 16))
@@ -2076,8 +2089,17 @@ function ns.CreateCraftVisionPanel(kit)
 		local y, shown = 4, 0
 		for pass = 1, 2 do
 			for _, each in ipairs(rows) do
-				local mine = (not learned) or learned[each.look] or false
+				local mine = (not learned or learned[each.look] or Mined(each.look)) and true or false
 				if (pass == 1) == mine then
+					local name = NameOf(each.look)
+					if name ~= each.name then -- (Mining learned or dropped, or Blacksmithing learned)
+						each.name = name
+						each.text:SetText(name)
+						each.icon:SetTexture(IconOf(each.look))
+						each.tick.searchLabel = name
+						ns.DemoNames[each.demo][1] = name
+						if each.eye then each.eye:SetTip(name, L["Click to see it."]) end
+					end
 					local show = mine or showAll
 					each.row.notLearned = not mine
 					each.row:SetShown(show)
@@ -2118,15 +2140,16 @@ function ns.CreateCraftVisionPanel(kit)
 			if scroll and scroll.SetVerticalScroll then scroll:SetVerticalScroll((scroll:GetVerticalScrollRange() or 0) * share) end
 		end,
 		State = function()
-			local shown, eyes, order = 0, 0, {}
+			local shown, eyes, order, names = 0, 0, {}, {}
 			for _, each in ipairs(rows) do
 				if each.row:IsShown() then
 					shown = shown + 1
 					order[#order + 1] = each.look
+					names[#names + 1] = each.text:GetText()
 					if each.eye and each.eye:GetAlpha() > 0 then eyes = eyes + 1 end
 				end
 			end
-			return { open = open, shown = shown, eyes = eyes, order = order, detail = detail:IsShown(), height = detail:GetHeight(),
+			return { open = open, shown = shown, eyes = eyes, order = order, names = names, detail = detail:IsShown(), height = detail:GetHeight(),
 				more = moreCard and moreCard:IsShown() or false }
 		end }
 	canvas:SetScript("OnShow", kit.PageShown(function() Relayout() end, content))

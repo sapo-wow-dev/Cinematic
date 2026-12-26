@@ -694,6 +694,17 @@ local function RunClient(client)
 	_G.GetProfessionInfo = function(i) return "x", 1, 0, 0, 0, 0, i == 1 and 171 or 185 end
 	local set = ns.CraftVisionLearned()
 	Check("the learned ones are read (alchemy, cooking)", set and set.alchemy and set.cooking and not set.tailoring)
+	-- (Mining's Smelting plays Blacksmithing's look: a miner has learned Mining, not Blacksmithing. The user, 2026-12-26)
+	local LINES = { 186, 393, 185 }
+	_G.GetProfessions = function() return 1, 2, nil, nil, 3 end
+	_G.GetProfessionInfo = function(i) return i == 1 and "Bergbau" or "x", 1, 0, 0, 0, 0, LINES[i] end
+	set = ns.CraftVisionLearned()
+	Check("a miner: Mining by the game's name, no Blacksmithing", set and set.mining == "Bergbau" and not set.blacksmithing and set.cooking)
+	local spellTrade = _G.C_TradeSkillUI
+	_G.C_TradeSkillUI = { GetProfessionInfoByRecipeID = function() return { parentProfessionID = 186 } end }
+	Check("...and Smelting still plays the hammer look", ns.CraftVisionLookOfSpell(2657) == "blacksmithing")
+	_G.C_TradeSkillUI = spellTrade
+	-- (The page's row: craftminingrow.lua.)
 	_G.GetProfessions, _G.GetProfessionInfo = nil, nil
 	-- (B153: Classic's skill lines come in the game's language: matched by the profession's spell name too)
 	local lines, spellWas = { "Berufe", "Kochkunst", "Tailoring" }, _G.C_Spell
@@ -702,6 +713,10 @@ local function RunClient(client)
 	_G.C_Spell = { GetSpellName = function(id) return id == 2550 and "Kochkunst" or nil end }
 	set = ns.CraftVisionLearned()
 	Check("a skill line in the game's language is read, and an English one", set and set.cooking and set.tailoring and not set.alchemy)
+	lines = { "Berufe", "Bergbau" }
+	_G.C_Spell = { GetSpellName = function(id) return id == 2575 and "Bergbau" or nil end }
+	set = ns.CraftVisionLearned()
+	Check("a miner's skill line: Mining, no Blacksmithing", set and set.mining == "Bergbau" and not set.blacksmithing)
 	_G.GetNumSkillLines, _G.GetSkillLineInfo, _G.C_Spell = nil, nil, spellWas
 
 	-- the camera swings round to the front (Focused Crafting): a camera script of ours, played by hand

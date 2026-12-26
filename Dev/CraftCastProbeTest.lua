@@ -530,12 +530,20 @@ ns.TestKit.Define({
 						local names, mine = {}, 0
 						for look in pairs(learned or {}) do names[#names + 1] = look end
 						table.sort(names)
-						for _, look in ipairs(ThisClientsLooks()) do if not learned or learned[look] then mine = mine + 1 end end
+						local mined = learned and learned.mining and not learned.blacksmithing -- (a miner's row: Blacksmithing's look, named Mining)
+						for _, look in ipairs(ThisClientsLooks()) do
+							if not learned or learned[look] or (mined and look == "blacksmithing") then mine = mine + 1 end
+						end
 						r:Log(("professions: raw [%s]; learned looks: %s"):format(table.concat(raw, ", "), learned and table.concat(names, ",") or "unknown"))
 						P.ShowAll(false)
 						local st = P.State()
 						r:Verdict(st.open == nil and not st.detail, "nothing is open until a profession is clicked")
 						r:Verdict(st.shown == mine, ("only the learned professions are listed (%d of %d)"):format(st.shown, want))
+						if mined then
+							local said = table.concat(st.names, ", ")
+							r:Verdict(said:find(learned.mining, 1, true) ~= nil and not said:find(ns.L["Blacksmithing"], 1, true),
+								"a miner who is no blacksmith sees Mining, not Blacksmithing (" .. said .. ")")
+						end
 						r:Verdict(st.eyes <= 1, "the eyes show only when a row is pointed at (" .. st.eyes .. " showing)")
 						P.ShowAll(true)
 						st = P.State()
