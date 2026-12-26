@@ -1,6 +1,7 @@
 """Our own art for Quest Vision's medal (Tools/quest-vision-menu-plan.md), drawn here, no game art in it:
 Textures/QuestMedal.tga (the coin, its groove empty), Textures/QuestMedalRing.tga (the gold that fills the groove),
-Textures/QuestSpeech.tga (the bubble on it for someone to talk to) and Textures/QuestShaft.tga (the light over a quest object).
+Textures/QuestMedalHalfL.tga and QuestMedalHalfR.tga (its left and right half, for a mob with two objectives),
+Textures/QuestMedalSplit.tga (the two bars between them), Textures/QuestSpeech.tga (the bubble on it for someone to talk to) and Textures/QuestShaft.tga (the light over a quest object).
 python -I Tools/quest-medal-textures.py"""
 import pathlib
 import numpy as np
@@ -34,7 +35,13 @@ coin += (np.array([16, 11, 7]) - coin) * edge(0.93, 0.035)[..., None]
 save("QuestMedal", coin, 1 - edge(0.965, 0.055))
 gold = np.ones((BIG, BIG, 3)) * [255, 207, 63]
 gold += (np.array([255, 232, 140]) - gold) * np.clip(1 - np.abs(r - 0.765) / 0.075, 0, 1)[..., None]
-save("QuestMedalRing", gold, edge(0.685, 0.05) * (1 - edge(0.85, 0.05)))
+groove = edge(0.685, 0.05) * (1 - edge(0.85, 0.05))
+save("QuestMedalRing", gold, groove)
+# (Split: a bar of the coin's own rim across the groove at the top and bottom, and the gold stopping short of it.
+# QuestMarks.lua SPLIT_GAP is where the gold starts, as a part of the circle.)
+for name, side in (("L", -x), ("R", x)):
+    save("QuestMedalHalf" + name, gold, groove * np.clip((side - 0.115) / 0.05 + 0.5, 0, 1))
+save("QuestMedalSplit", rim, edge(0.67, 0.05) * (1 - edge(0.88, 0.05)) * (1 - np.clip((np.abs(x) - 0.05) / 0.05 + 0.5, 0, 1)))
 
 
 def speech(n=512):

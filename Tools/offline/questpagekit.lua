@@ -54,7 +54,8 @@ end }
 C_QuestLog.GetNumQuestLogEntries = function() return 1 end
 ns.LogQuestID = function() return 12 end
 C_QuestLog.GetQuestObjectives = function()
-	return { { type = "monster", text = have .. "/15 Defias Smuggler slain", numFulfilled = have, numRequired = 15, finished = false } }
+	return { { type = "monster", text = have .. "/15 Defias Smuggler slain", numFulfilled = have, numRequired = 15, finished = false },
+		{ type = "item", text = "0/15 Red Leather Bandana", numFulfilled = 0, numRequired = 15, finished = false } }
 end
 
 -- (The stand-in's textures don't say what they hold.)
@@ -94,7 +95,7 @@ do
 	C_QuestLog.UnitIsRelatedToActiveQuest = function(unit) if unit == "softinteract" then return false end return Related and Related(unit) end
 	C_QuestLog.GetQuestObjectives = function(id)
 		local list = Goals(id)
-		list[2] = { type = "item", text = trap.caught .. "/7 Half-Eaten Fish", numFulfilled = trap.caught, numRequired = 7, finished = false }
+		list[3] = { type = "item", text = trap.caught .. "/7 Half-Eaten Fish", numFulfilled = trap.caught, numRequired = 7, finished = false }
 		return list
 	end
 	C_NamePlate.GetNamePlateForUnit = function(unit) return unit == "softinteract" and TrapThere() and TRAP_PLATE or nil end
@@ -191,7 +192,7 @@ local other = CreateFrame("Frame", nil, plate.UnitFrame):CreateTexture(nil, "OVE
 ns.SetQuestMark(other, "nameplate1")
 ns.QuestMarkShows()[other].unit = "player"
 other.IsVisible = mark.IsVisible
-Go("a mark on someone else", 2, "3") -- (the medal, and Quest Sense: the other looks are proven)
+Go("a mark on someone else", 2, "world") -- (the medal, and Quest Sense: the other looks are proven)
 print(fails == 0 and "PASS all" or ("FAIL " .. fails))
 -- luacheck: pop
 os.exit(fails == 0 and 0 or 1)

@@ -240,44 +240,55 @@ end
 
 -- true / false from the tooltip lines, or nil when they can't say.
 local lineRead -- (the words of the line that made the last yes, for its mark: nil if secret)
+local lineRead2 -- (and of the next one still open, with other words: the medal's second half. A party's lines repeat yours.)
 local function FromTooltip(unit)
-	lineRead = nil
+	lineRead, lineRead2 = nil, nil
 	if not (C_TooltipInfo and C_TooltipInfo.GetUnit) then
 		return nil
 	end
 	local objective = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.QuestObjective
 	local friendly = IsFriendly(unit)
+	local open = false
 	local ok, found = pcall(function()
 		local data = C_TooltipInfo.GetUnit(unit)
 		local lines = data and data.lines
 		if type(lines) ~= "table" then
 			return nil
 		end
+		local first
 		for _, line in ipairs(lines) do
 			local text = line.leftText
+			local counts = false
 			if objective and line.type == objective then
 				local done = line.completed
 				if done == nil then
 					done = TextDone(text)
 				end
-				if not done and not (friendly and IsBarLine(text)) and not IsDoneQuestLine(text) then
-					lineRead = type(text) == "string" and Known(text) and text or nil
-					return true
-				end
+				counts = not done and not (friendly and IsBarLine(text)) and not IsDoneQuestLine(text)
 			elseif type(text) == "string" and Known(text) and text:find("^%s*%-%s*%d+%s*/%s*%d+") then
 				-- (Clients without line kinds: " - 5/7 Thistle Boar slain".)
-				if not TextDone(text) and not IsDoneQuestLine(text) then
-					lineRead = text
-					return true
+				counts = not TextDone(text) and not IsDoneQuestLine(text)
+			end
+			if counts then
+				local words = type(text) == "string" and Known(text) and text or nil
+				if not open then
+					open, lineRead = true, words
+					if not words then return true end -- (can't be read: nor told from a next one)
+				elseif words then
+					first = first or Normalize(lineRead)
+					if Normalize(words) ~= first then
+						lineRead2 = words
+						return true
+					end
 				end
 			end
 		end
-		return false
+		return open
 	end)
 	if ok then
 		return found
 	end
-	return nil
+	return open or nil -- (a line past the first couldn't be read: still a yes)
 end
 
 -- Classic gives units no quest lines (and UnitIsRelatedToActiveQuest says no):
@@ -528,6 +539,7 @@ function ns.IsQuestMob(unit, fresh)
 		held = held or {}
 		held.quest, held.at = Read(unit), now
 		held.line, held.goal = held.quest and lineRead or nil, nil
+		held.line2, held.goal2 = held.quest and lineRead2 or nil, nil
 		held.noes = not held.quest and (held.noes or 0) + 1 or 0
 		tokenAnswers[unit] = held
 		return held.quest
@@ -560,13 +572,15 @@ function ns.IsQuestMob(unit, fresh)
 	answer = answer or {}
 	answer.quest, answer.at = Read(unit), now
 	answer.line, answer.goal = answer.quest and lineRead or nil, nil
+	answer.line2, answer.goal2 = answer.quest and lineRead2 or nil, nil
 	answer.noes = not answer.quest and (answer.noes or 0) + 1 or 0
 	answers[guid] = answer
 	return answer.quest
 end
 
 -- What a quest mob is for, by the kept answer (no read of its own): { kind, share, key, quest }, or nil where its words
--- can't be read or aren't in the log. Matched once an answer, kept with it.
+-- can't be read or aren't in the log. Matched once an answer, kept with it. Then its second one still open, if it has
+-- two and both have a count (the medal's rim is split between them).
 local NO_GOAL = {}
 function ns.QuestMobGoal(unit)
 	if not unit or not Known(unit) then return nil end
@@ -577,8 +591,11 @@ function ns.QuestMobGoal(unit)
 	if not answer.goal then
 		answer.goal = answer.line and Goals()[Normalize(answer.line)] or NO_GOAL
 		if answer.goal.done then answer.goal = NO_GOAL end
+		local second = answer.line2 and answer.goal.share and Goals()[Normalize(answer.line2)]
+		answer.goal2 = second and second.share and not second.done and second or nil
 	end
-	return answer.goal ~= NO_GOAL and answer.goal or nil
+	if answer.goal == NO_GOAL then return nil end
+	return answer.goal, answer.goal2
 end
 
 -- NPCs you use a quest's item on ("Renewal for the Weary": 1/10 Sunwell
@@ -980,10 +997,10 @@ ns.QuestMarkIconSource = {
 
 -- (Which look: questMarkLook, QuestMarks.lua's list. The drawn ones are drawn there; the rest are one icon, here:
 -- "diamond" the mark it always had, "own" and "none" the two picked below. none: the target frame's and Flare's still.)
-local shows = setmetatable({}, { __mode = "k" }) -- [texture] = { size, kind, share, key, at }
-local function Paint(texture, own, kind, size, icon, share)
+local shows = setmetatable({}, { __mode = "k" }) -- [texture] = { size, kind, share, share2, key, key2, at }
+local function Paint(texture, own, kind, size, icon, share, share2)
 	local passive = kind == "passive"
-	if ns.DrawQuestMark(texture, own, size, icon, share, passive) then return end
+	if ns.DrawQuestMark(texture, own, size, icon, share, passive, share2) then return end
 	texture:SetDesaturated(false)
 	texture:SetVertexColor(1, 1, 1)
 	local key = kind == "enemy" and "questMarkStyleEnemy" or "questMarkStyle"
@@ -1017,7 +1034,8 @@ end
 
 local function PaintMark(texture)
 	local what = shows[texture]
-	Paint(texture, ns.Setting("questMarkLook"), marks[texture], what and what.size or 24, what and what.kind, what and what.share)
+	Paint(texture, ns.Setting("questMarkLook"), marks[texture], what and what.size or 24, what and what.kind, what and what.share,
+		what and what.share2)
 end
 -- (The page's picture and tiles: a mark in a look, for no unit: kind "normal", "enemy" or "passive", icon what to do.)
 ns.PaintQuestLook = Paint
@@ -1126,21 +1144,22 @@ function ns.SetQuestMark(texture, unit)
 		what = {}
 		shows[texture] = what
 	end
-	local icon, share, key = nil, nil, nil
+	local icon, share, key, share2, key2 = nil, nil, nil, nil, nil
 	if not unit then
 		icon, share = "object", 0
 	elseif ns.QuestLookDrawn(ns.Setting("questMarkLook")) or ns.Setting("questMarkBurst") then
-		local goal = ns.QuestMobGoal(unit)
+		local goal, second = ns.QuestMobGoal(unit)
 		if goal then
 			-- (Someone you can't fight: to talk to, whatever the quest log calls it.)
 			icon, share, key = kind == "enemy" and goal.kind or kind == "normal" and "talk" or nil, goal.share, goal.key
+			if second then share2, key2 = second.share, second.key end
 		end
 	end
-	what.key, what.at, what.unit = key, GetTime(), unit
-	if marks[texture] == kind and what.kind == icon and what.share == share then
+	what.key, what.key2, what.at, what.unit = key, key2, GetTime(), unit
+	if marks[texture] == kind and what.kind == icon and what.share == share and what.share2 == share2 then
 		return
 	end
-	marks[texture], what.kind, what.share = kind, icon, share
+	marks[texture], what.kind, what.share, what.share2 = kind, icon, share, share2
 	PaintMark(texture)
 	if not watching and Settings and Settings.SetOnValueChangedCallback then
 		watching = true
@@ -1165,7 +1184,7 @@ function ns.QuestMarkShows() return shows end
 function ns.QuestBurstFor(key)
 	local now, best, rank = GetTime(), nil, 0
 	for texture, what in pairs(shows) do
-		if what.key == key then
+		if what.key == key or what.key2 == key then
 			local up = ns.Flag(texture:IsVisible()) == true
 			local own = not up and now - (what.at or 0) < JUST_GONE and 3 or up and (what.unit == "target" and 2 or 1) or 0
 			if own > rank then best, rank = texture, own end

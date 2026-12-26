@@ -71,11 +71,12 @@ UnitPlayerControlled = function() return false end
 UnitIsDead, UnitIsDeadOrGhost = function() return false end, function() return false end
 UnitName = function(unit) return LINES[unit] and ("Mob " .. unit:sub(-1)) or "You" end
 IsInInstance = function() return false, "none" end
+local MORE = {} -- [unit] = more lines of its tooltip
 C_TooltipInfo = C_TooltipInfo or {}
 C_TooltipInfo.GetUnit = function(unit)
 	if not LINES[unit] then return nil end
 	return { lines = { { type = 2, leftText = UnitName(unit) }, { type = 17, leftText = "Quest 11", id = 11 },
-		{ type = 8, leftText = " - " .. LINES[unit], completed = false } } }
+		{ type = 8, leftText = " - " .. LINES[unit], completed = false }, unpack(MORE[unit] or {}) } }
 end
 local function LogChanged()
 	wow.Fire("QUEST_LOG_UPDATE")
@@ -134,6 +135,75 @@ if reads.nameplate1[1] then
 	local kept = collectgarbage("count") - before
 	collectgarbage("restart")
 	Check("the same mark again: nothing made", kept < 40, ("%.1f KB for 1000"):format(kept))
+
+	-- Two objectives: the rim in two.
+	do
+		local paw = QUESTS[11][2]
+		local function Line(text, completed) return { type = 8, leftText = text, completed = completed or false } end
+		local function Two(more)
+			MORE.nameplate1 = more
+			LogChanged()
+			local _, goal, second = Goal("nameplate1")
+			ns.SetQuestMark(texture, "nameplate1")
+			return goal, second
+		end
+		Check("one objective: no halves made", art.bars == nil and art.left == nil)
+		local goal, second = Two({ Line(" - Gnoll Paw: 2/5") })
+		Check("two: the first's and the second's", goal.share == 3 / 8 and second and second.share == 0.4 and second.kind == "loot")
+		Check("the first's icon, two halves, no whole rim", art.kind == "kill" and art.bars:IsShown() and art.left:IsShown()
+			and art.right:IsShown() and not art.ring:IsShown() and not art.full:IsShown())
+		Check("left from the bottom up, right too", art.left.share > 0.5 and art.left.share < 0.75 and art.right.share < 0.5
+			and art.right.share > 0.25, tostring(art.left.share) .. " " .. tostring(art.right.share))
+		local lit = 0
+		local Play = art.lit.Play
+		art.lit.Play = function(...) lit = lit + 1 return Play(...) end
+		paw.numFulfilled = 3
+		Two(MORE.nameplate1)
+		Check("the second goes up: it flashes", lit == 1 and art.share2 == 0.6, lit)
+		paw.numFulfilled = 0
+		Two(MORE.nameplate1)
+		Check("none of the second: its half empty, still split", art.bars:IsShown() and art.left:IsShown() and not art.right:IsShown())
+		paw.numFulfilled = 2
+		art.lit.Play = nil
+		_, second = Two({ Line(" - Gnoll Brute slain: 5/8") })
+		Check("a party member's line, the same words: one rim", second == nil and not art.bars:IsShown() and art.ring:IsShown())
+		_, second = Two({ Line(" - Gnoll Brute slain: 5/8"), Line(" - Gnoll Paw: 2/5") })
+		Check("...and yours past it found", second ~= nil and art.bars:IsShown())
+		_, second = Two({ Line(" - Gnoll Paw: 5/5", true) })
+		Check("the second done: one rim", second == nil and art.ring:IsShown() and not art.left:IsShown() and not art.right:IsShown())
+		_, second = Two({ Line("Speak with Brennick") })
+		Check("a second with no count: one rim", second == nil and art.ring:IsShown())
+		_, second = Two({ Line(" - Some other words: 1/4") })
+		Check("a second not in the log: one rim", second == nil and art.ring:IsShown())
+		-- (A line past the first that can't be read: still a quest mob, its first objective shown.)
+		goal, second = Two({ setmetatable({}, { __index = function() error("a secret was compared") end }) })
+		Check("an unreadable second line: the first's still there", goal and goal.share == 3 / 8 and second == nil)
+		Two({ Line(" - Gnoll Paw: 2/5") })
+		db.questMarkFills = false
+		ns.RepaintQuestMarks(true)
+		Check("Fills off: no halves", not art.bars:IsShown() and not art.left:IsShown() and not art.right:IsShown())
+		db.questMarkFills = true
+		db.questMarkLook = "bang"
+		ns.RepaintQuestMarks()
+		Check("another look: no halves", not art.bars:IsShown() and not art.left:IsShown())
+		db.questMarkLook = "medal"
+		ns.RepaintQuestMarks()
+		Check("the medal back: split again", art.bars:IsShown())
+		local at
+		local Burst = ns.PlayQuestBurst
+		ns.PlayQuestBurst = function(anchor) at = anchor end
+		ns.QuestMarkShows()[friend].key = nil -- (a mark of the same objective, as good a place)
+		ns.QuestBurstFor(ns.QuestMarkShows()[texture].key2)
+		Check("the second done: its burst on the same mark", at == texture)
+		ns.PlayQuestBurst = Burst
+		collectgarbage() collectgarbage("stop")
+		local had = collectgarbage("count")
+		for _ = 1, 1000 do ns.SetQuestMark(texture, "nameplate1") end
+		had = collectgarbage("count") - had
+		collectgarbage("restart")
+		Check("a split one again: nothing made", had < 40, had)
+		Two(nil)
+	end
 
 	-- The burst.
 	local bursts = {}

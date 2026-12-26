@@ -38,6 +38,8 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 | Q29 | The rewards' numbers (coins, experience) on Parchment in dark ink, no outline (the user, 2026-12-25), still white and outlined on the other looks? | both | YES; forever in game, retail offline | run 9 |
 | Q30 | Dialogue and Quest item button off and hidden for a new player (the user, 2026-12-25: "i dont see a lot of value"): Marks alone, the picture's shorter story right, their rows back for who has them on? | forever | YES: in game on Forever; offline on both clients (questpage, questpagematrix) | run 10 |
 | Q31 | The coin and rim at 64 px with no hairline, the bag's second copy at 0.6 on the coin (the user, 2026-12-26: today's look low res): smooth at game size, and how soft twice as big? | forever | YES: no dots, no steps, still clean twice as big; the bubble's three dots come out uneven at game size (its own 128 px art, not touched) | run 11 |
+| Q32 | A mob with two objectives open: the rim in two halves (the user, 2026-12-26). Does the right one, a swipe NOT reversed, draw from the bottom up standing still, and do the halves read at 28 px? | forever | YES: bottom up on both sides at 0, 2, 10, 30, 50, 90 and 100%, still, legible at game size | run 12 (q9bd2) shot |
+| Q33 | On a real mob of two quests: both read from its tooltip, each half at its own count? | forever | YES (Southsea Freebooter: hats 0/20, kills 3/10) | run 12 (q9bd2) |
 
 ## Plan tree
 - Q25 a seam or a doubled blotch: a wider middle piece. Q27 no: the ring from Forever's frame corner, or our own art.
@@ -49,6 +51,7 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 - Q7 the tooltip later than the log: read again SETTLE seconds after, as QuestMobs.lua does for its yes or no.
 - Q8 medals dimmed too: no dim in Quest Sense. The shots at 30, 50, 70% pick the start value.
 
+- Q32 the right half blank or from the top: SetReverse(true) with a mirrored start (it fills from the top down), the left one as it is.
 - Q15 it can be seen: the burst goes on the dead mob's mark, ended if its plate comes back. Not seen: stays over you.
 - Q13 a ring that doesn't fade: drawn rings. Q12 cut or covered: that line fixed, only step 1 again.
 
@@ -66,6 +69,7 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 | 9 | 2026-12-25 | questpage talk (q9283, Forever, rogue, Goldshire): 16 pass, 0 fail, 0 errors | Q28, Q29 | Q27: retail not run, the user's decision; the talk list, a campaign page and a reward choice only offline |
 | 10 | 2026-12-25 | questpage page (qc62a, Forever, rogue, Goldshire): 9 pass, 0 fail, 0 errors | Q30 | Q11, Q27 (retail) only: not run, the user's decision |
 | 11 | 2026-12-26 | questpage looks (q6572, Forever, hunter, Teldrassil): the shot, 0 errors | Q31 | on a real nameplate, retail: not in this run |
+| 12 | 2026-12-26 | questpage two back (q9bd2, Forever, druid 43, Tanaris): 3 pass, 0 fail, 0 errors | Q32, Q33 | an objective finishing on a real mob (the rim whole again, its burst on that mark): offline only; retail |
 
 ## Reevaluation before run 4
 - Broke: runs 1 to 3 proved Quest Sense on mobs only. Its object half rested on QuestGlow.lua, whose ledger (questglow-lock.md, Q6) already

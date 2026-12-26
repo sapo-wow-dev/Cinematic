@@ -97,6 +97,25 @@ Steps.DefineNeed("questPageMob", {
 	end,
 	line = function(info) return ("%d quest mob plate(s)%s"):format(info.count or 0, info.fight and ", in a fight" or "") end,
 })
+-- A mob up near you with two objectives open: its unit, its two goals.
+local function TwoMob()
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = Steps.UnitOf(plate)
+		if unit and plate.UnitFrame and ns.Reachable(plate) and ns.IsQuestMob(unit) then
+			local goal, second = ns.QuestMobGoal(unit)
+			if second then return unit, goal, second end
+		end
+	end
+end
+Steps.DefineNeed("questPageTwo", {
+	ask = "Stand near a mob you need for TWO quest objectives (a Southsea Pirate: hats and kills), facing it, out of a fight.",
+	read = function(_, info)
+		info.fight = InCombatLockdown() and true or false
+		info.two = TwoMob() ~= nil
+		return info.two and not info.fight
+	end,
+	line = function(info) return ("a mob with two open: %s%s"):format(info.two and "yes" or "no", info.fight and ", in a fight" or "") end,
+})
 local function Ready(r)
 	if ns.TestKit.PlateSetupMode ~= "crowd" then
 		if not Steps.Need(r, "outOfFight") then return false end
@@ -570,6 +589,54 @@ ns.TestKit.Define({
 			end
 			r:Shot("every look: twice as big, game size, at 35%; the three lights", { behind = panel })
 			panel:Hide()
+		end },
+		{ key = "two", title = "a mob with two objectives",
+			proven = "questpage run 12 (q9bd2): both halves drawn, a Southsea Freebooter's each at its own count", run = function(r)
+			AsNew(r, true)
+			r:Prompt("The split rim drawn. HANDS OFF.", nil, nil, nil, true)
+			local panel = Panel()
+			shown[#shown + 1] = panel
+			for i, spec in ipairs({ { 0.3 }, { 0, 0 }, { 0, 0.3 }, { 0.5, 0.3 }, { 0.9, 0.1 }, { 0.02, 0.98 }, { 1, 1 } }) do
+				for line, big in ipairs({ 3, 1 }) do
+					local holder = CreateFrame("Frame", nil, panel)
+					local size = 28 * big
+					holder:SetSize(size, size)
+					holder:SetPoint("CENTER", panel, "TOPLEFT", 50 + (i - 1) * 90, line == 1 and -70 or -160)
+					local texture = holder:CreateTexture(nil, "OVERLAY")
+					texture:SetAllPoints()
+					ns.PaintQuestLook(texture, "medal", "enemy", size, i % 2 == 0 and "kill" or "loot", spec[1], spec[2])
+				end
+			end
+			r:Sleep(0.5)
+			r:Shot("left / right: 30% whole, 0/0, 0/30, 50/30, 90/10, 2/98, 100/100; three times as big, game size", { behind = panel })
+			panel:Hide()
+			if ns.TestKit.PlateSetupMode ~= "crowd" then
+				if not Steps.Need(r, "outOfFight") then return end
+				r:PlateSetup("crowd")
+			end
+			ns.TestKit.CloseSettings()
+			if not Steps.Need(r, "questPageTwo") then return r:Skip("no mob with two objectives open") end
+			r:Prompt("Stand still, the mob in view. HANDS OFF now.", nil, nil, nil, true)
+			r:Sleep(1.5)
+			local split, wrong = 0, {}
+			for _, mark in ipairs((Marks())) do
+				local goal, second = ns.QuestMobGoal(mark[2])
+				local art = ns.QuestMarkArt(mark[1])
+				if goal and art then
+					local bars = art.bars and art.bars:IsShown() or false
+					local halves = art.share == goal.share and art.share2 == (second and second.share)
+						and bars == (second ~= nil)
+						and (not second or not art.ring:IsShown() and not art.full:IsShown()
+							and art.left:IsShown() == (goal.share > 0) and art.right:IsShown() == (second.share > 0))
+					r:Log(("%s: %s %s, second %s %s"):format(Steps.Show(UnitName(mark[2])), Steps.Show(goal.key), Steps.Show(goal.share),
+						Steps.Show(second and second.key), Steps.Show(second and second.share)))
+					if second then split = split + 1 end
+					if not halves then wrong[#wrong + 1] = Steps.Show(goal.key) end
+				end
+			end
+			r:Verdict(split > 0, ("marks split in two: %d"):format(split))
+			r:Verdict(#wrong == 0, "every rim as its mob's objectives stand " .. table.concat(wrong, ", "))
+			r:Shot("a split rim in the world")
 		end },
 		{ key = "world", title = "by a quest mob",
 			proven = "questpage run 3 (q42b6): marks only while Quest Sense is lit, CineMode on", run = function(r)

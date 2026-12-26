@@ -78,21 +78,48 @@ local function Fill(cooldown)
 	cooldown:SetCooldown(GetTime() - share * 100, 100)
 	if cooldown.Pause then cooldown:Pause() end
 end
-local function Coin(art)
-	art.coin = Tex(art, T .. "QuestMedal", "ARTWORK", 1)
-	art.full = Tex(art, T .. "QuestMedalRing", "ARTWORK", 2)
+-- A ring of the coin's: none of it shown till it's filled.
+local function Ring(art, file, reverse)
 	local cooldown = CreateFrame("Cooldown", nil, art)
 	cooldown:SetPoint("CENTER")
-	cooldown:SetSwipeTexture(T .. "QuestMedalRing")
+	cooldown:SetSwipeTexture(T .. file)
 	cooldown:SetSwipeColor(1, 1, 1, 1)
-	cooldown:SetReverse(true)
+	cooldown:SetReverse(reverse)
 	cooldown:SetDrawEdge(false)
 	cooldown:SetDrawBling(false)
 	cooldown:SetHideCountdownNumbers(true)
 	cooldown.noCooldownCount = true -- (no other addon's numbers on it)
 	cooldown:SetFrameLevel(art:GetFrameLevel() + 1)
 	ns.TimedSetScript("Visions/QuestMarks.lua", cooldown, "OnShow", Fill) -- (hidden and back with its plate: set again)
-	art.ring = cooldown
+	return cooldown
+end
+-- Fills it to share of the circle, clockwise from the top (not reversed: what's left past that); nil: hidden.
+local function SetRing(ring, share, size)
+	ring:SetSize(size, size)
+	ring.share = share
+	ring:SetShown(share ~= nil)
+	if share then Fill(ring) end
+end
+local function Coin(art)
+	art.coin = Tex(art, T .. "QuestMedal", "ARTWORK", 1)
+	art.full = Tex(art, T .. "QuestMedalRing", "ARTWORK", 2)
+	art.ring = Ring(art, "QuestMedalRing", true)
+end
+-- The rim in two, for a mob with two objectives open: the first's half on the left, the second's on the right, each
+-- filling from the bottom up. Made the first time a mark has two. SPLIT_GAP: where the gold starts by the bars, as a
+-- part of the circle (Tools/quest-medal-textures.py).
+local SPLIT_GAP = 0.022
+local function Split(art, size, left, right)
+	if not art.bars then
+		if not left then return end
+		art.bars = Tex(art, T .. "QuestMedalSplit", "ARTWORK", 2)
+		art.left, art.right = Ring(art, "QuestMedalHalfL", true), Ring(art, "QuestMedalHalfR", false)
+	end
+	art.bars:SetShown(left ~= nil)
+	art.bars:SetSize(size, size)
+	local arc = 0.5 - 2 * SPLIT_GAP
+	SetRing(art.left, left and left > 0 and 0.5 + SPLIT_GAP + math.min(1, left) * arc or nil, size)
+	SetRing(art.right, left and right > 0 and 0.5 - SPLIT_GAP - math.min(1, right) * arc or nil, size)
 end
 local function Art(texture)
 	local art = arts[texture]
@@ -124,9 +151,9 @@ local function Art(texture)
 end
 
 -- Draws texture's mark in look at size: kind what to do (kill, loot, talk, object; nil: the !), share how far along
--- (0 to 1; nil: not known), gray one there's nothing to do with. look nil, or not one of these: gone, the texture itself
+-- (0 to 1; nil: not known), share2 its second objective's (nil: just one), gray one there's nothing to do with. look nil, or not one of these: gone, the texture itself
 -- back. Set again only as one of them changed. Gives whether it drew it.
-function ns.DrawQuestMark(texture, look, size, kind, share, gray)
+function ns.DrawQuestMark(texture, look, size, kind, share, gray, share2)
 	local art = arts[texture]
 	if not DRAWN[look] then
 		if art and art:IsShown() then
@@ -139,11 +166,15 @@ function ns.DrawQuestMark(texture, look, size, kind, share, gray)
 	art = art or Art(texture)
 	if look == "bang" or not ICONS[kind or ""] then kind = "bang" end
 	if look ~= "medal" then share = nil end
+	if share == nil then share2 = nil end
 	gray = gray and true or false
-	local was = art.share
-	if art.look == look and art.size == size and art.kind == kind and was == share and art.gray == gray then return true end
-	local grew = art.look == look and art.kind == kind and type(was) == "number" and type(share) == "number" and share > was
-	art.look, art.size, art.kind, art.share, art.gray = look, size, kind, share, gray
+	local was, was2 = art.share, art.share2
+	if art.look == look and art.size == size and art.kind == kind and was == share and was2 == share2 and art.gray == gray then
+		return true
+	end
+	local grew = art.look == look and art.kind == kind and type(was) == "number" and type(share) == "number"
+		and (share > was or was2 ~= nil and share2 ~= nil and share2 > was2)
+	art.look, art.size, art.kind, art.share, art.share2, art.gray = look, size, kind, share, share2, gray
 	texture:SetAlpha(0)
 	art:Show()
 	local icon, pick = IconFor(kind)
@@ -167,15 +198,13 @@ function ns.DrawQuestMark(texture, look, size, kind, share, gray)
 		art.coin:SetDesaturated(gray)
 		-- (None and all are drawn without the cooldown; not known: a plain full rim, never a guessed part of it.)
 		local fills = medal and not gray and ns.Setting("questMarkFills") ~= false
-		local full = fills and (share == nil or share >= 1)
-		local part = fills and not full and share > 0
+		local two = fills and share2 ~= nil
+		local full = fills and not two and (share == nil or share >= 1)
+		local part = fills and not two and not full and share > 0
 		art.full:SetShown(full and true or false)
 		art.full:SetSize(size, size)
-		local ring = art.ring
-		ring:SetSize(size, size)
-		ring.share = part and share or nil
-		ring:SetShown(part and true or false)
-		if part then Fill(ring) end
+		SetRing(art.ring, part and share or nil, size)
+		Split(art, size, two and share or nil, share2)
 	end
 	local shaft = art.shaft
 	if look == "beacon" and not shaft then

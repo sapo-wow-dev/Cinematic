@@ -39,7 +39,8 @@ The mock left these settings of today's out. They stay, on the row they belong t
 - Near-black coin, gold rim, a bright icon by kind: sword (kill), bag (loot), bubble (talk). The kind comes from
   matching the tooltip's line to the quest log's objective. No match: the gold !.
 - The ring fills with that objective's count, read from the quest log, which has it at the kill, in a fight too. It is a
-  paused cooldown with our ring as its swipe; none and all are drawn without one. A mob on several quests: its first unfinished line.
+  paused cooldown with our ring as its swipe; none and all are drawn without one. A mob on several quests: its first unfinished line,
+  and the rim in two halves with its second one (left the first, right the second; the user, 2026-12-26).
 - **Where the words are secret** (enemy mobs in dungeons and battlegrounds, tested on Forever): no count and no kind
   can be read. Then a medal with a plain full rim and the gold !, never a guessed number.
 - The coin, rim and ring ship as our own drawn textures. The icon is the game's own,
