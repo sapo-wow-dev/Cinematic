@@ -21,8 +21,7 @@ local function Advance(seconds)
 				pcall(timer.fn)
 			end
 		end
-		local wave = select(5, ns.QuestSenseState())
-		loops.sense = wave and wave:GetParent()
+		loops.sense = select(7, ns.QuestSenseState())
 		for _, loop in pairs(loops) do
 			local update = loop:IsShown() and loop:GetScript("OnUpdate")
 			if update then update(loop, 0.05) end
@@ -189,7 +188,7 @@ local lit, left, level = ns.QuestSenseState()
 Check("dark as set after its fade", lit and math.abs(level - 0.4) < 0.01 and left > 4.5, level)
 Advance(1)
 local looping = select(4, ns.QuestSenseState())
-Check("then no loop", not looping)
+Check("its loop runs while it's lit (a soft ring every 2 s)", looping)
 Advance(5)
 lit, left, level, looping = ns.QuestSenseState()
 _ = left
@@ -218,6 +217,104 @@ Check("...all of them while it's lit", ns.QuestMobsShow("mark") and ns.QuestMobs
 Cinematic_QuestSense()
 db.questSense = false
 Check("Quest Sense off: the marks show as ever", ns.QuestMobsShow("mark"))
+
+-- The wave: to your feet, out, a soft ring each 2 s, gone as it ends.
+db.questSenseDim, db.questMarkLook = 0.4, "medal"
+db.questSense, db.questSenseOnly, db.questMobsMark = true, false, false
+ns.ShoulderYouShift = function() return -120 end
+Cinematic_QuestSense()
+local wave = select(5, ns.QuestSenseState())
+-- (The stand-in keeps no size or alpha of a texture: kept here.)
+local function Keep(texture)
+	if texture.kept then return texture.kept end
+	local kept = { alpha = 1, wide = 0 }
+	texture.kept = kept
+	texture.SetSize = function(_, w) kept.wide = w end
+	texture.SetAlpha = function(_, a) kept.alpha = a end
+	return kept
+end
+local edge = Keep(wave.rings[1])
+Advance(0.1)
+Check("it gathers first, nothing dark", wave.rings[1]:IsShown() and select(3, ns.QuestSenseState()) == 0)
+local close = edge.wide
+Advance(0.3)
+Check("then runs out, bright, from where you stand", edge.wide > close * 3 and wave.rings[4]:IsShown() and wave.x < 0 and wave.y < 0,
+	edge.wide)
+local most = 0
+for _ = 1, 8 do Advance(0.05) most = math.max(most, (select(3, ns.QuestSenseState()))) end
+Check("a touch darker than set for a moment, never past 60%", most <= 0.6, most)
+Advance(0.9)
+Check("out: no ring up", not wave.rings[1]:IsShown() and not wave.up)
+Advance(0.6)
+Check("a soft one 2 s on", wave.rings[1]:IsShown() and edge.alpha < 0.35, edge.alpha)
+Advance(5)
+Check("over: nothing up, no loop", not wave.up and not select(4, ns.QuestSenseState()))
+db.questSenseDim = 0
+Cinematic_QuestSense()
+Advance(0.4)
+Check("Dims the world at 0: never dark", select(3, ns.QuestSenseState()) == 0)
+Cinematic_QuestSense()
+Advance(2)
+db.questSenseDim = 0.4
+
+-- The marks answer: near, then further off; bigger while it's lit, as they were after.
+do
+	local a, b, targets = CreateFrame("Frame"), CreateFrame("Frame"), CreateFrame("Frame")
+	local near, far, tex = a:CreateTexture(), b:CreateTexture(), targets:CreateTexture()
+	for texture, unit in pairs({ [near] = "nameplate1", [far] = "nameplate2", [tex] = "target" }) do
+		ns.SizeQuestMark(texture, texture:GetParent())
+		ns.SetQuestMark(texture, unit)
+	end
+	local fight = false
+	local Lock, Close = InCombatLockdown, CheckInteractDistance
+	InCombatLockdown = function() return fight end
+	CheckInteractDistance = function(unit) if fight then error("ADDON_ACTION_BLOCKED") end return unit == "nameplate1" end
+	local function Big(texture) return ns.QuestMarkArt(texture).senseScale or 1 end
+	db.questMobsMark = true
+	Cinematic_QuestSense()
+	Advance(0.3)
+	local answers, shines = ns.QuestSenseAnswers()
+	Check("before the wave gets there: as they were", Big(near) == 1 and Big(far) == 1, Big(near))
+	Advance(0.15)
+	Check("the near one first", Big(near) > 1 and Big(far) == 1, Big(near) .. " " .. Big(far))
+	Advance(0.2)
+	Check("then the further", Big(far) > 1 and shines[far].flash:IsShown(), Big(far))
+	Advance(2)
+	Check("they stay a little bigger", Big(near) == 1.25 and Big(far) == 1.25 and answers[near].done, Big(near))
+	Check("not the target frame's", answers[tex] == nil and Big(tex) == 1)
+	b:Hide()
+	far.IsVisible = function() return false end
+	Advance(0.5)
+	Check("a plate gone: its mark as it was", Big(far) == 1 and answers[far] == nil, Big(far))
+	b:Show()
+	far.IsVisible = nil
+	Advance(0.6)
+	Check("one that comes up later answers at once", Big(far) > 1, Big(far))
+	Cinematic_QuestSense()
+	Advance(1.5)
+	Check("over: all as they were", Big(near) == 1 and Big(far) == 1 and not shines[near]:IsShown() and next(answers, "round") == nil
+		or Big(near) == 1 and Big(far) == 1 and not shines[near]:IsShown() and answers[near] == nil and answers[far] == nil, Big(near))
+	fight = true
+	Cinematic_QuestSense()
+	Advance(1)
+	Check("in a fight: no distance asked, all answer", Big(near) > 1 and Big(far) > 1, Big(near))
+	local shaft = Keep(shines[near].shaft)
+	for _, look in ipairs({ "diamond", "beacon", "none" }) do
+		Cinematic_QuestSense()
+		Advance(1.5)
+		db.questMarkLook = look
+		ns.RepaintQuestMarks()
+		Cinematic_QuestSense()
+		Advance(1)
+		Check(look .. ": answers as it can", (answers[near] ~= nil) == (look ~= "none") and (look ~= "beacon" or shaft.alpha == 0))
+	end
+	Cinematic_QuestSense()
+	Advance(1.5)
+	db.questMarkLook, db.questMobsMark = "medal", false
+	ns.RepaintQuestMarks()
+	InCombatLockdown, CheckInteractDistance = Lock, Close
+	for _, frame in ipairs({ a, b, targets }) do frame:Hide() end
+end
 
 -- A real plate's mark goes as the marks stop, and comes back at once (PlateParts' own pass; it stayed up: q3967).
 local plate = CreateFrame("Frame")

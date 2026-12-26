@@ -7,8 +7,11 @@ Date: 2026-12-25. Runs: 5 (budget 3), 0 wasted. Ledger: Tools/tests/quest-vision
   run 3 q42b6 questpage page world kill back | why next-build | answers: Q14 marks only while Quest Sense is lit, CineMode on; Q12 the Key box has words, no crate behind the dialogue; the medal's ring against the log after a kill; Q16 cost of a mark set again | forever DONE pass=18 fail=0 skip=0
   run 4 q4053 questpage objects | why new-question | answers: Q17 to Q20: an unknown trap lights and where the light sits, reach behind and in front, kind learned from loot, ClosestGameObjectPosition | forever DONE pass=5 fail=2 skip=0
   run 5 qf245 questpage objects | why next-build | answers: Q17, Q18: where the light sits near and far, the reach behind and in front with the asked range on each line; two quests learned from one trap | forever DONE pass=6 fail=1 skip=0
+  run 6 q1487 questpage answer | why next-build | answers: Q21 to Q24: Quest Sense's animation | forever STOPPED pass=1 fail=0 skip=0
+  run 7 qc6a6 questpage answer | why user-redo | answers: Q21 to Q24 | forever DONE pass=6 fail=0 skip=0
 
 ## What went wrong
+- Run 6 wasted: the step waited for a quest mob before anything else, and the user stood in Stormwind. Only the marks need a mob.
 - Run 4 avoidable: our own light, under the object's nameplate, asked for its own GetPoint. The game refuses that, so nothing was drawn,
   Cinematic stopped itself, and the walk's distances had to be measured again. The queue counted it as a good run.
 - Runs 1 to 3 proved Quest Sense on mobs only. The user found the object half not working, at a trap.
@@ -23,6 +26,7 @@ Date: 2026-12-25. Runs: 5 (budget 3), 0 wasted. Ledger: Tools/tests/quest-vision
 - Tools/errors/known.lua: quest-light-own-point. Tools/engine/rules/nameplates-units.lua: forever.softtarget.object-reach and
   forever.object.closest-position-nil, so neither is probed again.
 - Not made: every offline check refusing measuring reads under a nameplate. Its place is Tools/offline/wow.lua, which every check uses.
+- Dev/QuestPageTest.lua (AnswerStep): what runs anywhere comes first, the part that needs a quest mob last, and it can be skipped.
 
 ## Cause
 cause: missed-state

@@ -12,6 +12,9 @@
 --   objects  at a quest object (the Fishing Traps of A Net Disaster): Quest Sense lights one nothing knows yet, near and
 --             far shots of its light; you walk 30 yards away and back: how far it's still found, behind you and in front
 --             (logged, PASS/FAIL it's found at all); you loot it: its kind remembered (PASS/FAIL)
+--   answer   wherever you are, then by a quest mob, CineMode on: Quest Sense's animation, its key again for each shot: gathering, the burst, the
+--             marks answering, out, a soft ring; the burst close in and far out (does it start at your feet? logged: where
+--             it's put, the zoom, the tilt); the marks bigger while it's lit and back after (PASS/FAIL); ms a frame; the page
 --   back    the plate setup put back (PASS/FAIL)
 -- Into CinematicDB.questPageTestLog. Dev copy only.
 local _, ns = ...
@@ -245,6 +248,105 @@ local function ObjectsStep(r)
 		end
 		r:Verdict(ours, ("remembered: %s (the tooltip was up: %s)"):format(table.concat(what, "; "), tostring(byTip)))
 	end
+	Steps.Cine(r, false)
+end
+
+local function AnswerStep(r)
+	AsNew(r, true)
+	local P = not r:Proven("q1487: the page's picture plays it") and Open(r)
+	if P then
+		P.Open(P.rows.sense, true)
+		r:Sleep(4.4) -- (its picture plays it over and over, 4.4 s each)
+		r:Shot("the page, Quest Sense open, playing", { behind = _G.SettingsPanel, before = 0.4 })
+		P.Open(P.rows.sense, false)
+	end
+	-- (All but the marks wherever you are: q1487 stood in Stormwind, waiting for a mob, and showed nothing.)
+	ns.TestKit.CloseSettings()
+	if not Steps.Need(r, "outOfFight") then return end
+	if not Steps.Cine(r, true) then return end
+	r:Prompt("Stand still. HANDS OFF.", nil, nil, nil, true)
+	r:Set("questSenseTime", 15)
+	local zoom0 = GetCameraZoom()
+	local function Where()
+		local _, _, _, _, wave = ns.QuestSenseState()
+		return ("wave at %s, %s; zoom %s; across %s; tilt %s"):format(Steps.Show(wave and wave.x), Steps.Show(wave and wave.y),
+			Steps.Show(GetCameraZoom()), Steps.Show(ns.ShoulderYouShift and ns.ShoulderYouShift()),
+			Steps.Show(ns.ShoulderTilt and ns.ShoulderTilt.Lift(GetCameraZoom(), 1)))
+	end
+	local function At(seconds, label)
+		ns.StopQuestSense()
+		r:Sleep(1.6)
+		_G.Cinematic_QuestSense()
+		r:Shot(label, { before = seconds })
+		r:Log(("  %s: %s"):format(label, Where()))
+	end
+	At(0.14, "gathering at your feet")
+	At(0.3, "the burst")
+	At(0.6, "the wave, half way")
+	At(1.0, "the wave far out")
+	At(2.6, "a soft ring, 2 s on")
+	-- (Its frame, the wave up and between waves.)
+	local loop = select(7, ns.QuestSenseState())
+	local Step = loop:GetScript("OnUpdate")
+	local function Cost(what)
+		collectgarbage("stop")
+		local kb, at = collectgarbage("count"), debugprofilestop()
+		for _ = 1, 100 do Step(loop, 0) end
+		local ms = (debugprofilestop() - at) / 100
+		kb = (collectgarbage("count") - kb) / 100
+		collectgarbage("restart")
+		r:Verdict(ms < 0.15, ("a frame, %s: %.4f ms, %.3f KB (limit 0.15 ms)"):format(what, ms, kb))
+	end
+	ns.StopQuestSense()
+	r:Sleep(1.6)
+	_G.Cinematic_QuestSense()
+	r:Sleep(0.5)
+	Cost("the wave running")
+	r:Sleep(1.2)
+	Cost("between rings")
+	-- (The burst from close in and far out: at your feet at each?)
+	for _, zoom in ipairs({ 5, 16 }) do
+		local off = zoom - GetCameraZoom()
+		if off > 0 then CameraZoomOut(off) else CameraZoomIn(-off) end
+		r:Sleep(2.5)
+		At(0.3, ("the burst, zoom %d"):format(zoom))
+	end
+	local off = zoom0 - GetCameraZoom()
+	if off > 0 then CameraZoomOut(off) else CameraZoomIn(-off) end
+	ns.StopQuestSense()
+	r:Sleep(2)
+	r:Verdict(not ns.IsSuspended(), "Cinematic is still running")
+	local lit, _, level, looping = ns.QuestSenseState()
+	r:Verdict(not lit and level == 0 and not looping, ("over: dark %.2f, its loop %s"):format(level or -1, tostring(looping)))
+	-- The marks, by a quest mob.
+	if not Ready(r) then
+		r:Skip("the marks' answer: no quest mob (the wave is done)")
+		return Steps.Cine(r, false)
+	end
+	r:Prompt("Stand still, the quest mob in view. HANDS OFF now.", nil, nil, nil, true)
+	At(0.45, "the near marks answer")
+	At(0.7, "the marks answer")
+	At(2.6, "the marks while it's lit")
+	-- (Bigger while it's lit.)
+	local list = Marks()
+	local big, done = 0, 0
+	local answers = ns.QuestSenseAnswers()
+	for _, mark in ipairs(list) do
+		local art = ns.QuestMarkArt(mark[1])
+		if mark[2] ~= "target" then
+			done = done + 1
+			if answers[mark[1]] and art and art.senseScale == 1.25 then big = big + 1 end
+		end
+	end
+	r:Verdict(done > 0 and big == done, ("while it's lit: %d of %d marks answered and stay bigger"):format(big, done))
+	ns.StopQuestSense()
+	r:Sleep(2)
+	local left = 0
+	for _, mark in ipairs(Marks()) do
+		local art = ns.QuestMarkArt(mark[1])
+		if art and (art.senseScale or 1) ~= 1 then left = left + 1 end
+	end
+	r:Verdict(left == 0, ("over: marks still big %d"):format(left))
 	Steps.Cine(r, false)
 end
 
@@ -499,6 +601,8 @@ ns.TestKit.Define({
 		end },
 		{ key = "objects", title = "a quest object, near and far", run = ObjectsStep,
 			proven = "qf245: lit by the trap and from 10 yards, the light just above it, its kind learned from loot" },
+		{ key = "answer", title = "Quest Sense's animation", run = AnswerStep,
+			proven = "qc6a6: the wave at your feet at zoom 5, 9 and 16, a wolf's mark answered and went back, 0.023 ms a frame" },
 		{ key = "back", title = "the plate setup put back", handsOff = true, run = function(r)
 			if not Steps.Need(r, "outOfFight") then return end
 			if r:PlateSetupEnd() == nil then r:Log("no plate setup to put back") end

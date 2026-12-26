@@ -26,6 +26,10 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 | Q18 | With SoftTargetInteractRange 40 and Arc 2, from how far is a trap picked, behind you and in front? | forever | 10 yards in front, 0 behind, with 40 / arc 2 asked on every line; rule forever.softtarget.object-reach. The tooltip says so now | run 5 |
 | Q19 | Does looting one teach its kind (questObjectKinds)? | forever | YES (q4053, qf245): kind 694772 for quest 99127: A Net Disaster (the fish went 4 to 5, the junk stayed 0; 99143 is the other one) | run 4, 5 |
 | Q20 | ClosestGameObjectPosition(kind): a place and distance, plain, from how far? (it could point to every known kind) | forever | NO (q4053): nothing at every yard; rule forever.object.closest-position-nil | run 4 |
+| Q21 | Quest Sense's stronger animation (the user's pick from Tools/quest-sense-mock.src.html): does it read in the game, as in the mock? | forever | YES: gather, burst, wave, soft ring and the mark lighting up all show as in the mock (shots) | run 7 (qc6a6) |
+| Q22 | Does the wave start at your feet, over the shoulder, at zoom 5, yours and 16? (x: ns.ShoulderYouShift; y: an estimate from the zoom) | forever | YES by eye in the shots at zoom 5, 9 and 16, over the shoulder; the height is still an estimate | run 7 (qc6a6) |
+| Q23 | Do real nameplate marks scale, flash and go back, with no blocked action or measuring error? | forever | YES for one mark (a Gray Forest Wolf): answered, stayed at 1.25, back to 1, no errors or blocked actions | run 7 (qc6a6) |
+| Q24 | What a frame costs, the wave running and between | forever | 0.0233 ms with the wave running, 0.0038 ms between rings, no garbage (one mark at most) | run 7 (qc6a6) |
 | Q11 | All of it on retail | retail | open: after the build | later |
 
 ## Plan tree
@@ -48,6 +52,8 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
 | 3 | 2026-12-25 | questpage page world kill back (q42b6, Forever, Tanaris): 18 pass, 0 fail | Q14; the Key box's words, no crate behind the dialogue; after a kill 2 marks at the log's count | Q11 (retail) only |
 | 4 | 2026-12-25 | questpage objects (q4053, Forever, Elwynn, Crystal Lake): 5 pass, 2 fail | Q19, Q20; the page's picture with its beam over the crate; guessed at the trap | Q17, Q18: our light errored under the nameplate and Cinematic stopped itself; the stand-in let GetPoint through (now refused) |
 | 5 | 2026-12-25 | questpage objects (qf245, Forever, Crystal Lake): 6 pass, 1 fail (behind you: the game's limit) | Q17, Q18, Q19 | Q11 (retail) only |
+| 6 | 2026-12-25 | questpage answer (q1487, Forever, druid, Stormwind): 1 pass, stopped | the page's picture plays it (shot) | Q21 to Q24: the step waited for a quest mob before anything else (the test's fault: the wave runs anywhere now, the mob last) |
+| 7 | 2026-12-25 | questpage answer (qc6a6, Forever, rogue, Elwynn Forest): 6 pass, 0 fail, 0 errors | Q21 to Q24 | a quest object's own flash (offline only), several marks near and far at once, retail: not in this run |
 
 ## Reevaluation before run 4
 - Broke: runs 1 to 3 proved Quest Sense on mobs only. Its object half rested on QuestGlow.lua, whose ledger (questglow-lock.md, Q6) already
@@ -56,3 +62,9 @@ Migrations.lua questPageV1. Test: Dev/QuestPageTest.lua `questpage`; offline que
   kind learned from loot (Q19), whether ClosestGameObjectPosition reads for our kind (Q20), the page's picture with the light moved.
 - Covers: one step, objects: beside the trap (Q17), one walk 30 yards out and back (Q18, Q20 at each yard, the far shot), looting it (Q19), the
   page shot. Not covered: a second trap lit from memory without Sense (offline only), the gamepad UI (the game lays its own range and arc), retail.
+
+## Reevaluation before run 7
+- Broke: the step asked for a quest mob first, though only the marks need one; it was run in Stormwind and showed nothing.
+- Unknown: how the wave reads in the game and where it starts at three zooms (Q21, Q22), real marks scaling and going back (Q23), ms a frame (Q24).
+- Covers: step answer: the wave's shots, the zooms and the cost wherever you are (Q21, Q22, Q24), then the marks by a quest mob (Q23), skipped with
+  Can't do it. Not covered: a quest object's own flash (offline only), the gamepad UI, retail.

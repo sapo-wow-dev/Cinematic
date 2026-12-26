@@ -127,8 +127,7 @@ local function Step(seconds, onBox)
 				timers[#timers + 1] = t
 			end
 		end
-		local wave = select(5, ns.QuestSenseState())
-		for _, loop in ipairs({ wave and wave:GetParent() or false, ns.QuestBurstPlaying() or false }) do
+		for _, loop in ipairs({ select(7, ns.QuestSenseState()) or false, ns.QuestBurstPlaying() or false }) do
 			local update = loop and loop:IsShown() and loop:GetScript("OnUpdate")
 			if update then update(loop, 0.05) end
 		end

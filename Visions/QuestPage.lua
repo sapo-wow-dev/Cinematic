@@ -124,12 +124,7 @@ local function MakeStory(picture)
 	S.dark:SetAllPoints()
 	S.dark:SetColorTexture(0.03, 0.04, 0.08, 1)
 	S.dark:SetAlpha(0)
-	S.wave = dark:CreateTexture(nil, "ARTWORK")
-	S.wave:SetTexture(ns.TEXTURES .. "CraftRing")
-	S.wave:SetBlendMode("ADD")
-	S.wave:SetVertexColor(1, 0.82, 0.275)
-	S.wave:SetPoint("CENTER", fx, "BOTTOM", 0, 4)
-	S.wave:Hide()
+	S.wave = ns.NewQuestSenseWave(dark, fx, "BOTTOM")
 
 	S.over = CreateFrame("Frame", nil, fx)
 	S.over:SetAllPoints()
@@ -170,6 +165,13 @@ local function MakeStory(picture)
 		holder:SetShown(alpha > 0 and look ~= "none")
 		if holder:IsShown() then ns.PaintQuestLook(holder.texture, look, kind, size, icon, share) end
 	end
+	-- (Quest Sense's answer, s seconds into it; nil: none.)
+	local function Answer(holder, s)
+		if s and not holder:IsShown() then s = nil end
+		if not s and not holder.answered then return end
+		holder.answered = s ~= nil
+		ns.DrawQuestAnswer(holder.texture, s or -1, holder:GetHeight(), 1)
+	end
 	function S.Words(on)
 		-- (Set as a setting changes, not as it plays.)
 		ns.StyleQuestItem(S.item.parts, ns.QuestItemLook(), DB().questItemSize)
@@ -209,12 +211,9 @@ local function MakeStory(picture)
 		local dead, taken = not still and t > 4.6, not still and t > 7.6
 		local sensing = still and row == "sense" and db.questSense
 		S.dark:SetAlpha(sensing and on and math.min(0.6, db.questSenseDim or 0) or 0)
-		local wave = (clock or 0) % 2.4 / 1.3
-		S.wave:SetShown(sensing and on and clock ~= nil and wave < 1)
-		if S.wave:IsShown() then
-			S.wave:SetSize(40 + W * 1.5 * wave, (40 + W * 1.5 * wave) * 0.36)
-			S.wave:SetAlpha((1 - wave) * 0.9)
-		end
+		-- (As the key plays it, over and over: the wave, then the marks' and the light's answers.)
+		local since = sensing and on and clock and clock % 4.4 or nil
+		if since then S.wave.Draw(since, W * 0.625, 0, 4) else S.wave.Hide() end
 		S.Figures(still or t < 5.4, true)
 		S.shades.foe:SetShown(still or t < 5.4)
 		-- (Not behind the words of the Dialogue row's own view.)
@@ -237,6 +236,9 @@ local function MakeStory(picture)
 		Put(S.foeMark, "enemy", "loot", share, marks and not dead and Come(0) or 0)
 		Put(S.friendMark, "normal", "talk", 0, marks and not (still and row == "dialogue")
 			and (still and 1 or Come(2) * (1 - Clamp((t - 9) * 4))) or 0)
+		Answer(S.foeMark, since and since - 0.4)
+		Answer(S.friendMark, since and since - 0.58)
+		S.light.Answer(since and S.light:IsShown() and since >= 0.5 and since - 0.5 or nil)
 		S.plate:SetShown(marks and db.questMobsPlate and not dead or false)
 		S.name:SetShown(marks and db.questMobsName and not dead or false)
 		S.name:SetPoint("CENTER", fx, "TOPLEFT", FOE[1], -(FOE[2] + (db.questMobsPlate and 44 or 30)))

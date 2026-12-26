@@ -520,6 +520,15 @@ ns.SetOnUpdate(glow, function(self)
 	local alpha = math.min(1, since / 0.3)
 	if light.look == "flare" then alpha = math.min(1, (LIGHT_TIME + LIGHT_FADE - since) / LIGHT_FADE) end
 	alpha = math.max(0, alpha)
+	-- (Quest Sense: up as its wave gets there, with a flash.)
+	if self.answerAt then
+		local s = GetTime() - self.answerAt
+		if s < 0 then
+			if self.waits then alpha = 0 end
+		elseif not light.Answer(s) then
+			self.answerAt, self.waits = nil, nil
+		end
+	end
 	if light:GetAlpha() ~= alpha then
 		light:SetAlpha(alpha)
 	end
@@ -547,6 +556,11 @@ local function GlowOn(plate, guid)
 	if glow.guid ~= guid or (not guid and glow.plate ~= plate) then
 		glow.guid = guid
 		glow.litAt = GetTime()
+		if ns.questSensing then
+			glow.answerAt, glow.waits = math.max(GetTime(), glow.senseAt or 0), true
+			glow.litAt = glow.answerAt - 0.2
+			glow.light.Answer(nil)
+		end
 	end
 	if glow.plate ~= plate then
 		glow.plate = plate
@@ -569,7 +583,17 @@ local function GlowOn(plate, guid)
 	end
 end
 
+-- Quest Sense's key: its wave reaches the object then. (One lit already flashes then, one it lights comes up then.)
+function ns.QuestGlowAnswer(at)
+	glow.senseAt = at
+	if glow:IsShown() then glow.answerAt, glow.waits = at, nil end
+end
+
 local function GlowOff()
+	if glow.answerAt then
+		glow.answerAt, glow.waits = nil, nil
+		glow.light.Answer(nil)
+	end
 	if glow:IsShown() then
 		glow:Hide()
 		glow.goneAt = GetTime()

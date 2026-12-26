@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Quest Sense: today and stronger</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;background:#14110d;color:#e9e0cf;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:16px}
+figure{margin:0 0 16px}canvas{display:block;width:100%;border-radius:12px;background:#000}
+figcaption{padding:0 2px 6px;font-weight:600;color:#ffd146}
+.bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+button{font:inherit;color:inherit;background:#2a231a;border:1px solid #54452e;border-radius:9px;padding:7px 14px;cursor:pointer}
+button:hover{background:#3a3023}button[aria-pressed=true]{border-color:#ffd146;color:#ffd146}
+button:focus-visible{outline:2px solid #ffd146;outline-offset:2px}
+</style></head><body><main>
+<div class="bar"><button id="play">Press the key</button><button id="slow" aria-pressed="false">Slow motion</button></div>
+<figure><figcaption>Stronger</figcaption><canvas id="b" width="1920" height="1128"></canvas></figure>
+<figure><figcaption>Today</figcaption><canvas id="a" width="1920" height="1128"></canvas></figure>
+</main><script>
+const SRC={scene:"{{scene}}",ring:"{{ring}}",glow:"{{glow}}",flare:"{{flare}}",shaft:"{{shaft}}",coin:"{{coin}}",fill:"{{fill}}",sword:"{{sword}}"};
+const IMG={};const LIT=6,CYCLE=8.6,DIM=.4,U=1.5625;
+const FEET=[842,928],MOBS=[{x:895,y:574,s:44,at:1},{x:214,y:671,s:55,at:0}],OBJ=[1486,690];
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),out=p=>1-Math.pow(1-clamp(p),3);
+const back=p=>{p=clamp(p)-1;return 1+2.7*p*p*p+1.7*p*p};
+function add(g,name,x,y,w,h,a){if(a<=0||w<=0||h<=0)return;g.globalCompositeOperation="lighter";g.globalAlpha=Math.min(1,a);g.drawImage(IMG[name],x-w/2,y-h/2,w,h);g.globalAlpha=1;g.globalCompositeOperation="source-over"}
+function dark(g,a){if(a<=0)return;g.globalAlpha=a;g.fillStyle="rgb(8,10,20)";g.fillRect(0,0,1920,1128);g.globalAlpha=1}
+function medal(g,m,k){const s=m.s*k;g.drawImage(IMG.coin,m.x-s/2,m.y-s/2,s,s);g.save();g.beginPath();g.moveTo(m.x,m.y);g.arc(m.x,m.y,s,-Math.PI/2,-Math.PI/2+Math.PI*2*.4);g.closePath();g.clip();g.drawImage(IMG.fill,m.x-s/2,m.y-s/2,s,s);g.restore();const i=s*.51;g.drawImage(IMG.sword,m.x-i/2,m.y-i/2,i,i)}
+function beam(g,a,drop,t){const h=116*U*drop,y=OBJ[1];g.globalCompositeOperation="lighter";g.globalAlpha=clamp(a*(.7+.1*Math.sin(t*1.6)));g.drawImage(IMG.shaft,OBJ[0]-37*U,y-h,74*U,h);g.globalCompositeOperation="source-over";g.globalAlpha=1;add(g,"glow",OBJ[0],y,54*U,34*U,a*.6)}
+function today(g,t){g.drawImage(IMG.scene,0,0);const on=t>=0&&t<LIT;let d=t<0?0:t<LIT?Math.min(DIM,t*.6/.4):Math.max(0,DIM-(t-LIT)*.6/.8);dark(g,d);
+ for(const m of MOBS)medal(g,m,1);const p=t/1.3;if(on&&p<1){const w=(40+1500*p)*U;add(g,"ring",960,564+60*U,w,w*.36,(1-p)*.9)}if(on)beam(g,clamp(t/.3),1,t)}
+function wave(g,p,most,a){if(p<=0||p>=1)return;const e=out(p),f=Math.pow(1-p,1.3)*a;for(let i=0;i<4;i++){const w=(70+most*e)*(1-i*.011);add(g,"ring",FEET[0],FEET[1],w,w*.36,f*[1,.55,.35,.2][i])}add(g,"glow",FEET[0],FEET[1],(70+most*e)*1.05,(70+most*e)*.4,f*.16)}
+function stronger(g,t){g.drawImage(IMG.scene,0,0);const on=t>=0&&t<LIT,GO=.16;let d=0;
+ if(t>=0&&t<LIT)d=t<GO?0:DIM*out((t-GO)/.3)+.12*Math.max(0,1-Math.abs(t-GO-.2)/.2);else if(t>=LIT)d=DIM*(1-out((t-LIT)/.8));dark(g,d);
+ if(on&&t<GO){const p=t/GO,w=520-430*p;add(g,"ring",FEET[0],FEET[1],w,w*.36,p*.9);add(g,"glow",FEET[0],FEET[1],300,120,p*.9)}
+ if(on){const f=1-(t-GO)/.45;if(t>=GO&&f>0){add(g,"glow",FEET[0],FEET[1],900,330,f*f);add(g,"flare",FEET[0],FEET[1],520,190,f*f)}
+  wave(g,(t-GO)/1.15,3300,1);for(let k=1;k<3;k++)wave(g,(t-GO-2*k)/1.7,1900,.3)}
+ for(const m of MOBS){const s=t-GO-(m.at?.42:.24);if(on&&s>=0){const h=m.s*4.6,x=m.x,sh=Math.max(clamp(1-(s-.5)/.9),.28)*clamp(s/.1),dr=out(s/.25);
+   g.globalCompositeOperation="lighter";g.globalAlpha=sh*.95;g.drawImage(IMG.shaft,x-m.s*1.3,m.y-h*dr,m.s*2.6,h*dr);g.globalAlpha=1;g.globalCompositeOperation="source-over";
+   add(g,"glow",x,m.y,m.s*2.7,m.s*2.7,.55+.12*Math.sin(s*3));medal(g,m,s<.4?2.1-.85*back(s/.4):1.25);const f=1-s/.45;if(f>0)add(g,"flare",x,m.y,m.s*4,m.s*4,f)}
+  else medal(g,m,t>=LIT?1+.25*(1-out((t-LIT)/.4)):1)}
+ const o=t-GO-.34;if(on&&o>=0){beam(g,1,out(o/.3),t);const f=1-o/.5;if(f>0){add(g,"flare",OBJ[0],OBJ[1],170,110,f);const w=60+240*out(o/.5);add(g,"ring",OBJ[0],OBJ[1],w,w*.34,f)}}
+}
+const A=document.getElementById("a").getContext("2d"),B=document.getElementById("b").getContext("2d");let clock=-.6,last=0,rate=1;
+function draw(t){today(A,t);stronger(B,t)}
+window.at=t=>{clock=t;last=-1;draw(t)};
+function frame(n){if(last===-1)return;if(last)clock+=Math.min(.1,(n-last)/1000)*rate;last=n;if(clock>CYCLE-.6)clock=-.6;draw(clock);requestAnimationFrame(frame)}
+document.getElementById("play").onclick=()=>{clock=0};
+document.getElementById("slow").onclick=e=>{rate=rate===1?.3:1;e.currentTarget.setAttribute("aria-pressed",rate!==1)};
+Promise.all(Object.entries(SRC).map(([k,v])=>new Promise(r=>{const i=new Image;i.onload=r;i.src=v;IMG[k]=i}))).then(()=>{window.ready=true;requestAnimationFrame(frame)});
+</script></body></html>

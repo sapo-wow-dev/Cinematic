@@ -192,6 +192,117 @@ end
 -- (The tests': what a texture's mark draws now.)
 function ns.QuestMarkArt(texture) return arts[texture] end
 
+-- Quest Sense's answer: as its wave passes, each mob's mark flashes and springs up under a shaft of light, and stays a
+-- little bigger with a glow till it's over. (The parts made the first time, a frame a mark, kept with its plate. Nothing
+-- here is read off a plate: it can't be.) Not on the target frame's, nor a gray one or none.
+local BIG, SPRING, FLASH, SHINE = 1.25, 0.4, 0.45, 1.4
+local answers = {} -- [texture] = { at, frame, unit, done }, while Quest Sense is lit and as it lets go
+local shines = setmetatable({}, { __mode = "k" })
+local lettingGo
+local function Shine(texture)
+	local shine = shines[texture]
+	if shine then return shine end
+	shine = CreateFrame("Frame", nil, texture:GetParent())
+	shine:SetPoint("CENTER", texture, "CENTER")
+	shine:SetSize(1, 1)
+	shine.glow = Tex(shine, T .. "CraftGlow", "BACKGROUND", 1, true, GOLD)
+	shine.shaft = Tex(shine, T .. "QuestShaft", "BACKGROUND", 2, true, GOLD)
+	shine.shaft:ClearAllPoints()
+	shine.shaft:SetPoint("BOTTOM", shine, "CENTER", 0, 0)
+	shine.flash = Tex(shine, T .. "CraftFlare", "OVERLAY", 1, true, { 1, 0.91, 0.59 })
+	shines[texture] = shine
+	return shine
+end
+local function Scale(texture, scale)
+	local art = arts[texture]
+	if art and art.senseScale ~= scale then
+		art.senseScale = scale
+		art:SetScale(scale)
+	end
+end
+-- A mark as it is s seconds after the wave reached it (under 0: not yet), size its size, back: 1, to 0 as it lets go.
+function ns.DrawQuestAnswer(texture, s, size, back)
+	local shine = Shine(texture)
+	if s < 0 then
+		shine:Hide()
+		Scale(texture, 1)
+		return
+	end
+	shine:Show()
+	local p = math.min(1, s / SPRING) - 1
+	local spring = 1 + 2.7 * p * p * p + 1.7 * p * p -- (0 to 1, a touch past it on the way)
+	Scale(texture, 1 + ((p < 0 and 2.1 - (2.1 - BIG) * spring or BIG) - 1) * back)
+	shine.glow:SetSize(size * 2.7, size * 2.7)
+	shine.glow:SetAlpha(0.6 * back)
+	local flash = math.max(0, 1 - s / FLASH)
+	shine.flash:SetSize(size * 4, size * 4)
+	shine.flash:SetAlpha(flash * back)
+	local shaft = ns.Setting("questMarkLook") ~= "beacon" and math.min(1, s / 0.1) * math.max(0.28, math.min(1, 1 - (s - 0.5) / 0.9)) or 0
+	local grown = 1 - (1 - math.min(1, s / 0.25)) ^ 3
+	shine.shaft:SetSize(size * 2.6, math.max(1, size * 4.6 * grown))
+	shine.shaft:SetAlpha(shaft * 0.95 * back)
+end
+local function Drop(texture)
+	answers[texture] = nil
+	if shines[texture] then shines[texture]:Hide() end
+	Scale(texture, 1)
+end
+-- Which marks are up now, 4 times a second: a new one answers as the wave would reach it (near, far: when), at once
+-- after that; one that's gone, or is someone else's now, starts afresh.
+function ns.QuestSenseMarks(lit, near, far)
+	if not lit then return end
+	lettingGo = nil
+	local now, none = GetTime(), ns.Setting("questMarkLook") == "none"
+	if answers.round ~= near then -- (the key again: all of them again)
+		for texture in pairs(answers) do if texture ~= "round" then Drop(texture) end end
+		answers.round = near
+	end
+	for texture, what in pairs(ns.QuestMarkShows()) do
+		local art, had = arts[texture], answers[texture]
+		local unit = what.unit
+		local up = not none and unit and unit ~= "target" and not (art and art:IsShown() and art.gray)
+			and ns.Flag(texture:IsVisible()) == true
+		if had and (not up or had.unit ~= unit) then
+			Drop(texture)
+			had = nil
+		end
+		if up and not had then
+			-- (Within about 28 yards or not is all that's told, and not in a fight.)
+			local close = false
+			if now < far and CheckInteractDistance and not InCombatLockdown() then
+				local ok, answer = pcall(CheckInteractDistance, unit, 4)
+				close = ok and ns.Flag(answer) == true
+			end
+			answers[texture] = { at = math.max(now, close and near or far), unit = unit, size = what.size or 28 }
+		end
+	end
+end
+-- A frame of them. True while there's something left to draw after its end.
+function ns.QuestSenseMarksStep(lit)
+	local now = GetTime()
+	if not lit and not lettingGo then lettingGo = now end
+	local back = lit and 1 or 1 - math.min(1, (now - lettingGo) / 0.4)
+	local any = false
+	for texture, answer in pairs(answers) do
+		if texture ~= "round" then
+			any = true
+			local s = now - answer.at
+			if back == 0 or not lit and s < 0 then
+				Drop(texture)
+			elseif not lit or not answer.done then
+				ns.DrawQuestAnswer(texture, s, answer.size, back)
+				answer.done = s > SHINE
+			end
+		end
+	end
+	return any
+end
+function ns.QuestSenseMarksStop()
+	for texture in pairs(answers) do if texture ~= "round" then Drop(texture) end end
+end
+-- (The tests': which marks answered, and when.)
+function ns.QuestSenseAnswers() return answers, shines end
+
 -- The burst: the ring closes, flashes, throws light and is gone. ------------------------------------------------------
 local BURST_TIME, MOTES = 1.2, 14
 ns.QUEST_BURST_TIME = BURST_TIME
@@ -319,6 +430,28 @@ function ns.NewQuestLight(parent)
 				mote:SetAlpha(math.sin(q * math.pi))
 			end
 		end
+	end
+	-- Quest Sense's wave reaches it: s seconds after (nil: no more of it). Light's beam comes down to it from above; a flash
+	-- and a ring for each look.
+	function light.Answer(s)
+		if s and s >= 0.5 then s = nil end
+		if not s and not light.hit then return s end
+		if not light.hit then
+			light.hit = Tex(light, T .. "CraftRing", "BACKGROUND", 5, true, GOLD)
+			light.flash = Tex(light, T .. "CraftFlare", "BACKGROUND", 6, true, { 1, 0.91, 0.59 })
+			light.flash:SetSize(110, 72)
+		end
+		light.hit:SetShown(s ~= nil)
+		light.flash:SetShown(s ~= nil)
+		local up = s and (1 - math.min(1, s / 0.3)) ^ 3 or 0
+		light.shaft:SetPoint("BOTTOM", light, "CENTER", 0, -4 + 90 * up)
+		if s then
+			local wide = 40 + 154 * (1 - (1 - s / 0.5) ^ 3)
+			light.hit:SetSize(wide, wide * 0.34)
+			light.hit:SetAlpha(1 - s / 0.5)
+			light.flash:SetAlpha(1 - s / 0.5)
+		end
+		return s
 	end
 	light.Set("light")
 	return light
