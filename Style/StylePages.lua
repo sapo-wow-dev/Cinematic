@@ -2124,16 +2124,16 @@ local function PinSpot(preview, pin)
 	-- (Over the path line, 2026-12-23, the user: "in other versions we have had
 	-- the previewer lay on top where bread crumb is": the card's top just under
 	-- the hub's top edge, the path hidden under it, its right edge left of the
-	-- first thing the path line shows (the page's switch, else its Load, search
-	-- and menu buttons). The rows still start at the card's bottom: `lift`,
+	-- first thing the path line shows (the page's switch, else its menu's
+	-- dots). The rows still start at the card's bottom: `lift`,
 	-- how far its top is over the view's, comes off its room. Too narrow a
 	-- stretch there (a long path): under the line as before, lift 0.)
 	local lift = math.max(0, hubTop - viewTop - STICKY_PAD)
 	local stop = searchLeft
 	local bar = hub.pageBar
 	if bar then
-		for _, each in ipairs({ bar.switch, bar.load, bar.find }) do
-			local left = each and each:IsShown() and each:GetLeft()
+		for _, each in ipairs({ bar.more, bar.switch }) do
+			local left = each:IsShown() and each:GetLeft()
 			if left and (not stop or left < stop) then stop = left end
 		end
 	end

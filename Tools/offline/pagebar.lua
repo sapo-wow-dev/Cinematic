@@ -43,6 +43,9 @@ local function Has(list, text)
 	for _, each in ipairs(list) do if each == text then return true end end
 	return false
 end
+local function Pick(bar, text)
+	for _, item in ipairs(bar.MenuItems()) do if item[1] == text then return item[2]() end end
+end
 
 -- Every hub: its top line made, no icon shown, no Reset page button.
 Open("Nameplates")
@@ -62,8 +65,9 @@ if bar then
 	local path = Shown(bar)
 	Check(path == "Cinematic > Interface > Nameplates & Names", "Interface > Nameplates' path: " .. path)
 	Check(bar.crumbs[2].arrow == nil and bar.crumbs[2].step.hub ~= nil, "the hub's step a plain link, no arrow or list")
-	Check(bar.find:IsShown() and not bar.box:IsShown(), "search: the icon shown, the box put away")
-	Check(bar.more:IsShown(), "the page menu's button shown")
+	-- (Only the dots at the top right since 2026-12-26, the user: "dots only".)
+	Check(bar.find == nil and bar.load == nil and not bar.box:IsShown(), "no search icon or Unload button, the search box put away")
+	Check(bar.more:IsShown(), "the page menu's dots shown")
 	-- The hub's step clicked: its main page, no menu opened (2026-12-26, the user: "get rid of these dropdowns and just
 	-- make them take you to the main page"). There the path ends at the hub, no link to itself.
 	local menus, keptMenu = 0, ns.ContextMenu
@@ -112,12 +116,36 @@ if bar then
 	ns.OpenOptions = keptOpen
 	Check(opened == "nil", "a click opens the Cinematic page: " .. opened)
 	-- The search: open, then shut again as it loses focus empty.
-	bar.find:GetScript("OnClick")(bar.find)
-	Check(bar.box:IsShown() and not bar.find:IsShown(), "the search icon opens the box in its place")
+	Pick(bar, "Search this page")
+	Check(bar.box:IsShown() and bar.more:IsShown(), "Search this page opens the box, the dots kept")
 	bar.box:SetText("")
 	local lost = bar.box:GetScript("OnEditFocusLost")
 	if lost then lost(bar.box) end
-	Check(bar.find:IsShown() and not bar.box:IsShown(), "empty, losing focus: shut, the icon back")
+	Check(not bar.box:IsShown() and bar.more:IsShown(), "empty, losing focus: shut")
+	-- A part's General page: its Unload in the menu, then "Undo unload", then back.
+	for hub, part in pairs({ Visions = "Visions", Camera = "Cameras", Atmosphere = "Atmosphere", ["Quality of life"] = "Quality of Life",
+		Style = "Style" }) do
+		for _, icon in ipairs(ns.HubIcons(hub)) do
+			local canvas = ns.settingsCanvases[icon.name]
+			local key = canvas and canvas.content and canvas.content.loadPart
+			if key then
+				Open(icon.name)
+				local its = canvas:GetParent():GetParent().pageBar
+				local keptAsk, asks = ns.AskModulesReload, 0
+				ns.AskModulesReload = function() asks = asks + 1 end
+				local one = Has(Items(its), "Unload " .. part)
+				Pick(its, "Unload " .. part)
+				local out = not ns.ModuleWanted(key) and Has(Items(its), "Undo unload") and not Has(Items(its), "Unload " .. part)
+				Pick(its, "Undo unload")
+				ns.AskModulesReload = keptAsk
+				Check(one and out and ns.ModuleWanted(key) and Has(Items(its), "Unload " .. part) and asks == 2,
+					("%s: Unload %s, Undo unload, back (%d reload asks)"):format(icon.name, part, asks))
+			end
+		end
+	end
+	Open("HUD:units")
+	bar.Paint()
+	Check(not table.concat(Items(bar), ", "):find("Unload"), "no Unload on a page that isn't a part's General")
 	-- The page menu: Add to Favorites, then Remove; Reset page on a page with settings.
 	CinematicDB.favorites = {} -- (where Favorites.lua keeps them)
 	if ns.FavoriteStarsPaint then ns.FavoriteStarsPaint() end
@@ -129,13 +157,13 @@ if bar then
 	-- (The stand-in's GetAlpha is always 1: the star's own on, set as it's
 	-- painted (Favorites.lua's PaintStar), and its mouse, off while off.)
 	Check(star and star.on == false and star.mouseOff, ("not a favorite: no star drawn (on %s)"):format(tostring(star and star.on)))
-	bar.MenuItems()[1][2]()
+	Pick(bar, "Add to Favorites")
 	Check(ns.IsFavorite(ns.FavoriteHere()), "Add to Favorites starred it")
 	Check(Has(Items(bar), "Remove from Favorites"), "then the menu says Remove from Favorites")
 	Check(star and star.on == true and not star.mouseOff, "a favorite: its star drawn after the page's name")
 	-- (The stand-in keeps no points: the bar notes what it placed it by.)
 	Check(star.placedBy == bar.pageText, "the star placed after the page's name in the path")
-	bar.MenuItems()[1][2]()
+	Pick(bar, "Remove from Favorites")
 	Check(not ns.IsFavorite(ns.FavoriteHere()), "Remove from Favorites took it off")
 end
 
@@ -374,11 +402,10 @@ if cineBar then
 		if region.GetText and region:GetText() == note then notes = notes + 1 end
 	end
 	Check(notes == 0, ("no hub note over the Interface tab's list (%d)"):format(notes))
-	-- (Since 2026-12-10 "..." reads "Reset..." here, Reset page (every tab) and
-	-- Reset addon in it, the user: "this should be one ... with both options
-	-- in it, also lets relable ... to Reset...". No Reset addon button; the
-	-- search icon and its box left of "Reset...", the CineMode block left of
-	-- them.)
+	-- (The dots, Reset page (every tab) and Reset addon in their menu; "Reset..."
+	-- from 2026-12-10 to 2026-12-26, the user: "replacing Reset... on the
+	-- Cinematic page too". No Reset addon button; the search box always open,
+	-- the CineMode block left of it.)
 	local rel
 	local keptPoint = cine.cineBlock.SetPoint
 	cine.cineBlock.SetPoint = function(self, point, to, ...)
@@ -392,16 +419,16 @@ if cineBar then
 	local resetAddon = L["Reset ADDON"]
 	local function Header(where)
 		local items = Items(cineBar)
-		Check(not cine.resetAddon:IsShown() and cineBar.more:IsShown() and cineBar.more:GetText() == L["Reset..."]
+		Check(not cine.resetAddon:IsShown() and cineBar.more:IsShown() and not Has(items, L["Search this page"])
 			and not cine.resetButton:IsShown() and Has(items, L["Reset page"]) and Has(items, resetAddon)
 			and not table.concat(items, ", "):find("...", 1, true)
 			and not Has(items, L["Add to Favorites"]),
-			("%s: Reset addon button %s (none wanted), the menu's button %s %q, Reset page button %s (none wanted), menu: %s (Reset page, Reset addon wanted)"):format(where,
-				tostring(cine.resetAddon:IsShown()), tostring(cineBar.more:IsShown()), tostring(cineBar.more:GetText()),
+			("%s: Reset addon button %s (none wanted), the dots %s, Reset page button %s (none wanted), menu: %s (Reset page, Reset addon wanted)"):format(where,
+				tostring(cine.resetAddon:IsShown()), tostring(cineBar.more:IsShown()),
 				tostring(cine.resetButton:IsShown()), table.concat(items, ", ")))
 	end
 	Header("first tab")
-	Check(not cineBar.find:IsShown() and box:IsShown() and (rel == box or rel == box.Left) and cine.cineBlock:IsShown(),
+	Check(box:IsShown() and (rel == box or rel == box.Left) and cine.cineBlock:IsShown(),
 		"first tab: the search box open by default (the user 2026-12-17), the CineMode block left of it")	-- (Reset page picked: its popup, for this page's settings.)
 	local popup, popupData
 	local keptPopup = ns.ShowPopup
@@ -425,13 +452,11 @@ if cineBar then
 	ns.ShowKeybindsTab()
 	Header("Settings tab")
 	cineBar.OpenSearch()
-	Check(box:IsShown() and not cineBar.find:IsShown() and (rel == box or rel == box.Left) and cine.cineBlock:IsShown(),
-		"search opened: the box in the icon's place, the CineMode block left of it")
 	box:SetText("")
-	cineBar.ShutSearch()
-	Check(not box:IsShown() and cineBar.find:IsShown() and rel == cineBar.find and cine.cineBlock:IsShown(),
-		"shut: the icon back, the CineMode block beside it")
-	Header("after the search shut")
+	local lost = box:GetScript("OnEditFocusLost")
+	if lost then lost(box) end
+	Check(box:IsShown() and cine.cineBlock:IsShown(), "clicked into and left empty: the search box stays")
+	Header("after the search left")
 	cine.cineBlock.SetPoint = keptPoint
 	ns.ShownOptionsPage = keptShown
 end

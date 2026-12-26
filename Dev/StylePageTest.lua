@@ -205,27 +205,7 @@ ns.TestKit.Define({
 				P.pages.more.box:GetBottom() - floor))
 			Rows(5, "More")
 			r:Shot("More", { behind = SettingsPanel })
-			-- The top line: "..." has the search and Unload Style, on this page alone.
-			local load = ns.ShownLoadButton("style")
-			local bar = load and load.bar
-			r:Verdict(bar and not load:IsVisible() and not bar.find:IsVisible(), "neither the search nor Unload Style on the line")
-			if bar then
-				local words = {}
-				for _, item in ipairs(bar.MenuItems()) do words[#words + 1] = item[1] end
-				r:Verdict(words[1] == ns.L["Search this page"] and words[2] == load:GetText(), "\"...\" has them: " .. table.concat(words, ", "))
-				bar.more:Click()
-				r:Shot("the ... menu", { behind = SettingsPanel })
-				if bar.menu and bar.menu.Close then bar.menu:Close() end
-				bar.OpenSearch()
-				r:Sleep(0.3)
-				r:Verdict(bar.box:IsVisible(), "Search this page opens the box")
-				bar.ShutSearch()
-				r:Verdict(not bar.box:IsShown() and not bar.find:IsShown(), "shut again: no icon left behind")
-				ns.OpenOptions("Visions General")
-				r:Sleep(0.6)
-				local other = ns.ShownLoadButton("visions")
-				r:Verdict(other and other:IsVisible() and other.bar.find:IsVisible(), "Visions keeps both on its line")
-			end
+			-- (The top line's dots and their menu, every page's the same: /cine debug favorites cinepage.)
 		end },
 		{ key = "themes", title = "Themes on the strip", run = function(r)
 			local P = Open(r)

@@ -260,11 +260,7 @@ Check("found: cast bars by Unit Frames' sample", P.view == "home" and cast == Ro
 if arg and arg[2] == nil and P.PARTS then
 	Check("its choices in the language in use", Row("Unit Frames").pick.words:GetText() == ns.L["Theme"] or State("Unit Frames") ~= "theme")
 end
--- The top line: Unload Style and the search in "...", here only.
-local bar
-for _, button in ipairs(ns.loadButtons or {}) do if button.part == "style" then bar = button end end
-Check("Unload Style isn't on the line", bar and not bar:IsShown() and bar.inMenu)
-Check("found for the tests all the same", ns.ShownLoadButton("style") == bar)
+-- (The top line's menu, Unload Style in it: pagebar.lua.)
 Check("its rows", #P.fine >= 10, #P.fine)
 OpenPage("Style Themes")
 Check("Your themes opens", ns.PageOnScreen("Style Themes"))

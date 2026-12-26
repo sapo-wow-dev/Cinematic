@@ -1,9 +1,9 @@
--- The Interface > Combat rows' demo eyes (Profiles/ShowMe.lua ROW_HOVER), offline:
+-- The Interface rows that had the mouse's demo alone till 2026-12-26 (Personal Resources, Party & Raid, Gamepad Frames,
+-- Buffs & Debuffs): their old demos are gone, and each now has its story (UI/InterfaceDemos.lua; interfacedemos.lua plays
+-- them all). Offline:
 --   python -I Tools/offline/run.py Tools/offline/combatdemos.lua <forever|retail>
--- Checked: each row's demo exists and names the groups of its own preset; with no frame of the
--- group on screen a demo is blocked with its own line (Party & Raid is not: it has a party of its
--- own); the Party & Raid demo shows the mock party while the pointer is on it and hides it after;
--- stopping it hides it; no demo writes a saved key. Says PASS or FAIL per check; exit 1 on any FAIL.
+-- Checked: the old keys play nothing; each row's own is there, says its name and line, is never greyed (none of it on
+-- screen: its card; no group: no mock party needed), and playing and stopping it adds no saved key.
 -- luacheck: push ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, nil, function()
@@ -15,55 +15,34 @@ local function Check(ok, text)
 	if not ok then failed = failed + 1 end
 end
 
-local DEMOS = { "mouseoverPrd", "mouseoverParty", "mouseoverGamepad", "mouseoverBuffs" }
-for _, key in ipairs(DEMOS) do
-	Check(ns.ShowMeAvailable(key), key .. " is a demo here")
-	Check(ns.DemoInfo(key) ~= nil, key .. " has a name and line for the notice")
+for _, key in ipairs({ "mouseoverUnits", "mouseoverPrd", "mouseoverParty", "mouseoverGamepad", "mouseoverBuffs" }) do
+	Check(not ns.ShowMeAvailable(key), key .. " is gone")
 end
+Check(ns.ShowMeAvailable("mouseover"), "the welcome window's mouseover stays")
 
--- Blocked: no frame of the group on screen (the stand-in has none managed), unless it's the mock party's.
-ns.ProfileChosen = function() return true end
-ns.AnyFramePageOn = function() return true end
-for _, key in ipairs({ "mouseoverPrd", "mouseoverGamepad", "mouseoverBuffs" }) do
-	Check(ns.ShowMeBlocked(key, true) ~= nil, key .. " is blocked with a line when none of it is on screen")
-end
-Check(ns.ShowMeBlocked("mouseoverParty", true) == nil, "mouseoverParty is not blocked with no party (it has its own)")
-ns.AnyFramePageOn = function() return false end
-Check(ns.ShowMeBlocked("mouseoverParty", true) ~= nil, "mouseoverParty is blocked on a level that fades nothing")
-ns.AnyFramePageOn = function() return true end
-
--- The mock party: up in the demo's middle phase only.
 local keys = {}
 for k in pairs(ns.GetDB()) do keys[k] = true end
 local window = CreateFrame("Frame", nil, UIParent)
--- (The demo's step captured as it is set, and the clock moved by hand.)
-local steps, now = {}, 100
-local realSet = ns.SetOnUpdate
-ns.SetOnUpdate = function(frame, fn, ...) if fn then steps[#steps + 1] = fn end return realSet(frame, fn, ...) end
-GetTime = function() return now end
-local ok = pcall(ns.ShowMe, "mouseoverParty", window, true, nil, true)
-Check(ok and ns.ShowMeRunning("mouseoverParty"), "the Party & Raid demo plays")
-local phase, pointer = ns.MouseoverDemoState()
-Check(phase == 1 and not pointer and not ns.MockPartyShown(), "it starts faded: no pointer, no mock party")
-Check(ns.HealDemoState() == nil, "Heal Vision's own demo is not what runs")
-local step = steps[#steps]
-now = 103
-step()
-phase, pointer = ns.MouseoverDemoState()
-Check(phase == 2 and pointer and ns.MockPartyShown(), "the middle phase: the pointer on the mock party, shown")
-now = 107
-step()
-phase, pointer = ns.MouseoverDemoState()
-Check(phase == 3 and not pointer and not ns.MockPartyShown(), "then faded again: the mock party gone")
-now = 103
-step()
-Check(ns.MockPartyShown(), "(up again for the stop check)")
-ns.StopShowMe()
-Check(not ns.MockPartyShown(), "Stop hides the mock party")
-Check(not ns.ShowMeRunning("mouseoverParty"), "Stop ends it")
+for _, page in ipairs({ "HUD:units", "HUD:prd", "HUD:party", "Gamepad", "HUD:buffs" }) do
+	local key = ns.INTERFACE_DEMOS[page]
+	Check(key and ns.ShowMeAvailable(key), page .. " has its demo here")
+	if key then
+		local name, line = ns.DemoInfo(key)
+		Check(name and line and line ~= "", page .. " has a name and line for the notice")
+		for _, fades in ipairs({ true, false }) do
+			ns.ProfileChosen = function() return true end
+			ns.AnyFramePageOn = function() return fades end
+			Check(ns.ShowMeBlocked(key, true) == nil, page .. " is never greyed (a level that fades: " .. tostring(fades) .. ")")
+		end
+		local ok, why = pcall(ns.ShowMe, key, window, true, nil, "hide")
+		Check(ok and ns.ShowMeRunning(key), page .. " plays " .. tostring(ok and "" or why))
+		ns.StopShowMe()
+		Check(not ns.ShowMeRunning(key), page .. ": Stop ends it")
+	end
+end
 local after = {}
 for k in pairs(ns.GetDB()) do if not keys[k] then after[#after + 1] = k end end
-Check(#after == 0, "playing and stopping it adds no saved key (" .. table.concat(after, ",") .. ")")
+Check(#after == 0, "playing and stopping them adds no saved key (" .. table.concat(after, ",") .. ")")
 
 print(failed == 0 and "ALL PASS" or ("FAILED " .. failed))
 os.exit(failed == 0 and 0 or 1)

@@ -114,10 +114,16 @@ local function BarOf(name)
 		frame = frame.GetParent and frame:GetParent()
 	end
 end
+-- An entry of its menu picked, by its words.
+local function PickEntry(bar, text)
+	for _, item in ipairs(bar.MenuItems()) do
+		if item[1] == ns.L[text] then return item[2]() end
+	end
+end
 -- Each part of the top line shown, as { label, object } (the path's steps
--- and arrows' gaps, the icon, "...", the star while drawn).
+-- and arrows' gaps, the menu's dots, the star while drawn).
 local function BarParts(bar)
-	local parts = { { "search icon", bar.find }, { "page menu", bar.more } }
+	local parts = { { "page menu", bar.more } }
 	for i, crumb in ipairs(bar.crumbs) do
 		if crumb:IsVisible() then
 			parts[#parts + 1] = { "path step " .. i .. " \"" .. tostring(crumb.text:GetText()) .. "\"", crumb }
@@ -317,10 +323,7 @@ local function Page(r, name, i)
 	-- (A read that errors fails this page, not the sweep.)
 	local okLook, problems, said = pcall(function()
 		local problems = {}
-		if not (bar.find:IsVisible() and bar.more:IsVisible()) then
-			problems[#problems + 1] = ("search icon %s, page menu %s"):format(tostring(bar.find:IsVisible()),
-				tostring(bar.more:IsVisible()))
-		end
+		if not bar.more:IsVisible() then problems[#problems + 1] = "page menu hidden" end
 		if bar.box:IsVisible() then problems[#problems + 1] = "its search box open" end
 		-- Where it says you are, and a hub's path ending there.
 		local here = ns.FavoriteHere and ns.FavoriteHere()
@@ -342,22 +345,20 @@ local function Page(r, name, i)
 		local was = here and ns.IsFavorite(here)
 		local starNote = "a favorite already"
 		if here and not was then
-			local add = bar.MenuItems()[1]
-			if add then add[2]() end
-			local placed = star and star.on and (star.placedBy == bar.pageText or star.placedBy == bar.find)
+			PickEntry(bar, "Add to Favorites")
+			local placed = star and star.on and (star.placedBy == bar.pageText or star.placedBy == bar.more)
 			if not placed then
 				problems[#problems + 1] = ("Add to Favorites: star on %s, placed by %s"):format(
 					tostring(star and star.on), tostring(star and star.placedBy == bar.pageText and "the page's name"
-					or star and star.placedBy == bar.find and "the search icon" or "something else"))
+					or star and star.placedBy == bar.more and "the dots" or "something else"))
 			end
-			starNote = placed and (star.placedBy == bar.pageText and "star after the page's name" or "star left of the search icon")
+			starNote = placed and (star.placedBy == bar.pageText and "star after the page's name" or "star left of the dots")
 				or "star not placed"
 			for _, line in ipairs((LineCheck(bar))) do problems[#problems + 1] = "with the star: " .. line end
 		end
 		local over = BarOverlaps(bar)
 		if here and not was then
-			local remove = bar.MenuItems()[1]
-			if remove then remove[2]() end
+			PickEntry(bar, "Remove from Favorites")
 			if ns.IsFavorite(here) then problems[#problems + 1] = "Remove from Favorites left it a favorite" end
 		end
 		for _, line in ipairs(over) do problems[#problems + 1] = line end

@@ -74,11 +74,10 @@ local EXTRA = {
 	cardMoments = { "Card Vision", "Title cards when you enter a new zone, level up or start a fight." },
 	vitalsFall = { "Vitals Vision", "The screen's edges close in as your health drops." },
 	craft = { "Craft Vision", "A sample craft for each profession you know, three at most." },
-	mouseoverUnits = { "Mouseover", "Mouse over the spot where your unit frames sit and they come back, along with their group." },
-	mouseoverPrd = { "Mouseover", "Mouse over the spot where your personal resource bars sit and they come back." },
-	mouseoverParty = { "Mouseover", "Mouse over the spot where your party and raid frames sit and they come back. Without a group, a party of its own shows." },
-	mouseoverGamepad = { "Mouseover", "Mouse over the spot where your gamepad frames sit and they come back." },
-	mouseoverBuffs = { "Mouseover", "Mouse over the spot where your buffs sit and they come back." },
+	camera = { "Auto Cams", "The camera moves on its own at quiet moments: on flights, when you go AFK, by a campfire." }, -- (the welcome window: "Camera")
+	camSkyride = { "Skyriding Cam", "The camera's moves as you take off, surge, halt and land." },
+	camQuick = { "Quick Cams", "Three of the moves, one after another." },
+	camControls = { "Controls", "The camera as you talk to someone, turn, look around and scroll." },
 	duel = { "Duel Vision", "In CineMode, the nameplates of players dueling near you show, every duel at once." },
 }
 -- A demo in steps (Atmosphere/AtmosphereDemos.lua): key = fn() -> its steps ({ name } each), the room for the words beside
@@ -86,12 +85,75 @@ local EXTRA = {
 ns.DemoSteps = {}
 ns.DemoLow = {} -- [key] = true: the notice at the bottom of the screen, what it plays being at the top
 ns.DemoNames = {} -- (a page's own demos, ns.ShowMeAdd: key = { name, line }, said as the page says them)
+local says = {} -- (key -> fn() giving its name and line, asked as it's shown: UI/InterfaceDemos.lua's)
+function ns.DemoSay(key, fn) says[key] = fn end
 function ns.DemoInfo(key)
+	if says[key] then return says[key]() end
 	local named = ns.DemoNames[key]
 	if named then return named[1], named[2] end
 	local own = EXTRA[key]
 	if own then return L[own[1]], L[own[2]] end
 	if ns.WelcomeDemoInfo then return ns.WelcomeDemoInfo(key) end
+end
+
+-- What plays a list row's own demo (Visions/VisionDemos.lua, Camera/CameraDemos.lua): one at a time, a draw a frame.
+-- ns.DemoAdd(key, def): def { seconds = fn(), begin = fn() giving the run, switches, sets, blocked, profile }.
+-- A run: { draw = fn(t) giving true to end it, stop, card }.
+local player = CreateFrame("Frame")
+local playing -- the run, with its key, startAt, seconds, hold
+local function DemoStop()
+	local was = playing
+	if not was then return end
+	playing = nil
+	ns.SetOnUpdate(player, nil)
+	player:UnregisterEvent("PLAYER_REGEN_DISABLED")
+	if was.card then was.card:Hide() end
+	if was.stop then was.stop() end
+end
+local function DemoUpdate()
+	local run = playing
+	if not run then return end
+	local t = run.hold or GetTime() - run.startAt
+	if t >= run.seconds or run.draw(t) then DemoStop() end
+end
+-- (A fight: it ends before the lock, the Settings window with it.)
+player:SetScript("OnEvent", function() if playing then ns.StopShowMe() end end)
+function ns.DemoAdd(key, def)
+	ns.ShowMeAdd(key, { fade = true, seconds = function() return def.seconds() + 0.5 end, switches = def.switches, sets = def.sets,
+		blocked = def.blocked, profile = def.profile,
+		start = function()
+			local run = def.begin()
+			run.key, run.seconds = key, def.seconds()
+			DemoStop()
+			run.startAt = GetTime()
+			playing = run
+			player:RegisterEvent("PLAYER_REGEN_DISABLED")
+			ns.SetOnUpdate(player, DemoUpdate, DemoStop)
+		end,
+		running = function() return playing ~= nil and playing.key == key end,
+		stop = DemoStop })
+end
+function ns.DemoPlaying() return playing end -- (the tests'; its hold: held that many seconds in, for a shot)
+
+-- A page's picture as a card on the screen. Not UIParent's child: CineMode fades that. made: one made already (an Interface
+-- page's, UI/ShowPicture.lua), its fx what's drawn on it.
+local MOST, SHARE = 1.5, 0.7 -- (its size over the page's, and how much of the screen's width it may take)
+function ns.DemoCard(how, made)
+	local card = made or ns.PictureFrame(nil, how)
+	card:SetFrameStrata("DIALOG")
+	card:SetPoint("CENTER", ns.ScreenFrame(), "CENTER", 0, 0)
+	-- (To be watched: nothing on it to drag or point at.)
+	local cover = CreateFrame("Frame", nil, card)
+	cover:SetAllPoints()
+	cover:SetFrameLevel(card.fx:GetFrameLevel() + 60)
+	cover:EnableMouse(true)
+	card:Hide()
+	return card
+end
+function ns.ShowDemoCard(card)
+	local ui = UIParent:GetEffectiveScale()
+	card:SetScale(ui * math.min(MOST, UIParent:GetWidth() * SHARE / card.width))
+	card:Show()
 end
 
 -- The notice, for the demo an Overview eye started (menuKey).

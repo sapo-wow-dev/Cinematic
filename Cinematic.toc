@@ -368,6 +368,8 @@ UI\AddonsPage.lua
 Profiles\ShowMe.lua
 Atmosphere\AtmosphereDemos.lua
 Visions\VisionDemos.lua
+Camera\CameraDemos.lua
+UI\InterfaceDemos.lua
 Profiles\Layouts.lua
 Camera\CameraScriptsPage.lua
 Camera\CameraManager.lua

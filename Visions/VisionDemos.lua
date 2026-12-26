@@ -14,65 +14,9 @@ local _, ns = ...
 ns.Module("visions", function() -- (only with Visions loaded, Modules.lua)
 if not ns.ShowMeAdd then return end
 
-local player = CreateFrame("Frame")
-local playing -- { key, startAt, seconds, draw = fn(t) giving true to end it, stop, card, hold }
-local function Stop()
-	local was = playing
-	if not was then return end
-	playing = nil
-	ns.SetOnUpdate(player, nil)
-	player:UnregisterEvent("PLAYER_REGEN_DISABLED")
-	if was.card then was.card:Hide() end
-	if was.stop then was.stop() end
-end
-local function Update()
-	local run = playing
-	if not run then return end
-	local t = run.hold or GetTime() - run.startAt
-	if t >= run.seconds or run.draw(t) then Stop() end
-end
--- (A fight: it ends before the lock, the Settings window with it.)
-player:SetScript("OnEvent", function() if playing then ns.StopShowMe() end end)
-local function Play(run)
-	Stop()
-	run.startAt = GetTime()
-	playing = run
-	player:RegisterEvent("PLAYER_REGEN_DISABLED")
-	ns.SetOnUpdate(player, Update, Stop)
-end
-function ns.VisionDemoNow() return playing end -- (the tests'; its hold: held that many seconds in, for a shot)
-
--- def: { seconds, begin = fn() giving the run, switches, sets }
-local function Add(key, def)
-	ns.ShowMeAdd(key, { fade = true, seconds = function() return def.seconds() + 0.5 end, switches = def.switches, sets = def.sets,
-		start = function()
-			local run = def.begin()
-			run.key, run.seconds = key, def.seconds()
-			Play(run)
-		end,
-		running = function() return playing ~= nil and playing.key == key end,
-		stop = Stop })
-end
-
--- A page's picture as a card on the screen. Not UIParent's child: CineMode fades that.
-local MOST, SHARE = 1.5, 0.7 -- (its size over the page's, and how much of the screen's width it may take)
-local function Card(how)
-	local card = ns.PictureFrame(nil, how)
-	card:SetFrameStrata("DIALOG")
-	card:SetPoint("CENTER", ns.ScreenFrame(), "CENTER", 0, 0)
-	-- (To be watched: nothing on it to drag or point at.)
-	local cover = CreateFrame("Frame", nil, card)
-	cover:SetAllPoints()
-	cover:SetFrameLevel(card.fx:GetFrameLevel() + 60)
-	cover:EnableMouse(true)
-	card:Hide()
-	return card
-end
-local function ShowCard(card)
-	local ui = UIParent:GetEffectiveScale()
-	card:SetScale(ui * math.min(MOST, UIParent:GetWidth() * SHARE / card.width))
-	card:Show()
-end
+-- (What plays them, and their card: UI/DemoEye.lua, the camera demos' too.)
+local Add, Card, ShowCard = ns.DemoAdd, ns.DemoCard, ns.ShowDemoCard
+ns.VisionDemoNow = ns.DemoPlaying
 
 -- Range Vision: an enemy walks in to you and back out -----------------------------------------------------------------
 if ns.MakeRangeStage and ns.PictureFrame then

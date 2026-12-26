@@ -36,8 +36,9 @@ local function FarYards() return 15 * math.max(1, tonumber(GetCVar("cameraDistan
 -- The place in a picture ------------------------------------------------------------------------------
 -- view.Put(pan, lift, near): the view turned pan px to the right and raised lift px, the place near (-1 to 1) closer.
 -- view.You(x, y, h): you, x and y px from where you stand, h tall. view.Say(words): the chip at the top left.
--- round: the place all the way round you (it and its mirror image, one after the other): pan has no end.
-local function MakeView(picture, people, round)
+-- view.Zoom(yards): as seen from that far. round: the place all the way round you (it and its mirror image, one after
+-- the other): pan has no end. roomy: room round you to turn in.
+local function MakeView(picture, people, round, roomy)
 	local fx, view = picture.fx, {}
 	local scene = picture.scene
 	scene:ClearAllPoints()
@@ -94,7 +95,7 @@ local function MakeView(picture, people, round)
 	local youShade = Shade()
 	-- (A model is cut at its frame's edges, and seen from the side a cat or a bear is longer than you are tall: where you
 	-- turn, the frame is twice as big and its camera as much further off, so you're drawn the same size with room round you.)
-	local room = round and 2 or 1
+	local room = (round or roomy) and 2 or 1
 	local function Back(model)
 		if room ~= 1 then model:SetCamDistanceScale(room) end
 	end
@@ -140,7 +141,38 @@ local function MakeView(picture, people, round)
 		you:SetAlpha(alpha)
 		youShade:SetAlpha(alpha * 0.7)
 	end
+	function view.Zoom(yards)
+		view.Put(0, 0, Clamp((14 - yards) / 14, -1, 1))
+		local h = 128 * Clamp(10 / math.max(yards, 0.1), 0.3, 4)
+		view.You(0, h > 128 and (h - 128) * 0.55 or (h - 128) * 0.35, h)
+		view.Alpha(Clamp((yards - 1.2) / 1.2, 0, 1)) -- (first person: you're not in it)
+	end
 	return view
+end
+-- Mouse Look's pointer in the middle of the picture, and its mark: pointer.At(pan), what it's on with the view there.
+local function MakePointer(picture)
+	-- (The pointer is the game's own picture of it; the mark, the real one.)
+	local over = CreateFrame("Frame", nil, picture.fx)
+	over:SetAllPoints()
+	over:SetFrameLevel(picture.fx:GetFrameLevel() + 8)
+	local pointer = over:CreateTexture(nil, "ARTWORK")
+	pointer:SetSize(28, 28)
+	pointer:SetPoint("TOPLEFT", over, "TOP", 0, -118)
+	pointer:SetTexture("Interface\\Cursor\\Point")
+	local mark = over:CreateTexture(nil, "OVERLAY")
+	mark:SetSize(24, 24)
+	mark:SetPoint("CENTER", over, "TOP", 40, -124)
+	over.mark = mark
+	function over.At(pan)
+		local kind = math.abs(pan - FOE) < 26 and "enemy" or math.abs(pan - FRIEND) < 26 and "friend" or nil
+		local look = kind and DB().mouseLookMark == true and ns.MOUSE_LOOK_MARKS[kind]
+		mark:SetShown(look and true or false)
+		if look then
+			mark:SetTexture(ns.TEXTURES .. look[1])
+			mark:SetVertexColor(look[2], look[3], look[4])
+		end
+	end
+	return over
 end
 -- The chip over the picture: a word for what's going on, or for what's in charge; none: no chip.
 local function MakeChip(picture)
@@ -237,6 +269,8 @@ end
 -- (Follow Turns' picture, FollowTurns.lua: the place all round you. ns.ControlsRound: how many px of it go once round.)
 function ns.ControlsView(picture) return MakeView(picture, false, true) end
 ns.ControlsChip, ns.ControlsHeight, ns.ControlsRound = MakeChip, H, 4 * ROUND_W
+-- (The Camera list's demo, CameraDemos.lua: the view, the pointer, and where the two people stand.)
+function ns.ControlsScene(picture) return MakeView(picture, true, false, true), MakePointer(picture), FOE, FRIEND end
 
 local function BuildTurning(kit, page, link)
 	local T, talk, enemy
@@ -462,24 +496,12 @@ end
 local MOVE, STAY = 1.1, 0.7 -- (the view turning from one to the next, and resting on it)
 local function BuildMouse(kit, page)
 	local STOPS = { FOE, 0, FRIEND, FOE }
-	local mark
+	local pointer
 	local T
 	T = Tab(kit, page, { host = page.hosts[page.MOUSE_LOOK_TAB], key = ns.MOUSE_LOOK_TAB_KEY, id = "mouse", people = true,
 		name = L["Mouse Look"], tip = L["Plays the mouse turning the view, the pointer staying in the middle."],
 		seconds = function() return 3 * (MOVE + STAY) end,
-		made = function(picture)
-			-- (The pointer is the game's own picture of it; the mark, the real one.)
-			local over = CreateFrame("Frame", nil, picture.fx)
-			over:SetAllPoints()
-			over:SetFrameLevel(picture.fx:GetFrameLevel() + 8)
-			local pointer = over:CreateTexture(nil, "ARTWORK")
-			pointer:SetSize(28, 28)
-			pointer:SetPoint("TOPLEFT", over, "TOP", 0, -118)
-			pointer:SetTexture("Interface\\Cursor\\Point")
-			mark = over:CreateTexture(nil, "OVERLAY")
-			mark:SetSize(24, 24)
-			mark:SetPoint("CENTER", over, "TOP", 40, -124)
-		end,
+		made = function(picture) pointer = MakePointer(picture) end,
 		draw = function(view, t)
 			local pan = FOE
 			if t then
@@ -488,13 +510,7 @@ local function BuildMouse(kit, page)
 			end
 			view.Put(pan, 0)
 			view.You(0, 62, 128)
-			local kind = math.abs(pan - FOE) < 26 and "enemy" or math.abs(pan - FRIEND) < 26 and "friend" or nil
-			local look = kind and DB().mouseLookMark == true and ns.MOUSE_LOOK_MARKS[kind]
-			mark:SetShown(look and true or false)
-			if look then
-				mark:SetTexture(ns.TEXTURES .. look[1])
-				mark:SetVertexColor(look[2], look[3], look[4])
-			end
+			pointer.At(pan)
 		end })
 	local P = T.P
 	local card = P.Card()
@@ -529,7 +545,7 @@ local function BuildMouse(kit, page)
 		tip = L["The cursor comes back while a window, a popup or your bags are open, you type, or a spell waits for " ..
 		"its spot on the ground, and goes again after."] } })
 	P.Done("Mouse Look")
-	T.first, T.second, T.keyLine, T.mark = key.button[1], key.button[2], key, mark
+	T.first, T.second, T.keyLine, T.mark = key.button[1], key.button[2], key, pointer.mark
 	ns.mouseLookTab = T
 end
 
@@ -743,11 +759,7 @@ local function BuildWheel(kit, page)
 				end
 				Z.Step(dt)
 			end
-			local yards = Z.yards
-			view.Put(0, 0, Clamp((14 - yards) / 14, -1, 1))
-			local h = 128 * Clamp(10 / math.max(yards, 0.1), 0.3, 4)
-			view.You(0, h > 128 and (h - 128) * 0.55 or (h - 128) * 0.35, h)
-			view.Alpha(Clamp((yards - 1.2) / 1.2, 0, 1)) -- (first person: you're not in it)
+			view.Zoom(Z.yards)
 			if line and line:IsShown() then line.Look() end
 			return Words(), t and not script[step] and Z.left <= 0 and t > 1
 		end,

@@ -1,6 +1,6 @@
 -- Themes 2.0, in the making (the user, 2026-12-26): a theme is the game's own player frame and bars, untouched,
 -- with one crest or other painted game art behind your portrait. Only your own frame: target, party and pet stay
--- the game's. Nothing of the live themes (StyleThemes.lua) is read or changed here.
+-- the game's (Honor alone has those too, ThemesTwoHonor.lua). Nothing of the live themes (StyleThemes.lua) is read or changed here.
 --
 -- The art is the game's, drawn by path from the player's own files; none of it is in the addon. Places are in the
 -- file's own pixels (a path is always the same file, unlike an atlas). To tune a theme, change its numbers here
@@ -59,8 +59,10 @@ local function Tentacle(left, right, top, bottom, x, y)
 	return Piece(POWER .. "NZoth_Horizontal_Frame", 256, 64, left, right, top, bottom, x, y, 0.62)
 end
 
--- The themes, in the page's order. option: one of two tries of the same theme, not both to ship.
+-- The themes, in the page's order. option: one of two tries of the same theme, not both to ship. whole: a frame of its
+-- own in place of the game's (Dev/ThemesTwoHonor.lua), not a crest behind it: no pieces, no size and place to tune.
 local THEMES = {
+	{ key = "honor", name = "Honor", about = "Laurel ring for you, steel for target, pet and party", pieces = {}, whole = ns.ThemesTwoHonor },
 	{ key = "adventurer", name = "Adventurer", about = "The elite golden dragon", pieces = {
 		Piece("Interface\\HUD\\UIUnitFrameBoss2x", 512, 512, 1, 198, 1, 162, -14, 2, 0.6, { front = true, flip = true }) } },
 	{ key = "glade", name = "Moonlit Glade", about = "Night Elf crest", pieces = Crest("Nightelfcrest", 128, -3, 0) },
@@ -137,6 +139,10 @@ function ns.ApplyThemesTwo()
 	local theme = saved.theme and BY_KEY[saved.theme]
 	local holder = _G.PlayerFrame and _G.PlayerFrame.PlayerFrameContainer
 	if not holder then return false, "no PlayerFrameContainer" end
+	local whole = theme and theme.whole
+	local ok, why = ns.ThemesTwoHonor.Wear(whole ~= nil)
+	if whole then theme = nil end -- (no crest, no panel)
+	if not ok then return false, why end
 	if not theme and #pool == 0 then return true end
 	local tune = theme and saved.tune[theme.key] or {}
 	Lay(holder, pool, theme, PORTRAIT_X, PORTRAIT_Y, tune.size or 1, tune.x or 0, tune.y or 0)
@@ -168,16 +174,8 @@ local ART = { x = 17, y = -14.5, w = 198, h = 71 } -- (the game's frame art in P
 local BARS = ns.isRetail and { { 85, -40, 20, 0.1, 0.7, 0.1 }, { 85, -61, 10, 0.1, 0.35, 0.85 } }
 	or { { 87, -46, 15, 0.2, 0.55, 0.1 }, { 87, -61, 10, 0.1, 0.25, 0.75 } }
 
-local function MakeTile(parent, theme, onClick)
-	local tile = CreateFrame("Button", nil, parent)
-	tile:SetSize(TILE_W, TILE_H)
-	-- (The small frame, a size of its own so its points are the real frame's.)
-	local small = CreateFrame("Frame", nil, tile)
-	small:SetScale(SMALL)
-	small:SetSize(232, 100)
-	small:SetPoint("TOPLEFT", tile, "TOPLEFT", 24 / SMALL, -14 / SMALL)
-	small:EnableMouse(false)
-	if theme then Lay(small, {}, theme, PORTRAIT_X, PORTRAIT_Y, 1, 0, 0) end
+-- The game's frame, small: its panel, face, art and bars.
+local function GameLook(tile, small)
 	local back = small:CreateTexture(nil, "BACKGROUND", nil, -1)
 	Dress(back, PANEL)
 	back:SetPoint("TOPLEFT", 67, -26)
@@ -194,6 +192,26 @@ local function MakeTile(parent, theme, onClick)
 		fill:SetPoint("TOPLEFT", bar[1], bar[2])
 		fill:SetSize(122, bar[3])
 		fill:SetColorTexture(bar[4], bar[5], bar[6])
+	end
+end
+
+local function MakeTile(parent, theme, onClick)
+	local tile = CreateFrame("Button", nil, parent)
+	tile:SetSize(TILE_W, TILE_H)
+	-- (The small frame, a size of its own so its points are the real frame's.)
+	local small = CreateFrame("Frame", nil, tile)
+	small:SetScale(SMALL)
+	small:SetSize(232, 100)
+	small:SetPoint("TOPLEFT", tile, "TOPLEFT", 24 / SMALL, -14 / SMALL)
+	small:EnableMouse(false)
+	if theme and theme.whole then
+		-- (Wider than the game's: its laurel starts 12 to the left of the frame.)
+		small:SetScale(0.46)
+		small:SetPoint("TOPLEFT", tile, "TOPLEFT", 12 / 0.46, -10 / 0.46)
+		tile.face = theme.whole.Preview(small).face
+	else
+		if theme then Lay(small, {}, theme, PORTRAIT_X, PORTRAIT_Y, 1, 0, 0) end
+		GameLook(tile, small)
 	end
 	local name = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	local up = theme and theme.option and 18 or 11
@@ -250,7 +268,8 @@ function ns.CreateThemesTwoPage(kit)
 				tile:Paint(tile.picked)
 				if SetPortraitTexture then SetPortraitTexture(tile.face, "player") end
 			end
-			local on = BY_KEY[saved.theme or ""] ~= nil
+			local now = BY_KEY[saved.theme or ""]
+			local on = now ~= nil and not now.whole
 			for _, slider in ipairs(sliders) do
 				slider:SetShown(on)
 				slider:Refresh()

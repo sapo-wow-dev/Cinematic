@@ -2323,16 +2323,16 @@ local function MakeOpener(canvas)
 		mine = false
 		if frame and frame:IsShown() then pcall(frame.Hide, frame) end
 	end)
-	-- (On the path's line, left of the page's search; away while that's open in its place.)
+	-- (On the path's line, left of the page menu's dots; away while the search box is open in its place.)
 	function b.Place()
-		local find, box = ns.HubFindButton(PAGE)
+		local dots, box = ns.HubMenuButton(PAGE)
 		local frame = Window()
-		if not find or not frame then return b:Hide() end
+		if not dots or not frame then return b:Hide() end
 		Hook(frame)
 		Label()
 		b:ClearAllPoints()
-		b:SetPoint("RIGHT", find, "LEFT", -10, 0)
-		b:SetFrameLevel(find:GetFrameLevel() + 1)
+		b:SetPoint("RIGHT", dots, "LEFT", -10, 0)
+		b:SetFrameLevel(dots:GetFrameLevel() + 1)
 		b:SetShown(not box:IsShown())
 		if not b.watching then
 			b.watching = true

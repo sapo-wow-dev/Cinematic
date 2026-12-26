@@ -37,13 +37,13 @@
 --               open (PASS/FAIL); the first tab opened: the Favorites tab
 --               gone (PASS/FAIL); Audio's menu: no list, no left line,
 --               blocked +0 (PASS/FAIL)
---   10 cinepage the Cinematic page (2026-12-10): "Reset..." at its top
---               right (no Reset addon button), the search icon and CineMode
---               block left of it, no overlaps, on the first tab and the
---               Settings tab; "Reset..." clicked: a menu with Reset page and
---               Reset addon, Reset addon picked asks its popup (held back,
---               nothing reset); the icon
---               clicked: the box in its place; emptied: back (PASS/FAIL)
+--   10 cinepage the top right's dots (2026-12-26): on the Cinematic page,
+--               where the other pages have them, the search box and CineMode
+--               block left of them, no overlaps, on the first tab and the
+--               Settings tab, clear of its scroll bar; clicked: Reset page
+--               and Reset addon, Reset addon picked asks its popup (held
+--               back, nothing reset). On Atmosphere: hovered, their menu
+--               open, Search this page opens the box (PASS/FAIL)
 -- Steps 2 on build on the ones before: run them in order. Your own favorites
 -- put back at the end (the kit's putBack, a /reload too). Dev copy only.
 local _, ns = ...
@@ -157,7 +157,7 @@ end
 local function HeaderOverlaps(cine, bar)
 	local parts = { { "version", cine.versionLabel }, { "CineMode block", cine.cineBlock },
 		{ "Theme", cine.content and cine.content.themeLink },
-		{ "Reset addon", cine.resetAddon }, { "search icon", bar.find }, { "\"...\"", bar.more },
+		{ "Reset addon", cine.resetAddon }, { "dots", bar.more },
 		{ "search box", bar.box } }
 	local boxes = {}
 	for _, part in ipairs(parts) do
@@ -634,7 +634,7 @@ ns.TestKit.Define({
 		-- user: "i want the top right of this page to just be the reset addon
 		-- button"), on the first tab and the Settings tab; its click asks the
 		-- reset popup (held back here: nothing reset).
-		{ key = "cinepage", title = "the Cinematic page: \"Reset...\" (Reset page, Reset addon), the search kept", run = function(r)
+		{ key = "cinepage", title = "the three dots at the top right: Cinematic's page, then Atmosphere's", handsOff = true, run = function(r)
 			if Missing(r) then return end
 			local blocked0 = Blocked()
 			pcall(ns.OpenCineModeOverview)
@@ -642,24 +642,21 @@ ns.TestKit.Define({
 			local cine = ns.settingsCanvases and ns.settingsCanvases.CineMode
 			local bar = cine and cine.pageBar
 			if not bar then return r:Verdict(false, "the Cinematic page has no top line") end
-			-- (open: the search box open in the icon's place.)
-			local function Header(where, open)
+			local cineRight
+			local function Header(where)
 				local over = HeaderOverlaps(cine, bar)
-				local searchOk = open and (bar.box:IsVisible() and not bar.find:IsVisible())
-					or (not open and bar.find:IsVisible() and not bar.box:IsVisible())
-				-- (Right to left: "Reset...", the search icon or box; "Reset..." as
-				-- wide as its words, wider than the 28 px "...".)
-				local order = (bar.more:GetLeft() or 0) >= ((open and bar.box or bar.find):GetRight() or 1e9) - 1
-				local label = bar.more:GetText()
-				r:Verdict(not cine.resetAddon:IsVisible() and bar.more:IsVisible() and label == ns.L["Reset..."]
-					and (bar.more:GetWidth() or 0) > 28 and searchOk and cine.cineBlock:IsVisible()
-					and not cine.resetButton:IsVisible() and #over == 0 and order,
-					("%s: Reset addon button %s (none wanted), the menu's button %s %q %d px, order %s, search icon %s, box %s (%s wanted), CineMode block %s, Reset page %s, overlaps %s"):format(
+				local order = (bar.more:GetLeft() or 0) >= (bar.box:GetRight() or 1e9) - 1
+				-- (Its scroll bar, while the page has one: under the dots.)
+				local slide = cine.scroll.ScrollBar
+				local clear = not (slide and slide:IsVisible()) or slide:GetTop() <= bar.more:GetBottom()
+				cineRight = bar.more:GetRight()
+				r:Verdict(not cine.resetAddon:IsVisible() and bar.more:IsVisible() and bar.box:IsVisible() and cine.cineBlock:IsVisible()
+					and not cine.resetButton:IsVisible() and #over == 0 and order and clear,
+					("%s: Reset addon button %s (none wanted), dots %s, order %s, search box %s, CineMode block %s, Reset page %s, scroll bar %s, overlaps %s"):format(
 						where, cine.resetAddon:IsVisible() and "SHOWN" or "none", bar.more:IsVisible() and "shown" or "HIDDEN",
-						tostring(label), math.floor(bar.more:GetWidth() or 0), order and "search, \"Reset...\"" or "WRONG",
-						bar.find:IsVisible() and "shown" or "hidden", bar.box:IsVisible() and "shown" or "hidden",
-						open and "box" or "icon", cine.cineBlock:IsVisible() and "shown" or "HIDDEN",
-						cine.resetButton:IsVisible() and "SHOWN" or "none", #over == 0 and "none" or table.concat(over, "; ")))
+						order and "search, dots" or "WRONG", bar.box:IsVisible() and "shown" or "HIDDEN",
+						cine.cineBlock:IsVisible() and "shown" or "HIDDEN", cine.resetButton:IsVisible() and "SHOWN" or "none",
+						clear and "clear" or "OVER THE DOTS", #over == 0 and "none" or table.concat(over, "; ")))
 			end
 			-- (The kit's paced r:Shot, not Shot: a bare Screenshot() is taken at
 			-- the frame's end, after the next line's tab switch or the step's
@@ -667,7 +664,7 @@ ns.TestKit.Define({
 			-- Settings tab, then no window.)
 			r:Shot("10 cinematic")
 			Header("first tab")
-			-- ("Reset..." clicked as you would: its menu, Reset page and Reset
+			-- (The dots clicked as you would: their menu, Reset page and Reset
 			-- addon in it; shut again after the shot. Reset addon picked from
 			-- it, its popup held back: nothing reset.)
 			bar.menu = nil
@@ -690,20 +687,49 @@ ns.TestKit.Define({
 			local list = "\n" .. names:gsub(", ", "\n") .. "\n"
 			r:Verdict(opened and list:find("\n" .. ns.L["Reset page"] .. "\n", 1, true)
 				and list:find("\n" .. ns.L["Reset ADDON"] .. "\n", 1, true) and not names:find("...", 1, true) and asked == true,
-				("\"Reset...\" clicked: menu %s, %q (Reset page, Reset ADDON, no \"...\" wanted), Reset ADDON picked: popup %s"):format(
+				("the dots clicked: menu %s, %q (Reset page, Reset ADDON, no \"...\" wanted), Reset ADDON picked: popup %s"):format(
 					opened and "open" or "NOT OPEN", names, asked and "asked" or "NOT ASKED"))
 			ns.ShowKeybindsTab()
 			r:Sleep(1)
 			Header("Settings tab")
-			-- (The search icon clicked as you would: the box in its place.)
-			bar.find:Click()
-			r:Sleep(1)
-			r:Shot("10 search open")
-			Header("search open", true)
+			r:Shot("10 settings")
+			bar.box:SetFocus()
+			r:Sleep(0.3)
 			bar.box:SetText("")
 			bar.box:ClearFocus()
+			r:Sleep(0.5)
+			Header("search clicked into and left empty")
+			-- A hub's page with a part's Unload in its menu: Atmosphere.
+			Pick(r, "Effects")
+			local canvas = ns.settingsCanvases.Effects
+			local hub = canvas and canvas:GetParent() and canvas:GetParent():GetParent()
+			local other = hub and hub.pageBar
+			if not (other and other.more:IsVisible()) then return r:Fail("Atmosphere's page has no dots on screen") end
+			local gap = math.abs(other.more:GetRight() - (cineRight or 0))
+			r:Verdict(gap <= 2, ("the dots %.1f px apart between the two pages, side to side"):format(gap))
+			r:Shot("10 atmosphere")
+			-- (Lit as the mouse lights them.)
+			other.more:GetScript("OnEnter")(other.more)
+			r:Shot("10 hovered")
+			other.more:GetScript("OnLeave")(other.more)
+			other.menu = nil
+			other.more:Click()
 			r:Sleep(1)
-			Header("search emptied and left")
+			r:Shot("10 atmosphere menu")
+			local words, search, unload = {}, nil, nil
+			for _, item in ipairs(other.MenuItems()) do
+				words[#words + 1] = item[1]
+				unload = unload or item.part == "atmosphere" and item[1] == ns.L["Unload %s"]:format(ns.L["Atmosphere"])
+				if item[1] == ns.L["Search this page"] then search = item[2] end
+			end
+			r:Verdict(other.menu and other.menu.IsShown and other.menu:IsShown() and search and unload, "its menu: " .. table.concat(words, ", "))
+			pcall(function() Menu.GetManager():CloseMenus() end)
+			if search then search() end
+			r:Sleep(0.5)
+			r:Shot("10 search open")
+			r:Verdict(other.box:IsVisible() and other.box:GetRight() <= other.more:GetLeft(), "Search this page: the box, left of the dots")
+			other.ShutSearch()
+			r:Verdict(not other.box:IsVisible() and other.more:IsVisible(), "shut again: only the dots")
 			r:Verdict(Blocked() == blocked0, ("blocked +%d"):format(Blocked() - blocked0))
 		end },
 	},

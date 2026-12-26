@@ -161,9 +161,9 @@ end
 -- click plays it on the real screen, the Settings window faded and a Stop notice up (UI/DemoEye.lua,
 -- Tools/overview-eyes-plan.md; on the Overview's rows till 2026-12-26). Only a demo this client has.
 local DEMO_OF = {
-	["HUD:units"] = "mouseoverUnits", ["HUD:bars"] = "mouseover", ["HUD:cdm"] = "cooldowns",
-	["HUD:prd"] = "mouseoverPrd", ["HUD:party"] = "mouseoverParty", ["Gamepad"] = "mouseoverGamepad", ["HUD:buffs"] = "mouseoverBuffs", ["Nameplates"] = "plates", ["Combat Text Style"] = "combatText",
+	["Combat Text Style"] = "combatText", -- (Interface's others: below)
 	["Shoulder Cam"] = "shoulder", ["Cameras"] = "camera", ["Camera/Cameras"] = "camera", -- (Auto Cams' band switch row, by the band's id: the welcome window's Auto Cams demo)
+	["Skyriding Cam"] = "camSkyride", ["Quick Cams"] = "camQuick", ["Controls"] = "camControls",
 	["Tint"] = "atmoTime", ["Tint Zones"] = "atmoZones", ["Tint Style"] = "atmoColor", ["Letterbox"] = "bars",
 	["Weather"] = "atmoWeather", ["Screen Effects"] = "screenEffects", ["Audio"] = "atmoAudio",
 	["Heal Vision"] = "heal", ["Damage Vision"] = "damage", ["Vitals Vision"] = "vitalsFall", ["Roll Vision"] = "roll",
@@ -171,10 +171,13 @@ local DEMO_OF = {
 	["Card Vision"] = "cardMoments", ["Range Vision"] = "range", ["Quest Vision"] = "quest", ["Craft Vision"] = "craft",
 }
 -- Those the window goes all the way out for: Atmosphere's, drawn over the whole screen (the user 2026-12-26), and the
--- Visions', in the middle of it or where they really come up (Visions/VisionDemos.lua, Profiles/ShowMe.lua).
-local HIDES = { atmoTime = true, atmoZones = true, atmoColor = true, bars = true, atmoWeather = true, screenEffects = true,
+-- Visions', in the middle of it or where they really come up (Visions/VisionDemos.lua, Profiles/ShowMe.lua). And the
+-- cameras' (Camera/CameraDemos.lua, ShowMe.lua's shoulder and camera): the whole view moves.
+local HIDES = { shoulder = true, camera = true, camSkyride = true, camQuick = true, camControls = true, atmoTime = true, atmoZones = true, atmoColor = true, bars = true, atmoWeather = true, screenEffects = true,
 	atmoAudio = true, range = true, quest = true, craft = true, heal = true, damage = true, vitalsFall = true, roll = true,
-	duel = true, deathVision = true, tele = true, emote = true, cardMoments = true }
+	duel = true, deathVision = true, tele = true, emote = true, cardMoments = true, combatText = true }
+-- (Interface's rows: a story each, on your real frames or a card, UI/InterfaceDemos.lua.)
+for page, key in pairs(ns.INTERFACE_DEMOS) do DEMO_OF[page], HIDES[key] = key, true end
 ns.OVERVIEW_DEMOS = DEMO_OF -- (the tests')
 -- The frame the demo fades while it plays: the Settings window (the row's top-level
 -- parent), as the welcome window fades itself.

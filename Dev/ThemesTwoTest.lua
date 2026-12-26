@@ -4,7 +4,11 @@
 --             answer, rule any.texture.settexture-missing-not-false: the shots decide)
 --   2 board   every theme's art on a dark board of ours, no player frame: does each picture draw at all
 --   3 frame   each theme on your real player frame, the game's own look put on it for the run
---   4 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
+--   4 honor   Honor on your player frame: its own bars, the game's look hidden and back, its bar fill beside two others
+--   5 others  Honor's target, pet and party frames on a board of ours, you in all of them, each band and an offline one
+--   6 editmode the game's real target, pet and party frames, which Edit Mode shows with you in them: one click, then None
+--   7 target  your real target frame with you in it: one click, then None
+--   8 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
 -- Your style is put back at the end (the kit's undo). Into CinematicDB.themesTwoTestLog. Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -20,7 +24,7 @@ ns.TestKit.Define({
 	title = "Themes 2.0 art",
 	gamepad = false,
 	about = "the crests drawn on a board and on your player frame, screenshots, nothing to do",
-	files = { "Dev/ThemesTwo.lua", "Dev/ThemesTwoTest.lua" },
+	files = { "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoTest.lua" },
 	context = function()
 		return ("Themes 2.0: %d looks, style theme %s"):format(#ns.THEMES_TWO, tostring(ns.db.styleTheme))
 	end,
@@ -107,14 +111,208 @@ ns.TestKit.Define({
 			r:Verdict(left == 0, "None: nothing of ours left on the frame (" .. left .. ")")
 			r:Shot("none", { behind = _G.PlayerFrame, pad = 50 })
 		end },
-		{ key = "page", title = "the page, clicked", run = function(r)
+		{ key = "honor", title = "Honor on your player frame", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+			r:Keep("snapshot", ns.StyleSnapshot())
+			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+			ns.ApplyStyleTheme("game", true)
+			r:Sleep(1)
+			local frame = _G.PlayerFrame
+			local container, main = frame.PlayerFrameContainer, frame.PlayerFrameContent.PlayerFrameContentMain
+			CinematicDB.devThemesTwo = { theme = "honor", tune = {} }
+			local ok, why = ns.ApplyThemesTwo()
+			local mine, on = ns.ThemesTwoHonor.State()
+			if not (ok and on) then return r:Fail("Honor didn't go on: " .. tostring(why)) end
+			r:Sleep(0.5)
+			r:Log(("levels: frame %d, ours %d, bars %d, the game's icons %d, combo points' box %s"):format(frame:GetFrameLevel(), mine:GetFrameLevel(),
+				mine.health:GetFrameLevel(), frame.PlayerFrameContent.PlayerFrameContentContextual:GetFrameLevel(),
+				tostring(_G.PlayerBottomManagedFrameContainer and _G.PlayerBottomManagedFrameContainer:GetFrameLevel())))
+			r:Log("health " .. Rect(mine.health) .. "; power " .. Rect(mine.power) .. "; ring " .. Rect(mine.ring))
+			r:Log(("power %s, second bar %s, fill atlas %s"):format(tostring(select(2, UnitPowerType("player"))), tostring(mine.grown),
+				tostring(mine.health:GetStatusBarTexture():GetAtlas())))
+			-- (Their alpha may read secret, as in q5469: then the shot decides.)
+			local function Alphas(want, what)
+				local a, b = Steps.Num(container:GetAlpha()), Steps.Num(main:GetAlpha())
+				if a and b then r:Verdict(a == want and b == want, ("%s (%s, %s)"):format(what, a, b))
+				else r:Log(("%s: alpha %s, %s, the shot decides"):format(what, Steps.Show(container:GetAlpha()), Steps.Show(main:GetAlpha()))) end
+			end
+			Alphas(0, "the game's look is see-through")
+			local reach, bars = Steps.Num(mine.ring:GetRight()), Steps.Num(mine.health:GetLeft())
+			r:Verdict(reach and bars and reach - bars < 10, ("the bars begin where the laurel ends (ring to %s, bars from %s)"):format(Steps.Show(reach), Steps.Show(bars)))
+			r:Verdict((Steps.Num(frame:GetHitRectInsets()) or 9) < 0, "clicks reach the whole frame")
+			r:Shot("honor", { behind = frame, pad = 50 })
+			-- (Low, by hand: is the little that's left still seen beside the laurel?)
+			mine.health:SetMinMaxValues(0, 1)
+			mine.health:SetValue(0.1)
+			mine.power:SetMinMaxValues(0, 1)
+			mine.power:SetValue(0.1)
+			r:Shot("honor at 10%", { behind = frame, pad = 50 })
+			ns.ThemesTwoHonor.Grow(mine, true)
+			mine.second:SetMinMaxValues(0, 1)
+			mine.second:SetValue(0.6)
+			r:Shot("honor with a third bar", { behind = frame, pad = 50 })
+			-- The fill beside two others, plain, red and blue: in case one is wrong on a client.
+			local board = CreateFrame("Frame", nil, UIParent)
+			board:SetSize(520, 130)
+			board:SetPoint("CENTER")
+			board:SetFrameStrata("HIGH")
+			for i, atlas in ipairs({ "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status", "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Status",
+				"UI-HUD-UnitFrame-Target-PortraitOn-Bar-Health-Status" }) do
+				local has = C_Texture.GetAtlasInfo(atlas) ~= nil
+				r:Log(atlas .. ": " .. (has and "an atlas here" or "not on this client"))
+				for j, c in ipairs({ { 1, 1, 1 }, { 1, 0.17, 0.2 }, { 0.5, 0.6, 0.88 } }) do
+					local tex = board:CreateTexture(nil, "ARTWORK")
+					if has then tex:SetAtlas(atlas) end
+					tex:SetVertexColor(c[1], c[2], c[3])
+					tex:SetSize(160, 24)
+					tex:SetPoint("TOPLEFT", (j - 1) * 175, -(i - 1) * 42)
+				end
+			end
+			r:Shot("fills", { behind = board })
+			board:Hide()
+			CinematicDB.devThemesTwo = {}
+			ns.ApplyThemesTwo()
+			Alphas(1, "None: the game's look is back")
+			local left, right, top, bottom = frame:GetHitRectInsets()
+			r:Verdict(not mine:IsShown(), "None: Honor is hidden")
+			r:Verdict((Steps.Gap(left, 6) or 9) < 0.01, ("None: the click area is the game's (%s %s %s %s)"):format(Steps.Show(left), Steps.Show(right),
+				Steps.Show(top), Steps.Show(bottom)))
+			r:Shot("honor off", { behind = frame, pad = 50 })
+		end },
+		{ key = "others", title = "target, pet and party on a board", run = function(r)
+			local Honor = ns.ThemesTwoHonor
+			local board = CreateFrame("Frame", nil, UIParent)
+			board:SetSize(520, 330)
+			board:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+			board:SetFrameStrata("HIGH")
+			local function One(key, x, y, w, h, health, power, band)
+				local host = CreateFrame("Frame", nil, board)
+				host:SetSize(w, h)
+				host:SetPoint("TOPLEFT", x, -y)
+				local o = Honor.Make(key, host, "player")
+				Honor.Refresh(o)
+				o.f.health:SetMinMaxValues(0, 1)
+				o.f.health:SetValue(health)
+				o.f.power:SetMinMaxValues(0, 1)
+				o.f.power:SetValue(power)
+				if band then Honor.Band(o.f, band) end
+				return o.f
+			end
+			local target = One("target", 0, 0, 232, 100, 0.64, 0.8, Honor.RED)
+			One("target", 260, 0, 232, 100, 1, 1, Honor.GREEN)
+			One("target", 0, 110, 232, 100, 0.1, 0.1, Honor.GRAY)
+			One("pet", 290, 130, 120, 49, 0.88, 0.7)
+			local party = One("party", 20, 230, 120, 53, 0.52, 0.7)
+			local gone = One("party", 200, 230, 120, 53, 1, 1)
+			gone.health:SetStatusBarColor(0.5, 0.5, 0.5)
+			gone.face:SetDesaturated(true)
+			r:Sleep(0.5)
+			local bars, ring = Steps.Num(target.health:GetRight()), Steps.Num(target.ring:GetLeft())
+			r:Verdict(bars and ring and math.abs(bars - ring) < 4, ("target: the bars end where the ring starts (bars to %s, ring from %s)"):format(
+				Steps.Show(bars), Steps.Show(ring)))
+			local from, to = Steps.Num(party.health:GetLeft()), Steps.Num(party.ring:GetRight())
+			r:Verdict(from and to and math.abs(from - to) < 3, ("party: the bars begin where the ring ends (ring to %s, bars from %s)"):format(
+				Steps.Show(to), Steps.Show(from)))
+			local name, level = Steps.Num(target.name:GetRight()), Steps.Num(target.level:GetLeft())
+			r:Verdict(name and level and name <= level, ("target: the name stops before the level (%s, %s)"):format(Steps.Show(name), Steps.Show(level)))
+			r:Shot("target, pet and party", { behind = board })
+			board:Hide()
+		end },
+		{ key = "editmode", title = "the real target, pet and party",
+			proven = "themestwo qcbb5, 2026-12-26, forever: target and pet, and back. Retail's Edit Mode showed none of them", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+			r:Keep("snapshot", ns.StyleSnapshot())
+			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+			ns.ApplyStyleTheme("game", true)
+			CinematicDB.devThemesTwo = { theme = "honor", tune = {} }
+			local ok, why = ns.ApplyThemesTwo()
+			if not ok then return r:Fail("Honor didn't go on: " .. tostring(why)) end
+			local manager = _G.EditModeManagerFrame
+			r:WaitFor("Open Edit Mode with the button below. It shows the three frames with you in them.", {
+				buttons = { { kind = "editmode" } }, check = function() return manager and manager:IsShown() end })
+			if not (manager and manager:IsShown()) then return r:Skip("Edit Mode wasn't opened") end
+			r:Sleep(1)
+			local Honor = ns.ThemesTwoHonor
+			local member
+			for host in _G.PartyFrame.PartyMemberFramePool:EnumerateActive() do if host.layoutIndex == 1 then member = host end end
+			local kinds = { { "target", _G.TargetFrame, _G.TargetFrame }, { "pet", _G.PetFrame, _G.PetFrame }, { "party", member, _G.PartyFrame } }
+			for _, kind in ipairs(kinds) do
+				local key, host, system = kind[1], kind[2], kind[3]
+				local f, _, o = Honor.State(key, host)
+				local seen = host and host:IsVisible()
+				r:Log(("%s: shown %s, raid-style party %s, unit %s exists %s"):format(key, tostring(seen), tostring(ns.RaidStyleParty()),
+					tostring(host and host.unit), tostring(host and host.unit and UnitExists(host.unit))))
+				if not (f and seen) then
+					r:Log(key .. ": not on screen here, not checked")
+				else
+					-- (Edit Mode's blue box would cover it. No pet: you, for the picture.)
+					if system.Selection then system.Selection:SetAlpha(0) end
+					if not UnitExists(host.unit) then
+						o.fixed = "player"
+						Honor.Refresh(o)
+					end
+					r:Verdict(f:IsVisible(), key .. ": Honor is on it")
+					r:Verdict(f.name:GetText() ~= nil, key .. ": it has a name")
+					r:Log(("%s: frame %s; panel %s; level %d, ours %d"):format(key, Rect(host), Rect(f.cloth), host:GetFrameLevel(), f:GetFrameLevel()))
+					r:Shot("real " .. key, { behind = host, pad = 45 })
+					o.fixed = nil
+				end
+			end
+			CinematicDB.devThemesTwo = {}
+			ns.ApplyThemesTwo()
+			for _, kind in ipairs(kinds) do
+				local key, host, system = kind[1], kind[2], kind[3]
+				local f, _, o = Honor.State(key, host)
+				if f and host:IsVisible() then
+					local left = Steps.Num(host:GetHitRectInsets())
+					local spec = o.f.spec
+					r:Verdict(not f:IsShown(), key .. ", None: Honor is hidden")
+					if spec.insets then r:Verdict((Steps.Gap(left, spec.insets[1]) or 9) < 0.01, key .. ", None: the click area is the game's") end
+					r:Shot("real " .. key .. ", none", { behind = host, pad = 45 })
+				end
+				if system and system.Selection then system.Selection:SetAlpha(1) end
+			end
+			r:WaitFor("Close Edit Mode.", { check = function() return not manager:IsShown() end })
+		end },
+		{ key = "target", title = "your real target frame", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+			r:Keep("snapshot", ns.StyleSnapshot())
+			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+			ns.ApplyStyleTheme("game", true)
+			CinematicDB.devThemesTwo = { theme = "honor", tune = {} }
+			local ok, why = ns.ApplyThemesTwo()
+			if not ok then return r:Fail("Honor didn't go on: " .. tostring(why)) end
+			local host = _G.TargetFrame
+			r:WaitFor("Click Target yourself below.", { buttons = { { kind = "targetself" } }, check = function()
+				return UnitExists("target") and host:IsVisible()
+			end })
+			if not host:IsVisible() then return r:Skip("no target frame on screen") end
+			r:Sleep(1)
+			local f, _, o = ns.ThemesTwoHonor.State("target")
+			r:Verdict(f and f:IsVisible(), "Honor is on your target frame")
+			r:Verdict(f and f.worn == ns.ThemesTwoHonor.GREEN, "a friend: the green band")
+			r:Log(("events heard: %s"):format(tostring(o and o.listens)))
+			r:Shot("real target", { behind = host, pad = 45 })
+			CinematicDB.devThemesTwo = {}
+			ns.ApplyThemesTwo()
+			r:Verdict(not f:IsShown(), "None: Honor is hidden")
+			r:Shot("real target, none", { behind = host, pad = 45 })
+		end },
+		{ key = "page", title = "the page, clicked", proven = "themestwo q5469, 2026-12-26, both clients: Dev list line, every tile, sliders, Reset, None", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
 			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
 			ns.ApplyStyleTheme("game", true)
 			CinematicDB.devThemesTwo = nil
 			ns.ApplyThemesTwo()
-			ns.OpenOptions("Themes 2.0")
+			-- (By its line in the Dev hub's list, its only way in but the search.)
+			ns.OpenOptions("Addon Support Tools")
+			r:Sleep(1)
+			local list, line = ns.AddonsPage.toolsView, nil
+			for _, row in ipairs(list and list.more or {}) do if row.tool.key == "Themes 2.0" then line = row end end
+			r:Verdict(line ~= nil and line:IsVisible(), "the Dev list has a Themes 2.0 line")
+			r:Shot("dev list", { behind = list })
+			if line then line:Click() else ns.OpenOptions("Themes 2.0") end
 			r:Sleep(1)
 			local page = ns.themesTwoPage
 			if not (page and page.tiles[1]:IsVisible()) then return r:Fail("the page didn't open") end
@@ -137,7 +335,7 @@ ns.TestKit.Define({
 				end
 			end
 			r:Verdict(#wrong == 0, "each tile puts its own theme on: " .. (#wrong == 0 and "all" or table.concat(wrong, ", ")))
-			page.tiles[3]:Click()
+			for _, tile in ipairs(page.tiles) do if tile.key == "glade" then tile:Click() end end
 			for _, control in ipairs({ page.sliders[1], page.sliders[2], page.sliders[3], page.reset }) do
 				local over = r:Overlaps(control, content, { control.title })
 				r:Verdict(#over == 0, "nothing under a slider or Reset: " .. (#over == 0 and "clear" or table.concat(over, ", ")))

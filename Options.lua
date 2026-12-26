@@ -4372,9 +4372,9 @@ end
 -- A page's top line (2026-12-05, the user's "clean top row", the Design
 -- mock's Clean board): at the left, a hub's path (Cinematic > Interface >
 -- Chat: each step a link, the hub's to its main page, the page shown
--- in white, its favorite star after it); at the right a search icon (the
--- page's search box in its place while open) and "..." (the page menu: Add
--- to or Remove from Favorites, Reset page). The old Reset page button
+-- in white, its favorite star after it); at the right three dots, the page
+-- menu (Search this page, Add to or Remove from Favorites, Reset page, a
+-- part's Unload), the search box left of them while open. The old Reset page button
 -- stays made, never shown (its click still the reset: the tests'). Made once
 -- a page or hub; menu.MakePageBar(parent, box, opts) gives the bar (bar:Paint()
 -- as the page shown changes). opts: anchor { point, relativeTo, relativePoint,
@@ -4507,7 +4507,7 @@ function menu.TitleLineBack(content)
 	line.Place()
 	return true
 end
--- stop: what text on it stays left of (the search icon): one line, cut
+-- stop: what text on it stays left of (the dots): one line, cut
 -- short (Camera's Load note ran under it, run q504e).
 function menu.PlaceTitleLine(line, target, stop)
 	for _, each in ipairs(line.direct) do
@@ -4542,60 +4542,40 @@ end
 function menu.MakePageBar(parent, box, opts)
 	local bar = { parent = parent, box = box, opts = opts, crumbs = {} }
 	local GOLD, WHITE, DIM = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.55, 0.55, 0.55 }
-	local more = ns.PanelButton(parent)
+	-- (The page menu: three quiet dots, the only button at the top right of every page since 2026-12-26, the user:
+	-- "can we cleanup our topright buttons", "dots only". The search icon, a part's Unload button and the Cinematic
+	-- page's "Reset..." before are entries of its menu. opts.moreParent: the frame it's on, if not the bar's.)
+	local more = CreateFrame("Button", nil, opts.moreParent or parent)
 	more:SetPoint(unpack(opts.anchor))
-	-- (opts.moreText, opts.moreTip: the button's own words, as wide as they
-	-- need: the Cinematic page's "Reset...".)
-	more:SetText(opts.moreText or "...")
-	more:SetSize(opts.moreText and math.max(28, math.ceil(more:GetTextWidth() or 0) + 24) or 28, 22)
+	more:SetSize(28, 22)
 	more.searchSkip = true
-	Tooltip(more, opts.moreTip or L["This page: add it to your favorites, or reset it."])
-	bar.more = more
-	local find = ns.PanelButton(parent)
-	find:SetSize(28, 22)
-	find:SetPoint("RIGHT", more, "LEFT", -4, 0)
-	find:SetText("")
-	find.searchSkip = true
-	local glass = find:CreateTexture(nil, "OVERLAY")
-	glass:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
-	glass:SetSize(14, 14)
-	glass:SetPoint("CENTER", 1, 0)
-	glass:SetVertexColor(1, 0.82, 0)
-	Tooltip(find, L["Search this page"])
-	bar.find = find
-	-- A part's General page's Load button (ns.LoadPartButton): left of the
-	-- search (its box while open), the same place on every part's page.
-	-- Made the first time one's shown. Cost: per page shown, a field read.
-	local load
-	local function PaintLoad()
-		local content = opts.content and opts.content()
-		local part = content and content.loadPart
-		-- (content.toolsInMenu: the search and this button in "..." there, the Style page; the user, 2026-12-26.)
-		local inMenu = content and content.toolsInMenu or false
-		find:SetShown(not inMenu and not box:IsShown())
-		if not part then
-			if load then load:Hide() end
-			return
+	Tooltip(more, opts.moreTip or L["Search this page, add it to your favorites, or reset it."])
+	do
+		local dots = {}
+		for i = 1, 3 do
+			local dot = more:CreateTexture(nil, "ARTWORK")
+			dot:SetTexture(ns.TEXTURES .. "SmallDot")
+			dot:SetSize(4, 4)
+			dot:SetPoint("CENTER", (i - 2) * 7, 0)
+			dots[i] = dot
 		end
-		if not load then
-			load = ns.MakeLoadButton(parent)
-			bar.load, load.bar = load, bar
-			-- (Every hub's, the tests': the one up for a part, by ns.ShownLoadButton.)
-			ns.loadButtons = ns.loadButtons or {}
-			ns.loadButtons[#ns.loadButtons + 1] = load
+		-- (The rounded back made at the first hover. Cost: a hover, a few colors.)
+		local CLEAR, OVER = { 0, 0, 0, 0 }, { 1, 1, 1, 0.08 }
+		local function Paint(over)
+			for _, dot in ipairs(dots) do
+				if over then dot:SetVertexColor(1, 0.82, 0) else dot:SetVertexColor(0.79, 0.73, 0.42) end
+			end
+			if ns.RoundBox and (over or more.painted) then
+				more.painted = true
+				ns.RoundBox(more, over and OVER or CLEAR, over and OVER or CLEAR, 6)
+			end
 		end
-		load.part = part
-		ns.PaintLoadButton(load)
-		load:ClearAllPoints()
-		load:SetPoint("RIGHT", find, "LEFT", -6, 0)
-		-- (Away while the search box is open in its place: the box is wide.)
-		load.inMenu = inMenu
-		load:SetShown(not inMenu and not box:IsShown())
+		Paint(false)
+		more:HookScript("OnEnter", function() Paint(true) end)
+		more:HookScript("OnLeave", function() Paint(false) end)
+		more:HookScript("OnHide", function() Paint(false) end)
 	end
-	bar.PaintLoad = PaintLoad
-	-- (Also as its hub shows again on the page it had, no repaint of the path
-	-- then: a profile pick may have changed what it says.)
-	parent:HookScript("OnShow", PaintLoad)
+	bar.more = more
 	-- The named page's On/Off switch, right of its name, on every page that has
 	-- one (2026-12-11, the user: "some pages have this green on off switch and
 	-- some dont. it seems sporadic"): a page with no tabs has its own there
@@ -4650,13 +4630,12 @@ function menu.MakePageBar(parent, box, opts)
 		end
 	end
 	bar.PaintSwitch = PaintSwitch
-	-- (The star after the page's name (a hub's path) or left of the search.)
+	-- (The star after the page's name (a hub's path) or left of the dots.)
 	local function PlaceStar()
-		PaintLoad()
 		local star = box.favoriteStar
 		local last = bar.pageText
-		local right = load and load:IsShown() and load or find -- (what the line stays left of)
-		-- (The page's quiet ways to its look, content.looks: UI/ShowPages.lua's. Left of the search, away while its box is open.)
+		local right = more -- (what the line stays left of)
+		-- (The page's quiet ways to its look, content.looks: UI/ShowPages.lua's. Left of the dots, away while the search box is open.)
 		local shown = opts.content and opts.content()
 		local looks = shown and shown.looks
 		if bar.looks ~= looks then
@@ -4665,7 +4644,7 @@ function menu.MakePageBar(parent, box, opts)
 		end
 		for i, link in ipairs(looks or {}) do
 			link:SetParent(parent)
-			link:SetFrameLevel(find:GetFrameLevel())
+			link:SetFrameLevel(more:GetFrameLevel())
 			link:ClearAllPoints()
 			link:SetPoint("RIGHT", right, "LEFT", i == 1 and -8 or -14, 0)
 			link:SetShown(not box:IsShown() and not (ns.PageMade and not ns.PageMade(link.linkPage)))
@@ -4690,44 +4669,31 @@ function menu.MakePageBar(parent, box, opts)
 		PaintSwitch() -- (after the star: it goes right of it)
 	end
 	bar.PlaceStar = PlaceStar
-	-- The search box: in the icon's place while open; shut again as it loses
-	-- focus empty (Escape empties it).
+	-- The search box: left of the dots while open ("Search this page" in their menu); shut again as it loses
+	-- focus empty (Escape empties it). opts.open: always open, the Cinematic page's (the user, 2026-12-17).
 	box:ClearAllPoints()
 	box:SetPoint("RIGHT", more, "LEFT", -8, 0)
-	box:Hide()
+	box:SetShown(opts.open or false)
 	function bar.OpenSearch()
-		find:Hide()
 		box:Show()
 		box:SetFocus()
 		PlaceStar()
-		if opts.searchMoved then opts.searchMoved() end -- (the Cinematic page's header)
 	end
 	function bar.ShutSearch()
 		box:ClearFocus()
+		if opts.open then return end
 		box:Hide()
-		find:Show()
-		PlaceStar()
-		if opts.searchMoved then opts.searchMoved() end
-	end
-	find:SetScript("OnClick", bar.OpenSearch)
-	-- (opts.open: made already open, no focus taken; the Cinematic page, the user
-	-- 2026-12-17. It shuts as any does once clicked into and left empty.)
-	if opts.open then
-		find:Hide()
-		box:Show()
 		PlaceStar()
 	end
+	if opts.open then PlaceStar() end
 	box:HookScript("OnEditFocusLost", function(self)
 		if (self:GetText() or "") == "" then bar.ShutSearch() end
 	end)
-	-- The page menu's entries ({ text, fn, red }): the tests' too.
+	-- The page menu's entries ({ text, fn, red; line: a divider over it; part: a part's Unload }): the tests' too.
+	-- Cost: a click.
 	function bar.MenuItems()
 		local items = {}
-		local shown = opts.content and opts.content()
-		if shown and shown.toolsInMenu then
-			items[1] = { L["Search this page"], bar.OpenSearch }
-			if load and load.part then items[2] = { load:GetText(), function() load:Click() end } end
-		end
+		if not opts.open then items[1] = { L["Search this page"], bar.OpenSearch } end
 		local here = ns.FavoriteHere and ns.FavoriteHere()
 		if here and ns.SetFavorite then
 			local on = ns.IsFavorite(here)
@@ -4751,7 +4717,14 @@ function menu.MakePageBar(parent, box, opts)
 			-- dont need the ... in the dropdown options".)
 			items[#items + 1] = { L["Reset page"], function()
 				ns.ShowPopup("CINEMATIC_RESET_PAGE", nil, nil, content)
-			end, red = true }
+			end, red = true, line = #items > 0 }
+		end
+		-- (A part's General page: ns.LoadPartButton.)
+		local shown = opts.content and opts.content()
+		local part = shown and shown.loadPart
+		if part then
+			items[#items + 1] = { ns.LoadWords(part, nil, true), function() ns.FlipLoadPart(part) end, part = part,
+				line = not content and #items > 0 }
 		end
 		-- (The page's own: the Cinematic page's Reset addon.)
 		for _, item in ipairs(opts.more and opts.more() or {}) do items[#items + 1] = item end
@@ -4767,6 +4740,7 @@ function menu.MakePageBar(parent, box, opts)
 		end
 		bar.menu = ns.ContextMenu(self, function(_, root) -- (kept: the tests' "opened")
 			for _, item in ipairs(bar.MenuItems()) do
+				if item.line then ns.MenuDivider(root) end
 				local button = root:CreateButton(item.red and ("|cffff8080" .. item[1] .. "|r") or item[1], item[2])
 				if button and button.SetResponse and MenuResponse then button:SetResponse(MenuResponse.Close) end
 				-- (A submenu: Favorites' places.)
@@ -6634,10 +6608,10 @@ do
 		local switch = tile and TileSwitch(tile, true)
 		return switch ~= nil and not switch.follows and not SwitchState(switch)
 	end
-	-- A page's top line's search button and box, for a button beside them (CooldownPage.lua's Open CDM).
-	function ns.HubFindButton(name)
+	-- A page's top line's dots and search box, for a button beside them (CooldownPage.lua's Open CDM).
+	function ns.HubMenuButton(name)
 		local bar = byName[name] and byName[name].hub.bar
-		if bar then return bar.find, bar.box end
+		if bar then return bar.more, bar.box end
 	end
 	-- The key of a page's switch (its icon's), or nil: none.
 	function ns.PageSwitchKey(name)
@@ -7147,8 +7121,8 @@ local function RegisterSubpage(subpanel, name, shown)
 		box:SetPoint("RIGHT", subpanel.resetButton, "LEFT", -12, 0)
 		subpanel.searchBox = box -- (the CineMode page narrows it: its tabs run under it)
 		if ns.AddFavoriteStar then ns.AddFavoriteStar(box) end -- (Favorites.lua: left of it)
-		-- (Its top right since 2026-12-05: a search icon and the page menu
-		-- (menu.MakePageBar), Reset page in that; the button itself never shown.)
+		-- (Its top right since 2026-12-05: the page menu (menu.MakePageBar), the
+		-- search and Reset page in it; the button itself never shown.)
 		if not menu.hubIconRow then
 			local reset, content = subpanel.resetButton, subpanel.content
 			reset:HookScript("OnShow", reset.Hide)
@@ -7404,22 +7378,34 @@ function PageMakers.CreateRevealPanel()
 	tabsPanel:SetHeight(1) -- (just its top edge, a line under the tabs)
 
 	-- (Search over all of Cinematic's settings. Since 2026-12-06 (the user's
-	-- "same search as the newly made one") the other pages' top right: a
-	-- search icon, the box in its place while open, and "..." (Favorites,
-	-- Reset page on the Settings tab, Reset addon), the profile's name left
-	-- of them; no longer a box on the tab row, under the CineMode banner.
-	-- Since 2026-12-10 "..." reads "Reset..." here, with Reset page (every
-	-- tab) and Reset addon in it (the user: "this should be one ... with both
-	-- options in it, also lets relable ... to Reset..."). Fields on canvas,
+	-- "same search as the newly made one") at the top right, left of the page
+	-- menu's dots; no longer a box on the tab row, under the CineMode banner.
+	-- Since 2026-12-10 Reset page (every tab) and Reset addon both in it.
+	-- Fields on canvas,
 	-- not locals: MakeBody is near Lua's 200.)
 	local searchBox = CreateSearch(canvas, content)
 	ns.mainSearchBox = searchBox -- (Tools/offline/lazysearch.lua)
 	searchBox:SetWidth(200)
-	canvas.pageBar = menu.MakePageBar(content, searchBox, { anchor = { "TOPRIGHT", content, "TOPRIGHT", -16, -12 },
+	-- (The dots since 2026-12-26, "Reset..." from 2026-12-10, the user's "dots only": where every other page has
+	-- them, right of this page's scroll frame. So they're on a frame over the scroll bar's strip too, moving with the
+	-- page and cut at its edges, and the bar starts under them.)
+	local strip = CreateFrame("Frame", nil, canvas)
+	strip:SetPoint("TOPLEFT", canvas.scroll)
+	strip:SetPoint("BOTTOMRIGHT", canvas.scroll, "BOTTOMRIGHT", SCROLLBAR_WIDTH, 0)
+	strip:SetFrameLevel(canvas.scroll:GetFrameLevel() + 5)
+	strip:SetClipsChildren(true)
+	local scrollBar = canvas.scroll.ScrollBar
+	if scrollBar then
+		scrollBar:ClearAllPoints()
+		scrollBar:SetPoint("TOPLEFT", canvas.scroll, "TOPRIGHT", 6, -(16 + HEADER_H))
+		scrollBar:SetPoint("BOTTOMLEFT", canvas.scroll, "BOTTOMRIGHT", 6, 16)
+	end
+	canvas.pageBar = menu.MakePageBar(content, searchBox, { moreParent = strip,
+		anchor = { "TOPRIGHT", content, "TOPRIGHT", SCROLLBAR_WIDTH - 8, -12 },
 		reset = function()
 			return not canvas.noReset and pageKeys[content] ~= nil and content or nil
-		end, left = 16, top = -19, open = true, searchMoved = function() canvas.placeHeader() end,
-		moreText = L["Reset..."], moreTip = L["Reset this page's settings, or all of Cinematic."],
+		end, left = 16, top = -19, open = true,
+		moreTip = L["Reset this page's settings, or all of Cinematic."],
 		more = function()
 			-- (ADDON in capitals, the user 2026-12-10.)
 			local list = { { L["Reset ADDON"], function() ns.ShowResetPopup() end, red = true } }
@@ -7437,18 +7423,16 @@ function PageMakers.CreateRevealPanel()
 			end
 			return list
 		end })
-	-- (The CineMode block left of the search icon, or of the box while it's
-	-- open. The Reset addon button made, never shown: its click is the menu's.)
+	-- (The CineMode block left of the search box, always open here. The Reset
+	-- addon button made, never shown: its click is the menu's.)
 	canvas.resetAddon, canvas.cineBlock, canvas.versionLabel = resetAddon, banner, versionLabel -- (the tests')
 	resetAddon:Hide()
 	-- (The box narrower while the block would still reach the version, to 120
-	-- at least. Cost: on the search opening or shutting only.)
+	-- at least. Cost: once, as the page is made.)
 	function canvas.placeHeader()
-		local open = searchBox:IsShown()
 		banner:ClearAllPoints()
-		banner:SetPoint("RIGHT", open and (searchBox.Left or searchBox) or canvas.pageBar.find, "LEFT", open and -14 or -10, 0)
+		banner:SetPoint("RIGHT", searchBox.Left or searchBox, "LEFT", -14, 0)
 		searchBox:SetWidth(200)
-		if not open then return end
 		local left, after = banner:GetLeft(), versionLabel:GetRight()
 		if left and after and left < after + 12 then
 			searchBox:SetWidth(math.max(120, 200 - (after + 12 - left)))
@@ -14547,22 +14531,32 @@ do
 	local PART_NAMES = { visions = "Visions", cameras = "Cameras", style = "Style",
 		atmosphere = "Atmosphere", qol = "Quality of Life" }
 	-- Its words, width and tooltip as the part stands now.
+	-- (short: its name is beside it; inMenu: a page menu's entry, where "Undo" alone wouldn't say of what.)
+	function ns.LoadWords(part, short, inMenu)
+		local wanted, loaded = ns.ModuleWanted(part), ns.ModuleLoaded(part)
+		local name = L[PART_NAMES[part] or part]
+		if wanted ~= loaded then
+			return inMenu and loaded and L["Undo unload"] or L["Undo"], L["Takes effect after a reload."]
+		elseif loaded then
+			return L["Unload %s"]:format(name), L["From the next reload, none of it runs and its pages are gone."]
+		end
+		return short and L["Load"] or L["Load %s"]:format(name), L["Brings it back after a reload."]
+	end
+	-- A click: the part in or out from the next reload, and every part whose
+	-- choice differs from what's loaded now asked about in one question (the
+	-- same box a profile pick shows, Modules.lua).
+	function ns.FlipLoadPart(part)
+		ns.SetModuleWanted(part, not ns.ModuleWanted(part))
+		ns.AskModulesReload()
+		if ns.PaintPageSwitches then ns.PaintPageSwitches() end
+	end
 	function ns.PaintLoadButton(button)
 		local part = button.part
 		if not part then return end
-		local wanted, loaded = ns.ModuleWanted(part), ns.ModuleLoaded(part)
-		local name = L[PART_NAMES[part] or part]
-		button.wanted = wanted -- (the tests')
-		if wanted ~= loaded then
-			button:SetText(L["Undo"])
-			button.tip = L["Takes effect after a reload."]
-		elseif loaded then
-			button:SetText(L["Unload %s"]:format(name))
-			button.tip = L["From the next reload, none of it runs and its pages are gone."]
-		else
-			button:SetText(button.short and L["Load"] or L["Load %s"]:format(name)) -- (short: its name is beside it)
-			button.tip = L["Brings it back after a reload."]
-		end
+		button.wanted = ns.ModuleWanted(part) -- (the tests')
+		local text, tip = ns.LoadWords(part, button.short)
+		button:SetText(text)
+		button.tip = tip
 		local words = button:GetFontString()
 		local width = words and tonumber(words:GetUnboundedStringWidth()) or 80
 		button:SetWidth(math.max(button.minWidth or 0, math.ceil(width) + 24))
@@ -14575,13 +14569,9 @@ do
 		button.part = part
 		button:SetScript("OnClick", function(self)
 			if not self.part then return end
-			ns.SetModuleWanted(self.part, not ns.ModuleWanted(self.part))
+			ns.FlipLoadPart(self.part)
 			ns.PaintLoadButton(self)
 			if self.onPaint then self.onPaint() end
-			-- (Every part whose button differs from what's loaded now, in one
-			-- question: the same box a profile pick shows, Modules.lua.)
-			ns.AskModulesReload()
-			if ns.PaintPageSwitches then ns.PaintPageSwitches() end
 		end)
 		button:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
@@ -14595,20 +14585,8 @@ do
 	end
 end
 
--- The top line's Load button on screen for part (or in its "...", inMenu), or nil (the tests'). Also
--- what each one says, for a test's log when none is.
-function ns.ShownLoadButton(part)
-	local seen = {}
-	for _, button in ipairs(ns.loadButtons or {}) do
-		if button.part == part and (button:IsVisible() or button.inMenu and button:GetParent():IsVisible()) then return button end
-		seen[#seen + 1] = ("%s %s %s"):format(tostring(button.part), button:IsShown() and "shown" or "hidden",
-			button:IsVisible() and "visible" or "not visible")
-	end
-	return nil, table.concat(seen, "; ")
-end
-
--- Marks a page as its part's General page: its top line's Load button
--- (menu.MakePageBar's) shows for it, left of the search icon.
+-- Marks a page as its part's General page: "Unload <part>" in its page menu
+-- (menu.MakePageBar's dots).
 function ns.LoadPartButton(content, part)
 	content.loadPart = part
 end

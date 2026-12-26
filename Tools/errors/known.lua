@@ -2118,4 +2118,23 @@ The memory could not be "executed".]],
     example = [[Interface/AddOns/CinematicDev/Style/ThemeGameArt.lua:92: attempt to index local 'piece' (a nil value)]],
     source = "test queue q6ce0, /cine debug themeart 7, Forever, 2026-12-26 09:14:19",
   },
+  {
+    id = "overviewpage-half-saved",
+    status = "fixed",
+    title = "A /reload landed between two saves: OverviewPage.lua read UI/InterfaceDemos.lua's table before that file was in the .toc",
+    match = { all = { "OverviewPage.lua:180", "bad argument #1 to 'pairs'" } },
+    why = {
+      call = "pairs(ns.INTERFACE_DEMOS), nil",
+      caller = "OverviewPage.lua's main chunk, at load",
+      path = "OverviewPage.lua saved 15:37 with the new read, InterfaceDemos.lua and the .toc lines 15:38, the game's /reload 15:38:35 in between -> the file stopped partway -> ns.AreaChoice never made -> Options.lua:1454 called nil for each area page. Gone at the next /reload (15:39:24)",
+      rule = "several sessions edit the checkout the game loads from: every save can be the one a /reload takes",
+      pattern = "a file saved with a read of a new file's table before the new file and its .toc line are saved",
+    },
+    dont = "Save a new file and its .toc lines first, the code that reads it last.",
+    fix = "2026-12-26: nothing to change, both .toc files list InterfaceDemos.lua ahead of OverviewPage.lua; both load whole offline on both clients",
+    seen = { "2026-12-26" },
+    example = [[Interface/AddOns/CinematicDev/UI/OverviewPage.lua:180: bad argument #1 to 'pairs' (table expected, got nil)
+Interface/AddOns/CinematicDev/Options.lua:1454: attempt to call a nil value]],
+    source = "test queue q5469, Forever, 2026-12-26 15:38:35",
+  },
 }

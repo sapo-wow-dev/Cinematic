@@ -36,5 +36,42 @@ for _, smooth in ipairs({ false, true }) do
 	end
 end
 
+-- More lost on the way than the yard it asks again (Forever, run q6c4c 2026-12-26: 37.24 back to 8.03 ended at 9.68 and gave
+-- up there): the way in goes on to its goal, eased, never past it. The way out as before: nothing more asked.
+for _, smooth in ipairs({ false, true }) do
+	for _, case in ipairs({ { 39, 8, 1.7 }, { 39, 8, 5 }, { 8, 39, 1.7 } }) do
+		local from, to, lost = case[1], case[2], case[3]
+		local W = dofile("Tools/camera-sim/world.lua")(client)
+		local ns, cam = W.ns, W.cam
+		ns.db.cameraModes = true
+		if ns.CameraRowsChanged then ns.CameraRowsChanged() end
+		cam.zoom, cam.goal = from, from
+		ns.SmoothZoomOn = function() return smooth end
+		local call, left, asked = ns.CameraCall, lost, 0
+		ns.CameraCall = function(who, name, amount, ...)
+			if name == "CameraZoomIn" or name == "CameraZoomOut" then
+				if asked > 10 and left > 0 then -- (mid-way: this much of what's asked goes nowhere)
+					local gone = math.min(left, amount)
+					left, amount = left - gone, amount - gone
+				end
+				asked = asked + amount
+				if amount <= 0 then return true end
+			end
+			return call(who, name, amount, ...)
+		end
+		assert(ns.PlayCameraScript({ name = "land", steps = { { k = "zoom", to = to, secs = 1.5 } } }))
+		local past = 0
+		for _ = 1, 80 do
+			W.Run(0.1)
+			past = math.max(past, to < from and to - cam.zoom or cam.zoom - to)
+		end
+		local off = cam.zoom - to
+		local ok = past < 0.1 and (to > from or math.abs(off) < 0.06)
+		if not ok then fails = fails + 1 end
+		print(("%s smooth %s, %.1f yd lost: %d to %d ends %+.3f, past it by %.3f at most"):format(ok and "PASS" or "FAIL",
+			smooth and "on" or "off", lost, from, to, off, past))
+	end
+end
+
 if fails > 0 then print(fails .. " check(s) failed") os.exit(1) end
 print("ALL PASS")

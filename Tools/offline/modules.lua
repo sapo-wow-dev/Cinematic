@@ -585,15 +585,16 @@ local function Bases()
 	return bases
 end
 
--- A part's General page's Load button (its hub's top line's, since
--- 2026-12-06: ns.LoadPartButton), as that page is opened; nil: none for it.
+-- A part's General page's Unload, in its page menu since 2026-12-26
+-- (ns.LoadPartButton), as that page is opened; nil: none for it.
 local canvases = ns.settingsCanvases or {}
 local function Box(spec)
 	local canvas = canvases[spec.general]
 	if not (canvas and canvas.content and canvas.content.loadPart == spec.part) then return nil end
 	ns.OpenOptions(spec.general)
-	for _, button in ipairs(ns.loadButtons or {}) do
-		if button.part == spec.part then return button end
+	local hub = canvas:GetParent() and canvas:GetParent():GetParent()
+	for _, item in ipairs(hub and hub.pageBar and hub.pageBar.MenuItems() or {}) do
+		if item.part == spec.part then return item end
 	end
 	return nil
 end
@@ -674,7 +675,7 @@ if phase == "on" then
 			Problem(("no %s box on %s"):format(spec.box, spec.general))
 			ns.SetModuleWanted(part, false)
 		else
-			box._scripts.OnClick(box) -- ("Unload <part>")
+			box[2]() -- ("Unload <part>")
 			if not (asked and asked:find("Reload now to unload ", 1, true) and asked:find(spec.ask, 1, true)) then
 				Problem(("unticking %s didn't ask to reload: %s"):format(spec.box, tostring(asked)))
 			end

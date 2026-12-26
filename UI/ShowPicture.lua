@@ -241,7 +241,9 @@ function ns.ShowPicture(P, page)
 	local kit, canvas = P.kit, P.canvas
 	local LC = ns.CardColors()
 	local picture = CreateFrame("Frame", nil, canvas)
-	picture:SetSize(WIDTH, HEIGHT)
+	-- (page.demo: a list row's demo card, UI/InterfaceDemos.lua: no moments to pick under it, one place behind them all.)
+	local height = page.demo and 150 or HEIGHT
+	picture:SetSize(WIDTH, height)
 	ns.CardBox(picture, { 0.047, 0.05, 0.06 }, { 1, 1, 1, 0.07 }, 14)
 	if picture.SetClipsChildren then picture:SetClipsChildren(true) end
 	local back = CreateFrame("Frame", nil, picture)
@@ -263,11 +265,11 @@ function ns.ShowPicture(P, page)
 	end
 	local stage = CreateFrame("Frame", nil, picture)
 	stage:SetScale(SCALE)
-	stage:SetSize(611, HEIGHT / SCALE)
+	stage:SetSize(611, height / SCALE)
 	stage:SetPoint("TOPLEFT")
 	stage:SetFrameLevel(back:GetFrameLevel() + 2)
 	stage.frames, stage.P = {}, P
-	picture.height, picture.stage = HEIGHT, stage
+	picture.width, picture.height, picture.stage, picture.fx = WIDTH, height, stage, stage
 
 	-- One frame of the screen. id: its line's; a click opens that.
 	function stage:Frame(id, x, y, w, h, draw)
@@ -419,9 +421,10 @@ function ns.ShowPicture(P, page)
 		if not P.facts.combat then P.facts.nocombat = true end
 		if moment == "res" then P.facts.res = P.resNow or ns.MainPower() or "MANA" end
 		red:SetShown(moment == "low")
-		if shownScene ~= how[3] then
-			shownScene = how[3]
-			ns.PreviewScene(scene, how[3], WIDTH / HEIGHT, 0.55)
+		local place = page.demo and "forest" or how[3]
+		if shownScene ~= place then
+			shownScene = place
+			ns.PreviewScene(scene, place, WIDTH / height, 0.55)
 		end
 	end
 	function pic.Up(id)
@@ -449,7 +452,7 @@ function ns.ShowPicture(P, page)
 		end
 	end
 	function pic.Paint()
-		LayBar()
+		if page.demo then bar:Hide() else LayBar() end
 		if picture:IsVisible() or not pic.painted then
 			pic.painted = true
 			for _, f in ipairs(stage.frames) do
@@ -462,7 +465,7 @@ function ns.ShowPicture(P, page)
 	end
 	-- (The page's own Layout asks this one, as its other pictures.)
 	picture.Paint = function() end
-	canvas.PinTop(picture, HEIGHT, 16)
+	canvas.PinTop(picture, height, 16)
 	kit.AddControl({ Refresh = function() end })
 	page.picture(stage, Draw)
 	return pic

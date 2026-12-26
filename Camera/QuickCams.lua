@@ -343,6 +343,21 @@ local function Play(move, held)
 	if script and type(token) == "string" and token ~= "" then EmoteAfter(script, token, arrives or 0) end
 end
 
+-- A cam for the Camera list's demo (CameraDemos.lua), with your settings: no emote (others would see it), and the Settings
+-- window, open but invisible meanwhile, doesn't pause it. Gives its script and about how long it takes, or nil and why.
+local DEMO_RULES = { window = "ignore", closed = "ignore" }
+for key, action in pairs(RULES) do DEMO_RULES[key] = action end
+function ns.QuickCamDemo(id)
+	local move = byId[id]
+	local steps, back, zooms, arrives = BUILD[id]()
+	back = math.max(0.5, back)
+	local ok, why = ns.PlayCameraScript({ id = "quick_" .. id, name = Name(move), steps = steps,
+		ending = { Step("putback", { secs = back, zoom = zooms and "yes" or "no" }) }, rules = DEMO_RULES, quick = true }, true)
+	if not ok then return nil, why end
+	return ns.PlayingCameraScript(), (arrives or back) + (HOLDS[id] or 0) + back
+end
+function ns.QuickCamName(id) return Name(byId[id]) end
+
 -- One cam at a time: another one playing (or on its way back), or a fly-by
 -- turning, and a press does nothing.
 local function Busy(id)

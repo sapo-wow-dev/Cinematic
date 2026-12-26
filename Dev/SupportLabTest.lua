@@ -779,7 +779,8 @@ ns.TestKit.Define({
 			if not T then return end
 			r:Sleep(0.3)
 			T.Refresh()
-			local want = SL and 8 or 0 -- the seven older parts and the Lab's row, dev copy only
+			local want = SL and 8 or 0 -- the seven older parts and the Lab's row, dev copy only, then the hub's own pages
+			for _, name in ipairs(SL and ns.DEV_PAGES or {}) do if ns.PageCanvas(name) then want = want + 1 end end
 			r:Verdict(T.toolsShown == want, "it has " .. want .. " rows: " .. tostring(T.toolsShown))
 			r:Shot("addon support tools page")
 			local labRow, allRow, partRow

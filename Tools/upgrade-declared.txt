@@ -605,6 +605,9 @@ CHANGED emoteVisionPortrait: false -> true | only where the old Style tab was of
 CHANGED emoteVisionGroupBuffs: true -> false | only where the old Settings tab was off: the plain start value it used is written, the tab's switch is gone (emotePageV1). The user, 2026-12-25: "Yes, prepare it"
 CHANGED emoteVisionRepeats: false -> true | only where the old Settings tab was off: the plain start value it used is written, the tab's switch is gone (emotePageV1). The user, 2026-12-25: "Yes, prepare it"
 CHANGED emoteVisionStill: true -> false | only where the old Settings tab was off: the plain start value it used is written, the tab's switch is gone (emotePageV1). The user, 2026-12-25: "Yes, prepare it"
+UPDATE rangeCraftCineV1 | changes nothing they see: Range Vision and Craft Vision can be held to CineMode as the other Visions (B172); they ran whatever CineMode did, so on is written where the Vision is on or another Vision is on Always; off with every other Vision held, they follow it. The user, 2026-12-25: "Range and Craft Vision join the dropdown, with a migration"
+NEW ON outsideCineRange | changes nothing: rangeCraftCineV1 above, Range Vision keeps running with CineMode off as it did
+NEW ON outsideCineCraft | changes nothing: rangeCraftCineV1 above, Craft Vision keeps running with CineMode off as it did
 UPDATE rollPageV1 | Roll Vision is one page: a Party or Raid tab switched off becomes that group's four qualities at Off, so still no cards; live settings, saved profiles, backups. The user, 2026-12-25: "Yes, add and keep"
 CHANGED rollShowPartyRare: "all" -> "off" | only where the old Party tab was off: no cards then either, the tab's switch is gone (rollPageV1). The user, 2026-12-25: "Yes, add and keep"
 CHANGED rollShowPartyEpic: "all" -> "off" | only where the old Party tab was off: no cards then either, the tab's switch is gone (rollPageV1). The user, 2026-12-25: "Yes, add and keep"
@@ -616,9 +619,6 @@ DROPPED tabOn:Roll Vision:1 | the Party tab's switch, gone with the tab (rollPag
 DROPPED tabOn:Roll Vision:2 | the Raid tab's switch, gone with the tab (rollPageV1). The user, 2026-12-25: "Yes, add and keep"
 CHANGED tabOn:Roll Vision:1: false -> true | the Party tab's switch, read by nothing now: its off is in the group's qualities (rollPageV1). The user, 2026-12-25: "Yes, add and keep"
 CHANGED tabOn:Roll Vision:2: false -> true | the Raid tab's switch, read by nothing now: its off is in the group's qualities (rollPageV1). The user, 2026-12-25: "Yes, add and keep"
-UPDATE rangeCraftCineV1 | changes nothing they see: Range Vision and Craft Vision can be held to CineMode as the other Visions (B172); they ran whatever CineMode did, so on is written where the Vision is on or another Vision is on Always; off with every other Vision held, they follow it. The user, 2026-12-25: "Range and Craft Vision join the dropdown, with a migration"
-NEW ON outsideCineRange | changes nothing: rangeCraftCineV1 above, Range Vision keeps running with CineMode off as it did
-NEW ON outsideCineCraft | changes nothing: rangeCraftCineV1 above, Craft Vision keeps running with CineMode off as it did
 UPDATE shoulderPageV1 | keeps what they see: the Shoulder Cam is one page, its four tabs' switches gone. Only the Cameras tab's did anything when off: every "Stays on during" camera is then saved unticked; the others only greyed their settings. Live settings, saved profiles, reset points and backups. The user, 2026-12-25: "Add the lines"
 DROPPED tabOn:Shoulder Cam/page:1 | the first tab switch, gone with the tab (shoulderPageV1). The user, 2026-12-25: "Add the lines"
 DROPPED tabOn:Shoulder Cam/page:3 | the Cameras tab switch, gone with the tab (shoulderPageV1). The user, 2026-12-25: "Add the lines"
@@ -641,7 +641,6 @@ DROPPED runSwingBehind | the Auto-run Cam's own Follow your turns: gone, Follow 
 DROPPED walkSwingBehind | the RP Walk Cam's own Follow your turns, as the line above. The user, 2026-12-25: "Remove both switches; Controls' Follow Turns runs there. Existing players' setting stays"
 DROPPED runGlideDelay | the Wait of that switch, gone with it. The user, 2026-12-25: "Remove both switches; Controls' Follow Turns runs there. Existing players' setting stays"
 DROPPED walkGlideDelay | as the line above. The user, 2026-12-25: "Remove both switches; Controls' Follow Turns runs there. Existing players' setting stays"
-UPDATE controlsStartV1 | changes nothing for them: the Controls page's Turning and Mouse tabs start off and Turning's two lines on, for new installs and Resets; this writes the old start (tabs on, lines off) wherever a player's settings say nothing. Live settings, saved profiles, reset points, backups, older shared codes (Tools/offline/controlsstart.lua). The user, 2026-12-25: "should be off by default on new installs/resets"
 
 UPDATE cinePageV1 | keeps what they see: Cinematic > Settings is one page, its tabs and their switches gone, and your own rule takes you out of CineMode beside the switches, not in their place. A rule in use: the switches, which counted for nothing, are written off. The CineMode or whole Settings tab off: Opacity while hidden, read as 0 then, is written 0. The General or Settings tab off: the minimap button's glow, off with it, is written off. Live settings, saved profiles, reset points, backups, older shared codes (Tools/offline/cinepagematrix.lua). The user, 2026-12-25: "Add the lines"
 DROPPED tabOn:CineMode/settings:1 | the CineMode tab's switch, gone with the tab (cinePageV1). The user, 2026-12-25: "Add the lines"
@@ -661,6 +660,8 @@ CHANGED revealAtNPCs: true -> false | only where their own rule was in use: the 
 CHANGED stayInCombat: false -> true | only where their own rule was in use, as the lines above: staying in CineMode is this switch off (cinePageV1). The user, 2026-12-25: "Add the lines"
 CHANGED stayWithWindows: false -> true | only where their own rule was in use, as the lines above: staying in CineMode is this switch off (cinePageV1). The user, 2026-12-25: "Add the lines"
 FALLBACK offWhileMoving: or ns.db.exitByRow -> or not | no default changed: the moving switch no longer steps aside for a rule in use; those with one have it written off (cinePageV1). The user, 2026-12-25: "Add the lines"
+
+UPDATE controlsStartV1 | changes nothing for them: the Controls page's Turning and Mouse tabs start off and Turning's two lines on, for new installs and Resets; this writes the old start (tabs on, lines off) wherever a player's settings say nothing. Live settings, saved profiles, reset points, backups, older shared codes (Tools/offline/controlsstart.lua). The user, 2026-12-25: "should be off by default on new installs/resets"
 
 UPDATE stylePartsV1 | keeps their choices: the theme ticks shared by several parts (Frames, Panels, Visions) are one per part on the new Style page; an old one that was off turns each of its parts off, one that was on leaves them on. Live settings, saved profiles, older shared codes (Tools/offline/stylepage.lua). The user, 2026-12-26: "Add the 24 lines", "the theme tick split only"
 NEW ON styleThemeReachUnit | its part of the old Frames tick, off where that was off (stylePartsV1). The user, 2026-12-26: "Add the 24 lines", "the theme tick split only"

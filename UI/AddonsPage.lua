@@ -934,7 +934,8 @@ end
 
 -- Dev tools (the dev copy only: the Dev hub's Addon Support Tools page, Dev/AddonToolsPage.lua): the older parts
 -- of the Addons page, the Lab's switch, and Check all. A part opens by its name; its "< Dev tools" button brings back.
-function AP.BuildTools(parent, width)
+-- first: rows above them, each { key, label, go } (the Dev hub's own pages).
+function AP.BuildTools(parent, width, first)
 	local v = CreateFrame("Frame", nil, parent)
 	v:SetSize(width, 10)
 	v.moreCard = CreateFrame("Frame", nil, v)
@@ -965,6 +966,7 @@ function AP.BuildTools(parent, width)
 	end
 	-- (key, label, what it does; dev: only with the Lab) the older parts, then the Lab's two.
 	local TOOLS = {}
+	for _, row in ipairs(first or {}) do TOOLS[#TOOLS + 1] = row end
 	for _, part in ipairs(MORE) do
 		TOOLS[#TOOLS + 1] = { key = part[1], label = part[2], go = function() AP.OpenPart(part[1], "Addon Support Tools") end }
 	end

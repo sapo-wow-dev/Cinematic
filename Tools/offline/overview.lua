@@ -269,8 +269,18 @@ end
 do
 	local have, over = 0, nil
 	local eyes = {}
-	for _, hub in ipairs({ "UI Manager", "Atmosphere", "Visions" }) do
+	for _, hub in ipairs({ "UI Manager", "Camera", "Atmosphere", "Visions" }) do
 		for _, card in ipairs(lists[hub] and lists[hub].cards or {}) do
+			if hub == "Camera" then
+				Check(card.eye ~= nil, "eyes: Camera's " .. tostring(card.entry.open) .. " has one")
+				local ShowMe, how = ns.ShowMe, nil
+				ns.ShowMe = function(_, _, _, _, fadeAll) how = fadeAll end
+				if card.eye then Click(card.eye) end
+				ns.ShowMe = ShowMe
+				local shown = ({ ["Camera/Cameras"] = "Auto Cams" })[card.entry.open] or card.entry.open
+				Check(card.eye and ns.DemoInfo(card.eye.demo) == shown, "eyes: Camera's " .. shown .. " is named so in the notice", card.eye and ns.DemoInfo(card.eye.demo))
+				Check(how == "hide", "eyes: Camera's " .. tostring(card.entry.open) .. " takes the window all the way out", how)
+			end
 			if card.eye then
 				have = have + 1
 				eyes[card.entry.open] = card
@@ -278,11 +288,23 @@ do
 		end
 	end
 	Check(have >= 8, ("eyes: %d rows have one"):format(have))
-	for page, demo in pairs({ ["HUD:units"] = "mouseoverUnits", ["HUD:bars"] = "mouseover", ["HUD:prd"] = "mouseoverPrd",
-		["HUD:party"] = "mouseoverParty", ["HUD:buffs"] = "mouseoverBuffs", ["Screen Effects"] = "screenEffects", Tint = "atmoTime",
+	-- (Interface's: every row, each its own page's, with the window all the way out.)
+	for _, card in ipairs(lists["UI Manager"].cards) do
+		local page = card.entry.open
+		Check(card.eye and card.eye.demo == (page == "Combat Text Style" and "combatText" or ns.INTERFACE_DEMOS[page]),
+			"eyes: Interface's " .. tostring(page) .. " has its own", card.eye and card.eye.demo)
+		local ShowMe, how = ns.ShowMe, nil
+		ns.ShowMe = function(_, _, _, _, fadeAll) how = fadeAll end
+		if card.eye then Click(card.eye) end
+		ns.ShowMe = ShowMe
+		-- (Greyed: it plays nothing.)
+		Check(card.eye and (card.eye.blocked or how == "hide"), "eyes: Interface's " .. tostring(page) .. " takes the window all the way out", how)
+	end
+	for page, demo in pairs({ ["HUD:units"] = "uiUnits", ["HUD:bars"] = "uiBars", ["HUD:chat"] = "uiChat", ["Screen Effects"] = "screenEffects", Tint = "atmoTime",
 		["Tint Zones"] = "atmoZones", ["Tint Style"] = "atmoColor", Weather = "atmoWeather", Letterbox = "bars", Audio = "atmoAudio",
 		["Range Vision"] = "range", ["Quest Vision"] = "quest", ["Craft Vision"] = "craft",
-		["Vitals Vision"] = "vitalsFall", ["Card Vision"] = "cardMoments" }) do
+		["Vitals Vision"] = "vitalsFall", ["Card Vision"] = "cardMoments",
+		["Skyriding Cam"] = "camSkyride", ["Quick Cams"] = "camQuick", ["Controls"] = "camControls" }) do
 		if eyes[page] or ns.ShowMeAvailable(demo) then
 			Check(eyes[page] and eyes[page].eye.demo == demo, "eyes: " .. page .. "'s plays " .. demo)
 		end

@@ -288,9 +288,6 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		R.stage.At(30, 1)
 		Check(not R.stage.boxes[place].grab:IsShown(), place .. ": not dragged by accident from home")
 	end
-	-- (Left set, to see Reset page take it back.)
-	db.rangeSpotFrame, db.rangeSpotFrameX, db.rangeSpotFrameY = "free", 44, 12
-
 	-- Under you's spot, two sliders: the mark goes there, Edit Mode's box and they agree, a dragged spot isn't rounded by the page.
 	do
 		local RH = ns.RangeHint
@@ -345,6 +342,9 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		RH.frame.SetPoint = nil
 		P.moreButton:Click()
 	end
+	-- (Left set, to see Reset page take it back.)
+	db.rangeSpotFrame, db.rangeSpotFrameX, db.rangeSpotFrameY = "free", 44, 12
+
 	-- Which attacks: the groups, then ones of your own.
 	R.Go("Plate")
 	Tile("brackets"):Click()

@@ -10,7 +10,7 @@
 --   leftlist one line an area, none under it, lit for each of its pages; the path ends at the area on its own page; an
 --            old group's name (Visions/Combat) opens the area
 --   settings Settings and back; Favorites' line with a favorite, none without
---   eyemouse, eyes, combat  the demo eyes, on the lists' rows
+--   eyemouse, eyes, interfacedemos  the demo eyes, on the lists' rows
 -- Offline twin: Tools/offline/overview.lua. Ledger: Tools/tests/overview-page.md.
 -- Into CinematicDB.overviewTest. Dev copy only.
 local _, ns = ...
@@ -72,6 +72,124 @@ local function EyeRows(r, page, hub)
 		rows[#rows + 1], byName[row.name] = row, row
 	end
 	return rows, byName
+end
+
+-- The Interface rows' demos, each from its row's eye (only: those rows, "card": as a card too; nil for all, both ways).
+local function InterfaceRows(r, only)
+	r.cineAllowed = true
+	local was = ns.IsCineModeOn()
+	if not was then _G.Cinematic_ToggleCineMode() end
+	r:Sleep(1)
+	local cards = EyeRows(r, "HUD:hud", "UI Manager")
+	r:Verdict(#cards >= 15, ("the Interface list has %d rows"):format(#cards))
+	local Num = ns.TestSteps.Num
+	local managed = ns.managed or {}
+	-- A page's frames on the screen now: those a moment shows at their lowest, the others at their highest.
+	local function Levels(rows, all)
+		local low, high, lows, highs = nil, nil, "", ""
+		for _, entry in ipairs(managed) do
+			local frame = entry.frame
+			if all[entry.row] and frame and ns.Reachable(frame) and ns.Flag(frame:IsVisible()) then
+				local alpha = entry.alpha -- (ours: the game keeps some of theirs to itself, and its chat tabs at 0.2)
+				if alpha and rows[entry.row] then
+					if not low or alpha < low then low, lows = alpha, tostring(entry.name or entry.row) end
+				elseif alpha and (not high or alpha > high) then
+					high, highs = alpha, tostring(entry.name or entry.row)
+				end
+			end
+		end
+		return low, high, lows, highs
+	end
+	local function Play(row, asCard)
+		local eye = row.eye
+		local label = row.name .. (asCard and ", as a card" or "")
+		if not eye then return r:Fail(label .. ": no eye") end
+		eye:Update()
+		if eye.blocked then
+			-- (Only the rows with no picture may be greyed: none of their frames up.)
+			local may = row.name == "HUD:cdm" or row.name == "Advanced Frames" or row.name == "Mouseover groups"
+			return r:Verdict(may and #tostring(eye.blocked) > 5, ("%s: greyed, and says why: %s"):format(label, tostring(eye.blocked)))
+		end
+		local snap = Snapshot()
+		local Spot = ns.DemoSpot
+		if asCard then ns.DemoSpot = function() end end
+		local ok, why = pcall(eye:GetScript("OnClick"), eye)
+		ns.DemoSpot = Spot
+		r:Sleep(0.3)
+		local run, notice = ns.DemoPlaying(), ns.DemoNotice()
+		r:Verdict(ok and ns.ShowMeRunning(eye.demo) and SettingsPanel:GetAlpha() == 0 and notice and notice:IsShown(),
+			("%s: plays (%s), the window at %.2f, the notice up%s"):format(label, run and run.real and "real frames" or run and "a card" or "its own",
+				SettingsPanel:GetAlpha(), ok and "" or ": " .. tostring(why)))
+		if not run then
+			r:Sleep(1)
+			r:Shot(label, { before = 0 })
+			ns.StopShowMe()
+			r:Sleep(0.4)
+			return
+		end
+		local card = run.card
+		if card then
+			local scale, wide = card:GetEffectiveScale(), UIParent:GetWidth() * UIParent:GetEffectiveScale()
+			r:Verdict(card:IsVisible() and card:GetLeft() * scale > 0 and card:GetRight() * scale < wide and card:GetBottom() * scale > 0
+				and card:GetTop() * scale < notice:GetBottom() * notice:GetEffectiveScale(), label .. ": the card is on screen, under the notice")
+		end
+		local all = {}
+		for _, step in ipairs(run.steps) do for key in pairs(step.rows or {}) do all[key] = true end end
+		local from = 0
+		for i, step in ipairs(run.steps) do
+			-- (As a second look at a real row, the first and the last moment are enough.)
+			if not asCard or i == 1 or i == #run.steps then
+				run.hold = from + step.secs - 0.2
+				r:Sleep(run.real and 2.2 or 1.1) -- (your fade times; a shot a second)
+				r:Verdict(run.At() == i, ("%s: at %s (%d of %d)"):format(label, tostring(step.name), i, #run.steps))
+				if run.real then
+					local low, high, lows, highs = Levels(step.rows, all)
+					r:Verdict((not low or low > 0.9) and (not high or high < 0.6), ("%s, %s: its frames at %s (%s), the others at %s (%s)"):format(
+						label, tostring(step.name), low and ("%.2f"):format(low) or "none up", lows, high and ("%.2f"):format(high) or "none", highs))
+					if step.hover then
+						local x, y = Num(run.pointer:GetLeft()), Num(run.pointer:GetTop())
+						r:Verdict(run.pointer:IsShown() and x and y and x >= 0 and x < UIParent:GetWidth() - 8 and y > 8 and y <= UIParent:GetHeight(),
+							("%s: the pointer is on the screen (%s, %s)"):format(label, tostring(x), tostring(y)))
+					end
+				end
+				r:Shot(label .. ": " .. tostring(step.name), { before = 0 })
+			end
+			from = from + step.secs
+		end
+		local real = run.real
+		ns.StopShowMe()
+		r:Sleep(0.4)
+		local changed = {}
+				for _, key in ipairs(Changed(snap, Snapshot())) do if not key:find("^kit") then changed[#changed + 1] = key end end
+		r:Verdict(SettingsPanel:GetAlpha() == 1 and not notice:IsShown() and not (card and card:IsShown()) and ns.previewRows == nil
+			and #changed == 0, ("%s: stopped, all back, no setting changed (%s)"):format(label, table.concat(changed, ", ")))
+		return real
+	end
+	local again = {}
+	for _, row in ipairs(cards) do
+		if not only or only[row.name] then
+			local real = Play(row)
+			if real and row.name ~= "HUD:cdm" and row.name ~= "Advanced Frames" and row.name ~= "Mouseover groups"
+				and (not only or only[row.name] == "card") then again[#again + 1] = row end
+			-- (qef78: the XP bar stayed up some seconds after Mouseover's, the buffs' arrow after theirs. Which, and at what.)
+			if real then
+				for _ = 1, 4 do
+					r:Sleep(1)
+					local up = {}
+					for _, entry in ipairs(managed) do
+						if (entry.alpha or 0) > 0 and entry.frame and ns.Reachable(entry.frame) and ns.Flag(entry.frame:IsVisible()) then
+							up[#up + 1] = ("%s %.2f (to %s)"):format(tostring(entry.name or entry.row), entry.alpha, tostring(entry.dirtyTarget))
+						end
+					end
+					r:Log(("%s: after it, up: %s; the pass: %s"):format(row.name, #up > 0 and table.concat(up, ", ", 1, math.min(#up, 12)) or "none", tostring(ns.framesPassWhy)))
+				end
+			end
+		end
+	end
+	for _, row in ipairs(again) do Play(row, true) end
+	if not was then _G.Cinematic_ToggleCineMode() end
+	r.cineAllowed = nil
+	ns.TestKit.CloseSettings()
 end
 
 -- The other nine Visions' demos, each from its row's eye (only: those rows, nil for all).
@@ -562,6 +680,132 @@ ns.TestKit.Define({
 				r.cineAllowed = nil
 				ns.TestKit.CloseSettings()
 			end },
+		-- Skyriding Cam's (retail), Quick Cams' and Controls' demos (2026-12-26, Camera/CameraDemos.lua), CineMode on, each from
+		-- its row's eye. The first two move the real camera: how far it turned and zoomed in each step, never paused by the
+		-- invisible Settings window, back where it was at its end and after Stop halfway. Controls is a card: held for its shots.
+		{ key = "camerademos", title = "Skyriding Cam, Quick Cams and Controls' demos, from their rows' eyes, CineMode on", seconds = 75, handsOff = true,
+			run = function(r)
+				r.cineAllowed = true
+				local was = ns.IsCineModeOn()
+				if not was then _G.Cinematic_ToggleCineMode() end
+				r:Sleep(1)
+				local _, rows = EyeRows(r, "Cameras", "Camera")
+				local function Start(name)
+					local eye = rows[name] and rows[name].eye
+					if not eye then return r:Fail(name .. ": no eye") end
+					eye:Update()
+					if eye.blocked then return r:Fail(name .. ": greyed: " .. tostring(eye.blocked)) end
+					local snap = Snapshot()
+					eye:GetScript("OnClick")(eye)
+					r:Sleep(0.3)
+					local run, notice = ns.DemoPlaying(), ns.DemoNotice()
+					r:Verdict(run and ns.ShowMeRunning(eye.demo) and SettingsPanel:GetAlpha() == 0 and notice and notice:IsShown(),
+						("%s: plays, the window at %.2f, the notice up"):format(name, SettingsPanel:GetAlpha()))
+					return run, eye, snap
+				end
+				local function Over(name, snap, how)
+					local changed = Changed(snap, Snapshot())
+					for i = #changed, 1, -1 do -- (the kit's own, set at its first shot)
+						if tostring(changed[i]):find("^kitShotWas") then table.remove(changed, i) end
+					end
+					r:Verdict(SettingsPanel:GetAlpha() == 1 and not ns.DemoNotice():IsShown() and #changed == 0,
+						("%s: %s, the window back, no setting changed (%s)"):format(name, how, table.concat(changed, ", ")))
+				end
+				-- The real camera: played whole, a shot at each of shots { seconds in, name }; then again, stopped halfway.
+				local function Real(name, shots, turn, zoomed)
+					local home = GetCameraZoom()
+					local run, eye, snap = Start(name)
+					if not run then return end
+					local most, near, far, paused, last, lastAt = 0, home, home, false, 0, GetTime()
+					-- (A long gap between two looks: the game stood still, or this did. Run q6c4c had 8 s with nothing logged.)
+					local lookedAt, gap = GetTime(), 0
+					local function Look()
+						gap, lookedAt = math.max(gap, GetTime() - lookedAt), GetTime()
+						local state = ns.CameraScriptState()
+						if state then
+							most, paused, last, lastAt = math.max(most, math.abs(state.yaw)), paused or state.paused ~= nil, state.yaw, GetTime()
+						end
+						near, far = math.min(near, GetCameraZoom()), math.max(far, GetCameraZoom())
+					end
+					for _, each in ipairs(shots) do
+						r:WaitFor(nil, { handsOff = true, check = function() Look() return GetTime() - run.startAt >= each[1] end })
+						r:Log(("%s at %.1f s, %s: turned %.0f, zoom %.1f, notice running %s"):format(name, each[1], each[2], last, GetCameraZoom(), tostring(ns.ShowMeRunning(eye.demo))))
+						r:Shot(name .. ": " .. each[2], { before = 0 })
+					end
+					r:WaitFor(nil, { handsOff = true, timeout = 40, check = function() Look() return not ns.ShowMeRunning(eye.demo) end })
+					r:Verdict(not ns.ShowMeRunning(eye.demo) and ns.showMeEndedBy == "itself",
+						("%s: ended by itself after %.1f s (%s)"):format(name, lastAt - run.startAt, tostring(ns.showMeEndedBy)))
+					r:Verdict(most >= turn and far - near >= zoomed and not paused,
+						("%s: turned %.0f degrees at most, zoom %.1f to %.1f, paused %s"):format(name, most, near, far, tostring(paused)))
+					r:Sleep(1)
+					r:Verdict(math.abs(last) < 6 and math.abs(GetCameraZoom() - home) < 1.5,
+						("%s: back where it was (turned %.1f, zoom %.1f, was %.1f)"):format(name, last, GetCameraZoom(), home))
+					Over(name, snap, "over")
+					r:Log(("%s: the longest gap between two looks %.2f s (the shots' own included), %.0f frames a second now"):format(name, gap, GetFramerate()))
+					run, eye, snap = Start(name)
+					if not run then return end
+					local from = GetCameraZoom()
+					r:Sleep(1.2)
+					ns.StopShowMe()
+					local stopAt = GetTime()
+					Over(name, snap, "stopped halfway")
+					last, gap, lookedAt = 0, 0, GetTime()
+					local state = ns.CameraScriptState()
+					r:Log(("%s: after Stop: %s, turned %.0f"):format(name, state and tostring(state.phase) or "no script", state and state.yaw or 0))
+					r:WaitFor(nil, { handsOff = true, timeout = 8, check = function() Look() return not ns.PlayingCameraScript() end })
+					r:Log(("%s: back %.1f s after Stop, the longest gap between two looks %.2f s"):format(name, GetTime() - stopAt, gap))
+					r:Sleep(1)
+					r:Verdict(math.abs(last) < 6 and math.abs(GetCameraZoom() - from) < 1.5,
+						("%s, stopped halfway: sent back (turned %.1f, zoom %.1f, was %.1f)"):format(name, last, GetCameraZoom(), from))
+				end
+				Real("Quick Cams", { { 1.6, "look back" }, { 6.2, "portrait" }, { 12, "zoom out" } }, 150, 8)
+				if ns.SkyrideDemoMoments then
+					Real("Skyriding Cam", { { 2.4, "take off" }, { 4.5, "surge" }, { 9.5, "halt" } }, 90, 4)
+				end
+				local run, _, snap = Start("Controls")
+				if run then
+					local card, notice = run.card, ns.DemoNotice()
+					local scale = card:GetEffectiveScale()
+					r:Verdict(card:IsVisible() and card:GetLeft() * scale > 0 and card:GetRight() * scale < UIParent:GetWidth() * UIParent:GetEffectiveScale()
+						and card:GetTop() * scale < notice:GetBottom() * notice:GetEffectiveScale(), "Controls: the card is on screen, under the notice")
+					for _, each in ipairs({ { 1.7, "turning, the innkeeper" }, { 3.8, "turning, the gnoll" }, { 6.2, "you turned, the view held" },
+						{ 7.6, "the view behind you again" }, { 12, "mouse look on the gnoll" }, { 16.7, "wheel in" }, { 18.9, "wheel out" } }) do
+						run.hold = each[1]
+						r:Sleep(0.4)
+						r:Shot("Controls: " .. each[2], { before = 0.2 })
+					end
+					run.hold = nil
+					ns.StopShowMe()
+					r:Sleep(0.4)
+					r:Verdict(not card:IsShown(), "Controls: its card is gone")
+					Over("Controls", snap, "stopped")
+				end
+				-- (Shoulder Cam's and Auto Cams' older ones, ShowMe.lua's: the window all the way out for them too. The Shoulder
+				-- Cam's says yes to its one-time question, by design: settings not compared.)
+				for _, name in ipairs({ "Shoulder Cam", "Cameras", "Camera/Cameras" }) do
+					local eye = rows[name] and rows[name].eye
+					if eye then
+						eye:Update()
+						if eye.blocked then
+							r:Fail(name .. ": greyed: " .. tostring(eye.blocked))
+						else
+							eye:GetScript("OnClick")(eye)
+							r:Sleep(1.5)
+							r:Verdict(ns.ShowMeRunning(eye.demo) and SettingsPanel:GetAlpha() == 0 and ns.DemoNotice():IsShown(),
+								("%s: plays, the window at %.2f, the notice up"):format(name, SettingsPanel:GetAlpha()))
+							r:Shot(name .. ": its demo", { before = 0 })
+							ns.StopShowMe()
+							r:Sleep(2)
+							r:Verdict(SettingsPanel:GetAlpha() == 1 and not ns.DemoNotice():IsShown(), name .. ": stopped, the window back")
+						end
+					elseif name ~= "Camera/Cameras" and not (rows["Camera/Cameras"] and name == "Cameras") then
+						r:Fail(name .. ": no eye")
+					end
+				end
+				if not was then _G.Cinematic_ToggleCineMode() end
+				r.cineAllowed = nil
+				ns.TestKit.CloseSettings()
+			end },
 		-- The other nine Visions' demos (2026-12-26), CineMode on, each from its row's eye with the window all the way out:
 		-- what it plays is on screen, clear of the notice, at its moments; stopped, all of it gone and no setting changed.
 		{ key = "visionrows", title = "The other nine Visions' demos, from their rows' eyes, CineMode on", seconds = 75, handsOff = true,
@@ -572,82 +816,21 @@ ns.TestKit.Define({
 			run = function(r)
 				VisionRows(r, { ["Heal Vision"] = true, ["Damage Vision"] = true, ["Death Vision"] = true, ["Emote Vision"] = true })
 			end },
-		-- The Interface > Combat rows' eyes (2026-12-18, the user: a demo for each row, like the Unit Frames
-		-- one; ShowMe.lua ROW_HOVER): each row's eye played from its row. Per row: its blocked line, its
-		-- groups' frames on screen, then the demo's phases: faded, the pointer on the group (a shot there),
-		-- faded again, ended. Party & Raid with no group plays its mock party. A row the game keeps off the
-		-- screen (Gamepad without a gamepad, Personal Resources off) must say why, not play.
-		{ key = "combat", title = "Combat rows' eyes: Personal Resources, Party & Raid, Gamepad Frames, Buffs & Debuffs", seconds = 60,
+		-- The Interface list's demos (2026-12-26, UI/InterfaceDemos.lua), CineMode on: every row's eye, with the window all the
+		-- way out. On your real frames where some are up: at each moment its frames are whole and the page's others faded, the
+		-- pointer on the screen. Then the same rows as cards (as with none of it up): whole, under the notice. The run is held
+		-- at each moment for its shot, so the rows need not be waited out. Stopped, all is back and no setting changed.
+		{ key = "interfacedemos", title = "The Interface list's demos, from their rows' eyes, CineMode on", seconds = 110, handsOff = true,
 			run = function(r)
-				local _, rowOf = EyeRows(r, "HUD:hud", "UI Manager")
-				local SHOWN = { prd = true, party = true, raid = true, gamepad = true, buffs = true }
-				for _, group in ipairs(ns.GetHoverGroups and ns.GetHoverGroups() or {}) do
-					if SHOWN[group.preset] then
-						local up = {}
-						for _, key in ipairs(group.members or {}) do
-							for _, entry in ipairs(ns.managed or {}) do
-								if entry.row == key and entry.frame and entry.frame.IsVisible and entry.frame:IsVisible() then up[#up + 1] = key break end
-							end
-						end
-						r:Log(("group %s: %s, %d members, on screen: %s"):format(group.preset, group.off and "OFF" or "on",
-							#(group.members or {}), #up > 0 and table.concat(up, ",") or "none"))
-					end
-				end
-				for _, each in ipairs({ { "HUD:prd", "mouseoverPrd" }, { "HUD:party", "mouseoverParty" },
-					{ "Gamepad", "mouseoverGamepad" }, { "HUD:buffs", "mouseoverBuffs" } }) do
-					local row, demo = rowOf[each[1]], each[2]
-					if not row then
-						r:Log(each[1] .. ": no row on this client")
-					else
-						r:Verdict(row.eye ~= nil and row.eye.demo == demo, ("%s has its eye (%s)"):format(each[1], demo))
-						if row.eye then
-							row.goes:GetScript("OnEnter")(row.goes)
-							row.eye:Update()
-							local blocked = row.eye.blocked
-							r:Log(("%s: eye blocked = %s"):format(demo, tostring(blocked)))
-							if blocked then
-								r:Verdict(type(blocked) == "string" and #blocked > 5, ("%s blocked, and says why: %s"):format(demo, tostring(blocked)))
-								row.goes:GetScript("OnLeave")(row.goes)
-							else
-								row.eye:GetScript("OnClick")(row.eye)
-								r:Sleep(3.6)
-								local phase, pointer, spot, art, rect = ns.MouseoverDemoState()
-								r:Log(("%s: phase %s, pointer %s, spot %s, art %s, rect %s, mock party %s"):format(demo, tostring(phase),
-									tostring(pointer), tostring(spot), tostring(art), tostring(rect), tostring(ns.MockPartyShown and ns.MockPartyShown())))
-								r:Verdict(ns.ShowMeRunning(demo) and phase == 2 and pointer, ("%s: the pointer is on the group in the middle phase (phase %s)"):format(demo, tostring(phase)))
-								-- (Where the pointer is against what it should be on: the screen, and for Buffs the first icon
-								-- shown; Party & Raid with no group: the mock party, up. q8a9e: the pointer on a corner, then
-								-- on the middle of BuffFrame, and no mock party.)
-								local pointerFrame = ns.MouseoverPointer and ns.MouseoverPointer()
-								local Steps = ns.TestSteps
-								local left = pointerFrame and Steps.Num(pointerFrame:GetLeft())
-								local top = pointerFrame and Steps.Num(pointerFrame:GetTop())
-								r:Verdict(left ~= nil and top ~= nil and left >= 0 and left < UIParent:GetWidth() - 8 and top > 8,
-									("%s: the pointer is inside the screen (%s, %s of %.0f x %.0f)"):format(demo, tostring(left), tostring(top),
-										UIParent:GetWidth(), UIParent:GetHeight()))
-								if demo == "mouseoverParty" and not IsInGroup() then
-									r:Verdict(ns.MockPartyShown and ns.MockPartyShown(), "mouseoverParty: no group, so the mock party is up")
-								end
-								if demo == "mouseoverBuffs" and ns.ForEachBuffIcon then
-									local icon
-									ns.ForEachBuffIcon(function(button) if not icon and button:IsShown() then icon = button end end)
-									local il, ib, iw, ih = 0, 0, 0, 0
-									if icon then il, ib, iw, ih = icon:GetRect() end
-									r:Log(("first buff icon: %s"):format(icon and ("rect %.0f, %.0f, %.0f x %.0f"):format(il, ib, iw, ih) or "none shown"))
-									local scale = icon and icon:GetEffectiveScale() / UIParent:GetEffectiveScale() or 1
-									r:Verdict(icon ~= nil and left ~= nil and left >= il * scale - 4 and left <= (il + iw) * scale + 4,
-										"mouseoverBuffs: the pointer is on the first buff icon, across")
-								end
-								r:Shot(demo .. ": the pointer on the group", { behind = pointerFrame })
-								r:WaitFor("Waiting for the demo to end", { handsOff = true, check = function() return not ns.ShowMeRunning(demo) end })
-								r:Verdict(not (ns.MockPartyShown and ns.MockPartyShown()), demo .. ": ended, no mock party left up")
-								r:Verdict(SettingsPanel:GetAlpha() > 0.9, ("%s: the Settings window is back (%.2f)"):format(demo, SettingsPanel:GetAlpha()))
-								row.goes:GetScript("OnLeave")(row.goes)
-							end
-						end
-					end
-				end
-				if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+				InterfaceRows(r)
+			end },
+		-- (What qef78's shots changed: empty game frames no longer count, the pointer on the chat and the quests' text, a
+		-- group last, Combat Text's numbers alone; and what stays up after a demo.)
+		{ key = "interfacefixes", title = "Interface demos: what the first run changed", seconds = 100, handsOff = true,
+			run = function(r)
+				InterfaceRows(r, { ["HUD:units"] = true, ["HUD:prd"] = "card", ["HUD:party"] = true, ["HUD:bars"] = true, ["Gamepad"] = true,
+					["HUD:buffs"] = true, ["Combat Text Style"] = true, ["HUD:chat"] = true, ["HUD:quests"] = true, ["HUD:combat"] = true,
+					["HUD:interface"] = true, ["Mouseover groups"] = true })
 			end },
 	},
 })

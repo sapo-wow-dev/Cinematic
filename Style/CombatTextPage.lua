@@ -33,7 +33,8 @@ end
 -- whether the page is on or not: it's what they'd look like.
 local DEMO_PASSES, DEMO_EVERY = 2, 4 -- (rounds of the mix, seconds apart)
 local demo
-function ns.ShowCombatTextDemo(on)
+-- big: a list row's, whose window is all the way out: bigger, over your character's head.
+function ns.ShowCombatTextDemo(on, big)
 	if not on then
 		if demo then
 			demo.round = demo.round + 1
@@ -45,7 +46,6 @@ function ns.ShowCombatTextDemo(on)
 	if not demo then
 		demo = CreateFrame("Frame", nil, UIParent)
 		demo:SetSize(480, 170)
-		demo:SetPoint("TOP", UIParent, "TOP", 0, -130)
 		demo:SetFrameStrata("FULLSCREEN")
 		demo:EnableMouse(false)
 		local preview = ns.MakePlateRowLookPreview(demo, 480, "others")
@@ -72,6 +72,15 @@ function ns.ShowCombatTextDemo(on)
 		local away = CreateFrame("Frame", nil, demo)
 		away:Hide()
 		for _, piece in ipairs(preview.pagePieces or {}) do piece:SetParent(away) end
+	end
+	demo:SetScale(big and 1.5 or 1)
+	-- (Big: the numbers alone, without the plate and the dark box behind it, which are for beside a window.)
+	demo.preview:SetAlpha(big and 0 or 1)
+	demo:ClearAllPoints()
+	if big then
+		demo:SetPoint("CENTER", UIParent, "CENTER", 0, UIParent:GetHeight() * 0.16 / 1.5)
+	else
+		demo:SetPoint("TOP", UIParent, "TOP", 0, -130)
 	end
 	demo:Show()
 	demo.round = demo.round + 1

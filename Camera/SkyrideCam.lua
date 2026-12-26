@@ -234,6 +234,43 @@ local function Play(steps, why)
 	if #steps == 0 then return end
 	ns.CameraScriptPlaySteps("Skyride", steps, why, Blend())
 end
+-- The Camera list's demo (CameraDemos.lua): the moments that show from the ground, one after another, your own distances
+-- and turns, their longer times cut short. Not the tilts: lowered on the ground, the camera stops at it. The ones you've
+-- turned off are left out (all of them off: all shown). Gives { name, secs, step } each; landing is the script's end.
+local function Length(step)
+	if not step.steps then return step.secs or 0 end
+	local sum, most = 0, 0
+	for _, each in ipairs(step.steps) do
+		local secs = Length(each)
+		sum, most = sum + secs, math.max(most, secs)
+	end
+	return step.k == "together" and most or sum
+end
+function ns.SkyrideDemoMoments()
+	local db, here, list = ns.db, Zoom(), {}
+	local every = not (db.skyrideCamZoomOut or db.skyrideSurge or db.skyrideHalt)
+	local function Secs(key, most) return math.min(db[key], most) end
+	local function Wait(secs) return secs > 0.05 and { k = "wait", secs = secs } or nil end
+	local function Moment(name, step)
+		if step then list[#list + 1] = { name = name, secs = Length(step), step = step } end
+	end
+	local cruise = here
+	if every or db.skyrideCamZoomOut then
+		cruise = db.skyrideCamDistance
+		Moment(L["Take off"], ZoomStep(here, cruise, Secs("skyrideCamZoomTime", 2.5)))
+	end
+	if every or db.skyrideSurge then
+		local out = math.min(FARTHEST, cruise + db.skyrideSurgeYards)
+		Moment(L["Surge Forward"], Seq(ZoomStep(cruise, out, Secs("skyrideSurgeTime", 1.5)), Wait(Secs("skyrideSurgeHold", 1)),
+			ZoomStep(out, cruise, Secs("skyrideSurgeBack", 2))))
+	end
+	if every or db.skyrideHalt then
+		local deg, near, secs = db.skyrideHaltDeg, db.skyrideHaltYards > 0 and db.skyrideHaltYards or cruise, Secs("skyrideHaltTime", 2)
+		Moment(L["Aerial Halt"], Seq(Together(TurnStep(0, deg, secs), ZoomStep(cruise, near, secs)), Wait(Secs("skyrideHaltHold", 1.5)),
+			Together(TurnStep(deg, 0, secs), ZoomStep(near, cruise, secs))))
+	end
+	return list, Secs("skyrideCamBackTime", 2.5)
+end
 local casts = CreateFrame("Frame")
 casts:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 casts:SetScript("OnEvent", function(_, _, _, _, spellID)

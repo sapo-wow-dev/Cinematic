@@ -284,11 +284,11 @@ function ns.DevPinHeld(r, preview, label)
 				and (not (lift and lift > 0) or (ht and bt <= ht + 1)),
 			("%s: its card %s, inside the view's sides (card %d-%d x %d-%d, view %d-%d x %d-%d, hub top %s)"):format(label,
 			(lift or 0) > 0 and "over the path line" or "at the view's top", bl, br, bb, bt, vl, vr, vb, vt, tostring(ht)))
-		-- (Not over the path line's switch, search or menu buttons.)
+		-- (Not over the path line's switch or menu dots.)
 		local bar = pin.hub.pageBar
 		if bar and (lift or 0) > 0 then
 			local hit = {}
-			for name, each in pairs({ switch = bar.switch, load = bar.load, find = bar.find, more = bar.more }) do
+			for name, each in pairs({ switch = bar.switch, more = bar.more }) do
 				local l2, r2, b2, t2 = Box(each)
 				if l2 and each:IsShown() and math.min(r2, br) - math.max(l2, bl) > 1 and math.min(t2, bt) - math.max(b2, bb) > 1 then
 					hit[#hit + 1] = name

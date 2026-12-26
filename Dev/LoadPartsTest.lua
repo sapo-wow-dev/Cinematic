@@ -46,8 +46,8 @@ local PARTS = {
 		-- (No Style General left out since 2026-12-06: no Style line, its box on
 		-- Settings > Unloaded; the user, "style should not show in the left nav".)
 		generalGone = true,
-		-- (Its button in "...", no switch on the page: 2026-12-26.)
-		inMenu = true, generalNoSwitch = true,
+		-- (No switch on the page: 2026-12-26.)
+		generalNoSwitch = true,
 		-- (Nor the Visions' looks: kept with Style left out, each opened from its
 		-- Vision's palette, 2026-12-06. Fix card Tools/audits/2026-12-06-vision-looks-without-style.md.)
 		-- (Name Style among them again since 2026-12-10, a Style page: Tools/audits/2026-12-10-name-style-back-in-style.md.)
@@ -183,6 +183,19 @@ local function Said(fn, ...)
 	return ok, said
 end
 
+-- A part's "Unload <part>" in its General page's menu (its top right's dots, since 2026-12-26), that page
+-- shown: the entry and its bar, or nil and what the menu has.
+local function Entry(p)
+	local canvas = ns.settingsCanvases and ns.settingsCanvases[p.general]
+	local hub = canvas and canvas:GetParent() and canvas:GetParent():GetParent()
+	local bar = hub and hub.pageBar
+	local words = {}
+	for _, item in ipairs(bar and bar.MenuItems() or {}) do
+		if item.part == p.part then return item, bar end
+		words[#words + 1] = item[1]
+	end
+	return nil, bar and table.concat(words, ", ") or "no page menu"
+end
 -- The boxes clicked to wanted (only those not already so), as you would; then
 -- the Reload boxes' state and a shot, the run's place saved, and a wait for
 -- your click (or the kit's Reload).
@@ -191,12 +204,13 @@ local function Flip(r, wanted, only)
 	local list = only and PARTS or Active(r)
 	for _, p in ipairs(list) do
 		if not only or only[p.part] then
-			-- (Its General page's top line Load button, the one you'd click; left
-			-- out, its page has no line now: the one on Settings > Unloaded.)
+			-- (Its General page's menu entry, the one you'd click; left out, its
+			-- page has no line now: the button on Settings > Unloaded.)
 			local box
 			if ns.ModuleLoaded(p.part) then
 				ns.OpenOptions(p.general)
-				box = ns.ShownLoadButton(p.part)
+				local item = Entry(p)
+				box = item and { Click = function() item[2]() end }
 			else
 				if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
 				box = ns.unloadedButtons and ns.unloadedButtons[p.part]
@@ -370,25 +384,22 @@ ns.TestKit.Define({
 		-- everything (r:Overlaps), at the same spot on every page; off, no box on
 		-- the off card. Then Unload and Undo on Visions' (no reload: back as it
 		-- was, the reload box gone again). A shot of each.
-		{ key = "layout", title = "each General page's Load button, page on and off",
+		{ key = "layout", title = "Unload in each General page's menu, page on and off",
 			run = function(r)
 			local function Hide() if ns.padTestBox then ns.padTestBox:Hide() end end
 			local function Back() if ns.padTestBox then ns.padTestBox:Show() end end
 			local spots = {}
 			local function Check(p, state)
-				local button = ns.ShownLoadButton(p.part)
-				local shown = button ~= nil
-				local want = ("Unload %s"):format(p.label)
-				local text = shown and button:GetText() or "none"
-				if p.inMenu then
-					r:Verdict(shown and text == want and not button:IsShown(), ("%s: %q in its \"...\", not on the line"):format(p.general, text))
-					return
-				end
-				local hits = shown and r:Overlaps(button, button:GetParent()) or { "no button shown" }
-				local spot = shown and ("%d,%d"):format(math.floor(button:GetRight() + 0.5), math.floor(button:GetTop() + 0.5)) or "none"
+				local item, bar = Entry(p)
+				local dots = item and bar.more
+				local shown = dots ~= nil and dots:IsVisible()
+				local want = ns.L["Unload %s"]:format(ns.L[p.label])
+				local text = item and item[1] or "none"
+				local hits = shown and r:Overlaps(dots, dots:GetParent()) or { "no dots shown" }
+				local spot = shown and ("%d,%d"):format(math.floor(dots:GetRight() + 0.5), math.floor(dots:GetTop() + 0.5)) or "none"
 				spots[#spots + 1] = spot
 				r:Verdict(shown and text == want and #hits == 0,
-					("%s %s: Load button %s, says %q (want %q), at %s, over %s"):format(p.general, state,
+					("%s %s: dots %s, their menu says %q (want %q), at %s, over %s"):format(p.general, state,
 					tostring(shown), text, want, spot, #hits > 0 and table.concat(hits, ", ") or "nothing"))
 			end
 			for _, p in ipairs(PARTS) do
@@ -428,30 +439,32 @@ ns.TestKit.Define({
 			for _, spot in ipairs(spots) do
 				if spot ~= spots[1] then same = false end
 			end
-			r:Verdict(same, "the Load button at the same spot on every General page: " .. table.concat(spots, " "))
+			r:Verdict(same, "the dots at the same spot on every General page: " .. table.concat(spots, " "))
 			-- Unload, then Undo, on Visions' page: no reload asked for after.
 			if ns.ModuleLoaded("visions") and ns.ModuleWanted("visions") then
 				ns.OpenOptions("Visions General")
 				r:Sleep(1)
-				local button, seen = ns.ShownLoadButton("visions")
-				if not button then
-					r:Fail(("no Visions Load button to click (Visions General shown %s; the buttons: %s)"):format(
+				local VISIONS = { part = "visions", general = "Visions General" }
+				local function Words() return (Entry(VISIONS) or {})[1] end
+				local item, seen = Entry(VISIONS)
+				if not item then
+					r:Fail(("no Unload Visions to click (Visions General shown %s; its menu: %s)"):format(
 						tostring(ns.PageOnScreen and ns.PageOnScreen("Visions General")), tostring(seen)))
 				else
-					button:Click()
+					item[2]()
 					local popup = ns.PopupVisible and ns.PopupVisible(ns.MODULES_RELOAD_POPUP)
-					r:Verdict(not ns.ModuleWanted("visions") and button:GetText() == "Undo" and popup,
+					r:Verdict(not ns.ModuleWanted("visions") and Words() == ns.L["Undo unload"] and popup,
 						("Unload Visions clicked: wanted %s, says %q, reload box %s"):format(tostring(ns.ModuleWanted("visions")),
-						tostring(button:GetText()), tostring(popup)))
+						tostring(Words()), tostring(popup)))
 					Hide()
 					r:Shot("Visions General after Unload Visions", { behind = _G.SettingsPanel })
 					Back()
-					button:Click()
+					Entry(VISIONS)[2]()
 					popup = ns.PopupVisible and ns.PopupVisible(ns.MODULES_RELOAD_POPUP)
-					r:Verdict(ns.ModuleWanted("visions") and button:GetText() == "Unload Visions" and not popup
+					r:Verdict(ns.ModuleWanted("visions") and Words() == ns.L["Unload %s"]:format(ns.L["Visions"]) and not popup
 						and CinematicDB.moduleDefaults == nil,
 						("Undo clicked: wanted %s, says %q, reload box %s, defaults copy %s"):format(tostring(ns.ModuleWanted("visions")),
-						tostring(button:GetText()), tostring(popup), tostring(CinematicDB.moduleDefaults ~= nil)))
+						tostring(Words()), tostring(popup), tostring(CinematicDB.moduleDefaults ~= nil)))
 				end
 			end
 		end },

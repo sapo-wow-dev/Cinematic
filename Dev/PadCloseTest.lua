@@ -441,7 +441,7 @@ ns.TestKit.Define({
 		-- our menu shut from code and the controller back on Settings, then
 		-- a dropdown of ours opened as its own click does (SetMenuOpen).
 		-- Each with no blocked line and the bindings the game's.
-		{ key = "drop", title = "\"Reset...\" clicked: our own menu, no blocked line, the controller on it", run = function(r)
+		{ key = "drop", title = "the three dots clicked: our own menu, no blocked line, the controller on it", run = function(r)
 			OpenOurs(r)
 			r:Require(ns.PadMenuWindow ~= nil and ns.DevErrorCount ~= nil, "the gamepad menu and the error counts are there (reload?)")
 			local more
@@ -449,7 +449,7 @@ ns.TestKit.Define({
 				local each = page.canvas and page.canvas.pageBar
 				if each and each.more and each.more:IsVisible() then more = each.more break end
 			end
-			r:Require(more ~= nil, "\"Reset...\" is on screen (the Cinematic page)")
+			r:Require(more ~= nil, "the three dots are on screen (the Cinematic page)")
 			local function Blocked()
 				return (ns.DevErrorCount("blocked (no event)")) + (ns.DevErrorCount("blocked (chat line only)"))
 			end
@@ -465,7 +465,7 @@ ns.TestKit.Define({
 					or tostring(frame.GetName and frame:GetName() or frame)
 			end
 			local b0, mark = Blocked(), #caught + 1
-			r:WaitFor("Click \"Reset...\" at the top right of Cinematic's page (mouse or controller), nothing else",
+			r:WaitFor("Click the three dots at the top right of Cinematic's page (mouse or controller), nothing else",
 				{ check = function() return ns.PadMenuOwner() ~= nil or GameMenuUp() end })
 			r:Sleep(1)
 			local win = ns.PadMenuWindow()
@@ -473,12 +473,12 @@ ns.TestKit.Define({
 			for _, row in ipairs(win and win.rows or {}) do
 				if row:IsShown() then texts[#texts + 1] = tostring(row.text:GetText()) end
 			end
-			r:Log(("our menu: owner is Reset... %s, rows [%s], game's menu %s, controller on %s, blocked +%d"):format(
+			r:Log(("our menu: owner is the dots %s, rows [%s], game's menu %s, controller on %s, blocked +%d"):format(
 				tostring(ns.PadMenuOwner() == more), table.concat(texts, " | "), tostring(GameMenuUp()), NavName(),
 				Blocked() - b0))
 			local cleanOpen = Bindings(r, "our menu open")
 			local nOpen = CaughtSince(r, mark, "our menu, open")
-			r:Verdict(ns.PadMenuOwner() == more and not GameMenuUp(), "\"Reset...\" opened our own menu, not the game's")
+			r:Verdict(ns.PadMenuOwner() == more and not GameMenuUp(), "the dots opened our own menu, not the game's")
 			r:Verdict(Blocked() == b0 and nOpen == 0 and cleanOpen, "its open blocked nothing and left the bindings the game's")
 			r:Verdict(Nav() ~= nil and Nav() == win, "the controller is on our menu (it can pick an entry)")
 			local b1, mark2 = Blocked(), #caught + 1

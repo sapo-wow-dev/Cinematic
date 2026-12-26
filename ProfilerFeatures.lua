@@ -103,6 +103,7 @@ local RULES = {
 	{ "Camera director", "prefix", "Camera/" },
 	{ "Camera director", "file", "MouseLook" },
 	{ "Camera director", "file", "SkyrideCam" },
+	{ "Camera director", "file", "CameraDemos" },
 	{ "Camera director", "file", "CustomTriggers" },
 	-- Nameplates
 	{ "Nameplates", "has", "Plate" },

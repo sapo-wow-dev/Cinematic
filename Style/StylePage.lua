@@ -1101,9 +1101,7 @@ function ns.CreateGeneralStylePanel(kit)
 	title:SetHeight(1)
 	content.fitTail = 0
 	content.introText = L["One look for everything: pick a theme, then choose what follows it."]
-	-- (Unload Style, and the search, in the top line's "..." on this page alone: the user, 2026-12-26.)
 	ns.LoadPartButton(content, "style")
-	content.toolsInMenu = true
 	local function MakeBody()
 		P.fine, P.fineRows = FineRows(), {}
 		local root = CreateFrame("Frame", nil, content)

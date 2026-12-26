@@ -284,7 +284,7 @@ Scenes["Tooltips"] = function(stage, D)
 		local pointer = D.File(f.art, "Cursor\\Point", tip.w - 12, 4, 20, 20, "OVERLAY", 3)
 		f.Paint = function(facts)
 			local db, editing = DB(), page.Editing()
-			local which = editing and page.phase or "Later"
+			local which = editing and page.phase or page.demoPhase or "Later" -- (demoPhase: UI/InterfaceDemos.lua's)
 			local all = After() <= 0
 			local y = 5
 			for _, spot in ipairs(spots) do

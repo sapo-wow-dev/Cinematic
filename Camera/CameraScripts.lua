@@ -2237,7 +2237,7 @@ end
 local ZOOM_MIN_TIME = 0.5
 local function ZoomTo(distance, T, ease)
 	StopZoom()
-	zoomer.suspended = nil
+	zoomer.suspended, zoomer.wentOn = nil, nil
 	local now = Zoom()
 	if math.abs(distance - now) < ZOOM_DONE then return end
 	zoomer.goal, zoomer.T, zoomer.ease = distance, math.max(ZOOM_MIN_TIME, T or 0), ease or EASES.gentle
@@ -2265,6 +2265,7 @@ local function BeginZoom()
 	zoomer.last, zoomer.sentAt, zoomer.stillSince, zoomer.sent, zoomer.asked = now, 0, nil, nil, 0
 	zoomer.pending, zoomer.moving = false, true
 	zoomer.low, zoomer.high, zoomer.again = now, now, 0
+	zoomer.restZoom, zoomer.restAt = now, GetTime()
 end
 
 local function StepZoom(elapsed)
@@ -2305,6 +2306,17 @@ local function StepZoom(elapsed)
 	-- up, 0.6 yd over 32 yards, fits inside.)
 	local short = math.abs(zoomer.goal - zoom)
 	local rest = still and short <= 1 - zoomer.again
+	-- (More than that yard short on the way in, and really standing still, not creeping: within a fiftieth for
+	-- ZOOM_SETTLED. On to its goal from here as a zoom of its own, once: Quick Cams' way back on Forever ended 1.7 yards
+	-- out, run q6c4c 2026-12-26. Not on the way out: short of the farthest it can go, it would only ask past it.)
+	if math.abs(zoom - zoomer.restZoom) > 0.02 then zoomer.restZoom, zoomer.restAt = zoom, now end
+	if t >= T and not rest and short > ZOOM_DONE and zoomer.goal < zoom and not zoomer.wentOn
+		and now - zoomer.restAt >= ZOOM_SETTLED then
+		ns.Log("zoom", ("camera script: %.2f yd short, standing still: on to %.2f"):format(short, zoomer.goal))
+		zoomer.wentOn, zoomer.T, zoomer.ease = true, math.max(0.6, math.min(1.5, short * 0.4)), EASES.gentle
+		BeginZoom()
+		return
+	end
 	if t >= T and math.abs(zoomer.goal - zoom) < ZOOM_DONE and still then
 		zoomer.stillSince = zoomer.stillSince or now
 		if now - zoomer.stillSince >= ZOOM_SETTLED then

@@ -215,7 +215,7 @@ local function EveryMenu(ns, pages, Flush)
 		end
 	end
 	local cine = pages[1] and pages[1].canvas and pages[1].canvas.pageBar
-	Check(("every page bar's menu (\"Reset...\", \"...\") opens in our window (%d bars)"):format(bars),
+	Check(("every page bar's menu (its dots) opens in our window (%d bars)"):format(bars),
 		bars > 0 and barOk == bars and cine ~= nil, errors[1])
 	local names = {}
 	for name in pairs(ns.padMenuUnknown) do names[#names + 1] = name end

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Top right, cleaned up</title>
+<style>
+@font-face{font-family:Marcellus;src:url(data:font/ttf;base64,/*FACE*/)}
+*{box-sizing:border-box}
+body{margin:0;background:#0c0d10;color:#eee;font:15px/1.3 Marcellus,serif;padding:14px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.pick{display:flex;flex-wrap:wrap;gap:10px 26px;margin:0 auto 12px;max-width:920px}
+.pick div{display:flex;gap:6px;flex-wrap:wrap}
+.pick button{border:1px solid #3d3d42;border-radius:8px;background:#1c1c1f;padding:6px 13px}
+.pick [aria-pressed=true]{color:#ffd100;border-color:#ffd100}
+#fit{margin:0 auto;max-width:920px;position:relative;overflow:hidden}
+#win{position:relative;width:920px;height:724px;transform-origin:0 0;font-size:12px;user-select:none}
+canvas{display:block;width:920px;height:724px}
+#bar{position:absolute;right:31px;top:84px;height:22px;display:flex;align-items:center;gap:4px}
+.pb{height:22px;min-width:28px;padding:0 12px;border:1px solid #6e6e74;background:#121214;color:#ffd100;display:grid;place-items:center;white-space:nowrap}
+.pb.s{padding:0;width:28px}
+.pb:hover{background:#2a2a2e}
+.lk{color:#c9b96b;padding:0 3px;height:22px;margin-right:4px;white-space:nowrap}.lk:hover{color:#ffd100}
+.ic{width:28px;height:22px;border-radius:7px;display:grid;place-items:center}
+.ic:hover,.ic[aria-expanded=true]{background:#ffffff14}
+.dots{display:flex;gap:3px}.dots i{width:3.5px;height:3.5px;border-radius:50%;background:#c9b96b}
+.ic:hover .dots i,.ic[aria-expanded=true] .dots i{background:#ffd100}
+.gl{width:14px;height:14px;background:#c9b96b}.ic:hover .gl,.pb .gl{background:#ffd100}
+#box{width:200px;height:20px;border:1px solid #6e6e74;border-radius:5px;background:#0e0e10;color:#fff;font:inherit;padding:0 8px 0 24px;margin-right:4px}
+.sb{position:relative}.sb .gl{position:absolute;left:7px;top:4px;width:12px;height:12px;background:#8d8d92}
+#menu{position:absolute;right:31px;top:109px;min-width:170px;padding:7px 0;background:#0d0d0ff7;border:1px solid #55555b;border-radius:6px;box-shadow:0 6px 20px #000a;font-size:12.5px;z-index:3}
+#menu button{display:block;width:100%;text-align:left;padding:5px 16px}#menu button:hover{background:#ffffff17}
+#menu .red{color:#ff8080}#menu hr{border:0;border-top:1px solid #ffffff1f;margin:6px 12px}
+</style></head><body>
+<div class="pick"><div id="looks"></div><div id="pages"></div></div>
+<div id="fit"><div id="win"><canvas id="cv"></canvas><div id="bar"></div><div id="menu" hidden></div></div></div>
+<script>
+const DATA = /*DATA*/null;
+/*PAINT*/
+const $=id=>document.getElementById(id);
+const LOOKS={new:"New",find:"New, search icon kept",today:"Today"};
+const PAGE={cine:{name:"Cinematic",main:true},atmo:{name:"Atmosphere",part:"Atmosphere"},units:{name:"Unit Frames",links:["Style >"]},names:{name:"Nameplates & Names",links:["Nameplate Style >","Name Style >"]}};
+const h=new URLSearchParams(location.hash.slice(1));
+let look=LOOKS[h.get("look")]?h.get("look"):"new",page=PAGE[h.get("page")]?h.get("page"):"atmo",search=false,out={},fav={};
+const GL=()=>{const k=Object.keys(DATA.assets).find(k=>k.includes("Searchbox-Icon"));return `<span class="gl" style="${k?`-webkit-mask:url(${DATA.assets[k]}) center/contain no-repeat;mask:url(${DATA.assets[k]}) center/contain no-repeat`:""}"></span>`};
+const unload=()=>out[page]?"Undo":"Unload "+PAGE[page].part;
+function items(){const p=PAGE[page],a=[],old=look==="today";
+if(!p.main){if(look==="new")a.push(["Search this page",()=>{search=true;bar();$("box").focus()}]);
+a.push([fav[page]?"Remove from Favorites":"Add to Favorites",()=>{fav[page]=!fav[page]}]);if(!old)a.push(null)}
+a.push(["Reset page",()=>{},1]);
+if(p.main)a.push(["Reset ADDON",()=>{},1]);
+if(p.part&&!old)a.push([out[page]?"Undo unload":unload(),()=>{out[page]=!out[page]}]);return a}
+function shut(){$("menu").hidden=true;$("bar").querySelector("[aria-haspopup]")?.setAttribute("aria-expanded",false)}
+function open(b){if(!$("menu").hidden)return shut();const m=$("menu");m.textContent="";
+for(const i of items()){if(!i){m.append(document.createElement("hr"));continue}
+const e=document.createElement("button");e.textContent=i[0];if(i[2])e.className="red";e.onclick=()=>{shut();i[1]();if(!search)bar()};m.append(e)}
+m.hidden=false;b.setAttribute("aria-expanded",true)}
+function bar(){const p=PAGE[page],old=look==="today",boxed=p.main||search,b=$("bar");
+b.style.cssText=p.main?`top:92px;right:${old?66:31}px`:"";$("menu").style.cssText=p.main?`top:117px;right:${old?66:31}px`:"";
+b.innerHTML=(boxed?"":(p.links||[]).map(l=>`<button class="lk">${l}</button>`).join(""))
++(old&&p.part&&!boxed?`<button class="pb" id="un">${unload()}</button>`:"")
++(boxed?`<span class="sb">${GL()}<input id="box" placeholder="Search" aria-label="Search"></span>`:old?`<button class="pb s" id="find" aria-label="Search this page">${GL()}</button>`:look==="find"?`<button class="ic" id="find" aria-label="Search this page">${GL()}</button>`:"")
++(old?`<button class="pb${p.main?"":" s"}" aria-haspopup="menu">${p.main?"Reset...":"..."}</button>`:`<button class="ic" aria-haspopup="menu" aria-label="Page menu"><span class="dots"><i></i><i></i><i></i></span></button>`);
+const more=b.querySelector("[aria-haspopup]");more.onclick=e=>{e.stopPropagation();open(more)};
+if($("un"))$("un").onclick=()=>{out[page]=!out[page];bar()};
+if($("find"))$("find").onclick=()=>{search=true;bar();$("box").focus()};
+if($("box")&&!p.main)$("box").onblur=()=>{if(search&&!$("box").value){search=false;bar()}}}
+function picks(id,list,now,set){$(id).innerHTML="";for(const k in list){const b=document.createElement("button");b.textContent=list[k].name||list[k];b.setAttribute("aria-pressed",k===now);b.onclick=()=>{set(k);search=false;render()};$(id).append(b)}}
+function render(){shut();picks("looks",LOOKS,look,k=>look=k);picks("pages",PAGE,page,k=>page=k);draw($("cv"),DATA.pages[page]);bar();fit()}
+function fit(){const s=Math.min(1,$("fit").clientWidth/920);$("win").style.transform=`scale(${s})`;$("fit").style.height=724*s+"px"}
+addEventListener("resize",fit);addEventListener("click",e=>{if(!e.target.closest("#menu"))shut()});
+addEventListener("keydown",e=>{if(e.key==="Escape"){shut();if(search){search=false;bar()}}});
+Promise.all([loadAssets(),document.fonts.load("16px Marcellus")]).then(()=>{render();if(h.has("menu"))$("bar").querySelector("[aria-haspopup]").click()});
+</script></body></html>
