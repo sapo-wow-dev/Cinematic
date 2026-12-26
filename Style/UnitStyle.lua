@@ -206,7 +206,8 @@ function ns.UnitLookKey(id)
 	-- (And the theme's name: Gilded Codex and the game's own look share a shape and
 	-- a layout, but Codex hides the level's circle; one record mixed both, 2026-11-21.)
 	local db = ns.db
-	return tostring(View(id).ufShape or "game") .. ":" .. tostring(View(id).ufPortraitSize or 1) .. "|" .. tostring(ns.ThemeLayout and ns.ThemeLayout() or "-")
+	-- ("@": records under ":", 2026-12-26 only, held a tried theme's name with the measures of the look you wore.)
+	return tostring(View(id).ufShape or "game") .. "@" .. tostring(View(id).ufPortraitSize or 1) .. "|" .. tostring(ns.ThemeLayout and ns.ThemeLayout() or "-")
 		.. "|" .. tostring(db and db.styleTheme or "game")
 end
 

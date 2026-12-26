@@ -405,7 +405,7 @@ local function DrawCard(card)
 		card.sample:Refresh()
 	end)
 	db[REACH .. "Unit"], db.ufStyle = reach, look
-	if ns.BumpSettings then ns.BumpSettings() end
+	ns.settingsStamp = ns.settingsStamp + 1 -- (kept answers asked again; nobody told: nothing changed)
 	if not ok then error(err, 0) end
 	local w, h = card.sample:GetWidth(), card.sample:GetHeight()
 	local fit = math.min(98 / math.max(1, w), 42 / math.max(1, h))

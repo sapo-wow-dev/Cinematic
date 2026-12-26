@@ -82,7 +82,14 @@ local function Bar(wow, name, parent)
 	rawset(text, "SetFont", function(self, file, size, flags) Count() self._font = { file, size, flags } end)
 	rawset(text, "GetFont", function(self) return self._font[1], self._font[2], self._font[3] end)
 	rawset(text, "GetFontObject", function() return object end)
-	rawset(text, "SetFontObject", function(self) self._font = { GAME_FONT[1], GAME_FONT[2], GAME_FONT[3] } end)
+	-- (A font object of ours sets its own file and size, as in the game: ns.SetGameTextFont, since 5a91874b.)
+	rawset(text, "SetFontObject", function(self, from)
+		Count()
+		local file, size, flags
+		if type(from) == "table" and from.GetFont then file, size, flags = from:GetFont() end
+		if type(size) ~= "number" then file, size, flags = GAME_FONT[1], GAME_FONT[2], GAME_FONT[3] end
+		self._font = { file, size, flags }
+	end)
 	rawset(bar, "TextString", text)
 	return bar
 end
@@ -134,6 +141,12 @@ local function Login(settings)
 				return unpack(r)
 			end)
 		end
+		-- (Our font families say their font, as the game's.)
+		rawset(_G, "CreateFontFamily", function(name, members)
+			local family = wow.CreateFrame("Frame", name)
+			rawset(family, "GetFont", function() return members[1].file, members[1].height, members[1].flags end)
+			return family
+		end)
 		C_Timer.After = function(_, fn)
 			local part = PartOf(HookSource(fn))
 			if part then timers[part] = (timers[part] or 0) + 1 end
@@ -301,7 +314,7 @@ Matrix.Run({
 		{ "part=unit", "hooks=0 events=2 work=0 look=game/game" },
 		-- (events 12: UNIT_TARGET, your target's target changing forgets the bars'
 		-- last game sets, 2026-12-03 idle keepers; out again as the page rests.)
-		{ "part=unit page=changed", "hooks=11 events=12 work=24 look=ours/fitted" },
+		{ "part=unit page=changed", "hooks=11 events=12 work=18 look=ours/fitted" },
 		{ "part=unit page=back", "hooks=11 events=2 work=0 look=game/game" },
 		{ "part=raid", "hooks=0 events=1 work=0 look=game" },
 		{ "part=raid page=changed", "hooks=6 events=3 work=7 look=ours" },

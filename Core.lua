@@ -3306,9 +3306,20 @@ end
 ns.settingsStamp = 0
 function ns.BumpSettings()
 	ns.settingsStamp = ns.settingsStamp + 1
+	if ns.tryingLook then return end -- (below: kept answers asked again, nobody told)
 	ns.framesWake = "settings" -- (a row or rule changed: the frames' pass at once, not at its safety timer)
 	if ns.RestDirty then ns.RestDirty("settings changed") end -- (the tick's second half: it runs on changes)
 	ns.Signal("SETTINGS_CHANGED")
+end
+-- run() with settings only tried for a sample, put back before it returns: nothing on screen hears of them. Told, the real
+-- player frame went to the game's look for 0.4 s as Style opened, and its sample was drawn from it (2026-12-26).
+function ns.TryLook(run)
+	local outer = ns.tryingLook
+	ns.tryingLook = true
+	local ok, err = pcall(run)
+	ns.tryingLook = outer
+	ns.settingsStamp = ns.settingsStamp + 1
+	if not ok then error(err, 0) end
 end
 local function SettingsOpen()
 	local canvases = ns.shownSettingsCanvases

@@ -752,7 +752,7 @@ function ns.UnitHangs(id, look)
 	local store = kept[client] or {}
 	kept[client] = store
 	-- (Only when the look on the live frames is the one asked: a theme being tried isn't on them.)
-	if ns.UnitLookKey and ns.UnitLookKey(id) == look then
+	if not ns.tryingLook and ns.UnitLookKey and ns.UnitLookKey(id) == look then
 		local live = ns.ReadUnitHangs(id)
 		if live then
 			store[look] = store[look] or {}

@@ -1510,7 +1510,7 @@ function ns.StyleThemeWrites(key, hold, pointed)
 	return writes
 end
 -- run() with a theme's settings in place, a theme only pointed at: yours back before it returns.
-function ns.WithStyleTheme(key, hold, run)
+local function WithTheme(key, hold, run)
 	local writes = ns.StyleThemeWrites(key, hold, true)
 	if not writes then return run() end
 	local db, before = ns.GetDB(), {}
@@ -1523,6 +1523,9 @@ function ns.WithStyleTheme(key, hold, run)
 	for i, each in ipairs(writes) do db[each[1]] = before[i] end
 	if ns.BumpSettings then ns.BumpSettings() end
 	if not ok then error(err, 0) end
+end
+function ns.WithStyleTheme(key, hold, run)
+	ns.TryLook(function() WithTheme(key, hold, run) end)
 end
 -- The parts with settings that aren't the theme's, into out ({ part = true }). (A part's switch isn't
 -- one: the page shows it as Off. Every part, whether a pick reaches it or not.)
