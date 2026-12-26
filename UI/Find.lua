@@ -46,7 +46,7 @@ local SYNONYMS = {
 	["plates"] = { "nameplates" }, ["plate"] = { "nameplate" }, ["tracker"] = { "objective tracker" },
 	["quest tracker"] = { "objective tracker" },
 	["auras"] = { "buffs" }, ["aura"] = { "buff" }, ["red screen"] = { "vitals" },
-	["low health"] = { "vitals vision" },
+	["low health"] = { "vitals vision" }, ["dialogue"] = { "quest vision" }, ["dialog"] = { "quest vision" },
 }
 ns.SEARCH_SYNONYMS = SYNONYMS -- (the offline check: each one finds something)
 
