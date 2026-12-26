@@ -105,12 +105,18 @@ local function KeyPut(key, value)
 end
 ns.StyleKeyGet, ns.StyleKeyPut = KeyGet, KeyPut
 
+-- The page a frame's settings count as: its own, or what it's recorded as, all the way up (a Show in table inside a
+-- tab: the tab's page. One step up only, Controls' three were no page's, and its Reset left them. Checkup 2026-12-26.)
+local function RecordedAs(parent)
+	while parent and parent.recordAs do parent = parent.recordAs end
+	return parent
+end
 local function RecordKey(parent, key, section)
 	-- (A Look popout's controls count as its page's: StylePages.lua.)
 	-- (recordSection: a section of the Tint's pages, TintStyle.lua, under the section its own heading names,
 	-- not the page's last heading.)
 	local own = parent and parent.recordSection and SectionOf(parent) or nil
-	parent = parent and parent.recordAs or parent
+	parent = RecordedAs(parent)
 	if type(key) == "string" then
 		pageKeys[parent] = pageKeys[parent] or {}
 		if not pageKeys[parent][key] then
@@ -128,7 +134,7 @@ local function RecordRow(parent, key, row, section)
 	-- under the tab, Reset page found the list but none of its rows and put the
 	-- whole list back, every page's ticks, 2026-12-12.)
 	section = section or SectionOf(parent)
-	parent = parent and parent.recordAs or parent
+	parent = RecordedAs(parent)
 	pageRows[parent] = pageRows[parent] or {}
 	pageRows[parent][key] = pageRows[parent][key] or {}
 	if not pageRows[parent][key][row] then pageRows[parent][key][row] = section end

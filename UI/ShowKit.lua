@@ -878,9 +878,14 @@ function ns.ShowPage(kit, canvas, content, page)
 	page.P = P
 
 	-- (Every line's settings by name now, not as it's first opened: Reset page and the profiles ask.)
+	-- (A shared list's row: the list too, or Reset page never comes to it.)
+	local function RecordIn(list, row)
+		kit.RecordKey(content, list)
+		kit.RecordRow(content, list, row)
+	end
 	local function Record(path, key)
 		local list, row = path:match("^(%w+)|(.+)$")
-		if list then kit.RecordRow(content, list, row) else kit.RecordKey(content, path) end
+		if list then RecordIn(list, row) else kit.RecordKey(content, path) end
 		return key
 	end
 	-- (The old switches over it: read as before, so Reset page puts them back too.)
@@ -890,23 +895,23 @@ function ns.ShowPage(kit, canvas, content, page)
 		end
 	end
 	local function RecordRow(row)
-		for _, list in ipairs(row.ticks and {} or S.LISTS) do kit.RecordRow(content, list[1], row.key) end
-		if not row.ticks then kit.RecordRow(content, "calmShow", row.key) end -- (read no more, still in saved profiles)
+		for _, list in ipairs(row.ticks and {} or S.LISTS) do RecordIn(list[1], row.key) end
+		if not row.ticks then RecordIn("calmShow", row.key) end -- (read no more, still in saved profiles)
 		for _, setting in pairs(row.ticks or {}) do kit.RecordKey(content, setting) end
-		for _, list in ipairs(row.ticks and { "frameRules", "rowWas" } or { "frameRules", "rowFollow", "rowHiddenAlpha", "rowWas" }) do kit.RecordRow(content, list, row.key) end
-		kit.RecordRow(content, "rowWas", row.key .. "/rule")
+		for _, list in ipairs(row.ticks and { "frameRules", "rowWas" } or { "frameRules", "rowFollow", "rowHiddenAlpha", "rowWas" }) do RecordIn(list, row.key) end
+		RecordIn("rowWas", row.key .. "/rule")
 		local setting = ns.CINE_SHOW_SETTING[row.key]
 		if setting then kit.RecordKey(content, setting)
 		elseif row.setting then kit.RecordKey(content, row.setting)
-		elseif not row.always then kit.RecordRow(content, "cineShow", row.key) end
+		elseif not row.always then RecordIn("cineShow", row.key) end
 		for _, limit in ipairs(row.limits or {}) do
 			for _, path in ipairs(S.LimitPaths(limit)) do Record(path) end
 			if limit.base then -- (what they go by till each has its own)
 				Record("drainWhenNotEmpty")
 				if limit.base == "prPowerPlayer" then Record("prPowerLines") end
 			end
-			kit.RecordRow(content, "rowWas", "limit:" .. limit.key)
-			kit.RecordRow(content, "rowWas", "limit:" .. limit.key .. "/out")
+			RecordIn("rowWas", "limit:" .. limit.key)
+			RecordIn("rowWas", "limit:" .. limit.key .. "/out")
 		end
 		for _, also in ipairs(row.also or {}) do
 			for _, path in ipairs(also.paths or {}) do Record(path) end
@@ -1025,7 +1030,7 @@ function ns.ShowPage(kit, canvas, content, page)
 		for _, path in ipairs(event.stash or {}) do Record(path) end
 		if event.flag then Record(event.flag) end
 		RecordSwitch(event.switch)
-		kit.RecordRow(content, "rowWas", "event:" .. event.id)
+		RecordIn("rowWas", "event:" .. event.id)
 		RecordFields(event.fields)
 		if event.works then RecordRow(event.works) end
 		local line = card:Line(event.label, { opens = true, dot = true, wide = true, opensOff = true, when = event.when,

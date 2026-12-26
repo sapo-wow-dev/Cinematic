@@ -296,10 +296,10 @@ function Fixes.Reset()
 	local mine = ns.AddCustomTrigger("key:1", "move", "cozy", "Checkup test")
 	local copy = builtin and ns.CopyCameraRow(builtin)
 	if not (mine and copy) then return nil, "no room for a trigger or a copy of a row" end
-	MakePages("Scenes", "Standard Frames")
+	MakePages("Scenes", "HUD:units")
 	if ns.RefreshOptions then ns.RefreshOptions() end -- (the new rows on the page)
 	local scenes = Content("Scenes")
-	if not (scenes and Content("Standard Frames")) then return nil, "no Scenes or Standard Frames page" end
+	if not (scenes and Content("HUD:units")) then return nil, "no Scenes or Unit Frames page" end
 	-- (A page knows the rows there were as it was made. A trigger you have since
 	-- before a login is one of them, and that's when its ticks were lost; made
 	-- after the page it'd be kept whatever the reset does.)
@@ -343,7 +343,7 @@ function Fixes.Reset()
 	local there = {}
 	for _, id in ipairs(ns.CameraRowOrder()) do there[id] = true end
 	if not (there[mine] and there[copy]) then wrong[#wrong + 1] = "your own rows are gone from Scenes" end
-	ResetPage("Standard Frames")
+	ResetPage("HUD:units")
 	said[#said + 1] = "Threat percent's rule: " .. tostring(db.frameRules[THREAT])
 	if db.frameRules[THREAT] ~= nil then
 		wrong[#wrong + 1] = ("Threat percent's rule stayed (its tick was %s)"):format(tostring(threat))
@@ -376,28 +376,6 @@ end
 
 -- 4: the Sleeping bag's Reset all -----------------------------------------------
 
-local function Shown(frame, top)
-	while frame and frame ~= top do
-		if not frame:IsShown() then return false end
-		frame = frame:GetParent()
-	end
-	return true
-end
-local function ResetAll(content)
-	local function Walk(frame, depth)
-		for _, child in ipairs({ frame:GetChildren() }) do
-			if child:IsShown() then
-				-- ("Reset (2)", by the card's Look, since 2026-12-21.)
-				local text = child.GetText and child:GetText()
-				if type(text) == "string" and text:find("^" .. ns.L["Reset (%d)"]:gsub(" ?%(.*", "") .. " %(")
-					and child:GetScript("OnClick") then return child end
-				local found = depth < 14 and Walk(child, depth + 1)
-				if found then return found end
-			end
-		end
-	end
-	return Walk(content, 1)
-end
 -- The Card Style tab open at the bag, as a "Card Vision" link opens it.
 local link
 local function OpenBag()
@@ -435,10 +413,9 @@ local BAG = { { "only the Font changed", "Font", FONT }, { "Align Right picked",
 -- One change, then Reset all's own click: nil, or what's wrong.
 local function BagReset(change)
 	local align, font = ns.CardKey("Align", "sleepBag"), ns.CardKey("Font", "sleepBag")
-	local content = Content("Card Vision")
-	local button = content and ResetAll(content)
-	if not button then return change[1] .. ": no Reset button on the page" end
-	button:GetScript("OnClick")(button, "LeftButton")
+	local page = ns.cardPages and ns.cardPages["Card Vision"] -- (the open card's Reset, on the one page since 2026-12-26)
+	if not (page and page.ResetCard) then return change[1] .. ": no Card Vision page" end
+	page.ResetCard()
 	if ns.db[align] ~= "center" or ns.db[font] ~= "default" then
 		return ("%s: Align %s, Font %s after Reset all"):format(change[1], tostring(ns.db[align]), tostring(ns.db[font]))
 	end
@@ -677,9 +654,6 @@ ns.TestKit.Define({
 				ns.db[ns.CardKey(change[2], "sleepBag")] = change[3]
 				OpenBag()
 				r:Sleep(0.8)
-				local content = Content("Card Vision")
-				local button = content and ResetAll(content)
-				r:Log(("%s: Reset all %s"):format(change[1], button and (Shown(button, content) and "on the tab" or "hidden") or "missing"))
 				local wrong = BagReset(change)
 				r:Sleep(0.4)
 				ns.TestKit.CloseSettings()
