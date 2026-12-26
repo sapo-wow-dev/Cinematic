@@ -10451,6 +10451,35 @@ STEPS[#STEPS + 1] = function()
 	db.controlsStartV1 = true
 end
 
+-- The tint's three parts are equal since 2026-12-26: Time of day's switch (tintPage) turned Zones and the Color tint off
+-- with it, and its Allow outside CineMode tick was all three's. So nothing drawn changes: with it off, the other two are
+-- off too, and each has the tick it had. base: the profile a store sits on (Blank Slate's and Auto-Hide UI's now say
+-- Zones off beside it: who had turned Time of day on there keeps the zone moods it brought). The live settings, saved
+-- profiles, reset points, backups and older shared codes. Tools/offline/tintparts.lua. Cost: once ever, five reads a profile.
+function ns.TintPartsForImport(store, base)
+	if type(store) ~= "table" then return end
+	base = type(base) == "table" and base or nil
+	local page = store.tintPage
+	-- (Before a first profile is picked every page is held off, the player's own kept beside: Profiles.lua.)
+	if type(store.offUntilPicked) == "table" then page = store.offUntilPicked.tintPage end
+	if page == nil and base then page = base.tintPage end
+	if page == false then
+		if store.tintPage == false or store.tintStyle ~= nil then store.tintStyle = false end
+		if store.tintColorOn then store.tintColorOn = false end
+	elseif store.tintStyle == nil and base and base.tintStyle == false then
+		store.tintStyle = true
+	end
+	for _, tick in ipairs({ "outsideCineZones", "outsideCineTintColor" }) do
+		if store[tick] == nil then store[tick] = store.outsideCineTint end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	local db = ns.db
+	if db.tintPartsV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(db, ns.TintPartsForImport) end
+	db.tintPartsV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

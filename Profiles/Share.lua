@@ -275,7 +275,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270112: CineMode's settings are one card, your own rule beside the switches, ns.CinePageForImport.)
 		-- (20270113: a theme reaches each part by a setting of its own, ns.StylePartsForImport.)
 		-- (20270114: Turning and Mouse Look start off, Turning's two lines on, ns.ControlsStartForImport.)
-		defaultsSince = 20270114,
+		-- (20270115: the tint's three parts each have a switch and tick of their own, ns.TintPartsForImport.)
+		defaultsSince = 20270115,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -514,6 +515,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Turning and Mouse Look on, Turning's two lines off, left out as the start before 20270114. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270114 and ns.ControlsStartForImport then
 		ns.ControlsStartForImport(data.settings)
+	end
+	-- (And the tint's parts all under Time of day's switch and tick, before 20270115. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270115 and ns.TintPartsForImport then
+		ns.TintPartsForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

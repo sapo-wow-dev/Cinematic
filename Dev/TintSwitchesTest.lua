@@ -6,10 +6,15 @@
 --   2 eight    all 8 switch states, each reached by CLICKING the real switch (no refresh by the test); per
 --              state: the tint effect wanted (Core's own gate), the level and look drawn, the Color tint drawn,
 --              and the Time of day page's "Right now" line and its Zone mood / Color tint pills
---              (Time of day off = None, nothing drawn; Zones off = no zone moods; Color tint its own part)
+--              (each its own part alone since 2026-12-26)
 --   3 zones    the Zones page itself: its "Right now" line with every switch on (the user's screenshot state:
---              must read "Zone + time of day") and with Time of day off (None), a shot of each
+--              must read "Zone + time of day") and with Time of day off (Zone), a shot of each
 --   4 night    Zones off keeps the Time of day page's own Night color: red on, red off
+--   5 rows     Atmosphere's page: Time of day, Zones and Color tint on one level, each row's menu clicked through
+--              Always, Off, CineMode: its own two settings and no other; a shot
+--   6 cinemode the Color tint on Always, the other two on CineMode: CineMode off leaves it alone, on brings all; then
+--              Zones alone on Always. What the game draws, read back
+--   7 colorpage the Color tint page: its Show in pill opens the row; a shot
 -- Into CinematicDB.tintSwitchesTestLog. Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -122,7 +127,7 @@ ns.TestKit.Define({
 	gamepad = false, -- (settings pages: drawn and clicked with the mouse)
 	files = { "Atmosphere/Tint.lua", "Style/TintStyle.lua", "Core.lua" },
 	settings = { "styleGeneral", "visualEffects", "tintStyle", "tintPage", "tintColorOn", "tintPreset", "tintColor",
-		"tintColorStrength", "tintStrength", "tintAlways", "tintPreviewHour", "timePhaseColors", "timePhaseStrength",
+		"outsideCineTint", "outsideCineZones", "outsideCineTintColor", "tintColorStrength", "tintStrength", "tintAlways", "tintPreviewHour", "timePhaseColors", "timePhaseStrength",
 		"tintDrift", "tintFloor" },
 	context = function()
 		return ("tintPreset %s, tintStyle %s, tintPage %s, tintColorOn %s, tintAlways %s, zone %s"):format(
@@ -157,7 +162,7 @@ ns.TestKit.Define({
 			r:Verdict(ns.effectWanted and ns.effectWanted.tint == true,
 				"the tint effect is wanted with every switch on, CineMode on, Show in Always: " .. tostring(ns.effectWanted and ns.effectWanted.tint))
 		end },
-		{ key = "eight", proven = "tintswitches run qdb55 (2026-12-18): 70 PASS, Forever", title = "all 8 switch states, clicked", run = function(r)
+		{ key = "eight", proven = "tintswitches run qf8e4 (2026-12-26): 77 PASS, Forever", title = "all 8 switch states, clicked", run = function(r)
 			local time = Open(r, PAGES.time)
 			if not time then return end
 			local panel = _G.SettingsPanel or UIParent
@@ -169,7 +174,8 @@ ns.TestKit.Define({
 				if not clicked then return end -- (nothing below means anything without the clicks)
 				r:Sleep(3.5) -- (the tint's fade, its tick, the page's repaint)
 				local look = (zones and timeOn and "zonetime") or (timeOn and "timeofday") or (zones and "zone") or "none"
-				local shownLook = timeOn and look or "none"
+				local any = look ~= "none" or color
+				local says = look == "none" and color and ns.L["Color tint"] or LABELS[look]
 				local d = Drawn()
 				local got = RightNow(time)
 				local texts = TextsWith(time, "")
@@ -180,21 +186,21 @@ ns.TestKit.Define({
 				r:Log(("%s: wanted %s, drawn level %s look %s none %s, color drawn %s, strip says %q, zone pill %s, color pill %s"):format(
 					state, tostring(ns.effectWanted.tint), tostring(d.level), tostring(d.preset), tostring(d.none),
 					tostring(ns.tintColor and ns.tintColor.drawn), got, tostring(Pill("Zone mood")), tostring(Pill("Color tint"))))
-				-- What the game does: Time of day off = no tint at all (Core's gate); on, the look the parts name.
-				r:Verdict(ns.effectWanted.tint == timeOn, state .. ": the tint effect wanted = Time of day on")
-				if timeOn then
+				-- What the game does: the look the parts name; none on, no tint at all (Core's gate).
+				r:Verdict(ns.effectWanted.tint == any, state .. ": the tint effect wanted while a part is on")
+				if any then
 					r:Verdict(type(d.level) == "number" and d.level > 0.02 and d.preset == look,
 						("%s: drawn look %s at level %s, wanted %s"):format(state, tostring(d.preset), tostring(d.level), look))
 				else
 					r:Verdict(type(d.level) ~= "number" or d.level < 0.02,
 						("%s: nothing drawn, level %s"):format(state, tostring(d.level)))
 				end
-				r:Verdict((ns.tintColor and ns.tintColor.drawn or false) == (timeOn and color),
-					state .. ": the Color tint drawn only with Time of day and Color tint on")
+				r:Verdict((ns.tintColor and ns.tintColor.drawn or false) == color,
+					state .. ": the Color tint drawn while it is on")
 				-- What the page says: the same.
-				r:Verdict(got == LABELS[shownLook], ("%s: the strip says %q, wanted %q"):format(state, got, LABELS[shownLook]))
-				r:Verdict(Pill("Zone mood") == (zones and timeOn), state .. ": the Zone mood pill " .. tostring(Pill("Zone mood")))
-				r:Verdict(Pill("Color tint") == (color and timeOn), state .. ": the Color tint pill " .. tostring(Pill("Color tint")))
+				r:Verdict(got == says, ("%s: the strip says %q, wanted %q"):format(state, got, says))
+				r:Verdict(Pill("Zone mood") == zones, state .. ": the Zone mood pill " .. tostring(Pill("Zone mood")))
+				r:Verdict(Pill("Color tint") == color, state .. ": the Color tint pill " .. tostring(Pill("Color tint")))
 				if bits == 3 or bits == 6 or bits == 1 then r:Shot("Time of day page, " .. state, { behind = panel }) end
 			end
 			-- (All back on, for the next steps.)
@@ -217,8 +223,7 @@ ns.TestKit.Define({
 			Flip(r, "time", false)
 			r:Sleep(1.5)
 			got = RightNow(zones)
-			-- (The note says why nothing shows, 2026-12-18, the user: "add the note".)
-			local want = LABELS.none .. " (Time of day is off: no tint shows)"
+			local want = LABELS.zone
 			r:Verdict(got == want, ("Time of day off: the Zones page says %q, wanted %q"):format(got, want))
 			r:Shot("Zones page, Time of day off", { behind = panel })
 			Flip(r, "time", true)
@@ -252,6 +257,92 @@ ns.TestKit.Define({
 			r:Verdict(type(ron) == "number" and type(roff) == "number" and math.abs(ron - roff) < 0.02
 				and math.abs(gon - goff) < 0.02 and math.abs(bon - boff) < 0.02, "Zones on and off draw the same Night")
 			Flip(r, "zones", true)
+		end },
+		{ key = "rows", proven = "tintswitches run qf8e4 (2026-12-26): 77 PASS, Forever", title = "Atmosphere's rows: the three on one level, each its own choice", seconds = 10, run = function(r)
+			ns.OpenOptions("Effects")
+			local list
+			Until(r, 4, function()
+				list = ns.hubCardsMade and ns.hubCardsMade.Atmosphere
+				return list and list:IsVisible()
+			end)
+			if not (list and list:IsVisible()) then return r:Fail("Atmosphere's list never showed") end
+			local rows = {}
+			for _, card in ipairs(list.cards) do rows[card.entry.open] = card end
+			local time, zones, color, bars = rows.Tint, rows["Tint Zones"], rows["Tint Style"], rows.Letterbox
+			if not (time and zones and color and bars) then return r:Fail("a row is missing") end
+			r:Verdict(time.name:GetText() == ns.L["Time of day"] and zones.name:GetText() == ns.L["Zones"]
+				and color.name:GetText() == ns.L["Color tint"], "read Time of day, Zones, Color tint")
+			local x = bars.picture:GetLeft()
+			r:Verdict(math.abs(time.picture:GetLeft() - x) < 0.5 and math.abs(zones.picture:GetLeft() - x) < 0.5
+				and math.abs(color.picture:GetLeft() - x) < 0.5, "on one level with the Letterbox")
+			local OWN = { Tint = { "tintPage", "outsideCineTint" }, ["Tint Zones"] = { "tintStyle", "outsideCineZones" },
+				["Tint Style"] = { "tintColorOn", "outsideCineTintColor" } }
+			for _, page in ipairs({ "Tint", "Tint Zones", "Tint Style" }) do
+				local own, before, other = OWN[page], {}, {}
+				for _, keys in pairs(OWN) do for _, key in ipairs(keys) do before[key] = ns.db[key] end end
+				local drop, reads = rows[page].control, {}
+				for _, i in ipairs({ 3, 1, 2 }) do
+					drop:Click()
+					r:Sleep(0.1)
+					ns.choiceMenu.items[i]:Click()
+					r:Sleep(0.2)
+					reads[#reads + 1] = drop.label:GetText()
+					for key, was in pairs(before) do
+						if key ~= own[1] and key ~= own[2] and ns.db[key] ~= was then other[#other + 1] = key end
+					end
+				end
+				r:Verdict(table.concat(reads, ", ") == table.concat({ ns.L["Always"], ns.L["Off"], ns.L["CineMode"] }, ", ") and #other == 0,
+					("%s: clicked through %s; other settings moved: %s"):format(page, table.concat(reads, ", "),
+						#other == 0 and "none" or table.concat(other, ", ")))
+			end
+			r:Shot("Atmosphere's page", { behind = _G.SettingsPanel })
+		end },
+		{ key = "cinemode", proven = "tintswitches run qf8e4 (2026-12-26): 77 PASS, Forever", title = "each part's own CineMode or Always, drawn", seconds = 40, run = function(r)
+			r:Set("tintPreset", "zonetime")
+			for _, key in ipairs({ "tintPage", "tintStyle", "tintColorOn", "outsideCineTintColor" }) do r:Set(key, true) end
+			r:Set("outsideCineTint", false)
+			r:Set("outsideCineZones", false)
+			ns.TestKit.CloseSettings()
+			ns.RefreshTint()
+			local function Look(label, want, color)
+				Until(r, 6, function()
+					return (Drawn().none and "none" or Drawn().preset) == want and (ns.tintColor.drawn or false) == color
+				end)
+				local d = Drawn()
+				local got = d.none and "none" or tostring(d.preset)
+				r:Verdict(got == want and (ns.tintColor.drawn or false) == color,
+					("%s: look %s, Color tint %s (wanted %s, %s); level %s"):format(label, got, tostring(ns.tintColor.drawn), want,
+						tostring(color), tostring(d.level)))
+			end
+			if not Steps.Cine(r, true) then return end
+			Look("CineMode on", "zonetime", true)
+			if not Steps.Cine(r, false) then return end
+			Look("CineMode off, Color tint on Always", "none", true)
+			r:Set("outsideCineTintColor", false)
+			r:Set("outsideCineZones", true)
+			ns.RefreshTint()
+			Look("CineMode off, Zones on Always", "zone", false)
+			if not Steps.Cine(r, true) then return end
+			Look("CineMode on again", "zonetime", true)
+		end },
+		{ key = "colorpage", proven = "tintswitches run qf8e4 (2026-12-26): 77 PASS, Forever", title = "the Color tint page's Show in", seconds = 5, run = function(r)
+			r:Set("tintAlways", false)
+			local color = Open(r, PAGES.color)
+			if not color then return end
+			local pill
+			local function Walk(frame, depth)
+				if pill or depth > 16 then return end
+				local text = frame.GetFontString and frame:GetFontString()
+				if text and text:GetText() == ns.L["Set below"] and frame:IsVisible() then pill = frame return end
+				for _, kid in ipairs({ frame:GetChildren() }) do Walk(kid, depth + 1) end
+			end
+			Walk(color, 0)
+			if not pill then return r:Fail("no Show in pill on the Color tint page") end
+			pill:Click()
+			r:Sleep(0.5)
+			r:Verdict(#TextsWith(color, ns.L["Combat"]) > 0, "the pill opens the Show in row")
+			r:Shot("Color tint page, Show in open", { behind = _G.SettingsPanel })
+			pill:Click()
 		end },
 	},
 })

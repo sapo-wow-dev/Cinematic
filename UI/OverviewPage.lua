@@ -37,12 +37,13 @@ end
 -- its choices are Off, CineMode and Always. (In Options.lua till 2026-12-26, made with the Cinematic page's body.)
 local OUTSIDE = {
 	Nameplates = { "outsideCinePlates" },
-	Effects = { "outsideCineVignette", "outsideCineWeather", "outsideCineTint", "outsideCineLetterbox",
-		"outsideCineMusic" },
+	Effects = { "outsideCineVignette", "outsideCineWeather", "outsideCineTint", "outsideCineZones",
+		"outsideCineTintColor", "outsideCineLetterbox", "outsideCineMusic" },
 	["Visions General"] = { "outsideCineHeal", "outsideCineDamage", "outsideCineVitals", "outsideCineQuest",
 		"outsideCineRoll", "outsideCineTeleport", "outsideCineDuel", "outsideCineEmote", "outsideCineCards",
 		"outsideCineDeath", "outsideCineRange", "outsideCineCraft" },
-	Tint = { "outsideCineTint" }, Letterbox = { "outsideCineLetterbox" }, Audio = { "outsideCineMusic" },
+	Tint = { "outsideCineTint" }, ["Tint Zones"] = { "outsideCineZones" }, ["Tint Style"] = { "outsideCineTintColor" },
+	Letterbox = { "outsideCineLetterbox" }, Audio = { "outsideCineMusic" },
 	Weather = { "outsideCineWeather" }, ["Screen Effects"] = { "outsideCineVignette" },
 	Cameras = { "outsideCineCameras" },
 	["Shoulder Cam"] = { "outsideCineShoulder" }, ["Skyriding Cam"] = { "outsideCineSkyride" },
@@ -425,9 +426,8 @@ end
 
 -- An area's list on its own page: a row a page, no headings. Atmosphere's and Visions' have a dropdown each; Interface's
 -- (two columns, the fight's down the left) and Camera's (its Auto Cams one row) are on or off only, so a switch.
--- (Atmosphere's Zones and Color tint are a step in under Tint, whose own page reads Time of day.)
-local LIST_OPTS = { compact = true, roomy = true, flat = true, control = RowChoice,
-	labels = { Tint = "Tint" }, indent = { ["Tint Zones"] = true, ["Tint Style"] = true } }
+-- (Atmosphere's Time of day, Zones and Color tint are equal rows, each its own choice: the user, 2026-12-26.)
+local LIST_OPTS = { compact = true, roomy = true, flat = true, control = RowChoice }
 local SWITCH_OPTS = { ["UI Manager"] = { compact = true, roomy = true, flat = true, columns = 2,
 		secondColumn = "Nameplates" },
 	Camera = { compact = true, roomy = true, flat = true, bands = true } }

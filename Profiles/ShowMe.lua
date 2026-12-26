@@ -1251,7 +1251,7 @@ end
 -- Whether a profile has a demo's look (the See it first row's In and Not in):
 -- its settings, under their pages' switches. Camera: the Cameras page's
 -- Enable switch (off on Blank Slate, which leaves the camera as the game has it).
-local IN_PROFILE = { fadeUI = { "handleFrames" }, bars = { "letterboxPage", "letterbox" }, tint = { "tintPage" },
+local IN_PROFILE = { fadeUI = { "handleFrames" }, bars = { "letterboxPage", "letterbox" }, tint = { "visualEffects" }, -- (any of its three parts: ns.TintPartOn)
 	screenEffects = { "screenEffectsPage", "vignette" },
 	camera = { "cameraModes" }, vitals = { "lowHealth" }, tele = { "teleportVision" }, shoulder = { "shoulderCam" },
 	timeTitle = { "cards", "timeOfDayChange" }, cards = { "cards" },
@@ -1348,6 +1348,7 @@ local function InSettings(key, base)
 	local keys = IN_PROFILE[key]
 	if not (keys and base) then return nil end
 	if base.visualEffects == false and (key == "bars" or key == "tint") then return false end
+	if key == "tint" and not ns.TintPartOn(base) then return false end
 	if key == "tint" and base.tintPreset == "none" and not base.tintColorOn then return false end
 	for _, each in ipairs(keys) do
 		if not On(base, each) then return false end
@@ -1479,7 +1480,7 @@ end
 -- question answered yes (its line on the tile says so). Off: only its own
 -- setting (the last of IN_PROFILE's), the pages over it left as they are; a
 -- camera's scene; the camera, the Cameras page.
-local OWN_OFF = { camera = "cameraModes", fadeUI = "handleFrames", tint = "tintPage" }
+local OWN_OFF = { camera = "cameraModes", fadeUI = "handleFrames" }
 function ns.ShowMeCanSwitch(key)
 	if PageOf(key) then return PageKeys(key) ~= nil end
 	return IN_PROFILE[key] ~= nil and DEMOS[key] ~= nil
@@ -1558,6 +1559,10 @@ function ns.ShowMeSwitch(key, on, batch)
 		local effect = EFFECT_OF[key]
 		if effect then
 			Set("visualEffects", true)
+			if key == "tint" and not ns.TintPartOn(db) then
+				Set("tintPage", true)
+				Set("tintStyle", true)
+			end
 			if key == "tint" and db.tintPreset == "none" and not db.tintColorOn then
 				Set("tintPreset", ns.DEFAULTS.tintPreset ~= "none" and ns.DEFAULTS.tintPreset or "zonetime")
 			end
@@ -1580,6 +1585,8 @@ function ns.ShowMeSwitch(key, on, batch)
 			Set(trigger.sceneOff, true)
 		elseif ANY_OF[key] then
 			for _, each in ipairs(ANY_OF[key]) do Set(each, false) end
+		elseif key == "tint" then
+			for _, each in ipairs({ "tintPage", "tintStyle", "tintColorOn" }) do Set(each, false) end
 		else
 			local keys = IN_PROFILE[key]
 			Set(OWN_OFF[key] or keys[#keys], false)

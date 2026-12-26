@@ -34,7 +34,8 @@ local lists = { ns.hubCardsMade.Atmosphere, ns.hubCardsMade.Visions }
 local db = ns.GetDB()
 
 -- (The tick of each page, by name: what the saved settings hold, the same on old code and new.)
-local TICK = { Tint = "outsideCineTint", Letterbox = "outsideCineLetterbox", ["Heal Vision"] = "outsideCineHeal",
+local TICK = { Tint = "outsideCineTint", ["Tint Zones"] = "outsideCineZones", ["Tint Style"] = "outsideCineTintColor",
+	 Letterbox = "outsideCineLetterbox", ["Heal Vision"] = "outsideCineHeal",
 	Audio = "outsideCineMusic", ["Quest Vision"] = "outsideCineQuest", ["Roll Vision"] = "outsideCineRoll",
 	Weather = "outsideCineWeather", ["Screen Effects"] = "outsideCineVignette" }
 
@@ -51,7 +52,7 @@ Matrix.Run({
 	name = "overview-outside-cinemode",
 	fixed = { client = client },
 	dims = {
-		{ "page", { "Tint", "Letterbox", "Heal Vision", "Audio", "Quest Vision", "Roll Vision", "Weather",
+		{ "page", { "Tint", "Tint Zones", "Tint Style", "Letterbox", "Heal Vision", "Audio", "Quest Vision", "Roll Vision", "Weather",
 			"Screen Effects", "Graphics+" } },
 		{ "switch", { "on", "off" } },
 		{ "tick", { "on", "off" } },

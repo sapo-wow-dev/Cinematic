@@ -541,20 +541,21 @@ ns.PROFILE_MODULES = {
 		"Screen Effects/top", "Minimap/top",
 		"Interface Recolor/top", "Minimap Style/top", "Mouseover groups/top", "Name Style/top", "Nameplate Style/top", "Nameplates/top", "Personal Resources/top",
 		"Personal Style/top", "Quest Vision/top", "Quest tracker/top", "Raid Style/top", "Roll Vision/top",
-		"Skyriding Cam/top", "Standard Frames/top", "Style General/top", "Swing timer/top", "Tint/top",
+		"Skyriding Cam/top", "Standard Frames/top", "Style General/top", "Swing timer/top", "Tint/top", "Tint Zones/top",
 		"Tooltip Style/top", "Unit Style/top" }),
 		tip = "Every page's Enable switch off: Cinematic does nothing until you turn a page on.",
 		apply = function(set)
 			for _, key in ipairs(ns.OFF_UNTIL_PICKED or {}) do
 				if ns.DEFAULTS[key] ~= nil and ns.DEFAULTS[key] ~= false then set(key, false) end
 			end
+			set("tintStyle", false) -- (Zones: on its own since 2026-12-26, off with Time of day's switch before)
 			KeysOff(set) -- (the wheels and Keyboard Map too)
 		end },
 	-- (The Auto-Hide UI profile's: every page that isn't about your UI off,
 	-- the cameras, effects, styles, Visions, cards, music and the rest, so
 	-- only the fading and the frame pages are left.)
 	{ key = "ui-pages-only", name = "Only the UI pages", scope = WithKeysOff({ "Cameras/top", "Shoulder Cam",
-		"Skyriding Cam/top", "Effects/top", "Letterbox/top", "Weather/top", "Screen Effects/top", "Tint/top",
+		"Skyriding Cam/top", "Effects/top", "Letterbox/top", "Weather/top", "Screen Effects/top", "Tint/top", "Tint Zones/top",
 		"Graphics+/top", "Quality Settings/top",
 		"Style General/top", "Unit Style/top", "Raid Style/top", "Action Style/top", "Personal Style/top",
 		"Tooltip Style/top", "Nameplate Style/top", "Bubble Style/top",
@@ -565,7 +566,7 @@ ns.PROFILE_MODULES = {
 			"wheels or Keyboard Map, and the Cooldown Manager page. Music goes by the Sound choice.",
 		apply = function(set)
 			for _, key in ipairs({ "cameraModes", "shoulderCam", "skyrideCam", "visualEffects", "letterboxPage",
-				"tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "styleGeneral", "ufStyle", "rfStyle", "abStyle",
+				"tintPage", "tintStyle", "weatherPage", "screenEffectsPage", "graphicsPlus", "styleGeneral", "ufStyle", "rfStyle", "abStyle",
 				-- (Not Name Style, its own feature since 2026-12-06: off, CineMode's
 				-- names over friendly NPCs were the game's white text. The user's OK.)
 				"prdStyle", "tooltipStyle", "handlePlateStyle", "plateCastStyle", "bubblesStyle",
@@ -782,7 +783,8 @@ ns.PROFILE_MODULES = {
 	{ key = "effects-outside-cinemode", name = "Effects outside CineMode", scope = { "CineMode/Allow outside CineMode" },
 		tip = "The letterbox, tint, vignette and weather also show while CineMode is off (walking around, for " ..
 			"example), where their rows say.",
-		settings = { outsideCineLetterbox = true, outsideCineTint = true, outsideCineVignette = true,
+		settings = { outsideCineLetterbox = true, outsideCineTint = true, outsideCineZones = true,
+			outsideCineTintColor = true, outsideCineVignette = true,
 			outsideCineWeather = true } },
 	{ key = "letterbox-in-fights", name = "Letterbox stays in fights", scope = { "Letterbox/top" },
 		tip = "Fights don't bring the letterbox down.",

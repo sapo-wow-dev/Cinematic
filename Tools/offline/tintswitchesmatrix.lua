@@ -5,14 +5,10 @@
 -- Every state of the Zones, Time of day and Color tint switches (8), each reached by clicking the switch as a box
 -- click is. The cell is what the player sees: the "Right now" look, whether the Zone mood and Color tint pills are
 -- there, and whether the game draws any tint.
--- The rule (the user 2026-12-18, "Master"): the Time of day switch (tintPage) is the tint effect's own switch,
--- Core.lua's effectAsk wants the tint only while it is not false, so with it off NOTHING draws, the zone moods
--- and the Color tint included, and the strip says None with no pills. Zones off = no zone moods; Color tint is its
--- own part. (Before: the strip kept showing the zone mood and the Color tint with Time of day off; the game drew
--- nothing.)
--- "tint=" mirrors Core.lua's effectAsk gate (the tick can't run here): the effect is wanted while tintPage is not
--- false; the rest of the game's draw is Tint.lua's UpdateTint, whose zone and Color tint parts are the level of
--- that effect.
+-- The rule (the user 2026-12-26, "Build it": all on one level): each switch is its own part alone, and the strip names
+-- the parts that are on. (From 2026-12-18, "Master": Time of day's off, nothing drew and the strip said None.)
+-- "tint=" is Core.lua's own answer in CineMode (ns.TintAsked): wanted while any part is on. What each part draws:
+-- Tools/offline/tintparts.lua.
 local client = arg and arg[1] or "forever"
 
 -- luacheck: push ignore 111 112 113 121 122 212
@@ -65,6 +61,7 @@ for _, name in ipairs({ "Tint", "Tint Zones", "Tint Style" }) do
 	canvases[name] = canvas
 end
 local db = ns.db
+ns.RowOnNow = function() return true end -- (its Show in row: on)
 db.styleGeneral, db.visualEffects, db.tintAlways = true, true, false
 db.tintPreset, db.tintColor = "zonetime", "warm"
 ns.RefreshTint()
@@ -98,12 +95,12 @@ Matrix.Run({
 			if name then look = name end
 		end
 		return ("look=%s zonepill=%s colorpill=%s tint=%s"):format(look, Has(t, "Zone mood") and "y" or "n",
-			Has(t, "Color tint") and "y" or "n", db.tintPage ~= false and "on" or "off")
+			Has(t, "Color tint") and "y" or "n", ns.TintAsked(true) and "on" or "off")
 	end,
 	expect = function(c)
-		if c.time == "off" then return "look=None zonepill=n colorpill=n tint=off" end
-		local look = (c.zones == "on" and "Zone + time of day") or "Time of day"
-		return ("look=%s zonepill=%s colorpill=%s tint=on"):format(look, c.zones == "on" and "y" or "n",
-			c.color == "on" and "y" or "n")
+		local zones, time = c.zones == "on", c.time == "on"
+		local look = zones and time and "Zone + time of day" or time and "Time of day" or zones and "Zone" or c.color == "on" and "Color tint" or "None"
+		return ("look=%s zonepill=%s colorpill=%s tint=%s"):format(look, zones and "y" or "n",
+			c.color == "on" and "y" or "n", (zones or time or c.color == "on") and "on" or "off")
 	end,
 })

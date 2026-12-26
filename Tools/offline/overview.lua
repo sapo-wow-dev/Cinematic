@@ -217,7 +217,7 @@ for _, area in ipairs({ ns.OVERVIEW_AREAS[3], ns.OVERVIEW_AREAS[4] }) do
 			if not was then ns.FlipPageSwitch(page) end
 		end
 	end
-	Check(withTick == (area.hub == "Visions" and 12 or 5), ("%s: %d features with the choice, %d without"):format(area.label, withTick, plain))
+	Check(withTick == (area.hub == "Visions" and 12 or 7), ("%s: %d features with the choice, %d without"):format(area.label, withTick, plain))
 	-- Held: the area off.
 	ns.AreaPick(area.general, 1)
 	list.Refresh()

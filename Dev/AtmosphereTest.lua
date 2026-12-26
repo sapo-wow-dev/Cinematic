@@ -439,7 +439,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "inn", title = "inn glow preview, Tint page off", seconds = 6, run = function(r)
 			r:Set("innGlowAmount", 0.1)
-			r:Set("tintPage", false)
+			for _, key in ipairs({ "tintPage", "tintStyle", "tintColorOn" }) do r:Set(key, false) end -- (the whole tint)
 			ns.RefreshTint()
 			ns.PreviewEffect("inn", 4)
 			local seen = Until(r, 2, function() return Near(Drawn().glow, 0.1) end)

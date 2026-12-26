@@ -186,6 +186,7 @@ do
 	-- default. Audit 2026-11-25, OK'd by the user: both on for it.)
 	local styleGeneral, tintStyle = db.styleGeneral, db.tintStyle
 	db.styleGeneral, db.tintStyle = true, true
+	ns.tintPace.LiveAgain() -- (settings written by hand: Core.lua's ns.SettingsGate)
 	local function TintRun(seconds)
 		for _ = 1, math.floor(seconds / 0.1 + 0.5) do
 			now = now + 0.1

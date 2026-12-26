@@ -187,9 +187,10 @@ local DEFAULTS = {
 	-- (Off to start since 2026-12-18, by the row's switch then; by the page's since 2026-12-26, so the page's own switch
 	-- says so. Migrations.lua: letterboxOffV1, effectPagesV1 keep players' as they were.)
 	letterbox = true,       -- its Show in row's own switch
-	letterboxPage = false,  -- the Letterbox page's Enable Page (off: no bars; tintPage: the Tint page's)
+	letterboxPage = false,  -- the Letterbox page's Enable Page (off: no bars; tintPage: the Time of day page's)
 	letterboxKeyAlone = false, -- the letterbox key with that page off: set by the update for who used it so (effectPagesV1)
 	tintPage = true,
+	tintStyle = true, -- the Zones page's switch (here, not in Style/TintStyle.lua: Blank Slate's off counts with a part left out)
 	-- The Weather page's Enable Page (2026-11-23: its own icon, out of General),
 	-- and its Style tab's: your color per weather and how fast it blends.
 	weatherPage = true,
@@ -6285,7 +6286,9 @@ local EFFECT_PAGE = { frost = "weatherPage", rainlens = "weatherPage", lightning
 	vignette = "screenEffectsPage", inn = "screenEffectsPage", haze = "screenEffectsPage" }
 -- Allow outside CineMode's tick for each (CineMode page; off: CineMode only).
 local OUTSIDE_EFFECT = { letterbox = "outsideCineLetterbox", tint = "outsideCineTint",
-	vignette = "outsideCineVignette", weather = "outsideCineWeather" }
+	vignette = "outsideCineVignette", weather = "outsideCineWeather",
+	-- (The tint's other two parts, each on its own since 2026-12-26: Zones and Color tint. tint: Time of day's.)
+	tintZones = "outsideCineZones", tintColor = "outsideCineTintColor" }
 for _, tick in pairs(OUTSIDE_EFFECT) do DEFAULTS[tick] = false end
 ns.OUTSIDE_EFFECT = OUTSIDE_EFFECT
 -- And the Nameplates hub's rules (its Interface group): ticked, plates, their
@@ -6298,6 +6301,45 @@ function ns.PlatesCinematic(cinematic)
 end
 local EFFECT_ROWS = {} -- (their Show in rows' keys, made once)
 for _, key in ipairs(GRID_EFFECTS) do EFFECT_ROWS[key] = "effect:" .. key end
+-- The tint's three parts, equal since 2026-12-26 (the user): the Time of day, Zones and Color tint pages each have a
+-- switch and an Allow outside CineMode tick of their own; the Show in row is theirs together. ns.tintGate: which may
+-- draw now (CineMode, or their tick), read by Tint.lua. It keeps its last answer while none is wanted, so what was
+-- showing fades out as it was. Cost: a few settings read where one was, only as the effects' rows are asked.
+ns.TINT_TICKS = { "outsideCineTint", "outsideCineZones", "outsideCineTintColor" }
+ns.tintGate = { time = true, zone = true, color = true }
+function ns.SetTintGate(time, zone, color)
+	local gate = ns.tintGate
+	if gate.time ~= time or gate.zone ~= zone or gate.color ~= color then
+		gate.time, gate.zone, gate.color, gate.changed = time, zone, color, true
+	end
+end
+function ns.TintAsked(cinematic)
+	local db = ns.db
+	local time = cinematic or db.outsideCineTint == true
+	local zone = cinematic or db.outsideCineZones == true
+	local color = cinematic or db.outsideCineTintColor == true
+	if not (db.visualEffects and (time and db.tintPage ~= false or zone and db.tintStyle ~= false or color and db.tintColorOn)
+		and ns.RowOnNow(EFFECT_ROWS.tint, db.tintAlways, true)) then return false end
+	ns.SetTintGate(time and true or false, zone and true or false, color and true or false)
+	return true
+end
+-- Whether any part of the tint is on (settings: the live ones, or a profile's), and all of it off or on at once (the
+-- welcome window's Tint). Off keeps which were on for the next On, this session; on with none kept: Time of day and Zones.
+function ns.TintPartOn(settings)
+	return settings.tintPage ~= false or settings.tintStyle ~= false or settings.tintColorOn == true
+end
+function ns.SetTint(on)
+	local db, kept = ns.db, ns.tintKept
+	if ns.TintPartOn(db) == on then return end
+	if not on then
+		ns.tintKept = { db.tintPage ~= false, db.tintStyle ~= false, db.tintColorOn == true }
+		db.tintPage, db.tintStyle, db.tintColorOn = false, false, false
+	elseif kept then
+		db.tintPage, db.tintStyle, db.tintColorOn = kept[1], kept[2], kept[3]
+	else
+		db.tintPage, db.tintStyle = true, true
+	end
+end
 local effectWanted = {}
 ns.effectWanted = effectWanted -- (read only: /cine debug atmosphere's "live" step)
 local effectAsk = { at = -math.huge } -- (the effects' rows' answers, when last asked, and for what)
@@ -7179,6 +7221,9 @@ local function OnUpdate(_, elapsed)
 			for _, key in ipairs(GRID_EFFECTS) do
 				if ns.effectsDemo then
 					effectAsk[key] = ns.effectsDemo[key] or false
+					if key == "tint" and effectAsk[key] then ns.SetTintGate(true, true, true) end
+				elseif key == "tint" then
+					effectAsk[key] = ns.TintAsked(cinematic)
 				else
 					effectAsk[key] = (cinematic or ns.db[ns.OUTSIDE_SHARED[key] or OUTSIDE_EFFECT[key]] == true)
 						and ns.db.visualEffects and ns.db[EFFECT_PAGE[key] or (key .. "Page")] ~= false

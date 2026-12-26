@@ -2428,7 +2428,7 @@ do
 		S.shoulder = cams and db.shoulderCam == true
 		S.auto = cams and not ns.SlotPartMatches("camera", "off")
 		local atmo = ns.ModuleWanted("atmosphere") and db.visualEffects ~= false
-		S.tint = atmo and db.tintPage ~= false
+		S.tint = atmo and ns.TintPartOn(db)
 		S.letterbox = atmo and db.letterboxPage ~= false and db.letterbox ~= false
 		S.cams = S.shoulder or S.auto
 		S.atmo = S.tint or S.letterbox
@@ -2577,7 +2577,7 @@ do
 		else
 			-- (Effects only show in CineMode unless ticked to show outside it:
 			-- with the UI not fading, CineMode comes only with a camera.)
-			if S.atmo and S.tint then ns.db.outsideCineTint = true end
+			if S.atmo and S.tint then for _, tick in ipairs(ns.TINT_TICKS) do ns.db[tick] = true end end
 			if S.atmo and S.letterbox then ns.db.outsideCineLetterbox = true end
 		end
 		Commit()
@@ -2685,7 +2685,7 @@ do
 	end
 	local function AtmoFollow(wasOn)
 		if S.atmo and not wasOn then
-			if not S.tint then ns.db.tintPage = false end
+			if not S.tint then ns.SetTint(false) end
 			if not S.letterbox then ns.db.letterboxPage = false end
 		end
 		ns.db.visualEffects = S.atmo and true or false
@@ -2752,8 +2752,8 @@ do
 		S.tint = on
 		S.atmo = S.tint or S.letterbox
 		AtmoFollow(was)
-		ns.db.tintPage = on
-		if on and not S.iface then ns.db.outsideCineTint = true end
+		ns.SetTint(on)
+		if on and not S.iface then for _, tick in ipairs(ns.TINT_TICKS) do ns.db[tick] = true end end
 		Commit()
 	end
 	function SET.letterbox(on)

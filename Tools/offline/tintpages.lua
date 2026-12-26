@@ -136,7 +136,7 @@ Check("Zones: not the phase cards", not Has(zones, "Golden hour"))
 Check("Zones: the same Show in pill as the Time page (a drawer, closed: no Always column)",
 	Has(zones, "Show in") and Has(zones, "Set below") and not Has(zones, "Always"))
 Check("Time: the top row has the pill, the drawer is closed", Has(time, "Set below") and not Has(time, "Combat"))
-Check("Color tint: no Show in row", not Has(look, "Show in"))
+Check("Color tint: the same Show in pill (2026-12-26: one row for the three)", Has(look, "Show in") and Has(look, "Set below"))
 Check("Zones: More is closed (no Look here, no Holidays)",
 	not Has(zones, "Look here") and not Has(zones, "Holidays") and not Has(zones, "At zone borders"))
 Check("Color tint: the looks and its strength", Has(look, "Choose a look") and Has(look, "Strength") and Has(look, "Warm"))
@@ -214,7 +214,7 @@ local function FindButton(canvas, words)
 end
 -- The Show in pill (2026-12-18): the top row's, on both pages; a click opens the drawer (the Always column,
 -- Combat), another shuts it; it reads Always when the tint's Always is on.
-for _, name in ipairs({ "Tint", "Tint Zones" }) do
+for _, name in ipairs({ "Tint", "Tint Zones", "Tint Style" }) do
 	local canvas = canvases[name]
 	ns.db.tintAlways = false
 	ns.lowHealthKit.Refresh()
@@ -234,7 +234,6 @@ for _, name in ipairs({ "Tint", "Tint Zones" }) do
 		ns.lowHealthKit.Refresh()
 	end
 end
-Check("Color tint: no Show in pill", FindButton(canvases["Tint Style"], "Set below") == nil)
 
 -- The Mood pill opens the mood tiles (a drawer, shut at first) and a second click shuts it; its words are the
 -- place's mood.
@@ -432,23 +431,22 @@ do
 		Click("Tint", "tintPage", time)
 		Click("Tint Style", "tintColorOn", color)
 		local look = (zone and time and "zonetime") or (time and "timeofday") or (zone and "zone") or "none"
-		-- (The Time of day switch is the tint effect's own, Core.lua's effectAsk: off, nothing draws, so the pages say
-		-- None and show no parts, the zone moods and the Color tint included; the user 2026-12-18, "master".)
-		local shownLook = time and look or "none"
+		-- (Each switch its own part alone since 2026-12-26, the user; Time of day's was over all three from 2026-12-18.)
+		local shown = color and look == "none" and "Color tint" or ns.GetTintPresetLabel(look)
 		local t = Texts(timePage)
 		local state = ("zone %s, time %s, color %s"):format(tostring(zone), tostring(time), tostring(color))
-		Check("Strip (" .. state .. "): Right now names " .. shownLook, ns.GetTintPresetHere() == look
-			and RightNow(t) == ns.GetTintPresetLabel(shownLook), RightNow(t))
+		Check("Strip (" .. state .. "): Right now names " .. shown, ns.GetTintPresetHere() == look
+			and RightNow(t) == shown, RightNow(t))
 		-- (The Zones page's own strip, a page of its own with its own line: the user, 2026-12-18, Zones showed
 		-- only "Time of day".)
 		local zt = Texts(canvases["Tint Zones"])
-		Check("Zones page (" .. state .. "): Right now names " .. shownLook,
-			RightNow(zt) == ns.GetTintPresetLabel(shownLook) .. (time and "" or " (Time of day is off: no tint shows)"), RightNow(zt))
+		Check("Zones page (" .. state .. "): Right now names " .. shown,
+			RightNow(zt) == shown, RightNow(zt))
 		Check("Zones page (" .. state .. "): no recipe strip (left out there, by design)", not Has(zt, "Zone mood")
 			and not Has(zt, "what you see"))
-		Check("Strip (" .. state .. "): the Zone mood pill", Has(t, "Zone mood") == (zone and time))
-		Check("Strip (" .. state .. "): the Color tint pill", Has(t, "Color tint") == (color and time))
-		local parts = time and ((zone and 1 or 0) + 1 + (color and 1 or 0)) or 0
+		Check("Strip (" .. state .. "): the Zone mood pill", Has(t, "Zone mood") == zone)
+		Check("Strip (" .. state .. "): the Color tint pill", Has(t, "Color tint") == color)
+		local parts = (zone and 1 or 0) + (time and 1 or 0) + (color and 1 or 0)
 		Check("Strip (" .. state .. "): 'what you see' with two parts or more", Has(t, "what you see") == (parts > 1))
 	end
 	Click("Tint Zones", "tintStyle", true)

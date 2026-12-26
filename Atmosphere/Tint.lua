@@ -352,7 +352,7 @@ local zoneMix = 1 -- how much of zoneGoal shows (0: none)
 local zonePhase -- nil when settled; "out", "gap" or "in" across a border
 local zoneGapUntil = 0
 local zoneStrength -- the Zone presets' strength shown now, blending toward the zone's own
-local shownPreset -- the preset on screen; trails HerePreset() across a border
+local shownPreset -- the preset on screen; trails LivePreset() across a border
 local presetFade = 1 -- dips to 0 and back to swap presets at a border
 local PRESET_SWITCH_TIME = 1.5 -- seconds to fade out the old preset (and again to fade in the new)
 
@@ -638,6 +638,17 @@ local function Previewing()
 	return (tintPreview and (db.tintPreviewHour or -1) >= 0) or daySweep ~= nil
 end
 
+-- What's drawn: that look, less the part not allowed now (ns.tintGate, Core.lua: out of CineMode a page set to
+-- CineMode). A fixed look kept from before is the Zones page's. The pages show the whole look, and their preview.
+local function LivePreset()
+	local key, gate = HerePreset(), ns.tintGate
+	if (gate.time and gate.zone) or Previewing() then return key end
+	local parts = PRESET_PARTS[key]
+	if not parts then return gate.zone and key or "none" end
+	if parts[1] and gate.zone then return "zone" end
+	return parts[2] and gate.time and "timeofday" or "none"
+end
+
 -- A phase's colour: your own if you picked one, else the built-in.
 local function PhaseColor(name)
 	local look = TimeLook()
@@ -770,7 +781,8 @@ end
 -- drift, no floor: those are the time and zone colours'). Fields on ns: no
 -- more locals for this file's main chunk. Apply fills ns.mapDim's colour
 -- factor in out, returns whether it drew.
-ns.tintColor = { mid = { 1, 1, 1 }, low = {}, high = {} }
+-- (level: its own fade, as CineMode comes and goes with the Color tint on another choice than the rest.)
+ns.tintColor = { mid = { 1, 1, 1 }, low = {}, high = {}, level = 1 }
 local function CreateTint()
 	tintFrame = CreateFrame("Frame", "CinematicTint", UIParent)
 	ns.CoverWorld(tintFrame)
@@ -858,7 +870,7 @@ end
 function ns.tintColor.Apply(level)
 	local state, texture = ns.tintColor, ns.tintColor.texture
 	if not texture then return false end
-	local strength = db.tintColorOn and (db.tintColorStrength or 1) * level or 0
+	local strength = db.tintColorOn and (db.tintColorStrength or 1) * level * state.level or 0
 	local key = db.tintColor
 	local preset = strength > 0 and key and PresetOf(key)
 	if not preset or not preset.mode or preset.dynamic then
@@ -1225,7 +1237,7 @@ local driftRefreshedAt = 0
 -- and the new one fades in. While the tint is hidden or previewed it just
 -- swaps. True while anything changed.
 local function UpdatePresetSwap(elapsed)
-	local want = daySweep and "timeofday" or HerePreset()
+	local want = daySweep and "timeofday" or LivePreset()
 	if want ~= shownPreset then
 		if tintLevel == 0 or Previewing() or not shownPreset then
 			shownPreset, presetFade = want, 1
@@ -1246,6 +1258,16 @@ local function UpdatePresetSwap(elapsed)
 		return true
 	end
 	return false
+end
+
+-- The Color tint's own level toward shown or not (ns.tintGate); at once while the tint is hidden or previewed.
+-- True while it changed.
+function ns.tintColor.Fade(elapsed)
+	local state = ns.tintColor
+	local want = (ns.tintGate.color or Previewing()) and 1 or 0
+	if state.level == want then return false end
+	state.level = (tintLevel == 0 or Previewing()) and want or Approach(state.level, want, elapsed, PRESET_SWITCH_TIME)
+	return true
 end
 
 -- A level (the tint's, vignette's or weather's) one step toward wanted (0 or 1).
@@ -1294,6 +1316,7 @@ end)
 local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	local pace = ns.tintPace
 	pace.elapsed = pace.elapsed + elapsed
+	if ns.tintGate.changed then ns.tintGate.changed, tintDirty = nil, true end -- (another part may draw: looked at now)
 	local preview = ns.atmoPreview
 	if preview.kind and GetTime() >= preview.untilT then
 		preview.kind = nil -- (its time is up: back to what's wanted, fading out)
@@ -1341,6 +1364,9 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 		return
 	end
 	if UpdatePresetSwap(elapsed) then
+		tintDirty, pace.fading = true, true
+	end
+	if ns.tintColor.Fade(elapsed) then
 		tintDirty, pace.fading = true, true
 	end
 	if UpdateInnGlow(elapsed) then
