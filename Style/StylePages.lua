@@ -876,7 +876,7 @@ function ns.PageTabs(content, list, picked, noPalette)
 		elseif i ~= current or list[i][4] then
 			ns.ShowHubPage(list[i][2])
 		end
-	end, nil, nil, function(i)
+	end, nil, 570, function(i) -- (570: as Options.lua's tabs under a page. Links' in Russian ran past the page's edge)
 		if list[i].styleRow then FlipLooks() else ns.FlipPageSwitch(list[i][2]) end
 	end)
 	local function ShowAt(i)
