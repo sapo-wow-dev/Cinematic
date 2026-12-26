@@ -1,14 +1,10 @@
 -- Follow Turns (the Controls page's Follow Turns tab; the user, 2026-12-23: "add this
 -- as a standalone feature", "the Follow tab is just one tab"): your view holds
--- while you turn with a key, then glides round behind your new facing, WHERE NO
--- CAMERA OF OURS IS IN CHARGE: standing, walking by hand, mounted, in a town.
---   The Auto-run Cam and the RP Walk Cam keep their own Follow your turns, as
---   they always had (Camera.lua's UpdateTurnFollow for their own code, and the
---   built-in scripts' Follow step, CameraScripts.lua's MovingCamera): their
---   switches (runSwingBehind / walkSwingBehind), their Wait (runGlideDelay /
---   walkGlideDelay) and their rows on the Cameras page decide them, and this tab
---   has no say there. While one of them (or any other camera of ours) has the
---   view, this feature stays out.
+-- while you turn with a key, then glides round behind your new facing: standing,
+-- walking by hand, mounted, in a town, and during the Auto-run Cam and the RP Walk
+-- Cam (the user, 2026-12-25: their own Follow your turns switches and Waits went;
+-- a player with this off has no glide there now, their setting stays).
+--   While any other camera of ours has the view, this feature stays out.
 --   The tab (ships off, nothing runs till its switch is turned on): its switch; a picture of the view with one
 --   slider under it, Smoothness (it plays a 180 as you let go of it); one Show in row (Always ticked, no rule);
 --   Moving. Mock: Tools/follow-turns-smooth-mock.html. Smoothness is followAnySpeed, shown as the seconds a 180
@@ -58,10 +54,8 @@ local DRIFT_MAX = 10 -- (Drift back: 0 is Off)
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
 local L = ns.L
 
--- The glide's numbers, by who asks: "any" is this feature's; "run" and "walk" are
--- the two cameras', which keep what they always had (no settings of this tab).
-function ns.FollowTurnsSpeed(cam)
-	if cam ~= "any" then return 1 end
+-- The glide's numbers.
+function ns.FollowTurnsSpeed()
 	local db = ns.db
 	local v = tonumber(db and db.followAnySpeed) or SPEED_DEFAULT
 	if v < SPEED_MIN then v = SPEED_DEFAULT end
@@ -69,7 +63,7 @@ function ns.FollowTurnsSpeed(cam)
 end
 -- Smoothness, the Speed as the page shows it: seconds (CameraFollower.lua). A Speed saved past the slider's ends
 -- reads as the seconds it really takes, and stays till the slider is moved.
-local function Smoothness() return ns.FollowTurnsSeconds(ns.FollowTurnsSpeed("any")) end
+local function Smoothness() return ns.FollowTurnsSeconds(ns.FollowTurnsSpeed()) end
 local function SetSmoothness(seconds)
 	local speed = SPEED_DEFAULT
 	-- (The default's own seconds, 1.5: the default itself, not a hair off it.)
@@ -79,17 +73,13 @@ local function SetSmoothness(seconds)
 	ns.GetDB().followAnySpeed = speed
 end
 ns.FollowTurnsSmoothness, ns.SetFollowTurnsSmoothness = Smoothness, SetSmoothness -- (the tests)
-function ns.FollowTurnsSteer(cam)
-	if cam ~= "any" then return true end
+function ns.FollowTurnsSteer()
 	local db = ns.db
 	return not db or db.followAnySteer ~= false
 end
-function ns.FollowTurnsCorners(cam)
-	if cam == "any" then
-		local db = ns.db
-		return not db or db.followAnyCorners ~= false
-	end
-	return cam ~= "walk" -- (Auto-run on, RP Walk off, as before)
+function ns.FollowTurnsCorners()
+	local db = ns.db
+	return not db or db.followAnyCorners ~= false
 end
 -- Seconds the view holds after you stop turning, Anywhere.
 function ns.FollowAnywhereWait()
@@ -110,8 +100,6 @@ function ns.FollowTurnsDrift()
 	local v = tonumber(db and db.followAnyDrift) or DEFAULTS.followAnyDrift
 	return math.min(math.max(v, 0), DRIFT_MAX)
 end
--- The two cameras follow as their own settings say (this tab never gated them).
-function ns.FollowTurnsOn() return true end
 
 -- Whether the standalone glide may run now: the tab's switch (and the Controls
 -- page's), then the Show in row, kept a quarter of a second.
@@ -158,21 +146,13 @@ end
 local function Status()
 	local db = ns.db
 	if not db or db[TAB_KEY] == false or ns.Setting("cameraControls") == false then return "off" end
-	local cam = ns.activeCam
-	if cam == "run" or (ns.PlayingCameraKey and ns.PlayingCameraKey(true) == "run") then return "run" end
-	if cam == "walk" or (ns.PlayingCameraKey and ns.PlayingCameraKey(true) == "walk") then return "walk" end
-	if cam ~= nil then return "other" end
+	if ns.FollowTurnsStaysOut() then return "other" end
 	return ns.FollowAnywhereOn() and "follow" or "idle"
 end
 
--- Where the view is now, from behind you (degrees, left positive): the camera's script follow
--- while Auto-run or RP Walk has it, the orbit's turn follow otherwise.
+-- Where the view is now, from behind you (degrees, left positive).
 local function PreviewOffset(state)
 	if state == "off" or state == "idle" then return 0 end
-	if state == "run" or state == "walk" then
-		local f = ns.GetFollowerDebug and ns.GetFollowerDebug()
-		return f and f.offset or 0
-	end
 	return ns.GetTurnOffset and ns.GetTurnOffset() or 0
 end
 
@@ -369,10 +349,8 @@ function ns.BuildFollowTurnsTab(host, kit)
 		key.arrow:SetVertexColor(tint[1], tint[2], tint[3])
 	end
 
-	local WORDS = { off = L["Off"], idle = L["Idle"], follow = L["Following"], run = L["Auto-run Cam in charge"],
-		walk = L["RP Walk Cam in charge"], other = L["Another camera in charge"] }
-	local DOT = { off = GREY, idle = GREY, follow = { 0.2, 0.78, 0.35 }, run = { 1, 0.82, 0 }, walk = { 1, 0.82, 0 },
-		other = { 1, 0.82, 0 } }
+	local WORDS = { off = L["Off"], idle = L["Idle"], follow = L["Following"], other = L["Another camera in charge"] }
+	local DOT = { off = GREY, idle = GREY, follow = { 0.2, 0.78, 0.35 }, other = { 1, 0.82, 0 } }
 	local shown, shownOff, shownYou = nil, nil, nil
 	-- you: which way you look in the picture (degrees, left positive, 0 up); off: the view from behind you, the same way.
 	local function Paint(state, off, you)
@@ -424,7 +402,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 			return
 		end
 		local turning = play.left > 0
-		local done = ns.FollowTurnsTry(play, elapsed, ns.FollowTurnsSpeed("any"))
+		local done = ns.FollowTurnsTry(play, elapsed, ns.FollowTurnsSpeed())
 		you = play.to - play.way * play.left
 		Light(keyLeft, turning and play.way > 0)
 		Light(keyRight, turning and play.way < 0)
@@ -504,9 +482,9 @@ function ns.BuildFollowTurnsTab(host, kit)
 		{ key = ns.FOLLOW_TURNS_ROW, label = L["Follow Turns"], alwaysKey = "followAnyAlways",
 			alwaysOn = function() return ns.GetDB().followAnyAlways end,
 			setAlways = function(value) ns.GetDB().followAnyAlways = value ns.FollowTurnsAsk() end,
-			alwaysTip = L["Follows your turns everywhere no camera of ours is in charge, so the other columns don't matter."],
+			alwaysTip = L["Follows your turns everywhere no other camera of ours is in charge, so the other columns don't matter."],
 			apply = ns.FollowTurnsAsk,
-			tip = L["Where the view follows your turns when neither the Auto-run Cam nor the RP Walk Cam has it."] },
+			tip = L["Where the view follows your turns, during the Auto-run Cam and the RP Walk Cam too."] },
 	}, "Shoulder Cam")
 	stack:Continue(showRow, "label")
 	local showCard = CreateFrame("Frame", nil, host)

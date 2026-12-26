@@ -316,8 +316,8 @@ ns.TestKit.Define({
 	cvars = { "cameraSmoothStyle", "cameraYawMoveSpeed", "cameraYawSmoothSpeed" },
 	context = function()
 		local db = ns.db or {}
-		return ("runCamera %s, runCameraDelay %s, runSwingBehind %s, runGlideDelay %s, runOrbit %s, outsideCineCameras %s, drunk %s"):format(
-			tostring(db.runCamera), tostring(db.runCameraDelay), tostring(db.runSwingBehind), tostring(db.runGlideDelay),
+		return ("runCamera %s, runCameraDelay %s, Follow Turns %s, runOrbit %s, outsideCineCameras %s, drunk %s"):format(
+			tostring(db.runCamera), tostring(db.runCameraDelay), tostring(db[ns.FOLLOW_TURNS_TAB_KEY]),
 			tostring(db.runOrbit), tostring(db.outsideCineCameras), tostring(ns.drunkCamLevel))
 	end,
 	putBack = function(extra)

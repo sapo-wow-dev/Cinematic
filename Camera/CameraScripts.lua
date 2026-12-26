@@ -186,8 +186,7 @@ ns.CAMERA_SCRIPT_KINDS = {
 	-- turns with you (a long skyriding turn would put it in front of you).
 	-- Its own turns go out
 	-- meanwhile: the script's other turns wait for it (a sway carries on
-	-- after). (The RP walk and auto-run cameras' turn follow, Camera.lua's
-	-- UpdateTurnFollow.)
+	-- after).
 	-- Keep up with who's talking, until the camera (or the Wait it's in)
 	-- ends: the one last aimed at walking off past frame degrees from the
 	-- middle (or where the swing left them) is followed by a steady turn, speed
@@ -604,33 +603,16 @@ function RestCamera(cam)
 end
 
 -- The RP walk and auto-run cameras (walkOrbit, runOrbit): swaying and
--- zooming, and following your turns (<cam>SwingBehind: held, then a glide
--- back behind you <cam>GlideDelay after; auto-run's quicker, and quicker
--- still round corners; steering a lot, lower and closer). Stopping: the zoom
+-- zooming. Your turns are Follow Turns' (CameraFollower.lua, the Controls
+-- page's; the user, 2026-12-25: their own Follow your turns, its Wait and its
+-- lower and closer while steering went): run.rides. Stopping: the zoom
 -- goes back. (Not the same yet: the walk camera handing over to standing
 -- still.) No line-up behind you: that leaned on the game's camera
 -- follow, which doesn't turn the camera (user, 2026-11-05).
-local FOLLOW_OF = { walk = { lazy = 1.6, top = 40, accel = 30, corners = "no" },
-	run = { lazy = 1, top = 70, accel = 60, corners = "yes" } }
 function MovingCamera(cam)
-	local glide = FOLLOW_OF[cam]
-	-- (Steering a lot: 12 degrees lower, auto-run's no lower than its Lowest
-	-- tilt, and 1.5 yards closer, as the cameras did before scripts.)
-	-- (Follow Turns' Speed steps, big-turn switch and steering switch for this camera, FollowTurns.lua. This
-	-- camera's step runs only while the tab and its Show in row say so, STEP.follow: by the script's id.)
-	local speedBy = ns.FollowTurnsSpeed and ns.FollowTurnsSpeed(cam) or 1
-	local corners = ns.FollowTurnsCorners and ns.FollowTurnsCorners(cam)
-	if corners == nil then corners = glide.corners == "yes" end
-	local step = S("follow", { after = Db(cam .. "GlideDelay", cam == "run" and 0.5 or 1.5),
-		lazy = glide.lazy / speedBy, top = glide.top * speedBy, accel = glide.accel * speedBy,
-		corners = corners and "yes" or "no",
-		steer = (not ns.FollowTurnsSteer or ns.FollowTurnsSteer(cam)) and "yes" or "no", lower = 12, closer = 1.5,
-		floor = cam == "run" and Db("runOrbitPitchFloor", 10) or 45 })
-	local follow = On(Set(step, cam .. "SwingBehind", cam .. "GlideDelay",
-		cam == "run" and "runOrbitPitchFloor" or nil), Switch(cam .. "SwingBehind"))
 	return {
-		steps = { S("together", { steps = { OpeningSways(cam .. "Orbit", SwayLoop(cam .. "Orbit", 0)), ZoomGroup(cam .. "Zoom"),
-			follow } }) },
+		steps = { S("together", { steps = { OpeningSways(cam .. "Orbit", SwayLoop(cam .. "Orbit", 0)),
+			ZoomGroup(cam .. "Zoom") } }) },
 		ending = { On(Set(S("zoom", { to = 0, secs = 2, of = "yours" }), cam .. "Zoom"), Switch(cam .. "Zoom")) },
 		rules = { camera = "pause", cameraSecs = Db(cam .. "InputPause", 2), fight = "stop", walk = "ignore", zoom = "ignore",
 			ends = "putback" },
@@ -2649,7 +2631,7 @@ function STEP.behind(step)
 	StopMove(yaw)
 	StopMove(pitch)
 	if not ns.ScriptCenterCamera then return end
-	run.swinging = true
+	run.swinging, run.rides = true, false
 	ns.ScriptCenterCamera(step.secs, step.speed, 0, math.min(1.5, step.secs / 2))
 	WaitSeconds(step.secs)
 	run.swinging = nil
@@ -2747,19 +2729,12 @@ end
 function STEP.follow(step)
 	-- (carry: steps played in place of the script's own, with a Follow your
 	-- turns of their own, CameraScriptPlaySteps: it goes on as it was.)
+	run.rides = false
 	if follower.carry then follower.carry = nil else StopFollow() end
 	local lower, closer = step.lower or 0, step.closer or 0
 	while true do
-		-- (The built-in Auto-run and RP Walk cameras' step: held off while Follow Turns' tab is off or
-		-- its Show in row leaves the place out, FollowTurns.lua: the view turns with you, as without it.
-		-- A copy of them with your own numbers has its own id: it follows as you set it.)
-		local id = run and run.script and run.script.id
-		if (id == "walk" or id == "run") and ns.FollowTurnsOn and not ns.FollowTurnsOn(id) then
-			if follower.took or follower.lastFacing then StopFollow() end
-			follower.steering = false
-		else
-			FollowFrame(step, run.dt or 0)
-		end
+		-- (A step of your own scripts and of Skyriding's: the built-in Auto-run and RP Walk cameras have none.)
+		FollowFrame(step, run.dt or 0)
 		-- Steering a lot (Steering on): lower by Lower (Lowest tilt at most) and
 		-- Closer yards inside your distance, as the auto-run camera did. Set off
 		-- at once, over STEER_SECS (not waiting for the sway's next height or
@@ -2927,6 +2902,7 @@ end
 -- the script's other turns meanwhile, as Follow your turns does (so not
 -- beside one).
 function STEP.keepup(step)
+	run.rides = false
 	local LOOK_EVERY, CATCH, EASE, STILL, START = 0.25, 1, 0.6, 0.2, 2
 	local speed, sign, wantNow, lookAt = 0, 1, 0, -math.huge
 	while true do
@@ -3038,6 +3014,17 @@ function zoomer.TakeStart()
 	return held or distance
 end
 
+-- Whether Follow Turns has your turns while the script plays (run.rides, CameraFollower.lua): the built-in RP walk and
+-- auto-run cameras, and a script of yours played in their place, till a step of its own turns with you (follow, keepup,
+-- behind: a copy made before 2026-12-25 has the first, and goes on as it was).
+function ns.CameraScriptRides() return run ~= nil and run.rides or false end
+-- Follow Turns has the view off behind you (wait), or is done: the script's own turns wait meanwhile, then carry on.
+-- (Asked every frame of a glide: a compare or two. Paused, there is nothing to wait: asked again after.)
+function ns.CameraScriptTurnsWait(wait)
+	if not run or not run.rides or run.pausedUntil then return end
+	if wait then TakeYaw() else GiveYaw() end
+end
+
 -- Starts a script (trigger: the trigger key it's running for; nil, played
 -- from its page or /cine script play).
 local function Start(script, trigger, camera)
@@ -3061,7 +3048,7 @@ local function Start(script, trigger, camera)
 	end
 	run = {
 		script = script, trigger = trigger, camera = camera, t = 0, phase = "steps", paths = paths, active = {},
-		builtinId = builtinId,
+		builtinId = builtinId, rides = builtinId == "walk" or builtinId == "run" or not builtinId and (trigger == "Walk" or trigger == "Run"),
 		startZoom = zoomer.TakeStart(),
 		startedAt = GetTime(), inputSeen = ns.GetLastCameraInput and ns.GetLastCameraInput() or 0,
 		triggerOn = trigger ~= nil, onceLeft = math.random() < 0.5, swayCenters = {},

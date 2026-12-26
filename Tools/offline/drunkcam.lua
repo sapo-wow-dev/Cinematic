@@ -4,7 +4,7 @@
 -- auto-run (steady facing), the drunk line from the game, three drunk
 -- auto-runs (facing wobbling) and a held-forward one. Every step records its
 -- time and summary, "It jumped" dumps the last frames, Q1 reads true,
--- runSwingBehind and CineMode are put back. PASS or FAIL per check.
+-- Follow Turns and CineMode are put back. PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local fails = 0
 local function Check(name, ok, detail)

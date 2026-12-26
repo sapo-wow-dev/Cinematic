@@ -5,8 +5,10 @@
 --   The view is moved with FlipCameraYaw (rule forever.camera.flipcamerayaw, filmed: any angle, shown in the frame it is
 -- asked, + the way a left turn takes the view). Never with MoveViewLeft: started in mid turn it once threw the view back
 -- 145 degrees (forever.moveview.start-mid-key-turn-jumps).
---   The Auto-run Cam and the RP Walk Cam keep their own (CameraScripts.lua), and so does the rest of a turn one of them
--- left behind (Camera.lua, orbit.finishing): this stays out while they run.
+--   During the RP walk and auto-run cameras too (the user, 2026-12-25: their own Follow your turns went): it runs along
+-- with their script (ns.CameraScriptRides), whose sway waits while you turn and while it glides; their zoom and tilt go
+-- on. Any other camera of ours has the view to itself, and so has the rest of a turn a script's own Follow step left
+-- behind (Camera.lua, orbit.finishing).
 --   The tab has one slider, Smoothness: Speed (followAnySpeed: how soft the spring is, and its top), shown as the seconds
 -- a 180 takes to come round. The rest had controls till 2026-12-24 and are fixed for anyone who never changed them: Wait
 -- (how long it holds after a turn), Follow while turning (how far off before it follows with the key still down; Off: it
@@ -89,10 +91,12 @@ local function Sleep()
 	if not f.awake then return end
 	f.awake, f.facing, f.wasTurning = false, nil, false
 	frame:Hide()
+	ns.CameraScriptTurnsWait(false)
 end
 local function Clear()
 	f.off, f.v, f.following, f.resumeAt, f.held, f.stay = 0, 0, false, 0, false, false
 	HoldStyle(false)
+	ns.CameraScriptTurnsWait(false)
 end
 -- The view's angle isn't known from here on, or it is again.
 local function Lose(why) f.lost, f.judgedAt, f.kept, f.told = why, GetTime(), nil, false end
@@ -125,12 +129,26 @@ local function TakeBack()
 	Wake()
 end
 
+-- A camera of ours with the view to itself: any but the RP walk and auto-run cameras, which this runs along with
+-- (ns.CameraScriptRides; their name also lingers in ns.activeCam a moment before and after their script plays).
+local function StaysOut()
+	if ns.OnTaxi() then return true end
+	local cam = ns.activeCam
+	if cam == nil or ns.CameraScriptRides() then return false end
+	return not ((cam == "run" or cam == "walk") and ns.PlayingCameraScript() == nil)
+end
+ns.FollowTurnsStaysOut = StaysOut -- (the tab's picture)
 -- A camera of ours is moving the view (their lock). (Your own hold is asked apart: a click doesn't end this.)
+-- (Not a script this runs along with, nor what one leaves behind it: its zoom speed easing back to yours.)
 local function Taken()
 	local holder = ns.CameraHolder("turns", true)
-	return holder ~= nil and holder ~= "you"
+	if holder == nil or holder == "you" then return false end
+	-- (A zoom back to your distance turns nothing: a fight ending the auto-run camera left the view hanging 4 s.)
+	if holder == "quest" and ns.QuestCamOnlyZooms() then return false end
+	return holder ~= "script" or not ns.CameraScriptRides() and ns.PlayingCameraScript() ~= nil
 end
-ns.RegisterCamera("turns", function() return f.v ~= 0 end)
+-- (Along with one of those scripts it holds nothing: the zoom and the tilt go on through a glide.)
+ns.RegisterCamera("turns", function() return f.v ~= 0 and not ns.CameraScriptRides() end)
 
 local function Allowed()
 	return type(_G.FlipCameraYaw) == "function" and not ns.IsSuspended() and ns.FollowAnywhereOn and ns.FollowAnywhereOn()
@@ -200,7 +218,7 @@ local function Steering(now, turning)
 		f.turn3, f.turn2, f.turn1 = f.turn2, f.turn1, now
 	end
 	f.wasTurning = turning
-	return now - f.turn3 <= STEER_WINDOW and ns.FollowTurnsSteer("any")
+	return now - f.turn3 <= STEER_WINDOW and ns.FollowTurnsSteer()
 end
 
 local function Step(_, dt)
@@ -232,7 +250,7 @@ local function Step(_, dt)
 		return
 	end
 	f.held = false
-	if ns.activeCam ~= nil or ns.OnTaxi() then
+	if StaysOut() then
 		Drop("a camera of ours has the view")
 		if not key then Sleep() end
 		return
@@ -292,9 +310,9 @@ local function Step(_, dt)
 	end
 	local moved
 	if f.following and not pressed then
-		local speed = ns.FollowTurnsSpeed("any")
+		local speed = ns.FollowTurnsSpeed()
 		local smooth, top = SMOOTH / speed, TOP
-		if ns.FollowTurnsCorners("any") then top = turning and TOP_KEY or TOP_BIG end
+		if ns.FollowTurnsCorners() then top = turning and TOP_KEY or TOP_BIG end
 		if often then smooth = smooth / STEER_TIGHTER end
 		moved = Spring(f, dt, smooth,math.min(top * speed, TOP_CAP))
 	else
@@ -308,6 +326,7 @@ local function Step(_, dt)
 	end
 	if moved ~= turned then Flip(moved - turned) end
 	HoldStyle(f.off ~= 0 and not ns.MoveFollowKeepsReady())
+	ns.CameraScriptTurnsWait(turning or f.off ~= 0) -- (the RP walk and auto-run cameras' sway waits, then carries on)
 end
 
 -- (An error in it, over and over: turned off, as every loop of ours, and the count and the hold on the game's follow let

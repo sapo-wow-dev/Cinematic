@@ -2322,7 +2322,6 @@ function ns.CombatWaitOver(mode, now)
 	return not ns.CameraWaitsForCalm(cam) or now - lastCombatAt >= (ns.db.calmTime or 0)
 end
 local lastAnyTurnAt = -math.huge
-local followArmed = false -- turn hold-and-glide ready (not armed mid-turn)
 -- Steering a lot: this many turns started within the window means the glide
 -- after a turn starts sooner and moves quicker.
 local TURN_BURST_COUNT = 3
@@ -2384,12 +2383,6 @@ end
 -- Tilt centre for the cozy camera: down toward the ground. (On the pitch axis,
 -- positive is the "view up" command, which in this client raises the camera to
 -- look down more steeply; so lowering it is negative.)
--- Steering a lot while auto-running (set by the turn handling): the camera
--- comes in closer and lower, for control.
-local steeringNow = false
-local STEER_LOWER = 12 -- degrees lower while steering
-local steerLowered = false
-
 local function PitchCenter()
 	if orbitPrefix == "cozyOrbit" then
 		return ns.IsTele() and -ns.db.teleLevel or -ns.db.cozyLevel
@@ -2397,8 +2390,6 @@ local function PitchCenter()
 		return -ns.db.vistaLevel
 	elseif orbitPrefix == "fishOrbit" then
 		return -ns.db.fishLevel
-	elseif (orbitPrefix == "runOrbit" or orbitPrefix == "walkOrbit") and steeringNow then
-		return -STEER_LOWER
 	end
 	return 0
 end
@@ -2412,15 +2403,13 @@ local COZY_ZOOM_EASE = 0.35 -- ...easing in and out alongside it
 -- On-foot travel modes (moving camera modes): RP walking and auto-running.
 -- Each has the same kinds of settings under its own keys.
 local TRAVEL = {
-	-- glide: how the view follows you round after a turn (seconds of laziness,
-	-- top speed, easing); auto-run catches up quicker than a stroll.
-	walk = { orbit = "walkOrbit", zoom = "walkZoom", pause = "walkInputPause",
-		name = "walk", swing = "walkSwingBehind", delay = "walkGlideDelay", glide = { 1.6, 40, 30 } },
-	run = { orbit = "runOrbit", zoom = "runZoom", pause = "runInputPause",
-		name = "run", swing = "runSwingBehind", delay = "runGlideDelay", glide = { 1.0, 70, 60 } },
+	-- (Your turns while they run: Follow Turns', CameraFollower.lua, since 2026-12-25.)
+	walk = { orbit = "walkOrbit", zoom = "walkZoom", pause = "walkInputPause" },
+	run = { orbit = "runOrbit", zoom = "runZoom", pause = "runInputPause" },
 	-- The rest of a turn a camera's script left behind (ns.FollowFinish), once no camera of ours has the view: only for
 	-- the turn follow, never a scene's camera. (Follow Turns' own turns: CameraFollower.lua.)
-	any = { name = "any", glide = { 1.3, 55, 45 } },
+	-- glide: how the view comes round (seconds of laziness, top speed, easing).
+	any = { glide = { 1.3, 55, 45 } },
 }
 -- Standing still and the travel modes hand over seamlessly between each other.
 local FOOT_ORBIT = { idleOrbit = true, walkOrbit = true, runOrbit = true, cozyOrbit = true }
@@ -3038,10 +3027,6 @@ local function ZoomBase()
 	return idleZoom.saved
 end
 
--- Steering a lot while auto-running (steeringNow, set by the turn handling):
--- zoom closer.
-local STEER_ZOOM_CLOSER = 1.5 -- yards closer than your own distance
-local STEER_ZOOM_TIME = 3     -- seconds to glide in
 local CALM_TURN_ZOOM = 5      -- seconds without turning before the travel zoom opens up
 
 local function PlanRandomZoom()
@@ -3049,9 +3034,7 @@ local function PlanRandomZoom()
 	local base = ZoomBase()
 	local low = base - ZoomSetting("In")
 	local high = base + ZoomSetting("Distance")
-	if (idleZoom.context == "run" or idleZoom.context == "walk") and steeringNow then
-		high = math.min(high, base) -- steering a lot: stay close for control
-	elseif idleZoom.context == "cozy" and ns.TentNearby and ns.TentNearby() then
+	if idleZoom.context == "cozy" and ns.TentNearby and ns.TentNearby() then
 		high = math.min(high, base) -- a tent behind: don't drift back out into it
 	end
 	local target = current
@@ -3696,22 +3679,12 @@ local function UpdateIdleZoom(cinematic, onTaxi, travel, now, elapsed)
 			idleZoom.done = false
 		end
 	end
-	-- Auto-running or RP walking and steering a lot: you want control, so pull in a little
-	-- (and the random zoom stays inside your distance until you settle down).
 	if (context == "run" or context == "walk") and idleZoom.active and idleZoom.saved then
-		if steeringNow and not idleZoom.steerClose then
-			idleZoom.steerClose = true
-			PlanPath(math.max(ZOOM_CLOSEST, idleZoom.saved - STEER_ZOOM_CLOSER), STEER_ZOOM_TIME, 0.5, "move")
-			ns.Log("zoom", ("%s zoom: steering a lot, in to %.1f (from %.1f)"):format(context,
-				idleZoom.from + idleZoom.delta, idleZoom.from))
-		elseif not steeringNow then
-			idleZoom.steerClose = false
-		end
 		-- Going straight for a while: open up, gliding out to the full distance
 		-- (re-armed by the next turn).
 		if now - lastAnyTurnAt < CALM_TURN_ZOOM then
 			idleZoom.calmOut = false
-		elseif not idleZoom.calmOut and not steeringNow then
+		elseif not idleZoom.calmOut then
 			idleZoom.calmOut = true
 			PlanPath(idleZoom.saved + ZoomSetting("Distance"), ZoomSetting("Time"), ZoomSetting("Ease"), "move")
 			ns.Log("zoom", ("%s zoom: going straight, out to %.1f (from %.1f)"):format(context,
@@ -3876,8 +3849,8 @@ if registry and registry.RegisterCallback then
 end
 end -- (the block of Follow while moving)
 
--- RP walk / auto-run turn handling, called every frame from UpdateOrbit.
--- Sets yawExtra (the speed added to the camera's yaw) for the orbit to use.
+-- The rest of a turn a camera script's own follow left behind (ns.FollowFinish), called every frame from UpdateOrbit.
+-- (Your turns otherwise, during the RP walk and auto-run cameras too: Follow Turns, CameraFollower.lua.) Sets yawExtra (the speed added to the camera's yaw) for the orbit to use.
 local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, turned)
 	-- Steering a lot (several turns started in quick succession): note each
 	-- turn's start, keeping only the recent ones.
@@ -3889,39 +3862,26 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 		table.remove(turnStarts, 1)
 	end
 	-- (Quicker while steering a lot: Follow Turns' tick, FollowTurns.lua, on to start.)
-	local steering = #turnStarts >= TURN_BURST_COUNT and (not ns.FollowTurnsSteer or ns.FollowTurnsSteer(T and T.name))
-	steeringNow = steering -- (the auto-run zoom pulls in while you steer a lot)
+	local steering = #turnStarts >= TURN_BURST_COUNT and (not ns.FollowTurnsSteer or ns.FollowTurnsSteer())
 
-	-- RP walk turn follow: while you turn, the camera is turned back by the
+	-- While you turn, the camera is turned back by the
 	-- same amount on top of whatever the sway is doing, so it carries on
 	-- unaffected. Once you stop turning, the whole view glides gently round to
 	-- your new facing (the sway still going). turnOffset is how far the view is
 	-- from your facing (degrees, left positive); yawExtra is the speed added.
 	yawExtra = 0
 	local testing = now < (ns.turnTestUntil or 0) -- /cine turnhold
-	-- (The two cameras follow as their own settings say. Travel "any": the rest of a turn a camera's script left behind,
-	-- ns.FollowFinish. Follow Turns' own turns are CameraFollower.lua's.)
-	local follow = ((travel and cinematic and (travel == "any" and ns.orbit.finishing
-		or travel ~= "any" and ns.db[T.swing])) or testing)
+	-- (Travel is "any" or nil.)
+	local follow = ((travel and cinematic and ns.orbit.finishing) or testing)
 		and not IsMouseOnCamera()
 		and not InCombatLockdown()
 		and not ns.mouseSteering -- (mouselook keeps the camera behind you)
 		and not (ns.MoveFollowQuiet and ns.MoveFollowQuiet(now)) -- (the game's swing is turning the view)
-	-- Only arm once you've stopped turning for a moment: catching a turn that's
-	-- already under way (auto-run started mid-turn, say) would stop the camera
-	-- dead mid-swing. That turn just carries on as normal.
-	if not follow then
-		followArmed = false
-	elseif not followArmed and (testing or travel == "any" or now - lastAnyTurnAt >= TRAVEL_START_AFTER_TURN) then
-		followArmed = true
-	end
-	follow = follow and followArmed
 	if travelRecenter and now < recenterUntil then
 		follow = false -- lining up behind you: camera follow already handles turns
 	end
-	local glideDelay = (travel == "any" and 0) or (T and ns.db[T.delay]) or ns.db.walkGlideDelay
-	-- (Follow Turns' Speed steps, a camera each: 1 at the middle, FollowTurns.lua. Its Wait is the delay itself.)
-	local speedBy = ns.FollowTurnsSpeed and ns.FollowTurnsSpeed(T and T.name) or 1
+	local glideDelay = travel == "any" and 0 or 1.5 -- (1.5: /cine turnhold)
+	local speedBy = ns.FollowTurnsSpeed and ns.FollowTurnsSpeed() or 1 -- (Follow Turns' Speed: 1 at the default)
 	if steering then
 		-- Actively steering: get back behind you sooner than usual.
 		glideDelay = math.min(glideDelay, STEER_GLIDE_DELAY)
@@ -3973,8 +3933,8 @@ local function UpdateTurnFollow(now, elapsed, travel, T, cinematic, turning, tur
 			if steering and not keyDown then -- ...and catch up quicker
 				lazy, top, accel = lazy / STEER_GLIDE_BOOST, top * STEER_GLIDE_BOOST, accel * STEER_GLIDE_BOOST
 			end
-			if not keyDown and T and (ns.FollowTurnsCorners and ns.FollowTurnsCorners(T.name) or (not ns.FollowTurnsCorners and T.name == "run")) then
-				-- Auto-run: the bigger the turn, the quicker it swings round with you
+			if not keyDown and T and ns.FollowTurnsCorners and ns.FollowTurnsCorners() then
+				-- The bigger the turn, the quicker it swings round with you
 				-- (a corner, not a nudge).
 				local size = math.abs(turnOffset)
 				local boost
@@ -4433,11 +4393,9 @@ function ns.UpdateOrbit(cinematic, elapsed)
 	if turning then
 		lastAnyTurnAt = now
 	end
-	-- Turns while walking or auto-running: held, then glided round (see
-	-- UpdateTurnFollow, kept separate to stay within Lua's upvalue limit).
-	-- The cozy camera while walking (weapon drawn, walking or auto-walking)
-	-- follows turns the way auto-run does.
-	local followTravel, followT = travel, T
+	-- The rest of a turn a script's own follow left behind (UpdateTurnFollow,
+	-- kept separate to stay within Lua's upvalue limit).
+	local followTravel, followT
 	local orb = ns.orbit
 	if orb.finishPending then
 		-- (A script's cut-short follow: taken up once nothing has the view; given up after a while, or if you turn.)
@@ -4450,21 +4408,11 @@ function ns.UpdateOrbit(cinematic, elapsed)
 			orb.finishPending, orb.finishing = nil, true
 		end
 	end
-	if not travel and cozy and ns.playerMoving then
-		followTravel, followT = "run", TRAVEL.run
-	elseif not travel and not cozy and not ns.travelHeld and orb.finishing and turnOffset ~= 0 then
+	if not travel and not cozy and not ns.travelHeld and orb.finishing and turnOffset ~= 0 then
 		followTravel, followT = "any", TRAVEL.any
 	end
-	UpdateTurnFollow(now, elapsed, followTravel, followT,
-		(cinematic or followTravel == "any") and not ns.travelHeld, turning, turned)
+	UpdateTurnFollow(now, elapsed, followTravel, followT, not ns.travelHeld, turning, turned)
 	if orb.finishing and turnOffset == 0 then orb.finishing = nil end -- (done, or given up on)
-	-- Started steering a lot while auto-running: lower the camera promptly
-	-- (don't wait out a pause between sway moves).
-	if steeringNow and not steerLowered and (orbitPrefix == "runOrbit" or orbitPrefix == "walkOrbit")
-		and ns.orbit.phase == "pause" then
-		ns.orbit.t = math.max(ns.orbit.t, OrbitSetting("Pause"))
-	end
-	steerLowered = steeringNow
 
 	-- The player moving the camera pauses the orbit until that camera's input
 	-- pause has passed since their last camera input, in flight and on foot.

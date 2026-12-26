@@ -206,3 +206,14 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
   - What it does not prove: that the game's swing keeps our flips. A swing that ignored them could end behind you too. The rule stays inferred.
   - Not covered: a fight, mounted, retail, a loading screen other than /reload.
 - The log wrote a line a degree; now one per 30 degrees of ours.
+
+## Follow Turns over the Auto-run and RP Walk Cams (2026-12-25)
+
+- The user: "Remove both switches; Controls' Follow Turns runs there. Existing players' setting stays". The two cams' own follow is gone; the one follower turns the view, their script's sway waits while it is off behind you.
+- Offline: the simulator's follow and seq scenes for both cams. Found there: a fight ending the cam mid glide left the view hanging 3.9 s (the quest camera's zoom back held the view); fixed, 0.0 s.
+- Q34 does the view hold and glide home over the Auto-run Cam, its sway waiting meanwhile? Q35 the same over the RP Walk Cam? Q36 does it look smooth where the sway hands over and takes back?
+- Tree: glides but looks bad -> read the samples at the hand-over (sway waits true/false, off, zoom). Not behind -> gates and "rides" at the key.
+- Steps: run, walk (two real turns).
+- Answer (q7acf, Forever, Elwynn Forest, 12 pass, 0 fail, 0 errors, 0 blocked):
+  - Q34 YES: 117 degrees off on auto-run, glided home (fastest 120 deg/s), the sway waiting all along; a second turn did the same. Q35 YES: 84 degrees on the RP walk. Q36 YES: the user: Yes, twice.
+  - Not covered in game: Retail, mounted, a fight starting mid glide (simulator only).

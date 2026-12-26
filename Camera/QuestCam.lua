@@ -1781,6 +1781,11 @@ function ns.QuestCamPending()
 		and not ns.playerMoving and Wanted() and true or false
 end
 
+-- Holding the view for a zoom alone, nothing of it turning or tilting (Follow Turns goes on through one: CameraFollower.lua).
+function ns.QuestCamOnlyZooms()
+	return not (ns.QuestCamBusy() or ns.QuestCamPending())
+end
+
 -- Running, or still turning or tilting back (the Chat Cam waits for it).
 function ns.QuestCamBusy()
 	return cam.active or #cam.steps > 0 or movers.yaw.moving or movers.pitch.moving

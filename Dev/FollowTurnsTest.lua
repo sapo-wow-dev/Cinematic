@@ -1,19 +1,18 @@
 -- /cine debug followturns: Follow Turns (the Controls page's Follow tab).
 --   1 gates  hands off: the tab's switches and Show in row for the standalone feature, read and logged;
---            the status chip's word. (The two cameras' gates: proven, qf2a5.)
+--            the status chip's word.
 --   2 any    YOUR TURN, one action: stand still (no camera of ours), tap a turn key once; the orbit's turn
 --            follow is read every frame: held while you turn, glided back after the Wait.
---   3 run    proven (qf2a5, 2026-12-23: held 34 deg, glided back): the Auto-run Cam's own follow, the script's.
---   4 walk   proven (qf2a5: held 92 deg, glided back): the RP Walk Cam's.
+--   run      YOUR TURN: auto-run, one turn: Follow Turns over the Auto-run Cam, its sway waiting (2026-12-25).
+--   walk     the same over the RP Walk Cam. (Their own follow, till that day: proven, qf2a5.)
 -- Changes outsideCineCameras and followAnyAlways (put back by the kit).
 -- Into CinematicDB.followTurnsTestLog. Dev copy only.
 local _, ns = ...
 
 local state0 -- (Live's settled-since stamp)
-local CAMS = { any = { swing = "followAnyAlways", delay = "followAnyWait", word = "Anywhere" }, run = { swing = "runSwingBehind", delay = "runGlideDelay", word = "Auto-run" },
-	walk = { swing = "walkSwingBehind", delay = "walkGlideDelay", word = "RP Walk" } }
+local CAMS = { run = { word = "Auto-run" }, walk = { word = "RP Walk" } }
 
--- Each gate of ns.FollowTurnsOn (Camera/FollowTurns.lua) and of Camera.lua's UpdateTurnFollow, one by one.
+-- Each gate of Follow Turns (Camera/FollowTurns.lua, CameraFollower.lua), one by one.
 -- Returns a one-line text and the name of the first shut gate (nil: all open).
 local function Gates(cam)
 	local db = ns.db
@@ -52,11 +51,15 @@ local function Facts()
 	}
 end
 
--- One real turn on a travel camera. The built-in cameras play as scripts (the first run, q6a70:
--- cam off why "plays run"), so the view's turn is the script's follower (CameraScripts.lua,
--- ns.GetFollowerDebug), not the orbit's (ns.GetTurnDebug, always 0 there).
+-- One real turn on a travel camera, whose script plays (q6a70). Since 2026-12-25 the turn is Follow Turns' own
+-- (CameraFollower.lua, ns.GetTurnDebug), and the script's sway waits meanwhile (ns.GetFollowerDebug's took).
 local function Live(r, cam)
 	local c = CAMS[cam]
+	r:Set("outsideCineCameras", true)
+	r:Set("cameraControls", true)
+	r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+	r:Set("followAnyWait", 0) r:Set("followAnyChase", 30)
+	ns.FollowTurnsAsk()
 	-- First, hands off: the camera up and settled (auto-run read as such, its camera playing, 3 s of it),
 	-- so the turn comes to a camera that has been running a while (the first run turned 1 s after the start).
 	local function Ready()
@@ -85,19 +88,22 @@ local function Live(r, cam)
 			if not state.keyed then
 				state.keyed = true
 				state.textAtKey, state.shutAtKey = Gates(cam)
-				state.facts = ("auto=%s walking=%s activeCam=%s playing=%s cine=%s | follower: armed=%s took=%s offset=%.1f"):format(
+				state.facts = ("auto=%s walking=%s activeCam=%s playing=%s cine=%s rides=%s"):format(
 					tostring(f.auto), tostring(f.walking), tostring(f.active), tostring(f.playing), tostring(f.cine),
-					tostring(fo.armed), tostring(fo.took), tonumber(fo.offset) or 0)
-				state.travelAtKey, state.armedAtKey = travelNow, fo.armed
+					tostring(ns.CameraScriptRides()))
+				state.travelAtKey, state.ridesAtKey = travelNow, ns.CameraScriptRides()
 			end
 		end
-		local off, glide = tonumber(fo.offset) or 0, tonumber(fo.glide) or 0
+		local off, glide = f.offset, f.glide
 		state.peak = math.max(state.peak, math.abs(off))
 		if state.keyed and glide ~= 0 then state.glided = true end
+		if math.abs(off) > 1 then
+			if fo.took then state.waited = true else state.swayedOn = (state.swayedOn or 0) + 1 end
+		end
+		state.tookAtEnd = fo.took
 		-- (A line on each change of what we read, at most ten a second.)
-		local line = ("keys=%s follower off=%.1f glide=%.1f rate=%.1f armed=%s took=%s moving=%s | orbit off=%.1f | auto=%s walk=%s cam=%s"):format(
-			keyDown and f.keys or "-", off, glide, tonumber(fo.rate) or 0, tostring(fo.armed), tostring(fo.took),
-			tostring(fo.drive and fo.drive.moving), f.offset, tostring(f.auto), tostring(f.walking), tostring(f.active))
+		local line = ("keys=%s off=%.1f glide=%.1f sway waits=%s zoom=%.1f | auto=%s walk=%s cam=%s"):format(
+			keyDown and f.keys or "-", off, glide, tostring(fo.took), GetCameraZoom(), tostring(f.auto), tostring(f.walking), tostring(f.active))
 		state.t0 = state.t0 or now
 		if line ~= state.last and (not state.at or now - state.at >= 0.1) then
 			state.last, state.at = line, now
@@ -110,11 +116,11 @@ local function Live(r, cam)
 		end
 		return nil
 	end
-	local how = r:WaitFor(("YOUR TURN (%s Cam): tap a turn key (A or D) ONCE, a good half second, and let go. Keep auto-running."):format(c.word),
+	local how = r:WaitFor(("YOUR TURN (%s Cam): hold a turn key (A or D) ONCE, about a second, and let go. Keep auto-running."):format(c.word),
 		{ check = Check })
 	for i = 1, math.min(#samples, 120) do r:Log("sample " .. samples[i]) end
-	r:Log(("turn read: %s | follower peak offset %.1f | glide seen %s | travel at the key %s | armed at the key %s"):format(
-		tostring(how), state.peak, tostring(state.glided), tostring(state.travelAtKey), tostring(state.armedAtKey)))
+	r:Log(("turn read: %s | peak offset %.1f | glide seen %s | travel at the key %s | rides at the key %s | looks with the view off and the sway not waiting %d"):format(
+		tostring(how), state.peak, tostring(state.glided), tostring(state.travelAtKey), tostring(state.ridesAtKey), state.swayedOn or 0))
 	r:Log("gates at the key: " .. tostring(state.textAtKey))
 	r:Log("facts at the key: " .. tostring(state.facts))
 	if not state.keyed then
@@ -126,10 +132,16 @@ local function Live(r, cam)
 	elseif state.shutAtKey then
 		r:Fail(("a gate was shut while the %s turned: %s"):format(c.word, state.shutAtKey))
 	else
-		r:Verdict(state.armedAtKey == true, "the follower was armed when the key went down")
-		r:Verdict(state.peak > 2, ("the view held while you turned (follower peak offset %.1f degrees, needs more than 2)"):format(state.peak))
+		r:Verdict(state.ridesAtKey == true, "Follow Turns ran along with the camera's script when the key went down")
+		r:Verdict(state.peak > 2, ("the view held while you turned (peak offset %.1f degrees, needs more than 2)"):format(state.peak))
+		r:Verdict(state.waited and (state.swayedOn or 0) <= 2, ("the camera's sway waited meanwhile (%d looks it didn't)"):format(state.swayedOn or 0))
 		r:Verdict(state.glided and how == "back", ("the view glided back behind you (glide seen %s, ended: %s)"):format(
 			tostring(state.glided), tostring(how)))
+		r:Verdict(not state.tookAtEnd, "the camera's own sway may go on after it")
+		-- (What you saw: our count can't tell where the game's picture really is.)
+		local _, seen = r:WaitFor("After that turn, did the camera hold, then glide round behind you smoothly?",
+			{ check = function() end, buttons = { "Yes", "Behind, but it looked bad", "Not behind" } })
+		r:Verdict(seen == "Yes", "you saw it glide smoothly behind you (" .. tostring(seen) .. ")")
 	end
 end
 
@@ -1242,7 +1254,8 @@ ns.TestKit.Define({
 	name = "followturns",
 	key = "followTurnsTest",
 	title = "Follow Turns",
-	about = "the standalone Follow Turns read gate by gate, then one real key turn standing still; the two cameras' own follow is proven",
+	about = "the standalone Follow Turns read gate by gate, then one real key turn standing still, on auto-run and on an RP walk",
+	gamepad = false, -- (turn keys)
 	needs = "Open ground, out of a fight, standing; a turn key (A or D)",
 	settings = { "outsideCineCameras", "cameraControls", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "followMoveOn", "followMoveRespect", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
 	putBack = function(extra)
@@ -1260,9 +1273,8 @@ ns.TestKit.Define({
 	end,
 	files = { "Camera/FollowTurns.lua", "Camera/CameraFollower.lua", "Camera/Camera.lua", "Camera/CameraScripts.lua" },
 	context = function()
-		return ("followAnyAlways %s, runSwingBehind %s, walkSwingBehind %s, outsideCineCameras %s, cameraModes %s, loaded: FollowAnywhereOn %s"):format(
-			tostring(ns.db.followAnyAlways), tostring(ns.db.runSwingBehind), tostring(ns.db.walkSwingBehind),
-			tostring(ns.db.outsideCineCameras), tostring(ns.db.cameraModes), tostring(ns.FollowAnywhereOn ~= nil))
+		return ("followAnyAlways %s, outsideCineCameras %s, cameraModes %s, loaded: FollowAnywhereOn %s"):format(
+			tostring(ns.db.followAnyAlways), tostring(ns.db.outsideCineCameras), tostring(ns.db.cameraModes), tostring(ns.FollowAnywhereOn ~= nil))
 	end,
 	steps = {
 		{ key = "gates", title = "every gate of the standalone, read", run = function(r)
@@ -1447,10 +1459,10 @@ ns.TestKit.Define({
 			r:Shot("left key lit", { behind = SettingsPanel })
 			ns.TurnKeysDown = real
 		end },
-		{ key = "run", title = "Auto-run Cam: one real turn", proven = "followturns qf2a5: held 34 deg, glided back", run = function(r)
+		{ key = "run", title = "Auto-run Cam: one real turn, by Follow Turns", proven = "followturns q7acf: 117 degrees off, glided home, the sway waiting; the user: Yes", run = function(r)
 			Live(r, "run")
 		end },
-		{ key = "walk", title = "RP Walk Cam: one real turn", proven = "followturns qf2a5: held 92 deg, glided back", run = function(r)
+		{ key = "walk", title = "RP Walk Cam: one real turn, by Follow Turns", proven = "followturns q7acf: 84 degrees off, glided home, the sway waiting; the user: Yes", run = function(r)
 			Live(r, "walk")
 		end },
 	},

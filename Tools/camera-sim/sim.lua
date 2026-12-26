@@ -49,6 +49,7 @@ local function Play(name, opts, body)
 	ns.db.outsideCineCameras = true
 	-- (The Tele camera is Teleport Vision's since 2026-12-24: its page off, as on a fresh install, no cast plays it.)
 	ns.db.teleportVision = true
+	ns.db.deathScreen = true -- (the Death camera is Death Vision's since 2026-12-25: its page's switch, off on a fresh install)
 	ns.db.questCamNotDaily = false -- (the stand-in can't say what's a daily)
 	if opts.settings then opts.settings(ns.db, ns) end
 	if ns.CameraRowsChanged then ns.CameraRowsChanged() end
@@ -971,23 +972,21 @@ local function FollowTurn(label, camName, deg, opts)
 	opts = opts or {}
 	Scenario("follow " .. label, { maxTurn = 200, settle = 10, settings = function(db)
 		db.runOrbit, db.walkOrbit = false, false -- (the sway would move the view too: measured alone)
-		-- (The two cameras follow as they always did: their own delays, no numbers of the Follow tab.)
-		if camName == "any" then
-			-- Follow Turns' own (FollowTurns.lua): where no camera of ours has the view; Wait and Speed in steps.
-			db["tabOn:Shoulder Cam/page:followturns"] = true -- (ships off; the tab's switch)
-			db.followAnyAlways = not opts.expectOff
-			db.followAnyWait, db.followAnySpeed = opts.wait or 0, opts.speed or 40
-			db.followAnyCorners = opts.corners == true
-			db.followAnyChase = opts.chase or 0 -- (these check the Wait path; Follow while turning has its own scenarios)
-			db.outsideCineCameras = true
-			db.idleOrbit, db.cozyOrbit = false, false
-		end
+		-- Follow Turns (FollowTurns.lua), standing and during the two cameras alike (their own follow went, 2026-12-25).
+		db["tabOn:Shoulder Cam/page:followturns"] = true -- (ships off; the tab's switch)
+		db.followAnyAlways = not opts.expectOff
+		db.followAnyWait, db.followAnySpeed = opts.wait or 0, opts.speed or 40
+		db.followAnyCorners = opts.corners == true
+		db.followAnyChase = opts.chase or 0 -- (these check the Wait path; Follow while turning has its own scenarios)
+		db.outsideCineCameras = true
+		db.idleOrbit, db.cozyOrbit = false, false
 		if opts.tabOff then db["tabOn:Shoulder Cam/page:followturns"] = false end
 	end }, function(T)
 		local W, me, cam = T.W, T.me, T.cam
 		if camName == "walk" then W.Key("ToggleRun") me.walkMode = true end
 		if camName ~= "any" then W.AutoRun(true) end -- ("any": standing, no camera of ours has the view)
 		W.Run(14) -- (the travel camera starts, calm after the last turn)
+		if camName ~= "any" then T.Expect(T.ns.CameraScriptRides(), "the camera's script isn't playing: nothing was tested") end
 		local samples, prev = {}, W.AfterTick
 		W.AfterTick = function()
 			prev()
@@ -1009,10 +1008,7 @@ local function FollowTurn(label, camName, deg, opts)
 			if opts.weave then W.Run(0.25) end
 		end
 		W.Run(((opts.speed or 0) < 0 or (opts.wait or 0) > 0) and 40 or 16)
-		-- (Anywhere: Wait is its own seconds, FollowTurns.lua; the two cameras: their delay steps)
-		local waitBy = camName == "any" and 1 or 1.25 ^ (opts.wait or 0)
-		local base = (camName == "walk" and 1.5 or camName == "any" and (opts.wait or 0) or 0.5)
-		local expect = base * waitBy
+		local expect = opts.wait or 0 -- (Wait: seconds)
 		-- measure from the last release
 		local startI
 		for i, s in ipairs(samples) do if s.t >= releaseAt then startI = i break end end
@@ -1039,10 +1035,10 @@ local function FollowTurn(label, camName, deg, opts)
 			lastV = s.v
 		end
 		local final = samples[#samples].off
-		T.notes[#T.notes + 1] = ("held %.0f deg off; glide began %.2fs after release (camera delay %.2f x%.2f = %.2f); peak %.0f deg/s; biggest frame jump %.1f deg/s; overshoot %.1f deg; settled %s; ends %.2f deg off")
-			:format(startOff, began or -1, base, waitBy, expect, peak, maxJump, -flip, settled and ("%.1fs"):format(settled) or "never", final)
+		T.notes[#T.notes + 1] = ("held %.0f deg off; glide began %.2fs after release (Wait %.2f); peak %.0f deg/s; biggest frame jump %.1f deg/s; overshoot %.1f deg; settled %s; ends %.2f deg off")
+			:format(startOff, began or -1, expect, peak, maxJump, -flip, settled and ("%.1fs"):format(settled) or "never", final)
 		T.Expect(began, "the view never glided back")
-		local flat = camName == "walk" and 40 or camName == "any" and 55 or 70
+		local flat = 55
 		if opts.corners == false then T.Expect(peak <= flat * 1.05, ("big-turn switch off, yet peak %.0f deg/s is over the flat %d"):format(peak, flat)) end
 		if opts.corners == true then T.Expect(peak > flat * 1.2, ("big-turn switch on, yet peak %.0f deg/s is no quicker than the flat %d"):format(peak, flat)) end
 		if began and not opts.weave then
@@ -1055,16 +1051,66 @@ local function FollowTurn(label, camName, deg, opts)
 		T.Expect(W.OurTurn() == 0, "still turning at the end")
 	end)
 end
--- The two cameras, as they always followed (their own numbers; nothing of the Follow tab reaches them).
+-- During the two cameras, by the Follow tab alone (2026-12-25): on it glides as standing, off the view turns with you.
 for _, c in ipairs({ "run", "walk" }) do
 	FollowTurn(c .. " nudge 15", c, 15)
 	FollowTurn(c .. " corner 90", c, 90)
 	FollowTurn(c .. " uturn 180", c, 180)
 	FollowTurn(c .. " right corner 90", c, -90)
 	FollowTurn(c .. " weave", c, 40, { weave = { 40, -50, 30, -20 } })
-	FollowTurn(c .. " tab off still follows", c, 90, { tabOff = true })
+	FollowTurn(c .. " tab off", c, 90, { tabOff = true, expectOff = true })
+	FollowTurn(c .. " row says no", c, 90, { expectOff = true })
+	FollowTurn(c .. " speed 120 deg/s corner", c, 90, { speed = 120 })
+	FollowTurn(c .. " wait 2 s corner", c, 90, { wait = 2 })
 	FollowTurn(c .. " uturn 135", c, 135)
 	FollowTurn(c .. " uturn slow key", c, 180, { rate = 60 })
+	-- With the camera's sway and zoom on: the sway waits while the view is off behind you, the zoom goes on, and after it
+	-- the sway carries on round behind you. A turn every few seconds, so some come in mid sway.
+	Scenario("follow " .. c .. " with its sway", { maxTurn = 260, settle = 10, settings = function(db)
+		db["tabOn:Shoulder Cam/page:followturns"], db.followAnyAlways, db.outsideCineCameras = true, true, true
+		db.idleOrbit, db.cozyOrbit = false, false
+	end }, function(T)
+		local W, me, cam = T.W, T.me, T.cam
+		if c == "walk" then W.Key("ToggleRun") me.walkMode = true end
+		W.AutoRun(true)
+		W.Run(14)
+		T.Expect(T.ns.CameraScriptRides(), "the camera's script isn't playing: nothing was tested")
+		local both, inRow, swayed, midSway, zoomed, worst = 0, 0, 0, 0, 0, 0
+		local lastZoom, prev = cam.zoom, W.AfterTick
+		W.AfterTick = function()
+			prev()
+			local off = T.ns.FollowTurnsState()
+			local sway = cam.yawRate ~= 0
+			if off ~= 0 then
+				inRow = sway and inRow + 1 or 0
+				both = math.max(both, inRow)
+				if math.abs(cam.zoom - lastZoom) > 0 then zoomed = zoomed + 1 end
+			else
+				inRow = 0
+				if sway then swayed = swayed + 1 end
+				worst = math.max(worst, math.abs(WrapDeg(cam.yaw)))
+			end
+			lastZoom = cam.zoom
+		end
+		for i = 1, 12 do
+			if cam.yawRate ~= 0 then midSway = midSway + 1 end
+			local k = i % 3 == 0 and "TurnRight" or "TurnLeft"
+			W.Key(k .. "Start")
+			for _ = 1, math.floor((30 + 12 * i) / 180 / W.TICK) do
+				me.facing = me.facing + (k == "TurnLeft" and 1 or -1) * 180 * W.TICK
+				W.Tick()
+			end
+			W.Key(k .. "Stop")
+			W.Run(3 + i % 4 * 1.7)
+		end
+		T.notes[#T.notes + 1] = ("%d of 12 turns came in mid sway; sway and glide together %d frames in a row at most; swayed %d frames between; zoom moved in %d frames of glide; view %.0f deg from behind you at most between")
+			:format(midSway, both, swayed, zoomed, worst)
+		T.Expect(both <= 2, ("the sway and the glide moved the view together for %d frames"):format(both))
+		T.Expect(midSway > 0, "no turn came in mid sway: nothing was tested")
+		T.Expect(swayed > 60, "the sway never carried on")
+		T.Expect(zoomed > 30, "the zoom stood still through the glides")
+		T.Expect(worst <= T.ns.db[c .. "OrbitBackArc"] + 6, ("the sway went %.0f deg from behind you"):format(worst))
+	end)
 end
 -- Follow Turns' own, standing (no camera of ours): the same glide through the orbit's turn follow.
 FollowTurn("any nudge 15", "any", 15)
@@ -2016,13 +2062,11 @@ local function FollowSeq(label, camName, events, opts)
 	opts = opts or {}
 	Scenario("seq " .. label, { maxTurn = 260, settle = 10, tick = opts.tick, settings = function(db)
 		db.runOrbit, db.walkOrbit = false, false
-		if camName == "any" then
-			db["tabOn:Shoulder Cam/page:followturns"] = true
-			db.followAnyAlways, db.followAnyWait, db.followAnySpeed = true, opts.wait or 0, 40
-			db.followAnyCorners = opts.corners == true
-			db.outsideCineCameras = true
-			db.idleOrbit, db.cozyOrbit = false, false
-		end
+		db["tabOn:Shoulder Cam/page:followturns"] = true
+		db.followAnyAlways, db.followAnyWait, db.followAnySpeed = true, opts.wait or 0, 40
+		db.followAnyCorners = opts.corners == true
+		db.outsideCineCameras = true
+		db.idleOrbit, db.cozyOrbit = false, false
 	end }, function(T)
 		local W, me, cam = T.W, T.me, T.cam
 		if camName == "walk" then W.Key("ToggleRun") me.walkMode = true end
@@ -2049,6 +2093,10 @@ local function FollowSeq(label, camName, events, opts)
 			elseif e.mouse then
 				grabbed = true
 				W.Press("left", 0) W.Run(e.mouse) W.Let("left")
+			elseif e.startRun then
+				W.AutoRun(true)
+			elseif e.fight ~= nil then
+				W.Fight(e.fight)
 			elseif e.stopRun then
 				W.AutoRun(false)
 			elseif e.run then
@@ -2109,7 +2157,9 @@ for _, c in ipairs({ "run", "walk", "any" }) do
 end
 FollowSeq("any 180 while walking by hand", "any", { { turn = 180 } }, { moving = true })
 for _, c in ipairs({ "run", "walk" }) do
-	FollowSeq(c .. " 180 then auto-run stops mid glide", c, { { turn = 180 }, { run = c == "walk" and 3 or 1.8 }, { stopRun = true } }, { stallMax = 5 }) -- (its own When it ends, about 4 s, has the view first)
+	FollowSeq(c .. " 180 then auto-run stops mid glide", c, { { turn = 180 }, { run = 0.8 }, { stopRun = true } }, { stallMax = 0.3 }) -- (its When it ends plays along with the glide)
+	FollowSeq(c .. " 180 then a fight mid glide", c, { { turn = 180 }, { run = 0.8 }, { fight = true }, { run = 6 }, { fight = false } }, { stallMax = 0.3 })
+	FollowSeq(c .. " starts mid glide", "any", { { turn = 180 }, { run = 0.4 }, { startRun = true } }, { stallMax = 0.3 })
 end
 
 Scenario("sit / stand flapping", { maxStarts = 14 }, function(T)

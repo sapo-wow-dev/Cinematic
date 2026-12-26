@@ -242,7 +242,6 @@ local function Sway(o) return { o .. "OrbitBackArc", "Sway either side", 0, 90, 
 local function Takes(o) return { o .. "OrbitMoveTime", "Each move takes", 1, 20, 0.5, Sec } end
 local function Rest(o) return { o .. "OrbitPause", "Pause between moves", 0, 60, 0.5, Sec } end
 local function Out(cam) return { cam .. "ZoomDistance", "Zoom out up to", 1, 40, 1, YARDS } end
-local FOLLOW = "Follow your turns"
 local MOVES = {
 	afk = { { "idleOrbitStep", "Turn per sweep", 10, 90, 5, DEG }, { "idleOrbitSpeed", "Turn speed", 1, 45, 1, "%d°/sec" },
 		Rest("idle"), Out("idle") },
@@ -252,8 +251,9 @@ local MOVES = {
 	flight = { Sway("taxi"), Takes("taxi"), { "taxiFlyBy", "Random fly-bys" },
 		{ "taxiFlyByEvery", "About one every", 30, 300, 10, L["%d sec"], on = "taxiFlyBy" },
 		{ "taxiSettle", "Turn back before landing" } },
-	walk = { Sway("walk"), Takes("walk"), Rest("walk"), { "walkSwingBehind", FOLLOW } },
-	run = { Out("run"), Sway("run"), Takes("run"), { "runSwingBehind", FOLLOW } },
+	-- (Following your turns: Follow Turns on the Controls page, for these two as well; the user, 2026-12-25.)
+	walk = { Sway("walk"), Takes("walk"), Rest("walk") },
+	run = { Out("run"), Sway("run"), Takes("run") },
 	quest = { { "questCamDistance", "Zoom in to about", 1.5, 10, 0.5, YARD1 },
 		{ "questCamAngle", "Come round to the side", 0, 90, 5, DEG }, { "questCamLower", "Lower the camera", 0, 45, 5, DEG },
 		{ "questCamDrift", "Drift", 0, 10, 1, DEG } },

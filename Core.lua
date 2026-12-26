@@ -829,8 +829,6 @@ DEFAULTS.walkOrbit = true          -- sway the camera behind you while walking
 DEFAULTS.walkZoom = true           -- and drift the zoom gently in and out
 DEFAULTS.walkInstant = true        -- go cinematic as soon as you walk
 DEFAULTS.walkInputPause = 2        -- seconds: picks up again quickly after you move the camera
-DEFAULTS.walkSwingBehind = true    -- after a turn, the camera glides back behind you
-DEFAULTS.walkGlideDelay = 1.5      -- seconds after a turn before that glide starts
 -- Cozy camera swing (around the front) and zoom (stays close).
 for key, value in pairs({
 	Mode = "back", Right = false, Step = 30, Speed = 4, MinChange = 5,
@@ -1101,8 +1099,6 @@ DEFAULTS.runOrbit = true
 DEFAULTS.runZoom = true
 DEFAULTS.runInstant = true
 DEFAULTS.runInputPause = 2
-DEFAULTS.runSwingBehind = true
-DEFAULTS.runGlideDelay = 0.5
 for key, value in pairs({
 	Mode = "back", Right = false, Step = 30, Speed = 4, MinChange = 6,
 	PitchUp = 3, PitchDown = 10, PitchFloor = 10, BackArc = 15, MoveTime = 6, Ease = 0.5,
@@ -5244,7 +5240,8 @@ do
 			return "you"
 		end
 		for who, camera in pairs(cameras) do
-			if who ~= except and (now - (claims[who] or -math.huge) < CLAIM_HOLD or camera.busy()) then
+			-- (Follow Turns only turns the view: no zoom waits for its glide.)
+			if who ~= except and not (zoomOnly and who == "turns") and (now - (claims[who] or -math.huge) < CLAIM_HOLD or camera.busy()) then
 				return who
 			end
 		end

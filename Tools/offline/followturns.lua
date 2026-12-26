@@ -3,8 +3,7 @@
 -- (the user, 2026-12-23). Its tab's switch and Show in row decide it
 -- (ns.FollowAnywhereOn: starts off); one slider, Smoothness (the saved Speed). Wait, Follow while turning,
 -- Drift back and the two Quicker settings have no control since 2026-12-24; a value saved before still counts.
--- The Auto-run Cam and the RP Walk Cam follow as their own settings say, as
--- they always did: this tab never gates them, and their numbers are fixed.
+-- During the Auto-run Cam and the RP Walk Cam too (the user, 2026-12-25: their own switches went).
 --   python -I Tools/offline/run.py Tools/offline/followturns.lua [forever|retail] < /dev/null
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local client = arg and arg[1] or "forever"
@@ -42,15 +41,25 @@ Check("nothing of the first draft is left: no per-camera Follow settings", ns.DE
 	and ns.DEFAULTS.followWalkSpeed == nil and ns.DEFAULTS.followTurnAlways == nil
 	and ns.DEFAULTS["tabOn:Shoulder Cam/followtabs:run"] == nil)
 
--- The two cameras: fixed numbers, never gated by this tab.
-db.followAnySpeed, db.followAnySteer, db.followAnyCorners = 3, false, true
-Check("cameras: Speed 1, steering on, Auto-run corners on, RP Walk off, whatever this tab says",
-	ns.FollowTurnsSpeed("run") == 1 and ns.FollowTurnsSpeed("walk") == 1 and ns.FollowTurnsSteer("run") == true
-	and ns.FollowTurnsSteer("walk") == true and ns.FollowTurnsCorners("run") == true and ns.FollowTurnsCorners("walk") == false)
-db[TAB] = false
-Check("cameras: the tab's switch off doesn't stop them", ns.FollowTurnsOn("run") == true and ns.FollowTurnsOn("walk") == true)
+-- Which cameras it stays out for: any but the two it runs along with, whose name also lingers around their script.
+do
+	local rides, script, taxi = false, nil, false
+	local was = { ns.activeCam, ns.CameraScriptRides, ns.PlayingCameraScript, ns.OnTaxi }
+	ns.CameraScriptRides = function() return rides end
+	ns.PlayingCameraScript = function() return script end
+	ns.OnTaxi = function() return taxi end
+	for _, c in ipairs({
+		{ nil, false, nil, false, false, "no camera" }, { "run", true, {}, false, false, "the Auto-run Cam's script" },
+		{ "walk", true, {}, false, false, "the RP Walk Cam's script" }, { "run", false, nil, false, false, "auto-run, its script just over" },
+		{ "run", false, {}, false, true, "a script of yours that follows by itself" }, { "idle", false, {}, false, true, "the AFK camera" },
+		{ "quest", false, nil, false, true, "the quest camera" }, { nil, false, nil, true, true, "a flight" },
+	}) do
+		ns.activeCam, rides, script, taxi = c[1], c[2], c[3], c[4]
+		Check(("stays out: %s: %s"):format(c[6], tostring(c[5])), ns.FollowTurnsStaysOut() == c[5])
+	end
+	ns.activeCam, ns.CameraScriptRides, ns.PlayingCameraScript, ns.OnTaxi = was[1], was[2], was[3], was[4]
+end
 db[TAB] = true
-db.followAnySpeed, db.followAnySteer, db.followAnyCorners = nil, nil, nil
 
 -- Follow while turning (followAnyChase): 0 is Off to start; a stale or odd number reads inside 5..180.
 Check("chase: 30 degrees to start", ns.DEFAULTS.followAnyChase == 30)
@@ -173,7 +182,8 @@ Check("...then read again", ns.FollowAnywhereOn() == false)
 db.frameRules[ROW] = ""
 ns.FollowTurnsAsk()
 
--- The built-in cameras' Follow step keeps each camera's own numbers (nothing of this tab).
+-- The built-in RP walk and auto-run cameras have no Follow step of their own, whatever a player saved for it. The
+-- Skyriding camera keeps its.
 local function FollowStep(id)
 	local script = ns.FindCameraScript and ns.FindCameraScript(id)
 	local found
@@ -186,29 +196,20 @@ local function FollowStep(id)
 	Look(script and script.steps)
 	return found
 end
-local runStep, walkStep = FollowStep("run"), FollowStep("walk")
-Check("the Auto-run Cam's Follow step is there", runStep ~= nil)
-Check("the RP Walk Cam's Follow step is there", walkStep ~= nil)
-if runStep and walkStep then
-	db.followAnySpeed, db.followAnySteer, db.followAnyCorners, db.followAnyAlways = 4, false, true, true
-	runStep, walkStep = FollowStep("run"), FollowStep("walk")
-	Check("each camera's own numbers (auto-run 0.5 / 1 / 70, RP walk 1.5 / 1.6 / 40), this tab's settings changing none",
-		Near(runStep.after, 0.5) and Near(runStep.lazy, 1) and Near(runStep.top, 70)
-		and Near(walkStep.after, 1.5) and Near(walkStep.lazy, 1.6) and Near(walkStep.top, 40),
-		("%s %s %s | %s %s %s"):format(runStep.after, runStep.lazy, runStep.top, walkStep.after, walkStep.lazy, walkStep.top))
-	Check("steering on in both, corners Auto-run yes, RP Walk no, as before",
-		runStep.steer == "yes" and walkStep.steer == "yes" and runStep.corners == "yes" and walkStep.corners == "no")
-	db.runGlideDelay, db.walkGlideDelay = 1, 2
-	runStep, walkStep = FollowStep("run"), FollowStep("walk")
-	Check("Wait is each camera's own GlideDelay, in seconds", Near(runStep.after, 1) and Near(walkStep.after, 2),
-		runStep.after .. ", " .. walkStep.after)
-	db.runGlideDelay, db.walkGlideDelay = nil, nil
-	db.followAnySpeed, db.followAnySteer, db.followAnyCorners, db.followAnyAlways = nil, nil, nil, nil
+for _, cam in ipairs({ "run", "walk" }) do
+	Check(cam .. ": the built-in script is there", ns.FindCameraScript(cam) ~= nil)
+	for _, saved in ipairs({ "nothing", "on", "off" }) do
+		db[cam .. "SwingBehind"] = saved == "on" or (saved == "nothing" and nil)
+		Check(("%s: no Follow step, %s saved for the old switch"):format(cam, saved), FollowStep(cam) == nil)
+	end
+	db[cam .. "SwingBehind"] = nil
+	Check(cam .. ": the old switch and its Wait have no default left",
+		ns.DEFAULTS[cam .. "SwingBehind"] == nil and ns.DEFAULTS[cam .. "GlideDelay"] == nil)
 end
-
--- A player's own off on the camera's script page still holds (no value moves).
-Check("the old gates are untouched: runSwingBehind and walkSwingBehind still default on",
-	ns.DEFAULTS.runSwingBehind == true and ns.DEFAULTS.walkSwingBehind == true)
+local autoCams = io.open("Camera/AutoCamsPage.lua"):read("*a")
+Check("the Auto Cams page has no Follow your turns", autoCams:find("Follow your turns", 1, true) == nil
+	and autoCams:find("SwingBehind", 1, true) == nil)
+if ns.isRetail then Check("Skyriding keeps its own Follow step", FollowStep("skyride") ~= nil) end
 
 -- Follow while moving (the user, 2026-12-24): needs the game's Camera Following Style on Never adjust
 -- camera, or Respect Blizzard setting off (CineMode holds it). Both switches default on.
