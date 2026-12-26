@@ -30,7 +30,7 @@ local TILES = { { 0.48, 0.36, 0.77 }, { 0.24, 0.55, 0.76 }, { 0.76, 0.43, 0.24 }
 local PILL = {
 	ok = { L["Working"], { 0.44, 0.81, 0.54 } }, look = { L["Needs a look"], { 0.94, 0.66, 0.23 } },
 	new = { L["New"], GOLD }, off = { L["Off"], { 0.74, 0.74, 0.72 } }, suite = { L["Suite"], { 0.74, 0.74, 0.72 } },
-	nodata = { L["No data"], { 0.74, 0.74, 0.72 } },
+	nodata = { L["No data"], { 0.74, 0.74, 0.72 } }, supportoff = { L["Support off"], { 0.74, 0.74, 0.72 } },
 }
 
 -- "1 row" / "8 rows"
@@ -245,6 +245,10 @@ function AP.StateOf(entry)
 	elseif undecided > 0 then
 		state, sub = "look", undecided == 1 and L["1 conflict to pick"] or L["%d conflicts to pick"]:format(undecided)
 	else state, sub = "ok", rows == 0 and L["Supported"] or RowsText(rows) end
+	-- (our support for it switched off, as the box was at login: nothing of it runs, so not Working)
+	if kind == "ok" and ns.AddonSupportOffAtLoad(entry.name) then
+		state, sub = "supportoff", rows == 0 and L["Supported"] or RowsText(rows)
+	end
 	if not entry.loaded then state, sub = "off", L["Off"] end
 	return state, sub, kind
 end
@@ -308,18 +312,24 @@ function AP.List(entries, where, status, query)
 		else
 			-- a suite counts once; its modules answer the search, the switch and the status chips
 			-- one row, like any addon: its modules only answer the search; its pill is the worst of its
-			-- loaded modules' (a conflict to pick, then New, else Working), or Off when the suite is
+			-- loaded modules' (a conflict to pick, then New, else Working), Support off when that is so of every
+			-- part we support, or Off when the suite is
 			local any, match = Hit(it), nil
 			local on, state = 0, "ok"
 			local rank = { look = 3, new = 2 }
+			local supported = it.state ~= "nodata" and it.state ~= "supportoff"
+			local switchedOff = it.state == "supportoff"
 			if AP.Undecided(it.addon) > 0 then state = "look" end
 			for _, m in ipairs(it.modules) do
 				if Hit(m) and not match and q ~= "" then match = AP.ShortName(it.addon, m.addon) end
 				if m.loaded then
 					on = on + 1
 					if (rank[m.state] or 0) > (rank[state] or 0) then state = m.state end
+					if m.state == "supportoff" then switchedOff = true
+					elseif m.state ~= "nodata" then supported = true end
 				end
 			end
+			if state == "ok" and switchedOff and not supported then state = "supportoff" end
 			if match then any = true end
 			if any then
 				if not it.loaded then state = "off" end
