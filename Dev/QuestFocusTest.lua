@@ -1445,3 +1445,153 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug dungeontracker: a retail player's normal dungeons don't show the
+-- tracker's boss list (2026-12-26). Inside a real dungeon, CineMode at its
+-- defaults: is the scenario section hidden with the Quest tracker row, does
+-- progress bring it, and does it come back whole after a quest's reveal faded
+-- it, with the row's Instances tick and with Exit CineMode's Dungeons?
+-- Hands off once inside. The reveals are the real ones, called by hand.
+do
+	local LISTS = { "cineShow", "combatShow", "enemyShow", "friendlyShow", "groupShow", "instanceShow", "frameRules",
+		"rowFollow", "rowHiddenAlpha" }
+	local whole -- the scenario section's shown parts and their alpha, with CineMode off
+
+	local function Num(value) return ns.TestSteps.Num(value) end
+	local function TrackerAlpha()
+		local tracker = _G.ObjectiveTrackerFrame
+		return tracker and Num(tracker:GetEffectiveAlpha())
+	end
+	-- (Each shown part of the scenario section, itself first: fn(part, name, its alpha on screen).)
+	local function EachPart(fn)
+		local section = _G.ScenarioObjectiveTracker
+		if not section then return end
+		local parts = { section, section:GetChildren() }
+		for i, part in ipairs(parts) do
+			if not (part.IsForbidden and part:IsForbidden()) and ns.Flag(part:IsShown()) then
+				fn(part, i == 1 and "section" or (part.GetDebugName and part:GetDebugName()) or ("child " .. i),
+					Num(part:GetEffectiveAlpha()))
+			end
+		end
+	end
+	-- (True when every part seen whole at the start is that strong again; else what isn't.)
+	local function Back()
+		local wrong
+		for part, was in pairs(whole or {}) do
+			local now = ns.Flag(part:IsVisible()) and Num(part:GetEffectiveAlpha()) or 0
+			if now < was - 0.05 then wrong = ("%s %.2f, was %.2f"):format(part:GetDebugName(), now, was) end
+		end
+		return wrong == nil, wrong
+	end
+	local function Log(r, label)
+		local parts = {}
+		EachPart(function(_, name, alpha) parts[#parts + 1] = name .. "=" .. ns.TestSteps.Show(alpha) end)
+		local tracker = _G.ObjectiveTrackerFrame
+		r:Log(("%s: CineMode %s (%s), place %s, tracker shown %s alpha %s collapsed %s; scenario: %s"):format(label,
+			tostring(ns.lastCinematic), ns.lastCinematic and "in" or tostring(ns.cineOffWhy), tostring(ns.GetPlaceType()),
+			tostring(tracker and ns.Flag(tracker:IsVisible())), ns.TestSteps.Show(TrackerAlpha()),
+			tostring(tracker and tracker.isCollapsed), #parts > 0 and table.concat(parts, ", ") or "not shown"))
+	end
+	local function Tick(r, list, on)
+		local copy = {}
+		for key, value in pairs(ns.db[list] or {}) do copy[key] = value end
+		copy.quests = on
+		r:Set(list, copy)
+	end
+	-- (The Quest tracker row and its page as a new install has them.)
+	local function Defaults(r)
+		for _, list in ipairs(LISTS) do Tick(r, list, nil) end
+		for _, key in ipairs({ "handleQuests", "showInQuests", "stayInCombat", "questRevealOnScenario",
+			"questRevealOnProgress", "questRevealOnlyThat", "questTimerShow" }) do r:Set(key, true) end
+		for _, key in ipairs({ "offInDungeons", "offInParty", "offInRaidGroup", "questSearchBox" }) do r:Set(key, false) end
+		r:Set("questRevealTime", 8)
+	end
+	local function Hidden(r)
+		return r:WaitStable(function() return (TrackerAlpha() or 1) < 0.02 end, 1, 25)
+	end
+	local function Ready(r)
+		if not whole then
+			r:Skip("the section was never seen whole (step 1)")
+			return false
+		end
+		return ns.TestSteps.Need(r, "instance", { kind = "dungeon" })
+	end
+
+	ns.TestKit.Define({
+		name = "dungeontracker",
+		key = "dungeonTracker",
+		title = "Dungeon objectives in CineMode",
+		about = "the quest tracker's boss list inside a dungeon: hidden by its row, up on progress, back whole with the Instances tick or Dungeons under Exit CineMode",
+		needs = "Retail, just inside a normal or follower dungeon, not fighting, the mouse away from the quest tracker",
+		gamepad = false,
+		settings = { "cineShow", "combatShow", "enemyShow", "friendlyShow", "groupShow", "instanceShow", "frameRules",
+			"rowFollow", "rowHiddenAlpha", "handleQuests", "showInQuests", "stayInCombat", "questRevealOnScenario",
+			"questRevealOnProgress", "questRevealOnlyThat", "questTimerShow", "offInDungeons", "offInParty",
+			"offInRaidGroup", "questSearchBox", "questRevealTime" },
+		files = { "Frames.lua" },
+		putBack = function() whole = nil end,
+		steps = {
+			{ key = "whole", title = "CineMode off: the boss list is there", run = function(r)
+				local Steps = ns.TestSteps
+				if not Steps.Need(r, "instance", { kind = "dungeon" }) then return r:Skip("not in a dungeon") end
+				if not Steps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+				Defaults(r)
+				if not Steps.Cine(r, false) then return end
+				local up = r:WaitStable(function()
+					local section = _G.ScenarioObjectiveTracker
+					return section and ns.Flag(section:IsVisible()) and (Num(section:GetEffectiveAlpha()) or 0) > 0.95
+				end, 1, 15)
+				Log(r, "CineMode off")
+				r:Verdict(up, "the scenario section shows with CineMode off")
+				if not up then return end
+				whole = {}
+				EachPart(function(part, _, alpha) if alpha and alpha > 0.1 then whole[part] = alpha end end)
+				r:Shot("CineMode off", { behind = _G.ScenarioObjectiveTracker })
+			end },
+			{ key = "hidden", title = "CineMode on, as it comes: hidden", proven = "qc575 2026-12-26, retail, Windrunner Spire", handsOff = true, run = function(r)
+				if not Ready(r) or not ns.TestSteps.Cine(r, true) then return end
+				local gone = Hidden(r)
+				Log(r, "CineMode on, defaults")
+				r:Verdict(gone, "CineMode stays on in a dungeon and hides the whole tracker (what the player sees)")
+				r:Shot("CineMode on, defaults")
+			end },
+			{ key = "progress", title = "progress brings the boss list", proven = "qc575 2026-12-26, retail, Windrunner Spire", handsOff = true, run = function(r)
+				if not Ready(r) or not ns.TestSteps.Cine(r, true) then return end
+				if not Hidden(r) then return r:Skip("the tracker never hid: nothing to reveal") end
+				ns.TestQuestReveal("scenario")
+				local up = r:WaitStable(Back, 0.5, 5)
+				Log(r, "scenario reveal")
+				r:Verdict(up, "a scenario reveal shows the section whole: " .. tostring(select(2, Back()) or "all parts back"))
+				r:Verdict(Hidden(r), "and it hides again after")
+			end },
+			{ key = "instances", title = "a quest's reveal, then the row's Instances tick", proven = "qc575 2026-12-26, retail, Windrunner Spire", handsOff = true, run = function(r)
+				if not Ready(r) or not ns.TestSteps.Cine(r, true) then return end
+				if not Hidden(r) then return r:Skip("the tracker never hid") end
+				local quest = ns.PerfQuestReveal()
+				if not quest then ns.TestQuestReveal(1) end
+				r:Sleep(0.4)
+				r:Log("quest revealed: " .. tostring(quest or "none drawn, a made up one"))
+				Log(r, "during the quest's reveal")
+				Tick(r, "instanceShow", true)
+				local up = r:WaitStable(Back, 1, 15)
+				Log(r, "Instances ticked")
+				r:Verdict(up and ns.lastCinematic, "Instances ticked: the boss list is back whole, still in CineMode: "
+					.. tostring(select(2, Back()) or "all parts back"))
+				r:Shot("Instances ticked", { behind = _G.ScenarioObjectiveTracker })
+				Tick(r, "instanceShow", nil)
+			end },
+			{ key = "exit", title = "a quest's reveal, then Exit CineMode in dungeons", proven = "qc575 2026-12-26, retail, Windrunner Spire", handsOff = true, run = function(r)
+				if not Ready(r) or not ns.TestSteps.Cine(r, true) then return end
+				if not Hidden(r) then return r:Skip("the tracker never hid") end
+				if not ns.PerfQuestReveal() then ns.TestQuestReveal(1) end
+				r:Sleep(0.4)
+				r:Set("offInDungeons", true)
+				local up = r:WaitStable(function() return not ns.lastCinematic and Back() end, 1, 15)
+				Log(r, "Exit CineMode: Dungeons")
+				r:Verdict(up, "Dungeons ticked under Exit CineMode: the boss list is back whole: "
+					.. tostring(select(2, Back()) or "all parts back"))
+				r:Set("offInDungeons", false)
+			end },
+		},
+	})
+end
