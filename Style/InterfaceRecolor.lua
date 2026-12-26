@@ -204,6 +204,9 @@ end
 
 -- What we've tinted, and the game setting its color again over ours.
 local tinted, hooked = {}, {}
+-- The game's own color and grey under a tint of ours, { r, g, b, grey }, kept as the game sets them again: what a
+-- texture goes back to. (A color that can't be read is white, as most of this art is.)
+local gameLook = setmetatable({}, { __mode = "k" })
 local busy = false
 local function Apply(texture)
 	local color = tinted[texture]
@@ -213,6 +216,11 @@ local function Apply(texture)
 	texture:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
 	busy = false
 end
+local function KeepColor(look, r, g, b)
+	if type(Plain(r)) == "number" and type(Plain(g)) == "number" and type(Plain(b)) == "number" then
+		look[1], look[2], look[3] = r, g, b
+	end
+end
 local function Again(texture)
 	if busy or not tinted[texture] then return end
 	-- (Keeps the alpha the game gave it: a tab fades, a button greys.)
@@ -220,22 +228,40 @@ local function Again(texture)
 	if okColor and type(Plain(a)) == "number" then tinted[texture][4] = a end
 	Apply(texture)
 end
+local function ColorAgain(texture, r, g, b)
+	if busy or not tinted[texture] then return end
+	if gameLook[texture] then KeepColor(gameLook[texture], r, g, b) end
+	Again(texture)
+end
+local function GreyAgain(texture, grey)
+	if busy or not tinted[texture] then return end
+	if gameLook[texture] and type(Plain(grey)) == "boolean" then gameLook[texture][4] = grey end
+	Again(texture)
+end
 local function Tint(texture, color, groupKey)
 	if color then
-		local okColor, _, _, _, a = pcall(texture.GetVertexColor, texture)
+		local okColor, r, g, b, a = pcall(texture.GetVertexColor, texture)
+		if not tinted[texture] then
+			local look = { 1, 1, 1, false }
+			if okColor then KeepColor(look, r, g, b) end
+			local okGrey, grey = pcall(function() return texture:IsDesaturated() end)
+			look[4] = okGrey and Plain(grey) == true
+			gameLook[texture] = look
+		end
 		tinted[texture] = { color[1], color[2], color[3], okColor and Plain(a) or 1, group = groupKey }
 		if not hooked[texture] then
 			hooked[texture] = true
-			hooksecurefunc(texture, "SetVertexColor", Again)
-			hooksecurefunc(texture, "SetDesaturated", Again)
+			hooksecurefunc(texture, "SetVertexColor", ColorAgain)
+			hooksecurefunc(texture, "SetDesaturated", GreyAgain)
 		end
 		Apply(texture)
 	elseif tinted[texture] then
 		local alpha = tinted[texture][4] or 1
-		tinted[texture] = nil
+		local look = gameLook[texture]
+		tinted[texture], gameLook[texture] = nil, nil
 		busy = true
-		texture:SetDesaturated(false)
-		texture:SetVertexColor(1, 1, 1, alpha)
+		texture:SetDesaturated(look[4])
+		texture:SetVertexColor(look[1], look[2], look[3], alpha)
 		busy = false
 	end
 end
