@@ -242,10 +242,11 @@ local function UnitPartItem(parent, info, at)
 		partLabels = {}
 		for _, each in ipairs(ns.UnitPartLabels and ns.UnitPartLabels() or {}) do partLabels[each[1]] = each[2] end
 	end
-	local page = "Standard Frames"
+	local page, rowId = why.FramePage(parent.key), "row:" .. tostring(info.key)
 	local reasons, status = {}, "shown"
-	local function Add(state, text, where)
-		reasons[#reasons + 1] = { state = state, text = text, page = where }
+	local function Add(state, text, where, setting)
+		reasons[#reasons + 1] = { state = state, text = text, page = where,
+			setting = setting or where == page and rowId or nil }
 	end
 	if info.over == "hide" then
 		status = "hidden"
@@ -253,7 +254,7 @@ local function UnitPartItem(parent, info, at)
 	elseif info.over then
 		Add("on", L["The Style hub's Overrides tab keeps it shown, whatever its row says"], "Style Overrides")
 	elseif info.pageOff then
-		Add("on", L["The switch on the Interface page's General icon is off, so every part shows as the game has it"], page)
+		Add("on", L["The Unit Frames page is off, so every part shows as the game has it"], page, "showInUnits")
 	else
 		status = (info.hidden or info.held) and "hidden" or "shown"
 		if info.held then
@@ -287,7 +288,7 @@ local function UnitPartItem(parent, info, at)
 	return { key = "part:" .. tostring(parent.key) .. ":" .. info.part, parent = parent, entry = parent.entry,
 		title = partLabels[info.part] or info.part, status = status, kind = Kind(status), reasons = reasons,
 		main = MainReason(reasons), section = parent.section, sectionLabel = parent.sectionLabel, at = at,
-		settingsPage = page, back = status == "hidden" and BackText(reasons) or nil }
+		settingsPage = page, rowId = rowId, back = status == "hidden" and BackText(reasons) or nil }
 end
 
 -- Whether a row passes the filter chip (All, Showing, Hidden...).
@@ -445,7 +446,7 @@ local function InterfaceTops()
 					or L["For example: no target, no group, or it's switched off in the game's own options or by another addon"] })
 			end
 			local section, at, parent = RowPlace(key)
-			byKey[key] = { key = key, entry = info.entry, title = tostring(title), status = status, kind = Kind(status),
+			byKey[key] = { key = key, rowId = "row:" .. tostring(key), entry = info.entry, title = tostring(title), status = status, kind = Kind(status),
 				reasons = reasons, main = MainReason(reasons), section = section, sectionLabel = section == "raid" and raidLabel or L[SECTION_LABEL[section]],
 				at = at, parentKey = parent, addons = marks and marks[key],
 				back = status == "hidden" and BackText(reasons) or nil }
@@ -721,7 +722,7 @@ local function ReportItem(out, item)
 		item.right and ("  (" .. Bare(item.right) .. ")") or "")
 	for _, reason in ipairs(item.reasons) do
 		out[#out + 1] = ("%s    %s %s%s"):format(pad, reason.state == "on" and "+" or (reason.state == "block" and "x") or "-",
-			Bare(reason.text), reason.page and (" (" .. ns.PageLabel(reason.page) .. ")") or "")
+			Bare(reason.text), reason.page and (" (" .. why.Where(reason.page) .. ")") or "")
 	end
 end
 
@@ -905,8 +906,9 @@ local function FillDetail(view, item)
 		line.text:SetText(reason.text)
 		line.text:SetTextColor(off and 0.62 or 1, off and 0.58 or 1, off and 0.52 or 1)
 		line.page, line.setting = reason.page, reason.setting
-		line.where:SetText(reason.page and L["Settings: %s"]:format(ns.PageLabel(reason.page)) or "")
+		line.where:SetText(reason.page and L["Settings: %s"]:format(why.Where(reason.page)) or "")
 		line.text:SetWidth(width - 32)
+		line.where:SetWidth(width - 32)
 		local height = line.text:GetStringHeight() + (reason.page and line.where:GetStringHeight() + 2 or 0) + 2
 		line:ClearAllPoints()
 		line:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -y)
@@ -928,7 +930,7 @@ local function FillDetail(view, item)
 		detail.showText:ClearAllPoints()
 		detail.showText:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -(y + 6))
 		detail.showText:SetText(done and L["Done: Always is ticked on %s's row. Undo puts it back."]:format(item.title)
-			or L["Show it ticks Always on %s's row (Standard Frames), so it shows all through CineMode. Nothing else changes, and you can undo it."]:format(item.title))
+			or L["Show it ticks Always on %s's row, so it shows all through CineMode. Nothing else changes, and you can undo it."]:format(item.title))
 		y = y + 6 + detail.showText:GetStringHeight() + 4
 		local button = done and detail.undoIt or detail.showIt
 		button:ClearAllPoints()
@@ -937,9 +939,10 @@ local function FillDetail(view, item)
 	end
 	detail.open:ClearAllPoints()
 	detail.open:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -(y + 4))
-	-- (The page of what's doing it now, else the row's own.)
-	detail.open.page = (item.main and item.main.page) or item.settingsPage or why.FramePage(item.key)
-	detail.open.setting = item.main and item.main.page == detail.open.page and item.main.setting or nil
+	-- (A frame's or its part's own row; else the page of what's doing it now, else the item's own. What
+	-- else has a hand in a frame is linked from its own line.)
+	detail.open.page = not item.rowId and item.main and item.main.page or item.settingsPage or why.FramePage(item.key)
+	detail.open.setting = item.rowId or item.main and item.main.page == detail.open.page and item.main.setting or nil
 	detail:SetWidth(width)
 	y = y + 4 + 22 + 10
 	detail:SetHeight(y)

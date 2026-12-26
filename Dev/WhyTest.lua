@@ -830,3 +830,123 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug whylinks: where the links of the Inspect card and the Why window land in the real menu
+-- (B203: Open settings opened Interface > General, not the frame's own row). Nothing to do: for a row of
+-- each kind it puts the card up on the frame, clicks Open settings, and checks the menu shows the row's
+-- page with the row itself on screen (a screenshot of each card and landing); then the same from a card's
+-- line and from the window's button. Offline, every row: Tools/offline/whylinksmatrix.lua.
+local LINK_ROWS = { "player", "minimap", "chat", "mainbar", "buffs", "quests" }
+
+-- Whether a control is on screen, whole in every list it scrolls in.
+local function InSight(frame)
+	if not (frame and frame:IsVisible()) then return false, "not shown" end
+	local top, bottom = frame:GetTop(), frame:GetBottom()
+	local object = frame:GetParent()
+	while object and top and bottom do
+		if object:GetObjectType() == "ScrollFrame" and object:GetTop() and object:GetBottom()
+			and (top > object:GetTop() + 6 or bottom < object:GetBottom() - 6) then
+			return false, "scrolled out of sight"
+		end
+		object = object:GetParent()
+	end
+	return true, "in sight"
+end
+
+local function EntryOfRow(key)
+	local _, first = ns.why.RowEntries()
+	return first[key] and first[key].entry
+end
+
+-- Clicks a link and checks it ends at a row.
+local function Landing(r, what, key, click)
+	local asked = GetTime()
+	click()
+	r:Sleep(0.3)
+	for _ = 1, 47 do
+		if (ns.findSettledAt or 0) >= asked then break end
+		r:Sleep(0.1)
+	end
+	r:Sleep(0.3)
+	local found = ns.FindEntryOf("row:" .. key)
+	local want = found and found.page and found.page.key
+	local shown = ns.ShownOptionsPage()
+	local ok, why = InSight(found and found.edges and found.edges.top)
+	r:Verdict(want ~= nil and shown == want and ok, ("%s, %s: the menu shows %s (want %s), its row %s"):format(what, key,
+		tostring(shown), tostring(want), why))
+	r:Shot("whylinks " .. what .. " " .. key, { behind = _G.SettingsPanel })
+	ns.TestKit.CloseSettings()
+	r:Sleep(0.5)
+end
+
+local function OutOfFight(r)
+	if InCombatLockdown() then
+		r:Fail("in a fight: settings can't open")
+		return false
+	end
+	return true
+end
+
+ns.TestKit.Define({
+	name = "whylinks",
+	key = "whyLinksTest",
+	title = "Why links",
+	about = "the links of /cine why's card and window land on the frame's own row: nothing to do",
+	needs = "Out of a fight",
+	cineMode = true,
+	gamepad = false,
+	files = { "UI/Why.lua", "UI/WhyPanel.lua" },
+	finish = function()
+		if ns.whyPicking then ns.ToggleInspect() end
+		if _G.CinematicWhyWindow then _G.CinematicWhyWindow:Hide() end
+		if _G.SettingsPanel and _G.SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+	end,
+	steps = {
+		{ key = "card", title = "the card's Open settings, a row of each kind", run = function(r)
+			if not OutOfFight(r) then return end
+			for _, key in ipairs(LINK_ROWS) do
+				local entry = EntryOfRow(key)
+				if not entry then
+					r:Skip(key .. ": no such frame on this character")
+				else
+					local card = ns.WhyCardForTest(entry)
+					r:Sleep(1)
+					r:Log(("%s card: %s | %s"):format(key, Bare(card.title:GetText()), Bare(card.row:GetText())))
+					for _, line in ipairs(card.lines) do
+						if line:IsShown() then r:Log(("   %s | %s"):format(Bare(line.text:GetText()), Bare(line.where:GetText()))) end
+					end
+					r:Shot("whylinks card " .. key)
+					Landing(r, "card button", key, function() card.open:Click() end)
+				end
+			end
+		end },
+		{ key = "line", title = "a line of the card", run = function(r)
+			if not OutOfFight(r) then return end
+			for _, key in ipairs(LINK_ROWS) do
+				local entry = EntryOfRow(key)
+				local card = entry and ns.WhyCardForTest(entry)
+				if card then r:Sleep(1) end
+				for _, line in ipairs(card and card.lines or {}) do
+					if line:IsShown() and line.setting == "row:" .. key then
+						r:Log("clicked: " .. Bare(line.text:GetText()))
+						return Landing(r, "card line", key, function() line:Click() end)
+					end
+				end
+			end
+			r:Skip("no frame has a line about its own row right now")
+		end },
+		{ key = "window", title = "the window's Open settings", run = function(r)
+			if not OutOfFight(r) then return end
+			if ns.whyPicking then ns.ToggleInspect() end
+			ns.WhyWindowTab("interface", "player")
+			r:Sleep(1)
+			r:Shot("whylinks window player")
+			local label, button = ns.L["Open settings"], nil
+			for _, each in ipairs(Under(_G.CinematicWhyWindow, function(c)
+				return c.page and c.setting == "row:player" and c.GetText and c:GetText() == label and c:IsVisible()
+			end)) do button = each end
+			if not button then return r:Fail("no Open settings button for the Player frame's row in the window") end
+			Landing(r, "window button", "player", function() button:Click() end)
+		end },
+	},
+})

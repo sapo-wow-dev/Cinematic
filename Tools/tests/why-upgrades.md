@@ -17,3 +17,6 @@ Covers: the probe lines of one run answer all three; no code besides the Dev ste
 Broke: `status` (list says HIDDEN while the picked entry's note says target 1); `back` (test bug).
 Not known: whether the list reads another entry of the row (Action bar 1 has several) whose note says 0, or reads the picked one.
 Covers: the per-entry probe lines and the entry line at the check settle it in one run.
+
+# Why links (whylinks, B203), 2026-12-26
+- q7ce2 (Forever, run 1): 8/8, 0 errors, all 15 shots opened. The card's Open settings on six rows, a card line and the window's button each land on the row, on screen. The first landing's shot (Player frame) has no glow on the row; the other seven have it. Settled: the links land in the real menu. Not run in game on retail (offline matrix only).

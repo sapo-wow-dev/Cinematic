@@ -95,11 +95,41 @@ local function RowLabel(key)
 	return (type(key) == "string" and key:match("^extra:(.+)")) or key
 end
 
+-- The settings page each row's line is on, by its section (item.page, Frames.lua's ROW_SECTIONS). A new
+-- section needs its page here: Tools/offline/whylinks.lua fails without. (Every row said "Standard Frames"
+-- till 2026-12-26, a page with no rows on it since they moved to their own: a player's report, B203.)
+local SECTION_PAGE = { units = "HUD:units", playercast = "HUD:units", highlight = "HUD:units", prd = "HUD:prd",
+	party = "HUD:party", rsparty = "HUD:party", raid = "HUD:party", bars = "HUD:bars", chat = "HUD:chat",
+	minimap = "HUD:minimap", quests = "HUD:quests", buffs = "HUD:buffs", combat = "HUD:combat",
+	cdm = "Cooldown Manager", swingtimer = "HUD:swingtimer", interface = "HUD:interface", gamepad = "Gamepad" }
+local rowPage -- [row key] = its page, made at the first ask
 local function FramePage(key)
 	if type(key) ~= "string" then return "Standard Frames" end
 	if key:find("^page:") then return key:sub(6) end
 	if key:find("^tooltip:") then return "Tooltips" end
-	return (key:find("^extra:") or key:find("^addon:")) and "Advanced Frames" or "Standard Frames"
+	if key:find("^extra:") or key:find("^addon:") then return "Advanced Frames" end
+	if not rowPage then
+		rowPage = {}
+		for _, item in ipairs(ns.COMBAT_SHOW) do rowPage[item.key] = SECTION_PAGE[item.page or false] end
+	end
+	return rowPage[key] or "Standard Frames"
+end
+
+-- A page as a player finds it: "Interface > Unit Frames" (one moved into another: that one). Kept per page.
+local whereKept = {}
+local function Where(page)
+	local kept = whereKept[page]
+	if kept then return kept end
+	local now = ns.ShowPageOfOld and ns.ShowPageOfOld(page) or ns.MOVED_PAGES and ns.MOVED_PAGES[page] or page
+	local band = ns.BAND_SWITCH and ns.BAND_SWITCH[now] -- (Auto Cams: a page named by its band, "Camera/Cameras")
+	local crumbs = {}
+	for _, crumb in ipairs(ns.PagePath and ns.PagePath(now).crumbs or NONE) do
+		if not crumb:find("^HUD:") then crumbs[#crumbs + 1] = crumb end -- (a group's id, no page: "HUD:cdm")
+	end
+	local where = band and L[band.hub] .. " > " .. L[band.label]
+		or #crumbs > 0 and table.concat(crumbs, " > ") or ns.PageLabel(now)
+	whereKept[page] = where
+	return where
 end
 
 local function TriggerLabel(key)
@@ -263,7 +293,7 @@ local function TriggerWaits(key, n, row)
 		return text
 	elseif key == "ping" or key == "tracking" then
 		if tick.revealOff then
-			return L["%s: not here, by Works in (Minimap page, Reveal tab)"]:format(TriggerLabel(key))
+			return L["%s: not here, by Works in (Minimap page)"]:format(TriggerLabel(key))
 		end
 		if key == "ping" then return L["Shows when someone in your group pings the minimap"] end
 		return tick.trackingPaused and L["Tracking doesn't count here (Except in), but a Reveal still does"]
@@ -372,7 +402,7 @@ local function AdvancedNow(entry, n, out)
 		end
 	end
 	if entry.group == "minimap" and tick.revealOff and not n.hovered then
-		Add(out, "block", L["Works in (Reveal tab) leaves it down here: no reveal or ping brings it up"],
+		Add(out, "block", L["Works in (Minimap page) leaves it down here: no reveal or ping brings it up"],
 			"Minimap", "row:" .. ns.MINIMAP_REVEAL_ROW)
 	end
 end
@@ -475,7 +505,7 @@ function ColumnsOf(key, out, always, anyFight, page)
 		found = true
 	end
 	if fighting and not calm and ns.FightHold(key) and not always then
-		Add(out, "block", L["Held back at the fight's start while you're at rest (Unit Frames page, Keep up)"],
+		Add(out, "block", L["Held back at the fight's start while you're at rest (Wait at pull)"],
 			"Personal Resources", "fightWaitPull")
 	end
 	if not found then
@@ -795,7 +825,7 @@ function Explain(entry)
 		Add(out, "on", L["Its group is kept up through the death camera"])
 	end
 	if n.follows and not n.followsUp then
-		Add(out, "block", L["It goes with the %s row, which is hidden"]:format(RowLabel(n.follows)), FramePage(n.follows))
+		Add(out, "block", L["It goes with the %s row, which is hidden"]:format(RowLabel(n.follows)), FramePage(n.follows), "row:" .. n.follows)
 	end
 	if entry.group == "swing" and ns.IsSwingBarUnused and ns.IsSwingBarUnused(entry.name) then
 		Add(out, "block", L["This swing bar isn't in use"], "Swing timer")
@@ -923,7 +953,7 @@ function Explain(entry)
 			if reason.state ~= "off" then doing = true break end
 		end
 		if not doing then
-			table.insert(out, 1, { state = "block", page = FramePage(key),
+			table.insert(out, 1, { state = "block", page = FramePage(key), setting = "row:" .. tostring(key),
 				text = L["CineMode hides it: nothing ticked on its row applies right now"] })
 		end
 	end
@@ -1089,9 +1119,11 @@ end
 local LINE_WIDTH = 300
 local Stop, Refresh -- (below)
 
-local function OpenPage(page)
+-- (setting: the id of what the line is about, its row or a setting: its page opened there, glowing. In a
+-- fight, or with none found, the page alone: ns.OpenOptionsAt.)
+local function OpenPage(page, setting)
 	Stop()
-	ns.OpenOptions(page)
+	if setting and ns.OpenOptionsAt then ns.OpenOptionsAt(page, nil, setting) else ns.OpenOptions(page) end
 end
 
 -- Stopped by hand (right-click, Escape, the card's close button): back to the
@@ -1115,12 +1147,13 @@ local function ReasonLine(index)
 	line.text:SetJustifyH("LEFT")
 	line.where = line:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	line.where:SetPoint("TOPLEFT", line.text, "BOTTOMLEFT", 0, -2)
+	line.where:SetWidth(LINE_WIDTH)
 	line.where:SetJustifyH("LEFT")
 	local glow = line:CreateTexture(nil, "HIGHLIGHT")
 	glow:SetAllPoints()
 	glow:SetColorTexture(1, 0.82, 0, 0.08)
 	line:SetScript("OnClick", function(self)
-		if self.page then OpenPage(self.page) end
+		if self.page then OpenPage(self.page, self.setting) end
 	end)
 	card.lines[index] = line
 	return line
@@ -1188,7 +1221,7 @@ local function MakeCard()
 	card.row = card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	card.row:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -4)
 	card.lines, card.headings, card.headingsUsed = {}, {}, 0
-	card.open = CardButton(L["Open settings"], function() OpenPage(card.page) end)
+	card.open = CardButton(L["Open settings"], function() OpenPage(card.page, card.setting) end)
 	card.print = CardButton(L["Print to chat"], PrintCard)
 	card.open:SetPoint("BOTTOMLEFT", 16, 14)
 	card.print:SetPoint("LEFT", card.open, "RIGHT", 8, 0)
@@ -1226,11 +1259,13 @@ function Refresh()
 	elseif picked.unmanaged then
 		card.row:SetText(L["Made by %s"]:format(picked.unmanaged))
 	elseif picked.own then
-		card.row:SetText(L["Cinematic's own, %s page"]:format(ns.PageLabel(picked.page)))
+		card.row:SetText(L["Cinematic's own, %s page"]:format(Where(picked.page)))
 	else
-		card.row:SetText(L["%s row, %s page"]:format(RowLabel(key) or title, L[FramePage(key)]))
+		card.row:SetText(Where(FramePage(key))) -- (the row there has the card's title)
 	end
 	card.page = FramePage(key)
+	-- (A frame's own row; another page's frame (a card, a tooltip) or an unsupported addon's has none.)
+	card.setting = not (picked.tooltip or picked.unmanaged or picked.own) and "row:" .. tostring(key) or nil
 	card.changes:SetShown(not (picked.tooltip or picked.unmanaged or picked.own) and picked.frame ~= nil)
 	card.headingsUsed = 0
 	for _, heading in ipairs(card.headings) do heading:Hide() end
@@ -1260,8 +1295,8 @@ function Refresh()
 		line.text:SetText(reason.text)
 		line.text:SetTextColor(reason.state == "off" and 0.62 or 1, reason.state == "off" and 0.58 or 1,
 			reason.state == "off" and 0.52 or 1)
-		line.page = reason.page
-		line.where:SetText(reason.page and L["Settings: %s"]:format(ns.PageLabel(reason.page)) or "")
+		line.page, line.setting = reason.page, reason.setting
+		line.where:SetText(reason.page and L["Settings: %s"]:format(Where(reason.page)) or "")
 		local lineHeight = line.text:GetStringHeight() + (reason.page and line.where:GetStringHeight() + 2 or 0) + 2
 		line:ClearAllPoints()
 		line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
@@ -1483,6 +1518,12 @@ function ns.ToggleInspect()
 	ns.whyPicking, ns.whyLook = true, {}
 	overlay:Show()
 end
+-- (For the dev copy's test run (WhyTest.lua): the card up on a frame, as a click on it does.)
+function ns.WhyCardForTest(entry)
+	if not ns.whyPicking then ns.ToggleInspect() end
+	Pick(entry)
+	return card
+end
 
 -- One entry for each row of frames, for the lists of them all (the Why window
 -- and the Why Is It Showing? page, WhyPanel.lua): the first that's on screen, else the first.
@@ -1522,7 +1563,7 @@ end
 -- For WhyPanel.lua, the Why window and page.
 ns.why = {
 	Explain = Explain, RowEntries = RowEntries, LookAtRows = LookAtRows, LookAway = LookAway,
-	RowItem = RowItem, RowKey = RowKey, FramePage = FramePage, EntryRect = EntryRect, StatusText = StatusText,
+	RowItem = RowItem, RowKey = RowKey, FramePage = FramePage, Where = Where, EntryRect = EntryRect, StatusText = StatusText,
 	MakeBox = MakeBox, PlaceOver = PlaceOver, ICON = ICON, Columns = Columns,
 	NOTE_FRESH = NOTE_FRESH, NOTE_REFRESH = NOTE_REFRESH,
 }
