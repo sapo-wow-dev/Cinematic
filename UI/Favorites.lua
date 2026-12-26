@@ -44,11 +44,19 @@ function ns.Favorites() return List() end
 function ns.FavoriteStarArt() return starArt end
 
 -- (A page's name as shown, and where it is: its hub, for a tile.)
+-- (A page that went into another, starred before: that page's, or the tile said "HUD:cdm". It opens it too,
+-- ns.OpenOptions. Checkup 2026-12-26.)
+local CDM = "Cooldown Manager"
+local GONE = { ["HUD:cdm"] = CDM, ["Cooldown Settings"] = CDM, ["Cooldown Manager Style"] = CDM }
+local function Now(name)
+	return ns.ShowPageOfOld and ns.ShowPageOfOld(name) or ns.MOVED_PAGES and ns.MOVED_PAGES[name] or GONE[name] or name
+end
 local function LabelOf(name)
+	name = Now(name)
 	return ns.PageTileLabel and ns.PageTileLabel(name) or L[name]
 end
 local function WhereOf(name)
-	local hub = ns.PageHub and ns.PageHub(name)
+	local hub = ns.PageHub and ns.PageHub(Now(name))
 	return hub and L[hub] or L["Cinematic"]
 end
 
