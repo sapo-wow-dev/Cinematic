@@ -1,8 +1,6 @@
--- Cinematic: the Camera hub's General page as a camera manager. Every camera
--- (each built-in script, then yours) as an icon; a click opens a folder tab of
--- its own beside General with its script and the Scenes rows that play it,
--- each a link to its place on the Scripts or Scenes page. The General tab
--- again closes the camera's tab. (Built from Options.lua's CreateCamerasPanel.)
+-- Cinematic: the Camera hub's General page. The Special Cams, every camera that plays by itself (built in, then
+-- yours) and the rest of the hub's switches as rows; a camera's click opens its page on Auto Cams (AutoCamsPage.lua).
+-- (Built from Options.lua's CreateCamerasPanel.)
 local _, ns = ...
 local _, _, C_Timer = ns.TimedFile("Camera/CameraManager.lua")
 ns.Module("cameras", function() -- (the rest of this file: only with Cameras loaded, Modules.lua)
@@ -17,10 +15,7 @@ local WIDTH = 568
 local TILE_W, TILE_H, TILE_GAP, COL_GAP, PER_ROW = 277, 24, 2, 14, 2
 local HEAD_H, HEAD_GAP, GROUP_GAP, ICON = 20, 6, 16, 18
 local SWITCH_W, SWITCH_H = 32, 16
-local LINK_H = 40
 local NONE_COLOR = { 0.85, 0.35, 0.28 }
-local PLAIN_COLOR = { 0.6, 0.6, 0.6 }
-local OFF_COLOR = { 0.45, 0.45, 0.45 }
 
 -- Each built-in camera's icon (by script id); yours have one you pick, or
 -- the spyglass.
@@ -34,24 +29,28 @@ local ICONS = {
 	chat = 132305, -- (a file ID: the blue face in flames, picked in game)
 }
 local MINE_ICON = "Interface\\Icons\\INV_Misc_Spyglass_02"
-local SCRIPT_ICON = "Interface\\Icons\\INV_Scroll_05"
 local function IconOf(script) return script.icon or ICONS[script.id] or MINE_ICON end
-ns.CameraIcon = IconOf -- (the minimap button's Cameras in use)
+ns.CameraIcon = IconOf -- (the minimap button's Cameras in use, Auto Cams)
 
 -- A row's camera value and the script that is it (CameraRows.lua's values:
 -- a built-in camera's, true for the Die row's, "script:<id>" for a script).
 local VALUE_SCRIPT = { cozy = "cozy", vista = "vista", fish = "fish", afk = "afk", tele = "tele", flight = "flight",
 	quest = "quest", walk = "walk", run = "run", [true] = "death", death = "death", chat = "chat" }
 -- Scripts that run inside another camera's, not cameras of their own: a
--- flight's fly-bys. Off the grid; on their camera's tab under its script.
-local INSIDE = { flight = "flyby" }
-local INNER = {}
-for _, id in pairs(INSIDE) do INNER[id] = true end
+-- flight's fly-bys. Off the grid; on their camera's page, under + More.
+local INNER = { flyby = true }
 -- (And the Skyriding Cam page's own: it plays it, made from that page, so it
 -- isn't a camera to pick for a scene. Its settings are all on that page.)
 INNER.skyride = true
 
--- Every Scenes row that plays each script: uses[id] = { { row } ... }.
+-- The camera (a script's id) a scene's camera value is, or nil.
+function ns.CameraOfValue(value)
+	if ns.ShotBase then value = ns.ShotBase(value) end
+	return ns.IsScriptCamera(value) and value:sub(8) or VALUE_SCRIPT[value]
+end
+
+-- Every Scenes row that plays each script: uses[id] = { { row } ... }. (Not the Die row with its own camera: Death
+-- Vision's. Hearthstone's isn't in the order unless it's a scene of your own: Teleport Vision's.)
 local function Uses()
 	local uses = {}
 	local function Add(id, row)
@@ -62,24 +61,11 @@ local function Uses()
 		local trigger = ns.CameraRowTrigger(row)
 		local value = ns.CameraRowValue(row, "camera")
 		if trigger and value ~= trigger.off then
-			if ns.ShotBase then value = ns.ShotBase(value) end
-			local id = ns.IsScriptCamera(value) and value:sub(8) or VALUE_SCRIPT[value]
-			if id then Add(id, row) end
+			local id = ns.CameraOfValue(value)
+			if id and not ns.VisionOwnsScene(row) then Add(id, row) end
 		end
 	end
 	return uses
-end
-
--- How many scenes play a camera, in words, and the color for it: with them
--- all ticked off, that says so.
-local function ScenesLine(uses, none)
-	local on = 0
-	for _, use in ipairs(uses) do
-		if ns.CameraRowOn(use.row) then on = on + 1 end
-	end
-	if #uses == 0 then return none, NONE_COLOR end
-	if on == 0 then return #uses == 1 and L["Scene off"] or L["%d scenes off"]:format(#uses), OFF_COLOR end
-	return #uses == 1 and L["1 scene"] or L["%d scenes"]:format(#uses), PLAIN_COLOR
 end
 
 -- Whether a camera plays at all, not how (2026-12-06, the user: the scenes
@@ -117,6 +103,7 @@ local function FlipCamera(id)
 	end
 	db.groupKept[key] = not turnOn and keep or nil
 end
+ns.FlipAutoCamera = FlipCamera -- (Auto Cams' page: AutoCamsPage.lua)
 -- Why no camera's switch can be used now (the Camera page's switch off, or the
 -- Scenes page's: no scene plays a camera then), or nil.
 local function HeldWhy()
@@ -166,7 +153,7 @@ local function Tile(parent, kit, onClick)
 			return
 		end
 		if self.script and self.script.desc then GameTooltip:AddLine(self.script.desc, 1, 1, 1, true) end
-		GameTooltip:AddLine(self.script and L["Click to see its script and the scenes that play it."]
+		GameTooltip:AddLine(self.script and L["Click to open its page."]
 			or L["A new camera of yours, with a few steps to start from."], 0.8, 0.8, 0.8, true)
 		if self.script and MenuUtil and MenuUtil.CreateContextMenu then
 			GameTooltip:AddLine(L["Right-click to copy it, or to rename, describe, change the icon of or delete one of yours."],
@@ -218,47 +205,8 @@ local function TileSwitch(tile, on, why, flip)
 	switch:Show()
 end
 
--- A line on the camera's tab that opens something: an icon, a name, a line
--- under it, and where it goes on the right.
-local function LinkRow(parent, kit)
-	local row = CreateFrame("Button", nil, parent)
-	row:SetSize(WIDTH, LINK_H)
-	local bg = row:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints()
-	bg:SetColorTexture(1, 1, 1, 0.04)
-	local hover = row:CreateTexture(nil, "HIGHLIGHT")
-	hover:SetAllPoints()
-	hover:SetColorTexture(1, 0.82, 0, 0.1)
-	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(28, 28)
-	row.icon:SetPoint("LEFT", 6, 0)
-	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	row.go = kit.Label(row, "GameFontNormalSmall", "")
-	row.go:SetPoint("RIGHT", -10, 0)
-	row.title = kit.Label(row, "GameFontHighlight", "")
-	row.title:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, 0)
-	row.title:SetPoint("RIGHT", row.go, "LEFT", -10, 0)
-	row.title:SetJustifyH("LEFT")
-	row.title:SetWordWrap(false)
-	row.sub = kit.Label(row, "GameFontDisableSmall", "")
-	row.sub:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 8, 0)
-	row.sub:SetPoint("RIGHT", row.go, "LEFT", -10, 0)
-	row.sub:SetJustifyH("LEFT")
-	row.sub:SetWordWrap(false)
-	return row
-end
-
--- canvas, content: the General page's; title, intro, switch: what's on it
--- now (hidden off the General tab); helper: the Special Cams' cards, over
--- the cameras on General.
--- (2026-12-06, the user: players saw scripts, scenes and triggers first and
--- got confused; General is the cameras that play by themselves, then the
--- Special Cams. 2026-12-18, the user: the Advanced tab, with the Scenes,
--- Triggers and Scripts cards, goes: Auto Cams' lines in the left list open
--- those pages.)
--- Tabs: 1 General, 2 the open camera's.
-local GENERAL, CAMERA = 1, 2
-local active -- (the camera page last used, for the popups made once: see `me` in ns.CameraManager)
+local active -- (the camera page last used, for the popups made once: ns.CameraPopups)
+function ns.UseCameraPage(page) active = page end
 
 -- A page's gold group headings (a line after the text, a tip on hover): Head(n, text,
 -- tip) is the n-th, made as needed and reused (cameras come and go); groupHeads: all.
@@ -314,42 +262,60 @@ local function PanelBack(grid)
 	Line("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
 end
 
--- The Camera hub's General page (2026-12-18, the user: "auto cams rows were removed from this
--- page", the full rows): the Special Cams, the Automatic cameras and Your cams as rows, the
--- page's switch twinned on its tab. The same rows as Auto Cams' page (ns.CameraManager draws
--- both); Scenes, Triggers and Scripts stay Auto Cams' cards.
--- Cost: nothing per frame; the rows made at the page's first need, repainted with its Refresh.
-function ns.SpecialCamsPage(kit, canvas, content, title, intro, switch)
-	return ns.CameraManager(kit, canvas, content, title, intro, switch, nil, nil, nil, true)
+-- The popups for a camera of yours, made once: they act on the page last used (ns.UseCameraPage), General or Auto Cams.
+function ns.CameraPopups()
+	if not ns.NamePopup or StaticPopupDialogs.CINEMATIC_CAMERA_RENAME then return end
+	StaticPopupDialogs.CINEMATIC_CAMERA_RENAME = ns.NamePopup(L["Rename the camera:"], function(text, id)
+		local mine = ns.MyCameraScript(id)
+		text = text and text:gsub("|", ""):match("^%s*(.-)%s*$")
+		if not mine or not text or text == "" then return end
+		mine.name = text
+		if active then active.Changed() end
+	end, { initial = function(id) local mine = ns.MyCameraScript(id) return mine and mine.name or "" end,
+		maxLetters = 40 })
+	StaticPopupDialogs.CINEMATIC_CAMERA_DESC = ns.NamePopup(L["Describe the camera:"], function(text, id)
+		local mine = ns.MyCameraScript(id)
+		if not mine then return end
+		text = text and text:gsub("|", ""):match("^%s*(.-)%s*$")
+		mine.desc = text ~= "" and text or nil
+		if active then active.Changed() end
+	end, { initial = function(id) local mine = ns.MyCameraScript(id) return mine and mine.desc or "" end,
+		maxLetters = 200, width = 360 })
+	StaticPopupDialogs.CINEMATIC_CAMERA_DELETE = {
+		text = L["Delete the camera %s? Scenes set to it go back to no camera."],
+		button1 = YES, button2 = NO,
+		OnAccept = function(_, id)
+			local state = ns.CameraScriptState and ns.CameraScriptState()
+			if state and state.script.id == id then ns.StopCameraScript() end
+			ns.DeleteCameraScript(id)
+			local kept = ns.GetDB().groupKept
+			if kept then kept[KeptKey(id)] = nil end
+			if active then active.Deleted(id) end
+		end,
+		timeout = 0, whileDead = true, hideOnEscape = true,
+	}
 end
 
--- Camera > Auto Cams (the band page's place, Options.lua's ns.MakeAutoCamsPage): every
--- camera that plays by itself, Your cams, then the band's Scenes, Triggers and Scripts as
--- cards under them. tabLabel: the first folder tab's name. withSpecials: General's, the Special
--- Cams' rows first and no cards under (ns.SpecialCamsPage).
-function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, tabLabel, tabFlip, withSpecials)
-	local openId -- (the camera whose tab is open, or nil)
-	local Pick, Menu, Cards, me -- (below)
+-- The Camera hub's General page (2026-12-18, the user: "auto cams rows were removed from this
+-- page", the full rows): the Special Cams, the Automatic cameras and Your cams as rows, the
+-- page's switch twinned on its tab.
+-- Cost: nothing per frame; the rows made at the page's first need, repainted with its Refresh.
+-- canvas, content: the page's; title, intro, switch: what's on it now.
+function ns.SpecialCamsPage(kit, canvas, content, title, _, switch)
+	local Menu, me -- (below)
 
-	-- The folder tabs: General and the camera's (hidden while none
-	-- is open). (General holds every camera: its right-click is the page's own
-	-- switch, Enable Cameras, as a tab closing everything in it, 2026-11-17.)
+	-- (Its folder tab's right-click is the page's own switch, Enable Cameras, as a tab closing everything in it,
+	-- 2026-11-17.)
 	local flip = switch and type(switch.settingKey) == "string" and switch.settingKey or nil
 	-- (The page's header switch is that same key, and shows beside the tab's own: the user
 	-- 2026-12-18, "camera missing enable toggle", both. Hidden 2026-12-16 till then.)
 	content.headerSwitchTwin = flip
-	-- (Auto Cams' tab: Enable Cameras, tabFlip, the page switch made at login (the Scenes one
-	-- is a lazy page's: not there to flip till it's built). Every tab can be flipped: the
-	-- sweep's rule.)
-	local panel, tabs, ShowTab, base = ns.FolderTabs(content, { { tabLabel or L["General"], flip = flip or tabFlip },
-		{ "" } },
-		function(i) Pick(i) end)
+	local panel, _, ShowTab, base = ns.FolderTabs(content, { { L["General"], flip = flip } }, function() end)
 	base:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(ns.FOLDER_TAB_HEIGHT + 16))
 	panel:SetPoint("TOPLEFT", base)
 	panel:SetPoint("RIGHT", content, "RIGHT", -8, 0)
 	panel:SetHeight(1)
-	tabs[CAMERA]:Hide()
-	ShowTab(GENERAL)
+	ShowTab(1)
 	title:ClearAllPoints()
 	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
 
@@ -358,13 +324,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 	-- then yours, then + New camera).
 	local grid = CreateFrame("Frame", nil, content)
 	grid:SetSize(WIDTH, 1)
-	if helper then
-		helper:ClearAllPoints()
-		helper:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
-		grid:SetPoint("TOPLEFT", helper, "BOTTOMLEFT", 0, -18)
-	else
-		grid:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
-	end
+	grid:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
 	-- (The Special Cams first, as tiles like the cameras' (2026-12-10, the
 	-- user: "make shoulder cam an icon like the auto cam section"), in place
 	-- of the hub's cards: a click opens the page.)
@@ -374,109 +334,6 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 	local tiles, specialTiles, tailTiles = {}, {}, {}
 	local Head, groupHeads = HeadPool(grid, kit) -- (groupHeads: the group headings)
 	PanelBack(grid)
-	-- A camera's tab.
-	local view = CreateFrame("Frame", nil, content)
-	view:SetSize(WIDTH, 1)
-	view:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
-	view:Hide()
-	-- (Its icon: a click opens the same menu as right-clicking its tile.)
-	local iconButton = CreateFrame("Button", nil, view)
-	iconButton:SetSize(44, 44)
-	iconButton:SetPoint("TOPLEFT")
-	iconButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	local bigIcon = iconButton:CreateTexture(nil, "ARTWORK")
-	bigIcon:SetAllPoints()
-	bigIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	local iconHover = iconButton:CreateTexture(nil, "HIGHLIGHT")
-	iconHover:SetAllPoints()
-	iconHover:SetColorTexture(1, 1, 1, 0.15)
-	iconButton:SetScript("OnClick", function(self)
-		local script = openId and ns.FindCameraScript(openId)
-		if script then Menu(self, script) end
-	end)
-	kit.Tooltip(iconButton, L["Copy this camera, or rename, describe, change the icon of or delete it if it's yours."]) -- (Rename and Delete also have buttons below.)
-	local camName = kit.Label(view, "GameFontNormalLarge", "")
-	camName:SetPoint("TOPLEFT", bigIcon, "TOPRIGHT", 10, -4)
-	local camKind = kit.Label(view, "GameFontDisableSmall", "")
-	camKind:SetPoint("TOPLEFT", camName, "BOTTOMLEFT", 0, -6)
-	local camDesc = kit.Label(view, "GameFontHighlightSmall", "")
-	camDesc:SetPoint("TOPLEFT", bigIcon, "BOTTOMLEFT", 0, -10)
-	camDesc:SetWidth(WIDTH)
-	camDesc:SetJustifyH("LEFT")
-	local scriptHead = kit.Label(view, "GameFontNormal", L["Script"])
-	local scriptRow = LinkRow(view, kit)
-	scriptRow:SetPoint("TOPLEFT", scriptHead, "BOTTOMLEFT", 0, -6)
-	scriptRow.icon:SetTexture(SCRIPT_ICON)
-	scriptRow.go:SetText(L["Open on Scripts >"])
-	scriptRow:SetScript("OnClick", function()
-		if openId and ns.ShowCameraScript then ns.ShowCameraScript(openId) end
-	end)
-	-- (The script played inside it, if any: its own row, under the script's.)
-	local innerRow = LinkRow(view, kit)
-	innerRow:SetPoint("TOPLEFT", scriptRow, "BOTTOMLEFT", 24, -4)
-	innerRow:SetWidth(WIDTH - 24)
-	innerRow.icon:SetTexture(SCRIPT_ICON)
-	innerRow.go:SetText(L["Open on Scripts >"])
-	innerRow:SetScript("OnClick", function()
-		if openId and INSIDE[openId] and ns.ShowCameraScript then ns.ShowCameraScript(INSIDE[openId]) end
-	end)
-	local scenesHead = kit.Label(view, "GameFontNormal", L["Played by"])
-	local noScenes = kit.Label(view, "GameFontDisable", L["No scene plays this camera yet: pick it as a scene's camera on the Scenes page."])
-	noScenes:SetPoint("TOPLEFT", scenesHead, "BOTTOMLEFT", 0, -8)
-	noScenes:SetWidth(WIDTH)
-	noScenes:SetJustifyH("LEFT")
-	local sceneRows = {}
-	local run = ns.PanelButton(view)
-	run:SetSize(70, 22)
-	run:SetText(L["Run"])
-	kit.Tooltip(run, L["Runs the camera through this script now; click again to stop."])
-	local function Running()
-		local state = ns.CameraScriptState and ns.CameraScriptState()
-		return state and state.script.id == openId
-	end
-	run:SetScript("OnClick", function()
-		if Running() then
-			ns.StopCameraScript()
-		else
-			local played, why = ns.PlayCameraScript(ns.FindCameraScript(openId))
-			if not played then ns.Print(why) end
-		end
-	end)
-	local runningWas
-	ns.SetOnUpdate(run, function(self)
-		local running = Running() and true or false
-		if running ~= runningWas then
-			runningWas = running
-			self:SetText(running and L["Stop"] or L["Run"])
-		end
-	end)
-	local copy = ns.PanelButton(view)
-	copy:SetSize(110, 22)
-	copy:SetText(L["Copy to yours"])
-	copy:SetPoint("LEFT", run, "RIGHT", 6, 0)
-	kit.Tooltip(copy, L["Makes a copy of this camera's script for you to change, and opens its tab."])
-	-- Yours only, in Copy's place (a camera is ours or yours): the same popups as
-	-- the right-click menu.
-	local rename = ns.PanelButton(view)
-	rename:SetSize(70, 22)
-	rename:SetText(L["Rename"])
-	rename:SetPoint("LEFT", run, "RIGHT", 6, 0)
-	rename:SetScript("OnClick", function()
-		active = me
-		if openId then ns.ShowPopup("CINEMATIC_CAMERA_RENAME", nil, nil, openId) end
-	end)
-	kit.Tooltip(rename, L["Changes this camera's name."])
-	local delete = ns.PanelButton(view)
-	delete:SetSize(70, 22)
-	delete:SetText(L["Delete"])
-	delete:SetPoint("LEFT", rename, "RIGHT", 6, 0)
-	delete:SetScript("OnClick", function()
-		local script = openId and ns.MyCameraScript(openId)
-		active = me
-		if script then ns.ShowPopup("CINEMATIC_CAMERA_DELETE", script.name, nil, openId) end
-	end)
-	kit.Tooltip(delete, L["Deletes this camera. Scenes set to it go back to no camera."])
-
 	local function Fit()
 		C_Timer.After(0, function() kit.FitContentHeight(content) end)
 	end
@@ -502,12 +359,27 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 		FlipCamera(tile.script.id)
 		kit.Refresh()
 	end
-	-- The first tab's rows, as the scripts are now.
+	-- A camera's page (Auto Cams'), or a new one of yours and its page.
+	local function Open(id)
+		if not id then
+			local script = ns.AddCameraScript(nil, L["My camera %d"]:format(#ns.OwnCameraScripts() + 1))
+			if not script then
+				ns.Print(L["You have 30 camera scripts already: delete one to add another."])
+				return
+			end
+			id = script.id
+		end
+		ns.ShowAutoCam(id)
+	end
+	-- The rows, as the scripts are now.
 	local function LayoutGrid()
 		local scripts, uses, why = ns.CameraScripts(), Uses(), HeldWhy()
 		local builtin, mine = {}, {}
 		for _, script in ipairs(scripts) do
-			if not INNER[script.id] then table.insert(script.builtin and builtin or mine, script) end
+			-- (The teleport and death cameras are their Vision pages': here only while a scene of yours plays one.)
+			if not INNER[script.id] and (script.id ~= "tele" and script.id ~= "death" or uses[script.id]) then
+				table.insert(script.builtin and builtin or mine, script)
+			end
 		end
 		local function Slot(tile, n, top)
 			tile:ClearAllPoints()
@@ -525,9 +397,9 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 			h:Show()
 			y = y + HEAD_H + HEAD_GAP
 		end
-		-- (The Special Cams' rows, General's only: one walk of the Camera hub's pages.)
+		-- (The Special Cams' rows: one walk of the Camera hub's pages.)
 		local specials = 0
-		if withSpecials then
+		do
 			for _, page in ipairs(ns.HubCardPages and ns.HubCardPages("Camera") or {}) do
 				if page.section == "Special Cams" and not page.dev then
 					specials = specials + 1
@@ -564,7 +436,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 					if button == "RightButton" then
 						if self.script then Menu(self, self.script) end
 					else
-						Pick(CAMERA, self.script and self.script.id)
+						Open(self.script and self.script.id)
 					end
 				end)
 				tiles[used] = tile
@@ -601,7 +473,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 		-- own switch: Quick Cams' page switch, and Controls' four tabs' switches. Cost: a few reads a
 		-- paint, the rows pooled.)
 		local tails = 0
-		if withSpecials then
+		do
 			local function TailRow(slot, page, icon, label, on, why, flip, open)
 				tails = tails + 1
 				local tile = tailTiles[tails] or Tile(grid, kit, function(self, button)
@@ -665,80 +537,14 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 		grid:SetHeight(y)
 	end
 
-	-- The open camera's tab: its script and the rows that play it.
-	local function LayoutView()
-		local script = ns.FindCameraScript(openId)
-		if not script then return false end
-		local uses = Uses()[openId] or {}
-		bigIcon:SetTexture(IconOf(script))
-		camName:SetText(script.name)
-		local kind = script.builtin and L["Built-in camera"] or L["Your camera"]
-		camKind:SetText(kind .. " · " .. (ScenesLine(uses, L["in no scene"])))
-		camDesc:SetText(script.desc or "")
-		camDesc:SetShown(script.desc ~= nil)
-		scriptHead:ClearAllPoints()
-		scriptHead:SetPoint("TOPLEFT", script.desc and camDesc or bigIcon, "BOTTOMLEFT", 0, script.desc and -14 or -18)
-		scriptRow.title:SetText(script.name)
-		scriptRow.sub:SetText(ns.CameraScriptSummary and ns.CameraScriptSummary(script) or "")
-		scriptRow:SetShown(ns.ShowCameraScript ~= nil)
-		local inner = INSIDE[openId] and ns.FindCameraScript(INSIDE[openId])
-		innerRow:SetShown(inner and ns.ShowCameraScript ~= nil or false)
-		if inner then
-			innerRow.title:SetText(L["Inside it: %s"]:format(inner.name))
-			innerRow.sub:SetText(ns.CameraScriptSummary and ns.CameraScriptSummary(inner) or "")
-		end
-		scenesHead:ClearAllPoints()
-		scenesHead:SetPoint("TOPLEFT", scriptRow, "BOTTOMLEFT", 0, (inner and -(LINK_H + 4) or 0) - 18)
-		local last = scenesHead
-		for i, use in ipairs(uses) do
-			local row = sceneRows[i] or LinkRow(view, kit)
-			sceneRows[i] = row
-			local trigger = ns.CameraRowTrigger(use.row)
-			local name = ns.SceneRowLabel and ns.SceneRowLabel(use.row) or trigger.key
-			if not ns.CameraRowOn(use.row) then name = name .. " " .. L["(off)"] end
-			local sub = ns.SceneRowTriggers and ns.SceneRowTriggers(use.row) or ""
-			row.title:SetText(name)
-			row.sub:SetText(sub)
-			row.go:SetText(L["Open on Scenes >"])
-			local value = ns.CameraRowValue(use.row, "camera")
-			if ns.ShotBase then value = ns.ShotBase(value) end
-			local id = ns.IsScriptCamera(value) and value:sub(8) or VALUE_SCRIPT[value]
-			local of = id and ns.FindCameraScript(id)
-			row.icon:SetTexture(of and IconOf(of) or MINE_ICON)
-			row:SetScript("OnClick", function()
-				if ns.ShowSceneRow then ns.ShowSceneRow(use.row) end
-			end)
-			row:ClearAllPoints()
-			row:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, i == 1 and -6 or -4)
-			row:Show()
-			last = row
-		end
-		for i = #uses + 1, #sceneRows do sceneRows[i]:Hide() end
-		noScenes:SetShown(#uses == 0)
-		if #uses == 0 then last = noScenes end
-		run:ClearAllPoints()
-		run:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -18)
-		copy:SetShown(script.builtin and true or false)
-		rename:SetShown(not script.builtin)
-		delete:SetShown(not script.builtin)
-		local tab = tabs[CAMERA]
-		tab:SetText(("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(IconOf(script), script.name))
-		tab:SetWidth(math.max(48, math.ceil(tab:GetFontString():GetStringWidth()) + 18))
-		return true
-	end
-
 	-- Right-clicking a camera: Open and Copy for any; Rename, Description,
 	-- Change icon and Delete for yours. (Ours: Copy it to change it.)
 	local function Changed()
 		ns.CameraScriptChanged()
 		grid.Refresh()
 	end
-	-- (General and Auto Cams each build this manager, but the popups below are made once: they act on
-	-- the page last used, `active`, set as a tab is picked, a menu or a button opens a popup.)
-	me = { Changed = Changed, Deleted = function(id)
-		if openId == id then Pick(GENERAL) else grid.Refresh() end
-	end }
-	-- A copy of a camera, yours, with its picture, its tab opened.
+	me = { Changed = Changed, Deleted = function() grid.Refresh() end }
+	-- A copy of a camera, yours, with its picture, its page opened.
 	local function CopyCamera(script)
 		local copied = script and ns.AddCameraScript(script)
 		if not copied then
@@ -746,7 +552,7 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 			return
 		end
 		copied.icon = copied.icon or ICONS[script.id]
-		Pick(CAMERA, copied.id)
+		Open(copied.id)
 	end
 	local picker = ns.IconBrowser(canvas, function(id, file) -- (every icon the game has: IconBrowser.lua)
 		local mine = ns.MyCameraScript(id)
@@ -755,44 +561,14 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 			Changed()
 		end
 	end)
-	if ns.NamePopup and not StaticPopupDialogs.CINEMATIC_CAMERA_RENAME then
-		StaticPopupDialogs.CINEMATIC_CAMERA_RENAME = ns.NamePopup(L["Rename the camera:"], function(text, id)
-			local mine = ns.MyCameraScript(id)
-			text = text and text:gsub("|", ""):match("^%s*(.-)%s*$")
-			if not mine or not text or text == "" then return end
-			mine.name = text
-			if active then active.Changed() end
-		end, { initial = function(id) local mine = ns.MyCameraScript(id) return mine and mine.name or "" end,
-			maxLetters = 40 })
-		StaticPopupDialogs.CINEMATIC_CAMERA_DESC = ns.NamePopup(L["Describe the camera:"], function(text, id)
-			local mine = ns.MyCameraScript(id)
-			if not mine then return end
-			text = text and text:gsub("|", ""):match("^%s*(.-)%s*$")
-			mine.desc = text ~= "" and text or nil
-			if active then active.Changed() end
-		end, { initial = function(id) local mine = ns.MyCameraScript(id) return mine and mine.desc or "" end,
-			maxLetters = 200, width = 360 })
-		StaticPopupDialogs.CINEMATIC_CAMERA_DELETE = {
-			text = L["Delete the camera %s? Scenes set to it go back to no camera."],
-			button1 = YES, button2 = NO,
-			OnAccept = function(_, id)
-				local state = ns.CameraScriptState and ns.CameraScriptState()
-				if state and state.script.id == id then ns.StopCameraScript() end
-				ns.DeleteCameraScript(id)
-				local kept = ns.GetDB().groupKept
-				if kept then kept[KeptKey(id)] = nil end
-				if active then active.Deleted(id) end
-			end,
-			timeout = 0, whileDead = true, hideOnEscape = true,
-		}
-	end
+	ns.CameraPopups()
 	function Menu(owner, script)
 		if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
 		local mine = ns.MyCameraScript(script.id) and true or false
 		active = me
 		ns.ContextMenu(owner, function(_, root)
 			ns.MenuTitle(root, script.name)
-			root:CreateButton(L["Open"], function() Pick(CAMERA, script.id) end)
+			root:CreateButton(L["Open"], function() Open(script.id) end)
 			root:CreateButton(L["Copy"], function() CopyCamera(script) end)
 			if mine then
 				root:CreateButton(L["Rename"], function()
@@ -810,97 +586,15 @@ function ns.CameraManager(kit, canvas, content, title, intro, switch, helper, ta
 		end)
 	end
 
-	-- The band's other pages (Scenes, Triggers, Scripts) as cards under the cameras, made
-	-- the first time the first tab shows, and painted again as it shows (their dots). Off
-	-- with the camera's own tab open. Cost: one walk of the Camera hub's pages a paint.
-	local cards -- (nil: not made; false: none to show)
-	function Cards(show)
-		if withSpecials then return end -- (General: the Special Cams' rows, no cards)
-		if cards == nil and show then
-			cards = ns.HubCards and ns.HubCards(content, "Camera", nil, WIDTH, { only = "Cameras", here = "Camera/Cameras",
-				compact = true, title = L["Scenes, triggers and scripts"], key = "Camera/Cameras" }) or false
-			if cards then
-				cards:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -22)
-				cards.searchSkip = true -- (its cards' names are their pages' own matches)
-			end
-		end
-		if cards then
-			cards:SetShown(show)
-			if show then cards.Refresh() end
-		end
-	end
-
-	local heads, kept, onGeneral = { title, intro, switch }, {}, true
-	canvas.cameraHeads = heads -- (for the checks: Tools/offline/hubcards.lua, FavStarsTest's cameratabs)
-	-- General (the camera's tab closes); CAMERA: id's (a new
-	-- camera of yours for none), or the one open.
-	function Pick(i, id)
-		active = me
-		if i == CAMERA and id == nil and openId == nil then
-			local script = ns.AddCameraScript(nil, L["My camera %d"]:format(#ns.CameraScripts() + 1))
-			if not script then
-				ns.Print(L["You have 30 camera scripts already: delete one to add another."])
-				return
-			end
-			id = script.id
-		end
-		if i == CAMERA then openId = id or openId end
-		if i == CAMERA and not LayoutView() then i, openId = GENERAL, nil end
-		if i ~= CAMERA then openId = nil end
-		tabs[CAMERA]:SetShown(openId ~= nil)
-		ShowTab(i)
-		local general = i == GENERAL
-		-- (The title, intro and switch hidden off General, back as General
-		-- left them: the switch is hidden for good (the header's is the one
-		-- shown, RegisterPageSwitch); shown again, its "Enable Cameras" sat over
-		-- the tabs, qbcbf's shot 2026-12-06.)
-		if onGeneral and not general then
-			for _, frame in ipairs(heads) do
-				kept[frame] = frame:IsShown()
-				frame:Hide()
-			end
-		elseif general and not onGeneral then
-			for _, frame in ipairs(heads) do frame:SetShown(kept[frame] or false) end
-		end
-		onGeneral = general
-		-- (The page's header switch sits by the title, hidden off General: left shown it
-		-- lay over a camera's name, the user's shot 2026-12-23. Back with General.)
-		if content.pageSwitch then content.pageSwitch:SetShown(general) end
-		if canvas.autoSwitch then canvas.autoSwitch:SetShown(general) end -- (Auto Cams' own, made by its title)
-		if helper then helper:SetShown(general) end
-		grid:SetShown(general)
-		view:SetShown(i == CAMERA)
-		if general then LayoutGrid() end
-		Cards(general)
-		if canvas.scroll then canvas.scroll:SetVerticalScroll(0) end
-		Fit()
-	end
-	copy:SetScript("OnClick", function() CopyCamera(ns.FindCameraScript(openId)) end)
-
-	-- Kept up with the page's Refresh (a script added or renamed, a row's
-	-- camera changed), the tab that's showing.
+	-- Kept up with the page's Refresh (a script added or renamed, a row's camera changed).
 	grid.Refresh = function()
 		if not content:IsVisible() then return end
-		if openId then
-			if not LayoutView() then Pick(GENERAL) end
-		elseif grid:IsShown() then
-			LayoutGrid()
-			Cards(true)
-		end
+		LayoutGrid()
 		Fit()
 	end
-	canvas.PickCameraTab = Pick -- (for the checks: FavStarsTest's hubcards, Tools/offline/hubcards.lua)
 	canvas.specialTiles, canvas.cameraGrid, canvas.cameraTiles = specialTiles, grid, tiles -- (the same checks)
-	canvas.cameraCards = function() return cards or nil end -- (the cards under the cameras: the same checks)
 	canvas.cameraGroupHeads = groupHeads -- (and the group headings: Tools/offline/cameratoggles.lua)
 	canvas.cameraTailTiles = tailTiles -- (General's Quick Cams and Controls rows: Dev/ShoulderCamTest.lua)
-	canvas.cameraViewButtons = { run = run, copy = copy, rename = rename, delete = delete } -- (a camera's tab: Tools/offline/camerapagebuttons.lua)
 	kit.AddControl(grid) -- (the page's Refresh runs as it's shown too)
-	-- Off to another page (a camera tab's link to Scenes or Scripts, say):
-	-- back here, it's the General tab again, the camera's tab closed.
-	canvas:HookScript("OnHide", function()
-		if openId then Pick(GENERAL) end
-	end)
-
 end
 end) -- (ns.Module "cameras")

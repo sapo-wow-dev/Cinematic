@@ -5354,15 +5354,16 @@ do
 			end, section = "Special Cams" },
 			-- (Special Cams, 2026-11-15: the two that change how the camera follows you as you play.)
 			{ "Shoulder Cam", "Interface\\Icons\\INV_Shoulder_02", section = "Special Cams" }, -- (ShoulderCam.lua)
-			{ "Scenes", "Interface\\Icons\\Spell_Holy_MindVision", section = "Cameras" }, -- (built with Cameras: CreateCamerasPanel)
+			-- (folded: no line in the left list; Auto Cams is one page since 2026-12-25 and opens these from it.)
+			{ "Scenes", "Interface\\Icons\\Spell_Holy_MindVision", section = "Cameras", folded = true }, -- (built with Cameras: CreateCamerasPanel)
 			-- (TriggersPage.lua: the list; its other pages tabs on it, or opened from a row)
-			{ "Triggers", "Interface\\Icons\\INV_Misc_PocketWatch_02", section = "Cameras" },
+			{ "Triggers", "Interface\\Icons\\INV_Misc_PocketWatch_02", section = "Cameras", folded = true },
 			{ "Trigger Priority", "Interface\\Icons\\INV_Misc_PocketWatch_02", tabOf = "Triggers" },
 			{ "Trigger Log", "Interface\\Icons\\INV_Misc_PocketWatch_02", tabOf = "Triggers" },
 			{ "Trigger Settings", "Interface\\Icons\\INV_Misc_PocketWatch_02", tabOf = "Triggers",
 				forget = true }, -- (one trigger's page: not reopened by the icon, Select)
-			{ "Camera Scripts", "Interface\\Icons\\INV_Scroll_05", label = "Scripts", section = "Cameras" }, -- (CameraScriptsPage.lua)
-			{ "My Shots", "Interface\\Icons\\INV_Misc_Spyglass_02", section = "Cameras" }, -- (ShotsPage.lua)
+			{ "Camera Scripts", "Interface\\Icons\\INV_Scroll_05", label = "Scripts", section = "Cameras", folded = true }, -- (CameraScriptsPage.lua)
+			{ "My Shots", "Interface\\Icons\\INV_Misc_Spyglass_02", section = "Cameras", folded = true }, -- (ShotsPage.lua)
 			-- (In no section, so its line comes after Auto Cams'.)
 			{ "Quick Cams", "Interface\\Icons\\Ability_Whirlwind" }, -- (Camera/QuickCams.lua)
 			-- (Controls, last, 2026-12-22, the user: the camera menu as a folder. Turning, Sway, Mouse and
@@ -6542,6 +6543,7 @@ do
 						-- (noDot: no switch on its icon, its page's under another's;
 						-- switchLabel: the name its off card gives that switch.)
 						tile.noDot, tile.switchLabel = tab.noDot, tab.switchLabel or page.switchLabel
+						tile.folded = page.folded -- (no line of its own in the left list: ns.AddBandShortcuts)
 						tile.noSwitch = tab.noSwitch -- (none at all, not its page's: no off card)
 					-- (switchFrame: a part of a shared page with a switch of its own,
 					-- registered on that frame: a HUD section's, a links tab's.)
@@ -6772,7 +6774,7 @@ do
 						if not bands[band] then
 							bands[band] = true
 							Line(bandKey, ns.BandLabel(band), hub.name, ns.bandPages[bandKey] and bandKey or tile.english)
-							menu.fold[bandKey] = true
+							menu.fold[bandKey] = not tile.folded or nil
 							menu.lineOf[hub.name .. "|" .. bandKey] = bandKey
 						end
 						-- (A group in the band (tile.sub, the Style hub's): a line of its
@@ -6787,8 +6789,9 @@ do
 							end
 							bandKey = subKey
 						end
-						Line(bandKey .. "/" .. tile.english, label, bandKey, tile.english)
-					menu.lineOf[hub.name .. "|" .. tile.english] = bandKey .. "/" .. tile.english
+						-- (Folded: its band's line is lit while it shows.)
+						if not tile.folded then Line(bandKey .. "/" .. tile.english, label, bandKey, tile.english) end
+						menu.lineOf[hub.name .. "|" .. tile.english] = tile.folded and bandKey or bandKey .. "/" .. tile.english
 					elseif i > 1 then
 						Line(hub.name .. "/" .. tile.english, label, hub.name, tile.english)
 					menu.lineOf[hub.name .. "|" .. tile.english] = hub.name .. "/" .. tile.english
@@ -6943,7 +6946,17 @@ do
 		local lit = hub.current and Lit(hub.current)
 		for _, tile in ipairs(hub.tiles) do
 			local section = tile.band or tile.section or nil
-			if not only or section == only then -- (another band's: not in this list)
+			local page = tile.folded and hub.name .. "/" .. section or nil
+			if page then
+				-- (Folded: one item for the band's page, lit for any of its own. Not in the band's list, which is none.)
+				if section ~= band and not only then
+					items[#items + 1] = { ns.BandLabel(section), function() ns.OpenOptions(page) end, page = page }
+				end
+				band, group = section, nil
+				if not only and (tile == lit or menu.lineOf[hub.name .. "|" .. (lit and lit.english or "")] == page) then
+					items[#items].here = true
+				end
+			elseif not only or section == only then -- (another band's: not in this list)
 			if section ~= band and not only then
 				group = section and { ns.BandLabel(section), band = true, items = {} } or nil
 				if group then items[#items + 1] = group end
@@ -10664,7 +10677,9 @@ function PageMakers.CreateCamerasPanel()
 		for _, id in ipairs(ns.CameraRowOrder()) do
 			local trigger = ns.CameraRowTrigger(id)
 			local group = byTrigger[trigger]
-			if not group then
+			-- (The Die row with its own camera: Death Vision's page has all of it.)
+			local elsewhere = ns.VisionOwnsScene(id)
+			if not group and not elsewhere then
 				-- (Its name without a leading slash: /dance among the d's.)
 				local name = SceneName(trigger):gsub("^%p+", ""):lower()
 				local camera, cam = ns.ShotBase(ns.CameraRowValue(id, "camera")), ""
@@ -10674,7 +10689,7 @@ function PageMakers.CreateCamerasPanel()
 				group = { name = name, cam = cam }
 				byTrigger[trigger], groups[#groups + 1] = group, group
 			end
-			group[#group + 1] = id
+			if not elsewhere then group[#group + 1] = id end
 		end
 		table.sort(groups, function(a, b)
 			if a.cam ~= b.cam then return a.cam < b.cam end
@@ -20778,7 +20793,7 @@ end
 -- of the switch by its title (Auto Cams' page: ns.MakeAutoCamsPage). It holds the pages of the band (their
 -- keys' master, Core.lua's PAGE_SWITCH).
 ns.BAND_SWITCH = { ["Camera/Cameras"] = { key = "cameraAuto", label = "Auto Cams", hub = "Camera", band = "Cameras",
-	icon = "Interface\\Icons\\Spell_Holy_MindVision", tip = "Turns Scenes, Triggers, Scripts and My Shots on or off." } }
+	icon = "Interface\\Icons\\Spell_Holy_MindVision", tip = "Turns every camera that plays by itself on or off." } }
 -- A band switch as the Overview reads it (a page's state, as ns.HubPageStates gives one): its row's name is
 -- the band's id. Held while the switch over it (Enable Cameras) is off.
 function ns.BandSwitchState(id)
@@ -20834,31 +20849,32 @@ function ns.MakeBandPage(hubName)
 end
 
 -- Camera > Auto Cams' page (2026-12-18, the user: "it should be these plus those"): the
--- cameras that play by themselves and Your cams (CameraManager.lua), then the band's
--- Scenes, Triggers and Scripts as cards. In the shared band page's place for that one
+-- cameras that play by themselves and yours, each with what starts it, where and how it
+-- moves (AutoCamsPage.lua, 2026-12-25). In the shared band page's place for that one
 -- band (ns.AddBandPages); nil with Cameras left out, so the shared page serves. Made at
 -- login: its frames (the title); the cameras and cards the first time it's needed.
 -- (On ns: this file's main chunk is near Lua's 200 locals.)
 function ns.MakeAutoCamsPage()
-	if not (ns.CameraManager and ns.ModuleLoaded("cameras")) then return end
+	if not (ns.CreateAutoCamsPage and ns.ModuleLoaded("cameras")) then return end
 	local canvas, content = CreateScrollPage()
 	local title = Label(content, "GameFontNormalLarge", ns.BandLabel("Cameras"))
 	title:SetPoint("TOPLEFT", 16, -16)
 	canvas.bandShown = "Camera/Cameras" -- (what ns.ShownOptionsPage and the checks read, as the shared page's)
+	-- (Its name and switch sit in the path at the top, as the other card pages'.)
+	local spot = CreateFrame("Frame", nil, content)
+	spot:SetSize(1, 18)
+	spot:SetPoint("LEFT", title, "RIGHT", 1, 0)
+	content.pageHelp, content.pageTitle = spot, title
+	-- (Reset page is in the menu at the top right.)
+	canvas.resetButton:HookScript("OnShow", canvas.resetButton.Hide)
+	canvas.resetButton:Hide()
+	-- (Its own switch, cameraAuto, over every camera here: the user, 2026-12-18, "no toggle for auto cams".
+	-- ns.BAND_SWITCH: the Overview's row.)
+	local def = ns.BAND_SWITCH["Camera/Cameras"]
+	PageSwitch(content, def.key, L["Enable Page"], L[def.tip], title)
+	canvas.autoSwitch = content.pageSwitch -- (the checks': Tools/offline/hubcards.lua)
 	lazyPages.Add(canvas, "Auto Cams", function()
-		-- (The title is the grid's helper: it sits over the grid, no other intro here.)
-		-- (Its own switch, cameraAuto, by the title and on the tab (tabFlip), over Scenes, Triggers, Scripts and
-		-- My Shots: the user, 2026-12-18, "no toggle for auto cams". ns.BAND_SWITCH: the Overview's row.)
-		local def = ns.BAND_SWITCH["Camera/Cameras"]
-		PageSwitch(content, def.key, L[def.label], L[def.tip], title)
-		local own = pageSwitches[content]
-		own.at, own.tip = { content, title }, L[def.tip]
-		MakeHeaderSwitch(content, own)
-		canvas.autoSwitch = own.header -- (the checks': Tools/offline/hubcards.lua)
-		ns.CameraManager(ns.lowHealthKit, canvas, content, title, nil, nil, title, L["Auto Cams"], def.key)
-		canvas:SetScript("OnShow", PageShown(function()
-			Refresh()
-		end, content))
+		ns.CreateAutoCamsPage(ns.lowHealthKit, canvas, content, def.key)
 	end)
 	canvas:SetScript("OnShow", PageShown(Refresh, content))
 	return canvas, content

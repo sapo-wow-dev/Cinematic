@@ -670,6 +670,7 @@ Dev\CensusTest.lua
 Dev\PageStateDebug.lua
 Camera\CameraScriptsPage.lua
 Camera\CameraManager.lua
+Camera\AutoCamsPage.lua
 LazyPageDefaults.lua
 Options.lua
 UI\Find.lua

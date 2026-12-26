@@ -938,17 +938,11 @@ local function CameraTabs(r)
 	if not (ns.OpenOptions and canvas) then return r:Skip("no Cameras page (Cameras left out?)") end
 	ns.OpenOptions("Cameras")
 	r:Sleep(0.8)
-	-- (2026-12-18, the user: General is the Special Cams only; the cameras and the Scenes,
-	-- Triggers and Scripts cards are Camera > Auto Cams' own page, "Camera/Cameras": checked
-	-- after General, below. Not run in game yet.)
-	local auto = ns.settingsCanvases and ns.settingsCanvases["Camera/Cameras"]
-	local Pick = auto and auto.PickCameraTab
 	local special = canvas.cameraGrid
 	-- (2026-12-18: no Advanced tab, no cards for Scenes, Triggers, Scripts: Auto Cams' lines.)
 	local making = ns.hubCardsMade and ns.hubCardsMade["Camera:Cameras"]
-	if not (Pick and special) then
-		return r:Fail(("the page isn't there: tabs %s, Special Cams %s (reload?)"):format(
-			tostring(Pick ~= nil), tostring(special ~= nil)))
+	if not special then
+		return r:Fail("the page isn't there: no Special Cams (reload?)")
 	end
 	r:Verdict(making == nil, "no Advanced cards made (the tab is gone): " .. tostring(making ~= nil))
 	local root = canvas.content or canvas
@@ -1117,23 +1111,6 @@ local function CameraTabs(r)
 	if kitBox then kitBox:Hide() end
 	r:Shot("Camera > General as a player sees it (no test background behind the window)")
 	if kitBox then kitBox:Show() end
-	-- Auto Cams: the cameras, Your cams, then Scenes, Triggers and Scripts as cards under them.
-	ns.OpenOptions("Camera/Cameras")
-	r:Sleep(0.8)
-	Pick(1)
-	r:Sleep(0.4)
-	local cards = auto.cameraCards and auto.cameraCards()
-	r:Verdict(auto.cameraGrid:IsVisible() and cards ~= nil and cards:IsVisible(),
-		"Auto Cams: the cameras' list and the cards under it show")
-	if cards then
-		local gap = auto.cameraGrid:GetBottom() - cards:GetTop()
-		r:Verdict(gap >= 6 and gap <= 60, ("Auto Cams: the cards sit under the list, %.0f apart"):format(gap))
-		local hits = r:Overlaps(cards, auto.content or auto)
-		r:Verdict(#hits == 0, "Auto Cams: the cards overlap nothing: " .. (#hits == 0 and "none" or table.concat(hits, "; ")))
-	end
-	if kitBox then kitBox:Hide() end
-	r:Shot("Camera > Auto Cams: the cameras, Your cams, then Scenes, Triggers and Scripts", { behind = _G.SettingsPanel })
-	if kitBox then kitBox:Show() end
 	if _G.SettingsPanel and _G.SettingsPanel:IsShown() and HideUIPanel and not InCombatLockdown() then
 		pcall(HideUIPanel, _G.SettingsPanel)
 	end
@@ -1163,11 +1140,7 @@ local function CameraToggles(r)
 	if shoulderKey then r:Set(shoulderKey, db[shoulderKey]) end
 	r:Set("cameraModes", true)
 	r:Set("cameraScenes", true)
-	-- (2026-12-18, the user: General is the Special Cams only, the cameras are Camera > Auto Cams'
-	-- page, "Camera/Cameras": `general` and `canvas`. Not run in game yet.)
 	local general = canvas
-	canvas = ns.settingsCanvases["Camera/Cameras"]
-	if not canvas then return r:Skip("no Auto Cams page (Cameras left out?)") end
 	ns.OpenOptions("Cameras")
 	r:Sleep(0.8)
 	local all, fish, shoulder = {}, nil, nil
@@ -1177,10 +1150,6 @@ local function CameraToggles(r)
 			if tile.page == "Shoulder Cam" then shoulder = tile end
 		end
 	end
-	ns.OpenOptions("Camera/Cameras")
-	r:Sleep(0.8)
-	canvas.PickCameraTab(1)
-	r:Sleep(0.4)
 	if not canvas.cameraTiles then return r:Fail("no camera tiles to look at (reload?)") end
 	local root = canvas.content or canvas
 	for _, tile in ipairs(canvas.cameraTiles) do
@@ -1265,8 +1234,6 @@ local function CameraToggles(r)
 	else
 		r:Fail("Shoulder Cam: no switch on its tile")
 	end
-	ns.OpenOptions("Camera/Cameras")
-	r:Sleep(0.6)
 	r:Set("cameraScenes", false)
 	ns.lowHealthKit.Refresh() -- (as the Scenes page's own switch does)
 	r:Sleep(0.4)
@@ -1277,46 +1244,51 @@ local function CameraToggles(r)
 	if fish and fish.switch then fish.switch:Click() end
 	r:Sleep(0.2)
 	r:Verdict(greyed >= 8 and Scenes() == before, ("Scenes page off: %d switches greyed, a click changes nothing"):format(greyed))
-	Shot("Camera > Auto Cams with the Scenes page off: the switches greyed")
+	Shot("Camera > General with the Scenes page off: the switches greyed")
 	r:Set("cameraScenes", true)
 	r:Sleep(0.3)
 	Close()
 end
 
--- A camera's own tab: Rename and Delete buttons (2026-12-18, the user: "how
--- do i delete a camera?", then "add an option to rename too"). A camera of
--- yours shows Rename and Delete in Copy to yours' place, a built-in one Copy
--- to yours only; each on the Run line, right of the one before, over nothing;
--- Delete's click asks first (the real popup, then closed unanswered: the
--- camera is removed by the test itself). Which scenes go back to no camera,
--- the names: Tools/offline/camerapagebuttons.lua.
+-- Camera > Auto Cams, the one page (2026-12-25, the user: "build it all"): every camera's row, a camera's page with
+-- what starts it, where and how it moves, a trigger's switch, a camera of yours renamed or deleted from + More, the order
+-- and the log. As drawn: nothing over anything, the picture moving, a shot of each. (Which settings each writes, every
+-- camera and trigger: Tools/offline/autocamspage.lua.) What it changes it puts back.
 local function CameraView(r)
-	-- (Camera > Auto Cams' page since 2026-12-18, id "Camera/Cameras": the cameras' tabs are its.)
 	local canvas = ns.settingsCanvases and ns.settingsCanvases["Camera/Cameras"]
 	if not (ns.OpenOptions and canvas) then return r:Skip("no Auto Cams page (Cameras left out?)") end
-	r:Set("cameraModes", true)
+	local db = ns.GetDB()
+	for _, key in ipairs({ "cameraModes", "cameraAuto", "cameraScenes", "cameraTriggers", "cameraScriptsPage" }) do r:Set(key, true) end
+	local rows = {}
+	for key, value in pairs(db.cameraRows) do rows[key] = value end
+	r:Set("cameraRows", rows)
 	ns.OpenOptions("Camera/Cameras")
 	r:Sleep(0.8)
-	-- (Made as the page is first opened: looked up after it.)
-	local b = canvas.cameraViewButtons
-	if not b then return r:Fail("the Cameras page is open but has no camera tab buttons (reload?)") end
+	local A = ns.autoCams
+	if not A then return r:Fail("the Auto Cams page is open but wasn't made (reload?)") end
+	local P = A.P
 	local NAME = "Kit test camera"
 	local function Clean()
-		for _, script in ipairs(ns.CameraScripts()) do
-			if script.name == NAME and ns.MyCameraScript(script.id) then ns.DeleteCameraScript(script.id) end
+		for _, script in ipairs(ns.OwnCameraScripts()) do
+			if script.name == NAME then ns.DeleteCameraScript(script.id) end
 		end
 	end
 	Clean() -- (one a stopped run left)
-	local made = ns.AddCameraScript(nil, NAME)
-	if not made then return r:Skip("30 camera scripts already: no room for a test camera") end
-	canvas.PickCameraTab(1)
-	r:Sleep(0.3)
 	local root = canvas.content or canvas
-	local function Shot(label)
+	local function Look(label)
+		r:Sleep(0.6)
+		local bad = {}
+		for _, card in ipairs(P.cards) do
+			if card.frame:IsVisible() then
+				for _, hit in ipairs(r:Overlaps(card.frame, root)) do bad[#bad + 1] = hit end
+			end
+		end
+		r:Verdict(#bad == 0, label .. ": nothing over anything: " .. (#bad == 0 and "none" or table.concat(bad, "; ")))
 		local kitBox = ns.padTestBox
 		if kitBox then kitBox:Hide() end
-		r:Shot(label, { behind = _G.SettingsPanel })
+		r:Shot("Auto Cams: " .. label, { behind = _G.SettingsPanel })
 		if kitBox then kitBox:Show() end
+		r:Sleep(0.5)
 	end
 	local function Close()
 		StaticPopup_Hide("CINEMATIC_CAMERA_DELETE")
@@ -1325,42 +1297,69 @@ local function CameraView(r)
 			pcall(HideUIPanel, _G.SettingsPanel)
 		end
 	end
-	-- A built-in camera: Copy to yours, no Rename or Delete.
-	canvas.PickCameraTab(2, "flight")
-	r:Sleep(0.4)
-	r:Verdict(b.copy:IsVisible() and not b.rename:IsVisible() and not b.delete:IsVisible(),
-		("built-in camera: Copy to yours %s, Rename %s, Delete %s"):format(tostring(b.copy:IsVisible()),
-			tostring(b.rename:IsVisible()), tostring(b.delete:IsVisible())))
-	Shot("Camera tab of a built-in camera: Run and Copy to yours")
-	-- One of yours.
-	canvas.cameraGrid.Refresh()
-	canvas.PickCameraTab(2, made.id)
-	r:Sleep(0.4)
-	r:Verdict(b.rename:IsVisible() and b.delete:IsVisible() and not b.copy:IsVisible(),
-		("your camera: Rename %s, Delete %s, Copy to yours %s"):format(tostring(b.rename:IsVisible()),
-			tostring(b.delete:IsVisible()), tostring(b.copy:IsVisible())))
-	local bad = {}
-	for _, pair in ipairs({ { "Run", b.run }, { "Rename", b.rename }, { "Delete", b.delete } }) do
-		for _, hit in ipairs(r:Overlaps(pair[2], root)) do bad[#bad + 1] = pair[1] .. " covers " .. hit end
-	end
-	local rowY = { b.run:GetTop(), b.rename:GetTop(), b.delete:GetTop() }
-	local inRow = math.abs(rowY[1] - rowY[2]) < 1 and math.abs(rowY[1] - rowY[3]) < 1
-	local ordered = b.rename:GetLeft() >= b.run:GetRight() and b.delete:GetLeft() >= b.rename:GetRight()
-	r:Log(("  Run %.1f-%.1f, Rename %.1f-%.1f, Delete %.1f-%.1f, tops %.1f %.1f %.1f"):format(b.run:GetLeft(), b.run:GetRight(),
-		b.rename:GetLeft(), b.rename:GetRight(), b.delete:GetLeft(), b.delete:GetRight(), rowY[1], rowY[2], rowY[3]))
-	r:Verdict(inRow and ordered and #bad == 0, ("Run, Rename, Delete in one row, left to right, over nothing: %s"):format(
-		#bad == 0 and (inRow and ordered and "yes" or "no (row " .. tostring(inRow) .. ", order " .. tostring(ordered) .. ")") or table.concat(bad, "; ")))
-	Shot("Camera tab of your camera: Run, Rename, Delete")
-	-- Delete asks first.
-	b.delete:Click()
-	r:Sleep(0.5)
-	local popup = StaticPopup_Visible and StaticPopup_Visible("CINEMATIC_CAMERA_DELETE")
-	r:Verdict(popup ~= nil and popup ~= false and ns.MyCameraScript(made.id) ~= nil,
-		"Delete's click asks first, the camera still there: " .. tostring(popup))
-	Shot("Delete asks: Delete the camera?")
-	Close()
+	-- Home, its picture going.
+	A.Show("home")
+	local shown = 0
+	for _, row in pairs(A.Rows) do if row:IsVisible() then shown = shown + 1 end end
+	local _, t0, total = P.PictureNow()
+	Look("the cameras")
+	local _, t1 = P.PictureNow()
+	r:Verdict(shown >= 9, ("%d camera rows"):format(shown))
+	r:Verdict(total and t1 ~= t0, ("the picture moves: %.1f to %.1f of %.1f sec"):format(t0 or 0, t1 or 0, total or 0))
+	if P.moreOpen then P.moreButton:Click() end
+	P.moreButton:Click()
+	r:Sleep(0.2)
+	local below = canvas.scroll:GetBottom() - P.moreCard.frame:GetBottom()
+	r:Verdict(below <= 0, ("+ More's card in view once clicked: %.0f below the edge"):format(math.max(0, below)))
+	Look("+ More")
+	canvas.scroll:SetVerticalScroll(0)
+	-- The cozy camera, a trigger off and on again with real clicks.
+	A.Rows.cozy.go:Click()
 	r:Sleep(0.3)
-	r:Verdict(not ns.MyCameraScript(made.id), "the test camera is cleaned up")
+	local view, cam = A.State()
+	r:Verdict(view == "camera" and cam == "cozy", "a row's > opens its camera: " .. tostring(view) .. " " .. tostring(cam))
+	A.Starts:Click()
+	Look("Cozy, Starts when")
+	local line = A.Lines.Dance
+	local was = line.button.On()
+	line.button:Click()
+	r:Sleep(0.2)
+	local off = line.button.On()
+	line.button:Click()
+	r:Sleep(0.2)
+	r:Verdict(was ~= off and line.button.On() == was, ("/dance: %s, a click %s, another %s"):format(tostring(was),
+		tostring(off), tostring(line.button.On())))
+	A.Lines.Campfire:Click()
+	Look("Cozy, Campfire open")
+	A.Where:Click()
+	Look("Cozy, Where")
+	A.Moves.cozy:Click()
+	Look("Cozy, Movement")
+	A.Moves.cozy:Click()
+	P.camMoreButton:Click()
+	Look("Cozy, + More")
+	P.camMoreButton:Click()
+	A.Show("order")
+	Look("Which goes first")
+	A.Show("log")
+	Look("What started lately")
+	-- One of yours: Delete asks first.
+	local made = ns.AddCameraScript(nil, NAME)
+	if made then
+		A.Show("camera", made.id)
+		P.camMoreButton:Click()
+		Look("a camera of yours, + More")
+		for _, each in ipairs(A.More.lines) do if each.label == ns.L["Delete"] then each:Click() end end
+		r:Sleep(0.5)
+		local popup = StaticPopup_Visible and StaticPopup_Visible("CINEMATIC_CAMERA_DELETE")
+		r:Verdict(popup and ns.MyCameraScript(made.id) ~= nil, "Delete asks first, the camera still there: " .. tostring(popup))
+		P.camMoreButton:Click()
+	else
+		r:Log("  30 cameras already: none of yours tried")
+	end
+	A.Show("home")
+	Close()
+	r:Verdict(not (made and ns.MyCameraScript(made.id)), "the test camera is cleaned up")
 end
 
 -- Every hub folds open in the left list (2026-12-06, the user: "the
@@ -1371,7 +1370,7 @@ end
 -- Cam) its own line, no band line over it. A shot a hub.
 local FOLD_PAGES = {
 	{ "Atmosphere", "Tint", "Atmosphere/Tint/Tint" }, { "Atmosphere", "Audio", "Atmosphere/Audio" },
-	{ "Camera", "Scenes", "Camera/Cameras/Scenes" }, { "Camera", "Shoulder Cam" },
+	{ "Camera", "Scenes", "Camera/Cameras" }, { "Camera", "Shoulder Cam" },
 	{ "Quality of life", "Fishing", "Quality of life/Helpers/Fishing" },
 	{ "Quality of life", "Master wheel", "Quality of life/Wheels/Master wheel" },
 	{ "UI Manager", "Addon Links", "UI Manager/Addons/Addon Links" }, -- (Interface > Addons since 2026-12-09)
@@ -1881,7 +1880,7 @@ ns.TestKit.Define({
 			handsOff = true, run = CameraTabs },
 		{ key = "cameratoggles", title = "Camera > General: an on/off switch under each camera, clicked and back",
 			handsOff = true, run = CameraToggles },
-		{ key = "cameraview", title = "A camera's tab: Rename and Delete on the Run line for yours, Copy to yours for a built-in one",
+		{ key = "cameraview", title = "Auto Cams: every view of the page, a trigger's switch, Delete asks first",
 			handsOff = true, run = CameraView },
 		{ key = "hubfold", title = "Camera, Atmosphere, Quality of Life and Interface > Addons fold open in the left list, arrows on open lines only",
 			handsOff = true, run = HubFold },

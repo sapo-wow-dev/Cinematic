@@ -37,10 +37,7 @@ local db = ns.GetDB()
 db.cameraModes, db.cameraScenes = true, true
 local general = ns.settingsCanvases.Cameras
 general.cameraGrid.Refresh()
-ns.OpenOptions("Camera/Cameras")
-RunTimers()
-local canvas = ns.settingsCanvases["Camera/Cameras"]
-canvas.PickCameraTab(1)
+local canvas = general -- (the cameras' rows are General's alone since 2026-12-25; Auto Cams' page: autocamspage.lua)
 
 local function TileOf(id)
 	for _, tile in ipairs(canvas.cameraTiles) do
@@ -56,7 +53,7 @@ local function Click(tile, button)
 	tile.switch:GetScript("OnClick")(tile.switch, button or "LeftButton")
 	RunTimers()
 end
-local function Redraw() canvas.cameraGrid.Refresh() general.cameraGrid.Refresh() end
+local function Redraw() canvas.cameraGrid.Refresh() end
 -- Each scene's row, its camera and on or off, as text.
 local function Scenes(only)
 	local list = {}
@@ -157,9 +154,13 @@ do
 	for _, tile in ipairs(canvas.cameraTiles) do
 		tile.SetPoint = function(_, _, _, _, _, y) low = math.max(low, -y) end
 	end
+	for _, tile in ipairs(canvas.cameraTailTiles) do -- (Quick Cams' and Controls' rows, General's last)
+		tile.SetPoint = function(_, _, _, _, _, y) low = math.max(low, -y) end
+	end
 	Redraw()
 	grid.SetHeight = nil
 	for _, tile in ipairs(canvas.cameraTiles) do tile.SetPoint = nil end
+	for _, tile in ipairs(canvas.cameraTailTiles) do tile.SetPoint = nil end
 	Check(low > 0 and height == low + 24, ("the grid %s tall, its last row from %s (24 tall)"):format(tostring(height), low))
 end
 
@@ -186,7 +187,7 @@ do
 	end
 	table.sort(heads, function(a, b) return a.y < b.y end)
 	for _, head in ipairs(heads) do names[#names + 1] = head.text end
-	local want = "Automatic cameras, Your cams" -- (the Special Cams are General's since 2026-12-18)
+	local want = "Special Cams, Automatic cameras, Your cams, Quick Cams, Controls"
 	Check(table.concat(names, ", ") == want, "headings in order: " .. table.concat(names, ", "))
 	local mineY, builtinMax, newY = nil, 0, nil
 	for _, tile in ipairs(canvas.cameraTiles) do
@@ -197,8 +198,9 @@ do
 			else builtinMax = math.max(builtinMax, y) end
 		end
 	end
-	-- (156: the heading's 26, then 5 rows' 26 each: nothing over them now, 222 with the Special Cams.)
-	Check(builtinMax == 156,"built-ins in rows 26 apart (24 high, 2 between), the last row at " .. builtinMax)
+	-- (196: the Special Cams' heading and row, the heading's 26, then 4 rows' 26 each: nine cameras, the teleport and
+	-- death ones on their Visions' pages.)
+	Check(builtinMax == 196,"built-ins in rows 26 apart (24 high, 2 between), the last row at " .. builtinMax)
 	Check(mineY and mineY > builtinMax and newY and newY >= mineY, ("Your cams last: built-ins to y %s, yours at %s, + New camera at %s"):format(
 		tostring(builtinMax), tostring(mineY), tostring(newY)))
 	local columns = {}
@@ -228,8 +230,7 @@ do
 		-- (Quick Cams' band and Controls' last, 2026-12-22, the user: General lists the Camera folder in its left list's order.)
 		Check(table.concat(gnames, ", ") == "Special Cams, Automatic cameras, Your cams, Quick Cams, Controls",
 			"General: headings in order: " .. table.concat(gnames, ", "))
-		Check(gmax == 222, "General: built-ins in rows 26 apart under the Special Cams, the last row at " .. gmax)
-		Check(rawget(general, "cameraCards") ~= nil and general.cameraCards() == nil, "General: no Scenes, Triggers, Scripts cards under")
+		Check(gmax == 196, "General: built-ins in rows 26 apart under the Special Cams, the last row at " .. gmax)
 		for _, head in ipairs(general.cameraGroupHeads) do head.SetPoint = nil end
 		for _, tile in ipairs(general.cameraTiles) do tile.SetPoint = nil end
 	end
@@ -270,12 +271,12 @@ for _, page in ipairs(client == "retail" and { "Shoulder Cam", "Skyriding Cam" }
 	end
 end
 
--- The rest of the tile opens the camera's tab, as before.
-ns.OpenOptions("Camera/Cameras")
-RunTimers()
+-- The rest of the tile opens the camera's page on Auto Cams.
 TileOf("fish"):GetScript("OnClick")(TileOf("fish"), "LeftButton")
-Check(not canvas.cameraGrid:IsShown(), "a click on the tile itself opens the camera's tab")
-canvas.PickCameraTab(1)
+RunTimers()
+local view, cam = ns.autoCams.State()
+Check(view == "camera" and cam == "fish", "a click on the tile itself opens the camera's page: " .. tostring(view) .. " " .. tostring(cam))
+Check(TileOf("tele") == nil and TileOf("death") == nil, "no teleport or death camera")
 
 print(failed == 0 and "cameratoggles: all passed" or ("cameratoggles: %d FAILED"):format(failed))
 if failed > 0 then os.exit(1) end

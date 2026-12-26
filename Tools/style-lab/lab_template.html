@@ -294,6 +294,13 @@ function paintItems(g, items, dpr, shot) {
 		if (item.clip) { g.beginPath(); g.rect(item.clip[0], item.clip[1], item.clip[2], item.clip[3]); g.clip(); }
 		g.globalAlpha = 1;
 		if (item.k === "text") { drawText(g, item); g.restore(); continue; }
+		if (item.k === "line") { // (a Line region: two ends and a thickness)
+			const c = item.color || item.vc || [1, 1, 1, 1];
+			g.strokeStyle = `rgba(${c.slice(0, 3).map(v => Math.round(v * 255)).join(",")},${c[3] ?? 1})`;
+			g.lineWidth = Math.max(0.5, item.thick);
+			g.beginPath(); g.moveTo(item.x1, item.y1); g.lineTo(item.x2, item.y2); g.stroke();
+			g.restore(); continue;
+		}
 		if (item.k === "round") {
 			// (The addon's round art: a rounded fill and a thin line, as Style's ns.RoundBox draws it.)
 			const rad = Math.min(item.corner || 8, item.h / 2, item.w / 2);

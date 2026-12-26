@@ -405,6 +405,15 @@ function ns.ResetAllOurs()
 	Changed()
 end
 
+-- Just their places in the order back as we ship them (Auto Cams' Which goes first).
+function ns.ResetOursOrder()
+	local rows = ns.GetDB().cameraRows
+	for _, each in ipairs(BUILT_IN) do rows[OURS_PREFIX .. each[1] .. ".pri"] = nil end
+	for key in pairs(ns.BUILT_IN_SOURCE_ORDER or EMPTY) do rows["prio." .. key] = nil end
+	if ns.ApplyBuiltInOrders then ns.ApplyBuiltInOrders() end
+	Changed()
+end
+
 -- The built-in priority sources' names (Triggers.lua's), for the Priority tab.
 ns.BUILT_IN_SOURCE_NAMES = { depart = "Hearthstones and teleports", logout = "Logging out", afk = "Going AFK",
 	byFire = "Sitting by a campfire", emote = "Emotes and seats (sit, dance, chair, Fishing...)",

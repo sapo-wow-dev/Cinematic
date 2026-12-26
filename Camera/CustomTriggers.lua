@@ -481,6 +481,16 @@ local function Travels(unit)
 	return unit.kind == "state" and TRAVEL_STATES[unit.what] and unit.walks or false
 end
 
+-- Whether a scene has such a trigger, on now or not (Core.lua's ns.SceneHeldToCine: its CineMode tick counts then,
+-- whatever Start in CineMode says). (By its camera now: unit.walks is known only once it has started.)
+function ns.SceneTravels(key)
+	for _, unit in ipairs(sceneUnits[key] or EMPTY) do
+		if unit.kind == "state" and TRAVEL_STATES[unit.what] then
+			return ns.IsScriptCamera ~= nil and ns.IsScriptCamera(ns.TriggerSetting(key, "camera"))
+		end
+	end
+	return false
+end
 -- That scene on now (not on a flight path: the flight camera has those), or nil.
 function ns.CustomTravelScene()
 	if ns.OnTaxi and ns.Flag(ns.OnTaxi()) then return nil end

@@ -107,6 +107,7 @@ end
 function ns.CardPage(kit, canvas, content, spec)
 	local LC = ns.CardColors()
 	local P = { controls = {}, cards = {} }
+	local AT = spec.at or AT -- luacheck: ignore 431 (spec.at: a page with longer names)
 	local layingOut, tall = false, nil
 	local function DB() return ns.GetDB() end
 	function P.On() return ns.PageSetting(spec.key) and true or false end
@@ -348,8 +349,10 @@ function ns.CardPage(kit, canvas, content, spec)
 		-- (Found by search or /cine find: the whole line glows; a line not shown now, the one it's under.)
 		local lit = o.when and list.owner or row
 		row.edges = { top = lit, bottom = lit, left = lit, right = lit }
-		row.hair = Hair(row, list.under and SUB_X or 10)
-		local x = list.under and SUB_X or NAME_X
+		-- (Two deep, a line under a line under a line: a step further in.)
+		local deep = list.under and list.owner.list.under and 16 or 0
+		row.hair = Hair(row, list.under and SUB_X + deep or 10)
+		local x = list.under and SUB_X + deep or NAME_X
 		row.text = Text(row, "GameFontHighlight", label, "LEFT", x)
 		-- (Found by its control's name; with none, its own. Not shown now: found all the same.)
 		if not (o.slider or o.switch or o.picks or o.colors) then row.text.searchSkip = nil end
@@ -478,8 +481,22 @@ function ns.CardPage(kit, canvas, content, spec)
 		P.cards[#P.cards + 1] = card
 		return card
 	end
+	-- A card just opened by a click, below the window's edge: the page down just far enough to show it, its button
+	-- still in view (a long page's + More seemed to do nothing: Auto Cams, 2026-12-25). Once a click.
+	function P.Reveal(card, button)
+		C_Timer.After(0, function() -- (the scroll's range is new the frame after)
+			local scroll = canvas.scroll
+			if not (scroll and card.frame:IsVisible()) then return end
+			local top, bottom = scroll:GetTop(), scroll:GetBottom()
+			local first, last = button:GetTop(), card.frame:GetBottom()
+			if not (top and bottom and first and last) then return end
+			local down = math.min(bottom + 10 - last, top - 4 - first)
+			if down <= 0 then return end
+			scroll:SetVerticalScroll(math.min(scroll:GetVerticalScrollRange(), scroll:GetVerticalScroll() + down))
+		end)
+	end
 	function P.More(how)
-		local button = CreateFrame("Button", nil, content)
+		local button, card = CreateFrame("Button", nil, content), nil
 		button:SetSize(160, 24)
 		button.words = Text(button, "GameFontNormal", "", "LEFT", 2)
 		local glow = button:CreateTexture(nil, "HIGHLIGHT")
@@ -489,8 +506,9 @@ function ns.CardPage(kit, canvas, content, spec)
 			P.moreOpen = not P.moreOpen
 			P.Layout()
 			kit.Refresh()
+			if P.moreOpen then P.Reveal(card, button) end
 		end)
-		local card = P.Card(how)
+		card = P.Card(how)
 		card.more = button
 		card.frame.searchAlways = true
 		card.frame.openSection = function()

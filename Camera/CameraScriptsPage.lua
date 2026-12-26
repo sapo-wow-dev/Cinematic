@@ -673,16 +673,18 @@ local function ShareWindow()
 			return
 		end
 		share:Hide()
-		page.Pick(script.id)
+		if share.onAdded then share.onAdded(script.id) else page.Pick(script.id) end
 	end)
 	return share
 end
 
-local function ShowShare(export)
+-- (of: the script, the page's by default. onAdded(id): what an import does then, else this page shows it.)
+local function ShowShare(export, of, onAdded)
 	local window = ShareWindow()
+	window.onAdded = onAdded
 	window.mode = export and "export" or "import"
 	if export then
-		local script = page.script
+		local script = of or page.script
 		window.text = ns.PackShared(SHARE_PREFIX, SHARE_FORMAT, { name = script.name, steps = script.steps,
 			ending = script.ending, rules = script.rules,
 			icon = script.icon, desc = script.desc })
@@ -704,6 +706,8 @@ local function ShowShare(export)
 	window.box:SetFocus()
 	if export then window.box:HighlightText() end
 end
+function ns.ShareCameraScript(script) ShowShare(true, script) end
+function ns.ImportCameraScript(onAdded) ShowShare(false, nil, onAdded) end
 
 -- ---------------------------------------------------------------------------
 -- The page
@@ -713,9 +717,9 @@ end
 -- script's id. own: a camera that isn't a script yet (its value in
 -- ns.CAMERA_NAMES, and the steps it waits for).
 local CAMERA_LIST = {
-	{ section = "At rest", color = { 0.3, 0.7, 0.5 }, items = { "cozy", "vista", "fish", "afk", "tele" } },
+	{ section = "At rest", color = { 0.3, 0.7, 0.5 }, items = { "cozy", "vista", "fish", "afk" } },
 	{ section = "Travel", color = { 0.35, 0.6, 0.9 }, items = { "flight", "flyby", "walk", "run" } },
-	{ section = "Moments", color = { 0.65, 0.45, 0.9 }, items = { "quest", "chat", "death" } },
+	{ section = "Moments", color = { 0.65, 0.45, 0.9 }, items = { "quest", "chat" } },
 	{ section = "Yours", color = { 0.92, 0.62, 0.3 }, mine = true },
 }
 ns.OnLanguage(function()

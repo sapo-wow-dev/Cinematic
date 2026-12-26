@@ -2269,13 +2269,17 @@ end
 -- Whether the master tick holds a scene (its key on the Scenes page) back now:
 -- off, CineMode off, and the scene doesn't bring CineMode on itself. (Started
 -- by hand, from the wheel or a key: it plays anyway.)
+-- (Its tick counts only with Start in CineMode off, 2026-12-25, the user: its row is hidden with it on,
+-- ns.PlaceCineRow, and still let the camera play with CineMode out for now. But for a scene of yours that starts as
+-- you travel, whose tick keeps CineMode on as you move: ns.TravelSceneCine. Tools/offline/cinerow.lua.)
 function ns.SceneHeldToCine(key)
 	local db = ns.db
 	if not db or db.outsideCineCameras ~= false or ns.lastCinematic or key == nil or key == "Manual" then
 		return false
 	end
 	if key == "Skyride" then return db.skyrideCine ~= true end
-	return not (ns.TriggerSetting and ns.TriggerSetting(key, "cine") == true)
+	if not (ns.TriggerSetting and ns.TriggerSetting(key, "cine") == true) then return true end
+	return db.fadeUI ~= false and not (ns.SceneTravels and ns.SceneTravels(key))
 end
 -- The cameras whose own code can run with CineMode off, and the scene each
 -- goes by (ns.CameraOffBesidesRows holds them back by it).

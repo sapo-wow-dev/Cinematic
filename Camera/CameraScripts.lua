@@ -396,7 +396,8 @@ end
 
 function CleanName(text)
 	if type(text) ~= "string" then return nil end
-	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|", ""):gsub("%c", " "):match("^%s*(.-)%s*$")
+	-- (Not %c: on Windows it takes bytes from the middle of Korean, Russian and Chinese letters too.)
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|", ""):gsub("[%z\1-\31\127]", " "):match("^%s*(.-)%s*$")
 	if #text > 40 then text = ns.Utf8Cut(text, 40) end
 	return text ~= "" and text or nil
 end
@@ -1082,6 +1083,14 @@ end
 -- The same script ns.CameraScripts() has first for this id, but only that one
 -- made: making every built-in camera's script was ~220 KB of garbage a look
 -- (Tools/perf/ledger.md 2026-11-23).
+-- Your own ones, but the Skyriding Cam page's (a new list, the scripts themselves).
+function ns.OwnCameraScripts()
+	local list, store = {}, Store()
+	for _, script in ipairs(store and store.list or {}) do
+		if type(script) == "table" and script.id and script.id ~= "skyride" then list[#list + 1] = script end
+	end
+	return list
+end
 function ns.FindCameraScript(id)
 	for _, each in ipairs(BUILT_IN) do
 		if each.id == id then return BuiltinScript(each, BuiltinEdits() or {}) end

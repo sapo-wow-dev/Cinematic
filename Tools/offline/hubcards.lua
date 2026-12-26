@@ -307,16 +307,11 @@ Check(making == nil, "Camera: no Advanced cards made (the tab is gone)")
 -- Camera > Auto Cams' page, id "Camera/Cameras", its own canvas: the cameras, then the
 -- band's Scenes, Triggers and Scripts as cards.)
 -- (rawget: the offline frames answer any missing field with a stand-in.)
--- (2026-12-18, the user: "auto cams rows were removed from this page": General has the cameras' rows
--- and their tabs again, under the Special Cams, and no cards: those are Auto Cams'.)
-Check(cameraCanvas and rawget(cameraCanvas, "PickCameraTab") ~= nil, "Camera General: its camera tabs can be picked")
-Check(cameraCanvas and rawget(cameraCanvas, "cameraCards") ~= nil and cameraCanvas.cameraCards() == nil,
-	"Camera General: no Scenes, Triggers, Scripts cards (Auto Cams' only)")
 do
 	local autoCanvas = ns.settingsCanvases["Camera/Cameras"]
 	Check(autoCanvas ~= nil and autoCanvas ~= cameraCanvas and rawget(autoCanvas, "ShowBand") == nil, "Camera/Cameras: a page of its own, not the shared band page")
 	ns.OpenOptions("Camera/Cameras")
-	Check(autoCanvas and rawget(autoCanvas, "PickCameraTab") ~= nil, "Camera/Cameras: its camera tabs can be picked")
+	Check(ns.autoCams ~= nil, "Camera/Cameras: its page is made (what's on it: autocamspage.lua)")
 	-- (2026-12-18, the user: "no toggle for auto cams": the page's switch, cameraAuto, by its title; one click
 	-- flips only that key, held with Enable Cameras off.)
 	local toggle = autoCanvas and rawget(autoCanvas, "autoSwitch")
@@ -333,25 +328,6 @@ do
 		Check(db.cameraAuto == true, "Camera/Cameras: its switch on again")
 		db.cameraModes = keep[1]
 		db.cameraAuto = keep[2]
-	end
-	if autoCanvas and rawget(autoCanvas, "PickCameraTab") then
-		ns.OpenOptions("Camera/Cameras")
-		autoCanvas.PickCameraTab(1)
-		local shownTiles = 0
-		for _, tile in ipairs(autoCanvas.cameraTiles) do if tile:IsShown() then shownTiles = shownTiles + 1 end end
-		Check(shownTiles >= 12, "Camera/Cameras: the cameras' rows shown (" .. shownTiles .. ", + New camera too)")
-		Check(autoCanvas.cameraGrid:IsShown(), "Camera/Cameras: the cameras' list shows")
-		local cards = autoCanvas.cameraCards()
-		local names = {}
-		for _, card in ipairs(cards and cards.cards or {}) do names[#names + 1] = card.entry.open end
-		table.sort(names)
-		local text = table.concat(names, ",")
-		Check(text:find("Scenes", 1, true) and text:find("Triggers", 1, true) and text:find("Camera Scripts", 1, true),
-			"Camera/Cameras: Scenes, Triggers and Scripts as cards under the cameras: " .. text)
-		autoCanvas.PickCameraTab(2, "flight")
-		Check(not cards:IsShown() and not autoCanvas.cameraGrid:IsShown(), "Camera/Cameras: a camera's tab open, the list and the cards away")
-		autoCanvas.PickCameraTab(1)
-		Check(cards:IsShown() and autoCanvas.cameraGrid:IsShown(), "Camera/Cameras: back on the first tab, both again")
 	end
 end
 if special then
@@ -400,7 +376,10 @@ for _, hub in ipairs({ "UI Manager", "Visions", "Help", "Camera", "Atmosphere", 
 		local line = ns.TestLineOf(hub, icon.name)
 		if i > 1 or icon.band ~= "" then
 			Check(line ~= nil, ("%s: %s has a line in the left list (%s)"):format(hub, icon.name, tostring(line)))
-			if line and icon.band ~= "" and hub ~= "UI Manager" then
+			-- (Auto Cams is one page since 2026-12-25: the old ones open from it, its line lit while they show.)
+			if line and icon.band == ns.BandLabel("Cameras") then
+				Check(line == "Camera/Cameras", ("Camera: %s lights Auto Cams' line, none of its own (%s)"):format(icon.name, line))
+			elseif line and icon.band ~= "" and hub ~= "UI Manager" then
 				local banded = line:find("/", #hub + 2, true) ~= nil
 				Check(banded == (inBand[icon.band] > 1), ("%s: %s under its band %s only with others there (%s)"):format(
 					hub, icon.name, icon.band, line))
@@ -872,10 +851,13 @@ for _, id in ipairs(bandIds) do
 	ns.OpenOptions(id)
 	local page = ns.settingsCanvases[id]
 	Check(page and page.bandShown == id and page:IsShown(), id .. ": ns.OpenOptions opens it")
-	-- (Camera/Cameras, 2026-12-18: Auto Cams' own page, its cards under the cameras.)
 	local lists = page and rawget(page, "bandLists")
-	local list = lists and lists[id] or (page and rawget(page, "cameraCards") and page.cameraCards() or nil)
-	Check(list ~= nil and list ~= false and list:IsShown(), id .. ": its cards made and shown")
+	local list = lists and lists[id] or nil
+	if id == "Camera/Cameras" then
+		Check(list == nil and ns.autoCams and ns.autoCams.State() == "home", id .. ": the cameras shown, no cards")
+	else
+		Check(list ~= nil and list ~= false and list:IsShown(), id .. ": its cards made and shown")
+	end
 	-- (No Turn all off / on button: the user took it out 2026-12-06.)
 	local turnAll = 0
 	local function Walk(frame)

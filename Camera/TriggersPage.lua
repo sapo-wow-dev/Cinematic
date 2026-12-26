@@ -105,11 +105,13 @@ end
 local function Entries()
 	local list = {}
 	for _, each in ipairs(ns.BuiltInTriggers()) do
-		list[#list + 1] = { key = each.key, name = each.name, src = each.starts, icon = each.icon, kind = each.kind,
-			group = L[each.group], pri = ns.OursPri(each.key), uses = 1, users = { each.key }, source = each.source }
-		-- (And the other scenes using it.)
-		for _, key in ipairs(ns.TriggerUsers(ns.OursTriggerId(each.key))) do
-			table.insert(list[#list].users, key)
+		if not ns.VisionOwnsTrigger(each.key) then -- (Hearthstone, a teleport, dying: their Visions' pages)
+			list[#list + 1] = { key = each.key, name = each.name, src = each.starts, icon = each.icon, kind = each.kind,
+				group = L[each.group], pri = ns.OursPri(each.key), uses = 1, users = { each.key }, source = each.source }
+			-- (And the other scenes using it.)
+			for _, key in ipairs(ns.TriggerUsers(ns.OursTriggerId(each.key))) do
+				table.insert(list[#list].users, key)
+			end
 		end
 	end
 	for _, id in ipairs((ns.TriggerLibList())) do
@@ -131,6 +133,50 @@ local function TriggersSwitch(kit, content, anchor)
 			if ns.CustomTriggersChanged then ns.CustomTriggersChanged() end
 			if ns.CameraRowsChanged then ns.CameraRowsChanged() end
 		end)
+end
+
+-- The list: ours (their sources) and yours, by number; ours first in a tie, as they win it.
+-- (Ours: each of the standing-still ones, by its own number.)
+function ns.TriggerOrderItems()
+	local list = {}
+	for _, each in ipairs(ns.BuiltInTriggers()) do
+		if each.source and not ns.VisionOwnsTrigger(each.key) then
+			list[#list + 1] = { ours = each.key, name = each.name, pri = ns.OursPri(each.key), icon = each.icon }
+		end
+	end
+	for _, id in ipairs((ns.TriggerLibList())) do
+		local kind, what = Src(id)
+		list[#list + 1] = { id = id, name = ns.TriggerLabel(id), pri = ns.TriggerPri(id), kind = kind,
+			what = what, uses = #ns.TriggerUsers(id) }
+	end
+	table.sort(list, function(a, b)
+		if a.pri ~= b.pri then return a.pri < b.pri end
+		if (a.ours ~= nil) ~= (b.ours ~= nil) then return a.ours ~= nil end
+		return a.name < b.name
+	end)
+	return list
+end
+local function SetPri(item, pri)
+	if item.ours then
+		local each = ns.OursTrigger(item.ours)
+		local base = each and each.source and ns.BuiltInSourceOrder(each.source)
+		ns.SetTriggerField(ns.OursTriggerId(item.ours), "pri", pri ~= base and pri or nil)
+	else
+		ns.SetTriggerField(item.id, "pri", pri ~= ns.TRIGGER_DEFAULT_PRI and pri or nil)
+	end
+end
+-- Moved past its neighbour (step -1 up, 1 down): their numbers swapped (one apart, if they're the same).
+function ns.MoveTriggerOrder(index, step)
+	local list = ns.TriggerOrderItems()
+	local item, other = list[index], list[index + step]
+	if not (item and other) then return end
+	local a, b = item.pri, other.pri
+	if a == b then
+		SetPri(item, a + (step < 0 and -1 or 1))
+	else
+		SetPri(item, b)
+		SetPri(other, a)
+	end
 end
 
 function ns.CreateTriggersPanels(kit)
@@ -381,49 +427,9 @@ function ns.CreateTriggersPanels(kit)
 		body:SetSize(WIDTH, 1)
 		body:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -10)
 
-		-- The list: ours (their sources) and yours, by number; ours first in a tie, as they win it.
-		-- (Ours: each of the standing-still ones, by its own number.)
-		local function Items()
-			local list = {}
-			for _, each in ipairs(ns.BuiltInTriggers()) do
-				if each.source then
-					list[#list + 1] = { ours = each.key, name = each.name, pri = ns.OursPri(each.key), icon = each.icon }
-				end
-			end
-			for _, id in ipairs((ns.TriggerLibList())) do
-				local kind, what = Src(id)
-				list[#list + 1] = { id = id, name = ns.TriggerLabel(id), pri = ns.TriggerPri(id), kind = kind,
-					what = what, uses = #ns.TriggerUsers(id) }
-			end
-			table.sort(list, function(a, b)
-				if a.pri ~= b.pri then return a.pri < b.pri end
-				if (a.ours ~= nil) ~= (b.ours ~= nil) then return a.ours ~= nil end
-				return a.name < b.name
-			end)
-			return list
-		end
-		local function SetPri(item, pri)
-			if item.ours then
-				local each = ns.OursTrigger(item.ours)
-				local base = each and each.source and ns.BuiltInSourceOrder(each.source)
-				ns.SetTriggerField(ns.OursTriggerId(item.ours), "pri", pri ~= base and pri or nil)
-			else
-				ns.SetTriggerField(item.id, "pri", pri ~= ns.TRIGGER_DEFAULT_PRI and pri or nil)
-			end
-		end
 		local Layout -- (below)
-		-- Moved past its neighbour: their numbers swapped (one apart, if they're the same).
 		local function Move(index, step)
-			local list = Items()
-			local item, other = list[index], list[index + step]
-			if not (item and other) then return end
-			local a, b = item.pri, other.pri
-			if a == b then
-				SetPri(item, a + (step < 0 and -1 or 1))
-			else
-				SetPri(item, b)
-				SetPri(other, a)
-			end
+			ns.MoveTriggerOrder(index, step)
 			kit.Refresh()
 		end
 		local rows = {}
@@ -469,7 +475,7 @@ function ns.CreateTriggersPanels(kit)
 			return row
 		end
 		function Layout()
-			local list = Items()
+			local list = ns.TriggerOrderItems()
 			local count = {}
 			local oursCount = {}
 			for _, item in ipairs(list) do
@@ -774,7 +780,7 @@ function ns.CreateTriggerSettingsPanel(kit)
 			self:ClearFocus()
 		end)
 		box:SetScript("OnEditFocusLost", function(self)
-			local text = self:GetText():gsub("[%c|]", ""):match("^%s*(.-)%s*$")
+			local text = self:GetText():gsub("[%z\1-\31\127|]", ""):match("^%s*(.-)%s*$")
 			set(text)
 			kit.Refresh()
 		end)

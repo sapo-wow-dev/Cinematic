@@ -29,7 +29,6 @@ RunTimers()
 ns.SwitchProfileLayout = function() end -- (Edit Mode layouts: no part of this, the stand-in has no screen size)
 local db = ns.GetDB()
 db.profileChosen = true
-local canvas = ns.settingsCanvases["Camera/Cameras"]
 local HOME = ns.ActiveProfile()
 ns.NewProfile("Kept A")
 RunTimers()
@@ -50,14 +49,12 @@ end
 assert(CAMERA, "no camera several scenes play")
 local function Flip()
 	db.cameraModes, db.cameraScenes = true, true
-	canvas.PickCameraTab(1)
-	canvas.cameraGrid.Refresh()
-	for _, tile in ipairs(canvas.cameraTiles) do
-		if tile:IsShown() and tile.script and tile.script.id == CAMERA then
-			tile.switch:GetScript("OnClick")(tile.switch, "LeftButton")
-			RunTimers()
-			return
-		end
+	ns.autoCams.Show("home")
+	local flip = ns.autoCams.Rows[CAMERA].flip
+	if flip then
+		flip:GetScript("OnClick")(flip, "LeftButton")
+		RunTimers()
+		return
 	end
 	error("no tile for " .. CAMERA)
 end

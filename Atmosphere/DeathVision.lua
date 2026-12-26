@@ -822,13 +822,16 @@ function ns.CreateDeathVisionPanel(kit)
 		cameraEye:HookScript("OnLeave", camera.Hover)
 		cameraEye:SetAlpha(0)
 	end
-	sub = Sub(camera, 4)
-	SliderIn(sub, 1, "deathLevel", L["Raise the camera"], 0, 90, 5, "%d°", nil,
+	-- (Every setting the Death camera has: Auto Cams leaves this camera to this page.)
+	sub = Sub(camera, 5)
+	SliderIn(sub, 1, "deathOrbitDelay", L["Start after"], 0, 10, 0.5, L["%.1f sec"], nil,
+		L["How long after you die before the camera starts turning."], Camera)
+	SliderIn(sub, 2, "deathLevel", L["Raise the camera"], 0, 90, 5, "%d°", nil,
 		L["How far the camera rises to look down on your body."], Camera)
-	SliderIn(sub, 2, "deathZoom", L["Zoom out by"], 0, 15, 0.5, L["%.1f yards"], nil,
+	SliderIn(sub, 3, "deathZoom", L["Zoom out by"], 0, 15, 0.5, L["%.1f yards"], nil,
 		L["How far the camera pulls back while you're dead."], Camera)
-	SliderIn(sub, 3, "deathOrbitSpeed", L["Turn speed"], 1, 20, 1, "%d°/sec", nil, nil, Camera)
-	Choices(DetailRow(sub, 4, L["Turn"], IN), "turn", L["Turn"],
+	SliderIn(sub, 4, "deathOrbitSpeed", L["Turn speed"], 1, 20, 1, "%d°/sec", nil, nil, Camera)
+	Choices(DetailRow(sub, 5, L["Turn"], IN), "turn", L["Turn"],
 		{ { "left", L["Left"] }, { "right", L["Right"] }, { "random", L["Random"] } },
 		function() return DB().deathOrbitRandomDir and "random" or DB().deathOrbitRight and "right" or "left" end,
 		function(value) DB().deathOrbitRandomDir, DB().deathOrbitRight = value == "random", value == "right" end, Camera)
@@ -879,6 +882,17 @@ function ns.CreateDeathVisionPanel(kit)
 	local look = DetailRow(sub, 3, L["Look"], IN, "Button")
 	Goes(look, L["Card Vision"], function() ns.OpenCardSettings("death") end)
 
+	-- Where the camera plays: the Die scene's places and rule, as chips (AutoCamsPage.lua's, the same settings).
+	local where, whereChips
+	if HasCameras and ns.SceneWhereChips then
+		where = Main("where", L["Where"])
+		sub = Sub(where, 1)
+		whereChips = ns.SceneWhereChips(sub, kit, { id = function() return "Death" end, changed = CameraChanged, x = IN,
+			off = function() return not Camera() end })
+		whereChips:SetPoint("TOPLEFT", sub, "TOPLEFT", 4, -4)
+		controls.where = whereChips
+	end
+
 	-- + More: when it shows, and what else comes with it.
 	local moreBtn = CreateFrame("Button", nil, content)
 	moreBtn:SetSize(160, 24)
@@ -896,16 +910,19 @@ function ns.CreateDeathVisionPanel(kit)
 	local first = DetailRow(moreCard, 1, L["Music"])
 	first.line:Hide()
 	Switch(first, "deathSong", L["Music"], L["A song of its own plays while the camera does."], -12, NotCamera, CameraChanged, false)
-	Switch(DetailRow(moreCard, 2, L["CineMode"]), "deathCine", L["CineMode"],
+	local moreRows = { first, DetailRow(moreCard, 2, L["CineMode"]), DetailRow(moreCard, 3, L["Wait for boss fights to end"]),
+		DetailRow(moreCard, 4, L["Not with a soulstone or Reincarnation"]), DetailRow(moreCard, 5, L["Exit camera button"]),
+		DetailRow(moreCard, 6, L["Gray screen on death"], nil, "Button") }
+	local cineRow = moreRows[2] -- (only with Start in CineMode off: ns.PlaceCineRow)
+	Switch(cineRow, "deathCine", L["CineMode"],
 		L["CineMode comes on while the camera plays."], -12, NotCamera, CameraChanged, false)
-	Switch(DetailRow(moreCard, 3, L["Wait for boss fights to end"]), "deathAfterBoss", L["Wait for boss fights to end"],
+	Switch(moreRows[3], "deathAfterBoss", L["Wait for boss fights to end"],
 		L["If you die in a boss fight, nothing shows until it ends."], -12)
-	Switch(DetailRow(moreCard, 4, L["Not with a soulstone or Reincarnation"]), "deathOffWithSelfRes",
+	Switch(moreRows[4], "deathOffWithSelfRes",
 		L["Not with a soulstone or Reincarnation"], L["Nothing shows when you can come back yourself, like with a soulstone."], -12)
-	Switch(DetailRow(moreCard, 5, L["Exit camera button"]), "deathExitButton", L["Exit camera button"],
+	Switch(moreRows[5], "deathExitButton", L["Exit camera button"],
 		L["Adds a button under the release popup to get your own view back."], -12, NotCamera)
-	Goes(DetailRow(moreCard, 6, L["Gray screen on death"], nil, "Button"), L["Graphics Boost"],
-		function() ns.OpenOptions("Graphics+") end)
+	Goes(moreRows[6], L["Graphics Boost"], function() ns.OpenOptions("Graphics+") end)
 
 	-- What each row says at its right, and which are dimmed.
 	local function Values()
@@ -918,7 +935,13 @@ function ns.CreateDeathVisionPanel(kit)
 		dark.sub:SetAlpha(Dark() and 1 or 0.45)
 		camera.sub:SetAlpha(Camera() and 1 or 0.45)
 		bannerRow.sub:SetAlpha(Banner() and 1 or 0.45)
+		if where then
+			where.value:SetText(ns.SceneWhereWords("Death"))
+			where.sub:SetAlpha(Camera() and 1 or 0.45)
+			whereChips.fit()
+		end
 		moreCard:SetAlpha(on and 1 or 0.45)
+		if ns.PlaceCineRow(moreCard, moreRows, cineRow, ROW_H) then Fit() end
 	end
 	function Relayout()
 		-- (Your words: a row only while Custom is picked.)
@@ -927,6 +950,7 @@ function ns.CreateDeathVisionPanel(kit)
 		look:SetPoint("TOPLEFT", bannerRow.sub, "TOPLEFT", 4, -(4 + (own and 2 or 1) * ROW_H))
 		look:SetPoint("TOPRIGHT", bannerRow.sub, "TOPRIGHT", -4, -(4 + (own and 2 or 1) * ROW_H))
 		bannerRow.sub:SetHeight((own and 3 or 2) * ROW_H + 8)
+		if where then where.sub:SetHeight(whereChips.fit() + 8) end
 		local y = 4
 		for _, row in ipairs(rows) do
 			row:ClearAllPoints()
@@ -971,7 +995,8 @@ function ns.CreateDeathVisionPanel(kit)
 		Control = function(key) return controls[key] end,
 		Play = function() ns.ShowMe("death_picture", nil, true) end,
 		State = function()
-			return { open = open, more = moreCard:IsShown(), height = card:GetHeight(), playing = playing ~= nil,
+			return { open = open, more = moreCard:IsShown(), cine = cineRow:IsShown(), moreHeight = moreCard:GetHeight(),
+				height = card:GetHeight(), playing = playing ~= nil,
 				loop = player:IsShown(), camera = camera.value:GetText(), banner = bannerRow.value:GetText(),
 				bannerShown = banner:IsShown(), own = ownRow:IsShown(), scene = scene:GetTexture() }
 		end }

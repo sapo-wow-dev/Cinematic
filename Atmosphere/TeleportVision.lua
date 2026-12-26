@@ -926,15 +926,23 @@ function ns.CreateTeleportVisionPanel(kit)
 		cameraEye:HookScript("OnLeave", camera.Hover)
 		cameraEye:SetAlpha(0)
 	end
-	sub = Sub(camera, 4)
-	SliderIn(sub, 1, "teleZoomClose", L["Zoom in to about"], 1.5, 20, 0.5, L["%.1f yards"], nil,
-		L["The distance the zoom ends at as the cast finishes."], Camera)
-	SliderIn(sub, 2, "teleSpinMax", L["Top speed"], 30, 360, 10, L["%d° per sec"], nil,
+	-- (Every setting the Tele camera has: Auto Cams leaves this camera to this page.)
+	local function Zooms() return Camera() and DB().teleZoom end
+	sub = Sub(camera, 7)
+	Switch(DetailRow(sub, 1, L["Zoom in over the cast"], IN), "teleZoom", L["Zoom in over the cast"],
+		L["The camera starts zooming in when the cast starts, and is still zooming in as you leave."], -36, NotCamera)
+	SliderIn(sub, 2, "teleZoomClose", L["Zoom in to about"], 1.5, 20, 0.5, L["%.1f yards"], nil,
+		L["The distance the zoom ends at as the cast finishes."], Zooms)
+	SliderIn(sub, 3, "teleSpinAccel", L["Then speeds up by"], 0, 30, 1, L["%d° per sec, each sec"], nil,
+		L["How fast the spin speeds up after the first half turn."], Camera)
+	SliderIn(sub, 4, "teleSpinMax", L["Top speed"], 30, 360, 10, L["%d° per sec"], nil,
 		L["The spin never goes faster than this."], Camera)
-	SliderIn(sub, 3, "teleLevel", L["Bring the camera down"], -30, 80, 5, "%d°", nil,
+	SliderIn(sub, 5, "teleLevel", L["Bring the camera down"], -30, 80, 5, "%d°", nil,
 		L["As it turns, the camera also drops toward the ground. Negative values raise it instead."], Camera)
-	Switch(DetailRow(sub, 4, L["Turn back if you cancel"], IN), "teleReturn", L["Turn back if you cancel"],
+	Switch(DetailRow(sub, 6, L["Turn back if you cancel"], IN), "teleReturn", L["Turn back if you cancel"],
 		L["If you cancel the cast, the camera turns back to where it was."], -36, NotCamera)
+	SliderIn(sub, 7, "teleZoomBackTime", L["If you cancel, zoom back out in"], 0.5, 3, 0.25, L["%.2f sec"], nil,
+		L["How fast the camera zooms back out to your own distance if you cancel the cast."], Zooms)
 
 	-- Hidden while teleporting: the frame hider's list, under the card.
 	local hidden = Main("hidden", L["Hidden while teleporting"])
@@ -959,8 +967,10 @@ function ns.CreateTeleportVisionPanel(kit)
 	local more = DetailRow(moreCard, 1, L["Music"])
 	more.line:Hide()
 	Switch(more, "eventHearthMusic", L["Music"], L["Your music plays while the camera does."], -12, NotCamera, CameraChanged)
-	Switch(DetailRow(moreCard, 2, L["CineMode"]), "eventHearthCine", L["CineMode"],
+	local cineRow = DetailRow(moreCard, 2, L["CineMode"]) -- (only with Start in CineMode off: ns.PlaceCineRow)
+	Switch(cineRow, "eventHearthCine", L["CineMode"],
 		L["CineMode comes on while the camera plays."], -12, NotCamera, CameraChanged)
+	local moreRows = { more, cineRow }
 
 	-- What each row says at its right, and which are dimmed.
 	local function Values()
@@ -980,6 +990,7 @@ function ns.CreateTeleportVisionPanel(kit)
 		edge.sub:SetAlpha(Edges() and 1 or 0.45)
 		camera.sub:SetAlpha(Camera() and 1 or 0.45)
 		moreCard:SetAlpha(Camera() and 1 or 0.45)
+		if ns.PlaceCineRow(moreCard, moreRows, cineRow, ROW_H) then Fit() end
 	end
 	function Relayout()
 		local y = 4
@@ -1037,7 +1048,8 @@ function ns.CreateTeleportVisionPanel(kit)
 		Control = function(key) return controls[key] end,
 		Play = function() ns.ShowMe("teleport_picture", nil, true) end,
 		State = function()
-			return { open = open, more = moreCard:IsShown(), hider = hbox:IsShown(), height = card:GetHeight(),
+			return { open = open, more = moreCard:IsShown(), cine = cineRow:IsShown(), moreHeight = moreCard:GetHeight(),
+				hider = hbox:IsShown(), height = card:GetHeight(),
 				playing = playing ~= nil, loop = player:IsShown(), portal = portal.value:GetText(),
 				camera = camera.value:GetText(), hidden = hidden.value:GetText(), drawn = fx:IsShown() }
 		end }

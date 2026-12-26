@@ -27,6 +27,14 @@ local line
 local addLine = GameTooltip.AddLine
 rawset(GameTooltip, "AddLine", function(tip, text, ...) line = text return addLine(tip, text, ...) end)
 local STOP = ns.L["Click to stop it."]
+-- (Auto Cams' eyes play real cameras, which never start in the stand-in's world: a pretend run each.)
+local test, script
+ns.CameraTestStart = function(key) test = key return true end
+ns.CameraTestLeft = function(key) return test == key and 30 or nil end
+ns.CameraTestStop = function() test = nil end
+ns.PlayCameraScript = function(played) script = played return true end
+ns.CameraScriptState = function() return script and { script = script } or nil end
+ns.StopCameraScript = function() script = nil end
 local list, craft = {}, 0
 for demo, eye in pairs(eyes) do
 	-- (rawget: the stand-in says yes to any field. Damage Vision's plays by itself: its page has its own tooltip.)

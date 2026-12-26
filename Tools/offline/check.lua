@@ -1419,7 +1419,7 @@ if arg[1] and not update then
 	-- its own code is off then, and the tick still counts. Stop camera ends it.
 	do
 		local db = ns.GetDB()
-		local cine, camera = db.eventFlightCine, db.eventFlightCamera
+		local cine, camera, start = db.eventFlightCine, db.eventFlightCamera, db.fadeUI
 		local function Starts(tick, stopped)
 			db.eventFlightCine, db.eventFlightCamera, ns.stoppedCam = tick, "flight", stopped
 			ns.CameraRowsChanged()
@@ -1431,6 +1431,10 @@ if arg[1] and not update then
 		ns.testTravel = "flight"
 		ns.UpdateTaxi()
 		if not ns.CameraRowsScripted("flight") then print("problem	the flight camera isn't playing as its script") end
+		-- (With Start in CineMode on it does nothing, 2026-12-25, the user: cinerow.lua.)
+		db.fadeUI = true
+		if Starts(true) then print("problem	a flight's CineMode tick brings CineMode on with Start in CineMode on") end
+		db.fadeUI = false
 		if not Starts(true) then print("problem	a flight's CineMode tick doesn't bring CineMode on") end
 		if Starts(false) or Starts(true, "flight") then
 			print("problem	a flight brings CineMode on unticked, or with its camera stopped")
@@ -1438,7 +1442,7 @@ if arg[1] and not update then
 		ns.testTravel, ns.stoppedCam = nil, nil
 		ns.UpdateTaxi()
 		_G.GetTime = keptTime
-		db.eventFlightCine, db.eventFlightCamera = cine, camera
+		db.eventFlightCine, db.eventFlightCamera, db.fadeUI = cine, camera, start
 		ns.CameraRowsChanged()
 		-- The same for walking and running, and what goes with a quest giver's
 		-- or a conversation's camera, played as a script.

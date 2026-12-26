@@ -108,6 +108,46 @@ function ns.DeathPageHolds()
 	local db = ns.db or ns.GetDB and ns.GetDB()
 	return db ~= nil and db.deathScreen == false and db.visionsAll ~= false and not ns.LEFT_OUT_SWITCHES.deathScreen
 end
+-- A scene whose settings are all on a Vision's page: the Die row with its own camera (Death Vision), so Auto Cams, Scenes
+-- and Triggers leave it out. (Hearthstone's isn't in the scenes' order at all, unless you made it your own.)
+function ns.VisionOwnsScene(id)
+	local trigger, copy = ns.CameraRowTrigger(id)
+	if not trigger or trigger.key ~= "Death" or copy then return false end
+	local value = ns.CameraRowValue(id, "camera")
+	return value == nil or value == trigger.off or ns.CameraOfValue(value) == "death"
+end
+-- The same for one of our triggers. (One you've changed on the Triggers page stays there, to change back.)
+function ns.VisionOwnsTrigger(key)
+	if key == "Death" then
+		if not ns.VisionOwnsScene(key) then return false end
+	elseif key ~= "Hearth" and key ~= "Teleport" or ns.GetDB().teleportVisionScene then
+		return false
+	end
+	for _, field in ipairs(ns.OURS_TRIGGER_FIELDS) do
+		if ns.TriggerField(ns.OursTriggerId(key), field) ~= nil then return false end
+	end
+	return true
+end
+-- A camera's CineMode row under + More, one rule for every page that has one (2026-12-25, the user: "Hide on all
+-- three": Death Vision, Teleport Vision, Auto Cams): only there while Start in CineMode (fadeUI) is off, as the
+-- camera brings CineMode on only then. rows: the card's, in order; the ones after it close up. True if it changed.
+-- (Asked as the page redraws: one table read, and the rows placed only on a change.)
+function ns.PlaceCineRow(card, rows, cineRow, rowHeight)
+	local show = ns.GetDB().fadeUI == false
+	if card.cineShown == show then return false end
+	card.cineShown = show
+	local n = 0
+	for _, row in ipairs(rows) do
+		row:SetShown(row ~= cineRow or show)
+		if row ~= cineRow or show then
+			row:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -(4 + n * rowHeight))
+			row:SetPoint("TOPRIGHT", card, "TOPRIGHT", -4, -(4 + n * rowHeight))
+			n = n + 1
+		end
+	end
+	card:SetHeight(n * rowHeight + 8)
+	return true
+end
 -- Dead (not yet released, or /cine deathtest). (Here since 2026-12-25, out of Camera.lua: Death Vision's dark
 -- and banner go by them with Cameras left out too.)
 function ns.IsDead()
@@ -1086,10 +1126,13 @@ end
 
 -- Copies a lead's own row to the members with it: camera, music, CineMode,
 -- on or off, its When (as saved: following its camera stays so).
-function ns.SyncSceneGroup(key)
+-- from: the member whose settings the scene keeps, when that isn't its lead (a trigger that leads its own group is
+-- just back in it, with another scene's settings: ns.MoveTriggerToScene).
+function ns.SyncSceneGroup(key, from)
 	local list = groupState.members[key]
 	if not list or #list < 2 or PageCast(key) then return end
 	local db, rows = ns.GetDB(), ns.GetDB().cameraRows
+	key = from or key
 	for _, member in ipairs(list) do
 		if member ~= key then
 			for _, field in ipairs(ROW_FIELDS) do
@@ -1115,6 +1158,14 @@ function ns.EditScene(key, fn)
 	fn()
 	ns.SyncSceneGroup(key)
 	ns.CameraRowsChanged()
+end
+-- A scene's rule and the row it follows, handed to its new lead.
+local function HandRule(from, to)
+	if from == to then return end
+	local db = ns.GetDB()
+	for _, store in ipairs({ db.frameRules or false, db.rowFollow or false }) do
+		if store then store[ROW_KEY[to]] = store[ROW_KEY[from]] end
+	end
 end
 -- Moves one of our triggers to another's scene (to: any key in it), or to a
 -- scene of its own (""). It takes on that scene's settings; its old scene
@@ -1161,7 +1212,11 @@ function ns.MoveTriggerToScene(key, to)
 	end
 	groupState.valid = false
 	GroupState()
-	if to ~= "" then ns.SyncSceneGroup(ns.SceneLead(to)) end
+	if wasLead and #stayers > 0 then HandRule(key, ns.SceneLead(stayers[1])) end
+	if to ~= "" then
+		HandRule(to, ns.SceneLead(to))
+		ns.SyncSceneGroup(ns.SceneLead(to), to)
+	end
 	ns.CameraRowsChanged()
 end
 

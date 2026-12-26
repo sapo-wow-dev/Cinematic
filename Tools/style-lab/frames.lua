@@ -985,7 +985,7 @@ function F.Dump(root)
 			if not (x1 and x2) then return end
 			seq = seq + 1
 			local item = { k = "line", x1 = x1, y1 = y1, x2 = x2, y2 = y2, thick = (rawget(region, "_thick") or 1) * Scale(region),
-				a = alpha, clip = clip, file = rawget(region, "_file"), vc = rawget(region, "_vc"), blend = rawget(region, "_blend"),
+				a = alpha, clip = clip, file = rawget(region, "_file"), color = rawget(region, "_color"), vc = rawget(region, "_vc"), blend = rawget(region, "_blend"),
 				x = math.min(x1, x2), y = math.min(y1, y2), w = math.abs(x2 - x1), h = math.abs(y2 - y1),
 				z = { strata, level, LAYER[region._layer] or 3, region._sub or 0, seq } }
 			Ident(region, item)

@@ -955,6 +955,65 @@ local function HealViews(page, entry)
 	P.Show("home")
 end
 
+-- Auto Cams' page (2026-12-25): its home, + More, every camera's page, the cozy one's lines and a trigger's open, adding one,
+-- the order and the log.
+local function AutoCamViews(page, entry)
+	local A, db = ns.autoCams, ns.GetDB()
+	if not A then entry.error = "no page test" return end
+	local P = A.P
+	local modes, auto = db.cameraModes, db.cameraAuto
+	db.cameraModes, db.cameraAuto = true, true
+	local function At(name)
+		ns.lowHealthKit.Refresh()
+		Flush(panel, SETTLE)
+		Look(page, name, entry)
+	end
+	A.Show("home")
+	At("Home")
+	P.moreOpen = true
+	P.Layout()
+	At("Home > More")
+	for _, id in ipairs({ "afk", "cozy", "vista", "flight", "walk", "quest", "chat", "u1" }) do
+		if A.Model()[id] then
+			A.Show("camera", id)
+			At("Camera " .. id)
+			if A.Moves[id] then
+				P.Open(A.Moves[id], true)
+				At("Camera " .. id .. " > Movement")
+				P.Open(A.Moves[id], false)
+			end
+		end
+	end
+	A.Show("camera", "cozy")
+	P.Open(A.Starts, true)
+	At("Cozy > Starts when")
+	P.Open(A.Lines.Campfire, true)
+	At("Cozy > Campfire")
+	local lib = A.AddKind("emote", "cozy")
+	A.Show("camera", "cozy")
+	P.Open(A.Starts, true)
+	if A.Own[1] then P.Open(A.Own[1].line, true) end
+	At("Cozy > a trigger of yours")
+	A.Add(true)
+	At("Cozy > Add a trigger")
+	A.Add(false)
+	for _, each in ipairs(A.Model().cozy) do if each.lib == lib then A.Remove(each) break end end
+	A.Show("camera", "cozy")
+	P.Open(A.Where, true)
+	At("Cozy > Where")
+	P.Open(A.Where, false)
+	P.camMore = true
+	P.Layout()
+	At("Cozy > More")
+	P.camMore = false
+	A.Show("order")
+	At("Which goes first")
+	A.Show("log")
+	At("What started lately")
+	A.Show("home")
+	db.cameraModes, db.cameraAuto = modes, auto
+end
+
 -- Death Vision's rows (2026-12-25), the same way; Banner with your own words, and + More.
 local function DeathRows(page, entry)
 	local P, db = ns.DeathVisionPageTest, ns.GetDB()
@@ -967,7 +1026,7 @@ local function DeathRows(page, entry)
 		Flush(panel, SETTLE)
 		Look(page, name, entry)
 	end
-	for _, id in ipairs({ "dark", "camera", "banner" }) do At("Row " .. id, id, false) end
+	for _, id in ipairs({ "dark", "camera", "banner", "where" }) do At("Row " .. id, id, false) end
 	db.deathBannerStyle = "custom"
 	At("Your words", "banner", false)
 	db.deathBannerStyle = words
@@ -1215,6 +1274,7 @@ for index, page in ipairs(pages) do
 			if page.key == "Vitals Vision" then VitalsRows(page, entry) end
 			if page.key == "Death Vision" then DeathRows(page, entry) end
 			if page.key == "Heal Vision" then HealViews(page, entry) end
+			if page.key == "Camera/Cameras" then AutoCamViews(page, entry) end
 			if page.key == "Roll Vision" then RollViews(page, entry) end
 			if page.key ~= "Range Vision" then CardRows(page, entry) end
 			-- (The page's other icons on its canvas (canvas.hubTabs), each a

@@ -1,11 +1,8 @@
--- A camera's own tab: Rename and Delete buttons (offline):
+-- A camera's page on Auto Cams, + More: Rename, Change icon and Delete (offline):
 --   python -I Tools/offline/run.py Tools/offline/camerapagebuttons.lua [forever|retail] < /dev/null
--- 2026-12-18, the user: "how do i delete a camera?" (the tab had no button; the
--- right-click menu on the tile was the only way). The rule: a camera of yours
--- shows Rename and Delete (not Copy to yours); a built-in one shows Copy to
--- yours (not Rename or Delete); the buttons open the cameras' own popups with
--- the open camera's id; Delete accepted removes it, sends its scenes back to
--- no camera and goes back to General; Rename accepted changes its name.
+-- 2026-12-18, the user: "how do i delete a camera?". The rule: a camera of yours has Rename, Change icon and Delete, a
+-- built-in one only Make a copy; Rename and Delete open the cameras' own popups with that camera's id; Delete accepted
+-- removes it, sends its scenes back to no camera and goes back to the cameras; Rename accepted changes its name.
 -- Says PASS or FAIL per check; exit 1 on any FAIL.
 -- luacheck: ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
@@ -27,18 +24,18 @@ local function Check(ok, text)
 end
 if ns.MakeLazyPages then ns.MakeLazyPages("camerapagebuttons test") end
 RunTimers()
--- (General is built first: its camera manager makes the popups, and Auto Cams' page must still be the one a
--- delete or rename on it repaints and closes the tab of: 2026-12-18, both pages have the cameras.)
-ns.OpenOptions("Cameras")
-RunTimers()
 ns.OpenOptions("Camera/Cameras") -- (Camera > Auto Cams, 2026-12-18: the cameras are its page's)
 RunTimers()
 local db = ns.GetDB()
 db.cameraModes, db.cameraScenes = true, true
-local canvas = ns.settingsCanvases["Camera/Cameras"]
-canvas.PickCameraTab(1)
-local b = canvas.cameraViewButtons
-Check(b and b.run and b.copy and b.rename and b.delete, "the tab's buttons are there")
+local A, L = ns.autoCams, ns.L
+local function Line(label)
+	for _, line in ipairs(A.More.lines) do if line.label == L[label] then return line end end
+end
+local function There(label)
+	local line = Line(label)
+	return line ~= nil and (not line.when or line.when() and true or false)
+end
 
 -- The popups stand in for the game's: what was asked, and a way to accept.
 local asked
@@ -50,34 +47,20 @@ local function Click(button)
 	RunTimers()
 end
 
--- A built-in camera: Copy to yours, no Rename or Delete.
-canvas.PickCameraTab(2, "flight")
-Check(b.copy:IsShown() and not b.rename:IsShown() and not b.delete:IsShown(),
-	"built-in camera: Copy to yours shown, Rename and Delete not")
-
--- One of yours.
+A.Show("camera", "flight")
+Check(There("Make a copy") and There("Share") and not There("Rename") and not There("Delete") and not There("Change icon"),
+	"built-in camera: a copy and Share, no Rename or Delete")
 local made = ns.AddCameraScript(nil, "Test camera")
-canvas.cameraGrid.Refresh()
-canvas.PickCameraTab(2, made.id)
-Check(b.rename:IsShown() and b.delete:IsShown() and not b.copy:IsShown(),
-	"your camera: Rename and Delete shown, Copy to yours not")
--- (Their places: the stand-in frames have no layout; the in-game shot and Menu Lab show them.)
--- The page's header switch sits by the title, hidden off General: shown, it lay over the camera's
--- name (the user's shot, 2026-12-23).
-local headerSwitch = canvas.autoSwitch -- (Auto Cams' own, by its title)
-Check(headerSwitch ~= nil, "the page's header switch is found")
-if headerSwitch then
-	Check(not headerSwitch:IsShown(), "a camera's tab: the header switch is hidden")
-	canvas.PickCameraTab(1)
-	Check(headerSwitch:IsShown(), "General: the header switch is back")
-	canvas.PickCameraTab(2, made.id)
-end
-
-Click(b.rename)
+A.Show("camera", made.id)
+Check(There("Rename") and There("Delete") and There("Change icon") and There("Make a copy"), "your camera: Rename, Change icon and Delete too")
+-- (General's page makes the popups too: gone here, as for a player who opened Auto Cams first.)
+StaticPopupDialogs.CINEMATIC_CAMERA_RENAME, StaticPopupDialogs.CINEMATIC_CAMERA_DELETE = nil, nil
+Click(Line("Rename"))
 Check(asked and asked.which == "CINEMATIC_CAMERA_RENAME" and asked.data == made.id, "Rename opens the rename popup with this camera's id")
-Click(b.delete)
+Click(Line("Delete"))
 Check(asked and asked.which == "CINEMATIC_CAMERA_DELETE" and asked.data == made.id and asked.text == "Test camera",
 	"Delete opens the delete popup, naming this camera, with its id")
+Check(StaticPopupDialogs.CINEMATIC_CAMERA_RENAME and StaticPopupDialogs.CINEMATIC_CAMERA_DELETE, "the popups are there without General opened")
 Check(ns.MyCameraScript(made.id) ~= nil, "nothing is deleted before the popup is accepted")
 
 -- Accepting.
@@ -102,7 +85,7 @@ dialogs.CINEMATIC_CAMERA_DELETE.OnAccept(nil, made.id)
 RunTimers()
 Check(ns.MyCameraScript(made.id) == nil, "Delete accepted: the camera is gone")
 Check(ns.CameraRowValue(row, "camera") == trigger.off, "its scene is back to no camera")
-Check(canvas.cameraGrid:IsShown(), "the page is back on General")
+Check(A.State() == "home", "the page is back on the cameras")
 
 ns.ShowPopup = show
 print(failed == 0 and "camerapagebuttons: all passed" or ("camerapagebuttons: %d FAILED"):format(failed))

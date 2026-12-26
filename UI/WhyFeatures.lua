@@ -132,30 +132,32 @@ local function StillTimer()
 		right = ("%d / %d"):format(math.min(still, delay), delay)
 		if still < delay then
 			status, label = "ready", L["RUNNING"]
-			reasons[1] = R("on", L["You've stood still %d of %d sec"]:format(still, delay), "Scenes", "idleOrbitDelay")
+			reasons[1] = R("on", L["You've stood still %d of %d sec"]:format(still, delay), "Camera/Cameras", "idleOrbitDelay")
 		else
 			status, label = "on", L["RUN OUT"]
-			reasons[1] = R("on", L["You've stood still %d sec, past its %d"]:format(still, delay), "Scenes", "idleOrbitDelay")
+			reasons[1] = R("on", L["You've stood still %d sec, past its %d"]:format(still, delay), "Camera/Cameras", "idleOrbitDelay")
 			if ns.activeCam == "idle" then
 				reasons[#reasons + 1] = R("on", L["So the AFK camera is playing"], "Cameras")
 			elseif db.idleOrbit == false then
 				reasons[#reasons + 1] = R("block", L["The AFK camera is off"], "Cameras")
 			elseif ns.IsCameraOffHere("idle") then
 				reasons[#reasons + 1] = R("block", L["The AFK camera is off here: %s"]:format(
-					L[ns.CameraOffWhy("idle") or "no row plays it"]), "Scenes")
+					L[ns.CameraOffWhy("idle") or "no row plays it"]), "Camera/Cameras")
 			elseif not ns.StillRunsAFK() then
-				reasons[#reasons + 1] = R("block", L["Stand still is set to another camera or none"], "Scenes")
+				reasons[#reasons + 1] = R("block", L["Stand still is set to another camera or none"], "Camera/Cameras")
 			end
 		end
 	else
-		reasons[1] = R("off", L["It starts as you stop"], "Scenes", "idleOrbitDelay")
+		reasons[1] = R("off", L["It starts as you stop"], "Camera/Cameras", "idleOrbitDelay")
 	end
 	reasons[#reasons + 1] = R("off", L["It runs while you stand still and nothing holds it: no flight, NPC or menu " ..
 		"window, cast or cutscene"])
 	return { key = "cam:still", title = L["Standing-still timer"], status = status, label = label, reasons = reasons,
-		main = reasons[1], settingsPage = "Scenes", right = right }
+		main = reasons[1], settingsPage = "Camera/Cameras", right = right }
 end
 
+-- (The two whose page is their Vision's.)
+local PAGE_OF = { death = "Death Vision", tele = "Teleport Vision" }
 local function CameraRow(cam, label)
 	local reasons, status, word = {}, "ready", nil
 	if ns.activeCam == cam then
@@ -166,12 +168,12 @@ local function CameraRow(cam, label)
 		reasons[1] = R("block", L[ns.CameraOffWhy(cam) or "Off here"], "Cameras")
 	elseif ns.CameraRowsOff(cam) then
 		status = "off"
-		reasons[1] = R("block", L["No row on the Scenes page plays it here and now"], "Scenes")
+		reasons[1] = R("block", L["Nothing starts it here and now"], PAGE_OF[cam] or "Camera/Cameras")
 	elseif NEEDS_CINE[cam] and not ns.lastCinematic then
 		status = "held"
 		reasons[1] = R("block", L["It plays only while CineMode is on"], "CineMode")
 	else
-		reasons[1] = R("on", L[CAM_WHEN[cam] or "Ready"], "Scenes")
+		reasons[1] = R("on", L[CAM_WHEN[cam] or "Ready"], PAGE_OF[cam] or "Camera/Cameras")
 	end
 	if status ~= "on" and CAM_WHEN[cam] and status ~= "ready" then
 		reasons[#reasons + 1] = R("off", L[CAM_WHEN[cam]])

@@ -355,6 +355,7 @@ Profiles\ShowMe.lua
 Profiles\Layouts.lua
 Camera\CameraScriptsPage.lua
 Camera\CameraManager.lua
+Camera\AutoCamsPage.lua
 LazyPageDefaults.lua
 Options.lua
 UI\Find.lua

@@ -506,18 +506,14 @@ end
 local function Flip(r, camera)
 	ns.db.cameraModes, ns.db.cameraScenes = true, true
 	if ns.BumpSettings then ns.BumpSettings() end
-	local canvas = ns.settingsCanvases["Camera/Cameras"] -- (Auto Cams' page: the cameras, since 2026-12-18)
-	-- (Its tabs exist once the page has been opened; a fresh login, or the offline kit, has not.)
-	if not canvas.cameraGrid and ns.OpenOptions then ns.OpenOptions("Camera/Cameras") end
-	canvas.PickCameraTab(1)
-	canvas.cameraGrid.Refresh()
-	for _, tile in ipairs(canvas.cameraTiles or {}) do
-		local switch = tile.switch
-		if tile:IsShown() and tile.script and tile.script.id == camera and switch and switch:IsShown() then
-			switch:GetScript("OnClick")(switch, "LeftButton")
-			r:Sleep(0.3)
-			return true
-		end
+	-- (Auto Cams' page: a row a camera, since 2026-12-25. Made once the page has been opened.)
+	if not ns.autoCams then ns.OpenOptions("Camera/Cameras") end
+	local row = ns.autoCams and ns.autoCams.Rows[camera]
+	if row then
+		ns.autoCams.Show("home")
+		row.flip:GetScript("OnClick")(row.flip, "LeftButton")
+		r:Sleep(0.3)
+		return true
 	end
 	r:Fail("no switch on the " .. camera .. " camera's tile")
 	return false
