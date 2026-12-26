@@ -18443,7 +18443,14 @@ function tickTables.DirtyWhy(cinematic, odd, listMoved, input)
 	if ns.perfOld and ns.perfOld.frames then return "the old code" end
 	if not cinematic then return "out of CineMode" end
 	if odd or ns.layoutFadeUntil or ns.previewRows or ns.frameForceOn or ns.fadeDemo then
+		tickTables.dirty.oddWas = true
 		return "death, immersive, Edit Mode, a layout change, a preview or a frame key"
+	end
+	-- (Just over: every frame once more, or those it had fully up would stand there, with nothing of their row's moved, till
+	-- the next whole pass: the bars, bags, XP bar and the buffs' arrow some seconds after a demo, 2026-12-26.)
+	if tickTables.dirty.oddWas then
+		tickTables.dirty.oddWas = nil
+		return "a preview or the like just over"
 	end
 	if ns.whyLook or ns.whyPicking or ns.mmRec or ns.padDebug or ns.auraDebug or ns.framePassTimes then
 		return "a debug look"

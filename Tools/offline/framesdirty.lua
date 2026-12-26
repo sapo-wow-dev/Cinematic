@@ -113,6 +113,20 @@ if childMode == "old" or childMode == "new" then
 		bench:Fire("PLAYER_REGEN_ENABLED")
 		for _ = 1, 90 do bench:Step(dt) end
 	end
+	-- (A preview's frames up, then let go, the mouse nowhere: they stayed up, standing at the preview's own level, till
+	-- something woke a whole pass. The Interface demos, q8af6 2026-12-26.)
+	focusFrame = false
+	for _ = 1, 90 do bench:Step(dt) end
+	ns.previewRows, ns.previewUntil = {}, GetTime() + 3
+	for _, entry in ipairs(ns.managed) do if entry.row then ns.previewRows[entry.row] = true end end
+	ns.framesWake = "interface demo"
+	for _ = 1, 60 do bench:Step(dt) end
+	local shown, still = 0, 0
+	for _, entry in ipairs(ns.managed) do if (entry.alpha or 0) > 0.99 then shown = shown + 1 end end
+	ns.previewRows, ns.framesWake = nil, "interface demo"
+	for _ = 1, 50 do bench:Step(dt) end
+	for _, entry in ipairs(ns.managed) do if (entry.alpha or 0) > 0.99 then still = still + 1 end end
+	print(("PREVIEW shown=%d still=%d"):format(shown, still))
 	local errors = 0
 	for _, count in pairs(bench.count.errors) do errors = errors + count end
 	local d = ns.framesDirty or {}
@@ -137,6 +151,8 @@ local function Child(path, mode)
 		local i, sig = line:match("^SIG (%d+) (.*)$")
 		if i then
 			sigs[tonumber(i)] = sig
+		elseif line:find("^PREVIEW ") then
+			print("  " .. mode .. ": " .. line)
 		elseif line:find("^COUNT ") then
 			count = line
 		elseif line:find("^ERROR ") then

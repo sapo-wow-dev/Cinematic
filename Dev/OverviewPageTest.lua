@@ -168,21 +168,22 @@ local function InterfaceRows(r, only)
 	local again = {}
 	for _, row in ipairs(cards) do
 		if not only or only[row.name] then
+			local before = {}
+			for _, entry in ipairs(managed) do before[entry] = (entry.alpha or 0) > 0.05 or nil end
 			local real = Play(row)
 			if real and row.name ~= "HUD:cdm" and row.name ~= "Advanced Frames" and row.name ~= "Mouseover groups"
 				and (not only or only[row.name] == "card") then again[#again + 1] = row end
-			-- (qef78: the XP bar stayed up some seconds after Mouseover's, the buffs' arrow after theirs. Which, and at what.)
+			-- (All it brought up goes again: the bars, bags, XP bar and the buffs' arrow stayed up, q8af6. Up before it: fine.)
 			if real then
-				for _ = 1, 4 do
-					r:Sleep(1)
-					local up = {}
-					for _, entry in ipairs(managed) do
-						if (entry.alpha or 0) > 0 and entry.frame and ns.Reachable(entry.frame) and ns.Flag(entry.frame:IsVisible()) then
-							up[#up + 1] = ("%s %.2f (to %s)"):format(tostring(entry.name or entry.row), entry.alpha, tostring(entry.dirtyTarget))
-						end
+				r:Sleep(3)
+				local up = {}
+				for _, entry in ipairs(managed) do
+					if (entry.alpha or 0) > 0.05 and not before[entry] and entry.group ~= "chat" and entry.frame and ns.Reachable(entry.frame)
+						and ns.Flag(entry.frame:IsVisible()) then
+						up[#up + 1] = ("%s %.2f"):format(tostring(entry.name or entry.row), entry.alpha)
 					end
-					r:Log(("%s: after it, up: %s; the pass: %s"):format(row.name, #up > 0 and table.concat(up, ", ", 1, math.min(#up, 12)) or "none", tostring(ns.framesPassWhy)))
 				end
+				r:Verdict(#up == 0, ("%s: 3 seconds after it, still up: %s"):format(row.name, #up > 0 and table.concat(up, ", ") or "none"))
 			end
 		end
 	end
@@ -832,5 +833,7 @@ ns.TestKit.Define({
 					["HUD:buffs"] = true, ["Combat Text Style"] = true, ["HUD:chat"] = true, ["HUD:quests"] = true, ["HUD:combat"] = true,
 					["HUD:interface"] = true, ["Mouseover groups"] = true })
 			end },
+		{ key = "interfaceafter", title = "Interface demos: all they brought up goes again", seconds = 30, handsOff = true,
+			run = function(r) InterfaceRows(r, { ["HUD:bars"] = true, ["HUD:buffs"] = true }) end },
 	},
 })
