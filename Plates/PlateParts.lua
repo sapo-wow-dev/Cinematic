@@ -2247,12 +2247,37 @@ local function ReadClass(plate)
 	return { part = Ask(UnitCanAttack, "player", unit) and "ClassEnemy" or "ClassFriendly", class = class }
 end
 
+-- Our icon or mark for a plate, on the unit frame the plate has now. WoW Forever hands
+-- unit frames from plate to plate (a pool), so one left on the frame it was made on drew
+-- over another unit, and its own plate had none (Tools/offline/plateiconpoolmatrix.lua).
+-- nil: the plate has no frame to put it on. Else the icon, and the new frame's bar when it
+-- moved: its caller puts it on that bar. (One compare while nothing moved; an ns function,
+-- as this file's main chunk is at Lua's 200 locals.)
+function ns.PlateIconHome(plate, icon)
+	local unitFrame = plate.UnitFrame
+	if not Usable(unitFrame) then return nil end
+	if icon:GetParent() == unitFrame then return icon end
+	local bar = unitFrame.HealthBarsContainer or unitFrame.healthBar or unitFrame
+	icon:SetParent(unitFrame)
+	icon:SetFrameLevel((bar.GetFrameLevel and bar:GetFrameLevel() or 0) + 5)
+	return icon, bar
+end
+
 local function ClassIcon(plate)
 	local icon = icons[plate]
-	local unitFrame = plate.UnitFrame
-	if icon or not Usable(unitFrame) then
-		return icon
+	if icon then
+		local was = icon:GetParent()
+		local home, moved = ns.PlateIconHome(plate, icon)
+		if moved then
+			icon.bar, icon.spSize = moved, nil -- (placed again)
+			if was.cinematicClassIcon == icon then was.cinematicClassIcon = nil end
+			plate.UnitFrame.cinematicClassIcon = icon
+			ns.PlacePlateIcons(plate)
+		end
+		return home
 	end
+	local unitFrame = plate.UnitFrame
+	if not Usable(unitFrame) then return nil end
 	local bar = unitFrame.HealthBarsContainer or unitFrame.healthBar or unitFrame
 	icon = CreateFrame("Frame", nil, unitFrame)
 	icon.bar = bar
@@ -2378,10 +2403,15 @@ end
 
 local function RoleIcon(plate)
 	local icon = roleIcons[plate]
-	local unitFrame = plate.UnitFrame
-	if icon or not Usable(unitFrame) then
-		return icon
+	if icon then
+		local home, moved = ns.PlateIconHome(plate, icon)
+		if moved then
+			icon.bar = moved -- (its refresh places it each time)
+		end
+		return home
 	end
+	local unitFrame = plate.UnitFrame
+	if not Usable(unitFrame) then return nil end
 	local bar = unitFrame.HealthBarsContainer or unitFrame.healthBar or unitFrame
 	icon = CreateFrame("Frame", nil, unitFrame)
 	icon:SetSize(18, 18)
@@ -2448,10 +2478,17 @@ local questIcons = {} -- [plate] = icon frame
 
 local function QuestIcon(plate)
 	local icon = questIcons[plate]
-	local unitFrame = plate.UnitFrame
-	if icon or not Usable(unitFrame) then
-		return icon
+	if icon then
+		local home, moved = ns.PlateIconHome(plate, icon)
+		if moved then
+			-- (Placed anew, with no glide from the last unit's spot.)
+			icon.bar, icon.anchor, icon.x, icon.y, icon.glideX, icon.glideY = moved, nil, nil, nil, nil, nil
+			ns.SetOnUpdate(icon, nil)
+		end
+		return home
 	end
+	local unitFrame = plate.UnitFrame
+	if not Usable(unitFrame) then return nil end
 	local bar = unitFrame.HealthBarsContainer or unitFrame.healthBar or unitFrame
 	icon = CreateFrame("Frame", nil, unitFrame)
 	icon:SetSize(20, 20)
@@ -3466,10 +3503,17 @@ ns.TargetArrowColour = ArrowColour
 
 local function TargetArrow(plate)
 	local arrow = arrows[plate]
-	local unitFrame = plate.UnitFrame
-	if arrow or not Usable(unitFrame) then
-		return arrow
+	if arrow then
+		local home, moved = ns.PlateIconHome(plate, arrow)
+		if moved then
+			arrow:ClearAllPoints()
+			arrow:SetAllPoints(moved)
+			arrow.glowFrame:SetFrameLevel(math.max(0, arrow:GetFrameLevel() - 6))
+		end
+		return home
 	end
+	local unitFrame = plate.UnitFrame
+	if not Usable(unitFrame) then return nil end
 	arrow = MakeArrow(unitFrame, unitFrame.HealthBarsContainer or unitFrame.healthBar or unitFrame)
 	arrow:SetIgnoreParentAlpha(true)
 	arrow.plate = plate

@@ -2526,7 +2526,15 @@ do
 		end
 		local overlay = overlays[plate]
 		if overlay then
-			return overlay
+			local home, moved = ns.PlateIconHome(plate, overlay)
+			if moved then
+				overlay:ClearAllPoints()
+				overlay:SetPoint("TOPLEFT", moved, "TOPLEFT", -2, 2)
+				overlay:SetPoint("BOTTOMRIGHT", moved, "BOTTOMRIGHT", 2, -2)
+				overlay.border:SetParent(moved)
+				overlay.border:SetFrameLevel(overlay:GetFrameLevel())
+			end
+			return home
 		end
 		local bar = unitFrame.HealthBarsContainer or unitFrame.healthBar or unitFrame
 		overlay = CreateFrame("Frame", nil, unitFrame)
