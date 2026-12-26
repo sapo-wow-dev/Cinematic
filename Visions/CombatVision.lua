@@ -340,6 +340,9 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 			x = math.max(x, size * 1.45 + 8 * scale)
 		end
 		y = (side == "TOP" and -1 or 1) * want / 2
+		-- (Moved past the screen's edge, all of its words: in its bar instead. Revived comes 15% higher, for the
+		-- middle of the screen: picked for the top bar, it never showed. 2026-12-26, cardbaroffsetmatrix.lua.)
+		if side == "TOP" and y + dy >= size / 2 or side == "BOTTOM" and y + dy <= -size / 2 then dy = 0 end
 		cue.barSide, cue.barShare, cue.barSize = side, want / height, size
 		if style == "chapter" then
 			line:SetPoint("CENTER", cue.over, side, dx, (side == "TOP" and -1 or 1) * (want - 1) + dy)

@@ -1491,8 +1491,8 @@ local TIPS = {
 		"per rare each session.",
 	battleground = "A battleground's or arena's name as the gates open, then Victory or Defeat.",
 	streak = "Other players you kill without dying, at 2, 3, 5 and every 5 after.",
-	death = "Shortly after the death camera starts: YOU DIED across the middle of the screen, \"wasted\" or " ..
-		"words of your own. Only with the death camera on (the Die row on the Scenes page).",
+	death = "A moment after you die: YOU DIED across the middle of the screen, \"wasted\" or words of your own. " ..
+		"Only with Death Vision on.",
 	bossDown = "As a dungeon or raid boss goes down, or a world boss you fought: VICTORY ACHIEVED in the top " ..
 		"bar in gold, its name under it. Change its words under Options.",
 	felled = "As a rare you have targeted dies (yours, not someone else's): ENEMY FELLED across the middle " ..
@@ -1868,7 +1868,7 @@ local function BuildOptions(kit, content, stack)
 		local box = WordsRow(kit, content, stack, "deathBannerText", L["Your words:"],
 			L["Your own words for the banner; blank shows YOU DIED."])
 		kit.GreyUnless(box, function(db) return db.deathBannerStyle == "custom" end)
-		stack:Note(content, L["Only with the death camera on (the Die row on the Scenes page)."], NOTE_W)
+		stack:Note(content, L["Only with Death Vision on."], NOTE_W)
 	end)
 	parts.Part("time", function()
 		FightRow("time")

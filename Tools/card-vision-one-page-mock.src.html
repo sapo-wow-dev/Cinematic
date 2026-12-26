@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Card Vision, one page (mock)</title>
+<style>
+/*WINDOW*/
+/* the picture: your screen, its letterbox bars up; a card's words go where they go */
+.pic{background-size:cover}
+.lb{position:absolute;left:0;right:0;height:30px;background:#000}.lb.t{top:0}.lb.b{bottom:0}
+.words{position:absolute;white-space:nowrap;cursor:grab;line-height:1.05;touch-action:none;text-align:center;z-index:3}
+.words small{display:block;letter-spacing:0}
+.words.bar{display:flex;align-items:center;gap:9px;height:30px}
+.words.band{left:0;right:0;background:linear-gradient(90deg,#0000,#000b 25%,#000b 75%,#0000);padding:8px 0}
+.words.drag{cursor:grabbing;opacity:.75}
+.ln{height:1px;margin:4px 0;background:linear-gradient(90deg,currentColor,#0000)}
+.spot{position:absolute;border:1px dashed #ffffff70;border-radius:7px;z-index:2;pointer-events:none}.spot.to{border:1px solid #ffd100;background:#ffd10022}
+.edge{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0}
+.eye{top:36px;z-index:5}
+.scroll{padding-top:10px}
+.pos{display:flex;gap:6px}
+.pos button{width:46px;height:26px;border-radius:5px;border:1px solid #4a4a50;background:#26313a;position:relative;cursor:pointer;padding:0}
+.pos button i{position:absolute;border-radius:1px;background:#b9b9b9}.pos button:hover{border-color:#999}
+.pos button.on{border-color:#ffd100;box-shadow:0 0 0 1px #ffd100}.pos button.on i{background:#ffd100}
+.dots{display:flex;gap:9px}.dots button{width:18px;height:18px;border-radius:50%;border:0;padding:0;cursor:pointer}
+.dots .on{box-shadow:0 0 0 2px #1c1c1f,0 0 0 3.5px #ffd100}
+.dots .any{background:conic-gradient(#e33,#ee3,#3c3,#3cc,#36e,#c3c,#e33)}
+.val{width:44px;text-align:right}
+.also{display:flex;align-items:center;gap:8px;width:560px;height:34px;padding:0 4px 0 12px;color:#9e997f;font-size:11px}
+.also .btn{font-size:11px;padding:3px 11px}
+.tiles.l{grid-template-columns:repeat(5,1fr);gap:6px;width:auto;padding:4px 8px 8px}
+.tiles.l .tile{padding:4px 2px 5px;gap:3px;font-size:11px;border-radius:8px}
+.mini{height:auto!important;width:92px;height:46px!important;border-radius:5px;background:#26313a;position:relative;overflow:hidden;display:block!important}
+.mini b{position:absolute;font-weight:400;white-space:nowrap;line-height:1}
+.mini:before,.mini:after{content:"";position:absolute;left:0;right:0;height:9px;background:#000}.mini:before{top:0}.mini:after{bottom:0}
+.sub .row .n{font-size:13px}
+.card>.cap{padding:8px 12px 2px}
+.row .link{padding:4px}
+.bar{max-width:920px}
+</style></head><body>
+<div class="bar"><button data-view="home">The page</button><button data-view="open">A group open</button><button data-view="card">A card</button><button data-view="looks">Its look</button><button data-view="changed">Something changed</button><button data-view="boss">Boss, More open</button><button data-view="gains">Gains</button></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="l0">Cinematic</div><div class="l1">Interface</div><div class="l1">Camera</div><div class="l1">Atmosphere</div><div class="l1 sel">Visions</div><div class="l1">Style</div><div class="l1">Help &amp; Community</div></div>
+<div class="main"><div class="crumb">Cinematic <i>&gt;</i> Visions <i>&gt;</i> <b>Card Vision</b><button class="sw" data-page aria-label="Enable Page"></button></div>
+<div class="pic" id="pic"></div><div id="head"></div><div class="scroll" id="body"></div></div><div class="close">Close</div></div>
+<script>
+{
+const D=/*DATA*/null,$=i=>document.getElementById(i),EV=D.events,LOOK=D.looks;
+const EYE='<svg viewBox="0 0 26 22" width="22" height="18"><path d="M2 11Q13 0 24 11Q13 22 2 11Z" fill="#171717" stroke="#ffd100" stroke-width="1.6"/><circle cx="13" cy="11" r="4" fill="#ffd100"/></svg>';
+const SCENE={Combat:"arathi","Bosses and rares":"dungeon","Places and travel":"forest","Your story":"monastery",Progress:"winter","Player vs. player":"lordaeron"};
+/* short names for a group's line; sample words: big, under, over */
+const SHORT={combatIn:"Entering",combatPvp:"PvP",combatOut:"Leaving",error:"Errors",discover:"Discovered",departure:"Flights",achievement:"Achievements"};
+const SAY={combatIn:["Combat"],combatPvp:["PvP Combat"],combatOut:["Respite"],error:["Ability is not ready yet."],attack:["Dun Algaz","is under attack!"],streak:["3 kills","Thornbrook"],death:["YOU DIED"],revived:["VITALITY RESTORED"],
+ boss:["Edwin VanCleef","The Deadmines","Boss 5 of 6"],bossDown:["VICTORY ACHIEVED","Edwin VanCleef"],cleared:["VICTORY ACHIEVED","The Deadmines · 34 min · 1 death"],rare:["Mor'Ladim","Rare"],felled:["ENEMY FELLED","Mor'Ladim"],
+ zone:["Elwynn Forest","Alliance Territory"],subzone:["Goldshire","Elwynn Forest"],discover:["Crystal Lake","Discovered"],newZone:["Westfall","Discovered"],departure:["Booty Bay","About 6 min","Flying to"],arrival:["Booty Bay","Stranglethorn Vale"],
+ boatDock:["Menethil Harbor","Leaves in 1 min","Boat to"],boatDeparture:["Theramore","About 3 min","Sailing to"],boatArrival:["Theramore","Dustwallow Marsh"],rested:["Lion's Pride Inn","Rested"],sleepBag:["Well-Rested 2/3"],
+ login:["Westfall","1 h 12 min · 6 quests · Level 14","Last time"],time:["Dusk"],quest:["The Defias Brotherhood","Dungeon quest done"],questProgress:["Handful of Oats 5/8"],
+ levelUp:["Level 15","Westfall · 48 min"],achievement:["Explore Elwynn Forest","10 points"],explore:["Westfall","7 of 14 explored"],almost:["Explore Westfall","1 left: Moonbrook"],step:["Classic Dungeoneer","4 of 19"],reputation:["Honored","Stormwind"],
+ collect:["Swift Gray Gryphon","New mount"],profession:["Tailoring","Journeyman"],petAbility:["Claw","Rank 2"],duel:["Victory","Over Kargash"],battleground:["Warsong Gulch","Victory"],gains:["2g 14s","Money"]};
+const SWATCH=[[.95,.88,.65,"Parchment"],[1,.82,.35,"Gold"],[.89,.13,.22,"Red"],[.35,.65,1,"Blue"],[.71,.73,.51,"Sage"],[1,1,1,"White"]];
+const SPOTS=[["top","Top bar"],["screen","Screen center"],["banner","Banner"],["third","Lower third"],["bottom","Bottom bar"]];
+const MARK={top:[8,2,30,4],bottom:[8,20,30,4],screen:[11,10,24,6],third:[4,15,20,4],banner:[0,9,44,8]};
+const BOX={top:[100,2,360,26],bottom:[100,192,360,26],screen:[130,78,300,64],third:[26,140,240,44],banner:[0,84,558,52]};
+const ANIM=[["fade","Fade"],["reveal","Reveal"],["track","Letters closing in"],["type","Typewriter"],["slam","Slam"]];
+/* what a card comes with, over its look (Cards.lua's own defaults) */
+const START={rested:{Align:"center"},streak:{Align:"center"},sleepBag:{Align:"center"},petAbility:{IconShow:true},revived:{OffsetY:.15},combatIn:{BarFallback:"none",Pulse:0},combatOut:{BarFallback:"none",Pulse:0},error:{BarFallback:"words",Pulse:0}};
+const NAMES={Place:"Position",Color:"Color",Size:"Size",BarScale:"Size",Hold:"Stays",Anim:"Animation",Font:"Font",Style:"Style",Outline:"Outline",Shadow:"Shadow",Caps:"Capitals",Stack:"Word per line",IconShow:"Icon",SmallFont:"Small font",SmallSize:"Small size",SmallColor:"Small color",Pulse:"Edge pulse",OffsetX:"Move across",OffsetY:"Move up",Align:"Align",BarFallback:"No letterbox"};
+const FIRST=["milestone","rare","place","headline","danger","respite","triumph","ticker","victory","death"];
+/* a card's own settings: w words, c switch, l list, s slider */
+const OWN={combatIn:[["w","Words","Combat"]],combatPvp:[["w","Words","PvP Combat"]],combatOut:[["w","Words","Respite"],["s","Not after fights under",0,10,3," s"]],
+ boss:[["c","As the fight starts",1],["c","As you target it",1],["c","As you get near it",1],["c","Dungeon line",1],["c","Boss number",1]],
+ zone:[["c","Territory",1],["c","Time of day at login",1],["s","Not again within",0,30,5," s"],["c","Not on flights",1]],subzone:[["s","Not again within",0,30,5," s"]],
+ login:[["l","Heading",["Last time","Previously","Previously, on ...","Your story so far","None"]],["s","After",0,8,2," s"],["c","Under the zone name",0],["c","Zone",1],["c","Time played",1],["c","Quests done",1],["c","Level reached",1],["c","Bosses down",1],["c","Deaths",1],["c","Gold earned",1],["c","Icons",1]],
+ duel:[["c","You challenge",1],["c","You're challenged",1],["c","Duel starts",1],["c","Result",1],["w","Starts","Duel"],["w","Won","Victory"],["w","Lost","Defeat"],["l","Shows as",["Its card","Souls banner"]]],
+ bossDown:[["l","Words",["VICTORY ACHIEVED","FOE VANQUISHED","ENEMY FELLED","<NAME> FELLED","Custom"]]],felled:[["l","Words",["ENEMY FELLED","FOE VANQUISHED","<NAME> FELLED","Custom"]]],revived:[["l","Words",["VITALITY RESTORED","RETURNED FROM DEATH","Custom"]]],
+ death:[["l","Words",["YOU DIED","wasted","Custom"]]],departure:[["c","Progress line",1],["l","Line in",["Top bar","Bottom bar"]],["s","Only at the start and end",0,30,0," s","Off"],["l","Time left",["Minutes only","Minutes and seconds","Don't show"]]],
+ boatDeparture:[["c","Progress line",1],["c","Count down at the dock",1]],petAbility:[["c","You learn one",1],["c","Your pet learns one",1]],
+ cleared:[["l","Shows as",["Souls banner","Its card"]]],battleground:[["l","Shows as",["Its card","Souls banner"]]],streak:[["l","Shows as",["Its card","Souls banner"]]]};
+const FIGHT=["Show it now","Wait till after","Skip it"],FI={show:0,wait:1,skip:2};
+let S,hover=null,tryLook=null,play=null,drag=null,sd=null;
+const groupOf=id=>D.groups.find(g=>g[1].includes(id)||id==="gains"&&g[0]==="Progress")[0];
+const baseOf=id=>{let b=S.base[id];while(b==="follow"){id=EV[id].parent;b=S.base[id]}return b};
+const users=st=>Object.keys(EV).filter(id=>id!=="sleepBag"&&baseOf(id)===st);
+const typed=(st,f)=>{const v=(S.type[st]||{})[f];if(v!==undefined)return v;const l=LOOK[st].look;return l[f]!==undefined?l[f]:D.base[f]};
+/* a setting as the card shows it: its own, what it comes with, its look's */
+function get(id,f){if(tryLook&&id===S.at)return typed(tryLook,f);const o=S.own[id]||{};if(o[f]!==undefined)return o[f];
+ if(id==="cleared"&&(S.opt["cleared:Shows as"]||"Souls banner")==="Souls banner")return typed("victory",f);
+ const s=START[id]||{};return s[f]!==undefined?s[f]:typed(baseOf(id),f)}
+const spotOf=g=>g("Style")==="banner"?"banner":["top","bottom","third"].includes(g("Place"))?g("Place"):"screen";
+const rgb=(r,g,b)=>`rgb(${[r,g,b].map(v=>Math.round(v*255))})`,G=id=>f=>get(id,f);
+const colorOf=id=>rgb(get(id,"R"),get(id,"G"),get(id,"B"));
+function set(id,o){S.own[id]={...S.own[id],...o}}
+function view(v){S={page:true,on:{},own:{},type:{},base:{...D.bases},opt:{},rule:{},group:null,at:"zone",where:"home",more:false,hmore:false,looks:false,all:false,sound:false,moving:false};
+ Object.keys(EV).concat("gains").forEach(i=>S.on[i]=true);play=hover=tryLook=null;
+ if(v==="open"){S.group="Combat";S.at="combatIn"}
+ if(["card","looks","changed"].includes(v))Object.assign(S,{where:"card",at:"combatIn",group:"Combat",looks:v==="looks"});
+ if(v==="changed")set("combatIn",{R:.35,G:.65,B:1});
+ if(v==="boss")Object.assign(S,{where:"card",at:"boss",group:"Bosses and rares",more:true});
+ if(v==="gains")Object.assign(S,{where:"gains",at:"gains",group:"Progress"});
+ document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===v));draw(true)}
+/* --- the picture. ZOOM: the screen is drawn at 0.41 of its size here, its words half again bigger to read */
+const ZOOM=.41*1.5;
+function wordsHTML(id){const g=G(id),sp=spotOf(g),bar=sp==="top"||sp==="bottom",[big,under,over]=SAY[id],o=S.opt[id+":Words"];
+ let t=o&&o!=="Custom"?o.replace("<NAME>",(under||"").toUpperCase()):big;if(g("Caps"))t=t.toUpperCase();if(g("Stack"))t=t.split(" ").join("<br>");
+ const size=bar?30*g("BarScale"):Math.min(62,g("Size")*ZOOM*(g("Style")==="chapter"?.65:1)),out=g("Outline"),c=colorOf(id),dark=out?`text-shadow:0 0 ${out*1.5}px #000,0 1px 2px #000`:"text-shadow:0 1px 3px #000";
+ const sm=Math.max(10,size*.42)*(bar?1:Math.min(1.25,g("SmallSize"))),sc=g("SmallColor")==="custom"?rgb(g("SmallR"),g("SmallG"),g("SmallB")):"#ddd6c4",ic=g("IconShow")?"◆ ":"";
+ const small=(x)=>x?`<small style="font-size:${sm}px;color:${sc}">${x}</small>`:"";
+ let pos="";const dx=g("OffsetX")*558,dy=-g("OffsetY")*220;
+ if(bar){const al=g("Align");pos=`${sp==="top"?"top:0":"bottom:0"};`+(al==="left"?`left:${16+dx}px`:al==="right"?`right:${16-dx}px`:`left:calc(50% + ${dx}px);transform:translateX(-50%)`)+`;margin-top:${dy}px`}
+ else if(sp==="third")pos=`left:${34+dx}px;bottom:${44-dy}px;text-align:left`;
+ else if(sp==="banner")pos=`top:calc(50% + ${dy}px);transform:translateY(-50%)`;
+ else pos=`left:calc(50% + ${dx}px);top:calc(50% + ${dy}px);transform:translate(-50%,-50%)`;
+ return `<div class="words ${bar?"bar":sp==="banner"?"band":""}" id="words" title="Drag it to another spot" style="${pos};color:${c};${dark}">${bar?"":small(over)}<div style="font-size:${size}px">${ic}${t}</div>${sp==="third"&&g("Style")==="chapter"?'<div class="ln"></div>':""}${small(under)}</div>`}
+function picture(){const id=play?play.id:hover||S.at,g=groupOf(id);$("pic").style.backgroundImage=`linear-gradient(#0003,#0003),url(${D.scenes[SCENE[g]]})`;
+ const key=id==="gains"?`<div class="words" style="right:20px;bottom:44px;color:#ffd159;text-shadow:0 1px 2px #000;font-size:15px;text-align:right"><small style="font-size:12px;color:#ccc">Skinning 74 &nbsp; Stormwind +75</small>2g 14s</div>`:wordsHTML(id);
+ const p=id==="gains"?0:get(id,"Pulse"),pc=p?rgb(get(id,"PulseR"),get(id,"PulseG"),get(id,"PulseB")):"";
+ $("pic").innerHTML=`<div class="lb t"></div><div class="lb b"></div>${key}<div class="edge" id="edge" style="box-shadow:inset 0 0 40px ${pc}"></div><button class="eye" id="eye" title="Plays it" aria-label="Play">${EYE}</button>`;
+ $("pic").lastElementChild.previousElementSibling.style.opacity=play?p*2:0;
+ $("pic").querySelector(".words").style.opacity=S.page&&S.on[id]?1:.35}
+function animate(){if(play&&!drag){const id=play.id,t=(performance.now()-play.at)/1000,g=id==="gains"?()=>undefined:G(id),h=g("Hold")||3,w=$("pic").querySelector(".words"),inn=Math.min(1,t/.6),out=Math.min(1,Math.max(0,(h+1.2-t)/.6)),a=g("Anim"),el=w.querySelector("div")||w;
+  if(t>h+1.5){if(S.where==="home"){const l=list(id);play={id:l[(l.indexOf(id)+1)%l.length],at:performance.now()}}else play=null;picture()}
+  else{w.style.opacity=Math.min(a==="type"?1:inn,out);
+   if(a==="track")el.style.letterSpacing=(1-inn)*12+"px";if(a==="reveal")w.style.clipPath=`inset(0 ${(1-inn)*100}% 0 0)`;if(a==="slam")el.style.zoom=1+(1-inn)*.8;
+   if(a==="type"){const s=SAY[id][0];el.textContent=s.slice(0,Math.ceil(t*18))}$("edge").style.opacity=(g("Pulse")||0)*2*out*inn}}
+ requestAnimationFrame(animate)}
+const list=id=>D.groups.find(g=>g[0]===groupOf(id))[1].filter(i=>S.on[i]);
+/* --- the parts */
+const sw=(on,a,l)=>`<button class="sw ${on?"on":""}" ${a} aria-label="${l}"></button>`;
+const slide=(l,k,a,b,st,v,show)=>{const p=Math.max(0,Math.min(100,(v-a)/(b-a)*100));return `<div class="row"><span class="n">${l}</span><span class="sp"></span><div class="sl" tabindex="0" role="slider" aria-label="${l}" aria-valuenow="${v}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}" data-v="${v}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${show(v)}</span></div>`};
+const pick=(l,k,o,v)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span><select data-l="${k}" aria-label="${l}">${o.map(x=>{const [a,b]=Array.isArray(x)?x:[x,x];return `<option value="${a}" ${String(a)===String(v)?"selected":""}>${b.replace("<","&lt;")}</option>`}).join("")}</select></div>`;
+const text=(l,k,v)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span><input class="find" data-w-in="${k}" value="${v}" aria-label="${l}"></div>`;
+const line=(l,k,v)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span>${sw(v,`data-o="${k}"`,l)}</div>`;
+const fold=(l,k,v,open)=>`<div class="row go ${open?"open":""}" data-fold="${k}"><span class="n">${l}</span><span class="v">${v}</span><span class="ch">${open?"v":"&gt;"}</span></div>`;
+const opt=(id,l,d)=>{const v=S.opt[id+":"+l];return v===undefined?d:v},pc=v=>Math.round(v*100)+"%",sec=v=>(+v).toFixed(1)+" s";
+const FONTS=["Same as Visions Style","The game's","Marcellus","Cinzel","Bebas Neue","Almendra"];
+function home(){return `<div class="card">${D.groups.map(([g,ids])=>{const o=S.group===g,l=g==="Progress"?[...ids,"gains"]:ids,on=l.filter(i=>S.on[i]),nm=i=>i==="gains"?"Gains":EV[i].name;
+  return `<div class="row go ${o?"open":""}" data-g="${g}"><span class="n">${g}</span><span class="v">${o?"":on.map(i=>SHORT[i]||nm(i)).join(", ")||"None"}</span>${o?sw(on.length===l.length,`data-gsw="${g}"`,g):""}<span class="ch">${o?"v":"&gt;"}</span></div>`+
+  (o?`<div class="sub">${l.map(i=>`<div class="row go ${S.on[i]?"":"dim"}" data-m="${i}"><span class="n">${nm(i)}</span><span class="v"></span>${sw(S.on[i],`data-on="${i}"`,nm(i))}<span class="ch">&gt;</span></div>`).join("")}</div>`:"")}).join("")}</div>
+ <div class="card">${pick("Font","g:font",FONTS,S.opt["g:font"]||FONTS[0])}</div>
+ <button class="more" data-t="hmore">${S.hmore?"-":"+"} More</button>${S.hmore?`<div class="card">${[["Keep clear of the chat",1],["Keep clear of the camera notch",1],["Leatrix Plus flight times",1],["Hide Leatrix Plus's flight bar",0]].map(([l,d])=>line(l,"g:"+l,opt("g",l,!!d))).join("")}</div>`:""}`}
+function mini(st){const g=f=>typed(st,f),sp=spotOf(g),c=rgb(g("R")*.75+.25,g("G")*.75+.25,g("B")*.75+.25),al=g("Align"),x=al==="left"&&(sp==="top"||sp==="bottom")?"left:5px":al==="right"&&sp==="top"?"right:5px":"left:50%;transform:translateX(-50%)";
+ const w=g("Caps")?"ZONE":"Zone",p={top:`top:0;font-size:8px;line-height:9px;${x}`,bottom:`bottom:0;font-size:8px;line-height:9px;${x}`,third:"left:8px;bottom:13px;font-size:9px",banner:"left:0;right:0;top:15px;padding:2px 0;text-align:center;background:#000a;font-size:13px",screen:`left:50%;top:50%;transform:translate(-50%,-50%);font-size:${Math.min(20,8+g("Size")/8)}px`}[sp];
+ return `<div class="mini"><b style="${p};color:${c}">${w}</b></div>`}
+function tiles(id){const now=S.base[id],tile=(v,st,n)=>`<button class="tile ${now===v?"on":""}" data-look="${v}">${mini(st)}${n}</button>`,p=EV[id].parent,rest=Object.keys(LOOK).filter(k=>!FIRST.includes(k));
+ return `<div class="tiles l">${p?tile("follow",baseOf(p),"Same as "+EV[p].name):""}${FIRST.map(k=>tile(k,k,LOOK[k].name)).join("")}${S.all||rest.includes(now)?rest.map(k=>tile(k,k,LOOK[k].name)).join(""):""}</div>${S.all?"":'<button class="link" data-t="all" style="padding:2px 12px 8px">More looks</button>'}`}
+const changed=id=>[...new Set(Object.keys(S.own[id]||{}).map(f=>"RGB".includes(f)?"Color":f==="Style"?"Position":NAMES[f]||f))];
+const COUNT=(n,w)=>`${w} cards (${n})`;
+function also(id){const c=changed(id);if(!c.length||id==="sleepBag")return "";const st=baseOf(id),n=users(st).length,g=groupOf(id),m=D.groups.find(x=>x[0]===g)[1].filter(i=>i!=="sleepBag").length;
+ return `<div class="also"><span title="${c.join(", ")}">Also change</span><button class="btn" data-also="type">${COUNT(n,"All "+LOOK[st].name)}</button><button class="btn" data-also="group">${COUNT(m,"All "+g)}</button><span class="sp"></span><button class="link" data-reset>Reset</button></div>`}
+function card(){const id=S.at,g=G(id),sp=spotOf(g),bar=sp==="top"||sp==="bottom",bag=id==="sleepBag",b=S.base[id],r=[g("R"),g("G"),g("B")],same=c=>c.slice(0,3).every((v,i)=>Math.abs(v-r[i])<.02),known=SWATCH.some(same);
+ const sounds=opt(id,"sound",id==="login"||id==="attack"||id==="time"?"The game's own":"None");
+ return `<div class="${S.on[id]?"":"off"}"><div class="card">${bag?"":fold("Look","looks",(b==="follow"?"Same as "+EV[EV[id].parent].name+" · ":"")+LOOK[baseOf(id)].name,S.looks)+(S.looks?`<div class="sub" style="padding-left:0">${tiles(id)}</div>`:"")
+  +`<div class="row"><span class="n">Position</span><span class="sp"></span><div class="pos">${SPOTS.map(([k,n])=>{const m=MARK[k];return `<button class="${sp===k?"on":""}" data-spot="${k}" title="${n}" aria-label="${n}"><i style="left:${m[0]}px;top:${m[1]}px;width:${m[2]}px;height:${m[3]}px"></i></button>`}).join("")}</div></div>`}
+  <div class="row"><span class="n">Color</span><span class="sp"></span><div class="dots">${SWATCH.map((c,i)=>`<button class="${same(c)?"on":""}" data-c="${i}" title="${c[3]}" aria-label="${c[3]}" style="background:${rgb(...c)}"></button>`).join("")}<button class="any ${known?"":"on"}" title="Any color" aria-label="Any color"></button></div></div>
+  ${bar||bag?slide("Size","BarScale",.2,1,.01,g("BarScale"),pc):slide("Size","Size",14,120,1,g("Size"),v=>v)}
+  ${bag?"":slide("Stays for","Hold",.5,12,.5,g("Hold"),sec)}</div>${also(id)}
+ <div class="card">${(OWN[id]||[]).map(o=>{const k=id+":"+o[1];return o[0]==="w"?text(o[1],k,opt(id,o[1],o[2])):o[0]==="c"?line(o[1],k,opt(id,o[1],!!o[2])):o[0]==="l"?pick(o[1],k,o[2],opt(id,o[1],o[2][0])):slide(o[1],"opt:"+k,o[2],o[3],1,opt(id,o[1],o[4]),v=>+v?v+o[5]:o[6]||v+o[5])}).join("")}
+  <div class="row"><span class="n">Show in</span><span class="sp"></span><input class="rule" value="${S.rule[id]||"always"}" data-rule aria-label="Show in"></div>
+  ${EV[id].inFight?pick("In a fight",id+":fight",FIGHT,opt(id,"fight",FIGHT[FI[EV[id].inFight]])):""}
+  ${bag?"":pick("Sound",id+":sound",["None","The game's own","Level up","Ready check","Rules..."],sounds)}</div>
+ <button class="more" data-t="more">${S.more?"-":"+"} More</button>${S.more?more(id,g,bar,bag):""}</div>`}
+function more(id,g,bar,bag){const L=[["left","Left"],["center","Center"],["right","Right"]],bold=[[0,"None"],[1,"Thin"],[2,"Thick"]],outline=pick("Outline","f:Outline",bold,Math.max(0,g("Outline")))+pick("Shadow","f:Shadow",[["general","Same as Visions Style"],["game","The game's"],["on","Shadow"],["none","None"]],g("Shadow"));
+ const font=pick("Font",id+":Font",["Same as all cards",...FONTS.slice(1)],opt(id,"Font","Same as all cards"));
+ if(bag)return `<div class="card">${font}${outline}${pick("Align","f:Align",L,g("Align"))}</div>`;
+ return `<div class="card">${pick("Animation","f:Anim",ANIM,g("Anim"))}${font}${pick("Layout","f:Style",[["title","Title"],["subtitle","Subtitle"],["chapter","Chapter"],["banner","Banner"]],g("Style"))}${outline}${line("Capitals","f:Caps",g("Caps"))}${line("Word per line","f:Stack",g("Stack"))}${line("Icon","f:IconShow",g("IconShow"))}</div>
+ <div class="card"><div class="cap">Small lines</div>${pick("Font",id+":SmallFont",["Same as the words",...FONTS.slice(1)],opt(id,"SmallFont","Same as the words"))}${slide("Size","SmallSize",.5,2.5,.05,g("SmallSize"),pc)}${pick("Color","f:SmallColor",[["auto","Automatic"],["custom","Custom"]],g("SmallColor"))}</div>
+ <div class="card"><div class="cap">On the screen</div>${slide("Edge pulse","Pulse",0,1,.01,g("Pulse"),v=>+v?pc(v):"Off")}${slide("Move across","OffsetX",-.5,.5,.005,g("OffsetX"),pc)}${slide("Move up","OffsetY",-.5,.5,.005,g("OffsetY"),pc)}
+  ${bar?pick("Align","f:Align",L,g("Align"))+pick("With no letterbox","f:BarFallback",[["bar","Its own bar"],["words","Same spot, no bar"],["third","Lower third"],["screen","Screen center"],["none","Don't show"]],g("BarFallback")):""}</div>`}
+function gains(){return `<div class="${S.on.gains?"":"off"}"><div class="card">${["Items","Money","Skill gains","Reputation","Experience"].map(l=>line(l,"gains:"+l,opt("gains",l,true))).join("")}${pick("Item quality","gains:q",["All","Common and better","Uncommon and better","Rare and better"],opt("gains","q","All"))}</div>
+ <div class="card"><div class="row"><span class="n">Position</span><span class="sp"></span><button class="btn" data-t="moving">${S.moving?"Done":"Move"}</button></div>${line("Keep these lines out of chat","gains:chat",opt("gains","chat",false))}</div></div>`}
+function draw(top){const b=$("body"),y=b.scrollTop,id=S.at;document.querySelector("[data-page]").classList.toggle("on",S.page);
+ $("head").innerHTML=S.where==="home"?"":`<div class="head"><button class="back" data-home aria-label="Back">&lt;</button><span class="n">${id==="gains"?"Gains":EV[id].name}</span><span class="sp"></span>${sw(S.on[id],`data-on="${id}"`,"Show this card")}</div>`;
+ b.className="scroll "+(S.page?"":"off");b.innerHTML=S.where==="home"?home():S.where==="gains"?gains():card();b.scrollTop=top?0:y;picture()}
+/* Position writes what the page writes today: Place, and Style for the banner */
+function spot(k){const id=S.at,o=k==="banner"?{Style:"banner"}:{Place:k};if(k!=="banner"&&get(id,"Style")==="banner")o.Style="title";set(id,o);draw()}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(b=c("[data-view]"))return view(b.dataset.view);
+ if(c("[data-page]")){S.page=!S.page;return draw()}
+ if(c("#eye")){play=play?null:{id:S.at,at:performance.now()};return picture()}
+ if(b=c("[data-on]")){S.on[b.dataset.on]=!S.on[b.dataset.on];S.at=b.dataset.on;return draw()}
+ if(b=c("[data-gsw]")){const ids=[...D.groups.find(g=>g[0]===b.dataset.gsw)[1],...(b.dataset.gsw==="Progress"?["gains"]:[])],v=!ids.every(i=>S.on[i]);ids.forEach(i=>S.on[i]=v);return draw()}
+ if(b=c("[data-g]")){const g=b.dataset.g;S.group=S.group===g?null:g;if(S.group)S.at=D.groups.find(x=>x[0]===g)[1][0];hover=play=null;return draw()}
+ if(b=c("[data-m]")){S.at=b.dataset.m;S.where=S.at==="gains"?"gains":"card";S.looks=S.more=S.all=false;hover=play=null;return draw(true)}
+ if(c("[data-home]")){S.where="home";play=tryLook=null;return draw(true)}
+ if(b=c("[data-fold]")){S.looks=!S.looks;tryLook=null;return draw()}
+ if(b=c("[data-t]")){S[b.dataset.t]=!S[b.dataset.t];return draw()}
+ if(b=c("[data-look]")){S.base[S.at]=b.dataset.look;tryLook=null;return draw()}
+ if(b=c("[data-spot]"))return spot(b.dataset.spot);
+ if(b=c("[data-c]")){const [R,g,B]=SWATCH[b.dataset.c];set(S.at,{R,G:g,B});return draw()}
+ if(b=c("[data-o]")){const k=b.dataset.o,v=!b.classList.contains("on");k.startsWith("f:")?set(S.at,{[k.slice(2)]:v}):S.opt[k]=v;return draw()}
+ if(b=c("[data-also]")){const o=S.own[S.at],st=baseOf(S.at);if(b.dataset.also==="type"){S.type[st]={...S.type[st],...o};delete S.own[S.at]}else{D.groups.find(x=>x[0]===groupOf(S.at))[1].forEach(i=>i!=="sleepBag"&&set(i,o))}return draw()}
+ if(c("[data-reset]")){delete S.own[S.at];return draw()}});
+document.addEventListener("change",e=>{const t=e.target,k=t.dataset.l;if(k){if(k.startsWith("f:"))set(S.at,{[k.slice(2)]:k==="f:Outline"?+t.value:t.value});else S.opt[k]=t.value;draw()}});
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.wIn){S.opt[t.dataset.wIn]=t.value;if(/:Words$/.test(t.dataset.wIn))SAY[S.at][0]=t.value;picture()}if("rule" in t.dataset)S.rule[S.at]=t.value});
+document.addEventListener("pointerover",e=>{if(drag||play)return;const m=e.target.closest("[data-m]"),l=e.target.closest("[data-look]"),h=m?m.dataset.m:null,k=l?(l.dataset.look==="follow"?baseOf(EV[S.at].parent):l.dataset.look):null;if(e.target.closest("#pic"))return;if(h!==hover||k!==tryLook){hover=h;tryLook=k;picture()}});
+/* a drag on the words: the five spots light up, the nearest takes it */
+document.addEventListener("pointerdown",e=>{const w=e.target.closest("#words"),s=e.target.closest(".sl");
+ if(w&&S.where==="card"&&S.at!=="sleepBag"){play=null;picture();const n=$("words");n.classList.add("drag");drag={x:e.clientX,y:e.clientY,n,t:getComputedStyle(n).transform,to:null};e.preventDefault()}
+ if(s){sd={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(sd)return slideTo(e);if(!drag)return;const p=$("pic").getBoundingClientRect(),x=e.clientX-p.left,y=e.clientY-p.top;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5&&!drag.on)return;
+ if(!drag.on){drag.on=true;SPOTS.forEach(([k])=>{const b=BOX[k];$("pic").insertAdjacentHTML("beforeend",`<div class="spot" data-at="${k}" style="left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px"></div>`)})}
+ drag.n.style.translate=`${e.clientX-drag.x}px ${e.clientY-drag.y}px`;
+ drag.to=y<34?"top":y>186?"bottom":x<200&&y>120?"third":x>130&&x<430?"screen":"banner";document.querySelectorAll(".spot").forEach(n=>n.classList.toggle("to",n.dataset.at===drag.to))});
+document.addEventListener("pointerup",()=>{sd=null;if(!drag)return;const t=drag.on&&drag.to;drag=null;t?spot(t):picture()});
+function put(d,v){v=+Math.min(+d.b,Math.max(+d.a,Math.round(v/d.st)*d.st)).toFixed(3);d.s.startsWith("opt:")?S.opt[d.s.slice(4)]=v:set(S.at,{[d.s]:v});draw()}
+function slideTo(e){const d=sd.d;put(d,+d.a+(d.b-d.a)*(e.clientX-sd.r.left)/sd.r.width)}
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k={...s.dataset};put(k,+k.v+d*k.st);document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+document.fonts.ready.then(()=>{view(location.hash.slice(1)||"home");animate()});
+}
+</script></body></html>
