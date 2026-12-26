@@ -155,6 +155,9 @@ or a line in the ledger saying why it doesn't apply):
 - **A "stays up" check needs its control first** (q8e29, 2026-12-25): the frame is seen GONE with the feature idle, or the step aborts, before "it stayed up" counts; without it a reveal, a quest giver near or a place list holds it up and the check passes for nothing. For the minimap, `frameRules[ns.MINIMAP_REVEAL_ROW] = "never"` turns every reveal off, plus `minimapKeepOpen` and `minimapQuestGivers` off (copy `Dev/EuiAddonMenuTest.lua`). And log the mouse's frame through every wait for a fade.
 - **Our own button is a special case in other addons' menus** (q87bd, 2026-12-25): MinimapButton.lua's `inDrawer` keeps it on the Addon buttons row, so a test about gathered buttons uses stand-ins for other addons' and hides ours.
 - **A new frame row needs its frame on the managed list** (q6ea6, 2026-12-24, Stopwatch and Countdown): a Frames.lua row only fades frames already added by `FRAME_GROUPS` or a scanner (`ns.AddFoundFrame`); its `frames` names are only matched. The offline check asserts the add (`Tools/offline/gametimers.lua`), then the fade steps in game.
+- **Never measure places on screen through a real fight** (q7407, q666c, 2026-12-26): mobs hit back, the player turns and
+  moves, plates change mob, and no two shots compare. Measure it out of a fight; in the fight only log that the calls are
+  taken (errors, blocked). And test where the player SAW it: this report was out of a fight.
 - **A timing window comes from a measured timeline, never a guess** (qcf1a, 2026-12-24: three guessed windows, three runs): the first run logs the alpha over time on `GetTime()` (a `r:Shot` in the loop holds it 1 to 2 s), the verdict windows come from that.
 - **Which engine a camera runs on** (Follow Turns, 2026-12-23, qf2a5 wasted run 1): the built-in Auto-run and RP Walk
   cameras play AS SCRIPTS (`ns.CameraOffWhy` says "plays run"), so the script's own state is the live one
