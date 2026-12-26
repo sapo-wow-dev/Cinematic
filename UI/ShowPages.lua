@@ -388,7 +388,7 @@ local function ErrorFields()
 	S.Gate(SW, "outside", function() DB().errorsHideOutside = false end)
 	local fields = { { kind = "chips", label = L["Hide outside CineMode"], items = Outside, found = "errorsHideOutside", records = { "errorsHideOutside" }, keep = true } }
 	if not Errors.CanSwitch() then return fields end
-	S.Gate(SW, "never", function() DB().hideErrorTypes = {} end)
+	S.Gate(SW, "never", function() DB().hideErrorTypes = "" end) -- (their names in one word: ErrorText.lua's HiddenSet)
 	local function Off(entry)
 		local daylight, state = Errors.DrawnByDaylight(), Errors.State(entry)
 		return daylight and state ~= "on" and L["DaylightUI shows this message, not the game."]
