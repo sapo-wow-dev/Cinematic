@@ -334,6 +334,11 @@ local function Setup(cue, look, enter, width, height, scale, boss)
 		local align = look.combatAlign == "left" and "LEFT" or look.combatAlign == "right" and "RIGHT" or ""
 		point, relative = align ~= "" and align or "CENTER", side .. align
 		x = (align == "LEFT" and 1 or align == "RIGHT" and -1 or 0) * math.max(16 * scale, want * 0.6)
+		-- (An icon goes left of the words, 1.45 of their size: words at the left edge make room
+		-- for it, or it's half off the screen, run q41da.)
+		if align == "LEFT" and style ~= "none" and look[enter and "combatIconShowIn" or "combatIconShowOut"] then
+			x = math.max(x, size * 1.45 + 8 * scale)
+		end
 		y = (side == "TOP" and -1 or 1) * want / 2
 		cue.barSide, cue.barShare, cue.barSize = side, want / height, size
 		if style == "chapter" then

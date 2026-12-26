@@ -2857,10 +2857,20 @@ function ns.CreateCardsPanel(kit)
 			local anchor = CreateFrame("Frame", nil, holder)
 			anchor:SetSize(1, 1)
 			anchor:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-			build(kit, holder, kit.Stack(anchor, "header"))
+			local stack = kit.Stack(anchor, "header")
+			build(kit, holder, stack)
+			holder.stack = stack
 			return holder
 		end
 		local options = Holder(BuildOptions)
+		-- (Placed from the start: Layout shows it only if it's tall enough, and a frame
+		-- never placed has no top to measure from: no card had its options, run q41da.)
+		options:SetPoint("TOPLEFT", card, "TOPLEFT", 8, 0)
+		-- (Each slider short enough for its value to fit the card, "10 s" was cut to "1(" in run
+		-- q17b6: Layout fits them once, as soon as the page has a place.)
+		for _, each in ipairs(options.stack.rows or {}) do
+			if each.control.WidestValue then each.control.trailing = 10 + math.ceil(each.control.WidestValue()) end
+		end
 		-- Sounds start shut, whatever card is picked (the user, 2026-12-21).
 		local soundsHead = Section(L["Sounds"], "sounds", L["Off, the card plays no sound."], true)
 		local sounds = Holder(BuildSounds)
@@ -3130,7 +3140,11 @@ function ns.CreateCardsPanel(kit)
 					else
 						local top = y
 						Put(optionsHead)
-						Put(options, math.max(1, optionsDeep), 8)
+						Put(options, optionsDeep + 6, 8) -- (room under its last line)
+						if not options.fitted and options:GetLeft() then
+							options.fitted = true
+							options.stack:FitInline()
+						end
 						optionsBox:ClearAllPoints()
 						optionsBox:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -top)
 						optionsBox:SetSize(BODY_W, math.max(1, y - 4 - top))

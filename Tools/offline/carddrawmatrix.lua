@@ -12,6 +12,7 @@
 --   noname   the card's name not shown (a picture card has none)
 --   overlap  two of its lines drawn over each other
 --   offscreen a line past the screen's edge
+--   iconleft, iconright  in a bar on that side, its icon past the edge
 -- (2026-12-10: Rested twice off the bar; Discovered, Rare, New mount lost in
 -- a bar. This draws all of them so the next such slip shows offline.)
 
@@ -95,6 +96,15 @@ local function Draw(id, style, place)
 	if not name and not copy.picture then wrong[#wrong + 1] = "noname" end
 	if Overlap(name, over) or Overlap(name, under) or Overlap(over, under) then wrong[#wrong + 1] = "overlap" end
 	if Off(name) or Off(over) or Off(under) then wrong[#wrong + 1] = "offscreen" end
+	-- (Its icon, on both sides of a bar: half off the left edge in run q41da, 2026-12-26.)
+	if cue.barSide then
+		for _, align in ipairs({ "left", "right" }) do
+			local iconLook = setmetatable({ combatAlign = align, combatIconShowIn = true }, { __index = look })
+			ns.PlayCard(frame, iconLook, W, H, 1, copy)
+			local l, b, w, h = F.Rect(cue.icon)
+			if not l or Off({ l = l, b = b, w = w, h = h }) then wrong[#wrong + 1] = "icon" .. align end
+		end
+	end
 	-- (In a bar: the name taller than the bar it sits in.)
 	if cue.barSide and name and cue.barShare and name.h > cue.barShare * H + 0.5 then wrong[#wrong + 1] = "tallbar" end
 	return #wrong == 0 and "ok" or table.concat(wrong, ",")
