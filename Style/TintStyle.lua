@@ -2105,6 +2105,7 @@ function ns.CreateTintStylePanel(kit, which)
 			block:SetFrameLevel(content:GetFrameLevel() + 100)
 			block:EnableMouse(true)
 			if block.EnableMouseWheel then block:EnableMouseWheel(false) end
+			block.depthSkip = true -- (it hangs from the page's bottom: counted, each refresh while off made the page 16 longer)
 			content.offBlock = block
 		end
 		if content.offBlock then

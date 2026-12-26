@@ -15,6 +15,7 @@
 --   6 cinemode the Color tint on Always, the other two on CineMode: CineMode off leaves it alone, on brings all; then
 --              Zones alone on Always. What the game draws, read back
 --   7 colorpage the Color tint page: its Show in pill opens the row; a shot
+--   8 length   the page off, refreshed and on again: as long as it was, nothing to scroll; a shot
 -- Into CinematicDB.tintSwitchesTestLog. Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -343,6 +344,25 @@ ns.TestKit.Define({
 			r:Verdict(#TextsWith(color, ns.L["Combat"]) > 0, "the pill opens the Show in row")
 			r:Shot("Color tint page, Show in open", { behind = _G.SettingsPanel })
 			pill:Click()
+		end },
+		{ key = "length", proven = "tintswitches run q75a6 (2026-12-26): 3 PASS, Forever", title = "the page off and on again keeps its length: no scrollbar with nothing to scroll", seconds = 6, run = function(r)
+			r:Set("tintAlways", true)
+			r:Set("tintPage", true)
+			local time = Open(r, PAGES.time)
+			if not time then return end
+			local scroll, content = time.scroll, time.content
+			local function Range() return math.floor((scroll:GetVerticalScrollRange() or 0) + 0.5) end
+			local before, was = content:GetHeight(), Range()
+			if not Flip(r, "time", false) then return end
+			for _ = 1, 6 do ns.lowHealthKit.Refresh() end
+			r:Sleep(0.5)
+			if not Flip(r, "time", true) then return end
+			r:Sleep(1)
+			local after, now = content:GetHeight(), Range()
+			r:Verdict(math.abs(after - before) < 1 and now == was, ("%.0f long, range %d; off, refreshed 6 times and on: %.0f, %d"):format(
+				before, was, after, now))
+			r:Verdict(now == 0, "nothing to scroll: range " .. now)
+			r:Shot("Time of day page, off and on again", { behind = _G.SettingsPanel })
 		end },
 	},
 })

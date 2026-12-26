@@ -35,6 +35,25 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local KEYS = { "tintPage", "tintStyle", "tintColorOn", "outsideCineTint", "outsideCineZones", "outsideCineTintColor", "tintPreset" }
 	local was = {}
 	for _, key in ipairs(KEYS) do was[key] = ns.db[key] end
+	-- A page off and on again is as long as it was, however often it's refreshed while off (a scrollbar with nothing to
+	-- scroll, qf8e4's shot 2026-12-26: the off page's cover hangs from the page's bottom and was counted in its length).
+	for page, key in pairs({ Tint = "tintPage", ["Tint Zones"] = "tintStyle", ["Tint Style"] = "tintColorOn" }) do
+		local canvas, kept = ns.settingsCanvases[page], ns.db[key]
+		ns.OpenOptions(page)
+		ns.db[key] = true
+		for _ = 1, 3 do ns.lowHealthKit.Refresh() Flush(SettingsPanel, 0.05) end
+		local before = canvas.content:GetHeight()
+		ns.db[key] = false
+		for _ = 1, 6 do ns.lowHealthKit.Refresh() Flush(SettingsPanel, 0.05) end
+		ns.db[key] = true
+		ns.lowHealthKit.Refresh()
+		local after = canvas.content:GetHeight()
+		print(("%s %s: %.0f long, off and on again %.0f"):format(before > 100 and math.abs(after - before) < 1 and "PASS" or "FAIL",
+			page, before, after))
+		if not (before > 100 and math.abs(after - before) < 1) then fails = fails + 1 end
+		ns.db[key] = kept
+		ns.lowHealthKit.Refresh()
+	end
 	ns.HandleSlash("debug tintswitches")
 	local log, done
 	for _ = 1, 8000 do
