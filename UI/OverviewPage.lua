@@ -432,11 +432,11 @@ local function RowChoice(card, entry)
 end
 
 -- An area's list on its own page: a row a page, no headings. Atmosphere's and Visions' have a dropdown each; Interface's
--- (two columns, the fight's down the left) and Camera's (its Auto Cams one row) are on or off only, so a switch.
+-- (two columns, the fight's and nameplates down the left) and Camera's (its Auto Cams one row) are on or off only, so a switch.
 -- (Atmosphere's Time of day, Zones and Color tint are equal rows, each its own choice: the user, 2026-12-26.)
 local LIST_OPTS = { compact = true, roomy = true, flat = true, control = RowChoice }
 local SWITCH_OPTS = { ["UI Manager"] = { compact = true, roomy = true, flat = true, columns = 2,
-		secondColumn = "Nameplates" },
+		secondColumn = "HUD:chat" },
 	Camera = { compact = true, roomy = true, flat = true, bands = true } }
 function ns.AreaList(kit, content, hub, own)
 	local list = ns.HubCards(content, hub, own, 600, SWITCH_OPTS[hub] or LIST_OPTS)

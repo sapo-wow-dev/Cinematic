@@ -2452,7 +2452,7 @@ function ns.MakeCardList(parent, groups, width, opts)
 	local compact = opts and opts.compact and true or false
 	-- (opts.roomy, 2026-12-26: the areas' lists, ns.AreaList: 36-high rows in one column, or opts.columns of them, a
 	-- hair line between them. opts.indent: the pages a step in, by name. opts.secondColumn: the page the second of
-	-- two columns starts at, each filled top to bottom, not left to right: Interface's Nameplates.)
+	-- two columns starts at, each filled top to bottom, not left to right: Interface's Chat.)
 	local roomy = compact and opts.roomy and true or false
 	local ROW_H, ROW_ICON, SWITCH_W, SWITCH_H = roomy and 36 or 24, roomy and 22 or 18, 32, 16
 	local GAP, GROUP_GAP, SUB_GAP, HEAD_GAP = roomy and 0 or compact and 2 or 4, 16, 10, 6 -- (cards apart; groups; a heading over its cards)

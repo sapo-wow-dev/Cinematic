@@ -98,7 +98,7 @@ local function Layout(label, holder)
 		for i, p in ipairs(holder.placed or {}) do
 			if p.left ~= x then
 				columns, x, y = columns + 1, p.left, 0
-				if columns == 2 and p.frame.entry.open ~= "Nameplates" then bad[#bad + 1] = "the second column starts at " .. p.frame.entry.open end
+				if columns == 2 and p.frame.entry.open ~= "HUD:chat" then bad[#bad + 1] = "the second column starts at " .. p.frame.entry.open end
 			end
 			if p.top ~= y then bad[#bad + 1] = ("#%d at %s, not %s"):format(i, p.top, y) end
 			if p.width ~= holder.cardWidth or p.height ~= p.frame.natural then bad[#bad + 1] = ("#%d stretched"):format(i) end
