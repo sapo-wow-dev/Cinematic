@@ -309,16 +309,124 @@ Scenes["Tooltips"] = function(stage, D)
 end
 
 -- Cursor --------------------------------------------------------------------------------------------------------
+-- One card (2026-12-26, Tools/cursor-page-mock.src.html): how soon it's gone, the cameras it hides in, its icon; under
+-- + More its key and the game's cursor over things. No warning screen: turning the page on is the yes
+-- (ns.SayCursorHide), a tag by the switch says it's experimental and what to type if the cursor's ever stuck.
+-- Cost: nothing while it's shut. Open: the picture's cursor moved or faded, one or two calls a frame, no garbage.
+local POINT = "Interface\\Cursor\\Point"
 -- The ones picked from at once; the rest of the game's in the icon browser behind "...".
 local PICKS = { "unableitem", "attack", "buy", "cast", "crosshairs", "gatherherbs", "inspect", "interact", "lootall", "mail", "mine",
 	"pickup", "speak" }
 local PICK = 26
-function Fields.cursors(body, _, wanted)
+local ROW = "cursor:hide"
+-- (Cameras you don't rest in: only by a rule.)
+local BY_RULE = { death = true, quest = true, chatcam = true }
+
+-- Its icon now: the game's own while nothing's picked in its place.
+local function IconNow() return DB().cursorReplaceIcon and ns.cursorKit.Icon() or POINT end
+local function IsPoint(path) return path:lower() == POINT:lower() end
+-- (The game's own picked: only the switch off, the last pick kept.)
+local function SetIcon(path)
+	if IsPoint(path) then
+		DB().cursorReplaceIcon = false
+	else
+		DB().cursorHideIcon, DB().cursorReplaceIcon = path, true
+	end
+	ns.ApplyCursorHide()
+	Bump()
+end
+
+-- Where it hides: "always", "cams" (and which, by their keys: none is never) or "rule" (its words: anything more than
+-- cameras one or another, ticks from before too).
+local function Cameras(text)
+	local cams = {}
+	for word in (text:lower() .. " or "):gmatch("%s*(.-)%s+or%s+") do
+		local cam = word:match("^cam_(%a+)$")
+		if not cam or BY_RULE[cam] then return nil end
+		cams[cam] = true
+	end
+	for _, cam in ipairs(ns.CAMERA_OFF_CAMS) do cams[cam[1]] = cams[cam[1]] and 1 or nil end
+	for _, known in pairs(cams) do if known ~= 1 then return nil end end
+	return cams
+end
+local function HidesIn(row)
+	if DB().cursorHideAlways then return "always" end
+	local kind, what = S.Read(row)
+	if kind == "never" then return "cams", {} end
+	local text = kind == "rule" and what or ns.RowTicksRule(row.key)
+	local cams = Cameras(text)
+	if cams then return "cams", cams end
+	return "rule", text
+end
+-- (Said the way it starts when it's the same cameras, so it reads as unchanged.)
+local function SetCameras(row, cams)
+	local words = {}
+	for _, cam in ipairs(ns.CAMERA_OFF_CAMS) do
+		if cams[cam[1]] then words[#words + 1] = "cam_" .. cam[1] end
+	end
+	if #words == 0 then return S.SetNever(row) end
+	local start, same = Cameras(ns.RULE_DEFAULTS[ROW]), true
+	for _, cam in ipairs(ns.CAMERA_OFF_CAMS) do same = same and (start[cam[1]] ~= nil) == (cams[cam[1]] ~= nil) end
+	local db = DB()
+	db.cursorHideAlways = false
+	db.frameRules = db.frameRules or {}
+	db.frameRules[ROW] = same and ns.RULE_DEFAULTS[ROW] or table.concat(words, " or ")
+	S.Changed(row)
+end
+local function SetAlways(row, on)
+	if on then return S.SetAlways(row) end
+	S.SetWhen(row)
+	if S.Read(row) == "never" then SetCameras(row, Cameras(ns.RULE_DEFAULTS[ROW])) end
+end
+-- (Its own names for the rest of the menu's cameras; every page's, once the language is known.)
+local function HidesInWords(row)
+	local how, what = HidesIn(row)
+	if how == "always" then return L["Always"] end
+	if how == "rule" then return (ns.ColoredRule(what)) end
+	local names = {}
+	for _, cam in ipairs(ns.CAMERA_OFF_CAMS) do
+		if what[cam[1]] then names[#names + 1] = cam[2] end
+	end
+	return #names > 0 and table.concat(names, ", ") or L["Never"]
+end
+ns.cursorPage = { HidesIn = HidesIn, SetCameras = SetCameras, SetAlways = SetAlways, SetIcon = SetIcon } -- (the tests')
+
+-- What Hides in opens: Always, a chip a camera, Rule...; a rule of more than cameras in their place.
+local function HidesInBody(row)
+	return function(body)
+		local P = body.P
+		local function Rule() return HidesIn(row) == "rule" end
+		local chips = { { text = L["Always"], on = function() return HidesIn(row) == "always" end, click = function(on) SetAlways(row, on) end } }
+		for _, cam in ipairs(ns.CAMERA_OFF_CAMS) do
+			local key = cam[1]
+			if not BY_RULE[key] then
+				chips[#chips + 1] = { text = cam[2], on = function()
+					local how, cams = HidesIn(row)
+					return how == "cams" and cams[key] ~= nil
+				end, click = function(on)
+					-- (From Always, where none is lit: the one clicked.)
+					local how, cams = HidesIn(row)
+					cams = how == "cams" and cams or {}
+					cams[key] = on and 1 or nil
+					SetCameras(row, cams)
+				end }
+			end
+		end
+		chips[#chips + 1] = { text = L["Rule..."], button = true, tip = L["Edit as a rule"], click = function() ns.EditShowRule(P, row, row.label) end }
+		body.owner.cameras = body:Chips("", chips, { wanted = function() return not Rule() end, at = Fields.LABEL_X })
+		body.owner.said = body:RuleLine(row, { label = L["Rule"], name = row.label, wanted = Rule, text = function() return select(2, HidesIn(row)) end,
+			tip = L["Back to the cameras."], back = function() SetCameras(row, Cameras(ns.RULE_DEFAULTS[ROW])) end })
+	end
+end
+
+-- What Icon opens: the game's own, the one picked if it isn't among these, these, then the way to the rest.
+local function IconBody(body)
 	local P, cursor = body.P, ns.cursorKit
-	local line = body:Line(L["Cursor"], L["The cursor shown in place of yours; click to pick another."])
+	local line = body:Line("", nil)
 	line.settingKey, line.searchLabel = "cursorHideIcon", L["Cursor"]
 	P.controls.cursorHideIcon = line
-	local buttons, browser = {}, nil
+	local buttons, paths, browser = {}, {}, nil
+	line.buttons = buttons
 	local function Button(i)
 		local button = CreateFrame("Button", nil, line)
 		button:SetSize(PICK, PICK)
@@ -328,42 +436,33 @@ function Fields.cursors(body, _, wanted)
 		button.icon:SetPoint("BOTTOMRIGHT", -3, 3)
 		button:SetScript("OnClick", function(self)
 			if not P.On() then return end
-			if self.path then
-				DB().cursorHideIcon = self.path
+			local function Pick(path)
+				SetIcon(path)
 				P.Touched()
 				P.kit.Refresh()
-			else
-				browser = browser or ns.IconBrowser(P.canvas, function(key, icon)
-					DB()[key] = icon
-					P.Touched()
-					P.kit.Refresh()
-				end, cursor.Source())
-				browser:Open(self, "cursorHideIcon", cursor.Icon())
 			end
+			if self.path then return Pick(self.path) end
+			browser = browser or ns.IconBrowser(P.canvas, function(_, icon) Pick(icon) end, cursor.Source())
+			browser:Open(self, "cursorHideIcon", IconNow())
 		end)
 		button.searchSkip = true
 		buttons[i] = button
 		return button
 	end
-	local paths = {}
-	body:Add(line, wanted, function()
-		-- (The one picked, first if it isn't one of these; then these; then the way to the rest.)
-		local now = cursor.Icon()
-		local n, there = 0, false
+	body:Add(line, nil, function()
+		local now = IconNow()
+		local there = IsPoint(now)
+		for i = #paths, 1, -1 do paths[i] = nil end
+		paths[1] = POINT
 		for _, name in ipairs(PICKS) do
 			local path = cursor.FOLDER .. name
 			if cursor.Usable(path) then
-				n = n + 1
-				paths[n] = path
+				paths[#paths + 1] = path
 				there = there or path:lower() == now:lower()
 			end
 		end
-		if not there then
-			table.insert(paths, 1, now)
-			n = n + 1
-		end
-		for i = #paths, n + 1, -1 do paths[i] = nil end
-		local x, y = CTRL_X, 4
+		if not there then table.insert(paths, 2, now) end
+		local n, x, y = #paths, Fields.LABEL_X, 4
 		for i = 1, n + 1 do
 			local button = buttons[i] or Button(i)
 			button.path = paths[i]
@@ -373,7 +472,7 @@ function Fields.cursors(body, _, wanted)
 			button.icon:SetShown(paths[i] ~= nil)
 			if not button.words then button.words = P.Text(button, "GameFontNormalSmall", "...", "CENTER") end
 			button.words:SetShown(paths[i] == nil)
-			if x + PICK > INNER - 12 then x, y = CTRL_X, y + PICK + 4 end
+			if x + PICK > INNER - 12 then x, y = Fields.LABEL_X, y + PICK + 4 end
 			button:ClearAllPoints()
 			button:SetPoint("TOPLEFT", x, -y)
 			button:Show()
@@ -382,121 +481,146 @@ function Fields.cursors(body, _, wanted)
 		for i = n + 2, #buttons do buttons[i]:Hide() end
 		return y + PICK + 6
 	end)
-	return line
 end
 
--- The warning, over everything under the top line till it's accepted (the account's).
-local function Gate(P)
-	local kit = P.kit
-	local gate = CreateFrame("Frame", nil, P.canvas)
-	gate:SetPoint("TOPLEFT", P.pictureFrame, "TOPLEFT", -6, 6)
-	gate:SetPoint("BOTTOMRIGHT", P.canvas, "BOTTOMRIGHT", 0, 0)
-	gate:SetFrameLevel(P.pictureFrame:GetFrameLevel() + 60)
-	gate:EnableMouse(true) -- (nothing under it can be clicked meanwhile)
-	gate:EnableMouseWheel(true)
-	gate:SetScript("OnMouseWheel", function() end)
-	gate.layoutCover = true -- (/cine debug sweep: what's under it isn't seen, not an overlap)
-	local shade = gate:CreateTexture(nil, "BACKGROUND")
-	shade:SetAllPoints()
-	shade:SetColorTexture(0.06, 0.05, 0.05, 0.98)
-	local skull = gate:CreateTexture(nil, "ARTWORK") -- (the raid marker's: on every client)
-	skull:SetSize(40, 40)
-	skull:SetPoint("TOPLEFT", 16, -14)
-	skull:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_8")
-	local title = kit.Label(gate, "GameFontNormalHuge", L["Experimental"])
-	title:SetPoint("LEFT", skull, "RIGHT", 10, 0)
-	title:SetTextColor(1, 0.25, 0.2)
-	local function Words(text, under, gap)
-		local words = kit.Label(gate, "GameFontHighlight", text)
-		words:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -gap)
-		words:SetWidth(520)
-		words:SetJustifyH("LEFT")
-		return words
-	end
-	local warning = Words(L["Cursor Hide changes how the game draws your cursor: " ..
-		"it swaps in one of the game's own cursor pictures, and to hide it completely it turns the game's " ..
-		"hardware cursor off for a while. It's experimental: the cursor may vanish where you need it, look " ..
-		"wrong in places, or feel a little behind. While the cursor's hidden and the game isn't the window " ..
-		"you're using, a black square can show over the game where the cursor is."], skull, 12)
-	local reset = Words(L["If your cursor ever gets stuck, type " ..
-		"|cffffd100/cine reset cursor|r to put just your cursor back to normal, or |cffffd100/cine reset|r to put " ..
-		"your profile back too. Either turns Cursor Hide off until you accept this again."], warning, 10)
-	-- Accept: only after the mouse has stayed on it HOLD seconds, counting down on it (off it, the count starts over).
-	local HOLD = 5
-	local accept = ns.PanelButton(gate)
-	accept:SetSize(260, 26)
-	accept:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -16)
-	local since, ready
-	local function Say()
-		if ready then return accept:SetText(L["I understand, let me use it"]) end
-		local left = since and math.max(0, HOLD - (GetTime() - since)) or HOLD
-		accept:SetText(L["Keep the mouse here: %d"]:format(math.ceil(left)))
-	end
-	accept:HookScript("OnEnter", function() since = since or GetTime() end) -- (hooked: the skin's hover look stays)
-	accept:HookScript("OnLeave", function()
-		if not ready then since = nil Say() end
+-- "Experimental" by the page's switch (made as the page first shows: Options.lua's MakeHeaderSwitch).
+local function Tag(P)
+	local switch = P.content.pageSwitch
+	if P.tag or not switch then return end
+	local tag = CreateFrame("Frame", nil, switch)
+	tag.words = P.Text(tag, "GameFontHighlightSmall", L["Experimental"], "CENTER")
+	tag.words:SetTextColor(0.79, 0.73, 0.42)
+	tag:SetSize(math.ceil(tag.words:GetStringWidth()) + 18, 20)
+	tag:SetPoint("LEFT", switch, "RIGHT", 10, 0)
+	ns.CardBox(tag, { 0.06, 0.06, 0.07 }, { 0.42, 0.35, 0.12, 1 }, 7)
+	tag:EnableMouse(true)
+	tag:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+		GameTooltip:SetText(L["Experimental"], 1, 0.82, 0)
+		GameTooltip:AddLine(L["It can flicker, or leave a black square while you're in another window."], 1, 1, 1, true)
+		GameTooltip:AddLine(L["Stuck? Type %s"]:format("|cffffd100/cine reset cursor|r"), 1, 1, 1, true)
+		GameTooltip:Show()
 	end)
-	ns.SetOnUpdate(accept, function()
-		if ready or not since then return end
-		if GetTime() - since >= HOLD then ready = true end
-		Say()
-	end)
-	accept:SetScript("OnClick", function()
-		if not ready then return end
-		CinematicDB.cursorHideAccepted = true
-		gate:Hide()
-		ns.ApplyCursorHide()
-		P.kit.Refresh()
-	end)
-	local function Shown()
-		local shown = not ns.CursorHideAccepted()
-		if shown and not gate:IsShown() then ready, since = false, nil end -- (a fresh hold each time it's back)
-		gate:SetShown(shown)
-		Say()
-	end
-	Shown()
-	P.canvas:HookScript("OnShow", Shown)
-	P.gate = gate
+	tag:SetScript("OnLeave", GameTooltip_Hide)
+	P.tag = tag
 end
 
-do
-	Make["Cursor Hide"] = function()
-		local cursor = ns.cursorKit
-		return {
-			start = "camera", moments = { "camera" },
-			rows = { { key = "cursor:hide", label = L["Cursor Hide"], alone = true, anyFight = true, words = { nocombat = true },
-				tip = L["In CineMode, the cursor shrinks or hides until you move the mouse."],
-				combat = { "combat", "nocombat", "enemy", "friendly" }, setting = "cursorHideAlways", settingId = "cursorHideAlways",
-				always = { get = function() return DB().cursorHideAlways end, set = function(value) DB().cursorHideAlways = value end },
-				apply = cursor.RowChanged,
-				fields = {
-					Kit.Slider("cursorHideDelay", L["Gone after the mouse is still for"], cursor.MIN, cursor.MAX, 0.5, Kit.Tenths),
-					{ kind = "keys", keep = true, action = "CINEMATIC_HIDECURSOR", label = L["Hide Cursor till moves"],
-						tip = L["Hides the cursor right away until you move the mouse."] },
-				} } },
-			events = { { id = "swap", quiet = true, flag = "cursorReplaceIcon", settingId = "cursorReplaceIcon", label = L["Replace cursor icon"],
-				tip = L["Your cursor is always the one picked here, until it hides."],
-				apply = ns.ApplyCursorHide, -- (the driver on or off at once: it works out of CineMode too)
-				fields = { { kind = "cursors", records = { "cursorHideIcon" } },
-					Kit.Switch("cursorReplaceGameCursors", L["Game's cursor over things"],
-						L["Mailboxes, NPCs and enemies keep the game's own cursor; it can flash as you move."]) } } },
-			done = function(P)
-				WatchKeys(P)
-				Gate(P)
-			end,
-		}
+Make["Cursor Hide"] = function()
+	local cursor = ns.cursorKit
+	local row = { key = ROW, label = L["Cursor Hide"], alone = true, anyFight = true, words = { nocombat = true },
+		combat = { "combat", "nocombat", "enemy", "friendly" }, setting = "cursorHideAlways", settingId = "cursorHideAlways",
+		always = { get = function() return DB().cursorHideAlways end, set = function(value) DB().cursorHideAlways = value end },
+		apply = cursor.RowChanged }
+	local page = { start = "camera", rows = { row }, faint = 1, bright = true, IsLit = function() return false end }
+	function page.build(P)
+		local kit = P.kit
+		row.page, P.rowOf[ROW] = page, row
+		S.Known(row)
+		P.RecordRow(row)
+		local card = P.Card()
+		card:Line(L["Gone after"], { slider = { key = "cursorHideDelay", min = cursor.MIN, max = cursor.MAX, step = 0.5, fmt = Kit.Tenths,
+			label = L["Gone after the mouse is still for"], tip = L["Gone after the mouse is still for"] } })
+		local where = card:Line(L["Hides in"], { opens = true, wide = true, value = function() return HidesInWords(row) end })
+		where.row, where.RowId = row, function() return ROW end
+		where.settingKey = "cursorHideAlways"
+		P.lineOf[ROW], P.controls["row:" .. ROW] = where, where
+		P.OpenPart(where, HidesInBody(row))
+		local icon = card:Line(L["Icon"], { opens = true, wide = true, value = function()
+			local now = IconNow()
+			return ("|T%s:18:18|t"):format(now) .. (IsPoint(now) and "  " .. L["The game's"] or "")
+		end })
+		icon.settingKey, P.lineOf.swap, P.controls.cursorReplaceIcon = "cursorReplaceIcon", icon, icon
+		for _, key in ipairs({ "cursorReplaceIcon", "cursorHideIcon" }) do kit.RecordKey(P.content, key) end
+		P.OpenPart(icon, IconBody)
+
+		local more = P.More()
+		local key = more:Line(L["Hide Cursor till moves"], {})
+		kit.Tooltip(key, L["Hides the cursor right away until you move the mouse."])
+		key.keys = KeyButtons(P, key, { action = "CINEMATIC_HIDECURSOR" })
+		key.keys[2]:SetPoint("RIGHT", -14, 0)
+		key.keys[1]:SetPoint("RIGHT", key.keys[2], "LEFT", -8, 0)
+		P.Fit(key.text, INNER - 12 - 14 - 232 - 10)
+		local over = more:Line(L["Game's cursor over things"], { switch = { key = "cursorReplaceGameCursors",
+			tip = L["Mailboxes, NPCs and enemies keep the game's own cursor; it can flash as you move."] } })
+		over.switch:ClearAllPoints()
+		over.switch:SetPoint("RIGHT", -14, 0)
+		local stuck = P.Card({ gap = 8, bare = true, when = function() return P.moreOpen end })
+		local words = CreateFrame("Frame", nil, stuck.host)
+		stuck:Part(words)
+		words.fit = function() return 20 end
+		words.text = P.Text(words, "GameFontHighlightSmall", L["Cursor stuck?"] .. " |cffc9ba6b/cine reset cursor|r", "LEFT", 0)
+		words.text:SetTextColor(0.565, 0.565, 0.585)
+		page.paint = function()
+			Tag(P)
+			over:SetAlpha(DB().cursorReplaceIcon and 1 or 0.45) -- (nothing of ours over the game's: nothing to step aside for)
+		end
 	end
-	Scenes["Cursor Hide"] = function(stage, D)
-		local art
-		local f = stage:Frame("cursor:hide", 290, 62, 32, 32, function(on) art = D.File(on, "Cursor\\Point", 0, 0, 32, 32) end)
-		if not f then return end
+	function page.done(P)
+		WatchKeys(P)
+		P.pic.bar:Hide() -- (one moment, a camera's: nothing to pick)
+		P.canvas:HookScript("OnShow", function() Tag(P) C_Timer.After(0, function() Tag(P) end) end)
+		Tag(P)
+	end
+	return page
+end
+
+-- The picture: it moves about, rests for your seconds, goes, and is back as it moves (UI/InterfaceDemos.lua's card plays
+-- the same once).
+local MOVING, GONE, FADE = 2.4, 2, 0.3
+Scenes["Cursor Hide"] = function(stage, D)
+	local art
+	local f = stage:Frame(ROW, 290, 62, 32, 32, function(on) art = D.File(on, "Cursor\\Point", 0, 0, 32, 32) end)
+	if not f then return end
+	local P = stage.P
+	if P.page.demo then
 		f.Paint = function(_, up)
-			art:SetTexture(DB().cursorReplaceIcon and ns.cursorKit.Icon() or "Interface\\Cursor\\Point")
-			f.gone = up
+			art:SetTexture(IconNow())
 			art:SetAlpha(up and 0.12 or 1)
 		end
-		stage.P.page.faint = 1 -- (where the line doesn't work the cursor is there: the other way round)
+		return
 	end
+	f:EnableMouse(false) -- (it's never still: nothing to click)
+	local pill = CreateFrame("Frame", nil, stage)
+	pill:SetFrameLevel(stage:GetFrameLevel() + 20)
+	pill:SetPoint("BOTTOM", 0, 10)
+	ns.CardBox(pill, { 0.05, 0.05, 0.06, 0.9 }, { 0.27, 0.27, 0.29, 1 }, 8)
+	pill.text = P.Text(pill, "GameFontHighlightSmall", "", "CENTER")
+	local at, says, icon = 0, nil, nil
+	local function Say(what, words)
+		if says == what then return end
+		says = what
+		pill.text:SetText(words)
+		pill:SetSize(math.ceil(pill.text:GetStringWidth()) + 24, 22)
+	end
+	local function Draw()
+		local rest = math.max(ns.cursorKit.MIN, tonumber(DB().cursorHideDelay) or 3)
+		local on = P.On()
+		if at >= MOVING + rest + GONE then at = 0 end
+		if at < MOVING then
+			local turn = at / MOVING * math.pi * 2
+			f:SetPoint("TOPLEFT", 400 - 95 * (1 - math.cos(turn)), -(60 + 34 * math.sin(turn)))
+			art:SetAlpha(1)
+			Say("moving", L["Moving"])
+			return
+		end
+		local over = on and at - MOVING - rest or -1
+		art:SetAlpha(math.max(0, math.min(1, 1 - over / FADE)))
+		if over >= 0 then Say("gone", L["Hidden"]) else Say("still", L["Mouse still"]) end
+	end
+	f.Paint = function()
+		local now = IconNow()
+		if icon ~= now then
+			icon = now
+			art:SetTexture(now)
+		end
+		Draw()
+	end
+	local loop = CreateFrame("Frame", nil, stage) -- (runs only while the page shows)
+	ns.SetOnUpdate(loop, function(_, elapsed)
+		at = at + math.min(0.1, elapsed or 0)
+		Draw()
+	end)
+	P.cursorStory = { art = art, pill = pill, Set = function(to) at = to Draw() end }
 end
 
 -- Mouseover -----------------------------------------------------------------------------------------------------

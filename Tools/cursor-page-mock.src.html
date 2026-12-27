@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cursor page, no warning screen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#what{display:flex;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+#what button{color:var(--soft)}#what .on{color:var(--gold)}
+#stage{height:178px;margin-top:13px;background:center/cover}
+#cur{position:absolute;width:32px;height:32px;left:0;top:0}
+#say{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#0b0b0ccc;border-radius:8px;padding:4px 12px;font-size:13px;color:var(--soft);white-space:nowrap}
+.tag{position:relative;border:1px solid #6b591f;border-radius:8px;padding:1px 8px 2px;font-size:12px;color:#c9a94a;cursor:default}
+.tip{display:none;position:absolute;left:0;top:26px;width:270px;z-index:9;background:#0b0b0ef5;border:1px solid var(--edge);border-radius:6px;padding:8px 11px;color:#fff;font-size:13px;line-height:1.35;white-space:normal}
+.tip em{font-style:normal;color:var(--gold)}.tag:hover .tip,.tag:focus .tip{display:block}
+#under{height:auto;margin-top:12px}
+#card,#extra{transition:opacity .2s}.off{opacity:.4}
+.ln{height:38px}.ln.still{cursor:default}.ln.still:hover .nm{color:#fff}
+.ln .c{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--bright);font-size:14px}
+.ln .c img{width:22px;height:22px}
+.more{color:var(--gold);font-size:14px;margin:10px 0 8px 2px}
+.pics{display:flex;flex-wrap:wrap;gap:5px;padding:4px 14px 12px}
+.pics button{width:32px;height:32px;border:1px solid #45454a;border-radius:6px;background:#0f0f12;display:grid;place-items:center}
+.pics .on{border-color:var(--gold);background:#4a3d12}.pics img{width:22px;height:22px}
+.key{border:1px solid var(--edge);border-radius:6px;padding:2px 12px;font-size:13px;background:#0f0f12;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 14px 12px}.chips button{white-space:nowrap;border-radius:8px;padding:4px 11px;font-size:13px;color:var(--soft);background:#0f0f12;border:1px solid #45454a}
+.chips .on{border-color:#8a7220;background:#4a3d12;color:var(--gold)}
+.stuck{margin:14px 0 0 3px;font-size:13px;color:#8f8f94}.stuck em{font-style:normal;color:#c9a94a}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Cursor page, no warning screen</h1><button id="again">Start over</button>
+<div id="what"><span>Player:</span><button data-who="new">New to it</button><button data-who="on">Already uses it</button></div></header>
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g" style="margin-left:-10px">Cinematic</div><div class="on">Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div><div>Style</div><div>Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> Interface <span>&gt;</span> <span>Cursor</span><button class="sw" id="power" role="switch" aria-label="Cursor on"></button>
+<div class="tag" tabindex="0">Experimental<div class="tip">It can flicker, or leave a black square while you're in another window.<br>Stuck? Type <em>/cine reset cursor</em></div></div></div>
+<div id="stage"><img id="cur" alt=""><div id="say"></div></div>
+<div id="under"></div>
+</div></div>
+<div class="close">Close</div>
+</div></div>
+</div>
+<script>
+const IMG=/*DATA*/{},$=id=>document.getElementById(id);
+const CAMS=["Flight","AFK","Cozy","Tele","Vista","Fish","RP Walk","Auto-run"];
+let st;
+function start(who){st={who,on:who==="on",secs:3,always:false,cams:new Set(["Flight","AFK","Vista"]),pick:"Point",open:"",more:false,over:false};draw()}
+const esc=s=>s.replace(/&/g,"&amp;");
+const row=(id,name,right,open)=>`<div class="ln" data-open="${id}"><span class="nm">${name}</span><span class="c">${right}<i class="go">${open?"v":">"}</i></span></div>`;
+function draw(){
+ document.querySelectorAll("[data-who]").forEach(b=>b.classList.toggle("on",b.dataset.who===st.who));
+ $("power").className="sw"+(st.on?" on":"");$("power").setAttribute("aria-checked",st.on);
+ $("stage").style.backgroundImage=`url(${IMG.scene})`;$("cur").src=IMG.cursors[st.pick];
+ const cams=st.always?"Always":CAMS.filter(c=>st.cams.has(c)).join(", ")||"Never";
+ $("under").innerHTML=`<div id="card" class="box ${st.on?"":"off"}">
+ <div class="ln still"><span class="nm">Gone after</span><span class="c"><input type="range" id="secs" min="3" max="10" step=".5" value="${st.secs}" aria-label="Gone after"><output>${st.secs} sec</output></span></div>
+ ${row("where","Hides in",cams,st.open==="where")}
+ ${st.open==="where"?`<div class="chips"><button data-always="1" class="${st.always?"on":""}">Always</button>${CAMS.map(c=>`<button data-cam="${c}" class="${!st.always&&st.cams.has(c)?"on":""}">${c}</button>`).join("")}<button aria-label="Rule">Rule...</button></div>`:""}
+ ${row("icon","Icon",`<img alt="" src="${IMG.cursors[st.pick]}">${st.pick==="Point"?"The game's":""}`,st.open==="icon")}
+ ${st.open==="icon"?`<div class="pics">${Object.keys(IMG.cursors).map(n=>`<button data-pick="${n}" class="${n===st.pick?"on":""}" aria-label="${n}"><img alt="" src="${IMG.cursors[n]}"></button>`).join("")}<button aria-label="All icons">...</button></div>`:""}
+ </div>
+ <button class="more">${st.more?"-":"+"} More</button>
+ ${st.more?`<div id="extra" class="box ${st.on?"":"off"}"><div class="ln still"><span class="nm">Hide Cursor till moves</span><span class="c"><button class="key">Not bound</button><button class="key">Not bound</button></span></div>
+ <div class="ln still ${st.pick==="Point"?"off":""}"><span class="nm">Game's cursor over things</span><span class="c"><button class="sw ${st.over?"on":""}" id="over" role="switch" aria-checked="${st.over}" aria-label="Game's cursor over things"></button></span></div></div>
+ <div class="stuck">Cursor stuck? <em>/cine reset cursor</em></div>`:""}`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("button,[data-open]");if(!b)return;const d=b.dataset;
+ if(d.who)return start(d.who);if(b.id==="again")return start("new");
+ if(b.id==="power")st.on=!st.on;
+ else if(b.className==="more")st.more=!st.more;
+ else if(!st.on)return;
+ else if(d.open)st.open=st.open===d.open?"":d.open;
+ else if(d.always)st.always=!st.always;
+ else if(d.cam){st.always=false;st.cams.has(d.cam)?st.cams.delete(d.cam):st.cams.add(d.cam)}
+ else if(d.pick)st.pick=d.pick;
+ else if(b.id==="over"&&st.pick!=="Point")st.over=!st.over;
+ draw()});
+document.addEventListener("input",e=>{if(e.target.id==="secs"){if(!st.on){e.target.value=st.secs;return}st.secs=+e.target.value;e.target.nextSibling.textContent=st.secs+" sec";t0=performance.now()}});
+// The picture: it moves, rests for your seconds, goes, and is back as it moves (UI/InterfaceDemos.lua's PlayCursor).
+let t0=performance.now();
+function frame(now){const move=2.4,rest=st.secs,gone=2,all=move+rest+gone,t=((now-t0)/1000)%all,cur=$("cur");
+ const k=Math.min(1,t/move)*Math.PI*2;cur.style.transform=`translate(${400-95*(1-Math.cos(k))}px,${66+34*Math.sin(k)}px)`;
+ const hid=st.on&&t>move+rest;cur.style.opacity=hid?Math.max(0,1-(t-move-rest)/.3):1;
+ $("say").textContent=t<move?"Moving":hid?"Hidden":st.on?`Still ${Math.min(rest,Math.floor(t-move)+1)} sec`:"Still";
+ requestAnimationFrame(frame)}
+start(location.hash.slice(1)||"new");requestAnimationFrame(frame);
+</script>
+</body>
+</html>

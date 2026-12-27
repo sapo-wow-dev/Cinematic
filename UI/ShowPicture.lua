@@ -514,7 +514,7 @@ function ns.ShowPicture(P, page)
 			end
 			pic.Lit()
 		end
-		picture:SetAlpha(P.On() and 1 or 0.35)
+		picture:SetAlpha((P.On() or page.bright) and 1 or 0.35) -- (bright: off too, Cursor's shows what it would do)
 	end
 	-- (The page's own Layout asks this one, as its other pictures.)
 	picture.Paint = function() end

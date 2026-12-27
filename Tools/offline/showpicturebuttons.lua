@@ -164,18 +164,7 @@ Check(events > 0, "events tried: " .. events)
 
 -- 4.
 local cursor = ns.showPages["Cursor Hide"]
-if cursor then
-	local own = cursor.pic.own[1]
-	cursor.SetMoment("camera")
-	cursor.Paint()
-	Check(own:IsShown() and own.lit and cursor.facts.camera and not cursor.pic.extra:IsShown(), "Cursor: its camera button, once")
-	Click(own)
-	Check(own:IsShown() and not own.lit and not cursor.facts.camera, "Cursor: off")
-	Click(own)
-	Check(own.lit and cursor.facts.camera, "Cursor: on again")
-	Click(cursor.pic.choose[1])
-	Check(own:IsShown() and not own.lit and cursor.facts.combat, "Cursor: a click on the three turns it off")
-end
+if cursor then Check(not cursor.pic.bar:IsShown(), "Cursor: one moment, no buttons") end
 
 -- 5.
 local tips = ns.showPages.Tooltips

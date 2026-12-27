@@ -647,8 +647,9 @@ local PAGES = {
 	-- (UI/ShowMouse.lua.)
 	["Mouseover groups"] = { L["Mouseover"], { "mouseover" }, tip = L["Pointing at a faded frame shows it, along with the other frames in its groups."] },
 	["Tooltips"] = { L["Tooltips"], { "handleTooltips" }, "Tooltip Style", tip = L["Turns tooltip hiding in CineMode on or off."] },
-	["Cursor Hide"] = { L["Cursor"], { "cursorHide" }, tip = L["Turn this on to keep the cursor out of the way where its Show in row says."],
-		apply = function() ns.ApplyCursorHide() end },
+	["Cursor Hide"] = { L["Cursor"], { "cursorHide" }, tip = L["Hides your cursor once the mouse is still, in the cameras you pick."],
+		showsOff = true, -- (off, the page itself, paler: no card over it. Its switch's first yes: UI/CursorHide.lua)
+		apply = function(on) ns.SayCursorHide(on) end },
 }
 ns.SHOW_PAGES = PAGES
 ns.OnLanguage(function()
@@ -681,13 +682,13 @@ function Kit.Page(kit, name, how, make)
 	local spot = CreateFrame("Frame", nil, content)
 	spot:SetSize(1, 18)
 	spot:SetPoint("LEFT", title, "RIGHT", 1, 0)
-	content.pageHelp, content.pageTitle = spot, title
+	content.pageHelp, content.pageTitle, content.showsOff = spot, title, how.showsOff
 	local sections = how[2]
 	local flips = sections and sections[1] -- (the section its switch stands on now)
 	local switch = sections and kit.PageSwitch(content, sections[1], L["Enable Page"], how.tip or L["CineMode hides this page's frames, and shows them as each line says."],
 		title, function(value)
 			if #sections > 1 then S.SetPage({ name = name, sections = sections }, value, flips) end
-			if how.apply then how.apply() end
+			if how.apply then how.apply(value) end
 		end)
 	for i, look in ipairs(how.looks or how[3] and { { how[3], L["Style"] } } or {}) do Kit.GoldLink(kit, content, look[1], look[2], i) end
 	ns.LazyPageBody(canvas, name, function() make(canvas, content) end)

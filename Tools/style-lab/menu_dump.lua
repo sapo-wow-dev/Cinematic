@@ -1181,15 +1181,33 @@ local function HeadCells(page, entry)
 	P.Layout()
 end
 
+-- Cursor (UI/ShowMouse.lua): never turned on, every camera lit, a rule in the chips' place.
 local function CursorViews(page, entry)
 	local P = ns.cardPages and ns.cardPages[page.key]
-	if not (P and P.gate) then entry.error = "no Cursor page" return end
-	CinematicDB.cursorHideAccepted = nil
-	P.gate:Show()
+	if not P then entry.error = "no Cursor page" return end
+	local ROW, db = "cursor:hide", ns.db
+	local rule = db.frameRules[ROW]
+	for _, card in ipairs(P.cards) do card.open = nil end
+	local over = db.mouseover
+	CinematicDB.cursorHideAccepted, db.mouseover = nil, true -- (Mouseover's switch is over it)
+	ns.PaintHeaderSwitches()
+	P.Layout()
 	Flush(panel, SETTLE)
-	Look(page, "The warning", entry)
+	Look(page, "Never turned on", entry)
 	CinematicDB.cursorHideAccepted = true
-	P.gate:Hide()
+	local was = db.cursorHide
+	db.cursorHide = true
+	P.OpenLine(ROW)
+	for _, view in ipairs({ { "Every camera", "cam_flight or cam_idle or cam_cozy or cam_tele or cam_vista or cam_fish or cam_walk or cam_run" },
+		{ "A rule", "cam_flight and not combat and not (dungeon or raid)" } }) do
+		db.frameRules[ROW] = view[2]
+		P.Layout()
+		Flush(panel, SETTLE)
+		Look(page, view[1], entry)
+	end
+	db.frameRules[ROW], db.cursorHide, db.mouseover = rule, was, over
+	P.cards[1].open = nil
+	P.Layout()
 end
 
 -- Mouseover (UI/ShowMouse.lua): a unit frame's parts under its chip, the search for a frame to add (with something
@@ -1397,7 +1415,7 @@ end
 if ns.db then ns.db.handlePlates, ns.db.handleNames = true, true end
 -- (A distance the game always has: 0 drew "0 yd".)
 SetCVar("nameplateMaxDistance", "41")
--- (Cursor's warning accepted, so its lines are seen; the warning itself: CursorViews.)
+-- (Cursor turned on once, or its switch reads off whatever the settings say; never turned on: CursorViews.)
 CinematicDB = CinematicDB or {}
 CinematicDB.cursorHideAccepted = true
 SetCVar("nameplatePlayerMaxDistance", "60")

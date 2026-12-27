@@ -147,7 +147,8 @@ function S.PageOn(page)
 	local db = DB()
 	if not (page and page.sections) then return true end
 	for _, key in ipairs(page.sections) do
-		if db[key] ~= false then return true end
+		local unsaid = ns.switchUnsaid and ns.switchUnsaid[key] -- (on in the settings, never said yes to: Options.lua's KeyGet)
+		if db[key] ~= false and not (unsaid and unsaid()) then return true end
 	end
 	return false
 end

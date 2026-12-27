@@ -397,8 +397,8 @@ ns.CHANGELOG_FEATURES = {
 		"their titles (<Repair Vendor>) in place of their names." },
 	{ date = "2026-11-04", page = "Cursor Hide", title = "Cursor Hide (experimental)",
 		text = "In CineMode, your cursor gets out of the way: it shrinks to a tiny corner, vanishes once the mouse " ..
-		"has been still a while, or both. Moving the mouse brings it back. It's experimental: accept the warning " ..
-		"on its page to turn it on, and /cine reset cursor puts your cursor back if it ever gets stuck. The " ..
+		"has been still a while, or both. Moving the mouse brings it back. It's experimental: turn it on on its " ..
+		"page, and /cine reset cursor puts your cursor back if it ever gets stuck. The " ..
 		"Cinema profile uses it during flights, at vistas and while you're AFK." },
 	{ date = "2026-11-04", page = "Vitals Style", title = "Game effect themes", client = "retail",
 		text = "Six new Vitals Vision themes are built from the game's own full-screen effects, moving and closing " ..

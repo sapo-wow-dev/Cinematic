@@ -98,6 +98,10 @@ end
 local function KeyGet(key)
 	if type(key) == "table" then return key.get() end
 	local db = ns.GetDB()
+	-- (A page's switch on in the settings that the player never said yes to, a profile's: off till they turn it on
+	-- themselves. ns.switchUnsaid[key] = fn: UI/CursorHide.lua's.)
+	local unsaid = ns.switchUnsaid and ns.switchUnsaid[key]
+	if unsaid and unsaid() then return false end
 	return db and db[key]
 end
 local function KeyPut(key, value)
@@ -5950,6 +5954,8 @@ do
 		if not pageOn and switch and switch.key and ns.LEFT_OUT_SWITCHES and ns.LEFT_OUT_SWITCHES[switch.key] then
 			pageOn = true
 		end
+		-- (One that shows itself while off, paler, its switch in the top line: Cursor's. Held by another's: the card.)
+		if not pageOn and tile.canvas.content and tile.canvas.content.showsOff and not select(2, SwitchState(switch)) then pageOn = true end
 		return switch, pageOn
 	end
 	-- (Whether a page shows its off card in place of itself, by its English

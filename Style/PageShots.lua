@@ -147,7 +147,7 @@ local function Measure(canvas)
 		if region and region.GetAlpha then alpha = alpha * (tonumber(region:GetAlpha()) or 1) end
 		return alpha > 0.05
 	end
-	-- (A card over the page (layoutCover: Cursor Hide's Experimental one):
+	-- (A card over the page (layoutCover):
 	-- what's under it isn't seen.)
 	local covers = {}
 	local function CoverOf(frame)

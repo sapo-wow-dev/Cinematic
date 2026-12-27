@@ -15,6 +15,8 @@
 --   9 buttons  the three buttons under every picture (UI/ShowPicture.lua) clicked through all 18 mixes: each says its
 --              choice, holds its words, stays put, never past the picture; a shot of a dungeon fight, the open world, low
 --              health's own button, Cursor's camera mode; what a click costs; nothing saved
+--   10 cursor  the Cursor page (2026-12-26): on in a profile but never turned on by you is off; one click turns it on; its
+--              cameras, a rule, icons, More; its picture timed for one turn and what it costs
 -- Into CinematicDB.showPagesTestLog. Dev copy only.
 local _, ns = ...
 local Steps, S = ns.TestSteps, ns.ShowRow
@@ -148,6 +150,13 @@ ns.TestKit.Define({
 	gamepad = false,
 	files = { "Options.lua", "Frames.lua", "UI/CardKit.lua", "UI/ShowRow.lua", "UI/ShowKit.lua", "UI/ShowPicture.lua", "UI/ShowScenes.lua",
 		"UI/ShowPages.lua", "UI/ShowPagesMore.lua", "UI/ShowHeads.lua", "UI/ShowMouse.lua", "UI/Bubbles.lua", "UI/Chat.lua", "UI/PersonalResources.lua" },
+	putBack = function(extra)
+		if extra and extra.cursorAccepted ~= nil then
+			CinematicDB.cursorHideAccepted = extra.cursorAccepted or nil
+			ns.ApplyCursorHide()
+			return "the Cursor page as you had it"
+		end
+	end,
 	settings = { "cineShow", "frameRules", "rowFollow", "rowWas", "rowHiddenAlpha", "hiddenAlpha", "mouseover", "showInUnits", "portraitWhenNotFull",
 		"handleFrames" },
 	steps = {
@@ -397,8 +406,7 @@ ns.TestKit.Define({
 						pic.choose[1]:Click()
 						r:Verdict(not pic.extra:IsShown(), "and it's gone at the next click")
 					elseif name == "Cursor Hide" then
-						P.SetMoment("camera")
-						Shot(P, "Cursor, In a camera mode beside the three")
+						r:Verdict(not pic.bar:IsShown(), "Cursor: one moment, no buttons under it")
 					elseif name == "HUD:party" or name == "Nameplates" or name == "Tooltips" then
 						P.SetMoment("instance")
 						pic.choose[1]:Click()
@@ -411,6 +419,84 @@ ns.TestKit.Define({
 			local moved = Diff(before, Settings(), "", {})
 			r:Verdict(#moved == 0, "settings written: " .. (#moved == 0 and "none" or table.concat(moved, ", ", 1, math.min(12, #moved))))
 			ns.TestKit.CloseSettings()
+		end },
+		{ key = "cursor", title = "the Cursor page: one click on, no warning", handsOff = true, seconds = 40, run = function(r)
+			local ROW, L = "cursor:hide", ns.L
+			r:Keep("cursorAccepted", CinematicDB.cursorHideAccepted == true)
+			for key, value in pairs({ mouseover = true, cursorHide = true, cursorHideAlways = false, cursorReplaceIcon = false,
+				cursorHideIcon = ns.DEFAULTS.cursorHideIcon, cursorHideDelay = 3 }) do r:Set(key, value) end
+			local rules = Copy(ns.db.frameRules or {})
+			rules[ROW] = ns.RULE_DEFAULTS[ROW]
+			r:Set("frameRules", rules)
+			CinematicDB.cursorHideAccepted = nil
+			ns.ApplyCursorHide()
+			ns.OpenOptions("Cursor Hide")
+			r:Sleep(1)
+			local P = ns.showPages["Cursor Hide"]
+			local function Shot(words)
+				P.kit.Refresh()
+				r:Sleep(0.4)
+				r:Shot(words, { behind = SettingsPanel })
+				r:Sleep(1)
+			end
+			local switch = P.content.pageSwitch
+			if not r:Verdict(ns.PageOnScreen("Cursor Hide") and switch and switch:IsVisible(), "the page is on screen, its switch too") then return end
+			r:Verdict(switch.on == false and not ns.CursorHideDriverOn(), "on in the profile, never turned on by you: off, nothing runs")
+			r:Verdict(P.pictureFrame:GetEffectiveAlpha() > 0.9, "off: its picture bright")
+			-- (The window, not the page's canvas: the tag is in the top line, over the canvas. q725f.)
+			local over = r:Overlaps(P.tag, SettingsPanel)
+			r:Verdict(#over == 0 and P.tag:GetLeft() >= switch:GetRight(), "the tag beside the switch, over: " .. (#over == 0 and "nothing" or table.concat(over, ", ")))
+			Shot("Cursor, never turned on")
+			switch:Click()
+			r:Sleep(0.2)
+			r:Verdict(switch.on == true and CinematicDB.cursorHideAccepted == true and P.On(), "one click: on, remembered")
+			local where = P.lineOf[ROW]
+			P.Open(where, true)
+			Shot("Cursor, Hides in")
+			for _, chip in ipairs(where.cameras.chips) do if chip.how.text == L["Fish"] then chip:Click() end end
+			r:Verdict(ns.db.frameRules[ROW] == "cam_flight or cam_idle or cam_vista or cam_fish", "Fish added: " .. tostring(ns.db.frameRules[ROW]))
+			ns.db.frameRules[ROW] = "cam_flight and not combat"
+			P.Layout()
+			r:Verdict(where.said:IsVisible() and not where.cameras:IsVisible(), "a rule shows in the chips' place")
+			Shot("Cursor, a rule")
+			where.said.off:Click()
+			r:Verdict(ns.db.frameRules[ROW] == ns.RULE_DEFAULTS[ROW] and where.cameras:IsVisible(), "its x: the cameras again")
+			P.Open(P.lineOf.swap, true)
+			r:Sleep(0.3)
+			local line, blank = P.controls.cursorHideIcon, 0
+			for _, button in ipairs(line.buttons) do
+				if button:IsShown() and button.path and not button.icon:GetTexture() then blank = blank + 1 end
+			end
+			r:Verdict(blank == 0 and line.buttons[1]:IsVisible(), "every icon has its picture")
+			line.buttons[3]:Click()
+			r:Verdict(ns.db.cursorReplaceIcon == true and ns.db.cursorHideIcon == line.buttons[3].path, "an icon picked: " .. tostring(ns.db.cursorHideIcon))
+			r:Verdict(ns.CursorHideDriverOn(), "and it runs: your cursor is that icon now")
+			Shot("Cursor, Icon, another picked")
+			P.moreOpen = true
+			P.Layout()
+			P.tag:GetScript("OnEnter")(P.tag)
+			Shot("Cursor, More and the tag's tip")
+			P.tag:GetScript("OnLeave")(P.tag)
+			-- The picture, a whole turn of it as it plays: there, still, gone after 3 s, back.
+			local story, start, still, gone, back = P.cursorStory, GetTime(), nil, nil, nil
+			story.Set(0)
+			while GetTime() - start < 8.4 do
+				local alpha, says, now = story.art:GetAlpha(), story.pill.text:GetText(), GetTime() - start
+				if says == L["Mouse still"] and not still then still = now end
+				if alpha < 0.01 and not gone then gone = now end
+				if gone and alpha > 0.99 and not back then back = now end
+				r:Sleep(0.05)
+			end
+			r:Verdict(still and gone and math.abs(gone - still - 3.3) < 0.4, ("the picture: still at %s, gone at %s"):format(tostring(still), tostring(gone)))
+			r:Verdict(back and back - gone < 2.6, "and back at " .. tostring(back))
+			local before = debugprofilestop()
+			for i = 1, 1000 do story.Set(i % 7) end
+			local cost = (debugprofilestop() - before) / 1000
+			r:Verdict(cost < 0.05, ("the picture costs %.4f ms a frame"):format(cost))
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.2)
+			local x = story.pill.text:GetText()
+			r:Verdict(not story.pill:IsVisible(), "shut: nothing of it runs (" .. tostring(x) .. ")")
 		end },
 	},
 })

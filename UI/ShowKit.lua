@@ -95,6 +95,8 @@ local function EditRule(P, row, label)
 			end } or nil })
 end
 
+ns.EditShowRule = EditRule -- (a page's own way to it: UI/ShowMouse.lua's Cursor)
+
 -- What a line opens: parts one under another, each { frame, wanted = fn, fit = fn (its height), refresh = fn }. --------
 local Body = {}
 Body.__index = Body
@@ -228,7 +230,7 @@ local function BindChip(P, chip, how)
 	if how.key then P.controls[how.key] = chip end
 	if how.rowId then P.controls["row:" .. how.rowId] = chip end
 end
--- items: a list of chips, or a function giving one (what a player adds and takes off).
+-- items: a list of chips, or a function giving one (what a player adds and takes off). o.at: where they start.
 function Body:Chips(label, items, o)
 	o = o or {}
 	local P, line = self.P, self:Line(label, o.tip, o.inset)
@@ -244,8 +246,8 @@ function Body:Chips(label, items, o)
 		end
 	end
 	local function Lay()
-		local list = List()
-		local x, y, n = CTRL_X, 5, 0
+		local list, left = List(), o.at or CTRL_X
+		local x, y, n = left, 5, 0
 		for i, how in ipairs(list) do
 			local chip = line.chips[i]
 			if not chip then
@@ -257,7 +259,7 @@ function Body:Chips(label, items, o)
 			chip:SetShown(here and true or false)
 			if here then
 				local width = PaintChip(chip)
-				if x > CTRL_X and x + width > INNER - 12 then x, y = CTRL_X, y + 27 end
+				if x > left and x + width > INNER - 12 then x, y = left, y + 27 end
 				chip:ClearAllPoints()
 				chip:SetPoint("TOPLEFT", x, -y)
 				x, n = x + width + 6, n + 1
@@ -291,6 +293,40 @@ local function Small(P, line, words, tip, click)
 end
 local function Quill(P, line, row, label)
 	return Small(P, line, nil, L["Edit as a rule"], function() EditRule(P, row, label) end)
+end
+
+-- A row's rule in place of its choices: a click opens the editor, the x gives the choices back. how: { label, name (the
+-- editor's), inset, wanted, text = fn (the rule now), back = fn (the x), tip (the x's) }.
+function Body:RuleLine(row, how)
+	local P = self.P
+	local said = self:Line(how.label, nil, how.inset)
+	local rule = CreateFrame("Button", nil, said)
+	rule:SetPoint("TOPLEFT", CTRL_X, -4)
+	rule:SetSize(INNER - CTRL_X - 48, 24)
+	rule:SetFrameLevel(said:GetFrameLevel() + 2)
+	rule.words = P.Text(rule, "GameFontHighlightSmall", "", "LEFT", 10)
+	rule.words:SetWidth(INNER - CTRL_X - 68)
+	rule.words:SetJustifyH("LEFT")
+	rule.searchSkip = true
+	ns.CardBox(rule, CHIP_OFF, CHIP_OFF_EDGE, 7)
+	rule:SetScript("OnClick", function() if P.On() then EditRule(P, row, how.name) end end)
+	rule:SetScript("OnEnter", function(self2)
+		GameTooltip:SetOwner(self2, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["Rule"], 1, 1, 1)
+		GameTooltip:AddLine(self2.words:GetText() or "", 1, 1, 1, true)
+		GameTooltip:AddLine(L["Click to open the editor."], 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	rule:SetScript("OnLeave", GameTooltip_Hide)
+	local off = Small(P, said, "x", how.tip, function()
+		how.back()
+		P.Touched()
+		P.kit.Refresh()
+	end)
+	off:SetPoint("TOPRIGHT", -14, -4)
+	said.rule, said.off = rule, off
+	self:Add(said, how.wanted, nil, function() rule.words:SetText(ns.ColoredRule(how.text())) end)
+	return said
 end
 
 -- When a row shows: its answer, then only what that answer needs. how: { label (the bar's name), name (the rule
@@ -406,38 +442,12 @@ function Body:Answer(row, how)
 		end)
 	end
 
-	-- (Its rule in place of the choices: a click opens the editor, the x gives the choices back.)
-	local said = self:Line((how.works or how.noNever) and how.label or L["Rule"], nil, inset)
-	local rule = CreateFrame("Button", nil, said)
-	rule:SetPoint("TOPLEFT", CTRL_X, -4)
-	rule:SetSize(INNER - CTRL_X - 48, 24)
-	rule:SetFrameLevel(said:GetFrameLevel() + 2)
-	rule.words = P.Text(rule, "GameFontHighlightSmall", "", "LEFT", 10)
-	rule.words:SetWidth(INNER - CTRL_X - 68)
-	rule.words:SetJustifyH("LEFT")
-	rule.searchSkip = true
-	ns.CardBox(rule, CHIP_OFF, CHIP_OFF_EDGE, 7)
-	rule:SetScript("OnClick", function() if P.On() then EditRule(P, row, how.name) end end)
-	rule:SetScript("OnEnter", function(self2)
-		GameTooltip:SetOwner(self2, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Rule"], 1, 1, 1)
-		GameTooltip:AddLine(self2.words:GetText() or "", 1, 1, 1, true)
-		GameTooltip:AddLine(L["Click to open the editor."], 0.8, 0.8, 0.8, true)
-		GameTooltip:Show()
-	end)
-	rule:SetScript("OnLeave", GameTooltip_Hide)
-	local off = Small(P, said, "x", L["Back to the choices, as they were."], function()
-		S.RemoveRule(row)
-		P.asked[row.key] = true
-		P.Touched()
-		kit.Refresh()
-	end)
-	off:SetPoint("TOPRIGHT", -14, -4)
-	said.rule, said.off = rule, off
-	self:Add(said, function() return Wanted() and Kind() == "rule" end, nil, function()
-		local _, what = Kind()
-		rule.words:SetText(ns.ColoredRule(what))
-	end)
+	local said = self:RuleLine(row, { label = (how.works or how.noNever) and how.label or L["Rule"], name = how.name, inset = inset,
+		wanted = function() return Wanted() and Kind() == "rule" end, text = function() return select(2, Kind()) end,
+		tip = L["Back to the choices, as they were."], back = function()
+			S.RemoveRule(row)
+			P.asked[row.key] = true
+		end })
 
 	local function When() return Wanted() and Kind() == "when" end
 	local function Words(words)
@@ -852,7 +862,7 @@ function Fields.custom(body, field, wanted)
 	body:Add(line, wanted, fit, refresh)
 	return line
 end
-Fields.CTRL_X, Fields.INNER = CTRL_X, INNER
+Fields.CTRL_X, Fields.LABEL_X, Fields.INNER = CTRL_X, LABEL_X, INNER
 ns.ShowFields = Fields
 
 -- A page --------------------------------------------------------------------------------------------

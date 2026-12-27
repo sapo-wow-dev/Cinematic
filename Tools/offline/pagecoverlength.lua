@@ -1,6 +1,7 @@
 -- A page is as long as what's on it, however often it's opened or refreshed (the user 2026-12-26: "Fix the scrollbar", one
 -- with nothing to scroll on Time of day). A cover hanging from the page's own bottom was counted in its length, so each
--- time made the page longer: the tint pages' while off (tintswitcheskit.lua), the Cursor page's Experimental warning here.
+-- time made the page longer: the tint pages' while off (tintswitcheskit.lua), the Cursor page's Experimental warning (gone
+-- since: cursorpage.lua).
 -- Every page, opened four times, in the Menu Lab's window.
 --   python -I Tools/offline/run.py Tools/offline/pagecoverlength.lua [client]
 -- luacheck: ignore 111 112 113
@@ -29,23 +30,6 @@ _G.MENU_DUMP_AFTER = function(ns, _, _, Flush)
 			end
 		end
 	end
-	-- (2026-12-26: the warning is over the window's page since bda94b27, not on the scrolled content: UI/ShowMouse.lua.)
-	local gate, canvas = nil, ns.settingsCanvases["Cursor Hide"]
-	CinematicDB.cursorHideAccepted = nil -- (the lab accepts it, to see the page under it)
-	canvas:Hide()
-	canvas:Show()
-	ns.OpenOptions("Cursor Hide")
-	Flush(SettingsPanel, 0.05)
-	for _, kid in ipairs({ canvas:GetChildren() }) do if kid.layoutCover then gate = kid end end
-	local lowest = gate and gate:IsShown() and gate:GetTop()
-	for _, parts in ipairs(lowest and { { gate:GetChildren() }, { gate:GetRegions() } } or {}) do
-		for _, part in ipairs(parts) do
-			if part:IsShown() and part:GetBottom() then lowest = math.min(lowest, part:GetBottom()) end
-		end
-	end
-	local fits = lowest and canvas:GetBottom() and lowest < gate:GetTop() and lowest >= canvas:GetBottom() - 1
-	if not fits then fails = fails + 1 end
-	print((fits and "PASS" or "FAIL") .. " the Cursor page's warning fits on it: " .. tostring(lowest) .. " above " .. tostring(canvas:GetBottom()))
 	if looked < 5 then fails = fails + 1 end
 	print((fails == 0 and "PASS " or "FAIL ") .. looked .. " pages keep their length " .. client)
 end

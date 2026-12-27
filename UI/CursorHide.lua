@@ -25,7 +25,7 @@
 -- The Hide Cursor till moves keybind: gone now, anywhere (CineMode or not, the page
 -- on or not), till the mouse moves, a button's pressed, you type or the key's
 -- pressed again. (The same software-cursor trick as above; only once the
--- page's warning has been accepted.)
+-- page has been turned on by you once.)
 -- /cine debug cursor: its state. The Cinema profile has it on in cameras
 -- (ProfileModules.lua's cursor-hide).
 local ADDON_NAME, ns = ...
@@ -509,10 +509,19 @@ local function Update()
 end
 
 -- Runs while it's on (its page's switch), stops when off.
--- It's experimental: nothing runs till its page's warning's been accepted
+-- It's experimental: nothing runs till you've turned its page on yourself once
 -- (the account's: CinematicDB.cursorHideAccepted), whatever a profile says.
+-- (Till 2026-12-26 a warning over the page, accepted after 5 seconds.)
 function ns.CursorHideAccepted()
 	return CinematicDB ~= nil and CinematicDB.cursorHideAccepted == true
+end
+-- (On in a profile's settings and never turned on by you: its switch reads off.)
+ns.switchUnsaid = ns.switchUnsaid or {}
+ns.switchUnsaid.cursorHide = function() return not ns.CursorHideAccepted() end
+-- Its page's switch, clicked: on is the yes.
+function ns.SayCursorHide(on)
+	if on and CinematicDB then CinematicDB.cursorHideAccepted = true end
+	ns.ApplyCursorHide()
 end
 
 -- Whether the driver has work now (or false and why not). It ran every
@@ -580,9 +589,9 @@ function Cinematic_HideCursor()
 		Apply()
 		return
 	end
-	-- (Experimental, as the page: nothing till its warning's been accepted.)
+	-- (Experimental, as the page: nothing till you've turned that on once.)
 	if not ns.CursorHideAccepted() then
-		ns.Print(L["Hide Cursor till moves: accept the warning on the Cursor Hide page first."])
+		ns.Print(L["Hide Cursor till moves: turn on the Cursor page first."])
 		-- (its page, out of fights; in one, just the line)
 		if not InCombatLockdown() and ns.OpenOptions then ns.OpenOptions("Cursor Hide") end
 		return
@@ -598,8 +607,8 @@ function Cinematic_HideCursor()
 end
 
 -- Everything the cursor features change, put back (/cine reset; for anyone
--- stuck with a hidden or odd cursor): Cursor Hide stopped and its warning
--- to accept again, the hardware cursor back on, the test commands' Cursor
+-- stuck with a hidden or odd cursor): Cursor Hide stopped till its
+-- page is turned on again, the hardware cursor back on, the test commands' Cursor
 -- Size and pictures undone, the game's own cursor back.
 local picTester
 function ns.CursorHideReset()

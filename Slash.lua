@@ -2164,9 +2164,9 @@ local function HandleSlash(msg)
 	elseif cmd == "reset" and arg == "cursor" then
 		-- (Just the cursor, the profile left as it is.)
 		if ns.CursorHideReset then ns.CursorHideReset() end
-		ns.Print(L["your cursor is back to normal (Cursor Hide off till you accept its warning again)"])
+		ns.Print(L["your cursor is back to normal (Cursor Hide off till you turn it on again)"])
 	elseif cmd == "reset" then
-		-- (The cursor too: Cursor Hide off till its warning's accepted again, the
+		-- (The cursor too: Cursor Hide off till it's turned on again, the
 		-- hardware cursor back on. For anyone stuck with a hidden or odd cursor.)
 		if ns.CursorHideReset then ns.CursorHideReset() end
 		local active = ns.ActiveProfile()
