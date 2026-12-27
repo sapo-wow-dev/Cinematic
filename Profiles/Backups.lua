@@ -20,6 +20,8 @@ local DELETED_DAYS = 30
 local DAY = 24 * 60 * 60
 local DAILY_DELAY = 10 -- seconds after login (out of the way of loading)
 
+local window -- (the Backups window, below)
+
 local function CopyTable(source)
 	if type(source) ~= "table" then return source end
 	local result = {}
@@ -57,8 +59,10 @@ function ns.BackupDaily()
 	return not ns.db or ns.db.profileBackupsDaily ~= false
 end
 
--- Every profile's list down to the number kept.
+-- Every profile's list down to the number kept. (Not while the window's up:
+-- its slider dragged down and back up would lose them. As it closes.)
 local function TrimAll()
+	if window and window:IsShown() then return end
 	local keep = ns.BackupKeep()
 	for _, list in pairs(ns.db.profileBackups or {}) do
 		for i = #list, keep + 1, -1 do list[i] = nil end
@@ -186,12 +190,21 @@ loginFrame:SetScript("OnEvent", function()
 	C_Timer.After(DAILY_DELAY, Daily)
 end)
 
--- The Backups window: every profile's backups (the Profiles page's Backups
--- button) or one's (a card's right-click menu), deleted profiles, and how
--- many to keep.
+-- The Backups window (2026-12-27: the settings pages' look, on the Why
+-- window's shell, UI/WhyList.lua): a line per profile that opens to its
+-- backups, one at a time, then the deleted ones, then how they're kept under
+-- + More. From the Profile page's Backups (all, the one in use open) or a
+-- profile's "..." menu (that one open). Your themes' backups are the same
+-- window, without + More.
+-- Cost: nothing while it's closed. Up: laid out as it opens and at a click,
+-- no OnUpdate; its lines are kept and used again.
 
-local window
-local ROW_H = 36
+local WIDTH, PAD, HEAD_H, MAX_H = 480, 16, 52, 650
+local INNER = WIDTH - 2 * PAD
+local LINE_H, ROW_H, SET_H, CAP_H = 42, 30, 36, 37 -- (a profile, a backup, a setting, "Recently deleted")
+local MORE_H, FOOT = 34, 14
+local SOFT, GRAY = { 0.78, 0.78, 0.78 }, { 0.565, 0.565, 0.585 }
+local WHY = { reset = "Before reset", delete = "Before delete", save = "Before save" } -- (the daily ones say nothing)
 
 local function When(t)
 	local day = date("%Y-%m-%d", t)
@@ -201,91 +214,264 @@ local function When(t)
 	return day .. ", " .. clock
 end
 
-local function Row(parent)
-	local row = CreateFrame("Frame", nil, parent)
-	row:SetHeight(ROW_H)
-	row.line = row:CreateTexture(nil, "BACKGROUND")
-	row.line:SetPoint("TOPLEFT")
-	row.line:SetPoint("TOPRIGHT")
-	row.line:SetHeight(1)
-	row.line:SetColorTexture(1, 1, 1, 0.08)
-	row.title = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	row.title:SetPoint("TOPLEFT", 4, -4)
-	row.sub = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	row.sub:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -2)
-	row.sub:SetTextColor(0.6, 0.6, 0.6)
-	row.restore = ns.PanelButton(row)
-	row.restore:SetSize(84, 22)
-	row.restore:SetPoint("RIGHT", -2, 0)
-	row.restore:SetText(L["Restore"])
-	row.tag = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	row.tag:SetPoint("RIGHT", row.restore, "LEFT", -10, 0)
-	return row
+-- What's listed: { key, name, icon, backups, settings(backup), restore(i),
+-- says } each, says being the tooltip of one with no backups; then the
+-- deleted: { name, icon, time, days, restore() }.
+local function Profiles()
+	local db, list, gone = ns.db, {}, {}
+	for _, name in ipairs(ns.ProfileNames()) do
+		local backups = db.profileBackups and db.profileBackups[name] or {}
+		if #backups > 0 or name == window.asked then
+			list[#list + 1] = { key = name, name = ns.ProfileLabel(name), icon = ns.ProfileIcon(name), backups = backups,
+				settings = function(backup) return backup.settings end,
+				restore = function(i) return ns.RestoreBackup(name, i) end,
+				says = ns.IsBuiltinProfile(name) and L["None yet. A built-in profile is backed up just before Reset."]
+					or L["None yet. One's taken the first day this profile changes, and just before Delete."] }
+		end
+	end
+	for i, entry in ipairs(db.deletedProfiles or {}) do
+		gone[i] = { name = entry.name, icon = entry.backups and entry.backups[1] and entry.backups[1].icon
+			or ns.HOVER_GROUP_ICONS[1], time = entry.time or 0, days = DELETED_DAYS,
+			restore = function() return ns.RestoreDeleted(i) end }
+	end
+	return list, gone
+end
+local function Themes()
+	local list, gone = {}, {}
+	local mine, deleted = ns.StyleThemeBackups()
+	local function Restored(key, why)
+		if key then
+			if window.onRestored then window.onRestored(key) end
+		elseif why then
+			ns.Print(why)
+		end
+		return key
+	end
+	for _, theme in ipairs(mine) do
+		if #theme.backups > 0 or theme.key == window.asked then
+			list[#list + 1] = { key = theme.key, name = theme.name, backups = theme.backups,
+				settings = function(backup) return backup.theme and backup.theme.settings end,
+				restore = function(i) return Restored(ns.RestoreStyleThemeBackup(theme.key, i)) end,
+				says = L["None yet. One's taken the first day this theme changes, and just before Save changes and Delete."] }
+		end
+	end
+	for i, entry in ipairs(deleted) do
+		gone[i] = { name = entry.name or "?", time = entry.time or 0, days = ns.STYLE_THEME_DELETED_DAYS or 30,
+			restore = function() return Restored(ns.RestoreDeletedStyleTheme(i)) end }
+	end
+	return list, gone
 end
 
 local Fill -- (below)
 
+-- A tooltip: words (or a function giving them) and, in gray, what's less asked for.
+local function Tip(frame)
+	if not frame.tip then return end
+	GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
+	GameTooltip:SetText(frame.tip, 1, 1, 1, 1, true)
+	if frame.tipMore then GameTooltip:AddLine(frame.tipMore, GRAY[1], GRAY[2], GRAY[3], true) end
+	GameTooltip:Show()
+end
+local function HideTip() GameTooltip:Hide() end
+
+-- Words in the room they have: smaller first, then cut with "...".
+local function Fit(text, room, font)
+	text:SetFontObject(font)
+	text:SetWidth(0)
+	if text:GetStringWidth() <= room then return end
+	text:SetFontObject("GameFontHighlightSmall")
+	if text:GetStringWidth() > room then text:SetWidth(room) end
+end
+
+-- A line you can click: lit under the mouse, its Restore (if it has one) gold.
+local function Button(parent, height)
+	local D = ns.whyDraw
+	local row = CreateFrame("Button", nil, parent)
+	row:SetSize(INNER - 2, height)
+	row.over = D.Flat(row, 1, 1, 1, 0.04)
+	row.over:Hide()
+	row.name = D.Text(row, "GameFontHighlight")
+	row.value = D.Text(row, "GameFontHighlightSmall", "RIGHT")
+	row.value:SetTextColor(GRAY[1], GRAY[2], GRAY[3])
+	row.restore = D.Text(row, "GameFontHighlight", "RIGHT")
+	row.restore:SetPoint("RIGHT", -14, 0)
+	row.restore:SetText(L["Restore"])
+	row.restore:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
+	row:SetScript("OnEnter", function(self)
+		self.over:SetShown(self.click ~= nil)
+		self.restore:SetTextColor(1, 0.82, 0)
+		if self.soft then self.name:SetTextColor(1, 1, 1) end
+		Tip(self)
+	end)
+	row:SetScript("OnLeave", function(self)
+		self.over:Hide()
+		self.restore:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
+		if self.soft then self.name:SetTextColor(SOFT[1], SOFT[2], SOFT[3]) end
+		HideTip()
+	end)
+	row:SetScript("OnClick", function(self)
+		HideTip()
+		if self.click then self.click() end
+	end)
+	return row
+end
+local function Restore(restore, i)
+	return function() if restore(i) then window:Hide() end end
+end
+
+-- A profile's line (or a theme's, or a deleted one's), the i-th of its card.
+local function Line(card, i, info, y)
+	local line = card.lines[i]
+	if not line then
+		line = Button(card, LINE_H)
+		line.hair = ns.whyDraw.Hair(line)
+		line.icon = line:CreateTexture(nil, "ARTWORK")
+		line.icon:SetSize(28, 28)
+		line.icon:SetPoint("LEFT", 12, 0)
+		line.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		if ns.FlatStyle and ns.FlatStyle.Rounded then ns.FlatStyle.Rounded(line, line.icon) end
+		line.chev = ns.whyDraw.Text(line, "GameFontNormal", "RIGHT")
+		line.chev:SetPoint("RIGHT", -14, 0)
+		card.lines[i] = line
+	end
+	line:SetPoint("TOPLEFT", 1, -y)
+	line.hair:SetShown(i > 1)
+	line.icon:SetShown(info.icon ~= nil)
+	if info.icon then line.icon:SetTexture(info.icon) end
+	line.name:SetPoint("LEFT", info.icon and 52 or 12, 0)
+	line:Show()
+	return line
+end
+
+-- The i-th backup shown.
+local function Row(i, item, n, y)
+	local row = window.rows[i]
+	if not row then
+		row = Button(window.card, ROW_H)
+		row.soft = true
+		row.name:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
+		row.value:SetPoint("RIGHT", row.restore, "LEFT", -16, 0)
+		window.rows[i] = row
+	end
+	local backup = item.backups[n]
+	row:SetPoint("TOPLEFT", 1, -y)
+	row.name:SetPoint("LEFT", item.icon and 52 or 28, 0)
+	row.name:SetText(When(backup.time))
+	row.value:SetText(WHY[backup.why] and L[WHY[backup.why]] or "")
+	Fit(row.value, INNER - (item.icon and 52 or 28) - 46 - row.name:GetStringWidth() - row.restore:GetStringWidth(),
+		"GameFontHighlightSmall")
+	row.value:SetTextColor(GRAY[1], GRAY[2], GRAY[3]) -- (a font given brings its own color)
+	row.tip = (window.themes and L["Adds it as a new theme and uses it. %s stays as it is."]
+		or L["Adds it as a new profile and switches to it. %s stays as it is."]):format(item.name)
+	row.tipMore = L["Version %s, %d settings changed"]:format(backup.version or "?", Count(item.settings(backup) or {}))
+	row.click = Restore(item.restore, n)
+	row:Show()
+end
+
 local function CreateWindow()
-	window = CreateFrame("Frame", "CinematicBackupsWindow", UIParent, BackdropTemplateMixin and "BackdropTemplate")
-	window:SetSize(520, 460)
-	window:SetPoint("CENTER", 0, 40)
+	local D, C = ns.whyDraw, ns.CardColors()
+	window = D.Shell("CinematicBackupsWindow", "", WIDTH, MAX_H)
 	window:SetFrameStrata("DIALOG")
-	window:SetToplevel(true)
-	window:EnableMouse(true)
-	window:SetBackdrop({
-		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-		tile = true, tileSize = 16, edgeSize = 16,
-		insets = { left = 4, right = 4, top = 4, bottom = 4 },
-	})
-	ns.SkinWindow(window) -- (the menu look: Skin.lua)
-	tinsert(UISpecialFrames, "CinematicBackupsWindow") -- Escape closes it
+	window:ClearAllPoints()
+	window:SetPoint("TOP", 0, -120) -- (it grows down)
+	window.title:SetPoint("TOPRIGHT", -84, -17)
+	-- (Its Pop out button is a line of the "..." menu, as the CQL window's.)
+	local dock = ns.DockBeside(window, "backups")
+	dock:Hide()
+	local dots = CreateFrame("Button", nil, window)
+	dots:SetSize(28, 28)
+	dots:SetPoint("RIGHT", window.close, "LEFT", -2, 0)
+	dots.text = D.Text(dots, "GameFontHighlightLarge", "CENTER")
+	dots.text:SetPoint("CENTER", 0, 4)
+	dots.text:SetText("...")
+	dots.text:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
+	dots:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+	dots:SetScript("OnLeave", function(self) self.text:SetTextColor(SOFT[1], SOFT[2], SOFT[3]) end)
+	dots:SetScript("OnClick", function(self)
+		ns.ContextMenu(self, function(_, root)
+			root:CreateButton(dock:GetText() or L["Pop out"], function() dock:GetScript("OnClick")(dock) end)
+		end)
+	end)
+	window.dots = dots
+	-- (The number kept, once you're done with it. Hidden with the whole screen it's still up: not yet.)
+	window:HookScript("OnHide", function(self)
+		HideTip()
+		if ns.db and not self:IsShown() then TrimAll() end
+	end)
 
-	local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	title:SetPoint("TOPLEFT", 16, -14)
-	window.title = title
-	local close = ns.SkinClose(CreateFrame("Button", nil, window, "UIPanelCloseButton"))
-	close:SetPoint("TOPRIGHT", -2, -2)
-	ns.DockBeside(window, "backups")
-	local hint = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-	hint:SetPoint("RIGHT", window, "RIGHT", -16, 0)
-	hint:SetJustifyH("LEFT")
-	hint:SetText(L["Newest first. Restoring one adds it as a new profile and switches to it; " ..
-		"the profile it came from stays as it is."])
-
-	-- The list: a box with a scroll bar.
-	local holder = CreateFrame("Frame", nil, window, BackdropTemplateMixin and "BackdropTemplate")
-	holder:SetPoint("TOPLEFT", 14, -64)
-	holder:SetPoint("RIGHT", window, "RIGHT", -14, 0)
-	holder:SetHeight(270)
-	holder:SetBackdrop({
-		bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-		tile = true, tileSize = 16, edgeSize = 12,
-		insets = { left = 3, right = 3, top = 3, bottom = 3 },
-	})
-	holder:SetBackdropColor(0, 0, 0, 0.6)
-	ns.SkinWindow(holder, true)
-	local scroll = ns.SkinScroll(CreateFrame("ScrollFrame", nil, holder, "UIPanelScrollFrameTemplate"))
-	scroll:SetPoint("TOPLEFT", 6, -6)
-	scroll:SetPoint("BOTTOMRIGHT", -28, 6)
+	local scroll = D.Scroll(window)
+	scroll:SetPoint("TOPLEFT", PAD, -HEAD_H)
 	local list = CreateFrame("Frame", nil, scroll)
-	list:SetSize(1, 1)
+	list:SetSize(INNER, 1)
 	scroll:SetScrollChild(list)
-	-- (The rows as wide as the box, the scroll bar only when they don't all fit.)
-	scroll:SetScript("OnSizeChanged", function(_, width) list:SetWidth(width) end)
-	window.scroll = scroll
-	window.list, window.rows, window.headers = list, {}, {}
-	window.empty = list:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	window.empty:SetJustifyH("LEFT")
-	window.deletedHeader = list:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	window.deletedHeader:SetText(L["Recently deleted"])
+	window.scroll, window.list, window.rows = scroll, list, {}
+	local function Card(parent)
+		local card = CreateFrame("Frame", nil, parent)
+		card:SetWidth(INNER)
+		ns.CardBox(card, C.RAISED, C.EDGE, 10)
+		card.lines = {}
+		return card
+	end
+	window.card, window.gone = Card(list), Card(list)
+	window.card:SetPoint("TOPLEFT")
+	window.goneTitle = D.Text(list, "GameFontHighlightSmall")
+	window.goneTitle:SetTextColor(GRAY[1], GRAY[2], GRAY[3])
+	window.goneTitle:SetText(L["Recently deleted"])
+	window.goneTitle:SetPoint("BOTTOMLEFT", window.gone, "TOPLEFT", 4, 5)
+	-- None at all: said on the card, when they're taken on its tooltip.
+	local empty = CreateFrame("Frame", nil, window.card)
+	empty:SetPoint("TOPLEFT", 0, -4)
+	empty:SetSize(INNER, SET_H)
+	empty.text = D.Text(empty, "GameFontHighlight")
+	empty.text:SetPoint("LEFT", 12, 0)
+	empty.text:SetTextColor(GRAY[1], GRAY[2], GRAY[3])
+	empty.text:SetText(L["No backups yet"])
+	empty:EnableMouse(true)
+	empty:SetScript("OnEnter", Tip)
+	empty:SetScript("OnLeave", HideTip)
+	window.empty = empty
 
-	-- How many to keep.
-	local ok, keep = pcall(CreateFrame, "Slider", "CinematicBackupsKeep", window, "OptionsSliderTemplate")
+	-- + More: how they're kept.
+	local more = CreateFrame("Button", nil, window)
+	more:SetSize(160, 24)
+	more:SetPoint("TOPLEFT", scroll, "BOTTOMLEFT", 2, -10)
+	more.text = D.Text(more, "GameFontNormal")
+	more.text:SetPoint("LEFT", 2, 0)
+	more:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+	more:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 0.82, 0) end)
+	more:SetScript("OnClick", function()
+		window.moreOpen = not window.moreOpen
+		Fill()
+	end)
+	local set = Card(window)
+	set:SetPoint("TOPLEFT", scroll, "BOTTOMLEFT", 0, -MORE_H - 8)
+	set:SetHeight(2 * SET_H + 8)
+	window.more, window.set = more, set
+	local function Setting(i, words, room)
+		local row = CreateFrame("Frame", nil, set)
+		row:SetSize(INNER, SET_H)
+		row:SetPoint("TOPLEFT", 0, -4 - (i - 1) * SET_H)
+		if i > 1 then D.Hair(row) end
+		row.text = D.Text(row, "GameFontHighlight")
+		row.text:SetPoint("LEFT", 12, 0)
+		row.text:SetText(words)
+		Fit(row.text, room, "GameFontHighlight")
+		return row
+	end
+	local daily = D.Switch(Setting(1, L["Back up daily"], INNER - 80), function(self)
+		ns.db.profileBackupsDaily = not ns.BackupDaily()
+		ns.PaintSwitchLook(self, ns.BackupDaily())
+	end)
+	daily:SetPoint("RIGHT", -14, 0)
+	daily.tip = L["Once a day, when a profile has changed. Save, Reset and Delete always back up first."]
+	daily:SetScript("OnEnter", Tip)
+	daily:SetScript("OnLeave", HideTip)
+	window.daily = daily
+
+	local row = Setting(2, L["Keep per profile"], 128)
+	local ok, keep = pcall(CreateFrame, "Slider", "CinematicBackupsKeep", row, "OptionsSliderTemplate")
 	if not ok then
-		keep = CreateFrame("Slider", "CinematicBackupsKeep", window)
+		keep = CreateFrame("Slider", "CinematicBackupsKeep", row)
 		keep:SetOrientation("HORIZONTAL")
 		keep:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
 	end
@@ -293,292 +479,142 @@ local function CreateWindow()
 		local fs = keep[suffix] or _G["CinematicBackupsKeep" .. suffix]
 		if fs then fs:Hide() end
 	end
-	keep:SetSize(200, 16)
-	keep:SetPoint("BOTTOMLEFT", 18, 66)
+	keep:SetSize(180, 16)
+	keep:SetPoint("LEFT", 150, 0)
 	keep:SetMinMaxValues(1, KEEP_MAX)
 	keep:SetValueStep(1)
 	if keep.SetObeyStepOnDrag then keep:SetObeyStepOnDrag(true) end
 	ns.SkinSlider(keep)
-	local keepLabel = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	keepLabel:SetPoint("BOTTOMLEFT", keep, "TOPLEFT", 0, 4)
-	function window:KeepLabel(value)
-		keepLabel:SetText(L["Backups kept per profile: %s"]:format("|cffffd100" .. value .. "|r"))
-	end
-	keep:SetScript("OnValueChanged", function(_, value)
+	keep.number = D.Text(row, "GameFontNormal")
+	keep.number:SetPoint("LEFT", keep, "RIGHT", 14, 0)
+	-- (Only the number: what's over it goes as the window closes, TrimAll.)
+	keep:SetScript("OnValueChanged", function(self, value)
 		value = math.floor(value + 0.5)
-		window:KeepLabel(value)
-		if window.refreshing then return end
-		ns.db.profileBackupsKeep = value
-		TrimAll()
-		Fill()
+		self.number:SetText(tostring(value))
+		if not window.refreshing then ns.db.profileBackupsKeep = value end
 	end)
+	keep.tip = L["The oldest go first, once you close this window."]
+	keep:SetScript("OnEnter", Tip)
+	keep:SetScript("OnLeave", HideTip)
 	window.keep = keep
-
-	local daily = ns.SkinCheck(CreateFrame("CheckButton", nil, window, "UICheckButtonTemplate"))
-	daily:SetSize(26, 26)
-	daily:SetPoint("BOTTOMLEFT", 12, 30)
-	local dailyText = daily.Text or daily.text
-	if not dailyText then
-		dailyText = daily:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		dailyText:SetPoint("LEFT", daily, "RIGHT", 2, 0)
-	end
-	dailyText:SetFontObject("GameFontHighlight")
-	dailyText:SetText(L["Back up once a day when a profile has changed"])
-	daily:SetScript("OnClick", function(self)
-		ns.db.profileBackupsDaily = self:GetChecked() and true or false
-	end)
-	window.daily = daily
-	local always = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	always:SetPoint("BOTTOMLEFT", 18, 16)
-	always:SetJustifyH("LEFT")
-	always:SetTextColor(0.6, 0.6, 0.6)
-	always:SetText(L["Always backed up just before Delete and Reset, and the saved version on Save."])
-	window.always = always
-	window.hint = hint
 end
 
-local function GetRow(i)
-	local row = window.rows[i]
-	if not row then
-		row = Row(window.list)
-		window.rows[i] = row
-	end
-	return row
-end
-
--- A profile's name over its backups (when showing every profile's).
-local function GetHeader(i)
-	local header = window.headers[i]
-	if not header then
-		header = window.list:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-		window.headers[i] = header
-	end
-	return header
-end
-
--- The list as it is now: the profile's backups (or each profile's, under its
--- name), then deleted profiles.
-local FillThemes -- (below)
-function Fill()
-	if window.themes then return FillThemes() end
-	local db = ns.db
-	local only = window.profile
-	window.title:SetText(only and L["Backups of %s"]:format(ns.ProfileLabel(only)) or L["Backups"])
-	local deleted = db.deletedProfiles or {}
-	local y, n, h, any = 0, 0, 0, false
-	local function Next(title, sub, tag, color, onClick)
-		n = n + 1
-		local row = GetRow(n)
-		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", 0, -y)
-		row:SetPoint("TOPRIGHT", 0, -y)
-		row.title:SetText(title)
-		row.sub:SetText(sub)
-		row.tag:SetText(tag)
-		row.tag:SetTextColor(unpack(color))
-		row.restore:SetScript("OnClick", onClick)
-		row:Show()
-		y = y + ROW_H
-	end
-	for _, name in ipairs(only and { only } or ns.ProfileNames()) do
-		local backups = db.profileBackups and db.profileBackups[name] or {}
-		if #backups > 0 then
-			any = true
-			if not only then
-				h = h + 1
-				local header = GetHeader(h)
-				header:SetText(ns.ProfileLabel(name))
-				header:ClearAllPoints()
-				header:SetPoint("TOPLEFT", 4, -y - (h > 1 and 10 or 4))
-				header:Show()
-				y = y + (h > 1 and 30 or 24)
+-- The window as it is now, as tall as what's in it. reveal: the open line
+-- brought into view.
+function Fill(reveal)
+	local list, gone = (window.themes and Themes or Profiles)()
+	window.title:SetText(window.themes and L["Theme backups"] or L["Backups"])
+	if window.fresh and #list == 1 then window.open = list[1].key end -- (the only one: open)
+	window.fresh = nil
+	local y, n, top, bottom = 4, 0, 0, 0
+	for i, item in ipairs(list) do
+		local line, has = Line(window.card, i, item, y), #item.backups > 0
+		local open = has and item.key == window.open
+		if open then top = y - 4 end
+		line.key = item.key
+		line.restore:Hide()
+		line.chev:SetShown(has)
+		line.chev:SetText(open and "v" or ">")
+		line.value:SetPoint("RIGHT", has and -36 or -14, 0)
+		line.value:SetText(open and "" or has and When(item.backups[1].time) or L["No backups yet"])
+		line.name:SetText(item.name)
+		Fit(line.name, INNER - (item.icon and 52 or 12) - 52 - line.value:GetStringWidth(), "GameFontHighlight")
+		line.tip = not has and item.says or nil
+		line.click = has and function()
+			window.open = not open and item.key or nil
+			Fill(true)
+		end or nil
+		y = y + LINE_H
+		if open then
+			for b = 1, #item.backups do
+				n = n + 1
+				Row(n, item, b, y)
+				y = y + ROW_H
 			end
-			for i, backup in ipairs(backups) do
-				local tag = backup.why == "reset" and L["Before reset"] or backup.why == "delete" and L["Before delete"]
-					or backup.why == "save" and L["Before save"] or L["Daily"]
-				Next(When(backup.time), L["Version %s, %d settings changed"]:format(backup.version or "?",
-					Count(backup.settings or {})), tag, backup.why == "daily" and { 0.6, 0.6, 0.6 } or { 1, 0.65, 0.2 },
-					function()
-						local new = ns.RestoreBackup(name, i)
-						if new then window:Hide() end
-					end)
-			end
+			y = y + 6
+			bottom = y
 		end
 	end
-	for i = h + 1, #window.headers do window.headers[i]:Hide() end
-	window.empty:ClearAllPoints()
-	window.empty:SetPoint("TOPLEFT", 4, -y - 6)
-	window.empty:SetPoint("RIGHT", -4, 0)
-	if not any then
-		window.empty:SetText(not only
-			and L["None yet. Your own profiles are backed up the first day they change, and just before Delete; " ..
+	for i = #list + 1, #window.card.lines do window.card.lines[i]:Hide() end
+	for i = n + 1, #window.rows do window.rows[i]:Hide() end
+	window.empty:SetShown(#list == 0)
+	if #list == 0 then
+		window.empty.tip = window.themes
+			and L["None yet. Your own themes are backed up the first day they change, and just before Save changes and Delete."]
+			or L["None yet. Your own profiles are backed up the first day they change, and just before Delete; " ..
 				"built-in ones just before Reset."]
-			or ns.IsBuiltinProfile(only)
-			and L["None yet. A built-in profile is backed up just before Reset."]
-			or L["None yet. One's taken the first day this profile changes, and just before Delete."])
-		window.empty:Show()
-		y = y + window.empty:GetStringHeight() + 14
-	else
-		window.empty:Hide()
+		y = y + SET_H
 	end
-	window.deletedHeader:SetShown(#deleted > 0)
-	if #deleted > 0 then
-		window.deletedHeader:ClearAllPoints()
-		window.deletedHeader:SetPoint("TOPLEFT", 4, -y - 10)
-		y = y + 30
-		for i, entry in ipairs(deleted) do
-			local gone = date("%Y-%m-%d", (entry.time or 0) + DELETED_DAYS * DAY)
-			Next(entry.name, L["Deleted %s, kept until %s"]:format(date("%Y-%m-%d", entry.time or 0), gone),
-				L["Deleted"], { 1, 0.3, 0.3 }, function()
-					local new = ns.RestoreDeleted(i)
-					if new then window:Hide() end
-				end)
+	y = y + 4
+	window.card:SetHeight(y)
+
+	window.gone:SetShown(#gone > 0)
+	window.goneTitle:SetShown(#gone > 0)
+	if #gone > 0 then
+		window.gone:SetPoint("TOPLEFT", 0, -y - CAP_H)
+		for i, entry in ipairs(gone) do
+			local line = Line(window.gone, i, entry, 4 + (i - 1) * LINE_H)
+			local till = entry.time + entry.days * DAY
+			local left = math.max(1, math.ceil((till - time()) / DAY))
+			line.chev:Hide()
+			line.value:SetPoint("RIGHT", line.restore, "LEFT", -16, 0)
+			line.value:SetText(left == 1 and L["1 day left"] or L["%d days left"]:format(left))
+			line.name:SetText(entry.name)
+			Fit(line.name, INNER - (entry.icon and 52 or 12) - 46 - line.value:GetStringWidth()
+				- line.restore:GetStringWidth(), "GameFontHighlight")
+			line.tip = L["Brings it back with its backups."]
+			line.tipMore = L["Deleted %s, kept until %s"]:format(date("%Y-%m-%d", entry.time), date("%Y-%m-%d", till))
+			line.click = Restore(entry.restore)
 		end
+		local tall = #gone * LINE_H + 8
+		window.gone:SetHeight(tall)
+		y = y + CAP_H + tall
 	end
-	for i = n + 1, #window.rows do window.rows[i]:Hide() end
-	window.list:SetHeight(math.max(1, y))
+	for i = #gone + 1, #window.gone.lines do window.gone.lines[i]:Hide() end
+
+	local foot = FOOT
+	window.more:SetShown(not window.themes)
+	window.set:SetShown(not window.themes and window.moreOpen or false)
+	if not window.themes then
+		window.more.text:SetText((window.moreOpen and "- " or "+ ") .. L["More"])
+		foot = foot + MORE_H + (window.moreOpen and 8 + window.set:GetHeight() or 0)
+	end
+	local view = math.min(y, MAX_H - HEAD_H - foot)
 	local scroll = window.scroll
-	if (scroll:GetWidth() or 0) > 0 then window.list:SetWidth(scroll:GetWidth()) end
-	local bar = scroll.ScrollBar or _G[(scroll:GetName() or "") .. "ScrollBar"]
-	if bar then
-		local fits = y <= (scroll:GetHeight() or 0)
-		bar:SetShown(not fits)
-		if fits then scroll:SetVerticalScroll(0) end
-	end
+	window.list:SetHeight(y)
+	scroll:SetSize(INNER, view)
+	window:SetHeight(HEAD_H + view + foot)
+	if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+	local at = scroll:GetVerticalScroll() or 0
+	if reveal and bottom > 0 and (top < at or bottom > at + view) then at = top end
+	scroll:SetVerticalScroll(math.max(0, math.min(at, y - view)))
 end
 
--- The profile window's parts as they are for profiles, or themes.
-local function Mode(themes)
-	window.themes = themes
-	window.keep:SetShown(not themes)
-	window.daily:SetShown(not themes)
-	window.always:ClearAllPoints()
-	window.always:SetPoint("BOTTOMLEFT", 18, 16)
-	-- (No keep slider or daily box for themes: shorter, with no gap where they'd be.)
-	window:SetHeight(themes and 384 or 460)
-	window.always:SetPoint("RIGHT", window, "RIGHT", -16, 0)
-	window.always:SetText(themes
-		and L["Backed up once a day when a theme of yours has changed, and always just before Save changes and Delete."]
-		or L["Always backed up just before Delete and Reset, and the saved version on Save."])
-	window.hint:SetText(themes
-		and L["Newest first. Restoring one adds it as a new theme of yours and uses it; the theme it came from stays as it is."]
-		or L["Newest first. Restoring one adds it as a new profile and switches to it; " ..
-			"the profile it came from stays as it is."])
+-- Opened afresh: asked, the one whose backups they are (listed even with none yet); now: else, the one in use.
+local function Open(themes, asked, now)
+	if not window then CreateWindow() end
+	window.themes, window.asked, window.open, window.moreOpen = themes, asked, asked or now, false
+	window.fresh = true
+	window.refreshing = true
+	window.keep:SetValue(ns.BackupKeep())
+	window.keep.number:SetText(tostring(ns.BackupKeep()))
+	window.refreshing = nil
+	ns.PaintSwitchLook(window.daily, ns.BackupDaily())
+	window.scroll:SetVerticalScroll(0)
+	Fill(true)
+	window:Show()
 end
 
--- Your themes' backups (one's, or all of them), then deleted ones.
-function FillThemes()
-	local only = window.themeKey
-	local mine, deleted = ns.StyleThemeBackups()
-	local y, n, h, any = 0, 0, 0, false
-	local onlyName
-	local function Next(title, sub, tag, color, onClick)
-		n = n + 1
-		local row = GetRow(n)
-		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", 0, -y)
-		row:SetPoint("TOPRIGHT", 0, -y)
-		row.title:SetText(title)
-		row.sub:SetText(sub)
-		row.tag:SetText(tag)
-		row.tag:SetTextColor(unpack(color))
-		row.restore:SetScript("OnClick", onClick)
-		row:Show()
-		y = y + ROW_H
-	end
-	local function Restored(key, why)
-		if not key then
-			if why then ns.Print(why) end
-			return
-		end
-		if window.onRestored then window.onRestored(key) end
-		window:Hide()
-	end
-	for _, theme in ipairs(mine) do
-		if not only or theme.key == only then
-			if theme.key == only then onlyName = theme.name end
-			if #theme.backups > 0 then
-				any = true
-				if not only then
-					h = h + 1
-					local header = GetHeader(h)
-					header:SetText(theme.name)
-					header:ClearAllPoints()
-					header:SetPoint("TOPLEFT", 4, -y - (h > 1 and 10 or 4))
-					header:Show()
-					y = y + (h > 1 and 30 or 24)
-				end
-				for i, backup in ipairs(theme.backups) do
-					local tag = backup.why == "delete" and L["Before delete"] or backup.why == "save" and L["Before save"]
-						or L["Daily"]
-					local count = 0
-					for _ in pairs(backup.theme and backup.theme.settings or {}) do count = count + 1 end
-					Next(When(backup.time), L["Version %s, %d settings changed"]:format(backup.version or "?", count),
-						tag, backup.why == "daily" and { 0.6, 0.6, 0.6 } or { 1, 0.65, 0.2 },
-						function() Restored(ns.RestoreStyleThemeBackup(theme.key, i)) end)
-				end
-			end
-		end
-	end
-	window.title:SetText(onlyName and L["Backups of %s"]:format(onlyName) or L["Theme backups"])
-	for i = h + 1, #window.headers do window.headers[i]:Hide() end
-	window.empty:ClearAllPoints()
-	window.empty:SetPoint("TOPLEFT", 4, -y - 6)
-	window.empty:SetPoint("RIGHT", -4, 0)
-	if not any then
-		window.empty:SetText(only and L["None yet. One's taken the first day this theme changes, and just before Save changes and Delete."]
-			or L["None yet. Your own themes are backed up the first day they change, and just before Save changes and Delete."])
-		window.empty:Show()
-		y = y + window.empty:GetStringHeight() + 14
-	else
-		window.empty:Hide()
-	end
-	window.deletedHeader:SetShown(#deleted > 0)
-	if #deleted > 0 then
-		window.deletedHeader:ClearAllPoints()
-		window.deletedHeader:SetPoint("TOPLEFT", 4, -y - 10)
-		y = y + 30
-		local days = ns.STYLE_THEME_DELETED_DAYS or 30
-		for i, entry in ipairs(deleted) do
-			local gone = date("%Y-%m-%d", (entry.time or 0) + days * DAY)
-			Next(entry.name or "?", L["Deleted %s, kept until %s"]:format(date("%Y-%m-%d", entry.time or 0), gone),
-				L["Deleted"], { 1, 0.3, 0.3 }, function() Restored(ns.RestoreDeletedStyleTheme(i)) end)
-		end
-	end
-	for i = n + 1, #window.rows do window.rows[i]:Hide() end
-	window.list:SetHeight(math.max(1, y))
-	local scroll = window.scroll
-	if (scroll:GetWidth() or 0) > 0 then window.list:SetWidth(scroll:GetWidth()) end
-	local bar = scroll.ScrollBar or _G[(scroll:GetName() or "") .. "ScrollBar"]
-	if bar then
-		local fits = y <= (scroll:GetHeight() or 0)
-		bar:SetShown(not fits)
-		if fits then scroll:SetVerticalScroll(0) end
-	end
-end
-
--- Your themes' backups: key, one's (every one's if none); onRestored(key): a
+-- Your themes' backups: key, one's (the one in use if none); onRestored(key): a
 -- backup brought back as that new theme (the Themes tab uses it).
 function ns.ShowStyleThemeBackups(key, onRestored)
 	if not ns.db or not ns.StyleThemeBackups then return end
-	if not window then CreateWindow() end
-	Mode(true)
-	window.themeKey, window.onRestored = key, onRestored
-	FillThemes()
-	window:Show()
+	Open(true, key, ns.GetDB().styleTheme)
+	window.onRestored = onRestored
 end
 
--- name: whose (every profile's if none).
+-- name: whose (the one in use if none).
 function ns.ShowBackups(name)
 	if not ns.db then return end
-	if not window then CreateWindow() end
-	Mode(false)
-	window.profile = name
-	window.refreshing = true
-	window.keep:SetValue(ns.BackupKeep())
-	window:KeepLabel(ns.BackupKeep())
-	window.refreshing = nil
-	window.daily:SetChecked(ns.BackupDaily())
-	Fill()
-	window:Show()
+	Open(false, name, ns.ActiveProfile())
 end

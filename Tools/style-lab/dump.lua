@@ -140,7 +140,48 @@ local FRAMES = {
 		make = "LabRuleEditor", before = function() ns.LabRuleEditorState("minimap", "nocombat and ta", "you", nil, true) end },
 	{ id = "cql-error", name = "Rule editor: an unfinished rule", group = "Rules", page = "any Show in row's pen",
 		make = "LabRuleEditor", before = function() ns.LabRuleEditorState("minimap", "combat and (rain or", "world") end },
+	-- The Backups window (Profiles/Backups.lua, 2026-12-27), the states of Tools/backups-window-mock.src.html.
+	{ id = "backups-one", name = "Backups: one profile", group = "Backups", page = "Settings > Profile > Backups", make = "LabBackups",
+		before = function() ns.LabBackupsState("one") end },
+	{ id = "backups-few", name = "Backups: a few profiles", group = "Backups", page = "Settings > Profile > Backups", make = "LabBackups",
+		before = function() ns.LabBackupsState("few") end },
+	{ id = "backups-more", name = "Backups: + More", group = "Backups", page = "Settings > Profile > Backups", make = "LabBackups",
+		before = function() ns.LabBackupsState("one", true) end },
+	{ id = "backups-none", name = "Backups: none yet", group = "Backups", page = "Settings > Profile > Backups", make = "LabBackups",
+		before = function() ns.LabBackupsState("none") end },
+	{ id = "backups-themes", name = "Backups: your themes", group = "Backups", page = "Style > Themes > Backups", make = "LabBackups",
+		before = function() ns.LabBackupsState("themes") end },
+	{ id = "backups-many", name = "Backups: more than fits", group = "Backups", page = "Settings > Profile > Backups", make = "LabBackups",
+		before = function() ns.LabBackupsState("many", true) end },
 }
+-- (The Backups window's lab states: the real window over made-up backups.)
+ns.LabBackups = function()
+	ns.ShowBackups()
+	local window = _G.CinematicBackupsWindow
+	window.Refresh = window.Refresh or function() end
+	return window
+end
+function ns.LabBackupsState(state, more)
+	local names = state == "none" and {} or state == "one" and { "My setup" } or { "Healer", "My setup", "Raid night" }
+	local function Copies(n, step)
+		local list = {}
+		for i = 1, n do
+			list[i] = { time = time() - (i - 1) * step - 60, version = "2.1.40", why = i == 2 and "save" or "daily", settings = { a = i } }
+		end
+		return list
+	end
+	ns.db.profileBackups, ns.db.deletedProfiles = {}, nil
+	for i, name in ipairs(names) do ns.db.profileBackups[name] = Copies(state == "one" and 1 or state == "many" and 20 or 2 + i, 70000) end
+	if state == "few" then ns.db.deletedProfiles = { { name = "Old one", time = time() - 5 * 86400, backups = Copies(1, 1) } } end
+	ns.ProfileNames = function() return names end
+	ns.ActiveProfile = function() return "My setup" end
+	ns.StyleThemeBackups = function()
+		return { { key = "my:1", name = "Ember", backups = Copies(2, 200000) }, { key = "my:2", name = "Frost", backups = Copies(1, 1) } }, {}
+	end
+	if state == "themes" then ns.ShowStyleThemeBackups("my:1") else ns.ShowBackups() end
+	local window = _G.CinematicBackupsWindow
+	if more then window.more:GetScript("OnClick")(window.more) end
+end
 -- (The rule editor's lab states: the real editor opened on a stand-in row, the facts pretend.)
 ns.LabRuleEditor = function()
 	ns.RuleFactsFor = function()

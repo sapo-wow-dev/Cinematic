@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backups window, one list</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONT*/
+/* colors: ns.LOOK_C and UI/CardKit.lua's; the window 480 wide, as the Why and CQL windows, as tall as what's in it (650 at most) */
+:root{color-scheme:dark;--raised:#1c1c1f;--edge:#3d3d42;--gold:#ffd100;--soft:#c7c7c7;--dim:#929297}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0c0d10;color:#eee;font:15px/1.35 MarcellusHere,Georgia,serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+#bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:14px 12px;font-size:14px}
+#bar button{border:1px solid var(--edge);border-radius:8px;padding:6px 12px;background:var(--raised);color:var(--soft)}
+#bar .on{border-color:#a0a0a6;color:#fff;background:#2c2c30}
+#game{position:relative;height:720px;max-width:1240px;margin:0 auto;background:center/cover;overflow:hidden}
+#win{position:absolute;top:35px;left:50%;transform:translateX(-50%);width:480px;max-width:100%;max-height:650px;background:#121214f7;border:1px solid #57575c;border-radius:12px;padding:0 16px 14px;display:flex;flex-direction:column;font-size:14px;user-select:none}
+.head{height:52px;display:flex;align-items:center;gap:6px;flex:none}
+h1{font-weight:400;font-size:20px;margin:0;color:var(--gold);flex:1}
+.ic{width:28px;height:28px;text-align:center;color:var(--soft);font-size:17px}.ic:hover{color:#fff}
+#dots{letter-spacing:1px;line-height:18px;padding-bottom:7px}
+#list{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#57575e transparent}
+.box{background:var(--raised);border:1px solid var(--edge);border-radius:10px;padding:4px 0;overflow:hidden}
+.cap{color:var(--dim);font-size:13px;margin:14px 0 5px 4px}
+.ln{display:flex;align-items:center;width:100%;padding:0 14px 0 12px;position:relative}
+.ln+.ln::before,.subs+.ln::before{content:"";position:absolute;top:0;left:12px;right:12px;height:1px;background:#ffffff12}
+button.ln:hover{background:#ffffff0a}
+.p{height:42px;font-size:15px;color:#fff}.p img{width:28px;height:28px;border-radius:6px;margin-right:12px;flex:none}
+.n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v{margin-left:auto;padding-left:12px;font-size:13px;color:var(--dim);white-space:nowrap}
+.a{color:var(--gold);font-size:13px;width:10px;margin-left:12px;text-align:center;flex:none}
+.subs{padding-bottom:6px}
+.b{display:flex;align-items:center;width:100%;height:30px;padding:0 14px 0 52px;color:var(--soft)}
+.b:hover{background:#ffffff0a;color:#fff}
+.r{margin-left:16px;width:52px;text-align:right;flex:none;color:var(--soft)}
+.b:hover .r,.b:focus-visible .r,.ln:hover .r{color:var(--gold)}
+.none{color:var(--dim);height:36px;display:flex;align-items:center;padding:0 12px}
+#more{color:var(--gold);height:24px;margin:10px 0 0 4px;flex:none;align-self:flex-start}
+#set{margin-top:8px;flex:none}
+.s{height:36px;color:#fff}.s .n{width:138px;flex:none}
+.sw{width:32px;height:16px;border-radius:8px;background:#333336;border:1px solid #55555a;position:relative;margin-left:auto}
+.sw::after{content:"";position:absolute;top:1px;left:1px;width:12px;height:12px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on::after{left:17px;background:#ebf7eb}
+.sl{width:180px;height:20px;position:relative;cursor:pointer;touch-action:none}
+.sl::before{content:"";position:absolute;left:0;right:0;top:8px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;left:0;top:8px;height:4px;border-radius:2px;background:#c99700}
+.sl u{position:absolute;top:3px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.num{color:var(--gold);margin-left:14px}
+#menu{position:absolute;right:16px;top:44px;z-index:9;background:#0d0d0ff8;border:1px solid #57575c;border-radius:8px;padding:6px 0;min-width:130px}
+#menu button{display:block;width:100%;padding:5px 14px}#menu button:hover{background:#ffffff14}
+#chat{position:absolute;left:18px;bottom:22px;font-size:14px;text-shadow:0 1px 2px #000,0 0 3px #000}#chat b{font-weight:400;color:var(--gold)}
+#tip{position:fixed;z-index:20;pointer-events:none;background:#0b0b0ef5;border:1px solid var(--edge);border-radius:6px;padding:7px 10px;max-width:270px;font-size:13px;white-space:pre-line}
+[hidden]{display:none!important}
+@media(max-width:520px){#win{padding:0 10px 10px}}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="game">
+<div id="win">
+<div class="head"><h1 id="title"></h1><button class="ic" id="dots" aria-label="More" data-tip="More">...</button><button class="ic" aria-label="Close" data-tip="Close">x</button></div>
+<div id="list"></div>
+<button id="more"></button>
+<div id="set" class="box"></div>
+<div id="menu" hidden><button>Pop out</button></div>
+</div>
+<div id="chat" hidden></div>
+</div>
+<div id="tip" hidden></div>
+<script>
+{
+const ART=/*DATA*/{},$=id=>document.getElementById(id);
+// a backup: [when, its day, version, settings changed, why (none: the daily one)]
+const T="2026-12-27",Y="2026-12-26",one=[["Today, 10:59",T,"dev",27]];
+const setup=[["Today, 10:59",T,"2.1.40",27],["Yesterday, 19:32",Y,"2.1.40",25,"Before save"],["Yesterday, 09:14",Y,"2.1.40",24],["2026-12-24, 18:20","2026-12-24","2.1.39",24],["2026-12-21, 20:05","2026-12-21","2.1.39",19]];
+const raid=[["Yesterday, 21:47",Y,"2.1.40",41],["2026-12-20, 20:31","2026-12-20","2.1.39",38]],cinema=[["2026-12-18, 17:02","2026-12-18","2.1.38",12,"Before reset"]];
+const gone=[["Healer","mind","2026-12-22","2027-01-21","25 days left"]];
+const VIEWS={
+ "Yours now":{list:[["My setup","gear",one]],open:0},
+ "A few profiles":{list:[["Cinema","bolt",cinema],["My setup","gear",setup],["Raid night","fire",raid]],open:1,gone},
+ "+ More":{list:[["My setup","gear",one]],open:0,more:true},
+ "None yet":{list:[],open:-1},
+ "Your themes":{list:[["Ember",,[["Today, 10:59",T,"2.1.40",14],["2026-12-23, 22:10","2026-12-23","2.1.40",11,"Before save"]]],["Frost",,[["2026-12-19, 12:44","2026-12-19","2.1.39",9]]]],open:0,themes:true}};
+let S,view,timer;
+const start=k=>{clearTimeout(timer);view=k;S={...VIEWS[k],keep:S?S.keep:10,daily:S?S.daily:true};$("win").hidden=false;$("chat").hidden=true;$("menu").hidden=true;draw()};
+const icon=i=>i?`<img alt="" src="${ART.icons[i]}">`:"";
+function draw(){
+ const kind=S.themes?"theme":"profile";
+ $("bar").innerHTML=Object.keys(VIEWS).map(k=>`<button class="${k===view?"on":""}" data-view="${k}">${k}</button>`).join("");
+ $("title").textContent=S.themes?"Theme backups":"Backups";
+ $("list").innerHTML=`<div class="box">`+(S.list.length?S.list.map(([name,ic,backs],i)=>{const open=S.open===i;
+  return`<button class="ln p" data-open="${i}" aria-expanded="${open}">${icon(ic)}<span class="n">${name}</span><span class="v">${open?"":backs[0][0]}</span><span class="a">${open?"v":"&gt;"}</span></button>`+
+  (open?`<div class="subs">${backs.map(([when,day,ver,n,why])=>`<button class="b" ${ic?"":'style="padding-left:28px"'} data-new="${name} (${day})" data-tip="Adds it as a new ${kind} and switches to it. ${name} stays as it is.\n\nVersion ${ver}, ${n} settings changed"><span>${when}</span><span class="v">${why||""}</span><span class="r">Restore</span></button>`).join("")}</div>`:"")}).join("")
+  :`<div class="none" data-tip="Your own profiles are backed up the first day they change, and just before Delete. Built-in ones just before Reset.">No backups yet</div>`)+`</div>`+
+  (S.gone?`<div class="cap">Recently deleted</div><div class="box">${S.gone.map(([name,ic,del,until,left])=>`<button class="ln p" data-new="${name}" data-tip="Brings it back with its backups.\n\nDeleted ${del}, kept until ${until}">${icon(ic)}<span class="n">${name}</span><span class="v">${left}</span><span class="r" style="font-size:14px">Restore</span></button>`).join("")}</div>`:"");
+ $("more").hidden=!!S.themes;$("more").textContent=(S.more?"-":"+")+" More";$("set").hidden=!S.more||!!S.themes;
+ const at=(S.keep-1)/19*100;
+ $("set").innerHTML=`<div class="ln s"><span class="n">Back up daily</span><button class="sw ${S.daily?"on":""}" id="daily" role="switch" aria-checked="${S.daily}" aria-label="Back up daily" data-tip="Once a day, when a profile has changed. Save, Reset and Delete always back up first."></button></div>
+ <div class="ln s"><span class="n">Keep per profile</span><div class="sl" id="keep" tabindex="0" role="slider" aria-label="Keep per profile" aria-valuemin="1" aria-valuemax="20" aria-valuenow="${S.keep}" data-tip="The oldest go first, once you close this window."><i style="width:${at}%"></i><u style="left:${at}%"></u></div><span class="num">${S.keep}</span></div>`}
+document.addEventListener("click",e=>{const b=e.target.closest("button"),d=b?b.dataset:{};$("menu").hidden=!(b&&b.id==="dots"&&$("menu").hidden);$("tip").hidden=true;if(!b)return;
+ if(d.view)return start(d.view);
+ if(d.open){S.open=S.open===+d.open?-1:+d.open;return draw()}
+ // (as now: the window closes and chat says what it made)
+ if(d.new){$("win").hidden=true;$("chat").innerHTML=`<b>Cinematic:</b> ${/\(/.test(d.new)?"backup restored as a new "+(S.themes?"theme":"profile"):"profile restored"}: ${d.new}`;$("chat").hidden=false;timer=setTimeout(()=>start(view),2600);return}
+ if(b.id==="more"){S.more=!S.more;return draw()}
+ if(b.id==="daily"){S.daily=!S.daily;draw()}});
+const put=v=>{S.keep=Math.max(1,Math.min(20,Math.round(v)));draw()};let drag;
+const slide=e=>put(1+19*(e.clientX-drag.left)/drag.width);
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(s){drag=s.getBoundingClientRect();slide(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(drag)slide(e)});for(const t of["pointerup","pointercancel"])document.addEventListener(t,()=>drag=null);
+document.addEventListener("keydown",e=>{if(e.target.id==="keep"&&/^Arrow(Left|Right)$/.test(e.key)){put(S.keep+(e.key==="ArrowRight"?1:-1));$("keep").focus();e.preventDefault()}});
+document.addEventListener("pointerover",e=>{const b=e.target.closest("[data-tip]"),t=$("tip");if(!b||drag||e.pointerType==="touch"){t.hidden=true;return}t.textContent=b.dataset.tip;t.hidden=false;const r=b.getBoundingClientRect();t.style.left=Math.max(8,Math.min(r.right+6,innerWidth-t.offsetWidth-8))+"px";t.style.top=Math.min(r.top,innerHeight-t.offsetHeight-8)+"px"});
+$("game").style.backgroundImage=`url(${ART.scene})`;
+start(Object.keys(VIEWS)[+location.hash.slice(1)||0]);
+}
+</script>
+</body>
+</html>

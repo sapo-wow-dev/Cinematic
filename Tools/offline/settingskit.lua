@@ -58,6 +58,20 @@ _G.MENU_DUMP_AFTER = function(ns, _, _, Flush)
 	end
 	Run("keybindswitch", "onepage")
 	Run("keybindswitch", "profiles")
+	-- (As the game's: a slider's SetValue runs its OnValueChanged.)
+	local showBackups, dressed = ns.ShowBackups, false
+	function ns.ShowBackups(...)
+		showBackups(...)
+		if dressed then return end
+		dressed = true
+		local keep = _G.CinematicBackupsWindow.keep
+		local setValue = keep.SetValue
+		function keep.SetValue(self, value)
+			setValue(self, value)
+			self:GetScript("OnValueChanged")(self, value)
+		end
+	end
+	Run("keybindswitch", "backups")
 	Run("keybindswitch", "back")
 	Run("keybindswitch", "lines")
 	Run("exitrow", "layout")

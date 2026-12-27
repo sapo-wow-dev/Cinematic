@@ -13,9 +13,14 @@
 --            profile, the active one alone ticked, New profile, Import and
 --            Backups on it, nothing colliding; < Settings goes back; a shot
 --            (PASS/FAIL)
---   3 back   Settings from the Overview's line, kept as the window shuts
+--   3 backups  the Backups window (Profiles/Backups.lua) from the Profile
+--            view, over made-up backups (yours put back): each state
+--            shot, nothing colliding, beside the settings; the keep slider
+--            slid down and back up loses none, left down trims as it
+--            closes; 20 backups scroll; themes in it (PASS/FAIL)
+--   4 back   Settings from the Overview's line, kept as the window shuts
 --            and opens, the Overview after another page (PASS/FAIL)
---   4 lines  Settings' first view: each line opened in turn, + More, a key
+--   5 lines Settings' first view: each line opened in turn, + More, a key
 --            group, the rule editor opened from + Your own rule: nothing
 --            colliding or cut, the Language list there; a shot each (PASS/FAIL)
 -- Into CinematicDB.keybindSwitchTestLog. Dev copy only.
@@ -36,7 +41,7 @@ ns.TestKit.Define({
 	key = "keybindSwitchTest",
 	title = "Cinematic > Settings, one page",
 	about = "Keybinds, Profile and every line of Settings opened, looked at and shot. Nothing to do",
-	files = { "UI/SettingsPage.lua", "UI/CardKit.lua" },
+	files = { "UI/SettingsPage.lua", "UI/CardKit.lua", "Profiles/Backups.lua" },
 	settings = { "exitByRow", "cineExitAlways", "offWhileMoving", "calmTime", "fadeOutTime", "keyGroups", "frameRules" },
 	gamepad = false, -- (the mouse's settings window)
 	steps = {
@@ -113,6 +118,114 @@ ns.TestKit.Define({
 			view.back:Click()
 			r:Sleep(0.3)
 			r:Verdict(views.home:IsVisible() and not view:IsShown(), "< Settings: back on the first view")
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+		end },
+		-- (Made-up backups in place of yours, r:Set: yours come back with the rest at the end. Restore isn't clicked, it
+		-- switches profile: proven offline, Tools/offline/backupswindow.lua.)
+		{ key = "backups", proven = "keybindswitch q1472, Forever, 2026-12-27: 20/20", title = "the Backups window: every state looked at, the slider down and back up", seconds = 30, run = function(r)
+			local names, active, copies = {}, ns.ActiveProfile(), {}
+			for _, name in ipairs(ns.ProfileNames()) do
+				if name ~= active and #names < 2 then names[#names + 1] = name end
+			end
+			names[#names + 1] = active
+			local function Copies(n)
+				local list = {}
+				for i = 1, n do
+					list[i] = { time = time() - (i - 1) * 70000 - 60, version = "2.1.40", settings = { fadeOutTime = i },
+						why = i == 2 and "save" or i == 3 and "reset" or "daily" }
+				end
+				return list
+			end
+			for i, name in ipairs(names) do copies[name] = Copies(name == active and 5 or i + 1) end
+			r:Set("profileBackups", copies)
+			r:Set("deletedProfiles", { { name = "Old one", time = time() - 5 * 86400, backups = Copies(1) } })
+			r:Set("profileBackupsKeep", 10)
+			r:Set("profileBackupsDaily", true)
+			r:Set("dockSpots", {})
+			ns.OpenOptions("Profiles")
+			r:Sleep(1)
+			local parts = ns.profileParts
+			if not (parts and parts.foot.backups:IsVisible()) then return r:Fail("no Backups link on the Profile view") end
+			parts.foot.backups:Click()
+			r:Sleep(0.5)
+			local window = _G.CinematicBackupsWindow
+			if not (window and window:IsVisible() and window.card) then return r:Fail("the window didn't open") end
+			local function Shown(pool)
+				local n = 0
+				for _, each in ipairs(pool) do if each:IsVisible() then n = n + 1 end end
+				return n
+			end
+			-- (scrolls: more than fits, so what's past the list's edge is cut on purpose: only seen in the shot.)
+			local function Look(name, scrolls)
+				r:Sleep(0.4)
+				if not ns.noRealLayout then
+					if not scrolls then
+						local lines, n = ns.TestSteps.Collisions(window, { inside = window, slack = 2 })
+						for i = 1, math.min(#lines, 6) do r:Log("  " .. name .. ": " .. lines[i]) end
+						r:Verdict(n > 0 and #lines == 0, ("%s: %d things looked at, %d collide or are cut"):format(name, n, #lines))
+					end
+					local top, bottom, screen = window:GetTop(), window:GetBottom(), UIParent:GetTop()
+					r:Verdict(top and bottom >= 0 and top * window:GetEffectiveScale() <= screen * UIParent:GetEffectiveScale() + 1,
+						("%s: on screen, %.0f tall"):format(name, window:GetHeight()))
+				end
+				r:Shot(name, { behind = window })
+				r:Sleep(1)
+			end
+			r:Verdict(window.open == active and Shown(window.rows) == 5, ("opened on the profile in use, %d backups"):format(Shown(window.rows)))
+			r:Verdict(Shown(window.card.lines) == #names and Shown(window.gone.lines) == 1, "a line a profile, one deleted")
+			if not ns.noRealLayout and SettingsPanel then
+				local beside = window:GetLeft() * window:GetEffectiveScale() >= SettingsPanel:GetRight() * SettingsPanel:GetEffectiveScale() - 1
+					or window:GetRight() * window:GetEffectiveScale() <= SettingsPanel:GetLeft() * SettingsPanel:GetEffectiveScale() + 1
+				r:Verdict(beside, "beside the settings, not over them")
+			end
+			Look("Backups, a few profiles")
+			window.more:Click()
+			r:Verdict(window.set:IsVisible(), "+ More opens")
+			Look("Backups, + More")
+			local first = window.card.lines[1]
+			first:Click()
+			r:Verdict(window.open == first.key, "another line opens in its place")
+			-- The slider, as a drag moves it.
+			window.keep:SetValue(1)
+			r:Sleep(0.2)
+			r:Verdict(ns.db.profileBackupsKeep == 1 and #ns.db.profileBackups[active] == 5, "slid to 1: none lost")
+			window.keep:SetValue(10)
+			window.close:Click()
+			r:Sleep(0.2)
+			r:Verdict(not window:IsShown() and #ns.db.profileBackups[active] == 5, "back to 10 and closed: none lost")
+			ns.ShowBackups(active)
+			window.keep:SetValue(3)
+			window.close:Click()
+			r:Sleep(0.2)
+			r:Verdict(#ns.db.profileBackups[active] == 3, ("left at 3 and closed: %d kept"):format(#ns.db.profileBackups[active]))
+			-- More than fits: it scrolls, the bar beside it.
+			r:Set("profileBackupsKeep", 20)
+			ns.db.profileBackups[active] = Copies(20)
+			ns.ShowBackups(active)
+			window.more:Click()
+			r:Sleep(0.4)
+			if not ns.noRealLayout then
+				local range = window.scroll:GetVerticalScrollRange()
+				r:Verdict(range > 0 and window:GetHeight() <= 651, ("20 backups: %.0f to scroll, %.0f tall"):format(range, window:GetHeight()))
+			end
+			Look("Backups, more than fits", true)
+			window.scroll:SetVerticalScroll(window.scroll:GetVerticalScrollRange())
+			Look("Backups, scrolled to the end", true)
+			r:Set("profileBackups", {})
+			r:Set("deletedProfiles", {})
+			ns.ShowBackups()
+			Look("Backups, none yet")
+			local own = ns.StyleThemeBackups
+			if own then
+				ns.StyleThemeBackups = function()
+					return { { key = "a", name = "Ember", backups = Copies(2) }, { key = "b", name = "Frost", backups = Copies(1) } }, {}
+				end
+				local ok, err = pcall(ns.ShowStyleThemeBackups, "a")
+				ns.StyleThemeBackups = own
+				r:Verdict(ok and Shown(window.rows) == 2 and not window.more:IsShown(), "your themes' backups in it" .. (ok and "" or ": " .. tostring(err)))
+				Look("Theme backups")
+			end
+			window:Hide()
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 		end },
 		{ key = "back", proven = "keybindswitch q36a6, both clients: the line, shut and opened, another page", title = "Settings from its line, the window shut and opened, another page", run = function(r)
