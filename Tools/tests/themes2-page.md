@@ -2,6 +2,14 @@
 Goal: a dev-only page to try each new theme (the game's frame, a crest behind your portrait) on your own player frame.
 Code: Dev/ThemesTwo.lua, Dev/ThemesTwoHonor.lua (Honor: unit frames of its own, action bar 1), Dev/ThemesTwoPanels.lua (Honor: the game's other borders in steel), Dev/ThemesTwoTest.lua, Tools/offline/themestwo.lua
 
+## Parked 2026-12-26
+Honor is built on the dev page and stays there; the live themes are unchanged. No next theme is picked.
+- Liked: Honor (the game's own frame in steel), the old Death Knight frame (PLAYERFRAME/UI-PlayerFrame-Deathknight).
+- Turned down: frames put together from art painted for other things (Old God, Dragon and Moonlit Glade pictures: "silly").
+- To pick it up: start from a whole unit frame Blizzard painted. First show the ones there are, untouched; the user picks one; then small variations of it.
+- Open: the feeling a theme should give (the user's own words, two or three screenshots they love). AI art was talked about, nothing decided.
+- Before Honor can ship: a real fight, a group, a druid, quests in the tracker, retail; the party portrait's debuff ring back.
+
 ## Questions
 | # | Question | Client | Answer | From |
 |---|----------|--------|--------|------|
