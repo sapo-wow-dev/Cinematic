@@ -84,23 +84,26 @@ Matrix.Run({
 		if editor then editor:Hide() end
 		ruleButton:GetScript("OnClick")(ruleButton)
 		editor = _G.CinematicRuleEditor
-		local button = editor and editor.opacityButton
 		if editor and editor:GetScript("OnUpdate") then editor:GetScript("OnUpdate")(editor, 1) end
-		local said = button and button:IsShown() and button:GetText() or "no button"
-		-- Its menu's first choice, "Same as CineMode (x%)", as a click lists it.
-		local same = "none"
+		-- Its line in the "..." menu, and that one's first choice, "Same as CineMode (x%)".
+		local said, same = "no button", "none"
 		local Menu = ns.ContextMenu
 		ns.ContextMenu = function(_, build)
 			-- (Any other call answers a stand-in that takes any call.)
 			local stub
 			stub = setmetatable({}, { __index = function() return function() return stub end end })
-			local root = setmetatable({ CreateRadio = function(_, label)
+			local inside = setmetatable({ CreateRadio = function(_, label)
 				if same == "none" then same = label end
 				return stub
 			end }, { __index = stub })
-			build(nil, root)
+			build(nil, setmetatable({ CreateButton = function(_, label)
+				if not label:find("Opacity while hidden") then return stub end
+				said = label
+				return inside
+			end }, { __index = stub }))
 		end
-		if button then local ok, err = pcall(button:GetScript("OnClick"), button) if not ok then same = "error " .. tostring(err) end end
+		local ok, err = pcall(editor.menuButton:GetScript("OnClick"), editor.menuButton)
+		if not ok then same = "error " .. tostring(err) end
 		ns.ContextMenu = Menu
 		editor:Hide()
 		-- Its tooltip.

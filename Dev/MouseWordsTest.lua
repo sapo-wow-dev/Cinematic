@@ -125,10 +125,18 @@ local function PaneLook(r, editor)
 			end
 		end
 	end
+	-- (The captions down the left too: "Spell ra..." passed run q172e.)
+	for _, fs in ipairs(editor.labels) do
+		if fs:IsVisible() and fs:IsTruncated() == true then
+			cut = cut + 1
+			covered[#covered + 1] = "caption cut: " .. tostring(fs:GetText())
+		end
+	end
 	for _, b in ipairs(editor.catButtons) do
 		if b:IsVisible() then
+			shown = shown + 1
 			local hits = r:Overlaps(b, editor)
-			if #hits > 0 then covered[#covered + 1] = "sidebar " .. tostring(b.key) .. " (" .. table.concat(hits, ", ") .. ")" end
+			if #hits > 0 then covered[#covered + 1] = "line " .. tostring(b.key) .. " (" .. table.concat(hits, ", ") .. ")" end
 		end
 	end
 	return { shown = shown, cut = cut, covered = covered, past = past, below = below }
@@ -168,8 +176,8 @@ ns.TestKit.Define({
 	end,
 	steps = {
 		{ key = "editor", title = "the rule editor: every category, unit and context, drawn clean", seconds = 40,
-			proven = "run 3 (queue q23f8), 2026-11-25: 38/38, the grids' names", run = function(r)
-			-- (The redesign, 2026-11-25: Tools/rule-editor-redesign-plan.md. Each case shown as
+			proven = "run 2 (queue qd614), 2026-12-27: 36/36", run = function(r)
+			-- (Unproven again 2026-12-27: the window was rebuilt. First: Tools/rule-editor-redesign-plan.md. Each case shown as
 			-- a click would; its words in the pane, nothing cut, covered, past the edge or below
 			-- it (no scrolling for a category); the window the same size each time; a paced
 			-- shot each. No action.)
@@ -187,13 +195,13 @@ ns.TestKit.Define({
 			r:Keep("editorCat", ns.db.ruleEditorCat or "<none>")
 			r:Keep("editorUnit", ns.db.ruleEditorUnit or "<none>")
 			local rule = "nocombat and not hostile and (rain or night)"
-			local function Open(key)
+			local function OpenRule(key)
 				ns.OpenRuleEditor({ key = key, label = key, Text = function() return rule end,
 					SetText = function() end, ResetToGrid = function() end, Close = function() end })
 				r:Sleep(0.4)
 				return _G.CinematicRuleEditor
 			end
-			local editor = Open("minimap")
+			local editor = OpenRule("minimap")
 			if not (editor and editor:IsShown() and editor.ShowCategory) then
 				return r:Fail("the rule editor didn't open")
 			end
@@ -228,25 +236,28 @@ ns.TestKit.Define({
 					end
 				end
 			end
-			editor.ShowCategory("here")
-			Judge("True here", 1, true)
-			editor.ShowCategory("rule")
-			Judge("In this rule (4 words)", 4)
+			editor.ShowCategory(nil)
+			Judge("the list", 10)
 			editor.SetFind("yards")
 			r:Sleep(0.3)
-			Judge("Find: yards", 3, true)
+			local hits = 0
+			for _, b in ipairs(editor.hitRows) do if b:IsVisible() then hits = hits + 1 end end
+			r:Verdict(hits >= 3, ("Find: yards: %d lines"):format(hits))
+			r:Shot("rule editor: Find: yards", { behind = editor })
+			r:Sleep(1.1)
 			editor.SetFind("")
 			-- (Contexts: the Tooltips row's own category; a fight row's Entering/Leaving.)
-			editor = Open(ROW)
+			editor = OpenRule(ROW)
 			editor.ShowCategory("tip")
 			Judge("the Tooltips row: Tooltip", 5)
-			editor = Open("card:combatIn")
+			editor = OpenRule("card:combatIn")
 			editor.ShowCategory("fight")
 			local entering = editor.wordButtons["entering"]
 			r:Verdict(entering ~= nil and entering:IsVisible(), "a fight row: Entering combat offered")
 			Judge("a fight row: Fight", 8)
 			-- (Typing: suggestions under the box; an error in the readout.)
-			editor = Open("minimap")
+			editor = OpenRule("minimap")
+			editor.SetTyping(true)
 			editor.SetRuleText("nocombat and ta", 15)
 			editor.box:GetScript("OnTextChanged")(editor.box, true)
 			r:Sleep(0.3)
@@ -263,9 +274,11 @@ ns.TestKit.Define({
 			editor.SetRuleText("nocombat and (rain or", 21)
 			r:Sleep(0.3)
 			local said = tostring(editor.verdict:GetText() or "")
-			r:Verdict(said:find("Not finished", 1, true) ~= nil and not editor.done:IsEnabled(),
-				"an unfinished rule: the readout says so, Done off")
+			r:Verdict(said:find("Not finished", 1, true) ~= nil and not editor.Finished(),
+				"an unfinished rule: the picture's corner says so")
+			r:Verdict(not editor.sugg:IsShown(), "the rule changed by other means: the suggestions gone")
 			r:Shot("rule editor: an unfinished rule", { behind = editor })
+			editor.SetTyping(false)
 			editor:Hide()
 			CloseSettings()
 		end },
@@ -813,8 +826,148 @@ ns.TestKit.Define({
 				r:Shot("the same in a fight", { behind = GameTooltip })
 			end
 		end },
+		{ key = "cqlchips", title = "the rule as chips: every click, Undo, CQL, the ... menu, closing", seconds = 35,
+			proven = "run 1 (queue q172e), 2026-12-27: 18/18",
+			run = function(r)
+			-- (2026-12-27, the window rebuilt: UI/RuleEditor.lua. No action: each click is the
+			-- control's own OnClick. Cursor Hide's rule, whose words the old window left unlit.)
+			local errors = _G.CinematicDevErrorWindow
+			if errors and errors:IsShown() then errors:Hide() end
+			ns.OpenOptions("Tooltips")
+			r:Sleep(0.5)
+			r:Keep("editorKept", true)
+			r:Keep("editorCat", ns.db.ruleEditorCat or "<none>")
+			r:Keep("editorUnit", ns.db.ruleEditorUnit or "<none>")
+			local rule, saved, closed = "cam_flight or cam_idle", nil, nil
+			local own
+			local target = { key = "cursor:hide", label = ns.L["Cursor Hide"], grid = { combat = true },
+				Text = function() return rule end, SetText = function(text) saved = text end,
+				ResetToGrid = function() end, Close = function(text) closed = text end,
+				opacity = { own = function() return own end, set = function(v) own = v end, master = function() return 0.3 end },
+				follow = { key = "cursor:hide", choices = function() return {} end, leader = function() end, set = function() end } }
+			ns.OpenRuleEditor(target)
+			r:Sleep(0.6)
+			local editor = _G.CinematicRuleEditor
+			if not (editor and editor:IsVisible() and editor.chips) then return r:Fail("the window didn't open") end
+			local function Bare(text) return (tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+			local function Find(pool, words)
+				for _, w in ipairs(pool) do
+					if w:IsVisible() and Bare(w.text:GetText()):find(words, 1, true) then return w end
+				end
+			end
+			local function Press(what, w)
+				if not w then r:Fail(what .. ": not on screen") return end
+				w:GetScript("OnClick")(w, "LeftButton")
+				r:Sleep(0.2)
+			end
+			local function Rule(what, want)
+				local text = editor.box:GetText()
+				r:Verdict(text == want, ("%s: %q"):format(what, tostring(text)))
+			end
+			-- (The chips as drawn: none cut, none on another, all in the picture.)
+			local function Chips(what)
+				local shown, bad, named = 0, {}, {}
+				for _, c in ipairs(editor.chips) do
+					if c:IsVisible() then
+						shown = shown + 1
+						local name = Bare(c.text:GetText())
+						named[#named + 1] = name
+						if not ns.noRealLayout then
+							if c.text:IsTruncated() == true then bad[#bad + 1] = name .. " cut" end
+							if c:GetLeft() < editor.stage:GetLeft() or c:GetRight() > editor.stage:GetRight()
+								or c:GetTop() > editor.stage:GetTop() or c:GetBottom() < editor.stage:GetBottom() + 30 then
+								bad[#bad + 1] = name .. " out of the picture"
+							end
+							for _, o in ipairs(editor.chips) do
+								if o ~= c and o:IsVisible() and c:GetLeft() < o:GetRight() - 1 and o:GetLeft() < c:GetRight() - 1
+									and c:GetBottom() < o:GetTop() - 1 and o:GetBottom() < c:GetTop() - 1 then
+									bad[#bad + 1] = name .. " on another"
+								end
+							end
+						end
+					end
+				end
+				r:Verdict(shown > 0 and #bad == 0, ("%s: %d chips (%s)%s"):format(what, shown, table.concat(named, ", "),
+					#bad > 0 and (": " .. table.concat(bad, ", ")) or ""))
+			end
+			local function Shot(what)
+				r:Shot("CQL window: " .. what, { behind = editor })
+				r:Sleep(1.1)
+			end
+			Chips("Cursor Hide's rule")
+			r:Verdict(Find(editor.chips, "cam_") == nil, "no raw cam_ name on a chip")
+			local facts = ns.RuleFactsFor("cursor:hide")
+			local want = ns.CompileRule(rule)(facts) and ns.L["True now"] or ns.L["Not now"]
+			r:Verdict(editor.verdict:GetText() == want, ("the corner says %q"):format(tostring(editor.verdict:GetText())))
+			Shot("Cursor Hide's rule")
+			editor.ShowCategory("camera")
+			r:Sleep(0.3)
+			local flight, idle = editor.wordButtons["camera:flight"], editor.wordButtons["camera:idle"]
+			r:Verdict(flight and flight:IsVisible() and flight.on and idle and idle.on and true or false,
+				"Flight and AFK are lit in the list")
+			Shot("its words lit in Camera")
+			Press("Flight", flight)
+			Rule("Flight clicked takes cam_flight out", "cam_idle")
+			r:Verdict(saved == "cam_idle", "and the row got it: " .. tostring(saved))
+			r:Verdict(editor.undo:IsVisible() and true or false, "Undo shows after a change")
+			Press("Undo", editor.undo)
+			Rule("Undo puts it back", rule)
+			Press("or", Find(editor.joiners, "or"))
+			Rule("or clicked is and", "cam_flight and cam_idle")
+			Press("Flight's chip", Find(editor.chips, "Flight"))
+			Rule("a word clicked gets not", "not cam_flight and cam_idle")
+			Chips("with a not")
+			local chip = Find(editor.chips, "Flight")
+			Press("Flight's x", chip and chip.x)
+			Rule("its x takes the word, its not and the and", "cam_idle")
+			-- (The longest it has to hold: four lines.)
+			local long = "combat and (enemy or boss) and not mounted and not city and (hoverelite or hoverrare or targetquest)"
+			editor.SetRuleText(long, #long)
+			r:Sleep(0.3)
+			Chips("a long rule")
+			Shot("a long rule")
+			editor.SetRuleText("combat and nosuchword", 21)
+			r:Sleep(0.3)
+			local words = tostring(editor.verdict:GetText())
+			r:Verdict(words:find("nosuchword", 1, true) ~= nil and (ns.noRealLayout or editor.verdict:IsTruncated() ~= true),
+				"an unknown word: the corner names it, not cut: " .. words)
+			Shot("an unknown word")
+			editor.SetRuleText("combat and calm", 15)
+			-- (CQL: the chips give way to the typed rule, and back.)
+			Press("CQL", editor.cql)
+			r:Verdict(editor.box:GetParent():IsShown() and not editor.ruleScroll:IsShown() and true or false, "CQL shows the typed rule")
+			Shot("CQL")
+			Press("CQL", editor.cql)
+			r:Verdict(editor.ruleScroll:IsShown() and not editor.box:GetParent():IsShown() and true or false, "CQL again: the chips")
+			-- (The real menu, opened by its button; what it lists read as it's built.)
+			local listed, Real = {}, ns.ContextMenu
+			ns.ContextMenu = function(owner, build)
+				return Real(owner, function(menuOwner, root, ...)
+					build(nil, { CreateButton = function(_, line)
+						listed[#listed + 1] = line
+						return setmetatable({}, { __index = function() return function() end end })
+					end })
+					return build(menuOwner, root, ...)
+				end)
+			end
+			local ok, err = pcall(editor.menuButton:GetScript("OnClick"), editor.menuButton, "LeftButton")
+			ns.ContextMenu = Real
+			r:Sleep(0.4)
+			local said = table.concat(listed, " | ")
+			local manager = Menu and Menu.GetManager and Menu.GetManager()
+			local up = manager and manager.GetOpenMenu and manager:GetOpenMenu()
+			r:Verdict(ok and #listed == 4 and (ns.noRealLayout or up ~= nil), ("the ... menu opens with 4 lines: %s%s"):format(said,
+				ok and "" or " / " .. tostring(err)))
+			Shot("the ... menu")
+			if manager and manager.CloseMenus then manager:CloseMenus() end
+			r:Sleep(0.3)
+			-- (Closed by its x: the row gets the rule.)
+			Press("x", editor.close)
+			r:Verdict(not editor:IsShown() and closed == "combat and calm", "closed by its x, the rule kept: " .. tostring(closed))
+			CloseSettings()
+		end },
 		{ key = "camerabuttons", title = "the Camera page: a button for each camera, no Which camera... menu",
-			seconds = 20, run = function(r)
+			proven = "run 1 (queue q172e), 2026-12-27: 6/6", seconds = 20, run = function(r)
 			-- (2026-12-17, the user: no dropdown for cameras. Rule camera:mouselook: the Camera page lists
 			-- every camera, one click types camera:flight, In this rule lists mouselook. No action.)
 			local errors = _G.CinematicDevErrorWindow
@@ -857,19 +1010,15 @@ ns.TestKit.Define({
 			end
 			r:Shot("rule editor: Camera page, rule camera:mouselook", { behind = editor })
 			r:Sleep(1.1)
-			editor.ShowCategory("rule")
-			r:Sleep(0.3)
 			local inRule = buttons["camera:mouselook"]
-			r:Verdict(inRule ~= nil and inRule:IsVisible(), "In this rule lists camera:mouselook")
-			editor.ShowCategory("camera")
-			r:Sleep(0.3)
+			r:Verdict(inRule ~= nil and inRule.on == true, "Mouse Look is lit: it's in the rule")
 			local flight = buttons["camera:flight"]
 			if flight then flight:GetScript("OnClick")(flight) end
 			r:Sleep(0.3)
 			local text = tostring(editor.box:GetText() or "")
 			r:Verdict(text:find("camera:mouselook", 1, true) and text:find("camera:flight", 1, true) and true or false,
 				("one click on Flight typed its word (rule now %q)"):format(text))
-			r:Verdict(editor.done:IsEnabled() and true or false, "the rule reads as finished, Done on")
+			r:Verdict(editor.Finished() and true or false, "the rule reads as finished")
 			r:Shot("rule editor: after clicking Flight", { behind = editor })
 			r:Sleep(1.1)
 			editor:Hide()

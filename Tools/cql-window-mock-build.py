@@ -1,0 +1,15 @@
+"""Builds Tools/style-lab/out/cql-window-mock.html (git-ignored: it holds the game's art): the CQL window in the
+settings pages' look. The font and the place behind it come from the built Why mock (why-one-page-mock-build.py first).
+python -I Tools/cql-window-mock-build.py"""
+import json, pathlib, re
+TOOLS = pathlib.Path(__file__).resolve().parent
+why = (TOOLS / "style-lab/out/why-one-page-mock.html").read_text(encoding="utf-8")
+face = re.search(r"@font-face\{.*?\)\}", why, re.S).group(0)
+scene = json.JSONDecoder().raw_decode(why[why.index('{"scene"'):])[0]
+src = (TOOLS / "cql-window-mock.src.html").read_text(encoding="utf-8")
+for mark, text in (("/*FONT*/", face), ("/*DATA*/{}", json.dumps(scene))):
+    assert src.count(mark) == 1, mark
+    src = src.replace(mark, text)
+out = TOOLS / "style-lab/out/cql-window-mock.html"
+out.write_text(src, encoding="utf-8", newline="\n")
+print(out, out.stat().st_size // 1024, "KB")

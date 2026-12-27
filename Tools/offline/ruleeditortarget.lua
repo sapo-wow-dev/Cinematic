@@ -22,12 +22,15 @@ local function FindBox(frame)
 	end
 end
 -- Its Reset to grid button: the button whose OnClick calls ResetToGrid.
-local function FindReset(frame)
-	for _, child in ipairs({ frame:GetChildren() }) do
-		if child.GetText and child:GetText() == "Reset to grid" then return child end
-		local found = FindReset(child)
-		if found then return found end
+local function FindReset(ns, editor)
+	local found
+	local was = ns.ContextMenu
+	ns.ContextMenu = function(_, build)
+		build(nil, { CreateButton = function(_, words, click) if words == "Reset to grid" then found = click end end })
 	end
+	editor.menuButton:GetScript("OnClick")(editor.menuButton)
+	ns.ContextMenu = was
+	return found
 end
 
 -- (The old editor's +N line checks went with it, 2026-11-25: the new editor's
@@ -36,7 +39,8 @@ end
 for _, client in ipairs({ "forever", "retail" }) do
 	print("== " .. client)
 	local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
-	local bare = { label = "Bare", Text = function() return "combat" end, Close = function() end }
+	local GRID = { combat = true }
+	local bare = { label = "Bare", grid = GRID, Text = function() return "combat" end, Close = function() end }
 	local ok, err = pcall(ns.OpenRuleEditor, bare)
 	Check("opens with label, Text and Close only", ok, err)
 	local editor = _G.CinematicRuleEditor
@@ -46,21 +50,22 @@ for _, client in ipairs({ "forever", "retail" }) do
 		box:SetText("combat and resting")
 		ok, err = pcall(box:GetScript("OnTextChanged"), box, true)
 		Check("typing with no SetText", ok, err)
-		local reset = FindReset(editor)
-		Check("Reset to grid button there", reset ~= nil)
+		local reset = FindReset(ns, editor)
+		Check("Reset to grid in the menu", reset ~= nil)
 		if reset then
-			ok, err = pcall(reset:GetScript("OnClick"), reset)
+			ok, err = pcall(reset)
 			Check("Reset to grid with no ResetToGrid", ok, err)
 		end
 		-- A full target still gets each call.
 		local got = {}
-		ns.OpenRuleEditor({ label = "Full", Text = function() return "" end,
+		ns.OpenRuleEditor({ label = "Full", grid = GRID, Text = function() return "" end,
 			SetText = function(text) got.set = text end, ResetToGrid = function() got.reset = true end,
 			Close = function() got.close = true end })
 		box:SetText("flying")
 		box:GetScript("OnTextChanged")(box, true)
 		Check("full target's SetText gets the typing", got.set == "flying", got.set)
-		if reset then reset:GetScript("OnClick")(reset) end
+		reset = FindReset(ns, editor)
+		if reset then reset() end
 		Check("full target's ResetToGrid called", got.reset == true)
 	end
 end

@@ -126,12 +126,16 @@ local FRAMES = {
 	{ id = "card", name = "Zone card", group = "Visions", page = "Card Vision", make = "MakeCardPreview", width = 960, height = 540, crop = { 0, 340, 520, 170 },
 		settle = 1.6 },
 	-- The CQL rule editor (UI/RuleEditor.lua, 2026-11-25): one window, each state set by `before`.
+	{ id = "cql-list", name = "Rule editor: the list", group = "Rules", page = "any Show in row's pen", make = "LabRuleEditor",
+		before = function() ns.LabRuleEditorState("minimap", "cam_flight or cam_idle") end },
+	{ id = "cql-long", name = "Rule editor: a long rule", group = "Rules", page = "any Show in row's pen", make = "LabRuleEditor",
+		before = function() ns.LabRuleEditorState("minimap", "combat and (enemy or boss) and not mounted and not city and (hoverelite or hoverrare or targetquest)", "place") end },
 	{ id = "cql-units", name = "Rule editor: Units", group = "Rules", page = "any Show in row's pen", make = "LabRuleEditor",
 		before = function() ns.LabRuleEditorState("minimap", "nocombat and not hostile and (rain or night)", "units", "target") end },
 	{ id = "cql-place", name = "Rule editor: Place", group = "Rules", page = "any Show in row's pen", make = "LabRuleEditor",
 		before = function() ns.LabRuleEditorState("minimap", "world and zone:1429", "place") end },
-	{ id = "cql-here", name = "Rule editor: True here", group = "Rules", page = "any Show in row's pen", make = "LabRuleEditor",
-		before = function() ns.LabRuleEditorState("minimap", "rain or night", "here") end },
+	{ id = "cql-find", name = "Rule editor: Find a word", group = "Rules", page = "any Show in row's pen", make = "LabRuleEditor",
+		before = function() ns.LabRuleEditorState("minimap", "rain or elite28", nil, nil, nil, "elite") end },
 	{ id = "cql-suggest", name = "Rule editor: suggestions", group = "Rules", page = "any Show in row's pen",
 		make = "LabRuleEditor", before = function() ns.LabRuleEditorState("minimap", "nocombat and ta", "you", nil, true) end },
 	{ id = "cql-error", name = "Rule editor: an unfinished rule", group = "Rules", page = "any Show in row's pen",
@@ -148,15 +152,19 @@ ns.LabRuleEditor = function()
 	editor.Refresh = editor.Refresh or function() end
 	return editor
 end
-function ns.LabRuleEditorState(key, rule, cat, unit, typing)
+function ns.LabRuleEditorState(key, rule, cat, unit, typing, find)
 	if not _G.CinematicRuleEditor then ns.LabRuleEditor() end
-	ns.db.ruleEditorCat, ns.db.ruleEditorUnit = cat, unit or "target"
+	ns.db.ruleEditorUnit = unit or "target"
 	ns.OpenRuleEditor({ key = key, label = key == "minimap" and "Minimap" or key, grid = { combat = true, nocombat = true },
 		Text = function() return rule end, Close = function() end })
 	local editor = _G.CinematicRuleEditor
 	editor.ShowCategory(cat, unit)
+	editor.SetTyping(typing)
+	-- (The stand-in's boxes don't run OnTextChanged for a SetText, nor keep a cursor.)
+	editor.SetFind(find or "")
+	editor.find:GetScript("OnTextChanged")(editor.find, true)
 	if typing then
-		editor.box:SetCursorPosition(#rule)
+		editor.box.GetCursorPosition = function(self) return #self:GetText() end
 		editor.box:GetScript("OnTextChanged")(editor.box, true)
 	end
 end

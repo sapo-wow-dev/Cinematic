@@ -110,6 +110,7 @@ local function RunClient(client)
 			end
 		end
 	end
+	editor.wordButtons, editor.ShowCategory = buttons, function() end -- (as UI/RuleEditor.lua has them)
 	local refreshAt = 0
 	ns.FindSetting = function() settings = true end
 	local function Advance(seconds)

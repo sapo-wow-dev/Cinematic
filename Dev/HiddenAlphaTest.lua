@@ -156,10 +156,9 @@ ns.TestKit.Define({
 			r:Verdict(lowest >= 0.27, "never below its 30% on the way up: lowest " .. Num(lowest))
 			r:Verdict(Near(Alpha(bar1), 1), "action bar 1 at full: " .. Num(Alpha(bar1)))
 		end },
-		{ key = "editor", title = "the Rule editor's button", seconds = 4, run = function(r)
+		{ key = "editor", title = "the Rule editor's ... menu", seconds = 4, run = function(r)
 			local own
-			-- (With a Follow a row button too, as a real grid row has: the
-			-- footer as players see it. Run q6d2c had it alone at the left.)
+			-- (With Follow a row too, as a real grid row has.)
 			local target = { label = "Action bar 1", key = "mainbar",
 				Text = function() return "" end, SetText = function() end, Close = function() end,
 				follow = { key = "mainbar", choices = function() return {} end, leader = function() return nil end,
@@ -168,24 +167,34 @@ ns.TestKit.Define({
 					master = function() return 0.3 end } }
 			ns.OpenRuleEditor(target)
 			local editor = _G.CinematicRuleEditor
-			local button = editor and editor.opacityButton
-			r:Sleep(0.7) -- (its Refresh, every half second)
-			r:Verdict(button and button:IsShown(), "the button shows for a row with frames")
-			r:Verdict(editor.followButton and editor.followButton:IsShown(), "Follow a row shows beside it")
-			local text = button and button:GetText() or ""
-			r:Verdict(text:find("Same") and text:find("30"), "it says Same (30%): " .. text)
-			local hits = r:Overlaps(button, editor)
-			r:Verdict(#hits == 0, "clear of the footer: " .. table.concat(hits, ", "))
-			r:Shot("Rule editor: Opacity while hidden, Same (30%)", { behind = editor })
-			own = 0.5
+			if not editor then return r:Fail("the rule editor didn't open") end
 			r:Sleep(0.7)
-			text = button and button:GetText() or ""
+			-- (What the menu would say, read from its own builder: no menu left open.)
+			local function Lines()
+				local said, was = {}, ns.ContextMenu
+				ns.ContextMenu = function(_, build)
+					local sub = setmetatable({}, { __index = function() return function() end end })
+					build(nil, { CreateButton = function(_, words) said[#said + 1] = words return sub end })
+				end
+				local ok, err = pcall(editor.menuButton:GetScript("OnClick"), editor.menuButton)
+				ns.ContextMenu = was
+				if not ok then r:Fail("the menu: " .. tostring(err)) end
+				return table.concat(said, " | ")
+			end
+			local text = Lines()
+			r:Verdict(text:find("Same") and text:find("30"), "it says Same (30%): " .. text)
+			r:Verdict(text:find(ns.L["Follow a row"], 1, true), "Follow a row is there too")
+			local hits = r:Overlaps(editor.menuButton, editor)
+			r:Verdict(#hits == 0, "the ... button is clear: " .. table.concat(hits, ", "))
+			r:Shot("Rule editor: its header", { behind = editor })
+			own = 0.5
+			text = Lines()
 			r:Verdict(text:find("50"), "an own value: " .. text)
-			r:Shot("Rule editor: Opacity while hidden, its own 50%", { behind = editor })
 			target.opacity = nil
 			ns.OpenRuleEditor(target)
 			r:Sleep(0.7)
-			r:Verdict(button and not button:IsShown(), "no button for a row without frames")
+			text = Lines()
+			r:Verdict(not text:find("50") and not text:find("Same"), "no opacity for a row without frames: " .. text)
 			if editor then editor:Hide() end
 		end },
 	},

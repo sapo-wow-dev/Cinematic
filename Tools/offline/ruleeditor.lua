@@ -6,17 +6,19 @@
 --   the catalog: every word the rules know is offered once (or knowingly left out), each
 --     offered word reads; retail's words only on retail, the Focus unit only with a focus
 --     frame; the Tooltip category only on a tooltip row, Entering/Leaving only on fight rows;
---   the window: 600 x 600 whatever is shown; every category and unit fits its pane without
---     scrolling; no word past the pane's right edge, none on another; the sidebar fits;
+--   the window: 480 x 650 whatever is shown; every category and unit fits its room without
+--     scrolling; no word past the card's right edge, none on another; the list fits, with the
+--     Tooltip line too;
+--   the chips: a click on a joiner, a word, an x, and what the rule is then; the brackets that go;
+--     a rule written again reads the same; every word a click adds, a click takes out;
 --   inserting: spacing, AND by itself after a word, OR in place of that AND, Shift adds NOT,
---     a bracket; Undo and Redo; Clear;
+--     a bracket; Undo and Redo; nothing cut at the box's 255 letters;
 --   typing: suggestions for "ta", "dps", "stun", Tab takes one, Escape closes the list,
 --     Enter takes one or closes the editor, no new lines;
 --   search: finds by label, word and alias; Enter adds the first;
---   the readout: a chip per word, true or false as the facts say; the verdict as the rule
---     reads; an error in its place; value words by name;
---   the dots, the In this rule outline, True here and In this rule lists; the remembered
---     category and unit.
+--   the verdict: True now, Not now, Never for a blank row, the error in its place;
+--   cam_flight and camera:flight are one word (2026-12-27: picked, dotted, taken out by either);
+--   the list's words true now, the remembered unit, the "..." menu.
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local fails = 0
 local function Check(name, ok, detail)
@@ -62,14 +64,6 @@ local function RunClient(client)
 	end
 	M.SetTexture = function(self, t) self._tex = t end
 	M.GetTexture = function(self) return self._tex end
-	-- (Each button once: the editor keeps a word's button under two keys.)
-	local function ShownWords(editor)
-		local seen, n = {}, 0
-		for _, b in pairs(editor.wordButtons) do
-			if b:IsShown() and not seen[b] then seen[b], n = true, n + 1 end
-		end
-		return n
-	end
 	M.ClearAllPoints = function(self) self._at = nil end
 	M.SetPoint = function(self, point, rel, relPoint, x, y)
 		if type(rel) == "number" then x, y, rel = rel, relPoint, nil end
@@ -200,57 +194,140 @@ local function RunClient(client)
 	local editor = Open("minimap", "combat and hostile and player")
 	Check("window: opens", editor ~= nil and editor:IsShown())
 	local box = editor.box
-	Check("window: 600 x 600", editor:GetWidth() == 600 and editor:GetHeight() == 600,
-		editor:GetWidth() .. " x " .. editor:GetHeight())
-	local PANE_W = 600 - 28 - 132 - 4
-	local PANE_H = 600 - 38 - 62 - 6 - 20 - 6 - 50 - 22 - 40 - 2
-	-- The pane as shown: its buttons in its width, none on another, its height in the room.
+	local function Size() return editor:GetWidth() == 480 and editor:GetHeight() == 650 end
+	Check("window: 480 x 650", Size(), editor:GetWidth() .. " x " .. editor:GetHeight())
+	Check("window: opens on the list, as chips", editor.state.cat == nil and editor.catButtons[1]:IsShown() and not editor.state.typing)
+	local CARD_W, LIST_H = 448, 650 - 52 - 176 - 10 - 32 - 10 - 14
+	-- A category as shown: its words in the card's width, none on another, its height in the room.
 	local function PaneLook(what)
-		local rects, bad, past = {}, {}, {}
+		local rects, bad, past, seen = {}, {}, {}, {}
 		for _, b in pairs(editor.wordButtons) do
-			if b:IsShown() and b._at and b._at.rel == editor.pane then
-				local r = { x = b._at.x, y = -b._at.y, w = b:GetWidth(), h = 20, name = b.it.entry.w }
-				if r.x + r.w > PANE_W - 10 then past[#past + 1] = r.name end
+			if b:IsShown() and b._at and not seen[b] then
+				seen[b] = true
+				local r = { x = b._at.x, y = -b._at.y, w = b:GetWidth(), h = b:GetHeight(), name = b.it.entry.w }
+				if r.x + r.w > CARD_W - 4 then past[#past + 1] = r.name end
 				for _, o in ipairs(rects) do
-					if r.x < o.x + o.w and o.x < r.x + r.w and r.y < o.y + o.h and o.y < r.y + r.h and o.name ~= r.name then
+					if r.x < o.x + o.w and o.x < r.x + r.w and r.y < o.y + o.h and o.y < r.y + r.h then
 						bad[#bad + 1] = r.name .. "/" .. o.name
 					end
 				end
 				rects[#rects + 1] = r
 			end
 		end
-		local h = editor.pane:GetHeight()
-		Check(("%s: %d words, none past the right edge"):format(what, #rects), #past == 0, table.concat(past, ", "))
+		local h = editor.card:GetHeight()
+		Check(("%s: %d words, none past the right edge"):format(what, #rects), #rects > 0 and #past == 0, table.concat(past, ", "))
 		Check(("%s: none on another"):format(what), #bad == 0, table.concat(bad, ", "))
-		return rects, h
+		Check(("%s fits without scrolling (%d of %d)"):format(what, h, LIST_H - 40), h <= LIST_H - 40)
 	end
 	for _, cat in ipairs(ns.RuleCatalog()) do
 		if not cat.only then
-			if cat.units then
-				for _, unit in ipairs(cat.units) do
-					editor.ShowCategory("units", unit.key)
-					local _, h = PaneLook("pane Units/" .. unit.key)
-					Check(("pane Units/%s fits without scrolling (%d of %d)"):format(unit.key, h, PANE_H), h <= PANE_H)
-				end
-			else
-				editor.ShowCategory(cat.key)
-				local rects, h = PaneLook("pane " .. cat.key)
-				Check(("pane %s fits without scrolling (%d of %d)"):format(cat.key, h, PANE_H), h <= PANE_H and #rects > 0)
+			for _, unit in ipairs(cat.units or { {} }) do
+				editor.ShowCategory(cat.key, unit.key)
+				PaneLook("pane " .. cat.key .. (unit.key and ("/" .. unit.key) or ""))
 			end
 		end
 	end
-	Check("window: still 600 x 600 after every category", editor:GetWidth() == 600 and editor:GetHeight() == 600)
-	local shownCats, lowest = 0, 0
-	for _, b in ipairs(editor.catButtons) do
-		if b:IsShown() then
-			shownCats = shownCats + 1
-			lowest = math.max(lowest, -(b._at and b._at.y or 0) + 20)
+	Check("window: still 480 x 650 after every category", Size())
+	editor.back:GetScript("OnClick")(editor.back)
+	local function List(what, want)
+		local n, lowest = 0, 0
+		for _, b in ipairs(editor.catButtons) do
+			if b:IsShown() then n, lowest = n + 1, math.max(lowest, -b._at.y + b:GetHeight()) end
+		end
+		Check(("%s: %d lines fit (%d of %d)"):format(what, n, lowest, LIST_H), n == want and lowest + 4 <= LIST_H)
+	end
+	List("list", 10)
+	editor = Open("tooltip:All", "")
+	List("list, on the Tooltips row", 11)
+	editor = Open("minimap", "")
+
+	-- 2b. The chips.
+	local function SetRule(s) editor.SetRuleText(s, #s) end
+	local function Find1(pool, words)
+		for _, w in ipairs(pool) do
+			if w:IsShown() and tostring(w.text:GetText()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):find(words, 1, true) then return w end
 		end
 	end
-	Check(("sidebar: %d entries fit (%d of %d)"):format(shownCats, lowest + 32, PANE_H + 2), lowest + 32 <= PANE_H + 2)
+	local function Press(widget) widget:GetScript("OnClick")(widget) end
+	local function Rule(what, want) Check(what, box:GetText() == want, box:GetText()) end
+	SetRule("combat or calm")
+	Press(Find1(editor.joiners, "or"))
+	Rule("chips: or clicked is and", "combat and calm")
+	Press(Find1(editor.joiners, "and"))
+	Rule("chips: and clicked is or", "combat or calm")
+	Press(Find1(editor.chips, "In combat"))
+	Rule("chips: a word clicked gets not", "not combat or calm")
+	Check("chips: and says it", Find1(editor.chips, "not In combat") ~= nil)
+	Press(Find1(editor.chips, "In combat"))
+	Rule("chips: clicked again, not away", "combat or calm")
+	Press(Find1(editor.chips, "Calm").x)
+	Rule("chips: x takes the word and its joiner", "combat")
+	Press(Find1(editor.chips, "In combat").x)
+	Rule("chips: the last word gone, the rule blank", "")
+	local OUT_OF = { -- { rule, the piece taken out, what's left }
+		{ "combat and (enemy or boss) and calm", 1, "(enemy or boss) and calm" },
+		{ "combat and (enemy or boss) and calm", 4, "combat and boss and calm" },
+		{ "combat and not (enemy) and calm", 5, "combat and calm" },
+		{ "not (enemy or not boss)", 6, "not enemy" }, { "((enemy))", 3, "" },
+		{ "combat and autorun[secs:15]", 1, "autorun[secs:15]" },
+		{ 'subzone:"The Slag (Pit)" or combat', 3, 'subzone:"The Slag (Pit)"' },
+	}
+	for _, t in ipairs(OUT_OF) do
+		local got = ns.RuleText.Join(ns.RuleText.Without(ns.RuleText.Pieces(t[1]), t[2]))
+		Check(("chips: %s, piece %d out"):format(t[1], t[2]), got == t[3], got)
+	end
+	for _, rule in ipairs({ "combat and (enemy or boss) and not mounted", "a&b|!c", "combat && calm || rain",
+		'zone:1453,37 or subzone:"Goldshire"', "autorun[secs:15] and combat" }) do
+		local once = ns.RuleText.Join(ns.RuleText.Pieces(rule))
+		Check("chips: written again, the same pieces: " .. rule, ns.RuleText.Join(ns.RuleText.Pieces(once)) == once, once)
+	end
+	-- (Every word: a click puts it in, lit; a click takes it out.)
+	local wrong = {}
+	for _, cat in ipairs(ns.RuleCatalog()) do
+		if not cat.only then
+			for _, unit in ipairs(cat.units or { {} }) do
+				editor.ShowCategory(cat.key, unit.key)
+				for _, b in pairs(editor.wordButtons) do
+					if b:IsShown() and not b.it.entry.pick then
+						local w = b.it.entry.w
+						SetRule("")
+						Press(b)
+						if box:GetText() ~= w or not b.on then wrong[#wrong + 1] = w .. " in" end
+						Press(b)
+						if box:GetText() ~= "" or b.on then wrong[#wrong + 1] = w .. " out" end
+					end
+				end
+			end
+		end
+	end
+	Check("words: a click in, a click out, every one", #wrong == 0, table.concat(wrong, ", "))
+	-- (A camera by either spelling, 2026-12-27: Cursor Hide's own rule showed none of its words picked.)
+	editor.ShowCategory("camera")
+	SetRule("cam_flight or cam_idle")
+	local flight = editor.wordButtons["camera:flight"]
+	Check("camera: cam_flight and cam_idle light Flight and AFK", flight.on and editor.wordButtons["camera:idle"].on
+		and not editor.wordButtons["camera:fish"].on)
+	facts.cam_flight = true
+	editor.Refresh()
+	Check("camera: Flight's dot by cam_flight, no camera: axis read", flight.dot:IsShown())
+	Check("camera: and the rule is true", editor.verdict:GetText() == "True now", editor.verdict:GetText())
+	facts.cam_flight = nil
+	editor.Refresh()
+	Check("camera: not flying, not now", editor.verdict:GetText() == "Not now" and not flight.dot:IsShown(), editor.verdict:GetText())
+	Check("camera: its chip has the camera's name", Find1(editor.chips, "Flight") ~= nil and Find1(editor.chips, "cam_") == nil)
+	Press(flight)
+	Rule("camera: Flight clicked takes cam_flight out", "cam_idle")
+	SetRule("camera:flight,idle")
+	Press(flight)
+	Rule("camera: one of two values out, the other stays", "camera:idle")
+	-- (The box's 255 letters: nothing half written.)
+	local long = ("combat and "):rep(22) .. "calm"
+	SetRule(long)
+	editor.Insert("targetingyou")
+	Check("insert: past the box's room, not at all", box:GetText() == long)
+	SetRule("combat")
 
 	-- 3. Inserting.
-	local function SetRule(s) editor.SetRuleText(s, #s) end
 	SetRule("")
 	editor.Insert("combat")
 	editor.Insert("hostile")
@@ -283,11 +360,12 @@ local function RunClient(client)
 	Check("undo: back one change", box:GetText() == "not talking", box:GetText())
 	editor.Redo()
 	Check("redo: forward again", box:GetText() == "not talking and (", box:GetText())
-	Check("readout: a ( without ) is an error, Done off", not editor.done:IsEnabled())
+	Check("readout: a ( without ) is an error, not finished", not editor.Finished())
 	Check("readout: the error said", tostring(editor.verdict:GetText()):find("Not finished", 1, true) ~= nil,
 		editor.verdict:GetText())
 
 	-- 4. Typing: suggestions, keys.
+	editor.SetTyping(true)
 	local function Type(s)
 		box:SetText(s)
 		box:SetCursorPosition(#s)
@@ -304,6 +382,11 @@ local function RunClient(client)
 	Check("suggest: Tab takes the first", box:GetText() == "combat and " .. firsts[1], box:GetText())
 	Check("suggest: the list closes after", not editor.sugg:IsShown())
 	local function First(q) local m = editor.Matches(q, 3) return m[1] and m[1].entry.w end
+	SetRule("combat and ta")
+	box:GetScript("OnTextChanged")(box, true)
+	local was = editor.sugg:IsShown()
+	editor.Insert("rain")
+	Check("suggest: a word clicked meanwhile closes the list", was and not editor.sugg:IsShown())
 	Check("suggest: dps -> damage", First("dps") == "damage", First("dps"))
 	Check("suggest: stun -> controlled", First("stun") == "controlled", First("stun"))
 	Check("suggest: buff -> aura:", First("buff") == "aura:", First("buff"))
@@ -319,94 +402,110 @@ local function RunClient(client)
 
 	-- 5. Search.
 	editor = Open("minimap", "")
+	Check("typing: opens again as it was left", editor.state.typing)
+	editor.SetTyping(false)
 	local function Find(q)
 		editor.SetFind(q)
 		editor.find:GetScript("OnTextChanged")(editor.find, true) -- (the game fires it on SetText)
 	end
+	local function Hits()
+		local n, first = 0, nil
+		for _, b in ipairs(editor.hitRows) do if b:IsShown() then n, first = n + 1, first or b end end
+		return n, first
+	end
 	Find("dps")
-	local damage = editor.wordButtons["damage"]
-	Check("search: dps shows Damage", damage and damage:IsShown())
-	local shownN = ShownWords(editor)
-	Check("search: only what matches", shownN >= 1 and shownN <= 4, shownN)
+	local n, first = Hits()
+	Check("search: dps shows Damage first, and only what matches", n >= 1 and n <= 4 and first.it.entry.w == "damage", n)
 	editor.find:GetScript("OnEnterPressed")(editor.find)
-	Check("search: Enter adds the first", box:GetText() == "damage", box:GetText())
+	Rule("search: Enter adds the first", "damage")
+	editor.find:GetScript("OnEnterPressed")(editor.find)
+	Rule("search: Enter again leaves it there", "damage")
+	Check("search: its line says it's in the rule", first.right:GetText() == "In this rule", first.right:GetText())
+	Press(first)
+	Rule("search: a click takes it out", "")
 	Find("yards")
-	Check("search: yards finds the distance words", ShownWords(editor) >= 3, ShownWords(editor))
+	Check("search: yards finds the distance words", Hits() >= 3, (Hits()))
+	Find("nosuchthing")
+	Check("search: nothing found, no lines", Hits() == 0)
 	Find("")
 
 	-- 6. The readout.
 	editor = Open("minimap", "nocombat and rain and not hostile")
-	local chips, yes = 0, 0
+	local shown, yes = 0, 0
 	for _, c in ipairs(editor.chips) do
-		if c:IsShown() then
-			chips = chips + 1
-			if c.icon:GetTexture() == "Interface\\RaidFrame\\ReadyCheck-Ready" then yes = yes + 1 end
-		end
+		if c:IsShown() then shown, yes = shown + 1, yes + (c.dot.yes and 1 or 0) end
 	end
-	Check("readout: a chip per word (3)", chips == 3, chips)
+	Check("readout: a chip per word (3)", shown == 3, shown)
 	Check("readout: two true here (nocombat, rain), hostile false", yes == 2, yes)
-	Check("readout: the verdict as the rule reads (shown)", tostring(editor.verdict:GetText()):find("Shown", 1, true) ~= nil,
-		editor.verdict:GetText())
+	Check("readout: the rule true", editor.verdict:GetText() == "True now", editor.verdict:GetText())
 	facts.rain = false
 	editor.Refresh()
-	Check("readout: follows the facts (hidden now)", tostring(editor.verdict:GetText()):find("Hidden", 1, true) ~= nil,
-		editor.verdict:GetText())
+	Check("readout: follows the facts", editor.verdict:GetText() == "Not now", editor.verdict:GetText())
 	facts.rain = true
 	editor = Open("minimap", "combat and nosuchword")
-	local red = false
-	for _, c in ipairs(editor.chips) do
-		if c:IsShown() and tostring(c.text:GetText()):find("nosuchword") then red = true end
-	end
-	Check("readout: an unknown word is a chip of its own", red)
+	local bad = Find1(editor.chips, "nosuchword")
+	Check("readout: an unknown word is a red chip of its own", bad ~= nil and bad.boxLook == "bad")
 	Check("readout: and the verdict is the error", tostring(editor.verdict:GetText()):find("isn't a word", 1, true) ~= nil,
 		editor.verdict:GetText())
+	editor = Open("minimap", "", { grid = { combat = true } })
+	Check("readout: a row's rule left blank is never", editor.verdict:GetText() == "Never", editor.verdict:GetText())
 
-	-- 7. Dots, In this rule, True here, the lists, remembered.
+	-- 7. The list's words, the unit remembered, contexts, the menu.
 	editor = Open("minimap", "rain")
-	editor.ShowCategory("world")
+	local byKey = {}
+	for _, b in ipairs(editor.catButtons) do if b:IsShown() then byKey[b.key] = b end end
+	Check("list: World says what's true there", tostring(byKey.world.right:GetText()):find("Day", 1, true) ~= nil, byKey.world.right:GetText())
+	facts.day, facts.night = false, true
+	editor.Refresh()
+	Check("list: and follows it", tostring(byKey.world.right:GetText()):find("Night", 1, true) ~= nil
+		and not byKey.world.right:GetText():find("Day", 1, true), byKey.world.right:GetText())
+	facts.day, facts.night = true, nil
+	-- (Twice a second: nothing written again while nothing changed.)
+	local writes, setText = 0, M.SetText
+	editor.Refresh()
+	M.SetText = function(...) writes = writes + 1 return setText(...) end
+	editor.Refresh()
+	M.SetText = setText
+	Check("cost: a look with nothing changed writes no text", writes == 0, writes)
+	Press(byKey.world)
 	local rain = editor.wordButtons["rain"]
-	if rain then
-		Check("dots: Rain true here, its dot on", rain.dot:IsShown())
-		Check("in rule: Rain outlined (in the rule)", rain.fill and true)
-	end
+	if rain then Check("world: Rain lit (in the rule), its dot on", rain:IsShown() and rain.on and rain.dot:IsShown()) end
 	local snow = editor.wordButtons["snow"]
-	if snow then Check("dots: Snow false here, no dot", not snow.dot:IsShown()) end
-	editor.ShowCategory("here")
-	local any = ShownWords(editor)
-	Check("True here: the true words shown", any >= 5, any)
-	editor.ShowCategory("rule")
-	any = ShownWords(editor)
-	Check("In this rule: its one word", any == 1, any)
-	-- (A sidebar click remembers it; a unit too.)
-	for _, b in ipairs(editor.catButtons) do
-		if b.key == "travel" then b:GetScript("OnClick")(b) end
-	end
-	Check("remembered: the category", ns.db.ruleEditorCat == "travel", ns.db.ruleEditorCat)
+	if snow then Check("world: Snow false here, no dot", not snow.dot:IsShown() and not snow.on) end
 	editor.ShowCategory("units")
 	for _, b in ipairs(editor.unitButtons) do
-		if b.unit == "hover" then b:GetScript("OnClick")(b) end
+		if b.unit == "hover" then Press(b) end
 	end
 	Check("remembered: the unit", ns.db.ruleEditorUnit == "hover", ns.db.ruleEditorUnit)
-	Check("units: Mouse shows hover words", editor.wordButtons["hoverhostile"] and editor.wordButtons["hoverhostile"]:IsShown())
-	editor.wordButtons["hoverhostile"]:GetScript("OnClick")(editor.wordButtons["hoverhostile"])
-	Check("units: Mouse's Hostile inserts hoverhostile", box:GetText() == "rain and hoverhostile", box:GetText())
+	Press(editor.wordButtons["hoverhostile"])
+	Rule("units: Mouse's Hostile inserts hoverhostile", "rain and hoverhostile")
 	editor = Open("minimap", "")
-	Check("remembered: opens on the last category clicked, and unit",
-		editor.state.cat == "travel" and editor.state.unit == "hover", editor.state.cat .. "/" .. editor.state.unit)
-	-- (Contexts: the Tooltip category on the Tooltips row only.)
-	local function HasCat(key)
-		for _, b in ipairs(editor.catButtons) do if b:IsShown() and b.key == key then return true end end
-		return false
+	Check("remembered: opens on that unit", editor.state.unit == "hover", editor.state.unit)
+	local function Menu()
+		local said, was = {}, ns.ContextMenu
+		local sub = setmetatable({}, { __index = function() return function() return {} end end })
+		ns.ContextMenu = function(_, build)
+			build(nil, { CreateButton = function(_, words, click) said[#said + 1], said[words] = words, click or true return sub end })
+		end
+		Press(editor.menuButton)
+		ns.ContextMenu = was
+		return said
 	end
-	Check("context: no Tooltip category on a row", not HasCat("tip"))
-	editor = Open("tooltip:All", "hoverdead")
-	Check("context: Tooltip category on the Tooltips row", HasCat("tip"))
-	-- (The grid note and Reset to grid, on a grid row.)
-	editor = Open("minimap", "combat or calm", { grid = { combat = true, calm = true, nocombat = true } })
-	editor.Refresh()
-	Check("grid: a rule the dropdowns can show, no Reset to grid", not editor.resetGrid:IsShown())
-	editor.SetRuleText("combat and calm", 15)
-	Check("grid: one they can't, Reset to grid shown", editor.resetGrid:IsShown())
+	local reset = 0
+	local GRID = { grid = { combat = true, calm = true, nocombat = true }, ResetToGrid = function() reset = reset + 1 end }
+	editor = Open("minimap", "combat or calm", GRID)
+	Check("menu: a rule the dropdowns can show, no Reset to grid", not Menu()["Reset to grid"])
+	SetRule("combat and calm")
+	local menu = Menu()
+	Check("menu: one they can't, Reset to grid", menu["Reset to grid"] ~= nil, table.concat(menu, ", "))
+	closed = nil
+	menu["Reset to grid"]()
+	Check("menu: Reset to grid drops the rule and closes", reset == 1 and not editor:IsShown() and closed == nil)
+	editor = Open("minimap", "combat", { follow = { key = "minimap", leader = function() end, choices = function() return {} end },
+		opacity = { own = function() end, master = function() return 0.3 end } })
+	menu = Menu()
+	Check("menu: opacity and following, for a row with them", menu["Opacity while hidden: Same (30%)"] and menu["Follow a row"] and true,
+		table.concat(menu, ", "))
 	editor:Hide()
 end
 

@@ -209,34 +209,24 @@ local RAW_ORDER = { "IsFlying", "IsSwimming", "UnitIsAFK", "IsResting", "IsSteal
 	"UnitOnTaxi", "IsPlayerMoving", "glide", "playerMoving", "autoRunning", "walkMode", "IsAutoRunning",
 	"IsRPWalking", "IsSitting", "held", "emote", "npcFrames", "npcUnit" }
 
--- The editor's word buttons (word -> button), found by their labels.
+-- The editor's word buttons (word -> button): each category opened once, so they're made, and
+-- Travel left open (only the words on screen follow the facts).
 local function DotButtons()
 	local editor = _G.CinematicRuleEditor
 	if not editor or not ns.RulePieces then return {} end
 	if run.dotsOf == editor and run.dotButtons then return run.dotButtons end
-	local byLabel = {}
+	local found = {}
+	for _, cat in ipairs(ns.RuleCatalog()) do
+		if not cat.units then editor.ShowCategory(cat.key) end
+	end
+	editor.ShowCategory("travel")
 	for _, group in ipairs(ns.RulePieces()) do
 		for _, piece in ipairs(group[3]) do
-			-- (Not the Camera page's camera:<key> buttons: a camera named like a Travel word (AFK,
-			-- Auto-run, RP Walk) would take its label over, aa3d0b2f.)
-			if type(piece[1]) == "string" and type(piece[2]) == "string" and not piece[1]:find("^camera:") then
-				byLabel[piece[2]] = piece[1]
-			end
+			-- (Not the Camera page's camera:<key> buttons.)
+			local b = type(piece[1]) == "string" and not piece[1]:find("^camera:") and editor.wordButtons[piece[1]]
+			if b then found[piece[1]] = b end
 		end
 	end
-	local found = {}
-	local function Walk(frame, depth)
-		if depth > 6 then return end
-		for _, child in ipairs({ frame:GetChildren() }) do
-			if child.dot and child.GetText then
-				local text = tostring(child:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-				local word = byLabel[text]
-				if word then found[word] = child end
-			end
-			Walk(child, depth + 1)
-		end
-	end
-	Walk(editor, 0)
 	run.dotsOf, run.dotButtons = editor, found
 	return found
 end

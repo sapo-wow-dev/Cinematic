@@ -370,11 +370,11 @@ ns.TestKit.Define({
 			local editor = _G.CinematicRuleEditor
 			r:Verdict(editor and editor:IsVisible(), "Rule opens the editor")
 			if editor and editor:IsVisible() then
-				r:Verdict(not editor.followButton:IsShown(), "the editor offers no row to follow")
+				r:Verdict(editor.menuButton:IsShown(), "the editor has its ... menu")
 				editor.SetRuleText("combat and raid")
 				r:Sleep(0.3)
 				r:Shot("the rule for all bars", { behind = { _G.SettingsPanel, editor } })
-				editor.done:Click()
+				editor.close:Click()
 				r:Sleep(0.3)
 			end
 			local rules = ns.db.frameRules

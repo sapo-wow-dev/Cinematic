@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CQL window, one rule and one list</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONT*/
+/* colors: ns.LOOK_C and UI/CardKit.lua's soft chips; the window 480 x 650, as the Why window */
+:root{color-scheme:dark;--raised:#1c1c1f;--edge:#3d3d42;--gold:#ffd100;--soft:#c7c7c7;--dim:#929297;--green:#35d04c;--red:#ff6a5a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0c0d10;color:#eee;font:15px/1.35 MarcellusHere,Georgia,serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#bar{display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:center;padding:14px 12px;font-size:14px;color:var(--dim)}
+#bar div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#bar button{border:1px solid var(--edge);border-radius:8px;padding:6px 12px;background:var(--raised);color:var(--soft)}
+#bar .on{border-color:#a0a0a6;color:#fff;background:#2c2c30}
+#game{position:relative;height:720px;max-width:1240px;margin:0 auto;background:center/cover;display:grid;place-items:center;overflow:hidden}
+#win{position:relative;width:480px;max-width:100%;height:650px;background:#121214f7;border:1px solid #57575c;border-radius:12px;padding:0 16px 14px;display:flex;flex-direction:column;font-size:14px;user-select:none}
+.head{height:52px;display:flex;align-items:center;gap:6px;flex:none}
+h1{font-weight:400;font-size:20px;margin:0;color:var(--gold);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{width:28px;height:28px;text-align:center;color:var(--soft);font-size:17px}.ic:hover{color:#fff}
+#dots{letter-spacing:1px;line-height:18px;padding-bottom:7px}
+/* the rule */
+#stage{height:176px;flex:none;position:relative;border:1px solid #2b3134;border-radius:14px;background:#161a1d;overflow:hidden}
+#stage::before{content:"";position:absolute;inset:6px 70px;background:radial-gradient(closest-side,#4a5f6c88,#0000);transition:opacity .25s}
+#stage.yes::before{background:radial-gradient(closest-side,#4d8f5f99,#0000)}
+#rule{position:absolute;inset:9px 10px 36px;overflow-y:auto;display:flex;scrollbar-width:thin;scrollbar-color:#57575e transparent}
+#chips{margin:auto;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px 3px}
+.g{display:flex;align-items:center;gap:3px}
+.w{height:28px;border-radius:11px;background:#0f0f12;border:1px solid #45454a;display:flex;align-items:center;color:#fff;font-size:15px;white-space:nowrap}
+.w>button:first-child{height:100%;padding:0 3px 0 11px;display:flex;align-items:center;gap:8px}
+.w:hover{border-color:#8a8a90}.w.bad{border-color:var(--red);color:var(--red)}
+.w .rm{color:#77777d;padding:0 10px 1px 5px;height:100%}.w .rm:hover{color:#fff}
+.w em{font-style:normal;color:var(--dim)}
+.op{color:var(--soft);padding:4px 5px;font-size:14px}.op:hover{color:var(--gold)}.par{color:var(--dim);font-size:18px}
+.dot{width:7px;height:7px;border-radius:50%;background:#55555b;flex:none}.dot.up{background:var(--green)}
+.none{margin:auto;color:var(--dim);font-size:16px}
+.cor{position:absolute;bottom:10px;font-size:13px;color:var(--soft);display:flex;gap:18px;align-items:center}
+.cor button:hover{color:var(--gold)}#left{left:15px}#right{right:15px;gap:7px}#right.err{color:var(--red)}
+#cqlb.on{color:#fff;box-shadow:0 1px 0 #fff}
+#typed{position:absolute;inset:10px 12px 38px;background:#0b0b0d;border:1px solid var(--edge);border-radius:8px}
+#typed:focus-within{border-color:#8a8a90}
+#typed textarea,#typed pre{position:absolute;inset:0;margin:0;padding:9px 11px;font:15px/1.45 MarcellusHere,Georgia,serif;white-space:pre-wrap;overflow-wrap:break-word;border:0;resize:none;background:none;overflow:hidden}
+#typed textarea{color:#0000;caret-color:#fff;outline:0;user-select:text}#typed pre{pointer-events:none;color:var(--soft)}
+#sugg{position:absolute;left:16px;right:16px;top:190px;z-index:5;background:#0f0f12;border:1px solid #57575c;border-radius:10px;padding:3px 0;overflow:hidden}
+#sugg button{display:flex;width:100%;height:28px;align-items:center;gap:10px;padding:0 13px}#sugg .on{background:#ffffff14}#sugg span{color:var(--dim)}#sugg .dot{margin-left:auto}
+/* under it */
+#find{height:32px;margin:10px 0;flex:none;background:#0b0b0d;border:1px solid var(--edge);border-radius:8px;padding:0 11px;color:#fff;width:100%}
+#find::placeholder{color:#85858b}
+#list{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#57575e transparent}
+.box{background:var(--raised);border:1px solid var(--edge);border-radius:10px;padding:3px 0;overflow:hidden}
+.ln{display:flex;align-items:center;width:100%;height:34px;gap:10px;padding:0 13px;font-size:15px}
+.ln+.ln,.sec+.sec{border-top:1px solid #ffffff10}.ln:hover{background:#ffffff0a}
+.ln .n{white-space:nowrap;flex:none}.ln .t{margin-left:auto;padding-left:12px;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ln .a{color:var(--gold);font-size:12px;width:9px;flex:none}.ln .in{color:#fff}
+.back{display:flex;align-items:center;height:32px;margin-bottom:8px}
+.back>button{font-size:17px;color:#fff}.back>button::before{content:"<";color:var(--gold);margin:0 10px 0 3px;font-size:14px}.back>button:hover{color:var(--gold)}
+.seg{margin-left:auto;display:flex;gap:2px;padding:2px;border-radius:9px;background:#0f0f12}
+.seg button{height:24px;border-radius:7px;padding:0 12px;font-size:13px;color:#b3b3b3}.seg .on{background:#3b3b40;color:#fff}
+.sec{display:flex;padding:6px 8px 6px 13px;margin:0}
+.sec>span{width:66px;flex:none;color:var(--dim);font-size:13px;padding-top:4px}
+.sec>div{display:flex;flex-wrap:wrap;gap:3px 2px}
+.c{height:26px;border-radius:11px;padding:0 9px;font-size:14px;color:var(--soft);border:1px solid #0000;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.c:hover{border-color:#5c5c61;color:#fff}.c.on{background:#36363b;color:#fff}
+.empty{color:var(--dim);text-align:center;padding:26px}
+/* the game's menu */
+#menu{position:absolute;z-index:9;background:#0d0d0ff8;border:1px solid #57575c;border-radius:8px;padding:6px 0;min-width:190px;font-size:14px}
+#menu button{display:flex;width:100%;padding:5px 14px;gap:20px}#menu button:hover{background:#ffffff14}#menu span{margin-left:auto;color:var(--dim)}#menu p{margin:0;padding:4px 14px;color:var(--dim)}
+#tip{position:fixed;z-index:20;pointer-events:none;background:#0b0b0ef5;border:1px solid var(--edge);border-radius:6px;padding:7px 10px;max-width:260px;font-size:13px;line-height:1.35;white-space:pre-line}
+[hidden]{display:none!important}
+@media(max-width:520px){#win{padding:0 10px 10px}#sugg{left:10px;right:10px}.sec>span{width:54px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="bar"><div id="rules">Rule</div><div id="where">You are</div></div>
+<div id="game"><div id="win">
+<div class="head"><h1 id="name"></h1><button class="ic" id="dots" aria-label="More" data-tip="More">...</button><button class="ic" aria-label="Close" data-tip="Close">x</button></div>
+<div id="stage"><div id="rule"><div id="chips"></div></div>
+<div id="typed" hidden><pre id="ink"></pre><textarea id="text" spellcheck="false" maxlength="255" aria-label="The rule, typed"></textarea></div>
+<div class="cor" id="left"><button id="cqlb" data-tip="Type the rule: words joined with and, or, not and brackets.">CQL</button><button id="undo">Undo</button></div>
+<div class="cor" id="right"></div></div>
+<div id="sugg" hidden></div>
+<input id="find" placeholder="Find a word" aria-label="Find a word">
+<div id="list"></div>
+<div id="menu" hidden></div>
+</div></div>
+<div id="tip" hidden></div>
+<script>
+{
+const ART=/*DATA*/{},$=id=>document.getElementById(id),esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+// UI/RuleCatalog.lua's words (Forever): "word|label", a value word ends in ":"
+const L=s=>s.split(",").map(x=>x.trim().split("|"));
+const who=(p,t)=>[["Who",L(t?"target|Anything targeted,targetself|You,enemy|Enemy targeted,friendly|Friend targeted,targetdead|Dead":`${p}|Anything,${p}self|You,${p}enemy|Enemy,${p}friendly|Friendly,${p}dead|Dead`)],
+ ["Kind",L(t?"npc|Any NPC,player|Any player,hostile|Hostile,neutral|Neutral":`${p}npc|Any NPC,${p}player|Any player,${p}hostile|Hostile,${p}neutral|Neutral`)],
+ ...(p==="hover"?[]:[["Distance",L(t?"near|Near (11 yards),near28|Near (28 yards),noplate|Plate off screen":"focusnear|Near (11 yards),focusnear28|Near (28 yards)")]]),
+ ["Rank",L(`${p}elite|Elite,${p}rare|Rare,${p}boss|Boss,${p}critter|Critter`)],
+ ["More",L(`${p}quest|Quest mob,${p}tapped|Tapped by others,${t?"targetingyou":p+"targetingyou"}|Targeting you${t?",targetid:|This NPC...":p==="hover"?",hoverframe|On a unit frame":""}`)]];
+const CATS=[
+ ["Combat","#ff7366",[["",L("combat|In combat,calm|Calm Timer,nocombat|Out of combat,boss|Boss fight,pvpfight|PvP fight,aggro|Aggro on you")]]],
+ ["Units","#ffa640",{Target:who("target",1),Mouse:who("hover"),Focus:who("focus")}],
+ ["Distance","#73e6e6",[["Spells",L("range5to10|Within 5-10*,range20to25|Within 20-25*,range30to35|Within 30-35*,range40plus|Within 40*")],["Elites",L("elite11|Elite near (11 yards),elite28|Elite near (28 yards),elite40|Elite near (40 yards)")]]],
+ ["Location","#73bfff",[["Kind",L("world|Open world,city|Cities,inn|Inns,bg|BGs & arenas,instance|Instances,dungeon|Dungeons,raid|Raids,scenario|Scenarios,sanctuary|Sanctuary,contested|Contested zone")],["Inside",L("indoors|Indoors,outdoors|Outdoors")],["Group",L("group|Grouped,raidgroup|In a raid group,leader|Group leader")],["Here",L("zone:|Zone...,subzone:|Subzone...,instance:|Instance...")]]],
+ ["You","#cc99ff",[["State",L("dead|Dead,ghost|Ghost,casting|Casting,controlled|Lost control,stealthed|Stealthed,mounted|Mounted,vehicle|In a vehicle,shapeshifted|In a form,sitting|Sit,resting|Resting,pet|Pet out,maxlevel|Max level")],["Flags",L("afk|AFK,dnd|Busy (DND),flagged|PvP flagged")],["You have",L("aura:|Aura...,form:|Form...,mount:|Mount...")]]],
+ ["Doing","#bfccf2",[["NPCs",L("interacting|Interacting,talking|Talking,window:|Window...")],["Screen",L("mapopen|Map open,menuopen|Game window open,editmode|Edit Mode,movie|Movie playing,mouselook|Turning with the mouse,gamepad|Using a gamepad")]]],
+ ["Travel","#99d9ff",[["",L("moving|Moving,autorun|Auto-run,rpwalk|RP Walk,swimming|Swimming,underwater|Under water,flying|Flying,fast|Moving fast,falling|Falling,taxi|On a flight path,stopwatch|Stopwatch running")]]],
+ ["World","#8ce6b3",[["Weather",L("rain|Rain,snow|Snow,sandstorm|Sandstorm,storm|Storm (heavy rain),weather|Any weather")],["Time",L("dawn|Dawn,day|Day,dusk|Dusk,night|Night")]]],
+ ["Camera","#f2bf73",[["",L("camera|In a camera mode,cam_flight|Flight,cam_idle|AFK,cam_cozy|Cozy,cam_tele|Tele,cam_vista|Vista,cam_fish|Fish,cam_walk|RP Walk,cam_run|Auto-run,cam_death|Death,cam_quest|Quest,cam_chatcam|Chat Cam,cam_mouselook|Mouse Look")]]],
+ ["Character","#d9bf99",[["Class",L("warrior|Warrior,paladin|Paladin,hunter|Hunter,rogue|Rogue,priest|Priest,shaman|Shaman,mage|Mage,warlock|Warlock,druid|Druid")],["Role",L("tank|Tank,healer|Healer,damage|Damage")],["More",L("spec:|Spec...,race:|Race...")]]]];
+const PICK={"zone:":[["zone:1429","Elwynn Forest"],["zone:13","Eastern Kingdoms"]],"subzone:":[['subzone:"Goldshire"',"Goldshire"]],"window:":[["window:vendor","Vendor"],["window:bank","Bank"],["window:trainer","Trainer"],["window:mailbox","Mailbox"]],"race:":[["race:human","Human"]],"aura:":[["aura:1459","Arcane Intellect"]],"mount:":[["mount:458","Brown Horse"]]};
+// every word: { w, l, cat, unit }
+const ALL=[],BY={};
+for(const [cat,color,secs] of CATS)for(const [unit,list] of Array.isArray(secs)?[["",secs]]:Object.entries(secs))for(const [,words] of list)for(const [w,l] of words){const it={w,l,cat,unit,color};ALL.push(it);BY[w]=it}
+for(const [k,v] of Object.entries(PICK))for(const [w,l] of v)BY[w]={w,l:BY[k].l.replace("...","")+": "+l,cat:BY[k].cat,color:BY[k].color,unit:""};
+const full=it=>(it.unit==="Mouse"||it.unit==="Focus"||(it.unit==="Target"&&!/targeted|Targeting/.test(it.l))?it.unit+": ":it.cat==="Camera"&&it.w!=="camera"?"Camera: ":"")+it.l;
+const WHERE={"On a flight":"nocombat world outdoors contested camera cam_flight taxi moving fast flying day mage damage maxlevel mounted",
+ "In a city":"nocombat target friendly npc near near28 city sanctuary outdoors resting day mage damage maxlevel zone:1429 race:human",
+ "In a fight":"combat aggro target enemy npc hostile near28 targetelite targetquest targetingyou world outdoors contested casting night rain weather mage damage maxlevel range20to25 range30to35 range40plus elite28 elite40"};
+const RULES={"Cursor Hide":"cam_flight or cam_idle","A long one":"combat and (enemy or boss) and not mounted and not city and (hoverelite or hoverrare or targetquest)","A new one":""};
+let S;
+const yes=w=>WHERE[S.where].split(" ").includes(w);
+// ---- the rule: its text is the only copy, the chips are drawn from it
+const lex=t=>[...t.matchAll(/\s*(?:([()])|([\w]+:"[^"]*"|[\w]+:?[\w,.\-']*)|(\S))/g)].map(m=>m[1]?{p:m[1]}:m[2]?/^(and|or|not)$/i.test(m[2])?{op:m[2].toLowerCase()}:{w:m[2].toLowerCase()===m[2]||m[2].includes('"')?m[2]:m[2].toLowerCase()}:{w:m[3]});
+const join=ts=>ts.map(t=>t.p||t.op||t.w).join(" ").replace(/\( /g,"(").replace(/ \)/g,")");
+function test(ts){let i=0;
+ const atom=()=>{const t=ts[i++];if(!t)throw"a word is missing";if(t.op==="not")return!atom();if(t.p==="("){const v=or();if(ts[i++]?.p!==")")throw"a ) is missing";return v}if(!t.w)throw"a word is missing";if(!BY[t.w]||t.w.endsWith(":"))throw`"${t.w}" isn't a word`;return yes(t.w)};
+ const and=()=>{let v=atom();while(ts[i]?.op==="and"){i++;const b=atom();v=v&&b}return v};
+ const or=()=>{let v=and();while(ts[i]?.op==="or"){i++;const b=and();v=v||b}return v};
+ try{const v=or();if(i<ts.length)throw ts[i].p?"one ) too many":"and / or is missing";return{v}}catch(e){return{err:e}}}
+const set=t=>{if(t===S.text)return;S.hist.push(S.text);S.text=t;draw()};
+function add(w,not){const ts=lex(S.text),last=ts.at(-1);if(last&&(last.w||last.p===")"))ts.push({op:"and"});if(not)ts.push({op:"not"});ts.push({w});set(join(ts))}
+function drop(i){const ts=lex(S.text);let a=i,b=i+1;while(ts[a-1]?.op==="not")a--;
+ while(ts[a-1]?.p==="("&&ts[b]?.p===")"){a--;b++;while(ts[a-1]?.op==="not")a--}
+ if(["and","or"].includes(ts[a-1]?.op))a--;else if(["and","or"].includes(ts[b]?.op))b++;ts.splice(a,b-a);
+ // (brackets around one word say nothing)
+ for(let k=0;k<ts.length;k++)if(ts[k].p==="("&&ts[k+1]?.w&&ts[k+2]?.p===")"){ts.splice(k+2,1);ts.splice(k,1)}
+ set(join(ts))}
+const toggle=(w,not)=>{const at=lex(S.text).findIndex(t=>t.w===w);at>=0?drop(at):add(w,not)};
+// ---- drawing
+const dot=w=>`<span class="dot ${yes(w)?"up":""}"></span>`;
+function chips(ts){let out="",not=false,open=0;
+ ts.forEach((t,i)=>{if(t.op==="not"&&ts[i+1]?.w){not=true;return}
+  if(t.p==="("){out+=(open++?"":`<span class="g">`)+`<span class="par">(</span>`;return}
+  if(t.p){out=out.replace(/<\/span>$/,"")+`<span class="par">)</span></span>`;return}
+  if(!open)out+=`<span class="g">`;open=0;
+  if(0);
+  else if(t.op)out+=`<button class="op" data-flip="${i}" data-tip="${t.op==="not"?"":"Click: "+(t.op==="and"?"or":"and")}">${t.op}</button>`;
+  else{const it=BY[t.w],ok=it&&!t.w.endsWith(":");out+=`<span class="w ${ok?"":"bad"}"><button data-not="${i}" data-tip="${ok?esc(t.w)+"\n"+(yes(t.w)?"True":"False")+" where you are\nClick: "+(not?"without not":"not"):"Not a word"}">${ok?dot(t.w):""}<span>${not?"<em>not</em> ":""}${esc(ok?full(it):t.w)}</span></button><button class="rm" data-drop="${i}" aria-label="Remove">x</button></span>`}
+  out+="</span>";not=false});return out}
+const word=(it,used)=>it.w.endsWith(":")?`<button class="c" data-pick="${it.w}">${it.l}</button>`:`<button class="c ${used.has(it.w)?"on":""}" data-w="${it.w}" data-tip="${it.w}\n${used.has(it.w)?"Click: take it out":"Shift-click: not"}">${yes(it.w)?dot(it.w):""}${esc(it.l)}</button>`;
+function draw(){
+ for(const [id,all,key] of [["rules",RULES,"rule"],["where",WHERE,"where"]])$(id).innerHTML=(id==="rules"?"Rule":"You are")+Object.keys(all).map(k=>`<button class="${S[key]===k?"on":""}" data-set="${key}" data-v="${k}">${k}</button>`).join("");
+ const ts=lex(S.text),r=ts.length?test(ts):{},used=new Set(ts.map(t=>t.w));
+ $("name").textContent=S.rule==="Cursor Hide"?"Cursor Hide":S.rule==="A long one"?"Action bar 2":"Minimap";
+ $("stage").className=r.v?"yes":"";
+ $("rule").hidden=S.typing;$("typed").hidden=!S.typing;$("cqlb").className=S.typing?"on":"";$("undo").hidden=!S.hist.length;
+ $("chips").innerHTML=ts.length?chips(ts):`<span class="none">Pick a word</span>`;
+ if($("text").value!==S.text)$("text").value=S.text;
+ $("ink").innerHTML=esc(S.text).replace(/[\w]+(:(&quot;.*?&quot;|\w*))?/g,m=>{const k=m.replace(/&quot;/g,'"'),it=BY[k];return m==="quot"||/^(and|or|not)$/i.test(m)?m:`<span style="color:${it?it.color:"var(--red)"}">${m}</span>`});
+ $("right").className="cor"+(r.err?" err":"");
+ $("right").innerHTML=r.err?`Not finished: ${esc(r.err)}`:ts.length?`<span class="dot ${r.v?"up":""}"></span>${r.v?"True now":"Not now"}`:"";
+ const q=S.q.trim().toLowerCase();let out="";
+ if(q){const hit=ALL.filter(it=>!it.w.endsWith(":")&&(it.w+" "+full(it)+" "+it.cat).toLowerCase().includes(q)).slice(0,30);
+  out=hit.length?`<div class="box">${hit.map(it=>`<button class="ln" data-w="${it.w}">${dot(it.w)}<span class="n">${esc(full(it))}</span><span class="t">${used.has(it.w)?"In the rule":it.cat}</span></button>`).join("")}</div>`:`<div class="empty">No word found</div>`}
+ else if(S.cat){const [name,,secs]=CATS.find(c=>c[0]===S.cat),units=!Array.isArray(secs);
+  out=`<div class="back"><button data-back="1">${name}</button>${units?`<div class="seg">${Object.keys(secs).map(u=>`<button class="${u===S.unit?"on":""}" data-unit="${u}">${u}</button>`).join("")}</div>`:""}</div><div class="box">`+
+  (units?secs[S.unit]:secs).map(([n,ws])=>`<div class="sec">${n?`<span>${n}</span>`:""}<div>${ws.map(([w])=>word(BY[w],used)).join("")}</div></div>`).join("")+`</div>`}
+ else out=`<div class="box">${CATS.map(([name])=>{const t=ALL.filter(it=>it.cat===name&&yes(it.w)).map(it=>it.l);return`<button class="ln" data-cat="${name}"><span class="n">${name}</span><span class="t">${esc(t.join(" · "))}</span><span class="a">&gt;</span></button>`}).join("")}</div>`;
+ $("list").innerHTML=out}
+// ---- suggestions while typing
+const partial=()=>S.text.slice(0,$("text").selectionStart).match(/[\w:]*$/)[0].toLowerCase();
+function suggest(){const q=partial();S.sugg=S.typing&&q.length>1&&!BY[q]&&!/^(and|or|not)$/.test(q)?ALL.filter(it=>!it.w.endsWith(":")&&(it.w.startsWith(q)||it.l.toLowerCase().includes(q))).sort((a,b)=>b.w.startsWith(q)-a.w.startsWith(q)||a.w.length-b.w.length).slice(0,6):[];
+ S.at=Math.min(S.at||0,Math.max(0,S.sugg.length-1));$("sugg").hidden=!S.sugg.length;$("sugg").innerHTML=S.sugg.map((it,i)=>`<button class="${i===S.at?"on":""}" data-take="${i}">${it.w}<span>${esc(full(it))}</span>${dot(it.w)}</button>`).join("")}
+function take(i){const t=$("text"),end=t.selectionStart,q=partial(),it=S.sugg[i],at=end-q.length+it.w.length;set(S.text.slice(0,end-q.length)+it.w+S.text.slice(end));t.focus();t.setSelectionRange(at,at);S.at=0;suggest()}
+function menu(at,html){const m=$("menu"),a=at.getBoundingClientRect(),w=$("win").getBoundingClientRect();m.innerHTML=html;m.hidden=false;m.style.left=Math.max(8,Math.min(a.left-w.left,w.width-m.offsetWidth-8))+"px";m.style.top=Math.min(a.bottom-w.top+3,w.height-m.offsetHeight-8)+"px"}
+const start=(rule,where)=>{S={rule,where,text:RULES[rule],hist:[],typing:false,q:"",cat:"",unit:"Target",opacity:0,sugg:[]};$("find").value="";$("sugg").hidden=true;draw()};
+document.addEventListener("click",e=>{const b=e.target.closest("button"),d=b?b.dataset:{};$("menu").hidden=true;$("tip").hidden=true;if(!b)return;
+ if(d.set==="rule")return start(d.v,S.where);
+ if(d.set)S.where=d.v;
+ else if(d.flip!==undefined){const ts=lex(S.text),t=ts[d.flip];if(t.op==="not")return;t.op=t.op==="and"?"or":"and";return set(join(ts))}
+ else if(d.not!==undefined){const ts=lex(S.text),i=+d.not;ts[i-1]?.op==="not"?ts.splice(i-1,1):ts.splice(i,0,{op:"not"});return set(join(ts))}
+ else if(d.drop!==undefined)return drop(+d.drop);
+ else if(d.w)return toggle(d.w,e.shiftKey);
+ else if(d.pick){const v=PICK[d.pick]||[];return menu(b,v.length?v.map(([w,l])=>`<button data-w="${esc(w)}">${l}<span>${esc(w)}</span></button>`).join(""):"<p>Nothing to pick here now</p>")}
+ else if(d.take)return take(+d.take);
+ else if(b.id==="undo")S.text=S.hist.pop();
+ else if(b.id==="cqlb"){S.typing=!S.typing;draw();suggest();if(S.typing){$("text").focus();$("text").setSelectionRange(999,999)}return}
+ else if(b.id==="dots")return menu(b,`${S.rule==="Cursor Hide"?"":`<button>Opacity while hidden<span>0% &gt;</span></button><button>Follow a row<span>&gt;</span></button>`}<button data-reset="1">Reset to grid</button><button>Pop out</button>`);
+ else if(d.reset)return set("");
+ else if(d.cat){S.cat=d.cat;$("list").scrollTop=0}
+ else if(d.back)S.cat="";
+ else if(d.unit)S.unit=d.unit;
+ draw()});
+$("text").addEventListener("input",e=>{S.hist.push(S.text);S.text=e.target.value.replace(/\n/g,"");S.at=0;draw();suggest()});
+$("text").addEventListener("keydown",e=>{const n=S.sugg.length;if(e.key==="Enter"||(e.key==="Tab"&&n)){e.preventDefault();if(n)take(S.at)}else if(n&&/^Arrow(Up|Down)$/.test(e.key)){e.preventDefault();S.at=(S.at+(e.key==="ArrowDown"?1:n-1))%n;suggest()}else if(e.key==="Escape"){S.sugg=[];$("sugg").hidden=true}});
+$("find").addEventListener("input",e=>{S.q=e.target.value;draw()});
+$("find").addEventListener("keydown",e=>{if(e.key==="Enter")$("list").querySelector("[data-w]")?.click()});
+document.addEventListener("pointerover",e=>{const b=e.target.closest("[data-tip]"),t=$("tip");if(!b||!b.dataset.tip||e.pointerType==="touch"){t.hidden=true;return}t.textContent=b.dataset.tip;t.hidden=false;const r=b.getBoundingClientRect();t.style.left=Math.min(r.left,innerWidth-t.offsetWidth-8)+"px";t.style.top=r.bottom+6+"px"});
+$("game").style.backgroundImage=`url(${ART.scene})`;
+start("Cursor Hide","In a city");
+}
+</script>
+</body>
+</html>
