@@ -17410,6 +17410,21 @@ StaticPopupDialogs.CINEMATIC_PROFILE_RESET_POINT = {
 	end,
 	timeout = 0, whileDead = true, hideOnEscape = true,
 }
+-- (A built-in the player saved over: back to their save, or as it came. Original is the third button, not the second:
+-- Escape runs the second's.)
+StaticPopupDialogs.CINEMATIC_PROFILE_RESET_ORIGINAL = {
+	text = L["Put the profile %s back to how you last saved it, or to the original?"],
+	button1 = L["Last save"], button2 = CANCEL, button3 = L["Original"],
+	OnAccept = function()
+		ns.ResetSettings()
+		Refresh()
+	end,
+	OnAlt = function()
+		ns.ResetProfile(true)
+		Refresh()
+	end,
+	timeout = 0, whileDead = true, hideOnEscape = true,
+}
 -- Save: the profile as it is now becomes what Reset goes back to (the one
 -- it replaces kept among the backups: Profiles.lua). No question asked.
 function ns.SaveProfilePoint(name)
@@ -17417,10 +17432,11 @@ function ns.SaveProfilePoint(name)
 	ns.Print(L["profile %s saved: Reset puts it back to this"]:format(ns.ProfileLabel(name)))
 	Refresh()
 end
--- Reset profile's question: back to the reset point, or to how it started.
+-- Reset profile's question: back to the reset point, or to how it started (a built-in saved over: which of the two).
 function ns.AskResetProfile()
-	local label = ns.ProfileLabel(ns.ActiveProfile())
-	ns.ShowPopup(ns.HasResetPoint() and "CINEMATIC_PROFILE_RESET_POINT" or "CINEMATIC_PROFILE_RESET", label)
+	local name = ns.ActiveProfile()
+	ns.ShowPopup(not ns.HasResetPoint() and "CINEMATIC_PROFILE_RESET" or ns.IsBuiltinProfile(name) and "CINEMATIC_PROFILE_RESET_ORIGINAL"
+		or "CINEMATIC_PROFILE_RESET_POINT", ns.ProfileLabel(name))
 end
 -- Reset Everything on the left, Reset Settings on the right; Reset Everything
 -- asks again, as nothing it deletes comes back (ns.ResetAddon).
@@ -17554,7 +17570,7 @@ ns.OnLanguage(function()
 	ns.TranslateFields(KEYBINDS, "label", "tip", "section")
 	for _, popup in ipairs({ "CINEMATIC_RESET_PAGE", "CINEMATIC_RESET_PART", "CINEMATIC_PROFILE_RENAME",
 		"CINEMATIC_PROFILE_NOTE", "CINEMATIC_PROFILE_DELETE", "CINEMATIC_PROFILE_RESET", "CINEMATIC_PROFILE_RESET_POINT",
-		"CINEMATIC_ADDON_RESET", "CINEMATIC_ADDON_RESET_ALL", "CINEMATIC_RESET_SECTION" }) do
+		"CINEMATIC_PROFILE_RESET_ORIGINAL", "CINEMATIC_ADDON_RESET", "CINEMATIC_ADDON_RESET_ALL", "CINEMATIC_RESET_SECTION" }) do
 		local dialog = StaticPopupDialogs[popup]
 		dialog.text = L[dialog.text]
 		-- (Its own buttons' words too, made before the language was known. The

@@ -12,6 +12,8 @@
 --   3 welcome the welcome window open, Reset Cinematic? shown: the window
 --            doesn't move (it went down under each box) and the box draws
 --            over it; still in place once the box is gone (PASS/FAIL)
+--   4 original Reset on a built-in profile you saved over (B245, 2026-12-27): it asks Last save, Cancel or Original; each
+--            clicked, with the reset itself stood in for: your profile isn't touched (what each does: resetoriginal.lua)
 -- Into CinematicDB.resetPopupTestLog. Dev copy only.
 local _, ns = ...
 
@@ -64,8 +66,20 @@ local function ShowFirst(r)
 	return FindPopup(FIRST)
 end
 
+-- ns functions stood in for during a step, put back after it, or by the kit if the step breaks off.
+local real = {}
+local function StandIn(name, fn)
+	if not real[name] then real[name] = ns[name] end
+	ns[name] = fn
+end
+local function PutBack()
+	for name, fn in pairs(real) do ns[name] = fn end
+	wipe(real)
+end
+
 ns.TestKit.Define({
 	name = "resetpopup",
+	putBack = PutBack,
 	key = "resetPopupTest",
 	-- (The game's own popups, one shown from here: with the gamepad UI on it'd
 	-- leave the game's bindings blamed on us till /reload, every later test
@@ -148,6 +162,46 @@ ns.TestKit.Define({
 			r:Sleep(0.5)
 			r:Verdict(math.abs((welcome:GetTop() or -1) - (before or -1)) < 1, "box gone: the window still in place")
 			welcome:Hide()
+		end },
+		{ key = "original", title = "Reset on a built-in profile you saved over", handsOff = true, run = function(r)
+			local WHICH = "CINEMATIC_PROFILE_RESET_ORIGINAL"
+			HideBoth()
+			local did
+			StandIn("HasResetPoint", function() return true end)
+			StandIn("IsBuiltinProfile", function() return true end)
+			StandIn("ResetSettings", function() did = "last save" return true end)
+			StandIn("ResetProfile", function(original) did = original and "original" or "last save" return true end)
+			for i, case in ipairs({ { 1, "last save" }, { 3, "original" }, { 2, nil } }) do
+				did = nil
+				ns.AskResetProfile()
+				r:Sleep(0.5)
+				local popup = FindPopup(WHICH)
+				if not popup then PutBack() return r:Fail("the question didn't open") end
+				local buttons = { PopupButton(popup, 1), PopupButton(popup, 2), PopupButton(popup, 3) }
+				if i == 1 then
+					local words, fits, order = {}, true, true
+					for n, button in ipairs(buttons) do
+						local text = button:GetFontString()
+						words[n] = tostring(button:GetText())
+						if not button:IsShown() or text:GetStringWidth() > button:GetWidth() or text:IsTruncated() then fits = false end
+						if n > 1 and (button:GetLeft() or 0) <= (buttons[n - 1]:GetLeft() or 0) then order = false end
+					end
+					r:Verdict(#buttons == 3 and fits, "three buttons, their words whole: " .. table.concat(words, " | "))
+					r:Verdict(order, "in that order, left to right")
+					r:Shot("Reset on a built-in saved over", { behind = popup })
+				end
+				buttons[case[1]]:Click()
+				r:Sleep(0.3)
+				r:Verdict(did == case[2] and not FindPopup(WHICH), ("button %d: %s, and the question closes"):format(case[1], did or "nothing reset"))
+			end
+			-- Escape: as Cancel, never Original.
+			did = nil
+			ns.AskResetProfile()
+			r:Sleep(0.5)
+			if _G.StaticPopup_EscapePressed then _G.StaticPopup_EscapePressed() end
+			r:Sleep(0.3)
+			r:Verdict(did == nil and not FindPopup(WHICH), "Escape: " .. (did or "nothing reset") .. ", and the question closes")
+			PutBack()
 		end },
 	},
 })

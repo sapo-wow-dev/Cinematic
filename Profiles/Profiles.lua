@@ -1291,9 +1291,18 @@ end
 
 -- Back to the profile's reset point if it has one, else its base: a
 -- built-in's own values, or the defaults. True once done (false: in a fight).
-function ns.ResetProfile()
+-- original: a built-in's own values though the player saved over it. That save
+-- is let go (each page's Reset goes to the original too, then), a copy of it
+-- kept among the backups. (B245: there was no way back.)
+function ns.ResetProfile(original)
 	if ns.ProfileSwitchBlocked() then return false end
 	local name = ns.ActiveProfile()
+	if original and ns.IsBuiltinProfile(name) and ns.HasResetPoint(name) then
+		if ns.BackupProfile then
+			ns.BackupProfile(name, "save", AgainstDefaults(ns.db.profileResetPoints[name], ns.ProfileBase(name)))
+		end
+		ns.ForgetResetPoint(name)
+	end
 	if ns.BackupProfile then ns.BackupProfile(name, "reset") end -- (Backups.lua)
 	local point = ns.db.profileResetPoints and ns.db.profileResetPoints[name]
 	ns.db.profiles[name] = point and CopyTable(point) or nil
