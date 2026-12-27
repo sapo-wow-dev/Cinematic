@@ -97,9 +97,9 @@ Check("the update marked done", db.questProgressOffV1 == true)
 db.cardQuestProgressOn = true
 ns.RunMigrations()
 Check("ticked after the update: stays on", db.cardQuestProgressOn == true)
--- An objective done in the top middle (the user, 2026-12-09): new installs
--- and Resets only; a player from before keeps it where it was.
-Check("done in the middle: on to start with", ns.DEFAULTS.cardQuestDoneCenter == true)
+-- An objective done in the top middle: off to start with again (the user,
+-- 2026-12-26); who had it on keeps it (revivedhigher.lua).
+Check("done in the middle: off to start with", ns.DEFAULTS.cardQuestDoneCenter == false)
 Check("done in the middle: player from before off", db.cardQuestDoneCenter == false,
 	tostring(db.cardQuestDoneCenter))
 Check("...in a saved profile copy", db.profiles.Mine.cardQuestDoneCenter == false,
@@ -114,7 +114,7 @@ do
 	local ok, err = pcall(ns.RunMigrations)
 	ns.db, ns.newInstall = real, was
 	Check("done in the middle: new install's updates ran", ok, tostring(err))
-	Check("done in the middle: new install left on (nothing written)", fresh.questDoneCenterOffV1 == true
+	Check("done in the middle: new install left at the start (nothing written)",fresh.questDoneCenterOffV1 == true
 		and fresh.cardQuestDoneCenter == nil and fresh.profiles.Mine.cardQuestDoneCenter == nil,
 		tostring(fresh.cardQuestDoneCenter))
 end
@@ -421,22 +421,22 @@ ns.ResetProfile()
 -- 5bfd869d. The user OK'd the change 2026-12-19.)
 Check("Reset of a built-in profile: on", db.cardQuestProgressOn == true,
 	tostring(db.cardQuestProgressOn))
--- (Done in the middle: a Reset brings it on too, with a reset point from
--- before the update and with none.)
+-- (Done in the middle: a Reset turns it off, with a reset point that has
+-- none saved and with no reset point.)
 db.profileResetPoints.Cinema = { combatOnEnter = true }
-db.cardQuestDoneCenter = false
+db.cardQuestDoneCenter = true
 ns.SaveProfile()
 ns.ResetProfile()
-Check("done in the middle: Reset to a reset point from before: on", ns.Setting("cardQuestDoneCenter") == true,
+Check("done in the middle: Reset to a reset point from before: off", ns.Setting("cardQuestDoneCenter") == false,
 	tostring(ns.Setting("cardQuestDoneCenter")))
-db.cardQuestDoneCenter = false
+db.cardQuestDoneCenter = true
 ns.SaveProfile()
 db.profileResetPoints.Cinema = nil
 ns.ResetProfile()
-Check("done in the middle: Reset of a built-in profile: on", ns.Setting("cardQuestDoneCenter") == true,
+Check("done in the middle: Reset of a built-in profile: off", ns.Setting("cardQuestDoneCenter") == false,
 	tostring(ns.Setting("cardQuestDoneCenter")))
-Check("...and the (Complete) card goes in the middle again",
-	ns.CardQuestProgressCard("Handful of Oats (Complete)", "ERR_QUEST_OBJECTIVE_COMPLETE_S").look ~= nil)
+Check("...and the (Complete) card is top left again",
+	ns.CardQuestProgressCard("Handful of Oats (Complete)", "ERR_QUEST_OBJECTIVE_COMPLETE_S").look == nil)
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 os.exit(fails == 0 and 0 or 1)

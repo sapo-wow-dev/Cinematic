@@ -10500,6 +10500,40 @@ STEPS[#STEPS + 1] = function()
 	ns.db.petCardOnNewV1 = true
 end
 
+-- Two cards start where they were again (the user, 2026-12-26): a finished objective top left, at the counts' size (its
+-- middle and bigger came with v2.1.50), and Vitality restored in the middle (15% higher came with v2.1.73). New installs
+-- and Resets only: a player who had those as the start keeps them, written where a saved copy left them out. Players from
+-- before each have their old spot saved already (questDoneCenterOffV1 and revivedHigherKeptV1, above). Not the reset
+-- points: a Reset brings the start. Before the Card Vision step below, which reads the 15% as Vitality's start.
+-- The live settings, saved profiles, backups and older shared codes. Tools/offline/revivedhigher.lua and
+-- questprogress.lua. Cost: once ever, two reads a copy.
+function ns.CardSpotsKeepForImport(store)
+	if type(store) ~= "table" then return end
+	if store.cardQuestDoneCenter == nil then store.cardQuestDoneCenter = true end
+	if store.cardOffsetY_revived == nil then store.cardOffsetY_revived = 0.15 end
+end
+function ns.CardSpotsKeepForOld(db)
+	local Keep = ns.CardSpotsKeepForImport
+	Keep(db)
+	for _, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Keep(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.cardSpotsKeptV1 then return end
+	if not ns.newInstall then ns.CardSpotsKeepForOld(ns.db) end
+	ns.db.cardSpotsKeptV1 = true
+end
+
 -- Card Vision is one page (Visions/CardsPage.lua), and two of a card's four switches are gone. Every card looks and shows as
 -- it did (Tools/card-vision-one-page-plan.md):
 -- 1. Options off showed no card: its own switch is off. The login's time of day asked for Zone's Options too.

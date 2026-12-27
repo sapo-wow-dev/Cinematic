@@ -7,6 +7,8 @@
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local D = ns.DEFAULTS
+-- (Vitality restored's start in the versions this update reads: "default" since, cardSpotsKeptV1, revivedhigher.lua.)
+D.cardOffsetY_revived = 0.15
 local fails, passes = 0, 0
 local function Check(name, ok, more)
 	if ok then passes = passes + 1 else fails = fails + 1 end

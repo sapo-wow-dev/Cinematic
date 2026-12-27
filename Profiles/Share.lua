@@ -281,7 +281,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270118: your mana counts beside another resource, on for a new install, ns.POWER_LINES_ON_NEW.)
 		-- (20270119: a row per weather, ns.WeatherRowsForImport.)
 		-- (20270120: Weather off, Audio on CineMode, the Glow's rule just "inn", ns.AtmosphereStartForImport.)
-		defaultsSince = 20270120,
+		-- (20270121: a finished objective top left and Vitality restored in the middle again, ns.CardSpotsKeepForImport.)
+		defaultsSince = 20270121,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -532,6 +533,11 @@ function ns.ReadSharedProfile(text)
 	-- (And the tint's parts all under Time of day's switch and tick, before 20270115. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270115 and ns.TintPartsForImport then
 		ns.TintPartsForImport(data.settings)
+	end
+	-- (And a finished objective in the middle and Vitality restored higher, left out as the start before 20270121.
+	-- Before Card Vision's below, which reads that start. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270121 and ns.CardSpotsKeepForImport then
+		ns.CardSpotsKeepForImport(data.settings)
 	end
 	-- (And a card's Settings or Style tab off, one page since 20270117. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270117 and ns.CardPageForImport then

@@ -745,3 +745,6 @@ NEW ON weatherLightningFlat | only where they had that effect on: as strong in l
 NEW ON weatherOldFades | only where they had frost, rain on the lens or Shorter view on: it comes and goes as fast as it did (weatherRowsV1). The user, 2026-12-26: "Mock, then build"
 
 UPDATE atmosphereStartV1 | changes nothing for them: Weather starts off, Audio on CineMode and the Glow's rule just "inn", for new installs and Resets; this writes the old start (Weather on, Audio outside CineMode too, "inn and indoors") wherever a player's settings, saved profiles, reset points and backups say nothing. The user, 2026-12-26: "all new installs/resets only"
+
+UPDATE cardSpotsKeptV1 | keeps what they see: a finished objective starts top left and Vitality restored in the middle again, for new installs and Resets; a player who had the newer spots as the start gets them written in where unset (live, saved profiles, backups, older shared codes; not reset points). The user, 2026-12-26: "Put those two back"
+TYPE cardOffsetY_revived: 0.15 -> "default" | the old start back for new installs and Resets only; the update above writes the 0.15 where a player's was unset. The user, 2026-12-26: "Put those two back"

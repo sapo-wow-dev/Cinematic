@@ -370,10 +370,8 @@ if BY_ID.petAbility then DEFAULTS.cardIconShow_petAbility = true end -- (the abi
 -- (The Sleeping bag line was always in the middle, whatever Align said, till
 -- 2026-12-11: it still starts there. Migrations.lua's sleepBagAlignV1.)
 DEFAULTS.cardAlign_sleepBag = "center"
--- (VITALITY RESTORED starts 15% of the screen's height above the middle since 2026-12-23:
--- the other banners on the Victory style stay in the middle. A player from before keeps the
--- middle: Migrations.lua's revivedHigherKeptV1.)
-DEFAULTS.cardOffsetY_revived = 0.15
+-- (VITALITY RESTORED starts in the middle, as the other banners on the Victory style: 15% higher
+-- in v2.1.73 and v2.1.74 for new installs and Resets, who keep it, Migrations.lua's cardSpotsKeptV1.)
 -- (Entering and Leaving combat with no letterbox up: not shown, since
 -- 2026-11-19; they were the middle of the screen. Migrations.lua's
 -- combatCardsBarOnlyV1.)

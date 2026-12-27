@@ -897,11 +897,11 @@ ns.TestKit.Define({
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil
 		end },
-		-- (2026-12-23, the user: VITALITY RESTORED starts higher, Move up 15% by Cards.lua's
-		-- DEFAULTS.cardOffsetY_revived; Felled, on the same Victory style, stays in the middle.
-		-- Each card's words' middle read off the game's own text, as it shows: the new default
-		-- puts Revived above the middle, a Move up of 0 puts it back, Felled never moves.)
-		{ key = "revivedhigher", title = "in CineMode: VITALITY RESTORED starts above the middle with the new default, at the middle with Move up 0, ENEMY FELLED in the middle", proven = "queue qd8fa, 2026-12-23 (Forever): 6/6", handsOff = true, run = function(r)
+		-- (VITALITY RESTORED with Move up 15%, its start in v2.1.73 and v2.1.74 and kept by who had it;
+		-- in the middle again since 2026-12-26. Felled is on the same Victory style.
+		-- Each card's words' middle read off the game's own text, as it shows: 15% puts Revived
+		-- above the middle, a Move up of 0 puts it back, Felled never moves.)
+		{ key = "revivedhigher", title = "in CineMode: VITALITY RESTORED above the middle with Move up 15%, at the middle with Move up 0, ENEMY FELLED in the middle", proven = "queue qd8fa, 2026-12-23 (Forever): 6/6", handsOff = true, run = function(r)
 			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
 			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
 			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
@@ -938,16 +938,16 @@ ns.TestKit.Define({
 				r:Sleep(1.2)
 				return at
 			end
-			r:Set("cardOffsetY_revived", ns.DEFAULTS.cardOffsetY_revived)
+			r:Set("cardOffsetY_revived", 0.15)
 			local higher = Middle("revived", { name = (ns.SoulsWords("revived")) })
 			r:Set("cardOffsetY_revived", 0)
 			local middle = Middle("revived", { name = (ns.SoulsWords("revived")) })
 			local felled = Middle("felled", { name = (ns.SoulsWords("felled", "Mor'Ladim")) })
 			r:Verdict(higher ~= nil and middle ~= nil and felled ~= nil, "all three cards came up, their words readable")
 			if higher and middle and felled then
-				r:Verdict(higher - middle > 0.12 and higher - middle < 0.18, ("new default: %.3f above Move up 0 (wants about 0.15)"):format(higher - middle))
+				r:Verdict(higher - middle > 0.12 and higher - middle < 0.18, ("Move up 15%%: %.3f above Move up 0 (wants about 0.15)"):format(higher - middle))
 				r:Verdict(math.abs(middle - felled) < 0.02, ("Move up 0 and ENEMY FELLED level (%.3f apart)"):format(math.abs(middle - felled)))
-				r:Verdict(higher > felled + 0.1, "VITALITY RESTORED over ENEMY FELLED by default")
+				r:Verdict(higher > felled + 0.1, "VITALITY RESTORED over ENEMY FELLED with Move up 15%")
 			end
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
 			r.cineAllowed = nil

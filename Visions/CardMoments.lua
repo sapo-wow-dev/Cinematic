@@ -58,10 +58,11 @@ DEFAULTS.cardRevivedOn = true
 -- as Quest progress: off for players from before it, Migrations.lua's
 -- errorCardOffV1; a profile's Reset brings it on.)
 DEFAULTS.cardErrorOn = true
--- (An objective done in the top bar's middle, bigger: on for a new install
--- and a profile's Reset, off for players from before it, Migrations.lua's
--- questDoneCenterOffV1. No row: /run CinematicDB.cardQuestDoneCenter=true.)
-DEFAULTS.cardQuestDoneCenter = true
+-- (An objective done in the top bar's middle, bigger: off again since
+-- 2026-12-26, top left as the counts. On from v2.1.50 to v2.1.74 for new
+-- installs and Resets, who keep it: Migrations.lua's cardSpotsKeptV1.
+-- No row: /run CinematicDB.cardQuestDoneCenter=true.)
+DEFAULTS.cardQuestDoneCenter = false
 
 local SEPARATOR = " · "
 local samples = ns.CardSamples
