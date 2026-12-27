@@ -97,6 +97,7 @@ Ajustes del juego retenidos: cut: floatingCombatTextCombatDamage_v2
 Ajustes del juego retenidos: cut: floatingCombatTextCombatHealing
 Ajustes del juego retenidos: cut: floatingCombatTextCombatHealing_v2
 Ajustes del juego retenidos: cut: floatingCombatTextPetMeleeDamage
+Cursor > Every camera: cut: Vuelo, AFK, Acogedora, Teletransporte, P
 Editor de módulos: cut: 21 more
 Editor de módulos: cut: Atenuar interfaz auto.
 Editor de módulos: cut: Casi siempre

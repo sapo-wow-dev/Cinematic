@@ -167,6 +167,7 @@ ControlsCont > Turning > All on > NPCsNP youyo talkta to: cut: AlwaysAlw
 ControlsCont > Turning > EnemiesEne youyo targettar: cut: AlwaysAlw
 ControlsCont > Turning > NPCsNP youyo talkta to: cut: AlwaysAlw
 CraftCr VisionVis: cut: CastCaCas barbaba, ProfessionProfProfes 
+CursorCur > Every camera: cut: FlightFliFlig, AFKAFAF, CozyCoCoz, TeleT
 DamageDam VisionVis > All on > WhenWh: cut: AlwaysAlw
 DamageDam VisionVis > All on > WhenWh: cut: InstancesInstInstanInstance
 DamageDam VisionVis > WhenWh: cut: AlwaysAlw

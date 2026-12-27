@@ -109,6 +109,7 @@ Configurações do jogo: cut: Placas de guardiões amistosos
 Configurações do jogo: cut: Placas esmaecidas não são clicáveis, 
 Configurações do jogo: cut: Página Placas: placas fora da tela
 Configurações do jogo: past: DropdownButton 130x26 in Configurações do jogo (+26)
+Cursor > Every camera: cut: Voo, LDT, Aconchegante, Teleporte, Panor
 Dicas > All on > Dicas: cut: tipenemy or (tipgather or tipquest or ti
 Dicas > Dicas: cut: tipenemy or (tipgather or tipquest or ti
 Editor de módulos: cut: 21 more

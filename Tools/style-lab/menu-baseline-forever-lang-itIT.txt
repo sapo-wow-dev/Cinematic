@@ -6,6 +6,7 @@ Collegamenti > Links: cut: Effetti benefici e penalizzanti
 Collegamenti > Links: cut: Effetti benefici seguiti
 Collegamenti > Links: cut: Gestore tempi di recupero
 Collegamenti: cut: Barre di salute e potere
+Cursore > Every camera: cut: Volo, AFK, Accogliente, Teletrasporto, P
 Editor dei moduli: cut: 21 more
 Editor dei moduli: cut: Anche Generale e Commercio
 Editor dei moduli: cut: Bande nere e tinta

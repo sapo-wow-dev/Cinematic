@@ -41,7 +41,8 @@ SHORT = [("settings", "Blank Slate+forge", "style,nameplates,hud,cinemode,interf
 CODE = ROOT   # where the pieces run (the copy's folder)
 ART = (".tga", ".blp", ".png", ".jpg", ".ogg", ".mp3", ".wav", ".ttf", ".psd", ".zip", ".docx", ".pdf")
 # (A change the planted break always shows with, on both clients.)
-PLANT = ("brokenvalues", "Blank Slate+forge", "ufTexture")
+# (stylexx: a page is only drawn with "style" among the words; it names no setting itself.)
+PLANT = ("brokenvalues", "Blank Slate+forge", "stylexx,uftexture")
 
 
 def freeze():

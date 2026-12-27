@@ -145,6 +145,8 @@ Base: v2.1.74
 | music-demo-retail | client=retail demo=atmoAudio music=off | didn't start | music=0 volume=0.40 kept=0.40 |
 | music-demo-retail | client=retail demo=atmoAudio music=on | didn't start | music=1 volume=0.40 kept=0.40 |
 | show-list-reset-forever | client=forever page=Self Text Style row=own | reset | no-rows |
+| show-list-reset-forever | client=forever page=Standard Frames row=own | reset | no-rows |
+| show-list-reset-retail | client=retail page=Standard Frames row=own | reset | no-rows |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |
