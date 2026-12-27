@@ -73,4 +73,5 @@ end
 ns.db = real
 -- luacheck: pop
 print(("weather rows, %s: %d pass, %d fail"):format(client, pass, fail))
-if fail > 0 then os.exit(1) end
+if fail > 0 or pass == 0 then os.exit(1) end
+print("all passed")

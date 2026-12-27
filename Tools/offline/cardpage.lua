@@ -175,7 +175,8 @@ Check("Revived, moved: no longer raised", ns.CardRaw("revived", "OffsetY") == 0,
 Clean()
 P.Go("card", "revived")
 P.PutSpot("banner")
-Check("Revived where it is: raised as it comes", ns.CardRaw("revived", "OffsetY") == ns.DEFAULTS[ns.CardKey("OffsetY", "revived")])
+Check("Revived where it is: as high as it comes", Value("OffsetY", "revived") == ns.DEFAULTS[ns.CardKey("OffsetY", "revived")],
+	Value("OffsetY", "revived"))
 -- (And by a drag: the pointer let go over each.)
 local mouse = { 0, 0 }
 _G.GetCursorPosition = function() return mouse[1], mouse[2] end

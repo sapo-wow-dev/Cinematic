@@ -42,7 +42,7 @@ local result = Matrix.Run({
 	cell = Draw,
 	-- (Moved past the edge: in the bar as if not moved. The rest where Move up puts it.)
 	expect = function(c)
-		local up = c.up == "ships" and (c.card == "revived" and "15" or "0") or c.up
+		local up = c.up == "ships" and "0" or c.up -- (Vitality restored too since 2026-12-26: it came 15% higher)
 		if c.place == "screen" then return tostring((c.layout == "title" and 62 or 64) + tonumber(up)) end
 		return (c.place == "top" and { ["-15"] = "84", ["-2"] = "97", ["0"] = "98", ["2"] = "101", ["15"] = "98" }
 			or { ["-15"] = "2", ["-2"] = "-1", ["0"] = "2", ["2"] = "3", ["15"] = "16" })[up]

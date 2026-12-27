@@ -90,6 +90,11 @@ end
 Check("a kit test", ns.TestKit.Has("whychanges") ~= nil)
 ns.TestKitRun("whychanges full")
 Advance(60)
+-- (The report step asks for Ctrl+C: its button, as the stand-in has no keyboard.)
+local running = ns.TestKit.Running()
+Check("the report step asks for Ctrl+C", running ~= nil and running.waiting ~= nil)
+if running and running.waiting then running.waiting.answer("button", "I pressed it") end
+Advance(10)
 fight = true
 Advance(5)
 fight = false
@@ -104,7 +109,7 @@ for _, line in ipairs(log) do
 end
 Check("no Lua error", not bad, bad)
 Check("step 2 names the stand-in", named)
-Check("step 3 runs to its cost line", fought)
+Check("the fight step runs to its cost line", fought)
 Check("ran to its DONE", done ~= nil, done)
 print(fails == 0 and "all checks passed" or (fails .. " check(s) failed"))
 os.exit(fails == 0 and 0 or 1)

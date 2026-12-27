@@ -14,6 +14,7 @@ Base: v2.1.74
 - Turning to your target is off on a new install; nobody's own changes.
 - A card's icon on the left no longer overlaps its words.
 - Minimap and Personal Resources styles: a change made in a fight finishes as it ends (190ac130).
+- The Weather page has Hide in fights, new and off to start (d6035154): on, no shorter view in a fight.
 
 ## Who relies on the old behavior
 - Players: the changes above are what they see; each was read in the checkup's review.
@@ -147,6 +148,7 @@ Base: v2.1.74
 | show-list-reset-forever | client=forever page=Self Text Style row=own | reset | no-rows |
 | show-list-reset-forever | client=forever page=Standard Frames row=own | reset | no-rows |
 | show-list-reset-retail | client=retail page=Standard Frames row=own | reset | no-rows |
+| rainview-page | page=on effects=on cine=on rain=yes fight=yes-hidden | in | out |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |

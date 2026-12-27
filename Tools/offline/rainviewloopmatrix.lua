@@ -84,6 +84,9 @@ Matrix.Run({
 		local raining = false
 		ns.WeatherNow = function() if raining then return "rain", 1 end end
 		db.weatherRainOn, db.weatherRainView = true, true
+		-- (The same rain for the code up to v2.1.74, one setting for all weathers, so a run against it compares.)
+		ns.BadWeatherIntensity = function() return raining and 1 or 0 end
+		db.rainViewOn, db.rainViewScale = true, 1
 		-- (From yours each cell: out of CineMode, all the way back out.)
 		db.weatherRainViewStrength, db.weatherPage, ns.lastCinematic = 1, true, false
 		Run(12)
@@ -94,6 +97,7 @@ Matrix.Run({
 			ns.PreviewRainView(1) -- (the Weather page's Preview: in at once, out after its second)
 		end
 		db.weatherRainViewStrength = c.scale == "up" and 1 or 0
+		db.rainViewScale = db.weatherRainViewStrength
 		ns.lastCinematic = c.cine == "on"
 		raining = c.rain == "yes"
 		Run(2)
@@ -101,6 +105,7 @@ Matrix.Run({
 		local view = cvars.horizonStart == "3000" and "yours" or "in"
 		-- (Put back for the next cell.)
 		db.weatherRainViewStrength, db.weatherPage, ns.lastCinematic, raining = 1, true, false, false
+		db.rainViewScale = 1
 		Run(12)
 		return ("loop=%s view=%s"):format(loop and "on" or "off", view)
 	end,

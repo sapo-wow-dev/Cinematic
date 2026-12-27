@@ -32,10 +32,13 @@ Matrix.Run({
 		ns.lastCinematic = c.cine == "on"
 		db.weatherHideInFights = c.fight == "yes-hidden"
 		InCombatLockdown = function() return c.fight ~= "no" end -- luacheck: ignore 121
-		local real = ns.WeatherNow
+		local real, intensity = ns.WeatherNow, ns.BadWeatherIntensity
 		ns.WeatherNow = function() if c.rain == "yes" then return "rain", 1 end end
+		-- (The same rain for the code up to v2.1.74, one setting for all weathers, so a run against it compares.)
+		db.rainViewOn, db.rainViewScale = true, 1
+		ns.BadWeatherIntensity = function() return c.rain == "yes" and 1 or 0 end
 		local _, want = ns.RainViewDebug()
-		ns.WeatherNow = real
+		ns.WeatherNow, ns.BadWeatherIntensity = real, intensity
 		ns.lastCinematic = false
 		return (want or 0) > 0 and "in" or "out"
 	end,

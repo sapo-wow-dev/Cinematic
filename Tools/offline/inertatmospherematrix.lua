@@ -177,6 +177,7 @@ local function Baseline()
 	db.tintPreset, db.tintStrength, db.zonePresets, db.zoneTintStrength = "zonetime", 0, {}, {}
 	db.vignette, db.vignetteStrength = false, 0
 	db.weatherRainOn, db.weatherRainTint, db.weatherRainTintStrength = false, false, 0
+	db.weatherTint, db.weatherTintStrength = false, 0 -- (the names up to v2.1.74, so a run against it compares)
 	db.innGlow, db.innGlowAmount, db.mapDim = false, 0, 0
 	db.deathScreen, ns.deathVisionTest = false, nil
 	db.lowHealth, db[ns.VITALS_HEALTH_TAB], db.lowHealthEdges, db.lowHealthAlways = false, false, false, true
@@ -225,7 +226,10 @@ if ns.tintGate then ns.tintGate.time, ns.tintGate.zone, ns.tintGate.color = true
 local TINT = {
 	tint = function(state) db.tintPreset, db.tintStrength = "night", state == "picked" and 1 or 0 end,
 	vignette = function(state) db.vignette, db.vignetteStrength = true, state == "picked" and 0.3 or 0 end,
-	weather = function(state) db.weatherRainOn, db.weatherRainTint, db.weatherRainTintStrength = true, true, state == "picked" and 0.5 or 0 end,
+	weather = function(state)
+		db.weatherRainOn, db.weatherRainTint, db.weatherRainTintStrength = true, true, state == "picked" and 0.5 or 0
+		db.weatherTint, db.weatherTintStrength = true, db.weatherRainTintStrength
+	end,
 	inn = function(state) db.innGlow, db.innGlowAmount = true, state == "picked" and 0.05 or 0 end,
 	map = function(state) db.mapDim = state == "picked" and 0.5 or 0 end,
 }

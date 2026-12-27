@@ -275,8 +275,8 @@ Run("whytest upgrades")
 Advance(60)
 done = Has(Log("whytestTest"), "DONE: ")
 Check("whytest upgrades: ran to its DONE", done ~= nil, done)
-Check("whytest upgrades: its top line and chips logged", Has(Log("whytestTest"), "top line: ") ~= nil
-	and Has(Log("whytestTest"), "chips: ") ~= nil, Has(Log("whytestTest"), "top line"))
+Check("whytest upgrades: its top line and lists logged", Has(Log("whytestTest"), "top line: ") ~= nil
+	and Has(Log("whytestTest"), " lists: ") ~= nil, Has(Log("whytestTest"), "top line"))
 Check("whytest upgrades: no tick error", Has(Log("whytestTest"), "tick error") == nil, Has(Log("whytestTest"), "tick error"))
 Check("whytest upgrades: its verdict", Has(Log("whytestTest"), "verdict %u+ upgrades:") ~= nil,
 	Has(Log("whytestTest"), "verdict"))

@@ -60,6 +60,7 @@ local function Gathered()
 	fighting = false
 	return out
 end
+local cells = 0
 for _, each in ipairs({ "city", "target", "fight", "off" }) do
 	state = each
 	local all = Gathered()
@@ -71,6 +72,10 @@ for _, each in ipairs({ "city", "target", "fight", "off" }) do
 		if #list > 0 then
 			Matrix.Run({ name = "whylist-" .. tab, fixed = { client = client, state = each }, dims = { { "row", list } },
 				cell = function(c) return made[c.row] end })
+			cells = cells + #list
 		end
 	end
 end
+-- (No pins, so nothing to fail but a row that couldn't be made: the release checks look for this end.)
+if cells == 0 then print("FAIL no row made a cell") os.exit(1) end
+print(cells .. " cells made, all passed")
