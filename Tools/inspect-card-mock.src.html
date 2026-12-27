@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inspect card, one reason first</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONT*/
+/* colors: ns.LOOK_C and UI/WhyList.lua's; the card 352 wide, as today's, as tall as what's in it */
+:root{color-scheme:dark;--raised:#1c1c1f;--edge:#3d3d42;--gold:#ffd100;--soft:#c7c7c7;--dim:#929297;--green:#35d04c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0c0d10;color:#eee;font:15px/1.35 MarcellusHere,Georgia,serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+#bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:14px 12px;font-size:14px}
+#bar button{border:1px solid var(--edge);border-radius:8px;padding:6px 12px;background:var(--raised);color:var(--soft)}
+#bar .on{border-color:#a0a0a6;color:#fff;background:#2c2c30}
+#game{position:relative;height:720px;max-width:1240px;margin:0 auto;background:center/cover;overflow:hidden}
+#top{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#000000bf;color:var(--gold);padding:8px 12px;font-size:14px;white-space:nowrap}
+.f{position:absolute;border:1px dashed #ffffff40;color:#ffffff90;font-size:12px;display:grid;place-items:center;text-align:center;background:#0003}
+.f.up{border:1px solid #ffffff70;color:#fff;background:#0b0b0e99}
+.f:hover{border-color:#ffd100a0}.f.sel{border:2px solid var(--gold);background:#ffd1001f}
+#card{position:absolute;width:352px;max-width:calc(100% - 16px);background:#121214f7;border:1px solid #57575c;border-radius:12px;padding:0 16px 14px;font-size:14px;user-select:none}
+.head{height:50px;display:flex;align-items:center;gap:6px}
+h1{font-weight:400;font-size:20px;margin:0;color:var(--gold);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{width:28px;height:28px;text-align:center;color:var(--soft);font-size:17px}.ic:hover{color:#fff}
+#dots{letter-spacing:1px;line-height:18px;padding-bottom:7px}
+.by{color:var(--dim);font-size:13px;margin:-7px 0 9px}
+.st{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:13px}
+.dot{width:7px;height:7px;border-radius:50%;background:#4d4d53;flex:none}.dot.up{background:var(--green)}.dot.part{background:var(--gold)}
+.big{display:block;width:100%;color:#fff;font-size:18px;line-height:1.3;margin:3px 0 0}
+button.big:hover{color:var(--gold)}
+.box{background:var(--raised);border:1px solid var(--edge);border-radius:10px;padding:3px 0;margin-top:11px;overflow:hidden}
+.r{display:flex;align-items:center;gap:10px;min-height:31px;width:100%;padding:4px 12px;color:var(--dim)}
+button.r:hover{background:#ffffff0a;color:#fff}.r.yes{color:#fff}
+.r.all{color:#fff;min-height:36px}.r+.all{border-top:1px solid #ffffff14}
+.sw{width:32px;height:16px;border-radius:8px;background:#333336;border:1px solid #55555a;position:relative;margin-left:auto;flex:none}
+.sw::after{content:"";position:absolute;top:1px;left:1px;width:12px;height:12px;border-radius:50%;background:#aaa}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on::after{left:17px;background:#ebf7eb}
+.go{color:var(--gold);font-size:13.5px;margin:12px 0 0 2px;display:block}.go:hover{color:#fff}
+#menu{position:absolute;right:16px;top:42px;z-index:9;background:#0d0d0ff8;border:1px solid #57575c;border-radius:8px;padding:6px 0;min-width:130px}
+#menu button{display:block;width:100%;padding:5px 14px}#menu button:hover{background:#ffffff14}
+#note{position:absolute;left:18px;bottom:16px;font-size:14px;text-shadow:0 1px 2px #000,0 0 3px #000}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="game">
+<div id="top">Inspect: click any frame to see why it's showing or hidden. Right-click or Escape to stop.</div>
+<div id="frames"></div>
+<div id="card"></div>
+<div id="note" hidden></div>
+</div>
+<script>
+{
+const ART=/*DATA*/{},$=id=>document.getElementById(id);
+// place: x, y, w, h in %. on: what shows it now, held: what keeps it hidden (each: words), off: what else would.
+// always: the Always show switch is there. by: the line under the title, only for what isn't one of our rows.
+const M="Mouse over it",FR={
+ count:{n:"Countdown",at:[43,24,14,9],s:"up",on:["Always is ticked"],page:"Interface > Timers",log:1},
+ bar:{n:"Action bar 1",at:[33,90,34,7],s:"",off:["In combat","Enemy targeted",M],page:"Interface > Action Bars",log:1,always:1},
+ player:{n:"Player frame",at:[24,70,14,9],s:"up",on:["Health under 95%"],off:["In combat","Enemy targeted",M],page:"Interface > Unit Frames",log:1,always:1},
+ tot:{n:"Target of target",at:[70,79,9,5],s:"",held:["It goes with the Target row, which is hidden"],page:"Interface > Unit Frames",log:1},
+ map:{n:"Minimap",at:[86,8,12,20],s:"up",on:["Keep open: a tracked quest","Keep open: indoors, and you're inside"],off:[M],page:"Interface > Minimap",log:1,always:1},
+ other:{n:"LootHelperFrame",at:[82,68,16,20],s:"game",state:"Not faded",by:"Made by LootHelper",on:["LootHelper isn't a supported addon, so Cinematic leaves its frames as they are"],off:["/cine add LootHelperFrame fades it in CineMode"],page:"Interface > Addons"}};
+let sel,forced=new Set(),timer;
+const up=k=>forced.has(k)||FR[k].s!=="";
+function say(t){clearTimeout(timer);$("note").textContent=t;$("note").hidden=false;timer=setTimeout(()=>$("note").hidden=true,2200)}
+function draw(){
+ $("bar").innerHTML=Object.entries(FR).map(([k,f])=>`<button class="${k===sel?"on":""}" data-k="${k}">${f.n}</button>`).join("");
+ $("frames").innerHTML=Object.entries(FR).map(([k,f])=>`<button class="f ${up(k)?"up":""} ${k===sel?"sel":""}" data-k="${k}" style="left:${f.at[0]}%;top:${f.at[1]}%;width:${f.at[2]}%;height:${f.at[3]}%">${f.n}</button>`).join("");
+ const c=$("card");c.hidden=!sel;if(!sel)return;
+ const f=FR[sel],on=forced.has(sel)?["Always is ticked",...(f.on||[])]:f.on||[],held=f.held||[],off=f.off||[];
+ const lead=on[0]||held[0]||"Until one of these",more=[...on,...held].slice(1);
+ const isUp=up(sel),line=(t,yes)=>`<button class="r ${yes?"yes":""}" data-go="1"><span class="dot ${yes?"up":""}"></span>${t}</button>`;
+ const rows=more.map(t=>line(t,1)).join("")+off.map(t=>line(t)).join("")+(f.always?`<div class="r all">Always show<button class="sw ${forced.has(sel)?"on":""}" id="always" role="switch" aria-checked="${forced.has(sel)}" aria-label="Always show"></button></div>`:"");
+ c.innerHTML=`<div class="head"><h1>${f.n}</h1><button class="ic" id="dots" aria-label="More">...</button><button class="ic" id="x" aria-label="Close">x</button></div>
+ ${f.by?`<div class="by">${f.by}</div>`:""}
+ <div class="st"><span class="dot ${f.s==="game"?"part":isUp?"up":""}"></span>${f.state||(isUp?"Showing":"Hidden")}</div>
+ ${on[0]||held[0]?`<button class="big" data-go="1">${lead}</button>`:`<div class="big">${lead}</div>`}
+ ${rows?`<div class="box">${rows}</div>`:""}
+ <button class="go" data-go="1">Settings: ${f.page.replace(">","&gt;")}</button>
+ <div id="menu" hidden>${f.log?`<button data-say="Opens its log beside the Why window">Log</button>`:""}<button data-say="Prints these lines to chat">Print to chat</button></div>`;
+ place()}
+// (beside the frame, on the side with more room: as PlaceCard does)
+function place(){if(!sel)return;const c=$("card"),f=FR[sel];
+ const g=$("game"),W=g.clientWidth,H=g.clientHeight,[x,y,w,h]=f.at,l=x/100*W,r=(x+w)/100*W;
+ const left=(l+r)/2>W/2?l-16-c.offsetWidth:r+16,mid=(y+h/2)/100*H-c.offsetHeight/2;
+ c.style.left=Math.max(8,Math.min(left,W-c.offsetWidth-8))+"px";c.style.top=Math.max(8,Math.min(mid,H-c.offsetHeight-8))+"px"}
+document.addEventListener("click",e=>{const b=e.target.closest("button"),m=$("menu"),was=m&&!m.hidden;if(m)m.hidden=true;if(!b)return;
+ if(b.dataset.k){sel=b.dataset.k;return draw()}
+ if(b.id==="dots"){m.hidden=was;return}
+ if(b.id==="x"){sel=null;return draw()}
+ if(b.id==="always"){forced.has(sel)?forced.delete(sel):forced.add(sel);return draw()}
+ if(b.dataset.say)return say(b.dataset.say);
+ if(b.dataset.go)say("Opens "+FR[sel].page+" at its setting")});
+addEventListener("resize",place);
+$("game").style.backgroundImage=`url(${ART.scene})`;
+sel=Object.keys(FR)[+location.hash.slice(1)||0];draw();
+}
+</script>
+</body>
+</html>

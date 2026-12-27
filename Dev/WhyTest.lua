@@ -894,7 +894,7 @@ ns.TestKit.Define({
 					r:Sleep(1)
 					r:Log(("%s card: %s | %s"):format(key, Bare(card.title:GetText()), Bare(card.row:GetText())))
 					for _, line in ipairs(card.lines) do
-						if line:IsShown() then r:Log(("   %s | %s"):format(Bare(line.text:GetText()), Bare(line.where:GetText()))) end
+						if line:IsShown() then r:Log(("   %s | %s"):format(Bare(line.text:GetText()), tostring(line.page))) end
 					end
 					r:Shot("whylinks card " .. key)
 					Landing(r, "card button", key, function() card.open:Click() end)
@@ -928,6 +928,130 @@ ns.TestKit.Define({
 			end)) do button = each end
 			if not button then return r:Fail("no Settings link for the Player frame's row in the window") end
 			Landing(r, "window button", "player", function() button:Click() end)
+		end },
+	},
+})
+
+-- /cine debug inspectcard: Inspect's card as it's drawn (UI/Why.lua; mock Tools/inspect-card-mock.src.html): real frames,
+-- then one answer of each kind given to it, every piece inside the card and under the one before, the "..." list, and
+-- Always show really bringing a hidden frame up and putting it back. Hands off. Offline: inspectcard.lua.
+local function Tidy(r, what, card)
+	local Num, off = ns.TestSteps.Num, {}
+	local left, right, low = Num(card:GetLeft()), Num(card:GetRight()), Num(card:GetBottom())
+	local last, lastName = Num(card.title:GetBottom()), "title"
+	local function Piece(name, region, below)
+		if not region:IsVisible() then return end
+		local l, rt, t, b = Num(region:GetLeft()), Num(region:GetRight()), Num(region:GetTop()), Num(region:GetBottom())
+		if not (l and rt and t and b and left and right and low and last) then off[#off + 1] = name .. " unreadable" return end
+		if l < left + 8 or rt > right - 8 or b < low + 4 then off[#off + 1] = name .. " outside" end
+		if below and t > last + 1 then off[#off + 1] = ("%s over %s by %.1f"):format(name, lastName, t - last) end
+		if region.IsTruncated and region:IsTruncated() then off[#off + 1] = name .. " cut" end
+		if below then last, lastName = b, name end
+	end
+	if Bare(card.row:GetText()) ~= "" then
+		Piece("by", card.row, true)
+	else -- (q557d: every card kept the by line's room, 16 more)
+		local gap = ns.TestSteps.Gap(card.title:GetBottom(), card.status:GetTop())
+		if not gap or gap > 20 then off[#off + 1] = "a gap under the title: " .. tostring(gap) end
+	end
+	Piece("state", card.status, true)
+	for i, line in ipairs(card.lines) do if line:IsShown() then Piece("line " .. i, line.text, true) end end
+	Piece("Always show", card.always, true)
+	Piece("switch", card.switch)
+	Piece("Settings", card.open.text, true)
+	Piece("title", card.title)
+	r:Verdict(#off == 0, ("%s: every piece in its place%s"):format(what, #off > 0 and " (" .. table.concat(off, ", ") .. ")" or ""))
+end
+local function Say(r, what, card)
+	r:Log(("%s: %s | %s"):format(what, Bare(card.title:GetText()), Bare(card.status:GetText())))
+	for _, line in ipairs(card.lines) do
+		if line:IsShown() then r:Log(("   [%s] %s | %s"):format(tostring(line.state), Bare(line.text:GetText()), tostring(line.page))) end
+	end
+	r:Log("   " .. Bare(card.open.text:GetText()) .. (card.switch:IsShown() and " | Always show " .. (card.switch.on and "on" or "off") or ""))
+end
+local CARD_KINDS = {
+	{ "always", "shown", { { state = "on", text = "Always is ticked", word = "Always", at = 0, page = "HUD:interface" } } },
+	{ "waiting", "hidden", { { state = "off", text = "a", word = "In combat", at = 1, page = "HUD:bars" },
+		{ state = "off", text = "b", word = "Enemy targeted", at = 2, page = "HUD:bars" }, { state = "off", text = "c", word = "Mouse over it", at = 9, page = "HUD:bars" } } },
+	{ "long", "hidden", { { state = "block", page = "HUD:units",
+		text = "Heal Vision shows it while they're hurt, hides it at full health (the game won't say their health now)" },
+		{ state = "off", text = "Keep open: tracking a quest (none tracked)", page = "Minimap" },
+		{ state = "off", text = "/cine add LootHelperFrame fades it in CineMode, or add it on Addons > Find frames", page = "Advanced Frames" } } },
+}
+ns.TestKit.Define({
+	name = "inspectcard",
+	key = "inspectCardTest",
+	title = "Inspect's card",
+	about = "/cine why pick's card in the Why window's look: hands off",
+	needs = "Out of a fight",
+	cineMode = true,
+	gamepad = false,
+	files = { "UI/Why.lua", "UI/WhyList.lua", "UI/WhyPanel.lua" },
+	finish = function()
+		if ns.whyPicking then ns.ToggleInspect() end
+	end,
+	steps = {
+		{ key = "real", title = "real frames", run = function(r)
+			for _, key in ipairs({ "player", "minimap", "chat", "mainbar", "quests" }) do
+				local entry = EntryOfRow(key)
+				if not entry then
+					r:Log(key .. ": no such frame on this character")
+				else
+					local card = ns.WhyCardForTest(entry)
+					r:Sleep(1)
+					Say(r, key, card)
+					Tidy(r, key, card)
+					r:Verdict(card.lines[1]:IsShown(), key .. ": it has a main reason")
+					r:Shot("inspectcard " .. key)
+				end
+			end
+		end },
+		{ key = "kinds", title = "an answer of each kind, and the ... list", run = function(r)
+			local card
+			for _, kind in ipairs(CARD_KINDS) do
+				card = ns.WhyCardForTest({ unit = true, title = "Test frame", status = kind[2], reasons = kind[3] })
+				r:Sleep(0.5)
+				Say(r, kind[1], card)
+				Tidy(r, kind[1], card)
+				r:Shot("inspectcard " .. kind[1])
+			end
+			card = ns.WhyCardForTest(EntryOfRow("player") or EntryOfRow("minimap"))
+			r:Sleep(0.5)
+			card.dots:Click()
+			r:Verdict(card.menu:IsVisible() and card.print:IsVisible() and card.changes:IsVisible(), "...: Print to chat and Log are listed")
+			r:Shot("inspectcard menu")
+			card.menu:Hide()
+		end },
+		{ key = "always", title = "Always show brings a hidden frame up and back",
+			proven = "inspectcard run 1 (q557d): Action bar 5 up and hidden again, its ticks as they were", run = function(r)
+			local order, first = ns.why.RowEntries()
+			local key, card
+			for _, each in ipairs(order) do
+				if first[each].onScreen then
+					card = ns.WhyCardForTest(first[each].entry)
+					r:Sleep(0.4)
+					if card.alwaysKey == each and card.status:GetText() == ns.L["Hidden"] then key = each break end
+				end
+			end
+			if not key then return r:Skip("no hidden frame with the switch here") end
+			local before = ns.db.cineShow[key]
+			card.switch:Click()
+			r:Sleep(2)
+			Say(r, key .. " on", card)
+			r:Verdict(card.status:GetText() == ns.L["Showing"] and card.switch.on, key .. ": switched on, it shows")
+			Tidy(r, key .. " on", card)
+			r:Shot("inspectcard always on")
+			card.switch:Click()
+			r:Sleep(2.5)
+			Say(r, key .. " off", card)
+			r:Verdict(ns.db.cineShow[key] == before and not card.switch.on, key .. ": switched off, its ticks are as they were")
+			r:Verdict(card.status:GetText() == ns.L["Hidden"], key .. ": hidden again")
+		end },
+		{ key = "close", title = "x closes it", proven = "inspectcard run 1 (q557d)", run = function(r)
+			local _, card = ns.why.Picked()
+			card = card or ns.WhyCardForTest(EntryOfRow("player") or EntryOfRow("minimap"))
+			card.close:Click()
+			r:Verdict(not card:IsShown() and not ns.whyPicking, "the x closes the card and Inspect")
 		end },
 	},
 })
@@ -971,7 +1095,7 @@ ns.TestKit.Define({
 			for _, line in ipairs(card.lines) do
 				if line:IsShown() then
 					lines = lines + 1
-					r:Log(("   %s | %s"):format(Bare(line.text:GetText()), Bare(line.where:GetText())))
+					r:Log(("   %s | %s"):format(Bare(line.text:GetText()), tostring(line.page)))
 				end
 			end
 			r:Verdict(picked == got and card:IsShown() and lines > 0, ("the unit's card is up with its reasons (%d)"):format(lines))

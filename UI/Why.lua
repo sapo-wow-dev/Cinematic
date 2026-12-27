@@ -9,11 +9,6 @@ local CreateFrame, _, C_Timer = ns.TimedFile("UI/Why.lua")
 local L = ns.L
 
 local NONE = {}
-local ICON = {
-	on = "Interface\\RaidFrame\\ReadyCheck-Ready",
-	off = "Interface\\RaidFrame\\ReadyCheck-Waiting",
-	block = "Interface\\RaidFrame\\ReadyCheck-NotReady",
-}
 local GREEN, GREY, GOLD = "|cff8fe39a", "|cff9d9585", "|cffffd100"
 
 local function Plain(value)
@@ -1199,7 +1194,12 @@ function MakeBox()
 	return frame
 end
 
-local LINE_WIDTH = 300
+local CARD_INNER, LEAD_TALL = 320, 44 -- (a main reason taller than that, about two lines, says its short form)
+local CARD_REST = 2 -- (other reasons that aren't a word: more of them wait behind "N more", as in the Why window)
+local CARD_GRAY = { 0.565, 0.565, 0.585 }
+local DOT_UP, DOT_STOP, DOT_DOWN = { 0.21, 0.82, 0.3 }, { 1, 0.42, 0.35 }, { 0.33, 0.33, 0.36 }
+local DOT_PART = { 1, 0.82, 0 }
+local STATE_DOT = { shown = DOT_UP, partly = DOT_PART, game = DOT_PART, unmanaged = DOT_PART }
 local Stop, Refresh -- (below)
 
 -- (setting: the id of what the line is about, its row or a setting: its page opened there, glowing. In a
@@ -1220,50 +1220,46 @@ end
 local function ReasonLine(index)
 	local line = card.lines[index]
 	if line then return line end
-	line = CreateFrame("Button", nil, card)
-	line.icon = line:CreateTexture(nil, "ARTWORK")
-	line.icon:SetSize(14, 14)
-	line.icon:SetPoint("TOPLEFT", 0, -1)
-	line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	line.text:SetPoint("TOPLEFT", line.icon, "TOPRIGHT", 6, 1)
-	line.text:SetWidth(LINE_WIDTH)
-	line.text:SetJustifyH("LEFT")
-	line.where = line:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	line.where:SetPoint("TOPLEFT", line.text, "BOTTOMLEFT", 0, -2)
-	line.where:SetWidth(LINE_WIDTH)
-	line.where:SetJustifyH("LEFT")
-	local glow = line:CreateTexture(nil, "HIGHLIGHT")
-	glow:SetAllPoints()
-	glow:SetColorTexture(1, 0.82, 0, 0.08)
+	local D, lead = ns.whyDraw, index == 1
+	line = CreateFrame("Button", nil, lead and card or card.box)
+	line.text = D.Text(line, lead and "GameFontHighlightLarge" or "GameFontHighlight")
+	line.text:SetWordWrap(true)
+	if lead then
+		line.text:SetPoint("TOPLEFT")
+		line.text:SetWidth(CARD_INNER)
+	else
+		line.dot = D.Dot(line, 7)
+		line.dot:SetPoint("LEFT", line, "TOPLEFT", 11, -14)
+		line.text:SetPoint("TOPLEFT", 28, -7)
+		line.text:SetWidth(CARD_INNER - 40)
+	end
+	-- (Kept lit while the mouse is on it: the card fills itself again four times a second.)
+	function line.Paint()
+		if line.over and (line.page or line.more) then
+			line.text:SetTextColor(1, 0.82, 0)
+		elseif line.state == "off" then
+			line.text:SetTextColor(CARD_GRAY[1], CARD_GRAY[2], CARD_GRAY[3])
+		else
+			line.text:SetTextColor(1, 1, 1)
+		end
+	end
+	line:SetScript("OnEnter", function(self) self.over = true self.Paint() end)
+	line:SetScript("OnLeave", function(self) self.over = nil self.Paint() end)
 	line:SetScript("OnClick", function(self)
-		if self.page then OpenPage(self.page, self.setting) end
+		if self.more then
+			card.allOf = picked
+			Refresh()
+		elseif self.page then
+			OpenPage(self.page, self.setting)
+		end
 	end)
 	card.lines[index] = line
 	return line
 end
 
-local function Heading(text, anchor, gap)
-	card.headingsUsed = card.headingsUsed + 1
-	local heading = card.headings[card.headingsUsed]
-	if not heading then
-		heading = card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-		heading:SetJustifyH("LEFT")
-		card.headings[card.headingsUsed] = heading
-	end
-	heading:ClearAllPoints()
-	heading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
-	heading:SetText(text)
-	heading:Show()
-	return heading
-end
-
-local function CardButton(text, onClick)
-	local button = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
-	button:SetSize(101, 24) -- (three in the card's width)
-	button:SetText(text)
-	button:SetScript("OnClick", onClick)
-	if ns.SkinButton then ns.SkinButton(button) end
-	return button
+local function StateWord(status)
+	return status == "shown" and L["Showing"] or status == "hidden" and L["Hidden"] or status == "partly" and L["Partly shown"]
+		or status == "game" and L["Set by the game"] or status == "unmanaged" and L["Not faded"] or L["Unknown"]
 end
 
 local function PrintCard()
@@ -1277,49 +1273,78 @@ local function PrintCard()
 end
 
 local function MakeCard()
-	card = CreateFrame("Frame", "CinematicInspectCard", UIParent, BackdropTemplateMixin and "BackdropTemplate")
+	-- (The Why window's look and pieces, UI/WhyList.lua: mock Tools/inspect-card-mock.src.html, 2026-12-27.)
+	local D, C = ns.whyDraw, ns.CardColors()
+	card = D.Shell("CinematicInspectCard", "", CARD_INNER + 32, 100, StopByHand)
 	card:SetFrameStrata("TOOLTIP")
-	card:SetWidth(LINE_WIDTH + 52)
 	card:SetClampedToScreen(true)
-	card:EnableMouse(true)
-	if card.SetBackdrop then
-		card:SetBackdrop({
-			bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-			tile = true, tileSize = 16, edgeSize = 16,
-			insets = { left = 4, right = 4, top = 4, bottom = 4 },
-		})
+	card.title:SetPoint("TOPRIGHT", -76, -17)
+	card.row = D.Text(card, "GameFontHighlightSmall")
+	card.row:SetPoint("TOPLEFT", 16, -42)
+	card.row:SetWidth(CARD_INNER)
+	card.row:SetTextColor(CARD_GRAY[1], CARD_GRAY[2], CARD_GRAY[3])
+	card.dot = D.Dot(card, 8)
+	card.status = D.Text(card, "GameFontHighlightSmall")
+	card.status:SetPoint("LEFT", card.dot, "RIGHT", 7, 0)
+	card.status:SetTextColor(C.SOFT[1], C.SOFT[2], C.SOFT[3])
+	card.lines = {}
+	card.box = CreateFrame("Frame", nil, card)
+	card.box:SetWidth(CARD_INNER)
+	ns.CardBox(card.box, C.RAISED, C.EDGE, 10)
+	card.rule = D.Hair(card.box)
+	card.always = D.Text(card.box, "GameFontHighlight")
+	card.always:SetText(L["Always show"])
+	card.switch = D.Switch(card.box, function()
+		if card.alwaysKey then ns.WhySetAlways(card.alwaysKey) end
+		Refresh()
+	end)
+	card.open = D.Link(card, "", function() OpenPage(card.page, card.setting) end)
+
+	-- "...": a small list of the card's own. (The game's menus come up under the card.)
+	card.menu = CreateFrame("Frame", nil, card)
+	card.menu:SetFrameLevel(card:GetFrameLevel() + 30)
+	card.menu:EnableMouse(true)
+	ns.CardBox(card.menu, { 0.05, 0.05, 0.06, 0.98 }, { 0.34, 0.34, 0.36 }, 8)
+	card.menu:Hide()
+	local wide = 0
+	local function Choice(words, click)
+		local choice = CreateFrame("Button", nil, card.menu)
+		choice.text = D.Text(choice, "GameFontHighlight")
+		choice.text:SetPoint("LEFT", 12, 0)
+		choice.text:SetText(words)
+		wide = math.max(wide, choice.text:GetStringWidth() + 24)
+		D.Flat(choice, 1, 1, 1, 0.08, "HIGHLIGHT")
+		choice:SetHeight(26)
+		choice:SetPoint("LEFT", 1, 0)
+		choice:SetPoint("RIGHT", -1, 0)
+		choice:SetScript("OnClick", function()
+			card.menu:Hide()
+			click()
+		end)
+		return choice
 	end
-	if ns.SkinWindow then ns.SkinWindow(card) end
-	card.title = card:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	card.title:SetPoint("TOPLEFT", 16, -14)
-	card.title:SetPoint("RIGHT", card, "RIGHT", -110, 0)
-	card.title:SetJustifyH("LEFT")
-	card.status = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	card.status:SetPoint("TOPRIGHT", -34, -16)
-	local close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
-	if ns.SkinClose then ns.SkinClose(close) end
-	close:SetPoint("TOPRIGHT", -2, -2)
-	close:SetScript("OnClick", StopByHand)
-	card.row = card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	card.row:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -4)
-	card.lines, card.headings, card.headingsUsed = {}, {}, 0
-	card.open = CardButton(L["Open settings"], function() OpenPage(card.page, card.setting) end)
-	card.print = CardButton(L["Print to chat"], PrintCard)
-	card.open:SetPoint("BOTTOMLEFT", 16, 14)
-	card.print:SetPoint("LEFT", card.open, "RIGHT", 8, 0)
+	card.print = Choice(L["Print to chat"], PrintCard)
+	card.print:SetPoint("TOP", 0, -4)
 	-- (Its log beside the Why window, at its row there: UI/WhyChanges.lua.)
-	card.changes = CardButton(L["Log"], function()
+	card.changes = Choice(L["Log"], function()
 		local entry = picked
 		Stop()
 		if entry and ns.WhyChangesFor then ns.WhyChangesFor(entry) end
 	end)
-	card.changes:SetPoint("LEFT", card.print, "RIGHT", 8, 0)
-	card.hint = card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	card.hint:SetPoint("BOTTOMLEFT", card.open, "TOPLEFT", 0, 8)
-	card.hint:SetText(L["Click a line to open its setting. Click another frame to look at it."])
-	card.hint:SetWidth(LINE_WIDTH + 20)
-	card.hint:SetJustifyH("LEFT")
+	card.changes:SetPoint("TOP", 0, -30)
+	card.menu:SetWidth(math.max(120, wide))
+	card.dots = CreateFrame("Button", nil, card)
+	card.dots:SetSize(28, 28)
+	card.dots:SetPoint("RIGHT", card.close, "LEFT", -2, 0)
+	card.dots.text = D.Text(card.dots, "GameFontHighlightLarge", "CENTER")
+	card.dots.text:SetPoint("CENTER", 0, 4)
+	card.dots.text:SetText("...")
+	card.dots.text:SetTextColor(C.SOFT[1], C.SOFT[2], C.SOFT[3])
+	card.dots:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+	card.dots:SetScript("OnLeave", function(self) self.text:SetTextColor(C.SOFT[1], C.SOFT[2], C.SOFT[3]) end)
+	card.dots:SetScript("OnClick", function() card.menu:SetShown(not card.menu:IsShown()) end)
+	card.menu:SetPoint("TOPRIGHT", card.dots, "BOTTOMRIGHT", 0, -2)
+	card:SetScript("OnMouseDown", function(self) self.menu:Hide() end)
 	card.elapsed = 0
 	ns.SetOnUpdate(card, function(self, elapsed)
 		self.elapsed = self.elapsed + elapsed
@@ -1335,7 +1360,9 @@ function Refresh()
 	if not (card and picked) then return end
 	local title, status, reasons, key = Explain(picked)
 	card.title:SetText(title)
-	card.status:SetText(StatusText(status))
+	card.status:SetText(StateWord(status))
+	local tint = STATE_DOT[status] or DOT_DOWN
+	card.dot:SetVertexColor(tint[1], tint[2], tint[3])
 	local last = ns.lastTooltipWhy
 	if picked.tooltip then
 		card.row:SetText(last and L["The last tooltip, %d sec ago"]:format(GetTime() - last.at) or "")
@@ -1346,53 +1373,95 @@ function Refresh()
 	elseif picked.unit then
 		card.row:SetText(picked.gone and L["Gone from the screen: this is how it was"] or L["Its nameplate and name"])
 	else
-		card.row:SetText(Where(FramePage(key))) -- (the row there has the card's title)
+		card.row:SetText("") -- (its page is the link's)
 	end
 	card.page = FramePage(key)
 	-- (A frame's own row; another page's frame (a card, a tooltip) or an unsupported addon's has none.)
 	card.setting = not (picked.tooltip or picked.unmanaged or picked.own or picked.unit) and "row:" .. tostring(key) or nil
-	card.changes:SetShown(not (picked.tooltip or picked.unmanaged or picked.own) and picked.frame ~= nil)
-	card.headingsUsed = 0
-	for _, heading in ipairs(card.headings) do heading:Hide() end
-	local anchor, height = card.row, 44
-	local lastState
-	local index = 0
-	for _, reason in ipairs(reasons) do
-		-- (A heading over each kind of line.)
-		local kind = reason.state == "off" and "off" or "now"
-		if kind ~= lastState then
-			local text
-			if status == "unmanaged" then
-				text = kind == "now" and L["NOT CINEMATIC'S"] or L["TO FADE IT"]
-			elseif kind == "now" then
-				text = status == "hidden" and L["KEEPING IT HIDDEN"] or L["SHOWN BECAUSE"]
-			else
-				text = status == "hidden" and L["ANY OF THESE WOULD SHOW IT"] or L["NOT SHOWING IT NOW"]
-			end
-			anchor = Heading(text, anchor, 12)
-			height = height + 12 + anchor:GetStringHeight()
-			lastState = kind
+	local ownRow = not (picked.tooltip or picked.unmanaged or picked.own) and picked.frame ~= nil
+	card.changes:SetShown(ownRow)
+	card.menu:SetHeight(ownRow and 60 or 34)
+
+	-- The main reason big: what keeps it hidden, else what shows it. Hidden with only what would show it: those.
+	local D = ns.whyDraw
+	local main, rest = D.Ordered({ reasons = reasons })
+	local want = status == "hidden" and "block" or status == "shown" and "on" or nil
+	local lead
+	local short = #main > 0 and #rest > CARD_REST and card.allOf ~= picked
+	for i, reason in ipairs(main) do
+		if reason.state ~= "off" and (not want or reason.state == want) then
+			lead = table.remove(main, i)
+			break
 		end
+	end
+	if not lead and status == "hidden" and #main + #rest > 0 then
+		lead = { state = "on", text = L["Until one of these"] }
+	elseif not lead and status ~= "shown" then
+		lead = table.remove(rest, 1)
+	end
+	local y = (card.row:GetText() or "") ~= "" and 64 or 48 -- (nil when empty, in the game)
+	card.dot:SetPoint("TOPLEFT", 17, -(y + 5))
+	y = y + 18
+	local first = ReasonLine(1)
+	first:SetShown(lead ~= nil)
+	if lead then
+		first.page, first.setting, first.state = lead.page, lead.setting, "on"
+		-- (Its own word as its row has it, "In combat"; Always says that it's ticked.)
+		first.text:SetText(lead.word and lead.at ~= 0 and lead.word or lead.text)
+		if lead.short and first.text:GetStringHeight() > LEAD_TALL then first.text:SetText(lead.short) end
+		first.Paint()
+		local tall = math.ceil(first.text:GetStringHeight()) + 4
+		first:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -y)
+		first:SetSize(CARD_INNER, tall)
+		y = y + tall
+	end
+
+	-- The rest in one box, and its Always show.
+	local index, inside = 1, 3
+	local function Line(state, text, page, setting, more)
 		index = index + 1
 		local line = ReasonLine(index)
-		line.icon:SetTexture(ICON[reason.state])
-		line.icon:SetDesaturated(reason.state == "off")
-		line.text:SetText(reason.text)
-		line.text:SetTextColor(reason.state == "off" and 0.62 or 1, reason.state == "off" and 0.58 or 1,
-			reason.state == "off" and 0.52 or 1)
-		line.page, line.setting = reason.page, reason.setting
-		line.where:SetText(reason.page and L["Settings: %s"]:format(Where(reason.page)) or "")
-		local lineHeight = line.text:GetStringHeight() + (reason.page and line.where:GetStringHeight() + 2 or 0) + 2
-		line:ClearAllPoints()
-		line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
-		line:SetSize(LINE_WIDTH + 20, lineHeight)
+		line.state, line.page, line.setting, line.more = state, page, setting, more
+		line.text:SetText(text)
+		line.Paint()
+		local dot = state == "on" and DOT_UP or state == "block" and DOT_STOP or DOT_DOWN
+		line.dot:SetVertexColor(dot[1], dot[2], dot[3])
+		local tall = math.max(28, math.ceil(line.text:GetStringHeight()) + 13)
+		line:SetPoint("TOPLEFT", card.box, "TOPLEFT", 1, -inside)
+		line:SetSize(CARD_INNER - 2, tall)
 		line:Show()
-		anchor = line
-		height = height + 6 + lineHeight
+		inside = inside + tall
+	end
+	for _, reason in ipairs(main) do Line(reason.state, reason.word or reason.text, reason.page, reason.setting) end
+	if short then
+		Line("off", L["%d more"]:format(#rest), nil, nil, true)
+	else
+		for _, reason in ipairs(rest) do Line("off", reason.text, reason.page, reason.setting) end
 	end
 	for i = index + 1, #card.lines do card.lines[i]:Hide() end
-	height = height + 16 + card.hint:GetStringHeight() + 8 + 24 + 14
-	card:SetHeight(height)
+	local can, on = false, false
+	if ownRow and type(key) == "string" then can, on = ns.WhyAlways(picked, key) end
+	card.alwaysKey = can and key or nil
+	card.always:SetShown(can)
+	card.switch:SetShown(can)
+	card.rule:SetShown(can and index > 1)
+	if can then
+		card.rule:SetPoint("TOPLEFT", 1, -inside)
+		card.always:SetPoint("TOPLEFT", 12, -(inside + 10))
+		card.switch:SetPoint("TOPRIGHT", -12, -(inside + 9))
+		ns.PaintSwitchLook(card.switch, on)
+		inside = inside + 33
+	end
+	local boxed = index > 1 or can
+	card.box:SetShown(boxed)
+	if boxed then
+		card.box:SetPoint("TOPLEFT", 16, -(y + 8))
+		card.box:SetHeight(inside + 3)
+		y = y + 8 + inside + 3
+	end
+	D.SetLink(card.open, L["Settings: %s"]:format(Where(card.page)), CARD_INNER)
+	card.open:SetPoint("TOPLEFT", 16, -(y + 8))
+	card:SetHeight(y + 8 + 20 + 12)
 end
 
 local function PlaceCard()
@@ -1413,10 +1482,10 @@ local function PlaceCard()
 	end
 	-- (Beside it, on the side with more room.)
 	if midX > UIParent:GetWidth() / 2 then
-		card:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", left / scale - 16, midY)
+		card:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left / scale - 16, midY + card:GetHeight() / 2)
 	else
-		card:SetPoint("LEFT", UIParent, "BOTTOMLEFT", (left + width) / scale + 16, midY)
-	end
+		card:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", (left + width) / scale + 16, midY + card:GetHeight() / 2)
+	end -- (By its top: a line more or less doesn't move the others from under the mouse.)
 end
 
 local function Pick(entry)
@@ -1430,6 +1499,8 @@ local function Pick(entry)
 	end
 	if entry.tooltip then HideBox(box.picked) else PlaceOver(box.picked, entry) end
 	card.elapsed = 1 -- (filled on its next frame, once UpdateFrames has noted it)
+	card.allOf = nil
+	card.menu:Hide()
 	Refresh()
 	PlaceCard()
 	card:Show()
@@ -1684,6 +1755,6 @@ ns.why = {
 	Explain = Explain, RowEntries = RowEntries, LookAtRows = LookAtRows, LookAway = LookAway,
 	RowItem = RowItem, RowKey = RowKey, FramePage = FramePage, Where = Where, EntryRect = EntryRect, StatusText = StatusText,
 	Picked = function() return picked, card, box, overlay end, -- (tests: Dev/WhyTest.lua)
-	MakeBox = MakeBox, PlaceOver = PlaceOver, ICON = ICON, Columns = Columns,
+	MakeBox = MakeBox, PlaceOver = PlaceOver, Columns = Columns,
 	NOTE_FRESH = NOTE_FRESH, NOTE_REFRESH = NOTE_REFRESH,
 }

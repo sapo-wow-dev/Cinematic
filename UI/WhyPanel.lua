@@ -130,6 +130,7 @@ local function RowPlace(key)
 	end
 	return section, place and place.at or 1000, place and place.parent or nil
 end
+ns.WhyRowParent = function(key) return (select(3, RowPlace(key))) end -- (Inspect's card: UI/Why.lua)
 
 local function StatusText(status, label)
 	if label or STATUS_WORD[status] then

@@ -153,7 +153,50 @@ local FRAMES = {
 		before = function() ns.LabBackupsState("themes") end },
 	{ id = "backups-many", name = "Backups: more than fits", group = "Backups", page = "Settings > Profile > Backups", make = "LabBackups",
 		before = function() ns.LabBackupsState("many", true) end },
+	-- Inspect's card (UI/Why.lua, 2026-12-27), the states of Tools/inspect-card-mock.src.html.
+	{ id = "inspect-always", name = "Inspect: always on", group = "Inspect", page = "/cine why pick", make = "LabInspect",
+		before = function() ns.LabInspectState("always") end },
+	{ id = "inspect-waiting", name = "Inspect: hidden, ticks waiting", group = "Inspect", page = "/cine why pick", make = "LabInspect",
+		before = function() ns.LabInspectState("waiting") end },
+	{ id = "inspect-switch", name = "Inspect: a row, with Always show", group = "Inspect", page = "/cine why pick", make = "LabInspect",
+		before = function() ns.LabInspectState("switch") end },
+	{ id = "inspect-long", name = "Inspect: long reasons", group = "Inspect", page = "/cine why pick", make = "LabInspect",
+		before = function() ns.LabInspectState("long") end },
+	{ id = "inspect-addon", name = "Inspect: another addon's frame", group = "Inspect", page = "/cine why pick", make = "LabInspect",
+		before = function() ns.LabInspectState("addon") end },
+	{ id = "inspect-menu", name = "Inspect: its ... list", group = "Inspect", page = "/cine why pick", make = "LabInspect",
+		before = function() ns.LabInspectState("menu") end },
 }
+-- (Inspect's lab states: the real card, given an answer of each kind.)
+local inspectCard
+ns.LabInspect = function()
+	if not inspectCard then ns.LabInspectState("always") end
+	inspectCard.Refresh = inspectCard.Refresh or function() end
+	return inspectCard
+end
+function ns.LabInspectState(state)
+	local function Tick(word, at, on) return { state = on and "on" or "off", text = word .. " is ticked", word = word, at = at, page = "HUD:units" } end
+	local entry = { unit = true, title = "Countdown", status = "shown", reasons = { Tick("Always", 0, true) } }
+	if state == "waiting" or state == "menu" then
+		entry.title, entry.status = "Action bar 1", "hidden"
+		entry.reasons = { Tick("In combat", 1), Tick("Enemy targeted", 2), Tick("Mouse over it", 9) }
+	elseif state == "long" then
+		entry.title, entry.status = "Party frames", "game"
+		entry.reasons = { { state = "on", page = "Heal Vision",
+			text = "Heal Vision shows it while they're hurt, hides it at full health (the game won't say their health now)" }, Tick("In combat", 1),
+			{ state = "block", text = "A profile preview shows just its own frames" } }
+	elseif state == "addon" then
+		entry = { frame = CreateFrame("Frame"), name = "LootHelperFrame", unmanaged = "LootHelper" }
+	elseif state == "switch" then
+		entry = { frame = CreateFrame("Frame"), name = "PlayerFrame", group = "player" }
+		ns.lastCinematic, ns.EditModeActive = true, function() return false end
+		for _, grid in ipairs({ "cineShow", "friendlyShow" }) do ns.db[grid].player = false end
+		ns.db.combatShow.player, ns.db.enemyShow.player = true, true
+		ns.WhyNote(entry, 0, "player", true, {}, {}, nil, nil, nil, nil, nil, false, nil, false, nil, {}, nil, nil, nil, {}, nil, {})
+	end
+	inspectCard = ns.WhyCardForTest(entry)
+	inspectCard.menu:SetShown(state == "menu")
+end
 -- (The Backups window's lab states: the real window over made-up backups.)
 ns.LabBackups = function()
 	ns.ShowBackups()

@@ -151,7 +151,12 @@ local function SetAlways(key)
 		turnedOn[key] = undo
 	end
 end
-ns.WhySetAlways = SetAlways -- (the offline checks)
+ns.WhySetAlways = SetAlways -- (Inspect's card, UI/Why.lua, and the offline checks)
+-- (Inspect's card: whether a frame's row has the switch, as its line here would, and whether it's on.)
+function ns.WhyAlways(entry, key)
+	if ns.WhyRowParent(key) or not CanAlways({ entry = entry, key = key }) then return false, false end
+	return true, TurnedOn(key) ~= nil
+end
 
 -- Pieces ---------------------------------------------------------------------------------------------
 
@@ -337,7 +342,7 @@ local function SetLink(link, words, most)
 end
 -- (The log, UI/WhyChanges.lua, and the report, UI/WhyPanel.lua, draw with them.)
 ns.whyDraw = { Text = Text, Flat = Flat, Hair = Hair, Link = Link, SetLink = SetLink, Switch = Switch, Scroll = Scroll,
-	Shell = Shell, Top = Top, Chip = Chip }
+	Shell = Shell, Top = Top, Chip = Chip, Dot = Dot }
 
 -- The top --------------------------------------------------------------------------------------------
 
@@ -523,6 +528,7 @@ local function Ordered(item)
 	for _, reason in ipairs(words) do out[#out + 1] = reason end
 	return out, rest
 end
+ns.whyDraw.Ordered = Ordered -- (Inspect's card)
 local function FillDetail(view, detail, item, x, width)
 	detail.item = item
 	local y, count = 2, 0

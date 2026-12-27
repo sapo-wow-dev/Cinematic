@@ -1,6 +1,20 @@
 -- Frames, fonts, textures, CVars, minimap, chat frames, tooltips, Edit Mode, Settings, gamepad, files and /reload, Lua 5.1 traps, which client is which.
 return {
   {
+    id = "forever.fontstring.empty-gettext-nil",
+    area = "frames",
+    clients = { "forever" },
+    api = { "FontString:GetText", "FontString:SetText" },
+    when = "always",
+    rule = "FontString:GetText() is nil, not \"\", after SetText(\"\"): `text:GetText() ~= \"\"` is true for an empty text. The offline stand-in gives \"\".",
+    works = { "(text:GetText() or \"\") ~= \"\"" },
+    fails = { "text:GetText() ~= \"\"" },
+    status = "inferred",
+    tested = "2026-12-27",
+    proof = "/cine debug inspectcard, queue q557d: cards with an empty line under the title kept its 16 of room in the shots, the branch only a nil gives; GetText itself not logged",
+    source = "test log testQueue_q557d",
+  },
+  {
     id = "any.mask.slice-margins",
     area = "frames",
     clients = { "forever", "retail" },
