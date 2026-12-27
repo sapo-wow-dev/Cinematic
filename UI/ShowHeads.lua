@@ -1021,12 +1021,13 @@ ns.ShowPageTables["Nameplates"] = function()
 					if clicked then TakeParts(kind) else ns.CopyDefaultPlateParts(kind) end
 				end } }
 	end
-	local function Inside(kind, target)
+	-- (again: the same setting in a second line, without its key, so a search and /cine find go to the first.)
+	local function Inside(kind, target, again)
 		local key, id = "plateInstance" .. kind, "inside:" .. kind
 		S.Gate(TAB .. "Instances", id, function() DB()[key] = "hide" end)
 		local choices = { { "hide", L["Hidden"] }, { "show", L["Shown"] } }
 		if target then choices[3] = { "target", L["With a friendly target"] } end
-		return { kind = "picks", key = key, label = L["Dungeons & raids"], choices = choices, keep = true,
+		return { kind = "picks", key = not again and key or nil, label = L["Dungeons & raids"], choices = choices, keep = true,
 			tip = L["In dungeons and raids, each kind of friendly nameplate is either all on or all off."],
 			get = function() return InsideValue(kind) end,
 			set = function(value)
@@ -1115,6 +1116,8 @@ ns.ShowPageTables["Nameplates"] = function()
 			if kind and ns.HasPlateSettings(kind) then
 				local fields = {}
 				if id == "friends" or id == "fminions" or id == "npcs" then fields[1] = Inside(kind, id ~= "fminions") end
+				-- (Your group's go by Friendly players' there: said here too, or Always looks broken in a dungeon, B241.)
+				if id == "group" then fields[1] = Inside("Friends", true, true) end
 				if id == "service" then fields[1] = Kinds("plateService") end
 				if OWN[kind] then
 					fields[#fields + 1] = OwnParts(kind, whole, group.plateTab)
@@ -1357,10 +1360,11 @@ ns.ShowScenes.Nameplates = function(stage, D)
 		local yards = by == "Enemy" and (DB().plateNearYards or 0) or by ~= "Enemy" and ns.PlateWithin.Yards(by)
 		return yards ~= 0 and at > yards
 	end
-	-- Who stands in a section's place.
+	-- Who stands in a section's place. (In a battleground or a dungeon a friend is one of your group.)
 	local function WhoOf(place)
 		local open = P.OpenNow()
 		if open and open.person and open.group and open.group.key == place[1] then return open.person end
+		if place[1] == "Friendly" and P.facts.group and P.lineOf.group then return "group" end
 		for _, id in ipairs(place[2]) do if P.lineOf[id] then return id end end
 	end
 	-- Whose place your target is in. (The button's Friend targeted: the friend, or the NPC once clicked.)
@@ -1514,7 +1518,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 			alone:SetText(titled and "<Innkeeper>" or name)
 			alone:SetTextColor(pale[1], pale[2], pale[3])
 			local under = not bar and (id == "service" and not titled and "<Innkeeper>"
-				or id == "friends" and page.guild and S.Up(page.guild, facts) and "<Kirin Tor>"
+				or (id == "friends" or id == "group") and page.guild and S.Up(page.guild, facts) and "<Kirin Tor>"
 				or id == "trp" and (DB().nameTRP3FullTitle and (ns.HordeHere() and "Elder of Mulgore" or "Lady of Darkshire") or DB().nameTRP3Guild and "<Night Watch>")) or nil
 			small:SetShown(under and true or false)
 			small:SetText(under or "")

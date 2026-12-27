@@ -35,7 +35,7 @@ local COMBAT, TARGET = { "In combat", "Out of combat" }, { "Enemy targeted", "Fr
 local PLACE = { "Open world", "Instances", "BGs & arenas" }
 local FACTS = { ["In combat"] = { "combat" }, ["Out of combat"] = { "nocombat" }, ["Enemy targeted"] = { "enemy" }, ["Friend targeted"] = { "friendly" },
 	["No target"] = {}, ["Open world"] = { "world", "outdoors" }, Instances = { "instance", "dungeon", "group" },
-	["BGs & arenas"] = { "bg", "group" } }
+	["BGs & arenas"] = { "bg", "group", "flagged" } } -- (always flagged for PvP there, B241)
 -- What a button says: its one shown text, one gold dot at the same place.
 local function Says(pill)
 	local said, count = nil, 0
@@ -80,6 +80,7 @@ for name, P in pairs(ns.showPages) do
 					local want = L[combat] .. " | " .. L[target] .. " | " .. L[place]
 					Check(Three(P) == want, ("%s: says %s, not %s"):format(name, Three(P), want))
 					local facts = Set(Join(FACTS[combat], FACTS[target], FACTS[place]))
+					if facts.bg and facts.combat then facts.pvpfight = true end -- (any fight there is a PvP one)
 					Check(SameFacts(P.facts, facts), name .. ": what's true in " .. want)
 					if scene then
 						behind[place] = behind[place] or scene

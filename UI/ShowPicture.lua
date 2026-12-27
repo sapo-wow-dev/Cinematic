@@ -50,7 +50,7 @@ local MOMENTS = {
 	low = { L["Low health"], { "world", "low" }, "forest" },
 	res = { "", { "world" }, "forest" }, -- (one of your resources in play: P.resNow, its words LayBar's)
 	friendly = { L["Friend targeted"], { "world", "friendly" }, "forest" },
-	bg = { L["BGs & arenas"], { "bg", "group" }, "arathi" },
+	bg = { L["BGs & arenas"], { "bg", "group", "flagged" }, "arathi" }, -- (you're always flagged for PvP there)
 	group = { L["Grouped"], { "world", "group" }, "forest" },
 	pvpfight = { L["In PvP combat"], { "world", "enemy", "combat", "pvpfight", "flagged" }, "forest" },
 	flagged = { L["PvP"], { "world", "flagged" }, "forest" },
@@ -514,7 +514,7 @@ function ns.ShowPicture(P, page)
 			P.facts[fight] = true
 			if target ~= "none" then P.facts[target] = true end
 		end
-		if not P.facts.combat then P.facts.nocombat = true end
+		if not P.facts.combat then P.facts.nocombat = true elseif P.facts.bg then P.facts.pvpfight = true end
 		if moment == "res" then P.facts.res = P.resNow or ns.MainPower() or "MANA" end
 		red:SetShown(moment == "low")
 		local place = page.demo and "forest" or how[3] -- (the place's own: a fight doesn't change it)
