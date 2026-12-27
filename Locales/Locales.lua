@@ -68,8 +68,12 @@ watcher:SetScript("OnEvent", function(self, _, name)
 		for english, translated in pairs(strings) do
 			rawset(ns.L, english, translated)
 		end
+	else
+		-- (In English the player picks the word for distances, on the Settings page: Locales/meters.lua.)
+		ns.distanceUnit = CinematicDB and CinematicDB.distanceUnit == "meters" and "meters" or "yards"
+		if ns.distanceUnit == "meters" then ns.METERS(ns.L) end
 	end
-	ns.LANGUAGES = nil
+	ns.LANGUAGES, ns.METERS = nil, nil
 	-- (The parts that can be left out, Modules.lua: once L is filled, as the texts their code reads as it runs are
 	-- kept. Run before it, they stayed English in every language: bug B246, Tools/offline/partslang.lua. Before the
 	-- lists below: a part's own are among them.)

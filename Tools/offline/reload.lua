@@ -300,7 +300,7 @@ do
 end
 
 -- Every popup of ours whose button reloads is marked.
-for _, which in ipairs({ "CINEMATIC_LANGUAGE_RELOAD", "CINEMATIC_SUPPORT_RELOAD", "CINEMATIC_LAYOUT_RELOAD",
+for _, which in ipairs({ "CINEMATIC_LANGUAGE_RELOAD", "CINEMATIC_DISTANCE_RELOAD", "CINEMATIC_SUPPORT_RELOAD", "CINEMATIC_LAYOUT_RELOAD",
 	"CINEMATIC_BARS_RELOAD", "CINEMATIC_ADDON_RESET", "CINEMATIC_ADDON_RESET_ALL" }) do
 	local info = StaticPopupDialogs[which]
 	if info then

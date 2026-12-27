@@ -52,16 +52,16 @@ local TARGET_BARE = { [""] = "target", self = "targetself", dead = "targetdead",
 local TARGET_LABELS = { [""] = "Anything targeted", enemy = "Enemy targeted", friendly = "Friend targeted" }
 local UNITS = {
 	{ key = "target", label = "Target", sub = "Your target.",
-		distance = { { "near", "Near (11 yards)", "Up close, about 11 yards.", "yards close" },
-			{ "near28", "Near (28 yards)", "About 28 yards.", "yards" },
+		distance = { { "near", "Near (11 yards)", "Up close, about 11 yards.", "yards meters close" },
+			{ "near28", "Near (28 yards)", "About 28 yards.", "yards meters" },
 			{ "noplate", "Plate off screen", "Its nameplate isn't up: behind you, off the side or far." } },
 		only = { { "targetid:", "This NPC...", "Picks the NPC you have targeted: true when you target that NPC again.",
 			"npc id", pick = "targetid" } } },
 	{ key = "hover", label = "Mouse", sub = "The unit under your mouse.",
 		only = { { "hoverframe", "On a unit frame", "The mouse on a unit frame, not out in the world.", "portrait" } } },
 	{ key = "focus", label = "Focus", sub = "Your focus.",
-		distance = { { "focusnear", "Near (11 yards)", "Your focus up close, about 11 yards.", "yards close" },
-			{ "focusnear28", "Near (28 yards)", "Your focus about 28 yards away.", "yards" } } },
+		distance = { { "focusnear", "Near (11 yards)", "Your focus up close, about 11 yards.", "yards meters close" },
+			{ "focusnear28", "Near (28 yards)", "Your focus about 28 yards away.", "yards meters" } } },
 }
 -- (Target: the bare words, else targetelite... and targetingyou, as Frames.lua's
 -- ns.UnitPropField spells them; the mouse's and focus's: hover..., focus....)
@@ -148,15 +148,15 @@ function ns.RuleCatalog()
 					local list = {}
 					for _, band in ipairs(ns.RANGE_BANDS or {}) do
 						list[#list + 1] = { w = band.field, l = (L["Within %s*"]):format(band.label),
-							t = L["True while your target is in reach of this spell, however close."], find = "range yards",
+							t = L["True while your target is in reach of this spell, however close."], find = "range yards meters",
 							range = true }
 					end
 					return list
 				end)() },
 				{ name = L["Elites"], words = Words({
-					{ "elite11", "Elite near (11 yards)", "An elite mob within 11 yards.", "yards" },
-					{ "elite28", "Elite near (28 yards)", "An elite mob within 28 yards.", "yards" },
-					{ "elite40", "Elite near (40 yards)", "An elite mob within 40 yards.", "yards" } }) } } },
+					{ "elite11", "Elite near (11 yards)", "An elite mob within 11 yards.", "yards meters" },
+					{ "elite28", "Elite near (28 yards)", "An elite mob within 28 yards.", "yards meters" },
+					{ "elite40", "Elite near (40 yards)", "An elite mob within 40 yards.", "yards meters" } }) } } },
 		-- (Location, as the grids' heading; Grouped and the rest here too, as the grids' Location
 		-- dropdown has Grouped.)
 		{ key = "place", name = L["Location"], sub = L["Where you are, and who with."], color = { 0.45, 0.75, 1 },

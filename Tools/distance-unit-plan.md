@@ -1,6 +1,6 @@
 # Distance unit: yards or meters, everywhere in Cinematic
 
-Date: 2026-12-27. Nothing built. The user: build AFTER the release (v2.1.77 went out that day).
+Date: 2026-12-27. BUILT the same day (passed offline and in game, q57b4; ledger Tools/tests/distance-unit.md). The user: build AFTER the release (v2.1.77 went out that day).
 Line numbers are from 2026-12-27: find the names again first.
 
 ## The wish

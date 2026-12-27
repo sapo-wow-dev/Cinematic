@@ -17569,6 +17569,14 @@ ns.OnLanguage(function()
 		OnAccept = function() ns.Reload() end, cineReload = 1,
 		timeout = 0, whileDead = true, hideOnEscape = true,
 	}
+	if ns.distanceUnit then -- (in English only: UI/SettingsPage.lua's Distance unit)
+		StaticPopupDialogs.CINEMATIC_DISTANCE_RELOAD = {
+			text = "Distances change after a reload. Reload now?",
+			button1 = RELOADUI or L["Reload"], button2 = L["Later"],
+			OnAccept = function() ns.Reload() end, cineReload = 1,
+			timeout = 0, whileDead = true, hideOnEscape = true,
+		}
+	end
 	-- The game reads the floating-text font as you log in: a /reload keeps the
 	-- one it has, logging out and back in takes the new one (/cine debug
 	-- xprelog, Forever 2026-11-20; it once said a full restart was needed).

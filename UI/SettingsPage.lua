@@ -391,6 +391,18 @@ local function MakeHome(view, page, kit, Go)
 			end } })
 	end
 	more:Line(L["Language"], { at = true, button = LanguageButton(P, kit) })
+	-- (Only in English, so its words aren't looked up: the other languages have their own word for distances.
+	-- The account's, as the language is; nil is yards. ns.distanceUnit is the one in use: Locales.lua.)
+	if ns.distanceUnit then
+		more:Line("Distance unit", { picks = { tip = L["Needs a reload."],
+			get = function() return CinematicDB and CinematicDB.distanceUnit or "yards" end,
+			set = function(value)
+				if not CinematicDB then return end
+				CinematicDB.distanceUnit = value ~= "yards" and value or nil
+				if value ~= ns.distanceUnit then ns.ShowPopup("CINEMATIC_DISTANCE_RELOAD") end
+			end,
+			choices = { { "yards", "Yards" }, { "meters", "Meters" } } } })
+	end
 	more:Line(L["Menu look"], { picks = {
 		tip = L["The look of Cinematic's settings windows: HD is flat and dark, and SD looks like the game's own."],
 		get = function() return CinematicDB and CinematicDB.menuSkin or "auto" end,

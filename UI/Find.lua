@@ -43,6 +43,7 @@ local SYNONYMS = {
 	["rep"] = { "reputation" }, ["hp"] = { "health" }, ["mp"] = { "mana" },
 	["dof"] = { "depth of field" }, ["blur"] = { "depth of field" },
 	["translation"] = { "language" }, ["locale"] = { "language" },
+	["meters"] = { "distance unit" }, ["metres"] = { "distance unit" }, ["yards"] = { "distance unit" },
 	["plates"] = { "nameplates" }, ["plate"] = { "nameplate" }, ["tracker"] = { "objective tracker" },
 	["quest tracker"] = { "objective tracker" },
 	["auras"] = { "buffs" }, ["aura"] = { "buff" }, ["red screen"] = { "vitals" },

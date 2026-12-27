@@ -60,6 +60,8 @@ LEFT_AS_IS = {
     "UI Manager/Addons",
     # Only in a list of every setting made for us.
     "Enable Page (page header switch)",
+    # Shown only while Cinematic is in English (Options.lua: the distance unit's popup).
+    "Distances change after a reload. Reload now?",
     # What an Emote Vision button runs, as you'd type it.
     "CancelEmote()", "/stand", "/sit then /stand", "another emote, /wave",
     # The game's own words come first, ours only if it has none (QuestTalk.lua's G, WhatsNew.lua's months).
