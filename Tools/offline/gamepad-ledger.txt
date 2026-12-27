@@ -8,6 +8,15 @@ Camera/Camera.lua | SoftTargetInteract | set
 Camera/Camera.lua | SoftTargetInteractArc | set
 Camera/Camera.lua | SoftTargetInteractRange | set
 Camera/ChatCam.lua | CameraKeepCharacterCentered | read the debug log's start line
+Camera/MouseLook.lua | SoftTargetEnemy | set
+Camera/MouseLook.lua | SoftTargetEnemyArc | set
+Camera/MouseLook.lua | SoftTargetForce | set
+Camera/MouseLook.lua | SoftTargetIconGameObject | set
+Camera/MouseLook.lua | SoftTargetIconInteract | set
+Camera/MouseLook.lua | SoftTargetInteract | set
+Camera/MouseLook.lua | SoftTargetInteractArc | set
+Camera/MouseLook.lua | SoftTargetMatchLocked | set
+Camera/MouseLook.lua | SoftTargetWithLocked | set
 Camera/MultiQuestFix.lua | SoftTargetInteract | own SoftOn does nothing with it on: the game's own value is on for a gamepad
 Camera/ShoulderCalibrate.lua | CameraKeepCharacterCentered | own Start lays a temporary 0 over the game's (ns.LayPadTemp), PutBackHeld takes it off
 Camera/ShoulderCalibrate.lua | CameraReduceUnexpectedMovement | own left alone: the game's own value is the 0 it wants

@@ -186,6 +186,15 @@ ns.TestKit.Define({
 --             changed (turning, ours, why held, the buttons, our starts and
 --             the game's stops); back at once and still on (PASS/FAIL). The
 --             user: "come back after right click does not work" (2026-12-16)
+-- The mouse as a gamepad (2026-12-27; ledger Tools/tests/mouse-gamepad.md), by name:
+--   padjump   the pointer at the left edge, hands off: how far the game turns
+--             you as the turning starts, plain, centered, and centered with
+--             the turning speed at 0.1 for that frame (read, then PASS/FAIL)
+--   padscan   every frame that takes the mouse in the middle column, CineMode
+--             off and on (read; hands off)
+--   padclick  the right button on a secure button over an enemy and on the
+--             game's interact elsewhere, switched by a state driver in the
+--             fight too: a right click on a mob, then on its body (PASS/FAIL)
 -- A look left on hides the pointer, so each wait on you in it ends by itself
 -- after 20 s. Into CinematicDB.freeLookTestLog. Dev copy only.
 local EDGES = "effect:vignette"
@@ -294,6 +303,11 @@ local function LookReady(r)
 	r:Set(ns.MOUSE_LOOK_TAB_KEY, true)
 	r:Set("mouseLookComeBack", true)
 	r:Set("mouseLookLetGo", true)
+	r:Set("mouseLookClicks", "off")
+	r:Set("mouseLookHeight", 0)
+	r:Set("mouseLookBig", false)
+	r:Set("mouseLookAim", true)
+	r:Set("mouseLookEffect", "none")
 	CineOn(r, true)
 	r:Sleep(0.5)
 end
@@ -548,102 +562,164 @@ local function HoldLeft(r, label)
 	if unread then return r:Skip(label .. ": your speed was unreadable") end
 	r:Verdict(most == 0, ("%s: left held %.1f s, your top speed %.1f (0 wanted)"):format(label, held, most))
 end
--- What the game says is under the pointer, and what our mark made of it.
-local function Pointing()
-	local parts = { "mark " .. tostring(ns.MouseLookMarked()), AimUnits() }
-	local get = C_TooltipInfo and C_TooltipInfo.GetWorldCursor
-	local ok, data = pcall(function() return get and get() end)
-	if ok and data then
-		parts[#parts + 1] = "world cursor type " .. AimShow(data.type) .. " id " .. AimShow(data.id)
-		for i, line in ipairs(data.lines or {}) do
-			if i > 6 then break end
-			parts[#parts + 1] = ("line %s %s"):format(AimShow(line.type), AimShow(line.leftText))
-		end
-	else
-		parts[#parts + 1] = ok and "world cursor nothing" or "world cursor error"
-	end
-	return table.concat(parts, " | ")
+-- The mouse as a gamepad (2026-12-27; ledger Tools/tests/mouse-gamepad.md): padjump, padscan, padclick.
+-- What has the mouse: "world", or the frame's name (GetDebugName: its parents too).
+local function PadName(frame)
+	if not frame or frame == WorldFrame then return "world" end
+	local ok, name = pcall(function() return frame:GetDebugName() end)
+	return ok and name and not (issecretvalue and issecretvalue(name)) and tostring(name) or "a frame with no readable name"
 end
-local function Marked(...)
-	local now = ns.MouseLookMarked()
-	for i = 1, select("#", ...) do
-		if now == select(i, ...) then return true end
-	end
-	return false
+-- The pointer's place as shares of the screen, across and up.
+local function PadPointer()
+	local Num, scale = ns.TestSteps.Num, UIParent:GetEffectiveScale()
+	local x, y = GetCursorPosition()
+	x, y = Num(x), Num(y)
+	if not (x and y) then return nil end
+	return x / scale / UIParent:GetWidth(), y / scale / UIParent:GetHeight()
 end
--- One ask: you get there, then the pointer onto it; the mark that comes, a
--- shot, then how soon it goes as you look away.
-local function MarkAsk(r, ask)
-	r:WaitFor(ask.there .. " Then click Ready.", { buttons = { "Ready" },
-		check = function() return ns.AimAutoReady end })
-	local events = 0
-	aimWatcher = aimWatcher or CreateFrame("Frame")
-	pcall(aimWatcher.RegisterEvent, aimWatcher, "WORLD_CURSOR_TOOLTIP_UPDATE")
-	aimWatcher:SetScript("OnEvent", function() events = events + 1 end)
-	ns.MouseLookSet(true, true)
-	r:Prompt(ask.find, "30 s, then this one is skipped", nil, nil, false)
-	local started, since = GetTime(), nil
-	while GetTime() - started < 30 do
-		r:Sleep(0.1)
-		if ask.ready() then
-			since = since or GetTime()
-			if GetTime() - since >= 0.5 then break end
-		else
-			since = nil
-		end
-	end
-	local ready = since ~= nil and ask.ready()
-	r:Log(("%s: %s | %d world cursor events, in a fight %s"):format(ask.key, Pointing(), events,
-		tostring(InCombatLockdown())))
-	if ready then
-		-- Judged on the reading just logged: by the end of the shot the pointer
-		-- or the enemy can have moved off (qfe6c).
-		local ok, mark = ask.passes(), tostring(ns.MouseLookMarked())
-		r:Shot("mark " .. ask.key)
-		if not IsMouselooking() then MouselookStart() end
-		r:Verdict(ok, ("%s: the mark is %s"):format(ask.key, mark))
-		r:Prompt("Now turn well away from it", "onto empty ground or sky", nil, nil, false)
-		local left, gone, clear = GetTime(), nil, nil
-		while GetTime() - left < 10 and not (gone and clear) do
-			r:Sleep(0.05)
-			local ok, data = pcall(function() return C_TooltipInfo.GetWorldCursor() end)
-			if ok and not data then clear = clear or GetTime() - left end
-			if not ns.MouseLookMarked() then gone = gone or GetTime() - left end
-		end
-		r:Log(("%s: looked away: the mark gone after %s s, the world cursor data after %s s"):format(ask.key,
-			gone and ("%.2f"):format(gone) or "never", clear and ("%.2f"):format(clear) or "never"))
-		if ask.key ~= "target" then r:Verdict(gone ~= nil, ask.key .. ": the mark goes as you look away") end
-	else
-		r:Skip(ask.key .. ": not seen under the pointer in 30 s")
-	end
-	aimWatcher:UnregisterAllEvents()
-	ns.MouseLookSet(false, true)
+local function PadAt()
+	local x, y = PadPointer()
+	return x and ("%.0f%% across, %.0f%% up"):format(x * 100, y * 100) or "unreadable"
 end
-local MARK_ASKS = {
-	{ key = "enemy", proven = "qfe6c: an enemy's mark, gone on look away",
-		there = "Stand near an enemy you have NOT targeted.", find = "Put the pointer on the enemy",
-		ready = function() return Marked("enemy", "neutral") end },
-	{ key = "target", there = "Target that enemy (Tab).", find = "Put the pointer on your TARGET",
-		ready = function() return AimYes(UnitExists, "mouseover") and AimYes(UnitIsUnit, "mouseover", "target") end,
-		passes = function() return ns.MouseLookMarked() == nil end },
-	{ key = "body", proven = "qfe6c: a body's mark", there ="Kill it and stand by the body.", find = "Put the pointer on the body",
-		ready = function() return Marked("body", "object") end },
-	{ key = "fight", there = "Start a fight with two enemies, or one you haven't targeted.",
-		find = "Put the pointer on an enemy that is NOT your target",
-		ready = function() return InCombatLockdown() and ns.MouseLookMarked() ~= nil end },
-	{ key = "friend", proven = "qfe6c: a friendly NPC's mark", there ="Stand near a friendly NPC.", find = "Put the pointer on the NPC",
-		ready = function() return Marked("friend") end },
-	{ key = "object", proven = "qfe6c: a mailbox's mark", there ="Stand next to a mailbox or a herb.", find = "Put the pointer on it",
-		ready = function() return Marked("object", "quest") end },
-	{ key = "quest", there = "Stand by a quest object on the ground (none: Skip step is up top).",
-		find = "Put the pointer on it", ready = function() return Marked("quest", "object") end,
-		passes = function() return Marked("quest") end },
-}
+-- One start of the game's turning with the hand off the mouse: how far it turned you by itself (degrees, or nil).
+-- slow: both turning speeds at 0.1 for the start's own frame.
+local function PadTurn(r, label, center, slow)
+	local Num = ns.TestSteps.Num
+	pcall(SetCVar, "CursorFreelookCentering", center)
+	local before, at = Num(GetPlayerFacing()), PadAt()
+	if not before then return nil end
+	if slow then
+		speedWas = { yaw = GetCVar("cameraYawMoveSpeed"), pitch = GetCVar("cameraPitchMoveSpeed") }
+		r:Keep("padYaw", speedWas.yaw)
+		r:Keep("padPitch", speedWas.pitch)
+		pcall(SetCVar, "cameraYawMoveSpeed", "0.1")
+		pcall(SetCVar, "cameraPitchMoveSpeed", "0.1")
+	end
+	local low = GetCVar("cameraYawMoveSpeed")
+	MouselookStart()
+	r:Sleep(0.05)
+	PutSpeedsBack()
+	r:Sleep(0.6)
+	local after, foci = Num(GetPlayerFacing()), PadName(ns.MouseFocus())
+	StopLook()
+	r:Sleep(0.3)
+	if not after then return nil end
+	local turned = math.deg((after - before + math.pi) % (2 * math.pi) - math.pi)
+	r:Log(("%s: turned %.1f deg; pointer before %s, after %s; speed at the start %s, now %s; the mouse on %s"):format(label,
+		turned, at, PadAt(), tostring(low), tostring(GetCVar("cameraYawMoveSpeed")), foci))
+	return turned
+end
+-- The pointer at the left edge and still for 0.8 s (asked only when it isn't).
+local function PadEdge(r)
+	local lastX, lastY, since
+	local function Still()
+		local x, y = PadPointer()
+		if not x then return false end
+		if x ~= lastX or y ~= lastY then lastX, lastY, since = x, y, GetTime() end
+		return x < 0.12 and GetTime() - since >= 0.8
+	end
+	local x = PadPointer()
+	if x and x < 0.12 then
+		r:Sleep(1)
+		return
+	end
+	r:WaitFor("Move the pointer to the LEFT EDGE of the screen, then take your hand off the mouse", { check = Still })
+end
+-- The right button of Clicks on Gamepad (MouseLook.lua): how often its attack button ran, and when in a fight.
+local pad = { pressed = 0, inFight = 0 }
+local function PadHook()
+	local button = _G.CinematicMouseLookAttack
+	if not button or pad.hooked then return button ~= nil end
+	pad.hooked = true
+	button:HookScript("OnClick", function(_, _, down)
+		if down then return end
+		pad.pressed = pad.pressed + 1
+		if InCombatLockdown() then pad.inFight = pad.inFight + 1 end
+	end)
+	return true
+end
+-- A screen-wide frame under the interface that only the mouse's movement reaches (UI/CursorHide.lua's way), and the
+-- frame our cursor picture is set from.
+local function PadCover()
+	if pad.cover then return pad.cover end
+	pad.icon = CreateFrame("Frame")
+	local cover = CreateFrame("Frame", nil, WorldFrame)
+	cover:SetAllPoints(WorldFrame)
+	cover:SetFrameStrata("BACKGROUND")
+	cover:SetFrameLevel(0)
+	if cover.EnableMouseMotion then cover:EnableMouseMotion(true) end
+	if cover.EnableMouseClicks then cover:EnableMouseClicks(false) end
+	if cover.SetPropagateMouseClicks then cover:SetPropagateMouseClicks(true) end
+	cover:Hide()
+	pad.cover = cover
+	return cover
+end
+local function PadOff()
+	if pad.cover then
+		pad.cover:Hide()
+		pad.icon:SetScript("OnUpdate", nil)
+		pcall(ResetCursor)
+	end
+	if pad.ticker then pad.ticker:Cancel() pad.ticker = nil end
+	if pad.watcher then pad.watcher:UnregisterAllEvents() end
+	if ns.MouseLookApply and not InCombatLockdown() then ns.MouseLookApply() end -- (Clicks as you had it)
+end
+local function PadThing()
+	if not AimYes(UnitExists, "mouseover") then return "nothing" end
+	if AimYes(UnitIsDead, "mouseover") then return "body" end
+	return AimYes(UnitCanAttack, "player", "mouseover") and "enemy" or "friend"
+end
+-- The first right click with `thing` under the pointer ("off": on nothing), and what came of it.
+local function PadAsk(r, thing, words, wants, fight, button)
+	button = button or "RightButton"
+	local got = { events = {} }
+	pad.watcher = pad.watcher or CreateFrame("Frame")
+	pcall(pad.watcher.RegisterEvent, pad.watcher, "GLOBAL_MOUSE_DOWN")
+	pcall(pad.watcher.RegisterEvent, pad.watcher, "UI_ERROR_MESSAGE")
+	for event in pairs(wants) do pcall(pad.watcher.RegisterEvent, pad.watcher, event) end
+	pad.watcher:SetScript("OnEvent", function(_, event, a, b)
+		if event == "GLOBAL_MOUSE_DOWN" then
+			if a ~= button then return end
+			local on = PadThing()
+			r:Log(("  " .. (button == "LeftButton" and "LEFT" or "RIGHT") .. " CLICK on %s | binding %s | the mouse on %s | turning %s | in a fight %s | %s"):format(on,
+				tostring(GetBindingAction("BUTTON2", true)), PadName(ns.MouseFocus()), tostring(IsMouselooking()),
+				tostring(InCombatLockdown()), AimUnits()))
+			local right = on == thing or thing == "off" and (on == "nothing" or on == "friend")
+			if right and not got.at and (not fight or InCombatLockdown()) then
+				got.at, got.pressed, got.inFight, got.restarts = GetTime(), pad.pressed, pad.inFight,
+					select(4, ns.MouseLookLastChange()) or 0
+			end
+			return
+		end
+		if got.at and GetTime() - got.at < 3 then
+			got.events[#got.events + 1] = event
+			got.did = got.did or wants[event] or false
+			r:Log(("  +%.2f %s %s %s"):format(GetTime() - got.at, event, AimShow(a), AimShow(b)))
+		end
+	end)
+	local answer = r:WaitFor(words, { buttons = { "Can't do it" }, check = function()
+		return got.at and GetTime() - got.at > 2.5 and "clicked" end })
+	pad.watcher:UnregisterAllEvents()
+	if answer ~= "clicked" then
+		r:Skip("no click on the " .. thing)
+		return false
+	end
+	if fight then got.did = pad.inFight > got.inFight end
+	r:Log(("%s: our attack button ran %d times, %d in a fight; the game ended the turning %d times; let go by %s"):format(thing,
+		pad.pressed - got.pressed, pad.inFight - got.inFight, (select(4, ns.MouseLookLastChange()) or 0) - got.restarts,
+		tostring((ns.MouseLookWhy()))))
+	r:Verdict(got.did, ("%s%s click on the %s: %s"):format(fight and "in the fight, " or "", button == "LeftButton" and "left" or "right", thing,
+		#got.events > 0 and table.concat(got.events, ", ") or got.did and "our button ran" or "nothing came"))
+end
 -- Everything the aim steps changed, back (in a fight: when it ends).
 local function AimBack(extra)
 	AimDots(false)
 	if aimWatcher then aimWatcher:UnregisterAllEvents() end
+	PadOff()
+	if extra.padYaw then pcall(SetCVar, "cameraYawMoveSpeed", extra.padYaw) end
+	if extra.padPitch then pcall(SetCVar, "cameraPitchMoveSpeed", extra.padPitch) end
 	local function Back()
+		PadOff()
 		if _G.SetMouselookOverrideBinding then
 			for button in pairs(AIM_BUTTONS) do pcall(SetMouselookOverrideBinding, button, nil) end
 			pcall(SetMouselookOverrideBinding, "BUTTON3", nil) -- (mltarget's second try)
@@ -665,9 +741,11 @@ ns.TestKit.Define({
 	needs = "Out of a fight, next to a mob you can hit (a training dummy does)",
 	gamepad = false,
 	settings = { "vignette", "vignetteAlways", "vignetteStrength", "visualEffects", "screenEffectsPage", "cameraModes",
-		"shoulderCam", "tabOn:Shoulder Cam/page:mouselook", "mouseLookComeBack", "mouseLookLetGo", "mouseLookClick",
-		"mouseLookMark" },
-	cvars = { "CursorFreelookCentering", "CursorStickyCentering", "cameraYawMoveSpeed", "cameraPitchMoveSpeed", "test_cameraOverShoulder",
+		"shoulderCam", "tabOn:Shoulder Cam/page:mouselook", "mouseLookComeBack", "mouseLookLetGo", "mouseLookClicks",
+		"mouseLookHeight", "mouseLookBig", "mouseLookAim", "mouseLookEffect", "mouseLookVignette", "mouseLookBars",
+		"mouseLookHaze", "mouseLookGlow" },
+	cvars = { "CursorFreelookCentering", "CursorStickyCentering", "CursorCenteredYPos", "cursorSizePreferred", "SoftTargetInteract", "SoftTargetEnemy",
+		"cameraYawMoveSpeed", "cameraPitchMoveSpeed", "test_cameraOverShoulder",
 		"GamePadEnable" },
 	files = { "Dev/CursorDriverTest.lua", "Camera/MouseLook.lua", "Camera/Camera.lua", "Frames.lua", "Atmosphere/Tint.lua" },
 	context = function()
@@ -760,7 +838,7 @@ ns.TestKit.Define({
 		end },
 		-- (q4550 proved it with a Show in row; the row's gone (user, 2026-12-16): shown again.)
 		{ key = "mlmenu", title = "the Mouse Look tab as shown, no Show in row", seconds = 3,
-			proven = "qfe6c: every row shown with nothing over it, the row click, both shots",
+			proven = "q95bd, 2026-12-27: each Clicks pick by its button, every line clear, four shots",
 			run = function(r)
 			LookReady(r)
 			local ok, err = pcall(ns.OpenOptions, "Controls")
@@ -780,35 +858,45 @@ ns.TestKit.Define({
 			Clear(tab and tab.first, "the key's first button")
 			Clear(tab and tab.second, "the key's second button")
 			r:Verdict(tab and tab.row == nil, "no Show in row on the tab")
-			local host = page.hosts[page.MOUSE_LOOK_TAB]
-			tab.P.moreOpen = true -- (two of its rows)
-			tab.P.Layout()
-			tab.picture.Stop()
-			r:Sleep(0.2)
-			local function Find(frame, key, depth)
-				if (depth or 0) > 30 then return nil end
-				if frame.settingKey == key then return frame end
-				for _, child in ipairs({ frame:GetChildren() }) do
-					local hit = Find(child, key, (depth or 0) + 1)
-					if hit then return hit end
+			tab.P.moreOpen = true
+			-- The page scrolled to `at` (nil: its end).
+			local function ScrollTo(line, at)
+				local scroll = line
+				while scroll and scroll.GetObjectType and scroll:GetObjectType() ~= "ScrollFrame" do scroll = scroll:GetParent() end
+				if not (scroll and scroll.SetVerticalScroll) then return end
+				scroll:SetVerticalScroll(at or tonumber(scroll:GetVerticalScrollRange()) or 0)
+				r:Sleep(0.1)
+			end
+			-- (Each pick made by its own button, as a player would; every line that's up with nothing over it.)
+			local function Pick(bar, value) -- (bar: its setting)
+				for _, button in ipairs(tab.P.controls[bar].buttons) do
+					if button.value == value then button:Click() end
 				end
+				tab.picture.Stop()
+				r:Sleep(0.3)
 			end
-			Clear(Find(host, "mouseLookComeBack"), "Stay on after a right click")
-			Clear(Find(host, "mouseLookLetGo"), "Let go for windows, chat and ground spells")
-			Clear(Find(host, "mouseLookClick"), "Left-click what you point at")
-			Clear(Find(host, "mouseLookMark"), "Mark what you point at")
-			-- (A click on a row's switch turns its setting; the switch drawn with it.)
-			local mark = Find(host, "mouseLookMark")
-			if mark then
-				r:Set("mouseLookMark", false)
-				mark:Refresh()
-				mark:Click()
-				r:Verdict(ns.db.mouseLookMark == true and mark.On() and tab.mark:IsShown(),
-					"a click on the switch: the setting on, the picture's mark with it")
-				r:Shot("the Mouse Look tab, mark on", { behind = panel })
-				mark:Click()
+			for _, each in ipairs({ { "off", "none" }, { "left", "vignette" }, { "pad", "glow" } }) do
+				local mode, effect = each[1], each[2]
+				Pick("mouseLookClicks", mode)
+				Pick("mouseLookEffect", effect)
+				r:Verdict(ns.db.mouseLookClicks == mode and ns.db.mouseLookEffect == effect,
+					("clicked %s and %s: Clicks is %s, Screen effect is %s"):format(mode, effect, tostring(ns.db.mouseLookClicks),
+						tostring(ns.db.mouseLookEffect)))
+				ScrollTo(tab.clicks, 0)
+				Clear(tab.clicks, mode .. ": Clicks")
+				Clear(tab.effect, mode .. ": Screen effect")
+				if effect ~= "none" then Clear(tab.strengths[effect], mode .. ": Strength") end
+				r:Shot("the Mouse tab, Clicks on " .. mode, { behind = panel })
+				for name, want in pairs({ height = mode ~= "off", size = mode ~= "off", aim = mode == "pad" }) do
+					-- (Under More the page is longer than the window: qbc3c read Aim help cut off by 4 px.)
+					if name ~= "height" then ScrollTo(tab.clicks) end
+					if name == "height" then ScrollTo(tab.clicks, 0) end
+					if want then Clear(tab[name], ("%s: %s"):format(mode, name))
+					else r:Verdict(not tab[name]:IsVisible(), ("%s: no %s line"):format(mode, name)) end
+				end
+				ScrollTo(tab.clicks)
+				if mode == "pad" then r:Shot("the Mouse tab, scrolled to More", { behind = panel }) end
 			end
-			r:Shot("the Mouse Look tab", { behind = panel })
 			ns.TestKit.CloseSettings()
 			r:Sleep(0.3)
 		end },
@@ -1472,7 +1560,7 @@ ns.TestKit.Define({
 		{ key = "mltarget", title = "the same box: Shift + left click targets", seconds = 40,
 			proven = "qc24b, 2026-12-23: a Shift + left click switched to the other enemy", run = function(r)
 			LookReady(r)
-			r:Set("mouseLookClick", true)
+			r:Set("mouseLookClicks", "left")
 			if BuiltClick(r, "shift", "Find two enemies and target one (Tab).",
 				"Turn the camera till the pointer is on the OTHER enemy, then HOLD SHIFT.", "SHIFT + LEFT") == false then
 				-- (Told apart in the same run: the Shift binding not taken, or the game's action doing nothing.)
@@ -1486,13 +1574,13 @@ ns.TestKit.Define({
 		{ key = "mlloot", title = "the same box: loot", seconds = 40,
 			proven = "q5643, 2026-12-22: a left click on a body opened the loot", run = function(r)
 			LookReady(r)
-			r:Set("mouseLookClick", true)
+			r:Set("mouseLookClicks", "left")
 			BuiltClick(r, "corpse", "Kill a mob and stand by its body.", "Turn the camera till the pointer is on the body.")
 		end },
 		{ key = "mlclick", title = "the same box: talk", seconds = 40,
 			proven = "q5643, 2026-12-22: the pointer centered and put back; a left click opened a vendor", run = function(r)
 			LookReady(r)
-			r:Set("mouseLookClick", true)
+			r:Set("mouseLookClicks", "left")
 			local before = tostring(GetCVar("CursorFreelookCentering"))
 			KeyTo(r, true)
 			r:Verdict(GetCVar("CursorFreelookCentering") == "1", "Mouse Look on: the pointer centered")
@@ -1505,20 +1593,277 @@ ns.TestKit.Define({
 			proven = "qfe6c: held 1.6 s and 2.3 s, speed 0.0", run = function(r)
 			LookReady(r)
 			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
-			r:Set("mouseLookClick", false)
+			r:Set("mouseLookClicks", "off")
 			HoldLeft(r, "box off")
-			r:Set("mouseLookClick", true)
+			r:Set("mouseLookClicks", "left")
 			HoldLeft(r, "box on")
 		end },
-		{ key = "mlmark", title = "the mark by the pointer", seconds = 150, run = function(r)
+		{ key = "padjump", title = "does the view jump as Mouse Look starts", seconds = 20,
+			proven = "qbb88, 2026-12-27: 58.8 deg from the left edge, 0.2 with the speed at 0.1 for the start", run = function(r)
+			if ns.MouseLookWanted() then ns.MouseLookSet(false, true) end
+			if not ns.TestSteps.Num(GetPlayerFacing()) then return r:Skip("no facing to read here (go outdoors)") end
+			r:Keep("aimCentering", tostring(GetCVar("CursorFreelookCentering")))
+			PadEdge(r)
+			r:Prompt("Hands off the mouse", nil, nil, nil, true)
+			local plain = PadTurn(r, "pointer not centered (the hand's check)", "0")
+			local centered = PadTurn(r, "centered, as Mouse Look starts today", "1")
+			PadEdge(r)
+			r:Prompt("Hands off the mouse", nil, nil, nil, true)
+			local slow = PadTurn(r, "centered, the turning speed at 0.1 for the start", "1", true)
+			pcall(SetCVar, "CursorFreelookCentering", "0")
+			if not (plain and centered and slow) then return r:Skip("the facing went unreadable") end
+			if math.abs(plain) > 2 then return r:Fail(("the mouse moved by itself (%.1f deg): not judged"):format(plain)) end
+			r:Pass(("read: the start turns you %.1f deg from the left edge, %s"):format(centered,
+				math.abs(centered) > 2 and "the view jumps" or "no jump"))
+			if math.abs(centered) > 2 then
+				r:Verdict(math.abs(slow) <= 2, ("with the speed at 0.1 for the start: %.1f deg (2 at most)"):format(slow))
+			end
+		end },
+		{ key = "padcursor", title = "the start holds still; the cursor's height and size", seconds = 30,
+			proven = "qa810, 2026-12-27: low, high, low again as you saw it, 0.2 deg at the start, all put back", run = function(r)
 			LookReady(r)
 			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
-			r:Set("mouseLookClick", false)
-			r:Set("mouseLookMark", true)
-			for _, ask in ipairs(MARK_ASKS) do
-				ask.passes = ask.passes or function() return ns.MouseLookMarked() ~= nil end
-				if not (ask.proven and r:Proven(ask.proven)) then MarkAsk(r, ask) end
+			local Num = ns.TestSteps.Num
+			local was = { GetCVar("CursorCenteredYPos"), GetCVar("cursorSizePreferred"), GetCVar("cameraYawMoveSpeed") }
+			r:Set("mouseLookClicks", "left")
+			if Num(GetPlayerFacing()) then PadEdge(r) end -- (indoors: nothing to measure)
+			local function Say(words) r:Prompt(words, "the game's cursor, in the middle of the screen: just watch it", nil, nil, true) end
+			Say("Hands off the mouse. Find the cursor")
+			local before = Num(GetPlayerFacing())
+			-- (qbc3c: CineMode was off, Mouse Look never came on, and "turned 0.0" passed for nothing.)
+			if not KeyTo(r, true) then return r:Fail("Mouse Look didn't come on: " .. tostring(ns.MouseLookBlocked())) end
+			r:Sleep(0.5)
+			r:Verdict(GetCVar("CursorFreelookCentering") == "1", "Mouse Look on, the cursor centered")
+			r:Sleep(1.5)
+			local after = Num(GetPlayerFacing())
+			r:Log(("on: pointer %s, turning speed %s (yours %s)"):format(PadAt(), tostring(GetCVar("cameraYawMoveSpeed")),
+				tostring(was[3])))
+			if before and after then
+				local turned = math.deg((after - before + math.pi) % (2 * math.pi) - math.pi)
+				r:Verdict(math.abs(turned) <= 2, ("Mouse Look's start turned you %.1f deg from the edge (2 at most)"):format(turned))
+			else
+				r:Skip("the start: no facing to read here")
 			end
+			for _, height in ipairs({ 0.4, 0.7 }) do
+				Say(height == 0.4 and "Now it should stand LOW" or "Now it should stand HIGH")
+				r:Set("mouseLookHeight", height)
+				ns.MouseLookApply()
+				r:Sleep(3)
+				local _, live = PadPointer()
+				r:Log(("height %.2f: the setting %s, the pointer %s"):format(height, tostring(GetCVar("CursorCenteredYPos")), PadAt()))
+				r:Verdict(live and math.abs(live - height) < 0.03 or false, ("the pointer stands at %d%%"):format(height * 100))
+			end
+			-- (Told apart in the same run, if it's still not seen: the key off and on at a new height, as you'd do it.)
+			KeyTo(r, false)
+			r:Set("mouseLookHeight", 0.4)
+			Say("LOW again, the key pressed off and on")
+			r:Sleep(0.5)
+			KeyTo(r, true)
+			r:Sleep(3)
+			r:Log("the key off and on at 0.40: the pointer " .. PadAt())
+			Say("Now it should be BIGGER")
+			r:Set("mouseLookBig", true)
+			ns.MouseLookApply()
+			r:Sleep(2)
+			r:Log("size: the setting " .. tostring(GetCVar("cursorSizePreferred")))
+			KeyTo(r, false)
+			r:Sleep(0.3)
+			r:Verdict(tonumber(GetCVar("CursorCenteredYPos")) == tonumber(was[1]) and GetCVar("cursorSizePreferred") == was[2]
+				and tonumber(GetCVar("cameraYawMoveSpeed")) == tonumber(was[3]),
+				("off: your height, size and turning speed back (%s, %s, %s)"):format(tostring(was[1]), tostring(was[2]), tostring(was[3])))
+			local _, said = r:WaitFor("Did the cursor go LOW, then HIGH, then LOW again?", { buttons = { "Yes, all", "Only the last",
+				"Never moved" } })
+			r:Verdict(said == "Yes, all", "you saw: " .. tostring(said))
+		end },
+		{ key = "padeffect", title = "the screen effects, in and out", seconds = 16, handsOff = true,
+			proven = "q95bd, 2026-12-27: each all the way in and gone with the key, four shots", run = function(r)
+			LookReady(r)
+			for _, kind in ipairs({ "vignette", "bars", "haze", "glow" }) do
+				r:Set("mouseLookEffect", kind)
+				if not KeyTo(r, true) then return r:Fail("Mouse Look didn't come on: " .. tostring(ns.MouseLookBlocked())) end
+				r:Sleep(1)
+				local shown, level, frame = ns.MouseLookEffectNow()
+				r:Verdict(shown == kind and level == 1 and frame ~= nil and frame:IsVisible(),
+					("%s: on the screen (%s, %s in)"):format(kind, tostring(shown), tostring(level)))
+				r:Shot("Mouse Look with " .. kind)
+				KeyTo(r, false)
+				r:Sleep(1)
+				shown, level, frame = ns.MouseLookEffectNow()
+				r:Verdict(shown == nil and frame ~= nil and not frame:IsShown(), ("%s: gone with it (%s)"):format(kind, tostring(level)))
+			end
+		end },
+		-- (The user, 2026-12-27: "screen effect breaks when you open a panel with the npc".)
+		{ key = "padwindow", title = "the screen effect stays with an NPC's window open", seconds = 20,
+			proven = "qb2a8, 2026-12-27: the bars all the way in with a shop open and after, a shot", run = function(r)
+			LookReady(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			r:Set("mouseLookClicks", "pad")
+			r:Set("mouseLookEffect", "bars")
+			r:Set("mouseLookBars", 0.6)
+			ns.MouseLookApply()
+			if not KeyTo(r, true) then return r:Fail("Mouse Look didn't come on: " .. tostring(ns.MouseLookBlocked())) end
+			r:Sleep(1)
+			local _, first = ns.MouseLookEffectNow()
+			if first ~= 1 then return r:Fail("the bars didn't come all the way in: " .. tostring(first)) end
+			local lowest, letGo = 1, nil
+			pad.ticker = C_Timer.NewTicker(0.05, function()
+				local _, level, frame = ns.MouseLookEffectNow()
+				lowest = math.min(lowest, frame and frame:IsVisible() and frame:GetEffectiveAlpha() > 0.9 and level or 0)
+				letGo = letGo or ns.MouseLookWhy()
+			end)
+			PadAsk(r, "off", "Black bars are up. Stand RIGHT NEXT to an NPC, the cursor on them or just OFF them, then RIGHT click",
+				AIM_WANT.npc)
+			if not letGo then return r:Skip("no window opened: nothing to see") end
+			r:Verdict(lowest == 1, ("the window open (let go by %s): the bars at %.2f at the lowest"):format(tostring(letGo), lowest))
+			r:Shot("Mouse Look's bars with the NPC's window open")
+			for _, close in ipairs({ "CloseGossip", "CloseMerchant", "CloseQuest", "CloseTrainer" }) do
+				if _G[close] then pcall(_G[close]) end
+			end
+			if C_GossipInfo and C_GossipInfo.CloseGossip then pcall(C_GossipInfo.CloseGossip) end
+			r:Sleep(1.5)
+			r:Verdict(IsMouselooking() and lowest == 1, ("the window closed: turning again, the bars at %.2f at the lowest"):format(lowest))
+			KeyTo(r, false)
+			r:Sleep(1)
+			r:Verdict(ns.MouseLookEffectNow() == nil, "the key off: the bars gone")
+		end },
+		-- (The user, 2026-12-27: "can we not make a system that has the cursor change depending on what you target? also
+		-- clicking nameplates/names isnt counting as clicking the unit".)
+		{ key = "padicon", title = "our own cursor picture while turning, two ways", seconds = 14,
+			proven = "qb2a8, 2026-12-27: a steady sword both ways", run = function(r)
+			LookReady(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			r:Set("mouseLookClicks", "pad")
+			ns.MouseLookApply()
+			if not KeyTo(r, true) then return r:Fail("Mouse Look didn't come on: " .. tostring(ns.MouseLookBlocked())) end
+			r:Prompt("Hands off the mouse. Look at the cursor in the middle", nil, nil, nil, true)
+			r:Sleep(2)
+			local frame, refused = PadCover(), 0
+			for way = 1, 2 do
+				frame:SetShown(way == 2)
+				r:Prompt(("WAY %d: is the cursor a steady SWORD?"):format(way), "just watch, the question comes after", nil, nil, true)
+				pad.icon:SetScript("OnUpdate", function()
+					local ok, took = pcall(SetCursor, "Interface\\Cursor\\Attack")
+					if not (ok and took ~= false) then refused = refused + 1 end
+				end)
+				r:Sleep(4)
+				r:Log(("way %d (%s): refused %d times, the mouse on %s, hardware cursor %s"):format(way, way == 2 and "a cover" or
+					"plain", refused, PadName(ns.MouseFocus()), tostring(GetCVar("HardwareCursor"))))
+				pad.icon:SetScript("OnUpdate", nil)
+				pcall(ResetCursor)
+			end
+			frame:Hide()
+			KeyTo(r, false)
+			local _, said = r:WaitFor("Which way showed a STEADY sword? (Flickering counts as no)", { buttons = { "Both", "Only way 1",
+				"Only way 2", "Neither" } })
+			r:Verdict(said ~= nil and said ~= "Neither", "a steady sword: " .. tostring(said))
+		end },
+		{ key = "padplate", title = "the cursor by what you face, clicks on nameplates", seconds = 45,
+			proven = "q7c86, 2026-12-27: a picture by the NPC, the sword, a left and a right click on two plates", run = function(r)
+			LookReady(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			r:Set("mouseLookClicks", "pad")
+			ns.MouseLookApply()
+			PadHook()
+			if not KeyTo(r, true) then return r:Fail("Mouse Look didn't come on: " .. tostring(ns.MouseLookBlocked())) end
+			r:Log(("soft targeting with a target held: %s, %s"):format(tostring(GetCVar("SoftTargetWithLocked")),
+				tostring(GetCVar("SoftTargetMatchLocked"))))
+			-- Every cursor of ours, as it changes.
+			local last, seen = nil, {}
+			pad.ticker = C_Timer.NewTicker(0.1, function()
+				local file = ns.MouseLookAimCursor()
+				if file == last then return end
+				last = file
+				local name = file and file:match("[^\\]*$") or "the game's own"
+				seen[name] = (seen[name] or 0) + 1
+				r:Log("  cursor: " .. name .. " | " .. AimUnits())
+			end)
+			local since
+			local answer = r:WaitFor("Face the NPC next to you, the cursor just OFF them, and look at the cursor",
+				{ buttons = { "Can't do it" }, check = function()
+					local file = ns.MouseLookAimCursor()
+					if not file or file:find("Attack", 1, true) then since = nil return false end
+					since = since or GetTime()
+					return GetTime() - since > 1.5 and "seen" end })
+			if answer == "seen" then
+				r:Pass("off the NPC, a cursor of theirs: " .. tostring(last))
+			else
+				r:Skip("no cursor of ours by an NPC: " .. AimUnits())
+			end
+			PadAsk(r, "off", "Go to where two mobs are. Cursor on the FIRST one's nameplate (not its body), then LEFT click",
+				{ PLAYER_TARGET_CHANGED = true }, nil, "LeftButton")
+			local ran = pad.pressed
+			local clicked = PadAsk(r, "off", "Now the OTHER mob: cursor on its nameplate (not its body), then RIGHT click",
+				{ PLAYER_TARGET_CHANGED = true }, nil, "RightButton")
+			if clicked ~= false then r:Verdict(pad.pressed > ran, "the right click ran our attack button") end
+			pad.ticker:Cancel()
+			pad.ticker = nil
+			local names = {}
+			for name, count in pairs(seen) do names[#names + 1] = name .. " " .. count end
+			table.sort(names)
+			r:Log("cursors shown: " .. table.concat(names, ", "))
+			KeyTo(r, false)
+			local _, said = r:WaitFor("Did the cursor change: one picture by the NPC, a sword by the mobs?", { buttons = { "Yes, both",
+				"Only the sword", "Only the NPC", "Neither", "It flickered" } })
+			r:Verdict(said == "Yes, both", "you saw: " .. tostring(said))
+		end },
+		{ key = "padclick", title = "Clicks on Gamepad: one right click, in a fight too", seconds = 60,
+			proven = "qbc3c and q95bd, 2026-12-27: a mob, again in the fight, the key off and on in it, an NPC by aim help", run = function(r)
+			LookReady(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			r:Set("mouseLookClicks", "pad")
+			ns.MouseLookApply()
+			local key = GetBindingKey("CINEMATIC_MOUSELOOK")
+			local _, armed = ns.MouseLookRight()
+			r:Verdict(armed ~= nil and PadHook(), "the right button's driver is armed")
+			r:Log(("your Mouse Look key %s: %s"):format(tostring(key), key and tostring(GetBindingAction(key, true)) or "none"))
+			if key then
+				r:Verdict(GetBindingAction(key, true) == "CLICK CinematicMouseLookKey:LeftButton", "your key goes to the secure button")
+			end
+			-- What the pointer is caught by while you play: seconds on each.
+			local caught = {}
+			pad.ticker = C_Timer.NewTicker(0.1, function()
+				if not IsMouselooking() then return end
+				local name = PadName(ns.MouseFocus())
+				caught[name] = (caught[name] or 0) + 0.1
+			end)
+			if not KeyTo(r, true) then return r:Fail("Mouse Look didn't come on: " .. tostring(ns.MouseLookBlocked())) end
+			r:Log(("on: right button %s, soft interact %s, soft enemy %s"):format(tostring(GetBindingAction("BUTTON2", true)),
+				tostring(GetCVar("SoftTargetInteract")), tostring(GetCVar("SoftTargetEnemy"))))
+			if not r:Proven("q95bd: aim help, a shop opened with the cursor off the NPC") then
+			PadAsk(r, "off", "Stand RIGHT NEXT to an NPC, facing them, the cursor just OFF them, then RIGHT click", AIM_WANT.npc)
+			r:Sleep(1)
+			end
+			if not r:Proven("qbc3c: attacked, again in the fight, the key off and on in it") then
+			PadAsk(r, "enemy", "Close the window. Go to a mob, put the cursor on it and RIGHT click it",
+				{ PLAYER_TARGET_CHANGED = true, PLAYER_ENTER_COMBAT = true })
+			PadAsk(r, "enemy", "Still in the fight: RIGHT click the mob again", { PLAYER_TARGET_CHANGED = true }, true)
+			if key then
+				-- (The key off, then on, in the fight: the right button the game's, then ours.)
+				local offAs, onAs
+				r:WaitFor(("Still in the fight: press your Mouse Look key (%s) twice"):format(key), { buttons = { "Can't do it" },
+					check = function()
+						if not InCombatLockdown() then return end
+						local now = tostring(GetBindingAction("BUTTON2", true))
+						if not ns.MouseLookWanted() then offAs = offAs or now
+						elseif offAs then onAs = now end
+						return onAs and "pressed"
+					end })
+				if onAs then
+					r:Verdict(offAs == "TURNORACTION", "the key off in the fight: the right button is the game's (" .. offAs .. ")")
+					r:Verdict(onAs:find("CinematicMouseLookAttack", 1, true) ~= nil or onAs == "INTERACTMOUSEOVER",
+						"the key on in the fight: the right button is ours (" .. onAs .. ")")
+				else
+					r:Skip("the key wasn't pressed twice in a fight")
+				end
+			end
+			end
+			KeyTo(r, false)
+			for name, seconds in pairs(caught) do r:Log(("  the pointer was on %s for %.1f s"):format(name, seconds)) end
+			ns.TestSteps.Need(r, "outOfFight")
+			r:Sleep(0.3)
+			r:Verdict(GetBindingAction("BUTTON2", true) == "TURNORACTION" and GetCVar("CursorFreelookCentering") ~= nil
+				and select(1, ns.MouseLookRight()) == false, "after it all: the right button is the game's")
+			PadOff()
 		end },
 		{ key = "aimfight", title = "the same clicks in a fight", seconds = 30,
 			proven = "q6714, 2026-12-22: left click while turning started the attack twice, nothing blocked", run = function(r)

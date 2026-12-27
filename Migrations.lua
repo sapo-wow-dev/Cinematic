@@ -10831,6 +10831,21 @@ STEPS[#STEPS + 1] = function()
 	ns.db.enemyAnyDistanceV1 = true
 end
 
+-- Mouse Look's clicks are one pick since 2026-12-27: Left-click what you point at, on, is Clicks on Left; off, or never
+-- said, the start, Off, as it was. Its Mark what you point at is gone (the game's own cursor says it, the user: "i just
+-- want one cursor"). Live settings, saved profiles, reset points, backups and older shared codes.
+-- Tools/offline/mouselookclicks.lua. Cost: once ever.
+function ns.MouseLookClicksForImport(store)
+	if type(store) ~= "table" then return end
+	if store.mouseLookClick == true and store.mouseLookClicks == nil then store.mouseLookClicks = "left" end
+	store.mouseLookClick, store.mouseLookMark = nil, nil
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.mouseLookClicksV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(ns.db, ns.MouseLookClicksForImport) end
+	ns.db.mouseLookClicksV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

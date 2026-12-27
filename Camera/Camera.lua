@@ -588,6 +588,8 @@ do
 			SetOverrideBinding(castButton, true, key, nil)
 		end
 	end
+	-- (Mouse Look's right button waits meanwhile: MouseLook.lua.)
+	function ns.FishHoldsRight() return bound.BUTTON2 ~= nil end
 
 	-- Reel in with same key/click (fishRightClickReel): while a Fishing cast is going,
 	-- right-click (and the gamepad cast button) is the game's "Interact with

@@ -2522,6 +2522,7 @@ function ns.RefreshOutsideCine(force)
 	for _, name in ipairs({ "RefreshNameCVars", "ApplyHealVisionFrames", "ApplyHealVisionPlates", "RefreshPlateNameStyle",
 		"RefreshTargetQuestIcon", "UpdateQuestGlow", "RefreshQuestItemButton", "RefreshRollWindow",
 		"WakeQuestTalkLoops", -- (Quest Talk's loops, by Allow outside CineMode: Audit 2026-11-25)
+		"MouseLookApply", -- (its right button and key armed as CineMode comes on: MouseLook.lua)
 		"RangeHintOutside", "CraftVisionSync",
 		"RefreshLowHealth" }) do -- (Vitals: asleep with secret health its edges stayed up. Audit 2026-11-25)
 		if ns[name] then ns.Guard(ns[name]) end

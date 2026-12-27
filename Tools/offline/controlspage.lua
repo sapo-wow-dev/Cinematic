@@ -42,7 +42,8 @@ local WANT = {
 		"shoulderCamTalkTime", "shoulderCamTargetBack", "shoulderCamSoftGlide", "shoulderCamTargetFollow" },
 	{ "headSwayStrength", "headSwayMoving", "headSwayStanding", "headSwayRange", "headSwayDeadZone", "headSwayMovingDamp",
 		"headSwayStandingDamp", "headSwayFirstDamp" },
-	{ "mouseLookClick", "mouseLookMark", "mouseLookComeBack", "mouseLookLetGo" },
+	{ "mouseLookClicks", "mouseLookHeight", "mouseLookBig", "mouseLookAim", "mouseLookEffect", "mouseLookVignette", "mouseLookBars",
+		"mouseLookHaze", "mouseLookGlow", "mouseLookComeBack", "mouseLookLetGo" },
 	{ "wheelZoomAction", "wheelZoomStep", "wheelZoomGlide", "wheelZoomRate", "wheelZoomFast", "wheelZoomFastStep",
 		"wheelZoomPause", "wheelZoomActionSpeed", "wheelZoomBehind" },
 }
@@ -184,15 +185,31 @@ end
 
 -- Mouse -----------------------------------------------------------------------------------------------
 do
-	local seen = {}
-	mouse.mark.SetShown = function(self, on) self._on = on if on then seen.marked = true end end
-	mouse.mark.SetVertexColor = function(_, r, g) seen[r > g and "enemy" or "friend"] = true end
-	db.mouseLookMark = true
+	local art, seen, says = mouse.pointer.art, nil, nil
+	art.SetTexture = function(_, file) if seen then seen[file:match("[^\\]+$")] = true end end
+	local Say = mouse.chip.Say
+	mouse.chip.Say = function(words) if words and says then says[words] = true end return Say(words) end
+	local function Rows(clicks, effect)
+		db.mouseLookClicks, db.mouseLookEffect = clicks, effect or "none"
+		mouse.P.Layout()
+		local on = {}
+		for _, name in ipairs({ "height", "size", "aim" }) do on[#on + 1] = mouse[name]:IsShown() and name or nil end
+		for kind, line in pairs(mouse.strengths) do if line:IsShown() then on[#on + 1] = "strength of " .. kind end end
+		return table.concat(on, " ")
+	end
+	mouse.P.moreOpen = true
+	for _, each in ipairs({ { "off", nil, "" }, { "left", nil, "height size" }, { "pad", "haze", "height size aim strength of haze" } }) do
+		local now = Rows(each[1], each[2])
+		Check(now == each[3], ("Clicks %s: its rows only (%s)"):format(each[1], now))
+	end
+	seen, says = {}, {}
 	Play(mouse, 10)
-	Check(seen.enemy and seen.friend, "the mark: red on the enemy, green on the innkeeper")
-	seen, db.mouseLookMark = {}, false
+	Check(seen.Attack and seen.Speak and seen.Point, "the cursor: a sword on the enemy, a bubble on the innkeeper, a hand between")
+	Check(says["Right click: Attack"] and says["Right click: Talk"], "the chip says what a right click does")
+	Rows("off")
+	seen, says = {}, {}
 	Play(mouse, 10)
-	Check(not seen.marked, "Mark off: none")
+	Check(next(seen) == nil and not art:IsShown() and next(says) == nil, "Clicks off: no cursor, nothing said")
 	Check(mouse.first.action == "CINEMATIC_MOUSELOOK" and mouse.first.slot == 1 and mouse.second.slot == 2, "its two keys")
 end
 

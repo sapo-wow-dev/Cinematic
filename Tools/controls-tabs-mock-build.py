@@ -54,8 +54,6 @@ css = re.search(r"<style>(.*?)</style>", quest, re.S)[1]
 built = (OUT / "quest-vision-menu-mock.html").read_text(encoding="utf-8")
 art = {n: re.search(r'"%s":\s*"(data:image/[^"]+)"' % n, built)[1] for n in ("foe", "friend", "crate")}
 art["you"], art["scene"] = url(you()), url(scene(), "WEBP", quality=82, method=4)
-for name in ("PointRing", "PointThing"):
-    art[name] = url(Image.open(ROOT / "Textures" / (name + ".tga")).convert("RGBA"))
 
 src = (TOOLS / "controls-tabs-mock.src.html").read_text(encoding="utf-8")
 core = (ROOT / "Core.lua").read_text(encoding="utf-8")

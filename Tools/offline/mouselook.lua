@@ -19,8 +19,15 @@ local function Check(name, ok, detail)
 end
 
 local looking, down, popup, typing, targeting, holding, taxi, padOn = false, {}, false, false, false, nil, false, false
+local menu = false
 local starts, stops, overrides = 0, 0, 0
-local ns, wow = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", function()
+local attributes = setmetatable({}, { __mode = "k" }) -- (the secure frames' own: the snippets run below)
+local ns, wow = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", function(stand)
+	stand.Methods.SetAttribute = function(self, name, value)
+		attributes[self] = attributes[self] or {}
+		attributes[self][name] = value
+	end
+	stand.Methods.GetAttribute = function(self, name) return attributes[self] and attributes[self][name] end
 	IsMouselooking = function() return looking end
 	MouselookStart = function() starts = starts + 1 looking = true end
 	MouselookStop = function() stops = stops + 1 looking = false end
@@ -32,6 +39,8 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, "Cinematic.toc", functi
 	IsAnyBagOpen = function() return false end
 	GetUIPanel = function() return nil end
 	UnitOnTaxi = function() return taxi end
+	Menu = { GetManager = function() return { IsAnyMenuOpen = function() return menu end } end }
+	DropDownList1 = { IsShown = function() return false end }
 end)
 local now = 1000
 GetTime = function() return now end
@@ -51,7 +60,8 @@ local tick
 local SetOnUpdate = ns.SetOnUpdate
 ns.SetOnUpdate = function(frame, fn, ...)
 	local info = fn and debug.getinfo(fn, "S")
-	if fn == nil or (info and info.source:find("MouseLook", 1, true)) then
+	-- (Not the screen effect's own: Fade runs it.)
+	if frame:GetName() ~= "CinematicMouseLookEffect" and (fn == nil or info.source:find("MouseLook", 1, true)) then
 		if fn ~= nil or tick ~= nil then tick = fn and function(e) fn(frame, e) end or nil end
 	end
 	return SetOnUpdate(frame, fn, ...)
@@ -132,7 +142,7 @@ Check("a left click: still on", looking and ns.MouseLookOn())
 -- Letting go.
 for _, case in ipairs({ { "a popup", function(v) popup = v end }, { "typing", function(v) typing = v end },
 	{ "a ground spell", function(v) targeting = v end }, { "something on the cursor", function(v) holding = v and "item" or nil end },
-	{ "a flight path", function(v) taxi = v end } }) do
+	{ "a flight path", function(v) taxi = v end }, { "a right-click menu", function(v) menu = v end } }) do
 	Reset()
 	Key()
 	case[2](true)
@@ -171,10 +181,17 @@ Check("its tab off: Mouse Look off", not looking and not ns.MouseLookWanted())
 Reset()
 
 -- (2026-12-23, the user: a left click walked you forward with the box off.)
-Check("click box off: the left button is still given a job", overrides > 0, overrides)
+Check("Clicks off: the left button is still given a job", overrides > 0, overrides)
 
--- Left-click what you point at.
-local fight, pad, jobs, cvar = false, false, {}, "0"
+-- The clicks, the cursor and the right button.
+local fight, pad = false, false
+local jobs, cvars, override, registered = {}, {}, {}, nil
+local YOURS = { CursorFreelookCentering = "0", CursorCenteredYPos = "0.58333", cursorSizePreferred = "-1",
+	cameraYawMoveSpeed = "180", cameraPitchMoveSpeed = "90", SoftTargetInteract = "1", SoftTargetInteractRange = "10",
+	SoftTargetInteractArc = "0", SoftTargetEnemy = "1", SoftTargetEnemyArc = "2", SoftTargetForce = "1",
+	SoftTargetWithLocked = "1", SoftTargetMatchLocked = "1",
+	SoftTargetIconInteract = "1", SoftTargetIconGameObject = "0" }
+for name, value in pairs(YOURS) do cvars[name] = value end
 InCombatLockdown = function() return fight end
 ns.GamepadUIOn = function() return pad end
 SetMouselookOverrideBinding = function(key, what)
@@ -182,41 +199,119 @@ SetMouselookOverrideBinding = function(key, what)
 	if not fight then jobs[key] = what end
 end
 local Get, Set = GetCVar, SetCVar
-GetCVar = function(name) if name == "CursorFreelookCentering" then return cvar end return Get(name) end
+GetCVar = function(name) return cvars[name] or Get(name) end
 SetCVar = function(name, value, ...)
-	if name == "CursorFreelookCentering" then cvar = tostring(value) return end
+	if YOURS[name] then
+		assert(not (fight and name:find("^SoftTarget")), "a soft target setting written in a fight")
+		cvars[name] = tostring(value)
+		return
+	end
 	return Set(name, value, ...)
 end
-local function Clicks()
-	return jobs.BUTTON1 == "INTERACTMOUSEOVER" and jobs["SHIFT-BUTTON1"] == "TARGETMOUSEOVER" and cvar == "1"
+local function AllYours()
+	for name, value in pairs(YOURS) do
+		if tonumber(cvars[name]) ~= tonumber(value) then return false, name .. " " .. cvars[name] end
+	end
+	return true
 end
-local function Plain() return next(jobs) == nil and cvar == "0" end
+-- A little secure environment: the snippets as the game would run them, fight or not.
+local handles = setmetatable({}, { __mode = "k" })
+local refs = {}
+local function RunSnippet(frame, body)
+	local handle = handles[frame]
+	if not handle then
+		handle = {
+			GetAttribute = function(_, name) return frame:GetAttribute(name) end,
+			SetAttribute = function(_, name, value) frame:SetAttribute(name, value) end,
+			RunAttribute = function(_, name) RunSnippet(frame, frame:GetAttribute(name)) end,
+			ClearBindings = function() override.BUTTON2 = nil end,
+			SetBindingClick = function(_, _, key, name) override[key] = "CLICK " .. name end,
+			SetBinding = function(_, _, key, what) override[key] = what end,
+			GetFrameRef = function(_, name) return handles[refs[frame][name]] end,
+			CallMethod = function(_, name, ...) frame[name](frame, ...) end,
+		}
+		handles[frame] = handle
+	end
+	local env = { self = handle }
+	if body then setfenv(assert(loadstring(body)), env)() end
+end
+wow.Methods.Execute = function(self, body)
+	assert(not fight, "Execute in a fight")
+	RunSnippet(self, body)
+end
+wow.Methods.SetFrameRef = function(self, name, frame)
+	refs[self] = refs[self] or {}
+	refs[self][name] = frame
+	RunSnippet(frame, nil)
+end
+local keys = { "NUMPAD5" }
+GetBindingKey = function(name) if name == "CINEMATIC_MOUSELOOK" then return unpack(keys) end end
+-- (Each frame's own, as the game keeps them: other parts of the addon clear theirs as a fight starts.)
+local owner = {}
+SetOverrideBindingClick = function(frame, _, key, name)
+	assert(not fight, "a binding set in a fight")
+	override[key], owner[key] = "CLICK " .. name, frame
+end
+ClearOverrideBindings = function(frame)
+	for key, of in pairs(owner) do if of == frame then override[key], owner[key] = nil, nil end end
+end
+RegisterStateDriver = function(frame, _, condition) registered = { frame = frame, condition = condition } end
+UnregisterStateDriver = function() registered = nil end
+-- What the pointer's on now, as the game's state driver would say it.
+local function On(what)
+	local frame = registered.frame
+	frame:SetAttribute("state-aim", what)
+	RunSnippet(frame, frame:GetAttribute("_onstate-aim"))
+end
+-- Your key: the secure button's while it's armed, else the plain binding.
+local function Press()
+	if override.NUMPAD5 then
+		RunSnippet(_G.CinematicMouseLookKey, _G.CinematicMouseLookKey:GetAttribute("_onclick"))
+	else
+		Cinematic_ToggleMouseLook()
+	end
+	Run(0.2)
+end
 local STILL = "CLICK CinematicMouseLookNothing:LeftButton"
-local function Still() return jobs.BUTTON1 == STILL and jobs["SHIFT-BUTTON1"] == STILL end
-local function Jobs() return tostring(jobs.BUTTON1) .. " " .. tostring(jobs["SHIFT-BUTTON1"]) .. " " .. cvar end
-Check("click box: off to start with", ns.DEFAULTS.mouseLookClick == false)
+local function Jobs() return ("%s, %s, centering %s, right %s"):format(tostring(jobs.BUTTON1), tostring(jobs["SHIFT-BUTTON1"]),
+	cvars.CursorFreelookCentering, tostring(override.BUTTON2)) end
+local function Are(left, shift, center)
+	return jobs.BUTTON1 == left and jobs["SHIFT-BUTTON1"] == shift and cvars.CursorFreelookCentering == center
+end
+local function LeftJobs() return Are("INTERACTMOUSEOVER", "TARGETMOUSEOVER", "1") end
+local function PadJobs()
+	return Are("CLICK CinematicMouseLookTarget:LeftButton", "CLICK CinematicMouseLookTarget:LeftButton", "1")
+end
+local function Plain() return Are(nil, nil, "0") and override.BUTTON2 == nil end
+Check("Clicks: Off to start with, no height, size or effect", ns.DEFAULTS.mouseLookClicks == "off"
+	and ns.DEFAULTS.mouseLookHeight == 0 and ns.DEFAULTS.mouseLookBig == false and ns.DEFAULTS.mouseLookEffect == "none")
 Reset()
-db.mouseLookClick = true
-Check("box on, Mouse Look off: nothing changed", Plain())
 Key()
-Check("key on: left click interacts, Shift targets, the pointer centered", Clicks(), Jobs())
+Check("Off: left and Shift + left do nothing, no cursor of ours", Are(STILL, STILL, "0"), Jobs())
+Key()
+db.mouseLookClicks = "left"
+ns.MouseLookApply()
+Check("Left, Mouse Look off: nothing changed", Plain() and AllYours(), Jobs())
+Key()
+Check("Left: left click interacts, Shift targets, the cursor centered, no right button of ours", LeftJobs()
+	and registered == nil and override.BUTTON2 == nil, Jobs())
 popup = true
 Run(0.2)
-Check("a let-go keeps them (they couldn't be set again in a fight)", Clicks() and not looking)
+Check("a let-go keeps them (they couldn't be set again in a fight)", LeftJobs() and not looking)
 popup = false
 Key()
-Check("key off: the buttons and your pointer setting back", Plain(), Jobs())
+Check("key off: the buttons and your settings back", Plain() and AllYours(), Jobs())
 Key()
-db.mouseLookClick = false
+db.mouseLookClicks = "off"
 Run(0.2)
-Check("its box off while on: the left button does nothing, your pointer back", Still() and cvar == "0" and looking, Jobs())
-db.mouseLookClick = true
+Check("Off while on: the left button does nothing, your cursor back", Are(STILL, STILL, "0") and looking, Jobs())
+db.mouseLookClicks = "left"
 Run(0.2)
-Check("...and on again: both set", Clicks())
+Check("...and Left again: both set", LeftJobs())
 local before = overrides
 fight = true
 Key()
-Check("key off in a fight: nothing called (blocked there)", overrides == before and Clicks(), overrides - before)
+Check("key off in a fight: nothing called (blocked there)", overrides == before and LeftJobs(), overrides - before)
 fight = false
 wow.Fire("PLAYER_REGEN_ENABLED")
 Check("the fight over: both back", Plain(), Jobs())
@@ -225,79 +320,245 @@ Key()
 Check("key on in a fight: turning, no click yet", looking and Plain())
 fight = false
 wow.Fire("PLAYER_REGEN_ENABLED")
-Check("the fight over: the click set", Clicks())
-wow.Fire("PLAYER_LOGOUT")
-Check("logout or /reload: your pointer setting back", cvar == "0", cvar)
-Key()
-pad = true
-Key()
-Check("the gamepad UI on: no click, no setting", looking and Plain())
-pad = false
-Reset()
-db.mouseLookClick = false
-Key()
-Check("box off: left and Shift + left do nothing, your pointer setting kept", Still() and cvar == "0", Jobs())
-Key()
-Check("...key off: the game's own buttons", Plain(), Jobs())
+Check("the fight over: the click set", LeftJobs())
 
--- Mark what you point at.
-local unit, same, dead, attack, reaction, object = false, false, false, true, 2, nil
-UnitExists = function(u) return u == "mouseover" and unit end
-UnitIsUnit = function() return same end
-UnitIsDead = function() return dead end
-UnitCanAttack = function() return attack end
-UnitReaction = function() return reaction end
-Enum = Enum or {}
-Enum.TooltipDataType = { Unit = 2, Corpse = 3, Object = 4 }
-Enum.TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17 }
-C_TooltipInfo = C_TooltipInfo or {}
-C_TooltipInfo.GetWorldCursor = function() return object end
-Check("mark: off to start with", ns.DEFAULTS.mouseLookMark == false)
-local function Point(set)
-	unit, same, dead, attack, reaction, object = false, false, false, true, 2, nil
-	for k, v in pairs(set) do
-		if k == "unit" then unit = v elseif k == "same" then same = v elseif k == "dead" then dead = v
-		elseif k == "attack" then attack = v elseif k == "reaction" then reaction = v else object = v end
-	end
-	wow.Fire("UPDATE_MOUSEOVER_UNIT")
-	Run(0.5)
-	return ns.MouseLookMarked()
-end
-db.mouseLookMark = true
-Check("mark: nothing shown while Mouse Look is off", Point({ unit = true }) == nil)
-Key()
-Check("mark on, click box off: the pointer centered", cvar == "1", Jobs())
-for _, case in ipairs({ { "an enemy", { unit = true }, "enemy" }, { "a neutral", { unit = true, reaction = 4 }, "neutral" },
-	{ "a friend", { unit = true, attack = false }, "friend" }, { "a body", { unit = true, dead = true }, "body" },
-	{ "your target", { unit = true, same = true } }, { "an object", { object = { type = 4, lines = {} } }, "object" },
-	{ "a quest object", { object = { type = 4, lines = { { type = 8 } } } }, "quest" },
-	{ "a unit's fading tooltip", { object = { type = 2 } } }, { "nothing", {} } }) do
-	local got = Point(case[2])
-	Check("mark: " .. case[1] .. " -> " .. tostring(case[3]), got == case[3], got)
-end
-Point({ unit = true })
-unit = false
-wow.Fire("UPDATE_MOUSEOVER_UNIT")
+-- The start: slowed for a moment, never left slow.
+Reset()
+Cinematic_ToggleMouseLook()
+Check("the start: both turning speeds held low", cvars.cameraYawMoveSpeed == "0.10" and cvars.cameraPitchMoveSpeed == "0.10",
+	cvars.cameraYawMoveSpeed)
 Run(0.1)
-Check("mark: held a moment after you look away", ns.MouseLookMarked() == "enemy", ns.MouseLookMarked())
-Run(0.4)
-Check("mark: then gone", ns.MouseLookMarked() == nil)
-Point({ unit = true })
+Check("...yours 0.1 s later", tonumber(cvars.cameraYawMoveSpeed) == 180 and tonumber(cvars.cameraPitchMoveSpeed) == 90,
+	cvars.cameraYawMoveSpeed)
+Key()
+Cinematic_ToggleMouseLook()
+Cinematic_ToggleMouseLook()
+Check("on and off at once: your speeds back", tonumber(cvars.cameraYawMoveSpeed) == 180, cvars.cameraYawMoveSpeed)
+
+-- Height and size.
+Key()
+Check("height: yours untouched till it's moved", cvars.CursorCenteredYPos == "0.58333" and ns.MouseLookHeight() == 0.58333)
+db.mouseLookHeight, db.mouseLookBig = 0.45, true
+Run(0.2)
+Check("height and Large: set while it's on", cvars.CursorCenteredYPos == "0.450" and cvars.cursorSizePreferred == "2",
+	cvars.CursorCenteredYPos .. " " .. cvars.cursorSizePreferred)
+db.mouseLookHeight = 0.7
+starts, stops = 0, 0
+Run(0.2)
+Check("a new height: the turning started again once, there (the cursor you see moves only then)", starts == 1 and stops == 1
+	and looking and ns.MouseLookOn(), starts .. " " .. stops)
+Run(0.3)
+Check("...only once, your turning speed back", starts == 1 and tonumber(cvars.cameraYawMoveSpeed) == 180, starts)
+Check("the slider moved: the cursor with it", cvars.CursorCenteredYPos == "0.700" and ns.MouseLookHeight() == 0.7)
+wow.Fire("PLAYER_LOGOUT")
+Check("logout or /reload: all your settings back", AllYours())
+Reset()
+Check("key off: all your settings back", AllYours())
+db.mouseLookHeight, db.mouseLookBig = 0, false
+
+-- Gamepad.
+db.mouseLookClicks = "pad"
+ns.MouseLookApply()
+Check("Gamepad, Mouse Look off: the driver and your key armed, the right button yours", registered ~= nil
+	and override.NUMPAD5 == "CLICK CinematicMouseLookKey" and Plain(), Jobs())
+Check("aim help in its condition, enemies first", registered and registered.condition:find("^%[@mouseover,harm,nodead%] attack")
+	and registered.condition:find("@softinteract", 1, true) ~= nil)
+On("use")
+Check("...the pointer moving over things: still yours", override.BUTTON2 == nil)
+Press()
+Check("on: the left button targets, the right one interacts", PadJobs() and override.BUTTON2 == "INTERACTMOUSEOVER", Jobs())
+Check("aim help: soft targeting on", cvars.SoftTargetInteract == "3" and cvars.SoftTargetEnemy == "3" and cvars.SoftTargetForce == "0"
+	and cvars.SoftTargetInteractRange == "10")
+Check("...and it goes on with a target held (qb2a8: a nameplate clicked did nothing)", cvars.SoftTargetWithLocked == "2"
+	and cvars.SoftTargetMatchLocked == "0")
+Check("in a fight your target first, out of one what you face", _G.CinematicMouseLookAttack:GetAttribute("macrotext"):find(
+	"[combat,@target,harm,nodead][@softenemy,harm,nodead][@target,harm,nodead]", 1, true) ~= nil)
+Check("the left button targets what you face, off everything", _G.CinematicMouseLookTarget:GetAttribute("macrotext")
+	== "/target [@mouseover,exists][@softenemy,harm,nodead][@softinteract,exists]")
+-- The cursor by the pick (the user, 2026-12-27: "a system that has the cursor change depending on what you target").
+do
+	local units, atlas, drawn, resets, sets = {}, nil, nil, 0, 0
+	local Exists, Set, Back, Pic = UnitExists, SetCursor, ResetCursor, SetUnitCursorTexture
+	UnitExists = function(unit) return units[unit] or false end
+	UnitIsGameObject = function() return false end
+	SetCursor = function(file) drawn, sets = file, sets + 1 end
+	ResetCursor = function() drawn, resets = nil, resets + 1 end
+	local number, ids = nil, 0
+	SetUnitCursorTexture = function(texture)
+		texture.GetAtlas, texture.GetTexture = function() return atlas end, function() return number end
+		return true
+	end
+	GetFileIDFromPath = function(file)
+		ids = ids + 1
+		return file:find("Buy", 1, true) and 77 or not file:find("Odd", 1, true) and 1 or nil
+	end
+	On("use")
+	Run(0.3)
+	sets, resets = 0, 0
+	Run(0.3)
+	Check("cursor: nothing picked, the game's own", drawn == nil and sets == 0 and ns.MouseLookAimCursor() == nil)
+	On("attack")
+	sets = 0
+	Run(0.2)
+	Check("cursor: an enemy picked, the sword, set each frame", drawn == "Interface\\Cursor\\Attack" and sets >= 5, sets)
+	units.mouseover = true
+	Run(0.2)
+	Check("cursor: on the unit itself, the game's own", drawn == nil and resets == 1)
+	units.mouseover, units.softinteract, atlas = nil, true, "Cursor Crosshair_Speak_64"
+	On("use")
+	Run(0.2)
+	Check("cursor: someone to talk to, speech", drawn == "Interface\\Cursor\\Speak", drawn)
+	atlas = "Cursor Crosshair_Odd_64"
+	Run(0.2)
+	Check("cursor: a picture this client lacks, the gear", drawn == "Interface\\Cursor\\Interact", drawn)
+	atlas, number = nil, 77
+	Run(0.2)
+	Check("cursor: the game gives a file's number, its picture", (drawn or ""):find("Buy$") ~= nil, drawn)
+	ids = 0
+	Run(0.5)
+	Check("cursor: ...looked up once", ids == 0, ids)
+	popup = true
+	Run(0.2)
+	Check("cursor: a window open, the game's own", drawn == nil and not looking)
+	popup = false
+	Run(0.3)
+	ns.cursorHidden, resets, sets = true, 0, 0
+	Run(0.2)
+	Check("cursor: gone by Cursor Hide, left alone", resets == 0 and sets <= 5 and ns.MouseLookAimCursor() == nil, sets)
+	ns.cursorHidden = false
+	Run(0.2)
+	db.mouseLookAim = false
+	Run(0.2)
+	Check("cursor: Aim help off, the game's own", drawn == nil)
+	db.mouseLookAim = true
+	units = {}
+	Run(0.2)
+	UnitExists, SetCursor, ResetCursor, SetUnitCursorTexture = Exists, Set, Back, Pic
+end
+On("attack")
+Check("over an enemy: the right button attacks", override.BUTTON2 == "CLICK CinematicMouseLookAttack", override.BUTTON2)
+db.mouseLookComeBack = false
+Right()
+Check("Stay on after a right click off: Gamepad stays on all the same", looking and ns.MouseLookWanted())
 popup = true
 Run(0.2)
-Check("mark: hidden while the cursor is let go", ns.MouseLookMarked() == nil)
+Check("a window: the right button yours", override.BUTTON2 == nil and not looking)
 popup = false
 Run(0.2)
-Check("mark: back with Mouse Look", ns.MouseLookMarked() == "enemy", ns.MouseLookMarked())
-db.mouseLookMark = false
+Check("...closed: ours again, as the pointer says", override.BUTTON2 == "CLICK CinematicMouseLookAttack" and looking)
+local fishing = true
+ns.FishHoldsRight = function() return fishing end
 Run(0.2)
-Check("mark: its box off: hidden, your pointer setting back", ns.MouseLookMarked() == nil and cvar == "0", cvar)
-db.mouseLookMark = true
+Check("fishing holds the right button: ours lets go", override.BUTTON2 == nil)
+fishing = false
+Run(0.2)
+Check("...and has it again", override.BUTTON2 ~= nil)
+wow.Fire("PLAYER_REGEN_DISABLED")
+fight = true
+On("use")
+Check("in a fight: the driver switches it", override.BUTTON2 == "INTERACTMOUSEOVER")
+Press()
+Check("your key in a fight: off, the right button yours at once", override.BUTTON2 == nil and not looking
+	and not ns.MouseLookWanted(), Jobs())
+Press()
+Check("...and on again, with its job", override.BUTTON2 == "INTERACTMOUSEOVER" and looking)
+Press()
+fight = false
+wow.Fire("PLAYER_REGEN_ENABLED")
+Run(0.2)
+Check("the fight over, off: everything yours", Plain() and AllYours(), Jobs())
+-- (A window open as the fight starts: the job's back for when it closes, no way to give it mid-fight.)
+Press()
+popup = true
+Run(0.2)
+wow.Fire("PLAYER_REGEN_DISABLED")
+fight = true
+popup = false
+Run(0.2)
+Check("a window closed mid-fight: the right button has its job", override.BUTTON2 ~= nil and looking, Jobs())
+fight = false
+wow.Fire("PLAYER_REGEN_ENABLED")
+db.mouseLookAim = false
+Run(0.2)
+Check("aim help off: your soft targeting back, only the pointer counts", cvars.SoftTargetInteract == "1"
+	and registered.condition == "[@mouseover,harm,nodead] attack; use")
+db.mouseLookAim = true
+keys = { "F8" }
+wow.Fire("UPDATE_BINDINGS")
+Check("the key changed: the new one armed, the old one let go", override.F8 ~= nil and override.NUMPAD5 == nil)
+keys = { "NUMPAD5" }
+wow.Fire("UPDATE_BINDINGS")
+pad = true
+Run(0.2)
+Check("the gamepad UI on: nothing of ours, still turning", looking and Plain() and registered == nil and override.NUMPAD5 == nil,
+	Jobs())
+pad = false
+Run(0.2)
+Check("...off again: ours", PadJobs() and registered ~= nil)
+db.mouseLookClicks = "off"
 Run(0.2)
 Key()
-Check("mark: key off: gone, nothing runs", ns.MouseLookMarked() == nil and tick == nil and cvar == "0")
-db.mouseLookMark = false
-Check("nothing runs at the end", tick == nil and not looking)
+db.mouseLookClicks = "pad"
+ns.BumpSettings()
+Check("a profile with Gamepad, Mouse Look off: armed at once", registered ~= nil and override.NUMPAD5 ~= nil and Plain())
+db.mouseLookClicks = "off"
+ns.BumpSettings()
+Check("back to Off: the driver and the key let go", registered == nil and override.NUMPAD5 == nil and override.BUTTON2 == nil)
+Reset()
+
+-- Cameras held to CineMode (Allow outside CineMode off): armed as it comes on, let go as it goes.
+db.mouseLookClicks, db.outsideCineCameras, ns.lastCinematic = "pad", false, false
+ns.RefreshOutsideCine()
+Check("CineMode off, cameras held to it: nothing armed", registered == nil and override.NUMPAD5 == nil)
+ns.lastCinematic = true
+ns.RefreshOutsideCine()
+Check("CineMode on: the right button and the key armed, before any press", registered ~= nil and override.NUMPAD5 ~= nil)
+db.mouseLookClicks, db.outsideCineCameras = "off", true
+ns.MouseLookApply()
+
+-- The screen effect.
+local drawn, level, frame
+local function Effect() drawn, level, frame = ns.MouseLookEffectNow() return drawn end
+local function Fade(seconds) -- (its own OnUpdate: not the driver's)
+	for _ = 1, seconds / 0.05 do
+		local _, _, f = ns.MouseLookEffectNow()
+		local fn = f and f:IsShown() and f:GetScript("OnUpdate")
+		if fn then fn(f, 0.05) end
+	end
+end
+Key()
+Check("effect: None makes no frame", select(3, ns.MouseLookEffectNow()) == nil)
+for _, kind in ipairs({ "vignette", "bars", "haze", "glow" }) do
+	db.mouseLookEffect = kind
+	ns.MouseLookApply()
+	Fade(1)
+	Check("effect: " .. kind .. " all the way in", Effect() == kind and level == 1 and frame:IsShown(), level)
+end
+-- (The user, 2026-12-27: "screen effect breaks when you open a panel with the npc". It went with each let-go.)
+popup = true
+Run(0.2)
+Fade(1)
+Check("effect: a window open, the turning let go: still all the way in", not looking and Effect() == "glow" and level == 1
+	and frame:IsShown(), level)
+popup = false
+Run(0.2)
+Check("effect: the window closed: turning again, never faded", looking and Effect() == "glow" and level == 1, level)
+popup = true
+Run(0.2)
+Key()
+Fade(1)
+Check("effect: the key off with a window open: gone", Effect() == nil and not frame:IsShown(), level)
+Key()
+Fade(1)
+Check("effect: the key on with a window open: in, before any turning", not looking and Effect() == "glow" and level == 1, level)
+popup = false
+Run(0.2)
+Key()
+Fade(1)
+Check("effect: gone after the key, nothing left running", Effect() == nil and not frame:IsShown()
+	and frame:GetScript("OnUpdate") == nil, level)
+db.mouseLookEffect = "none"
+Check("nothing runs at the end", tick == nil and not looking and Plain() and AllYours())
 print(fails == 0 and "ALL PASS" or fails .. " FAILED")
 os.exit(fails == 0 and 0 or 1)
 -- luacheck: pop

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controls, Mouse tab (mock)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f0f11; color: #fff; font: 14px "Friz Quadrata TT", Candara, Optima, sans-serif; }
+  .page { width: 800px; margin: 0 auto; padding: 20px; background: #1b1814; min-height: 100vh; }
+  .crumb { display: flex; align-items: center; gap: 9px; color: #ffd100; padding-bottom: 12px; border-bottom: 1px solid #5c4a22; }
+  .crumb i { color: #8a8a8a; font-style: normal; } .crumb b { font-weight: normal; color: #fff; }
+  .crumb u { margin-left: auto; text-decoration: none; color: #e6cf7a; letter-spacing: 2px; }
+  .tabs { display: flex; gap: 4px; margin: 28px 0 0 10px; align-items: flex-end; }
+  .tab { padding: 4px 7px; height: 25px; border: 1px solid #3d3d42; border-bottom: 0; color: #85858a; background: #111113; font-size: 13px; }
+  .tab.on { color: #fff; background: #1f1f22; border-color: #c9a227; border-radius: 6px 6px 0 0; height: 30px; padding: 5px 7px 5px 9px; display: flex; align-items: center; gap: 13px; }
+  .tab.gold { color: #ffd100; }
+  .panel { width: 760px; background: #1f1f22; border: 1px solid #6a6a70; padding: 18px 10px 20px; }
+  .stage { position: relative; width: 670px; height: 285px; overflow: hidden; border-radius: 16px; }
+  .scene { position: absolute; left: -299px; top: 0; width: 1268px; height: 285px; background: url(@SCENE@) 0 0 / 100% 100%; transition: transform 1.1s ease-in-out; }
+  .you { position: absolute; left: 301px; top: 196px; width: 70px; height: 89px; }
+  .nm { position: absolute; }
+  .pointer { position: absolute; left: 335px; }
+  .pointer img { display: block; width: 28px; height: 28px; }
+  .pointer.large img { width: 42px; height: 42px; }
+  .chip { position: absolute; left: 12px; top: 12px; height: 24px; padding: 3px 10px; background: rgba(0,0,0,.62); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; font-size: 12px; }
+  .chip:empty { display: none; }
+  .card { width: 670px; margin-top: 16px; border: 1px solid #45454b; border-radius: 12px; background: #1c1c1f; padding: 2px 16px; }
+  .row { display: flex; align-items: center; height: 43px; border-top: 1px solid #35353a; }
+  .row:first-child { border-top: 0; }
+  .row > :last-child { margin-left: auto; margin-right: 20px; }
+  .keys { display: flex; gap: 8px; }
+  .key { width: 170px; height: 28px; line-height: 26px; text-align: center; border: 1px solid #56565c; color: #ffd100; }
+  .key.none { color: #808086; }
+  .sw { width: 42px; height: 21px; border-radius: 11px; border: 1px solid #56565c; background: #35353a; position: relative; cursor: pointer; padding: 0; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 1px; left: 1px; width: 17px; height: 17px; border-radius: 9px; background: #c9c9ce; }
+  .sw.on { background: #3b8f4a; border-color: #6bc77a; } .sw.on::after { left: 22px; background: #fff; }
+  .tab .sw { width: 33px; height: 17px; } .tab .sw::after { width: 13px; height: 13px; } .tab .sw.on::after { left: 17px; }
+  .seg { display: flex; border: 1px solid #45454b; border-radius: 8px; padding: 2px; background: #131315; }
+  .seg button { font: inherit; font-size: 13px; color: #a9a9ae; background: none; border: 0; border-radius: 6px; padding: 3px 16px; cursor: pointer; }
+  .seg button.on { background: #3d3d43; color: #fff; }
+  .slide { display: flex; align-items: center; gap: 12px; } .slide output { width: 38px; text-align: right; color: #ffd100; }
+  input[type=range] { width: 230px; accent-color: #c9a227; }
+  .more { font: inherit; color: #ffd100; background: none; border: 0; padding: 0; margin: 16px 0 0 2px; cursor: pointer; }
+  .off { opacity: .35; pointer-events: none; }
+  .fx { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; }
+  .fx.vignette { border: solid transparent; border-width: 71px 167px; border-image: url(@VIG@) 49% fill / 71px 167px stretch; }
+  .fx.haze { background: url(@HAZE@) 0 0 / 100% 100%; }
+  .fx.glow { background: linear-gradient(to top, rgb(255,158,59), rgb(117,69,23)); mix-blend-mode: screen; }
+  .fx.bars { opacity: 1; } .fx.bars::before, .fx.bars::after { content: ""; position: absolute; left: 0; right: 0; height: var(--h, 0px); background: #000; transition: height .5s; }
+  .fx.bars::before { top: 0; } .fx.bars::after { bottom: 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="crumb">Cinematic <i>&gt;</i> Camera <i>&gt;</i> <b>Controls</b> <button class="sw on" aria-label="Controls"></button><u>•••</u></div>
+  <div class="tabs">
+    <div class="tab">Turning</div><div class="tab">Sway</div>
+    <div class="tab on">Mouse <button class="sw on" id="tabSw" aria-label="Mouse Look"></button></div>
+    <div class="tab">Wheel</div><div class="tab gold">Follow Turns</div>
+  </div>
+  <div class="panel" id="panel">
+    <div class="stage">
+      <div class="scene" id="scene"></div>
+      <img class="you" src="@YOU@" alt="">
+      <div class="fx haze" id="fxHaze"></div><div class="fx glow" id="fxGlow"></div><div class="fx vignette" id="fxVignette"></div><div class="fx bars" id="fxBars"></div>
+      <div class="pointer" id="pointer">
+        <img id="cur" alt="">
+      </div>
+      <div class="chip" id="chip"></div>
+    </div>
+    <div class="card">
+      <div class="row" title="Turns the camera with the mouse, with no button held.">Key <span class="keys"><span class="key">Num Pad 5</span><span class="key none">Not bound</span></span></div>
+      <div class="row" title="Gamepad: right click talks, loots, uses or attacks, left click targets. Left: left click does it all, Shift + left click targets.">Clicks
+        <span class="seg" id="clicks"><button data-v="off">Off</button><button data-v="left">Left</button><button data-v="pad" class="on">Gamepad</button></span></div>
+      <div class="row" id="heightRow" title="How high on the screen the cursor sits while Mouse Look is on.">Cursor height <span class="slide"><input type="range" id="height" min="35" max="75" value="58" aria-label="Cursor height"><output id="out">58%</output></span></div>
+      <div class="row" title="Shows on the screen while Mouse Look is on.">Screen effect
+        <span class="seg" id="fx"><button data-v="None">None</button><button data-v="Vignette">Vignette</button><button data-v="Bars">Letterbox</button><button data-v="Haze">Haze</button><button data-v="Glow">Glow</button></span></div>
+      <div class="row" id="strRow">Strength <span class="slide"><input type="range" id="str" min="5" max="100" step="5" aria-label="Strength"><output id="strOut"></output></span></div>
+    </div>
+    <button class="more" id="more">+ More</button>
+    <div class="card" id="moreCard" hidden>
+      <div class="row" id="sizeRow" title="The game's cursor size while Mouse Look is on.">Cursor size
+        <span class="seg" id="size"><button data-v="normal">Normal</button><button data-v="large">Large</button></span></div>
+      <div class="row" title="Uses what's in front of you when the cursor isn't on anything, as a gamepad does.">Aim help <button class="sw on"></button></div>
+      <div class="row" id="stay" title="Off: a right click turns Mouse Look off." hidden>Stay on after a right click <button class="sw on"></button></div>
+      <div class="row" title="The cursor comes back while a window, a menu or your bags are open, you type, or a spell picks its spot.">Let go for windows, chat and ground spells <button class="sw on"></button></div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const CUR = { point: "@POINT@", attack: "@ATTACK@", speak: "@SPEAK@" };
+const STOPS = [{ x: -215, cur: "attack", word: "Attack" }, { x: 0 }, { x: 266, cur: "speak", word: "Talk" }, { x: 0 }];
+let at = 0, mode = "pad", fx = "None", size = "normal";
+const strength = { Vignette: 40, Bars: 30, Haze: 50, Glow: 20 };
+function paint() {
+  const s = STOPS[at], on = $("tabSw").classList.contains("on");
+  $("scene").style.transform = `translateX(${s.x}px)`;
+  $("pointer").style.top = 285 * (1 - $("height").value / 100) + "px";
+  $("out").textContent = $("height").value + "%";
+  $("cur").src = CUR[s.cur || "point"];
+  $("pointer").hidden = mode === "off";
+  $("chip").textContent = !s.word || mode === "off" ? "" : (mode === "pad" ? "Right click: " : "Left click: ") + s.word;
+  $("stay").hidden = mode === "pad";
+  $("heightRow").hidden = $("sizeRow").hidden = mode === "off";
+  $("pointer").classList.toggle("large", size === "large");
+  document.querySelectorAll("#size button").forEach(b => b.classList.toggle("on", b.dataset.v === size));
+  document.querySelectorAll("#clicks button").forEach(b => b.classList.toggle("on", b.dataset.v === mode));
+  document.querySelectorAll("#fx button").forEach(b => b.classList.toggle("on", b.dataset.v === fx));
+  $("strRow").hidden = fx === "None";
+  const n = strength[fx] || 0, live = on ? n / 100 : 0;
+  $("str").value = n; $("strOut").textContent = n + "%";
+  $("fxVignette").style.opacity = fx === "Vignette" ? live ** .6 : 0;
+  $("fxHaze").style.opacity = fx === "Haze" ? live : 0;
+  $("fxGlow").style.opacity = fx === "Glow" ? live : 0;
+  $("fxBars").style.setProperty("--h", (fx === "Bars" ? live * 57 : 0) + "px");
+  $("panel").classList.toggle("off", !on);
+}
+document.querySelectorAll(".sw").forEach(b => b.onclick = () => { b.classList.toggle("on"); paint(); });
+document.querySelectorAll("#clicks button").forEach(b => b.onclick = () => { mode = b.dataset.v; paint(); });
+$("height").oninput = paint;
+document.querySelectorAll("#size button").forEach(b => b.onclick = () => { size = b.dataset.v; paint(); });
+document.querySelectorAll("#fx button").forEach(b => b.onclick = () => { fx = b.dataset.v; paint(); });
+$("str").oninput = () => { strength[fx] = +$("str").value; paint(); };
+$("more").onclick = () => { const h = $("moreCard").hidden = !$("moreCard").hidden; $("more").textContent = h ? "+ More" : "- Less"; };
+setInterval(() => { at = (at + 1) % STOPS.length; paint(); }, 2200);
+paint();
+</script>
+</body>
+</html>

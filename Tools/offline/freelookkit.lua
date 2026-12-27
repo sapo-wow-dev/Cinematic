@@ -40,6 +40,8 @@ local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", funct
 	SpellIsTargeting = function() return false end
 	GetCursorInfo = function() return nil end
 	GetPlayerFacing = function() return nil end -- (no facing here: the sensor probes skip, they need a real game)
+	Menu = { GetManager = function() return { IsAnyMenuOpen = function() return false end } end }
+	DropDownList1 = { IsShown = function() return false end }
 	UnitOnTaxi = function() return false end -- (the stand-in's answer is a table: on a flight path)
 end)
 C_EditMode = C_EditMode or {}
@@ -65,16 +67,27 @@ C_GamePad = C_GamePad or {}
 C_GamePad.SetAllowHoverEventsWithFreeLook = function() end
 local cine = true
 ns.IsCineModeOn = function() return cine end
-Cinematic_ToggleCineMode = function() cine = not cine end
+-- (Cameras held to CineMode, as the user has them: qbc3c's steps turned CineMode off and Mouse Look refused to start.)
+ns.db.outsideCineCameras, ns.lastCinematic = false, true
+Cinematic_ToggleCineMode = function() cine = not cine ns.lastCinematic = cine end
 ns.GamepadUIOn = function() return false end
 ns.PadTestBoxHide = function() end
 -- (The pointer setting, kept: mlclick reads it on and off.)
-local pointer, Get, Set = "0", GetCVar, SetCVar
-GetCVar = function(name) if name == "CursorFreelookCentering" then return pointer end return Get(name) end
+local pointer, height, Get, Set = "0", "0.58", GetCVar, SetCVar
+GetCVar = function(name)
+	if name == "CursorFreelookCentering" then return pointer elseif name == "CursorCenteredYPos" then return height end
+	return Get(name)
+end
 SetCVar = function(name, value, ...)
 	if name == "CursorFreelookCentering" then pointer = tostring(value) return end
+	if name == "CursorCenteredYPos" then height = tostring(value) return end
 	return Set(name, value, ...)
 end
+-- (Where the centered cursor stands, on a 600 high screen; the right button is the game's.)
+UIParent.GetWidth, UIParent.GetHeight = function() return 1000 end, function() return 600 end
+UIParent.GetEffectiveScale = function() return 1 end
+GetCursorPosition = function() return 100, looking and (tonumber(GetCVar("CursorCenteredYPos")) or 0) * 600 or 100 end
+GetBindingAction = function() return "TURNORACTION" end
 local rule = function() return ns.db.frameRules and ns.db.frameRules["effect:vignette"] end
 -- The frame the probe listens for clicks on.
 local click, asked, sampler, pressAt = nil, nil, nil, nil
@@ -107,6 +120,18 @@ CreateFrame = function(...)
 	return frame
 end
 local clicks = true
+-- (padclick's waits in the full runs: nobody there to click, so its own "Can't do it"; the pad runs below click.)
+local giveUp, yes = nil, nil
+local ShowButtons = ns.TestKit.ShowButtons
+ns.TestKit.ShowButtons = function(entries)
+	giveUp, yes = nil, nil
+	for _, entry in ipairs(entries or {}) do
+		if type(entry) == "table" and entry.label == "Can't do it" then giveUp = entry.fn end
+		if type(entry) == "table" and (entry.label == "Yes, all" or entry.label == "Only way 2" or entry.label == "Yes, both") then yes = entry.fn end
+	end
+	return ShowButtons(entries)
+end
+local padPlays = false
 ns.PadTestBox = function(text) asked, hitAsk = tostring(text), nil end
 ns.db.shoulderCamNoticed, ns.db.profileChosen, ns.db.offUntilPicked = true, true, nil
 -- (The settings window opening builds its pages in game; here, the Shoulder Cam's built first.)
@@ -116,12 +141,15 @@ HideUIPanel = function(frame) frame:Hide() end
 SettingsPanel = ns.settingsCanvases["Shoulder Cam"] -- (the page's canvas stands in for the settings window)
 SettingsPanel:Hide()
 -- Mouse Look's driver (its OnUpdate, MouseLook.lua), run each step of the clock.
-local drive
+local drive, lookFrame
 local SetOnUpdate = ns.SetOnUpdate
 ns.SetOnUpdate = function(frame, fn, ...)
 	local info = fn and debug.getinfo(fn, "S")
 	if fn == nil and drive and drive.frame == frame then drive = nil end
-	if info and info.source:find("MouseLook", 1, true) then drive = { frame = frame, fn = fn } end
+	-- (Not the screen effect's own frame: Advance runs it apart.)
+	if info and info.source:find("MouseLook", 1, true) and frame:GetName() ~= "CinematicMouseLookEffect" then
+		drive, lookFrame = { frame = frame, fn = fn }, frame
+	end
 	return SetOnUpdate(frame, fn, ...)
 end
 
@@ -142,7 +170,11 @@ local function Advance(seconds)
 		end
 		-- (aimfight's waits: a fight starts when asked for, and ends.)
 		if asked and asked:find("Hit any mob once", 1, true) then fight = true end
-		if asked and asked:find("Leave the fight", 1, true) then fight = false end
+		if fight and asked and asked:find("Leave the fight", 1, true) then
+			fight = false
+			local ml = lookFrame and lookFrame:GetScript("OnEvent")
+			if ml then ml(lookFrame, "PLAYER_REGEN_ENABLED") end
+		end
 		-- (The mlclick steps' Ready button, pressed after it's asked: a check
 		-- already true as it asks waits for it to change.)
 		ns.AimAutoReady = asked ~= nil and asked:find("Then click Ready", 1, true) ~= nil
@@ -175,8 +207,18 @@ local function Advance(seconds)
 			local ml = drive and drive.frame:GetScript("OnEvent")
 			if ml then ml(drive.frame, "GLOBAL_MOUSE_UP", "RightButton") end
 		end
+		if giveUp and not padPlays and asked and (asked:find("RIGHT click", 1, true) or asked:find("LEFT click", 1, true)
+			or asked:find("look at the cursor", 1, true)) then
+			asked = nil
+			giveUp()
+		end
+		if yes and asked and (asked:find("LOW again?", 1, true) or asked:find("Which way", 1, true)
+			or asked:find("Did the cursor change", 1, true)) then asked = nil yes() end
 		if sampler then sampler.fn(sampler.frame, 0.1) end
 		if drive then drive.fn(drive.frame, 0.1) end
+		local _, _, effect = ns.MouseLookEffectNow() -- (the screen effect's own frame)
+		local run = effect and effect:IsShown() and effect:GetScript("OnUpdate")
+		if run then run(effect, 0.1) end
 		local due = {}
 		for i = #timers, 1, -1 do
 			if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
@@ -214,7 +256,7 @@ for _, line in ipairs({ "PASS aimhover: some way gave a mouseover unit", "PASS a
 	Check("log: " .. line, Has(log, line) ~= nil)
 end
 -- (The Mouse Look tab's "nothing over it": no layout here, every frame at one
--- spot, so its seven fail; the Menu Lab, build.py --menu, checks them laid out.
+-- spot, so its fifteen fail; the Menu Lab, build.py --menu, checks them laid out.
 -- Here: each found and shown, the step's other fails none.)
 local menuFails, otherFails, unseen = 0, {}, {}
 for _, line in ipairs(log or {}) do
@@ -226,7 +268,7 @@ for _, line in ipairs(log or {}) do
 		otherFails[#otherFails + 1] = what
 	end
 end
-Check("runs to DONE, no fail but the menu's laid-out checks", done ~= nil and #otherFails == 0 and menuFails <= 7,
+Check("runs to DONE, no fail but the menu's laid-out checks", done ~= nil and #otherFails == 0 and menuFails <= 15,
 	#otherFails > 0 and table.concat(otherFails, "; ") or done)
 Check("the Mouse Look tab: its key and two boxes found and shown", #unseen == 0 and Has(log, "mlmenu: the Shoulder Cam page didn't open") == nil,
 	table.concat(unseen, "; "))
@@ -270,6 +312,123 @@ Run("stopped partway", 1.5)
 Check("partway: turning", looking)
 ns.HandleSlash("debug freelook")
 Clean("stopped partway")
+-- The mouse as a gamepad (padjump, padcursor, padeffect, padclick), on a game that jumps with the pointer centered,
+-- switches the right button by the state driver and answers its clicks.
+do
+	local facing, x, thing, driver, secure = 0, 500, nil, nil, nil
+	local speeds = { cameraYawMoveSpeed = "180", cameraPitchMoveSpeed = "90", CursorCenteredYPos = "0.58", cursorSizePreferred = "-1" }
+	local OldGet, OldSet, Start = GetCVar, SetCVar, MouselookStart
+	GetCVar = function(name) return speeds[name] or OldGet(name) end
+	SetCVar = function(name, value, ...)
+		if speeds[name] then speeds[name] = tostring(value) return end
+		return OldSet(name, value, ...)
+	end
+	GetPlayerFacing = function() return facing end
+	GetCursorPosition = function() return x, looking and tonumber(speeds.CursorCenteredYPos) * 600 or 100 end
+	MouselookStart = function()
+		if GetCVar("CursorFreelookCentering") == "1" and x < 100 then
+			facing, x = facing + tonumber(speeds.cameraYawMoveSpeed) / 180, 500
+		end
+		return Start()
+	end
+	WorldFrame = WorldFrame or CreateFrame("Frame")
+	ns.MouseFocus = function() return WorldFrame end
+	UnitExists = function(unit) return unit == "mouseover" and thing ~= nil
+		or unit == "softinteract" and asked ~= nil and asked:find("just OFF them, and look", 1, true) ~= nil end
+	UnitIsDead = function(unit) return unit == "mouseover" and thing == "body" end
+	UnitCanAttack = function() return thing == "enemy" end
+	GetBindingKey = function(name) return name == "CINEMATIC_MOUSELOOK" and "NUMPAD5" or nil end
+	SetOverrideBindingClick = function(_, _, key, name) if key == "NUMPAD5" then secure = name end end
+	ClearOverrideBindings = function(frame) if frame == _G.CinematicMouseLookKey then secure = nil end end
+	UnregisterStateDriver = function() driver = nil end
+	RegisterStateDriver = function(frame) driver = frame end
+	GetBindingAction = function(key)
+		if key == "NUMPAD5" then return secure and "CLICK " .. secure .. ":LeftButton" or "CINEMATIC_MOUSELOOK" end
+		if not (driver and ns.MouseLookRight()) then return "TURNORACTION" end
+		return thing == "enemy" and "CLICK CinematicMouseLookAttack:LeftButton" or "INTERACTMOUSEOVER"
+	end
+	local npcWindow = false
+	-- (What the game's driver and soft targeting would pick, by what the step asks to face.)
+	SetUnitCursorTexture = function(texture) texture.GetAtlas = function() return "Cursor Crosshair_Speak_64" end return true end
+	GetFileIDFromPath = function() return 1 end
+	SetCursor, ResetCursor = function() return true end, function() end
+	ns.NPCWindowOpen = function() return npcWindow end
+	CloseGossip = function() npcWindow = false end
+	padPlays = true
+	local works, pressAt = true, nil
+	local function Ran()
+		local fn = _G.CinematicMouseLookAttack:GetScript("OnClick")
+		if fn then fn(_G.CinematicMouseLookAttack, "LeftButton", false) end
+	end
+	local function Play(seconds)
+		for _ = 1, seconds * 10 do
+			if asked and asked:find("LEFT EDGE", 1, true) then x = 10 end
+			local plate = asked and click and asked:find("nameplate", 1, true)
+			if plate then
+				local left = asked:find("LEFT click", 1, true)
+				asked, thing = nil, nil
+				click(nil, "GLOBAL_MOUSE_DOWN", left and "LeftButton" or "RightButton")
+				if works then
+					if not left then Ran() end
+					click(nil, "PLAYER_TARGET_CHANGED")
+				end
+			elseif asked and click and asked:find("RIGHT click", 1, true) then
+				local off, barsAsk = asked:find("OFF them", 1, true), asked:find("Black bars", 1, true)
+				asked, thing = nil, not off and "enemy" or nil
+				click(nil, "GLOBAL_MOUSE_DOWN", "RightButton")
+				if off and asked == nil and barsAsk then npcWindow = true end
+				if works and off then
+					click(nil, "GOSSIP_SHOW")
+				elseif works then
+					Ran()
+					if not fight then
+						local ml = drive and drive.frame:GetScript("OnEvent")
+						if ml then ml(drive.frame, "PLAYER_REGEN_DISABLED") end
+						click(nil, "PLAYER_ENTER_COMBAT")
+					end
+				end
+				if not off then fight = true end
+			elseif asked and asked:find("press your Mouse Look key", 1, true) then
+				pressAt = pressAt or now
+				local presses = now - pressAt > 1.2 and 2 or now - pressAt > 0.6 and 1 or 0
+				if presses == 1 and ns.MouseLookWanted() or presses == 2 and not ns.MouseLookWanted() then
+					_G.CinematicMouseLookKey:Pressed(not ns.MouseLookRight())
+				end
+			end
+			Advance(0.1)
+		end
+	end
+	local function PadRun()
+		fight, click, asked, hitAsk, thing, x, facing, pressAt = false, nil, nil, nil, nil, 500, 0, nil
+		ns.db.frameRules["effect:vignette"] = "combat"
+		ns.HandleSlash("debug freelook full padjump padcursor padeffect padwindow padicon padplate padclick")
+		Play(240)
+		if os.getenv("FL_DUMP") then for _, l in ipairs(CinematicDB.freeLookTestLog) do print("  | " .. l) end end
+		return CinematicDB.freeLookTestLog
+	end
+	log = PadRun()
+	for _, line in ipairs({ "PASS padjump: read: the start turns you 57.3 deg", "PASS padjump: with the speed at 0.1",
+		"PASS padcursor: Mouse Look's start turned you 0", "PASS padcursor: the pointer stands at 40%",
+		"PASS padcursor: the pointer stands at 70%", "PASS padcursor: off: your height", "PASS padeffect: vignette: on",
+		"PASS padeffect: glow: gone",
+		"PASS padwindow: the window open", "PASS padwindow: the window closed", "PASS padwindow: the key off", "PASS padicon: a steady sword",
+		"PASS padplate: off the NPC", "PASS padplate: left click on the off",
+		"PASS padplate: right click on the off", "PASS padplate: the right click ran", "PASS padplate: you saw", "PASS padclick: the right button's driver", "PASS padclick: your key goes",
+		"PASS padclick: right click on the off", "PASS padclick: right click on the enemy",
+		"PASS padclick: in the fight, right click", "PASS padclick: the key off in the fight",
+		"PASS padclick: the key on in the fight", "PASS padclick: after it all", "DONE: " }) do
+		Check("pad: " .. line, Has(log, line) ~= nil)
+	end
+	Check("pad: no FAIL", Has(log, "verdict FAIL") == nil, Has(log, "verdict FAIL"))
+	Check("pad: the speeds, the driver and the right button back", speeds.cameraYawMoveSpeed == "180"
+		and speeds.cameraPitchMoveSpeed == "90" and driver == nil and secure == nil)
+	Clean("pad")
+	works = false
+	log = PadRun()
+	Check("pad: a dead right click fails, out of a fight and in one", Has(log, "FAIL padclick: right click on the enemy: nothing came") ~= nil
+		and Has(log, "FAIL padclick: in the fight, right click on the enemy: nothing came") ~= nil, Has(log, "padclick: right click"))
+	Clean("pad, dead click")
+end
 Check("the button's job never touched in a fight (the game blocks it)", blocked == 0, blocked)
 print(fails == 0 and "ALL PASS" or fails .. " FAILED")
 -- luacheck: pop

@@ -10373,7 +10373,7 @@ if ns.TestKit then
 			"shoulderCamFollowCastAcross", "shoulderCamFollowCastHeight", "shoulderCamFollowPRDAcross", "shoulderCamFollowPRDHeight",
 			"shoulderCamFramesAcross", "tabOn:Shoulder Cam/page:wheelzoom", "wheelZoomStep", "wheelZoomGlide", "wheelZoomFast",
 			"wheelZoomFastStep", "wheelZoomRate", "cameraModes", "cameraControls", "tabOn:Shoulder Cam/page:turning",
-			"tabOn:Shoulder Cam/page:mouselook", "shoulderCamTalkTurn", "mouseLookMark", "wheelZoomAction" },
+			"tabOn:Shoulder Cam/page:mouselook", "shoulderCamTalkTurn", "wheelZoomAction" },
 		context = function()
 			local d = Debug()
 			return ("shoulder %s applied %s paused %s | spot %s height %s side %s | %s %s, pad %s"):format(
@@ -10583,7 +10583,7 @@ if ns.TestKit then
 			{ key = "controlstabs", title = "the Sway, Mouse and Wheel tabs: the picture plays, everything out clear", handsOff = true,
 				run = function(r)
 				for _, key in ipairs({ "cameraModes", "cameraControls", "tabOn:Shoulder Cam/page:mouselook",
-					"tabOn:Shoulder Cam/page:wheelzoom", "mouseLookMark" }) do
+					"tabOn:Shoulder Cam/page:wheelzoom" }) do
 					r:Set(key, true)
 				end
 				r:Set("wheelZoomAction", false)

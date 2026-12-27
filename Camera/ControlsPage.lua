@@ -149,28 +149,32 @@ local function MakeView(picture, people, round, roomy)
 	end
 	return view
 end
--- Mouse Look's pointer in the middle of the picture, and its mark: pointer.At(pan), what it's on with the view there.
+-- Mouse Look's cursor in the middle of the picture, the game's own art, as high and as big as it's set; none with Clicks
+-- on Off. pointer.At(pan): what it's on with the view there ("enemy", "friend" or nil), its picture with it.
+local CURSORS = { enemy = "Interface\\Cursor\\Attack", friend = "Interface\\Cursor\\Speak", none = "Interface\\Cursor\\Point" }
 local function MakePointer(picture)
-	-- (The pointer is the game's own picture of it; the mark, the real one.)
 	local over = CreateFrame("Frame", nil, picture.fx)
 	over:SetAllPoints()
 	over:SetFrameLevel(picture.fx:GetFrameLevel() + 8)
 	local pointer = over:CreateTexture(nil, "ARTWORK")
-	pointer:SetSize(28, 28)
-	pointer:SetPoint("TOPLEFT", over, "TOP", 0, -118)
-	pointer:SetTexture("Interface\\Cursor\\Point")
-	local mark = over:CreateTexture(nil, "OVERLAY")
-	mark:SetSize(24, 24)
-	mark:SetPoint("CENTER", over, "TOP", 40, -124)
-	over.mark = mark
+	over.art = pointer
+	local art, size, up
 	function over.At(pan)
 		local kind = math.abs(pan - FOE) < 26 and "enemy" or math.abs(pan - FRIEND) < 26 and "friend" or nil
-		local look = kind and DB().mouseLookMark == true and ns.MOUSE_LOOK_MARKS[kind]
-		mark:SetShown(look and true or false)
-		if look then
-			mark:SetTexture(ns.TEXTURES .. look[1])
-			mark:SetVertexColor(look[2], look[3], look[4])
+		local shown = ns.MouseLookMode() ~= "off"
+		pointer:SetShown(shown)
+		if not shown then return nil end
+		if art ~= CURSORS[kind or "none"] then
+			art = CURSORS[kind or "none"]
+			pointer:SetTexture(art)
 		end
+		local big, high = DB().mouseLookBig and 42 or 28, ns.MouseLookHeight()
+		if big ~= size or high ~= up then
+			size, up = big, high
+			pointer:SetSize(size, size)
+			pointer:SetPoint("TOPLEFT", over, "TOP", 0, -H * (1 - up))
+		end
+		return kind
 	end
 	return over
 end
@@ -496,12 +500,30 @@ end
 local MOVE, STAY = 1.1, 0.7 -- (the view turning from one to the next, and resting on it)
 local function BuildMouse(kit, page)
 	local STOPS = { FOE, 0, FRIEND, FOE }
-	local pointer
+	local pointer, effect
 	local T
+	-- What a click would do there, for the chip.
+	local WORDS = {
+		left = { enemy = L["Left click: Attack"], friend = L["Left click: Talk"] },
+		pad = { enemy = L["Right click: Attack"], friend = L["Right click: Talk"] },
+	}
+	local function Says(kind)
+		local words = WORDS[ns.MouseLookMode()]
+		return words and kind and words[kind] or nil
+	end
 	T = Tab(kit, page, { host = page.hosts[page.MOUSE_LOOK_TAB], key = ns.MOUSE_LOOK_TAB_KEY, id = "mouse", people = true,
 		name = L["Mouse Look"], tip = L["Plays the mouse turning the view, the pointer staying in the middle."],
+		changed = function() ns.MouseLookApply() end,
 		seconds = function() return 3 * (MOVE + STAY) end,
-		made = function(picture) pointer = MakePointer(picture) end,
+		made = function(picture)
+			pointer = MakePointer(picture)
+			local layer = CreateFrame("Frame", nil, picture.fx)
+			layer:SetAllPoints()
+			layer:SetFrameLevel(picture.fx:GetFrameLevel() + 7) -- (over the place and who's in it, under the cursor)
+			effect = ns.MakeLookEffect(layer)
+			picture.effect = effect
+		end,
+		still = function() return ns.PageSetting(ns.MOUSE_LOOK_TAB_KEY) and Says("enemy") or nil end,
 		draw = function(view, t)
 			local pan = FOE
 			if t then
@@ -510,7 +532,10 @@ local function BuildMouse(kit, page)
 			end
 			view.Put(pan, 0)
 			view.You(0, 62, 128)
-			pointer.At(pan)
+			local kind = DB().mouseLookEffect
+			local strength = ns.MOUSE_LOOK_EFFECTS[kind]
+			effect.Draw(kind, strength and Num(strength) or 0, 1, W, H)
+			return Says(pointer.At(pan))
 		end })
 	local P = T.P
 	local card = P.Card()
@@ -530,22 +555,45 @@ local function BuildMouse(kit, page)
 		return keys
 	end })
 	key:EnableMouse(true)
-	kit.Tooltip(key, L["Hides the cursor and turns the camera with the mouse, with no button held. Press the key again " ..
-		"to get the cursor back."])
-	card:Line(L["Left-click what you point at"], { switch = { key = "mouseLookClick",
-		tip = L["A left click talks, loots, uses or attacks what the pointer is on, and with Shift targets it. " ..
-		"Off: the left button does nothing while Mouse Look is on."] } })
-	card:Line(L["Mark what you point at"], { switch = { key = "mouseLookMark",
-		tip = L["A small mark by the pointer on what isn't your target: red, yellow or green for a unit, white for a " ..
-		"body or an object, gold for a quest object."] } })
+	kit.Tooltip(key, L["Turns the camera with the mouse, with no button held. Press the key again to get the cursor back."])
+	local function Clicks() return ns.MouseLookMode() ~= "off" end
+	local function Pad() return ns.MouseLookMode() == "pad" end
+	local clicks = card:Line(L["Clicks"], { picks = { key = "mouseLookClicks", choices = {
+		{ "off", L["Off"], L["No cursor, and the left button does nothing while Mouse Look is on."] },
+		{ "left", L["Left"], L["A left click talks, loots, uses or attacks what the cursor is on, and with Shift targets it."] },
+		{ "pad", L["Gamepad"], L["A right click talks, loots, uses or attacks what the cursor is on. A left click targets it."] } } } })
+	local height = card:Line(L["Cursor height"], { when = Clicks, slider = { key = "mouseLookHeight",
+		get = function() return ns.MouseLookHeight() end, set = function(value) DB().mouseLookHeight = value end,
+		min = 35, max = 75, step = 1, scale = 100, fmt = "%d%%",
+		tip = L["How high on the screen the cursor stands while Mouse Look is on."] } })
+	local picks = card:Line(L["Screen effect"], { picks = { key = "mouseLookEffect",
+		tip = L["On the screen while Mouse Look is on."], choices = {
+			{ "none", L["None"] }, { "vignette", L["Vignette"] }, { "bars", L["Letterbox"] }, { "haze", L["Haze"] },
+			{ "glow", L["Glow"] } } } })
+	local strengths = {}
+	for _, each in ipairs({ { "vignette", L["Darkens the edges of the screen."] },
+		{ "bars", L["How tall the black bars at the top and bottom are."] },
+		{ "haze", L["A light haze around the edges of the screen."] },
+		{ "glow", L["A warm firelight glow, brightest low on the screen."] } }) do
+		local kind = each[1]
+		strengths[kind] = card:Line(L["Strength"], { when = function() return DB().mouseLookEffect == kind end,
+			slider = { key = ns.MOUSE_LOOK_EFFECTS[kind], min = 5, max = 100, step = 5, scale = 100, fmt = "%d%%", tip = each[2] } })
+	end
 	local more = P.More()
-	more:Line(L["Stay on after a right click"], { switch = { key = "mouseLookComeBack",
+	local size = more:Line(L["Cursor size"], { when = Clicks, picks = { key = "mouseLookBig",
+		tip = L["The game's cursor while Mouse Look is on."],
+		choices = { { false, L["Normal"] }, { true, L["Large"] } } } })
+	local aim = more:Line(L["Aim help"], { when = Pad, switch = { key = "mouseLookAim",
+		tip = L["With the cursor on nothing or on a nameplate, your clicks go to what's in front of you: someone to talk " ..
+		"to, something to loot or use, an enemy. The cursor shows which."] } })
+	more:Line(L["Stay on after a right click"], { when = function() return not Pad() end, switch = { key = "mouseLookComeBack",
 		tip = L["Mouse Look stays on when you right-click. Off: a right click turns it off and brings the cursor back."] } })
 	more:Line(L["Let go for windows, chat and ground spells"], { switch = { key = "mouseLookLetGo",
-		tip = L["The cursor comes back while a window, a popup or your bags are open, you type, or a spell waits for " ..
-		"its spot on the ground, and goes again after."] } })
+		tip = L["The cursor comes back while a window, a menu, a popup or your bags are open, you type, or a spell waits " ..
+		"for its spot on the ground, and goes again after."] } })
 	P.Done("Mouse Look")
-	T.first, T.second, T.keyLine, T.mark = key.button[1], key.button[2], key, pointer.mark
+	T.first, T.second, T.keyLine, T.pointer = key.button[1], key.button[2], key, pointer
+	T.clicks, T.height, T.effect, T.strengths, T.size, T.aim = clicks, height, picks, strengths, size, aim
 	ns.mouseLookTab = T
 end
 
