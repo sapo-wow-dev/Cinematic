@@ -19,7 +19,7 @@ ns.DEFAULTS.nameTheme = "game"
 ns.DEFAULTS.nameThemeKept = "none"
 -- (Service NPCs' Show as it was before Cinematic turned their names on. "none".)
 ns.DEFAULTS.nameServiceShowKept = "none"
--- (Text picked for NPC titles while the theme gives icons.)
+-- (Text picked for NPC titles while the theme gives icons: till that theme is picked again.)
 ns.DEFAULTS.nameServiceTextOwn = false
 
 -- (A color the way to another: the game's reaction colors pulled toward a
@@ -167,15 +167,18 @@ end
 -- What picking a card writes ({ key, value }...; nil: it's picked already), one Undo for all of it. Cinematic
 -- turns service NPCs' names on where only their titles showed (an icon alone has no name beside it); another
 -- card puts that back, unless Show was changed by hand since (Options.lua clears nameServiceShowKept).
+-- It always brings its icons too: Text picked for NPC titles is cleared, picked already or not (2026-12-27).
 function ns.NameThemeWrites(card)
-	if card == ns.NameThemePicked() then return nil end
 	local db, key = ns.db, card
+	local texted = card == "cinematic" and db.nameServiceTextOwn
+	if card == ns.NameThemePicked() then return texted and { { "nameServiceTextOwn", false } } or nil end
 	local yours = ns.NameThemeYours()
 	if card == "yours" then key = yours end
 	if not key then return nil end
 	local writes = { { "nameTheme", key } }
 	if card ~= "yours" and yours and db.nameThemeKept ~= yours then writes[#writes + 1] = { "nameThemeKept", yours } end
 	if card == "cinematic" then
+		if texted then writes[#writes + 1] = { "nameServiceTextOwn", false } end
 		if db.nameServiceShow == "title" then
 			writes[#writes + 1] = { "nameServiceShow", "name" }
 			writes[#writes + 1] = { "nameServiceShowKept", "title" }

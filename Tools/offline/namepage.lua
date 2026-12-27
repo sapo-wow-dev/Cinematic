@@ -242,7 +242,11 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Check(#page.cards == 2 or not page.cards[3]:IsShown(), "two cards")
 		Check(page.cards[1].on and not page.cards[2].on, "Game picked")
 		Try("Cinematic's card", function() page.cards[2]:Click() end, function() Check(page.cards[2].on and db.nameServiceShow == "name", "Cinematic picked, names on") end)
-		db.nameTheme = "lantern"
+		-- (Text picked on Cinematic: its card, clicked again, brings the icons back.)
+		db.nameTheme, db.nameServiceTextOwn = "cinematic", true
+		P.Draw()
+		Try("Cinematic's card over Text", function() page.cards[2]:Click() end, function() Check(db.nameServiceTextOwn == false and ns.NameServiceIcons(), "Cinematic clicked: icons back") end)
+		db.nameTheme, db.nameServiceTextOwn = "lantern", false
 		P.Draw()
 		Check(page.cards[3] and page.cards[3]:IsShown() and page.cards[3].on, "Yours: a third card, picked")
 		page.cards[1]:Click()

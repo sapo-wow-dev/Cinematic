@@ -190,13 +190,15 @@ function ns.DrawNameSample(sample, row, opts)
 	return math.max(width, below.width), height + 1 + below.height, 0
 end
 
--- fn with another name theme in the setting's place, put back after: a card's own look. Nothing else runs between.
+-- fn with another name theme in the setting's place, put back after: a card's own look, as picking it gives
+-- (Cinematic with its icons: NameThemeWrites). Nothing else runs between.
 function ns.WithNameTheme(key, fn, ...)
 	local db = ns.db
-	local was = db.nameTheme
+	local was, text = db.nameTheme, db.nameServiceTextOwn
 	db.nameTheme = key or was
+	if key == "cinematic" then db.nameServiceTextOwn = false end
 	local ok, a, b, c = pcall(fn, ...)
-	db.nameTheme = was
+	db.nameTheme, db.nameServiceTextOwn = was, text
 	if not ok then error(a, 0) end
 	return a, b, c
 end

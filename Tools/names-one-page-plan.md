@@ -103,6 +103,8 @@ three-distance stage picture is Forever's only.
   - Picking Game or Yours later puts Titles only back too, unless you changed Show yourself in between: then yours stays.
   - The Show tab's list shows Names and titles, and you can set it back there. Then the icon stands alone.
   - It changes only whether a name shows with its title, not which NPCs show or when: those stay the Show tab's.
+- **Picking Cinematic always brings its icons** (decided 2026-12-27): Text picked for NPC titles (`nameServiceTextOwn`) is cleared, also
+  by clicking its card while on it. The same Undo puts it back. Nobody's saved Text changes until they pick the card.
 - **Main themes stop restyling names** for everyone on Game or Cinematic. A player who follows one today keeps following it until they pick.
 - The main theme cards show a sample name in that theme's name look (`StyleThemes.lua`, about line 2003). It would promise something
   a pick no longer does, so it's drawn in the player's own name look unless they follow.

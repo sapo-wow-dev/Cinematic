@@ -110,6 +110,23 @@ db.nameServiceShow, db.nameServiceShowKept = "name", "none"
 Pick("game")
 Check("Names picked by hand stay", db.nameServiceShow, "name")
 Check("the card picked already writes nothing", ns.NameThemeWrites("game"), nil)
+-- (Text picked for NPC titles: picking Cinematic brings the icons back, its Undo the Text. 2026-12-27.)
+for _, from in ipairs({ "game", "storybook", "cinematic" }) do
+	Start(from, "title")
+	db.nameServiceTextOwn = true
+	local card = ns.WithNameTheme("cinematic", ns.NameServiceIcons)
+	Check(from .. ", Text: the card shows icons, nothing saved", tostring(card) .. " " .. tostring(db.nameServiceTextOwn) .. " " .. db.nameTheme,
+		"true true " .. from)
+	local Back = Pick("cinematic")
+	Check(from .. ", Text > Cinematic: icons", tostring((ns.NameServiceIcons())) .. " " .. tostring(db.nameServiceTextOwn), "true false")
+	Back()
+	Check(from .. ", Text > Cinematic, Undo", db.nameTheme .. " " .. db.nameServiceShow .. " " .. tostring(db.nameServiceTextOwn), from .. " title true")
+	Pick("game")
+	Check(from .. ", Text > Game: Text kept", db.nameServiceTextOwn, true)
+end
+db.nameServiceTextOwn = false
+Start("cinematic", "name")
+Check("Cinematic with its icons, picked already: writes nothing", ns.NameThemeWrites("cinematic"), nil)
 Start("storybook", "title")
 Check("Yours picked", ns.NameThemePicked(), "yours")
 Pick("cinematic")
