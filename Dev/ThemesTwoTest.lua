@@ -6,20 +6,22 @@
 --   3 frame   each theme on your real player frame, the game's own look put on it for the run
 --   4 honor   Honor on your player frame: the game's frame in steel, faded, the game's look back
 --   5 others  Honor's target, pet and party frames on a board of ours beside the game's own art: each band, an elite, a small mob, one offline, half faded
+--   (6 to 9 use Edit Mode: opened once, left open between them, closed after the last one the run takes)
 --   6 editmode the game's real target, pet and party frames, which Edit Mode shows with you in them: one click, then None
---   7 target  your real target frame with you in it: one click, then None
---   8 bar     Honor's steel on your real action bar 1, a button held down, then None; what a block in a fight would come from
---   9 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
---   10 small   Honor's target of target and party pet on a board, beside the game's
---   12 warrior  the war blade on your player frame: beside the game's, faded, low, a long name, what it meets, what it costs, None
---   13 warriortile its tile on the page, clicked
---   14 warriorfight a few seconds of a real fight with it on: one easy mob, then None
---   15 warlock  the horned skull on your player frame: as step 12, and which of its parts meets what
---   16 warlocktile its tile on the page, clicked
---   17 warlockpet it beside a pet frame that is up: your own pet, or the one Edit Mode shows (one click), and your buffs
---   18 druid, 19 druidtile, 20 druidpet  the same three for the Druid, antlers and vines (the pet frame stays the game's bronze)
---   21 paladin, 22 paladintile, 23 paladinpet  the same three for the Paladin, a lion and two swords, and the room its swords have at the screen's top
---   11 panels  the rest of the screen in steel: bars, minimap, cast bar, bags, a window, a tooltip; then None, every color back
+--   7 warlockpet the horned skull beside a pet frame that is up: your own pet, or the one Edit Mode shows, and your buffs
+--   8 druidpet, 9 paladinpet the same for the Druid and the Paladin (the pet frame stays the game's bronze)
+--   10 target  your real target frame with you in it: one click, then None
+--   11 bar     Honor's steel on your real action bar 1, a button held down, then None; what a block in a fight would come from
+--   12 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
+--   13 small   Honor's target of target and party pet on a board, beside the game's
+--   14 panels  the rest of the screen in steel: bars, minimap, cast bar, bags, a window, a tooltip; then None, every color back
+--   15 warrior  the war blade on your player frame: beside the game's, faded, low, a long name, what it meets, what it costs, None
+--   16 warriortile its tile on the page, clicked
+--   17 warriorfight a few seconds of a real fight with it on: one easy mob, then None
+--   18 warlock  the horned skull on your player frame: as the Warrior's, and which of its parts meets what
+--   19 warlocktile its tile on the page, clicked
+--   20 druid, 21 druidtile  the same two for the Druid, antlers and vines
+--   22 paladin, 23 paladintile  the same two for the Paladin, a lion and two swords, and the room its swords have at the screen's top
 -- Your style is put back at the end (the kit's undo). Into CinematicDB.themesTwoTestLog. Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -280,17 +282,35 @@ local function AtTheTop(r, Theme)
 	spot:Hide()
 end
 
+-- The steps that use Edit Mode, back to back in the list: it's opened once and left open for the next of them this run
+-- takes, and only the last asks to close it, however its own part ended (the user, 2026-12-27: "Open it once").
+local USES_EDIT_MODE = { editmode = true, warlockpet = true, druidpet = true, paladinpet = true }
+local function EditModeUp()
+	local manager = _G.EditModeManagerFrame
+	return manager ~= nil and manager:IsShown()
+end
+local function InEditMode(body)
+	return function(r)
+		body(r)
+		for i = (r.index or 0) + 1, #(r.steps or {}) do
+			if USES_EDIT_MODE[r.steps[i].step.key] then return end
+		end
+		if EditModeUp() then r:WaitFor("Close Edit Mode.", { check = function() return not EditModeUp() end }) end
+	end
+end
+
 -- It beside a pet frame that is up, and your buffs. violet: the Warlock's, the pet's metal takes its color; else it stays the game's.
 local function BesidePet(r, key, Theme, violet)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
 	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
-	ns.ApplyStyleTheme("game", true)
+	-- (Left open by the step before: the game's look is on already, not put on again under Edit Mode.)
+	if not (EditModeUp() and ns.db.styleTheme == "game") then ns.ApplyStyleTheme("game", true) end
 	CinematicDB.devThemesTwo = { theme = key, tune = {} }
 	local ok = ns.ApplyThemesTwo()
 	local mine, on = Theme.State()
 	if not (ok and on) then return r:Fail(key .. " didn't go on") end
-	local pet, manager = _G.PetFrame, _G.EditModeManagerFrame
+	local pet = _G.PetFrame
 	local function Up() return pet and pet:IsVisible() end
 	if not Up() then
 		r:WaitFor("Call your pet, or open Edit Mode with the button below: it shows the pet frame with you in it.", {
@@ -298,7 +318,7 @@ local function BesidePet(r, key, Theme, violet)
 	end
 	if not Up() then return r:Skip("no pet frame came up") end
 	r:Sleep(1)
-	local editing = manager and manager:IsShown()
+	local editing = EditModeUp()
 	for _, frame in ipairs({ pet, _G.PlayerFrame, _G.BuffFrame }) do -- (Edit Mode's blue boxes would cover them)
 		if editing and frame and frame.Selection then frame.Selection:SetAlpha(0) end
 	end
@@ -328,7 +348,6 @@ local function BesidePet(r, key, Theme, violet)
 	for _, frame in ipairs({ pet, _G.PlayerFrame, _G.BuffFrame }) do
 		if editing and frame and frame.Selection then frame.Selection:SetAlpha(1) end
 	end
-	if editing then r:WaitFor("Close Edit Mode.", { check = function() return not manager:IsShown() end }) end
 end
 
 ns.TestKit.Define({
@@ -521,7 +540,7 @@ ns.TestKit.Define({
 			board:Hide()
 		end },
 		{ key = "editmode", title = "the real target, focus, pet and party", proven = "themestwo q55d1, 2026-12-26, forever: all four on the game's place, bands and bars in their boxes, None",
-			run = function(r)
+			run = InEditMode(function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
 			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
@@ -529,10 +548,11 @@ ns.TestKit.Define({
 			CinematicDB.devThemesTwo = { theme = "honor", tune = {} }
 			local ok, why = ns.ApplyThemesTwo()
 			if not ok then return r:Fail("Honor didn't go on: " .. tostring(why)) end
-			local manager = _G.EditModeManagerFrame
-			r:WaitFor("Open Edit Mode with the button below. It shows the frames with you in them.", {
-				buttons = { { kind = "editmode" } }, check = function() return manager and manager:IsShown() end })
-			if not (manager and manager:IsShown()) then return r:Skip("Edit Mode wasn't opened") end
+			if not EditModeUp() then
+				r:WaitFor("Open Edit Mode with the button below. It shows the frames with you in them.", {
+					buttons = { { kind = "editmode" } }, check = EditModeUp })
+			end
+			if not EditModeUp() then return r:Skip("Edit Mode wasn't opened") end
 			r:Sleep(1)
 			local Honor = ns.ThemesTwoHonor
 			local member
@@ -573,8 +593,13 @@ ns.TestKit.Define({
 				end
 				if system and system.Selection then system.Selection:SetAlpha(1) end
 			end
-			r:WaitFor("Close Edit Mode.", { check = function() return not manager:IsShown() end })
-		end },
+		end) },
+		{ key = "warlockpet", title = "Warlock beside a pet frame",
+			proven = "qca5d (2026-12-27, a warlock, demon out): both frames violet, None gives the bronze back (its shots), pet frame and buffs clear",
+			run = InEditMode(function(r) return BesidePet(r, "warlock", ns.ThemesTwoWarlock, true) end) },
+		{ key = "druidpet", title = "Druid beside a pet frame", proven = "qa2ef (2026-12-27): pet frame and buffs clear, the pet frame stays bronze",
+			run = InEditMode(function(r) return BesidePet(r, "druid", ns.ThemesTwoDruid) end) },
+		{ key = "paladinpet", title = "Paladin beside a pet frame", proven = "qf625 (2026-12-27): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "paladin", ns.ThemesTwoPaladin) end) },
 		{ key = "target", title = "your real target frame", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
@@ -828,17 +853,12 @@ ns.TestKit.Define({
 			run = function(r) return OnYou(r, "warlock", ns.ThemesTwoWarlock) end },
 		{ key = "warlocktile", title = "the Warlock tile", proven = "q67ed (2026-12-27): inside its tile, a click on, None off",
 			run = function(r) return OnPage(r, "warlock", ns.ThemesTwoWarlock) end },
-		{ key = "warlockpet", title = "Warlock beside a pet frame",
-			proven = "qca5d (2026-12-27, a warlock, demon out): both frames violet, None gives the bronze back (its shots), pet frame and buffs clear",
-			run = function(r) return BesidePet(r, "warlock", ns.ThemesTwoWarlock, true) end },
 		{ key = "druid", title = "Druid on your player frame", proven = "qa2ef (2026-12-27): as the picture, name clear of the vine, even fades, low bars, None", run = function(r) return OnYou(r, "druid", ns.ThemesTwoDruid) end },
 		{ key = "druidtile", title = "the Druid tile", proven = "qa2ef (2026-12-27): inside its tile, a click on, None off", run = function(r) return OnPage(r, "druid", ns.ThemesTwoDruid) end },
-		{ key = "druidpet", title = "Druid beside a pet frame", proven = "qa2ef (2026-12-27): pet frame and buffs clear, the pet frame stays bronze", run = function(r) return BesidePet(r, "druid", ns.ThemesTwoDruid) end },
-		{ key = "paladin", title = "Paladin on your player frame", run = function(r)
+		{ key = "paladin", title = "Paladin on your player frame", proven = "qf625 (2026-12-27): as the picture, name readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "paladin", ns.ThemesTwoPaladin)
 			AtTheTop(r, ns.ThemesTwoPaladin)
 		end },
-		{ key = "paladintile", title = "the Paladin tile", run = function(r) return OnPage(r, "paladin", ns.ThemesTwoPaladin) end },
-		{ key = "paladinpet", title = "Paladin beside a pet frame", run = function(r) return BesidePet(r, "paladin", ns.ThemesTwoPaladin) end },
+		{ key = "paladintile", title = "the Paladin tile", proven = "qf625 (2026-12-27): inside its tile, a click on, None off", run = function(r) return OnPage(r, "paladin", ns.ThemesTwoPaladin) end },
 	},
 })

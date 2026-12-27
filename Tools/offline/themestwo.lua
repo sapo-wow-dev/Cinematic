@@ -598,6 +598,49 @@ do
 		local fine, err = pcall(one.run, run)
 		Check(fine and shots == want, ("the game test's %s step runs to its end: %d good, %d shots %s %s"):format(key, passed, shots, table.concat(bad, "; "), fine and "" or tostring(err)))
 	end
+	-- (Edit Mode: opened once and closed once, whichever of its steps a run takes, also when one of them fails early.
+	-- The editmode step's real frames aren't here: it finds none of the four and goes on.)
+	local manager, pet = _G.EditModeManagerFrame, _G.PetFrame
+	local open, opens, closes = false, 0, 0
+	_G.EditModeManagerFrame = { IsShown = function() return open end }
+	_G.PetFrame = setmetatable({ IsVisible = function() return open end }, { __index = pet })
+	local WaitFor = run.WaitFor
+	function run.WaitFor(_, text)
+		if text == "Close Edit Mode." then open, closes = false, closes + 1
+		elseif text:find("Edit Mode") then open, opens = true, opens + 1 end
+	end
+	local at = {}
+	for i, s in ipairs(tests.themestwo.steps) do at[s.key] = i end
+	Check(at.warlockpet == at.editmode + 1 and at.druidpet == at.warlockpet + 1 and at.paladinpet == at.druidpet + 1, "the Edit Mode steps are back to back")
+	local function Takes(what, keys, fail)
+		open, opens, closes, bad = false, 0, 0, {}
+		run.steps = {}
+		for i, key in ipairs(keys) do run.steps[i] = { step = tests.themestwo.steps[at[key]] } end
+		local Apply = ns.ApplyThemesTwo
+		local slips = {}
+		for i, key in ipairs(keys) do
+			run.index = i
+			if fail == key then ns.ApplyThemesTwo = function() return false, "made to fail" end end
+			local fine, err = pcall(run.steps[i].step.run, run)
+			ns.ApplyThemesTwo = Apply
+			if not fine then slips[#slips + 1] = key .. ": " .. tostring(err) end
+		end
+		Check(#slips == 0 and opens == 1 and closes == 1 and not open, ("Edit Mode, %s: opened %d, closed %d %s"):format(what, opens, closes, table.concat(slips, "; ")))
+	end
+	Takes("both pet steps", { "warlockpet", "druidpet" })
+	Takes("one alone", { "druidpet" })
+	Takes("a step after them", { "warlockpet", "druidpet", "druid" })
+	Takes("the last one failing early", { "warlockpet", "druidpet" }, "druidpet")
+	local party, target, focus = _G.PartyFrame, _G.TargetFrame, _G.FocusFrame
+	_G.PartyFrame = { PartyMemberFramePool = { EnumerateActive = function() return function() end end } }
+	local State = ns.ThemesTwoHonor.State
+	ns.ThemesTwoHonor.State = function(key, ...) if key then return nil end return State(...) end
+	Takes("all four", { "editmode", "warlockpet", "druidpet", "paladinpet" })
+	Takes("this run's", { "paladinpet", "paladin", "paladintile" })
+	ns.ThemesTwoHonor.State = State
+	_G.PartyFrame, _G.TargetFrame, _G.FocusFrame = party, target, focus
+	run.WaitFor, run.steps, run.index = WaitFor, nil, nil
+	_G.EditModeManagerFrame, _G.PetFrame = manager, pet
 	ns.TestSteps.Need, ns.StyleSnapshot, ns.ApplyStyleTheme = Need, Snapshot, Theme
 end
 C_Timer.After, ns.Reachable = After, Reachable
