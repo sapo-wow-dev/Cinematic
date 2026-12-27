@@ -27,6 +27,9 @@
 --   The game's own swing keeps what FlipCameraYaw turned: it ends off behind you by all we flipped and never flipped back
 -- (run q6341: a tap held, 12 degrees off after the walk; a cut-short glide of 64 stayed 64 off through every walk till a
 -- reload). So it's summed, and taken back evenly as a walk's swing runs.
+--   The right button keeps it too: it turns you to the view but for what we flipped, so you ran at that angle for as long
+-- as you held it (run q10dc; a player, 2026-12-26: "it runs at 40 degrees left", B216). So while you steer, what we flipped
+-- is what the view is off by, whatever was counted before, and the spring brings it round (Steer).
 -- Cost of that: a compare or two per mouse press and turn key; one more a frame while awake; no garbage but a log line.
 -- Cost: nothing at rest (its frame hidden: no OnUpdate). While a turn key is down or the view is off: one facing read, a few compares, the
 -- cameras' lock asked (as the old glide did) and one FlipCameraYaw (0.021 ms in game) a frame. No tables or strings made.
@@ -56,7 +59,11 @@ local f = { off = 0, v = 0, facing = nil, following = false, turnedAt = LONG_AGO
 	-- kept: the angle a glide was cut short at. stay: a turn on the spot with the angle lost, the view left where it is.
 	lost = nil, judgedAt = LONG_AGO, told = false, kept = nil, stay = false,
 	-- sent: all our FlipCameraYaw since the world loaded, summed (0: all of it flipped back). backUntil: it is being taken back till then (0: not).
-	sent = 0, backUntil = 0 }
+	sent = 0, backUntil = 0,
+	-- steering: you steer with the mouse, and the view is off by sent alone.
+	steering = false }
+-- Your mouse on the camera: when each button went down, your facing as the right one did (the hooks below).
+local mouse = { left = nil, right = nil, facing = nil }
 local frame = CreateFrame("Frame") -- (shown only while awake: its loop is set once, below, and runs only then)
 frame:Hide()
 -- The game's own follow is off while the view is away from behind you, so the two don't pull against each other.
@@ -89,7 +96,7 @@ local function Wake()
 end
 local function Sleep()
 	if not f.awake then return end
-	f.awake, f.facing, f.wasTurning = false, nil, false
+	f.awake, f.facing, f.wasTurning, f.steering = false, nil, false, false
 	frame:Hide()
 	ns.CameraScriptTurnsWait(false)
 end
@@ -221,11 +228,43 @@ local function Steering(now, turning)
 	return now - f.turn3 <= STEER_WINDOW and ns.FollowTurnsSteer()
 end
 
+-- You steer with the mouse: the right button held (longer than a click, or it turned you), or Mouse Look.
+local function Steers(now, key, turned)
+	if not (IsMouselooking and IsMouselooking()) or ns.IsSuspended() or ns.OnTaxi() then return false end
+	if ns.MouseLookOn and ns.MouseLookOn() then return true end
+	return mouse.right ~= nil and (now - mouse.right >= ns.CAMERA_CLICK_SECS or turned ~= 0 and not key)
+end
+-- A frame of it: the view brought round by what we flipped, at your Smoothness. (Follow Turns off by now, or not in this
+-- fight: all the same, the angle is of its making.)
+local function Steer(now, dt)
+	if not f.steering then
+		f.steering, f.following = true, true
+		f.held, f.resumeAt, f.backUntil, f.stay = false, 0, 0, false
+		f.off = f.sent
+		Known()
+		ns.Log("state", ("follow turns: you steer, %.0f deg of ours brought round"):format(f.off))
+	end
+	f.since = now
+	local speed = ns.FollowTurnsSpeed()
+	Flip(Spring(f, dt, SMOOTH / speed, math.min((ns.FollowTurnsCorners() and TOP_BIG or TOP) * speed, TOP_CAP)))
+	f.off = f.sent
+	if math.abs(f.off) < DONE_DEG and math.abs(f.v) < DONE_SPEED then
+		Flip(-f.off)
+		Clear()
+	end
+end
+
 local function Step(_, dt)
 	local now, key = GetTime(), ns.TurnKeyHeld()
 	local facing, turned = Facing(), 0
 	if facing and f.facing then turned = (facing - f.facing + 180) % 360 - 180 end
 	f.facing = facing
+	if f.sent ~= 0 then
+		if Steers(now, key, turned) then Steer(now, dt) return end
+		-- (The right button just went down: a click, or steering?)
+		if mouse.right and not key and now - mouse.right <= ns.CAMERA_CLICK_SECS + 0.1 then f.v = 0 return end
+	end
+	f.steering = false
 	if f.backUntil ~= 0 then
 		-- (You stopped, or have the camera: the rest at the next walk.)
 		if not ns.playerMoving or ns.IsMouseOnCamera() then
@@ -364,8 +403,7 @@ function ns.FollowTurnsKey()
 end
 
 -- Your mouse on the camera. The left button alone turns the view off you; the right one turns you to the view, so it is
--- behind you again (your facing says it did). Neither counts for a click. left, right: when each went down.
-local mouse = { left = nil, right = nil, facing = nil }
+-- behind you again (your facing says it did), but for what we flipped (Steer). Neither counts for a click.
 local function LeftAlone(now)
 	if mouse.left and not mouse.right and now - mouse.left >= ns.CAMERA_CLICK_SECS then Lose("you moved the camera") end
 end
@@ -381,6 +419,7 @@ end)
 Hook("TurnOrActionStart", function()
 	LeftAlone(GetTime())
 	mouse.right, mouse.facing = GetTime(), Facing()
+	if f.sent ~= 0 then Wake() end
 end)
 Hook("TurnOrActionStop", function()
 	local now, facing = GetTime(), Facing()
@@ -389,12 +428,22 @@ Hook("TurnOrActionStop", function()
 		if by > 0.5 and f.off == 0 then Known() else f.judgedAt = math.max(f.judgedAt, now) end
 	end
 	mouse.right = nil
+	if f.steering then -- (let go partway: no drag of yours, and your last frame's turn no key's: the rest is glided on)
+		f.since, f.facing = now, facing
+		if mouse.left then Drop("you moved the camera") end -- (the left one drags on: the rest at your next walk or steering)
+	end
 	if mouse.left then mouse.left = now end -- (from here the left one has it alone)
 end)
-Hook("MouselookStop", function() if ns.MouseLookWanted and f.off == 0 then Known() end end) -- (Mouse Look, MouseLook.lua)
+-- (Mouse Look, MouseLook.lua.)
+Hook("MouselookStart", function() if f.sent ~= 0 then Wake() end end)
+Hook("MouselookStop", function()
+	if ns.MouseLookWanted and f.off == 0 then Known() end
+	if f.steering then f.since, f.facing = GetTime(), Facing() end
+end)
 -- The game's swing is about to bring the view round, all of it (Follow while moving, as you start walking).
 function ns.FollowTurnsHandOver()
 	f.kept = nil
+	if f.steering then return end -- (you set off with the right button held: Steer has it)
 	Clear()
 	TakeBack()
 end
@@ -410,8 +459,8 @@ end
 -- Where the view is and how fast it moves (the tab's picture, ns.GetTurnOffset; tests, ns.GetTurnDebug).
 function ns.FollowTurnsState() return f.off, f.v, STYLE.active or false end
 -- Why the view's angle is lost (nil: known), the angle kept from a glide cut short, what we flipped in all,
--- whether that is being taken back (tests).
-function ns.FollowTurnsLost() return f.lost, f.kept, f.sent, f.backUntil ~= 0 end
+-- whether that is being taken back in a walk, and whether while you steer (tests).
+function ns.FollowTurnsLost() return f.lost, f.kept, f.sent, f.backUntil ~= 0, f.steering end
 
 -- After a fight, the view still off behind you: it glides back once Drift back's seconds are over, standing or walking.
 local function Resume()

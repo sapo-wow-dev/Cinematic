@@ -228,3 +228,26 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 - Answer (qcaa3, Forever, Tanaris, Cat Form, 1 pass, 0 errors, 0 blocked, all 4 shots opened):
   - Q37 YES: nose to tail in the picture from both sides, with room left. Q38 YES: from behind, the body is as tall as with the old frame.
   - Not covered in game: Retail, Bear and the other forms, mounted.
+
+## Running with the right mouse button held (2026-12-26)
+
+- A player (client and version not given): after playing with the settings, W and the right mouse button held runs "40 degrees left, or 15 degrees right", and it stays at that angle.
+- Known: a glide stopped partway leaves flips behind (q6341, qaad4). The follower's taking back (ea088986) runs only on a walk without the mouse on the camera, so this case may not be covered. The simulator takes it for granted that the right button puts the view behind you: never seen in game.
+- Q39 does the right button's press still turn you to the view with 60 flipped, or by 60 too little? Q40 the same after a key turn with the button pressed in mid glide, today's code: straight or at an angle?
+- Tree: Q39 too little -> the game keeps the flips apart; take them back when steering begins. Q39 right and Q40 straight -> not this; ask the player for /cine log. Q39 right and Q40 at an angle -> read the samples at the press.
+- Step: steer (four short runs, one question).
+- Answer (q10dc, Forever, Tanaris, on foot, 2 pass, 1 fail, 0 errors, 0 blocked, all 6 shots opened):
+  - Q39 TOO LITTLE, by all of it: with 60 flipped the press turned the character 0.0 degrees and it ran side-on to the camera with the button held; flipped back, straight again. It is the player's picture. Rule forever.camera.right-button-keeps-flips.
+  - Q40 NOT TESTED, the test's fault: "Hold LEFT" (the arrow key) was read as the left mouse button, no turn key was seen, nothing was flipped. So "Yes, straight" there proves nothing. The prompt now says the key on the keyboard.
+  - By the code (not seen in game): turning with the mouse in mid glide drops the count and leaves its flips. v2.1.74 never takes them back; main does only on a walk without the mouse on the camera.
+- The simulator still puts the view behind you at a right press whatever was flipped: to correct with the fix.
+- Next: the fix (flips taken back while you steer with the right button too), then steer again; new there: does flipping back WITH the button held bring the view round without turning you?
+- Built (2026-12-26, card Tools/audits/2026-12-26-follow-turns-steer.md): while you steer, what we flipped is brought round by the same spring. The simulator's right button keeps our flips now; the old code ran 70 degrees off there, held and after.
+- Q41 does FlipCameraYaw with the right button held bring the view round without turning you? Q42 does it look soft, and do you then run straight (Q40 again)?
+- Tree: Q41 turned too -> take the flips back just before the press counts, or as it is let go. Q42 bad -> which half: the start or the way round.
+- Step: steer, one run (the three with a known flip are proven, q10dc). The view holds 2 s after the key, so all of the turn is still in it at the press.
+- Answer (q5f1d, Forever, Elwynn Forest, on foot, 3 pass, 1 fail, 0 errors, 0 blocked, both shots opened):
+  - Q41 YES: 128.9 degrees of ours at the press, 0.3 left 3 s into the run, and the minimap arrow points as it did at the press (99.75). The logged "turned you 0.0" was read 0.2 s after the press, before anything moved: it proved nothing, and now it is read at the shot.
+  - Q42 / Q40 YES, the user: came round softly, ran straight.
+  - The FAIL is the test's: forward and the button went down together, the walk had handed the count over (off 0) with 128.9 still flipped. It reads what we flipped now.
+  - Not covered in game: Mouse Look, a fight, mounted, retail.

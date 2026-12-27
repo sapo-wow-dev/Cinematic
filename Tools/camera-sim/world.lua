@@ -225,7 +225,12 @@ return function(client, opts)
 	SaveView = function() end
 	local MAXZOOM = 39
 	function W.MoveCamera(dt)
-		cam.yaw = cam.yaw + cam.yawRate * (tonumber(cvars.cameraYawMoveSpeed) or 0) * dt + cam.yourYawRate * dt
+		cam.yaw = cam.yaw + cam.yawRate * (tonumber(cvars.cameraYawMoveSpeed) or 0) * dt
+		if W.gameFollow and me.right then -- (the right button turns you, the view with you)
+			me.facing = me.facing - cam.yourYawRate * dt
+		else
+			cam.yaw = cam.yaw + cam.yourYawRate * dt
+		end
 		cam.pitch = cam.pitch + cam.pitchRate * (tonumber(cvars.cameraPitchMoveSpeed) or 0) * dt + cam.yourPitchRate * dt
 		-- The game's own camera follow (opt-in: W.gameFollow, the scenarios that test Follow while moving). Filmed on
 		-- Forever, runs qab26 and q9f10: the swing is decided as you START moving, by the cameraSmoothStyle set BEFORE that
@@ -491,6 +496,13 @@ return function(client, opts)
 		else
 			me.right, me.mouselook = true, true
 			Key("TurnOrActionStart")
+			-- (You turn to face where the view looks, but for what FlipCameraYaw turned it by: that stays between you and the
+			-- view, rule forever.camera.right-button-keeps-flips, run q10dc. The picture doesn't move. Only in the scenes that
+			-- measure Follow Turns: the others count cam.yaw as it is.)
+			if W.gameFollow then
+				local off = (cam.yaw - (cam.flipSum or 0) + 180) % 360 - 180
+				cam.yaw, me.facing = cam.yaw - off, me.facing - off
+			end
 		end
 		cam.yourYawRate = rate or 0
 	end

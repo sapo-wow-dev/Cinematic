@@ -65,7 +65,9 @@ local function Play(name, opts, body)
 		if holding then holdSince = holdSince or W.now else holdSince = nil end
 		local ourTurn = math.abs(W.OurTurn())
 		local ourTilt = math.abs(cam.pitchRate * (tonumber(W.cvars.cameraPitchMoveSpeed) or 0))
-		if holding and W.now - holdSince > 0.45 and (ourTurn > 0.01 or ourTilt > 0.01) then
+		-- (Meant to: Follow Turns taking back what it flipped while you steer, B216. FlipCameraYaw alone, no move of a camera's.)
+		local back = cam.yawRate == 0 and ourTilt == 0 and ns.FollowTurnsLost and select(5, ns.FollowTurnsLost())
+		if holding and W.now - holdSince > 0.45 and (ourTurn > 0.01 or ourTilt > 0.01) and not back then
 			stats.fightFrames = stats.fightFrames + 1
 			if not stats.fightAt then stats.fightAt = W.now - 1000 end
 		end
@@ -1398,7 +1400,9 @@ end
 FollowDrift("60 turn in the fight comes back", 60, 3, { during = function(W, me) TurnBy(W, me, -30) end })
 FollowDrift("60 click in the fight comes back", 60, 3, { during = function(W) W.Press("left", 0) W.Run(0.15) W.Let("left") end })
 FollowDrift("60 walking as the fight ends comes back", 60, 3, { after = function(W) W.Move(true) W.Run(6) W.Move(false) end })
-FollowDrift("60 mouse on the camera in the fight stays", 60, 3, { stays = true, during = function(W) W.Press("LeftButton") W.Run(0.6) W.Let("LeftButton") end })
+FollowDrift("60 mouse on the camera in the fight stays", 60, 3, { stays = true, during = function(W) W.Press("left") W.Run(0.6) W.Let("left") end })
+-- (The right button is no drag: what we turned comes home, B216. Pressed in the fight as "LeftButton" above till 2026-12-26.)
+FollowDrift("60 right button in the fight comes back", 60, 3, { during = function(W) W.Press("right") W.Run(0.3) W.Let("right") end })
 -- (Taken up by the turn itself, 1 s after the fight: it holds the turn, then the tab's own Wait, 5 s here, 6.2 s in all.)
 FollowDrift("60 key after the fight comes back", 60, 3, { begins = 1, after = function(W, me) W.Run(1) TurnBy(W, me, 24) end })
 
@@ -1855,7 +1859,6 @@ end)
 for name, move in pairs({
 	drag = function(W) W.Press("left", 100) W.Run(0.6) W.Let("left") end,
 	flick = function(W) W.Press("left", 400) W.Run(0.2) W.Let("left") end,
-	["right flick"] = function(W) W.Press("right", 400) W.Run(0.2) W.Let("right") end,
 	["both buttons"] = function(W) W.Press("left", 100) W.Run(0.1) W.Press("right", 100) W.Run(0.1) W.Let("right")
 		W.cam.yourYawRate = 100 W.Run(0.6) W.Let("left") end,
 }) do
@@ -1870,10 +1873,98 @@ for name, move in pairs({
 end
 FollowSeen("steering with the mouse while it glides", function(T, W)
 	T.Turn(90) W.Run(0.1)
-	W.Press("right", 0) T.cam.yaw = 0 -- (mouselook turns you to where the camera looks: behind you at once)
+	W.Press("right", 0) -- (what we turned stays between you and the view: ours to take back)
 	for _ = 1, 9 do T.me.facing = T.me.facing + 3 W.Tick() end
 	W.Let("right") W.Run(5)
-	T.Expect(T.Off() < 1, ("the old turn was glided off a view behind you: %.0f deg off"):format(T.Off()))
+	T.Expect(T.Off() < 1, ("%.0f deg off after steering"):format(T.Off()))
+end)
+-- The right button held with some of our own turn still in the view (2026-12-26, a player: "press W and hold right mouse
+-- button ... it runs at 40 degrees left"). The view comes round while it's held, never turning you, softly.
+local function SteerHome(T, W, label, move)
+	T.Expect(T.Off() > 20, label .. ": nothing left in the view: this scene proves nothing")
+	local facing, seen = T.me.facing, Watch(W)
+	W.Press("right", 0)
+	if move then W.Move(true) end
+	W.Run(3)
+	T.Expect(T.Off() < 1, ("%s: running %.0f deg off with the button held"):format(label, T.Off()))
+	T.Expect(T.me.facing == facing, label .. ": you were turned")
+	T.Expect(seen.flips == 0 and seen.peak < 200 and seen.jump < 25, ("%s: the way round turned back %d times, fastest %.0f deg/s, a jump of %.0f"):format(label, seen.flips, seen.peak, seen.jump))
+	W.Let("right") W.Run(4)
+	T.Expect(T.Off() < 1, ("%s: %.0f deg off once let go"):format(label, T.Off()))
+	if move then W.Move(false) end
+	W.Run(1) T.Turn(60) W.Run(5)
+	T.Expect(T.Off() < 1 and T.ns.GetTurnOffset() == 0, ("%s: %.0f deg off after the next turn"):format(label, T.Off()))
+	T.Expect(W.cvars.cameraSmoothStyle ~= nil and not T.ns.FollowTurnsLost(), label .. ": the angle still counts as lost")
+end
+FollowSeen("steer: pressed in mid glide, running", function(T, W) T.Turn(90) W.Run(0.1) SteerHome(T, W, "running", true) end)
+FollowSeen("steer: pressed in mid glide, standing", function(T, W) T.Turn(-90) W.Run(0.1) SteerHome(T, W, "standing") end)
+FollowSeen("steer: pressed in a walk", function(T, W)
+	W.Move(true) W.Run(4) T.Turn(90) W.Run(0.1) SteerHome(T, W, "in a walk") W.Move(false)
+end)
+FollowSeen("steer: pressed in a fight", function(T, W)
+	W.Fight(true) W.Run(1) T.Turn(90) W.Run(0.1) SteerHome(T, W, "in a fight", true) W.Fight(false)
+end)
+FollowSeen("steer: Follow Turns off by then", function(T, W)
+	T.Turn(90) W.Run(0.1)
+	local real = T.ns.FollowAnywhereOn
+	T.ns.FollowAnywhereOn = function() return false end W.Run(1)
+	T.Expect(T.Off() > 20, "nothing left in the view: this scene proves nothing")
+	W.Press("right", 0) W.Move(true) W.Run(3)
+	T.Expect(T.Off() < 1, ("running %.0f deg off with the button held"):format(T.Off()))
+	W.Let("right") W.Move(false)
+	T.ns.FollowAnywhereOn = real
+end)
+FollowSeen("steer: turning with the mouse all along", function(T, W)
+	T.Turn(90) W.Run(0.1) W.Move(true) W.Press("right", 80) W.Run(3)
+	T.Expect(T.Off() < 1, ("%.0f deg off with the button held"):format(T.Off()))
+	W.Let("right") W.Run(4) W.Move(false)
+	T.Expect(T.Off() < 1, ("%.0f deg off once let go"):format(T.Off()))
+end)
+FollowSeen("steer: a quick flick", function(T, W)
+	T.Turn(90) W.Run(0.1) W.Press("right", 400) W.Run(0.1) W.Let("right") W.Run(5)
+	T.Expect(T.Off() < 1, ("%.0f deg off"):format(T.Off()))
+end)
+FollowSeen("steer: let go partway", function(T, W)
+	T.Turn(90) W.Run(0.1) W.Press("right", 0) W.Run(0.5) W.Let("right")
+	T.Expect(T.Off() > 5, "already home: this scene proves nothing")
+	W.Run(5)
+	T.Expect(T.Off() < 1, ("%.0f deg off"):format(T.Off()))
+end)
+FollowSeen("steer: both buttons", function(T, W)
+	T.Turn(90) W.Run(0.1) W.Press("left", 0) W.Press("right", 0) W.Move(true) W.Run(3)
+	T.Expect(T.Off() < 1, ("running %.0f deg off with both held"):format(T.Off()))
+	W.Let("left") W.Let("right") W.Move(false) W.Run(4)
+	T.Expect(T.Off() < 1, ("%.0f deg off once let go"):format(T.Off()))
+end)
+FollowSeen("steer: the right one let go, the left one drags on", function(T, W)
+	T.Turn(90) W.Run(0.1) W.Press("left", 0) W.Press("right", 0) W.Run(0.4) W.Let("right")
+	local flips = T.cam.flips
+	W.cam.yourYawRate = 60 W.Run(1) W.Let("left") W.Run(1)
+	T.Expect(T.cam.flips - flips <= 1, ("ours turned the view %d times against your drag"):format(T.cam.flips - flips))
+	T.Expect(T.Off() > 20, "nothing left in the view: this scene proves nothing")
+	W.Press("right", 0) W.Move(true) W.Run(3)
+	T.Expect(T.Off() < 1, ("running %.0f deg off with the button held"):format(T.Off()))
+	W.Let("right") W.Move(false)
+end)
+FollowSeen("steer: stopped by /cine panic, nothing moves", function(T, W)
+	T.Turn(90) W.Run(0.1)
+	local real = T.ns.IsSuspended
+	T.ns.IsSuspended = function() return true end W.Run(1)
+	local flips = T.cam.flips
+	W.Press("right", 0) W.Run(2) W.Let("right") W.Run(1)
+	T.Expect(T.cam.flips == flips, "we turned the view")
+	T.ns.IsSuspended = real
+end)
+FollowSeen("steer: a click in mid glide", function(T, W)
+	T.Turn(90) W.Run(0.1) T.Click("right") W.Run(5)
+	T.Expect(T.Off() < 0.1, ("%.0f deg off"):format(T.Off()))
+end)
+FollowSeen("steer: nothing of ours in the view, nothing sent", function(T, W)
+	W.Press("left", 100) W.Run(0.8) W.Let("left") W.Run(1)
+	local flips = T.cam.flips or 0
+	W.Press("right", 60) W.Move(true) W.Run(3) W.Let("right") W.Move(false) W.Run(1)
+	T.Expect((T.cam.flips or 0) == flips, "we turned the view")
+	T.Expect(T.Off() < 1, ("%.0f deg off"):format(T.Off()))
 end)
 local function Held(T)
 	local went = T.Turn(90)
@@ -1987,7 +2078,7 @@ FollowSeen("not lost: steering with the right button, clicks, both buttons", fun
 end)
 FollowSeen("not lost: a drag, then steering puts it behind you", function(T, W)
 	W.Press("left", 100) W.Run(0.8) W.Let("left") W.Run(1)
-	W.Press("right", 0) T.cam.yaw = 0 for _ = 1, 20 do T.me.facing = T.me.facing + 2 W.Tick() end W.Let("right") W.Run(1)
+	W.Press("right", 0) for _ = 1, 20 do T.me.facing = T.me.facing + 2 W.Tick() end W.Let("right") W.Run(1)
 	T.Turn(60) W.Run(5)
 	T.Expect(T.Off() < 1, ("%.0f deg off"):format(T.Off()))
 end)
@@ -2561,10 +2652,15 @@ if which == "fuzz" then
 			maxZoomRate = 60 }, Fuzz(i))
 	end
 else
-	-- (part2/6: every sixth scenario from the second, so "all" can run as six at once, Tools/offline/many.py.)
-	local part, parts = which:match("^part(%d+)/(%d+)$")
-	for i, name in ipairs(order) do
-		if which == "all" or part and (i - part) % parts == 0 or name == which or name:find(which, 1, true) then
+	-- (part2/6: every sixth scenario from the second, so "all" can run as six at once, Tools/offline/many.py.
+	-- part2/6:follow_seen: every sixth of those with "follow seen" in their name, _ for a space.)
+	local part, parts, only = which:match("^part(%d+)/(%d+):?(.*)$")
+	only = only and only:gsub("_", " ")
+	local i = 0
+	for _, name in ipairs(order) do
+		local mine = part and name:find(only, 1, true)
+		if mine then i = i + 1 end
+		if which == "all" or mine and (i - part) % parts == 0 or name == which or name:find(which, 1, true) then
 			Play(name, S[name].opts, S[name].body)
 		end
 	end

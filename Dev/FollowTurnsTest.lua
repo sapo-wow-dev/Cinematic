@@ -1250,6 +1250,91 @@ local function LostCut(r)
 	r:Verdict(seen == "Yes", "cut: you saw it glide home behind you (" .. tostring(seen) .. ")")
 end
 
+-- Running with the right mouse button held (2026-12-26, a player's clip: "it runs at 40 degrees left, or 15 degrees right ...
+-- gets stuck at this angle"). Pressing it should turn you to face where the camera looks. Does it still, once FlipCameraYaw
+-- moved the view by an angle never flipped back? By numbers: your facing before the press and after; by eye: the shots.
+local steerFlipped = 0 -- (what the step flipped and didn't flip back yet: putBack does it)
+local function SteerFlip(deg)
+	steerFlipped = steerFlipped + deg
+	ns.CallCameraFunction("FlipCameraYaw", deg)
+end
+local function SteerWatch()
+	local s, frame = { off = 0 }, CreateFrame("Frame")
+	frame:SetScript("OnUpdate", function()
+		local now, looking, face = GetTime(), IsMouselooking() and true or false, ns.FacingDegrees()
+		if looking then
+			if not s.lookAt then
+				s.lookAt, s.before, s.after = now, s.last or face, nil
+				s.off, s.sent = ns.FollowTurnsState(), select(3, ns.FollowTurnsLost())
+			elseif not s.after and now - s.lookAt >= 0.2 then
+				s.after = face
+			end
+		else
+			s.lookAt, s.last = nil, face
+		end
+		s.runAt = looking and ns.playerMoving and (s.runAt or now) or nil
+	end)
+	function s.Stop() frame:SetScript("OnUpdate", nil) end
+	return s
+end
+-- One run with the button held; returns how far the press turned you (left positive).
+local function SteerHold(r, s, label, ask, secs)
+	s.after, s.runAt = nil, nil
+	r:WaitFor(ask, { check = function() return s.after and s.runAt and GetTime() - s.runAt >= (secs or 1.5) and "running" or nil end })
+	r:Shot("steer: " .. label, { before = 0.05 })
+	-- (Your facing at the shot, once the view came round: read 0.2 s after the press it said nothing of that, run q5f1d.)
+	local before, after = s.before, ns.FacingDegrees()
+	local by = before and after and (after - before + 180) % 360 - 180
+	local _, _, sent = ns.FollowTurnsLost()
+	r:Log(("steer %s: the press turned you %s deg (facing %s to %s) | the view was %.0f off at the press, %.1f of it ours | ours left at the shot %.1f | still held at the shot %s"):format(
+		label, by and ("%.1f"):format(by) or "?", tostring(before), tostring(after), s.off, s.sent or 0, sent, tostring(s.runAt ~= nil)))
+	r:WaitFor("Let go of everything and stand still.",
+		{ check = function() return not IsMouselooking() and not ns.playerMoving and "still" or nil end })
+	r:Sleep(0.7)
+	return by, sent
+end
+local function LiveSteer(r)
+	if not LostOn(r) then return end
+	local s = SteerWatch()
+	local HOLD = "Hold the RIGHT mouse button and your forward key, and keep running. Don't move the mouse."
+	r:Log(("Camera Following Style %s, yours %s, Follow while moving %s"):format(tostring(GetCVar("cameraSmoothStyle")),
+		ns.YourFollowStyle(), ns.FollowMovingState()))
+	-- 1. The game by itself: Follow Turns off, nothing flipped, 60 flipped, flipped back.
+	if not r:Proven("followturns q10dc: with 60 flipped the press turned you 0 degrees and you ran side-on; flipped back, straight") then
+	r:Set(ns.FOLLOW_TURNS_TAB_KEY, false)
+	ns.FollowTurnsAsk()
+	r:Sleep(0.5)
+	SteerHold(r, s, "game, nothing flipped", "(1 of 4) " .. HOLD)
+	SteerFlip(60)
+	r:Shot("steer: game, 60 flipped, standing", { before = 0.3 })
+	local flipped = SteerHold(r, s, "game, 60 flipped", "(2 of 4) " .. HOLD)
+	SteerFlip(-60)
+	SteerHold(r, s, "game, flipped back", "(3 of 4) " .. HOLD)
+	r:Verdict(flipped ~= nil, "the press was read with 60 flipped")
+	end
+	-- 2. The player's way: a turn by key, the button pressed while the view is still off. (It waits 2 s before it glides back
+	-- here, time to get from the key to the mouse with all of the turn still in the view.)
+	r:Set(ns.FOLLOW_TURNS_TAB_KEY, true)
+	r:Set("followAnyWait", 2) r:Set("followAnyChase", 0)
+	ns.FollowTurnsAsk()
+	r:Sleep(0.5)
+	local w = LostWatch()
+	w.r = r
+	local turnedBy, sent = SteerHold(r, s, "Follow Turns, pressed with the view off", ("Two things, one after the other. No mouse yet: turn with your turn-left KEY on the keyboard (%s) for half a second. Let go, and AT ONCE hold the RIGHT mouse button and your forward key till this changes. Don't move the mouse."):format(
+		KeyOf("TURNLEFT", "A")), 3)
+	-- (What we flipped, not the count: forward pressed in the same moment hands the count over, run q5f1d.)
+	local cut, by = math.abs(s.sent or 0) > 20, turnedBy and math.abs(turnedBy) or 999
+	r:Shot("steer: Follow Turns, standing after it", { before = 0.1 })
+	w.Stop("steer")
+	s.Stop()
+	r:Verdict(cut, ("the button went down with the view still off (%.0f deg of ours)"):format(s.sent or 0))
+	r:Verdict(by < 2, ("bringing the view round did not turn you (%.1f deg)"):format(by))
+	r:Verdict(math.abs(sent) < 1, ("nothing of ours is left in the view 3 s into the run (%.1f deg)"):format(sent))
+	local _, seen = r:WaitFor("As you ran, did the camera come round softly behind your character, and did you then run straight ahead?",
+		{ check = function() end, buttons = { "Yes", "Straight, but it looked bad", "No, at an angle" } })
+	r:Verdict(seen == "Yes", "steer: you saw it come round and ran straight ahead (" .. tostring(seen) .. ")")
+end
+
 ns.TestKit.Define({
 	name = "followturns",
 	key = "followTurnsTest",
@@ -1261,6 +1346,10 @@ ns.TestKit.Define({
 	putBack = function(extra)
 		FilmStop()
 		MoveSpeed()
+		if steerFlipped ~= 0 then
+			ns.CallCameraFunction("FlipCameraYaw", -steerFlipped)
+			steerFlipped = 0
+		end
 		local n = 0
 		for _, cvar in ipairs(FILM_CVARS) do
 			local was = extra["cvar:" .. cvar]
@@ -1426,6 +1515,8 @@ ns.TestKit.Define({
 			proven = "followturns q70b9: 72 degrees kept, glided home on the next turn key; the user: Yes", run = LostCut },
 		{ key = "lostWalk", title = "A dragged view: stays through a turn key, comes round as you walk",
 			proven = "followturns q70b9: stayed through a held turn, behind you on the walk; the user: Yes", run = LostWalk },
+		{ key = "steer", title = "Running with the right mouse button held: straight ahead or at an angle",
+			proven = "followturns q5f1d: 129 degrees brought round with the button held, you ran straight; the user: Yes", run = LiveSteer },
 		{ key = "picture", title = "The tab's picture: its two turns, the lit key, your own turn",
 			proven = "followturns qcb89: left, right, rest; a real key lit its key with Settings open; drawn as the mock", run = function(r)
 			r:Set("outsideCineCameras", true)

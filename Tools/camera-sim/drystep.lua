@@ -7,7 +7,7 @@
 -- letgo: "late" (lets go when asked, default) or "early" (lets go of a held key too soon).
 -- luacheck: ignore 111 112 113 121 122
 local client, letgo, stepKey = ...
-client, letgo, stepKey = client or "forever", letgo or "late", stepKey or "cancel" -- (step: cancel, fight, fightwalk, lostWalk or lostCut)
+client, letgo, stepKey = client or "forever", letgo or "late", stepKey or "cancel" -- (step: cancel, fight, fightwalk, lostWalk, lostCut or steer)
 local W = dofile("Tools/camera-sim/world.lua")(client, { tick = 1 / 60, frames = { "FollowTurnsTest" } })
 local ns, me = W.ns, W.me
 W.cvars.TurnSpeed, W.cvars.cameraSmoothTimeMin = "180", "0.1"
@@ -32,6 +32,7 @@ local r = {}
 function r.Log(_, text) print("  " .. text) end
 function r.Set(_, k, v) ns.db[k] = v if ns.BumpSettings then ns.BumpSettings() end end
 function r.Keep() end
+function r.Proven() return true end
 function r.Sub(_, line) sub = line end
 function r.Verdict(_, ok, text) verdicts = verdicts + 1 if not ok then fails = fails + 1 end print((ok and "PASS " or "FAIL ") .. text) end
 function r.Shot(_, label) print(("SHOT %s (the view %.0f deg off)"):format(label, (W.cam.yaw + 180) % 360 - 180)) W.Run(0.2) end
@@ -53,6 +54,13 @@ function r.WaitFor(_, text, opts)
 		local for_ = W.now - began
 		if text:find("to your character's side", 1, true) then -- (lostWalk)
 			if for_ > 0.3 then W.Press("left", 100) W.Run(0.8) W.Let("left") print(("     dragged to %.0f deg"):format(W.cam.yaw)) end
+		elseif text:find("^Two things") then -- (steer: early, the button right after the key)
+			if for_ > 0.3 and not plays.steer then
+				plays.steer = true
+				Down() W.Run(0.5) Up() W.Run(letgo == "early" and 0.05 or 0.8)
+				W.Press("right", 0) W.Run(0.2) W.Move(true)
+			end
+		elseif text:find("^Let go of everything") then W.Let("right") W.Move(false)
 		elseif text:find("HOLD %S+ for half a second") then -- (lostCut, lostWalk)
 			if for_ > 0.3 then Down() W.Run(0.5) Up() end
 		elseif text:find("^Stand still%.$") then W.Move(false)
