@@ -380,6 +380,7 @@ ns.StyleFrame("cards", {
 					tip = L["The words' size compared to the letterbox bar."], test = Gate(BarUp) }),
 				R.Drop(Key("BarFallback"), L["No letterbox"], {
 					{ "bar", L["Its own bar"], L["A bar as tall as your letterbox's comes in for the card."] },
+					{ "words", L["Same spot, no bar"], L["The words show where the bar would be, without a bar."] },
 					{ "third", L["Lower third"], L["The card shows in the lower third."] },
 					{ "screen", L["Screen center"], L["The card shows in the middle of the screen."] },
 					{ "none", L["Don't show"], L["The card shows only while a letterbox is up."] },

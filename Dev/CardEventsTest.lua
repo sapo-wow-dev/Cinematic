@@ -135,7 +135,8 @@ ns.TestKit.Define({
 		"cardRevivedOn", "cardFelledOn", "cardOffsetY_revived", "cardOffsetY_felled",
 		"cardLookAlign_ticker", "cardBattlegroundOn", "cardPlace_battleground", "cardAlign_battleground",
 		"cardStyle_battleground", "styleGeneral",
-		"cardBarFallback_error", "outsideCineCards" },
+		"cardBarFallback_error", "outsideCineCards", "cardLookBarFallback_ticker", "cardLookBarFallback_triumph",
+		"cardBarFallback_questProgress", "cardBarFallback_bossDown" },
 	putBack = function()
 		if ns.FakeNotch then ns.FakeNotch(nil) end -- (the notchfit step's)
 		ns.notchFake, ns.notchKept = nil, nil -- (the notch step's stand-in notch)
@@ -440,6 +441,68 @@ ns.TestKit.Define({
 			r:Verdict(c2 and bare and barred and math.abs(bare - barred) < 0.03, "the same spot as in the letterbox")
 			r:Shot("letterbox on: the card in the bar, for the same spot")
 			ns.Cards.Cut("error")
+		end },
+		-- (2026-12-27, a player: Quest progress low on the left with no letterbox up. The game's quest line
+		-- written, then a boss down's sample; the spots of every type and saved pick: cardnobarmatrix.lua.)
+		{ key = "questnobar", title = "in CineMode, the letterbox off: a quest's count top left and a boss down top middle, no bar", proven = "queue q9fd8, 2026-12-27 (Forever): 6/6", handsOff = true, run = function(r)
+			r:Require(ns.Cards ~= nil, "Visions loaded (Load Visions ticked): Card Vision is part of it")
+			if SettingsPanel and SettingsPanel:IsShown() then ns.TestKit.CloseSettings() end
+			if not (ns.LetterboxUp and _G.Cinematic_ToggleCineMode and ns.IsCineModeOn) then
+				return r:Skip("no letterbox or CineMode toggle in this build")
+			end
+			r:Set("cards", true)
+			r:Set("cardQuestProgressOn", true)
+			r:Set("cardBase_questProgress", "ticker")
+			r:Set("cardAlign_questProgress", "default")
+			r:Set("cardLookAlign_ticker", "default")
+			-- (Nothing picked, as the player's: yours may be pinned to a bar of its own.)
+			r:Set("cardLookBarFallback_ticker", "default")
+			r:Set("cardLookBarFallback_triumph", "default")
+			r:Set("cardBarFallback_questProgress", "default")
+			r:Set("cardBarFallback_bossDown", "default")
+			r:Set("visualEffects", true)
+			r.cineAllowed = true
+			if not ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
+			local function Draw(label, id, up, fire)
+				for _, each in ipairs({ "error", "questProgress", "bossDown", "levelUp", "zone", "subzone", "discover" }) do ns.Cards.Cut(each) end
+				r:Set("letterboxPage", up)
+				local t = GetTime()
+				r:WaitFor(nil, { check = function() return (ns.LetterboxUp() and true or false) == up and GetTime() - t > 3 or GetTime() - t > 8 end })
+				fire()
+				r:Sleep(0.6)
+				local card = ns.Cards.Playing(id)
+				local slot = card and ns.Cards.Spots()[card.spot]
+				local cue = slot and slot.frame and slot.frame.cue
+				local Num = ns.TestSteps.Num
+				local x, y = cue and Num(cue.text:GetLeft()), cue and Num(cue.text:GetTop())
+				local w, h = Num(UIParent:GetWidth()), Num(UIParent:GetHeight())
+				local scale = cue and cue.text:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				x, y = x and w and x * scale / w, y and h and y * scale / h
+				r:Log(("%s: letterbox up %s, card %s, spot %s, words' left %s and top %s of the screen, bars shown %s"):format(label,
+					tostring(ns.LetterboxUp()), tostring(card and card.name), tostring(card and card.spot),
+					x and ("%.3f"):format(x) or "unreadable", y and ("%.3f"):format(y) or "unreadable",
+					tostring(cue and cue.bars:IsShown())))
+				return cue, x, y
+			end
+			local count = 0
+			local function Quest()
+				count = count + 1
+				GameQuestLine(r, count) -- (the game's own yellow line)
+			end
+			local cue, x, y = Draw("quest, letterbox off", "questProgress", false, Quest)
+			r:Verdict(cue and not cue.bars:IsShown(), "quest count: up, no bar drawn")
+			r:Verdict(x and y and x < 0.25 and y > 0.85, "quest count: its words in the top left")
+			r:Shot("letterbox off: the quest count top left, no bar")
+			local _, x2, y2 = Draw("quest, letterbox up", "questProgress", true, Quest)
+			r:Verdict(x and x2 and math.abs(x - x2) < 0.03 and math.abs(y - y2) < 0.03, "quest count: the same spot as in the letterbox")
+			r:Shot("letterbox on: the quest count in the bar, for the same spot")
+			cue, x, y = Draw("boss down, letterbox off", "bossDown", false, function()
+				ns.Cards.Fire("bossDown", ns.CardSample("bossDown"), true)
+			end)
+			r:Verdict(cue and not cue.bars:IsShown(), "boss down: up, no bar drawn")
+			r:Verdict(x and y and x > 0.25 and x < 0.5 and y > 0.85, "boss down: its words in the top middle")
+			r:Shot("letterbox off: a boss down top middle, no bar")
+			ns.Cards.Cut("bossDown")
 		end },
 		{ key = "errorcine", title = "in CineMode: \"You cannot attack that target.\" three times as the Error messages card", handsOff = true, run = function(r)
 			-- (Card Vision is Visions': left out (Load Visions unticked), no cards. Run qfe27.)

@@ -147,9 +147,9 @@ for _, id in ipairs({ "levelUp", "rested", "streak", "death", "duel", "combatIn"
 end
 
 -- 7: no letterbox up, no card draws bars of its own on the shipped look: a top bar
--- falls to the lower third (Ticker, Danger, Triumph, a battleground's result;
--- 2026-12-16), Entering/Leaving combat show nothing and Error messages its words
--- alone (2026-12-20).
+-- shows its words alone at the same spot (Ticker, Danger, Triumph, a battleground's
+-- result: 2026-12-27, the lower third from 2026-12-16 till then; Error messages:
+-- 2026-12-20), Entering/Leaving combat show nothing.
 -- (This save is a player from before: the update kept their bar, so the shipped look is
 -- read with its pins taken off. cardownbarupdate.lua checks the pins.)
 for _, style in ipairs({ "ticker", "danger", "triumph" }) do db["cardLookBarFallback_" .. style] = nil end
@@ -157,7 +157,7 @@ for _, id in ipairs({ "attack", "reputation", "collect", "explore", "almost", "s
 	"sleepBag", "questProgress", "streak", "bossDown" }) do
 	local value = ns.CardValue(id, "BarFallback")
 	print(("CELL cardsondefault | shipped look event=%s: %s"):format(id, tostring(value)))
-	Check(id .. ": no bar of its own with no letterbox", value == "third", tostring(value))
+	Check(id .. ": its words alone at the same spot with no letterbox", value == "words", tostring(value))
 end
 for _, id in ipairs({ "combatIn", "combatOut" }) do
 	local value = ns.CardValue(id, "BarFallback")
