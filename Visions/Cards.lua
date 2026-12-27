@@ -96,11 +96,11 @@ local EVENTS = {
 	{ id = "subzone", name = "Subzone", on = "storyZoneSubzones", priority = 40, icon = MAP, parent = "zone",
 		needs = "zone", inFight = "skip" },
 	-- (A notch over Zone's: it cuts in on the card it'd come with.)
-	{ id = "discover", name = "Discovered", on = "cardDiscoverOn", priority = 45,
+	{ id = "discover", name = "New place discovered", on = "cardDiscoverOn", priority = 45,
 		icon = "Interface\\Icons\\INV_Misc_Spyglass_03", parent = "zone", inFight = "show" },
 	-- (Discovered's card for a whole zone new to you, Westfall, Duskwood: big,
 	-- in its own look. Subzones, dungeons and raids stay Discovered's.)
-	{ id = "newZone", name = "New zone", on = "cardNewZoneOn", priority = 45,
+	{ id = "newZone", name = "New zone discovered", on = "cardNewZoneOn", priority = 45,
 		icon = "Interface\\Icons\\INV_Misc_Map02", parent = "discover", needs = "discover", inFight = "show" },
 	-- (Over Zone's and Subzone's: a city hop crosses subzones as it takes off,
 	-- their cards would keep it waiting till it's dropped.)
@@ -186,8 +186,8 @@ ns.CARD_BY_ID = BY_ID
 ns.CARD_GROUPS = {
 	{ name = "Combat", "combatIn", "combatPvp", "combatOut", "error", "attack", "streak", "death", "revived" },
 	{ name = "Bosses and rares", "boss", "bossDown", "cleared", "rare", "felled" },
-	{ name = "Places and travel", "zone", "subzone", "discover", "newZone", "departure", "arrival",
-		"boatDock", "boatDeparture", "boatArrival", "rested", "sleepBag" },
+	{ name = "Places", "zone", "subzone", "discover", "newZone", "rested", "sleepBag" },
+	{ name = "Travel", "departure", "arrival", "boatDock", "boatDeparture", "boatArrival" },
 	{ name = "Your story", "login", "time", "quest", "questProgress" },
 	{ name = "Progress", "levelUp", "achievement", "explore", "almost", "step", "reputation", "collect", "profession",
 		"petAbility" },

@@ -224,8 +224,8 @@ ns.TestKit.Define({
 			end
 		end },
 		{ key = "cards", title = "Card Vision events", run = Cases({
-			{ "storyZoneGap", "Card Vision, Settings, New zone" },
-			{ "cardDepartureLineEdges", "Card Vision, Settings, Flight departure (from New zone)" },
+			{ "storyZoneGap", "Card Vision, Settings, New zone discovered" },
+			{ "cardDepartureLineEdges", "Card Vision, Settings, Flight departure (from New zone discovered)" },
 		}) },
 		-- (2026-12-10, support case: /cine find prdBack landed on the Style
 		-- hub's top, not Personal Resources' Look box, Bar tab, Background.

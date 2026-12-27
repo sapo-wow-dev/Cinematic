@@ -150,15 +150,24 @@ P.Go("card", "zone")
 P.ToGroup()
 local all, n = true, 0
 for _, event in ipairs(ns.CARD_EVENTS) do
-	if event.group == "Places and travel" and event.id ~= "sleepBag" then
+	if event.group == "Places" and event.id ~= "sleepBag" then
 		n = n + 1
 		all = all and ns.CardRaw(event.id, "Size") == 77
 	end
 end
-Check("All group: every card in it", all and n >= 6, n)
+Check("All group: every card in it", all and n >= 5, n)
+-- (Places and Travel are two groups since 2026-12-27.)
+local travel, rides = true, 0
+for _, event in ipairs(ns.CARD_EVENTS) do
+	if event.group == "Travel" then
+		rides = rides + 1
+		travel = travel and Value("Size", event.id) == ns.DEFAULTS[ns.CardKey("Size", event.id)]
+	end
+end
+Check("...not Travel's cards", travel and rides >= 2, rides)
 if ns.CARD_BY_ID.sleepBag then Check("...not the Sleeping bag", Value("Size", "sleepBag") == ns.DEFAULTS[ns.CardKey("Size", "sleepBag")]) end
 P.ResetCard()
-Check("Reset: this card's off, the others' kept", Value("Size", "zone") == ns.DEFAULTS[ns.CardKey("Size", "zone")] and ns.CardRaw("departure", "Size") == 77 and ns.CardRaw("subzone", "Size") == 77
+Check("Reset: this card's off, the others' kept", Value("Size", "zone") == ns.DEFAULTS[ns.CardKey("Size", "zone")] and ns.CardRaw("rested", "Size") == 77 and ns.CardRaw("subzone", "Size") == 77
 	and not P.also.list.frame:IsShown())
 
 -- The five spots.

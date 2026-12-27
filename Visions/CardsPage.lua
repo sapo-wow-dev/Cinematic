@@ -339,8 +339,8 @@ local TIPS = {
 	discover = "A place new to you: a zone the first time you're there, a subzone as the game says you " ..
 		"discovered it, a dungeon or raid the first time you go in. In place of the Zone or Subzone card.",
 	newZone = "A whole zone new to you (Westfall, Duskwood) gets a card of its own: its name big in the middle of " ..
-		"the screen, in place of Discovered's. Subzones, dungeons and raids stay on Discovered. Only with " ..
-		"Discovered ticked.",
+		"the screen, in place of New place discovered's. Subzones, dungeons and raids stay on New place " ..
+		"discovered. Only with New place discovered ticked.",
 	departure = "As a flight takes off: where it's taking you, and about how long it takes, where that's " ..
 		"known. It can also show a line along the top or bottom of the screen that fills up on " ..
 		"the way.",
@@ -393,7 +393,7 @@ local AT, INNER = 200, 552 -- (where a line's control starts, a box's inside: UI
 local BAR = 30 -- (the picture's letterbox bars: always up, and tall enough for a bar card's words to be read)
 local ZOOM = 1.5 -- (the picture's words, over how big they'd be on a screen its size: to read them)
 local GOLD, NONE = { 1, 0.82, 0, 1 }, { 0, 0, 0, 0 }
-local SCENES = { Combat = "arathi", ["Bosses and rares"] = "dungeon", ["Places and travel"] = "forest",
+local SCENES = { Combat = "arathi", ["Bosses and rares"] = "dungeon", Places = "forest", Travel = "forest",
 	["Your story"] = "monastery", Progress = "winter", ["Player vs. player"] = "arathi" }
 -- (A card's name in a word, for its group's line.)
 local SHORT = { combatIn = "Entering", combatPvp = "PvP", combatOut = "Leaving", error = "Errors", departure = "Flights" }
