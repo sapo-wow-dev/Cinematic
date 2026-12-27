@@ -591,6 +591,122 @@ steps[#steps + 1] = { key = "classcolor", title = "does the plate's own name col
 	Say("  put back by the kit: " .. CvarNow())
 end }
 
+-- self (2026-12-27, a player: the Target row on Always for both, their target
+-- shows a name and no nameplate; the target may be their own character): with
+-- friendly player nameplates on, does the game give YOU one while you're your
+-- own target, and what shows then? CineMode on, then off. The control: other
+-- friendly players' plates up are counted, so "none" can't be the setting.
+steps[#steps + 1] = { key = "self", title = "a nameplate for yourself, as your own target",
+	proven = "friendplates q9a10 2026-12-27: none, CineMode on and off", run = function(r)
+	run = run or {}
+	run.r = r
+	local Steps = ns.TestSteps
+	if InCombatLockdown() then return r:Skip("in a fight: the game's plate settings can't change") end
+	r:Set("handlePlates", true)
+	r:Set("handleNames", true)
+	r:Set("plateAlwaysYourTarget", true)
+	r:Set("nameAlwaysYourTarget", true)
+	local function OnYourself() return Ask(UnitExists, "target") and Ask(UnitIsUnit, "target", "player") or false end
+	if not OnYourself() then
+		r:WaitFor("Target yourself", { check = OnYourself, buttons = { { kind = "targetself" } } })
+	end
+	for _, cine in ipairs({ true, false }) do
+		if not Steps.Cine(r, cine) then return end
+		pcall(SetCVar, "nameplateShowFriendlyPlayers", "1")
+		pcall(SetCVar, "nameplateShowAll", "1")
+		r:Prompt("Hands off: checking.", nil, 3, nil, true)
+		r:Sleep(3)
+		local where = cine and "CineMode on" or "CineMode off"
+		if not OnYourself() then return r:Fail(where .. ": you're not your own target any more") end
+		local byTarget = Ask(C_NamePlate.GetNamePlateForUnit, "target")
+		local byPlayer = Ask(C_NamePlate.GetNamePlateForUnit, "player")
+		local others = FriendPlateCount()
+		Say(("  %s: nameplateShowFriendlyPlayers %s, nameplateShowAll %s, UnitNameOwn %s; plates up %d, %d other friendly players'"):format(
+			where, tostring(GetCVar("nameplateShowFriendlyPlayers")), tostring(GetCVar("nameplateShowAll")),
+			tostring(GetCVar("UnitNameOwn")), #Plates(), others))
+		Say(("  %s: your plate by target %s, by player %s; selection color %s; PvP %s"):format(where,
+			byTarget and "YES" or "none", byPlayer and "YES" or "none",
+			Fmt((function()
+				local ok, cr, cg, cb = pcall(UnitSelectionColor, "target")
+				return ok and type(cr) == "number" and { cr, cg, cb } or nil
+			end)()), tostring(Ask(UnitIsPVP, "player"))))
+		if GetCVar("nameplateShowFriendlyPlayers") ~= "1" then
+			r:Fail(where .. ": friendly player nameplates aren't on, so this can't answer")
+		else
+			r:Verdict(not byTarget and not byPlayer, where .. ": the game gives you no nameplate as your own target")
+		end
+		r:Shot(where .. ", you're your target: a name over you, a nameplate, the ring's color?")
+	end
+end }
+
+-- option (B227, 2026-12-27): your target without its nameplate by one of the game's own options: the Target line and
+-- /cine why name it, live, the player's own values back after. Every mix offline: Tools/offline/targetoption.lua.
+local OPTION_CVARS = { "nameplateShowFriendlyPlayers", "nameplateShowOnlyNameForFriendlyPlayerUnits", "nameplateShowAll" }
+local function OptionsBack(own)
+	for _, cvar in ipairs(OPTION_CVARS) do if own[cvar] ~= nil then ns.follow.SetGame(cvar, own[cvar] == "1") end end
+end
+steps[#steps + 1] = { key = "option", title = "the game's option that keeps your target's nameplate off, by name",
+	proven = "friendplates q917a 2026-12-27: named on the page and in /cine why, 20 of 20", run = function(r)
+	run = run or {}
+	run.r = r
+	local Steps, follow = ns.TestSteps, ns.follow
+	Steps.Need(r, "outOfFight", { ask = "Leave the fight first" })
+	for _, key in ipairs({ "handlePlates", "handleNames", "plateAlwaysYourTarget", "nameAlwaysYourTarget", "followFriendlyPlates",
+		"followFriendlyNames" }) do r:Set(key, true) end
+	local own = {}
+	for _, cvar in ipairs(OPTION_CVARS) do own[cvar] = follow.Own(cvar) end
+	r:Keep("optionOwn", own)
+	if not TargetIsFriendlyPlayer() then
+		r:WaitFor("TARGET a friendly PLAYER near you (click one, not an NPC). Then HANDS OFF.", { check = TargetIsFriendlyPlayer })
+	end
+	if not Steps.Cine(r, true) then return end
+	local PLAYERS, ONLY, ALWAYS = OPTION_CVARS[1], OPTION_CVARS[2], OPTION_CVARS[3]
+	for _, each in ipairs({
+		{ "friendly player nameplates off", false, false, PLAYERS, "Off in game" },
+		{ "only names on", true, true, ONLY, "Name only" },
+		{ "neither in the way", true, false, nil, "Always" },
+	}) do
+		local label, players, only, want, cellWant = unpack(each, 1, 5)
+		follow.SetGame(ALWAYS, true)
+		follow.SetGame(PLAYERS, players)
+		follow.SetGame(ONLY, only)
+		r:Prompt("Hands off: " .. label .. ".", nil, 3, nil, true)
+		r:Sleep(3)
+		if not TargetIsFriendlyPlayer() then return r:Fail(label .. ": your target is gone") end
+		local name = want and follow.OptionName(want)
+		Say(("  %s: the game now %s %s, %s %s; plate %s; the option's name %s"):format(label, PLAYERS, tostring(GetCVar(PLAYERS)), ONLY,
+			tostring(GetCVar(ONLY)), Ask(C_NamePlate.GetNamePlateForUnit, "target") and "YES" or "none", tostring(name)))
+		local function Named(reasons)
+			for _, reason in ipairs(reasons or {}) do if reason.text:find("so your target", 1, true) then return reason.text end end return nil
+		end
+		local _, all = ns.PlatesWhy()
+		local mine
+		for _, item in ipairs(ns.PlateItemsWhy()) do mine = mine or Named(item.reasons) end
+		r:Verdict(name and Named(all) ~= nil and Named(all):find(name, 1, true) ~= nil or not name and Named(all) == nil,
+			label .. ": /cine why's Nameplates row says " .. tostring(Named(all)))
+		r:Verdict(name and mine ~= nil and mine:find(name, 1, true) ~= nil or not name and mine == nil,
+			label .. ": /cine why's own line for them says " .. tostring(mine))
+		r:Shot(label .. ": what shows over your target")
+		ns.OpenOptions("Nameplates")
+		r:Sleep(1.2)
+		local P = ns.showPages.Nameplates
+		local reason, cell = P.page.targetReason, P.lineOf.target.cells.plates
+		r:Verdict(ns.PageOnScreen("Nameplates"), label .. ": the page is on screen")
+		local said = reason:IsVisible() and reason.words:GetText() or nil
+		r:Verdict(said == name, label .. ": the line under Target says " .. tostring(said))
+		r:Verdict(cell.full == ns.L[cellWant], label .. ": the Target cell says " .. tostring(cell.full))
+		if said then r:Verdict(reason.words:IsTruncated() ~= true, label .. ": the option's name isn't cut") end
+		r:Shot(label .. ": the Target line", { behind = SettingsPanel })
+		ns.TestKit.CloseSettings()
+		r:Sleep(0.5)
+	end
+	OptionsBack(own)
+	r:Sleep(1)
+	for _, cvar in ipairs(OPTION_CVARS) do
+		r:Verdict(tostring(follow.Own(cvar)) == tostring(own[cvar]), cvar .. ": yours back, " .. tostring(own[cvar]))
+	end
+end }
+
 ns.TestKit.Define({
 	name = "friendplates",
 	key = "friendPlates",
@@ -599,15 +715,17 @@ ns.TestKit.Define({
 	needs = "A busy city spot with lots of players, out of a fight",
 	cineMode = true, -- (the plates checked are CineMode's: step 1 asks for it on)
 	cvars = { "nameplateShowFriendlyPlayers", FRIEND_NAME_CVAR, STACK_CVAR, "nameplatePlayerMaxDistance",
-		"nameplateUseClassColorForFriendlyPlayerUnitNames", "nameplateShowClassColor", "nameplateShowFriendlyClassColor" },
-	files = { "Effects.lua", "Plates/PlateSleep.lua", "Core.lua" },
+		"nameplateUseClassColorForFriendlyPlayerUnitNames", "nameplateShowClassColor", "nameplateShowFriendlyClassColor",
+		"nameplateShowAll" },
+	files = { "UI/ShowHeads.lua", "Plates/FollowGame.lua", "Effects.lua", "Plates/PlateSleep.lua", "Core.lua" },
 	finish = function()
 		meter:Hide()
 		m = nil
 		if run then Turn(false) end
 		run = nil
 	end,
-	putBack = function()
+	putBack = function(extra)
+		if type(extra) == "table" and type(extra.optionOwn) == "table" then OptionsBack(extra.optionOwn) end
 		if CinematicDB.friendPlatesRange then
 			pcall(SetCVar, "nameplatePlayerMaxDistance", CinematicDB.friendPlatesRange)
 			CinematicDB.friendPlatesRange = nil

@@ -23,6 +23,7 @@
 -- passes; a row's answer is then two or three table reads, no game call and
 -- nothing made.
 local _, ns = ...
+local L = ns.L
 
 local follow = {}
 ns.follow = follow
@@ -365,6 +366,46 @@ function follow.SetBox(key, value)
 		ns.EnsurePlateRows()
 	end
 	follow.Switched()
+end
+-- The game's option that keeps your target, the one you have now, without its nameplate: the setting, and true when it's
+-- the one that leaves only the name (on, not off). nil: none does, no target, or the game won't say. fight false: "Always
+-- show nameplates" counts too. Not in dungeons and raids for friendly ones (their plates go by settings of their own),
+-- not for you or the dead (never a plate). For the page's Target line and /cine why only: asked while one is open.
+local function Yes(fn, ...)
+	local ok, value = pcall(fn, ...)
+	return ok and not (issecretvalue and issecretvalue(value)) and value and true or false
+end
+function follow.TargetOption(fight)
+	if not Yes(UnitExists, "target") or Yes(UnitIsUnit, "target", "player") or Yes(UnitIsDeadOrGhost, "target") then return nil end
+	local unitKind = ns.PlateKind("target")
+	local kind = unitKind and (follow.TARGET_KIND[unitKind] or unitKind)
+	if not kind or not follow.Plates(kind) then return nil end
+	local enemy = follow.PLATES[kind].enemy
+	if enemy and follow.SoftEnemy("target") or not enemy and ns.PlateSuffix() == "Instances" then return nil end
+	if follow.HoldsTarget(kind, true) then
+		for _, cvar in ipairs(follow.PLATES[kind].all) do
+			local value = follow.Own(cvar)
+			if value ~= nil and not IsOn(value) then return cvar, false end
+		end
+	end
+	if not fight and follow.HoldsTarget(kind, false) then return follow.ALWAYS, false end
+	-- (The value the game has now: a row that shows bars turns it off in CineMode, whoever's it is.)
+	if unitKind == "Friends" and GetCVar(follow.NAME_ONLY) == "1" then return follow.NAME_ONLY, true end
+	return nil
+end
+-- That option as the game's own options window calls it.
+local OPTION_NAMES = {
+	nameplateShowAll = { "UNIT_NAMEPLATES_AUTOMODE", L["Always show nameplates"] },
+	nameplateShowEnemies = { "UNIT_NAMEPLATES_SHOW_ENEMIES", L["Enemy nameplates"] },
+	nameplateShowEnemyPlayers = { "UNIT_NAMEPLATES_SHOW_ENEMIES", L["Enemy player nameplates"] },
+	nameplateShowFriends = { "UNIT_NAMEPLATES_SHOW_FRIENDS", L["Friendly nameplates"] },
+	nameplateShowFriendlyPlayers = { "UNIT_NAMEPLATES_SHOW_FRIENDS", L["Friendly player nameplates"] },
+	nameplateShowFriendlyNPCs = { "UNIT_NAMEPLATES_SHOW_FRIENDLY_NPCS", L["Friendly NPC nameplates"] },
+	[follow.NAME_ONLY] = { "UNIT_NAMEPLATES_FRIENDLY_PLAYER_SHOW_ONLY_NAME", L["Only names on friendly player nameplates"] },
+}
+function follow.OptionName(cvar)
+	local name = OPTION_NAMES[cvar]
+	return name and (_G[name[1]] or L[name[2]]) or cvar
 end
 -- Whether the row can't show now, for its greying on its page. Your
 -- target's: whatever side it's on.

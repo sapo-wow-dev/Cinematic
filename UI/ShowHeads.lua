@@ -739,9 +739,51 @@ local function Build(P, page)
 	local all = page.allNames
 	local function AllAlways() return S.Read(all) == "always" end
 	local top = Person(groups[1], "all", L["All names"], { names = all }, nil, function() return not AllAlways() end)
+	-- Your target, the one you have now, without its nameplate by one of the game's own options though the line is set to
+	-- show it: the option's name, in red under the line (B227, 2026-12-27: a green Always and no reason said).
+	local blocked, blockedName
+	local function LookAtTarget()
+		local was = blocked
+		blocked, blockedName = nil, nil
+		local line = P.lineOf.target
+		if line and not Dead("plates") and S.Read(line.rows.plates) ~= "never" then
+			-- (true: Always show nameplates off has its own line at the top.)
+			blocked, blockedName = ns.follow.TargetOption(true)
+		end
+		return blocked ~= was
+	end
+	function page.TargetBlocked() return blocked, blockedName end
+	local function TargetReason()
+		local why = CreateFrame("Frame", nil, card.host)
+		card:Part(why)
+		why.words = P.Text(why, "GameFontHighlightSmall", "", "LEFT", PLATE_X + 8)
+		why.words:SetTextColor(OFF[1], OFF[2], OFF[3])
+		why.words:SetJustifyH("LEFT")
+		why.words:SetWidth(W - PLATE_X - 22)
+		why.words:SetWordWrap(true)
+		why.words.searchSkip = true
+		why.when = function()
+			LookAtTarget()
+			return blocked ~= nil
+		end
+		why.fit = function()
+			why.words:SetText(ns.follow.OptionName(blocked))
+			return math.ceil(why.words:GetStringHeight()) + 10
+		end
+		page.targetReason = why
+		-- (A new target while the page is up: laid out again only when the answer changed.)
+		local eyes = CreateFrame("Frame", nil, P.content)
+		eyes:SetScript("OnShow", function(self) self:RegisterEvent("PLAYER_TARGET_CHANGED") end)
+		eyes:SetScript("OnHide", function(self) self:UnregisterEvent("PLAYER_TARGET_CHANGED") end)
+		eyes:SetScript("OnEvent", function() if LookAtTarget() then P.Layout() end end)
+		if eyes:IsVisible() then eyes:RegisterEvent("PLAYER_TARGET_CHANGED") end
+	end
 	for _, group in ipairs(groups) do
 		if group.label then Heading(group) end
-		for _, each in ipairs(group.people) do Person(group, each.key, each.label, each.rows, each.kin) end
+		for _, each in ipairs(group.people) do
+			Person(group, each.key, each.label, each.rows, each.kin)
+			if each.key == "target" then TargetReason() end
+		end
 	end
 
 	-- What the plates have on them.
@@ -908,11 +950,17 @@ local function Build(P, page)
 				end
 				local plate = line.rows.plates
 				-- (A nameplate that's always up has the name in it: the name alone changes nothing.)
-				local moot = plate and ColumnOn("plates") and S.Read(plate) == "always" and not plate.heldOff() or false
+				local stopped = line.person == "target" and blocked ~= nil
+				local moot = plate and ColumnOn("plates") and S.Read(plate) == "always" and not plate.heldOff() and not stopped or false
 				for side, cell in pairs(line.cells) do
 					local words, kind = S.Says(cell.row)
 					local off = Stuck(cell.row)
-					SayIn(cell, off and L["Off in game"] or words)
+					if stopped and side == "plates" then
+						off, words = true, blockedName and L["Name only"] or L["Off in game"]
+					elseif off then
+						words = L["Off in game"]
+					end
+					SayIn(cell, words)
 					local open = card.open == line and line.side == side
 					cell.lit:SetShown(open)
 					local c = off and OFF or open and GOLD or kind == "never" and NEVER or SAID

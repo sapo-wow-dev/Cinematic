@@ -634,6 +634,18 @@ return {
     source = "Name Style default audit, 2026-12-06",
   },
   {
+    id = "forever.plate.none-for-yourself",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "C_NamePlate.GetNamePlateForUnit", "nameplateShowFriendlyPlayers", "UnitNameOwn" },
+    when = "you are your own target, out of a fight, CineMode on and off",
+    rule = "Your own character gets no nameplate as your own target: GetNamePlateForUnit nil for target and player with nameplateShowFriendlyPlayers 1 and nameplateShowAll 1, while 3 to 5 other friendly players had one. No name showed over you either with UnitNameOwn 0. The target ring was green (UnitSelectionColor 0,1,0) with PvP on; not seen with PvP off.",
+    status = "tested",
+    tested = "2026-12-27",
+    proof = "/cine debug friendplates self, queue run q9a10 (level 43 druid, Ratchet), shots WoWScrnShot_122726_120405 and _120412",
+    source = "player report 2026-12-27: target with a name and no nameplate",
+  },
+  {
     id = "forever.plate.cap-skips-target",
     area = "nameplates",
     clients = { "forever" },

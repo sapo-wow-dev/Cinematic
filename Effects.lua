@@ -4937,8 +4937,13 @@ function ns.PlatesWhy()
 	if #shown > 0 then Add("on", L["Showing %s: %s"]:format(when, table.concat(shown, ", "))) out[#out].short = table.concat(shown, ", ") end
 	if #hidden > 0 then Add("block", L["Hidden %s: %s"]:format(when, table.concat(hidden, ", "))) end
 	-- (What keeps single plates up whatever their kind's row says.)
-	local target = TargetKeptUp()
-	if target then Add("on", L["Your target's plate stays up (Your target row)"]) end
+	-- (Or the game's option that keeps it off, by name: B227, 2026-12-27.)
+	local target, stopped = TargetKeptUp(), ns.plates.TargetOptionWhy(fighting or lingering)
+	if stopped then
+		table.insert(out, 1, { state = "block", text = stopped, page = page })
+	elseif target then
+		Add("on", L["Your target's plate stays up (Your target row)"])
+	end
 	local rowLabels = { MyPet = "Your pet's plate", GroupMembers = "Group members' plates",
 		GroupMinions = "Group members' minions' plates", QuestMobs = "Quest mobs' plates",
 		NearbyEnemies = "Plates of enemies near you", ServiceNPCs = "Service NPCs' plates",
@@ -4977,6 +4982,16 @@ function ns.PlatesWhy()
 	return (#hidden == 0 and "shown") or ((#shown == 0 and not target) and "hidden") or "partly", out
 end
 
+-- /cine why's words for the game's option that keeps your target without its nameplate (its row set to show it), or nil;
+-- then whether that option leaves only the name.
+function ns.plates.TargetOptionWhy(fight)
+	if ns.plates.off or not UnitRowWanted("YourTarget") then return nil end
+	local cvar, nameOnly = ns.follow.TargetOption(fight)
+	if not cvar then return nil end
+	return (nameOnly and L["The game's option %s is on, so your target shows only its name"]
+		or L["The game's option %s is off, so your target has no nameplate"]):format(ns.follow.OptionName(cvar)), nameOnly
+end
+
 -- The Names grid's rows that keep names on plates, as the Why window calls them.
 ns.plates.NAME_ROW_LABELS = { Friends = "Friendly players", FriendlyMinions = "Friendly players' minions",
 	GroupMembers = "Group members", GroupMinions = "Group members' minions", Enemies = "Enemy players",
@@ -5007,6 +5022,7 @@ function ns.PlateItemsWhy()
 	local placeLabels = { Cities = "Cities", Instances = "Dungeons and raids", PvP = "PvP", BGs = "Battlegrounds" }
 	local nameLabels = ns.plates.NAME_ROW_LABELS
 	local fighting, lingering = InCombatLockdown(), FightLingering()
+	local stopped, stoppedName = ns.plates.TargetOptionWhy(fighting or lingering)
 	-- A row's boxes that apply right now, in words (a rule: just that).
 	local function Ticks(row, fight)
 		if ns.RuleTest(PLATE_RULE_KEY[row]) then
@@ -5038,6 +5054,8 @@ function ns.PlateItemsWhy()
 			local body, name, mark = alpha * bodyShare, alpha * nameShare, alpha * markShare
 			local target = IsTarget(unit)
 			local status = (alpha <= 0.05 and "hidden") or (body > 0.05 and "shown") or "partly"
+			local why = target and (stoppedName or body <= 0.05) and stopped or nil -- (the game's option, by name)
+			if why and stoppedName and status == "shown" then status = "partly" end
 			if status ~= "hidden" or target then
 				local reasons = {}
 				local function Add(state, text, where)
@@ -5074,7 +5092,7 @@ function ns.PlateItemsWhy()
 						Add("on", L["Quest Vision keeps the plates of mobs you need for a quest"], "Quest Vision")
 					end
 				end
-				if target and ns.HasTarget() and AlwaysShownTarget(unit) then
+				if not why and target and ns.HasTarget() and AlwaysShownTarget(unit) then
 					Add("on", L["It's your target, and the Your target row keeps your target's plate up: %s"]
 						:format(Ticks("YourTarget", fighting)))
 				elseif plate == targetHidden.plate and targetHidden.level < 0.95 then
@@ -5133,6 +5151,7 @@ function ns.PlateItemsWhy()
 				if status ~= "hidden" and not doing then
 					table.insert(reasons, 1, { state = "on", page = page, text = L["It's fading in or out right now"] })
 				end
+				if why then table.insert(reasons, 1, { state = "block", page = page, text = why }) end
 				if not plate.UnitFrame then
 					Add("off", L["Another addon draws this plate, so Cinematic can only fade it if that addon is supported"],
 						"Addon Support")
@@ -5159,15 +5178,17 @@ function ns.PlateItemsWhy()
 	-- game's cap of about 40 plates left it out (rule
 	-- forever.plate.cap-skips-target, 2026-11-29). First, past the cut.
 	local okPlate, targetPlate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+	-- (Or one of the game's options keeps it off: that, by name. Yourself: never a plate, crowd or not, rule
+	-- forever.plate.none-for-yourself.)
 	if platesForced and ns.HasTarget() and okPlate and targetPlate == nil and ns.TargetNameRow("target")
-		and (nameLevel.YourTarget or 0) > 0.05 then
+		and (stopped or (nameLevel.YourTarget or 0) > 0.05) and not Ask(UnitIsUnit, "target", "player") then
 		local okName, who = pcall(UnitName, "target")
 		local known = okName and Known(who) and type(who) == "string" and who ~= ""
 		table.insert(items, 1, {
 			key = "target-no-plate",
 			title = known and ("%s (%s)"):format(who, L["Target"]) or L["Target"],
 			status = "hidden",
-			reasons = { { state = "block", page = page, text = L["The game gave your target no nameplate: it shows " ..
+			reasons = { { state = "block", page = page, text = stopped or L["The game gave your target no nameplate: it shows " ..
 				"about 40 at most, and in a crowd your target can be left out. Names sit on plates, so its name can't show"] } },
 		})
 	end
