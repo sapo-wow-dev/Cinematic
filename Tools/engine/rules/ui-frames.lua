@@ -3674,4 +3674,18 @@ return {
     proof = "/cine debug namestylepage npcart, queue q7a88 (Forever 71619), its shot of all 23",
     source = "Tools/tests/namestylepage.md",
   },
+  {
+    id = "forever.playermodel.setcreature-asks-twice",
+    area = "frames",
+    clients = { "forever" },
+    api = { "PlayerModel", "PlayerModel:SetCreature", "Model:GetModelFileID" },
+    when = "SetCreature with an NPC this game install hasn't met yet",
+    rule = "The first SetCreature shows nothing (GetModelFileID nil) and nothing comes by itself: 11 of 11 still empty 1.5 s later. A second SetCreature then showed all 11 (seen 1 s later). An NPC met before shows at the first call.",
+    works = { "SetCreature again 0.5 s later while GetModelFileID is nil (run q31e7: 7 of 7 there at 0.52 s)" },
+    fails = { "one SetCreature, then waiting" },
+    status = "tested",
+    tested = "2026-12-27",
+    proof = "/cine debug showpages horde, queue q602f (Forever 71619), 11 Horde NPCs on an Alliance character",
+    source = "Tools/tests/show-one-page.md",
+  },
 }

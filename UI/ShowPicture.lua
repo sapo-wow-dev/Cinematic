@@ -6,6 +6,33 @@
 -- Cost: made with its page. A moment, a click or a line pointed at: one alpha and one edge a frame, about 10. No loop.
 local _, ns = ...
 local L, S = ns.L, ns.ShowRow
+-- Whether you're Horde: the previews' friendly people are your own side's (2026-12-27: UI/ShowHeads.lua,
+-- Camera/ControlsPage.lua, Plates/NameSample.lua). A pandaren with no side yet gets the Alliance's. Asked as they're drawn.
+local function Horde() return UnitFactionGroup("player") == "Horde" end
+function ns.HordeHere()
+	local ok, horde = pcall(Horde)
+	return ok and horde
+end
+-- An NPC the game hasn't met yet: SetCreature shows nothing, and nothing comes by itself; asked again a moment later, it's
+-- there (run q602f, 2026-12-27). So: asked again, till it's there or 5 s are up, only while it's on screen.
+function ns.AskForModel(model, set)
+	pcall(set, model)
+	if model.asking or model:GetModelFileID() then return end
+	local left = 10
+	local function Again()
+		model.asking = nil
+		if model:GetModelFileID() or not model:IsVisible() then return end
+		pcall(set, model)
+		left = left - 1
+		if left > 0 and not model:GetModelFileID() then
+			model.asking = true
+			C_Timer.After(0.5, Again)
+		end
+	end
+	model.asking = true
+	C_Timer.After(0.5, Again)
+end
+ns.SHOW_HORDE_HOST, ns.SHOW_HORDE_HOST_NAME = 6929, "Innkeeper Gryshka"
 if not (S and ns.ShowPage) then return end
 
 local WIDTH, HEIGHT = ns.CARD_WIDTH, 178

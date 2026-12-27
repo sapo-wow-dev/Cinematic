@@ -22,6 +22,10 @@
 --   12 distance  its picture's fourth button, while Distance is open (2026-12-27): the bodies smaller with each step, a pick
 --              stands them there, all whole again once it's shut; what a click costs
 --   13 gnoll   its gnoll's moves at rest side by side, in its first frame and in the page's own: no head cut, its feet on the line
+--   14 horde   the friendly people a Horde character sees (2026-12-27), on any character: who could stand there side by side,
+--              by number and by display, their names as the game has them; then Nameplates & Names, Controls and Name Style
+--   15 nevermet  after run q602f: NPCs the game hasn't met come by themselves (ns.AskForModel), timed; the Horde
+--              friend in the usual frame and the page's; the page as Horde
 -- Into CinematicDB.showPagesTestLog. Dev copy only.
 local _, ns = ...
 local Steps, S = ns.TestSteps, ns.ShowRow
@@ -617,6 +621,208 @@ ns.TestKit.Define({
 				r:Sleep(1)
 			end
 			strip:Hide()
+		end },
+		{ key = "horde", title = "The previews as a Horde character sees them", handsOff = true, seconds = 35, run = function(r)
+			-- (Who's shown for whom: hordepeople.lua. In game: who loads, how big, clear of their name.)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			for _, key in ipairs({ "handlePlates", "handleNames" }) do r:Set(key, true) end
+			r:Set("nameServiceShow", "name")
+			-- 1. Friends first, then innkeepers: each as the page draws it, on a ground line, under its name's real height.
+			local list = { 3403, 3353, 3344, 3352, 6018, 3032, 3060, 3324, 6929, 6746, 6741 }
+			local FRIENDS = 8
+			local strip = CreateFrame("Frame", nil, UIParent)
+			strip:SetFrameStrata("FULLSCREEN_DIALOG")
+			strip:SetPoint("CENTER")
+			strip:SetSize(#list * 130, 320)
+			local back = strip:CreateTexture(nil, "BACKGROUND")
+			back:SetAllPoints()
+			back:SetColorTexture(0.08, 0.1, 0.09, 1)
+			local function Cell(i, row, set)
+				local how = ns.SHOW_BODIES[i <= FRIENDS and "hordeFriend" or "hordeNpc"]
+				local cell = CreateFrame("Frame", nil, strip)
+				cell:SetSize(130, 150)
+				cell:SetPoint("TOPLEFT", (i - 1) * 130, -(row - 1) * 160)
+				local model = ns.ShowBody(cell, { h = how.h, w = how.w, mid = how.mid, set = set }, 16)
+				local ground = cell:CreateTexture(nil, "ARTWORK")
+				ground:SetColorTexture(1, 0.82, 0, 0.5)
+				ground:SetSize(110, 1)
+				ground:SetPoint("BOTTOM", 0, 16)
+				local top = CreateFrame("Frame", nil, cell)
+				top:SetAllPoints()
+				top:SetFrameLevel(model:GetFrameLevel() + 3)
+				cell.name = top:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+				cell.name:SetPoint("BOTTOM", 0, how.high + 21)
+				cell.model = model
+				return cell
+			end
+			local cells = {}
+			for i, npc in ipairs(list) do
+				local face = i <= FRIENDS and 0 or 0.35
+				cells[i] = Cell(i, 1, function(model) model:SetCreature(npc) model:SetFacing(face) end)
+				cells[i].name:SetText(npc)
+			end
+			local function Loaded(when)
+				local out = {}
+				for i, npc in ipairs(list) do if not cells[i].model:GetModelFileID() then out[#out + 1] = npc end end
+				r:Log(when .. ": not loaded: " .. (#out > 0 and table.concat(out, " ") or "none"))
+			end
+			Loaded("at once")
+			r:Sleep(1.5)
+			Loaded("1.5 s later, not asked again")
+			for i, npc in ipairs(list) do if not cells[i].model:GetModelFileID() then cells[i].model:SetCreature(npc) end end
+			r:Sleep(1)
+			Loaded("asked again")
+			for i, npc in ipairs(list) do
+				local model = cells[i].model
+				local display = model.GetDisplayInfo and Steps.Num(model:GetDisplayInfo())
+				local tip = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(("unit:Creature-0-0-0-0-%d-0000000000"):format(npc))
+				local lines = {}
+				for n = 1, 3 do lines[n] = Steps.Show(tip and tip.lines and tip.lines[n] and tip.lines[n].leftText) end
+				r:Log(("NPC %d: model %s, display %s, %s"):format(npc, Steps.Show(model:GetModelFileID()), Steps.Show(display), table.concat(lines, " / ")))
+				if display and display > 0 then
+					local face = i <= FRIENDS and 0 or 0.35
+					cells[i].twin = Cell(i, 2, function(twin) twin:SetDisplayInfo(display) twin:SetFacing(face) end)
+					cells[i].twin.name:SetText("d " .. display)
+				end
+			end
+			r:Sleep(1)
+			r:Shot("Horde people: by number over by display")
+			r:Sleep(1)
+			r:Shot("Horde people, a second later")
+			strip:Hide()
+			-- 2. The three pages, on whichever character this is. (It ends by itself, should the run stop here.)
+			local real, till = ns.HordeHere, GetTime() + 60
+			ns.HordeHere = function() return GetTime() < till or real() end
+			ns.OpenOptions("Nameplates")
+			r:Sleep(1.2)
+			local P = ns.showPages.Nameplates
+			local seen = r:Verdict(ns.PageOnScreen("Nameplates") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright")
+			if seen then
+				for _, card in ipairs(P.cards) do card.open = nil end
+				P.Layout()
+				P.SetMoment("combat")
+				P.Paint()
+				local function Shot(words)
+					P.kit.Refresh()
+					r:Sleep(0.8)
+					for key, f in pairs(P.page.crowd) do
+						for name, model in pairs(f.figures) do
+							if model:IsShown() then r:Verdict(model:GetModelFileID() ~= nil, ("%s: %s's body, %s"):format(words, key, name)) end
+						end
+					end
+					r:Shot("Nameplates as Horde, " .. words, { behind = SettingsPanel })
+					r:Sleep(1)
+				end
+				Shot("folded")
+				P.OpenLine("group")
+				Shot("your group's line open")
+				P.OpenLine("service")
+				Shot("the service line open")
+				P.OpenLine("render")
+				for _ = 1, 4 do P.pic.stepper:Click() end
+				Shot("at 20 yd")
+				P.Open(P.lineOf.render, false)
+			end
+			r:Set("cameraModes", true)
+			r:Set("cameraControls", true)
+			r:Set("shoulderCamNoticed", true)
+			ns.OpenOptions("Controls")
+			r:Sleep(0.5)
+			if ns.controlsPage and ns.controlsPage.TURNING_TAB then ns.controlsPage.Pick(ns.controlsPage.TURNING_TAB) end
+			r:Sleep(1)
+			local view = ns.controlsPage and ns.controlsPage.turning and ns.controlsPage.turning.view
+			local friend = view and view.friend
+			if friend and friend.model then
+				friend.model:Hide() -- (drawn before, maybe: asked again as it shows)
+				friend.model:Show()
+				r:Sleep(1)
+				r:Verdict(friend.model:IsVisible() and friend.model:GetModelFileID() ~= nil and friend.name:GetText() == ns.L[ns.SHOW_HORDE_HOST_NAME],
+					"Controls: " .. Steps.Show(friend.name:GetText()) .. " stands there")
+			else
+				r:Fail("Controls: no picture with people")
+			end
+			r:Shot("Controls as Horde", { behind = SettingsPanel })
+			r:Sleep(1)
+			ns.OpenOptions("Name Style")
+			r:Sleep(1.2)
+			r:Shot("Name Style as Horde", { behind = SettingsPanel })
+			r:Sleep(1)
+			ns.HordeHere = real
+			P.Paint()
+			if friend and friend.model then friend.model:Hide() friend.model:Show() end
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "nevermet", title = "NPCs your game hasn't met", handsOff = true,
+			proven = "showpages run q31e7 (2026-12-27): 7 never met NPCs there by themselves after 0.52 s", seconds = 15, run = function(r)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			for _, key in ipairs({ "handlePlates", "handleNames" }) do r:Set(key, true) end
+			local strip = CreateFrame("Frame", nil, UIParent)
+			strip:SetFrameStrata("FULLSCREEN_DIALOG")
+			strip:SetPoint("CENTER")
+			strip:SetSize(9 * 130, 150)
+			local back = strip:CreateTexture(nil, "BACKGROUND")
+			back:SetAllPoints()
+			back:SetColorTexture(0.08, 0.1, 0.09, 1)
+			local function Cell(i, how, words)
+				local cell = CreateFrame("Frame", nil, strip)
+				cell:SetSize(130, 150)
+				cell:SetPoint("TOPLEFT", (i - 1) * 130, 0)
+				local text = cell:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+				text:SetPoint("TOP", 0, -4)
+				text:SetText(words)
+				return ns.ShowBody(cell, how, 16)
+			end
+			-- (The friend: the usual frame, then the page's. As big, and whole in the second.)
+			local friend = ns.SHOW_BODIES.hordeFriend
+			Cell(1, { h = 91, set = friend.set }, "usual frame")
+			Cell(2, friend, "the page's")
+			-- (Each asked for as the page does, once met never new again: the first three are Name Style's, for their names.)
+			local list, met, came = { 3310, 3143, 3296, 3309, 9988, 3368, 3313 }, {}, {}
+			local models, from = {}, GetTime()
+			for i, npc in ipairs(list) do
+				models[i] = Cell(i + 2, { h = 91, set = function(model) model:SetCreature(npc) model:SetFacing(0) end }, npc)
+				met[i] = models[i]:GetModelFileID() ~= nil
+			end
+			local function Missing()
+				local missing = 0
+				for i in ipairs(list) do
+					if not came[i] and models[i]:GetModelFileID() then came[i] = GetTime() - from end
+					if not came[i] then missing = missing + 1 end
+				end
+				return missing
+			end
+			while Missing() > 0 and GetTime() - from < 6 do r:Sleep(0.05) end
+			local new = 0
+			for i, npc in ipairs(list) do
+				local tip = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(("unit:Creature-0-0-0-0-%d-0000000000"):format(npc))
+				local function Line(n) return Steps.Show(tip and tip.lines and tip.lines[n] and tip.lines[n].leftText) end
+				local words = ("NPC %d (%s / %s)"):format(npc, Line(1), Line(2))
+				if met[i] then
+					r:Log(words .. ": met before, there at once")
+				else
+					new = new + 1
+					r:Verdict(came[i] ~= nil, ("%s: never met, %s"):format(words, came[i] and ("there after %.2f s by itself"):format(came[i]) or "still empty after 6 s"))
+				end
+			end
+			r:Verdict(new > 0, new .. " of them were new to the game (none: this proves nothing)")
+			r:Sleep(0.5)
+			r:Shot("the friend in both frames, then the never met")
+			strip:Hide()
+			local real, till = ns.HordeHere, GetTime() + 20
+			ns.HordeHere = function() return GetTime() < till or real() end
+			ns.OpenOptions("Nameplates")
+			r:Sleep(1.2)
+			local P = ns.showPages.Nameplates
+			if r:Verdict(ns.PageOnScreen("Nameplates") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright") then
+				P.SetMoment("combat")
+				P.OpenLine("group")
+				P.kit.Refresh()
+				r:Sleep(0.8)
+				r:Shot("the page as Horde", { behind = SettingsPanel })
+			end
+			ns.HordeHere = real
+			P.Paint()
+			ns.TestKit.CloseSettings()
 		end },
 		{ key = "bodies", title = "Nameplates & Names: its list and three bodies", handsOff = true, seconds = 60, run = function(r)
 			-- Nameplates & Names (2026-12-27; offline: platesclearer.lua): its list and its three bodies in the real art.

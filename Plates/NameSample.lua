@@ -13,6 +13,7 @@ local SAMPLES = {
 	GroupMembers = { name = "Elandra", player = true, class = "PRIEST", role = "HEALER" },
 	Friends = { name = "Thandril", player = true, class = "MAGE" },
 	Enemies = { name = "Varek", player = true, foe = true, class = "ROGUE" },
+	EnemiesUnflagged = { name = "Morgash", player = true, foe = true, class = "WARRIOR" },
 	ServiceNPCs = { name = "Innkeeper Allison", title = "Innkeeper", icon = "Inn" },
 	FriendlyNPCs = { name = "Stormwind Guard" },
 	NeutralNPCs = { name = "Kodo Bull" },
@@ -29,6 +30,14 @@ for kind, info in pairs({ Vendor = { "Thomas Miller", "Bread Merchant" }, Repair
 	Other = { "Brog Hamfist", "General Supplies" }, Quest = { "Marshal Dughan" } }) do
 	SAMPLES["Service" .. kind] = { name = info[1], title = info[2], icon = kind }
 end
+-- (A Horde character's own, where the Alliance's would give the side away.)
+local HORDE = {
+	ServiceNPCs = { name = "Innkeeper Gryshka", title = "Innkeeper", icon = "Inn" },
+	ServiceInn = { name = "Innkeeper Gryshka", title = "Innkeeper", icon = "Inn" },
+	ServiceFlight = { name = "Doras", title = "Wind Rider Master", icon = "Flight" },
+	ServiceQuest = { name = "Gornek", icon = "Quest" },
+	FriendlyNPCs = { name = "Orgrimmar Grunt" },
+}
 local ROMAN = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale and GetLocale() or ""]
 local ICON_GAP = 5 -- (PlateGuild.lua's)
 
@@ -78,7 +87,7 @@ end
 -- width, its height, how far left of the name's middle its own middle is (an icon in front), and whether a line's
 -- under the name.
 function ns.DrawNameSample(sample, row, opts)
-	local db, info = ns.db, SAMPLES[row] or SAMPLES.all
+	local db, info = ns.db, ns.HordeHere() and HORDE[row] or SAMPLES[row] or SAMPLES.all
 	-- (Your target: over its own kind's row, as the plates have it.)
 	local look = row == "Target" and "Target:HostileNPCs" or row
 	local function S(setting) return (ns.NameLookValue(look, setting)) end

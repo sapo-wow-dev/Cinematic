@@ -26,6 +26,8 @@ Code: UI/ShowRow.lua, ShowKit.lua, ShowPicture.lua, ShowScenes.lua, ShowPages.lu
 | Q19 | What do three 3D bodies cost while the page is open? | forever | 38.5 and 39.5 ms a frame with, 37.8 without (in Stormwind): about 1 ms at most, in the noise. A click paints in 0.58 ms | run 7 |
 | Q20 | Distance's button in the picture: do the 3D bodies get smaller in place when only their height is set, and what does a click cost? | forever | NO with the height alone: heads cut off (rule forever.playermodel.sized-by-diagonal). Both sides by the same number: YES, whole at 20 and 40 yd. A click costs 1.12 ms at most | runs 9, 10 |
 | Q21 | The gnoll standing up at rest: whole, as big as its place, its feet on its ring? | forever | SetCamDistanceScale(2) in a frame twice as big: whole, but 1.3 times as big and off its ring. Measured: 105 high crouched and 117 standing at the size 130 x 86 gave, so that frame always cut its mane and feet. A taller, narrower frame (77 x 106, the diagonal 0.84 of it): YES, whole crouched and standing, feet on its ring at every distance; standing up, its ears just touch its name | runs 11, 12 |
+| Q22 | A Horde character's own friend and innkeeper (2026-12-27, the user: a human there doesn't read as friendly): who loads, by number or by display, how big, clear of their name; the same innkeeper in Controls? | forever | All 11 load, but an NPC the game hasn't met shows nothing till asked for a second time (rule forever.playermodel.setcreature-asks-twice); by display they load too. On the page and in Controls whole, names clear. Who is shown for whom: YES offline on both (hordepeople.lua) | run 13, shots |
+| Q23 | Asked again (ns.AskForModel), does a never met NPC come by itself on the page? The troll's hair whole in 120 x 104 (cut flat at 130 x 91)? | forever | YES, 7 of 7 after 0.52 s. The troll NO: her mohawk and feet are longer than 104, and whole she'd reach her nameplate. The tauren (3032) instead, 82 high and 65 wide in run 13's shots; not seen on the page yet | run 14, shots |
 
 ## Plan tree
 Q17 no -> that body's h, high or facing in BODY (ShowHeads.lua), from the shot. Q18 -> the best of the 11 in the last shot, its height set from there.
@@ -48,6 +50,8 @@ Q3 no -> the line named in the log: its body's height or its cell's spot, from t
 | 10 | 2026-12-27 | showpages distance (q00a9, Forever) | Q20: 14 pass, 0 fail, 0 errors; all 4 shots opened: bodies whole at 20 and 40 yd, the title clear of the face | At Any the gnoll's idle move, standing up tall, reaches past its frame's top (its size there is as it was before); retail not run in game |
 | 11 | 2026-12-27 | showpages distance gnoll (qe3bf, Forever) | Q21: 26 pass, 0 fail, 0 errors; all 7 shots opened: heads whole, but the gnoll too big and beside its ring. The poses side by side gave its real measures | The size and place: run 12, no camera call |
 | 12 | 2026-12-27 | showpages distance gnoll (q13e7, Forever) | Q21: 26 pass, 0 fail, 0 errors; all 7 shots opened | nothing; in one passing move a paw's edge is still cut; retail not run in game |
+| 13 | 2026-12-27 | showpages horde (q602f, Forever, an Alliance paladin) | Q22: 14 pass, 0 fail, 0 errors; all 8 shots opened | Q23: the fix came from this run's log |
+| 14 | 2026-12-27 | showpages nevermet (q31e7, Forever) | Q23: 9 pass, 0 fail, 0 errors; both shots opened. Doras, Gornek and Orgrimmar Grunt are the game's names | the tauren on the page: chosen from this run's shots |
 
 ## Reevaluation before run 4
 (Run 4 of the session "Distance preview option", run 12 here.)

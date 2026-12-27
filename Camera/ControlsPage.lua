@@ -63,8 +63,8 @@ local function MakeView(picture, people, round, roomy)
 		local model = CreateFrame("PlayerModel", nil, fx)
 		model:SetSize(w, h)
 		model:SetFrameLevel(level + over)
-		pcall(set, model)
-		model:HookScript("OnShow", function(self) pcall(set, self) end)
+		ns.AskForModel(model, set) -- (UI/ShowPicture.lua)
+		model:HookScript("OnShow", function(self) ns.AskForModel(self, set) end)
 		return model
 	end
 	local names = CreateFrame("Frame", nil, fx)
@@ -86,9 +86,13 @@ local function MakeView(picture, people, round, roomy)
 				model:SetDisplayInfo(384)
 				model:SetFacing(-0.35)
 			end, 150, 130, 1) }
-		friend = { x = FRIEND, foot = 188, h = 118, shade = Shade(), name = Name(L["Innkeeper Allison"], 0.43, 0.92, 0.47),
+		-- (Your own side's: Nameplates & Names' two, UI/ShowHeads.lua.)
+		local host = Name("", 0.43, 0.92, 0.47)
+		friend = { x = FRIEND, foot = 188, h = 118, shade = Shade(), name = host,
 			model = Figure(function(model)
-				model:SetCreature(6740)
+				local horde = ns.HordeHere()
+				host:SetText(horde and L[ns.SHOW_HORDE_HOST_NAME] or L["Innkeeper Allison"])
+				model:SetCreature(horde and ns.SHOW_HORDE_HOST or 6740)
 				model:SetFacing(0.35)
 			end, 120, 118, 1) }
 	end

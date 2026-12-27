@@ -1229,6 +1229,17 @@ local BODY = {
 		model:SetCreature(6740)
 		model:SetFacing(0.35)
 	end },
+	-- (A Horde character's own two: a human or a dwarf there reads as an enemy, the user 2026-12-27.)
+	-- (A tauren, 82 high and 65 wide in run q602f; as big as in 130 x 91 by the same diagonal, with room over and under. Not the
+	-- troll of that run: her hair and feet were cut, and whole she reaches her nameplate, run q31e7.)
+	hordeFriend = { high = 84, wide = 66, w = 120, h = 104, mid = 45.5, set = function(model)
+		model:SetCreature(ns.SHOW_HORDE_FRIEND)
+		model:SetFacing(0)
+	end },
+	hordeNpc = { high = 86, wide = 50, h = 87, set = function(model) -- (Innkeeper Gryshka of Orgrimmar)
+		model:SetCreature(ns.SHOW_HORDE_HOST)
+		model:SetFacing(0.35)
+	end },
 	animal = { high = 48, wide = 76, h = 60, set = function(model)
 		model:SetCreature(ns.SHOW_ANIMAL)
 		model:SetFacing(0.6)
@@ -1248,20 +1259,22 @@ local function ShowBody(parent, how, floor)
 		model:SetPoint("CENTER", parent, "BOTTOM", 0, floor + rise + (how.mid or how.h / 2) * size)
 	end
 	model.Stand(1, 0)
-	pcall(how.set, model)
+	ns.AskForModel(model, how.set)
 	-- (A model lets go of what it shows as it hides: set again each time it's shown.)
-	model:HookScript("OnShow", function(self) pcall(how.set, self) end)
+	model:HookScript("OnShow", function(self) ns.AskForModel(self, how.set) end)
 	return model
 end
 ns.ShowBody = ShowBody -- (Dev/ShowPagesTest.lua)
 ns.SHOW_FRIEND, ns.SHOW_ANIMAL, ns.SHOW_BODIES = 376, 6368, BODY -- (a priestess and a cat; NPCs by number: Dev/PlatesPageTest.lua)
+ns.SHOW_HORDE_FRIEND = 3032 -- (a tauren shaman)
+local HORDE = { friend = "hordeFriend", npc = "hordeNpc" } -- (whose place each takes)
 local FRIEND, ANIMAL, GNOLL, HOST = "Elwyna", L["Cat"], L["Gnoll Brute"], L["Innkeeper Allison"]
 ns.OnLanguage(function() ANIMAL, GNOLL, HOST = L[ANIMAL], L[GNOLL], L[HOST] end)
 -- person = { body, name = fn, color, the other kinds' lines that count for it as well }
 local function Foe() return GNOLL end
 local function Animal() return ANIMAL end
-local function Friend() return FRIEND end
-local function Host() return HOST end
+local function Friend() return ns.HordeHere() and "Takoda" or FRIEND end
+local function Host() return ns.HordeHere() and L[ns.SHOW_HORDE_HOST_NAME] or HOST end
 local CROWD = {
 	near = { "foe", Foe, RED, { "hostile" } }, enemies = { "foe", Foe, RED, { "near" } }, eminions = { "animal", Animal, RED, {} },
 	hostile = { "foe", Foe, RED, { "near" } }, minor = { "animal", Animal, RED, {} }, neutral = { "foe", Foe, YELLOW, {} },
@@ -1391,6 +1404,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 		pointer:SetPoint("TOPLEFT", 86, -76)
 		-- (A model takes no parent's fade: the picture isn't faded here, both columns have a switch of their own.)
 		local function Figure(name)
+			name = ns.HordeHere() and HORDE[name] or name
 			local how, model = BODY[name], figures[name]
 			if not model then
 				model = ShowBody(f, how, FLOOR)
@@ -1453,7 +1467,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 			alone:SetTextColor(pale[1], pale[2], pale[3])
 			local under = not bar and (id == "service" and not titled and "<Innkeeper>"
 				or id == "friends" and page.guild and S.Up(page.guild, facts) and "<Kirin Tor>"
-				or id == "trp" and (DB().nameTRP3FullTitle and "Lady of Darkshire" or DB().nameTRP3Guild and "<Night Watch>")) or nil
+				or id == "trp" and (DB().nameTRP3FullTitle and (ns.HordeHere() and "Elder of Mulgore" or "Lady of Darkshire") or DB().nameTRP3Guild and "<Night Watch>")) or nil
 			small:SetShown(under and true or false)
 			small:SetText(under or "")
 			-- (Two lines: higher, the lower one clear of the head.)
