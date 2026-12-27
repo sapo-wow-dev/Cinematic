@@ -7,7 +7,8 @@
 -- real plates' code (ns.StylePlateBar, ns.StylePlateCast, the name look), and
 -- the state pills toggle as agreed (target / focus one or the other, can't
 -- interrupt turns casting on). A template that fails: the drawn plate, no
--- error. Retail: the drawn plate. PASS or FAIL per check.
+-- error. Retail: the game's plate too (2026-12-27), without its level box, tried with every state as it's
+-- built; a call that errs there: the drawn plate, no error. PASS or FAIL per check.
 -- luacheck: ignore 111 112 113 121 122 212 431
 local fails = 0
 local function Check(name, ok, detail)
@@ -385,11 +386,29 @@ Check("options ready: built on the next draw, shown", early.gamePlate.gameCopy ~
 calls = {}
 local rns = Load("retail")
 local retail = rns.MakePlateRowLookPreview(UIParent, 480, "others")
-Check("retail keeps the drawn preview (not proven there yet)", retail.gamePlate == nil and #calls == 0)
-Check("retail: the Unit dropdown, no State one (no game plate to show states on)", retail.unitDropdown ~= nil
-	and retail.stateDropdown == nil)
+Check("retail: not built till it's first drawn", retail.gamePlate ~= nil and retail.gamePlate.gameCopy == nil and #calls == 0)
+Check("retail: the Unit dropdown and the State one", retail.unitDropdown ~= nil and retail.stateDropdown ~= nil)
 local okR, errR = pcall(retail.Refresh, retail)
-Check("retail's preview draws", okR, errR)
+Check("retail's preview draws the game's plate", okR and retail.gamePlate.gameCopy ~= nil and retail.gamePlate:IsShown()
+	and retail.plate == retail.gamePlate and not retail.drawnPlate:IsShown(), errR)
+Check("retail: no level box, as its real plates", retail.gamePlate.gameCopy
+	and not retail.gamePlate.gameCopy.PlayerLevelDiffFrame:IsShown())
+Check("retail: nothing left of its trial (no marker, no threat, no quest icon)", retail.gamePlate.gameCopy
+	and not retail.gamePlate.states.marker and not retail.gamePlate.gameCopy.aggroHighlight:IsShown()
+	and not retail.gamePlate.gameCopy.SoftTargetFrame.Icon:IsShown())
+-- (A call of the game's that errs there, one at a time: the drawn plate from the start, and why in the log.)
+local make = parts.Parts
+for _, bad in ipairs({ { "a state", function(copy) copy.AurasFrame.RefreshList = function() error("no RefreshList here") end end },
+	{ "the unit", function(copy) copy.PlayerLevelDiffFrame.GetDifficultyColor = function() error("no colors here") end end },
+	{ "a cast", function(copy) copy.CastBarsContainer.castBar.SimulateCast = function() error("no casts here") end end },
+	{ "the layout", function(copy) copy.ApplyFrameOptions = function() error("no layout here") end end } }) do
+	parts.Parts = function(copy) make(copy) bad[2](copy) end
+	local broken = rns.MakePlateRowLookPreview(UIParent, 480, "others")
+	local okB, errB = pcall(broken.Refresh, broken)
+	Check("retail, " .. bad[1] .. " errs: the drawn plate, no error", okB and broken.gamePlate.gameCopy == nil
+		and not broken.gamePlate:IsShown() and broken.drawnPlate:IsShown() and broken.plate == broken.drawnPlate, errB)
+end
+parts.Parts = make
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

@@ -1801,6 +1801,18 @@ return {
     source = "Tools/tests/plate-preview-match.md",
   },
   {
+    id = "retail.plate.template-copy-works",
+    area = "nameplates",
+    clients = { "retail" },
+    api = { "NamePlateUnitFrameTemplate", "ApplyFrameOptions", "RefreshList", "SimulateCast", "SetExplicitValues" },
+    when = "out of combat",
+    rule = "forever.plate.template-copy-laid-out's recipe works on retail too: health bar, name, cast, 5 debuffs, 2 buffs, a crowd control icon, raid marker, elite mark and shield all seen on the copy, in the game's own places. Its level frame stays hidden (ShouldDisplay wants a game rule and another player).",
+    status = "tested",
+    tested = "2026-12-27",
+    proof = "/cine debug platestyle parts, run q9c76 (retail 71586, Silvermoon City): log and six shots",
+    source = "Tools/tests/plate-is-the-menu.md",
+  },
+  {
     id = "forever.ui.game-type-camelot",
     area = "ui",
     clients = { "forever" },

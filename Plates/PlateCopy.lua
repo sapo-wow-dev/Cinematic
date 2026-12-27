@@ -9,7 +9,8 @@
 -- How it's built: rule forever.plate.template-copy-laid-out, read in the
 -- game's own Blizzard_NamePlates (Forever's Camelot files) and proven by
 -- /cine debug platematch (ledger Tools/tests/plate-preview-match.md).
--- Forever only for now: retail keeps the drawn preview until it's proven there.
+-- Retail too since 2026-12-27: the same shared files (only its constants and level frame differ), its copy tried
+-- once with every state as it's built (Tried, below); one that errs leaves the drawn preview.
 
 local _, ns = ...
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
@@ -174,11 +175,27 @@ local function OptionsReady()
 	return true
 end
 
--- A frame standing in for a nameplate, for the game's plate (nil on retail:
--- the caller keeps its drawn plate there). The plate itself is built the
+-- Retail's copy, tried once with all it'll be asked for: a call that errs there leaves the drawn plate from the
+-- start, never an error on a page. (Forever's is proven: /cine debug platematch.)
+local function Tried(plate, copy)
+	plate.gameCopy, plate.UnitFrame = copy, copy
+	local ok, err = pcall(function()
+		ns.SetGamePlateUnit(plate, "hostile", "Gnoll Brute")
+		ns.SetGamePlateLevel(plate, true)
+		ns.SetGamePlateStates(plate, { target = true, casting = true, marker = true, debuffs = true, buffs = true, crowd = true })
+		ns.SetGamePlateStates(plate, { focus = true, locked = true, elite = true, aggro = true, quest = true })
+		ns.SetGamePlateUnit(plate, "friendly player", "Aldren", nil, nil, "PALADIN")
+		ns.SetGamePlateStates(plate, {})
+	end)
+	if ok then return true end
+	plate.gameCopy, plate.UnitFrame = nil, nil
+	pcall(copy.Hide, copy)
+	return false, err
+end
+
+-- A frame standing in for a nameplate, for the game's plate. The plate itself is built the
 -- first time it's wanted with the game's options complete: ns.GamePlateReady.
 function ns.MakeGamePlate(parent)
-	if ns.isRetail then return nil end
 	local plate = CreateFrame("Frame", nil, parent)
 	local okSize, w, h = pcall(C_NamePlate.GetNamePlateSize)
 	if not (okSize and type(w) == "number" and w > 1) then w, h = 237.5, 85 end
@@ -225,6 +242,10 @@ function ns.GamePlateReady(plate)
 	end
 	if plate.failed or not OptionsReady() then return false end
 	local ok, copy, why = pcall(Build, plate)
+	if ok and copy and ns.isRetail then
+		local works, err = Tried(plate, copy)
+		if not works then copy, why = nil, err end
+	end
 	if not (ok and copy) then
 		plate.failed = true
 		local reason = tostring(ok and why or copy)
@@ -346,7 +367,8 @@ end
 function ns.SetGamePlateLevel(plate, shown)
 	local copy = plate and plate.gameCopy
 	if not copy then return end
-	copy.PlayerLevelDiffFrame:SetShown(shown and true or false)
+	-- (Retail's plates have none: its ShouldDisplay wants a game rule of its own and another player.)
+	copy.PlayerLevelDiffFrame:SetShown(shown and not ns.isRetail or false)
 	-- (The crowd control row sits right of the level box when it's shown, else
 	-- right of the bar: the game places it in its layout, after the box is up.
 	-- Laid out before the box showed, the row sat under it (user's screenshot,

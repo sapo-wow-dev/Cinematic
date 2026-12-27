@@ -74,10 +74,10 @@ Matrix.Run({
 	},
 	cell = Cell,
 	pins = {
-		-- (No copy, or retail: the drawn plate, shown, over its cast bar.)
+		-- (No copy: the drawn plate, shown, over its cast bar.)
 		{ "", "on=drawn shown=yes lift=27.5" },
-		-- (Forever with the copy built: the game's plate over the picks.)
+		-- (The copy built, retail's too since 2026-12-27: the game's plate over the picks.)
 		-- (66: the stand-in's plateLift, its frames all 20 high.)
-		{ "client=forever copy=built", "on=game shown=yes lift=66.0" },
+		{ "copy=built", "on=game shown=yes lift=66.0" },
 	},
 })

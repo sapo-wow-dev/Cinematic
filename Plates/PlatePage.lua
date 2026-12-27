@@ -777,6 +777,11 @@ local function StageWants()
 	local states = { casting = true, debuffs = true }
 	local part = P.see or P.view.t == "part" and P.view.part
 	local sample = P.picked or SAMPLE_OF[P.scope]
+	-- (Parts: every part at once, each gone with its switch, the user 2026-12-27 "how do i get debuffs to show?".
+	-- The game hides the elite mark under a raid marker: pointed at, it takes the marker's place.)
+	if P.view.t == "parts" then
+		states.buffs, states.crowd, states.marker = true, true, part ~= "elite" or nil
+	end
 	if part and PART_STATE[part] then
 		states[PART_STATE[part]] = true
 		if part == "castShield" then states.casting = nil end
@@ -804,8 +809,7 @@ function P.DrawStage()
 		local states, sample, kind, alpha = StageWants()
 		holder.states, holder.sample, holder.kind = states, sample, kind
 		ns.PlatePreviewFit(holder, WIDTH, STAGE, 14)
-		local plate = holder.gamePlate or holder.drawnPlate
-		plate:SetAlpha(alpha) -- (retail: the drawn one, its only one)
+		holder.plate:SetAlpha(alpha) -- (the one shown: the game's, or the drawn one where it can't be built)
 	end
 	P.picker.Update()
 	-- (A part pointed at in the Parts list: its outline, as the picked one's.)

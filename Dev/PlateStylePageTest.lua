@@ -2,6 +2,8 @@
 -- Offline (Tools/offline/platepage.lua) every control changes a setting and Undo puts it back; here what only
 -- the game shows: real letters, the real plate, its keyboard, its cost.
 --   1 views     every view opened: fits, names and controls apart (PASS/FAIL), a shot of each main one
+--   parts       Parts shows every part that's on, each gone with its switch; Elite mark and Can't interrupt pointed
+--               at; icons clear of each other and inside the stage; retail: the game's plate, and Combat Text's (shots)
 --   2 controls  every control of All plates and of Enemies used, then Undone: nothing left changed (PASS/FAIL)
 --   3 themes    their pictures; Cinematic picked, then yours back exactly (PASS/FAIL), shots
 --   4 keys      an arrow moves the part 1, W goes on to the game, Escape goes back, the keyboard let go (PASS/FAIL)
@@ -37,7 +39,8 @@ end
 -- The page's settings: what's kept, and what's compared.
 local function Keys()
 	local found = ns.PageSettings({ { canvas = ns.SettingsPageCanvas(PAGE) } })[PAGE]
-	local keys = { "plateTypes", "plateLayoutData", "plateThemeYours", "handlePlateStyle", "handlePlates", "handlePlateIcons" }
+	local keys = { "plateTypes", "plateLayoutData", "plateThemeYours", "handlePlateStyle", "handlePlates", "handlePlateIcons",
+		"hubLastTab", "hubLastLook" } -- (the last two: the page the menu opens at, moved by the other previews' shots)
 	for key in pairs(found and found.keys or {}) do keys[#keys + 1] = key end
 	return keys
 end
@@ -260,6 +263,129 @@ ns.TestKit.Define({
 			if back then back:Click() end
 			r:Sleep(0.3)
 			r:Verdict(P.under:IsVisible() and P.view.line == "own", "Back goes to Your own rules")
+		end },
+		{ key = "parts", title = "Parts: every part on the plate, each with its switch", handsOff = true, run = function(r)
+			KeepYours(r)
+			-- (Yours put back at the end: every part on, nothing moved, to see each one.)
+			ns.db.handlePlates, ns.db.handlePlateStyle, ns.db.styleOverrides = true, true, true
+			ns.db.plateTypes, ns.db.plateLayoutData, ns.db.plateCastStyle = nil, nil, true
+			for _, part in ipairs({ "Health", "Name", "Level", "CastBar", "Debuffs", "Buffs", "Crowd", "RaidMarker", "Classification" }) do
+				ns.db["styleOver_platePart" .. part] = "row"
+			end
+			ns.db.plateCastText, ns.db.plateCastIcon, ns.db.plateCastShield = true, true, true
+			Redraw()
+			local P = Open(r)
+			if not P then return end
+			local at = debugprofilestop()
+			P.Go({ t = "parts" })
+			r:Log(("  Parts opened in %.1f ms"):format(debugprofilestop() - at))
+			r:Sleep(0.5)
+			local game = P.holder.gamePlate
+			local copy = game and game.gameCopy
+			local why = {}
+			for reason in pairs(ns.gamePlateWhy or {}) do why[#why + 1] = reason end
+			if not r:Verdict(copy ~= nil and game:IsVisible(), "the plate is the game's, not drawn"
+				.. (#why > 0 and ": " .. table.concat(why, " | ") or "")) then
+				r:Shot("Parts, drawn plate", { behind = _G.SettingsPanel })
+				return
+			end
+			local auras = copy.AurasFrame
+			local lists = { debuffs = auras.DebuffListFrame, buffs = auras.BuffListFrame, crowd = auras.CrowdControlListFrame }
+			local frames = { name = copy.name, health = copy.HealthBarsContainer, marker = copy.RaidTargetFrame }
+			-- A frame's edges on screen (a list: round its icons), nil while it isn't seen.
+			local function Edges(frame, icons)
+				-- (Text has no GetEffectiveAlpha, only frames do: run qe120 stopped there.)
+				if not frame:IsVisible() or frame:GetAlpha() * frame:GetParent():GetEffectiveAlpha() < 0.05 then return nil end
+				local box, count = nil, 0
+				for _, each in ipairs(icons and { frame:GetChildren() } or { frame }) do
+					if each:IsShown() and (not icons or each.Icon or each.Cooldown) then
+						local s = each:GetEffectiveScale()
+						local l, rr, b, t = Steps.Num(each:GetLeft()), Steps.Num(each:GetRight()), Steps.Num(each:GetBottom()), Steps.Num(each:GetTop())
+						if l and rr and b and t and rr > l and t > b then
+							count = count + 1
+							box = box or { 9e9, -9e9, 9e9, -9e9 }
+							box[1], box[2] = math.min(box[1], l * s), math.max(box[2], rr * s)
+							box[3], box[4] = math.min(box[3], b * s), math.max(box[4], t * s)
+						end
+					end
+				end
+				return box, count
+			end
+			local function Box(key)
+				if lists[key] then return Edges(lists[key], true) end
+				return Edges(frames[key])
+			end
+			local function Bit(key)
+				local entry = ns.GamePlateSetting and ns.GamePlateSetting(key)
+				return not entry or P.TickNow(key) ~= false
+			end
+			-- (Buffs, debuffs and crowd control only where the game's own setting shows them on creatures.)
+			local gameHas = { debuffs = Bit("plateGameNpcDebuffs"), buffs = Bit("plateGameNpcBuffs"), crowd = Bit("plateGameNpcCrowd") }
+			local ORDER = { "name", "health", "marker", "debuffs", "buffs", "crowd" }
+			local stage, boxes = Edges(P.stage), {}
+			for _, key in ipairs(ORDER) do
+				local box, count = Box(key)
+				boxes[key] = box
+				local want = gameHas[key] ~= false
+				r:Verdict((box ~= nil) == want, ("%s %s (%d%s)"):format(key, want and "on the plate" or "off, as the game's setting", count or 0,
+					box and (": %.0f..%.0f x %.0f..%.0f"):format(box[1], box[2], box[3], box[4]) or ""))
+				if box and stage then
+					r:Verdict(box[1] >= stage[1] - 1 and box[2] <= stage[2] + 1 and box[3] >= stage[3] - 1 and box[4] <= stage[4] + 1,
+						key .. " inside the stage")
+				end
+			end
+			for i, one in ipairs(ORDER) do
+				for j = i + 1, #ORDER do
+					local a, b = boxes[one], boxes[ORDER[j]]
+					-- (The name's text may run in its own full-width line; its bar under it.)
+					if a and b then
+						local w, h = math.min(a[2], b[2]) - math.max(a[1], b[1]), math.min(a[4], b[4]) - math.max(a[3], b[3])
+						-- (Most of the game's styles have the name in the bar, nameplateStyle 0 too: all of it in there, q9c76.)
+						local within = one == "name" and ORDER[j] == "health" and a[1] >= b[1] - 1 and a[2] <= b[2] + 1
+							and a[3] >= b[3] - 1 and a[4] <= b[4] + 1
+						r:Verdict(within or w <= 2 or h <= 2, ("%s clear of %s (%.0f x %.0f over)"):format(one, ORDER[j], w, h))
+					end
+				end
+			end
+			r:Shot("Parts, everything on", { behind = _G.SettingsPanel })
+			for _, key in ipairs({ "debuffs", "buffs", "crowd", "marker" }) do
+				if gameHas[key] ~= false then
+					P.TurnPart(key, "all")
+					P.Draw()
+					r:Sleep(0.2)
+					local gone = Box(key) == nil
+					if key == "debuffs" then r:Shot("Parts, Debuffs off", { behind = _G.SettingsPanel }) end
+					P.TurnPart(key, "all")
+					P.Draw()
+					r:Sleep(0.2)
+					r:Verdict(gone and Box(key) ~= nil, key .. "'s switch: off takes it away, on brings it back")
+				end
+			end
+			local lines, scale = P.pages.parts.lines, P.holder.gameScale
+			for _, key in ipairs({ "elite", "castShield" }) do
+				lines[key].onHover(true)
+				r:Sleep(0.3)
+				if key == "elite" then
+					r:Verdict(not copy.RaidTargetFrame:IsVisible() and (copy.ClassificationFrame:IsVisible() or not Bit("plateGameInfoRarity")),
+						"Elite mark pointed at: it takes the marker's place")
+				else
+					r:Verdict(copy.CastBarsContainer.castBar.BorderShield:IsVisible(), "Can't interrupt pointed at: the shield")
+				end
+				r:Log(("  the plate's size: x %.3f, was %.3f"):format(P.holder.gameScale or 0, scale or 0))
+				r:Shot("Parts, " .. (key == "elite" and "Elite mark" or "Can't interrupt") .. " pointed at", { behind = _G.SettingsPanel })
+				lines[key].onHover(false)
+			end
+			if not ns.isRetail then return end
+			-- (Retail's other previews on the same copy, new 2026-12-27.)
+			for _, page in ipairs({ "Combat Text Style", "Style" }) do
+				if ns.SettingsPageCanvas(page) then
+					ns.OpenOptions(page)
+					r:Sleep(1)
+					r:Shot(page, { behind = _G.SettingsPanel })
+				else
+					r:Log("  no page called " .. page)
+				end
+			end
 		end },
 		{ key = "controls", title = "every control used, then Undo", handsOff = true, run = function(r)
 			KeepYours(r)

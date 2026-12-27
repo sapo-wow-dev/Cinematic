@@ -430,7 +430,7 @@ local function ReadAnchors(frame, pathOf)
 end
 local function MeasurePlate()
 	if measurePlate then return measurePlate.gameCopy and measurePlate or nil end
-	if not ns.MakeGamePlate then return nil end
+	if ns.isRetail or not ns.MakeGamePlate then return nil end -- (no Layout on retail: nothing to measure)
 	-- (One plate, kept: asked again while the game's options aren't filled yet,
 	-- given up on once its build failed (plate.failed, for good as
 	-- GamePlateReady says). A new one each call piled up: 6601 in 41 s on the

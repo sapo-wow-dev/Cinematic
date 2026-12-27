@@ -51,6 +51,21 @@ return function()
 			self.AurasFrame.DebuffListFrame:SetPoint("BOTTOM", self.name, "TOP", 0, 4)
 			self:UpdateControlAnchors()
 		end
+		-- (Text has no GetEffectiveAlpha in the game, only frames do: a test calling it on the name stopped there, qe120.)
+		rawset(copy.name, "GetEffectiveAlpha", false)
+		-- (The icons in a row, as the lists' own layout does: with no size nothing could be told of them.)
+		local refresh = A.RefreshList
+		A.RefreshList = function(self, list, auras)
+			refresh(self, list, auras)
+			local at = 0
+			for _, item in ipairs(rawget(list, "madeItems") or {}) do
+				if item:IsShown() then
+					item:SetSize(22, 20) item:ClearAllPoints() item:SetPoint("LEFT", list, "LEFT", at * 24, 0)
+					at = at + 1
+				end
+			end
+			list:SetSize(math.max(1, at * 24 - 2), 20)
+		end
 		local apply = copy.ApplyFrameOptions
 		copy.ApplyFrameOptions = function(self, ...) apply(self, ...) self:UpdateAnchors() end
 	end

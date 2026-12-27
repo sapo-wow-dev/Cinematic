@@ -136,8 +136,7 @@ Matrix.Run({
 		-- (A drawer: its first fit measures the plate, the copy built first.)
 		{ "page=drawer", "read=237.5 scale=0.78 fit=150 stage=-" },
 		{ "page=drawer size=huge", "read=304 scale=0.63 fit=150 stage=-" },
-		-- (Retail: no game plate, the drawn plates.)
-		{ "client=retail", "no game plate" },
+		-- (Retail: the game's plate too since 2026-12-27, the same sizes; it was the drawn one, "no game plate".)
 		-- (The grid's makes no game-plate previewer there.)
 		{ "client=retail page=look", "no preview" },
 	},

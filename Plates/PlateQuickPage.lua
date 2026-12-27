@@ -75,7 +75,9 @@ local function Same(a, b)
 end
 
 -- The preview's copy of the game's plate (the page's), for what's measured.
+-- (Measured for Layout, Forever's: on retail what a pick writes stays as it was before its preview had a copy.)
 local function Copy()
+	if ns.isRetail then return nil end
 	local page = ns.plateQuickPage
 	local plate = page and page.holder and page.holder.gamePlate
 	return plate and plate.gameCopy

@@ -17,6 +17,8 @@ Code: Plates/PlatePage.lua, PlatePageMore.lua, PlateTypes.lua, PlateParts.lua, P
 | Q10 | No scroll bar on any view | forever | 23 px on all (fixed: q2b46), 3 px left on the first view (fixed, pinned; the test reads the range now): none left | q5557, q2b46, q20d7 |
 | Q11 | The big plate on Theme is as you have it after the pictures are worked out on it | forever | no: its name stayed in the bar with The game's picked (fixed in PlateLayout.lua, pinned: 300 walks of name setups each way, 55 of 600 wrong before): yes now | q2b46 shot 224024, q20d7 |
 | Q12 | Easier to read (names 16, values 14, two headings, plate 140 high; since q7fab two columns in one bordered box, OK'd by the user in game): every view still fits, long languages too | both | yes offline (platepage.lua: views, long, de, fr, ru, zh, ko, es); yes in the game's letters on Forever, 37 views, 12 shots read | q7fab |
+| Q13 | Parts shows every part that's on (debuffs, buffs, crowd control, marker), each gone with its switch; Elite mark and Can't interrupt as they're pointed at | both | yes: offline both (platepartspreview.lua), retail in game | q9c76 |
+| Q14 | Retail's preview can be the game's plate (a copy of its template) | retail | yes, name in the bar as the real plates beside it; Combat Text's preview not seen (the page was off) | q9c76 |
 
 ## Plan tree
 Q7 no: Width leaves the page on Forever (a slider that does nothing). Q6 no: PlateTypeValue isn't reached on a live plate: the step logs the kind.
@@ -29,3 +31,5 @@ Q3 no: the failing view is named with how far. Q8 no setting: the Aggro line's "
 | 2 | 2026-12-24 | q2b46 platestyle views themes | Q3, Q4 | two more bugs, in the shots only: 3 px of scroll on the first view (the check compared with the canvas, not the window), the big plate's name (Q11: no check read its place). Both are read by the test now |
 | 3 | 2026-12-24 | q20d7 platestyle views themes | Q10, Q11 | nothing. In the shots the debuffs moved to X -2 with an Undo up: not a drag (it snaps under 3 to 0) nor a view (pinned offline), so most likely two presses of the left arrow with the mouse over the plate (the character was moving); the test put the setting back |
 | 4 | 2026-12-25 | q7fab platestyle views | Q12 | retail in game. "General (The game's)" is left on Cast bar, more > Texture: Style General's own words |
+| 5 | 2026-12-27 | qe120 platestyle parts (retail) | Q14 in part: the game's plate is built there, Parts opened in 14.5 ms | Q13: the test called GetEffectiveAlpha on the name, a text object without it; the lab's stand-in had it (now strict) |
+| 6 | 2026-12-27 | q9c76 platestyle parts (retail) | Q13, Q14 | its one FAIL was the test's: the name sits in the bar in the game's style 0. Combat Text's own preview: its page was off, so no plate in its shot |
