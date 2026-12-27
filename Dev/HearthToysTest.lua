@@ -271,10 +271,16 @@ ns.TestKit.Define({
 				probe:Hide()
 				return
 			end
-			r:Shot("before: the red square and your player frame up")
+			-- (Read before the shot: a cast begun during it was never seen, q57cc's second run, 2026-12-27.)
 			local before = ns.departCast
-			local woke, label = r:WaitFor("Cast your Hearthstone and let it take you", { buttons = { "Can't cast it" },
-				check = function() return ns.departCast and ns.departCast ~= before and not ns.departCast.done end })
+			local function Casting() return ns.departCast and ns.departCast ~= before and not ns.departCast.done end
+			r:Shot("before: the red square and your player frame up")
+			local woke, label
+			if Casting() then
+				r:Log("you were casting already: not asked")
+			else
+				woke, label = r:WaitFor("Cast your Hearthstone and let it take you", { buttons = { "Can't cast it" }, check = Casting })
+			end
 			if woke == "button" then
 				probe:Hide()
 				return r:Skip("you said: " .. tostring(label))
