@@ -145,6 +145,53 @@ dofile = function(path)
 				if parent == nil and rawget(f, "_gamePath") and f ~= rawget(_G, "UIParent") then return rawget(_G, "UIParent") end
 				return parent
 			end
+			-- (A game text's shadow, read back as last set. With none Cinematic put back a number of its own, and there was
+			-- nothing to compare it with. No text of the game's has this one: a fixed number put back still shows.)
+			for name, first in pairs({ ShadowColor = { 0, 0, 0, 0.9 }, ShadowOffset = { 2, -2 } }) do
+				local key, get, set = "_sr" .. name, M["Get" .. name], M["Set" .. name]
+				M["Get" .. name] = function(f, ...)
+					if not rawget(f, key) and not rawget(f, "_gamePath") then return get and get(f, ...) end
+					return unpack(rawget(f, key) or first)
+				end
+				M["Set" .. name] = function(f, ...)
+					rawset(f, key, { ... })
+					if set then return set(f, ...) end
+				end
+			end
+			-- (And its font object: every text of the game's has one, and without it Cinematic leaves a name as it is.)
+			local fontObject, getObject, setObject = nil, M.GetFontObject, M.SetFontObject
+			M.GetFontObject = function(f, ...)
+				local on = rawget(f, "_srFontObject")
+				if type(on) == "table" then return on end
+				if not rawget(f, "_gamePath") then return getObject and getObject(f, ...) end
+				if not fontObject then
+					fontObject = wow.CreateFrame("Frame"):CreateFontString()
+					rawset(fontObject, "GetFont", M.GetFont) -- (as every text here reads)
+				end
+				return fontObject
+			end
+			M.SetFontObject = function(f, object, ...)
+				rawset(f, "_srFontObject", object)
+				if setObject then return setObject(f, object, ...) end
+			end
+			-- (A text is no bar: with a bar's method, as every stand-in has, a name's own font was never kept. These are the
+			-- game's, made already; the later ones below.)
+			local function TextsAreNoBars(f, depth)
+				if depth > 60 then return end
+				for _, region in ipairs(rawget(f, "_regions") or {}) do
+					if rawget(region, "_kind") == "FontString" then rawset(region, "GetStatusBarTexture", false) end
+				end
+				for _, child in ipairs(rawget(f, "_children") or {}) do TextsAreNoBars(child, depth + 1) end
+			end
+			TextsAreNoBars(_G.UIParent, 0)
+			-- (No other addon's shared fonts: the catch-all stub's list of them held no names.)
+			rawset(_G, "LibStub", function() end)
+			-- (A game setting as a number, as the game answers: a table here, the nameplates' Balanced failed on it at the
+			-- login, and their layout stayed off.)
+			local registry = rawget(_G, "CVarCallbackRegistry") or wow.Stub
+			rawset(_G, "CVarCallbackRegistry", setmetatable({ GetCVarNumberOrDefault = function(_, name)
+				return type(name) == "string" and tonumber((GetCVar(name))) or 0
+			end }, { __index = function(_, key) return registry[key] end }))
 			-- (Each takes the other's place.)
 			local INSTEAD = { SetFont = "SetFontObject", SetFontObject = "SetFont", SetTexture = "SetAtlas", SetAtlas = "SetTexture",
 				SetStatusBarTexture = "SetStatusBarAtlas", SetStatusBarAtlas = "SetStatusBarTexture" }
@@ -188,6 +235,7 @@ dofile = function(path)
 				if was then
 					M[name] = function(f, ...)
 						local made = was(f, ...)
+						if name == "CreateFontString" and type(made) == "table" then rawset(made, "GetStatusBarTexture", false) end
 						local info
 						for level = 2, 8 do
 							info = debug.getinfo(level, "Sl")
@@ -416,6 +464,14 @@ local function OnScreen(bench)
 			f:SetTextColor(1, 0.82, 0)
 			f:SetVertexColor(1, 0.82, 0)
 		end
+		-- (Your bars' numbers, their places not in the recording: the game's own, Blizzard_UnitFrame/Mainline/PlayerFrame.xml.)
+		local side = path:find("PlayerFrame%.") and (path:find("%.LeftText$") and "LEFT" or path:find("%.RightText$") and "RIGHT"
+			or (path:find("%.HealthBarText$") or path:find("%.ManaBarText$")) and "CENTER")
+		if side and not (rawget(f, "_simPoints") or {})[1] then
+			local bar = bench.gameFrames[(path:gsub("%.[^.]+$", ""))]
+			bar = path:find("%.HealthBarsContainer%.") and bar and rawget(bar, "HealthBar") or bar
+			if bar then f:SetPoint(side, bar, side, side == "LEFT" and 2 or side == "RIGHT" and -2 or 0, 0) end
+		end
 	end
 	local make = bench.wow.CreateFrame or CreateFrame
 	local bubble = make("Frame", nil, WorldFrame)
@@ -516,7 +572,9 @@ local function Look(bench)
 		local points = Points(f)
 		if points ~= "" then Put(at .. "points", points) end
 		for name, value in pairs(rawget(f, "_set") or {}) do
-			if not AsStarted(f, name, value) then Put(at .. name, value) end
+			-- (A shadow right behind its text isn't seen, whatever its color.)
+			local unseen = name == "SetShadowColor" and rawget(f, "_set").SetShadowOffset == "0,0"
+			if not unseen and not AsStarted(f, name, value) then Put(at .. name, value) end
 		end
 	end
 	for name, value in pairs(bench.cvars) do
