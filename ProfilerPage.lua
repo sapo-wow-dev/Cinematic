@@ -1736,6 +1736,12 @@ function ns.CreateProfilerPanel(kit)
 			if busy ~= wasBusy then
 				wasBusy = busy
 				Refresh()
+				-- (Ended with the page open: its rows made the page longer, so its height is
+				-- fitted again, and once more when they're laid out, as a tab pick does.)
+				if not busy then
+					kit.FitContentHeight(content)
+					C_Timer.After(0, function() kit.FitContentHeight(content) end)
+				end
 			elseif busy then
 				DrawRecording() -- (the time left)
 			end
