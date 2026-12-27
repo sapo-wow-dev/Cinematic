@@ -406,18 +406,22 @@ end
 -- the update tick (its own time, as the roll-up counts it) or a part of another section
 -- (the Plate names loop: ns.PerfPaced's wrapper is the section, the timer inside it). The
 -- places added up; nil when it isn't in the recording. For the Performance mode tab, once
--- a recording.
+-- a recording. A Detailed recording names a function on ns "ns.<label>": the same timer.
+-- Both as parts of one section are one call inside the other: added up only by own time.
 function ns.ProfilePartCost(summary, label)
+	local deep = "ns." .. label
 	local ms = 0
 	for _, section in ipairs(summary.sections or {}) do
-		if section.name == label then
+		if section.name == label or section.name == deep then
 			ms = ms + section.ms
 		else
+			local plain, twin
 			for _, child in ipairs(section.children or {}) do
-				if child.name == label then
-					ms = ms + (section.name == TICK and child.own or child.ms)
-				end
+				if child.name == label then plain = child elseif child.name == deep then twin = child end
 			end
+			local own = section.name == TICK
+			if plain then ms = ms + (own and plain.own or plain.ms) end
+			if twin and (not plain or (own and twin.own)) then ms = ms + (own and twin.own or twin.ms) end
 		end
 	end
 	return ms > 0 and ms or nil
