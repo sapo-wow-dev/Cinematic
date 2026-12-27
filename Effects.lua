@@ -3611,7 +3611,8 @@ function ns.plates.HoverBodyLevel(plate)
 end
 -- The plate under the mouse now, for the rows (not your own).
 function ns.plates.HoverPlate()
-	if not ((ns.plates.HoverWanted() or ns.plates.HoverNameWanted()) and Ask(UnitExists, "mouseover"))
+	-- (Paused while Inspect picks, as the frames' Mouseover is: pointing must not bring up what you ask about.)
+	if ns.whyPicking or not ((ns.plates.HoverWanted() or ns.plates.HoverNameWanted()) and Ask(UnitExists, "mouseover"))
 		or Ask(UnitIsUnit, "mouseover", "player") then
 		return nil
 	end
@@ -4992,6 +4993,11 @@ function ns.plates.TargetOptionWhy(fight)
 		or L["The game's option %s is off, so your target has no nameplate"]):format(ns.follow.OptionName(cvar)), nameOnly
 end
 
+-- The kinds of nameplate, as the Why window calls them.
+ns.plates.KIND_LABELS = { Enemies = "Enemy players", EnemyMinions = "Enemy minions", EnemyNPCs = "Hostile NPCs",
+	EnemyMinor = "Minor hostile NPCs", NeutralNPCs = "Neutral NPCs", NeutralMinor = "Minor neutral NPCs",
+	Friends = "Friendly players", FriendlyMinions = "Friendly minions", FriendlyNPCs = "Friendly NPCs" }
+
 -- The Names grid's rows that keep names on plates, as the Why window calls them.
 ns.plates.NAME_ROW_LABELS = { Friends = "Friendly players", FriendlyMinions = "Friendly players' minions",
 	GroupMembers = "Group members", GroupMinions = "Group members' minions", Enemies = "Enemy players",
@@ -5005,17 +5011,16 @@ ns.plates.NAME_ROW_LABELS = { Friends = "Friendly players", FriendlyMinions = "F
 -- your target's row, a duel, Quest Vision, or a name kept on it by a Names
 -- row. Gives { key, title, status, reasons = { state, text, page } } each,
 -- showing ones first. Empty while the game's own options decide.
+-- only: just that plate, hidden or not (Inspect on a unit: ns.PlateUnitWhy).
 -- (No new locals here: this file's main chunk is at Lua's 200.)
-function ns.PlateItemsWhy()
+function ns.PlateItemsWhy(only)
 	local items = {}
 	if not (ns.db.handlePlates and platesActive and C_NamePlate and C_NamePlate.GetNamePlates)
 		or (ns.ChatCamImmersive and ns.ChatCamImmersive()) then
 		return items
 	end
 	local page = "Nameplates"
-	local kindLabels = { Enemies = "Enemy players", EnemyMinions = "Enemy minions", EnemyNPCs = "Hostile NPCs",
-		EnemyMinor = "Minor hostile NPCs", NeutralNPCs = "Neutral NPCs", NeutralMinor = "Minor neutral NPCs",
-		Friends = "Friendly players", FriendlyMinions = "Friendly minions", FriendlyNPCs = "Friendly NPCs" }
+	local kindLabels = ns.plates.KIND_LABELS
 	local unitRowLabels = { MyPet = "Your pet", GroupMembers = "Group members", GroupMinions = "Group members' minions",
 		NearbyEnemies = "Nearby enemies", ServiceNPCs = "Service NPCs", RecentAllies = "Recent allies",
 		TRP3Players = "TRP3 players" }
@@ -5045,7 +5050,7 @@ function ns.PlateItemsWhy()
 		end
 		return #words > 0 and table.concat(words, ", ") or L["a box on its row"]
 	end
-	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+	for _, plate in ipairs(only and { only } or C_NamePlate.GetNamePlates()) do
 		local unit = ns.Reachable(plate) and plate ~= PersonalPlate()
 			and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
 		if type(unit) == "string" then
@@ -5056,7 +5061,7 @@ function ns.PlateItemsWhy()
 			local status = (alpha <= 0.05 and "hidden") or (body > 0.05 and "shown") or "partly"
 			local why = target and (stoppedName or body <= 0.05) and stopped or nil -- (the game's option, by name)
 			if why and stoppedName and status == "shown" then status = "partly" end
-			if status ~= "hidden" or target then
+			if status ~= "hidden" or target or only then
 				local reasons = {}
 				local function Add(state, text, where)
 					reasons[#reasons + 1] = { state = state, text = text, page = where or page }
@@ -5151,6 +5156,13 @@ function ns.PlateItemsWhy()
 				if status ~= "hidden" and not doing then
 					table.insert(reasons, 1, { state = "on", page = page, text = L["It's fading in or out right now"] })
 				end
+				-- (Inspect pauses these two rows, so it says so.)
+				if only and ns.plates.HoverWanted() then
+					Add("off", L["The Mouseover row shows its plate while your mouse is on it (paused while you pick)"])
+				end
+				if only and ns.plates.HoverNameWanted() then
+					Add("off", L["Names: the Mouseover names row shows its name while your mouse is on it (paused while you pick)"])
+				end
 				if why then table.insert(reasons, 1, { state = "block", page = page, text = why }) end
 				if not plate.UnitFrame then
 					Add("off", L["Another addon draws this plate, so Cinematic can only fade it if that addon is supported"],
@@ -5173,6 +5185,7 @@ function ns.PlateItemsWhy()
 		if a.title ~= b.title then return a.title < b.title end
 		return a.key < b.key
 	end)
+	if only then return items end
 	for i = #items, 41, -1 do items[i] = nil end -- (a city's worth: the first 40)
 	-- Your target with no plate at all, a Names row wanting its name: the
 	-- game's cap of about 40 plates left it out (rule
@@ -5193,6 +5206,47 @@ function ns.PlateItemsWhy()
 		})
 	end
 	return items
+end
+
+-- Inspect's card for one unit (UI/Why.lua): its title, status and reasons, for its nameplate and the name
+-- on it, as it is now. plate: its own, or nil when it has none. Only while Inspect points at it or its card is up.
+function ns.PlateUnitWhy(unit, plate)
+	local kind = PlateKind(unit)
+	local label = L[kind and ns.plates.KIND_LABELS[kind] or "Unknown kind"]
+	local okName, who = pcall(UnitName, unit)
+	local title = okName and Known(who) and type(who) == "string" and who ~= "" and ("%s (%s)"):format(who, label) or label
+	local page = "Nameplates"
+	if not plate then
+		local text
+		if Ask(UnitIsUnit, unit, "player") then
+			text = L["It's you: the game gives your own character no nameplate here"]
+		elseif Ask(UnitIsDead, unit) then
+			text = L["It's dead: the game gives the dead no nameplate, and draws any name itself"]
+		elseif placeSuffix == "Instances" and Ask(UnitIsFriend, "player", unit) then
+			text = L["In dungeons and raids the game doesn't let addons fade friendly plates, so the Friendly plates " ..
+				"in dungeons and raids setting decides them"]
+		else
+			text = Ask(UnitIsUnit, unit, "target") and ns.plates.TargetOptionWhy(InCombatLockdown() or FightLingering())
+				or L["The game gave it no nameplate: its kind is off in the game's nameplate options, it's too far away, " ..
+					"or about 40 others are up"]
+		end
+		return title, "hidden", { { state = "block", text = text, page = page } }
+	end
+	local item = ns.PlateItemsWhy(plate)[1]
+	local status, reasons
+	if item then
+		title, status, reasons = item.title, item.status, item.reasons
+	else -- (the page or CineMode off, Chat Cam's Ultra immersive: the same for every plate)
+		status, reasons = ns.PlatesWhy()
+	end
+	-- (What makes its name the size it is, while ours is drawn.)
+	local text = ns.PlateNameState and select(5, ns.PlateNameState(plate))
+	if text and text.drawn and status ~= "hidden" then
+		for _, line in ipairs(ns.PlateNameWhyLines(text)) do
+			reasons[#reasons + 1] = { state = "on", text = L["Name: %s"]:format(line), page = "Name Style" }
+		end
+	end
+	return title, status, reasons
 end
 
 -- One line of a unit's debuffs for /cine debug duels: name, spell id,

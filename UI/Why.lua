@@ -1,5 +1,5 @@
 -- Inspect (/cine why pick, or the Why window's button, WhyPanel.lua): point at any frame
--- Cinematic fades, even one faded out, and click it to see why it's showing
+-- Cinematic fades, even one faded out, or at a unit (its nameplate, name or body), and click it to see why it's showing
 -- or hidden right now, and which settings say so. UpdateFrames notes what
 -- decided the frame being looked at (ns.WhyNote); the Standard Frames row's
 -- columns behind it are worked out here again, as GetCombatShownFrames has them.
@@ -641,6 +641,39 @@ local function OwnFrameUnderCursor()
 	return best
 end
 
+-- The unit under the cursor (its nameplate, its name or its body), as an entry. Nothing on a nameplate
+-- can be measured (rule all.plate.position-unreadable), so the game's own mouseover unit says which it is:
+-- Inspect's layer lets the mouse's motion through where no frame is under it. The plate and its unit are
+-- kept, for the card once the mouse has left; with no plate, what was true as you pointed at it.
+local lastUnit -- the one pointed at last
+local function UnitUnderCursor()
+	if not (ns.PlateUnitWhy and ns.Flag(UnitExists("mouseover"))) then return end
+	local plate
+	if C_NamePlate and C_NamePlate.GetNamePlateForUnit then
+		local ok, found = pcall(C_NamePlate.GetNamePlateForUnit, "mouseover")
+		plate = ok and found or nil
+	end
+	local token = plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)) or nil
+	local guid = UnitGUID("mouseover")
+	if type(guid) ~= "string" or (issecretvalue and issecretvalue(guid)) then guid = nil end
+	local entry = lastUnit
+	local same = entry and not entry.gone and entry.plate == plate and entry.token == token and entry.guid == guid
+		and (plate or guid)
+	if not same then
+		entry = { unit = true, plate = plate, token = token, guid = guid }
+		if not plate then entry.title, entry.status, entry.reasons = ns.PlateUnitWhy("mouseover") end
+		lastUnit = entry
+	end
+	return entry
+end
+
+local function ExplainUnit(entry)
+	if entry.plate and not entry.gone then
+		entry.title, entry.status, entry.reasons = ns.PlateUnitWhy(entry.token, entry.plate)
+	end
+	return entry.title or "?", entry.status or "unknown", entry.reasons or NONE, "page:Nameplates"
+end
+
 local function ExplainOwn(entry)
 	local out = {}
 	-- (reasons: a list, or a function giving one, called with the frame.)
@@ -719,6 +752,8 @@ function Explain(entry)
 		return ExplainTooltip()
 	elseif entry.own then
 		return ExplainOwn(entry)
+	elseif entry.unit then
+		return ExplainUnit(entry)
 	end
 	-- (Another addon's frame Cinematic doesn't fade: see AddonFrameUnderCursor.)
 	if entry.unmanaged then
@@ -1007,6 +1042,10 @@ end
 -- Where an entry is on the screen, in screen pixels (left, bottom, width,
 -- height), or nil. Faded ones too: a shrunk or parked one by its spot.
 local function EntryRect(entry)
+	if entry.unit then -- (where the cursor was: its plate can't be measured)
+		if entry.x then return entry.x - 14, entry.y - 14, 28, 28 end
+		return
+	end
 	if entry.shrunk or entry.parkedFullSize then
 		local rect, scale = entry.savedRect, entry.savedEffectiveScale or 1
 		if rect and Plain(rect[1]) then
@@ -1027,13 +1066,16 @@ local function EntryRect(entry)
 	end
 end
 
--- The smallest frame under the cursor: the most particular one.
+-- The smallest frame under the cursor: the most particular one. None over half the screen, as for the other
+-- two kinds: the game's Countdown (TimerTracker) covers all of it, empty, and took every unit's place.
 local function EntryUnderCursor()
 	local x, y = GetCursorPosition()
+	local scale = UIParent:GetEffectiveScale()
+	local most = UIParent:GetWidth() * UIParent:GetHeight() * scale * scale / 2
 	local best, bestArea
 	for _, entry in ipairs(ns.managed or NONE) do
 		local ok, left, bottom, width, height = pcall(EntryRect, entry)
-		if ok and left and width * height > 4 and x >= left and x <= left + width and y >= bottom
+		if ok and left and width * height > 4 and width * height <= most and x >= left and x <= left + width and y >= bottom
 			and y <= bottom + height and (not bestArea or width * height < bestArea) then
 			best, bestArea = entry, width * height
 		end
@@ -1086,7 +1128,35 @@ local function AddonFrameUnderCursor()
 	return standIn
 end
 
+local MakeBox -- (below)
+local function HideBox(frame)
+	frame:Hide()
+	if frame.overPlate then frame.overPlate:Hide() end
+end
+-- Gives the box it showed, or false. (Over a nameplate: a box of its own, anchored to the plate. A frame
+-- anchored there can't be measured any more, so the other stays free of it.)
 local function PlaceOver(frame, entry)
+	if entry.gone then
+		HideBox(frame)
+		return false
+	end
+	if entry.unit and entry.plate and not entry.gone then
+		frame:Hide()
+		local over = frame.overPlate
+		if not over then
+			over = MakeBox()
+			frame.overPlate = over
+			if frame.noLabel then over.back:Hide() end
+		end
+		if over.plate ~= entry.plate then
+			over:ClearAllPoints()
+			over:SetAllPoints(entry.plate)
+			over.plate = entry.plate
+		end
+		over:Show()
+		return over
+	end
+	if frame.overPlate then frame.overPlate:Hide() end
 	local ok, left, bottom, width, height = pcall(EntryRect, entry)
 	if not (ok and left) then
 		frame:Hide()
@@ -1097,7 +1167,7 @@ local function PlaceOver(frame, entry)
 	frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left / scale, bottom / scale)
 	frame:SetSize(math.max(1, width / scale), math.max(1, height / scale))
 	frame:Show()
-	return true
+	return frame
 end
 
 local function Edge(frame, r, g, b, a)
@@ -1106,7 +1176,7 @@ local function Edge(frame, r, g, b, a)
 	return texture
 end
 
-local function MakeBox()
+function MakeBox()
 	local frame = CreateFrame("Frame", nil, UIParent)
 	frame:SetFrameStrata("FULLSCREEN_DIALOG")
 	frame:SetFrameLevel(50)
@@ -1273,12 +1343,14 @@ function Refresh()
 		card.row:SetText(L["Made by %s"]:format(picked.unmanaged))
 	elseif picked.own then
 		card.row:SetText(L["Cinematic's own, %s page"]:format(Where(picked.page)))
+	elseif picked.unit then
+		card.row:SetText(picked.gone and L["Gone from the screen: this is how it was"] or L["Its nameplate and name"])
 	else
 		card.row:SetText(Where(FramePage(key))) -- (the row there has the card's title)
 	end
 	card.page = FramePage(key)
 	-- (A frame's own row; another page's frame (a card, a tooltip) or an unsupported addon's has none.)
-	card.setting = not (picked.tooltip or picked.unmanaged or picked.own) and "row:" .. tostring(key) or nil
+	card.setting = not (picked.tooltip or picked.unmanaged or picked.own or picked.unit) and "row:" .. tostring(key) or nil
 	card.changes:SetShown(not (picked.tooltip or picked.unmanaged or picked.own) and picked.frame ~= nil)
 	card.headingsUsed = 0
 	for _, heading in ipairs(card.headings) do heading:Hide() end
@@ -1325,7 +1397,7 @@ end
 
 local function PlaceCard()
 	local ok, left, bottom, width, height = false, nil, nil, nil, nil
-	if picked.frame then ok, left, bottom, width, height = pcall(EntryRect, picked) end
+	if picked.frame or picked.unit then ok, left, bottom, width, height = pcall(EntryRect, picked) end
 	local scale = UIParent:GetEffectiveScale()
 	card:ClearAllPoints()
 	if not (ok and left) then
@@ -1333,6 +1405,12 @@ local function PlaceCard()
 		return
 	end
 	local midX, midY = (left + width / 2) / scale, (bottom + height / 2) / scale
+	-- (A nameplate can't be measured: clear of one, wherever on it the click was. One was about an eighth of the
+	-- screen wide, game run q41bf 2026-12-27, the card over half of it.)
+	if picked.unit and picked.plate then
+		local reach = UIParent:GetWidth() * scale * 0.13
+		left, width = left - reach, width + reach * 2
+	end
 	-- (Beside it, on the side with more room.)
 	if midX > UIParent:GetWidth() / 2 then
 		card:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", left / scale - 16, midY)
@@ -1348,8 +1426,9 @@ local function Pick(entry)
 	if not box.picked then
 		box.picked = MakeBox()
 		box.picked.back:Hide()
+		box.picked.noLabel = true
 	end
-	if entry.tooltip then box.picked:Hide() else PlaceOver(box.picked, entry) end
+	if entry.tooltip then HideBox(box.picked) else PlaceOver(box.picked, entry) end
 	card.elapsed = 1 -- (filled on its next frame, once UpdateFrames has noted it)
 	Refresh()
 	PlaceCard()
@@ -1366,7 +1445,7 @@ local function MakeOverlay()
 	bar:SetColorTexture(0, 0, 0, 0.75)
 	local text = overlay:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	text:SetPoint("TOP", 0, -24)
-	text:SetText(L["Inspect: click any frame to see why it's showing or hidden. Right-click or Escape to stop."])
+	text:SetText(L["Inspect: click any frame, nameplate or unit to see why it's showing or hidden. Right-click or Escape to stop."])
 	-- (A hidden tooltip can't be pointed at: the last one's card.)
 	local tip = CreateFrame("Button", nil, overlay, "UIPanelButtonTemplate")
 	tip:SetSize(110, 22)
@@ -1390,18 +1469,31 @@ local function MakeOverlay()
 			ok, found = pcall(AddonFrameUnderCursor)
 			entry = ok and found or nil
 		end
+		-- (No frame here: the mouse's motion goes through to the world, so the game says which unit is under
+		-- it. Its clicks stay Inspect's. Changed only when it differs: over a frame, nothing under it wakes.)
+		local through = entry == nil and overlay.SetMouseMotionEnabled ~= nil
+		if through ~= overlay.through then
+			overlay.through = through
+			if overlay.SetMouseMotionEnabled then overlay:SetMouseMotionEnabled(not through) end
+		end
+		if through then
+			ok, entry = pcall(UnitUnderCursor)
+			entry = ok and entry or nil
+			if entry and entry ~= picked then entry.x, entry.y = GetCursorPosition() end
+		end
 		box.entry = entry
 		-- (Looked at for its label too.)
 		local look = wipe(ns.whyLook)
 		if picked then look[picked] = true end
 		if entry then look[entry] = true end
-		if entry and entry ~= picked and PlaceOver(box, entry) then
+		local over = entry and entry ~= picked and PlaceOver(box, entry)
+		if over then
 			local title, status = Explain(entry)
-			box.label:SetText(("%s  %s"):format(title, StatusText(status)))
+			over.label:SetText(("%s  %s"):format(title, StatusText(status)))
 		else
-			box:Hide()
+			HideBox(box)
 		end
-		if picked and box.picked and picked.frame then PlaceOver(box.picked, picked) end
+		if picked and box.picked and (picked.frame or picked.unit) then PlaceOver(box.picked, picked) end
 	end)
 	overlay:SetScript("OnMouseUp", function(_, button)
 		if button == "RightButton" then
@@ -1410,16 +1502,26 @@ local function MakeOverlay()
 			Pick(box.entry)
 		end
 	end)
+	-- (A nameplate taken away, its frame soon another unit's: the card keeps what it said last.)
+	overlay:SetScript("OnEvent", function(_, _, token)
+		if issecretvalue and issecretvalue(token) then return end
+		if picked and picked.unit and picked.token == token then picked.gone = true end
+		if lastUnit and lastUnit.token == token then lastUnit.gone = true end
+	end)
 	overlay:SetScript("OnHide", StopByHand) -- (Escape; Stop's own hide finds it stopped already)
 end
 
 function Stop()
 	if not ns.whyPicking then return end
 	ns.whyPicking, ns.whyLook, picked, ns.whyBackToWindow = nil, nil, nil, nil
-	if overlay then overlay:Hide() end
+	lastUnit = nil
+	if overlay then
+		overlay:UnregisterEvent("NAME_PLATE_UNIT_REMOVED")
+		overlay:Hide()
+	end
 	if box then
-		box:Hide()
-		if box.picked then box.picked:Hide() end
+		HideBox(box)
+		if box.picked then HideBox(box.picked) end
 	end
 	if card then card:Hide() end
 end
@@ -1515,6 +1617,9 @@ function ns.DebugInspect()
 	local ok, other = pcall(AddonFrameUnderCursor)
 	print(("  picks: %s; addon frame: %s"):format(under and tostring(under.name or under.group) or "none",
 		ok and other and other.name .. " (" .. other.unmanaged .. ")" or (ok and "none" or "error " .. tostring(other))))
+	local okUnit, unit = pcall(UnitUnderCursor)
+	print(("  unit: %s"):format(okUnit and unit and ("%s, plate %s"):format(tostring((Explain(unit))), tostring(unit.token or "none"))
+		or (okUnit and "none" or "error " .. tostring(unit))))
 	local last = ns.lastTooltipWhy
 	if last then
 		print(("  last tooltip %s: hide %s (%s), %.0f sec ago, page on %s, CineMode %s"):format(tostring(last.name),
@@ -1529,6 +1634,7 @@ function ns.ToggleInspect()
 	end
 	if not overlay then MakeOverlay() end
 	ns.whyPicking, ns.whyLook = true, {}
+	overlay:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 	overlay:Show()
 end
 -- (For the dev copy's test run (WhyTest.lua): the card up on a frame, as a click on it does.)
@@ -1577,6 +1683,7 @@ end
 ns.why = {
 	Explain = Explain, RowEntries = RowEntries, LookAtRows = LookAtRows, LookAway = LookAway,
 	RowItem = RowItem, RowKey = RowKey, FramePage = FramePage, Where = Where, EntryRect = EntryRect, StatusText = StatusText,
+	Picked = function() return picked, card, box, overlay end, -- (tests: Dev/WhyTest.lua)
 	MakeBox = MakeBox, PlaceOver = PlaceOver, ICON = ICON, Columns = Columns,
 	NOTE_FRESH = NOTE_FRESH, NOTE_REFRESH = NOTE_REFRESH,
 }

@@ -1792,7 +1792,7 @@ function ns.NameSizeLine(measure)
 end
 
 -- The lines /cine why gives for a name over a head: its size now and each
--- thing that made it (Why.lua's ExplainOwn calls this with the text, only
+-- thing that made it (Effects.lua's ns.PlateUnitWhy calls this with the text, only
 -- when you point at one). Not on any per-frame path.
 function ns.PlateNameWhyLines(text)
 	local L = ns.L
@@ -1967,7 +1967,6 @@ local function OwnName(plate, alpha, lineAlpha)
 			text = unitFrame:CreateFontString(nil, "OVERLAY")
 			text.dirty = true
 			texts[unitFrame] = text
-			if ns.WhyRegister then ns.WhyRegister(text, ns.L["Name over a head"], "Name Style", ns.PlateNameWhyLines) end
 			text:SetAlpha(ns.plateNameParkAlpha or 0)
 			text:Show()
 			text.drawn = false
@@ -1979,8 +1978,6 @@ local function OwnName(plate, alpha, lineAlpha)
 		text = unitFrame:CreateFontString(nil, "OVERLAY")
 		text.dirty = true
 		texts[unitFrame] = text
-		-- (/cine why on a name: what made its size. Once per text; weak table.)
-		if ns.WhyRegister then ns.WhyRegister(text, ns.L["Name over a head"], "Name Style", ns.PlateNameWhyLines) end
 	end
 	-- (Measured again on reveal, a parked text from alpha 0 to seen: the plate's
 	-- scale is another by now. The user's video 2026-12-15: a name drawn 1.5x for

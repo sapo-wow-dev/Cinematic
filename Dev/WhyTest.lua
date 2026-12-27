@@ -931,3 +931,61 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug whyunits: Inspect on a unit. Nothing on a nameplate can be measured, so Inspect's layer lets the mouse's
+-- motion through where no frame is under it and asks the game which unit is there. One click on an NPC: the card is
+-- that unit's, its nameplate boxed, the click never reached the game (your target stays). Offline: whyunits.lua.
+ns.TestKit.Define({
+	name = "whyunits",
+	key = "whyUnitsTest",
+	title = "Why on a unit",
+	about = "/cine why pick works on a nameplate, a name or a unit: one click on an NPC",
+	needs = "Out of a fight, an NPC near you",
+	cineMode = true,
+	gamepad = false,
+	files = { "UI/Why.lua", "Effects.lua" },
+	finish = function()
+		if ns.whyPicking then ns.ToggleInspect() end
+	end,
+	steps = {
+		{ key = "pick", title = "an NPC's nameplate, name or body, clicked", run = function(r)
+			if not ns.whyPicking then ns.ToggleInspect() end
+			local _, _, _, overlay = ns.why.Picked()
+			local before, seen = UnitGUID("target"), 0
+			local got = r:WaitFor("Point at an NPC's name or nameplate, wait for the gold box, then click it once.", {
+				check = function()
+					if ns.Flag(UnitExists("mouseover")) then seen = seen + 1 end
+					local picked = ns.why.Picked()
+					return picked and picked.unit and picked or nil
+				end })
+			if type(got) ~= "table" then return r:Skip("no unit picked: a unit was under the mouse in " .. seen .. " looks") end
+			local after = UnitGUID("target")
+			local secret = issecretvalue and (issecretvalue(before) or issecretvalue(after))
+			r:Log(("picked: plate %s, layer's motion through %s, motion on %s, a unit under the mouse in %d looks"):format(
+				tostring(got.token or "none"), tostring(overlay.through),
+				tostring(overlay.IsMouseMotionEnabled and overlay:IsMouseMotionEnabled()), seen))
+			r:Sleep(0.6)
+			local picked, card, box = ns.why.Picked()
+			r:Log(("card: %s | %s | %s"):format(Bare(card.title:GetText()), Bare(card.status:GetText()), Bare(card.row:GetText())))
+			local lines = 0
+			for _, line in ipairs(card.lines) do
+				if line:IsShown() then
+					lines = lines + 1
+					r:Log(("   %s | %s"):format(Bare(line.text:GetText()), Bare(line.where:GetText())))
+				end
+			end
+			r:Verdict(picked == got and card:IsShown() and lines > 0, ("the unit's card is up with its reasons (%d)"):format(lines))
+			if got.plate then
+				local over = box.picked and box.picked.overPlate
+				r:Verdict(over ~= nil and over:IsShown() and over.plate == got.plate or got.gone == true,
+					"the box is on its nameplate" .. (got.gone and " (gone from the screen since)" or ""))
+			end
+			if secret then
+				r:Log("the target's id is secret here: not compared")
+			else
+				r:Verdict(before == after, "the click stayed Inspect's: your target is the same")
+			end
+			r:Shot("whyunits card")
+		end },
+	},
+})

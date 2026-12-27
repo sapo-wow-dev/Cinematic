@@ -3688,4 +3688,17 @@ return {
     proof = "/cine debug showpages horde, queue q602f (Forever 71619), 11 Horde NPCs on an Alliance character",
     source = "Tools/tests/show-one-page.md",
   },
+  {
+    id = "forever.frame.motion-off-keeps-unit-and-click",
+    area = "frames",
+    clients = { "forever" },
+    api = { "Frame:SetMouseMotionEnabled", "Frame:EnableMouse", "OnMouseUp", "mouseover", "GetNamePlateForUnit" },
+    when = "a full-screen addon frame (FULLSCREEN_DIALOG) over the world, out of a fight",
+    rule = "A full-screen frame with its mouse motion off and its clicks on leaves the world's mouseover unit (and GetNamePlateForUnit(\"mouseover\")) as it is, and still gets the click itself: OnMouseUp ran, the target did not change. A frame of ours SetAllPoints to the whole nameplate draws round it.",
+    works = { "frame:EnableMouse(true) + frame:SetMouseMotionEnabled(false)", "frame:SetAllPoints(plate)" },
+    status = "tested",
+    tested = "2026-12-27",
+    proof = "/cine debug whyunits, queue q41bf (Forever 71619, Ratchet), shot WoWScrnShot_122726_130116",
+    source = "Tools/tests/why-units.md",
+  },
 }
