@@ -242,6 +242,7 @@ local NOT_KNOWN = {
 	GetCurrentKeyBoardFocus = "Dev/JumpWatch.lua: the focused edit box not recorded",
 	C_MountJournal = "GetMountFromSpell per spell: not recorded", C_NamePlate = "GetNamePlateSize: type-checked, not recorded",
 	C_NamePlateManager = "hit test insets: not recorded", C_GamePad = "retail: the pad's state not recorded",
+	InputUtil = "IsGamepadUIEnabled (ns.PadInUse, each frame since 2026-12-27): read as == true, the stub reads as no; not recorded",
 	C_TooltipInfo = "tooltip data (NPC titles, minimap mouseover): not recorded", C_Weather = "not recorded",
 	C_PvP = "GetZonePVPInfo: not recorded", C_ChatBubbles = "bubbles not recorded",
 	CreateFontFamily = "a font object: not recorded",
