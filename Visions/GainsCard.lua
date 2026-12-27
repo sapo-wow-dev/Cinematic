@@ -113,7 +113,12 @@ local function KindWords()
 	return WORD
 end
 local ORDER = { "mail", "merchant", "trade", "quest", "fight", "craft", "mine", "fish", "gather" }
--- The card's small word and its pieces, one a kind, naming at most `named` items.
+-- A kind's names joined: at most `named` of them (nil: all), then "+N more".
+local function Joined(list, named)
+	if not named or #list <= named then return table.concat(list, ", ") end
+	return table.concat(list, ", ", 1, named) .. ", " .. L["+%d more"]:format(#list - named)
+end
+-- The card's small word and its pieces, one a kind, naming at most `named` of each (nil: SHOWN items, all else).
 local function Pieces(done, named)
 	local word
 	for _, what in ipairs(ORDER) do
@@ -139,14 +144,14 @@ local function Pieces(done, named)
 	table.sort(items, Better)
 	local parts = {}
 	if #items > 0 then
-		named = named or SHOWN
+		local most = math.min(named or SHOWN, SHOWN)
 		local names = {}
-		for i = 1, math.min(named, #items) do names[i] = Item(items[i]) end
-		if #items > named then names[#names + 1] = L["+%d more"]:format(#items - named) end
+		for i = 1, math.min(most, #items) do names[i] = Item(items[i]) end
+		if #items > most then names[#names + 1] = L["+%d more"]:format(#items - most) end
 		parts[1] = table.concat(names, ", ")
 	end
 	for _, list in ipairs({ money, rep, xp, skill }) do
-		if #list > 0 then parts[#parts + 1] = table.concat(list, ", ") end
+		if #list > 0 then parts[#parts + 1] = Joined(list, named) end
 	end
 	return word or (#items > 0 and L["Found"] or L["Gained"]), parts
 end
@@ -416,13 +421,13 @@ local function Show()
 				Away(lane)
 				break
 			end
-			-- (Too long for the screen even alone: fewer items named.)
-			for named = SHOWN - 1, 1, -1 do
-				word, parts = Pieces(done, named)
-				Put_(lane, i == 1 and word or "", parts[i])
+			-- (Too long for the screen even alone: fewer named, items, reputations and skills alike. B252.)
+			for named = #done.gains - 1, 1, -1 do
+				local _, fewer = Pieces(done, named)
+				Put_(lane, i == 1 and word or "", fewer[i])
 				if lane.width <= room then break end
 			end
-			at = 0
+			at = math.min(0, room - lane.width) -- (one name too long by itself: on past the spot, rightward)
 		end
 		lane.at = at
 		lanes[#lanes + 1] = lane
@@ -892,6 +897,7 @@ local function Moving(on)
 			local x, bottom = self:GetRight(), self:GetBottom()
 			if x and bottom and ns.db then
 				ns.db.gainsSpot = { x = x / UIParent:GetWidth(), y = bottom / UIParent:GetHeight() }
+				if ns.Gains.placed then ns.Gains.placed() end -- (the Gains tab's picture follows)
 			end
 		end)
 		frame:Show()

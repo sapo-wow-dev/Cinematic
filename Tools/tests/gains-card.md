@@ -36,6 +36,13 @@ Mail (2026-12-25, the user: "can the gains card show when you get money from mai
 | --- | --- | --- | --- | --- |
 | Q14 | Does mail money come up on the card once the mailbox closes, and if not, which part fails: MAIL_SHOW / MAIL_CLOSED not sent or in another order, the money late, or something in the card's place? | forever | NO: MAIL_CLOSED never came, only PLAYER_INTERACTION_MANAGER_FRAME_HIDE 17. The card waits for MAIL_CLOSED, so it thinks the mailbox is open ("window" in the way 12 s later) and every later gain is held until a loading screen. Fixed 2026-12-25 (uncommitted): the card also closes a window on PLAYER_INTERACTION_MANAGER_FRAME_HIDE (mail, merchant, trade, banks); YES with the fix: the line came 1.8 s after the close, nothing held after | qf441, q96e4 |
 
+Long lines and the picture (2026-12-27, a player: five French goblin factions at once ran off the screen, B252; the Gains tab's picture showed the line bottom right, B253). Both fixed, uncommitted; offline: gainscard.lua, cardpage.lua.
+
+| Q | Question | Client | Status | Proof |
+| --- | --- | --- | --- | --- |
+| Q15 | With the game's text widths, do five reputations stay on the screen, at the starting spot and dragged left, the rest as "+N more"? | forever | YES: one name and +4 more (left edge 142), two and +3 more (left edge 58) | qd4ee |
+| Q16 | Does the Gains tab's picture have its line where the real one comes up, at the starting spot and dragged? | forever | YES: 0.27 across in both, 0.60 in both | qd4ee |
+
 ## Reevaluation before run 10
 - Broke: the lanes plan assumed a shared lane would be short enough; with the game's widths it was wider than the room left of the bars, and the offline stand-in's widths never showed it. Its second shot also came after the lanes had gone.
 - Unknown: with waiting instead of sharing, does items + money sit beside each other on screen and does the skill piece come on the next turn?
@@ -65,3 +72,4 @@ bottom-center bars). Redrawn as one line with no box, left of the bars. Run 4 (q
 | 9 | 2026-12-22 | /cine debug gainscard fadeout (q3759) | Q13: 6 pass | None |
 | 10 | 2026-12-25 | /cine debug gainscard mail (qf441) | Q14: no, and why | Whether trade, merchant and bank closes come on Forever (MERCHANT_CLOSED seen 2026-12-09): the fix covers all of them |
 | 11 | 2026-12-25 | /cine debug gainscard mail (q96e4) | Q14 yes with the fix: 2 pass | Merchant, trade, bank and retail: offline only |
+| 12 | 2026-12-27 | /cine debug gainscard long (qd4ee) | Q15, Q16 yes: 6 pass, all four shots looked at | Retail: offline only |

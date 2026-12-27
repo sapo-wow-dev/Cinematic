@@ -280,6 +280,24 @@ Check("Dungeon cleared as a souls banner: no look lines", not P.look.frame:IsSho
 P.Go("gains")
 P.moveGains:GetScript("OnClick")(P.moveGains)
 Check("Gains: Move", ns.Gains.State().moving and true or false)
+-- (B253: the picture's line is where the real one comes up, and follows a drag at once.)
+local RealSpot, spotNow = ns.Gains.Spot, nil
+ns.Gains.Spot = function() return spotNow[1] * UIParent:GetWidth(), spotNow[2] * UIParent:GetHeight(), spotNow[3] end
+-- (The stand-in's screen is 100 x 20.)
+local realWidth, realHeight = UIParent.GetWidth, UIParent.GetHeight
+UIParent.GetWidth, UIParent.GetHeight = function() return 1365 end, function() return 768 end -- luacheck: ignore 122
+local putX, putY, putScale
+P.gainsLine.SetPoint = function(_, _, _, _, x, y) putX, putY = x, y end
+P.gainsLine.SetScale = function(_, k) putScale = k end
+for _, case in ipairs({ { 0.5, 0.5, "yours" }, { 0.95, 0.9, "yours" }, { 0.6, 0.01, "left" }, { 0.99, 0.01, "gamepad" }, { 0.7, 0.3, "above" } }) do
+	spotNow = case
+	ns.Gains.placed()
+	local x, y = putX * putScale / ns.CARD_WIDTH, putY * putScale / 220
+	Check(("Gains' picture: %s at %.2f, %.2f"):format(case[3], case[1], case[2]), math.abs(x - case[1]) < 0.02
+		and (case[3] == "left" or case[3] == "gamepad" or math.abs(y - case[2]) < 0.05) and y > 0 and y < 1, ("%.2f, %.2f"):format(x, y))
+end
+ns.Gains.Spot = RealSpot
+UIParent.GetWidth, UIParent.GetHeight = realWidth, realHeight -- luacheck: ignore 122
 P.Go("home")
 Check("...put down on leaving", not ns.Gains.State().moving)
 -- The picture's bars are always up: a top bar card is in them, big enough to read, whatever your letterbox (qa26d: with

@@ -158,6 +158,54 @@ ns.TestKit.Define({
 			r:Sleep(1.2)
 			ns.TestKit.CloseSettings()
 		end },
+		{ key = "long", title = "a long line, and the picture's spot", seconds = 16, run = function(r)
+			if not Ready(r) then return end
+			if not Steps.Cine(r, true, { keep = "cine" }) then return end
+			-- (B252: the player's five goblin factions at once, with the game's own text widths.)
+			local names = { "Cartel Gentepression", "Baie-du-Butin", "Long-Guet", "Gadgetzan", "Cabestan" }
+			for _, spot in ipairs({ false, { x = 0.32, y = 0.1 } }) do
+				local label = spot and "dragged left" or "starting spot"
+				r:Set("gainsSpot", spot or nil)
+				ns.Gains.Clear()
+				for _, name in ipairs(names) do ns.Gains.Add({ kind = "rep", name = name, amount = 50 }) end
+				ns.Gains.Finish()
+				ns.Gains.Tick()
+				r:Sleep(0.6)
+				Where(r, label)
+				r:Verdict(Lanes(r, label) == 1, label .. ": five reputations on one line")
+				r:Shot(label .. ", five reputations")
+				r:Sleep(1.2)
+			end
+			-- (B253: the Gains tab's picture against the real spot, both as a share of their screen.)
+			ns.OpenOptions("Card Gains")
+			r:Sleep(1)
+			local P = ns.cardPages and ns.cardPages["Card Vision"]
+			local line, picture = P and P.gainsLine, P and P.pictureFrame
+			if not (line and picture and line:IsVisible()) then
+				r:Fail("the Gains tab's picture isn't up")
+				ns.TestKit.CloseSettings()
+				return
+			end
+			for _, spot in ipairs({ false, { x = 0.6, y = 0.5 } }) do
+				local label = spot and "picture, dragged" or "picture, starting spot"
+				r:Set("gainsSpot", spot or nil)
+				P.Layout()
+				r:Sleep(0.3)
+				local x, y, rule = ns.Gains.Spot()
+				local k = line:GetEffectiveScale() / picture:GetEffectiveScale()
+				local px = (line:GetRight() * k - picture:GetLeft()) / picture:GetWidth()
+				local py = (line:GetBottom() * k - picture:GetBottom()) / picture:GetHeight()
+				local left = ns.ScreenRect()
+				local sx, sy = (x - left) / select(3, ns.ScreenRect()), y / UIParent:GetHeight()
+				r:Log(("%s: rule %s, line scale %s"):format(label, rule, Steps.Show(line:GetScale())))
+				r:Verdict(math.abs(px - sx) < 0.05 and math.abs(py - sy) < 0.1,
+					("%s: at %.2f, %.2f of the picture, %.2f, %.2f of the screen"):format(label, px, py, sx, sy))
+				r:Shot(label)
+				r:Sleep(1.2)
+			end
+			ns.TestKit.CloseSettings()
+			ns.Gains.Clear()
+		end },
 		{ key = "lines", title = "the game's own lines", run = function(r)
 			if not Ready(r) then return end
 			local link = "|cffffffff|Hitem:2589::::|h[Linen Cloth]|h|r"

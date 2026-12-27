@@ -444,6 +444,34 @@ for _ = 1, 60 do
 end
 Check("...and every piece had its turn", seen:find("Skinning") ~= nil and seen:find("14", 1, true) ~= nil
 	and #G.State().ready == 0 and #G.State().lanes == 0, #G.State().ready)
+
+-- Many of one kind at once (B252, a player's French goblin factions): cut to what fits, at every spot; said whole with room.
+local GOBLINS = { "Cartel Gentepression", "Baie-du-Butin", "Long-Guet", "Gadgetzan", "Cabestan" }
+UIParent.GetWidth = function() return 1365 end -- luacheck: ignore
+for _, kind in ipairs({ "rep", "skill" }) do
+	local off, short, whole = nil, 0, 0
+	for _, spot in ipairs({ 200, 300, 420, 600, 900, 1300 }) do
+		for n = 1, #GOBLINS do
+			Reset()
+			db.gainsSpot = { x = spot / 1365, y = 0.02 }
+			for i = 1, n do G.Add({ kind = kind, name = GOBLINS[i], amount = 50 }) end
+			G.Finish()
+			G.Tick()
+			local lane = G.State().lanes[1]
+			local text = lane and lane.line:GetText() or ""
+			local left = lane and spot - lane.at - lane.width
+			if not left or left < 0 or spot - lane.at > 1365 then off = off or (spot .. ", " .. n .. ": " .. tostring(left)) end
+			local more = tonumber(text:match("%+(%d+) more"))
+			local named = 0
+			for i = 1, n do if text:find(GOBLINS[i], 1, true) then named = named + 1 end end
+			if named + (more or 0) ~= n or named < 1 then off = off or (spot .. ", " .. n .. " miscounted: " .. text) end
+			if more then short = short + 1 else whole = whole + 1 end
+		end
+	end
+	Check(kind .. ": never off the screen, at any spot, none lost from the count", off == nil, off)
+	Check("...cut only where it must be", short > 0 and whole > 0, short .. " cut, " .. whole .. " whole")
+end
+db.gainsSpot = nil
 Reset()
 UIParent.GetWidth = function() return 2000 end -- luacheck: ignore
 _G.MainActionBar = realBar

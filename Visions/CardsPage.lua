@@ -659,13 +659,32 @@ function ns.CreateCardsPanel(kit)
 			stage:SetPoint("TOPLEFT")
 		end,
 		draw = function(_, t) return Draw(t) end })
-	-- Gains' words: its lines as they sit by your bars.
+	-- Gains' words: its line where it comes up on your screen (B253).
 	gainsWords = CreateFrame("Frame", nil, picture)
 	gainsWords:SetAllPoints()
 	do
-		local money, small, skill = Words(gainsWords, "GameFontHighlight", "BOTTOMRIGHT"), Words(gainsWords, "GameFontHighlightSmall", "RIGHT"),
-			Words(gainsWords, "GameFontHighlight", "RIGHT")
-		money:SetPoint("BOTTOMRIGHT", -18, 44)
+		local line = CreateFrame("Frame", nil, gainsWords)
+		line:SetSize(1, 16)
+		local money, small, skill = Words(line, "GameFontHighlight", "RIGHT"), Words(line, "GameFontHighlightSmall", "RIGHT"),
+			Words(line, "GameFontHighlight", "RIGHT")
+		P.gainsLine = line -- (the tests')
+		local function Wide(text) return tonumber(text:GetStringWidth()) or 0 end
+		-- The real line's spot, as a share of the screen. No room left of it: smaller, then moved right.
+		local function PutLine()
+			if not ns.Gains then return end
+			local x, y, rule = ns.Gains.Spot()
+			local left, floor_, width, height = ns.ScreenRect()
+			local right = (x - left) / width * W
+			-- (In the bottom bar, unless you dragged it or it's over your action bars.)
+			local mid = (rule == "yours" or rule == "above") and (y - floor_ + 12) / height * HEIGHT or BAR / 2
+			local long = math.max(Wide(money) + 10 + Wide(small) + 26 + Wide(skill), 1)
+			local k = math.min(1, math.max(0.6, (right - 6) / long))
+			right = math.min(math.max(right, long * k + 6), W - 6)
+			mid = math.min(math.max(mid, 10), HEIGHT - 10)
+			line:SetScale(k)
+			line:ClearAllPoints()
+			line:SetPoint("RIGHT", gainsWords, "BOTTOMLEFT", right / k, mid / k)
+		end
 		small:ClearAllPoints()
 		small:SetPoint("RIGHT", money, "LEFT", -10, 0)
 		skill:ClearAllPoints()
@@ -677,6 +696,7 @@ function ns.CreateCardsPanel(kit)
 			money:SetText(_G.GetCoinText and _G.GetCoinText(21400, " ") or "2g 14s")
 			small:SetText(L["Money"])
 			skill:SetText(L["Skinning"] .. " 74")
+			PutLine()
 		end
 	end
 
@@ -1654,7 +1674,7 @@ function ns.CreateCardsPanel(kit)
 	Slide(place, L["No bar size"], "Size", { min = 14, max = 1000, step = 1, fmt = "%d", tip = L["How tall the words are with no bars up."], when = InBar })
 
 	-- Gains -------------------------------------------------------------------------------------------------------------
-	if ns.Gains then ns.Gains.page = canvas end
+	if ns.Gains then ns.Gains.page, ns.Gains.placed = canvas, P.Layout end
 	kit.RecordKey(content, "gainsQuality")
 	local kinds = P.Card({ when = InGains })
 	for _, row in ipairs(ns.GAINS_ROWS or {}) do kinds:Line(L[row[2]], { switch = { key = row[1], tip = L[row[3]] } }) end
