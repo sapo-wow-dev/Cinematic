@@ -793,6 +793,15 @@ local function Summary(lines)
 	return summary
 end
 
+-- Each Performance mode lever on (Lighter) or not, now: { [key] = true or false }.
+local function LeverPaces()
+	local paces = {}
+	for _, lever in ipairs(ns.PERF_LEVERS or {}) do
+		paces[lever.key] = ns.db and ns.db[lever.key] and true or false
+	end
+	return paces
+end
+
 function ns.StopProfile()
 	if not run then
 		return false
@@ -807,6 +816,13 @@ function ns.StopProfile()
 		ns.Log("cpu", line)
 	end
 	ns.lastProfile = Summary(lines)
+	-- (The pace each lever's loop was recorded at, "changed" when switched on the way: its card,
+	-- ProfilerPage.lua DrawPerf, halved a cost already measured at Lighter. 2026-12-27.)
+	local paces = LeverPaces()
+	for key, lighter in pairs(paces) do
+		if lighter ~= run.lighter[key] then paces[key] = "changed" end
+	end
+	ns.lastProfile.lighter = paces
 	-- (Chat up through CineMode for a while, so the line saying it's done is seen.)
 	if ns.PeekChat then ns.PeekChat(DEFAULT_CHAT_FRAME, 15) end
 	if run.quiet then
@@ -858,7 +874,7 @@ function ns.StartProfile(seconds, quiet, deep)
 	run = {
 		frames = 0, elapsed = 0, frameMs = 0, worst = 0, spikes = { [1] = 0, [5] = 0, [16] = 0 },
 		game = { addon = 0, overall = 0, app = 0 }, gameFrames = 0, gameSpikes = {}, worstGap = 0,
-		startState = State(), quiet = quiet, deep = deep,
+		startState = State(), quiet = quiet, deep = deep, lighter = LeverPaces(),
 		kids = {}, slow = {}, startedAt = GetTime(), sinceLogin = GetTime() - loadedAt,
 		frameNow = { n = 0 }, framePrev = { n = 0 }, owners = {}, gameOwners = {}, spikeFrames = {},
 		small = { n = 0, ms = 0, byName = {} },

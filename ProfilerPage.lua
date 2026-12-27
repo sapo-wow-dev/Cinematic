@@ -1669,14 +1669,21 @@ function ns.CreateProfilerPanel(kit)
 			local ms = perfCosts[lever.key]
 			local one = perfCards[i]
 			local lighter = one.check:GetChecked()
-			if ms then
+			-- (Lighter while it recorded: that is what Lighter costs, not to be halved again.
+			-- nil: a recording from before it was kept, read as Full pace. Switched on the way:
+			-- a figure for neither pace, so none.)
+			local was = last and last.lighter and last.lighter[lever.key]
+			if ms and was ~= "changed" then
 				known = true
-				sum = sum + ms
-				if lighter then
-					saved = saved + ms * (1 - LIGHTER)
-					one.cost:SetText(("|cff9a9a9a%.3f|r  >  |cff5fd35f%s|r"):format(ms, L["about %.3f ms a frame"]:format(ms * LIGHTER)))
+				local now = ms
+				if lighter and not was then now = ms * LIGHTER elseif was and not lighter then now = ms / LIGHTER end
+				sum = sum + now
+				if lighter then saved = saved + now / LIGHTER - now end
+				local color = lighter and "|cff5fd35f" or "|cffffd100"
+				if now ~= ms then
+					one.cost:SetText(("|cff9a9a9a%.3f|r  >  %s%s|r"):format(ms, color, L["about %.3f ms a frame"]:format(now)))
 				else
-					one.cost:SetText("|cffffd100" .. L["%.3f ms a frame"]:format(ms) .. "|r")
+					one.cost:SetText(color .. L["%.3f ms a frame"]:format(ms) .. "|r")
 				end
 			else
 				one.cost:SetText("|cff9a9a9a" .. L["Record on the Recording tab to see what it costs."] .. "|r")
@@ -1687,7 +1694,7 @@ function ns.CreateProfilerPanel(kit)
 		if not known then
 			perfTotal:SetText("|cff9a9a9a" .. L["Record on the Recording tab to see what these three cost."] .. "|r")
 		elseif saved > 0 then
-			perfTotal:SetText(("%s  |cff5fd35f%s|r"):format(L["These three: %.3f ms a frame"]:format(sum - saved),
+			perfTotal:SetText(("%s  |cff5fd35f%s|r"):format(L["These three: %.3f ms a frame"]:format(sum),
 				L["(about %.3f ms saved)"]:format(saved)))
 		else
 			perfTotal:SetText(L["These three: %.3f ms a frame"]:format(sum))
