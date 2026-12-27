@@ -22,9 +22,13 @@
 --             (proven, run 10 q44a9)
 --   6 ladder  the picks of 2026-12-25 (Tools/plate-distance-ladder-plan.md): the tabs' new rows shot, both
 --             render distances set and put back, Show within 15 as you walk up to a friendly NPC in CineMode
+--   7 fighting Friendly players: Fighting (Tools/fighting-friends-plan.md): the page's line shot; near players who
+--             fight mobs, whose plate is up and when, their target, whether UNIT_FLAGS says it; what a city asks
+--             for if you start in one; the cost on and off
 -- Settings put back at the end (your rows, switches, CineMode as it was).
 -- Into CinematicDB.plateRangeTestLog. Dev copy only.
 local _, ns = ...
+local Steps = ns.TestSteps
 -- (Step 4's: the kinds' ticks emptied, the row on.)
 local KIND_PREFIXES = { "plateAlways", "plateGroup", "plateCombat", "plateCombatPvP", "plateCinematic", "plateInCities",
 	"plateInInstances", "plateInPvP", "plateInBGs", "plateTargetEnemy", "plateTargetFriendly" }
@@ -509,6 +513,175 @@ ns.TestKit.Define({
 			if #bad > 0 then r:Log("wrong: " .. table.concat(bad, "; ")) end
 			r:Verdict(next(crossed) ~= nil, "a friendly NPC crossed 15 yards")
 			r:Verdict(shown > 0 and hidden > 0 and wrong == 0, "near ones shown, far ones hidden")
+		end },
+		{ key = "fighting", title = "Friendly players: Fighting, on real players", run = function(r)
+			local F, ROW = ns.PlateFighting, "FriendsFighting"
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first" })
+			-- The page, its line open.
+			r:Verdict(ns.OpenSettingByKey("row:plate:" .. ROW) and true or false, "the line is found on Nameplates & Names")
+			r:Sleep(1)
+			local P = ns.showPages and ns.showPages.Nameplates
+			local line = P and P.lineOf.fighting
+			-- (Found in a folded section, it unfolds: Tools/offline/findfolded.lua.)
+			r:Verdict(line ~= nil and ns.Flag(line:IsVisible()) or false, "the Fighting line is on screen")
+			if line then P.OpenSide(line, "plates", true) end
+			r:Sleep(1)
+			r:Shot("Nameplates & Names, Friendly players: Fighting", { behind = SettingsPanel })
+			ns.TestKit.CloseSettings()
+			-- That line alone, in the open world and in your fights: every other friendly player's row off, rules too.
+			r:Set("handlePlates", true)
+			r:Set("followFriendlyPlates", false)
+			r:Set("plateWithinFriendly", 0)
+			local rules = {}
+			for key, rule in pairs(type(ns.db.frameRules) == "table" and ns.db.frameRules or {}) do rules[key] = rule end
+			for _, row in ipairs({ "Friends", "GroupMembers", "RecentAllies", "TRP3Players", ROW }) do
+				for _, prefix in ipairs(KIND_PREFIXES) do
+					if ns.db[prefix .. row] then r:Set(prefix .. row, false) end
+				end
+				rules["plate:" .. row] = nil
+			end
+			r:Set("frameRules", rules)
+			r:Set("plateCinematic" .. ROW, true)
+			r:Set("plateCombat" .. ROW, true)
+			CineOn(r)
+			r:Sleep(3)
+			local wants = ns.plates.friendWants
+			local function City()
+				local place = ns.GetPlaceType()
+				wants.at = -math.huge
+				ns.plates.FriendWants(ns.PlateSuffix())
+				r:Log(("place %s: the line asks for plates %s, bars %s; all of friendly players' plates %s"):format(tostring(place or "open world"),
+					tostring(wants.fighting), tostring(wants.fightingBody), tostring(wants.shownPlayers)))
+				r:Verdict((wants.fighting and true or false) == (place ~= "city"), place == "city" and "in a city it asks for no plates"
+					or "out of a city it asks for them")
+			end
+			if ns.GetPlaceType() == "city" then City() end
+			-- Every friendly player's plate, five times a second: when they fight, with whom, how the game says it, what shows.
+			local seen, n = {}, { up = 0, idle = 0, wrong = 0, hostile = 0, noTarget = 0, friendTarget = 0, group = 0, secret = 0,
+				eventStart = 0, eventEnd = 0, lookStart = 0, lookEnd = 0, fades = 0, flags = 0 }
+			local bad, holds = {}, {}
+			local settle = math.max(ns.FadeInTime(), ns.FadeOutTime()) + 0.6
+			local function Fights(unit)
+				local ok, yes = pcall(UnitAffectingCombat, unit)
+				if not ok or (issecretvalue and issecretvalue(yes)) then n.secret = n.secret + 1 return nil end
+				return yes == true
+			end
+			local function Turned(rec, fights, how)
+				rec.fights, rec.at = fights, GetTime()
+				local key = how .. (fights and "Start" or "End")
+				n[key] = n[key] + 1
+				rec.ended, rec.fell = not fights and rec.at or nil, nil
+			end
+			local watch = CreateFrame("Frame")
+			watch:RegisterEvent("UNIT_FLAGS")
+			watch:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+			watch:SetScript("OnEvent", function(_, event, unit)
+				if issecretvalue and issecretvalue(unit) then return end
+				local rec = unit and seen[unit]
+				if not rec then return end
+				if event == "NAME_PLATE_UNIT_REMOVED" then seen[unit] = nil return end
+				n.flags = n.flags + 1
+				local fights = Fights(unit)
+				if fights ~= nil and fights ~= rec.fights then Turned(rec, fights, "event") end
+			end)
+			local function Look()
+				local now = GetTime()
+				local heal = ns.HealVisionPlatesOn and ns.HealVisionPlatesOn()
+				for _, each in ipairs(Plates()) do
+					local unit = each.unit
+					if ns.PlateKind(unit) == "Friends" and not IsTarget(unit) then
+						local fights, rec = Fights(unit), seen[unit]
+						if fights ~= nil and not rec then
+							rec = { fights = fights, at = now }
+							seen[unit] = rec
+						elseif fights ~= nil and fights ~= rec.fights then
+							Turned(rec, fights, "look")
+						end
+						local body = Steps.Num(ns.PlateBodyLevel(unit, each.plate))
+						if rec and body then
+							local rest = now - rec.at
+							if rec.fights then
+								local with = unit .. "target"
+								if not ns.Flag(UnitExists(with)) then n.noTarget = n.noTarget + 1
+								elseif ns.Flag(UnitCanAttack(unit, with)) then n.hostile = n.hostile + 1
+								else n.friendTarget = n.friendTarget + 1 end
+								if ns.Flag(UnitInParty(unit)) or ns.Flag(UnitInRaid(unit)) then n.group = n.group + 1 end
+							end
+							-- (How long it stayed whole after their fight, seen from its end to nothing.)
+							if rec.ended then
+								if not rec.fell and body < 0.97 then rec.fell = now - rec.ended end
+								if body <= 0.03 and rec.fell then
+									holds[#holds + 1], n.fades, rec.ended = rec.fell, n.fades + 1, nil
+								end
+							end
+							local want = rec.fights and rest > settle and 1 or not rec.fights and rest > 3.4 + settle and 0 or nil
+							if want and not (want == 0 and heal) then
+								local key = want == 1 and "up" or "idle"
+								n[key] = n[key] + 1
+								if math.abs(body - want) > 0.05 then
+									n.wrong = n.wrong + 1
+									if #bad < 6 then bad[#bad + 1] = ("%s fights %s for %.1f s, plate at %.2f, the line's level %s"):format(unit,
+										tostring(rec.fights), rest, body, Steps.Show((F.State(unit)))) end
+								end
+							end
+						end
+					end
+				end
+			end
+			local shot
+			local function Done() return n.up >= 8 and n.idle >= 8 and n.hostile > 0 and n.fades >= 1 end
+			local function Enough()
+				Look()
+				if n.up >= 3 and n.hostile > 0 and not shot then return true end
+				return Done()
+			end
+			local ASK = "Stand where other players of your side fight mobs, outside a city. Don't target them."
+			local _, answer = r:WaitFor(ASK, { check = Enough, buttons = { "Nobody fights here" } })
+			if answer ~= "Nobody fights here" then
+				shot = true
+				r:Shot("CineMode: the plate of the player who fights is up")
+				if not Done() then
+					r:WaitFor("Stay near them till their fight is over", { check = Enough, buttons = { "Nobody fights here" } })
+				end
+			end
+			watch:UnregisterAllEvents()
+			r:Log(("looks: fighting %d, not fighting %d, wrong %d; Heal Vision's plates %s"):format(n.up, n.idle, n.wrong,
+				tostring(ns.HealVisionPlatesOn and ns.HealVisionPlatesOn())))
+			r:Log(("while fighting, their target: hostile %d, friendly %d, none %d; in your group %d; reads kept from us %d"):format(n.hostile,
+				n.friendTarget, n.noTarget, n.group, n.secret))
+			r:Log(("UNIT_FLAGS said %d starts and %d ends; found only by looking: %d and %d; it came %d times (this test asks the line itself 5 times a second)"):format(n.eventStart,
+				n.eventEnd, n.lookStart, n.lookEnd, n.flags))
+			table.sort(holds)
+			r:Log(("whole after their fight: %s s"):format(#holds > 0 and ("%.1f to %.1f"):format(holds[1], holds[#holds]) or "none seen"))
+			if #bad > 0 then r:Log("wrong: " .. table.concat(bad, "; ")) end
+			if ns.GetPlaceType() ~= "city" and not InCombatLockdown() then City() end
+			if n.up > 0 then
+				r:Verdict(n.hostile > 0, "a friendly player seen fighting a hostile one or a mob")
+				r:Verdict(n.idle > 0 and n.wrong == 0, "the fighting ones' plates up, the others' not")
+				if #holds > 0 then r:Verdict(holds[1] > 2.5 and holds[#holds] < 4, "about 3 s more, then it fades") end
+			end
+			if #holds == 0 then
+				-- (Nothing to judge, not a FAIL: q1836, run in Stormwind.)
+				r:Skip(n.up > 0 and "no fight's end seen: the 3 s not tested" or "nobody fought near you: real fights not tested")
+			end
+			-- What it costs here, the same plates with the line on and off.
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight" })
+			local function Cost()
+				local plates = Plates()
+				local start = debugprofilestop()
+				for _ = 1, 50 do
+					for _, each in ipairs(plates) do ns.RefreshPlateAlpha(each.plate) end
+				end
+				return (debugprofilestop() - start) / 50, #plates
+			end
+			local on, count = Cost()
+			r:Set("plateCinematic" .. ROW, false)
+			r:Set("plateCombat" .. ROW, false)
+			r:Sleep(settle + 1)
+			local off, after = Cost()
+			r:Log(("a pass over the plates: %.3f ms with the line on (%d plates), %.3f ms off (%d plates)"):format(on, count, off, after))
+			local _, _, listens = F.State("none")
+			r:Verdict(not listens, "off: it hears no events")
 		end },
 	},
 })

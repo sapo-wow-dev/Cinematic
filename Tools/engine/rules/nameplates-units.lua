@@ -1960,4 +1960,17 @@ return {
     proof = "/cine debug dungeonplates realname, queue q490e (retail 12.1.7 71586, Windrunner Spire): name 1 with it, 0 without, 1 again; the other plates none",
     source = "Tools/tests/dungeon-enemy-plates.md",
   },
+  {
+    id = "forever.plate.friendly-player-in-combat",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "UnitAffectingCombat", "UNIT_FLAGS" },
+    when = "a friendly player's nameplate unit in the open world, you not fighting",
+    rule = "UnitAffectingCombat(plateUnit) reads plain, true while that player fights (their target hostile in 55 of 58 looks) and false for the ones who don't. UNIT_FLAGS came before a look every 0.2 s in none of 4 changes (2 starts, 2 ends): don't count on it alone, look on a timer too. Whether it comes at all wasn't logged.",
+    works = { "UnitAffectingCombat(plateUnit) on a slow timer" },
+    status = "tested",
+    tested = "2026-12-27",
+    proof = "/cine debug platerange fighting, queue q2f8a (Forever 71619, Elwynn Forest)",
+    source = "Tools/tests/fighting-friends.md",
+  },
 }

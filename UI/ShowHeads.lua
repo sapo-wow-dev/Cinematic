@@ -26,6 +26,7 @@ local function People()
 		{ "group", L["Group members"], "GroupMembers", "GroupMembers" },
 		{ "gminions", L["Minions"], "GroupMinions", "GroupMinions", "group" },
 		{ "friends", L["Friendly players"], "Friends", "Friends" },
+		{ "fighting", L["Fighting"], "FriendsFighting", "FriendsFighting", "friends" },
 		{ "fminions", L["Minions"], "FriendlyMinions", "FriendlyMinions", "friends" },
 	}
 	if ns.RECENT_ALLIES_ON then friendly[#friendly + 1] = { "allies", L["Recent allies"], "RecentAllies", "RecentAllies" } end
@@ -54,12 +55,13 @@ end
 local SHORT = { near = L["Nearby"], enemies = L["Players"], eminions = L["Minions"], hostile = L["Hostile"], minor = L["Minor"],
 	neutral = L["Neutral"], nminor = L["Minor"], critters = L["Critters"], group = L["Group"], gminions = L["Minions"], friends = L["Players"],
 	fminions = L["Minions"], allies = L["Allies"], trp = L["TRP3 players"], pet = L["Your pet"], self = L["You"], npcs = L["NPCs"],
-	service = L["Service"] }
+	service = L["Service"], fighting = L["Fighting"] }
 ns.OnLanguage(function() for id, words in pairs(SHORT) do SHORT[id] = L[words] end end)
 -- (Off in the game's options, said on its own line only: most people don't care, the user, 2026-12-27.)
 local QUIET = { critters = true }
 -- In dungeons and raids a friendly kind's plates are all on or all off: the setting each goes by.
 local INSIDE = { Friends = "Friends", GroupMembers = "Friends", RecentAllies = "Friends", TRP3Players = "Friends",
+	FriendsFighting = "Friends",
 	FriendlyMinions = "FriendlyMinions", GroupMinions = "FriendlyMinions", MyPet = "FriendlyMinions",
 	FriendlyNPCs = "FriendlyNPCs", ServiceNPCs = "FriendlyNPCs" }
 local GROUPED = { GroupMembers = true, GroupMinions = true }
@@ -67,7 +69,7 @@ local OWN = {}
 for _, kind in ipairs(ns.PLATE_OWN_PART_KINDS) do OWN[kind] = true end
 -- Whose parts a person's plate has.
 local PARTS_OF = { target = "EnemyNPCs", mouse = "EnemyNPCs", near = "EnemyNPCs", pet = "FriendlyMinions", group = "Friends",
-	gminions = "FriendlyMinions", allies = "Friends", trp = "Friends", service = "FriendlyNPCs" }
+	gminions = "FriendlyMinions", allies = "Friends", trp = "Friends", fighting = "Friends", service = "FriendlyNPCs" }
 
 local function InsideValue(kind)
 	if S.Held(TAB .. "Instances") then return "hide" end
@@ -179,10 +181,10 @@ end)
 -- Which of them a line needs, by its place in its group's list.
 local NEEDS = {
 	plates = { enemies = { 1 }, eminions = { 1, 2 }, near = { 1 }, hostile = { 1 }, minor = { 1, 3 }, neutral = { 1 }, nminor = { 1, 3 },
-		friends = { 1 }, group = { 1 }, allies = { 1 }, trp = { 1 }, pet = { 1, 2 }, fminions = { 1, 2 }, gminions = { 1, 2 },
+		friends = { 1 }, group = { 1 }, allies = { 1 }, trp = { 1 }, fighting = { 1 }, pet = { 1, 2 }, fminions = { 1, 2 }, gminions = { 1, 2 },
 		npcs = { 1 }, service = { 1 } },
 	names = { enemies = { 1 }, eminions = { 2 }, critters = { 3 }, hostile = { 4 }, neutral = { 4 }, friends = { 1 }, group = { 1 },
-		allies = { 1 }, trp = { 1 }, fminions = { 2 }, gminions = { 2 }, self = { 3 }, npcs = { 1 }, service = { 1 } },
+		allies = { 1 }, trp = { 1 }, fighting = { 1 }, fminions = { 2 }, gminions = { 2 }, self = { 3 }, npcs = { 1 }, service = { 1 } },
 }
 local NPC_CHOICES = { { "NPC_NAMES_DROPDOWN_TRACKED", "Quest NPCs" }, { "NPC_NAMES_DROPDOWN_HOSTILE", "Hostile and Quest NPCs" },
 	{ "NPC_NAMES_DROPDOWN_INTERACTIVE", "Hostile, Quest, and Interactive NPCs" }, { "NPC_NAMES_DROPDOWN_ALL", "All NPCs" },
@@ -562,6 +564,16 @@ local function Build(P, page)
 			end
 		end
 		line.sub.host.openSection = nil
+		-- (Found, /cine find row:plate:Friends: its section unfolded, as a click on the heading does. The page opened with
+		-- the section folded and the glow on a hidden line, every line's, 2026-12-27.)
+		line.openWhenHidden = true
+		line.openSection = function()
+			if Unfolded(group) then return end
+			Fold(group, true)
+			if card.open and card.open.group.key ~= "" and card.open.group ~= group then card.open = nil end
+			P.Layout()
+			kit.Refresh()
+		end
 		return line
 	end
 	function P.OpenSide(line, side, stay)
@@ -793,7 +805,7 @@ local function Build(P, page)
 	local render = page.render
 	local far = {}
 	-- (Whose lines go by each: with none of them ever showing, its distance does nothing, and is dimmed.)
-	local GOES_BY = { Enemy = { "near" }, Friendly = { "friends", "fminions", "allies", "trp" }, NPCs = { "npcs", "service" } }
+	local GOES_BY = { Enemy = { "near" }, Friendly = { "friends", "fighting", "fminions", "allies", "trp" }, NPCs = { "npcs", "service" } }
 	local function Moves(group)
 		for _, id in ipairs(GOES_BY[group]) do
 			local line = P.lineOf[id]
@@ -1404,7 +1416,7 @@ local CROWD = {
 	nminor = { "animal", Animal, YELLOW, {} }, critters = { "animal", Animal, { 0.79, 0.79, 0.69 }, {} },
 	group = { "friend", Friend, GREEN, { "friends" } }, gminions = { "animal", Animal, GREEN, { "fminions" } },
 	friends = { "friend", Friend, BLUE, {} }, fminions = { "animal", Animal, BLUE, {} }, allies = { "friend", Friend, BLUE, { "friends" } },
-	trp = { "friend", Friend, BLUE, { "friends" } }, pet = { "animal", Animal, GREEN, { "fminions" } },
+	fighting = { "friend", Friend, BLUE, { "friends" } }, trp = { "friend", Friend, BLUE, { "friends" } }, pet = { "animal", Animal, GREEN, { "fminions" } },
 	self = { "you", function() return UnitName("player") end, GREEN, {} },
 	npcs = { "npc", Host, GREEN, {} }, service = { "npc", Host, GREEN, { "npcs" } },
 }
@@ -1415,7 +1427,7 @@ local FLOOR = 16 -- (their feet, over the frame's bottom)
 local STAND = { [0] = { 1, 0 }, [5] = { 1, 0 }, [10] = { 0.9, 5 }, [15] = { 0.81, 10 }, [20] = { 0.73, 14 }, [30] = { 0.62, 20 }, [40] = { 0.53, 25 } }
 -- Which kind's distance a line goes by. (Your target, group and pet keep to their own rows; Mouseover only adds.)
 local BY = { near = "Enemy", friends = "Friends", fminions = "FriendlyMinions", allies = "Friends", trp = "Friends",
-	npcs = "FriendlyNPCs", service = "FriendlyNPCs" }
+	fighting = "Friends", npcs = "FriendlyNPCs", service = "FriendlyNPCs" }
 ns.ShowScenes = ns.ShowScenes or {}
 ns.ShowScenes.Nameplates = function(stage, D)
 	local P = stage.P
@@ -1506,7 +1518,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 		local list = {}
 		for _, group in ipairs(page.groups) do
 			for _, who in ipairs(group.key == key and group.people or {}) do
-				local under = who.key == "eminions" or who.key == "gminions" or who.key == "fminions"
+				local under = who.key == "eminions" or who.key == "gminions" or who.key == "fminions" or who.key == "fighting"
 				if not SKIP[who.key] and P.lineOf[who.key] then list[#list + 1] = { who.key, (under and "    " or "") .. P.lineOf[who.key].label } end
 				if who.key == "enemies" and not ns.isRetail then list[#list + 1] = { "unflagged", "    " .. L["Not PvP flagged"] } end
 			end
@@ -1695,7 +1707,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 			alone:SetText(titled and title or name)
 			alone:SetTextColor(pale[1], pale[2], pale[3])
 			local under = not bar and (not titled and title
-				or (id == "friends" or id == "group") and page.guild and S.Up(page.guild, facts) and "<Kirin Tor>"
+				or (id == "friends" or id == "group" or id == "fighting") and page.guild and S.Up(page.guild, facts) and "<Kirin Tor>"
 				or id == "trp" and (DB().nameTRP3FullTitle and (ns.HordeHere() and "Elder of Mulgore" or "Lady of Darkshire") or DB().nameTRP3Guild and "<Night Watch>")) or nil
 			small:SetShown(under and true or false)
 			small:SetText(under or "")
@@ -1709,7 +1721,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 			local icon, up = bits.icon[1], page.icons
 			local role = id == "group" and S.Up(up["plateicon:RoleTank"], facts)
 			local class = id == "enemies" and S.Up(up["plateicon:ClassEnemy"], facts)
-				or (id == "friends" or id == "group" or id == "allies" or id == "trp") and S.Up(up["plateicon:ClassFriendly"], facts)
+				or (id == "friends" or id == "group" or id == "allies" or id == "trp" or id == "fighting") and S.Up(up["plateicon:ClassFriendly"], facts)
 			local there = bar and not S.Held("handlePlateIcons") and (role or class) or false
 			icon:SetShown(there)
 			if there then

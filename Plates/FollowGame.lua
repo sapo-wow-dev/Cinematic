@@ -70,6 +70,7 @@ follow.PLATES = {
 	-- (The Recent allies and TRP3 players rows: friendly players, as Group members.)
 	RecentAllies = { kinds = { "Friends" } },
 	TRP3Players = { kinds = { "Friends" } },
+	FriendsFighting = { kinds = { "Friends" } },
 	NearbyEnemies = { kinds = { "EnemyNPCs", "Enemies" } },
 	ServiceNPCs = { kinds = { "FriendlyNPCs", "NeutralNPCs" } },
 	-- (Your target by its own kind, a minion or minor one by its kind's
@@ -94,6 +95,7 @@ follow.NAMES = {
 	GroupMembers = { any = FRIEND_NAMES },
 	RecentAllies = { any = FRIEND_NAMES },
 	TRP3Players = { any = FRIEND_NAMES },
+	FriendsFighting = { any = FRIEND_NAMES },
 	FriendlyMinions = { any = FRIEND_MINION_NAMES },
 	GroupMinions = { any = FRIEND_MINION_NAMES },
 	Enemies = { any = { "UnitNameEnemyPlayerName" } },
@@ -238,6 +240,7 @@ local nameBoxOf = {
 	Critters = ENEMY_NAMES, EnemyNPCs = ENEMY_NAMES, EnemyMinor = ENEMY_NAMES, NeutralMinor = ENEMY_NAMES,
 	Self = FRIENDLY_NAMES, Friends = FRIENDLY_NAMES, FriendlyMinions = FRIENDLY_NAMES, GroupMembers = FRIENDLY_NAMES,
 	GroupMinions = FRIENDLY_NAMES, RecentAllies = FRIENDLY_NAMES, TRP3Players = FRIENDLY_NAMES,
+	FriendsFighting = FRIENDLY_NAMES,
 	FriendlyNPCs = NPC_NAMES_BOX, ServiceNPCs = NPC_NAMES_BOX,
 }
 follow.nameBoxOf = nameBoxOf

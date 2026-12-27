@@ -450,6 +450,7 @@ local DEFAULTS = {
 	nameKeepGroupMinions = false,
 	nameKeepRecentAllies = false, -- (Recent allies, WoW Forever: on plates only, Always ticked below)
 	nameKeepTRP3Players = false, -- (TRP3 players, with Total RP 3: on plates only, off by default)
+	nameKeepFriendsFighting = false, -- (friendly players while they fight: on plates only, PlateFighting.lua)
 	nameKeepFriendlyMinions = false,
 	-- (Total RP 3 players' plate line under the name: its Full title and its guild line, with its colors. Off by
 	-- default: the line is the game's guild line then. Names > Friendly, only with Total RP 3. 2026-12-16.)
@@ -2083,7 +2084,9 @@ ns.PLATE_TARGET_ROWS = { "MyEnemyPlayerTarget", "MyEnemyNPCTarget", "MyNeutralPl
 -- whatever their kind's row says.
 -- Off to start (2026-12-11).
 ns.PLATE_UNIT_ROWS = { "MyPet", "GroupMembers", "GroupMinions", "YourTarget", "YourMouseover", "NearbyEnemies",
-	"ServiceNPCs" }
+	"ServiceNPCs", "FriendsFighting" }
+-- (FriendsFighting, Friendly players: Fighting, 2026-12-27. Not FightingFriends: Effects.lua's ListKeys goes by a
+-- key's end, and would take its boxes for the Friends row's.)
 -- Recent allies' and TRP3 players' plate rows (2026-12-15, mirroring the Names grid's):
 -- off to start. Listed where the client has them (Recent Allies: WoW Forever;
 -- TRP3 players: ns.TRP3_NAMES_ON, added in Effects.lua with the Names row).
@@ -2725,8 +2728,8 @@ for _, part in ipairs(ns.PLATE_ICONS_ALWAYS) do
 end
 -- Names likewise (the groups are in Effects): kept up in fights, and in each place.
 for _, key in ipairs({ "Self", "HostileNPCs", "NeutralNPCs", "FriendlyNPCs", "ServiceNPCs", "Critters", "Friends",
-	"GroupMembers", "GroupMinions", "RecentAllies", "TRP3Players", "FriendlyMinions", "Enemies", "EnemyMinions", "Guild",
-	"AllNames" }) do
+	"GroupMembers", "GroupMinions", "RecentAllies", "TRP3Players", "FriendsFighting", "FriendlyMinions", "Enemies",
+	"EnemyMinions", "Guild", "AllNames" }) do
 	DEFAULTS["nameCombat" .. key], DEFAULTS["nameCombatPvP" .. key] = false, false
 	for _, suffix in ipairs(ns.PLATE_PLACES) do
 		DEFAULTS["nameIn" .. suffix .. key] = false
@@ -2792,8 +2795,8 @@ for _, kind in ipairs(ns.PLATE_KINDS) do
 	DEFAULTS["plateAlways" .. kind] = false
 end
 for _, key in ipairs({ "Self", "HostileNPCs", "NeutralNPCs", "FriendlyNPCs", "ServiceNPCs", "Critters", "Friends",
-	"GroupMembers", "GroupMinions", "RecentAllies", "TRP3Players", "FriendlyMinions", "Enemies", "EnemyMinions", "Guild",
-	"AllNames" }) do
+	"GroupMembers", "GroupMinions", "RecentAllies", "TRP3Players", "FriendsFighting", "FriendlyMinions", "Enemies",
+	"EnemyMinions", "Guild", "AllNames" }) do
 	DEFAULTS["nameGroup" .. key] = false
 	DEFAULTS["nameAlways" .. key] = false
 end
