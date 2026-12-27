@@ -163,6 +163,7 @@ return {
       allow = { "QoL/MenuWheel.lua", "Dev/MouseWordsTest.lua" } },
     fix = "2026-12-16: mlwindow opens our settings window instead. Mouse Look itself opens no window",
     engine = { "forever.taint.character-window-from-addon" },
+    -- (2026-12-26, q8ab2: back x2, from Dev/ThemesTwoTest.lua's panels step; taken out, and testqueue.py add now runs this check.)
     -- (2026-12-20, run q9221: the same error from /cine debug radialprobe, whose picks on the forced gamepad
     -- menu open the character window from addon code on purpose. Dev probe only; its Reload step cleared it.)
     seen = { "2026-12-16", "2026-12-20" },

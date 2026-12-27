@@ -101,6 +101,26 @@ hooksecurefunc = function(target, name, post)
 	end
 end
 Part(Part(target.TargetFrameContent, "TargetFrameContentContextual"), "HighLevelTexture")
+-- (Focus: the target's shape. A target of target and a party pet: the parts Honor follows.)
+local function Copy(host)
+	local container = Part(host, "TargetFrameContainer")
+	for _, key in ipairs({ "FrameTexture", "Portrait", "BossPortraitFrameTexture" }) do Art(container, key) end
+	host.TargetFrameContent = CreateFrame("Frame", nil, host)
+	local middle = Part(host.TargetFrameContent, "TargetFrameContentMain")
+	Art(Art(middle, "HealthBarsContainer"), "HealthBar")
+	Art(middle.HealthBarsContainer, "HealthBarMask")
+	Art(Art(middle, "ManaBar"), "ManaBarMask")
+	Art(middle, "LevelBackgroundCircle")
+	Art(middle, "LevelText")
+	Part(Part(host.TargetFrameContent, "TargetFrameContentContextual"), "HighLevelTexture")
+end
+local focus = Host("FocusFrame", "focus")
+Copy(focus)
+local tot = CreateFrame("Button", nil, target)
+target.totFrame, tot.unit = tot, "targettarget"
+for _, key in ipairs({ "Portrait", "FrameTexture", "Name", "HealthBar", "ManaBar" }) do Art(tot, key) end
+Art(tot.HealthBar, "HealthBarMask")
+Art(tot.ManaBar, "ManaBarMask")
 local pet = Host("PetFrame", "pet")
 for _, name in ipairs({ "PetPortrait", "PetFrameTexture", "PetFrameFlash", "PetAttackModeTexture", "PetName", "PetFrameHealthBar", "PetFrameManaBar",
 	"PetFrameHappiness", "PetFrameHealthBarMask", "PetFrameManaBarMask" }) do _G[name] = Art(pet, nil, name) end
@@ -114,6 +134,9 @@ Art(member.ManaBar, "ManaBarMask")
 Part(Part(member, "PartyMemberOverlay"), "Status")
 Part(member.PartyMemberOverlay, "RoleIcon")
 _G.PartyFrame = { PartyMemberFramePool = { EnumerateActive = function() return pairs({ [member] = true }) end } }
+member.PetFrame = CreateFrame("Button", nil, member)
+member.PetFrame.unitToken, member.PetFrame.unit = "partypet1", "partypet1"
+for _, key in ipairs({ "Portrait", "Texture", "Flash", "HealthBar" }) do Art(member.PetFrame, key) end
 local raid = true
 ns.RaidStyleParty = function() return raid end
 local world = { reaction = 2, tapped = false, online = true, level = 12, rank = "normal" }
@@ -128,6 +151,11 @@ UnitIsConnected = function() return world.online end
 UnitLevel = function() return world.level end
 UnitClassification = function() return world.rank end
 UnitCanAttack = function() return true end
+
+-- (The stand-in's catch-all answers any name, and its lists never end: the panels' frames aren't here till made below.)
+for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "BagsBar", "MicroMenu", "MinimapCluster",
+	"ContainerFrameCombinedBags" }) do _G[name] = false end
+for i = 1, 13 do _G["ContainerFrame" .. i] = false end
 
 local seen = {}
 for _, theme in ipairs(ns.THEMES_TWO) do
@@ -238,6 +266,12 @@ Check((aim.frame.atlas == "UI-HUD-UnitFrame-Target-PortraitOn") == (client == "f
 	"target, a small mob: the full frame on Forever, its own on retail")
 box.FrameTexture.atlas = "normal"
 target:CheckClassification()
+local far, near = Honor.State("focus"), Honor.State("tot")
+Check(far and far:IsShown() and focus.TargetFrameContainer:GetAlpha() == 0, "focus: ours shown, the game's see-through")
+Check(near and near:IsShown() and tot.FrameTexture:GetAlpha() == 0 and near.healthText == nil and near.name:GetText() == "targettarget",
+	"target of target: ours shown, its name, no numbers")
+local _, _, nearest = Honor.State("tot")
+Check(nearest.listens == "target" and nearest.looks ~= nil, "target of target: hears its target's events, looks at its health while shown")
 local dog = Honor.State("pet")
 Check(dog and dog:IsShown() and _G.PetPortrait:GetAlpha() == 0 and _G.PetFrameHealthBar:GetAlpha() == 0 and _G.PetFrameHappiness.point == nil
 	and pet.insets == nil, "pet: ours shown, its happiness and its click area left alone")
@@ -257,6 +291,9 @@ Check(mate.frame.atlas == "VehicleTexture", "party: a vehicle's frame while driv
 member.VehicleTexture:SetShown(false)
 Honor.Refresh(mated)
 Check(mate.frame.atlas == "Texture", "party: and its own after")
+local small = Honor.State("partypet")
+Check(small and small:IsShown() and small.power == nil and not small.name:IsShown() and member.PetFrame.Texture:GetAlpha() == 0,
+	"a party pet: ours shown, one bar, no name")
 local color
 mate.health.SetStatusBarColor = function(_, red) color = red end
 world.online = false
@@ -359,6 +396,114 @@ Check(strip.BorderArt:GetAlpha() == 1, "None: the border's alpha is the game's t
 Pick("honor")
 Check(Honor.Bar() == steel and steel.on and strip.BorderArt:GetAlpha() == 0, "bar 1 on again: nothing made twice")
 Pick(nil)
+
+-- The panels: the game's own art gray and tinted, and its own colors back. A live theme's or another look's: left alone.
+local Panels = ns.ThemesTwoPanels
+local function Paint(at, key, red)
+	local tex = { gray = false, color = { red or 1, 1, 1, 0.7 }, sets = 0 }
+	function tex:SetDesaturated(on) self.gray, self.sets = on, self.sets + 1 end
+	function tex:IsDesaturated() return self.gray end
+	function tex:SetVertexColor(...) self.color = { ... } end
+	function tex:GetVertexColor() return unpack(self.color) end
+	function tex:GetObjectType() return "Texture" end
+	if at then at[key] = tex end
+	return tex
+end
+local Reachable = ns.Reachable
+ns.Reachable = function() return true end
+local ring = Paint(_G, "MinimapCompassTexture", 0.5)
+local xp = CreateFrame("Frame", nil, UIParent)
+local xpFrame, line = Paint(xp, "BarFrameTexture"), Paint()
+local laid = {}
+xp.HorizontalDividersPool = { EnumerateActive = function() return pairs(laid) end }
+xp.VerticalDividersPool = false
+xp.UpdateDividers = function() laid[{ GetRegions = function() return line end }] = true end
+_G.MainStatusTrackingBarContainer = xp
+local second2 = CreateFrame("CheckButton", nil, UIParent)
+local rim = Paint()
+second2.GetNormalTexture = function() return rim end
+_G.MultiBarBottomLeftButton1 = second2
+Pick("honor")
+Check(Panels.State() and ring.gray and ring.color[1] == Panels.STEEL[1] and ring.color[4] == 0.7, "panels: the minimap's ring in steel, its alpha kept")
+Check(xpFrame.gray and rim.gray and rim.color[2] == Panels.RED[2], "panels: the XP bar's frame in steel, a button's on bar 2 red")
+xp:UpdateDividers()
+Check(line.gray, "panels: a line the game lays out later too")
+local sets = ring.sets
+Pick("honor")
+Check(ring.sets == sets, "panels: on again changes nothing")
+Pick(nil)
+Check(not ring.gray and ring.color[1] == 0.5 and ring.color[4] == 0.7 and not rim.gray and not line.gray, "None: every panel has its own color back")
+line.sets = 0
+xp:UpdateDividers()
+Check(line.sets == 0, "None: the hooks do nothing")
+ns.StyleOn = function(key) return key == "abStyle" end
+Pick("honor")
+Check(ring.gray and not rim.gray, "panels, Action Bars Style on: its buttons left alone")
+Pick(nil)
+ns.StyleOn = StyleOn
+local Ring = ns.ThemeRing
+ns.ThemeRing = function() return { 1, 1, 1 } end
+Pick("honor")
+Check(not Panels.State() and not ring.gray, "panels with a live theme on: left alone")
+Pick(nil)
+ns.ThemeRing = Ring
+-- The game test's own panels step, run through on stand-ins: a slip in it stopped a whole run (q55d1).
+local function Slice(at)
+	at.NineSlice = CreateFrame("Frame", nil, at)
+	for _, key in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }) do
+		Paint(at.NineSlice, key)
+	end
+	return at
+end
+local function Box(name) _G[name] = CreateFrame("Frame", nil, UIParent) return _G[name] end
+Box("MinimapCluster").ZoneTextButton = CreateFrame("Button", nil, UIParent)
+_G.MinimapCluster.Tracking, _G.MinimapCluster.DielFrame = false, false
+Paint(_G.MinimapCluster.ZoneTextButton, "StateTexture")
+for _, name in ipairs({ "MicroMenu", "BagsBar" }) do
+	Paint(Box(name), "BorderArt")
+	_G[name].GetChildren = function() end
+	_G[name].HorizontalDividersPool, _G[name].VerticalDividersPool = false, false
+end
+Paint(Box("PlayerCastingBarFrame"), "Border")
+Paint(_G.PlayerCastingBarFrame, "TextBorder")
+Box("ObjectiveTrackerFrame").Header = CreateFrame("Frame", nil, UIParent)
+Paint(_G.ObjectiveTrackerFrame.Header, "Background")
+for _, name in ipairs({ "GameTooltip", "CharacterFrame", "ContainerFrame1", "ContainerFrameCombinedBags" }) do Slice(Box(name)):Hide() end
+local bag, slot = _G.ContainerFrameCombinedBags, Paint()
+bag.EnumerateItems = function() return ipairs({ { GetNormalTexture = function() return slot end } }) end
+_G.ContainerFrame1.EnumerateItems = bag.EnumerateItems
+_G.ContainerFrame1.MoneyFrame, bag.MoneyFrame = false, false
+local soon = {}
+local After = C_Timer.After
+C_Timer.After = function(_, fn) soon[#soon + 1] = fn end
+local function Open(frame)
+	frame:Show()
+	local shown = frame:GetScript("OnShow")
+	if shown then shown(frame) end
+end
+OpenAllBags, CloseAllBags = function() Open(bag) end, function() bag:Hide() end
+local tests
+for i = 1, 20 do
+	local name, value = debug.getupvalue(ns.TestKit.PutBack, i)
+	if name == "defs" then tests = value end
+end
+local step
+for _, one in ipairs(tests.themestwo.steps) do if one.key == "panels" then step = one end end
+local bad, passed, shots = {}, 0, 0
+local run = { Keep = function() end, Log = function() end, Shot = function() shots = shots + 1 end }
+function run.Sleep()
+	local now = soon
+	soon = {}
+	for _, fn in ipairs(now) do fn() end
+end
+function run.Verdict(_, good, text) if good then passed = passed + 1 else bad[#bad + 1] = text end end
+function run.Fail(_, text) bad[#bad + 1] = text end
+function run.Skip(_, text) bad[#bad + 1] = "skipped: " .. text end
+local ran, slip = pcall(step.run, run)
+Check(ran and #bad == 0 and passed == 5 and shots == 5, ("the game test's panels step runs to its end: %d good, %d shots %s %s"):format(passed, shots,
+	table.concat(bad, "; "), ran and "" or tostring(slip)))
+Check(not slot.gray, "and None gives a bag slot its color back")
+C_Timer.After, ns.Reachable = After, Reachable
 
 -- The Dev hub's list: a line for every page of the hub this client makes (read from Options.lua's HUBS), each opening it.
 local list = ns.AddonsPage.BuildTools(UIParent, 560)

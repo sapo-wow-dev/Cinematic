@@ -1,6 +1,6 @@
 # Themes 2.0 dev page: test ledger
 Goal: a dev-only page to try each new theme (the game's frame, a crest behind your portrait) on your own player frame.
-Code: Dev/ThemesTwo.lua, Dev/ThemesTwoHonor.lua (Honor: player, target, pet and party frames of its own), Dev/ThemesTwoTest.lua, Tools/offline/themestwo.lua
+Code: Dev/ThemesTwo.lua, Dev/ThemesTwoHonor.lua (Honor: unit frames of its own, action bar 1), Dev/ThemesTwoPanels.lua (Honor: the game's other borders in steel), Dev/ThemesTwoTest.lua, Tools/offline/themestwo.lua
 
 ## Questions
 | # | Question | Client | Answer | From |
@@ -36,8 +36,14 @@ Code: Dev/ThemesTwo.lua, Dev/ThemesTwoHonor.lua (Honor: player, target, pet and 
 | Q29 | Does an elite's dragon and a small mob's frame come along in steel? | forever | Dragon: YES. A small mob's picture is smaller than the bars Forever's code gives it: the full frame there now, without power: YES, bars in their boxes | q1770, then q8349 shots |
 | Q30 | The real target, pet and party frames: ours exactly on the game's, and back on None? | forever | YES, all three (Edit Mode showed the real party frames too) but Q28's faults | q1770 shots |
 | Q31 | A level circle's hole cut in what's under it (Textures/HonorHoleMask.tga, wrap CLAMP): nothing shows through at half fade, nothing else cut, yours too? | forever | YES, on yours, target, elite and small mob | q8349 shots |
+| Q32 | Target of target and a party pet, on stand-ins beside the game's: same shape, bars in their boxes, the band in the name's cell, an even half fade? | forever | YES; the party pet's health bar began 1.3 points left of its box: moved, in its box now | q55d1, q8ab2 shots |
+| Q33 | Focus: Honor exactly on the real frame in Edit Mode? The band fixes (Q28) on the real target, pet and party? | forever | YES, all four | q55d1 shots |
+| Q34 | The game's own borders gray and tinted in place: do they read as the same steel as the frames, and is the red right on buttons, the zone strip, the quest header and the tooltip? | forever | YES by its shots; the calendar went flat gray: off the list. The quest header by its color only (no quests showing) | q8ab2 |
+| Q35 | Do bags, their slots, a window and a tooltip have it as they open? | forever | YES: 60 of 60 slots; the character window's edge, its slots inside stay the game's bronze | q8ab2 |
+| Q36 | None: is every color the game's again? | forever | YES, all 698 | q8ab2 |
 
 ## Plan tree
+Q32 a box off -> SPECS.tot, SPECS.partypet. Q34 too dark or gaudy -> STEEL, RED in Dev/ThemesTwoPanels.lua; a picture gone flat (calendar, tracking) -> off the list. Q35 not dressed -> its hook in AsItOpens. Q36 one left -> what set it meanwhile.
 Q28 a band off its cell -> SPECS.<kind>.name, from the shot; a bar off -> LIVE.<kind>. Q29 no -> the dragon keeps its gold, or goes. Q30 a game part seen -> its name into PARTS.
 Q23 a box off -> SPECS.player.box, from the shot beside "honor off". Q24 no -> cut what overlaps (no laurel under the panel, no ring under the face) and keep each piece's own fade. Q25 off -> its numbers from the shot. Q26 the leaves' cut seen -> the mask's circle (Textures/HonorLeavesMask.tga); still uneven -> what's darker in the 50% shot.
 Q19 off -> STEEL_SCALE, BUTTON_RIM. Q21 the bronze frame shows -> a pressed look of ours. Q22 a field touched -> what touched it goes.
@@ -47,7 +53,7 @@ Q8 off -> its numbers at the top of ThemesTwoHonor.lua, from the shots. Q9 no ->
 
 Q13 off -> the numbers in SPECS, from the shots. Q15 a game part seen -> its name into PARTS. Q16 no -> Aside or insets.
 
-Not in Honor yet, on purpose: focus, target of target, party pets, the red glow of a target attacking you, heals coming and shields on the health bar, damage numbers on the portrait, monk/evoker extra bars (retail).
+Not in Honor, on purpose: the quests' own panel and a band behind bag titles (in the picture; the game has no border or strip there, so it would be ours over theirs), a target of target's Dead text, the party frame's colored ring for a debuff you can take off, the red glow of a target attacking you, heals coming and shields on the health bar, damage numbers on the portrait, monk/evoker extra bars (retail).
 
 ## Reevaluation before run 4
 - Broke: nothing; the session's runs 1 to 3 checked the crests, the page and Honor's art. This is a new build (Honor's player frame), its first run.
@@ -69,6 +75,11 @@ Not in Honor yet, on purpose: focus, target of target, party pets, the red glow 
 - Unknown: Q28, Q29 and Q31 after q1770's fixes; a real fight; a real druid; retail.
 - Covers: others Q28, Q29, Q31 beside the game's own art, honor Q31 on yours. The real frames (Q30) have the same places as the board's, so no Edit Mode again. Not covered: a fight, a druid, retail (its name cells are from its code).
 
+## Reevaluation before run 13
+- Broke: no plan. The panels step was new code no check had ever run, so a slip in it cost the run. Tools/offline/themestwo.lua runs it through now.
+- Unknown: Q34 to Q36, and the party pet's bar (Q32).
+- Covers: panels answers all three, by checks and by shots of the whole screen before, with and after, the cast bar, bags, tooltip and a window; small the pet's bar. Not covered: a fight, a group, quests in the tracker (none tracked now), retail.
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
@@ -82,3 +93,5 @@ Not in Honor yet, on purpose: focus, target of target, party pets, the red glow 
 | 8 (session's 9, q4162) | 2026-12-26 | themestwo honor, forever | Q26; 5 pass | The bars came out dark when solid: the clipping frame made for this run; only the shots show a color |
 | 9 (session's 10, q1770) | 2026-12-26 | themestwo honor others editmode, forever | Q27, Q30, half of Q28 and Q29; 17 pass | Four faults only the shots showed: the first look at the three new frames |
 | 10 (session's 11) | 2026-12-26 | themestwo honor others, forever (q8349) | Q28, Q29, Q31; 9 pass, errors +0, all 10 shots looked at | Nothing of this build. Not checked: a real fight, a druid, a real group, retail |
+| 11 (session's 12) | 2026-12-26 | themestwo editmode small panels, forever (q55d1) | Q33, Q32 but the pet's bar; 18 pass | Q34 to Q36: step panels stopped on a slip in the test (tostring of a call that gives nothing). The offline check runs that step to its end now |
+| 12 (session's 13) | 2026-12-26 | themestwo small panels, forever (q8ab2) | Q32, Q34 to Q36; 7 pass, all 8 shots looked at | Not checked: a fight, a group, quests in the tracker, the calendar left gold, retail. Errors +2, the test's: it opened the character window from code (known error); it doesn't now, and the queue refuses it |

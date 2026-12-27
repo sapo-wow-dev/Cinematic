@@ -474,6 +474,29 @@ def protected_problem(test, root=ROOT):
     return ""
 
 
+def known_error_problem(test, root=ROOT, entries=None):
+    """Why a kit test is refused for doing what a traced error says never to do (Tools/errors/known.lua), or "".
+    The commit check says it too, but a test runs before its commit: q8ab2 (2026-12-26, themestwo) opened the
+    character window from a step and brought a fixed error back."""
+    import importlib.util
+    dev, where = os.path.join(root, "Dev"), os.path.join(ROOT, "Tools", "errors", "errors.py")
+    if not os.path.isdir(dev) or not os.path.exists(where):
+        return ""
+    files = []
+    for fname in sorted(os.listdir(dev)):
+        if fname.endswith("Test.lua"):
+            text = open(os.path.join(dev, fname), encoding="utf-8", errors="ignore").read()
+            if re.search(r'\bname\s*=\s*"%s"' % re.escape(test), text) and "TestKit.Define" in text:
+                files.append("Dev/" + fname)
+    if not files:
+        return ""
+    spec = importlib.util.spec_from_file_location("cine_errors", where)
+    errors = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(errors)
+    hits = errors.check(root, entries, files)
+    return "; ".join("%s:%d: %s (known error %s)" % (rel, n, e["dont"], e["id"]) for rel, n, e, _ in hits[:3])
+
+
 WOW = os.environ.get("CINE_WOW", r"C:\Program Files (x86)\World of Warcraft")
 CLIENT_DIR = {"forever": "_forever_", "retail": "_retail_", "classic_era": "_classic_era_"}
 
@@ -1214,6 +1237,15 @@ def _selftest(fails, sweep):
               protected_calls("pcall(_G.TargetUnit, unit)\nTargetUnit(unit)\nr:Click('x', function() TargetUnit(u) end)"
                               "\n-- TargetUnit(u)\nClearTarget() -- protected-ok") == [(1, "TargetUnit"), (2, "TargetUnit")],
               protected_calls("pcall(_G.TargetUnit, unit)\nTargetUnit(unit)"))
+        told = os.path.join(tmp, "told")
+        os.makedirs(os.path.join(told, "Dev"))
+        for one, body in (("bad", "ToggleCharacter('x')"), ("good", "-- ToggleCharacter('x')")):
+            with open(os.path.join(told, "Dev", one.title() + "Test.lua"), "w", encoding="utf-8") as f:
+                f.write('ns.TestKit.Define({ name = "%s" })\n%s\n' % (one, body))
+        rule = [{"id": "r1", "dont": "never", "check": {"pattern": r"ToggleCharacter\("}}]
+        check("a test doing what a known error forbids is refused; another's file or a comment isn't",
+              "BadTest.lua:2" in known_error_problem("bad", told, rule) and known_error_problem("good", told, rule) == "",
+              known_error_problem("bad", told, rule))
         path = os.path.join(tmp, "TestQueueList.lua")
         a, n = add(path, "kitcheck", "", 'Hover "plate" fix', "a note\nwith a line", known, catalog=cat)
         b, n = add(path, "hoverplate", "2 3", "Other session", "", known, needs="be in a city", catalog=cat)
@@ -1736,6 +1768,10 @@ def main():
         why = blocked_problem(o.test, fixed, info.get("steps") or [], o.user_asked)
         if why:
             print("testqueue: not queued, " + why)
+            return 1
+        why = known_error_problem(o.test)
+        if why:
+            print("testqueue: not queued, the test does what a known error says never to do: " + why)
             return 1
         why = protected_problem(o.test)
         if why:

@@ -131,12 +131,12 @@ def _files(root):
     return [f for f in listed if not f.startswith(SKIP)]
 
 
-def check(root, entries=None):
+def check(root, entries=None, files=None):  # (files: only these, relative to root)
     entries = entries if entries is not None else load()
     rules = [(e, re.compile(e["check"]["pattern"]), e["check"].get("allow") or [])
              for e in entries if isinstance(e.get("check"), dict)]
     hits = []
-    for rel in _files(root):
+    for rel in files if files is not None else _files(root):
         path = os.path.join(root, rel)
         if not os.path.isfile(path):
             continue

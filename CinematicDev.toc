@@ -383,6 +383,7 @@ Dev\AddonToolsPage.lua
 Dev\NameSizingPage.lua
 Dev\FakeNotch.lua
 Dev\DemoHub.lua
+Dev\ThemesTwoPanels.lua
 Dev\ThemesTwoHonor.lua
 Dev\ThemesTwo.lua
 Dev\MinimapTiles.lua

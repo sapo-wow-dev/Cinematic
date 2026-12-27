@@ -62,7 +62,7 @@ end
 -- The themes, in the page's order. option: one of two tries of the same theme, not both to ship. whole: a frame of its
 -- own in place of the game's (Dev/ThemesTwoHonor.lua), not a crest behind it: no pieces, no size and place to tune.
 local THEMES = {
-	{ key = "honor", name = "Honor", about = "The game's frame in steel and laurel for you, steel for target, pet, party and action bar 1", pieces = {}, whole = ns.ThemesTwoHonor },
+	{ key = "honor", name = "Honor", about = "The game's frame in steel and laurel for you, steel for the other frames, bars and panels", pieces = {}, whole = ns.ThemesTwoHonor },
 	{ key = "adventurer", name = "Adventurer", about = "The elite golden dragon", pieces = {
 		Piece("Interface\\HUD\\UIUnitFrameBoss2x", 512, 512, 1, 198, 1, 162, -14, 2, 0.6, { front = true, flip = true }) } },
 	{ key = "glade", name = "Moonlit Glade", about = "Night Elf crest", pieces = Crest("Nightelfcrest", 128, -3, 0) },

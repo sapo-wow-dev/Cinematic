@@ -10,6 +10,8 @@
 --   7 target  your real target frame with you in it: one click, then None
 --   8 bar     Honor's steel on your real action bar 1, a button held down, then None; what a block in a fight would come from
 --   9 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
+--   10 small   Honor's target of target and party pet on a board, beside the game's
+--   11 panels  the rest of the screen in steel: bars, minimap, cast bar, bags, a window, a tooltip; then None, every color back
 -- Your style is put back at the end (the kit's undo). Into CinematicDB.themesTwoTestLog. Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -19,13 +21,87 @@ local function Rect(region)
 	return ("left %s bottom %s, %s x %s"):format(Steps.Show(l), Steps.Show(b), Steps.Show(w), Steps.Show(h))
 end
 
+-- Stand-ins for the game's frames, with Honor on them: the board, Game(kind, x, y) the game's look, One(...) ours, and all of ours.
+local function Board(wide, high)
+	local Honor = ns.ThemesTwoHonor
+	local board = CreateFrame("Frame", nil, UIParent)
+	board:SetSize(wide, high)
+	board:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+	board:SetFrameStrata("HIGH")
+	-- (The game's frames can't be put up without a target, a pet or a party, so stand-ins: its own art, places and
+	-- sizes, from Forever's Camelot/TargetFrame.lua, PetFrame.lua and PartyMemberFrame.lua. x, y, wide, high; no size: the art's.)
+	local TARGET, SMALL = "UI-HUD-UnitFrame-Target-PortraitOn", "UI-HUD-UnitFrame-TargetofTarget-PortraitOn"
+	local PARTY = "UI-HUD-UnitFrame-Party-PortraitOn"
+	local kinds = {
+		target = { 232, 100, face = { nil, 148, 19, 58, 58 }, frame = { TARGET }, dragon = { TARGET .. "-Boss-Gold", right = { 0, 1 } },
+			health = { TARGET .. "-Bar-Health", 21, 41, 126, 20 }, healthCut = { TARGET .. "-Bar-Health-Mask", 20, 35 },
+			power = { TARGET .. "-Bar-Mana", 17, 60, 134, 10 }, powerCut = { TARGET .. "-Bar-Mana-Mask", -44, 57 },
+			disc = { "UI-HUD-UnitFrame-SmallCircle", corner = { -13, 7 } } },
+		pet = { 120, 49, face = { nil, 5, 5, 37, 37 }, frame = { SMALL }, health = { SMALL .. "-Bar-Health", 45, 17.5, 70, 11 },
+			healthCut = { PARTY .. "-Bar-Health-Mask", 17, 14.5 }, power = { SMALL .. "-Bar-Mana", 42, 29.5, 77, 7 },
+			powerCut = { PARTY .. "-Bar-Mana-Mask", 15, 25.5 } },
+		party = { 120, 53, face = { nil, 7, 6, 37, 37 }, frame = { PARTY, 1, 2 }, health = { PARTY .. "-Bar-Health", 47, 20, 70, 10 },
+			healthCut = { PARTY .. "-Bar-Health-Mask", 17, 17 }, power = { PARTY .. "-Bar-Mana", 44, 31, 74, 7 },
+			powerCut = { PARTY .. "-Bar-Mana-Mask", 16, 26 } },
+		-- (The party's frame at half its size, no mask on its bar.)
+		partypet = { 64, 23, face = { nil, 3, 3, 18, 18 }, frame = { PARTY, 0, 1, scale = 0.5 }, health = { PARTY .. "-Bar-Health", 21.5, 9, 35.5, 5 } },
+	}
+	kinds.tot = kinds.pet -- (Camelot/TargetFrame.lua puts a target of target's bars where the pet's are)
+	local function Game(key, x, y, shape)
+		local kind, live = kinds[key], {}
+		local host = CreateFrame("Frame", nil, board)
+		host:SetSize(kind[1], kind[2])
+		host:SetPoint("TOPLEFT", x, -y)
+		for name, part in pairs(kind) do
+			if type(part) == "table" then
+				local mask = name:find("Cut")
+				local tex = mask and host:CreateMaskTexture() or host:CreateTexture(nil, name == "face" and "BACKGROUND" or name == "frame" and "BORDER" or "ARTWORK")
+				local atlas = name == "frame" and shape or part[1]
+				if mask then tex:SetAtlas(atlas, true, nil, nil, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+				elseif atlas then tex:SetAtlas(atlas, not part[4]) end
+				if part.scale then tex:SetScale(part.scale) end
+				if part[4] then tex:SetSize(part[4], part[5]) end
+				if part.right then tex:SetPoint("TOPRIGHT", part.right[1], part.right[2])
+				elseif part.corner then tex:SetPoint("BOTTOMRIGHT", part.corner[1], part.corner[2])
+				elseif part[2] then tex:SetPoint("TOPLEFT", part[2], -part[3])
+				else tex:SetPoint("CENTER") end
+				live[name] = tex
+			end
+		end
+		if live.healthCut then live.health:AddMaskTexture(live.healthCut) end
+		if live.power then live.power:AddMaskTexture(live.powerCut) end
+		if live.dragon then live.dragon:Hide() end
+		live.level = live.disc
+		return host, live
+	end
+	local ours = {}
+	local function One(key, x, y, health, power, band, shape, elite)
+		local host, live = Game(key, x, y, shape)
+		if elite then live.dragon:Show() end
+		if shape then live.power:Hide() end
+		for name, part in pairs(live) do if not name:find("Cut") then part:SetAlpha(0) end end
+		local o = Honor.Make(key, host, "player", live)
+		Honor.Refresh(o)
+		o.f.health:SetMinMaxValues(0, 1)
+		o.f.health:SetValue(health)
+		if o.f.power then
+			o.f.power:SetMinMaxValues(0, 1)
+			o.f.power:SetValue(power)
+		end
+		if band then Honor.Band(o.f, band) end
+		ours[#ours + 1] = o.f
+		return o.f, live
+	end
+	return board, Game, One, ours
+end
+
 ns.TestKit.Define({
 	name = "themestwo",
 	key = "themesTwoTest",
 	title = "Themes 2.0 art",
 	gamepad = false,
 	about = "the crests drawn on a board and on your player frame, screenshots, nothing to do",
-	files = { "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoTest.lua" },
+	files = { "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoPanels.lua", "Dev/ThemesTwoTest.lua" },
 	context = function()
 		return ("Themes 2.0: %d looks, style theme %s"):format(#ns.THEMES_TWO, tostring(ns.db.styleTheme))
 	end,
@@ -175,68 +251,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "others", title = "target, pet and party on a board, beside the game's", proven = "themestwo q8349, 2026-12-26, forever: bands, bars, dragon, small mob, half fade", run = function(r)
 			local Honor = ns.ThemesTwoHonor
-			local board = CreateFrame("Frame", nil, UIParent)
-			board:SetSize(520, 460)
-			board:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
-			board:SetFrameStrata("HIGH")
-			-- (The game's frames can't be put up without a target, a pet or a party, so stand-ins: its own art, places and
-			-- sizes, from Forever's Camelot/TargetFrame.lua, PetFrame.lua and PartyMemberFrame.lua. x, y, wide, high; no size: the art's.)
-			local TARGET, SMALL = "UI-HUD-UnitFrame-Target-PortraitOn", "UI-HUD-UnitFrame-TargetofTarget-PortraitOn"
-			local PARTY = "UI-HUD-UnitFrame-Party-PortraitOn"
-			local kinds = {
-				target = { 232, 100, face = { nil, 148, 19, 58, 58 }, frame = { TARGET }, dragon = { TARGET .. "-Boss-Gold", right = { 0, 1 } },
-					health = { TARGET .. "-Bar-Health", 21, 41, 126, 20 }, healthCut = { TARGET .. "-Bar-Health-Mask", 20, 35 },
-					power = { TARGET .. "-Bar-Mana", 17, 60, 134, 10 }, powerCut = { TARGET .. "-Bar-Mana-Mask", -44, 57 },
-					disc = { "UI-HUD-UnitFrame-SmallCircle", corner = { -13, 7 } } },
-				pet = { 120, 49, face = { nil, 5, 5, 37, 37 }, frame = { SMALL }, health = { SMALL .. "-Bar-Health", 45, 17.5, 70, 11 },
-					healthCut = { PARTY .. "-Bar-Health-Mask", 17, 14.5 }, power = { SMALL .. "-Bar-Mana", 42, 29.5, 77, 7 },
-					powerCut = { PARTY .. "-Bar-Mana-Mask", 15, 25.5 } },
-				party = { 120, 53, face = { nil, 7, 6, 37, 37 }, frame = { PARTY, 1, 2 }, health = { PARTY .. "-Bar-Health", 47, 20, 70, 10 },
-					healthCut = { PARTY .. "-Bar-Health-Mask", 17, 17 }, power = { PARTY .. "-Bar-Mana", 44, 31, 74, 7 },
-					powerCut = { PARTY .. "-Bar-Mana-Mask", 16, 26 } },
-			}
-			local function Game(key, x, y, shape)
-				local kind, live = kinds[key], {}
-				local host = CreateFrame("Frame", nil, board)
-				host:SetSize(kind[1], kind[2])
-				host:SetPoint("TOPLEFT", x, -y)
-				for name, part in pairs(kind) do
-					if type(part) == "table" then
-						local mask = name:find("Cut")
-						local tex = mask and host:CreateMaskTexture() or host:CreateTexture(nil, name == "face" and "BACKGROUND" or name == "frame" and "BORDER" or "ARTWORK")
-						local atlas = name == "frame" and shape or part[1]
-						if mask then tex:SetAtlas(atlas, true, nil, nil, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-						elseif atlas then tex:SetAtlas(atlas, not part[4]) end
-						if part[4] then tex:SetSize(part[4], part[5]) end
-						if part.right then tex:SetPoint("TOPRIGHT", part.right[1], part.right[2])
-						elseif part.corner then tex:SetPoint("BOTTOMRIGHT", part.corner[1], part.corner[2])
-						elseif part[2] then tex:SetPoint("TOPLEFT", part[2], -part[3])
-						else tex:SetPoint("CENTER") end
-						live[name] = tex
-					end
-				end
-				live.health:AddMaskTexture(live.healthCut)
-				live.power:AddMaskTexture(live.powerCut)
-				if live.dragon then live.dragon:Hide() end
-				live.level = live.disc
-				return host, live
-			end
-			local ours = {}
-			local function One(key, x, y, health, power, band, shape, elite)
-				local host, live = Game(key, x, y, shape)
-				if elite then live.dragon:Show() end
-				if shape then live.power:Hide() end
-				for name, part in pairs(live) do if not name:find("Cut") then part:SetAlpha(0) end end
-				local o = Honor.Make(key, host, "player", live)
-				Honor.Refresh(o)
-				o.f.health:SetMinMaxValues(0, 1)
-				o.f.health:SetValue(health)
-				o.f.power:SetMinMaxValues(0, 1)
-				o.f.power:SetValue(power)
-				if band then Honor.Band(o.f, band) end
-				ours[#ours + 1] = o.f
-				return o.f, live
-			end
+			local board, Game, One, ours = Board(520, 460)
 			Game("target", 0, 0)
 			local enemy, at = One("target", 260, 0, 1, 1, Honor.RED)
 			local elite = One("target", 0, 110, 0.64, 0.8, Honor.GREEN, nil, true)
@@ -269,7 +284,7 @@ ns.TestKit.Define({
 			r:Shot("target, pet and party, half faded")
 			board:Hide()
 		end },
-		{ key = "editmode", title = "the real target, pet and party",
+		{ key = "editmode", title = "the real target, focus, pet and party", proven = "themestwo q55d1, 2026-12-26, forever: all four on the game's place, bands and bars in their boxes, None",
 			run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
@@ -279,14 +294,14 @@ ns.TestKit.Define({
 			local ok, why = ns.ApplyThemesTwo()
 			if not ok then return r:Fail("Honor didn't go on: " .. tostring(why)) end
 			local manager = _G.EditModeManagerFrame
-			r:WaitFor("Open Edit Mode with the button below. It shows the three frames with you in them.", {
+			r:WaitFor("Open Edit Mode with the button below. It shows the frames with you in them.", {
 				buttons = { { kind = "editmode" } }, check = function() return manager and manager:IsShown() end })
 			if not (manager and manager:IsShown()) then return r:Skip("Edit Mode wasn't opened") end
 			r:Sleep(1)
 			local Honor = ns.ThemesTwoHonor
 			local member
 			for host in _G.PartyFrame.PartyMemberFramePool:EnumerateActive() do if host.layoutIndex == 1 then member = host end end
-			local kinds = { { "target", _G.TargetFrame, _G.TargetFrame }, { "pet", _G.PetFrame, _G.PetFrame }, { "party", member, _G.PartyFrame } }
+			local kinds = { { "target", _G.TargetFrame, _G.TargetFrame }, { "focus", _G.FocusFrame, _G.FocusFrame }, { "pet", _G.PetFrame, _G.PetFrame }, { "party", member, _G.PartyFrame } }
 			for _, kind in ipairs(kinds) do
 				local key, host, system = kind[1], kind[2], kind[3]
 				local f, _, o = Honor.State(key, host)
@@ -465,6 +480,81 @@ ns.TestKit.Define({
 			for _, texture in ipairs(pool) do if texture:IsShown() then left = left + 1 end end
 			r:Verdict(left == 0 and not page.sliders[1]:IsShown(), "None: nothing of ours left")
 			if _G.SettingsPanel then _G.SettingsPanel:Hide() end
+		end },
+		{ key = "small", title = "target of target and a party pet, beside the game's", proven = "themestwo q8ab2, 2026-12-26, forever: bars and band in their boxes, an even fade", run = function(r)
+			local board, Game, One, ours = Board(400, 200)
+			Game("tot", 20, 20)
+			local tot = One("tot", 220, 20, 0.7, 0.6, ns.ThemesTwoHonor.RED)
+			Game("partypet", 40, 110)
+			local pet = One("partypet", 240, 110, 0.6)
+			r:Sleep(0.5)
+			for _, f in ipairs(ours) do r:Log(("steel %s; name's cell %s; health %s"):format(Rect(f.frame), Rect(f.cell), Rect(f.health))) end
+			local cell, bar = Steps.Num(tot.cell:GetBottom()), Steps.Num(tot.health:GetTop())
+			r:Verdict(cell and bar and cell >= bar - 4, "target of target: the name's cell is over its health bar")
+			r:Verdict(tot.healthText == nil and tot.name:IsShown() and not pet.name:IsShown() and pet.power == nil, "no numbers; the pet has no name and one bar")
+			r:Shot("target of target and party pet beside the game's", { behind = board })
+			for _, f in ipairs(ours) do f:SetAlpha(0.5) end
+			r:Shot("target of target and party pet, half faded")
+			board:Hide()
+		end },
+		{ key = "panels", title = "the rest of the screen in steel", proven = "themestwo q8ab2, 2026-12-26, forever: every panel, bags, None", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+			r:Keep("snapshot", ns.StyleSnapshot())
+			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+			ns.ApplyStyleTheme("game", true)
+			CinematicDB.devThemesTwo = {}
+			ns.ApplyThemesTwo()
+			r:Sleep(1)
+			local Panels = ns.ThemesTwoPanels
+			r:Shot("screen, the game's")
+			CinematicDB.devThemesTwo = { theme = "honor", tune = {} }
+			local ok, why = ns.ApplyThemesTwo()
+			local on, dyed = Panels.State()
+			if not (ok and on) then return r:Fail("the panels didn't go on: " .. tostring(why or Panels.Taken() or "no reason given")) end
+			local count, own = 0, {}
+			for texture, was in pairs(dyed) do count, own[texture] = count + 1, was end
+			r:Log(("%d textures in steel; buttons taken: %s"):format(count, tostring(ns.ThemesTwoHonor.ButtonsTaken() or "no")))
+			local gray, wrong = 0, {}
+			for name, region in pairs({ ring = _G.MinimapCompassTexture, zone = _G.MinimapCluster and _G.MinimapCluster.ZoneTextButton and _G.MinimapCluster.ZoneTextButton.StateTexture,
+				xp = _G.MainStatusTrackingBarContainer and _G.MainStatusTrackingBarContainer.BarFrameTexture, cast = _G.PlayerCastingBarFrame.Border,
+				menu = _G.MicroMenu and _G.MicroMenu.BorderArt, bags = _G.BagsBar and _G.BagsBar.BorderArt, quests = _G.ObjectiveTrackerFrame.Header.Background,
+				bar2 = _G.MultiBarBottomLeftButton1:GetNormalTexture(), tooltip = _G.GameTooltip.NineSlice.TopEdge }) do
+				if region:IsDesaturated() then gray = gray + 1 else wrong[#wrong + 1] = name end
+			end
+			r:Verdict(gray == 9 and #wrong == 0, ("all nine kinds are in steel (%d) %s"):format(gray, table.concat(wrong, ", ")))
+			r:Sleep(0.5)
+			r:Shot("screen, Honor")
+			local cast = _G.PlayerCastingBarFrame
+			cast:SetAlpha(1)
+			cast:Show()
+			r:Shot("cast bar", { behind = cast, pad = 40 })
+			cast:Hide()
+			_G.OpenAllBags()
+			r:Sleep(1)
+			local bag = _G.ContainerFrameCombinedBags:IsShown() and _G.ContainerFrameCombinedBags or _G.ContainerFrame1
+			r:Verdict(bag:IsShown() and bag.NineSlice.TopEdge:IsDesaturated(), "an open bag is in steel")
+			local slots, red = 0, 0
+			for _, item in bag:EnumerateItems() do
+				slots = slots + 1
+				if item:GetNormalTexture() and item:GetNormalTexture():IsDesaturated() then red = red + 1 end
+			end
+			r:Verdict(slots > 0 and red == slots, ("every slot's frame is red (%d of %d)"):format(red, slots))
+			local tip = _G.GameTooltip
+			tip:SetOwner(UIParent, "ANCHOR_NONE")
+			tip:SetPoint("CENTER")
+			tip:SetUnit("player")
+			r:Shot("bags and a tooltip")
+			tip:Hide()
+			_G.CloseAllBags()
+			-- (Never opened from here: its bars then compare secret values and error, q8ab2. Its picture was right there.)
+			r:Verdict(_G.CharacterFrame.NineSlice.TopEdge:IsDesaturated(), "a window is in steel")
+			CinematicDB.devThemesTwo = {}
+			ns.ApplyThemesTwo()
+			local left = 0
+			for texture, was in pairs(own) do if (texture:IsDesaturated() == true) ~= was[4] then left = left + 1 end end
+			r:Verdict(not Panels.State() and left == 0, ("None: every color is the game's again (%d not)"):format(left))
+			r:Sleep(0.5)
+			r:Shot("screen, none")
 		end },
 	},
 })

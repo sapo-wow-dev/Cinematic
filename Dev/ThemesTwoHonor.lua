@@ -5,12 +5,12 @@
 -- dragon, a small mob's or a vehicle's shape come with them. The art checked in game: Tools/tests/honor-art.md.
 --
 -- Its bars are its own, not the game's. The game's art, bars and texts are see-through while it's on, and back as they were after;
--- its icons, buffs and debuffs stay. Raid-style party frames, target of target and focus are left alone.
--- Action bar 1 goes in steel with them; the other bars, menu buttons and bags stay the game's.
+-- its icons, buffs and debuffs stay. Raid-style party frames are left alone.
+-- Action bar 1 goes in steel with them; the rest of the screen: Dev/ThemesTwoPanels.lua.
 -- Health and power are secret in the game's hands, so they go from its calls straight into the bars, never read.
 --
 -- Cost: nothing until picked. Then unit events of the units shown only (a few a second each in a fight), each a call
--- or two and no table; no OnUpdate. Off: every event let go.
+-- or two and no table; no OnUpdate. A target of target: 5 looks a second while it's up. Off: every event let go.
 -- Dev copy only (CinematicDev.toc) until the release it goes in.
 local _, ns = ...
 
@@ -48,7 +48,15 @@ local SPECS = {
 		health = { 3, 1 }, power = { -1, 0 } },
 	party = { up = 0, band = GREEN, fill = "UI-HUD-UnitFrame-Party-PortraitOn-Bar-Health-Status", name = { 45.5, 6, 69, 10.5 },
 		health = { 3, 0 }, power = { 0, 0 } },
+	-- (quiet: no numbers on its bars, as the game's. bare: the frame, a face and a health bar, no more.)
+	tot = { up = 0, band = GRAY, side = true, quiet = true, fill = "UI-HUD-UnitFrame-Party-PortraitOn-Bar-Health-Status",
+		name = { 45.5, 6, 69, 10.5 }, health = { 3, 1 }, power = { -1, 0 } },
+	-- (The party's frame at half its size.)
+	partypet = { up = 0, band = GREEN, quiet = true, bare = true, fill = "UI-HUD-UnitFrame-Party-PortraitOn-Bar-Health-Status",
+		name = { 22.75, 3, 34.5, 5.25 }, health = { 0, 0 } },
 }
+SPECS.target.side = true
+SPECS.focus = SPECS.target
 
 local Honor = { SPECS = SPECS }
 ns.ThemesTwoHonor = Honor
@@ -250,7 +258,13 @@ local LIVE = {
 			healthCut = health.HealthBarMask, power = power, powerCut = power.ManaBarMask,
 			role = host.PartyMemberOverlay and host.PartyMemberOverlay.RoleIcon }
 	end,
+	tot = function(host)
+		return { frame = host.FrameTexture, face = host.Portrait, health = host.HealthBar, healthCut = host.HealthBar.HealthBarMask,
+			power = host.ManaBar, powerCut = host.ManaBar.ManaBarMask }
+	end,
+	partypet = function(host) return { frame = host.Texture, face = host.Portrait, health = host.HealthBar } end,
 }
+LIVE.focus = LIVE.target
 
 local TARGET_FULL = "UI-HUD-UnitFrame-Target-PortraitOn"
 local function Seen(region)
@@ -291,12 +305,13 @@ local function Follow(f)
 	local room = Seen(live.role) and 12 or 0
 	f.name:SetWidth(cell[3] - 4 - room)
 	f.name:SetPoint("CENTER", f.cell, "CENTER", -room / 2, 0)
-	Same(f.health.cut, live.healthCut, true)
+	if live.healthCut then Same(f.health.cut, live.healthCut, true) end
+	if not f.power then return end
 	Same(f.power.cut, live.powerCut, true)
 	-- (A small mob has no power bar in the game's frame.)
 	local power = Seen(live.power)
 	f.power:SetShown(power)
-	f.powerText:SetShown(power)
+	if f.powerText then f.powerText:SetShown(power) end
 	if f.dragon then
 		local on = Seen(live.dragon)
 		if on then Same(f.dragon, live.dragon) end
@@ -317,6 +332,7 @@ local function LiveBar(f, on, cut, color, fill, more)
 	bar:ClearAllPoints()
 	bar:SetPoint("TOPLEFT", on, "TOPLEFT", -more[1], 0)
 	bar:SetPoint("BOTTOMRIGHT", on, "BOTTOMRIGHT", more[2], 0)
+	if not cut then return bar end
 	bar.cut = bar:CreateMaskTexture()
 	bar.cut:SetAllPoints(cut)
 	bar:GetStatusBarTexture():AddMaskTexture(bar.cut)
@@ -336,6 +352,7 @@ local function DrawLive(on, spec, live)
 	f.frame = f:CreateTexture(nil, "BORDER", nil, 0)
 	f.frame:SetTexelSnappingBias(live.frame:GetTexelSnappingBias()) -- (snapped to the screen's pixels as the game's is, or not)
 	f.frame:SetSnapToPixelGrid(live.frame:IsSnappingToPixelGrid())
+	f.frame:SetScale(live.frame:GetScale())
 	f.cell = CreateFrame("Frame", nil, f)
 	f.band = Soft(f, BANDS, 0, 0, 1, 1, n[1], n[2], n[3], n[4], "BORDER", 5, 1, 1)
 	for _, tex in ipairs(f.band) do
@@ -345,12 +362,15 @@ local function DrawLive(on, spec, live)
 	Band(f, spec.band)
 	local fill = C_Texture.GetAtlasInfo(spec.fill) and spec.fill or FILL
 	f.health = LiveBar(f, live.health, live.healthCut, HEALTH, fill, spec.health)
-	f.power = LiveBar(f, live.power, live.powerCut, MANA, fill, spec.power)
-	f.healthText = Text(f, "TextStatusBarText", "CENTER", 0, 0)
-	f.healthText:SetPoint("CENTER", live.health)
-	f.powerText = Text(f, "TextStatusBarText", "CENTER", 0, 0)
-	f.powerText:SetPoint("CENTER", live.power)
+	if live.power then f.power = LiveBar(f, live.power, live.powerCut, MANA, fill, spec.power) end
+	if not spec.quiet then
+		f.healthText = Text(f, "TextStatusBarText", "CENTER", 0, 0)
+		f.healthText:SetPoint("CENTER", live.health)
+		f.powerText = Text(f, "TextStatusBarText", "CENTER", 0, 0)
+		f.powerText:SetPoint("CENTER", live.power)
+	end
 	f.name = Text(f, "GameFontHighlightSmall", "CENTER", 0, 0)
+	f.name:SetShown(not spec.bare)
 	f.name:SetWordWrap(false)
 	if live.dragon then
 		f.dragon = f:CreateTexture(nil, "ARTWORK", nil, 2)
@@ -433,6 +453,7 @@ local function Health(o, snap)
 end
 local function Power(o, snap)
 	local unit, f = Unit(o), o.f
+	if not f.power then return end
 	Fill(f.power, UnitPower(unit), UnitPowerMax(unit), snap)
 	if f.powerText then
 		Says(f.powerText, UnitPower(unit), UnitPowerMax(unit), says == "PERCENT" and UnitPowerPercent and CurveConstants
@@ -445,6 +466,7 @@ local function Tint(bar, token)
 	if color and color.r then bar:SetStatusBarColor(color.r, color.g, color.b) else bar:SetStatusBarColor(MANA[1], MANA[2], MANA[3]) end
 end
 local function Kind(o)
+	if not o.f.power then return end
 	local _, token = UnitPowerType(Unit(o))
 	Tint(o.f.power, token)
 	if o.key == "player" then
@@ -474,7 +496,7 @@ local function Level(o, now)
 end
 -- The target's band: red for an enemy, green for a friend, gray for neither or someone else's kill.
 local function Side(o)
-	if o.key ~= "target" then return end
+	if not o.f.spec.side then return end
 	local unit = Unit(o)
 	local taken, how = UnitIsTapDenied and UnitIsTapDenied(unit), UnitReaction(unit, "player")
 	if Plain(taken) and taken then Band(o.f, GRAY)
@@ -552,11 +574,18 @@ local PARTS = {
 		end
 		Clear(host.PartyMemberOverlay and host.PartyMemberOverlay.Status, clear)
 	end,
+	tot = function(host, clear)
+		for _, key in ipairs({ "Portrait", "FrameTexture", "Name", "HealthBar", "ManaBar" }) do Clear(host[key], clear) end
+	end,
+	partypet = function(host, clear)
+		for _, key in ipairs({ "Portrait", "Texture", "Flash", "HealthBar" }) do Clear(host[key], clear) end
+	end,
 }
+PARTS.focus = PARTS.target
 
 -- Action bar 1 in steel, a red rim round each button (its picture: Tools/style-lab/out/honor-bar.png). The steel goes
 -- where the game's own border is: under the XP line, beside the menu buttons, there's no more room. The game's border,
--- dividers, button frames and griffins are see-through meanwhile. The other bars are left alone.
+-- dividers, button frames and griffins are see-through meanwhile.
 -- Our panel hangs on the first button's holder, never on the bar: the bar measures all it holds, in fights too, and a
 -- frame of ours among them could get it blocked.
 local RAIL = { STEEL[1], 1024, 1024, "REPEAT", "CLAMP" }
@@ -667,14 +696,18 @@ local function Dividers()
 		if pool then for divider in pool:EnumerateActive() do Veil(divider) end end
 	end
 end
+-- Another look on the action buttons, or nil.
+function Honor.ButtonsTaken()
+	local other = ns.ActionBarsSkinnedBy and ns.ActionBarsSkinnedBy()
+	if other then return other .. " dresses the buttons" end
+	if ns.StyleOn and ns.StyleOn("abStyle") then return "Action Bars Style is on" end
+end
 -- Whose bar 1 is it? Nil: the game's own, ours to dress. Else why not.
 function Honor.BarTaken()
 	local host, first = _G.MainActionBar, _G.ActionButton1
 	local holder = first and first:GetParent()
 	if not (host and host.BorderArt and holder and holder ~= host and holder:GetParent() == host) then return "not the game's own bar 1" end
-	local other = ns.ActionBarsSkinnedBy and ns.ActionBarsSkinnedBy()
-	if other then return other .. " dresses the buttons" end
-	if ns.StyleOn and ns.StyleOn("abStyle") then return "Action Bars Style is on" end
+	return Honor.ButtonsTaken()
 end
 local function MakeBar1()
 	local host, holder = _G.MainActionBar, _G.ActionButton1:GetParent()
@@ -736,6 +769,7 @@ local function BarLater()
 	end
 	after:UnregisterEvent("PLAYER_REGEN_ENABLED")
 	WearBar(wearing)
+	ns.ThemesTwoPanels.Wear(wearing)
 end
 
 local function OnEvent(events, event, arg)
@@ -753,7 +787,7 @@ local function OnEvent(events, event, arg)
 	elseif event == "UNIT_CONNECTION" then Online(o)
 	else -- (a new target or pet, a form, a vehicle, a new zone: the game's own frame first, then ours by it)
 		Refresh(o)
-		if event ~= "PLAYER_TARGET_CHANGED" then C_Timer.After(0, o.Soon) end
+		if event ~= "PLAYER_TARGET_CHANGED" and event ~= "PLAYER_FOCUS_CHANGED" then C_Timer.After(0, o.Soon) end
 	end
 end
 
@@ -763,6 +797,9 @@ Honor.EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_FREQUENT", "UNIT_M
 Honor.MORE = {
 	player = { "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "PLAYER_LEVEL_UP" },
 	target = { "PLAYER_TARGET_CHANGED", "UNIT_FACTION", "UNIT_LEVEL" },
+	focus = { "PLAYER_FOCUS_CHANGED", "UNIT_FACTION", "UNIT_LEVEL" },
+	tot = { "UNIT_TARGET", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED" },
+	partypet = { "UNIT_PET" },
 	pet = { "UNIT_PET", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" },
 	party = { "UNIT_CONNECTION", "PLAYER_ROLES_ASSIGNED", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" },
 }
@@ -770,7 +807,9 @@ local function Listen(o)
 	local one, two = o.key, nil
 	if o.key == "player" then two = "vehicle"
 	elseif o.key == "pet" then two = "player"
-	elseif o.key == "party" then one, two = o.host.unitToken, o.host.petUnitToken end
+	elseif o.key == "party" then one, two = o.host.unitToken, o.host.petUnitToken
+	elseif o.key == "partypet" then one, two = o.host.unitToken, o.host:GetParent().unitToken
+	elseif o.key == "tot" then one = o.host:GetParent().unit end -- (whose target it is; its own events don't come)
 	if not one or o.listens == one then return end
 	o.listens = one
 	for _, list in ipairs({ Honor.EVENTS, Honor.MORE[o.key] }) do
@@ -788,6 +827,19 @@ function Honor.Make(key, host, fixed, live)
 	o.Soon = function() if wearing and host:IsVisible() then Refresh(o) end end
 	return o
 end
+-- (The game sends no events for a target's target: it looks every frame, we 5 times a second, while one is shown.)
+local function Look(o)
+	if o.looks or not (wearing and o.host:IsVisible()) then return end
+	o.looks = C_Timer.NewTicker(0.2, function()
+		if not (wearing and o.host:IsVisible()) then
+			o.looks:Cancel()
+			o.looks = nil
+		elseif UnitExists(Unit(o)) then
+			Health(o)
+			Power(o)
+		end
+	end)
+end
 local function PutOn(key, host)
 	local o = worn[host]
 	if not o then
@@ -798,7 +850,8 @@ local function PutOn(key, host)
 		o.events:SetScript("OnEvent", OnEvent)
 		host:HookScript("OnShow", o.Soon)
 		-- (Another shape for another target: the game picks it here.)
-		if key == "target" then
+		if key == "tot" then host:HookScript("OnShow", function() Look(o) end) end
+		if key == "target" or key == "focus" then
 			for _, name in ipairs({ "CheckClassification", "CheckBattlePet" }) do
 				if host[name] then hooksecurefunc(host, name, function() if wearing then Follow(o.f) end end) end
 			end
@@ -818,12 +871,16 @@ local function PutOn(key, host)
 	PARTS[key](host, true)
 	Listen(o)
 	Refresh(o)
+	if key == "tot" then Look(o) end
 end
 
 local function Members()
 	local pool = _G.PartyFrame and _G.PartyFrame.PartyMemberFramePool
 	if not pool or ns.RaidStyleParty and ns.RaidStyleParty() then return end
-	for host in pool:EnumerateActive() do PutOn("party", host) end
+	for host in pool:EnumerateActive() do
+		PutOn("party", host)
+		if host.PetFrame then PutOn("partypet", host.PetFrame) end
+	end
 end
 after:SetScript("OnEvent", function(_, event)
 	if event == "GROUP_ROSTER_UPDATE" and wearing then Members() end
@@ -847,7 +904,10 @@ function Honor.Wear(on)
 	if on then
 		after:RegisterEvent("GROUP_ROSTER_UPDATE")
 		PutOn("player", _G.PlayerFrame)
-		if _G.TargetFrame and _G.TargetFrame.TargetFrameContainer then PutOn("target", _G.TargetFrame) end
+		for key, host in pairs({ target = _G.TargetFrame, focus = _G.FocusFrame }) do
+			if host.TargetFrameContainer then PutOn(key, host) end
+			if host.totFrame then PutOn("tot", host.totFrame) end
+		end
 		if _G.PetFrame and _G.PetPortrait then PutOn("pet", _G.PetFrame) end
 		Members()
 	else
