@@ -2838,7 +2838,7 @@ L["repair"] = "修理"
 L["Trainers"] = "訓練師"
 L["trainer"] = "訓練師"
 L["Professions"] = "專業"
-L["fish,cook,first aid,alchem,herbal,mining,miner,skinn,blacksmith,leatherwork,tailor,enchant,engineer,jewelcraft,inscription,scribe,archaeolog"] = "釣魚,烹飪,急救,鍊金,草藥,採礦,礦工,剝皮,鍛造,鐵匠,製皮,裁縫,附魔,工程,珠寶,銘文,考古"
+L["fish,cook,first aid,alchem,herbal,mining,miner,skinn,blacksmith,leatherwork,tailor,enchant,engineer,jewelcraft,inscription,scribe,archaeolog"] = "釣魚,烹飪,急救,鍊金,草藥,採礦,礦工,剝皮,鍛造,鐵匠,製皮,裁縫,附魔,工程,珠寶,銘文,考古,煉金,漁夫,技師"
 L["Flight masters"] = "飛行管理員"
 L["flight,gryphon master,wind rider master,hippogryph master,bat handler,dragonhawk master"] = "飛行管理,獅鷲,雙足飛龍,角鷹獸,蝙蝠管理,蝙蝠馴,龍鷹"
 L["Innkeepers"] = "旅店老闆"
@@ -7582,7 +7582,7 @@ L["past ~30 yd"] = "超過約 30 碼"
 L["|cff808080Searching...|r"] = "|cff808080搜尋中...|r"
 
 -- Plates/PlateGuild.lua
-L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "護甲,布甲,皮甲,鎖甲,鎧甲,板甲,盾牌,弓箭,弓和,弓與,斧和,斧與,錘和,錘與,刀劍,匕首,法杖,長袍,背包,布料,製箭,商販"
+L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "護甲,布甲,皮甲,鎖甲,鎧甲,板甲,盾牌,弓箭,弓和,弓與,斧和,斧與,錘和,錘與,刀劍,匕首,法杖,長袍,背包,布料,製箭,商販,商>,鑄甲師,武器鍛造師,武器鑄造師"
 
 -- Plates/PlateIcons.lua
 L["Shows everywhere, in and out of CineMode, so the other columns don't matter."] = "到處都顯示，不論是否在 CineMode 中，所以其他欄位不重要。"

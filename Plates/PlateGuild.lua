@@ -327,6 +327,12 @@ ns.SERVICE_KINDS = {
 	-- ticked (nameServiceQuestie). See PlateQuestGiver.
 	{ key = "Quest", label = L["Quest givers"], noTitle = true },
 }
+-- (The English words kept, before the language is set: the game leaves some titles in English, and the menu's
+-- language can be another than the game's. Bug B248, 2026-12-27.)
+for _, kind in ipairs(ns.SERVICE_KINDS) do
+	kind.english = kind.words and (kind.words .. "," .. (kind.moreWords or ""))
+end
+local kindsOfTitle = {} -- [title] = the kinds it fits (ns.TitleKinds)
 -- (For /cine debug names: a plate's title and the kinds it fits.)
 function ns.DescribePlateTitle(plate, unit)
 	if not plate or not unit then
@@ -366,22 +372,34 @@ ns.OnLanguage(function()
 	for _, kind in ipairs(ns.SERVICE_KINDS) do
 		kind.list = nil -- (read again in the new language)
 	end
+	wipe(kindsOfTitle)
 	auctionWords = nil
 	ns.ServiceKindsChanged()
 end)
 
--- The kinds a title fits, each one's key true (none: Other).
+-- A comma list's words, trimmed, in small letters (before: put in front of each).
+local function WordList(words, before)
+	local list = {}
+	for word in words:gmatch("[^,]+") do
+		word = word:match("^%s*(.-)%s*$")
+		if word ~= "" then
+			list[#list + 1] = (before or "") .. word:lower()
+		end
+	end
+	return list
+end
+
+-- The kinds a title fits, each one's key true (none: Other). Kept per title, the same table each time: read it,
+-- never write in it. (A title none of your language's words are in: the English ones, each at a word's start
+-- only, so German's <Schweinezüchter> has no "wine" in it.)
 function ns.TitleKinds(title)
-	local lower, fits = title:lower(), {}
+	local fits = kindsOfTitle[title]
+	if fits then return fits end
+	fits = {}
+	local lower = title:lower()
 	for _, kind in ipairs(ns.SERVICE_KINDS) do
 		if kind.words and not kind.list then
-			kind.list = {}
-			for word in (kind.words .. "," .. (kind.moreWords or "")):gmatch("[^,]+") do
-				word = word:match("^%s*(.-)%s*$")
-				if word ~= "" then
-					kind.list[#kind.list + 1] = word:lower()
-				end
-			end
+			kind.list = WordList(kind.words .. "," .. (kind.moreWords or ""))
 		end
 		for _, word in ipairs(kind.list or {}) do
 			if lower:find(word, 1, true) then
@@ -391,8 +409,22 @@ function ns.TitleKinds(title)
 		end
 	end
 	if next(fits) == nil then
+		for _, kind in ipairs(ns.SERVICE_KINDS) do
+			if kind.english and not kind.englishList then
+				kind.englishList = WordList(kind.english, "%f[%w]")
+			end
+			for _, word in ipairs(kind.englishList or {}) do
+				if lower:find(word) then
+					fits[kind.key] = true
+					break
+				end
+			end
+		end
+	end
+	if next(fits) == nil then
 		fits.Other = true
 	end
+	kindsOfTitle[title] = fits
 	return fits
 end
 
@@ -409,10 +441,15 @@ local function OtherClassTitle(title)
 				if type(name) == "string" and name ~= "" then
 					classWords[#classWords + 1] = { word = name:lower(), class = class }
 				end
+				-- (And in English, for titles the game left so: as its key.)
+				local english = class == "DEMONHUNTER" and "demon hunter" or class == "DEATHKNIGHT" and "death knight" or class:lower()
+				classWords[#classWords + 1] = { word = english, class = class }
 			end
 		end
-		classWords[#classWords + 1] = { word = L["pet trainer"]:lower(), class = "HUNTER" }
-		classWords[#classWords + 1] = { word = L["demon trainer"]:lower(), class = "WARLOCK" }
+		classWords[#classWords + 1] = { word = "pet trainer", class = "HUNTER" }
+		classWords[#classWords + 1] = { word = "demon trainer", class = "WARLOCK" }
+		for _, word in ipairs(WordList(L["pet trainer"])) do classWords[#classWords + 1] = { word = word, class = "HUNTER" } end
+		for _, word in ipairs(WordList(L["demon trainer"])) do classWords[#classWords + 1] = { word = word, class = "WARLOCK" } end
 		table.sort(classWords, function(a, b) return #a.word > #b.word end)
 	end
 	local _, mine = UnitClass("player")

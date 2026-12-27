@@ -2838,7 +2838,7 @@ L["repair"] = "修理"
 L["Trainers"] = "训练师"
 L["trainer"] = "训练师"
 L["Professions"] = "专业"
-L["fish,cook,first aid,alchem,herbal,mining,miner,skinn,blacksmith,leatherwork,tailor,enchant,engineer,jewelcraft,inscription,scribe,archaeolog"] = "钓鱼,渔夫,烹饪,厨师,急救,炼金,草药,药草,采矿,矿工,剥皮,锻造,铁匠,制皮,裁缝,附魔,工程,珠宝,铭文,考古"
+L["fish,cook,first aid,alchem,herbal,mining,miner,skinn,blacksmith,leatherwork,tailor,enchant,engineer,jewelcraft,inscription,scribe,archaeolog"] = "钓鱼,渔夫,烹饪,厨师,急救,炼金,草药,药草,采矿,矿工,剥皮,锻造,铁匠,制皮,裁缝,附魔,工程,珠宝,铭文,考古,技师,渔具"
 L["Flight masters"] = "飞行管理员"
 L["flight,gryphon master,wind rider master,hippogryph master,bat handler,dragonhawk master"] = "飞行管理员,狮鹫,双足飞龙,角鹰兽,蝙蝠,龙鹰"
 L["Innkeepers"] = "旅店老板"
@@ -7582,7 +7582,7 @@ L["past ~30 yd"] = "超过约30码"
 L["|cff808080Searching...|r"] = "|cff808080搜索中……|r"
 
 -- Plates/PlateGuild.lua
-L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "布甲,皮甲,锁甲,板甲,盾牌,斧头,钝器,刀剑,长剑,匕首,刀刃,法杖,布料,布商,造箭,制箭,商贩,背包,长袍"
+L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "布甲,皮甲,锁甲,板甲,盾牌,斧头,钝器,刀剑,长剑,匕首,刀刃,法杖,布料,布商,造箭,制箭,商贩,背包,长袍,商>,铸甲师,武器锻造师"
 
 -- Plates/PlateIcons.lua
 L["Shows everywhere, in and out of CineMode, so the other columns don't matter."] = "在所有地方显示，无论是否在CineMode中，因此其他列无关紧要。"

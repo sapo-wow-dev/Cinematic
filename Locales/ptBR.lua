@@ -2830,7 +2830,7 @@ L["letterbox bars off"] = "faixas desligadas"
 
 -- PlateGuild.lua
 L["Vendors"] = "Vendedores"
-L["vendor,merchant,goods,supplies,supplier,provisions,provisioner,quartermaster,reagents,trader,armorer,weaponsmith,bowyer,gunsmith,butcher,baker,food,drink,wine"] = "vendedor,mercador,suprimentos,fornecedor,provis,intendente,reagentes,comerciante,armeir,açougueir,padeir,comida,bebida,vinho"
+L["vendor,merchant,goods,supplies,supplier,provisions,provisioner,quartermaster,reagents,trader,armorer,weaponsmith,bowyer,gunsmith,butcher,baker,food,drink,wine"] = "vendedor,mercador,suprimentos,fornecedor,provis,intendente,reagentes,comerciante,armeir,padeir,comida,bebida,vinho"
 L["Repair"] = "Reparos"
 L["repair"] = "reparo"
 L["Trainers"] = "Instrutores"
@@ -2840,7 +2840,7 @@ L["fish,cook,first aid,alchem,herbal,mining,miner,skinn,blacksmith,leatherwork,t
 L["Flight masters"] = "Mestres de voo"
 L["flight,gryphon master,wind rider master,hippogryph master,bat handler,dragonhawk master"] = "voo,vôo,grifo,mantícora,morcego,falcodrag"
 L["Innkeepers"] = "Estalajadeiros"
-L["innkeeper"] = "estalajadeir"
+L["innkeeper"] = "estalajadeir,hospedagem"
 L["Bankers and auctioneers"] = "Banqueiros e leiloeiros"
 L["banker,auctioneer,bank,auction"] = "banqueir,banco,leiloeir,leilão,leilões"
 L["auctioneer"] = "leiloeir"
@@ -3430,8 +3430,8 @@ L["Nameplate Style"] = "Estilo das placas"
 L["When the marks and their colors show on the plates."] = "Quando as marcas e as cores delas aparecem nas placas."
 
 -- Plates/PlateGuild.lua
-L["trainer,weapon master"] = "instrutor,treinador,mestre de armas,mestra de armas"
-L["pet trainer"] = "de ajudantes"
+L["trainer,weapon master"] = "instrutor,treinador,mestre de armas,mestra de armas,treinamento,adestramento"
+L["pet trainer"] = "de ajudantes,adestramento"
 L["demon trainer"] = "de demônios"
 L["alchem"] = "alquimi"
 L["blacksmith"] = "ferrar,ferreir"
@@ -7586,7 +7586,7 @@ L["past ~30 yd"] = "além de ~30 m"
 L["|cff808080Searching...|r"] = "|cff808080Buscando...|r"
 
 -- Plates/PlateGuild.lua
-L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "armadura,escudo,arcos,armas de fogo,armas de haste,machados,maças,espadas,adagas,lâminas,cajados,costureir,flecheir,bolsas,togas,túnicas"
+L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "armadura,escudo,arcos,armas de fogo,armas de haste,machados,maças,espadas,adagas,lâminas,cajados,costureir,flecheir,bolsas,togas,túnicas,<armas,armoraria,armaria,açougue,modista,fogos de artif,berloques,vestes,varinhas,cogumelos,fungos,venenos"
 
 -- Plates/PlateIcons.lua
 L["Shows everywhere, in and out of CineMode, so the other columns don't matter."] = "Aparece em todo lugar, dentro e fora do CineMode, então as outras colunas não importam."

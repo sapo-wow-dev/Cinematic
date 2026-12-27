@@ -7583,7 +7583,7 @@ L["past ~30 yd"] = "über ~30 m"
 L["|cff808080Searching...|r"] = "|cff808080Suche...|r"
 
 -- Plates/PlateGuild.lua
-L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "rüstung,schusswaffen,handwaffen,stangenwaffen,wurfwaffen,schilde,bögen,büchse,äxte,Äxte,streitkolben,schwerter,dolche,klingen,stäbe,pfeilmacher,taschen,roben"
+L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "rüstung,schusswaffen,handwaffen,stangenwaffen,wurfwaffen,schilde,bögen,büchse,äxte,Äxte,streitkolben,schwerter,dolche,klingen,stäbe,pfeilmacher,taschen,roben,tuchmacher"
 
 -- Plates/PlateIcons.lua
 L["Shows everywhere, in and out of CineMode, so the other columns don't matter."] = "Erscheint überall, in und außerhalb von CineMode, also spielen die anderen Spalten keine Rolle."

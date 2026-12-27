@@ -2836,9 +2836,9 @@ L["repair"] = "수리"
 L["Trainers"] = "기술 전문가"
 L["trainer"] = "전문가,훈련사,교관"
 L["Professions"] = "전문 기술"
-L["fish,cook,first aid,alchem,herbal,mining,miner,skinn,blacksmith,leatherwork,tailor,enchant,engineer,jewelcraft,inscription,scribe,archaeolog"] = "낚시,요리,응급치료,연금술,약초,채광,광부,무두질,대장기술,대장장이,가죽세공,재봉,마법부여,기계공학,보석세공,주문각인,고고학"
+L["fish,cook,first aid,alchem,herbal,mining,miner,skinn,blacksmith,leatherwork,tailor,enchant,engineer,jewelcraft,inscription,scribe,archaeolog"] = "낚시,요리,응급치료,연금술,약초,채광,광부,무두질,대장기술,대장장이,가죽세공,재봉,마법부여,기계공학,보석세공,주문각인,고고학,무두장이,기술자,기술용품,대장용품"
 L["Flight masters"] = "비행 조련사"
-L["flight,gryphon master,wind rider master,hippogryph master,bat handler,dragonhawk master"] = "비행,그리폰,와이번,히포그리프,박쥐 조련사,용매 조련사"
+L["flight,gryphon master,wind rider master,hippogryph master,bat handler,dragonhawk master"] = "비행,그리폰,와이번,히포그리프,박쥐 조련사,용매 조련사,그리핀"
 L["Innkeepers"] = "여관주인"
 L["innkeeper"] = "여관"
 L["Bankers and auctioneers"] = "은행원과 경매인"
@@ -3430,9 +3430,9 @@ L["Nameplate Style"] = "이름표 스타일"
 L["When the marks and their colors show on the plates."] = "이름표에 표시와 그 색상이 나타나는 때."
 
 -- Plates/PlateGuild.lua
-L["trainer,weapon master"] = "전문가,훈련사,교관"
+L["trainer,weapon master"] = "전문가,훈련사,교관,야수 조련사,악마 조련사,상급 전사,상급 성기사,상급 사냥꾼,상급 도적,상급 사제,상급 주술사,상급 마법사,상급 흑마법사,상급 드루이드,전문 무두장이,전문 낚시꾼,전문 광부,전문 응급치료사,전문 요리사,전문 약초채집사"
 L["pet trainer"] = "야수 조련사"
-L["demon trainer"] = "악마 조련사"
+L["demon trainer"] = "악마 조련사,악마 훈련사"
 L["alchem"] = "연금술"
 L["blacksmith"] = "대장기술,대장장이"
 L["enchant"] = "마법부여"
@@ -7586,7 +7586,7 @@ L["past ~30 yd"] = "~30미터 밖"
 L["|cff808080Searching...|r"] = "|cff808080찾는 중...|r"
 
 -- Plates/PlateGuild.lua
-L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "한손 무기,양손 무기,방패,도끼,둔기,도검,단검,지팡이,화살,의류,재단사,가방,로브"
+L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "한손 무기,양손 무기,방패,도끼,둔기,도검,단검,지팡이,화살,의류,재단사,가방,로브,무기제작,푸줏간"
 
 -- Plates/PlateIcons.lua
 L["Shows everywhere, in and out of CineMode, so the other columns don't matter."] = "CineMode 안팎 어디서나 보이므로 다른 열은 상관없습니다."

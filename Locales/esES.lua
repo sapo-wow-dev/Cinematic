@@ -3817,13 +3817,13 @@ L["letterbox bars off"] = "franjas desactivadas"
 
 -- PlateGuild.lua
 L["Vendors"] = "Vendedores"
-L["vendor,merchant,goods,supplies,supplier,provisions,provisioner,quartermaster,reagents,trader,armorer,weaponsmith,bowyer,gunsmith,butcher,baker,food,drink,wine"] = "vendedor,mercader,mercancías,suministros,proveedor,provisiones,intendente,componentes,comerciante,armer,arcos,armas de fuego,carnicer,panader,comida,bebida,vinos"
+L["vendor,merchant,goods,supplies,supplier,provisions,provisioner,quartermaster,reagents,trader,armorer,weaponsmith,bowyer,gunsmith,butcher,baker,food,drink,wine"] = "vendedor,mercader,mercancías,suministros,proveedor,provisiones,intendente,componentes,comerciante,<armer,arcos,armas de fuego,carnicer,panader,comida,bebida,vinos"
 L["Repair"] = "Reparación"
 L["repair"] = "reparac"
 L["Trainers"] = "Instructores"
 L["trainer"] = "instructor"
 L["Professions"] = "Profesiones"
-L["fish,cook,first aid,alchem,herbal,mining,miner,skinn,blacksmith,leatherwork,tailor,enchant,engineer,jewelcraft,inscription,scribe,archaeolog"] = "pesca,cocin,primeros auxilios,alquimi,herbor,miner,desuell,desoll,herrer,peleter,sastrer,encant,ingenier,joyer,inscripción,escriba,arqueolog"
+L["fish,cook,first aid,alchem,herbal,mining,miner,skinn,blacksmith,leatherwork,tailor,enchant,engineer,jewelcraft,inscription,scribe,archaeolog"] = "pesca,cocin,primeros auxilios,alquimi,herbor,miner,desuell,desoll,herrer,peleter,sastre,encant,ingenier,joyer,inscripción,escriba,arqueolog,botánic"
 L["Flight masters"] = "Maestros de vuelo"
 L["flight,gryphon master,wind rider master,hippogryph master,bat handler,dragonhawk master"] = "vuelo,grifo,jinete del viento,jinetes del viento,hipogrifo,murciélago,dracohalc"
 L["Innkeepers"] = "Taberneros"
@@ -4437,7 +4437,7 @@ L["Nameplate Style"] = "Estilo de placas de nombre"
 L["When the marks and their colors show on the plates."] = "Cuándo se muestran las marcas y sus colores en las placas."
 
 -- Plates/PlateGuild.lua
-L["trainer,weapon master"] = "instructor,maestro de armas,maestra de armas"
+L["trainer,weapon master"] = "instructor,maestro de armas,maestra de armas,maestro armero,maestra armera"
 L["pet trainer"] = "de mascotas"
 L["demon trainer"] = "de demonios"
 L["alchem"] = "alquimi"
@@ -7728,7 +7728,7 @@ L["past ~30 yd"] = "más allá de ~30 m"
 L["|cff808080Searching...|r"] = "|cff808080Buscando...|r"
 
 -- Plates/PlateGuild.lua
-L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "armadura,armas de,armas y,escudo,hachas,mazas,espadas,dagas,hojas,bastones,flecher,bolsas,togas,túnicas"
+L["armor,weapons,shield,bows,guns,axes,maces,swords,daggers,blades,staves,clothier,fletcher,tradesman,tradeswoman,bags,robes"] = "armadura,armas de,armas y,escudo,hachas,mazas,espadas,dagas,hojas,bastones,flecher,bolsas,togas,túnicas,forjador de armas,forjadora de armas,artesano armero,artesana armera,víveres,objetos,artículos,<sastre>"
 
 -- Plates/PlateIcons.lua
 L["Shows everywhere, in and out of CineMode, so the other columns don't matter."] = "Se muestra en todas partes, dentro y fuera de CineMode, así que las otras columnas no importan."
