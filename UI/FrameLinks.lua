@@ -710,7 +710,7 @@ function ns.OpenLinkSection(groupKey)
 			local content = scroll and scroll:GetScrollChild()
 			local top, contentTop = section.frame:GetTop(), content and content:GetTop()
 			if not (top and contentTop) then return end
-			scroll:SetVerticalScroll(math.max(0, math.min(contentTop - top - 20, scroll:GetVerticalScrollRange())))
+			scroll:SetVerticalScroll(math.max(0, math.min(contentTop - top - 20, ns.ScrollRange(scroll) or 0)))
 		end)
 	end)
 end

@@ -2303,7 +2303,8 @@ UpdateSticky = function(preview, off, snap)
 	local short
 	if can and not pin.target then
 		local room = spot:GetHeight() - HeldRoom(preview, pin, preview:GetHeight(), 1)
-		local left = scroll:GetVerticalScrollRange() - room - (scroll:GetVerticalScroll() - over)
+		local range = ns.ScrollRange(scroll) or 0
+		local left = range - room - (scroll:GetVerticalScroll() - over)
 		short = left <= 8
 		-- (A short page keeps only what lets it hold: its length once the room's gone, plus the
 		-- 8 px its longest scroll must carry its spot's top past the view's, 2026-12-23. Run
@@ -2312,7 +2313,7 @@ UpdateSticky = function(preview, off, snap)
 		pin.floorRoom, pin.floorExtra = room, short and (8 - left) or 0
 		-- (The tests': what it was judged on, the last time.)
 		pin.shortWhy = ("short %s: range %.0f, room %.0f, scroll %.0f, over %.0f"):format(tostring(short),
-			scroll:GetVerticalScrollRange(), room, scroll:GetVerticalScroll(), over)
+			range, room, scroll:GetVerticalScroll(), over)
 	end
 	local hold = can and not (ns.db and ns.db.stylePreviewFolded) or false
 	if hold ~= pin.target and ns.PreviewTrace then

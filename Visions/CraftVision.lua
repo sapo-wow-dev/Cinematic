@@ -2138,7 +2138,7 @@ function ns.CreateCraftVisionPanel(kit)
 		end,
 		Scroll = function(share) -- (down the page: 0 the top, 1 the bottom)
 			local scroll = content:GetParent()
-			if scroll and scroll.SetVerticalScroll then scroll:SetVerticalScroll((scroll:GetVerticalScrollRange() or 0) * share) end
+			if scroll and scroll.SetVerticalScroll then scroll:SetVerticalScroll((ns.ScrollRange(scroll) or 0) * share) end
 		end,
 		State = function()
 			local shown, eyes, order, names = 0, 0, {}, {}

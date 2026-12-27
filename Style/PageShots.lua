@@ -591,7 +591,7 @@ local function ShootState(ctx, path, done)
 	local scroll = canvas.scroll
 	local range, view = 0, canvas:GetHeight() or 0
 	if scroll and scroll.GetVerticalScrollRange then
-		range, view = scroll:GetVerticalScrollRange() or 0, scroll:GetHeight() or view
+		range, view = ns.ScrollRange(scroll) or 0, scroll:GetHeight() or view
 	end
 	state.range, state.view = math.floor(range), math.floor(view)
 	local step = math.max(100, view * 0.85)

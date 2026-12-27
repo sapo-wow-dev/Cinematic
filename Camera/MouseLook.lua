@@ -550,9 +550,10 @@ function ns.MouseLookApply()
 	ClickApply()
 	EffectKick()
 end
--- (A profile switched, a page reset: what's armed goes by the new settings. Two words compared, else nothing.)
+-- (A profile switched, a page reset: what's armed goes by the new settings. Two words compared, else nothing.
+-- Told once before the saved settings are there, as the addon loads: PLAYER_LOGIN arms it then, B244.)
 ns.Listen("SETTINGS_CHANGED", function()
-	if PadWants() ~= pad.at then ClickApply() end
+	if ns.db and PadWants() ~= pad.at then ClickApply() end
 end)
 
 local Tick

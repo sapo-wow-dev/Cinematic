@@ -1953,11 +1953,11 @@ local function CreateScrollPage(noReset)
 		scroll:SetScript("OnMouseWheel", function(self, delta)
 			local now = self:GetVerticalScroll()
 			local from = (goal and math.abs(now - last) <= 0.5) and goal or now
-			-- (A page's range can come back secret, a frame on it having held a
-			-- fight's secret value: no glide then, rather than an error each notch.)
-			local range = self:GetVerticalScrollRange()
-			if issecretvalue and issecretvalue(range) then return end
-			goal = math.max(0, math.min(range or 0, from - delta * WHEEL_STEP))
+			-- (A page's range can come back secret, something on it placed by a
+			-- hidden number: ns.ScrollRange.)
+			local range = ns.ScrollRange(self)
+			if not range then return end
+			goal = math.max(0, math.min(range, from - delta * WHEEL_STEP))
 			last = now
 			ns.SetOnUpdate(glide, Step)
 		end)
@@ -3089,8 +3089,8 @@ local function ShowMatch(entry, onPage)
 				-- box's footer, q930d's shot of prdBack.)
 				local top, bottom = control:GetTop(), entry.edges.bottom:GetBottom()
 				local viewTop, viewBottom = object:GetTop(), object:GetBottom()
-				local range, now = object:GetVerticalScrollRange(), object:GetVerticalScroll()
-				if top and bottom and viewTop and viewBottom and range and not (issecretvalue and issecretvalue(range)) then
+				local range, now = ns.ScrollRange(object), object:GetVerticalScroll()
+				if top and bottom and viewTop and viewBottom and range then
 					local offset = now
 					if top > viewTop then
 						offset = now - (top - viewTop) - 8
@@ -3121,9 +3121,9 @@ local function ShowMatch(entry, onPage)
 			top = boxTop
 		end
 		local offset = contentTop - top - 40
-		local range = scroll:GetVerticalScrollRange()
-		if issecretvalue and issecretvalue(range) then return nil end
-		offset = math.max(0, math.min(offset, range or 0))
+		local range = ns.ScrollRange(scroll)
+		if not range then return nil end
+		offset = math.max(0, math.min(offset, range))
 		scroll:SetVerticalScroll(offset)
 		return offset
 	end
@@ -9670,7 +9670,7 @@ function PageMakers.CreateCamerasPanel()
 			local scroll = grid:GetParent():GetParent()
 			local top, rowTop = grid:GetParent():GetTop(), row:GetTop()
 			if scroll.SetVerticalScroll and top and rowTop then
-				local range = scroll:GetVerticalScrollRange() or 0
+				local range = ns.ScrollRange(scroll) or 0
 				scroll:SetVerticalScroll(math.max(0, math.min(range, top - rowTop - 40)))
 			end
 			row.flash:Show()

@@ -2303,9 +2303,9 @@ function ns.BuildAddonsPanel(parent, width)
 			if to > 0 then
 				-- (again next frame: until then the scroll range is still the page's that was left)
 				C_Timer.After(0, function()
-					local range = scroll:GetVerticalScrollRange()
-					if move ~= moves or (issecretvalue and issecretvalue(range)) then return end
-					scroll:SetVerticalScroll(math.max(0, math.min(to, range or 0)))
+					local range = ns.ScrollRange(scroll)
+					if move ~= moves or not range then return end
+					scroll:SetVerticalScroll(math.max(0, math.min(to, range)))
 				end)
 			end
 		end

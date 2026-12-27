@@ -28,6 +28,8 @@
 --              friend in the usual frame and the page's; the page as Horde
 --   16 who     the list beside each person (2026-12-27): each side's NPCs by name and title, the page with some picked, the list
 --   17 whofit  its words, one too long for its place ("Professions" was cut in run 15), other languages' longest
+--   18 wheel   Unit Frames and Personal Resources with a limit's arrow up (B243, fixed 2026-12-27): the range and the bar plain, the
+--              wheel moves the page; the same with the arrow counted in the page's size again (the bar's own guard), and on a sample
 -- Into CinematicDB.showPagesTestLog. Dev copy only.
 local _, ns = ...
 local Steps, S = ns.TestSteps, ns.ShowRow
@@ -159,7 +161,7 @@ ns.TestKit.Define({
 	about = "Every Interface page and line opens clean and saves nothing; a line's answer moves its frame; old names still lead there",
 	needs = "Out of a fight, not in an instance",
 	gamepad = false,
-	files = { "Options.lua", "Frames.lua", "UI/CardKit.lua", "UI/ShowRow.lua", "UI/ShowKit.lua", "UI/ShowPicture.lua", "UI/ShowScenes.lua",
+	files = { "Options.lua", "Skin.lua", "Frames.lua", "UI/CardKit.lua", "UI/ShowRow.lua", "UI/ShowKit.lua", "UI/ShowPicture.lua", "UI/ShowScenes.lua",
 		"UI/ShowPages.lua", "UI/ShowPagesMore.lua", "UI/ShowHeads.lua", "UI/ShowMouse.lua", "UI/Bubbles.lua", "UI/Chat.lua", "UI/PersonalResources.lua" },
 	putBack = function(extra)
 		if extra and extra.cursorAccepted ~= nil then
@@ -994,6 +996,134 @@ ns.TestKit.Define({
 			end
 			ns.HordeHere = real
 			ns.TestKit.CloseSettings()
+		end },
+		{ key = "wheel", title = "Unit Frames: the wheel while a limit's arrow is up", handsOff = true, seconds = 15, run = function(r)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			local function Secret(...)
+				for i = 1, select("#", ...) do if issecretvalue and issecretvalue((select(i, ...))) then return true end end
+				return false
+			end
+			-- (What the page's scroll and its bar say: a secret one can't be summed by the game's own handler, B243.)
+			local function Read(label, scroll)
+				local bar = scroll.ScrollBar
+				local range, ends, at, value = Secret(scroll:GetVerticalScrollRange()), Secret(bar:GetMinMaxValues()), Secret(scroll:GetVerticalScroll()), Secret(bar:GetValue())
+				r:Log(("%s: secret range %s, bar's ends %s, scroll %s, bar's value %s; range %s, at %s"):format(label, tostring(range), tostring(ends),
+					tostring(at), tostring(value), Steps.Show(scroll:GetVerticalScrollRange()), Steps.Show(scroll:GetVerticalScroll())))
+				return range, ends
+			end
+			r:Log(("your health: secret %s; the game can leave children out of a frame's bounds: %s"):format(tostring(Secret(UnitHealth("player"))),
+				tostring(UIParent.SetIgnoringChildrenForBounds ~= nil)))
+			OwnPowers(r)
+			ns.OpenOptions("HUD:units")
+			r:Sleep(0.8)
+			local P = ns.showPages["HUD:units"]
+			local scroll, health = P.canvas.scroll, nil
+			for _, limit in ipairs(P.rowOf.player.limits) do if limit.kind == "health" then health = limit end end
+			if not r:Verdict(health ~= nil, "the Player frame has a health limit") then return end
+			local function Limit(share)
+				S.SetLimit(health, "out", share)
+				P.kit.Refresh()
+				P.Layout()
+				r:Sleep(0.5)
+			end
+			P.Open(P.lineOf.player, true)
+			Read("the page as it opened", scroll)
+			Limit(0.7)
+			local function Notch(label, page, way)
+				local from = Steps.Num(page:GetVerticalScroll())
+				page:GetScript("OnMouseWheel")(page, way)
+				r:Sleep(0.6)
+				local to = Steps.Num(page:GetVerticalScroll())
+				r:Verdict(from and to and (way < 0 and to > from or way > 0 and to < from),
+					("%s: a notch %s moves the page (%s to %s)"):format(label, way < 0 and "down" or "up", Steps.Show(from), Steps.Show(to)))
+			end
+			local arrows = Arrows(P.lineOf.player.sub.host)
+			r:Verdict(arrows.up >= 1, ("%d of %d arrows up"):format(arrows.up, arrows.all))
+			local range, ends = Read("arrow up", scroll)
+			local whole = Steps.Num(scroll:GetVerticalScrollRange()) or 0
+			r:Verdict(not range and not ends, "arrow up: the page's range and its bar are plain")
+			Notch("arrow up", scroll, -1)
+			Notch("arrow up", scroll, 1)
+			r:Shot("the arrows on the Player frame's limits", { behind = SettingsPanel })
+			-- Every arrow counted in the page's size again, as before the fix: the range goes hidden, the bar must not.
+			local bars = {}
+			local function Find(frame)
+				local now = rawget(frame, "now")
+				if type(now) == "table" and now.arrow then bars[#bars + 1] = now end
+				for _, child in ipairs({ frame:GetChildren() }) do Find(child) end
+			end
+			Find(P.lineOf.player.sub.host)
+			local function Counted(on)
+				for _, bar in ipairs(bars) do
+					bar:SetIgnoringChildrenForBounds(not on)
+					bar:Hide()
+					bar:Show()
+				end
+				r:Sleep(0.5)
+			end
+			if #bars > 0 and bars[1].SetIgnoringChildrenForBounds then
+				Counted(true)
+				range, ends = Read("arrow counted again", scroll)
+				r:Verdict(range, "arrow counted again: the range is hidden, so the bar's own guard is what's tried")
+				r:Verdict(not ends, "arrow counted again: the bar stays plain")
+				local own = ns.ScrollRange(scroll) -- (what /cine find, a reload's place and a card opened below the edge ask too)
+				r:Verdict(own ~= nil and not Secret(own) and math.abs(own - whole) <= 20,
+					("arrow counted again: ns.ScrollRange gives a plain range, %s, by the page's own %s"):format(Steps.Show(own), Steps.Show(whole)))
+				Notch("arrow counted again", scroll, -1)
+				Notch("arrow counted again", scroll, 1)
+				Counted(false)
+				Read("arrow left out again", scroll)
+			end
+			-- Personal Resources has the same arrows (one maker, ShowKit.lua's Mark), up only with a limit of yours on there: logged,
+			-- not judged (run q35e9: none on).
+			ns.OpenOptions("HUD:prd")
+			r:Sleep(0.8)
+			local own, up = ns.showPages["HUD:prd"], 0
+			for id, line in pairs(own.lineOf) do
+				own.Open(line, true)
+				r:Sleep(0.3)
+				up = Arrows(own.canvas).up
+				if up > 0 then
+					r:Log("Personal Resources: an arrow up on its line " .. tostring(id))
+					break
+				end
+			end
+			r:Log(("Personal Resources: %d arrows up"):format(up))
+			range, ends = Read("Personal Resources", own.canvas.scroll)
+			r:Verdict(not range and not ends, "Personal Resources: the page's range and its bar are plain")
+			if not range and (Steps.Num(own.canvas.scroll:GetVerticalScrollRange()) or 0) >= 1 then
+				Notch("Personal Resources", own.canvas.scroll, -1)
+			else
+				r:Log("Personal Resources: nothing to scroll to, no notch tried")
+			end
+			ns.TestKit.CloseSettings()
+			-- The bar's guard on a scroll frame of its own, never one that held a hidden range before.
+			local box = CreateFrame("ScrollFrame", nil, UIParent, "UIPanelScrollFrameTemplate")
+			box:SetSize(200, 100)
+			box:SetPoint("CENTER", 0, 100)
+			ns.SkinScroll(box)
+			local child = CreateFrame("Frame", nil, box)
+			child:SetSize(200, 400)
+			box:SetScrollChild(child)
+			local fed = CreateFrame("StatusBar", nil, child)
+			fed:SetSize(100, 10)
+			fed:SetPoint("TOPLEFT", 20, -20)
+			fed:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+			local arrow = fed:CreateTexture(nil, "OVERLAY")
+			arrow:SetSize(9, 6)
+			arrow:SetColorTexture(1, 0, 0, 1)
+			arrow:SetPoint("BOTTOM", fed:GetStatusBarTexture(), "BOTTOMRIGHT", 0, 0)
+			fed:SetMinMaxValues(0, UnitHealthMax("player"))
+			fed:SetValue(UnitHealth("player"))
+			r:Sleep(0.4)
+			range, ends = Read("sample", box)
+			r:Verdict(range and not ends, "sample: the range is hidden and the bar stays plain")
+			if not ends then
+				box:SetVerticalScroll(300) -- (the player's error came from here)
+				r:Sleep(0.1)
+				Read("sample, scrolled to its end", box)
+			end
+			box:Hide()
 		end },
 		{ key = "bodies", title = "Nameplates & Names: its list and three bodies", handsOff = true, seconds = 60, run = function(r)
 			-- Nameplates & Names (2026-12-27; offline: platesclearer.lua): its list and its three bodies in the real art.

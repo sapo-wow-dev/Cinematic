@@ -185,7 +185,7 @@ local function Restore()
 			local function Scroll()
 				local _, scroll = ns.ShownOptionsPage()
 				if scroll then
-					scroll:SetVerticalScroll(math.min(state.scroll, scroll:GetVerticalScrollRange()))
+					scroll:SetVerticalScroll(math.min(state.scroll, ns.ScrollRange(scroll) or 0))
 				end
 			end
 			C_Timer.After(0.1, Scroll)

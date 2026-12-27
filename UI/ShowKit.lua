@@ -527,6 +527,9 @@ local function Mark(slider, limit, which)
 	bar:SetHeight(6)
 	bar:SetFrameLevel(slider:GetFrameLevel() + 3)
 	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+	-- (Out of the page's size: the arrow's place comes from a hidden number, and counted in it made the page's scroll
+	-- range hidden too, the wheel dead: B243, rule forever.scrollframe.secret-range.)
+	if bar.SetIgnoringChildrenForBounds then bar:SetIgnoringChildrenForBounds(true) end
 	local fill = bar:GetStatusBarTexture()
 	fill:SetVertexColor(0, 0, 0, 0)
 	local arrow = bar:CreateTexture(nil, "OVERLAY")

@@ -1634,7 +1634,7 @@ function ns.RowList(kit, parent, items, opts)
 			local scroll = content and content:GetParent()
 			local top, rowTop = content and content:GetTop(), row:GetTop()
 			if scroll and scroll.SetVerticalScroll and top and rowTop then
-				local range = scroll:GetVerticalScrollRange() or 0
+				local range = ns.ScrollRange(scroll) or 0
 				scroll:SetVerticalScroll(math.max(0, math.min(range, top - rowTop - 120)))
 			end
 			row.flash:Show()

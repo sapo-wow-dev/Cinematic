@@ -1273,6 +1273,21 @@ function ns.SkinEditBox(box)
 	return box
 end
 
+-- How far a scroll frame can scroll, always a number to do math on, or nil.
+-- The game's own answer comes back secret (WoW Forever) when something on the
+-- page is placed by a hidden number, and any math on it is an error (B243):
+-- the page's own height gives it then. Every reader of a range asks this
+-- (Tools/offline/scrollsecret.lua looks for one that doesn't).
+-- yrange: the range as already told, by OnScrollRangeChanged.
+function ns.ScrollRange(scroll, yrange)
+	yrange = yrange or scroll:GetVerticalScrollRange()
+	if not (issecretvalue and issecretvalue(yrange)) then return yrange or 0 end
+	local child = scroll:GetScrollChild()
+	local tall, view = child and child:GetHeight(), scroll:GetHeight()
+	if not tall or issecretvalue(tall) or issecretvalue(view) then return nil end
+	return math.max(0, tall - view)
+end
+
 -- A UIPanelScrollFrameTemplate scroll frame's bar in both looks. HD: a thin
 -- flat track and a light flat thumb; its up and down buttons still there to
 -- click, unseen. Where the bar isn't as expected, it's left as it is.
@@ -1308,12 +1323,20 @@ function ns.SkinScroll(scroll)
 	end)
 	-- The bar only while there's something to scroll to: a page that fits
 	-- shows none (after the game's own handler, which shows it either way).
-	-- (A range come back secret, a frame on the page having held a fight's
-	-- secret value: the bar stays as it was.)
+	-- A range come back secret (something on the page placed by a hidden
+	-- number) never reaches the bar: it would keep it, and the game's own code
+	-- does math on the bar's ends at each scroll (B243). ns.ScrollRange can't
+	-- tell either: the bar stays as it was.
 	local function FitBar(self, _, yrange)
-		yrange = yrange or self:GetVerticalScrollRange()
-		if issecretvalue and issecretvalue(yrange) then return end
-		bar:SetShown((yrange or 0) >= 1)
+		yrange = ns.ScrollRange(self, yrange)
+		if yrange then bar:SetShown(yrange >= 1) end
+	end
+	local game = scroll:GetScript("OnScrollRangeChanged")
+	if game then
+		scroll:SetScript("OnScrollRangeChanged", function(self, _, yrange)
+			yrange = ns.ScrollRange(self, yrange)
+			if yrange then game(self, 0, yrange) end
+		end)
 	end
 	scroll:HookScript("OnScrollRangeChanged", FitBar)
 	scroll:HookScript("OnShow", function(self) FitBar(self) end)

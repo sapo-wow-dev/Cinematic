@@ -723,7 +723,7 @@ function ns.CardPage(kit, canvas, content, spec)
 			if not (top and bottom and first and last) then return end
 			local down = math.min(bottom + 10 - last, top - 4 - first)
 			if down <= 0 then return end
-			scroll:SetVerticalScroll(math.min(scroll:GetVerticalScrollRange(), scroll:GetVerticalScroll() + down))
+			scroll:SetVerticalScroll(math.min(ns.ScrollRange(scroll) or 0, scroll:GetVerticalScroll() + down))
 		end)
 	end
 	function P.More(how)

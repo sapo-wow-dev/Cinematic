@@ -1758,7 +1758,7 @@ function ns.CooldownGrid(parent, opts)
 		-- (Next frame: the grid's new height sets the scroll range first.)
 		local by = (need - below) / v + 4
 		C_Timer.After(0, function()
-			local range = scroll:GetVerticalScrollRange() or 0
+			local range = ns.ScrollRange(scroll) or 0
 			scroll:SetVerticalScroll(math.min(scroll:GetVerticalScroll() + by, range))
 		end)
 		return "scroll"
