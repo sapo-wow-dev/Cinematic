@@ -7,7 +7,7 @@
 --      puts it all back, and rows it can't change get no button;
 --   3. search by what players call a row (aliases that name real rows);
 --   5. the short report: the likely cause, shorter than the full one, which keeps
---      its every-row text, and the Full report button;
+--      its every-row text, and their panel (Short, Full, Ctrl+C);
 --   8. a hidden row says what brings it back (its off reasons' `when`).
 -- Arguments: forever or retail (forever with none).
 local client = arg and arg[1] or "forever"
@@ -71,26 +71,27 @@ end
 local _, none = pcall(ns.WhyGatherView, "interface", "all", "qqzzxx")
 Check("aliases: a word nobody knows finds no row", type(none) == "table" and #none == 0, type(none) == "table" and #none)
 
--- 8. Comes back when: an off reason of a ticked column carries its column's name.
+-- 8. What brings it back: a ticked column's reason carries its word, met or not (the Why window's list, UI/WhyList.lua).
 do
 	db.combatShow.target, db.enemyShow.target, db.friendlyShow.target = true, true, true
 	db.cineShow.target = false
 	local out = {}
 	ns.why.Columns("target", out, false)
-	local whens = {}
+	local words = {}
 	for _, reason in ipairs(out) do
-		if reason.state == "off" and reason.when then whens[#whens + 1] = reason.when end
+		if reason.state == "off" and reason.word then words[reason.word] = reason.at end
 	end
-	Check("comes back: a ticked column not met says its name", #whens >= 1, table.concat(whens, ", "))
-	Check("comes back: names are the grid's own", whens[1] and (whens[1] == "In combat" or whens[1] == "Tar enemy"
-		or whens[1] == "Tar friendly" or #whens[1] > 0), whens[1])
+	Check("comes back: a ticked column not met says its word", next(words) ~= nil)
+	local names = ns.ShowRow.WORD_NAMES
+	Check("comes back: the words are the Interface pages' own, in their order", (words[names.combat] or 0) < (words[names.enemy] or 0)
+		and (words[names.enemy] or 0) < (words[names.friendly] or 0), words[names.enemy])
 	local onlyOn = {}
 	ns.why.Columns("player", onlyOn, true)
-	local stray
+	local always
 	for _, reason in ipairs(onlyOn) do
-		if reason.state ~= "off" and reason.when then stray = reason.when end
+		if reason.state ~= "off" and reason.at == 0 then always = reason.word end
 	end
-	Check("comes back: a reason in force has no 'when'", stray == nil, stray)
+	Check("comes back: Always in force has its word too", always == ns.L["Always"], always)
 end
 
 -- 2. Show it.
@@ -177,31 +178,57 @@ if entry then
 end
 
 -- 5. Reports.
-local shown
-local realShow = ns.ShowReportText
-ns.ShowReportText = function(title, hint, text, extra)
-	shown = { title = title, hint = hint, text = text, extra = extra }
-end
 local function Lines(text)
 	local n = 0
 	for _ in text:gmatch("[^\n]+") do n = n + 1 end
 	return n
 end
-ns.WhyCompactReport(nil)
-local compact = shown
-shown = nil
-ns.WhyFullReport()
-local full = shown
-ns.ShowReportText = realShow
-Check("report: the short one says its likely cause", compact and compact.text:find("LIKELY CAUSE", 1, true))
-Check("report: the short one lists the addons loaded", compact and compact.text:find("OTHER ADDONS LOADED", 1, true))
-Check("report: the short one has a Full report button", compact and type(compact.extra) == "table"
-	and type(compact.extra[2]) == "function")
-Check("report: the full one has no button of its own and every tab", full and full.extra == nil
-	and full.text:find("#### INTERFACE ####", 1, true))
-Check("report: the short one is far shorter than the full one", compact and full and Lines(compact.text) < Lines(full.text) / 3,
-	compact and full and (Lines(compact.text) .. " vs " .. Lines(full.text)))
-Check("report: they begin the same", compact and full and compact.text:match("^[^\n]*") == full.text:match("^[^\n]*"))
+local compact, full = ns.WhyReportText.Short(nil), ns.WhyReportText.Full()
+Check("report: the short one says its likely cause", compact:find("LIKELY CAUSE", 1, true))
+Check("report: the short one lists the addons loaded", compact:find("OTHER ADDONS LOADED", 1, true))
+Check("report: the full one has every tab", full:find("#### INTERFACE ####", 1, true))
+Check("report: the short one is far shorter than the full one", Lines(compact) < Lines(full) / 3,
+	Lines(compact) .. " vs " .. Lines(full))
+Check("report: they begin the same", compact:match("^[^\n]*") == full:match("^[^\n]*"))
+-- Its panel: Short, Full, Ctrl+C, typing in it, a report of one text only.
+do
+	ns.whyRows.CopyReport(nil)
+	local report = _G.CinematicWhyReport
+	Check("panel: up on the short text", report and report:IsShown() and report.text:find("LIKELY CAUSE", 1, true)
+		and report.box:GetText() == report.text)
+	Check("panel: asks for Ctrl+C", report.top.big:GetText() == "Press Ctrl+C" and not report.copied)
+	Check("panel: the full text isn't gathered yet", report.full == nil and report.showFull:IsShown())
+	report.showFull:GetScript("OnClick")(report.showFull)
+	Check("panel: Full gives every tab", report.text:find("#### INTERFACE ####", 1, true) and report.box:GetText() == report.text)
+	-- luacheck: push ignore 121 122
+	local realCtrl, realMeta, realAfter = IsControlKeyDown, _G.IsMetaKeyDown, C_Timer.After
+	local later
+	C_Timer.After = function(_, run) later = run end
+	_G.IsMetaKeyDown = function() return false end
+	IsControlKeyDown = function() return false end
+	local Key = report.box:GetScript("OnKeyDown")
+	Key(report.box, "C")
+	Check("panel: a plain C copies nothing", not report.copied and later == nil)
+	IsControlKeyDown = function() return true end
+	Key(report.box, "V")
+	Check("panel: Ctrl+V isn't a copy", not report.copied and later == nil)
+	Key(report.box, "C")
+	Check("panel: Ctrl+C says Copied", report.copied and report.top.big:GetText() == "Copied" and later ~= nil)
+	later()
+	IsControlKeyDown, _G.IsMetaKeyDown, C_Timer.After = realCtrl, realMeta, realAfter
+	-- luacheck: pop
+	report.showShort:GetScript("OnClick")(report.showShort)
+	Check("panel: back to Short, to be copied again", report.text:find("LIKELY CAUSE", 1, true)
+		and report.top.big:GetText() == "Press Ctrl+C")
+	report.box:SetText("typed over")
+	report.box:GetScript("OnTextChanged")(report.box, true)
+	Check("panel: typing puts the text back", report.box:GetText() == report.text)
+	ns.ShowWhyReport("one text")
+	Check("panel: one text only: no Short and Full", report.text == "one text" and not report.showShort:IsShown()
+		and not report.showFull:IsShown())
+	ns.HideWhyReport()
+	Check("panel: away", not report:IsShown())
+end
 
 -- Show it's status: a row with two frames, one noted hidden and one noted shown. The list reads the first
 -- on-screen one (else the first), so which one it is decides the row's status (q2cda: the pass said shown,

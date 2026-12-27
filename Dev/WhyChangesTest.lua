@@ -49,7 +49,32 @@ local function LogLines(r, label)
 	r:Log(("%s: %s: %s (%d lines, %d skipped)"):format(label, heading, text, #lines, w.skipped))
 	for i = 1, math.min(#lines, 25) do r:Log(("%s:   %s: %s"):format(label, lines[i].who, lines[i].text)) end
 end
+-- The log's controls: none over another, none cut off or out of the panel.
+local function Clear(r, panel)
+	for label, control in pairs({ pause = panel.pause, clear = panel.clear, copy = panel.copy, top = panel.verdict,
+		list = panel.scroll, all = panel.showAll, problems = panel.showProblems, filter = panel.filter }) do
+		local hits = r:Overlaps(control, panel)
+		r:Verdict(#hits == 0, label .. " covers nothing: " .. (hits[1] or "clear"))
+	end
+	local big, small = panel.verdict.big, panel.verdict.small
+	-- (Cut off with "...", it still "fits": qad31's shot. IsTruncated says.)
+	r:Verdict(big:GetRight() <= panel:GetRight() - 14 and big:GetBottom() >= small:GetTop() - 3 and not big:IsTruncated(),
+		("the big words fit: %s, %.0f wide of %.0f"):format(big:GetText(), big:GetRight() - big:GetLeft(), panel:GetWidth() - 32))
+end
+-- The row's mark: the stand-in, and whoever had a call refused on it earlier this session (whytest's pretend
+-- ones on the Player frame made it 2, rightly: q1b10).
+local function Marked(r, entry)
+	local key, others, seen = ns.why.RowKey(entry), 0, {}
+	for _, record in ipairs(ns.BlockedForTest()) do
+		if record.key == key and record.who ~= STANDIN and not seen[record.who] then
+			seen[record.who], others = true, others + 1
+		end
+	end
+	local marks = ns.ChangeMarks()[key]
+	r:Verdict(marks == 1 + others, ("its row marked %s: the stand-in and %d refused earlier"):format(tostring(marks), others))
+end
 local ticker
+local current -- (the run waiting for Ctrl+C, for the report's keys)
 -- (Whose call each change really was: a stack of each kind, for a name read wrong.)
 local function SampleStack(r, frame)
 	local seen = false
@@ -65,8 +90,9 @@ end
 
 local function Clean()
 	if ticker then ticker:Cancel() end
-	ticker, ns.clashOff = nil, nil
+	ticker, ns.clashOff, current = nil, nil, nil
 	ns.HideChanges()
+	ns.HideWhyReport()
 	if _G.CinematicWhyWindow then _G.CinematicWhyWindow:Hide() end
 	return "the stand-in stopped, the windows shut"
 end
@@ -104,12 +130,9 @@ ns.TestKit.Define({
 				"beside it, not over it")
 			r:Verdict(panel:GetLeft() >= -1 and panel:GetRight() <= UIParent:GetWidth() + 1, "on the screen")
 			r:Verdict(w and w.frames[entry.frame] ~= nil, "recording " .. name)
-			for label, control in pairs({ pause = panel.pause, verdict = panel.verdict, list = panel.scroll,
-				hint = panel.hint }) do
-				local hits = r:Overlaps(control, panel)
-				r:Verdict(#hits == 0, label .. " covers nothing: " .. (hits[1] or "clear"))
-			end
-			local openedAt = FindButton(window, ns.L["Who changes it"])
+			Clear(r, panel)
+			r:Verdict(panel.title:GetText():find(ns.L["Log"], 1, true) == 1, "its title: " .. panel.title:GetText())
+			local openedAt = FindButton(window, ns.L["Log"] .. " >")
 			local scroll = openedAt
 			while scroll and scroll:GetObjectType() ~= "ScrollFrame" do scroll = scroll:GetParent() end
 			r:Verdict(scroll and scroll:GetVerticalScroll() > 0,
@@ -120,7 +143,7 @@ ns.TestKit.Define({
 				scroll:SetVerticalScroll(scroll:GetVerticalScroll() + scroll:GetBottom() - openedAt:GetBottom() + 4)
 				r:Sleep(0.1)
 			end
-			local button = FindButton(window, ns.L["Who changes it"])
+			local button = FindButton(window, ns.L["Log"] .. " >")
 			local hits = button and r:Overlaps(button, window) or { "no button on the row" }
 			r:Verdict(#hits == 0, "the row's button covers nothing: " .. (hits[1] or "clear"))
 			r:Verdict(button and button:GetRight() <= window:GetRight() - 16, "the row's button inside the window")
@@ -150,14 +173,15 @@ ns.TestKit.Define({
 			local started, heading, text = GetTime(), nil, nil
 			r:WaitFor("The stand-in fighting over " .. name, { handsOff = true, seconds = 25, check = Within(25, function()
 				heading, text = select(2, ns.ChangeLog())
-				return heading == ns.L["Fighting over it"]
+				return heading == ns.L["%s fights over it"]:format(STANDIN)
 			end) })
-			r:Verdict(heading == ns.L["Fighting over it"] and text:find(STANDIN, 1, true),
+			r:Verdict(heading == ns.L["%s fights over it"]:format(STANDIN) and text:find(STANDIN, 1, true),
 				("a fight, named, in %.1f s: %s"):format(GetTime() - started, tostring(text)))
 			LogLines(r, "named")
-			r:Verdict(ns.ChangeMarks()[ns.why.RowKey(entry)] == 1, "its row marked 1 addon")
+			Marked(r, entry)
 			r:Sleep(0.6)
 			local panel = select(4, ns.ChangeLog())
+			Clear(r, panel)
 			r:Shot("a fight named, the row marked", { behind = { _G.CinematicWhyWindow, panel } })
 			ticker:Cancel()
 			ticker, ns.clashOff = nil, nil
@@ -182,11 +206,7 @@ ns.TestKit.Define({
 			r:Log(("recording %d frames (cap 300)"):format(w and w.nframes or 0))
 			r:Verdict(w and w.nframes >= 20 and w.nframes <= 300, "a real number of frames hooked")
 			r:Verdict(Near(panel:GetTop(), window:GetTop()) and Near(panel:GetBottom(), window:GetBottom()), "docked, as tall")
-			for label, control in pairs({ pause = panel.pause, verdict = panel.verdict, list = panel.scroll,
-				hint = panel.hint, all = panel.modeAll, one = panel.modeOne }) do
-				local covers = r:Overlaps(control, panel)
-				r:Verdict(#covers == 0, label .. " covers nothing: " .. (covers[1] or "clear"))
-			end
+			Clear(r, panel)
 			-- The fold: CineMode off, then on, fades every frame at once: one line, not
 			-- ~170, and the stack budget not used up by Cinematic's own changes.
 			if ns.IsCineModeOn() then _G.Cinematic_ToggleCineMode() end
@@ -307,9 +327,9 @@ ns.TestKit.Define({
 			r:WaitFor("The stand-in fighting over " .. name .. ", seen in the frame log", { handsOff = true, seconds = 25,
 				check = Within(25, function()
 					heading, text = select(2, ns.ChangeLog())
-					return heading and heading:find("^" .. ns.L["Fights: %d. Calls refused: %d."]:gsub("%%d", "%%d+")) ~= nil
+					return heading == ns.L["%s fights over 1 frame"]:format(STANDIN)
 				end) })
-			r:Verdict(heading and text and text:find(STANDIN, 1, true),
+			r:Verdict(heading == ns.L["%s fights over 1 frame"]:format(STANDIN),
 				("a fight named in %.1f s: %s / %s"):format(GetTime() - started, tostring(heading), tostring(text)))
 			local lines = ns.ChangeLog()
 			local named
@@ -318,10 +338,22 @@ ns.TestKit.Define({
 			end
 			r:Verdict(named ~= nil, "a line of the stand-in, with its frame's name: " .. tostring(named and named.frame))
 			LogLines(r, "all")
-			r:Verdict(ns.ChangeMarks()[ns.why.RowKey(entry)] == 1, "its row marked 1 addon")
+			Marked(r, entry)
 			ns.RedrawChanges()
 			r:Sleep(0.6)
+			r:Verdict(panel.badBox:IsShown() and panel.rows[1].line.who == STANDIN, "its line in the red box on top")
+			Clear(r, panel)
 			r:Shot("the frame log, a fight named on its frame", { behind = { window, panel } })
+			panel.showProblems:Click()
+			r:Sleep(0.3)
+			r:Shot("Problems", { behind = { window, panel } })
+			panel.showAll:Click()
+			panel.filter:Click()
+			panel.picks[1]:Click()
+			r:Sleep(0.3)
+			r:Verdict(panel.filterBox:IsShown() and panel.rows[1].top >= panel.filterBox.to, "Filter open: the list under it")
+			r:Shot("Filter open, Changed by's choices", { behind = { window, panel } })
+			panel.filter:Click()
 			ticker:Cancel()
 			ticker, ns.clashOff = nil, nil
 			-- Recent: the Frame fights chip is there, and what the finder noted.
@@ -331,6 +363,56 @@ ns.TestKit.Define({
 			local t0 = debugprofilestop()
 			for _ = 1, 50 do ns.RedrawChanges() end
 			r:Log(("cost: the frame log redrawn %.3f ms (4 a second at most)"):format((debugprofilestop() - t0) / 50))
+		end },
+		{ key = "report", title = "Copy report beside the window, over the log; Ctrl+C says Copied", run = function(r)
+			ns.ShowWhyWindow()
+			ns.ShowChanges(nil, true, true)
+			r:Sleep(0.6)
+			local window, log = _G.CinematicWhyWindow, _G.CinematicWhyChanges
+			local button = FindButton(window, ns.L["Copy report"])
+			if not button then return r:Fail("no Copy report on the window") end
+			button:Click()
+			r:Sleep(0.6)
+			local report = _G.CinematicWhyReport
+			if not (report and report:IsShown()) then return r:Fail("no report panel") end
+			r:Verdict(Near(report:GetLeft(), log:GetLeft()) and Near(report:GetTop(), log:GetTop())
+				and Near(report:GetBottom(), log:GetBottom()), "right where the log is")
+			r:Verdict(report:GetFrameLevel() > log:GetFrameLevel(), ("over the log (%d, %d)"):format(report:GetFrameLevel(),
+				log:GetFrameLevel()))
+			r:Verdict(log:GetAlpha() == 0, "the log under it isn't drawn")
+			for label, control in pairs({ top = report.top, short = report.showShort, full = report.showFull, text = report.well }) do
+				local hits = r:Overlaps(control, report)
+				r:Verdict(#hits == 0, label .. " covers nothing: " .. (hits[1] or "clear"))
+			end
+			r:Verdict(report.box:HasFocus(), "the text has the keyboard")
+			r:Shot("the report as it opens", { behind = { window, report } })
+			local t0 = debugprofilestop()
+			report.showFull:Click()
+			r:Log(("cost: Full, the first time %.1f ms, %d letters"):format(debugprofilestop() - t0, #report.text))
+			r:Sleep(0.4)
+			r:Shot("the full report", { behind = { window, report } })
+			report.showShort:Click()
+			-- (The one thing only you can do: a real Ctrl+C.)
+			-- (Every key the text got is logged: qad31 waited 40 s and couldn't say if it was pressed. No time limit;
+			-- the button says it was pressed and nothing came of it.)
+			if not report.keysLogged then
+				report.keysLogged = true
+				report.box:HookScript("OnKeyDown", function(_, key)
+					if current then current:Log(("key %s, Ctrl %s"):format(key, tostring(IsControlKeyDown()))) end
+				end)
+			end
+			current = r
+			r:Log("the text has the keyboard as it asks: " .. tostring(report.box:HasFocus()))
+			local woke = r:WaitFor("Press Ctrl+C.", { check = function() return report.copied end, buttons = { "I pressed it" } })
+			current = nil
+			r:Log("woke by: " .. tostring(woke) .. "; the text has the keyboard: " .. tostring(report.box:HasFocus()))
+			r:Verdict(report.copied, "Ctrl+C seen: " .. tostring(report.top.big:GetText()))
+			r:Sleep(0.5)
+			r:Verdict(not report.box:HasFocus(), "and the keyboard is the game's again")
+			r:Shot("after Ctrl+C", { behind = { window, report } })
+			report.close:Click()
+			r:Sleep(0.3)
+			r:Verdict(log:IsShown() and not report:IsShown(), "closed: the log is there again")
 		end },
 		{ key = "fight", title = "an action bar through one short fight: clean hooks",
 			proven = "q56a1: blocked +0, errors +0 through a 23 s fight; 4.7 us a caller, the list 0.009 ms", run = function(r)

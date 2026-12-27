@@ -4887,8 +4887,7 @@ function ns.PlatesReport()
 		end
 	end
 	Add(("%d friendly plates showing%s"):format(shown, shown > 12 and " (first 12 listed)" or ""))
-	ns.ShowReportText(L["Nameplates report"], L["Press Ctrl+C to copy this, then paste it to us on Discord. " ..
-		"Run it while the plates you're asking about are showing."], table.concat(out, "\n"))
+	ns.ShowWhyReport(table.concat(out, "\n"))
 end
 
 -- The Why window's Nameplates row (WhyPanel.lua): which kinds of plate show
@@ -4933,7 +4932,7 @@ function ns.PlatesWhy()
 	end
 	local when = (fighting and L["in this fight"]) or (lingering and L["just after a fight"])
 		or L["here, out of combat"]
-	if #shown > 0 then Add("on", L["Showing %s: %s"]:format(when, table.concat(shown, ", "))) end
+	if #shown > 0 then Add("on", L["Showing %s: %s"]:format(when, table.concat(shown, ", "))) out[#out].short = table.concat(shown, ", ") end
 	if #hidden > 0 then Add("block", L["Hidden %s: %s"]:format(when, table.concat(hidden, ", "))) end
 	-- (What keeps single plates up whatever their kind's row says.)
 	local target = TargetKeptUp()

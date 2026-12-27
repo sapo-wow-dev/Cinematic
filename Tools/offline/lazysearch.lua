@@ -133,7 +133,7 @@ if phase then
 		-- once, in the order pages were made, so with more matches the first
 		-- 12 differ between pages made as needed and all made first. Retail's
 		-- "nameplate" passed 12 at e7e11971, checkup 2026-12-11.)
-		-- (Why Is It Showing? left out: its list is live, filled as it shows
+		-- (Why Is It Hidden? left out: its list is live, filled as it shows
 		-- and every 0.5 s with what's faded then (UI/WhyPanel.lua), so its
 		-- lines depend on when the page was made. Retail found 3 more with
 		-- pages made as needed, since v2.1.50 at least.)
@@ -144,7 +144,7 @@ if phase then
 				if not seen[text] then
 					seen[text] = true
 					added = added + 1
-					if not text:find("^|cffffd100Why Is It Showing%?:|r") then matches[#matches + 1] = text end
+					if not text:find("^|cffffd100Why Is It Hidden%?:|r") then matches[#matches + 1] = text end
 				end
 			end
 			return added

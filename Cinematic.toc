@@ -351,6 +351,7 @@ SlashComplete.lua
 UI\Why.lua
 UI\WhyChanges.lua
 UI\WhyPanel.lua
+UI\WhyList.lua
 UI\WhyFeatures.lua
 UI\CursorHide.lua
 UI\ErrorText.lua

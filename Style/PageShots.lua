@@ -113,7 +113,7 @@ end
 -- another tab's not). Also ns.PageLayoutFindings, for /cine debug sweep.
 local function Measure(canvas)
 	local root = canvas.content or canvas
-	-- (A page that puts its own scroll away (Why Is It Showing?, its list in
+	-- (A page that puts its own scroll away (Why Is It Hidden?, its list in
 	-- a box of its own): its edge the page's, not the hidden scroll's.)
 	local pageScroll = canvas.scroll and ns.Flag(canvas.scroll:IsShown()) and canvas.scroll or nil
 	local right = (pageScroll or root or canvas):GetRight()

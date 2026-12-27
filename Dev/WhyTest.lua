@@ -9,8 +9,8 @@
 -- timer and the triggers), 6 map: the world map (what pauses the timer), 7
 -- recent: the Recent tab, 8 fold: the Player frame row opened and closed on
 -- each filter (its parts only while open), 9 rest: the Interface tab standing
--- still (no row "can't tell"), 10 upgrades: the top line, the filter chips
--- beside Sort, a hidden row's "Comes back" line, Show it and its Undo, the
+-- still (no row "can't tell"), 10 upgrades: the report's likely cause, the
+-- picture and the red box, a hidden row's open line, Always show on and off, the
 -- search by what players call a row, the short report (Tools/why-upgrades/
 -- plan.md). Numbers after it run just those
 -- steps (the kit's); names ("tabs card") too: the steps not named leave
@@ -74,32 +74,47 @@ local function MomentSince(key)
 	return moment and moment.at >= run.stepAt - READY and moment or nil
 end
 
--- The window's tabs, each sized to its text (WhyPanel.lua): a word that
--- doesn't fit its tab, or tabs overlapping, as a line; nil if they all fit.
-local function TabFit()
-	local window = _G.CinematicWhyWindow
-	if not window then return "no Why window" end
-	local found, bad = {}, {}
-	local function Walk(frame)
-		for _, child in ipairs({ frame:GetChildren() }) do
-			if child.id and child.text and child.line and child:IsShown() then found[#found + 1] = child end
-			Walk(child)
+-- The window's lines as drawn (UI/WhyList.lua): a name running into its answer, a line or an open part
+-- out of the list's width, or two lines over each other, in words; nil if they all fit.
+local function LineFit()
+	local view = ns.WhyWindowView()
+	if not view then return "no Why window" end
+	local bad, shown = {}, {}
+	local left, right = view.list:GetLeft() or 0, view.list:GetRight() or 0
+	for _, line in ipairs(view.lines) do
+		if line:IsShown() then
+			shown[#shown + 1] = line
+			local name = tostring(line.name:GetText())
+			if (line.name:GetRight() or 0) > (line.value:GetLeft() or 0) + 0.5 then bad[#bad + 1] = name .. " runs into its answer" end
+			if (line:GetLeft() or 0) < left - 0.5 or (line:GetRight() or 0) > right + 0.5 then bad[#bad + 1] = name .. " is out of the list" end
 		end
 	end
-	Walk(window)
-	table.sort(found, function(a, b) return (a:GetLeft() or 0) < (b:GetLeft() or 0) end)
-	for i, tab in ipairs(found) do
-		local need = tab.text:GetStringWidth()
-		if tab:GetWidth() < need + 4 then
-			bad[#bad + 1] = ("%s %.0f wide for %.0f of text"):format(tab.id, tab:GetWidth(), need)
-		end
-		local nextTab = found[i + 1]
-		if nextTab and (tab:GetRight() or 0) > (nextTab:GetLeft() or 0) + 0.5 then
-			bad[#bad + 1] = tab.id .. " overlaps " .. nextTab.id
-		end
+	for _, detail in ipairs(view.details) do
+		if detail:IsShown() then shown[#shown + 1] = detail end
 	end
-	if #found < 7 then bad[#bad + 1] = ("%d tabs, not 7"):format(#found) end
+	table.sort(shown, function(a, b) return (a:GetTop() or 0) > (b:GetTop() or 0) end)
+	for i = 2, #shown do
+		if (shown[i]:GetTop() or 0) > (shown[i - 1]:GetBottom() or 0) + 0.5 then bad[#bad + 1] = ("line %d is over the one above"):format(i) end
+	end
+	if #shown < 5 then bad[#bad + 1] = ("%d lines"):format(#shown) end
 	return #bad > 0 and table.concat(bad, "; ") or nil
+end
+-- The two lists against the count over them: every line on its list's side, and Showing over Hidden.
+local function ListFit()
+	local view = ns.WhyWindowView()
+	local up, down, wrong, last = 0, 0, {}, nil
+	for _, line in ipairs(view.lines) do
+		if line:IsShown() and line.inSide then
+			local item = line.key and not line.parentKey and view.byKey[line.key]
+			if line.inSide == "up" then up = up + 1 else down = down + 1 end
+			if last == "down" and line.inSide == "up" then wrong[#wrong + 1] = "Showing under Hidden" end
+			last = line.inSide
+			local isUp = item and (item.status == "shown" or item.status == "partly" or item.status == "game")
+			if item and item.key ~= view.openTop and isUp ~= (line.inSide == "up") then wrong[#wrong + 1] = item.key .. " is " .. tostring(item.status) end
+		end
+	end
+	return ("%s; %d lines showing, %d hidden%s"):format(Bare(view.sayBig:GetText()), up, down,
+		#wrong > 0 and ", wrong: " .. table.concat(wrong, "; ") or ""), #wrong == 0 and up + down >= 5
 end
 
 -- Frames under the window that pass a test (the chips, rows and buttons are the
@@ -113,31 +128,7 @@ local function Under(frame, test, out)
 	end
 	return out
 end
-local function ButtonText(text)
-	return function(child)
-		return child.GetText and child:GetText() == text and child:IsShown()
-	end
-end
--- Whether the filter chips end before the Sort button begins (the Problems chip
--- being the fifth): "" when they do, else what overlaps.
-local function ChipFit()
-	local window = _G.CinematicWhyWindow
-	if not window then return "no Why window" end
-	local chips = Under(window, function(c) return c.key and c.edge and c.text and c:IsShown() end)
-	local sorts = Under(window, function(c) return c.edge and c.text and not c.key and c:GetObjectType() == "Button"
-		and c:IsShown() and (c.text:GetText() == ns.L["Sort"] or c.text:GetText() == ns.L["Sort by status"]) end)
-	local sort = sorts[1]
-	if #chips == 0 or not sort then return ("%d chips, sort %s"):format(#chips, tostring(sort ~= nil)) end
-	local last, problems = 0, false
-	for _, chip in ipairs(chips) do
-		last = math.max(last, chip:GetRight() or 0)
-		if chip.key == "problems" then problems = true end
-	end
-	local line = ("%d chips (Problems %s) end at %.0f, Sort (%s) begins at %.0f, window ends at %.0f"):format(#chips,
-		tostring(problems), last, sort.text:GetText(), sort:GetLeft() or 0, window:GetRight() or 0)
-	return line, last <= (sort:GetLeft() or 0) + 0.5 and problems
-end
--- (The Show it status probe, 2026-12-16: ns.WhyNote wrapped from the click on, to log what the frames pass
+-- (The Always show status probe, 2026-12-16: ns.WhyNote wrapped from the click on, to log what the frames pass
 -- decided for that row (target, row, what it follows, the frame's alpha) in each note; put back at once after.)
 local probe -- { real, entry, t0, n }
 local function ProbeOff()
@@ -164,6 +155,7 @@ local function ProbeOn(entry, t, key)
 			chatShowing, typingShown, deathFade, deathKept, immersive, follows, ...)
 	end
 end
+local undoKey -- (the row Always show was switched on for, till it's off again)
 local bgTemp -- (the row ticked on BGs & arenas for the Comes back read: { key, had }, put back)
 local function ReportLines(text)
 	local n = 0
@@ -172,7 +164,7 @@ local function ReportLines(text)
 end
 
 local STEPS = {
-	{ name = "tabs", say = "Just watch: the Why window opens on each of its tabs in turn.", length = 17,
+	{ name = "tabs", say = "Just watch: the window opens on each of its groups in turn.", length = 17,
 		prep = function() ns.WhyWindowTab("interface") end,
 		tick = function(s, t)
 			local tabs = { "interface", "cameras", "cards", "visions", "atmosphere", "addons", "recent" }
@@ -183,12 +175,12 @@ local STEPS = {
 				s.counts = s.counts or {}
 				s.counts[tabs[at]] = Snapshot(tabs[at]) or "ERROR"
 				Shot("1 tab " .. tabs[at])
-				s.fit = s.fit or TabFit()
+				s.fit = s.fit or LineFit()
 			end
 		end,
 		verdict = function(s)
 			local out, bad = {}, s.fit ~= nil
-			out[1] = "tabs fit: " .. (s.fit or "yes")
+			out[1] = "lines fit: " .. (s.fit or "yes")
 			for _, tab in ipairs({ "interface", "cameras", "cards", "visions", "atmosphere", "addons", "recent" }) do
 				local count = s.counts and s.counts[tab]
 				out[#out + 1] = ("%s %s"):format(tab, tostring(count or "not reached"))
@@ -346,13 +338,14 @@ local STEPS = {
 		end },
 	-- (A frame's parts on the Showing and Hidden filters: listed only while the
 	-- frame is open, so it can be closed; they used to be listed always.)
-	{ name = "fold", say = "Just watch: the Player frame row opened and closed on each filter.", length = 9,
+	{ name = "fold", say = "Just watch: the Player frame row opened and closed on each filter.", length = 18,
 		prep = function() ns.WhyWindowTab("interface") end,
 		tick = function(s, t)
 			local filters = { "all", "shown", "hidden" }
-			local at = math.min(#filters * 2, math.floor(t / 1.4) + 1)
-			if s.at == at then return end
-			s.at = at
+			-- (Each after the one before it, its shot taken: by the clock alone a slow shot skipped one, qfdda.)
+			local at = (s.at or 0) + 1
+			if at > #filters * 2 or t - (s.stepT or -9) < 1.2 then return end
+			s.at, s.stepT = at, t
 			local filter, open = filters[math.ceil(at / 2)], at % 2 == 0 and "player" or nil
 			ns.WhyWindowTab("interface", open, filter)
 			local ok, found = pcall(ns.WhyGatherView, "interface", filter, "", open)
@@ -435,7 +428,7 @@ local STEPS = {
 	-- noted on the Player frame so the Problems chip is there for the fit check.
 	-- Show it ticks a hidden row's Always for a second, Undo puts it back, and
 	-- finish() does if the run is cut off between.)
-	{ name = "upgrades", say = "Just watch: the Why window shows its likely cause, a Show it click and a search.", length = 26,
+	{ name = "upgrades", say = "Just watch: the Why window shows its two lists, Always show on and off, and a search.", length = 26,
 		prep = function() ns.WhyWindowTab("interface") end,
 		tick = function(s, t)
 			s.res = s.res or {}
@@ -451,35 +444,29 @@ local STEPS = {
 				local verdict = ns.WhyVerdict and ns.WhyVerdict()
 				Log("top line: " .. tostring(verdict))
 				s.res.top = verdict ~= nil and verdict ~= "" and verdict ~= "?"
-				local fit, ok = ChipFit()
-				Log("chips: " .. fit)
-				s.res.chips = ok and true or false
-				Shot("10 upgrades top and chips")
+				local fit, ok = ListFit()
+				Log("lists: " .. fit)
+				s.res.lists = ok and true or false
+				local fight = ns.WhyWindowView().fightList[1]
+				Log("red box: " .. tostring(fight and fight.key) .. " by " .. tostring(fight and fight.who))
+				s.res.fight = fight ~= nil and fight.key == "player"
+				Shot("10 upgrades lists and red box")
 			end
 			if t >= 6 and not s.back then
 				s.back = true
-				local ok, found = pcall(ns.WhyGather, "interface")
-				local withBack, itsBack = 0, nil
-				-- (Most hidden rows have nothing ticked, so no line: the one picked below has BGs & arenas ticked.)
-				for _, item in ipairs(ok and found or {}) do
-					if item.back then
-						withBack = withBack + 1
-						if withBack <= 4 then Log(("  comes back | %s: %s"):format(Bare(item.title), Bare(item.back))) end
-					end
+				local view = ns.WhyWindowView()
+				local detail, words = view.detail, {}
+				for _, line in ipairs(detail.lines or {}) do
+					if line:IsShown() then words[#words + 1] = ("%s %s"):format(line.state, Bare(line.text:GetText())) end
 				end
-				local rows = Under(window, function(c) return c.back and c.stripe and c:IsShown() and c.back:GetText()
-					and c.back:GetText() ~= "" end)
-				local over = 0
-				for _, row in ipairs(rows) do
-					if (row.back:GetBottom() or 0) < (row:GetBottom() or 0) - 0.5 then over = over + 1 end
+				local want = ns.ShowRow.WORD_NAMES.bg
+				local fit = LineFit()
+				Log(("%s opened: %s; lines fit: %s"):format(tostring(s.key), table.concat(words, " | "), fit or "yes"))
+				if s.key then
+					s.res.back = detail.item ~= nil and detail.item.key == s.key and fit == nil
+						and table.concat(words, "|"):find("off " .. want, 1, true) ~= nil
 				end
-				for _, item in ipairs(ok and found or {}) do
-					if item.key == s.key then itsBack = item.back end
-				end
-				Log(("rows with a Comes back line: %d in the list, %d drawn, %d running out of their row; %s: %s"):format(
-					withBack, #rows, over, tostring(s.key), tostring(itsBack)))
-				if s.key then s.res.back = itsBack ~= nil and itsBack:find(ns.L["BGs & arenas"], 1, true) == 1 and #rows >= 1 and over == 0 end
-				Shot("10 upgrades comes back")
+				Shot("10 upgrades open line")
 			end
 			if t >= 5 and not s.pick then
 				s.pick = true
@@ -503,26 +490,26 @@ local STEPS = {
 				end
 			end
 			if s.key and t >= 7.5 and not s.clicked then
-				local buttons = Under(window, ButtonText(ns.L["Show it"]))
+				local detail = ns.WhyWindowView().detail
 				s.clicked = true
-				if buttons[1] then
+				if detail.switch and detail.switch:IsShown() then
 					local at = GetTime()
 					ProbeOn(s.entry, function() return GetTime() - at end, s.key)
 					Log(("probe on %s: frame shown %s, alpha %s, fallback row %s"):format(tostring(s.key),
 						tostring(s.entry.frame and s.entry.frame:IsShown()), tostring(s.entry.alpha),
 						tostring(ns.ROW_FALLBACK and ns.ROW_FALLBACK[s.key])))
-					buttons[1]:Click()
-					Log("clicked Show it")
+					undoKey = s.key
+					detail.switch:Click()
+					Log("clicked Always show")
 				else
 					s.res.show = false
-					Log("no Show it button on the open row")
+					Log("no Always show switch on the open row")
 					s.done = true
 				end
 			end
 			if s.clicked and not s.done and t >= 9 and not s.checked then
 				s.checked = true
 				local on = ns.IsCineShowOn(s.key)
-				local undoBtn = Under(window, ButtonText(ns.L["Undo"]))[1]
 				local okRow, rows = pcall(ns.WhyGather, "interface")
 				local status
 				for _, item in ipairs(okRow and rows or {}) do
@@ -532,12 +519,11 @@ local STEPS = {
 							tostring(item.entry == s.entry), tostring(item.entry and item.entry.frame and item.entry.frame:IsShown())))
 					end
 				end
-				Log(("after the click: Always %s, Undo button %s, the row %s 1.5 s later"):format(tostring(on),
-					tostring(undoBtn ~= nil), tostring(status)))
+				Log(("after the click: Always %s, the row %s 1.5 s later"):format(tostring(on), tostring(status)))
 				-- (Not still HIDDEN with Always ticked: the row's status lagged the click by seconds, qdadd's shot.)
 				s.res.status = status == "shown" or status == "partly" or status == "game"
-				s.res.show = on == true and undoBtn ~= nil
-				Shot("10 upgrades show it done")
+				s.res.show = on == true
+				Shot("10 upgrades always show on")
 			end
 			if s.checked and t >= 10.5 and not s.undone then
 				s.undone = true
@@ -546,10 +532,10 @@ local STEPS = {
 					ns.db.bgShow[bgTemp.key] = bgTemp.had
 					bgTemp = nil
 				end
-				local undoBtn = Under(window, ButtonText(ns.L["Undo"]))[1]
-				if undoBtn then undoBtn:Click() end
+				ns.WhyWindowView().detail.switch:Click()
+				undoKey = nil
 				local back = ns.IsCineShowOn(s.key)
-				Log(("after Undo: Always %s (was %s)"):format(tostring(back), tostring(s.was)))
+				Log(("switched off again: Always %s (was %s)"):format(tostring(back), tostring(s.was)))
 				s.res.undo = back == s.was
 			end
 			if t >= 12 and not s.search then
@@ -577,36 +563,29 @@ local STEPS = {
 			end
 			if t >= 15 and not s.report then
 				s.report = true
-				local real, got = ns.ShowReportText, nil
-				ns.ShowReportText = function(_, _, text, extra) got = { text = text, extra = extra } end
-				pcall(ns.WhyCompactReport, nil)
-				local compact = got
-				got = nil
-				pcall(ns.WhyFullReport)
-				local full = got
-				ns.ShowReportText = real
-				if compact and full then
-					local a, b = ReportLines(compact.text), ReportLines(full.text)
-					Log(("reports: short %d lines, full %d lines, Full report button %s"):format(a, b,
-						tostring(type(compact.extra) == "table" and full.extra == nil)))
-					for line in tostring(compact.text):gmatch("[^\n]+") do Log("  | " .. Bare(line):sub(1, 150)) end
-					s.res.report = a < b / 3 and type(compact.extra) == "table" and full.extra == nil
+				local okShort, short = pcall(ns.WhyReportText.Short, nil)
+				local okFull, full = pcall(ns.WhyReportText.Full)
+				if okShort and okFull then
+					local a, b = ReportLines(short), ReportLines(full)
+					Log(("reports: short %d lines, full %d lines"):format(a, b))
+					for line in short:gmatch("[^\n]+") do Log("  | " .. Bare(line):sub(1, 150)) end
+					s.res.report = a < b / 3
 				else
-					Log("report: no text from one of them")
+					Log(("report: %s / %s"):format(tostring(short):sub(1, 200), tostring(full):sub(1, 200)))
 					s.res.report = false
 				end
-				-- (And the real window once, for a look.)
-				ns.WhyCompactReport(nil)
+				-- (And its panel once, for a look.)
+				ns.whyRows.CopyReport(nil)
 				Shot("10 upgrades short report")
 			end
 			if t >= 21 and not s.hid then
 				s.hid = true
-				if _G.CinematicShareWindow then _G.CinematicShareWindow:Hide() end
+				ns.HideWhyReport()
 			end
 		end,
 		verdict = function(s)
 			local bad, good, out = {}, 0, {}
-			for _, name in ipairs({ "top", "chips", "back", "show", "status", "undo", "search", "report" }) do
+			for _, name in ipairs({ "top", "lists", "fight", "back", "show", "status", "undo", "search", "report" }) do
 				local v = s.res and s.res[name]
 				out[#out + 1] = ("%s %s"):format(name, v == nil and "not tried" or tostring(v))
 				if v == false then bad[#bad + 1] = name elseif v then good = good + 1 end
@@ -672,24 +651,26 @@ ns.TestKit.Define({
 	about = "the Why window's tabs against the game: tabs, hearth, target, card, sit, map, recent, fold, rest, upgrades (names pick steps)",
 	needs = "Out of a fight, a Hearthstone, something to target, somewhere to /sit",
 	cineMode = true, -- (as you play: the cameras and the timer are what it checks)
+	gamepad = false,
 	settings = { "teleportVision", "cards", "cameraModes", "pauseCamsInWindows" },
-	files = { "UI/Why.lua", "UI/WhyPanel.lua" },
+	files = { "UI/Why.lua", "UI/WhyPanel.lua", "UI/WhyList.lua" },
 	context = function()
 		return ("Why page %s"):format(tostring(ns.WhyPageOn and ns.WhyPageOn()))
 	end,
 	finish = function()
-		-- (A run cut off between Show it and Undo: its Undo clicked, so Always is as it was.)
+		-- (A run cut off between Always show its undo: switched off again, so Always is as it was.)
 		local window = _G.CinematicWhyWindow
 		ProbeOff()
 		if window and window:IsShown() then
-			for _, button in ipairs(Under(window, ButtonText(ns.L["Undo"]))) do button:Click() end
+			if undoKey then ns.WhySetAlways(undoKey) end
 		end
+		undoKey = nil
 		if bgTemp then
 			ns.db.bgShow[bgTemp.key] = bgTemp.had
 			bgTemp = nil
 		end
 		run = nil
-		if _G.CinematicShareWindow then _G.CinematicShareWindow:Hide() end
+		ns.HideWhyReport()
 		if _G.CinematicWhyWindow then _G.CinematicWhyWindow:Hide() end
 	end,
 	steps = kitSteps,
@@ -895,7 +876,7 @@ ns.TestKit.Define({
 	needs = "Out of a fight",
 	cineMode = true,
 	gamepad = false,
-	files = { "UI/Why.lua", "UI/WhyPanel.lua" },
+	files = { "UI/Why.lua", "UI/WhyPanel.lua", "UI/WhyList.lua" },
 	finish = function()
 		if ns.whyPicking then ns.ToggleInspect() end
 		if _G.CinematicWhyWindow then _G.CinematicWhyWindow:Hide() end
@@ -935,17 +916,17 @@ ns.TestKit.Define({
 			end
 			r:Skip("no frame has a line about its own row right now")
 		end },
-		{ key = "window", title = "the window's Open settings", run = function(r)
+		{ key = "window", title = "the window's Settings link", run = function(r)
 			if not OutOfFight(r) then return end
 			if ns.whyPicking then ns.ToggleInspect() end
 			ns.WhyWindowTab("interface", "player")
 			r:Sleep(1)
 			r:Shot("whylinks window player")
-			local label, button = ns.L["Open settings"], nil
+			local label, button = ns.L["Settings"] .. " >", nil
 			for _, each in ipairs(Under(_G.CinematicWhyWindow, function(c)
 				return c.page and c.setting == "row:player" and c.GetText and c:GetText() == label and c:IsVisible()
 			end)) do button = each end
-			if not button then return r:Fail("no Open settings button for the Player frame's row in the window") end
+			if not button then return r:Fail("no Settings link for the Player frame's row in the window") end
 			Landing(r, "window button", "player", function() button:Click() end)
 		end },
 	},

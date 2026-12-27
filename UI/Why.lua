@@ -92,6 +92,7 @@ local function RowLabel(key)
 	for _, item in ipairs(ns.COMBAT_SHOW) do
 		if item.key == key then return item.label end
 	end
+	if key == "questtimer" then return L["Quest timer"] end -- (no settings row, so no name of its own)
 	return (type(key) == "string" and key:match("^extra:(.+)")) or key
 end
 
@@ -167,11 +168,14 @@ local function ColorRule(text, facts)
 end
 
 -- (setting: the id of the setting behind it, for its link: ns.OpenSettingByKey.)
--- when: for an "off" line, in a few words what brings it back (the Why window's
--- "Comes back: ..." under a hidden row): the grid's own column name.
-local function Add(out, state, text, page, setting, when)
-	out[#out + 1] = { state = state, text = text, page = page, setting = setting, when = when }
+-- word: what shows it, in the Interface pages' own few words ("In combat"), whether it's
+-- doing it now or not (the Why window's list, UI/WhyList.lua); at: its place among them.
+local function Add(out, state, text, page, setting, word, at)
+	out[#out + 1] = { state = state, text = text, page = page, setting = setting, word = word, at = at }
 end
+local PLACE_WORD = { worldShow = "world", cityShow = "city", instanceShow = "instance", bgShow = "bg", groupShow = "group" }
+local PLACE_AT = { worldShow = 4, cityShow = 5, instanceShow = 6, bgShow = 7, groupShow = 8 }
+local function Word(name) return ns.ShowRow.WORD_NAMES[name] end
 
 -- What the Tracking event is now (Mouseover groups): which tracking under
 -- Keep open, or what a Reveal box found on the minimap (Minimap page).
@@ -360,6 +364,9 @@ local function EventLines(row, n, out, which)
 				if which == "on" and active and not said then
 					Add(out, "on", L["%s (Hover group \"%s\")"]:format(TriggerNow(key, n), name), TRIGGER_PAGE[key],
 						TriggerSetting(key, row, n))
+					-- (What the minimap found, by name: the end of a line has room for no more.)
+					local names = key == "tracking" and ns.MinimapRevealWhy and select(2, ns.MinimapRevealWhy(GetTime()))
+					out[#out].short = names and L["%s nearby"]:format(names) or TriggerLabel(key)
 				elseif which == "off" and not active and not seen[key] then
 					seen[key] = true
 					local text = idle and L["Hover group \"%s\" isn't working here (its Show in row)"]:format(name)
@@ -466,7 +473,7 @@ function ColumnsOf(key, out, always, anyFight, page)
 	local found = false
 	if always == nil then always = ns.IsCineShowOn(key) end
 	if always then
-		Add(out, "on", L["Always is ticked"], page)
+		Add(out, "on", L["Always is ticked"], page, nil, L["Always"], 0)
 		found = true
 	end
 	local place = ns.GetPlaceType()
@@ -477,7 +484,8 @@ function ColumnsOf(key, out, always, anyFight, page)
 		if ns.IsPlaceShowOn(column.list, key) then
 			local now = column.list == here or (column.list == "groupShow" and grouped)
 			Add(out, now and "on" or "off", (now and L["%s is ticked, and you're there"]
-				or L["%s is ticked (not where you are now)"]):format(column.label), page, nil, not now and column.label or nil)
+				or L["%s is ticked (not where you are now)"]):format(column.label), page, nil,
+				Word(PLACE_WORD[column.list]) or column.label, PLACE_AT[column.list] or 8)
 			found = true
 		end
 	end
@@ -489,19 +497,19 @@ function ColumnsOf(key, out, always, anyFight, page)
 			or (now and L["In combat is ticked, and you're fighting"])
 			or (fighting and L["In combat is ticked, but CineMode doesn't stay on in fights"])
 			or L["In combat is ticked: it shows when a fight starts, until the Calm Timer after it runs out"], page, nil,
-			not now and L["In combat"] or nil)
+			Word("combat"), 1)
 		found = true
 	end
 	if ns.IsEnemyShowOn(key) then
 		local now = not fighting and enemy
 		Add(out, now and "on" or "off", now and L["Tar enemy is ticked, and you target an enemy"]
-			or L["Tar enemy is ticked: it shows when you target an enemy"], page, nil, not now and L["Tar enemy"] or nil)
+			or L["Tar enemy is ticked: it shows when you target an enemy"], page, nil, Word("enemy"), 2)
 		found = true
 	end
 	if ns.IsFriendlyShowOn(key) then
 		local now = not fighting and hasTarget and not enemy
 		Add(out, now and "on" or "off", now and L["Tar friendly is ticked, and you target a friend"]
-			or L["Tar friendly is ticked: it shows when you target a friend"], page, nil, not now and L["Tar friendly"] or nil)
+			or L["Tar friendly is ticked: it shows when you target a friend"], page, nil, Word("friendly"), 3)
 		found = true
 	end
 	if fighting and not calm and ns.FightHold(key) and not always then
@@ -826,9 +834,11 @@ function Explain(entry)
 	end
 	if n.follows and not n.followsUp then
 		Add(out, "block", L["It goes with the %s row, which is hidden"]:format(RowLabel(n.follows)), FramePage(n.follows), "row:" .. n.follows)
+		out[#out].short = L["Goes with %s"]:format(RowLabel(n.follows))
 	end
 	if entry.group == "swing" and ns.IsSwingBarUnused and ns.IsSwingBarUnused(entry.name) then
 		Add(out, "block", L["This swing bar isn't in use"], "Swing timer")
+		out[#out].short = L["Not in use"]
 	end
 	-- What's bringing it up.
 	if secret then
@@ -836,14 +846,17 @@ function Explain(entry)
 		if secret.health and share >= 100 then -- (Not full's curve, just short of full)
 			Add(out, "on", L["The game sets its opacity by your health (up while it isn't full): addons can't " ..
 				"read your health right now"], "Personal Resources")
+			out[#out].short = L["Health not full"]
 		else
 			Add(out, "on", (secret.health and L["The game sets its opacity by your health (up under %d%%): " ..
 				"addons can't read your health right now"] or L["The game sets its opacity by your power (up " ..
 				"under %d%%): addons can't read your power right now"]):format(share), "Personal Resources")
+			out[#out].short = (secret.health and L["Health under %d%%"] or L["Power under %d%%"]):format(share)
 		end
 	end
 	if n.hovered then
 		Add(out, "on", L["The mouse is on it, or on a frame in its Hover group"], "Mouseover groups")
+		out[#out].short = L["Mouse over it"]
 	end
 	if n.typingShown then
 		Add(out, "on", L["You're typing in chat"], "Chat")
@@ -934,7 +947,7 @@ function Explain(entry)
 		if reason.state ~= "off" then out[#out + 1] = reason end
 	end
 	if status == "hidden" and ns.db.mouseover then
-		Add(out, "off", L["Put the mouse on it"], "Mouseover groups")
+		Add(out, "off", L["Put the mouse on it"], "Mouseover groups", nil, L["Mouse over it"], 9)
 	end
 	for _, reason in ipairs(columns) do
 		if reason.state == "off" then out[#out + 1] = reason end
@@ -953,7 +966,7 @@ function Explain(entry)
 			if reason.state ~= "off" then doing = true break end
 		end
 		if not doing then
-			table.insert(out, 1, { state = "block", page = FramePage(key), setting = "row:" .. tostring(key),
+			table.insert(out, 1, { state = "block", page = FramePage(key), setting = "row:" .. tostring(key), plain = true,
 				text = L["CineMode hides it: nothing ticked on its row applies right now"] })
 		end
 	end
@@ -1526,7 +1539,7 @@ function ns.WhyCardForTest(entry)
 end
 
 -- One entry for each row of frames, for the lists of them all (the Why window
--- and the Why Is It Showing? page, WhyPanel.lua): the first that's on screen, else the first.
+-- and the Why Is It Hidden? page, WhyPanel.lua): the first that's on screen, else the first.
 local function RowKey(entry)
 	local item = RowItem(entry)
 	return item and item.key or (ns.HoverRowFor and ns.HoverRowFor(entry)) or entry.group

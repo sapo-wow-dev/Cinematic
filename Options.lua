@@ -5161,7 +5161,7 @@ do
 		{ name = "Help", label = "Help & Community", colors = { Tools = { 0.85, 0.65, 0.2 },
 			Updates = { 0.35, 0.6, 0.9 }, Community = { 0.3, 0.7, 0.5 } }, pages = {
 			{ "Help", "Interface\\Icons\\INV_Misc_QuestionMark" }, -- (WhatsNew.lua)
-			{ "Why showing", "Interface\\Icons\\Ability_Hunter_EagleEye", label = "Why Is It Showing?",
+			{ "Why showing", "Interface\\Icons\\Ability_Hunter_EagleEye", label = "Why Is It Hidden?",
 				section = "Tools" }, -- (Why.lua)
 			{ "Profiler", "Interface\\Icons\\INV_Misc_PocketWatch_02", section = "Tools" }, -- (ProfilerPage.lua)
 			{ "Game settings", "Interface\\Icons\\INV_Gizmo_02", label = "Game Settings",

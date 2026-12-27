@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Why is it hidden, one list</title>
+<meta name="claude:search" content="A clickable mock of a game addon's window that says why each part of the interface is showing or hidden. A small picture of the screen on top, lit where a frame is up; one list under it, and a line opens to what brings that frame back. Buttons above the window change the moment.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONT*/
+/* colors: ns.LOOK_C; the window 480 x 650, as /cine why is today */
+:root{color-scheme:dark;--ground:#121214;--raised:#1c1c1f;--edge:#3d3d42;--gold:#ffd100;--soft:#c7c7c7;--dim:#929297;--green:#35d04c;--red:#ff6a5a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0c0d10;color:#eee;font:15px/1.35 MarcellusHere,Georgia,serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#moments{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:14px 12px}
+#moments button{border:1px solid var(--edge);border-radius:8px;padding:7px 13px;background:var(--raised);color:var(--soft);font-size:14px}
+#moments .on{background:#4a3d12;border-color:#a98a18;color:var(--gold)}
+#game{position:relative;height:720px;max-width:1240px;margin:0 auto;background-size:cover;background-position:center;display:grid;place-items:center;overflow:hidden}
+#win{position:relative;width:480px;max-width:100%;height:650px;background:#121214f7;border:1px solid #57575c;border-radius:12px;padding:0 16px;display:flex;flex-direction:column;font-size:14px;user-select:none}
+#game.pick #win{display:none}
+.head{height:52px;display:flex;align-items:center;gap:9px;flex:none}
+h1{font-weight:400;font-size:20px;margin:0;color:var(--gold);flex:1;white-space:nowrap}
+.head span{color:var(--soft)}.x{width:24px;height:28px;text-align:center;color:var(--soft);font-size:17px;margin-left:5px}.x:hover{color:#fff}
+.sw{width:32px;height:16px;border-radius:8px;background:#17171a;border:1.5px solid #8f8f94;position:relative;flex:none}
+.sw::after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;left:1px;top:1px;background:#c7c7cc}
+.sw.on{background:#3b9150;border-color:#62b973}.sw.on::after{left:17px;background:#fff}
+/* the screen, small */
+#pic{height:206px;flex:none;position:relative;border:1px solid var(--edge);border-radius:12px;overflow:hidden;background-size:cover;background-position:center}
+#pic::before{content:"";position:absolute;inset:0;background:#08080ab0}
+.f{position:absolute;border-radius:4px;border:1px solid #ffffff38;background:#0000;transition:background .2s,border-color .2s}
+.f{font-size:10px;color:#ffffff80;text-align:center;overflow:hidden}.f.up{background:#e9e2cdb8;border-color:#fff8;color:#15130e}
+.f.round{border-radius:50%}
+.f:hover,.f.lit{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}.f.lit:not(.up),.f:hover:not(.up){background:#ffd10033}.f.bad{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+#say{position:absolute;left:22%;right:22%;top:74px;text-align:center;pointer-events:none;text-shadow:0 1px 2px #000}
+#say b{display:block;font-weight:400;font-size:19px;color:#fff}#say span{font-size:13px;color:var(--soft)}#say .off{color:var(--red)}
+.find{display:flex;gap:8px;margin:10px 0;flex:none}
+.find input{flex:1;height:30px;background:#0b0b0d;border:1px solid var(--edge);border-radius:8px;padding:0 11px;color:#fff}.find input::placeholder{color:#85858b}
+.btn{height:30px;border:1px solid var(--edge);border-radius:8px;background:var(--raised);padding:0 13px;color:var(--gold);white-space:nowrap}.btn:hover{border-color:var(--gold)}
+#list{flex:1;overflow-y:auto;margin-right:-11px;padding-right:11px;scrollbar-width:thin;scrollbar-color:#57575e transparent}
+.box{background:var(--raised);border:1px solid var(--edge);border-radius:10px;padding:3px 0;margin-bottom:9px;overflow:hidden}
+.box.bad{border-color:#8c3b34}
+.ln{display:flex;align-items:center;width:100%;height:34px;gap:9px;padding:0 12px;font-size:15px;border-top:1px solid #ffffff10}
+.box>.ln:first-child{border-top:0}.ln:hover{background:#ffffff0a}.ln.open{background:#ffd10012}
+.ln.kid{padding-left:26px}
+.ln>.n{white-space:nowrap}.ln>.w{margin-left:auto;padding-left:10px;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ln>.a{color:var(--gold);font-size:12px;width:10px;text-align:center;flex:none}.ln.open>.a{transform:rotate(90deg)}
+.dot{width:7px;height:7px;border-radius:50%;background:#4d4d53;flex:none}.dot.up{background:var(--green)}.dot.none{background:none;border:1px solid #5d5d63}.dot.bad{background:var(--red)}
+.sub{background:#ffd10008;padding:3px 12px 7px 42px}.sub.flat{padding-left:28px}
+.r{display:flex;align-items:center;gap:9px;min-height:27px;width:100%;font-size:13.5px;color:var(--dim)}.r.yes{color:#fff}
+.r i{width:12px;color:var(--green);font-style:normal;flex:none;display:grid;place-items:center}.r i::before{content:"";width:5px;height:5px;border-radius:50%;background:#5d5d63}.r.yes i::before{background:var(--green)}
+.r.all{color:#fff;border-top:1px solid #ffffff14;margin-top:4px;padding-top:4px;min-height:34px}.r.all .sw{margin-left:auto}
+.go{display:flex;gap:20px;color:var(--gold);height:26px;align-items:center;font-size:13.5px}.go button:hover,.foot button:hover{color:#fff}
+.empty{color:var(--dim);text-align:center;padding:24px}
+.foot{height:38px;flex:none;display:flex;gap:20px;align-items:center;color:var(--gold);font-size:13.5px}
+/* Pick on screen */
+#pick{position:absolute;inset:0;display:none}#game.pick #pick{display:block}
+#pick .tip{position:absolute;left:50%;top:44%;transform:translateX(-50%);background:#121214f2;border:1px solid var(--edge);border-radius:10px;padding:9px 18px;white-space:nowrap}
+#pick .f{display:grid;place-items:center;font-size:12px;color:#fff;overflow:hidden;background:#0006;border-color:#ffffff50}#pick .f.up{background:#e9e2cd55}
+@media(max-width:520px){#win{padding:0 10px}h1{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="moments"></div>
+<div id="game">
+<div id="win">
+<div class="head"><h1>Why Is It Hidden?</h1><span>CineMode</span><button class="sw" id="cine" role="switch" aria-label="CineMode"></button><button class="x" aria-label="Close">x</button></div>
+<div id="pic"></div>
+<div class="find"><input id="q" placeholder="Search" aria-label="Search"><button class="btn" id="pk">Pick on screen</button></div>
+<div id="list"></div>
+<div class="foot"><button id="rep">Copy report</button><button>Log</button></div>
+</div>
+<div id="pick"></div>
+</div>
+<script>
+{
+const ART=/*DATA*/{},$=id=>document.getElementById(id);
+const C="In combat",E="Enemy targeted",F="Friend targeted",I="Instances",M="Mouse over it";
+// id: [name, group, when it shows, place on the screen (x, y, w, h in %), words players use, what must exist]
+const FR={
+ player:["Player frame","Unit Frames",[C,E,"Health under 95%"],[27,66,13,8],"health hp portrait"],
+ pet:["Pet frame","Unit Frames",[C,E],[27,76,8,5],"","pet"],
+ target:["Target","Unit Frames",[C,E,F],[60,66,13,8],"enemy","target"],
+ tot:["Target of target","Unit Frames",[C,E,F],[68,76,7,5],"","target"],
+ focus:["Focus","Unit Frames",[C,E],[13,44,10,7],"","focus"],
+ cast:["Cast bar","Unit Frames",["While casting"],[42,76,16,2.6],"casting"],
+ bar1:["Action bar 1","Action Bars",[C,E],[32,93,36,5],"hotbar spells abilities main"],
+ bar2:["Action bar 2","Action Bars",[C,E],[32,87,36,5],"hotbar"],
+ bar4:["Action bar 4","Action Bars",[C],[96.6,40,2.6,42],"hotbar right"],
+ stance:["Stance bar","Action Bars",[C],[32,82.4,11,3.6],"forms"],
+ party:["Party frames","Party & Raid",[C,I],[1.5,18,10,32],"group","group"],
+ quests:["Objective tracker","",[M],[80,33,15.5,34],"quest"],
+ minimap:["Minimap","",[M],[87,2,11,20],"map"],
+ buffs:["Buffs","",[C],[63,2,22,5],"auras"],
+ chat:["Chat","",["A message shows",M],[1,70,24,24],"text whisper"],
+ micro:["Micro menu","Menus & Info",[M],[77,94,13,4],"buttons"],
+ bags:["Bags","Menus & Info",[M],[91,94,8,4],"inventory backpack"],
+ xp:["Experience bar","Menus & Info",[M],[32,98.6,36,1.4],"level"]};
+const NO={pet:"No pet out",target:"No target",focus:"No focus",group:"Not in a group"};
+const MOMENTS={
+ city:{n:"In a city",say:"Out of combat · No target · In a city",yes:["Health under 95%"],has:[]},
+ enemy:{n:"Enemy targeted",say:"Out of combat · Enemy targeted · Open world",yes:[E],has:["target"],camera:"Target Cam"},
+ fight:{n:"In combat",say:"In combat · Enemy targeted · Open world",yes:[C,E],has:["target"],camera:"Combat Cam",vision:"Range Vision"},
+ addon:{n:"Another addon",say:"Out of combat · No target · In a city",yes:["Health under 95%"],has:[],bad:"bar1"},
+ off:{n:"CineMode off",say:"Turned off by hand",yes:["Health under 95%"],has:[],off:true}};
+const PARTS={player:["Portrait","Name","Level","Health bar","Power bar","Bar numbers","Frame art","PvP icon","Icons","Hit text","Level background"],target:["Portrait","Name","Level","Health bar","Power bar","Cast bar","Auras","Threat"],minimap:["Clock","Zone name","Tracking","Mail","Border"],chat:["Chat background","Chat tabs","Chat menu button"]};
+let S;
+const start=m=>{S={m,cine:!MOMENTS[m].off,open:null,group:null,q:"",always:new Set(),hot:null,copied:false};$("q").value=""};
+const now=()=>MOMENTS[S.m],there=k=>!FR[k][5]||now().has.includes(FR[k][5]);
+const bad=k=>S.cine&&now().bad===k;
+const up=k=>there(k)&&(!S.cine||S.always.has(k)||bad(k)||FR[k][2].some(w=>now().yes.includes(w)));
+const dot=k=>`<span class="dot ${bad(k)?"bad":up(k)?"up":there(k)?"":"none"}"></span>`;
+const words=k=>!S.cine&&there(k)?"Showing":bad(k)?"ElvUI keeps showing it":!there(k)?NO[FR[k][5]]:S.always.has(k)?"Always":FR[k][2].join(" · ");
+function detail(k,flat){
+ const rows=bad(k)?`<div class="r yes"><i></i>ElvUI shows it, 14 times in the last minute</div>`:"";
+ return `<div class="sub ${flat?"flat":""}">${rows}${FR[k][2].map(w=>`<div class="r ${now().yes.includes(w)?"yes":""}"><i></i>${w}</div>`).join("")}${FR[k][2].includes(M)?"":`<div class="r"><i></i>${M}</div>`}
+ ${PARTS[k]?`<button class="r all" data-parts="1">Parts<span style="margin-left:auto;color:var(--dim)">${PARTS[k].length}</span><span style="color:var(--gold);font-size:12px">${S.parts?"v":"&gt;"}</span></button>${S.parts?PARTS[k].map(p=>`<div class="r ${up(k)?"yes":""}"><i></i>${p}</div>`).join(""):""}`:""}
+ <div class="r all">Always show<button class="sw ${S.always.has(k)?"on":""}" data-always="${k}" role="switch" aria-checked="${S.always.has(k)}" aria-label="Always show ${FR[k][0]}"></button></div>
+ <div class="go"><button>Settings &gt;</button><button>Log &gt;</button></div></div>`}
+const line=(k,kid)=>`<button class="ln ${kid?"kid":""} ${S.open===k?"open":""}" data-k="${k}">${dot(k)}<span class="n">${FR[k][0]}</span><span class="w">${S.open===k?"":words(k)}</span><span class="a">&gt;</span></button>${S.open===k?detail(k,!kid):""}`;
+const rest=()=>[
+ ["Cameras",now().camera||"None playing",[[now().camera,now().camera||"","Playing"],[0,"Follow Turns","While walking"],[0,"Shoulder Cam","Off"]]],
+ ["Cards","None on screen",[[0,"Level up","Ready"],[0,"New zone","Ready"],[0,"Boss","Off"]]],
+ ["Visions",now().vision||"None on now",[[now().vision,"Range Vision",now().vision?"On now":"In combat"],[0,"Quest Vision","Talking to a quest giver"],[0,"Craft Vision","While crafting"]]],
+ ["Atmosphere","Time of day",[[1,"Time of day","On now"],[0,"Letterbox","Off"]]],
+ ["Addons",now().bad?"ElvUI":"None in the way",[[0,"ElvUI",now().bad?"Fights over Action bar 1":"Faded too"]]],
+ ["Recent","New zone card, 2 min ago",[[0,"New zone card","Shown 2 min ago"],[0,"Level up card","Skipped 9 min ago: in combat"]]]];
+function draw(){
+ const n=now(),ks=Object.keys(FR),seen=ks.filter(there),shown=seen.filter(up).length,hot=S.hot||S.open;
+ $("moments").innerHTML=Object.entries(MOMENTS).map(([k,m])=>`<button class="${k===S.m?"on":""}" data-m="${k}">${m.n}</button>`).join("");
+ $("cine").className="sw"+(S.cine?" on":"");$("cine").setAttribute("aria-checked",S.cine);
+ const at=k=>{const[x,y,w,h]=FR[k][3];return`left:${x}%;top:${y}%;width:${w}%;height:${h}%`};
+ const say=hot?`<b>${FR[hot][0]}</b><span>${!there(hot)?NO[FR[hot][5]]:up(hot)?"Showing":"Hidden"}</span>`
+  :!S.cine?`<b class="off">CineMode is off</b><span>Nothing is hidden</span>`:n.bad?`<b class="off">${FR[n.bad][0]}</b><span>ElvUI keeps showing it</span>`:`<b>${shown} showing, ${seen.length-shown} hidden</b><span>${n.say}</span>`;
+ $("pic").innerHTML=seen.map(k=>`<button class="f ${up(k)?"up":""} ${k==="minimap"?"round":""} ${hot===k?"lit":""} ${bad(k)?"bad":""}" style="${at(k)}" data-k="${k}" aria-label="${FR[k][0]}">${["chat","quests","minimap","party"].includes(k)?FR[k][0].split(" ")[0]:""}</button>`).join("")+`<div id="say">${say}</div>`;
+ $("pick").innerHTML=seen.map(k=>`<button class="f ${up(k)?"up":""} ${k==="minimap"?"round":""}" style="${at(k)}" data-p="${k}">${FR[k][3][3]>3?FR[k][0]:""}</button>`).join("")+`<div class="tip">Click a frame</div>`;
+ $("rep").textContent=S.copied?"Copied":"Copy report";
+ const q=S.q.trim().toLowerCase();let out="";
+ if(q){const hit=ks.filter(k=>(FR[k][0]+" "+FR[k][1]+" "+FR[k][4]).toLowerCase().includes(q)),more=rest().flatMap(g=>g[2].filter(r=>r[1].toLowerCase().includes(q)));
+  out=hit.length+more.length?`<div class="box">${hit.map(k=>line(k)).join("")}${more.map(other).join("")}</div>`:`<div class="empty">Not found. Try Pick on screen.</div>`}
+ else{
+  if(S.cine&&n.bad)out+=`<div class="box bad">${line(n.bad)}</div>`;
+  const done=new Set();out+=`<div class="box">`;
+  for(const k of ks){const g=FR[k][1];if(!g){out+=line(k);continue}if(done.has(g))continue;done.add(g);
+   const mine=ks.filter(x=>FR[x][1]===g&&!(S.cine&&n.bad===x)),is=mine.filter(there),hid=is.filter(x=>!up(x)).length,open=S.group===g;
+   out+=`<button class="ln ${open?"open":""}" data-g="${g}"><span class="dot ${is.some(up)?"up":is.length?"":"none"}"></span><span class="n">${g.replace("&","&amp;")}</span><span class="w">${!is.length?NO[FR[mine[0]][5]]:hid?hid===is.length?"All hidden":hid+" hidden":"All showing"}</span><span class="a">&gt;</span></button>`;
+   if(open)out+=mine.map(x=>line(x,1)).join("")}
+  out+=`</div><div class="box">`+rest().map(([g,w,rows])=>`<button class="ln ${S.group===g?"open":""}" data-g="${g}"><span class="n">${g}</span><span class="w">${w}</span><span class="a">&gt;</span></button>${S.group===g?rows.filter(r=>r[1]).map(other).join(""):""}`).join("")+`</div>`}
+ const y=$("list").scrollTop;$("list").innerHTML=out;$("list").scrollTop=y}
+const other=r=>`<button class="ln kid"><span class="dot ${r[0]?"up":""}"></span><span class="n">${r[1]}</span><span class="w">${r[2]}</span><span class="a">&gt;</span></button>`;
+const show=k=>{S.open=k;S.parts=false;S.group=FR[k][1]||null;S.q="";$("q").value="";draw();$("list").querySelector(`[data-k="${k}"]`)?.scrollIntoView({block:"nearest"});$("list").querySelector(".sub")?.scrollIntoView({block:"nearest"})};
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.m){start(d.m);$("game").classList.remove("pick")}
+ else if(b.id==="cine")S.cine=!S.cine;
+ else if(b.id==="pk"){$("game").classList.add("pick");return}
+ else if(b.id==="rep")S.copied=true;
+ else if(d.p){$("game").classList.remove("pick");return show(d.p)}
+ else if(d.parts)S.parts=!S.parts;
+ else if(d.always)S.always.has(d.always)?S.always.delete(d.always):S.always.add(d.always);
+ else if(d.g){S.group=S.group===d.g?null:d.g;S.open=null}
+ else if(d.k){if(b.closest("#pic"))return show(d.k);S.open=S.open===d.k?null:d.k;S.parts=false}
+ else return;
+ S.hot=null;draw()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("game").classList.remove("pick")});
+// (hover: the picture lights the line's frame; only the classes and the words change)
+document.addEventListener("pointerover",e=>{const b=e.target.closest("#pic [data-k],#list [data-k]"),k=b?.dataset.k||null;if(k===S.hot)return;S.hot=k;
+ const hot=k||S.open;for(const f of $("pic").querySelectorAll(".f"))f.classList.toggle("lit",f.dataset.k===hot);
+ if(hot)$("say").innerHTML=`<b>${FR[hot][0]}</b><span>${!there(hot)?NO[FR[hot][5]]:up(hot)?"Showing":"Hidden"}</span>`;else draw()});
+$("q").addEventListener("input",e=>{S.q=e.target.value;S.open=null;draw()});
+$("game").style.backgroundImage=$("pic").style.backgroundImage=`url(${ART.scene})`;
+start(MOMENTS[location.hash.slice(1)]?location.hash.slice(1):"city");draw();
+const first=new URLSearchParams(location.search).get("open");if(first)show(first);
+}
+</script>
+</body>
+</html>

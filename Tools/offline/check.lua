@@ -77,7 +77,7 @@ if arg[1] and not update then
 			for _, gap in ipairs(gaps) do print("problem\tWhy window: " .. gap) end
 		end
 	end
-	-- The raid-style party frames in Why Is It Showing? (support case
+	-- The raid-style party frames in Why Is It Hidden? (support case
 	-- 2026-12-11): their members' row is the raid frames' Players with "Same as
 	-- raid frames" ticked and their own Players row with it unticked (as
 	-- Frames.lua decides for them), and the Raid frames section is named for

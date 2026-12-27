@@ -994,17 +994,26 @@ function ns.CanShowRowAlways(key)
 	local item = type(key) == "string" and AlwaysRow(key)
 	if not item or item.setAlways or item.alwaysOn or item.showKey or item.usable then return false end
 	if ns.CINE_SHOW_SETTING[key] or (ns.RuleTest and ns.RuleTest(key)) then return false end
+	-- (Same as another row: that one's ticks are read, its own would change nothing.)
+	if ns.FollowKey(key) ~= key then return false end
 	return not ns.IsCineShowOn(key)
 end
-function ns.ShowRowAlways(key)
+-- turnedOn: { [key] = undo } of the rows it turned on and not off again yet (the Why window's), so each goes back
+-- as it was in whatever order: one that follows another has its own old tick kept with the other's.
+function ns.ShowRowAlways(key, turnedOn)
 	if not ns.CanShowRowAlways(key) then return nil end
 	local db, item = ns.GetDB(), AlwaysRow(key)
 	local undo = { key = key, had = db.cineShow[key], followers = {} }
 	for follower, leader in pairs(ns.ROW_FALLBACK or {}) do
-		if leader == key and db.cineShow[follower] == nil and not RaidStyleFollower(follower)
+		local lit = turnedOn and turnedOn[follower]
+		if leader == key and (db.cineShow[follower] == nil or lit and lit.had == nil) and not RaidStyleFollower(follower)
 			and not (ns.FOLLOW_DEFAULTS[follower] == key and ns.RowLeader(follower) == key) then
 			undo.followers[#undo.followers + 1] = follower
-			db.cineShow[follower] = ns.IsCineShowOn(follower) and true or false
+			if lit then
+				lit.had = false -- (this row's own answer till now, as it wasn't on)
+			else
+				db.cineShow[follower] = ns.IsCineShowOn(follower) and true or false
+			end
 		end
 	end
 	db.cineShow[key] = true
@@ -1015,11 +1024,14 @@ function ns.ShowRowAlways(key)
 	if ns.RefreshOptions then ns.RefreshOptions() end
 	return undo
 end
-function ns.UndoShowRowAlways(undo)
+function ns.UndoShowRowAlways(undo, turnedOn)
 	if type(undo) ~= "table" then return end
 	local db, item = ns.GetDB(), AlwaysRow(undo.key)
 	db.cineShow[undo.key] = undo.had
-	for _, follower in ipairs(undo.followers) do db.cineShow[follower] = nil end
+	for _, follower in ipairs(undo.followers) do
+		local lit = turnedOn and turnedOn[follower]
+		if lit then lit.had = nil else db.cineShow[follower] = nil end
+	end
 	if item and item.apply then item.apply() end
 	if ns.BumpSettings then ns.BumpSettings() end
 	if ns.RefreshOptions then ns.RefreshOptions() end

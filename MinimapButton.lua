@@ -244,7 +244,7 @@ local function MakePadMenu()
 	local why = ns.PanelButton(f)
 	why:SetSize(190, 22)
 	why:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 4, -4)
-	why:SetText(L["Why Is It Showing/Hiding?"])
+	why:SetText(L["Why Is It Hidden?"])
 	why:SetScript("OnClick", function()
 		f:Hide()
 		ns.ToggleWhyWindow()
@@ -311,7 +311,7 @@ local function ShowMenu(owner)
 			end)
 		-- (The /cine why window: what's showing or hidden, and why. Not with its page off.)
 		if ns.ToggleWhyWindow and ns.WhyPageOn() then
-			root:CreateButton(L["Why Is It Showing/Hiding?"], function() ns.ToggleWhyWindow() end)
+			root:CreateButton(L["Why Is It Hidden?"], function() ns.ToggleWhyWindow() end)
 		end
 	end)
 	-- The menu opens at the cursor and is only kept on screen; keep it a little

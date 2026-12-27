@@ -8,10 +8,11 @@
 -- vanished in fights with another addon's calls blocked: bug list B66.)
 -- It stays up and records with the Why window shut, to play with.
 --
--- The frame log (the Why window's "Frame log" button, user 2026-12-16): the same
+-- The frame log (the Why window's "Log" link, user 2026-12-16): the same
 -- panel on every frame the Why window lists at once (HOOK_MAX), a frame's title
--- before who and what, who/what chips, "Only fights and refused", and moves only
--- when asked for. One shared stack budget, so its cost doesn't grow with the
+-- over who and what, and moves only when asked for (Filter).
+-- Drawn as the Why window is since 2026-12-26 (the user: "what about the log panel?"):
+-- the answer in big words, All or Problems, Filter, a red box for a fight. One shared stack budget, so its cost doesn't grow with the
 -- frames. And Recent's "Frame fights": a refused call (the first, 10th, 100th,
 -- 1000th) and a frame fought over (Conflicts.lua's always-on finder: no hook
 -- of ours) are noted there with ns.NoteFight / NoteRefused, from login.
@@ -42,15 +43,19 @@ local HOOK_MAX, LINES_MAX_ALL = 300, 200 -- (the frame log: frames hooked, lines
 local MERGE = 1 -- (seconds a line takes more of the same)
 local FIGHT_UNDOS, FIGHT_WINDOW = 3, 10 -- (put back so often in so many seconds: a fight)
 local SLACK = 0.01
-local LINE_HEIGHT, NAME_HEIGHT = 32, 20
+local LINE_HEIGHT, NAME_HEIGHT = 48, 28
+local BOX_GAP = 9
+local BAD_SHOWN = 3 -- (problems in the red box on top; the older ones stay in their place under it)
 -- An opened fold's names are looked up a few a frame, not all on the click (38.5 ms
 -- for 156 names in q45c4): at most FILL_MAX of them, or FILL_MS ms of lookups, a
 -- frame; each row shows as its name is read.
 local FILL_MS, FILL_MAX, FILL_NEW_ROWS = 0.4, 6, 3
+local TAIL_MAX = 12 -- (rows after the fold's names moved down as they come; with more, the whole list is drawn)
 local OURS, GAME, UNKNOWN = "\1ours", "\1game", "\1unknown" -- (no addon's folder is named so)
 local OUR_FOLDERS = { Cinematic = true, CinematicDev = true, CinematicCalibration = true, CinematicRecorder = true }
 local EVENT_COLOR = { 0.55, 0.8, 1 }
-local PINK, GREEN, GOLD, GREY = { 0.95, 0.64, 0.64 }, { 0.56, 0.89, 0.60 }, { 1, 0.82, 0 }, { 0.55, 0.55, 0.55 }
+local RED, GOLD, GREY = { 1, 0.42, 0.35 }, { 1, 0.82, 0 }, { 0.565, 0.565, 0.585 }
+local WHITE, SOFT = { 1, 1, 1 }, { 0.78, 0.78, 0.78 }
 
 local function Secret(value)
 	return issecretvalue and issecretvalue(value) and true or false
@@ -336,10 +341,14 @@ end
 local function AddLine(who, kind, value, title, state)
 	local now, lines = GetTime(), w.lines
 	local others = false
+	-- (A frame being fought over: the same two go on in their lines however slow the undoing is. Retail's takes over
+	-- a second, and each one was a new line: q1b10.)
+	local had = state and state.had[kind]
+	local span = had and (had.undos or 0) > 0 and FIGHT_WINDOW or MERGE
 	for i = #lines, math.max(1, #lines - 5), -1 do
 		local line = lines[i]
 		if line.kind == kind and line.frame == title and line.seq > (w.markSeq or 0) then
-			if line.who == who and now - line.at <= MERGE and (kind ~= "show" or line.value == value) then
+			if line.who == who and now - line.at <= span and (kind ~= "show" or line.value == value) then
 				if others or line.passed then line.count = line.count + 1 end
 				local gap = now - line.at
 				if gap > line.gap then line.gap = gap end
@@ -399,10 +408,10 @@ local function Judge(state, who, kind, value)
 	if who ~= OURS and who ~= GAME and who ~= UNKNOWN and had.last == OURS and SameValue(had.by[who], value) then
 		local now = GetTime()
 		if now - (had.since or -math.huge) > FIGHT_WINDOW then had.since, had.undos = now, 0 end
-		had.undos = had.undos + 1
+		had.undos, had.puts = had.undos + 1, (had.puts or 0) + 1
 		if had.undos >= FIGHT_UNDOS then
-			w.fight, w.fightKind, w.fightTitle = who, kind, w.all and TitleOf(state) or nil
-			if w.all then w.fightFrames[state.key or state] = w.fightTitle end
+			w.fight, w.fightKind, w.fightTitle, w.fightPuts = who, kind, w.all and TitleOf(state) or nil, had.puts
+			if w.all then w.fightFrames[state.key or state], w.fightBy[who] = w.fightTitle, true end
 			local key = state.key or w.key
 			fights[key] = fights[key] or {}
 			fights[key][who] = true
@@ -465,6 +474,19 @@ end
 local function Note(state, kind, value)
 	local now = GetTime()
 	if state.refused[kind] == now then return end -- (the game refused it: the blocked call's line says so)
+	-- (A frame that goes by your health or power: our fade's step, then the game's own secret value for it in the
+	-- same breath. One change of ours, with no stack to read: qad31, 44 changes "too fast to read". It isn't at our
+	-- value then, so its line names none.)
+	local entry = state.entry
+	if kind == "fade" and value == nil and entry and (entry.settingAlpha or entry.ease and state.oursAt == now) then
+		local line, burst = state.oursLine, w.burst
+		if line then line.value, line.lastSecret = nil, true end
+		if burst and burst.seen[state] then
+			burst.value = false
+			if burst.group then burst.group.value = nil end
+		end
+		return
+	end
 	Poll()
 	if w.all and not state.seen then
 		state.seen = true
@@ -484,8 +506,11 @@ local function Note(state, kind, value)
 		w.stacks = w.stacks + 1
 		who = WhoOf(ns.Stack(1, 24, 0))
 	end
+	if who == OURS and kind == "fade" then state.oursAt, state.oursValue = now, value end
 	local folding = fade and who == OURS
 	if folding and Fold(state, value, now) then
+		-- (An addon's line on this frame: its next change counts as one more. Its title is known if it has a line.)
+		if state.title then PassLines(who, kind, state.title) end
 		Judge(state, who, kind, value)
 		version = version + 1
 		return
@@ -493,6 +518,7 @@ local function Note(state, kind, value)
 	local title = w.all and TitleOf(state) or nil
 	PassLines(who, kind, title)
 	local line = AddLine(who, kind, value, title, state)
+	if who == OURS and kind == "fade" then state.oursLine = line end
 	if folding and w.burst and w.burst.lines then
 		local mine = w.burst.lines
 		if mine[#mine] ~= line then mine[#mine + 1] = line end
@@ -520,7 +546,14 @@ local function OnAlpha(frame, alpha)
 			Note(state, "fade", nil)
 		end
 	elseif not SameValue(state.alpha, alpha) then
+		-- (A faded health frame drawn again as it was: our same value, the game's secret one on it each time. No
+		-- change: q3e99, the log told 30 times in 2 s that it had one. Anyone else's in between is state.alpha's.)
+		local again = state.alpha == "secret" and state.oursAt and SameValue(state.oursValue, alpha) and OursFade(state, alpha)
 		state.alpha = alpha
+		if again then
+			state.oursAt = GetTime()
+			return
+		end
 		Note(state, "fade", alpha)
 	end
 end
@@ -633,7 +666,7 @@ end
 -- only once asked for (w.moves).
 local function RecordAll()
 	w = { all = true, key = "*", title = L["All frames"], frames = {}, lines = {}, seq = 1, stacks = 0, stacksAt = 0,
-		skipped = 0, base = {}, fightFrames = {}, titleOf = {}, nframes = 0, moves = false, filling = {} }
+		skipped = 0, base = {}, fightFrames = {}, fightBy = {}, titleOf = {}, nframes = 0, moves = false, filling = {} }
 	for _, entry in ipairs(ns.managed or {}) do
 		local frame = entry.frame
 		if w.nframes >= HOOK_MAX then break end
@@ -664,11 +697,6 @@ end
 local function WhoText(who)
 	return who == OURS and "Cinematic" or who == GAME and L["The game"] or who == UNKNOWN and L["Unknown"] or who
 end
-local function WhoColor(who)
-	if who == OURS then return GOLD end
-	if who == GAME then return { 1, 1, 1 } end
-	return who == UNKNOWN and GREY or PINK
-end
 local REFUSED = { fade = "fading it refused", show = "showing or hiding it refused", move = "placing it refused",
 	size = "sizing it refused", parent = "putting it in another frame refused" }
 local REFUSED_PART = { fade = "fading a part of it refused", show = "showing or hiding a part of it refused",
@@ -681,7 +709,7 @@ local function LineText(line)
 		local words = (line.part and REFUSED_PART or REFUSED)[line.kind]
 		text = words and L[words] or L["%s refused"]:format(line.kind)
 	elseif line.group then
-		text = line.value and L["faded all of them to %d%%"]:format(line.value * 100 + 0.5) or L["faded all of them"]
+		text = line.value and L["faded them to %d%%"]:format(line.value * 100 + 0.5) or L["faded them"]
 	elseif line.kind == "fade" then
 		text = line.value and L["faded it to %d%%"]:format(line.value * 100 + 0.5) or L["set its opacity"]
 	elseif line.kind == "show" then
@@ -691,7 +719,7 @@ local function LineText(line)
 	else
 		text = line.kind == "move" and L["moved it"] or L["put it in another frame"]
 	end
-	if line.count > 1 then text = ("%s  x%d"):format(text, line.count) end
+	if line.count > 1 then text = L["%s, %d times"]:format(text, line.count) end
 	return text
 end
 
@@ -746,7 +774,30 @@ NoteRefused = function(record, action)
 		L["%s: %s (%d times). It can go missing or out of place until the fight ends."]:format(WhoText(record.who),
 			words, record.count))
 end
-local fightTitles = {}
+local fightTitles, fightKeys = {}, {}
+-- The rows another addon fought over or had a change refused on in the last ten minutes, the newest first: { key, who (its
+-- name, nil while it isn't known), refused, at }. Asked with the Why window up only, twice a second: a short list, a table each.
+local LATELY = 600
+local latelyFights = {} -- [row key] = { key, who, at }
+function ns.ChangesLately()
+	if #blockedList > 0 then Resolve() end
+	local now, out, by = GetTime(), {}, {}
+	for key, fight in pairs(latelyFights) do
+		if now - fight.at < LATELY then
+			out[#out + 1] = fight
+			by[key] = fight
+		end
+	end
+	for _, record in ipairs(blockedList) do
+		if record.key and record.who ~= OURS and now - record.at < LATELY and not by[record.key] then
+			local each = { key = record.key, who = record.who, refused = true, at = record.at }
+			by[record.key] = each
+			out[#out + 1] = each
+		end
+	end
+	table.sort(out, function(a, b) return a.at > b.at or a.at == b.at and tostring(a.key) < tostring(b.key) end)
+	return out, by
+end
 -- entry: given as the fight is found. folder: the addon named, or false: none.
 function ns.NoteFight(name, entry, folder)
 	if not ns.WhyMoment or type(name) ~= "string" then return end
@@ -756,6 +807,14 @@ function ns.NoteFight(name, entry, folder)
 		if entry and ns.why and ns.why.Explain then ok, said = pcall(ns.why.Explain, entry) end
 		title = ok and type(said) == "string" and said ~= "" and said or name
 		fightTitles[name] = title
+	end
+	-- (Named later by its frame's name alone.)
+	if entry and ns.why then fightKeys[name] = ns.why.RowKey(entry) end
+	local key = fightKeys[name]
+	if key then
+		local fight = latelyFights[key] or { key = key }
+		fight.who, fight.at = folder or fight.who, GetTime()
+		latelyFights[key] = fight
 	end
 	local text
 	if folder then
@@ -820,7 +879,11 @@ local function Lines()
 	return list
 end
 
--- The verdict: its color, heading and line, and the page that settles it.
+local function Refusals(count)
+	return count == 1 and L["1 change refused"] or L["%d changes refused"]:format(count)
+end
+
+-- The verdict: is something wrong, its big words, the line under them, and the page that settles it.
 local FOUGHT = { fade = "%s and Cinematic keep undoing each other's fade.",
 	show = "%s and Cinematic keep showing and hiding it against each other.",
 	move = "%s and Cinematic keep moving it back.", size = "%s and Cinematic keep sizing it back.",
@@ -842,17 +905,23 @@ local function VerdictAll(lines)
 			others[#others + 1] = line.who
 		end
 	end
-	if fights > 0 or refused > 0 then
-		local text = fights > 0 and (L[FOUGHT[w.fightKind]]:format(w.fight) .. " (" .. tostring(w.fightTitle) .. ")")
-			or L["It names %s. The frame can go missing or out of place until the fight ends."]:format(table.concat(named, ", "))
-		return PINK, L["Fights: %d. Calls refused: %d."]:format(fights, refused), text,
-			(fights > 0 and w.fightKind == "fade" and ns.conflictsPageMade) and "Addon Conflicts" or nil
+	if fights > 0 then
+		-- (Its line is the newest fight's: that frame, and how often the addon put it back.)
+		local addons = 0
+		for _ in pairs(w.fightBy) do addons = addons + 1 end
+		local heading = addons > 1 and L["%d addons fight over your frames"]:format(addons)
+			or fights == 1 and L["%s fights over 1 frame"]:format(w.fight) or L["%s fights over %d frames"]:format(w.fight, fights)
+		local text = L["%s, put back %d times"]:format(tostring(w.fightTitle), w.fightPuts)
+		if refused > 0 then text = text .. "\n" .. Refusals(refused) end
+		return true, heading, text, w.fightKind == "fade" and ns.conflictsPageMade and "Addon Conflicts" or nil
 	end
-	if #lines == 0 then
-		return GREY, L["Nothing has changed yet"], L["Keep playing: this fills in by itself."]
+	if refused > 0 then
+		return true, Refusals(refused),
+			L["It names %s. The frame can go missing or out of place until the fight ends."]:format(table.concat(named, ", "))
 	end
-	return GREEN, L["No one is fighting over a frame"], L["%d frames changed."]:format(framesN)
-		.. (#others > 0 and (" " .. L["Also changed by %s."]:format(table.concat(others, ", "))) or "")
+	if #lines == 0 then return false, L["Nothing yet"], L["Keep playing: this fills in by itself."] end
+	return false, L["No fights"], (framesN == 1 and L["1 frame changed"] or L["%d frames changed"]:format(framesN))
+		.. (#others > 0 and (". " .. L["Also changed by %s."]:format(table.concat(others, ", "))) or "")
 end
 local function Verdict(all)
 	local lines = {} -- (the changes only: an event is no one's)
@@ -861,11 +930,12 @@ local function Verdict(all)
 	end
 	if w.all then return VerdictAll(lines) end
 	if w.fight then
-		return PINK, L["Fighting over it"], L[FOUGHT[w.fightKind]]:format(w.fight),
+		return true, L["%s fights over it"]:format(w.fight), L[FOUGHT[w.fightKind]]:format(w.fight),
 			w.fightKind == "fade" and ns.conflictsPageMade and "Addon Conflicts" or nil
 	end
-	local named, others, has = {}, {}, {}
+	local named, others, has, refused = {}, {}, {}, 0
 	for _, line in ipairs(lines) do
+		if line.refused then refused = refused + line.count end
 		local key = (line.refused and "r" or "o") .. line.who
 		if not has[key] then
 			has[key] = true
@@ -877,13 +947,11 @@ local function Verdict(all)
 		end
 	end
 	if #named > 0 then
-		return PINK, L["Changes refused by the game"],
+		return true, Refusals(refused),
 			L["It names %s. The frame can go missing or out of place until the fight ends."]:format(table.concat(named, ", "))
 	end
-	if #lines == 0 then
-		return GREY, L["Nothing has changed it yet"], L["Keep playing: this fills in by itself."]
-	end
-	return GREEN, L["No one is fighting over it"], #others > 0
+	if #lines == 0 then return false, L["Nothing yet"], L["Keep playing: this fills in by itself."] end
+	return false, L["No fights"], #others > 0
 		and L["Also changed by %s."]:format(table.concat(others, ", ")) or L["No other addon has changed it."]
 end
 
@@ -891,14 +959,11 @@ end
 
 local panel, drawn, shut
 local filter = "all"
-local kindFilter, onlyProblems = "all", false -- (the frame log's)
-local lastItem -- (the last row the log was asked for: "Just this row")
+local kindFilter, onlyProblems = "all", false
+local filterOpen, choosing = false, nil -- (the Filter box; which of its lines lists its choices: "who", "kind")
 local Draw
 local KIND_WORD = { fade = "Fades", show = "Shows and hides", move = "Moves", size = "Sizes", parent = "Reparents" }
 local KIND_ORDER = { "fade", "show", "move", "size", "parent" }
-local function Hex(color)
-	return ("|cff%02x%02x%02x"):format(color[1] * 255, color[2] * 255, color[3] * 255)
-end
 
 local function Clock(at)
 	return at and date("%H:%M:%S", at) or ""
@@ -945,23 +1010,27 @@ ns.WhyCopyText = CopyText
 local function CopyLog()
 	local text = CopyText()
 	if not text then return end
-	ns.ShowReportText(L["Who changes it"], L["Press Ctrl+C to copy this, then paste it to us on Discord or in a bug report."], text)
+	ns.ShowWhyReport(text)
 end
 
-local function Chip(index)
-	local chip = panel.chips[index]
-	if chip then return chip end
-	chip = CreateFrame("Button", nil, panel)
-	chip:SetHeight(20)
-	chip.back = chip:CreateTexture(nil, "BACKGROUND")
-	chip.back:SetAllPoints()
-	chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	chip.text:SetPoint("CENTER")
-	chip:SetScript("OnClick", function(self)
-		if self.pick then self.pick() end
-	end)
-	panel.chips[index] = chip
-	return chip
+-- A line of the Filter box: what it filters and its value now, or under it one of the choices.
+local function Pick(index)
+	local pick = panel.picks[index]
+	if pick then return pick end
+	local D = ns.whyDraw
+	pick = CreateFrame("Button", nil, panel.list)
+	pick.glow = D.Flat(pick, 1, 1, 1, 0.04, "HIGHLIGHT")
+	pick.hair = D.Hair(pick)
+	pick.words = D.Text(pick, "GameFontHighlight")
+	pick.chev = D.Text(pick, "GameFontNormal", "RIGHT")
+	pick.chev:SetPoint("RIGHT", -12, 0)
+	pick.value = D.Text(pick, "GameFontHighlightSmall", "RIGHT")
+	pick.value:SetPoint("RIGHT", -28, 0)
+	pick.value:SetPoint("LEFT", pick.words, "RIGHT", 12, 0)
+	pick.value:SetTextColor(GREY[1], GREY[2], GREY[3])
+	pick:SetScript("OnClick", function(self) self.click() end)
+	panel.picks[index] = pick
+	return pick
 end
 
 -- A fold wanting its names read (opened, or grown since): the panel's frames do it
@@ -987,9 +1056,8 @@ local function Line(index)
 	local row = panel.rows[index]
 	if row then return row end
 	row = CreateFrame("Button", nil, panel.list)
-	local glow = row:CreateTexture(nil, "HIGHLIGHT")
-	glow:SetAllPoints()
-	glow:SetColorTexture(1, 0.82, 0, 0.08)
+	local D = ns.whyDraw
+	D.Flat(row, 1, 1, 1, 0.04, "HIGHLIGHT")
 	-- (A fold's line opens and shuts; a name in it opens that frame's log.)
 	row:SetScript("OnClick", function(self)
 		if self.line and self.line.group then
@@ -1015,39 +1083,138 @@ local function Line(index)
 	row:SetScript("OnLeave", function()
 		if GameTooltip then GameTooltip:Hide() end
 	end)
-	local rule = row:CreateTexture(nil, "ARTWORK")
-	rule:SetColorTexture(1, 1, 1, 0.08)
-	rule:SetPoint("BOTTOMLEFT")
-	rule:SetPoint("BOTTOMRIGHT")
-	rule:SetHeight(1)
-	row.clock = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	row.clock:SetPoint("TOPLEFT", 2, -4)
-	row.who = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	row.who:SetPoint("TOPLEFT", 62, -4)
-	row.who:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-	row.who:SetJustifyH("LEFT")
-	row.who:SetWordWrap(false)
-	row.what = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	row.what:SetPoint("TOPLEFT", row.who, "BOTTOMLEFT", 0, -2)
-	row.what:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-	row.what:SetJustifyH("LEFT")
-	row.what:SetWordWrap(false)
+	row.hair = D.Hair(row)
+	row.clock = D.Text(row, "GameFontDisableSmall", "RIGHT")
+	row.clock:SetPoint("TOPRIGHT", -12, -9)
+	row.who = D.Text(row, "GameFontHighlight")
+	row.who:SetPoint("TOPLEFT", 12, -8)
+	row.who:SetPoint("TOPRIGHT", -74, -8)
+	row.what = D.Text(row, "GameFontHighlightSmall")
+	row.what:SetWordWrap(true)
+	row.chev = D.Text(row, "GameFontNormal", "RIGHT")
+	row.chev:SetPoint("BOTTOMRIGHT", -12, 9)
 	panel.rows[index] = row
 	return row
 end
 
--- A fold's name row: its frame's name, gold, a click opens that frame's log. A row
+-- What a row looks like: "line" (who, then what under it), "event" or "name" (one line of its own).
+local function Shape(row, shape)
+	if row.shape == shape then return end
+	row.shape = shape
+	row.what:ClearAllPoints()
+	local y = shape == "line" and -26 or shape == "event" and -8 or -6
+	row.what:SetPoint("TOPLEFT", shape == "name" and 26 or 12, y)
+	row.what:SetPoint("TOPRIGHT", shape == "event" and -74 or shape == "line" and -28 or -12, y)
+	if shape ~= "line" then
+		row.who:SetText("")
+		row.chev:SetText("")
+	end
+end
+-- Its text, and how tall that makes it. (Asked of the game only for new words: a redraw mostly brings the same ones.)
+local function Words(row, words, above, least)
+	if row.words ~= words or row.shapeOf ~= row.shape then
+		row.words, row.shapeOf = words, row.shape
+		row.what:SetText(words)
+		row.tall = tonumber(row.what:GetStringHeight()) or 0
+	end
+	return math.max(least, math.ceil(above + row.tall + 9))
+end
+
+-- A fold's name row: its frame's name, a click opens that frame's log. A row
 -- already showing this name is left as it is.
 local function NameRow(name, state)
 	if name.line or name.state ~= state then
 		name.line, name.state = nil, state
+		Shape(name, "name")
 		name:EnableMouse(true)
 		name.clock:SetText("")
-		name.who:SetText(state.title or "?")
-		name.who:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-		name.what:SetText("")
+		name.hair:Hide()
+		name.words = nil
+		name.what:SetText(state.title or "?")
+		name.what:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
 	end
 	if not name:IsShown() then name:Show() end
+end
+
+-- A row's place and height, under the ones before it.
+local function PutRow(row, top, height)
+	if row.top == top and row.height == height then return end
+	row.top, row.height = top, height
+	row:ClearAllPoints()
+	row:SetPoint("TOPLEFT", 0, -top)
+	row:SetPoint("TOPRIGHT", 0, -top)
+	row:SetHeight(height)
+end
+-- A rounded box behind the rows from one height to another; none between them: away.
+local function Box(box, from, to)
+	box:SetShown(to > from)
+	if to <= from or (box.from == from and box.to == to) then return end
+	box.from, box.to = from, to
+	box:ClearAllPoints()
+	box:SetPoint("TOPLEFT", 0, -from)
+	box:SetPoint("TOPRIGHT", 0, -from)
+	box:SetHeight(to - from)
+end
+
+-- The Filter box, on top of the list: who and what to list, and moves recorded or not. Returns where it ends.
+local function DrawFilter(whos, kinds)
+	local top, used = 0, 0
+	panel.moves:Hide()
+	local function Row(words, value, chev, click, chosen)
+		used = used + 1
+		local pick = Pick(used)
+		local under = chosen ~= nil
+		pick.click, pick.id = click, words
+		pick.words:SetPoint("LEFT", under and 26 or 12, 0)
+		pick.words:SetFontObject(under and "GameFontHighlightSmall" or "GameFontHighlight")
+		local color = (chosen == false) and GREY or chosen and GOLD or WHITE
+		pick.words:SetTextColor(color[1], color[2], color[3])
+		pick.words:SetText(words)
+		pick.value:SetText(value)
+		pick.chev:SetText(chev)
+		pick.hair:SetShown(used > 1 and not under)
+		PutRow(pick, top, under and 24 or 32)
+		pick:Show()
+		top = top + pick.height
+		return pick
+	end
+	-- (id: which filter; now: its value; names: every value it can have, "all" first.)
+	local function Choice(id, label, now, names, NameOf, set)
+		Row(label, NameOf(now), choosing == id and "v" or ">", function()
+			choosing = choosing ~= id and id or nil
+			Draw()
+		end)
+		if choosing ~= id then return end
+		for _, name in ipairs(names) do
+			Row(NameOf(name), "", "", function()
+				set(name)
+				choosing = nil
+				Draw()
+			end, name == now)
+		end
+	end
+	if filterOpen then
+		Choice("who", L["Changed by"], filter, whos, function(who) return who == "all" and L["Anyone"] or WhoText(who) end,
+			function(who) filter = who end)
+		Choice("kind", L["Change"], kindFilter, kinds, function(kind) return kind == "all" and L["Any"] or L[KIND_WORD[kind]] end,
+			function(kind) kindFilter = kind end)
+		if w.all then -- (one frame's own log always has them)
+			local function Turn()
+				SetMoves(not w.moves)
+				Draw()
+			end
+			local pick = Row(L["Record moves"], "", "", Turn)
+			panel.moves:SetParent(pick)
+			panel.moves:ClearAllPoints()
+			panel.moves:SetPoint("RIGHT", -12, 0)
+			panel.moves:SetScript("OnClick", Turn)
+			ns.PaintSwitchLook(panel.moves, w.moves)
+			panel.moves:Show()
+		end
+	end
+	for i = used + 1, #panel.picks do panel.picks[i]:Hide() end
+	Box(panel.filterBox, 0, top)
+	return top > 0 and top + BOX_GAP or 0
 end
 
 function Draw()
@@ -1055,166 +1222,113 @@ function Draw()
 	drawn = version
 	w.fast = nil
 	local lines = Lines()
-	local color, heading, text, page = Verdict(lines)
-	local verdict = panel.verdict
-	verdict.stripe:SetColorTexture(color[1], color[2], color[3])
-	verdict.title:SetText(w.title)
-	verdict.heading:SetText(heading)
-	verdict.heading:SetTextColor(color[1], color[2], color[3])
-	verdict.text:SetText(text .. (page and " " .. L["Click to pick whose wins."] or ""))
-	verdict.page = page
-	verdict:SetHeight(8 + verdict.title:GetStringHeight() + 3 + verdict.heading:GetStringHeight() + 3
-		+ verdict.text:GetStringHeight() + 8)
+	local D = ns.whyDraw
+	panel.title:SetText(w.all and L["Log"] or L["Log: %s"]:format(w.title or "?"))
+	panel.verdict.Say(Verdict(lines))
 
-	panel.title:SetText(w.all and L["Log"] or L["Who changes it"])
-	panel.modeAll.label(L["All frames"], w.all)
-	panel.modeOne.label(lastItem and L["Just %s"]:format(lastItem.title or "?") or L["One row"], not w.all)
-
-	-- The filters: All, then each who in the log, on as many lines as they need;
-	-- in the frame log, each kind of change too, and two switches.
-	local whos, has, kinds = { "all" }, {}, {}
+	-- What's in the log to pick from: each who, and each kind of change.
+	local whos, has, kinds = { "all" }, {}, { "all" }
 	for _, line in ipairs(lines) do
-		kinds[line.kind] = true
+		has[line.kind] = true
 		if not line.event and not has[line.who] then
 			has[line.who] = true
 			whos[#whos + 1] = line.who
 		end
 	end
-	if filter ~= "all" and not has[filter] then filter = "all" end
-	if kindFilter ~= "all" and not kinds[kindFilter] then kindFilter = "all" end
-	local x, y, room, used = 0, 0, WIDTH - 32, 0
-	local function AddChip(text, chosen, pick, newRow)
-		used = used + 1
-		local chip = Chip(used)
-		chip.pick, chip.words = pick, text
-		chip.text:SetText(text)
-		local width = math.min(room, chip.text:GetStringWidth() + 16)
-		if x > 0 and (newRow or x + width > room) then x, y = 0, y + 24 end
-		chip:SetWidth(width)
-		chip:ClearAllPoints()
-		chip:SetPoint("TOPLEFT", verdict, "BOTTOMLEFT", x, -8 - y)
-		x = x + width + 4
-		chip.back:SetColorTexture(1, chosen and 0.82 or 1, chosen and 0 or 1, chosen and 0.16 or 0.05)
-		if chosen then chip.text:SetTextColor(1, 0.82, 0) else chip.text:SetTextColor(0.85, 0.82, 0.76) end
-		chip:Show()
+	for _, kind in ipairs(KIND_ORDER) do
+		if has[kind] then kinds[#kinds + 1] = kind end
 	end
-	for _, who in ipairs(whos) do
-		AddChip(who == "all" and L["All"] or WhoText(who), who == filter, function()
-			filter = who
-			Draw()
-		end)
-	end
-	if w.all then
-		AddChip(L["Any change"], kindFilter == "all", function()
-			kindFilter = "all"
-			Draw()
-		end, true)
-		for _, kind in ipairs(KIND_ORDER) do
-			if kinds[kind] then
-				AddChip(L[KIND_WORD[kind]], kindFilter == kind, function()
-					kindFilter = kind
-					Draw()
-				end)
-			end
-		end
-		AddChip(L["Only fights and refused"], onlyProblems, function()
-			onlyProblems = not onlyProblems
-			Draw()
-		end, true)
-		AddChip(L["Record moves"], w.moves, function()
-			SetMoves(not w.moves)
-			Draw()
-		end)
-	end
-	for i = used + 1, #panel.chips do panel.chips[i]:Hide() end
-	panel.scroll:SetPoint("TOPLEFT", verdict, "BOTTOMLEFT", 0, -8 - y - 20 - 8)
+	if not has[filter] then filter = "all" end
+	if not has[kindFilter] then kindFilter = "all" end
+	ns.PaintSoftChip(panel.showAll, not onlyProblems)
+	ns.PaintSoftChip(panel.showProblems, onlyProblems)
+	local on = filter ~= "all" and WhoText(filter) or kindFilter ~= "all" and L[KIND_WORD[kindFilter]]
+	D.SetLink(panel.filter, (on and L["Filter: %s"]:format(on) or L["Filter"]) .. (filterOpen and " v" or " >"), 150)
 
-	local fighting
-	if w.all and onlyProblems then
-		fighting = {}
+	-- The lines that are a problem: a refused call, a change of the addon fighting over that frame. (Cinematic's own
+	-- changes to it are listed with them in Problems.)
+	local fighting = {}
+	if w.all then
 		for _, title in pairs(w.fightFrames) do fighting[title] = true end
 	end
-	local rows, top = 0, 0
-	local openGroup, openRows, openFilled -- (the last open fold, and where its names end)
-	-- (A row's place and height, the list's one after the other: an opened fold's
-	-- names are rows of their own, NAME_HEIGHT each.)
-	local function Row(height)
+	local function Fought(line)
+		if line.group or line.event or line.who == GAME or line.who == UNKNOWN then return false end
+		if w.all then return fighting[line.frame] or false end
+		return w.fight ~= nil and line.kind == w.fightKind and (line.who == w.fight or line.who == OURS)
+	end
+	local bad, rest = {}, {}
+	for _, line in ipairs(lines) do
+		local fought = Fought(line)
+		local problem = line.refused or (fought and line.who ~= OURS)
+		local listed = (filter == "all" and kindFilter == "all" and line.event)
+			or (not line.event and (filter == "all" or line.who == filter) and (kindFilter == "all" or line.kind == kindFilter))
+		if listed and (not onlyProblems or problem or fought) then
+			local to = problem and (onlyProblems or #bad < BAD_SHOWN) and bad or rest
+			to[#to + 1] = line
+		end
+	end
+
+	local rows, top = 0, DrawFilter(whos, kinds)
+	local openGroup, openRows, openFilled, openTop -- (the last open fold, and where its names end)
+	local function DrawLine(line, first)
 		rows = rows + 1
 		local row = Line(rows)
-		if row.top ~= top or row.height ~= height then
-			row.top, row.height = top, height
-			row:ClearAllPoints()
-			row:SetPoint("TOPLEFT", 0, -top)
-			row:SetPoint("RIGHT", panel.list, "RIGHT")
-			row:SetHeight(height)
-		end
-		top = top + height
-		return row
-	end
-	for _, line in ipairs(lines) do
+		row.line, row.state = line, nil
+		row.clock:SetText(Clock(line.clock))
+		row.hair:SetShown(not first)
+		local height
 		if line.event then
-			if not fighting then
-				local row = Row(NAME_HEIGHT)
-				row.line, row.state = line, nil
-				row:EnableMouse(false)
-				row.clock:SetText(Clock(line.clock))
-				row.who:SetWordWrap(true) -- (q8b35: "ended early, back to full (20 s)" was cut off)
-				row.who:SetText(line.text)
-				row.who:SetTextColor(EVENT_COLOR[1], EVENT_COLOR[2], EVENT_COLOR[3])
-				row.what:SetText("")
-				row:Show()
-				local tall = (tonumber(row.who:GetStringHeight()) or 0) + 8
-				if tall > NAME_HEIGHT then
-					row.height = tall
-					row:SetHeight(tall)
-					top = top + tall - NAME_HEIGHT
-				end
-			end
-		elseif (filter == "all" or line.who == filter) and (kindFilter == "all" or line.kind == kindFilter)
-			and (not fighting or (not line.group and (line.refused
-				or (fighting[line.frame] and line.who ~= GAME and line.who ~= UNKNOWN)))) then
-			local row = Row(LINE_HEIGHT)
-			local whoColor = WhoColor(line.who)
-			row.line, row.state = line, nil
-			row.who:SetWordWrap(false)
+			Shape(row, "event")
+			row:EnableMouse(false)
+			height = Words(row, line.text, 8, NAME_HEIGHT)
+			row.what:SetTextColor(EVENT_COLOR[1], EVENT_COLOR[2], EVENT_COLOR[3])
+		else
+			Shape(row, "line")
 			row:EnableMouse((line.group or line.s) and true or false)
-			row.clock:SetText(Clock(line.clock))
-			if line.group then
-				row.who:SetText(("%s%s|r  %s%s|r"):format(Hex(GOLD), L["%d frames"]:format(#line.states), Hex(whoColor),
-					WhoText(line.who)))
-				row.who:SetTextColor(1, 1, 1)
-			elseif w.all then
-				row.who:SetText(("%s%s|r  %s%s|r"):format(Hex(GOLD), line.frame or "?", Hex(whoColor), WhoText(line.who)))
-				row.who:SetTextColor(1, 1, 1)
-			else
-				row.who:SetText(WhoText(line.who))
-				row.who:SetTextColor(whoColor[1], whoColor[2], whoColor[3])
-			end
-			row.what:SetText(LineText(line) .. (line.group and (line.open and "  [-]" or "  [+]") or ""))
-			if line.refused then row.what:SetTextColor(PINK[1], PINK[2], PINK[3]) else row.what:SetTextColor(1, 1, 1) end
-			row:Show()
-			if line.group and line.open then
-				-- (Only the names read so far; the rest come a few a frame: FillTick.)
-				local states, filled = line.states, (line.fillAt or 1) - 1
-				if filled < #states then QueueFill(line) end
-				for i = 1, math.min(filled, #states) do
-					NameRow(Row(NAME_HEIGHT), states[i])
-				end
-				openGroup, openRows, openFilled = line, rows, math.min(filled, #states)
-			end
+			local red = line.refused or (Fought(line) and line.who ~= OURS)
+			local a, b = red and RED or WHITE, red and RED or GREY
+			local who, said = WhoText(line.who), LineText(line)
+			row.who:SetText(line.group and L["%d frames"]:format(#line.states) or w.all and (line.frame or "?") or who)
+			row.who:SetTextColor(a[1], a[2], a[3])
+			height = Words(row, (line.group or w.all) and (line.refused and "%s: %s" or "%s %s"):format(who, said) or said,
+				26, LINE_HEIGHT)
+			row.what:SetTextColor(b[1], b[2], b[3])
+			row.chev:SetText(line.group and (line.open and "v" or ">") or "")
 		end
+		PutRow(row, top, height)
+		top = top + height
+		row:Show()
+		if not (line.group and line.open) then return end
+		-- (Only the names read so far; the rest come a few a frame: FillTick.)
+		local states, filled = line.states, (line.fillAt or 1) - 1
+		if filled < #states then QueueFill(line) end
+		for i = 1, math.min(filled, #states) do
+			rows = rows + 1
+			local name = Line(rows)
+			PutRow(name, top, NAME_HEIGHT)
+			NameRow(name, states[i])
+			top = top + NAME_HEIGHT
+		end
+		openGroup, openRows, openFilled, openTop = line, rows, math.min(filled, #states), top
 	end
+	local from = top
+	for i, line in ipairs(bad) do DrawLine(line, i == 1) end
+	Box(panel.badBox, from, top)
+	if top > from then top = top + BOX_GAP end
+	from = top
+	for i, line in ipairs(rest) do DrawLine(line, i == 1) end
+	Box(panel.box, from, top)
 	for i = rows + 1, #panel.rows do panel.rows[i]:Hide() end
 	w.rowsUsed = rows
-	-- The fill's quick way (FillTick): only when the open fold's names are the list's last rows,
-	-- more names go on below them and nothing above or after moves.
-	if openGroup and openRows == rows then w.fast = { group = openGroup, rows = rows, top = top, filled = openFilled } end
+	-- The fill's quick way (FillTick): more names go in under the open fold's last one, and the few
+	-- rows after it ("CineMode on" is one whenever CineMode's switch made the fold) move down.
+	if openGroup and rows - openRows <= TAIL_MAX then
+		w.fast = { group = openGroup, rows = openRows, top = openTop, filled = openFilled, from = from, bottom = top }
+	end
 	panel.list:SetHeight(math.max(1, top))
-	panel.pause:SetText(w.paused and L["Resume"] or L["Pause"])
-	panel.hint:SetText((w.paused and L["Paused."])
-		or (w.skipped > 0 and L["Recording. %d changes came too fast to read."]:format(w.skipped))
-		or (w.all and L["Recording %d frames. Nothing here is kept past a /reload."]:format(w.nframes))
-		or L["Recording while this is open."])
+	panel.empty:SetShown(rows == 0 and onlyProblems)
+	panel.empty:SetPoint("TOP", panel.list, "TOP", 0, -top - 14)
+	D.SetLink(panel.pause, w.paused and L["Resume"] or L["Pause"])
 end
 
 -- One frame's share of the opened folds' names: the first fold waiting, a few of
@@ -1248,8 +1362,8 @@ local function FillTick()
 		group.queued = false
 	end
 	local t1 = debugprofilestop()
-	-- Only the new names' rows when the list is as last drawn and the fold's names are its last
-	-- rows (the pace the list's whole redraw costs grows with its rows: qc31a, 0.30 ms at 7 rows,
+	-- Only the new names' rows when the list is as last drawn and few rows follow the fold's names
+	-- (the pace the list's whole redraw costs grows with its rows: qc31a, 0.30 ms at 7 rows,
 	-- 0.5 to 0.8 past 90); the whole list otherwise.
 	local fast = w.fast
 	local how, why = "fast", nil
@@ -1262,20 +1376,24 @@ local function FillTick()
 	if not why then
 		local top, rows = fast.top, fast.rows
 		for k = fast.filled + 1, i - 1 do
-			rows = rows + 1
-			local name = Line(rows)
-			name.top, name.height = top, NAME_HEIGHT
-			name:ClearAllPoints()
-			name:SetPoint("TOPLEFT", 0, -top)
-			name:SetPoint("RIGHT", panel.list, "RIGHT")
-			name:SetHeight(NAME_HEIGHT)
+			-- (The next free row, taken in after the last name: the rows stay in the order they're shown.)
+			rows, used = rows + 1, used + 1
+			local name = Line(used)
+			if used > rows then table.insert(panel.rows, rows, table.remove(panel.rows, used)) end
+			PutRow(name, top, NAME_HEIGHT)
 			NameRow(name, states[k])
 			top = top + NAME_HEIGHT
 		end
-		fast.rows, fast.top, fast.filled = rows, top, i - 1
+		local down = top - fast.top
+		for k = rows + 1, used do
+			local row = panel.rows[k]
+			PutRow(row, row.top + down, row.height)
+		end
+		fast.rows, fast.top, fast.filled, fast.bottom = rows, top, i - 1, fast.bottom + down
+		Box(panel.box, fast.from, fast.bottom)
 		group.fillFast = (group.fillFast or 0) + 1
-		w.rowsUsed = rows
-		panel.list:SetHeight(math.max(1, top))
+		w.rowsUsed = used
+		panel.list:SetHeight(math.max(1, fast.bottom))
 	else
 		how = "full"
 		Draw()
@@ -1295,12 +1413,17 @@ local function FillTick()
 	return true
 end
 ns.FillChanges = FillTick -- (the offline check and the dev test)
+function ns.BlockedForTest() return blockedList end -- (the dev test)
 
+-- The panels beside the Why window: this log, and the report (WhyPanel.lua), which covers the log.
+local sides = {}
 -- Beside the Why window while that's up, its top and bottom level with it, on
 -- the right (the left with no room there); else where it was, to be dragged.
-local function Dock()
-	if not (panel and panel:IsShown()) then return end
+-- (With no window, the report goes over the log.)
+local function DockSide(panel)
+	if not panel:IsShown() then return end
 	local window = _G.CinematicWhyWindow
+	local log = _G.CinematicWhyChanges
 	if window and window:IsShown() then
 		local right, left = window:GetRight(), window:GetLeft()
 		local onLeft = right and left and right + GAP + WIDTH > UIParent:GetWidth() and left - GAP - WIDTH >= 0
@@ -1313,6 +1436,10 @@ local function Dock()
 			panel:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", GAP, 0)
 		end
 		panel.docked = window
+	elseif panel ~= log and log and log:IsShown() then
+		panel:ClearAllPoints()
+		panel:SetAllPoints(log)
+		panel.docked = log
 	elseif panel.docked then
 		local left, top, height = panel:GetLeft(), panel:GetTop(), panel:GetHeight()
 		panel.docked = nil
@@ -1325,106 +1452,64 @@ local function Dock()
 		end
 	end
 end
+local function Dock()
+	for _, side in ipairs(sides) do DockSide(side) end
+end
 ns.DockChanges = Dock -- (the Why window shown, hidden or dragged: WhyPanel.lua)
 
-local function MakePanel()
-	panel = CreateFrame("Frame", "CinematicWhyChanges", UIParent, BackdropTemplateMixin and "BackdropTemplate")
-	panel:SetSize(WIDTH, HEIGHT)
-	panel:SetPoint("CENTER")
-	panel:SetFrameStrata("HIGH")
-	panel:EnableMouse(true)
-	tinsert(UISpecialFrames, "CinematicWhyChanges") -- Escape closes it, as it does the Why window
-	panel:SetMovable(true)
-	panel:RegisterForDrag("LeftButton")
-	-- (Docked, dragging it drags the two.)
-	panel:SetScript("OnDragStart", function(self)
+-- One of them: the Why window's look, dragged with it while it's docked.
+function ns.MakeWhySide(name, words, onClose)
+	local side = ns.whyDraw.Shell(name, words, WIDTH, HEIGHT, onClose)
+	side:SetScript("OnDragStart", function(self)
 		self.dragging = self.docked or self
 		self.dragging:StartMoving()
 	end)
-	panel:SetScript("OnDragStop", function(self)
+	side:SetScript("OnDragStop", function(self)
 		if self.dragging then self.dragging:StopMovingOrSizing() end
 		self.dragging = nil
 		Dock()
 	end)
-	if panel.SetBackdrop then
-		panel:SetBackdrop({
-			bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-			tile = true, tileSize = 16, edgeSize = 16,
-			insets = { left = 4, right = 4, top = 4, bottom = 4 },
-		})
-	end
-	if ns.SkinWindow then ns.SkinWindow(panel) end
-	panel.chips, panel.rows = {}, {}
+	side:SetScript("OnHide", function(self)
+		if self.dragging then self.dragging:StopMovingOrSizing() end
+		self.dragging = nil
+	end)
+	side:Hide()
+	sides[#sides + 1] = side
+	return side
+end
 
-	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	title:SetPoint("TOPLEFT", 16, -14)
-	title:SetText(L["Who changes it"])
-	panel.title = title
-	-- The two ways to look: every frame, or the one row last asked for.
-	local function Mode(anchor, x, width, pick)
-		local button = CreateFrame("Button", nil, panel)
-		button:SetSize(width, 22)
-		button:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x, -8)
-		button.back = button:CreateTexture(nil, "BACKGROUND")
-		button.back:SetAllPoints()
-		button.text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		button.text:SetPoint("LEFT", 6, 0)
-		button.text:SetPoint("RIGHT", -6, 0)
-		button.text:SetWordWrap(false)
-		button:SetScript("OnClick", pick)
-		button.label = function(text, chosen)
-			button.words = text
-			button.text:SetText(text)
-			button.back:SetColorTexture(1, chosen and 0.82 or 1, chosen and 0 or 1, chosen and 0.16 or 0.05)
-			if chosen then button.text:SetTextColor(1, 0.82, 0) else button.text:SetTextColor(0.85, 0.82, 0.76) end
-		end
-		return button
-	end
-	local half = (WIDTH - 32 - 4) / 2
-	panel.modeAll = Mode(title, 0, half, function() ns.ShowChanges(nil, true, true) end)
-	panel.modeOne = Mode(title, half + 4, half, function()
-		if lastItem then ns.ShowChanges(lastItem, true) end
-	end)
-	local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-	if ns.SkinClose then ns.SkinClose(close) end
-	close:SetPoint("TOPRIGHT", -2, -2)
-	close:SetScript("OnClick", function()
-		shut = true -- (not opened again by a row's click, only by its button)
-		panel:Hide()
-	end)
+local function MakePanel()
+	local D = ns.whyDraw
+	-- (Shut by its X: not opened again by a row's click, only by its button.)
+	panel = ns.MakeWhySide("CinematicWhyChanges", L["Log"], function() shut = true end)
+	panel.picks, panel.rows = {}, {}
 
-	-- The verdict: the row, what's going on; a fade fight's click opens Addon Conflicts.
-	local verdict = CreateFrame("Button", nil, panel)
-	verdict:SetPoint("TOPLEFT", panel.modeAll, "BOTTOMLEFT", 0, -8)
-	verdict:SetWidth(WIDTH - 32)
-	verdict:SetHeight(64)
-	local back = verdict:CreateTexture(nil, "BACKGROUND")
-	back:SetAllPoints()
-	back:SetColorTexture(1, 1, 1, 0.05)
-	verdict.stripe = verdict:CreateTexture(nil, "ARTWORK")
-	verdict.stripe:SetPoint("TOPLEFT")
-	verdict.stripe:SetPoint("BOTTOMLEFT")
-	verdict.stripe:SetWidth(3)
-	local above
-	for _, info in ipairs({ { "title", "GameFontNormal" }, { "heading", "GameFontHighlight" },
-		{ "text", "GameFontHighlightSmall" } }) do
-		local text = verdict:CreateFontString(nil, "OVERLAY", info[2])
-		if above then text:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -3) else text:SetPoint("TOPLEFT", 12, -8) end
-		text:SetWidth(WIDTH - 32 - 20)
-		text:SetJustifyH("LEFT")
-		verdict[info[1]], above = text, text
-	end
-	verdict:SetScript("OnClick", function(self)
-		if self.page then ns.OpenOptions(self.page) end
-	end)
+	-- What's going on; a fade fight's link opens Addon Conflicts.
+	local verdict = D.Top(panel, WIDTH - 32, L["Pick whose wins"])
 	panel.verdict = verdict
 
-	local pause = ns.PanelButton(panel)
-	pause:SetSize(90, 24)
-	pause:SetText(L["Pause"])
-	pause:SetPoint("BOTTOMLEFT", 16, 14)
-	pause:SetScript("OnClick", function()
+	-- (Side by side under it, however tall it is.)
+	local function Chip(words, problems)
+		return D.Chip(panel, words, function()
+			onlyProblems = problems
+			panel.scroll:SetVerticalScroll(0)
+			Draw()
+		end)
+	end
+	panel.showAll = Chip(L["All"], false)
+	panel.showAll:SetPoint("TOPLEFT", verdict, "BOTTOMLEFT", 0, 0)
+	panel.showProblems = Chip(L["Problems"], true)
+	panel.showProblems:SetPoint("LEFT", panel.showAll, "RIGHT", 6, 0)
+	panel.filter = D.Link(panel, L["Filter"], function()
+		filterOpen, choosing = not filterOpen, nil
+		panel.scroll:SetVerticalScroll(0)
+		Draw()
+	end)
+	panel.filter:SetPoint("TOPRIGHT", verdict, "BOTTOMRIGHT", 0, -2)
+	panel.filter.text:ClearAllPoints() -- (at the right edge, as the list under it)
+	panel.filter.text:SetPoint("RIGHT", -2, 0)
+
+	local pause = D.Link(panel, L["Pause"], function()
 		if not w then return end
 		w.paused = not w.paused
 		-- (What changed meanwhile is no one's: read again as it starts.)
@@ -1440,41 +1525,48 @@ local function MakePanel()
 		Draw()
 	end)
 	panel.pause = pause
-	local clear = ns.PanelButton(panel)
-	clear:SetSize(80, 24)
-	clear:SetText(L["Clear"])
-	panel.clear = clear
-	clear:SetPoint("LEFT", pause, "RIGHT", 8, 0)
-	clear:SetScript("OnClick", function()
+	pause:SetPoint("BOTTOMLEFT", 16, 10)
+	local clear = D.Link(panel, L["Clear"], function()
 		if not w then return end
 		wipe(w.lines)
 		w.fight, w.fightKind, w.fightTitle, w.skipped = nil, nil, nil, 0
-		if w.fightFrames then wipe(w.fightFrames) end
+		if w.fightFrames then
+			wipe(w.fightFrames)
+			wipe(w.fightBy)
+		end
 		w.burst, w.changed = nil, 0
-		for _, state in pairs(w.frames) do state.seen = nil end
+		for _, state in pairs(w.frames) do
+			state.seen = nil
+			for _, had in pairs(state.had) do had.puts = nil end
+		end
 		for _, record in ipairs(blockedList) do w.base[record] = record.count end
 		Draw()
 	end)
-	local copy = ns.PanelButton(panel)
-	copy:SetSize(100, 24)
-	copy:SetText(L["Copy log"])
-	panel.copy = copy
-	copy:SetPoint("LEFT", clear, "RIGHT", 8, 0)
-	copy:SetScript("OnClick", CopyLog)
-	panel.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	panel.hint:SetPoint("BOTTOMLEFT", pause, "TOPLEFT", 0, 8)
-	panel.hint:SetWidth(WIDTH - 32)
-	panel.hint:SetJustifyH("LEFT")
-	panel.hint:SetWordWrap(false)
+	panel.clear = clear
+	clear:SetPoint("LEFT", pause, "RIGHT", 18, 0)
+	panel.copy = D.Link(panel, L["Copy log"], CopyLog)
+	panel.copy:SetPoint("LEFT", clear, "RIGHT", 18, 0)
 
-	local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-	if ns.SkinScroll then ns.SkinScroll(scroll) end
-	scroll:SetPoint("TOPLEFT", verdict, "BOTTOMLEFT", 0, -36)
-	scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -34, 14 + 24 + 8 + 14 + 8)
+	local scroll = D.Scroll(panel)
+	scroll:SetPoint("TOPLEFT", panel.showAll, "BOTTOMLEFT", 0, -10)
+	scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -16, 40)
 	panel.scroll = scroll
 	panel.list = CreateFrame("Frame", nil, scroll)
-	panel.list:SetSize(WIDTH - 16 - 34, 1)
+	panel.list:SetSize(WIDTH - 32, 1)
 	scroll:SetScrollChild(panel.list)
+	-- The boxes behind its lines.
+	local C = ns.CardColors()
+	for name, edge in pairs({ box = C.EDGE, filterBox = C.EDGE, badBox = RED }) do
+		local box = CreateFrame("Frame", nil, panel.list)
+		box:SetFrameLevel(panel.list:GetFrameLevel())
+		ns.CardBox(box, C.RAISED, edge)
+		box:Hide()
+		panel[name] = box
+	end
+	panel.moves = D.Switch(panel.list)
+	panel.empty = D.Text(panel.list, "GameFontDisable", "CENTER")
+	panel.empty:SetText(L["No problems"])
+	panel.empty:Hide()
 
 	local since = 0
 	ns.SetOnUpdate(panel, function(_, elapsed)
@@ -1486,11 +1578,7 @@ local function MakePanel()
 		if drawn ~= version then Draw() end
 	end)
 	-- (Away: nothing recorded, the hooks find no row.)
-	panel:SetScript("OnHide", function(self)
-		if self.dragging then self.dragging:StopMovingOrSizing() end
-		self.dragging, w = nil, nil
-	end)
-	panel:Hide()
+	panel:HookScript("OnHide", function() w = nil end)
 end
 
 -- The panel up on a row of the Why window (an item of its list), recording
@@ -1500,21 +1588,13 @@ function ns.ShowChanges(item, asked, all)
 	if not all and not (item and item.entry) then return false end
 	if asked then shut = nil elseif shut then return false end
 	if not panel then MakePanel() end
-	if all then
-		if not (w and w.all and panel:IsShown()) then
-			RecordAll()
-			filter, kindFilter, onlyProblems = "all", "all", false
-			panel.scroll:SetVerticalScroll(0)
-		end
-	else
-		lastItem = item
-		local key = item.parent and item.key:find("^part:") and item.parent.key or item.key
-		if not (w and w.key == key and panel:IsShown()) then
-			Record(item)
-			filter = "all"
-			panel.scroll:SetVerticalScroll(0)
-		end
+	local key = all and "*" or (item.parent and item.key:find("^part:") and item.parent.key or item.key)
+	if not (w and w.key == key and panel:IsShown()) then
+		if all then RecordAll() else Record(item) end
+		filter, kindFilter, onlyProblems, filterOpen, choosing = "all", "all", false, false, nil
+		panel.scroll:SetVerticalScroll(0)
 	end
+	ns.HideWhyReport() -- (it would cover the log)
 	panel:Show()
 	Dock()
 	Draw()

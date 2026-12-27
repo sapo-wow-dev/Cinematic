@@ -271,7 +271,7 @@ Smoke("theme share: export, read back", function()
 	return "pass", table.concat(keys, ", ")
 end)
 
--- Why Is It Showing: every tab answers, every feature has its line.
+-- Why Is It Hidden: every tab answers, every feature has its line.
 Smoke("why: every tab and feature explained", function()
 	if not ns.WhyCoverage then return "skip", "no ns.WhyCoverage" end
 	local gaps = ns.WhyCoverage() or {}
@@ -467,7 +467,7 @@ Smoke("plates: a held setting given back at logout stays held", function()
 	return ok and "pass" or "fail", detail
 end)
 
--- Why Is It Showing? with raid-style party frames up: the Raid frames section
+-- Why Is It Hidden? with raid-style party frames up: the Raid frames section
 -- is named for party frames, so a search for "party" finds them (a player
 -- found only the other party frames' row, "not on screen", 2026-12-11). Read
 -- only: the game's frames as they are; skips outside a party with them.
