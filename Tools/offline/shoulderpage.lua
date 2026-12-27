@@ -109,11 +109,35 @@ Rows(cpage, controlWant)
 do
 	local tab = ns.followTurnsTab
 	local lines = tab.moving.lines
-	Check(lines[2] == tab.style and lines[3] == tab.respect.slot,
+	-- (Camera comes back between them since 2026-12-27, the user: "A" of Tools/follow-turns-hold-mock.src.html.)
+	Check(lines[2] == tab.back and tab.back.picks ~= nil, "Follow Turns: Camera comes back sits under Follow while moving")
+	Check(lines[3] == tab.style and lines[4] == tab.respect.slot,
 		"Follow Turns: Respect Blizzard setting sits under Camera Following Style")
-	Check(tab.follow.slot ~= nil and lines[1] == tab.follow.slot, "Follow Turns: Camera Following Style sits under Follow while moving")
+	Check(tab.follow.slot ~= nil and lines[1] == tab.follow.slot, "Follow Turns: Follow while moving is the card's first line")
 	-- (One slider, Smoothness, 2026-12-24; Tools/follow-turns-smooth-mock.html.)
 	local follow5 = cpage.hosts[5]
+	do -- (Camera comes back: its picks save it, and are greyed where Follow while moving can't bring anything back.)
+		local db, picks, had = ns.db, tab.back.picks, {}
+		for _, key in ipairs({ ns.FOLLOW_TURNS_TAB_KEY, "cameraControls", "cameraModes", "followMoveOn", "followMoveHold" }) do had[key] = db[key] end
+		Check(ns.DEFAULTS.followMoveHold == true, "Camera comes back: When you stop to start")
+		Check(Find(follow5, "followMoveHold") == picks, "Camera comes back: found by its setting")
+		db[ns.FOLLOW_TURNS_TAB_KEY], db.cameraControls, db.cameraModes, db.followMoveOn = true, true, true, true
+		picks.buttons[2]:GetScript("OnClick")(picks.buttons[2])
+		Check(db.followMoveHold == true, "Camera comes back: a click on When you stop saves it")
+		picks.buttons[1]:GetScript("OnClick")(picks.buttons[1])
+		Check(db.followMoveHold == false, "Camera comes back: a click on Right away saves it")
+		local lit, clicks -- (the stand-in's own IsEnabled and GetAlpha always say on: what it's told is kept)
+		picks.SetAlpha = function(_, alpha) lit = alpha end
+		picks.buttons[2].SetEnabled = function(_, enabled) clicks = enabled end
+		db.followMoveOn = false
+		picks:Refresh()
+		Check(clicks == false and lit == 0.5, "Camera comes back: greyed to the eye with Follow while moving off")
+		db.followMoveOn = true
+		picks:Refresh()
+		Check(clicks == true and lit == 1, "Camera comes back: lit again with it on")
+		picks.SetAlpha, picks.buttons[2].SetEnabled = nil, nil
+		for _, key in ipairs({ ns.FOLLOW_TURNS_TAB_KEY, "cameraControls", "cameraModes", "followMoveOn", "followMoveHold" }) do db[key] = had[key] end
+	end
 	Check(tab.smooth ~= nil and tab.smooth.searchLabel == "Smoothness" and Find(follow5, "followAnySpeed") == tab.smooth,
 		"Follow Turns: Smoothness is the saved Speed's slider")
 	for _, key in ipairs({ "followAnyWait", "followAnyChase", "followAnyDrift", "followAnyCorners", "followAnySteer" }) do

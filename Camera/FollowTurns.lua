@@ -40,6 +40,8 @@ DEFAULTS.followAnyDrift = 3      -- ...seconds after a fight before a view it le
 DEFAULTS.followMoveOn = true      -- ...Follow while moving (the game's own follow swings the view behind you while you move; needs Camera Following Style on Never adjust camera. Nobody has it yet)
 DEFAULTS.followMoveRespect = true -- ...Respect Blizzard setting (the user, 2026-12-24: on): your Camera Following Style stays; off lets CineMode hold Never adjust camera
 
+DEFAULTS.followMoveHold = true    -- ...Camera comes back: a view you drag while running comes back When you stop (the user, 2026-12-27: "make this default. even for existing players": new, so nobody has a saved value) or Right away (false)
+
 ns.CINE_SHOW_SETTING[ns.FOLLOW_TURNS_ROW] = "followAnyAlways"
 
 -- Real values (the user, 2026-12-24: "make them their actual values"): Wait in seconds, Speed in degrees per second.
@@ -396,6 +398,14 @@ function ns.BuildFollowTurnsTab(host, kit)
 	local follow = SwitchLine("followMoveOn", L["Follow while moving"],
 		L["The game's own camera follow swings the view behind you while you move."],
 		function() return ns.FollowMovingState(true) == "blocked" end)
+	-- (Mock: Tools/follow-turns-hold-mock.src.html, look A. A wait in seconds can't be done: rule forever.camera.follow-swings-after-drag.)
+	local back = moving:Line(L["Camera comes back"], { picks = { key = "followMoveHold", choices = {
+		{ false, L["Right away"], L["The view swings back behind you as soon as you let go of the mouse."] },
+		{ true, L["When you stop"], L["The view stays where you put it until you stop, then swings back behind you as you set off again."] },
+	} } })
+	kit.GreyUnless(back.picks, function(db)
+		return On() and db.followMoveOn ~= false and ns.FollowMovingState(true) ~= "blocked"
+	end)
 	local STYLE_WORDS = { ["0"] = _G.CAMERA_NEVER or "Never adjust camera", ["1"] = _G.CAMERA_SMART or "Only horizontal when moving",
 		["2"] = _G.CAMERA_ALWAYS or "Always adjust camera", ["4"] = _G.CAMERA_SMARTER or "Only when moving" }
 	local TONES = { works = { 0.25, 0.88, 0.25 }, blocked = { 1, 0.38, 0.25 }, idle = { 1, 0.82, 0 }, off = { 1, 0.82, 0 } }
@@ -416,7 +426,7 @@ function ns.BuildFollowTurnsTab(host, kit)
 	host:HookScript("OnShow", P.Layout)
 	P.Done("Follow Turns")
 
-	ns.followTurnsTab = { P = P, picture = picture, view = view, chip = chip, respect = respect, follow = follow, warn = warn,
+	ns.followTurnsTab = { P = P, picture = picture, view = view, chip = chip, respect = respect, follow = follow, back = back, warn = warn,
 		style = style, moving = moving, hero = hero, row = showRow, smooth = smooth, play = play, keyLeft = keyLeft,
 		keyRight = keyRight, Status = Status, Paint = Paint,
 		Seen = function() return shownYou, shownOff end } -- (the tests)

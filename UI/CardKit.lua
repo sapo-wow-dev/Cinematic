@@ -327,6 +327,7 @@ function ns.CardPage(kit, canvas, content, spec)
 		end
 		function bar:SetEnabled(enabled)
 			for _, button in ipairs(self.buttons) do button:SetEnabled(enabled) end
+			self:SetAlpha(enabled and 1 or 0.5) -- (greyed to the eye too: run qee0c's shot)
 		end
 		if how.key then
 			bar.settingKey, bar.searchLabel = how.key, how.label or row.label

@@ -1522,11 +1522,13 @@ FollowMove("a fight stops it where the row leaves fights out", { works = true, r
 end, after = function(T, atFight)
 	T.Expect(atFight == "0", ("the game's follow was still on (style %s) in a fight"):format(tostring(atFight)))
 end })
--- The view dragged in mid walk: whether the game swings it back as you let go isn't known, so both. The style is left alone
+-- The view dragged in mid walk, Camera comes back at Right away: the game swings it back as you let go (seen, run q4a21); the
+-- other way kept too (retail isn't proven). When you stop: the "hold:" scenes. The style is left alone
 -- (the game waits for your mouse itself), nothing of ours moves, and the next walk brings it round at the latest.
 for _, swings in ipairs({ true, false }) do
 	FollowMove("dragged in mid walk, the game " .. (swings and "swings it back" or "waits for the next walk"),
 		{ works = true, run = 6, dragSwings = swings, during = function(W, _, T)
+			T.ns.db.followMoveHold = false
 			W.Run(3)
 			W.Press("left", 120) W.Run(0.5) W.Let("left")
 			W.Run(0.3)
@@ -2015,6 +2017,109 @@ for _, c in ipairs(STEERED) do
 			W.Move(false)
 		end)
 	end
+end
+-- Camera comes back: When you stop (followMoveHold, 2026-12-27; runs q4a21 and q3dc4). The game swings a view dragged in mid
+-- run back as the button is let go (W.dragSwings); held, it stays till you stop, and your next run brings it round.
+do
+	local function Drag(W, secs) W.Press("left", 100) W.Run(secs or 0.9) W.Let("left") end
+	local function Held(label, body, right)
+		FollowSeen("hold: " .. label, function(T, W)
+			W.dragSwings = true
+			T.ns.db.followMoveHold = not right
+			function T.Next(what) -- you stop, the view stays; you run again, it comes round
+				W.Move(false) W.Run(0.1)
+				T.Expect(W.cvars.cameraSmoothStyle == "1", (what or "") .. " the game's follow was not on again as you stopped")
+				local off = T.Off()
+				W.Run(1)
+				T.Expect(math.abs(T.Off() - off) < 1, "the view moved as you stood")
+				W.Move(true) W.Run(2.7)
+				T.Expect(T.Off() < 2, ("%s still %.0f deg off 2.7 s into the next run"):format(what or "", T.Off()))
+			end
+			body(T, W)
+			T.Expect((W.overlap or 0) == 0, ("the game's swing and ours together for %d frames"):format(W.overlap or 0))
+			W.Move(false)
+		end)
+	end
+	local function Stays(T, W, least, secs)
+		W.Run(0.1)
+		local off = T.Off()
+		T.Expect(off > least, ("only %.0f deg off after the drag"):format(off))
+		W.Run(secs or 4)
+		T.Expect(math.abs(T.Off() - off) < 1, ("the view went from %.0f to %.0f deg off, still running"):format(off, T.Off()))
+	end
+	Held("Right away, as ever", function(T, W)
+		W.Move(true) W.Run(3.5) Drag(W) W.Run(2)
+		T.Expect(T.Off() < 2, ("still %.0f deg off"):format(T.Off()))
+	end, true)
+	Held("dragged in mid run", function(T, W)
+		W.Move(true) W.Run(3.5) Drag(W) Stays(T, W, 80) T.Next()
+	end)
+	Held("dragged twice, and again in the next run", function(T, W)
+		W.Move(true) W.Run(3.5) Drag(W, 0.5) Stays(T, W, 40, 1) Drag(W, 0.6) Stays(T, W, 95, 2) T.Next("first:")
+		W.Run(1) Drag(W) Stays(T, W, 80, 2) T.Next("second:")
+	end)
+	Held("a flick shorter than a click", function(T, W)
+		W.Move(true) W.Run(3.5) W.Press("left", 200) W.Run(0.15) W.Let("left") Stays(T, W, 25, 2) T.Next()
+	end)
+	Held("dragged as the run's own swing goes", function(T, W)
+		Drag(W, 1.2) W.Run(1) W.Move(true) W.Run(0.4) Drag(W, 0.6) Stays(T, W, 60) T.Next()
+	end)
+	Held("a click does not cut the run's own swing", function(T, W)
+		Drag(W, 1.2) W.Run(1) W.Move(true) W.Run(0.4) T.Click("left") W.Run(2.5)
+		T.Expect(T.Off() < 2, ("a click left the view %.0f deg off"):format(T.Off()))
+	end)
+	Held("you set off with the view in your hand", function(T, W)
+		W.Press("left", 100) W.Run(0.6) W.Move(true) W.Run(0.5) W.Let("left") Stays(T, W, 80) T.Next()
+	end)
+	Held("the right button first, the left one drags on", function(T, W)
+		W.Move(true) W.Run(3.5) W.Press("right", 0) W.Run(0.4) W.Press("left", 0) W.Run(0.3) W.Let("right")
+		W.cam.yourYawRate = 100 W.Run(0.8) W.Let("left") Stays(T, W, 60) T.Next()
+	end)
+	Held("steering with the right button is no drag", function(T, W)
+		W.Move(true) W.Run(3.5) W.Press("right", 60) W.Run(0.8) W.Let("right") W.Run(0.3)
+		T.Expect(W.cvars.cameraSmoothStyle == "1", "steering held the view")
+	end)
+	Held("a turn key after the drag", function(T, W)
+		W.Move(true) W.Run(3.5) Drag(W) W.Run(0.3)
+		local off, went = T.Off(), T.Turn(60)
+		T.Expect(went < 25, ("the view went %.0f of the 60 deg along with the key"):format(went))
+		W.Run(5)
+		T.Expect(math.abs(T.Off() - off) < 1, ("%.0f deg off before the turn, %.0f after its glide"):format(off, T.Off()))
+		T.Expect(W.cvars.cameraSmoothStyle == "0", "the glide's end gave the game's follow back in mid run")
+		Drag(W, 0.3) Stays(T, W, 60, 1) T.Next()
+	end)
+	Held("a turn still gliding as you drag", function(T, W)
+		W.Move(true) W.Run(3.5) T.Turn(90) W.Run(0.1) Drag(W) Stays(T, W, 40) T.Next()
+	end)
+	Held("a fight begins and ends", function(T, W)
+		W.Move(true) W.Run(3.5) Drag(W) W.Fight(true) Stays(T, W, 80, 2) W.Fight(false) W.Run(1)
+		T.Expect(T.Off() > 80, "the fight's end moved the view") T.Next()
+	end)
+	Held("a stop of one frame", function(T, W)
+		W.Move(true) W.Run(3.5) Drag(W) Stays(T, W, 80, 1) W.Move(false) W.Tick() W.Tick() W.Move(true) W.Run(2.7)
+		T.Expect(T.Off() < 2, ("still %.0f deg off"):format(T.Off()))
+	end)
+	Held("Follow Turns off in mid hold gives yours back", function(T, W)
+		W.Move(true) W.Run(3.5) Drag(W) W.Run(0.5)
+		T.ns.db["tabOn:Shoulder Cam/page:followturns"] = false
+		T.ns.FollowTurnsAsk() W.Run(1.5)
+		T.Expect(W.cvars.cameraSmoothStyle == "0" and T.ns.db.savedCVars.cameraSmoothStyle == nil, "yours not back")
+		W.Move(false) W.Run(0.5)
+		T.ns.db["tabOn:Shoulder Cam/page:followturns"] = true
+		T.ns.FollowTurnsAsk() W.Run(1.5)
+		T.Expect(W.cvars.cameraSmoothStyle == "1", "not ready again")
+	end)
+	Held("a loading screen in the run, its stop never told", function(T, W)
+		W.Move(true) W.Run(3.5) Drag(W) W.Run(0.5)
+		W.me.moving, T.ns.playerMoving = false, false
+		W.Run(2)
+		T.Expect(W.cvars.cameraSmoothStyle == "1", "not ready again after it")
+	end)
+	Held("your own style kept (Respect Blizzard setting off)", function(T, W)
+		T.ns.db.followMoveRespect = false
+		W.Move(true) W.Run(3.5) Drag(W) W.Run(0.5)
+		T.Expect(T.ns.YourFollowStyle() == "0", "yours reads " .. T.ns.YourFollowStyle()) T.Next()
+	end)
 end
 -- What still waits: the view was left off you, and the game swings it back.
 for _, c in ipairs({

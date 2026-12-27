@@ -7,11 +7,12 @@
 -- letgo: "late" (lets go when asked, default) or "early" (lets go of a held key too soon).
 -- luacheck: ignore 111 112 113 121 122
 local client, letgo, stepKey = ...
-client, letgo, stepKey = client or "forever", letgo or "late", stepKey or "cancel" -- (step: cancel, fight, fightwalk, lostWalk, lostCut, steer or steered)
+client, letgo, stepKey = client or "forever", letgo or "late", stepKey or "cancel" -- (step: cancel, fight, fightwalk, lostWalk, lostCut, steer, steered, midDrag or hold)
 local W = dofile("Tools/camera-sim/world.lua")(client, { tick = 1 / 60, frames = { "FollowTurnsTest" } })
 local ns, me = W.ns, W.me
 W.cvars.TurnSpeed, W.cvars.cameraSmoothTimeMin = "180", "0.1"
 W.gameFollow = true
+W.dragSwings = stepKey == "midDrag" or stepKey == "hold" -- (as the user reports it, 2026-12-27: a drag let go in mid run is swung back)
 GetBindingKey = function(what) return what == "TURNLEFT" and "A" or nil end
 ns.db.cameraModes, ns.db.outsideCineCameras = true, true
 ns.db.runOrbit, ns.db.walkOrbit, ns.db.idleOrbit, ns.db.cozyOrbit = false, false, false, false
@@ -64,6 +65,15 @@ function r.WaitFor(_, text, opts)
 				end
 				Down() W.Run(0.5) Up()
 			end
+		elseif text:find("keep running straight. No mouse yet", 1, true) or text:find("Once more: HOLD", 1, true) then -- (midDrag)
+			if for_ > 0.3 then W.Move(true) end
+		elseif text:find("Keep running. With the LEFT", 1, true) then
+			if for_ > 0.5 and not plays["d" .. asks] then
+				plays["d" .. asks] = true
+				W.Press("left", 100) W.Run(0.9) W.Let("left") print(("     dragged to %.0f deg"):format(W.cam.yaw))
+			end
+		elseif text:find("Keep running, hands off", 1, true) then
+			if letgo == "early" and not plays.short then plays.short = true W.Move(false) end
 		elseif text:find("to your character's side", 1, true) then -- (lostWalk)
 			if for_ > 0.3 then W.Press("left", 100) W.Run(0.8) W.Let("left") print(("     dragged to %.0f deg"):format(W.cam.yaw)) end
 		elseif text:find("^Two things") then -- (steer: early, the button right after the key)

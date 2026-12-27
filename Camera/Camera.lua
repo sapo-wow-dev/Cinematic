@@ -3793,12 +3793,66 @@ end
 function ns.MoveFollowKnown()
 	m.known = true
 end
+-- (A glide of ours running holds the game's follow off: it goes over READY again.)
+function m.Over()
+	if TURN_FOLLOW_CVARS.active then
+		ns.ApplyCVarSet(TURN_FOLLOW_CVARS, false)
+		ns.ApplyCVarSet(TURN_FOLLOW_CVARS, true)
+	end
+	if ns.FollowTurnsStyleAgain then ns.FollowTurnsStyleAgain() end
+end
+-- Camera comes back: When you stop (followMoveHold; the user, 2026-12-27: "annoying to have it snap back right away"). A
+-- view dragged with the left button in mid run is swung back by the game as the button is let go, by the style it has then
+-- (rule forever.camera.follow-swings-after-drag). So the style goes off as the button goes down, for the rest of the run, and
+-- on again as you stop: your next run brings the view round. (On again in the same run it does nothing: no wait in seconds.)
+-- READY's own value is changed, not a set of ours put over it: whatever holds the setting off and lets go writes READY's.
+-- Cost: a compare or two per press and per stop; the settings written once a run at most, and only in a run you drag in.
+function m.Style(style)
+	if READY.values.cameraSmoothStyle == style then return end
+	local on = READY.active
+	if on then ns.ApplyCVarSet(READY, false) end
+	READY.values.cameraSmoothStyle = style
+	if on then
+		ns.ApplyCVarSet(READY, true)
+		m.Over()
+	end
+end
+function m.Held() return READY.values.cameraSmoothStyle == "0" end
+-- moving: you just set off (ns.playerMoving may not say so yet).
+function m.Hold(moving)
+	if not m.left or m.right or m.Held() or not READY.active or not (moving or ns.playerMoving) or not ns.db.followMoveHold then
+		return
+	end
+	local now = GetTime()
+	-- (The swing of this run's start still going: a click must not cut it, a drag may.)
+	local press = now - m.left
+	if m.swingEnds and now < m.swingEnds and press < ns.CAMERA_CLICK_SECS then
+		C_Timer.After(ns.CAMERA_CLICK_SECS - press + 0.01, m.HoldNow)
+		return
+	end
+	m.heldAt, m.swingEnds, m.quietUntil = now, nil, 0
+	m.Style("0")
+	ns.Log("state", "follow while moving: your view held till you stop")
+end
+function m.HoldNow() m.Hold() end
+for name, set in pairs({
+	CameraOrSelectOrMoveStart = function() m.left = GetTime() m.Hold() end,
+	CameraOrSelectOrMoveStop = function() m.left = nil end,
+	TurnOrActionStart = function() m.right = true end,
+	TurnOrActionStop = function() -- (the left button still down: from here it drags the view alone)
+		m.right = nil
+		if m.left then m.left = GetTime() m.Hold() end
+	end,
+}) do
+	if _G[name] then hooksecurefunc(name, set) end
+end
 -- Ready or let go, as things are now.
 function ns.MoveFollowCheck(slow)
 	-- (slow: Core's tick, only for when the camera decisions sleep; twice a second is enough.)
 	local now = GetTime()
 	if slow and now - m.checkedAt < 0.5 then return end
 	m.checkedAt = now
+	if m.Held() and not ns.playerMoving and now - m.heldAt > 0.5 then m.Style("1") end -- (a stop nobody told us of: a loading screen)
 	if ns.activeCam ~= nil and ns.FollowTurnsForget then ns.FollowTurnsForget() end
 	local on = ns.FollowMovingState ~= nil and ns.FollowMovingState() == "works" and ns.activeCam == nil and not m.optionsOpen
 		-- (Paused by /cine panic: let go too.)
@@ -3807,11 +3861,7 @@ function ns.MoveFollowCheck(slow)
 		if not on then m.swingEnds = nil end
 		ns.ApplyCVarSet(READY, on)
 		-- (A glide of ours running holds it off: this one comes back as that ends.)
-		if on and TURN_FOLLOW_CVARS.active then
-			ns.ApplyCVarSet(TURN_FOLLOW_CVARS, false)
-			ns.ApplyCVarSet(TURN_FOLLOW_CVARS, true)
-		end
-		if on and ns.FollowTurnsStyleAgain then ns.FollowTurnsStyleAgain() end
+		if on then m.Over() end
 		ns.Log("state", "follow while moving: " .. (on and "ready" or "let go"))
 	end
 	-- (You moved the view in mid walk: the game may swing it back once you let go. Not known, so ours waits, and the view
@@ -3821,7 +3871,7 @@ function ns.MoveFollowCheck(slow)
 		local dragged, drag = m.Dragged()
 		if dragged then
 			m.known, m.swingEnds = false, nil
-			m.quietUntil = math.max(m.quietUntil, drag + SwingTime())
+			if not m.Held() then m.quietUntil = math.max(m.quietUntil, drag + SwingTime()) end -- (held: no swing to wait for)
 		end
 	end
 end
@@ -3833,6 +3883,7 @@ events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(_, event)
 	local now = GetTime()
 	if event == "PLAYER_STARTED_MOVING" then
+		m.Style("1")
 		if m.Dragged() then m.known = false end -- (dragged since the last walk began)
 		m.startedAt, m.swingEnds = now, nil
 		m.swings = GetCVar("cameraSmoothStyle") ~= "0"
@@ -3845,7 +3896,9 @@ events:SetScript("OnEvent", function(_, event)
 			m.quietUntil = m.swingEnds
 			if ns.FollowTurnsHandOver then ns.FollowTurnsHandOver() end -- (Follow Turns' count too)
 		end
+		if IsMouseOnCamera() then m.Hold(true) end -- (you set off with the view still in your hand)
 	elseif event == "PLAYER_STOPPED_MOVING" then
+		m.Style("1") -- (now, not at the next check: the game's follow must be on before your next step)
 		if m.swingEnds and now >= m.swingEnds and not m.Dragged() then m.known = true end
 		if m.swings and now - m.startedAt >= SwingTime() and not m.Dragged() and ns.FollowTurnsKnown then
 			ns.FollowTurnsKnown()

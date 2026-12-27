@@ -267,3 +267,30 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 - Answer (qbe94, Forever, Tanaris, on foot, 3 pass, 0 fail, 0 errors, 0 blocked, no shots):
   - Q48 YES: the key 1.17 s after steering, 99% of the first 16 degrees held out of the view, 0.5 off 2.5 s later. Q49 YES: the key 1.49 s into the next run, 100%, 0.4 off. Q50 YES, the user: Yes.
   - followMoveHold was on in the save during it. Replayed offline with it on and off: without this fix both turns fail either way, with it both pass either way.
+
+## The view dragged in mid run (2026-12-27)
+
+- The user: "while running i sometimes adjust the camera and its annoying to have it snap back right away"; wants it held for x seconds, or till you stop moving.
+- Known: the follower lets go on a drag, so what brings the view back is thought to be the game's own follow, held on by Follow while moving (style 1, 90 deg/s). Camera.lua had it as not known; qb2bc's walk 4 had no drag in it. A style switched on 0.25 s into a walk did nothing (forever.camera.follow-decided-at-start); on before the first step it swings (qb2bc).
+- Q43 does the game swing a view dragged in mid run back as the button is let go, and is that the snap the user means? Q44 does style 0 written as the button goes down hold it for the rest of the run? Q45 does swing speed 1 hold it, and does 90 written 3 s later let it come round in the same run? Q46 does style 1 written 3 s later bring it round in the same run, alone or with a hair of a camera turn? Q47 held till you stop, style 1 written at the stop: does it stay as you stand, and come round on the next run?
+- Tree: Q43 no -> not the game's follow; read the lines (ours, flipped, camera) for who moved it. Q44 or Q45 yes, Q47 yes -> "until you stop moving" can be built. Q45 yes -> "x seconds" too, by the speed. Q45 no, Q46 yes -> "x seconds" by the style (and the nudge if only that did it). Both no -> no x seconds in mid run: only "until you stop". Q44 and Q45 both no -> the style must be off before the drag: not buildable this way.
+- Step: midDrag (five short runs, the same drag in each; one question). Played offline first: drystep.lua forever late / early midDrag, 0 failed.
+- Not covered: the right button, mounted, a fight, retail, the Auto-run and RP Walk Cams.
+- Answer (q4a21, Forever, Tanaris, on foot, 2 pass, 1 skip, 0 errors, 0 blocked, all 4 shots opened):
+  - Q43 YES: style 1, speed 90, nothing of ours off or flipped, no camera of ours; side-on as the button was let go, from behind 2 s later, still running. The user: "it came back right away which is the issue", and the way back was smooth.
+  - Q44 to Q47 still open: the user used Skip step at run 1's question, which skips the other four runs too. Run 1 is marked proven; the next run asks for the four alone.
+- Answer (q3dc4, Forever, Tanaris, on foot, 8 pass, 0 fail, 0 errors, 0 blocked, all 17 shots opened; where the view is, read off the shots):
+  - Q44 YES: style 0 as the button goes down held the view side-on for the rest of the run, 3 runs of 3.
+  - Q45 NO: with swing speed 1 written as the button went down the view was behind you 2 s later all the same.
+  - Q46 NO: style 1 written 3 s after the let-go, the view still side-on 2.5 s later and as you stood, alone and with the nudge.
+  - Q47 YES: style 1 written at the stop: side-on as you stood, from behind 3 s into the next run.
+  - So: "When you stop" can be built; "After a wait" can't, in the same run (CameraOrSelectOrMoveStart, the press that sets the swing off, is protected; the saved view comes round in under 0.5 s, turned down by the user 2026-12-25).
+- Settings mock (not built): Tools/follow-turns-hold-mock.src.html, A three picks, B one slider. USER DECISION 2026-12-27: A (Camera comes back: Right away / After a wait / When you stop); nothing built until Q44 to Q47 are read. Then, the same day: "Build it", two picks, Right away or When you stop.
+- Default (the user, 2026-12-27): When you stop, for existing players too.
+- Built (2026-12-27): followMoveHold (off: Right away), Camera/Camera.lua's m.Hold / m.Style: the style goes off as the left button goes down in mid run (at once; 0.25 s in while the run's own swing goes, so a click never cuts it), on again at the stop. Right-button steering doesn't count. Simulator: 16 "hold:" scenes on both clients, 412 follow scenes in all, 0 failed.
+- H1 does the real feature hold the view for the run and as you stand, and bring it round softly on the next run? H2 is the row right on screen, saved by its clicks, greyed with Follow while moving off?
+- Tree: H1 no and style 0 in the lines -> the press was too late: write it before the game's own press. H1 no and style 1 -> what gave it back (the lines say when). Bad motion -> the swing's speed on the next run.
+- Steps: holdRow (hands off), hold (one run, one question).
+- Run 3 (qee0c, Forever, Tanaris, on foot, 10 pass, 0 fail, 0 errors, 0 blocked, 7 shots opened; queued as Q48/Q49, renamed as the steering section has those). H1 YES: from the side for 5 s of running and as you stood, behind you 3 s into the next run; the user: Yes. H2: on screen, clear, saved by its clicks, but NOT greyed to the eye: disabled only, and the check asked just that.
+- Fixed after it: the kit's picks dim as they're disabled (UI/CardKit.lua); both checks read the alpha now. Offline only, not seen in game: holdRow stays unproven (hands off).
+- Not tried in game: mounted, in a fight, retail.

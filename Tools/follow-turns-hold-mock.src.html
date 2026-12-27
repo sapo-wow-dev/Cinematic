@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Follow Turns: hold a dragged view (mock)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The window, the picture and the first card are the user's own shot of the tab (2026-12-27). Only the second card is drawn,
+     at the shot's scale (1.193 px a unit), with UI/CardKit.lua's sizes and colors. Build: see the last line of this file. -->
+<style>
+/*FONT*/
+:root{--u:1.193px;--gold:#ffd100}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b0d;color:#fff;letter-spacing:.35px;font:14.5px/1 "Friz","Friz Quadrata TT","Lucida Sans Unicode","Lucida Grande",Verdana,sans-serif;padding:20px 16px 40px}
+.looks{display:flex;gap:8px;width:1099px;max-width:100%;margin:0 auto 14px}
+.looks button{font:inherit;font-size:14px;color:#d2d2d4;background:#232326;border:1px solid #34343a;border-radius:9px;padding:9px 14px;cursor:pointer}
+.looks button[aria-pressed=true]{color:var(--gold);border-color:#8a7420;background:#2a2510}
+:focus-visible{outline:2px solid #70d4ff;outline-offset:2px}
+.scroller{overflow-x:auto}
+.window{width:1099px;height:877px;margin:0 auto;position:relative;background-image:var(--shot)}
+.view{position:absolute;left:289px;top:209px;width:757px;height:607px;overflow:hidden;background:#212121}
+.view:after{content:"";position:absolute;right:0;top:0;bottom:0;width:1px;background:#6b6b6b}
+.track{position:absolute;left:1059px;top:174px;width:9px;height:27px;background:#1f1b1a}
+.thumb{position:absolute;left:1059px;top:770px;width:8px;height:24px;background:#a7a6a7}
+.page{position:absolute;left:0;right:0;bottom:20px}
+.slice{height:451px;background:var(--shot) -289px -210px}
+.card{margin:16px 0 0 9px;width:669px;background:#1c1c1e;border:1px solid #38383a;border-radius:11px;padding:2px 0}
+.line{height:43px;display:flex;align-items:center;position:relative;margin:0 16px;transition:opacity .15s}
+.line+.line{border-top:1px solid #2c2c2e}
+.line[hidden]{display:none}
+.line .end{margin-left:auto;margin-right:30px}
+.line .at{position:absolute;left:225px;display:flex;align-items:center}
+.dim{opacity:.45}.dim>*{pointer-events:none}
+.style{color:#40e040;font-size:13px;margin-left:auto;margin-right:6px}
+.dim.styleline .style{color:var(--gold)}
+.sw{width:43px;height:21px;border-radius:11px;background:#121214;border:1px solid #59595e;position:relative;cursor:pointer;padding:0}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:17px;height:17px;border-radius:50%;background:#808085}
+.sw[aria-checked=true]{background:#3c904a;border-color:#6bc77a}
+.sw[aria-checked=true]:after{left:23px;background:#ebf9ed}
+.line .picks{align-items:stretch}
+.picks{height:29px;padding:2px;display:flex;background:#0f0f12;border:1px solid #4a4a4f;border-radius:8px}
+.picks button{font:inherit;letter-spacing:inherit;font-size:12.5px;color:#bdbdc2;background:none;border:0;border-radius:7px;padding:0 13px;cursor:pointer;white-space:nowrap}
+.picks button[aria-checked=true]{color:#fff;background:#36363b}
+.slider{width:218px;height:26px;position:relative;cursor:pointer;touch-action:none}
+.slider i{position:absolute;left:0;right:0;top:9px;height:7px;border:1px solid #6b6b70;background:#0d0d0f}
+.slider b{position:absolute;left:1px;top:10px;height:5px;background:#c49e08}
+.slider u{position:absolute;top:4px;width:9px;height:17px;margin-left:-4px;background:#dcdcde}
+.val{margin-left:15px;white-space:nowrap}
+#tip{position:fixed;z-index:9;max-width:290px;background:#0b0b12f2;border:1px solid #6b6b70;border-radius:5px;padding:9px 11px;font-size:13px;line-height:1.35;color:var(--gold);pointer-events:none}
+[hidden]{display:none!important}
+</style></head>
+<body>
+<div class="looks" role="group" aria-label="Look">
+ <button data-look="a" aria-pressed="true">A: three picks</button>
+ <button data-look="b" aria-pressed="false">B: one slider</button>
+</div>
+<div class="scroller"><div class="window">
+ <div class="track"></div><div class="thumb"></div>
+ <div class="view"><div class="page">
+  <div class="slice"></div>
+  <div class="card">
+   <div class="line"><span>Follow while moving</span><button class="sw end" id="follow" role="switch" aria-checked="true" aria-label="Follow while moving" data-tip="The game's own camera follow swings the view behind you while you move."></button></div>
+   <div class="line needs" data-for="a"><span>Camera comes back</span><div class="at picks" role="radiogroup" aria-label="Camera comes back">
+     <button role="radio" data-pick="now" data-tip="As soon as you let go of the mouse.">Right away</button>
+     <button role="radio" data-pick="wait" data-tip="Some seconds after you let go of the mouse, while you keep running.">After a wait</button>
+     <button role="radio" data-pick="stop" data-tip="Stays where you put it until you stop, and comes round as you set off again.">When you stop</button></div></div>
+   <div class="line needs" data-for="a" id="waitline"><span>Wait</span><div class="at"><div class="slider" id="wait" role="slider" tabindex="0" aria-label="Wait" data-min="1" data-max="10" data-tip="Seconds the view stays where you put it. Moving it again starts over."><i></i><b></b><u></u></div><span class="val"></span></div></div>
+   <div class="line needs" data-for="b" hidden><span>Hold your view</span><div class="at"><div class="slider" id="hold" role="slider" tabindex="0" aria-label="Hold your view" data-min="0" data-max="11" data-tip="How long the view stays where you put it while you run. All the way right: until you stop."><i></i><b></b><u></u></div><span class="val"></span></div></div>
+   <div class="line styleline"><span>Camera Following Style</span><span class="style">Never adjust camera</span></div>
+   <div class="line"><span>Respect Blizzard setting</span><button class="sw end" role="switch" aria-checked="true" aria-label="Respect Blizzard setting" data-tip="Keeps your Camera Following Style as it is. Off lets Cinematic change it while Follow while moving is on."></button></div>
+  </div>
+ </div></div>
+</div></div>
+<div id="tip" hidden></div>
+<script>
+const $$=s=>[...document.querySelectorAll(s)],$=s=>document.querySelector(s);
+const st={look:"a",pick:"wait",wait:3,hold:3};
+const words={wait:v=>v+" sec",hold:v=>v==0?"Off":v==11?"Until you stop":v+" sec"};
+function paint(){
+ $$("[data-look]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.look==st.look));
+ $$("[data-for]").forEach(l=>l.hidden=l.dataset.for!=st.look);
+ if(st.look=="a")$("#waitline").hidden=st.pick!="wait";
+ $$("[data-pick]").forEach(b=>b.setAttribute("aria-checked",b.dataset.pick==st.pick));
+ const on=$("#follow").getAttribute("aria-checked")=="true";
+ $$(".needs").forEach(l=>l.classList.toggle("dim",!on));
+ $(".style").style.color=on?"":"#ffd100";
+ for(const id of["wait","hold"]){const s=$("#"+id),lo=+s.dataset.min,hi=+s.dataset.max,p=(st[id]-lo)/(hi-lo)*100;
+  s.querySelector("b").style.width=`calc(${p}% - 1px)`;s.querySelector("u").style.left=p+"%";
+  s.nextElementSibling.textContent=words[id](st[id]);s.setAttribute("aria-valuenow",st[id]);s.setAttribute("aria-valuetext",words[id](st[id]))}
+}
+$$("[data-look]").forEach(b=>b.onclick=()=>{st.look=b.dataset.look;paint()});
+$$("[data-pick]").forEach(b=>b.onclick=()=>{st.pick=b.dataset.pick;paint()});
+$$(".sw").forEach(b=>b.onclick=()=>{b.setAttribute("aria-checked",b.getAttribute("aria-checked")!="true");paint()});
+$$(".slider").forEach(s=>{const lo=+s.dataset.min,hi=+s.dataset.max,set=v=>{st[s.id]=Math.max(lo,Math.min(hi,Math.round(v)));paint()};
+ const at=e=>{const r=s.getBoundingClientRect();set(lo+(e.clientX-r.left)/r.width*(hi-lo))};
+ s.onpointerdown=e=>{s.setPointerCapture(e.pointerId);at(e)};s.onpointermove=e=>{if(s.hasPointerCapture(e.pointerId))at(e)};
+ s.onkeydown=e=>{const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(d){e.preventDefault();set(st[s.id]+d)}}});
+const tip=$("#tip");
+$$("[data-tip]").forEach(e=>{e.onmouseenter=()=>{tip.textContent=e.dataset.tip;tip.hidden=false;const r=e.getBoundingClientRect(),t=tip.getBoundingClientRect();
+  tip.style.left=Math.min(r.left,innerWidth-t.width-8)+"px";tip.style.top=(r.top-t.height-8<4?r.bottom+8:r.top-t.height-8)+"px"};e.onmouseleave=()=>tip.hidden=true});
+paint();
+</script>
+<!-- Build: /*FONT*/ becomes the game's font and --shot, into Tools/style-lab/out/follow-turns-hold-mock.html (git-ignored: the game's art). -->
+</body></html>

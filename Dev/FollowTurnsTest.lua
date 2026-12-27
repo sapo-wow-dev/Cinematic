@@ -1424,6 +1424,223 @@ local function LiveSteered(r)
 	r:Verdict(answer == "Yes", "steered: you saw it glide both times (" .. tostring(answer) .. ")")
 end
 
+-- The view dragged in mid run (the user, 2026-12-27: "annoying to have it snap back right away"). Five short runs, the same
+-- drag in each. 1: today, the real feature. The rest with Follow Turns off, the step writing the game's own follow as the
+-- button goes down, 3 s after it is let go, and as you stop:
+--   speed: the follow left on, its swing speed 1, then 90 (does a swing held to a crawl go on when let run?)
+--   style: the follow off, then on in mid run. nudge: the same, and a hair of a camera turn (does that set it off?)
+--   stop:  the follow off till you stop, on as you stand; then you run again (held for the run, round at the next one).
+-- Where the view is, the shots say: the game tells no addon. The verdicts only say each run was what it should be.
+local MID = {
+	{ key = "today" },
+	{ key = "speed", press = { "cameraYawSmoothSpeed", "1" }, later = { "cameraYawSmoothSpeed", "90" } },
+	{ key = "style", press = { "cameraSmoothStyle", "0" }, later = { "cameraSmoothStyle", "1" } },
+	{ key = "nudge", press = { "cameraSmoothStyle", "0" }, later = { "cameraSmoothStyle", "1" }, nudge = true },
+	{ key = "stop", press = { "cameraSmoothStyle", "0" }, stop = { "cameraSmoothStyle", "1" }, again = true },
+}
+local MID_HOLD, MID_END = 3, 5.5 -- seconds after the button is let go: the change, the last shot of the run
+local function LiveMidDrag(r)
+	if not LostOn(r) then return end
+	local fwd = KeyOf("MOVEFORWARD", "W")
+	local s, t, yours = {}, nil, nil
+	-- (The kit waits for ever on a check that is true already.)
+	local function Wait(text, check)
+		if not check() then r:WaitFor(text, { check = function() return check() and "done" or nil end }) end
+	end
+	local function Note(text) r:Log(("mid %s: %.2f %s"):format(t.key, s.moveAt and GetTime() - s.moveAt or 0, text)) end
+	local function Write(what, why)
+		SetCVar(what[1], what[2])
+		Note(("%s: %s written %s, reads %s"):format(why, what[1], what[2], tostring(GetCVar(what[1]))))
+	end
+	local tick = CreateFrame("Frame")
+	film.tick = tick -- (a Stop clears it)
+	tick:SetScript("OnUpdate", function()
+		if not t then return end
+		local now, moving, held = GetTime(), ns.playerMoving and true or false, ns.IsMouseOnCamera() and true or false
+		if s.nudging then
+			s.nudging, film.turning = nil, nil
+			ns.CallCameraFunction("MoveViewLeftStop")
+		end
+		if moving and not s.moveAt then s.moveAt = now Note("running") end
+		if s.moveAt and not moving and not s.stopAt then
+			s.stopAt = now
+			Note("stopped")
+			if t.stop then Write(t.stop, "stopped") end
+		end
+		if s.ask and held and not s.pressAt and not s.freeAt then
+			s.pressAt = now
+			Note("button down")
+			if t.press then Write(t.press, "button down") end
+		elseif s.pressAt and not held and not s.freeAt then
+			if now - s.pressAt >= 0.3 then
+				s.freeAt = now
+				Note(("let go after %.2f s"):format(now - s.pressAt))
+			else
+				s.pressAt = nil -- (a click: the drag is still to come)
+			end
+		elseif s.freeAt and held then
+			s.spoiled = true
+		end
+		if t.later and s.freeAt and not s.stopAt and not s.laterAt and now - s.freeAt >= MID_HOLD then
+			s.laterAt = now
+			Write(t.later, "let run")
+			if t.nudge then
+				s.nudging, film.turning = true, "MoveViewLeft"
+				ns.CallCameraFunction("MoveViewLeftStart", 0.01)
+			end
+		end
+		local style, speed = GetCVar("cameraSmoothStyle"), GetCVar("cameraYawSmoothSpeed")
+		local off = ns.FollowTurnsState()
+		local line = ("style %s speed %s ours %s flipped %.0f camera %s"):format(tostring(style), tostring(speed),
+			math.abs(off) > 0.5 and "off" or "0", select(3, ns.FollowTurnsLost()), tostring(ns.activeCam))
+		if line ~= s.line then s.line = line Note(line) end
+	end)
+	local function Until(seconds) return s.stopAt or s.freeAt and GetTime() - s.freeAt >= seconds end
+	local function One(n, again)
+		Wait("Let go of everything and stand still.", function() return not ns.playerMoving end)
+		t, s = nil, {}
+		if MID[n].key ~= "today" then
+			r:Set(ns.FOLLOW_TURNS_TAB_KEY, false)
+			ns.FollowTurnsAsk()
+			ns.MoveFollowCheck()
+			r:Sleep(0.6)
+			if not yours then -- (only now: with the feature on, the game's settings read ours)
+				yours = {}
+				for _, cvar in ipairs(FILM_CVARS) do
+					yours[cvar] = GetCVar(cvar)
+					r:Keep("cvar:" .. cvar, yours[cvar])
+				end
+				r:Log(("yours: style %s, swing speed %s"):format(tostring(yours.cameraSmoothStyle), tostring(yours.cameraYawSmoothSpeed)))
+			end
+			SetCVar("cameraSmoothStyle", "1")
+			SetCVar("cameraYawSmoothSpeed", "90")
+		end
+		r:Sleep(0.6)
+		local word = ("(%d of %d) "):format(n, #MID)
+		t = MID[n]
+		local readyStyle = GetCVar("cameraSmoothStyle")
+		-- (3.5 s of running first: the swing of the run's own start is over by then.)
+		Wait(word .. ("HOLD %s and keep running straight. No mouse yet."):format(fwd),
+			function() return s.stopAt or s.moveAt and GetTime() - s.moveAt >= 3.5 end)
+		s.ask = true
+		Wait(word .. "Keep running. With the LEFT mouse button, drag the view to your character's side, then let go of the mouse.",
+			function() return s.stopAt or s.freeAt end)
+		if s.freeAt then
+			r:Shot("mid " .. t.key .. ": just let go", { before = 0.05 })
+			Wait(word .. "Keep running, hands off the mouse.", function() return Until(2) end)
+			r:Shot("mid " .. t.key .. ": 2 s after", { before = 0.05 })
+			Wait(word .. "Keep running, hands off the mouse.", function() return Until(MID_END) end)
+			r:Shot("mid " .. t.key .. ": 5.5 s after", { before = 0.05 })
+		end
+		local ran = s.freeAt and (s.stopAt or GetTime()) - s.freeAt or 0
+		if not s.stopAt then
+			Wait("LET GO of " .. fwd .. " now.", function() return s.stopAt end)
+		end
+		if (ran < MID_END or s.spoiled) and not again then
+			r:Log(("mid %s: %s, once more"):format(t.key, s.spoiled and "the mouse was used again" or "stopped too soon"))
+			return One(n, true)
+		end
+		r:Sleep(1.5)
+		r:Shot("mid " .. t.key .. ": standing after it", { before = 0.05 })
+		r:Verdict(readyStyle == "1", ("mid %s: the game's follow was on before your first step (style %s)"):format(t.key, tostring(readyStyle)))
+		r:Verdict(ran >= MID_END and not s.spoiled, ("mid %s: you ran on %.1f s after the drag, no mouse"):format(t.key, ran))
+		if t.again then
+			s.walkAt = nil
+			r:WaitFor(word .. ("Once more: HOLD %s and run. No mouse."):format(fwd), { check = function()
+				s.walkAt = ns.playerMoving and (s.walkAt or GetTime()) or nil
+				return s.walkAt and GetTime() - s.walkAt >= 3 and "running" or nil
+			end })
+			r:Shot("mid " .. t.key .. ": 3 s into the next run", { before = 0.05 })
+		end
+		if t.key == "today" then
+			local _, seen = r:WaitFor("When you let go of the mouse, did the view come back behind you, the way that annoys you?",
+				{ check = function() end, buttons = { "Yes", "It came back, but not like that", "It stayed" } })
+			r:Verdict(seen == "Yes", "mid today: this is the snap you mean (" .. tostring(seen) .. ")")
+		end
+	end
+	for n = r:Proven("followturns q4a21: a view dragged in mid run came back as the button was let go; the user: the snap they mean") and 2 or 1, #MID do One(n) end
+	t = nil
+	FilmStop()
+	for _, cvar in ipairs({ "cameraSmoothStyle", "cameraYawSmoothSpeed" }) do
+		if yours[cvar] ~= nil then SetCVar(cvar, yours[cvar]) end
+	end
+end
+
+-- Camera comes back: When you stop, the real feature (Camera.lua, m.Hold). The row by its own picks, then one run: the view
+-- dragged stays while you run and as you stand, and comes round on the next run.
+local function LiveHoldRow(r)
+	r:Set("outsideCineCameras", true) r:Set("cameraModes", true) r:Set("cameraControls", true)
+	r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
+	r:Set("followMoveOn", true) r:Set("followMoveHold", false)
+	ns.FollowTurnsAsk()
+	ns.OpenSettingByKey("followMoveHold")
+	r:Sleep(0.6)
+	local tab, panel = ns.followTurnsTab, SettingsPanel
+	local picks = tab and tab.back and tab.back.picks
+	if not (picks and picks:IsVisible()) then r:Fail("the Camera comes back row is not on screen") return end
+	r:Verdict(picks:GetEffectiveAlpha() > 0.9, ("the row is lit, no card over the page (%.2f)"):format(picks:GetEffectiveAlpha()))
+	local over = r:Overlaps(picks, panel)
+	r:Verdict(#over == 0, "Camera comes back: nothing over it " .. table.concat(over, ", "))
+	r:Shot("Camera comes back: Right away", { behind = panel })
+	picks.buttons[2]:Click()
+	r:Verdict(ns.db.followMoveHold == true, "a click on When you stop saves it (" .. tostring(ns.db.followMoveHold) .. ")")
+	r:Shot("Camera comes back: When you stop", { behind = panel })
+	tab.follow.switch:Click()
+	r:Sleep(0.3)
+	r:Verdict(ns.db.followMoveOn == false and not picks.buttons[2]:IsEnabled() and picks:GetAlpha() < 0.6,
+		("Follow while moving off greys the row, to the eye too (%.2f)"):format(picks:GetAlpha()))
+	r:Shot("Camera comes back: Follow while moving off", { behind = panel })
+	tab.follow.switch:Click()
+	r:Sleep(0.3)
+	r:Verdict(ns.db.followMoveOn == true and picks.buttons[2]:IsEnabled() and picks:GetAlpha() > 0.9, "Follow while moving on lights it again")
+	picks.buttons[1]:Click()
+	r:Verdict(ns.db.followMoveHold == false, "a click on Right away saves it")
+	ns.TestKit.CloseSettings()
+end
+local function LiveHold(r)
+	if not LostOn(r) then return end
+	r:Set("followMoveHold", true)
+	r:Sleep(0.6)
+	local fwd, w = KeyOf("MOVEFORWARD", "W"), LostWatch()
+	w.r = r
+	if ns.playerMoving then
+		r:WaitFor("Let go of everything and stand still.", { check = function() return not ns.playerMoving and "still" or nil end })
+	end
+	r:Verdict(GetCVar("cameraSmoothStyle") == "1", "the game's follow is ready before you run")
+	local ran
+	for try = 1, 2 do
+	r:WaitFor(("HOLD %s and keep running straight. No mouse yet."):format(fwd),
+		{ check = function() return w.walkAt and GetTime() - w.walkAt >= 3.5 and "running" or nil end })
+	w.dragged = nil
+	r:WaitFor("Keep running. With the LEFT mouse button, drag the view to your character's side, then let go of the mouse.",
+		{ check = function() return w.dragged and "dragged" or nil end })
+	local freeAt = GetTime()
+	r:Shot("hold: just let go", { before = 0.05 })
+	r:WaitFor("Keep running, hands off the mouse.", { check = function() return (not ns.playerMoving or GetTime() - freeAt >= 5) and "5 s" or nil end })
+	ran = ns.playerMoving
+	if ran or try == 2 then break end
+	r:Log("hold: stopped too soon, once more")
+	r:Sleep(1)
+	end
+	r:Shot("hold: 5 s after, still running", { before = 0.05 })
+	r:Verdict(ran and GetCVar("cameraSmoothStyle") == "0", ("5 s after the drag you still ran and the game's follow was off (%s, style %s)"):format(
+		tostring(ran), tostring(GetCVar("cameraSmoothStyle"))))
+	if ns.playerMoving then
+		r:WaitFor("LET GO of " .. fwd .. " now.", { check = function() return not ns.playerMoving and "let go" or nil end })
+	end
+	r:Sleep(0.3)
+	r:Verdict(GetCVar("cameraSmoothStyle") == "1", "ready again as you stopped")
+	r:Shot("hold: standing after it", { before = 1 })
+	w.walkAt = nil
+	r:WaitFor(("Once more: HOLD %s and run. No mouse."):format(fwd),
+		{ check = function() return w.walkAt and GetTime() - w.walkAt >= 3 and "running" or nil end })
+	r:Shot("hold: 3 s into the next run", { before = 0.05 })
+	w.Stop("hold")
+	local _, seen = r:WaitFor("Did the view stay where you put it till you stopped, then come round behind you as you ran again?",
+		{ check = function() end, buttons = { "Yes", "Yes, but it looked bad", "No" } })
+	r:Verdict(seen == "Yes", "hold: it stayed, then came round (" .. tostring(seen) .. ")")
+end
+
 ns.TestKit.Define({
 	name = "followturns",
 	key = "followTurnsTest",
@@ -1431,7 +1648,7 @@ ns.TestKit.Define({
 	about = "the standalone Follow Turns read gate by gate, then one real key turn standing still, on auto-run and on an RP walk",
 	gamepad = false, -- (turn keys)
 	needs = "Open ground, out of a fight, standing; a turn key (A or D)",
-	settings = { "outsideCineCameras", "cameraControls", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "followMoveOn", "followMoveRespect", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
+	settings = { "outsideCineCameras", "cameraControls", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "followMoveOn", "followMoveHold", "followMoveRespect", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
 	putBack = function(extra)
 		FilmStop()
 		MoveSpeed()
@@ -1608,6 +1825,11 @@ ns.TestKit.Define({
 			proven = "followturns q5f1d: 129 degrees brought round with the button held, you ran straight; the user: Yes", run = LiveSteer },
 		{ key = "steered", title = "A turn key right after steering with the right mouse button",
 			proven = "followturns qbe94: held 99% and 100% out of the view, 1.2 s after steering and 1.5 s into the next run; the user: Yes", run = LiveSteered },
+		{ key = "midDrag", title = "The view dragged while you run: what swings it back, what holds it",
+			proven = "followturns q4a21 and q3dc4: the game's follow swings it back; style 0 at the press holds it, on again at the stop it comes round on the next run", run = LiveMidDrag },
+		{ key = "holdRow", title = "Camera comes back: the row, by its own clicks", handsOff = true, run = LiveHoldRow },
+		{ key = "hold", title = "Camera comes back, When you stop: one run",
+			proven = "followturns qee0c: held 5 s of running and standing, round behind on the next run, the user: Yes", run = LiveHold },
 		{ key = "picture", title = "The tab's picture: its two turns, the lit key, your own turn",
 			proven = "followturns qcb89: left, right, rest; a real key lit its key with Settings open; drawn as the mock", run = function(r)
 			r:Set("outsideCineCameras", true)
