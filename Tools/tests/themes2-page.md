@@ -121,8 +121,8 @@ Q50 name on the vine -> DRUID.name (Dev/ThemesTwoWarrior.lua); a box off -> DRUI
 | # | Question | Client | Answer | From |
 |---|----------|--------|--------|------|
 | Q53 | On your frame: as the approved picture, the name readable, a long name, even fades, low bars right? | forever | YES. The name is gold on gray steel: readable, weaker than the game's gold on black, and its p touches the line under it (the Warlock's too) | qf625 shots |
-| Q54 | Do the cloth's tails meet the pet frame's art (they reach the empty corner of its box), or anything your buffs? | forever | on qa2ef's shot, drawn over: clear by about 5 points; the real one open | run 18 |
-| Q55 | The swords, 17 points over the game's frame's top: clear of the screen's top? | forever | where the user's frame is: hundreds of points of room (qa2ef's log). In the game's Classic layout (Edit Mode's preset, 4 points from the top): by the numbers 13 points are cut off; how it looks is open | run 18 |
+| Q54 | Do the cloth's tails meet the pet frame's art (they reach the empty corner of its box), or anything your buffs? | forever | on qa2ef's shot, drawn over: clear by about 5 points; the real one: clear too, buffs far off | qf625 |
+| Q55 | The swords, 17 points over the game's frame's top: clear of the screen's top? | forever | where the user's frame is: hundreds of points of room (qa2ef's log). In the game's Classic layout (Edit Mode's preset, 4 points from the top): by the numbers 13.8 points are cut off: both grips and pommels, from the guards up; the lion is whole. The user's call | qf625 |
 | Q56 | Its tile: inside, a click on, None off? | forever | YES | qf625 |
 
 Q53 off -> PALADIN's numbers (Dev/ThemesTwoWarrior.lua). Q54 meets -> shorter cloth on the right in the art. Q55 looks bad -> the user's call: shorter swords, or the whole picture lower at the top of the screen. Q56 -> PALADIN.tile.
