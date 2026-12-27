@@ -49,12 +49,10 @@ local function Bars(settings, health, mana, back)
 	return settings
 end
 
--- A panel's color on tooltips and bubbles.
+-- A panel's color on tooltips.
 local function Panels(settings, color, alpha)
-	settings.tooltipBack, settings.bubblesBack = "custom", "custom"
+	settings.tooltipBack, settings.tooltipAlpha = "custom", alpha
 	settings.tooltipBackR, settings.tooltipBackG, settings.tooltipBackB = color[1], color[2], color[3]
-	settings.bubblesBackR, settings.bubblesBackG, settings.bubblesBackB = color[1], color[2], color[3]
-	settings.tooltipAlpha, settings.bubblesAlpha = alpha, alpha
 	settings.tooltipNames = "class"
 	return settings
 end
@@ -113,7 +111,7 @@ end
 -- off now, as the game's look, and a theme dresses both: the minimap's ring
 -- only with one, the plates following it on "main". The plates only while
 -- the Style page has Nameplates on Theme: PART_PATTERNS.)
-local SWITCHES = { "ufStyle", "rfStyle", "prdStyle", "tooltipStyle", "bubblesStyle", "abStyle", "plateCastStyle",
+local SWITCHES = { "ufStyle", "rfStyle", "prdStyle", "tooltipStyle", "abStyle", "plateCastStyle",
 	"questTalkStyled", "questItemStyle", "rollStyle", "minimapStyle", "handlePlateStyle" }
 -- (Range Vision's: only with Visions loaded, its settings there, Visions/RangeHint.lua.)
 if ns.DEFAULTS.rangeHintColorBy ~= nil then SWITCHES[#SWITCHES + 1] = "rangeHintStyle" end
@@ -506,7 +504,7 @@ local THEMES = {
 		cardColor = { 1, 0.86, 0.94 }, cardFont = "damion", -- (script, as the sign on a beach bar)
 		cardMeaningFont = "archivoblack", -- (Death, Victory, Danger...: serious and heavy, not script)
 		settings = { styleTexture = "sunset", styleFont = "outfit", styleOutline = 0, styleShadow = "on",
-			stylePanel = "soft", ufShape = "petal", bubblesFont = "outfit", combatTextFont = "outfitbold",
+			stylePanel = "soft", ufShape = "petal", combatTextFont = "outfitbold",
 			questTalkStyle = "dark", rollPanel = "flat", abShape = "round" },
 	}),
 }
@@ -882,12 +880,6 @@ local function PanelShape(own)
 end
 ns.ThemePanelShape = PanelShape
 
--- A bubble's tail to go with a panel's line: its fill and the line down its sides.
--- thin: for a line of one, as a shaped panel's is two.
-function ns.ThemeTailArt(thin)
-	return SHAPES .. "Tail", SHAPES .. (thin and "TailEdgeThin" or "TailEdge")
-end
-
 -- A shaped panel on frame: nine pieces of the shape's art (corners kept their
 -- size, the rest stretched), its fill then its line, as textures of frame's
 -- own at the back, so whatever frame draws stays on top.
@@ -1235,7 +1227,7 @@ end
 -- several: Migrations.lua's stylePartsV1). A part switched off is left alone
 -- by a pick: its settings aren't written, Reapply and the "with your
 -- changes" line ignore them, and plates and names keep the theme they had.
-ns.THEME_PARTS = { "Unit", "Personal", "Raid", "Tooltips", "Bubbles", "Bars", "Plates", "Names", "Casts", "Minimap", "CombatText",
+ns.THEME_PARTS = { "Unit", "Personal", "Raid", "Tooltips", "Bars", "Plates", "Names", "Casts", "Minimap", "CombatText",
 	"AllVisions", "Damage", "Range", "Quest", "Roll", "Emote", "Cards" }
 -- (Under Style's General switch from login, as they've been since v2.1.40: through the Pages tab's own
 -- switches till 2026-12-06, then through LazyPageDefaults.lua's stale links to those. Fix card
@@ -1249,7 +1241,7 @@ end
 -- (A setting's part by its key; nil: General's own, always reached.)
 local PART_PATTERNS = {
 	{ "^uf", "Unit" }, { "^rf", "Raid" }, { "^prd", "Personal" }, { "^styleOver_unitPart", "Unit" },
-	{ "^tooltip", "Tooltips" }, { "^bubbles", "Bubbles" }, { "^minimapStyle$", "Minimap" }, { "^combatTextStyle$", "CombatText" },
+	{ "^tooltip", "Tooltips" }, { "^minimapStyle$", "Minimap" }, { "^combatTextStyle$", "CombatText" },
 	{ "^ab", "Bars" }, { "^styleOver_barArt", "Bars" },
 	{ "^plateCast", "Casts" }, { "^handlePlateStyle$", "Plates" },
 	{ "^card", "Cards" }, { "^deathBanner", "Cards" }, { "^questTalk", "Quest" }, { "^questItem", "Quest" }, { "^roll", "Roll" },
@@ -2282,7 +2274,7 @@ local MINE_COLOR_NAMES = { accent = "Accent", panel = "Panels", line = "Lines", 
 	mana = "Mana", cast = "Casts" }
 local MINE_COLOR_TIPS = {
 	accent = "Titles, names and our menus' highlights.",
-	panel = "Tooltips, chat bubbles and our menus' panels.",
+	panel = "Tooltips and our menus' panels.",
 	line = "The thin line around bars, panels and buttons.",
 	ornament = "Portrait rings and corner art.",
 	health = "Health bars on unit frames, the personal display and tooltips.",

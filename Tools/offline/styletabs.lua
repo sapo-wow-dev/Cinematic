@@ -42,7 +42,7 @@ local HOME = {
 	["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
 	["Cooldown Manager Style"] = "HUD:cdm", ["Self Text Style"] = "Combat Text Style",
 	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
-	["Name Style"] = "Nameplates", ["Bubble Style"] = "HUD:chat", ["Tooltip Style"] = "Tooltips",
+	["Name Style"] = "Nameplates", ["Tooltip Style"] = "Tooltips",
 	["Minimap Style"] = "HUD:minimap", ["Visions Style"] = noStyle and "Visions General" or "Style General",
 	["Vitals Style"] = "Vitals Vision",
 }
@@ -60,7 +60,7 @@ end
 local STEP = {
 	["Unit Style"] = "Style", ["Unit Cast Style"] = "Style", ["Personal Style"] = "Style", ["Raid Style"] = "Style",
 	["Action Style"] = "Style", ["Minimap Style"] = "Style", ["Tooltip Style"] = "Style", ["Nameplate Style"] = "Nameplate Style",
-	["Nameplate Marks"] = "Smart", ["Name Style"] = "Name Style", ["Bubble Style"] = "Chat Bubbles",
+	["Nameplate Marks"] = "Smart", ["Name Style"] = "Name Style",
 }
 
 local function Content(page)

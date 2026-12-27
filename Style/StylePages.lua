@@ -33,13 +33,11 @@ local shared = {
 	tooltipBarTexture = { kind = "texture", own = "game" },
 	rollBarTexture = { kind = "texture", own = "flat" },
 	plateCastFill = { kind = "texture", own = "game" },
-	bubblesFont = { kind = "font", own = "game" },
 	tooltipFont = { kind = "font", own = "game" },
 	questTalkFont = { kind = "font", own = "game" },
 	rollFont = { kind = "font", own = "game" },
 	questItemFont = { kind = "font", own = "game" },
 	plateCastFont = { kind = "font", own = "game" },
-	bubblesOutline = { kind = "outline", own = 0 },
 	tooltipOutline = { kind = "outline", own = 0 },
 	questTalkOutline = { kind = "outline", own = 0 },
 	rollOutline = { kind = "outline", own = 0 },
@@ -55,7 +53,7 @@ local shared = {
 -- Borders: each page's border (its own default "own"), and its Custom's
 -- thickness and color (<key>Size, <key>R/G/B), which follow General's while
 -- the border's on General.
-for key, own in pairs({ prdBorder = "game", tooltipEdge = "game", bubblesEdge = "thin", plateCastBorder = "game",
+for key, own in pairs({ prdBorder = "game", tooltipEdge = "game", plateCastBorder = "game",
 	questItemFrame = "game" }) do
 	shared[key] = { kind = "border", own = own }
 	ns.DEFAULTS[key .. "Size"] = ns.DEFAULTS[key .. "Size"] or 1
@@ -246,7 +244,7 @@ end
 -- ns.styleChanges[switch], true while the page, on, changes anything from
 -- the game's look. Pages without one count as changed: never turned off.
 ns.STYLE_GAME_OFF = { "ufStyle", "prdStyle", "rfStyle", "abStyle", "cdmStyle", "combatTextStyle", "handlePlateStyle",
-	"bubblesStyle", "tooltipStyle", "minimapStyle" }
+	"tooltipStyle", "minimapStyle" }
 ns.styleChanges = ns.styleChanges or {}
 -- Whether a page (on) changes anything; an error or no check counts as yes.
 function ns.StylePageChanges(switch)
@@ -280,15 +278,6 @@ ns.styleChanges.abStyle = function()
 	local look = ns.StyleLook("abStyle")
 	return ns.StyleBorder(look, "abEdge") ~= "game" or (look.abShape ~= nil and look.abShape ~= "game")
 		or look.abSlots == false or (tonumber(look.abAlpha) or 1) ~= 1
-end
--- Chat bubbles: the game's bubble behind, its font, no outline, its size, its
--- tail and full opacity (the edge only dresses a back of ours: Bubbles.lua's
--- DressBubbleSkin).
-ns.styleChanges.bubblesStyle = function()
-	local look = ns.StyleLook("bubblesStyle")
-	return look.bubblesBack ~= "game" or (tonumber(look.bubblesAlpha) or 1) ~= 1 or look.bubblesTail == false
-		or (look.bubblesFont ~= nil and look.bubblesFont ~= "game") or (tonumber(look.bubblesOutline) or 0) ~= 0
-		or (tonumber(look.bubblesTextScale) or 1) ~= 1
 end
 -- Cooldown Manager: the ring draws either way (CooldownRing.lua), off with
 -- its defaults' look; so changed while any of the page's own settings isn't
@@ -644,7 +633,7 @@ ns.STYLE_PAGES = {
 	["Raid Style"] = true, ["Action Style"] = true,
 	["Combat Text Style"] = true, ["Self Text Style"] = true,
 	["Nameplate Style"] = true, ["Nameplate Marks"] = true, ["Name Style"] = true,
-	["Bubble Style"] = true, ["Tooltip Style"] = true, ["Minimap Style"] = true,
+	["Tooltip Style"] = true, ["Minimap Style"] = true,
 	["Visions Style"] = true, ["Vitals Style"] = true,
 }
 -- Whether a look's page is made this session: Style loaded, or a look made with its
@@ -1350,8 +1339,6 @@ local SHOW_IN_TABS = {
 	prd = { { "Personal Resources", "Personal Style", "How the personal resource display's bars look.", back = "HUD:prd" } },
 	party = { { "Raid Style", "Raid Style", "How the raid frames and raid-style party frames look.", back = "HUD:party" } },
 	minimap = { { "Minimap Style", "Minimap Style", "How the minimap looks: its shape, border and ring.", back = "HUD:minimap" } },
-	chat = { { "Bubble Style", "Bubble Style", "How chat bubbles look.",
-		has = function() return not (ns.PageGone and ns.PageGone("Bubble Style")) end } },
 	-- (One page since 2026-12-24, PlatePage.lua. The fourth: opened again while picked, from Smart's grid under it.)
 	plates = { { "Style", "Nameplate Style", "How the nameplates look, and what changes it: your target, aggro...", true,
 		back = "Nameplates" } },
@@ -4888,7 +4875,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 		local holder = CreateFrame("Frame", nil, content)
 		holder:SetSize(ROW_W, 24)
 		stack:Add(holder, "label")
-		holder.isChips = true -- (more, box: /cine debug gradtest palettepage)
+		holder.isChips = true
 		local open, box = false, nil
 		local function Now()
 			-- (The color it gives where it's handed down: panel.color(keys).

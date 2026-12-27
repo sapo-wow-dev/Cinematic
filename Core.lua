@@ -1819,7 +1819,13 @@ for _, kind in ipairs({ "Say", "Yell", "Party", "NPC" }) do
 		DEFAULTS["bubbles" .. kind .. "OffIn" .. where] = false
 	end
 end
-DEFAULTS.bubblesTextScale = 1 -- their words' size (the Style hub's Chat bubbles page; the rest: Bubbles.lua)
+-- Their look (Style > Chat Bubbles): gone 2026-12-27, the game's own. Unread too, kept the same way.
+for key, value in pairs({ Style = false, Back = "game", BackR = 0.2, BackG = 0.12, BackB = 0.3, Alpha = 1, Edge = "general",
+	EdgeSize = 1, EdgeR = 0, EdgeG = 0, EdgeB = 0, Tail = true, Font = "general", Outline = -1, TextScale = 1 }) do
+	DEFAULTS["bubbles" .. key] = value
+end
+DEFAULTS["tabOn:Bubble Style/page:1"] = true
+DEFAULTS.styleThemeReachBubbles, DEFAULTS.styleOwnKeptBubbles = true, ""
 -- Graphics+ page (Graphics.lua): on, each setting ticked. Each slider's value
 -- (graphicsPlus<name>) has no default: nil until it's moved, it changes
 -- nothing, so on changes nothing either till then. Not in profiles.
@@ -2246,7 +2252,7 @@ for page, keys in pairs({
 	-- things they dont intend". Names, Zones and the Visions go by their own pages' switches. Name Style's only
 	-- one over it is its feature's, LOOK_FEATURE. Fix card Tools/audits/2026-12-25-style-only-the-games-frames.md.)
 	styleGeneral = { "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle",
-		"plateCastStyle", "bubblesStyle", "irStyle", "minimapStyle", "combatTextStyle", "cdmStyle",
+		"plateCastStyle", "irStyle", "minimapStyle", "combatTextStyle", "cdmStyle",
 		-- (Audit 2026-11-25: Text on You too: off with Enable Style, as ns.StyleOn already read it.)
 		"selfTextStyle",
 		-- (And the Overrides tab: its master was set in Style's part, so lost with it left out. Audit 2026-11-25.)
@@ -2418,7 +2424,7 @@ end
 -- Reset wrote the default theme's look over the one picked, check.lua).)
 local LOOK_FEATURE = {
 	ufStyle = "showInUnits", prdStyle = "showInPrd", rfStyle = { "showInParty", "showInRaid" },
-	abStyle = "showInBars", cdmStyle = "showInCooldowns", bubblesStyle = "showInChat",
+	abStyle = "showInBars", cdmStyle = "showInCooldowns",
 	minimapStyle = "showInMinimap", tooltipStyle = "mouseover", handlePlateStyle = "handlePlates",
 	plateNameStyle = "handleNames",
 	-- (Not a look: Party & Raid's Show Advanced, the Party and Raid tabs' both, 2026-12-13.)

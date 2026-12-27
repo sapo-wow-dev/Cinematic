@@ -474,7 +474,7 @@ end)
 -- Its looks against the Style hub's (Addon Conflicts' Style rows: one look
 -- wins, no Both). Theirs: Cinematic's page stands aside while its own is on
 -- (ns.StyleOn). Ours: Cinematic's look, and its own held at alpha 0 where it
--- can be (its tooltip and bubble backgrounds); its settings left be.
+-- can be (its tooltip backgrounds); its settings left be.
 local TOOLTIPS = { "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "EmbeddedItemTooltip" }
 local function Shells(list)
 	local dui = DUI()
@@ -536,13 +536,7 @@ end)
 -- Its chat bubbles (DaylightUI_Chat/Bubbles.lua, v2.x): not a look put on
 -- the game's bubble but a copy of its own, a frame on UIParent drawn over
 -- each game bubble (its .balloon) while it's up, the game's bubble set to
--- alpha 0 under it. Ours can't show there without fighting it at every
--- line, so with its chat part on, the Chat Bubble Style page isn't made and
--- its look stands aside for good (the user, 2026-11-25: no Conflicts row,
--- page hidden). Decided once, as our pages are made, before it loads: by its
--- chat part being on for this character (its bubbles are on by default).
--- Where bubbles show (Chat bubbles, the game's settings) still works: its
--- copies follow the game's bubbles. Its copies are left alone: unnamed and
+-- alpha 0 under it. Its copies are left alone: unnamed and
 -- kept in its own list, found among UIParent's children while a bubble is
 -- up, and remembered.
 local bubbleCopies = setmetatable({}, { __mode = "k" })
@@ -563,31 +557,6 @@ local function BubbleCopies()
 	end
 	return bubbleCopies
 end
-
--- (Asked once, as this file loads: its enable state, nothing of its code.
--- Without it, nothing's registered, so nothing here runs: noaddons.lua.)
-if ns.AddonWillLoad("DaylightUI_Chat") then
-	-- (Its Addon Support box: the saved settings aren't in yet as our files
-	-- load, so AddonWillLoad couldn't read it. Read as asked (the page is made
-	-- and the look asked once they're in): unticked, ours as with no
-	-- DaylightUI. Card Tools/audits/2026-12-10-daylight-chat-box-off.md.)
-	local function SupportOn() return not ns.AddonSupportOffAtLoad("DaylightUI_Chat") end
-	ns.AddPageGone("Bubble Style", SupportOn)
-	-- (2026-11-26: its own Chat bubbles toggle off (DaylightUI_Chat/Options.lua's
-	-- "bubbles", read live as its Bubbles.lua does), it draws none: our look
-	-- applies, as before c65bdfc. Not loaded yet or not read yet (its module
-	-- comes on at login): aside. The page can't follow: it's made as we load,
-	-- before its saved settings are there. Tools/offline/dlbubblesmatrix.lua.)
-	ns.AddStyleYield("bubblesStyle", function()
-		if not SupportOn() then return nil end
-		local dui = DUI()
-		if dui and dui.Get and dui:Get("Chat", "bubbles") == false then return nil end
-		return LABEL
-	end)
-end
-ns.WhenAddonLoads("DaylightUI_Chat", function()
-	if ns.RefreshBubbleStyle then ns.RefreshBubbleStyle() end
-end)
 
 ns.WhenAddonLoads("DaylightUI_InfoPanel", function()
 	ns.AddConflict({ key = "style:minimap", addon = LABEL, label = "Minimap look", group = "style", noBoth = true,
@@ -725,7 +694,7 @@ ns.WhenAddonLoads("DaylightUI", function()
 end)
 
 -- Its chat bubble copies (BubbleCopies, above) go with the game's bubbles:
--- left alone (the Chat bubble look row holds them hidden with Ours).
+-- left alone.
 ns.WhenAddonLoads("DaylightUI_Chat", function()
 	ns.AddScanner(BubbleCopies)
 end)

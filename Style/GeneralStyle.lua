@@ -10,13 +10,13 @@ ns.Module("style", function() -- (the rest of this file: only with Style loaded,
 local L = ns.L
 
 -- Every page's look again (General's settings changing).
-local REFRESH_NAMES = { "personal", "tooltip", "bubble", "quest talk", "quest item", "roll", "plate cast", "unit",
+local REFRESH_NAMES = { "personal", "tooltip", "quest talk", "quest item", "roll", "plate cast", "unit",
 	"raid", "target arrows", "plate name", "action bar", "minimap", "quest tracker", "recolor", "plate health", "combat text" }
 local function RefreshAll()
 	-- (Each page's time, in the log when the whole takes long: a theme pick's hitch.)
 	local times, total = {}, debugprofilestop()
 	for i, refresh in ipairs({ ns.RefreshPersonalStyle or false, ns.RefreshTooltipStyle or false,
-		ns.RefreshBubbleStyle or false, ns.RefreshQuestTalkStyle or false, ns.RefreshQuestItemStyle or false,
+		ns.RefreshQuestTalkStyle or false, ns.RefreshQuestItemStyle or false,
 		ns.RefreshRollStyle or false, ns.RefreshPlateCastStyle or false, ns.RefreshUnitStyle or false,
 		ns.RefreshRaidStyle or false, ns.RefreshTargetArrows or false, ns.RefreshPlateNameStyle or false,
 		ns.RefreshActionBarStyle or false, ns.RefreshMinimapStyle or false, ns.RefreshQuestTrackerStyle or false,
@@ -167,7 +167,6 @@ local CELLS = {
 	{ "Nameplate", "MakeGeneralPlatePreview" },
 	{ "Personal Resource Display", "MakePersonalPreview" },
 	{ "Tooltips", "MakeTooltipPreview" },
-	{ "Chat bubbles", "MakeBubblePreview" },
 	-- (The Visions' own are on the Visions hub's Style page. sized: a cell
 	-- given the screen's height, as Card Vision's there.)
 }

@@ -763,7 +763,7 @@ local function Print(label, diffs, control, most)
 	return #keys
 end
 
-local LOOKS = { "ufStyle", "rfStyle", "prdStyle", "abStyle", "cdmStyle", "tooltipStyle", "bubblesStyle",
+local LOOKS = { "ufStyle", "rfStyle", "prdStyle", "abStyle", "cdmStyle", "tooltipStyle",
 	"minimapStyle", "combatTextStyle", "handlePlateStyle", "plateCastStyle", "plateNameStyle", "selfTextStyle",
 	"irStyle", "tintStyle", "unitCastStyle", "questTalkStyled", "questItemStyle", "rollStyle", "emoteStyle",
 	"visionsStyle", "rangeHintStyle" }

@@ -18,7 +18,7 @@ local BACK = { { "Vitals Style", "Vitals Vision" } }
 -- Settings page = the look it leads to: a gold link right of its title, or its Style tab.
 local FORWARD = {
 	{ "HUD:units", "Unit Style" }, { "HUD:prd", "Personal Style" }, { "HUD:party", "Raid Style" }, { "HUD:bars", "Action Style" },
-	{ "HUD:minimap", "Minimap Style" }, { "HUD:chat", "Bubble Style" }, { "Tooltips", "Tooltip Style" },
+	{ "HUD:minimap", "Minimap Style" }, { "Tooltips", "Tooltip Style" },
 	{ "Nameplates", "Nameplate Style" }, { "Nameplates", "Name Style" },
 }
 -- (All Visions: Style General's tab since 2026-12-11, the user; no way back to Visions General.)
@@ -186,7 +186,7 @@ ns.TestKit.Define({
 			}
 			local worked = {}
 			for _, way in ipairs(ways) do
-				for _, page in ipairs({ "Chat bubbles", "HUD:units", "Letterbox" }) do
+				for _, page in ipairs({ "HUD:chat", "HUD:units", "Letterbox" }) do
 					ns.OpenOptions("Unit Style")
 					r:Sleep(0.6)
 					trail = {}
@@ -272,7 +272,7 @@ ns.TestKit.Define({
 				last = now
 			end
 			for _, each in ipairs({ { "HUD:units", "Unit Style" }, { "HUD:bars", "Action Style" },
-					{ "Tooltips", "Tooltip Style" }, { "HUD:chat", "Bubble Style" } }) do
+					{ "Tooltips", "Tooltip Style" }, { "HUD:minimap", "Minimap Style" } }) do
 				ns.OpenOptions(each[1])
 				r:Sleep(0.6)
 				Note(each[1] .. " opened")

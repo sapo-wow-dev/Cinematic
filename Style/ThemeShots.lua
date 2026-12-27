@@ -23,7 +23,7 @@ local BOARDS = {
 	{ name = "HUD and overhead", cells = {
 		{ "Unit frames", "MakeUnitStylePreview" }, { "Raid frames", "MakeRaidStylePreview" },
 		{ "Personal resource display", "MakePersonalPreview" }, { "Tooltips", "MakeTooltipPreview" },
-		{ "Nameplate and cast bar", "MakeGeneralPlatePreview" }, { "Chat bubbles", "MakeBubblePreview" },
+		{ "Nameplate and cast bar", "MakeGeneralPlatePreview" },
 	} },
 	{ name = "Visions", cells = {
 		{ "Quest dialogue", "MakeQuestTalkPreview" }, { "Quest item button", "MakeQuestItemPreview" },
@@ -258,72 +258,6 @@ local function Play(steps, index, token)
 		if step.quick and ns.UnitStyleState then ns.Log("style", step.theme.key .. " " .. ns.UnitStyleState()) end
 		Screenshot()
 		C_Timer.After(step.quick and QUICK_AFTER or AFTER, function() Play(steps, index + 1, token) end)
-	end)
-end
-
--- /cine debug bubbleshot | off: a real chat bubble in each theme. Outdoors the game
--- only lets /say through on a key press (tested: from a timer it's blocked), so
--- each use of the command says one line, and that one bubble is shot in the next
--- few themes while it's up. Four goes for twelve themes; off, or the last go, puts
--- your settings back.
-local BUBBLE_THEMES, BUBBLE_FIRST, BUBBLE_GAP, BUBBLE_SETTLE = 3, 0.5, 1.4, 0.8
-local bubbleRun
-function ns.BubbleShots(text)
-	text = (text or ""):match("^%s*(.-)%s*$"):lower()
-	if text == "off" then
-		if bubbleRun then
-			bubbleRun = nil
-			Finish("bubbleshot: stopped. Your settings are back.")
-		else
-			ns.Print("bubbleshot: not running.")
-		end
-		return
-	end
-	if run then
-		ns.Print("bubbleshot: themeshots is running.")
-		return
-	end
-	if bubbleRun and bubbleRun.busy then
-		ns.Print("bubbleshot: still on this go.")
-		return
-	end
-	if InCombatLockdown() then
-		ns.Print("bubbleshot: not in a fight.")
-		return
-	end
-	if not bubbleRun then
-		local db = ns.GetDB()
-		db.themeShotsKept = ns.StyleSnapshot()
-		Strip()
-		bubbleRun = { list = ns.StyleThemeList(), next = 1 }
-	end
-	local go = bubbleRun
-	local first = go.next
-	local last = math.min(first + BUBBLE_THEMES - 1, #go.list)
-	go.next, go.busy = last + 1, true
-	_G.SendChatMessage("Trying this chat bubble in a few different looks to see how each of them turns out.", "SAY")
-	for i = first, last do
-		local theme, wait = go.list[i], BUBBLE_FIRST + (i - first) * BUBBLE_GAP
-		C_Timer.After(wait, function()
-			if bubbleRun ~= go then return end
-			ns.ApplyStyleTheme(theme.key, true)
-			Label(theme, "chat bubble", i, #go.list)
-			ns.Log("style", theme.key .. " " .. ns.UnitStyleState())
-			ns.Log("style", theme.key .. " " .. ns.ActionBarState())
-		end)
-		C_Timer.After(wait + BUBBLE_SETTLE, function()
-			if bubbleRun == go then Screenshot() end
-		end)
-	end
-	C_Timer.After(BUBBLE_FIRST + (last - first) * BUBBLE_GAP + BUBBLE_SETTLE + 0.6, function()
-		if bubbleRun ~= go then return end
-		go.busy = nil
-		if last >= #go.list then
-			bubbleRun = nil
-			Finish("bubbleshot: done, in the Screenshots folder. Your settings are back.")
-		else
-			ns.Print(("bubbleshot: %d of %d themes done. Run it again."):format(last, #go.list))
-		end
 	end)
 end
 

@@ -36,7 +36,6 @@ local PARTS = {
 	{ id = "Action Bars", group = "Interface", kind = 3, page = "Action Style", switch = "abStyle", reach = "Bars", piece = "action" },
 	{ id = "Cooldown Manager", group = "Interface", kind = 2, page = "Cooldown Manager", switch = "cdmStyle", frame = "cdm" },
 	{ id = "Nameplates", group = "Interface", kind = 3, page = "Nameplate Style", switch = "handlePlateStyle", reach = "Plates", more = "Casts", piece = "plate" },
-	{ id = "Chat Bubbles", group = "Interface", kind = 3, page = "Bubble Style", switch = "bubblesStyle", reach = "Bubbles" },
 	{ id = "Tooltips", group = "Interface", kind = 3, page = "Tooltip Style", switch = "tooltipStyle", reach = "Tooltips" },
 	{ id = "Minimap", group = "Interface", kind = 2, page = "Minimap Style", switch = "minimapStyle", reach = "Minimap" },
 	{ id = "Combat Text", group = "Interface", kind = 2, page = "Combat Text Style", switch = "combatTextStyle", reach = "CombatText", frame = "ct" },
@@ -819,7 +818,7 @@ function PAGES.home()
 	page:SetAllPoints()
 	page.more = K.Line(K.Box(page, 0, LINE), 1, LINE, L["More"], function() P.Go("more") end)
 	-- (What's in there, after its name.)
-	page.what = K.Text(page.more, K.WORD_FONT, L["Tooltips, minimap, chat bubbles, fonts"], "LEFT", 0, LOOK.SOFT)
+	page.what = K.Text(page.more, K.WORD_FONT, L["Tooltips, minimap, fonts"], "LEFT", 0, LOOK.SOFT)
 	page.what:ClearAllPoints()
 	page.what:SetPoint("LEFT", page.more.name, "RIGHT", 14, 0)
 	page.what:SetPoint("RIGHT", -30, 0)

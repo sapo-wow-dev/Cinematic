@@ -536,7 +536,7 @@ ns.PROFILE_MODULES = {
 	-- profile's picked (ns.OFF_UNTIL_PICKED, Profiles.lua), for players who
 	-- turn on just the pages they want.)
 	{ key = "all-pages-off", name = "Every page off", scope = WithKeysOff({ "Action Style/top", "Advanced Frames/Supported addons",
-		"Audio/top", "Bubble Style/top", "HUD:buffs/top", "Cameras/top", "Card Vision/top",
+		"Audio/top", "HUD:buffs/top", "Cameras/top", "Card Vision/top",
 		"HUD:chat/top", "Cooldown Manager/top", "Death Vision/top", "Duel Vision/top", "Effects/top", "Fishing/top", "Gamepad/top",
 		"Quality Settings/top", "Graphics+/top", "Heal Vision/top", "Hunter/top", "Letterbox/top", "Weather/top",
 		"Screen Effects/top", "HUD:minimap/top",
@@ -559,7 +559,7 @@ ns.PROFILE_MODULES = {
 		"Skyriding Cam/top", "Effects/top", "Letterbox/top", "Weather/top", "Screen Effects/top", "Tint/top", "Tint Zones/top",
 		"Graphics+/top", "Quality Settings/top",
 		"Style General/top", "Unit Style/top", "Raid Style/top", "Action Style/top", "Personal Style/top",
-		"Tooltip Style/top", "Nameplate Style/top", "Bubble Style/top",
+		"Tooltip Style/top", "Nameplate Style/top",
 		"Interface Recolor/top", "Minimap Style/top", "Heal Vision/top", "Damage Vision", "Vitals Vision", "Quest Vision/top",
 		"Roll Vision/top", "Teleport Vision", "Death Vision/top", "Duel Vision/top", "Emote Vision",
 		"Card Vision/top", "Fishing/top", "Hunter/top", "Cooldown Manager/top" }),
@@ -570,7 +570,7 @@ ns.PROFILE_MODULES = {
 				"tintPage", "tintStyle", "weatherPage", "screenEffectsPage", "graphicsPlus", "styleGeneral", "ufStyle", "rfStyle", "abStyle",
 				-- (Not Name Style, its own feature since 2026-12-06: off, CineMode's
 				-- names over friendly NPCs were the game's white text. The user's OK.)
-				"prdStyle", "tooltipStyle", "handlePlateStyle", "plateCastStyle", "bubblesStyle",
+				"prdStyle", "tooltipStyle", "handlePlateStyle", "plateCastStyle",
 				"irStyle", "minimapStyle", "combatTextStyle", "handleHealVision", "damageVision", "lowHealth", "questVision",
 				"rollWindow", "teleportVision", "deathScreen", "duelPlates", "emoteVision", "cards",
 				-- (Discovered and Zone too: on to start with since 2026-12-09.)

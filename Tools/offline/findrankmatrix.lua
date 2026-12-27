@@ -24,7 +24,7 @@ local QUERIES = {
 	"heal vision", "vision heal visions", "heal visions", "visions heal", "healvision", "heal vison",
 	"hael vision", "healing vision", "nameplates", "nameplate", "name plates", "nameplats",
 	"nameplate style", "minimap", "mini map", "hide minimap", "letterbox", "letter box", "letterbox size",
-	"cinematic bars", "shoulder", "shoulder cam", "camera", "chat", "chat bubbles", "bubbles",
+	"cinematic bars", "shoulder", "shoulder cam", "camera", "chat",
 	"action bars", "actionbar", "tooltip", "cursor", "hide cursor", "mouse", "cinemode", "cine mode",
 	"quest tracker", "quest talk", "dialogue", "music", "keybinds", "keybind", "hotkey", "vision wheel",
 	"profiles", "import", "export", "cooldown manager", "cdm", "cooldown", "combat text", "buffs",
@@ -80,8 +80,6 @@ local PINS = {
 	{ "query=shoulder_cam", "Shoulder Cam [Shoulder Cam] (page)" },
 	{ "query=camera", "Cameras [Cameras] (page)" },
 	{ "query=chat", "Chat [HUD:chat] (page)" },
-	{ "query=chat_bubbles", "Chat Bubble Style [Bubble Style] (page)" },
-	{ "query=bubbles", "Chat Bubble Style [Bubble Style] (page)" },
 	{ "query=action_bars", "Action Bars [HUD:bars] (page)" },
 	{ "query=actionbar", "Action Bars [HUD:bars] (page)" },
 	{ "query=tooltip", "Tooltips [Tooltips] (page)" },
@@ -131,7 +129,7 @@ local PINS = {
 	{ "query=how_do_i_hide_the_minimap", "Minimap [HUD:minimap] (page)" },
 	{ "query=hide_nameplates", "Size and distance, more > Hide delay [Name Style]" }, -- (since the Name Style redesign, eea405c8)
 	{ "query=minimap_fade", "Minimap [HUD:minimap] (page)" },
-	{ "query=chat_font", "Font [Bubble Style]" },
+	{ "query=chat_font", "Chat [HUD:chat] (page)" }, -- (was the bubbles' Font: their look's page went 2026-12-27, the user's call)
 	-- (was Show hidden tooltips [Keybinds]: the stand-in reads a button's text through GetFontString now, so
 	-- Cursor Hide's Tooltips button ranks first; OK'd by the user 2026-12-03)
 	{ "query=hide_tooltip", "Show or hide tooltips [CineMode]" }, -- (was Cursor Hide's; OK'd by the user 2026-12-25)

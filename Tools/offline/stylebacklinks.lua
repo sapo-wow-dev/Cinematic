@@ -117,7 +117,7 @@ end
 -- Style page = its feature's page: a gold link there, no tab here.
 local LINKS = {
 	["Unit Style"] = "HUD:units", ["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
-	["Minimap Style"] = "HUD:minimap", ["Bubble Style"] = "HUD:chat", ["Tooltip Style"] = "Tooltips",
+	["Minimap Style"] = "HUD:minimap", ["Tooltip Style"] = "Tooltips",
 	["Nameplate Style"] = "Nameplates", ["Name Style"] = "Nameplates",
 }
 -- (Opened from the look before: Unit Style's Cast Bars, Nameplate Style's Smart.)
@@ -216,7 +216,7 @@ do
 end
 -- Every look (ns.STYLE_PAGES) is in one of the lists: a new one says where it lives.
 local looks = Sorted(ns.STYLE_PAGES)
-Check(#looks >= 15,("the looks read (%d)"):format(#looks))
+Check(#looks >= 14, ("the looks read (%d)"):format(#looks))
 for _, page in ipairs(looks) do
 	local known = BACK[page] ~= nil or LINKS[page] ~= nil or UNDER[page] ~= nil
 	for _, none in ipairs(NONE) do known = known or none == page end
@@ -225,6 +225,6 @@ end
 
 if #missing > 0 then print("SKIP not on " .. client .. ": " .. table.concat(missing, ", ")) end
 for _, text in ipairs(wow.warnings or {}) do print("WARN " .. text) end
-Check(opened >= 21, ("opened %d pages"):format(opened))
+Check(opened >= 19, ("opened %d pages"):format(opened))
 print(failed == 0 and "ALL PASS" or (failed .. " FAILED"))
 if failed > 0 then os.exit(1) end

@@ -23,7 +23,7 @@
 --                resting with the page off (D15)
 --   4 style      Enable Style off: no Style loop, no game setting held, plate
 --                theme extras gone (C10), two shots; Text on You and Combat
---                Text Style General tabs (C3, C4); Bubble Style's tab (C2)
+--                Text Style General tabs (C3, C4)
 --   5 atmosphere the letterbox key with its page off (E1), the bad weather
 --                view distance's preview ending (D15), music and weather
 --                density let go, the death song (E2), the atmosphere loops
@@ -705,31 +705,6 @@ ns.TestKit.Define({
 					:format(Joined(on), Joined(off)))
 				r:Skip("C4 the game's world text font at the next login with the page off: needs a login with it off")
 				PutBackKeys(r, { "styleGeneral", TAB }, 3)
-			end
-			-- C2: a Style page's tab off gives its look back (Bubble Style's Bubbles tab).
-			if ns.StyleLook then
-				local TAB = "tabOn:Bubble Style/page:1"
-				local built = ns.settingsCanvases and ns.settingsCanvases["Bubble Style"] ~= nil
-				Apply(r, { { "styleGeneral", true }, { "bubblesStyle", true }, { "bubblesBack", "dark" }, { TAB, true } }, 0.2)
-				local on = ns.StyleLook("bubblesStyle").bubblesBack
-				Apply(r, { { TAB, false } }, 0.2)
-				local off = ns.StyleLook("bubblesStyle").bubblesBack
-				if not built then
-					r:Log(("Bubble Style not built yet (made on first open): tab off reads %s (F3: tabs map their rows as the page is made)")
-						:format(tostring(off)))
-					for _, entry in ipairs(ns.lazySettingsPages or {}) do
-						if not entry.made and entry.Make and (entry.name == "Bubble Style"
-							or entry.name == L["Chat Bubble Style"]) then
-							pcall(entry.Make, "gating test")
-						end
-					end
-					r:Sleep(0.3)
-					off = ns.StyleLook("bubblesStyle").bubblesBack
-				end
-				r:Verdict(on == "dark" and off == ns.DEFAULTS.bubblesBack, ("C2 Bubble Style's Bubbles tab off: the look's background %s -> %s (default %s)")
-					:format(tostring(on), tostring(off), tostring(ns.DEFAULTS.bubblesBack)))
-				r:Skip("C2 bubbles redrawn live on the tab's right-click: needs a bubble on screen")
-				PutBackKeys(r, { "styleGeneral", "bubblesStyle", "bubblesBack", TAB }, 0.3)
 			end
 			r:Skip("D2 raid frames put back on Raid Style's flip in a fight: needs a raid and a fight")
 			r:Skip("style-page-watchers unit frames put back in a fight, Round glow's casts: needs a fight and casts")

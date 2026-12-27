@@ -263,7 +263,6 @@ Visions\FlightLine.lua
 Visions\DockData.lua
 Visions\BoatRide.lua
 Visions\SleepingBag.lua
-Style\BubbleStyle.lua
 Style\TooltipStyle.lua
 Style\ActionBarStyle.lua
 Style\MinimapStyle.lua

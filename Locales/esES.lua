@@ -12441,6 +12441,10 @@ L["Pick a theme from the strip and see it live on top. Then choose Theme, My own
 L["Pet ability card"] = "Tarjeta de habilidad de mascota"
 L["A card when your hunter pet or demon learns a new ability, or when you learn one from a beast you tamed. On to start for new installs; if you had Cinematic before, turn it on on Card Vision."] = "Una tarjeta cuando tu mascota de cazador o tu demonio aprende una habilidad nueva, o cuando tú aprendes una de una bestia que domaste. Activada de inicio en instalaciones nuevas; si ya tenías Cinematic, actívala en Visión de tarjetas."
 
+-- What's new: chat bubbles look like the game's (Changelog.lua, 2026-12-27)
+L["Chat bubbles look like the game's"] = "Los bocadillos de chat se ven como los del juego"
+L["The Chat Bubbles page is gone from Style. If you or a theme had changed how bubbles look, they're back to the game's own look."] = "La página Bocadillos de chat ya no está en Estilo. Si tú o un tema habíais cambiado el aspecto de los bocadillos, vuelven a tener el del propio juego."
+
 -- What's new: chat bubbles are the game's again (Changelog.lua, 2026-12-26)
 L["Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles. Bubbles for speech from behind you are gone."] = "Los bocadillos de chat vuelven a seguir las opciones del propio juego. Su aspecto está en Estilo > Bocadillos de chat. Ya no hay bocadillos para lo que se dice a tu espalda."
 

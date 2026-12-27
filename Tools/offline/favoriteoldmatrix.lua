@@ -11,7 +11,7 @@ local NOW = { ["HUD:cdm"] = "Cooldown Manager", ["Cooldown Settings"] = "Cooldow
 	["Error Messages"] = "HUD:interface", ["Group Reveal"] = "HUD:party", ["HUD:raid"] = "HUD:party",
 	["Swing timer"] = "HUD:swingtimer", ["Buffs/debuffs"] = "HUD:buffs", ["Damage Vision Look"] = "Damage Vision",
 	["Emote Vision Style"] = "Emote Vision", ["Plate Icons"] = "Nameplates", ["Nameplate Names"] = "Nameplates",
-	["Chat bubbles"] = "Bubble Style", ["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather",
+	["Chat bubbles"] = "HUD:chat", ["Bubble Style"] = "HUD:chat", ["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather",
 	["Quest Item Style"] = "Quest Vision", ["Roll Style"] = "Roll Vision", ["Range Hint Style"] = "Range Vision",
 	["Player Cast Style"] = "Unit Cast Style", ["Style Quick"] = "Style General",
 	-- (Pages still there: as they are.)

@@ -1,6 +1,5 @@
--- Style Studio frames: Names (the Name Style page, Options.lua's CreateNameStylePanel)
--- and Chat bubbles (the Bubble Style page, Style/BubbleStyle.lua). Every look setting
--- each page had, by its db key (Tools/style-studio/plan.md section 8).
+-- Style Studio frames: Names (the Name Style page, Options.lua's CreateNameStylePanel).
+-- Every look setting the page had, by its db key (Tools/style-studio/plan.md section 8).
 --
 -- Names' variants are Name Style's rows (ns.NAME_ROWS: Default, then each kind), each
 -- setting a field over nameLook<row><setting> (Default: plateName<setting>): it shows
@@ -584,75 +583,6 @@ ns.StyleFrame("names", {
 	},
 })
 
--- Chat bubbles -------------------------------------------------------------------------
-local function Boxed(db) return db.bubblesBack ~= "none" end
-local function Own(db) return db.bubblesBack == "dark" or db.bubblesBack == "custom" end
-
--- The outline: 0 none, 1 thin, 2 thick, 3 thick with a drop shadow (-1 General's):
--- read as Outline (Thick for 3) and Shadow (On for 3), each writing the one key.
-local OUTLINE = {
-	get = function() local v = ns.GetDB().bubblesOutline if v == 3 then return 2 end return v end,
-	set = function(value)
-		local db = ns.GetDB()
-		if value == 2 and db.bubblesOutline == 3 then return end -- (Thick kept with its shadow)
-		db.bubblesOutline = value
-	end,
-	default = ns.DEFAULTS.bubblesOutline,
-}
-local SHADOW = {
-	get = function() return ns.GetDB().bubblesOutline == 3 and "on" or "game" end,
-	set = function(value)
-		local db = ns.GetDB()
-		if value == "on" then db.bubblesOutline = 3 elseif db.bubblesOutline == 3 then db.bubblesOutline = 2 end
-	end,
-	default = "game",
-}
-local outlineProp = R.Outline("bubblesOutline", { tip = L["A black outline around the letters so they stand out."] })
-outlineProp.key = Guarded(OUTLINE)
-local shadowProp = R.Shadow(Guarded(SHADOW), { tip = L["A drop shadow behind the letters, with a thick outline."],
-	test = function(db) return db.bubblesOutline == 2 or db.bubblesOutline == 3 end })
-do -- (No None: without a thick outline it's the game's shadow.)
-	local options = shadowProp.options
-	shadowProp.options = function()
-		local list = {}
-		for _, o in ipairs(options()) do if o[1] ~= "none" then list[#list + 1] = o end end
-		return list
-	end
-end
-
-ns.StyleFrame("bubbles", {
-	label = L["Chat bubbles"], band = "Interface", sub = "Info", subRank = 1, page = "Bubble Style", switch = "bubblesStyle",
-	refresh = function() if ns.RefreshBubbleStyle then ns.RefreshBubbleStyle() end end,
-	preview = function(parent, width) return ns.MakeBubblePreview(parent, width) end,
-	parts = {
-		{ id = "bubble", label = L["Bubble"], region = function(p) return p.say end, groups = {
-			R.Group("Border", R.Border("bubblesEdge", { test = Own, tip = L["The outline around Dark or Custom bubbles."] })),
-			R.Group("Background",
-				R.Color("bubblesBack", L["Background"], {
-					{ "game", L["The game's"], L["The game's own bubble."] },
-					{ "dark", L["Dark"], L["A flat dark bubble."] },
-					{ "custom", L["Custom"], L["A flat bubble in a color of your own."] },
-					{ "none", L["None"], L["Just the words, with no bubble. An outline makes them easier to read."] },
-				}, { "bubblesBackR", "bubblesBackG", "bubblesBackB" }, "custom"),
-				R.Slider("bubblesAlpha", L["Opacity"], 20, 100, 5, "%", { scale = 100, tip = L["How see-through the bubble is."],
-					test = Boxed })),
-		} },
-		{ id = "words", label = L["Words"], region = function(p) return p.say and p.say.text end, groups = {
-			R.Group("Text",
-				R.Font("bubblesFont", { tip = L["The font for bubble text."] }),
-				R.Slider("bubblesTextScale", L["Size"], 50, 200, 5, "%", { scale = 100,
-					tip = L["How big the words are, next to their usual size."] }),
-				outlineProp,
-				shadowProp),
-		} },
-		{ id = "tail", label = L["Tail"], region = function(p) return p.SayTail and p:SayTail() end, groups = {
-			R.Group("Look",
-				R.Switch("bubblesTail", L["Tail"], { tip = L["Shows the little point under the bubble, pointing at who's talking."],
-					test = Boxed })),
-		} },
-	},
-})
-
 -- The pages' folder tabs' switches, kept (a tab is a container: off, every setting
 -- on it reads off, ns.StyleLook / ns.MasterOff): each the first row of its parts,
 -- their keys mastered under it as ns.TabContainer / MapTabContainers had them (the
@@ -695,9 +625,6 @@ local function TabSwitch(frameId, partIds, tabKey, pageKey, label, tip, keys, sh
 	end
 	ns.SetPageMaster(keys or mastered, tabKey)
 end
-TabSwitch("bubbles", { "bubble", "words", "tail" }, "tabOn:Bubble Style/page:1", "bubblesStyle", L["Bubbles"],
-	L["Turns the bubbles' look on or off: off, they look as the game draws them."], nil)
-ns.SetPageMaster({ "bubblesOutline" }, "tabOn:Bubble Style/page:1") -- (its two rows' field)
 -- (Name Style's two tabs' switches, WoW Forever: the tabs are gone since 2026-12-25, one page
 -- (Plates/NamePage.lua), but a player who turned one off still has it off: Size and distance's switch there.)
 if not ns.isRetail then

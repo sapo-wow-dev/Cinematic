@@ -320,7 +320,7 @@ local OFF_UNTIL_PICKED = {
 	"cameraModes", "shoulderCam", "skyrideCam",
 	"visualEffects", "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic",
 	"styleGeneral", "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle", "plateNameStyle",
-	"plateCastStyle", "bubblesStyle", "irStyle", "minimapStyle", "combatTextStyle",
+	"plateCastStyle", "irStyle", "minimapStyle", "combatTextStyle",
 	"handleHealVision", "damageVision", "lowHealth", "questVision", "rollWindow", "teleportVision", "deathScreen",
 	"duelPlates", "emoteVision", "cards", "windGuide", "craftVision", "handleRangeHint",
 	"handleQuality", "handleFishing", "handleHunter", "handleDruid",
@@ -574,7 +574,6 @@ local function SettingsChanged(oneSetting)
 	if ns.BuildManagedList then ns.BuildManagedList() end
 	if ns.ForgetCombatShown then ns.ForgetCombatShown() end -- (the kept Show in list: Frames.lua)
 	if ns.plates and ns.plates.seen then ns.plates.seen.at = nil end -- (the plates' pass in full next: Effects.lua)
-	if ns.RefreshBubbleStyle then ns.RefreshBubbleStyle() end
 	if ns.ApplyUnitFrameParts then ns.ApplyUnitFrameParts() end
 	if ns.RefreshActionBarStyle then ns.RefreshActionBarStyle() end
 	if ns.RefreshMinimapStyle then ns.RefreshMinimapStyle() end

@@ -306,6 +306,7 @@ lines as before; the emote card at the same place before and after. Changed: `sp
 
 Gone: the page's switch (`handleBubbles`), when Say, Yell, Party and NPCs show (`bubble:*` rows, `bubbles<Kind>Always`) and Keep bubbles on screen
 (`bubblesOffTop`). The game's own chat bubble options decide again. **Stays:** the look (`bubblesStyle`, Style > Chat Bubbles), which never needed the page.
+(The look and its page went too, 2026-12-27, the user: "Remove the look too".)
 
 **Who notices.** The switch ships off, but the **Cinema** and **Shoulder Cam** setups turn it on (through `pure-chat`, for speech from behind you).
 

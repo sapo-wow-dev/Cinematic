@@ -52,8 +52,8 @@ P.pages.home.more:Click()
 Same("More opened", P.view, "more")
 Check("the first view's choices gone", not P.caps:IsShown())
 Check("no strip there", not P.strip:IsShown())
-Same("start: every row here", #P.rows, ns.PageMade("Name Style") and 12 or 11)
-Same("More: the parts with no sample", #P.pages.more.parts, 6)
+Same("start: every row here", #P.rows, ns.PageMade("Name Style") and 11 or 10)
+Same("More: the parts with no sample", #P.pages.more.parts, 5)
 Check("the plate and the names side by side", P.pieces[5].id == "plate" and P.pieces[6].id == "name")
 local function Row(id) for _, row in ipairs(P.rows) do if row.part.id == id then return row end end end
 P.PickTheme("codex")
@@ -110,7 +110,6 @@ Same("another theme: my own kept", db.ufHealthColor, "class")
 Same("another theme: my own texture kept", db.ufTexture, codexTexture)
 Is("another theme: still my own", "Unit Frames", "own")
 Is("another theme: Off stays off", "Tooltips", "off")
-Is("another theme: bubbles, once one with tooltips, on it", "Chat Bubbles", "theme")
 
 -- Back on the theme, and My own again: mine come back.
 Pick("Unit Frames", "theme")

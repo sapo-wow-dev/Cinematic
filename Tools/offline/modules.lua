@@ -79,7 +79,7 @@ local SPECS = {
 			"from @Style/QuestItemStyle.lua", "from @Style/RangeHintStyle.lua",
 			"from @Style/Studio/", "from @Style/TintStyle.lua" },
 		pages = { "Style Themes", "Style Overrides", "Interface Recolor", "Unit Style", "Personal Style", "Raid Style",
-			"Action Style", "Combat Text Style", "Nameplate Style", "Name Style", "Bubble Style", "Tooltip Style",
+			"Action Style", "Combat Text Style", "Nameplate Style", "Name Style", "Tooltip Style",
 			"Minimap Style" }, -- (Name Style a Style page again, 2026-12-10: Tools/audits/2026-12-10-name-style-back-in-style.md)
 		-- (Pages that stay while it's left out: the Visions' looks, each reached
 		-- from its Vision's palette: 2026-12-06, Tools/audits/2026-12-06-vision-looks-without-style.md.)
@@ -93,7 +93,7 @@ local SPECS = {
 		-- should not show in the left nav when not loaded".)
 		general = "Style General", box = "Load Style", ask = "Style", unloaded = true,
 		setting = { "tooltipFont", "friz" },
-		demos = { "combatText" }, -- (the bubbles demo is Chat Bubbles', an Interface page)
+		demos = { "combatText" },
 		switch = "styleGeneral",
 	},
 	atmosphere = {

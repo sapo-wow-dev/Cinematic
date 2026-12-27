@@ -20,7 +20,7 @@ InCombatLockdown = function() return false end
 pcall(ns.SetProfile, "Cinema")
 
 local PAGES = { "ufStyle", "prdStyle", "rfStyle", "abStyle", "cdmStyle", "combatTextStyle", "handlePlateStyle",
-	"bubblesStyle", "tooltipStyle", "minimapStyle" }
+	"tooltipStyle", "minimapStyle" }
 -- (Combat Text's defaults draw ours: its game's look is every "By" the game's.)
 local GAME = { combatTextDamageBy = "game", combatTextHealBy = "game", combatTextPetBy = "game" }
 

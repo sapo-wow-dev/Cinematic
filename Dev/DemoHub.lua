@@ -153,7 +153,7 @@ local TOURS = {
 		"Cooldown Manager", "HUD:swingtimer", "Tooltips", "Cursor Hide", "Nameplates" } },
 	-- (Every look in the Style hub since 2026-11-17: the Interface's frames', the Visions', Atmosphere's.)
 	{ "tour-style", "Style", { "Style General", "Interface Recolor", "Unit Style", "Personal Style", "Raid Style",
-		"Action Style", "Nameplate Style", "Name Style", "Combat Text Style", "Bubble Style",
+		"Action Style", "Nameplate Style", "Name Style", "Combat Text Style",
 		"Tooltip Style", "Visions Style", "Vitals Style" } },
 	{ "tour-camera", "Camera", { "Cameras", "Scenes", "Camera Scripts", "My Shots" } },
 	{ "tour-look", "Atmosphere", { "Effects", "Tint", "Tint Zones", "Letterbox", "Weather", "Screen Effects", "Tint Style", "Graphics+", "Audio" } },

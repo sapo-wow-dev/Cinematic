@@ -338,29 +338,6 @@ ns.WhenAddonLoads("ElvUI", function()
 		end,
 		onPick = function() if ns.RefreshTooltipStyle then ns.RefreshTooltipStyle() end end })
 
-	ns.AddConflict({ key = "style:bubbles", addon = "ElvUI", label = "Chat bubble look", group = "style",
-		noBoth = true, styleSwitch = "bubblesStyle",
-		about = "How chat bubbles look: the Interface hub's Chat Bubble Style page, or ElvUI's bubbles",
-		theirs = function()
-			local option = Private("general", "chatBubbles")
-			return option ~= nil and option ~= "disabled"
-		end,
-		ours = function() return ns.StyleOn("bubblesStyle") end,
-		hide = function()
-			local list = {}
-			local all = C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles and C_ChatBubbles.GetAllChatBubbles()
-			for _, bubble in pairs(type(all) == "table" and all or {}) do
-				if type(bubble) == "table" and ns.Reachable(bubble) then
-					local holder = bubble:GetChildren()
-					if type(holder) == "table" and ns.Reachable(holder) then
-						list[#list + 1] = holder
-					end
-				end
-			end
-			return Backdrops(list)
-		end,
-		onPick = function() if ns.RefreshBubbleStyle then ns.RefreshBubbleStyle() end end })
-
 	-- Its Loot Roll (bars of its own for group loot rolls) against Roll
 	-- Vision's window (RollWindow.lua). Ours: its bars held hidden.
 	ns.AddConflict({ key = "rolls", addon = "ElvUI", label = "Loot roll window", group = "windows",

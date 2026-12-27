@@ -175,7 +175,7 @@ ns.TestKit.Define({
 			Refresh()
 			r:Sleep(1)
 			r:Log("The game's: pages on: " .. OnList())
-			for _, key in ipairs({ "ufStyle", "prdStyle", "rfStyle", "abStyle", "tooltipStyle", "bubblesStyle" }) do
+			for _, key in ipairs({ "ufStyle", "prdStyle", "rfStyle", "abStyle", "tooltipStyle" }) do
 				r:Verdict(not ns.StyleOn(key) or ns.StylePageChanges(key), ("%s %s with The game's (changes: %s)"):format(key,
 					ns.StyleOn(key) and "On" or "Off", tostring(ns.StylePageChanges(key))))
 			end

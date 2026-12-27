@@ -40,12 +40,11 @@ local CHANGE = {
 	cdmStyle = { "cdmRingScale", 1.6 },
 	combatTextStyle = { "combatTextDamageBy", "ours" },
 	handlePlateStyle = { "plateAuraNumbers", false },
-	bubblesStyle = { "bubblesBack", "dark" },
 	tooltipStyle = { "tooltipBack", "dark" },
 	minimapStyle = { "mmSquare", true },
 }
 local PAGES = { "ufStyle", "prdStyle", "rfStyle", "abStyle", "cdmStyle", "combatTextStyle", "handlePlateStyle",
-	"bubblesStyle", "tooltipStyle", "minimapStyle" }
+	"tooltipStyle", "minimapStyle" }
 
 -- (Combat Text's defaults draw ours: its game's look is every "By" the game's.)
 local GAME = { combatTextDamageBy = "game", combatTextHealBy = "game", combatTextPetBy = "game" }

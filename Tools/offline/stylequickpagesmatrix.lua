@@ -21,7 +21,7 @@ C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
 InCombatLockdown = function() return false end
 pcall(ns.SetProfile, "Cinema")
 
-local PAGES = { "ufStyle", "rfStyle", "prdStyle", "tooltipStyle", "bubblesStyle", "abStyle", "plateCastStyle",
+local PAGES = { "ufStyle", "rfStyle", "prdStyle", "tooltipStyle", "abStyle", "plateCastStyle",
 	"questTalkStyled", "questItemStyle", "rollStyle", "minimapStyle", "handlePlateStyle" }
 local FIELDS = {
 	font = function() return ns.ThemeQuickField("styleFont") end,

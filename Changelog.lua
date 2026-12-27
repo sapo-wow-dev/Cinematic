@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-27", title = "Chat bubbles look like the game's",
+		text = "The Chat Bubbles page is gone from Style. If you or a theme had changed how bubbles look, " ..
+			"they're back to the game's own look." },
 	{ date = "2026-12-26", page = "Standard Frames", title = "Interface: every page is one list",
 		text = "Each line says when its frame shows, with a picture on top that shows the result. " ..
 			"Click a line to change it. Your settings are kept." },
@@ -27,7 +30,7 @@ ns.CHANGELOG_FEATURES = {
 	{ date = "2026-12-26", page = "Card Vision", title = "Card Vision's new page",
 		text = "Every card on one page, with a picture on top that shows each change. Click a card to change its look, " ..
 			"or drag its words where you want them. Your cards look as they did." },
-	{ date = "2026-12-26", page = "Bubble Style", title = "Chat bubbles",
+	{ date = "2026-12-26", title = "Chat bubbles",
 		text = "Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles. " ..
 			"Bubbles for speech from behind you are gone." },
 	{ date = "2026-12-26", page = "Card Vision", client = "forever", title = "Pet ability card",

@@ -5,7 +5,6 @@ Textures/Themes/Shapes/:
 Panel<Name>.tga and Panel<Name>Edge.tga: a panel's fill and its line, 128x128, white
 on clear, drawn as nine pieces whose corners are a quarter each (ns.DressThemeSlice);
 twice the size they're drawn at, so a corner stays smooth at any UI scale.
-Tail.tga and TailEdge.tga: a chat bubble's tail and the line down its sides, 128x128.
 Bar<Name>.tga: a mask for a bar, 256x32, white on clear: what's clear is cut away.
 Portrait<Name>.tga and Portrait<Name>Ring.tga: a portrait's mask and the line
 round it, 128x128, white on clear. Portrait<Name>Ring2 to 4.tga: the same line worn
@@ -142,23 +141,6 @@ def panels():
         draw(ImageDraw.Draw(big), SS * 2)
         save(big.resize((128, 128), Image.LANCZOS), "Panel" + name)
         save(outline(big, 4).resize((128, 128), Image.LANCZOS), "Panel" + name + "Edge")
-
-
-def tail():
-    # (Its fill breaks the panel's bottom line and its side lines carry on from there.)
-    # (Drawn at 4 times its 24x18 size in the game, then squared up for the file.)
-    w, h = 96, 72
-    big = Image.new("L", (w * SS, h * SS), 0)
-    poly([(2, 0), (94, 0), (48, 70)])(ImageDraw.Draw(big), SS)
-    save(big.resize((128, 128), Image.LANCZOS), "Tail")
-    # (From its very top: that sits level with the top of the panel's line.)
-    for name, width in (("TailEdge", 16), ("TailEdgeThin", 8)):
-        side = Image.new("L", (w * SS, h * SS), 0)
-        d = ImageDraw.Draw(side)
-        for a, b in (((2, 0), (48, 70)), ((94, 0), (48, 70))):
-            d.line([(a[0] * SS, a[1] * SS), (b[0] * SS, b[1] * SS)], fill=255, width=width * SS)
-        side = ImageChops.multiply(side, big)
-        save(side.resize((128, 128), Image.LANCZOS), name)
 
 
 # Bars: 256x32. A mask stretches with its bar, so the ends are drawn long.
@@ -732,7 +714,6 @@ def main():
     eye_back()
     bars()
     panels()
-    tail()
     for name, draw in (("Capsule", bar_capsule),
                        ("Chisel", bar_chisel),
                        ("Soft", bar_soft), ("Bevel", bar_bevel)):

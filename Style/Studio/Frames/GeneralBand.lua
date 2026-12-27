@@ -69,7 +69,7 @@ ns.StyleFrame("general", {
 		{ id = "shapes", label = L["Panels and buttons"], groups = {
 			R.Group("Look",
 				R.Drop(ns.ThemeQuickField("stylePanel"), L["Panel shape"], PANEL_SHAPES,
-					{ default = FieldReset, tip = L["The outline of tooltips, chat bubbles, dialogue and roll panels."] }),
+					{ default = FieldReset, tip = L["The outline of tooltips, dialogue and roll panels."] }),
 				-- (The Action Bars page's Shape row, ActionBarStyle.lua.)
 				R.Choice(ns.ThemeQuickField("abShape"), L["Button shape"], ns.ActionShapes(),
 					{ default = FieldReset, tip = L["The shape of the action buttons."] }),

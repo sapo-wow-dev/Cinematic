@@ -121,7 +121,7 @@ Check("aggro clear: pulls forgotten, DONE", done and done:find("1 pass, 0 fail, 
 -- (No page's preview is made at login: a page that still has one, made as opening it would, as pagestate.lua
 -- does, 2026-12-26.)
 for _, entry in ipairs(ns.lazySettingsPages or {}) do
-	if entry.name == "Bubble Style" and not entry.made then pcall(entry.Make, "kitbatch7") end
+	if entry.name == "Vitals Style" and not entry.made then pcall(entry.Make, "kitbatch7") end
 end
 local preview = (ns.STYLE_PREVIEWS or {})[1]
 if preview then

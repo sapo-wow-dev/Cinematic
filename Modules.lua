@@ -226,7 +226,7 @@ ns.MODULE_STAND_INS = {
 	-- page off. The swipe texture the cooldown text uses either way.)
 	style = {
 		StyleOverride = Nothing, StyleOverrideText = Nothing, ThemePanel = Nothing, ThemeRing = Nothing, ThemeOrnament = Nothing,
-		ThemeTailArt = Nothing, HideThemeSlice = Nothing, ThemeNoSnap = Nothing, DressThemeGrain = Nothing,
+		HideThemeSlice = Nothing, ThemeNoSnap = Nothing, DressThemeGrain = Nothing,
 		DressThemeCorners = Nothing, RefreshQuestTrackerStyle = Nothing, RestoreStyleThemeBackup = Nothing,
 		RestoreDeletedStyleTheme = Nothing, DressThemeSlice = No, PlateLooksOn = No, PlateLookNow = No,
 		ActiveStyleTheme = function() return {} end, StyleThemeBackups = function() return {}, {} end,

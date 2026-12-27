@@ -1,5 +1,5 @@
--- /cine debug gradtest palettepop palettepage (Dev/GradientTest.lua) itself, in pretend time in the Menu Lab's window:
--- both places the color palette opens, on the real pages, before the game sees it.
+-- /cine debug gradtest palettepop (Dev/GradientTest.lua) itself, in pretend time in the Menu Lab's window: the color
+-- palette's pop-up before the game sees it. (Its box under a page's color row: Chat Bubbles' was the last, gone 2026-12-27.)
 --   python -I Tools/offline/run.py Tools/offline/colorpalettekit.lua [client] [language]
 -- luacheck: ignore 111 112 113 121 122 211 212 431
 local client = arg and arg[1] or ...
@@ -28,8 +28,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	StaticPopup_Visible, StaticPopup_Hide = function() end, function() end
 	ns.PadTestBox, ns.PadTestBoxHide = function() end, function() end
 	ns.IsCineModeOn = function() return false end
-	local was = { ns.db.bubblesBack, ns.db.bubblesBackR, ns.db.colorRecent }
-	ns.HandleSlash("debug gradtest palettepop palettepage")
+	local was = ns.db.colorRecent
+	ns.HandleSlash("debug gradtest palettepop")
 	local log, done
 	for _ = 1, 4000 do
 		now = now + 0.05
@@ -48,7 +48,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	end
 	for _, line in ipairs(log or {}) do print("  | " .. line:sub(1, 200)) end
 	if not (done and done:find(" 0 fail", 1, true)) then fails = fails + 1 print("FAIL " .. tostring(done)) end
-	if ns.db.bubblesBack ~= was[1] or ns.db.bubblesBackR ~= was[2] or ns.db.colorRecent ~= was[3] then
+	if ns.db.colorRecent ~= was then
 		fails = fails + 1
 		print("FAIL your settings weren't put back")
 	end
@@ -56,6 +56,6 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	print((fails == 0 and "PASS" or "FAIL") .. " colorpalettekit " .. client)
 end
 local out = "Tools/style-lab/out/colorpalettekit-" .. client .. ".json"
-assert(loadfile("Tools/style-lab/menu_dump.lua"))(client, out, "only=bubble style,on=styleGeneral,on=bubblesStyle" .. (lang and ",lang=" .. lang or ""))
+assert(loadfile("Tools/style-lab/menu_dump.lua"))(client, out, "only=tooltip style,on=styleGeneral,on=tooltipStyle" .. (lang and ",lang=" .. lang or ""))
 os.remove(out)
 if fails > 0 then os.exit(1) end

@@ -1875,7 +1875,6 @@ local function ResetPage(content, only)
 	if resetHooks[content] then resetHooks[content]() end
 	if ns.InvalidateSceneGroups then ns.InvalidateSceneGroups() end -- (the Scenes page's rows, changed in place)
 	if ns.RefreshTint then ns.RefreshTint() end
-	if ns.RefreshBubbleStyle then ns.RefreshBubbleStyle() end
 	if ns.ApplyUnitFrameParts then ns.ApplyUnitFrameParts() end
 	if ns.RefreshActionBarStyle then ns.RefreshActionBarStyle() end
 	if ns.RefreshMinimapStyle then ns.RefreshMinimapStyle() end
@@ -4995,7 +4994,6 @@ do
 			-- Default, Layout, Auras and Cast Bars were pages here till 2026-12-24: all on Nameplate Style.)
 			{ "Nameplate Marks", "Interface\\Icons\\Ability_Marksmanship", label = "Smart", tabOf = "Nameplates", look = "Smart" },
 			{ "Name Style", "Interface\\Icons\\INV_Misc_Note_02", label = "Names", tabOf = "Nameplates", look = "Name Style" },
-			{ "Bubble Style", "Interface\\Icons\\Ability_Warrior_RallyingCry", label = "Chat Bubbles", tabOf = "HUD:chat", look = "Chat Bubbles" },
 			{ "Tooltip Style", "Interface\\Icons\\INV_Misc_Note_05", label = "Tooltips", tabOf = "Tooltips", look = "Style" },
 			{ "Minimap Style", "Interface\\Icons\\INV_Misc_Map02", label = "Minimap", tabOf = "HUD:minimap", look = "Style" },
 			-- (Combat Text and Text on You: Info's Combat Text icon 2026-12-05 to
@@ -16990,7 +16988,7 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	-- (Show and Show Advanced, one page each since 2026-12-26: UI/ShowPages.lua. Its line: ns.ShowOldPage.)
 	["Personal Resources"] = "HUD:units", ["PRD Keep Up"] = "HUD:prd", ["Group Reveal"] = "HUD:party", ["HUD:raid"] = "HUD:party",
 	["Minimap"] = "HUD:minimap", ["Quest tracker"] = "HUD:quests", ["Quest QoL"] = "HUD:quests", ["Chat"] = "HUD:chat",
-	["Chat bubbles"] = "Bubble Style", ["Timers"] = "HUD:combat", ["Buffs/debuffs"] = "HUD:buffs", ["Info bars"] = "HUD:interface",
+	["Chat bubbles"] = "HUD:chat", ["Bubble Style"] = "HUD:chat", ["Timers"] = "HUD:combat", ["Buffs/debuffs"] = "HUD:buffs", ["Info bars"] = "HUD:interface",
 	["Nameplate Names"] = "Nameplates", ["Plate Icons"] = "Nameplates",
 	["Error Messages"] = "HUD:interface", ["Swing timer"] = "HUD:swingtimer",
 	["Addons"] = "Advanced Frames", ["Addons General"] = "Advanced Frames" }
@@ -17667,10 +17665,6 @@ ns.OnLanguage(function()
 	if ns.CreateVitalsStylePanel then -- (LowHealth.lua)
 		ns.CreateVitalsStylePanel(ns.lowHealthKit) -- (a Style hub page, a Vision's look: made with Style left out too, its palette the way in)
 		Lap("CreateVitalsStylePanel")
-	end
-	if ns.CreateBubbleStylePanel then -- (BubbleStyle.lua)
-		ns.CreateBubbleStylePanel(ns.lowHealthKit)
-		Lap("CreateBubbleStylePanel")
 	end
 	if ns.CreateConflictsPanel then -- (Conflicts.lua)
 		ns.CreateConflictsPanel(ns.lowHealthKit)

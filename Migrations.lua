@@ -2386,8 +2386,9 @@ STEPS[#STEPS + 1] = function()
 	end
 	-- The Style hub's pages are on to start with now (their defaults look
 	-- as the page off did: the switch is there to compare). Once.
+	-- (Chat Bubbles' left out since its look went, 2026-12-27: unread, it stays as saved.)
 	if not ns.db.stylePagesOnV1 then
-		for _, key in ipairs({ "letterboxStyle", "questItemStyle", "rollStyle", "plateCastStyle", "bubblesStyle" }) do
+		for _, key in ipairs({ "letterboxStyle", "questItemStyle", "rollStyle", "plateCastStyle" }) do
 			ns.db[key] = true
 		end
 		ns.db.stylePagesOnV1 = true

@@ -117,27 +117,12 @@ Check("3 and the light over one", ns.IsLeftAloneFrame(outline1.shine))
 Check("3 its chat bubble over a game bubble left alone", ns.IsLeftAloneFrame(bubbleCopy))
 Check("3 a frame of nobody's isn't", not ns.IsLeftAloneFrame(CreateFrame("Frame", nil, UIParent)))
 
--- 4. Its chat part on: the Chat Bubble Style page isn't made (its icon,
--- Chat's tab, the off-screen bubbles' Style button, Style General's row)
--- and the look stands aside for good (its copies hide the game's bubble ours
--- is on), with no Conflicts row. (The user, 2026-11-25.) Without it, the page
--- is there: Tools/offline/findcheck.lua finds Bubble Style's settings.
-ns.db.styleGeneral, ns.db.bubblesStyle = true, true
+-- 4. Its chat part on: nothing of ours on its bubbles (our bubble look went
+-- 2026-12-27: Tools/offline/bubblesgonematrix.lua), no Conflicts row for them.
+ns.db.styleGeneral = true
 Check("4 its chat part on: will load", ns.AddonWillLoad("DaylightUI_Chat") == true)
 Check("4 an addon that's off: won't", ns.AddonWillLoad("DaylightUI_Bags") == false)
-Check("4 the page left out", ns.PageGone("Bubble Style") == true)
-Check("4 no Bubble Style page made", not (ns.HasOptionsPage and ns.HasOptionsPage("Bubble Style")),
-	ns.HasOptionsPage and tostring(ns.HasOptionsPage("Bubble Style")) or "no HasOptionsPage")
-local chatTab = false
-for _, tab in ipairs(ns.ShowInTabs("chat")) do
-	if tab[2] == "Bubble Style" then chatTab = true end
-end
-Check("4 no Bubble Style tab on the Chat icon", not chatTab)
-Check("4 its bubble settings not found by search", ns.FindEntryOf("bubblesFont") == nil)
-Check("4 our look stands aside", ns.StyleOn("bubblesStyle") == false)
-local gone = ns.StylePageGone("bubblesStyle")
-Check("4 for DaylightUI", gone ~= nil and gone.addon == "DaylightUI", gone and gone.addon)
-Check("4 another Style page as before", ns.StylePageGone("tooltipStyle") == nil)
+Check("4 the tooltip look doesn't stand aside for good", ns.StylePageGone("tooltipStyle") == nil)
 local bubbleRow
 for _, each in ipairs(ns.CONFLICTS) do
 	if each.key == "style:bubbles" and each.addon == "DaylightUI" then bubbleRow = each end

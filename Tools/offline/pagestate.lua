@@ -55,7 +55,7 @@ Check("a kit test, the old command gone", ns.TestKit.Has("pagestate") ~= nil and
 
 -- (A page with a preview that pops out, made now as opening it would: Combat Text's has a stage since 2026-12-25.)
 for _, entry in ipairs(ns.lazySettingsPages or {}) do
-	if entry.name == "Bubble Style" and not entry.made then pcall(entry.Make, "pagestate test") end
+	if entry.name == "Vitals Style" and not entry.made then pcall(entry.Make, "pagestate test") end
 end
 -- 1. No preview on screen: it asks, and waits.
 for _, preview in ipairs(ns.STYLE_PREVIEWS or {}) do

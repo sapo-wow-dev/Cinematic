@@ -7,7 +7,7 @@
 -- It sets its frames' alpha all the time (target changes, combat, mouseover):
 -- its own frames are hooked, and game frames it sets are checked every frame.
 -- Its Skyriding HUD follows the Encounter bar row, its Mythic+ tools get rows
--- of their own, and its tooltip, chat bubble and minimap looks, its AFK
+-- of their own, and its tooltip and minimap looks, its AFK
 -- screen, its action buttons' texts and its group frames (Heal Vision) each
 -- have an Addon Conflicts row against Cinematic's. What the addon kit finds
 -- different with it loaded is declared near the end (ns.AddonKitExpect).
@@ -1013,26 +1013,6 @@ local function TooltipSkinParts(tooltip, out)
 	end
 end
 
--- Its chat bubbles: unnamed frames of its own on UIParent (each with its
--- back and text), shown over the game's. Looked for again only when
--- UIParent's number of children changes.
-local bubbleFrames, bubbleCount = {}, -1
-local function BubbleFrames()
-	local count = UIParent:GetNumChildren()
-	if count == bubbleCount then return bubbleFrames end
-	bubbleCount = count
-	wipe(bubbleFrames)
-	for _, frame in ipairs({ UIParent:GetChildren() }) do
-		if ns.Reachable(frame) and not frame:GetName()
-			and frame:GetFrameStrata() == "HIGH" and frame:GetFrameLevel() == 150
-			and type(frame.bg) == "table" and type(frame.text) == "table"
-			and frame.text.GetObjectType and frame.text:GetObjectType() == "FontString" then
-			bubbleFrames[#bubbleFrames + 1] = frame
-		end
-	end
-	return bubbleFrames
-end
-
 ns.WhenAddonLoads("EllesmereUIBlizzardSkin", function()
 	ns.AddConflict({ key = "style:tooltip", addon = "EllesmereUI", label = "Tooltip look", group = "style",
 		noBoth = true, styleSwitch = "tooltipStyle",
@@ -1055,22 +1035,6 @@ ns.WhenAddonLoads("EllesmereUIBlizzardSkin", function()
 			return list
 		end,
 		onPick = function() if ns.RefreshTooltipStyle then ns.RefreshTooltipStyle() end end })
-
-	ns.AddConflict({ key = "style:bubbles", addon = "EllesmereUI", label = "Chat bubble look", group = "style",
-		noBoth = true, styleSwitch = "bubblesStyle",
-		about = "How chat bubbles look: the Interface hub's Chat Bubble Style page, or EllesmereUI's bubbles",
-		-- (Off unless switched on: its profile's chatBubbles.enabled.)
-		theirs = function()
-			local eui = _G.EllesmereUI
-			local get = type(eui) == "table" and eui.GetActiveProfileData
-			if type(get) ~= "function" then return false end
-			local ok, profile = pcall(get)
-			local bubbles = ok and type(profile) == "table" and profile.chatBubbles
-			return type(bubbles) == "table" and bubbles.enabled == true
-		end,
-		ours = function() return ns.StyleOn("bubblesStyle") end,
-		hide = BubbleFrames,
-		onPick = function() if ns.RefreshBubbleStyle then ns.RefreshBubbleStyle() end end })
 end)
 
 -- Its minimap: the Minimap Style page leaves it as it draws it

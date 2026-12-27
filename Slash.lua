@@ -160,7 +160,6 @@ local function PrintDebugHelp()
 	print("  /cine debug fonts - every font other addons share, and which are left out (no small letters)")
 	print("  /cine debug mirror - the breath, fatigue and Feign Death bars: their parts and settings")
 	print("  /cine debug themecheck - every theme after every other: the frames' parts must come back where the game had them")
-	print("  /cine debug bubbleshot | off - a real chat bubble in each style theme: run it four times, outdoors, it says a line each go")
 	print("  /cine debug chattab - dev copy: a line in a chat tab you haven't selected (Combat Log crafting) must not bring chat up; one run, four rounds (a real whisper too), logs every window's state (again to stop)")
 	print("  /cine debug chatreveal | off - dev copy: a revealed chat line, then you mouse over chat; logs the handoff (with and without a newer line under it)")
 	print("  /cine debug chatdefault [full] - dev copy, test kit: Show just those messages only with the game's own chat (DaylightUI, EllesmereUI...); runs itself, two test lines (your chat, then the other way round); again to stop")
@@ -809,8 +808,6 @@ local function HandleSlash(msg)
 		if ns.VitalsPageDepth then ns.VitalsPageDepth() else ns.Print("Open the Vitals Style page first.") end
 	elseif cmd == "debug" and arg == "themecheck" then
 		ns.ThemeCheck()
-	elseif cmd == "debug" and (arg == "bubbleshot" or arg:match("^bubbleshot ")) then
-		ns.BubbleShots(arg:match("^bubbleshot%s*(.-)$"))
 	elseif cmd == "debug" and (arg == "pageshots" or arg:match("^pageshots ")) then
 		ns.PageShots(arg:match("^pageshots%s*(.-)$"))
 	elseif cmd == "debug" and (arg == "themeshots" or arg:match("^themeshots ")) then

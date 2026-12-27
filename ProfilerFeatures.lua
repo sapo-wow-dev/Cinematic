@@ -201,7 +201,6 @@ local RULES = {
 	{ "Chat", "file", "Chat" },
 	{ "Chat", "file", "ChatCopy" },
 	{ "Chat", "file", "Bubbles" },
-	{ "Chat", "file", "BubbleStyle" },
 	-- Tooltips
 	{ "Tooltips", "prefix", "Tooltip" },
 	{ "Tooltips", "exact", "UpdateTooltip" },

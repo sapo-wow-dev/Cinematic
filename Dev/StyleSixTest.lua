@@ -6,7 +6,7 @@
 -- A kit test (Dev/TestKit.lua), into CinematicDB.styleSixLog. Steps:
 --   1-5  each Style page opened (hands off): Unit Frames and Raid Frames
 --        with their Default row's Look panel opened by its button;
---        Tooltips, Chat Bubbles, Action Bars and Combat Text with
+--        Tooltips, Action Bars and Combat Text with
 --        their panel on the page. Logged: the page shown, the panels
 --        showing, their size and tabs (PASS: opened, a panel showing);
 --   6    you close the settings window (the game won't let addons close it);
@@ -160,8 +160,6 @@ ns.TestKit.Define({
 		-- (Raid Frame Style: one page with no Look panel since 2026-12-26, /cine debug raidstylepage.)
 		{ key = "tooltip", title = "Tooltip Style opened, its Look tabs on the page", seconds = WAIT + 4,
 			handsOff = true, run = RunPage, page = "Tooltip Style" },
-		{ key = "bubble", title = "Chat Bubble Style opened, its Look tabs on the page", seconds = WAIT + 4,
-			handsOff = true, run = RunPage, page = "Bubble Style" },
 		{ key = "combattext", title = "Combat Text Style opened, its Look tabs on the page", seconds = WAIT + 4,
 			handsOff = true, run = RunPage, page = "Combat Text Style" },
 		{ key = "close", title = "the settings closed", run = function(r)
