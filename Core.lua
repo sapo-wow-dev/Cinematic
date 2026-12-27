@@ -193,7 +193,8 @@ local DEFAULTS = {
 	tintStyle = true, -- the Zones page's switch (here, not in Style/TintStyle.lua: Blank Slate's off counts with a part left out)
 	-- The Weather page's Enable Page (2026-11-23: its own icon, out of General),
 	-- and its Style tab's: your color per weather and how fast it blends.
-	weatherPage = true,
+	-- (Off to start with since 2026-12-26, the user: new installs and resets only. Migrations.lua's atmosphereStartV1.)
+	weatherPage = false,
 	-- The Screen Effects page's Enable Page (2026-12-06: its own icon, out of
 	-- General): off, no vignette, glow or haze; their rows keep their settings.
 	screenEffectsPage = true,
@@ -2280,7 +2281,7 @@ local OUTSIDE_CINE = {
 for _, tick in pairs(OUTSIDE_CINE) do DEFAULTS[tick] = true end
 -- (CineMode to start with, 2026-12-18, the user: "the 4 main triple options should be CineMode, new
 -- installs/resets only": the Cameras and Visions headings' ticks. Migrations.lua headersCineV1 keeps
--- them on for players from before. Shoulder, Skyriding and music keep their own, on.)
+-- them on for players from before. Shoulder and Skyriding keep their own, on.)
 ns.HEADER_TICKS = { "outsideCineCameras", "outsideCineHeal", "outsideCineDamage", "outsideCineVitals",
 	"outsideCineQuest", "outsideCineRoll", "outsideCineTeleport", "outsideCineDuel", "outsideCineEmote",
 	"outsideCineCards", "outsideCineDeath", "outsideCineRange", "outsideCineCraft" }
@@ -2289,6 +2290,7 @@ ns.OUTSIDE_CINE = OUTSIDE_CINE
 -- of Cinematic's cameras move the view while CineMode is off. A scene whose
 -- CineMode tick is on still plays, bringing CineMode on with it.
 for _, tick in ipairs(ns.HEADER_TICKS) do DEFAULTS[tick] = false end -- (Cameras' master tick and the twelve Visions')
+DEFAULTS.outsideCineMusic = false -- (Audio too since 2026-12-26, the user. Migrations.lua's atmosphereStartV1)
 local CAMERA_SWITCHES = { shoulderCam = true, skyrideCam = true, cameraControls = true }
 local function OutsideBlocked(db, key)
 	if ns.lastCinematic then return false end
@@ -2868,7 +2870,9 @@ ns.RULE_DEFAULTS[ns.HEAL_VISION_PLATE_ROW] = "not city and not dead"
 -- The Visual Effects page's Glow and Haze (2026-11-23, the user: "just call it
 -- glow and make the default show in only in Inns, same thing with camera
 -- haze"): where they showed before they had rows, now rules you can change.
-ns.RULE_DEFAULTS["effect:inn"] = "inn and indoors"
+-- (The Glow's "inn and indoors" before 2026-12-26, the user: "the default CQL should just be inn". Players from
+-- before keep it: Migrations.lua's atmosphereStartV1.)
+ns.RULE_DEFAULTS["effect:inn"] = "inn"
 ns.RULE_DEFAULTS["effect:haze"] = "camera"
 -- The Weather page's screen effects (WeatherFX.lua): with their weather.
 ns.RULE_DEFAULTS["effect:frost"] = "snow"

@@ -717,6 +717,7 @@ CHANGED cardAlign_rested: "center" -> "default" | only where the card's old Sett
 DROPPED tabOn:Range Vision/page:1 | Range Vision's old Alerts tab switch, gone with the tab: a saved true reads as on, a saved off is the page's own switch now (rangePageV1). The user, 2026-12-26: "Yes, page switch off"
 CHANGED handleRangeHint: true -> false | only where its old Alerts tab was off, so nothing of it ran: the page's switch says so now, and turns it back on (rangePageV1). The user, 2026-12-26: "Yes, page switch off"
 CHANGED tabOn:Range Vision/page:1: false -> true | the old Alerts tab's off, carried to the page's own switch (the line above). The user, 2026-12-26: "Yes, page switch off"
+DROPPED whySorted | the /cine why list's Sort by status button, gone with its tabs: the list is grouped as the Interface pages now, and nothing reads it. The user, 2026-12-26: "Yes, add it"
 
 UPDATE weatherRowsV1 | keeps what they see: the Weather page has a row per weather, and the one color, Heavier weather and Shorter view they had go onto each of the three as they were; frost, rain on the lens and lightning in use keep their full strength in light weather, and the old fades until Fade in is moved. Tools/offline/weatherrows.lua, 4096 mixes. The user, 2026-12-26: "Mock, then build"
 DROPPED weatherTint | carried onto each weather's own (weatherRowsV1). The user, 2026-12-26: "Mock, then build"
@@ -743,3 +744,4 @@ NEW ON weatherRainLensFlat | only where they had that effect on: as strong in li
 NEW ON weatherLightningFlat | only where they had that effect on: as strong in light weather as it was (weatherRowsV1). The user, 2026-12-26: "Mock, then build"
 NEW ON weatherOldFades | only where they had frost, rain on the lens or Shorter view on: it comes and goes as fast as it did (weatherRowsV1). The user, 2026-12-26: "Mock, then build"
 
+UPDATE atmosphereStartV1 | changes nothing for them: Weather starts off, Audio on CineMode and the Glow's rule just "inn", for new installs and Resets; this writes the old start (Weather on, Audio outside CineMode too, "inn and indoors") wherever a player's settings, saved profiles, reset points and backups say nothing. The user, 2026-12-26: "all new installs/resets only"

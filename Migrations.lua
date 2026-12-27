@@ -10747,6 +10747,43 @@ STEPS[#STEPS + 1] = function()
 	ns.db.weatherRowsV1 = true
 end
 
+-- Atmosphere's start since 2026-12-26 (the user: new installs and Resets only): Weather off, Audio on CineMode (its tick
+-- for outside it off), and the Glow's rule just "inn". A player from before keeps the old start wherever nothing's said:
+-- live settings, saved profiles and reset points (by their built-in's old base), backups and older shared codes (stored
+-- against the defaults). Tools/offline/atmospherestart.lua. Cost: once ever, a base per copy.
+local ATMOSPHERE_OLD = { weatherPage = true, outsideCineMusic = true }
+local GLOW_ROW, GLOW_OLD = "effect:inn", "inn and indoors"
+function ns.AtmosphereStartForImport(store, base)
+	if type(store) ~= "table" then return end
+	for key, old in pairs(ATMOSPHERE_OLD) do
+		if store[key] == nil then
+			if base and base[key] ~= nil then store[key] = base[key] else store[key] = old end
+		end
+	end
+	-- (A copy with no rules of its own went by its base's: those, all of them, with the Glow's old one.)
+	if type(store.frameRules) ~= "table" then
+		local rules = {}
+		for key, rule in pairs(base and type(base.frameRules) == "table" and base.frameRules or ns.RULE_DEFAULTS) do rules[key] = rule end
+		rules[GLOW_ROW] = GLOW_OLD
+		store.frameRules = rules
+	elseif store.frameRules[GLOW_ROW] == nil then
+		store.frameRules[GLOW_ROW] = GLOW_OLD
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.atmosphereStartV1 then return end
+	if not ns.newInstall then
+		-- (The old defaults in place while the bases are worked out: a built-in's "every page off" passes over a page
+		-- that's off by default, so Blank Slate and Auto-Hide UI would read as having had Weather on.)
+		local defaults, now = ns.DEFAULTS, {}
+		for key, old in pairs(ATMOSPHERE_OLD) do now[key], defaults[key] = defaults[key], old end
+		local ok, err = pcall(ns.PersonalFormForOld, ns.db, ns.AtmosphereStartForImport)
+		for key, value in pairs(now) do defaults[key] = value end
+		if not ok then error(err, 0) end
+	end
+	ns.db.atmosphereStartV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

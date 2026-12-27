@@ -32,8 +32,8 @@ local db = ns.db
 ns.SwitchProfileLayout = function() end
 Check("thirteen ticks: Cameras and twelve Visions", #ns.HEADER_TICKS == 13)
 Check("every default is off", All(ns.DEFAULTS, false))
-Check("Shoulder, Skyriding, music keep their own on",
-	ns.DEFAULTS.outsideCineShoulder == true and ns.DEFAULTS.outsideCineSkyride == true and ns.DEFAULTS.outsideCineMusic == true)
+Check("Shoulder and Skyriding keep their own on; music's off since 2026-12-26",
+	ns.DEFAULTS.outsideCineShoulder == true and ns.DEFAULTS.outsideCineSkyride == true and ns.DEFAULTS.outsideCineMusic == false)
 Check("not taken for a new install", ns.newInstall ~= true)
 Check("player from before: live settings stay on", All(db, true))
 Check("...a saved copy that left them out: on", All(db.profiles.Mine, true))

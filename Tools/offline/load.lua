@@ -172,6 +172,7 @@ return function(client, toc, onInstall)
 	-- itself still does (this is only the starting value, in the live settings).
 	if ns.HEADER_TICKS and ns.db and not rawget(_G, "CINE_NEW_HEADER_TICKS") then
 		for _, tick in ipairs(ns.HEADER_TICKS) do ns.db[tick] = true end
+		ns.db.outsideCineMusic = true -- (Audio's too, off to start with since 2026-12-26: atmospherestart.lua)
 	end
 	return ns, wow
 end

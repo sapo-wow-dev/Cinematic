@@ -280,7 +280,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270117: Card Vision one page, no switch over a card's settings or its look.)
 		-- (20270118: your mana counts beside another resource, on for a new install, ns.POWER_LINES_ON_NEW.)
 		-- (20270119: a row per weather, ns.WeatherRowsForImport.)
-		defaultsSince = 20270119,
+		-- (20270120: Weather off, Audio on CineMode, the Glow's rule just "inn", ns.AtmosphereStartForImport.)
+		defaultsSince = 20270120,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -539,6 +540,10 @@ function ns.ReadSharedProfile(text)
 	-- (And one color, Heavier weather and Shorter view for every weather, before 20270119. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270119 and ns.WeatherRowsForImport then
 		ns.WeatherRowsForImport(data.settings)
+	end
+	-- (And Weather on, Audio outside CineMode and the Glow's "inn and indoors", before 20270120. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270120 and ns.AtmosphereStartForImport then
+		ns.AtmosphereStartForImport(data.settings)
 	end
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

@@ -151,13 +151,13 @@ end
 -- the glow drawn by its row and slider alone, no preview and nothing about
 -- inns left in the code (the row's rule says where), gone with its row off.
 Check("Glow and Haze rows start from their rules", ns.DEFAULTS.innAlways == false and ns.DEFAULTS.hazeAlways == false
-	and ns.RULE_DEFAULTS["effect:inn"] == "inn and indoors" and ns.RULE_DEFAULTS["effect:haze"] == "camera")
+	and ns.RULE_DEFAULTS["effect:inn"] == "inn" and ns.RULE_DEFAULTS["effect:haze"] == "camera")
 do
 	local wrong = {}
 	for _, name in ipairs(ns.ProfileNames()) do
 		if ns.IsBuiltinProfile(name) then
 			local rules = (ns.ProfileBase(name) or {}).frameRules or {}
-			if rules["effect:inn"] ~= "inn and indoors" or rules["effect:haze"] ~= "camera" then wrong[#wrong + 1] = name end
+			if rules["effect:inn"] ~= "inn" or rules["effect:haze"] ~= "camera" then wrong[#wrong + 1] = name end
 		end
 	end
 	Check("every built-in profile has Glow in inns and Haze in the camera modes", #wrong == 0, table.concat(wrong, ", "))

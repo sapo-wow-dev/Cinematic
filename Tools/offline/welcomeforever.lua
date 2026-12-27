@@ -616,6 +616,7 @@ do
 	ns.WelcomeForever.Show()
 	local db = ns.db
 	Flip(ns, "letterbox") -- (off to start since 2026-12-18: on for this run)
+	db.weatherPage = true -- (the same, since 2026-12-26)
 	Flip(ns, "tint")
 	Check("off: Tint off", db.tintPage == false)
 	Flip(ns, "fade")
