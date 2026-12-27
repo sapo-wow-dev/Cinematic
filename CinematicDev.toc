@@ -16,6 +16,7 @@ Dev\TestKit.lua
 Dev\TestKitWrap.lua
 Dev\TestSteps.lua
 Dev\CVarTraceTest.lua
+Dev\DamageWatch.lua
 Modules.lua
 Checks.lua
 FrameGuess.lua
