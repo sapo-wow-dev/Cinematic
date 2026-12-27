@@ -84,4 +84,5 @@ for n = 0, fails == 0 and 127 or -1 do
 	end
 end
 print(("targetnote %s: %d cells, %d FAIL"):format(client, cells, fails))
+if fails == 0 then print("targetnote: all passed") end
 os.exit(fails == 0 and 0 or 1)

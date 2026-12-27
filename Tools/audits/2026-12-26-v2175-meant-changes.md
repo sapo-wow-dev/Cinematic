@@ -138,6 +138,13 @@ Base: v2.1.74
 | vision-looks-gate-retail | client=retail module=loaded styleGeneral=off look=on visionsStyle=on | look=default page=grey shared=- scale=1 | look=saved page=on shared=- scale=1.2 |
 | vision-looks-gate-retail | client=retail vision=range module=loaded styleGeneral=on look=on visions=off visionsStyle=off | look=saved page=on shared=- scale=1 | look=default page=grey shared=- scale=1 |
 | vision-looks-gate-retail | client=retail vision=range module=loaded styleGeneral=on look=on visions=off visionsStyle=on | look=saved page=on shared=- scale=1.2 | look=default page=grey shared=- scale=1.2 |
+| death-cam-switch-forever | client=forever page=off scene=on visions=on | on -> on, undo: as it was | off -> on, undo: as it was |
+| music-demo-forever | client=forever demo=atmoAudio music=off | didn't start | music=0 volume=0.40 kept=0.40 |
+| music-demo-forever | client=forever demo=atmoAudio music=on | didn't start | music=1 volume=0.40 kept=0.40 |
+| death-cam-switch-retail | client=retail page=off scene=on visions=on | on -> on, undo: as it was | off -> on, undo: as it was |
+| music-demo-retail | client=retail demo=atmoAudio music=off | didn't start | music=0 volume=0.40 kept=0.40 |
+| music-demo-retail | client=retail demo=atmoAudio music=on | didn't start | music=1 volume=0.40 kept=0.40 |
+| show-list-reset-forever | client=forever page=Self Text Style row=own | reset | no-rows |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |
