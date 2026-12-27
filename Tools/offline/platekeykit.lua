@@ -20,6 +20,7 @@ local cvars = { [E] = "0", [F] = "0", nameplateShowAll = "1", nameplateShowFrien
 	UnitNameFriendlyPlayerName = "1" }
 local fire, cleared, override
 local heard = {} -- (the game's settings window events: [event][owner] = fn)
+local search = { text = "", focus = false } -- (the window's search box, and what hooked it: [script] = fns)
 local group = false
 local friendNear = true
 local now = 1000
@@ -124,6 +125,8 @@ local ns, W = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", fu
 	end, UnregisterCallback = function(_, event, owner) heard[event][owner] = nil end }
 	SettingsPanel = SettingsPanel or CreateFrame("Frame")
 	SettingsPanel:Hide()
+	SettingsPanel.SearchBox = { GetText = function() return search.text end, HasFocus = function() return search.focus end,
+		HookScript = function(_, script, fn) search[script] = search[script] or {} table.insert(search[script], fn) end }
 	SettingsPanel.Close = function() for _, each in pairs(heard["SettingsPanel.OnHide"]) do each() end end
 	GetBindingAction = function(_, over) return over and override or "FRIENDNAMEPLATES" end
 	SetOverrideBinding = function(_, _, _, action) override = action end
@@ -276,6 +279,21 @@ group = true
 Run("the options page, in a group", "6 pass, 0 fail, 0 skip", OpenPage, 7)
 group = false
 Run("the options page, opened with no line clicked", "5 pass, 1 fail, 0 skip", function() OpenPage(true) end, 7)
+-- Step 9, the same settings found with the window's search box.
+local function Script(script) for _, fn in ipairs(search[script] or {}) do fn(SettingsPanel.SearchBox) end end
+local function Search()
+	for _, each in pairs(heard["Settings.CategoryChanged"]) do each(nil, { GetID = function() return 5 end }) end
+	search.focus = true
+	Script("OnEditFocusGained")
+	search.text = "nameplate"
+	Script("OnTextChanged")
+end
+Run("the options searched", "6 pass, 0 fail, 0 skip", Search, 9)
+search.text, search.focus = "", false
+search.OnEditFocusGained, search.OnTextChanged = nil, nil
+Run("the options searched, not told (the bug)", "fail", Search, 9)
+Check("and says so", Log():find("FAIL optionssearch: the page open in CineMode", 1, true) ~= nil)
+search.text, search.focus = "", false
 -- Step 8, what each key says: the real one pressed once, then each key's code.
 for _, side in ipairs({ "ENEMY", "FRIENDLY", "ALL" }) do
 	for _, way in ipairs({ "ON", "OFF", "ON_AUTO" }) do

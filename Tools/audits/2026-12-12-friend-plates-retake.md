@@ -21,6 +21,7 @@ The game's Options > Nameplates page, opened in CineMode:
 - After: the settings on that page go back to yours as its line is clicked, before it's drawn. What you set there is yours. Ours come back a frame after the page closes or another page is picked. The hold is kept all along, only marked parked, so CineMode, a row, a fight or a logout meanwhile end right.
 - Told by the window's events (Settings.CategoryChanged with the page's own id, SettingsPanel.OnHide), never by its shown state (secret on Forever).
 - Out of CineMode nothing is written: as before.
+- The window's search box too (B230, 2026-12-27): a search lists the same settings with no page picked. Before: CineMode's values, and a click set yours to off. After: yours from the click into the box till it's empty and left, or the window closes (Tools/offline/optionssearchmatrix.lua).
 
 ## Which settings
 | Set | In | Why |
@@ -56,6 +57,20 @@ Only these cells may change; any other changed cell fails `audit.py diff`. Cell 
 (plates-writers: + on, - off; just after, after the fight, CineMode the other way, and back. The others: enemy then friendly players' plates.)
 | Matrix | Cell | Before | After |
 |--------|------|--------|-------|
+| options-search | cine=on yours=0 click=none type=focus | drawn always enemies enemyMinions enemyMinor friendlyNPCs; set always enemies enemyMinions enemyMinor friendlyNPCs; ours yes; end none | drawn none; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=0 type=focus | drawn always enemies enemyMinions enemyMinor friendlyNPCs; set always enemies enemyMinions enemyMinor friendlyNPCs; ours yes; end none | drawn none; set none; ours yes; end none |
+| options-search | cine=on yours=1 click=0 type=focus | drawn none; set always enemies enemyMinions enemyMinor friendlyNPCs; ours yes; end none | drawn none; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=1 type=focus leave=clear | drawn always enemies enemyMinions enemyMinor friendlyNPCs; set none; ours yes; end always enemies enemyMinions enemyMinor friendlyNPCs | drawn none; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=1 type=focus leave=close | drawn always enemies enemyMinions enemyMinor friendlyNPCs; set none; ours yes; end always enemies enemyMinions enemyMinor friendlyNPCs | drawn none; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=1 type=focus leave=other | drawn always enemies enemyMinions enemyMinor friendlyNPCs; set none; ours yes; end always enemies enemyMinions enemyMinor friendlyNPCs | drawn none; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=1 type=focus leave=plates | drawn always enemies enemyMinions enemyMinor friendlyNPCs; set none, page always enemies enemyMinions enemyMinor friendlyNPCs; ours yes; end always enemies enemyMinions enemyMinor friendlyNPCs | drawn none; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=none type=pad | drawn -; set always enemies enemyMinions enemyMinor friendlyNPCs; ours yes; end none | drawn -; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=0 type=pad | drawn -; set always enemies enemyMinions enemyMinor friendlyNPCs; ours yes; end none | drawn -; set none; ours yes; end none |
+| options-search | cine=on yours=1 click=0 type=pad | drawn -; set always enemies enemyMinions enemyMinor friendlyNPCs; ours yes; end none | drawn -; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=1 type=pad leave=clear | drawn -; set none; ours yes; end always enemies enemyMinions enemyMinor friendlyNPCs | drawn -; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=1 type=pad leave=close | drawn -; set none; ours yes; end always enemies enemyMinions enemyMinor friendlyNPCs | drawn -; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=1 type=pad leave=other | drawn -; set none; ours yes; end always enemies enemyMinions enemyMinor friendlyNPCs | drawn -; set none; ours yes; end none |
+| options-search | cine=on yours=0 click=1 type=pad leave=plates | drawn -; set none, page always enemies enemyMinions enemyMinor friendlyNPCs; ours yes; end always enemies enemyMinions enemyMinor friendlyNPCs | drawn -; set none; ours yes; end none |
 | plates-writers | cine=on keep=no | was +, hit -, then -, next -, last + | was +, hit +, then +, next -, last + |
 | plates-writers | set=players cine=off with=group place=world keep=no | was +, hit -, then -, next -, last - | was +, hit -, then -, next +, last - |
 | plates-writers | set=players cine=on with=group place=world keep=no | was +, hit -, then -, next -, last - | was +, hit +, then +, next -, last + |

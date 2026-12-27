@@ -4937,15 +4937,43 @@ do
 			end
 		end
 		if #keys > 0 then
-			ns.Log("cvar", ("the game's Nameplates page %s%s: %d of %d settings %s%s"):format(pageOpen and "open" or "closed",
+			ns.Log("cvar", ("the game's Nameplates page or search %s%s: %d of %d settings %s%s"):format(pageOpen and "open" or "closed",
 				clicked and " (its line clicked)" or "", done, #keys, pageOpen and "back to yours while it's open" or "held again", ns.platesPageDue and ", the rest after the fight" or ""))
 		end
 	end
 	ns.SyncPlatesPage = Sync
+	-- The window's search box lists the same settings, and a search picks no
+	-- page (the game's OnSearchTextChanged draws the list and sends no event):
+	-- it showed CineMode's values, and a click there turned yours off (B230,
+	-- 2026-12-27). So yours are in place from the click into the box, before a
+	-- result is drawn, till it's left empty or the window closes.
+	local searching = false
 	local function Settle()
-		if pageOpen ~= picked then
-			pageOpen = picked
+		local open = picked or searching
+		if pageOpen ~= open then
+			pageOpen = open
 			Sync()
+		end
+	end
+	local HookSearch
+	do
+		local hooked = false
+		local function Ask(box, method)
+			local ok, value = pcall(box[method], box)
+			if not ok or (issecretvalue and issecretvalue(value)) then return nil end
+			return value
+		end
+		local function Look(box)
+			local text = Ask(box, "GetText")
+			searching = Ask(box, "HasFocus") == true or (text ~= nil and text ~= "")
+			if searching then Settle() elseif pageOpen and not picked then C_Timer.After(0, Settle) end
+		end
+		-- (From the first page shown, which the window sends as it opens: nothing before.)
+		function HookSearch()
+			local box = not hooked and _G.SettingsPanel and _G.SettingsPanel.SearchBox
+			if not box then return end
+			hooked = true
+			for _, script in ipairs({ "OnEditFocusGained", "OnEditFocusLost", "OnTextChanged" }) do box:HookScript(script, Look) end
 		end
 	end
 	local function IsPlatesPage(category)
@@ -4965,10 +4993,11 @@ do
 	if events and events.RegisterCallback then
 		events:RegisterCallback("Settings.CategoryChanged", function(_, category)
 			picked = IsPlatesPage(category)
+			HookSearch()
 			if picked then Settle() elseif pageOpen then C_Timer.After(0, Settle) end
 		end, "CinematicPlatesPage")
 		events:RegisterCallback("SettingsPanel.OnHide", function()
-			picked = false
+			picked, searching = false, false
 			if pageOpen then C_Timer.After(0, Settle) end
 		end, "CinematicPlatesPage")
 	end

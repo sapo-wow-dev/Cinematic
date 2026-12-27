@@ -277,9 +277,10 @@ dofile("Tools/offline/matrix.lua").Run({
 		{ "", "shows: none; held: yes; after: none" },
 		{ "way=logout", "shows: none; saved: none" },
 		-- (Known limit: opened in a fight, the ones the game locks then can't
-		-- be put back to yours, so one that already looks right gets no click.)
+		-- be put back to yours, so one that already looks right gets no click.
+		-- enemyNames too since f7f4aae2, CineMode switching them off there: the user's OK 2026-12-27.)
 		{ "own=on touch=all way=fightopen",
-			"shows: none; held: yes; after: myName npcAll npcInteractive npcSpecial critters friendMinionNames" },
+			"shows: none; held: yes; after: myName npcAll npcInteractive npcSpecial critters friendMinionNames enemyNames" },
 		{ "own=off touch=all way=fightopen", "shows: none; held: yes; after: enemyMinor" },
 	},
 })

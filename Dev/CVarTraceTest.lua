@@ -68,6 +68,7 @@
 --     of them changed stay as set (by code, as a box's write), ours back as it
 --     closes (by code), what you set yours as CineMode ends. Its shot: the
 --     boxes and the NPC Names list match the log's "yours" line.
+--   9 optionssearch (B230, 2026-12-27): the same as 7, the settings found with the Options window's search box.
 -- Your own values and CineMode put back at the end (or at the next login if
 -- the run was cut off: the kit's putBack).
 local _, ns = ...
@@ -953,7 +954,7 @@ local PAGE = { "nameplateShowAll", "nameplateShowEnemies", "nameplateShowEnemyMi
 	"nameplateShowFriendlyNPCs", "nameplateShowOffscreen", "UnitNameOwn", "UnitNameNPC", "UnitNameHostleNPC",
 	"UnitNameInteractiveNPC", "UnitNameFriendlySpecialNPCName", "UnitNameNonCombatCreatureName",
 	"UnitNameFriendlyPlayerName", "UnitNameFriendlyMinionName", "UnitNameEnemyPlayerName", "UnitNameEnemyMinionName" }
-local function OptionsPage(r)
+local function OptionsPage(r, search)
 	if InCombatLockdown() then return r:Skip("in a fight: some of these settings can't change then") end
 	if not (ns.db.handlePlates and ns.PlatesPageClick and Settings and Settings.NAMEPLATE_OPTIONS_CATEGORY_ID) then
 		return r:Skip("the Nameplates page is off, or this client's options have no Nameplates page we can tell")
@@ -1002,8 +1003,15 @@ local function OptionsPage(r)
 	EventRegistry:RegisterCallback("Settings.CategoryChanged", function(_, category)
 		open = category ~= nil and category.GetID ~= nil and category:GetID() == Settings.NAMEPLATE_OPTIONS_CATEGORY_ID
 	end, "CinematicCVarTraceTest")
-	local answer = r:WaitFor("Open the game menu (Escape), Options, and click Nameplates in the list. Leave it open.", {
-		check = function() return open end, buttons = { "No such page" } })
+	-- (search, step 9: the same settings found with the window's search box.)
+	local function Typed()
+		local box = SettingsPanel and SettingsPanel.SearchBox
+		local text = box and box:GetText()
+		return type(text) == "string" and not (issecretvalue and issecretvalue(text)) and #text >= 9
+	end
+	local answer = r:WaitFor(search and "Open the game menu (Escape), Options, and type  nameplate  in the search box at the top. Leave it open."
+		or "Open the game menu (Escape), Options, and click Nameplates in the list. Leave it open.", {
+		check = search and Typed or function() return open end, buttons = { "No such page" } })
 	EventRegistry:UnregisterCallback("Settings.CategoryChanged", "CinematicCVarTraceTest")
 	if answer == "button" then
 		cvarLines = nil
@@ -1013,9 +1021,13 @@ local function OptionsPage(r)
 	r:Sleep(1)
 	Line("the page open")
 	for _, line in ipairs(cvarLines) do r:Log("logged: " .. line) end
-	local clicked = false
-	for _, line in ipairs(cvarLines) do if line:find("its line clicked", 1, true) then clicked = true end end
-	r:Verdict(clicked, "yours put in place before the page was drawn (its line's click)")
+	if not search then
+		local clicked = false
+		for _, line in ipairs(cvarLines) do if line:find("its line clicked", 1, true) then clicked = true end end
+		r:Verdict(clicked, "yours put in place before the page was drawn (its line's click)")
+	else
+		r:Verdict(not open, "found by the search alone, the Nameplates page not picked")
+	end
 	local left, which = Differ()
 	r:Verdict(left == 0, ("the page open in CineMode: all at your own values (%d not: %s)"):format(left, which))
 	r:Shot("the page: its boxes and NPC Names as in the log's yours")
@@ -1278,5 +1290,6 @@ ns.TestKit.Define({
 			run = PlateKey },
 		{ key = "optionspage", title = "the game's Nameplates options page, opened in CineMode", run = OptionsPage },
 		{ key = "keyssay", title = "the three nameplate keys in CineMode: on, then off", run = KeysSay },
+		{ key = "optionssearch", title = "the game's options searched in CineMode", run = function(r) return OptionsPage(r, true) end },
 	},
 })
