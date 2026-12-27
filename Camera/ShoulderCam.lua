@@ -3853,7 +3853,8 @@ local function SoftHold(yours, on)
 		elseif on then
 			-- (Not over the gamepad UI's own value: it'd never show, and "yours"
 			-- read there is the game's. Core.lua's PAD_LAID.)
-			if (tonumber(now) or 0) < want and not ns.PadLays(cvar) then
+			-- (Nor over Mouse Look's aim help, on already: it has yours, ns.ShoulderSoftBack.)
+			if (tonumber(now) or 0) < want and not ns.PadLays(cvar) and ns.db.savedCVars[cvar] == nil then
 				if yours[cvar] == nil then yours[cvar] = now end
 				local ok = pcall(SetCVar, cvar, tostring(want))
 				ns.Log("cvar", ("Shoulder Cam: %s %s -> %s, the soft target for the glide back%s"):format(cvar, now,
@@ -3874,6 +3875,22 @@ local function SoftHold(yours, on)
 		end
 	end
 	if on then aim.softSaid = nil end
+end
+-- Yours back before Mouse Look's aim help takes the soft target (Camera/MouseLook.lua): it would save ours as
+-- yours, and leave it on for good. Out of fights only, as aim help itself. Cost: as aim help comes on, nothing after.
+function ns.ShoulderSoftBack()
+	local yours = ns.db.shoulderCamYours
+	if not yours or InCombatLockdown() then return end
+	for cvar in pairs(aim.soft) do
+		local back = yours[cvar]
+		if back ~= nil then
+			local ok = pcall(SetCVar, cvar, back)
+			if ok and Same(GetCVar(cvar), back) then
+				yours[cvar] = nil
+				ns.Log("cvar", ("Shoulder Cam: %s back to %s, Mouse Look has it now"):format(cvar, back))
+			end
+		end
+	end
 end
 -- Turn to your target's Show in row (Frames.lua's rows): where it turns, and
 -- whether in fights. Every place and fights ticked to start with (it turned

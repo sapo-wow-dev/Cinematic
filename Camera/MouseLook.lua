@@ -539,6 +539,8 @@ local function ClickApply()
 		AIM.values.SoftTargetIconInteract = ns.OwnSoftIconShows(false) and "1" or "0"
 		AIM.values.SoftTargetIconGameObject = ns.OwnSoftIconShows(true) and "1" or "0"
 	end
+	-- (The Shoulder Cam's turn to your target raises two of them too: its own let go first, so yours is what's saved.)
+	if help and not AIM.active and ns.ShoulderSoftBack then ns.ShoulderSoftBack() end
 	ns.ApplyCVarSet(AIM, help)
 	PadApply()
 end
