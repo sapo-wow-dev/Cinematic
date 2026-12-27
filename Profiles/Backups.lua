@@ -230,9 +230,9 @@ local function Profiles()
 		end
 	end
 	for i, entry in ipairs(db.deletedProfiles or {}) do
-		gone[i] = { name = entry.name, icon = entry.backups and entry.backups[1] and entry.backups[1].icon
+		gone[i] = { list = db.deletedProfiles, which = entry, name = entry.name, icon = entry.backups and entry.backups[1] and entry.backups[1].icon
 			or ns.HOVER_GROUP_ICONS[1], time = entry.time or 0, days = DELETED_DAYS,
-			restore = function() return ns.RestoreDeleted(i) end }
+			restore = ns.RestoreDeleted }
 	end
 	return list, gone
 end
@@ -256,8 +256,8 @@ local function Themes()
 		end
 	end
 	for i, entry in ipairs(deleted) do
-		gone[i] = { name = entry.name or "?", time = entry.time or 0, days = ns.STYLE_THEME_DELETED_DAYS or 30,
-			restore = function() return Restored(ns.RestoreDeletedStyleTheme(i)) end }
+		gone[i] = { list = deleted, which = entry, name = entry.name or "?", time = entry.time or 0, days = ns.STYLE_THEME_DELETED_DAYS or 30,
+			restore = function(at) return Restored(ns.RestoreDeletedStyleTheme(at)) end }
 	end
 	return list, gone
 end
@@ -315,8 +315,16 @@ local function Button(parent, height)
 	end)
 	return row
 end
-local function Restore(restore, i)
-	return function() if restore(i) then window:Hide() end end
+-- (Its place in list as it's clicked, not as it was drawn: one made or deleted since moves the others. B237.)
+local function Restore(restore, list, which)
+	return function()
+		for i, each in ipairs(list) do
+			if each == which then
+				if restore(i) then window:Hide() end
+				return
+			end
+		end
+	end
 end
 
 -- A profile's line (or a theme's, or a deleted one's), the i-th of its card.
@@ -364,7 +372,7 @@ local function Row(i, item, n, y)
 	row.tip = (window.themes and L["Adds it as a new theme and uses it. %s stays as it is."]
 		or L["Adds it as a new profile and switches to it. %s stays as it is."]):format(item.name)
 	row.tipMore = L["Version %s, %d settings changed"]:format(backup.version or "?", Count(item.settings(backup) or {}))
-	row.click = Restore(item.restore, n)
+	row.click = Restore(item.restore, item.backups, backup)
 	row:Show()
 end
 
@@ -564,7 +572,7 @@ function Fill(reveal)
 				- line.restore:GetStringWidth(), "GameFontHighlight")
 			line.tip = L["Brings it back with its backups."]
 			line.tipMore = L["Deleted %s, kept until %s"]:format(date("%Y-%m-%d", entry.time), date("%Y-%m-%d", till))
-			line.click = Restore(entry.restore)
+			line.click = Restore(entry.restore, entry.list, entry.which)
 		end
 		local tall = #gone * LINE_H + 8
 		window.gone:SetHeight(tall)
