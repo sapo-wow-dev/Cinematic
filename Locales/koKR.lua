@@ -13176,6 +13176,109 @@ L["You join"] = "내가 합류"
 -- Visions/EmoteVision.lua
 L["The game's own chat bubble, pointing at their face."] = "상대의 얼굴을 가리키는 게임 자체의 말풍선."
 
+-- Atmosphere/VisualsPages.lua
+L["Drops and trails run down the screen."] = "빗방울과 물줄기가 화면을 타고 흘러내립니다."
+L["Frost creeps in on the screen's edges."] = "화면 가장자리에 서리가 낍니다."
+
+-- Camera/ControlsPage.lua
+L["A left click talks, loots, uses or attacks what the cursor is on, and with Shift targets it."] = "왼쪽 클릭으로 커서가 가리키는 것에 말을 걸거나, 전리품을 얻거나, 사용하거나, 공격합니다. Shift와 함께 클릭하면 대상으로 지정합니다."
+L["A right click talks, loots, uses or attacks what the cursor is on. A left click targets it."] = "오른쪽 클릭으로 커서가 가리키는 것에 말을 걸거나, 전리품을 얻거나, 사용하거나, 공격합니다. 왼쪽 클릭은 대상으로 지정합니다."
+L["Aim help"] = "조준 도움"
+L["Clicks"] = "클릭"
+L["Cursor height"] = "커서 높이"
+L["Cursor size"] = "커서 크기"
+L["How high on the screen the cursor stands while Mouse Look is on."] = "마우스 시점이 켜져 있는 동안 커서가 놓이는 화면 높이."
+L["How tall the black bars at the top and bottom are."] = "위아래 검은 띠의 높이."
+L["Left click: Attack"] = "왼쪽 클릭: 공격"
+L["Left click: Talk"] = "왼쪽 클릭: 대화"
+L["No cursor, and the left button does nothing while Mouse Look is on."] = "마우스 시점이 켜져 있는 동안 커서가 없고 왼쪽 버튼은 아무 일도 하지 않습니다."
+L["On the screen while Mouse Look is on."] = "마우스 시점이 켜져 있는 동안 화면에 표시됩니다."
+L["Right click: Attack"] = "오른쪽 클릭: 공격"
+L["Right click: Talk"] = "오른쪽 클릭: 대화"
+L["Screen effect"] = "화면 효과"
+L["The game's cursor while Mouse Look is on."] = "마우스 시점이 켜져 있는 동안의 게임 커서."
+L["Turns the camera with the mouse, with no button held. Press the key again to get the cursor back."] = "버튼을 누르지 않아도 마우스로 카메라를 돌립니다. 키를 다시 누르면 커서가 돌아옵니다."
+
+-- Camera/FollowTurns.lua
+L["Camera comes back"] = "카메라 복귀"
+L["The view stays where you put it until you stop, then swings back behind you as you set off again."] = "멈출 때까지 시점이 돌려 둔 곳에 머물고, 다시 움직이면 등 뒤로 돌아옵니다."
+L["The view swings back behind you as soon as you let go of the mouse."] = "마우스 버튼을 놓자마자 시점이 등 뒤로 돌아옵니다."
+L["When you stop"] = "멈출 때"
+
+-- Effects.lua
+L["It's dead: the game gives the dead no nameplate, and draws any name itself"] = "죽은 상태: 게임은 죽은 대상에게 이름표를 주지 않으며, 이름이 있으면 직접 그립니다"
+L["It's you: the game gives your own character no nameplate here"] = "나 자신: 여기서는 게임이 내 캐릭터에게 이름표를 주지 않습니다"
+L["Name: %s"] = "이름: %s"
+L["Names: the Mouseover names row shows its name while your mouse is on it (paused while you pick)"] = "이름: 마우스를 올린 동안 마우스오버 이름 줄이 이름을 표시합니다 (고르는 동안 일시 중지)"
+L["The Mouseover row shows its plate while your mouse is on it (paused while you pick)"] = "마우스를 올린 동안 마우스오버 줄이 이름표를 표시합니다 (고르는 동안 일시 중지)"
+L["The game's option %s is off, so your target has no nameplate"] = "게임 옵션 %s 꺼짐: 대상에게 이름표가 없습니다"
+L["The game's option %s is on, so your target shows only its name"] = "게임 옵션 %s 켜짐: 대상의 이름만 표시됩니다"
+
+-- Profiles/Backups.lua
+L["%d days left"] = "%d일 남음"
+L["1 day left"] = "1일 남음"
+L["Adds it as a new profile and switches to it. %s stays as it is."] = "새 프로필로 추가하고 그것으로 바꿉니다. %s 프로필은 그대로 남습니다."
+L["Adds it as a new theme and uses it. %s stays as it is."] = "새 테마로 추가하고 사용합니다. %s 테마는 그대로 남습니다."
+L["Back up daily"] = "매일 백업"
+L["Brings it back with its backups."] = "백업과 함께 되돌립니다."
+L["Keep per profile"] = "프로필당 보관"
+L["No backups yet"] = "아직 백업 없음"
+L["Once a day, when a profile has changed. Save, Reset and Delete always back up first."] = "프로필이 바뀌었을 때 하루에 한 번. 저장, 초기화, 삭제는 항상 먼저 백업합니다."
+L["The oldest go first, once you close this window."] = "이 창을 닫으면 가장 오래된 것부터 사라집니다."
+
+-- ProfilerPage.lua
+L["Ready: your next /reload or login is recorded for %d seconds. /cine profiler stop cancels it."] = "준비됨: 다음 /reload 또는 접속을 %d초 동안 기록합니다. /cine profiler stop으로 취소합니다."
+L["The login recording is canceled."] = "접속 기록이 취소되었습니다."
+
+-- Slash.lua
+L["click any frame, nameplate or unit to see why it's showing or hidden"] = "아무 창, 이름표, 유닛이나 클릭하면 왜 보이거나 숨겨졌는지 봅니다"
+
+-- Style/StylePage.lua
+L["Tooltips, minimap, fonts"] = "툴팁, 미니맵, 글꼴"
+
+-- Style/Studio/Frames/GeneralBand.lua
+L["The outline of tooltips, dialogue and roll panels."] = "툴팁, 대화, 주사위 패널의 외곽선."
+
+-- UI/RuleEditor.lua
+L["\"%s\" isn't a word CQL knows. Find one below, or type a few letters for suggestions."] = "\"%s\"은(는) CQL이 아는 단어가 아닙니다. 아래에서 찾거나 몇 글자를 입력해 추천을 보세요."
+L["Click for %s."] = "클릭하면 %s."
+L["Click puts NOT before it."] = "클릭하면 앞에 NOT을 붙입니다."
+L["Click takes NOT away."] = "클릭하면 NOT을 뺍니다."
+L["Click takes it out of the rule."] = "클릭하면 규칙에서 뺍니다."
+L["Not finished: %s"] = "완성되지 않음: %s"
+L["Pick a word"] = "단어 고르기"
+L["True now"] = "지금 참"
+
+-- UI/ShowHeads.lua
+L["%d off in game"] = "%d개 게임에서 꺼짐"
+L["%s: off in game"] = "%s: 게임에서 꺼짐"
+L["Allies"] = "동료"
+L["Cat"] = "고양이"
+L["Critters"] = "동물"
+L["Enemies, any distance"] = "적, 모든 거리"
+L["Its nameplate already has the name in it."] = "이름표에 이미 이름이 들어 있습니다."
+L["Nearby enemies"] = "근처의 적"
+L["Render: %s"] = "표시: %s"
+L["Service"] = "서비스"
+
+-- UI/Why.lua
+L["Gone from the screen: this is how it was"] = "화면에서 사라짐: 마지막 상태입니다"
+L["Inspect: click any frame, nameplate or unit to see why it's showing or hidden. Right-click or Escape to stop."] = "살펴보기: 아무 창, 이름표, 유닛이나 클릭하면 왜 보이거나 숨겨졌는지 봅니다. 오른쪽 클릭이나 Esc로 멈춥니다."
+L["Its nameplate and name"] = "이름표와 이름"
+L["Not faded"] = "흐려지지 않음"
+L["Partly shown"] = "일부 표시"
+L["Set by the game"] = "게임이 정함"
+L["Until one of these"] = "다음 중 하나가 될 때까지"
+
+-- UI/WhyFeatures.lua
+L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick on screen"] = "그 창 중 하나를 흐리려면 애드온 > 창 찾기에서 추가하거나, '화면에서 고르기'로 가리키세요"
+
+-- UI/WhyList.lua
+L["Something keeps changing it"] = "무언가가 계속 바꾸고 있음"
+
+-- UI/WhyPanel.lua
+L["Turns this page, the /cine why window and Pick on screen on or off."] = "이 페이지, /cine why 창, '화면에서 고르기'를 켜거나 끕니다."
+
 -- Changelog.lua
 L["Interface: every page is one list"] = "인터페이스: 모든 페이지가 하나의 목록"
 L["Each line says when its frame shows, with a picture on top that shows the result. Click a line to change it. Your settings are kept."] = "각 줄에 프레임이 언제 보이는지 나오고, 위의 그림이 결과를 보여 줍니다. 줄을 클릭하면 바꿀 수 있습니다. 설정은 그대로입니다."
@@ -13186,7 +13289,7 @@ L["Small changes to know about"] = "알아 둘 작은 변경"
 L["The Auto-run and RP Walk cameras now follow your turns through Follow Turns: turn it on under Controls. Enemy nameplates' 30 yards is now exactly 30 for every class. Far names are smaller: set their size under Name Style."] = "자동 달리기와 RP 걷기 카메라는 이제 회전 따라가기로 회전을 따라갑니다. 조작에서 켜세요. 적 이름표의 30미터는 이제 모든 직업에서 정확히 30입니다. 먼 이름이 더 작아졌습니다. 크기는 이름 스타일에서 정하세요."
 L["Card Vision's new page"] = "Card Vision의 새 페이지"
 L["Every card on one page, with a picture on top that shows each change. Click a card to change its look, or drag its words where you want them. Your cards look as they did."] = "모든 카드가 한 페이지에 있고, 위의 그림이 바꿀 때마다 결과를 보여 줍니다. 카드를 클릭해 모양을 바꾸거나 글자를 원하는 곳으로 드래그하세요. 카드는 전과 같은 모습입니다."
-L["Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles. Bubbles for speech from behind you are gone."] = "말풍선이 다시 게임 자체 옵션을 따릅니다. 모양은 스타일 > 말풍선에 있습니다. 뒤에서 하는 말에 대한 말풍선은 없어졌습니다."
+L["Chat bubbles follow the game's own options again. Bubbles for speech from behind you are gone."] = "말풍선이 다시 게임 자체 옵션을 따릅니다. 뒤에서 하는 말에 대한 말풍선은 없어졌습니다."
 L["Pet ability card"] = "소환수 기술 카드"
 L["A card when your hunter pet or demon learns a new ability, or when you learn one from a beast you tamed. On to start for new installs; if you had Cinematic before, turn it on on Card Vision."] = "사냥꾼 소환수나 악마가 새 기술을 배우거나, 길들인 야수에게서 내가 기술을 배울 때 나오는 카드. 새로 설치하면 처음부터 켜져 있습니다. 전부터 Cinematic을 썼다면 Card Vision에서 켜세요."
 L["Style's new page"] = "스타일의 새 페이지"
@@ -13218,3 +13321,8 @@ L["The Flight departure card now shows how long a new route takes, using Leatrix
 L["Quest tracker search"] = "퀘스트 추적기 검색"
 L["Find a tracked quest from a magnifier on the quest tracker, or from the Quest Log's search box. Both are on the Quest Tracker's QoL tab, off to start with."] = "퀘스트 추적기의 돋보기나 퀘스트 일지의 검색창으로 추적 중인 퀘스트를 찾습니다. 둘 다 퀘스트 추적기의 편의 기능 탭에 있으며, 처음에는 꺼져 있습니다."
 L["In CineMode, your cursor gets out of the way: it shrinks to a tiny corner, vanishes once the mouse has been still a while, or both. Moving the mouse brings it back. It's experimental: turn it on on its page, and /cine reset cursor puts your cursor back if it ever gets stuck. The Cinema profile uses it during flights, at vistas and while you're AFK."] = "CineMode에서 커서가 비켜 줍니다: 아주 작은 모서리로 줄거나, 마우스가 한동안 멈추면 사라지거나, 둘 다. 마우스를 움직이면 돌아옵니다. 실험적인 기능입니다: 해당 페이지에서 켜세요. 커서가 멈추면 /cine reset cursor로 되돌릴 수 있습니다. Cinema 프로필은 비행 중, 경치 좋은 곳, 자리 비움일 때 사용합니다."
+-- What's new: Mouse Look on Gamepad, the rule editor and Backups (Changelog.lua, 2026-12-27)
+L["Mouse Look plays like a gamepad"] = "게임패드처럼 쓰는 마우스 시점"
+L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "클릭을 게임패드로 설정하세요: 오른쪽 클릭은 바라보는 대상을 공격하거나 대화하거나 전리품을 얻고, 왼쪽 클릭은 대상으로 지정합니다. 커서의 높이와 크기도 정할 수 있습니다."
+L["Clearer rule editor and Backups"] = "더 보기 쉬운 규칙 편집기와 백업"
+L["Your rule shows as chips you click to change. Backups has one line per profile, and lowering how many are kept deletes nothing until you close the window."] = "규칙이 클릭해서 바꾸는 조각으로 표시됩니다. 백업은 프로필마다 한 줄이며, 보관 개수를 줄여도 창을 닫기 전에는 아무것도 삭제되지 않습니다."

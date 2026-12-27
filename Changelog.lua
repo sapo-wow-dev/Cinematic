@@ -11,6 +11,12 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-27", page = "Controls", title = "Mouse Look plays like a gamepad",
+		text = "Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, " ..
+			"and a left click targets it. You can set the cursor's height and size too." },
+	{ date = "2026-12-27", title = "Clearer rule editor and Backups",
+		text = "Your rule shows as chips you click to change. Backups has one line per profile, " ..
+			"and lowering how many are kept deletes nothing until you close the window." },
 	{ date = "2026-12-27", title = "Chat bubbles look like the game's",
 		text = "The Chat Bubbles page is gone from Style. If you or a theme had changed how bubbles look, " ..
 			"they're back to the game's own look." },
@@ -31,7 +37,7 @@ ns.CHANGELOG_FEATURES = {
 		text = "Every card on one page, with a picture on top that shows each change. Click a card to change its look, " ..
 			"or drag its words where you want them. Your cards look as they did." },
 	{ date = "2026-12-26", title = "Chat bubbles",
-		text = "Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles. " ..
+		text = "Chat bubbles follow the game's own options again. " ..
 			"Bubbles for speech from behind you are gone." },
 	{ date = "2026-12-26", page = "Card Vision", client = "forever", title = "Pet ability card",
 		text = "A card when your hunter pet or demon learns a new ability, or when you learn one from a beast you tamed. " ..

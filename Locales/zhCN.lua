@@ -13130,7 +13130,7 @@ L["Small changes to know about"] = "值得了解的小改动"
 L["The Auto-run and RP Walk cameras now follow your turns through Follow Turns: turn it on under Controls. Enemy nameplates' 30 yards is now exactly 30 for every class. Far names are smaller: set their size under Name Style."] = "自动奔跑和RP漫步镜头现在通过“跟随转向”来跟随你的转向：请在“控制”下开启。敌方姓名板的30码现在对每个职业都正好是30码。远处的名字更小了：可在“名字风格”下设置其大小。"
 L["Card Vision's new page"] = "Card Vision的新页面"
 L["Every card on one page, with a picture on top that shows each change. Click a card to change its look, or drag its words where you want them. Your cards look as they did."] = "所有卡片都在一个页面上，顶部的图片会显示每项更改。点击卡片更改其外观，或把文字拖到你想要的位置。你的卡片外观保持不变。"
-L["Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles. Bubbles for speech from behind you are gone."] = "聊天气泡重新遵循游戏自身的选项。其外观在 风格 > 聊天气泡 下。来自你身后话语的气泡已移除。"
+L["Chat bubbles follow the game's own options again. Bubbles for speech from behind you are gone."] = "聊天气泡重新遵循游戏自身的选项。来自你身后话语的气泡已移除。"
 L["Pet ability card"] = "宠物技能卡片"
 L["A card when your hunter pet or demon learns a new ability, or when you learn one from a beast you tamed. On to start for new installs; if you had Cinematic before, turn it on on Card Vision."] = "当你的猎人宠物或恶魔学会新技能，或你从驯服的野兽身上学会技能时显示的卡片。新安装时默认开启；如果你之前就在使用Cinematic，请在Card Vision页面开启。"
 L["Style's new page"] = "风格的新页面"
@@ -13207,3 +13207,111 @@ L["Quality of Life isn't loaded (Cinematic > Settings > Left out)"] = "便利功
 
 -- Profiles/ProfileModules.lua
 L["The Interface hub's frame pages off: the personal resources, buffs, Cooldown Manager, swing timer, minimap, objective tracker, tooltips, chat and nameplates keep the game's own ways."] = "界面中心的框体页面关闭：个人资源、增益效果、冷却管理器、攻击计时条、小地图、任务追踪、鼠标提示、聊天和姓名板保持游戏自身的方式。"
+
+-- Atmosphere/VisualsPages.lua
+L["Drops and trails run down the screen."] = "水滴和水痕沿屏幕流下。"
+L["Frost creeps in on the screen's edges."] = "霜冻从屏幕边缘蔓延进来。"
+
+-- Camera/ControlsPage.lua
+L["Left click: Attack"] = "左键：攻击"
+L["Left click: Talk"] = "左键：交谈"
+L["Right click: Attack"] = "右键：攻击"
+L["Right click: Talk"] = "右键：交谈"
+L["Turns the camera with the mouse, with no button held. Press the key again to get the cursor back."] = "无需按住按键，用鼠标转动镜头。再按一次该键可恢复鼠标指针。"
+L["Clicks"] = "点击"
+L["No cursor, and the left button does nothing while Mouse Look is on."] = "鼠标观察开启时没有指针，左键也不起作用。"
+L["A left click talks, loots, uses or attacks what the cursor is on, and with Shift targets it."] = "左键点击可与指针所指的对象交谈、拾取、使用或攻击，按住Shift则将其选为目标。"
+L["A right click talks, loots, uses or attacks what the cursor is on. A left click targets it."] = "右键点击可与指针所指的对象交谈、拾取、使用或攻击。左键点击将其选为目标。"
+L["Cursor height"] = "指针高度"
+L["How high on the screen the cursor stands while Mouse Look is on."] = "鼠标观察开启时指针在屏幕上的高度。"
+L["Screen effect"] = "屏幕效果"
+L["On the screen while Mouse Look is on."] = "鼠标观察开启时显示在屏幕上。"
+L["How tall the black bars at the top and bottom are."] = "顶部和底部黑边的高度。"
+L["Cursor size"] = "指针大小"
+L["The game's cursor while Mouse Look is on."] = "鼠标观察开启时的游戏指针。"
+L["Aim help"] = "瞄准辅助"
+
+-- Camera/FollowTurns.lua
+L["Camera comes back"] = "镜头回位"
+L["The view swings back behind you as soon as you let go of the mouse."] = "你一松开鼠标，视角就转回你身后。"
+L["When you stop"] = "停下后"
+L["The view stays where you put it until you stop, then swings back behind you as you set off again."] = "视角保持在你转到的位置，直到你停下；再次移动时转回你身后。"
+
+-- Effects.lua
+L["The game's option %s is on, so your target shows only its name"] = "游戏选项“%s”已开启，因此你的目标只显示名字"
+L["The game's option %s is off, so your target has no nameplate"] = "游戏选项“%s”已关闭，因此你的目标没有姓名板"
+L["The Mouseover row shows its plate while your mouse is on it (paused while you pick)"] = "鼠标悬停一行会在鼠标指向它时显示其姓名板（选取时暂停）"
+L["Names: the Mouseover names row shows its name while your mouse is on it (paused while you pick)"] = "名字：鼠标悬停名字一行会在鼠标指向它时显示其名字（选取时暂停）"
+L["It's you: the game gives your own character no nameplate here"] = "这是你自己：游戏在这里不给你的角色显示姓名板"
+L["It's dead: the game gives the dead no nameplate, and draws any name itself"] = "它已死亡：游戏不给死者显示姓名板，名字（如果有）由游戏自己绘制"
+L["Name: %s"] = "名字：%s"
+
+-- ProfilerPage.lua
+L["Ready: your next /reload or login is recorded for %d seconds. /cine profiler stop cancels it."] = "就绪：下次 /reload 或登录时将记录%d秒。输入 /cine profiler stop 可取消。"
+L["The login recording is canceled."] = "登录记录已取消。"
+
+-- Profiles/Backups.lua
+L["Adds it as a new theme and uses it. %s stays as it is."] = "将其添加为新主题并使用。%s保持不变。"
+L["Adds it as a new profile and switches to it. %s stays as it is."] = "将其添加为新配置文件并切换过去。%s保持不变。"
+L["No backups yet"] = "暂无备份"
+L["Back up daily"] = "每天备份"
+L["Once a day, when a profile has changed. Save, Reset and Delete always back up first."] = "配置文件有更改时每天一次。“保存”、“重置”和“删除”之前总会先备份。"
+L["Keep per profile"] = "每个配置文件保留"
+L["The oldest go first, once you close this window."] = "关闭此窗口后，最旧的会先被删除。"
+L["1 day left"] = "剩余1天"
+L["%d days left"] = "剩余%d天"
+L["Brings it back with its backups."] = "将其连同备份一起恢复。"
+
+-- Slash.lua
+L["click any frame, nameplate or unit to see why it's showing or hidden"] = "点击任意框体、姓名板或单位，查看它为何显示或隐藏"
+
+-- Style/Studio/Frames/GeneralBand.lua
+L["The outline of tooltips, dialogue and roll panels."] = "鼠标提示、对话和掷骰面板的轮廓。"
+
+-- Style/StylePage.lua
+L["Tooltips, minimap, fonts"] = "鼠标提示、小地图、字体"
+
+-- UI/RuleEditor.lua
+L["Pick a word"] = "选择一个词语"
+L["\"%s\" isn't a word CQL knows. Find one below, or type a few letters for suggestions."] = "CQL不认识“%s”这个词语。在下方查找，或输入几个字母获取建议。"
+L["Click takes NOT away."] = "点击去掉 NOT。"
+L["Click puts NOT before it."] = "点击在它前面加上 NOT。"
+L["Click for %s."] = "点击改为 %s。"
+L["Not finished: %s"] = "未完成：%s"
+L["True now"] = "当前为真"
+L["Click takes it out of the rule."] = "点击将其从规则中移除。"
+
+-- UI/ShowHeads.lua
+L["Nearby enemies"] = "附近的敌人"
+L["Enemies, any distance"] = "敌人，任意距离"
+L["Critters"] = "小动物"
+L["Allies"] = "盟友"
+L["Service"] = "服务"
+L["Its nameplate already has the name in it."] = "它的姓名板上已有名字。"
+L["%s: off in game"] = "%s：游戏中已关闭"
+L["%d off in game"] = "%d项在游戏中已关闭"
+L["Render: %s"] = "显示上限：%s"
+L["Cat"] = "猫"
+
+-- UI/Why.lua
+L["Partly shown"] = "部分显示"
+L["Set by the game"] = "由游戏决定"
+L["Not faded"] = "未淡出"
+L["Gone from the screen: this is how it was"] = "已从屏幕上消失：这是它当时的状态"
+L["Its nameplate and name"] = "它的姓名板和名字"
+L["Until one of these"] = "直到满足以下之一"
+L["Inspect: click any frame, nameplate or unit to see why it's showing or hidden. Right-click or Escape to stop."] = "检查：点击任意框体、姓名板或单位，查看它为何显示或隐藏。右键点击或按 Escape 停止。"
+
+-- UI/WhyFeatures.lua
+L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick on screen"] = "要淡出它的某个框体，请在 插件 > 查找框体 中添加，或用“在屏幕上选取”指向它"
+
+-- UI/WhyList.lua
+L["Something keeps changing it"] = "有什么在不断更改它"
+
+-- UI/WhyPanel.lua
+L["Turns this page, the /cine why window and Pick on screen on or off."] = "开启或关闭本页、/cine why 窗口和“在屏幕上选取”。"
+-- What's new: Mouse Look on Gamepad, the rule editor and Backups (Changelog.lua, 2026-12-27)
+L["Mouse Look plays like a gamepad"] = "鼠标观察，玩起来像手柄"
+L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "把“点击”设为“手柄”：右键点击会攻击你所看的目标、与其对话或拾取，左键点击则将其选为目标。指针的高度和大小也可以设置。"
+L["Clearer rule editor and Backups"] = "更清晰的规则编辑器和备份"
+L["Your rule shows as chips you click to change. Backups has one line per profile, and lowering how many are kept deletes nothing until you close the window."] = "你的规则显示为可点击修改的标签。备份中每个配置文件一行，减少保留数量时，在关闭窗口之前不会删除任何内容。"

@@ -13179,6 +13179,109 @@ L["You join"] = "Você entra"
 -- Visions/EmoteVision.lua
 L["The game's own chat bubble, pointing at their face."] = "O balão de fala do próprio jogo, apontando para o rosto da pessoa."
 
+-- Atmosphere/VisualsPages.lua
+L["Drops and trails run down the screen."] = "Gotas e rastros escorrem pela tela."
+L["Frost creeps in on the screen's edges."] = "O gelo avança pelas bordas da tela."
+
+-- Camera/ControlsPage.lua
+L["A left click talks, loots, uses or attacks what the cursor is on, and with Shift targets it."] = "Um clique esquerdo conversa, saqueia, usa ou ataca o que está sob o cursor, e com Shift o seleciona como alvo."
+L["A right click talks, loots, uses or attacks what the cursor is on. A left click targets it."] = "Um clique direito conversa, saqueia, usa ou ataca o que está sob o cursor. Um clique esquerdo o seleciona como alvo."
+L["Aim help"] = "Ajuda de mira"
+L["Clicks"] = "Cliques"
+L["Cursor height"] = "Altura do cursor"
+L["Cursor size"] = "Tamanho do cursor"
+L["How high on the screen the cursor stands while Mouse Look is on."] = "A que altura da tela o cursor fica enquanto a visão do mouse está ligada."
+L["How tall the black bars at the top and bottom are."] = "A altura das faixas pretas no topo e na parte de baixo."
+L["Left click: Attack"] = "Clique esquerdo: Atacar"
+L["Left click: Talk"] = "Clique esquerdo: Conversar"
+L["No cursor, and the left button does nothing while Mouse Look is on."] = "Sem cursor, e o botão esquerdo não faz nada enquanto a visão do mouse está ligada."
+L["On the screen while Mouse Look is on."] = "Na tela enquanto a visão do mouse está ligada."
+L["Right click: Attack"] = "Clique direito: Atacar"
+L["Right click: Talk"] = "Clique direito: Conversar"
+L["Screen effect"] = "Efeito de tela"
+L["The game's cursor while Mouse Look is on."] = "O cursor do jogo enquanto a visão do mouse está ligada."
+L["Turns the camera with the mouse, with no button held. Press the key again to get the cursor back."] = "Gira a câmera com o mouse, sem segurar nenhum botão. Pressione a tecla de novo para ter o cursor de volta."
+
+-- Camera/FollowTurns.lua
+L["Camera comes back"] = "Retorno da câmera"
+L["The view stays where you put it until you stop, then swings back behind you as you set off again."] = "A visão fica onde você a deixou até você parar, e volta para trás de você quando você anda de novo."
+L["The view swings back behind you as soon as you let go of the mouse."] = "A visão volta para trás de você assim que você solta o mouse."
+L["When you stop"] = "Quando você para"
+
+-- Effects.lua
+L["It's dead: the game gives the dead no nameplate, and draws any name itself"] = "Está morto: o jogo não dá placa de nome aos mortos, e desenha ele mesmo o nome, se houver"
+L["It's you: the game gives your own character no nameplate here"] = "É você: aqui o jogo não dá placa de nome ao seu próprio personagem"
+L["Name: %s"] = "Nome: %s"
+L["Names: the Mouseover names row shows its name while your mouse is on it (paused while you pick)"] = "Nomes: a linha Nomes sob o mouse mostra o nome enquanto o mouse está em cima (em pausa enquanto você escolhe)"
+L["The Mouseover row shows its plate while your mouse is on it (paused while you pick)"] = "A linha Sob o mouse mostra a placa enquanto o mouse está em cima (em pausa enquanto você escolhe)"
+L["The game's option %s is off, so your target has no nameplate"] = "A opção do jogo %s está desativada, então o seu alvo não tem placa de nome"
+L["The game's option %s is on, so your target shows only its name"] = "A opção do jogo %s está ativada, então o seu alvo mostra só o nome"
+
+-- Profiles/Backups.lua
+L["%d days left"] = "%d dias restantes"
+L["1 day left"] = "1 dia restante"
+L["Adds it as a new profile and switches to it. %s stays as it is."] = "Adiciona-o como um perfil novo e muda para ele. %s fica como está."
+L["Adds it as a new theme and uses it. %s stays as it is."] = "Adiciona-o como um tema novo e o usa. %s fica como está."
+L["Back up daily"] = "Backup diário"
+L["Brings it back with its backups."] = "Traz de volta com os backups dele."
+L["Keep per profile"] = "Backups por perfil"
+L["No backups yet"] = "Nenhum backup ainda"
+L["Once a day, when a profile has changed. Save, Reset and Delete always back up first."] = "Uma vez por dia, quando um perfil mudou. Salvar, Redefinir e Excluir sempre fazem um backup antes."
+L["The oldest go first, once you close this window."] = "Os mais antigos saem primeiro, quando você fecha esta janela."
+
+-- ProfilerPage.lua
+L["Ready: your next /reload or login is recorded for %d seconds. /cine profiler stop cancels it."] = "Pronto: o seu próximo /reload ou entrada no jogo será gravado por %d segundos. /cine profiler stop cancela."
+L["The login recording is canceled."] = "A gravação da entrada no jogo foi cancelada."
+
+-- Slash.lua
+L["click any frame, nameplate or unit to see why it's showing or hidden"] = "clique em qualquer quadro, placa de nome ou unidade para ver por que está visível ou oculto"
+
+-- Style/StylePage.lua
+L["Tooltips, minimap, fonts"] = "Dicas, minimapa, fontes"
+
+-- Style/Studio/Frames/GeneralBand.lua
+L["The outline of tooltips, dialogue and roll panels."] = "O contorno das dicas, diálogos e painéis de rolagem."
+
+-- UI/RuleEditor.lua
+L["\"%s\" isn't a word CQL knows. Find one below, or type a few letters for suggestions."] = "\"%s\" não é uma palavra que a CQL conhece. Encontre uma abaixo, ou digite algumas letras para sugestões."
+L["Click for %s."] = "Clique para %s."
+L["Click puts NOT before it."] = "Clique põe NOT antes dela."
+L["Click takes NOT away."] = "Clique tira o NOT."
+L["Click takes it out of the rule."] = "Clique a tira da regra."
+L["Not finished: %s"] = "Incompleta: %s"
+L["Pick a word"] = "Escolha uma palavra"
+L["True now"] = "Verdadeiro agora"
+
+-- UI/ShowHeads.lua
+L["%d off in game"] = "%d desativadas no jogo"
+L["%s: off in game"] = "%s: desativada no jogo"
+L["Allies"] = "Aliados"
+L["Cat"] = "Gato"
+L["Critters"] = "Bichos"
+L["Enemies, any distance"] = "Inimigos, qualquer distância"
+L["Its nameplate already has the name in it."] = "A placa dele já tem o nome."
+L["Nearby enemies"] = "Inimigos por perto"
+L["Render: %s"] = "Renderização: %s"
+L["Service"] = "Serviço"
+
+-- UI/Why.lua
+L["Gone from the screen: this is how it was"] = "Saiu da tela: era assim que estava"
+L["Inspect: click any frame, nameplate or unit to see why it's showing or hidden. Right-click or Escape to stop."] = "Inspecionar: clique em qualquer quadro, placa de nome ou unidade para ver por que está visível ou oculto. Clique direito ou Esc para parar."
+L["Its nameplate and name"] = "A placa e o nome dele"
+L["Not faded"] = "Não esmaecido"
+L["Partly shown"] = "Visível em parte"
+L["Set by the game"] = "Definido pelo jogo"
+L["Until one of these"] = "Até um destes"
+
+-- UI/WhyFeatures.lua
+L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick on screen"] = "Para esmaecer um dos quadros dele, adicione-o em Addons > Encontrar quadros, ou aponte para ele com Escolher na tela"
+
+-- UI/WhyList.lua
+L["Something keeps changing it"] = "Algo fica alterando ele"
+
+-- UI/WhyPanel.lua
+L["Turns this page, the /cine why window and Pick on screen on or off."] = "Ativa ou desativa esta página, a janela /cine why e Escolher na tela."
+
 -- Changelog.lua
 L["Interface: every page is one list"] = "Interface: cada página é uma só lista"
 L["Each line says when its frame shows, with a picture on top that shows the result. Click a line to change it. Your settings are kept."] = "Cada linha diz quando o quadro dela aparece, com uma imagem no alto que mostra o resultado. Clique numa linha para mudá-la. Suas configurações continuam."
@@ -13189,7 +13292,7 @@ L["Small changes to know about"] = "Pequenas mudanças para saber"
 L["The Auto-run and RP Walk cameras now follow your turns through Follow Turns: turn it on under Controls. Enemy nameplates' 30 yards is now exactly 30 for every class. Far names are smaller: set their size under Name Style."] = "As câmeras Corrida automática e Passeio RP agora seguem os seus giros por Seguir giros: ative em Controles. Os 30 metros das placas de inimigos agora são exatamente 30 para todas as classes. Os nomes distantes estão menores: defina o tamanho deles em Estilo dos nomes."
 L["Card Vision's new page"] = "A nova página do Card Vision"
 L["Every card on one page, with a picture on top that shows each change. Click a card to change its look, or drag its words where you want them. Your cards look as they did."] = "Todos os cartões em uma só página, com uma imagem no alto que mostra cada mudança. Clique num cartão para mudar a aparência dele, ou arraste as palavras para onde quiser. Seus cartões continuam como eram."
-L["Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles. Bubbles for speech from behind you are gone."] = "Os balões de fala seguem de novo as opções do próprio jogo. A aparência deles fica em Estilo > Balões de fala. Os balões para falas atrás de você saíram."
+L["Chat bubbles follow the game's own options again. Bubbles for speech from behind you are gone."] = "Os balões de fala seguem de novo as opções do próprio jogo. Os balões para falas atrás de você saíram."
 L["Pet ability card"] = "Cartão de habilidade do ajudante"
 L["A card when your hunter pet or demon learns a new ability, or when you learn one from a beast you tamed. On to start for new installs; if you had Cinematic before, turn it on on Card Vision."] = "Um cartão quando o seu ajudante de caçador ou demônio aprende uma nova habilidade, ou quando você aprende uma de uma fera que domou. Ativado de início em novas instalações; se você já tinha o Cinematic, ative-o em Card Vision."
 L["Style's new page"] = "A nova página de Estilo"
@@ -13221,3 +13324,8 @@ L["The Flight departure card now shows how long a new route takes, using Leatrix
 L["Quest tracker search"] = "Busca no rastreador de missões"
 L["Find a tracked quest from a magnifier on the quest tracker, or from the Quest Log's search box. Both are on the Quest Tracker's QoL tab, off to start with."] = "Encontre uma missão rastreada por uma lupa no rastreador de missões, ou pela caixa de busca do diário de missões. As duas ficam na aba Conveniência do rastreador de missões, desativadas de início."
 L["In CineMode, your cursor gets out of the way: it shrinks to a tiny corner, vanishes once the mouse has been still a while, or both. Moving the mouse brings it back. It's experimental: turn it on on its page, and /cine reset cursor puts your cursor back if it ever gets stuck. The Cinema profile uses it during flights, at vistas and while you're AFK."] = "No CineMode, o seu cursor sai do caminho: encolhe para um cantinho minúsculo, some quando o mouse fica parado um tempo, ou ambos. Mexer o mouse o traz de volta. É experimental: ative-o na página dele, e /cine reset cursor devolve o seu cursor se ele algum dia travar. O perfil Cinema o usa em voos, em mirantes e enquanto você está AFK."
+-- What's new: Mouse Look on Gamepad, the rule editor and Backups (Changelog.lua, 2026-12-27)
+L["Mouse Look plays like a gamepad"] = "A Visão do mouse se joga como um controle"
+L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "Coloque Cliques em Controle: um clique direito ataca, conversa ou saqueia o que você está olhando, e um esquerdo o seleciona. Você também pode ajustar a altura e o tamanho do cursor."
+L["Clearer rule editor and Backups"] = "Editor de regras e Backups mais claros"
+L["Your rule shows as chips you click to change. Backups has one line per profile, and lowering how many are kept deletes nothing until you close the window."] = "Sua regra aparece em fichas que você muda com um clique. Backups tem uma linha por perfil, e diminuir quantos são guardados não apaga nada até você fechar a janela."

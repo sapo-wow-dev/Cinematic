@@ -13131,7 +13131,7 @@ L["Small changes to know about"] = "Небольшие изменения, о к
 L["The Auto-run and RP Walk cameras now follow your turns through Follow Turns: turn it on under Controls. Enemy nameplates' 30 yards is now exactly 30 for every class. Far names are smaller: set their size under Name Style."] = "Камеры «Автобег» и «РП-шаг» теперь следуют за вашими поворотами через «Следование поворотам»: включите его в разделе «Управление». 30 метров у вражеских индикаторов теперь ровно 30 для любого класса. Дальние имена стали меньше: их размер задается в «Стиле имен»."
 L["Card Vision's new page"] = "Новая страница Card Vision"
 L["Every card on one page, with a picture on top that shows each change. Click a card to change its look, or drag its words where you want them. Your cards look as they did."] = "Все карточки на одной странице, а картинка наверху показывает каждое изменение. Щелкните карточку, чтобы изменить ее вид, или перетащите ее слова куда нужно. Ваши карточки выглядят как раньше."
-L["Chat bubbles follow the game's own options again. Their look is under Style > Chat Bubbles. Bubbles for speech from behind you are gone."] = "Облачка чата снова следуют настройкам самой игры. Их вид — в Стиль > Облачка чата. Облачков для речи у вас за спиной больше нет."
+L["Chat bubbles follow the game's own options again. Bubbles for speech from behind you are gone."] = "Облачка чата снова следуют настройкам самой игры. Облачков для речи у вас за спиной больше нет."
 L["Pet ability card"] = "Карточка способности питомца"
 L["A card when your hunter pet or demon learns a new ability, or when you learn one from a beast you tamed. On to start for new installs; if you had Cinematic before, turn it on on Card Vision."] = "Карточка, когда питомец охотника или демон изучает новую способность или когда вы перенимаете ее у прирученного зверя. При новой установке она сразу включена; если Cinematic у вас уже был, включите ее на странице Card Vision."
 L["Style's new page"] = "Новая страница «Стиль»"
@@ -13208,3 +13208,111 @@ L["Quality of Life isn't loaded (Cinematic > Settings > Left out)"] = "«Удо�
 
 -- Profiles/ProfileModules.lua
 L["The Interface hub's frame pages off: the personal resources, buffs, Cooldown Manager, swing timer, minimap, objective tracker, tooltips, chat and nameplates keep the game's own ways."] = "Страницы рамок раздела «Интерфейс» выключены: личные ресурсы, баффы, менеджер восстановления, таймер удара, миникарта, список заданий, подсказки, чат и индикаторы ведут себя как в игре."
+
+-- Atmosphere/VisualsPages.lua
+L["Drops and trails run down the screen."] = "По экрану стекают капли и струйки."
+L["Frost creeps in on the screen's edges."] = "На края экрана наползает иней."
+
+-- Camera/ControlsPage.lua
+L["Left click: Attack"] = "ЛКМ: атаковать"
+L["Left click: Talk"] = "ЛКМ: говорить"
+L["Right click: Attack"] = "ПКМ: атаковать"
+L["Right click: Talk"] = "ПКМ: говорить"
+L["Turns the camera with the mouse, with no button held. Press the key again to get the cursor back."] = "Поворачивает камеру мышью без зажатой кнопки. Нажмите клавишу еще раз, чтобы вернуть курсор."
+L["Clicks"] = "Щелчки"
+L["No cursor, and the left button does nothing while Mouse Look is on."] = "Курсора нет, и левая кнопка ничего не делает, пока включен обзор мышью."
+L["A left click talks, loots, uses or attacks what the cursor is on, and with Shift targets it."] = "Левый щелчок заговаривает, обыскивает, использует или атакует то, на что наведен курсор, а с Shift выбирает целью."
+L["A right click talks, loots, uses or attacks what the cursor is on. A left click targets it."] = "Правый щелчок заговаривает, обыскивает, использует или атакует то, на что наведен курсор. Левый щелчок выбирает целью."
+L["Cursor height"] = "Высота курсора"
+L["How high on the screen the cursor stands while Mouse Look is on."] = "На какой высоте экрана стоит курсор, пока включен обзор мышью."
+L["Screen effect"] = "Экранный эффект"
+L["On the screen while Mouse Look is on."] = "На экране, пока включен обзор мышью."
+L["How tall the black bars at the top and bottom are."] = "Высота черных полос сверху и снизу."
+L["Cursor size"] = "Размер курсора"
+L["The game's cursor while Mouse Look is on."] = "Курсор игры, пока включен обзор мышью."
+L["Aim help"] = "Помощь в наведении"
+
+-- Camera/FollowTurns.lua
+L["Camera comes back"] = "Возврат камеры"
+L["The view swings back behind you as soon as you let go of the mouse."] = "Обзор возвращается вам за спину, как только вы отпустите мышь."
+L["When you stop"] = "Когда остановитесь"
+L["The view stays where you put it until you stop, then swings back behind you as you set off again."] = "Обзор остается там, куда вы его повернули, пока вы не остановитесь, и возвращается вам за спину, когда вы снова двинетесь."
+
+-- Effects.lua
+L["The game's option %s is on, so your target shows only its name"] = "Параметр игры «%s» включен, поэтому у вашей цели видно только имя"
+L["The game's option %s is off, so your target has no nameplate"] = "Параметр игры «%s» выключен, поэтому у вашей цели нет индикатора"
+L["The Mouseover row shows its plate while your mouse is on it (paused while you pick)"] = "Строка «Наведение» показывает его индикатор, пока на нем курсор (на паузе, пока вы выбираете)"
+L["Names: the Mouseover names row shows its name while your mouse is on it (paused while you pick)"] = "Имена: строка «Имена под курсором» показывает его имя, пока на нем курсор (на паузе, пока вы выбираете)"
+L["It's you: the game gives your own character no nameplate here"] = "Это вы: здесь игра не дает вашему персонажу индикатора"
+L["It's dead: the game gives the dead no nameplate, and draws any name itself"] = "Цель мертва: игра не дает мертвым индикатора, а имя, если оно есть, рисует сама"
+L["Name: %s"] = "Имя: %s"
+
+-- ProfilerPage.lua
+L["Ready: your next /reload or login is recorded for %d seconds. /cine profiler stop cancels it."] = "Готово: следующий /reload или вход в игру будет записан, секунд: %d. /cine profiler stop отменяет запись."
+L["The login recording is canceled."] = "Запись входа в игру отменена."
+
+-- Profiles/Backups.lua
+L["Adds it as a new theme and uses it. %s stays as it is."] = "Добавляет ее как новую тему и включает. %s остается как есть."
+L["Adds it as a new profile and switches to it. %s stays as it is."] = "Добавляет ее как новый профиль и переключается на него. %s остается как есть."
+L["No backups yet"] = "Копий пока нет"
+L["Back up daily"] = "Ежедневная копия"
+L["Once a day, when a profile has changed. Save, Reset and Delete always back up first."] = "Раз в день, если профиль изменился. Перед «Сохранить», «Сброс» и «Удалить» копия делается всегда."
+L["Keep per profile"] = "Копий на профиль"
+L["The oldest go first, once you close this window."] = "Сначала удаляются самые старые, когда вы закроете это окно."
+L["1 day left"] = "Остался 1 день"
+L["%d days left"] = "Осталось дней: %d"
+L["Brings it back with its backups."] = "Возвращает его вместе с резервными копиями."
+
+-- Slash.lua
+L["click any frame, nameplate or unit to see why it's showing or hidden"] = "щелкните любую рамку, индикатор или юнита, чтобы узнать, почему они видны или скрыты"
+
+-- Style/Studio/Frames/GeneralBand.lua
+L["The outline of tooltips, dialogue and roll panels."] = "Контур подсказок, диалогов и панелей розыгрыша."
+
+-- Style/StylePage.lua
+L["Tooltips, minimap, fonts"] = "Подсказки, миникарта, шрифты"
+
+-- UI/RuleEditor.lua
+L["Pick a word"] = "Выберите слово"
+L["\"%s\" isn't a word CQL knows. Find one below, or type a few letters for suggestions."] = "CQL не знает слова «%s». Найдите нужное ниже или введите несколько букв, чтобы увидеть подсказки."
+L["Click takes NOT away."] = "Щелчок убирает NOT."
+L["Click puts NOT before it."] = "Щелчок ставит перед ним NOT."
+L["Click for %s."] = "Щелкните, чтобы стало %s."
+L["Not finished: %s"] = "Не закончено: %s"
+L["True now"] = "Сейчас верно"
+L["Click takes it out of the rule."] = "Щелчок убирает его из правила."
+
+-- UI/ShowHeads.lua
+L["Nearby enemies"] = "Враги рядом"
+L["Enemies, any distance"] = "Враги, любое расстояние"
+L["Critters"] = "Зверьки"
+L["Allies"] = "Союзники"
+L["Service"] = "Служебные"
+L["Its nameplate already has the name in it."] = "На его индикаторе уже есть имя."
+L["%s: off in game"] = "%s: выкл. в игре"
+L["%d off in game"] = "Выкл. в игре: %d"
+L["Render: %s"] = "Показ: %s"
+L["Cat"] = "Кошка"
+
+-- UI/Why.lua
+L["Partly shown"] = "Видно частично"
+L["Set by the game"] = "Задано игрой"
+L["Not faded"] = "Не скрыто"
+L["Gone from the screen: this is how it was"] = "Уже не на экране: вот как было"
+L["Its nameplate and name"] = "Его индикатор и имя"
+L["Until one of these"] = "Пока не случится одно из этого"
+L["Inspect: click any frame, nameplate or unit to see why it's showing or hidden. Right-click or Escape to stop."] = "Осмотр: щелкните любую рамку, индикатор или юнита, чтобы узнать, почему они видны или скрыты. ПКМ или Escape — закончить."
+
+-- UI/WhyFeatures.lua
+L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick on screen"] = "Чтобы скрывать одну из его рамок, добавьте ее в Аддоны > Найти рамки или укажите через «Выбрать на экране»"
+
+-- UI/WhyList.lua
+L["Something keeps changing it"] = "Что-то постоянно это меняет"
+
+-- UI/WhyPanel.lua
+L["Turns this page, the /cine why window and Pick on screen on or off."] = "Включает или выключает эту страницу, окно /cine why и «Выбрать на экране»."
+-- What's new: Mouse Look on Gamepad, the rule editor and Backups (Changelog.lua, 2026-12-27)
+L["Mouse Look plays like a gamepad"] = "Обзор мышью — как с геймпадом"
+L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "Выберите для «Щелчки» значение «Геймпад»: правый щелчок атакует, начинает разговор или обыскивает то, на что вы смотрите, а левый берет это в цель. Высоту и размер курсора тоже можно настроить."
+L["Clearer rule editor and Backups"] = "Редактор правил и копии стали понятнее"
+L["Your rule shows as chips you click to change. Backups has one line per profile, and lowering how many are kept deletes nothing until you close the window."] = "Правило показано плитками, которые меняются щелчком. В резервных копиях одна строка на профиль, и если хранить меньше, ничего не удалится, пока вы не закроете окно."
