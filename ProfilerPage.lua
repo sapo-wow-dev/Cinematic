@@ -587,7 +587,19 @@ armer:Hide()
 -- they're built in the background a step a frame, and a recording counted
 -- them; the user, 2026-11-30. A few ms a frame, the recording starting once
 -- they're made: all at once was a ~1 s freeze, 11 pages, 975 ms, 15:30.)
-local pagesFirst = { pending = false }
+-- (turn: which wait this is. One stopped leaves its callback queued with the
+-- page builder: it finds another turn and starts nothing. 2026-12-27.)
+local pagesFirst = { pending = false, turn = 0 }
+local function StopWaiting()
+	if not pagesFirst.pending then return false end
+	pagesFirst.pending, pagesFirst.turn = false, pagesFirst.turn + 1
+	ns.HideProfileWaiting()
+	return true
+end
+-- (A recording running, or asked for and not started yet: Stop ends any of them.)
+local function Busy()
+	return ns.IsProfiling() or armedSeconds ~= nil or pagesFirst.pending
+end
 local function WaitingPages()
 	local waiting = 0
 	for _, entry in ipairs(ns.lazySettingsPages or {}) do
@@ -599,8 +611,10 @@ local function StartRecording(seconds, deep)
 	if (ns.IsProfiling and ns.IsProfiling()) or pagesFirst.pending then return end
 	local waiting = WaitingPages()
 	if waiting > 0 and ns.MakeLazyPagesSoon then
-		pagesFirst.pending = true
+		pagesFirst.pending, pagesFirst.turn = true, pagesFirst.turn + 1
+		local turn = pagesFirst.turn
 		local queued = ns.MakeLazyPagesSoon("a CPU recording", nil, function()
+			if turn ~= pagesFirst.turn then return end
 			pagesFirst.pending = false
 			ns.HideProfileWaiting()
 			ns.Log("cpu", ("%d settings pages made before the recording (made ahead in the background after a reload)")
@@ -638,7 +652,8 @@ function ns.ProfilerCommand(arg)
 		local armed = armedSeconds
 		armedSeconds, armedDeep = nil, nil
 		armer:Hide()
-		if not ns.StopProfile() and not armed then
+		local waited = StopWaiting()
+		if not ns.StopProfile() and not armed and not waited then
 			ns.Print(L["No recording is running."])
 		end
 		return
@@ -1274,9 +1289,10 @@ function ns.CreateProfilerPanel(kit)
 	end
 	local status
 	local record = Button(L["Record"], 110, nil, function()
-		if ns.IsProfiling() or armedSeconds then
+		if Busy() then
 			armedSeconds, armedDeep = nil, nil
 			armer:Hide()
+			StopWaiting()
 			ns.StopProfile()
 		elseif PageOn() then
 			local db = ns.GetDB()
@@ -1411,6 +1427,8 @@ function ns.CreateProfilerPanel(kit)
 		if left then
 			status:SetText(L["Recording: %d:%02d left."]:format(math.floor(math.ceil(left) / 60),
 				math.ceil(left) % 60))
+		elseif pagesFirst.pending then
+			status:SetText(L["Getting ready to record"])
 		elseif armedSeconds then
 			status:SetText((armedDeep and L["Starts when you close the settings: %d seconds, detailed."]
 				or L["Starts when you close the settings: %d seconds."]):format(armedSeconds))
@@ -1685,7 +1703,7 @@ function ns.CreateProfilerPanel(kit)
 		DrawFeatures()
 		DrawPerf()
 		local on = PageOn() and true or false
-		local busy = ns.IsProfiling() or armedSeconds ~= nil
+		local busy = Busy()
 		record:SetText(busy and L["Stop"] or L["Record"])
 		record:SetEnabled(on or busy)
 	end
@@ -1709,7 +1727,7 @@ function ns.CreateProfilerPanel(kit)
 			if PageOn() and not ns.profilerPagePaused then
 				DrawAddons()
 			end
-			local busy = ns.IsProfiling() or armedSeconds ~= nil
+			local busy = Busy()
 			if busy ~= wasBusy then
 				wasBusy = busy
 				Refresh()
