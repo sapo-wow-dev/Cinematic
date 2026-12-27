@@ -1978,6 +1978,68 @@ FollowSeen("a turn 1 s into the 5th short walk", function(T, W)
 	W.Move(true) W.Run(1) Held(T) W.Move(false)
 end)
 
+-- Steering with the right button leaves the view behind you, so no wait for a swing of the game's after it (2026-12-27, the
+-- user's clip: a turn 1.9 s into a run took the view along, the next one was followed). A left drag keeps its wait.
+local STEERED = {
+	{ "steered in the last walk", function(_, W)
+		W.Move(true) W.Run(4) W.Press("right", 90) W.Run(0.6) W.Let("right") W.Run(1) W.Move(false) W.Run(3) W.Move(true)
+	end },
+	{ "steered standing", function(_, W) W.Press("right", 90) W.Run(0.6) W.Let("right") W.Run(1) W.Move(true) end },
+	{ "steered in this walk", function(_, W) W.Move(true) W.Run(4) W.Press("right", 90) W.Run(0.6) W.Let("right") end },
+	{ "held straight ahead, no turn", function(_, W) W.Press("right", 0) W.Move(true) W.Run(4) W.Let("right") end },
+	{ "both buttons, the right one let go first", function(_, W)
+		W.Press("left", 0) W.Press("right", 60) W.Move(true) W.Run(3) W.Let("right") W.Run(0.1) W.Let("left")
+	end },
+	{ "both buttons, the left one let go first", function(_, W)
+		W.Press("left", 0) W.Press("right", 60) W.Move(true) W.Run(3) W.Let("left") W.Run(0.1) W.Let("right")
+	end },
+	{ "dragged, then steered", function(_, W)
+		W.Press("left", 100) W.Run(0.8) W.Let("left") W.Run(1) W.Press("right", 40) W.Run(0.6) W.Let("right") W.Run(1) W.Move(true)
+	end },
+	{ "steered while the game swings a drag back", function(_, W)
+		W.Press("left", 100) W.Run(0.8) W.Let("left") W.Run(1) W.Move(true) W.Run(0.3) W.Press("right", 40) W.Run(0.5) W.Let("right")
+	end },
+}
+for _, c in ipairs(STEERED) do
+	for _, at in ipairs({ 0.3, 1.9 }) do
+		FollowSeen(("steered: %s, a turn %.1f s later"):format(c[1], at), function(T, W)
+			c[2](T, W)
+			W.Run(at)
+			T.Expect(W.now > 0 and T.Off() < 1, ("%.0f deg off before the turn: this scene proves nothing"):format(T.Off()))
+			local seen = Watch(W)
+			local went = T.Turn(90)
+			T.Expect(went < 25, ("the view went %.0f of the 90 deg along with the key"):format(went))
+			W.Run(5)
+			T.Expect(T.Off() < 0.1 and seen.flips == 0, ("ends %.1f deg off, %d changes of direction"):format(T.Off(), seen.flips))
+			T.Expect((W.overlap or 0) == 0, ("the game's swing and ours together for %d frames"):format(W.overlap or 0))
+			W.Move(false)
+		end)
+	end
+end
+-- What still waits: the view was left off you, and the game swings it back.
+for _, c in ipairs({
+	{ "dragged standing", function(_, W) W.Press("left", 100) W.Run(0.8) W.Let("left") W.Run(1) W.Move(true) end },
+	{ "both buttons, then the left one drags on", function(_, W)
+		W.Press("left", 0) W.Press("right", 0) W.Run(0.5) W.Let("right") W.cam.yourYawRate = 90 W.Run(0.8) W.Let("left") W.Run(1) W.Move(true)
+	end },
+	{ "steered, then dragged", function(_, W)
+		W.Press("right", 60) W.Run(0.5) W.Let("right") W.Run(0.3) W.Press("left", 100) W.Run(0.8) W.Let("left") W.Run(1) W.Move(true)
+	end },
+}) do
+	FollowSeen("still waits: " .. c[1], function(T, W)
+		c[2](T, W)
+		T.Expect(T.Off() > 40, "the view was not off: this scene proves nothing")
+		W.Run(0.3)
+		T.Expect(T.ns.MoveFollowQuiet(GetTime()), "no wait after a drag")
+		T.Turn(60)
+		T.Expect((W.overlap or 0) == 0, ("the game's swing and ours together for %d frames"):format(W.overlap or 0))
+		W.Run(5)
+		T.Expect(T.Off() < 1, ("ends %.1f deg off"):format(T.Off()))
+		T.Expect(not T.ns.MoveFollowQuiet(GetTime()), "the wait never ends")
+		W.Move(false)
+	end)
+end
+
 -- The angle lost (2026-12-25, the user's screenshot: "no matter how i turn the camera it always points my character left"):
 -- each of these left the view 64 to 80 degrees off through every turn key. Dragged: a turn on the spot leaves the picture
 -- where it is, the next walk brings it round. A glide cut short: its angle is kept, the next turn key glides it home.

@@ -251,3 +251,19 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
   - Q42 / Q40 YES, the user: came round softly, ran straight.
   - The FAIL is the test's: forward and the button went down together, the walk had handed the count over (off 0) with 128.9 still flipped. It reads what we flipped now.
   - Not covered in game: Mouse Look, a fight, mounted, retail.
+
+## A turn soon after steering with the right button (2026-12-27)
+
+- The user, a clip (2026-12-27 08-39-58): "follow turns isnt working despite it set to always", "it can take a few secs to kick in sometimes". Measured frame by frame: running from about 2.8 s; the turn at 4.67 s took the view along at full key speed from its first frame; the turn at about 5.6 s glided.
+- Cause: the 2.5 s wait for the game's swing (Camera.lua, MoveFollowQuiet) counted steering with the right button as a drag, in the same walk and for the next one. Not in the log: the mouse before the clip. No "angle is lost" line came at that turn, which a left drag would have written.
+- Fixed: steering let go with the view behind you ends the wait (ns.MoveFollowSteered). A left drag keeps it (the user's decision of 2026-12-25).
+- Offline: sim.lua "steered:" (16 scenes: the old code fails all, the new none, both clients) and "still waits:" (3, both pass). drystep.lua late / early steered; the old code fails both turns there.
+- Q48 does a turn key right after steering in mid run hold the view in the real game? Q49 the same just after setting off again? Q50 does it look right?
+- Tree: the numbers yes, the user no -> the game moves the view after steering too: film it. Q48 no -> read "waiting" and the let-go: a hook that came late. Q49 no alone -> what stamped a drag while standing.
+- Step: steered (two turns, one question).
+- Not covered in game: both buttons, Mouse Look, a fight, mounted, retail.
+- Answer (q1c9b, Forever, Tanaris, on foot, 0 pass, 1 skip, 0 errors, 0 blocked): NOTHING, the test's fault. The user did as asked; the box said "hold LEFT" (their only turn-left key is the left arrow), most likely taken for the left mouse button, as in q10dc. The log has four steers and no turn key after any. The step logged no presses, so which button it was isn't proven.
+- Changed: the keys by their whole names, either way round; the box says what it has seen so far; every press logged. Q48 to Q50 still open.
+- Answer (qbe94, Forever, Tanaris, on foot, 3 pass, 0 fail, 0 errors, 0 blocked, no shots):
+  - Q48 YES: the key 1.17 s after steering, 99% of the first 16 degrees held out of the view, 0.5 off 2.5 s later. Q49 YES: the key 1.49 s into the next run, 100%, 0.4 off. Q50 YES, the user: Yes.
+  - followMoveHold was on in the save during it. Replayed offline with it on and off: without this fix both turns fail either way, with it both pass either way.

@@ -7,7 +7,7 @@
 -- letgo: "late" (lets go when asked, default) or "early" (lets go of a held key too soon).
 -- luacheck: ignore 111 112 113 121 122
 local client, letgo, stepKey = ...
-client, letgo, stepKey = client or "forever", letgo or "late", stepKey or "cancel" -- (step: cancel, fight, fightwalk, lostWalk, lostCut or steer)
+client, letgo, stepKey = client or "forever", letgo or "late", stepKey or "cancel" -- (step: cancel, fight, fightwalk, lostWalk, lostCut, steer or steered)
 local W = dofile("Tools/camera-sim/world.lua")(client, { tick = 1 / 60, frames = { "FollowTurnsTest" } })
 local ns, me = W.ns, W.me
 W.cvars.TurnSpeed, W.cvars.cameraSmoothTimeMin = "180", "0.1"
@@ -52,7 +52,19 @@ function r.WaitFor(_, text, opts)
 	local began, tapAt = W.now, nil
 	while W.now - began < 90 do
 		local for_ = W.now - began
-		if text:find("to your character's side", 1, true) then -- (lostWalk)
+		if text:find("^Run forward and keep") or text:find("^No mouse now") then -- (steered; early: the first turn comes too late)
+			if for_ > 0.3 and not plays["s" .. asks] then
+				plays["s" .. asks] = true
+				local late = letgo == "early" and not plays.late
+				plays.late = true
+				W.Move(true) W.Run(1)
+				if text:find("^Run forward and keep") then
+					W.Press("right", 60) W.Run(1) W.Let("right") W.Run(late and 2.6 or 0.4)
+					if letgo == "early" then W.Press("left", 0) W.Run(0.5) W.Let("left") W.Run(0.1) Down() W.Run(0.5) Up() W.Run(1) W.Press("right", 60) W.Run(1) W.Let("right") W.Run(late and 2.6 or 0.4) end -- (the mouse for the key, q1c9b)
+				end
+				Down() W.Run(0.5) Up()
+			end
+		elseif text:find("to your character's side", 1, true) then -- (lostWalk)
 			if for_ > 0.3 then W.Press("left", 100) W.Run(0.8) W.Let("left") print(("     dragged to %.0f deg"):format(W.cam.yaw)) end
 		elseif text:find("^Two things") then -- (steer: early, the button right after the key)
 			if for_ > 0.3 and not plays.steer then
@@ -63,7 +75,7 @@ function r.WaitFor(_, text, opts)
 		elseif text:find("^Let go of everything") then W.Let("right") W.Move(false)
 		elseif text:find("HOLD %S+ for half a second") then -- (lostCut, lostWalk)
 			if for_ > 0.3 then Down() W.Run(0.5) Up() end
-		elseif text:find("^Stand still%.$") then W.Move(false)
+		elseif text:find("^Stand still%.$") or text:find("^Stop running") then W.Move(false)
 		elseif text:find("Now tap") then
 			if for_ > 0.3 then Down() W.Run(letgo == "early" and 1 / 60 or 0.2) Up() end
 		elseif text:find("Stand still. Hold") then

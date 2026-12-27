@@ -3747,9 +3747,29 @@ local READY = ns.CVarSet("Follow while moving", "the game's camera follow ready,
 ns.MOVE_FOLLOW_CVARS = READY
 local SWING_EXTRA = 0.5 -- seconds past a half turn at the swing's speed: its start and its easing
 -- known: the view is behind you (or off by what our glide counts); swingEnds: when a swing running now is over at the latest.
-local m = { known = true, startedAt = 0, swings = false, swingEnds = nil, quietUntil = 0, checkedAt = 0, optionsOpen = false }
+-- steeredAt: when you last let go of steering with the mouse, the view behind you.
+local m = { known = true, startedAt = 0, swings = false, swingEnds = nil, quietUntil = 0, checkedAt = 0, optionsOpen = false,
+	steeredAt = -math.huge }
 local function SwingTime()
 	return 180 / (tonumber(READY.values.cameraYawSmoothSpeed) or 90) + SWING_EXTRA
+end
+-- You moved the view off you since this walk began (or the last one, standing), and when. Steering with the right button is
+-- no such move: it leaves the view behind you. (The slack: the same let-go noted a frame later.)
+function m.Dragged(at)
+	at = at or ns.LastCameraDrag()
+	return at > m.startedAt and at > m.steeredAt + 0.1, at
+end
+-- You let go of steering with the mouse and the view is behind you (CameraFollower.lua): nothing for the game to swing back,
+-- so Follow Turns has your next turn at once. (2026-12-27, the user's clip: it counted as a drag, and every turn in the 2.5 s
+-- after it, or after the next first step, took the view along.)
+function ns.MoveFollowSteered()
+	m.known, m.swingEnds, m.quietUntil, m.steeredAt = true, nil, 0, GetTime()
+end
+-- The view is behind you, for all we know (CameraFollower.lua, as the right button goes down: the last drag as noted, for
+-- ns.LastCameraDrag would take the mouselook of this very press for one).
+function ns.MoveFollowBehind()
+	if m.Dragged(ns.cameraDragAt or -math.huge) then return false end
+	return m.known or m.swings and ns.playerMoving and GetTime() - m.startedAt >= SwingTime() or false
 end
 -- Follow Turns' camera stays out: the game's swing may be turning the view.
 function ns.MoveFollowQuiet(now)
@@ -3759,11 +3779,11 @@ end
 -- for your first step to swing the view all the way (run qb2bc, walk 3: a turn key tapped between a drag and the first step
 -- had it off at that step, and only the tap was brought back).
 function ns.MoveFollowKeepsReady()
-	return (READY.active and not ns.playerMoving and (not m.known or ns.LastCameraDrag() > m.startedAt)) or false
+	return (READY.active and not ns.playerMoving and (not m.known or m.Dragged())) or false
 end
 -- This walk's swing is over: the game's follow was on as it began, long enough ago, and you left the view alone.
 function ns.MoveFollowSwung()
-	return m.swings and ns.playerMoving and GetTime() - m.startedAt >= SwingTime() and ns.LastCameraDrag() <= m.startedAt or false
+	return m.swings and ns.playerMoving and GetTime() - m.startedAt >= SwingTime() and not m.Dragged() or false
 end
 -- Our own glide stopped partway: the view is off by an angle nobody counts any more.
 function ns.MoveFollowUnknown()
@@ -3796,10 +3816,10 @@ function ns.MoveFollowCheck(slow)
 	end
 	-- (You moved the view in mid walk: the game may swing it back once you let go. Not known, so ours waits, and the view
 	-- counts as unknown till the next walk's swing.)
-	-- (A click is no such move: ns.LastCameraDrag.)
+	-- (A click is no such move: ns.LastCameraDrag. Nor is steering, once let go: m.Dragged.)
 	if READY.active and ns.playerMoving then
-		local drag = ns.LastCameraDrag()
-		if drag > m.startedAt then
+		local dragged, drag = m.Dragged()
+		if dragged then
 			m.known, m.swingEnds = false, nil
 			m.quietUntil = math.max(m.quietUntil, drag + SwingTime())
 		end
@@ -3813,7 +3833,7 @@ events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(_, event)
 	local now = GetTime()
 	if event == "PLAYER_STARTED_MOVING" then
-		if ns.LastCameraDrag() > m.startedAt then m.known = false end -- (dragged since the last walk began)
+		if m.Dragged() then m.known = false end -- (dragged since the last walk began)
 		m.startedAt, m.swingEnds = now, nil
 		m.swings = GetCVar("cameraSmoothStyle") ~= "0"
 		if READY.active and not m.known then
@@ -3826,8 +3846,8 @@ events:SetScript("OnEvent", function(_, event)
 			if ns.FollowTurnsHandOver then ns.FollowTurnsHandOver() end -- (Follow Turns' count too)
 		end
 	elseif event == "PLAYER_STOPPED_MOVING" then
-		if m.swingEnds and now >= m.swingEnds and ns.LastCameraDrag() <= m.startedAt then m.known = true end
-		if m.swings and now - m.startedAt >= SwingTime() and ns.LastCameraDrag() <= m.startedAt and ns.FollowTurnsKnown then
+		if m.swingEnds and now >= m.swingEnds and not m.Dragged() then m.known = true end
+		if m.swings and now - m.startedAt >= SwingTime() and not m.Dragged() and ns.FollowTurnsKnown then
 			ns.FollowTurnsKnown()
 		end
 		m.swingEnds, m.swings = nil, false

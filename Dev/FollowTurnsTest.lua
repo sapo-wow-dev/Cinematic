@@ -1335,6 +1335,95 @@ local function LiveSteer(r)
 	r:Verdict(seen == "Yes", "steer: you saw it come round and ran straight ahead (" .. tostring(seen) .. ")")
 end
 
+-- A turn key soon after steering with the right button (the user's clip, 2026-12-27: a turn 1.9 s into a run took the view
+-- along, the next one was followed). Two turns: right after the button is let go in mid run, and just after setting off again.
+-- By numbers: 15 degrees into the turn, how much of it we took back out of the view (0: it went along).
+-- (q1c9b: "hold LEFT", the arrow key, read as the left mouse button, as in q10dc: the keys by their whole names now, either
+-- way round, and the small line says what was seen so far.)
+local ARROWS = { LEFT = "the LEFT ARROW key", RIGHT = "the RIGHT ARROW key" }
+local function TurnKeys()
+	local names = {}
+	for _, action in ipairs({ "TURNLEFT", "TURNRIGHT" }) do
+		for _, key in ipairs({ GetBindingKey(action) }) do
+			if not key:find("PAD") then names[#names + 1] = ARROWS[key] or "the " .. key .. " key" end
+		end
+	end
+	return #names > 0 and table.concat(names, " or ") or "a turn key"
+end
+local function LiveSteered(r)
+	if not LostOn(r) then return end
+	local turn, s, seen = TurnKeys(), nil, nil
+	local function Wrap(deg) return (deg + 180) % 360 - 180 end
+	local tick = CreateFrame("Frame")
+	film.tick = tick -- (a Stop clears it)
+	tick:SetScript("OnUpdate", function()
+		if not s then return end
+		local now, face, key = GetTime(), ns.FacingDegrees(), ns.TurnKeyHeld()
+		local _, _, sent = ns.FollowTurnsLost()
+		s.runAt = ns.playerMoving and (s.runAt or now) or nil
+		if IsMouselooking() then
+			s.lookAt, s.freeAt = s.lookAt or now, nil
+		elseif s.lookAt then
+			if now - s.lookAt >= 0.3 then s.freeAt = now end
+			s.lookAt = nil
+		end
+		-- (The left button moves the view off you: the feature waits then, as it should. Steer again, or the try doesn't count.)
+		local left = IsMouseButtonDown("LeftButton") and true or false
+		if left and not s.turnAt then s.freeAt, s.dragged = nil, true elseif s.freeAt then s.dragged = nil end
+		local from = s.again and s.runAt or not s.again and s.freeAt
+		if key and not s.turnAt and s.runAt and from and s.last then
+			s.turnAt, s.since, s.quiet = now, now - from, ns.MoveFollowQuiet(now)
+			s.from, s.sent = s.last, sent
+		end
+		-- (Every press as it comes, so a try that doesn't count says why.)
+		local line = ("running %s | steering %s | left mouse button %s | turn key %s"):format(tostring(s.runAt ~= nil),
+			tostring(s.lookAt ~= nil), tostring(left), tostring(key and true or false))
+		if line ~= seen then
+			seen = line
+			r:Log("steered: " .. line)
+			r:Sub(s.dragged and not s.lookAt and not s.again and "That was the LEFT mouse button. Steer with the RIGHT one again, then the turn key." or not s.runAt and "Seen: not running yet"
+				or s.again and "Seen: running. Now the turn key." or s.freeAt and "Seen: running, steered. Now the turn key."
+				or s.lookAt and "Seen: running, steering. Let go of the mouse, then the turn key." or "Seen: running. Now steer.")
+		end
+		if s.turnAt and not s.upAt and face then
+			local turned = Wrap(face - s.from)
+			if not s.held and math.abs(turned) >= 15 then s.held, s.at = Wrap(s.sent - sent) / turned, turned end
+			s.turned = turned
+			if not key then s.upAt = now end
+		end
+		s.last = face
+	end)
+	local function One(label, ask, again)
+		for try = 1, 3 do
+			if again and ns.playerMoving then -- (from standing, each try)
+				s = nil
+				r:WaitFor("Stop running and stand still.", { check = function() return not ns.playerMoving and "still" or nil end })
+				r:Sleep(0.7)
+			end
+			s, seen = { again = again }, nil
+			r:WaitFor(ask, { check = function() return s.upAt and "turned" or nil end })
+			r:Sleep(2.5)
+			local off = ns.FollowTurnsState()
+			r:Log(("steered %s: the turn began %.2f s after, waiting %s; turned %.0f deg, held out of the view %s of the first %.0f; %.1f off 2.5 s later"):format(
+				label, s.since, tostring(s.quiet), s.turned, s.held and ("%.0f%%"):format(s.held * 100) or "?", s.at or 0, off))
+			-- (Later than this the old code followed it too: it proves nothing.)
+			if s.held and s.since < 2.2 and not s.dragged then
+				r:Verdict(s.held > 0.6 and not s.quiet, ("steered %s: the view held as you turned (%.0f%%)"):format(label, s.held * 100))
+				return
+			end
+			r:Log(("steered %s: try %d, %s"):format(label, try, s.dragged and "the left mouse button was used" or s.held and "the turn came too late" or "too short a turn"))
+		end
+		r:Skip("steered " .. label .. ": no turn in time")
+	end
+	One("in this run", ("Run forward and keep running. Steer with the RIGHT mouse button for a second, let go of it, then AT ONCE turn for half a second with your KEYBOARD: %s."):format(turn))
+	One("before this run", ("No mouse now. Run forward, and one second later turn for half a second with your KEYBOARD: %s."):format(turn), true)
+	s = nil
+	FilmStop()
+	local _, answer = r:WaitFor("Both times you turned with the key, did the camera hold and then glide round behind your character?",
+		{ check = function() end, buttons = { "Yes", "Only one of them", "No" } })
+	r:Verdict(answer == "Yes", "steered: you saw it glide both times (" .. tostring(answer) .. ")")
+end
+
 ns.TestKit.Define({
 	name = "followturns",
 	key = "followTurnsTest",
@@ -1517,6 +1606,8 @@ ns.TestKit.Define({
 			proven = "followturns q70b9: stayed through a held turn, behind you on the walk; the user: Yes", run = LostWalk },
 		{ key = "steer", title = "Running with the right mouse button held: straight ahead or at an angle",
 			proven = "followturns q5f1d: 129 degrees brought round with the button held, you ran straight; the user: Yes", run = LiveSteer },
+		{ key = "steered", title = "A turn key right after steering with the right mouse button",
+			proven = "followturns qbe94: held 99% and 100% out of the view, 1.2 s after steering and 1.5 s into the next run; the user: Yes", run = LiveSteered },
 		{ key = "picture", title = "The tab's picture: its two turns, the lit key, your own turn",
 			proven = "followturns qcb89: left, right, rest; a real key lit its key with Settings open; drawn as the mock", run = function(r)
 			r:Set("outsideCineCameras", true)

@@ -63,7 +63,9 @@ local f = { off = 0, v = 0, facing = nil, following = false, turnedAt = LONG_AGO
 	-- steering: you steer with the mouse, and the view is off by sent alone.
 	steering = false }
 -- Your mouse on the camera: when each button went down, your facing as the right one did (the hooks below).
-local mouse = { left = nil, right = nil, facing = nil }
+-- behind: the view was behind you then. both: the right one was let go first, the view behind you, the left one still down.
+-- look: mouselook started by a call (Mouse Look), not stopped yet.
+local mouse = { left = nil, right = nil, facing = nil, behind = false, both = false, look = false }
 local frame = CreateFrame("Frame") -- (shown only while awake: its loop is set once, below, and runs only then)
 frame:Hide()
 -- The game's own follow is off while the view is away from behind you, so the two don't pull against each other.
@@ -412,17 +414,25 @@ local function LeftAlone(now)
 	if mouse.left and not mouse.right and now - mouse.left >= ns.CAMERA_CLICK_SECS then Lose("you moved the camera") end
 end
 local function Hook(name, fn) if _G[name] then hooksecurefunc(name, fn) end end
+-- You let go of steering with nothing of ours left in the view: it is behind you, and your next turn is followed at once
+-- (Camera.lua, ns.MoveFollowSteered: no wait for a swing of the game's, as after a drag).
+local function Steered()
+	if f.off == 0 and f.sent == 0 then ns.MoveFollowSteered() end
+end
 Hook("CameraOrSelectOrMoveStart", function()
 	LeftAlone(GetTime()) -- (still down for all we know: its let-go got lost)
-	mouse.left = GetTime()
+	mouse.left, mouse.both = GetTime(), false
 end)
 Hook("CameraOrSelectOrMoveStop", function()
 	LeftAlone(GetTime())
-	mouse.left = nil
+	-- (Running with both buttons, the right one let go just before this one.)
+	if mouse.both and mouse.left and GetTime() - mouse.left < ns.CAMERA_CLICK_SECS then Steered() end
+	mouse.left, mouse.both = nil, false
 end)
 Hook("TurnOrActionStart", function()
 	LeftAlone(GetTime())
 	mouse.right, mouse.facing = GetTime(), Facing()
+	mouse.behind = not f.lost and ns.MoveFollowBehind()
 	if f.sent ~= 0 then Wake() end
 end)
 Hook("TurnOrActionStop", function()
@@ -430,6 +440,10 @@ Hook("TurnOrActionStop", function()
 	if mouse.right then
 		local by = facing and mouse.facing and math.abs((facing - mouse.facing + 180) % 360 - 180) or 0
 		if by > 0.5 and f.off == 0 then Known() else f.judgedAt = math.max(f.judgedAt, now) end
+		-- (Held without turning, straight ahead: behind you if it was before. A click as a turn key turns you: that was the key.)
+		if mouse.behind or by > 0.5 and (now - mouse.right >= ns.CAMERA_CLICK_SECS or not ns.TurnKeyHeld()) then
+			if mouse.left then mouse.both = true else Steered() end
+		end
 	end
 	mouse.right = nil
 	if f.steering then -- (let go partway: no drag of yours, and your last frame's turn no key's: the rest is glided on)
@@ -439,9 +453,13 @@ Hook("TurnOrActionStop", function()
 	if mouse.left then mouse.left = now end -- (from here the left one has it alone)
 end)
 -- (Mouse Look, MouseLook.lua.)
-Hook("MouselookStart", function() if f.sent ~= 0 then Wake() end end)
+Hook("MouselookStart", function()
+	mouse.look = true
+	if f.sent ~= 0 then Wake() end
+end)
 Hook("MouselookStop", function()
 	if ns.MouseLookWanted and f.off == 0 then Known() end
+	if mouse.look then mouse.look = false Steered() end -- (a stop with nothing begun says nothing of the view)
 	if f.steering then f.since, f.facing = GetTime(), Facing() end
 end)
 -- The game's swing is about to bring the view round, all of it (Follow while moving, as you start walking).
