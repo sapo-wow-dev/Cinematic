@@ -70,6 +70,7 @@ local function SetFacts(P, moment)
 	for fact in pairs(P.facts) do P.facts[fact] = nil end
 	for _, fact in ipairs(ns.SHOW_MOMENTS[moment][2]) do P.facts[fact] = true end
 	if not P.facts.combat then P.facts.nocombat = true end
+	ns.ShowTargetKind(P.facts)
 end
 local function Here(row) return not row.when or row.when() end
 

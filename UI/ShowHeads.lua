@@ -1420,6 +1420,11 @@ local CROWD = {
 	self = { "you", function() return UnitName("player") end, GREEN, {} },
 	npcs = { "npc", Host, GREEN, {} }, service = { "npc", Host, GREEN, { "npcs" } },
 }
+-- What each is as your target, in the rules' words (ns.TargetNameRow: a minion is an NPC; not here: a hostile NPC).
+local KIND = { enemies = "TargetEnemyPlayer", neutral = "TargetNeutralNPC", nminor = "TargetNeutralNPC", critters = "TargetNeutralNPC",
+	group = "TargetFriendlyPlayer", friends = "TargetFriendlyPlayer", fighting = "TargetFriendlyPlayer", allies = "TargetFriendlyPlayer",
+	trp = "TargetFriendlyPlayer", gminions = "TargetFriendlyNPC", fminions = "TargetFriendlyNPC", pet = "TargetFriendlyNPC", self = false,
+	npcs = "TargetFriendlyNPC", service = "TargetFriendlyNPC" }
 local PLACES = { { "Enemy", { "hostile", "near" } }, { "Friendly", { "friends" } }, { "NPCs", { "service", "npcs" } } }
 local FLOOR = 16 -- (their feet, over the frame's bottom)
 -- How far off they stand, a button of the picture's while Distance is open (2026-12-27, Tools/plates-names-clearer-mock.src.html):
@@ -1475,6 +1480,19 @@ ns.ShowScenes.Nameplates = function(stage, D)
 		if not P.facts.friendly then page.tgt = nil end
 		return P.facts.enemy and "Enemy" or P.facts.friendly and (page.tgt or "Friendly") or nil
 	end
+	-- (Its kind, for the rows' rules. An enemy player with no PvP flag can't be attacked: a neutral player to the rules.)
+	local function TellKind()
+		local at, row = Target(), nil
+		for _, place in ipairs(PLACES) do
+			if place[1] == at then
+				local id = WhoOf(place)
+				row = KIND[id]
+				if row == nil then row = "TargetEnemyNPC" end
+				if id == "enemies" and stands.unflagged then row = "TargetNeutralPlayer" end
+			end
+		end
+		ns.ShowTargetKind(P.facts, row)
+	end
 	-- Who the mouse is on: yours, or with the Mouseover line open someone who isn't your target.
 	local function Pointed()
 		for _, place in ipairs(PLACES) do if P.hot == place[1] then return P.hot end end
@@ -1497,6 +1515,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 	-- and a nameplate comes before the name (Effects.lua's TargetHeldDown, HoverWanted). In dungeons and raids a friendly
 	-- kind's go by their own pick there.
 	local function Over(place)
+		TellKind()
 		local id = WhoOf(place)
 		local at, over = Target() == place[1], Pointed() == place[1]
 		-- (The game gives an enemy player with no PvP flag no nameplate: the game's own name, by their row, or nothing.)

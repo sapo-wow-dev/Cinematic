@@ -33,7 +33,9 @@ end
 local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
 local COMBAT, TARGET = { "In combat", "Out of combat" }, { "Enemy targeted", "Friend targeted", "No target" }
 local PLACE = { "Open world", "Instances", "BGs & arenas" }
-local FACTS = { ["In combat"] = { "combat" }, ["Out of combat"] = { "nocombat" }, ["Enemy targeted"] = { "enemy" }, ["Friend targeted"] = { "friendly" },
+local FACTS = { ["In combat"] = { "combat" }, ["Out of combat"] = { "nocombat" },
+	-- (With its kind, as the game tells the rules: a hostile NPC, a friendly player, 2026-12-27.)
+	["Enemy targeted"] = { "enemy", "target", "hostilenpc", "hostile", "npc" }, ["Friend targeted"] = { "friendly", "target", "friendlyplayer", "player" },
 	["No target"] = {}, ["Open world"] = { "world", "outdoors" }, Instances = { "instance", "dungeon", "group" },
 	["BGs & arenas"] = { "bg", "group", "flagged" } } -- (always flagged for PvP there, B241)
 -- What a button says: its one shown text, one gold dot at the same place.

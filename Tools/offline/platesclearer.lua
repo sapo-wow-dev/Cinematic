@@ -468,6 +468,69 @@ do
 	else
 		Check(false, "Kinds has Bankers")
 	end
+	-- 8. Your target's kind (2026-12-27: a rule naming kinds never matched here, so a targeted enemy had a name and no nameplate):
+	--    each choice as your target, by each word a rule has for it, on the Target line; nothing else shows.
+	do
+		local MINE = "enemyplayer or hostilenpc or neutralplayer or neutralnpc"
+		local WORDS = { "target", "enemy", "friendly", "hostile", "neutral", "player", "npc", "enemyplayer", "hostilenpc", "neutralplayer",
+			"neutralnpc", "friendlyplayer", "friendlynpc" }
+		local PLAYER, NPC, ENEMY = "friendlyplayer", "friendlynpc", "hostilenpc"
+		local IS = { enemies = "enemyplayer", unflagged = "neutralplayer", hostile = ENEMY, eminions = ENEMY, neutral = "neutralnpc", critters = "neutralnpc",
+			group = PLAYER, friends = PLAYER, fighting = PLAYER, allies = PLAYER, trp = PLAYER, gminions = NPC, fminions = NPC, pet = NPC, npcs = NPC, self = "" }
+		local rules, was = db.frameRules, db.frameRules["plate:YourTarget"]
+		Fold()
+		P.SetMoment("world")
+		for _, line in ipairs(page.persons) do if line.person ~= "all" and line.rows then for _, row in pairs(line.rows) do S.SetNever(row) end end end
+		local function Rule(rule) rules["plate:YourTarget"] = rule ns.BumpSettings() end
+		local seen = 0
+		for _, key in ipairs({ "Enemy", "Friendly", "NPCs" }) do
+			Click(page.crowd[key].pick)
+			local all = menu
+			for _, each in ipairs(all) do
+				each.click()
+				local chosen = page.Chosen(key)
+				local is = IS[chosen] or chosen:find("^service:") and NPC
+				Check(is ~= nil, "a kind known for " .. chosen)
+				is = is or ""
+				page.click(key)
+				local foe = key == "Enemy"
+				local side, who = is:match("^(%a-)(player)$")
+				if not side then side, who = is:match("^(%a-)(npc)$") end
+				if side == "enemy" then side = "hostile" end
+				for _, word in ipairs(WORDS) do
+					local want = word == "target" or word == is or word == side and side ~= "friendly" or word == who
+						or word == (foe and "enemy" or "friendly")
+					Check((P.facts[word] or false) == want, each.text .. " targeted: " .. word, tostring(P.facts[word]) .. ", wanted " .. tostring(want))
+					Rule(word)
+					local row = P.lineOf[page.stands[key] or "hostile"].rows.plates
+					-- (No nameplate of its own: critters, you; the game gives one with no PvP flag none.)
+					if row and chosen ~= "unflagged" then
+						seen = seen + 1
+						Check((page.Over(key) == "plates") == want, each.text .. " targeted, the Target line on " .. word, page.Over(key))
+					end
+				end
+				Rule(MINE)
+				if chosen ~= "unflagged" and P.lineOf[page.stands[key] or "hostile"].rows.plates then
+					Check((page.Over(key) == "plates") == foe, each.text .. " targeted, the four enemy kinds", page.Over(key))
+				end
+				-- (Nobody targeted: none of them.)
+				page.click(nil)
+				for _, word in ipairs(WORDS) do Check(not P.facts[word], each.text .. ", nobody targeted: " .. word) end
+				Check(page.Over(key) == nil, each.text .. ", nobody targeted: nothing", page.Over(key))
+			end
+			page.Stand(key, nil)
+		end
+		Check(seen > 150, "enough of them looked at", seen)
+		Rule(was)
+		-- (Every page's picture: the usual target, none in the open world.)
+		for moment, want in pairs({ enemy = "hostilenpc", friendly = "friendlyplayer", world = false }) do
+			ns.ShowTargetKind(P.facts, false)
+			P.pic.Moment(moment)
+			for _, word in ipairs({ "hostilenpc", "friendlyplayer", "enemyplayer" }) do
+				Check((P.facts[word] or false) == (word == want), "the picture's own " .. moment .. ": " .. word)
+			end
+		end
+	end
 	ns.HordeHere = real
 end
 print(("platesclearer %s: %d checks, %d fail"):format(client, checks, fails))

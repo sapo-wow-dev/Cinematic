@@ -59,6 +59,22 @@ local MOMENTS = {
 	event = { "", { "world" }, "forest" },
 }
 ns.SHOW_MOMENTS = MOMENTS
+-- Your target by what it is, as the game code tells the rules (Frames.lua, by ns.TargetNameRow's words): a rule naming
+-- kinds ("hostilenpc or neutralnpc") never matched in the pictures (2026-12-27). row: nil for the usual one, a hostile
+-- NPC or a friendly player; false: none of them (yourself). What isn't true is left out, as the moments' own.
+-- Cost: 11 writes a call, on a click or a repaint, no garbage.
+function ns.ShowTargetKind(facts, row)
+	if row == nil then row = facts.enemy and "TargetEnemyNPC" or facts.friendly and "TargetFriendlyPlayer" end
+	facts.target = (facts.enemy or facts.friendly) and true or nil
+	facts.enemyplayer, facts.hostilenpc = row == "TargetEnemyPlayer" or nil, row == "TargetEnemyNPC" or nil
+	facts.neutralplayer, facts.neutralnpc = row == "TargetNeutralPlayer" or nil, row == "TargetNeutralNPC" or nil
+	facts.friendlyplayer, facts.friendlynpc = row == "TargetFriendlyPlayer" or nil, row == "TargetFriendlyNPC" or nil
+	-- (ns.SetKindAtoms' four.)
+	facts.hostile = facts.enemyplayer or facts.hostilenpc
+	facts.neutral = facts.neutralplayer or facts.neutralnpc
+	facts.player = facts.enemyplayer or facts.neutralplayer or facts.friendlyplayer
+	facts.npc = facts.hostilenpc or facts.neutralnpc or facts.friendlynpc
+end
 ns.OnLanguage(function() for _, how in pairs(MOMENTS) do how[1] = L[how[1]] end end)
 -- The three buttons: their choices, in the order a click goes through them. (A place's facts and scene: its moment's.)
 local CHOICES = { { "combat", "nocombat" }, { "enemy", "friendly", "none" }, { "world", "instance", "bg" } } -- (no Cities: the user, 2026-12-26)
@@ -515,6 +531,7 @@ function ns.ShowPicture(P, page)
 			if target ~= "none" then P.facts[target] = true end
 		end
 		if not P.facts.combat then P.facts.nocombat = true elseif P.facts.bg then P.facts.pvpfight = true end
+		ns.ShowTargetKind(P.facts)
 		if moment == "res" then P.facts.res = P.resNow or ns.MainPower() or "MANA" end
 		red:SetShown(moment == "low")
 		local place = page.demo and "forest" or how[3] -- (the place's own: a fight doesn't change it)
