@@ -750,10 +750,21 @@ local function Build(P, page)
 	-- How near someone must be: each kind's own, then as far as the game draws nameplates at all.
 	local render = page.render
 	local far = {}
+	-- (Whose lines go by each: with none of them ever showing, its distance does nothing, and is dimmed.)
+	local GOES_BY = { Enemy = { "near" }, Friendly = { "friends", "fminions", "allies", "trp" }, NPCs = { "npcs", "service" } }
+	local function Moves(group)
+		for _, id in ipairs(GOES_BY[group]) do
+			local line = P.lineOf[id]
+			for side, row in pairs(line and line.rows or {}) do
+				if not Dead(side) and S.Read(row) ~= "never" then return true end
+			end
+		end
+		return false
+	end
 	for _, group in ipairs(groups) do
 		local key = ({ Enemy = "plateNearYards", Friendly = "plateWithinFriendly", NPCs = "plateWithinNPCs" })[group.key]
 		if key then
-			far[#far + 1] = { key = key, label = group.label, enemy = group.key == "Enemy" or nil, tip = group.key == "Enemy" and L["How near an enemy must be."]
+			far[#far + 1] = { key = key, group = group.key, label = group.label, enemy = group.key == "Enemy" or nil, tip = group.key == "Enemy" and L["How near an enemy must be."]
 				or L["Farther ones fade out in CineMode. Your target, pet and group keep to their own rows."] }
 			kit.RecordKey(P.content, key)
 		end
@@ -779,15 +790,13 @@ local function Build(P, page)
 					items[i] = { text = Yards(yards), on = function() return (DB()[key] or 0) == yards end, click = function()
 						DB()[key] = yards
 						if not how.enemy then ns.PlateWithin.Changed() end
+						if page.StandAt then page.StandAt(yards, how.group) end
 					end }
 				end
 				local spot = body:Chips(how.label, items, { tip = how.tip })
 				spot.settingKey, spot.searchLabel, spot.searchTip = key, L["Distance"] .. ": " .. how.label, how.tip
 				P.controls[key] = spot
-				-- (Only the Nearby enemies line goes by it.)
-				if how.enemy then
-					body.parts[#body.parts].refresh = function() spot:SetAlpha(S.Read(P.rowOf["plate:NearbyEnemies"]) == "never" and 0.45 or 1) end
-				end
+				body.parts[#body.parts].refresh = function() spot:SetAlpha(Moves(how.group) and 1 or 0.45) end
 			end
 			for _, each in ipairs(render) do
 				local cvar = each[1]
@@ -1203,9 +1212,12 @@ end
 local RED, YELLOW, GREEN, BLUE = { 0.89, 0.23, 0.17 }, { 0.91, 0.81, 0.11 }, { 0.18, 0.66, 0.21 }, { 0.25, 0.44, 0.88 }
 local PALE = { [RED] = { 1, 0.35, 0.29 }, [GREEN] = { 0.31, 0.84, 0.35 }, [BLUE] = { 0.56, 0.69, 1 } } -- (a name's own, with no bar)
 -- high: how tall it stands; wide: its place on the ground; h: its frame's height, set: what it shows, as the game asks it.
+-- w: its frame's width (130), mid: its middle over its feet (half of h). A body is sized by its frame's diagonal and cut at its
+-- edges: the gnoll, 105 high at the size 130 x 86 gave and 117 as it stands up now and then, has a taller, narrower one
+-- (measured in run qe3bf; SetCamDistanceScale(2) drew it 1.3 times as big, and off its ring).
 -- (Measured in game, run q37bf, 2026-12-27: the people stand 0.98 of their frame's height, the animal 0.75 and 1.25 wide.)
 local BODY = {
-	foe = { high = 88, wide = 70, h = 86, set = function(model) -- (a gnoll, as Quest Vision's and Controls' pictures)
+	foe = { high = 88, wide = 70, w = 77, h = 106, mid = 44, set = function(model) -- (a gnoll, as Quest Vision's and Controls' pictures)
 		model:SetDisplayInfo(384)
 		model:SetFacing(-0.35)
 	end },
@@ -1226,6 +1238,22 @@ local BODY = {
 		model:SetFacing(0)
 	end },
 }
+-- One of them on a frame, its feet floor over the bottom. model.Stand(size, rise): how big, and how much higher.
+local function ShowBody(parent, how, floor)
+	local model = CreateFrame("PlayerModel", nil, parent)
+	function model.Stand(size, rise)
+		model.size = size
+		-- (Both ways: the game sizes a body by its frame's diagonal, so a lower one alone cuts its head off, run q596f.)
+		model:SetSize((how.w or math.max(130, how.h)) * size, how.h * size)
+		model:SetPoint("CENTER", parent, "BOTTOM", 0, floor + rise + (how.mid or how.h / 2) * size)
+	end
+	model.Stand(1, 0)
+	pcall(how.set, model)
+	-- (A model lets go of what it shows as it hides: set again each time it's shown.)
+	model:HookScript("OnShow", function(self) pcall(how.set, self) end)
+	return model
+end
+ns.ShowBody = ShowBody -- (Dev/ShowPagesTest.lua)
 ns.SHOW_FRIEND, ns.SHOW_ANIMAL, ns.SHOW_BODIES = 376, 6368, BODY -- (a priestess and a cat; NPCs by number: Dev/PlatesPageTest.lua)
 local FRIEND, ANIMAL, GNOLL, HOST = "Elwyna", L["Cat"], L["Gnoll Brute"], L["Innkeeper Allison"]
 ns.OnLanguage(function() ANIMAL, GNOLL, HOST = L[ANIMAL], L[GNOLL], L[HOST] end)
@@ -1246,11 +1274,28 @@ local CROWD = {
 }
 local PLACES = { { "Enemy", { "hostile", "near" } }, { "Friendly", { "friends" } }, { "NPCs", { "service", "npcs" } } }
 local FLOOR = 16 -- (their feet, over the frame's bottom)
+-- How far off they stand, a button of the picture's while Distance is open (2026-12-27, Tools/plates-names-clearer-mock.src.html):
+-- the distances' own steps, Any first (0: nobody measured). [yards] = their size, how much higher their feet are.
+local STAND = { [0] = { 1, 0 }, [5] = { 1, 0 }, [10] = { 0.9, 5 }, [15] = { 0.81, 10 }, [20] = { 0.73, 14 }, [30] = { 0.62, 20 }, [40] = { 0.53, 25 } }
+-- Which kind's distance a line goes by. (Your target, group and pet keep to their own rows; Mouseover only adds.)
+local BY = { near = "Enemy", friends = "Friends", fminions = "FriendlyMinions", allies = "Friends", trp = "Friends",
+	npcs = "FriendlyNPCs", service = "FriendlyNPCs" }
 ns.ShowScenes = ns.ShowScenes or {}
 ns.ShowScenes.Nameplates = function(stage, D)
 	local P = stage.P
 	local page, frames = P.page, {}
 	page.faint = 0 -- (nothing over them: nothing, not a faint one)
+	local stops, words = { 0 }, { Yards(0) }
+	for i, yards in ipairs(ns.YARD_STEPS) do stops[i + 1], words[i + 1] = yards, Yards(yards) end
+	local steps = { words = words, now = 1, Shown = function() return P.lineOf.render ~= nil and P.OpenNow() == P.lineOf.render end }
+	page.steps = not page.demo and steps or nil
+	-- Whether a line's people stand past its distance. (In dungeons and raids friendly ones are the game's.)
+	local function Past(id)
+		local by, at = BY[id], stops[steps.now]
+		if not by or at == 0 or by ~= "Enemy" and P.facts.instance then return false end
+		local yards = by == "Enemy" and (DB().plateNearYards or 0) or by ~= "Enemy" and ns.PlateWithin.Yards(by)
+		return yards ~= 0 and at > yards
+	end
 	-- Who stands in a section's place.
 	local function WhoOf(place)
 		local open = P.OpenNow()
@@ -1273,8 +1318,8 @@ ns.ShowScenes.Nameplates = function(stage, D)
 		return line ~= nil and page.SideUp(line, side)
 	end
 	local function AnyUp(id, side)
-		if Up(id, side) then return true end
-		for _, also in ipairs(CROWD[id][4]) do if Up(also, side) then return true end end
+		if Up(id, side) and not Past(id) then return true end
+		for _, also in ipairs(CROWD[id][4]) do if Up(also, side) and not Past(also) then return true end end
 		return false
 	end
 	-- What's over it: "plates", "names" or nil. Your target's nameplate goes by the Target line alone, Mouseover only adds,
@@ -1329,11 +1374,11 @@ ns.ShowScenes.Nameplates = function(stage, D)
 			local tex = f:CreateTexture(nil, "BACKGROUND", nil, layer)
 			tex:SetTexture(ns.TEXTURES .. file)
 			tex:SetVertexColor(r, g, b, a)
-			tex:SetPoint("CENTER", f, "BOTTOM", 0, FLOOR + 2)
 			return tex
 		end
 		local shade, glow = Ground("SoftGlow", 1, 0, 0, 0, 0.75), Ground("SoftGlow", 2, 1, 0.82, 0, 0.3)
 		local ring = Ground("QuestMedalRing", 3, 1, 0.9, 0.45, 1)
+		local grounds = { shade, glow, ring }
 		-- (Beside its body: what's open. The mouse, while its line is.)
 		local words = CreateFrame("Frame", nil, f)
 		words:SetAllPoints()
@@ -1344,47 +1389,44 @@ ns.ShowScenes.Nameplates = function(stage, D)
 		pointer:SetTexture("Interface\\CURSOR\\Point")
 		pointer:SetSize(22, 22)
 		pointer:SetPoint("TOPLEFT", 86, -76)
-		-- (A model lets go of what it shows as it hides: set again each time it's shown. It takes no parent's fade: the
-		-- picture isn't faded here, both columns have a switch of their own.)
+		-- (A model takes no parent's fade: the picture isn't faded here, both columns have a switch of their own.)
 		local function Figure(name)
 			local how, model = BODY[name], figures[name]
 			if not model then
-				model = CreateFrame("PlayerModel", nil, f)
-				model:SetSize(math.max(130, how.h), how.h)
-				model:SetPoint("BOTTOM", 0, FLOOR)
+				model = ShowBody(f, how, FLOOR)
 				model:SetFrameLevel(level + 1)
-				pcall(how.set, model)
-				model:HookScript("OnShow", function(self) pcall(how.set, self) end)
 				figures[name] = model
 			end
+			local size, rise = unpack(STAND[stops[steps.now]])
+			if model.size ~= size then model.Stand(size, rise) end
 			for key, each in pairs(figures) do each:SetShown(key == name) end
-			return how
+			return how, size, rise
 		end
 		f.figures, f.bits, f.label, f.ring, f.pointer = figures, bits, label, ring, pointer
 		f.Paint = function(facts)
 			local over, id = Over(place)
 			local who, open = CROWD[id], P.OpenNow()
-			local body = Figure(who[1])
+			local body, size, rise = Figure(who[1])
+			local wide = body.wide * size
+			for _, tex in ipairs(grounds) do tex:SetPoint("CENTER", f, "BOTTOM", 0, FLOOR + 2 + rise) end
 			local at, pointed = Target() == place[1], Pointed() == place[1]
-			shade:SetSize(body.wide + 34, 22)
+			shade:SetSize(wide + 34, 22)
 			ring:SetShown(at or pointed)
-			ring:SetSize(body.wide + 16, 18)
+			ring:SetSize(wide + 16, 18)
 			ring:SetDesaturated(not at)
 			ring:SetAlpha(at and 1 or 0.45)
 			glow:SetShown(at)
-			glow:SetSize(body.wide + 30, 26)
+			glow:SetSize(wide + 30, 26)
 			pointer:SetShown(pointed and P.hot ~= place[1])
 			local picked = open and open.person == id
 			label:SetShown(picked and true or false)
 			if picked then
 				label:SetText(page.LabelOf(id))
 				label:ClearAllPoints()
-				label:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 80 + body.wide / 2, 46)
+				label:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 80 + wide / 2, 46)
 			end
 			-- (Nothing over it: what was there stays drawn, its art faded out by the picture.)
 			if not over then return end
-			on:ClearAllPoints()
-			on:SetPoint("BOTTOM", f, "BOTTOM", 0, body.high + 21)
 			local bar, all, color, name = over == "plates", Setting(), who[3], who[2]()
 			for part, list in pairs(bits) do
 				local shown = false
@@ -1414,6 +1456,9 @@ ns.ShowScenes.Nameplates = function(stage, D)
 				or id == "trp" and (DB().nameTRP3FullTitle and "Lady of Darkshire" or DB().nameTRP3Guild and "<Night Watch>")) or nil
 			small:SetShown(under and true or false)
 			small:SetText(under or "")
+			-- (Two lines: higher, the lower one clear of the head.)
+			on:ClearAllPoints()
+			on:SetPoint("BOTTOM", f, "BOTTOM", 0, body.high * size + 21 + rise + (under and 10 or 0))
 			if not bar and at then
 				for _, each in ipairs(bits.RaidMarker) do each:SetShown(open and open.row == page.marker and S.Up(page.marker, facts) or false) end
 			end
@@ -1459,6 +1504,11 @@ ns.ShowScenes.Nameplates = function(stage, D)
 	function page.click(key)
 		Aim(key)
 		P.Paint()
+	end
+	-- (A distance picked stands them there, the next step past it. Your target goes by its own row: nobody of that kind is it.)
+	function page.StandAt(yards, key)
+		for i, each in ipairs(stops) do if each == yards then steps.now = i end end
+		if P.pic and Target() == key then Aim(nil) end
 	end
 	function page.NeedTarget() if P.pic and not Target() then Aim("Enemy") end end
 	if not page.demo then

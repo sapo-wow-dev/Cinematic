@@ -85,12 +85,12 @@ const K={target:["Target"],mouse:["Mouseover"],
 const G={enemy:"Enemy",friendly:"Friendly",npc:"Friendly NPCs"},SIDES=["plate","name"];
 const HEADS={plate:"Nameplate",name:"Name only"};
 const a=(m,...on)=>({m,on:new Set(on)}),A=()=>a("always"),N=()=>a("never");
-let st,open,sect,view,now,tgt,hov;
+let st,open,sect,view,now,tgt,hov,far;
 function fresh(){
  st={plate:{target:A(),mouse:N(),near:A(),enemies:N(),eminions:N(),hostile:N(),minor:N(),neutral:N(),group:A(),gminions:A(),friends:N(),allies:N(),pet:N(),npcs:N(),service:N()},
   name:{target:A(),mouse:N(),enemies:a("when","bg","flagged"),eminions:a("when","bg","flagged"),hostile:N(),neutral:N(),critters:N(),group:A(),gminions:N(),friends:N(),allies:A(),self:N(),npcs:N(),service:A()},
   on:{plate:true,name:true},gameOff:{enemy:"critters",friendly:"self"},dist:{enemy:0,friendly:0,npc:0},rNPC:60,rPl:60,parts:true,icons:false};
- open=null;sect="";view="";now=[0,0,0];tgt="enemy";hov=""}
+ open=null;sect="";view="";now=[0,0,0];tgt="enemy";hov="";far=0}
 const yd=v=>v===0?"Any":v===5?"Melee":v+" yd";
 const nm=k=>k==="near"&&st.dist.enemy===0?"Enemies, any distance":K[k][0];
 const says=r=>r.m==="always"?"Always":r.m==="never"||!r.on.size?"Never":[...r.on].map(x=>CH[x]).join(", ");
@@ -100,6 +100,12 @@ const stuck=(side,k)=>held(side,k)&&says(st[side][k])!=="Never";
 const facts=()=>new Set([PILLS[0][now[0]][0],PILLS[1][now[1]][0],PILLS[2][now[2]][0]]);
 const holds=r=>r.m==="always"||r.m==="when"&&[...r.on].some(x=>facts().has(x));
 const up=(side,k)=>!!st[side][k]&&st.on[side]&&!held(side,k)&&holds(st[side][k]);
+// How far off they stand, the picture's fourth button, only while Distance is open: the row's own steps, Any first (nobody
+// measured, as the picture is otherwise). Past a kind's pick its nameplate or name goes. Who goes by which; your target, your
+// group, your pet and the mouse keep to their own lines, and in dungeons friendly ones are the game's.
+const BY={near:"enemy",friends:"friendly",allies:"friendly",npcs:"npc",service:"npc"};
+const past=k=>!!BY[k]&&st.dist[BY[k]]!==0&&far>st.dist[BY[k]]&&!(BY[k]!=="enemy"&&facts().has("instance"));
+const STAND={0:[1,0],5:[1,0],10:[.9,5],15:[.81,10],20:[.73,14],30:[.62,20],40:[.53,25]},STOPS=[0,5,10,15,20,30,40]; // yards: [their size, how much higher their feet are]
 // the lines that speak for a person: its kind's, and the ones it's in as well
 const ALSO={hostile:["near"],enemies:["near"],near:["hostile"],group:["friends"],gminions:["fminions"],allies:["friends"],service:["npcs"]};
 // Who stands there: a hostile NPC, a friendly player and an innkeeper, or the kind whose line is open.
@@ -107,8 +113,8 @@ const WHO={enemy:"hostile",friendly:"friends",npc:"service"},whoOf=g=>open&&K[op
 // (Critters and you never have a nameplate.) Its nameplate or its name now. Your target goes by the Target line alone; Mouseover only adds (Effects.lua, TargetHeldDown, HoverWanted).
 function over(g){
  const k=whoOf(g),l=[k,...(ALSO[k]||[])],t=tgt===g,h=hov===g||!hov&&stand()===g,inside=g!=="enemy"&&facts().has("instance");
- if(st.plate[k]&&!inside&&((t?up("plate","target"):l.some(x=>up("plate",x)))||h&&up("plate","mouse")))return"plate";
- return l.some(x=>up("name",x))||t&&up("name","target")||h&&up("name","mouse")||inside&&k==="friends"&&up("name","group")?"name":""}
+ if(st.plate[k]&&!inside&&((t?up("plate","target"):l.some(x=>!past(x)&&up("plate",x)))||h&&up("plate","mouse")))return"plate";
+ return l.some(x=>!past(x)&&up("name",x))||t&&up("name","target")||h&&up("name","mouse")||inside&&k==="friends"&&up("name","group")?"name":""}
 // (the Mouseover line open: someone who isn't your target has the mouse on them)
 const stand=()=>open?.k==="mouse"?Object.keys(G).find(g=>g!==tgt):"";
 const kinds=g=>Object.keys(K).filter(k=>K[k][4]===g);
@@ -124,11 +130,11 @@ function sum(side,g){
 function picture(){
  $("stage").style.backgroundImage=`url(${IMG["at"+(now[2]?"instance":"world")]})`;
  $("crowd").innerHTML=Object.keys(G).map(g=>{
-  const k=whoOf(g),[,body,name,col]=K[k],[pic,high,wide]=BODY[body],o=over(g),t=tgt===g,own=open&&open.k===k,esc=x=>x.replace("<","&lt;");
+  const k=whoOf(g),[,body,name,col]=K[k],[pic,...size]=BODY[body],[high,wide]=size.map(x=>x*STAND[far][0]),rise=STAND[far][1],o=over(g),t=tgt===g,own=open&&open.k===k,esc=x=>x.replace("<","&lt;");
   const said=o==="plate"?`<span>${k==="service"?"Innkeeper Allison":esc(name)}</span><i class="bar" style="background:linear-gradient(#fff4,#0000 50%,#0004),linear-gradient(90deg,${col} ${t?62:100}%,#161616 0)"></i>`
    :o?`<span style="color:${{[RED]:"#ff5a4a",[GRN]:"#4fd65a",[BLU]:"#8fb0ff"}[col]||col}">${esc(name)}</span>`:"";
-  return`<button class="man ${t?"tgt":""} ${stand()===g&&!hov?"hov":""} ${own?"lit":""}" data-man="${g}" aria-label="Target: ${G[g]}"><i class="shade" style="width:${wide+22}px"></i><i class="ring" style="width:${wide+14}px"></i><img class="fig" alt="" src="${IMG[pic]}" style="height:${high}px"><span class="over" style="bottom:${high+21}px">${said}</span>${own?`<span class="lab" style="left:${75+wide/2+5}px">${nm(k)}</span>`:""}<svg viewBox="0 0 12 17"><path d="M1 1v13l3-3 2 5 2-1-2-5h4z" fill="#e8c65a" stroke="#000"/></svg></button>`}).join("");
- $("moments").innerHTML=PILLS.map((l,i)=>`<button data-pill="${i}">${l[now[i]][1]}<i>${l.map((x,n)=>`<b class="${n===now[i]?"on":""}"></b>`).join("")}</i></button>`).join("")}
+  return`<button class="man ${t?"tgt":""} ${stand()===g&&!hov?"hov":""} ${own?"lit":""}" data-man="${g}" aria-label="Target: ${G[g]}"><i class="shade" style="width:${wide+22}px;bottom:${10+rise}px"></i><i class="ring" style="width:${wide+14}px;bottom:${9+rise}px"></i><img class="fig" alt="" src="${IMG[pic]}" style="height:${high}px;bottom:${16+rise}px"><span class="over" style="bottom:${high+21+rise}px">${said}</span>${own?`<span class="lab" style="left:${75+wide/2+5}px">${nm(k)}</span>`:""}<svg viewBox="0 0 12 17"><path d="M1 1v13l3-3 2 5 2-1-2-5h4z" fill="#e8c65a" stroke="#000"/></svg></button>`}).join("");
+ $("moments").innerHTML=PILLS.map((l,i)=>`<button data-pill="${i}">${l[now[i]][1]}<i>${l.map((x,n)=>`<b class="${n===now[i]?"on":""}"></b>`).join("")}</i></button>`).join("")+(view==="dist"?`<button data-far>${yd(far)}<i>${STOPS.map(n=>`<b class="${n===far?"on":""}"></b>`).join("")}</i></button>`:"")}
 function cell(side,k){
  const r=st[side][k];if(!r)return`<span class="c"></span>`;
  const off=stuck(side,k),w=off?"Off in game":says(r),moot=!st.on[side]||side==="name"&&st.on.plate&&st.plate[k]?.m==="always",on=open?.k===k&&open.side===side;
@@ -167,8 +173,10 @@ document.addEventListener("click",e=>{
  else if("mode"in d){const r=st[open.side][open.k];r.m=d.mode;if(d.mode==="when"&&!r.on.size)r.on.add("combat")}
  else if("chip"in d){const r=st[open.side][open.k];r.on.has(d.chip)?r.on.delete(d.chip):r.on.add(d.chip)}
  else if("fix"in d)delete st.gameOff[d.fix];
- else if("dist"in d){const[g,v]=d.dist.split(":");st.dist[g]=+v}
- else if("view"in d)view=view?"":d.view;
+ else if("far"in d)far=STOPS[(STOPS.indexOf(far)+1)%STOPS.length];
+ // (A pick stands them there, the next step past it; and nobody of that kind targeted, as your target goes by its own line.)
+ else if("dist"in d){const[g,v]=d.dist.split(":");st.dist[g]=+v;far=+v;if(tgt===g)aim("")}
+ else if("view"in d){view=view?"":d.view;far=0}
  else if("sw"in d){const s=d.sw;if(s in st.on)st.on[s]=!st.on[s];else st[s]=!st[s]}
  else return;
  draw();

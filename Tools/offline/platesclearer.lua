@@ -5,6 +5,8 @@
 -- 3. The picture: three people. Your target goes by the Target line alone, Mouseover only adds, a nameplate beats the name.
 -- 4. An open line's kind stands in its section's place with its name; every line, both answers, in every mix of the buttons.
 -- 5. Nothing but a setting's own click writes a setting.
+-- 6. Distance open: the picture's fourth button, how far off they stand (Any first), each kind gone past its own pick; not
+--    your target, nor friendly ones in instances. A pick stands them there. Closed: gone, at Any. A distance nobody goes by is dimmed.
 -- luacheck: ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, nil, function()
@@ -215,6 +217,86 @@ Check(not page.crowd.Enemy.bits.CastBar.shown and page.crowd.Enemy.bits.Health.s
 P.OpenLine("plateparts")
 P.Paint()
 Check(page.crowd.Enemy.bits.CastBar.shown, "Parts open: the cast bar too")
+-- 6.
+Fold()
+for _, id in ipairs({ "target", "mouse" }) do for _, side in ipairs({ "plates", "names" }) do S.SetNever(Row(id, side)) end end
+S.SetAlways(Row("target", "plates"))
+for _, line in ipairs(page.persons) do
+	if line.person ~= "all" and line.person ~= "target" and line.person ~= "mouse" then for _, row in pairs(line.rows) do S.SetNever(row) end end
+end
+S.SetAlways(Row("near", "plates"))
+S.SetAlways(Row("friends", "names"))
+S.SetAlways(Row("service", "names"))
+P.SetMoment("world")
+P.Paint()
+Check(P.pic.stepper == nil or not P.pic.stepper:IsShown(), "Distance shut: three buttons")
+P.OpenLine("render")
+Paint()
+local stepper = P.pic.stepper
+local function Said() for i, text in ipairs(stepper.words) do if text:IsShown() then return text:GetText(), i end end end
+Check(stepper:IsShown() and #stepper.words == #ns.YARD_STEPS + 1 and Said() == "Any", "Distance open: a fourth, at Any", Said())
+local function Pick(key, yards)
+	for _, chip in ipairs(P.controls[key].chips) do if chip.words:GetText() == (yards == 0 and "Any" or yards == 5 and "Melee" or yards .. " yd") then Click(chip) return end end
+	Check(false, key .. " has no " .. yards)
+end
+local function Walk(want, text) -- (what shows at each step, from Any on)
+	while Said() ~= "Any" do Click(stepper) end
+	for i, each in ipairs(want) do
+		Over(each, text .. ", " .. Said())
+		Check(select(2, Said()) == i, text .. ": in the row's order", Said())
+		Click(stepper)
+	end
+	if #want == #stepper.words then Check(Said() == "Any", text .. ": round to Any", Said()) end
+end
+local ALL, FAR_NPC, FAR_ALL = "plates names names", "plates names -", "- names -"
+Walk({ ALL, ALL, ALL, ALL, ALL, ALL, ALL }, "all at Any")
+-- (The stand-ins keep no height and no alpha: what's asked of them, noted.)
+local foe, tallness, shape, faded = page.crowd.Enemy.figures.foe, {}, {}, {}
+for _, f in pairs(page.crowd) do for _, model in pairs(f.figures) do model.SetSize = function(self, wide, high) tallness[self], shape[self] = high, wide / high end end end
+for _, key in ipairs({ "plateNearYards", "plateWithinFriendly", "plateWithinNPCs" }) do P.controls[key].SetAlpha = function(_, alpha) faded[key] = alpha end end
+Click(stepper) Click(stepper) Click(stepper)
+while Said() ~= "Any" do Click(stepper) end
+local tall = tallness[foe]
+-- (A gnoll at rest stands up: room over it, by a taller frame, not a wider one. Run qe3bf.)
+Check(tall == 106 and math.abs(shape[foe] - 77 / 106) < 0.001, "the gnoll's frame has room for it standing up", tall)
+Check(tall ~= nil, "their size set as they come back")
+Pick("plateWithinNPCs", 10)
+Check(Said() == "10 yd", "a pick stands them there", Said())
+Over(ALL, "at its pick: still there")
+Check(tallness[foe] < tall, "farther: smaller")
+Check(math.abs(shape[foe] - 77 / 106) < 0.001, "and the same shape: its height alone cut heads off (q596f)", shape[foe])
+page.click("Enemy")
+Pick("plateNearYards", 20)
+Check(P.pic.now[2] == 3 and Said() == "20 yd", "an enemy distance picked: nobody targeted", P.pic.now[2])
+Walk({ ALL, ALL, ALL, FAR_NPC, FAR_NPC, FAR_ALL, FAR_ALL }, "Enemy 20, NPCs 10")
+Check(tallness[foe] == tall, "back at Any: as tall as before")
+Pick("plateWithinFriendly", 5)
+Walk({ ALL, ALL, "plates - names", "plates - -", "plates - -", "- - -", "- - -" }, "Friendly Melee too")
+Pick("plateNearYards", 20)
+Click(stepper)
+page.click("Enemy")
+Over("plates* - -", "your target stays, past its distance")
+page.click(nil)
+P.SetMoment("instance")
+Over("- names names", "in an instance friendly ones are the game's")
+P.SetMoment("world")
+Check(faded.plateWithinFriendly == 1, "Friendly goes by its distance")
+S.SetNever(Row("friends", "names"))
+Paint()
+Check(faded.plateWithinFriendly < 0.5, "nobody friendly shows: its distance dimmed", faded.plateWithinFriendly)
+S.SetAlways(Row("group", "names"))
+Paint()
+Check(faded.plateWithinFriendly < 0.5, "only your group: they don't go by it")
+S.SetNever(Row("near", "plates"))
+Paint()
+Check(faded.plateNearYards < 0.5 and faded.plateWithinNPCs == 1, "Enemy's dimmed as before, NPCs' not")
+before = Settings()
+for _ = 1, 9 do Click(stepper) end
+Check(Diff(before, Settings()) == nil, "the button wrote", Diff(before, Settings()))
+P.Open(P.lineOf.render, false)
+Paint()
+Check(not stepper:IsShown() and page.steps.now == 1, "shut: gone, at Any")
+Check(tallness[foe] == tall, "shut: as tall as before")
 print(("platesclearer %s: %d checks, %d fail"):format(client, checks, fails))
 print(fails == 0 and "ALL PASS" or "FAILED")
 os.exit(fails == 0 and 0 or 1)

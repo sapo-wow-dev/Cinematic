@@ -19,6 +19,9 @@
 --              cameras, a rule, icons, More; its picture timed for one turn and what it costs
 --   11 bodies  Nameplates & Names (2026-12-27): its list and its three bodies in the real art, each kind's, a click on one;
 --              what they cost; the NPCs that could stand there, side by side
+--   12 distance  its picture's fourth button, while Distance is open (2026-12-27): the bodies smaller with each step, a pick
+--              stands them there, all whole again once it's shut; what a click costs
+--   13 gnoll   its gnoll's moves at rest side by side, in its first frame and in the page's own: no head cut, its feet on the line
 -- Into CinematicDB.showPagesTestLog. Dev copy only.
 local _, ns = ...
 local Steps, S = ns.TestSteps, ns.ShowRow
@@ -499,6 +502,121 @@ ns.TestKit.Define({
 			r:Sleep(0.2)
 			local x = story.pill.text:GetText()
 			r:Verdict(not story.pill:IsVisible(), "shut: nothing of it runs (" .. tostring(x) .. ")")
+		end },
+		{ key = "distance", title = "Nameplates & Names: how far off they stand", handsOff = true, seconds = 25, run = function(r)
+			-- The picture's fourth button, while Distance is open (2026-12-27; who drops out when: platesclearer.lua). In game:
+			-- the bodies really get smaller with each step, stand on their shade, and come back whole.
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			for _, key in ipairs({ "handlePlates", "handleNames" }) do r:Set(key, true) end
+			for _, key in ipairs({ "plateNearYards", "plateWithinFriendly", "plateWithinNPCs" }) do r:Set(key, 0) end
+			ns.OpenOptions("Nameplates")
+			r:Sleep(1.2)
+			local P = ns.showPages.Nameplates
+			local page = P.page
+			if not r:Verdict(ns.PageOnScreen("Nameplates") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright") then return end
+			for _, card in ipairs(P.cards) do card.open = nil end
+			P.Layout()
+			P.SetMoment("combat")
+			P.Paint()
+			r:Verdict(not (P.pic.stepper and P.pic.stepper:IsShown()), "Distance shut: three buttons")
+			P.OpenLine("render")
+			r:Sleep(0.5)
+			local pill = P.pic.stepper
+			if not r:Verdict(pill ~= nil and pill:IsVisible(), "Distance open: a fourth button") then return end
+			local function Said() for _, text in ipairs(pill.words) do if text:IsShown() then return text:GetText() end end end
+			local function Shot(words)
+				P.kit.Refresh()
+				r:Sleep(0.6)
+				r:Shot("Distance, " .. words, { behind = SettingsPanel })
+				r:Sleep(1)
+			end
+			-- (Its shape too: lower alone, run q596f passed with every head cut off.)
+			local function Shape(model) return (Steps.Num(model:GetWidth()) or 0) / math.max(1, Steps.Num(model:GetHeight()) or 1) end
+			local shapes = {}
+			for key, f in pairs(page.crowd) do for _, model in pairs(f.figures) do if model:IsShown() then shapes[key] = Shape(model) end end end
+			local function Tall() return Steps.Num(page.crowd.Enemy.figures.foe:GetHeight()) or 0 end
+			local first = Tall()
+			r:Verdict(Said() == ns.L["Any"], "it starts at Any: " .. Steps.Show(Said()))
+			Shot("open, at Any")
+			local last, slowest = first, 0
+			for i = 2, #pill.words do
+				local before = debugprofilestop()
+				pill:Click()
+				slowest = math.max(slowest, debugprofilestop() - before)
+				local tall = Tall()
+				r:Verdict(i == 2 and tall == last or i > 2 and tall < last, ("%s: the body %.0f high, %.0f before"):format(Steps.Show(Said()), tall, last))
+				last = tall
+				for key, f in pairs(page.crowd) do
+					local loaded = false
+					for _, model in pairs(f.figures) do
+						if model:IsVisible() and model:GetModelFileID() then
+							loaded = true
+							if math.abs(Shape(model) - shapes[key]) > 0.02 then
+								r:Verdict(false, ("%s's frame changed shape at %s: %.2f, was %.2f (its head is cut)"):format(key, Steps.Show(Said()), Shape(model), shapes[key]))
+							end
+						end
+					end
+					if not loaded then r:Verdict(false, key .. "'s body is gone at " .. Steps.Show(Said())) end
+				end
+				if i == 5 or i == #pill.words then Shot("at " .. Steps.Show(Said())) end
+			end
+			r:Verdict(slowest < 8, ("a click takes %.2f ms at most"):format(slowest))
+			local left, right = P.pic.choose[1]:GetLeft(), pill:GetRight()
+			r:Verdict(left * pill:GetEffectiveScale() >= P.pictureFrame:GetLeft() * P.pictureFrame:GetEffectiveScale()
+				and right * pill:GetEffectiveScale() <= P.pictureFrame:GetRight() * P.pictureFrame:GetEffectiveScale(), "four buttons fit the picture")
+			-- A pick: the people there, nobody targeted; one step on, the enemy's nameplate goes.
+			for _, chip in ipairs(P.controls.plateNearYards.chips) do if chip.words:GetText() == ns.L["%d yd"]:format(20) then chip:Click() end end
+			r:Verdict(ns.db.plateNearYards == 20 and Said() == ns.L["%d yd"]:format(20) and P.pic.now[2] == 3, "20 yd picked: they stand there, nobody targeted")
+			Shot("Enemy 20 yd picked")
+			P.Open(P.lineOf.render, false)
+			r:Sleep(0.3)
+			r:Verdict(not pill:IsVisible() and Tall() == first, "Distance shut: the button gone, the bodies whole again")
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "gnoll", title = "Nameplates & Names: the gnoll standing up tall", handsOff = true, seconds = 12, run = function(r)
+			-- (2026-12-27, q00a9: one shot caught its head cut off. Its moves at rest, each asked for by number, so no waiting for one.)
+			local foe = ns.SHOW_BODIES.foe
+			local strip = CreateFrame("Frame", nil, UIParent)
+			strip:SetFrameStrata("FULLSCREEN_DIALOG")
+			strip:SetPoint("CENTER")
+			strip:SetSize(6 * 130, 320)
+			local back = strip:CreateTexture(nil, "BACKGROUND")
+			back:SetAllPoints()
+			back:SetColorTexture(0.08, 0.1, 0.09, 1)
+			local tight = {}
+			for key, value in pairs(foe) do tight[key] = value end
+			tight.w, tight.h, tight.mid = nil, 86, nil -- (its frame till 2026-12-27)
+			local models = {}
+			for row, how in ipairs({ tight, foe }) do
+				for move = 0, 5 do
+					local cell = CreateFrame("Frame", nil, strip)
+					cell:SetSize(130, 150)
+					cell:SetPoint("TOPLEFT", move * 130, -(row - 1) * 160)
+					local model = ns.ShowBody(cell, how, 16)
+					models[#models + 1] = { model, move }
+					local ground = cell:CreateTexture(nil, "ARTWORK")
+					ground:SetColorTexture(1, 0.82, 0, 0.5)
+					ground:SetSize(110, 1)
+					ground:SetPoint("BOTTOM", 0, 16)
+					local top = CreateFrame("Frame", nil, cell)
+					top:SetAllPoints()
+					top:SetFrameLevel(model:GetFrameLevel() + 3)
+					local name = top:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+					name:SetText((row == 1 and "tight " or "room ") .. move)
+					name:SetPoint("BOTTOM", 0, foe.high + 21) -- (where its name stands)
+				end
+			end
+			r:Sleep(1)
+			for _, each in ipairs(models) do
+				r:Verdict(each[1]:GetModelFileID() ~= nil, "a gnoll loaded, move " .. each[2])
+			end
+			for _, wait in ipairs({ 0.5, 1.5, 2.5 }) do
+				for _, each in ipairs(models) do each[1]:SetAnimation(0, each[2]) end
+				r:Sleep(wait)
+				r:Shot(("the gnoll's moves, %.1f s in: tight over room"):format(wait))
+				r:Sleep(1)
+			end
+			strip:Hide()
 		end },
 		{ key = "bodies", title = "Nameplates & Names: its list and three bodies", handsOff = true, seconds = 60, run = function(r)
 			-- Nameplates & Names (2026-12-27; offline: platesclearer.lua): its list and its three bodies in the real art.

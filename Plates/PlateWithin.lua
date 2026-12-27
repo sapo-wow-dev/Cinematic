@@ -24,6 +24,7 @@ local function Yards(kind)
 	-- (A neutral NPC goes by the Friendly NPCs tab, where the pick is.)
 	return ns.PlateTabOff(kind == "NeutralNPCs" and "FriendlyNPCs" or kind) and 0 or yards
 end
+W.Yards = Yards -- (the Nameplates page's picture asks it too)
 local function AnyLimit() return Yards("Friends") > 0 or Yards("FriendlyNPCs") > 0 end
 
 local frame = ns.TimedFrame("Plates/PlateWithin.lua")

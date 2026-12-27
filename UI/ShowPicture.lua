@@ -245,7 +245,8 @@ end
 
 -- ns.ShowPicture(P, page): page.picture(stage) makes its frames with stage:Frame(id, x, y, w, h, draw). A frame may have
 -- .Paint(facts, up), called when the moment or a setting changes. page.moments: moments with a button beside the three for
--- good. (page.low, page.group: the demos' moments, UI/InterfaceDemos.lua.)
+-- good. (page.low, page.group: the demos' moments, UI/InterfaceDemos.lua.) page.steps = { words, now, Shown() }: one more
+-- button like the three, there while Shown() says so (a line of its own open), back at its first each time that closes.
 function ns.ShowPicture(P, page)
 	local kit, canvas = P.kit, P.canvas
 	local LC = ns.CardColors()
@@ -357,25 +358,30 @@ function ns.ShowPicture(P, page)
 	-- (An event has the open world to itself: the three say so, and stand where they were once it's over.)
 	local function Stand() return P.moment == "event" and STANDS.world or now end
 	-- (One text a choice, the one it's on shown: as wide as its longest, so nothing moves with a click.)
-	local function Choice(at)
-		local pill = Pill(function()
-			local stand = Stand()
-			for i = 1, 3 do now[i] = stand[i] end
-			now[at] = now[at] % #CHOICES[at] + 1
-			P.SetMoment("mix")
-		end)
+	local function Dotted(words, click)
+		local pill = Pill(click)
 		pill.words, pill.dots = {}, {}
-		for i, word in ipairs(CHOICES[at]) do
-			local text = P.Text(pill, "GameFontHighlightSmall", S.WORD_NAMES[word] or L["No target"], "CENTER")
+		for i, word in ipairs(words) do
+			local text = P.Text(pill, "GameFontHighlightSmall", word, "CENTER")
 			text:ClearAllPoints()
 			text:SetPoint("CENTER", 0, 3)
 			local dot = pill:CreateTexture(nil, "ARTWORK")
 			dot:SetTexture(ns.HELP_DISC)
 			dot:SetSize(4, 4)
-			dot:SetPoint("BOTTOM", (i - (#CHOICES[at] + 1) / 2) * 8, 4)
+			dot:SetPoint("BOTTOM", (i - (#words + 1) / 2) * 8, 4)
 			pill.words[i], pill.dots[i] = text, dot
 		end
 		return pill
+	end
+	local function Choice(at)
+		local words = {}
+		for i, word in ipairs(CHOICES[at]) do words[i] = S.WORD_NAMES[word] or L["No target"] end
+		return Dotted(words, function()
+			local stand = Stand()
+			for i = 1, 3 do now[i] = stand[i] end
+			now[at] = now[at] % #CHOICES[at] + 1
+			P.SetMoment("mix")
+		end)
 	end
 	-- (On or off: off, the three as they stand.)
 	local function Aside(id)
@@ -389,7 +395,7 @@ function ns.ShowPicture(P, page)
 		for i, id in ipairs(page.moments or {}) do own[i] = Aside(id) end
 		extra = Aside("event")
 	end
-	local laid = {}
+	local laid, stepper = {}, nil
 	local function LayBar()
 		-- (page.Phases: a line of its own that has the picture show something else while it's open: { id, words } each.)
 		local other = page.Phases and page.Phases()
@@ -420,18 +426,28 @@ function ns.ShowPicture(P, page)
 		for _, pill in ipairs(choose) do pill:SetShown(other == nil) end
 		for _, pill in ipairs(own) do pill:SetShown(other == nil) end
 		extra:SetShown(aside and other == nil)
+		local steps = page.steps
+		local stepping = steps ~= nil and other == nil and steps.Shown() or false
+		if stepping and not stepper then -- (made the first time it's asked for)
+			stepper = Dotted(steps.words, function() steps.now = steps.now % #steps.words + 1 end)
+			P.pic.stepper = stepper
+		end
+		if stepper then stepper:SetShown(stepping) end
+		if steps and not stepping then steps.now = 1 end
 		for i = #laid, 1, -1 do laid[i] = nil end
 		for _, pill in ipairs(other and phases or choose) do laid[#laid + 1] = pill end
 		if not other then
+			if stepping then laid[#laid + 1] = stepper end
 			for _, pill in ipairs(own) do laid[#laid + 1] = pill end
 			if aside then laid[#laid + 1] = extra end
 		end
 		local stand, x = Stand(), 0
 		for i, pill in ipairs(laid) do
-			local wide = 0
+			local wide = pill.dots and #pill.dots * 8 or 0
 			if pill.dots then
+				local chosen = pill == stepper and steps.now or stand[i]
 				for at, text in ipairs(pill.words) do
-					local on = at == stand[i]
+					local on = at == chosen
 					wide = math.max(wide, text:GetStringWidth())
 					text:SetShown(on)
 					pill.dots[at]:SetVertexColor(on and 1 or 0.42, on and 0.82 or 0.42, on and 0 or 0.44)
