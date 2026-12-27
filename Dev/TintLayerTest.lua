@@ -11,6 +11,12 @@
 --              Red numbers in a shot = that wash colours them. The question:
 --              did moving the tint start colouring them (2026-11-23: "i would
 --              have noticed")? CineMode is off, so the real tint isn't drawn.
+--   3 textcolor  who shifts a name's color a little: the druid orange (255, 124, 10)
+--              set on our name over an NPC drew as 255, 123, 20 (q065e's shot), while
+--              the solid panel behind it on the same plate drew exact. The same
+--              orange on plain texts of the test's own (UIParent, WorldFrame, the
+--              plate), then on our name, a shot each: the plain one on the plate off
+--              too = the game draws a plate's text so; only ours off = it's ours.
 -- Into CinematicDB.tintLayerTestLog. Dev copy only.
 local _, ns = ...
 
@@ -107,6 +113,64 @@ local function CVar(name)
 	return ok and tostring(value) or "?"
 end
 
+-- The textcolor step's plain texts, by where they hang, and its repaint of our name.
+local ORANGE = { 255 / 255, 124 / 255, 10 / 255 }
+local plain, painter = {}, nil
+local function HidePlain()
+	if painter then painter:Cancel() painter = nil end
+	for _, text in pairs(plain) do text:Hide() end
+end
+local function PlainText(key, parent, font, size, flags)
+	local text = plain[key]
+	if not text then
+		text = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		plain[key] = text
+	end
+	if font then text:SetFont(font, size, flags) end
+	text:SetShadowOffset(0, 0)
+	text:SetText("HHHH " .. key)
+	text:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3])
+	text:ClearAllPoints()
+	text:Show()
+	return text
+end
+-- A plate whose name of ours is drawn, by our own flag (ns.PlateNameText). Not by the text's
+-- IsVisible or GetAlpha: a plate's text can refuse to say on Forever (forever.plate.region-restricted),
+-- and q916f waited for ever beside an NPC with its name up.
+local function NamedPlate()
+	for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
+		local text = ns.PlateNameText and ns.PlateNameText(plate)
+		-- (Drawn at alpha 0 where a shopkeeper shows a title alone, qf326: only a plain low one is passed over.)
+		local alpha = text and ns.TestSteps.Num(text:GetAlpha())
+		if text and not (alpha and alpha < 0.95) then return plate, text end
+	end
+end
+-- Any nameplate with a unit frame (CineMode off: the game's own).
+local function AnyPlate()
+	for _, plate in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
+		if plate.UnitFrame then return plate end
+	end
+end
+ns.TestSteps.DefineNeed("anyPlate", {
+	ask = "Face an NPC close by, so its nameplate shows, and stand still.",
+	read = function() return AnyPlate() ~= nil end,
+	line = function() return ("%d nameplates near"):format(#(C_NamePlate.GetNamePlates() or {})) end,
+})
+ns.TestSteps.DefineNeed("ourName", {
+	ask = "Face a vendor, trainer or innkeeper close by, so their name shows, and stand still.",
+	read = function() return NamedPlate() ~= nil end,
+	line = function()
+		local plates, made, names = 0, 0, 0
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			plates = plates + 1
+			if plate.UnitFrame then made = made + 1 end
+			if ns.PlateNameText(plate) then names = names + 1 end
+		end
+		return ("%d nameplates near, %d with a unit frame, %d with our name; Name Style %s"):format(plates, made, names,
+			tostring(ns.NameStyleOn and ns.NameStyleOn()))
+	end,
+})
+
 ns.TestKit.Define({
 	name = "tintlayer",
 	key = "tintLayerTest",
@@ -119,8 +183,8 @@ ns.TestKit.Define({
 		return ("WorldFrame %s, UIParent %s, CinematicTint %s"):format(Where(WorldFrame), Where(UIParent),
 			_G.CinematicTint and (_G.CinematicTint:IsShown() and "shown" or "hidden") or "none")
 	end,
-	finish = function() HideAll() end,
-	putBack = function() HideAll() end,
+	finish = function() HideAll() HidePlain() end,
+	putBack = function() HideAll() HidePlain() end,
 	steps = {
 		{ key = "plates", title = "nameplate names under each wash",
 			proven = "tintlayer run 1, 2026-11-12: only WorldFrame's own texture draws under the names",
@@ -166,6 +230,63 @@ ns.TestKit.Define({
 			r:Pass(("%d shots, each laid in a fight"):format(#NUMBER_PLACES))
 			HideAll()
 			r:Log("numbers: red numbers in a shot = that wash colours them; white/yellow = drawn over it")
+		end },
+		{ key = "textcolor", title = "one orange on plain texts and on our name",
+			proven = "tintlayer queue qa58e, 2026-12-26: plain text on a plate shifts as our name does (rule forever.plate.text-color-shift)",
+			run = function(r)
+			local Steps = ns.TestSteps
+			-- (The two that need no NPC first, in the game's own font.)
+			local ui = PlainText("UI", UIParent)
+			ui:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+			r:Shot("textcolor UI: plain text on UIParent", { behind = ui })
+			ui:Hide()
+			local world = PlainText("WORLD", WorldFrame)
+			world:SetPoint("CENTER", WorldFrame, "CENTER", 0, 120)
+			r:Shot("textcolor WORLD: plain text on WorldFrame", { behind = world })
+			world:Hide()
+			-- (CineMode off: the same plain text on the game's own plate.)
+			if not Steps.Need(r, "anyPlate") then return r:Skip("no nameplate came up") end
+			local anyPlate = AnyPlate()
+			if not anyPlate then return r:Fail("the nameplate went away before its shot") end
+			local off = PlainText("OFF", anyPlate.UnitFrame)
+			off:SetPoint("BOTTOM", anyPlate.UnitFrame, "TOP", 0, 30)
+			r:Shot("textcolor OFF: plain text on the game's plate, CineMode off", { behind = off })
+			off:Hide()
+			r:Set("nameServiceShow", "name")
+			r:Set("plateNameStyle", true)
+			r:Set("handleNames", true)
+			if not Steps.ServiceNames(r, ns.RefreshPlateNameStyle) then return end
+			if not Steps.Need(r, "ourName") then
+				Steps.Cine(r, false)
+				return r:Skip("no name of ours came up")
+			end
+			r:Prompt("Hands off: 3 screenshots.", nil, 8, nil, true)
+			world:Show()
+			r:Shot("textcolor WORLDON: plain text on WorldFrame, CineMode on", { behind = world })
+			world:Hide()
+			local plate, ours = NamedPlate()
+			if not plate then
+				Steps.Cine(r, false)
+				return r:Fail("the name went away before the plate's shots")
+			end
+			local font, size, flags = ours:GetFont()
+			r:Log(("textcolor: our name's font %s %s %s, alpha %s, color %s; vignetteStrength %s"):format(ns.TestKit.Shown(font),
+				ns.TestKit.Shown(size), ns.TestKit.Shown(flags), Steps.Show(ours:GetAlpha()), Steps.Show((ours:GetTextColor())),
+				tostring(ns.db and ns.db.vignetteStrength)))
+			local mine = PlainText("PLATE", ours:GetParent(), font, size, flags)
+			mine:SetPoint("BOTTOM", ours, "TOP", 0, 30)
+			r:Shot("textcolor PLATE: plain text on the plate, our name's font", { behind = mine })
+			mine:Hide()
+			-- (Our name repainted by its own redraws: the orange set again till the shot is taken.)
+			local function Paint() ours:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3]) end
+			Paint()
+			painter = C_Timer.NewTicker(0.02, Paint)
+			r:Shot("textcolor OURS: our own name", { behind = ours })
+			local same = ns.PlateNameText(plate) == ours
+			HidePlain()
+			if ns.RefreshPlateNameStyle then ns.RefreshPlateNameStyle() end
+			Steps.Cine(r, false)
+			r:Verdict(same, "6 shots taken, our name in sight to the end (its color is read off the shots)")
 		end },
 	},
 })

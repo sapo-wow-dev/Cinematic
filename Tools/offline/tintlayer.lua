@@ -97,13 +97,38 @@ for _, texture in ipairs(made) do if texture:IsShown() then shown = shown + 1 en
 Check("every WorldFrame wash hidden after", #made > 0 and shown == 0, ("%d made, %d shown"):format(#made, shown))
 Check("CineMode back on", cine == true)
 
+-- The textcolor step: a plate with a name of ours (a stand-in), five shots, all put away after.
+Cinematic_ToggleCineMode = function() cine = not cine ns.lastCinematic = cine end
+ns.lastCinematic = cine
+local holder = CreateFrame("Frame", nil, WorldFrame)
+local name = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+-- (A plate's text that won't say, as the game's can: q916f waited for ever on these.)
+name.IsVisible = function() return nil end
+name.GetAlpha = function() return nil end
+name.GetFont = function() return "Fonts\\FRIZQT__.TTF", 14, "" end
+name.GetParent = function() return holder end
+C_NamePlate = C_NamePlate or {}
+C_NamePlate.GetNamePlates = function() return { { UnitFrame = holder } } end
+ns.PlateNameText = function() return name end
+ns.RefreshPlateNameStyle = function() end
 shots = 0
 ns.HandleSlash("debug tintlayer full")
-Advance(60)
+Advance(90)
 log = CinematicDB.tintLayerTestLog
 Check("full: plates step runs, 9 places", Count(log, "plates %d/9") == 9, Count(log, "plates %d/9"))
 Check("full: numbers too", Count(log, "numbers %d/7") == 7)
 Check("full: no FAIL", Has(log, "FAIL") == nil, Has(log, "FAIL"))
+
+shots = 0
+ns.HandleSlash("debug tintlayer 3")
+Advance(60)
+log = CinematicDB.tintLayerTestLog
+Check("textcolor: six shots", Count(log, "screenshot textcolor") == 6, Count(log, "screenshot textcolor"))
+Check("textcolor: a panel behind each", Count(log, "textcolor.*background behind 1 of 1") == 6)
+Check("textcolor: passed, no FAIL", Has(log, "6 shots taken") ~= nil and Has(log, "FAIL") == nil, Has(log, "FAIL"))
+local ticking = 0
+for _, t in ipairs(tickers) do if t.every == 0.02 and not t.cancelled then ticking = ticking + 1 end end
+Check("textcolor: the repaint stopped", ticking == 0, ticking)
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop
