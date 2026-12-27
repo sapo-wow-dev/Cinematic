@@ -269,6 +269,7 @@ local function RunClient(client)
 		{ "combat and (enemy or boss) and calm", 4, "combat and boss and calm" },
 		{ "combat and not (enemy) and calm", 5, "combat and calm" },
 		{ "not (enemy or not boss)", 6, "not enemy" }, { "((enemy))", 3, "" },
+		{ "((combat and world)", 5, "(combat" }, { "((combat or world", 5, "((combat" }, -- (a "(" too many: no error)
 		{ "combat and autorun[secs:15]", 1, "autorun[secs:15]" },
 		{ 'subzone:"The Slag (Pit)" or combat', 3, 'subzone:"The Slag (Pit)"' },
 	}

@@ -215,8 +215,9 @@ local function Without(pieces, i)
 	local out = {}
 	for n, p in ipairs(pieces) do if n < a or n > b then out[#out + 1] = p end end
 	-- (Brackets round one word say nothing.)
+	-- (One pair out can leave fewer than two pieces after the next: a rule with a "(" too many.)
 	for n = #out - 2, 1, -1 do
-		if out[n].paren == "(" and (out[n + 1].word or out[n + 1].axis) and out[n + 2].paren == ")" then
+		if out[n + 2] and out[n].paren == "(" and (out[n + 1].word or out[n + 1].axis) and out[n + 2].paren == ")" then
 			table.remove(out, n + 2)
 			table.remove(out, n)
 		end
