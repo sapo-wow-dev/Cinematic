@@ -776,7 +776,7 @@ NoteRefused = function(record, action)
 end
 local fightTitles, fightKeys = {}, {}
 -- The rows another addon fought over or had a change refused on in the last ten minutes, the newest first: { key, who (its
--- name, nil while it isn't known), refused, at }. Asked with the Why window up only, twice a second: a short list, a table each.
+-- name, nil while it isn't known), none (no addon was found), refused, at }. Asked with the Why window up only, twice a second: a short list, a table each.
 local LATELY = 600
 local latelyFights = {} -- [row key] = { key, who, at }
 function ns.ChangesLately()
@@ -812,8 +812,10 @@ function ns.NoteFight(name, entry, folder)
 	if entry and ns.why then fightKeys[name] = ns.why.RowKey(entry) end
 	local key = fightKeys[name]
 	if key then
-		local fight = latelyFights[key] or { key = key }
-		fight.who, fight.at = folder or fight.who, GetTime()
+		local fight, now = latelyFights[key], GetTime()
+		if not fight or now - fight.at >= LATELY then fight = { key = key } end -- (one long over: its addon isn't this one's)
+		fight.who, fight.at = folder or fight.who, now
+		fight.none = folder == false and not fight.who
 		latelyFights[key] = fight
 	end
 	local text

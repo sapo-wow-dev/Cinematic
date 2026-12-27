@@ -80,7 +80,17 @@ local function Words(item)
 end
 local function FightWords(fight)
 	if fight.refused then return L["The game refused a change by %s"]:format(fight.who) end
-	return fight.who and L["%s keeps changing it"]:format(fight.who) or L["Another addon keeps changing it"]
+	if fight.who then return L["%s keeps changing it"]:format(fight.who) end
+	return fight.none and L["Something keeps changing it"] or L["Another addon keeps changing it"]
+end
+-- The frame whose line has the part with this key, however far down; nil: none has.
+local function WholeOf(tops, key)
+	for _, item in ipairs(tops) do
+		if item.parts then
+			for _, part in ipairs(item.parts) do if part.key == key then return item end end
+			if WholeOf(item.parts, key) then return item end
+		end
+	end
 end
 local function Answer(view, item)
 	local fight = view.fights[item.key]
@@ -759,18 +769,22 @@ function Fill(view, everything)
 		EndBox()
 	else
 		-- A fight, over all: only while there's one.
-		local fought = {}
-		for i, fight in ipairs(view.fightList) do
-			local item = view.byKey[fight.key]
-			if item and i <= FIGHTS_SHOWN then
-				fought[item.key] = true
-				Item(item, 0)
+		-- (A part's: its frame's line, which says it unless it has a fight of its own. A frame once. B219.)
+		local fought, met, drawn, left = {}, {}, 0, 0
+		for _, fight in ipairs(view.fightList) do
+			local item = view.byKey[fight.key] or WholeOf(tops, fight.key)
+			if item and not met[item.key] then
+				met[item.key] = true
+				view.fights[item.key] = view.fights[item.key] or fight
+				if drawn < FIGHTS_SHOWN then
+					drawn, fought[item.key] = drawn + 1, true
+					Item(item, 0)
+				else
+					left = left + 1
+				end
 			end
 		end
-		if #view.fightList > FIGHTS_SHOWN then
-			local more = Row(0, L["%d more"]:format(#view.fightList - FIGHTS_SHOWN), "", nil, false)
-			more.group = "recent"
-		end
+		if left > 0 then Row(0, L["%d more"]:format(left), "", nil, false).group = "recent" end
 		EndBox(RED)
 		-- The frames showing, then the hidden: a line a page of the Interface area, or the frame itself when it's the
 		-- only one. A page with some of each has a line in both.
