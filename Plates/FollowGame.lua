@@ -366,13 +366,6 @@ function follow.SetBox(key, value)
 	end
 	follow.Switched()
 end
--- What holds your target's row back for a target of this kind, for the note
--- over the row: "off" (the kind's own option), "fights" (Always show
--- nameplates off) or nil. Asked as the page refreshes only.
-function follow.TargetHeldBy(kind)
-	if follow.HoldsTarget(kind, true) then return "off" end
-	return follow.HoldsTarget(kind, false) and "fights" or nil
-end
 -- Whether the row can't show now, for its greying on its page. Your
 -- target's: whatever side it's on.
 function follow.RowOff(head, row)

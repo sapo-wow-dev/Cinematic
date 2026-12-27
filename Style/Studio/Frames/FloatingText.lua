@@ -36,7 +36,6 @@ local function RangeTest()
 	local hide = tonumber(look.rangeHintHideAfter) or 0
 	local seconds = delay + (hide > 0 and hide or 2.6) + (tonumber(look.rangeHintFadeOut) or 0) + 0.3
 	local previews = {}
-	if ns.rangeHintStylePreview then previews[1] = ns.rangeHintStylePreview end
 	for _, stage in ipairs(rangeStages) do previews[#previews + 1] = stage end
 	for _, preview in ipairs(previews) do
 		if preview.TestCycle and preview:IsVisible() then preview.TestCycle() end
@@ -101,7 +100,6 @@ RangeTabs(ns.StyleFrame("range", {
 	switch = "rangeHintStyle",
 	refresh = function()
 		if ns.RangeHintRefresh then ns.RangeHintRefresh() end
-		if ns.rangeHintStylePreview then ns.rangeHintStylePreview:Refresh() end
 	end,
 	preview = function(parent, width)
 		local stage = ns.MakeRangeHintStylePreview(parent, width)
