@@ -883,6 +883,7 @@ function ns.CreateTriggerSettingsPanel(kit)
 			SetText = function() end,
 			Close = function(text)
 				text = tostring(text or ""):gsub("[|]", ""):match("^%s*(.-)%s*$")
+				if text ~= "" and not ns.CompileRule(text) then return end -- (not finished: the one it had stays)
 				ns.SetTriggerField(id, "cond", text ~= "" and text ~= "always" and text or nil)
 				kit.Refresh()
 			end,

@@ -1415,6 +1415,9 @@ function BuildEditor()
 		target = nil
 		if closing then closing.Close(box:GetText()) end
 	end)
+	-- (A /reload or logout with it open closes it, so a rule half typed isn't what's saved: B233.)
+	editor:RegisterEvent("PLAYER_LOGOUT")
+	editor:SetScript("OnEvent", function(self) self:Hide() end)
 	editor.Open = function(newTarget)
 		target = newTarget
 		state.context = ns.RuleEditorContext(newTarget)

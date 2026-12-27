@@ -725,7 +725,9 @@ function ns.CombatSoundRulesSection(kit, content, stack, boss, noVolume)
 						Text = function() return rule.rule end,
 						SetText = function() end,
 						Close = function(text)
-							rule.rule = (text or ""):gsub("[#;]", ""):match("^%s*(.-)%s*$")
+							text = (text or ""):gsub("[#;]", ""):match("^%s*(.-)%s*$")
+							if text ~= "" and not ns.CompileRule(text) then return end -- (not finished: the one it had stays)
+							rule.rule = text
 							Save()
 						end,
 						ResetToGrid = function()
