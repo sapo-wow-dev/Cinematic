@@ -1,12 +1,13 @@
 -- Themes 2.0, your own player frame drawn whole for a class: the Warrior (the user's pick, 2026-12-26), an old war blade
--- with your face in the guard's ring; the Warlock (2026-12-27), a horned skull over the ring and a demon's wing under it.
--- Your name is on the metal, health and power are set into it. Only yours: target, pet and party stay the game's,
+-- with your face in the guard's ring; the Warlock (2026-12-27), a horned skull over the ring and a demon's wing under it;
+-- the Druid (2026-12-27), old oak, antlers and vines, the moon over your face and your level in the sun.
+-- Your name is on the metal or wood, health and power are set into it. Only yours: target, pet and party stay the game's,
 -- but the Warlock's pet frame takes its violet: the game's own metal, gray and tinted.
--- The art is our own (Media/make_warrior_art.py, make_warlock_art.py), not the game's.
+-- The art is our own (Media/make_warrior_art.py, make_warlock_art.py, make_druid_art.py), not the game's.
 --
 -- The picture lies over the face and bars, with holes for them; what's behind is cut to the holes (one mask), so nothing
 -- shows through it in a fade. The game's art, bars and texts are see-through while it's on, its icons stay; the click
--- area is the game's. A druid's third bar isn't on it yet.
+-- area is the game's. A third bar (the game's own code has one for Astral Power, none in Cat or Bear Form) isn't on it yet.
 -- Health and power are secret in the game's hands: Honor's own calls pass them straight into the bars, never read.
 --
 -- Cost: nothing until picked. Then your own unit events (a few a second in a fight), a call or two each, no table, no
@@ -20,6 +21,7 @@ local HEALTH, MANA, TONE = { 0.22, 0.64, 0.19 }, { 0.14, 0.33, 0.72 }, 0.64
 local GOLD = { 1, 0.87, 0.45 }
 -- A class's look. art, health, power: x, y down from the game's frame's top left, wide, high (its make_*_art.py prints them).
 -- pictures: the art at each size, the first whose { from this many pixels wide on screen, file } fits. tile: the page's small one.
+-- name: x, y of its left middle, and how wide it may be (112 without).
 local WARRIOR = {
 	key = "warrior", art = { -3.74, 8.1, 283.91, 83.01 }, holes = "WarriorHoles",
 	pictures = { { 600, "WarriorSword" }, { 0, "WarriorSwordSmall" } },
@@ -32,6 +34,13 @@ local WARLOCK = {
 	face = 28.59, health = { 84.79, 33.47, 126.17, 20.82 }, power = { 84.48, 54.76, 126.17, 10.57 },
 	name = { 93.7, 27.83 }, level = { 29.22, 73.42 }, tile = { scale = 1, x = -16, y = 0 },
 	pet = { 0.81, 0.58, 1 },
+}
+-- (Its name starts right of the vine that hangs over the plank.)
+local DRUID = {
+	key = "druid", art = { -0.38, -10.31, 225.68, 112.84 }, holes = "DruidHoles",
+	pictures = { { 600, "DruidFrame" }, { 300, "DruidFrameSmall" }, { 0, "DruidFrameTiny" } },
+	face = 28.67, health = { 84.79, 33.32, 125.87, 20.2 }, power = { 84.48, 54.6, 126.18, 10.41 },
+	name = { 101, 27.83, 107 }, level = { 29.22, 73.42 }, tile = { scale = 0.95, x = -20, y = -9.5 },
 }
 
 local Honor = ns.ThemesTwoHonor
@@ -118,7 +127,7 @@ local function Draw(look, on)
 	local health, power, white = look.health, look.power, { 1, 1, 1 }
 	local middle = health[1] + health[3] / 2 + 1.5
 	f.name = Text(f, nil, 11, "LEFT", look.name[1], look.name[2], GOLD)
-	f.name:SetWidth(112)
+	f.name:SetWidth(look.name[3] or 112)
 	f.name:SetJustifyH("LEFT")
 	f.name:SetWordWrap(false)
 	f.healthText = Text(f, "TextStatusBarText", nil, "CENTER", middle, health[2] + health[4] / 2, white)
@@ -209,4 +218,4 @@ local function Make(look)
 	return Theme
 end
 
-ns.ThemesTwoWarrior, ns.ThemesTwoWarlock = Make(WARRIOR), Make(WARLOCK)
+ns.ThemesTwoWarrior, ns.ThemesTwoWarlock, ns.ThemesTwoDruid = Make(WARRIOR), Make(WARLOCK), Make(DRUID)

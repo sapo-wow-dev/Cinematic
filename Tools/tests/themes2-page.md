@@ -107,9 +107,20 @@ Not in Honor, on purpose: the quests' own panel and a band behind bag titles (in
 | Q48 | The pet frame's metal takes the violet, and None gives the game's back? | forever | YES, by its shots: 751 violet pixels on it, 5 with None | qca5d |
 | Q49 | A real warlock: shards and a demon out clear of the art? (left from Q45) | forever | The demon's frame and the buffs: clear. No shards bar was up at level 16: open | qca5d |
 
+## The Druid (the user, 2026-12-27: 'Add the greener one'; art: Media/make_druid_art.py)
+A third bar isn't open for it: the game's code shows one for Astral Power only, and q67ed's druid with energy had none.
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q50 | On your frame: as the approved picture, the name clear of the vine and readable, a long name, even fades, low bars right? | forever | YES, its smallest picture at 1 pixel a point; a name of 26 letters is cut with ... | qa2ef shots |
+| Q51 | Do the antlers (8 points over your frame), leaves or lower vine meet the pet frame, your buffs or the screen's edge? | forever | NO: buffs far off; the vine's end reaches 1.7 points into the pet frame's box, clear of its art in the shot. The game's resting Zzz lies over the vines beside the moon | qa2ef |
+| Q52 | Its tile: inside, a click on, None off? | forever | YES | qa2ef |
+
+Q50 name on the vine -> DRUID.name (Dev/ThemesTwoWarrior.lua); a box off -> DRUID's numbers. Q51 meets -> a shorter vine in the art, or the user's call. Q52 -> DRUID.tile.
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 17 (Druid's first, qa2ef) | 2026-12-27 | themestwo druid druidtile druidpet, forever (level 7 mage) | Q50 to Q52: 12 pass, 0 fail, errors +0, all 12 shots looked at; 0.004 ms a health event, 0.005 a power event | A real druid changing form, a fight, Astral Power's third bar, retail |
 | 16 (the violet, qca5d) | 2026-12-27 | themestwo warlockpet, forever (level 16 warlock, demon out) | Q47, Q48, Q49 but shards: 2 pass, errors +0, all 3 shots looked at | Its 2 FAILs were the test's: it read the tint's color, secret once CineMode has faded the texture. It goes by gray or not now. Not covered: a shards bar, a fight, retail |
 | 15 (Warlock's first, q67ed) | 2026-12-27 | themestwo warlock warlocktile warlockpet, forever (level 43 druid) | Q44, Q46, Q45 but a warlock's own: 10 pass, 0 fail, errors +0, all 12 shots looked at; 0.006 ms a health or power event | A real warlock with shards and a demon out (run on a druid), a fight, a druid's third bar, retail |
 | 1 (q427f) | 2026-12-26 | themestwo | Q1 to Q5 | Q6: the page wasn't built yet (the user's order: art first). Its one FAIL was the test's: the frame art's alpha is secret |

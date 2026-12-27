@@ -65,6 +65,7 @@ local THEMES = {
 	{ key = "honor", name = "Honor", about = "The game's frame in steel and laurel for you, steel for the other frames, bars and panels", pieces = {}, whole = ns.ThemesTwoHonor },
 	{ key = "warrior", name = "Warrior", about = "Your own frame as an old war blade", pieces = {}, whole = ns.ThemesTwoWarrior },
 	{ key = "warlock", name = "Warlock", about = "Your own frame under a horned skull, fel fire in its cracks", pieces = {}, whole = ns.ThemesTwoWarlock },
+	{ key = "druid", name = "Druid", about = "Your own frame in old oak, antlers and vines, under the moon", pieces = {}, whole = ns.ThemesTwoDruid },
 	{ key = "adventurer", name = "Adventurer", about = "The elite golden dragon", pieces = {
 		Piece("Interface\\HUD\\UIUnitFrameBoss2x", 512, 512, 1, 198, 1, 162, -14, 2, 0.6, { front = true, flip = true }) } },
 	{ key = "glade", name = "Moonlit Glade", about = "Night Elf crest", pieces = Crest("Nightelfcrest", 128, -3, 0) },
@@ -143,7 +144,7 @@ function ns.ApplyThemesTwo()
 	if not holder then return false, "no PlayerFrameContainer" end
 	local whole = theme and theme.whole
 	-- (Off before on: both take the game's look off your frame.)
-	for _, other in ipairs({ ns.ThemesTwoHonor, ns.ThemesTwoWarrior, ns.ThemesTwoWarlock }) do if other ~= whole then other.Wear(false) end end
+	for _, other in ipairs({ ns.ThemesTwoHonor, ns.ThemesTwoWarrior, ns.ThemesTwoWarlock, ns.ThemesTwoDruid }) do if other ~= whole then other.Wear(false) end end
 	local ok, why = true, nil
 	if whole then ok, why = whole.Wear(true) end
 	if whole then theme = nil end -- (no crest, no panel)

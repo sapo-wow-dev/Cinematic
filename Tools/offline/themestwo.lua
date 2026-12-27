@@ -341,10 +341,11 @@ CinematicDB.devThemesTwo.theme = nil
 ns.ApplyThemesTwo()
 Check(ns.GetDB().styleTheme == was, "the live theme is untouched")
 
--- Warrior and Warlock: your own frame only, over the game's; from and to Honor; its values, its events, and all of it back.
+-- Warrior, Warlock and Druid: your own frame only, over the game's; from and to Honor; its values, its events, and all of it back.
 for _, class in ipairs({
 	{ "warrior", "Warrior", ns.ThemesTwoWarrior, "WarriorSword", "WarriorSwordSmall", "WarriorHoles", "WarriorFill" },
 	{ "warlock", "Warlock", ns.ThemesTwoWarlock, "WarlockFrame", "WarlockFrameSmall", "WarlockFrameTiny", "WarlockHoles" },
+	{ "druid", "Druid", ns.ThemesTwoDruid, "DruidFrame", "DruidFrameSmall", "DruidFrameTiny", "DruidHoles" },
 }) do
 	local key, title, Theme = class[1], class[2], class[3]
 	local function Wear(key)
@@ -589,7 +590,7 @@ do
 	ns.TestSteps.Need = function() return true end
 	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
 	debugprofilestop = debugprofilestop or function() return 0 end
-	for key, want in pairs({ warrior = 8, warriorfight = 2, warlock = 8, warlockpet = 3 }) do
+	for key, want in pairs({ warrior = 8, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3 }) do
 		local one
 		for _, s in ipairs(tests.themestwo.steps) do if s.key == key then one = s end end
 		bad, passed, shots = {}, 0, 0

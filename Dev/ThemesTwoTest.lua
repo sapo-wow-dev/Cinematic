@@ -17,6 +17,7 @@
 --   15 warlock  the horned skull on your player frame: as step 12, and which of its parts meets what
 --   16 warlocktile its tile on the page, clicked
 --   17 warlockpet it beside a pet frame that is up: your own pet, or the one Edit Mode shows (one click), and your buffs
+--   18 druid, 19 druidtile, 20 druidpet  the same three for the Druid, antlers and vines (the pet frame stays the game's bronze)
 --   11 panels  the rest of the screen in steel: bars, minimap, cast bar, bags, a window, a tooltip; then None, every color back
 -- Your style is put back at the end (the kit's undo). Into CinematicDB.themesTwoTestLog. Dev copy only.
 local _, ns = ...
@@ -104,6 +105,8 @@ end
 -- A class's own frame's parts, for what they meet: x, y down from your frame's top left, wide, high (the art's units, in points).
 local PARTS = {
 	warlock = { horns = { 2.6, 0, 119.9, 20.6 }, ["left horn"] = { 2.6, 0, 16.6, 59.6 }, wing = { -3.2, 59.6, 91, 49 }, plate = { 76, 20.7, 138.7, 45.4 } },
+	druid = { antlers = { 1.9, -8, 104.2, 24 }, leaves = { 34.6, 74.4, 52, 24.8 }, vine = { 83, 67, 28, 9.7 }, planks = { 83.6, 20, 137.7, 47.3 },
+		["left planks"] = { 4.7, 40.3, 13, 35 } },
 }
 -- What of the game's lies under or over it (its place on screen; a pet's or a target's even while hidden).
 local function Meets(r, mine)
@@ -173,6 +176,10 @@ local function OnYou(r, key, Theme)
 	local second = _G.AlternatePowerBar
 	r:Log(("power %s %s, a second bar %s (not on it yet)"):format(tostring(power), tostring(token), tostring(second and second:IsShown())))
 	Meets(r, mine)
+	-- (Art over your frame's top, the Druid's antlers: is there room for it on your screen?)
+	local top, edge = Steps.Num(mine.art:GetTop()), Steps.Num(UIParent:GetTop())
+	local s, t = Steps.Num(mine:GetEffectiveScale()), Steps.Num(UIParent:GetEffectiveScale())
+	r:Log("its top is " .. Steps.Show(top and edge and s and t and (edge * t - top * s) / s) .. " points under the screen's edge")
 	r:Shot(key, { behind = frame, pad = 60 })
 	r:Shot(key .. " over the world")
 	for _, alpha in ipairs({ 0.5, 0.2 }) do
@@ -243,6 +250,57 @@ local function OnPage(r, key, Theme)
 	page.tiles[1]:Click()
 	r:Verdict(mine and not mine:IsShown(), "None takes it off")
 	if _G.SettingsPanel then _G.SettingsPanel:Hide() end
+end
+
+-- It beside a pet frame that is up, and your buffs. violet: the Warlock's, the pet's metal takes its color; else it stays the game's.
+local function BesidePet(r, key, Theme, violet)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	CinematicDB.devThemesTwo = { theme = key, tune = {} }
+	local ok = ns.ApplyThemesTwo()
+	local mine, on = Theme.State()
+	if not (ok and on) then return r:Fail(key .. " didn't go on") end
+	local pet, manager = _G.PetFrame, _G.EditModeManagerFrame
+	local function Up() return pet and pet:IsVisible() end
+	if not Up() then
+		r:WaitFor("Call your pet, or open Edit Mode with the button below: it shows the pet frame with you in it.", {
+			buttons = { { kind = "editmode" } }, check = Up })
+	end
+	if not Up() then return r:Skip("no pet frame came up") end
+	r:Sleep(1)
+	local editing = manager and manager:IsShown()
+	for _, frame in ipairs({ pet, _G.PlayerFrame, _G.BuffFrame }) do -- (Edit Mode's blue boxes would cover them)
+		if editing and frame and frame.Selection then frame.Selection:SetAlpha(0) end
+	end
+	r:Log(("the pet frame is up: %s, your pet %s"):format(editing and "Edit Mode's" or "your own", tostring(UnitExists("pet"))))
+	-- (The violet, on the pet's metal too; the tint must not touch the fade, so its alpha is only logged.
+	-- Its color reads secret once CineMode has faded it, qca5d: then gray or not decides, and the shots show the color.)
+	local metal = _G.PetFrameTexture
+	local function Worn()
+		local red, green, blue, alpha = metal:GetVertexColor()
+		r:Log(("the pet frame's metal: %s, %s, %s, alpha %s, gray %s"):format(Steps.Show(red), Steps.Show(green), Steps.Show(blue),
+			Steps.Show(alpha), tostring(metal:IsDesaturated())))
+		red, green, blue = Steps.Num(red), Steps.Num(green), Steps.Num(blue)
+		if not (red and green and blue) then return metal:IsDesaturated() and "violet" or "game" end
+		if metal:IsDesaturated() and blue > 0.95 and red < 0.9 and green < 0.7 then return "violet" end
+		return not metal:IsDesaturated() and red > 0.95 and green > 0.95 and blue > 0.95 and "game" or "neither"
+	end
+	r:Verdict(Worn() == (violet and "violet" or "game"), violet and "the pet frame's metal is violet" or "the pet frame's metal is the game's")
+	local met = Meets(r, mine) or {}
+	r:Verdict(met["pet frame"] == false, "the pet frame is clear of it")
+	r:Verdict(met.buffs == false, "your buffs are clear of it")
+	r:Shot(key .. " and a pet frame", { behind = { _G.PlayerFrame, pet }, pad = 60 })
+	r:Shot(key .. " and a pet frame, the whole screen")
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyThemesTwo()
+	r:Verdict(Worn() == "game", "None: the pet frame's metal is the game's")
+	r:Shot("the game's frame and a pet frame", { behind = { _G.PlayerFrame, pet }, pad = 60 })
+	for _, frame in ipairs({ pet, _G.PlayerFrame, _G.BuffFrame }) do
+		if editing and frame and frame.Selection then frame.Selection:SetAlpha(1) end
+	end
+	if editing then r:WaitFor("Close Edit Mode.", { check = function() return not manager:IsShown() end }) end
 end
 
 ns.TestKit.Define({
@@ -744,54 +802,9 @@ ns.TestKit.Define({
 			run = function(r) return OnPage(r, "warlock", ns.ThemesTwoWarlock) end },
 		{ key = "warlockpet", title = "Warlock beside a pet frame",
 			proven = "qca5d (2026-12-27, a warlock, demon out): both frames violet, None gives the bronze back (its shots), pet frame and buffs clear",
-			run = function(r)
-			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
-			r:Keep("snapshot", ns.StyleSnapshot())
-			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
-			ns.ApplyStyleTheme("game", true)
-			CinematicDB.devThemesTwo = { theme = "warlock", tune = {} }
-			local ok = ns.ApplyThemesTwo()
-			local mine, on = ns.ThemesTwoWarlock.State()
-			if not (ok and on) then return r:Fail("Warlock didn't go on") end
-			local pet, manager = _G.PetFrame, _G.EditModeManagerFrame
-			local function Up() return pet and pet:IsVisible() end
-			if not Up() then
-				r:WaitFor("Call your pet, or open Edit Mode with the button below: it shows the pet frame with you in it.", {
-					buttons = { { kind = "editmode" } }, check = Up })
-			end
-			if not Up() then return r:Skip("no pet frame came up") end
-			r:Sleep(1)
-			local editing = manager and manager:IsShown()
-			for _, frame in ipairs({ pet, _G.PlayerFrame, _G.BuffFrame }) do -- (Edit Mode's blue boxes would cover them)
-				if editing and frame and frame.Selection then frame.Selection:SetAlpha(0) end
-			end
-			r:Log(("the pet frame is up: %s, your pet %s"):format(editing and "Edit Mode's" or "your own", tostring(UnitExists("pet"))))
-			-- (Its violet, on the pet's metal too; the tint must not touch the fade, so its alpha is only logged.
-			-- Its color reads secret once CineMode has faded it, qca5d: then gray or not decides, and the shots show the color.)
-			local metal = _G.PetFrameTexture
-			local function Worn()
-				local red, green, blue, alpha = metal:GetVertexColor()
-				r:Log(("the pet frame's metal: %s, %s, %s, alpha %s, gray %s"):format(Steps.Show(red), Steps.Show(green), Steps.Show(blue),
-					Steps.Show(alpha), tostring(metal:IsDesaturated())))
-				red, green, blue = Steps.Num(red), Steps.Num(green), Steps.Num(blue)
-				if not (red and green and blue) then return metal:IsDesaturated() and "violet" or "game" end
-				if metal:IsDesaturated() and blue > 0.95 and red < 0.9 and green < 0.7 then return "violet" end
-				return not metal:IsDesaturated() and red > 0.95 and green > 0.95 and blue > 0.95 and "game" or "neither"
-			end
-			r:Verdict(Worn() == "violet", "the pet frame's metal is violet")
-			local met = Meets(r, mine) or {}
-			r:Verdict(met["pet frame"] == false, "the pet frame is clear of it")
-			r:Verdict(met.buffs == false, "your buffs are clear of it")
-			r:Shot("warlock and a pet frame", { behind = { _G.PlayerFrame, pet }, pad = 60 })
-			r:Shot("warlock and a pet frame, the whole screen")
-			CinematicDB.devThemesTwo = {}
-			ns.ApplyThemesTwo()
-			r:Verdict(Worn() == "game", "None: the pet frame's metal is the game's again")
-			r:Shot("the game's frame and a pet frame", { behind = { _G.PlayerFrame, pet }, pad = 60 })
-			for _, frame in ipairs({ pet, _G.PlayerFrame, _G.BuffFrame }) do
-				if editing and frame and frame.Selection then frame.Selection:SetAlpha(1) end
-			end
-			if editing then r:WaitFor("Close Edit Mode.", { check = function() return not manager:IsShown() end }) end
-		end },
+			run = function(r) return BesidePet(r, "warlock", ns.ThemesTwoWarlock, true) end },
+		{ key = "druid", title = "Druid on your player frame", proven = "qa2ef (2026-12-27): as the picture, name clear of the vine, even fades, low bars, None", run = function(r) return OnYou(r, "druid", ns.ThemesTwoDruid) end },
+		{ key = "druidtile", title = "the Druid tile", proven = "qa2ef (2026-12-27): inside its tile, a click on, None off", run = function(r) return OnPage(r, "druid", ns.ThemesTwoDruid) end },
+		{ key = "druidpet", title = "Druid beside a pet frame", proven = "qa2ef (2026-12-27): pet frame and buffs clear, the pet frame stays bronze", run = function(r) return BesidePet(r, "druid", ns.ThemesTwoDruid) end },
 	},
 })
