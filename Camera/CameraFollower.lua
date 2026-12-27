@@ -96,7 +96,7 @@ local function Wake()
 end
 local function Sleep()
 	if not f.awake then return end
-	f.awake, f.facing, f.wasTurning, f.steering = false, nil, false, false
+	f.awake, f.facing, f.wasTurning, f.steering, f.backUntil = false, nil, false, false, 0
 	frame:Hide()
 	ns.CameraScriptTurnsWait(false)
 end
@@ -262,12 +262,16 @@ local function Step(_, dt)
 	if f.sent ~= 0 then
 		if Steers(now, key, turned) then Steer(now, dt) return end
 		-- (The right button just went down: a click, or steering?)
-		if mouse.right and not key and now - mouse.right <= ns.CAMERA_CLICK_SECS + 0.1 then f.v = 0 return end
+		if mouse.right and not key and now - mouse.right <= ns.CAMERA_CLICK_SECS + 0.1 then
+			f.v = 0
+			if f.backUntil ~= 0 then f.backUntil = f.backUntil + dt end -- (the time a click takes isn't made up after it, B217)
+			return
+		end
 	end
 	f.steering = false
 	if f.backUntil ~= 0 then
-		-- (You stopped, or have the camera: the rest at the next walk.)
-		if not ns.playerMoving or ns.IsMouseOnCamera() then
+		-- (You stopped, or have the camera: the rest at the next walk. /cine panic: it stops here, B157.)
+		if not ns.playerMoving or ns.IsMouseOnCamera() or ns.IsSuspended() then
 			f.backUntil = 0
 		else
 			local left = f.backUntil - now
