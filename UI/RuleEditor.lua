@@ -1410,8 +1410,22 @@ function BuildEditor()
 			Refresh()
 		end
 	end)
+	-- (Escape with neither box typed in: closed, and kept from the settings behind. Keys are locked in fights: there it
+	-- goes to both, as before. The rest go on to the game from the start.)
+	editor:SetScript("OnKeyDown", function(self, key)
+		if InCombatLockdown() then return end
+		local esc = key == "ESCAPE"
+		pcall(self.SetPropagateKeyboardInput, self, not esc)
+		if esc then self:Hide() end
+	end)
+	editor:HookScript("OnShow", function(self)
+		if InCombatLockdown() then return end
+		pcall(self.EnableKeyboard, self, true)
+		pcall(self.SetPropagateKeyboardInput, self, true)
+	end)
 	-- (Closed any way: X, Escape, Enter or the settings going.)
-	editor:SetScript("OnHide", function()
+	editor:SetScript("OnHide", function(self)
+		if not InCombatLockdown() then pcall(self.EnableKeyboard, self, false) end
 		box:ClearFocus()
 		find:ClearFocus()
 		HideSuggest()
