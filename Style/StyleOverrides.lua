@@ -154,9 +154,21 @@ function ns.CreateStyleOverridesPanel(kit)
 	-- A row: its name and the three picks side by side, so the whole tab reads at a glance.
 	local CHOICES = { { "row", L["Interface page"], 120 }, { "hide", L["Hide"], 60 }, { "show", L["Show"], 60 } }
 	local ROW_H, NAME_W = 25, 170
+	-- (Each pick as wide as its words need in this language, the same on every row: Russian's grew over
+	-- the next one and out of the box. Measured once, as the page is made. 16: a panel button's margin.)
+	local PICKS_W = 0
+	local measure = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	measure:Hide()
+	for _, choice in ipairs(CHOICES) do
+		measure:SetText(choice[2])
+		choice[3] = math.max(choice[3], math.ceil(tonumber(measure:GetStringWidth()) or 0) + 16)
+		PICKS_W = PICKS_W + choice[3] + 4
+	end
+	measure:SetText("")
+	PICKS_W = math.max(240, PICKS_W - 4)
 	local function PartRow(holder, index, name, key, tabKey)
 		local row = CreateFrame("Frame", nil, holder)
-		row:SetSize(NAME_W + 240, ROW_H)
+		row:SetSize(NAME_W + PICKS_W, ROW_H)
 		row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_H)
 		local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 		label:SetPoint("LEFT")
@@ -230,13 +242,13 @@ function ns.CreateStyleOverridesPanel(kit)
 	if lastTab then
 		clear:SetPoint("BOTTOMLEFT", lastTab, "BOTTOMRIGHT", 12, 0)
 	else
-		clear:SetPoint("BOTTOMRIGHT", panelTop, "TOPLEFT", NAME_W + 264, 4)
+		clear:SetPoint("BOTTOMRIGHT", panelTop, "TOPLEFT", NAME_W + PICKS_W + 24, 4)
 	end
 	panel:SetPoint("TOPLEFT", panelTop, "TOPLEFT")
 	base:SetPoint("TOPLEFT", panelTop, "TOPLEFT")
 	for i, section in ipairs(sections) do
 		local holder = CreateFrame("Frame", nil, content)
-		holder:SetSize(NAME_W + 240, #section[2] * ROW_H)
+		holder:SetSize(NAME_W + PICKS_W, #section[2] * ROW_H)
 		holder:SetPoint("TOPLEFT", panelTop, "TOPLEFT", 12, -10)
 		holders[i] = holder
 		-- (A tab not picked still counts for the settings search, which picks it:

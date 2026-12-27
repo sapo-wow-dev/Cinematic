@@ -176,12 +176,7 @@ local TILE_W, TILE_H, GAP, ACROSS = 112, 40, 6, 4
 -- down to least (Menu Lab, 2026-12-10: Russian's "Основная тема" cut, and
 -- its sample name "Гнолл-громила" ran into the next tile). As text is set:
 -- the strip's making and its Refresh, never per frame.
-local function FitWords(text, room, least)
-	if not text.SetTextScale then return end
-	text:SetTextScale(1)
-	local wide = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth() or text:GetStringWidth()
-	if type(wide) == "number" and wide > room then text:SetTextScale(math.max(least, room / wide)) end
-end
+local FitWords = ns.FitText -- (Skin.lua)
 function ns.MakePartThemeStrip(kit, parent, kind, changed)
 	local key = kind == "plate" and "plateTheme" or "nameTheme"
 	local function Themes()

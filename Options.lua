@@ -4673,6 +4673,16 @@ function menu.MakePageBar(parent, box, opts)
 			link:SetShown(not box:IsShown() and not (ns.PageMade and not ns.PageMade(link.linkPage)))
 			if link:IsShown() then right = link end
 		end
+		-- (No room for them all beside a long path, as in some languages: the outermost go, one by one.
+		-- The left list has their pages too.)
+		for i = #(looks or {}), 1, -1 do
+			local link, from = looks[i], last and last:IsShown() and last:GetRight()
+			local to = from and link:IsShown() and link:GetLeft()
+			if to and to < from + 12 then
+				link:Hide()
+				right = i > 1 and looks[i - 1]:IsShown() and looks[i - 1] or more
+			end
+		end
 		-- (The page's title line after the star while it's a favorite, else
 		-- after the page's step.)
 		if bar.line and last then
@@ -13313,6 +13323,7 @@ do
 					info = RowInfo(kind) -- (its own name may have changed)
 					local sub = info.sub and ((self.below and " |cffff8c1a" or " |cff999999") .. info.sub .. "|r") or ""
 					name:SetText(info.label .. sub)
+					ns.FitText(name, NAME_W - NUMBER_W, 0.75) -- (the distance at its end is what tells two rows apart)
 					name:SetAlpha(Shown() and 1 or 0.5)
 				end
 

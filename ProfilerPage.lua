@@ -839,7 +839,7 @@ function ns.CreateProfilerPanel(kit)
 	-- recording). Made before anything else is put on the page: Adopt takes what's
 	-- made on content after this onto the first tab.
 	local DrawFeatures, DrawPerf -- (below)
-	local tabHosts, PickTab, TabsShown, Adopt = ns.PageTabsBelow(content, switch, {
+	local tabHosts, PickTab, TabsShown, Adopt, _, tabPanel, tabFrames = ns.PageTabsBelow(content, switch, {
 		{ L["Recording"], L["The graph, every addon's figure and the recording of Cinematic's own parts."] },
 		{ L["By feature"], L["The last recording by feature: what each part of Cinematic costs."] },
 		{ L["Performance mode"], L["Slows the three costliest loops of Cinematic: what each saves and what you'd see."] },
@@ -875,6 +875,14 @@ function ns.CreateProfilerPanel(kit)
 	local onScreenText = onScreen.Text or onScreen.text
 	onScreen:SetPoint("RIGHT", clear, "LEFT", -((onScreenText and onScreenText:GetStringWidth() or 90) + 20), 0)
 	onScreen.noAdopt = true
+	-- (The tabs' tops reach up beside those two: in a long language, German's or Russian's, the last tab ran
+	-- under Show on screen. There the tabs sit a little lower. 48: the picked tab's switch.)
+	local tabsW, base = 48, select(2, tabPanel:GetPoint(1))
+	for _, tab in ipairs(tabFrames) do tabsW = tabsW + tab:GetWidth() + 3 end
+	local taken = clear:GetWidth() + (onScreenText and onScreenText:GetStringWidth() or 90) + 20 + 26 + 16
+	if base and tabsW + taken > 610 then
+		base:SetPoint("TOPLEFT", switch, "BOTTOMLEFT", -8, -(ns.FOLDER_TAB_HEIGHT + 14 + 18))
+	end
 
 	-- The graph, and its figures under it in tiles.
 	local graphHeader = kit.Header(content, L["The game's figure, the last five minutes"], switch, -16)

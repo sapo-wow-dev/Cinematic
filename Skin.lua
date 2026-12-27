@@ -331,6 +331,16 @@ local function FitWords(button)
 	end
 end
 
+-- A text kept in the room it has: too wide for it, as in some languages, made smaller,
+-- down to least of its size (then it's cut, or not, as its own width says). As its words
+-- are set, never per frame.
+function ns.FitText(text, room, least)
+	if not text.SetTextScale then return end
+	text:SetTextScale(1)
+	local wide = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth() or text:GetStringWidth()
+	if type(wide) == "number" and wide > room then text:SetTextScale(math.max(least, room / wide)) end
+end
+
 -- A new UIPanelButtonTemplate button on parent, in both looks.
 function ns.PanelButton(parent)
 	if ns.PageBuildStep then ns.PageBuildStep() end -- (a settings page made ahead: may stop here till the next frame)

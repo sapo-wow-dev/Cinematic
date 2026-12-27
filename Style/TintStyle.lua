@@ -198,7 +198,7 @@ local function PaintSoft(button)
 	end
 end
 local function SoftFit(button)
-	if button.fittingWords then return end
+	if button.keepWidth or button.fittingWords then return end
 	local text = button:GetFontString()
 	local words = text and (tonumber(text:GetUnboundedStringWidth()) or 0) or 0
 	local width = tonumber(button:GetWidth()) or 0
@@ -908,6 +908,7 @@ function ns.CreateTintStylePanel(kit, which)
 		card.swatch:SetPoint("TOPRIGHT", -6, -6)
 		card.label = Text(card, ns.LOOK_TEXT, L[phase.name])
 		card.label:SetPoint("TOPLEFT", card.swatch, "BOTTOMLEFT", 2, -5)
+		ns.FitText(card.label, CARD_W - 16, 0.7) -- (German's "Morgendämmerung" ran into the next card)
 		card.sub = Text(card, ns.LOOK_DIM)
 		card.sub:SetPoint("TOPLEFT", card.label, "BOTTOMLEFT", 0, -2)
 		RoundCard(card, 6, { 0.05, 0.05, 0.06 })
@@ -1223,6 +1224,10 @@ function ns.CreateTintStylePanel(kit, which)
 		words:SetPoint("RIGHT", arrow, "LEFT", -2, 0)
 		words:SetJustifyH("LEFT")
 		words:SetWordWrap(false)
+		-- (Its width kept, its words made smaller to fit it: Russian's "Built-in mood: No tint" grew the
+		-- Zones pill over Strength here beside it. 48: the dot, the arrow and their gaps.)
+		pill.keepWidth = true
+		hooksecurefunc(pill, "SetText", function() ns.FitText(words, width - 48, 0.75) end)
 		pill.dot = dot
 		return pill
 	end
