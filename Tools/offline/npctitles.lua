@@ -9,6 +9,7 @@
 --   kept     a title asked again gives the same answer, the same table (no garbage)
 --   flight   a flight master's plate is kept with only Flight masters ticked, and not with it unticked
 --   class    Your class only leaves out another class's pet trainer
+--   icons    a profession's title gets the icon its English one does
 -- luacheck: push ignore 111 112 113 121 122 212
 local locale = arg and arg[1] or "enUS"
 local failed, passed = 0, 0
@@ -90,6 +91,19 @@ Check(Kept("nameplate2") == true, "a pet trainer isn't kept with Trainers ticked
 db.nameServiceClassOnly = true
 ns.ServiceKindsChanged()
 Check(Kept("nameplate2") == false, "a mage keeps a pet trainer with Your class only: " .. world.nameplate2)
+
+-- Titles as icons: a profession's own icon, the one its title in English gets (bug B250: the kind's icon for all).
+Tick("Profession")
+db.nameServiceIcons = true
+ns.ServiceKindsChanged()
+for _, each in ipairs(titles) do
+	if each.kinds:find("Profession") and Kinds(each.english):find("Profession") then
+		local got, want = ns.ServiceTitleIcon("<" .. each.title .. ">"), ns.ServiceTitleIcon("<" .. each.english .. ">")
+		Check(got and got == want, ("%s (%s): icon %s, not %s"):format(each.title, each.english, tostring(got), tostring(want)))
+	end
+end
+local fish, smith = ns.ServiceTitleIcon("<Fisherman>"), ns.ServiceTitleIcon("<Journeyman Blacksmith>")
+Check(fish and smith and fish ~= smith, "fishing and blacksmithing have the same icon: " .. tostring(fish))
 
 print(("%s %s: %d checks passed, %d failed, %d titles"):format(failed == 0 and "PASS" or "FAIL", locale, passed, failed, #titles))
 os.exit(failed == 0 and 0 or 1)

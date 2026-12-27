@@ -514,6 +514,14 @@ local PROFESSION_ICONS = {
 	{ L["first aid"], { Painted("FirstAid"), ICONS .. "Spell_Holy_SealOfSacrifice" } },
 	{ L["archaeolog"], { Painted("Archaeology"), Painted("Archeology"), ICONS .. "Trade_Archaeology" } },
 }
+-- (Its words read in English as the file loads: kept for titles the game left so, and put in your language once
+-- it's set. Never were till 2026-12-27: every profession had the kind's icon in other languages, bug B250.)
+for _, entry in ipairs(PROFESSION_ICONS) do entry.english = WordList(entry[1], "%f[%w]") end
+ns.OnLanguage(function()
+	ns.TranslateFields(PROFESSION_ICONS, 1)
+	for _, entry in ipairs(PROFESSION_ICONS) do entry.list = nil end
+	wipe(titleIcons)
+end)
 local CROP = ":0:0:64:64:5:59:5:59" -- (a spell icon's border trimmed)
 
 -- The first of a list this client has (a file, or a table with its atlas), or nil. Asked once a list.
@@ -557,12 +565,15 @@ local function ArtText(art, size, crop)
 end
 
 local function ProfessionIcon(lower)
-	for _, entry in ipairs(PROFESSION_ICONS) do
-		for word in entry[1]:gmatch("[^,]+") do
-			word = word:match("^%s*(.-)%s*$"):lower()
-			if word ~= "" and lower:find(word, 1, true) then
-				local art = FirstArt(entry[2])
-				return art and ArtText(art, IconSize(), CROP)
+	-- (Your language's words, then the English ones. Once a title: ServiceIcon keeps it.)
+	for pass = 1, 2 do
+		for _, entry in ipairs(PROFESSION_ICONS) do
+			entry.list = entry.list or WordList(entry[1])
+			for _, word in ipairs(pass == 1 and entry.list or entry.english) do
+				if lower:find(word, 1, pass == 1) then
+					local art = FirstArt(entry[2])
+					return art and ArtText(art, IconSize(), CROP)
+				end
 			end
 		end
 	end

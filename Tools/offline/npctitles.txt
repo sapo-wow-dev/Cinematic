@@ -292,11 +292,14 @@ frFR	Other	Workshop Assistant	Assistante de l'atelier
 deDE	Flight	Gryphon Master	Greifenmeister
 deDE	Flight	Wind Rider Master	Windreitermeisterin
 deDE	Flight	Hippogryph Master	Hippogryphenmeister
+deDE	Flight	Bat Handler	Fledermausführer
 deDE	Flight	Flight Master	Flugmeister
 deDE	Vendor	Reagent Vendor	Reagenzienverkäuferin
 deDE	Vendor	General Goods Vendor	Gemischtwarenverkäufer
 deDE	Vendor	Trade Supplier	Handwerkswarenlieferantin
 deDE	Vendor	Weapons Merchant	Waffenhändlerin
+deDE	Profession+Trainer	Skinning Trainer	Kürschnerlehrerin
+deDE	Vendor	Leather Armor Merchant	Lederrüstungshändlerin
 deDE	Vendor	Weaponsmith	Waffenschmied
 deDE	Vendor	Bow & Gun Merchant	Bogen- und Pfeilhändlerin
 deDE	Vendor	Bow & Arrow Merchant	Pfeil- und Bogenhändler
@@ -312,12 +315,14 @@ deDE	Vendor	Robe Merchant	Robenhändlerin
 deDE	Other	Hatter	Hutmacher
 deDE	Vendor	Wand Merchant	Zauberstabhändlerin
 deDE	Profession+Vendor	Alchemy Supplies	Alchimiebedarf
+deDE	Vendor	Light Armor Merchant	Händler für leichte Rüstungen
 deDE	Vendor	Staves Merchant	Stabhändler
 deDE	Other	Librarian	Bibliothekar
 deDE	Profession	Expert Enchanter	Verzauberkunstexperte
 deDE	Profession+Vendor	Enchanting Supplies	Verzauberkunstbedarf
 deDE	Vendor	Shield Merchant	Schildhändler
 deDE	Vendor	Bag Vendor	Taschenverkäuferin
+deDE	Vendor	Heavy Armor Merchant	Händler für Schwere Rüstungen
 deDE	Vendor	Blade Merchant	Klingenhändler
 deDE	Vendor	Shady Dealer	Zwielichtiger Händler
 deDE	Vendor	Poison Supplier	Giftlieferantin
@@ -332,6 +337,7 @@ deDE	Vendor	Robe Vendor	Robenverkäuferin
 deDE	Vendor	Meat Vendor	Fleischverkäuferin
 deDE	Vendor	General Goods Merchant	Gemischtwarenhändler
 deDE	Vendor	Weapon Merchant	Waffenhändler
+deDE	Vendor	Cloth & Leather Armor Merchant	Tuch- und Lederrüstungshändler
 deDE	Bank	Banker	Bankier
 deDE	Vendor	Guns and Ammo Merchant	Schusswaffen- und Munitionhändlerin
 deDE	Vendor	Reagents Vendor	Reagenzienverkäufer
@@ -360,6 +366,7 @@ deDE	Profession	Expert Leatherworker	Lederverarbeitungsexperte
 deDE	Profession+Vendor	Leatherworking Supplies	Lederverarbeitungsbedarf
 deDE	Vendor	General Trade Goods Merchant	Gemischtwarenhändlerin
 deDE	Other	Guild Master	Gildenmeister
+deDE	Profession+Trainer	First Aid Trainer	Lehrer für Erste Hilfe
 deDE	Other	Explorers' League	Forscherliga
 deDE	Profession+Trainer	Cooking Trainer	Kochkunstlehrerin
 deDE	Profession+Vendor	Cooking Supplier	Kochbedarfslieferant
@@ -390,6 +397,7 @@ deDE	Vendor	General Goods	Gemischtwaren
 deDE	Vendor	Trade Goods	Handwerkswaren
 deDE	Vendor	Reagents & Poisons	Reagenzien & Gifte
 deDE	Trainer	Paladin Trainer	Paladinlehrer
+deDE	Vendor	Armor Crafter	Rüstungsmacher
 deDE	Profession	Artisan Engineer	Ingenieurfachmann
 deDE	Profession+Vendor	Engineering Supplies	Ingenieursbedarf
 deDE	Profession	Journeyman Alchemist	Alchimiegeselle
@@ -408,8 +416,11 @@ deDE	Profession	Master Alchemist	Alchimiemeister
 deDE	Profession	Master Tailor	Schneidermeister
 deDE	Trainer	Demon Trainer	Dämonenausbilderin
 deDE	Trainer	Pet Trainer	Tierausbilder
+deDE	Flight	Bat Handler	Fledermausführerin
 deDE	Flight	Hippogryph Master	Hippogryphenmeisterin
+deDE	Vendor	Armorer	Rüstungsschmied
 deDE	Other	Special Weapon Crafter	Spezialwaffenmacher
+deDE	Vendor	Armorer & Shieldcrafter	Rüstungsschmied und Schildmacher
 deDE	Other	Captain of the Guard	Captain der Wache
 deDE	Other	Stormwind Recruiter	Anwerberin von Stormwind
 deDE	Other	Smokywood Pastures	Kokelwälder
@@ -419,6 +430,7 @@ deDE	Other	Blackwater Raiders	Schwarzmeerräuber
 deDE	Vendor	Shady Goods	Zweifelhafte Waren
 deDE	Other	Lord of Ironforge	Lord von Ironforge
 deDE	Vendor	Blade Trader	Klingentrödlerin
+deDE	Other	Tinkers' Union	Tüftlerverband
 deDE	Vendor	Baker	Bäcker
 deDE	Other	Weapon Dealer	Waffenanbieter
 deDE	Other	Lizzarik's Bodyguard	Lizzariks Leibwache
@@ -583,22 +595,44 @@ ruRU	Flight	Flight Master	Распорядитель полетов
 ruRU	Vendor	Reagent Vendor	Реагенты
 ruRU	Vendor	General Goods Vendor	Потребительские товары
 ruRU	Vendor	Trade Supplier	Хозяйственные товары
+ruRU	Vendor	Weapons Merchant	Торговец оружием
+ruRU	Profession+Trainer	Skinning Trainer	Учитель снятия шкур
+ruRU	Vendor	Leather Armor Merchant	Торговец кожаными доспехами
 ruRU	Vendor	Weaponsmith	Оружейник
+ruRU	Vendor	Bow & Gun Merchant	Торговец луками и ружьями
+ruRU	Vendor	Bow & Arrow Merchant	Торговец луками и стрелами
 ruRU	Vendor	Clothier	Торговец одеждой
+ruRU	Profession	Journeyman Tailor	Подмастерье портного
 ruRU	Vendor	Wine Vendor	Продавец вина
 ruRU	Other	Florist	Флорист
 ruRU	Profession+Vendor	Herbalism Supplier	Товары для травников
+ruRU	Vendor	Fireworks Vendor	Торговец фейерверками
+ruRU	Other	Bartender	Бармен
 ruRU	Vendor	Arcane Trinkets Vendor	Продавец чародейских аксессуаров
+ruRU	Vendor	Robe Merchant	Торговец одеяниями
 ruRU	Other	Hatter	Шляпник
 ruRU	Vendor	Wand Merchant	Продавец жезлов
+ruRU	Profession+Vendor	Alchemy Supplies	Товары для алхимика
+ruRU	Vendor	Light Armor Merchant	Торговец легкими доспехами
+ruRU	Vendor	Staves Merchant	Торговец посохами
 ruRU	Other	Librarian	Библиотекарь
 ruRU	Profession	Expert Enchanter	Зачаровыватель-эксперт
 ruRU	Profession+Vendor	Enchanting Supplies	Лавка зачаровывателя
+ruRU	Vendor	Shield Merchant	Торговец щитами
+ruRU	Vendor	Bag Vendor	Продавец сумок
+ruRU	Vendor	Heavy Armor Merchant	Торговец тяжелыми доспехами
+ruRU	Vendor	Blade Merchant	Торговец клинками
+ruRU	Other	Shady Dealer	Сомнительный делец
+ruRU	Vendor	Poison Supplier	Торговец ядами
 ruRU	Inn	Tavernkeeper	Хозяин таверны
 ruRU	Other	Barmaid	Официантка
+ruRU	Vendor	Two Handed Weapon Merchant	Торговец двуручным оружием
 ruRU	Other	Cobbler	Сапожник
 ruRU	Profession	Artisan Tailor	Портной-искусник
 ruRU	Profession+Vendor	Tailoring Supplies	Товары для портных
+ruRU	Vendor	Staff & Mace Merchant	Торговец булавами и посохами
+ruRU	Vendor	Meat Vendor	Торговка мясом
+ruRU	Vendor	Cloth & Leather Armor Merchant	Торговец тканевыми и кожаными доспехами
 ruRU	Bank	Banker	Банкир
 ruRU	Vendor	Guns and Ammo Merchant	Ружья и боеприпасы
 ruRU	Trainer	Warlock Trainer	Наставник чернокнижников
@@ -607,6 +641,8 @@ ruRU	Vendor	Mushroom Vendor	Продавец грибов
 ruRU	Profession+Trainer	Fishing Trainer	Учитель рыбной ловли
 ruRU	Profession+Vendor	Fishing Supplies	Рыболовные снасти
 ruRU	Vendor	Fruit Vendor	Продавец фруктов
+ruRU	Trainer	Shaman Trainer	Наставник шаманов
+ruRU	Profession	Expert Alchemist	Алхимик-эксперт
 ruRU	Trainer	Hunter Trainer	Наставник охотников
 ruRU	Trainer	Warrior Trainer	Наставник воинов
 ruRU	Profession	Artisan Blacksmith	Кузнец-искусник
@@ -621,45 +657,69 @@ ruRU	Profession	Expert Tailor	Портной-эксперт
 ruRU	Profession	Expert Leatherworker	Кожевник-эксперт
 ruRU	Profession+Vendor	Leatherworking Supplies	Товары для кожевников
 ruRU	Other	Guild Master	Регистратор гильдий
+ruRU	Profession+Trainer	First Aid Trainer	Учитель первой помощи
 ruRU	Other	Explorers' League	Лига Исследователей
 ruRU	Profession+Trainer	Cooking Trainer	Учитель кулинарии
 ruRU	Profession+Vendor	Cooking Supplier	Товары для кулинарии
 ruRU	Profession+Trainer	Herbalism Trainer	Учитель травничества
+ruRU	Vendor	Bow Merchant	Торговец луками
 ruRU	Vendor	Butcher	Мясник
+ruRU	Trainer	Mage Trainer	Наставник магов
+ruRU	Profession+Trainer+Vendor	Master Shadoweave Tailor	Учитель по шитью из тенеткани
 ruRU	Vendor	Book Dealer	Книготорговец
+ruRU	Profession	Journeyman Engineer	Подмастерье инженера
+ruRU	Profession+Vendor	Engineering Supplier	Инженерные материалы
+ruRU	Vendor	Thrown Weapons Merchant	Торговец метательным оружием
 ruRU	Profession	Expert Blacksmith	Кузнец-эксперт
+ruRU	Vendor	Gun Merchant	Торговец огнестрельным оружием
+ruRU	Profession	Journeyman Blacksmith	Подмастерье кузнеца
 ruRU	Trainer	Priest Trainer	Наставница жрецов
+ruRU	Vendor	Bread Vendor	Торговец хлебом
 ruRU	Other	Alterac Valley Battlemaster	Военачальник Альтеракской долины
+ruRU	Vendor	Axe Merchant	Торговец топорами
 ruRU	Vendor	Maces & Staves	Булавы и посохи
 ruRU	Trainer	Paladin Trainer	Наставник паладинов
 ruRU	Vendor	Armor Crafter	Бронник
 ruRU	Profession	Artisan Engineer	Инженер-искусник
+ruRU	Profession	Journeyman Alchemist	Подмастерье алхимика
 ruRU	Trainer	Druid Trainer	Наставник друидов
 ruRU	Vendor	Guns Vendor	Продавец огнестрельного оружия
 ruRU	Profession	Expert Engineer	Инженер-эксперт
+ruRU	Stable	Stable Master	Смотритель стойл
 ruRU	Trainer	Weapon Master	Эксперт по оружию
 ruRU	Profession	Superior Fisherman	Опытный рыбак
 ruRU	Profession	Master Engineer	Мастер-инженер
 ruRU	Profession	Chief Engineer	Главный инженер
 ruRU	Other	Physician	Врач
 ruRU	Profession	Fisherman	Рыбак
+ruRU	Profession	Journeyman Leatherworker	Подмастерье кожевника
+ruRU	Profession	Master Alchemist	Мастер-алхимик
 ruRU	Profession	Master Tailor	Мастер-портной
+ruRU	Trainer	Demon Trainer	Наставница демонов
 ruRU	Trainer	Pet Trainer	Дрессировщик
 ruRU	Flight	Hippogryph Master	Укротительница гиппогрифов
 ruRU	Vendor	Special Weapon Crafter	Особое оружие
 ruRU	Vendor	Armorer & Shieldcrafter	Броня и щиты
 ruRU	Other	Captain of the Guard	Капитан стражи
+ruRU	Other	Stormwind Recruiter	Вербовщик Штормграда
+ruRU	Other	Stormpike Guard Recruitment Officer	Вербовщик стражей для клана Грозовой Вершины
 ruRU	Other	The Thorium Brotherhood	Братство Тория
+ruRU	Vendor	General Supplies	Сто мелочей
 ruRU	Other	Blackwater Raiders	Пираты Черноводья
+ruRU	Vendor	Shady Goods	Сомнительные товары
 ruRU	Other	Lord of Ironforge	Владыка Стальгорна
 ruRU	Vendor	Blade Trader	Продавец клинков
+ruRU	Repair	Tinkers' Union	Союз ремонтников
 ruRU	Vendor	Baker	Пекарь
 ruRU	Other	Lizzarik's Bodyguard	Телохранитель Лиззарика
 ruRU	Vendor	Traveling Baker	Странствующий пекарь
 ruRU	Vendor	Trade Supplies	Хозяйственные припасы
 ruRU	Inn	Innkeeper	Хозяйка таверны
+ruRU	Inn	Assistant Innkeeper	Помощница хозяина таверны
+ruRU	Other	Gadgetzan Water Co.	Компания "Воды Прибамбасска"
 ruRU	Other	The Mithril Order	Орден Мифрила
 ruRU	Trainer	Priest Trainer	Наставник жрецов
+ruRU	Other	Workshop Assistant	Помощник по мастерской
 ptBR	Flight	Gryphon Master	Mestre de Grifos
 ptBR	Flight	Wind Rider Master	Mestre de Mantícoras
 ptBR	Flight	Hippogryph Master	Mestre de Hipogrifos
@@ -953,65 +1013,124 @@ itIT	Other	Gadgetzan Water Co.	Gadgetzan Water Co.
 itIT	Other	The Mithril Order	The Mithril Order
 itIT	Other	Workshop Assistant	Workshop Assistant
 koKR	Flight	Gryphon Master	그리핀 조련사
+koKR	Flight	Wind Rider Master	와이번 조련사
+koKR	Flight	Hippogryph Master	히포그리프 조련사
 koKR	Flight	Bat Handler	박쥐 조련사
 koKR	Flight	Flight Master	비행 조련사
+koKR	Vendor	Reagent Vendor	마법 재료 상인
+koKR	Vendor	General Goods Vendor	일용품 상인
+koKR	Vendor	Trade Supplier	직업용품 상인
 koKR	Vendor	Weapons Merchant	무기 상인
 koKR	Profession+Trainer	Skinning Trainer	전문 무두장이
 koKR	Vendor	Leather Armor Merchant	가죽 방어구 상인
 koKR	Vendor	Bow & Gun Merchant	활 및 총기류 상인
 koKR	Vendor	Bow & Arrow Merchant	화살 상인
 koKR	Vendor	Clothier	의류 상인
+koKR	Profession	Journeyman Tailor	수습 재봉사
 koKR	Vendor	Wine Vendor	와인 상인
 koKR	Vendor	Florist	꽃 상인
+koKR	Profession+Vendor	Herbalism Supplier	약초 상인
 koKR	Vendor	Fireworks Vendor	폭죽 상인
 koKR	Other	Bartender	바텐더
+koKR	Vendor	Arcane Trinkets Vendor	마법용품 상인
 koKR	Vendor	Robe Merchant	로브 상인
+koKR	Other	Hatter	모자 장수
+koKR	Profession+Vendor	Alchemy Supplies	연금술용품 상인
 koKR	Vendor	Light Armor Merchant	천 및 가죽 방어구 상인
 koKR	Vendor	Staves Merchant	지팡이 상인
 koKR	Other	Librarian	사서
+koKR	Profession	Expert Enchanter	숙련 마법부여사
+koKR	Profession+Vendor	Enchanting Supplies	마법부여용품 상인
 koKR	Vendor	Shield Merchant	방패 상인
 koKR	Vendor	Bag Vendor	가방 상인
 koKR	Vendor	Heavy Armor Merchant	갑옷 및 방패 상인
 koKR	Vendor	Blade Merchant	도검류 상인
+koKR	Vendor	Shady Dealer	독극물 재료 상인
+koKR	Other	Tavernkeeper	선술집 주인
 koKR	Vendor	Two Handed Weapon Merchant	양손 무기 상인
+koKR	Other	Cobbler	구두 수선공
 koKR	Profession	Artisan Tailor	전문 재봉사
+koKR	Profession+Vendor	Tailoring Supplies	재봉용품 상인
 koKR	Vendor	Staff & Mace Merchant	지팡이 및 둔기 상인
 koKR	Vendor	Meat Vendor	고기 상인
 koKR	Bank	Banker	은행원
 koKR	Vendor	Guns and Ammo Merchant	총기류 상인
+koKR	Trainer	Warlock Trainer	상급 흑마법사
 koKR	Trainer	Rogue Trainer	상급 도적
 koKR	Vendor	Mushroom Vendor	버섯 상인
+koKR	Profession+Trainer	Fishing Trainer	전문 낚시꾼
+koKR	Profession+Vendor	Fishing Supplies	낚시용품 상인
+koKR	Vendor	Fruit Vendor	과일 상인
+koKR	Profession+Vendor	Blacksmithing Supplies	대장용품 상인
+koKR	Trainer	Shaman Trainer	상급 주술사
+koKR	Profession	Expert Alchemist	숙련 연금술사
+koKR	Trainer	Hunter Trainer	상급 사냥꾼
 koKR	Trainer	Warrior Trainer	상급 전사
 koKR	Profession	Artisan Blacksmith	전문 대장장이
 koKR	Profession+Trainer	Mining Trainer	전문 광부
+koKR	Profession+Vendor	Mining Supplier	채광용품 상인
+koKR	Vendor	War Harness Maker	전투 멜빵 상인
 koKR	Vendor	Mace & Staves Vendor	둔기 및 지팡이 상인
 koKR	Other	Kennel Master	늑대 사육사
+koKR	Profession	Expert Tailor	숙련 재봉사
+koKR	Profession	Expert Leatherworker	숙련 가죽세공인
+koKR	Profession+Vendor	Leatherworking Supplies	가죽세공용품 상인
 koKR	Other	Guild Master	길드 사무관
 koKR	Profession+Trainer	First Aid Trainer	전문 응급치료사
 koKR	Other	Explorers' League	탐험가 연맹
 koKR	Profession+Trainer	Cooking Trainer	전문 요리사
 koKR	Profession+Vendor	Cooking Supplier	요리 재료 상인
+koKR	Profession+Trainer	Herbalism Trainer	전문 약초채집사
 koKR	Vendor	Bow Merchant	활 상인
+koKR	Vendor	Butcher	푸줏간 주인
+koKR	Trainer	Mage Trainer	상급 마법사
+koKR	Profession	Master Shadoweave Tailor	그림자 재봉술의 대가
 koKR	Vendor	Book Dealer	책 상인
+koKR	Profession	Journeyman Engineer	수습 기술자
+koKR	Profession+Vendor	Engineering Supplier	기술용품 상인
+koKR	Vendor	Thrown Weapons Merchant	투척 무기 상인
+koKR	Profession	Expert Blacksmith	숙련 대장장이
+koKR	Profession	Journeyman Blacksmith	수습 대장장이
 koKR	Trainer	Priest Trainer	상급 사제
 koKR	Vendor	Bread Vendor	빵 상인
+koKR	Inn	Innkeeper	여관주인
+koKR	Other	Alterac Valley Battlemaster	알터랙 계곡 전투모병관
+koKR	Vendor	Axe Merchant	도끼 상인
+koKR	Vendor	Wands Merchant	마법봉 상인
+koKR	Vendor	Reagents & Poisons	마법 및 독극물 재료 상인
 koKR	Trainer	Paladin Trainer	상급 성기사
 koKR	Vendor	Armor Crafter	방어구제작자
+koKR	Profession	Artisan Engineer	전문 기술자
+koKR	Profession	Journeyman Alchemist	수습 연금술사
 koKR	Trainer	Druid Trainer	상급 드루이드
+koKR	Profession	Expert Engineer	숙련 기술자
+koKR	Stable	Stable Master	야수 관리인
 koKR	Trainer	Weapon Master	무기 전문가
 koKR	Profession	Master Engineer	기계공학의 대가
+koKR	Profession	Chief Engineer	선임기술자
+koKR	Profession	Journeyman Leatherworker	수습 가죽세공인
+koKR	Profession	Master Alchemist	연금술의 대가
+koKR	Profession	Master Tailor	재봉술의 대가
+koKR	Trainer	Demon Trainer	악마 훈련사
+koKR	Trainer	Pet Trainer	야수 조련사
+koKR	Flight	Flight Master	그리핀/와이번 조련사
+koKR	Vendor	Special Weapon Crafter	특수 무기제작자
 koKR	Vendor	Armorer & Shieldcrafter	갑옷 및 방패제작자
 koKR	Other	Captain of the Guard	경비대 대장
+koKR	Other	Stormwind Recruiter	스톰윈드 징집관
 koKR	Other	Stormpike Guard Recruitment Officer	스톰파이크 경비병 징집관
 koKR	Other	The Thorium Brotherhood	토륨 대장조합
 koKR	Other	Blackwater Raiders	검은바다 해적단
 koKR	Other	Lord of Ironforge	아이언포지 국왕
 koKR	Other	Tinkers' Union	땜장이 조합
 koKR	Vendor	Weaponsmith	무기제작자
+koKR	Profession	Fisherman	낚시꾼
 koKR	Other	Lizzarik's Bodyguard	리자리크의 경호원
 koKR	Vendor	Traveling Baker	빵 행상인
 koKR	Inn	Assistant Innkeeper	여관 점원
+koKR	Other	Gadgetzan Water Co.	가젯잔 수자원개발회사
 koKR	Other	The Mithril Order	미스릴 대장조합
+koKR	Other	Workshop Assistant	작업장 조수
 zhCN	Flight	Gryphon Master	狮鹫管理员
 zhCN	Flight	Wind Rider Master	双足飞龙管理员
 zhCN	Flight	Hippogryph Master	角鹰兽管理员
@@ -1021,19 +1140,27 @@ zhCN	Vendor	Reagent Vendor	施法材料商
 zhCN	Vendor	General Goods Vendor	杂货商
 zhCN	Vendor	Trade Supplier	商人
 zhCN	Vendor	Weapons Merchant	武器商
+zhCN	Profession+Trainer	Skinning Trainer	剥皮训练师
 zhCN	Vendor	Leather Armor Merchant	皮甲商
+zhCN	Profession+Vendor	Weaponsmith	武器锻造师
+zhCN	Vendor	Bow & Gun Merchant	弓箭和枪械
+zhCN	Vendor	Bow & Arrow Merchant	弓箭商
 zhCN	Vendor	Clothier	布商
+zhCN	Profession	Journeyman Tailor	初级裁缝
 zhCN	Vendor	Wine Vendor	酒商
 zhCN	Other	Florist	种花人
 zhCN	Profession+Vendor	Herbalism Supplier	草药学供应商
 zhCN	Vendor	Fireworks Vendor	焰火商人
+zhCN	Other	Bartender	调酒师
 zhCN	Vendor	Arcane Trinkets Vendor	魔法饰品商人
 zhCN	Vendor	Robe Merchant	长袍商
 zhCN	Vendor	Hatter	帽商
 zhCN	Vendor	Wand Merchant	魔杖商人
+zhCN	Profession+Vendor	Alchemy Supplies	炼金术供应商
 zhCN	Vendor	Light Armor Merchant	轻甲商
 zhCN	Vendor	Staves Merchant	法杖商
 zhCN	Other	Librarian	图书管理员
+zhCN	Profession	Expert Enchanter	中级附魔师
 zhCN	Profession+Vendor	Enchanting Supplies	附魔供应商
 zhCN	Vendor	Shield Merchant	盾牌商
 zhCN	Vendor	Bag Vendor	背包商人
@@ -1044,46 +1171,88 @@ zhCN	Inn	Tavernkeeper	旅店老板
 zhCN	Other	Barmaid	招待员
 zhCN	Vendor	Two Handed Weapon Merchant	双手武器商人
 zhCN	Other	Cobbler	皮匠
+zhCN	Profession	Artisan Tailor	高级裁缝
+zhCN	Profession+Vendor	Tailoring Supplies	裁缝供应商
 zhCN	Vendor	Staff & Mace Merchant	法杖和锤
 zhCN	Vendor	Meat Vendor	肉商
 zhCN	Vendor	Cloth & Leather Armor Merchant	布甲和皮甲商人
 zhCN	Bank	Banker	银行职员
+zhCN	Vendor	Guns and Ammo Merchant	枪械和弹药商
+zhCN	Trainer	Rogue Trainer	潜行者训练师
 zhCN	Vendor	Mushroom Vendor	蘑菇商
+zhCN	Profession+Trainer	Fishing Trainer	钓鱼训练师
 zhCN	Profession+Vendor	Fishing Supplies	渔具供应商
 zhCN	Vendor	Fruit Vendor	水果商
 zhCN	Profession+Vendor	Blacksmithing Supplies	锻造供应商
+zhCN	Profession	Expert Alchemist	中级炼金师
+zhCN	Trainer	Hunter Trainer	猎人训练师
+zhCN	Trainer	Warrior Trainer	战士训练师
 zhCN	Profession	Artisan Blacksmith	高级铁匠
+zhCN	Profession+Trainer	Mining Trainer	采矿训练师
 zhCN	Profession+Vendor	Mining Supplier	采矿供应商
 zhCN	Vendor	War Harness Maker	护甲商
 zhCN	Vendor	Mace & Staves Vendor	锤和法杖商人
+zhCN	Other	Kennel Master	驯狼者
+zhCN	Profession	Expert Tailor	中级裁缝
+zhCN	Profession	Expert Leatherworker	中级制皮师
+zhCN	Profession+Vendor	Leatherworking Supplies	制皮供应商
 zhCN	Vendor	General Trade Goods Merchant	杂货供应商
+zhCN	Other	Guild Master	公会注册员
+zhCN	Profession+Trainer	First Aid Trainer	急救训练师
+zhCN	Other	Explorers' League	探险者协会
+zhCN	Profession+Trainer	Cooking Trainer	烹饪训练师
 zhCN	Profession+Vendor	Cooking Supplier	烹饪供应商
+zhCN	Profession+Trainer	Herbalism Trainer	草药学训练师
+zhCN	Vendor	Bow Merchant	弓箭商人
 zhCN	Vendor	Butcher	屠夫
+zhCN	Trainer	Mage Trainer	法师训练师
 zhCN	Vendor	Fungus Vendor	蘑菇商人
 zhCN	Vendor	Reagent Supplier	施法材料供应商
+zhCN	Profession	Master Shadoweave Tailor	大师级暗纹裁缝
 zhCN	Vendor	Book Dealer	书商
 zhCN	Vendor	Thrown Weapons Merchant	投掷武器商人
 zhCN	Profession	Expert Blacksmith	中级铁匠
 zhCN	Vendor	Gun Merchant	枪械商
+zhCN	Profession	Journeyman Blacksmith	初级铁匠
+zhCN	Trainer	Priest Trainer	牧师训练师
 zhCN	Vendor	Bread Vendor	面包商
 zhCN	Other	Alterac Valley Battlemaster	奥特兰克山谷军官
 zhCN	Vendor	Axe Merchant	斧商
 zhCN	Vendor	Maces & Staves	锤和法杖
 zhCN	Vendor	Reagents & Poisons	材料与毒药商
+zhCN	Trainer	Paladin Trainer	圣骑士训练师
+zhCN	Vendor	Armor Crafter	铸甲师
+zhCN	Profession	Artisan Engineer	高级技师
 zhCN	Profession+Vendor	Engineering Supplies	工程学供应商
+zhCN	Profession	Journeyman Alchemist	初级炼金师
+zhCN	Trainer	Druid Trainer	德鲁伊训练师
+zhCN	Profession	Expert Engineer	中级技师
 zhCN	Stable	Stable Master	兽栏管理员
+zhCN	Trainer	Weapon Master	武器大师
 zhCN	Profession	Superior Fisherman	高级渔夫
+zhCN	Profession	Master Engineer	大师级技师
+zhCN	Profession	Chief Engineer	首席技师
+zhCN	Other	Physician	医师
 zhCN	Profession	Fisherman	渔夫
+zhCN	Profession	Journeyman Leatherworker	初级制皮师
+zhCN	Profession	Master Alchemist	大师级炼金师
+zhCN	Profession	Master Tailor	大师级裁缝
+zhCN	Trainer	Pet Trainer	宠物训练师
 zhCN	Vendor	Special Weapon Crafter	特殊武器商
 zhCN	Vendor	Armorer & Shieldcrafter	护甲和盾牌供应商
 zhCN	Other	Captain of the Guard	卫兵队长
 zhCN	Other	Stormwind Recruiter	暴风城新兵招募处
 zhCN	Other	Stormpike Guard Recruitment Officer	雷矛卫兵招募处
+zhCN	Other	The Thorium Brotherhood	瑟银兄弟会
+zhCN	Other	Blackwater Raiders	黑水强盗
 zhCN	Other	Lord of Ironforge	铁炉堡国王
+zhCN	Other	Tinkers' Union	工匠协会
+zhCN	Vendor	Baker	面包师
 zhCN	Other	Lizzarik's Bodyguard	里扎雷克斯的保镖
 zhCN	Vendor	Traveling Baker	旅行面包商
 zhCN	Inn	Assistant Innkeeper	旅店助理
 zhCN	Other	Gadgetzan Water Co.	加基森水业公司
+zhCN	Other	The Mithril Order	秘银会
 zhCN	Other	Workshop Assistant	车间助理
 zhTW	Flight	Gryphon Master	獅鷲獸管理員
 zhTW	Flight	Hippogryph Master	角鷹獸管理員
@@ -1094,6 +1263,8 @@ zhTW	Vendor	Trade Supplier	商人
 zhTW	Vendor	Weapons Merchant	武器商
 zhTW	Profession+Trainer	Skinning Trainer	剝皮訓練師
 zhTW	Vendor	Leather Armor Merchant	皮甲商
+zhTW	Vendor	Bow & Gun Merchant	弓箭和槍械
+zhTW	Vendor	Bow & Arrow Merchant	弓箭商
 zhTW	Vendor	Clothier	布商
 zhTW	Profession	Journeyman Tailor	中級裁縫
 zhTW	Vendor	Wine Vendor	酒商
@@ -1106,6 +1277,7 @@ zhTW	Vendor	Robe Merchant	長袍商
 zhTW	Vendor	Hatter	帽商
 zhTW	Vendor	Wand Merchant	魔杖商人
 zhTW	Profession+Vendor	Alchemy Supplies	煉金術供應商
+zhTW	Vendor	Light Armor Merchant	輕甲商
 zhTW	Vendor	Staves Merchant	法杖商
 zhTW	Other	Librarian	圖書管理員
 zhTW	Profession	Expert Enchanter	高級附魔師
@@ -1119,8 +1291,10 @@ zhTW	Inn	Tavernkeeper	旅店老闆
 zhTW	Other	Barmaid	招待員
 zhTW	Vendor	Two Handed Weapon Merchant	雙手武器商人
 zhTW	Other	Cobbler	皮匠
+zhTW	Profession	Artisan Tailor	專家級裁縫
 zhTW	Profession+Vendor	Tailoring Supplies	裁縫供應商
 zhTW	Other	Explorers' League	探險者協會
+zhTW	Profession	Artisan Alchemist	專家級煉金師
 zhTW	Vendor	Bread Vendor	麵包商
 zhTW	Vendor	Axe Merchant	斧商
 zhTW	Vendor	Maces & Staves	錘和法杖
@@ -1128,11 +1302,15 @@ zhTW	Vendor	Trade Goods	製圖供應商
 zhTW	Vendor	Reagents & Poisons	施法材料和毒藥
 zhTW	Trainer	Paladin Trainer	聖騎士訓練師
 zhTW	Vendor	Armor Crafter	鑄甲師
+zhTW	Profession	Artisan Engineer	專家級技師
 zhTW	Profession+Vendor	Engineering Supplies	工程學供應商
 zhTW	Profession	Journeyman Alchemist	中級煉金師
+zhTW	Trainer	Druid Trainer	德魯伊訓練師
 zhTW	Vendor	Guns Vendor	槍械商
 zhTW	Profession	Expert Engineer	高級技師
 zhTW	Trainer	Weapon Master	武器大師
+zhTW	Profession	Superior Fisherman	高級漁夫
 zhTW	Profession	Master Engineer	大師級技師
 zhTW	Profession	Chief Engineer	首席技師
 zhTW	Other	Physician	醫師
+zhTW	Profession	Fisherman	漁夫
