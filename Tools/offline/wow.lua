@@ -51,6 +51,9 @@ rawset(Stub, "IsVisible", function() return false end)
 -- StatusBars.lua's loop over the XP bars' slots (782bda93), "'for' limit must
 -- be a number" wherever no slot frame is stood in.)
 rawset(Stub, "GetNumChildren", function() return 0 end)
+-- (A frame pool's list ends: the stand-in's own never did, and every check that loads the dev copy's saved settings
+-- hung while a theme that walks the party frames was on, 2026-12-26.)
+rawset(Stub, "EnumerateActive", function() return function() end end)
 M.Stub = Stub
 
 -- Touch mode (Tools/addon-kit/touchmap.lua, off for every other tool): which
