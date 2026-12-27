@@ -585,7 +585,8 @@ function Body:Limit(row, limit, wanted)
 	local function Out() return (S.Limit(limit)) end
 	local function Deep() return Shown() and Out() > 0 and P.deep == id end
 	local over = limit.over
-	local function Percent(top) return function(value)
+	local function Percent(top, always) return function(value)
+		if always and Out() >= 1 and value == (over and 0 or 100) then return L["Always"] end
 		if over then return value >= 100 and L["Off"] or ("%d%%"):format(value) end
 		if value <= 0 then return L["Off"] end
 		if top and value >= 100 then return L["Always"] end
@@ -595,8 +596,9 @@ function Body:Limit(row, limit, wanted)
 	local function Share(which, at)
 		return function()
 			local share = select(at, S.Limit(limit))
-			return over and S.OverOf(share) or share
+			return over and S.OverOf(share) or which == "out" and S.OutToSlider(share) or share
 		end, function(value)
+			if which == "out" and not over then value = S.SliderToOut(value) end
 			if limit.res and which == "out" then value = math.max(over and 0 or 0.05, math.min(over and 0.95 or 1, value)) end
 			S.SetLimit(limit, which, over and S.ToShare(value) or value)
 			if limit.res then
@@ -612,7 +614,7 @@ function Body:Limit(row, limit, wanted)
 	end
 	local out, setOut = Share("out", 1)
 	Drawn(self:Slide(limit.under, { key = key and key .. "Always", get = out, set = setOut, min = 0, max = 100, step = 5, scale = 100,
-		fmt = Percent(false), tip = limit.tip,
+		fmt = Percent(false, true), tip = limit.tip,
 		off = { get = function() return Out() > 0 end, set = function(on)
 			S.LimitSwitch(limit, on)
 			P.deep = nil

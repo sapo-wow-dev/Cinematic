@@ -209,6 +209,10 @@ end
 -- A share for the page: a resource that rests empty (limit.over) is over 1 less it. ToShare: back again; over 100%: off.
 function S.OverOf(share) return share <= 0 and 1 or share >= ns.PR_NOT_FULL - 1e-6 and 0 or 1 - share end
 function S.ToShare(over) return over >= 1 and 0 or over <= 0.001 and ns.PR_NOT_FULL or math.min(1 - over, ns.PR_NOT_FULL - 0.001) end
+-- The slider out of fights: its 100% is "not full", never Always (the row's own Always is for that). A 1 saved from
+-- before stays, and reads Always (B247).
+function S.OutToSlider(share) return share >= ns.PR_NOT_FULL - 1e-6 and 1 or share end
+function S.SliderToOut(value) return math.min(value, ns.PR_NOT_FULL) end
 local function Yours(limit) return not limit.need or limit.need() end
 function S.Limit(limit)
 	local db, key = DB(), limit.key
@@ -253,7 +257,7 @@ local function Extras(row, out)
 			else
 				local text = share >= 1 and L["Always"]
 					or (limit.over and "%s > %d%%" or "%s < %d%%"):format(limit.name(),
-						math.floor((limit.over and S.OverOf(share) or share) * 100 + 0.5))
+						math.floor((limit.over and S.OverOf(share) or S.OutToSlider(share)) * 100 + 0.5))
 				if limit.res and said then more = more + 1 else at = #out + 1 end
 				out[at] = text
 				if limit.res then said = true end
