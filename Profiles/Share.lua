@@ -551,6 +551,7 @@ function ns.ReadSharedProfile(text)
 	if (tonumber(data.defaultsSince) or 0) < 20270120 and ns.AtmosphereStartForImport then
 		ns.AtmosphereStartForImport(data.settings)
 	end
+	data.settings.whySorted = nil -- (the /cine why window's Sort by status, gone since v2.1.75: not a newer version's, B220)
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then
 			settings[key] = value
