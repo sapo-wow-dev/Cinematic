@@ -7949,6 +7949,13 @@ do
 			return
 		end
 		frame.notchGap, frame.coverScreen = gap, screen
+		-- (Art made bigger than its cover, so its edges look full, ran on over the
+		-- other monitor: cut at the game screen's edge. Never called with no span. B95.)
+		local cut = screen and true or false
+		if cut ~= (frame.coverCut or false) then
+			frame.coverCut = cut
+			frame:SetClipsChildren(cut)
+		end
 		frame:ClearAllPoints()
 		if screen then
 			frame:SetPoint("TOPLEFT", screen, "TOPLEFT")

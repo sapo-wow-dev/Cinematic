@@ -14,10 +14,15 @@
 --   3 cards    a zone card and a combat card forced on, a shot; every visible piece
 --              of the card frames, left to right, against the screen: SPILL or in
 --   4 visions  what else of ours is on screen past the stand-in's right edge
+--   5 overflow the full-screen Visions (near death in Fire, teleport, low breath) on a
+--              game screen at the window's bottom right, as a player's was (2026-12-27):
+--              every cover cuts what's past its edges (ns.FitWorldCover), a shot of each
+--              Vision (nothing outside the gold lines), none cuts once the span is off.
+--              Run qd7e5 showed the spill, and that the cut stops it
 -- Into CinematicDB.offhandScreenTestLog. Dev copy only.
 local _, ns = ...
 
-local area, orig, standIn -- (the outline frame, the game's ns.GameScreen before, ours set)
+local area, orig, standIn, taken -- (the outline frame, the game's ns.GameScreen before, ours set, orig kept)
 
 local function RectRaw(frame)
 	local l, r, t, b = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()
@@ -44,10 +49,12 @@ local function Who(frame)
 		tex and (", tex " .. tex:sub(1, 40)) or "")
 end
 
-local function Stand(on)
+-- (corner: the bottom right 62% by 60% of the window, not its left half.)
+local function Stand(on, corner)
 	if on then
 		standIn = true
 		local w, h = UIParent:GetWidth() / 2, UIParent:GetHeight()
+		if corner then w, h = UIParent:GetWidth() * 0.62, h * 0.6 end
 		if not area then
 			area = CreateFrame("Frame", "CinematicOffhandTestArea", UIParent)
 			area:SetFrameStrata("TOOLTIP")
@@ -60,15 +67,21 @@ local function Stand(on)
 			local right = area:CreateTexture(nil, "OVERLAY")
 			right:SetColorTexture(1, 0.82, 0, 1)
 			right:SetPoint("TOPRIGHT"); right:SetPoint("BOTTOMRIGHT"); right:SetWidth(3)
+			local left = area:CreateTexture(nil, "OVERLAY")
+			left:SetColorTexture(1, 0.82, 0, 1)
+			left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT"); left:SetWidth(3)
 		end
 		area:ClearAllPoints()
-		area:SetPoint("TOPLEFT", UIParent, "TOPLEFT")
+		local point = corner and "BOTTOMRIGHT" or "TOPLEFT"
+		area:SetPoint(point, UIParent, point)
 		area:SetSize(w, h)
 		area:Show()
-		orig = ns.GameScreen
-		ns.GameScreen = function() return area, w, h end
+		if not taken then orig, taken = ns.GameScreen, true end
+		local left = corner and UIParent:GetWidth() - w or 0
+		ns.GameScreen = function() return area, w, h, left, corner and 0 or UIParent:GetHeight() - h end
 	else
 		if standIn then ns.GameScreen = orig end
+		taken = nil
 		standIn = nil
 		if area then area:Hide() end
 	end
@@ -94,15 +107,72 @@ local function WholeWindow(frame)
 	return ok and whole
 end
 
+-- How many covers there are, and how many cut what's past their edges (the game's own answer).
+local function Cutting()
+	local total, cut = 0, 0
+	for frame in pairs(ns.worldCovers or {}) do
+		total = total + 1
+		if frame:DoesClipChildren() then cut = cut + 1 end
+	end
+	return total, cut
+end
+
+-- (Drawn textures under the covers: how many reach past the game screen, the furthest.)
+local function PastEdges(aL, aR, aT, aB)
+	local count, past, most = 0, 0, 0
+	local function Walk(frame)
+		for _, region in ipairs({ frame:GetRegions() }) do
+			if region:IsObjectType("Texture") and region:IsVisible() then
+				local l, rt, t, b = Rect(region)
+				if l then
+					count = count + 1
+					local out = math.max(aL - l, rt - aR, t - aT, aB - b)
+					if out > 1 then past = past + 1 end
+					most = math.max(most, out)
+				end
+			end
+		end
+		for _, child in ipairs({ frame:GetChildren() }) do
+			if child:IsVisible() then Walk(child) end
+		end
+	end
+	for frame in pairs(ns.worldCovers or {}) do
+		if frame:IsVisible() then Walk(frame) end
+	end
+	return count, past, most
+end
+
+local VISIONS = {
+	{ name = "near death, Fire", ready = function() return ns.FlashVitals end, up = 2.5,
+		play = function() ns.FlashVitals(12, 0.3, 0.3) end, stop = function() ns.StopVitalsFlash() end },
+	{ name = "teleport", ready = function() return ns.TestTeleportVision end, up = 1.5,
+		play = function() ns.TestTeleportVision(3, true) end,
+		stop = function() if ns.TeleportVisionTesting() then ns.TestTeleportVision() end end },
+	{ name = "low breath", ready = function() return ns.TestBreathVision end, up = 7,
+		play = function() ns.TestBreathVision() end, stop = function() ns.StopBreathVisionTest() end },
+}
+
+local function StopVisions()
+	for _, vision in ipairs(VISIONS) do
+		if vision.ready() then vision.stop() end
+	end
+end
+
 ns.TestKit.Define({
 	name = "offhandscreen",
 	key = "offhandScreenTest",
 	title = "Offhand game screen",
 	about = "a stand-in for Offhand's Mainhand screen: which full-screen things of ours still reach the other half",
-	files = { "Support/Offhand.lua", "Effects.lua", "Visions/Cards.lua" },
+	files = { "Support/Offhand.lua", "Effects.lua", "Visions/Cards.lua", "Atmosphere/LowHealth.lua",
+		"Atmosphere/ScreenEffects.lua", "Atmosphere/TeleportVision.lua", "Atmosphere/BreathVision.lua" },
+	settings = { "lowHealthTheme", "teleportVision" },
 	gamepad = false,
 	context = function() return "stand-in game screen: the left half of the window" end,
-	putBack = function() Stand(false) return "game screen stand-in taken off" end,
+	putBack = function()
+		StopVisions()
+		Stand(false)
+		return "game screen stand-in taken off"
+	end,
 	steps = {
 		{ key = "standin", title = "game screen set to the left half", run = function(r)
 			Stand(true)
@@ -205,6 +275,36 @@ ns.TestKit.Define({
 				frame = EnumerateFrames(frame)
 			end
 			r:Verdict(count == 0, ("%d named visible frames of ours reach past the game screen's edge"):format(count))
+		end },
+		{ key = "overflow", title = "Visions' art past the game screen's edges", run = function(r)
+			r:Keep("standin", true)
+			Stand(true, true)
+			r:Set("lowHealthTheme", "fire")
+			r:Set("teleportVision", true)
+			r:Sleep(0.5)
+			local aL, aR, aT, aB = Rect(area)
+			r:Log(("game screen: %.0f to %.0f across, %.0f to %.0f up, of %.0fx%.0f"):format(aL, aR, aB, aT,
+				UIParent:GetWidth(), UIParent:GetHeight()))
+			local total, cut = Cutting()
+			r:Verdict(total > 0 and cut == total, ("spanned: %d of %d covers cut at the game screen's edge"):format(cut, total))
+			for _, vision in ipairs(VISIONS) do
+				if not vision.ready() then
+					r:Fail(vision.name .. ": not loaded, so not tested (Load Atmosphere)")
+				else
+					vision.play()
+					r:Sleep(vision.up)
+					-- (Rects read past the edges even when cut: some must, or the shot proves nothing.)
+					local count, past, most = PastEdges(aL, aR, aT, aB)
+					r:Verdict(past > 0, ("%s: %d textures up, %d made bigger than the game screen, by %.0f at most"):format(
+						vision.name, count, past, most))
+					r:Shot(vision.name .. ": nothing of it may show outside the gold lines")
+					vision.stop()
+					r:Sleep(0.6)
+				end
+			end
+			Stand(false)
+			total, cut = Cutting()
+			r:Verdict(total > 0 and cut == 0, ("span off: %d of %d covers still cut"):format(cut, total))
 		end },
 	},
 })

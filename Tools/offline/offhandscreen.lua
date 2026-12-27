@@ -65,9 +65,14 @@ local w0, h0 = ns.CoverSize()
 Check("not spanned: sized by UIParent", w0 == 3840 and h0 == 1080, w0 .. "x" .. h0)
 
 local cover = Track(_G.CreateFrame("Frame", nil, UI))
+-- (Art bigger than its cover is cut at the game screen's edge, only while spanned. B95.)
+local cuts = {}
+local function TrackCut(frame) frame.SetClipsChildren = function(_, on) cuts[#cuts + 1] = on end return frame end
+TrackCut(cover)
 ns.CoverWorld(cover)
 Check("not spanned: cover on UIParent", cover._points.TOPLEFT and cover._points.TOPLEFT.rel == UI
 	and cover._points.BOTTOMRIGHT.rel == UI)
+Check("not spanned: a cover's cut never touched", #cuts == 0, #cuts)
 
 -- Spanned: the game on a 1920x1080 screen of the 3840 wide window.
 Fire({ isSpanned = true, width = 1920, height = 1080 })
@@ -79,9 +84,13 @@ Check("spanned: ratio by it", math.abs(ns.CoverRatio() - 1080 / 1920) < 1e-9, ns
 Check("spanned: an existing cover refits onto it", cover._points.TOPLEFT.rel == anchor
 	and cover._points.BOTTOMRIGHT.rel == anchor and cover._points.TOPLEFT.relPoint == "TOPLEFT"
 	and cover._points.BOTTOMRIGHT.relPoint == "BOTTOMRIGHT")
-local fresh = Track(_G.CreateFrame("Frame", nil, UI))
+Check("spanned: an existing cover cuts what's past its edges, set once", #cuts == 1 and cuts[1] == true, #cuts)
+local fresh = TrackCut(Track(_G.CreateFrame("Frame", nil, UI)))
 ns.CoverWorld(fresh)
 Check("spanned: a cover made now sits on it", fresh._points.TOPLEFT.rel == anchor)
+Check("spanned: a cover made now cuts too", #cuts == 2 and cuts[2] == true, #cuts)
+ns.RefitWorldCovers()
+Check("spanned: fitted again, the cut not set again", #cuts == 2, #cuts)
 -- (A hidden cover is fitted as it shows.)
 cover._points = {}
 cover.notchGap = nil
@@ -210,7 +219,10 @@ if ns.SleepBagState and ns.Cards and ns.Cards.RowMember then
 end
 
 -- The span ended: back on UIParent.
+Fire({ isSpanned = true, width = 1920, height = 1080 })
+cuts = {}
 Fire({ isSpanned = false, width = 3840, height = 1080 })
+Check("span ended: nothing cut", #cuts == 2 and cuts[1] == false and cuts[2] == false, #cuts)
 Check("span ended: no game screen", ns.GameScreen() == nil)
 Check("span ended: covers back on UIParent", cover._points.TOPLEFT.rel == UI and cover._points.BOTTOMRIGHT.rel == UI)
 Check("span ended: sized by UIParent", select(1, ns.CoverSize()) == 3840)
