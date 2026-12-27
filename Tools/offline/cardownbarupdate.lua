@@ -1,7 +1,7 @@
 -- Card own-bar update check (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/cardownbarupdate.lua < /dev/null
--- Ticker, Danger, Triumph and a battleground's result fall to the lower third with no
--- letterbox up (2026-12-16). A player from before keeps the bar of its own
+-- Ticker, Danger, Triumph and a battleground's result draw no bar of their own with no
+-- letterbox up (2026-12-16; where they show: cardnobarmatrix.lua). A player from before keeps the bar of its own
 -- (Migrations.lua's cardOwnBarKeptV1): loads with saved settings from before (a saved
 -- profile and a reset point too), checks each style's No letterbox is "bar" where it
 -- followed the shipped look, a pick of theirs stays, the result card's flag is on, and
@@ -50,7 +50,7 @@ db.cardLookBarFallback_ticker = "third"
 ns.RunMigrations()
 Check("picked after the update: stays", db.cardLookBarFallback_ticker == "third")
 
--- A new install: the shipped look, the lower third.
+-- A new install: the shipped look, no bar.
 for _, key in ipairs({ "cardLookBarFallback_ticker", "cardLookBarFallback_danger", "cardLookBarFallback_triumph" }) do
 	db[key] = nil
 end

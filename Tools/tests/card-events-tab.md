@@ -170,3 +170,10 @@ Plan tree: Q21 lines name each fault with its state: fix at its source (Fine-tun
 - Covers: step inspect covers Q26 and Q29 (stage shown, two rounded cards, one under the other, layout clear, shot); Q27, Q28 and Q30 are added to the same step as clicks (quality tile pick, one switch click and back, Move then pick another card). Retail and gamepad are not run.
 
 Run 16 (qfe6d, Gains' page second try): 71 PASS, 0 FAIL, 8 shots opened (194718-194749). Q26 YES (stage, two rounded cards, one under the other, layout clear), Q27 YES (the quality row opens its picker, a pick writes), Q28 YES (a switch writes and back), Q29 YES, Q30 YES (Move ends as another card is picked). Not run: retail, gamepad, the chat filter live.
+
+## Top bar cards with no letterbox (2026-12-27, a player: Quest progress low on the left)
+Which cards move and for whom: offline, Tools/offline/cardnobarmatrix.lua (fix card Tools/audits/2026-12-27-card-no-letterbox-spot.md).
+| Question | Answer | From |
+|----------|--------|------|
+| Q-nobar2: in CineMode with no letterbox and nothing picked, the game's quest line comes up top left with no bar, where it sits in the letterbox | Forever YES (left 0.011, top 0.993, the same in the letterbox), shots opened; retail offline only | run q9fd8 |
+| Q-nobar3: the same for a boss down, top middle | Forever YES, shot opened; retail offline only | run q9fd8 |
