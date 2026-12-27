@@ -237,6 +237,18 @@ end
 -- English word counts in every language: the game left a few untranslated.
 -- (Translators: the word as auctioneers' names have it, comma separated.)
 local auctionWords
+local function AuctioneerWord(lower)
+	if not auctionWords then
+		auctionWords = { "auctioneer" }
+		for word in L["auctioneer"]:gmatch("[^,]+") do
+			auctionWords[#auctionWords + 1] = word:lower()
+		end
+	end
+	for _, word in ipairs(auctionWords) do
+		if lower:find(word, 1, true) then return true end
+	end
+	return false
+end
 local function PlateAuctioneer(plate, unit)
 	if titles[plate] ~= false then return false end
 	local is = auctioneers[plate]
@@ -245,20 +257,7 @@ local function PlateAuctioneer(plate, unit)
 		if not ok or not Known(name) or type(name) ~= "string" or name == _G.UNKNOWNOBJECT then
 			return false -- (not known yet: asked again)
 		end
-		if not auctionWords then
-			auctionWords = { "auctioneer" }
-			for word in L["auctioneer"]:gmatch("[^,]+") do
-				auctionWords[#auctionWords + 1] = word:lower()
-			end
-		end
-		is = false
-		local lower = name:lower()
-		for _, word in ipairs(auctionWords) do
-			if lower:find(word, 1, true) then
-				is = true
-				break
-			end
-		end
+		is = AuctioneerWord(name:lower())
 		auctioneers[plate] = is
 	end
 	return is
@@ -435,60 +434,89 @@ ns.OnLanguage(function() classWords = nil end)
 -- Service NPCs' Icons tick (nameServiceIcons): each kind's icon, shown in
 -- place of the title. Picked in this order where a title fits more than one
 -- (<Repair Vendor>: Repair), among the kinds ticked; Other has none (just the
--- name shows). Each a list of files, the first this client has: the minimap
--- tracking menu's icons, else the game's cursors.
+-- name shows). Each a list, the first this client has: the game's cut-out
+-- art (no square behind it; the user, 2026-12-27), else the minimap tracking
+-- menu's icons, else the game's cursors. (Atlases by name, never a place in
+-- their sheet: that differs by client and screen.)
 local TRACKING, CURSOR = "Interface\\Minimap\\Tracking\\", "Interface\\Cursor\\"
+local function Cut(name) return { atlas = "Crosshair_" .. name .. "_128" } end
+local function Cut2(name) return { atlas = "Cursor Crosshair_" .. name .. "_128" } end -- (some are named so)
+local function Painted(name) return { atlas = "Mobile-" .. name } end
 local SERVICE_ICONS = {
-	{ "Repair", { TRACKING .. "Repair", CURSOR .. "Repair" } },
+	-- (A hammer: the anvil is Blacksmithing's.)
+	{ "Repair", { Cut("Repair"), Cut2("Repair"), TRACKING .. "Repair", CURSOR .. "Repair" } },
 	-- (Before Trainers: <Blacksmithing Trainer> gets the anvil, not the book.)
-	{ "Profession", { TRACKING .. "Profession", CURSOR .. "Trainer" } },
+	{ "Profession", { Cut("Trainer"), Cut2("Trainer"), TRACKING .. "Profession", CURSOR .. "Trainer" } },
 	{ "Trainer", { TRACKING .. "Class", CURSOR .. "Trainer" } },
-	{ "Flight", { TRACKING .. "FlightMaster", CURSOR .. "Taxi" } },
-	{ "Inn", { TRACKING .. "Innkeeper", CURSOR .. "Innkeeper" } },
-	{ "Bank", { TRACKING .. "Banker", TRACKING .. "Auctioneer", CURSOR .. "Buy" } },
-	{ "Stable", { TRACKING .. "StableMaster", CURSOR .. "Interact" } },
-	{ "Vendor", { CURSOR .. "Buy" } },
+	{ "Flight", { Cut("Taxi"), Cut2("Taxi"), TRACKING .. "FlightMaster", CURSOR .. "Taxi" } },
+	{ "Inn", { Cut("Innkeeper"), Cut2("Innkeeper"), TRACKING .. "Innkeeper", CURSOR .. "Innkeeper" } },
+	-- (Auctioneers, titled so: their own coins.)
+	{ "Auction", { TRACKING .. "Auctioneer" } },
+	{ "Bank", { Cut("LootAll"), Cut2("LootAll"), TRACKING .. "Banker", TRACKING .. "Auctioneer", CURSOR .. "Buy" } },
+	{ "Stable", { Cut("StableMaster"), Cut2("StableMaster"), TRACKING .. "StableMaster", CURSOR .. "Interact" } },
+	{ "Vendor", { Cut("Buy"), Cut2("Buy"), CURSOR .. "Buy" } },
 }
 -- Professions: each its own icon (the game's spell icons, edges cropped), by
 -- the words of its title (as the Professions kind's words; translators: as
 -- your language's titles have them). One none fits: the kind's icon.
 local ICONS = "Interface\\Icons\\"
 local PROFESSION_ICONS = {
-	{ L["alchem"], { ICONS .. "Trade_Alchemy" } },
-	{ L["blacksmith"], { ICONS .. "Trade_BlackSmithing" } },
-	{ L["enchant"], { ICONS .. "Trade_Engraving" } },
-	{ L["engineer"], { ICONS .. "Trade_Engineering" } },
-	{ L["herbal"], { ICONS .. "Trade_Herbalism", ICONS .. "Spell_Nature_NatureTouchGrow" } },
-	{ L["inscription,scribe"], { ICONS .. "INV_Inscription_Tradeskill01", ICONS .. "INV_Feather_05" } },
-	{ L["jewelcraft"], { ICONS .. "INV_Misc_Gem_01" } },
-	{ L["leatherwork"], { ICONS .. "Trade_LeatherWorking", ICONS .. "INV_Misc_ArmorKit_17" } },
-	{ L["mining,miner"], { ICONS .. "Trade_Mining" } },
-	{ L["skinn"], { ICONS .. "INV_Misc_Pelt_Wolf_01" } },
-	{ L["tailor"], { ICONS .. "Trade_Tailoring" } },
-	{ L["fish"], { ICONS .. "Trade_Fishing" } },
-	{ L["cook"], { ICONS .. "INV_Misc_Food_15" } },
-	{ L["first aid"], { ICONS .. "Spell_Holy_SealOfSacrifice" } },
-	{ L["archaeolog"], { ICONS .. "Trade_Archaeology" } },
+	{ L["alchem"], { Painted("Alchemy"), ICONS .. "Trade_Alchemy" } },
+	{ L["blacksmith"], { Cut("RepairNPC"), Cut2("RepairNPC"), Painted("Blacksmithing"), ICONS .. "Trade_BlackSmithing" } },
+	{ L["enchant"], { Cut("GearEnchant"), Cut("Enchant"), Cut2("Enchant"), ICONS .. "Trade_Engraving" } },
+	{ L["engineer"], { Painted("Engineering"), Painted("Enginnering"), ICONS .. "Trade_Engineering" } },
+	{ L["herbal"], { Cut("GatherHerbs"), Cut2("GatherHerbs"), Painted("Herbalism"), ICONS .. "Trade_Herbalism", ICONS .. "Spell_Nature_NatureTouchGrow" } },
+	{ L["inscription,scribe"], { Cut("WorkOrders"), Cut2("WorkOrders"), ICONS .. "INV_Inscription_Tradeskill01", ICONS .. "INV_Feather_05" } },
+	{ L["jewelcraft"], { Painted("Jewelcrafting"), ICONS .. "INV_Misc_Gem_01" } },
+	{ L["leatherwork"], { Painted("Leatherworking"), ICONS .. "Trade_LeatherWorking", ICONS .. "INV_Misc_ArmorKit_17" } },
+	{ L["mining,miner"], { Cut("Mine"), Cut2("Mine"), Painted("Mining"), ICONS .. "Trade_Mining" } },
+	{ L["skinn"], { Cut("Skin"), Cut2("Skin"), ICONS .. "INV_Misc_Pelt_Wolf_01" } },
+	{ L["tailor"], { Painted("Tailoring"), ICONS .. "Trade_Tailoring" } },
+	{ L["fish"], { Cut("Fishing"), Cut2("Fishing"), Painted("Fishing"), ICONS .. "Trade_Fishing" } },
+	{ L["cook"], { Painted("Cooking"), ICONS .. "INV_Misc_Food_15" } },
+	{ L["first aid"], { Painted("FirstAid"), ICONS .. "Spell_Holy_SealOfSacrifice" } },
+	{ L["archaeolog"], { Painted("Archaeology"), Painted("Archeology"), ICONS .. "Trade_Archaeology" } },
 }
 local CROP = ":0:0:64:64:5:59:5:59" -- (a spell icon's border trimmed)
 
--- The first of a list of files this client has, or nil.
-local fileFound = {} -- [list] = its file, or false
-local function FirstFile(list)
-	if fileFound[list] == nil then
-		fileFound[list] = false
-		for _, file in ipairs(list) do
-			local ok, id = true, true
-			if GetFileIDFromPath then
-				ok, id = pcall(GetFileIDFromPath, file)
+-- The first of a list this client has (a file, or a table with its atlas), or nil. Asked once a list.
+local artFound = {} -- [list] = it, or false
+local function FirstArt(list)
+	if artFound[list] == nil then
+		artFound[list] = false
+		for _, art in ipairs(list) do
+			local ok, has = true, true
+			if type(art) == "table" then
+				ok, has = pcall(C_Texture and C_Texture.GetAtlasInfo or function() end, art.atlas)
+				has = ok and type(has) == "table" and has
+				if has then
+					-- (Its longer side as big as asked, never stretched.)
+					local wide, high = tonumber(has.width) or 1, tonumber(has.height) or 1
+					local long = math.max(wide, high, 1)
+					art.wide, art.high = wide > 0 and wide / long or 1, high > 0 and high / long or 1
+					-- (Its own 48 px drawing, for names: the sheets have no smaller copies in them, so 128 px drawn
+					-- at 26 skips pixels, its edge a row of dots. Forever, run q4ae1.)
+					local small, times = art.atlas:gsub("_128$", "_48")
+					local okSmall, hasSmall = pcall(C_Texture.GetAtlasInfo, small)
+					art.small = times > 0 and okSmall and type(hasSmall) == "table" and small or nil
+				end
+			elseif GetFileIDFromPath then
+				ok, has = pcall(GetFileIDFromPath, art)
 			end
-			if ok and id then
-				fileFound[list] = file
+			if ok and has then
+				artFound[list] = art
 				break
 			end
 		end
 	end
-	return fileFound[list] or nil
+	return artFound[list] or nil
+end
+-- It as text for a font string, size high (crop: a spell icon's file, its border trimmed).
+local function ArtText(art, size, crop)
+	if type(art) == "table" then
+		return ("|A:%s:%d:%d|a"):format(size <= 48 and art.small or art.atlas, math.floor(size * art.high + 0.5), math.floor(size * art.wide + 0.5))
+	end
+	return ("|T%s:%d:%d%s|t"):format(art, size, size, crop or "")
 end
 
 local function ProfessionIcon(lower)
@@ -496,14 +524,14 @@ local function ProfessionIcon(lower)
 		for word in entry[1]:gmatch("[^,]+") do
 			word = word:match("^%s*(.-)%s*$"):lower()
 			if word ~= "" and lower:find(word, 1, true) then
-				local file = FirstFile(entry[2])
-				return file and ("|T%s:%d:%d" .. CROP .. "|t"):format(file, IconSize(), IconSize())
+				local art = FirstArt(entry[2])
+				return art and ArtText(art, IconSize(), CROP)
 			end
 		end
 	end
 end
 
--- The icon for a title, as text for a font string ("|T...|t"), or nil.
+-- The icon for a title, as text for a font string ("|A...|a" or "|T...|t"), or nil.
 -- (In front of the name, the name theme's: every kind's, ticked or not, and another class's trainer's: it's
 -- how that theme writes a title, not which NPCs the Show tab keeps.)
 local titleIconsSize -- (the size titleIcons' text was made at: the Icon size slider moved, made again)
@@ -524,11 +552,12 @@ function ServiceIcon(title)
 		local otherClass = not front and ns.db.nameServiceClassOnly and OtherClassTitle(title)
 		for _, entry in ipairs(SERVICE_ICONS) do
 			local key = entry[1]
+			if key == "Auction" and AuctioneerWord(title:lower()) then key = "Bank" end -- (that kind's tick)
 			if fits[key] and (front or KindOn("nameService" .. key)) and not (key == "Trainer" and otherClass) then -- (Audit 2026-11-25)
 				icon = key == "Profession" and ProfessionIcon(title:lower()) or false
 				if not icon then
-					local file = FirstFile(entry[2])
-					icon = file and ("|T%s:%d:%d|t"):format(file, IconSize(), IconSize()) or false
+					local art = FirstArt(entry[2])
+					icon = art and ArtText(art, IconSize()) or false
 				end
 				if icon then break end
 			end
@@ -546,11 +575,12 @@ function ns.ServiceKindIcon(kind, size, any)
 	if any then on, front = true, true end
 	if not on or not (front or KindOn("nameService" .. kind)) then return nil end
 	for _, entry in ipairs(SERVICE_ICONS) do
-		local file = entry[1] == kind and FirstFile(entry[2])
-		if file then return ("|T%s:%d:%d|t"):format(file, size, size), front end
+		local art = entry[1] == kind and FirstArt(entry[2])
+		if art then return ArtText(art, size), front end
 	end
 end
 ns.ServiceIconPx = IconSize
+ns.ServiceTitleIcon = ServiceIcon -- (tests)
 
 -- The Quest givers kind: whether a plate's NPC has a quest for you, to pick up
 -- or hand in. Asked again every QUEST_EVERY seconds (taking or handing in a

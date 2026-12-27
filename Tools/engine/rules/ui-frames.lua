@@ -3591,4 +3591,18 @@ return {
     proof = "/cine debug showpages distance, queue q596f (Forever 71619), three shots: 130 wide and 86 to 46 high, heads gone at 63 and 46; the gnoll about 0.86 as wide at 46, the diagonal 0.88",
     source = "Tools/tests/show-one-page.md",
   },
+  {
+    id = "forever.atlas.cutout-service-icons",
+    area = "frames",
+    clients = { "forever" },
+    api = { "C_Texture.GetAtlasInfo", "FontString:SetText" },
+    when = "a profession or service icon with no square behind it, in a text (|A:name:h:w|a)",
+    rule = "The game has them cut out: Crosshair_<Repair, RepairNPC, Taxi, Innkeeper, LootAll, StableMaster, Buy, Enchant, GatherHerbs, WorkOrders, Mine, Skin, Fishing>_128 and Mobile-<Alchemy, Jewelcrafting, Leatherworking, Tailoring, Cooking, FirstAid>. Two are spelled its own way: Mobile-Enginnering, Mobile-Archeology. The sheets hold no mipmaps: _128 drawn at 26 px on a name had a dotted edge. Each Crosshair one has a _48 too.",
+    works = { "GetAtlasInfo first, a file to fall back on", "the _48 one at 48 px or less (run q6cec)" },
+    fails = { "Crosshair_GearEnchant_128, Mobile-Engineering, Mobile-Archaeology: no such atlas" },
+    status = "tested",
+    tested = "2026-12-27",
+    proof = "/cine debug namestylepage npcart, queue q7a88 (Forever 71619), its shot of all 23",
+    source = "Tools/tests/namestylepage.md",
+  },
 }

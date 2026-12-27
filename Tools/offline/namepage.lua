@@ -249,7 +249,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					P.Draw()
 					local function Drawn(unit)
 						local text, line = unit.sample.text:GetText() or "", unit.sample.line:GetText() or ""
-						return (text:find("|T", 1, true) and "icon" or text) .. "/" .. (line:find("|T", 1, true) and "icon" or line)
+						return (text:find("|[AT]") and "icon" or text) .. "/" .. (line:find("|[AT]") and "icon" or line)
 					end
 					local want = show == "name" and "Innkeeper Allison/" .. (icon and "icon" or "<Innkeeper>") or (icon and "icon/" or "Innkeeper/")
 					Check(Drawn(P.stage.units[1]) == want, where .. ": the preview", Drawn(P.stage.units[1]) .. ", wanted " .. want)

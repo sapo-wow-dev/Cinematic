@@ -382,7 +382,7 @@ ns.TestKit.Define({
 			local was, rise = Measure(text), text.rise or 0
 			r:Log(("Game: a %s, second line '%s', lifted %.1f, front %s, measured %s"):format(tostring(ns.PlateServiceKind(plate, unit)),
 				Words(), rise, tostring(line.iconFront), tostring(was ~= nil)))
-			r:Verdict(not Words():find("|T", 1, true) and not line.iconFront, "Game: the title's words, under the name")
+			r:Verdict(not Words():find("|[AT]") and not line.iconFront, "Game: the title's words, under the name")
 			if not ns.isRetail then r:Verdict(rise > 1, ("Game: the name stands on its title, lifted %.1f"):format(rise)) end
 			if not ns.isRetail then
 				local db = ns.db
@@ -393,7 +393,18 @@ ns.TestKit.Define({
 			r:Shot("a service NPC, Game")
 			P.PickTheme("cinematic")
 			r:Sleep(0.6)
-			plate, text, line = ServiceName(plate)
+			-- (Walked away from: another one near does, its place not compared. q7a88 followed a trainer out of view.)
+			local first = plate
+			for _ = 1, 20 do
+				plate, text, line = ServiceName(first)
+				if not plate then plate, text, line = ServiceName() end
+				if plate then break end
+				r:Sleep(0.25)
+			end
+			if plate and plate ~= first then
+				was = nil
+				r:Log("the first one went out of view: another one's looked at")
+			end
 			if not plate then
 				ns.Studio.Undo()
 				r.cineAllowed = nil
@@ -402,7 +413,7 @@ ns.TestKit.Define({
 			local now, icon = Measure(text), Measure(line)
 			local iconWords = Words():gsub("|", "||")
 			r:Log(("Cinematic: line '%s', lifted %.1f, front %s"):format(iconWords, text.rise or 0, tostring(line.iconFront)))
-			r:Verdict(Words():find("|T", 1, true) ~= nil and line.iconFront == true, "Cinematic: an icon, in front of the name")
+			r:Verdict(Words():find("|[AT]") ~= nil and line.iconFront == true, "Cinematic: an icon, in front of the name")
 			if not ns.isRetail then r:Verdict((text.rise or 0) == 0, "Cinematic: nothing under the name, so it's not lifted") end
 			if was and now and icon then
 				-- (Forever: the lowest line stands on the plate's bottom edge, so with no title the name comes down by it.)
@@ -418,6 +429,51 @@ ns.TestKit.Define({
 			r:Shot("a service NPC, Cinematic")
 			ns.Studio.Undo()
 			Steps.Cine(r, false)
+		end },
+		{ key = "npcart", title = "service NPCs' icons: every one drawn, none on a square", handsOff = true, run = function(r)
+			KeepYours(r)
+			r:Set("handleNames", true)
+			r:Set("tabOn:Nameplates:NamesService", true)
+			r:Set("nameServiceIcons", true)
+			r:Set("nameServiceClassOnly", false)
+			for _, kind in ipairs(ns.SERVICE_KINDS) do r:Set("nameService" .. kind.key, true) end
+			ns.ServiceKindsChanged()
+			-- (By their words in this language: the titles PlateGuild.lua reads. The two last have only the old art.)
+			local L, old = ns.L, { ["auctioneer"] = true, ["trainer,weapon master"] = true }
+			local kinds = { "repair", "flight", "innkeeper", "banker", "stable", "vendor", "alchem", "blacksmith", "enchant", "engineer",
+				"herbal", "inscription,scribe", "jewelcraft", "leatherwork", "mining,miner", "skinn", "tailor", "fish", "cook",
+				"first aid", "archaeolog", "auctioneer", "trainer,weapon master" }
+			local box = CreateFrame("Frame", nil, UIParent)
+			box:SetSize(1010, 330)
+			box:SetPoint("CENTER")
+			box:SetFrameStrata("DIALOG")
+			-- (One unit a screen pixel, so 26 is 26 as on names: q4ae1's dotted edge shows only at its true size.)
+			local tall = tonumber((select(2, GetPhysicalScreenSize()))) or 768
+			box:SetScale(768 / tall / UIParent:GetEffectiveScale())
+			local missing, large = {}, {}
+			for i, key in ipairs(kinds) do
+				local word = (key == "banker" or key == "vendor") and key or L[key]:match("^[^,]+")
+				if key == "flight" then word = L["flight,gryphon master,wind rider master,hippogryph master,bat handler,dragonhawk master"]:match("^[^,]+") end
+				local icon = ns.ServiceTitleIcon("<" .. word .. ">")
+				r:Log(("%s: %s"):format(word, icon and icon:gsub("|", "||") or "none"))
+				if not icon or not old[key] and not icon:find("^|A") then missing[#missing + 1] = word end
+				local x, y = (i - 1) % 12 * 84 + 6, -math.floor((i - 1) / 12) * 160 - 8
+				if icon and icon:find("Crosshair_", 1, true) and not icon:find("_48:", 1, true) then large[#large + 1] = word end
+				for n, px in ipairs({ 56, 26 }) do
+					local text = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+					text:SetPoint("TOPLEFT", x, y - (n - 1) * 64)
+					text:SetText(icon and (px > 48 and icon:gsub("_48:", "_128:") or icon):gsub("^(|[AT].-):(%d+):(%d+)", ("%%1:%d:%d"):format(px, px), 1) or "none")
+				end
+				local label = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+				label:SetPoint("TOPLEFT", x, y - 100)
+				label:SetText(word)
+			end
+			r:Sleep(0.5)
+			r:Verdict(#missing == 0, ("%d icons, without the new art: %s"):format(#kinds, #missing > 0 and table.concat(missing, ", ") or "none"))
+			r:Verdict(#large == 0, "at name size, the 48 px drawing: all but " .. (#large > 0 and table.concat(large, ", ") or "none"))
+			r:Shot("every service NPC icon, 56 and 26 px", { behind = box })
+			box:Hide()
+			ns.ServiceKindsChanged()
 		end },
 		{ key = "icons", title = "players' class and role icons", run = function(r)
 			KeepYours(r)

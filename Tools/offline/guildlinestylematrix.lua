@@ -95,7 +95,7 @@ Matrix.Run({
 		sized, lineAlpha = false, nil
 		ns.SetPlateGuild(plate, 1, 0)
 		local line = ns.PlateLine2Text(plate)
-		local words = line and (tostring(line._text):find("^|T") and "icon" or line._text) or "none"
+		local words = line and (tostring(line._text):find("^|[AT]") and "icon" or line._text) or "none"
 		local kept = ns.PlateServiceMatch(plate, "nameplate1") and "yes" or "no"
 		local out = ("line=%s alpha=%s size=%s kept=%s"):format(words,
 			line and (lineAlpha and lineAlpha < 0.9 and "half" or "full") or "-", line and (sized and "big" or "usual") or "-",

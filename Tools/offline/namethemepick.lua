@@ -32,7 +32,7 @@ for who, color in pairs({ friend = BLUE, pvp = BLUE, group = BLUE, ally = BLUE, 
 end
 Check("Cinematic, the outline", Look("npc"):match(" Outline=(%S+)"), "1")
 Check("Cinematic, a guild's color", Look("friend"):match("under=.-#(%x+)"), GREY)
-local ICON = "!TInterface\\Minimap\\Tracking\\Innkeeper:26:26!t"
+local ICON = "!A:Crosshair_Innkeeper_48:26:26!a" -- (the cut-out art, 2026-12-27; serviceicons.lua)
 local function Line(who, which) return Look(who):match(which .. "=(%S*)") end
 -- (An innkeeper, whose kind starts unticked on the Show tab: its icon all the same.)
 Check("the icon beside its name", Line("inn", "under"), ICON .. "@RIGHT>name.LEFT:-5,0#ffffff%1")
