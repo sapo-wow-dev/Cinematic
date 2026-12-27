@@ -574,8 +574,11 @@ local function FillDetail(view, detail, item, x, width)
 		y = y + 32
 	end
 	-- (A frame's or its part's own row; else the page of what's doing it now, else the item's own.)
-	detail.open.page = not item.rowId and item.main and item.main.page or item.settingsPage or why.FramePage(item.key)
+	-- (A Recent line is no frame: with no page of its own it has no link.)
+	detail.open.page = not item.rowId and item.main and item.main.page or item.settingsPage
+		or item.section ~= "recent" and why.FramePage(item.key) or nil
 	detail.open.setting = item.rowId or item.main and item.main.page == detail.open.page and item.main.setting or nil
+	detail.open:SetShown(detail.open.page ~= nil)
 	detail.open:SetPoint("TOPLEFT", x, -(y + 3))
 	detail.changes:SetPoint("LEFT", detail.open, "RIGHT", 18, 0)
 	detail.changes:SetShown(item.entry ~= nil)
