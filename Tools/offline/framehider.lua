@@ -5,6 +5,7 @@
 --     Release puts them back: a window at the alpha it had, only if it is still 0; the cast bar through its row;
 --   * two owners on one frame: it comes back after the last lets go;
 --   * a window that is not open is left alone; a frame that does not exist is skipped;
+--   * an alpha that reads secret (B251): held at 0 and put back as it was, never compared;
 --   * the search: labels and names, what is on screen first, not what is already listed, a global name typed in full.
 -- PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212 431
@@ -128,6 +129,69 @@ local function RunClient(client)
 	H.Release("craft")
 	Check("...and put back", mine.alpha == 0.6)
 	H.Reset("craft")
+
+	-- an alpha that reads secret (B251). Lua 5.1 lets a table be compared with ==, so a secret read must go through
+	-- issecretvalue before the next read, or it counts as missed.
+	local function Bad() error("a secret number value", 2) end
+	local SECRET = setmetatable({}, { __lt = Bad, __le = Bad, __sub = Bad, __mul = Bad, __add = Bad, __unm = Bad })
+	local wasSecret, unchecked = issecretvalue, 0
+	issecretvalue = function(v)
+		if rawequal(v, SECRET) then unchecked = 0 return true end
+		return false
+	end
+	-- (As the game: once set from a secret it reads secret for good; real: what is on screen.)
+	local function Sticky(name, real)
+		local f = Stand(name, 1)
+		f.real, f.sticky, f.missed = real, true, 0
+		function f:GetAlpha()
+			if not self.sticky then return self.real end
+			if unchecked > 0 then self.missed = self.missed + 1 end
+			unchecked = 1
+			return SECRET
+		end
+		function f:SetAlpha(a)
+			if rawequal(a, SECRET) then self.real, self.gotSecret = real, true else self.real = a end
+		end
+		return f
+	end
+	local function Try(fn, ...) local fine, err = pcall(fn, ...) return fine, tostring(err) end
+	local hurt = Sticky("CinematicMyFrame", 0.7)
+	H.Add("teleport", "CinematicMyFrame")
+	local fine, err = Try(H.Hide, "teleport", 0.9)
+	Check("secret alpha: hidden without an error, at 0 from the start", fine and hurt.real == 0, err .. " " .. tostring(hurt.real))
+	fine, err = Try(H.Hide, "teleport", 0.4)
+	Check("secret alpha: again, still 0", fine and hurt.real == 0, err)
+	fine, err = Try(H.Release, "teleport")
+	Check("secret alpha: the same alpha given back", fine and hurt.gotSecret and hurt.real == 0.7 and not H.Held(), err)
+	ns.NO_SECRET_ALPHA.CinematicMyFrame = true
+	hurt.GetName = function() return "CinematicMyFrame" end
+	hurt.gotSecret = nil
+	fine, err = Try(function() H.Hide("teleport", 0.5) H.Release("teleport") end)
+	Check("secret alpha: never handed to a frame whose addon does math on it", fine and not hurt.gotSecret and hurt.real == 1, err)
+	ns.NO_SECRET_ALPHA.CinematicMyFrame = nil
+	local turns = Sticky("CinematicMyFrame", 0.8)
+	turns.sticky = false
+	fine, err = Try(H.Hide, "teleport", 0.5)
+	turns.sticky = true -- (a curve drew it mid-cast)
+	local fine2, err2 = Try(H.Hide, "teleport", 0.25)
+	Check("an alpha turned secret mid-cast: still faded", fine and fine2 and math.abs(turns.real - 0.2) < 0.001, err .. " " .. err2)
+	fine, err = Try(H.Release, "teleport")
+	Check("...and put back", fine and turns.real == 0.8, err .. " " .. tostring(turns.real))
+	turns.IsShown = function() return SECRET end
+	fine, err = Try(H.Hide, "teleport", 0)
+	Check("a frame that won't say if it's shown: held", fine and turns.real == 0, err)
+	H.Release("teleport")
+	H.Reset("teleport")
+	reapplied = 0
+	local cast = Sticky("PlayerCastingBarFrame", 1)
+	bar, cast.casting = cast, true
+	fine, err = Try(H.Hide, "teleport", 0.9)
+	Check("the cast bar, secret alpha: at 0", fine and cast.real == 0, err)
+	fine, err = Try(H.Release, "teleport")
+	Check("the cast bar, secret alpha: back at full, through its row", fine and cast.real == 1 and reapplied == 1 and cast.shown, err)
+	Check("every secret read was asked about before the next", hurt.missed + turns.missed + cast.missed == 0,
+		hurt.missed + turns.missed + cast.missed)
+	issecretvalue = wasSecret
 
 	-- the search
 	local function Keys(q) local out = {} for _, r in ipairs(H.Search("craft", q)) do out[#out + 1] = r.key end return table.concat(out, ",") end

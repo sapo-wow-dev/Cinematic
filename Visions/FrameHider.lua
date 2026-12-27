@@ -190,7 +190,7 @@ end
 
 -- ---- holding ----
 -- (frame -> { alpha, kind, set, owners = { owner = its share } }: what the frame was before we hid it, "bar", "tip" or
--- nil, and the alpha we last gave it)
+-- nil, and the alpha we last gave it. secret: its alpha couldn't be read, h.alpha is that value as it came)
 local held = {}
 local mine = {} -- (owner -> { frame = true }: what it has held, to let go of)
 
@@ -204,6 +204,11 @@ local function HookTip(f)
 		if h then f:SetAlpha(h.set) end
 	end)
 end
+-- An alpha set once from a secret value (a health or mana curve's, a Keep up slider) reads back secret for good, and
+-- comparing it is an error (rule forever.alpha.secret-sticks; B251, a player 2026-12-27: it stopped Cinematic in a
+-- Hearthstone cast). Such a frame can't be faded by shares, nor told from one already out of sight: it's held at 0
+-- from the start, and gets the same alpha back.
+local function Secret(value) return issecretvalue ~= nil and issecretvalue(value) end
 local function Take(owner, f, kind, share)
 	local h = held[f]
 	if not h then
@@ -213,9 +218,13 @@ local function Take(owner, f, kind, share)
 			h = { alpha = 1, kind = kind, owners = {} }
 		else
 			local a = f:GetAlpha()
-			if a == 0 then return end -- (already out of sight: a bar the game hides idle, a frame CineMode has faded)
-			if not kind and not (f.IsShown and f:IsShown()) then return end -- (a window that is not open needs nothing)
-			h = { alpha = kind == "bar" and 1 or a, kind = kind, owners = {} }
+			local secret = Secret(a)
+			if not secret and a == 0 then return end -- (already out of sight: a bar the game hides idle, a frame CineMode has faded)
+			if not kind then -- (a window that is not open needs nothing; one that won't say is held)
+				local shown = f.IsShown and f:IsShown()
+				if not Secret(shown) and not shown then return end
+			end
+			h = { alpha = kind == "bar" and 1 or a, kind = kind, secret = secret or nil, owners = {} }
 		end
 		held[f] = h
 	end
@@ -227,8 +236,9 @@ local function Take(owner, f, kind, share)
 		m[f] = true
 	end
 	for _, each in pairs(h.owners) do if each < share then share = each end end -- (two on one frame: the lower)
-	h.set = h.alpha * share
-	if kind == "tip" or f:GetAlpha() ~= h.set then pcall(f.SetAlpha, f, h.set) end
+	h.set = h.secret and 0 or h.alpha * share
+	local now = kind ~= "tip" and f:GetAlpha()
+	if kind == "tip" or Secret(now) or now ~= h.set then pcall(f.SetAlpha, f, h.set) end
 end
 function Hider.Hide(owner, share)
 	share = share or 0
@@ -242,12 +252,15 @@ end
 
 local function Restore(f, h)
 	if h.kind == "tip" then f:SetAlpha(1) return end
-	if math.abs(f:GetAlpha() - h.set) > 0.01 then return end -- (something else set it since: theirs)
+	local now = f:GetAlpha()
+	if not Secret(now) and math.abs(now - h.set) > 0.01 then return end -- (something else set it since: theirs)
 	if h.kind == "bar" then
 		f:SetAlpha(1)
 		-- (Idle, hidden, as the game's own fade would have: at alpha 0 it skips its finish fade and would show full.)
 		if not (f.casting or f.channeling or f.reverseChanneling or f.isInEditMode) then f:Hide() end
 		if ns.ReapplyCastBar then ns.ReapplyCastBar(f) end -- (unless CineMode has it faded: Cast bar row)
+	elseif h.secret and ns.NO_SECRET_ALPHA and ns.NO_SECRET_ALPHA[f.GetName and f:GetName() or ""] then
+		f:SetAlpha(1) -- (its addon's own hook does math on what it's given: ElvUI's player frame)
 	else
 		f:SetAlpha(h.alpha)
 	end

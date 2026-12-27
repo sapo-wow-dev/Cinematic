@@ -12,6 +12,9 @@
 --             whole cast played, and its Camera eye's pretend cast: does the camera turn and zoom
 --   cast      YOUR TURN: your plain Hearthstone with the page's Camera off: the portal shows anyway (B63),
 --             the camera stays, the cast bar and tooltip fade, all back after
+--   secret    YOUR TURN: your plain Hearthstone with your player frame and a red square on the Hidden while
+--             teleporting list, both with an alpha that reads secret (B251: it stopped Cinematic): both gone during
+--             the cast, both back after, no error
 --   3 house   YOUR TURN, retail: Teleport Home from the Housing Dashboard, or
 --             visit a friend's house (or Skip step / "No cast bar"): which
 --             C_Housing calls are watched, every cast that starts, and
@@ -83,7 +86,9 @@ ns.TestKit.Define({
 	about = "every hearthstone toy and your house trip count as a Hearthstone (tele camera, Teleport Vision)",
 	needs = "a hearthstone toy off cooldown; on retail a house (yours or a friend's)",
 	settings = { "teleportVision", "teleportVisionPortal", "teleportVisionEdges", "teleportVisionCamera",
-		"teleportVisionScene", "teleportVisionHideCast", "cameraModes", "outsideCineTeleport", "outsideCineCameras" },
+		"teleportVisionScene", "teleportVisionHideCast", "cameraModes", "outsideCineTeleport", "outsideCineCameras",
+		"hiderSets" },
+	files = { "Atmosphere/DepartCast.lua", "Atmosphere/TeleportVision.lua", "Visions/FrameHider.lua" },
 	gamepad = false,
 	context = function()
 		return ("%d toys listed, house calls watched: %s"):format(#ns.HEARTH_ITEMS,
@@ -224,6 +229,72 @@ ns.TestKit.Define({
 			r:Verdict(lowest < 0.3, ("the cast bar faded out (lowest %.2f)"):format(lowest))
 			r:Sleep(3)
 			r:Verdict(not ns.TeleportVisionShown() and not ns.FrameHider.Held("teleport"), "all back after it")
+		end },
+		-- (B251: a player 2026-12-27 had FrameHider.lua:216 stop Cinematic in a Hearthstone cast. The alpha is made
+		-- secret as a Keep up slider makes it, by a power or health curve that answers the same all along.)
+		{ key = "secret", title = "your Hearthstone, frames with a secret alpha", run = function(r)
+			r:Set("teleportVision", true)
+			r:Set("teleportVisionPortal", true)
+			r:Set("teleportVisionCamera", false)
+			r:Set("teleportVisionHideCast", true)
+			r:Set("outsideCineTeleport", true) -- (the kit runs with CineMode off)
+			local probe = _G.CinematicHiderProbe
+			if not probe then
+				probe = CreateFrame("Frame", "CinematicHiderProbe", UIParent)
+				probe:SetSize(140, 140)
+				probe:SetPoint("LEFT", 60, 0)
+				local art = probe:CreateTexture(nil, "ARTWORK")
+				art:SetAllPoints()
+				art:SetColorTexture(1, 0.1, 0.1, 1)
+				hooksecurefunc(probe, "SetAlpha", function(self, alpha)
+					self.last = issecretvalue and issecretvalue(alpha) and "secret" or alpha
+				end)
+			end
+			probe:Show()
+			local function IsSecret(frame) return issecretvalue ~= nil and issecretvalue(frame:GetAlpha()) end
+			local made, err = pcall(function()
+				local curve = C_CurveUtil.CreateCurve()
+				curve:AddPoint(0, 1)
+				curve:AddPoint(1, 1)
+				for _, frame in ipairs({ probe, _G.PlayerFrame }) do
+					frame:SetAlpha(UnitPowerPercent("player", 0, false, curve))
+					if not IsSecret(frame) then frame:SetAlpha(UnitHealthPercent("player", true, curve)) end
+				end
+			end)
+			r:Log(("made secret: %s %s; square secret %s, player frame secret %s"):format(tostring(made), tostring(err),
+				tostring(IsSecret(probe)), tostring(IsSecret(_G.PlayerFrame))))
+			r:Set("hiderSets", { teleport = { "CinematicHiderProbe", "row:player" } })
+			-- (Not set up as the player's: no cast asked for, it would prove nothing.)
+			if not r:Verdict(IsSecret(probe) and IsSecret(_G.PlayerFrame), "setup: both alphas read secret")
+				or not r:Verdict(#ns.FrameHider.ListOf("teleport") >= 3 and ns.Setting("teleportVision") and true or false,
+					"setup: Teleport Vision armed, both on its list") then
+				probe:Hide()
+				return
+			end
+			r:Shot("before: the red square and your player frame up")
+			local before = ns.departCast
+			local woke, label = r:WaitFor("Cast your Hearthstone and let it take you", { buttons = { "Can't cast it" },
+				check = function() return ns.departCast and ns.departCast ~= before and not ns.departCast.done end })
+			if woke == "button" then
+				probe:Hide()
+				return r:Skip("you said: " .. tostring(label))
+			end
+			local cast = ns.departCast
+			r:Sleep(3.2)
+			local during, heldDuring = probe.last, ns.FrameHider.Held("teleport")
+			r:Shot("during the cast: no red square, no player frame, no cast bar")
+			r:WaitFor("Hands off: the cast ends by itself", { handsOff = true,
+				check = function() return cast.done or GetTime() > cast.endsAt + 3 end })
+			r:Sleep(4)
+			r:Log(("the cast: %s, done %s; square's last alpha during %s, after %s"):format(tostring(cast.kind),
+				tostring(cast.done), tostring(during), tostring(probe.last)))
+			r:Verdict(heldDuring, "the frames were still held 3 s into the cast (the loop hadn't failed)")
+			r:Verdict(during == 0, "the square was at 0 during the cast")
+			r:Verdict(probe.last == "secret", "the square got its own alpha back")
+			r:Verdict(cast.done == "gone", "the cast went through: " .. tostring(cast.done))
+			r:Verdict(not ns.FrameHider.Held("teleport") and not ns.TeleportVisionShown(), "nothing held after it")
+			r:Shot("after: the red square and your player frame back")
+			probe:Hide()
 		end },
 		{ key = "house", title = "a real house trip", run = function(r)
 			if #ns.houseCalls == 0 then return r:Skip("no C_Housing on this client") end
