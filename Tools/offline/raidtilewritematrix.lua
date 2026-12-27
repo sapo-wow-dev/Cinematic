@@ -132,6 +132,7 @@ Matrix.Run({
 		if fade == 1 then
 			return ("now=%.2f pass=%.2f up=%.2f ours=0 gone=%.2f"):format(value, value, value, base)
 		end
-		return ("now=%.2f pass=%.2f up=%.2f ours=1 gone=%.2f"):format(fade * base, fade * base, base, base)
+		-- (Up again: the member's own as last written, a secret 0.5 too, B228.)
+		return ("now=%.2f pass=%.2f up=%.2f ours=1 gone=%.2f"):format(fade * base, fade * base, value, base)
 	end,
 })

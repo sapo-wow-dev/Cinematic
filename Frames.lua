@@ -362,13 +362,13 @@ function ns.IgnoreOwnAlpha(frame, fn)
 	ns.ownAlphaIgnored[frame] = fn or nil
 end
 
--- (Second result: the alpha it set reads back secret.)
+-- (Second result: the alpha it set reads back secret; third: that alpha.)
 local function TakeOwnAlpha(entry)
 	local alpha = entry.frame:GetAlpha()
 	if issecretvalue and issecretvalue(alpha) then
 		-- (Not counted: a secret one reads secret each pass, not once per set.)
 		ReportOwnAlpha(entry, alpha, "seen")
-		return true, true
+		return true, true, alpha
 	elseif ns.ownAlphaIgnored[entry.frame] and ns.ownAlphaIgnored[entry.frame](alpha) then
 		return false
 	elseif math.abs(alpha - (entry.applied or -1)) > ALPHA_SLACK then
@@ -542,10 +542,32 @@ do
 	end
 end
 
+-- A raid tile fully up again after our fade: the alpha last set on it by the
+-- game or an addon goes back, once. It can be secret (out of range dimming),
+-- so it's kept as it came (ownKind: "alpha", or "bool" with
+-- SetAlphaFromBoolean's three). Left out, the last fade step stayed on it: a
+-- party frame at 25% through a fight, B228, a player 2026-12-27.
+-- (On ns: this file is at the 200 locals cap.)
+function ns.RestoreTileAlpha(entry)
+	local frame = entry.frame
+	entry.settingAlpha = true
+	if entry.ownKind == "bool" then
+		frame:SetAlphaFromBoolean(entry.ownValue, entry.ownYes, entry.ownNo)
+	else
+		frame:SetAlpha(entry.ownValue)
+	end
+	entry.settingAlpha = false
+	entry.applied = entry.baseAlpha or 1
+	entry.secretOwn = nil
+	entry.ourFade, entry.ownKind, entry.ownValue, entry.ownYes, entry.ownNo = nil, nil, nil, nil, nil
+	if ns.AlphaTrace then ns.AlphaTrace(entry, "ours", entry.applied) end
+	if ns.EntryDrawn then ns.EntryDrawn(entry) end
+end
+
 local function ApplyAlpha(entry)
-	local secret
+	local secret, own, _
 	if entry.ownAlpha then
-		secret = select(2, TakeOwnAlpha(entry))
+		_, secret, own = TakeOwnAlpha(entry)
 	end
 	local visual = VisualAlpha(entry)
 	-- (Opacity while hidden: from its floor up, ns.UpdateHiddenFloor. Not a
@@ -558,8 +580,17 @@ local function ApplyAlpha(entry)
 	-- fully up it's left as it is (written over, every member looked in range).
 	-- So is a hooked addon frame's secret alpha that the addon set itself
 	-- since our last write (secretOwn: see ns.OnOwnBoolAlpha).
-	if not (secret and visual == 1 and (LOOSE_PART_GROUPS[entry.group] or entry.secretOwn)) then
+	-- (A raid tile's first step down: its own secret alpha is kept for then,
+	-- ns.RestoreTileAlpha. ourFade: the alpha on it now is our fade's.)
+	if LOOSE_PART_GROUPS[entry.group] and visual < 1 and not entry.ourFade then
+		entry.ourFade = true
+		if secret and not entry.ownKind then entry.ownKind, entry.ownValue = "alpha", own end
+	end
+	if visual == 1 and entry.ourFade and entry.ownKind then
+		ns.RestoreTileAlpha(entry)
+	elseif entry.ourFade or not (secret and visual == 1 and (LOOSE_PART_GROUPS[entry.group] or entry.secretOwn)) then
 		entry.secretOwn = nil
+		if visual == 1 then entry.ourFade = nil end
 		entry.applied = visual * (entry.baseAlpha or 1)
 		-- (The cast bar while it shows Fishing is kept hidden: hideFishingCastBar, Camera.)
 		if entry.frame.cinematicFishingHidden then
@@ -886,9 +917,10 @@ local OnOwnSetAlpha = ns.Profiled("Own SetAlpha hook", function(frame, alpha)
 	end
 	if not (issecretvalue and issecretvalue(alpha)) then
 		entry.baseAlpha = alpha
-		entry.secretOwn = nil
+		entry.secretOwn, entry.ownKind = nil, nil
 	else
 		entry.secretOwn = true
+		entry.ownKind, entry.ownValue = "alpha", alpha
 	end
 	-- (A secret one isn't kept: every read of applied is a subtraction from a
 	-- plain alpha, and ApplyAlpha leaves it be at full, so a secret kept here
@@ -904,13 +936,14 @@ end)
 -- every tick (out-of-range party members, a player's clip 2026-11-18). While
 -- we fade it, ours goes straight back on. (On ns: this file is at the 200
 -- locals cap.)
-ns.OnOwnBoolAlpha = ns.Profiled("Own SetAlphaFromBoolean hook", function(frame)
+ns.OnOwnBoolAlpha = ns.Profiled("Own SetAlphaFromBoolean hook", function(frame, value, yes, no)
 	local entry = alphaHooked[frame]
 	if not entry or entry.settingAlpha or (entry.gameTile and VisualAlpha(entry) >= 1) then
 		return
 	end
 	if ns.AlphaTrace then ns.AlphaTrace(entry, "SetAlphaFromBoolean", "secret") end
 	entry.secretOwn = true
+	entry.ownKind, entry.ownValue, entry.ownYes, entry.ownNo = "bool", value, yes, no
 	ApplyAlpha(entry)
 end)
 

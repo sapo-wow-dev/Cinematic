@@ -565,7 +565,11 @@ local function Scan()
 	settingPart = true -- (not put back by ReassertPart)
 	for frame in pairs(touched) do
 		if not still[frame] then
-			if Free(frame) then pcall(frame.SetAlpha, frame, 1) end
+			if Free(frame) then
+				pcall(frame.SetAlpha, frame, 1)
+			else
+				managed[frame].ownKind = nil -- (faded now: ours isn't what goes back as it comes up, Frames.lua)
+			end
 			touched[frame] = nil
 		end
 	end

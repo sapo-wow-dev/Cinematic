@@ -25,6 +25,7 @@
 --   7 join      you join a group: how the game counts it in, and that each step of it is you joining
 --   8 changes   in that group, hidden frames: each kind of change with its tick on, off, the page off, a set time
 --   9 invite    you invite someone (you start a group), then they invite you (you join one): a second player
+--   10 backup   hidden frames come all the way back up: three fade times, then as a fight starts (B228)
 -- "partyflicker 3 5": only those. Into CinematicDB.partyFlickerTestLog.
 -- Dev copy only (CinematicDev.toc).
 local _, ns = ...
@@ -737,6 +738,138 @@ function reveal.Changes(r)
 	r:Set("groupRevealTime", 0)
 end
 
+-- Step 10, "backup" (B228, a player 2026-12-27: party frames at 25% through a
+-- fight): a member whose alpha reads secret kept our last fade step. The last
+-- write on each frame is kept by a hook: once up it must be the member's own
+-- (secret, a secret bool, or a plain 1, 0.5 or base), never a step of ours.
+-- Offline: Tools/offline/raidtilebackup.lua, partybackupkit.lua.
+local back = { last = {}, hooked = {}, LISTS = { "cineShow", "quietShow", "camShow", "enemyShow", "friendlyShow",
+	"groupShow", "instanceShow", "worldShow", "cityShow" } }
+function back.Hook(frame)
+	if back.hooked[frame] then return end
+	back.hooked[frame] = true
+	back.last[frame] = {}
+	hooksecurefunc(frame, "SetAlpha", function(self, value)
+		local last = back.last[self]
+		last.bool, last.value = false, value
+	end)
+	if type(frame.SetAlphaFromBoolean) == "function" then
+		hooksecurefunc(frame, "SetAlphaFromBoolean", function(self) back.last[self].bool = true end)
+	end
+end
+-- (Whether each frame ended at its own alpha, each one's line in the log.)
+function back.Check(r, label)
+	local good, count, secrets = 0, 0, 0
+	for _, frame in ipairs(tiles.Find()) do
+		local entry, last = tiles.Entry(frame), back.last[frame]
+		if entry and last then
+			count = count + 1
+			if Secret(frame:GetAlpha()) then secrets = secrets + 1 end
+			local own = last.bool or Secret(last.value)
+			if not own and type(last.value) == "number" then
+				for _, right in ipairs({ 1, 0.5, entry.baseAlpha or 1 }) do
+					own = own or math.abs(last.value - right) < 0.005
+				end
+			end
+			own = own and entry.alpha == 1
+			if own then good = good + 1 end
+			r:Log(("  %s: %s (%s) fade %s, last set %s, reads %s: %s"):format(label, Label(frame), tostring(UnitOf(frame)),
+				Num(entry.alpha), last.bool and "a secret bool" or Num(last.value), Num(frame:GetAlpha()),
+				own and "its own" or "NOT its own"))
+		end
+	end
+	r:Verdict(count >= 2 and good == count, ("%s: %d of %d frames all the way up (%d read secret)"):format(label, good,
+		count, secrets))
+	return secrets
+end
+function back.Force(state)
+	ns.db.frameForce.raidplayers = state
+	if ns.db.frameForceAt then ns.db.frameForceAt.raidplayers = state and GetTime() or nil end
+	ns.RefreshFrameForce()
+end
+function back.Wait(r, seconds, check)
+	local stop = GetTime() + seconds
+	while not check() and GetTime() < stop do r:Sleep(0.05) end
+	return check()
+end
+function back.AllUp()
+	local found = tiles.Find()
+	for _, frame in ipairs(found) do
+		local entry = tiles.Entry(frame)
+		if not entry or entry.alpha < 1 then return false end
+	end
+	return #found >= 2
+end
+function back.Holder()
+	local holder = _G.CompactPartyFrame
+	return holder and not (holder.IsForbidden and holder:IsForbidden()) and holder or nil
+end
+function back.Step(r)
+	if not (ns.db.frameForce and ns.RefreshFrameForce) then return r:Fail("the Players row can't be hidden here") end
+	if #tiles.Find() < 2 then
+		local _, label = r:WaitFor("Join a party, raid-style party frames on (on retail, a follower dungeon works). " ..
+			"It goes on by itself.", { check = function() return #tiles.Find() >= 2 end, buttons = { "Can't do it" } })
+		if label == "Can't do it" then return r:Skip("no party with raid-style frames") end
+	end
+	if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("still in a fight") end
+	r:Keep("cineWas", CineOn())
+	if not CineOn() and Cinematic_ToggleCineMode then pcall(Cinematic_ToggleCineMode) end
+	r:Keep("force:raidplayers", ns.db.frameForce.raidplayers)
+	for _, key in ipairs({ "mouseover", "handleFrames", "showInParty", "showInRaid", "raidStylePartySame" }) do
+		if ns.db[key] ~= true then r:Set(key, true) end
+	end
+	r:Set("fadeOutTime", 0.3)
+	for _, frame in ipairs(tiles.Find()) do back.Hook(frame) end
+	r:Log(("%d frames, CineMode %s, Heal Vision %s, BetterBlizzFrames %s"):format(#tiles.Find(), tostring(CineOn()),
+		tostring(ns.HealVisionActive and ns.HealVisionActive()), tostring(Loaded("BetterBlizzFrames"))))
+	r:Shot("the party frames before", { behind = back.Holder() })
+	r:Prompt("Hands off, mouse away from the party frames: they go and come back a few times", nil, 40, nil, true)
+	local secrets = 0
+	for _, time in ipairs({ 0.1, 0, 0.2 }) do
+		r:Set("fadeInTime", time)
+		for try = 1, 2 do
+			back.Force("hide")
+			if not back.Wait(r, 8, tiles.Settled) then return r:Fail("the frames didn't hide in 8 s") end
+			r:Sleep(0.3)
+			back.Force("show")
+			back.Wait(r, 5, back.AllUp)
+			secrets = secrets + back.Check(r, ("fade in %.1f s, time %d"):format(time, try))
+		end
+		r:Shot(("back up, fade in %.1f s"):format(time), { behind = back.Holder() })
+	end
+	-- (All plain: the case the player had never came up, so nothing is proven by the checks.)
+	if secrets == 0 then r:Skip("no frame's alpha read secret: the player's case didn't come up") end
+	-- The player's own case: hidden out of a fight by the rows, up as one starts.
+	r:Set("combatFadeInTime", 0.1)
+	for _, list in ipairs(back.LISTS) do
+		local copy = {}
+		for key, value in pairs(ns.db[list] or {}) do copy[key] = value end
+		copy.raidplayers = false
+		r:Set(list, copy)
+	end
+	local rules = {}
+	for key, value in pairs(ns.db.frameRules or {}) do rules[key] = value end
+	rules.raidplayers = nil
+	r:Set("frameRules", rules)
+	local fight = {}
+	for key, value in pairs(ns.db.combatShow or {}) do fight[key] = value end
+	fight.raidplayers = true
+	r:Set("combatShow", fight)
+	back.Force(nil)
+	local till = GetTime() + 30
+	r:WaitFor("Hands off, mouse away from the party frames: hiding them", { handsOff = true, seconds = 30,
+		check = function() return tiles.Settled() or GetTime() > till end })
+	if not tiles.Settled() then return r:Fail("the frames didn't hide out of a fight in 30 s: the fight can't tell") end
+	r:Shot("hidden before the fight")
+	if not ns.TestSteps.Need(r, "fight", { ask = "Start a fight with your group. It goes on by itself." }) then
+		return r:Skip("no fight")
+	end
+	back.Wait(r, 3, back.AllUp)
+	back.Check(r, "as the fight starts")
+	r:Shot("in the fight", { behind = back.Holder() })
+	if InCombatLockdown() then back.Check(r, "later in the fight") end
+end
+
 ns.TestKit.Define({
 	name = "partyflicker",
 	key = "partyFlickerTest",
@@ -746,7 +879,7 @@ ns.TestKit.Define({
 	gamepad = false,
 	cineMode = true, -- (it switches CineMode for each step itself)
 	cvars = { "raidFramesDisplayBuffs", "raidFramesDisplayDebuffs", "useCompactPartyFrames", "raidOptionDisplayPets" },
-	files = { "Frames.lua", "Support/DaylightUI.lua" },
+	files = { "Frames.lua", "Visions/HealVisionFrames.lua", "Support/DaylightUI.lua" },
 	context = function()
 		local addons = {}
 		for _, name in ipairs(ADDONS) do
@@ -794,5 +927,7 @@ ns.TestKit.Define({
 		{ key = "join", title = "you join a group", run = function(r) reveal.Join(r) end },
 		{ key = "changes", title = "someone joins or leaves, each setting", run = function(r) reveal.Changes(r) end },
 		{ key = "invite", title = "you invite someone, then they invite you", run = function(r) reveal.Invite(r) end },
+		{ key = "backup", title = "hidden frames come all the way back up",
+			proven = "q9133 (retail): 5 of 5 frames full after fades of 0, 0.1 and 0.2 s and as a fight starts", run = back.Step },
 	},
 })
