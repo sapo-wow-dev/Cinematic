@@ -17,7 +17,7 @@ ns.Module("style", function() -- (the rest of this file: only with Style loaded,
 ns.DEFAULTS.nameTheme = "game"
 -- (The dropped theme you had, once you pick another: its card stays. "none".)
 ns.DEFAULTS.nameThemeKept = "none"
--- (Service NPCs' Show as it was before Cinematic turned their names on. "none".)
+-- (Service NPCs' Show as it was before Cinematic turned their names on, which it did 2026-12-25 to 27. "none".)
 ns.DEFAULTS.nameServiceShowKept = "none"
 -- (Text picked for NPC titles while the theme gives icons: till that theme is picked again.)
 ns.DEFAULTS.nameServiceTextOwn = false
@@ -164,10 +164,10 @@ function ns.NameThemePicked()
 	if db.nameTheme == "cinematic" then return "cinematic" end
 	return Dropped(db.nameTheme or ns.DEFAULTS.nameTheme) and "yours" or "game"
 end
--- What picking a card writes ({ key, value }...; nil: it's picked already), one Undo for all of it. Cinematic
--- turns service NPCs' names on where only their titles showed (an icon alone has no name beside it); another
--- card puts that back, unless Show was changed by hand since (Options.lua clears nameServiceShowKept).
--- It always brings its icons too: Text picked for NPC titles is cleared, picked already or not (2026-12-27).
+-- What picking a card writes ({ key, value }...; nil: it's picked already), one Undo for all of it. Whether
+-- service NPCs' names show stays as you have it (the user, 2026-12-27; Cinematic turned them on till then: another
+-- card still puts that back, unless Show was changed by hand since, which clears nameServiceShowKept).
+-- Cinematic always brings its icons: Text picked for NPC titles is cleared, picked already or not (2026-12-27).
 function ns.NameThemeWrites(card)
 	local db, key = ns.db, card
 	local texted = card == "cinematic" and db.nameServiceTextOwn
@@ -179,10 +179,6 @@ function ns.NameThemeWrites(card)
 	if card ~= "yours" and yours and db.nameThemeKept ~= yours then writes[#writes + 1] = { "nameThemeKept", yours } end
 	if card == "cinematic" then
 		if texted then writes[#writes + 1] = { "nameServiceTextOwn", false } end
-		if db.nameServiceShow == "title" then
-			writes[#writes + 1] = { "nameServiceShow", "name" }
-			writes[#writes + 1] = { "nameServiceShowKept", "title" }
-		end
 	elseif (db.nameServiceShowKept or "none") ~= "none" then
 		if db.nameServiceShow == "name" then writes[#writes + 1] = { "nameServiceShow", db.nameServiceShowKept } end
 		writes[#writes + 1] = { "nameServiceShowKept", "none" }

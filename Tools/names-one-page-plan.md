@@ -96,7 +96,9 @@ three-distance stage picture is Forever's only.
   Game or Cinematic keeps the old choice in `nameThemeKept`, so the card stays and they can go back.
 - **Picking a theme changes `nameTheme`,** and Cinematic one more thing, next. Changes you made yourself stay on top, and the cards are
   drawn with them, so a card shows what you'd get.
-- **Picking Cinematic turns service NPCs' names on** (decided 2026-12-25): Titles only on the Show tab becomes Names and titles
+- **Picking a theme leaves service NPCs' names as they are** (decided 2026-12-27, in place of the next line): NPC titles has a Name row,
+  Show or Hide, the same setting as Service NPCs' Show. With Hide the preview shows the icon or title alone. Brackets only with Text.
+- **Until 2026-12-27, picking Cinematic turned service NPCs' names on** (decided 2026-12-25): Titles only on the Show tab becomes Names and titles
   (`nameServiceShow = "name"`), so the icon has its name beside it.
   - It happens only on a pick on this page, never from an update, a profile or a shared code.
   - One Undo puts back the theme and Titles only together.

@@ -316,9 +316,9 @@ function MAKE.name(box)
 	local sample = ns.MakeNameSample(unit)
 	return unit, function()
 		local room = Spot("name")[3]
-		local w, h, shift, lined = ns.DrawNameSample(sample, "ServiceNPCs", { px = 17 })
+		local w, h, shift, lined = ns.DrawNameSample(sample, "ServiceNPCs", { px = 17, shown = true })
 		if w > room then -- (a long one, Russian: smaller)
-			w, h, shift, lined = ns.DrawNameSample(sample, "ServiceNPCs", { px = math.max(10, math.floor(17 * room / w)) })
+			w, h, shift, lined = ns.DrawNameSample(sample, "ServiceNPCs", { px = math.max(10, math.floor(17 * room / w)), shown = true })
 		end
 		sample.text:ClearAllPoints()
 		if shift > 0 and not lined then

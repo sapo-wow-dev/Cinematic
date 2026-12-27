@@ -343,7 +343,7 @@ ns.TestKit.Define({
 			local steps, before = #ns.Studio.hist, Snap()
 			Shown(P).cards[2]:Click()
 			r:Sleep(0.5)
-			r:Verdict(ns.db.nameTheme == "cinematic" and ns.db.nameServiceShow == "name", "Cinematic picked, service NPCs' names on")
+			r:Verdict(ns.db.nameTheme == "cinematic" and ns.db.nameServiceShow == "title", "Cinematic picked, service NPCs' names left hidden")
 			P.Home()
 			r:Sleep(0.3)
 			r:Shot("Cinematic, the first page", { behind = _G.SettingsPanel })

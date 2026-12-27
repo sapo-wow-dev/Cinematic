@@ -372,7 +372,11 @@ function ROWS.line2More()
 		Percent("Line2ShadowAlpha", "Shadow strength", 0, 100, 5, { has = function(row) return not Match(row) and Value(row.r, "Line2Shadow") == true end }) }
 end
 function ROWS.titles()
-	return { Seg(nil, "Show as", { { false, "Text" }, { true, "Icon" } }, { now = function() return Fields.ICONS.get() end,
+	-- (Name: Nameplates & Names' Show for service NPCs, the same setting. UI/ShowHeads.lua.)
+	return { Seg(nil, "Name", { { "name", "Show" }, { "title", "Hide" } }, { key = "nameServiceShow", writes = function(_, value)
+			return { { "nameServiceShow", value }, { "nameServiceShowKept", "none" } }
+		end }),
+		Seg(nil, "Show as", { { false, "Text" }, { true, "Icon" } }, { now = function() return Fields.ICONS.get() end,
 			-- (On a theme that gives icons, Text is a pick of its own: NameThemes.lua's nameServiceTextOwn.)
 			writes = function(_, value)
 				local theme = ns.NameThemeNow()
@@ -382,7 +386,7 @@ function ROWS.titles()
 			end }),
 		Percent(nil, "Icon size", 50, 200, 5, { key = "nameServiceIconScale", has = function() return Fields.ICONS.get() end }),
 		Seg(nil, "Brackets", { { "never", "Never" }, { "name", "With name" }, { "always", "Always" } },
-			{ now = function() return Fields.BRACKETS.get() end, writes = function(_, value)
+			{ has = function() return not Fields.ICONS.get() end, now = function() return Fields.BRACKETS.get() end, writes = function(_, value)
 				return { { "nameServiceBrackets", value == "always" }, { "nameServiceBracketsWithName", value ~= "never" } }
 			end }) }
 end
@@ -586,7 +590,7 @@ local function Lay(host, lines, width, height, top)
 			local w, h = 0, 0
 			for _, row in ipairs(line) do
 				n = n + 1
-				local uw, uh = Size(Unit(host, n), row, { fit = fit })
+				local uw, uh = Size(Unit(host, n), row, { fit = fit, shown = true })
 				w, h = w + uw, math.max(h, uh)
 			end
 			line.w, line.h = w, h
@@ -660,9 +664,14 @@ local function DrawStage()
 		fit = LayFar(stage)
 	else
 		local unit = Unit(stage, 1)
-		local w, h = Size(unit, Shown(), { always = true })
+		-- (A hidden name is still drawn where its own look is changed: it comes up on your target.)
+		local opts = { always = true, shown = view.t == "titles" }
+		local w, h = Size(unit, Shown(), opts)
 		fit = math.min(1, (WIDTH - 60) / math.max(1, w), (STAGE - 44) / math.max(1, h))
-		if fit < 1 then h = select(2, Size(unit, Shown(), { always = true, fit = fit })) end
+		if fit < 1 then
+			opts.fit = fit
+			h = select(2, Size(unit, Shown(), opts))
+		end
 		Place(unit, WIDTH / 2, (STAGE - h) / 2 + 3)
 		HideFrom(stage, 2)
 	end
@@ -988,11 +997,11 @@ local function Record(kit, content)
 	for _, row in ipairs(ns.NAME_ROWS) do
 		for _, key in ipairs(ns.NameRowKeys(row.key)) do kit.RecordKey(content, key) end
 	end
-	for _, key in ipairs({ "nameTheme", "nameThemeKept", "nameServiceTextOwn", "nameServiceIcons", "nameServiceIconScale",
+	for _, key in ipairs({ "nameTheme", "nameThemeKept", "nameServiceShow", "nameServiceTextOwn", "nameServiceIcons", "nameServiceIconScale",
 		"nameServiceBrackets", "nameServiceBracketsWithName", "plateNameShadowX", "plateNameShadowY", "plateNameHideDelay",
 		"plateNameFadeTime", unpack(FOREVER and { "plateNameSizeBy", "plateNameFarStep", "plateNameCloseY", "plateNameFarY",
 			"plateNameCloseSize", "plateNameFarSize" } or { "plateNameY", "plateNameFixedSize", "plateNameFarStep" }) }) do kit.RecordKey(content, key) end
-	-- (Names turned on by the Cinematic theme go with it: back as they were, unless Show was changed since.)
+	-- (Names the Cinematic theme turned on, till 2026-12-27, go with it: back as they were, unless Show was changed since.)
 	kit.OnReset(content, function()
 		local db = DB()
 		if (db.nameServiceShowKept or "none") ~= "none" and db.nameTheme ~= "cinematic" then

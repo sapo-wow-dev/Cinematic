@@ -228,20 +228,56 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					if t == "effects" then for part, line in pairs(page.lines) do Try(where .. " " .. part, function() line.switch:Click() end) end end
 					UseRows(where)
 					if t == "line2More" or t == "band" or t == "titles" or t == "icons" then
-						local frame = page.box.rows[t == "band" and 4 or (t == "titles" or t == "icons") and 1 or 2]
-						if t == "titles" then frame.control.buttons[2]:Click() else frame.control:Click() end
+						local frame = page.box.rows[t == "band" and 4 or t == "icons" and 1 or 2]
+						-- (Show as: the other one, Text's rows and Icon's.)
+						if t == "titles" then frame.control.buttons[ns.NameServiceIcons() and 1 or 2]:Click() else frame.control:Click() end
 						UseRows(where .. ", turned")
 					end
 					for key in pairs(db) do if type(key) == "string" and (key:find("^nameLook") or key:find("^plateName%u") and ns.DEFAULTS[key] == "inherit") then db[key] = nil end end
 				end
 			end
 		end
-		-- Themes: a card picked, names on with Cinematic, one Undo for both; Yours.
+		-- NPC titles: the preview shows what Name, Show as and Brackets say; the kind's own look page the name still.
+		db.nameServiceBrackets, db.nameServiceBracketsWithName = false, true
+		for _, theme in ipairs({ "game", "cinematic" }) do
+			for _, show in ipairs({ "name", "title" }) do
+				for _, icon in ipairs({ true, false }) do
+					db.nameTheme, db.nameServiceShow, db.nameServiceIcons, db.nameServiceTextOwn = theme, show, icon, not icon
+					local where = ("titles, %s, %s, %s"):format(theme, show, icon and "icon" or "text")
+					local page = Open("titles")
+					P.who = "ServiceNPCs"
+					P.Draw()
+					local function Drawn(unit)
+						local text, line = unit.sample.text:GetText() or "", unit.sample.line:GetText() or ""
+						return (text:find("|T", 1, true) and "icon" or text) .. "/" .. (line:find("|T", 1, true) and "icon" or line)
+					end
+					local want = show == "name" and "Innkeeper Allison/" .. (icon and "icon" or "<Innkeeper>") or (icon and "icon/" or "Innkeeper/")
+					Check(Drawn(P.stage.units[1]) == want, where .. ": the preview", Drawn(P.stage.units[1]) .. ", wanted " .. want)
+					local shown = {}
+					for _, frame in ipairs(page.box.rows) do if frame:IsShown() then shown[#shown + 1] = frame.row.l end end
+					Check(table.concat(shown, ",") == "Name,Show as," .. (icon and "Icon size" or "Brackets"), where .. ": its rows", table.concat(shown, ","))
+					Open("name", "ServiceNPCs")
+					Check((P.stage.units[1].sample.text:GetText() or "") == "Innkeeper Allison", where .. ": its own look still drawn on the name")
+					Open("home")
+					for _, unit in ipairs(P.stage.units) do
+						if unit:IsShown() and unit.row == "ServiceNPCs" then Check(Drawn(unit) == want, where .. ": the first page", Drawn(unit)) end
+					end
+				end
+			end
+		end
+		-- (The Name row: the same setting as Show, one Undo, and no old "put back" left.)
+		db.nameServiceShow, db.nameServiceShowKept = "name", "title"
+		local rows = Open("titles").box.rows
+		Try("Name > Hide", function() rows[1].control.buttons[2]:Click() end, function()
+			Check(db.nameServiceShow == "title" and db.nameServiceShowKept == "none", "Name > Hide: Titles only")
+		end)
+		db.nameServiceShowKept = "none"
+		-- Themes: a card picked, names left as they are, one Undo; Yours.
 		db.nameTheme, db.nameServiceShow, db.nameServiceIcons, db.nameServiceTextOwn = "game", "title", false, false
 		local page = Open("theme")
 		Check(#page.cards == 2 or not page.cards[3]:IsShown(), "two cards")
 		Check(page.cards[1].on and not page.cards[2].on, "Game picked")
-		Try("Cinematic's card", function() page.cards[2]:Click() end, function() Check(page.cards[2].on and db.nameServiceShow == "name", "Cinematic picked, names on") end)
+		Try("Cinematic's card", function() page.cards[2]:Click() end, function() Check(page.cards[2].on and db.nameServiceShow == "title", "Cinematic picked, names left hidden") end)
 		-- (Text picked on Cinematic: its card, clicked again, brings the icons back.)
 		db.nameTheme, db.nameServiceTextOwn = "cinematic", true
 		P.Draw()

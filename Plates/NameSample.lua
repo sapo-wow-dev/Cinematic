@@ -73,7 +73,8 @@ function ns.MakeNameSample(parent)
 end
 
 -- Draws a sample of a row's name. opts (all may be left out): px (the size on screen in place of the row's), fit
--- (everything times it), always (a line under it even where the kind has none, to see its look). Gives its
+-- (everything times it), always (a line under it even where the kind has none, to see its look), shown (a service
+-- NPC with its name hidden, nameServiceShow: its icon or title alone, drawn in the name's own text). Gives its
 -- width, its height, how far left of the name's middle its own middle is (an icon in front), and whether a line's
 -- under the name.
 function ns.DrawNameSample(sample, row, opts)
@@ -116,6 +117,13 @@ function ns.DrawNameSample(sample, row, opts)
 		or opts.always and L[info.foe and "Guild" or "Stable Master"]) or nil
 	local below
 	line:ClearAllPoints()
+	-- (Its name hidden: the line takes the name's place, so whoever places the name places it.)
+	local alone = opts.shown and info.title and db.nameServiceShow == "title" and (icon or under) and true or false
+	if alone then
+		line:SetText("")
+		ns.SetTextRim(line, nil)
+		line, front = text, false
+	end
 	ns.SetTextRim(line, nil)
 	if icon then
 		ns.SetPlateNameFont(line, object, file, size, 1, flags)
@@ -123,10 +131,14 @@ function ns.DrawNameSample(sample, row, opts)
 		line:SetTextColor(1, 1, 1)
 		line:SetAlpha(1)
 		line:SetText(icon)
-		if front then line:SetPoint("RIGHT", text, "LEFT", -ICON_GAP * unit, 0) else line:SetPoint("TOP", text, "BOTTOM", 0, -1) end
+		if front then
+			line:SetPoint("RIGHT", text, "LEFT", -ICON_GAP * unit, 0)
+		elseif not alone then
+			line:SetPoint("TOP", text, "BOTTOM", 0, -1)
+		end
 		below = { width = iconPx, height = iconPx, side = front and ICON_GAP * unit or nil }
 	elseif under then
-		line:SetPoint("TOP", text, "BOTTOM", 0, -1)
+		if not alone then line:SetPoint("TOP", text, "BOTTOM", 0, -1) end
 		local lineLook = ns.NameLine2Look(S)
 		local lineFile, lineOutline, lineRim = nameFile, outline, rim
 		local shadow, shadowAlpha = S("Shadow"), S("ShadowAlpha")
@@ -148,8 +160,8 @@ function ns.DrawNameSample(sample, row, opts)
 		else
 			line:SetTextColor(r, g, b)
 		end
-		-- (Brackets as Service NPCs' Brackets pick, under a name; a guild's always.)
-		local brackets = not info.title or (db.nameServiceBrackets or db.nameServiceBracketsWithName)
+		-- (Brackets as Service NPCs' Brackets pick, under a name or alone; a guild's always.)
+		local brackets = not info.title or db.nameServiceBrackets or not alone and db.nameServiceBracketsWithName
 		line:SetText(brackets and ("<" .. under .. ">") or under)
 		line:SetAlpha(styled and lineLook.alpha or 1)
 		if lineRim then ns.SetTextRim(line, lineOutline, Color(lineLook.colorSetting)) end
@@ -158,6 +170,7 @@ function ns.DrawNameSample(sample, row, opts)
 		line:SetPoint("TOP", text, "BOTTOM", 0, -1)
 		line:SetText("")
 	end
+	if alone then width, height, below = below.width, below.height, nil end
 	-- A player's class and role icon in front.
 	local ahead
 	local players = styled and info.class and ns.NameIconsFor
@@ -176,6 +189,15 @@ function ns.DrawNameSample(sample, row, opts)
 	end
 	if styled then
 		ns.DressNameParts(sample.owner, sample, text, width, height, S, Color, below, ahead)
+		-- (Round the name only: gone with the name.)
+		if alone and S("GlowAround") == "name" then
+			sample.glow:Hide()
+			if sample.glow2 then sample.glow2:Hide() end
+		end
+		if alone and S("BackAround") == "name" then
+			sample.back:Hide()
+			for _, edge in ipairs(sample.edges or {}) do edge:Hide() end
+		end
 	else
 		for _, piece in ipairs({ sample.glow, sample.back, sample.glow2 or false }) do if piece then piece:Hide() end end
 		for _, edge in ipairs(sample.edges or {}) do edge:Hide() end

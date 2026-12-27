@@ -1,8 +1,8 @@
 -- The name themes of Name Style's one page (Plates/NameThemes.lua; plan Tools/names-one-page-plan.md):
 --   python -I Tools/offline/run.py Tools/offline/namethemepick.lua [forever|retail] < /dev/null
 -- 1 what each kind of name looks like on Cinematic, its icon's place, and that Game is the game's look
--- 2 picking a card: service NPCs' names turned on with Cinematic, back with Undo, Game or Yours, left alone
---   once Show was changed by hand; the Yours card
+-- 2 picking a card: service NPCs' names stay as they are (Cinematic turned them on till 2026-12-27: another card
+--   still puts those back, unless Show was changed by hand); the Yours card
 -- 3 the update: "main" written in every saved copy that left the theme out, once; never for a new install
 -- luacheck: push ignore 111 112 113 121 122
 local client = arg and arg[1] or "forever"
@@ -89,23 +89,27 @@ local function Start(theme, show)
 end
 Start("game", "title")
 local Undo = Pick("cinematic")
-Check("Cinematic turns names on", db.nameTheme .. " " .. db.nameServiceShow, "cinematic name")
+Check("Cinematic leaves names hidden", db.nameTheme .. " " .. db.nameServiceShow .. " " .. db.nameServiceShowKept, "cinematic title none")
 Undo()
 Check("Undo puts both back", db.nameTheme .. " " .. db.nameServiceShow .. " " .. db.nameServiceShowKept, "game title none")
 Pick("cinematic")
 Pick("game")
-Check("Game puts Titles only back", db.nameTheme .. " " .. db.nameServiceShow .. " " .. db.nameServiceShowKept, "game title none")
+Check("Game after it: still hidden", db.nameTheme .. " " .. db.nameServiceShow .. " " .. db.nameServiceShowKept, "game title none")
 Start("game", "name")
 Pick("cinematic")
 Pick("game")
 Check("names were on: they stay on", db.nameServiceShow .. " " .. db.nameServiceShowKept, "name none")
-Start("game", "title")
-Pick("cinematic")
-db.nameServiceShow, db.nameServiceShowKept = "title", "none" -- (by hand, Options.lua's Show list)
+-- (Names Cinematic turned on before 2026-12-27: kept on it, back with Game.)
+Start("cinematic", "name")
+db.nameServiceShowKept = "title"
+Check("names it turned on before: nothing changes on it", ns.NameThemeWrites("cinematic"), nil)
+Pick("game")
+Check("names it turned on before: back with Game", db.nameServiceShow .. " " .. db.nameServiceShowKept, "title none")
+Start("cinematic", "name")
+db.nameServiceShow, db.nameServiceShowKept = "title", "none" -- (by hand: the Name row, or Show on Nameplates & Names)
 Pick("game")
 Check("Show set back by hand stays", db.nameServiceShow, "title")
-Start("game", "title")
-Pick("cinematic")
+Start("cinematic", "title")
 db.nameServiceShow, db.nameServiceShowKept = "name", "none"
 Pick("game")
 Check("Names picked by hand stay", db.nameServiceShow, "name")
