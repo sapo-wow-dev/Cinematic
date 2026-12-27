@@ -11,6 +11,9 @@
 --   8 bar     Honor's steel on your real action bar 1, a button held down, then None; what a block in a fight would come from
 --   9 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
 --   10 small   Honor's target of target and party pet on a board, beside the game's
+--   12 warrior  the war blade on your player frame: beside the game's, faded, low, a long name, what it meets, what it costs, None
+--   13 warriortile its tile on the page, clicked
+--   14 warriorfight a few seconds of a real fight with it on: one easy mob, then None
 --   11 panels  the rest of the screen in steel: bars, minimap, cast bar, bags, a window, a tooltip; then None, every color back
 -- Your style is put back at the end (the kit's undo). Into CinematicDB.themesTwoTestLog. Dev copy only.
 local _, ns = ...
@@ -101,7 +104,7 @@ ns.TestKit.Define({
 	title = "Themes 2.0 art",
 	gamepad = false,
 	about = "the crests drawn on a board and on your player frame, screenshots, nothing to do",
-	files = { "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoPanels.lua", "Dev/ThemesTwoTest.lua" },
+	files = { "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoPanels.lua", "Dev/ThemesTwoTest.lua" },
 	context = function()
 		return ("Themes 2.0: %d looks, style theme %s"):format(#ns.THEMES_TWO, tostring(ns.db.styleTheme))
 	end,
@@ -555,6 +558,143 @@ ns.TestKit.Define({
 			r:Verdict(not Panels.State() and left == 0, ("None: every color is the game's again (%d not)"):format(left))
 			r:Sleep(0.5)
 			r:Shot("screen, none")
+		end },
+		{ key = "warrior", title = "Warrior on your player frame",
+			proven = "q9b97 (2026-12-26): as the picture, texts readable, even fades, low bars, None", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+			r:Keep("snapshot", ns.StyleSnapshot())
+			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+			ns.ApplyStyleTheme("game", true)
+			CinematicDB.devThemesTwo = {}
+			ns.ApplyThemesTwo()
+			r:Sleep(1)
+			local frame, Warrior = _G.PlayerFrame, ns.ThemesTwoWarrior
+			r:Shot("the game's frame", { behind = frame, pad = 60 })
+			CinematicDB.devThemesTwo = { theme = "warrior", tune = {} }
+			local ok, why = ns.ApplyThemesTwo()
+			local mine, on, own = Warrior.State()
+			if not (ok and on) then return r:Fail("Warrior didn't go on: " .. tostring(why)) end
+			r:Sleep(0.5)
+			-- (Its fade reads nil or secret once CineMode has faded it, rule forever.alpha.secret-sticks: the shot shows it then.)
+			local alpha = Steps.Num(frame:GetEffectiveAlpha())
+			r:Log("your frame's fade reads " .. Steps.Show(frame:GetEffectiveAlpha()))
+			r:Verdict(mine:IsVisible() and (alpha == nil or alpha > 0.9), "the sword is on, and your frame isn't faded")
+			r:Verdict((Steps.Gap(frame:GetHitRectInsets(), 6) or 9) < 0.01, "the click area is the game's own")
+			r:Log(("sword %s; health %s; power %s; picture %s at %s screen pixels a point; level %d, the game's icons %d"):format(Rect(mine.sword),
+				Rect(mine.health), Rect(mine.power), mine.picture, Steps.Show(ns.ThemesTwoHonor.Dots(mine)), mine:GetFrameLevel(),
+				frame.PlayerFrameContent.PlayerFrameContentContextual:GetFrameLevel()))
+			local nameWide, room = Steps.Num(mine.name:GetStringWidth()), Steps.Num(mine.name:GetWidth())
+			r:Log(("name %s wide of %s; font %s"):format(Steps.Show(nameWide), Steps.Show(room), tostring((mine.name:GetFont()))))
+			local power, token = UnitPowerType("player")
+			local second = _G.AlternatePowerBar
+			r:Log(("power %s %s, a second bar %s (not on the sword yet)"):format(tostring(power), tostring(token), tostring(second and second:IsShown())))
+			-- What of the game's lies under or over the blade (its place on screen; a pet's or a target's even while hidden).
+			local function Meets(name, other)
+				if not (other and other.GetLeft) then return end
+				local a, b, c, d = Steps.Num(mine.sword:GetLeft()), Steps.Num(mine.sword:GetRight()), Steps.Num(mine.sword:GetBottom()), Steps.Num(mine.sword:GetTop())
+				local e, f, g, h = Steps.Num(other:GetLeft()), Steps.Num(other:GetRight()), Steps.Num(other:GetBottom()), Steps.Num(other:GetTop())
+				if not (a and b and c and d and e and f and g and h) then return r:Log(name .. ": no plain place") end
+				local s, t = Steps.Num(mine:GetEffectiveScale()) or 1, Steps.Num(other:GetEffectiveScale()) or 1
+				local wide = math.min(b * s, f * t) - math.max(a * s, e * t)
+				local high = math.min(d * s, h * t) - math.max(c * s, g * t)
+				r:Log(("%s: shown %s, %s"):format(name, tostring(other:IsVisible()), wide > 0 and high > 0 and ("meets the blade's box, %.0f x %.0f"):format(wide / s, high / s) or "clear of it"))
+			end
+			Meets("pet frame", _G.PetFrame)
+			Meets("target frame", _G.TargetFrame)
+			Meets("buffs", _G.BuffFrame)
+			Meets("combo points' box", _G.PlayerBottomManagedFrameContainer)
+			Meets("cast bar", _G.PlayerCastingBarFrame)
+			r:Shot("warrior", { behind = frame, pad = 60 })
+			r:Shot("warrior over the world")
+			for _, alpha in ipairs({ 0.5, 0.2 }) do
+				frame:SetAlpha(alpha)
+				r:Shot(("warrior faded to %d%%"):format(alpha * 100), { behind = frame, pad = 60 })
+			end
+			frame:SetAlpha(1)
+			local function Set(health, amount, name)
+				for bar, value in pairs({ [mine.health] = health, [mine.power] = amount }) do
+					bar:SetMinMaxValues(0, 1)
+					bar:SetValue(value)
+				end
+				if name then mine.name:SetText(name) end
+			end
+			Set(0.55, 0.3, "Longestname Verylongsurname")
+			ns.ThemesTwoHonor.Level(own, 60)
+			local gray = mine.power:GetStatusBarTexture()
+			mine.power:SetStatusBarColor(0.64, 0, 0) -- (rage, as on a warrior)
+			r:Log("the power bar's fill " .. Steps.Show(gray:GetWidth()))
+			r:Shot("warrior, rage and a long name", { behind = frame, pad = 60 })
+			Set(0.1, 0)
+			r:Shot("warrior at 10%, no rage", { behind = frame, pad = 60 })
+			ns.ThemesTwoHonor.Refresh(own)
+			-- What it costs (out of a fight; the calls are the same in one).
+			local function Cost(what, times, fn)
+				local began = debugprofilestop()
+				for _ = 1, times do fn() end
+				r:Log(("cost: %s %.4f ms each"):format(what, (debugprofilestop() - began) / times))
+			end
+			Cost("a health event", 500, function() ns.ThemesTwoHonor.Health(own) end)
+			Cost("a power event", 500, function() ns.ThemesTwoHonor.Power(own) end)
+			Cost("everything anew", 50, function() ns.ThemesTwoHonor.Refresh(own) end)
+			CinematicDB.devThemesTwo = {}
+			ns.ApplyThemesTwo()
+			r:Verdict(not mine:IsShown() and not own.events:IsEventRegistered("UNIT_HEALTH"), "None: the sword is hidden, its events let go")
+			r:Shot("warrior off, the game's frame", { behind = frame, pad = 60 })
+		end },
+		{ key = "warriortile", title = "the Warrior tile",
+			proven = "qd4fc (2026-12-26): inside its tile, a click on, None off", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+			r:Keep("snapshot", ns.StyleSnapshot())
+			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+			ns.ApplyStyleTheme("game", true)
+			CinematicDB.devThemesTwo = nil
+			ns.ApplyThemesTwo()
+			ns.OpenOptions("Themes 2.0")
+			r:Sleep(1)
+			local page, tile = ns.themesTwoPage, nil
+			for _, one in ipairs(page and page.tiles or {}) do if one.key == "warrior" then tile = one end end
+			if not (tile and tile:IsVisible()) then return r:Fail("no Warrior tile on the page") end
+			local mine = ns.ThemesTwoWarrior.State()
+			tile:Click()
+			mine = mine or ns.ThemesTwoWarrior.State()
+			r:Verdict(tile.picked and mine and mine:IsShown(), "a click puts it on")
+			r:Verdict(not page.sliders[1]:IsShown() and not page.reset:IsShown(), "no sliders for it")
+			-- (Its small sword stays inside the tile: it's wider than the game's frame.)
+			local small = tile.sword
+			local s, t = small and Steps.Num(small:GetEffectiveScale()), Steps.Num(tile:GetEffectiveScale())
+			local l, w = small and Steps.Num(small:GetLeft()), small and Steps.Num(small:GetWidth())
+			local tl, tw = Steps.Num(tile:GetLeft()), Steps.Num(tile:GetWidth())
+			r:Verdict(s and t and l and w and tl and tw and l * s >= tl * t and (l + w) * s <= (tl + tw) * t, "the small sword is inside its tile")
+			r:Shot("Themes 2.0 page, Warrior picked", { behind = _G.SettingsPanel })
+			page.tiles[1]:Click()
+			r:Verdict(mine and not mine:IsShown(), "None takes it off")
+			if _G.SettingsPanel then _G.SettingsPanel:Hide() end
+		end },
+		{ key = "warriorfight", title = "Warrior in a fight", run = function(r)
+			if InCombatLockdown() then return r:Skip("in a fight already: run it out of one") end
+			r:Keep("snapshot", ns.StyleSnapshot())
+			r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+			ns.ApplyStyleTheme("game", true)
+			CinematicDB.devThemesTwo = { theme = "warrior", tune = {} }
+			local ok = ns.ApplyThemesTwo()
+			local mine, on = ns.ThemesTwoWarrior.State()
+			if not (ok and on) then return r:Fail("Warrior didn't go on") end
+			if not Steps.Need(r, "fight", { ask = "Hit one easy mob or a training dummy. That is all." }) then
+				return r:Skip("no fight")
+			end
+			r:Sleep(2)
+			r:Log(("still in the fight: %s"):format(tostring(InCombatLockdown())))
+			r:Log(("in the fight: health's text %s, value secret %s"):format(Steps.Show(mine.healthText:GetText()),
+				tostring(issecretvalue and issecretvalue(UnitHealth("player")))))
+			r:Verdict(mine:IsVisible() and mine.health:IsVisible() and mine.power:IsVisible(), "the sword and both bars stay up in the fight")
+			r:Shot("warrior in a fight")
+			r:Sleep(2)
+			r:Shot("warrior in a fight, a little later")
+			-- (Your style goes back at the end: out of the fight.)
+			Steps.Need(r, "outOfFight")
+			CinematicDB.devThemesTwo = {}
+			ns.ApplyThemesTwo()
+			r:Verdict(not mine:IsShown(), "None: off after the fight")
 		end },
 	},
 })

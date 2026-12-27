@@ -1,6 +1,6 @@
 # Themes 2.0 dev page: test ledger
 Goal: a dev-only page to try each new theme (the game's frame, a crest behind your portrait) on your own player frame.
-Code: Dev/ThemesTwo.lua, Dev/ThemesTwoHonor.lua (Honor: unit frames of its own, action bar 1), Dev/ThemesTwoPanels.lua (Honor: the game's other borders in steel), Dev/ThemesTwoTest.lua, Tools/offline/themestwo.lua
+Code: Dev/ThemesTwo.lua, Dev/ThemesTwoHonor.lua (Honor: unit frames of its own, action bar 1), Dev/ThemesTwoPanels.lua (Honor: the game's other borders in steel), Dev/ThemesTwoWarrior.lua (Warrior: your own frame), Dev/ThemesTwoTest.lua, Tools/offline/themestwo.lua
 
 ## Parked 2026-12-26
 Honor is built on the dev page and stays there; the live themes are unchanged. No next theme is picked.
@@ -49,8 +49,16 @@ Honor is built on the dev page and stays there; the live themes are unchanged. N
 | Q34 | The game's own borders gray and tinted in place: do they read as the same steel as the frames, and is the red right on buttons, the zone strip, the quest header and the tooltip? | forever | YES by its shots; the calendar went flat gray: off the list. The quest header by its color only (no quests showing) | q8ab2 |
 | Q35 | Do bags, their slots, a window and a tooltip have it as they open? | forever | YES: 60 of 60 slots; the character window's edge, its slots inside stay the game's bronze | q8ab2 |
 | Q36 | None: is every color the game's again? | forever | YES, all 698 | q8ab2 |
+| Q37 | Warrior (Dev/ThemesTwoWarrior.lua, art of our own from Media/make_warrior_art.py) on your frame: like the approved picture (Tools/style-lab/out/warrior4), sharp, your own face right in the ring? | forever | YES: sharp at 1 pixel a point (the small picture), your face right in the ring | run 13 |
+| Q38 | Its name and numbers readable on the steel, a long name too? | forever | YES, in the game's font for the numbers and level, name 11; a long name is cut with ... | run 14 |
+| Q39 | An even fade, nothing showing through; right at 10% and with no rage? | forever | YES: 50% and 20% even, nothing through; 55%, 10% and empty bars right | run 13 |
+| Q40 | What of the game's meets the blade: pet frame, target, buffs, combo points, rest icon? | forever | Buffs, target and pet clear; the combo points' box by 1 point; rest icon sits on the guard; the handle reaches 28 points left of the ring, over the user's chat | run 13 |
+| Q41 | Its tile: the small sword inside it, a click on, None off? | forever | YES | run 13 |
+| Q42 | In a real fight: bars up and moving, nothing blocked, no errors? | forever | Nothing blocked, 0 errors, mana moved; health never dropped, so a falling health bar in a fight is unseen | run 13 |
+| Q43 | What does an event cost? | forever | 0.005 ms a health or power event, 0.023 ms all anew | run 13 |
 
 ## Plan tree
+Q37 blurred or broken lines -> another size of the picture (Fit). A box off -> SWORD, FACE, HEALTH_BOX, POWER_BOX. Q38 no -> a darker strip in the art, or a bigger font. Q39 shows through -> WarriorHoles. Q40 meets -> the user's call: a shorter blade or guard, or leave it. Q42 blocked -> what touched it.
 Q32 a box off -> SPECS.tot, SPECS.partypet. Q34 too dark or gaudy -> STEEL, RED in Dev/ThemesTwoPanels.lua; a picture gone flat (calendar, tracking) -> off the list. Q35 not dressed -> its hook in AsItOpens. Q36 one left -> what set it meanwhile.
 Q28 a band off its cell -> SPECS.<kind>.name, from the shot; a bar off -> LIVE.<kind>. Q29 no -> the dragon keeps its gold, or goes. Q30 a game part seen -> its name into PARTS.
 Q23 a box off -> SPECS.player.box, from the shot beside "honor off". Q24 no -> cut what overlaps (no laurel under the panel, no ring under the face) and keep each piece's own fade. Q25 off -> its numbers from the shot. Q26 the leaves' cut seen -> the mask's circle (Textures/HonorLeavesMask.tga); still uneven -> what's darker in the 50% shot.
@@ -102,4 +110,6 @@ Not in Honor, on purpose: the quests' own panel and a band behind bag titles (in
 | 9 (session's 10, q1770) | 2026-12-26 | themestwo honor others editmode, forever | Q27, Q30, half of Q28 and Q29; 17 pass | Four faults only the shots showed: the first look at the three new frames |
 | 10 (session's 11) | 2026-12-26 | themestwo honor others, forever (q8349) | Q28, Q29, Q31; 9 pass, errors +0, all 10 shots looked at | Nothing of this build. Not checked: a real fight, a druid, a real group, retail |
 | 11 (session's 12) | 2026-12-26 | themestwo editmode small panels, forever (q55d1) | Q33, Q32 but the pet's bar; 18 pass | Q34 to Q36: step panels stopped on a slip in the test (tostring of a call that gives nothing). The offline check runs that step to its end now |
+| 14 | 2026-12-26 | themestwo warrior, forever (level 6 warrior) | q9b97: 3 pass, 0 fail. Q38 | A health bar falling in a fight; a druid's third bar; a vehicle; retail |
+| 13 (Warrior's first) | 2026-12-26 | themestwo warrior warriortile warriorfight, forever | qd4fc: 8 pass, 1 fail, the test's own (PlayerFrame's fade reads nil, rule forever.alpha.secret-sticks). Q37, Q39 to Q41, Q43 | A druid's third bar isn't on the sword yet; a vehicle, retail: not covered |
 | 12 (session's 13) | 2026-12-26 | themestwo small panels, forever (q8ab2) | Q32, Q34 to Q36; 7 pass, all 8 shots looked at | Not checked: a fight, a group, quests in the tracker, the calendar left gold, retail. Errors +2, the test's: it opened the character window from code (known error); it doesn't now, and the queue refuses it |

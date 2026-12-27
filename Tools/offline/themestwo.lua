@@ -337,6 +337,50 @@ CinematicDB.devThemesTwo.theme = nil
 ns.ApplyThemesTwo()
 Check(ns.GetDB().styleTheme == was, "the live theme is untouched")
 
+-- Warrior: your own frame only, over the game's; from and to Honor; its values, its events, and all of it back.
+do
+	local Warrior = ns.ThemesTwoWarrior
+	local function Wear(key)
+		CinematicDB.devThemesTwo.theme = key
+		return ns.ApplyThemesTwo()
+	end
+	local worn = Wear("warrior")
+	local blade, wearing, record = Warrior.State()
+	Check(worn and wearing and blade:IsShown() and holder:GetAlpha() == 0 and main:GetAlpha() == 0 and not panel.shown,
+		"Warrior on: ours shown, the game's see-through, no crest panel")
+	Check(target.TargetFrameContainer:GetAlpha() == 1 and _G.PetPortrait:GetAlpha() == 1 and insets == nil,
+		"Warrior on: target, pet and the click area are the game's")
+	Check(blade.healthText:GetText() == "82 / 100" and blade.powerText:GetText() == "40 / 100" and blade.name:GetText() ~= nil,
+		"Warrior: name and numbers")
+	Check(blade.health.ground ~= nil and blade.health:GetParent() == blade and blade.health:GetFrameLevel() == blade:GetFrameLevel(),
+		"Warrior: its bars are on its own level, under the sword's layer")
+	local value
+	blade.power.SetValue = function(_, now) value = now end
+	record.events:GetScript("OnEvent")(record.events, "UNIT_POWER_FREQUENT", "party1")
+	Check(value == nil, "Warrior: another's power changes nothing")
+	record.events:GetScript("OnEvent")(record.events, "UNIT_POWER_FREQUENT", "player")
+	Check(value == 40, "Warrior: yours goes in the bar")
+	Wear("honor")
+	Check(not blade:IsShown() and mine:IsShown() and holder:GetAlpha() == 0 and next(record.events._events) == nil,
+		"Warrior to Honor: one off, the other on, the game's still see-through, its events let go")
+	Wear("warrior")
+	Check(blade:IsShown() and not mine:IsShown() and holder:GetAlpha() == 0 and target.TargetFrameContainer:GetAlpha() == 1 and Warrior.State() == blade,
+		"Honor to Warrior: and back, nothing made twice")
+	Wear("glade")
+	Check(not blade:IsShown() and holder:GetAlpha() == 1 and panel.shown, "Warrior to a crest: the game's frame back under it")
+	Wear(nil)
+	Check(not blade:IsShown() and holder:GetAlpha() == 1 and main:GetAlpha() == 1, "Warrior off: the game's frame back")
+	-- (A release must not carry its pictures.)
+	local file = io.open(".pkgmeta", "rb")
+	local left = file:read("*a")
+	file:close()
+	for _, name in ipairs({ "WarriorSword", "WarriorSwordSmall", "WarriorHoles", "WarriorFill" }) do
+		local art = io.open("Textures/" .. name .. ".tga", "rb")
+		Check(art ~= nil and left:find("Textures/" .. name .. ".tga", 1, true) ~= nil, name .. ": there, and left out of a release")
+		if art then art:close() end
+	end
+end
+
 -- Action bar 1: hung on the first button's holder (never the bar, which measures all it holds), the game's parts back after.
 local strip = CreateFrame("Frame", nil, UIParent)
 strip:SetSize(562, 45)
@@ -503,6 +547,22 @@ local ran, slip = pcall(step.run, run)
 Check(ran and #bad == 0 and passed == 5 and shots == 5, ("the game test's panels step runs to its end: %d good, %d shots %s %s"):format(passed, shots,
 	table.concat(bad, "; "), ran and "" or tostring(slip)))
 Check(not slot.gray, "and None gives a bag slot its color back")
+-- (The Warrior steps too, start to end: a slip in one costs a run in the game. Places on screen aren't here, so what
+-- is measured may say no; only an error or a missing shot counts.)
+do
+	local Need, Snapshot, Theme = ns.TestSteps.Need, ns.StyleSnapshot, ns.ApplyStyleTheme
+	ns.TestSteps.Need = function() return true end
+	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
+	debugprofilestop = debugprofilestop or function() return 0 end
+	for key, want in pairs({ warrior = 8, warriorfight = 2 }) do
+		local one
+		for _, s in ipairs(tests.themestwo.steps) do if s.key == key then one = s end end
+		bad, passed, shots = {}, 0, 0
+		local fine, err = pcall(one.run, run)
+		Check(fine and shots == want, ("the game test's %s step runs to its end: %d good, %d shots %s %s"):format(key, passed, shots, table.concat(bad, "; "), fine and "" or tostring(err)))
+	end
+	ns.TestSteps.Need, ns.StyleSnapshot, ns.ApplyStyleTheme = Need, Snapshot, Theme
+end
 C_Timer.After, ns.Reachable = After, Reachable
 
 -- The Dev hub's list: a line for every page of the hub this client makes (read from Options.lua's HUBS), each opening it.

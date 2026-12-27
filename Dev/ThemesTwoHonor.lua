@@ -463,7 +463,8 @@ local function Power(o, snap)
 end
 local function Tint(bar, token)
 	local color = Plain(token) and token ~= "MANA" and _G.PowerBarColor and _G.PowerBarColor[token]
-	if color and color.r then bar:SetStatusBarColor(color.r, color.g, color.b) else bar:SetStatusBarColor(MANA[1], MANA[2], MANA[3]) end
+	local tone, mana = bar.tone or 1, bar.mana or MANA -- (the Warrior's are duller)
+	if color and color.r then bar:SetStatusBarColor(color.r * tone, color.g * tone, color.b * tone) else bar:SetStatusBarColor(mana[1], mana[2], mana[3]) end
 end
 local function Kind(o)
 	if not o.f.power then return end
@@ -485,7 +486,7 @@ local function Level(o, now)
 	local text, unit = o.f.level, Unit(o)
 	if not text then return end
 	local level = now or UnitLevel(unit)
-	if o.key == "player" then return text:SetText(level) end
+	if o.key == "player" or o.key == "warrior" then return text:SetText(level) end
 	-- (The target's: the game's own skull and dragon are see-through, so ?? for a skull and + for an elite.)
 	local rank = UnitClassification(unit)
 	if Plain(level) and level <= 0 then text:SetText("??")
@@ -529,7 +530,7 @@ local function Refresh(o)
 	Health(o, true)
 	Kind(o)
 end
-Honor.Refresh = Refresh
+Honor.Refresh, Honor.Health, Honor.Power, Honor.Level, Honor.Dots = Refresh, Health, Power, Level, Dots -- (the Warrior's frame too)
 
 -- The game's own parts, see-through while ours is on. The boxes stay at the alpha set; a texture's or a name's comes
 -- back with a color or a blink of the game's, so those are held.
@@ -582,6 +583,7 @@ local PARTS = {
 	end,
 }
 PARTS.focus = PARTS.target
+Honor.PARTS = PARTS
 
 -- Action bar 1 in steel, a red rim round each button (its picture: Tools/style-lab/out/honor-bar.png). The steel goes
 -- where the game's own border is: under the XP line, beside the menu buttons, there's no more room. The game's border,

@@ -60,9 +60,10 @@ local function Tentacle(left, right, top, bottom, x, y)
 end
 
 -- The themes, in the page's order. option: one of two tries of the same theme, not both to ship. whole: a frame of its
--- own in place of the game's (Dev/ThemesTwoHonor.lua), not a crest behind it: no pieces, no size and place to tune.
+-- own in place of the game's (Dev/ThemesTwoHonor.lua, ThemesTwoWarrior.lua), not a crest behind it: no pieces, no size and place to tune.
 local THEMES = {
 	{ key = "honor", name = "Honor", about = "The game's frame in steel and laurel for you, steel for the other frames, bars and panels", pieces = {}, whole = ns.ThemesTwoHonor },
+	{ key = "warrior", name = "Warrior", about = "Your own frame as an old war blade", pieces = {}, whole = ns.ThemesTwoWarrior },
 	{ key = "adventurer", name = "Adventurer", about = "The elite golden dragon", pieces = {
 		Piece("Interface\\HUD\\UIUnitFrameBoss2x", 512, 512, 1, 198, 1, 162, -14, 2, 0.6, { front = true, flip = true }) } },
 	{ key = "glade", name = "Moonlit Glade", about = "Night Elf crest", pieces = Crest("Nightelfcrest", 128, -3, 0) },
@@ -140,7 +141,10 @@ function ns.ApplyThemesTwo()
 	local holder = _G.PlayerFrame and _G.PlayerFrame.PlayerFrameContainer
 	if not holder then return false, "no PlayerFrameContainer" end
 	local whole = theme and theme.whole
-	local ok, why = ns.ThemesTwoHonor.Wear(whole ~= nil)
+	-- (Off before on: both take the game's look off your frame.)
+	for _, other in ipairs({ ns.ThemesTwoHonor, ns.ThemesTwoWarrior }) do if other ~= whole then other.Wear(false) end end
+	local ok, why = true, nil
+	if whole then ok, why = whole.Wear(true) end
 	if whole then theme = nil end -- (no crest, no panel)
 	if not ok then return false, why end
 	if not theme and #pool == 0 then return true end
@@ -205,7 +209,8 @@ local function MakeTile(parent, theme, onClick)
 	small:SetPoint("TOPLEFT", tile, "TOPLEFT", 24 / SMALL, -14 / SMALL)
 	small:EnableMouse(false)
 	if theme and theme.whole then
-		tile.face = theme.whole.Preview(small).face
+		local drawn = theme.whole.Preview(small)
+		tile.face, tile.sword = drawn.face, drawn.sword
 	else
 		if theme then Lay(small, {}, theme, PORTRAIT_X, PORTRAIT_Y, 1, 0, 0) end
 		GameLook(tile, small)
@@ -275,7 +280,7 @@ function ns.CreateThemesTwoPage(kit)
 			-- (Cinematic's own look on the unit frames hides the game's art the crest goes behind.)
 			-- (Or, for Honor, its look on action bar 1.)
 			local frames = ns.StyleOn ~= nil and ns.StyleOn("ufStyle")
-			local bars = not frames and now ~= nil and now.whole ~= nil and ns.StyleOn ~= nil and ns.StyleOn("abStyle")
+			local bars = not frames and now ~= nil and now.whole == ns.ThemesTwoHonor and ns.StyleOn ~= nil and ns.StyleOn("abStyle")
 			styled.page = bars and "Action Style" or "Unit Style"
 			styled:SetText(bars and "Action Bars Style is on" or "Unit Frames Style is on")
 			styled:SetShown((frames or bars) and true or false)

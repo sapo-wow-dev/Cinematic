@@ -39,6 +39,10 @@ ignore:
   - Textures/CursorTestRed.tga
   - Textures/HonorLeavesMask.tga
   - Textures/HonorHoleMask.tga
+  - Textures/WarriorSword.tga
+  - Textures/WarriorSwordSmall.tga
+  - Textures/WarriorHoles.tga
+  - Textures/WarriorFill.tga
   # (Vitals Vision's old sprites: only make_wind_guide.py reads them now)
   - Textures/LowHealth/Effects.tga
   # (Vitals edges no theme or edge list names: only make_lowhealth.py made them.
