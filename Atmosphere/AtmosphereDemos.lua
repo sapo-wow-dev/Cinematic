@@ -6,8 +6,9 @@
 -- something, the game's music (saved and put back as Cinematic's music is, a /reload in the middle too).
 -- (The user 2026-12-26: "audio and screen effects are hard to see". Screen Effects was the vignette alone, at your strength.)
 --
--- Cost: nothing till an eye is clicked. The layer's 13 textures are made at the first play, Audio's 93 at its own. While one
--- plays: one update a frame, a few alphas and one gradient; a string only as a step's words change.
+-- Cost: nothing till an eye is clicked. The layer's 14 textures are made at the first play, a sandstorm's 110 streaks at
+-- its first, Audio's 93 at its own. While one plays: one update a frame, a few alphas and one gradient (the sandstorm's 4
+-- seconds: its streaks moved too, no garbage); a string only as a step's words change.
 local _, ns = ...
 local L = ns.L
 
@@ -44,6 +45,7 @@ local function Layer()
 	end
 	Texture("tint", "BACKGROUND", 0, "MOD"):SetColorTexture(1, 1, 1, 1)
 	Texture("light", "BACKGROUND", 1, "ADD"):SetColorTexture(1, 1, 1, 1)
+	Texture("dust", "ARTWORK", 0):SetColorTexture(0.78, 0.6, 0.38, 1) -- (as on the Weather page's picture)
 	Texture("haze", "ARTWORK", 1):SetTexture(TEX .. "Focus")
 	Texture("frost", "ARTWORK", 2):SetTexture(TEX .. "Frost")
 	Texture("drops", "ARTWORK", 3):SetTexture(TEX .. "RainDrops", "REPEAT", "REPEAT")
@@ -76,7 +78,46 @@ local function Wipe()
 	for c = 1, 3 do
 		look.top[c], look.bottom[c], look.lightTop[c], look.lightBottom[c] = 1, 1, 0, 0
 	end
-	look.vignette, look.glow, look.haze, look.frost, look.rain, look.flash = 0, 0, 0, 0, 0, 0
+	look.vignette, look.glow, look.haze, look.frost, look.rain, look.flash, look.sand = 0, 0, 0, 0, 0, 0, 0
+end
+-- A sandstorm's dust and blowing sand: soft streaks, each its own place, length and pace (the Weather page's picture has
+-- lines: over the whole screen they looked like scratches). (2026-12-26, the user: it "doesnt do anything": its color
+-- alone, lost in any warm light.)
+local GRAINS, DUST = 110, 0.25
+local grains
+local function DrawSand(t, amount)
+	Fade(layer.dust, DUST * amount)
+	if amount <= 0 then
+		if grains and grains.shown then
+			grains.shown = false
+			for i = 1, GRAINS do grains[i]:Hide() end
+		end
+		return
+	end
+	if not grains then
+		grains = {}
+		for i = 1, GRAINS do
+			local grain = layer:CreateTexture(nil, "ARTWORK", nil, 1)
+			local a, b = math.sin(i * 12.99) * 437.58 % 1, math.sin(i * 78.23) * 437.58 % 1
+			grain.a, grain.b, grain.down, grain.long = a, b, a * 61.7 % 1, 50 + 150 * b
+			grain:SetTexture(TEX .. "CraftStreak") -- (its head to the right, the way it blows)
+			grain:SetVertexColor(1, 0.84, 0.58)
+			grain:SetSize(grain.long, 3 + 5 * b)
+			grain:Hide()
+			grains[i] = grain
+		end
+		ns.atmosphereDemoSand = grains -- (the tests')
+	end
+	local w, h = layer:GetSize()
+	for i = 1, GRAINS do
+		local grain = grains[i]
+		local b, long = grain.b, grain.long
+		grain:SetPoint("TOPLEFT", layer, "TOPLEFT", (grain.a + t * (0.7 + 0.6 * b)) % 1 * (w + long) - long,
+			-grain.down * h + 10 * math.sin(t * 2 + i))
+		grain:SetAlpha((0.35 + 0.4 * b) * amount)
+		if not grains.shown then grain:Show() end
+	end
+	grains.shown = true
 end
 local DROPS, STREAK_W, STREAK_H, STREAK_SPEED = 420, 200, 420, 0.06 -- (WeatherFX.lua's)
 local function Draw(t)
@@ -100,6 +141,7 @@ local function Draw(t)
 		layer.streaks:SetTexCoord(0, w / STREAK_W, v, v + h / STREAK_H)
 	end
 	Fade(layer.flash, look.flash)
+	DrawSand(t, look.sand)
 end
 
 -- The player ---------------------------------------------------------------------------------------
@@ -264,10 +306,10 @@ Add("atmoWeather", { layer = true, steps = function() return {
 		WeatherTint("Snow", "Rain", e, 0.7)
 		look.rain, look.frost = 0.6 * (1 - e), 0.7 * e
 	end },
-	{ name = L["Sandstorm"], sec = 3, at = function(k)
+	{ name = L["Sandstorm"], sec = 4, at = function(k)
 		local e = Ease(k / 0.8)
 		WeatherTint("Sandstorm", "Snow", e, 0.7)
-		look.frost = 0.7 * (1 - e)
+		look.frost, look.sand = 0.7 * (1 - e), e
 	end },
 } end })
 

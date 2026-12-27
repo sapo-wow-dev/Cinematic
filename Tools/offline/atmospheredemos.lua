@@ -96,7 +96,7 @@ for _, each in ipairs({ { "atmoTime", 5 }, { "atmoZones", 5 }, { "atmoColor", 5 
 			peak.ended = now
 			if key == "atmoAudio" then peak.drawn = math.max(peak.drawn, tonumber(cvars.Sound_MusicVolume)) return end
 			peak.drawn = math.max(peak.drawn, 1 - Darkest(), look.lightTop[1], look.vignette, look.haze, look.frost, look.rain)
-			for _, k in ipairs({ "vignette", "glow", "haze", "frost", "rain", "flash" }) do peak[k] = math.max(peak[k] or 0, look[k]) end
+			for _, k in ipairs({ "vignette", "glow", "haze", "frost", "rain", "flash", "sand" }) do peak[k] = math.max(peak[k] or 0, look[k]) end
 		end
 	end)
 	ns.DemoNoticeStep = step
@@ -115,6 +115,28 @@ for _, each in ipairs({ { "atmoTime", 5 }, { "atmoZones", 5 }, { "atmoColor", 5 
 		Check(all:find("1 Yours: 10%%") and all:find("2 Yours: 2%%") and all:find("3 Yours: off"), "Screen Effects: each named as yours at its end", all)
 	elseif key == "atmoWeather" then
 		Check(Near(peak.rain, 0.6) and Near(peak.frost, 0.7) and peak.flash > 0.3, "Weather: rain, a flash and frost all show")
+		local sand = ns.atmosphereDemoSand
+		Check(Near(peak.sand, 1) and sand and #sand > 0, "Weather: the sandstorm has blowing sand, not its color alone", peak.sand)
+		if sand then
+			local line, x, moved = sand[1], nil, 0
+			local Set = line.SetPoint
+			line.SetPoint = function(self, point, to, from, at, y)
+				if x and at ~= x then moved = moved + 1 end
+				x = at
+				return Set(self, point, to, from, at, y)
+			end
+			Click(eye)
+			Run(3)
+			Check(moved == 0 and not line:IsShown(), "Weather: no sand in the rain")
+			Run(6.5)
+			Check(moved > 10 and line:IsShown(), "Weather: the sand blows", moved)
+			ns.StopShowMe()
+			Click(eye)
+			Run(1)
+			Check(not line:IsShown(), "Weather: stopped in the sandstorm, played again: no sand left over in the rain")
+			ns.StopShowMe()
+			line.SetPoint = nil
+		end
 	elseif key == "atmoAudio" then
 		Check(Near(peak.drawn, 0.4), "Audio: up to your own volume, no further", peak.drawn)
 		Check(cvars.Sound_EnableMusic == "0" and cvars.Sound_MusicVolume == "0.4", "Audio, music off: off again, your volume back")

@@ -621,6 +621,48 @@ ns.TestKit.Define({
 				r.cineAllowed = nil
 				ns.TestKit.CloseSettings()
 			end },
+		-- The Weather demo's sandstorm (2026-12-26, the user: it "doesnt do anything"): sand and dust drawn, blowing, easy to
+		-- see, none left over in the rain.
+		{ key = "sandstorm", title = "The Weather demo's sandstorm, from its row's eye, CineMode on", seconds = 8, handsOff = true,
+			run = function(r)
+				r.cineAllowed = true
+				local was = ns.IsCineModeOn()
+				if not was then _G.Cinematic_ToggleCineMode() end
+				r:Sleep(1)
+				local _, rows = EyeRows(r, "Effects", "Atmosphere")
+				local eye = rows["Weather"] and rows["Weather"].eye
+				if eye then eye:Update() end
+				if not eye or eye.blocked then
+					r:Fail("Weather: no eye, or greyed: " .. tostring(eye and eye.blocked))
+				else
+					eye:GetScript("OnClick")(eye)
+					ns.AtmosphereDemoAt(9.6)
+					r:Sleep(0.3)
+					local sand = ns.atmosphereDemoSand
+					local shown, loaded = 0, 0
+					for _, grain in ipairs(sand or {}) do
+						if grain:IsVisible() and grain:GetAlpha() > 0.3 then shown = shown + 1 end
+						if grain:GetTexture() then loaded = loaded + 1 end
+					end
+					r:Verdict(sand and shown == #sand and loaded == #sand, ("sandstorm: %d streaks shown, %d with their texture, of %d"):format(
+						shown, loaded, sand and #sand or 0))
+					r:Shot("Sandstorm", { before = 0.3 })
+					local x = sand and sand[1]:GetLeft()
+					ns.AtmosphereDemoAt(9.8)
+					r:Sleep(0.3)
+					r:Verdict(x and sand[1]:GetLeft() ~= x, ("sandstorm: it blows, %s to %s"):format(tostring(x), tostring(sand and sand[1]:GetLeft())))
+					r:Shot("Sandstorm, a moment later", { before = 0.3 })
+					ns.AtmosphereDemoAt(1.2)
+					r:Sleep(0.3)
+					r:Verdict(sand and not sand[1]:IsShown(), "rain: no sand")
+					ns.StopShowMe()
+					r:Sleep(0.4)
+					r:Verdict(SettingsPanel:GetAlpha() == 1, "stopped, the window back")
+				end
+				if not was then _G.Cinematic_ToggleCineMode() end
+				r.cineAllowed = nil
+				ns.TestKit.CloseSettings()
+			end },
 		-- Range, Quest and Craft Vision's demos (2026-12-26, Visions/VisionDemos.lua), CineMode on: each from its row's eye,
 		-- with your settings; then Range Vision's with its switch off (it's off for a new player). No setting changed after.
 		{ key = "visiondemos", title = "Range, Quest and Craft Vision's demos, from their rows' eyes, CineMode on", seconds = 40, handsOff = true,
