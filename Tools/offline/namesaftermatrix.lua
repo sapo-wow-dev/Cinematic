@@ -67,7 +67,7 @@ local function Install()
 	end
 	UnitIsPlayer = function(unit) return unit == "player" or unit == UNIT and at and at.player or false end
 	UnitReaction = function(unit) return unit == UNIT and at and at.reaction or nil end
-	UnitCanAttack = function(_, unit) return unit == UNIT and at and at.reaction < 4 or false end
+	UnitCanAttack = function(a, b) return (a == UNIT or b == UNIT) and at and at.reaction < 4 or false end -- (both ways)
 	UnitIsFriend = function(_, unit) return unit == UNIT and at and at.reaction > 4 or false end
 	UnitPlayerControlled = function(unit) return unit == UNIT and at and at.player or false end
 	UnitIsPVP = function(unit) return unit == UNIT and at and at.pvp or false end

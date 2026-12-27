@@ -701,6 +701,16 @@ function ns.PaintGameFriend(text, unit) -- (on ns: this file's main chunk is at 
 	return true
 end
 
+-- Which color of its own a name theme gives an enemy player: Hostile, or Neutral for one you can attack who can't
+-- attack you (PvP flagged while you aren't), as the game's own red and yellow. A Hostile color you picked goes for
+-- both. One cheap read per name drawn. (On ns: this file's main chunk is at Lua's 200 locals.)
+function ns.NameFoeColor(unit, row)
+	local _, from = ns.NameLookValue(row, "Hostile")
+	if from ~= "theme" then return "Hostile" end
+	local ok, theirs = pcall(UnitCanAttack, unit, "player")
+	return ok and Known(theirs) and not theirs and "Neutral" or "Hostile"
+end
+
 local function PaintName(text, unit, own, row)
 	local colour = FRIEND_COLOURS[own or ""]
 	-- (Custom: a friendly player's color of the row's own, or its name theme's.)
@@ -713,8 +723,8 @@ local function PaintName(text, unit, own, row)
 	elseif not Ask(UnitIsPlayer, unit) and PaintReaction(text, unit, row) then
 		return
 	elseif not own and NameStyle(row, "Enemies") == "custom" and Ask(UnitIsPlayer, unit) then
-		-- (An enemy player on a name theme that colors them: its Hostile color. NameThemes.lua.)
-		text:SetTextColor(ns.NameLookColor(row, "Hostile"))
+		-- (An enemy player on a name theme that colors them: its own red or yellow. NameThemes.lua.)
+		text:SetTextColor(ns.NameLookColor(row, ns.NameFoeColor(unit, row)))
 	elseif UnitSelectionColor then
 		pcall(function() text:SetTextColor(UnitSelectionColor(unit)) end)
 	else
@@ -5067,7 +5077,9 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 		return
 	end
 	if event == "UNIT_FACTION" and not (type(unit) == "string" and Known(unit) and unit:find("^nameplate")) then
-		if not Known(unit) then ns.NoteSecretSkip("Plate parts faction events") end
+		if not Known(unit) then return ns.NoteSecretSkip("Plate parts faction events") end
+		-- (Your own PvP flag on or off: enemy players' names go red or yellow.)
+		if unit == "player" and AnyFaded() then ApplyAll() end
 		return
 	end
 	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Plate parts plate events") end
@@ -5211,7 +5223,8 @@ watcher:SetScript("OnEvent", ns.Profiled("Plate parts events", function(_, event
 	end
 	-- (Looked at or not, a plate's settled now: from here on it moves.)
 	settled[plate] = true
-	if event == "NAME_PLATE_UNIT_ADDED" and AnyFaded() then
+	-- (Its side or PvP flag changed: its name's color with it.)
+	if (event == "NAME_PLATE_UNIT_ADDED" or event == "UNIT_FACTION") and AnyFaded() then
 		ApplyPlate(plate, PersonalPlate())
 	end
 end))

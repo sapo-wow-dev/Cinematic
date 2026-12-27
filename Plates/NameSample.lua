@@ -13,7 +13,6 @@ local SAMPLES = {
 	GroupMembers = { name = "Elandra", player = true, class = "PRIEST", role = "HEALER" },
 	Friends = { name = "Thandril", player = true, class = "MAGE" },
 	Enemies = { name = "Varek", player = true, foe = true, class = "ROGUE" },
-	EnemiesUnflagged = { name = "Morgash", player = true, foe = true, class = "WARRIOR" },
 	ServiceNPCs = { name = "Innkeeper Allison", title = "Innkeeper", icon = "Inn" },
 	FriendlyNPCs = { name = "Stormwind Guard" },
 	NeutralNPCs = { name = "Kodo Bull" },

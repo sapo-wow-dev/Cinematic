@@ -1872,6 +1872,18 @@ return {
     source = "Tools/tests/party-name-color.md",
   },
   {
+    id = "forever.plate.unflagged-enemy-none",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "C_NamePlate.GetNamePlates", "UnitCanAttack", "UnitIsPVP", "UnitSelectionColor", "nameplateShowEnemies", "nameplateShowFriendlyPlayers", "UnitNameEnemyPlayerName" },
+    when = "a player of the other faction who isn't PvP flagged, out of a fight, within 10 yd",
+    rule = "They got NO plate: 2 of 2 targeted, with nameplateShowEnemies / nameplateShowFriendlyPlayers at 1/1, 1/0, 0/1 and 0/0 (nameplateShowAll 1). The 2 flagged ones read in the same place had one. UnitCanAttack false, UnitIsFriend false, reaction 2. Their name is the game's own head name, in UnitSelectionColor: 0,0,1 while you live, 1,1,0 read as a ghost (one target each). It was up with UnitNameFriendlyPlayerName 0 and UnitNameEnemyPlayerName 1",
+    status = "tested",
+    tested = "2026-12-27",
+    proof = "/cine debug enemyname, queue runs qbce8 and q39b0, Forever 71619, Ratchet, level 43 druid (a ghost in the second), shots 120436, 120441, 121617, 121624",
+    source = "Tools/tests/enemy-flag-names.md",
+  },
+  {
     id = "forever.plate.stealthed-unit-none",
     area = "nameplates",
     clients = { "forever" },

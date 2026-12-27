@@ -907,7 +907,11 @@ function ns.UpdateCVars(cinematic, fightStarting)
 		else
 			want = forcedOff or (ns.PlatesCinematic(cinematic) and ns.PageOn("handleNames")
 				and not ns.NameTabOff(set.key) and not NameKeptHere(set.key, inCombat)
-				and not (ns.db.handlePlates and ns.plates.NamesOnPlates(set.key, inCombat))) or immersive
+				-- (Not enemy players': one who isn't PvP flagged never gets a plate, and kept the game's
+				-- name with the row on Never (B224, the user's OK 2026-12-27: far ones go too). Only
+				-- where "All plates on" keeps the names on the plates themselves.)
+				and not (ns.db.handlePlates and not (set.key == "Enemies" and ns.PlatesForcedHere(cinematic))
+					and ns.plates.NamesOnPlates(set.key, inCombat))) or immersive
 			if set.key == "HostileNPCs" then
 				hostileOff = want and true or false
 			elseif set.key == "AllNPCs" then

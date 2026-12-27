@@ -203,3 +203,108 @@ ns.TestKit.Define({
 		SpotStep(SPOTS[3]),
 	},
 })
+
+-- /cine debug enemyyellow: an enemy player who is PvP flagged while you aren't, on the Cinematic name theme: our name
+-- soft yellow, soft red once both can attack (ns.NameFoeColor, 2026-12-27; ledger Tools/tests/enemy-flag-names.md).
+-- Hands off: it takes the first such player whose nameplate comes up.
+local SOFT = { yellow = "1.000,0.851,0.467", red = "1.000,0.420,0.369" }
+local function EnemyPlate()
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = Steps.UnitOf(plate)
+		if unit and ns.Flag(UnitIsPlayer(unit)) and ns.Flag(UnitCanAttack("player", unit)) then return plate, unit end
+	end
+	return nil
+end
+Steps.DefineNeed("flaggedEnemyUnflaggedYou", {
+	ask = "Hands off once you're PvP unflagged: have a PvP flagged player of the other faction in view. It goes on by itself.",
+	read = function(_, info)
+		info.you = ns.Flag(UnitIsPVP("player")) and true or false
+		info.enemy = EnemyPlate() ~= nil
+		return info.enemy and not info.you
+	end,
+	line = function(info)
+		return ("you are %s; %s"):format(info.you and "PvP FLAGGED (needs you unflagged)" or "not flagged",
+			info.enemy and "a flagged enemy is in view" or "no flagged enemy in view")
+	end,
+})
+local function YellowStep(r)
+	for key, value in pairs({ plateNameStyle = true, handleNames = true, handlePlates = true, nameAlwaysEnemies = true,
+		followEnemyNames = false, followEnemyPlates = false, nameTheme = "cinematic" }) do r:Set(key, value) end
+	for _, row in ipairs({ "all", "Enemies" }) do
+		for _, setting in ipairs({ "Colour", "Enemies", "Hostile", "Neutral" }) do r:Set(ns.NameLookKey(row, setting), nil) end
+	end
+	r:Set("plateNameColour", true)
+	ns.NameRowsChanged()
+	ns.RefreshPlateNameStyle()
+	if not Steps.Cine(r, true) then return end
+	if not Steps.Need(r, "flaggedEnemyUnflaggedYou") then return r:Skip("no flagged enemy while you're unflagged") end
+	r:Sleep(1.5)
+	local plate, unit = EnemyPlate()
+	if not plate then return r:Skip("they were gone at once") end
+	local game, ours = PlateColours(plate, unit)
+	r:Fields("enemy " .. unit, {
+		youCan = function() return UnitCanAttack("player", unit) end,
+		theyCan = function() return UnitCanAttack(unit, "player") end,
+		pvp = function() return UnitIsPVP(unit) end,
+		youPvp = function() return UnitIsPVP("player") end,
+		selColor = function() return Rgb(UnitSelectionColor(unit, false)) end,
+		picked = function() return ns.NameFoeColor(unit, ns.NameRowOf(plate.UnitFrame, unit)) end,
+		gameNameColor = function() return game end,
+		ourNameColor = function() return ours end,
+	})
+	r:Verdict(ours == SOFT.yellow, ("our name is %s, wanted soft yellow %s (soft red %s)"):format(ours, SOFT.yellow, SOFT.red))
+	r:Shot("a flagged enemy while you aren't flagged: soft yellow")
+end
+-- Enemy players on Never: the game's own name on an unflagged one (no nameplate) goes, by its setting.
+local NAME_CVAR = "UnitNameEnemyPlayerName"
+Steps.DefineNeed("unflaggedEnemyTarget", {
+	ask = "Target a player of the other faction who is NOT PvP flagged, close by, and stand still with them in view for 10 s.",
+	read = function(_, info)
+		local theirs, yours = UnitFactionGroup("target"), UnitFactionGroup("player")
+		info.player = ns.Flag(UnitExists("target")) and ns.Flag(UnitIsPlayer("target")) and theirs ~= nil and theirs ~= yours
+		info.flagged = info.player and ns.Flag(UnitIsPVP("target"))
+		return info.player and not info.flagged and not ns.playerMoving and ns.Flag(CheckInteractDistance("target", 4)) or false
+	end,
+	line = function(info)
+		return not info.player and "no player of the other faction targeted" or info.flagged and "your target is PvP flagged, pick another"
+			or "found: closer (28 yd) or stand still"
+	end,
+})
+local function NeverStep(r)
+	if not Steps.Cine(r, true) then return end
+	r:Set("handleNames", true)
+	r:Set("followEnemyNames", false)
+	if not Steps.Need(r, "unflaggedEnemyTarget") then return r:Skip("no unflagged enemy to target") end
+	r:Set("nameAlwaysEnemies", true)
+	ns.NameRowsChanged()
+	r:Sleep(1.5)
+	r:Verdict(GetCVar(NAME_CVAR) == "1", "Enemy players on Always: the game's setting is " .. tostring(GetCVar(NAME_CVAR)) .. ", wanted 1")
+	r:Shot("Enemy players on Always: your target's name is up")
+	local on = {}
+	for key, value in pairs(ns.db) do
+		if value == true and type(key) == "string" and key:find("^name%a+Enemies$") then on[#on + 1] = key end
+	end
+	for _, key in ipairs(on) do r:Set(key, false) end
+	ns.NameRowsChanged()
+	r:Sleep(1.5)
+	r:Verdict(GetCVar(NAME_CVAR) == "0", "Enemy players on Never: the game's setting is " .. tostring(GetCVar(NAME_CVAR)) .. ", wanted 0")
+	r:Shot("Enemy players on Never: no name on your target")
+end
+ns.TestKit.Define({
+	name = "enemyyellow",
+	key = "enemyYellowTest",
+	title = "Flagged enemy's name in soft yellow",
+	about = "the Cinematic name theme: a flagged enemy player while you aren't flagged is soft yellow",
+	needs = "WoW Forever, you NOT PvP flagged, near players of the other faction: target an unflagged one, then hands off till a flagged one is in view",
+	cineMode = true,
+	gamepad = false,
+	putBack = function()
+		ns.NameRowsChanged()
+		ns.RefreshPlateNameStyle()
+	end,
+	files = { "Plates/PlateParts.lua" },
+	steps = {
+		{ key = "never", title = "Enemy players on Never: an unflagged one's name goes", run = NeverStep },
+		{ key = "yellow", title = "a flagged enemy, you unflagged", run = YellowStep },
+	},
+})
