@@ -11,6 +11,19 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-26", page = "Standard Frames", title = "Interface: every page is one list",
+		text = "Each line says when its frame shows, with a picture on top that shows the result. " ..
+			"Click a line to change it. Your settings are kept." },
+	{ date = "2026-12-26", title = "Demos and a new page menu",
+		text = "Click the eye on a row to see what it does, on the Camera, Interface, Atmosphere and Visions pages. " ..
+			"Search, Favorites and Reset are under the three dots at the top right of every page." },
+	{ date = "2026-12-26", page = "Why showing", title = "Why Is It Hidden?",
+		text = "Type /cine why to see what's showing, what's hidden and the reason for each. " ..
+			"Click a line to keep it always showing. The Log says if another addon is changing the same frame." },
+	{ date = "2026-12-26", page = "Controls", title = "Small changes to know about",
+		text = "The Auto-run and RP Walk cameras now follow your turns through Follow Turns: turn it on under Controls. " ..
+			"Enemy nameplates' 30 yards is now exactly 30 for every class. " ..
+			"Far names are smaller: set their size under Name Style." },
 	{ date = "2026-12-26", page = "Card Vision", title = "Card Vision's new page",
 		text = "Every card on one page, with a picture on top that shows each change. Click a card to change its look, " ..
 			"or drag its words where you want them. Your cards look as they did." },
