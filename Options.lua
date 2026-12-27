@@ -13967,6 +13967,7 @@ do
 			function ns.PlateRowEditRule(kind)
 				local db = ns.GetDB()
 				if not (db and ns.OpenRuleEditor) then return end
+				ns.CloseRuleEditor()
 				local whenKey = kind .. "When"
 				local function RuleNow()
 					local text = type(db.frameRules) == "table" and db.frameRules[whenKey]

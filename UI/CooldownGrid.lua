@@ -1209,6 +1209,7 @@ function ns.CooldownGrid(parent, opts)
 	local function OpenRule()
 		local group = EditingGroup()
 		if not group or not ns.OpenRuleEditor or not Enabled() then return end
+		ns.CloseRuleEditor()
 		local was = ns.CooldownGroupText(group)
 		ns.OpenRuleEditor({
 			key = "cdm",

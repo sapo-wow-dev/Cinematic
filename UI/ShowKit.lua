@@ -28,6 +28,7 @@ local function Tip(kit, frame, tip) if tip and tip ~= "" then kit.Tooltip(frame,
 -- The rule editor for a row: its rule, or its ticks' words to start from. (As UI/GridRows.lua's own: one that doesn't read
 -- never stays, one that's only plain words goes back into the ticks.)
 local function EditRule(P, row, label)
+	ns.CloseRuleEditor()
 	if type(label) == "function" then label = label() end
 	local db, key = ns.GetDB(), row.key
 	local kind, what = S.Read(row)

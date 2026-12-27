@@ -227,9 +227,14 @@ end
 ns.RuleText = { Pieces = Pieces, Join = Join, Without = Without, Spelled = Spelled } -- (the offline checks)
 
 local BuildEditor
+-- What was open saves (or puts back) its rule as it closes, so whoever opens it calls this before reading the rule it
+-- starts from: read first, that was the old one's half-typed text (B232).
+function ns.CloseRuleEditor()
+	if editor and editor:IsShown() then editor:Hide() end
+end
 function ns.OpenRuleEditor(newTarget)
 	if not editor then BuildEditor() end
-	if editor:IsShown() then editor:Hide() end
+	ns.CloseRuleEditor()
 	editor.Open(newTarget)
 end
 

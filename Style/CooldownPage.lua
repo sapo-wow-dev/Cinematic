@@ -1820,6 +1820,7 @@ local function ChipRow(parent, label, onPick)
 	return row
 end
 local function RuleOf(id, words)
+	ns.CloseRuleEditor()
 	local group = ns.CooldownPlaceGroup(id)
 	if not group then return end
 	local was, before = ns.CooldownGroupText(group), Begin()
@@ -2077,6 +2078,7 @@ function MAKE.showin(page)
 	local owns = ChipRow(box, "Own", function(tab) Do(L["Show in"] .. " > " .. L[NAMES[tab]], function() P.Join(ROW_KEY[tab]) end, true) end)
 	page.owns = owns
 	local rule = K.Line(box, 1, HIGH, L["Rule"], function()
+		ns.CloseRuleEditor()
 		local before, target = Begin(true), Show().RuleTarget()
 		local with = ForAll() and P.Together()
 		if with then
