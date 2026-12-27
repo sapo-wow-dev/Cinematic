@@ -392,3 +392,44 @@ Checks: 3 FAIL on 4b5a0c3c (637 run), all three test only, below; a 4th, two fix
 - [finding open] suspected (B51): with an extra action button up in a fight, the cast bar and cooldowns may sit on the action bars till it ends
 - [finding open] not checked in game: every fix of this checkup
 - [finding open] translations: release step (the welcome window's two new tips among them)
+
+## 2026-12-26 v2.1.74..a34121b0
+Read: 41 parts, +67879 -56566 shipped lines (most of it the one-page settings) at 2cc59e6c (agents), then every commit after it by hand to a34121b0; 177 commits, committed code only
+Checks: 19 FAIL on a34121b0 (1179 run, 36 min, in a copy of the committed code), none a fault of the player copy. Since then 15 pass, each run again by itself: 9 lacked the copy's git-ignored Tools/engine/api, 4 (Spanish, Italian and Portuguese Menu Lab, touch points) saved as meant, the v2.1.74 matrices declared (all in 5ddbe997), and simbench only skips Tools in a folder named Cinematic (it passed there). Left red: switchreload's lists and picks x2, Menu Lab extra-long English and ruRU, all below
+- [finding fixed 991db662] the Range Vision update lost an Alerts tab turned off, and click rows' looks of an old shared profile
+- [finding fixed df5130cf] Error Messages off, its Hide clicked: a Lua error, saved, and the player's list of kinds lost
+- [finding fixed 1d39775c] Reset page left the Show in answers on 17 Interface, Mouseover, Cursor and Controls pages
+- [finding fixed 61ade016] a Mouseover group deleted with its name box open renamed the next one
+- [finding fixed 58cff1b6] Unit Frames: its rows turned back on also started hiding the frames under More
+- [finding fixed 08429959] Auto Cams: words typed for a trigger were dropped or landed on another camera's
+- [finding fixed 1368794a] Unit Frames, Party & Raid: the icon said off with a part of it on
+- [finding fixed 99dc33f4] Style: My own after Theme or Off lost the look; a pick in a fight didn't wait for its end
+- [finding fixed 07e02ca0] music demos left the game's volume at 0 when you walked (in v2.1.74 too, B214)
+- [finding fixed df9e15dc] Death Vision: no dark with the death camera off, on new installs
+- [finding fixed 51e3c0e1] the Links page's tabs past the page's edge in long languages
+- [finding fixed 4cc5c9dd] the welcome window's Death Cam switch did nothing with Death Vision off
+- [finding fixed 2276585e] /cine find import, export and dialogue
+- [finding fixed 0848eb08] "Show just those messages" shown where another addon draws the chat
+- [finding fixed c5808cd8] a page starred before the redesign showed its id for a name
+- [finding fixed 5f17f1cb, 3ced38b4, a6fc3d2d, f58abad5, 5ddbe997] tests, Menu Lab layouts, matrix cells and touch points that still expected the old pages
+- [finding fixed 55f82d63] four offline checks looped for ever while the dev-only Honor theme was on in the saved settings; three false alarms of the reload check
+- [flag decided: keep their choice] chatHideBubbled off keeps say and yell coming up at once, with no switch on the page (051a833d)
+- [flag decided: page switch off] Range Vision's Alerts tab off becomes the page's own switch off (991db662)
+- [flag decided: correct all three] What's new: quest medals are for new installs, speech from behind you is gone (87f4ee41)
+- [flag decided: update both] old tests follow the new pages; cut words in long languages accepted in the Menu Lab, overlaps and lines past the edge not
+- [flag ask] tell players? The Auto-run and RP Walk cameras' glide back is gone, Follow Turns does it (86e1d3ed; it was on by default)
+- [flag ask] tell players? Far names are smaller, 0.8 -> 0.67, also for who had picked 0.8, never under 14 px (6d731f38, 44ab3598)
+- [flag ask] tell players? Enemy plates' 30 yards are now true yards; camera scenes ticked CineMode follow it
+- [flag ask] tell players? Better Blizz Plates' quest icons moved beside the name (44b88984); Offhand keeps more of the UI on the game's monitor (fe095b61); letterbox off and the cards (666c7afe); the minimap's Size grows from its top right corner (4b175cf4); the Parchment dialogue is redone for everyone (8a33a207); Hearthside is real wood, and has a square cut (cbc6a7b6)
+- [flag ask] tell players? Settings with no control any more: how long the UI waits to return, several Keybinds rows, Controls' returnDelay; the Overview's area choice writes over its pages
+- [flag ask] What's new entries for the one-list Interface pages, the three dots menu and the demos: none approved yet
+- [finding open] Menu Lab, invented extra-long English only: "Always / Combat" buttons overlap on Controls, Damage, Range Vision and Shoulder Cam, Mouseover > Minimap's "Objective boxes" 107 past the edge -> another session is redoing those rows
+- [finding open] Menu Lab ruRU: Style Overrides > Target, one more overlap (B215)
+- [finding open] check switchreload, sliders and picks, both clients: text shadows and places put back where its recording has no value to compare with, so it can't tell; test only, as far as read -> have the bench hold the game's own first value
+- [finding fixed 5ddbe997] switchreload no longer found its own planted fault: its page wasn't drawn
+- [finding open] suspected: Follow Turns' backUntil runs before its own checks and isn't cleared as it sleeps (CameraFollower.lua:229)
+- [finding open] small: unfinished sentences in CardsPage.lua:336,382,384; NameIcons.lua has[plate] never reset; PlateGuild.lua:706 a pooled frame's text rise; PlateParts.lua:1227 a closure a call; raw OnUpdate PlateWithin.lua:63, PlatePageMore.lua:681; PlateHealthStyle.lua:640 cost; ActionBarStyle.lua:1111 garbage; RangePage.lua:292 a drag with the page off; MinimapStyle.lua:567 a preset's copy after Undo; CombatTextMenu.lua:60 "The game's" lost after off and on; Share.lua:455 old codes with a part unloaded
+- [finding open] leftovers: FloatingText.lua:39,104 rangeHintStylePreview; Core.lua:506 unused defaults; FollowGame.lua TargetHeldBy has no caller; EmoteVision.lua:4329 and ShowHeads.lua:757 debug words; stale "below" texts in ShowHeads.lua, ShowMouse.lua and ShowPages.lua
+- [finding open] not checked in game: every fix of this checkup; Death Vision's dark on screen
+- [finding open] left for the release, not read here: 24edeab2, the uncommitted /cine why work (it drops the saved whySorted; its declaration is uncommitted with it), the Weather page's rows and whatever else lands after a34121b0
+- [finding open] translations: release step
