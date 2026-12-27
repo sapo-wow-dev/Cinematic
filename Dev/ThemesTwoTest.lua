@@ -18,6 +18,7 @@
 --   16 warlocktile its tile on the page, clicked
 --   17 warlockpet it beside a pet frame that is up: your own pet, or the one Edit Mode shows (one click), and your buffs
 --   18 druid, 19 druidtile, 20 druidpet  the same three for the Druid, antlers and vines (the pet frame stays the game's bronze)
+--   21 paladin, 22 paladintile, 23 paladinpet  the same three for the Paladin, a lion and two swords, and the room its swords have at the screen's top
 --   11 panels  the rest of the screen in steel: bars, minimap, cast bar, bags, a window, a tooltip; then None, every color back
 -- Your style is put back at the end (the kit's undo). Into CinematicDB.themesTwoTestLog. Dev copy only.
 local _, ns = ...
@@ -107,6 +108,8 @@ local PARTS = {
 	warlock = { horns = { 2.6, 0, 119.9, 20.6 }, ["left horn"] = { 2.6, 0, 16.6, 59.6 }, wing = { -3.2, 59.6, 91, 49 }, plate = { 76, 20.7, 138.7, 45.4 } },
 	druid = { antlers = { 1.9, -8, 104.2, 24 }, leaves = { 34.6, 74.4, 52, 24.8 }, vine = { 83, 67, 28, 9.7 }, planks = { 83.6, 20, 137.7, 47.3 },
 		["left planks"] = { 4.7, 40.3, 13, 35 } },
+	paladin = { swords = { 4.1, -17, 94, 36.6 }, ["left sword"] = { 4.1, -17, 20, 68 }, cloth = { 4.1, 55.4, 76, 47.7 },
+		["right cloth"] = { 80, 66.6, 21.2, 7.4 }, ["its tail"] = { 80, 74, 15.9, 9.6 }, plate = { 84.3, 19.5, 138, 47.9 } },
 }
 -- What of the game's lies under or over it (its place on screen; a pet's or a target's even while hidden).
 local function Meets(r, mine)
@@ -126,7 +129,12 @@ local function Meets(r, mine)
 			local high = math.min(y * s, h * t) - math.max((y - box[4]) * s, g * t)
 			if wide > 0 and high > 0 then said[#said + 1] = ("meets the %s, %.1f x %.1f"):format(part, wide / s, high / s)
 				-- (A game frame's box has a few empty points round its art: a touch of 2 isn't one.)
-				if wide / s > 2 and high / s > 2 then met[name] = true end
+				-- (The pet's face is round: a part up in its box's top left corner, outside the ring, touches nothing. Its middle
+				-- is 24.7, 23.2 in, 20.6 to its edge: measured on qa2ef's shot.)
+				local across, down = (x + box[3]) - e * t / s, h * t / s - (y - box[4])
+				local corner = name == "pet frame" and across < 24.7 and down < 23.2 and math.sqrt((24.7 - across) ^ 2 + (23.2 - down) ^ 2) > 20.6
+				if corner then said[#said] = said[#said] .. " (its empty corner, outside the ring)"
+				elseif wide / s > 2 and high / s > 2 then met[name] = true end
 			end
 		end
 		r:Log(("%s: shown %s, at %.0f, %.0f from your frame's top left, %.0f x %.0f: %s"):format(name, tostring(other:IsVisible()), e * t / s - left,
@@ -250,6 +258,26 @@ local function OnPage(r, key, Theme)
 	page.tiles[1]:Click()
 	r:Verdict(mine and not mine:IsShown(), "None takes it off")
 	if _G.SettingsPanel then _G.SettingsPanel:Hide() end
+end
+
+-- Its picture where the game's Classic layout puts your frame, 4 points from the screen's top left (Edit Mode's own preset):
+-- what of art over the frame's top is cut off there. The page's small picture, at full size; your real frame isn't moved.
+local function AtTheTop(r, Theme)
+	local spot = CreateFrame("Frame", nil, UIParent)
+	spot:SetSize(232, 100)
+	spot:SetPoint("TOPLEFT", 4, -4)
+	spot:SetFrameStrata("HIGH")
+	local f = Theme.Preview(spot)
+	local box = f:GetParent()
+	box:SetScale(1)
+	box:ClearAllPoints()
+	box:SetPoint("TOPLEFT")
+	r:Sleep(0.5)
+	local top, left, edge = Steps.Num(f.art:GetTop()), Steps.Num(f.art:GetLeft()), Steps.Num(UIParent:GetTop())
+	r:Log(("in the Classic layout's spot: %s points over the screen's top, %s past its left (shadow and all)"):format(
+		Steps.Show(top and edge and top - edge), Steps.Show(left and -left)))
+	r:Shot(f.look.key .. " in the Classic layout's spot, the top left", {})
+	spot:Hide()
 end
 
 -- It beside a pet frame that is up, and your buffs. violet: the Warlock's, the pet's metal takes its color; else it stays the game's.
@@ -806,5 +834,11 @@ ns.TestKit.Define({
 		{ key = "druid", title = "Druid on your player frame", proven = "qa2ef (2026-12-27): as the picture, name clear of the vine, even fades, low bars, None", run = function(r) return OnYou(r, "druid", ns.ThemesTwoDruid) end },
 		{ key = "druidtile", title = "the Druid tile", proven = "qa2ef (2026-12-27): inside its tile, a click on, None off", run = function(r) return OnPage(r, "druid", ns.ThemesTwoDruid) end },
 		{ key = "druidpet", title = "Druid beside a pet frame", proven = "qa2ef (2026-12-27): pet frame and buffs clear, the pet frame stays bronze", run = function(r) return BesidePet(r, "druid", ns.ThemesTwoDruid) end },
+		{ key = "paladin", title = "Paladin on your player frame", run = function(r)
+			OnYou(r, "paladin", ns.ThemesTwoPaladin)
+			AtTheTop(r, ns.ThemesTwoPaladin)
+		end },
+		{ key = "paladintile", title = "the Paladin tile", run = function(r) return OnPage(r, "paladin", ns.ThemesTwoPaladin) end },
+		{ key = "paladinpet", title = "Paladin beside a pet frame", run = function(r) return BesidePet(r, "paladin", ns.ThemesTwoPaladin) end },
 	},
 })

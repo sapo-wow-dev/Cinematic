@@ -1,9 +1,10 @@
 -- Themes 2.0, your own player frame drawn whole for a class: the Warrior (the user's pick, 2026-12-26), an old war blade
 -- with your face in the guard's ring; the Warlock (2026-12-27), a horned skull over the ring and a demon's wing under it;
--- the Druid (2026-12-27), old oak, antlers and vines, the moon over your face and your level in the sun.
+-- the Druid (2026-12-27), old oak, antlers and vines, the moon over your face and your level in the sun;
+-- the Paladin (2026-12-27), a steel lion over the ring, two swords behind it, old gold and indigo cloth.
 -- Your name is on the metal or wood, health and power are set into it. Only yours: target, pet and party stay the game's,
 -- but the Warlock's pet frame takes its violet: the game's own metal, gray and tinted.
--- The art is our own (Media/make_warrior_art.py, make_warlock_art.py, make_druid_art.py), not the game's.
+-- The art is our own (Media/make_warrior_art.py, make_warlock_art.py, make_druid_art.py, make_paladin_art.py), not the game's.
 --
 -- The picture lies over the face and bars, with holes for them; what's behind is cut to the holes (one mask), so nothing
 -- shows through it in a fade. The game's art, bars and texts are see-through while it's on, its icons stay; the click
@@ -41,6 +42,13 @@ local DRUID = {
 	pictures = { { 600, "DruidFrame" }, { 300, "DruidFrameSmall" }, { 0, "DruidFrameTiny" } },
 	face = 28.67, health = { 84.79, 33.32, 125.87, 20.2 }, power = { 84.48, 54.6, 126.18, 10.41 },
 	name = { 101, 27.83, 107 }, level = { 29.22, 73.42 }, tile = { scale = 0.95, x = -20, y = -9.5 },
+}
+-- (The tallest: its swords stand 17 points over the game's frame's top.)
+local PALADIN = {
+	key = "paladin", art = { -9.04, -17.77, 245.41, 122.71 }, holes = "PaladinHoles",
+	pictures = { { 600, "PaladinFrame" }, { 300, "PaladinFrameSmall" }, { 0, "PaladinFrameTiny" } },
+	face = 28.67, health = { 84.79, 33.32, 125.86, 20.2 }, power = { 84.95, 54.45, 125.71, 10.57 },
+	name = { 93.7, 27.83 }, level = { 29.22, 73.54 }, tile = { scale = 0.87, x = -13.2, y = -16.9 },
 }
 
 local Honor = ns.ThemesTwoHonor
@@ -218,4 +226,5 @@ local function Make(look)
 	return Theme
 end
 
-ns.ThemesTwoWarrior, ns.ThemesTwoWarlock, ns.ThemesTwoDruid = Make(WARRIOR), Make(WARLOCK), Make(DRUID)
+ns.ThemesTwoWarrior, ns.ThemesTwoWarlock = Make(WARRIOR), Make(WARLOCK)
+ns.ThemesTwoDruid, ns.ThemesTwoPaladin = Make(DRUID), Make(PALADIN)

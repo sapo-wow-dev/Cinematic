@@ -117,6 +117,21 @@ A third bar isn't open for it: the game's code shows one for Astral Power only, 
 
 Q50 name on the vine -> DRUID.name (Dev/ThemesTwoWarrior.lua); a box off -> DRUID's numbers. Q51 meets -> a shorter vine in the art, or the user's call. Q52 -> DRUID.tile.
 
+## The Paladin (the user, 2026-12-27: 'Add the richer gold one'; art: Media/make_paladin_art.py)
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q53 | On your frame: as the approved picture, the name readable, a long name, even fades, low bars right? | forever | open | run 18 |
+| Q54 | Do the cloth's tails meet the pet frame's art (they reach the empty corner of its box), or anything your buffs? | forever | on qa2ef's shot, drawn over: clear by about 5 points; the real one open | run 18 |
+| Q55 | The swords, 17 points over the game's frame's top: clear of the screen's top? | forever | where the user's frame is: hundreds of points of room (qa2ef's log). In the game's Classic layout (Edit Mode's preset, 4 points from the top): by the numbers 13 points are cut off; how it looks is open | run 18 |
+| Q56 | Its tile: inside, a click on, None off? | forever | open | run 18 |
+
+Q53 off -> PALADIN's numbers (Dev/ThemesTwoWarrior.lua). Q54 meets -> shorter cloth on the right in the art. Q55 looks bad -> the user's call: shorter swords, or the whole picture lower at the top of the screen. Q56 -> PALADIN.tile.
+
+## Reevaluation before run 4 (this session's, the Paladin; run 18 below)
+- Broke: nothing. Runs 1 to 3 were one new class each or a new color (Warlock, violet, Druid); this is the next class, its first run.
+- Unknown: Q53 to Q56; and for every class frame: a real fight, its own class's third bar, a vehicle, retail in game.
+- Covers: step paladin answers Q53 and Q55 (with a stand-in at the Classic layout's spot, as the user's own frame is low on the screen), paladinpet Q54, paladintile Q56. Not covered: a fight, a real paladin's own bar, a vehicle, retail: the drawing code is the Warrior's, run in a fight there.
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|

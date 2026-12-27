@@ -51,6 +51,10 @@ ignore:
   - Textures/DruidFrameSmall.tga
   - Textures/DruidFrameTiny.tga
   - Textures/DruidHoles.tga
+  - Textures/PaladinFrame.tga
+  - Textures/PaladinFrameSmall.tga
+  - Textures/PaladinFrameTiny.tga
+  - Textures/PaladinHoles.tga
   # (Vitals Vision's old sprites: only make_wind_guide.py reads them now)
   - Textures/LowHealth/Effects.tga
   # (Vitals edges no theme or edge list names: only make_lowhealth.py made them.
