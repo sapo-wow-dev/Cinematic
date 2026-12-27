@@ -129,6 +129,57 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	Check(range.button:IsShown(), "Auto is offered")
 	range.button:Click()
 	Check(Y.Of(116) == nil and ns.RangeStageYards(116) == 30, "Auto: its own 30 again", Y.Of(116))
+	-- (B231: 33 yd by a talent, 41 past the longest stop on Forever, 30 again. Its icon pressed and let go, or moved a hair:
+	-- nothing set; its own range is a stop of the slider and the picture; every stop is reached, and the slider's end follows.)
+	do
+		local cursor, down = GetCursorPosition, IsMouseButtonDown
+		local tick, icon = R.stage.driver:GetScript("OnUpdate"), R.stage.ground[116]
+		for _, own in ipairs({ 33, 41, 30 }) do
+			byId[116][3] = own
+			wow.Fire("SPELLS_CHANGED")
+			P.Layout()
+			kit.Refresh()
+			R.stage.At(30, 1)
+			local name, s = own .. " yd", Line("Range").slider
+			local top = select(2, s:GetMinMaxValues())
+			Check(top == #Y.STOPS + (Y.ITEMS[own] and 0 or 1), name .. ": the slider's end", top)
+			Check(Y.Of(116) == nil and (s.title:GetText() or ""):find(own .. " ", 1, true) ~= nil, name .. ": shown as it is, nothing set", s.title:GetText())
+			local scale, x = R.stage:GetEffectiveScale(), 0
+			local function At(yards) x = ((R.stage:GetLeft() or 0) + 74 + yards * 9.2) * scale end -- (RangeStage's X0 and PX)
+			GetCursorPosition, IsMouseButtonDown = function() return x, 0 end, function() return true end
+			for _, off in ipairs({ -1, 0, 1 }) do
+				At(own + off)
+				icon:GetScript("OnMouseDown")(icon)
+				tick(R.stage.driver, 0.02)
+				x = x + 1
+				tick(R.stage.driver, 0.02)
+				icon:GetScript("OnMouseUp")(icon)
+				Check(Y.Of(116) == nil and Value("rangeSpellYards") == "", name .. ": pressed, not dragged: nothing set", Y.Of(116))
+			end
+			At(own)
+			icon:GetScript("OnMouseDown")(icon)
+			At(20)
+			tick(R.stage.driver, 0.02)
+			Check(Y.Of(116) == 20, name .. ": dragged to 20", Y.Of(116))
+			At(own)
+			tick(R.stage.driver, 0.02)
+			Check(Y.Of(116) == nil and ns.RangeStageYards(116) == own, name .. ": dragged back to its own", Y.Of(116))
+			icon:GetScript("OnMouseUp")(icon)
+			local got = {}
+			for i = 1, select(2, s:GetMinMaxValues()) do
+				Slide(s, i)
+				local yards = ns.RangeStageYards(116)
+				got[yards] = true
+				Check((s.title:GetText() or ""):find(yards .. " ", 1, true) ~= nil and s:GetValue() == i, name .. ": stop " .. i .. " says what it sets", s.title:GetText())
+				Check((Y.Of(116) == nil) == (yards == own), name .. ": only its own range is Auto", yards)
+			end
+			for _, each in ipairs(Y.STOPS) do Check(got[each], name .. ": the slider reaches " .. each) end
+			Check(got[own], name .. ": and its own")
+			Y.Set(116, nil)
+		end
+		GetCursorPosition, IsMouseButtonDown = cursor, down
+		P.Layout()
+	end
 
 	-- A place: every look picked is the row's, the picture draws it with no error, its lines are its own.
 	for _, type in ipairs({ "You", "Plate", "Frame", "Edge", "Camera", "Click" }) do

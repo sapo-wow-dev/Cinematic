@@ -10,9 +10,10 @@ local D = ns.RangeDraw
 if not D then return end
 local Y = ns.RangeYards
 local L = ns.L
-local min, max, floor, ceil = math.min, math.max, math.floor, math.ceil
+local min, max, floor, ceil, abs = math.min, math.max, math.floor, math.ceil, math.abs
 
 local X0, PX = 74, 9.2 -- (where you stand, and how wide a yard is)
+local DRAG_FROM = 4 -- (a spell's icon pressed is dragged once the cursor has moved this far, screen pixels)
 local NEAR, FAR = 6, 46 -- (how close and how far the enemy goes)
 local GROUND, ICON = 20, 19 -- (the ground line over the picture's bottom; a spell's icon on it)
 local WALK_TIME, PRESS_EVERY, CLICK_EVERY = 13, 2.2, 2.6
@@ -220,7 +221,10 @@ function ns.MakeRangeStage(picture, how)
 		icon.spell = spell
 		if how.drag and Y.Can() then
 			icon:EnableMouse(true)
-			icon:SetScript("OnMouseDown", function() StartDrag(icon) end)
+			icon:SetScript("OnMouseDown", function()
+				icon.pressedAt = GetCursorPosition() -- (till it moves, only a press: nothing set, B231)
+				StartDrag(icon)
+			end)
 			icon:SetScript("OnMouseUp", StopDrag)
 		end
 		icon:SetScript("OnEnter", function()
@@ -556,8 +560,9 @@ function ns.MakeRangeStage(picture, how)
 			local yards = not dragging.family and CursorYards()
 			if dragging.family then DragSpot(dragging)
 			elseif dragging.spell then
-				local stop = Y.Nearest(yards)
-				if stop ~= Yards(dragging.spell) then how.drag(dragging.spell, stop) end
+				if dragging.pressedAt and abs((GetCursorPosition()) - dragging.pressedAt) >= DRAG_FROM then dragging.pressedAt = nil end
+				local stop = not dragging.pressedAt and Y.Nearest(yards, dragging.spell)
+				if stop and stop ~= Yards(dragging.spell) then how.drag(dragging.spell, stop) end
 			else
 				held = max(NEAR, min(FAR, yards))
 				d = held

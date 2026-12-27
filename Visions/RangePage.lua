@@ -648,25 +648,25 @@ function ns.CreateRangePage(kit)
 				end
 				return list
 			end) })
-		-- The range of the spell asked: the distances the game can check, and back to its own.
+		-- The range of the spell asked: the distances the game can check and its own, and back to its own.
 		local function RangeLine(where, Asked)
-			local STOPS = Y.STOPS
 			local function Spell_() return ns.RangeHintChosenSpell(Asked()) end
 			local line = where:Line(L["Range"], { when = function() return Y.Can() and Spell_() ~= nil end,
-				slider = { min = 1, max = #STOPS, step = 1, tip = L["How close counts as in range. Used wherever this spell is."],
+				slider = { min = 1, max = #Y.STOPS, step = 1, tip = L["How close counts as in range. Used wherever this spell is."],
 					get = function()
-						local near = Y.Nearest(ns.RangeStageYards(Spell_()))
-						for i, stop in ipairs(STOPS) do if stop == near then return i end end
+						local spell = Spell_()
+						local near = Y.Nearest(ns.RangeStageYards(spell), spell)
+						for i, stop in ipairs(Y.StopsFor(spell)) do if stop == near then return i end end
 						return 1
 					end,
 					set = function(value)
-						local spell, stop = Spell_(), STOPS[math.floor(value + 0.5)]
+						local spell = Spell_()
+						local stop = Y.StopsFor(spell)[math.floor(value + 0.5)]
 						if spell and stop then Y.Set(spell, stop ~= ns.RangeSpellReach(spell) and stop or nil) end
 					end,
 					fmt = function(value)
-						local spell, stop = Spell_(), STOPS[math.floor(value + 0.5)] or STOPS[1]
-						if spell and not Y.Of(spell) and Y.Nearest(ns.RangeStageYards(spell)) == stop then stop = ns.RangeStageYards(spell) end
-						return L["%d yd"]:format(stop)
+						local stops = Y.StopsFor(Spell_())
+						return L["%d yd"]:format(stops[math.floor(value + 0.5)] or stops[1])
 					end,
 					changed = function() kit.Refresh() end },
 				button = function(row)
@@ -681,6 +681,18 @@ function ns.CreateRangePage(kit)
 					return auto
 				end })
 			line.slider.noSettingId = true -- (a spell's own distance: no one setting for /cine find)
+			-- (One stop more for a spell whose own range isn't a stop already: the slider's end moves with the spell.)
+			local refresh, ends = line.slider.Refresh, #Y.STOPS
+			function line.slider:Refresh()
+				local count = #Y.StopsFor(Spell_())
+				if count ~= ends then
+					ends = count
+					self.refreshing = true -- (a value past the new end is moved by the game: not a pick)
+					self:SetMinMaxValues(1, count)
+					self.refreshing = false
+				end
+				refresh(self)
+			end
 			return line
 		end
 		local rangeLine = RangeLine(card, function() return slot end)

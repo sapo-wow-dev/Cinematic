@@ -122,10 +122,26 @@ function Y.Set(spell, yards)
 	local db = ns.GetDB and ns.GetDB() or ns.db
 	db.rangeSpellYards = table.concat(list, ",")
 end
--- The stop nearest a number of yards (the slider's place for an attack's own range).
-function Y.Nearest(yards)
-	local best = STOPS[1]
-	for _, stop in ipairs(STOPS) do
+-- The stops an attack can be put on: the distances above and its own range among them (33 yd by a talent: B231, it could
+-- only be left). (Each own range's list made once.)
+local stopsWith = {}
+function Y.StopsFor(spell)
+	local own = spell and ns.RangeSpellReach(spell)
+	if not own or ITEMS[own] then return STOPS end
+	local list = stopsWith[own]
+	if not list then
+		list = { own }
+		for _, stop in ipairs(STOPS) do list[#list + 1] = stop end
+		table.sort(list)
+		stopsWith[own] = list
+	end
+	return list
+end
+-- Of those, the one nearest a number of yards.
+function Y.Nearest(yards, spell)
+	local stops = Y.StopsFor(spell)
+	local best = stops[1]
+	for _, stop in ipairs(stops) do
 		if math.abs(stop - yards) < math.abs(best - yards) then best = stop end
 	end
 	return best
