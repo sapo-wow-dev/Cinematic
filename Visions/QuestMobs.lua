@@ -486,7 +486,7 @@ looter:SetScript("OnEvent", function()
 	end
 end)
 
-local function Read(unit)
+local Read = ns.Profiled("Quest mob read", function(unit)
 	local ok, isPlayer = pcall(UnitIsPlayer, unit)
 	if not ok or not Known(isPlayer) or isPlayer then
 		return false
@@ -503,7 +503,7 @@ local function Read(unit)
 		end
 	end
 	return FromKillLog(unit)
-end
+end)
 
 -- Whether a unit counts for a quest objective you haven't finished. fresh:
 -- read its lines now, not a kept answer (and keep the new one). The tooltip's

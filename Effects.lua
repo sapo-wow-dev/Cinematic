@@ -6583,6 +6583,12 @@ function ns.plates.AloneNow(cinematic)
 	return cinematic and ns.NamesAlone() and ns.PlateSuffix() ~= "Instances" or false
 end
 
+-- (Profiling only: what had every plate redone this pass, for the next /perf. Called only as something moves.)
+function ns.plates.Moved(what, which)
+	if ns.profiling and ns.ProfileCount then
+		ns.ProfileCount("plates all redone: " .. what .. (which and " " .. which or ""))
+	end
+end
 function ns.UpdatePlates(cinematic, elapsed)
 	local alone = ns.plates.AloneNow(cinematic)
 	if alone ~= (ns.plates.alone or false) and (alone or ns.db.handlePlates) then
@@ -6641,6 +6647,25 @@ function ns.UpdatePlates(cinematic, elapsed)
 	platesReleased = false
 	ns.plates.passAt = GetTime()
 	platesActive = cinematic and true or false
+	-- (CineMode's first second after a login or /reload: every fade below at its end in one pass, as
+	-- the frames snap (Core.lua's startSnapUntil). Each step of the 1.5 s fade redid every plate: 22
+	-- times, 59 ms, in the login recording of 2026-12-27. A second, not the first pass alone: something
+	-- still arriving with the load began a fade after it (27 times, the 09:58 one). Once a load, over as
+	-- a fight or CineMode's end comes: from then on the fade times, as ever. Your target's fade: the
+	-- first pass only. ns.perfOld.plateLoadFade: faded, as before. Cost: one field read a whole pass.)
+	local targetElapsed = elapsed
+	if ns.plates.snapUntil and (platesActive or ns.plates.snapping) then
+		local now = GetTime()
+		if not platesActive or now >= ns.plates.snapUntil or (ns.perfOld and ns.perfOld.plateLoadFade) then
+			ns.plates.snapUntil, ns.plates.snapping = nil, nil
+		else
+			elapsed = 60 -- (longer than any fade time)
+			if not ns.plates.snapping then
+				ns.plates.snapping, ns.plates.snapUntil = true, now + 1
+				targetElapsed = elapsed
+			end
+		end
+	end
 	-- (The one let go first, so yours is what the other saves.)
 	-- Offscreen plates: Allow offscreen nameplates Always, or Auto where
 	-- something needs a unit for everyone around you, not only those in view
@@ -6757,16 +6782,23 @@ function ns.UpdatePlates(cinematic, elapsed)
 	-- refreshed below; changed: what every plate follows.
 	-- ns.perfOld.plateFadeAll: every plate on any fade, as before.)
 	ns.plates.MarkFading()
-	local fadeMoved = UpdateTargetFade(elapsed)
+	local fadeMoved = UpdateTargetFade(targetElapsed)
 	local changed = fadeMoved and ns.perfOld ~= nil and ns.perfOld.plateFadeAll == true
 	local immersiveTarget = ns.ChatCamImmersive and ns.ChatCamImmersive() and 1 or 0
 	if immersiveLevel ~= immersiveTarget then
 		immersiveLevel = ns.Approach(immersiveLevel, immersiveTarget, elapsed,
 			immersiveTarget > immersiveLevel and ns.FadeOutTime() or ns.FadeInTime())
 		changed = true
+		ns.plates.Moved("chat camera")
 	end
-	changed = duels.Update(elapsed) or changed
-	changed = ns.plates.level ~= target or changed
+	if duels.Update(elapsed) then
+		changed = true
+		ns.plates.Moved("duels")
+	end
+	if ns.plates.level ~= target then
+		changed = true
+		ns.plates.Moved("all plates")
+	end
 	if changed then
 		local duration = target > ns.plates.level and ns.FadeInTime() or ns.FadeOutTime()
 		ns.plates.level = ns.Approach(ns.plates.level, target, elapsed, duration)
@@ -6778,6 +6810,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 			unitRowLevel[row] = ns.Approach(level, rowTarget, elapsed,
 				rowTarget > level and ns.FadeInTime() or ns.FadeOutTime())
 			changed = true
+			ns.plates.Moved("row", row)
 		end
 	end
 	-- (The Enemies in yd fade's loop: on as its row is on in CineMode. It
@@ -6810,6 +6843,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 			local level = ns.Approach(heldName or 0, heldGoal, elapsed, heldGoal == 1 and ns.FadeInTime() or ns.FadeOutTime())
 			heldNames[kind] = level > 0 and level or nil
 			changed = true
+			ns.plates.Moved("held name", kind)
 		end
 		local keptTarget = cinematicKept and 1 or 0
 		if keptLevel[kind] == nil then
@@ -6818,6 +6852,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 			keptLevel[kind] = ns.Approach(keptLevel[kind], keptTarget, elapsed,
 				keptTarget > keptLevel[kind] and ns.FadeInTime() or ns.FadeOutTime())
 			changed = true
+			ns.plates.Moved("kind", kind)
 		end
 		if inCombat and platesActive and not combat then
 			-- (Held at 0 for the fight: settled, not moving, once there. It
@@ -6849,6 +6884,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 				end
 			end
 			changed = true
+			ns.plates.Moved("kind's limit", kind)
 		end
 	end
 	-- (The Enemies in yd fade, skipping a kind held up whole: looked at
@@ -6879,6 +6915,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 					nameLevel[key] = ns.Approach(level, nameTarget, elapsed,
 						nameTarget > level and ns.FadeInTime() or ns.FadeOutTime())
 					changed = true
+					ns.plates.Moved("name", key)
 				end
 			end
 		end
@@ -6903,6 +6940,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 	if not filtered and not (ns.perfOld and ns.perfOld.platesDirtyLatch) then platesDirty = false end
 	if changed or filtered ~= platesWereFiltered or inputs == true then
 		ns.plates.roll = nil
+		if not changed then ns.plates.Moved(inputs == true and "place, fight, group or flags" or "filter on or off") end
 		RefreshAllPlates()
 	else
 		if fadeMoved then

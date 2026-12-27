@@ -88,6 +88,12 @@ included (2026-11-22: "rows' rules" 1.4 ms was ~1.35 ms of wrappers). Deep
 finds WHERE; a normal run (`/cine profiler 120`) says HOW MUCH. Confirm a
 spike or a per-row cost with a normal run before fixing it.
 
+**Login runs.** `/cine profiler login` (then /reload) records the first 60 s
+after the load, from its first frame, without making the settings pages first
+(a login doesn't make them). What we cost at login counts as any other time (the user,
+2026-12-27): never ask for a wait after a /reload. Its kind ends in "login",
+so it's compared only with another.
+
 ## 2. Pick what to dig into
 
 From "Biggest issues", take the top issues (up to 6) that matter **in play**:

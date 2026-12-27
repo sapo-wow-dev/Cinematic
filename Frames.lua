@@ -12479,7 +12479,8 @@ function ns.ReadPad()
 		return
 	end
 	ns.padStickAt, ns.padStickHeld, ns.padShoulderHeld = now, false, false
-	if not (C_GamePad and C_GamePad.GetDeviceMappedState and GetCVarBool("GamePadEnable")) then
+	-- (Not in use: not read, each read is a new table. Core.lua, ns.PadInUse.)
+	if not (C_GamePad and C_GamePad.GetDeviceMappedState and ns.PadInUse() and GetCVarBool("GamePadEnable")) then
 		return
 	end
 	local ok, state = pcall(C_GamePad.GetDeviceMappedState, C_GamePad.GetActiveDeviceID

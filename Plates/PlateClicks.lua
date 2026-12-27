@@ -183,7 +183,7 @@ end
 function Clicks.Update(plate, alpha, bodyShare, nameShare, markShare)
 	if not plate then return end
 	whole[plate], body[plate], name[plate], mark[plate] = alpha, bodyShare, nameShare, markShare
-	Decide(plate)
+	if ns.profiling then ns.ProfileRun("Plate clicks", Decide, plate) else Decide(plate) end
 end
 
 -- PlateParts: a name faded by distance or walls, or back.

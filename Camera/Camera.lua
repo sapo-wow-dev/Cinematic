@@ -1630,6 +1630,7 @@ end
 -- Gamepad: any button down, and the right stick (the camera stick) pushed.
 -- Read once a frame at most, and only with a gamepad on (pad.at: the frame).
 local pad = { at = -1 }
+local PadRead = ns.Profiled("Gamepad state read", pcall)
 local function PadState()
 	local now = GetTime()
 	if pad.at == now then
@@ -1647,7 +1648,15 @@ local function PadState()
 		return false, false, false
 	end
 	pad.on = true
-	local ok, state = pcall(C_GamePad.GetDeviceMappedState, C_GamePad.GetActiveDeviceID
+	-- (Set up but not in use, Forever's default: its state isn't read, each read is a new table. Core.lua, ns.PadInUse.)
+	if not ns.PadInUse() then
+		if pad.stickWas then
+			pad.stickWas = false
+			if ns.DirectorPadStick then ns.DirectorPadStick() end
+		end
+		return true, false, false
+	end
+	local ok, state = PadRead(C_GamePad.GetDeviceMappedState, C_GamePad.GetActiveDeviceID
 		and C_GamePad.GetActiveDeviceID() or nil)
 	if not ok or type(state) ~= "table" then
 		return true, false, false -- (pad on but unreadable: don't guess a stick)

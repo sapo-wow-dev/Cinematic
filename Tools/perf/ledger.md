@@ -727,6 +727,60 @@ keeps fadeOnly false, Frames.lua ~18111, ~0.012 ms a frame profiled, medium risk
 pass finds nothing but 8 CompactPartyFrame regions put back (what resets them is not known);
 UpdateFrames' profiler count strings (most of its 4.18 KB a call, probably, not measured).
 
+2026-12-27 /perf (forever, normal run 09:00, city, CineMode, calm, 2 -> 39 plates, 1.572 ms a frame at 23 fps,
+54.1 KB/s, not committed yet). Per second the same as 12-06's city run (36.8 vs 36.9 ms); calls ran ~1.3-1.4x slower
+than in earlier runs (the PC or the game under load, cause not known). One fix:
+1. The gamepad's state read only with a gamepad in use (the user: "should just be on login or reload"):
+C_GamePad.GetDeviceMappedState makes a table a call, read each frame by PadState (Camera.lua) and ns.ReadPad
+(Frames.lua) wherever GamePadEnable is 1, Forever's default. Now by ns.PadInUse (Core.lua): ConsolePort looked up at
+login or /reload, the game's in-use event, the gamepad UI; retail by the setting, as before. Expected: up to ~19.5 KB/s
+(Follow Turns' loop 11.3, Camera speed watch 8.2: inferred to be this table, its size not measured). Old way:
+ns.perfOld.padRead. Offline camerarestmatrix: idle 60 frames 0 reads (120 before), in use as before. Not yet measured
+in game. Not known: whether the in-use event fires on Forever with the gamepad UI off and no ConsolePort.
+Timers added for the next recording: "Gamepad state read", "Quest mob read", "Plate clicks", "Shoulder Cam CVar write".
+Leads, not built: a kept no by NPC kind for quest mob reads (~2.5 KB/s, a late quest line could be missed); the
+Shoulder Cam's pad written less often in its glide (~0.008 ms a frame, could look stepped); drive.tilt.BarsTop kept
+3 s (~0.011 ms a frame).
+
+2026-12-27 measured (forever-1798381480, normal run 09:24, city, CineMode, calm, solo, 17 plates, 1.088 ms a frame at
+33 fps, 28.5 KB/s, 3.3% frames over 5 ms), on the 09:13 code:
+- Gamepad state read: no row, so no read in 120 s. All garbage 54.1 -> 28.5 KB/s against 09:00, but with 17 plates, not
+39, and another character: the fix's own share isn't proven by these two.
+- Shoulder Cam CVar write: ~183 in 120 s, 1.24 ms each (~0.06 ms a frame), nearly all of it the game's own SetCVar; named
+on 33 of the 132 frames over 5 ms. Fewer, bigger steps stuttered (row 64), so no fix.
+- Login: the seconds saved from 09:20:02 (~13 s after the load by sinceLogin) cost ~128 ms a second for 10 s
+(3.9-11.4 ms a frame), then 21-34. The recording began 170 s after, so nothing names it. `/cine profiler login` built for it (ProfilerPage.lua
+ArmLogin; test Tools/offline/profilerlogin.lua): the next load recorded from its first frame, 60 s, its own kind.
+
+2026-12-27 09:41 (forever-1798382461, normal run, city, CineMode, calm, solo, 40 plates, 0.950 ms a frame at 33 fps, 32.0
+KB/s, 1.1% frames over 5 ms), against 09:00 (39 plates by its end, 1.572 at 23 fps, 54.1 KB/s, 5.8%): 36.8 -> 31.8 ms a second.
+- The gamepad read fix proven by its own two loops: CameraFollower.lua:379 11.34 -> 0.18 KB/s, Camera speed watch 8.20 -> 0:
+19.4 KB/s, as expected (~19.5).
+- The settings differ (this one just after the welcome's new start), so the other rows' changes aren't proven.
+- Not a login run: `/cine profiler 120` typed 48 s after the load. The login cost is still unnamed.
+
+2026-12-27 09:44, the first login run (forever-1798382698, /cine profiler login, a /reload, city, 0 -> 40 plates, 60 s: 1.869 ms a
+frame at 26 fps, 89.6 KB/s, 98 frames over 5 ms, 17 over 10). The burst is CineMode coming on ~1.6-3.1 s after the load, game's
+figure 92, 48, 54, 41, 29, 24 ms in its worst frames, settled by ~4 s. In the whole 60 s:
+- RefreshAllPlates 22 calls, 59 ms, nearly all in the burst: every plate again each step of CineMode's fade in (plates.level, "changed").
+- Detached parts walk (its own row) 42 calls, 64 ms: at its 1.5 ms budget each frame, every faded frame going down at once.
+- UpdateCVars 13.2 and 7.7 ms calls: name and plate settings written together, SetCVar 22 ms in all, two of 7.2.
+- BuildManagedList 7 calls, 24 ms; who asks each time not traced. UI/NodeSweep.lua's quest texts measured ahead: 80 calls, 19 ms, 8.8 KB/s.
+- ~100 ms of the four worst frames in no timer of ours (92 against 38 ms in the first): not known what.
+Built (not committed): the plates' first CineMode pass after a login or /reload goes to its end at once (Effects.lua ns.plates.snapUntil,
+armed in Core.lua; a fight or a loading screen between zones: faded as before; ns.perfOld.plateLoadFade the old way). The frames
+snapped already (startSnapUntil). Offline Tools/offline/plateloadsnap.lua: full refreshes 33 -> 3 at a 1.5 s fade, 40 plates, the same
+alphas at the end. Expected ~50 ms less in the burst; not measured in game. Not done: the settings writes behind the loading
+screen (yours could be saved before the game had loaded them). Left: the 7 list rebuilds, the unnamed ~100 ms.
+Measured 09:58 (login recording, a /reload, forever-1798383543, 0 -> 40 plates): NOT fixed. RefreshAllPlates 27 calls 56 ms (09:44: 22, 59 ms),
+all from the plates pass, 1.8-3.3 s after the load: some level began its fade after the one pass that snapped. Which one: not known (offline with the
+saved settings the snap holds; the place changing or plates arriving after it don't bring it back). The run's lower average (1.869 -> 1.450 ms) is NOT
+this fix: far fewer frames passes (122 -> 23). Changed: the snap lasts CineMode's first second after a load (over with a fight or CineMode's end), and a
+recording counts each full redo by its cause ("plates all redone: ..."). plateloadsnap.lua: rows on 0.2 s after, 39 -> 5 redos; 2 s after, fades. Still to
+measure. (tickrestmatrix failed once at 09:50 on the saved settings of the moment, with and without the snap; passes since.)
+Measured 10:13 (login recording, a /reload, forever-1798384485, 0 -> 40 plates): FIXED. RefreshAllPlates 2 calls, 0 ms (27 calls 56 ms). Causes counted:
+all plates 1, row QuestMobs 1, row NearbyEnemies 1, in two passes: one of the two rows came on after the first pass, the late fade of 09:58.
+
 - Support scanners 2 and 4 (7.8 and 3.6 ms a minute in run 11, 32% and 15% of the gated scan): untouched, the biggest scan parts left. Read them before gating (2026-12-23).
 - The addon-frames walk with the player's other addons on (10.4 ms a round in run 8, 14 addons): the gate's key is built (ScanAddonFrames sig) but every run with the gate had no addon walk on. One A/B with their addons (Steps.AB, /cine debug ownsync gate) settles it.
 

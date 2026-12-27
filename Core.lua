@@ -5972,9 +5972,23 @@ do
 		return ns.IsGamePadOn ~= nil and ns.IsGamePadOn()
 	end
 	function ns.PadCameraActive() return padCam.active end -- (the perf bench's probe)
+	-- Whether a gamepad is in use at all: only then is its state read (Camera.lua's PadState, Frames.lua's
+	-- ns.ReadPad). The game hands out a new table each read: a pad plugged in but not used, about a third of
+	-- all our garbage (2026-12-27 recording). Known as you log in or /reload (a gamepad addon, which can run
+	-- with the gamepad UI off), then by the game's own word: its event, the gamepad UI. Retail: the setting,
+	-- as before. (Two calls to the game, no garbage. ns.perfOld.padRead: always, as before.)
+	function ns.PadInUse()
+		return padCam.active or padCam.addon or ns.IsGamePadOn ~= nil and ns.IsGamePadOn()
+			or ns.GamepadUIOn ~= nil and ns.GamepadUIOn() or (ns.perfOld and ns.perfOld.padRead) or false
+	end
 	local padEvents = CreateFrame("Frame")
 	pcall(padEvents.RegisterEvent, padEvents, "GAME_PAD_ACTIVE_CHANGED")
-	padEvents:SetScript("OnEvent", function(_, _, isActive)
+	padEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
+	padEvents:SetScript("OnEvent", function(_, event, isActive)
+		if event == "PLAYER_ENTERING_WORLD" then
+			padCam.addon = ns.AddonUp ~= nil and ns.AddonUp("ConsolePort") or false
+			return
+		end
 		padCam.active = isActive and true or false
 		padCam.changes = (padCam.changes or 0) + 1
 		if padCam.active then
@@ -9050,6 +9064,8 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 		end
 	elseif event == "LOADING_SCREEN_DISABLED" then
 		ns.stillSince = nil -- the AFK timer starts once you can see the world
+		-- (A long load used up the plates' window before the first frame: counted from here.)
+		if ns.plates and ns.plates.snapUntil and not ns.plates.snapping then ns.plates.snapUntil = GetTime() + START_SNAP_WINDOW end
 		if ns.ClearMouseCameraHeld then ns.ClearMouseCameraHeld() end -- (a release lost in the load)
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		-- A real login (not a /reload) forgets the tab last open under each
@@ -9096,6 +9112,10 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 			quickStart = true -- straight in rather than after the fade delay
 			startSnapUntil = GetTime() + START_SNAP_WINDOW
 			snapRound = snapRound + 1
+			-- (The nameplates too, CineMode's first second: ns.UpdatePlates. Not logging in mid-fight.)
+			if ns.plates and not (InCombatLockdown() or Flag(UnitAffectingCombat("player"))) then
+				ns.plates.snapUntil, ns.plates.snapping = startSnapUntil, nil
+			end
 			-- (The tick's first run was the SECOND frame: the first one's time is near 0, under TICK, so it
 			-- returned early. After a /reload the second frame came 1.9 s later (a stall), so the first frame's
 			-- picture, the whole UI, stayed up that long: the minimap a blank box in FlareUI's frame. Run qbc49,
@@ -9168,6 +9188,7 @@ ticker:SetScript("OnEvent", ns.Profiled("Core events", function(self, event, arg
 			ns.RefreshPlate(C_NamePlate.GetNamePlateForUnit(arg1), arg1)
 		end
 	elseif event == "PLAYER_REGEN_DISABLED" then
+		if ns.plates then ns.plates.snapUntil, ns.plates.snapping = nil, nil end -- (a fight: the plates fade back after it)
 		-- Snap back instantly when a fight starts rather than waiting for a tick.
 		-- This fires just before combat lockdown starts, which is the last chance
 		-- to restore nameplate settings until the fight ends.

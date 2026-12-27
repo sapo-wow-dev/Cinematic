@@ -1249,7 +1249,7 @@ local function Write(yours, cvar, value, quiet)
 			ns.Log("cvar", ("Shoulder Cam: %s %s -> %s"):format(cvar, now, value))
 		end
 		if ns.NoteOwnCameraWrite then ns.NoteOwnCameraWrite(cvar, value) end
-		SetCVar(cvar, value)
+		if ns.profiling then ns.ProfileRun("Shoulder Cam CVar write", SetCVar, cvar, value) else SetCVar(cvar, value) end
 		if cvar == OFFSET_CVAR then drive.written = GetCVar(cvar) end
 	end
 end

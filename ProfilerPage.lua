@@ -643,6 +643,42 @@ ns.SetOnUpdate(armer, function(self)
 	StartRecording(seconds, deep)
 end)
 
+-- /cine profiler login [seconds] [deep]: a recording of the next /reload or login, from its
+-- first frame, so what we cost then has timers on it (2026-12-27: ~128 ms a second for 10 s,
+-- seen only by the page's seconds). Kept in the saved file for that one load, taken out before
+-- it starts. The settings pages aren't made first, as StartRecording does: that's
+-- ~2 s of work a login doesn't do (they're made as they're opened).
+-- (Cost: one event a load, then let go.)
+local LOGIN_SECONDS = 60
+local function ArmLogin(arg)
+	CinematicDB.profilerLogin = { seconds = tonumber(arg:match("%d+")) or LOGIN_SECONDS,
+		deep = arg:find("deep") and true or nil }
+	ns.Print(L["Ready: your next /reload or login is recorded for %d seconds. /cine profiler stop cancels it."]
+		:format(CinematicDB.profilerLogin.seconds))
+end
+local function DisarmLogin()
+	if not (CinematicDB and CinematicDB.profilerLogin) then return false end
+	CinematicDB.profilerLogin = nil
+	ns.Print(L["The login recording is canceled."])
+	return true
+end
+local loginStart = CreateFrame("Frame")
+loginStart:RegisterEvent("PLAYER_ENTERING_WORLD")
+loginStart:SetScript("OnEvent", function(self)
+	self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+	local armed = CinematicDB and CinematicDB.profilerLogin
+	if not armed then return end
+	CinematicDB.profilerLogin = nil
+	if type(armed) ~= "table" then return end
+	ns.GetDB().profilerPage = true -- (this character's: off, nothing would be saved)
+	local seconds = tonumber(armed.seconds) or LOGIN_SECONDS
+	if ns.StartProfile(seconds, true, armed.deep, true) then
+		ns.Log("cpu", ("login recording: %d settings pages still waiting to be made"):format(WaitingPages()))
+		ns.Print((armed.deep and L["Detailed CPU recording for %d seconds: play as usual."]
+			or L["CPU recording for %d seconds: play as usual."]):format(seconds))
+	end
+end)
+
 -- /cine profiler [seconds] [deep], or stop: the Record button from chat, starting
 -- at once. Length and Detailed as picked on the page unless typed. (The page
 -- turns on: its results are where the recording ends up.)
@@ -653,11 +689,13 @@ function ns.ProfilerCommand(arg)
 		armedSeconds, armedDeep = nil, nil
 		armer:Hide()
 		local waited = StopWaiting()
-		if not ns.StopProfile() and not armed and not waited then
+		local login = DisarmLogin()
+		if not ns.StopProfile() and not armed and not waited and not login then
 			ns.Print(L["No recording is running."])
 		end
 		return
 	end
+	if arg:find("^login") then return ArmLogin(arg) end
 	if ns.IsProfiling() then
 		ns.Print(L["Already recording: /cine profiler stop ends it early."])
 		return

@@ -33,7 +33,6 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 WOW = r"C:\Program Files (x86)\World of Warcraft"
 CLIENTS = {"forever": "_forever_", "retail": "_retail_", "classic": "_classic_era_"}
 HISTORY = os.path.join(HERE, "history")
-LOGIN_SETTLE = 180  # seconds after a /reload before a recording reads steady
 REPORTS = os.path.join(HERE, "reports")
 
 # ---------------------------------------------------------------- loading
@@ -250,9 +249,7 @@ START_RE = re.compile(r"cmd: /cine profiler(?! stop)|(Detailed )?CPU recording f
 
 def since_login(log, rec):
     """Seconds from the last /reload or login to the recording's start, or
-    None. The first minutes after one carry builds that end on their own
-    (settings pages and slots made ahead), so a recording started then reads
-    high. Saved with the recording since 2026-11-30 (Profiler.lua sinceLogin);
+    None. Saved with the recording since 2026-11-30 (Profiler.lua sinceLogin);
     older ones: from the log, the last start line (the command, not its stop;
     the page button's English line) after its "session: ----" line."""
     if isinstance(rec.get("sinceLogin"), (int, float)):
@@ -890,9 +887,11 @@ def kind_of(rec):
     plates = plates_of(rec)
     band = "0-5 plates" if plates <= 5 else ("6-20 plates" if plates <= MANY_PLATES else "20+ plates")
     # (Deep and normal runs apart: a deep one's figures carry its wrappers.)
-    return "%s | %s | %s | %s | %s | %s | %s" % (rec.get("client"), "deep" if rec.get("deep") else "normal",
+    # (A login recording, /cine profiler login, only against another.)
+    login = " | login" if rec.get("atLogin") else ""
+    return "%s | %s | %s | %s | %s | %s | %s%s" % (rec.get("client"), "deep" if rec.get("deep") else "normal",
                                                  st.get("mode", "?"), fights_of(rec), st.get("place", "?"),
-                                                 st.get("group", "?"), band)
+                                                 st.get("group", "?"), band, login)
 
 
 HIDDEN_MS = 2.0  # a slow call's time no timer explains, worth naming
@@ -1200,11 +1199,9 @@ def report(rec, res, cov_missing, top):
     if share is not None:
         add("In a fight or its Calm Timer: %.0f%% of frames." % (share * 100))
     sl = rec.get("since_login")
-    if sl is not None and sl < LOGIN_SETTLE:
-        add("")
-        add("**Started %d s after a /reload or login**: the login builds (settings slots and pages made ahead, "
-            "one step a frame) may still run and read high (ns.SettingSlot, ns.MarkRowDefault, ns.ApplyModules "
-            "rows). For steady figures, record %d s or more after one." % (sl, LOGIN_SETTLE))
+    # (No warning on an early start, the user 2026-12-27: what we cost as you log in counts as any other time.)
+    if sl is not None:
+        add("Started %d s after a /reload or login." % sl)
     add("")
     add("## Headline")
     add("")

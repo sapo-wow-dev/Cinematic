@@ -680,6 +680,53 @@ local function RunMode(mode)
 	wow.Fire("CVAR_UPDATE", "GamePadEnable", "1")
 	Run(3)
 	Note("pad.enabledIdle", Asleep())
+	-- (10a, 2026-12-27: plugged in, not in use: its state, a new table each read, isn't read at all, however often
+	-- it's asked. In use by the game's word or a gamepad addon: once a frame for each of the two readers.)
+	do
+		local reads, pushed, realStick, realUp = 0, false, ns.PadStickName, ns.AddonUp
+		rawset(_G, "C_GamePad", { GetActiveDeviceID = function() return 1 end, GetDeviceMappedState = function()
+			reads = reads + 1
+			return { buttons = {}, sticks = { { len = 0 }, { len = pushed and 1 or 0 } } }
+		end })
+		ns.PadStickName = function(index) return index == 2 and "Right" or "Left" end
+		local function ReadsIn(frames)
+			local before = reads
+			for _ = 1, frames do
+				ns.IsMouseOnCamera()
+				ns.IsMouseOnCamera()
+				ns.PadMovementHeld()
+				Tick()
+			end
+			return reads - before
+		end
+		pushed = true
+		Note("padread.idle", ReadsIn(60))
+		Note("padread.idleStick", tostring(ns.PadCameraStick()))
+		wow.Fire("GAME_PAD_ACTIVE_CHANGED", true)
+		Note("padread.active", ReadsIn(60))
+		Note("padread.activeStick", tostring(ns.PadCameraStick()))
+		-- (Put down with the stick still pushed: let go, not held for good.)
+		wow.Fire("GAME_PAD_ACTIVE_CHANGED", false)
+		Tick()
+		Note("padread.putDown", ReadsIn(60))
+		Note("padread.putDownStick", tostring(ns.PadCameraStick()))
+		if mode == "new" then
+			ns.AddonUp = function(name) return name == "ConsolePort" end
+			wow.Fire("PLAYER_ENTERING_WORLD", false, false)
+			Tick()
+			Note("padread.addon", ReadsIn(60))
+			ns.AddonUp = function() return false end
+			wow.Fire("PLAYER_ENTERING_WORLD", false, false)
+			Tick()
+			Note("padread.addonOff", ReadsIn(60))
+			ns.perfOld = { padRead = true }
+			Note("padread.oldWay", ReadsIn(60))
+			ns.perfOld = nil
+		end
+		rawset(_G, "C_GamePad", nil)
+		ns.PadStickName, ns.AddonUp = realStick, realUp
+		Run(3)
+	end
 	wow.Fire("GAME_PAD_ACTIVE_CHANGED", true)
 	Run(1)
 	Note("pad.active", Asleep())
@@ -1558,6 +1605,15 @@ end
 Check("a gamepad set up, not in use (GamePadEnable 1, no gamepad UI): the camera loops rest (new)",
 	new["pad.enabledIdle"] == "director true driver true", Both("pad.enabledIdle"))
 -- (Since 2026-12-09 the director rests with the pad in use: its stick rouses it. The driver as before.)
+Check("a gamepad set up, not in use: its state never read in 60 frames (new)", new["padread.idle"] == 0
+	and new["padread.idleStick"] == "false", Both("padread.idle"))
+Check("the pad in use: read as before, its stick seen", new["padread.active"] >= 118 and new["padread.active"] <= 120
+	and new["padread.activeStick"] == "true", Both("padread.active"))
+Check("the pad put down with its stick pushed: not read, the stick let go (new)", new["padread.putDown"] == 0
+	and new["padread.putDownStick"] == "false", Both("padread.putDown"))
+Check("ConsolePort loaded, the gamepad UI off: read (new)", (new["padread.addon"] or 0) >= 118 and new["padread.addon"] <= 120
+	and new["padread.addonOff"] == 0, Both("padread.addon"))
+Check("ns.perfOld.padRead: read every frame again", new["padread.oldWay"] == 120, Both("padread.oldWay"))
 Check("the game says the pad's in use: the director rests, the driver awake (new)",
 	new["pad.active"] == "director true driver false", Both("pad.active"))
 Check("the pad in use: the director resting before the stick, and again after it (new)",

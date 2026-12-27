@@ -20,8 +20,7 @@ local DEEP_CHILD_ROWS = 40 -- ...in a deep profile (every ns function timed)
 local CALIBRATE_CALLS = 2000
 
 local clock = debugprofilestop
--- (When this UI session loaded: a recording started soon after a /reload or
--- login reads high from its builds; the analyzer warns, from sinceLogin.)
+-- (When this UI session loaded: a recording says how soon after it started, sinceLogin.)
 local loadedAt = GetTime()
 ns.profilerLoadedAt = loadedAt -- (the perf test's untimed step: login builds left out)
 local function Memory()
@@ -763,7 +762,7 @@ local function Summary(lines)
 	end
 	local summary = { lines = lines, seconds = seconds, fps = frames / seconds, frameMs = seconds * 1000 / frames,
 		startState = run.startState, endState = State(), worst = run.worst, spikes = run.spikes,
-		sinceLogin = run.sinceLogin,
+		sinceLogin = run.sinceLogin, atLogin = run.atLogin and true or nil,
 		overhead = run.overhead, overheadIn = run.overheadIn, sections = {}, total = 0, kb = 0, finished = time(),
 		deep = run.deep, counts = {}, spikeOwners = { ours = run.owners, game = run.gameOwners } }
 	-- (The counts a frame too, ns.ProfileCount: the perf test's idle step logs
@@ -856,8 +855,10 @@ function ns.StopProfile()
 end
 
 -- (quiet: no report in chat or its window at the end, just ns.lastProfile;
--- deep: every ns function timed too, see WrapAll)
-function ns.StartProfile(seconds, quiet, deep)
+-- deep: every ns function timed too, see WrapAll; atLogin: started by the load
+-- itself, /cine profiler login: its seconds count from the first frame, not
+-- from the loading screen)
+function ns.StartProfile(seconds, quiet, deep, atLogin)
 	if run then
 		return false
 	end
@@ -889,6 +890,7 @@ function ns.StartProfile(seconds, quiet, deep)
 		run.gameSpikes[metric] = GameMetric("addon", metric)
 	end
 	run.endsAt = GetTime() + (seconds or DEFAULT_SECONDS)
+	run.atLogin = atLogin and (seconds or DEFAULT_SECONDS) or nil
 	run.first = true
 	watcher:Show()
 	if ns.ShowProfileTimer then ns.ShowProfileTimer() end -- (the dev copy's countdown: ProfilerPage.lua)
@@ -914,6 +916,7 @@ ns.SetOnUpdate(watcher, function(_, elapsed)
 		-- (The first update only starts the count: the frame before was partly unmeasured.)
 		run.first, run.frameMs = false, 0
 		run.frameNow.n = 0
+		if run.atLogin then run.endsAt = GetTime() + run.atLogin end
 		return
 	end
 	-- The work measured since the last update: one frame's worth.
