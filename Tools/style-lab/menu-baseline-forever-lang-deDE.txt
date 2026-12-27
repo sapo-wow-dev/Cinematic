@@ -1,6 +1,12 @@
 Auslöser-Einstellungen > Endet: cut: Vorerst, wie es der Code seiner Kamera s
+Auslöser: cut: Der 20-Sekunden-Countdown beim Ausloggen
+Auslöser: cut: Du setzt dich (oder drückst die Sitzen-
+Auslöser: cut: Du setzt dich über seine Karte oder den
+Auslöser: cut: Du sitzt auf einem Stuhl oder einer Bank
+Auslöser: cut: Du ziehst die Waffe (Taste zum Ziehen)
+Auslöser: cut: Gespräch in der Nähe
 Auslöser: cut: Priorität
-Auslöser: cut: You sit by a fire from its card or fire 
+Auslöser: cut: Rasten mit einem Lagerfeuer-Stärkungsza
 Auslöserprotokoll: cut: Noch nichts. Tu etwas, worauf einer dein
 Erweiterte Rahmen > Not running: cut: 206 more
 Erweiterte Rahmen > Not running: cut: Controller Forever missing buffs
@@ -122,11 +128,11 @@ Mouseover > All on > Aktionsleisten: cut: Schlachtzugsrahmen-Manager  ·  not co
 Mouseover > All on > Chat: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > All on > Gamepad-Aktionsleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > All on > Gruppenrahmen: cut: Schlachtzugsrahmen-Manager  ·  not comb
-Mouseover > All on > In no group: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > In keiner Gruppe: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > All on > Minikarte: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > All on > More: cut: Schlachtzugsrahmen-Manager  ·  not comb
-Mouseover > All on > Objective tracker: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > All on > Persönliche Ressourcenleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > All on > Questverfolgung: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > All on > Schlachtzugsrahmen-Manager: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > All on > Schlachtzugsrahmen: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > All on > Seitenleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
@@ -136,16 +142,16 @@ Mouseover > All on > Ziel und Fokus: cut: Schlachtzugsrahmen-Manager  ·  not co
 Mouseover > Chat: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Gamepad-Aktionsleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Gruppenrahmen: cut: Schlachtzugsrahmen-Manager  ·  not comb
-Mouseover > In no group: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > In keiner Gruppe: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Minikarte: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > More: cut: Schlachtzugsrahmen-Manager  ·  not comb
-Mouseover > Objective tracker: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Off, open: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Persönliche Ressourcenleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Player, adding: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Player, its parts: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Player, nothing found: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Pointing at the player: cut: Schlachtzugsrahmen-Manager  ·  not comb
+Mouseover > Questverfolgung: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Schlachtzugsrahmen-Manager: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Schlachtzugsrahmen: cut: Schlachtzugsrahmen-Manager  ·  not comb
 Mouseover > Seitenleisten: cut: Schlachtzugsrahmen-Manager  ·  not comb
@@ -160,12 +166,7 @@ Plakettenschalter: cut: Enemy + neutral NPCs
 Plakettenschalter: cut: Friendly pets, totems
 Plakettenschalter: cut: Open world
 Plakettenschalter: cut: Outside CineMode
-Profiler > Aufzeichnung: clash: Leistungsmodus / Auf dem Bildschirm zeigen
-Profiler > Leistungsmodus: clash: Button 28x14 in Leistungsmodus / Auf dem Bildschirm zeigen
-Profiler > Nach Funktion: clash: Leistungsmodus / Auf dem Bildschirm zeigen
 Skripte > Skript: cut: Innerhalb von 45° um den Pendelbeginn p
-Smart: cut: Jede Einheit jenseits von 28 m
-Smart: cut: Jede Einheit jenseits von 40 m
 Smart: over: Markierung / Aussehen
 Spieleinstellungen: cut: 20 more
 Spieleinstellungen: cut: Ausgeblendete Plaketten nicht anklickbar
@@ -177,16 +178,12 @@ Spieleinstellungen: cut: Größe der Namensplaketten
 Spieleinstellungen: cut: Größe der Stärkungs-/Schwächungszaub
 Spieleinstellungen: cut: Klassenfarben für freundliche Namen
 Spieleinstellungen: cut: Namen auf Namensplaketten immer zeigen
+Spieleinstellungen: cut: Namensplakettenstil: Abstand der Stärku
+Spieleinstellungen: cut: Namensplakettenstil: Größe der Stärku
+Spieleinstellungen: cut: Namensplakettenstil: Plakettengröße
 Spieleinstellungen: cut: Namensstil: Klassenfarben
-Spieleinstellungen: cut: Nameplate Style: buff and debuff padding
-Spieleinstellungen: cut: Nameplate Style: buff and debuff scale
-Spieleinstellungen: cut: Nameplate Style: plate size
 Spieleinstellungen: cut: Profil: persönliche Ressourcenanzeige
-Tageszeit: clash: Morgendämmerung / Tag
-Tageszeit: cut: Abenddämmerung
 Tageszeit: cut: Klicke auf die Leiste, um eine beliebige
-Tageszeit: cut: Morgendämmerung
-Tageszeit: over: Morgendämmerung / Tag
 Tooltips > All on > Tooltips: cut: tipenemy or (tipgather or tipquest or ti
 Tooltips > Tooltips: cut: tipenemy or (tipgather or tipquest or ti
 Verknüpfungen > Links: cut: Gesundheits- und Ressourcenleisten

@@ -1,3 +1,4 @@
+Clima > All on > Tempestade de areia: cut: Tempestade de areia mais densa
 Configurações de câmera > Aconchegante: past: Câmera de bate-papo (+596)
 Configurações de câmera > Aconchegante: past: Câmera de corrida automática (+237)
 Configurações de câmera > Aconchegante: past: Câmera de missão (+464)
@@ -132,19 +133,17 @@ Gatilhos: cut: You sit by a fire from its card or fire
 Grupo e raide > Ajudantes: cut: Clássico  ·  Em combate  ·  Instânci
 Grupo e raide > All on > Ajudantes: cut: Clássico  ·  Em combate  ·  Instânci
 Grupo e raide > All on > Gerenciador de quadros de raide: cut: Clássico  ·  Em combate  ·  Instânci
-Grupo e raide > All on > Group changes: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > All on > Mudanças no grupo: cut: Clássico  ·  Em combate  ·  Instânci
 Grupo e raide > All on > Quadros de grupo: cut: Clássico  ·  Em combate  ·  Instânci
 Grupo e raide > All on > Quadros de raide: cut: Clássico  ·  Em combate  ·  Instânci
 Grupo e raide > Gerenciador de quadros de raide: cut: Clássico  ·  Em combate  ·  Instânci
-Grupo e raide > Group changes: cut: Clássico  ·  Em combate  ·  Instânci
+Grupo e raide > Mudanças no grupo: cut: Clássico  ·  Em combate  ·  Instânci
 Grupo e raide > Quadros de grupo: cut: Clássico  ·  Em combate  ·  Instânci
 Grupo e raide > Quadros de raide: cut: Clássico  ·  Em combate  ·  Instânci
 Grupo e raide: cut: Clássico  ·  Em combate  ·  Instânci
 Hora do dia: cut: Hora do dia  Dia (12:00)
 Hora do dia: cut: Tonalidade de cor  Quente / hora dourada
 Hora do dia: cut: o que você vê
-Inteligente: cut: Qualquer unidade além de 28 m
-Inteligente: cut: Qualquer unidade além de 40 m
 Interruptores das placas: cut: Battlegrounds
 Interruptores das placas: cut: Critters, minor mobs
 Interruptores das placas: cut: Dungeons, raids
@@ -154,12 +153,13 @@ Interruptores das placas: cut: Open world
 Interruptores das placas: cut: Outside CineMode
 Melhoria gráfica > All on > Câmera e placas de identificação: cut: Distância das placas de identificação
 Melhoria gráfica > Câmera e placas de identificação: cut: Distância das placas de identificação
-Nameplates & Names > Game options Enemy, names: cut: Suas opções do jogo: Ativado
-Nameplates & Names > Game options Enemy, plates: cut: Suas opções do jogo: Ativado
-Nameplates & Names > Game options Friendly, names: cut: Suas opções do jogo: Ativado
-Nameplates & Names > Game options Friendly, plates: cut: Suas opções do jogo: Ativado
-Nameplates & Names > Game options NPCs, names: cut: Suas opções do jogo: Ativado
-Nameplates & Names > Game options NPCs, plates: cut: Suas opções do jogo: Ativado
+Nomes: cut: Um só tamanho
+Placas de nome e nomes > Game options Enemy, names: cut: Suas opções do jogo: Ativado
+Placas de nome e nomes > Game options Enemy, plates: cut: Suas opções do jogo: Ativado
+Placas de nome e nomes > Game options Friendly, names: cut: Suas opções do jogo: Ativado
+Placas de nome e nomes > Game options Friendly, plates: cut: Suas opções do jogo: Ativado
+Placas de nome e nomes > Game options NPCs, names: cut: Suas opções do jogo: Ativado
+Placas de nome e nomes > Game options NPCs, plates: cut: Suas opções do jogo: Ativado
 Quadros avançados > Not running: cut: A barra de progresso de voo dele (Show f
 Quadros avançados > Not running: cut: Controller Forever missing buffs
 Quadros avançados > Not running: cut: Forever Enhanced Cooldown Manager (2)
@@ -176,14 +176,14 @@ Sob o mouse > All on > Barras de recurso pessoal: cut: Gerenciador de quadros de
 Sob o mouse > All on > Barras laterais: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > All on > Bate-papo: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > All on > Bônus: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Em nenhum grupo: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > All on > Gerenciador de quadros de raide: cut: Gerenciador de quadros de raide  ·  not
-Sob o mouse > All on > In no group: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > All on > Jogador: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > All on > Minimapa: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > All on > More: cut: Gerenciador de quadros de raide  ·  not
-Sob o mouse > All on > Objective tracker: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > All on > Quadros de grupo: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > All on > Quadros de raide: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > All on > Rastreador de objetivos: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > All on > Recargas: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Alvo e foco: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Barras de ações 6-8: cut: Gerenciador de quadros de raide  ·  not
@@ -193,12 +193,11 @@ Sob o mouse > Barras de recurso pessoal: cut: Gerenciador de quadros de raide  �
 Sob o mouse > Barras laterais: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Bate-papo: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Bônus: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Em nenhum grupo: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Gerenciador de quadros de raide: cut: Gerenciador de quadros de raide  ·  not
-Sob o mouse > In no group: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Jogador: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Minimapa: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > More: cut: Gerenciador de quadros de raide  ·  not
-Sob o mouse > Objective tracker: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Off, open: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Player, adding: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Player, its parts: cut: Gerenciador de quadros de raide  ·  not
@@ -206,11 +205,13 @@ Sob o mouse > Player, nothing found: cut: Gerenciador de quadros de raide  ·  n
 Sob o mouse > Pointing at the player: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Quadros de grupo: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Quadros de raide: cut: Gerenciador de quadros de raide  ·  not
+Sob o mouse > Rastreador de objetivos: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse > Recargas: cut: Gerenciador de quadros de raide  ·  not
 Sob o mouse: cut: Gerenciador de quadros de raide  ·  not
 Tonalidade de cor: clash: Onírica / +
 Tonalidade de cor: cut: Nova tonalidade
 Vínculos > Links: cut: Barras de vida e poder
 Vínculos > Links: cut: Gerenciador de recargas
+Vínculos > Links: cut: Rastreador de objetivos
 Vínculos: cut: Barras de vida e poder
 Zonas: cut: Clima embutido: Sem tonalidade
