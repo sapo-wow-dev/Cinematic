@@ -536,8 +536,9 @@ function BuildEditor()
 	end
 	-- (Out of sight, the box has no cursor to speak of: the end.)
 	local function Cursor() return state.typing and box:GetCursorPosition() or #box:GetText() end
-	local function Push()
-		state.hist[#state.hist + 1] = { box:GetText(), Cursor() }
+	-- (was: what it held before, when the box has changed already.)
+	local function Push(was)
+		state.hist[#state.hist + 1] = was or { box:GetText(), Cursor() }
 		if #state.hist > 50 then table.remove(state.hist, 1) end
 		state.fut = {}
 	end
@@ -548,6 +549,7 @@ function BuildEditor()
 		programmatic = false
 		box:SetCursorPosition(cursor or #text)
 		if state.typing then box:SetFocus() end
+		state.last = { box:GetText(), Cursor() }
 		Recolor()
 		Changed()
 	end
@@ -573,8 +575,9 @@ function BuildEditor()
 		if userInput and not programmatic then
 			-- (Typing goes in the history a word at a time.)
 			local now = GetTime()
-			if not state.typingAt or now - state.typingAt > 1.2 then Push() end
+			if not state.typingAt or now - state.typingAt > 1.2 then Push(state.last) end
 			state.typingAt = now
+			state.last = { self:GetText(), self:GetCursorPosition() }
 			state.autoAnd = nil
 			Changed()
 			Suggest()
@@ -1365,6 +1368,7 @@ function BuildEditor()
 	end
 	local function BuildMenu(_, root)
 		if not target then return end
+		if #state.fut > 0 then root:CreateButton(L["Redo"], Redo) end
 		if target.opacity then OpacityMenu(root, target.opacity) end
 		if target.follow then FollowMenu(root, target.follow) end
 		if editor.CanReset() then
@@ -1422,6 +1426,7 @@ function BuildEditor()
 		target = newTarget
 		state.context = ns.RuleEditorContext(newTarget)
 		state.hist, state.fut, state.autoAnd, state.typingAt = {}, {}, nil, nil
+		state.last = nil
 		state.find, state.cat, state.laid, state.said = "", nil, nil, nil
 		find:SetText("")
 		state.unit = ns.db and ns.db.ruleEditorUnit or "target"
@@ -1430,6 +1435,7 @@ function BuildEditor()
 		local text = newTarget.Text() or ""
 		box:SetText(text)
 		programmatic = false
+		state.last = { text, #text }
 		Recolor()
 		scroll:SetVerticalScroll(0)
 		ruleScroll:SetVerticalScroll(0)
