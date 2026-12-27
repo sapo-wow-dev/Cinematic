@@ -295,7 +295,8 @@ local function PadMake()
 	function key.Pressed(_, look)
 		pad.look = look and true or false
 		if InCombatLockdown() then
-			ns.MouseLookSet(pad.look)
+			-- (Refused: the key has turned the button's job on already, so the fight's end takes it back. B238.)
+			if not ns.MouseLookSet(pad.look) then ns.MouseLookApply() end
 		else
 			Cinematic_ToggleMouseLook()
 			ns.MouseLookApply() -- (its key switched off, or refused: the button's job as it should be)
