@@ -897,7 +897,7 @@ ns.TestKit.Define({
 			Chips("Cursor Hide's rule")
 			r:Verdict(Find(editor.chips, "cam_") == nil, "no raw cam_ name on a chip")
 			local facts = ns.RuleFactsFor("cursor:hide")
-			local want = ns.CompileRule(rule)(facts) and ns.L["True now"] or ns.L["Not now"]
+			local want = ns.CompileRule(rule)(facts) and ns.L["True now"] or ns.L["Not true now"]
 			r:Verdict(editor.verdict:GetText() == want, ("the corner says %q"):format(tostring(editor.verdict:GetText())))
 			Shot("Cursor Hide's rule")
 			editor.ShowCategory("camera")

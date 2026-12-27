@@ -966,7 +966,7 @@ function BuildEditor()
 			state.err = (L["Not finished: %s. Closing now puts back the rule it had."]):format(err or "?")
 		else
 			look = facts and test(facts) and true or false
-			words = look and L["True now"] or L["Not now"]
+			words = look and L["True now"] or L["Not true now"]
 		end
 		if state.said ~= words then
 			state.said = words

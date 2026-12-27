@@ -16,7 +16,7 @@
 --   typing: suggestions for "ta", "dps", "stun", Tab takes one, Escape closes the list,
 --     Enter takes one or closes the editor, no new lines;
 --   search: finds by label, word and alias; Enter adds the first;
---   the verdict: True now, Not now, Never for a blank row, the error in its place;
+--   the verdict: True now, Not true now, Never for a blank row, the error in its place;
 --   cam_flight and camera:flight are one word (2026-12-27: picked, dotted, taken out by either);
 --   the list's words true now, the remembered unit, the "..." menu.
 -- luacheck: push ignore 111 112 113 121 122 212 431
@@ -314,7 +314,7 @@ local function RunClient(client)
 	Check("camera: and the rule is true", editor.verdict:GetText() == "True now", editor.verdict:GetText())
 	facts.cam_flight = nil
 	editor.Refresh()
-	Check("camera: not flying, not now", editor.verdict:GetText() == "Not now" and not flight.dot:IsShown(), editor.verdict:GetText())
+	Check("camera: not flying, not now", editor.verdict:GetText() == "Not true now" and not flight.dot:IsShown(), editor.verdict:GetText())
 	Check("camera: its chip has the camera's name", Find1(editor.chips, "Flight") ~= nil and Find1(editor.chips, "cam_") == nil)
 	Press(flight)
 	Rule("camera: Flight clicked takes cam_flight out", "cam_idle")
@@ -441,7 +441,7 @@ local function RunClient(client)
 	Check("readout: the rule true", editor.verdict:GetText() == "True now", editor.verdict:GetText())
 	facts.rain = false
 	editor.Refresh()
-	Check("readout: follows the facts", editor.verdict:GetText() == "Not now", editor.verdict:GetText())
+	Check("readout: follows the facts", editor.verdict:GetText() == "Not true now", editor.verdict:GetText())
 	facts.rain = true
 	editor = Open("minimap", "combat and nosuchword")
 	local bad = Find1(editor.chips, "nosuchword")
