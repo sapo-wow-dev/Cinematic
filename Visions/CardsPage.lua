@@ -464,9 +464,10 @@ local function InBar()
 end
 -- (Its whole card a souls banner: that has a look of its own, so none of the card's does anything.)
 local function Souled() return (CARD.now == "cleared" or CARD.now == "streak") and DB()["cardSouls_" .. CARD.now] == "souls" end
+local SHIPPED = { revived = 0.15 } -- (v2.1.73 and v2.1.74's start, kept for their players: Migrations.lua's cardSpotsKeptV1)
 local function PutSpot(value)
-	-- (A card that ships higher than its spot, Revived: from there no more.)
-	local shipped = ns.DEFAULTS[ns.CardKey("OffsetY", CARD.now)]
+	-- (A card that shipped higher than its spot, Vitality restored: from there no more. B221.)
+	local shipped = SHIPPED[CARD.now] or ns.DEFAULTS[ns.CardKey("OffsetY", CARD.now)]
 	if value ~= SpotNow() and type(shipped) == "number" and shipped ~= 0 and Near(Raw("OffsetY"), shipped) then Put("OffsetY", 0) end
 	if value == "banner" then
 		Put("Style", "banner")
