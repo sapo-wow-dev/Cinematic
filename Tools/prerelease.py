@@ -1381,6 +1381,9 @@ def main():
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
+    if "--help" in sys.argv or "-h" in sys.argv:  # (it ran every check: a second run beside the first, 2026-12-26)
+        print(__doc__)
+        return
     if "--selftest" in sys.argv:
         sys.exit(1 if selftest() else 0)
     only_game = "--game" in sys.argv
