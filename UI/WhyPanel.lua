@@ -967,7 +967,7 @@ function ns.CreateWhyPanel(kit)
 	local intro = kit.PageIntro(content, title, L["Why is it showing, or why is it hidden: every frame Cinematic fades, its cameras, its cards and the rest, " ..
 		"and why each is doing what it is right now. Recent lists what came and went."])
 	local switch = kit.PageSwitch(content, "whyPage", L["Enable Page"],
-		L["Turns this page, the /cine why window and Pick a frame on or off."], intro, SwitchedOff)
+		L["Turns this page, the /cine why window and Pick on screen on or off."], intro, SwitchedOff)
 	-- (Everything below is made the first time the page is needed, not at
 	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. The /cine why
 	-- window has its own list. Not indented a step more, to keep the change small.)

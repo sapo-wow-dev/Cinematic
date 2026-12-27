@@ -644,7 +644,7 @@ local function OthersRow()
 				title = Bare((title ~= nil and title ~= "") and title or name),
 				status = "idle", label = L["NOT FADED"], settingsPage = "Advanced Frames",
 				reasons = { R("on", L["Cinematic does nothing with it"]),
-					R("off", L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick a frame on screen"],
+					R("off", L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick on screen"],
 						"Advanced Frames") } }
 		end
 	end

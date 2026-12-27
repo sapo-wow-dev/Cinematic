@@ -13104,7 +13104,7 @@ L["Flights"] = "Vuelos"
 L["Leaving"] = "Salida"
 L["Lower third: low on the left of the screen, like a name caption in a movie, its line fading out to the right."] = "Tercio inferior: abajo a la izquierda de la pantalla, como el rótulo de un nombre en una película, con su línea desvaneciéndose hacia la derecha."
 L["Sage"] = "Salvia"
-L["Your own duels: as you challenge someone or they challenge you, as it starts, and who won. Pick which of those show, and their words,."] = "Tus propios duelos: cuando retas a alguien o te retan, cuando empieza, y quién ganó. Elige cuáles se muestran, y su texto."
+L["Your own duels: as you challenge someone or they challenge you, as it starts, and who won. Pick which of those show, and their words."] = "Tus propios duelos: cuando retas a alguien o te retan, cuando empieza, y quién ganó. Elige cuáles se muestran, y su texto."
 L["Size in the bar"] = "Tamaño en la franja"
 
 -- Visions/DamagePage.lua

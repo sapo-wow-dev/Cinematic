@@ -333,7 +333,7 @@ local TIPS = {
 	attack = "When the LocalDefense channel says a place is under attack (\"Dun Algaz is under attack!\"), with " ..
 		"your faction's city bell. The same place at most once every 90 seconds.",
 	duel = "Your own duels: as you challenge someone or they challenge you, as it starts, and who won. " ..
-		"Pick which of those show, and their words,.",
+		"Pick which of those show, and their words.",
 	cleared = "As a dungeon's or raid's last boss goes down: its name, the time since you came in and how many " ..
 		"times you died.",
 	discover = "A place new to you: a zone the first time you're there, a subzone as the game says you " ..

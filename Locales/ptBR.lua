@@ -13156,7 +13156,7 @@ L["Pet ability"] = "Habilidade do ajudante"
 
 -- Visions/CardsPage.lua
 L["As a fight ends: a word (Respite) and a sound. Skipped after fights shorter than the time set here."] = "Quando uma luta termina: uma palavra (Trégua) e um som. Pulado após lutas mais curtas que o tempo definido aqui."
-L["Your own duels: as you challenge someone or they challenge you, as it starts, and who won. Pick which of those show, and their words,."] = "Seus próprios duelos: quando você desafia alguém ou é desafiado, quando começa, e quem venceu. Escolha quais aparecem, e as palavras deles."
+L["Your own duels: as you challenge someone or they challenge you, as it starts, and who won. Pick which of those show, and their words."] = "Seus próprios duelos: quando você desafia alguém ou é desafiado, quando começa, e quem venceu. Escolha quais aparecem, e as palavras deles."
 L["A new ability for your pet: one a hunter picks up from a tamed beast, or one your pet or demon is taught."] = "Uma nova habilidade para o seu ajudante: uma que um caçador aprende de uma fera domada, ou uma ensinada ao seu ajudante ou demônio."
 L["A moment after you die: YOU DIED across the middle of the screen, \"wasted\" or words of your own. Only with Death Vision on."] = "Um momento após você morrer: VOCÊ MORREU no meio da tela, \"wasted\" ou palavras suas. Só com o Death Vision ativado."
 L["As a dungeon or raid boss goes down, or a world boss you fought: VICTORY ACHIEVED in the top bar in gold, its name under it. Change its words."] = "Quando um chefe de masmorra ou raide cai, ou um chefe mundial que você enfrentou: VITÓRIA CONQUISTADA em dourado na faixa de cima, com o nome dele embaixo. Mude as palavras."

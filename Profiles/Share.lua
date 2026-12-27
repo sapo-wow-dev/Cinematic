@@ -782,12 +782,6 @@ local function CreateWindow()
 		box:HighlightText()
 	end)
 	window.selectAll = selectAll
-	-- A button of the text's own beside it (ns.ShowReportText's extra), else hidden.
-	local extra = ns.PanelButton(window)
-	extra:SetSize(150, 22)
-	extra:SetPoint("RIGHT", selectAll, "LEFT", -8, 0)
-	extra:Hide()
-	window.extra = extra
 end
 
 -- Export: the profile as text, selected and ready to copy.
@@ -806,16 +800,14 @@ function ns.ShowExport(name)
 	window.nameRow:Hide()
 	window.accept:Hide()
 	window.selectAll:Show()
-	window.extra:Hide()
 	window:Show()
 	window.box:SetText(window.text)
 	window.box:SetFocus()
 	window.box:HighlightText()
 end
 
--- Any read-only text to copy, export's way (/cine plates' report). extra: a
--- second button beside Select all, { label, function } (the Why report's Full report).
-function ns.ShowReportText(title, hint, text, extra)
+-- Any read-only text to copy, export's way (/cine plates' report).
+function ns.ShowReportText(title, hint, text)
 	if not window then CreateWindow() end
 	window.mode = "export"
 	window.text = text
@@ -825,11 +817,6 @@ function ns.ShowReportText(title, hint, text, extra)
 	window.nameRow:Hide()
 	window.accept:Hide()
 	window.selectAll:Show()
-	window.extra:SetShown(extra ~= nil)
-	if extra then
-		window.extra:SetText(extra[1])
-		window.extra:SetScript("OnClick", extra[2])
-	end
 	window:Show()
 	window.box:SetText(text)
 	window.box:SetFocus()
@@ -847,7 +834,6 @@ function ns.ShowImport()
 	window.nameRow:Hide()
 	window.accept:Show()
 	window.selectAll:Hide()
-	window.extra:Hide()
 	window:Show()
 	window.box:SetText("")
 	window.box:SetFocus()

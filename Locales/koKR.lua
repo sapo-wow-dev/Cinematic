@@ -13153,7 +13153,7 @@ L["Pet ability"] = "소환수 기술"
 
 -- Visions/CardsPage.lua
 L["As a fight ends: a word (Respite) and a sound. Skipped after fights shorter than the time set here."] = "전투가 끝날 때: 문구(휴식)와 소리. 여기서 정한 시간보다 짧은 전투 뒤에는 건너뜁니다."
-L["Your own duels: as you challenge someone or they challenge you, as it starts, and who won. Pick which of those show, and their words,."] = "내 결투: 도전하거나 도전받을 때, 시작할 때, 그리고 누가 이겼는지. 무엇을 보여 줄지와 그 글자를 고르세요."
+L["Your own duels: as you challenge someone or they challenge you, as it starts, and who won. Pick which of those show, and their words."] = "내 결투: 도전하거나 도전받을 때, 시작할 때, 그리고 누가 이겼는지. 무엇을 보여 줄지와 그 글자를 고르세요."
 L["A new ability for your pet: one a hunter picks up from a tamed beast, or one your pet or demon is taught."] = "소환수의 새 기술: 사냥꾼이 길들인 야수에게서 익힌 것, 또는 소환수나 악마에게 가르친 것."
 L["A moment after you die: YOU DIED across the middle of the screen, \"wasted\" or words of your own. Only with Death Vision on."] = "죽고 나서 잠시 뒤: 화면 가운데에 YOU DIED, \"wasted\" 또는 내가 쓴 문구. Death Vision이 켜져 있을 때만."
 L["As a dungeon or raid boss goes down, or a world boss you fought: VICTORY ACHIEVED in the top bar in gold, its name under it. Change its words."] = "던전이나 공격대 우두머리, 또는 내가 싸운 필드 우두머리가 쓰러질 때: 위쪽 바에 금색으로 승리 달성, 그 아래에 이름. 글자는 바꿀 수 있습니다."

@@ -1239,7 +1239,7 @@ local function MakeCard()
 	card.open:SetPoint("BOTTOMLEFT", 16, 14)
 	card.print:SetPoint("LEFT", card.open, "RIGHT", 8, 0)
 	-- (Its log beside the Why window, at its row there: UI/WhyChanges.lua.)
-	card.changes = CardButton(L["Who changes it"], function()
+	card.changes = CardButton(L["Log"], function()
 		local entry = picked
 		Stop()
 		if entry and ns.WhyChangesFor then ns.WhyChangesFor(entry) end

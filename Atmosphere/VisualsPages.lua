@@ -400,14 +400,19 @@ function ns.CreateWeatherPage(kit)
 			-- whether a weather turned on with nothing of its own picked starts with it (main).
 			local COLOR_TIP = L["Tints the scene, more strongly the heavier it gets."]
 			local VIEW_TIP = L["Brings the view distance in, more the heavier it gets."]
+			-- (Full strength in light weather too, for a player from before: weatherFrostFlat, weatherRainLensFlat.)
+			local LENS_TIP = DB().weatherRainLensFlat and L["Drops and trails run down the screen."]
+				or L["Drops and trails run down the screen, more the heavier it gets."]
+			local FROST_TIP = DB().weatherFrostFlat and L["Frost creeps in on the screen's edges."]
+				or L["Frost creeps in on the screen's edges, more the heavier it gets."]
 			local HEAVY_TIP = L["Makes the game's own rain or snow thicker, and puts yours back after."]
 			local LINES = {
 				Rain = { { "color", L["Color"], COLOR_TIP, main = true },
-					{ "lens", L["Rain on the lens"], L["Drops and trails run down the screen, more the heavier it gets."], fx = "rainlens", main = true },
+					{ "lens", L["Rain on the lens"], LENS_TIP, fx = "rainlens", main = true },
 					{ "lightning", L["Lightning"], L["Now and then a flash lights up heavy rain, with thunder."], fx = "lightning", main = true },
 					{ "density", L["Heavier rain"], HEAVY_TIP, fx = "density" }, { "view", L["Shorter view"], VIEW_TIP } },
 				Snow = { { "color", L["Color"], COLOR_TIP, main = true },
-					{ "frost", L["Frost"], L["Frost creeps in on the screen's edges, more the heavier it gets."], fx = "frost", main = true },
+					{ "frost", L["Frost"], FROST_TIP, fx = "frost", main = true },
 					{ "density", L["Heavier snow"], HEAVY_TIP, fx = "density" }, { "view", L["Shorter view"], VIEW_TIP } },
 				-- (Heavier: only for a player whose old Heavier weather was on, so it can be turned off.)
 				Sandstorm = { { "color", L["Color"], COLOR_TIP, main = true },
