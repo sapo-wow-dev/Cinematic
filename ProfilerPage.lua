@@ -1596,8 +1596,8 @@ function ns.CreateProfilerPanel(kit)
 	-- Performance mode: the three levers (PerfMode.lua), each a card: its name, the
 	-- pace switch (Lighter), what it costs in the last recording and what Lighter
 	-- would leave (Tools/perf-mode-tab-mock.html, 2026-12-17: "does turning it on make
-	-- it faster or slower?"). The cost is read from the recording's By feature roll-up
-	-- when the tab is picked or the recording changes, like that tab's.
+	-- it faster or slower?"). The cost is read from the recording (ns.ProfilePartCost)
+	-- when the tab is picked or the recording changes, like By feature's.
 	local perfHost = tabHosts[3]
 	local perfNote = perfHost:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	perfNote:SetPoint("TOPLEFT", perfHost, "TOPLEFT", 0, 0)
@@ -1660,15 +1660,13 @@ function ns.CreateProfilerPanel(kit)
 		if perfFor ~= last then
 			perfFor = last
 			wipe(perfCosts)
-			if last and ns.ProfileRollup then
-				for _, feature in ipairs((ns.ProfileRollup(last))) do
-					for _, part in ipairs(feature.parts) do perfCosts[part.name] = part.ms end
-				end
+			if last then
+				for _, lever in ipairs(ns.PERF_LEVERS) do perfCosts[lever.key] = ns.ProfilePartCost(last, lever.part) end
 			end
 		end
 		local sum, saved, known = 0, 0, false
 		for i, lever in ipairs(ns.PERF_LEVERS) do
-			local ms = perfCosts[lever.part]
+			local ms = perfCosts[lever.key]
 			local one = perfCards[i]
 			local lighter = one.check:GetChecked()
 			if ms then

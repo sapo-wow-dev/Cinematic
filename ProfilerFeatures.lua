@@ -402,6 +402,27 @@ function ns.ProfileRollup(summary)
 	return list, summary.total, approx
 end
 
+-- One timer's ms a frame in a recording, wherever it ran: a section of its own, a part of
+-- the update tick (its own time, as the roll-up counts it) or a part of another section
+-- (the Plate names loop: ns.PerfPaced's wrapper is the section, the timer inside it). The
+-- places added up; nil when it isn't in the recording. For the Performance mode tab, once
+-- a recording.
+function ns.ProfilePartCost(summary, label)
+	local ms = 0
+	for _, section in ipairs(summary.sections or {}) do
+		if section.name == label then
+			ms = ms + section.ms
+		else
+			for _, child in ipairs(section.children or {}) do
+				if child.name == label then
+					ms = ms + (section.name == TICK and child.own or child.ms)
+				end
+			end
+		end
+	end
+	return ms > 0 and ms or nil
+end
+
 -- Where a feature sorts: the features, then the shared engine, then what no rule names.
 function ns.ProfileFeatureRank(feature)
 	return feature.unmapped and 2 or (feature.shared and 1 or 0)
