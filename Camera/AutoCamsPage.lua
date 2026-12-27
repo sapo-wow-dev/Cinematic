@@ -230,7 +230,11 @@ local CAMERAS = { "afk", "cozy", "vista", "fish", "flight", "walk", "run", "ques
 local ELSEWHERE = { tele = true, death = true }
 -- A setting's row: { key, name, least, most, step, how it reads }, or { key, name } for a switch.
 local function Sec(value) return L["%.1f sec"]:format(value) end
-local DEG, YARDS, YARD1 = "%d°", L["%d yards"], L["%.1f yards"]
+-- (Functions: the language isn't known yet as this file runs.)
+local function SECS(value) return L["%d sec"]:format(value) end
+local function YARDS(value) return L["%d yards"]:format(value) end
+local function YARD1(value) return L["%.1f yards"]:format(value) end
+local DEG = "%d°"
 local function Sway(o) return { o .. "OrbitBackArc", "Sway either side", 0, 90, 5, DEG } end
 local function Takes(o) return { o .. "OrbitMoveTime", "Each move takes", 1, 20, 0.5, Sec } end
 local function Rest(o) return { o .. "OrbitPause", "Pause between moves", 0, 60, 0.5, Sec } end
@@ -242,7 +246,7 @@ local MOVES = {
 	vista = { Out("vista"), Sway("vista"), Takes("vista"), Rest("vista") },
 	fish = { Out("fish"), Sway("fish"), Takes("fish"), Rest("fish") },
 	flight = { Sway("taxi"), Takes("taxi"), { "taxiFlyBy", "Random fly-bys" },
-		{ "taxiFlyByEvery", "About one every", 30, 300, 10, L["%d sec"], on = "taxiFlyBy" },
+		{ "taxiFlyByEvery", "About one every", 30, 300, 10, SECS, on = "taxiFlyBy" },
 		{ "taxiSettle", "Turn back before landing" } },
 	-- (Following your turns: Follow Turns on the Controls page, for these two as well; the user, 2026-12-25.)
 	walk = { Sway("walk"), Takes("walk"), Rest("walk") },
@@ -253,16 +257,16 @@ local MOVES = {
 	chat = { { "chatCamDistance", "Zoom in to about", 1.5, 10, 0.5, YARD1 },
 		{ "chatCamFrame", "Leave the speaker off center", 0, 20, 1, DEG },
 		{ "chatCamSwingSpeed", "Swing speed", 5, 40, 1, "%d°/sec" },
-		{ "chatCamQuiet", "Over after no one talks for", 3, 30, 1, L["%d sec"] } },
+		{ "chatCamQuiet", "Over after no one talks for", 3, 30, 1, SECS } },
 }
 -- What a trigger of ours needs besides: a wait { key, name, least, most, step, reads, tip }, or a list { key, name, tip }.
 local WAITS = {
-	Still = { "idleOrbitDelay", "After standing still for", 5, 300, 5, L["%d sec"] },
+	Still = { "idleOrbitDelay", "After standing still for", 5, 300, 5, SECS },
 	Quest = { "questCamDelay", "Wait before starting", 0, 10, 0.5, Sec },
 	QuestGossip = { "questCamGossipDelay", "Wait before starting", 0, 10, 0.5, Sec },
-	Walk = { "walkCameraDelay", "After auto-walking for", 0, 60, 1, L["%d sec"] },
-	Run = { "runCameraDelay", "After auto-running for", 0, 60, 1, L["%d sec"] },
-	ChatNearby = { "chatNearbyDelay", "After standing still for", 0, 60, 1, L["%d sec"] },
+	Walk = { "walkCameraDelay", "After auto-walking for", 0, 60, 1, SECS },
+	Run = { "runCameraDelay", "After auto-running for", 0, 60, 1, SECS },
+	ChatNearby = { "chatNearbyDelay", "After standing still for", 0, 60, 1, SECS },
 }
 local LISTS = {
 	Campfire = { "cozyBuffs", "Buffs", "Buff names or spell IDs, separated by commas." },
