@@ -4,6 +4,9 @@
 -- made (ProfilerPage.lua ShowProfileWaiting; offline Tools/offline/profilerpages.lua).
 -- Steps: 1 reload (your click), 2 box (hands off: the command, the box up, the
 -- countdown after, two shots). Skips step 2 when the pages were all made already.
+-- 3 scroll (hands off, works alone): a recording ends with the page open: scrolled to its
+-- end, the last row is in view (fix card 2026-12-27-profiler-page-fit). Its height put
+-- back as it was for a moment, how far the page would have scrolled without the fix.
 local _, ns = ...
 if not ns.TestKit then return end
 
@@ -15,6 +18,30 @@ local function Waiting()
 	return n
 end
 
+-- (The scroll step's: the last recording, taken away for it and put back.)
+local kept = {}
+local function KeptBack()
+	if kept.on then ns.lastProfile, kept.on, kept.last = kept.last, nil, nil end
+end
+-- The page's Record button (Stop while one runs): by its word, wherever it sits.
+local function ButtonSaying(frame, words)
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if child.GetText and child:IsShown() and words[child:GetText() or ""] then return child end
+		local found = ButtonSaying(child, words)
+		if found then return found end
+	end
+end
+-- (How far a is above b, with its sign: Steps.Gap gives the distance only. nil when either can't be read.)
+local function Above(a, b)
+	a, b = ns.TestSteps.Num(a), ns.TestSteps.Num(b)
+	return a and b and a - b
+end
+local function LastRow(parts)
+	local last
+	for _, row in ipairs(parts.partTable.rows) do if row:IsShown() then last = row end end
+	return last
+end
+
 ns.TestKit.Define({
 	name = "profilerbox",
 	key = "profilerBoxTest",
@@ -23,6 +50,11 @@ ns.TestKit.Define({
 	needs = "One Reload click (the pages must be unmade: step 2 starts right after it)",
 	gamepad = false,
 	files = { "ProfilerPage.lua" },
+	putBack = function()
+		if ns.IsProfiling() then ns.StopProfile() end
+		KeptBack()
+		return "the last recording back"
+	end,
 	context = function() return ("pages waiting at the start: %d"):format(Waiting()) end,
 	steps = {
 		{ key = "reload", title = "reload so the pages are waiting", run = function(r)
@@ -59,6 +91,74 @@ ns.TestKit.Define({
 			r:Verdict(height and math.abs(height - 50) < 0.1, "its usual height again: " .. Steps.Show(height))
 			r:Shot("the countdown", { behind = box })
 			ns.StopProfile()
+		end },
+		{ key = "scroll", title = "the page scrolls to a new recording's last row", handsOff = true,
+			proven = "profilerbox run 1 (qa72e, Forever, 2026-12-27): the last row in view at the page's end", run = function(r)
+			local Steps = ns.TestSteps
+			if InCombatLockdown() then return r:Skip("in a fight: the settings can't open on a page") end
+			-- (The player's way: the page on, Start now ticked, no recording listed yet.)
+			r:Set("profilerPage", true)
+			r:Set("profilerNow", true)
+			r:Set("profilerDetailed", false)
+			r:Set("profilerSeconds", 30)
+			kept.on, kept.last = true, ns.lastProfile
+			ns.lastProfile = nil
+			ns.OpenOptions("Profiler")
+			local canvas = ns.settingsCanvases and ns.settingsCanvases.Profiler
+			local up = r:WaitStable(function()
+				return ns.profilerPageParts and canvas:IsVisible() and (Steps.Num(canvas.content:GetEffectiveAlpha()) or 0) > 0.9
+			end, 0.3, 6, 0.1)
+			if not r:Verdict(up, "the Profiler page is up") then return end
+			local parts, scroll, content = ns.profilerPageParts, canvas.scroll, canvas.content
+			parts.DrawRecording() -- (the page open already, with the old recording's rows: gone too)
+			parts.PickTab(1)
+			scroll:SetVerticalScroll(0)
+			r:Sleep(1.5)
+			local before = Steps.Num(content:GetHeight())
+			r:Log(("before: page height %s, scrolls by %s, view %s"):format(Steps.Show(before),
+				Steps.Show(scroll:GetVerticalScrollRange()), Steps.Show(scroll:GetHeight())))
+			if not r:Verdict(LastRow(parts) == nil, "no recorded rows yet") then return end
+			local record = ButtonSaying(canvas, { [ns.L["Record"]] = true })
+			if not r:Verdict(record, "the Record button is there") then return end
+			record:Click()
+			r:WaitFor("Waiting for the recording to start", { handsOff = true,
+				check = function() return ns.IsProfiling() and "recording" end })
+			r:Sleep(6)
+			local stop = ButtonSaying(canvas, { [ns.L["Stop"]] = true })
+			if not r:Verdict(stop, "the button reads Stop while it records") then return end
+			stop:Click()
+			r:Sleep(3) -- (the page looks once a second, then fits again a frame later)
+			local box = ns.ProfileTimerParts()
+			box:Hide() -- (its "done" line would lie over the shot)
+			local row = LastRow(parts)
+			if not r:Verdict(row, "the recording's rows are listed") then return end
+			local after, range = Steps.Num(content:GetHeight()), Steps.Num(scroll:GetVerticalScrollRange())
+			local depth = Above(content:GetTop(), row:GetBottom())
+			r:Log(("after: page height %s, scrolls by %s, last row %s ends %s down"):format(Steps.Show(after), Steps.Show(range),
+				tostring(row.data and row.data.name), Steps.Show(depth)))
+			r:Verdict(before and depth and depth > before,
+				"the rows end below the page's old height (or this run proves nothing)")
+			r:Verdict(after and depth and after >= depth, "the page's height takes the last row in")
+			scroll:SetVerticalScroll(range or 0)
+			r:Sleep(0.5)
+			local under, over = Above(row:GetBottom(), scroll:GetBottom()), Above(scroll:GetTop(), row:GetTop())
+			r:Verdict(under and over and under >= -0.5 and over >= -0.5,
+				("scrolled to the end, the last row is in view: %s above the view's bottom, %s below its top"):format(
+					Steps.Show(under), Steps.Show(over)))
+			r:Shot("the page at its end", { behind = _G.SettingsPanel })
+			-- (Without the fix: does the game's own range take the rows in anyway? Rule
+			-- forever.scrollframe.range-counts-clipped. A line, no verdict: both answers are fine.)
+			if before then
+				content:SetHeight(before)
+				r:Sleep(0.5)
+				local old = Steps.Num(scroll:GetVerticalScrollRange())
+				r:Log(("without the fix (height %s): scrolls by %s, the last row needs %s"):format(Steps.Show(before),
+					Steps.Show(old), Steps.Show(depth and depth - (Steps.Num(scroll:GetHeight()) or 0))))
+			end
+			KeptBack()
+			parts.DrawRecording()
+			parts.PickTab(1) -- (its height and rows as they were)
+			if _G.SettingsPanel and not InCombatLockdown() then HideUIPanel(_G.SettingsPanel) end
 		end },
 	},
 })

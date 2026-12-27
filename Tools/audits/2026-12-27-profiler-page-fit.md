@@ -33,3 +33,4 @@ Test: Tools/offline/profilerfitmatrix.lua retail
 
 ## Risk
 low: the Profiler page only, one height fit and one a frame later per recording that ends with it open. The height itself needs the game's layout: not proven offline.
+In game (Forever, run qa72e, 2026-12-27): the last row is in view at the page's end. But with the old height put back the page still scrolled far enough (577, needing 555): the game counts the rows by itself, so players could reach them before this fix too.
