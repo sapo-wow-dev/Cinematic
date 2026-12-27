@@ -1881,9 +1881,11 @@ local function InUnitRow(row, unit, kind, plate)
 	end
 	-- (Enemies in: hostile NPCs and enemy players as near as its pick; the
 	-- test sets ns.plates.nearYards to try others.)
+	-- (0: any distance, nothing measured.)
 	if row == "NearbyEnemies" then
-		return (kind == "EnemyNPCs" or kind == "Enemies") and ns.UnitWithinYards ~= nil
-			and ns.UnitWithinYards(unit, ns.plates.nearYards or ns.db.plateNearYards or ns.NEAR_YARDS) == true
+		if kind ~= "EnemyNPCs" and kind ~= "Enemies" then return false end
+		local yards = ns.plates.nearYards or ns.db.plateNearYards or 0
+		return yards == 0 or ns.UnitWithinYards ~= nil and ns.UnitWithinYards(unit, yards) == true
 	end
 	-- (A friendly player on your Recent Allies list: kept per GUID, NameRowLook.lua.)
 	if row == "RecentAllies" then
@@ -5000,7 +5002,7 @@ function ns.PlateItemsWhy()
 		EnemyMinor = "Minor hostile NPCs", NeutralNPCs = "Neutral NPCs", NeutralMinor = "Minor neutral NPCs",
 		Friends = "Friendly players", FriendlyMinions = "Friendly minions", FriendlyNPCs = "Friendly NPCs" }
 	local unitRowLabels = { MyPet = "Your pet", GroupMembers = "Group members", GroupMinions = "Group members' minions",
-		NearbyEnemies = "Enemies in", ServiceNPCs = "Service NPCs", RecentAllies = "Recent allies",
+		NearbyEnemies = "Nearby enemies", ServiceNPCs = "Service NPCs", RecentAllies = "Recent allies",
 		TRP3Players = "TRP3 players" }
 	local placeLabels = { Cities = "Cities", Instances = "Dungeons and raids", PvP = "PvP", BGs = "Battlegrounds" }
 	local nameLabels = ns.plates.NAME_ROW_LABELS

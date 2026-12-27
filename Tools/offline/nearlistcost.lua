@@ -39,7 +39,7 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail and (" (" .. tostring(detail) .. ")") or ""))
 end
 local db = ns.db
-db.handlePlates, db.calmTime, db.plateAlwaysNearbyEnemies = true, 0, true
+db.handlePlates, db.calmTime, db.plateAlwaysNearbyEnemies, db.plateNearYards = true, 0, true, 30
 ns.PlateSuffix = function() return "World" end
 ns.IsPvPFlagged = function() return false end
 for _, kind in ipairs(ns.PLATE_KINDS) do

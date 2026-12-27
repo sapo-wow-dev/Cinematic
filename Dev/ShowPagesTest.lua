@@ -17,6 +17,8 @@
 --              health's own button, Cursor's camera mode; what a click costs; nothing saved
 --   10 cursor  the Cursor page (2026-12-26): on in a profile but never turned on by you is off; one click turns it on; its
 --              cameras, a rule, icons, More; its picture timed for one turn and what it costs
+--   11 bodies  Nameplates & Names (2026-12-27): its list and its three bodies in the real art, each kind's, a click on one;
+--              what they cost; the NPCs that could stand there, side by side
 -- Into CinematicDB.showPagesTestLog. Dev copy only.
 local _, ns = ...
 local Steps, S = ns.TestSteps, ns.ShowRow
@@ -158,7 +160,7 @@ ns.TestKit.Define({
 		end
 	end,
 	settings = { "cineShow", "frameRules", "rowFollow", "rowWas", "rowHiddenAlpha", "hiddenAlpha", "mouseover", "showInUnits", "portraitWhenNotFull",
-		"handleFrames" },
+		"handleFrames", "handlePlates", "handleNames" },
 	steps = {
 		{ key = "pages", title = "every page, every line", handsOff = true, seconds = 110, run = function(r)
 			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
@@ -497,6 +499,116 @@ ns.TestKit.Define({
 			r:Sleep(0.2)
 			local x = story.pill.text:GetText()
 			r:Verdict(not story.pill:IsVisible(), "shut: nothing of it runs (" .. tostring(x) .. ")")
+		end },
+		{ key = "bodies", title = "Nameplates & Names: its list and three bodies", handsOff = true, seconds = 60, run = function(r)
+			-- Nameplates & Names (2026-12-27; offline: platesclearer.lua): its list and its three bodies in the real art.
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			for _, key in ipairs({ "handlePlates", "handleNames" }) do r:Set(key, true) end
+			ns.OpenOptions("Nameplates")
+			r:Sleep(1.2)
+			local P = ns.showPages.Nameplates
+			local page = P.page
+			if not r:Verdict(ns.PageOnScreen("Nameplates") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright") then return end
+			local function Shot(words)
+				P.kit.Refresh()
+				r:Sleep(0.6)
+				r:Shot("Nameplates, " .. words, { behind = SettingsPanel })
+				r:Sleep(1)
+			end
+			local function Loaded(words)
+				r:Sleep(0.5)
+				for key, f in pairs(page.crowd) do
+					for name, model in pairs(f.figures) do
+						if model:IsShown() then
+							local file = model:GetModelFileID()
+							r:Verdict(file ~= nil and model:IsVisible(), ("%s: %s's body (%s) is model %s"):format(words, key, name, Steps.Show(file)))
+						end
+					end
+				end
+			end
+			local function Fold()
+				for _, card in ipairs(P.cards) do card.open = nil end
+				P.moreOpen, P.gameOpen = false, nil
+				P.Fold(page.groups[1], false)
+				P.Layout()
+			end
+			Fold()
+			P.SetMoment("combat")
+			Loaded("in a fight")
+			Shot("folded, a fight, the enemy targeted")
+			page.crowd.Friendly:Click()
+			r:Verdict(page.crowd.Friendly.ring:IsShown() and page.crowd.Friendly.ring:GetAlpha() > 0.9 and P.pic.now[2] == 2, "a click on the friend targets them")
+			Shot("the friend clicked")
+			page.crowd.NPCs:Click()
+			r:Verdict(page.crowd.NPCs.ring:GetAlpha() > 0.9 and page.crowd.NPCs.ring:IsShown(), "a click on the NPC targets them")
+			-- (Each kind's body, its words beside it; the list open.)
+			local ids = { "pet", "self", "service" }
+			if not r:Proven("near, critters, mouse, plateparts, render: open and drawn, showpages q37bf") then
+				for _, id in ipairs({ "near", "critters", "mouse", "plateparts", "render" }) do ids[#ids + 1] = id end
+			end
+			for _, id in ipairs(ids) do
+				Fold()
+				P.SetMoment("combat")
+				if P.lineOf[id] then
+					P.OpenLine(id)
+					r:Sleep(0.3)
+					r:Verdict(P.lineOf[id]:IsVisible() and P.lineOf[id].list.open == P.lineOf[id], id .. ": its line open, in sight")
+					for key, f in pairs(page.crowd) do
+						if f.label:IsShown() then
+							local cut = f.label:IsTruncated()
+							-- (Each in its own scale: the picture's stage is drawn smaller. q37bf's one fail was that, not the page.)
+							local right, edge = Steps.Num(f.label:GetRight()), Steps.Num(P.pictureFrame:GetRight())
+							if right and edge then right, edge = right * f.label:GetEffectiveScale(), edge * P.pictureFrame:GetEffectiveScale() end
+							r:Verdict(not cut and right and edge and right <= edge, ("%s: \"%s\" beside %s fits (%s of %s)"):format(id, f.label:GetText(), key, Steps.Show(right), Steps.Show(edge)))
+						end
+					end
+					if id == "critters" or id == "self" then Loaded(id) end
+					Shot(id .. " open")
+				end
+			end
+			Fold()
+			if r:Proven("the cost (0.58 ms a click; about 1 ms a frame, in the noise) and who could stand there, showpages q37bf") then return end
+			-- What it costs: a click's paint; frames a second with the bodies and without.
+			local start = debugprofilestop()
+			for _ = 1, 100 do P.Paint() end
+			local paint = (debugprofilestop() - start) / 100
+			r:Verdict(paint < 4, ("the page paints in %.2f ms, on a click"):format(paint))
+			local function Rate(shown)
+				local models = {}
+				for _, f in pairs(page.crowd) do for _, model in pairs(f.figures) do if model:IsShown() then models[#models + 1] = model end end end
+				if not shown then for _, model in ipairs(models) do model:Hide() end end
+				r:Sleep(0.5)
+				local from, count = GetTime(), 0
+				while GetTime() - from < 3 do count = count + 1 r:Sleep(0) end
+				local ms = (GetTime() - from) / count * 1000
+				if not shown then for _, model in ipairs(models) do model:Show() end end
+				return ms
+			end
+			local with, without, again = Rate(true), Rate(false), Rate(true)
+			r:Log(("a frame takes %.2f ms with the bodies, %.2f ms without, %.2f ms with again (capped by your own FPS limit)"):format(with, without, again))
+			-- Who could stand there: each asked for as the page would.
+			local strip = CreateFrame("Frame", nil, UIParent)
+			strip:SetFrameStrata("FULLSCREEN_DIALOG")
+			strip:SetPoint("CENTER", 0, 60)
+			local list = { 376, 928, 5497, 5515, 5479, 4138, 6368, 721, 1412, 620, 69 }
+			strip:SetSize(#list * 120, 170)
+			for i, npc in ipairs(list) do
+				local model = CreateFrame("PlayerModel", nil, strip)
+				local friend = i <= 6
+				model:SetSize(118, friend and 100 or 60)
+				model:SetPoint("BOTTOMLEFT", (i - 1) * 120, 30)
+				model:SetCreature(npc)
+				model:SetFacing(friend and 0 or 0.6)
+				strip[i] = model
+				local words = strip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+				words:SetPoint("BOTTOM", strip, "BOTTOMLEFT", (i - 0.5) * 120, 8)
+				words:SetText(npc)
+			end
+			ns.TestKit.CloseSettings()
+			r:Sleep(1.5)
+			for i, npc in ipairs(list) do r:Log(("NPC %d: model %s"):format(npc, Steps.Show(strip[i]:GetModelFileID()))) end
+			r:Shot("who could stand there: friends 376 to 4138, then animals", { behind = strip })
+			strip:Hide()
 		end },
 	},
 })

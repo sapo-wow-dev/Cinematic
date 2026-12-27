@@ -282,7 +282,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270119: a row per weather, ns.WeatherRowsForImport.)
 		-- (20270120: Weather off, Audio on CineMode, the Glow's rule just "inn", ns.AtmosphereStartForImport.)
 		-- (20270121: a finished objective top left and Vitality restored in the middle again, ns.CardSpotsKeepForImport.)
-		defaultsSince = 20270121,
+		-- (20270122: enemy nameplates at any distance, ns.EnemyDistanceForImport.)
+		defaultsSince = 20270122,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -550,6 +551,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Weather on, Audio outside CineMode and the Glow's "inn and indoors", before 20270120. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270120 and ns.AtmosphereStartForImport then
 		ns.AtmosphereStartForImport(data.settings)
+	end
+	-- (And enemy nameplates within 30 yards, left out as the start before 20270122. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270122 and ns.EnemyDistanceForImport then
+		ns.EnemyDistanceForImport(data.settings)
 	end
 	data.settings.whySorted = nil -- (the /cine why window's Sort by status, gone since v2.1.75: not a newer version's, B220)
 	for key, value in pairs(data.settings) do

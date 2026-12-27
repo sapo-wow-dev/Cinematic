@@ -25,7 +25,7 @@ local function Install()
 end
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 local db = ns.db
-db.handlePlates, db.calmTime, db.plateAlwaysNearbyEnemies = true, 0, true
+db.handlePlates, db.calmTime, db.plateAlwaysNearbyEnemies, db.plateNearYards = true, 0, true, 30
 db.fadeInTime, db.fadeOutTime = 1.5, 1.5
 ns.PlateSuffix = function() return "World" end
 ns.IsPvPFlagged = function() return false end

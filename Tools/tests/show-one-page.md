@@ -20,8 +20,14 @@ Code: UI/ShowRow.lua, ShowKit.lua, ShowPicture.lua, ShowScenes.lua, ShowPages.lu
 | Q13 | The three buttons under the picture (2026-12-26): all 24 mixes right on every page, the words inside their button, nothing moves, nothing saved? | both | YES offline on both (showpicturebuttons.lua, Menu Lab in six languages) and in game on Forever; retail not run in game | run 4 buttons, shots |
 | Q14 | The user's changes: no Cities button, a fight keeps the place behind, the open world is Hyjal's loading screen: does it load and look right? | both | YES in game on Forever and offline on both; retail not run in game | run 5 buttons, shots |
 | Q15 | The Cursor page without its warning (2026-12-26): never turned on reads off, one click turns it on, chips, a rule, icons, More draw right in real letters and art; its picture keeps time and stops when shut? | both | YES offline (cursorpage.lua, Menu Lab); YES in game on Forever, all 5 shots opened; retail not run in game | run 6 cursor, shots |
+| Q16 | Nameplates & Names rebuilt (2026-12-27, Tools/plates-names-clearer-mock.src.html): who shows on folded sections, one section open, one state per spot, Enemy distance Any? | both | YES offline (platesclearer.lua, enemyanydistance.lua, Menu Lab in six languages) | offline |
+| Q17 | Its three bodies in game: all load, stand on their ring, nameplate and words clear of them, a click targets? | forever | All load, clicks target, nothing past the picture. The innkeeper's name was over her face, the friend's bar on her head, the cat's words over its face: sizes set from the shots, seen right | run 7, run 8, shots |
+| Q18 | Which NPCs for the friend and the animal? | forever | 376 (priestess) and 6368 (cat) stay. 928, 5497, 5479, 4138 load nothing the first time; 5515, 721, 1412, 620, 69 load | run 7, last shot |
+| Q19 | What do three 3D bodies cost while the page is open? | forever | 38.5 and 39.5 ms a frame with, 37.8 without (in Stormwind): about 1 ms at most, in the noise. A click paints in 0.58 ms | run 7 |
 
 ## Plan tree
+Q17 no -> that body's h, high or facing in BODY (ShowHeads.lua), from the shot. Q18 -> the best of the 11 in the last shot, its height set from there.
+Q19 over 1 ms -> the two you aren't pointing at stand still. All read from run 7.
 Q3 no -> the line named in the log: its body's height or its cell's spot, from the shot. Q4 over 100 ms -> bodies in smaller steps
 (ns.PageBuildStep). Q6 no -> /cine why on the frame, the row's fold. Q7 no -> ns.ShowPageOfOld's list. All in run 1.
 
@@ -34,5 +40,7 @@ Q3 no -> the line named in the log: its body's height or its cell's spot, from t
 | 4 | 2026-12-26 | showpages buttons (qc7d8, Forever) | Q13: 21 pass, 0 fail, 0 errors; 16 pages, slowest click 2.6 ms, nothing saved; all 7 shots opened | Cursor's camera button drawn in game: the page was under its Experimental warning, so its checks passed but the shot shows only the warning. Offline only |
 | 5 | 2026-12-26 | showpages buttons (q9074, Forever) | Q14: 21 pass, 0 fail, 0 errors during it; Hyjal loads, the same in a fight and out; slowest click 4.7 ms, nothing saved; all 8 shots opened | Cursor's camera button, as in run 4 |
 | 6 | 2026-12-26 | showpages cursor (q725f, Forever) | Q15: 14 pass, 1 fail, 0 errors; the picture 0.0043 ms a frame, gone 3.3 s after it stops. The fail was the test's: it measured the tag against the page's canvas, and the tag is in the top line over it; the shots and an offline probe show nothing under or over it | nothing to rerun: the test now measures against the window and names what it finds |
+| 7 | 2026-12-27 | showpages bodies (q37bf, Forever) | Q17-Q19: 25 pass, 1 fail, 0 errors; all 11 shots opened. The fail was the test's: two scales compared | The new sizes: run 8 |
+| 8 | 2026-12-27 | showpages bodies (qf8b7, Forever) | Q17: 15 pass, 0 fail, 0 errors; all 5 shots opened: names and bars clear of every head, the cat clear of its words | nothing; retail not run in game |
 
 After run 5 (2026-12-26): Hyjal was blurry in game (a 512 pixel file), so the user put Dark forest (LoadScreenEnviroment) back behind the open world. Not run again in game: run 4's Low health shot shows that picture behind the same buttons.

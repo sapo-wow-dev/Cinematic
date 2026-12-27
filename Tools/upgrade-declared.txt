@@ -748,3 +748,7 @@ UPDATE atmosphereStartV1 | changes nothing for them: Weather starts off, Audio o
 
 UPDATE cardSpotsKeptV1 | keeps what they see: a finished objective starts top left and Vitality restored in the middle again, for new installs and Resets; a player who had the newer spots as the start gets them written in where unset (live, saved profiles, backups, older shared codes; not reset points). The user, 2026-12-26: "Put those two back"
 TYPE cardOffsetY_revived: 0.15 -> "default" | the old start back for new installs and Resets only; the update above writes the 0.15 where a player's was unset. The user, 2026-12-26: "Put those two back"
+
+since v2.1.75
+UPDATE enemyAnyDistanceV1 | keeps what they see: the Nearby enemies row's distance starts at Any for new installs and Resets; this writes the old start, 30 yards, wherever a player's settings, saved profiles, backups and older shared codes say nothing. The user, 2026-12-27: "distance default needs to be Any for new installs/resets"
+FALLBACK plateNearYards: or ns.NEAR_YARDS -> or 0 | the same: read only where nothing is saved, which the update above fills in for them. The user, 2026-12-27: "distance default needs to be Any for new installs/resets"

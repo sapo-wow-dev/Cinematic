@@ -10818,6 +10818,18 @@ STEPS[#STEPS + 1] = function()
 	ns.db.atmosphereStartV1 = true
 end
 
+-- Enemy nameplates start at any distance since 2026-12-27 (the user: new installs and Resets only; it was 30 yards). A
+-- player from before keeps 30 wherever nothing's said: live settings, saved profiles, reset points, backups and older
+-- shared codes. (No built-in sets it.) Tools/offline/enemyanydistance.lua. Cost: once ever.
+function ns.EnemyDistanceForImport(store)
+	if type(store) == "table" and store.plateNearYards == nil then store.plateNearYards = 30 end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.enemyAnyDistanceV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(ns.db, ns.EnemyDistanceForImport) end
+	ns.db.enemyAnyDistanceV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

@@ -1145,31 +1145,51 @@ local function CardRows(page, entry, P, before)
 	P.Layout()
 end
 
--- Nameplates & Names (UI/ShowHeads.lua): its sections unfolded, each person's two answers open, each section's game box.
+-- Nameplates & Names (UI/ShowHeads.lua): each section unfolded (one at a time), each person's two answers open, one held off by
+-- the game, the Distance line, each section's game box under + More.
 local function HeadCells(page, entry)
 	local P = ns.cardPages and ns.cardPages.Nameplates
 	local people = P and P.page and P.page.persons
 	if not people then entry.error = "no people" return end
-	for _, group in ipairs(P.page.groups) do
-		if group.label then ns.lowHealthKit.SectionState.Save({ id = "Nameplates/list/" .. group.key }, true) end
+	local function Show(name)
+		P.Layout()
+		ns.lowHealthKit.Refresh()
+		Flush(panel, SETTLE)
+		Look(page, name, entry)
 	end
-	if P.Unfold then P.Unfold() end
-	P.Layout()
-	ns.lowHealthKit.Refresh()
-	Flush(panel, SETTLE)
-	Look(page, "Unfolded", entry)
+	for _, group in ipairs(P.page.groups) do
+		if group.label then
+			P.Fold(group, true)
+			Show("Unfolded " .. group.key)
+		end
+	end
 	for _, line in ipairs(people) do
-		if line:IsShown() then
+		if line.person ~= "all" then
 			for _, side in ipairs({ "plates", "names" }) do
 				if line.cells[side] then
 					P.OpenSide(line, side, true)
 					Flush(panel, SETTLE)
-					Look(page, ("Answer %s, %s"):format(line.label, side), entry)
+					Look(page, ("Answer %s %s, %s"):format(line.group.key, line.label, side), entry)
 				end
 			end
 		end
 	end
 	P.cards[2].open = nil
+	P.Fold(P.page.groups[1], false)
+	-- (Your own name set to show and off in the game's options: its line, then its folded heading.)
+	local follow, was = ns.follow, {}
+	was.off, was.kind = follow.RowOff, ns.db.nameAlwaysSelf
+	follow.RowOff = function(head, row) return head == "name" and row == "Self" end
+	ns.db.nameAlwaysSelf = true
+	Show("My name off in game, folded")
+	P.OpenLine("self")
+	Show("My name off in game")
+	follow.RowOff, ns.db.nameAlwaysSelf = was.off, was.kind
+	P.cards[2].open = nil
+	P.Fold(P.page.groups[1], false)
+	P.OpenLine("render")
+	Show("Distance")
+	P.Open(P.lineOf.render, false)
 	for _, group in ipairs(P.page.groups) do
 		for _, side in ipairs(group.label and { "plates", "names" } or {}) do
 			P.OpenGame(side .. "|" .. group.key)

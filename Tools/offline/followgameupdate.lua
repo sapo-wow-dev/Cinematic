@@ -105,15 +105,13 @@ ns.follow.Changed()
 ns.db.handlePlates, ns.db.handleNames = true, true
 ns.MakeLazyPages("followgameupdate")
 local P = ns.showPages and ns.showPages.Nameplates
--- (Each section's two buttons, "plates|Enemy": over its heading, there only while something's off, and in + More, always.)
-local heads, mores = {}, {}
+-- (Each section's two buttons under + More, "plates|Enemy". Its heading says who shows: Tools/offline/platesclearer.lua.)
+local mores = {}
 local function Walk(frame)
 	for _, child in ipairs({ frame:GetChildren() }) do
 		if rawget(child, "buttons") and rawget(child, "boxes") then
 			for side, each in pairs(child.boxes) do
-				local id, more = each.id:gsub("^more:", "")
-				local list = more > 0 and mores or heads
-				list[id] = { button = child.buttons[side], line = child, side = side }
+				mores[each.id] = { button = child.buttons[side], line = child, side = side }
 			end
 		end
 		Walk(child)
@@ -126,7 +124,7 @@ local KEYS = { ["plates|Enemy"] = "followEnemyPlates", ["plates|Friendly"] = "fo
 local function Box(id)
 	if P.gameOpen ~= id then P.OpenGame(id) end
 	local lines = {}
-	for _, line in ipairs(heads[id].line.boxes[heads[id].side].box.lines) do if line:IsShown() then lines[line.label] = line end end
+	for _, line in ipairs(mores[id].line.boxes[mores[id].side].box.lines) do if line:IsShown() then lines[line.label] = line end end
 	return lines
 end
 local RESPECT = "Respect Blizzard setting"
@@ -134,37 +132,32 @@ local enemyBox, friendBox, npcBox = "plates|Enemy", "plates|Friendly", "plates|N
 local nameBox, friendNames, npcNames = "names|Enemy", "names|Friendly", "names|NPCs"
 local found, six = P and ns.FindableIds() or {}, P ~= nil
 for id, key in pairs(KEYS) do
-	six = six and heads[id] and mores[id] and found[key] and true or false
+	six = six and mores[id] and found[key] and true or false
 	local line = six and Box(id)[RESPECT]
 	six = six and line and line.switch.settingKey == key and true or false
 end
-Check("a Respect switch in each section's two boxes, each found by its id", six and not found.followGameNames)
+Check("a Respect switch in each section's box under + More, each found by its id", six and not found.followGameNames)
 if six then
 	local function PaintPage() P.Layout() P.kit.Refresh() P.Paint() end
 	local function Plain(text) return ((text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-	-- What + More says of a section; its heading the same while something's off, else nothing.
-	local sameSaid = true
+	-- What + More says of a section.
 	local function Says(id)
-		if P.gameOpen then P.OpenGame(P.gameOpen) end -- (shut: an open one's heading stays)
 		P.moreOpen = true
 		PaintPage()
-		local text, head = Plain(mores[id].button.words:GetText()), heads[id].button
-		local over = head:IsShown() and Plain(head.words:GetText()) or ""
-		local off = text:find("^Off in game") or text:find("^NPC names")
-		if over ~= (off and text or "") then sameSaid = false print("  heading " .. id .. ": " .. over .. " / " .. text) end
-		return text
+		return Plain(mores[id].button.words:GetText())
 	end
-	-- The Nameplate answers held back; each one drawn says so in red, and no other does.
+	-- The Nameplate answers held back; each one drawn that's set to show says so, and no other does (2026-12-27).
 	local redRight = true
 	local function Dimmed()
-		PaintPage()
 		local count = 0
 		for _, line in ipairs(P.page.persons) do
 			local cell = line.cells.plates
 			if cell then
+				if line.group.key ~= "" then P.Fold(line.group, true) end -- (one section open at a time)
+				PaintPage()
 				local held = cell.row.heldOff() and true or false
 				if held then count = count + 1 end
-				if line:IsShown() and (cell.full == "|cffff5a4aOff in game|r") ~= held then redRight = false end
+				if not line:IsShown() or (cell.full == "Off in game") ~= (held and ns.ShowRow.Read(cell.row) ~= "never") then redRight = false end
 			end
 		end
 		return count
@@ -181,17 +174,10 @@ if six then
 		end
 		return out
 	end
-	for _, line in ipairs(P.page.persons) do -- (every section unfolded)
-		if line.group.key ~= "" and not line:IsShown() and not line.group.unfolded then
-			line.group.unfolded = true
-			local fold = heads["plates|" .. line.group.key].line.fold
-			fold:GetScript("OnClick")(fold)
-		end
-	end
 	local before = Ticks()
 	PaintPage()
 	Check("every box ticked", Ticked(enemyBox) and Ticked(friendBox) and Ticked(npcBox) and Ticked(nameBox))
-	Check("the game's options all off, said on each section", Says(enemyBox) == "Off in game: Enemy nameplates"
+	Check("the game's options all off, said of each section", Says(enemyBox) == "Off in game: Enemy nameplates"
 		and Says(friendBox) == "Off in game: Friendly players" and Says(npcBox) == "Off in game: Friendly NPCs")
 	-- (Friendly NPCs' box is its own: unticked, its rows decide while the Friendly tab's still hold theirs back.)
 	Click(npcBox, false)
@@ -335,7 +321,6 @@ if six then
 	Click(npcBox, false)
 	StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, ns.follow.page)
 	Check("the page's Reset: every box as it started", Both(ns.db, true))
-	Check("every heading said what + More did while something was off, else nothing", sameSaid)
 	Check("Off in game in red on each held answer drawn, and no other", redRight)
 end
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))

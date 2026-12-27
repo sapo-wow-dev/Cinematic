@@ -2099,8 +2099,9 @@ ns.NEAR_YARDS = 30 -- (Smart rows' Within / Past too)
 -- those the game can measure, 5 being melee; 40 for enemies only.
 ns.YARD_STEPS = { 5, 10, 15, 20, 30, 40 }
 ns.FRIEND_YARDS_MAX = 30
--- Enemies in: how far, one of the steps.
-DEFAULTS.plateNearYards = ns.NEAR_YARDS
+-- The Distance line's Enemy: how far, one of the steps, or 0: any distance. (The start since 2026-12-27, the user: new
+-- installs and Resets; it was 30, kept for players from before: Migrations.lua's enemyAnyDistanceV1.)
+DEFAULTS.plateNearYards = 0
 -- Show within, on the Friendly and Friendly NPCs tabs: past it their plates
 -- and names fade out (Plates/PlateWithin.lua). 0: any distance.
 DEFAULTS.plateWithinFriendly = 0

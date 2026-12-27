@@ -1110,7 +1110,8 @@ function ns.ShowPage(kit, canvas, content, page)
 		if P.pic then P.pic.Moment(moment) end
 	end
 	function P.Lit() if P.pic then P.pic.Lit() end end
-	function P.OpenLine(id)
+	-- (A page with sections has its own: UI/ShowHeads.lua, made by page.build above.)
+	P.OpenLine = P.OpenLine or function(id)
 		local line = P.lineOf[id]
 		if not line then return end
 		if line.list == P.moreCard then P.moreOpen = true end

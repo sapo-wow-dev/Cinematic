@@ -1,9 +1,10 @@
--- Interface > Nameplates & Names: one list of people, a Nameplate answer and a Name answer for each (2026-12-26,
--- Tools/show-one-page-plan.md; the look: Tools/show-one-page-mock.src.html#heads). The settings are the two old pages' own
+-- Interface > Nameplates & Names: one list of people, a Nameplate answer and a Name only answer for each (2026-12-26,
+-- Tools/show-one-page-plan.md; the look since 2026-12-27: Tools/plates-names-clearer-mock.src.html). The settings are the two old pages' own
 -- (plate<column><kind>, name<column><key>, their rules), read and written by UI/ShowRow.lua; the lines by UI/ShowKit.lua.
 -- What the game's own options hold back is asked of ns.follow (Plates/FollowGame.lua), never worked out here.
 -- Cost: nothing outside the open page. Opened: a line and two buttons for each of up to 21 people; what an answer opens is
--- made at its first opening. A click or a changed game option: each line read again (~40 short reads), the picture's 7.
+-- made at its first opening. A click or a changed game option: each line read again (~40 short reads), the picture's 3
+-- people. The picture has a 3D model a person, 3 as a rule (an animal beside them once a line asks for it), only on screen.
 local _, ns = ...
 local L, S, Kit = ns.L, ns.ShowRow, ns.ShowPageKit
 if not (Kit and ns.ShowPicture) then return end
@@ -13,7 +14,8 @@ local PLATE_X, NAME_X = math.floor(W * 0.405), math.floor(W * 0.705)
 local CELL_W = NAME_X - PLATE_X - 6
 local LINE_H, HEAD_H = 30, 28
 local TAB = "tabOn:Nameplates:"
-local GOLD, SOFT = { 1, 0.82, 0 }, { 0.66, 0.66, 0.68 }
+local GOLD, SAID, NEVER, OFF = { 1, 0.82, 0 }, { 0.84, 0.84, 0.85 }, { 0.52, 0.52, 0.55 }, { 1, 0.42, 0.35 }
+local MOOT = 0.42 -- (how much of a cell shows that changes nothing now)
 local SIDES = { "plates", "names" }
 local function DB() return ns.GetDB() end
 
@@ -34,7 +36,7 @@ local function People()
 		Group("", nil, "Target", "NamesTarget", { { "target", L["Target"], "YourTarget", "YourTarget" },
 			{ "mouse", L["Mouseover"], "YourMouseover", "YourMouseover" } }),
 		Group("Enemy", L["Enemy"], "Enemy", "Names", {
-			{ "near", L["Enemies in"], "NearbyEnemies", nil },
+			{ "near", L["Nearby enemies"], "NearbyEnemies", nil },
 			{ "enemies", L["Enemy players"], "Enemies", "Enemies" },
 			{ "eminions", L["Minions"], "EnemyMinions", "EnemyMinions", "enemies" },
 			{ "hostile", L["Hostile NPCs"], "EnemyNPCs", "HostileNPCs" },
@@ -48,6 +50,14 @@ local function People()
 			{ "service", L["Service NPCs"], "ServiceNPCs", "ServiceNPCs" } }),
 	}
 end
+-- What a folded section calls each: who shows, not when (that's on the lines inside).
+local SHORT = { near = L["Nearby"], enemies = L["Players"], eminions = L["Minions"], hostile = L["Hostile"], minor = L["Minor"],
+	neutral = L["Neutral"], nminor = L["Minor"], critters = L["Critters"], group = L["Group"], gminions = L["Minions"], friends = L["Players"],
+	fminions = L["Minions"], allies = L["Allies"], trp = L["TRP3 players"], pet = L["Your pet"], self = L["You"], npcs = L["NPCs"],
+	service = L["Service"] }
+ns.OnLanguage(function() for id, words in pairs(SHORT) do SHORT[id] = L[words] end end)
+-- (Off in the game's options, said on its own line only: most people don't care, the user, 2026-12-27.)
+local QUIET = { critters = true }
 -- In dungeons and raids a friendly kind's plates are all on or all off: the setting each goes by.
 local INSIDE = { Friends = "Friends", GroupMembers = "Friends", RecentAllies = "Friends", TRP3Players = "Friends",
 	FriendlyMinions = "FriendlyMinions", GroupMinions = "FriendlyMinions", MyPet = "FriendlyMinions",
@@ -260,19 +270,10 @@ local function MenuButton(P, parent, how)
 	if how.tip then P.kit.Tooltip(button, how.tip) end
 	return button
 end
-local function Yards(yards, any)
-	if yards == 0 and any then return L["Any"] end
+local function Yards(yards)
+	if yards == 0 then return L["Any"] end
 	return yards == 5 and L["Melee"] or L["%d yd"]:format(yards)
 end
-local function YardList(most, any)
-	local list = {}
-	for _, yards in ipairs(ns.YARD_STEPS) do
-		if yards <= most then list[#list + 1] = { yards, Yards(yards) } end
-	end
-	if any then list[#list + 1] = { 0, L["Any"] } end
-	return list
-end
-
 -- The game's own options in their gold frame. only: a function giving which of the list, nil: all, with Respect over them.
 local function GameBox(P, parent, side, group, only)
 	local list = GAME[side][group]
@@ -364,7 +365,7 @@ end
 local function SayIn(cell, words)
 	if cell.full == words then return end
 	cell.full = words
-	local text, room, more = cell.words, CELL_W - 27, 0
+	local text, room, more = cell.words, CELL_W - 14, 0
 	text:SetText(words)
 	local kept = words
 	while (text:GetUnboundedStringWidth() or 0) > room do
@@ -375,6 +376,9 @@ local function SayIn(cell, words)
 	end
 	cell.short = more > 0
 end
+
+-- Set to show, and the game's own options hold it off. (Set to Never: nothing to say.)
+local function Stuck(row) return row.heldOff ~= nil and row.heldOff() and S.Read(row) ~= "never" or false end
 
 -- The page's own state ------------------------------------------------------------------------------------
 local function ColumnOn(side)
@@ -388,17 +392,31 @@ local function Build(P, page)
 	local kit, groups = P.kit, page.groups
 	local folds, sides, headings, persons = {}, {}, {}, {}
 	page.persons = persons
-	P.gameOpen = nil -- (the one game box open: "plates|Enemy", with "more:" the one under + More)
+	P.gameOpen = nil -- (the one game box open, under + More: "plates|Enemy")
 	for _, group in ipairs(groups) do folds[group.key] = { id = "Nameplates/list/" .. group.key, open = false } end
-	local function Unfolded(group) return group.key == "" or kit.SectionState.Restore(folds[group.key]) and true or false end
+	-- (One section open at a time. Saved open from before, more than one: the first.)
+	local function Unfolded(group)
+		if group.key == "" then return true end
+		for _, each in ipairs(groups) do
+			if each.key ~= "" and kit.SectionState.Restore(folds[each.key]) then return each == group end
+		end
+		return false
+	end
+	local function Fold(group, open)
+		for _, each in ipairs(groups) do
+			local fold, want = folds[each.key], open and each == group or false
+			if each.key ~= "" and (kit.SectionState.Restore(fold) and true or false) ~= want then kit.SectionState.Save(fold, want) end
+		end
+	end
 	local function OpenGame(id)
 		P.gameOpen = P.gameOpen ~= id and id or nil
+		if P.gameOpen then P.moreOpen = true end
 		for _, card in ipairs(P.cards) do card.open = nil end
 		P.Layout()
 		kit.Refresh()
 	end
 
-	P.OpenGame = OpenGame
+	P.OpenGame, P.Fold = OpenGame, Fold
 	function P.Unfold() for _, fold in pairs(folds) do fold.restored = nil end end -- (sections saved open elsewhere: the lab's)
 
 	-- Over the list, while true: why nothing shows, and what fixes it.
@@ -446,13 +464,12 @@ local function Build(P, page)
 	head:SetSize(W, 34)
 	head.label = ""
 	head.edges = { top = head, bottom = head, left = head, right = head }
-	local range = P.Text(head, "GameFontNormalSmall", L["Range"], "RIGHT", PLATE_X - 14 - W)
-	range:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 	card:Part(head)
 	for _, side in ipairs(SIDES) do
 		local x, plates = side == "plates" and PLATE_X or NAME_X, side == "plates"
-		local words = P.Text(head, "GameFontNormal", plates and L["Nameplate"] or L["Name"], "LEFT", x + 8)
+		local words = P.Text(head, "GameFontNormal", plates and L["Nameplate"] or L["Name only"], "LEFT", x + 8)
 		words.searchSkip = true
+		P.Fit(words, CELL_W - 58)
 		local key = plates and "handlePlates" or "handleNames"
 		local switch = P.Switch(head, { key = key, label = plates and L["Nameplates"] or L["Names"],
 			tip = plates and L["Lets CineMode fade nameplates as this page says."] or L["Lets CineMode hide names over heads as this page says."],
@@ -484,66 +501,47 @@ local function Build(P, page)
 		ns.CardBox(cell.lit, { 0.29, 0.24, 0.07 }, { 0, 0, 0, 0 }, 7)
 		cell.lit:Hide()
 		local over = cell:CreateTexture(nil, "HIGHLIGHT")
-		over:SetPoint("TOPLEFT", 4, -1)
-		over:SetPoint("BOTTOMRIGHT", -4, 1)
-		over:SetColorTexture(1, 1, 1, 0.05)
-		cell.dot = cell:CreateTexture(nil, "ARTWORK")
-		cell.dot:SetTexture(ns.HELP_DISC)
-		cell.dot:SetSize(7, 7)
-		cell.dot:SetPoint("LEFT", 8, 0)
-		cell.words = P.Text(cell, "GameFontHighlightSmall", "", "LEFT", 21)
-		cell.words:SetWidth(CELL_W - 27)
+		over:SetPoint("TOPLEFT", 2, -1)
+		over:SetPoint("BOTTOMRIGHT", -2, 1)
+		over:SetColorTexture(1, 1, 1, 0.06)
+		cell.words = P.Text(cell, "GameFontHighlightSmall", "", "LEFT", 8)
+		cell.words:SetWidth(CELL_W - 14)
 		cell.words:SetJustifyH("LEFT")
 		cell.words.searchSkip = true
 		cell.row, cell.side = row, side
 		cell.RowId = function() return row.key end
-		cell.searchLabel, cell.searchTip = label .. ": " .. (side == "plates" and L["Nameplate"] or L["Name"]), row.tip
+		cell.searchLabel, cell.searchTip = label .. ": " .. (side == "plates" and L["Nameplate"] or L["Name only"]), row.tip
 		cell.searchEdges = { top = line, bottom = line, left = cell, right = cell }
 		cell.searchAlways = true
 		cell:SetScript("OnClick", function() P.OpenSide(line, side) end)
 		cell:SetScript("OnEnter", function(self)
-			P.hot = line.person
-			P.Lit()
-			if not self.short and not self.words:IsTruncated() then return end
+			local cut = self.short or self.words:IsTruncated()
+			if not cut and not self.moot then return end
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			GameTooltip:SetText(label, 1, 1, 1)
-			GameTooltip:AddLine(self.full, nil, nil, nil, true)
+			if cut then GameTooltip:AddLine(self.full, nil, nil, nil, true) end
+			if self.moot then GameTooltip:AddLine(L["Its nameplate already has the name in it."], nil, nil, nil, true) end
 			GameTooltip:Show()
 		end)
-		cell:SetScript("OnLeave", function()
-			if P.hot == line.person then P.hot = nil end
-			GameTooltip:Hide()
-			P.Lit()
-		end)
+		cell:SetScript("OnLeave", GameTooltip_Hide)
 		P.controls["row:" .. row.key] = cell
 		return cell
 	end
 	-- A person: the name, the two answers, what each opens. rows: { plates = row, names = row }.
 	local function Person(group, id, label, rows, kin, when)
-		local line = card:Line(label, { opens = true, when = function()
-			if when then return when() end
-			if not Unfolded(group) then return false end
-			if not kin or card.open == P.lineOf[kin] or card.open and card.open.person == id then return true end
-			-- (Minions, Minor: only while their kind's is open, or when an answer isn't the same.)
-			for _, side in ipairs(SIDES) do
-				local mine, theirs = rows[side], P.lineOf[kin].rows[side]
-				if mine and theirs and (S.Says(mine)) ~= (S.Says(theirs)) then return true end
-			end
-			return false
-		end })
+		local line = card:Line(label, { opens = true, when = when or function() return Unfolded(group) end })
 		line:SetHeight(LINE_H)
 		line.person, line.rows, line.group, line.cells = id, rows, group, {}
 		line.chev:SetAlpha(0)
 		line.over:SetAlpha(0)
 		line.opened:SetAlpha(0)
 		line.text:ClearAllPoints()
-		line.text:SetPoint("LEFT", kin and 32 or 14, 0)
-		P.Fit(line.text, (group.key ~= "" and rows.plates or not rows.names) and PLATE_X - 40 or PLATE_X - 20)
+		local inset = kin and 48 or group.key ~= "" and 30 or 14
+		line.text:SetPoint("LEFT", inset, 0)
+		P.Fit(line.text, PLATE_X - 6 - inset)
 		line.text.searchSkip = true
 		line.side = rows.plates and "plates" or "names"
 		line:SetScript("OnClick", function() P.OpenSide(line, line.side) end)
-		line:HookScript("OnEnter", function() P.hot = id P.Lit() end)
-		line:HookScript("OnLeave", function() if P.hot == id then P.hot = nil P.Lit() end end)
 		P.lineOf[id] = line
 		persons[#persons + 1] = line
 		for _, side in ipairs(SIDES) do
@@ -569,38 +567,17 @@ local function Build(P, page)
 	function P.OpenSide(line, side, stay)
 		local open = card.open ~= line or line.side ~= side
 		if not open and stay then return end
-		if open and line.group.key ~= "" and not Unfolded(line.group) then kit.SectionState.Save(folds[line.group.key], true) end
+		if open and line.group.key ~= "" then Fold(line.group, true) end
 		line.side, line.row = side, line.rows[side]
 		P.gameOpen = nil
+		if open and line.person == "target" and page.NeedTarget then page.NeedTarget() end
 		P.Open(line, open)
 		if open then P.RevealLine(line) end
 	end
 
-	-- A section's heading: a click folds it; its distance; what the game holds back, only while it does.
-	local RANGES = {
-		Enemy = { key = "plateNearYards", label = L["Enemies in"], tip = L["How near an enemy must be."],
-			list = function() return YardList(ns.YARD_STEPS[#ns.YARD_STEPS]) end,
-			says = function() return Yards(DB().plateNearYards or ns.NEAR_YARDS) end },
-		Friendly = { key = "plateWithinFriendly" }, NPCs = { key = "plateWithinNPCs" },
-	}
-	for _, how in pairs(RANGES) do
-		local key = how.key
-		how.get = function() return DB()[key] end
-		if not how.list then
-			how.label, how.tip = L["Show within (yd)"], L["Farther ones fade out in CineMode. Your target, pet and group keep to their own rows."]
-			how.list = function() return YardList(ns.FRIEND_YARDS_MAX, true) end
-			how.says = function() return Yards(DB()[key] or 0, true) end
-			how.set = function(value)
-				DB()[key] = value
-				ns.PlateWithin.Changed()
-			end
-		else
-			how.set = function(value) DB()[key] = value end
-		end
-	end
-	-- (What a column goes by here, as a button that opens its game box.)
-	local function GameButton(parent, side, group, more)
-		local id = (more and "more:" or "") .. side .. "|" .. group
+	-- (What a column goes by in a section, as a button that opens its game box: under + More.)
+	local function GameButton(parent, side, group)
+		local id = side .. "|" .. group
 		local button = CreateFrame("Button", nil, parent)
 		button:SetSize(CELL_W, 23)
 		button:SetFrameLevel(parent:GetFrameLevel() + 2)
@@ -615,10 +592,6 @@ local function Build(P, page)
 			or L["Names you have off in the game's options don't show. The rows below decide when the others do."])
 		function button.Paint()
 			local off = GameOff(side, group)
-			local loud = not Dead(side) and off ~= nil and #off > 0
-			local shown = more or loud or P.gameOpen == id
-			button:SetShown(shown)
-			if not shown then return end
 			local words
 			if not off then
 				words = "|cff8d8d92" .. L["Not respected"] .. "|r"
@@ -634,7 +607,6 @@ local function Build(P, page)
 			else
 				words = "|cff40e040" .. L["On"] .. "|r"
 			end
-			if not more and off and #off == 0 then words = L["Your game options"] .. ": " .. words end
 			button.words:SetText(words)
 			button.chev:SetText(P.gameOpen == id and "v" or ">")
 			button:SetAlpha(Dead(side) and 0.4 or 1)
@@ -642,13 +614,13 @@ local function Build(P, page)
 		return button, id
 	end
 	-- (A line with the two of them, and the box of the open one under it.)
-	local function GameLine(list, group, more)
+	local function GameLine(list, group)
 		local line = CreateFrame("Frame", nil, list.host)
 		line:SetSize(W, HEAD_H)
 		list:Part(line)
 		line.buttons, line.boxes = {}, {}
 		for _, side in ipairs(SIDES) do
-			local button, id = GameButton(line, side, group, more)
+			local button, id = GameButton(line, side, group)
 			button:SetPoint("TOPLEFT", side == "plates" and PLATE_X or NAME_X, -3)
 			line.buttons[side] = button
 			line.boxes[side] = { id = id, side = side }
@@ -671,62 +643,97 @@ local function Build(P, page)
 		end
 		return line
 	end
+	-- A section's heading: a click folds it. Folded, who shows, in a word or two; one you set to show that the game's own
+	-- options hold off instead of that, in red: never both at once (the user, 2026-12-27). Back: the words, their color, and
+	-- shorter ones for when those don't fit.
+	local function Sum(side, group)
+		local on, all, count, held = {}, true, 0, {}
+		for _, each in ipairs(group.people) do
+			local row = each.rows[side]
+			if row then
+				local kind = S.Read(row)
+				if kind == "never" then
+					all = false
+				elseif row.heldOff() then
+					all = false
+					if not QUIET[each.key] then held[#held + 1] = each.key end
+				else
+					on[each.key], count = true, count + 1
+				end
+			end
+		end
+		if #held > 0 then
+			if count == 0 then return L["Off in game"], OFF end
+			return #held == 1 and L["%s: off in game"]:format(P.lineOf[held[1]].label) or L["%d off in game"]:format(#held), OFF, L["Off in game"]
+		end
+		if count == 0 then return L["Never"], NEVER end
+		if all then return L["All"], SAID end
+		local out, said = {}, {}
+		for _, each in ipairs(group.people) do
+			-- (Minions, Minor: unsaid with the kind they're under. Nearby at any distance: every hostile one.)
+			if on[each.key] and not (each.kin and on[each.kin]) then
+				local words = each.key == "near" and (DB().plateNearYards or 0) == 0 and SHORT.hostile or SHORT[each.key]
+				if not said[words] then
+					said[words] = true
+					-- (English: "Group, allies". Other languages keep their own capitals.)
+					if #out > 0 and L["Group"] == "Group" then words = words:gsub("^%u%l", string.lower) end
+					out[#out + 1] = words
+				end
+			end
+		end
+		return #out > 2 and L["Mixed"] or table.concat(out, ", "), SAID, #out == 2 and L["Mixed"] or nil
+	end
+	page.Sum = Sum
 	local function Heading(group)
-		local line = GameLine(card, group.key)
+		local line = CreateFrame("Button", nil, card.host)
+		line:SetSize(W, LINE_H)
+		card:Part(line)
+		line.label = group.label
+		line.edges = { top = line, bottom = line, left = line, right = line }
 		line.hair = P.Hair(line, 10)
-		local fold = CreateFrame("Button", nil, line)
-		fold:SetPoint("TOPLEFT")
-		fold:SetHeight(HEAD_H)
-		fold.chev = P.Text(fold, "GameFontNormalSmall", ">", "LEFT", 14)
-		fold.words = P.Text(fold, "GameFontNormal", group.label, "LEFT", 30)
-		fold.words.searchSkip = true
-		fold.dot = fold:CreateTexture(nil, "ARTWORK")
-		fold.dot:SetTexture(ns.HELP_DISC)
-		fold.dot:SetSize(7, 7)
-		fold.dot:SetPoint("LEFT", fold.words, "RIGHT", 8, 0)
-		fold.dot:SetVertexColor(0.21, 0.82, 0.3)
-		local over = fold:CreateTexture(nil, "HIGHLIGHT")
+		line.chev = P.Text(line, "GameFontNormalSmall", ">", "LEFT", 14)
+		line.words = P.Text(line, "GameFontNormal", group.label, "LEFT", 30)
+		P.Fit(line.words, PLATE_X - 36)
+		line.words:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) -- (gold in smaller letters too)
+		local over = line:CreateTexture(nil, "HIGHLIGHT")
 		over:SetAllPoints()
 		over:SetColorTexture(1, 1, 1, 0.04)
-		fold:SetScript("OnClick", function()
+		line.said = {}
+		for _, side in ipairs(SIDES) do
+			local said = P.Text(line, "GameFontHighlightSmall", "", "LEFT", (side == "plates" and PLATE_X or NAME_X) + 8)
+			said:SetWidth(CELL_W - 14)
+			said:SetJustifyH("LEFT")
+			line.said[side] = said
+		end
+		line:SetScript("OnClick", function()
 			local open = not Unfolded(group)
-			kit.SectionState.Save(folds[group.key], open)
-			if not open and card.open and card.open.group == group then card.open = nil end
+			Fold(group, open)
+			if card.open and card.open.group.key ~= "" then card.open = nil end
 			P.Layout()
 			kit.Refresh()
 		end)
-		fold.searchSkip = true
-		line.fold = fold
-		local how = RANGES[group.key]
-		local pick = MenuButton(P, line, how)
-		pick:SetPoint("RIGHT", line, "TOPLEFT", PLATE_X - 14, -HEAD_H / 2)
-		pick.searchEdges = { top = line, bottom = line, left = line, right = line }
-		line.pick = pick
-		line.fit = function(self)
-			local open = Unfolded(group)
-			fold.chev:SetText(open and "v" or ">")
-			pick:Refresh()
-			local dead = Dead("plates")
-			pick:SetEnabled(not dead)
-			pick:SetAlpha((dead or group.key == "Enemy" and S.Read(P.rowOf["plate:NearbyEnemies"]) == "never") and 0.45 or 1)
-			fold:SetWidth(PLATE_X - 14 - pick:GetWidth() - 2)
-			P.Fit(fold.words, fold:GetWidth() - 45)
-			fold.words:SetTextColor(1, 0.82, 0) -- (gold in smaller letters too)
-			return self.FitGame(HEAD_H)
+		line.searchSkip, line.group = true, group
+		line.fit = function()
+			line.chev:SetText(Unfolded(group) and "v" or ">")
+			return LINE_H
 		end
 		line.paint = function()
-			local up = false
-			if not Unfolded(group) then
-				for _, person in ipairs(persons) do
-					if person.group == group then
-						for _, side in ipairs(SIDES) do up = up or person.rows[side] and page.SideUp(person, side) or false end
-					end
+			local open = Unfolded(group)
+			for _, side in ipairs(SIDES) do
+				local said = line.said[side]
+				said:SetShown(not open)
+				if not open then
+					local words, c, short = Sum(side, group)
+					said:SetText(words)
+					if short and said:GetUnboundedStringWidth() > CELL_W - 14 then said:SetText(short) end
+					said:SetTextColor(c[1], c[2], c[3])
+					said:SetAlpha(Dead(side) and MOOT or 1)
 				end
 			end
-			fold.dot:SetShown(up)
 		end
 		headings[#headings + 1] = line
 	end
+	page.headings = headings
 
 	-- The list.
 	local all = page.allNames
@@ -740,18 +747,51 @@ local function Build(P, page)
 	-- What the plates have on them.
 	local second = P.Card({ gap = 10 })
 	for _, event in ipairs(page.brings) do P.EventLine(second, event) end
+	-- How near someone must be: each kind's own, then as far as the game draws nameplates at all.
 	local render = page.render
-	if #render > 0 then
-		local line = second:Line(L["Render distance"], { opens = true, dot = true, wide = true, value = function()
+	local far = {}
+	for _, group in ipairs(groups) do
+		local key = ({ Enemy = "plateNearYards", Friendly = "plateWithinFriendly", NPCs = "plateWithinNPCs" })[group.key]
+		if key then
+			far[#far + 1] = { key = key, label = group.label, enemy = group.key == "Enemy" or nil, tip = group.key == "Enemy" and L["How near an enemy must be."]
+				or L["Farther ones fade out in CineMode. Your target, pet and group keep to their own rows."] }
+			kit.RecordKey(P.content, key)
+		end
+	end
+	do
+		local line = second:Line(L["Distance"], { opens = true, dot = true, wide = true, value = function()
 			local out = {}
-			for _, each in ipairs(render) do out[#out + 1] = each[2] .. " " .. L["%d yd"]:format(ns.PlateWithin.GetRender(each[1]) or 0) end
-			return table.concat(out, S.DOT)
+			for _, how in ipairs(far) do
+				local yards = DB()[how.key] or 0
+				if yards ~= 0 then out[#out + 1] = how.label .. " " .. Yards(yards) end
+			end
+			return #out > 0 and table.concat(out, S.DOT) or L["Any"]
 		end })
 		line.dot:Hide()
 		P.OpenPart(line, function(body)
+			for _, how in ipairs(far) do
+				local key, items = how.key, {}
+				for _, yards in ipairs(ns.YARD_STEPS) do
+					if how.enemy or yards <= ns.FRIEND_YARDS_MAX then items[#items + 1] = yards end
+				end
+				items[#items + 1] = 0
+				for i, yards in ipairs(items) do
+					items[i] = { text = Yards(yards), on = function() return (DB()[key] or 0) == yards end, click = function()
+						DB()[key] = yards
+						if not how.enemy then ns.PlateWithin.Changed() end
+					end }
+				end
+				local spot = body:Chips(how.label, items, { tip = how.tip })
+				spot.settingKey, spot.searchLabel, spot.searchTip = key, L["Distance"] .. ": " .. how.label, how.tip
+				P.controls[key] = spot
+				-- (Only the Nearby enemies line goes by it.)
+				if how.enemy then
+					body.parts[#body.parts].refresh = function() spot:SetAlpha(S.Read(P.rowOf["plate:NearbyEnemies"]) == "never" and 0.45 or 1) end
+				end
+			end
 			for _, each in ipairs(render) do
 				local cvar = each[1]
-				body:Slide(each[2], { min = ns.PlateWithin.RENDER_MIN, max = ns.PlateWithin.RENDER_MAX, step = ns.PlateWithin.RENDER_STEP,
+				body:Slide(L["Render: %s"]:format(each[2]), { min = ns.PlateWithin.RENDER_MIN, max = ns.PlateWithin.RENDER_MAX, step = ns.PlateWithin.RENDER_STEP,
 					fmt = L["%d yd"], tip = L["How far away nameplates show, in yards."] .. " "
 						.. L["This is the game's own setting, for this character. Reset page puts yours back."],
 					label = L["Render distance"] .. ": " .. each[2],
@@ -804,10 +844,10 @@ local function Build(P, page)
 	game:Part(gameHead)
 	P.Text(gameHead, "GameFontNormal", L["Your game options"], "LEFT", 14).searchSkip = true
 	P.Text(gameHead, "GameFontNormal", L["Nameplate"], "LEFT", PLATE_X + 8).searchSkip = true
-	P.Text(gameHead, "GameFontNormal", L["Name"], "LEFT", NAME_X + 8).searchSkip = true
+	P.Text(gameHead, "GameFontNormal", L["Name only"], "LEFT", NAME_X + 8).searchSkip = true
 	for _, group in ipairs(groups) do
 		if group.label then
-			local line = GameLine(game, group.key, true)
+			local line = GameLine(game, group.key)
 			P.Fit(P.Text(line, "GameFontHighlight", group.label, "TOPLEFT", 14), PLATE_X - 24)
 			local text = select(-1, line:GetRegions())
 			text:ClearAllPoints()
@@ -822,12 +862,12 @@ local function Build(P, page)
 				spot:SetSize(1, 1)
 				spot:SetPoint("TOPLEFT", line.buttons[side])
 				spot.settingKey, spot.searchLabel = key, L["Respect Blizzard setting"]
-				spot.searchTip = group.label .. ": " .. (side == "plates" and L["Nameplate"] or L["Name"])
+				spot.searchTip = group.label .. ": " .. (side == "plates" and L["Nameplate"] or L["Name only"])
 				local button = line.buttons[side]
 				spot.searchEdges = { top = button, bottom = button, left = button, right = button }
 				spot.openSection = function()
 					P.moreOpen = true
-					P.gameOpen = "more:" .. side .. "|" .. group.key
+					P.gameOpen = side .. "|" .. group.key
 					P.Layout()
 				end
 				spot.openWhenHidden, spot.searchAlways = true, true
@@ -854,26 +894,26 @@ local function Build(P, page)
 		for _, line in ipairs(persons) do
 			if line:IsShown() then
 				if line.person == "near" then
-					local words = ("%s %s"):format(L["Enemies in"], Yards(DB().plateNearYards or ns.NEAR_YARDS))
+					local words = page.LabelOf("near")
 					if line.text:GetText() ~= words then line.text:SetText(words) end
 				end
+				local plate = line.rows.plates
+				-- (A nameplate that's always up has the name in it: the name alone changes nothing.)
+				local moot = plate and ColumnOn("plates") and S.Read(plate) == "always" and not plate.heldOff() or false
 				for side, cell in pairs(line.cells) do
-					local words = S.Says(cell.row)
-					local off = cell.row.heldOff and cell.row.heldOff()
-					if off then words = "|cffff5a4a" .. L["Off in game"] .. "|r" end
-					SayIn(cell, words)
+					local words, kind = S.Says(cell.row)
+					local off = Stuck(cell.row)
+					SayIn(cell, off and L["Off in game"] or words)
 					local open = card.open == line and line.side == side
 					cell.lit:SetShown(open)
-					local c = open and GOLD or SOFT
+					local c = off and OFF or open and GOLD or kind == "never" and NEVER or SAID
 					cell.words:SetTextColor(c[1], c[2], c[3])
-					local up = page.SideUp(line, side)
-					cell.dot:SetVertexColor(up and 0.21 or 0.29, up and 0.82 or 0.29, up and 0.3 or 0.31, 1)
-					cell:SetAlpha(Dead(side) and 0.4 or 1)
+					cell.moot = side == "names" and moot and not off and not Dead(side)
+					cell:SetAlpha(Dead(side) and 0.4 or cell.moot and not open and MOOT or 1)
 				end
 			end
 		end
 		for _, line in ipairs(headings) do line.paint() end
-		if page.Arrange then page.Arrange() end
 	end
 	-- (An id: a person's from the picture, or a row's.)
 	function P.OpenLine(id)
@@ -992,7 +1032,7 @@ ns.ShowPageTables["Nameplates"] = function()
 	local function Holding(side, group, id, row)
 		local needs = NEEDS[side][id]
 		if not needs then return nil end
-		return { kind = "custom", label = L["Your game options"], keep = true, need = function() return row.heldOff() end,
+		return { kind = "custom", label = L["Your game options"], keep = true, need = function() return Stuck(row) end,
 			make = function(_, line, owner)
 				line.list = line.list or owner.cards[1]
 				local box = GameBox(owner, line, side, group, function(i)
@@ -1029,7 +1069,7 @@ ns.ShowPageTables["Nameplates"] = function()
 			end
 			if name and groupOf[name] and ns.HasNameSettings(groupOf[name]) then
 				local fields = NAME_MORE[id] and NAME_MORE[id]() or {}
-				local row = NameRow(name, whole, groupOf[name], { showLabel = L["Name"], fold = group.nameTab, fields = fields, under = page.allNames })
+				local row = NameRow(name, whole, groupOf[name], { showLabel = L["Name only"], fold = group.nameTab, fields = fields, under = page.allNames })
 				fields[#fields + 1] = Holding("names", group.key, id, row)
 				rows.names = row
 			end
@@ -1120,6 +1160,11 @@ ns.ShowPageTables["Nameplates"] = function()
 		if GetCVar(each[1]) ~= nil then page.render[#page.render + 1] = each end
 	end
 
+	-- What a line is called: Nearby enemies are all of them while the distance is Any.
+	function page.LabelOf(id)
+		if id == "near" and (DB().plateNearYards or 0) == 0 then return L["Enemies, any distance"] end
+		return page.P.lineOf[id].label
+	end
 	-- What shows over a person in the picture's moment.
 	function page.SideUp(line, side)
 		local row = line.rows[side]
@@ -1153,82 +1198,224 @@ ns.ShowPageTables["Nameplates"] = function()
 	return page
 end
 
--- The picture: people standing about, their nameplate or name over them; only that comes and goes.
-local RED, YELLOW, GREEN, BLUE = { 0.88, 0.19, 0.12 }, { 0.94, 0.82, 0 }, { 0.13, 0.69, 0.17 }, { 0.43, 0.55, 1 }
-local CROWD = { -- person = { face, name, color, what its plate has besides bar, name and level }
-	target = { "TARGET", "Gnoll Brute", RED, { CastBar = true, Debuffs = true, Threat = true, Highlight = true, RaidMarker = true, Classification = true } },
-	mouse = { "TARGET", "Gnoll Mystic", RED, { Buffs = true } }, near = { "FOE2", "Defias Thug", RED, { Threat = true } },
-	enemies = { "FOE1", "Garrosh", RED, { Buffs = true } }, eminions = { "PET", "Wolf", RED, {} },
-	hostile = { "FOE2", "Bandit", RED, { Widgets = true } }, minor = { "TARGET", "Whelp", RED, {} },
-	neutral = { "NEUT", "Prospector", YELLOW, {} }, nminor = { "PET", "Young boar", YELLOW, {} }, critters = { "PET", "Rabbit", { 0.79, 0.79, 0.69 }, {} },
-	pet = { "PET", "Misha", GREEN, {} }, self = { "PLAYER", "Thrall", BLUE, {} }, group = { "PLAYER", "Rexxar", GREEN, { Buffs = true } },
-	gminions = { "PET", "Leokk", GREEN, {} }, friends = { "PARTY", "Varian", BLUE, {} }, fminions = { "PET", "Imp", BLUE, {} },
-	allies = { "ELF", "Tyrande", BLUE, {} }, trp = { "FOCUS", "Lady Prestor", BLUE, {} }, npcs = { "PARTY", "Guard", GREEN, {} },
-	service = { "DWARF", "Farley", GREEN, {} },
+-- The picture (2026-12-27, the user: three people, as full bodies): an enemy, a friend and an NPC, their nameplate or name
+-- over them. Point at one, or click to target it. A line open: that kind stands in its section's place, its name beside it.
+local RED, YELLOW, GREEN, BLUE = { 0.89, 0.23, 0.17 }, { 0.91, 0.81, 0.11 }, { 0.18, 0.66, 0.21 }, { 0.25, 0.44, 0.88 }
+local PALE = { [RED] = { 1, 0.35, 0.29 }, [GREEN] = { 0.31, 0.84, 0.35 }, [BLUE] = { 0.56, 0.69, 1 } } -- (a name's own, with no bar)
+-- high: how tall it stands; wide: its place on the ground; h: its frame's height, set: what it shows, as the game asks it.
+-- (Measured in game, run q37bf, 2026-12-27: the people stand 0.98 of their frame's height, the animal 0.75 and 1.25 wide.)
+local BODY = {
+	foe = { high = 88, wide = 70, h = 86, set = function(model) -- (a gnoll, as Quest Vision's and Controls' pictures)
+		model:SetDisplayInfo(384)
+		model:SetFacing(-0.35)
+	end },
+	friend = { high = 90, wide = 46, h = 91, set = function(model)
+		model:SetCreature(ns.SHOW_FRIEND)
+		model:SetFacing(0)
+	end },
+	npc = { high = 86, wide = 46, h = 87, set = function(model) -- (Innkeeper Allison, as Controls' picture)
+		model:SetCreature(6740)
+		model:SetFacing(0.35)
+	end },
+	animal = { high = 48, wide = 76, h = 60, set = function(model)
+		model:SetCreature(ns.SHOW_ANIMAL)
+		model:SetFacing(0.6)
+	end },
+	you = { high = 90, wide = 46, h = 91, set = function(model)
+		model:SetUnit("player")
+		model:SetFacing(0)
+	end },
 }
-local SCENES = { { "target", "mouse", "near", "enemies", "group", "friends", "service" },
-	{ "enemies", "eminions", "hostile", "minor", "neutral", "nminor", "critters" },
-	{ "group", "gminions", "friends", "fminions", "allies", "trp" }, { "target", "group", "pet", "self", "npcs", "service" } }
+ns.SHOW_FRIEND, ns.SHOW_ANIMAL, ns.SHOW_BODIES = 376, 6368, BODY -- (a priestess and a cat; NPCs by number: Dev/PlatesPageTest.lua)
+local FRIEND, ANIMAL, GNOLL, HOST = "Elwyna", L["Cat"], L["Gnoll Brute"], L["Innkeeper Allison"]
+ns.OnLanguage(function() ANIMAL, GNOLL, HOST = L[ANIMAL], L[GNOLL], L[HOST] end)
+-- person = { body, name = fn, color, the other kinds' lines that count for it as well }
+local function Foe() return GNOLL end
+local function Animal() return ANIMAL end
+local function Friend() return FRIEND end
+local function Host() return HOST end
+local CROWD = {
+	near = { "foe", Foe, RED, { "hostile" } }, enemies = { "foe", Foe, RED, { "near" } }, eminions = { "animal", Animal, RED, {} },
+	hostile = { "foe", Foe, RED, { "near" } }, minor = { "animal", Animal, RED, {} }, neutral = { "foe", Foe, YELLOW, {} },
+	nminor = { "animal", Animal, YELLOW, {} }, critters = { "animal", Animal, { 0.79, 0.79, 0.69 }, {} },
+	group = { "friend", Friend, GREEN, { "friends" } }, gminions = { "animal", Animal, GREEN, { "fminions" } },
+	friends = { "friend", Friend, BLUE, {} }, fminions = { "animal", Animal, BLUE, {} }, allies = { "friend", Friend, BLUE, { "friends" } },
+	trp = { "friend", Friend, BLUE, { "friends" } }, pet = { "animal", Animal, GREEN, { "fminions" } },
+	self = { "you", function() return UnitName("player") end, GREEN, {} },
+	npcs = { "npc", Host, GREEN, {} }, service = { "npc", Host, GREEN, { "npcs" } },
+}
+local PLACES = { { "Enemy", { "hostile", "near" } }, { "Friendly", { "friends" } }, { "NPCs", { "service", "npcs" } } }
+local FLOOR = 16 -- (their feet, over the frame's bottom)
 ns.ShowScenes = ns.ShowScenes or {}
 ns.ShowScenes.Nameplates = function(stage, D)
 	local P = stage.P
 	local page, frames = P.page, {}
-	local function Make(id)
-		local who = CROWD[id]
-		local name, color = who[2], who[3]
-		local bits = {}
-		local f = stage:Frame(id, 0, 3, 90, 124, function(on)
-			on:ClearAllPoints()
-			on:SetSize(62, 50)
-			on:SetPoint("TOP", 0, -6)
-			bits.Threat = { D.Fill(on, -3, 17, 68, 15, 1, 0.23, 0.1, 0.55, "BACKGROUND", -2) }
-			bits.Highlight = { D.Fill(on, -1, 19, 64, 11, 1, 1, 1, 1, "BACKGROUND", 0) }
-			bits.Health = { D.Fill(on, 0, 20, 62, 9, 0, 0, 0, 1, "BACKGROUND", 1), D.Fill(on, 1, 21, 60 * (id == "target" and 0.62 or 1), 7, color[1], color[2], color[3], 1, "BORDER", 0),
-				D.Fill(on, 1, 21, 60 * (id == "target" and 0.62 or 1), 3, 1, 1, 1, 0.18, "BORDER", 1) }
-			bits.Name = { D.Words(on, name, -14, 8, 8.5, 1, 1, 1, 90) }
-			bits.Level = { D.Words(on, "12", 44, 20, 7.5, 1, 0.82, 0, 16) }
-			bits.CastBar = { D.Fill(on, 0, 30, 62, 6, 0, 0, 0, 1, "BACKGROUND", 1), D.Fill(on, 1, 31, 33, 4, 1, 0.75, 0.13, 1, "BORDER", 0) }
-			local buff, buffBack = D.Icon(on, 3, -2, -2, 10)
-			local debuff, debuffBack = D.Icon(on, 5, 53, -2, 10)
+	page.faint = 0 -- (nothing over them: nothing, not a faint one)
+	-- Who stands in a section's place.
+	local function WhoOf(place)
+		local open = P.OpenNow()
+		if open and open.person and open.group and open.group.key == place[1] then return open.person end
+		for _, id in ipairs(place[2]) do if P.lineOf[id] then return id end end
+	end
+	-- Whose place your target is in. (The button's Friend targeted: the friend, or the NPC once clicked.)
+	local function Target()
+		if not P.facts.friendly then page.tgt = nil end
+		return P.facts.enemy and "Enemy" or P.facts.friendly and (page.tgt or "Friendly") or nil
+	end
+	-- Who the mouse is on: yours, or with the Mouseover line open someone who isn't your target.
+	local function Pointed()
+		for _, place in ipairs(PLACES) do if P.hot == place[1] then return P.hot end end
+		local open = P.OpenNow()
+		if open and open.person == "mouse" then return Target() == "Enemy" and "Friendly" or "Enemy" end
+	end
+	local function Up(id, side)
+		local line = P.lineOf[id]
+		return line ~= nil and page.SideUp(line, side)
+	end
+	local function AnyUp(id, side)
+		if Up(id, side) then return true end
+		for _, also in ipairs(CROWD[id][4]) do if Up(also, side) then return true end end
+		return false
+	end
+	-- What's over it: "plates", "names" or nil. Your target's nameplate goes by the Target line alone, Mouseover only adds,
+	-- and a nameplate comes before the name (Effects.lua's TargetHeldDown, HoverWanted). In dungeons and raids a friendly
+	-- kind's go by their own pick there.
+	local function Over(place)
+		local id = WhoOf(place)
+		local at, over = Target() == place[1], Pointed() == place[1]
+		if P.lineOf[id].rows.plates then
+			local up
+			if P.facts.instance and place[1] ~= "Enemy" then up = Up(id, "plates")
+			else up = over and Up("mouse", "plates") or at and Up("target", "plates") or not at and AnyUp(id, "plates") end
+			if up then return "plates", id end
+		end
+		if AnyUp(id, "names") or at and Up("target", "names") or over and Up("mouse", "names") then return "names", id end
+		return nil, id
+	end
+	page.Over = function(key) for _, place in ipairs(PLACES) do if place[1] == key then return Over(place) end end end
+	-- (The nameplate's other parts: while you're setting them.)
+	local function Setting()
+		local open = P.OpenNow()
+		return open and (open.event and open.event.id == "plateparts" or (P.pick or ""):find("^plate:Part") ~= nil) or false
+	end
+
+	for i, place in ipairs(PLACES) do
+		local bits, figures, on = {}, {}, nil
+		local f = stage:Frame(place[1], 54.5 + (i - 1) * 176, 0, 150, 143, function(art)
+			on = CreateFrame("Frame", nil, art)
+			on:SetSize(92, 11)
+			bits.Threat = { D.Fill(on, -4, -4, 100, 19, 1, 0.23, 0.1, 0.55, "BACKGROUND", -2) }
+			bits.edge = { D.Fill(on, -1.5, -1.5, 95, 14, 1, 1, 1, 1, "BACKGROUND", 0) }
+			bits.Health = { D.Fill(on, -1, -1, 94, 13, 0, 0, 0, 1, "BACKGROUND", 1), D.Fill(on, 0, 0, 92, 11, 0.09, 0.09, 0.09, 1, "BACKGROUND", 2),
+				D.Fill(on, 0, 0, 92, 11, 1, 1, 1, 1, "BORDER", 0), D.Fill(on, 0, 0, 92, 5, 1, 1, 1, 0.16, "BORDER", 1) }
+			bits.Name = { D.Words(on, "", -29, -17, 12, 1, 1, 1, 150) }
+			bits.Level = { D.Words(on, "12", 97, 0, 10, 1, 0.82, 0, 18, "LEFT") }
+			bits.CastBar = { D.Fill(on, 0, 13, 92, 7, 0, 0, 0, 1, "BACKGROUND", 1), D.Fill(on, 1, 14, 50, 5, 1, 0.75, 0.13, 1, "BORDER", 0) }
+			local buff, buffBack = D.Icon(on, 3, -16, -18, 13)
+			local debuff, debuffBack = D.Icon(on, 5, 95, -18, 13)
 			debuffBack:SetColorTexture(0.82, 0.13, 0.13, 1)
 			bits.Buffs, bits.Debuffs = { buff, buffBack }, { debuff, debuffBack }
-			bits.RaidMarker = { D.File(on, "TargetingFrame\\UI-RaidTargetingIcon_8", 25, -4, 12, 12, "OVERLAY", 1) }
-			bits.Classification = { D.Atlas(on, "nameplates-icon-elite-gold", -8, 17, 15, 15, "OVERLAY", 1) }
-			bits.Widgets = { D.Words(on, "!", 40, -4, 12, 1, 0.82, 0, 12) }
-			bits.icon = { D.Tex(on, -15, 18, 12, 12, "OVERLAY", 1) }
-			bits.alone = { D.Words(on, name, -14, 20, 9, color[1], color[2], color[3], 90) }
-			bits.title = { D.Words(on, "<Innkeeper>", -14, 20, 9, color[1], color[2], color[3], 90) }
-			bits.small = { D.Words(on, "", -14, 30, 8, 0.56, 0.66, 1, 90) }
+			bits.RaidMarker = { D.File(on, "TargetingFrame\\UI-RaidTargetingIcon_8", -34, -4, 16, 16, "OVERLAY", 1) }
+			bits.Classification = { D.Atlas(on, "nameplates-icon-elite-gold", -18, -3, 17, 17, "OVERLAY", 1) }
+			bits.Widgets = { D.Words(on, "!", 112, -5, 15, 1, 0.82, 0, 14) }
+			bits.icon = { D.Tex(on, -20, -3, 17, 17, "OVERLAY", 1) }
+			bits.alone = { D.Words(on, "", -29, -2, 12, 1, 1, 1, 150) }
+			bits.small = { D.Words(on, "", -29, 11, 9.5, 0.56, 0.66, 1, 150) }
 		end)
-		D.Face(f, who[1], 25, 57, 40, "BACKGROUND", 0)
-		f.who = D.Words(f, "", -4, 101, 9, 1, 1, 1, 98)
+		local level = f:GetFrameLevel()
+		f.art:SetFrameLevel(level + 3)
+		on:SetFrameLevel(level + 4)
+		local function Ground(file, layer, r, g, b, a)
+			local tex = f:CreateTexture(nil, "BACKGROUND", nil, layer)
+			tex:SetTexture(ns.TEXTURES .. file)
+			tex:SetVertexColor(r, g, b, a)
+			tex:SetPoint("CENTER", f, "BOTTOM", 0, FLOOR + 2)
+			return tex
+		end
+		local shade, glow = Ground("SoftGlow", 1, 0, 0, 0, 0.75), Ground("SoftGlow", 2, 1, 0.82, 0, 0.3)
+		local ring = Ground("QuestMedalRing", 3, 1, 0.9, 0.45, 1)
+		-- (Beside its body: what's open. The mouse, while its line is.)
+		local words = CreateFrame("Frame", nil, f)
+		words:SetAllPoints()
+		words:SetFrameLevel(level + 5)
+		local label = D.Words(words, "", 0, 0, 12, 1, 0.82, 0, 84, "LEFT")
+		label:SetWordWrap(true)
+		local pointer = words:CreateTexture(nil, "OVERLAY")
+		pointer:SetTexture("Interface\\CURSOR\\Point")
+		pointer:SetSize(22, 22)
+		pointer:SetPoint("TOPLEFT", 86, -76)
+		-- (A model lets go of what it shows as it hides: set again each time it's shown. It takes no parent's fade: the
+		-- picture isn't faded here, both columns have a switch of their own.)
+		local function Figure(name)
+			local how, model = BODY[name], figures[name]
+			if not model then
+				model = CreateFrame("PlayerModel", nil, f)
+				model:SetSize(math.max(130, how.h), how.h)
+				model:SetPoint("BOTTOM", 0, FLOOR)
+				model:SetFrameLevel(level + 1)
+				pcall(how.set, model)
+				model:HookScript("OnShow", function(self) pcall(how.set, self) end)
+				figures[name] = model
+			end
+			for key, each in pairs(figures) do each:SetShown(key == name) end
+			return how
+		end
+		f.figures, f.bits, f.label, f.ring, f.pointer = figures, bits, label, ring, pointer
 		f.Paint = function(facts)
-			local line = P.lineOf[id]
-			local plate, alone = line.rows.plates and page.SideUp(line, "plates"), false
-			if not plate then alone = page.SideUp(line, "names") end
-			-- (Neither: what it would have, faint.)
-			local bar = plate or not alone and line.rows.plates ~= nil
-			local pick = P.OpenNow() and P.pick or ""
+			local over, id = Over(place)
+			local who, open = CROWD[id], P.OpenNow()
+			local body = Figure(who[1])
+			local at, pointed = Target() == place[1], Pointed() == place[1]
+			shade:SetSize(body.wide + 34, 22)
+			ring:SetShown(at or pointed)
+			ring:SetSize(body.wide + 16, 18)
+			ring:SetDesaturated(not at)
+			ring:SetAlpha(at and 1 or 0.45)
+			glow:SetShown(at)
+			glow:SetSize(body.wide + 30, 26)
+			pointer:SetShown(pointed and P.hot ~= place[1])
+			local picked = open and open.person == id
+			label:SetShown(picked and true or false)
+			if picked then
+				label:SetText(page.LabelOf(id))
+				label:ClearAllPoints()
+				label:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 80 + body.wide / 2, 46)
+			end
+			-- (Nothing over it: what was there stays drawn, its art faded out by the picture.)
+			if not over then return end
+			on:ClearAllPoints()
+			on:SetPoint("BOTTOM", f, "BOTTOM", 0, body.high + 21)
+			local bar, all, color, name = over == "plates", Setting(), who[3], who[2]()
 			for part, list in pairs(bits) do
 				local shown = false
-				if CROWD[id][4][part] or part == "Health" or part == "Name" or part == "Level" then
-					shown = bar and not (part == "Level" and ns.isRetail) and page.PartUp(id, part)
-						and ((part ~= "Threat" and part ~= "CastBar") or facts.combat or pick:sub(-#part) == part) or false
+				if bar and (part == "Health" or part == "Name") then
+					shown = page.PartUp(id, part)
+				elseif bar and all and part ~= "edge" and part ~= "alone" and part ~= "small" and part ~= "icon" then
+					shown = not (part == "Level" and ns.isRetail) and page.PartUp(id, part)
+				elseif part == "edge" then
+					shown = bar and at and page.PartUp(id, "Health") and page.PartUp(id, "Highlight")
 				end
-				bits[part].shown = shown
-				for i = 1, #list do list[i]:SetShown(shown) end
+				list.shown = shown and true or false
+				for n = 1, #list do list[n]:SetShown(list.shown) end
 			end
+			bits.Health[3]:SetWidth(at and 57 or 92)
+			bits.Health[4]:SetWidth(at and 57 or 92)
+			bits.Health[3]:SetColorTexture(color[1], color[2], color[3], 1)
+			bits.Name[1]:SetText(name)
+			-- (A service NPC's name, its title, or both, as you set them.)
 			local titled = id == "service" and DB().nameServiceShow == "title"
-			for _, each in ipairs(bits.alone) do each:SetShown(not bar and not titled) end
-			for _, each in ipairs(bits.title) do each:SetShown(not bar and titled) end
-			local small = bits.small[1]
-			local words = not bar and (id == "service" and not titled and "<Innkeeper>"
+			local alone, small = bits.alone[1], bits.small[1]
+			local pale = PALE[color] or color
+			alone:SetShown(not bar)
+			alone:SetText(titled and "<Innkeeper>" or name)
+			alone:SetTextColor(pale[1], pale[2], pale[3])
+			local under = not bar and (id == "service" and not titled and "<Innkeeper>"
 				or id == "friends" and page.guild and S.Up(page.guild, facts) and "<Kirin Tor>"
 				or id == "trp" and (DB().nameTRP3FullTitle and "Lady of Darkshire" or DB().nameTRP3Guild and "<Night Watch>")) or nil
-			small:SetShown(words ~= nil and words ~= false)
-			small:SetText(words or "")
-			if not bar and alone and id == "target" then
-				for _, each in ipairs(bits.RaidMarker) do each:SetShown(S.Up(page.marker, facts)) end
+			small:SetShown(under and true or false)
+			small:SetText(under or "")
+			if not bar and at then
+				for _, each in ipairs(bits.RaidMarker) do each:SetShown(open and open.row == page.marker and S.Up(page.marker, facts) or false) end
 			end
 			-- (A class or role icon beside the bar.)
 			local icon, up = bits.icon[1], page.icons
@@ -1238,7 +1425,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 			local there = bar and not S.Held("handlePlateIcons") and (role or class) or false
 			icon:SetShown(there)
 			if there then
-				local size = 12 * (tonumber(DB().plateIconSize) or 1)
+				local size = 17 * (tonumber(DB().plateIconSize) or 1)
 				icon:SetSize(size, size)
 				-- (The art plates use: PlateParts.lua, PlateIcons.lua's ROLE_COORDS.)
 				if role then
@@ -1246,50 +1433,39 @@ ns.ShowScenes.Nameplates = function(stage, D)
 					icon:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES")
 					icon:SetTexCoord(c[1] / 64, c[2] / 64, c[3] / 64, c[4] / 64)
 				else
-					local c = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[id == "enemies" and "WARRIOR" or "PALADIN"]
+					local c = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[id == "enemies" and "WARRIOR" or "PRIEST"]
 					icon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
 					if c then icon:SetTexCoord(unpack(c)) end
 				end
 			end
 		end
-		frames[id] = f
+		local function Hovered() if P.pic then P.pic.Paint() end end
+		f:HookScript("OnEnter", Hovered)
+		f:HookScript("OnLeave", Hovered)
+		frames[place[1]] = f
 	end
-	-- Who stands there: the kinds you're setting.
-	function page.Arrange()
-		local open = P.OpenNow()
-		local at, scene = open and open.person, SCENES[1]
-		for _, each in ipairs(SCENES) do
-			local found = false
-			for _, id in ipairs(each) do if id == at then found = true end end
-			if found then scene = each break end
-		end
-		local here = {}
-		for _, id in ipairs(scene) do
-			if P.lineOf[id] then
-				if not frames[id] then Make(id) end
-				here[#here + 1] = id
-			end
-		end
-		local w = math.min(100, 600 / #here)
-		local x = (611 - w * #here) / 2
-		for _, f in pairs(frames) do f:Hide() end
-		for i, id in ipairs(here) do
-			local f = frames[id]
-			f:ClearAllPoints()
-			f:SetPoint("TOPLEFT", x + (i - 1) * w + (w - 90) / 2, -3)
-			local label = P.lineOf[id].label
-			if id == "near" then label = ("%s %s"):format(label, Yards(DB().plateNearYards or ns.NEAR_YARDS)) end
-			f.who:SetText(label)
-			f:Show()
-		end
+	page.crowd = frames
+	function page.Up(key) return page.Over(key) ~= nil end
+	function page.IsLit() return false end -- (its ring says it)
+
+	-- A click targets them, and one beside them nobody: the picture's middle button, as if clicked there.
+	local AT = { Enemy = 1, Friendly = 2, NPCs = 2 }
+	local function Aim(key)
+		local now = P.pic.now
+		now[2] = AT[key] or 3
+		P.SetMoment("mix")
+		page.tgt = key == "NPCs" and key or nil
 	end
-	function page.Up(id)
-		local line = P.lineOf[id]
-		return page.SideUp(line, "plates") or page.SideUp(line, "names")
+	function page.click(key)
+		Aim(key)
+		P.Paint()
 	end
-	page.IsLit = function(f, hot) -- (or open)
-		local open = P.OpenNow()
-		local at = open and (open.person or open.row and (open.row == page.guild and "friends" or open.row == page.marker and "target"))
-		return hot == f.id or at == f.id
+	function page.NeedTarget() if P.pic and not Target() then Aim("Enemy") end end
+	if not page.demo then
+		local ground = CreateFrame("Button", nil, stage)
+		ground:SetAllPoints()
+		ground:SetFrameLevel(stage:GetFrameLevel())
+		ground:SetScript("OnClick", function() page.click(nil) end)
+		ground.searchSkip = true
 	end
 end

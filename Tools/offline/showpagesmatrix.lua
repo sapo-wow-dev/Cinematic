@@ -35,8 +35,8 @@ local function Diff(a, b, path, out)
 	for k in pairs(b) do if a[k] == nil then out[#out + 1] = path .. tostring(k) end end
 	return out
 end
--- (The log and the page last open aren't settings.)
-local NOT = { log = true, hubLastTab = true, lastOptionsPage = true, sectionState = true }
+-- (The log, the page last open and the sections last open aren't settings.)
+local NOT = { log = true, hubLastTab = true, lastOptionsPage = true, sectionState = true, sectionsOpen = true }
 local function Settings()
 	local out = {}
 	for k, v in pairs(db) do if not NOT[k] then out[k] = Copy(v) end end

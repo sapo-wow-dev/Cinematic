@@ -205,8 +205,14 @@ db.plateNearYards = 10
 Check(InUnitRow("NearbyEnemies", "nameplate3", "EnemyNPCs") == false, "Enemies in 10: a mob at 15 yd is out")
 db.plateNearYards = 20
 Check(InUnitRow("NearbyEnemies", "nameplate3", "EnemyNPCs") == true, "Enemies in 20: it's in")
-Check(ns.DEFAULTS.plateNearYards == 30 and ns.DEFAULTS.plateWithinNPCs == 0 and ns.DEFAULTS.plateWithinFriendly == 0,
-	"to start with: 30, Any, Any")
+db.plateNearYards = 0
+units.nameplate3.yards = 55
+Check(InUnitRow("NearbyEnemies", "nameplate3", "EnemyNPCs") == true and InUnitRow("NearbyEnemies", "nameplate3", "Enemies") == true,
+	"Enemies at Any: 55 yd off is in, an enemy player too")
+Check(InUnitRow("NearbyEnemies", "nameplate3", "NeutralNPCs") == false and InUnitRow("NearbyEnemies", "nameplate3", "Friends") == false,
+	"Any: still hostile ones only")
+Check(ns.DEFAULTS.plateNearYards == 0 and ns.DEFAULTS.plateWithinNPCs == 0 and ns.DEFAULTS.plateWithinFriendly == 0,
+	"to start with: Any, Any, Any")
 
 -- 5. Render distance.
 Check(W.SetRender("nameplatePlayerMaxDistance", 40) and cvars.nameplatePlayerMaxDistance == "40", "players' set")

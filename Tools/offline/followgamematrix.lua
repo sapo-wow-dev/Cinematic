@@ -161,7 +161,7 @@ local function Reset(c)
 	Pass()
 	for key, v in pairs(KEYS) do ns.db[key] = v end
 	ns.db.frameRules = {}
-	ns.db.calmTime, ns.db.questVision, ns.db.duelPlates = 0, false, false
+	ns.db.calmTime, ns.db.questVision, ns.db.duelPlates, ns.db.plateNearYards = 0, false, false, 30
 	ns.db.savedCVars, ns.db.cvarsLeftAlone, ns.db.cvarsBefore, ns.db.cvarsOursChars = {}, {}, nil, nil
 	if ns.chardb then ns.chardb.cvarsOurs = nil end
 	ns.db.cvarsOurs = nil

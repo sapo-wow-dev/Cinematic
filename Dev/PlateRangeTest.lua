@@ -320,7 +320,7 @@ ns.TestKit.Define({
 					local shown = item and item.status ~= "hidden" or false
 					local byRow = false
 					for _, reason in ipairs(item and item.reasons or {}) do
-						if (reason.text or ""):find(ns.L["Enemies in"], 1, true) then byRow = true end
+						if (reason.text or ""):find(ns.L["Nearby enemies"], 1, true) then byRow = true end
 					end
 					if within == true then near = near + 1 elseif within == false then far = far + 1 end
 					local ok = within == true and shown and byRow or within == false and not shown or within == nil
