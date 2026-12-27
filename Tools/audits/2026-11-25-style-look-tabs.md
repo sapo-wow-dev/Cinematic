@@ -26,8 +26,8 @@ Base: baabf86
 
 ## States (the matrix)
 Bubble Style's page switch, its Bubbles tab, its Behind Bubbles tab, the client.
-Test: Tools/offline/styletabsmatrix.lua forever
-Test: Tools/offline/styletabsmatrix.lua retail
+Retired 2026-12-27 with the Chat Bubbles page (aacbf61f): Tools/offline/styletabsmatrix.lua forever
+Retired 2026-12-27 with the Chat Bubbles page (aacbf61f): Tools/offline/styletabsmatrix.lua retail
 
 ## Meant to change
 | Matrix | Cell | Before | After |

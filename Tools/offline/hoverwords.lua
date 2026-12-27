@@ -31,6 +31,33 @@ local function RunClient(client)
 	local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
 		issecretvalue = function(value) return value == SECRET end
 	end)
+	-- (As the game, which the stand-in isn't, for the rule editor's steps (cqlwindowtest.lua's): a menu's generator runs
+	-- as it opens, a SetText that changes the find box runs its OnTextChanged, Hide runs OnHide.)
+	ns.noRealLayout = true
+	ns.ContextMenu = function(owner, build)
+		local any
+		any = setmetatable({}, { __index = function() return function() return any end end })
+		build(owner, any)
+	end
+	local OpenEditor, dressed = ns.OpenRuleEditor, false
+	ns.OpenRuleEditor = function(target)
+		OpenEditor(target)
+		if dressed then return end
+		dressed = true
+		local editor = _G.CinematicRuleEditor
+		local SetText, Hide = editor.find.SetText, editor.Hide
+		editor.find.SetText = function(self, text)
+			local was = self:GetText()
+			SetText(self, text)
+			if was ~= text then self:GetScript("OnTextChanged")(self, false) end
+		end
+		editor.Hide = function(self)
+			local was = self:IsShown()
+			Hide(self)
+			if was then self:GetScript("OnHide")(self) end
+		end
+		editor.box.GetCursorPosition = function(self) return #self:GetText() end
+	end
 	local now, combat = 100, false
 	GetTime = function() return now end
 	InCombatLockdown = function() return combat end

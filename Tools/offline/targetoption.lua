@@ -263,4 +263,5 @@ Check("no plate, nothing off: the crowd, as before", item == nil or Find(item.re
 	item and item.reasons[1].text)
 print(("targetoption %s: %d cells, %d FAIL"):format(client, cells, fails))
 if fails > 0 then os.exit(1) end
+print("all passed")
 -- luacheck: pop

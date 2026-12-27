@@ -83,8 +83,8 @@ for page in pairs(ns.STYLE_PAGES) do
 		end
 	end
 end
--- (Text on You's only on WoW Forever. 20 or more till 2026-12-26: the one page each redesigns took the rest.)
-Check(checked >= (client == "retail" and 14 or 15), "looks made: " .. checked)
+-- (Text on You's only on WoW Forever. 20 or more till 2026-12-26: the one page each redesigns took the rest; Chat Bubbles' went 2026-12-27.)
+Check(checked >= (client == "retail" and 13 or 14), "looks made: " .. checked)
 
 -- 2.
 local function Set(keys, value)

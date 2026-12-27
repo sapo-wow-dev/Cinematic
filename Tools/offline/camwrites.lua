@@ -126,7 +126,8 @@ do
 		.. 'stand%.Soon') ~= nil, "the self select skips our own writes")
 	Check(shoulder:find('elseif drive%.asleep and not %(ns%.IsOwnCameraWrite and ns%.IsOwnCameraWrite%(name%)%) then') ~= nil,
 		"the resting driver skips our own speed writes")
-	Check(shoulder:find("ns%.NoteOwnCameraWrite%(cvar, value%) end%s*SetCVar%(cvar, value%)") ~= nil,
+	-- (The write is timed while the profiler records, since 8527d483.)
+	Check(shoulder:find("ns%.NoteOwnCameraWrite%(cvar, value%) end%s*if ns%.profiling then [^\n]- else SetCVar%(cvar, value%) end") ~= nil,
 		"the Shoulder Cam's writes noted as ours")
 end
 

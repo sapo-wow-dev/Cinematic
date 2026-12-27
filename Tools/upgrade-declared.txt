@@ -749,7 +749,7 @@ UPDATE atmosphereStartV1 | changes nothing for them: Weather starts off, Audio o
 UPDATE cardSpotsKeptV1 | keeps what they see: a finished objective starts top left and Vitality restored in the middle again, for new installs and Resets; a player who had the newer spots as the start gets them written in where unset (live, saved profiles, backups, older shared codes; not reset points). The user, 2026-12-26: "Put those two back"
 TYPE cardOffsetY_revived: 0.15 -> "default" | the old start back for new installs and Resets only; the update above writes the 0.15 where a player's was unset. The user, 2026-12-26: "Put those two back"
 
-since v2.1.75
+since v2.1.76
 UPDATE enemyAnyDistanceV1 | keeps what they see: the Nearby enemies row's distance starts at Any for new installs and Resets; this writes the old start, 30 yards, wherever a player's settings, saved profiles, backups and older shared codes say nothing. The user, 2026-12-27: "distance default needs to be Any for new installs/resets"
 FALLBACK plateNearYards: or ns.NEAR_YARDS -> or 0 | the same: read only where nothing is saved, which the update above fills in for them. The user, 2026-12-27: "distance default needs to be Any for new installs/resets"
 NEW ON followMoveHold | on for everyone: with Follow while moving, a view you drag while running stays till you stop, where it swung back at once. The user, 2026-12-27: "make this default. even for existing players"
@@ -758,3 +758,5 @@ UPDATE mouseLookClicksV1 | keeps what they had: Left-click what you point at, on
 DROPPED mouseLookClick | carried onto Clicks (mouseLookClicksV1). The user, 2026-12-27: "Build it all"
 DROPPED mouseLookMark | the mark is gone, the game's own cursor says it. The user, 2026-12-27: "i just want one cursor"
 NEW ON mouseLookAim | does nothing for them till they pick Clicks on Gamepad, which is new. The user, 2026-12-27: "Build it all"
+
+FALLBACK nameServiceBrackets: or db.nameServiceBracketsWithName -> or not | no saved setting changes: Name Style's picture shows an NPC title's brackets only where the game does (a00631b5). The user, 2026-12-27: "OK all three"

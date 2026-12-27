@@ -27,8 +27,8 @@ Base: 679e735
 ## States (the matrix)
 DaylightUI not loaded yet or loaded; its Chat bubbles toggle unread (nil), on, off; the Bubble Style page's
 switch on or off; the client. Its chat part will load in every cell (else nothing is registered: noaddons.lua).
-Test: Tools/offline/dlbubblesmatrix.lua forever
-Test: Tools/offline/dlbubblesmatrix.lua retail
+Retired 2026-12-27 with the Chat Bubbles page (aacbf61f): Tools/offline/dlbubblesmatrix.lua forever
+Retired 2026-12-27 with the Chat Bubbles page (aacbf61f): Tools/offline/dlbubblesmatrix.lua retail
 
 ## Meant to change
 | Matrix | Cell | Before | After |

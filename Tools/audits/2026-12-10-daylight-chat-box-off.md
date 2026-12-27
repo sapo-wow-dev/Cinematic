@@ -17,10 +17,10 @@ Base: 02a2f749
 
 ## States (the matrix)
 The box ticked / unticked (in the saved settings as the game gives them) x DaylightUI loaded or not yet x its Chat bubbles toggle unread / on / off x our page's switch on / off x client.
-Test: Tools/offline/dlboxmatrix.lua forever unticked
-Test: Tools/offline/dlboxmatrix.lua retail unticked
-Test: Tools/offline/dlbubblesmatrix.lua forever
-Test: Tools/offline/dlbubblesmatrix.lua retail
+Retired 2026-12-27 with the Chat Bubbles page (aacbf61f): Tools/offline/dlboxmatrix.lua forever unticked
+Retired 2026-12-27 with the Chat Bubbles page (aacbf61f): Tools/offline/dlboxmatrix.lua retail unticked
+Retired 2026-12-27 with the Chat Bubbles page (aacbf61f): Tools/offline/dlbubblesmatrix.lua forever
+Retired 2026-12-27 with the Chat Bubbles page (aacbf61f): Tools/offline/dlbubblesmatrix.lua retail
 (Box ticked is one load each: run plainly, `run.py Tools/offline/dlboxmatrix.lua <client> ticked`, pins all PASS, 0 changed against the base: the kit wants every declared cell changed in each Test: run.)
 
 ## Meant to change
