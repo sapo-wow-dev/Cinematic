@@ -142,6 +142,12 @@ end
 Fold()
 
 -- 3.
+local function Leave() -- (the page left and back: who stands there as at first)
+	local stage = page.crowd.Enemy:GetParent()
+	stage:GetScript("OnHide")(stage)
+	P.Paint()
+end
+Leave()
 local before
 local function Over(want, text)
 	P.Paint()
@@ -182,7 +188,9 @@ Over("plates - names", "nobody targeted")
 
 -- 4.
 before = Settings()
-local BODY = { friend = true, npc = true, foe = true, animal = true, you = true }
+local BODY = { friend = true, npc = true, foe = true, animal = true, you = true, hordeFriend = true }
+for _, who in pairs(ns.SHOW_CAST.Alliance) do BODY["npc" .. who[1]] = true end
+local function Named(id) return id == "service" and "Innkeepers" or page.LabelOf(id) end
 local seen = 0
 for _, line in ipairs(page.persons) do
 	for side in pairs(line.rows) do
@@ -195,7 +203,8 @@ for _, line in ipairs(page.persons) do
 					seen = seen + 1
 					local mine = line.group.key == key
 					local over, who = page.Over(key)
-					Check(f.label:IsShown() == mine and (not mine or f.label:GetText() == page.LabelOf(line.person) and who == line.person),
+					-- (Each says who it is; gold: its line is open. The rest stay as last opened.)
+					Check(f.label:IsShown() and f.label:GetText() == Named(who) and (not mine or who == line.person) and f.pick.lit == mine,
 						("%s open, %s's place"):format(line.person, key), f.label:GetText())
 					local bodies = 0
 					for name, model in pairs(f.figures) do if model:IsShown() then bodies = bodies + 1 Check(BODY[name], name) end end
@@ -297,6 +306,170 @@ P.Open(P.lineOf.render, false)
 Paint()
 Check(not stepper:IsShown() and page.steps.now == 1, "shut: gone, at Any")
 Check(tallness[foe] == tall, "shut: as tall as before")
+-- 7. The list beside each person (2026-12-27, Tools/names-preview-pick-mock.src.html): every choice on both sides, who stands
+--    there and what's over them; the last thing done wins, a line opened or a pick; as at first once the page is left.
+do
+	local real, horde, menu = ns.HordeHere, false, nil
+	ns.HordeHere = function() return horde end
+	ns.ContextMenu = function(_, generator)
+		menu = {}
+		generator(nil, { CreateRadio = function(_, text, on, click) menu[#menu + 1] = { text = text:gsub("^ +", ""), on = on, click = click } end })
+	end
+	local asked = {}
+	local function Body(f) for name, model in pairs(f.figures) do if model:IsShown() then return name, model end end end
+	local function Choose(key, text)
+		Click(page.crowd[key].pick)
+		for _, each in ipairs(menu) do if each.text == text then each.click() return true end end
+		Check(false, key .. " has no " .. text)
+	end
+	local function Lit()
+		local on
+		for _, each in ipairs(menu) do if each.on() then Check(on == nil, "one lit, not two", each.text) on = each.text end end
+		return on
+	end
+	Fold()
+	Leave()
+	P.SetMoment("world")
+	P.Paint()
+	local ENEMY = { "Hostile NPCs", "Neutral NPCs", "Enemy players", "Minions", "Critters and pets" }
+	local FRIENDS = { "Group members", "Friendly players", "Your pet", "My name" }
+	local NPCS = { "Friendly NPCs", "Vendors", "Repair", "Trainers", "Professions", "Flight masters", "Innkeepers", "Bankers and auctioneers", "Stable masters" }
+	for key, want in pairs({ Enemy = ENEMY, Friendly = FRIENDS, NPCs = NPCS }) do
+		Click(page.crowd[key].pick)
+		local has = {}
+		for _, each in ipairs(menu) do has[each.text] = true end
+		for _, text in ipairs(want) do Check(has[text], key .. "'s list has " .. text) end
+		Check(not has["Nearby enemies"] and not has["Enemies, any distance"] and not has["Other titles"] and not has["Service NPCs"], key .. ": no rows that are no one's kind")
+	end
+	Click(page.crowd.Enemy.pick)
+	local flagged = false
+	for _, each in ipairs(menu) do if each.text == "Not PvP flagged" then flagged = true end end
+	Check(flagged == not ns.isRetail, "the one with no PvP flag: Forever's alone")
+	before = Settings()
+	for _, side in ipairs({ false, true, false }) do
+		horde = side
+		for _, key in ipairs({ "Enemy", "Friendly", "NPCs" }) do
+			Click(page.crowd[key].pick)
+			local all = {}
+			for i, each in ipairs(menu) do all[i] = each.text end
+			for _, text in ipairs(all) do
+				Choose(key, text)
+				Click(page.crowd[key].pick)
+				Check(Lit() == text, text .. ": lit in the list", Lit())
+				local f = page.crowd[key]
+				Check(f.label:GetText() == text and not f.pick.lit, text .. ": said beside them, not gold", f.label:GetText())
+				local name = Body(f)
+				Check(name ~= nil and ns.SHOW_BODIES[name] ~= nil, text .. ": a body", name)
+				if key == "NPCs" then
+					asked[tostring(side) .. name] = (asked[tostring(side) .. name] or 0) + 1
+					Check((name == "npc" or name == "hordeNpc") == (text == "Innkeepers"), text .. ": a body of its own", name)
+				elseif text == "Enemy players" or text == "Not PvP flagged" then
+					Check(name == (side and "friend" or "hordeFriend"), text .. ": the other side's", name)
+				end
+			end
+		end
+	end
+	Check(Diff(before, Settings()) == nil, "a pick wrote", Diff(before, Settings()))
+	for name, times in pairs(asked) do Check(times == (name:find("^true") and 1 or 2), "each NPC once a side", name) end
+	-- (One long word, run q5e38: 7 px a letter here, 70 px of room.)
+	for _, each in ipairs({ { "Quest givers", 1, "Quest givers" }, { "Professions", 0.85, "Professions" }, { "Estalajadeiros", 0.65, "Estalajadeiros" },
+		{ "Banquiers et commissaires-priseurs", 0.7, "Banquiers et commissaires-\npriseurs" },
+		{ "\236\160\132\235\172\184 \234\184\176\236\136\160", 1, "\236\160\132\235\172\184 \234\184\176\236\136\160" } }) do
+		local text = { sets = 0 }
+		function text:SetText(words) self.words, self.sets = words, self.sets + 1 end
+		function text:GetUnboundedStringWidth() return #self.words * 7 * (self.scale < 1 and self.scale + 0.03 or 1) end -- (not by just as much)
+		function text:SetTextScale(scale) self.scale = scale end
+		function text:SetWidth(width) self.width = width end
+		ns.FitWords(text, each[1], 70)
+		Check(math.abs(text.scale - each[2]) < 0.001 and text.words == each[3] and text.width == 70, "long words fit: " .. each[1], text.scale .. " " .. text.words)
+		local sets = text.sets
+		ns.FitWords(text, each[1], 70)
+		Check(text.sets == sets, "fitted once", each[1])
+	end
+	-- (What's over them.)
+	for _, line in ipairs(page.persons) do if line.person ~= "all" and line.rows then for _, row in pairs(line.rows) do S.SetNever(row) end end end
+	S.SetAlways(Row("near", "plates")) S.SetAlways(Row("target", "plates")) S.SetAlways(Row("service", "names"))
+	Choose("NPCs", "Innkeepers")
+	db.nameServiceInn = true
+	if flagged then
+		Choose("Enemy", "Not PvP flagged")
+		Over("- - names", "no PvP flag: no nameplate")
+		page.click("Enemy")
+		Over("-* - names", "nor as your target")
+		page.click(nil)
+		S.SetAlways(Row("enemies", "names"))
+		Over("names - names", "their name by the Enemy players row")
+		S.SetNever(Row("enemies", "names"))
+	end
+	Choose("Enemy", "Enemy players")
+	Over("plates - names", "with one: a nameplate as before")
+	db.nameServiceShow = "title"
+	for kind, text in pairs({ Vendor = "Vendors", Flight = "Flight masters", Inn = "Innkeepers" }) do
+		local was = db["nameService" .. kind]
+		Choose("NPCs", text)
+		db["nameService" .. kind] = true
+		Over("plates - names", text .. " ticked")
+		local title = kind == "Inn" and "Innkeeper" or ns.SHOW_CAST.Alliance[kind][3]
+		Check(page.crowd.NPCs.bits.alone[1]:GetText() == "<" .. title .. ">", text .. ": the title", page.crowd.NPCs.bits.alone[1]:GetText())
+		db["nameService" .. kind] = false
+		Over("plates - -", text .. " not ticked: nothing")
+		S.SetAlways(Row("npcs", "names"))
+		Over("plates - names", text .. " not ticked: as any NPC")
+		Check(page.crowd.NPCs.bits.alone[1]:GetText() ~= "<" .. title .. ">", text .. ": then its name")
+		S.SetNever(Row("npcs", "names"))
+		db["nameService" .. kind] = was
+	end
+	db.nameServiceFlight, db.plateServiceFlight = true, false
+	Choose("NPCs", "Flight masters")
+	S.SetAlways(Row("service", "plates"))
+	Over("plates - names", "nameplates on, its kind not ticked there")
+	db.plateServiceFlight = true
+	Over("plates - plates", "ticked there")
+	db.plateServiceFlight = false
+	S.SetNever(Row("service", "plates"))
+	-- (The last thing done.)
+	Choose("Enemy", "Neutral NPCs")
+	P.OpenSide(P.lineOf.critters, "names", true)
+	Check(select(2, page.Over("Enemy")) == "critters", "a line opened after a pick")
+	Choose("Enemy", "Hostile NPCs")
+	Check(select(2, page.Over("Enemy")) == "hostile", "a pick with a line open")
+	Check(not page.crowd.Enemy.pick.lit, "then not gold")
+	Fold()
+	Check(select(2, page.Over("Enemy")) == "hostile", "the line closed: the pick stays")
+	P.OpenSide(P.lineOf.neutral, "plates", true)
+	Fold()
+	Check(select(2, page.Over("Enemy")) == "neutral", "a line closed: who it was stays")
+	P.OpenSide(P.lineOf.near, "plates", true)
+	Check(select(2, page.Over("Enemy")) == "near", "Nearby enemies open")
+	Fold()
+	Check(select(2, page.Over("Enemy")) == "hostile", "closed: a hostile NPC")
+	Choose("Friendly", "Your pet")
+	P.SetMoment("instance")
+	P.Paint()
+	Check(select(2, page.Over("Friendly")) == "pet", "your pick, in a dungeon too")
+	Leave()
+	Check(select(2, page.Over("Friendly")) == "group", "left: as at first")
+	P.SetMoment("world")
+	P.Paint()
+	Check(select(2, page.Over("Enemy")) == "hostile" and select(2, page.Over("Friendly")) == "friends" and page.Chosen("NPCs") == "service:Inn", "left: all three")
+	-- (A kind ticked in Kinds stands there.)
+	page.Stand("NPCs", "npcs")
+	P.OpenSide(P.lineOf.service, "names", true)
+	P.MakeAll()
+	local item
+	local function Find(list) for _, field in ipairs(list or {}) do for _, each in ipairs(type(field.items) == "table" and field.items or {}) do if each.key == "nameServiceBank" then item = each end end end end
+	Find(P.lineOf.service.rows.names.fields)
+	if item then
+		local was = db.nameServiceBank
+		item.click(not was)
+		Check(page.Chosen("NPCs") == "service:Bank" and db.nameServiceBank == not was, "Bankers clicked in Kinds: there")
+		item.click(was)
+		Check(db.nameServiceBank == was, "and back")
+	else
+		Check(false, "Kinds has Bankers")
+	end
+	ns.HordeHere = real
+end
 print(("platesclearer %s: %d checks, %d fail"):format(client, checks, fails))
 print(fails == 0 and "ALL PASS" or "FAILED")
 os.exit(fails == 0 and 0 or 1)

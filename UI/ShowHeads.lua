@@ -1038,9 +1038,12 @@ ns.ShowPageTables["Nameplates"] = function()
 			end }
 	end
 	-- Service NPCs' kinds of title. prefix: whose, "plateService" or "nameService".
+	function page.Quests()
+		return ns.QuestGiversPossible and ns.QuestGiversPossible() or ns.QuestieMinimapPossible and ns.QuestieMinimapPossible() or false
+	end
 	local function Kinds(prefix)
 		local questie = ns.QuestieMinimapPossible and ns.QuestieMinimapPossible()
-		local quests = ns.QuestGiversPossible and ns.QuestGiversPossible() or questie
+		local quests = page.Quests()
 		local function Changed()
 			if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
 			if ns.RefreshAllPlates then ns.RefreshAllPlates() end
@@ -1062,7 +1065,20 @@ ns.ShowPageTables["Nameplates"] = function()
 			list[#list + 1] = { prefix .. "Questie", L["Use Questie DB"], L["Uses Questie's quest marks to find quest givers instead of the game's quest cursor."],
 				dim = function() return not ns.QuestieLoaded() and L["Needs Questie: it isn't loaded."] or nil end }
 		end
-		return { kind = "chips", label = L["Kinds"], tip = L["Which kinds of title show. Tick the ones you want."], items = Kit.Flags(list, { apply = Changed }) }
+		local items = Kit.Flags(list, { apply = Changed })
+		-- (A kind clicked stands in the picture.)
+		for _, item in ipairs(items) do
+			local kind, put = item.key:sub(#prefix + 1), item.click
+			for _, each in ipairs(ns.SERVICE_KINDS) do
+				if each.key == kind and kind ~= "Other" then
+					item.click = function(on)
+						if page.Stand then page.Stand("NPCs", "service:" .. kind) end
+						put(on)
+					end
+				end
+			end
+		end
+		return { kind = "chips", label = L["Kinds"], tip = L["Which kinds of title show. Tick the ones you want."], items = items }
 	end
 	local NAME_MORE = {
 		service = function()
@@ -1318,16 +1334,72 @@ end
 ns.ShowBody = ShowBody -- (Dev/ShowPagesTest.lua)
 ns.SHOW_FRIEND, ns.SHOW_ANIMAL, ns.SHOW_BODIES = 376, 6368, BODY -- (a priestess and a cat; NPCs by number: Dev/PlatesPageTest.lua)
 ns.SHOW_HORDE_FRIEND = 3032 -- (a tauren shaman)
-local HORDE = { friend = "hordeFriend", npc = "hordeNpc" } -- (whose place each takes)
+-- (Whose place each takes. rival: an enemy player, the other side's friend.)
+local HORDE, ALLIANCE = { friend = "hordeFriend", npc = "hordeNpc", rival = "friend" }, { rival = "hordeFriend" }
+-- The NPCs, by ns.SERVICE_KINDS' keys (npcs: one with no service): number, name, title, how wide it stands. English, put in
+-- your language as they're drawn; the Alliance's are Name Style's own samples (Plates/NameSample.lua). A trainer everyone
+-- can use: a class's own is left out for the others.
+local CAST = {
+	Alliance = { npcs = { 1423, "Stormwind Guard" }, Vendor = { 3518, "Thomas Miller", "Baker" }, Repair = { 5509, "Kathrum Axehand", "Repair Vendor", 62 },
+		Trainer = { 11867, "Woo Ping", "Weapon Master" }, Profession = { 1651, "Lee Brown", "Fisherman" }, Flight = { 352, "Dungar Longdrink", "Gryphon Master" },
+		Bank = { 2455, "Olivia Burnside", "Banker" }, Stable = { 11069, "Jenova Stoneshield", "Stable Master" }, Quest = { 240, "Marshal Dughan" } },
+	Horde = { npcs = { 3296, "Orgrimmar Grunt" }, Vendor = { 3368, "Borstan", "Meat Vendor", 70 }, Repair = { 3361, "Shoma", "Repair Vendor", 68 },
+		Trainer = { 11868, "Sayoc", "Weapon Master", 70 }, Profession = { 3332, "Lumak", "Fishing Trainer", 70 }, Flight = { 3310, "Doras", "Wind Rider Master", 72 },
+		Bank = { 3309, "Karus", "Banker", 70 }, Stable = { 9988, "Xon'cha", "Stable Master", 60 }, Quest = { 3143, "Gornek", nil, 70 } },
+}
+for _, side in pairs(CAST) do
+	for _, who in pairs(side) do
+		BODY["npc" .. who[1]] = { high = 86, wide = who[4] or 50, h = 87, set = function(model)
+			model:SetCreature(who[1])
+			model:SetFacing(0.35)
+		end }
+	end
+end
+ns.SHOW_CAST = CAST -- (the tests)
+-- Words over a few lines, in a narrow place: one word too long for it ("Professions", more in other languages) breaks after
+-- its hyphen, else all of them a little smaller. (Only as they or their room change.)
+function ns.FitWords(text, words, room)
+	if text.fitted == words and text.fitRoom == room then return end
+	text.fitted, text.fitRoom = words, room
+	local wide, longest, said = 0, "", {}
+	local function Measure(piece)
+		text:SetText(piece)
+		return tonumber(text:GetUnboundedStringWidth()) or 0
+	end
+	local function Longest(piece)
+		local across = Measure(piece)
+		if across > wide then wide, longest = across, piece end
+	end
+	text:SetTextScale(1)
+	for word in words:gmatch("[^ ]+") do -- (never %S: it can cut a Korean or Chinese letter in two)
+		if word:find("-", 1, true) and Measure(word) > room then
+			word = word:gsub("%-", "-\n")
+			for piece in word:gmatch("[^\n]+") do Longest(piece) end
+		else
+			Longest(word)
+		end
+		said[#said + 1] = word
+	end
+	-- (Measured at each size: smaller letters aren't narrower by just as much, "Estalajadeiros" was cut, run qc7e5.)
+	local step = 20
+	while step > 13 and wide > room do
+		step = step - 1
+		text:SetTextScale(step / 20)
+		wide = Measure(longest)
+	end
+	text:SetWidth(room)
+	text:SetText(table.concat(said, " "))
+end
 local FRIEND, ANIMAL, GNOLL, HOST = "Elwyna", L["Cat"], L["Gnoll Brute"], L["Innkeeper Allison"]
 ns.OnLanguage(function() ANIMAL, GNOLL, HOST = L[ANIMAL], L[GNOLL], L[HOST] end)
 -- person = { body, name = fn, color, the other kinds' lines that count for it as well }
 local function Foe() return GNOLL end
 local function Animal() return ANIMAL end
 local function Friend() return ns.HordeHere() and "Takoda" or FRIEND end
+local function Rival() return ns.HordeHere() and FRIEND or "Takoda" end
 local function Host() return ns.HordeHere() and L[ns.SHOW_HORDE_HOST_NAME] or HOST end
 local CROWD = {
-	near = { "foe", Foe, RED, { "hostile" } }, enemies = { "foe", Foe, RED, { "near" } }, eminions = { "animal", Animal, RED, {} },
+	near = { "foe", Foe, RED, { "hostile" } }, enemies = { "rival", Rival, RED, { "near" } }, eminions = { "animal", Animal, RED, {} },
 	hostile = { "foe", Foe, RED, { "near" } }, minor = { "animal", Animal, RED, {} }, neutral = { "foe", Foe, YELLOW, {} },
 	nminor = { "animal", Animal, YELLOW, {} }, critters = { "animal", Animal, { 0.79, 0.79, 0.69 }, {} },
 	group = { "friend", Friend, GREEN, { "friends" } }, gminions = { "animal", Animal, GREEN, { "fminions" } },
@@ -1360,10 +1432,29 @@ ns.ShowScenes.Nameplates = function(stage, D)
 		local yards = by == "Enemy" and (DB().plateNearYards or 0) or by ~= "Enemy" and ns.PlateWithin.Yards(by)
 		return yards ~= 0 and at > yards
 	end
+	-- Who you had stand in each place: [its key] = a person, unflagged: an enemy player with no PvP flag, kind: which service
+	-- NPC. The last thing you did: a line opened, or a pick in the list beside them (2026-12-27, Tools/names-preview-pick-mock.src.html).
+	-- Never saved, and as at first once the page is left.
+	local stands, last = { kind = "Inn" }, nil
+	local function AtFirst()
+		for _, place in ipairs(PLACES) do stands[place[1]] = nil end
+		stands.unflagged, stands.kind = nil, "Inn"
+	end
 	-- Who stands in a section's place. (In a battleground or a dungeon a friend is one of your group.)
 	local function WhoOf(place)
 		local open = P.OpenNow()
-		if open and open.person and open.group and open.group.key == place[1] then return open.person end
+		if open ~= last then
+			last = open
+			-- (Parts and Distance are about nameplates: the usual three, not a critter with none.)
+			if open and (open == P.lineOf.render or open.event and open.event.id == "plateparts") then AtFirst() end
+			if open and open.person and open.group then
+				stands[open.group.key] = open.person
+				if open.group.key == "Enemy" then stands.unflagged = nil end
+			end
+		end
+		local who = stands[place[1]]
+		-- (Nearby enemies: their line only, else the hostile NPC they are.)
+		if who and P.lineOf[who] and (who ~= "near" or open and open.person == who) then return who end
 		if place[1] == "Friendly" and P.facts.group and P.lineOf.group then return "group" end
 		for _, id in ipairs(place[2]) do if P.lineOf[id] then return id end end
 	end
@@ -1380,6 +1471,9 @@ ns.ShowScenes.Nameplates = function(stage, D)
 	end
 	local function Up(id, side)
 		local line = P.lineOf[id]
+		-- (A service NPC's kind has a tick of its own for each; inside, friendly nameplates are all on or all off.)
+		if id == "service" and not DB()[(side == "plates" and "plateService" or "nameService") .. stands.kind]
+			and not (side == "plates" and P.facts.instance) then return false end
 		return line ~= nil and page.SideUp(line, side)
 	end
 	local function AnyUp(id, side)
@@ -1393,6 +1487,8 @@ ns.ShowScenes.Nameplates = function(stage, D)
 	local function Over(place)
 		local id = WhoOf(place)
 		local at, over = Target() == place[1], Pointed() == place[1]
+		-- (The game gives an enemy player with no PvP flag no nameplate: the game's own name, by their row, or nothing.)
+		if id == "enemies" and stands.unflagged then return Up(id, "names") and "names" or nil, id end
 		if P.lineOf[id].rows.plates then
 			local up
 			if P.facts.instance and place[1] ~= "Enemy" then up = Up(id, "plates")
@@ -1403,6 +1499,47 @@ ns.ShowScenes.Nameplates = function(stage, D)
 		return nil, id
 	end
 	page.Over = function(key) for _, place in ipairs(PLACES) do if place[1] == key then return Over(place) end end end
+	-- The list beside a person: { value, words }. A person's value is its line's id, "unflagged", or "service:" and its kind.
+	-- (Forever only: whether retail gives a player with no PvP flag a nameplate isn't known.)
+	local SKIP = { near = true, minor = true, nminor = true, service = true }
+	local function Choices(key)
+		local list = {}
+		for _, group in ipairs(page.groups) do
+			for _, who in ipairs(group.key == key and group.people or {}) do
+				local under = who.key == "eminions" or who.key == "gminions" or who.key == "fminions"
+				if not SKIP[who.key] and P.lineOf[who.key] then list[#list + 1] = { who.key, (under and "    " or "") .. P.lineOf[who.key].label } end
+				if who.key == "enemies" and not ns.isRetail then list[#list + 1] = { "unflagged", "    " .. L["Not PvP flagged"] } end
+			end
+		end
+		if key == "NPCs" then
+			for _, kind in ipairs(ns.SERVICE_KINDS) do
+				if kind.key ~= "Other" and (kind.key ~= "Quest" or page.Quests()) then list[#list + 1] = { "service:" .. kind.key, kind.label } end
+			end
+		end
+		return list
+	end
+	local function Chosen(place)
+		local id = WhoOf(place)
+		return id == "service" and "service:" .. stands.kind or id == "enemies" and stands.unflagged and "unflagged" or id
+	end
+	-- (value nil: as at first.)
+	function page.Stand(key, value)
+		local kind = value and value:match("^service:(.+)")
+		if kind then stands.kind = kind end
+		stands[key] = kind and "service" or value == "unflagged" and "enemies" or value
+		if key == "Enemy" then stands.unflagged = value == "unflagged" or nil end
+		last = P.OpenNow() -- (a line open already: this came after it)
+	end
+	page.stands, page.Chosen = stands, function(key) for _, place in ipairs(PLACES) do if place[1] == key then return Chosen(place) end end end
+	stage:HookScript("OnHide", function()
+		AtFirst()
+		last = nil
+	end)
+	-- An NPC's body, name and title: the one its kind has on your side.
+	local function Cast(id)
+		if id ~= "npcs" and (id ~= "service" or stands.kind == "Inn") then return nil end
+		return CAST[ns.HordeHere() and "Horde" or "Alliance"][id == "npcs" and id or stands.kind]
+	end
 	-- (The nameplate's other parts: while you're setting them.)
 	local function Setting()
 		local open = P.OpenNow()
@@ -1444,19 +1581,44 @@ ns.ShowScenes.Nameplates = function(stage, D)
 		local shade, glow = Ground("SoftGlow", 1, 0, 0, 0, 0.75), Ground("SoftGlow", 2, 1, 0.82, 0, 0.3)
 		local ring = Ground("QuestMedalRing", 3, 1, 0.9, 0.45, 1)
 		local grounds = { shade, glow, ring }
-		-- (Beside its body: what's open. The mouse, while its line is.)
+		-- (Beside its body: who it is, a click for the others; gold while its line is open. The mouse, while its line is.)
 		local words = CreateFrame("Frame", nil, f)
 		words:SetAllPoints()
 		words:SetFrameLevel(level + 5)
 		local label = D.Words(words, "", 0, 0, 12, 1, 0.82, 0, 84, "LEFT")
 		label:SetWordWrap(true)
+		local pick
+		if not page.demo then
+			pick = CreateFrame("Button", nil, words)
+			pick:SetFrameLevel(level + 6)
+			pick:SetPoint("TOPLEFT", label, "TOPLEFT", -4, 4)
+			pick.searchSkip = true
+			local arrow = pick:CreateTexture(nil, "ARTWORK")
+			arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+			arrow:SetRotation(-math.pi / 2)
+			arrow:SetSize(11, 11)
+			arrow:SetPoint("BOTTOMRIGHT", -2, 4)
+			function pick.Look()
+				local c = pick.lit and 0 or pick.over and 1 or 0.77
+				if pick.lit then label:SetTextColor(1, 0.82, 0) else label:SetTextColor(c, c, c) end
+			end
+			pick:SetScript("OnEnter", function() pick.over = true pick.Look() end)
+			pick:SetScript("OnLeave", function() pick.over = nil pick.Look() end)
+			pick:SetScript("OnClick", function(self)
+				if not P.On() then return end
+				OpenMenu(self, Choices(place[1]), function() return Chosen(place) end, function(value)
+					page.Stand(place[1], value)
+					P.Paint()
+				end)
+			end)
+		end
 		local pointer = words:CreateTexture(nil, "OVERLAY")
 		pointer:SetTexture("Interface\\CURSOR\\Point")
 		pointer:SetSize(22, 22)
 		pointer:SetPoint("TOPLEFT", 86, -76)
 		-- (A model takes no parent's fade: the picture isn't faded here, both columns have a switch of their own.)
 		local function Figure(name)
-			name = ns.HordeHere() and HORDE[name] or name
+			name = (ns.HordeHere() and HORDE or ALLIANCE)[name] or name
 			local how, model = BODY[name], figures[name]
 			if not model then
 				model = ShowBody(f, how, FLOOR)
@@ -1468,11 +1630,11 @@ ns.ShowScenes.Nameplates = function(stage, D)
 			for key, each in pairs(figures) do each:SetShown(key == name) end
 			return how, size, rise
 		end
-		f.figures, f.bits, f.label, f.ring, f.pointer = figures, bits, label, ring, pointer
+		f.figures, f.bits, f.label, f.ring, f.pointer, f.pick = figures, bits, label, ring, pointer, pick
 		f.Paint = function(facts)
 			local over, id = Over(place)
-			local who, open = CROWD[id], P.OpenNow()
-			local body, size, rise = Figure(who[1])
+			local who, open, cast = CROWD[id], P.OpenNow(), Cast(id)
+			local body, size, rise = Figure(cast and "npc" .. cast[1] or who[1])
 			local wide = body.wide * size
 			for _, tex in ipairs(grounds) do tex:SetPoint("CENTER", f, "BOTTOM", 0, FLOOR + 2 + rise) end
 			local at, pointed = Target() == place[1], Pointed() == place[1]
@@ -1484,16 +1646,28 @@ ns.ShowScenes.Nameplates = function(stage, D)
 			glow:SetShown(at)
 			glow:SetSize(wide + 30, 26)
 			pointer:SetShown(pointed and P.hot ~= place[1])
-			local picked = open and open.person == id
-			label:SetShown(picked and true or false)
-			if picked then
-				label:SetText(page.LabelOf(id))
+			label:SetShown(pick ~= nil)
+			if pick then
+				local x, said = 80 + wide / 2, page.LabelOf(id)
+				if id == "service" then
+					for _, kind in ipairs(ns.SERVICE_KINDS) do if kind.key == stands.kind then said = kind.label end end
+				elseif id == "enemies" and stands.unflagged then
+					said = L["Not PvP flagged"]
+				end
+				-- (The last one's end short of the picture's edge, 611 wide, with room for its arrow.)
+				local room = math.min(84, 611 - 20 - 54.5 - (i - 1) * 176 - x)
+				ns.FitWords(label, said, room)
 				label:ClearAllPoints()
-				label:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 80 + wide / 2, 46)
+				label:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", x, 46)
+				local across = label.GetWrappedWidth and tonumber(label:GetWrappedWidth()) or label:GetStringWidth()
+				pick:SetSize(math.min(room, math.ceil(across)) + 20, (tonumber(label:GetStringHeight()) or 12) + 8)
+				pick.lit = open ~= nil and open.person == id
+				pick.Look()
 			end
 			-- (Nothing over it: what was there stays drawn, its art faded out by the picture.)
 			if not over then return end
-			local bar, all, color, name = over == "plates", Setting(), who[3], who[2]()
+			local bar, all, color, name = over == "plates", Setting(), who[3], cast and L[cast[2]] or who[2]()
+			if id == "enemies" and stands.unflagged then color = BLUE end -- (as the game writes it)
 			for part, list in pairs(bits) do
 				local shown = false
 				if bar and (part == "Health" or part == "Name") then
@@ -1511,13 +1685,16 @@ ns.ShowScenes.Nameplates = function(stage, D)
 			bits.Health[3]:SetColorTexture(color[1], color[2], color[3], 1)
 			bits.Name[1]:SetText(name)
 			-- (A service NPC's name, its title, or both, as you set them.)
-			local titled = id == "service" and DB().nameServiceShow == "title"
+			-- (One with no title, a quest giver: the name either way. A kind not ticked is an NPC as any other.)
+			local title = id == "service" and DB()["nameService" .. stands.kind] and (not cast and "Innkeeper" or cast and cast[3]) or nil
+			title = title and "<" .. L[title] .. ">"
+			local titled = title and DB().nameServiceShow == "title"
 			local alone, small = bits.alone[1], bits.small[1]
 			local pale = PALE[color] or color
 			alone:SetShown(not bar)
-			alone:SetText(titled and "<Innkeeper>" or name)
+			alone:SetText(titled and title or name)
 			alone:SetTextColor(pale[1], pale[2], pale[3])
-			local under = not bar and (id == "service" and not titled and "<Innkeeper>"
+			local under = not bar and (not titled and title
 				or (id == "friends" or id == "group") and page.guild and S.Up(page.guild, facts) and "<Kirin Tor>"
 				or id == "trp" and (DB().nameTRP3FullTitle and (ns.HordeHere() and "Elder of Mulgore" or "Lady of Darkshire") or DB().nameTRP3Guild and "<Night Watch>")) or nil
 			small:SetShown(under and true or false)
@@ -1544,7 +1721,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 					icon:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES")
 					icon:SetTexCoord(c[1] / 64, c[2] / 64, c[3] / 64, c[4] / 64)
 				else
-					local c = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[id == "enemies" and "WARRIOR" or "PRIEST"]
+					local c = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[(id == "enemies") == ns.HordeHere() and "PRIEST" or "SHAMAN"] -- (the human's, the tauren's)
 					icon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
 					if c then icon:SetTexCoord(unpack(c)) end
 				end

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pick who stands in the picture</title>
+<meta name="claude:search" content="A clickable mock of a game addon's settings page for nameplates and names. A picture has an enemy, a friend and an NPC: pick its kind beside it, click to target it, and see its nameplate or name come and go. Each has a nameplate answer and a name answer. Distance is one quiet line below. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#stage{height:178px;user-select:none;margin-top:12px;background-size:cover;background-position:center}
+#stage::before{content:"";position:absolute;inset:0;background:linear-gradient(#0003,#0000 40%,#000a)}
+#crowd{position:absolute;inset:0 0 auto;height:143px;display:flex;justify-content:center;gap:26px}
+.spot{position:relative}.man{position:relative;display:block;width:150px;height:143px}
+.man>*{position:absolute}.over{left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12.5px;line-height:1.1;white-space:nowrap;text-shadow:1px 1px 0 #000,0 0 3px #000}
+.bar{width:92px;height:11px;border-radius:2px;box-shadow:0 0 0 1px #000}.tgt .bar{box-shadow:0 0 0 1.5px #fff}
+.fig{left:50%;bottom:16px;transform:translateX(-50%)}
+.man:hover .fig,.man.hov .fig{filter:brightness(1.18) drop-shadow(0 0 1px #fff)}
+.shade{left:50%;bottom:10px;height:14px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(#000c,#0000 70%)}
+.tgt .ring{left:50%;bottom:9px;height:17px;transform:translateX(-50%);border-radius:50%;border:2px solid var(--gold);box-shadow:0 0 5px #ffd10080,inset 0 0 5px #ffd10060}
+.pk{position:absolute;bottom:40px;max-width:80px;font-size:12px;line-height:1.15;text-align:left;color:#c4c4c8;text-shadow:1px 1px 0 #000,0 0 3px #000;padding:3px 0}
+.pk:hover,.pk.on{color:#fff}.pk.lit{color:var(--gold)}.pk svg{width:8px;margin-left:4px;vertical-align:1px}
+#menu{position:absolute;z-index:8;min-width:150px;background:#0f0f12f7;border:1px solid #57575e;border-radius:4px;padding:6px 0;box-shadow:0 4px 14px #000a}
+#menu button{display:flex;align-items:center;gap:8px;width:100%;height:22px;padding:0 14px 0 10px;font-size:13px;color:#fff;white-space:nowrap;text-align:left}
+#menu button:hover{background:#ffffff1f}#menu .kid{padding-left:26px}
+#menu i{width:11px;height:11px;border-radius:50%;border:1px solid #8a7a4a;background:#000;flex:none;display:grid;place-items:center}
+#menu .on i::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--gold)}
+.man svg{left:88px;top:78px;width:17px;display:none}.man.hov svg{display:block}
+#moments{position:absolute;left:0;right:0;bottom:5px;display:flex;justify-content:center;gap:11px}
+#moments button{height:30px;min-width:114px;padding:0 13px;border-radius:9px;background:#0d0d0fe6;border:1px solid #575759;font-size:12.5px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.1}
+#moments button:hover{border-color:#808087}#moments i{display:flex;gap:4px}#moments b{width:4px;height:4px;border-radius:50%;background:#77777d}#moments b.on{background:var(--gold)}
+.seg{display:flex;background:#0c0c0fd8;border:1px solid #55555b;border-radius:8px;overflow:hidden}
+.seg button{font-size:12px;height:24px;padding:0 11px;white-space:nowrap;color:#bdbdc0}.seg button:hover{color:#fff}
+.seg .on{background:#4a3d12;color:var(--gold)}
+#under{height:auto;position:absolute;left:0;right:-14px;top:252px;bottom:8px;margin:0;overflow-y:auto;padding-right:14px;scrollbar-width:thin;scrollbar-color:#57575e transparent}
+.pg{bottom:0}.box{padding:3px 0}.box+.box{margin-top:8px}
+.hr,.p{display:flex;align-items:center;padding:0 6px 0 15px;min-height:31px;position:relative}
+.hr{color:var(--gold);font-size:14px;min-height:29px}.hr>span:first-child,.p>.who{flex:1}
+.p+.p::before,.pick+.p::before,.hr+.p::before{content:"";position:absolute;left:14px;right:12px;top:0;height:1px;background:#ffffff12}
+.who{font-size:15px;color:#fff;display:flex;gap:9px;align-items:center;height:31px}.kid .who{padding-left:18px}.deep .who{padding-left:36px;font-size:14px}
+button.who{color:var(--gold)}button.who:hover{color:#fff}.who i{font-style:normal;width:9px;font-size:13px}
+.c{flex:0 0 196px;margin-left:4px;padding:0 7px;border-radius:7px;min-height:27px;display:flex;flex-direction:column;justify-content:center;font-size:13.5px;color:#d5d5d8;line-height:1.2}
+button.c:hover{background:#ffffff14}.c.on{background:#4a3d12;color:var(--gold)}.c.never{color:#85858b}.c.moot{opacity:.42}
+.c.off,.offb{color:#ff6a58}.offb{font-size:12px}.offb{padding:0 0 4px}.offb:hover{color:#fff}
+.hr .c{flex-direction:row;align-items:center;justify-content:flex-start;color:var(--gold);font-size:14px}.hr .sw{margin-left:auto}
+.pick{background:#ffd10009;padding:7px 14px 9px 33px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.pick .seg{background:#0f0f12}
+.chips{display:flex;flex-wrap:wrap;gap:5px;flex:1 1 100%}
+.chips button{height:23px;border-radius:12px;padding:0 11px;font-size:12.5px;color:#bdbdc0;background:#0f0f12;border:1px solid #46464b}
+.chips button:hover{color:#fff;border-color:#808085}.chips .on{background:#4a3d12;border-color:#a98a18;color:var(--gold)}
+.ln{height:31px;width:100%;border-radius:0}.ln .nm{font-size:15px}.ln .sum{font-size:13px;color:#a9a9ae}.ln.still{cursor:default}.ln.still:hover .nm{color:#fff}
+.sr{display:flex;align-items:center;gap:10px;min-height:32px;flex:1 1 100%;font-size:13.5px}.sr>.k{flex:0 0 128px;color:var(--soft)}.sr.idle{opacity:.45}
+.sr input{width:190px;accent-color:#c9a21a}.sr .chips{flex:1}.sr .chips button{padding:0 9px}
+#more{color:var(--gold);font-size:13px;padding:5px 2px 0}
+.list>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tipx{position:fixed;z-index:9;max-width:250px;background:#0b0b10f2;border:1px solid #77777d;border-radius:5px;padding:7px 10px;font-size:13px;line-height:1.35;pointer-events:none;display:none}
+@media(max-width:600px){header h1{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Pick who stands in the picture</h1><button id="again">Start over</button></header>
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="on">&nbsp; Interface</div><div>&nbsp; Camera</div><div>&nbsp; Atmosphere</div><div>&nbsp; Visions</div><div>&nbsp; Style</div><div>&nbsp; Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> Interface <span>&gt;</span> <span>Nameplates &amp; Names</span></div>
+<div id="stage"><div id="crowd"></div><div id="moments"></div></div>
+<div id="under"></div>
+</div></div>
+<div class="close">Close</div><div id="menu" hidden></div>
+</div></div>
+</div>
+<div id="tipx"></div>
+<script>
+{
+const IMG=/*DATA*/{};
+const $=i=>document.getElementById(i),RED="#e23a2c",YEL="#e8cf1c",GRN="#2fa836",BLU="#3f6fe0";
+const CH={combat:"In combat",pvpfight:"In PvP combat",enemy:"Enemy targeted",friendly:"Friend targeted",world:"Open world",city:"Cities",flagged:"PvP",bg:"BGs & arenas",group:"Grouped",instance:"Instances"};
+// the picture's three buttons, as they are in the addon
+const PILLS=[["combat","In combat","nocombat","Out of combat"],["enemy","Enemy targeted","friendly","Friend targeted","none","No target"],["world","Open world","instance","Instances","bg","BGs & arenas"]].map(l=>l.filter((x,i)=>i%2===0).map((x,i)=>[x,l[i*2+1]]));
+// k: { name, face, who, color, group, kid }. No plate or name answer: that column stays empty.
+// The bodies: the same three whatever line is open; an animal where a person would look wrong. [picture, height, width of its ring]
+const BODY={foe:["mFoe",88,70],human:["mNpc",86,46],tauren:["tauren",84,66],cat:["mCat",56,54],inn:["inn",86,50],grunt:["grunt",86,52],vendor:["vendor",86,66],repair:["repair",86,66],trainer:["trainer",86,72],prof:["prof",86,52],flight:["flight",86,66],bank:["bank",86,66],stable:["stable",86,58],quest:["quest",86,66]};
+// Service NPCs' Kinds, by the addon's own names: [label, the one who stands there, title, body]
+const KINDS={Vendor:["Vendors","Borstan","<Meat Vendor>","vendor"],Repair:["Repair","Grukk","<Repair Vendor>","repair"],Trainer:["Trainers","Grezz Ragefist","<Warrior Trainer>","trainer"],Profession:["Professions","Harn","<Fishing Trainer>","prof"],Flight:["Flight masters","Doras","<Wind Rider Master>","flight"],Inn:["Innkeepers","Innkeeper Gryshka","<Innkeeper>","inn"],Bank:["Bankers and auctioneers","Karus","<Banker>","bank"],Stable:["Stable masters","Xon'cha","<Stable Master>","stable"],Quest:["Quest givers","Gornek","","quest"]};
+const K={target:["Target"],mouse:["Mouseover"],
+ near:["Nearby enemies","foe","Gnoll Brute",RED,"enemy"],enemies:["Enemy players","human","Elwyna",RED,"enemy"],eminions:["Minions","cat","Cat",RED,"enemy",1],hostile:["Hostile NPCs","foe","Gnoll Brute",RED,"enemy"],minor:["Minor","cat","Cat",RED,"enemy",1],neutral:["Neutral NPCs","foe","Gnoll Brute",YEL,"enemy"],critters:["Critters and pets","cat","Cat","#c9c9b0","enemy"],
+ group:["Group members","tauren","Takoda",GRN,"friendly"],gminions:["Minions","cat","Cat",GRN,"friendly",1],friends:["Friendly players","tauren","Takoda",BLU,"friendly"],allies:["Recent allies","tauren","Takoda",BLU,"friendly"],pet:["Your pet","cat","Cat",GRN,"friendly"],self:["My name","tauren","Player",GRN,"friendly"],
+ npcs:["Friendly NPCs","grunt","Orgrimmar Grunt",GRN,"npc"],service:["Service NPCs","inn","<Innkeeper>",GRN,"npc"]};
+const G={enemy:"Enemy",friendly:"Friendly",npc:"Friendly NPCs"},SIDES=["plate","name"];
+const HEADS={plate:"Nameplate",name:"Name only"};
+const a=(m,...on)=>({m,on:new Set(on)}),A=()=>a("always"),N=()=>a("never");
+let st,open,sect,view,now,tgt,hov,far,pick,menu;
+function fresh(){
+ st={plate:{target:A(),mouse:N(),near:A(),enemies:N(),eminions:N(),hostile:N(),minor:N(),neutral:N(),group:A(),gminions:A(),friends:N(),allies:N(),pet:N(),npcs:N(),service:N()},
+  name:{target:A(),mouse:N(),enemies:a("when","bg","flagged"),eminions:a("when","bg","flagged"),hostile:N(),neutral:N(),critters:N(),group:A(),gminions:N(),friends:N(),allies:A(),self:N(),npcs:N(),service:A()},
+  on:{plate:true,name:true},gameOff:{enemy:"critters",friendly:"self"},dist:{enemy:0,friendly:0,npc:0},rNPC:60,rPl:60,parts:true,icons:false};
+ pick={enemy:"hostile",friendly:"friends",npc:"service:Inn"};menu="";st.kinds=new Set(Object.keys(KINDS).filter(k=>k!=="Quest"));
+ open=null;sect="";view="";now=[0,0,0];tgt="enemy";hov="";far=0}
+const yd=v=>v===0?"Any":v===5?"Melee":v+" yd";
+const nm=k=>k==="near"&&st.dist.enemy===0?"Enemies, any distance":K[k][0];
+const says=r=>r.m==="always"?"Always":r.m==="never"||!r.on.size?"Never":[...r.on].map(x=>CH[x]).join(", ");
+const held=(side,k)=>side==="name"&&st.gameOff[K[k][4]]===k;
+// One state a spot: off in game is said only of what you asked for, and in place of the answer, never under it.
+const stuck=(side,k)=>held(side,k)&&says(st[side][k])!=="Never";
+const facts=()=>new Set([PILLS[0][now[0]][0],PILLS[1][now[1]][0],PILLS[2][now[2]][0]]);
+const holds=r=>r.m==="always"||r.m==="when"&&[...r.on].some(x=>facts().has(x));
+const up=(side,k)=>!!st[side][k]&&st.on[side]&&!held(side,k)&&holds(st[side][k]);
+// How far off they stand, the picture's fourth button, only while Distance is open: the row's own steps, Any first (nobody
+// measured, as the picture is otherwise). Past a kind's pick its nameplate or name goes. Who goes by which; your target, your
+// group, your pet and the mouse keep to their own lines, and in dungeons friendly ones are the game's.
+const BY={near:"enemy",friends:"friendly",allies:"friendly",npcs:"npc",service:"npc"};
+const past=k=>!!BY[k]&&st.dist[BY[k]]!==0&&far>st.dist[BY[k]]&&!(BY[k]!=="enemy"&&facts().has("instance"));
+const STAND={0:[1,0],5:[1,0],10:[.9,5],15:[.81,10],20:[.73,14],30:[.62,20],40:[.53,25]},STOPS=[0,5,10,15,20,30,40]; // yards: [their size, how much higher their feet are]
+// the lines that speak for a person: its kind's, and the ones it's in as well
+const ALSO={hostile:["near"],enemies:["near"],near:["hostile"],group:["friends"],gminions:["fminions"],allies:["friends"],service:["npcs"]};
+// Who stands there: a hostile NPC, a friendly player and an innkeeper, or the kind whose line is open.
+// (2026-12-27: or the kind you pick beside it. The last thing you did wins: a line opened, or a pick.)
+const base=p=>p==="unflagged"?"enemies":p.split(":")[0],whoOf=g=>base(pick[g]);
+const MENU={enemy:["hostile","neutral","enemies","unflagged","eminions","critters"],friendly:["group","gminions","friends","allies","pet","self"],npc:["npcs",...Object.keys(KINDS).map(k=>"service:"+k)]};
+const label=p=>p==="unflagged"?"Not PvP flagged":p.includes(":")?KINDS[p.split(":")[1]][0]:nm(p);
+// (Critters and you never have a nameplate.) Its nameplate or its name now. Your target goes by the Target line alone; Mouseover only adds (Effects.lua, TargetHeldDown, HoverWanted).
+function over(g){
+ const p=pick[g],kind=p.split(":")[1],k=kind&&!st.kinds.has(kind)?"npcs":whoOf(g),l=[k,...(ALSO[k]||[])],t=tgt===g,h=hov===g||!hov&&stand()===g,inside=g!=="enemy"&&facts().has("instance");
+ // (Forever gives a player who isn't PvP flagged no nameplate at all: their name, or nothing.)
+ if(p==="unflagged")return up("name","enemies")?"name":"";
+ if(st.plate[k]&&!inside&&((t?up("plate","target"):l.some(x=>!past(x)&&up("plate",x)))||h&&up("plate","mouse")))return"plate";
+ return l.some(x=>!past(x)&&up("name",x))||t&&up("name","target")||h&&up("name","mouse")||inside&&k==="friends"&&up("name","group")?"name":""}
+// (the Mouseover line open: someone who isn't your target has the mouse on them)
+const stand=()=>open?.k==="mouse"?Object.keys(G).find(g=>g!==tgt):"";
+const kinds=g=>Object.keys(K).filter(k=>K[k][4]===g);
+// A folded kind says who shows; when they do is on the lines inside. Minions go unsaid under their players.
+const SHORT={near:"Nearby",enemies:"Players",eminions:"Minions",hostile:"Hostile",minor:"Minor",neutral:"Neutral",critters:"Critters",group:"Group",gminions:"Minions",friends:"Players",allies:"Allies",pet:"Your pet",self:"You",npcs:"NPCs",service:"Service"};
+const UNDER={eminions:"enemies",minor:"hostile",gminions:"group"};
+function sum(side,g){
+ const l=kinds(g).filter(k=>st[side][k]),on=l.filter(k=>says(st[side][k])!=="Never"&&!held(side,k));
+ if(!on.length)return"Never";
+ if(on.length===l.length)return"All";
+ const w=[...new Set(on.filter(k=>!on.includes(UNDER[k])).map(k=>k==="near"&&st.dist.enemy===0?"Hostile":SHORT[k]))];
+ return w.length>2?"Mixed":w.map((x,i)=>i?x.toLowerCase():x).join(", ")}
+function picture(){
+ $("stage").style.backgroundImage=`url(${IMG["at"+(now[2]?"instance":"world")]})`;
+ $("crowd").innerHTML=Object.keys(G).map(g=>{
+  const p=pick[g],k=whoOf(g),kind=KINDS[p.split(":")[1]],[,b0,n0,c0]=K[k],body=kind?kind[3]:b0,name=kind?kind[1]:n0,title=kind&&st.kinds.has(p.split(":")[1])?kind[2]:"",col=p==="unflagged"?BLU:c0,[pic,...size]=BODY[body],[high,wide]=size.map(x=>x*STAND[far][0]),rise=STAND[far][1],o=over(g),t=tgt===g,own=open&&K[open.k][4]===g&&open.k===(p==="unflagged"?"":k),esc=x=>x.replace("<","&lt;");
+  const said=o==="plate"?`<span>${esc(name)}</span><i class="bar" style="background:linear-gradient(#fff4,#0000 50%,#0004),linear-gradient(90deg,${col} ${t?62:100}%,#161616 0)"></i>`
+   :o?`<span style="color:${{[RED]:"#ff5a4a",[GRN]:"#4fd65a",[BLU]:"#8fb0ff"}[col]||col}">${esc(title||name)}</span>`:"";
+  return`<div class="spot"><button class="man ${t?"tgt":""} ${stand()===g&&!hov?"hov":""} ${own?"lit":""}" data-man="${g}" aria-label="Target: ${G[g]}"><i class="shade" style="width:${wide+22}px;bottom:${10+rise}px"></i><i class="ring" style="width:${wide+14}px;bottom:${9+rise}px"></i><img class="fig" alt="" src="${IMG[pic]}" style="height:${high}px;bottom:${16+rise}px"><span class="over" style="bottom:${high+21+rise}px">${said}</span><svg viewBox="0 0 12 17"><path d="M1 1v13l3-3 2 5 2-1-2-5h4z" fill="#e8c65a" stroke="#000"/></svg></button><button class="pk ${own?"lit":""} ${menu===g?"on":""}" style="left:${75+Math.max(wide,40)/2+6}px;bottom:${40+rise}px" data-pick="${g}" aria-haspopup="menu" aria-label="${G[g]}: ${label(p)}">${label(p).replace(/(\S+)$/,"<span style=\"white-space:nowrap\">$1")}<svg viewBox="0 0 8 5"><path d="M1 1l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span></button></div>`}).join("");
+ $("moments").innerHTML=PILLS.map((l,i)=>`<button data-pill="${i}">${l[now[i]][1]}<i>${l.map((x,n)=>`<b class="${n===now[i]?"on":""}"></b>`).join("")}</i></button>`).join("")+(view==="dist"?`<button data-far>${yd(far)}<i>${STOPS.map(n=>`<b class="${n===far?"on":""}"></b>`).join("")}</i></button>`:"")}
+function cell(side,k){
+ const r=st[side][k];if(!r)return`<span class="c"></span>`;
+ const off=stuck(side,k),w=off?"Off in game":says(r),moot=!st.on[side]||side==="name"&&st.on.plate&&st.plate[k]?.m==="always",on=open?.k===k&&open.side===side;
+ return`<button class="c ${off?"off":w==="Never"?"never":""} ${on?"on":""} ${moot&&!on?"moot":""}" data-cell="${side}:${k}" ${moot&&side==="name"&&st.on.name?`data-tip="Its nameplate already has the name in it."`:""}>${w}</button>`}
+function picker(){
+ const{side,k}=open,r=st[side][k];
+ return`<div class="pick"><span class="seg">${[["always","Always"],["when","When..."],["never","Never"]].map(([m,t])=>`<button data-mode="${m}" class="${r.m===m?"on":""}">${t}</button>`).join("")}</span>${stuck(side,k)?`<button class="offb" style="padding:0" data-fix="${K[k][4]}">Off in game: turn on</button>`:""}${r.m==="when"?`<span class="chips">${Object.entries(CH).map(([x,t])=>`<button data-chip="${x}" class="${r.on.has(x)?"on":""}">${t}</button>`).join("")}</span>`:""}${k==="service"?`<div class="sr"><span class="k">Kinds</span><span class="chips">${Object.entries(KINDS).map(([x,v])=>`<button data-kind="${x}" class="${st.kinds.has(x)?"on":""}">${v[0]}</button>`).join("")}</span></div>`:""}</div>`}
+const line=k=>`<div class="p ${K[k][4]?K[k][5]?"deep":"kid":""}"><span class="who">${nm(k)}</span>${SIDES.map(s=>cell(s,k)).join("")}</div>`+(open?.k===k?picker():"");
+const steps=(g,l)=>`<div class="sr ${g==="enemy"&&says(st.plate.near)==="Never"?"idle":""}"><span class="k">${G[g]}</span><span class="chips">${l.map(v=>`<button data-dist="${g}:${v}" class="${st.dist[g]===v?"on":""}">${yd(v)}</button>`).join("")}</span></div>`;
+const toggle=(id,on,t)=>`<button class="sw ${on?"on":""}" data-sw="${id}" role="switch" aria-checked="${on}" aria-label="${t}"></button>`;
+function list(){
+ let h=`<div class="box"><div class="hr"><span></span>${SIDES.map(s=>`<span class="c">${HEADS[s]}${toggle(s,st.on[s],HEADS[s])}</span>`).join("")}</div>`+line("target")+line("mouse");
+ for(const g in G){
+  h+=`<div class="p"><button class="who" data-sect="${g}"><i>${sect===g?"v":"&gt;"}</i>${G[g]}</button>`+SIDES.map(s=>{
+   const gone=s==="name"&&st.gameOff[g],off=gone&&gone!=="critters"&&stuck(s,gone),w=off?`${K[gone][0]}: off in game`:sum(s,g);
+   return sect===g?`<span class="c"></span>`:`<button class="c ${off?"off":w==="Never"?"never":""} ${st.on[s]?"":"moot"}" data-sect="${g}">${w}</button>`}).join("")+`</div>`;
+  if(sect===g)h+=kinds(g).map(line).join("")}
+ const d=st.dist,said=[...(d.enemy?["Enemy "+yd(d.enemy)]:[]),...(d.friendly?["Friendly "+yd(d.friendly)]:[]),...(d.npc?["Friendly NPCs "+yd(d.npc)]:[])].join(" · ")||"Any";
+ h+=`</div><div class="box"><div class="ln still"><span class="nm">Parts</span><span class="sum">${st.parts?"All":"Off"}</span>${toggle("parts",st.parts,"Parts")}<span class="go">&gt;</span></div><div class="ln still"><span class="nm">Icons</span><span class="sum">${st.icons?"On":"Off"}</span>${toggle("icons",st.icons,"Icons")}<span class="go">&gt;</span></div>
+ <button class="ln" data-view="dist"><span class="nm">Distance</span><span class="sum">${said}</span><span class="go">${view==="dist"?"v":"&gt;"}</span></button>`;
+ if(view==="dist")h+=`<div class="pick">${steps("enemy",[5,10,15,20,30,40,0])}${steps("friendly",[5,10,15,20,30,0])}${steps("npc",[5,10,15,20,30,0])}
+ ${[["rNPC","NPCs"],["rPl","Players"]].map(([i,t])=>`<div class="sr"><span class="k">Render: ${t}</span><input type="range" id="${i}" min="20" max="60" step="5" value="${st[i]}" aria-label="Render distance, ${t}"><span>${st[i]} yd</span></div>`).join("")}</div>`;
+ $("under").innerHTML=h+`</div><div id="more">+ More</div>`}
+function draw(){const y=$("under").scrollTop;list();picture();$("under").scrollTop=y;showMenu()}
+function showMenu(){
+ const m=$("menu");m.hidden=!menu;if(!menu)return;
+ m.innerHTML=MENU[menu].map(p=>`<button role="menuitemradio" aria-checked="${p===pick[menu]}" class="${p===pick[menu]?"on":""} ${K[p]?.[5]||p==="unflagged"?"kid":""}" data-who="${p}"><i></i>${label(p)}</button>`).join("");
+ let x=0,y=0;for(let e=document.querySelector(`[data-pick="${menu}"]`),n=e;n&&n.id!=="win";n=n.offsetParent){x+=n.offsetLeft;y+=n.offsetTop;if(n===e)y+=e.offsetHeight+2}
+ m.style.left=Math.min(x,$("win").clientWidth-m.offsetWidth-12)+"px";m.style.top=y+"px"}
+function openCell(side,k){
+ open=open?.k===k&&open.side===side?null:{side,k};sect=K[k][4];
+ if(open&&K[k][4]){const g=K[k][4];if(k==="near")pick[g]="hostile";else if(k==="service"){if(base(pick[g])!=="service")pick[g]="service:Inn"}else if(base(pick[g])!==k)pick[g]=k}
+ if(open&&k==="target"&&!tgt)aim("enemy")}
+function aim(g){tgt=g;now[1]=g==="enemy"?0:g?1:2}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(menu&&!b?.dataset.pick&&!b?.dataset.who){menu="";draw();if(!b)return}
+ if(!b){if(e.target.closest("#stage")){aim("");draw()}return}const d=b.dataset;$("tipx").style.display="none";
+ if(b.id==="again"){fresh();$("under").scrollTop=0}
+ else if("pick"in d)menu=menu===d.pick?"":d.pick;
+ else if("who"in d){pick[menu]=d.who;menu=""}
+ else if("kind"in d){st.kinds.has(d.kind)?st.kinds.delete(d.kind):st.kinds.add(d.kind);pick.npc="service:"+d.kind}
+ else if("man"in d)aim(d.man);
+ else if("pill"in d){const i=+d.pill;now[i]=(now[i]+1)%PILLS[i].length;if(i===1)tgt=["enemy","friendly",""][now[1]]}
+ else if("cell"in d)openCell(...d.cell.split(":"));
+ else if("sect"in d){sect=sect===d.sect?"":d.sect;open=null}
+ else if("mode"in d){const r=st[open.side][open.k];r.m=d.mode;if(d.mode==="when"&&!r.on.size)r.on.add("combat")}
+ else if("chip"in d){const r=st[open.side][open.k];r.on.has(d.chip)?r.on.delete(d.chip):r.on.add(d.chip)}
+ else if("fix"in d)delete st.gameOff[d.fix];
+ else if("far"in d)far=STOPS[(STOPS.indexOf(far)+1)%STOPS.length];
+ // (A pick stands them there, the next step past it; and nobody of that kind targeted, as your target goes by its own line.)
+ else if("dist"in d){const[g,v]=d.dist.split(":");st.dist[g]=+v;far=+v;if(tgt===g)aim("")}
+ else if("view"in d){view=view?"":d.view;far=0}
+ else if("sw"in d){const s=d.sw;if(s in st.on)st.on[s]=!st.on[s];else st[s]=!st[s]}
+ else return;
+ draw();
+ if(d.view&&view)$("under").scrollTop=999});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menu){menu="";draw()}});
+document.addEventListener("input",e=>{if(e.target.id in st){st[e.target.id]=+e.target.value;e.target.nextElementSibling.textContent=e.target.value+" yd"}});
+document.addEventListener("mouseover",e=>{const m=e.target.closest(".man")?.dataset.man||"";if(m!==hov){hov=m;picture()}});
+document.addEventListener("mouseover",e=>{const t=e.target.closest("[data-tip]"),x=$("tipx");x.style.display=t?"block":"none";if(t){const r=t.getBoundingClientRect();x.textContent=t.dataset.tip;x.style.left=Math.min(r.left,innerWidth-260)+"px";x.style.top=r.bottom+6+"px"}});
+const fit=()=>{const s=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${s})`;$("fit").style.height=725*s+"px"};
+new ResizeObserver(fit).observe($("fit"));
+fresh();draw();fit();
+}
+</script>
+</body>
+</html>

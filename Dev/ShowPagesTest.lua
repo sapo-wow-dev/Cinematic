@@ -26,6 +26,8 @@
 --              by number and by display, their names as the game has them; then Nameplates & Names, Controls and Name Style
 --   15 nevermet  after run q602f: NPCs the game hasn't met come by themselves (ns.AskForModel), timed; the Horde
 --              friend in the usual frame and the page's; the page as Horde
+--   16 who     the list beside each person (2026-12-27): each side's NPCs by name and title, the page with some picked, the list
+--   17 whofit  its words, one too long for its place ("Professions" was cut in run 15), other languages' longest
 -- Into CinematicDB.showPagesTestLog. Dev copy only.
 local _, ns = ...
 local Steps, S = ns.TestSteps, ns.ShowRow
@@ -822,6 +824,175 @@ ns.TestKit.Define({
 			end
 			ns.HordeHere = real
 			P.Paint()
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "who", title = "Nameplates & Names: pick who stands there", handsOff = true, seconds = 45, run = function(r)
+			-- (Who's shown for each pick, and what's over them: platesclearer.lua. In game: who the NPCs are, how they stand,
+			-- their words beside them, the list itself.)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			for _, key in ipairs({ "handlePlates", "handleNames" }) do r:Set(key, true) end
+			local strip = CreateFrame("Frame", nil, UIParent)
+			strip:SetFrameStrata("FULLSCREEN_DIALOG")
+			strip:SetPoint("CENTER")
+			strip:SetSize(11 * 130, 480)
+			local back = strip:CreateTexture(nil, "BACKGROUND")
+			back:SetAllPoints()
+			back:SetColorTexture(0.08, 0.1, 0.09, 1)
+			local KINDS = { "npcs", "Vendor", "Repair", "Trainer", "Profession", "Flight", "Bank", "Stable", "Quest" }
+			local cells = {}
+			local function Cell(i, row, npc, words, want)
+				local cell = CreateFrame("Frame", nil, strip)
+				cell:SetSize(130, 150)
+				cell:SetPoint("TOPLEFT", (i - 1) * 130, -(row - 1) * 160)
+				local text = cell:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+				text:SetPoint("TOP", 0, -4)
+				text:SetText(words .. " " .. npc)
+				local ground = cell:CreateTexture(nil, "ARTWORK")
+				ground:SetColorTexture(1, 0.82, 0, 0.5)
+				ground:SetSize(want and ns.SHOW_BODIES["npc" .. npc].wide or 50, 1) -- (as wide as its ring is made for)
+				ground:SetPoint("BOTTOM", 0, 16)
+				local how = want and ns.SHOW_BODIES["npc" .. npc]
+					or { h = 87, set = function(model) model:SetCreature(npc) model:SetFacing(0.35) end }
+				cells[#cells + 1] = { npc = npc, words = words, want = want, model = ns.ShowBody(cell, how, 16) }
+			end
+			for row, side in ipairs({ "Alliance", "Horde" }) do
+				for i, kind in ipairs(KINDS) do Cell(i, row, ns.SHOW_CAST[side][kind][1], side:sub(1, 1) .. " " .. kind, ns.SHOW_CAST[side][kind]) end
+			end
+			-- (Spares, should one above be someone else: a guard, repair and professions for each side, a trainer.)
+			for i, npc in ipairs({ 68, 5511, 1444, 5493, 5482, 3356, 3409, 5812, 3399, 3363, 2704 }) do Cell(i, 3, npc, "spare") end
+			local from = GetTime()
+			local function Missing() for _, each in ipairs(cells) do if not each.model:GetModelFileID() then return true end end end
+			while Missing() and GetTime() - from < 6 do r:Sleep(0.1) end
+			r:Sleep(1)
+			for _, each in ipairs(cells) do
+				local tip = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(("unit:Creature-0-0-0-0-%d-0000000000"):format(each.npc))
+				local function Line(n) return Steps.Show(tip and tip.lines and tip.lines[n] and tip.lines[n].leftText) end
+				local words = ("NPC %d, %s: %s / %s"):format(each.npc, each.words, Line(1), Line(2))
+				if each.want then
+					-- (No NPC found with "repair" in its title: Name Style's sample one, over a weapon seller.)
+					local ours = each.want[3] == nil or each.want[3] == "Repair Vendor"
+					r:Verdict(each.model:GetModelFileID() ~= nil and Line(1) == each.want[2] and (ours or Line(2) == each.want[3]),
+						words .. (", wanted %s / %s"):format(each.want[2], tostring(each.want[3])) .. (each.model:GetModelFileID() and "" or ", NO BODY"))
+				else
+					r:Log(words .. (each.model:GetModelFileID() and "" or ", no body"))
+				end
+			end
+			r:Shot("who stands there: the Alliance's, the Horde's, spares")
+			r:Sleep(1)
+			strip:Hide()
+			-- The page, on each side. (It ends by itself, should the run stop here.)
+			local real, till, horde = ns.HordeHere, GetTime() + 60, false
+			ns.HordeHere = function() if GetTime() < till then return horde end return real() end
+			ns.OpenOptions("Nameplates")
+			r:Sleep(1.2)
+			local P = ns.showPages.Nameplates
+			local page = P.page
+			if not r:Verdict(ns.PageOnScreen("Nameplates") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright") then
+				ns.HordeHere = real
+				return
+			end
+			for _, card in ipairs(P.cards) do card.open = nil end
+			P.Layout()
+			P.SetMoment("combat")
+			local function Stand(side, enemy, friend, npc)
+				horde = side
+				page.Stand("Enemy", enemy)
+				page.Stand("Friendly", friend)
+				page.Stand("NPCs", npc)
+				P.Paint()
+				r:Sleep(1)
+				local words = (side and "Horde: " or "Alliance: ") .. enemy .. ", " .. friend .. ", " .. npc
+				local last
+				for _, key in ipairs({ "Enemy", "Friendly", "NPCs" }) do
+					local f = page.crowd[key]
+					for name, model in pairs(f.figures) do if model:IsShown() then r:Verdict(model:GetModelFileID() ~= nil, words .. ": " .. name .. " is there") end end
+					local scale = f.pick:GetEffectiveScale()
+					local left, right = Steps.Num(f.pick:GetLeft()), Steps.Num(f.pick:GetRight())
+					local edge = key == "NPCs" and Steps.Num(P.pictureFrame:GetRight())
+					local ends = edge and edge * P.pictureFrame:GetEffectiveScale()
+					r:Verdict(not f.label:IsTruncated() and left and right and (not last or left * scale > last) and (not ends or right * scale <= ends),
+						("%s: \"%s\" whole, inside the picture"):format(words, f.label:GetText() or ""))
+					last = right and right * scale
+				end
+				r:Shot("Nameplates, " .. words, { behind = SettingsPanel })
+				r:Sleep(1)
+			end
+			Stand(false, ns.isRetail and "enemies" or "unflagged", "group", "service:Bank")
+			Stand(false, "enemies", "friends", "service:Trainer")
+			Stand(true, "enemies", "pet", "service:Flight")
+			Stand(true, "critters", "self", "service:Profession")
+			Stand(true, "neutral", "friends", "npcs")
+			-- (B241: in a battleground, nobody picked, the friend is one of your group, green, with the nameplate they have there.)
+			r:Set("plateAlwaysGroupMembers", true)
+			for _, key in ipairs({ "Enemy", "Friendly", "NPCs" }) do page.Stand(key, nil) end
+			P.SetMoment("combat")
+			P.pic.now[3] = 3
+			P.SetMoment("mix")
+			P.Paint()
+			r:Sleep(1)
+			local over, friend = page.Over("Friendly")
+			r:Verdict(P.facts.bg and P.facts.combat and friend == "group" and over == "plates",
+				("a battleground fight: the friend is %s, over them %s"):format(tostring(friend), tostring(over)))
+			r:Shot("Nameplates, In combat and BGs & arenas", { behind = SettingsPanel })
+			r:Sleep(1)
+			-- (The list, as a click opens it.)
+			local pick = page.crowd.NPCs.pick
+			pick:Click()
+			r:Sleep(0.4)
+			local manager = Menu and Menu.GetManager and Menu.GetManager()
+			local menu = manager and manager.GetOpenMenu and manager:GetOpenMenu()
+			r:Verdict(menu ~= nil and menu:IsShown(), "a click on the words opens the list")
+			r:Shot("the NPCs' list open", { behind = SettingsPanel })
+			r:Sleep(1)
+			if manager and manager.CloseMenus then manager:CloseMenus() end
+			ns.HordeHere = real
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.5)
+			r:Verdict(page.Chosen("NPCs") == "service:Inn" and page.stands.Enemy == nil, "the page closed: as at first")
+		end },
+		{ key = "whofit", title = "Nameplates & Names: long words beside a person", handsOff = true, seconds = 15, run = function(r)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			for _, key in ipairs({ "handlePlates", "handleNames", "nameServiceRepair", "nameServiceProfession" }) do r:Set(key, true) end
+			local real, till, horde = ns.HordeHere, GetTime() + 40, true
+			ns.HordeHere = function() if GetTime() < till then return horde end return real() end
+			ns.OpenOptions("Nameplates")
+			r:Sleep(1.2)
+			local P = ns.showPages.Nameplates
+			local page = P.page
+			if not r:Verdict(ns.PageOnScreen("Nameplates") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright") then
+				ns.HordeHere = real
+				return
+			end
+			P.SetMoment("combat")
+			local label = page.crowd.NPCs.label
+			local function Whole(words)
+				r:Verdict(not label:IsTruncated(), ("%s: \"%s\" whole, letters x %.2f, %d of %d wide, %d high"):format(words,
+					(label:GetText() or ""):gsub("\n", "/"), Steps.Num(label:GetTextScale()) or 0, Steps.Num(label:GetWrappedWidth()) or 0,
+					Steps.Num(label:GetWidth()) or 0, Steps.Num(label:GetStringHeight()) or 0))
+			end
+			for _, side in ipairs({ true, false }) do
+				horde = side
+				for _, kind in ipairs({ "Repair", "Profession" }) do
+					page.Stand("NPCs", "service:" .. kind)
+					P.Paint()
+					r:Sleep(1)
+					Whole((side and "Horde " or "Alliance ") .. kind)
+					r:Shot(("Nameplates, %s, %s"):format(side and "Horde" or "Alliance", kind), { behind = SettingsPanel })
+					r:Sleep(1)
+				end
+			end
+			-- (The other languages' longest, in the least room: beside a broad orc.)
+			local room = 69.5
+			for i, words in ipairs({ "Banquiers et commissaires-priseurs", "Estalajadeiros", "Bankiers und Auktionatoren", "Bankers and auctioneers" }) do
+				ns.FitWords(label, words, room)
+				r:Sleep(0.2)
+				Whole("in " .. room)
+				if i < 3 then
+					r:Shot("long words: " .. words, { behind = SettingsPanel })
+					r:Sleep(1)
+				end
+			end
+			ns.HordeHere = real
 			ns.TestKit.CloseSettings()
 		end },
 		{ key = "bodies", title = "Nameplates & Names: its list and three bodies", handsOff = true, seconds = 60, run = function(r)
