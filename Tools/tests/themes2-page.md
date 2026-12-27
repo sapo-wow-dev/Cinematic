@@ -120,10 +120,10 @@ Q50 name on the vine -> DRUID.name (Dev/ThemesTwoWarrior.lua); a box off -> DRUI
 ## The Paladin (the user, 2026-12-27: 'Add the richer gold one'; art: Media/make_paladin_art.py)
 | # | Question | Client | Answer | From |
 |---|----------|--------|--------|------|
-| Q53 | On your frame: as the approved picture, the name readable, a long name, even fades, low bars right? | forever | open | run 18 |
+| Q53 | On your frame: as the approved picture, the name readable, a long name, even fades, low bars right? | forever | YES. The name is gold on gray steel: readable, weaker than the game's gold on black, and its p touches the line under it (the Warlock's too) | qf625 shots |
 | Q54 | Do the cloth's tails meet the pet frame's art (they reach the empty corner of its box), or anything your buffs? | forever | on qa2ef's shot, drawn over: clear by about 5 points; the real one open | run 18 |
 | Q55 | The swords, 17 points over the game's frame's top: clear of the screen's top? | forever | where the user's frame is: hundreds of points of room (qa2ef's log). In the game's Classic layout (Edit Mode's preset, 4 points from the top): by the numbers 13 points are cut off; how it looks is open | run 18 |
-| Q56 | Its tile: inside, a click on, None off? | forever | open | run 18 |
+| Q56 | Its tile: inside, a click on, None off? | forever | YES | qf625 |
 
 Q53 off -> PALADIN's numbers (Dev/ThemesTwoWarrior.lua). Q54 meets -> shorter cloth on the right in the art. Q55 looks bad -> the user's call: shorter swords, or the whole picture lower at the top of the screen. Q56 -> PALADIN.tile.
 
@@ -132,9 +132,21 @@ Q53 off -> PALADIN's numbers (Dev/ThemesTwoWarrior.lua). Q54 meets -> shorter cl
 - Unknown: Q53 to Q56; and for every class frame: a real fight, its own class's third bar, a vehicle, retail in game.
 - Covers: step paladin answers Q53 and Q55 (with a stand-in at the Classic layout's spot, as the user's own frame is low on the screen), paladinpet Q54, paladintile Q56. Not covered: a fight, a real paladin's own bar, a vehicle, retail: the drawing code is the Warrior's, run in a fight there.
 
+## The Mage (the user's own design, 2026-12-27: 'Add the richer one'; art: Media/make_mage_art.py)
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q57 | On your frame: as the approved picture, the name in its short strip (82 points), a long name, even fades, low bars, the numbers in the thinner bars (16 and 9.3 points) right? | forever | YES. The name takes 79 of 82 points; a gold tip in the strip's corner touched its first letter's foot: painted out after the run (art only, seen on the texture, not run again). A long name is cut after its first word | q6311 shots |
+| Q58 | Do its claw or the hook under the bars meet the pet frame, or anything your buffs? (the forked end is 27 points wider than the Paladin's) | forever | by the numbers the claw is in the pet box's empty corner, outside the ring; on the shot: clear, buffs far off | q6311 |
+| Q59 | The Classic layout's spot: what of the crystal is left (by the numbers about 23 points cut off)? | forever | 25.3 points are over the top, shadow and all: only the crystal's foot in its gold setting is left; claws, name and bars are whole. The user's call | q6311 |
+| Q60 | Its tile: inside, a click on, None off? | forever | YES | q6311 |
+
+Q57 off -> MAGE's numbers (Dev/ThemesTwoWarrior.lua); the numbers too big for the bars -> a taller slot in the art (mage-ai/fit.py). Q58 meets -> a shorter claw or hook in the art. Q59 -> the user's call: leave it, or a shorter crystal. Q60 -> MAGE.tile.
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 19 (Mage's first, q6311) | 2026-12-27 | themestwo magepet mage magetile, forever (level 7 mage) | Q57 to Q60: 12 pass, 0 fail, errors +0, all 13 shots looked at; 0.003 ms a health or power event | A fight, a vehicle, retail |
+| 18 (Paladin's first, qf625) | 2026-12-27 | themestwo paladinpet paladin paladintile, forever (level 7 mage) | Q53 to Q56: 12 pass, 0 fail, errors +0, all 13 shots looked at; 0.003 ms a health or power event | A fight, a real paladin's own bar, a vehicle, retail |
 | 17 (Druid's first, qa2ef) | 2026-12-27 | themestwo druid druidtile druidpet, forever (level 7 mage) | Q50 to Q52: 12 pass, 0 fail, errors +0, all 12 shots looked at; 0.004 ms a health event, 0.005 a power event | A real druid changing form, a fight, Astral Power's third bar, retail |
 | 16 (the violet, qca5d) | 2026-12-27 | themestwo warlockpet, forever (level 16 warlock, demon out) | Q47, Q48, Q49 but shards: 2 pass, errors +0, all 3 shots looked at | Its 2 FAILs were the test's: it read the tint's color, secret once CineMode has faded the texture. It goes by gray or not now. Not covered: a shards bar, a fight, retail |
 | 15 (Warlock's first, q67ed) | 2026-12-27 | themestwo warlock warlocktile warlockpet, forever (level 43 druid) | Q44, Q46, Q45 but a warlock's own: 10 pass, 0 fail, errors +0, all 12 shots looked at; 0.006 ms a health or power event | A real warlock with shards and a demon out (run on a druid), a fight, a druid's third bar, retail |
