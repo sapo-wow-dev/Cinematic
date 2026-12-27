@@ -2845,7 +2845,7 @@ return {
     clients = { "forever" },
     api = { "ADDON_LOADED", "Frame:RegisterEvent" },
     when = "on file load",
-    rule = "An addon's own frames get its ADDON_LOADED in the order they registered for it: the first file's handler runs before a later file's. Code run from the first one (Locales.lua's, for ns.RunModules) sees the saved settings global (CinematicDB) but nothing the later handlers set up (Core.lua's ns.db, the language), as the files saw it while loading.",
+    rule = "An addon's own frames get its ADDON_LOADED in the order they registered for it: the first file's handler runs before a later file's. Code run from the first one (Locales.lua's, for ns.RunModules) sees the saved settings global (CinematicDB) but nothing the later handlers set up (Core.lua's ns.db). (The language was set after that code until 2026-12-27, bug B246; Locales.lua sets it first now.)",
     works = { "run deferred file code from the earliest file's ADDON_LOADED handler (Modules.lua via Locales.lua)" },
     status = "tested",
     tested = "2026-11-21",

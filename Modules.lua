@@ -10,9 +10,9 @@
 -- with the part left out). The rest of each file is a function handed to
 -- ns.Module. The saved settings arrive only once every file has run
 -- (ADDON_LOADED), so those functions wait till then: ns.RunModules runs them
--- in .toc order as the first thing at ADDON_LOADED (Locales.lua calls it
--- before it sets the language, so they see what the files saw as they
--- loaded), each part's unless it's switched off.
+-- in .toc order as ADDON_LOADED starts (Locales.lua calls it once it has set
+-- the language, so the texts they read are translated; Core.lua's settings
+-- aren't up yet), each part's unless it's switched off.
 --
 -- The choice is CinematicDB.load<Part> (loadVisions = false: left out),
 -- outside the profiles: a profile can't take a part away, and it needs a
@@ -532,7 +532,7 @@ function ns.RunModules()
 	if ran then return end
 	ran = true
 	-- (How things stood as they started, for /cine debug loadparts: before
-	-- Core.lua's ns.db and the language, as the files saw it when loading.)
+	-- Core.lua's ns.db, after the language.)
 	ns.moduleStart = { db = ns.db ~= nil, locale = ns.locale, combat = InCombatLockdown and InCombatLockdown() or false,
 		saved = type(_G.CinematicDB) == "table" }
 	-- (A new install, or Reset addon's reload (its kept profiles marked

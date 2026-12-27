@@ -347,6 +347,14 @@ function ns.CreateQuestVisionPanel(kit)
 			name:SetPoint("BOTTOMRIGHT", -2, 7)
 			name:SetWordWrap(false)
 			name:SetText(choice[2])
+			-- (A long word, as Italian's "Personalizzata": smaller letters, then cut with "...". Only as the tile's width changes.)
+			function tile:FitName(room)
+				if self.nameRoom == room then return end
+				self.nameRoom = room
+				name:SetTextScale(1)
+				local wide = name:GetUnboundedStringWidth()
+				if wide > room then name:SetTextScale(math.max(0.75, room / wide)) end
+			end
 			tile.Draw = make(tile, choice[1])
 			function tile:Refresh()
 				local picked = Now() == choice[1]
@@ -381,6 +389,7 @@ function ns.CreateQuestVisionPanel(kit)
 				tile:SetShown(tile.here)
 				if tile.here then
 					tile:SetWidth(wide)
+					tile:FitName(wide - 5) -- (its 2 at each side, and 1 for rounding)
 					tile:ClearAllPoints()
 					tile:SetPoint("TOPLEFT", grid, "TOPLEFT", x, -8)
 					x = x + wide + 7

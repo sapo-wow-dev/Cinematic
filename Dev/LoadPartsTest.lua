@@ -326,8 +326,8 @@ ns.TestKit.Define({
 			local start = ns.moduleStart or {}
 			r:Fields("start", { db = function() return start.db end, locale = function() return start.locale end,
 				combat = function() return start.combat end, saved = function() return start.saved end })
-			r:Verdict(start.db == false and start.locale == "enUS",
-				"their code ran before Core.lua's settings and the language (as at file load)")
+			r:Verdict(start.db == false and start.locale == ns.locale,
+				"their code ran before Core.lua's settings and after the language (Locales.lua, bug B246)")
 			local data = Data()
 			wipe(data)
 			data.settings = {}

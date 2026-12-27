@@ -532,7 +532,14 @@ local function MakePage(spec)
 				if words == L["Default"] and line.sum:GetWidth() > 0 and line.sum:GetStringWidth() > line.sum:GetWidth() + 0.5 then line:SetSummary("") end
 			end
 			for id, line in pairs(self.kinds) do
-				line:SetSummary(Shown(id) and (spec.kindSum and spec.kindSum(P, id) or "") or L[spec.elsewhereName])
+				local words = Shown(id) and (spec.kindSum and spec.kindSum(P, id) or "") or L[spec.elsewhereName]
+				line.sumRoom = nil
+				line:SetSummary(words)
+				-- (Cut beside a long name, as French's "Celui du jeu" by "Votre barre d'incantation": the name in smaller letters.)
+				if line.sum:GetWidth() > 0 and line.sum:GetStringWidth() > line.sum:GetWidth() + 0.5 then
+					line.sumRoom = 80
+					line:SetSummary(words)
+				end
 				line.own:SetShown(Shown(id) and (HasOwn(id) or spec.ownToo ~= nil and spec.ownToo(id)))
 			end
 		end

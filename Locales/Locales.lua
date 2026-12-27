@@ -7,6 +7,7 @@
 -- file has run (ADDON_LOADED). Until then L gives English; text built while
 -- the files run (tables of labels, mostly) is translated again then, by the
 -- functions files hand to ns.OnLanguage. So changing language needs a /reload.
+-- (Code in an ns.Module function runs after L is filled: its texts need no such list.)
 --
 -- To try another language from the .toc instead, add a line such as
 -- "## X-Cinematic-Locale: esES" and /reload.
@@ -61,9 +62,6 @@ watcher:SetScript("OnEvent", function(self, _, name)
 		return
 	end
 	self:UnregisterEvent("ADDON_LOADED")
-	-- (The parts that can be left out first, Modules.lua: their files' code
-	-- in English as it was when they loaded, their ns.OnLanguage lists below.)
-	if ns.RunModules then ns.RunModules() end
 	ns.locale = ChosenLocale()
 	local strings = ns.LANGUAGES[SAME_AS[ns.locale] or ns.locale]
 	if strings then
@@ -72,6 +70,10 @@ watcher:SetScript("OnEvent", function(self, _, name)
 		end
 	end
 	ns.LANGUAGES = nil
+	-- (The parts that can be left out, Modules.lua: once L is filled, as the texts their code reads as it runs are
+	-- kept. Run before it, they stayed English in every language: bug B246, Tools/offline/partslang.lua. Before the
+	-- lists below: a part's own are among them.)
+	if ns.RunModules then ns.RunModules() end
 	for _, fn in ipairs(onLanguage) do
 		fn()
 	end
