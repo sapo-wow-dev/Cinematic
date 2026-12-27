@@ -57,9 +57,10 @@ function ns.CreateRollVisionPanel(kit)
 
 	-- The picture: one item's roll. Still, it's won; with the time bar's lines open, it's still being rolled on. An item
 	-- that gets no card with these settings is faint.
-	local scene, board, stale
+	-- Just told to take the game's window's place: still to be picked on, its buttons there.
+	local scene, board, stale, choosing
 	local function Draw(t)
-		local still = not t and (look and look.list.open == look and look.sub.open == bar and scene.TIMED or scene.WON)
+		local still = not t and (choosing and scene.CHOOSE or look and look.list.open == look and look.sub.open == bar and scene.TIMED or scene.WON)
 		local call, height = scene.Draw(group, at, t or still, stale or not t)
 		stale = false
 		if not height then return end -- (nothing new since the last)
@@ -104,7 +105,7 @@ function ns.CreateRollVisionPanel(kit)
 			local name = L[quality[1]]
 			local function Key(rule) return "roll" .. rule .. id .. quality[1] end
 			local function Search(words) return groupName .. " " .. name .. " " .. words end
-			local function Now() at = q end
+			local function Now() at, choosing = q, nil end
 			local function All() return DB()[Key("Show")] == "all" end
 			local row = card:Line(name, { opens = true, when = Here,
 				opensWhen = function() return DB()[Key("Show")] ~= "off" end,
@@ -135,7 +136,10 @@ function ns.CreateRollVisionPanel(kit)
 			rows[id][q] = row
 		end
 	end
-	spec.opened = function(row) if row.quality then at = row.quality end end
+	spec.opened = function(row)
+		choosing = nil
+		if row.quality then at = row.quality end
+	end
 
 	-- The look ------------------------------------------------------------------------------------
 	-- (Its switch is under Style's Enable, as it was: with that off there's no look to set, so no row.)
@@ -200,6 +204,16 @@ function ns.CreateRollVisionPanel(kit)
 		{ { 0, L["None"] }, { 1, L["Thin"] }, { 2, L["Thick"] } }) } })
 	text:Line(L["Shadow"], { picks = { key = "rollShadow", choices = Shared("rollShadow", "general",
 		{ { "game", L["The game's"] }, { "on", L["On"] }, { "none", L["None"] } }) } })
+
+	-- In place of the game's window (RollButtons.lua). The picture then shows it on Rare, the one you roll on there.
+	second:Line(L["Replace the game's roll window"], { switch = { key = "rollTakeOver",
+		tip = L["Pick Need, Greed or Pass right on these cards. The game's own roll window stays hidden."],
+		get = function() return DB().rollTakeOver end,
+		set = function(on)
+			DB().rollTakeOver = on
+			choosing = on
+			if on then at = 2 end
+		end } })
 
 	-- Where, and how many ------------------------------------------------------------------------
 	-- (Where they come up is picked on the screen: Move's bar has the sides.)

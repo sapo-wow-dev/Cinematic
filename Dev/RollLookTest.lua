@@ -9,7 +9,7 @@ if not (ns.TestKit and Steps) then return end
 
 local SETTINGS = { "rollWindow", "rollStyle", "styleGeneral", "rollLook", "rollPlace", "rollTextSize",
 	"rollMaxPanels", "rollShowPartyUncommon", "rollShowPartyRare", "rollShowPartyEpic", "rollShowPartyLegendary",
-	"rollShowRaidUncommon", "rollShowRaidRare", "rollShowRaidEpic", "rollShowRaidLegendary", "outsideCineRoll" }
+	"rollShowRaidUncommon", "rollShowRaidRare", "rollShowRaidEpic", "rollShowRaidLegendary", "outsideCineRoll", "rollTakeOver" }
 
 local ATLASES = { "lootroll-icon-need", "lootroll-icon-greed", "lootroll-icon-transmog", "lootroll-icon-pass",
 	"lootroll-icon-checkmark", "lootroll-pendingdot", "loottoast-itemborder-green", "loottoast-itemborder-blue",
@@ -469,12 +469,89 @@ local function Iron(r)
 	r:Sleep(1.2)
 end
 
+-- In place of the game's roll window (rollTakeOver, Visions/RollButtons.lua; its rules: Tools/offline/rolltakeover.lua):
+-- here what only the game shows. The buttons' art, the name clear of them, both looks, a press on the sample, where the
+-- cards come up, and the page's row and picture. No real roll: ledger Tools/tests/roll-takeover.md, Q7.
+local function TakeOver(r)
+	for _, look in ipairs({ "classic", "plain" }) do
+		if not Ready(r, look) then return end
+		r:Set("rollTextSize", 1)
+		r:Set("rollTakeOver", true)
+		ns.RefreshRollWindow()
+		ns.RefreshRollStyle()
+		if not r:Verdict(ns.RollPick.on, look .. ": the rolls are ours (setting on, no other addon has them)") then return end
+		ns.TestRollWindow(true)
+		-- (a long name on the first: it takes two lines there)
+		local first = ns.RollPick.shown[1]
+		if first then first.info.itemHyperlink = "|cnIQ4:|Hitem:0|h[Magister's Ceremonial Bracers of the Archmage]|h|r" end
+		r:Sleep(1)
+		local shown = Cards(r, look .. ", buttons")
+		local card = shown[1]
+		if not card then return r:Fail(look .. ": no card up") end
+		for i, each in ipairs(shown) do
+			local bar = each.pickBar
+			if r:Verdict(bar ~= nil and bar:IsVisible(), ("%s card %d has the buttons"):format(look, i)) then
+				local name, first = Steps.Num(each.item:GetRight()), Steps.Num(bar[1]:GetLeft())
+				local last, edge = Steps.Num(bar[3]:GetRight()), Steps.Num(each:GetRight())
+				r:Verdict(ns.noRealLayout or name and first and name <= first and last and edge and last <= edge,
+					("%s card %d: the name ends at %s, the buttons %s to %s, the card at %s"):format(look, i, Steps.Show(name),
+						Steps.Show(first), Steps.Show(last), Steps.Show(edge)))
+				r:Log(("  art %s | %s | %s; name cut %s, lines %s"):format(tostring(bar[1].art.up:GetAtlas()),
+					tostring(bar[2].art.up:GetAtlas()), tostring(bar[3].art.up:GetAtlas()), tostring(each.item:IsTruncated()),
+					tostring(each.item.GetNumLines and each.item:GetNumLines())))
+				if i == 1 then
+					-- (GetNumLines counts the lines cut off too, run q2ac8: the letters' height says what's drawn.)
+					local tall, high = Steps.Num(each.item:GetStringHeight()), Steps.Num(each.item:GetHeight())
+					local size = Steps.Num((select(2, each.item:GetFont())))
+					r:Verdict(ns.noRealLayout or tall and high and size and tall > size * 1.5 and tall <= high + 0.5,
+						("%s: a long name on two lines, inside its spot (%s of %s, letters %s)"):format(look, Steps.Show(tall),
+							Steps.Show(high), Steps.Show(size)))
+				end
+				if look == "classic" then
+					local box = Steps.Num(each.nameBox:GetRight())
+					r:Verdict(ns.noRealLayout or box and first and box <= first,
+						("classic card %d: the name's box ends at %s, before the buttons"):format(i, Steps.Show(box)))
+				end
+				r:Verdict(not each.close:IsVisible() and each.icon:IsVisible(), ("%s card %d: its icon, no x"):format(look, i))
+			end
+		end
+		r:Shot(look .. ": Need, Greed and Pass on the cards", { behind = card:GetParent(), pad = 12 })
+		r:Sleep(1.2)
+		local height = Steps.Num(card:GetHeight())
+		card.pickBar[1]:Click()
+		r:Sleep(0.3)
+		r:Verdict(card.pickRoll == nil and not card.pickBar:IsVisible() and card.close:IsVisible(),
+			look .. ": Need pressed: the buttons gone, the x back")
+		r:Log(("height %s, after the pick %s"):format(Steps.Show(height), Steps.Show(card:GetHeight())))
+		r:Shot(look .. ": Need picked on the first card", { behind = card:GetParent(), pad = 12 })
+		ns.CloseRollWindow()
+		r:Sleep(1)
+	end
+	r:Set("rollTakeOver", false)
+	ns.OpenOptions("Roll Vision")
+	local P
+	r:WaitStable(function()
+		P = ns.cardPages and ns.cardPages["Roll Vision"]
+		return P ~= nil and P.pictureFrame:IsVisible()
+	end, 0.3, 6, 0.1)
+	if not r:Verdict(P ~= nil and P.pictureFrame:IsVisible(), "the page is up") then return end
+	P.controls.rollTakeOver:Click()
+	r:Sleep(0.4)
+	local wrong = Wrong(P)
+	r:Verdict(#wrong == 0, "the page: words and controls clear " .. table.concat(wrong, ", "))
+	local bar = P.scene.card.pickBar
+	r:Verdict(ns.db.rollTakeOver == true and bar ~= nil and bar:IsVisible(), "turned on: the picture's card has the buttons")
+	r:Shot("the page, Replace the game's roll window on", { behind = SettingsPanel })
+	r:Sleep(1.2)
+	ns.TestKit.CloseSettings()
+end
+
 ns.TestKit.Define({
 	name = "rolllook", key = "rollLookTest", title = "Roll Vision: the Classic card",
 	about = "Roll Vision's Classic card with test rolls, the Plain card beside it, and the settings page",
 	gamepad = false,
 	settings = SETTINGS,
-	files = { "Visions/RollWindow.lua", "Visions/RollPage.lua", "UI/CardKit.lua" },
+	files = { "Visions/RollWindow.lua", "Visions/RollButtons.lua", "Visions/RollPage.lua", "UI/CardKit.lua" },
 	putBack = function(extra)
 		for _, key in ipairs({ "rollSpot", "rollDockPlace" }) do
 			if extra[key] ~= nil then ns.db[key] = extra[key] or nil end
@@ -512,5 +589,6 @@ ns.TestKit.Define({
 			seconds = 15, run = Timer },
 		{ key = "move", title = "Move: the sides and one drag", proven = "rolllook qaebf: 6 pass", run = Move },
 		{ key = "editmode", title = "Move in Edit Mode", proven = "rolllook qaebf: 2 pass, shot right", run = EditMode },
+		{ key = "takeover", title = "in place of the game's roll window", seconds = 14, handsOff = true, run = TakeOver },
 	},
 })

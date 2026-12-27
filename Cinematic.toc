@@ -165,6 +165,7 @@ QoL\TalentCalc.lua
 QoL\CenterPanels.lua
 QoL\AhDressUp.lua
 Visions\RollWindow.lua
+Visions\RollButtons.lua
 Camera\CameraWheel.lua
 QoL\MenuWheel.lua
 QoL\MarkerWheel.lua

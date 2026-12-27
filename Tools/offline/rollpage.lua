@@ -30,7 +30,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local KEYS = { "rollStyle", "rollLook", "rollPanel", "rollAlpha", "rollBarTexture", "rollBarColor", "rollBarR",
 		"rollBarGround", "rollBarHeight", "rollDensity", "rollPicks", "rollNeedR", "rollGreedR", "rollTransmogR", "rollNumbers",
 		"rollWinner", "rollWinnerColor", "rollWinnerR", "rollFont", "rollTextSize", "rollOutline", "rollShadow", "rollPlace",
-		"rollMaxPanels", "rollShowSelf", "rollAlwaysNeed", "rollFooterParty", "rollFade" }
+		"rollMaxPanels", "rollShowSelf", "rollAlwaysNeed", "rollFooterParty", "rollFade",
+		"rollTakeOver" }
 	for _, group in ipairs({ "Party", "Raid" }) do
 		for _, quality in ipairs({ "Uncommon", "Rare", "Epic", "Legendary" }) do
 			for _, rule in ipairs({ "Show", "Usable", "Best", "Max" }) do KEYS[#KEYS + 1] = "roll" .. rule .. group .. quality end
@@ -183,6 +184,20 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	_, n = At(2, 5, nil, "Raid")
 	Check(n == 3 and not S.card.passed:IsShown(), "Raid: its own rules", n)
 	Check(At(2, 9.6) == "gone", "3 seconds after the roll: gone")
+
+	-- In place of the game's roll window: your buttons on the picture's card till you pick, on a quality set to Off too.
+	local function Buttons() return S.card.pickBar ~= nil and S.card.pickBar:IsShown() end
+	At(2, 1)
+	Check(not Buttons(), "off: no buttons on the card")
+	P.controls.rollTakeOver:Click()
+	Check(db.rollTakeOver == true and Buttons() and select(2, P.At()) == 2, "Replace the game's roll window: the picture has the buttons")
+	Check(S.card.bar:IsShown(), "...and the time left")
+	Check(At(2, 5) == "add" and not Buttons(), "...you've picked: no buttons")
+	Check(At(2, 1, { rollShowPartyRare = "off" }) == "add" and Buttons(), "Rare on Off, yours to pick: a card")
+	Check(At(2, 5) == "off", "...picked: none")
+	db.rollShowPartyRare = "all"
+	P.controls.rollTakeOver:Click()
+	Check(db.rollTakeOver == false and not Buttons(), "...off again")
 
 	-- Which item, and its place: the quality last touched, faint with no card, inside the picture.
 	db.rollShowPartyUncommon, db.rollShowPartyLegendary = "all", "all"

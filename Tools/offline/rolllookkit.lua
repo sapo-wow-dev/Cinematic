@@ -1,4 +1,4 @@
--- /cine debug rolllook's page step (Dev/RollLookTest.lua) run through offline: to DONE with no fail, your settings back
+-- /cine debug rolllook's page and takeover steps (Dev/RollLookTest.lua) run through offline: to DONE with no fail, your settings back
 -- after it, and a test that can fail: a page that never plays its roll.
 --   python -I Tools/offline/run.py Tools/offline/rolllookkit.lua [forever|retail] < /dev/null
 -- luacheck: push ignore 111 112 113 121 122
@@ -55,11 +55,11 @@ ns.OpenOptions = function(page, ...)
 end
 
 local stuck = false
-local function Go(what, wantFails)
+local function Go(what, wantFails, step)
 	shots = 0
 	local was = {}
 	for key, value in pairs(ns.db) do if type(value) ~= "table" then was[key] = value end end
-	ns.HandleSlash("debug rolllook page")
+	ns.HandleSlash("debug rolllook " .. (step or "page"))
 	local till = now + 300
 	while now < till and ns.TestKit.Running() do
 		now = now + 0.05
@@ -97,6 +97,12 @@ local function Go(what, wantFails)
 end
 ns.db.rollLook, ns.db.rollShowPartyRare = "plain", "winner" -- (settings of your own, to find again)
 Go("as it should be", 0)
+-- (In place of the game's roll window: its four frames and its roll calls stood in for.)
+for i = 1, 4 do _G["GroupLootFrame" .. i] = CreateFrame("Frame", nil, UIParent) _G["GroupLootFrame" .. i]:Hide() end
+UIParent.IsEventRegistered = function() return true end
+RollOnLoot, GetLootRollItemInfo = function() end, function() end
+GetLootRollItemLink, GetLootRollTimeLeft = function() end, function() return 0 end
+Go("in place of the game's roll window", 0, "takeover")
 stuck = true
 Go("a roll that never plays out", 1)
 print(fails == 0 and "PASS all" or ("FAIL " .. fails))

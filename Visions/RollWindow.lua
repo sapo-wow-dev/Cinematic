@@ -22,6 +22,11 @@ if not ns.hasRollWindow then
 	return
 end
 
+-- (In place of the game's roll window, rollTakeOver: RollButtons.lua, right after
+-- this file, fills it with its functions; .on while the rolls are ours.)
+local Pick = { on = false }
+ns.RollPick = Pick
+
 local WIDTH = 280
 local ICON = 34
 local ROW = 16
@@ -930,6 +935,7 @@ local function NewCard(index, parent)
 	end)
 	-- Its own x: don't care about this one, away it goes. Dragging any moves them all.
 	local close = CloseButton(card, function() DismissCard(card) end)
+	card.picture = parent ~= nil
 	if not parent then
 		DragStack(card)
 		card.dock = DockButton(card, close) -- (shown on the top panel only: Layout)
@@ -976,6 +982,38 @@ function LOOT.NameRight(card, inset)
 	if card.nameBox then
 		card.nameBox:SetPoint("TOPRIGHT", card, "TOPRIGHT", inset + 6, -10)
 	end
+end
+
+-- ...its room now: clear of Need, Greed and Pass while they're on it (the name
+-- on two lines then, as in the game's window), else of the x and the dock
+-- button. Set only as it changes.
+function LOOT.FitName(card, classic)
+	local choosing = card.pickRoll ~= nil
+	local inset = -(INSET + (choosing and Pick.WIDTH + 6 or (card.dockTop and 44 or 20) + (classic and 4 or 0)))
+	if card.nameInset == inset then return end
+	card.nameInset = inset
+	-- (Two lines: a spot of their own size, filled from its top. Hung by its left
+	-- and right as the one line is, a long name sat a line too low on Classic's
+	-- card, run q2ac8.)
+	local item = card.item
+	item:ClearAllPoints()
+	item:SetSize(0, 0)
+	if classic then
+		item:SetPoint("TOPLEFT", card, "TOPLEFT", 61, choosing and -13 or -15)
+	else
+		item:SetPoint("TOPLEFT", card.frame, "TOPRIGHT", 9, -3)
+	end
+	LOOT.NameRight(card, inset)
+	if choosing then
+		local point, to, toPoint, x, y = item:GetPoint(1)
+		item:ClearAllPoints()
+		item:SetPoint(point, to, toPoint, x, y)
+		item:SetSize((classic and LOOT.W - 61 or CARD_W - INSET - ICON - 10) + inset, 33)
+	end
+	item:SetJustifyV(choosing and "TOP" or "MIDDLE")
+	item:SetWordWrap(choosing)
+	if item.SetMaxLines then item:SetMaxLines(choosing and 2 or 1) end
+	card.status:SetShown(not choosing)
 end
 
 forgetCast = function() LOOT.cast = nil end
@@ -1048,7 +1086,7 @@ local function StyleCard(card, look)
 	card.close:SetPoint("TOPRIGHT", classic and -3 or -5, classic and -3 or -5)
 	LOOT.Close(card.close, classic)
 	-- (Both item lines' right ends: Layout's again, by the look's room.)
-	card.dockTop = nil
+	card.dockTop, card.nameInset = nil, nil
 	card.passed:SetWidth((classic and LOOT.W or CARD_W) - 2 * (classic and CLASSIC_X + 4 or INSET))
 	card.track:ClearAllPoints()
 	card.bar:ClearAllPoints()
@@ -1223,7 +1261,7 @@ end
 -- taken as over. (Its time can't be told? Three minutes from when it came up.)
 local OVERDUE = 5
 local function CheckOverdue(drop, now)
-	if Done(drop.info) or not drop.encounterID then
+	if Pick.Check(drop, now) or Done(drop.info) or not drop.encounterID then
 		return
 	end
 	drop.seenAt = drop.seenAt or now
@@ -1304,7 +1342,12 @@ local function FillCard(card, drop)
 	card.icon:SetTexture(info.testIcon or ItemIcon(info.itemHyperlink))
 	-- (Plain, while you choose: the game's roll frame has the icon and name, so
 	-- just the name, small. Classic always shows its icon: the user, 2026-12-21.)
-	local compact = not classic and YourChoiceDue(info)
+	-- (Yours to pick on right here, in place of the game's window: its icon and
+	-- name, and the buttons.)
+	local choosing = Pick.Dress(card, drop.roll)
+	LOOT.FitName(card, classic)
+	local own = drop.rollID or drop.roll
+	local compact = not classic and not own and YourChoiceDue(info)
 	card.icon:SetShown(not compact)
 	card.frame:SetShown(not compact)
 	card.hover:SetShown(not compact)
@@ -1317,7 +1360,8 @@ local function FillCard(card, drop)
 		card.status:SetPoint("TOPLEFT", card.item, "BOTTOMLEFT", 0, -5)
 	end
 	card.status:SetPoint("RIGHT", card, "RIGHT", -(INSET + (card.dockTop and 44 or 20) + (classic and 4 or 0)), 0) -- (clear of the x, and the dock button on the top panel)
-	card.item:SetText(ItemText(info.itemHyperlink) or "")
+	local many = choosing and drop.roll.count > 1 and " x" .. drop.roll.count or ""
+	card.item:SetText((ItemText(info.itemHyperlink) or "") .. many)
 	card.itemSmall:SetText(ItemText(info.itemHyperlink) or "")
 	card.frame:SetColorTexture(r, g, b, 0.9)
 	BorderColor(card, r, g, b, done and 0.5 or 1)
@@ -1393,12 +1437,18 @@ local function FillCard(card, drop)
 	end
 	if info.winner and not winner then
 		card.status:SetText("|cffffd100" .. L["Rolling..."] .. "|r")
+	elseif drop.myRoll and not done then
+		-- (your Need's number, told before the rest: green while it's the best)
+		card.status:SetText((drop.myWin and "|cff40ff40" or "|cffff5a4a") .. L["You rolled %d"]:format(drop.myRoll) .. "|r")
 	else
-		card.status:SetText(StatusText(info, chosen, total))
+		card.status:SetText((total > 0 or done) and StatusText(info, chosen, total) or "")
 	end
 
 	-- (not while the game's roll frame is up for you: it has its own)
-	local gone = not Done(info) and not YourChoiceDue(info) and TimeGone(info)
+	local gone = not Done(info) and (own or not YourChoiceDue(info))
+	if gone then
+		if choosing and not drop.roll.sample then gone = Pick.Gone(drop.roll) else gone = TimeGone(info) end
+	end
 	card.track:SetShown(gone and true or false)
 	card.bar:SetShown(gone and gone < 1 or false)
 	if card.castOn then
@@ -1548,7 +1598,11 @@ Layout = function()
 			local x = classic and (CARD_W - LOOT.W) / 2 or 0
 			card:ClearAllPoints()
 			card:SetPoint("TOPLEFT",
-				x + (i > PER_COLUMN and (CARD_W + GAP) * (RollPlace() == "left" and -1 or 1) or 0), y)
+				x + (i > PER_COLUMN and (CARD_W + GAP) * (RollPlace() == "left" and not Pick.on and -1 or 1) or 0), y)
+			-- (Another item under the mouse than a moment ago: RollButtons.lua's Click waits.)
+			if card.atY ~= y or card.key ~= drop.key then
+				card.atY, card.movedAt = y, GetTime()
+			end
 			if card.key ~= drop.key then
 				card.fadeOut:Stop() -- (a panel moving up to fill a gap isn't the one that faded)
 				card.key = drop.key
@@ -1566,11 +1620,12 @@ Layout = function()
 			-- it. Set only as it changes: Layout runs ten times a second in a roll.)
 			if card.dock then
 				-- (Not in the welcome window's demo: it changes a real setting.)
-				local top, docked = i == 1 and not ns.rollDemoSpot, RollPlace() ~= "separate"
+				-- (Nor in place of the game's window: nothing to dock to.)
+				local top, docked = i == 1 and not ns.rollDemoSpot and not Pick.on, RollPlace() ~= "separate"
 				if card.dockTop ~= top then
 					card.dockTop = top
 					card.dock:SetShown(top)
-					LOOT.NameRight(card,-(INSET + (top and 44 or 20) + (classic and 4 or 0)))
+					LOOT.FitName(card, classic)
 				end
 				if top and card.dock.docked ~= docked then
 					card.dock.docked = docked
@@ -1608,6 +1663,7 @@ Layout = function()
 			window.placedX = nil -- (placed again next tick, and kept clear of the bars: Place)
 		end
 	end
+	if Pick.on then Pick.Cover() end
 end
 
 -- Where our panels go, in UIParent's units (top centre): just under the
@@ -1675,9 +1731,10 @@ local halfWidth -- half the game's roll frames' width, last seen
 -- How far right of the game's roll frames' centre ours sit with rollPlace
 -- "right" (their tops level, ours just past their right edge), left of it
 -- with "left"; else 0.
+-- (In place of the game's window, rollTakeOver: right where its frames are.)
 local function BesideShift()
 	local place = RollPlace()
-	if place ~= "right" and place ~= "left" then
+	if Pick.on or place ~= "right" and place ~= "left" then
 		return 0
 	end
 	local half = halfWidth
@@ -1698,7 +1755,7 @@ local function RollsTop()
 		if boxX then
 			offsetX, offsetY = lastX - boxX, lastTop - boxTop
 		end
-		if BesideShift() ~= 0 then
+		if Pick.on or BesideShift() ~= 0 then
 			return lastX + BesideShift(), top
 		end
 		return lastX, bottom - (window and window.gap or GAP)
@@ -1838,7 +1895,7 @@ function ns.RollPanelBottom()
 	local uiScale = UIParent:GetEffectiveScale()
 	local scale = window:GetEffectiveScale() / (uiScale > 0 and uiScale or 1)
 	height, width = height * scale, width * scale
-	local beside = BesideShift() ~= 0
+	local beside = Pick.on or BesideShift() ~= 0
 	local x, top
 	local left, right, framesTop, framesBottom = RollFramesBox()
 	if left then
@@ -1865,6 +1922,7 @@ local function Close()
 		window.liftHeight = nil
 	end
 	EndHeld()
+	Pick.Closed()
 end
 
 ---------------------------------------------------------------------------
@@ -1932,7 +1990,10 @@ local function HookRollFrames()
 		end
 		if not hooked[frame] then
 			hooked[frame] = true
-			ns.TimedHookScript("Visions/RollWindow.lua", frame, "OnShow", function() frameShown = true end)
+			ns.TimedHookScript("Visions/RollWindow.lua", frame, "OnShow", function()
+				frameShown = true
+				if Pick.on then Pick.Cover() end
+			end)
 		end
 	end
 end
@@ -2028,9 +2089,13 @@ local function OnUpdate(self, delta)
 	for _, card in ipairs(cards) do -- (the second column's outside the window)
 		hovered = hovered or (card:IsShown() and card:IsMouseOver())
 	end
+	local leaving
 	for _, drop in ipairs(shown) do
 		CheckOverdue(drop, now)
-		if Settled(drop) then
+		if drop.leaving then
+			-- (only there for its buttons, and picked: gone, not from under the mouse)
+			if not hovered then leaving = leaving or drop.key end
+		elseif Settled(drop) and not drop.roll then
 			-- (each goes a while after it's settled; not while you're pointing at them)
 			drop.settledAt = hovered and now or drop.settledAt or now
 			if not pinned and now - drop.settledAt > LINGER then
@@ -2042,6 +2107,7 @@ local function OnUpdate(self, delta)
 			busy = true
 		end
 	end
+	if leaving then Remove(leaving) end
 	if busy or hovered then
 		if self.fadeOut:IsPlaying() then
 			self.fadeOut:Stop()
@@ -2250,8 +2316,14 @@ local function Seen(encounterID, lootListID, info)
 	local key = Key(encounterID, lootListID)
 	local _, drop = Find(key)
 	local why
+	if not drop and Pick.on then drop = Pick.Claim(key, encounterID, lootListID, info) end
 	if drop then
 		drop.info = info
+		Pick.Refreshed(drop)
+		if drop.leaving then
+			if not Pick.Keep(drop) then return end
+			drop.leaving = nil
+		end
 		why = "refreshed"
 	elseif dismissed[key] then
 		why = "skipped: closed by hand"
@@ -2266,10 +2338,15 @@ local function Seen(encounterID, lootListID, info)
 	end
 	if why == "add" then
 		waiting[key] = nil
-		table.insert(shown, 1, { key = key, encounterID = encounterID, lootListID = lootListID, info = info,
-			instant = WinnerOnly(info) or nil })
-		for i = #shown, Panels() + 1, -1 do
-			shown[i] = nil
+		-- (In place of the game's window: under the others, so none with buttons moves.)
+		table.insert(shown, Pick.on and #shown + 1 or 1, { key = key, encounterID = encounterID, lootListID = lootListID,
+			info = info, instant = WinnerOnly(info) or nil })
+		if Pick.on then
+			Pick.Trim(Panels())
+		else
+			for i = #shown, Panels() + 1, -1 do
+				shown[i] = nil
+			end
 		end
 		why = "added"
 	end
@@ -2299,6 +2376,24 @@ local function AllEncounters()
 	return ok and type(infos) == "table" and infos or {}
 end
 
+-- What RollButtons.lua works with.
+Pick.shown, Pick.NO_ROLL = shown, NO_ROLL
+Pick.Enabled, Pick.Competing, Pick.Panels, Pick.Done = Enabled, Competing, Panels, Done
+Pick.Key, Pick.ListID, Pick.Find, Pick.AllEncounters = Key, ListID, Find, AllEncounters
+Pick.Show, Pick.Layout = Show, Layout
+function Pick.Up() return window ~= nil and window:IsShown() end
+function Pick.Busy() return testing ~= nil or held ~= nil end
+-- Whether the page's rules keep a card once you've picked on it.
+function Pick.Keep(drop)
+	local info = drop.info
+	if not QualityWanted(info) then return false end
+	if WinnerOnly(info) and not Done(info) then
+		waiting[drop.key] = true
+		return false
+	end
+	return Wanted(info)
+end
+
 local watcher = CreateFrame("Frame")
 watcher:SetScript("OnEvent", function(_, event, encounterID, lootListID)
 	-- (Off: nothing at all, first: a roll starting scanned the loot history,
@@ -2321,6 +2416,8 @@ watcher:SetScript("OnEvent", function(_, event, encounterID, lootListID)
 			tostring(encounterID), open)) -- (on: asked above, Audit 2026-11-25)
 		-- (the game's roll frame up a moment in? Not: another addon has it)
 		HookRollFrames()
+		if testing and ns.Setting("rollTakeOver") then Close() end -- (the samples make way for the buttons)
+		Pick.Start(encounterID, lootListID) -- (its rollID and how long it's up)
 		C_Timer.After(0.5, function()
 			local was = takenOver
 			takenOver = not AnyRollFrameShown()
@@ -2329,6 +2426,7 @@ watcher:SetScript("OnEvent", function(_, event, encounterID, lootListID)
 				ns.Log("rolls", takenOver and "no game roll frame shown: another addon has the rolls"
 					or "game roll frames show again")
 			end
+			if takenOver ~= was then Pick.Refresh() end
 			if Competing() and not pinned and not testing then
 				Close()
 			end
@@ -2381,6 +2479,7 @@ function ns.ToggleRollWindow()
 	end
 	pinned = true
 	Show()
+	Pick.Refresh() -- (a roll still to pick on: back on it)
 end
 
 -- /cine debug rolls: Roll Vision's settings, the window, the game's roll
@@ -2409,6 +2508,8 @@ function ns.RollDebug()
 		end
 	end
 	Say("game roll frames up: " .. (#frames > 0 and table.concat(frames, ", ") or "none"))
+	Say(("in place of the game's roll window: setting %s, now %s, %d roll(s) to pick on"):format(
+		tostring(ns.Setting("rollTakeOver")), tostring(Pick.on), Pick.Open()))
 	Say(("another roll addon: %s; Fade if another addon competes %s"):format(tostring(Competitor() or "none"),
 		ns.Setting("rollFade") and "on" or "off"))
 	local encounters = AllEncounters()
@@ -2452,6 +2553,7 @@ function ns.RefreshRollWindow()
 		window.placedX = nil -- (put again: under or beside the game's frames)
 		window.liftHeight = nil -- (and the game's frames lifted again for Down, Layout)
 	end
+	Pick.Refresh()
 end
 
 ---------------------------------------------------------------------------
@@ -2533,7 +2635,18 @@ function ns.TestRollWindow(force)
 				info.rollInfos[#info.rollInfos + 1] = { playerName = player.name, playerClass = player.class,
 					isSelf = player.isSelf, state = NO_ROLL }
 			end
-			table.insert(shown, 1, { key = "test" .. d, info = info, choices = choices[d] })
+			local drop = { key = "test" .. d, info = info, choices = choices[d] }
+			if Pick.on then -- (yours to press, on nothing real)
+				drop.roll = Pick.Sample(function(kind)
+					local you = info.rollInfos[#info.rollInfos]
+					local name = Pick.STATE[kind]
+					you.state = name == "NEED" and NEED or name == "GREED" and GREED or name == "TRANSMOG" and TRANSMOG or PASS
+					info.playerRollState = you.state
+					drop.roll, drop.rollID, drop.youPicked = nil, 0, true
+					Layout()
+				end)
+			end
+			table.insert(shown, 1, drop)
 		end
 	end
 	-- (Items shown at once, as real drops are cut.)
@@ -2547,14 +2660,26 @@ function ns.TestRollWindow(force)
 		if testing ~= run then
 			return
 		end
+		-- (With the buttons on them, your turn waits for you, till the time's nearly up.)
+		if step == #players - 1 and GetTime() - now < 11 then
+			for _, drop in ipairs(shown) do
+				if drop.roll then
+					C_Timer.After(0.3, Tick)
+					return
+				end
+			end
+		end
 		step = step + 1
 		local any = false
 		for _, drop in ipairs(shown) do
 			local roll = drop.info.rollInfos[step]
 			if roll then
-				roll.state = drop.choices[step] or PASS
+				if not (roll.isSelf and drop.youPicked) then
+					roll.state = drop.choices[step] or PASS
+				end
 				if roll.isSelf then
 					drop.info.playerRollState = roll.state
+					if drop.roll then drop.roll, drop.rollID = nil, 0 end
 				end
 				any = true
 			end
@@ -2724,9 +2849,11 @@ do
 			tag:SetTextColor(0.31, 0.71, 1)
 			outline.tag = tag
 		end
-		-- (Edit Mode closes it itself: no Done.)
+		-- (Edit Mode closes it itself: no Done. In place of the game's roll window
+		-- there are no sides to it: only dragging.)
 		done:SetShown(not editMode)
-		bar:SetWidth(bar.bodyWidth + (editMode and 2 or 62))
+		for _, button in ipairs(bar.sides) do button:SetShown(not Pick.on) end
+		bar:SetWidth((Pick.on and 0 or bar.bodyWidth) + (editMode and 2 or 62))
 		outline.tag:SetText(editMode and ns.EditModeName(L["Drag me"]) or L["Drag me"])
 		bar:Show()
 		outline:Show()
@@ -2908,6 +3035,10 @@ local function At(scene, t)
 		info.winner = rolled and drop.winnerRoll or nil
 		info.allPassed = rolled and not drop.winnerRoll or nil
 		info.playerRollState = drop.selfRoll and drop.selfRoll.state or nil
+		-- (your buttons on it, till you pick)
+		drop.rollID = asking.Get("rollTakeOver") and drop.selfRoll and 0 or nil
+		if drop.rollID then drop.sample = drop.sample or Pick.Sample() end
+		drop.roll = drop.rollID and drop.selfRoll.state == NO_ROLL and drop.sample or nil
 	end
 end
 
@@ -2916,7 +3047,8 @@ function ns.MakeRollScene(parent)
 	local scenes = { Party = Scene("Party", you), Raid = Scene("Raid", you) }
 	local ctx = { Get = function(key) return ns.GetDB()[key] end, raid = false } -- (as saved: with the page off too)
 	-- (still: its roll won, or still being rolled on, the time bar about half gone.)
-	local S = { WIDTH = CARD_W, SECONDS = GONE_AT + 0.3, WON = ROLL_AT + 1, TIMED = 3.6 }
+	-- (CHOOSE: one pick in, yours still to come.)
+	local S = { WIDTH = CARD_W, SECONDS = GONE_AT + 0.3, WON = ROLL_AT + 1, TIMED = 3.6, CHOOSE = 1 }
 	local card = NewCard(1, parent)
 	card:SetPoint("TOP", parent, "TOP", 0, 0)
 	card:EnableMouse(false)
@@ -2925,12 +3057,15 @@ function ns.MakeRollScene(parent)
 
 	-- Asked at each moment up to the last, as Seen would have been.
 	local function Decide(scene, drop, moments, t)
-		local call, waitingFor
+		local call, waitingFor, forced
 		for e = 1, moments do
 			At(scene, scene.times[e])
 			if scene.times[e] >= GONE_AT then
 				call = "gone"
-			elseif call ~= "add" then
+			elseif drop.roll then
+				call, forced = "add", true -- (yours to pick on, in place of the game's window: always a card)
+			elseif call ~= "add" or forced then
+				forced = nil
 				call = NewDropCall(drop.info, waitingFor)
 				if call == "wait" then waitingFor = true elseif call ~= "off" then waitingFor = nil end
 			end

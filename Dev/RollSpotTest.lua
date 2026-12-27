@@ -703,5 +703,56 @@ ns.TestKit.Define({
 			end
 			DockClicks(r, box)
 		end },
+		-- (2026-12-27, a player's wish: need / greed / pass on Roll Vision's own
+		-- cards, the game's roll frames out of sight. Does the game take the calls
+		-- from us? Asked with a roll that doesn't exist, so nothing is rolled on.)
+		{ key = "takeover", title = "may Cinematic roll for you: the game's roll calls, with a made-up roll", handsOff = true, seconds = 4,
+			run = function(r)
+			local active = _G.GetActiveLootRollIDs and _G.GetActiveLootRollIDs() or {}
+			if #active > 0 then return r:Skip("a real roll is up: not touching it") end
+			local FAKE = 990001
+			local caught = {}
+			local watch = CreateFrame("Frame")
+			watch:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+			watch:RegisterEvent("ADDON_ACTION_BLOCKED")
+			watch:SetScript("OnEvent", function(_, event, addon, fn)
+				caught[#caught + 1] = ("%s %s %s"):format(event, tostring(addon), tostring(fn))
+			end)
+			r:Log("in a fight: " .. tostring(InCombatLockdown()))
+			for _, call in ipairs({ { "RollOnLoot", FAKE, 0 }, { "ConfirmLootRoll", FAKE, 0 }, { "GetLootRollItemInfo", FAKE },
+				{ "GetLootRollItemLink", FAKE }, { "GetLootRollTimeLeft", FAKE } }) do
+				local fn = _G[call[1]]
+				if type(fn) ~= "function" then
+					r:Fail(call[1] .. " is not on this client")
+				else
+					local before = #caught
+					local ok, answer = pcall(fn, call[2], call[3])
+					r:Sleep(0.3)
+					r:Log(("%s: ran %s, answer %s"):format(call[1], tostring(ok), tostring(answer)))
+					r:Verdict(#caught == before, ("the game lets us call %s%s"):format(call[1],
+						#caught > before and (" (" .. caught[#caught] .. ")") or ""))
+				end
+			end
+			-- (Out of sight: see-through and no mouse, so they come back at once.)
+			for i = 1, 4 do
+				local frame = _G["GroupLootFrame" .. i]
+				if not frame then
+					r:Fail("no GroupLootFrame" .. i)
+				else
+					local before, alpha, mouse = #caught, frame:GetAlpha(), frame:IsMouseEnabled()
+					r:Log(("GroupLootFrame%d: protected %s, alpha %s, mouse %s, Need button %s"):format(i,
+						tostring(frame:IsProtected()), tostring(alpha), tostring(mouse),
+						tostring(frame.LootButtonContainer and frame.LootButtonContainer.NeedButton ~= nil)))
+					frame:SetAlpha(0)
+					frame:EnableMouse(false)
+					local hidden = frame:GetAlpha() == 0 and not frame:IsMouseEnabled()
+					frame:SetAlpha(alpha)
+					frame:EnableMouse(mouse)
+					r:Verdict(hidden and #caught == before, ("GroupLootFrame%d can be put out of sight"):format(i))
+				end
+			end
+			watch:UnregisterAllEvents()
+			for _, line in ipairs(caught) do r:Log("caught: " .. line) end
+		end },
 	},
 })
