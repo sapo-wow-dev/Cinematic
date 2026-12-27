@@ -222,6 +222,73 @@ if cvars.nameplateMaxDistance == "80" then
 else
 	Check(false, "Graphics Boost didn't take the setting: " .. tostring(cvars.nameplateMaxDistance))
 end
+-- (Yours noted as a slider first moves, and put back by a reset.)
+local NPCS, PLAYERS = "nameplateMaxDistance", "nameplatePlayerMaxDistance"
+local function Fresh(boostOn, boostYards)
+	db.graphicsPlusPlateDistanceOn = false
+	ns.ApplyGraphicsPlus()
+	ns.chardb.renderNotes = nil
+	cvars[NPCS], cvars[PLAYERS] = "60", "55"
+	db.graphicsPlusPlateDistanceOn, db.graphicsPlusPlateDistance = boostOn, boostYards
+	ns.ApplyGraphicsPlus()
+end
+Fresh(false)
+W.PutBackRender()
+Check(cvars[NPCS] == "60" and cvars[PLAYERS] == "55", "never moved: a reset writes nothing")
+W.SetRender(NPCS, 40) W.SetRender(NPCS, 30) W.SetRender(PLAYERS, 80)
+W.PutBackRender()
+Check(cvars[NPCS] == "60" and cvars[PLAYERS] == "55", "moved twice: the reset puts the first back, each its own")
+Check(ns.chardb.renderNotes == nil, "and nothing's left noted")
+W.SetRender(NPCS, 40) W.SetRender(NPCS, 60)
+Check(ns.chardb.renderNotes[NPCS] == nil, "moved back to yours: nothing noted")
+W.SetRender(NPCS, 40)
+cvars[NPCS] = "70"
+W.PutBackRender()
+Check(cvars[NPCS] == "70", "changed elsewhere since: left alone")
+W.SetRender(NPCS, 40) cvars[NPCS] = "75" W.SetRender(NPCS, 35)
+W.PutBackRender()
+Check(cvars[NPCS] == "75", "changed elsewhere, then moved again: the newer one is yours")
+Fresh(false)
+W.SetRender(NPCS, 40)
+local mine = ns.chardb
+ns.chardb = {}
+W.PutBackRender()
+Check(cvars[NPCS] == "40", "another character's reset leaves this one's")
+ns.chardb = mine
+W.PutBackRender()
+Check(cvars[NPCS] == "60", "this one's own puts it back")
+Fresh(true, 80)
+W.SetRender(NPCS, 50)
+W.PutBackRender()
+Check(cvars[NPCS] == "80" and db.graphicsPlusPlateDistance == 80, "Graphics Boost holding it: its slider back")
+db.graphicsPlusPlateDistanceOn = false
+ns.ApplyGraphicsPlus()
+Check(cvars[NPCS] == "60", "and off, the game's own")
+Fresh(false, 80)
+W.SetRender(NPCS, 40)
+db.graphicsPlusPlateDistanceOn = true
+ns.ApplyGraphicsPlus()
+W.PutBackRender()
+Check(cvars[NPCS] == "80", "moved, then Graphics Boost on: a reset leaves what it holds")
+db.graphicsPlusPlateDistanceOn = false
+ns.ApplyGraphicsPlus()
+Check(cvars[NPCS] == "60", "and once it's off, yours from before the slider, not ours")
+Fresh(false)
+W.SetRender(PLAYERS, 40)
+local owed
+local makeFrame = ns.TimedFrame
+ns.TimedFrame = function(...)
+	owed = makeFrame(...)
+	return owed
+end
+locked = true
+W.PutBackRender()
+Check(cvars[PLAYERS] == "40" and owed ~= nil, "reset in a fight: not yet")
+locked = false
+ns.TimedFrame = makeFrame
+if owed then owed:GetScript("OnEvent")(owed, "PLAYER_REGEN_ENABLED") end
+Check(cvars[PLAYERS] == "55", "and put back once it's over")
+W.SetRender(PLAYERS, 40)
 locked = true
 Check(not W.SetRender("nameplatePlayerMaxDistance", 90) and cvars.nameplatePlayerMaxDistance == "40", "not in a fight")
 print(("%d passed, %d failed (%s)"):format(good, bad, client))

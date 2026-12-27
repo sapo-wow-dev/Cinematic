@@ -333,7 +333,7 @@ write | Effects.lua | if tonumber(now) == old and default then pcall(SetCVar, na
 write | Graphics.lua | SetCVar(cvar, value) | player Graphics+ sliders (graphicsleavematrix.lua); the bad weather view distance: hold
 write | Options.lua | if not ns.CVarFightStops(cvar) then pcall(SetCVar, cvar, "1") end | player the off card's own button, after its ask box (the user OK 2026-12-19)
 write | Options.lua | pcall(SetCVar, game.cvar, "0") | player the Your game options box's own untick, after its ask box (the user OK 2026-12-19)
-write | Plates/PlateWithin.lua | SetCVar(cvar, tostring(yards)) | player the Nameplates page's Render distance slider: your own game setting, meant to stay
+write | Plates/PlateWithin.lua | SetCVar(cvar, tostring(yards)) | player the Nameplates page's Render distance slider: your own game setting, stays till a reset puts yours back (platewithin.lua)
 write | Profiles/Profiles.lua | SetCVar(cvar, want) | own cvarputbackmatrix.lua:profileswitch
 write | Profiles/Profiles.lua | SetCVar(switch.cvar, "0") | own cvarputbackmatrix.lua:profileswitch
 write | Profiles/Profiles.lua | if Marks()[switch.turnedOn] and GetCVar(switch.cvar) == "1" then SetCVar(switch.cvar, "0") end | own cvarputbackmatrix.lua:profileswitch

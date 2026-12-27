@@ -141,6 +141,10 @@ function W.State(unit) return levels[unit], goals[unit], on, frame:IsShown(), ti
 -- Render distance, on the Nameplates page's Settings tab: the game's own two settings, which its options don't show. Kept
 -- by the game for each character, locked in a fight. NPCs' is also Graphics Boost's Nameplate distance: while that is on
 -- it holds the setting, so the slider here moves it.
+-- Yours is noted per character as a slider first moves (CinematicCharDB.renderNotes: [setting] = { before, ours };
+-- "boost" for Graphics Boost's slider moved from here) and put back by the page's reset or Cinematic's own. Changed
+-- elsewhere since (the console, Graphics Boost's page): that's yours now, and left alone.
+-- Cost: only as a slider moves or on a reset; one small table a setting, kept.
 W.RENDER = { NPCs = "nameplateMaxDistance", Players = "nameplatePlayerMaxDistance" }
 W.RENDER_MIN, W.RENDER_MAX, W.RENDER_STEP = 10, 100, 5
 local function BoostHolds(cvar)
@@ -148,6 +152,24 @@ local function BoostHolds(cvar)
 		and ns.Setting("graphicsPlus") and ns.Setting("graphicsPlusPlateDistanceOn") and true or false
 end
 function W.GetRender(cvar) return tonumber(GetCVar(cvar)) end
+local function WriteRender(cvar, yards)
+	SetCVar(cvar, tostring(yards))
+	ns.cvarsWrittenBy = ns.cvarsWrittenBy or {}
+	ns.cvarsWrittenBy[cvar:lower()] = "Nameplates page: Render distance"
+end
+-- was: before this move (false: Graphics Boost's slider never moved); now: what was kept of it.
+local function Note(id, was, now)
+	local char = ns.chardb
+	if type(char) ~= "table" then return end
+	char.renderNotes = char.renderNotes or {}
+	local note = char.renderNotes[id]
+	if not note or note.ours ~= was then
+		note = { before = was }
+		char.renderNotes[id] = note
+	end
+	note.ours = now
+	if note.before == now then char.renderNotes[id] = nil end
+end
 function W.RenderDefault(cvar)
 	local Default = C_CVar and C_CVar.GetCVarDefault or GetCVarDefault
 	return Default and tonumber(Default(cvar))
@@ -156,12 +178,49 @@ end
 function W.SetRender(cvar, yards)
 	if InCombatLockdown() or GetCVar(cvar) == nil then return false end
 	if BoostHolds(cvar) then
+		Note("boost", ns.db.graphicsPlusPlateDistance or false, yards)
 		ns.db.graphicsPlusPlateDistance = yards
 		ns.ApplyGraphicsPlus()
 	else
-		SetCVar(cvar, tostring(yards))
-		ns.cvarsWrittenBy = ns.cvarsWrittenBy or {}
-		ns.cvarsWrittenBy[cvar:lower()] = "Nameplates page: Render distance"
+		local was = W.GetRender(cvar)
+		WriteRender(cvar, yards)
+		Note(cvar, was, W.GetRender(cvar)) -- (as the game kept it: it may cap one)
 	end
 	return W.GetRender(cvar) == yards
+end
+-- Yours back, for the resets. In a fight the game won't take it: once it's over.
+local waiting
+function W.PutBackRender()
+	local char = ns.chardb
+	local notes = type(char) == "table" and char.renderNotes
+	if not notes then return end
+	if InCombatLockdown() then
+		if not waiting then
+			waiting = ns.TimedFrame("Plates/PlateWithin.lua")
+			waiting:SetScript("OnEvent", function(self)
+				self:UnregisterAllEvents()
+				W.PutBackRender()
+			end)
+		end
+		waiting:RegisterEvent("PLAYER_REGEN_ENABLED")
+		return
+	end
+	char.renderNotes = nil
+	local boost = notes.boost
+	if boost and ns.db.graphicsPlusPlateDistance == boost.ours then
+		ns.db.graphicsPlusPlateDistance = boost.before or nil
+	end
+	for _, cvar in pairs(W.RENDER) do
+		local note = notes[cvar]
+		if note then
+			-- (Held by Graphics Boost: ours is what it would put back, so yours goes there.)
+			local held = char.graphicsPlusSaved
+			if held and held[cvar] ~= nil then
+				if tonumber(held[cvar]) == note.ours then held[cvar] = tostring(note.before) end
+			elseif note.before and W.GetRender(cvar) == note.ours then
+				WriteRender(cvar, note.before)
+			end
+		end
+	end
+	if boost and ns.ApplyGraphicsPlus then ns.ApplyGraphicsPlus() end
 end

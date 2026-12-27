@@ -1363,6 +1363,8 @@ function ns.ResetAddon(settingsOnly)
 	-- The game's own settings put back first: Graphics+'s and those held for
 	-- a feature (savedCVars). Wiped unrestored, ours stayed written for good
 	-- and Graphics+ took them for the game's own.
+	-- (The render distances first: one Graphics+ holds goes back through its note.)
+	if ns.PlateWithin then ns.PlateWithin.PutBackRender() end
 	if ns.GraphicsPlusPutBack then ns.GraphicsPlusPutBack() end
 	-- (Every set holding one let go first, as the safety stop does: the
 	-- last to let go writes yours. Left held, the reload's logout let go of

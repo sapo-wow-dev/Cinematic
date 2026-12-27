@@ -153,6 +153,22 @@ for _, prefix in ipairs({ "nameService", "plateService" }) do
 		end
 	end
 end
+-- (Nameplates' Render distance: the game's own setting, yours back by the page's own Reset page, another page's leaving it.)
+do
+	local W, get, set = ns.PlateWithin, GetCVar, SetCVar
+	local own = { [W.RENDER.NPCs] = "60", [W.RENDER.Players] = "55" }
+	GetCVar = function(name) if own[name] then return own[name] end return get(name) end -- luacheck: ignore 121
+	SetCVar = function(name, value, ...) if own[name] then own[name] = tostring(value) else return set(name, value, ...) end end -- luacheck: ignore 121
+	local was, Reset = Settings(), StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept
+	W.SetRender(W.RENDER.NPCs, 40)
+	W.SetRender(W.RENDER.Players, 90)
+	Reset(nil, ns.showPages["HUD:minimap"].content)
+	Check(own[W.RENDER.NPCs] == "40" and own[W.RENDER.Players] == "90", "another page's Reset page leaves the render distances")
+	Reset(nil, ns.showPages.Nameplates.content)
+	Check(own[W.RENDER.NPCs] == "60" and own[W.RENDER.Players] == "55", "Nameplates' Reset page puts your render distances back")
+	PutBack(was)
+	GetCVar, SetCVar = get, set -- luacheck: ignore 121
+end
 -- 5. What a page answers for (Reset page, the profiles' modules): a line's old switch, the minimap's parts even where the game
 --    hasn't them up yet, the tooltips' old list. (Missing till the commit's own check found it, 2026-12-26.)
 local owned = ns.PageSettings()

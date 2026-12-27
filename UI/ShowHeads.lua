@@ -752,7 +752,9 @@ local function Build(P, page)
 			for _, each in ipairs(render) do
 				local cvar = each[1]
 				body:Slide(each[2], { min = ns.PlateWithin.RENDER_MIN, max = ns.PlateWithin.RENDER_MAX, step = ns.PlateWithin.RENDER_STEP,
-					fmt = L["%d yd"], tip = L["How far away nameplates show, in yards."], label = L["Render distance"] .. ": " .. each[2],
+					fmt = L["%d yd"], tip = L["How far away nameplates show, in yards."] .. " "
+						.. L["This is the game's own setting, for this character. Reset page puts yours back."],
+					label = L["Render distance"] .. ": " .. each[2],
 					get = function() return ns.PlateWithin.GetRender(cvar) or ns.PlateWithin.RENDER_MIN end,
 					set = function(value)
 						if InCombatLockdown() then return FightNote() end
@@ -1146,6 +1148,7 @@ ns.ShowPageTables["Nameplates"] = function()
 	page.folded = { [TAB .. "Instances"] = "friends", [TAB .. "Settings"] = "enemies" }
 	page.build = function(kitPage)
 		Build(kitPage, page)
+		kitPage.kit.OnReset(kitPage.content, ns.PlateWithin.PutBackRender)
 	end
 	return page
 end
