@@ -58,7 +58,7 @@ local function Drawn() return ns.tintDrawn or {} end
 local db = ns.db
 Check("Atmosphere loaded, previews there", ns.PreviewEffect ~= nil and ns.UpdateTint ~= nil)
 if not ns.PreviewEffect then os.exit(1) end
-db.visualEffects, db.vignette, db.weatherTint, db.innGlow = true, true, true, true
+db.visualEffects, db.vignette, db.innGlow = true, true, true
 
 -- The eased vignette.
 Check("vignette 5% shows at 17%", Near(ns.VignetteAlpha(0.05), 0.166), ns.VignetteAlpha(0.05))
@@ -92,8 +92,7 @@ Run(2 + (db.fadeOutTime or 1) + (db.fadeInTime or 1) + 1)
 Check("... gone once it ends, Off again", (Drawn().vignette or 0) == 0, Drawn().vignette)
 db.vignette, db.vignetteStrength = true, 0.05
 
--- Weather at Off: 50% of each colour, indoors or not.
-db.weatherTintStrength = 0
+-- Weather off: 50% of each colour, indoors or not.
 IsIndoors = function() return true end -- luacheck: ignore 121
 for _, each in ipairs(ns.PreviewWeatherTypes()) do
 	ns.PreviewEffect("weather", 4, each[1])
@@ -368,13 +367,14 @@ do
 	local on = {}
 	for _, name in ipairs(ns.ProfileNames()) do
 		if ns.IsBuiltinProfile(name) then
-			local value = (ns.ProfileBase(name) or {}).rainViewScale
-			if value == nil then value = ns.DEFAULTS.rainViewScale end
-			if (tonumber(value) or 0) > 0 then on[#on + 1] = name end
+			local base = ns.ProfileBase(name) or {}
+			for _, parts in pairs(ns.WEATHER_PARTS) do
+				if base[parts.on] or base[parts.view.switch] then on[#on + 1] = name end
+			end
 		end
 	end
 	Check("view distance in bad weather: 0 to start with and in every built-in profile",
-		ns.DEFAULTS.rainViewScale == 0 and #on == 0, table.concat(on, ", "))
+		not ns.DEFAULTS.weatherRainOn and not ns.DEFAULTS.weatherRainView and #on == 0, table.concat(on, ", "))
 	local full, picked = { rainViewScale = 1 }, { rainViewScale = 0.4 }
 	ns.RainViewOff(full)
 	ns.RainViewOff(picked)
@@ -389,7 +389,7 @@ end
 do
 	Check("weather effects: nothing to start with", ns.DEFAULTS.weatherFrostStrength == 0
 		and ns.DEFAULTS.weatherRainLensStrength == 0 and ns.DEFAULTS.weatherLightningStrength == 0
-		and ns.DEFAULTS.weatherDensityLevel == 0 and ns.RULE_DEFAULTS["effect:frost"] == "snow"
+		and ns.DEFAULTS.weatherRainHeavierLevel == 0 and ns.RULE_DEFAULTS["effect:frost"] == "snow"
 		and ns.RULE_DEFAULTS["effect:rainlens"] == "rain" and ns.RULE_DEFAULTS["effect:lightning"] == "storm"
 		and ns.RULE_DEFAULTS["effect:density"] == "weather")
 	local fx = _G.CinematicWeatherFX
@@ -420,19 +420,42 @@ do
 	Check("weather effects' frame stays shown (a hidden frame's update never runs)", fx and fx:IsShown())
 	db.enabled, db.visualEffects, db.weatherPage = true, true, true
 	db.weatherFrostStrength, db.weatherRainLensStrength, db.weatherLightningStrength = 0.6, 0.5, 0.8
-	db.weatherDensityLevel = 2
+	db.weatherRainOn, db.weatherSnowOn, db.weatherRainHeavier, db.weatherRainHeavierLevel = true, true, true, 2
+	db.weatherSnowHeavier, db.weatherSnowHeavierLevel = true, 1
+	local realNow, sky = ns.WeatherNow, { "snow", 1 }
+	ns.WeatherNow = function() return sky[1], sky[2] end
 	ns.effectWanted.frost = true
 	Tick(14)
 	Check("frost creeps in to its strength", Near(drawn.frost, 0.6), drawn.frost)
+	-- (As strong as set only in the heaviest: half a blizzard, half of it. A player's from before: all of it.)
+	sky[2] = 0.5
+	Tick(10)
+	Check("frost in a light snow: half", Near(drawn.frost, 0.3), drawn.frost)
+	db.weatherFrostFlat = true
+	Tick(0.2)
+	Check("frost of a player's from before: the same in any snow", Near(drawn.frost, 0.6), drawn.frost)
+	db.weatherFrostFlat, sky[2] = false, 1
+	db.weatherSnowOn = false
+	Tick(0.2)
+	Check("snow off: no frost", drawn.frost == 0, drawn.frost)
+	db.weatherSnowOn = true
+	Tick(12)
 	ns.effectWanted.frost = false
-	Tick(6)
+	Tick(4)
+	Check("frost melts over Fade in's 8 seconds: half gone at 4", Near(drawn.frost, 0.3, 0.02), drawn.frost)
+	Tick(5)
 	Check("frost melts with its row off", drawn.frost == 0, drawn.frost)
+	sky[1] = "rain"
 	ns.effectWanted.rainlens = true
+	db.weatherOldFades = true
 	Tick(3)
+	Check("rain on the lens of a player's from before: in after 2 seconds", Near(drawn.streaks, 0.5 * 0.45), drawn.streaks)
+	db.weatherOldFades = false
+	Tick(6)
 	Check("rain on the lens: drops and trails", (drawn.drops or 0) > 0 and Near(drawn.streaks, 0.5 * 0.45),
 		("drops %s, streaks %s"):format(tostring(drawn.drops), tostring(drawn.streaks)))
 	ns.effectWanted.rainlens = false
-	Tick(6)
+	Tick(9)
 	Check("rain on the lens dries with its row off", drawn.drops == 0 and drawn.streaks == 0)
 	ns.effectWanted.lightning = true
 	local flashes, brightest = ns.lightningFlashes or 0, 0
@@ -447,6 +470,14 @@ do
 	ns.effectWanted.density = true
 	Tick(0.2)
 	Check("heavier weather holds the game's density at its level", drawn.density == 2, drawn.density)
+	sky[1] = "snow"
+	Tick(1.2)
+	Check("...snow's own level in snow", drawn.density == 1, drawn.density)
+	sky[1] = "sandstorm"
+	Tick(1.2)
+	Check("...none in a sandstorm", drawn.density == nil, drawn.density)
+	sky[1] = "rain"
+	Tick(1.2)
 	ns.effectWanted.density = false
 	Tick(0.2)
 	Check("...and lets it go with its row off", drawn.density == nil, drawn.density)
@@ -455,10 +486,12 @@ do
 	Tick(1)
 	Check("a frost preview at Off shows half", Near(drawn.frost, 0.5), drawn.frost)
 	ns.WeatherFxPreview(nil)
-	Tick(6)
+	Tick(9)
 	Check("...gone after it", drawn.frost == 0, drawn.frost)
 	Check("nothing of the weather effects shown with none wanted", Showing() == "", Showing())
-	db.weatherRainLensStrength, db.weatherLightningStrength, db.weatherDensityLevel = 0, 0, 0
+	db.weatherRainLensStrength, db.weatherLightningStrength, db.weatherRainHeavierLevel, db.weatherSnowHeavierLevel = 0, 0, 0, 0
+	db.weatherRainOn, db.weatherSnowOn, db.weatherRainHeavier, db.weatherSnowHeavier = false, false, false, false
+	ns.WeatherNow = realNow
 end
 
 -- /cine debug atmosphere on the stand-in. (Its page opened first, so the

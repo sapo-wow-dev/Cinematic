@@ -3,7 +3,7 @@
 -- Tools/audits/2026-11-25-atmosphere-idle-cost.md):
 --   python -I Tools/offline/run.py Tools/offline/rainviewloopmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/rainviewloopmatrix.lua forever --base <ref>
--- Reduce view distance in bad weather (rainViewScale) at 0 or up, CineMode
+-- Reduce view distance in bad weather (rain's Shorter view) at 0 or up, CineMode
 -- on or off, rain falling or not (the Weather page on: its page off is
 -- rainviewpagematrix.lua's); and before that,
 -- nothing, the view distance already brought in (a downpour in CineMode), or
@@ -82,9 +82,10 @@ Matrix.Run({
 	cell = function(c)
 		db.enabled, db.visualEffects = true, true
 		local raining = false
-		ns.BadWeatherIntensity = function() return raining and 1 or 0 end
+		ns.WeatherNow = function() if raining then return "rain", 1 end end
+		db.weatherRainOn, db.weatherRainView = true, true
 		-- (From yours each cell: out of CineMode, all the way back out.)
-		db.rainViewScale, db.weatherPage, ns.lastCinematic = 1, true, false
+		db.weatherRainViewStrength, db.weatherPage, ns.lastCinematic = 1, true, false
 		Run(12)
 		if c.before == "in" then
 			raining, ns.lastCinematic = true, true
@@ -92,14 +93,14 @@ Matrix.Run({
 		elseif c.before == "preview" then
 			ns.PreviewRainView(1) -- (the Weather page's Preview: in at once, out after its second)
 		end
-		db.rainViewScale = c.scale == "up" and 1 or 0
+		db.weatherRainViewStrength = c.scale == "up" and 1 or 0
 		ns.lastCinematic = c.cine == "on"
 		raining = c.rain == "yes"
 		Run(2)
 		local loop = Running()
 		local view = cvars.horizonStart == "3000" and "yours" or "in"
 		-- (Put back for the next cell.)
-		db.rainViewScale, db.weatherPage, ns.lastCinematic, raining = 1, true, false, false
+		db.weatherRainViewStrength, db.weatherPage, ns.lastCinematic, raining = 1, true, false, false
 		Run(12)
 		return ("loop=%s view=%s"):format(loop and "on" or "off", view)
 	end,

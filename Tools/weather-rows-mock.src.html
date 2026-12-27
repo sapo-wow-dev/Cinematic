@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weather page: Rain, Snow, Sandstorm</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own: UI/CardKit.lua's sizes (560 wide, 36 a line, controls at 200, sliders 180) */
+#what{display:flex;gap:8px 20px;flex:1 1 100%;color:var(--soft);align-items:center}
+#what button{color:var(--soft)}#what .on{color:var(--gold)}
+.pg{bottom:0;display:flex;flex-direction:column}.pg>*{flex:none}
+#stage{width:560px;height:190px;margin:12px 0 0 13px;border:0;background:#0c0d0f}
+#cv{display:block;width:560px;height:190px}
+#eye{position:absolute;right:14px;top:12px;width:22px;height:22px;border-radius:50%;border:2px solid #b9bcae;background:radial-gradient(ellipse 3px 8px,#0b0f05 95%,#7d9a35)}
+#eye.on{box-shadow:0 0 6px #a8d13f}
+#under{flex:1 1 0!important;min-height:0;margin:14px 0 0 13px;width:590px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000;padding-bottom:14px}#under>div{width:560px}
+.off{opacity:.4}
+.l{position:relative;display:flex;align-items:center;height:36px;padding-left:16px}
+.l+.l::before,.sub>.l::before,.sub+.l::before{content:"";position:absolute;left:12px;right:10px;top:0;height:1px;background:#ffffff12}
+.sub>.l{padding-left:32px}.sub>.l::before{left:28px}.sub{padding-bottom:6px;background:#0000002b}
+.l.go2{cursor:pointer}.l.go2:hover{background:#ffffff08}.l.open{background:#ffd1000d}
+.n{font-size:14px;color:#fff;white-space:nowrap}
+.at{position:absolute;left:200px;display:flex;align-items:center;gap:12px;font-size:13px;color:#e6e6e8;white-space:nowrap}
+.at.words{color:#909095}
+.at input[type=range]{width:180px;background:linear-gradient(90deg,#c99700 var(--p),#4b4b50 var(--p)) center/100% 4px no-repeat}
+.at input[type=range]::-webkit-slider-thumb{background:#dcdcdc}.at input[type=range]::-moz-range-thumb{background:#dcdcdc}
+.l .sw{position:absolute;right:36px;width:36px;height:18px;border-radius:9px}.l .sw::after{width:13px;height:13px}.l .sw.on::after{left:19px}
+.chev{position:absolute;right:14px;color:var(--gold);font-size:14px}
+.dot{position:absolute;right:90px;width:20px;height:20px;border-radius:50%;border:2px solid #808085}
+.more{color:var(--gold);font-size:14px;margin:12px 0 8px 2px;display:block}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Weather page: Rain, Snow, Sandstorm</h1><button id="again">Start over</button>
+<div id="what"><span>Player:</span><button data-who="new">New to it</button><button data-who="yours">Has everything on</button></div></header>
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g" style="margin-left:-10px">Cinematic</div><div>Interface</div><div>Camera</div><div class="on">Atmosphere</div><div>Visions</div><div>Style</div><div>Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> Atmosphere <span>&gt;</span> <span>Weather</span><button class="sw" id="power" role="switch" aria-label="Weather on"></button></div>
+<div id="stage"><canvas id="cv" width="1120" height="380"></canvas><button id="eye" aria-label="Play this weather" title="Plays this weather"></button></div>
+<div id="under"></div>
+</div></div>
+<div class="close">Close</div>
+</div></div>
+</div>
+<script>
+const ART=/*DATA*/{},$=id=>document.getElementById(id);
+// Each weather's own parts: [key, name, usual strength, on with the weather's first turn-on].
+const PARTS={Rain:[["color","Color",50,1],["lens","Rain on the lens",50,1],["storm","Lightning",50,1],["heavy","Heavier rain",3],["near","Shorter view",50]],
+ Snow:[["color","Color",50,1],["frost","Frost",50,1],["heavy","Heavier snow",3],["near","Shorter view",50]],
+ Sandstorm:[["color","Color",50,1],["near","Shorter view",50]]};
+const TINTS={Rain:["#9ea8bd","#8fb59a","#7f8fc0"],Snow:["#dbe8ff","#b9d3ff","#e8dcff"],Sandstorm:["#ffd199","#e8a868","#ffe2a8"]};
+const KINDS=Object.keys(PARTS),LEVELS=["","Light","Medium","Heavy"];
+let st,playAt=null;
+function start(who){const all=who==="yours";
+ st={who,page:true,sky:"Rain",open:"",more:false,blend:8,on:{},p:{},tint:{},calm:false};
+ for(const k of KINDS){st.on[k]=all;st.tint[k]=0;st.p[k]={};for(const [id,,v,first] of PARTS[k])st.p[k][id]={on:all||!!first,v}}
+ playAt=null;draw()}
+const sw=(on,data,label)=>`<button class="sw ${on?"on":""}" ${data} role="switch" aria-checked="${on}" aria-label="${label}"></button>`;
+const slider=(data,min,max,step,v,words,label)=>`<span class="at"><input type="range" ${data} min="${min}" max="${max}" step="${step}" value="${v}" style="--p:${(v-min)/(max-min)*100}%" aria-label="${label}"><span>${words}</span></span>`;
+const words=(id,v)=>id==="heavy"?LEVELS[v]:v+"%";
+function weather(k){const on=st.on[k],open=on&&st.open===k,used=PARTS[k].filter(([id])=>st.p[k][id].on).map(p=>p[1]);
+ const sum=used.length>2?used.slice(0,2).join(", ")+` +${used.length-2}`:used.join(", ");
+ return `<div class="l ${on?"go2":""} ${open?"open":""}" ${on?`data-open="${k}"`:""}><span class="n">${k}</span>${on&&!open?`<span class="at words">${sum}</span>`:""}${sw(on,`data-kind="${k}"`,k)}${on?`<button class="chev" aria-expanded="${open}" aria-label="${k} settings">${open?"v":">"}</button>`:""}</div>`+
+ (open?`<div class="sub">${PARTS[k].map(([id,name])=>{const p=st.p[k][id],h=id==="heavy";return `<div class="l"><span class="n">${name}</span>${p.on?slider(`data-part="${id}" data-of="${k}"`,h?1:5,h?3:100,h?1:5,p.v,words(id,p.v),name):""}${id==="color"&&p.on?`<button class="dot" data-tint="${k}" style="background:${TINTS[k][st.tint[k]]}" aria-label="${k} color" title="Pick this weather's color"></button>`:""}${sw(p.on,`data-sw="${id}" data-of="${k}"`,name)}</div>`}).join("")}</div>`:"")}
+function draw(){
+ document.querySelectorAll("[data-who]").forEach(b=>b.classList.toggle("on",b.dataset.who===st.who));
+ $("power").className="sw"+(st.page?" on":"");$("power").setAttribute("aria-checked",st.page);
+ $("under").innerHTML=`<div class="${st.page?"":"off"}"><div class="box">${KINDS.map(weather).join("")}</div>
+ <button class="more" aria-expanded="${st.more}">${st.more?"-":"+"} More</button>
+ ${st.more?`<div class="box"><div class="l"><span class="n">Hide in fights</span>${sw(st.calm,'data-calm="1"',"Hide in fights")}</div>
+ <div class="l"><span class="n">Fade in</span>${slider('data-blend="1"',1,20,1,st.blend,st.blend+" sec","Fade in")}</div></div>`:""}</div>`}
+const play=k=>{if(k)st.sky=k;playAt=performance.now()},still=()=>{playAt=null};
+document.addEventListener("click",e=>{const b=e.target.closest("button,[data-open]");if(!b)return;const d=b.dataset;
+ if(d.who)return start(d.who);if(b.id==="again")return start(st.who);
+ if(b.id==="eye")return playAt?still():play();
+ if(b.id==="power"){st.page=!st.page;return draw()}
+ if(b.className==="more"){st.more=!st.more;draw();if(st.more)$("under").scrollTop=999;return}
+ if(!st.page)return;
+ if(d.kind){st.on[d.kind]=!st.on[d.kind];st.sky=d.kind;if(st.on[d.kind]){st.open=d.kind;play()}else{if(st.open===d.kind)st.open="";still()}}
+ else if(d.sw){const p=st.p[d.of][d.sw];p.on=!p.on;st.sky=d.of;still();if(!PARTS[d.of].some(([id])=>st.p[d.of][id].on)){st.on[d.of]=false;st.open="";p.on=true}}
+ else if(d.tint){st.tint[d.tint]=(st.tint[d.tint]+1)%3;still()}
+ else if(d.calm)st.calm=!st.calm;
+ else{const row=b.closest("[data-open]");if(!row)return;const k=row.dataset.open;st.open=st.open===k?"":k;if(st.open)play(k)}
+ draw()});
+document.addEventListener("input",e=>{const t=e.target,d=t.dataset;if(t.type!=="range")return;if(!st.page){draw();return}
+ t.style.setProperty("--p",(t.value-t.min)/(t.max-t.min)*100+"%");
+ if(d.blend){st.blend=+t.value;t.nextSibling.textContent=st.blend+" sec";return}
+ st.p[d.of][d.part].v=+t.value;t.nextSibling.textContent=words(d.part,+t.value);st.sky=d.of;still()});
+// The picture, as Atmosphere/VisualsPages.lua draws it now.
+const cv=$("cv"),x=cv.getContext("2d"),W=560,H=190,img={},part=v=>v-Math.floor(v),clamp=v=>Math.max(0,Math.min(1,v));
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function wash(color,a,op){x.save();x.globalAlpha=clamp(a);x.globalCompositeOperation=op||"source-over";x.fillStyle=color;x.fillRect(0,0,W,H);x.restore()}
+function tile(n,w,dy,a,add){x.save();x.globalAlpha=clamp(a);if(add)x.globalCompositeOperation="lighter";for(let i=0;i<W;i+=w)for(let y=-H+dy%H;y<H;y+=H)x.drawImage(img[n],i,y,w,H);x.restore()}
+function frame(now){
+ let t=playAt===null?null:(now-playAt)/1000;if(t>8){playAt=null;t=null}
+ $("eye").className=t===null?"":"on";
+ const k=st.sky,sand=k==="Sandstorm",ease=t===null?1:clamp(t/2),go=t===null||calm?0:t;
+ const usual={color:60,lens:50,storm:50,frost:70,heavy:3,near:50};
+ const power=id=>{const p=st.p[k][id];if(!p)return 0;const on=st.page&&st.on[k]&&p.on,max=id==="heavy"?3:100;return (on?p.v:t===null?0:usual[id])/max*ease};
+ x.setTransform(2,0,0,2,0,0);x.drawImage(img[k],0,0,W,H);
+ wash(TINTS[k][st.tint[k]],power("color"),"multiply");
+ const fog=(sand?.18:0)+.4*power("near");if(fog)wash(sand?"#c79961":"#8c99ad",fog);
+ const count=Math.floor(28+32*power("heavy"));
+ for(let i=1;i<=count;i++){const a=part(Math.sin(i*12.99)*437.58),b=part(Math.sin(i*78.23)*437.58);x.globalAlpha=k==="Snow"?.5+.4*b:.2+.25*b;x.beginPath();
+  if(k==="Snow"){x.fillStyle="#fff";x.arc(a*W+10*Math.sin(go*1.3+i),part(b+go*(.12+.1*a))*200,1+1.25*b,0,7);x.fill()}
+  else if(sand){const px=part(a+go*(.7+.6*b))*(W+100)-90,py=b*190-4*Math.sin(go*2+i);x.strokeStyle="#ffd694";x.lineWidth=1.5;x.moveTo(px,py);x.lineTo(px+24+60*b,py+2);x.stroke()}
+  else{const down=part(b+go*(1.6+.8*a))*230,long=12+14*b,px=a*(W+260)-1.15*down;x.strokeStyle="#bfd9ff";x.lineWidth=1;x.moveTo(px+1.15*long,down-long);x.lineTo(px,down);x.stroke()}}
+ x.globalAlpha=1;
+ if(power("frost")){x.globalAlpha=power("frost");x.drawImage(img.Frost,0,0,W,H);x.globalAlpha=1}
+ if(power("lens")){tile("RainDrops",190,0,power("lens"));tile("RainStreaks",90,go*11.4,power("lens")*.45,true)}
+ if(t!==null&&!calm){const since=(t+1.2)%2.6;if(since<.5&&power("storm"))wash("#d9e6ff",power("storm")*.7*(1-since/.5),"lighter")}
+ requestAnimationFrame(frame)}
+function fit(){const k=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${k})`;$("fit").style.height=725*k+"px"}
+addEventListener("resize",fit);fit();start(location.hash.slice(1)==="yours"?"yours":"new");
+Promise.all(Object.entries(ART).map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>requestAnimationFrame(frame));
+</script>
+</body>
+</html>

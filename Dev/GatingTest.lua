@@ -761,7 +761,7 @@ ns.TestKit.Define({
 			end
 			-- D15 / atmosphere-idle-cost: the bad weather view distance's Preview, in and out, then its loop rests.
 			if ns.PreviewRainView and GetCVar("farclip") ~= nil then
-				Apply(r, { { "weatherPage", true }, { "rainViewScale", 1 } }, 0.3)
+				Apply(r, { { "weatherPage", true }, { "weatherRainOn", true }, { "weatherRainView", true }, { "weatherRainViewStrength", 1 } }, 0.3)
 				local yours = GetCVar("farclip")
 				ns.PreviewRainView(3)
 				r:Sleep(1)
@@ -776,7 +776,7 @@ ns.TestKit.Define({
 					("Preview over: farclip back %s (yours %s), still saved %s; its loop: %s"):format(tostring(backNow),
 					tostring(yours), tostring(Saved("farclip")), Joined(running)))
 				r:Skip("C15 the view easing out as the Weather page goes off mid-rain: needs rain in CineMode")
-				PutBackKeys(r, { "weatherPage", "rainViewScale" }, 1)
+				PutBackKeys(r, { "weatherPage", "weatherRainOn", "weatherRainView", "weatherRainViewStrength" }, 1)
 			end
 			-- E2: the death song off with the Audio page.
 			if ns.SetDeathSong then

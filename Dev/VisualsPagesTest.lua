@@ -10,8 +10,10 @@
 --   6 pictures   each picture's eye plays and stops; a shot mid-way; what a frame of it costs
 --   7 cost       a page made, laid out again, a setting changed: ms
 --   8 scenes     the places behind the previews (ns.PREVIEW_SCENES): a shot of all five previews that show one (these
---                pages, each weather by its own button, Vitals Vision, a Style page with its scene on): look at each
---   9 putback    your settings back, then every graphics setting the game has against how it was before the first change
+--                pages, each weather by its own row, Vitals Vision, a Style page with its scene on): look at each
+--   9 weatherrows  Weather's three rows, each turned on by its own switch from all off: it opens, plays, ends by itself, its
+--                main effects at 50%; a strength moved stops the demo; its last effect off turns it off; a shot of each
+--  10 putback    your settings back, then every graphics setting the game has against how it was before the first change
 -- Hands off all along. Your settings are kept first and put back at the end. Into CinematicDB.visualsPagesTestLog.
 -- Dev copy only.
 local _, ns = ...
@@ -20,7 +22,7 @@ local GONE = "<nil>"
 local PAGES = { "Letterbox", "Weather", "Screen Effects", "Graphics+", "Audio" }
 
 -- The pages' settings: plain ones by these names.
-local OURS = { "^letterbox", "^weather", "^rainView", "^vignette", "^innGlow", "^dofScale$", "^depthOfField$", "^graphicsPlus", "^music",
+local OURS = { "^letterbox", "^weather", "^vignette", "^innGlow", "^dofScale$", "^depthOfField$", "^graphicsPlus", "^music",
 	"^visualEffects$", "^screenEffectsPage$" }
 local function Ours(key)
 	if type(key) ~= "string" then return false end
@@ -124,7 +126,7 @@ local function AllOn(P)
 	P.Layout()
 end
 local SHOTS = { ["Letterbox as it opens"] = true, ["Letterbox Height"] = true, ["Letterbox Look"] = true, ["Letterbox More"] = true,
-	["Weather as it opens"] = true, ["Weather Color"] = true, ["Weather Frost"] = true, ["Screen Effects as it opens"] = true,
+	["Weather as it opens"] = true, ["Weather Rain"] = true, ["Weather Snow"] = true, ["Weather Sandstorm"] = true, ["Weather More"] = true, ["Screen Effects as it opens"] = true,
 	["Screen Effects Vignette"] = true, ["Graphics+ as it opens"] = true, ["Graphics+ Ground clutter"] = true, ["Graphics+ More"] = true,
 	["Audio as it opens"] = true, ["Audio Starts with"] = true, ["Audio More"] = true }
 
@@ -159,7 +161,8 @@ ns.TestKit.Define({
 			local db = ns.db
 			r:Verdict(db.effectPagesV1 == true, "the update of old saves ran")
 			for _, key in ipairs({ "letterboxPage", "letterbox", "letterboxAlways", "letterboxKeyAlone", "letterboxStyle", "weatherStyle",
-				"styleGeneral", "letterboxSizeBy", "letterboxSize", "weatherTint", "weatherTintStrength", "rainViewOn", "rainViewScale" }) do
+				"styleGeneral", "letterboxSizeBy", "letterboxSize", "weatherRowsV1", "weatherRainOn", "weatherSnowOn", "weatherSandstormOn",
+				"weatherRainTintStrength", "weatherFrostStrength", "weatherFrostFlat", "weatherOldFades" }) do
 				r:Log(("  yours: %s = %s"):format(key, tostring(db[key])))
 			end
 			r:Verdict(db.letterboxStyle ~= false and db.weatherStyle ~= false, "no look left off with no switch to turn it on")
@@ -213,6 +216,7 @@ ns.TestKit.Define({
 					local used, bad = 0, 0
 					local list = {}
 					Rows(P, function(row, under, parent)
+						if row.label == ns.L["Custom Show in"] then return end -- (only for a player with one of their own)
 						local name = page .. " > " .. under .. (row.label or "")
 						if row.slider then
 							list[#list + 1] = { name, function()
@@ -225,7 +229,8 @@ ns.TestKit.Define({
 						if row.picks then
 							list[#list + 1] = { name, function()
 								for _, b in ipairs(row.picks.buttons) do
-									if select(3, b.words:GetTextColor()) > 0.1 then b:Click() return end
+									-- (The picked one's words are white, the others gray: gold told them apart till 3ead0848, q5c53.)
+									if (b.words:GetTextColor()) < 0.9 then b:Click() return end
 								end
 							end, parent }
 						end
@@ -362,15 +367,18 @@ ns.TestKit.Define({
 			-- (Whether a file is in the client only a shot shows: SetTexture doesn't answer false for a missing one, run
 			-- q2288 2026-12-25, both clients.)
 			-- (Each weather's own look on: how clear it is over its place is what the shots are for. putback puts yours back.)
-			for key, value in pairs({ weatherTint = true, weatherTintStrength = 0.5, weatherFrost = true, weatherFrostStrength = 0.7,
+			for key, value in pairs({ weatherRainOn = true, weatherSnowOn = true, weatherSandstormOn = true, weatherRainTint = true,
+				weatherRainTintStrength = 0.5, weatherSnowTint = true, weatherSnowTintStrength = 0.5, weatherSandstormTint = true,
+				weatherSandstormTintStrength = 0.5, weatherFrost = true, weatherFrostStrength = 0.7,
 				weatherRainLens = true, weatherRainLensStrength = 0.55 }) do ns.db[key] = value end
 			for _, page in ipairs({ "Letterbox", "Weather", "Screen Effects" }) do
 				local P = Open(r, page)
 				local scene = P and P.pictureFrame.scene
 				if scene and page == "Weather" then
 					local seen = {}
-					for _, sky in ipairs({ "Clear", "Rain", "Snow", "Sandstorm" }) do
-						for _, button in ipairs(P.skyPicks.buttons) do if button.value == sky then button:Click() end end
+					for _, sky in ipairs({ "Rain", "Snow", "Sandstorm" }) do
+						P.Open(P.weatherRows[sky], true)
+						P.pictureFrame.Stop()
 						r:Sleep(0.5)
 						local file = tostring(scene:GetTexture())
 						r:Verdict(P.Sky() == sky and not seen[file], ("Weather, %s: a place of its own (%s)"):format(sky, file))
@@ -392,7 +400,9 @@ ns.TestKit.Define({
 			r:Shot("scene: Vitals Vision")
 			-- A Style page's preview, its scene turned on.
 			r:Set("stylePreviewBack", "scene")
-			ns.OpenOptions("Style General")
+			-- (Your themes: Style General is one new page without it since 582e050f. Made first: offline no OnShow does.)
+			if ns.MakeLazyPages then ns.MakeLazyPages("visualspages test", { { canvas = ns.SettingsPageCanvas("Style Themes") } }) end
+			ns.OpenOptions("Style Themes")
 			r:Sleep(1)
 			local shown = 0
 			local function Walk(frame)
@@ -402,11 +412,82 @@ ns.TestKit.Define({
 				end
 				for _, child in ipairs({ frame:GetChildren() }) do Walk(child) end
 			end
-			local style = ns.settingsCanvases and ns.settingsCanvases["Style General"]
+			local style = ns.settingsCanvases and ns.settingsCanvases["Style Themes"]
 			if style then Walk(style) end
 			r:Sleep(0.5)
-			r:Verdict(shown > 0, ("Style General: %d preview(s) with the scene"):format(shown))
-			r:Shot("scene: Style General")
+			r:Verdict(shown > 0, ("Style Themes: %d preview(s) with the scene"):format(shown))
+			r:Shot("scene: Style Themes")
+			ns.TestKit.CloseSettings()
+		end },
+		-- (2026-12-26, the user: "how come there isnt just a rain, snow, and sandstom control? this page is confusing".)
+		{ key = "weatherrows", title = "each weather's row, from all off", handsOff = true, run = function(r)
+			KeepYours(r)
+			local db = ns.db
+			for _, parts in pairs(ns.WEATHER_PARTS) do
+				db[parts.on] = false
+				for id, part in pairs(parts) do if id ~= "on" then db[part.switch], db[part.strength] = false, 0 end end
+			end
+			local P = Open(r, "Weather")
+			if not P then return end
+			local picture = P.pictureFrame
+			local function Count()
+				local count = 0
+				for _, region in ipairs({ picture.fx:GetRegions() }) do if region:IsShown() then count = count + 1 end end
+				return count
+			end
+			r:Verdict(#P.cards[1].lines == 3, ("three rows: %d"):format(#P.cards[1].lines))
+			r:Shot("weather: all off", { behind = _G.SettingsPanel })
+			for _, name in ipairs({ "Rain", "Snow", "Sandstorm" }) do
+				local row, parts = P.weatherRows[name], ns.WEATHER_PARTS[name]
+				row.switch:Click()
+				r:Sleep(2.5) -- (its effects are all in after 2)
+				local played = Count()
+				r:Verdict(db[parts.on] and P.cards[1].open == row and P.Sky() == name and picture.Playing(),
+					name .. " on: open, and its demo plays")
+				r:Verdict(ns.WeatherPart(name, "color") == 0.5 and ns.WeatherPart(name, "density") == 0, name .. ": its color at 50%, not heavier")
+				-- What a frame of it costs.
+				for _, child in ipairs({ picture:GetChildren() }) do
+					local run = picture.Playing() and child:GetScript("OnUpdate")
+					if run then
+						local N, at, kb = 50, debugprofilestop(), collectgarbage("count")
+						for _ = 1, N do run(child, 0.016) end
+						local ms = (debugprofilestop() - at) / N
+						r:Verdict(ms < 1, ("%s: a frame of it: %.3f ms, %.2f KB"):format(name, ms, (collectgarbage("count") - kb) / N))
+					end
+				end
+				r:Shot("weather: " .. name .. " just turned on", { behind = _G.SettingsPanel })
+				local ended = r:WaitFor("The demo ends by itself", { handsOff = true, check = function() return not picture.Playing() end })
+				local still = Count()
+				r:Verdict(ended and still > 20 and played >= still, ("%s: ended by itself, the weather still shows: %d parts, %d while it played")
+					:format(name, still, played))
+			end
+			-- Closed, each says what's on.
+			P.Open(P.cards[1].open, false)
+			for _, name in ipairs({ "Rain", "Snow", "Sandstorm" }) do
+				local row = P.weatherRows[name]
+				r:Verdict((row.value:GetText() or "") ~= "", ("%s closed: %q"):format(name, tostring(row.value:GetText())))
+			end
+			r:Shot("weather: all on, closed", { behind = _G.SettingsPanel })
+			-- A strength moved while it plays; its effects off one by one.
+			local snow = ns.WEATHER_PARTS.Snow
+			P.Open(P.weatherRows.Snow, true)
+			r:Sleep(0.5)
+			local was = picture.Playing()
+			P.controls[snow.frost.strength]:SetValue(100)
+			r:Sleep(0.1)
+			r:Verdict(was and not picture.Playing() and ns.WeatherPart("Snow", "frost") == 1, "Frost moved to 100% while it plays: the demo stops")
+			r:Shot("weather: Snow open, Frost at 100%", { behind = _G.SettingsPanel })
+			for _, id in ipairs({ "color", "frost" }) do P.controls[snow[id].switch]:Click() end
+			r:Verdict(not db[snow.on] and P.cards[1].open == nil, "Snow's last effect off: it's off, and closed")
+			-- A year-round frost from before: told, under More.
+			db.frostAlways = true
+			P.moreOpen = true
+			P.Layout()
+			r:Sleep(0.3)
+			r:Shot("weather: More, with a Show in of your own", { behind = _G.SettingsPanel })
+			db.frostAlways = false
+			P.moreOpen = false
+			P.Layout()
 			ns.TestKit.CloseSettings()
 		end },
 		{ key = "putback", title = "every graphics setting as it was", handsOff = true, run = function(r)

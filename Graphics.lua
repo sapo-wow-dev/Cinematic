@@ -329,9 +329,9 @@ watcher:SetScript("OnEvent", ns.Profiled("Graphics+ event", function(_, event, n
 	end
 end))
 
--- View distance in bad weather (rainViewScale, on the Visual Effects page; the
--- old name kept for saved settings): in CineMode, in rain, snow or a
--- sandstorm, the view distance comes in from yours towards the Graphics
+-- View distance in bad weather (the Weather page's Shorter view, one per
+-- weather): in CineMode, in rain, snow or a sandstorm with its own on,
+-- the view distance comes in from yours towards the Graphics
 -- menu's least (View distance 1), by the weather's intensity times the
 -- slider: at 100% a downpour or blizzard pulls it right in. It's only ever lowered from
 -- yours, never raised past it, and a change you make meanwhile (the Graphics
@@ -342,28 +342,30 @@ end))
 do
 	local VIEW_FLOOR = { horizonStart = 400, farclip = 400 } -- (the Graphics menu's least)
 	local TICK = 1        -- seconds between looks
-	local BLEND_TIME = 10 -- seconds to come all the way in, or back out
+	local OLD_BLEND = 10  -- seconds to come all the way in, or back out, for a player from before the page's Fade in set it
+	local NAME = { rain = "Rain", snow = "Snow", sandstorm = "Sandstorm" } -- (ns.WeatherNow's words)
 	local level, writtenLevel = 0, 0 -- how far in it is (0-1), and as last written
 	local written = {} -- [cvar] = what we wrote, to tell your changes from ours
 	-- The Visual Effects page's Preview (2026-11-23): as a downpour would pull
 	-- it in at your slider, in CineMode or not, for a few seconds; straight in
 	-- and straight back out (its 10 seconds' blend is too slow to judge by).
-	local previewUntil = 0
+	local previewUntil, previewName = 0, "Rain"
 
 	local function Wanted()
 		local db = ns.db
-		-- (rainViewOn: its switch on the Weather page, on to start with, 2026-12-26.)
-		local scale = db and db.rainViewOn ~= false and db.rainViewScale or 0
 		if GetTime() < previewUntil and db and db.enabled then
-			return math.min(1, scale)
+			return math.min(1, ns.WeatherPart(previewName, "view"))
 		end
 		-- (Its slider is on the Weather page: the page off, it's off too, as
 		-- Visual Effects off was. Audit 2026-11-25, C15.)
-		if scale <= 0 or not (db.enabled and ns.PageSetting("weatherPage") and ns.lastCinematic
-			and ns.BadWeatherIntensity) then
+		if ns.WeatherPart("Rain", "view") <= 0 and ns.WeatherPart("Snow", "view") <= 0
+			and ns.WeatherPart("Sandstorm", "view") <= 0 then return 0 end
+		if not (db.enabled and ns.PageSetting("weatherPage") and ns.lastCinematic)
+			or (db.weatherHideInFights and InCombatLockdown()) then
 			return 0
 		end
-		return math.min(1, scale * ns.BadWeatherIntensity())
+		local word, intensity = ns.WeatherNow()
+		return word and math.min(1, ns.WeatherPart(NAME[word], "view") * intensity) or 0
 	end
 
 	local function WriteView(to)
@@ -401,7 +403,7 @@ do
 			end
 		end
 		local want = Wanted()
-		local step = TICK / BLEND_TIME
+		local step = TICK / (not ns.db.weatherOldFades and ns.WeatherBlendTime and ns.WeatherBlendTime() or OLD_BLEND)
 		if previewUntil > 0 then
 			level = want -- (a preview, or its end: straight there)
 			if GetTime() >= previewUntil then previewUntil = 0 end
@@ -421,8 +423,9 @@ do
 		return level > 0 or writtenLevel ~= 0 or next(written) ~= nil or previewUntil > 0 or Wanted() > 0
 	end, TICK)
 
-	-- Starts the preview for seconds (default 5), or stops it (seconds 0).
-	function ns.PreviewRainView(seconds)
+	-- Starts the preview for seconds (default 5), or stops it (seconds 0). name: whose (Rain, Snow or Sandstorm).
+	function ns.PreviewRainView(seconds, name)
+		previewName = name or "Rain"
 		previewUntil = seconds == 0 and (previewUntil > 0 and GetTime() or 0) or GetTime() + (seconds or 5)
 		Tick()
 		ns.WakeFeatureLoop(loopFrame) -- (Audit 2026-11-25, D15: the look runs on to end it)

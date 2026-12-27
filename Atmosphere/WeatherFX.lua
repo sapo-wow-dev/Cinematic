@@ -1,15 +1,17 @@
 -- Weather on the screen (2026-11-23, the Weather page): Frost creeping in on
 -- the screen's edges, Rain on the lens (drops and trails), Lightning flashes
 -- with thunder, and Heavier weather (the game's own rain and snow thicker,
--- weatherDensity). Each its Show in row (Core.lua's effectWanted frost,
--- rainlens, lightning, density: rules snow, rain, storm, weather to start
--- with, Core.lua's RULE_DEFAULTS) and its strength, 0 to start with: nothing
--- shows till you set one. Our own textures (Media/make_frost.py,
+-- weatherDensity). Each in its own weather (Core.lua's effectWanted frost,
+-- rainlens, lightning, density: rules snow, rain, storm, weather, Core.lua's
+-- RULE_DEFAULTS; a player's own from before kept), as strong as set in the
+-- heaviest weather and less in lighter (2026-12-26). Nothing shows till its
+-- weather's on, on the Weather page. Our own textures (Media/make_frost.py,
 -- make_rain.py): the game's screen effects' files are retail's only.
 local ADDON_NAME, ns = ...
 ns.Module("atmosphere", function() -- (only with Atmosphere loaded, Modules.lua)
 
 local TEX = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\"
+-- (The page's Fade in since 2026-12-26; these for a player from before it, weatherOldFades.)
 local FROST_IN, FROST_OUT = 12, 5   -- seconds: frost creeping in, melting away
 local RAIN_IN, RAIN_OUT = 2, 5      -- ...drops gathering, drying
 local DROPS_MOVE = { 3, 7 }         -- seconds between the drops' shuffles
@@ -21,14 +23,32 @@ local FLASH_EVERY = { 7, 22 }       -- seconds between flashes in a storm
 local PREVIEW_FLASH = 2.5           -- ...while previewing
 local THUNDER_AFTER = { 0.6, 2.8 }  -- seconds from a flash to its thunder
 local PREVIEW_STRENGTH = 0.5        -- a preview at Off shows this much
--- What each effect's strength and switch are (its row sets the switch).
+-- Whose part each effect is (Core.lua's WEATHER_PARTS), and its flat: full strength in light weather too, a player's
+-- from before. Heavier weather is each weather's own: the one outside's.
 local KEYS = {
-	frost = { strength = "weatherFrostStrength", switch = "weatherFrost" },
-	rainlens = { strength = "weatherRainLensStrength", switch = "weatherRainLens" },
-	lightning = { strength = "weatherLightningStrength", switch = "weatherLightning" },
-	density = { strength = "weatherDensityLevel", switch = "weatherDensityOn" },
+	frost = { weather = "Snow", part = "frost", flat = "weatherFrostFlat" },
+	rainlens = { weather = "Rain", part = "lens", flat = "weatherRainLensFlat" },
+	lightning = { weather = "Rain", part = "lightning", flat = "weatherLightningFlat" },
+	density = { part = "density" },
 }
+for _, keys in pairs(KEYS) do -- (its settings' names, for the checks; Heavier weather's: rain's)
+	local parts = ns.WEATHER_PARTS[keys.weather or "Rain"]
+	keys.on, keys.switch, keys.strength = parts.on, parts[keys.part].switch, parts[keys.part].strength
+end
 ns.WEATHER_FX_KEYS = KEYS
+local NAME = { rain = "Rain", snow = "Snow", sandstorm = "Sandstorm" } -- (ns.WeatherNow's words)
+-- The weather outside, looked at once a second, only while an effect's wanted: its name and how heavy it is (0-1; the
+-- last there was, once it's over, so an effect fades out from what it was). amount: heavy, eased.
+local WEATHER_LOOK = 1
+local outside = { at = -math.huge, name = nil, heavy = 1, amount = nil }
+local function Look()
+	local now = GetTime()
+	if now - outside.at < WEATHER_LOOK then return end
+	outside.at = now
+	local word, intensity = ns.WeatherNow()
+	outside.name = word and NAME[word] or nil
+	if word then outside.heavy = intensity end
+end
 -- The game's thunder (sound file ids, from Wowhead's sound pages,
 -- 2026-11-23): distant rumbles first (FX_Skybox_DistantThunder_01-05, Mists
 -- of Pandaria on: retail's), then the Blasted Lands' sky lightning (its
@@ -94,6 +114,11 @@ local function Previewing(kind)
 	return preview.kind == kind and GetTime() < preview.untilT
 end
 
+local function AnyHeavier()
+	return ns.WeatherPart("Rain", "density") > 0 or ns.WeatherPart("Snow", "density") > 0
+		or ns.WeatherPart("Sandstorm", "density") > 0
+end
+
 -- An effect's strength now (0-1; density: its level 0-3), and whether it's
 -- wanted: its row (or a preview), the page and Visual Effects on.
 local function Strength(kind)
@@ -102,13 +127,18 @@ local function Strength(kind)
 	-- last answers stay as asked, and drew and thundered on, the density
 	-- held again. Audit 2026-11-25, C16.)
 	if ns.IsSuspended() then return 0, false end
-	local value = tonumber(db[KEYS[kind].strength]) or 0
+	local keys = KEYS[kind]
+	local wanted = ns.effectWanted and ns.effectWanted[kind] or false
+	if wanted and (keys.weather and ns.WeatherPart(keys.weather, keys.part) > 0 or not keys.weather and AnyHeavier()) then Look() end
+	local value = ns.WeatherPart(keys.weather or outside.name, keys.part)
 	if Previewing(kind) then return value > 0 and value or (kind == "density" and 3 or PREVIEW_STRENGTH), true end
-	if not db.enabled or db.visualEffects == false or db.weatherPage == false or db[KEYS[kind].switch] == false then
-		return 0, false
-	end
-	local wanted = ns.effectWanted and ns.effectWanted[kind]
-	return value, wanted and value > 0 or false
+	if value <= 0 or not db.enabled or db.visualEffects == false or db.weatherPage == false then return 0, false end
+	if keys.flat and not db[keys.flat] then value = value * (outside.amount or outside.heavy) end
+	return value, wanted and true or false
+end
+-- Seconds an effect takes to come in, or go.
+local function FadeTime(old)
+	return not ns.db.weatherOldFades and ns.WeatherBlendTime and ns.WeatherBlendTime() or old
 end
 
 -- The thunder after a flash: a distant rumble if this client has them, else
@@ -140,10 +170,13 @@ local densitySet = ns.CVarSet("Heavier weather",
 local function OnUpdate(_, elapsed)
 	local now = GetTime()
 	if preview.kind and now >= preview.untilT then preview.kind = nil end
+	-- (Getting heavier or lighter while something shows: eased; from nothing, as it is.)
+	outside.amount = (level.frost > 0 or level.rainlens > 0) and outside.amount
+		and Approach(outside.amount, outside.heavy, elapsed, FadeTime(5)) or outside.heavy
 	-- Frost: creeps in slowly, melts a little faster.
 	local fs, fw = Strength("frost")
 	level.frost = Approach(level.frost, fw and 1 or 0, elapsed,
-		Previewing("frost") and 0.4 or (fw and FROST_IN or FROST_OUT))
+		Previewing("frost") and 0.4 or FadeTime(fw and FROST_IN or FROST_OUT))
 	drawn.frost = level.frost * fs
 	frost:SetAlpha(drawn.frost)
 	frost:SetShown(drawn.frost > 0)
@@ -151,7 +184,7 @@ local function OnUpdate(_, elapsed)
 	-- elsewhere), trails sliding down.
 	local rs, rw = Strength("rainlens")
 	level.rainlens = Approach(level.rainlens, rw and 1 or 0, elapsed,
-		Previewing("rainlens") and 0.3 or (rw and RAIN_IN or RAIN_OUT))
+		Previewing("rainlens") and 0.3 or FadeTime(rw and RAIN_IN or RAIN_OUT))
 	if level.rainlens > 0 then
 		if now >= dropsNext then
 			dropsAt, dropsNext = now, now + DROPS_MOVE[1] + math.random() * (DROPS_MOVE[2] - DROPS_MOVE[1])
@@ -241,6 +274,7 @@ end
 -- starts afresh as it's next wanted. Audit 2026-11-25.)
 local function Clear()
 	level.frost, level.rainlens = 0, 0
+	outside.at, outside.amount = -math.huge, nil
 	preview.kind, preview.untilT = nil, 0
 	flashAt, nextFlash, thunderAt = -math.huge, nil, nil
 	drawn.frost, drawn.drops, drawn.streaks, drawn.flash, drawn.density = 0, 0, 0, 0, nil

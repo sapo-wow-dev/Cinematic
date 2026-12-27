@@ -232,11 +232,13 @@ ns.TestKit.Define({
 	title = "Atmosphere previews test",
 	about = "Atmosphere pages: each slider's and button's preview drawn out of CineMode, nothing to do",
 	gamepad = false, -- (settings pages: drawn and clicked with the mouse)
-	settings = { "holidayMoods", "tintStyle", "tintPreset", "timeOfDayMessage", "visualEffects", "screenEffectsPage", "vignetteAlways", "vignette", "vignetteStrength", "weatherTint", "weatherTintStrength", "innGlow",
-		"innGlowAmount", "tintPage", "rainViewScale", "depthOfField", "dofScale", "styleGeneral", "weatherStyle",
+	settings = { "holidayMoods", "tintStyle", "tintPreset", "timeOfDayMessage", "visualEffects", "screenEffectsPage", "vignetteAlways", "vignette", "vignetteStrength", "innGlow",
+		"innGlowAmount", "tintPage", "depthOfField", "dofScale", "styleGeneral", "weatherStyle",
 		"weatherRainR", "weatherRainG", "weatherRainB", "weatherBlendTime", "innAlways", "hazeAlways", "weatherPage",
-		"frostAlways", "rainlensAlways", "densityAlways", "weatherFrost", "weatherRainLens", "weatherDensityOn",
-		"weatherFrostStrength", "weatherRainLensStrength", "weatherLightningStrength", "weatherDensityLevel",
+		"frostAlways", "rainlensAlways", "densityAlways", "weatherFrost", "weatherRainLens", "weatherLightning",
+		"weatherRainOn", "weatherSnowOn", "weatherSandstormOn", "weatherRainTint", "weatherRainTintStrength", "weatherRainView",
+		"weatherRainViewStrength", "weatherRainHeavier", "weatherRainHeavierLevel", "weatherFrostFlat", "weatherRainLensFlat",
+		"weatherFrostStrength", "weatherRainLensStrength", "weatherLightningStrength",
 		"tintPreviewHour", "zoneTints", "timePhaseStrength" },
 	cvars = { "horizonStart", "farclip", "weatherDensity" },
 	-- (The rows' rules SetRule changed: yours back. "<nil>": the kit's mark for none.)
@@ -266,7 +268,6 @@ ns.TestKit.Define({
 			end
 			r:Set("visualEffects", true)
 			r:Set("vignette", true)
-			r:Set("weatherTint", true)
 			r:Set("innGlow", true)
 			r:Set("depthOfField", true)
 			-- (The weather's row and sliders moved to the Weather icon: none here.
@@ -374,35 +375,45 @@ ns.TestKit.Define({
 		{ key = "weatherpage", title = "Weather page opened", seconds = 3, run = function(r)
 			-- (Its controls are made on first open, Options.lua's lazyPages: made now, to list them.)
 			r:Set("weatherPage", true)
-			r:Set("weatherTint", true)
-			r:Set("weatherTintStrength", 0.5)
-			r:Set("rainViewOn", true)
-			r:Set("rainViewScale", 0.5)
+			r:Set("weatherRainOn", true)
+			r:Set("weatherRainTint", true)
+			r:Set("weatherRainTintStrength", 0.5)
+			r:Set("weatherRainView", true)
+			r:Set("weatherRainViewStrength", 0.5)
 			local P = Cards("Weather")
 			if not P then return r:Fail("no Weather page") end
+			P.Open(P.weatherRows.Rain, true)
 			local wanted = { { "picture", P.pictureFrame }, { "its eye", P.pictureFrame.eye },
-				{ "color slider", P.controls.weatherTintStrength } }
+				{ "color slider", P.controls.weatherRainTintStrength } }
 			if C_Weather and C_Weather.GetCurrentWeather and GetCVar("horizonStart") ~= nil then
-				wanted[#wanted + 1] = { "shorter view slider", P.controls.rainViewScale }
+				wanted[#wanted + 1] = { "shorter view slider", P.controls.weatherRainViewStrength }
 			end
 			Page(r, "Weather", "Weather page", wanted)
 		end },
 		-- (The Weather Style page's look, on Weather's own since 2026-12-26; its old name opens it.)
 		{ key = "stylepage", title = "Weather's picture and colors, by the old Weather Style page's name", seconds = 4, run = function(r)
 			r:Set("weatherPage", true)
-			r:Set("weatherTint", true)
-			r:Set("weatherTintStrength", 0.5)
+			r:Set("weatherRainOn", true)
+			r:Set("weatherRainTint", true)
+			r:Set("weatherRainTintStrength", 0.5)
 			local P = Cards("Weather")
 			if not P then return r:Fail("no Weather page") end
-			local list = P.cards[1].lines
-			P.Open(list[1], true)
-			Page(r, "Weather Style", "Weather page, Color open", { { "rain color", P.controls.weatherRainR },
-				{ "snow color", P.controls.weatherSnowR }, { "sandstorm color", P.controls.weatherSandstormR },
-				{ "comes in over", P.controls.weatherBlendTime } })
+			-- (More with every line closed: with Rain open too, Fade in was past the window's edge, qfd23.)
+			P.Open(P.weatherRows.Rain, false)
+			P.moreOpen = true
+			P.Layout()
+			Page(r, "Weather Style", "Weather page, More open", { { "fade in", P.controls.weatherBlendTime } })
+			P.moreOpen = false
+			P.Open(P.weatherRows.Rain, true)
+			P.Layout()
+			Page(r, "Weather Style", "Weather page, Rain open", { { "rain color", P.controls.weatherRainR } })
+			P.pictureFrame.Stop()
 			local red, _, blue = P.pictureFrame.scene:GetVertexColor()
-			r:Verdict(ns.noRealLayout or P.Sky() == "Clear" or (red and (red < 0.99 or blue < 0.99)),
+			r:Verdict(ns.noRealLayout or (red and (red < 0.99 or blue < 0.99)),
 				("the picture is tinted for %s: %s, %s"):format(tostring(P.Sky()), tostring(red), tostring(blue)))
-			P.Open(list[1], false)
+			P.Open(P.weatherRows.Rain, false)
+			P.moreOpen = false
+			P.Layout()
 		end },
 		{ key = "vignette", title = "vignette preview, out of CineMode", seconds = 10, run = function(r)
 			r:Verdict(not (ns.IsCineModeOn and ns.IsCineModeOn()), "CineMode off")
@@ -421,7 +432,6 @@ ns.TestKit.Define({
 			r:Verdict(gone, "gone again after the preview (out of CineMode): " .. tostring(Drawn().vignette))
 		end },
 		{ key = "weather", title = "weather previews", seconds = 12, run = function(r)
-			r:Set("weatherTintStrength", 0)
 			for _, each in ipairs(ns.PreviewWeatherTypes()) do
 				local kind, label, color = each[1], each[2], each[3]
 				ns.PreviewEffect("weather", 4, kind)
@@ -452,7 +462,9 @@ ns.TestKit.Define({
 			if not ns.PreviewRainView or GetCVar("horizonStart") == nil then
 				return r:Skip("no view distance setting on this client")
 			end
-			r:Set("rainViewScale", 0.5)
+			r:Set("weatherRainOn", true)
+			r:Set("weatherRainView", true)
+			r:Set("weatherRainViewStrength", 0.5)
 			local before = tonumber(GetCVar("horizonStart"))
 			ns.PreviewRainView(3)
 			local during = tonumber(GetCVar("horizonStart"))
@@ -500,7 +512,9 @@ ns.TestKit.Define({
 		{ key = "colors", title = "Weather Style colors and blend time", seconds = 4, run = function(r)
 			r:Set("visualEffects", true)
 			r:Set("weatherStyle", true)
-			r:Set("weatherTintStrength", 1)
+			r:Set("weatherRainOn", true)
+			r:Set("weatherRainTint", true)
+			r:Set("weatherRainTintStrength", 1)
 			r:Set("weatherRainR", 0.3)
 			r:Set("weatherRainG", 0.5)
 			r:Set("weatherRainB", 1)
@@ -515,6 +529,7 @@ ns.TestKit.Define({
 			local builtIn = Until(r, 2, function() return Near(Drawn().wr, 0.62) end)
 			r:Verdict(builtIn and ns.WeatherBlendTime() == 8, ("page off: the built-in rain %s, blend %s"):format(
 				tostring(Drawn().wr), tostring(ns.WeatherBlendTime())))
+			r:Set("weatherStyle", true) -- (left off, the steps after faded over 8 seconds whatever was set, qfd23)
 			ns.StopEffectPreview()
 		end },
 		-- (The Preview buttons went 2026-12-26: the picture's eye plays it there, a dragged slider over the world.)
@@ -812,43 +827,51 @@ ns.TestKit.Define({
 				tostring(loaded.streaks)))
 			r:Set("visualEffects", true)
 			r:Set("weatherPage", true)
-			local wanted = {}
-			-- (Each slider shows while its effect is on.)
+			-- (Each slider shows while its weather's open and its effect is on.)
 			for fx, keys in pairs(ns.WEATHER_FX_KEYS) do
-				if keys.switch then r:Set(keys.switch, true) end
+				r:Set(keys.on, true)
+				r:Set(keys.switch, true)
 				r:Set(keys.strength, fx == "density" and 2 or 0.4)
 			end
-			ns.OpenOptions("Weather")
-			r:Sleep(0.8)
-			Cards("Weather")
-			for _, fx in ipairs({ "frost", "rainlens", "lightning", "density" }) do
-				local slider = ns.weatherFxSliders and ns.weatherFxSliders[fx]
-				if slider then wanted[#wanted + 1] = { fx .. " slider", slider } end
+			local P = Cards("Weather")
+			if not P then return r:Fail("no Weather page") end
+			for name, effects in pairs({ Rain = { "rainlens", "lightning", "density" }, Snow = { "frost" } }) do
+				P.Open(P.weatherRows[name], true)
+				local wanted = {}
+				for _, fx in ipairs(effects) do wanted[#wanted + 1] = { fx .. " slider", P.controls[ns.WEATHER_FX_KEYS[fx].strength] } end
+				Page(r, "Weather", "Weather page, " .. name .. " open", wanted)
 			end
-			Page(r, "Weather", "Weather page", wanted)
+			P.pictureFrame.Stop()
 			for _, keys in pairs(ns.WEATHER_FX_KEYS) do r:Set(keys.strength, 0) end
+			-- In CineMode, with the weather made up (ns.WeatherNow): each in its own weather, as set in the heaviest, half
+			-- of it in one half as heavy, gone in clear skies.
+			r:Set("weatherStyle", true)
+			r:Set("weatherBlendTime", 1)
+			r:Set("weatherOldFades", false)
+			r:Verdict(ns.WeatherBlendTime() == 1, "Fade in is the 1 second set: " .. tostring(ns.WeatherBlendTime()))
 			CineOn(r)
 			local drawn = ns.weatherFxDrawn or {}
-			for _, fx in ipairs({ { "frost", "weatherFrost", 0.6 }, { "rainlens", "weatherRainLens", 0.5 } }) do
-				SetRule(r, "effect:" .. fx[1], "")
-				r:Set(fx[1] .. "Always", true)
-				r:Set(fx[2], true)
-				local slider = ns.weatherFxSliders and ns.weatherFxSliders[fx[1]]
-				-- (As a drag: its 3 second preview first. From 0, so it's a change:
-				-- left at 60 by run 1, setting 60 again did nothing, run 2.)
-				if slider then
-					slider:SetValue(0)
-					slider:SetValue(fx[3] * 100)
-				end
-				r:Sleep(4)
-				local value = fx[1] == "frost" and drawn.frost or drawn.streaks / 0.45
-				r:Verdict(Near(value, fx[3]), ("%s at %d%%: drawn %.2f (row wanted %s)"):format(fx[1], fx[3] * 100,
-					value or -1, tostring(ns.effectWanted and ns.effectWanted[fx[1]])))
-				r:Shot(fx[1] .. " " .. fx[3] * 100 .. "%")
+			local realNow, sky = ns.WeatherNow, {}
+			ns.WeatherNow = function() return sky[1], sky[2] end
+			for _, fx in ipairs({ { "frost", "snow", 0.6 }, { "rainlens", "rain", 0.5 } }) do
+				local keys = ns.WEATHER_FX_KEYS[fx[1]]
+				r:Set(keys.flat, false)
 				r:Set(fx[1] .. "Always", false)
 				SetRule(r, "effect:" .. fx[1], ns.RULE_DEFAULTS["effect:" .. fx[1]])
-				r:Set(fx[1] == "frost" and "weatherFrostStrength" or "weatherRainLensStrength", 0)
-				r:Sleep(fx[1] == "frost" and 5.5 or 5.5)
+				local slider = P.controls[keys.strength]
+				-- (As a drag: its 3 second preview first.)
+				slider:SetValue(10)
+				slider:SetValue(fx[3] * 100)
+				local function Value() return fx[1] == "frost" and drawn.frost or drawn.streaks / 0.45 end
+				for _, case in ipairs({ { fx[2], 1, fx[3] }, { fx[2], 0.5, fx[3] / 2 }, { nil, nil, 0 } }) do
+					sky[1], sky[2] = case[1], case[2]
+					r:Sleep(4.5)
+					r:Verdict(Near(Value(), case[3]), ("%s at %d%%, %s %s: drawn %.2f, wanted %.2f (row wanted %s)"):format(fx[1],
+						fx[3] * 100, tostring(case[1] or "clear"), tostring(case[2] or ""), Value() or -1, case[3],
+						tostring(ns.effectWanted and ns.effectWanted[fx[1]])))
+					if case[2] == 1 then r:Shot(fx[1] .. " " .. fx[3] * 100 .. "%") end
+				end
+				r:Set(keys.strength, 0)
 			end
 			-- Lightning: its preview flashes every few seconds.
 			r:Set("weatherLightningStrength", 0.8)
@@ -866,16 +889,13 @@ ns.TestKit.Define({
 			r:Set("weatherLightningStrength", 0)
 			-- Heavier weather: the game's density held at its level, put back after.
 			local own = GetCVar("weatherDensity")
-			SetRule(r, "effect:density", "")
-			r:Set("densityAlways", true)
-			r:Set("weatherDensityOn", true)
-			r:Set("weatherDensityLevel", own == "1" and 3 or 1)
+			sky[1], sky[2] = "rain", 1
+			r:Set("weatherRainHeavierLevel", own == "1" and 3 or 1)
 			r:Sleep(2.5)
 			local held = GetCVar("weatherDensity")
-			r:Set("densityAlways", false)
-			SetRule(r, "effect:density", ns.RULE_DEFAULTS["effect:density"])
-			r:Set("weatherDensityLevel", 0)
+			r:Set("weatherRainHeavierLevel", 0)
 			r:Sleep(2.5)
+			ns.WeatherNow = realNow
 			local back = GetCVar("weatherDensity")
 			r:Verdict(held == tostring(own == "1" and 3 or 1) and back == own,
 				("heavier weather: yours %s, held %s, back to %s"):format(tostring(own), tostring(held), tostring(back)))

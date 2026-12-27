@@ -97,4 +97,17 @@ ns.perfOld = { restEvent = true }
 Check(ask.Due(now + 0.2, true, true, nil, false), "ns.perfOld.restEvent: the old clock, asked with nothing changed")
 ns.perfOld = nil
 
+-- The Weather page's Hide in fights (2026-12-26): its five effects aren't wanted in a fight; the rest as ever.
+local realRow = ns.RowOnNow
+ns.RowOnNow = function() return true end
+ns.db = { visualEffects = true, weatherPage = true, screenEffectsPage = true, weatherHideInFights = true }
+local held, others = 0, ask.Wanted("vignette", true, true) and ask.Wanted("inn", true, true)
+for _, key in ipairs({ "weather", "frost", "rainlens", "lightning", "density" }) do
+	if ask.Wanted(key, true, false) and not ask.Wanted(key, true, true) then held = held + 1 end
+end
+Check(held == 5 and others, "Hide in fights: the weather's five gone in a fight, there out of it; the other effects stay")
+ns.db.weatherHideInFights = false
+Check(ask.Wanted("frost", true, true) and not ask.Wanted("frost", false, true), "...off: in a fight too; out of CineMode none")
+ns.RowOnNow = realRow
+
 print(failed == 0 and "ALL PASSED" or (failed .. " FAILED"))

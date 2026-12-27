@@ -59,9 +59,10 @@ Matrix.Run({
 		ns.effectWanted = ns.effectWanted or {}
 		for kind, keys in pairs(KEYS) do
 			db[keys.strength] = 0
-			db[keys.switch] = true
+			db[keys.on], db[keys.switch] = true, true
 			ns.effectWanted[kind] = false
 		end
+		ns.WeatherNow = function() return c.kind == "frost" and "snow" or "rain", 1 end
 		db[KEYS[c.kind].strength] = c.kind == "density" and 3 or 0.8
 		ns.effectWanted[c.kind] = true
 		Run(25) -- (all the way in; a storm's first flash comes within 22 seconds)

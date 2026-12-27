@@ -255,10 +255,6 @@ local DEFAULTS = {
 	vignetteStrength = 0.1,
 	innGlow = true,        -- indoors in an inn: lift the outdoor tint and add a warm glow
 	innGlowAmount = 0.02,  -- light the inn glow adds at its brightest (0.1 = 10%)
-	weatherTint = true,    -- rain, snow and sandstorms grey or colour the scene (clients with C_Weather)
-	weatherTintStrength = 0, -- (off to start with since 2026-11-12: Core.lua's weatherStrengthV2)
-	rainViewOn = true,     -- the next one's switch on the Weather page (off keeps its strength)
-	rainViewScale = 0,     -- in rain, the view distance comes in from yours (Graphics.lua); 0 in every profile since 2026-11-23
 	tintClock = "game",    -- time-of-day tint follows "game" (realm) time or "local" (computer) time
 	timeTintStrength = 1,  -- how strongly the time-of-day colour applies (both time presets)
 	tintFloor = 0,         -- Never darker than: the tint (with the weather's) is lifted to at least this brightness (0 = off; Tint.lua)
@@ -1004,16 +1000,41 @@ DEFAULTS.vignetteOffInCombat = false
 -- camera modes.
 DEFAULTS.innAlways = false
 DEFAULTS.hazeAlways = false
--- The Weather page's screen effects (2026-11-23, WeatherFX.lua): Frost, Rain
--- on the lens, Lightning and Heavier weather. Their rows start from rules
--- (RULE_DEFAULTS below: snow, rain, storm, weather), their switches on, and
--- their strengths 0: nothing shows till you set one.
-for _, fx in ipairs({ "frost", "rainlens", "lightning", "density" }) do DEFAULTS[fx .. "Always"] = false end
-DEFAULTS.weatherFrost, DEFAULTS.weatherRainLens, DEFAULTS.weatherLightning, DEFAULTS.weatherDensityOn = true, true, true, true
+-- The Weather page (one row per weather since 2026-12-26, the user: "how come there isnt just a rain, snow, and
+-- sandstom control?"): weather<Name>On, off to start with, and its parts, each a switch and a strength of its own:
+-- its color, Frost, Rain on the lens, Lightning (WeatherFX.lua), the game's own rain and snow heavier (its level 1-3)
+-- and a shorter view (Graphics.lua). A part at 0 is off, whatever its switch. Before, the color, Heavier weather and
+-- Shorter view were one setting for every weather: Migrations.lua's weatherRowsV1.
+ns.WEATHER_PARTS = {
+	Rain = { on = "weatherRainOn", lens = { switch = "weatherRainLens", strength = "weatherRainLensStrength" },
+		lightning = { switch = "weatherLightning", strength = "weatherLightningStrength" } },
+	Snow = { on = "weatherSnowOn", frost = { switch = "weatherFrost", strength = "weatherFrostStrength" } },
+	Sandstorm = { on = "weatherSandstormOn" },
+}
+for name, parts in pairs(ns.WEATHER_PARTS) do
+	DEFAULTS[parts.on] = false
+	parts.color = { switch = "weather" .. name .. "Tint", strength = "weather" .. name .. "TintStrength" }
+	parts.density = { switch = "weather" .. name .. "Heavier", strength = "weather" .. name .. "HeavierLevel" }
+	parts.view = { switch = "weather" .. name .. "View", strength = "weather" .. name .. "ViewStrength" }
+	for _, part in pairs({ parts.color, parts.density, parts.view }) do DEFAULTS[part.switch], DEFAULTS[part.strength] = false, 0 end
+end
+DEFAULTS.weatherFrost, DEFAULTS.weatherRainLens, DEFAULTS.weatherLightning = true, true, true
 DEFAULTS.weatherFrostStrength, DEFAULTS.weatherRainLensStrength, DEFAULTS.weatherLightningStrength = 0, 0, 0
-DEFAULTS.weatherDensityLevel = 0 -- (the game's weatherDensity held at this, 1-3, while its row is on; 0 off)
+DEFAULTS.weatherHideInFights = false
+-- A player's from before that update: these three at their full strength in light weather too, and the old fades.
+DEFAULTS.weatherFrostFlat, DEFAULTS.weatherRainLensFlat, DEFAULTS.weatherLightningFlat = false, false, false
+DEFAULTS.weatherOldFades = false
+-- A weather's part's strength as set (0: it, or its weather, off). Three settings read, no garbage.
+function ns.WeatherPart(name, id)
+	local db, parts = ns.db, ns.WEATHER_PARTS[name]
+	local part = parts and parts[id]
+	if not (db and part and db[parts.on] and db[part.switch]) then return 0 end
+	return tonumber(db[part.strength]) or 0
+end
+-- Its rows start from rules (RULE_DEFAULTS below: snow, rain, storm, weather).
+for _, fx in ipairs({ "frost", "rainlens", "lightning", "density" }) do DEFAULTS[fx .. "Always"] = false end
 -- The grid's Always column: the letterbox, vignette and weather have their own
--- switches (letterbox, vignette, weatherTint); the tint has this one.
+-- switches; the tint has this one.
 DEFAULTS.tintOffAlways = false
 DEFAULTS.weatherOffInCombat = false
 -- The same grid's Calm Timer column: <cam>CalmWait, that camera holds off
@@ -3006,6 +3027,8 @@ do
 		-- (The letterbox's switch started off from 2026-12-18; its Show in row still starts as the
 		-- old default had it: shown. Left at the switch's, ConvertRow made the row "nowhere".)
 		OLD_GRID_DEFAULTS.letterbox = true
+		-- (And the weather's two, not settings since weatherRowsV1.)
+		OLD_GRID_DEFAULTS.weatherTint, OLD_GRID_DEFAULTS.weatherDensityOn = true, true
 		-- The defaults: the old defaults, gone over.
 		for _, row in ipairs(OFF_GRID_ROWS) do
 			local result = ConvertRow(row, function(key) return ns.OldGridDefault(key) and true or false end)
@@ -6336,6 +6359,7 @@ DEFAULTS.outsideCinePlates = false
 function ns.PlatesCinematic(cinematic)
 	return (cinematic or ns.plateDemo or (ns.db and ns.db.outsideCinePlates)) and true or false
 end
+local WEATHER_EFFECT = { weather = true, frost = true, rainlens = true, lightning = true, density = true } -- (Hide in fights)
 local EFFECT_ROWS = {} -- (their Show in rows' keys, made once)
 for _, key in ipairs(GRID_EFFECTS) do EFFECT_ROWS[key] = "effect:" .. key end
 -- The tint's three parts, equal since 2026-12-26 (the user): the Time of day, Zones and Color tint pages each have a
@@ -6406,6 +6430,15 @@ function effectAsk.Due(now, inCombat, effectsOn, demo, changed)
 	effectAsk.fight, effectAsk.on, effectAsk.at = inCombat, effectsOn, now
 	effectAsk.demo = demo and true or nil
 	return true
+end
+-- Whether an effect's wanted: CineMode (or its tick for outside it), its page on, its row; the weather's not in a fight
+-- with Hide in fights.
+function effectAsk.Wanted(key, cinematic, inCombat)
+	local db = ns.db
+	return (cinematic or db[ns.OUTSIDE_SHARED[key] or OUTSIDE_EFFECT[key]] == true)
+		and db.visualEffects and db[EFFECT_PAGE[key] or (key .. "Page")] ~= false
+		and not (inCombat and WEATHER_EFFECT[key] and db.weatherHideInFights)
+		and ns.RowOnNow(EFFECT_ROWS[key], db[key .. "Always"], true) or false
 end
 ns.effectAsk = effectAsk
 local lastFightAt = -math.huge
@@ -7262,9 +7295,7 @@ local function OnUpdate(_, elapsed)
 				elseif key == "tint" then
 					effectAsk[key] = ns.TintAsked(cinematic)
 				else
-					effectAsk[key] = (cinematic or ns.db[ns.OUTSIDE_SHARED[key] or OUTSIDE_EFFECT[key]] == true)
-						and ns.db.visualEffects and ns.db[EFFECT_PAGE[key] or (key .. "Page")] ~= false
-						and ns.RowOnNow(EFFECT_ROWS[key], ns.db[key .. "Always"], true) or false
+					effectAsk[key] = effectAsk.Wanted(key, cinematic, inCombat)
 				end
 			end
 		end

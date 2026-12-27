@@ -69,7 +69,9 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					local was = row.switch.On()
 					Try(P, name .. " switch", function() row.switch:Click() end, function()
 						Check(row.switch.On() == not was, name .. ": its switch shows it")
-						if row.slider then Check(row.slider:IsShown() == row.switch.On(), name .. ": its slider only while on") end
+						-- (Weather's last effect off closes its weather: nothing of it is drawn then.)
+						local open = not list.owner or list.owner.list.open == list.owner
+						if row.slider and open then Check(row.slider:IsShown() == row.switch.On(), name .. ": its slider only while on") end
 					end)
 				end
 				local on = Snap()
@@ -220,6 +222,16 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					t.fn(t)
 				end
 			end
+			-- (A playing picture's frame, as the game runs it.)
+			for _, page in pairs(ns.cardPages or {}) do
+				local picture = page.pictureFrame
+				if picture and picture.Playing() then
+					for _, child in ipairs({ picture:GetChildren() }) do
+						local run = child:GetScript("OnUpdate")
+						if run then run(child, 0.05) end
+					end
+				end
+			end
 			-- (The letterbox ticked as Core.lua's loop does.)
 			local rows = cine and db.letterboxPage and db.letterbox and db.letterboxAlways
 			ns.UpdateLetterbox(ns.LetterboxExtra(rows, false, cine), 0.05)
@@ -294,14 +306,87 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	Check(db.letterboxPage and db.letterbox and ns.RowOnAnywhere("effect:letterbox", db.letterboxAlways),
 		"Letterbox: turned on, its bars show somewhere", ("%s %s"):format(tostring(db.letterboxPage), tostring(db.letterbox)))
 
-	-- Weather: the picture turns to the weather of the line touched.
+	-- Weather: a row per weather. On, it opens, its demo plays and its main effects are on; its last one off, so is it.
 	P = Open("Weather")
-	for _, each in ipairs({ { "frost", "Snow" }, { "rainlens", "Rain" } }) do
-		local s = ns.weatherFxSliders[each[1]]
-		local lo, hi = s:GetMinMaxValues()
-		Slide(s, lo)
-		Slide(s, hi)
-		Check(P.Sky() == each[2], "Weather: " .. each[1] .. " touched, the picture shows " .. each[2], P.Sky())
+	do
+		local was, picture = Snap(), P.pictureFrame
+		local function Reset()
+			for _, parts in pairs(ns.WEATHER_PARTS) do
+				db[parts.on] = false
+				for id, part in pairs(parts) do if id ~= "on" then db[part.switch], db[part.strength] = false, 0 end end
+			end
+			P.cards[1].open = nil
+			P.Layout()
+		end
+		Reset()
+		Check(#P.cards[1].lines == 3, "Weather: three rows", #P.cards[1].lines)
+		local realTime, now, places = GetTime, 1000, {}
+		_G.GetTime = function() return now end
+		local function Shown()
+			local count = 0
+			for _, region in ipairs({ picture.fx:GetRegions() }) do
+				if region:IsShown() then count = count + 1 end
+			end
+			return count
+		end
+		local MAIN = { Rain = "Color, Rain on the lens +1", Snow = "Color, Frost", Sandstorm = "Color" }
+		for i, name in ipairs({ "Rain", "Snow", "Sandstorm" }) do
+			local row, parts = P.cards[1].lines[i], ns.WEATHER_PARTS[name]
+			picture.Stop()
+			Check((row.value:GetText() or "") == "" and not row.chev:IsShown(), "Weather: " .. name .. " off: its name and its switch")
+			row.switch:Click()
+			Check(P.Sky() == name and picture.Playing() and P.cards[1].open == row and db[parts.on],
+				"Weather: " .. name .. " on: open, and its demo plays", P.Sky())
+			Check(ns.WeatherPart(name, "color") == 0.5 and ns.WeatherPart(name, "density") == 0 and ns.WeatherPart(name, "view") == 0,
+				"Weather: " .. name .. " on: its color at 50%, heavier and shorter view off")
+			now = now + 3
+			local played = 0
+			for _, child in ipairs({ picture:GetChildren() }) do
+				local run = child:GetScript("OnUpdate")
+				if run then run(child, 0.02) played = Shown() end
+			end
+			picture.Stop()
+			local file = tostring(picture.scene:GetTexture())
+			Check(not places[file], "Weather: " .. name .. ": a place of its own", file)
+			places[file] = true
+			Check(Shown() > 20 and played >= Shown(), "Weather: " .. name .. ": the weather itself shows, played and still", played .. " " .. Shown())
+			P.Open(row, false)
+			Check(row.value:GetText() == MAIN[name], "Weather: " .. name .. " closed says what's on", row.value:GetText())
+			P.Open(row, true)
+			Check(picture.Playing(), "Weather: " .. name .. " opened: its demo plays")
+			local slider = P.controls[parts.color.strength]
+			Slide(slider, 80)
+			Check(not picture.Playing() and ns.WeatherPart(name, "color") == 0.8, "Weather: a strength moved stops the demo, so yours shows")
+			for id, part in pairs(parts) do
+				if id ~= "on" and P.controls[part.switch] and P.controls[part.switch].On() then P.controls[part.switch]:Click() end
+			end
+			Check(not db[parts.on] and P.cards[1].open == nil, "Weather: " .. name .. "'s last effect off: it's off, and closed")
+			row.switch:Click()
+			Check(ns.WeatherPart(name, "color") == 0.8, "Weather: " .. name .. " on again: your strength", ns.WeatherPart(name, "color"))
+			row.switch:Click()
+			Check(not db[parts.on] and db[parts.color.switch], "Weather: " .. name .. " off keeps its effects for later")
+		end
+		_G.GetTime = realTime
+		-- Custom Show in: only for a player with one of their own; off, the weather's own again; on, theirs back.
+		local custom
+		for _, row in ipairs(P.moreCard.lines) do if row.label == ns.L["Custom Show in"] then custom = row end end
+		P.moreOpen = true
+		P.Layout()
+		Check(#P.moreCard.lines == 3 and not custom:IsShown(), "Weather: no Custom Show in with none", #P.moreCard.lines)
+		db.frostAlways = true
+		P.Layout()
+		Check(custom:IsShown() and custom.switch.On(), "Weather: a year-round frost is told")
+		custom.switch:Click()
+		Check(db.frostAlways == false and custom:IsShown() and not custom.switch.On(), "Weather: Custom Show in off: frost in snow")
+		custom.switch:Click()
+		Check(db.frostAlways == true and custom.switch.On(), "Weather: ...on again: yours is back")
+		-- Fade in moved: the old fades end.
+		db.weatherOldFades = true
+		Slide(P.controls.weatherBlendTime, 12)
+		Check(db.weatherOldFades == false and db.weatherBlendTime == 12, "Weather: Fade in moved: every effect goes by it")
+		P.moreOpen = false
+		PutBack(was)
+		P.Layout()
 	end
 
 	-- Graphics Boost: moved, counted and marked; the x puts the game's own back.

@@ -10693,6 +10693,60 @@ STEPS[#STEPS + 1] = function()
 	ns.db.barMenusKeepV1 = true
 end
 
+-- The Weather page has a row per weather (2026-12-26): the color, Heavier weather and Shorter view, one setting each for
+-- every weather, go onto each of the three as they were, and a weather's on if anything of it was. Frost, Rain on the
+-- lens and Lightning in use stay at their full strength in light weather (the ...Flat settings), and with Shorter view's
+-- the old fades (weatherOldFades, till Fade in is moved). Their Show in rows aren't touched. Old settings out.
+-- Live settings, saved profiles, reset points, backups, older shared codes. Cost: once ever, a base per copy.
+-- Tools/offline/weatherrows.lua.
+local WEATHER_OLD = { weatherTint = true, weatherTintStrength = 0, weatherDensityOn = true, weatherDensityLevel = 0,
+	rainViewOn = true, rainViewScale = 0 }
+function ns.WeatherRowsForImport(store, base)
+	if type(store) ~= "table" then return end
+	local function Live(key)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		if value == nil then value = WEATHER_OLD[key] end
+		if value == nil then value = ns.DEFAULTS[key] end
+		return value
+	end
+	local function Put(key, value)
+		if Live(key) ~= value then store[key] = value end
+	end
+	local function Used(switch, strength)
+		return Live(switch) and (tonumber(Live(strength)) or 0) > 0 or false
+	end
+	local shared = {
+		color = { Used("weatherTint", "weatherTintStrength"), Live("weatherTintStrength") },
+		density = { Used("weatherDensityOn", "weatherDensityLevel"), Live("weatherDensityLevel") },
+		view = { Used("rainViewOn", "rainViewScale"), Live("rainViewScale") },
+	}
+	local oldFades = shared.view[1]
+	for _, parts in pairs(ns.WEATHER_PARTS) do
+		local on = false
+		for id, part in pairs(parts) do
+			local was = shared[id]
+			if was then
+				Put(part.switch, was[1])
+				Put(part.strength, tonumber(was[2]) or 0)
+				on = on or was[1]
+			elseif id ~= "on" and Used(part.switch, part.strength) then
+				on = true
+				Put(part.switch .. "Flat", true)
+				if id ~= "lightning" then oldFades = true end
+			end
+		end
+		Put(parts.on, on)
+	end
+	Put("weatherOldFades", oldFades)
+	for key in pairs(WEATHER_OLD) do store[key] = nil end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.weatherRowsV1 then return end
+	ns.PersonalFormForOld(ns.db, ns.WeatherRowsForImport) -- (a new install too: an older step left it a strength)
+	ns.db.weatherRowsV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

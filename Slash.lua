@@ -1548,8 +1548,9 @@ local function HandleSlash(msg)
 			ns.Print(("weather: type %s (%s), intensity %s, indoors %s"):format(tostring(w.kind),
 				w.kindName or "unknown", tostring(w.intensity), tostring(w.indoors)))
 		end
-		ns.Print(("weather tint: %s, aiming for %s, showing %s"):format(
-			ns.GetDB().weatherTint and "on" or "off", rgb(w.target), rgb(w.shown)))
+		ns.Print(("weather color: rain %d%%, snow %d%%, sandstorm %d%%, aiming for %s, showing %s"):format(
+			ns.WeatherPart("Rain", "color") * 100 + 0.5, ns.WeatherPart("Snow", "color") * 100 + 0.5,
+			ns.WeatherPart("Sandstorm", "color") * 100 + 0.5, rgb(w.target), rgb(w.shown)))
 	elseif cmd == "debug" and arg == "viewdist" then
 		ns.ViewDistTest()
 	elseif cmd == "debug" and arg == "ufwatch" then

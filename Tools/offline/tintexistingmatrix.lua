@@ -31,7 +31,7 @@ GetTime = function() return now end
 
 local db = ns.GetDB()
 db.styleGeneral, db.visualEffects, db.tintPage, db.tintStyle = true, true, true, true
-db.tintStrength, db.tintDrift, db.timeTintStrength, db.weatherTintStrength = 1, false, 1, 0
+db.tintStrength, db.tintDrift, db.timeTintStrength = 1, false, 1
 db.tintFloor, db.tintPreset = 0, "zonetime"
 db.innGlow = false
 ns.effectWanted.inn = false

@@ -33,7 +33,7 @@ GetTime = function() return now end
 local db = ns.GetDB()
 db.tintPage, db.tintStyle, db.styleGeneral, db.visualEffects = true, true, true, true
 db.tintPreset, db.tintStrength, db.tintDrift = "timeofday", 1, false
-db.timeTintStrength, db.weatherTintStrength = 1, 0
+db.timeTintStrength = 1
 db.tintPreviewHour = 2
 db.innGlow = false -- (out of an inn: the tint at its full strength, not softened to 40%)
 ns.effectWanted.inn = false
@@ -117,7 +117,7 @@ Check("custom 0.3 grey, floor 50%: 0.5", Near(Luma(Drawn()), 0.5), Luma(Drawn())
 -- The weather's colour counts: the tint alone at 0.5, a weather wash of 0.8 over it
 -- is 0.4 on screen, so the floor raises the tint until tint x weather is 0.5.
 db.tintCustomR, db.tintCustomG, db.tintCustomB = 0.5, 0.5, 0.5
-db.weatherTintStrength = 1
+db.weatherRainOn, db.weatherRainTint, db.weatherRainTintStrength = true, true, 1
 db.tintFloor = 0.5
 ns.PreviewEffect("weather", 30) -- (a preview shows the weather's own colour)
 Run()
@@ -126,7 +126,7 @@ local onScreen = (w.r or 1) * (w.wr or 1) * 0.299 + (w.g or 1) * (w.wg or 1) * 0
 Check("the weather is drawing over the tint", (w.wr or 1) < 0.99, w.wr)
 Check("weather counted: tint x weather on screen reaches the floor", Near(onScreen, 0.5, 0.01), onScreen)
 ns.StopEffectPreview()
-db.weatherTintStrength = 0
+db.weatherRainOn = false
 
 -- Every client, Style page off: the Night slider greys (the phase strengths need it) but
 -- the floor is on the Tint page's own setting and works with the look as is.

@@ -15,6 +15,8 @@ local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 local frame = _G.CinematicWeatherFX
 local KEYS = ns.WEATHER_FX_KEYS
+local now = 1000
+GetTime = function() return now end -- luacheck: ignore 121
 
 local function Running()
 	ns.WakeFeatureLoop(frame)
@@ -34,14 +36,16 @@ Matrix.Run({
 	},
 	cell = function(c)
 		local db = ns.db
+		now = now + 2 -- (the weather is looked at once a second)
 		db.enabled, db.visualEffects = true, true
 		ns.effectWanted = ns.effectWanted or {}
 		for kind, keys in pairs(KEYS) do
 			db[keys.strength] = 0
-			db[keys.switch] = true
+			db[keys.on], db[keys.switch] = true, true
 			ns.effectWanted[kind] = false
 		end
 		db.weatherPage = c.page == "on"
+		ns.WeatherNow = function() return c.kind == "frost" and "snow" or "rain", 1 end
 		db[KEYS[c.kind].switch] = c.switch == "on"
 		db[KEYS[c.kind].strength] = c.strength == "up" and (c.kind == "density" and 2 or 0.6) or 0
 		ns.effectWanted[c.kind] = c.row == "yes"

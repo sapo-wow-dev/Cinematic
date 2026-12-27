@@ -66,7 +66,7 @@ Check("shared codes: from before its stamp only", since ~= nil and tonumber(stam
 -- What draws, once still: the look and the Color tint.
 ns.RowOnNow = function() return true end
 db.styleGeneral, db.visualEffects = true, true
-db.tintStrength, db.tintDrift, db.weatherTintStrength, db.innGlow, db.tintFloor, db.mapDim = 1, false, 0, false, 0, 0
+db.tintStrength, db.tintDrift, db.innGlow, db.tintFloor, db.mapDim = 1, false, false, 0, 0
 db.tintPreset, db.tintColor, db.tintColorStrength = "zonetime", "warm", 1
 local function Run(cine, ticks)
 	for _ = 1, ticks do

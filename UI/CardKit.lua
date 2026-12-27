@@ -87,7 +87,7 @@ ns.PREVIEW_SCENES = {
 	monastery = { "LoadScreenScarletMonastery2", 0.004, 0.996, 0.285, 0.815 },
 	raid = { "LoadScreenRaid", 0.004, 0.996, 0.25, 0.78 }, -- (between its logo and its frame)
 	winter = { "Loadingscreen_ArathiBasinwinter", 0.004, 0.996, 0.305, 0.845 },
-	caverns = { "LoadScreenWailingCaverns", 0.004, 0.996, 0.285, 0.775 },
+	storm = { "LoadscreenThunderkingRaid", 0.004, 0.996, 0.285, 0.815 },
 	desert = { "LoadScreenZulFarrak", 0.004, 0.996, 0.285, 0.775 },
 	lava = { "LoadScreenMoltenCore", 0.004, 0.996, 0.285, 0.775 },
 	chasm = { "LoadScreenRagefireChasm", 0.004, 0.996, 0.285, 0.775 },
@@ -360,12 +360,15 @@ function ns.CardPage(kit, canvas, content, spec)
 		end
 	end
 	-- Round color buttons, each with its name if it has one. how: { { keys = { r, g, b }, name, tip, before() }... }.
+	-- how.right: one dot that far from the line's right end, beside its slider; gone with its switch off.
 	local function Colors(row, list)
 		local x = AT
+		row.dots = {}
 		for _, how in ipairs(list) do
 			local button = CreateFrame("Button", nil, row)
 			button:SetSize(24, 24)
-			button:SetPoint("LEFT", row, "LEFT", x, 0)
+			if list.right then button:SetPoint("RIGHT", row, "RIGHT", -list.right, 0) else button:SetPoint("LEFT", row, "LEFT", x, 0) end
+			row.dots[#row.dots + 1] = button
 			button:SetFrameLevel(row:GetFrameLevel() + 2)
 			local function Disc(size, layer)
 				local disc = button:CreateTexture(nil, layer)
@@ -536,6 +539,7 @@ function ns.CardPage(kit, canvas, content, spec)
 				-- (Off: only its name and its switch.)
 				local on = not row.switch or row.switch.On()
 				if row.slider then row.slider:SetShown(on) end
+				if row.switch and row.dots then for _, dot in ipairs(row.dots) do dot:SetShown(on) end end
 				if row.button then row.button:SetShown(row.button.Wanted()) end
 				if row.value then
 					local words, gold = row.Value()

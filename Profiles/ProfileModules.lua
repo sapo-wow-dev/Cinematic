@@ -42,7 +42,7 @@ local KEY_ADDRESSES = {
 	-- (A teleport's camera goes with the other cameras' choices, though its switches are on Teleport Vision's page.)
 	teleportVisionCamera = "Scenes/Teleport Vision", teleportVisionScene = "Scenes/Teleport Vision",
 	eventHearthMusic = "Scenes/Teleport Vision", eventHearthCine = "Scenes/Teleport Vision",
-	letterbox = "Letterbox/top", vignette = "Screen Effects/top", weatherTint = "Weather/top",
+	letterbox = "Letterbox/top", vignette = "Screen Effects/top",
 }
 -- Lists whose rows go with the same rows of the grids: a row's rule, or the
 -- row it follows, is where that row is.

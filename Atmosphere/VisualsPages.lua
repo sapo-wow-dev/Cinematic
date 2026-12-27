@@ -240,34 +240,95 @@ function ns.CreateLetterboxPage(kit)
 end
 
 -- Weather ----------------------------------------------------------------------------
-function ns.CreateWeatherPage(kit)
-	local sky = "Rain" -- (the picture's weather: the touched setting's)
-	local function Sky(name)
-		return function() sky = name end
+-- One row per weather (2026-12-26, the user: "how come there isnt just a rain, snow, and sandstom control? this page is
+-- confusing"): its switch, and opened, its parts (Core.lua's WEATHER_PARTS), each a switch and a strength. The picture is
+-- the opened one's. Tools/weather-rows-mock.src.html.
+local WEATHER_ROWS = { "weather", "frost", "rainlens", "lightning", "density" }
+local ROW_LISTS = { "combatShow", "calmShow", "quietShow", "camShow", "enemyShow", "friendlyShow", "bgShow", "worldShow",
+	"cityShow", "groupShow", "instanceShow" }
+-- An effect's Show in, off this page since then: each shows in its own weather. A player's own from before is kept, and
+-- told (Custom Show in, under More) till they turn it off. fn(list, key, what it is now, what it starts as).
+local function EachRowSetting(fx, fn)
+	local db, key = DB(), "effect:" .. fx
+	fn(db, fx .. "Always", db[fx .. "Always"] and true or false, ns.DEFAULTS[fx .. "Always"] and true or false)
+	for _, name in ipairs(ROW_LISTS) do
+		local list = db[name]
+		if type(list) == "table" then fn(list, key, list[key] and true or nil, ns.LIST_DEFAULTS[name][key] and true or nil) end
 	end
+	local rules = db.frameRules
+	if type(rules) == "table" then fn(rules, key, rules[key] or "", ns.RULE_DEFAULTS[key] or "") end
+end
+local function RowCustom(fx)
+	local custom = false
+	EachRowSetting(fx, function(_, _, now, start) if now ~= start then custom = true end end)
+	return custom
+end
+local function RowToStart(fx, kept)
+	EachRowSetting(fx, function(list, key, now, start)
+		if now == start then return end
+		if kept then kept[#kept + 1] = { list, key, list[key] } end
+		list[key] = start
+	end)
+end
+
+function ns.CreateWeatherPage(kit)
+	local sky = "Rain" -- (the picture's weather: the opened row's)
 	MakePage(kit, { id = "Weather", title = L["Weather"], key = "weatherPage",
 		tip = L["Rain, snow and sandstorms on the screen in CineMode, never under a roof."],
 		changed = Refreshed,
-		body = function(P, spec)
-			local FX = ns.WEATHER_FX_KEYS
+		body = function(P, spec, content)
 			local function Percent(value) return ("%d%%"):format(value) end
-			local tint = ns.EffectSwitch("weather", "weatherTint", "weatherTintStrength", 0.5,
-				L["Rain, snow and sandstorms tint the scene, more strongly in heavier weather."])
-			local function Fx(name, tip, start)
-				return ns.EffectSwitch(name, FX[name].switch, FX[name].strength, start or 0.5, tip)
-			end
-			local frost = Fx("frost", L["Frost creeps in on the screen's edges in snow, and melts away after."])
-			local lens = Fx("rainlens", L["Drops and trails run down the screen in rain."])
-			local storm = Fx("lightning", L["Now and then a flash lights up a storm, with thunder."])
-			local heavy = Fx("density", L["Makes the game's own rain and snow thicker while its row is on, and puts yours back after."], 3)
-
-			local PLAY, IN, FLASH = 8, 2, 2.6 -- (the eye's seconds, those it comes in over, and between its flashes)
+			local PLAY, IN, FLASH = 8, 2, 2.6 -- (the demo's seconds, those its effects come in over, and between its flashes)
 			local STREAK_W, TILE = 90, 190
-			local PLACES = { Clear = "monastery", Rain = "caverns", Snow = "winter", Sandstorm = "desert" }
-			local frostTex, dropsTex, streaksTex, flashTex, chips
-			local picture = P.Picture({ height = 190, scene = PLACES.Clear, key = "weather_picture", name = L["Weather"],
-				tip = L["Plays this weather in the picture."], seconds = function() return PLAY end,
+			local PLACES = { Rain = "storm", Snow = "winter", Sandstorm = "desert" }
+			-- The weather itself, as the game has it: drawn whatever is on, so each button shows its weather and the effects
+			-- show on top of it. (2026-12-26, the user: the demos "only seem to work if the feature is on".)
+			local BITS, USUAL, SLANT = 60, 28, -1.15 -- (Heavier rain's levels add the rest)
+			local HAS_VIEW = C_Weather and C_Weather.GetCurrentWeather and GetCVar("horizonStart") ~= nil
+			local flakes, streaks, bitsOf, fogTex = {}, {}, nil, nil -- (snow; rain and sand, drawn as lines)
+			local frostTex, dropsTex, streaksTex, flashTex
+			local function DrawBits(t, count)
+				local fresh, snow, sand = bitsOf ~= sky, sky == "Snow", sky == "Sandstorm"
+				bitsOf = sky
+				for i = 1, BITS do
+					local flake, streak = flakes[i], streaks[i]
+					local a, b = math.sin(i * 12.99) * 437.58 % 1, math.sin(i * 78.23) * 437.58 % 1 -- (each its own place and pace)
+					if fresh then
+						flake:SetSize(2 + 2.5 * b, 2 + 2.5 * b)
+						flake:SetAlpha(0.5 + 0.4 * b)
+						streak:SetThickness(sand and 1.5 or 1)
+						if sand then streak:SetVertexColor(1, 0.84, 0.58) else streak:SetVertexColor(0.75, 0.85, 1) end
+						streak:SetAlpha(0.2 + 0.25 * b)
+					end
+					flake:SetShown(snow and i <= count)
+					streak:SetShown(not snow and i <= count)
+					if i > count then -- (out)
+					elseif snow then
+						flake:SetPoint("CENTER", flake:GetParent(), "TOPLEFT", a * W + 10 * math.sin(t * 1.3 + i),
+							-((b + t * (0.12 + 0.1 * a)) % 1) * 200)
+					elseif sand then
+						local x, y = (a + t * (0.7 + 0.6 * b)) % 1 * (W + 100) - 90, -b * 190 + 4 * math.sin(t * 2 + i)
+						streak:SetStartPoint("TOPLEFT", streak:GetParent(), x, y)
+						streak:SetEndPoint("TOPLEFT", streak:GetParent(), x + 24 + 60 * b, y - 2)
+					else -- (slanted as the picture's own rain is)
+						local down, long = (b + t * (1.6 + 0.8 * a)) % 1 * 230, 12 + 14 * b
+						local x = a * (W + 260) + SLANT * down
+						streak:SetStartPoint("TOPLEFT", streak:GetParent(), x - SLANT * long, long - down)
+						streak:SetEndPoint("TOPLEFT", streak:GetParent(), x, -down)
+					end
+				end
+			end
+			local picture = P.Picture({ height = 190, scene = PLACES.Rain, key = "weather_picture", name = L["Weather"],
+				tip = L["Plays this weather with every effect, even those you have off."], seconds = function() return PLAY end,
 				made = function(picture)
+					for i = 1, BITS do
+						flakes[i] = picture.fx:CreateTexture(nil, "ARTWORK", nil, 1)
+						flakes[i]:SetTexture(ns.HELP_DISC)
+						streaks[i] = picture.fx:CreateLine(nil, "ARTWORK", nil, 1)
+						streaks[i]:SetColorTexture(1, 1, 1, 1)
+					end
+					fogTex = Layer(picture, 0)
+					fogTex:SetColorTexture(1, 1, 1, 1)
 					frostTex, dropsTex = Layer(picture, 2), Layer(picture, 3)
 					streaksTex, flashTex = Layer(picture, 4, true), Layer(picture, 5, true)
 					frostTex:SetTexture(ns.TEXTURES .. "Frost")
@@ -277,99 +338,185 @@ function ns.CreateWeatherPage(kit)
 					streaksTex:SetTexCoord(0, W / STREAK_W, 0, 1)
 					flashTex:SetColorTexture(0.85, 0.9, 1, 1)
 				end,
+				-- (Still: your own effects, as they are. Played: all of them, one that's off at a usual strength.)
 				draw = function(picture, t)
-					local db, on = DB(), P.On() and sky ~= "Clear"
+					local on = P.On()
 					local k = t and Clamp(t / IN) or 1
-					local r, g, b = 1, 1, 1
-					if on and tint.get() then
-						local color, strength = ns.WeatherColor(ns.WeatherTypeOf(sky)), db.weatherTintStrength * k
-						r, g, b = 1 - (1 - color[1]) * strength, 1 - (1 - color[2]) * strength, 1 - (1 - color[3]) * strength
+					local function Power(part, usual)
+						local yours = on and ns.WeatherPart(sky, part) or 0
+						return yours > 0 and yours or t and usual or 0
 					end
-					picture.scene:SetVertexColor(r, g, b)
+					local color, strength = ns.WeatherColor(ns.WeatherTypeOf(sky)), Power("color", 0.6) * k
+					picture.scene:SetVertexColor(1 - (1 - color[1]) * strength, 1 - (1 - color[2]) * strength, 1 - (1 - color[3]) * strength)
 					if picture.place ~= sky then -- (each weather its own place)
 						picture.place = sky
-						ns.PreviewScene(picture.scene, PLACES[sky] or PLACES.Clear, W / 190)
+						ns.PreviewScene(picture.scene, PLACES[sky] or PLACES.Rain, W / 190)
 					end
-					local function Show(texture, wanted, alpha)
-						texture:SetShown(wanted and alpha > 0)
-						texture:SetAlpha(wanted and alpha or 0)
+					local function Show(texture, alpha)
+						texture:SetShown(alpha > 0)
+						texture:SetAlpha(alpha)
 					end
-					local rain = on and sky == "Rain"
-					Show(frostTex, on and sky == "Snow" and frost.get(), (db[FX.frost.strength] or 0) * k)
-					local wet = (db[FX.rainlens.strength] or 0) * k
-					Show(dropsTex, rain and lens.get(), wet)
-					Show(streaksTex, rain and lens.get(), wet * 0.45)
+					local rain, sand = sky == "Rain", sky == "Sandstorm"
+					local level = sand and 0 or Power("density", 3)
+					DrawBits(t or 0, math.floor(USUAL + (BITS - USUAL) * math.min(level, 3) / 3 * k))
+					-- (A sandstorm's dust, and Shorter view's haze.)
+					local near = HAS_VIEW and Power("view", 0.5) * k or 0
+					if sand then fogTex:SetVertexColor(0.78, 0.6, 0.38) else fogTex:SetVertexColor(0.55, 0.6, 0.68) end
+					Show(fogTex, (sand and 0.18 or 0) + 0.4 * near)
+					Show(frostTex, sky == "Snow" and Power("frost", 0.7) * k or 0)
+					local wet = rain and Power("lens", 0.5) * k or 0
+					Show(dropsTex, wet)
+					Show(streaksTex, wet * 0.45)
 					local v = t and -t * 0.06 % 1 or 0
 					streaksTex:SetTexCoord(0, W / STREAK_W, v, v + 1)
 					local since = t and (t + 1.2) % FLASH or 1
-					Show(flashTex, rain and storm.get() and since < 0.5, (db[FX.lightning.strength] or 0) * 0.7 * (1 - since / 0.5))
+					Show(flashTex, rain and since < 0.5 and Power("lightning", 0.5) * 0.7 * (1 - since / 0.5) or 0)
 				end })
-			-- (Which weather it shows. Shared with the weather the other previews show, but Clear, the picture's alone.)
+			-- (The weather it starts on: the last one opened, shared with the weather the other previews show.)
 			sky = DB() and DB().weatherPreviewKind or "Rain"
-			local list = { { "Clear", L["Clear"] } }
-			for _, each in ipairs(ns.PreviewWeatherTypes()) do list[#list + 1] = { each[4], each[2] } end
-			chips = P.Picks(picture, { choices = list, room = 400, level = picture.fx:GetFrameLevel() + 30, get = function() return sky end,
-				set = function(value)
-					sky = value
-					if value ~= "Clear" then DB().weatherPreviewKind = value end
-				end })
-			chips:ClearAllPoints()
-			chips:SetPoint("BOTTOMLEFT", picture, "BOTTOMLEFT", 12, 12)
+			if not PLACES[sky] then sky = "Rain" end
 			P.Sky = function() return sky end -- (the tests')
-			P.skyPicks = chips
-
-			-- (An opened line turns the picture to its weather, as a touched one does.)
-			spec.opened = function(row) if row.sky then row.sky() end end
-			local function Touch(how, name)
-				local set = how.set
-				how.set = function(on) Sky(name)() set(on) end
-				return how
+			local function Still()
+				if ns.ShowMeRunning("weather_picture") then ns.StopShowMe() end
+				picture.Stop()
 			end
+			local playing = false -- (a weather just turned on: its demo stays)
+			local function Play(name)
+				Still()
+				sky, DB().weatherPreviewKind = name, name
+				picture.Play()
+			end
+			-- (A part changed while it plays: back to yours, so the change shows.)
+			local Changed = spec.changed
+			spec.changed = function()
+				if playing then playing = false else Still() end
+				Changed()
+			end
+			spec.opened = function(row) if row.weather then Play(row.weather) end end
+
 			local card = P.Card()
-			local line = card:Line(L["Color"], { opens = true, switch = tint,
-				slider = { key = "weatherTintStrength", min = 5, max = 100, step = 5, scale = 100, fmt = Percent, tip = tint.tip,
-					changed = function()
-						if sky == "Clear" then sky = "Rain" end
-						ns.PreviewEffect("weather", nil, ns.WeatherTypeOf(sky))
-					end } })
-			local colors = {}
-			for _, each in ipairs(ns.PreviewWeatherTypes()) do
-				local name = each[4]
-				colors[#colors + 1] = { keys = { "weather" .. name .. "R", "weather" .. name .. "G", "weather" .. name .. "B" },
-					name = each[2], tip = L["Pick this weather's tint. White is no change; darker colors darken the scene more."],
-					before = function() Sky(name)() P.Layout() end }
-			end
-			line.sub:Line(L["Colors"], { colors = colors })
-			line.sub:Line(L["Comes in over"], { slider = { key = "weatherBlendTime", min = 1, max = 20, step = 1, fmt = L["%d sec"],
-				tip = L["How long the weather's tint takes to come in as it starts, or to go as it clears or you step inside."] } })
-			line.sub:ShowIn({ ns.EffectShowRow("weather", L["Weather"], L[EVERYWHERE], Refreshed, L["Show in"]) }, L["Weather"])
-
-			local function Effect(name, label, how, weather, slider)
-				slider.key, slider.tip = FX[name].strength, how.tip
-				slider.changed = function()
-					Sky(weather)()
-					if name ~= "density" then ns.WeatherFxPreview(name, 3) end
-				end
-				local row = card:Line(label, { opens = true, switch = Touch(how, weather), slider = slider })
-				ns.weatherFxSliders = ns.weatherFxSliders or {} -- (for /cine debug atmosphere)
-				ns.weatherFxSliders[name] = row.slider
-				row.sky = Sky(weather)
-				row.sub:ShowIn({ ns.EffectShowRow(name, label, L[EVERYWHERE], Refreshed, L["Show in"]) }, label)
-			end
-			Effect("frost", L["Frost"], frost, "Snow", { min = 1, max = 100, step = 1, scale = 100, fmt = Percent })
-			Effect("rainlens", L["Rain on the lens"], lens, "Rain", { min = 1, max = 100, step = 1, scale = 100, fmt = Percent })
-			Effect("lightning", L["Lightning"], storm, "Rain", { min = 1, max = 100, step = 1, scale = 100, fmt = Percent })
 			local LEVELS = { L["Light"], L["Medium"], L["Heavy"] }
-			Effect("density", L["Heavier weather"], heavy, "Rain", { min = 1, max = 3, step = 1,
-				fmt = function(value) return LEVELS[value] or "" end })
-			-- (Only where the game says the weather and has the view distance setting: Graphics.lua.)
-			if C_Weather and C_Weather.GetCurrentWeather and GetCVar("horizonStart") ~= nil then
-				card:Line(L["Shorter view"], {
-					switch = ns.EffectSwitch(nil, "rainViewOn", "rainViewScale", 0.5,
-						L["Brings the view distance in during rain, snow or sandstorms, more the heavier it gets."]),
-					slider = { key = "rainViewScale", min = 5, max = 100, step = 5, scale = 100, fmt = Percent,
-						tip = L["Brings the view distance in during rain, snow or sandstorms, more the heavier it gets."],
-						changed = function() ns.PreviewRainView(3) end } })
+			-- Each weather's parts: what it's called, its row (its Show in's, if it has one), where its slider starts, and
+			-- whether a weather turned on with nothing of its own picked starts with it (main).
+			local COLOR_TIP = L["Tints the scene, more strongly the heavier it gets."]
+			local VIEW_TIP = L["Brings the view distance in, more the heavier it gets."]
+			local HEAVY_TIP = L["Makes the game's own rain or snow thicker, and puts yours back after."]
+			local LINES = {
+				Rain = { { "color", L["Color"], COLOR_TIP, main = true },
+					{ "lens", L["Rain on the lens"], L["Drops and trails run down the screen, more the heavier it gets."], fx = "rainlens", main = true },
+					{ "lightning", L["Lightning"], L["Now and then a flash lights up heavy rain, with thunder."], fx = "lightning", main = true },
+					{ "density", L["Heavier rain"], HEAVY_TIP, fx = "density" }, { "view", L["Shorter view"], VIEW_TIP } },
+				Snow = { { "color", L["Color"], COLOR_TIP, main = true },
+					{ "frost", L["Frost"], L["Frost creeps in on the screen's edges, more the heavier it gets."], fx = "frost", main = true },
+					{ "density", L["Heavier snow"], HEAVY_TIP, fx = "density" }, { "view", L["Shorter view"], VIEW_TIP } },
+				-- (Heavier: only for a player whose old Heavier weather was on, so it can be turned off.)
+				Sandstorm = { { "color", L["Color"], COLOR_TIP, main = true },
+					{ "density", L["Heavier sandstorm"], HEAVY_TIP, fx = "density", kept = true }, { "view", L["Shorter view"], VIEW_TIP } },
+			}
+			P.weatherRows = {} -- (the tests')
+			local function Weather(name, label)
+				local parts, lines = ns.WEATHER_PARTS[name], {}
+				local function TurnOn(line)
+					local db, part = DB(), parts[line[1]]
+					db[part.switch] = true
+					if (tonumber(db[part.strength]) or 0) <= 0 then db[part.strength] = line[1] == "density" and 2 or 0.5 end
+					local fx = line.fx or line[1] == "color" and "weather"
+					if fx and not ns.RowOnAnywhere("effect:" .. fx, DB()[fx .. "Always"]) then RowToStart(fx) end
+				end
+				local function Has(line)
+					local part = parts[line[1]]
+					return DB()[part.switch] and (tonumber(DB()[part.strength]) or 0) > 0 or false
+				end
+				local function AnyOn()
+					for _, line in ipairs(lines) do if Has(line) then return true end end
+					return false
+				end
+				local row
+				row = card:Line(label, { opens = true, wide = true,
+					value = function()
+						if card.open == row then return "" end
+						local on = {}
+						for _, line in ipairs(lines) do if Has(line) then on[#on + 1] = line[2] end end
+						if #on > 2 then return ("%s, %s +%d"):format(on[1], on[2], #on - 2) end
+						return table.concat(on, ", ")
+					end,
+					switch = { key = parts.on, tip = L["Shows this weather's effects while it's falling or blowing. Turned on, it opens."],
+						set = function(on)
+							DB()[parts.on] = on
+							if not on then return end
+							if not AnyOn() then for _, line in ipairs(lines) do if line.main then TurnOn(line) end end end
+							card.open, playing = row, true
+							Play(name)
+						end } })
+				row.weather = name
+				P.weatherRows[name] = row
+				for _, line in ipairs(LINES[name]) do
+					local id, part = line[1], parts[line[1]]
+					if id ~= "view" or HAS_VIEW then
+						lines[#lines + 1] = line
+						local o = { switch = { key = part.switch, tip = line[3], get = function() return Has(line) end,
+							set = function(on)
+								if on then return TurnOn(line) end
+								DB()[part.switch] = false
+								-- (Its last part off: the weather is. On and doing nothing read as broken.)
+								if not AnyOn() then DB()[parts.on], card.open = false, nil end
+							end } }
+						if id == "density" then
+							o.slider = { min = 1, max = 3, step = 1, fmt = function(value) return LEVELS[value] or "" end }
+						else
+							local step = line.fx and 1 or 5 -- (finer, as these three always were: nobody's own is rounded)
+							o.slider = { min = step, max = 100, step = step, scale = 100, fmt = Percent }
+						end
+						o.slider.key, o.slider.tip = part.strength, line[3]
+						o.slider.changed = function()
+							if id == "color" then ns.PreviewEffect("weather", nil, ns.WeatherTypeOf(name))
+							elseif id == "view" then ns.PreviewRainView(3, name)
+							elseif id ~= "density" then ns.WeatherFxPreview(line.fx, 3) end
+						end
+						if id == "color" then
+							o.colors = { right = 90, { keys = { "weather" .. name .. "R", "weather" .. name .. "G", "weather" .. name .. "B" },
+								tip = L["Pick this weather's tint. White is no change; darker colors darken the scene more."] } }
+						end
+						if line.kept then
+							local here = false -- (stays for the session once there: turned off by mistake, it can come back)
+							o.when = function()
+								here = here or Has(line)
+								return here
+							end
+						end
+						row.sub:Line(line[2], o)
+					end
+				end
+			end
+			for _, each in ipairs(ns.PreviewWeatherTypes()) do Weather(each[4], each[2]) end
+
+			local more = P.More()
+			more:Line(L["Hide in fights"], { switch = { key = "weatherHideInFights", tip = L["The weather's effects step aside in a fight, and come back after it."] } })
+			more:Line(L["Fade in"], { slider = { key = "weatherBlendTime", min = 1, max = 20, step = 1, fmt = L["%d sec"],
+				tip = L["How long the effects take to come in as the weather starts, or to go as it clears or you step inside."],
+				changed = function() DB().weatherOldFades = false end } })
+			-- (A Show in of their own, from before: said, and let go of here.)
+			local kept
+			local function Custom()
+				for _, fx in ipairs(WEATHER_ROWS) do if RowCustom(fx) then return true end end
+				return false
+			end
+			more:Line(L["Custom Show in"], { when = function() return kept ~= nil or Custom() end,
+				switch = { tip = L["Some of these effects show where you once set them to. Turn this off to show each in its own weather."],
+					get = Custom,
+					set = function(on)
+						if on then
+							for _, was in ipairs(kept or {}) do was[1][was[2]] = was[3] end
+							kept = nil
+							return
+						end
+						kept = {}
+						for _, fx in ipairs(WEATHER_ROWS) do RowToStart(fx, kept) end
+					end } })
+			-- (Reset page puts these back too.)
+			for _, fx in ipairs(WEATHER_ROWS) do P.RowKeys("effect:" .. fx, fx .. "Always") end
+			for _, key in ipairs({ "weatherOldFades", "weatherFrostFlat", "weatherRainLensFlat", "weatherLightningFlat" }) do
+				kit.RecordKey(content, key)
 			end
 		end })
 end

@@ -310,6 +310,10 @@ missing one).
 Before handing it over: luacheck, compile, an offline run through the kit on
 the stand-in where it can reach the code (`Tools/offline/testkit.lua` shows
 how: pretend timers, `ns.HandleSlash("debug <name>")`, then check the log).
+**A fail in that rehearsal is never "only offline", also when HEAD has it**
+(q5c53, 2026-12-26: five waved off, all five the test's own, stale after a
+page changed): find its cause, and get it to 0 fail before queueing. A step
+that needs a setting sets it itself: the step before may have left it off.
 Count the user's actions: everything proven costs none (leave it out). Then
 hand it over through the **test queue** (below). Log the run in the ledger.
 

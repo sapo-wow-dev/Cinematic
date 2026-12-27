@@ -1168,42 +1168,25 @@ local function CurrentWeather()
 	return kind, math.max(0, math.min(1, intensity))
 end
 
--- Bad weather's intensity here (0-1): rain, snow or a sandstorm; 0 in clear
--- or other weather, under a roof or when the client doesn't say. (For the
--- view distance in bad weather: Graphics.lua.)
-local BAD_WEATHER = {
-	[WEATHER_TYPE.Rain or 1] = true,
-	[WEATHER_TYPE.Snow or 2] = true,
-	[WEATHER_TYPE.Sandstorm or 3] = true,
-}
-function ns.BadWeatherIntensity()
-	local ok, indoors = pcall(IsIndoors)
-	if ok and indoors then
-		return 0
-	end
-	local kind, intensity = CurrentWeather()
-	return kind and BAD_WEATHER[kind] and intensity or 0
-end
-
 -- The weather colour to show here: no change with the option off, indoors,
 -- or in clear or unknown weather. (Written into target, weatherTarget: a new
 -- table each second made garbage, with the weather off too. 2026-12-03.)
 local function WeatherTargetColor(target)
 	local kind, intensity
-	local strength = db.weatherTintStrength or 0
-	if db.weatherTint and ns.EffectPreviewing("weather") then
+	local previewing = ns.EffectPreviewing("weather")
+	if previewing then
 		-- (The Visual Effects page's weather preview: that weather at its
-		-- heaviest, indoors too; at 50% while Weather strength is Off, so its
-		-- buttons show what it would look like.)
+		-- heaviest, indoors too; at 50% while its color is off.)
 		kind, intensity = ns.atmoPreview.weather, 1
-		if strength <= 0 then strength = 0.5 end
-	elseif db.weatherTint then
+	elseif ns.tintPace.draws.weather then -- (one of them has its color on)
 		local ok, indoors = pcall(IsIndoors)
 		if not (ok and indoors) then
 			kind, intensity = CurrentWeather()
 		end
 	end
 	local color = kind and ns.WeatherColor(kind)
+	local strength = color and ns.WeatherPart(ns.WeatherNameOf(kind), "color") or 0
+	if previewing and strength <= 0 then strength = 0.5 end
 	local amount = color and intensity * strength or 0
 	for c = 1, 3 do
 		target[c] = color and 1 - (1 - color[c]) * amount or 1
@@ -1309,7 +1292,8 @@ ns.tintPace.Live, ns.tintPace.LiveAgain = ns.SettingsGate(function()
 	d.tint = (preset and strength) or (db.mapDim or 0) > 0
 		or (db.tintColorOn and (db.tintColorStrength or 1) > 0 and true or false) -- (the Color tint)
 	d.vignette = db.vignette and ns.VignetteAlpha(db.vignetteStrength) > 0 or false
-	d.weather = db.weatherTint and (db.weatherTintStrength or 0) > 0 or false
+	d.weather = ns.WeatherPart("Rain", "color") > 0 or ns.WeatherPart("Snow", "color") > 0
+		or ns.WeatherPart("Sandstorm", "color") > 0
 	d.inn = db.innGlow and ((db.innGlowAmount or 0) > 0 or d.tint) or false
 	return d.tint or d.vignette or d.weather or d.inn
 end)
@@ -1392,7 +1376,7 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	-- or showing. A preview's end: its time.)
 	if ns.RestAt then
 		ns.RestAt(usesTime and tintLevel > 0 and timeOfDayRefreshedAt + TIME_OF_DAY_REFRESH or nil, "tint: the clock")
-		ns.RestAt((weatherWant == 1 or layerLevel.weather > 0) and db.weatherTint and weatherCheckedAt + WEATHER_CHECK
+		ns.RestAt((weatherWant == 1 or layerLevel.weather > 0) and weatherCheckedAt + WEATHER_CHECK
 			or nil, "tint: the weather")
 		ns.RestAt(preview.kind and preview.untilT or nil, "tint: preview ends")
 	end
@@ -1517,6 +1501,12 @@ ns.WeatherTypeOf = function(name)
 	local fallback = { Rain = 1, Snow = 2, Sandstorm = 3 }
 	return WEATHER_TYPE[name] or fallback[name] or fallback.Rain
 end
+-- (The other way: a weather type's name, nil for clear.)
+ns.WeatherNameOf = function(kind)
+	for _, name in ipairs(ns.WEATHER_NAMES) do
+		if ns.WeatherTypeOf(name) == kind then return name end
+	end
+end
 ns.PreviewWeatherTypes = function()
 	local list = {}
 	for _, name in ipairs(ns.WEATHER_NAMES) do
@@ -1539,8 +1529,8 @@ ns.WeatherColor = function(kind)
 	end
 	return builtIn
 end
--- Seconds the weather's tint takes to come in or go: the Weather Style
--- page's while it's on, else WEATHER_BLEND_TIME.
+-- Seconds the weather's effects take to come in or go: the Weather page's
+-- Fade in while its look is on, else WEATHER_BLEND_TIME.
 ns.WeatherBlendTime = function()
 	db = db or ns.GetDB()
 	if db and ns.StyleOn and ns.StyleOn("weatherStyle", db) and type(db.weatherBlendTime) == "number" then

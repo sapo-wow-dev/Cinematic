@@ -3320,8 +3320,9 @@ do
 		ns.Print("viewdist: now " .. State())
 		if ns.RainViewDebug then
 			local level, want = ns.RainViewDebug()
-			ns.Print(("viewdist: bad weather view distance %d%% (in %d%%, going to %d%%), %s"):format(
-				(ns.db.rainViewScale or 0) * 100 + 0.5, level * 100 + 0.5, want * 100 + 0.5,
+			ns.Print(("viewdist: bad weather view distance, rain %d%%, snow %d%%, sandstorm %d%% (in %d%%, going to %d%%), %s"):format(
+				ns.WeatherPart("Rain", "view") * 100 + 0.5, ns.WeatherPart("Snow", "view") * 100 + 0.5,
+				ns.WeatherPart("Sandstorm", "view") * 100 + 0.5, level * 100 + 0.5, want * 100 + 0.5,
 				ns.lastCinematic and "in CineMode" or "not in CineMode"))
 		end
 		-- (While bad weather has it in, the test would write over that, and the
