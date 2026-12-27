@@ -43,6 +43,10 @@ ignore:
   - Textures/WarriorSwordSmall.tga
   - Textures/WarriorHoles.tga
   - Textures/WarriorFill.tga
+  - Textures/WarlockFrame.tga
+  - Textures/WarlockFrameSmall.tga
+  - Textures/WarlockFrameTiny.tga
+  - Textures/WarlockHoles.tga
   # (Vitals Vision's old sprites: only make_wind_guide.py reads them now)
   - Textures/LowHealth/Effects.tga
   # (Vitals edges no theme or edge list names: only make_lowhealth.py made them.

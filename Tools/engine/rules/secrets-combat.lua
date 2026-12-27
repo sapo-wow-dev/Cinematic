@@ -724,7 +724,7 @@ return {
     clients = { "forever", "retail" }, -- (retail too: healauras outline q1151, 2026-12-11, a texture back from a secret alpha to SetAlpha(1) still read secret)
     api = { "SetAlpha", "GetAlpha", "UnitPowerPercent", "HasSecretAspect" },
     when = "always",
-    rule = "Once a frame's alpha is set from a secret value (a curve's UnitPowerPercent answer), its GetAlpha reads secret from then on, even after a plain SetAlpha(0.5). A fresh frame reads plain 1. HasSecretAspect needs an argument (called bare it errors with its usage line). So keep your own plain copy of any alpha you set yourself; never compare GetAlpha on a frame the game has set.",
+    rule = "Once a frame's alpha is set from a secret value (a curve's UnitPowerPercent answer), its GetAlpha reads secret from then on, even after a plain SetAlpha(0.5). A fresh frame reads plain 1. HasSecretAspect needs an argument (called bare it errors with its usage line). So keep your own plain copy of any alpha you set yourself; never compare GetAlpha on a frame the game has set. A texture tinted with that alpha (SetVertexColor(r, g, b, texture:GetAlpha())) draws right, but GetVertexColor then reads secret for all four; IsDesaturated still reads plain (qca5d, 2026-12-27, PetFrameTexture).",
     works = { "keep the plain level in a field of your own (ManaVision.lua's screen.level)" },
     fails = { "frame:GetAlpha() > 0.3 after the frame once took a secret alpha", "frame:HasSecretAspect()" },
     status = "tested",

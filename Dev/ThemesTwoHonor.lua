@@ -486,7 +486,7 @@ local function Level(o, now)
 	local text, unit = o.f.level, Unit(o)
 	if not text then return end
 	local level = now or UnitLevel(unit)
-	if o.key == "player" or o.key == "warrior" then return text:SetText(level) end
+	if o.key == "player" or o.f.spec.yours then return text:SetText(level) end
 	-- (The target's: the game's own skull and dragon are see-through, so ?? for a skull and + for an elite.)
 	local rank = UnitClassification(unit)
 	if Plain(level) and level <= 0 then text:SetText("??")

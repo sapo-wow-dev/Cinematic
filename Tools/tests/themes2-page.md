@@ -56,8 +56,12 @@ Honor is built on the dev page and stays there; the live themes are unchanged. N
 | Q41 | Its tile: the small sword inside it, a click on, None off? | forever | YES | run 13 |
 | Q42 | In a real fight: bars up and moving, nothing blocked, no errors? | forever | Nothing blocked, 0 errors, mana moved; health never dropped, so a falling health bar in a fight is unseen | run 13 |
 | Q43 | What does an event cost? | forever | 0.005 ms a health or power event, 0.023 ms all anew | run 13 |
+| Q44 | Warlock on your frame: as the approved picture, texts readable, fades even, low bars right? | forever | YES (its smallest picture, 1.2 screen pixels a point); a "p" in the name touches the line under it | q67ed |
+| Q45 | Does its wing, horn or plate meet the pet frame, shards or totems under your frame, or your buffs? | forever | NO: the pet frame starts 5 points right of the wing (Edit Mode's pet frame), buffs far off. Open: a real warlock's shards and demon | q67ed |
+| Q46 | Its tile: inside, a click on, None off? | forever | YES | q67ed |
 
 ## Plan tree
+Q44 blurred -> another size in pictures (Dev/ThemesTwoWarrior.lua); a box off -> WARLOCK's numbers (Media/make_warlock_art.py prints them). Q45 meets -> a shorter wing on that side, or the user's call; under a shard bar the pet frame moves down, then measured there. Q46 -> WARLOCK.tile.
 Q37 blurred or broken lines -> another size of the picture (Fit). A box off -> SWORD, FACE, HEALTH_BOX, POWER_BOX. Q38 no -> a darker strip in the art, or a bigger font. Q39 shows through -> WarriorHoles. Q40 meets -> the user's call: a shorter blade or guard, or leave it. Q42 blocked -> what touched it.
 Q32 a box off -> SPECS.tot, SPECS.partypet. Q34 too dark or gaudy -> STEEL, RED in Dev/ThemesTwoPanels.lua; a picture gone flat (calendar, tracking) -> off the list. Q35 not dressed -> its hook in AsItOpens. Q36 one left -> what set it meanwhile.
 Q28 a band off its cell -> SPECS.<kind>.name, from the shot; a bar off -> LIVE.<kind>. Q29 no -> the dragon keeps its gold, or goes. Q30 a game part seen -> its name into PARTS.
@@ -96,9 +100,18 @@ Not in Honor, on purpose: the quests' own panel and a band behind bag titles (in
 - Unknown: Q34 to Q36, and the party pet's bar (Q32).
 - Covers: panels answers all three, by checks and by shots of the whole screen before, with and after, the cast bar, bags, tooltip and a window; small the pet's bar. Not covered: a fight, a group, quests in the tracker (none tracked now), retail.
 
+## The violet (after run 15; the user, 2026-12-27: 'too metallic', then 'Violet iron')
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q47 | The violet iron on your frame reads well at game size, beside your buffs and bars? | forever | YES, by its shots | qca5d |
+| Q48 | The pet frame's metal takes the violet, and None gives the game's back? | forever | YES, by its shots: 751 violet pixels on it, 5 with None | qca5d |
+| Q49 | A real warlock: shards and a demon out clear of the art? (left from Q45) | forever | The demon's frame and the buffs: clear. No shards bar was up at level 16: open | qca5d |
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 16 (the violet, qca5d) | 2026-12-27 | themestwo warlockpet, forever (level 16 warlock, demon out) | Q47, Q48, Q49 but shards: 2 pass, errors +0, all 3 shots looked at | Its 2 FAILs were the test's: it read the tint's color, secret once CineMode has faded the texture. It goes by gray or not now. Not covered: a shards bar, a fight, retail |
+| 15 (Warlock's first, q67ed) | 2026-12-27 | themestwo warlock warlocktile warlockpet, forever (level 43 druid) | Q44, Q46, Q45 but a warlock's own: 10 pass, 0 fail, errors +0, all 12 shots looked at; 0.006 ms a health or power event | A real warlock with shards and a demon out (run on a druid), a fight, a druid's third bar, retail |
 | 1 (q427f) | 2026-12-26 | themestwo | Q1 to Q5 | Q6: the page wasn't built yet (the user's order: art first). Its one FAIL was the test's: the frame art's alpha is secret |
 | 2 (q30d7) | 2026-12-26 | themestwo (page) | Q6 | Its 4 FAILs were one real bug: the page kept its height from before the sliders showed, so they sat 22 px past its bottom (still seen at this window size). Fixed after the run (FitContentHeight on a pick), not run in game again |
 | 3 (q5469) | 2026-12-26 | themestwo honor page, both clients | Q8 to Q10, Q12, Q11 but the click area | Its 2 FAILs per client were the test's: it compared the alpha of the game's two boxes, which couldn't be read as a plain number. The click area was in the same check: goes along with the next build's run |

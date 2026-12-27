@@ -124,6 +124,10 @@ Art(tot.ManaBar, "ManaBarMask")
 local pet = Host("PetFrame", "pet")
 for _, name in ipairs({ "PetPortrait", "PetFrameTexture", "PetFrameFlash", "PetAttackModeTexture", "PetName", "PetFrameHealthBar", "PetFrameManaBar",
 	"PetFrameHappiness", "PetFrameHealthBarMask", "PetFrameManaBarMask" }) do _G[name] = Art(pet, nil, name) end
+_G.PetFrameTexture.SetDesaturated = function(self, on) self.gray = on end
+_G.PetFrameTexture.IsDesaturated = function(self) return self.gray == true end
+_G.PetFrameTexture.SetVertexColor = function(self, ...) self.tint = { ... } end
+_G.PetFrameTexture.GetVertexColor = function(self) return unpack(self.tint or { 1, 1, 1, 1 }) end
 local member = Host(nil, "party1")
 member.unitToken, member.petUnitToken, member.layoutIndex = "party1", "partypet1", 1
 for _, key in ipairs({ "Portrait", "Texture", "VehicleTexture", "Flash", "Name", "HealthBarContainer", "ManaBar", "NotPresentIcon" }) do Art(member, key) end
@@ -337,44 +341,74 @@ CinematicDB.devThemesTwo.theme = nil
 ns.ApplyThemesTwo()
 Check(ns.GetDB().styleTheme == was, "the live theme is untouched")
 
--- Warrior: your own frame only, over the game's; from and to Honor; its values, its events, and all of it back.
-do
-	local Warrior = ns.ThemesTwoWarrior
+-- Warrior and Warlock: your own frame only, over the game's; from and to Honor; its values, its events, and all of it back.
+for _, class in ipairs({
+	{ "warrior", "Warrior", ns.ThemesTwoWarrior, "WarriorSword", "WarriorSwordSmall", "WarriorHoles", "WarriorFill" },
+	{ "warlock", "Warlock", ns.ThemesTwoWarlock, "WarlockFrame", "WarlockFrameSmall", "WarlockFrameTiny", "WarlockHoles" },
+}) do
+	local key, title, Theme = class[1], class[2], class[3]
 	local function Wear(key)
 		CinematicDB.devThemesTwo.theme = key
 		return ns.ApplyThemesTwo()
 	end
-	local worn = Wear("warrior")
-	local blade, wearing, record = Warrior.State()
+	local worn = Wear(key)
+	local blade, wearing, record = Theme.State()
 	Check(worn and wearing and blade:IsShown() and holder:GetAlpha() == 0 and main:GetAlpha() == 0 and not panel.shown,
-		"Warrior on: ours shown, the game's see-through, no crest panel")
+		title .. " on: ours shown, the game's see-through, no crest panel")
 	Check(target.TargetFrameContainer:GetAlpha() == 1 and _G.PetPortrait:GetAlpha() == 1 and insets == nil,
-		"Warrior on: target, pet and the click area are the game's")
+		title .. " on: target, pet and the click area are the game's")
 	Check(blade.healthText:GetText() == "82 / 100" and blade.powerText:GetText() == "40 / 100" and blade.name:GetText() ~= nil,
-		"Warrior: name and numbers")
+		title .. ": name and numbers")
 	Check(blade.health.ground ~= nil and blade.health:GetParent() == blade and blade.health:GetFrameLevel() == blade:GetFrameLevel(),
-		"Warrior: its bars are on its own level, under the sword's layer")
+		title .. ": its bars are on its own level, under the art's layer")
+	-- (The Warlock's violet on the pet's metal; its fade, here half, goes along untouched.)
+	local metal, violet = _G.PetFrameTexture, key == "warlock"
+	local function Metal() return metal.gray == true, metal.tint and metal.tint[1], metal.tint and metal.tint[4] end
+	local gray, red = Metal()
+	Check(gray == violet and (red ~= nil and red < 0.9) == violet, title .. (violet and " on: the pet frame's metal is violet" or " on: the pet frame's metal is the game's"))
 	local value
 	blade.power.SetValue = function(_, now) value = now end
 	record.events:GetScript("OnEvent")(record.events, "UNIT_POWER_FREQUENT", "party1")
-	Check(value == nil, "Warrior: another's power changes nothing")
+	Check(value == nil, title .. ": another's power changes nothing")
 	record.events:GetScript("OnEvent")(record.events, "UNIT_POWER_FREQUENT", "player")
-	Check(value == 40, "Warrior: yours goes in the bar")
+	Check(value == 40, title .. ": yours goes in the bar")
 	Wear("honor")
 	Check(not blade:IsShown() and mine:IsShown() and holder:GetAlpha() == 0 and next(record.events._events) == nil,
-		"Warrior to Honor: one off, the other on, the game's still see-through, its events let go")
-	Wear("warrior")
-	Check(blade:IsShown() and not mine:IsShown() and holder:GetAlpha() == 0 and target.TargetFrameContainer:GetAlpha() == 1 and Warrior.State() == blade,
-		"Honor to Warrior: and back, nothing made twice")
+		title .. " to Honor: one off, the other on, the game's still see-through, its events let go")
+	Wear(key)
+	Check(blade:IsShown() and not mine:IsShown() and holder:GetAlpha() == 0 and target.TargetFrameContainer:GetAlpha() == 1 and Theme.State() == blade,
+		"Honor to " .. title .. ": and back, nothing made twice")
+	metal:SetAlpha(0.5)
 	Wear("glade")
-	Check(not blade:IsShown() and holder:GetAlpha() == 1 and panel.shown, "Warrior to a crest: the game's frame back under it")
+	if violet then
+		local still, back, alpha = Metal()
+		Check(not still and back == 1 and alpha == 0.5, title .. " off: the pet frame's metal is the game's again, its fade as it was")
+	end
+	metal:SetAlpha(1)
+	Check(not blade:IsShown() and holder:GetAlpha() == 1 and panel.shown, title .. " to a crest: the game's frame back under it")
+	-- (The other class's: one off, the other on, and the picture for its size on screen.)
+	local other = key == "warrior" and "warlock" or "warrior"
+	Wear(key)
+	Wear(other)
+	Check(not blade:IsShown() and holder:GetAlpha() == 0 and next(record.events._events) == nil, title .. " to " .. other .. ": one off, the game's still see-through")
+	local Dots, picked, dots = Honor.Dots, {}, nil
+	Honor.Dots = function() return dots end
+	for _, now in ipairs({ 1, 2, 3 }) do
+		dots = now
+		Wear(nil)
+		Wear(key)
+		picked[now] = blade.picture
+	end
+	Honor.Dots = Dots
+	Check(picked[1] == class[key == "warrior" and 5 or 6] and picked[2] == class[5] and picked[3] == class[4],
+		("%s: its picture by its size on screen, %s, %s, %s"):format(title, picked[1], picked[2], picked[3]))
 	Wear(nil)
-	Check(not blade:IsShown() and holder:GetAlpha() == 1 and main:GetAlpha() == 1, "Warrior off: the game's frame back")
+	Check(not blade:IsShown() and holder:GetAlpha() == 1 and main:GetAlpha() == 1, title .. " off: the game's frame back")
 	-- (A release must not carry its pictures.)
 	local file = io.open(".pkgmeta", "rb")
 	local left = file:read("*a")
 	file:close()
-	for _, name in ipairs({ "WarriorSword", "WarriorSwordSmall", "WarriorHoles", "WarriorFill" }) do
+	for _, name in ipairs({ select(4, unpack(class)) }) do
 		local art = io.open("Textures/" .. name .. ".tga", "rb")
 		Check(art ~= nil and left:find("Textures/" .. name .. ".tga", 1, true) ~= nil, name .. ": there, and left out of a release")
 		if art then art:close() end
@@ -542,6 +576,7 @@ function run.Sleep()
 end
 function run.Verdict(_, good, text) if good then passed = passed + 1 else bad[#bad + 1] = text end end
 function run.Fail(_, text) bad[#bad + 1] = text end
+function run.WaitFor() end
 function run.Skip(_, text) bad[#bad + 1] = "skipped: " .. text end
 local ran, slip = pcall(step.run, run)
 Check(ran and #bad == 0 and passed == 5 and shots == 5, ("the game test's panels step runs to its end: %d good, %d shots %s %s"):format(passed, shots,
@@ -554,7 +589,7 @@ do
 	ns.TestSteps.Need = function() return true end
 	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
 	debugprofilestop = debugprofilestop or function() return 0 end
-	for key, want in pairs({ warrior = 8, warriorfight = 2 }) do
+	for key, want in pairs({ warrior = 8, warriorfight = 2, warlock = 8, warlockpet = 3 }) do
 		local one
 		for _, s in ipairs(tests.themestwo.steps) do if s.key == key then one = s end end
 		bad, passed, shots = {}, 0, 0
