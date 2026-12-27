@@ -451,7 +451,7 @@ local function Detail(view, i)
 	detail.partsLine.count:SetTextColor(GRAY[1], GRAY[2], GRAY[3])
 	detail.partsLine:SetScript("OnClick", function()
 		view.parts = not view.parts
-		if not view.parts then view.openKey, view.openParent = view.openTop, nil end
+		if not view.parts then view.openKey, view.openParent = detail.item.key, nil end -- (its own line: under More too, B218)
 		Fill(view)
 	end)
 	view.details[i] = detail
