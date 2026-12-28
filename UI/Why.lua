@@ -228,6 +228,7 @@ end
 local function TriggerSetting(key, row, n)
 	local switch = TRIGGER_SWITCH[key]
 	if switch and TriggerSwitchOff(key, switch) then return switch end
+	if key == "aura" and n.tick and n.tick.buffEndingUp and not n.tick.buffPeekUp then return "buffEnding" end
 	if key == "aura" and not ns.db.buffPeek then return "debuffPeek" end
 	if key == "cooldown" and ns.COOLDOWN_MEMBER_BAR and ns.COOLDOWN_MEMBER_BAR[row] == "utility" then
 		return "cooldownUtilityWhileRecharging"
@@ -239,7 +240,8 @@ end
 -- What an event going on now is, in words.
 local function TriggerNow(key, n)
 	if key == "aura" then
-		return n.tick.buffPeekUp and L["You just gained or refreshed a buff"] or L["You just gained or refreshed a debuff"]
+		return n.tick.buffPeekUp and L["You just gained or refreshed a buff"]
+			or n.tick.buffEndingUp and L["One of your buffs is running out"] or L["You just gained or refreshed a debuff"]
 	end
 	-- (Tracking or a Reveal box: only the one that's true now, not both.)
 	if key == "tracking" and ns.IsKeepingMinimapForTracking then

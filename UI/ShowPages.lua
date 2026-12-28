@@ -50,6 +50,12 @@ end
 function Kit.Seconds(value) return L["%d sec"]:format(value) end
 function Kit.Tenths(value) return value % 1 == 0 and L["%d sec"]:format(value) or L["%.1f sec"]:format(value) end
 function Kit.Minutes(value) return L["%d min"]:format(value) end
+-- "30 sec", "2 min", "1 min 30 sec".
+function Kit.MinSec(value)
+	if value < 60 then return Kit.Seconds(value) end
+	local minutes, rest = Kit.Minutes(math.floor(value / 60)), value % 60
+	return rest == 0 and minutes or minutes .. " " .. Kit.Seconds(rest)
+end
 function Kit.Percent(value) return L["%d%%"]:format(value) end
 -- A slider's words with 0 saying something else.
 function Kit.Zero(words, fmt)
@@ -599,8 +605,14 @@ Make["HUD:buffs"] = function()
 				tip = L["Debuffs that last longer than this don't bring them up."] }),
 			Except() } }
 	debuff.says = Kit.EventSays(debuff, "debuffPeekTime")
+	local ending = { id = "buffending", switch = SW, flag = "buffEnding", settingId = "buffEnding", of = { "buffs" }, label = L["Buff running out"],
+		tip = L["A long buff shows again when it's about to end, until you recast it."], fields = {
+			Kit.Slider("buffEndingSeconds", L["When under"], 10, 300, 10, Kit.MinSec, {
+				tip = L["Only buffs longer than a minute that last at least twice this long."] }),
+			Except() } }
+	ending.says = function() return L["Under %s"]:format(Kit.MinSec(tonumber(DB().buffEndingSeconds) or 120)) end
 	return {
-		rows = Kit.List(Kit.Row("buffs"), Kit.Row("buffcollapse")), events = { buff, debuff }, folded = { handleBuffs = "newbuff" },
+		rows = Kit.List(Kit.Row("buffs"), Kit.Row("buffcollapse")), events = { buff, ending, debuff }, folded = { handleBuffs = "newbuff" },
 	}
 end
 

@@ -128,6 +128,7 @@ StatusBars.lua
 GameTimers.lua
 RuleAxes.lua
 UI\FightBuffs.lua
+UI\BuffEnding.lua
 UI\QuestStandIn.lua
 UI\QuestSearch.lua
 UI\CooldownStacks.lua
@@ -672,6 +673,7 @@ Dev\AddonTest.lua
 Dev\EuiCooldownTest.lua
 Dev\BuffFadeTest.lua
 Dev\BuffPeekDebuffTest.lua
+Dev\BuffEndingTest.lua
 Dev\SpokenTest.lua
 Dev\ChatRevealTest.lua
 Dev\SpellbookGroupTest.lua

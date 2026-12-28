@@ -13579,3 +13579,7 @@ L["Mouse Look plays like a gamepad"] = "La Vista con ratón se juega como un man
 L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "Pon Clics en Mando: un clic derecho ataca, habla o despoja a lo que miras, y uno izquierdo lo selecciona. También puedes ajustar la altura y el tamaño del cursor."
 L["Clearer rule editor and Backups"] = "Editor de reglas y Copias, más claros"
 L["Your rule shows as chips you click to change. Backups has one line per profile, and lowering how many are kept deletes nothing until you close the window."] = "Tu regla se ve como fichas que cambias con un clic. Copias tiene una línea por perfil, y bajar cuántas se guardan no borra nada hasta que cierras la ventana."
+
+-- What's new: Buff running out (Changelog.lua, 2026-12-28)
+L["Buff running out"] = "Beneficio a punto de acabar"
+L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "Un beneficio largo vuelve a verse solo cuando está a punto de acabar, para que te acuerdes de lanzarlo otra vez. Desactivado hasta que lo actives."

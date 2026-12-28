@@ -9215,6 +9215,9 @@ end
 -- buffs this peek is for, each with when its own time is up, and whether one of them couldn't be told (then
 -- all show).
 ns.newBuffIcons, ns.newBuffUnknown = {}, false
+-- (Buff running out, UI/BuffEnding.lua: icons, picture -> when it's over; up:
+-- one shows now; enchant: a weapon's among them.)
+ns.buffEnding = { icons = {}, up = false, enchant = false }
 ns.foundBuffIcons = {} -- (one aura change's, filled by AnyAuraHold)
 ns.foundBuffHolds = {} -- (...and each icon's own hold: a short buff's is longer)
 
@@ -10658,6 +10661,8 @@ do
 		local isSecret = ok and issecretvalue and issecretvalue(icon)
 		local unsure = not ok or icon == nil
 		local untilAt = not unsure and not isSecret and ns.newBuffIcons[icon] or nil
+		local ending = ns.buffEnding.up and not unsure and not isSecret and ns.buffEnding.icons[icon]
+		if ending and (not untilAt or ending > untilAt) then untilAt = ending end
 		local info = button.buttonInfo
 		local index = type(info) == "table" and info.auraType == "Buff" and info.index
 		if ns.shownBuffTotal and type(index) == "number" and not (issecretvalue and issecretvalue(index)) then
@@ -18669,6 +18674,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 	tickTables.WakeAt(math.max(lastCombatAt, lastFallDamageAt) + ns.db.calmTime, "end: calm")
 	tickTables.WakeAt(ns.chatTypingUntil, "end: typing")
 	tickTables.WakeAt(buffPeekUntil, "end: buff peek")
+	if ns.BuffEndingPass then ns.BuffEndingPass(now, cinematic, fighting) end
 	if ns.StatusBars then tickTables.WakeAt(ns.StatusBars.NextEnd(GetTime()), "end: xp/rep step") end
 	tickTables.WakeAt(ns.debuffPeekUntil, "end: debuff peek")
 	tickTables.WakeAt(questRevealUntil, "end: quest reveal")
@@ -18901,10 +18907,10 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- extras: none while their page's switch is off. minimapPage and
 	-- keepOpenOn: above, with the tracking reads.)
 	local debuffPeekOn = ns.debuffPeekUntil > now or (debuffHeld and ns.db.debuffPeekUntilGone)
-	events.aura = cinematic and ns.PageOn("handleBuffs") and (buffPeekUntil > now or debuffPeekOn)
+	events.aura = cinematic and ns.PageOn("handleBuffs") and (buffPeekUntil > now or ns.buffEnding.up or debuffPeekOn)
 	-- (A debuff peek alone brings up just the debuffs, not the buffs beside
 	-- them: see auraOnly below.)
-	local debuffsOnly = events.aura and buffPeekUntil <= now
+	local debuffsOnly = events.aura and buffPeekUntil <= now and not ns.buffEnding.up
 	-- (/cine debug peeks: when a peek starts and stops, and why not.)
 	if ns.auraDebug and (events.aura or false) ~= (ns.auraDebugWas or false) then
 		ns.auraDebugWas = events.aura or false
@@ -19119,7 +19125,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		local w = tickTables.whyTick or {}
 		tickTables.whyTick = w
 		w.debuffsOnly, w.auraOnly, w.buffPeekUp = debuffsOnly, auraOnly, buffPeekUntil > now
-		w.buffsOnly = events.aura and not debuffPeekOn
+		w.buffsOnly, w.buffEndingUp = events.aura and not debuffPeekOn, ns.buffEnding.up
 		w.flashTestUp, w.trackerTimerUp, w.questTimerUp = flashTestUp, trackerTimerUp, questTimerUp
 		w.revealOff, w.keepOnTaxi, w.trackingPaused, w.cooldownBarUp = revealOff, keepOnTaxi, trackingPaused, barUp
 		w.portraitAllowed, w.fighting, w.calm, w.groupOn = portraitAllowed, fighting, calm, groupOn
@@ -19263,8 +19269,13 @@ function ns.UpdateFrames(cinematic, elapsed)
 		-- else, the other buff icons fade, and weapon enchants with them (unless one is the new one). Up for
 		-- anything else they're all back; fading out, they stay as they are.)
 		if entry.name == "BuffFrame" or entry.name == "TemporaryEnchantFrame" then
-			local justNew = cinematic and ns.db.buffPeekOnlyNew and buffPeekUntil > now and auraOnly[row]
-				and not hovered[row] and not fightingShown and not ns.previewRows and not ns.newBuffUnknown
+			-- (Buff running out alone: always just those.)
+			local justNew = cinematic and auraOnly[row] and not hovered[row] and not fightingShown and not ns.previewRows
+			if buffPeekUntil > now then
+				justNew = justNew and ns.db.buffPeekOnlyNew and not ns.newBuffUnknown
+			else
+				justNew = justNew and ns.buffEnding.up
+			end
 			-- (/cine debug peeks: why a buff peek shows them all.)
 			if ns.auraDebug and entry.name == "BuffFrame" then
 				local why = not justNew and buffPeekUntil > now and ("option %s, row %s, peek only %s, hovered %s, " ..
@@ -19277,7 +19288,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 				end
 			end
 			if entry.name == "TemporaryEnchantFrame" then
-				if justNew and not ns.newBuffEnchant then target = 0 end
+				if justNew and not (buffPeekUntil > now and ns.newBuffEnchant)
+					and not (ns.buffEnding.up and ns.buffEnding.enchant) then target = 0 end
 			elseif justNew then
 				ns.ShowOnlyNewBuffs(true)
 			elseif target > 0 or entry.alpha == 0 then

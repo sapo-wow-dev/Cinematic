@@ -130,6 +130,7 @@ StatusBars.lua
 GameTimers.lua
 RuleAxes.lua
 UI\FightBuffs.lua
+UI\BuffEnding.lua
 UI\QuestStandIn.lua
 UI\QuestSearch.lua
 UI\CooldownStacks.lua

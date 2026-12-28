@@ -294,7 +294,8 @@ Scenes["HUD:buffs"] = function(stage, D)
 	if not f then return end
 	f.Paint = function(_, _, moment)
 		local event, db = moment == "event" and OpenEvent(stage.P), ns.GetDB()
-		local one = event == "newbuff" and db.buffPeekOnlyNew
+		local ending = event == "buffending"
+		local one = ending or event == "newbuff" and db.buffPeekOnlyNew
 		local gone = event == "newdebuff"
 		for i = 0, 8 do
 			local own = not one or i == 5
@@ -302,7 +303,7 @@ Scenes["HUD:buffs"] = function(stage, D)
 			good[i]:ClearAllPoints()
 			Put(good[i], one and db.buffPeekCollapse and 0 or i)
 		end
-		for i = 0, 1 do bad[i]:SetShown(event ~= "newbuff" and (not gone or i == 0)) end
+		for i = 0, 1 do bad[i]:SetShown(event ~= "newbuff" and not ending and (not gone or i == 0)) end
 	end
 end
 
