@@ -11,6 +11,8 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-28", page = "Chat Style", title = "Chat Style",
+		text = "Give the chat window its own look: shorter channel names, a softer background, plain tabs and your own font." },
 	{ date = "2026-12-28", page = "Addon Support", client = "forever", title = "Blackthornes Farmer support",
 		text = "If you use Blackthornes Farmer, its windows, goal arrow, loot feed, XP bar and Farm HUD now have their own rows on the Addons page, so they fade and come back with the rest of your HUD." },
 	{ date = "2026-12-28", page = "Addon Support", client = "forever", title = "Daylight Polestar",

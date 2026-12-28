@@ -321,7 +321,7 @@ local OFF_UNTIL_PICKED = {
 	"cameraModes", "shoulderCam", "skyrideCam",
 	"visualEffects", "letterboxPage", "tintPage", "weatherPage", "screenEffectsPage", "graphicsPlus", "musicInCinematic",
 	"styleGeneral", "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle", "plateNameStyle",
-	"plateCastStyle", "irStyle", "minimapStyle", "combatTextStyle",
+	"plateCastStyle", "irStyle", "minimapStyle", "chatStyle", "combatTextStyle",
 	"handleHealVision", "damageVision", "lowHealth", "questVision", "rollWindow", "teleportVision", "deathScreen",
 	"duelPlates", "emoteVision", "cards", "windGuide", "craftVision", "handleRangeHint",
 	"handleFishing", "handleHunter", "handleDruid",
@@ -578,6 +578,7 @@ local function SettingsChanged(oneSetting)
 	if ns.ApplyUnitFrameParts then ns.ApplyUnitFrameParts() end
 	if ns.RefreshActionBarStyle then ns.RefreshActionBarStyle() end
 	if ns.RefreshMinimapStyle then ns.RefreshMinimapStyle() end
+	if ns.RefreshChatStyle then ns.RefreshChatStyle() end
 	if ns.RefreshQuestTrackerStyle then ns.RefreshQuestTrackerStyle() end
 	if ns.RefreshInterfaceRecolor then ns.RefreshInterfaceRecolor() end
 	if ns.SwitchProfileLayout then ns.SwitchProfileLayout() end

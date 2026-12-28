@@ -2263,7 +2263,7 @@ for page, keys in pairs({
 	-- things they dont intend". Names, Zones and the Visions go by their own pages' switches. Name Style's only
 	-- one over it is its feature's, LOOK_FEATURE. Fix card Tools/audits/2026-12-25-style-only-the-games-frames.md.)
 	styleGeneral = { "ufStyle", "rfStyle", "abStyle", "prdStyle", "tooltipStyle", "handlePlateStyle",
-		"plateCastStyle", "irStyle", "minimapStyle", "combatTextStyle", "cdmStyle",
+		"plateCastStyle", "irStyle", "minimapStyle", "chatStyle", "combatTextStyle", "cdmStyle",
 		-- (Audit 2026-11-25: Text on You too: off with Enable Style, as ns.StyleOn already read it.)
 		"selfTextStyle",
 		-- (And the Overrides tab: its master was set in Style's part, so lost with it left out. Audit 2026-11-25.)
@@ -2436,7 +2436,7 @@ end
 local LOOK_FEATURE = {
 	ufStyle = "showInUnits", prdStyle = "showInPrd", rfStyle = { "showInParty", "showInRaid" },
 	abStyle = "showInBars", cdmStyle = "showInCooldowns",
-	minimapStyle = "showInMinimap", tooltipStyle = "mouseover", handlePlateStyle = "handlePlates",
+	minimapStyle = "showInMinimap", chatStyle = "showInChat", tooltipStyle = "mouseover", handlePlateStyle = "handlePlates",
 	plateNameStyle = "handleNames",
 	-- (Not a look: Party & Raid's Show Advanced, the Party and Raid tabs' both, 2026-12-13.)
 	handleGroupReveal = { "showInParty", "showInRaid" },

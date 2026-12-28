@@ -71,6 +71,7 @@ local PAGES = {
 	["Nameplates"] = "Nameplates", -- (a first tab itself)
 	["Nameplate Style"] = "Nameplates",
 	["Minimap Style"] = "HUD:minimap",
+	["Chat Style"] = "HUD:chat",
 	["Action Style"] = "HUD:bars",
 	["Vitals Style"] = "Vitals Vision",
 	-- (Weather Style's went into Weather's own page, 2026-12-26.)

@@ -18,7 +18,7 @@ local BACK = { { "Vitals Style", "Vitals Vision" } }
 -- Settings page = the look it leads to: a gold link right of its title, or its Style tab.
 local FORWARD = {
 	{ "HUD:units", "Unit Style" }, { "HUD:prd", "Personal Style" }, { "HUD:party", "Raid Style" }, { "HUD:bars", "Action Style" },
-	{ "HUD:minimap", "Minimap Style" }, { "Tooltips", "Tooltip Style" },
+	{ "HUD:minimap", "Minimap Style" }, { "HUD:chat", "Chat Style" }, { "Tooltips", "Tooltip Style" },
 	{ "Nameplates", "Nameplate Style" }, { "Nameplates", "Name Style" },
 }
 -- (All Visions: Style General's tab since 2026-12-11, the user; no way back to Visions General.)

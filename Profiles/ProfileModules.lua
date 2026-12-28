@@ -540,7 +540,7 @@ ns.PROFILE_MODULES = {
 		"HUD:chat/top", "Cooldown Manager/top", "Death Vision/top", "Duel Vision/top", "Effects/top", "Fishing/top", "Gamepad/top",
 		"Graphics+/top", "Heal Vision/top", "Hunter/top", "Letterbox/top", "Weather/top",
 		"Screen Effects/top", "HUD:minimap/top",
-		"Interface Recolor/top", "Minimap Style/top", "Mouseover groups/top", "Name Style/top", "Nameplate Style/top", "Nameplates/top", "HUD:prd/top",
+		"Interface Recolor/top", "Minimap Style/top", "Chat Style/top", "Mouseover groups/top", "Name Style/top", "Nameplate Style/top", "Nameplates/top", "HUD:prd/top",
 		"Personal Style/top", "Quest Vision/top", "HUD:quests/top", "Raid Style/top", "Roll Vision/top",
 		"Skyriding Cam/top", "Standard Frames/top", "HUD:units", "Style General/top", "HUD:swingtimer/top", "Tint/top", "Tint Zones/top",
 		"Tooltip Style/top", "Unit Style/top" }),
@@ -560,7 +560,7 @@ ns.PROFILE_MODULES = {
 		"Graphics+/top",
 		"Style General/top", "Unit Style/top", "Raid Style/top", "Action Style/top", "Personal Style/top",
 		"Tooltip Style/top", "Nameplate Style/top",
-		"Interface Recolor/top", "Minimap Style/top", "Heal Vision/top", "Damage Vision", "Vitals Vision", "Quest Vision/top",
+		"Interface Recolor/top", "Minimap Style/top", "Chat Style/top", "Heal Vision/top", "Damage Vision", "Vitals Vision", "Quest Vision/top",
 		"Roll Vision/top", "Teleport Vision", "Death Vision/top", "Duel Vision/top", "Emote Vision",
 		"Card Vision/top", "Fishing/top", "Hunter/top", "Cooldown Manager/top" }),
 		tip = "Turns off every page that isn't about your UI: no cameras, effects, styles, Visions, cards, " ..
@@ -571,7 +571,7 @@ ns.PROFILE_MODULES = {
 				-- (Not Name Style, its own feature since 2026-12-06: off, CineMode's
 				-- names over friendly NPCs were the game's white text. The user's OK.)
 				"prdStyle", "tooltipStyle", "handlePlateStyle", "plateCastStyle",
-				"irStyle", "minimapStyle", "combatTextStyle", "handleHealVision", "damageVision", "lowHealth", "questVision",
+				"irStyle", "minimapStyle", "chatStyle", "combatTextStyle", "handleHealVision", "damageVision", "lowHealth", "questVision",
 				"rollWindow", "teleportVision", "deathScreen", "duelPlates", "emoteVision", "cards",
 				-- (Discovered and Zone too: on to start with since 2026-12-09.)
 				"cardDiscoverOn", "storyZoneCard",

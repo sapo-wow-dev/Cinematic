@@ -43,7 +43,7 @@ local HOME = {
 	["Cooldown Manager Style"] = "HUD:cdm", ["Self Text Style"] = "Combat Text Style",
 	["Nameplate Style"] = "Nameplates", ["Nameplate Marks"] = "Nameplates",
 	["Name Style"] = "Nameplates", ["Tooltip Style"] = "Tooltips",
-	["Minimap Style"] = "HUD:minimap", ["Visions Style"] = noStyle and "Visions General" or "Style General",
+	["Minimap Style"] = "HUD:minimap", ["Chat Style"] = "HUD:chat", ["Visions Style"] = noStyle and "Visions General" or "Style General",
 	["Vitals Style"] = "Vitals Vision",
 }
 -- An icon with several looks: a tab each, in order (on every one of their pages).
@@ -58,7 +58,7 @@ end
 -- its icon's label Nameplate Style's (ns.PageLabel names it by its own).
 local STEP = {
 	["Unit Style"] = "Style", ["Unit Cast Style"] = "Style", ["Personal Style"] = "Style", ["Raid Style"] = "Style",
-	["Action Style"] = "Style", ["Minimap Style"] = "Style", ["Tooltip Style"] = "Style", ["Nameplate Style"] = "Nameplate Style",
+	["Action Style"] = "Style", ["Minimap Style"] = "Style", ["Chat Style"] = "Style",["Tooltip Style"] = "Style", ["Nameplate Style"] = "Nameplate Style",
 	["Nameplate Marks"] = "Smart", ["Name Style"] = "Name Style",
 	["Self Text Style"] = "Text on You", -- (from its card on Combat Text, no tab, 2026-12-28)
 }

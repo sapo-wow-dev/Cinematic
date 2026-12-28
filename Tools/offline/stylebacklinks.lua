@@ -117,7 +117,7 @@ end
 -- Style page = its feature's page: a gold link there, no tab here.
 local LINKS = {
 	["Unit Style"] = "HUD:units", ["Personal Style"] = "HUD:prd", ["Raid Style"] = "HUD:party", ["Action Style"] = "HUD:bars",
-	["Minimap Style"] = "HUD:minimap", ["Tooltip Style"] = "Tooltips",
+	["Minimap Style"] = "HUD:minimap", ["Chat Style"] = "HUD:chat", ["Tooltip Style"] = "Tooltips",
 	["Nameplate Style"] = "Nameplates", ["Name Style"] = "Nameplates",
 }
 -- (Opened from the look before: Unit Style's Cast Bars, Nameplate Style's Smart.)

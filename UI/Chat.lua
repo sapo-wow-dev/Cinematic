@@ -657,23 +657,30 @@ local function DressCopy(copy, chatFrame)
 	if not panel then left, right = LineInsets(chatFrame) end
 	frame:SetPoint("TOPLEFT", shown, "TOPLEFT", left, 0)
 	frame:SetPoint("BOTTOMRIGHT", shown, "BOTTOMRIGHT", -right, 0)
-	if chatFrame.GetIndentedWordWrap and frame.SetIndentedWordWrap then
+	-- (Chat Style's font: the window's own family, with its shadow, alignment and wrap in it. Any of those set on the
+	-- copy would swap the family for a font of the copy's own.)
+	local family = ns.ChatFontFamily and ns.ChatFontFamily(chatFrame) or nil
+	if not family and chatFrame.GetIndentedWordWrap and frame.SetIndentedWordWrap then
 		frame:SetIndentedWordWrap(ns.Flag(chatFrame:GetIndentedWordWrap()) and true or false)
 	end
-	if chatFrame.GetSpacing and frame.SetSpacing then
+	if not family and chatFrame.GetSpacing and frame.SetSpacing then
 		local spacing = chatFrame:GetSpacing()
 		if type(spacing) == "number" and not (issecretvalue and issecretvalue(spacing)) then frame:SetSpacing(spacing) end
 	end
 	frame:SetFrameStrata(shown:GetFrameStrata())
 	frame:SetFrameLevel(shown:GetFrameLevel() + 5)
+	if copy.family ~= family then
+		copy.family, copy.file = family, nil
+		frame:SetFontObject(family or ChatFontNormal)
+	end
 	local file, size, flags = chatFrame:GetFont()
-	if Plain(file) and (copy.file ~= file or copy.size ~= size or copy.flags ~= flags) then
+	if not family and Plain(file) and (copy.file ~= file or copy.size ~= size or copy.flags ~= flags) then
 		frame:SetFont(file, size, flags or "")
 		copy.file, copy.size, copy.flags = file, size, flags
 	end
-	if chatFrame.GetJustifyH then frame:SetJustifyH(chatFrame:GetJustifyH()) end
+	if not family and chatFrame.GetJustifyH then frame:SetJustifyH(chatFrame:GetJustifyH()) end
 	local x, y = chatFrame:GetShadowOffset()
-	if type(x) == "number" then frame:SetShadowOffset(x, y) end
+	if type(x) == "number" and not family then frame:SetShadowOffset(x, y) end
 	local hold = ns.HoldTime("chatPeekTime")
 	frame:SetTimeVisible(hold)
 	-- (Fading out like the window would: the Fade out time.)

@@ -11,7 +11,7 @@ local L = ns.L
 
 -- Every page's look again (General's settings changing).
 local REFRESH_NAMES = { "personal", "tooltip", "quest talk", "quest item", "roll", "plate cast", "unit",
-	"raid", "target arrows", "plate name", "action bar", "minimap", "quest tracker", "recolor", "plate health", "combat text" }
+	"raid", "target arrows", "plate name", "action bar", "minimap", "quest tracker", "recolor", "plate health", "combat text", "chat" }
 local function RefreshAll()
 	-- (Each page's time, in the log when the whole takes long: a theme pick's hitch.)
 	local times, total = {}, debugprofilestop()
@@ -21,7 +21,7 @@ local function RefreshAll()
 		ns.RefreshRaidStyle or false, ns.RefreshTargetArrows or false, ns.RefreshPlateNameStyle or false,
 		ns.RefreshActionBarStyle or false, ns.RefreshMinimapStyle or false, ns.RefreshQuestTrackerStyle or false,
 		ns.RefreshInterfaceRecolor or false, ns.RefreshPlateHealthStyle or false,
-		ns.RefreshCombatTextStyle or false }) do
+		ns.RefreshCombatTextStyle or false, ns.RefreshChatStyle or false }) do
 		if refresh then
 			local started = debugprofilestop()
 			-- (Kept going past a page's error, but said: a page that fails here just

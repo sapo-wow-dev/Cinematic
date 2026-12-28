@@ -175,6 +175,23 @@ local ALPHABETS = { "roman", "russian", "korean", "simplifiedchinese", "traditio
 local ALPHABET_FILES = { russian = "Fonts\\FRIZQT___CYR.TTF", korean = "Fonts\\2002.TTF",
 	simplifiedchinese = "Fonts\\ARKai_T.ttf", traditionalchinese = "Fonts\\blei00d.TTF" }
 local textFamilies, textFamilyCount = {}, 0 -- ([object][file][flags][size x10] = family or false)
+ns.FONT_ALPHABETS = ALPHABETS
+-- A family's members, for CreateFontFamily: file for Latin letters, object's own for the rest. (Chat Style makes its own
+-- families, with a shadow: Style/ChatStyle.lua.)
+function ns.FontFamilyMembers(object, file, size, flags)
+	local members = {}
+	for _, alphabet in ipairs(ALPHABETS) do
+		local memberFile = file
+		if alphabet ~= "roman" then
+			memberFile = ALPHABET_FILES[alphabet]
+			local ok, member = pcall(object.GetFontObjectForAlphabet, object, alphabet)
+			local own = ok and member and member.GetFont and member:GetFont()
+			if own then memberFile = own end
+		end
+		members[#members + 1] = { alphabet = alphabet, file = memberFile, height = size, flags = flags }
+	end
+	return members
+end
 local function TextFamily(object, file, size, flags)
 	local tenths = math.floor(size * 10 + 0.5)
 	local byObject = textFamilies[object]
@@ -185,17 +202,7 @@ local function TextFamily(object, file, size, flags)
 	if not bySize then bySize = {} byFile[flags] = bySize end
 	local family = bySize[tenths]
 	if family == nil then
-		local members = {}
-		for _, alphabet in ipairs(ALPHABETS) do
-			local memberFile = file
-			if alphabet ~= "roman" then
-				memberFile = ALPHABET_FILES[alphabet]
-				local ok, member = pcall(object.GetFontObjectForAlphabet, object, alphabet)
-				local own = ok and member and member.GetFont and member:GetFont()
-				if own then memberFile = own end
-			end
-			members[#members + 1] = { alphabet = alphabet, file = memberFile, height = tenths / 10, flags = flags }
-		end
+		local members = ns.FontFamilyMembers(object, file, tenths / 10, flags)
 		textFamilyCount = textFamilyCount + 1
 		local ok, made = pcall(CreateFontFamily, "CinematicTextFont" .. textFamilyCount, members)
 		family = ok and made or false

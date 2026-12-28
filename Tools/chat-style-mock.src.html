@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat Style, one page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own */
+#stage{height:178px}#under{height:300px}
+.tabs .sw{padding:0}
+.main{margin-bottom:10px}
+.r .seg button{padding:0 13px}
+.chat{position:absolute;font-family:"Arial Narrow",ArialNarrow,Arial,sans-serif;line-height:1.18}
+.chat .bg{position:absolute;inset:-3px -3px -6px -3px}
+.chat .lines{position:absolute;left:0;right:0;bottom:0;max-height:100%;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.chat p{margin:0;padding-left:.8em;text-indent:-.8em;overflow-wrap:break-word}
+.chat .ct{position:absolute;left:-3px;bottom:calc(100% + 3px);display:flex;font:10px/1 MarcellusHere,serif;color:var(--gold)}
+.ct>span{position:relative;height:24px;display:grid;place-items:center;padding:4px 14px 0;white-space:nowrap}
+.ct i{position:absolute;top:-8px;height:32px;background-size:100% 100%}
+.ct i.l{left:0;width:16px}.ct i.m{left:16px;right:16px}.ct i.e{right:0;width:16px}
+.ct i.s{mix-blend-mode:screen}.ct em{position:relative;font-style:normal;text-shadow:1px 1px 0 #000}
+.ct .dim{opacity:.55}
+.ct.plain>span{padding:4px 10px 0;color:#b9b9b9}.ct.plain>.pick{color:#fff}.ct.plain>.pick::after{content:"";position:absolute;left:10px;right:10px;bottom:1px;height:1px;background:var(--gold)}
+#game{position:relative;height:292px;margin-top:16px;border-radius:8px;overflow:hidden;background:#4a4528 center/cover}
+#now{position:absolute;right:12px;top:12px;background:#000c;border:1px solid var(--edge);border-radius:8px;padding:7px 13px;font-size:14px;user-select:none;touch-action:none}
+#fit2{overflow:hidden}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Chat Style, one page</h1><button id="again">Start over</button><ul id="tasks" aria-live="polite"></ul></header>
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="g" style="padding-left:10px">Interface</div><div style="padding-left:20px">Combat</div><div style="padding-left:20px">Nameplates</div><div class="g" style="padding-left:20px">Info</div><div class="on" style="padding-left:30px">Chat</div><div style="padding-left:20px">Addons</div><div style="padding-left:10px">Camera</div><div style="padding-left:10px">Atmosphere</div><div style="padding-left:10px">Visions</div><div style="padding-left:10px">Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> Interface <span>&gt;</span> <span>Chat</span><i class="sw on"></i></div>
+<div class="tabs"><span>Chat</span><span class="on">Style <button class="sw on" id="power" role="switch" style="transform:scale(.85)" aria-label="Chat Style"></button></span></div>
+<div id="stage"></div><div id="under"></div>
+</div></div>
+<div class="close">Close</div>
+</div></div>
+<div id="game"><div id="live"></div><button id="now">Hold: how it is now</button></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{},IMG=DATA.img,$=i=>document.getElementById(i),J=JSON.stringify;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+// a line: its channel's number, name, zone, letter; who, their class color; the words; the line's color
+const G="#ffc0c0",LINES=[
+ [[2,"Trade","City","T"],"Rexxar","#aad372","LF1M tank, Deadmines",G],
+ [[0,"Guild","","G"],"Tyrande","#ffffff","evening all","#40ff40"],
+ [[3,"LocalDefense","Wetlands","LD"],"Muradin","#c69b6d","two at the bridge",G],
+ [[1,"General","Wetlands","Gen"],"Jaina","#3fc7eb","is the boat to Theramore running?",G],
+ [[1,"General","Wetlands","Gen"],"Uther","#f48cba","just left, next one in a few minutes",G]];
+const BASE={tag:"full",font:"",out:"",sh:"on",back:"game",tabs:"game"};
+let st={},off=false,past=[],stack=["home"],hover=null,held=false,clicks=0,mark=0,done=[];
+const view=()=>stack[stack.length-1];
+const V=k=>off||held?BASE[k]:hover&&hover.k===k?hover.v:st[k]??BASE[k];
+const isOwn=ks=>!off&&ks.some(k=>st[k]!==undefined);
+const tag=([n,name,zone,ch])=>({full:n?`[${n}. ${name}${zone?" - "+zone:""}] `:`[${name}] `,name:`[${name}] `,letter:`[${ch}] `,number:`[${n||ch}] `,none:""})[V("tag")];
+function chat(size,x,y,w,h){const f=V("font"),o=V("out"),b=V("back"),plain=V("tabs")==="plain";
+ const bg=b==="none"?"":b==="soft"?"background:linear-gradient(90deg,rgba(0,0,0,.4) 55%,transparent)":"background:rgba(0,0,0,.4)"+(b==="round"?";border-radius:8px":"");
+ const css=`${f?`font-family:'f${f}',MarcellusHere,serif;`:""}${o?`-webkit-text-stroke:${o==="thin"?1.4:2.8}px #000;paint-order:stroke fill;`:""}${V("sh")==="on"?"text-shadow:1px 1px 0 #000;":""}`;
+ const art=(k,c)=>`<i class="l ${c}" style="background-image:url(${IMG[k+"Left"]})"></i><i class="m ${c}" style="background-image:url(${IMG[k+"Mid"]})"></i><i class="e ${c}" style="background-image:url(${IMG[k+"Right"]})"></i>`;
+ return `<div class="chat" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${size}px"><div class="bg" style="${bg}"></div>
+ <div class="ct ${plain?"plain":""}">${["General","Combat Log"].map((t,i)=>`<span class="${i?"dim":"pick"}">${plain?"":art("bg","")+(i?"":art("sel","s"))}<em>${t}</em></span>`).join("")}</div>
+ <div class="lines" style="${css}">${LINES.map(([c,who,col,t,line])=>`<p style="color:${line}">${esc(tag(c))}[<span style="color:${col}">${who}</span>]: ${esc(t)}</p>`).join("")}</div></div>`}
+function drawStage(){$("stage").innerHTML=chat(14,90,44,430,120)+(off?'<span class="corner" style="left:14px">Off</span>':past.length?'<button class="corner" id="undo">Undo</button>':"");
+ $("live").innerHTML=chat(18,24,64,560,196)}
+
+const SEG=(k,l,o)=>({k,l,o}),SEL=(k,l,o)=>({k,l,o,sel:1});
+const TAG=SEG("tag","Channel names",[["full","Full"],["name","Name"],["letter","Letter"],["number","Number"],["none","None"]]);
+const BACK=SEG("back","Background",[["game","The game's"],["soft","Soft"],["round","Rounded"],["none","None"]]);
+const TABS=SEG("tabs","Tabs",[["game","The game's"],["plain","Plain"]]);
+const TEXT=[SEL("font","Font",DATA.fonts),SEG("out","Outline",[["","None"],["thin","Thin"],["thick","Thick"]]),SEG("sh","Shadow",[["on","On"],["off","Off"]])];
+const dot=(ks,l)=>isOwn(ks)?`<button class="own" data-clear="${ks.join()}" title="Changed. Click for the usual." aria-label="${l}: back to the usual"></button>`:"";
+function row(R){const v=off?BASE[R.k]:st[R.k]??BASE[R.k];
+ return `<div class="r">${dot([R.k],R.l)}<span class="nm">${R.l}</span><div class="c">${R.sel?`<select class="q" id="q-${R.k}" data-k="${R.k}" aria-label="${R.l}">${R.o.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${esc(b)}</option>`).join("")}</select>`:`<div class="seg">${R.o.map(([a,b],i)=>`<button id="b-${R.k}-${i}" data-k="${R.k}" data-v="${a}" class="${a===v?"on":""}" aria-pressed="${a===v}">${b}</button>`).join("")}</div>`}</div></div>`}
+function drawUnder(){const u=$("under"),keys=["font","out","sh"];
+ const sum=(DATA.fonts.find(f=>f[0]===(off?"":st.font??""))||["",""])[1];
+ u.innerHTML=view()==="home"?`<div class="box main">${row(TAG)}</div><div class="box">${row(BACK)}${row(TABS)}<div class="r nav" data-to="text">${dot(keys,"Text")}<button class="nm" id="g-text">Text</button><span class="sum">${esc(sum)}</span><i class="go">&gt;</i></div></div>`
+  :`<div class="head"><button id="back">Text</button></div><div class="box">${TEXT.map(row).join("")}</div>`;
+ u.querySelectorAll(".box").forEach(b=>{b.classList.toggle("gone",off);b.inert=off});
+ u.querySelectorAll("[data-v]").forEach(b=>{b.onmouseenter=()=>{hover={k:b.dataset.k,v:b.dataset.v};drawStage()};b.onmouseleave=()=>{hover=null;drawStage()}});
+ u.querySelectorAll("select").forEach(q=>q.onchange=()=>set(q.dataset.k,q.value))}
+function draw(){const id=document.activeElement?.id;drawStage();drawUnder();$("power").className="sw "+(off?"":"on");$("power").setAttribute("aria-checked",!off);if(id&&$(id))$(id).focus({preventScroll:true})}
+const step=fn=>{hover=null;const b=J(st);fn();if(J(st)!==b)past.push(b);draw();check()};
+const set=(k,v)=>step(()=>{delete st[k];if(v!==BASE[k])st[k]=v});
+const back=()=>{if(stack.length>1)stack.pop();draw()};
+$("under").onclick=e=>{const t=e.target,b=t.closest("[data-v]"),c=t.closest("[data-clear]");
+ if(t.closest("#back"))back();else if(c)step(()=>c.dataset.clear.split(",").forEach(k=>delete st[k]));else if(b)set(b.dataset.k,b.dataset.v);else if(t.closest("[data-to]")){stack.push("text");draw()}};
+$("stage").onclick=e=>{if(e.target.id==="undo"){st=JSON.parse(past.pop());draw()}};
+$("power").onclick=()=>{off=!off;draw()};
+addEventListener("keydown",e=>{if(e.key==="Escape")back()});
+const hold=on=>{if(held!==on){held=on;$("live").innerHTML=chat(18,24,64,560,196)}};
+$("now").onpointerdown=()=>hold(true);["pointerup","pointercancel","blur"].forEach(n=>addEventListener(n,()=>hold(false)));
+$("now").onkeydown=e=>{if(e.key===" "||e.key==="Enter")hold(true)};$("now").onkeyup=()=>hold(false);
+const TASKS=[["Shorter channel names",()=>V("tag")!=="full"],["A softer background",()=>V("back")==="soft"],["Quieter tabs",()=>V("tabs")==="plain"]];
+function check(){TASKS.forEach(([,ok],i)=>{if(!done[i]&&ok()){done[i]=Math.max(1,clicks-mark);mark=clicks}});
+ $("tasks").innerHTML=TASKS.map(([t],i)=>`<li class="${done[i]?"done":""}"><i>${done[i]?"✓":""}</i>${t}${done[i]?` <b>${done[i]} click${done[i]>1?"s":""}</b>`:""}</li>`).join("")}
+$("win").addEventListener("pointerdown",()=>clicks++,true);
+$("again").onclick=()=>{st={};off=false;past=[];done=[];clicks=mark=0;stack=["home"];draw();check()};
+if(IMG.ground)$("game").style.backgroundImage=`url(${IMG.ground})`;
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();$("again").onclick();
+Promise.all(["MarcellusHere",...DATA.fonts.map(f=>"f"+f[0])].map(f=>document.fonts.load(`16px '${f}'`))).catch(()=>0).then(draw);
+}
+</script>
+</body>
+</html>

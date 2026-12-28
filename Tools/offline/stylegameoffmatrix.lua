@@ -42,9 +42,10 @@ local CHANGE = {
 	handlePlateStyle = { "plateAuraNumbers", false },
 	tooltipStyle = { "tooltipBack", "dark" },
 	minimapStyle = { "mmSquare", true },
+	chatStyle = { "chatLookBack", "none" },
 }
 local PAGES = { "ufStyle", "prdStyle", "rfStyle", "abStyle", "cdmStyle", "combatTextStyle", "handlePlateStyle",
-	"tooltipStyle", "minimapStyle" }
+	"tooltipStyle", "minimapStyle", "chatStyle" }
 
 -- (Combat Text's defaults draw ours: its game's look is every "By" the game's.)
 local GAME = { combatTextDamageBy = "game", combatTextHealBy = "game", combatTextPetBy = "game" }
@@ -240,6 +241,9 @@ Matrix.Run({
 		{ "path=themeours look=changed page=handlePlateStyle", "switch=on dressed=yes" },
 		{ "path=themeours page=cdmStyle", "switch=off dressed=no" },
 		{ "path=themeours page=combatTextStyle", "switch=off dressed=no" },
+		-- (Chat Style: no theme has a look for chat, 2026-12-28.)
+		{ "path=themegame look=changed page=chatStyle", "switch=on dressed=yes" },
+		{ "path=themeours page=chatStyle", "switch=off dressed=no" },
 		-- (Combat Text Style was off to start before too: a copy or code
 		-- without its switch is off, as it was.)
 		{ "page=combatTextStyle path=copy", "switch=off dressed=no" },

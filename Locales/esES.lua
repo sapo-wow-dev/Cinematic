@@ -13591,3 +13591,7 @@ L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back 
 -- What's new: Blackthornes Farmer support (Changelog.lua, 2026-12-28)
 L["Blackthornes Farmer support"] = "Compatibilidad con Blackthornes Farmer"
 L["If you use Blackthornes Farmer, its windows, goal arrow, loot feed, XP bar and Farm HUD now have their own rows on the Addons page, so they fade and come back with the rest of your HUD."] = "Si usas Blackthornes Farmer, sus ventanas, la flecha de objetivo, la lista de botín, la barra de experiencia y el Farm HUD tienen ahora sus propias filas en la página Addons, así que se desvanecen y vuelven con el resto de tu interfaz."
+
+-- What's new: Chat Style (Changelog.lua, 2026-12-28)
+L["Chat Style"] = "Estilo del chat"
+L["Give the chat window its own look: shorter channel names, a softer background, plain tabs and your own font."] = "Dale a la ventana de chat su propio aspecto: nombres de canal más cortos, un fondo más suave, pestañas sencillas y tu propia fuente."

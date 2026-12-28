@@ -38,6 +38,7 @@ local PARTS = {
 	{ id = "Nameplates", group = "Interface", kind = 3, page = "Nameplate Style", switch = "handlePlateStyle", reach = "Plates", more = "Casts", piece = "plate" },
 	{ id = "Tooltips", group = "Interface", kind = 3, page = "Tooltip Style", switch = "tooltipStyle", reach = "Tooltips" },
 	{ id = "Minimap", group = "Interface", kind = 2, page = "Minimap Style", switch = "minimapStyle", reach = "Minimap" },
+	{ id = "Chat", group = "Interface", kind = 2, page = "Chat Style", switch = "chatStyle", frame = "chat" },
 	{ id = "Combat Text", group = "Interface", kind = 2, page = "Combat Text Style", switch = "combatTextStyle", reach = "CombatText", frame = "ct" },
 	{ id = "Text on You", group = "Interface", kind = 2, page = "Self Text Style", switch = "selfTextStyle", frame = "self", into = "Combat Text" },
 	{ id = "Visions", group = "Visions", kind = 1, page = "Visions Style", all = true },

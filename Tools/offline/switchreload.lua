@@ -764,7 +764,7 @@ local function Print(label, diffs, control, most)
 end
 
 local LOOKS = { "ufStyle", "rfStyle", "prdStyle", "abStyle", "cdmStyle", "tooltipStyle",
-	"minimapStyle", "combatTextStyle", "handlePlateStyle", "plateCastStyle", "plateNameStyle", "selfTextStyle",
+	"minimapStyle", "chatStyle", "combatTextStyle", "handlePlateStyle", "plateCastStyle", "plateNameStyle", "selfTextStyle",
 	"irStyle", "tintStyle", "unitCastStyle", "questTalkStyled", "questItemStyle", "rollStyle", "emoteStyle",
 	"visionsStyle", "rangeHintStyle" }
 -- A player on a profile: a fresh install, the profile picked, logged out.
@@ -1004,7 +1004,7 @@ elseif mode == "settings" or mode == "values" or mode == "follows" or mode == "p
 	-- The one-page Style pages: every view opened by its buttons' clicks, each row given a handle as above. (A page
 	-- with the same rows for each of several frames, Target's, Raid's: All's, and the first one's own.)
 	local ONE_PAGES = { "actionPage", "unitPage", "castPage", "raidPage", "personalPage", "tooltipPage", "minimapPage", "namePage",
-		"platePage", "combatTextPage", "selfTextMenu" }
+		"platePage", "combatTextPage", "selfTextMenu", "chatPage" }
 	local function PageRows(ns, P, name, give)
 		local function At()
 			local view = P.View and P.View() or P.view

@@ -274,6 +274,7 @@ Visions\SleepingBag.lua
 Style\TooltipStyle.lua
 Style\ActionBarStyle.lua
 Style\MinimapStyle.lua
+Style\ChatStyle.lua
 Style\RangeHintStyle.lua
 Style\QuestTrackerStyle.lua
 Style\SwingTimerStyle.lua
@@ -311,6 +312,7 @@ Style\ThemeShots.lua
 Style\PageShots.lua
 Style\VisionsStyle.lua
 Style\Studio\Frames\Tooltips.lua
+Style\Studio\Frames\Chat.lua
 Style\Studio\Frames\GeneralBand.lua
 Style\Studio\Frames\CombatBand.lua
 Style\Studio\Frames\FloatingText.lua
@@ -325,6 +327,7 @@ Style\CooldownPage.lua
 Style\ActionBarPage.lua
 Style\PersonalPage.lua
 Style\TooltipPage.lua
+Style\ChatPage.lua
 Style\StylePage.lua
 Style\TextPageKit.lua
 Style\CombatTextMenu.lua

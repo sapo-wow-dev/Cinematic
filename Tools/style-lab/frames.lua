@@ -617,6 +617,7 @@ function F.Install(wow)
 	Set("SetTextureSliceMargins", function(self, left, top, right, bottom)
 		self._slice = (left > 0 or top > 0 or right > 0 or bottom > 0) and { left, top, right, bottom } or nil
 	end)
+	Set("ClearTextureSlice", function(self) self._slice = nil end)
 	Set("AddMaskTexture", function(self, mask) self._mask = mask end)
 	Set("RemoveMaskTexture", function(self) self._mask = nil end)
 

@@ -22,6 +22,7 @@ local PAGES = {
 	{ "personalPage", "Personal Resource", { "prdStyle" }, { "PersonalResourceDisplayFrame" } },
 	{ "combatTextPage", "Combat Text", { "combatTextStyle" }, {} },
 	{ "selfTextMenu", "Text on You", { "selfTextStyle" }, {} },
+	{ "chatPage", "Chat", { "showInChat", "chatStyle" }, { "ChatFrame1", "ChatFrame1Tab" } },
 }
 -- (Read again for each choice: what no setting is.)
 local QUIET = { log = true, hubLastTab = true, hubLastLook = true, hubKept = true, groupKept = true, sectionsOpen = true, savedCVars = true,
@@ -626,6 +627,7 @@ local steps = {
 	{ key = "personal", title = "Personal Resource Style, every control", handsOff = true, run = function(r) Page(r, 9) end },
 	{ key = "combattext", title = "Combat Text Style, every control", handsOff = true, run = function(r) Page(r, 10) end },
 	{ key = "selftext", title = "Text on You Style, every control", handsOff = true, run = function(r) Page(r, 11) end },
+	{ key = "chat", title = "Chat Style, every control", handsOff = true, run = function(r) Page(r, 12) end },
 }
 ns.TestKit.Define({
 	name = "stylewalk",

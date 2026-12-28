@@ -20,6 +20,7 @@ local PAGES = {
 	personal = { "personalPage", "personal style", "prdStyle" },
 	tooltip = { "tooltipPage", "tooltip style", "mouseover,tooltipStyle" },
 	minimap = { "minimapPage", "minimap style", "minimapStyle" },
+	chat = { "chatPage", "chat style", "showInChat,chatStyle" },
 	name = { "namePage", "name style", "handlePlates,handleNames" },
 	plate = { "platePage", "nameplate style|nameplate marks", "handlePlates,handlePlateStyle" },
 	combattext = { "combatTextPage", "combat text style", "combatTextStyle" },

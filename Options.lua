@@ -1879,6 +1879,7 @@ local function ResetPage(content, only)
 	if ns.ApplyUnitFrameParts then ns.ApplyUnitFrameParts() end
 	if ns.RefreshActionBarStyle then ns.RefreshActionBarStyle() end
 	if ns.RefreshMinimapStyle then ns.RefreshMinimapStyle() end
+	if ns.RefreshChatStyle then ns.RefreshChatStyle() end
 	if ns.RefreshQuestTrackerStyle then ns.RefreshQuestTrackerStyle() end
 	if ns.RefreshInterfaceRecolor then ns.RefreshInterfaceRecolor() end
 	if ns.ApplyGraphicsPlus then ns.ApplyGraphicsPlus() end
@@ -5010,6 +5011,7 @@ do
 			{ "Name Style", "Interface\\Icons\\INV_Misc_Note_02", label = "Names", tabOf = "Nameplates", look = "Name Style" },
 			{ "Tooltip Style", "Interface\\Icons\\INV_Misc_Note_05", label = "Tooltips", tabOf = "Tooltips", look = "Style" },
 			{ "Minimap Style", "Interface\\Icons\\INV_Misc_Map02", label = "Minimap", tabOf = "HUD:minimap", look = "Style" },
+			{ "Chat Style", "Interface\\Icons\\INV_Scroll_03", label = "Chat", tabOf = "HUD:chat", look = "Style" },
 			-- (Combat Text and Text on You: Info's Combat Text icon 2026-12-05 to
 			-- 2026-12-09, back in the Style hub since, the user's pick.)
 			-- (Addons, the last band: the Addons hub's pages till 2026-12-09. Loaded:
@@ -17330,6 +17332,10 @@ ns.OnLanguage(function()
 	if ns.CreateMinimapStylePanel then -- (MinimapStyle.lua)
 		ns.CreateMinimapStylePanel(ns.lowHealthKit)
 		Lap("CreateMinimapStylePanel")
+	end
+	if ns.CreateChatStylePanel then -- (ChatPage.lua)
+		ns.CreateChatStylePanel(ns.lowHealthKit)
+		Lap("CreateChatStylePanel")
 	end
 	if ns.CreateInterfaceRecolorPanel then -- (InterfaceRecolor.lua)
 		ns.CreateInterfaceRecolorPanel(ns.lowHealthKit)

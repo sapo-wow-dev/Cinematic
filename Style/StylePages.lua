@@ -244,7 +244,7 @@ end
 -- ns.styleChanges[switch], true while the page, on, changes anything from
 -- the game's look. Pages without one count as changed: never turned off.
 ns.STYLE_GAME_OFF = { "ufStyle", "prdStyle", "rfStyle", "abStyle", "cdmStyle", "combatTextStyle", "handlePlateStyle",
-	"tooltipStyle", "minimapStyle" }
+	"tooltipStyle", "minimapStyle", "chatStyle" }
 ns.styleChanges = ns.styleChanges or {}
 -- Whether a page (on) changes anything; an error or no check counts as yes.
 function ns.StylePageChanges(switch)
@@ -265,7 +265,7 @@ end
 -- (Raid Frames' counts the theme's recolor too, and Combat Text's the
 -- game's numbers it holds.)
 for switch, name in pairs({ prdStyle = "PersonalStyleLive", rfStyle = "RaidStyleLive", tooltipStyle = "TooltipStyleLive",
-	minimapStyle = "MinimapStyleLive", combatTextStyle = "CombatTextStyleLive" }) do
+	minimapStyle = "MinimapStyleLive", chatStyle = "ChatStyleLive", combatTextStyle = "CombatTextStyleLive" }) do
 	ns.styleChanges[switch] = function()
 		local live = ns[name]
 		if not live then return true end
@@ -633,7 +633,7 @@ ns.STYLE_PAGES = {
 	["Raid Style"] = true, ["Action Style"] = true,
 	["Combat Text Style"] = true, ["Self Text Style"] = true,
 	["Nameplate Style"] = true, ["Nameplate Marks"] = true, ["Name Style"] = true,
-	["Tooltip Style"] = true, ["Minimap Style"] = true,
+	["Tooltip Style"] = true, ["Minimap Style"] = true, ["Chat Style"] = true,
 	["Visions Style"] = true, ["Vitals Style"] = true,
 }
 -- Whether a look's page is made this session: Style loaded, or a look made with its
@@ -1341,6 +1341,7 @@ local SHOW_IN_TABS = {
 	prd = { { "Personal Resources", "Personal Style", "How the personal resource display's bars look.", back = "HUD:prd" } },
 	party = { { "Raid Style", "Raid Style", "How the raid frames and raid-style party frames look.", back = "HUD:party" } },
 	minimap = { { "Minimap Style", "Minimap Style", "How the minimap looks: its shape, border and ring.", back = "HUD:minimap" } },
+	chat = { { "Chat Style", "Chat Style", "How the chat windows look.", back = "HUD:chat" } },
 	-- (One page since 2026-12-24, PlatePage.lua. The fourth: opened again while picked, from Smart's grid under it.)
 	plates = { { "Style", "Nameplate Style", "How the nameplates look, and what changes it: your target, aggro...", true,
 		back = "Nameplates" } },
