@@ -608,15 +608,191 @@ function ns.RowLabel(key)
 	return nil
 end
 
+-- Boxes: an addon's frame that other rows' frames sit inside (Daylight Polestar's
+-- box holds Polestar's guide window, a row's own). Faded on a row of its own it
+-- would hide them whatever their row says, so Add refused it, saying so only in
+-- the chat: the button looked dead (a player, 2026-12-28). Now a box holding ONE
+-- row's frames joins that row (db.joinedFrames[name] = { row, group }, the
+-- account's): both fade as one. One holding several rows' is still refused, and
+-- the page names them.
+
+-- The rows whose frames sit inside each named frame: { [name] = { row keys, group = the first's fade group } },
+-- nothing for one that holds none. names: { [name] = true }. Rows on Always count too: what's in the box
+-- isn't faded now, but would go with it.
+-- Cost: one pass over the frames we fade and the names our rows list, each one's parents; per click, per
+-- redraw of a page listing found frames, and per change of the fade list while a box has joined a row.
+function ns.HeldRows(names)
+	local boxes, out = {}, {}
+	for name in pairs(names) do
+		local frame = _G[name]
+		if type(frame) == "table" and type(frame.GetParent) == "function" and not IsForbidden(frame) then
+			boxes[frame] = name
+		end
+	end
+	if not next(boxes) then return out end
+	-- (Listed first, then climbed: one inside another row's frame goes with that one already,
+	-- as Polestar's buttons docked on its guide do, so only the outer one counts.)
+	local rowOf, groupOf = {}, {}
+	local function Note(frame, row, group)
+		if type(frame) == "table" and type(frame.GetParent) == "function" and not rowOf[frame] and not IsForbidden(frame) then
+			rowOf[frame], groupOf[frame] = row, group
+		end
+	end
+	local function Climb(frame, row, group)
+		local parent, depth = frame:GetParent(), 0
+		while parent and depth < 30 do
+			if IsForbidden(parent) or (rowOf[parent] and not boxes[parent]) then return end
+			local name = boxes[parent]
+			if name then
+				local rows = out[name]
+				if not rows then
+					rows = { group = group }
+					out[name] = rows
+				end
+				local have = false
+				for _, key in ipairs(rows) do have = have or key == row end
+				if not have then rows[#rows + 1] = row end
+			end
+			parent, depth = parent:GetParent(), depth + 1
+		end
+	end
+	for _, entry in ipairs(ns.managed or {}) do
+		if not entry.group:find("^extra:") then Note(entry.frame, ns.HoverRowFor(entry), entry.group) end
+	end
+	local asked = {} -- (one table for every name asked about)
+	ns.EachGroupName(function(name, group)
+		asked.name, asked.group = name, group
+		if _G[name] then Note(_G[name], ns.HoverRowFor(asked), group) end
+	end)
+	for _, known in ipairs(ns.ADDON_FRAMES) do
+		if known.loaded then
+			for _, name in ipairs(known.names or {}) do
+				if _G[name] then Note(_G[name], "addon:" .. known.key, "addon:" .. known.key) end
+			end
+		end
+	end
+	for frame, row in pairs(rowOf) do Climb(frame, row, groupOf[frame]) end
+	for _, rows in pairs(out) do table.sort(rows) end -- (the same words each time)
+	return out
+end
+
+local function AddonRow(row)
+	local key = row:match("^addon:(.+)$")
+	for _, known in ipairs(key and ns.ADDON_FRAMES or {}) do
+		if known.key == key then return known end
+	end
+	return nil
+end
+
+-- A row's name, an addon's own too, or its key.
+local function RowName(row)
+	local known = AddonRow(row)
+	return known and (known.short or known.label) or ns.RowLabel(row) or row
+end
+
+-- The row a box can join: the only one inside it, and it's an addon's own frame
+-- (not the game's: its PartyFrame holds the party's), not screen-sized.
+local function RowToJoin(name, rows)
+	if not rows or #rows ~= 1 or not ns.FrameAddon(name) or IsBigHolder(_G[name]) then return nil end
+	return (AddonRow(rows[1]) or IsRowKey(rows[1])) and rows[1] or nil
+end
+
+-- What the page says of a found frame that holds rows' frames (rows: ns.HeldRows'):
+-- the row Add would join it to, or false when Add can't, and the words. nil: it holds none.
+function ns.HeldSays(name, rows)
+	if not rows then return nil end
+	local row = RowToJoin(name, rows)
+	if row then return row, ns.L["Fades with %s"]:format(RowName(row)) end
+	local words = RowName(rows[1])
+	if rows[2] then words = words .. ", " .. RowName(rows[2]) end
+	if #rows > 2 then words = words .. " +" .. (#rows - 2) end
+	return false, ns.L["Set on its own rows: %s"]:format(words)
+end
+
+-- The joined boxes put with their rows: at login, and as one joins.
+local applied = {} -- name -> its join, while we put it there (a support file's own name isn't ours to take off)
+local function ApplyJoin(name, join)
+	local known = AddonRow(join.row)
+	if known then
+		known.names = known.names or {}
+		for _, listed in ipairs(known.names) do
+			if listed == name then return end
+		end
+		table.insert(known.names, name)
+	elseif IsRowKey(join.row) then
+		ns.FadeWithRow(join.row, join.group, { name }, true, true)
+	else
+		return -- (a row this version hasn't)
+	end
+	applied[name] = join
+end
+
+function ns.ApplyJoins()
+	for name, join in pairs(ns.db.joinedFrames) do ApplyJoin(name, join) end
+end
+
+-- The row a box joined, and its name; nil for any other frame.
+function ns.JoinedRow(name)
+	local join = ns.db.joinedFrames and ns.db.joinedFrames[name]
+	if not join then return nil end
+	return join.row, RowName(join.row)
+end
+
+-- Taken off its row again (the page's X).
+function ns.LeaveRow(name)
+	local join = applied[name]
+	applied[name] = nil
+	if ns.db.joinedFrames then ns.db.joinedFrames[name] = nil end
+	if not join then return end
+	local known = AddonRow(join.row)
+	if known then
+		for i = #known.names, 1, -1 do
+			if known.names[i] == name then table.remove(known.names, i) end
+		end
+		ns.LetGoOf(join.row, function(frame) return frame == _G[name] end)
+	else
+		ns.UnfadeWithRow(join.row, join.group, name)
+	end
+end
+
+-- A joined box another row's frames were put in later (an addon that makes them
+-- as it goes): it would hide those too, so it's let go, and the chat says which row.
+-- Runs with each scan; looks only when the fade list changed since its last look.
+local joinsLookedAt
+function ns.CheckJoins()
+	local joins = ns.db.joinedFrames
+	if not joins or not next(joins) or joinsLookedAt == ns.managedVersion then return end
+	joinsLookedAt = ns.managedVersion
+	for name, rows in pairs(ns.HeldRows(joins)) do
+		for _, row in ipairs(rows) do
+			if row ~= joins[name].row then
+				ns.Print(ns.RowMessage(name, row))
+				ns.Log("state", "box " .. name .. " let go: it holds frames of " .. row .. " too")
+				for _, names in pairs(ns.db.frameMaps or {}) do names[name] = nil end
+				ns.LeaveRow(name)
+				break
+			end
+		end
+	end
+end
+
 -- Add on the Find frames tab: an added frame from then on, faded,
 -- with the Default row's settings as they are now, Always too. (Changing that
--- row later leaves it be: Copy to all is for that.)
-function ns.AdoptFoundFrame(name)
-	-- (Not one holding a HUD row's frames: faded, it would hide them.)
-	local frame = _G[name]
-	local held = frame and ns.HeldBuiltIn and ns.HeldBuiltIn(frame)
-	if held then
-		ns.Print(ns.HeldRowMessage(name, held))
+-- row later leaves it be: Copy to all is for that.) A box joins the row inside it.
+-- quiet: one of many (Load all), nothing in the chat for one that can't be.
+function ns.AdoptFoundFrame(name, quiet)
+	local rows = ns.HeldRows({ [name] = true })[name]
+	if rows then
+		local row = RowToJoin(name, rows)
+		if row then
+			local join = { row = row, group = rows.group }
+			ns.db.joinedFrames[name] = join
+			ns.db.ignoredFrames[name] = nil
+			ApplyJoin(name, join)
+			ns.BuildManagedList()
+		elseif not quiet then
+			ns.Print(ns.RowMessage(name, rows[1]))
+		end
 		return
 	end
 	ns.db.extraFrames[name] = true
@@ -681,7 +857,7 @@ function ns.FindFoundFrames()
 		for _, item in ipairs(entry.frames) do
 			if item.name then
 				if not item.kept and not item.holder and not db.extraFrames[item.name] and not db.foundFrames[item.name]
-					and (listed[addon] or 0) < MAX_PER_ADDON then
+					and not db.joinedFrames[item.name] and (listed[addon] or 0) < MAX_PER_ADDON then
 					listed[addon] = (listed[addon] or 0) + 1
 					local follow = IsRowKey(item.row) and item.row or nil
 					db.foundFrames[item.name] = { addon = addon, follow = follow }
@@ -728,7 +904,7 @@ end
 local function NamedFrameAddon(frame, name)
 	local db = ns.db
 	if ns.Name(frame) ~= name or IsForbidden(frame) or db.foundFrames[name] or db.extraFrames[name]
-		or db.ignoredFrames[name] or not frame:IsObjectType("Frame") or frame:IsObjectType("GameTooltip") then
+		or db.joinedFrames[name] or db.ignoredFrames[name] or not frame:IsObjectType("Frame") or frame:IsObjectType("GameTooltip") then
 		return nil
 	end
 	local addon = NamedOwner(frame, name)
@@ -1004,6 +1180,8 @@ login:SetScript("OnEvent", function()
 			Follow(name, found.follow)
 		end
 	end
+	ns.ApplyJoins()
+	ns.AddScanner(ns.CheckJoins)
 	ns.AddScanner(ScanUnnamed)
 	ns.AddScanner(ScanAdded)
 	-- Smart Find in the background (its tick on the Find frames tab): a look

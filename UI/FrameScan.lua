@@ -52,7 +52,7 @@ function ns.BuildFrameScanPanel(parent, width)
 
 	-- What an outline says of a frame: its look and a word.
 	local function Look(rec)
-		local accepted = ns.db.extraFrames[rec.name] and true or false
+		local accepted = (ns.db.extraFrames[rec.name] or rec.name and ns.JoinedRow(rec.name)) and true or false
 		local shown = ns.Reachable(rec.frame) and ns.Flag(rec.frame:IsShown())
 		if accepted then return "on", shown and L["Turned on"] or L["Turned on, hidden now"] end
 		if shown then return "off", L["Found, not turned on yet"] end
@@ -222,7 +222,7 @@ function ns.BuildFrameScanPanel(parent, width)
 				local named, on, hover = 0, 0, 0
 				for _, rec in ipairs(item.list) do
 					if rec.named then named = named + 1 end
-					if ns.db.extraFrames[rec.name] then on = on + 1 end
+					if ns.db.extraFrames[rec.name] or rec.name and ns.JoinedRow(rec.name) then on = on + 1 end
 					if rec.reveal == "hover" then hover = hover + 1 end
 				end
 				row.name:SetText(item.addon)
@@ -244,9 +244,11 @@ function ns.BuildFrameScanPanel(parent, width)
 				row.state:SetText(text) row.state:SetTextColor(r, g, b)
 				row.who:SetText(rec.sure and L["Sure"] or L["Guess"])
 				row.who:SetTextColor(rec.sure and 0.43 or 1, rec.sure and 0.83 or 0.8, rec.sure and 0.54 or 0.3)
-				row.fades:SetText(rec.row and ns.RowLabel(rec.row) or "")
+				local joined, joinedLabel
+				if rec.name then joined, joinedLabel = ns.JoinedRow(rec.name) end
+				row.fades:SetText(joinedLabel or rec.row and ns.RowLabel(rec.row) or "")
 				row.fades:SetTextColor(0.8, 0.8, 0.8)
-				row.check:SetChecked(ns.db.extraFrames[rec.name] and true or false)
+				row.check:SetChecked((ns.db.extraFrames[rec.name] or joined) and true or false)
 				row.check:SetEnabled(rec.named and not rec.refuses)
 			end
 			if item.more then

@@ -1,0 +1,8 @@
+# version 1.1.13
+EnableMouse(false or a variable) in DaylightPolestar/Guide.lua
+EnableMouse(false or a variable) in DaylightPolestar/Tracker.lua
+frame DaylightPolestarFlyoutHint
+frame DaylightPolestarGuide
+frame ValixxNewsFrame
+frame ValixxWelcomeFrame
+frame ValixxWelcomeLink

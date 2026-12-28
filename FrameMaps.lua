@@ -117,16 +117,18 @@ end
 function ns.FrameMapAccept(addon, name, row)
 	if type(name) ~= "string" or name == "" then return false, "no name" end
 	local db = ns.db
-	if db.extraFrames[name] then return true end
+	if db.extraFrames[name] or ns.JoinedRow(name) then return true end
 	if not ns.NoteFoundFrame(name) then return false, "can't be faded" end
 	if row and ns.RowLabel(row) then
 		db.foundFrames[name].follow = row
 		ns.ROW_FALLBACK["extra:" .. name] = row
 	end
 	ns.AdoptFoundFrame(name)
-	if not db.extraFrames[name] then return false, "held by a row" end
+	-- (A box joins the row of what's inside it, whatever was guessed: ns.AdoptFoundFrame.)
+	local joined = ns.JoinedRow(name)
+	if not db.extraFrames[name] and not joined then return false, "held by a row" end
 	db.frameMaps[addon] = db.frameMaps[addon] or {}
-	db.frameMaps[addon][name] = row or true
+	db.frameMaps[addon][name] = joined or row or true
 	return true
 end
 
@@ -134,6 +136,7 @@ function ns.FrameMapRemove(addon, name)
 	local db = ns.db
 	if db.frameMaps[addon] then db.frameMaps[addon][name] = nil end
 	if db.frameMaps[addon] and not next(db.frameMaps[addon]) then db.frameMaps[addon] = nil end
+	ns.LeaveRow(name)
 	ns.ForgetExtraFrame(name)
 	ns.BuildManagedList()
 end

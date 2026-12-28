@@ -11,6 +11,8 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-28", page = "Addon Support", client = "forever", title = "Daylight Polestar",
+		text = "Polestar's guide in its box on DaylightUI's tracker now hides and comes back with the Polestar guide row, its flyout tab too." },
 	{ date = "2026-12-28", page = "Buffs & Debuffs", title = "Buff running out",
 		text = "A long buff shows again on its own when it's about to end, so you remember to recast it. " ..
 			"Off until you turn it on." },

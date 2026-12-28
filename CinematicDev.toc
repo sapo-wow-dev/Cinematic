@@ -87,6 +87,7 @@ Support\RestedXP.lua
 Support\Guidelime.lua
 Support\Polestar.lua
 Support\Polestartrackerdock.lua
+Support\DaylightPolestar.lua
 Support\Pathlab.lua
 Support\ProcDoc.lua
 Support\Offhand.lua
@@ -649,6 +650,7 @@ Dev\PlateCascadeTest.lua
 Dev\RXPGuidesSupportTest.lua
 Dev\PolestarSupportTest.lua
 Dev\PolestartrackerdockSupportTest.lua
+Dev\DaylightPolestarSupportTest.lua
 Dev\PathlabSupportTest.lua
 Dev\WeakAurasAnchorTest.lua
 Dev\GamepadXIVSupportTest.lua

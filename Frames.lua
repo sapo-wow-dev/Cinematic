@@ -20363,6 +20363,31 @@ function ns.FadeWithRow(rowKey, group, names, own, hook)
 	ns.ForgetSections() -- (its frames' sections, worked out again when next asked)
 end
 
+-- One name taken off a row again (a box the player's Add put with it: ns.LeaveRow,
+-- FrameGuess.lua). Once per click.
+function ns.UnfadeWithRow(rowKey, group, name)
+	local function Drop(list)
+		for i = #(list or {}), 1, -1 do
+			if list[i] == name then table.remove(list, i) end
+		end
+	end
+	Drop(FRAME_GROUPS[group])
+	for _, item in ipairs(ns.COMBAT_SHOW) do
+		if item.key == rowKey then Drop(item.frames) end
+	end
+	if HOVER_ROW_BY_NAME[name] == rowKey then HOVER_ROW_BY_NAME[name] = nil end
+	ownAlphaNames[name], hookedNames[name], ns.addonFrames[name] = nil, nil, nil
+	LetGo(name)
+	ns.ForgetSections()
+end
+
+-- fn(name, group) for every name the fade groups list (ns.HeldRows, FrameGuess.lua).
+function ns.EachGroupName(fn)
+	for group, names in pairs(FRAME_GROUPS) do
+		for _, name in ipairs(names) do fn(name, group) end
+	end
+end
+
 -- Game frames whose alpha the addon sets: followed (checked, never hooked).
 -- hook: their SetAlpha followed at once, as an addon's own frames' (a clash
 -- picked Ours, Conflicts.lua); off: that undone (only for names set so here).

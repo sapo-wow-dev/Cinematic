@@ -1038,7 +1038,16 @@ local function Unnamed(name)
 	return ns.UNNAMED_PREFIX and name:sub(1, #ns.UNNAMED_PREFIX) == ns.UNNAMED_PREFIX
 end
 
--- What was found, for the list: { rows = { { name, label, addon, guess, added, picked } }, toAdd = n }.
+-- The rows whose frames sit inside these (ns.HeldRows): one pass for the whole list, none for an empty one.
+local function HeldOf(names)
+	if #names == 0 then return {} end
+	local ask = {}
+	for _, name in ipairs(names) do ask[name] = true end
+	return ns.HeldRows(ask)
+end
+
+-- What was found, for the list: { rows = { { name, label, addon, guess, added, blocked, picked } }, toAdd = n }.
+-- blocked: it holds several rows' frames, so it can't be added (guess names them).
 -- Hover Find's picks so far come first (they join the list when it stops); the rest by name.
 function AP.FoundList()
 	local out = { rows = {}, toAdd = 0 }
@@ -1058,13 +1067,16 @@ function AP.FoundList()
 		if not known.dismissed and (not known.addon or ns.AddOnLoaded(known.addon)) then names[#names + 1] = name end
 	end
 	table.sort(names, function(a, b) return NameKey(a) < NameKey(b) end)
+	local held = HeldOf(names)
 	for _, name in ipairs(names) do
 		local known = db.foundFrames[name]
-		local added = db.extraFrames[name] and true or false
-		out.rows[#out.rows + 1] = { name = name, addon = known.addon or "?", added = added,
+		local added = (db.extraFrames[name] or ns.JoinedRow(name)) and true or false
+		local joins, says = ns.HeldSays(name, held[name])
+		local blocked = joins == false and not added
+		out.rows[#out.rows + 1] = { name = name, addon = known.addon or "?", added = added, blocked = blocked,
 			label = Unnamed(name) and ("%s (%d)"):format(L["Its unnamed frames"], known.count or 0) or name,
-			guess = ns.RowLabel and ns.RowLabel(known.follow) or L["Own row"] }
-		if not added then out.toAdd = out.toAdd + 1 end
+			guess = says or ns.RowLabel and ns.RowLabel(known.follow) or L["Own row"] }
+		if not added and not blocked then out.toAdd = out.toAdd + 1 end
 	end
 	return out
 end
@@ -1087,14 +1099,17 @@ local function Owners()
 	-- (the addon it was added for first, then the one it was found to be from)
 	for addon, names in pairs(type(db.frameMaps) == "table" and db.frameMaps or {}) do
 		for name in pairs(type(names) == "table" and names or {}) do
-			if extra[name] and not mapped[name] then Put(addon, name) end
+			if (extra[name] or ns.JoinedRow(name)) and not mapped[name] then Put(addon, name) end
 		end
 	end
-	for name, on in pairs(extra) do
-		if on and not mapped[name] then
-			local known = db.foundFrames and db.foundFrames[name]
-			local addon = known and known.addon or ns.FrameAddon and ns.FrameAddon(name)
-			if addon then Put(addon, name) end
+	-- (and the boxes that joined a row: they show as cards, not rows)
+	for _, list in ipairs({ extra, db.joinedFrames or {} }) do
+		for name, on in pairs(list) do
+			if on and not mapped[name] then
+				local known = db.foundFrames and db.foundFrames[name]
+				local addon = known and known.addon or ns.FrameAddon and ns.FrameAddon(name)
+				if addon then Put(addon, name) end
+			end
 		end
 	end
 	for _, names in pairs(out) do table.sort(names, function(a, b) return NameKey(a) < NameKey(b) end) end
@@ -1109,15 +1124,15 @@ local function AddedLabel(f)
 	return f.name:sub(1, #f.owner) == f.owner and AP.ShortName(f.owner, f.name) or f.name
 end
 
--- What a scan found for one addon and the player has not added: { rows = { { name, guess, follow } },
--- skipped = how many unnamed frames it made (nothing to save them by) }.
+-- What a scan found for one addon and the player has not added: { rows = { { name, guess, follow, blocked } },
+-- toAdd = how many of the rows Add can take, skipped = how many unnamed frames it made (nothing to save them by) }.
 function AP.ScanOf(addon)
-	local out = { rows = {}, named = {}, skipped = 0 }
+	local out = { rows = {}, named = {}, toAdd = 0, skipped = 0 }
 	local db = ns.GetDB and ns.GetDB()
 	if not (db and db.foundFrames and db.extraFrames) then return out end
 	local names = {}
 	for name, known in pairs(db.foundFrames) do
-		if known.addon == addon and not known.dismissed and not db.extraFrames[name] then
+		if known.addon == addon and not known.dismissed and not db.extraFrames[name] and not ns.JoinedRow(name) then
 			if ns.UNNAMED_PREFIX and name:sub(1, #ns.UNNAMED_PREFIX) == ns.UNNAMED_PREFIX then
 				out.skipped = out.skipped + 1
 			else
@@ -1126,12 +1141,16 @@ function AP.ScanOf(addon)
 		end
 	end
 	table.sort(names, function(a, b) return NameKey(a) < NameKey(b) end)
+	local held = HeldOf(names)
 	for _, name in ipairs(names) do
 		local known = db.foundFrames[name]
 		local follow = known.follow
+		local joins, says = ns.HeldSays(name, held[name])
 		-- (seen on screen: the list; known by its name only, never seen while it looked: the closed fold)
 		local list = known.byName and out.named or out.rows
-		list[#list + 1] = { name = name, follow = follow, guess = ns.RowLabel and ns.RowLabel(follow) or L["Own row"] }
+		list[#list + 1] = { name = name, follow = follow, blocked = joins == false,
+			guess = says or ns.RowLabel and ns.RowLabel(follow) or L["Own row"] }
+		if not known.byName and joins ~= false then out.toAdd = out.toAdd + 1 end
 	end
 	return out
 end
@@ -1201,17 +1220,12 @@ local function BuildFind(v)
 	v.title = Text(v, "GameFontNormalHuge", L["Find frames"], "TOPLEFT", 0, -40, "LEFT", 300)
 	-- the one main action here: Load every frame on the list (only while some wait)
 	v.loadAll = Button(v, L["Load all"], 100, 24, true, function()
-		local db = ns.GetDB()
-		local names = {}
-		for name, known in pairs(db.foundFrames) do
-			if not known.dismissed and (not known.addon or ns.AddOnLoaded(known.addon)) and not db.extraFrames[name] then
-				names[#names + 1] = name
-			end
-		end
 		v.flash = v.flash or {}
-		for _, name in ipairs(names) do
-			ns.AdoptFoundFrame(name)
-			v.flash[name] = true
+		for _, f in ipairs(AP.FoundList().rows) do
+			if not f.added and not f.blocked and not f.picked then
+				ns.AdoptFoundFrame(f.name, true)
+				v.flash[f.name] = true
+			end
 		end
 		if AP.refreshExtras then AP.refreshExtras() end
 		AP.RedrawFind()
@@ -1437,7 +1451,7 @@ local function BuildFind(v)
 				row.name:SetText(it.label)
 				row.sub:SetText(it.addon .. "  ·  " .. it.guess)
 				row.dot:Set(it.added and "ok" or "new")
-				row.load:SetShown(not it.added and not it.picked)
+				row.load:SetShown(not it.added and not it.picked and not it.blocked)
 				row.loaded:SetShown(it.added)
 				row:Show()
 				-- a row that comes while you watch eases in with a gold wash; one just loaded washes green
@@ -1693,7 +1707,7 @@ local function BuildDetail(v)
 		local a = S.addon
 		if not a then return end
 		for _, f in ipairs(AP.ScanOf(a).rows) do
-			if ns.FrameMapAccept(a, f.name, f.follow) then S.scanFlash[f.name] = true end
+			if not f.blocked and ns.FrameMapAccept(a, f.name, f.follow) then S.scanFlash[f.name] = true end
 		end
 		if AP.refreshExtras then AP.refreshExtras() end
 		AP.Redraw()
@@ -1745,7 +1759,7 @@ local function BuildDetail(v)
 				item.dismiss:SetPoint("RIGHT", item.frame, "RIGHT", -10, 0)
 				item.dismiss:HookScript("OnEnter", function(self)
 					GameTooltip:SetOwner(self, "ANCHOR_TOP")
-					GameTooltip:SetText(L["Clear"])
+					GameTooltip:SetText(item.dismissTip or L["Clear"])
 					GameTooltip:Show()
 				end)
 				item.dismiss:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1841,6 +1855,7 @@ local function BuildDetail(v)
 		item.name:SetWidth(300)
 		item.sub:SetWidth(300)
 		item.dismiss:Hide()
+		item.dismissTip = nil
 		item.b[3]:ClearAllPoints()
 		item.b[3]:SetPoint("RIGHT", item.frame, "RIGHT", -10, 0)
 		-- (a pooled card may have been a found frame's: let go of its hover, and its wash)
@@ -2001,7 +2016,25 @@ local function BuildDetail(v)
 				for _, known in ipairs(g.rows) do knowns[#knowns + 1] = known end
 			end
 			-- the frames the player added, as rows of the same grid from y down, each with an X; n: rows above them
-			local mine = AP.AddedAll(a)
+			-- (joined: the boxes among them that fade with another row; no row of their own, so a card each)
+			local mine, joined = {}, {}
+			for _, f in ipairs(AP.AddedAll(a)) do
+				local list = ns.JoinedRow(f.name) and joined or mine
+				list[#list + 1] = f
+			end
+			local function JoinedCards()
+				for _, f in ipairs(joined) do
+					local _, row = ns.JoinedRow(f.name)
+					local item = CardRow(y, AddedLabel(f), L["Fades with %s"]:format(row or "?"))
+					item.dismissTip = L["Remove"]
+					item.dismiss:SetScript("OnClick", function()
+						ns.FrameMapRemove(f.owner, f.name)
+						AP.Redraw()
+					end)
+					item.dismiss:Show()
+					y = y + 46
+				end
+			end
 			local function AddedRows(n)
 				for i, f in ipairs(mine) do
 					local row = ExtraRowOf(v.body, f.name)
@@ -2036,7 +2069,7 @@ local function BuildDetail(v)
 				y = y + 14
 			end
 			if Idle(state) then
-				if #knowns + #mine == 0 then Line(L["Nothing saved for it"], y0 + 40, true) end
+				if #knowns + #mine + #joined == 0 then Line(L["Nothing saved for it"], y0 + 40, true) end
 				for _, known in ipairs(knowns) do
 					CardRow(y, known.short or known.label, known.about)
 					y = y + 46
@@ -2045,6 +2078,7 @@ local function BuildDetail(v)
 					CardRow(y, AddedLabel(f), L["Added by you"])
 					y = y + 46
 				end
+				JoinedCards()
 			elseif state == "new" then
 				Line("No frames added yet", y0 + 60)
 				Action("Add frames", y0 + 110, true, function()
@@ -2062,6 +2096,7 @@ local function BuildDetail(v)
 					AddedRows(0)
 					GridCard()
 				end
+				JoinedCards()
 				-- one line saying what it does: before, while it runs (with a thin bar filling) and after
 				do
 					local n = #scan.rows
@@ -2121,7 +2156,7 @@ local function BuildDetail(v)
 							AP.Redraw()
 						end
 					end)
-					b:Show()
+					b:SetShown(not f.blocked) -- (several rows' frames inside: its line names them)
 					-- a row that comes while it watches eases in with a gold wash
 					if S.scanPrimed and not S.scanSeen[f.name] then
 						FadeIn(item.frame)
@@ -2135,12 +2170,12 @@ local function BuildDetail(v)
 					-- Add all: over the Add column, on the heading's line
 					v.addAll:ClearAllPoints()
 					v.addAll:SetPoint("TOPRIGHT", v.body, "TOPLEFT", W - 40 - 38, -(y - 22))
-					v.addAll:SetShown(#scan.rows > 1)
+					v.addAll:SetShown(scan.toAdd > 1)
 					v.clearAll:ClearAllPoints()
 					v.clearAll:SetPoint("RIGHT", v.addAll, "LEFT", -6, 0)
 					v.clearAll:SetShown(#scan.rows > 1)
 					for _, f in ipairs(scan.rows) do FoundRow(f) end
-				elseif #mine == 0 and #scan.named == 0 and not left then
+				elseif #mine + #joined == 0 and #scan.named == 0 and not left then
 					local away = AP.ClearedOf(a)
 					Line(away > 0 and L["Nothing waiting"] or S.scanned[a] and L["Nothing new on screen"] or L["No frames yet"], y0 + 60)
 					if S.scanned[a] and away == 0 then Line(L["Open the windows you want faded, then Scan again."], y0 + 90, true) end
@@ -2213,6 +2248,7 @@ local function BuildDetail(v)
 					end
 					GridCard()
 				end
+				JoinedCards()
 				for _, note in ipairs(AP.NotesAll(a)) do
 					CardRow(y, note.label or note.addon, note.about)
 					y = y + 46

@@ -13583,3 +13583,7 @@ L["Your rule shows as chips you click to change. Backups has one line per profil
 -- What's new: Buff running out (Changelog.lua, 2026-12-28)
 L["Buff running out"] = "Beneficio a punto de acabar"
 L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "Un beneficio largo vuelve a verse solo cuando está a punto de acabar, para que te acuerdes de lanzarlo otra vez. Desactivado hasta que lo actives."
+
+-- What's new: Daylight Polestar (Changelog.lua, 2026-12-28)
+L["Daylight Polestar"] = "Daylight Polestar"
+L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back with the Polestar guide row, its flyout tab too."] = "La guía de Polestar, en su cuadro del rastreador de DaylightUI, ahora se oculta y vuelve con la fila de la guía de Polestar, y su pestaña lateral también."

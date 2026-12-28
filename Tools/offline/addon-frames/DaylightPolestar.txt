@@ -1,0 +1,6 @@
+# Daylight Polestar's named frames that Support/DaylightPolestar.lua doesn't name, each with why it
+# needs no line there (Tools/addon-check.py check 3).
+# Checked against the installed v1.1.13 (Forever), 2026-12-28.
+ValixxNewsFrame its What's New window, opened by the player or once after an update
+ValixxWelcomeFrame its welcome window, once per install and on /valixx
+ValixxWelcomeLink the link copy box in that window

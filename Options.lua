@@ -16304,9 +16304,9 @@ function PageMakers.CreateExtrasPanel()
 		local db = ns.GetDB()
 		local names = {}
 		for name, known in pairs(db.foundFrames) do
-			if FoundListed(known) and not db.extraFrames[name] then names[#names + 1] = name end
+			if FoundListed(known) and not db.extraFrames[name] and not ns.JoinedRow(name) then names[#names + 1] = name end
 		end
-		for _, name in ipairs(names) do ns.AdoptFoundFrame(name) end
+		for _, name in ipairs(names) do ns.AdoptFoundFrame(name, true) end
 		RefreshExtras()
 		RefreshFound()
 	end)
@@ -16382,6 +16382,9 @@ function PageMakers.CreateExtrasPanel()
 			row.added:Hide()
 		end
 		local toAdd = 0
+		local ask = {}
+		for _, name in ipairs(names) do ask[name] = true end
+		local held = ns.HeldRows(ask) -- (boxes holding other rows' frames: they join that row, or can't be added)
 		for n, name in ipairs(names) do
 			local i = #picking + n
 			local known, row = db.foundFrames[name], FoundRow(i)
@@ -16389,11 +16392,13 @@ function PageMakers.CreateExtrasPanel()
 			row.name.frameName = name
 			row.name:SetText(unnamed and ("%s (%d)"):format(L["Its unnamed frames"], known.count or 0) or name)
 			row.addon:SetText(known.addon or "?")
-			row.guess:SetText(ns.RowLabel(known.follow) or L["Own row"])
-			local added = db.extraFrames[name] and true or false
-			row.add:SetShown(not added)
+			local joins, says = ns.HeldSays(name, held[name])
+			row.guess:SetText(says or ns.RowLabel(known.follow) or L["Own row"])
+			local added = (db.extraFrames[name] or ns.JoinedRow(name)) and true or false
+			local canAdd = not added and joins ~= false
+			row.add:SetShown(canAdd)
 			row.added:SetShown(added)
-			if not added then toAdd = toAdd + 1 end
+			if canAdd then toAdd = toAdd + 1 end
 		end
 		foundHead.addAll:SetShown(toAdd > 0)
 		foundCount = #picking + #names

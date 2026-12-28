@@ -24,7 +24,7 @@ import savedlogs  # noqa: E402
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 ARCHIVE = os.path.join(REPO, "Tools", "tests", "logs")
 CLOCK = re.compile(r"^(\d\d):(\d\d):(\d\d)")
-NOTE = re.compile(r"deverror:|BLOCKED|ERROR:|^chat:|blocked|taint", re.I)
+NOTE = re.compile(r"deverror:|BLOCKED|ERROR:|^chat:|blocked|taint|Fight: .*let be for", re.I)
 
 
 def archive(client, path, key, lines):
@@ -104,7 +104,7 @@ def one(key, want):
         print()
         errorlog.report(lines, game)
         notes = [l for l in game[begin:] if NOTE.search(l) and not errorlog.SESSION_NOTE.search(l)]
-        print("\n== CinematicDB.log from %s: %d chat/blocked/taint line(s)" % (game[begin][:8] if game else "?", len(notes)))
+        print("\n== CinematicDB.log from %s: %d chat/blocked/taint/let-be line(s)" % (game[begin][:8] if game else "?", len(notes)))
         for line in notes[-60:]:
             print(line)
 
