@@ -13,6 +13,8 @@ client, outPath = client or "retail", outPath or "Tools/style-lab/out/dump.json"
 
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
 	F.Install(w)
+	-- (Quality of Life is left out on a new install: loaded here, for the Keyboard Map.)
+	rawset(_G, "CinematicDB", { loadQoL = true })
 	-- (Where the housing art Hearthside is drawn with sits in the game's sheets: Style/ThemeGameArt.lua. Read by
 	-- build.py from the art export; without one that art is left out of the page.)
 	local HOUSING = {
@@ -153,6 +155,21 @@ local FRAMES = {
 		before = function() ns.LabBackupsState("themes") end },
 	{ id = "backups-many", name = "Backups: more than fits", group = "Backups", page = "Settings > Profile > Backups", make = "LabBackups",
 		before = function() ns.LabBackupsState("many", true) end },
+	-- The Keyboard Map (QoL/KeyboardMap.lua, 2026-12-28), keys bound as on the user's own.
+	{ id = "keys-map", name = "Keyboard Map", group = "Keyboard Map", page = "Settings > Quality of Life", make = "LabKeys",
+		before = function() ns.LabKeysState({}) end },
+	{ id = "keys-shift", name = "Keyboard Map: Shift kept down", group = "Keyboard Map", page = "Settings > Quality of Life", make = "LabKeys",
+		before = function() ns.LabKeysState({}, "SHIFT") end },
+	{ id = "keys-search", name = "Keyboard Map: searching", group = "Keyboard Map", page = "Settings > Quality of Life", make = "LabKeys",
+		before = function() ns.LabKeysState({}, nil, "map") end },
+	{ id = "keys-all", name = "Keyboard Map: ISO, every key", group = "Keyboard Map", page = "Settings > Quality of Life", make = "LabKeys",
+		before = function() ns.LabKeysState({ kbLayout = "de", kbExtended = true, kbNumpad = true }) end },
+	{ id = "keys-round", name = "Keyboard Map: round keys", group = "Keyboard Map", page = "Settings > Quality of Life", make = "LabKeys",
+		before = function() ns.LabKeysState({ kbRound = true }) end },
+	{ id = "keys-colors", name = "Keyboard Map: colors picked", group = "Keyboard Map", page = "Settings > Quality of Life", make = "LabKeys",
+		before = function() ns.LabKeysState({ kbColorAction = "as-blue", kbColorCommand = "green", kbColorUnbound = "violet" }) end },
+	{ id = "keys-small", name = "Keyboard Map: as small as it goes", group = "Keyboard Map", page = "Settings > Quality of Life", make = "LabKeys",
+		before = function() ns.LabKeysState({ kbWidth = 420, kbHeight = 220, kbMouse = false }, "SHIFT") end },
 	-- Inspect's card (UI/Why.lua, 2026-12-27), the states of Tools/inspect-card-mock.src.html.
 	{ id = "inspect-always", name = "Inspect: always on", group = "Inspect", page = "/cine why pick", make = "LabInspect",
 		before = function() ns.LabInspectState("always") end },
@@ -167,6 +184,75 @@ local FRAMES = {
 	{ id = "inspect-menu", name = "Inspect: its ... list", group = "Inspect", page = "/cine why pick", make = "LabInspect",
 		before = function() ns.LabInspectState("menu") end },
 }
+-- (The Keyboard Map's lab states: the real map over stand-in bindings, in the settings given.)
+local KEYS_LAB = { kbLayout = "us", kbExtended = false, kbNumpad = false, kbMouse = true, kbRound = false, kbWidth = false, kbHeight = false,
+	kbColorAction = "blue", kbColorCommand = "teal", kbColorEmpty = "gold", kbColorUnbound = "dark" }
+local KEYS_BOUND = { ESCAPE = "TOGGLEGAMEMENU", F1 = "TOGGLEAUTORUN", F3 = "TOGGLEPINGLISTENER", F5 = "TARGETPARTYMEMBER4", F10 = "CINEMATIC_TOGGLE",
+	F11 = "CINEMATIC_HIDECURSOR", F12 = "TOGGLEBACKPACK", ["9"] = "INTERACTTARGET", TAB = "TARGETNEARESTENEMY", U = "TOGGLECHARACTER2",
+	P = "TARGETSELF", S = "STRAFELEFT", D = "STRAFERIGHT", H = "TOGGLECHARACTER4", J = "TOGGLEGUILDTAB", K = "TOGGLEPROFESSIONBOOK",
+	L = "TOGGLECHARACTER0", ENTER = "OPENCHAT", B = "OPENALLBAGS", N = "TOGGLETALENTS", M = "TOGGLEWORLDMAP", ["/"] = "OPENCHATSLASH",
+	SPACE = "JUMP", MOUSEWHEELUP = "CAMERAZOOMIN", MOUSEWHEELDOWN = "CAMERAZOOMOUT", BUTTON5 = "MOVEFORWARD", BUTTON4 = "MOVEBACKWARD",
+	["SHIFT-M"] = "TOGGLEBATTLEFIELDMINIMAP", ["SHIFT-SPACE"] = "SPELL Travel Form", ["SHIFT-F5"] = "TARGETPET", ["CTRL-TAB"] = "TARGETPREVIOUSENEMY",
+	["CTRL-F4"] = "TOGGLEUI", ["ALT-F1"] = "TOGGLEFPS", ["SHIFT-1"] = "SPELL Moonfire", ["SHIFT-E"] = "SPELL Roots" }
+for i, key in ipairs({ "1", "2", "3", "4", "Q", "W", "E", "R", "T", "Z", "X", "C", "V" }) do
+	KEYS_BOUND[key] = "SPELL Lab " .. i
+	if i % 2 == 0 then KEYS_BOUND["ALT-" .. key] = "SPELL Lab alt " .. i end
+end
+for i, key in ipairs({ "A", "F", "G" }) do KEYS_BOUND[key] = "SHAPESHIFTBUTTON" .. (i + 6) end -- (an empty slot)
+-- (Whether a key's name is cut off, as the game says it: more than two lines, or a word wider than its key.)
+local function KeyNameCut(self)
+	local text, room = self:GetText() or "", self:GetWidth()
+	local lines, cut = 0, false
+	for part in (text .. "\n"):gmatch("(.-)\n") do
+		local line = nil
+		for word in part:gmatch("%S+") do
+			local longer = line and line .. " " .. word or word
+			self:SetText(longer)
+			if line and self:GetStringWidth() > room then
+				lines, longer = lines + 1, word
+				self:SetText(word)
+			end
+			if self:GetStringWidth() > room then cut = true end
+			line = longer
+		end
+		lines = lines + 1
+	end
+	self:SetText(text)
+	return cut or lines > 2
+end
+ns.LabKeys = function()
+	if not ns.KeyboardMapShown() then ns.LabKeysState({}) end
+	local map = _G.CinematicKeyboardMap
+	map.Refresh = map.Refresh or function() end
+	return map
+end
+function ns.LabKeysState(set, held, find)
+	local was = { GetBindingAction, C_Spell and C_Spell.GetSpellTexture, GetShapeshiftFormInfo, GetNumShapeshiftForms, IsShiftKeyDown }
+	_G.GetBindingAction = function(combo) return KEYS_BOUND[combo] or "" end
+	rawset(C_Spell, "GetSpellTexture", function(name) return "Interface\\Icons\\" .. name end)
+	_G.GetShapeshiftFormInfo, _G.GetNumShapeshiftForms = function() end, function() return 0 end
+	_G.IsShiftKeyDown = function() return held == "SHIFT" end
+	_G.IsControlKeyDown = function() return false end
+	_G.IsAltKeyDown = _G.IsControlKeyDown
+	_G.GetNumBindings, _G.GetBindingText = function() return 0 end, function(key) return key end
+	ns.db.keyboardMap = true
+	for key, value in pairs(KEYS_LAB) do ns.db[key] = value end
+	for key, value in pairs(set) do ns.db[key] = value end
+	ns.KeyboardMapClose()
+	local M = wow.Methods
+	local cut, focus = rawget(M, "IsTruncated"), rawget(M, "HasFocus")
+	M.IsTruncated, M.HasFocus = KeyNameCut, function() return false end
+	ns.KeyboardMapSearch(find or "")
+	local map = _G.CinematicKeyboardMap
+	map.search:GetScript("OnTextChanged")(map.search)
+	map:ClearAllPoints()
+	map:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+	ns.KeyboardMapChanged()
+	map:GetScript("OnUpdate")(map, 0.1)
+	M.IsTruncated, M.HasFocus = cut, focus
+	_G.GetBindingAction, _G.GetShapeshiftFormInfo, _G.GetNumShapeshiftForms, _G.IsShiftKeyDown = was[1], was[3], was[4], was[5]
+	rawset(C_Spell, "GetSpellTexture", was[2])
+end
 -- (Inspect's lab states: the real card, given an answer of each kind.)
 local inspectCard
 ns.LabInspect = function()

@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Cinematic Style Lab</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -281,6 +282,18 @@ function draw(canvas, shot, zoom = 1) {
 	paintItems(g, shot.items, dpr, shot);
 }
 
+// A picture cut in nine (SetTextureSliceMargins): its corners their own size, the rest stretched to w by h.
+function nine(im, [l, t, r, b], w, h, dpr) {
+	const c = document.createElement("canvas");
+	c.width = Math.max(1, Math.round(w * dpr)); c.height = Math.max(1, Math.round(h * dpr));
+	const g = c.getContext("2d");
+	const xs = [[0, l], [l, im.width - r], [im.width - r, im.width]], ys = [[0, t], [t, im.height - b], [im.height - b, im.height]];
+	const X = [0, l * dpr, c.width - r * dpr, c.width].map(Math.round), Y = [0, t * dpr, c.height - b * dpr, c.height].map(Math.round);
+	for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++)
+		g.drawImage(im, xs[i][0], ys[j][0], xs[i][1] - xs[i][0], ys[j][1] - ys[j][0], X[i], Y[j], X[i + 1] - X[i], Y[j + 1] - Y[j]);
+	return c;
+}
+
 // A masked item goes on a layer of its own, cut by its mask's picture.
 function paintItems(g, items, dpr, shot) {
 	for (const item of items) {
@@ -291,7 +304,8 @@ function paintItems(g, items, dpr, shot) {
 			paintItems(og, [{ ...item, mask: null }], dpr, shot);
 			const r = item.maskRect || [item.x, item.y, item.w, item.h];
 			og.globalCompositeOperation = "destination-in";
-			og.drawImage(images[item.mask], r[0], r[1], r[2], r[3]);
+			if (item.maskSlice) og.drawImage(nine(images[item.mask], item.maskSlice, r[2], r[3], dpr), r[0], r[1], r[2], r[3]);
+			else og.drawImage(images[item.mask], r[0], r[1], r[2], r[3]);
 			if (item.blend === "ADD") g.globalCompositeOperation = "lighter"; // (a glow adds, cut to a shape or not)
 			g.drawImage(layer, 0, 0, shot.w, shot.h);
 			g.globalCompositeOperation = "source-over";
@@ -302,8 +316,9 @@ function paintItems(g, items, dpr, shot) {
 		g.globalAlpha = 1;
 		if (item.k === "text") { drawText(g, item); g.restore(); continue; }
 		if (item.k === "line") { // (a Line region: two ends and a thickness)
-			const c = item.color || item.vc || [1, 1, 1, 1];
-			g.strokeStyle = `rgba(${c.slice(0, 3).map(v => Math.round(v * 255)).join(",")},${c[3] ?? 1})`;
+			const own = item.color || [1, 1, 1, 1], over = item.vc || [1, 1, 1, 1]; // (one tints the other, as in the game)
+			const c = [0, 1, 2, 3].map(i => (own[i] ?? 1) * (over[i] ?? 1));
+			g.strokeStyle = `rgba(${c.slice(0, 3).map(v => Math.round(v * 255)).join(",")},${(c[3] ?? 1) * (item.a ?? 1)})`;
 			g.lineWidth = Math.max(0.5, item.thick);
 			g.beginPath(); g.moveTo(item.x1, item.y1); g.lineTo(item.x2, item.y2); g.stroke();
 			g.restore(); continue;
@@ -353,6 +368,12 @@ function paintItems(g, items, dpr, shot) {
 			g.fillStyle = gr; g.fillRect(item.x, item.y, item.w, item.h);
 		} else {
 			const im = images[item.file];
+			if (item.slice && im) {
+				const c = nine(im, item.slice, item.w, item.h, dpr), cg = c.getContext("2d");
+				if (v) { cg.globalCompositeOperation = "source-in"; cg.fillStyle = css([v[0], v[1], v[2], 1], 1); cg.fillRect(0, 0, c.width, c.height); }
+				g.globalAlpha = item.a * va; g.drawImage(c, item.x, item.y, item.w, item.h);
+				g.restore(); continue;
+			}
 			if (item.tile && im) {
 				const c = tinted({ ...item, coord: null, part: null }, im.width, im.height, 1);
 				g.globalAlpha = item.a * va;

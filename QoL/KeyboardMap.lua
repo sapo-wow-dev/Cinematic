@@ -74,10 +74,19 @@ end
 -- runs, its settings above kept. Its key says so: KEY_STAND_INS.)
 ns.Module("qol", function()
 
+-- A kind's stock color (its preset, saved with every player's settings) is drawn in the menus' soft gray (Paint's PLAIN),
+-- and listed as Default. AS_COLOR before its id: that very color, picked from the list.
+local AS_COLOR = "as-"
+local function IsPlain(kind)
+	local info = KIND[kind]
+	return kind ~= "modifier" and (ns.db[info.setting] or info.preset) == info.preset
+end
+
 -- A kind's color now (mod: which modifier, for "each").
 local function ColorOf(kind, mod)
 	local db, info = ns.db, KIND[kind]
 	local id = db and db[info.setting] or info.preset
+	if id:sub(1, #AS_COLOR) == AS_COLOR then id = id:sub(#AS_COLOR + 1) end
 	if id == "custom" then
 		return db[info.setting .. "R"] or 1, db[info.setting .. "G"] or 1, db[info.setting .. "B"] or 1
 	elseif id == "each" then
@@ -536,8 +545,22 @@ local dirty, layoutDirty = false, false
 local TAP = 0.3     -- seconds: a shorter press keeps it up
 local MIN_KEY = 22  -- (stretched no smaller than this a key, across or down)
 local MIN_MAP_W, MIN_MAP_H = 420, 220 -- (the smallest it's dragged to)
-local PAD, TOP, BOTTOM = 10, 44, 22
-local EMPTY_SLOT = "Interface\\Buttons\\UI-Quickslot2"
+local PAD, TOP, BOTTOM = 16, 58, 28
+local KEY_CAP = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\KeyCap" -- (Media/make_key_cap.py)
+local SLICE = 8     -- (its corners, kept their size at any width)
+local FILL_SHAPE = 1.4 -- (a key up to this much longer one way than the other: its icon fills it, cut; past it, a square)
+-- The menus' soft grays (UI/CardKit.lua's): each kind's face and edge, its Default color picked. A key with nothing on its
+-- action button keeps a quiet gold edge: the one thing on the map to act on.
+local PLAIN = {
+	action = { face = { 0.06, 0.06, 0.07 }, edge = { 0.24, 0.24, 0.26 } },
+	command = { face = { 0.173, 0.173, 0.188 }, edge = { 0.235, 0.235, 0.255 } },
+	empty = { face = { 0.045, 0.045, 0.05 }, edge = { 0.5, 0.41, 0.1 } },
+	unbound = { face = { 0.085, 0.085, 0.093 }, edge = { 0.135, 0.135, 0.147 } },
+	modifier = { face = { 0.11, 0.11, 0.12 }, edge = { 0.235, 0.235, 0.255 } },
+}
+local OVER = 0.3 -- (a key under the mouse: its edge this much nearer white)
+local LABEL = { 0.62, 0.62, 0.64 } -- (a key's name)
+local LINE = { 0.36, 0.36, 0.38 }  -- (a mouse key's line, and the mouse)
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local MOUSE = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\KeyboardMouse" -- (Media/make_keyboard_mouse.py)
@@ -570,7 +593,13 @@ local function LayerName(mods)
 	if mods.shift then parts[#parts + 1] = L["Shift"] end
 	if mods.ctrl then parts[#parts + 1] = L["Ctrl"] end
 	if mods.alt then parts[#parts + 1] = L["Alt"] end
-	return #parts > 0 and table.concat(parts, " + ") or L["No modifier"]
+	return table.concat(parts, " + ")
+end
+-- Texture in the key's shape: the cap cut in nine, or a disc. (A client that can't cut one: stretched.)
+local function Shape(texture, file, sliced)
+	texture:SetTexture(file)
+	local cut = sliced and SLICE or 0
+	if texture.SetTextureSliceMargins then texture:SetTextureSliceMargins(cut, cut, cut, cut) end
 end
 
 local function SetScaledText(fs, scale)
@@ -591,7 +620,7 @@ local function KeyLabelFont(f, overIcon)
 	local label = f.keyLabel
 	label:SetFontObject(overIcon and KEY_FONT_ICON or KEY_FONT)
 	NoShadow(label)
-	label:SetTextColor(1, 0.82, 0)
+	if overIcon then label:SetTextColor(1, 1, 1) else label:SetTextColor(LABEL[1], LABEL[2], LABEL[3]) end
 	SetScaledText(label, f.labelScale or ns.db.kbTextScale or 1)
 	label:SetText(label:GetText() or "")
 end
@@ -823,22 +852,17 @@ end
 
 local function MakeKey(i)
 	local f = CreateFrame("Button", nil, board)
+	-- (The edge is a cap a pixel bigger than the face over it: an ISO Enter's two parts make one shape.)
 	f.rim = f:CreateTexture(nil, "BACKGROUND")
-	f.rim:SetAllPoints()
+	f.rim:SetPoint("BOTTOMRIGHT")
 	f.face = f:CreateTexture(nil, "BORDER")
-	f.face:SetPoint("TOPLEFT", 2, -2)
-	f.face:SetPoint("BOTTOMRIGHT", -2, 2)
-	f.slot = f:CreateTexture(nil, "ARTWORK", nil, -1)
-	f.slot:SetPoint("TOPLEFT", 3, -3)
-	f.slot:SetPoint("BOTTOMRIGHT", -3, 3)
-	f.slot:SetTexture(EMPTY_SLOT)
-	f.slot:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+	f.face:SetPoint("TOPLEFT", f.rim, "TOPLEFT", 1, -1)
+	f.face:SetPoint("BOTTOMRIGHT", -1, 1)
 	f.icon = f:CreateTexture(nil, "ARTWORK")
 	f.icon:SetPoint("CENTER")
-	f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	f.mask = f:CreateMaskTexture()
-	f.mask:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	f.mask:SetAllPoints(f.icon)
+	f.icon:AddMaskTexture(f.mask)
 	f.cooldown = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
 	f.cooldown:SetAllPoints(f.icon)
 	if f.cooldown.SetDrawEdge then f.cooldown:SetDrawEdge(false) end
@@ -847,9 +871,9 @@ local function MakeKey(i)
 	f.over:SetFrameLevel(f.cooldown:GetFrameLevel() + 2)
 	-- (The key's name: KeyLabelFont's.)
 	f.keyLabel = NoShadow(f.over:CreateFontString(nil, "OVERLAY", KEY_FONT))
-	f.keyLabel:SetPoint("TOPLEFT", 3, -2)
+	f.keyLabel:SetPoint("TOPLEFT", 4, -3)
 	f.keyLabel:SetJustifyH("LEFT")
-	f.keyLabel:SetTextColor(1, 0.82, 0)
+	f.keyLabel:SetTextColor(LABEL[1], LABEL[2], LABEL[3])
 	f.overIcon = false
 	f.name = NoShadow(f.over:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
 	f.name:SetJustifyH("CENTER")
@@ -859,8 +883,10 @@ local function MakeKey(i)
 	if f.name.SetMaxLines then f.name:SetMaxLines(2) end
 	f.count = f.over:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 	f.count:SetPoint("BOTTOMRIGHT", -3, 3)
-	f.armRim = board:CreateTexture(nil, "BACKGROUND")
-	f.armFace = board:CreateTexture(nil, "BORDER")
+	f.armRim = f:CreateTexture(nil, "BACKGROUND")
+	f.armFace = f:CreateTexture(nil, "BORDER")
+	f.armFace:SetPoint("TOPLEFT", f.armRim, "TOPLEFT", 1, -1)
+	f.armFace:SetPoint("BOTTOMRIGHT", f.armRim, "BOTTOMRIGHT", -1, 1)
 	f:SetScript("OnEnter", function(self)
 		self.hover = true
 		ShowTooltip(self)
@@ -891,12 +917,14 @@ local function MakeKey(i)
 		end
 	end)
 	-- Dots at the top right: this key's bindings on the Shift, Ctrl and Alt
-	-- layers (Paint), in the modifiers' own colors.
+	-- layers (Paint), in the modifiers' own colors. A modifier has its own, so the map says what they mean.
 	f.dots = {}
 	for d = 1, 3 do
 		local dot = f.over:CreateTexture(nil, "OVERLAY")
-		dot:SetSize(5, 5)
-		dot:SetPoint("TOPRIGHT", -3 - (3 - d) * 6, -3)
+		dot:SetTexture(ns.HELP_DISC or WHITE)
+		dot:SetVertexColor(unpack(EACH[DOT_MODS[d]]))
+		dot:SetSize(4, 4)
+		dot:Hide()
 		f.dots[d] = dot
 	end
 	keyFrames[i] = f
@@ -907,9 +935,6 @@ end
 local function Layout()
 	local db = ns.db
 	local keys, right, mouseSpot = BuildKeys()
-	board.numpad:SetChecked(db.kbNumpad and true or false)
-	board.hideUnbound:SetChecked(db.kbHideUnbound and true or false)
-	board.hideEmpty:SetChecked(db.kbHideEmpty and true or false)
 	defs = keys
 	local size = math.floor(db.kbKeySize or 40)
 	local gap = math.max(2, math.floor(size / 10))
@@ -924,6 +949,7 @@ local function Layout()
 	local round = db.kbRound
 	local disc = ns.HELP_DISC or WHITE
 	board:SetSize(right * stepX - gap + PAD * 2, 6.5 * stepY - gap + TOP + BOTTOM + 4)
+	board.well:SetWidth(math.max(100, math.min(180, board:GetWidth() - 320))) -- (room for the modifiers' names on a small map)
 	board.right = right
 	-- The mouse picture, among its keys: half as wide as it's tall however
 	-- the map's stretched, in the middle of its space.
@@ -955,20 +981,26 @@ local function Layout()
 			f:SetSize(w, h)
 			f:SetPoint("TOPLEFT", board, "TOPLEFT", x, y)
 		end
-		local texture = round and disc or WHITE
-		f.rim:SetTexture(texture)
-		f.face:SetTexture(texture)
-		f.slot:SetShown(false)
-		local iconSize = math.min(w, h) - 6
-		f.icon:SetSize(iconSize, iconSize)
-		if round and not f.masked then
-			f.icon:AddMaskTexture(f.mask)
-			f.masked = true
-		elseif not round and f.masked then
-			f.icon:RemoveMaskTexture(f.mask)
-			f.masked = false
+		local texture = round and disc or KEY_CAP
+		if f.round ~= round then
+			f.round = round
+			Shape(f.rim, texture, not round)
+			Shape(f.face, texture, not round)
+			-- (Never cut in nine: with a mask cut so, most icons were scraps of themselves, qc77c. It's near enough square.)
+			f.mask:SetTexture(round and ROUND_MASK or KEY_CAP, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+			if f.cooldown.SetSwipeTexture then pcall(f.cooldown.SetSwipeTexture, f.cooldown, texture) end
+			f.keyLabel:ClearAllPoints()
+			if round then f.keyLabel:SetPoint("TOP", 0, -5) else f.keyLabel:SetPoint("TOPLEFT", 4, -3) end
 		end
-		if f.cooldown.SetSwipeTexture then pcall(f.cooldown.SetSwipeTexture, f.cooldown, texture) end
+		-- The icon fills its key, cut to its shape; on a long one (Space) it's a square in the middle.
+		local iconW, iconH = w - 2, h - 2
+		if math.max(iconW, iconH) > math.min(iconW, iconH) * FILL_SHAPE then
+			iconW = math.min(iconW, iconH)
+			iconH = iconW
+		end
+		f.icon:SetSize(iconW, iconH)
+		local cutX, cutY = 0.43 * math.min(1, iconW / iconH), 0.43 * math.min(1, iconH / iconW)
+		f.icon:SetTexCoord(0.5 - cutX, 0.5 + cutX, 0.5 - cutY, 0.5 + cutY)
 		local scale = db.kbTextScale or 1
 		SetScaledText(f.keyLabel, scale)
 		SetScaledText(f.name, scale)
@@ -979,25 +1011,23 @@ local function Layout()
 		SetScaledText(f.keyLabel, f.labelScale)
 		f.name:ClearAllPoints()
 		-- (The key's whole width, but for its edge line.)
-		f.name:SetPoint("TOPLEFT", 1, -(f.keyLabel:GetStringHeight() + 2))
+		f.name:SetPoint("TOPLEFT", 1, -(f.keyLabel:GetStringHeight() + 3))
 		f.name:SetPoint("BOTTOMRIGHT", -1, 2)
 		f.nameWidth = w - 4
 		-- (false, not nil: a key with no name now, like a modifier, gets its old
 		-- one cleared too. nil matched it, and a name from another layout stayed.)
 		f.shownText = false
 		local arm = def.arm and not round
-		f.armRim:SetShown(arm)
-		f.armFace:SetShown(arm)
+		f.armRim:SetShown(arm and true or false)
+		f.armFace:SetShown(arm and true or false)
+		-- (The key goes up through its arm: one shape, the edges' insides under the other's face.)
+		f.rim:SetPoint("TOPLEFT", 0, arm and stepY or 0)
 		if arm then
-			local ax, ay, aw = PAD + def.arm.x * stepX, -(TOP + def.arm.y * stepY), def.arm.w * stepX - gap
 			f.armRim:ClearAllPoints()
-			f.armRim:SetPoint("TOPLEFT", board, "TOPLEFT", ax, ay)
-			f.armRim:SetSize(aw, stepY) -- (down into the key below: one shape)
-			f.armFace:ClearAllPoints()
-			f.armFace:SetPoint("TOPLEFT", board, "TOPLEFT", ax + 2, ay - 2)
-			f.armFace:SetSize(aw - 4, stepY)
-			f.armRim:SetTexture(WHITE)
-			f.armFace:SetTexture(WHITE)
+			f.armRim:SetPoint("TOPLEFT", board, "TOPLEFT", PAD + def.arm.x * stepX, -(TOP + def.arm.y * stepY))
+			f.armRim:SetSize(def.arm.w * stepX - gap, keyH)
+			Shape(f.armRim, KEY_CAP, true)
+			Shape(f.armFace, KEY_CAP, true)
 		end
 		-- A mouse key's line to its part of the picture, from the key's side
 		-- that faces it, a dot where it lands (colored as the key: Paint).
@@ -1008,11 +1038,11 @@ local function Layout()
 				f.dot = board:CreateTexture(nil, "OVERLAY")
 			end
 			local tx, ty = picX + def.point.gx / 64 * picW, -(picY + def.point.gy / 128 * picH)
-			f.line:SetThickness(2)
+			f.line:SetThickness(1.5)
 			f.line:SetStartPoint(def.point.x > def.x and "RIGHT" or "LEFT", f, 0, 0)
 			f.line:SetEndPoint("TOPLEFT", board, tx, ty)
 			f.dot:SetTexture(disc)
-			f.dot:SetSize(7, 7)
+			f.dot:SetSize(6, 6)
 			f.dot:ClearAllPoints()
 			f.dot:SetPoint("CENTER", board, "TOPLEFT", tx, ty)
 		end
@@ -1025,8 +1055,6 @@ local function Layout()
 	end
 	for i = #keys + 1, #keyFrames do
 		keyFrames[i]:Hide()
-		keyFrames[i].armRim:Hide()
-		keyFrames[i].armFace:Hide()
 		if keyFrames[i].line then
 			keyFrames[i].hasLine = false
 			keyFrames[i].line:Hide()
@@ -1062,15 +1090,13 @@ local function Query()
 end
 
 -- The bottom line: while searching, the matches on the other layers (each
--- key once), so you needn't hold every modifier to find one; else the hint.
+-- key once), so you needn't hold every modifier to find one.
 local function ShowElsewhere(query, prefix)
 	if query == "" then
 		board.elsewhere:SetText("")
-		board.hint:Show()
 		board.credit:Show()
 		return
 	end
-	board.hint:Hide()
 	board.credit:Hide()
 	if elsewhereFor ~= query then
 		elsewhere, elsewhereFor = {}, query
@@ -1105,13 +1131,37 @@ local function ShowElsewhere(query, prefix)
 	end
 end
 
+-- The dots a key has now (look: 1 Shift, 2 Ctrl, 4 Alt, 8 a round key), side by side from its top right corner; under a
+-- round key's name. Only when they change.
+local function PlaceDots(f, look)
+	f.dotLook = look
+	local count, at = 0, 0
+	for d = 1, 3 do
+		local on = math.floor(look / 2 ^ (d - 1)) % 2 == 1
+		f.dots[d]:SetShown(on)
+		if on then count = count + 1 end
+	end
+	for d = 3, 1, -1 do
+		local dot = f.dots[d]
+		if dot:IsShown() then
+			dot:ClearAllPoints()
+			if look >= 8 then
+				dot:SetPoint("BOTTOM", ((count - 1) / 2 - at) * 6, -1) -- (on its edge, clear of a name on two lines)
+			else
+				dot:SetPoint("TOPRIGHT", -5 - at * 6, -5)
+			end
+			at = at + 1
+		end
+	end
+end
+
 -- Draws every key for the modifiers shown now.
 local function Paint()
 	local db = ns.db
 	local mods = Mods()
 	local prefix = Prefix(mods)
 	local query = Query()
-	board.title:SetText(L["Keyboard Map"] .. "  |cff999999·|r  " .. LayerName(mods))
+	board.layer:SetText(LayerName(mods))
 	ShowElsewhere(query, prefix)
 	for i, def in ipairs(defs) do
 		local f = keyFrames[i]
@@ -1127,52 +1177,49 @@ local function Paint()
 		local hidden = (kind == "unbound" and db.kbHideUnbound) or (kind == "empty" and db.kbHideEmpty)
 			or (kind == "command" and db.kbHideCommands)
 		f:SetShown(not hidden)
-		f.armRim:SetShown(def.arm ~= nil and not hidden and not db.kbRound)
-		f.armFace:SetShown(def.arm ~= nil and not hidden and not db.kbRound)
 		if f.hasLine then
 			f.line:SetShown(not hidden)
 			f.dot:SetShown(not hidden)
 		end
 		if not hidden then
-			local r, g, b = ColorOf(kind, def.mod)
-			local lit = kind ~= "unbound" and (kind ~= "modifier" or mods[def.mod])
-			local fr, fg, fb = 0.05, 0.07, 0.10
-			if kind == "command" then
-				fr, fg, fb = r * 0.25, g * 0.25, b * 0.25
-			elseif kind == "modifier" and lit then
-				fr, fg, fb = r * 0.35, g * 0.35, b * 0.35
-			elseif kind == "unbound" then
-				fr, fg, fb = 0.03, 0.035, 0.05
+			-- Its Default color: the menus' grays. One you picked, or a modifier that's down: that color, its face tinted.
+			local plain = PLAIN[kind]
+			local r, g, b = plain.edge[1], plain.edge[2], plain.edge[3]
+			local fr, fg, fb = plain.face[1], plain.face[2], plain.face[3]
+			local tinted = kind == "modifier" and mods[def.mod] or kind ~= "modifier" and not IsPlain(kind)
+			if tinted then
+				r, g, b = ColorOf(kind, def.mod)
+				if kind == "command" or kind == "modifier" then fr, fg, fb = r * 0.3, g * 0.3, b * 0.3 end
 			end
-			if f.hover then r, g, b = r + (1 - r) * 0.5, g + (1 - g) * 0.5, b + (1 - b) * 0.5 end
-			local edge = (kind == "modifier" and not lit) and 0.6 or 1
-			f.rim:SetVertexColor(r * edge, g * edge, b * edge, 1)
-			f.face:SetVertexColor(fr, fg, fb, 1)
-			f.armRim:SetVertexColor(r * edge, g * edge, b * edge, 1)
-			f.armFace:SetVertexColor(fr, fg, fb, 1)
-			-- (A mouse key's line: its color; an unbound one's grey enough to see.)
+			-- (A mouse key's line: gray, or the color you picked.)
 			if f.hasLine then
-				local lr, lg, lb = r, g, b
-				if kind == "unbound" then lr, lg, lb = 0.4, 0.45, 0.5 end
-				f.line:SetVertexColor(lr, lg, lb, 0.9)
+				local lr, lg, lb = LINE[1], LINE[2], LINE[3]
+				if tinted and kind ~= "unbound" then lr, lg, lb = r, g, b end
+				f.line:SetVertexColor(lr, lg, lb, 1)
 				f.dot:SetVertexColor(lr, lg, lb, 1)
 			end
-			-- Empty: the empty slot picture, tinted. Unbound: a dim key name.
-			f.slot:SetShown(kind == "empty")
-			if kind == "empty" then f.slot:SetVertexColor(r, g, b, 0.55) end
-			f.keyLabel:SetAlpha(kind == "unbound" and 0.45 or 1)
+			-- (Searching: the keys that don't match are dimmed; modifiers stay.)
+			local match = query == "" or kind == "modifier"
+				or (kind ~= "unbound" and Matches(NamesOf(kind, info, command), query))
+			if f.hover then r, g, b = r + (1 - r) * OVER, g + (1 - g) * OVER, b + (1 - b) * OVER end
+			if not match then r, g, b = fr, fg, fb end -- (see-through, its edge's color would fill it)
+			f.rim:SetVertexColor(r, g, b, 1)
+			f.face:SetVertexColor(fr, fg, fb, 1)
+			if def.arm then
+				f.armRim:SetVertexColor(r, g, b, 1)
+				f.armFace:SetVertexColor(fr, fg, fb, 1)
+			end
+			f.keyLabel:SetAlpha(kind == "unbound" and 0.55 or 1)
 			-- (Dots: bound on the Shift, Ctrl or Alt layer, other than the one shown.)
+			local look = f.round and 8 or 0
 			for d, mod in ipairs(DOT_MODS) do
-				local dot = f.dots[d]
 				local layer = DOT_PREFIX[mod]
-				local bound = def.token and layer ~= prefix and (GetBindingAction(layer .. def.token, true) or "") ~= ""
-				dot:SetShown(bound and true or false)
-				if bound then
-					local c = EACH[mod]
-					dot:SetTexture(ns.HELP_DISC or WHITE)
-					dot:SetVertexColor(c[1], c[2], c[3], 1)
+				if def.mod == mod
+					or def.token and layer ~= prefix and (GetBindingAction(layer .. def.token, true) or "") ~= "" then
+					look = look + 2 ^ (d - 1)
 				end
 			end
+			if f.dotLook ~= look then PlaceDots(f, look) end
 			local texture = kind == "action" and info and info.texture
 			f.icon:SetTexture(texture or nil)
 			f.icon:SetShown(texture and true or false)
@@ -1195,12 +1242,7 @@ local function Paint()
 				f.shownText = text
 				FitName(f, text, db.kbTextScale or 1)
 			end
-			-- (Searching: the keys that don't match are dimmed; modifiers stay.)
-			local match = query == "" or kind == "modifier"
-				or (kind ~= "unbound" and Matches(NamesOf(kind, info, command), query))
 			f:SetAlpha(match and 1 or 0.2)
-			f.armRim:SetAlpha(match and 1 or 0.2)
-			f.armFace:SetAlpha(match and 1 or 0.2)
 			if f.hasLine then
 				f.line:SetAlpha(match and 1 or 0.2)
 				f.dot:SetAlpha(match and 1 or 0.2)
@@ -1217,38 +1259,71 @@ local EVENTS = { "MODIFIER_STATE_CHANGED", "UPDATE_BINDINGS", "ACTIONBAR_SLOT_CH
 	"SPELL_UPDATE_CHARGES", "UPDATE_MACROS", "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD" }
 
 local function CreateBoard()
-	board = CreateFrame("Frame", "CinematicKeyboardMap", UIParent)
+	-- (The Why window's look and pieces, UI/WhyList.lua: round corners, a title, an x; Escape closes it.)
+	local D, C = ns.whyDraw, ns.CardColors()
+	board = D.Shell("CinematicKeyboardMap", L["Keyboard Map"], MIN_MAP_W, MIN_MAP_H)
 	board:SetFrameStrata("DIALOG")
 	board:SetClampedToScreen(true)
-	board:SetMovable(true)
-	board:EnableMouse(true)
-	board:RegisterForDrag("LeftButton")
 	board:Hide()
-	local bg = board:CreateTexture(nil, "BACKGROUND", nil, -8)
-	bg:SetAllPoints()
-	bg:SetColorTexture(0.02, 0.025, 0.04, 0.92)
-	board.title = NoShadow(board:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+	board.title:ClearAllPoints()
+	board.title:SetPoint("LEFT", board, "TOPLEFT", PAD, -27)
 	board.mouse = board:CreateTexture(nil, "ARTWORK")
 	board.mouse:SetTexture(MOUSE)
-	board.mouse:SetVertexColor(0.55, 0.62, 0.72, 0.9)
-	board.title:SetPoint("TOPLEFT", PAD, -16)
-	-- (Inside the board's top bar, the title on its line, not on the edge.)
-	local close = CreateFrame("Button", nil, board, "UIPanelCloseButton")
-	close:SetPoint("RIGHT", board, "TOPRIGHT", -6, -22)
-	close:SetScript("OnClick", function() ns.KeyboardMapClose() end)
-	-- The search box, at the top by the close button (clear of the title as
-	-- it grows): typing dims the keys that don't match (their spell, item,
-	-- macro or command's name).
-	local okSearch, search = pcall(CreateFrame, "EditBox", "CinematicKeyboardMapSearch", board, "SearchBoxTemplate")
-	if not okSearch then
-		search = CreateFrame("EditBox", "CinematicKeyboardMapSearch", board, "InputBoxTemplate")
+	board.mouse:SetVertexColor(LINE[1], LINE[2], LINE[3], 1)
+	-- "...": which keys are drawn (the page's ticks too), and the page. Using it keeps the map up.
+	local dots = CreateFrame("Button", nil, board)
+	dots:SetSize(28, 28)
+	dots:SetPoint("RIGHT", board.close, "LEFT", -2, 0)
+	dots.text = D.Text(dots, "GameFontHighlightLarge", "CENTER")
+	dots.text:SetPoint("CENTER", 0, 4)
+	dots.text:SetText("...")
+	dots.text:SetTextColor(C.SOFT[1], C.SOFT[2], C.SOFT[3])
+	dots:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+	dots:SetScript("OnLeave", function(self) self.text:SetTextColor(C.SOFT[1], C.SOFT[2], C.SOFT[3]) end)
+	local function BuildMenu(_, root)
+		local function Tick(key, words)
+			root:CreateCheckbox(words, function() return ns.db[key] and true or false end, function()
+				ns.db[key] = not ns.db[key]
+				ns.KeyboardMapChanged()
+			end)
+		end
+		Tick("kbNumpad", L["Numpad"])
+		Tick("kbHideUnbound", L["Hide unbound"])
+		Tick("kbHideEmpty", L["Hide empty"])
+		ns.MenuDivider(root)
+		root:CreateButton(L["Settings"], function() ns.OpenOptions("Keyboard Map") end)
 	end
-	search:SetSize(190, 20)
-	search:SetPoint("RIGHT", close, "LEFT", -6, 0)
+	dots:SetScript("OnClick", function(self)
+		stayOpen, downAt = true, nil
+		ns.ContextMenu(self, BuildMenu)
+	end)
+	board.dots, board.BuildMenu = dots, BuildMenu -- (BuildMenu: the tests')
+	-- The search box: typing dims the keys that don't match (their spell, item,
+	-- macro or command's name).
+	local well = CreateFrame("Frame", nil, board)
+	board.well = well -- (its width: Layout)
+	well:SetHeight(28)
+	well:SetPoint("RIGHT", dots, "LEFT", -6, 0)
+	ns.CardBox(well, { 0.045, 0.045, 0.05 }, C.EDGE)
+	local search = CreateFrame("EditBox", "CinematicKeyboardMapSearch", well)
+	search:SetPoint("TOPLEFT", 11, 0)
+	search:SetPoint("BOTTOMRIGHT", -11, 0)
+	search:SetFontObject("GameFontHighlight")
 	search:SetAutoFocus(false)
 	search:SetMaxLetters(40)
-	if search.Instructions then search.Instructions:SetText(L["Search abilities"]) end
-	search:HookScript("OnTextChanged", function() dirty = true end)
+	local words = D.Text(well, "GameFontDisable")
+	words:SetPoint("LEFT", 11, 0)
+	words:SetPoint("RIGHT", -11, 0)
+	words:SetText(L["Search abilities"])
+	search:SetScript("OnTextChanged", function(self)
+		words:SetShown(self:GetText() == "")
+		dirty = true
+	end)
+	-- The modifiers shown, by the title: nothing with none.
+	board.layer = D.Text(board, "GameFontHighlightSmall")
+	board.layer:SetTextColor(C.SOFT[1], C.SOFT[2], C.SOFT[3])
+	board.layer:SetPoint("LEFT", board.title, "RIGHT", 12, 0)
+	board.layer:SetPoint("RIGHT", well, "LEFT", -10, 0)
 	-- (Clicked in: the map stays up as you type, its key let go or not.)
 	search:HookScript("OnEditFocusGained", function()
 		stayOpen, downAt = true, nil
@@ -1260,45 +1335,14 @@ local function CreateBoard()
 		if self:GetText() ~= "" then self:SetText("") else self:ClearFocus() end
 	end)
 	board.search = search
-	-- Ticks on the top bar, right to left from the search box: Numpad, Hide
-	-- unbound, Hide empty (the page's ticks too). Clicking one keeps the map up.
-	local function TopTick(key, label, tip, rightOf)
-		local text = NoShadow(board:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-		text:SetPoint("RIGHT", rightOf, "LEFT", -14, 0)
-		text:SetText(label)
-		local tick = CreateFrame("CheckButton", nil, board, "UICheckButtonTemplate")
-		if ns.SkinCheck then ns.SkinCheck(tick) end
-		tick:SetSize(22, 22)
-		tick:SetPoint("RIGHT", text, "LEFT", -2, 0)
-		tick:SetScript("OnClick", function(self)
-			ns.db[key] = self:GetChecked() and true or false
-			stayOpen, downAt = true, nil
-			ns.KeyboardMapChanged()
-		end)
-		tick:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(label, 1, 1, 1)
-			GameTooltip:AddLine(tip, nil, nil, nil, true)
-			GameTooltip:Show()
-		end)
-		tick:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		tick.settingKey = key
-		return tick
-	end
-	board.numpad = TopTick("kbNumpad", L["Numpad"], L["Show the numpad, at the right of the keyboard."], search)
-	board.hideUnbound = TopTick("kbHideUnbound", L["Hide unbound"], L["Hides keys with nothing bound to them."], board.numpad)
-	board.hideEmpty = TopTick("kbHideEmpty", L["Hide empty"], L["Hides keys bound to empty action buttons."], board.hideUnbound)
-	board.hint = NoShadow(board:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
-	board.hint:SetPoint("BOTTOMRIGHT", -PAD - 14, 7) -- (clear of the size grip)
-	board.hint:SetText(L["Drag to move. Click Shift, Ctrl or Alt to keep them down. Drop a spell on a key to bind it."])
-	-- (Searching: where else it's bound, in place of the hint.)
+	-- (Searching: where else it's bound.)
 	board.elsewhere = NoShadow(board:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-	board.elsewhere:SetPoint("BOTTOMLEFT", PAD, 7)
-	board.elsewhere:SetPoint("BOTTOMRIGHT", -PAD - 14, 7)
+	board.elsewhere:SetPoint("BOTTOMLEFT", PAD, 11)
+	board.elsewhere:SetPoint("BOTTOMRIGHT", -PAD - 14, 11) -- (clear of the size grip)
 	-- A quiet nod to who first made it (Keyboard Bars), bottom left; the
 	-- search's line has the spot while you search. (A name: not translated.)
 	board.credit = NoShadow(board:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
-	board.credit:SetPoint("BOTTOMLEFT", PAD, 7)
+	board.credit:SetPoint("BOTTOMLEFT", PAD, 11)
 	board.credit:SetText(L["Made by %s"]:format("Discipline"))
 	board.credit:SetAlpha(0.45)
 	board.elsewhere:SetJustifyH("LEFT")
@@ -1326,7 +1370,8 @@ local function CreateBoard()
 	-- for the size Key size makes. Its top left stays put as it's dragged.
 	local grip = CreateFrame("Button", nil, board)
 	grip:SetSize(16, 16)
-	grip:SetPoint("BOTTOMRIGHT", -2, 2)
+	grip:SetPoint("BOTTOMRIGHT", -6, 6)
+	grip:SetAlpha(0.5)
 	grip:SetFrameLevel(board:GetFrameLevel() + 20)
 	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
 	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
@@ -1373,12 +1418,16 @@ local function CreateBoard()
 		end
 	end)
 	grip:SetScript("OnEnter", function(self)
+		self:SetAlpha(1)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L["Drag to stretch the map"], 1, 1, 1)
 		GameTooltip:AddLine(L["Right-click to go back to the size set by Key size."], nil, nil, nil, true)
 		GameTooltip:Show()
 	end)
-	grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	grip:SetScript("OnLeave", function(self)
+		self:SetAlpha(0.5)
+		GameTooltip:Hide()
+	end)
 	board:SetScript("OnEvent", function(_, event)
 		if event == "UPDATE_BINDINGS" then
 			for _, f in ipairs(keyFrames) do f.shownText = false end
@@ -1406,8 +1455,6 @@ local function CreateBoard()
 		if layoutDirty then Layout() dirty = true end
 		if dirty then Paint() end
 	end)
-	-- (Escape closes it, like the game's windows.)
-	tinsert(UISpecialFrames, "CinematicKeyboardMap")
 end
 
 function ns.KeyboardMapShown()
@@ -1473,7 +1520,7 @@ function ns.KeyboardMapDebug()
 		end
 	end
 	ns.Print(("keyboard map: layout %s (setting %s), layer %s, shown %s, kept down %s%s%s, in a fight %s"):format(
-		LayoutId(), tostring(ns.db.kbLayout), LayerName(mods), tostring(ns.KeyboardMapShown()),
+		LayoutId(), tostring(ns.db.kbLayout), prefix == "" and "none" or prefix, tostring(ns.KeyboardMapShown()),
 		held.shift and "Shift " or "", held.ctrl and "Ctrl " or "", held.alt and "Alt" or "",
 		tostring(InCombatLockdown and InCombatLockdown() or false)))
 	print(("  action %d, empty %d, command %d, unbound %d, modifier %d"):format(counts.action or 0,
@@ -1516,6 +1563,16 @@ function ns.KeyboardMapTestInfo()
 		tostring(board.title.SetTextScale ~= nil), counts.action or 0, counts.empty or 0, counts.command or 0,
 		counts.unbound or 0, counts.modifier or 0, fit, #cut, #cut > 0 and (": " .. table.concat(cut, ", ", 1,
 		math.min(#cut, 8))) or "")
+end
+
+-- ...and a key as it's drawn now, by its token: its frame, what kind it is, its edge's color.
+function ns.KeyboardMapKey(token)
+	for i, def in ipairs(defs) do
+		if def.token == token or def.mod == token then
+			local f = keyFrames[i]
+			return f, f.kind, f.rim:GetVertexColor()
+		end
+	end
 end
 
 -- The key binding (CINEMATIC_KEYMAP, run on down and up): held, it's up till
@@ -1600,14 +1657,19 @@ function ns.MakeKeyboardMapView(view, page, kit)
 				if info.kind == "modifier" then
 					list[1] = { value = "each", text = L["Each its own"], tip = L["Shift blue, Ctrl red, Alt amber."] }
 				end
+				if info.kind ~= "modifier" then list[1] = { value = info.preset, text = L["Default"] } end
 				for _, p in ipairs(PRESETS) do
-					list[#list + 1] = { value = p[1], text = L[p[2]], texture = WHITE, tint = { p[3], p[4], p[5] } }
+					list[#list + 1] = { value = (p[1] == info.preset and AS_COLOR or "") .. p[1], text = L[p[2]],
+						texture = WHITE, tint = { p[3], p[4], p[5] } }
 				end
 				list[#list + 1] = { value = "custom", text = L["Your own"] }
 				return list
 			end, L[info.tip], Changed),
 			colors = { right = 36, { keys = { setting .. "R", setting .. "G", setting .. "B" }, tip = L["Pick your own color."],
-				get = function() return ColorOf(info.kind, "shift") end,
+				get = function()
+					if IsPlain(info.kind) then return unpack(PLAIN[info.kind].edge) end
+					return ColorOf(info.kind, "shift")
+				end,
 				after = function()
 					ns.GetDB()[setting] = "custom"
 					Changed()

@@ -613,6 +613,10 @@ function F.Install(wow)
 	Set("SetGradientAlpha", function(self, orient, r1, g1, b1, a1, r2, g2, b2, a2)
 		self._grad = { orient, { r1, g1, b1, a1 }, { r2, g2, b2, a2 } }
 	end)
+	-- (Cut in nine: the corners this many of the picture's pixels, as many units on screen. All 0: whole again.)
+	Set("SetTextureSliceMargins", function(self, left, top, right, bottom)
+		self._slice = (left > 0 or top > 0 or right > 0 or bottom > 0) and { left, top, right, bottom } or nil
+	end)
 	Set("AddMaskTexture", function(self, mask) self._mask = mask end)
 	Set("RemoveMaskTexture", function(self) self._mask = nil end)
 
@@ -1066,6 +1070,7 @@ function F.Dump(root)
 			item.tile = get("_tile") and true or nil
 			item.rot = get("_rot")
 			item.grad = get("_grad")
+			item.slice = get("_slice")
 			local bar = get("_fillOf")
 			if bar then
 				local lo, hi = rawget(bar, "_min") or 0, rawget(bar, "_max") or 1
@@ -1074,7 +1079,7 @@ function F.Dump(root)
 			end
 			local mask = get("_mask")
 			if mask then
-				item.mask = rawget(mask, "_file")
+				item.mask, item.maskSlice = rawget(mask, "_file"), rawget(mask, "_slice")
 				local ml, mb, mw, mh = Rect(mask)
 				if ml then item.maskRect = { ml - rl, Top(mb + mh), mw, mh } end
 			end

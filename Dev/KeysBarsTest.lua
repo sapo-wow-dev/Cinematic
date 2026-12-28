@@ -191,6 +191,7 @@ local function Steps(r)
 	return Ready(r) and true or false
 end
 
+local LOOK_KEYS = { "kbNumpad", "kbRound", "kbWidth", "kbHeight", "kbKeySize", "kbHideUnbound", "kbHideEmpty", "kbHideCommands" }
 local STEPS = {
 	{ key = "map", title = "the Keyboard Map opens on your keyboard", hands = true, run = function(r)
 		KeepKeys(r)
@@ -210,6 +211,50 @@ local STEPS = {
 		r:Log(ns.KeyboardMapTestInfo())
 		ns.db.kbLayout = was or "auto"
 		ns.KeyboardMapChanged()
+	end },
+	-- (The settings pages' look, 2026-12-28: rounded keys, icons filling them, the "..." menu. A shot of each state.)
+	{ key = "look", title = "the map's new look, five pictures", hands = true, seconds = 14, run = function(r)
+		if InCombatLockdown() then return r:Skip("in a fight") end
+		for _, key in ipairs(LOOK_KEYS) do r:Set(key, ns.DEFAULTS[key]) end
+		r:Set("loadQoL", true)
+		r:Set("keyboardMap", true)
+		ns.KeyboardMapOpen(true)
+		local map = _G.CinematicKeyboardMap
+		if not (map and ns.KeyboardMapShown()) then return r:Fail("the map didn't open") end
+		local function State(what, wait)
+			ns.KeyboardMapChanged()
+			r:Sleep(wait or 1.2)
+			Shot(r, what)
+			r:Log(what .. ": " .. ns.KeyboardMapTestInfo())
+		end
+		State("look: as it opens", 2)
+		local key = ns.KeyboardMapKey("B")
+		local cut = key.rim.GetTextureSliceMargins and { key.rim:GetTextureSliceMargins() } or {}
+		r:Verdict(cut[1] == 8 and cut[4] == 8, "the keys' corners are cut from the picture: " .. table.concat(cut, " "))
+		local over = 0
+		for _, token in ipairs({ "1", "2", "3", "4", "5", "Q", "E", "R" }) do
+			local f = ns.KeyboardMapKey(token)
+			if f and f.icon:IsShown() and f:GetWidth() - f.icon:GetWidth() > 2.5 then over = over + 1 end
+		end
+		r:Verdict(over == 0, "icons are as big as their keys (whether they're drawn whole: the shot)")
+		local shift = ns.KeyboardMapKey("shift")
+		shift:Click("LeftButton")
+		State("look: Shift kept down")
+		r:Verdict((map.layer:GetText() or "") ~= "", "Shift named by the title: " .. tostring(map.layer:GetText()))
+		shift:Click("LeftButton")
+		map.search:SetText("map")
+		State("look: searching")
+		map.search:SetText("")
+		r:Set("kbNumpad", true)
+		r:Set("kbLayout", "de")
+		State("look: German, numpad")
+		r:Set("kbNumpad", false)
+		r:Set("kbLayout", "auto")
+		r:Set("kbRound", true)
+		State("look: round")
+		r:Set("kbRound", false)
+		ns.KeyboardMapClose()
+		r:Verdict(not ns.KeyboardMapShown(), "closed")
 	end },
 	{ key = "drop", title = "a spell dropped on a dark key", run = function(r)
 		KeepKeys(r)
@@ -308,7 +353,8 @@ ns.TestKit.Define({
 	title = "Keyboard Map and bars",
 	about = "the Keyboard Map, the Action Bars style page and themecheck, in the game",
 	needs = "Out of a fight, a target (anyone, or yourself), an ability with a cooldown on your bars",
-	settings = { "kbLayout", "abStyle", "abShape", "abEdge" },
+	settings = { "kbLayout", "abStyle", "abShape", "abEdge", "loadQoL", "keyboardMap", "kbNumpad", "kbRound", "kbWidth", "kbHeight",
+		"kbKeySize", "kbHideUnbound", "kbHideEmpty", "kbHideCommands" },
 	files = { "QoL/KeyboardMap.lua", "Style/ActionBarStyle.lua", "Style/ThemeShots.lua" },
 	putBack = function()
 		if run and run.print then ns.Print, run.print = run.print, nil end
