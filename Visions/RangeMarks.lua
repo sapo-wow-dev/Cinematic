@@ -317,15 +317,19 @@ local function LayoutPart(key)
 	if not (ns.PlateLayoutActive and ns.PlateLayoutActive() and ns.PlateLayoutFor and ns.PlateLayoutPart) then return nil end
 	return ns.PlateLayoutPart(ns.PlateLayoutFor(ns.PlateLayoutKindOf and ns.PlateLayoutKindOf("target")), key)
 end
--- (Beside the bar still: hung on nothing else, level, and not pulled in over it. way: 1 right of the bar, -1 left.)
-local function Beside(key, way)
+-- (Beside the bar still: hung on nothing else, level, and not pulled in over it. way: 1 right of the bar, -1 left. within: put
+-- inside the bar's end counts, as what hangs on it is still past the bar: the Layout tab's compact plate.)
+local ON_BAR = { health = true, healthBar = true } -- (healthBar: Name in bar's debuffs, missed at first, run q9251)
+local function Beside(key, way, within)
 	local part = LayoutPart(key)
-	return not part or not part.to and (tonumber(part.y) or 0) == 0 and (tonumber(part.x) or 0) * way >= 0
+	if not part then return true end
+	local there = not part.to or within and ON_BAR[part.to] and part.side == (way > 0 and "inright" or "inleft")
+	return there and (tonumber(part.y) or 0) == 0 and (tonumber(part.x) or 0) * way >= 0
 end
 local function StillOver()
 	local part = LayoutPart("debuffs")
 	if not part then return true end
-	local over = not part.to or (part.to == "name" or part.to == "health") and type(part.side) == "string" and part.side:find("^above")
+	local over = not part.to or (part.to == "name" or ON_BAR[part.to]) and type(part.side) == "string" and part.side:find("^above")
 	return over and (tonumber(part.y) or 0) >= 0
 end
 local RowChanged
@@ -354,7 +358,7 @@ local function PlateRow(plate, side, box)
 		local more = math.max(0, (crowd or 0) - tall) * scale
 		return row, more + ROW_GAP, math.max(0, tall * scale + more + ROW_GAP - box.gap)
 	elseif side == "right" then
-		local level = Beside("level", 1)
+		local level = Beside("level", 1, true)
 		local crowd, stun = auras.CrowdControlListFrame, auras.LossOfControlFrame
 		local icon = stun and stun.AuraItemFrame
 		Watch(crowd, plate, "OnSizeChanged")
@@ -365,7 +369,7 @@ local function PlateRow(plate, side, box)
 		if icon and Up(stun) and Up(icon) then return stun, ROW_GAP, 0 end
 	elseif side == "left" then
 		-- (Marker, elite mark, buffs: each hung on the one before, a hidden one taking no room. The buffs stand 5 off.)
-		if Read(uf, "IsShowOnlyName") or not (Beside("marker", -1) and Beside("elite", -1)) then return nil end
+		if Read(uf, "IsShowOnlyName") or not (Beside("marker", -1, true) and Beside("elite", -1, true)) then return nil end
 		if Up(auras.BuffListFrame) and Beside("buffs", -1) then return auras.BuffListFrame, 4, 0 end
 		if uf.ClassificationFrame then return uf.ClassificationFrame, 10, 0 end
 	end

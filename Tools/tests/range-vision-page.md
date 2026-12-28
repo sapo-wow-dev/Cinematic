@@ -22,7 +22,7 @@ Test: Dev/RangeHintTest.lua, steps onepage, newlooks, walkin. Offline: Tools/off
 | P15 | Target dropped: Under you's first icon fades with its own picture, no question mark (the user's video, 2026-12-28) | forever | YES: 15 looks as it faded, its own picture; offline the old code draws the question mark | q5f2d |
 | P16 | Both icons flash as you come into range, nothing left when you step back out mid flash (a player's shot, 2026-12-28) | forever | YES, both icons; nothing left 0.6 s after stepping out | q5f2d |
 | P17 | A flipbook burst stopped at 0.28 s with SetAlpha(0): does it stay on screen (the shot shows its picture 12 of 30 on a red icon)? | forever | NO: gone both ways. So why the player saw it is NOT known; 25,000 random steps offline on the old code never had sparks on a red icon; v2.1.75-78 have the same code. Next: ask if it stayed or was a blink, and for a /cine log | q5f2d |
-| P18 | The icon and distance clear of the plate's own icons (built 2026-12-28): Above over the debuffs and centered crowd control, Right past crowd control, Left past marker, elite mark and buffs; with none up where they were | forever | open; offline yes (rangeplaterows.lua) | platerows |
+| P18 | The icon and distance clear of the plate's own icons (built 2026-12-28): Above over the debuffs and centered crowd control, Right past crowd control, Left past marker, elite mark and buffs; with none up where they were | forever | YES: Above moves up by itself as a debuff and a root land, with Name in bar and with the game's layout; Left clear. Right hangs past the crowd control row, its room left free, but the root's icon itself wasn't there in the shot (still in the debuffs' row, the layout switched a moment before). Left past real buffs not seen (none up) | q9251, q0c35 |
 | P19 | P18 on retail, and a stunned player's icon on the right | retail | open; offline only | platerows on retail; a stunned player in a duel |
 | P9 | The page's picture: room around the target frame, its marks can be dragged | both | YES, handle up on both pages; a real hand not tried (offline: rangepage.lua) | q3dd3 |
 
@@ -55,5 +55,12 @@ Test: Dev/RangeHintTest.lua, steps onepage, newlooks, walkin. Offline: Tools/off
 | 4 | 2026-12-25 | qce10 retail, nameinbar (3 pass, 0 errors), its shot opened | P10 | nothing |
 | 5 | 2026-12-28 | q65c2 Forever, twoicons (9 pass, 1 fail), its four shots opened | P13, half of P14 | P15: the test's own error (GetEffectiveAlpha on a texture). P14: its text didn't follow a switched target. Both fixed; P16, P17 are new |
 | 6 | 2026-12-28 | q5f2d Forever, twoicons (14 pass, 0 errors), its six shots opened | P13-P17 | nothing for this step. Retail not run |
+| 7 | 2026-12-28 | q9251 Forever, platerows (4 pass, 1 fail, 0 errors), its four shots opened | half of P18 | the user's saved layout wasn't read before queueing: it has Name in bar. Now in rangeplaterows.lua with a scan of what the pages hang parts on |
+| 8 | 2026-12-28 | q0c35 Forever, platerows (6 pass, 0 errors), its five shots opened | P18 | nothing for Forever. P19 retail not run |
 
 After run 2: on retail the marks sat a bar too high, on the next plate: the name is inside the bar there. The first fix failed (run 3, P10).
+
+## Reevaluation before run 4
+- Broke: the plate's layout was taken as the game's; the user's has Name in bar, which hangs the debuffs on `healthBar`.
+- Unknown: Above over debuffs and centered crowd control moving by itself (user's layout); Above over the name and Right past crowd control (the game's layout); retail; a stunned player's icon.
+- Covers: platerows does both layouts in one go, with a debuff and a root. Not retail (P19, its own run) nor a stunned player (needs a duel; offline only).

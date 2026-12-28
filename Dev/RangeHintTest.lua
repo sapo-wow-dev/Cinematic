@@ -5960,27 +5960,36 @@ ns.TestKit.Define({
 			r:Verdict(Hangs() == "the bar", "Above, no debuff: on the bar, as before")
 			Say("Above")
 			r:Shot("Above, no debuff")
-			r:WaitFor("Root or stun your target", { check = function()
+			r:WaitFor("Put a lasting debuff on your target, then root it", { check = function()
 				local auras = Auras()
 				if not auras then return false end
-				local ok, w = pcall(auras.CrowdControlListFrame.GetWidth, auras.CrowdControlListFrame)
-				return ok and not (issecretvalue and issecretvalue(w)) and w > 10
+				local function Has(list, method)
+					local ok, size = pcall(list[method], list)
+					return ok and not (issecretvalue and issecretvalue(size)) and size > 10
+				end
+				return Has(auras.CrowdControlListFrame, "GetWidth") and Has(auras.DebuffListFrame, "GetHeight")
 			end })
 			r:Sleep(0.2)
-			r:Verdict(Hangs() == "debuffs" or not ns.PlateCrowdHeight(Auras()), "Above, crowd control in the debuffs' row: hangs on it")
+			-- (Your own layout, nothing refreshed: the text has to have moved by itself.)
+			r:Verdict(Hangs() == "debuffs", "your layout, Above, a debuff and a root landed: hangs on " .. Hangs())
 			Say("Above")
-			r:Shot("Above, over the icons")
-			local centered = ns.PlateCrowdHeight(Auras()) ~= nil
-			r:Set("rangeSpotPlate", "right")
-			Fresh()
-			r:Verdict(Hangs() == (centered and "the bar" or "crowd control"), "Right: hangs on " .. Hangs())
-			Say("Right")
-			r:Shot("Right, past crowd control")
-			r:Set("rangeSpotPlate", "left")
-			Fresh()
-			r:Verdict(Hangs() == "buffs" or Hangs() == "the elite mark", "Left: hangs on " .. Hangs())
-			Say("Left")
-			r:Shot("Left, past the marker, elite mark and buffs")
+			r:Shot("your layout, Above: over the icons")
+			local function At(side, want, which)
+				r:Set("rangeSpotPlate", side)
+				Fresh()
+				r:Verdict(want[Hangs()] or false, ("%s, %s: hangs on %s"):format(which, side, Hangs()))
+				Say(side)
+				r:Shot(("%s, %s"):format(which, side))
+			end
+			-- (Then the game's own: debuffs over the name, crowd control past the level box.)
+			local yours = ns.db.plateLayoutData
+			r:Set("plateLayoutData", {})
+			ns.PlateLayoutChanged()
+			At("right", { ["crowd control"] = true }, "the game's layout")
+			At("above", { debuffs = true }, "the game's layout")
+			r:Set("plateLayoutData", yours)
+			ns.PlateLayoutChanged()
+			At("left", { buffs = true, ["the elite mark"] = true }, "your layout")
 		end },
 		{ key = "walkin", title = "walk up to an enemy from far, then hit it: Distance and a set range",
 			needs = "an enemy over 45 yards away you can walk up to and fight", run = function(r)

@@ -122,6 +122,7 @@ ns.PlateLayoutKindOf = function() return "hostile" end
 for _, each in ipairs({
 	{ { to = "cast", side = "below" }, false, "hung under the cast bar" }, { { y = -40 }, false, "moved down" },
 	{ { y = 12, x = 30 }, true, "nudged up" }, { { to = "health", side = "aboveleft" }, true, "name in the bar" },
+	{ { align = "center", to = "healthBar", gap = 5, side = "aboveleft" }, true, "as Name in bar hangs them (run q9251)" },
 	{ { scale = 1.5 }, true, "sized" }, { { align = "right" }, true, "lined up right" } }) do
 	parts = { debuffs = each[1] }
 	Side("above")
@@ -147,6 +148,9 @@ for _, each in ipairs({ { { crowd = { center = true } }, "crowd control in the m
 	Side("right")
 	Check(On("LEFT", bar) ~= nil, "right, " .. each[2] .. ": past the bar")
 end
+parts, crowd.w = { level = { to = "health", side = "inright", gap = 2, scale = 0.85 } }, 31
+Side("right")
+Check(On("LEFT", crowd) ~= nil, "right, the level box inside the bar: past crowd control still")
 parts, crowd.w = nil, 0.8
 
 -- Left.
@@ -157,7 +161,19 @@ Check(On("RIGHT", uf.ClassificationFrame) and points.RIGHT.x == -10, "left, buff
 buffs.shown = true
 parts = { marker = { to = "name", side = "above" } } Side("left")
 Check(On("RIGHT", bar) and points.RIGHT.x == -10, "left, the marker moved: past the bar")
+parts = { marker = { to = "health", side = "inleft", gap = 2, scale = 0.8 } } Side("left")
+Check(On("RIGHT", buffs) ~= nil, "left, the marker inside the bar: past the buffs still")
 parts = nil
+-- (Every frame the pages hang a part on: known here. A new one fails this till it's thought of.)
+do
+	local known = { health = true, healthBar = true, name = true }
+	for _, path in ipairs({ "Plates/PlateLayoutPage.lua", "Plates/PlateQuickPage.lua" }) do
+		local file = io.open(path, "r")
+		local text = file and file:read("*a") or ""
+		if file then file:close() end
+		for to in text:gmatch("[%s{]to = \"(%a+)\"") do Check(known[to], path .. ": hangs a part on " .. to .. ", unknown to Range Vision's marks") end
+	end
+end
 -- (Below, on and a spot of your own: untouched.)
 for _, side in ipairs({ "below", "on", "free" }) do
 	Side(side)
