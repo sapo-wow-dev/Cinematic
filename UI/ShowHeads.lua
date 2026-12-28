@@ -26,7 +26,7 @@ local function People()
 		{ "group", L["Group members"], "GroupMembers", "GroupMembers" },
 		{ "gminions", L["Minions"], "GroupMinions", "GroupMinions", "group" },
 		{ "friends", L["Friendly players"], "Friends", "Friends" },
-		{ "fighting", L["Fighting"], "FriendsFighting", "FriendsFighting", "friends" },
+		{ "fighting", L["While fighting"], "FriendsFighting", "FriendsFighting", "friends" },
 		{ "fminions", L["Minions"], "FriendlyMinions", "FriendlyMinions", "friends" },
 	}
 	if ns.RECENT_ALLIES_ON then friendly[#friendly + 1] = { "allies", L["Recent allies"], "RecentAllies", "RecentAllies" } end
@@ -55,7 +55,7 @@ end
 local SHORT = { near = L["Nearby"], enemies = L["Players"], eminions = L["Minions"], hostile = L["Hostile"], minor = L["Minor"],
 	neutral = L["Neutral"], nminor = L["Minor"], critters = L["Critters"], group = L["Group"], gminions = L["Minions"], friends = L["Players"],
 	fminions = L["Minions"], allies = L["Allies"], trp = L["TRP3 players"], pet = L["Your pet"], self = L["You"], npcs = L["NPCs"],
-	service = L["Service"], fighting = L["Fighting"] }
+	service = L["Service"], fighting = L["While fighting"] }
 ns.OnLanguage(function() for id, words in pairs(SHORT) do SHORT[id] = L[words] end end)
 -- (Off in the game's options, said on its own line only: most people don't care, the user, 2026-12-27.)
 local QUIET = { critters = true }

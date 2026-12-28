@@ -56,7 +56,8 @@ ns.NAME_GROUPS = {
 		} },
 	-- Friendly players while they fight themselves, by plate (2026-12-27, Plates/PlateFighting.lua). Off to start. Their
 	-- plates are asked for only where the row can show now: ns.plates.FightingWants.
-	{ key = "FriendsFighting", label = L["Fighting"], indent = true, plate = true, plateOnly = true, unitRow = true,
+	-- (Not L["Fighting"]: that's /cine why's two addons fighting over a frame, another word in most languages.)
+	{ key = "FriendsFighting", label = L["While fighting"], indent = true, plate = true, plateOnly = true, unitRow = true,
 		cvars = {}, ofKind = "Friends",
 		tip = L[" Friendly players while they fight: their names on their nameplates in CineMode."] },
 	-- The players in your party or raid, and their pets and minions (yours
