@@ -284,7 +284,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270121: a finished objective top left and Vitality restored in the middle again, ns.CardSpotsKeepForImport.)
 		-- (20270122: enemy nameplates at any distance, ns.EnemyDistanceForImport.)
 		-- (20270123: Mouse Look's clicks are one pick, ns.MouseLookClicksForImport.)
-		defaultsSince = 20270123,
+		-- (20270124: enemy players' names on Always, ns.EnemyNamesForImport.)
+		defaultsSince = 20270124,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -560,6 +561,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Mouse Look's Left-click what you point at, a switch before 20270123. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270123 and ns.MouseLookClicksForImport then
 		ns.MouseLookClicksForImport(data.settings)
+	end
+	-- (And enemy players' names only while PvP flagged and in battlegrounds, left out as the start before 20270124. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270124 and ns.EnemyNamesForImport then
+		ns.EnemyNamesForImport(data.settings)
 	end
 	data.settings.whySorted = nil -- (the /cine why window's Sort by status, gone since v2.1.75: not a newer version's, B220)
 	for key, value in pairs(data.settings) do

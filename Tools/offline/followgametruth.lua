@@ -238,6 +238,7 @@ local function Setup(plateOn, nameOn, always, boxes)
 	if client == "retail" then SetCVar("nameplateShowEnemyPlayers", v) end
 	SetCVar("nameplateShowAll", always and "1" or "0")
 	for key, val in pairs(KEYS) do ns.db[key] = val end
+	ns.db.nameAlwaysEnemies = false -- (Always to start with since 2026-12-27: this looks at a Names row with nothing ticked)
 	ns.db.frameRules = {}
 	ns.db.savedCVars, ns.db.cvarsLeftAlone, ns.db.cvarsBefore = {}, {}, nil
 	ns.db.followEnemyPlates, ns.db.followFriendlyPlates, ns.db.followFriendlyNPCs = boxes, boxes, boxes

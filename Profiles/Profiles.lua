@@ -1512,7 +1512,13 @@ end
 -- changed, ns.FollowHudOffKeep and ns.FollowTextKeep: nothing to see with the
 -- Shoulder Cam off, so not a change of the player's then.)
 local FOLLOW_IDLE = { shoulderCamFrames = true, shoulderCamFollowSelfText = true }
-local function IdleKept(k) return FOLLOW_IDLE[k] and not ns.db.shoulderCam end
+-- (And 2026-12-27: what a player from before keeps as its start changed for new installs, Migrations.lua's
+-- enemyAnyDistanceV1 and enemyNamesAlwaysV1: not theirs either.)
+local FROM_BEFORE = { plateNearYards = 30, nameAlwaysEnemies = false }
+local function IdleKept(k)
+	if FROM_BEFORE[k] ~= nil then return ns.db.startsFromBefore and ns.db[k] == FROM_BEFORE[k] end
+	return FOLLOW_IDLE[k] and not ns.db.shoulderCam
+end
 
 -- Settings changed from the active profile's base, for the Profiles page's
 -- "(changed)". (Not the lists: those are tables whatever's in them. Nor what

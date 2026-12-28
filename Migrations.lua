@@ -10846,6 +10846,21 @@ STEPS[#STEPS + 1] = function()
 	ns.db.mouseLookClicksV1 = true
 end
 
+-- Enemy players' names start on Always since 2026-12-27 (the user: new installs and Resets only; they were up while you're
+-- PvP flagged and in battlegrounds). A player from before keeps that wherever nothing's said: live settings, saved
+-- profiles, reset points, backups and older shared codes. (No built-in sets it.) Tools/offline/enemynamestart.lua. Cost: once ever.
+function ns.EnemyNamesForImport(store)
+	if type(store) == "table" and store.nameAlwaysEnemies == nil then store.nameAlwaysEnemies = false end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.enemyNamesAlwaysV1 then return end
+	if not ns.newInstall then
+		ns.PersonalFormForOld(ns.db, ns.EnemyNamesForImport)
+		ns.db.startsFromBefore = true -- (what they keep isn't a change of theirs: Profiles.lua's "(changed)")
+	end
+	ns.db.enemyNamesAlwaysV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

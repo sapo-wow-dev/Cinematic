@@ -227,17 +227,18 @@ Matrix.Run({
 		-- it is on, the rule 2026-12-15 (follow.Shows, "your target goes by its kind"); the others are far or near ones
 		-- CineMode hides. Was "-" for it here until 2026-12-16: this pin hadn't followed the rule.)
 		local mine = names and not dungeon and "n" or "-"
-		local TARGETUP = mine .. " - - - -"
+		-- (The enemy player's name too, Always to start with since 2026-12-27: the user.)
+		local TARGETUP = mine .. " - - - " .. mine
 		if not E or enemies then
 			cine = always and (dungeon and "BAR - BAR - -" or "BAR - BAR - BAR")
 				or (dungeon and NONE or E and TARGETUP or "BAR - BAR - BAR")
-			fight, left = "BAR BAR BAR BAR -", ALL
+			fight, left = "BAR BAR BAR BAR " .. ((names or not N) and not dungeon and "n" or "-"), ALL
 		else
 			-- (A held back kind's name alone, in a fight, the Calm Timer's end and after it: only where its Names row keeps names up
-			-- (2026-12-16, the user), and these rows have nothing ticked there: just your target's, as in CineMode.)
+			-- (2026-12-16, the user), and these rows have nothing ticked there: just your target's and the enemy player's, as in CineMode.)
 			cine = dungeon and NONE or TARGETUP
 			fight = cine
-			left = dungeon and NONE or "- - - - -"
+			left = dungeon and NONE or "- - - - " .. mine
 		end
 		local here, after, hereFight = " . . .", " . . .", " . . ."
 		if not dungeon then

@@ -2803,6 +2803,9 @@ end
 -- The All names row (2026-11-24): every Names row shows only where it does
 -- (Effects.lua's NameKeptHere). Always, so nothing changes till it's edited.
 DEFAULTS.nameAlwaysAllNames = true
+-- Enemy players' names up always (2026-12-27, the user: new installs and Resets; before, while you're PvP flagged and in
+-- battlegrounds, kept for players from before: Migrations.lua's enemyNamesAlwaysV1). One with no PvP flag has no nameplate, only this.
+DEFAULTS.nameAlwaysEnemies = true
 -- Service NPCs' titles (Repair Vendor, Innkeeper...) up always, in every profile.
 -- Your target's name (Target: Names) up always, in every profile (2026-12-15;
 -- before, only Cinema and Shoulder Cam had it: Migrations.lua targetNameDefaultV1).

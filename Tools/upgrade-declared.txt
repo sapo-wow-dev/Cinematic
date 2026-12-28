@@ -760,3 +760,7 @@ DROPPED mouseLookMark | the mark is gone, the game's own cursor says it. The use
 NEW ON mouseLookAim | does nothing for them till they pick Clicks on Gamepad, which is new. The user, 2026-12-27: "Build it all"
 
 FALLBACK nameServiceBrackets: or db.nameServiceBracketsWithName -> or not | no saved setting changes: Name Style's picture shows an NPC title's brackets only where the game does (a00631b5). The user, 2026-12-27: "OK all three"
+
+since v2.1.77
+UPDATE enemyNamesAlwaysV1 | keeps what they see: Enemy players' names start on Always for new installs and Resets; this writes the old start, off, wherever a player's settings, saved profiles, backups and older shared codes say nothing. The user, 2026-12-27: "set enemy players name to always for new installs/resets"
+NEW ON startsFromBefore | no setting changes: a hidden marker for players from before, so their profile does not say "(changed)" over the old starts they keep. The user, 2026-12-27: "OK, declare it"
