@@ -1245,7 +1245,8 @@ end
 -- alive and attackable. Every part of Range Vision that draws on or for the
 -- target reads this and nothing else (never UnitExists("target") alone).
 local markRow = "You" -- (the Under you row that holds the spell icon look, Check sets it)
-local state = { out = false, spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0, foe = false }
+local state = { out = false, spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0, foe = false,
+	markUp = false } -- (markUp: the mark on screen, its fade out too)
 -- Each place's own answer (the plan's per-place alerts), kept tables refilled
 -- at each check: spell, reaches, why, steps, stepsMax; show (its When says
 -- it's up), want (what its looks ease toward: steps while out, 1 for the other
@@ -1462,7 +1463,8 @@ end
 local drawInfo = {} -- (one table, filled each time: no garbage)
 local function Redraw()
 	drawInfo.spell, drawInfo.why = state.spell, state.why
-	drawInfo.far = state.reaches == false and state.why == "out of range"
+	local you = places[markRow]
+	drawInfo.far = state.reaches == false and state.why == "out of range" or state.why == "pressed" and you.when == "pressout"
 	drawInfo.inside = state.reaches == true and state.always or false
 	local w, h = ns.RangeHintDraw(parts, drawInfo)
 	frame:SetSize(w, h)
@@ -1540,6 +1542,11 @@ local function Motion(elapsed)
 	-- (Its Show in row says not here: hidden, as CineMode's fade did for its HUD row.)
 	if not ns.RangeVisionHere() then markOff = true end
 	SetMarkAlpha(markOff and 0 or alpha * (tonumber(look.rangeHintAlpha) or 1) * pulse)
+	-- (On screen or gone: the icons and the distance beside it move only then, Visions/RangeMarks.lua.)
+	if (markAlpha > 0) ~= state.markUp then
+		state.markUp = markAlpha > 0
+		if ns.RangeMarksKick then ns.RangeMarksKick() end
+	end
 	return alpha ~= wanted or pulsing and true or false, nextAt
 end
 
@@ -2277,7 +2284,7 @@ function Wake()
 			pl.steps, pl.stepsMax, pl.wasIn, pl.heldUntil = 0, 0, nil, 0
 			pl.onPress, pl.when, pl.upAt, pl.kept = false, nil, nil, false
 		end
-		state.kept = false
+		state.kept, state.markUp = false, false
 		for _, slot in ipairs(ns.RANGE_SLOTS_OF.Sound) do
 			local sound = soundOf[slot]
 			sound.why, sound.spell, sound.reaches, sound.side = "off", nil, nil, nil

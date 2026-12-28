@@ -5991,6 +5991,186 @@ ns.TestKit.Define({
 			ns.PlateLayoutChanged()
 			At("left", { buffs = true, ["the elite mark"] = true }, "your layout")
 		end },
+		-- The 14 fixes of 2026-12-28's audit (Tools/audits/2026-12-28-range-*.md): what offline can't say, the game's own rows and
+		-- layout, a real fade, real pixels. The rows first, while the root lasts; the rest hands off.
+		{ key = "auditfixes", title = "the 14 fixes: looks clear of the nameplate's icons, icons in their place, looks at their time", seconds = 40,
+			needs = "an enemy you can debuff and root, its nameplate showing", run = function(r)
+			local RH, RL = ns.RangeHint, ns.RangeLooks
+			if not (RH and RL and ns.rangeMarkBoxes and ns.RangePlateEnd) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			local function None()
+				for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+				for _, slot in ipairs({ "You2", "You3", "Plate2", "Plate3" }) do r:Set("rangeCopy" .. slot, false) end
+			end
+			local function Row(slot, look, when, spell)
+				if slot:find("%d$") then r:Set("rangeCopy" .. slot, true) end
+				r:Set("rangeLook" .. slot, look)
+				r:Set("rangePlaceWhen" .. slot, when)
+				r:Set("rangePlaceAlways" .. slot, true)
+				r:Set(ns.RangeHintSpellKey(slot), spell or "auto")
+				if ns.RANGE_KEEP_KEY[slot] then r:Set(ns.RANGE_KEEP_KEY[slot], 0) end
+			end
+			local function Fresh(wait) ns.RangeHintRefresh() ns.RangeLooksRefresh() r:Sleep(wait or 0.5) end
+			local function Plate() return C_NamePlate.GetNamePlateForUnit("target") end
+			local function Near() return UnitExists("target") and not ns.RangeTargetWhyNot() and Plate() ~= nil end
+			local function Auras() local plate = Plate() return plate and plate.UnitFrame and plate.UnitFrame.AurasFrame end
+			local function Has(list, method)
+				local ok, size = pcall(list[method], list)
+				return ok and not (issecretvalue and issecretvalue(size)) and size > 10
+			end
+			-- (The enemy dead or lost midway: asked for again, not fourteen fails.)
+			local function Still()
+				if not Near() then ns.TestSteps.Need(r, "enemyTarget") r:Sleep(0.4) end
+			end
+			None()
+			Row("Plate", "arrows", "out")
+			Row("Plate2", "beacon", "out")
+			RH.Fake(false)
+			RH.FakeSteps(3, 3)
+			-- (Two layouts of the test's own, whatever is saved: the name in the bar then the game's.)
+			local yours, on = ns.db.plateLayoutData, ns.db.plateLayout
+			r:Set("plateLayout", true)
+			r:Set("plateLayoutData", { all = { parts = { name = { inbar = true } } } })
+			ns.PlateLayoutChanged()
+			Fresh()
+			r:WaitFor("Target an enemy, put a lasting debuff on it, then root it", { check = function()
+				local auras = Near() and Auras()
+				return auras and Has(auras.CrowdControlListFrame, "GetWidth") and Has(auras.DebuffListFrame, "GetHeight")
+			end })
+			r:Sleep(0.3)
+			-- (Nothing refreshed: they have to have moved by themselves.)
+			local rows, auras = RL.Rig().rows or {}, Auras()
+			r:Verdict((rows.over or 0) > 15, ("1 name in the bar: the beacon %.1f up, over the debuffs"):format(rows.over or 0))
+			r:Verdict(rows.left ~= nil, "5 name in the bar: the left arrow past the plate's own row")
+			r:Shot("1, 5 name in the bar: beacon and arrows with a debuff and a root", { before = 0 })
+			local was, applied = RL.Rig().beaconLift or 0, ns.PlateLayoutActive()
+			r:Set("plateLayoutData", {})
+			ns.PlateLayoutChanged()
+			r:Sleep(0.4)
+			rows = RL.Rig().rows or {}
+			r:Verdict(auras and (rows.right == auras.CrowdControlListFrame), "5 the game's layout: the right arrow past crowd control")
+			-- (Nameplates' own style off, the tab under it: no layout applied, run q508f. Then rangelayoutreal.lua has it.)
+			if applied then
+				r:Verdict(math.abs((RL.Rig().beaconLift or 0) - was) > 3, ("6 the name out of the bar: the beacon's room %.1f, then %.1f, same target"):format(was,
+					RL.Rig().beaconLift or 0))
+			else r:Log("6 not judged: the Layout tab is off here (Nameplates style)") end
+			r:Shot("5, 6 the game's layout: beacon and arrows", { before = 0 })
+			r:Set("plateLayoutData", yours)
+			r:Set("plateLayout", on)
+			ns.PlateLayoutChanged()
+			r:Sleep(0.3)
+
+			-- 9, 10: a Going out look plays nothing coming in; an arrival ends with its enemy.
+			local function Come(wait) RH.Fake(false) Fresh(1.2) RH.Fake(true) r:Sleep(wait or 0.1) return RL.State() end
+			Still() None() Row("Plate", "beacon", "leave") Row("You", "halo", "leave")
+			local s = Come()
+			r:Verdict(s.flash == 0 and s.flashYou == 0, ("9 Going out of range: nothing plays coming in (%.2f, %.2f)"):format(s.flash, s.flashYou))
+			None() Row("Plate", "arrows", "out") Row("Frame", "portraitring", "out")
+			s = Come()
+			local played = s.flash > 0 or s.flashFrame > 0
+			ns.RangeLooksNewTarget()
+			s = RL.State()
+			r:Verdict(played and s.flash == 0 and s.flashFrame == 0, "10 an arrival ends with its enemy, played " .. tostring(played))
+
+			-- 7: the claws, once more for the next enemy.
+			Still() None() Row("Plate", "claws", "out")
+			local function Claws()
+				local frames = 0
+				for _ = 1, 30 do
+					local rig = RL.Rig()
+					local claw = rig and rig.extra and rig.extra.claw
+					if claw and claw:IsVisible() and claw:GetAlpha() > 0 then frames = frames + 1 end
+					r:Sleep(0.03)
+				end
+				return frames
+			end
+			RH.Fake(true) Fresh(0.8) RH.Fake(false)
+			local one = Claws()
+			ns.RangeLooksNewTarget() ns.RangeLooksRefresh()
+			local two = Claws()
+			r:Verdict(one > 3 and two > 3, ("7 claws: %d looks, and %d for the next enemy"):format(one, two))
+
+			-- 11, 12: the edge in its own row's color; off and on again, nothing of the old one.
+			Still() None() Row("Edge", "vignette", "out", "melee") Row("Camera", "breathe", "out")
+			r:Set("rangeHintColorBy", "school") r:Set("rangeLookVignetteOwn", false)
+			RH.Fake(false) Fresh(1.2)
+			local cr, cg, cb = RL.frames.vignette.topLeft:GetVertexColor()
+			local wr, wg, wb = ns.RangeHintMarkColor(ns.RangeHintChosenSpell("Edge"))
+			local mr, mg, mb = ns.RangeHintMarkColor(ns.RangeHintChosenSpell("You"))
+			r:Verdict(math.abs(cr - wr) + math.abs(cg - wg) + math.abs(cb - wb) < 0.03, ("11 the edge %.2f %.2f %.2f, its row's %.2f %.2f %.2f, Under you's %.2f %.2f %.2f")
+				:format(cr, cg, cb, wr, wg, wb, mr, mg, mb))
+			r:Set("handleRangeHint", false) Fresh(0.1)
+			RH.Fake(true)
+			r:Set("handleRangeHint", true) Fresh(0)
+			local most = 0
+			for _ = 1, 12 do most = math.max(most, RL.State().kOf.Vignette or 0) r:Sleep(0.03) end
+			r:Verdict(most < 0.05, ("12 off and on again in range: the edge at most %.2f"):format(most))
+
+			-- 2, 3, 13: under you, the first icon goes, the second and the distance hold still till it's gone. (13, hidden by its
+			-- Show in, is the same rule: offline.)
+			Still() None() Row("You", "spell", "out") Row("You2", "spell", "always") Row("You3", "yards", "always")
+			RH.Fake(false) Fresh(1)
+			local parts, frame = ns.RangeHintParts, _G.CinematicRangeHint
+			local function Off(region) local x = region and region:GetCenter() local m = frame:GetCenter() return x and m and x - m or -999 end
+			local box = ns.rangeMarkBoxes.You
+			local icon, line = box and box.icons[2], box and box.words[1]
+			if r:Verdict(icon and icon:IsVisible() and line and line:IsVisible() and parts.shape:IsVisible(), "2, 3 both icons and the distance up") then
+				local far, words = Off(icon), Off(line.text)
+				r:Verdict(math.abs(words) < 2, ("2 the distance %.1f off your spot"):format(words))
+				r:Shot("2 under you: two icons, the distance under the first", { before = 0 })
+				RH.Fake(true)
+				local bad, fading = 0, 0
+				for _ = 1, 40 do
+					r:Sleep(0.02)
+					if parts.holder:GetEffectiveAlpha() > 0.02 and parts.shape:IsVisible() then
+						fading = fading + 1
+						if math.abs(Off(icon) - far) > 2 then bad = bad + 1 end
+					end
+				end
+				r:Sleep(0.3)
+				r:Verdict(fading > 2 and bad == 0, ("3 the second icon on the fading one in %d of %d looks"):format(bad, fading))
+				r:Verdict(math.abs(Off(icon)) < 2, ("3 then it takes the spot, %.1f off"):format(Off(icon)))
+			end
+
+			-- 8, 14, 4: the plate's icon: its first flash, red pressed too far, under the cast bar.
+			Still() None() Row("Plate", "spell", "in")
+			r:Set("rangeIconPlateRed", true)
+			ns.RangeMarksNewTarget()
+			RH.Fake(false) Fresh(0.8)
+			RH.Fake(true)
+			local flash = false
+			for _ = 1, 10 do
+				r:Sleep(0.03)
+				local up = ns.rangeMarkBoxes.Plate and ns.rangeMarkBoxes.Plate.icons[1]
+				flash = flash or up and up.burst and up.burst:IsVisible() or false
+			end
+			r:Verdict(flash, "8 When in range: the icon flashes the first time")
+			Row("Plate", "spell", "pressout")
+			-- (Too far whatever your distance: the press asks through the stand-in too.)
+			RH.Fake(false) Fresh()
+			RH.Press("UNIT_SPELLCAST_FAILED", ns.RangeHintChosenSpell("Plate"))
+			r:Sleep(0.15)
+			local up = ns.rangeMarkBoxes.Plate and ns.rangeMarkBoxes.Plate.icons[1]
+			local ir, ig = 1, 1
+			if up then ir, ig = up.art:GetVertexColor() end
+			local held = RH.Places().Plate
+			r:Log(("14 press: spell %s, why %s, shown %s"):format(tostring(ns.RangeHintChosenSpell("Plate")), tostring(held.why), tostring(held.show)))
+			r:Verdict(up and up:IsVisible() and ir > 0.8 and ig < 0.4, ("14 pressed too far: red (%.2f %.2f)"):format(ir, ig))
+			r:Set("rangeSpotPlate", "below")
+			Row("Plate", "spell", "always")
+			Fresh()
+			local setup = _G.NamePlateSetupOptions or {}
+			local tall = (setup.castBarHeight or 0) + (setup.castBarToHealthBarSpacing or 0) + (setup.spellNameInsideCastBar and 0 or setup.castIconHeight or 0)
+			local okP, _, _, _, _, y = pcall(function() return ns.rangeMarkBoxes.Plate:GetPoint(1) end)
+			r:Log(("4 below: the game's cast bar %.1f tall in all, ours %s under, nameplateSize %s"):format(tall, tostring(okP and y), tostring(GetCVar("nameplateSize"))))
+			if okP and type(y) == "number" and not (issecretvalue and issecretvalue(y)) then
+				r:Verdict(y <= -math.max(18, tall * 0.5) and tall > 0, "4 Below: under the cast bar's room")
+			end
+			r:Shot("4 Below: the icon under the nameplate", { before = 0 })
+			RH.Fake(nil)
+			RH.FakeSteps(nil)
+		end },
 		{ key = "walkin", title = "walk up to an enemy from far, then hit it: Distance and a set range",
 			needs = "an enemy over 45 yards away you can walk up to and fight", run = function(r)
 			local RH, Y = ns.RangeHint, ns.RangeYards

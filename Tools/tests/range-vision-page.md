@@ -24,6 +24,7 @@ Test: Dev/RangeHintTest.lua, steps onepage, newlooks, walkin. Offline: Tools/off
 | P17 | A flipbook burst stopped at 0.28 s with SetAlpha(0): does it stay on screen (the shot shows its picture 12 of 30 on a red icon)? | forever | NO: gone both ways. So why the player saw it is NOT known; 25,000 random steps offline on the old code never had sparks on a red icon; v2.1.75-78 have the same code. Next: ask if it stayed or was a blink, and for a /cine log | q5f2d |
 | P18 | The icon and distance clear of the plate's own icons (built 2026-12-28): Above over the debuffs and centered crowd control, Right past crowd control, Left past marker, elite mark and buffs; with none up where they were | forever | YES: Above moves up by itself as a debuff and a root land, with Name in bar and with the game's layout; Left clear. Right hangs past the crowd control row, its room left free, but the root's icon itself wasn't there in the shot (still in the debuffs' row, the layout switched a moment before). Left past real buffs not seen (none up) | q9251, q0c35 |
 | P19 | P18 on retail, and a stunned player's icon on the right | retail | open; offline only | platerows on retail; a stunned player in a duel |
+| P20 | The audit's 14 fixes (2026-12-28): the beacon and arrows really hang past the game's own rows and follow the Layout tab; an icon holds still through a real fade; Below clears the cast bar; claws, arrivals, edge color, off and on, flash and red as built | forever | YES but the Layout tab (its switch was off in that game; proven offline through its real code, rangelayoutreal.lua). The edge's own school color matched, but both rows had the same color there: told apart offline only | q508f |
 | P9 | The page's picture: room around the target frame, its marks can be dragged | both | YES, handle up on both pages; a real hand not tried (offline: rangepage.lua) | q3dd3 |
 
 ## Plan tree
@@ -57,6 +58,7 @@ Test: Dev/RangeHintTest.lua, steps onepage, newlooks, walkin. Offline: Tools/off
 | 6 | 2026-12-28 | q5f2d Forever, twoicons (14 pass, 0 errors), its six shots opened | P13-P17 | nothing for this step. Retail not run |
 | 7 | 2026-12-28 | q9251 Forever, platerows (4 pass, 1 fail, 0 errors), its four shots opened | half of P18 | the user's saved layout wasn't read before queueing: it has Name in bar. Now in rangeplaterows.lua with a scan of what the pages hang parts on |
 | 8 | 2026-12-28 | q0c35 Forever, platerows (6 pass, 0 errors), its five shots opened | P18 | nothing for Forever. P19 retail not run |
+| 9 | 2026-12-28 | q508f Forever, auditfixes (14 pass, 1 fail, 0 errors), its four shots opened | P20 | 6: the test turned on the Layout tab but not Nameplates' style over it, so no layout applied; not run again, proven offline |
 
 After run 2: on retail the marks sat a bar too high, on the next plate: the name is inside the bar there. The first fix failed (run 3, P10).
 
@@ -64,3 +66,8 @@ After run 2: on retail the marks sat a bar too high, on the next plate: the name
 - Broke: the plate's layout was taken as the game's; the user's has Name in bar, which hangs the debuffs on `healthBar`.
 - Unknown: Above over debuffs and centered crowd control moving by itself (user's layout); Above over the name and Right past crowd control (the game's layout); retail; a stunned player's icon.
 - Covers: platerows does both layouts in one go, with a debuff and a root. Not retail (P19, its own run) nor a stunned player (needs a duel; offline only).
+
+## Reevaluation before run 9
+- Broke: nothing in game; the replay did twice: the press step needed you far from the enemy, and the layout step compared the saved layout with itself (none is saved now). Both set by the test now.
+- Unknown: P20. Offline has no real rows, fades or cast bar sizes.
+- Covers: all 14 in one step, one pull. Not: 13's Show in itself (same rule as 3, offline), a cast bar on screen (its size is read), retail (same code, offline only).

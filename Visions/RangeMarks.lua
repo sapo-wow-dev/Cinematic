@@ -115,6 +115,7 @@ end
 
 -- The pieces -----------------------------------------------------------------------------------------------------------
 local boxes = {} -- [family] = its holder, its icons and its words
+local Draw -- (below)
 local function Fade(frame)
 	local up, down = frame:CreateAnimationGroup(), frame:CreateAnimationGroup()
 	local a = up:CreateAnimation("Alpha")
@@ -125,7 +126,10 @@ local function Fade(frame)
 	b:SetFromAlpha(1)
 	b:SetToAlpha(0)
 	b:SetDuration(0.2)
-	down:SetScript("OnFinished", function() frame:Hide() end)
+	down:SetScript("OnFinished", function()
+		frame:Hide()
+		if frame.at then Draw() end -- (an icon: its place in the line is free now)
+	end)
 	frame.up, frame.down = up, down
 end
 local function Put(frame, on, now) -- (now: no fade)
@@ -269,7 +273,7 @@ local function BoxOf(family)
 	box:SetSize(1, 1)
 	box:EnableMouse(false)
 	box:Hide()
-	box.icons, box.words = {}, {}
+	box.icons, box.words, box.was = {}, {}, {} -- (was: [row] = its last answer about this target)
 	boxes[family] = box
 	if family == "Frame" then box:SetFrameLevel(parent:GetFrameLevel() + 20) end -- (over the portrait, set on it)
 	return box
@@ -342,7 +346,8 @@ local function Watch(frame, plate, a, b)
 	if b then pcall(ns.TimedHookScript, "Visions/RangeMarks.lua", frame, b, RowChanged) end
 end
 -- What the marks hang on instead of the bar, how far off it, and how much higher they stand for it; nil: the bar, as ever.
-local function PlateRow(plate, side, box)
+-- (box: a frame of ours, for its scale; gap: what they leave over the bar with no row there.)
+local function PlateRow(plate, side, box, gap)
 	local uf = plate.UnitFrame
 	local auras = uf and uf.AurasFrame
 	if not auras or Read(auras, "IsShown") == false then return nil end
@@ -356,7 +361,10 @@ local function PlateRow(plate, side, box)
 		local mine, its = Read(box, "GetEffectiveScale"), Read(row, "GetEffectiveScale")
 		local scale = mine and its and mine > 0 and its / mine or 1
 		local more = math.max(0, (crowd or 0) - tall) * scale
-		return row, more + ROW_GAP, math.max(0, tall * scale + more + ROW_GAP - box.gap)
+		-- (The game's own gap under the row, a setting of its nameplates.)
+		local cvar = _G.NamePlateConstants and _G.NamePlateConstants.DEBUFF_PADDING_CVAR
+		local pad = cvar and tonumber(GetCVar(cvar)) or 0
+		return row, more + ROW_GAP, math.max(0, (tall + pad) * scale + more + ROW_GAP - gap)
 	elseif side == "right" then
 		local level = Beside("level", 1, true)
 		local crowd, stun = auras.CrowdControlListFrame, auras.LossOfControlFrame
@@ -374,6 +382,29 @@ local function PlateRow(plate, side, box)
 		if uf.ClassificationFrame then return uf.ClassificationFrame, 10, 0 end
 	end
 end
+-- The same for the looks on the plate (Visions/RangeLooks.lua): how much higher the beacon stands over your debuffs; what each
+-- arrow hangs on past the bar's end (nil: the bar), and how far in it goes there. (2026-12-28: they lay on those icons.)
+-- Cost: asked as they're hung on a plate, and when one of its rows changes size.
+function ns.RangePlateOver(plate, holder)
+	return (select(3, PlateRow(plate, "above", holder, ROW_GAP))) or 0
+end
+function ns.RangePlateEnd(plate, side, holder)
+	local row, off = PlateRow(plate, side, holder, ROW_GAP)
+	if not row then return nil, 0 end
+	local buffs = side == "left" and plate.UnitFrame.AurasFrame.BuffListFrame
+	if buffs then Watch(buffs, plate, "OnSizeChanged") end
+	-- (Left, with nothing there: the empty row's own 6 off the bar taken back.)
+	return row, side == "left" and not (row == buffs and Holds(buffs, "GetWidth")) and 10 - off or 0
+end
+-- How far under the bar its cast bar reaches, 18 at least (the game's Medium; to 29 at Huge, more on a plate drawn bigger).
+local function CastBelow(box, bar)
+	local setup = _G.NamePlateSetupOptions
+	local tall = setup and tonumber(setup.castBarHeight)
+	if not tall then return 18 end
+	tall = tall + (tonumber(setup.castBarToHealthBarSpacing) or 2) + (setup.spellNameInsideCastBar and 0 or tonumber(setup.castIconHeight) or 0)
+	local mine, its = Read(box, "GetEffectiveScale"), Read(bar, "GetEffectiveScale")
+	return math.max(18, tall * (mine and its and mine > 0 and its / mine or 1))
+end
 local function PlatePlace(box)
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
 	if not plate or not (ns.Reachable and ns.Reachable(plate)) then return false end
@@ -384,7 +415,7 @@ local function PlatePlace(box)
 	box:ClearAllPoints()
 	box.gap = lift > 0 and 14 or 6 -- (clear of the name: at 6 they touched it, run q1a6a)
 	local side, ok = spot.side
-	local row, off, over = PlateRow(plate, side, box)
+	local row, off, over = PlateRow(plate, side, box, box.gap)
 	if row then
 		if side == "above" then
 			ok = pcall(box.SetPoint, box, "LEFT", bar, "LEFT") and pcall(box.SetPoint, box, "RIGHT", bar, "RIGHT")
@@ -399,7 +430,7 @@ local function PlatePlace(box)
 	box.row, box.off, box.over = row, off, over or 0
 	if row then -- (hung above)
 	elseif side == "above" then ok = pcall(box.SetPoint, box, "BOTTOM", bar, "TOP", 0, lift + box.gap)
-	elseif side == "below" then ok = pcall(box.SetPoint, box, "TOP", bar, "BOTTOM", 0, -18) -- (its cast bar between)
+	elseif side == "below" then ok = pcall(box.SetPoint, box, "TOP", bar, "BOTTOM", 0, -CastBelow(box, bar)) -- (its cast bar between)
 	elseif side == "left" then ok = pcall(box.SetPoint, box, "RIGHT", bar, "LEFT", -10, 0)
 	elseif side == "right" then ok = pcall(box.SetPoint, box, "LEFT", far, "RIGHT", 10, 0)
 	else ok = pcall(box.SetPoint, box, "CENTER", bar, "CENTER", spot.x, spot.y) end
@@ -424,6 +455,13 @@ local markSwipe
 local stats = { draws = 0, ticks = 0 }
 ns.rangeMarksStats = stats -- (the speed bench)
 
+-- Under you's first icon, Range Hint's own mark, is on screen: due and its Show in here, or still fading. (The rest stand
+-- beside it till it's gone; it was till it was no longer due: they jumped onto it as it faded, 2026-12-28.)
+local function MarkUp()
+	local state, first = ns.RangeState, rows.You.spells[1]
+	return first ~= nil and first == state.markRow and (state.markUp or state.out and ns.RangeVisionHere(first)) and true or false
+end
+
 -- One family's row of icons and its line of words. Gives how high it stands (the plate's beacon goes over it).
 local function DrawFamily(family, foe, here)
 	local r = rows[family]
@@ -435,7 +473,9 @@ local function DrawFamily(family, foe, here)
 	local old = boxes[family]
 	if not box then
 		if old then
-			for _, icon in ipairs(old.icons) do Put(icon, false, true) Glow(icon, false) end
+			-- (pairs, here and below: a row whose icon was never made, Under you's first always, is a hole that ended ipairs. The
+			-- icons after it stayed up, and faded out on the next enemy: B284, 2026-12-28.)
+			for _, icon in pairs(old.icons) do Put(icon, false, true) Glow(icon, false) end
 			for _, words in ipairs(old.words) do Put(words, false, true) end
 			old:Hide()
 			old.plate = nil
@@ -460,14 +500,13 @@ local function DrawFamily(family, foe, here)
 		end
 		if icon then
 			if show then
-				up = up + 1
-				icon.at = up
 				if icon.spell ~= pl.spell then
 					icon.spell = pl.spell
 					icon.art:SetTexture(Icon(pl.spell))
 				end
 				icon:SetSize(size, size)
-				local far = red and pl.reaches == false
+				-- (An attack pressed too far: its row has no answer of its own.)
+				local far = red and (pl.reaches == false or pl.onPress and pl.when == "pressout") or false
 				if icon.far ~= far then
 					icon.far = far
 					if far then icon.art:SetVertexColor(RED[1], RED[2], RED[3]) else icon.art:SetVertexColor(1, 1, 1) end
@@ -481,18 +520,26 @@ local function DrawFamily(family, foe, here)
 				cooldowns = cooldowns or cools and true or false
 			end
 			Put(icon, show)
-			-- (Come into range, up already: the ready glow. A new target: never.)
-			if show and pl.reaches == true and icon.was == false then Glow(icon, true) end
+			-- (One fading out keeps its place till it's gone: the others slid over it.)
+			if icon:IsShown() then
+				up = up + 1
+				icon.at = up
+			end
+			-- (Come into range: the ready glow. A new target: never.)
+			if show and pl.reaches == true and box.was[slot] == false then Glow(icon, true) end
 			if not show or pl.reaches == false then Glow(icon, false) end
-			-- (An empty answer on the way in: still out before it, so it flashes.)
-			if pl.reaches ~= nil then icon.was = pl.reaches end
 		end
+		-- (An empty answer on the way in: still out before it, so it flashes. Kept by its row: an icon first made as it comes into
+		-- range had no answer before, and no flash.)
+		if pl.reaches ~= nil then box.was[slot] = pl.reaches end
 	end
-	for i = #r.spells + 1, #box.icons do Put(box.icons[i], false, true) end
+	for i, icon in pairs(box.icons) do
+		if i > #r.spells then Put(icon, false, true) Glow(icon, false) end
+	end
 	local step = size + GAP
 	for i = 1, #r.spells do
 		local icon = box.icons[i]
-		if icon and icon.on then
+		if icon and icon:IsShown() then
 			icon:ClearAllPoints()
 			if side then
 				local point, x, y = ns.RangeIconAt(side, icon.at, up, size, step)
@@ -536,6 +583,8 @@ local function DrawFamily(family, foe, here)
 			if side then
 				local point, x, y = ns.RangeWordsAt(side, up, size, step)
 				line.text:SetPoint(point, box, side ~= "on" and side ~= "free" and point or "CENTER", x, y)
+			-- (Under the first icon, as the page's picture has it: it was beside it, on it when long.)
+			elseif MarkUp() then line.text:SetPoint("TOP", _G.CinematicRangeHint, "BOTTOM", 0, -4)
 			else line.text:SetPoint("TOP", box, "BOTTOM", 0, up > 0 and -size / 2 - 4 or 6) end
 		end
 		Put(line, from ~= nil)
@@ -550,7 +599,7 @@ local function PlaceYou()
 	local box = boxes.You
 	local frame = _G.CinematicRangeHint
 	if not (box and frame) then return end
-	local beside = #rows.You.spells > 0 and ns.RangeState.out and rows.You.spells[1] == ns.RangeState.markRow
+	local beside = MarkUp()
 	-- (Past the mark by half an icon and the gap, its dark edge clear too.)
 	local off = beside and (box.size or PX.You) / 2 + GAP + 1 or 0
 	if box.beside == beside and box.off == off then return end
@@ -600,7 +649,7 @@ local function Hear(event, on)
 	if on then pcall(events.RegisterEvent, events, event) else events:UnregisterEvent(event) end
 end
 local drawnAny = false
-local function Draw()
+function Draw()
 	if not any and not drawnAny then return end
 	stats.draws = stats.draws + 1
 	drawnAny = any
@@ -625,15 +674,17 @@ end
 ns.RangeMarksKick = Draw
 -- One of the plate's rows changed: placed again only if that moves the marks (one more debuff in the row doesn't).
 function RowChanged(frame)
+	if ns.RangeLooksRow then ns.RangeLooksRow(rowPlate[frame]) end -- (the beacon and the arrows)
 	local box = boxes.Plate
 	if not (box and box.plate and box:IsShown()) or rowPlate[frame] ~= box.plate then return end
-	local row, off, over = PlateRow(box.plate, spots.Plate.side, box)
+	local row, off, over = PlateRow(box.plate, spots.Plate.side, box, box.gap)
 	if row == box.row and math.abs((off or 0) - (box.off or 0)) < 0.5 and math.abs((over or 0) - box.over) < 0.5 then return end
 	box.plate = nil
 	Draw()
 end
 -- (The Layout tab moved something: the marks placed again.)
 function ns.RangePlateMoved()
+	if ns.RangeLooksPlateMoved then ns.RangeLooksPlateMoved() end
 	if not (boxes.Plate and boxes.Plate.plate) then return end
 	boxes.Plate.plate = nil
 	Draw()
@@ -662,10 +713,8 @@ function ns.RangeMarksNewTarget()
 		local box = boxes[family]
 		if box then
 			box.plate = nil
-			for _, icon in ipairs(box.icons) do
-				icon.was = nil
-				Glow(icon, false)
-			end
+			wipe(box.was)
+			for _, icon in pairs(box.icons) do Glow(icon, false) end
 		end
 	end
 end
@@ -686,7 +735,7 @@ ns.TimedSetScript("Visions/RangeMarks.lua", events, "OnEvent", function(_, event
 	if event == "SPELL_UPDATE_COOLDOWN" then
 		for _, family in ipairs(FAMILIES) do
 			local box = boxes[family]
-			for _, icon in ipairs(box and box.icons or {}) do
+			for _, icon in pairs(box and box.icons or {}) do
 				if icon.on and icon.swipe and Get(family, "cooldown") then SetCooldown(icon.swipe, icon.spell) end
 			end
 		end

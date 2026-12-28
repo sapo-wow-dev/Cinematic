@@ -587,7 +587,7 @@ function A.Claws(rig, st, on, dt, alpha, r, g, b)
 	local claw = Extra(rig, "claw")
 	local due = on and kit.TargetOf(st, "Claws") > 0
 	if not due then st.clawDone = nil end
-	if due and not st.clawDone then
+	if due and not st.clawDone and alpha > 0 then -- (hidden by its Show in: not played yet)
 		st.clawDone, st.claw = true, 0
 	elseif st.claw then
 		st.claw = st.claw + dt

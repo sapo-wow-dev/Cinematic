@@ -118,7 +118,7 @@ ns.RANGE_LOOK_CHOICES, ns.RANGE_LOOK_TICKS = CHOICES, TICKS
 -- (the base row, then its copies in the order added) whose choice is that look;
 -- its range, When, keep time and Show in are that row's. One table: this file
 -- is near Lua's 200 locals.
-local COPY = { slots = {}, of = {}, key = {}, base = {}, row = {}, -- (row: [style id] = the row that holds its look)
+local COPY = { slots = {}, of = {}, key = {}, base = {}, pressed = {}, row = {}, -- (pressed: [row] = the attack pressed) (row: [style id] = the row that holds its look)
 	youA = { Trail = 1, Reticle = 1, RippleYou = 1, March = 1, Halo = 1, Cone = 1 }, edgeA = { Vignette = 1, Letterbox = 1 },
 	clickA = { Click = 1, ClickRing = 1 },
 	plateA = { Brackets = 1, Arrows = 1, Beacon = 1, Claws = 1 },
@@ -644,6 +644,12 @@ ns.RangeLookStyle = function(id, field) return Read(KEY[id][field]) end
 -- A look's color: its own, or the mark's (r, g, b).
 local function LookColor(id, r, g, b)
 	if S(id, "Own") then return S(id, "R") or r, S(id, "G") or g, S(id, "B") or b end
+	-- (By the spell's school: its own row's spell, a press's the attack pressed. It was Under you's icon's for all of them, and
+	-- none as the target was dropped: the color flipped as they faded, 2026-12-28.)
+	if ns.RangeHintLook and ns.RangeHintLook.rangeHintColorBy == "school" and ns.RangeHintChosenSpell then
+		local row = COPY.row[id]
+		return ns.RangeHintMarkColor(COPY.pressed[row] or ns.RangeHintChosenSpell(row))
+	end
 	return r, g, b
 end
 local function Num(id, field, low, high)
@@ -1824,6 +1830,8 @@ local function DrawArrows(rig, st, alpha, r, g, b, outNow, on)
 	out, w, a = ns.RangeArrive.Arrows(rig, st, out, w, a, cr, cg, cb)
 	grow = 1 + (grow - 1) * (1 - (st.m.Arrows or 0))
 	h = h * (plain > 0 and w < plain and 1 + 0.23 * (1 - w / plain) or 1)
+	-- (Past the plate's own icons there, crowd control on the right, marker, elite mark and buffs on the left: Rows, below.)
+	local rows = rig.live and rig.rows or NONE
 	for i, t in ipairs(ends) do
 		local sx = i == 1 and -1 or 1
 		if art and rig.endsArt ~= art then
@@ -1833,8 +1841,11 @@ local function DrawArrows(rig, st, alpha, r, g, b, outNow, on)
 		t:ClearAllPoints()
 		t:SetSize(w * grow, h * grow)
 		if i == 1 then
-			t:SetPoint("RIGHT", rig.plate, "LEFT", -out, 0)
-		else
+			-- (Refused by the game: the bar, as with no icons there.)
+			if not (rows.left and pcall(t.SetPoint, t, "RIGHT", rows.left, "LEFT", rows.inLeft - out, 0)) then
+				t:SetPoint("RIGHT", rig.plate, "LEFT", -out, 0)
+			end
+		elseif not (rows.right and pcall(t.SetPoint, t, "LEFT", rows.right, "RIGHT", out, 0)) then
 			t:SetPoint("LEFT", rig.plate, "RIGHT", out, 0)
 		end
 		ns.RangeArrive.ToneArt(t, st, "Arrows", tint, cr, cg, cb)
@@ -1885,9 +1896,10 @@ local function DrawBeacon(rig, st, alpha, r, g, b, outNow, on)
 	t:ClearAllPoints()
 	t:SetSize(w, h)
 	-- (Over the unit, not the holder's middle: PlacePlate's mid. The top still the holder's.)
-	-- (And over the icons and the distance there: Visions/RangeMarks.lua.)
-	t:SetPoint("BOTTOM", rig.mid, "TOP", rig.midX or 0,
-		rise + (rig.beaconLift or 0) + (rig.plateLift or 0) + (rig.live and ns.rangeMarksUp or 0))
+	-- (And over the icons and the distance there, Visions/RangeMarks.lua, which clear your debuffs; with none, over the debuffs.)
+	local marks = rig.live and ns.rangeMarksUp or 0
+	if marks == 0 and rig.live and rig.rows then marks = rig.rows.over end
+	t:SetPoint("BOTTOM", rig.mid, "TOP", rig.midX or 0, rise + (rig.beaconLift or 0) + (rig.plateLift or 0) + marks)
 	ns.RangeArrive.ToneArt(t, st, "Beacon", tint, cr, cg, cb)
 	t:SetAlpha(a * alpha * Num("Beacon", "Alpha", 0, 1))
 	-- (Its motion plays on while it lands and fades, stopped once it's gone:
@@ -3206,6 +3218,32 @@ function YouArt.MidShift(plate)
 	if not (okU and okP) or (issecretvalue and (issecretvalue(us) or issecretvalue(ps))) then return -dx end
 	return ps > 0 and -dx * us / ps or -dx
 end
+-- The plate's own icons the arrows and the beacon clear (Visions/RangeMarks.lua's rows). Gives whether that moved anything.
+function COPY.Rows(plate)
+	local rows = rig.rows
+	if not rows then
+		rows = { over = 0, inLeft = 0 }
+		rig.rows = rows
+	end
+	local over, left, inLeft, right = 0, nil, 0, nil
+	if active.rangeLookBeacon and ns.RangePlateOver then over = ns.RangePlateOver(plate, rig.plate) end
+	if active.rangeLookArrows and ns.RangePlateEnd then
+		left, inLeft = ns.RangePlateEnd(plate, "left", rig.plate)
+		right = ns.RangePlateEnd(plate, "right", rig.plate)
+	end
+	if rows.left == left and rows.right == right and rows.inLeft == inLeft and math.abs(rows.over - over) < 0.5 then return false end
+	rows.over, rows.left, rows.inLeft, rows.right = over, left, inLeft, right
+	return true
+end
+-- (One of a plate's rows changed size; the Layout tab moved something.)
+function ns.RangeLooksRow(plate)
+	if plate and plate == plateOf and COPY.Rows(plate) then Kick() end
+end
+function ns.RangeLooksPlateMoved()
+	if not plateOf then return end
+	plateOf = nil
+	Kick()
+end
 -- Hangs the screen's holder on the target's plate; false with none (or locked).
 local function Hang()
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
@@ -3235,6 +3273,7 @@ local function Hang()
 	-- beacon-*-live. The name's height read once per hang: a size can be read
 	-- (rule forever.plate.health-fill-look); hidden, secret or none: none.)
 	rig.beaconLift = YouArt.NameLift(plate)
+	COPY.Rows(plate)
 	return true
 end
 -- Whether the target's name is inside its bar: Cinematic's Name in bar, or the game's Modern and Block. (From the settings: a
@@ -3613,6 +3652,7 @@ local function Draw(elapsed)
 			if (pl.stepsMax or 0) > 0 then live.maxStepsOf[place] = pl.stepsMax end
 		end
 		live.targetOf[place] = target
+		if pl and pl.onPress then COPY.pressed[place] = pl.spell or COPY.pressed[place] else COPY.pressed[place] = nil end
 	end
 	-- (Under you's, for what's read as one: the reticle, the ripple's pulse,
 	-- the halo, the tests.)
@@ -3634,7 +3674,8 @@ local function Draw(elapsed)
 			isIn = pl.reaches == true and not pl.kept
 		end
 		if isIn ~= nil then
-			if isIn and live.wasInOf[place] == false then Arrive(live, place) end
+			-- (A look for going out has nothing to play coming in: it flashed up there, 2026-12-28.)
+			if isIn and live.wasInOf[place] == false and (demo or pl.when ~= "leave") then Arrive(live, place) end
 			live.wasInOf[place] = isIn
 		elseif not hasTarget then
 			live.wasInOf[place] = nil
@@ -3663,9 +3704,12 @@ local function Draw(elapsed)
 	if plateActive and foe and Hang() then -- (the Test too: never on a friend's plate)
 		rg.plate:Show()
 		DrawPlate(rg, live, Act, pa, r, g, b, po)
-	elseif rg.plate:IsShown() then
-		rg.plate:Hide()
-		StopMotions(rg)
+	else
+		if rg.plate:IsShown() then
+			rg.plate:Hide()
+			StopMotions(rg)
+		end
+		live.claw, live.clawing = nil, false -- (a slash cut short: over)
 	end
 	-- (Only for the live enemy it shows, as the plate's: a friend or a corpse
 	-- targeted, its portrait is its own at once, not faded back.)
@@ -3781,7 +3825,9 @@ function Wake()
 	ComputeActive()
 	if Listen then Listen() end
 	if needSteps ~= hadSteps and ns.RangeHintRecheck then ns.RangeHintRecheck() end
-	if not anyActive and not breathedOut and not leanSaved and not demoAt then
+	-- (The camera still on its way back, or its lean's settings still ours: the looks are over all the same. Kept, one that was up
+	-- flashed as Range Vision came on again, with no target: 2026-12-28.)
+	if not anyActive and not demoAt then
 		SelfHighlight(false) -- (every look off: yours back)
 		YouArt.FrameOff(YouArt.frame)
 		running = false
@@ -3805,6 +3851,9 @@ function Wake()
 		live.rippleQueued = false
 		live.wasIn,live.reticle, live.rippleYou, live.pulseIn = nil, 0, 0, 0
 		live.retTop, live.retLock, live.retLockV, live.retGlow = 0, 0, 0, 0
+		live.claw, live.clawDone, live.clawing = nil, nil, false
+		plateOf = nil
+		Kick() -- (only for the camera's way back)
 		return
 	end
 	plateOf = nil -- (hung again: a new target's plate)
@@ -3818,10 +3867,21 @@ function Wake()
 end
 ns.RangeLooksRefresh = Wake
 -- Another target: no side of the range to have come in from (RangeHint.lua's
--- NewTarget), so no arrival plays for an enemy already in range.
+-- NewTarget), so no arrival plays for an enemy already in range. One still playing on the last enemy's plate or portrait ends
+-- there, and the claws are due again (2026-12-28: it played on on the new one, and the claws never did).
 function ns.RangeLooksNewTarget()
 	wipe(live.wasInOf)
 	live.wasIn, live.rippleQueued = nil, false
+	live.claw, live.clawDone, live.clawing = nil, nil, false
+	wipe(live.flashOf)
+	live.flash, live.flashFrame = 0, 0
+	for id in pairs(COPY.arrives) do
+		local base = COPY.base[PLACE_OF_STYLE[id]]
+		if live.arr[id] and (base == "Plate" or base == "Frame") then
+			live.arr[id], live.from[id] = nil, nil
+			if (live.hold[id] or 0) == 0 then live.m[id], live.tone[id] = nil, nil end
+		end
+	end
 end
 -- (Range Hint's slow watch: with a settings window open every quarter
 -- second, else once a second: settings read afresh, the looks drawn once.)

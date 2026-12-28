@@ -604,7 +604,7 @@ function ns.MakeRangeStage(picture, how)
 			local pl = slots[i]
 			if pl.reaches ~= nil and not ns.RANGE_PRESS_WHEN[pl.when] then
 				local isIn = pl.reaches and not pl.kept
-				if isIn and st.wasInOf[pl.slot] == false then D.Arrive(st, pl.slot) end
+				if isIn and st.wasInOf[pl.slot] == false and pl.when ~= "leave" then D.Arrive(st, pl.slot) end
 				st.wasInOf[pl.slot] = isIn
 			end
 		end

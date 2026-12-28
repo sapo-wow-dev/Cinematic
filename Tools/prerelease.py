@@ -259,6 +259,21 @@ def changed_since(ref):
         return None
 # Offline tests of one fixed bug each, PASS/FAIL per check (any FAIL line fails it).
 OFFLINE_TESTS = [
+    ("Range Vision: icons go with their target and row, forever", "Tools/offline/rangelefticonsmatrix.lua", "forever"),
+    ("Range Vision: icons go with their target and row, retail", "Tools/offline/rangelefticonsmatrix.lua", "retail"),
+    ("Range Vision: the beacon follows the Layout tab, same target", "Tools/offline/rangelayoutreal.lua", "forever"),
+    ("Range Vision: icons and distance in their place, forever",
+     "Tools/offline/rangeyouiconsmatrix.lua", "forever"),
+    ("Range Vision: icons and distance in their place, retail",
+     "Tools/offline/rangeyouiconsmatrix.lua", "retail"),
+    ("Range Vision: the beacon and arrows clear the nameplate's icons, forever",
+     "Tools/offline/rangeplatelooksmatrix.lua", "forever"),
+    ("Range Vision: the beacon and arrows clear the nameplate's icons, retail",
+     "Tools/offline/rangeplatelooksmatrix.lua", "retail"),
+    ("Range Vision: looks play when they should, in their own color, forever",
+     "Tools/offline/rangeplaytimematrix.lua", "forever"),
+    ("Range Vision: looks play when they should, in their own color, retail",
+     "Tools/offline/rangeplaytimematrix.lua", "retail"),
     ("Hover groups follow a layout picked in Edit Mode, yours left alone", "Tools/offline/layoutgroupsmatrix.lua"),
     ("Gamepad UI: every game setting Cinematic holds, in and out of fights, gives yours back",
      "Tools/offline/gamepadcvarsmatrix.lua"),
