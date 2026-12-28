@@ -1,0 +1,57 @@
+# version v1.64.5
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/FarmHUD.lua
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/Heat.lua
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/LootFeed.lua
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/MapMarkers.lua
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/OpenNote.lua
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/RouteMap.lua
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/Settings.lua
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/Tracker.lua
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/TrackerFX.lua
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/TravelMap.lua
+EnableMouse(false or a variable) in Blackthornes_Farmer/UI/Widgets.lua
+frame BlackthornesFarmerArrow
+frame BlackthornesFarmerEventFrame
+frame BlackthornesFarmerExportFrame
+frame BlackthornesFarmerFishKey
+frame BlackthornesFarmerFishNote
+frame BlackthornesFarmerFishingFrame
+frame BlackthornesFarmerFishingLure
+frame BlackthornesFarmerFishingLure*
+frame BlackthornesFarmerFrame
+frame BlackthornesFarmerGoalPicker
+frame BlackthornesFarmerGoalSpots
+frame BlackthornesFarmerGoals
+frame BlackthornesFarmerHUD
+frame BlackthornesFarmerHiddenFrame
+frame BlackthornesFarmerImportFrame
+frame BlackthornesFarmerLevelUp
+frame BlackthornesFarmerLootFeed
+frame BlackthornesFarmerLootTable
+frame BlackthornesFarmerMinimapButton
+frame BlackthornesFarmerMoveWindows
+frame BlackthornesFarmerNamePrompt
+frame BlackthornesFarmerNodeSparkle
+frame BlackthornesFarmerOpen
+frame BlackthornesFarmerRankUp
+frame BlackthornesFarmerRecap
+frame BlackthornesFarmerSaveFarm
+frame BlackthornesFarmerSkippedFrame
+frame BlackthornesFarmerTracker
+frame BlackthornesFarmerTrashCan
+frame BlackthornesFarmerXPBar
+frame BlackthornesFarmerXPCard
+frame BlackthornesFarmerZonePlacard
+frame BlackthornesFarmerZoneTarget
+frame BlackthornesMinimapButton
+frame BlackthornesMinimapMenu
+frame BlackthornesOneSettingsFrame
+frame BlackthornesOneWindow
+frame BlackthornesWhatsNewFrame
+partial mouse handling in Blackthornes_Farmer/UI/FoldWindow.lua
+partial mouse handling in Blackthornes_Farmer/UI/LootFeed.lua
+partial mouse handling in Blackthornes_Farmer/UI/MapMarkers.lua
+partial mouse handling in Blackthornes_Farmer/UI/Veil.lua
+sets CVar SoftTargetInteract
+sets CVar SoftTargetInteractRange
+sets CVar SoftTargetNameplateInteract

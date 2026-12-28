@@ -417,6 +417,7 @@ end
 -- at full (Classic Era's target highlight, a faint white over the bar, went
 -- solid white when let go at 1). [part frame] = alpha.
 local own = {}
+ns.platePartsKept.own = own -- (Support/BlackthornesFarmer.lua)
 
 -- (unitFrame: the one it's a part of, for the keeper's sweep; nil: found by
 -- its whole walk, every FULL_WALK seconds.)

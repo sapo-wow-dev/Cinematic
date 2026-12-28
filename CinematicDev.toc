@@ -74,6 +74,7 @@ Support\Platynator.lua
 Support\ThreatPlates.lua
 Support\BlizzThreatPlates.lua
 Support\BetterBlizzPlates.lua
+Support\BlackthornesFarmer.lua
 Support\HorizonSuite.lua
 Support\FlareUI.lua
 Support\FramesForever.lua
@@ -649,6 +650,7 @@ Dev\MikScrollingBattleText_ForeverSupportTest.lua
 Dev\PlatynatorSupportTest.lua
 Dev\BlizzThreatPlatesSupportTest.lua
 Dev\BetterBlizzPlatesSupportTest.lua
+Dev\BlackthornesFarmerSupportTest.lua
 Dev\StepsCheckTest.lua
 Dev\CraftCastProbeTest.lua
 Dev\PlateCascadeTest.lua

@@ -76,6 +76,7 @@ Support\Platynator.lua
 Support\ThreatPlates.lua
 Support\BlizzThreatPlates.lua
 Support\BetterBlizzPlates.lua
+Support\BlackthornesFarmer.lua
 Support\HorizonSuite.lua
 Support\FlareUI.lua
 Support\FramesForever.lua
