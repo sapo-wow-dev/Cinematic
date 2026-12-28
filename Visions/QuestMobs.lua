@@ -306,12 +306,14 @@ local function KillName(text)
 	if type(text) ~= "string" or not Known(text) then
 		return nil
 	end
-	local name = text:match("^(.-):%s*%d+%s*/%s*%d+")
+	-- (Forever puts the count first: "0/5 Troll Tribal Necklace", seen 2026-12-28.)
+	local name = text:match("^%s*%d+%s*/%s*%d+%s+(.-)%s*$") or text:match("^(.-):%s*%d+%s*/%s*%d+")
 	if not name then
 		return nil
 	end
-	-- (" slain", from the game's own "%s slain: %d/%d".)
-	local suffix = type(QUEST_MONSTERS_KILLED) == "string" and QUEST_MONSTERS_KILLED:match("^%%s(.-):")
+	-- (" slain", from the game's own "%s slain: %d/%d" or "%d/%d %s slain".)
+	local words = QUEST_MONSTERS_KILLED
+	local suffix = type(words) == "string" and (words:match("^%%s(.-):") or words:match("^%%d.-%%s(.+)$"))
 	if suffix and suffix ~= "" and name:sub(-#suffix) == suffix then
 		name = name:sub(1, -#suffix - 1) -- utf8: ascii (after an ASCII suffix)
 	end
@@ -486,6 +488,50 @@ looter:SetScript("OnEvent", function()
 	end
 end)
 
+-- The open item objectives QuestieDB knows the drops of, when it's on without Questie (Support/Questie.lua): made at the
+-- first ask after the log changes, a few entries. The item by its name in the log's words (the game's own name first).
+local dbDrops -- { { mobs = { [npcID] = true }, words }, ... }, or nil until needed
+local function DBDrops()
+	if dbDrops then return dbDrops end
+	dbDrops = {}
+	KillNames()
+	if not next(itemNames) then return dbDrops end
+	pcall(function()
+		local GetName = C_Item and C_Item.GetItemNameByID
+		for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+			local questID = ns.LogQuestID(i)
+			for _, item in ipairs(questID and ns.QuestieDBDrops(questID) or NO_OBJECTIVES) do
+				local name = GetName and GetName(item.id)
+				if not (name and itemNames[name]) then name = item.name end
+				if name and itemNames[name] then dbDrops[#dbDrops + 1] = { mobs = item.mobs, words = nameTexts[name] } end
+			end
+		end
+	end)
+	return dbDrops
+end
+
+local function FromQuestieDB(unit)
+	if not (ns.QuestieDBDrops and ns.AddonUp("QuestieDB")) or IsFriendly(unit) then return false end
+	local npcID = UnitNpcID(unit)
+	local first, second
+	for _, item in ipairs(npcID and DBDrops() or NO_OBJECTIVES) do
+		if item.mobs[npcID] then
+			if not first then first = item.words elseif item.words ~= first then second = second or item.words end
+		end
+	end
+	if not first then return false end
+	lineRead, lineRead2 = first, second
+	return true
+end
+
+-- Last, Questie, when it's in: it knows the mobs that drop a quest's items (Support/Questie.lua). Enemies only, as above.
+local function FromQuestie(unit)
+	if not (ns.QuestieMobObjective and ns.AddonUp("Questie")) or IsFriendly(unit) then return false end
+	local yes, words, words2 = ns.QuestieMobObjective(UnitNpcID(unit))
+	if yes then lineRead, lineRead2 = words, words2 end
+	return yes
+end
+
 local Read = ns.Profiled("Quest mob read", function(unit)
 	local ok, isPlayer = pcall(UnitIsPlayer, unit)
 	if not ok or not Known(isPlayer) or isPlayer then
@@ -502,7 +548,7 @@ local Read = ns.Profiled("Quest mob read", function(unit)
 			return true
 		end
 	end
-	return FromKillLog(unit)
+	return FromKillLog(unit) or FromQuestie(unit) or FromQuestieDB(unit)
 end)
 
 -- Whether a unit counts for a quest objective you haven't finished. fresh:
@@ -827,7 +873,13 @@ function listen.Forget()
 	barTexts = nil
 	doneTexts = nil
 	killNames = nil
+	dbDrops = nil
 	goals = nil
+end
+
+-- Questie has learned a quest's mobs (Support/Questie.lua): answers kept from before are read once more, SETTLE after.
+function ns.QuestMobsReadAgain()
+	settleAt = GetTime() + SETTLE
 end
 
 -- The burst, as an objective is done (questMarkBurst): the log's objectives now against the ones before, looked at once
@@ -1335,10 +1387,11 @@ function ns.DescribeQuestKills(unit)
 		learned[#learned + 1] = item
 	end
 	table.sort(learned)
-	return ("tooltip says=%s, kill log match=%s, drop match=%s (npc %s drops: %s), kill objectives: %s; item objectives:"
+	return ("tooltip says=%s, kill log match=%s, drop match=%s (npc %s drops: %s), questie=%s, questiedb=%s, kill objectives: %s; item objectives:"
 		.. " %s (%d quest texts); ignored (quest ready to hand in): %s"):format(
 		tostring(FromTooltip(unit)), tostring(FromKillLog(unit)), tostring(FromItemLog(unit)), tostring(UnitNpcID(unit)),
-		#learned > 0 and table.concat(learned, ", ") or "none known", #names > 0 and table.concat(names, ", ") or "none",
+		#learned > 0 and table.concat(learned, ", ") or "none known", tostring(FromQuestie(unit)),
+		tostring(FromQuestieDB(unit)), #names > 0 and table.concat(names, ", ") or "none",
 		#items > 0 and table.concat(items, ", ") or "none", #itemTexts,
 		#done > 0 and table.concat(done, ", ") or "none")
 end

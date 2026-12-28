@@ -14,7 +14,14 @@
 -- off, Questie's nameplate icon still goes where ours would (PlateParts). Our
 -- quest item button steps aside for an item it has a button for
 -- (ns.QuestieItemButton).
-local _, ns = ...
+--
+-- Mobs the game and our learned drops say nothing about (Troll Necklace
+-- Bounty's trolls): Quest Vision asks Questie last (ns.QuestieMobObjective),
+-- so our mark and its progress show there too. Asked live, none of its data
+-- kept or shipped. With only its database on (QuestieDB, an addon of its own),
+-- that is asked instead, by the call it has for other addons
+-- (ns.QuestieDBDrops).
+local ADDON_NAME, ns = ...
 local _, _, C_Timer = ns.TimedFile("Support/Questie.lua")
 local L = ns.L
 
@@ -107,7 +114,87 @@ function ns.QuestieItemButton(itemID)
 	return false
 end
 
+-- Whether Questie knows the mob for an objective of yours not done yet, and
+-- that objective's words in your quest log (then a second one's, if it has
+-- two): true, words, words2, or false. By its list of objectives per mob, as
+-- its own nameplate icon goes (lookupByKey: { questId, objective } each), not
+-- its tooltip's lines: those have your party's objectives too. What's done is
+-- the quest log's say; an objective of its own making (a source item: no
+-- Update, or an Index past the log's) isn't one of the log's, so not counted.
+function ns.QuestieMobObjective(npcID)
+	local loader = _G.QuestieLoader
+	local read = C_QuestLog and C_QuestLog.GetQuestObjectives
+	if not (loader and npcID and read) then return false end
+	local ok, found, words, words2 = pcall(function()
+		local byKey = loader:ImportModule("QuestieTooltips").lookupByKey
+		local any, first, second = false, nil, nil
+		for _, entry in pairs(byKey and byKey["m_" .. npcID] or {}) do
+			local theirs = entry.objective
+			local index = theirs and theirs.Update and not theirs.IsSourceItem and not theirs.IsRequiredSourceItem and theirs.Index
+			local objectives = index and not ns.QuestDone(entry.questId) and read(entry.questId)
+			local mine = objectives and objectives[index]
+			if mine and not mine.finished then
+				local text = type(mine.text) == "string" and mine.text or nil
+				any = true
+				-- (In the words' order: pairs has none, and the ring's halves would swap.)
+				if text and (not first or text < first) then
+					first, second = text, first
+				elseif text and text ~= first and (not second or text < second) then
+					second = text
+				end
+			end
+		end
+		return any, first, second
+	end)
+	if not (ok and found) then return false end
+	return true, words, words2
+end
+
+-- The items a quest asks for and the mobs that drop each, by QuestieDB alone:
+-- { { id, name, mobs = { [npcID] = true } }, ... }, or nil. Only without
+-- Questie itself (its own list knows more), and not with Questie's support box
+-- off. An item over MOST_KINDS kinds of mob drop (Healing Potion: 644) is left
+-- out: near every mob would be marked. Its answers don't change in a session,
+-- so each quest's is asked once. (Contract 6: the first with GetLibQuestieDB.
+-- One it no longer supports gives no library, and it tells the player itself.)
+local MOST_KINDS = 100
+local database -- (its library, false if it gave none, nil until asked)
+local questDrops = {} -- [questID] = the list above, or false
+function ns.QuestieDBDrops(questID)
+	if not ns.AddonUp("QuestieDB") or ns.AddonUp("Questie") or ns.AddonSupportOffAtLoad("Questie") then return nil end
+	if database == nil then
+		local ok, lib = pcall(_G.GetLibQuestieDB or error, 6, ADDON_NAME)
+		database = ok and type(lib) == "table" and lib or false
+	end
+	if not database then return nil end
+	if questDrops[questID] ~= nil then return questDrops[questID] or nil end
+	local list = {}
+	pcall(function()
+		-- (objectives[3]: the items, { itemID, ... } each.)
+		local wanted = database.Quest.Get(questID, "objectives")
+		for _, item in pairs(wanted and wanted[3] or {}) do
+			local drops = database.Item.Get(item[1], "npcDrops")
+			if type(drops) == "table" and #drops > 0 and #drops <= MOST_KINDS then
+				local mobs = {}
+				for _, npcID in pairs(drops) do mobs[npcID] = true end
+				list[#list + 1] = { id = item[1], name = database.Item.Get(item[1], "name"), mobs = mobs }
+			end
+		end
+	end)
+	questDrops[questID] = #list > 0 and list or false
+	return questDrops[questID] or nil
+end
+
 ns.WhenAddonLoads("Questie", function()
+	-- (It learns a quest's mobs some seconds after login or taking the quest:
+	-- Quest Vision's kept answers are read once more after. A field set a call.)
+	local loader = _G.QuestieLoader
+	local okTips, tips = pcall(function() return loader:ImportModule("QuestieTooltips") end)
+	if okTips and type(tips) == "table" and type(tips.RegisterObjectiveTooltip) == "function" then
+		hooksecurefunc(tips, "RegisterObjectiveTooltip", function()
+			if ns.QuestMobsReadAgain then ns.QuestMobsReadAgain() end
+		end)
+	end
 	ns.FadeWithRow("quests", "quests", { "Questie_BaseFrame" })
 	-- With its tracker on, it hides the game's. In a fight the game can show
 	-- its tracker again, and Questie can't hide it till the fight's over, so
