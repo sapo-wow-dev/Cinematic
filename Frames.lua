@@ -12999,9 +12999,12 @@ ns.SetOnUpdate(padWatcher, ns.Profiled("Gamepad watch", function()
 		padHeld[index] = down or nil
 	end
 	if keepUp and not Fishing() then
+		-- (No wake: the bars are up already, and the pass comes again by itself
+		-- at the end time it last read (tickTables.WakeAt, "end: gamepad
+		-- reveal"), then reads this later one. Woken here, the whole pass ran
+		-- every tick the button was held. Fix card
+		-- Tools/audits/2026-12-28-gamepad-held-pass.md.)
 		padRevealUntil = ns.PadRevealEnd()
-		ns.framesWake = "gamepad held" -- (the frames' pass at once: Core.lua)
-		if ns.WakeTick then ns.WakeTick("gamepad held") end
 	end
 	padMoveHeld = moving
 end))
