@@ -311,6 +311,7 @@ local function TabTitle(tab, parent)
 	return tab.label
 end
 
+-- (state.line: its switch is on a line of a page, not the page's: Quality of Life's, B290.)
 local function SwitchRow(state, title, page, when, now, parentOff)
 	local reasons, status = {}, "ready"
 	if parentOff then
@@ -319,7 +320,7 @@ local function SwitchRow(state, title, page, when, now, parentOff)
 	elseif state.on == false then
 		status = "off"
 		reasons[1] = R("block", state.held and L["It's on, but a switch it's under is off"]
-			or L["Its Enable Page switch is off"], page)
+			or state.line and L["%s is off"]:format(title) or L["Its Enable Page switch is off"], page)
 	elseif now then
 		status = "on"
 		reasons[1] = R("on", now, page)
@@ -501,7 +502,7 @@ ns.WhyProvider("qol", "Quality of Life", nil, function()
 	local rows = { SwitchRow({ name = "Quality Settings" }, L["Quality of Life"], "Quality Settings", WHEN["Quality Settings"]) }
 	for _, name in ipairs(QOL_ROWS) do
 		if ns.QolPage(name) then
-			rows[#rows + 1] = SwitchRow({ name = name, on = not ns.PageSwitchOff(name) }, ns.PageLabel(name), name, WHEN[name])
+			rows[#rows + 1] = SwitchRow({ name = name, on = not ns.PageSwitchOff(name), line = true }, ns.PageLabel(name), name, WHEN[name])
 		end
 	end
 	return { { label = L["Quality of Life"], rows = rows, keepOrder = true } }
