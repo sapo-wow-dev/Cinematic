@@ -42,6 +42,39 @@
 
 Run 73 (qad30): 9/9 pass, 0 errors. The camera stayed in front after a craft (zoom 4.20 held), a second craft kept the same script (no new swing, no zoom change), a standing jump was seen by the JumpOrAscendStart hook (IsFalling true, no PLAYER_STARTED_MOVING) and the script went to its ending: zoom 5.91 then 9.00 three seconds later, the window back. Shots opened: in front, and behind and out after the jump. Runs 71 and 72 were cut short by test bugs (an unseen prompt; a stale jump check).
 
+## Far-out crafts (`farcam`, 2026-12-27)
+A player's two clips: the camera swings to the front but runs in past 4.2 yards, into first person from far out (and stays there for the rest of the craft), to about 1.5 yards from mid range. Our runs all began near 8 yards.
+Idea (offline only so far): the game keeps an ask going for its yards / the zoom speed set as it was asked, at whatever speed is set since. The script zoomer asks at 0.4, then raises the speed to 45. A scratch copy of the camera simulator with that rule: 28 and 39 yd end at 0.00 by about 1.25 s, 15 yd near 1, 8 yd at 3.1 to 4.2; asked every frame (as with the Shoulder Cam's height on) all end at 4.20 to 4.22. The stock simulator lands every one, so it can't show it.
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| F1 | Does an ask at 0.4 run past its yard once the speed is raised to 45? | forever | Not here: all four 1 yd asks landed in one frame, nothing left to run on. OPEN for an ask that glides (q2a1d and qf433 each had one 1 yd ask glide, others alike landed at once) | q86e8 |
+| F2 | Does the craft camera from 8, 15 and 38 yd run past 4.2, asked 10 times a second? | forever | NO in this run: 4.20 from all three | q86e8 |
+| F3 | Does it land from all three asked every frame? | forever | YES: 4.22, 4.20, 4.22. Safe, but not shown to cure the player's case | q86e8 |
+| F4 | Does the way back out land too? | forever | YES, within 0.02 yd | q86e8 |
+| F5 | What makes the game glide an ask instead of landing it at once? | forever | open: not size or speed alone. Known overshoots: running (q9012), mouse held (q4561) | - |
+
+Run q86e8 (2026-12-27): 18/18 pass, 0 errors, both shots right. Not reproduced here; the player's cause is not proven. Next: their `/cine debug zoomtrace` and `/cine log` right after it happens (asks against movement).
+
+### The safeguard and the every-frame zoom (2026-12-27, card Tools/audits/2026-12-27-zoom-too-close.md)
+Built: a script's, quest or chat camera's zoom in that runs in over half a yard past its goal is brought back out (ZoomGuard.lua CatchZoomIn, WatchZoomIn); scripts ask their zoom every frame. The `farcam` step now shoves the camera in on purpose.
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| G1 | Left alone from 15 and 38 yd, does it still stop at 4.2 with no false catch? | forever | YES: held 4.21, no catch. But the zoom itself came short: see G6 | qcb4b |
+| G2 | Shoved to about a yard mid path, as it settles and after it stopped: does the game bring it back to 4.2? | forever | YES: 4.19 / 4.20 / 4.18 (mid and end within a tenth of a second or two, after: about a second) | qcb4b |
+| G3 | Does your own scroll after it stay? | forever | YES: 4.20 to 2.70, stayed | qcb4b |
+| G4 | The quest cam's zoom shoved: back to its goal? | forever | YES: 1.00 back to 5.00 | qcb4b |
+| G5 | What does one zoom ask of ours cost? | forever | 0.011 ms (100 in 1.118 ms), our hooks included | qcb4b |
+| G6 | Asked every frame, do all the yards arrive? | forever | NO: 154 asks from 38 yd landed 1.93 short of 35.70 asked: a stop of ~0.5 s at 6.1, 4.2 only at 2.6 s, and the way back ended at 36.58 for 37.98. No rounding rule fits every zoom (exact, float32 cut, double cut tried): why is open. Fixed by asking again for what went missing (StepZoom, ZOOM_CHECK) | qcb4b |
+| G7 | With that: no stop on the way, there by about 1.6 s, back where it began, still caught when shoved? | forever | NO: from 38 yd one of two swings stood still 0.49 s at 5.9 (4.2 at 2.42 s) and both ways back ended short (36.46 and 36.87 for 37.98); from 15 yd right both ways, still caught when shoved | q7deb |
+| G8 | How does the loss go? | forever | A share of what's asked, 6 to 8 in a hundred at full speed (0.22 and 0.26 yd in a tenth of a second at 31 to 35 yd/s), from 15 yd about as much in all (0.73 of 11.5). The re-ask gave up over 0.17 to 0.19 a tenth: the fast stretch was left out | q7deb |
+| G9 | With up to 15 in a hundred asked again (taken back if it was only late): no stop in or out, back where it began? | forever | open (offline: zoomland's "share" and "bursts" fail on q7deb's code as the game did, pass now) | |
+
+### Reevaluation before run 4 of the zoom fix (after q86e8, qcb4b, q7deb)
+- Broke: q7deb's re-ask was right in the simulator only because its loss was a fixed fiftieth an ask; the game loses a share. q7deb also ran before the release audit's three fixes (saved view, Cinematic off mid-scene, scroll past a quest zoom's goal), which are offline only.
+- Unknown: does the game's loss stay within 15 in a hundred the whole way, in and out, from 38 yd; does the safeguard still catch a shove on the final code.
+- Covers: `farcam` answers both, and now watches the way back too, with the zoom and what was asked each tenth of a second, so a miss shows where. Not covered: why the game loses yards, retail, the player's own case (not reproduced).
+
+
 ## Reevaluation before run 80
 - Broke: nothing in game (run 79, `show`, 7 of 7, its shots right). The user (2026-12-24): `/cine debug craftsreal` should be the same show as `/cine debug crafts`, but each beat waits for a real craft.
 - Built: the recording uses the show's beats: all ten professions on any client (Inscription and Jewelcrafting too), the title card instead of the plain line, and each beat's skill-up, x3 or three items on the real craft. A finished craft moves on, a cancelled one repeats, the last ends it. The old plain text and its "Epic | 1 of n" words are gone. Offline: craftvision.lua ALL PASS both clients.

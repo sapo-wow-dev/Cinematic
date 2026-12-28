@@ -21,7 +21,7 @@ local HOLD_MAX = 60
 local CALM_RESET = 120   -- seconds without a trip before the hold is back to HOLD
 
 local guard = { holdUntil = 0, hold = HOLD, trips = 0, lastTripAt = -math.huge,
-	turns = {}, senders = {}, oursAt = -math.huge }
+	turns = {}, senders = {}, oursAt = -math.huge, asks = 0 }
 ns.zoomGuard = guard
 
 -- Held now: our zooms are refused.
@@ -35,7 +35,7 @@ end
 
 local function NoteOurs(who, name, amount)
 	local now = GetTime()
-	guard.oursAt = now
+	guard.oursAt, guard.asks = now, guard.asks + 1
 	-- (The watch asleep: on again now, from this zoom. Audit 2026-11-25.)
 	if not guard.watching and guard.frame then
 		guard.restart = true
@@ -236,6 +236,79 @@ local function Watch(_, elapsed)
 			end
 		end
 	end
+end
+
+-- Too close: a zoom in of ours never leaves you closer than where it was
+-- headed. The camera can run in past it, into your character even (two of a
+-- player's crafts, B249; what sets it off isn't known), and a zoom that asks
+-- only toward its path sat there till its script ended. RAN_IN yards past the
+-- goal, its asks inward stop and it's asked back out at a speed that then
+-- stays put, looked at again once it's still. (The speed goes first: raised
+-- under an ask already sent, that one can run on.) Goals of first person are
+-- left alone (nothing is closer), and so is a distance of yours, scrolled or
+-- a saved view, since the zoom started.
+-- z: the camera's zoomer (from, goal, t, T, asked, sent, startedAt, caught:
+-- nil as each zoom starts). True while it's being brought back.
+-- (Cost: a few compares a frame while a zoom of ours moves; a table and a log
+-- line or two only when one ran in.)
+local RAN_IN = 0.5
+local CATCH_STILL, CATCH_TRIES, CATCH_MAX, CATCH_TIMES = 0.25, 4, 6, 3 -- (times: a zoom that keeps running in is left at the third)
+local function YoursSince(t)
+	return (ns.lastPlayerZoomAt or 0) >= t or (ns.lastPlayerViewAt or 0) >= t
+end
+function ns.CatchZoomIn(z, zoom, who, cvar, send)
+	if YoursSince(z.startedAt) then return false end
+	local c = z.caught
+	if not c or c.done then
+		if z.goal >= z.from or zoom >= z.goal - RAN_IN or c and c.times >= CATCH_TIMES then return false end
+		c = { at = GetTime(), stirred = 0, last = zoom, tries = 0, times = (c and c.times or 0) + 1 }
+		z.caught = c
+		ns.Log("zoom", ("%s ran in past %.2f to %.2f: bringing it back out"):format(who, z.goal, zoom))
+	end
+	local now = GetTime()
+	if math.abs(zoom - c.last) > 0.002 then c.stirred = now end
+	c.last = zoom
+	if c.tries > 0 and now - c.stirred < CATCH_STILL and now - c.at < CATCH_MAX then return true end
+	local miss = z.goal - zoom
+	if math.abs(miss) < 0.05 or c.tries >= CATCH_TRIES or now - c.at >= CATCH_MAX then
+		-- (Its path is over too: nothing more of it to ask.)
+		c.done, z.t, z.asked = true, math.max(z.t, z.T), z.goal - z.from
+		ns.Log("zoom", ("%s back at %.2f after %d asks, %.1f sec"):format(who, zoom, c.tries, now - c.at))
+		return false
+	end
+	local speed = math.max(4, math.min(20, math.abs(miss) * 2.5))
+	if c.speed ~= speed then -- (refused, another camera has the view: asked again each frame, the setting not written again)
+		ns.SetHeldSpeed(who, cvar, speed)
+		c.speed, z.sent = speed, speed
+	end
+	local step = ns.ZOOM_ASK_STEP
+	if send(miss > 0 and "CameraZoomOut" or "CameraZoomIn", math.floor(math.abs(miss) / step + 0.5) * step) ~= false then
+		c.tries, c.stirred = c.tries + 1, now
+	end
+	return true
+end
+
+-- And after it's stopped: the game can still have zoom left to run as your
+-- speed comes back (the user, Quick Cams: "sometimes zoom out returns all the
+-- way in"). Looked at twice, then asked back out; not once you've scrolled or
+-- taken a saved view, or any camera of ours has zoomed since (counted, not
+-- timed: Cinematic turned off mid-scene zooms back in this same frame).
+-- (Cost: two timers and a closure per zoom in; nothing per frame.)
+function ns.WatchZoomIn(z, goal, who, send)
+	if not (C_Timer and C_Timer.After and GetCameraZoom) then return end
+	local from, asks, done = GetTime(), guard.asks, false
+	local function Look()
+		if done or z.moving or z.pending or guard.asks ~= asks or YoursSince(from) then return end
+		local zoom = GetCameraZoom()
+		local short = goal - zoom
+		if short < RAN_IN then return end
+		if send("CameraZoomOut", short) ~= false then
+			done = true
+			ns.Log("zoom", ("%s ran in past %.2f to %.2f after it stopped: asked back out"):format(who, goal, zoom))
+		end
+	end
+	C_Timer.After(2, Look)
+	C_Timer.After(3.5, Look)
 end
 
 local frame = CreateFrame("Frame")

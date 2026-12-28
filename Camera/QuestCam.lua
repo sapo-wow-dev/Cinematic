@@ -240,11 +240,12 @@ end
 local function Send(name, amount)
 	cam.sending = true
 	-- (The zoom's the Chat Cam's while it borrows it: see ns.QuestCamZoomTo.)
-	ns.CameraCall(name:find("Zoom") and cam.zoomBy or "quest", name, amount)
+	local sent = ns.CameraCall(name:find("Zoom") and cam.zoomBy or "quest", name, amount)
 	cam.sending = false
 	if not name:find("Zoom") then
 		Note(amount and ("%s(%.3f)"):format(name, amount) or name)
 	end
+	return sent
 end
 
 -- A speed setting put back (noted for the log).
@@ -472,6 +473,7 @@ local function StopZoom(restoreNow, why)
 	if zoomer.moving then
 		local zoom = LogZoomStop(why, restoreNow and "back at once" or "easing back")
 		zoomer.watch = { from = zoom, at = GetTime(), last = zoom, far = zoom, still = 0 }
+		if not restoreNow and zoomer.goal < zoomer.from then ns.WatchZoomIn(zoomer, zoomer.goal, WHO, Send) end -- (ZoomGuard.lua)
 	end
 	if restoreNow then
 		zoomer.moving, zoomer.sent, zoomer.release, zoomer.yours = false, nil, nil, nil
@@ -636,7 +638,7 @@ local function ZoomTo(distance, T, why, by)
 	zoomer.cruise = math.abs(distance - now) / (zoomer.T * (1 - MOVE_EASE))
 	zoomer.last, zoomer.sentAt, zoomer.stillSince, zoomer.sent = now, 0, nil, nil
 	zoomer.rate, zoomer.rateGoal, zoomer.leaving, zoomer.easeOut = 1, 1, false, nil
-	zoomer.moving, zoomer.startedAt, zoomer.again = true, GetTime(), 0
+	zoomer.moving, zoomer.startedAt, zoomer.again, zoomer.caught = true, GetTime(), 0, nil
 end
 
 -- Hurries the zoom along so what's left of it takes about T seconds. It runs
@@ -709,6 +711,7 @@ local function StepZoom(elapsed)
 	-- (Hurried, the path's time runs faster; once it's over, settling is in real time.)
 	local rate = zoomer.t < zoomer.T and zoomer.rate or 1
 	zoomer.t = zoomer.t + elapsed * rate
+	if ns.CatchZoomIn(zoomer, zoom, WHO, ZOOM_CVAR, Send) then return end -- (too close: ZoomGuard.lua)
 	local t, T = zoomer.t, zoomer.T
 	local still = math.abs(zoom - zoomer.last) < ZOOM_STILL
 	zoomer.last = zoom

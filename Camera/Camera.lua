@@ -1239,6 +1239,7 @@ local function OnPlayerCameraInput(what)
 		ns.lastCameraInputWhat = what -- (for the log: what took a flight over)
 		-- (Your own keys that turn the view: as a drag, for ns.LastCameraDrag.)
 		if what ~= "MoveViewUpStart" and what ~= "MoveViewDownStart" then ns.cameraDragAt = lastCameraInput end
+		if what == "SetView" or what == "ResetView" then ns.lastPlayerViewAt = lastCameraInput end -- (a saved view: a distance of yours too, ZoomGuard.lua)
 		ns.PlayerTookCamera(what) -- (ours let go at once: Core.lua)
 	end
 end

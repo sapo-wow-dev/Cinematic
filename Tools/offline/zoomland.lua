@@ -73,5 +73,70 @@ for _, smooth in ipairs({ false, true }) do
 	end
 end
 
+-- Many small asks each losing a little (Forever, run qcb4b 2026-12-27: 154 asks, one a frame, came 1.9 yards short of 33.8: it
+-- stood still at 6.1 for half a second, then went on, and the way back out ended 1.4 short). In and out at any frame rate: there
+-- by the path's end, never standing still on the way, never past it.
+-- (And a share of what's asked, as run q7deb the same day: 0.2 to 0.26 yards a tenth of a second at full speed, 6 to 8 in a
+-- hundred, evenly or in bursts. More than the fixed step above, it was taken for a camera lagging and left out.)
+for _, case in ipairs({ { 38, 4.2 }, { 15, 4.2 }, { 4.2, 38 }, { 4.2, 15 }, { 38, 4.2, "share" }, { 4.2, 38, "share" },
+	{ 38, 4.2, "bursts" }, { 4.2, 38, "bursts" } }) do
+	for _, fps in ipairs(case[3] and { 80, 144 } or { 30, 60, 144 }) do
+		local from, to, kind = case[1], case[2], case[3]
+		local W = dofile("Tools/camera-sim/world.lua")(client, { tick = 1 / fps })
+		local ns, cam = W.ns, W.cam
+		ns.db.cameraModes = true
+		if ns.CameraRowsChanged then ns.CameraRowsChanged() end
+		cam.zoom, cam.goal = from, from
+		local call, n = ns.CameraCall, 0
+		ns.CameraCall = function(who, name, amount, ...)
+			if name == "CameraZoomIn" or name == "CameraZoomOut" then
+				n = n + 1
+				if kind == "share" then
+					amount = amount * 0.935
+				elseif kind == "bursts" then
+					amount = math.floor(W.now * 10) % 2 == 0 and amount * 0.88 or amount
+				elseif n % 5 < 3 and amount > 0.03 then
+					amount = amount - 0.02 -- (three in five land a fiftieth short)
+				end
+			end
+			return call(who, name, amount, ...)
+		end
+		assert(ns.PlayCameraScript({ name = "land", steps = { { k = "zoom", to = to, secs = 1.5 } } }))
+		local start, past, still, stood, last, atEnd = W.now, 0, 0, 0, cam.zoom, nil
+		while W.now - start < 6 do
+			W.Tick()
+			past = math.max(past, to < from and to - cam.zoom or cam.zoom - to)
+			local gone = math.abs(cam.zoom - from) / math.abs(to - from)
+			still = (math.abs(cam.zoom - last) < 0.001 and gone > 0.05 and math.abs(cam.zoom - to) > 0.1) and still + 1 / fps or 0
+			stood, last = math.max(stood, still), cam.zoom
+			if not atEnd and W.now - start >= 1.8 then atEnd = cam.zoom - to end
+		end
+		local off = cam.zoom - to
+		local ok = math.abs(off) < 0.06 and past < 0.1 and stood < 0.15 and math.abs(atEnd) < 0.1 -- (1.8 s: the path and its last looks over)
+		if not ok then fails = fails + 1 end
+		print(("%s asks landing short%s, %d fps, %.1f to %.1f: ends %+.2f, %+.2f at 1.8 s, stood still %.2f s, past it by %.2f"):format(
+			ok and "PASS" or "FAIL", kind and " (" .. kind .. ")" or "", fps, from, to, off, atEnd, stood, past))
+	end
+end
+
+-- Cinematic turned off mid-scene, on a way in from past where it began: back where it began, and left there (the look after
+-- a zoom in, ZoomGuard.lua's WatchZoomIn, asked it back out to the scene's goal 2 seconds later. Release audit 2026-12-27).
+do
+	local W = dofile("Tools/camera-sim/world.lua")(client)
+	local ns, cam = W.ns, W.cam
+	ns.db.cameraModes = true
+	if ns.CameraRowsChanged then ns.CameraRowsChanged() end
+	cam.zoom, cam.goal = 10, 10
+	assert(ns.PlayCameraScript({ name = "off", steps = { { k = "zoom", to = 30, secs = 1 }, { k = "zoom", to = 20, secs = 3 },
+		{ k = "wait", what = "time", secs = 60 } }, ending = { { k = "putback", secs = 1, zoom = "yes" } } }))
+	W.Run(3.2)
+	local midway = cam.zoom
+	ns.db.enabled = false
+	W.Run(6)
+	local ok = midway > 20.5 and math.abs(cam.zoom - 10) < 0.1
+	if not ok then fails = fails + 1 end
+	print(("%s Cinematic off mid-scene at %.1f: 6 s on at %.2f, began at 10"):format(ok and "PASS" or "FAIL", midway, cam.zoom))
+end
+
 if fails > 0 then print(fails .. " check(s) failed") os.exit(1) end
 print("ALL PASS")

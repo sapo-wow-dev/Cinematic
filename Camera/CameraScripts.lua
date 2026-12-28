@@ -2163,14 +2163,13 @@ local function FollowFrame(step, dt)
 end
 
 -- The zoom: steered along its eased path (as the quest cam's: the game
--- doesn't go exactly the distance asked, so commands toward where the path
--- will be shortly, from where the camera is; the zoom speed setting just
--- above the path's speed meanwhile, then eased back to yours).
+-- doesn't go exactly the distance asked, so the path's own step is asked every
+-- frame, and what's still missing at its end from where the camera is; the zoom
+-- speed setting just above the path's speed meanwhile, then eased back to yours).
 local ZOOM_CVAR, ZOOM_WHO = "cameraZoomSpeed", "script:zoom"
 local ZOOM_DONE, ZOOM_STILL, ZOOM_SETTLED, ZOOM_GIVE_UP = 0.05, 0.002, 0.4, 4
-local ZOOM_SEND_EVERY, ZOOM_LEAD, ZOOM_GAIN = 0.1, 0.25, 0.6
 local ZOOM_HEADROOM, ZOOM_EXTRA, ZOOM_MIN_SPEED, ZOOM_SETTLE_SPEED = 1.3, 0.3, 0.3, 0.5
-local ZOOM_RELEASE_TIME = 1.5
+local ZOOM_RELEASE_TIME, ZOOM_CHECK, ZOOM_TAIL = 1.5, 0.1, 0.25
 -- (The zoom's speed setting is only a ceiling over its path (steered by its
 -- commands), ZOOM_HEADROOM above it: sent past a 15% change, not CHANGE's 5%,
 -- it still never falls under the path. The run camera's start sent it 24
@@ -2190,26 +2189,6 @@ function zoomer.Note()
 		:format(zoomer.t, zoomer.from, zoomer.goal, Zoom(), zoomer.low, zoomer.high))
 end
 
--- A quick cam's way in never leaves you closer than where it was headed: the
--- game can still have zoom left to run as your speed comes back (the user:
--- "sometimes zoom out returns all the way in"). Looked at twice after, then
--- asked back out; not once you've scrolled, or with a zoom of ours going.
--- (Cost: two timers and a closure per quick cam's way in; nothing per frame.)
-function zoomer.Watch(goal)
-	if not (C_Timer and C_Timer.After) then return end
-	local from = GetTime()
-	local function Look()
-		if zoomer.moving or zoomer.pending or (ns.lastPlayerZoomAt or 0) >= from then return end
-		local short = goal - Zoom()
-		if short < 0.5 then return end
-		ns.Log("zoom", ("quick cam ran in past %.2f to %.2f: asked back out"):format(goal, Zoom()))
-		Send("CameraZoomOut", short)
-		goal = 0 -- (once: the second look asks nothing more)
-	end
-	C_Timer.After(2, Look)
-	C_Timer.After(3.5, Look)
-end
-
 local function StopZoom(now)
 	zoomer.pending = false
 	if now and zoomer.release then -- (easing back: yours now)
@@ -2220,8 +2199,8 @@ local function StopZoom(now)
 	zoomer.moving = false
 	if zoomer.quick then
 		zoomer.Note()
-		if zoomer.goal < zoomer.from then zoomer.Watch(zoomer.goal) end
 	end
+	if zoomer.goal < zoomer.from then ns.WatchZoomIn(zoomer, zoomer.goal, ZOOM_WHO, Send) end -- (ZoomGuard.lua)
 	local yours = ns.SpeedHeld(ZOOM_CVAR, ZOOM_WHO) and ns.YourSpeed(ZOOM_CVAR)
 	if not now and yours and zoomer.sent and yours > zoomer.sent then
 		zoomer.release = { from = zoomer.sent, to = yours, t = 0 }
@@ -2262,8 +2241,9 @@ local function BeginZoom()
 	ns.HoldSpeed(ZOOM_WHO, ZOOM_CVAR)
 	zoomer.from, zoomer.t = now, 0
 	zoomer.cruise = math.abs(zoomer.goal - now) / (zoomer.T * Flat(zoomer.ease))
-	zoomer.last, zoomer.sentAt, zoomer.stillSince, zoomer.sent, zoomer.asked = now, 0, nil, nil, 0
-	zoomer.pending, zoomer.moving = false, true
+	zoomer.last, zoomer.stillSince, zoomer.sent, zoomer.asked = now, nil, nil, 0
+	zoomer.markAt, zoomer.markAsked, zoomer.markZoom, zoomer.lost, zoomer.asks = 0, 0, now, 0, 0
+	zoomer.pending, zoomer.moving, zoomer.caught, zoomer.startedAt = false, true, nil, GetTime()
 	zoomer.low, zoomer.high, zoomer.again = now, now, 0
 	zoomer.restZoom, zoomer.restAt = now, GetTime()
 end
@@ -2293,6 +2273,7 @@ local function StepZoom(elapsed)
 	end
 	local now, zoom = GetTime(), Zoom()
 	zoomer.t = zoomer.t + elapsed
+	if ns.CatchZoomIn(zoomer, zoom, ZOOM_WHO, ZOOM_CVAR, Send) then return end -- (too close: ZoomGuard.lua)
 	local t, T = zoomer.t, zoomer.T
 	local still = math.abs(zoom - zoomer.last) < ZOOM_STILL
 	zoomer.last = zoom
@@ -2341,6 +2322,11 @@ local function StepZoom(elapsed)
 	-- (50: the game's top for cameraZoomSpeed. Past it the write is refused,
 	-- "Value out of range (0.002778 - 50.000000)": Quick Cams' 32 yards back in
 	-- 1 s, run q603d 2026-12-19.)
+	-- (Behind its path by more than a tenth, yards lost on the way asked again
+	-- below: a little faster while it catches up, or at the slow end they crept.)
+	local point = zoomer.from + (zoomer.goal - zoomer.from) * EaseProgress(math.min(T, t), T, zoomer.ease)
+	local behind = (point - zoom) * (zoomer.goal > zoomer.from and 1 or -1)
+	if behind > 0.1 then speed = speed + behind * 6 end
 	speed = math.min(50, speed)
 	if not zoomer.sent or math.abs(speed - zoomer.sent) > zoomer.sent * 0.15 then -- (the zoom's step, see ZOOM_RELEASE_TIME)
 		ns.SetHeldSpeed(ZOOM_WHO, ZOOM_CVAR, speed)
@@ -2348,49 +2334,43 @@ local function StepZoom(elapsed)
 	end
 	-- (Never asking past the path from where the commands sent already have
 	-- it heading: they add up in the game.)
-	-- (Vertical offset's tilt on: every frame, the path's own step since the
-	-- last ask, ns.ZoomAsk. Once the path's over with the camera still short
-	-- (a step that landed short), what's asked counts from where it is, so
-	-- the rest is asked.)
-	if ns.SmoothZoomOn and ns.SmoothZoomOn() then
-		if t >= T and rest and short > ZOOM_DONE then
-			zoomer.asked, zoomer.again = zoom - zoomer.from, zoomer.again + short
+	-- (Every frame, the path's own step since the last ask, ns.ZoomAsk: small
+	-- asks land at once, where the bigger ones sent each 0.1 s, 0.25 s ahead,
+	-- now and then glided on at the raised speed, B249; and with the Vertical
+	-- offset's tilt on those moved your height in steps. Once the path's over
+	-- with the camera still short (a step that landed short), what's asked
+	-- counts from where it is, so the rest is asked.
+	-- Cost: a CameraZoomIn/Out a frame at most while a script's zoom moves,
+	-- fewer on a slow one (whole fiftieths of a yard); no garbage.)
+	if t >= T + ZOOM_TAIL and rest and short > ZOOM_DONE then
+		zoomer.asked, zoomer.again = zoom - zoomer.from, zoomer.again + short
+	end
+	-- (Many of the small asks land a little short: 154 came 1.9 yards short of
+	-- 33.8, so it stood still at 6.1 half a second and the way out ended 1.4
+	-- short (Forever, run qcb4b 2026-12-27), 6 to 8 in a hundred at full speed
+	-- (run q7deb; why isn't known). So each ZOOM_CHECK seconds: what was asked
+	-- since the last look and didn't arrive is asked again, if that's no more
+	-- than 15 in a hundred, or a fiftieth an ask (tiny ones lose more of
+	-- themselves). More is a camera lagging behind: it has that still
+	-- to go, and asked again ran on past, the 2026-12-21 log above. Moved more
+	-- than asked, it was only late: what was asked again for it comes off.)
+	if t < T + ZOOM_TAIL and t - zoomer.markAt >= ZOOM_CHECK then
+		local way = zoomer.goal > zoomer.from and 1 or -1
+		local asked = (zoomer.asked - zoomer.markAsked) * way
+		local missing = math.max(asked - (zoom - zoomer.markZoom) * way, -zoomer.lost)
+		-- (Its path over: only once it's still, or what's on its way counts twice.)
+		if math.abs(missing) >= 0.02 and missing <= math.max(asked * 0.15, zoomer.asks * 0.02) + 0.03 and (t < T or still) then
+			zoomer.asked, zoomer.lost = zoomer.asked - missing * way, zoomer.lost + missing
 		end
-		local point = zoomer.from + (zoomer.goal - zoomer.from) * EaseProgress(math.min(T, t), T, zoomer.ease)
-		local ahead = point - (zoomer.from + zoomer.asked)
-		local ask = ns.ZoomAsk(math.abs(ahead), math.abs(zoomer.goal - zoomer.from - zoomer.asked))
-		-- (Never the other way while the path runs: the smooth zoom turned on
-		-- mid-zoom, the old path's asks, 0.25 s ahead, can be past it; asked
-		-- back, a dip. The path catches them up. Audit 2026-12-11.)
-		if t < T and (ahead > 0) ~= (zoomer.goal > zoomer.from) then ask = 0 end
-		if ask > 0 and (t < T or math.abs(zoomer.goal - zoom) > ZOOM_DONE) then
-			zoomer.sentAt = now
-			Send(ahead < 0 and "CameraZoomIn" or "CameraZoomOut", ask)
-			zoomer.asked = zoomer.asked + (ahead < 0 and -ask or ask)
-		end
-	elseif t >= T then
-		-- (The path's over: the game rounds each ask short, so what's asked
-		-- never adds up to where it landed, 0.14 yd farther out after Quick
-		-- Cams' 32 yard way back (run q2b43). What's left is asked from where
-		-- the camera is, once it's still, in whole fiftieths: those land exact.)
-		if rest and now - zoomer.sentAt >= ZOOM_SEND_EVERY then
-			local miss, step = zoomer.goal - zoom, ns.ZOOM_ASK_STEP or 0.02
-			local ask = math.floor(math.abs(miss) / step + 0.25) * step
-			if ask > 0 then
-				zoomer.sentAt, zoomer.again = now, zoomer.again + ask
-				Send(miss < 0 and "CameraZoomIn" or "CameraZoomOut", ask)
-			end
-		end
-	elseif now - zoomer.sentAt >= ZOOM_SEND_EVERY then
-		local point = zoomer.from + (zoomer.goal - zoomer.from) * EaseProgress(math.min(T, t + ZOOM_LEAD), T, zoomer.ease)
-		local miss = point - zoom
-		local ahead = point - (zoomer.from + zoomer.asked)
-		local ask = (ahead > 0) == (miss > 0) and math.min(math.abs(miss) * ZOOM_GAIN, math.abs(ahead)) or 0
-		if math.abs(miss) > ZOOM_DONE and ask > 0 then
-			zoomer.sentAt = now
-			Send(miss < 0 and "CameraZoomIn" or "CameraZoomOut", ask)
-			zoomer.asked = zoomer.asked + (miss < 0 and -ask or ask)
-		end
+		zoomer.markAt, zoomer.markAsked, zoomer.markZoom, zoomer.asks = t, zoomer.asked, zoom, 0
+	end
+	local ahead = point - (zoomer.from + zoomer.asked)
+	local ask = ns.ZoomAsk(math.abs(ahead), math.abs(zoomer.goal - zoomer.from - zoomer.asked))
+	-- (Never the other way while the path runs.)
+	if t < T and (ahead > 0) ~= (zoomer.goal > zoomer.from) then ask = 0 end
+	if ask > 0 and (t < T or math.abs(zoomer.goal - zoom) > ZOOM_DONE) then
+		Send(ahead < 0 and "CameraZoomIn" or "CameraZoomOut", ask)
+		zoomer.asked, zoomer.asks = zoomer.asked + (ahead < 0 and -ask or ask), zoomer.asks + 1
 	end
 end
 

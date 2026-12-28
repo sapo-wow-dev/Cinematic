@@ -186,6 +186,15 @@ ns.TestKit.Define({
 	about = "which events and ids a profession craft gives an addon (for a crafting animation)",
 	needs = "A profession recipe you can craft in a few seconds (or cooking)",
 	gamepad = false,
+	putBack = function(extra) -- (the farcam step's: the zoom speed, the farthest zoom, its reader)
+		if ns.farCamReader then ns.farCamReader:SetScript("OnUpdate", nil) end
+		ns.farCamWatch = nil
+		if extra.farcam then
+			if ns.CraftVisionShow then ns.CraftVisionShow(false) end
+			SetCVar("cameraZoomSpeed", extra.farcam.speed)
+			SetCVar("cameraDistanceMaxZoomFactor", extra.farcam.factor)
+		end
+	end,
 		settings = { "craftVision", "craftVisionCamera", "craftVisionStay", "craftVisionEdge", "craftVisionStrength", "shoulderCam", "shoulderCamFrames", "shoulderCamFollowCraftVision", "shoulderCamAlways",
 		"shoulderCamNoticed", "outsideCineCameras", "frameRules" },
 	steps = {
@@ -810,6 +819,150 @@ ns.TestKit.Define({
 			r:Verdict(kindsMax >= 1 and kindsMax == math.min(math.max(lootSlots, lootLines), 3),
 				("the loot was read: %d kind(s) for %d slot(s) and %d loot chat line(s)"):format(kindsMax, lootSlots, lootLines))
 			r:Verdict(not ns.CraftVisionState().running, "it ended by itself")
+		end },
+		-- (A player's clips, 2026-12-27, B249: a craft begun with the camera far out ran it into first person. Hands off: the demo show's
+		-- first beat plays the real camera.)
+		{ key = "farcam", title = "Craft Vision's camera from far out", handsOff = true, run = function(r)
+			if InCombatLockdown() or (IsMounted and IsMounted()) then r:Skip("in a fight or mounted") return end
+			if not (ns.CraftVisionShow and ns.PlayCameraScript and ns.CatchZoomIn) then r:Skip("the show or Cameras isn't loaded") return end
+			r:Keep("farcam", { speed = GetCVar("cameraZoomSpeed"), factor = GetCVar("cameraDistanceMaxZoomFactor") })
+			r:Set("craftVision", true) r:Set("outsideCineCraft", true) r:Set("craftVisionCamera", true)
+			r:Set("shoulderCam", false) r:Set("outsideCineCameras", true)
+			SetCVar("cameraDistanceMaxZoomFactor", 2.6)
+			r:Sleep(1)
+			local yours = GetCVar("cameraZoomSpeed")
+			local function Zoom() return GetCameraZoom() end
+			local function Place(yards)
+				-- (The way back before it over and your zoom speed yours again: asked at the crawl, it doesn't get there and spoils the next.)
+				local untilAt = GetTime() + 15
+				while (ns.PlayingCameraScript() or math.abs((tonumber(GetCVar("cameraZoomSpeed")) or 0) - (tonumber(yours) or 0)) > 0.01) and GetTime() < untilAt do r:Sleep(0.25) end
+				for _ = 1, 4 do
+					local by = Zoom() - yards
+					if math.abs(by) < 0.1 then break end
+					if by > 0 then CameraZoomIn(by) else CameraZoomOut(-by) end
+					r:Sleep(1.5)
+				end
+				return Zoom()
+			end
+			-- The first asks with the zoom and speed they were sent at; ten times a second the zoom and what was asked since the last.
+			if not ns.farCamHooked then
+				ns.farCamHooked = true
+				for name, sign in pairs({ CameraZoomIn = -1, CameraZoomOut = 1 }) do
+					hooksecurefunc(name, function(amount)
+						local w = ns.farCamWatch
+						if not w then return end
+						w.n, w.sum = w.n + 1, w.sum + sign * (tonumber(amount) or 0)
+						if #w.asks < 12 then w.asks[#w.asks + 1] = ("%.2f:%+.2f@%.1f/%s"):format(GetTime() - w.t0, sign * (tonumber(amount) or 0), Zoom(), tostring(GetCVar("cameraZoomSpeed"))) end
+					end)
+				end
+			end
+			local reader = ns.farCamReader or CreateFrame("Frame")
+			ns.farCamReader = reader
+			local function Watch(goal)
+				local w = { t0 = GetTime(), n = 0, sum = 0, told = 0, asks = {}, path = {}, next = 0, from = Zoom(), low = Zoom() }
+				ns.farCamWatch = w
+				reader:SetScript("OnUpdate", function()
+					local t, z = GetTime() - w.t0, Zoom()
+					if z < w.low then w.low, w.lowAt = z, t end
+					-- (Standing still on the way: past the slow start, not there yet.)
+					if math.abs(z - (w.last or z)) < 0.001 and math.abs(w.from - z) > 0.5 and math.abs(z - goal) > 0.3 then w.still = (w.still or 0) + t - w.at else w.still = 0 end
+					w.stood, w.last, w.at, w.frames = math.max(w.stood or 0, w.still), z, t, (w.frames or 0) + 1
+					if not w.there and math.abs(z - goal) < 0.3 then w.there = t end
+					if t >= w.next and #w.path < 80 then w.next = w.next + 0.1 w.path[#w.path + 1] = ("%.2f(%.2f)"):format(z, w.sum - w.told) w.told = w.sum end
+				end)
+				return w
+			end
+			local function Done(label, w)
+				reader:SetScript("OnUpdate", nil)
+				ns.farCamWatch = nil
+				w.held = Zoom()
+				r:Log(("farcam %s: from %.2f, lowest %.2f at %s s, held %.2f; %d asks, %.2f in all, moved %.2f"):format(label, w.from, w.low,
+					w.lowAt and ("%.2f"):format(w.lowAt) or "-", w.held, w.n, w.sum, w.held - w.from))
+				r:Log("farcam " .. label .. " path: " .. table.concat(w.path, " "))
+				r:Log("farcam " .. label .. " asks: " .. table.concat(w.asks, "  "))
+				return w
+			end
+			-- The craft camera from two distances, nothing in its way (its zoom asked every frame); then the camera shoved in to about a
+			-- yard, as the player's ran in: with the path running, as it settles, and after it has stopped. It has to come back to 4.2.
+			-- Last a scroll of yours after it: that one stays. (B249, Camera/ZoomGuard.lua's CatchZoomIn and WatchZoomIn.)
+			local function Shove(what)
+				local by, guard = Zoom() - 1, ns.zoomGuard
+				local at, asks = guard and guard.oursAt, guard and guard.asks
+				if what == "scroll" then CameraZoomIn(1.5) return end -- (a plain call counts as yours)
+				ns.CallCameraFunction("CameraZoomIn", by)
+				if guard then guard.oursAt, guard.asks = at, asks end -- (the shove isn't one of our cameras')
+			end
+			-- (Proved in run qcb4b: end, after, scroll and the quest cam; again with ns.farCamAll = true. That run's asks landed short,
+			-- a stop of half a second at 6.1 yards and a way back 1.4 short, q7deb's too: so how long it stands still, when it's there, where it's back.)
+			local cases = { { 15 }, { 38 }, { 38 }, { 15, "mid", 0.8 } }
+			if ns.farCamAll then
+				for _, more in ipairs({ { 15, "end", 1.8 }, { 15, "after", 3 }, { 15, "scroll", 3 } }) do cases[#cases + 1] = more end
+			end
+			for _, case in ipairs(cases) do
+				local far, what, when = case[1], case[2], case[3]
+				local label = ("craft from %d yd, %s"):format(far, what and "shoved: " .. what or "left alone")
+				local at = Place(far)
+				r:Verdict(math.abs(at - far) < 0.5, ("%s: it starts there (%.2f)"):format(label, at))
+				local w = Watch(4.2)
+				ns.CraftVisionShow(true)
+				local playing = ns.PlayingCameraScript()
+				local ours = playing and playing.id == "craftfront"
+				if when then
+					r:Sleep(when)
+					w.shoved = Zoom()
+					Shove(what)
+					r:Sleep(what == "scroll" and 5.5 or what == "after" and 4 or 3)
+				else
+					r:Sleep(3)
+				end
+				if what == "end" then r:Shot("farcam " .. label, { before = 0.1 }) end
+				Done(label, w)
+				r:Verdict(ours or false, label .. ": the craft camera played")
+				if what == "scroll" then
+					r:Verdict(math.abs(w.held - (w.shoved - 1.5)) < 0.5, ("%s: your scroll stays (%.2f to %.2f)"):format(label, w.shoved, w.held))
+				else
+					if what then r:Verdict(w.low < 3.75, ("%s: the shove took it in (closest %.2f)"):format(label, w.low)) end
+					r:Verdict(math.abs(w.held - 4.2) < 0.3 and (what or w.low > 3.7), ("%s: it ends at 4.2 (held %.2f, closest %.2f)"):format(label, w.held, w.low))
+				end
+				if not what then
+					r:Verdict((w.stood or 9) < 0.15 and w.there and w.there < 1.7, ("%s: no stop on the way (stood still %.2f s, near 4.2 after %s s, %d frames)"):format(label, w.stood or -1, w.there and ("%.2f"):format(w.there) or "-", w.frames or 0))
+				end
+				local back = Watch(at)
+				ns.CraftVisionShow(false)
+				local untilAt = GetTime() + 8
+				while ns.PlayingCameraScript() and GetTime() < untilAt do r:Sleep(0.25) end
+				Done(label .. ", way back", back)
+				if what == "scroll" then
+					r:Log(("farcam %s: back at %.2f"):format(label, Zoom()))
+				else
+					r:Verdict(math.abs(Zoom() - at) < 0.3 and (back.stood or 9) < 0.15, ("%s: back where it began (%.2f, began %.2f), no stop on the way (%.2f s, there after %s s)"):format(
+						label, Zoom(), at, back.stood or -1, back.there and ("%.2f"):format(back.there) or "-"))
+				end
+			end
+			-- What one small zoom ask of ours costs (a camera script asks one a frame now, ten a second before): 100 out and in.
+			if debugprofilestop and ns.farCamAll then
+				Place(8)
+				local from = debugprofilestop()
+				for _ = 1, 50 do
+					ns.CallCameraFunction("CameraZoomOut", 0.02)
+					ns.CallCameraFunction("CameraZoomIn", 0.02)
+				end
+				r:Log(("farcam cost: 100 zoom asks of 0.02 took %.3f ms"):format(debugprofilestop() - from))
+			end
+			-- The quest cam's zoom (the Chat Cam's too), shoved as it settles.
+			if ns.QuestCamZoomTo and ns.farCamAll then
+				local at = Place(12)
+				local w = Watch(5)
+				ns.QuestCamZoomTo(5, 1.5, "test")
+				if ns.QuestCamWake then ns.QuestCamWake() end
+				r:Sleep(1.7)
+				Shove("end")
+				r:Sleep(3)
+				Done("quest cam", w)
+				r:Verdict(w.low < 4.55, ("quest cam: the shove took it in (from %.2f, closest %.2f)"):format(at, w.low))
+				r:Verdict(math.abs(w.held - 5) < 0.3, ("quest cam: it ends at 5 (held %.2f)"):format(w.held))
+			end
+			Place(8)
 		end },
 		-- (The camera stays in front after a craft: two real casts (a craft or a Disenchant, one after the other), then one jump. The game says which of the jump's signs it sends.)
 		{ key = "held", title = "the camera stays in front after a craft, until you jump", run = function(r)
