@@ -69,6 +69,14 @@ local function Box(frame, look, fill, edge, corner)
 end
 
 local editor, target
+-- Escape with a menu up (the "..." one, a word's values) is that menu's, as everywhere in the game. True: it was, and it's
+-- closed. (The gamepad UI's own menu takes the key itself: Skin.lua.)
+local function MenuTookEscape()
+	local manager = Menu and Menu.GetManager and Menu.GetManager()
+	if not (manager and manager.IsAnyMenuOpen and manager.CloseMenus) or manager:IsAnyMenuOpen() ~= true then return false end
+	manager:CloseMenus()
+	return true
+end
 
 -- The rule's pieces, for the readout and the In this rule list: words, value words
 -- (axis:value), AND / OR / NOT and brackets, as Frames.lua's ns.CompileRule reads them.
@@ -745,6 +753,7 @@ function BuildEditor()
 		end
 	end)
 	box:SetScript("OnEscapePressed", function()
+		if MenuTookEscape() then return end
 		if sugg:IsShown() then HideSuggest() else editor:Hide() end
 	end)
 	box:SetScript("OnArrowPressed", function(self, key)
@@ -1354,9 +1363,8 @@ function BuildEditor()
 				local loops = ns.FollowKey(key) == follow.key
 				local radio = menu:CreateRadio(choice[2] .. (loops and " " .. L["(follows this one)"] or ""),
 					function() return follow.leader() == key end, function()
+						editor:Hide() -- (its own rule kept or put back first, as closing does: half typed, it stayed. B259)
 						follow.set(key)
-						target = nil
-						editor:Hide()
 					end)
 				if loops and radio and radio.SetEnabled then radio:SetEnabled(false) end
 			end
@@ -1396,6 +1404,7 @@ function BuildEditor()
 		if it.entry.pick then OpenPick(it, findWrap) elseif not InRule()[it.entry.w] then Insert(it.entry.w) end
 	end)
 	find:SetScript("OnEscapePressed", function(self)
+		if MenuTookEscape() then return end
 		if self:GetText() ~= "" then self:SetText("") else self:ClearFocus() end
 	end)
 	findWrap:EnableMouse(true)
@@ -1416,7 +1425,7 @@ function BuildEditor()
 		if InCombatLockdown() then return end
 		local esc = key == "ESCAPE"
 		pcall(self.SetPropagateKeyboardInput, self, not esc)
-		if esc then self:Hide() end
+		if esc and not MenuTookEscape() then self:Hide() end
 	end)
 	editor:HookScript("OnShow", function(self)
 		if InCombatLockdown() then return end
