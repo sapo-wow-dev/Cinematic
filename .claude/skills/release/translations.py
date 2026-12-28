@@ -53,7 +53,7 @@ def main():
         code.update(KEY.findall(read(f)))
     locales = {}
     for f in sorted(os.listdir("Locales")):
-        if f.endswith(".lua") and f != "Locales.lua":
+        if re.fullmatch(r"[a-z]{2}[A-Z]{2}\.lua", f):  # (a language: not Locales.lua, nor meters.lua)
             src = read(os.path.join("Locales", f))
             locales[f[:-4]] = set(re.findall(r'^\s*L\["((?:[^"\\]|\\.)*)"\]\s*=', src, re.M))
 
