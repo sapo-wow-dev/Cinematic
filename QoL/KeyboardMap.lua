@@ -1296,6 +1296,8 @@ local function CreateBoard()
 		stayOpen, downAt = true, nil
 		ns.ContextMenu(self, BuildMenu)
 	end)
+	-- (No game menus there, Classic Era: no button, its ticks are on the page.)
+	dots:SetShown(MenuUtil and MenuUtil.CreateContextMenu and true or ns.PadMenuOn())
 	board.dots, board.BuildMenu = dots, BuildMenu -- (BuildMenu: the tests')
 	-- The search box: typing dims the keys that don't match (their spell, item,
 	-- macro or command's name).
@@ -1634,6 +1636,7 @@ function ns.MakeKeyboardMapView(view, page, kit)
 
 	card = P.Card({ gap = 12 })
 	Tick(card, "kbExtended", L["Navigation and arrow keys"])
+	Tick(card, "kbNumpad", L["Numpad"], L["Show the numpad, at the right of the keyboard."])
 	Tick(card, "kbMouse", L["Mouse buttons"], L["The middle button, buttons 4 and 5 and the wheel, at the right."])
 	Tick(card, "kbRound", L["Round keys"])
 	view.Rec("Keyboard Map", L["Keys"])
