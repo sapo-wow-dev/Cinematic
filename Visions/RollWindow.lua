@@ -1337,9 +1337,11 @@ local function FillCard(card, drop)
 	-- (the winner's only shown once every number is out)
 	local winner = info.winner and not revealing
 	local done = info.allPassed or winner
-	local r, g, b = QualityColor(info.itemHyperlink)
-	card.link = info.itemHyperlink
-	card.icon:SetTexture(info.testIcon or ItemIcon(info.itemHyperlink))
+	-- (Yours to pick on: the very item you roll for, as the game's roll says it.)
+	local link = drop.roll and drop.roll.link or info.itemHyperlink
+	local r, g, b = QualityColor(link)
+	card.link = link
+	card.icon:SetTexture(info.testIcon or ItemIcon(link))
 	-- (Plain, while you choose: the game's roll frame has the icon and name, so
 	-- just the name, small. Classic always shows its icon: the user, 2026-12-21.)
 	-- (Yours to pick on right here, in place of the game's window: its icon and
@@ -1361,8 +1363,8 @@ local function FillCard(card, drop)
 	end
 	card.status:SetPoint("RIGHT", card, "RIGHT", -(INSET + (card.dockTop and 44 or 20) + (classic and 4 or 0)), 0) -- (clear of the x, and the dock button on the top panel)
 	local many = choosing and drop.roll.count > 1 and " x" .. drop.roll.count or ""
-	card.item:SetText((ItemText(info.itemHyperlink) or "") .. many)
-	card.itemSmall:SetText(ItemText(info.itemHyperlink) or "")
+	card.item:SetText((ItemText(link) or "") .. many)
+	card.itemSmall:SetText(ItemText(link) or "")
 	card.frame:SetColorTexture(r, g, b, 0.9)
 	BorderColor(card, r, g, b, done and 0.5 or 1)
 	local washAlpha = done and 0.1 or 0.2
@@ -1372,7 +1374,7 @@ local function FillCard(card, drop)
 	end
 	BarColor(card, look, r, g, b)
 	if classic then
-		local quality = ItemQuality(info.itemHyperlink) or 1
+		local quality = ItemQuality(link) or 1
 		if card.quality ~= quality then
 			card.quality = quality
 			card.qborder:SetAtlas("loottoast-itemborder-" .. (QUALITY_BORDER[quality] or "white"))
@@ -2193,7 +2195,11 @@ local function CreateWindow()
 	window:SetFrameStrata("MEDIUM")
 	window:SetClampedToScreen(true)
 	window:SetMovable(true)
-	ns.SetOnUpdate(window, OnUpdate)
+	-- (Stopped by an error, or with Cinematic: the game's roll frames back first, our cards away.)
+	ns.SetOnUpdate(window, OnUpdate, function()
+		if Pick.GiveBack then Pick.GiveBack() end
+		Close()
+	end)
 
 	local empty = CreateFrame("Button", nil, window)
 	empty:SetFrameLevel((window:GetFrameLevel() or 1) + 3)

@@ -318,6 +318,68 @@ Pass(4)
 Covered("two of the same")
 Check(CardFor(21), "...and they stay")
 
+-- You the last to pick on one of them: your pick and its winner in one go, after the game's word that it's over or before it.
+for turn, first in ipairs({ "over first", "history first" }) do
+	Fresh(true)
+	local one, two = 60 + turn * 2, 61 + turn * 2
+	Drop(one, Link(310))
+	local other = Drop(two, Link(310))
+	Roll(one, Link(310))
+	Roll(two, Link(310))
+	Pass(1)
+	Press(one, 2)
+	if turn == 1 then Cancel(one) end
+	other.rollInfos[2].state, other.rollInfos[2].isWinner = S_GREED, true
+	other.winner = other.rollInfos[2]
+	Send("LOOT_HISTORY_UPDATE_DROP", 1, two)
+	if turn == 2 then Cancel(one) end
+	Check(CardFor(two) and not CardFor(one), "two of the same, a pick and its winner at once (" .. first .. "): the other's still to pick on")
+	Pass(4)
+	Covered("two of the same, " .. first)
+	Check(CardFor(two), "...and stays (" .. first .. ")")
+end
+
+-- Two versions of one item (its number the same, its bonuses not): the card is the one you roll for.
+local function Version(bonus) return ("|cff0070dd|Hitem:320::::::::20:::::%s|h[Blade 320]|h|r"):format(bonus) end
+Fresh(true)
+Drop(70, Version("1:11"))
+Drop(71, Version("1:22"))
+Roll(71, Version("1:22"))
+Pass(1)
+card = CardFor(71)
+Check(card and card.link == Version("1:22"), "two versions: the card shows the one you roll for", card and card.link)
+local _, own = B.Find(B.Key(1, 71))
+Check(own and own.rollID == 71, "...on its own drop, not the first with its number")
+Fresh(true)
+Drop(72, Version("1:11"))
+Roll(72, Version("1:22"))
+Pass(1)
+card = CardFor(72)
+Check(card and card.link == Version("1:22"), "the history names it another way: the card still shows the roll's", card and card.link)
+
+-- A card that can't be drawn: the game's frame is there, the one it used for a roll before too.
+Fresh(true)
+Drop(80, Link(330))
+Roll(80, Link(330))
+Pass(1)
+Check(Hidden(80), "before: on our card")
+Cancel(80)
+local Dress = B.Dress
+B.Dress = function() error("a card that won't draw") end
+Drop(81, Link(331))
+pcall(Roll, 81, Link(331))
+B.Cover() -- (the next look at them, whatever brings it)
+Check(Whole(81) and not Hidden(81), "drawing fails: the game's frame is there")
+B.Dress = Dress
+-- Cinematic stopped, or the cards' loop: the game has its rolls back.
+Fresh(true)
+Drop(82, Link(332))
+Roll(82, Link(332))
+Pass(1)
+Check(Hidden(82), "before the stop: on our card")
+ns.RunSafetyClears()
+Check(Whole(82) and Cards() == 0, "stopped: the game's frame is back, our cards away")
+
 -- Closed mid-roll (the history cleared, /cine rolls closed): back at once.
 Fresh(true)
 Drop(30, Link(400))

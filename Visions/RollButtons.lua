@@ -77,25 +77,52 @@ local function CardOf(roll)
 	end
 end
 
--- Each game's roll frame out of sight while its roll is on a card of ours (or
--- was, and is picked: the game keeps the frame a moment more), else back.
+-- Its buttons are really there to press: a card on screen, drawn to the end. (Listed isn't enough: an error as the card
+-- was drawn left the roll on neither window. Release audit 2026-12-27.)
+local function Drawn(roll)
+	for _, card in ipairs(ns.RollCards()) do
+		if card.pickRoll == roll then return card:IsShown() and card.pickBar ~= nil and card.pickBar:IsShown() end
+	end
+	return false
+end
+
+local function Uncover(frame)
+	if not covered[frame] then return end
+	frame:SetAlpha(covered[frame])
+	covered[frame] = nil
+	MouseBack(frame)
+end
+
+-- Each game's roll frame out of sight while its roll has buttons on a card of
+-- ours (or had, and is picked: the game keeps the frame a moment more), else back.
 function B.Cover()
 	for i = 1, 4 do
 		local frame = _G["GroupLootFrame" .. i]
 		if not frame then return end
 		local id = frame.rollID
-		local hide = B.on and id ~= nil and mine[id] and (not rolls[id] or CardOf(rolls[id]) ~= nil)
+		local hide = B.on and id ~= nil and mine[id] and (not rolls[id] or Drawn(rolls[id]))
 			and B.Up() and ns.Flag(frame:IsShown())
 		if hide then
 			if not covered[frame] then covered[frame] = frame:GetAlpha() end
 			if frame:GetAlpha() ~= 0 then frame:SetAlpha(0) end
 			MouseOff(frame)
-		elseif covered[frame] then
-			frame:SetAlpha(covered[frame])
-			covered[frame] = nil
-			MouseBack(frame)
+		else
+			Uncover(frame)
 		end
 	end
+end
+
+-- Our cards stopped by an error that kept coming, or Cinematic stopped: the
+-- game has its rolls back. (The window's loop's clean-up, RollWindow.lua.)
+function B.GiveBack()
+	B.on = false
+	for i = 1, 4 do
+		local frame = _G["GroupLootFrame" .. i]
+		if frame then Uncover(frame) end
+	end
+	wipe(rolls)
+	wipe(order)
+	wipe(mine)
 end
 
 ---------------------------------------------------------------------------
@@ -108,7 +135,7 @@ end
 local function Taking()
 	return ns.Setting("rollTakeOver") and B.Enabled() and _G.GroupLootFrame1 and _G.RollOnLoot
 		and _G.GetLootRollItemInfo and _G.GetLootRollItemLink and _G.GetLootRollTimeLeft
-		and not PadUI() and not B.Competing() and true or false
+		and not PadUI() and not B.Competing() and not ns.IsSuspended() and true or false
 end
 
 -- What the game says about a roll, or nil (gone, or not ours to read: then the
@@ -135,10 +162,10 @@ function B.Gone(roll)
 end
 
 -- The same item (its link, else its number: the loot history's link can name
--- its bonuses another way).
-local function Same(link, other)
+-- its bonuses another way; exact: its link only).
+local function Same(link, other, exact)
 	if type(link) ~= "string" or type(other) ~= "string" or Secret(link) or Secret(other) then return false end
-	if link == other then return true end
+	if link == other or exact then return link == other end
 	local id = link:match("item:(%d+)")
 	return id ~= nil and id == other:match("item:(%d+)")
 end
@@ -152,9 +179,10 @@ end
 
 -- A roll on a card: the item's card if it's up, else a new one, from the loot
 -- history (the others' picks with it) or, if that hasn't got it, from the roll.
-local function Attach(roll)
+-- (Its very link before its number alone: two versions of one item can drop together.)
+local function AttachBy(roll, exact)
 	for _, drop in ipairs(B.shown) do
-		if not drop.rollID and not B.Done(drop.info) and not Picked(drop.info) and Same(drop.info.itemHyperlink, roll.link) then
+		if not drop.rollID and not B.Done(drop.info) and not Picked(drop.info) and Same(drop.info.itemHyperlink, roll.link, exact) then
 			drop.roll, drop.rollID = roll, roll.id
 			return "its card"
 		end
@@ -163,7 +191,7 @@ local function Attach(roll)
 		local ok, drops = pcall(C_LootHistory.GetSortedDropsForEncounter, encounter.encounterID)
 		for _, info in ipairs(ok and type(drops) == "table" and drops or {}) do
 			local listID = B.ListID(info)
-			if listID and not B.Done(info) and not Picked(info) and Same(info.itemHyperlink, roll.link) then
+			if listID and not B.Done(info) and not Picked(info) and Same(info.itemHyperlink, roll.link, exact) then
 				local key = B.Key(encounter.encounterID, listID)
 				if not B.Find(key) then
 					B.shown[#B.shown + 1] = { key = key, encounterID = encounter.encounterID, lootListID = listID,
@@ -173,6 +201,10 @@ local function Attach(roll)
 			end
 		end
 	end
+end
+local function Attach(roll)
+	local how = AttachBy(roll, true) or AttachBy(roll)
+	if how then return how end
 	B.shown[#B.shown + 1] = { key = "roll:" .. roll.id, roll = roll, rollID = roll.id, forced = true, bare = true,
 		info = { itemHyperlink = roll.link, testIcon = roll.icon, rollInfos = {} } }
 	return "a card of its own"
@@ -182,13 +214,17 @@ end
 -- the history had it. Gives that card's drop, or nil.
 function B.Claim(key, encounterID, lootListID, info)
 	if B.Done(info) then return nil end
+	local found
 	for _, drop in ipairs(B.shown) do
-		if drop.bare and Same(drop.info.itemHyperlink, info.itemHyperlink) then
-			drop.bare = nil
-			drop.key, drop.encounterID, drop.lootListID, drop.info = key, encounterID, lootListID, info
-			return drop
+		if drop.bare then
+			if Same(drop.info.itemHyperlink, info.itemHyperlink, true) then found = drop break end
+			if not found and Same(drop.info.itemHyperlink, info.itemHyperlink) then found = drop end
 		end
 	end
+	if not found then return nil end
+	found.bare = nil
+	found.key, found.encounterID, found.lootListID, found.info = key, encounterID, lootListID, info
+	return found
 end
 
 -- Older cards make way over the page's Cards at once, never one still to pick on.
@@ -217,6 +253,7 @@ local function Fill()
 	end
 	if added then
 		B.Trim(most)
+		B.Cover() -- (before they're drawn too: a frame the game uses again for a new roll isn't left hidden if that fails)
 		B.Show()
 	end
 	B.Cover()
@@ -295,19 +332,26 @@ end
 
 -- A drop on show was refreshed from the loot history. Two of the same item up:
 -- the history says which one your pick was on, so the buttons go to the other.
+-- (That first, then its winner: your pick and the winner can come in one go, and
+-- the other roll, still open, was ended. And only a roll the game has let go of
+-- ends for a winner. Release audit 2026-12-27.)
 function B.Refreshed(drop)
 	if not drop.roll or drop.roll.sample then return end
-	if B.Done(drop.info) then return End(drop.roll.id, "the loot history has its winner") end
-	if not Picked(drop.info) or drop.roll.clicked then return end
-	for _, other in ipairs(B.shown) do
-		if other ~= drop and other.rollID and (not other.roll or other.roll.clicked) and not Picked(other.info)
-			and Same(other.info.itemHyperlink, drop.info.itemHyperlink) then
-			drop.roll, other.roll = other.roll, drop.roll
-			drop.rollID, other.rollID = other.rollID, drop.rollID
-			other.review, other.leaving = nil, nil
-			drop.review = not drop.roll and GetTime() + AFTER_PICK or nil
-			return
+	if Picked(drop.info) and not drop.roll.clicked then
+		for _, other in ipairs(B.shown) do
+			if other ~= drop and other.rollID and (not other.roll or other.roll.clicked) and not Picked(other.info)
+				and Same(other.info.itemHyperlink, drop.info.itemHyperlink) then
+				drop.roll, other.roll = other.roll, drop.roll
+				drop.rollID, other.rollID = other.rollID, drop.rollID
+				other.review, other.leaving = nil, nil
+				drop.review = not drop.roll and GetTime() + AFTER_PICK or nil
+				break
+			end
 		end
+	end
+	local roll = drop.roll
+	if roll and B.Done(drop.info) and (B.Gone(roll) == 1 or not Read(roll.id)) then
+		End(roll.id, "the loot history has its winner")
 	end
 end
 

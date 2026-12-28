@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-27", page = "Roll Vision", title = "Roll right on Roll Vision's cards",
+		text = "Need, Greed and Pass on the cards, in place of the game's roll window. " ..
+			"Off until you turn on Replace the game's roll window." },
 	{ date = "2026-12-27", page = "Controls", title = "Mouse Look plays like a gamepad",
 		text = "Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, " ..
 			"and a left click targets it. You can set the cursor's height and size too." },
