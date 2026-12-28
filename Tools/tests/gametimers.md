@@ -55,3 +55,5 @@ Proven: rows, always, fade, reveal, running, countdown (qcf1a, qd514), menu (q0d
 | q6ba3 | gametimers keep | 5 of 5: alpha 0 for ~3 s after Play, then fades in over 1.25 s (up 4.33 s); stays up, fades on pause and with the setting off |
 
 Known: a faded stopwatch takes ~3 to 4 s to appear after Play (cause not found; the open reveal covers the first seconds). Retail untested.
+
+Open (2026-12-28, card Tools/audits/2026-12-28-keep-up-walk.md): the partial walk skipped kept-up frames, likely that cause; fixed offline. Next `gametimers keep` run: does it now start fading in right after Play?

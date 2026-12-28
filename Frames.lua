@@ -18404,6 +18404,11 @@ function tickTables.WalkAlways(entry)
 			and true or false
 	end
 	if entry.walkFixed then return true end
+	-- (One a file keeps up by a state of its own (the stopwatch counting): no
+	-- input of the pass says it moved, so the pass its change woke left it
+	-- standing, 2 to 5 s late. Not in walkFixed: a Support file adds its own
+	-- later. Fix card Tools/audits/2026-12-28-keep-up-walk.md.)
+	if entry.name and ns.KEEP_UP[entry.name] then return true end
 	local frame = entry.frame
 	return entry.ownAlpha or entry.backgroundAlpha or entry.shrunk or entry.parkedFullSize or entry.fadeCastEnd
 		or entry.manaSecret or entry.standInSecret or entry.curveDrawn
