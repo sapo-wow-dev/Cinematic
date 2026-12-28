@@ -1809,6 +1809,7 @@ local function DeepCopy(source)
 end
 -- only: just these settings of the page (a part's own Reset), key -> true.
 local function ResetPage(content, only)
+	if ns.CloseRuleEditor then ns.CloseRuleEditor() end -- (closed after, its rule came back over the reset)
 	local db = ns.GetDB()
 	-- (A page showing another's settings too, the main page's General tab:
 	-- those reset with it.)

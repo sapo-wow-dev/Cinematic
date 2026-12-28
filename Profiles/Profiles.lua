@@ -718,6 +718,8 @@ function ns.SetProfile(name)
 		if first or wasOff then SettingsChanged() end -- (the first pick: Cinematic starts)
 		return true
 	end
+	-- (A rule being edited goes with the profile it's in: closed after, it was put into the new one.)
+	if ns.CloseRuleEditor then ns.CloseRuleEditor() end
 	-- (How long it took, in the log: the settings pages' refresh is most of it.)
 	local started = debugprofilestop()
 	-- (A style demo on: yours back first, so the profile left keeps its own
@@ -1296,6 +1298,7 @@ end
 -- kept among the backups. (B245: there was no way back.)
 function ns.ResetProfile(original)
 	if ns.ProfileSwitchBlocked() then return false end
+	if ns.CloseRuleEditor then ns.CloseRuleEditor() end -- (closed after, its rule came back over the reset)
 	local name = ns.ActiveProfile()
 	if original and ns.IsBuiltinProfile(name) and ns.HasResetPoint(name) then
 		if ns.BackupProfile then
@@ -1746,6 +1749,7 @@ function ns.SetCharacterProfile(own)
 	elseif ns.IsCharacterProfile() then
 		-- (Back to the account's: a switch, so not in a fight.)
 		if ns.db.profile ~= ns.ActiveProfile() and ns.ProfileSwitchBlocked() then return end
+		if ns.CloseRuleEditor then ns.CloseRuleEditor() end -- (as ns.SetProfile)
 		ns.chardb.profile = nil
 		if ns.db.profile ~= ns.ActiveProfile() then
 			ns.SaveProfile()
