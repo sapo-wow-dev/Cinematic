@@ -3954,6 +3954,8 @@ ns.TargetMarkOrder = MarkOrder
 -- (twice a second, and as settings change), facts asked only for a row set
 -- to more than Always.
 local whenNow = {}
+-- (Your soft target's row: its plate now, and its watch. Below RefreshTargetArrow.)
+ns.softMark = { HOLD = 1.5 }
 -- (A row's When setting: as its other settings, its kind's while it hasn't one.)
 local function WhenStyle(kind, suffix)
 	local value = Style(kind .. "When" .. suffix)
@@ -3997,11 +3999,12 @@ local function UpdateWhen()
 	end
 	-- (No closure: a Look made each call, twice a second, was garbage,
 	-- 2026-12-04. The facts asked for once, at the first row with a When.)
-	local facts, asked, changed = nil, false, false
+	local facts, asked, changed, soft = nil, false, false, false
 	local order = MarkOrder()
 	for i = 1, #order + 1 do
 		local kind = order[i] or "others"
 		local fits = true
+		if not soft and ns.MarkRowBase(kind) == "softtarget" and ArrowSetting("Show", kind) then soft = true end
 		if WhenSet(kind) then
 			if not asked then asked, facts = true, ns.RuleFactsNow and ns.RuleFactsNow() end
 			fits = not facts or WhenFits(kind, facts)
@@ -4009,6 +4012,7 @@ local function UpdateWhen()
 		if (whenNow[kind] ~= false) ~= fits then changed = true end
 		whenNow[kind] = fits
 	end
+	ns.softMark.Listen(soft)
 	return changed
 end
 -- Which plate sizes each client takes: retail both; WoW Forever the width
@@ -4096,6 +4100,9 @@ local function FittingRow(plate, unit, start)
 				fits = OthersOn(kind)
 			elseif base == "all" then
 				fits = unit ~= nil
+			elseif base == "softtarget" then
+				-- (Not on your target: soft and hard are the same unit then, and the Target row is its mark.)
+				fits = plate ~= nil and ns.softMark.plate == plate and not PlateOf("target", plate)
 			elseif ns.MARK_UNIT_FLAGS[base] then
 				-- (Living NPCs by rank, players and minions as the Nameplates
 				-- page sorts them: friend or foe as it has them, just now.)
@@ -4297,7 +4304,7 @@ function ns.PlateStyleOpacity(plate)
 end
 -- (Whether a row that fits plates by what they are, not one unit's (your
 -- target's, focus's, mouseover's), is on: a new plate is looked at for it.)
-local UNIT_ROWS = { target = true, focus = true, mouseover = true }
+local UNIT_ROWS = { target = true, focus = true, mouseover = true, softtarget = true }
 local function TypeRowsOn()
 	for _, kind in ipairs(MarkOrder()) do
 		local base = ns.MarkRowBase(kind)
@@ -4732,6 +4739,69 @@ function ns.ReportTargetMarks()
 			sizeSkipped[plate] and ", not sized: " .. sizeSkipped[plate] or "",
 			ns.plateSizes.width and (ns.plateSizes.height and "" or " (this client: width only)")
 				or " (this client: not sized)"))
+	end
+end
+
+-- The Soft target row's watch: which plate has it. The game drops the soft target again and again as you
+-- turn, mostly back on the same enemy a moment later (rule forever.softtarget.enemy-event-and-flicker), so
+-- its plate keeps the row HOLD seconds after it's gone; a new one takes it at once. Events only while the
+-- row is on (Listen, from UpdateWhen), one timer at a time, and only the old and new plates drawn again.
+do
+	local soft = ns.softMark
+	local frame = ns.TimedFrame("Plates/PlateParts.lua")
+	local function Give(plate, unit)
+		local was = soft.plate
+		soft.plate, soft.unit, soft.gone = plate, unit, nil
+		if was == plate or (levels.TargetArrow or 0) <= 0 then return end
+		if was then RefreshTargetArrow(was) end
+		if plate then RefreshTargetArrow(plate) end
+	end
+	local waiting = false
+	local function Over()
+		waiting = false
+		if not soft.gone then return end
+		local left = soft.gone + soft.HOLD - GetTime()
+		if left > 0.01 then
+			waiting = true
+			ns.TimedAfter("Plates/PlateParts.lua", left, Over)
+		else
+			Give(nil)
+		end
+	end
+	local function Look()
+		local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "softenemy")
+		plate = ok and plate or nil
+		if plate then
+			return Give(plate, plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
+		end
+		if not soft.plate then return end
+		-- (Another one with no plate, or the old one dead: let go at once.)
+		if Ask(UnitExists, "softenemy") or soft.unit and Ask(UnitIsDead, soft.unit) then return Give(nil) end
+		if soft.gone then return end
+		soft.gone = GetTime()
+		if not waiting then
+			waiting = true
+			ns.TimedAfter("Plates/PlateParts.lua", soft.HOLD, Over)
+		end
+	end
+	frame:SetScript("OnEvent", ns.Profiled("Plate soft target mark", function(_, event, unit)
+		if event == "PLAYER_SOFT_ENEMY_CHANGED" then return Look() end
+		if not Known(unit) then return ns.NoteSecretSkip("Plate soft target mark") end
+		if event == "NAME_PLATE_UNIT_ADDED" then
+			if not soft.plate then Look() end
+		elseif unit == soft.unit then
+			-- (The plate goes back to the game's pool: the watcher below clears what's on it.)
+			soft.plate, soft.unit, soft.gone = nil, nil, nil
+		end
+	end))
+	function soft.Listen(on)
+		if (soft.on or false) == on then return end
+		soft.on = on
+		for _, event in ipairs({ "PLAYER_SOFT_ENEMY_CHANGED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do
+			-- (pcall: a client without soft targeting.)
+			pcall(on and frame.RegisterEvent or frame.UnregisterEvent, frame, event)
+		end
+		if on then Look() else Give(nil) end
 	end
 end
 

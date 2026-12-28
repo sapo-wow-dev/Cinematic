@@ -1205,7 +1205,7 @@ DEFAULTS.targetArrowStyle = "arrow"
 -- Each row's Also color: the unit's name, health bar and border in its
 -- mark's color, while the row shows (<kind>ColorName, ColorBar, ColorBorder).
 -- Your target's bar and your focus's name and bar to start with.
-for _, kind in ipairs({ "target", "aggro", "focus", "mouseover", "others", "aggroother", "aggrononank",
+for _, kind in ipairs({ "target", "softtarget", "aggro", "focus", "mouseover", "others", "aggroother", "aggrononank",
 	"aggrohealer", "tapped", "npc", "elite", "npcs", "players", "minions", "all" }) do
 	local colored = kind == "target" or kind == "focus" or kind == "tapped"
 	DEFAULTS[kind .. "ColorName"] = kind == "focus" or kind == "tapped"
@@ -1224,6 +1224,8 @@ DEFAULTS.targetArrowBob = true -- the arrow and chevron bob, the brackets close 
 -- too, and its Also color while its AlsoSame: then your target's ticks in
 -- your target's color), your focus, the unit under the mouse, and kinds of
 -- plate (MARK_ROW_KINDS below).
+-- Soft target (softtarget, 2026-12-28): the enemy the game soft targets (Enable Action Targeting), a gold
+-- chevron, never on your target. Not in markOrder: off, and in it once turned on (PlatePageMore's Show).
 -- Which row a plate goes by when more than one fits (your target that's
 -- your focus too, say): the first in this order, every row but Default's
 -- own (always last) taken off or added again from the page. A row's id is
@@ -1252,7 +1254,7 @@ ns.MARK_COPIES = 5 -- (rows of one kind and Who at most)
 -- sorts them, friendly or enemy (no neutral players). Any unit (all): every
 -- plate.
 ns.MARK_ROW_KINDS = {
-	target = ns.MARK_REACTIONS, focus = ns.MARK_REACTIONS, mouseover = ns.MARK_REACTIONS,
+	target = ns.MARK_REACTIONS, focus = ns.MARK_REACTIONS, mouseover = ns.MARK_REACTIONS, softtarget = {},
 	aggro = {}, aggroother = {}, aggrononank = {}, aggrohealer = {}, tapped = {},
 	npc = ns.MARK_REACTIONS, elite = ns.MARK_REACTIONS, npcs = ns.MARK_REACTIONS,
 	players = { "Enemy", "Friendly" }, minions = { "Enemy", "Friendly" },
@@ -1312,7 +1314,7 @@ function ns.MarkAggroKind(flags) return MixKind(ns.MARK_AGGRO_LETTERS, "ag", fla
 -- game's; "same" its mark's; "gold", "reaction", "class" or "custom", PlateR,
 -- G, B), the parts it colors its Also color ticks. The rows for one unit
 -- (and aggro) their mark's to start with, the kinds of plate none.
-local PLATE_SAME = { target = true, focus = true, mouseover = true }
+local PLATE_SAME = { target = true, focus = true, mouseover = true, softtarget = true }
 for kind in pairs(ns.MARK_AGGRO_FLAGS) do PLATE_SAME[kind] = true end
 for kind in pairs(ns.MARK_ROW_KINDS) do
 	local prefix = kind == "target" and "targetArrow" or kind .. "Mark"
@@ -1493,6 +1495,12 @@ DEFAULTS.mouseoverMarkColor = "custom"
 DEFAULTS.mouseoverMarkR, DEFAULTS.mouseoverMarkG, DEFAULTS.mouseoverMarkB = 1, 1, 1
 DEFAULTS.mouseoverMarkSize = 1
 DEFAULTS.mouseoverMarkBob = false
+DEFAULTS.softtargetMarkShow = false
+DEFAULTS.softtargetMarkStyle = "chevron"
+DEFAULTS.softtargetMarkColor = "gold"
+DEFAULTS.softtargetMarkR, DEFAULTS.softtargetMarkG, DEFAULTS.softtargetMarkB = 1, 0.82, 0
+DEFAULTS.softtargetMarkSize = 1
+DEFAULTS.softtargetMarkBob = false
 -- Default (others, after all of them in the order): every other plate,
 -- the game's own look (no mark, no Also color) until you change it. The
 -- kinds of plate likewise: no mark, the game's colors.
@@ -1541,7 +1549,7 @@ DEFAULTS.plateStyleHeight = 1
 -- head names flash as units cross the screen's edge, Forever. The features
 -- work without them, just for those in view. User's call, 2026-11-20.)
 DEFAULTS.plateOffscreen = "never"
-for _, kind in ipairs({ "aggro", "focus", "mouseover", "others", "npc", "elite", "npcs", "players", "minions",
+for _, kind in ipairs({ "aggro", "focus", "mouseover", "softtarget", "others", "npc", "elite", "npcs", "players", "minions",
 	"all" }) do
 	DEFAULTS[kind .. "MarkAlpha"] = 1
 end

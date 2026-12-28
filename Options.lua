@@ -12231,6 +12231,7 @@ do
 			-- order: id, name, tip.
 			local KINDS = {
 				{ "target", L["Target"], L["Your target."] },
+				{ "softtarget", L["Soft target"], L["The enemy the game picks as you face it, before you target it."] },
 				{ "focus", L["Focus"], L["Your focus."] },
 				{ "mouseover", L["Mouseover"], MARK_KINDS[4][3] },
 				{ "aggro", L["Aggro on you"], MARK_KINDS[1][3] },
@@ -12729,7 +12730,8 @@ do
 			-- { kind, type, who, distance }, Kind and Type naming a row kind
 			-- (Core's MARK_ROW_KINDS), who "Any" or one or more ("EnemyNeutral").
 			local ADD_KINDS = {
-				{ "target", L["Target"] }, { "focus", L["Focus"] }, { "mouseover", L["Mouseover"] },
+				{ "target", L["Target"] }, { "softtarget", L["Soft target"] }, { "focus", L["Focus"] },
+				{ "mouseover", L["Mouseover"] },
 				{ "aggro", L["Aggro"], { { "aggro", L["On you"] }, { "aggroother", L["Not on you"] },
 					{ "aggrononank", L["On a non-tank"] }, { "aggrohealer", L["On a healer"] } } },
 				{ "tapped", L["Not your kill"] },

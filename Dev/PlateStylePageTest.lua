@@ -134,7 +134,7 @@ end
 
 local VIEWS = { { "home", { t = "home" }, true }, { "theme", { t = "theme" }, true }, { "parts", { t = "parts" }, true } }
 local PART_SHOTS = { name = true, cast = true, ["cast.more"] = true, debuffs = true, colors = true, plate = true }
-local LINES = { "target", "mouseover", "focus", "aggro", "far", "tapped", "own" }
+local LINES = { "target", "softtarget", "mouseover", "focus", "aggro", "far", "tapped", "own" }
 local function Views(P)
 	local list = {}
 	for _, each in ipairs(VIEWS) do list[#list + 1] = each end
@@ -144,7 +144,7 @@ local function Views(P)
 			list[#list + 1] = { name, { t = "part", part = part, more = page == 2 or nil }, PART_SHOTS[name] }
 		end
 	end
-	for _, line in ipairs(LINES) do list[#list + 1] = { "smart " .. line, { t = "smart", line = line }, line == "target" or line == "own" } end
+	for _, line in ipairs(LINES) do list[#list + 1] = { "smart " .. line, { t = "smart", line = line }, line == "target" or line == "softtarget" or line == "own" } end
 	return list
 end
 

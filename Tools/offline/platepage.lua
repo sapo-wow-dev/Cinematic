@@ -182,7 +182,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		end
 	end
 	if what == "smart" then
-		for _, line in ipairs({ "target", "mouseover", "focus", "aggro", "far", "tapped", "own" }) do
+		for _, line in ipairs({ "target", "softtarget", "mouseover", "focus", "aggro", "far", "tapped", "own" }) do
 			P.Go({ t = "smart", line = line })
 			if line ~= "own" then
 				Try(line .. " switch", function() Shown().head.switch:Click() end)
@@ -202,6 +202,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		local order = "," .. db.markOrder .. ","
 		local far, target = order:find(",allPast30y,", 1, true), order:find(",target,", 1, true)
 		Check(far and target and target < far, "Far away's row sits under the target's", db.markOrder)
+		-- Soft target's: made as it's turned on, right under the target's.
+		Check(order:find(",target,softtarget,", 1, true), "Soft target's row sits right under the target's", db.markOrder)
 	elseif what ~= "views" and what ~= "kit" and what ~= "cost" then
 		-- (My own border: its size and color there only while it's picked, for All plates or this kind. B161.)
 		for part, stem in pairs({ health = "look:LookBorder", cast = "cast:plateCastBorder" }) do
@@ -285,7 +287,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			View(part .. ".more, My own border", { t = "part", part = part, more = true })
 			field.set(was)
 		end
-		for _, line in ipairs({ "target", "mouseover", "focus", "aggro", "far", "tapped", "own" }) do
+		for _, line in ipairs({ "target", "softtarget", "mouseover", "focus", "aggro", "far", "tapped", "own" }) do
 			View("smart " .. line, { t = "smart", line = line })
 		end
 		-- (q20d7: the debuffs 2 left and an Undo up after the views were only opened; not the views' doing.)

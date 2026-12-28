@@ -1,5 +1,5 @@
 -- Cinematic: Nameplates > Style (PlatePage.lua), its Smart lines and Theme's cards.
--- Smart: six lines over the rows it always had (db.markOrder, <kind>Mark..., Options.lua's grid): Target
+-- Smart: seven lines over the rows it always had (db.markOrder, <kind>Mark..., Options.lua's grid): Target
 -- (target, targetOutOfRange), Mouseover, Focus, Aggro (aggro, aggroother, or the game's own bar color), Far
 -- away (allPast30y, allOutOfRange) and Not your kill (tapped). Any other row, and what a line doesn't show:
 -- Your own rules, the grid. Nothing's renamed or moved.
@@ -31,7 +31,7 @@ local function Has(kind)
 	return false
 end
 -- (A row missing goes in at its place in the page's order: before the first of the ones after it.)
-local ORDER = { "tapped", "targetOutOfRange", "target", "mouseover", "focus", "aggro", "aggroother", FAR[1], FAR[2] }
+local ORDER = { "tapped", "targetOutOfRange", "target", "softtarget", "mouseover", "focus", "aggro", "aggroother", FAR[1], FAR[2] }
 local function OrderWith(...)
 	local order = {}
 	for i, id in ipairs(ns.TargetMarkOrder()) do order[i] = id end
@@ -181,8 +181,9 @@ end
 
 -- The lines -----------------------------------------------------------------------------------------------
 local STYLE_NAMES = { none = "None", arrow = "Arrow", chevron = "Chevron", glow = "Glow" }
-local LINES = { "target", "mouseover", "focus", "aggro", "far", "tapped" }
-local NAMES = { target = "Target", mouseover = "Mouseover", focus = "Focus", aggro = "Aggro", far = "Far away", tapped = "Not your kill" }
+local LINES = { "target", "softtarget", "mouseover", "focus", "aggro", "far", "tapped" }
+local NAMES = { target = "Target", softtarget = "Soft target", mouseover = "Mouseover", focus = "Focus", aggro = "Aggro",
+	far = "Far away", tapped = "Not your kill" }
 P.LINES, P.LINE_NAMES = LINES, NAMES
 local function On(kind) return Has(kind) and Row(kind, "Show") and true or false end
 local function GameAggro() return ns.GamePlateSetting and ns.GamePlateSetting("plateGameThreatBar") and true or false end
@@ -392,7 +393,7 @@ end
 P.LineExtras = Extras
 
 -- The rows no line covers, in their order.
-local COVERED = { target = true, targetOutOfRange = true, mouseover = true, focus = true, aggro = true, aggroother = true,
+local COVERED = { target = true, targetOutOfRange = true, softtarget = true, mouseover = true, focus = true, aggro = true, aggroother = true,
 	tapped = true, others = true, [FAR[1]] = true, [FAR[2]] = true }
 local function OwnRules()
 	local list, on = {}, 0
@@ -428,13 +429,13 @@ P.LineSummary = Summary
 function P.MakeSmartHome(page)
 	local title = P.Title(page.panel, P.COL_X, L["Change it for"])
 	page.titles[#page.titles + 1] = title
-	local box = P.Column(page.panel, P.TITLE_H, 7 * PART_H, P.COL_X, P.COL_W)
+	local box = P.Column(page.panel, P.TITLE_H, (#LINES + 1) * PART_H, P.COL_X, P.COL_W)
 	local lines = {}
 	for i, line in ipairs(LINES) do
 		lines[line] = P.Line(box, i, PART_H, L[NAMES[line]], function() P.Go({ t = "smart", line = line }) end,
 			function() P.TurnLine(line) end)
 	end
-	local own = P.Line(box, 7, PART_H, L["Your own rules"], function() P.Go({ t = "smart", line = "own" }) end)
+	local own = P.Line(box, #LINES + 1, PART_H, L["Your own rules"], function() P.Go({ t = "smart", line = "own" }) end)
 	local offBox = P.Column(page.panel, P.TITLE_H, PART_H, P.COL_X, P.COL_W)
 	local function TurnSmart() P.Write(L["Smart"] .. " > " .. L["On"], { { "plateMarks", true } }) end
 	local off = P.Line(offBox, 1, PART_H, L["Smart"], TurnSmart, TurnSmart)
@@ -479,7 +480,7 @@ local function MakeLine(line)
 	return page
 end
 function P.MakeSmartStands()
-	for _, line in ipairs({ "target", "mouseover", "focus", "aggro", "far", "tapped" }) do
+	for _, line in ipairs(LINES) do
 		P.Stand({ t = "smart", line = line }, NAMES[line], nil)
 		for _, row in ipairs(LineRows(line)) do P.Stand({ t = "smart", line = line }, NAMES[line], row) end
 	end
@@ -547,7 +548,7 @@ function P.SmartEffect(states)
 		if AggroFrom() == "game" then states.aggro = true return "others", 1 end
 		return pointedLine == "other" and "aggroother" or "aggro", 1
 	end
-	states[line] = line ~= "mouseover" or nil
+	states[line] = line ~= "mouseover" and line ~= "softtarget" or nil
 	if line == "target" and pointedLine == "far" and OutOfRange() ~= "no" then
 		return "targetOutOfRange", Row("targetOutOfRange", "Alpha") or 1
 	end
@@ -754,7 +755,7 @@ function P.RecordMore()
 	local kit, content = P.kit, P.content
 	for _, key in ipairs({ "plateSmartCombine", "plateQuickTheme", "markOrder", "plateGameThreatBar", "plateGameThreatFlash",
 		"plateGameThreatProgressive" }) do kit.RecordKey(content, key) end
-	for _, kind in ipairs({ "target", "targetOutOfRange", "mouseover", "focus", "aggro", "aggroother", "tapped" }) do
+	for _, kind in ipairs({ "target", "targetOutOfRange", "softtarget", "mouseover", "focus", "aggro", "aggroother", "tapped" }) do
 		kit.RecordKey(content, Key(kind, "Show"))
 		for _, name in ipairs(SETS) do kit.RecordKey(content, Key(kind, name)) end
 		kit.RecordKey(content, kind .. "ColorBar")

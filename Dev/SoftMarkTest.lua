@@ -19,6 +19,9 @@
 --             the same unit or another, and does the box follow it
 --   6 fight   in a fight (you hit something and keep fighting ~10 s): the same
 --             reads and the box, are they secret in a fight, blocked, still found
+--   7 built   the row as built (Plates/PlateParts.lua's ns.softMark, 2026-12-28): turned on by its own switch on
+--             Nameplates > Style, its gold chevron on the soft target's plate (a shot), then 25 s of turning:
+--             never on another plate or on two, let go about 1.5 s after the soft target is lost, not before
 -- Into CinematicDB.softMarkTestLog. Dev copy only. Ledger: Tools/tests/softmark.md.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -263,6 +266,67 @@ local function FaceEnemies(r)
 	r:WaitFor("Clear your target (Esc), then face an enemy so its name shows. Don't target it.", { check = SoftOnly })
 end
 
+-- Each 0.1 s: which plates have the row's mark, beside what the game says. A loss is timed from its event to the
+-- mark's going, only while its plate stays and nothing else is picked (a plate lost or a new pick ends it early).
+local function WatchBuilt(r, seconds)
+	local Kit = ns.TestKit
+	local sum = { looks = 0, soft = 0, shown = 0, wrong = 0, two = 0, missing = 0, early = 0, held = {}, events = 0, back = 0 }
+	local lost, lostPlate
+	local function Marked()
+		local list = {}
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local arrow = ns.PlateMarkFrame(plate)
+			if arrow and arrow:IsShown() and arrow.styled == "softtarget" then list[#list + 1] = plate end
+		end
+		return list
+	end
+	local frame = CreateFrame("Frame")
+	frame:RegisterEvent("PLAYER_SOFT_ENEMY_CHANGED")
+	frame:SetScript("OnEvent", function()
+		sum.events = sum.events + 1
+		if Exists("softenemy") == true then
+			if lost then sum.back = sum.back + 1 end
+			lost, lostPlate = nil, nil
+		elseif not lost then
+			lost, lostPlate = GetTime(), ns.softMark.plate
+		end
+	end)
+	local started, tick, lastSub = GetTime(), nil, 0
+	tick = C_Timer.NewTicker(0.1, function()
+		if Kit.Running() ~= r or r.stopped then
+			tick:Cancel()
+			frame:UnregisterAllEvents()
+			return
+		end
+		local marked, plate = Marked(), (SoftPlate())
+		sum.looks = sum.looks + 1
+		if #marked > 0 then sum.shown = sum.shown + 1 end
+		if #marked > 1 then sum.two = sum.two + 1 end
+		if plate and Exists("target") ~= true then
+			sum.soft = sum.soft + 1
+			if #marked == 0 then sum.missing = sum.missing + 1 elseif marked[1] ~= plate then sum.wrong = sum.wrong + 1 end
+		elseif lost and lostPlate and #marked == 0 then
+			local after = GetTime() - lost
+			-- (Its plate gone or its enemy dead or targeted: let go at once, by design.)
+			local unit = Steps.UnitOf(lostPlate)
+			if unit and Exists(unit) == true and not UnitIsDead(unit) and Exists("target") ~= true then
+				sum.held[#sum.held + 1] = after
+				if after < ns.softMark.HOLD - 0.15 then sum.early = sum.early + 1 end
+			end
+			lost, lostPlate = nil, nil
+		end
+		local now = GetTime()
+		if now - lastSub >= 1 then
+			lastSub = now
+			r:Sub(("%d s left, %d soft target changes"):format(math.max(0, math.ceil(seconds - (now - started))), sum.events))
+		end
+	end)
+	r:Sleep(seconds)
+	tick:Cancel()
+	frame:UnregisterAllEvents()
+	return sum
+end
+
 ns.TestKit.Define({
 	name = "softmark",
 	key = "softMarkTest",
@@ -274,7 +338,8 @@ ns.TestKit.Define({
 	-- default, and nameplateShowEnemies went 1 -> 0 with it: no enemy plate
 	-- existed, so every plate question stayed open. The user plays in CineMode.)
 	cineMode = true,
-	files = { "Dev/SoftMarkTest.lua" },
+	files = { "Dev/SoftMarkTest.lua", "Plates/PlateParts.lua", "Plates/PlatePageMore.lua" },
+	settings = { "markOrder", "softtargetMarkShow", "handlePlates", "handlePlateStyle", "plateMarks", "styleGeneral" },
 	cvars = { "SoftTargetEnemy", "SoftTargetEnemyArc", "SoftTargetEnemyRange", "SoftTargetIconEnemy",
 		"SoftTargetNameplateEnemy", "SoftTargetNameplateSize", "SoftTargetWithLocked", "SoftTargetMatchLocked",
 		"SoftTargetForce", "nameplateShowEnemies", "nameplateShowAll" },
@@ -460,6 +525,58 @@ ns.TestKit.Define({
 				r:Verdict(sum.picks == 0 or sum.placedBad == 0, ("the box placed on the right plate in a fight (%d wrong)"):format(sum.placedBad))
 			end
 			r:Log("look: the kit's BLOCKED count for this step says whether anchoring the box in a fight was refused")
+		end },
+		{ key = "built", title = "the Soft target row as built", run = function(r)
+			if not Steps.Need(r, "outOfFight") then return r:Skip("still in a fight") end
+			if tonumber(GetCVar("SoftTargetEnemy")) ~= 3 then
+				r:Keep("softEnemy", tostring(GetCVar("SoftTargetEnemy")))
+				pcall(SetCVar, "SoftTargetEnemy", "3")
+			end
+			r:Verdict(tonumber(GetCVar("SoftTargetEnemy")) == 3, "Enable Action Targeting on for the run")
+			for _, key in ipairs({ "styleGeneral", "handlePlates", "handlePlateStyle", "plateMarks" }) do r:Set(key, true) end
+			r:Set("markOrder", ns.db.markOrder)
+			r:Set("softtargetMarkShow", false)
+			-- Turned on by its own switch.
+			ns.OpenOptions("Nameplate Style")
+			local P = ns.platePage
+			if not r:Verdict(P and r:WaitStable(function() return P.under and P.under:IsVisible() end, 0.3, 6, 0.1), "the page is up") then return end
+			P.Go({ t = "home" })
+			r:Sleep(0.3)
+			P.pages.home.lines.softtarget.switch:Click()
+			r:Sleep(0.3)
+			r:Verdict(ns.db.softtargetMarkShow == true and P.LineOn("softtarget"), "its switch turns it on")
+			r:Verdict(("," .. tostring(ns.db.markOrder) .. ","):find(",target,softtarget,", 1, true) ~= nil,
+				"in the order right under Target (" .. tostring(ns.db.markOrder) .. ")")
+			r:Shot("Nameplates > Style, Soft target on", { behind = _G.SettingsPanel })
+			P.Go({ t = "smart", line = "softtarget" })
+			r:Sleep(0.3)
+			r:Shot("the Soft target page", { behind = _G.SettingsPanel })
+			P.Go({ t = "home" })
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.5)
+			local level = ns.plateMarkCheck.levels.TargetArrow or 0
+			if not r:Verdict(level > 0 and ns.softMark.on == true, ("the marks are up here (level %s) and the row listens (%s)"):format(
+				Steps.Show(level), tostring(ns.softMark.on))) then return end
+			FaceEnemies(r)
+			r:Sleep(0.3)
+			local plate = SoftPlate()
+			local arrow = plate and ns.PlateMarkFrame(plate)
+			r:Verdict(arrow and arrow:IsShown() and arrow.styled == "softtarget", "the chevron is on the soft target's plate")
+			r:Shot("the gold chevron over your soft target")
+			r:Prompt("Turn slowly among enemies for 25 s. Don't target anything.", "the chevron follows your soft target", nil, nil, false)
+			local sum = WatchBuilt(r, 25)
+			local held = {}
+			for i, after in ipairs(sum.held) do held[i] = ("%.2f"):format(after) end
+			r:Log(("  %d looks: soft target with a plate %d, mark shown %d (%d%%); %d events, back during a gap %d; let go after: %s s"):format(
+				sum.looks, sum.soft, sum.shown, sum.looks > 0 and math.floor(sum.shown * 100 / sum.looks + 0.5) or 0, sum.events, sum.back,
+				#held > 0 and table.concat(held, ", ") or "never"))
+			r:Verdict(sum.events >= 3 and sum.soft > 0, ("the soft target changed at least 3 times (%d)"):format(sum.events))
+			r:Verdict(sum.two == 0, ("never on two plates (%d looks)"):format(sum.two))
+			r:Verdict(sum.wrong == 0, ("never on another plate than the soft target's (%d looks)"):format(sum.wrong))
+			r:Verdict(sum.missing == 0, ("up whenever a soft target has a plate (%d looks without)"):format(sum.missing))
+			local late = 0
+			for _, after in ipairs(sum.held) do if after > ns.softMark.HOLD + 0.35 then late = late + 1 end end
+			r:Verdict(sum.early == 0 and late == 0, ("lets go about 1.5 s after a loss (%d losses timed, %d early, %d late)"):format(#sum.held, sum.early, late))
 		end },
 	},
 })

@@ -15,6 +15,8 @@ Code: Dev/SoftMarkTest.lua (/cine debug softmark, gamepad UI off). Builds on: Pl
 | Q8 | In a fight: event, plate by token, reads of softenemy, anchoring: secret or blocked? | forever | MOSTLY: with a hard target held the soft target did not exist in 112 of 113 looks (why: NOT KNOWN, one window); when it did, UnitGUID / UnitIsUnit read plain, the plate was found, anchoring was not blocked. Rule forever.softtarget.in-fight | run 2 step 6 |
 | Q9 | Can a unit frame be built for it (health, name, class readable)? | forever | PARTLY: out of a fight name, level, class, canAttack, reaction read plain; health and healthMax are secret even out of a fight (a StatusBar can show them). In a fight not read (it did not exist at that moment) | run 2 step 1, 2 |
 | Q10 | Retail | retail | not probed: the user brings it up | |
+| Q11 | Does the built row (gold chevron, 1.5 s linger) sit on the soft target's plate, never on two or a wrong one, and let go about 1.5 s after a loss? | forever | YES: 27 changes, 0 wrong plates, never on two, let go after 1.51 s (one loss timed) | q1aca, 2026-12-28 |
+| Q12 | Do the home page's eight lines and the Soft target page fit in real letters? | forever | YES: 39 views, 0 wrong, shots looked at | q5f40, 2026-12-28 |
 
 ## Plan tree
 Q2 shown + readable -> the cheapest better indicator is the game's own icon: a setting that holds SoftTargetIconEnemy 1 (and Size) while CineMode needs it, styled by the existing Soft target icon part.
@@ -30,3 +32,12 @@ Q7 same unit mostly -> the row stays quiet when the soft target is your hard tar
 | 1 | 2026-12-17 | testqueue q3ef3: /cine debug softmark | Q4, Q5, Q7 | Q2, Q3, Q6, Q8, Q9: the test's setup (CineMode off by the kit = no enemy plates; the fight step's target not logged). Also a test bug: the icon step returned early and left SoftTargetIconEnemy at 1 on the account (found in config-cache.wtf; the put back ran in a fight and gave up) |
 | 2 | 2026-12-17 | testqueue q6f5e: /cine debug softmark (why setup) | Q2, Q3, Q6, Q8 mostly, Q9 partly, hold table; 16 pass 3 fail, 0 errors, 0 blocked | the 3 FAILs: 2 were the test's GetPoint check (fixed), 1 is the same in the fight. Left open: why the soft target is absent in a fight with a hard target; the icon in range; the unit frame reads in a fight. Not worth a third run before a build is decided. NOTE: the account's SoftTargetIconEnemy was still 1 at the start of this run (left by run 1); run 2's icon step put it back to "1" (its start value), so it stays 1 until reset by hand |
 | 3 | 2026-12-17 | testqueue qc8a7: /cine debug softmark read (why test-bug) | the reset WORKS: SoftTargetIconEnemy was 1, set to 0 at the start, verdict PASS; 4 pass 0 fail, 0 errors, 0 blocked; config-cache.wtf no longer holds the line | nothing new asked. Changed: the read step sets the leaked SoftTargetIconEnemy (left at 1 by run 1, kept as "start value" by run 2) back to the game default and fails if it is not there; the account showed it stuck at 1 in a screenshot (sword icon over a boar) |
+
+## Built, 2026-12-28
+The user, 2026-12-28: "Gold chevron, 1.5 s linger, off by default, with its tests".
+- Row kind `softtarget` (Core.lua), a line under Target on Nameplates > Style (PlatePageMore.lua) and a Kind in the rules grid (Options.lua). Not in markOrder: put in right under Target as it's turned on, so no migration.
+- Watch: ns.softMark (PlateParts.lua). Events only while the row is on; one timer; two plates drawn again a change.
+- Never on your hard target (Q7: it's the same unit). No linger on a dead enemy, or when the next soft target has no plate.
+- Offline: softtargetmark.lua (both clients), platepage.lua smart / views, softmarkkit.lua (this test rehearsed).
+- Not covered in game: a fight with the built row (Q8's facts only), retail.
+- In game, 2026-12-28, forever: q1aca 11 pass, q5f40 6 pass, no errors. Every shot opened.

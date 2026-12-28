@@ -981,7 +981,7 @@ local MAKE = {}
 P.MAKE = MAKE
 function MAKE.home()
 	local page = NewPage("home")
-	page.panel = Box(page, 0, TITLE_H + 7 * PART_H + 2)
+	page.panel = Box(page, 0, TITLE_H + (#P.LINES + 1) * PART_H + 2)
 	page.titles = { P.Title(page.panel, 0, L["Look"]) }
 	local one = Column(page.panel, TITLE_H, 3 * PART_H, 0, COL_W)
 	local theme = Line(one, 1, PART_H, L["Theme"], function() Go({ t = "theme" }) end)

@@ -767,3 +767,4 @@ NEW ON startsFromBefore | no setting changes: a hidden marker for players from b
 
 since v2.1.78
 UPDATE limitFullV1 | mends an Always the "Health under" and power sliders saved at 100% from v2.1.75 to v2.1.77 (B247): it becomes "not full" only where a backup from v2.1.74 or older says something else, or it's one resource's own number, which never had an Always. Unclear ones stay Always. The user, 2026-12-28: "Backup-based migration, offline test and upgrade check; unclear cases stay Always"
+NEW ON softtargetWhen | does nothing for them till they turn on Nameplates > Style > Soft target, which is new and off: the row's When starts at Always, as every row's. The user, 2026-12-28: "Yes, declare it"

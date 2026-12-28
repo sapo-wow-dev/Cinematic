@@ -78,6 +78,19 @@ C_NamePlate.GetNamePlateForUnit = function(unit)
 	return u and u.plate or nil
 end
 SetUnitCursorTexture = function() return true end
+UnitIsDead = function() return false end
+ns.Reachable = function() return true end
+-- (The settings page can't be drawn here: a page of one switch, writing what the real one does. The real switch,
+-- its order and its Undo: platepage.lua smart.)
+ns.OpenOptions = function() end
+ns.platePage = { under = { IsVisible = function() return true end }, Go = function() end,
+	LineOn = function() return ns.db.softtargetMarkShow == true end,
+	pages = { home = { lines = { softtarget = { switch = { Click = function()
+		ns.db.markOrder = ns.db.markOrder:gsub(",target,", ",target,softtarget,")
+		ns.db.softtargetMarkShow = true
+		ns.RefreshTargetArrows()
+	end } } } } } }
+ns.plateMarkCheck.levels.TargetArrow = 1
 local cvars = { SoftTargetEnemy = "3", SoftTargetIconEnemy = "0", SoftTargetNameplateSize = "19", nameplateShowEnemies = "1" }
 local realGet = GetCVar
 GetCVar = function(name) if cvars[name] ~= nil then return cvars[name] end return realGet and realGet(name) end
@@ -99,6 +112,7 @@ local function Drive()
 	-- (The world gives what each step asks for.)
 	if text:find("step 5") and not world.target then world.target = "a" end
 	if text:find("step 6") and not world.fight then world.fight = true end
+	if text:find("step 7") then world.target, world.fight = nil, false end
 	if clock.now >= at then
 		i = i % #script + 1
 		Move(script[i] or nil)
@@ -112,7 +126,7 @@ local function Run(name, announce)
 	CinematicDB.softMarkTestLog = nil
 	at, i = 0, 0
 	ns.HandleSlash("debug softmark full") -- (full: the proven steps too)
-	for _ = 1, 600 do
+	for _ = 1, 900 do
 		Drive()
 		clock.Advance(0.5)
 		local log = CinematicDB.softMarkTestLog or {}
@@ -142,6 +156,11 @@ Check("mark step: placed right every time", Has("PASS.-the box placed on the rig
 Check("mark step: ends on the soft plate or hidden", Has("PASS.-at the end the box is on the soft target"))
 Check("locked step: counts the hard target against the soft one", Has("with a hard target held: soft was the same unit"))
 Check("fight step: a soft target seen in a fight", Has("PASS.-a soft target seen in a fight"))
+Check("built step: the row turned on by its switch", Has("PASS.-its switch turns it on"))
+Check("built step: the chevron on the soft target's plate", Has("PASS.-the chevron is on the soft target's plate"))
+Check("built step: lets go about 1.5 s after a loss", Has("PASS.-lets go about 1.5 s after a loss %([1-9]"))
+Check("built step: the setting put back", not ns.db.softtargetMarkShow and not tostring(ns.db.markOrder or ""):find("softtarget", 1, true),
+	tostring(ns.db.softtargetMarkShow) .. " " .. tostring(ns.db.markOrder))
 Check("no FAIL line at all", not Has("FAIL"), (text:match("[^\n]*FAIL[^\n]*") or ""))
 Check("the gaps are logged with their length", Has("gaps with no soft target then a pick: %d"))
 Check("the hold table is logged (0 to 2.5 s)", Has("a mark held 0.6 s after the soft target goes: shows %d+%% of the") and Has("a mark held 2.5 s"))
@@ -162,6 +181,7 @@ Check("no plates: the icon step says so", Has("FAIL.-the soft target has a plate
 Check("no plates: SoftTargetIconEnemy is back to 0 after the step", cvars.SoftTargetIconEnemy == "0", cvars.SoftTargetIconEnemy)
 world.noPlates = nil
 
+if fails > 0 or os.getenv("KIT_LOG") then print(table.concat(log, "\n")) end
 if fails > 0 then
 	print(fails .. " check(s) failed")
 	os.exit(1)
