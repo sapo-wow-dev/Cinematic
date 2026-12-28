@@ -17,6 +17,13 @@ Test: Dev/RangeHintTest.lua, steps onepage, newlooks, walkin. Offline: Tools/off
 | P10 | Retail: the marks right over a name inside the bar, not a bar too high | retail | NO at q3dd3: the fix asked the name for its point, which the game refuses (rule forever.plate.name-restricted). Now from NamePlateSetupOptions.unitNameAnchorStyle and our Name in bar: YES, lift 0, the icon right over the bar | qce10 |
 | P11 | Out of range again as a look comes in: its flash fades, not cut | both | YES: biggest drop a frame 0.18 | q3dd3 |
 | P12 | Under you's Left / right and Up / down (2026-12-25): the real sliders move the mark; a drop in Edit Mode moves the sliders | both | YES on both (qd730, 2026-12-25: 3 pass, 0 errors each) | spotsliders |
+| P13 | Under you with two spell icons (a player's shot, 2026-12-28): the second as big as the first, a gap between at 150% and 300% | forever | YES: 36 and 36, 72 and 72, 4 px between | q65c2 |
+| P14 | A text of ours hung on the game's DebuffListFrame (its top) and the bar (left, right): allowed, in a fight too, and does it ride up as a debuff lands? | forever | YES, all three (row 0.8 high empty, 31.7 with a debuff). But Crowd control Center (Plates/PlateLayout.lua) draws its icons bigger than the row: they reach the text, so it needs that much more height | q5f2d |
+| P15 | Target dropped: Under you's first icon fades with its own picture, no question mark (the user's video, 2026-12-28) | forever | YES: 15 looks as it faded, its own picture; offline the old code draws the question mark | q5f2d |
+| P16 | Both icons flash as you come into range, nothing left when you step back out mid flash (a player's shot, 2026-12-28) | forever | YES, both icons; nothing left 0.6 s after stepping out | q5f2d |
+| P17 | A flipbook burst stopped at 0.28 s with SetAlpha(0): does it stay on screen (the shot shows its picture 12 of 30 on a red icon)? | forever | NO: gone both ways. So why the player saw it is NOT known; 25,000 random steps offline on the old code never had sparks on a red icon; v2.1.75-78 have the same code. Next: ask if it stayed or was a blink, and for a /cine log | q5f2d |
+| P18 | The icon and distance clear of the plate's own icons (built 2026-12-28): Above over the debuffs and centered crowd control, Right past crowd control, Left past marker, elite mark and buffs; with none up where they were | forever | open; offline yes (rangeplaterows.lua) | platerows |
+| P19 | P18 on retail, and a stunned player's icon on the right | retail | open; offline only | platerows on retail; a stunned player in a duel |
 | P9 | The page's picture: room around the target frame, its marks can be dragged | both | YES, handle up on both pages; a real hand not tried (offline: rangepage.lua) | q3dd3 |
 
 ## Plan tree
@@ -46,5 +53,7 @@ Test: Dev/RangeHintTest.lua, steps onepage, newlooks, walkin. Offline: Tools/off
 | 2 | 2026-12-25 | q8596 Forever (31 pass, 0 errors), every shot opened | P1, P2, P3, P4 YES: vignette and its breath drawn, Claws mid swipe, Cone, gold brackets' tile, gap over the name, place pictures out of range, arrivals | nothing: retail 31 pass, 0 errors, vignette, Claws, Cone and Beacon's arrow drawn (P7 YES) |
 | 3 | 2026-12-25 | q3dd3 Forever and retail, spots (23 pass each, 0 errors), every shot opened | P8, P9, P11 | P10: the retail fix never worked. The rule was in Tools/engine before it was written and wasn't looked up; the offline stand-in answered GetPoint, so its check passed. The check now refuses it as the game does, and a step of its own (nameinbar) judges the lift in numbers |
 | 4 | 2026-12-25 | qce10 retail, nameinbar (3 pass, 0 errors), its shot opened | P10 | nothing |
+| 5 | 2026-12-28 | q65c2 Forever, twoicons (9 pass, 1 fail), its four shots opened | P13, half of P14 | P15: the test's own error (GetEffectiveAlpha on a texture). P14: its text didn't follow a switched target. Both fixed; P16, P17 are new |
+| 6 | 2026-12-28 | q5f2d Forever, twoicons (14 pass, 0 errors), its six shots opened | P13-P17 | nothing for this step. Retail not run |
 
 After run 2: on retail the marks sat a bar too high, on the next plate: the name is inside the bar there. The first fix failed (run 3, P10).

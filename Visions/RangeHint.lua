@@ -2316,7 +2316,9 @@ function Wake()
 			polling = false
 		end
 		Check()
-		Redraw()
+		-- (Fading out, its target gone: as it was. Drawn again it had no spell, a question mark till it was gone, the
+		-- user's video 2026-12-28. Shown again: drawn again.)
+		if state.out or alpha == 0 then Redraw() end
 		lastHere = HereMask()
 		Kick()
 		Watching()

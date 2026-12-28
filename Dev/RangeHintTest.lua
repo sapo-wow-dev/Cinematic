@@ -5763,8 +5763,225 @@ ns.TestKit.Define({
 			r:Verdict(icon and icon:IsVisible(), "the icon drawn")
 			r:Shot("the icon over the target's nameplate")
 		end },
+		-- Two spell icons under you: as big and clear of each other (a player's shot, 2026-12-28: the second a third smaller). And a
+		-- probe: a text hung on the game's own debuff row rides up when a debuff lands (Distance sat on the debuffs, same player).
+		{ key = "twoicons", title = "two spell icons under you, then a text riding on the target's debuffs", seconds = 25,
+			needs = "an enemy you can target and put a debuff on, its nameplate showing", run = function(r)
+			if not (ns.RangePlateBar and ns.rangeMarkBoxes and ns.RangeHintParts) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeCopyYou2", true)
+			for _, slot in ipairs({ "You", "You2" }) do
+				r:Set("rangeLook" .. slot, "spell")
+				r:Set("rangePlaceWhen" .. slot, "always")
+				r:Set("rangePlaceAlways" .. slot, true)
+				r:Set(ns.RangeHintSpellKey(slot), "auto")
+			end
+			local function Plate() return C_NamePlate.GetNamePlateForUnit("target") end
+			local function Near() return UnitExists("target") and not ns.RangeTargetWhyNot() and Plate() ~= nil end
+			r:WaitFor("Target an enemy whose nameplate shows, no attack yet", { handsOff = Near() or nil, check = Near })
+			for _, scale in ipairs({ 1.5, 3 }) do
+				r:Set("rangeHintScale", scale)
+				ns.RangeHintRefresh()
+				ns.RangeLooksRefresh()
+				r:Sleep(0.8)
+				local first, box = ns.RangeHintParts.shape, ns.rangeMarkBoxes.You
+				local second = box and box.icons[2]
+				if not r:Verdict(second and second:IsVisible() and first:IsVisible(), ("%d%%: both icons up"):format(scale * 100)) then return end
+				local a, b, gap = first:GetWidth(), second:GetWidth(), second:GetLeft() - first:GetRight()
+				r:Verdict(math.abs(a - b) < 0.5, ("%d%%: as big, %.1f and %.1f"):format(scale * 100, a, b))
+				r:Verdict(gap > 1 and gap < 7, ("%d%%: %.1f between them"):format(scale * 100, gap))
+				r:Shot(("two icons under you, %d%%"):format(scale * 100))
+			end
+			-- The ready flash (a player, 2026-12-28: "sometimes the icon flashes, sometimes it doesn't", and its sparks left on a red
+			-- icon): both flash as you come in, nothing of it left 0.3 s later when you step back out.
+			r:Set("rangeHintScale", 3)
+			local RH = ns.RangeHint
+			local function Flashes()
+				local box, own = ns.rangeMarkBoxes.You, ns.RangeMarkGlow()
+				return own, box and box.icons[2]
+			end
+			local function Seen(icon) return icon and icon.burst and (icon.burst:IsVisible() or icon.loop:IsVisible()) or false end
+			RH.Fake(false)
+			ns.RangeHintRefresh()
+			r:Sleep(0.6)
+			RH.Fake(true)
+			r:Sleep(0.15)
+			local first, second = Flashes()
+			r:Verdict(Seen(first), "into range: the first icon flashes")
+			r:Verdict(Seen(second), "into range: the second icon flashes")
+			r:Sleep(0.1)
+			RH.Fake(false)
+			r:Sleep(0.6)
+			first, second = Flashes()
+			r:Verdict(not Seen(first) and not Seen(second), "back out mid flash: nothing of it left")
+			r:Shot("back out mid flash: both icons red, no sparks")
+			RH.Fake(nil)
+			ns.RangeHintRefresh()
+			-- (Why it stayed: the same burst cut off at 0.28 s, left as before (see-through) and as now (hidden).)
+			local probe = ns.rangeBurstProbe or CreateFrame("Frame", nil, UIParent)
+			ns.rangeBurstProbe = probe
+			probe:SetSize(10, 10)
+			probe:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+			probe:Show()
+			probe.cut = probe.cut or {}
+			for i = 1, 2 do
+				local t = probe.cut[i]
+				if not t then
+					t = probe:CreateTexture(nil, "OVERLAY")
+					t:SetPoint("CENTER", (i - 1.5) * 260, 0)
+					t:SetSize(200, 200)
+					t:SetAtlas("UI-HUD-ActionBar-Proc-Start-Flipbook")
+					t.group = t:CreateAnimationGroup()
+					local flip = t.group:CreateAnimation("FlipBook")
+					flip:SetTarget(t)
+					flip:SetFlipBookRows(6) flip:SetFlipBookColumns(5) flip:SetFlipBookFrames(30)
+					flip:SetFlipBookFrameWidth(0) flip:SetFlipBookFrameHeight(0)
+					flip:SetDuration(0.7)
+					probe.cut[i] = t
+				end
+				t:SetAlpha(1)
+				t:Show()
+				t.group:Play()
+			end
+			r:Sleep(0.28)
+			for i = 1, 2 do
+				probe.cut[i].group:Stop()
+				if i == 1 then probe.cut[i]:SetAlpha(0) else probe.cut[i]:Hide() end
+			end
+			r:Sleep(0.6)
+			r:Log(("cut off: the old way alpha %s, shown %s; hidden: shown %s"):format(tostring(probe.cut[1]:GetAlpha()),
+				tostring(probe.cut[1]:IsShown()), tostring(probe.cut[2]:IsShown())))
+			r:Shot("cut off burst, middle of the screen: left the old way, right hidden")
+			probe:Hide()
+			-- The probe: left and right by the bar, its bottom by the debuff row's top. (On your target's plate, whichever it is
+			-- now: left on the first one's, run q65c2 showed nothing.)
+			local plate, list, bar
+			local function Now()
+				plate = Plate()
+				local uf = plate and plate.UnitFrame
+				list, bar = uf and uf.AurasFrame and uf.AurasFrame.DebuffListFrame, plate and ns.RangePlateBar(plate)
+				return list ~= nil and bar ~= nil
+			end
+			if not r:Verdict(Now(), "the plate has its debuff row") then return end
+			local lane = ns.rangeProbeLane or CreateFrame("Frame", nil, UIParent)
+			ns.rangeProbeLane = lane
+			lane.text = lane.text or lane:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			lane.text:SetPoint("BOTTOM", lane, "BOTTOM")
+			lane.text:SetText("< 5 m")
+			lane:SetHeight(14)
+			local function Hang()
+				lane:ClearAllPoints()
+				local ok, err = pcall(function()
+					lane:SetPoint("LEFT", bar, "LEFT")
+					lane:SetPoint("RIGHT", bar, "RIGHT")
+					lane:SetPoint("BOTTOM", list, "TOP", 0, 6)
+				end)
+				return ok, err
+			end
+			local ok, err = Hang()
+			r:Verdict(ok, "a text hung on the debuff row" .. (ok and "" or ": " .. tostring(err)))
+			lane:Show()
+			local hungOn = plate
+			local function Size()
+				if Plate() ~= hungOn then
+					if not Now() then return nil, "no plate" end
+					hungOn = plate
+					Hang()
+				end
+				local okS, w, h = pcall(list.GetSize, list)
+				if not okS then return nil, "refused" end
+				if issecretvalue and (issecretvalue(w) or issecretvalue(h)) then return nil, "secret" end
+				return w, ("%.1f by %.1f"):format(w, h)
+			end
+			local before, said = Size()
+			r:Log("the debuff row before: " .. tostring(said))
+			r:Shot("the text over the target's nameplate, no debuff")
+			r:WaitFor("Put a debuff on your target", { check = function() local w = Size() return w ~= nil and w > 10 and w > (before or 0) + 5 end })
+			local _, now = Size()
+			local icons = 0
+			for _, kid in ipairs({ list:GetChildren() }) do if kid:IsShown() then icons = icons + 1 end end
+			r:Log(("debuff icons on it: %d, the plate's scale %.2f"):format(icons, list:GetEffectiveScale()))
+			r:Log(("the debuff row now: %s, in a fight: %s"):format(tostring(now), tostring(InCombatLockdown())))
+			r:Shot("the text over the target's debuffs")
+			if InCombatLockdown() then
+				ok, err = Hang()
+				r:Verdict(ok, "hung again in a fight" .. (ok and "" or ": " .. tostring(err)))
+			end
+			lane:ClearAllPoints()
+			lane:Hide()
+			-- The target dropped (a video, 2026-12-28): the icon fades as it was, never a question mark.
+			local shape = ns.RangeHintParts.shape
+			local picture, looks, other = shape:GetTexture(), 0, nil
+			local watch = C_Timer.NewTicker(0.02, function()
+				if UnitExists("target") or not shape:IsVisible() or ns.RangeHintParts.holder:GetEffectiveAlpha() <= 0 then return end
+				looks = looks + 1
+				if shape:GetTexture() ~= picture then other = tostring(shape:GetTexture()) end
+			end)
+			r:WaitFor("Drop your target", { check = function() return not UnitExists("target") end })
+			r:Sleep(0.8)
+			watch:Cancel()
+			r:Verdict(looks > 0, ("target dropped: the icon seen fading, %d looks"):format(looks))
+			r:Verdict(other == nil, "target dropped: the icon keeps its picture" .. (other and ", it turned to " .. other or ""))
+		end },
 		-- The game's own answers, walking in from far: the distance counts down, a set range (20 yd) flips where the distance does,
 		-- and both still answer in the fight.
+		{ key = "platerows", title = "the icon and distance clear of the nameplate's debuffs, crowd control and buffs", seconds = 25,
+			needs = "an enemy you can target and root or stun, its nameplate showing", run = function(r)
+			if not (ns.rangeMarkBoxes and ns.RangePlateCrowd) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			r:Set("rangeLookPlate", "spell")
+			r:Set("rangePlaceWhenPlate", "always")
+			r:Set("rangeCopyPlate2", true)
+			r:Set("rangeLookPlate2", "yards")
+			r:Set("rangePlaceWhenPlate2", "always")
+			r:Set("rangeSpotPlate", "above")
+			local function Plate() return C_NamePlate.GetNamePlateForUnit("target") end
+			local function Near() return UnitExists("target") and not ns.RangeTargetWhyNot() and Plate() ~= nil end
+			local function Auras() local plate = Plate() return plate and plate.UnitFrame and plate.UnitFrame.AurasFrame end
+			local function Fresh() ns.RangeHintRefresh() ns.RangeLooksRefresh() r:Sleep(0.4) end
+			local function Box() return ns.rangeMarkBoxes.Plate end
+			local function Hangs()
+				local auras, box = Auras(), Box()
+				local row = box and box.row
+				return not (box and box.plate) and "nothing" or not row and "the bar" or auras and (row == auras.DebuffListFrame and "debuffs"
+					or row == auras.BuffListFrame and "buffs" or row == auras.CrowdControlListFrame and "crowd control"
+					or row == auras.LossOfControlFrame and "a stun") or "the elite mark"
+			end
+			local function Say(side) r:Log(("%s: hangs on %s, %.1f off, the beacon %.1f up, in a fight %s"):format(side, Hangs(), Box() and Box().off or 0,
+				ns.rangeMarksUp or 0, tostring(InCombatLockdown()))) end
+			r:WaitFor("Target an enemy whose nameplate shows, no attack yet", { handsOff = Near() or nil, check = Near })
+			Fresh()
+			local words = Box() and Box().words[1]
+			r:Verdict(words and words:IsVisible(), "the distance on the plate: " .. tostring(words and words.text:GetText()))
+			r:Verdict(Hangs() == "the bar", "Above, no debuff: on the bar, as before")
+			Say("Above")
+			r:Shot("Above, no debuff")
+			r:WaitFor("Root or stun your target", { check = function()
+				local auras = Auras()
+				if not auras then return false end
+				local ok, w = pcall(auras.CrowdControlListFrame.GetWidth, auras.CrowdControlListFrame)
+				return ok and not (issecretvalue and issecretvalue(w)) and w > 10
+			end })
+			r:Sleep(0.2)
+			r:Verdict(Hangs() == "debuffs" or not ns.PlateCrowdHeight(Auras()), "Above, crowd control in the debuffs' row: hangs on it")
+			Say("Above")
+			r:Shot("Above, over the icons")
+			local centered = ns.PlateCrowdHeight(Auras()) ~= nil
+			r:Set("rangeSpotPlate", "right")
+			Fresh()
+			r:Verdict(Hangs() == (centered and "the bar" or "crowd control"), "Right: hangs on " .. Hangs())
+			Say("Right")
+			r:Shot("Right, past crowd control")
+			r:Set("rangeSpotPlate", "left")
+			Fresh()
+			r:Verdict(Hangs() == "buffs" or Hangs() == "the elite mark", "Left: hangs on " .. Hangs())
+			Say("Left")
+			r:Shot("Left, past the marker, elite mark and buffs")
+		end },
 		{ key = "walkin", title = "walk up to an enemy from far, then hit it: Distance and a set range",
 			needs = "an enemy over 45 yards away you can walk up to and fight", run = function(r)
 			local RH, Y = ns.RangeHint, ns.RangeYards

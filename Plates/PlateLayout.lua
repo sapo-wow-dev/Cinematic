@@ -1512,7 +1512,9 @@ local function AuraLook(plate, unitFrame)
 			end
 			x = x + item + 2 * out + gap
 		end
+		local fresh = not centered[auras]
 		centered[auras] = true
+		if fresh and ns.RangePlateCrowd then ns.RangePlateCrowd(auras) end
 	else
 		for i = 1, #crowdIcons do
 			local kid = crowdIcons[i]
@@ -1522,12 +1524,18 @@ local function AuraLook(plate, unitFrame)
 			-- (Back to the game's places: its own next refresh on a plate (laying a real plate's list out from
 			-- here would measure it tainted, as above); the previews' copies at once.)
 			centered[auras] = nil
+			if ns.RangePlateCrowd then ns.RangePlateCrowd(auras) end
 			if plate and plate.gameCopy then
 				if debuffs and debuffs.Layout then pcall(debuffs.Layout, debuffs) end
 				if crowd and crowd.Layout then pcall(crowd.Layout, crowd) end
 			end
 		end
 	end
+end
+-- How high crowd control stands in the debuffs' row while it's centered there, in the row's units; nil: none there
+-- (Range Vision's marks go over it, Visions/RangeMarks.lua).
+function ns.PlateCrowdHeight(auras)
+	return centered[auras] and 25 * CROWD_CENTER_SCALE * (tonumber(auras.auraItemScale) or 1) or nil
 end
 -- (On but unchanged costs nothing, the user 2026-12-03; Core.lua's ns.SettingsGate: a plate's list
 -- refreshes hooked only while Debuff numbers is off or a layout in use centers crowd control, the
@@ -1804,6 +1812,7 @@ function ns.PlateLayoutChanged()
 		if ns.PlacePlateIcons then ns.PlacePlateIcons(plate) end
 	end)
 	ns.plateLayoutWatch.Rewatch()
+	if ns.RangePlateMoved then ns.RangePlateMoved() end
 end
 
 -- (On but unchanged costs nothing, the user 2026-12-03: plates added, plate CVars and loading screens

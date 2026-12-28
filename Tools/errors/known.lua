@@ -2156,4 +2156,23 @@ Interface/AddOns/CinematicDev/Options.lua:1454: attempt to call a nil value]],
     example = [[Interface/AddOns/CinematicDev/Dev/ThemesTwoHonor.lua:772: attempt to index field 'ThemesTwoPanels' (a nil value)]],
     source = "test queue qfdda, Forever, 2026-12-26 19:15:23",
   },
+  {
+    id = "rangehint-test-texture-effectivealpha",
+    status = "fixed",
+    title = "Range Vision's test asked a texture for GetEffectiveAlpha, which only frames have (dev copy)",
+    match = { all = { "RangeHintTest.lua", "GetEffectiveAlpha" } },
+    why = {
+      call = "shape:GetEffectiveAlpha(), nil on a texture",
+      caller = "the ticker in step twoicons, Dev/RangeHintTest.lua",
+      path = "the target dropped -> the ticker read the fading icon's texture every 0.02 s -> 42 errors till it was cancelled",
+      rule = "a texture has GetAlpha and IsVisible, no GetEffectiveAlpha: ask the frame it's on",
+      pattern = "GetEffectiveAlpha on a texture or a text",
+    },
+    dont = "Don't pcall it: read the holder frame's.",
+    fix = "2026-12-28: the test reads RangeHintParts.holder's",
+    seen = { "2026-12-28" },
+    example = [[Interface/AddOns/CinematicDev/Dev/RangeHintTest.lua:5844: attempt to call a nil value
+[C]: in function 'GetEffectiveAlpha']],
+    source = "test queue q65c2, Forever, 2026-12-28 10:35:21",
+  },
 }

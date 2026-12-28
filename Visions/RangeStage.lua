@@ -19,7 +19,7 @@ local GROUND, ICON = 20, 19 -- (the ground line over the picture's bottom; a spe
 local WALK_TIME, PRESS_EVERY, CLICK_EVERY = 13, 2.2, 2.6
 local YOU_SCALE, PLATE_SCALE = 0.7, 0.8
 local FAMILIES = { "You", "Plate", "Frame" }
-local MARK_PX = { You = 22, Plate = 20, Frame = 18 }
+local MARK_PX = { You = 24, Plate = 20, Frame = 18 }
 local BLUE = { 0.55, 0.85, 1 } -- (the game's Self Highlight)
 
 -- How far the enemy is at a moment of the walk: in, a while in range, out again.
@@ -401,7 +401,7 @@ function ns.MakeRangeStage(picture, how)
 		local moving = false
 		for _, family in ipairs(FAMILIES) do
 			local box, keys = boxes[family], ns.RANGE_MARK_KEYS[family]
-			local size = MARK_PX[family] * (tonumber(Setting(keys.size)) or 1) / (family == "You" and 1.5 or 1)
+			local size = MARK_PX[family] * (tonumber(Setting(keys.size)) or 1)
 			local red, cools, up, words = Setting(keys.red), Setting(keys.cooldown), 0, nil
 			local markRow = family == "You" and lookOn.rangeLookSpell and ns.RangeLookHolder("rangeLookSpell")
 			for i, slot in ipairs(ns.RANGE_SLOTS_OF[family]) do

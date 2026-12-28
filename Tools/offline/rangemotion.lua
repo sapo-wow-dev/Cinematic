@@ -332,6 +332,83 @@ do
 	Run(1)
 end
 
+-- Under you with two spell icons (a player's shot, 2026-12-28): the second as big as the first (it was drawn a third smaller), past
+-- it by the gap at every Size (it was a fixed 16, over it from 200%).
+do
+	env.Only()
+	db.rangeLookYou, db.rangePlaceWhenYou, db.rangePlaceSpellYouMAGE = "spell", "always", 116
+	db.rangeCopyYou2, db.rangeLookYou2, db.rangePlaceWhenYou2, db.rangePlaceSpellYou2MAGE = true, "spell", "always", 2136
+	local points, sizes, plain, plainSize = {}, {}, wow.Methods.SetPoint, wow.Methods.SetSize
+	wow.Methods.SetSize = function(self, w, ...) sizes[self] = w return plainSize(self, w, ...) end
+	wow.Methods.SetPoint = function(self, point, on, to, x, y, ...)
+		points[self] = { point, on, to, x or 0 }
+		return plain(self, point, on, to, x, y, ...)
+	end
+	env.Target(true)
+	for _, scale in ipairs({ 0.5, 1, 1.5, 2, 3 }) do
+		db.rangeHintScale = scale
+		ns.RangeHintRefresh()
+		ns.RangeLooksRefresh()
+		Run(0.5)
+		local first, box = ns.RangeHintParts.shape, ns.rangeMarkBoxes.You
+		local second = box and box.icons[2]
+		local a, b = sizes[first] or 0, second and second.on and sizes[second] or -1
+		Check(a == 24 * scale and a == b, ("Under you at %d%%: both icons as big (%s, %s)"):format(scale * 100, a, b))
+		local spot, own = points[box] or {}, points[second] or {}
+		local gap = (spot[4] or 0) + (own[4] or 0) - b / 2
+		Check(spot[3] == "RIGHT" and gap >= 3 and gap <= 5, ("Under you at %d%%: the second %s past the first"):format(scale * 100, gap))
+	end
+	wow.Methods.SetPoint, wow.Methods.SetSize = plain, plainSize
+	-- (The target dropped, a video 2026-12-28: the icon turned into a question mark, then faded. It fades as it was.)
+	local shape, pictures = ns.RangeHintParts.shape, {}
+	local plainTexture = shape.SetTexture
+	rawset(shape, "SetTexture", function(self, file, ...) pictures[#pictures + 1] = tostring(file) return plainTexture(self, file, ...) end)
+	env.Target(false)
+	Run(1)
+	Check(#pictures == 0, "target dropped: the icon goes as it was (" .. table.concat(pictures, ", ") .. ")")
+	env.Target(true)
+	Run(1)
+	Check(pictures[#pictures] == "tex116", "targeted again: its spell's picture (" .. tostring(pictures[#pictures]) .. ")")
+	rawset(shape, "SetTexture", nil)
+	-- (The ready flash, a player 2026-12-28: every icon's, the first one's too; an empty answer on the way in doesn't lose it;
+	-- back out while it plays, it's hidden.)
+	db.rangeHintScale = 1.5
+	local function Lit()
+		local own, box = ns.RangeMarkGlow and ns.RangeMarkGlow(), ns.rangeMarkBoxes.You
+		local icon = box and box.icons[2]
+		local function On(i) return i and i.burst and i.burst:IsShown() and (i.burst:GetAlpha() or 1) > 0 and true or false end
+		return On(own), On(icon)
+	end
+	local function Both(value) env.Answer(116, value) env.Answer(2136, value) end
+	Both(false)
+	env.Target(true)
+	Run(1)
+	local a, b = Lit()
+	Check(not a and not b, "too far: no flash")
+	Both(true)
+	Run(0.1)
+	a, b = Lit()
+	Check(a and b, ("into range: both icons flash (%s, %s)"):format(tostring(a), tostring(b)))
+	Both(false)
+	Run(0.6)
+	a, b = Lit()
+	Check(not a and not b, "back out mid flash: hidden, no sparks left on it")
+	Check(not (ns.rangeMarkBoxes.You.icons[2].burst or shape):IsShown(), "the burst's picture hidden outright")
+	for i, id in ipairs({ 116, 2136 }) do
+		Both(false)
+		Run(1)
+		env.Answer(id, nil)
+		Run(1)
+		Both(true)
+		Run(1)
+		local lit = select(i, Lit())
+		Check(lit, ("icon %d: an empty answer on the way in, it still flashes"):format(i))
+	end
+	for _, key in ipairs({ "rangeHintScale", "rangeCopyYou2", "rangeLookYou2", "rangePlaceWhenYou2", "rangePlaceSpellYou2MAGE", "rangePlaceSpellYouMAGE" }) do db[key] = nil end
+	env.Target(false)
+	Run(1)
+end
+
 -- A set range --------------------------------------------------------------------------------------------------------------
 env.Only()
 db.rangeCopyPlate2, db.rangeCopyPlate3 = nil, nil

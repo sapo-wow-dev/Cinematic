@@ -81,7 +81,8 @@ function Y.Bracket()
 	end
 	return STOPS[low - 1], STOPS[low], true
 end
--- As words: "20-30 yd", "under 5 yd", "over 40 yd"; nil: nothing known. (Each made once.)
+-- As words: "20–30 yd", "< 5 yd", "> 40 yd"; nil: nothing known. (Each made once. Signs, not words, 2026-12-28: "moins de 5 m"
+-- was wider than most nameplates' room.)
 local words = {}
 function Y.Words(near, far, known)
 	if not known or not (near or far) then return nil end
@@ -89,7 +90,7 @@ function Y.Words(near, far, known)
 	local text = words[key]
 	if not text then
 		local L = ns.L
-		text = not near and L["under %d yd"]:format(far) or not far and L["over %d yd"]:format(near) or L["%d–%d yd"]:format(near, far)
+		text = not near and "< " .. L["%d yd"]:format(far) or not far and "> " .. L["%d yd"]:format(near) or L["%d–%d yd"]:format(near, far)
 		words[key] = text
 	end
 	return text
