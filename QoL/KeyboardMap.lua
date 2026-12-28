@@ -1438,7 +1438,7 @@ local function CreateBoard()
 		if event ~= "MODIFIER_STATE_CHANGED" then elsewhereFor = nil end
 		dirty = true
 	end)
-	board:SetScript("OnShow", function(self)
+	board:HookScript("OnShow", function(self) -- (hooked: the window's own puts on skinning left for it, B288)
 		for _, event in ipairs(EVENTS) do pcall(self.RegisterEvent, self, event) end
 	end)
 	board:SetScript("OnHide", function(self)
