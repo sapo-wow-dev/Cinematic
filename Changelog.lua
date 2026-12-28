@@ -11,6 +11,13 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-28", page = "Auto Cams", title = "Indoors camera",
+		text = "Walk into a building or a cave and the camera zooms in close, " ..
+			"then goes back to your own distance as you step out. Off until you turn it on." },
+	{ date = "2026-12-28", title = "Small changes to know about",
+		text = "Quality of Life is now a row on Cinematic > Settings, and turns on and off with no reload. " ..
+			"The Vision Wheel is gone; your Visions and their keys stay. " ..
+			"With Blackthornes Farmer's lights on, Quest Vision's glow steps aside: pick yours under Addon Conflicts." },
 	{ date = "2026-12-28", page = "Chat Style", title = "Chat Style",
 		text = "Give the chat window its own look: shorter channel names, a softer background, plain tabs and your own font." },
 	{ date = "2026-12-28", page = "Addon Support", client = "forever", title = "Blackthornes Farmer support",

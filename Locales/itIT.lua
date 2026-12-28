@@ -1010,7 +1010,6 @@ L["A film's frame"] = "Il fotogramma di un film"
 L["A flat dark bubble."] = "Un fumetto piatto e scuro."
 L["A glow along the row, a crown and the number in its color."] = "Un bagliore lungo la riga, una corona e il numero nel suo colore."
 L["A group of your own, to pick its frames and icon."] = "Un gruppo tuo, per sceglierne i riquadri e l'icona."
-L["A line of text to copy and paste to friends, who add it with Import a wheel."] = "Una riga di testo da copiare e incollare agli amici, che la aggiungono con Importa una ruota."
 L["A little icon before each detail: a map, a watch, a quest mark, a skull, coins..."] = "Una piccola icona prima di ogni dettaglio: una mappa, un orologio, un segno di missione, un teschio, monete..."
 L["A member with a debuff you can dispel shows, at full health too."] = "Appare un membro con un effetto penalizzante che puoi dissipare, anche in piena salute."
 L["A member with any debuff at all shows, at full health too."] = "Appare un membro con un qualsiasi effetto penalizzante, anche in piena salute."
@@ -2132,7 +2131,6 @@ L["Slide in"] = "Scorri dentro"
 L["Slow frames"] = "Fotogrammi lenti"
 L["Slow orbit"] = "Orbita lenta"
 L["Small lines' size"] = "Dimensione delle righe piccole"
-L["Smallest ammo stack first after Clean Up Bags"] = "La pila di munizioni più piccola per prima dopo Riordina le borse"
 L["Smart Find"] = "Ricerca intelligente"
 L["Smart set"] = "Impostazione intelligente"
 L["Smooth"] = "Morbido"
@@ -5374,7 +5372,6 @@ L["Adds a button to view the talents of someone you inspect."] = "Aggiunge un pu
 L["Adds a talent calculator button to your talents window to plan a build."] = "Aggiunge alla finestra dei talenti un pulsante calcolatore per pianificare una build."
 L["Moves game windows away from the left edge so your character stays in view."] = "Allontana le finestre del gioco dal bordo sinistro così il tuo personaggio resta in vista."
 L["Lets you drag the game's windows to move them."] = "Ti permette di trascinare le finestre del gioco per spostarle."
-L["Adds an icon to chat windows to copy their text."] = "Aggiunge alle finestre di chat un'icona per copiarne il testo."
 L["Keep chat history"] = "Mantieni la cronologia della chat"
 L["Chat windows bring back their last lines after a reload or login."] = "Le finestre di chat recuperano le ultime righe dopo aver ricaricato o all'accesso."
 L["Show the time on those lines"] = "Mostra l'ora su quelle righe"
@@ -5390,7 +5387,6 @@ L["Hides the error text while you're fighting."] = "Nasconde il testo degli erro
 L["Hides the error text while you're out of combat."] = "Nasconde il testo degli errori mentre sei fuori dal combattimento."
 L["Turns the Hunter helpers on or off."] = "Attiva o disattiva gli aiuti per il Cacciatore."
 L["Right-clicking an enemy uses Auto Shot when it's far enough away."] = "Il clic destro su un nemico usa Tiro Automatico quando è abbastanza lontano."
-L["Moves the smallest ammo stack first after Clean Up Bags, so it's shot first."] = "Mette per prima la pila di munizioni più piccola dopo Riordina le borse, così viene sparata per prima."
 L["Adds a Fill button at vendors that fills your quiver with ammo."] = "Aggiunge dai mercanti un pulsante Riempi che riempie la faretra di munizioni."
 L["Keeps your pet frame up while your pet isn't happy."] = "Tiene visibile il riquadro del famiglio finché il famiglio non è felice."
 L["The pet frame fades with the UI while a camera mode runs."] = "Il riquadro del famiglio si dissolve con l'interfaccia mentre è attiva una modalità telecamera."
@@ -7497,7 +7493,6 @@ L["The camera sways very slightly from side to side."] = "La telecamera ondeggia
 L["The camera turns to the side as it zooms in, then tilts down."] = "La telecamera si gira di lato mentre zooma avanti, poi si inclina verso il basso."
 L["The camera zooms in to this distance if you're farther out."] = "La telecamera zooma avanti fino a questa distanza se sei più lontano."
 L["The game's AddOns list starts on All instead of just this character."] = "L'elenco AddOn del gioco parte da Tutti invece che solo da questo personaggio."
-L["The game's sound effects volume while you fish. The splash of a bite is a sound effect."] = "Il volume degli effetti sonori del gioco mentre peschi. Lo spruzzo di un'abboccata è un effetto sonoro."
 L["The icon grows a little and shrinks back with each beat while it flashes."] = "L'icona si ingrandisce un po' e torna com'era a ogni battito mentre lampeggia."
 L["The light blue the game shows recent allies' names in over their heads."] = "L'azzurro con cui il gioco mostra i nomi degli alleati recenti sopra le teste."
 L["The mark shows while your target is out of this spell's range. Auto uses the longest-range attack on your bars."] = "Il segno appare mentre il tuo bersaglio è fuori dalla portata di questo incantesimo. Auto usa l'attacco a più lunga portata sulle tue barre."
@@ -9215,7 +9210,6 @@ L["Atmosphere isn't loaded"] = "Atmosfera non è caricata"
 L["Held by its page: Keep yours on the Game Settings page"] = "Trattenuto dalla sua pagina: Mantieni la tua nella pagina Impostazioni di gioco"
 L["Load Atmosphere is off: none of it runs"] = "Carica Atmosfera è disattivato: non funziona niente"
 L["Load Cameras is off: none of them run"] = "Carica Telecamere è disattivato: nessuna funziona"
-L["Load Quality of Life is off: none of it runs"] = "Carica Comodità è disattivato: non funziona niente"
 L["Load Visions is off: no cards show"] = "Carica Vision è disattivato: nessuna scheda appare"
 L["Load Visions is off: none of them run"] = "Carica Vision è disattivato: nessuna funziona"
 L["Quality of Life isn't loaded"] = "Comodità non è caricato"
@@ -13350,3 +13344,120 @@ L["Mouse Look plays like a gamepad"] = "La Visuale del mouse si gioca come un co
 L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "Imposta Clic su Controller: un clic destro attacca, parla o depreda ciò che guardi, e uno sinistro lo seleziona. Puoi anche scegliere altezza e dimensione del cursore."
 L["Clearer rule editor and Backups"] = "Editor delle regole e Copie più chiari"
 L["Your rule shows as chips you click to change. Backups has one line per profile, and lowering how many are kept deletes nothing until you close the window."] = "La tua regola appare come tessere da cambiare con un clic. Copie ha una riga per profilo, e tenerne meno non elimina nulla finché non chiudi la finestra."
+
+-- UI/QolPage.lua
+L["A button on your talents window, to plan a build."] = "Un pulsante nella finestra dei talenti, per pianificare una build."
+L["AddOns list starts on All"] = "L'elenco AddOn parte da Tutti"
+L["After Clean Up Bags, so it's shot first."] = "Dopo Riordina le borse, così viene sparata per prima."
+L["An icon on chat windows to copy their text."] = "Un'icona sulle finestre di chat per copiarne il testo."
+L["Cat Form and Prowl"] = "Forma Felina e Aggirarsi"
+L["Cat Form, then Prowl, on one key."] = "Forma Felina, poi Aggirarsi, su un tasto."
+L["Character window when dragging gear"] = "Finestra del personaggio trascinando equip."
+L["Copy button"] = "Pulsante Copia"
+L["Dead center"] = "Centro esatto"
+L["Drag to move"] = "Trascina per spostare"
+L["Gamepad button casts too"] = "Lancia anche un pulsante del controller"
+L["Hide the cast bar"] = "Nascondi la barra di lancio"
+L["Icons round the cursor for your cameras, menus, markers and commands."] = "Icone attorno al cursore per telecamere, menu, simboli e comandi."
+L["In CineMode."] = "In CineMode."
+L["In the background too"] = "Anche in secondo piano"
+L["Keep history"] = "Mantieni la cronologia"
+L["Keep the tab picked"] = "Mantieni la scheda scelta"
+L["Open clear of your character"] = "Apri lontano dal tuo personaggio"
+L["Or the key of"] = "O il tasto di"
+L["Pause after a miss"] = "Pausa dopo un lancio fallito"
+L["Put back"] = "Rimetti a posto"
+L["Reel in the same way"] = "Recupera allo stesso modo"
+L["Reset the zoom"] = "Ripristina lo zoom"
+L["Show the pet frame when it isn't happy"] = "Mostra il famiglio quando non è felice"
+L["Smallest ammo stack first"] = "Prima la pila di munizioni più piccola"
+L["So you hear a bite."] = "Così senti l'abboccata."
+L["Sound effects"] = "Effetti sonori"
+L["Stay open across a reload"] = "Restano aperte dopo un ricaricamento"
+L["The camera zooms to one distance when you log in or reload."] = "La telecamera va a una distanza fissa quando accedi o ricarichi."
+L["The splash of a bite is a sound effect."] = "Lo spruzzo di un'abboccata è un effetto sonoro."
+L["Wait after a cast"] = "Attesa dopo un lancio"
+L["With the time"] = "Con l'ora"
+L["XP left to level"] = "PE mancanti al livello"
+
+-- UI/ShowPages.lua
+L["A long buff shows again when it's about to end, until you recast it."] = "Un effetto benefico lungo riappare quando sta per finire, finché non lo rilanci."
+L["Buff running out"] = "Effetto benefico in scadenza"
+L["Only buffs longer than a minute that last at least twice this long."] = "Solo effetti benefici di oltre un minuto che durano almeno il doppio di questo tempo."
+L["Under %s"] = "Sotto %s"
+L["When under"] = "Quando manca meno di"
+
+-- UI/Why.lua
+L["One of your buffs is running out"] = "Uno dei tuoi effetti benefici sta per finire"
+
+-- UI/WhyFeatures.lua
+L["Quality of Life is off: none of it runs"] = "Comodità è disattivato: non funziona niente"
+
+-- QoL/WheelsPage.lua
+L["A line of text to copy and paste to friends, who add it with Import."] = "Una riga di testo da copiare e incollare agli amici, che la aggiungono con Importa."
+L["A wheel of your own: each icon runs a command."] = "Una ruota tutta tua: ogni icona esegue un comando."
+L["An icon of your own on this wheel, for a command."] = "Un'icona tua su questa ruota, per un comando."
+L["On the Master Wheel."] = "Sulla ruota principale."
+L["Own key"] = "Tasto proprio"
+
+-- QoL/KeyboardMap.lua
+L["Empty action buttons"] = "Pulsanti azione vuoti"
+L["Keyboard Map is off: turn it on in Cinematic > Settings > Quality of Life."] = "Mappa della tastiera è disattivata: attivala in Cinematic > Impostazioni > Comodità."
+L["Mouse buttons"] = "Pulsanti del mouse"
+L["Navigation and arrow keys"] = "Tasti di navigazione e frecce"
+L["Split long names"] = "Dividi i nomi lunghi"
+
+-- Style/ChatPage.lua, Style/ChatStyle.lua, Style/Studio/Frames/Chat.lua
+L["Chat Style"] = "Stile della chat"
+L["How the chat windows look."] = "L'aspetto delle finestre di chat."
+L["When on, chat looks the way this page sets it. When off, it uses the game's own look."] = "Se attivo, la chat ha l'aspetto impostato in questa pagina. Se disattivo, usa l'aspetto del gioco."
+L["Channel names"] = "Nomi dei canali"
+L["Letter"] = "Lettera"
+L["Number"] = "Numero"
+L["Combat Log"] = "Registro di combattimento"
+
+-- Atmosphere/VisualsPages.lua
+L["Caves"] = "Grotte"
+L["Darkens the edges of the screen this much in caves."] = "Quanto si scuriscono i bordi dello schermo nelle grotte."
+
+-- Camera/CameraRows.lua
+L["Indoors camera"] = "Telecamera al chiuso"
+
+-- Options.lua
+L["Going into a building or a cave, until you're outside again."] = "Entrare in un edificio o in una grotta, finché non torni all'aperto."
+L["Soft target"] = "Bersaglio morbido"
+L["The enemy the game picks as you face it, before you target it."] = "Il nemico che il gioco sceglie quando lo hai di fronte, prima che tu lo prenda come bersaglio."
+
+-- FrameGuess.lua, UI/AddonsPage.lua
+L["Fades with %s"] = "Si dissolve con %s"
+L["Set on its own rows: %s"] = "Impostato nelle sue righe: %s"
+
+-- Visions/CardMoments.lua
+L["%d bosses"] = "%d boss"
+L["%d of %d bosses"] = "%d boss su %d"
+L["1 boss"] = "1 boss"
+L["Best time"] = "Miglior tempo"
+L["First clear"] = "Primo completamento"
+
+-- Support/BlackthornesFarmer.lua
+L["Blackthornes Farmer hides health bars over bodies and objects. Cinematic brings them back on living enemies, and fades its counts with the names."] = "Blackthornes Farmer nasconde le barre della salute su corpi e oggetti. Cinematic le riporta sui nemici vivi, e dissolve i suoi conteggi con i nomi."
+L["its Farm HUD ring around your character"] = "il suo anello Farm HUD attorno al tuo personaggio"
+L["its Goals window"] = "la sua finestra Goals"
+L["its Kills & Loot window"] = "la sua finestra Kills & Loot"
+L["its goal arrow and travel steps"] = "la sua freccia dell'obiettivo e i passi del viaggio"
+L["its small Gather Route window"] = "la sua piccola finestra Gather Route"
+L["its small Grind to 60 window"] = "la sua piccola finestra Grind to 60"
+
+-- Support/DaylightPolestar.lua
+L["Follows the Polestar guide row"] = "Segue la riga Polestar guide"
+L["Its box on DaylightUI's tracker fades with the Polestar guide row."] = "Il suo riquadro nell'elenco di DaylightUI si dissolve con la riga Polestar guide."
+
+-- What's new, v2.1.79 (Changelog.lua)
+L["Walk into a building or a cave and the camera zooms in close, then goes back to your own distance as you step out. Off until you turn it on."] = "Entra in un edificio o in una grotta e la visuale si avvicina, poi torna alla tua distanza quando esci. Disattivata finché non la attivi."
+L["Quality of Life is now a row on Cinematic > Settings, and turns on and off with no reload. The Vision Wheel is gone; your Visions and their keys stay. With Blackthornes Farmer's lights on, Quest Vision's glow steps aside: pick yours under Addon Conflicts."] = "Comodità ora è una riga in Cinematic > Impostazioni e si attiva e disattiva senza ricaricare. La Ruota delle Vision non c'è più; le tue Vision e i loro tasti restano. Con le luci di Blackthornes Farmer attive, il bagliore di Quest Vision si fa da parte: scegli il tuo in Conflitti tra addon."
+L["Give the chat window its own look: shorter channel names, a softer background, plain tabs and your own font."] = "Dai alla finestra della chat un aspetto tutto suo: nomi dei canali più corti, uno sfondo più morbido, schede semplici e il tuo carattere."
+L["If you use Blackthornes Farmer, its windows, goal arrow, loot feed, XP bar and Farm HUD now have their own rows on the Addons page, so they fade and come back with the rest of your HUD."] = "Se usi Blackthornes Farmer, le sue finestre, la freccia dell'obiettivo, l'elenco del bottino, la barra dell'XP e il Farm HUD ora hanno righe proprie nella pagina Addon, così svaniscono e tornano con il resto dell'interfaccia."
+L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back with the Polestar guide row, its flyout tab too."] = "La guida di Polestar, nel suo riquadro sul tracciatore di DaylightUI, ora si nasconde e torna con la riga \"Polestar guide\", anche la sua linguetta a comparsa."
+L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "Un effetto benefico lungo ricompare da solo quando sta per finire, così ti ricordi di rilanciarlo. Disattivato finché non lo attivi."
+L["Blackthornes Farmer support"] = "Supporto per Blackthornes Farmer"
+L["Daylight Polestar"] = "Daylight Polestar"

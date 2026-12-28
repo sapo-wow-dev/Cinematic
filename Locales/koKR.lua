@@ -1009,7 +1009,6 @@ L["A film's frame"] = "영화의 한 장면"
 L["A flat dark bubble."] = "납작하고 어두운 말풍선."
 L["A glow along the row, a crown and the number in its color."] = "줄을 따라 빛, 왕관과 그 색의 숫자."
 L["A group of your own, to pick its frames and icon."] = "창과 아이콘을 직접 고르는 나만의 그룹."
-L["A line of text to copy and paste to friends, who add it with Import a wheel."] = "친구에게 복사해 붙여 줄 한 줄의 문자. 친구는 '휠 가져오기'로 추가합니다."
 L["A little icon before each detail: a map, a watch, a quest mark, a skull, coins..."] = "각 정보 앞에 작은 아이콘: 지도, 시계, 퀘스트 표시, 해골, 동전..."
 L["A member with a debuff you can dispel shows, at full health too."] = "내가 해제할 수 있는 약화 효과에 걸린 파티원은 생명력이 가득해도 표시됩니다."
 L["A member with any debuff at all shows, at full health too."] = "약화 효과에 걸린 파티원은 무엇이든 생명력이 가득해도 표시됩니다."
@@ -2131,7 +2130,6 @@ L["Slide in"] = "미끄러져 들어오기"
 L["Slow frames"] = "느린 프레임"
 L["Slow orbit"] = "느린 궤도"
 L["Small lines' size"] = "작은 줄 크기"
-L["Smallest ammo stack first after Clean Up Bags"] = "가방 정리 뒤 가장 작은 탄약 묶음을 앞으로"
 L["Smart Find"] = "스마트 찾기"
 L["Smart set"] = "스마트 설정"
 L["Smooth"] = "부드러움"
@@ -5373,7 +5371,6 @@ L["Adds a button to view the talents of someone you inspect."] = "살펴보기�
 L["Adds a talent calculator button to your talents window to plan a build."] = "특성 창에 빌드를 계획하는 특성 계산기 버튼을 추가합니다."
 L["Moves game windows away from the left edge so your character stays in view."] = "게임 창을 왼쪽 가장자리에서 떨어뜨려 캐릭터가 계속 보이게 합니다."
 L["Lets you drag the game's windows to move them."] = "게임 창을 끌어서 옮길 수 있게 합니다."
-L["Adds an icon to chat windows to copy their text."] = "대화창에 글을 복사하는 아이콘을 추가합니다."
 L["Keep chat history"] = "대화 기록 유지"
 L["Chat windows bring back their last lines after a reload or login."] = "다시 불러오거나 접속한 뒤 대화창에 마지막 줄들을 되살립니다."
 L["Show the time on those lines"] = "그 줄에 시각 표시"
@@ -5389,7 +5386,6 @@ L["Hides the error text while you're fighting."] = "전투 중에 오류 문구�
 L["Hides the error text while you're out of combat."] = "전투 밖에서 오류 문구를 숨깁니다."
 L["Turns the Hunter helpers on or off."] = "사냥꾼 편의 기능을 켜거나 끕니다."
 L["Right-clicking an enemy uses Auto Shot when it's far enough away."] = "충분히 멀리 있는 적을 오른쪽 클릭하면 자동 사격을 씁니다."
-L["Moves the smallest ammo stack first after Clean Up Bags, so it's shot first."] = "가방 정리 후 가장 적은 탄약 묶음을 맨 앞으로 옮겨 먼저 쏘게 합니다."
 L["Adds a Fill button at vendors that fills your quiver with ammo."] = "상인 창에 화살통을 탄약으로 채우는 채우기 버튼을 추가합니다."
 L["Keeps your pet frame up while your pet isn't happy."] = "소환수가 만족스럽지 않은 동안 소환수 프레임을 계속 보여 줍니다."
 L["The pet frame fades with the UI while a camera mode runs."] = "카메라 모드가 도는 동안 소환수 프레임이 UI와 함께 흐려집니다."
@@ -7496,7 +7492,6 @@ L["The camera sways very slightly from side to side."] = "카메라가 아주 �
 L["The camera turns to the side as it zooms in, then tilts down."] = "카메라가 확대하며 옆으로 돈 다음 아래로 기울입니다."
 L["The camera zooms in to this distance if you're farther out."] = "더 멀리 있으면 카메라가 이 거리까지 확대합니다."
 L["The game's AddOns list starts on All instead of just this character."] = "게임의 애드온 목록이 이 캐릭터만 대신 '모두'로 시작합니다."
-L["The game's sound effects volume while you fish. The splash of a bite is a sound effect."] = "낚시하는 동안의 게임 효과음 음량. 입질의 첨벙 소리는 효과음입니다."
 L["The icon grows a little and shrinks back with each beat while it flashes."] = "번쩍이는 동안 아이콘이 박동마다 조금 커졌다 돌아옵니다."
 L["The light blue the game shows recent allies' names in over their heads."] = "게임이 최근 동료의 머리 위 이름에 쓰는 하늘색."
 L["The mark shows while your target is out of this spell's range. Auto uses the longest-range attack on your bars."] = "대상이 이 주문 사거리 밖에 있는 동안 표시가 나옵니다. 자동은 단축바에서 가장 사거리가 긴 공격을 씁니다."
@@ -9214,7 +9209,6 @@ L["Atmosphere isn't loaded"] = "분위기 연출을 불러오지 않음"
 L["Held by its page: Keep yours on the Game Settings page"] = "페이지가 붙잡음: 게임 설정 페이지의 '내 값 유지'"
 L["Load Atmosphere is off: none of it runs"] = "분위기 연출 불러오기가 꺼짐: 아무것도 작동하지 않음"
 L["Load Cameras is off: none of them run"] = "카메라 불러오기가 꺼짐: 아무것도 작동하지 않음"
-L["Load Quality of Life is off: none of it runs"] = "편의 기능 불러오기가 꺼짐: 아무것도 작동하지 않음"
 L["Load Visions is off: no cards show"] = "Visions 불러오기가 꺼짐: 카드가 나오지 않음"
 L["Load Visions is off: none of them run"] = "Visions 불러오기가 꺼짐: 아무것도 작동하지 않음"
 L["Quality of Life isn't loaded"] = "편의 기능을 불러오지 않음"
@@ -13346,3 +13340,120 @@ L["Mouse Look plays like a gamepad"] = "게임패드처럼 쓰는 마우스 시�
 L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "클릭을 게임패드로 설정하세요: 오른쪽 클릭은 바라보는 대상을 공격하거나 대화하거나 전리품을 얻고, 왼쪽 클릭은 대상으로 지정합니다. 커서의 높이와 크기도 정할 수 있습니다."
 L["Clearer rule editor and Backups"] = "더 보기 쉬운 규칙 편집기와 백업"
 L["Your rule shows as chips you click to change. Backups has one line per profile, and lowering how many are kept deletes nothing until you close the window."] = "규칙이 클릭해서 바꾸는 조각으로 표시됩니다. 백업은 프로필마다 한 줄이며, 보관 개수를 줄여도 창을 닫기 전에는 아무것도 삭제되지 않습니다."
+
+-- UI/QolPage.lua
+L["A button on your talents window, to plan a build."] = "특성 창에 빌드를 짤 수 있는 버튼을 둡니다."
+L["AddOns list starts on All"] = "애드온 목록을 '모두'로 시작"
+L["After Clean Up Bags, so it's shot first."] = "가방 정리 후에 옮겨 먼저 쏘게 합니다."
+L["An icon on chat windows to copy their text."] = "대화창의 글을 복사하는 아이콘."
+L["Cat Form and Prowl"] = "표범 변신과 숨기"
+L["Cat Form, then Prowl, on one key."] = "키 하나로 표범 변신, 그다음 숨기."
+L["Character window when dragging gear"] = "장비를 끌 때 캐릭터 창"
+L["Copy button"] = "복사 버튼"
+L["Dead center"] = "정중앙"
+L["Drag to move"] = "끌어서 이동"
+L["Gamepad button casts too"] = "게임패드 버튼으로도 시전"
+L["Hide the cast bar"] = "시전 바 숨기기"
+L["Icons round the cursor for your cameras, menus, markers and commands."] = "커서 주위에 카메라, 메뉴, 징표, 명령어 아이콘을 띄웁니다."
+L["In CineMode."] = "CineMode에서."
+L["In the background too"] = "백그라운드에서도"
+L["Keep history"] = "기록 유지"
+L["Keep the tab picked"] = "고른 탭 유지"
+L["Open clear of your character"] = "캐릭터를 가리지 않게 열기"
+L["Or the key of"] = "또는 다음 칸의 키"
+L["Pause after a miss"] = "실패 후 멈춤"
+L["Put back"] = "되돌리기"
+L["Reel in the same way"] = "같은 방법으로 낚아채기"
+L["Reset the zoom"] = "확대/축소 초기화"
+L["Show the pet frame when it isn't happy"] = "소환수가 행복하지 않으면 프레임 표시"
+L["Smallest ammo stack first"] = "가장 작은 탄약 묶음을 앞으로"
+L["So you hear a bite."] = "입질 소리를 들을 수 있습니다."
+L["Sound effects"] = "효과음"
+L["Stay open across a reload"] = "다시 불러와도 열어 두기"
+L["The camera zooms to one distance when you log in or reload."] = "접속하거나 다시 불러올 때 카메라가 정해진 거리로 맞춰집니다."
+L["The splash of a bite is a sound effect."] = "입질의 첨벙 소리는 효과음입니다."
+L["Wait after a cast"] = "시전 후 대기"
+L["With the time"] = "시간도 함께"
+L["XP left to level"] = "레벨업까지 남은 경험치"
+
+-- UI/ShowPages.lua
+L["A long buff shows again when it's about to end, until you recast it."] = "긴 강화 효과가 끝나 갈 때 다시 시전할 때까지 다시 표시됩니다."
+L["Buff running out"] = "강화 효과 만료 임박"
+L["Only buffs longer than a minute that last at least twice this long."] = "1분보다 길고 이 시간의 두 배 이상 지속되는 강화 효과만."
+L["Under %s"] = "%s 미만"
+L["When under"] = "남은 시간이 다음 미만"
+
+-- UI/Why.lua
+L["One of your buffs is running out"] = "강화 효과 하나가 곧 끝납니다"
+
+-- UI/WhyFeatures.lua
+L["Quality of Life is off: none of it runs"] = "편의 기능이 꺼짐: 아무것도 작동하지 않음"
+
+-- QoL/WheelsPage.lua
+L["A line of text to copy and paste to friends, who add it with Import."] = "친구에게 복사해 붙여 줄 한 줄의 문자. 친구는 '가져오기'로 추가합니다."
+L["A wheel of your own: each icon runs a command."] = "나만의 휠: 아이콘마다 명령어를 실행합니다."
+L["An icon of your own on this wheel, for a command."] = "이 휠에 두는 나만의 명령어 아이콘."
+L["On the Master Wheel."] = "마스터 휠에 표시."
+L["Own key"] = "전용 키"
+
+-- QoL/KeyboardMap.lua
+L["Empty action buttons"] = "빈 행동 단축 버튼"
+L["Keyboard Map is off: turn it on in Cinematic > Settings > Quality of Life."] = "키보드 배치도가 꺼져 있습니다: Cinematic > 설정 > 편의 기능에서 켜세요."
+L["Mouse buttons"] = "마우스 버튼"
+L["Navigation and arrow keys"] = "탐색 키와 방향키"
+L["Split long names"] = "긴 이름 나누기"
+
+-- Style/ChatPage.lua, Style/ChatStyle.lua, Style/Studio/Frames/Chat.lua
+L["Chat Style"] = "대화 스타일"
+L["How the chat windows look."] = "대화창의 모양."
+L["When on, chat looks the way this page sets it. When off, it uses the game's own look."] = "켜면 대화창이 이 페이지 설정대로 보입니다. 끄면 게임 기본 모양입니다."
+L["Channel names"] = "채널 이름"
+L["Letter"] = "글자"
+L["Number"] = "숫자"
+L["Combat Log"] = "전투 기록"
+
+-- Atmosphere/VisualsPages.lua
+L["Caves"] = "동굴"
+L["Darkens the edges of the screen this much in caves."] = "동굴에서 화면 가장자리를 이만큼 어둡게 합니다."
+
+-- Camera/CameraRows.lua
+L["Indoors camera"] = "실내 카메라"
+
+-- Options.lua
+L["Going into a building or a cave, until you're outside again."] = "건물이나 동굴에 들어갔을 때, 다시 밖으로 나올 때까지."
+L["Soft target"] = "소프트 대상"
+L["The enemy the game picks as you face it, before you target it."] = "대상으로 지정하기 전, 바라볼 때 게임이 골라 주는 적."
+
+-- FrameGuess.lua, UI/AddonsPage.lua
+L["Fades with %s"] = "%s에 따라 흐려짐"
+L["Set on its own rows: %s"] = "자체 줄에서 설정: %s"
+
+-- Visions/CardMoments.lua
+L["%d bosses"] = "우두머리 %d마리"
+L["%d of %d bosses"] = "우두머리 %d/%d마리"
+L["1 boss"] = "우두머리 1마리"
+L["Best time"] = "최고 기록"
+L["First clear"] = "첫 완료"
+
+-- Support/BlackthornesFarmer.lua
+L["Blackthornes Farmer hides health bars over bodies and objects. Cinematic brings them back on living enemies, and fades its counts with the names."] = "Blackthornes Farmer는 시체와 사물 위의 생명력 바를 숨깁니다. Cinematic은 살아 있는 적의 생명력 바를 되살리고, 그 개수 표시를 이름과 함께 흐리게 합니다."
+L["its Farm HUD ring around your character"] = "캐릭터 주위 Farm HUD 고리"
+L["its Goals window"] = "Goals 창"
+L["its Kills & Loot window"] = "Kills & Loot 창"
+L["its goal arrow and travel steps"] = "목표 화살표와 이동 단계"
+L["its small Gather Route window"] = "작은 Gather Route 창"
+L["its small Grind to 60 window"] = "작은 Grind to 60 창"
+
+-- Support/DaylightPolestar.lua
+L["Follows the Polestar guide row"] = "Polestar guide 줄을 따름"
+L["Its box on DaylightUI's tracker fades with the Polestar guide row."] = "DaylightUI 추적기에 있는 상자가 Polestar guide 줄에 따라 흐려집니다."
+
+-- What's new, v2.1.79 (Changelog.lua)
+L["Walk into a building or a cave and the camera zooms in close, then goes back to your own distance as you step out. Off until you turn it on."] = "건물이나 동굴에 들어가면 카메라가 가까이 확대되고, 나오면 원래 거리로 돌아갑니다. 켜기 전까지는 꺼져 있습니다."
+L["Quality of Life is now a row on Cinematic > Settings, and turns on and off with no reload. The Vision Wheel is gone; your Visions and their keys stay. With Blackthornes Farmer's lights on, Quest Vision's glow steps aside: pick yours under Addon Conflicts."] = "편의 기능은 이제 Cinematic > 설정의 한 줄이며, 다시 불러오지 않고 켜고 끌 수 있습니다. Vision 휠은 없어졌지만 Visions와 단축키는 그대로입니다. Blackthornes Farmer의 빛이 켜져 있으면 Quest Vision의 빛이 물러납니다. 애드온 충돌에서 원하는 쪽을 고르세요."
+L["Give the chat window its own look: shorter channel names, a softer background, plain tabs and your own font."] = "대화창을 원하는 모습으로 꾸미세요. 더 짧은 채널 이름, 부드러운 배경, 단순한 탭, 직접 고른 글꼴을 쓸 수 있습니다."
+L["If you use Blackthornes Farmer, its windows, goal arrow, loot feed, XP bar and Farm HUD now have their own rows on the Addons page, so they fade and come back with the rest of your HUD."] = "Blackthornes Farmer를 사용하면 그 창, 목표 화살표, 전리품 목록, 경험치 바, Farm HUD가 이제 애드온 페이지에 각자의 줄을 가져, 나머지 HUD와 함께 사라지고 돌아옵니다."
+L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back with the Polestar guide row, its flyout tab too."] = "DaylightUI 추적기의 상자 안에 있는 Polestar의 안내가 이제 Polestar guide 줄과 함께 숨겨지고 돌아옵니다. 펼침 탭도 마찬가지입니다."
+L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "긴 강화 효과가 곧 끝날 때 저절로 다시 나타나, 잊지 않고 다시 걸 수 있습니다. 켜기 전까지는 꺼져 있습니다."
+L["Blackthornes Farmer support"] = "Blackthornes Farmer 지원"
+L["Daylight Polestar"] = "Daylight Polestar"
