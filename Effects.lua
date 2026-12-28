@@ -1570,6 +1570,10 @@ ns.addonPlateAlpha = nil
 -- And this, if it keeps the game's unit frame at alpha 0 under its own
 -- (Support/DaylightUI.lua): fn(plate), true to leave that frame's alpha be.
 ns.addonPlateHidden = nil
+-- And this, for an addon's bits by the game's own plate, not on it (Blackthornes
+-- Farmer's counts): fn(plate, alpha, body, name), as SetPlateAlphas has them,
+-- alpha nil to let go. The plate stays the game's: its clicks and stacking as ever.
+ns.plateFaded = nil
 
 -- bodyAlpha: for a plate up for its name alone, how far the rest of it shows.
 function ns.SetPlateAlpha(plate, alpha, bodyAlpha)
@@ -4148,6 +4152,7 @@ local function SetPlateAlphas(plate, alpha, body, name, mark, text, service)
 	ns.plateSleep.After(plate)
 	-- (A plate you can't see takes no clicks: Plates/PlateClicks.lua.)
 	if ns.PlateClicks then ns.PlateClicks.Update(plate, alpha, body or 1, name or 0, mark or 0) end
+	if ns.plateFaded then ns.plateFaded(plate, alpha, body, name) end
 end
 
 -- Leaves a plate's alpha to the game (or its nameplate addon) again.
@@ -4164,6 +4169,7 @@ local function LetGoOfPlate(plate)
 	if ns.addonPlateAlpha and ns.Reachable(plate) then
 		ns.addonPlateAlpha(plate, nil)
 	end
+	if ns.plateFaded then ns.plateFaded(plate, nil) end
 end
 
 -- With the Nameplates page's switch off: just the Style hub's Nameplates
@@ -4172,6 +4178,7 @@ local function StyleOnly(plate)
 	local opacity = ns.PlateStyleOpacity and ns.PlateStyleOpacity(plate) or 1
 	if opacity < 1 then
 		ns.SetPlateAlpha(plate, opacity)
+		if ns.plateFaded then ns.plateFaded(plate, opacity) end
 	else
 		if plate.UnitFrame and plate.UnitFrame.cinematicAlpha and ns.Reachable(plate) then
 			ns.SetPlateAlpha(plate, 1) -- (back from an opacity of ours)

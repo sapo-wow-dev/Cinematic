@@ -786,4 +786,20 @@ NEW ON wheelsOn | only where a wheel was on: the switch over the wheels, so they
 UPDATE clearedWordsKeptV1 | keeps what they see: the Dungeon cleared banner says the dungeon's name for new installs and Resets; this writes VICTORY ACHIEVED and no bosses wherever a player's settings, saved profiles, backups and older shared codes say nothing. The user, 2026-12-28: "15%, build it", told existing players keep theirs
 NEW ON cardClearedTime | keeps what they see: the banner always said the time, now a switch of its own. The user, 2026-12-28: "15%, build it", told existing players keep theirs
 NEW ON cardClearedDeaths | keeps what they see: the banner always said the deaths, now a switch of its own. The user, 2026-12-28: "15%, build it", told existing players keep theirs
+NEW ON addonFrames.bfKills | only for a player with Blackthornes Farmer installed who unticked Always on the Addons page's Default row: its new rows fade as they asked of newly supported addons (ns.DefaultNewAddons); everyone else's stay up (the user OKd it, 2026-12-28)
+NEW ON addonFrames.bfArrow | as addonFrames.bfKills above
+NEW ON addonFrames.bfLoot | as addonFrames.bfKills above
+NEW ON addonFrames.bfHUD | as addonFrames.bfKills above
+NEW ON calmShow.addon:bfKills | as addonFrames.bfKills above
+NEW ON combatShow.addon:bfKills | as addonFrames.bfKills above
+NEW ON enemyShow.addon:bfKills | as addonFrames.bfKills above
+NEW ON calmShow.addon:bfArrow | as addonFrames.bfArrow above
+NEW ON combatShow.addon:bfArrow | as addonFrames.bfArrow above
+NEW ON enemyShow.addon:bfArrow | as addonFrames.bfArrow above
+NEW ON calmShow.addon:bfLoot | as addonFrames.bfLoot above
+NEW ON combatShow.addon:bfLoot | as addonFrames.bfLoot above
+NEW ON enemyShow.addon:bfLoot | as addonFrames.bfLoot above
+NEW ON calmShow.addon:bfHUD | as addonFrames.bfHUD above
+NEW ON combatShow.addon:bfHUD | as addonFrames.bfHUD above
+NEW ON enemyShow.addon:bfHUD | as addonFrames.bfHUD above
 DROPPED wheelVisionOn | the Vision Wheel's switch: the wheel is gone. The Visions, their own switches and Toggle keys stay. The user, 2026-12-28: "get rid of vision wheel"

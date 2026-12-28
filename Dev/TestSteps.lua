@@ -83,6 +83,25 @@ function Steps.TogetherLine(i, j, gap, seconds, closest)
 	return ("no pair born under %.2f s apart (closest %s)"):format(seconds, closest and ("%.3f s"):format(closest) or "none, fewer than 2")
 end
 
+-- Nothing of the player's keeps a plate or a name up in CineMode: every such row's Always off, not only the kinds'
+-- (Nearby enemies and All names cost runs q5346 and qc4a7). names = true: names up alone, their plates hidden. All
+-- names stays on either way: every names row shows only where it does. Needs no target: one keeps its plate up.
+function Steps.PlatesDown(r, names)
+	local up = {}
+	for key, on in pairs(ns.db) do
+		if on == true and type(key) == "string" and key ~= "nameAlwaysAllNames"
+			and (key:find("^nameAlways") or (key:find("^plateAlways") and not key:find("^plateAlwaysPart"))) then
+			up[#up + 1] = key
+		end
+	end
+	table.sort(up)
+	for _, key in ipairs(up) do r:Set(key, false) end
+	r:Set("nameAlwaysAllNames", true)
+	if names then
+		for _, kind in ipairs({ "HostileNPCs", "NeutralNPCs", "FriendlyNPCs" }) do r:Set("nameAlways" .. kind, true) end
+	end
+end
+
 -- CineMode on or off by the switch (ns.IsCineModeOn), then waits till the
 -- game's own state (ns.lastCinematic) follows and the fade is over. Fails
 -- the step's run with why it didn't. opts: keep = a Keep key for what it was,

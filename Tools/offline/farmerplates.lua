@@ -188,6 +188,8 @@ local function Rehearse(label, broken)
 		end
 	end
 	ns.ApplyPlateNow = Pass
+	-- (Its windows aren't in this stand-in: Tools/offline/farmerrows.lua has them.)
+	ns.TestKit.AddonReadyRecipe(ADDON).ready = function() return true end
 	-- (The solo and list steps are Reload clicks: the addon kit's own test covers them.)
 	ns.HandleSlash("debug farmersupport body clash stuck left")
 	local log

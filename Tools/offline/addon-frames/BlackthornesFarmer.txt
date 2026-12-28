@@ -1,42 +1,37 @@
 # Blackthornes Farmer's named frames that Support/BlackthornesFarmer.lua doesn't
-# name, each with why (Tools/addon-check.py check 3). The support covers its
-# nameplates only: no rows for its windows (the author, 2026-12-28).
+# name, each with why (Tools/addon-check.py check 3). The windows that stay up
+# while you play have rows; windows you open, short notices and its lights don't
+# (the author's OK on that list, 2026-12-28).
 # One per line: name or glob (*), a space, why. Read from v1.64.5 on Forever.
 
-BlackthornesFarmerArrow no row yet: only its nameplates are supported (the author's call, 2026-12-28)
 BlackthornesFarmerEventFrame an event frame, draws nothing (Core/Init.lua:184)
-BlackthornesFarmerExportFrame no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerFishKey no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerFishNote no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerFishingFrame no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerFishingLure* no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerFrame no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerGoalPicker no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerGoalSpots no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerGoals no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerHUD no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerHiddenFrame no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerImportFrame no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerLevelUp no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerLootFeed no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerLootTable no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerMinimapButton no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerMoveWindows no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerNamePrompt no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerNodeSparkle no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerOpen no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerRankUp no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerRecap no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerSaveFarm no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerSkippedFrame no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerTracker no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerTrashCan no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerXPBar no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerXPCard no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerZonePlacard no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesFarmerZoneTarget no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesMinimapButton no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesMinimapMenu no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesOneSettingsFrame no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesOneWindow no row yet: only its nameplates are supported (the author's call, 2026-12-28)
-BlackthornesWhatsNewFrame no row yet: only its nameplates are supported (the author's call, 2026-12-28)
+BlackthornesFarmerExportFrame a window you open: your counts as text
+BlackthornesFarmerFishKey an unseen key button (one-key fishing)
+BlackthornesFarmerFishNote a short notice while you fish
+BlackthornesFarmerFishingFrame the fishing panel, up only as you fish and opened by you
+BlackthornesFarmerFishingLure* buttons on the fishing panel
+BlackthornesFarmerFrame its main window, you open it
+BlackthornesFarmerGoalPicker a picker you open
+BlackthornesFarmerGoalSpots a panel you open from a goal
+BlackthornesFarmerHiddenFrame a window you open
+BlackthornesFarmerImportFrame a window you open
+BlackthornesFarmerLevelUp the level-up cheer, a few seconds
+BlackthornesFarmerLootTable a window you open
+BlackthornesFarmerMinimapButton a minimap button: the minimap's buttons row has it
+BlackthornesFarmerMoveWindows its screen for moving windows, you open it
+BlackthornesFarmerNamePrompt a prompt you open
+BlackthornesFarmerNodeSparkle its lights over nodes and loot in the world, what it's for: left up
+BlackthornesFarmerOpen its button to open a clam or lockbox, up only with one in your bags
+BlackthornesFarmerRankUp a short notice
+BlackthornesFarmerRecap a short notice after a dungeon run
+BlackthornesFarmerSaveFarm a window you open
+BlackthornesFarmerSkippedFrame a window you open
+BlackthornesFarmerTrashCan on your open bags
+BlackthornesFarmerXPCard the XP bar's hover card
+BlackthornesFarmerZonePlacard a short notice as you enter a zone
+BlackthornesFarmerZoneTarget an unseen button to target a mob
+BlackthornesMinimapButton the Blackthornes addons' minimap button: the minimap's buttons row has it
+BlackthornesMinimapMenu its menu, you open it
+BlackthornesOneSettingsFrame the Blackthornes addons' shared window, you open it
+BlackthornesOneWindow the Blackthornes addons' shared window, you open it
+BlackthornesWhatsNewFrame the Blackthornes addons' shared window, you open it

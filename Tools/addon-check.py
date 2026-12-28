@@ -65,6 +65,8 @@ EXTRA_PREFIXES = {
 NOT_CHECKED = {
     # (Views it names "EQOL" .. the game module's name.)
     "EnhanceQoLTracker": {"EQOLScenarioObjectiveTracker", "EQOLChallengeObjectiveTracker"},
+    # (Its travel steps: its folder's name without the _ .. "TravelCard", UI/TravelCard.lua, v1.64.5.)
+    "BlackthornesFarmer": {"BlackthornesFarmerTravelCard"},
     # (Its party and raid frames' holders: its Group's name .. "Holder"
     # (DaylightUI_UnitFrames/Group.lua), "DaylightUIParty" / "DaylightUIRaid".
     # Seen made by the addon kit's rows stage, run qded2, 2026-11-25, v2.2.7.)

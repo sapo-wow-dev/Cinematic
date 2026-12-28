@@ -1,4 +1,12 @@
 # addon-kit rule walk, format 1, client forever. States: calm,fight-stays,fight-goes,enemy,friend. Saved by --update: never by hand.
+CELL addon:bfArrow none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:bfGoals none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
+CELL addon:bfGrind none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
+CELL addon:bfHUD none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:bfKills none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:bfLoot none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:bfRoute none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
+CELL addon:bfXP none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=xp+
 CELL addon:bigwigsAltPower none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:bigwigsBars none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:bigwigsBattleRes none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+

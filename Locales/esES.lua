@@ -13587,3 +13587,7 @@ L["A long buff shows again on its own when it's about to end, so you remember to
 -- What's new: Daylight Polestar (Changelog.lua, 2026-12-28)
 L["Daylight Polestar"] = "Daylight Polestar"
 L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back with the Polestar guide row, its flyout tab too."] = "La guía de Polestar, en su cuadro del rastreador de DaylightUI, ahora se oculta y vuelve con la fila de la guía de Polestar, y su pestaña lateral también."
+
+-- What's new: Blackthornes Farmer support (Changelog.lua, 2026-12-28)
+L["Blackthornes Farmer support"] = "Compatibilidad con Blackthornes Farmer"
+L["If you use Blackthornes Farmer, its windows, goal arrow, loot feed, XP bar and Farm HUD now have their own rows on the Addons page, so they fade and come back with the rest of your HUD."] = "Si usas Blackthornes Farmer, sus ventanas, la flecha de objetivo, la lista de botín, la barra de experiencia y el Farm HUD tienen ahora sus propias filas en la página Addons, así que se desvanecen y vuelven con el resto de tu interfaz."
