@@ -1,4 +1,4 @@
--- Cinematic: what the Combat Text icon's two one-page tabs share (Style/CombatTextMenu.lua, Style/SelfTextMenu.lua): the
+-- Cinematic: what Combat Text and its Text on You page share (Style/CombatTextMenu.lua, Style/SelfTextMenu.lua): the
 -- stage that plays, the lines and rows under it, going round with Back, Undo. The mock the user OK'd 2026-12-25:
 -- Tools/combat-text-one-page-mock.src.html. The pieces: Style/RowKit.lua.
 -- Cost: frames made the first time a view is opened, kept; the stage's own clock runs only while the page is up.
@@ -8,9 +8,10 @@ local K = ns.RowKit
 if not K then return end
 local L, Studio, C = ns.L, ns.Studio, ns.Studio.C
 local LOOK, Same = ns.LOOK_C, K.Same
-local WIDTH, STAGE, HEAD, PART_H, TITLE_H = K.WIDTH, K.STAGE, K.HEAD, K.PART_H, K.TITLE_H
+local WIDTH, HEAD, PART_H, TITLE_H = K.WIDTH, K.HEAD, K.PART_H, K.TITLE_H
+local STAGE = 180 -- (taller than the other pages' 140: the room its two tabs had, the user 2026-12-28)
 local CLEAR = { 0, 0, 0, 0 }
-local T = {}
+local T = { STAGE = STAGE }
 ns.TextPageKit = T
 
 local function DB() return ns.GetDB and ns.GetDB() or ns.db or {} end
@@ -60,7 +61,9 @@ function T.Plain(key, row)
 	return row
 end
 
--- The page. spec: page, title, intro, tip (Experimental's), key (its switch), frame (its Studio frame), tab;
+-- The page. spec: page, title, intro, tip (Experimental's), key (its switch), frame (its Studio frame);
+-- back: the page over it, its first view under "< Name"; card(P, root): a box of its own under the first view's, working
+-- with the page off too (nil: none here);
 -- stage(P, stage) makes P.Restart(), P.Advance(dt), P.Under() -> a place to open; views[t](P, page, view): a page's
 -- parts; Title(view), Hot(id): a line pointed at; reset(); stands(P, Stand).
 function T.New(spec)
@@ -298,7 +301,16 @@ function T.New(spec)
 		page:SetAllPoints()
 		page.view = view
 		page.searchSkip = view.t ~= "home" -- (the stands say them)
-		if view.t ~= "home" then page.head = K.Head(page, P.Back) end
+		if view.t ~= "home" then page.head = K.Head(page, P.Back)
+		elseif spec.back then
+			-- (On the page's frame, over the shield: the way back works, and looks it, while the page is off.)
+			local over = CreateFrame("Frame", nil, P.root)
+			over:SetAllPoints(P.under)
+			over:SetFrameLevel(P.shield:GetFrameLevel() + 5)
+			page.head = K.Head(over, function() ns.ShowHubPage(spec.back) end)
+			page:SetScript("OnShow", function() over:Show() end)
+			page:SetScript("OnHide", function() over:Hide() end)
+		end
 		return page
 	end
 	function P.Draw()
@@ -319,6 +331,10 @@ function T.New(spec)
 		P.under:SetAlpha(on and 1 or 0.4)
 		P.shield:SetShown(not on)
 		P.note:SetShown(not on)
+		if P.card then
+			P.card:SetShown(view.t == "home")
+			if view.t == "home" then P.card.Refresh() end
+		end
 		local last = Studio.CanUndo()
 		P.undo:SetShown(on and last ~= nil and last:find(Title() .. " · ", 1, true) == 1)
 		P.play:SetShown(on)
@@ -332,9 +348,12 @@ function T.New(spec)
 		canvas:Hide()
 		P.canvas, P.content = canvas, content
 		content.fitTail = 0
+		content.showsOff = true -- (off: itself, paler, not the "is off" card, which would cover Text on You's box)
 		local title = kit.Label(content, "GameFontNormalLarge", Title())
-		title:SetPoint("TOPLEFT", 16, -16)
-		ns.CombatTextTabs(content, title, spec.tab)
+		-- (No tab over it: the top line names it and has its On/Off, as on every frame's one look.)
+		local top = ns.PageTabs(content, { { L[spec.name], spec.page, L[spec.intro] } }, 1)
+		title:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 8, -14)
+		content.titleInside = true -- (its hidden title stays in the page: ns.DropPageHeader)
 		local intro = kit.PageIntro(content, title, L[spec.intro])
 		local function Changed()
 			local f = Frame()
@@ -346,8 +365,8 @@ function T.New(spec)
 		-- (Everything below is made the first time the page is needed: Options.lua's lazyPages.)
 		local function MakeBody()
 			local root = CreateFrame("Frame", nil, content)
-			root:SetPoint("TOPLEFT", content.mockHead or switch, "BOTTOMLEFT", 0, content.mockHead and -15 or -10)
-			root:SetSize(WIDTH, STAGE + K.GAP + 351)
+			root:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -15)
+			root:SetSize(WIDTH, STAGE + K.GAP + 343) -- (the tallest view's 342: no scroll bar)
 			P.root = root
 			local stage = CreateFrame("Button", nil, root)
 			stage:SetPoint("TOPLEFT")
@@ -403,6 +422,9 @@ function T.New(spec)
 			P.shield:SetAllPoints(under)
 			P.shield:SetFrameLevel(under:GetFrameLevel() + 60)
 			P.shield:Hide()
+			-- (On the page's frame, not under the shield: it works while the page is off.)
+			P.card = spec.card and spec.card(P, root) or nil
+			if P.card then P.card:SetFrameLevel(P.shield:GetFrameLevel() + 5) end
 			-- The stage's own clock: held while it's pointed at, so a text can be read and clicked. Per frame while the
 			-- page is up, no garbage of its own.
 			ns.SetOnUpdate(stage, function(_, elapsed)
@@ -416,20 +438,24 @@ function T.New(spec)
 					P.With(P.Advance, math.min(0.05, elapsed or 0))
 				end
 			end)
-			-- Experimental: a skull by the tabs, its why in its tip. (The user's ask, 2026-11-20.)
+			-- Experimental: a skull by the page's switch, its why in its tip. (The user's ask, 2026-11-20; the word itself in
+			-- the tip since 2026-12-28.) Placed with that switch: Options.lua's MakePageBar.
 			local mark = CreateFrame("Frame", nil, content)
-			mark:SetSize(110, 20)
-			if content.allStylesLink then mark:SetPoint("RIGHT", content.allStylesLink, "LEFT", -14, 0)
-			else mark:SetPoint("LEFT", title, "RIGHT", 80, 0) end -- (retail, no tabs: on the path line, past the "?" and the switch, 66 wide)
-			mark.words = K.Text(mark, "GameFontHighlightSmall", L["Experimental"], "RIGHT", 0, { 1, 0.4, 0.33 })
+			mark:SetSize(18, 18)
+			mark:Hide()
 			mark.skull = mark:CreateTexture(nil, "ARTWORK")
 			mark.skull:SetSize(15, 15)
-			mark.skull:SetPoint("RIGHT", mark.words, "LEFT", -5, 0)
+			mark.skull:SetPoint("CENTER")
 			mark.skull:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_8")
-			mark:SetWidth(mark.words:GetStringWidth() + 20)
-			mark:SetFrameLevel(content:GetFrameLevel() + 30)
 			mark:EnableMouse(true)
-			C.Tip(mark, L[spec.tip])
+			mark:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+				GameTooltip:SetText(L["Experimental"], 1, 0.4, 0.33)
+				GameTooltip:AddLine(L[spec.tip], 1, 1, 1, true)
+				GameTooltip:Show()
+			end)
+			mark:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			content.switchMark = mark
 			P.mark = mark
 			-- Esc, heard only while a page is open under the stage, never in a fight.
 			local keys = CreateFrame("Frame", nil, root)
@@ -479,6 +505,7 @@ function T.New(spec)
 				P.stack, P.next = P.next or { { t = "home" } }, nil
 				kit.Refresh()
 				C_Timer.After(0, Went)
+				ns.PaintPageSwitches() -- (the skull by it)
 			end, content))
 		end
 		ns.LazyPageBody(canvas, spec.page, MakeBody)

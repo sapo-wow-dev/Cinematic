@@ -13,7 +13,7 @@ local L, C = ns.L, ns.Studio.C
 local Raw, Value, DB, Words, NameIn = T.Raw, T.Value, T.DB, T.Words, T.NameIn
 local HEAD, PART_H, TITLE_H = K.HEAD, K.PART_H, K.TITLE_H
 local GROUPS, PARTS = ns.SELF_TEXT_GROUPS, ns.SELF_TEXT_PARTS
-local FIRST = 8 -- (kinds on the first page at most; the rest under More)
+local FIRST = 7 -- (kinds on the first page at most; the rest under More)
 local GROUP = {}
 for _, group in ipairs(GROUPS) do GROUP[group.id] = group end
 local P
@@ -248,7 +248,7 @@ local function KindLine(id, dead)
 end
 local function Dead() return Value("selfTextBy") ~= "ours" end
 function V.home(_, page)
-	page.box = K.Box(page, 0, 10)
+	page.box = K.Box(page, HEAD, 10)
 	K.Title(page.box, 0, L["Look"])
 	K.Title(page.box, K.COL_X, L["Change it for"])
 	page.looks = P.Lines(K.Column(page.box, TITLE_H, 4 * PART_H, 0, K.COL_W), function()
@@ -268,6 +268,7 @@ function V.home(_, page)
 		return list
 	end)
 	function page.Refresh()
+		page.head:Set(L["Text on You"])
 		page.box:SetHeight(TITLE_H + math.max(page.looks.Refresh(), page.parts.Refresh()) + 2)
 	end
 end
@@ -371,7 +372,7 @@ local function MakeStage(_, stage)
 	clip:SetFrameLevel(stage:GetFrameLevel() + 20)
 	clip.layoutSkip = true
 	local layer = CreateFrame("Frame", nil, clip)
-	layer:SetSize(K.WIDTH, K.STAGE)
+	layer:SetSize(K.WIDTH, T.STAGE)
 	clip:SetScrollChild(layer)
 	layer.layoutSkip = true
 	local board = ns.SelfTextNewBoard(layer, layer, ZOOM, YouX, LIFT)
@@ -419,14 +420,14 @@ local function MakeStage(_, stage)
 		local side = ns.SelfTextSideOf("damage", YouX())
 		P.mark1:ClearAllPoints()
 		P.mark1:SetPoint("CENTER", stage, "CENTER", (YouX() + side * ns.SELF_TEXT_SIDE + Value("selfTextAcross")) * ZOOM,
-			math.max(-64, math.min(64, -30 + Value("selfTextHeight") * RISE)))
+			math.max(-84, math.min(84, -30 + Value("selfTextHeight") * RISE)))
 	end
 	function P.Restart()
 		if not stage:IsVisible() then return end
 		board.Clear(board)
 		local view = P.View()
 		you:ClearAllPoints()
-		you:SetPoint("TOP", stage, "TOP", P.over1 and -61 or 0, -14)
+		you:SetPoint("TOP", stage, "TOP", P.over1 and -61 or 0, -34)
 		board.youX = nil
 		run.next, run.n = 0, 0
 		P.halt = not (P.playing and P.On())
@@ -524,7 +525,8 @@ local function Corners()
 	mark:SetScript("OnHide", function(self) ns.SetOnUpdate(self, nil) end)
 end
 
-P = T.New({ page = "Self Text Style", title = "Text on You Style", key = "selfTextStyle", frame = "self", tab = 2,
+P = T.New({ page = "Self Text Style", title = "Text on You Style", name = "Text on You", key = "selfTextStyle", frame = "self",
+	back = "Combat Text Style",
 	intro = "Your floating combat text, drawn beside you, with its own look for each kind.",
 	switchTip = "Turns this page's text on or off.", tip = "Copies the game's own combat text; a game patch can change how it's made.",
 	views = V, stage = MakeStage, corners = Corners,
@@ -548,6 +550,11 @@ P = T.New({ page = "Self Text Style", title = "Text on You Style", key = "selfTe
 	end,
 })
 ns.selfTextMenu = P
+-- (Its card on Combat Text: the look in use, or who draws it if not us.)
+function P.Sum()
+	local by = Value("selfTextBy")
+	return by == "ours" and TextSum() or NameIn(Words(WHO), by)
+end
 P.ROWS, P.V, P.Owns, P.TitleOf = ROWS, V, Owns, TitleOf
 ns.CreateSelfTextStylePanel = P.Create
 end) -- (ns.Module "style")

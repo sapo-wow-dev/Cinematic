@@ -7,6 +7,7 @@
 --   4 pointed    a choice pointed at shows on the stage and saves nothing; a number clicked opens its text (PASS/FAIL)
 --   5 you        Text on You: each quick look, each place, crits staying (PASS/FAIL, a shot each); Play on screen
 --   6 controls   one control of each kind used on every view, then Undone (PASS/FAIL)
+--   8 card       no tabs: Text on You's box under Combat Text's, there and back, both switches each way, the skull (PASS/FAIL, shots)
 --   7 cost       ms each view's draw, one setting's change and a frame of each stage take
 -- Hands off all along. Your settings are kept first and put back at the end. Into CinematicDB.combatTextStylePageTestLog.
 -- Dev copy only.
@@ -193,7 +194,7 @@ ns.TestKit.Define({
 					end
 				end
 				P.Home()
-				local hits = P.mark and r:Overlaps(P.mark, _G.SettingsPanel) or { "no mark" }
+				local hits = P.mark and P.mark:IsVisible() and r:Overlaps(P.mark, _G.SettingsPanel) or { "no mark" }
 				if #hits > 0 then Bad("Experimental covers " .. table.concat(hits, ", ")) end
 				r:Verdict(bad == 0, ("%s: %d views, %d wrong"):format(P.PAGE, count, bad))
 			end
@@ -384,6 +385,72 @@ ns.TestKit.Define({
 				P.Home()
 				r:Verdict(used > 20 and bad == 0, ("%s: %d controls used, %d wrong"):format(P.PAGE, used, bad))
 			end
+		end },
+		{ key = "card", title = "no tabs: Text on You's box, there and back", handsOff = true, run = function(r)
+			KeepYours(r)
+			local P = Open(r, ns.combatTextPage)
+			if not P then return end
+			P.Home()
+			r:Sleep(0.3)
+			local function Tabs(page)
+				local n = 0
+				for _, tab in ipairs(page.content.pageTabs and page.content.pageTabs.frames or {}) do if tab:IsShown() then n = n + 1 end end
+				return n
+			end
+			r:Verdict(Tabs(P) == 0, "no tab over Combat Text")
+			local mark = P.mark
+			local over = mark:IsVisible() and r:Overlaps(mark, _G.SettingsPanel) or { "not shown" }
+			r:Verdict(#over == 0, "the skull by the switch, on nothing: " .. table.concat(over, ", "))
+			local you = ns.selfTextMenu
+			if not you then
+				r:Verdict(P.card == nil, "retail: no Text on You box")
+				return r:Shot("Combat Text, no tabs", { behind = _G.SettingsPanel })
+			end
+			local function Line() return P.card.lines.now[1] end
+			-- The window's bottom: all of the box is in it.
+			local range = Steps.Num(P.canvas.scroll:GetVerticalScrollRange())
+			r:Verdict(P.card:IsVisible() and range and range < 1, "its box is there, nothing to scroll (" .. tostring(range) .. ")")
+			r:Shot("Combat Text, Text on You's box", { behind = _G.SettingsPanel })
+			-- Combat Text off by the top line's switch: the box as before, and working.
+			ns.FlipPageSwitch(P.PAGE)
+			ns.PaintPageSwitches()
+			r:Sleep(0.4)
+			r:Verdict(not P.On() and P.under:IsVisible() and P.shield:IsShown(), "Combat Text off: the page paler, no card over it")
+			r:Verdict((Steps.Num(P.card:GetEffectiveAlpha()) or 0) > 0.9 and P.card:GetFrameLevel() > P.shield:GetFrameLevel(), "...Text on You's box not")
+			r:Shot("Combat Text off", { behind = _G.SettingsPanel })
+			Line().switch:Click()
+			r:Verdict(ns.db.selfTextStyle == false and ns.db.combatTextStyle == false, "its switch: Text on You off, Combat Text left alone")
+			Line().switch:Click()
+			r:Verdict(ns.db.selfTextStyle == true and ns.db.combatTextStyle == false, "...and on again")
+			Line():Click()
+			r:WaitStable(function() return you.under and you.under:IsVisible() end, 0.3, 4, 0.1)
+			r:Verdict(ns.ShownOptionsPage() == you.PAGE and you.On(), "its box clicked: Text on You, on")
+			r:Verdict(Tabs(you) == 0, "no tab over it either")
+			over = you.mark:IsVisible() and r:Overlaps(you.mark, _G.SettingsPanel) or { "not shown" }
+			r:Verdict(#over == 0 and not mark:IsVisible(), "its own skull alone, on nothing: " .. table.concat(over, ", "))
+			local rest, first = false, false
+			for _, line in ipairs(LinesOf(Shown(you))) do if line.item.r == "alert" then first = true end end
+			for _, line in ipairs(LinesOf(Go(you, { "kinds" }))) do if line.item.r == "alert" then rest = true end end
+			r:Verdict(first ~= rest, "Spell alerts: under More, or on the page while the game makes few kinds (" .. (first and "page" or "More") .. ")")
+			you.Home()
+			r:Sleep(0.8)
+			r:Shot("Text on You, from its box", { behind = _G.SettingsPanel })
+			ns.db.selfTextStyle = false
+			ns.PaintPageSwitches()
+			you.Draw()
+			r:Sleep(0.3)
+			local head = Shown(you).head
+			r:Verdict(you.shield:IsShown() and head.back:GetFrameLevel() > you.shield:GetFrameLevel() and (Steps.Num(head:GetEffectiveAlpha()) or 0) > 0.9,
+				"Text on You off: its way back still works")
+			r:Shot("Text on You off", { behind = _G.SettingsPanel })
+			ns.db.selfTextStyle = true
+			you.Draw()
+			head.back:Click()
+			r:WaitStable(function() return P.under:IsVisible() end, 0.3, 4, 0.1)
+			r:Verdict(ns.ShownOptionsPage() == P.PAGE, "< Text on You: back on Combat Text")
+			ns.FlipPageSwitch(P.PAGE)
+			ns.PaintPageSwitches()
+			r:Verdict(P.On() and you.On(), "both on again")
 		end },
 		{ key = "cost", title = "what the pages cost", handsOff = true, run = function(r)
 			KeepYours(r)

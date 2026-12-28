@@ -376,7 +376,7 @@ function V.home(_, page)
 		local list = {}
 		for _, id in ipairs({ "swing", "spell" }) do list[#list + 1] = TextLine(id, { hot = id }) end
 		local ids = SpellIds()
-		list[3] = { name = L["Your spells"], to = "spells", key = CT.SPELLS_TAB, sum = tostring(#ids), on = CT.SpellsOn(), hot = ids[1],
+		list[3] = { name = L["Your spells"], to = "spells", key = CT.SPELLS_TAB, sum = #ids > 0 and tostring(#ids) or nil, on = CT.SpellsOn(), hot = ids[1],
 			set = function(on) P.Write(L["Your spells"] .. " > " .. (on and L["On"] or L["Off"]), { { Raw(CT.SPELLS_TAB), on } }) end,
 			own = Owns(ids, ALL), clear = function() return Clears(ids, ALL) end,
 			holds = function(at) return CT.SpellName(at) ~= nil end }
@@ -384,6 +384,23 @@ function V.home(_, page)
 		return list
 	end)
 	function page.Refresh() page.looks.Refresh() page.parts.Refresh() end
+end
+-- Text on You, under the box: a page of its own with its own switch, so it works with this page off (the user,
+-- 2026-12-28). None on retail.
+local function YouCard(_, root)
+	local you = ns.selfTextMenu
+	if not you then return nil end
+	local card = K.Box(root, T.STAGE + K.GAP + TITLE_H + 5 * PART_H + 2 + K.GAP, PART_H + 2)
+	card.lines = P.Lines(K.Column(card, 1, PART_H, 0, K.WIDTH), function()
+		local held = ns.PageOffCardWanted(you.PAGE) -- (off with a switch over it: nothing to flip here)
+		return { { name = L["Text on You"], sum = you.Sum(), on = you.On(), dead = held, click = function() ns.ShowHubPage(you.PAGE) end,
+			set = function()
+				ns.FlipPageSwitch(you.PAGE)
+				P.Draw()
+			end } }
+	end)
+	card.Refresh = card.lines.Refresh
+	return card
 end
 local TITLE = { shown = "Shown", text = "Text", place = "Place", motion = "Motion",
 	schools = "Spell colors", spells = "Your spells", add = "Add a spell" }
@@ -656,7 +673,7 @@ local FIGHT = { { 0, "swing" }, { 0.05, "pet" }, { 0.9, "spellFire", nil, 2.5 },
 	{ 2.1, "healCrit", "heal", 2.5 }, { 3.55, "missDodge" }, { 3.6, "spellShadow", nil, 0, true }, { 3.65, "pet" }, { 3.7, "heal", nil, 0 },
 	{ 4.7, "swingCrit" }, { 6.25, "spellMissResist" }, { 6.3, "spellFrost", nil, 2.5 } }
 local FIGHT_LAP, LAP, FROZEN, FROZEN_ONE, NEXT = 7.4, 4, 4, 1.25, 0.95
-local ZOOM, TOP, CLIMB = 0.58, 48, 0.65 -- (its bar at the middle; a number's climb less than its size, so it's gone before the top)
+local ZOOM, TOP, CLIMB = 0.58, 56, 0.65 -- (its bar at the middle; a number's climb less than its size, so it's gone before the top)
 local function StepsFor(view)
 	local id = view.r
 	if view.t == "home" then
@@ -719,7 +736,7 @@ local function Lane(stage, kind, name, bar, set)
 	lane.drawn = drawn
 	-- (All of it in the frame, the stage's edge cutting it at the waist. The camera on its face cut it at the frame's
 	-- sides, and a gnoll's head sways out: run qacde's five steps.)
-	lane.figure = P.Figure(120, 100, set)
+	lane.figure = P.Figure(156, 130, set)
 	function lane:Dress()
 		local live = self.game and ns.GamePlateReady(self.game)
 		self.drawn:SetShown(not live)
@@ -738,7 +755,7 @@ local function Lane(stage, kind, name, bar, set)
 		self:ClearAllPoints()
 		self:SetPoint("TOP", stage, "TOP", x / ZOOM, -TOP / ZOOM)
 		self.figure:ClearAllPoints()
-		self.figure:SetPoint("TOP", stage, "TOP", x, -89)
+		self.figure:SetPoint("TOP", stage, "TOP", x, -97)
 	end
 	return lane
 end
@@ -822,7 +839,7 @@ local function MakeStage(_, stage)
 end
 
 local ALL_VIEWS = { "shown", "text", "place", "motion" }
-P = T.New({ page = "Combat Text Style", title = "Combat Text Style", key = "combatTextStyle", frame = "ct", tab = 1,
+P = T.New({ page = "Combat Text Style", title = "Combat Text Style", name = "Combat Text", key = "combatTextStyle", frame = "ct", card = YouCard,
 	intro = "Shows damage and healing numbers of our own in place of the game's.",
 	switchTip = "Turns this page's combat text on or off.", tip = "You may see other people's damage as your own.",
 	views = V, stage = MakeStage,

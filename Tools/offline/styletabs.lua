@@ -49,7 +49,6 @@ local HOME = {
 -- An icon with several looks: a tab each, in order (on every one of their pages).
 local ROWS = {
 	["HUD:units"] = { "Unit Style", "Unit Cast Style" },
-	["Combat Text Style"] = { "Combat Text Style", "Self Text Style" }, -- (a page of only looks, no path step of theirs)
 }
 local ROW_OF = {}
 for home, row in pairs(ROWS) do
@@ -61,6 +60,7 @@ local STEP = {
 	["Unit Style"] = "Style", ["Unit Cast Style"] = "Style", ["Personal Style"] = "Style", ["Raid Style"] = "Style",
 	["Action Style"] = "Style", ["Minimap Style"] = "Style", ["Tooltip Style"] = "Style", ["Nameplate Style"] = "Nameplate Style",
 	["Nameplate Marks"] = "Smart", ["Name Style"] = "Name Style",
+	["Self Text Style"] = "Text on You", -- (from its card on Combat Text, no tab, 2026-12-28)
 }
 
 local function Content(page)
@@ -132,10 +132,8 @@ for _, page in ipairs(made) do
 		-- (Folder tabs, not pills, the user 2026-12-11 "i dont like that the tab on this page is
 		-- different". A folder tab has its top line (tab.top), a pill none.)
 		for _, tab in ipairs(shown) do Check(tab.top ~= nil, page .. ": folder tabs, no pill") end
-	elseif STEP[page] then
+	elseif STEP[page] or page == "Combat Text Style" then
 		Check(#shown == 0, page .. ": no tab over it (" .. #shown .. ")")
-	elseif want == 1 then
-		Check(tabs == nil, page .. ": no tabs (alone)") -- (retail: no Text on You, so Combat Text alone)
 	else
 		local styleTabs, home = 0, 0
 		for _, tab in ipairs(shown) do
@@ -167,8 +165,9 @@ for _, page in ipairs(made) do
 		page .. ": no solid backing under the page")
 end
 
--- 3. The way to each from its frame's page. (Cast Bars: the tab beside Unit Style's. Smart: from Nameplate Style's page.)
-local NO_LINK = { ["Unit Cast Style"] = true, ["Nameplate Marks"] = true }
+-- 3. The way to each from its frame's page. (Cast Bars: the tab beside Unit Style's. Smart: from Nameplate Style's page.
+-- Text on You: its card on Combat Text, combattextpage.lua's card.)
+local NO_LINK = { ["Unit Cast Style"] = true, ["Nameplate Marks"] = true, ["Self Text Style"] = true }
 for _, page in ipairs(made) do
 	if STEP[page] and not NO_LINK[page] then
 		ns.OpenOptions(HOME[page])

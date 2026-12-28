@@ -4619,6 +4619,11 @@ function menu.MakePageBar(parent, box, opts)
 			on, held, why = menu.PageSwitchState(name)
 		end
 		local toggle = bar.switch
+		-- (content.switchMark: a small mark the page keeps right of its switch, Combat Text's skull.)
+		local mark = content and content.switchMark
+		if bar.mark and bar.mark ~= mark then bar.mark:Hide() end
+		bar.mark = mark
+		if mark then mark:Hide() end
 		if on == nil then
 			if toggle then toggle:Hide() end
 			return
@@ -4650,6 +4655,13 @@ function menu.MakePageBar(parent, box, opts)
 		if box:IsShown() then
 			local right, edge = toggle:GetRight(), (box.Left and box.Left.GetLeft and box.Left or box):GetLeft()
 			if right and edge and right > edge - 4 then toggle:Hide() end
+		end
+		if mark then
+			mark:SetParent(parent)
+			mark:SetFrameLevel(toggle:GetFrameLevel())
+			mark:ClearAllPoints()
+			mark:SetPoint("LEFT", toggle, "RIGHT", 6, 0)
+			mark:SetShown(toggle:IsShown() and not box:IsShown())
 		end
 	end
 	bar.PaintSwitch = PaintSwitch
@@ -4984,10 +4996,11 @@ do
 			-- its frame's page, the way back; the On/Off there is the look's own. lookTabs: two looks, On/Off on their tabs. 2026-12-26.)
 			-- (Combat Text: your damage and healing numbers over heads, an icon of its own in
 			-- Combat (the user, 2026-12-11: it has no other page). Text on You, yours beside
-			-- you, its tab: WoW Forever only (SelfTextPage.lua makes no page on retail).)
+			-- you, opened from its card there (no tabs since 2026-12-28; forget: the icon opens Combat Text):
+			-- WoW Forever only (SelfTextMenu.lua makes no page on retail).)
 			{ "Combat Text Style", "Interface\\Icons\\Ability_Warrior_Riposte", label = "Combat Text" },
 			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You",
-				tabOf = "Combat Text Style" },
+				tabOf = "Combat Text Style", look = "Text on You", forget = true },
 			-- (Nameplates' looks: one Style tab, their row under it. Smart (Nameplate Marks)
 			-- a second icon of Nameplate Style's canvas, tabOf Nameplates too.)
 			{ "Nameplate Style", "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates", tabOf = "Nameplates", look = "Nameplate Style" },

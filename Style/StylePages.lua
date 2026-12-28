@@ -1304,7 +1304,9 @@ function ns.DropPageHeader(content)
 			title:SetPoint("TOPLEFT", content.mockHead, "BOTTOMLEFT", 6, 18 + (content.mockLift or 0))
 		elseif tabs and tabs.panel then
 			title:ClearAllPoints()
-			title:SetPoint("TOPLEFT", tabs.panel, "BOTTOMLEFT", 8, 14)
+			-- (titleInside: a page filled to its bottom. 14 up is over the page's top where no tab shows, and the game's
+			-- scroll range counts that, seen or not: Combat Text had 17 to scroll, q59ba.)
+			title:SetPoint("TOPLEFT", tabs.panel, "BOTTOMLEFT", 8, content.titleInside and -14 or 14)
 		end
 	end
 	-- (The title's "?", and a second one past it, a warning's ⚠: Nameplate Style's.)

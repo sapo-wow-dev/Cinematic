@@ -133,6 +133,18 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 				end
 				Check(low >= floor, name .. " fits without scrolling", ("%.0f past"):format(floor - low))
 				Check((P.canvas.scroll:GetVerticalScrollRange() or 0) < 1, name .. ": no scroll bar")
+				-- (The game counts what sticks out over the page's top too, seen or not: q59ba, 17 to scroll.)
+				local over = 0
+				local function Over(frame)
+					for _, child in ipairs({ frame:GetChildren() }) do
+						if child:IsShown() and child:GetTop() then over = math.max(over, child:GetTop() - P.content:GetTop()) end
+					end
+				end
+				Over(P.content)
+				Over(P.root)
+				Check(over + P.content:GetHeight() < P.canvas.scroll:GetHeight() + 1, name .. ": no scroll bar, with what's over the page's top",
+					("%.0f over, %.0f in %.0f"):format(over, P.content:GetHeight(), P.canvas.scroll:GetHeight()))
+				Check(low >= P.root:GetBottom(), name .. ": inside its page", ("%.0f past"):format(P.root:GetBottom() - low))
 				Check(view[1] == "add" or #rows + #lines + #(page.cards or {}) > 0, name .. ": has something on it")
 				for _, frame in ipairs(rows) do
 					local wide = frame.name:GetStringWidth()
@@ -354,6 +366,59 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			ns.CombatTextSample = sample
 			Check(n == 0, "damage None: no damage in the fight", n)
 			db[by] = was
+			-- Text on You's box: its own switch, whichever way Combat Text's is; none on retail; the first view's alone.
+			P.Home()
+			local card, you = P.card, ns.selfTextMenu
+			Check((card ~= nil) == (client ~= "retail"), "Text on You's box: on Forever alone")
+			if card then
+				local function Line() return card.lines.now[1] end
+				for _, ct in ipairs({ true, false }) do
+					for _, self in ipairs({ true, false }) do
+						db.combatTextStyle, db.selfTextStyle = ct, self
+						ns.PaintPageSwitches()
+						P.Draw()
+						local spot = ("its box, Combat Text %s, Text on You %s"):format(ct and "on" or "off", self and "on" or "off")
+						Check(not ns.PageOffCardWanted(P.PAGE) and P.shield:IsShown() == not ct and card:IsVisible(), spot .. ": the page's own, no off card")
+						Check(card:GetEffectiveAlpha() > 0.9 and card:GetFrameLevel() > P.shield:GetFrameLevel() and not Line().item.dead, spot .. ": lit, over the shield")
+						Check(Line().item.on == self, spot .. ": its switch says so")
+						Line().item.set(not self)
+						Check(db.selfTextStyle == not self and db.combatTextStyle == ct, spot .. ": its switch flips its own alone")
+						Check(Line().item.on == not self, spot .. ": ...and shows it")
+					end
+				end
+				-- (A new player's: Enable Style never touched, both off. Its switch can be flipped, so it's lit.)
+				local style = db.styleGeneral
+				db.styleGeneral, db.combatTextStyle, db.selfTextStyle = ns.DEFAULTS.styleGeneral, false, false
+				ns.PaintPageSwitches()
+				P.Draw()
+				if card:IsVisible() then
+					Check(not Line().item.dead, "its box, a new player's settings: lit")
+					Line().item.set(true)
+					Check(db.selfTextStyle == true, "...its switch turns it on")
+				end
+				db.styleGeneral = style
+				db.combatTextStyle, db.selfTextStyle = true, true
+				db.selfTextBy = "none"
+				P.Draw()
+				Check(Line().sum:GetText() == ns.L["None"], "its box says who draws it, if not us", Line().sum:GetText())
+				db.selfTextBy = nil
+				Open("shown")
+				Check(not card:IsShown(), "its box: gone on an inner view")
+				P.Home()
+				Line():Click()
+				Flush(SettingsPanel, 0.6)
+				Check(ns.ShownOptionsPage() == you.PAGE and you.under:IsVisible(), "its box clicked: Text on You", ns.ShownOptionsPage())
+				Start()
+			end
+			-- No spell on the list: no number.
+			local spells = db.combatTextSpells
+			db.combatTextSpells = {}
+			P.Home()
+			for _, line in ipairs(LinesOf(Page())) do
+				if line.item.to == "spells" then Check((line.sum:GetText() or "") == "", "no spells: no 0", line.sum:GetText()) end
+			end
+			db.combatTextSpells = spells
+			P.Home()
 		else
 			-- The mark dragged, and right-clicked.
 			Open("place")
@@ -393,7 +458,20 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 				return table.concat(ids, " ")
 			end
 			P.Home()
-			Check(KindsOn() == "damage miss heal shield power combo aura alert", "all on in the game: eight on the first page", KindsOn())
+			Check(KindsOn() == "damage miss heal shield power combo aura", "all on in the game: seven on the first page", KindsOn())
+			Open("kinds")
+			Check(KindsOn() == "alert low combat reward other", "...Spell alerts first under More", KindsOn())
+			P.Home()
+			-- "< Text on You": back to Combat Text.
+			db.selfTextStyle = false
+			P.Draw()
+			Check(P.shield:IsShown() and Page().head:GetFrameLevel() > P.shield:GetFrameLevel(), "< Text on You: over the shield, the page off")
+			db.selfTextStyle = true
+			P.Draw()
+			Page().head.back:Click()
+			Flush(SettingsPanel, 0.3)
+			Check(ns.ShownOptionsPage() == "Combat Text Style", "< Text on You goes back to Combat Text", ns.ShownOptionsPage())
+			Start()
 			for _, group in ipairs(ns.SELF_TEXT_GROUPS) do for _, tick in ipairs(group.id ~= "power" and group.tick or {}) do off[tick] = true end end
 			P.Home()
 			Check(KindsOn() == "damage heal shield power", "most off in the game: only the four it makes", KindsOn())

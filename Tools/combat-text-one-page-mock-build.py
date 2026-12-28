@@ -3,12 +3,13 @@ Text on You as one page each, the way Nameplate Style, Name Style and the Unit F
 taken from names-one-page-mock.src.html. The texts, their looks and moves are written in the .src.html by hand from
 Style/CombatTextTexts.lua, CombatTextStyle.lua and SelfTextStyle.lua; this checks the names still match.
 The plate, the mob, the friend and you come from the author's own game screenshots (missing: drawn plain, said so).
-python -I Tools/combat-text-one-page-mock-build.py"""
-import base64, io, json, pathlib, re, struct
+python -I Tools/combat-text-one-page-mock-build.py; with combat-text-no-tabs-mock after it, the page without its tabs."""
+import base64, io, json, pathlib, re, struct, sys
 from PIL import Image, ImageDraw, ImageFilter
 from fontTools import subset
 from fontTools.ttLib import TTFont
 TOOLS = pathlib.Path(__file__).resolve().parent
+MOCK = sys.argv[1] if len(sys.argv) > 1 else "combat-text-one-page-mock"
 ROOT = TOOLS.parent
 GAME = pathlib.Path("C:/Program Files (x86)/World of Warcraft/_forever_")
 ART = GAME / "BlizzardInterfaceArt/Interface"
@@ -105,7 +106,7 @@ friend = cutout("122426_105714", 1288, 683, [
 if friend:
     img["friend"] = uri(friend)
 
-src = (TOOLS / "combat-text-one-page-mock.src.html").read_text(encoding="utf-8")
+src = (TOOLS / (MOCK + ".src.html")).read_text(encoding="utf-8")
 for name in set(re.findall(r'"(Spell_\w+)"', src)):
     img[name] = uri(blp("ICONS/" + name).resize((32, 32), Image.LANCZOS))
 
@@ -146,7 +147,7 @@ data = json.dumps({"img": img, "fonts": fonts, "langs": langs}, ensure_ascii=Fal
 for mark, text in (("/*FONTS*/", "\n".join(faces)), ("/*WINDOW*/", css), ("/*DATA*/{}", data)):
     assert src.count(mark) == 1, mark
     src = src.replace(mark, text)
-out = TOOLS / "style-lab/out/combat-text-one-page-mock.html"
+out = TOOLS / "style-lab/out" / (MOCK + ".html")
 out.parent.mkdir(exist_ok=True)
 out.write_text(src, encoding="utf-8", newline="\n")
 print(out, out.stat().st_size // 1024, "KB")

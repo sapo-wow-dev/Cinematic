@@ -1,9 +1,7 @@
--- What the Combat Text icon's pages share with the rest: its two tabs, the mix of hits a preview plays, and the
--- welcome window's demo. The page itself: Style/CombatTextMenu.lua. (CombatTextStyle.lua draws the numbers,
+-- What the Combat Text page shares with the rest: the mix of hits a preview plays, and the welcome window's demo. The page itself: Style/CombatTextMenu.lua. (CombatTextStyle.lua draws the numbers,
 -- CombatTextTexts.lua holds every text's settings.)
 local _, ns = ...
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
-local L = ns.L
 
 -- A mix of hits: { time, text, its hit, its cast in seconds (a Fireball's 2.5, an instant's 0: CastSize, CastTime) },
 -- spells of every school in it.
@@ -12,20 +10,6 @@ local MIX = { { 0, "spellFire", nil, 2.5 }, { 0.35, "swing" }, { 0.7, "spellFros
 	{ 1.35, "spellShadow" }, { 1.7, "swingCrit" }, { 2.0, "spellArcane" }, { 2.3, "ability" }, { 2.6, "spellNature" },
 	{ 2.45, "pet" }, { 2.85, "missDodge" }, { 3.1, "spellHoly" }, { 3.4, "spellMissResist" } }
 ns.COMBAT_TEXT_MIX = MIX
-
--- The Combat Text icon's two tabs (the Style hub's since 2026-12-09; Interface >
--- Info's from 2026-12-05): Combat Text, the numbers over heads, and Text on You, yours beside
--- you. Text on You is WoW Forever only (SelfTextPage.lua): on retail no tabs,
--- the title stays where it was. title: the page's, put under them.
-function ns.CombatTextTabs(content, title, picked)
-	if ns.isRetail or not ns.CreateSelfTextStylePanel then return end
-	local panel = ns.PageTabs(content, {
-		{ L["Combat Text"], "Combat Text Style", L["Your damage and healing numbers, over heads."] },
-		{ L["Text on You"], "Self Text Style", L["Your floating combat text, drawn beside you."] },
-	}, picked)
-	title:ClearAllPoints()
-	title:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -14)
-end
 
 -- The welcome window's Combat Text demo (ShowMe.lua): this page's preview, a
 -- nameplate as yours look, on the screen near its top (over the faded

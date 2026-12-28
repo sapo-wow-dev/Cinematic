@@ -320,16 +320,20 @@ if ctHub and ctHub.pageBar then
 		and path:sub(-#(L["Combat Text"] or "Combat Text")) == (L["Combat Text"] or "Combat Text"),
 		"Combat Text's path: " .. path)
 end
-local ctTabs = ctCanvas and ctCanvas.content and ctCanvas.content.pageTabs
-if client == "retail" then
-	Check(ctTabs == nil, "retail: no Text on You, no tabs")
-else
-	Check(ctTabs ~= nil and #ctTabs.frames == 2, ("Forever: Combat Text and Text on You tabs (%s)"):format(
-		tostring(ctTabs and #ctTabs.frames)))
+-- (No tabs since 2026-12-28: Text on You opens from its card there.)
+local function TabsOn(canvas)
+	local n = 0
+	for _, tab in ipairs(canvas and canvas.content and canvas.content.pageTabs and canvas.content.pageTabs.frames or {}) do
+		if tab:IsShown() then n = n + 1 end
+	end
+	return n
+end
+Check(TabsOn(ctCanvas) == 0, "Combat Text: no tab over it")
+if client ~= "retail" then
 	Open("Self Text Style")
-	local selfCanvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Self Text Style")
-	local selfTabs = selfCanvas and selfCanvas.content and selfCanvas.content.pageTabs
-	Check(selfTabs ~= nil and #selfTabs.frames == 2, "Text on You has the same two tabs")
+	Check(TabsOn(ns.SettingsPageCanvas("Self Text Style")) == 0, "Text on You: no tab over it")
+	local path = ns.TestHubPath("UI Manager")
+	Check(path[#path] == L["Text on You"] and path[#path - 1] == L["Combat Text"], "Text on You's path: " .. table.concat(path, " > "))
 end
 Open("")
 local main = ns.settingsCanvases and ns.settingsCanvases.Cinematic

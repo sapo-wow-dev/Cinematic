@@ -1061,24 +1061,15 @@ local function StyleLine(r)
 		("Combat Text in the Interface hub: %s (want %s, hub %s)"):format(ctPath, want, tostring(ns.HubInPage())))
 	local canvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Combat Text Style")
 	local tabs = canvas and canvas.content and canvas.content.pageTabs
-	if ns.isRetail then
-		r:Verdict(tabs == nil, "retail: no Text on You, no tabs")
-	else
-		r:Verdict(tabs ~= nil and #tabs.frames == 2, ("its tabs Combat Text and Text on You (%s)"):format(
-			tostring(tabs and #tabs.frames)))
-	end
+	local shownTabs = 0
+	for _, tab in ipairs(tabs and tabs.frames or {}) do if tab:IsShown() then shownTabs = shownTabs + 1 end end
+	r:Verdict(shownTabs == 0, "no tab over it (" .. shownTabs .. ")")
 	local over = ctBar and BarOverlaps(ctBar) or {}
 	r:Verdict(#over == 0, "its top line overlaps nothing: " .. (#over == 0 and "none" or table.concat(over, "; ")))
 	-- (The kit's box hidden for the shots: it sat over the top line and tabs, qb7ce.)
 	local kitBox = ns.padTestBox
 	if kitBox then kitBox:Hide() end
-	r:Shot("Combat Text in the Style hub, its tabs")
-	if tabs and tabs.frames[2] then
-		tabs.frames[2]:GetScript("OnClick")(tabs.frames[2], "LeftButton")
-		r:Sleep(0.8)
-		r:Verdict((ns.ShownOptionsPage and ns.ShownOptionsPage()) == "Self Text Style",
-			"its Text on You tab opens Text on You: " .. tostring(ns.ShownOptionsPage and ns.ShownOptionsPage()))
-	end
+	r:Shot("Combat Text in the Interface hub")
 	ns.OpenOptions("")
 	r:Sleep(0.8)
 	-- (No Theme button on the Cinematic page since 2026-12-06, the user.)
