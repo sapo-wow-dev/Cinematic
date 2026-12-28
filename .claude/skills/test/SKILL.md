@@ -307,9 +307,29 @@ test needs real work, rewrite it onto the kit and take its line out of the
 (`/cine debug kitcheck` step 7 and `Tools/offline/testkitwrap.lua` catch a
 missing one).
 
-Before handing it over: luacheck, compile, an offline run through the kit on
-the stand-in where it can reach the code (`Tools/offline/testkit.lua` shows
-how: pretend timers, `ns.HandleSlash("debug <name>")`, then check the log).
+Before handing it over: luacheck, then the **offline tryout**:
+`python -I Tools/rehearse.py <test> [steps]` (3 to 10 s) plays the real test
+through the real kit, with the player's saved settings and a pretend clock.
+`testqueue.py add` runs it by itself and **refuses the run on an offline FAIL
+or Lua error**: fix the test or the code. Only when the game alone can show
+it: `gameOnly = "why"` on the step (for good), or `--game-only "<step>: why"`
+on the add (this run). A check let through that then passes in the game is
+learned and not asked about again (`rehearse.py --limits`). It can't see
+secret values, protected calls, real text or the camera, and another addon's
+test isn't tried. `--no-tryout "why"` is for a broken stand-in only.
+
+**Say what must be on**: `on = { "shoulderCam", "cine", { cvar = "...", is =
+"1" }, { module = "style" } }` in the Define (off: the run stops) or on a step
+(off: the step ends). The kit looks right before the first verdict, after the
+step's own setup, and one line says what is off. Every new step whose feature
+has a switch or is held to CineMode gets one: without it, a test whose
+CineMode never came on can pass offline and in the game. A FAIL also logs
+"off as it failed: ..." with the test's settings that were off.
+
+`add` also prints up to three **known game rules** about the calls the steps
+make (Tools/knownrules.py). Read them before the user runs it: a rule that
+says the call fails means the step is wrong.
+
 **A fail in that rehearsal is never "only offline", also when HEAD has it**
 (q5c53, 2026-12-26: five waved off, all five the test's own, stale after a
 page changed): find its cause, and get it to 0 fail before queueing. A step

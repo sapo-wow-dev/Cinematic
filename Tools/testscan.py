@@ -238,6 +238,43 @@ def Level(masked, a, b):
     return "".join(out)
 
 
+def spans(text, masked, a, b, funcs, seen=None):
+    """[(start, end)] of text[a:b] and every file function it calls or names as run = / setup =, each once."""
+    seen = set() if seen is None else seen
+    out = [(a, b)]
+    names = [m.group(1) for m in CALL.finditer(masked, a, b)]
+    names += re.findall(r"\b(?:run|setup)\s*=\s*([A-Za-z_]\w*)\b(?!\s*\()", masked[a:b])
+    for name in names:
+        span = funcs.get(name)
+        if span and span not in seen and not (span[0] >= a and span[1] <= b):
+            seen.add(span)
+            out += spans(text, masked, span[0], span[1], funcs, seen)
+    return out
+
+
+def step_code(test, keys=(), root=ROOT):
+    """(the file, the code a run of these steps plays): the steps and setup with the file functions they reach, its
+    comments out; every step with no keys. ("", "") when the test isn't found."""
+    for path in sorted(glob.glob(os.path.join(root, "Dev", "*.lua"))):
+        text = open(path, encoding="utf-8", errors="ignore").read()
+        if '"%s"' % test not in text or os.path.basename(path) in SKIP_FILES:
+            continue
+        info = scan_file(path, root).get(test)
+        if not info:
+            continue
+        masked, picked = mask(text), []
+        funcs = functions(text, masked)
+        for s in info["steps"] or []:
+            if (not keys or s["key"] in keys) and s.get("at"):
+                picked.append(s["at"])
+        if not picked:
+            return info["file"], re.sub(r"--[^\n]*", "", text)
+        seen = set()
+        parts = [span for a, b in picked for span in spans(text, masked, a, b, funcs, seen)]
+        return info["file"], re.sub(r"--[^\n]*", "", "\n".join(text[a:b] for a, b in parts))
+    return "", ""
+
+
 def field_span(masked, a, b, field):
     """(start, end) of a field's value in a table body: a {...} table or a function...end."""
     # (Found at the table's own level, not a step's field of the same name.)
@@ -307,7 +344,7 @@ def scan_file(path, root=ROOT):
                 exact = key is not None and not re.match(r"\s*\.\.", text[key.end():key.end() + 8])
                 info["steps"].append({"key": key.group(1) if key else "?", "asks": asks, "reloads": reloads,
                                       # (maybe: `ns.isRetail and { ... } or nil`, a step only some clients have)
-                                      "first": first, "exact": exact, "maybe": bool(re.search(r"\band\s*$", masked[max(0, a - 40):a]))})
+                                      "first": first, "exact": exact, "at": (a, b), "maybe": bool(re.search(r"\band\s*$", masked[max(0, a - 40):a]))})
         if info["steps"] is None:
             # (Steps built by code: the whole test read as one, as before.)
             whole = reach(text, masked, body_at, end, funcs)

@@ -61,6 +61,12 @@
 --     character = function() return ok, "a character with X" end, -- the queue holds it till ok (Q.Place)
 --     gamepad = false,                           -- the gamepad UI off (true: on) before step 1, asked for
 --                                                -- if not; set it on EVERY test whose result can differ
+--     on = { "shoulderCam", "cine" },            -- what must be on for any verdict to mean something (a step may
+--                                                -- have its own on = { ... } too): a setting's key, "cine" (CineMode),
+--                                                -- { cvar = "nameplateShowEnemies", is = "1" }, { module = "style" }
+--                                                -- or { "words", function() return on, why end }. Looked at before a
+--                                                -- step's first verdict, after its own setup. Off: ONE line says what,
+--                                                -- the test's stops the run, a step's ends the step (Run:OnProblem).
 --     context = function(run) return "..." end,  -- more for the context line
 --     putBack = function(extra) return "..." end, -- puts back run.undo.extra
 --     steps = {
@@ -68,6 +74,8 @@
 --           local ok, v = r:Probe("UnitPower(player,0)", UnitPower, "player", 0)
 --           r:Verdict(ok, "UnitPower read")
 --       end },
+--       -- (gameOnly = "why" on a step: only the game can show it, the offline tryout, Tools/rehearse.py,
+--       -- leaves it alone.)
 --       { key = "hit", title = "one hit", run = function(r)
 --           r:WaitFor("Hit any mob once", { events = { "UNIT_COMBAT" } })
 --           r:Shot("after the hit")
@@ -535,7 +543,75 @@ Run.__index = Run
 
 function Run:Log(text) Say(self, "  " .. tostring(text)) end
 
+-- What of a test's or step's `on` list isn't on now: words, or nil when all is.
+-- (2026-12-28: 32 runs in ten days were lost to a setup that didn't hold, and more
+-- "test-bug" ones judged a feature with CineMode, its switch or a game setting off.
+-- Each FAIL looked like the feature's; the one that mattered was never logged.)
+function Run:OnProblem(list)
+	local off = {}
+	local function Add(what, why) off[#off + 1] = why and ("%s (%s)"):format(what, tostring(why)) or what end
+	for _, each in ipairs(list or {}) do
+		if each == "cine" then
+			if not (ns.IsCineModeOn and ns.IsCineModeOn()) then Add("CineMode is off")
+			elseif not ns.lastCinematic then Add("CineMode is on but held back", ns.cineOffWhy) end
+		elseif type(each) == "string" then
+			local value = ns.db and ns.db[each]
+			local tick = ns.OUTSIDE_CINE and ns.OUTSIDE_CINE[each]
+			if not value then Add(("setting %s is %s"):format(each, tostring(value)))
+			elseif tick and ns.db[tick] == false and not ns.lastCinematic then
+				Add(("%s plays only in CineMode now"):format(each), tick .. " is off, CineMode too")
+			end
+		elseif each.cvar then
+			local value, want = CVarGet(each.cvar), tostring(each.is or "1")
+			if tostring(value) ~= want then Add(("game setting %s is %s, not %s"):format(each.cvar, tostring(value), want)) end
+		elseif each.module then
+			if not (ns.ModuleLoaded and ns.ModuleLoaded(each.module)) then Add(("part %s isn't loaded"):format(each.module)) end
+		else
+			local ok, on, why = pcall(each[2])
+			if not ok then Add(tostring(each[1]) .. " couldn't be read", on)
+			elseif not on then Add(tostring(each[1]) .. " is off", why) end
+		end
+	end
+	return #off > 0 and table.concat(off, "; ") or nil
+end
+
+-- Before a step's first verdict: its test's `on` list and its own. True: the verdict counts.
+-- (offOk on a step: a control that is off on purpose, a SKIP in place of the FAIL.)
+function Run:OnGate()
+	local step = self.step
+	if not step or self.onLooked == step then return true end
+	self.onLooked = step
+	local whole, own = self:OnProblem(self.def.on), self:OnProblem(step.on)
+	if not (whole or own) then return true end
+	local why = "setup not met: " .. table.concat({ whole or own, whole and own }, "; ")
+	if whole then self:Abort(why) return false end
+	if step.offOk then self:Skip(why) else self:Verdict(false, why) end
+	if self.co and coroutine.running() == self.co then
+		-- (The step ends here, the next one goes on: what it says after this would judge a feature that's off.)
+		self.co = nil
+		C_Timer.After(0, function() if current == self and not self.stopped and not self.co then self:Next() end end)
+		coroutine.yield()
+	end
+	return false
+end
+
+-- A step's first FAIL says what was off as it came, declared or not: the settings the test
+-- names, those held to CineMode, and CineMode. (Dev only, once a failed step.)
+function Run:SayOff()
+	local step, off = self.step, {}
+	if not step or self.offSaid == step then return end
+	self.offSaid = step
+	for _, key in ipairs(self.def.settings or {}) do
+		local tick = ns.OUTSIDE_CINE and ns.OUTSIDE_CINE[key]
+		if ns.db[key] == false then off[#off + 1] = key
+		elseif tick and ns.db[tick] == false and not ns.lastCinematic then off[#off + 1] = key .. " (only in CineMode)" end
+	end
+	Say(self, ("  off as it failed: CineMode %s%s"):format(ns.lastCinematic and "on" or "off",
+		#off > 0 and "; settings off: " .. table.concat(off, ", ") or "; none of the test's settings off"))
+end
+
 function Run:Verdict(ok, text)
+	if not self:OnGate() then return ok end
 	local step = self.step
 	if ok then self.pass = self.pass + 1 else self.fail = self.fail + 1 end
 	local line = ("%s %s: %s"):format(ok and "PASS" or "FAIL", step and step.key or "run", tostring(text))
@@ -545,6 +621,7 @@ function Run:Verdict(ok, text)
 	end
 	self.verdicts[#self.verdicts + 1] = line
 	Say(self, "  verdict " .. line)
+	if not ok then self:SayOff() end
 	return ok
 end
 function Run:Pass(text) return self:Verdict(true, text) end

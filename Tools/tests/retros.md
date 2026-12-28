@@ -13,3 +13,15 @@ setup 33, missed-state 7; next-build 137. See postmortems/2026-12-10-backfill.md
 | Verdicts passing without proof | ~6 | 4 | fail a verdict whose workload never ran | open |
 | Fixed-time waits racing the code | ~5 | 4 | polling waits in the kit | open |
 | Other client's globals in tests | ~3 | 3 | the stand-in errors on them | open |
+
+## 2026-12-28: since 2026-12-18 (asked as "can we make our tools better?")
+Runs: 1166, wasted 329 (28%), avoidable 90.
+| Cause | Runs | Sessions | Change | Status |
+|-------|------|----------|--------|--------|
+| A bug in the test | 212 | - | `add` plays the test offline first, refuses a FAIL (Tools/rehearse.py) | built |
+| Setup not met (2026-12-10's "Setup not checked" too) | 26 | - | `on = { ... }` in the kit; "off as it failed" on a FAIL | built |
+| A rule already written down, not looked up | - | - | `add` prints the rules (Tools/knownrules.py) | built |
+
+Tried on five past kinds of test bug put back in a copy: four refused offline, the fifth (CineMode never came on)
+only once the step said `on = { "cine" }`. Next time compare: test-bug's share of runs (18% here), and how many adds
+carry --game-only or --no-tryout ("tryout" in history.jsonl).

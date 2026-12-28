@@ -42,6 +42,8 @@ sys.path.insert(0, os.path.join(ROOT, ".claude", "skills", "test"))
 import errorlog  # noqa: E402
 import savedlogs  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "Tools"))
+import knownrules  # noqa: E402
+import rehearse  # noqa: E402
 import testscan  # noqa: E402
 import testhistory  # noqa: E402
 
@@ -274,6 +276,10 @@ def requeue_command(entry):
         lua_str("nothing: the user's re-do of %s" % entry.get("id", "the last run"))))
     if add.get("ledger"):
         parts.append("--ledger %s" % lua_str(add["ledger"]))
+    # (The user's re-do isn't refused for what the first add already gave a why for.)
+    for key, flag in (("game_only", "--game-only"), ("no_tryout", "--no-tryout")):
+        if add.get(key):
+            parts.append("%s %s" % (flag, lua_str(add[key])))
     return " ".join(parts)
 
 
@@ -765,6 +771,59 @@ def syntax_problem():
     return None
 
 
+def run_keys(steps, words):
+    """The step keys a run's words pick ([] for all)."""
+    keys = [s.get("key") for s in steps]
+    return [w if w in keys else keys[int(w) - 1] for w in words if w in keys or w.isdigit() and 0 < int(w) <= len(keys)]
+
+
+def tryout(test, steps, words, client="", game_only="", left_out="", play=rehearse.play, show=print):
+    """The chosen steps played offline on a copy of the player's settings (Tools/rehearse.py): (why the run is refused
+    or "", {client, sorted, note} to keep for its result, or None when it wasn't judged). (2026-12-28: 212 of 1166 runs
+    in ten days went to a bug in the test; /test asked for this by hand and nothing checked that it was done.)"""
+    if test in NAMES_TAKEN:  # (addonkit: other addons' frames)
+        return "", None
+    if left_out.strip():
+        if len(left_out.split()) < 3:
+            return "--no-tryout: say why in a few words", None
+        show("tryout: left out (%s)" % left_out)
+        return "", None
+    client = client if client in rehearse.FOLDERS else "forever" if client in ("", "either", "both") else client
+    waived, bad = rehearse.waivers(game_only, [s.get("key") for s in steps])
+    if bad:
+        return bad, None
+    began = time.time()
+    found, why = play(test, words, client)
+    s = rehearse.judge(test, found, rehearse.load_limits(), waived)
+    for line in rehearse.say(test, s, why, time.time() - began):
+        show(line)
+    if why:
+        return "", None
+    note = "%d passed, %d failed, %d for the game" % (s["passed"], len(s["bad"]),
+                                                     len(s["waits"]) + len(s["waived"]) + len(s["limits"]) + len(s["standin"]))
+    return rehearse.problem(s), {"client": client, "sorted": s, "note": note}
+
+
+def rules_note(test, steps, words, client="", show=print):
+    """Prints the engine rules about the game calls a run's steps make (Tools/knownrules.py). Never stops the add."""
+    try:
+        for line in knownrules.lines(test, run_keys(steps, words), client if client in rehearse.FOLDERS else "forever"):
+            show(line)
+    except Exception as exc:  # (a help, not a gate)
+        show("testqueue: the known rules weren't looked up (%s)" % exc)
+
+
+def run_learned(qid, client, log_key, show=print):
+    """A result's game log against its offline tryout: what the tryout can't judge is learned (rehearse.learn)."""
+    for c, path in savedlogs.saved_files():
+        if c == client:
+            lines = savedlogs.log_tables(path).get(log_key, [])
+            if lines:
+                for line in rehearse.learn(qid, lines):
+                    show(line)
+                return
+
+
 def remove(path, ids=(), session=None, catalog=None):
     with Lock(path):
         entries = read(path)
@@ -1034,7 +1093,9 @@ def wait(path, qid, timeout_min, keep, poll=5.0, found=results, catalog=None, re
                 errs += errors_of(qid, client, r["log"])
                 print("log: python -I .claude/skills/test/read_log.py %s %s" % (r["log"][:-3], client))
                 try:
-                    run_stale(qid, client, r["log"])
+                    # (An older /reload's code says nothing about this test's: not learned from.)
+                    if not run_stale(qid, client, r["log"]):
+                        run_learned(qid, client, r["log"])
                 except Exception as exc:  # (a check on the wait: never stops it)
                     print("testqueue: stale check skipped (%s)" % exc)
         left = owed(entry, got)
@@ -1430,6 +1491,21 @@ def _selftest(fails, sweep):
               and solo_problem(["FlareUI"], flare + [{"key": "FlareUI"}], test="addonkit") == "",
               solo_problem(["tracker"], flare))
         many = [{"key": "s%d" % i} for i in range(1, 21)]
+        two = [{"key": "a"}, {"key": "b"}]
+        quiet = {"steps": two, "words": ["a"], "show": lambda s: None}
+        failing = lambda t, w, c: ([("a", "PASS", "x"), ("a", "FAIL", "selftest: the page is shut")], "")  # noqa: E731
+        check("tryout: an offline FAIL refuses the run and says how to go on",
+              "fails offline" in tryout("t", play=failing, **quiet)[0])
+        why, tried = tryout("t", play=failing, game_only="a: only the game draws it", **quiet)
+        check("tryout: --game-only lets that step through, kept for the result",
+              why == "" and tried["sorted"]["waived"] and tried["client"] == "forever", why)
+        check("tryout: --game-only for a step the test hasn't got is refused",
+              "no step" in tryout("t", play=failing, game_only="z: only the game draws it", **quiet)[0])
+        check("tryout: one that can't be judged doesn't stop the run",
+              tryout("t", play=lambda t, w, c: ([], "no stand-in"), **quiet) == ("", None))
+        check("tryout: --no-tryout needs its why", tryout("t", left_out="no", play=failing, **quiet)[0] != ""
+              and tryout("t", left_out="the stand-in is broken today", play=failing, **quiet) == ("", None))
+        check("run_keys: keys and numbers", run_keys(two, ["b", "1", "full"]) == ["b", "a"])
         check("whole: a re-run of a long test with no steps named is refused (2026-12-22, q998c rangehint, 25 steps for "
               "one wait); run 1, picked steps, a short test, next-build/user-redo or a --whole-why is fine",
               "s1 ..." in whole_problem([], many, "new-question")
@@ -1694,6 +1770,9 @@ def main():
     a.add_argument("--no-solo", default="", help="why an addon test's steps are queued without its solo step")
     a.add_argument("--whole-why", default="",
                    help="why a re-run of a long test needs every step (else name the steps the change touches)")
+    a.add_argument("--game-only", default="",
+                   help="\"step: what only the game can show; step2: ...\": its offline FAILs don't refuse the run")
+    a.add_argument("--no-tryout", default="", help="why the offline tryout (Tools/rehearse.py) is left out")
     a.add_argument("--why", default="", choices=[""] + list(testhistory.WHYS),
                    help="from run 2 on: why the last run couldn't settle it")
     a.add_argument("--answers", default="", help="every run: the open questions this run closes")
@@ -1793,11 +1872,25 @@ def main():
         if why:
             print("testqueue: not queued, " + why)
             return 1
+        why, tried = tryout(o.test, info.get("steps") or [], o.args, o.client, o.game_only, o.no_tryout)
+        if why:
+            print("testqueue: not queued, " + why)
+            return 1
+        rules_note(o.test, info.get("steps") or [], o.args, o.client)
         qid, n = add(QUEUE, o.test, " ".join(o.args), o.session, o.note, needs=o.needs,
                      client="" if o.client == "either" else o.client, zone=o.zone, cls=o.cls)
         rec = {"kind": "add", "id": qid, "at": time.strftime("%Y-%m-%d %H:%M"), "session": o.session, "test": o.test,
                "args": " ".join(o.args), "run": run}
         rec.update(extra)
+        if tried:
+            rehearse.keep(qid, o.test, tried["client"], tried["sorted"])
+            rec["tryout"] = tried["note"]
+        elif o.no_tryout:
+            rec["tryout"] = "left out: " + o.no_tryout
+        if o.game_only:
+            rec["game_only"] = o.game_only
+        if o.no_tryout:
+            rec["no_tryout"] = o.no_tryout
         testhistory.append(HISTORY, [rec], Lock)
         print("queued %s: %s %s (%d in the queue), the session's run %d. The user: /reload, then Run all." % (
             qid, o.test, " ".join(o.args), n, run))

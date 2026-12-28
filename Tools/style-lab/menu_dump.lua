@@ -279,9 +279,21 @@ local function MoreLayout(w)
 		return handle
 	end
 	_G.C_Timer = {
-		After = function(_, fn) Handle(fn) end,
-		NewTimer = function(_, fn) return Handle(fn) end,
-		NewTicker = function(_, fn) return Handle(fn, true) end,
+		-- (MENU_DUMP_TIMERS: a caller's own timers on its pretend clock, Tools/offline/rehearse.lua.)
+		After = function(delay, fn)
+			local own = rawget(_G, "MENU_DUMP_TIMERS")
+			if own then own(delay, fn) else Handle(fn) end
+		end,
+		NewTimer = function(delay, fn)
+			local own = rawget(_G, "MENU_DUMP_TIMERS")
+			if own then return own(delay, fn) end
+			return Handle(fn)
+		end,
+		NewTicker = function(delay, fn, times)
+			local own = rawget(_G, "MENU_DUMP_TIMERS")
+			if own then return own(delay, fn, times or math.huge) end
+			return Handle(fn, true)
+		end,
 	}
 end
 
@@ -376,7 +388,8 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, os.getenv("CINE_TOC") o
 	rawset(_G, "UIErrorsFrame", CreateFrame("Frame", "UIErrorsFrame", UIParent))
 	rawset(_G.UIErrorsFrame, "SetMessageTypeEnabled", function() end)
 	-- (Quality of Life loaded: a new install starts without it, and its views went unchecked. 2026-12-28.)
-	rawset(_G, "CinematicDB", { loadQoL = true, language = state.lang and (state.lang == "long" and "enUS" or state.lang) or nil })
+	-- (MENU_DUMP_DB: a caller's saved settings in place of a new install's, Tools/offline/rehearse.lua.)
+	rawset(_G, "CinematicDB", rawget(_G, "MENU_DUMP_DB") or { loadQoL = true, language = state.lang and (state.lang == "long" and "enUS" or state.lang) or nil })
 	MakeWindow()
 	MakeSettings(w.Stub)
 end)

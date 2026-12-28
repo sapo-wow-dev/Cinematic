@@ -85,7 +85,7 @@ local function RunClient(client)
 	local log = CinematicDB.kitCheckTestLog
 	local done = Has(log, "DONE: ")
 	Check("finished DONE", done ~= nil, done)
-	Check("first run: 11 pass, 0 fail, 4 skip (no last run yet; popupbox and dragbox in game only)", done and done:find("11 pass, 0 fail, 4 skip", 1, true) ~= nil, done)
+	Check("first run: 18 pass, 0 fail, 5 skip (no last run yet; popupbox and dragbox in game only)", done and done:find("18 pass, 0 fail, 5 skip", 1, true) ~= nil, done)
 	Check("context line", Has(log, "context: Cinematic .*" .. client) ~= nil, Has(log, "context:"))
 	Check("settings and cvars in the context", Has(log, "settings kitCheckProbe=") ~= nil and Has(log, "cvars ") ~= nil)
 	Check("a state line per step", Has(log, "step 1 probe: .*| combat") ~= nil, Has(log, "step 1"))
@@ -108,7 +108,7 @@ local function RunClient(client)
 	Check("CineMode was on: no step within a second of it going off", Has(CinematicDB.kitCheckTestLog, "step 2 ") == nil
 		and ns.db.kitCheckProbe == nil)
 	Advance(1.2)
-	Check("step numbers pick steps", Has(CinematicDB.kitCheckTestLog, "2 of 9 step") ~= nil)
+	Check("step numbers pick steps", Has(CinematicDB.kitCheckTestLog, "2 of 12 step") ~= nil)
 	Check("previous run kept", CinematicDB.kitCheckTestPrevLog and Has(CinematicDB.kitCheckTestPrevLog, "DONE: ") ~= nil)
 	Check("setting changed mid-run", ns.db.kitCheckProbe == "kit check", ns.db.kitCheckProbe)
 	-- (That wait passed here from now on: each run below starts at its first step.)
@@ -170,7 +170,7 @@ local function RunClient(client)
 	ns.HandleSlash("debug kitcheck")
 	Advance(30)
 	local again = Has(CinematicDB.kitCheckTestLog, "DONE: ")
-	Check("after a reload: 12 pass, 0 fail, 3 skip", again and again:find("12 pass, 0 fail, 3 skip", 1, true) ~= nil, again)
+	Check("after a reload: 19 pass, 0 fail, 4 skip", again and again:find("19 pass, 0 fail, 4 skip", 1, true) ~= nil, again)
 	Check("closing line verdict", Has(CinematicDB.kitCheckTestLog, "PASS old: the last run's closing line") ~= nil)
 
 	-- The buttons: an answer wakes the wait, Skip step drops a step, Stop
@@ -305,6 +305,43 @@ local function RunClient(client)
 	-- and the wait gets what it returned; a step's own blocked resume()
 	-- (levelemote run 2: an /e line from a timer) gets the hint.
 	local inClick, ranIn, back
+	-- What must be on (on = { ... }), looked at before the first verdict.
+	ns.TestKit.Define({ name = "kiton", key = "kitOnTest", title = "Kit on", settings = { "kitCheckProbe", "kitOnOther" }, steps = {
+		{ key = "off", on = { "kitCheckProbe" }, run = function(r)
+			r:Set("kitCheckProbe", false)
+			r:Verdict(true, "NEVERSAID")
+			r:Log("NEVERLOGGED")
+		end },
+		{ key = "setup", on = { "kitCheckProbe" }, run = function(r)
+			r:Set("kitCheckProbe", true) -- (its own setup comes first: on by the verdict)
+			r:Verdict(true, "judged")
+		end },
+		{ key = "undeclared", run = function(r)
+			r:Set("kitOnOther", false)
+			r:Verdict(false, "one")
+			r:Verdict(false, "two")
+		end },
+	} })
+	ns.HandleSlash("debug kiton")
+	Advance(5)
+	local onlog = CinematicDB.kitOnTestLog
+	Check("on: off at its first verdict, one FAIL says what, the step ends", Has(onlog, "FAIL off: setup not met: setting kitCheckProbe is false") ~= nil
+		and not Has(onlog, "NEVERSAID") and not Has(onlog, "NEVERLOGGED"), Has(onlog, "setup not met"))
+	Check("on: the step's own setup counts, the steps after an off one run", Has(onlog, "PASS setup: judged") ~= nil)
+	local told = 0
+	for _, line in ipairs(onlog) do if line:find("off as it failed: CineMode off; settings off: kitOnOther", 1, true) then told = told + 1 end end
+	Check("a FAIL with nothing declared says what was off, once a step", told == 1, told)
+	Check("on: the run ends DONE", Has(onlog, "DONE: 1 pass, 3 fail, 0 skip") ~= nil, Has(onlog, "DONE: "))
+	ns.TestKit.Define({ name = "kitonall", key = "kitOnAllTest", title = "Kit on, whole", on = { "cine" }, steps = {
+		{ key = "a", run = function(r) r:Verdict(true, "NEVERSAID") end },
+		{ key = "b", run = function(r) r:Verdict(true, "NEVERSAID") end },
+	} })
+	ns.HandleSlash("debug kitonall")
+	Advance(5)
+	onlog = CinematicDB.kitOnAllTestLog
+	Check("on, the whole test's: the run stops at the first verdict", Has(onlog, "test stopped: setup not met: CineMode is off") ~= nil
+		and Has(onlog, "STOPPED: 0 pass, 1 fail") ~= nil and not Has(onlog, "NEVERSAID") and ns.TestKit.Running() == nil, Has(onlog, "STOPPED"))
+
 	ns.TestKit.Define({ name = "kitclick", key = "kitClickTest", title = "Kit click", steps = {
 		{ key = "click", title = "a call in the click", run = function(r)
 			local ok, value = r:Click("Send it", function() ranIn = inClick; return "sent" end, "Send")

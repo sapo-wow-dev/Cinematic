@@ -13,8 +13,13 @@
 --               (PASS/FAIL)
 --   6 popupbox  the box under a popup with the secure Reload cover: placed
 --               at its spot, anchored to the screen, not to it (PASS/FAIL)
---   7 skip      a SKIP verdict with why
---   8 old       the old tests wrapped (Dev/TestKitWrap.lua): how many, none
+--   8 mustbeon  what a step says must be on (on = { ... }): a setting, CineMode,
+--               a game setting and a function, each read on and off (PASS/FAIL)
+--   9 offstop   a step whose setting is off on purpose: it ends before its
+--               verdict (a SKIP, "setup not met")
+--  10 offafter  the step after it runs, and that verdict was never said (PASS/FAIL)
+--  11 skip      a SKIP verdict with why
+--  12 old       the old tests wrapped (Dev/TestKitWrap.lua): how many, none
 --               missing; a stand-in with its own log and one writing into the
 --               main log, through the real wrapper (PASS/FAIL)
 -- At the end the setting is put back (checked in the log's put back line).
@@ -97,7 +102,7 @@ ns.TestKit.Define({
 		-- blamed on us till /reload, SetPreferredGamepadInteractTarget forbidden
 		-- in this step and in the next tests' Settings opens, queue run
 		-- 2026-12-10 15:29; errors/known.lua gamepad-popup-from-test-code.)
-		{ key = "popupbox", title = "the box under a Reload popup, not hung on it", run = function(r)
+		{ key = "popupbox", gameOnly = "the real box under a real popup", title = "the box under a Reload popup, not hung on it", run = function(r)
 			StaticPopupDialogs.CINEMATIC_KITCHECK_POPUP = {
 				text = "Test kit check: a popup like the Reload one (it closes by itself)",
 				button1 = rawget(_G, "OKAY") or "Okay", cineReload = 1, -- (the secure cover laid over it, on Forever)
@@ -126,7 +131,7 @@ ns.TestKit.Define({
 			r:Verdict(not restricted, "the box's anchoring isn't restricted")
 			r:Verdict(gap > 0 and gap < 40 * box:GetEffectiveScale(), "the box sits just under the popup")
 		end },
-		{ key = "dragbox", title = "the box moved by hand: the small buttons follow, right-click puts it back", run = function(r)
+		{ key = "dragbox", gameOnly = "the real box and its place on screen", title = "the box moved by hand: the small buttons follow, right-click puts it back", run = function(r)
 				-- (The user, 2026-12-18: "can we make these windows movable?" There is
 				-- no real mouse here: the box's own drag-stop script is called after
 				-- the box is set where a drag would leave it. The user's own saved
@@ -160,6 +165,34 @@ ns.TestKit.Define({
 				CinematicDB.kitBoxSpot = was
 				if was then box.spot = { x = was.x, y = was.y } box.placed = nil end
 			end },
+		{ key = "mustbeon", title = "what must be on", run = function(r)
+			r:Set(SETTING, true)
+			r:Verdict(r:OnProblem({ SETTING }) == nil, "a setting that's on: no problem")
+			r:Set(SETTING, false)
+			local said = r:OnProblem({ SETTING }) or "nothing"
+			r:Verdict(said:find(SETTING, 1, true) ~= nil, "a setting that's off is named: " .. said)
+			said = r:OnProblem({ "cine" }) or "nothing"
+			r:Verdict(said:find("CineMode is off", 1, true) ~= nil, "CineMode, off for this run, is named: " .. said)
+			local now = (C_CVar and C_CVar.GetCVar or GetCVar)("Sound_EnableAllSound") -- (as the kit reads it)
+			r:Verdict(r:OnProblem({ { cvar = "Sound_EnableAllSound", is = now } }) == nil, "a game setting as wanted: no problem")
+			said = r:OnProblem({ { cvar = "Sound_EnableAllSound", is = "9" } }) or "nothing"
+			r:Verdict(said:find("Sound_EnableAllSound", 1, true) ~= nil, "a game setting that differs is named: " .. said)
+			said = r:OnProblem({ { "the thing", function() return false, "asleep" end } }) or "nothing"
+			r:Verdict(said == "the thing is off (asleep)", "a function's own words: " .. said)
+		end },
+		{ key = "offstop", title = "a step whose setting is off, on purpose", on = { SETTING }, offOk = true, run = function(r)
+			r:Set(SETTING, false)
+			r:Verdict(false, "KITCHECK must never be said")
+		end },
+		{ key = "offafter", title = "the step after it still runs", run = function(r)
+			local ended, said = false, false
+			for _, line in ipairs(CinematicDB.kitCheckTestLog) do
+				if line:find("SKIP offstop: setup not met", 1, true) then ended = true end
+				if line:find("KITCHECK must never be said", 1, true) then said = true end
+			end
+			if not ended and not said then return r:Skip("the offstop step wasn't in this run") end
+			r:Verdict(ended and not said, "the step ended before its verdict, and this one ran")
+		end },
 			{ key = "skip", title = "a skip", run = function(r)
 			r:Skip("nothing to check here, on purpose")
 		end },
