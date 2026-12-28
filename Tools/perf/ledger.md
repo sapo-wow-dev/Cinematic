@@ -791,6 +791,13 @@ Replays, our own steps a second old -> new, same code (ns.perfOld vitalsLook, qu
 In the game (q91f9, forever, out of a fight): Vitals' edges drawing 0.283 -> 0.164 ms a frame (-42%); a call of Quest Vision's switch 2.46 -> 0.35 us, Style's
 1.91 -> 0.35 us (at the turn replay's 161 + 264 calls a second: ~0.02 ms a frame at 31 fps, small).
 
+- Unit frame parts after the mouse, faded in the steps (2026-12-28, built, not yet measured in game): a unit frame's hidden parts held or
+fading after the mouse ran a whole frames pass each step (55 of 105 whole passes in forever-1798382461, 2.61 ms against 0.10 ms a cheap step).
+Now ns.UpdateFadingFrames carries them (Frames.lua tickTables.StepUnitParts, the whole pass's own code, shared). Expected ~0.03 ms a frame
+in a city at 33 fps, ~2.5 ms off each such frame. Old way: ns.perfOld.partsFade. Offline unitpartsfade.lua, the same moves old and new in the
+real tick: levels the same within 3 frames; whole passes 251 -> 23 in CineMode, 179 -> 56 in a fight, 425 -> 13 out of CineMode.
+Left: PlayerFrame faded under secret health still takes whole passes (35 of 161 in forever-1797626167).
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's

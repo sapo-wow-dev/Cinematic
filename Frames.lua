@@ -19008,33 +19008,10 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- groups up too. Out of CineMode no group's up: any group it's in counts.)
 	local partsBusy = false
 	if clock then tickTables.passTimes.ev2, tickTables.passTimes.ev2Kb = clock(), collectgarbage("count") end
-	if ns.SetUnitPartsHovered then
-		ns.SetUnitPartsOff(hoverGroups, cinematic and tickTables.groupsUp or nil, groupOn)
-		local partsHovered, partsHeldUntil = wipe(tickTables.partsHovered), tickTables.partsHeldUntil
-		for _, entry in ipairs(ns.db.mouseover and ns.managed or NO_DEFAULTS) do
-			local name = entry.name
-			if name and ns.UNIT_PART_FRAME_NAMES[name] then
-				if cinematic then
-					entry.row = entry.row or ns.HoverRowFor(entry)
-					partsHovered[name] = hovered[ownPartyRows and entry.rspGroup or entry.row]
-				else
-					if ns.IsEntryHovered(entry) then
-						entry.row = entry.row or ns.HoverRowFor(entry)
-						local row = ownPartyRows and entry.rspGroup or entry.row
-						-- (Its groups all Off: the mouse brings nothing up, as in CineMode.)
-						if not ns.HoverRowBlocked(row) then
-							local hold = ns.HoverRowHold(row, groupOn, ns.HoldTime("mouseoverHold"))
-							partsHeldUntil[name] = now + math.max(0, hold - ns.FadeOutTime())
-						end
-					end
-					partsHovered[name] = (partsHeldUntil[name] or 0) > now
-					-- (Held after the mouse left: the pass keeps going till it lets go.)
-					if partsHovered[name] then partsBusy = true end
-				end
-			end
-		end
-		if ns.SetUnitPartsHovered(partsHovered, elapsed) then partsBusy = true end
-	end
+	-- (What the steps in between need to go on with them: tickTables.StepUnitParts.)
+	tickTables.partsGroups, tickTables.partsCine = hoverGroups, cinematic
+	if tickTables.StepUnitParts(now, elapsed) then partsBusy = true end
+	tickTables.partsFading = partsBusy
 	if clock then tickTables.passTimes.ev3, tickTables.passTimes.ev3Kb = clock(), collectgarbage("count") end
 
 	-- Dead, with the death camera watching: everything goes, quickly, whatever
@@ -19108,7 +19085,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- each cast out of a fight. An interrupt or stop wakes a whole pass.)
 	-- (ns.perfOld.cheap: as before, for Tools/offline/fadecheap.lua's old-vs-new.)
 	local oldCheap = ns.perfOld and ns.perfOld.cheap
-	tickTables.fadeOnly = not (oldCheap and castLeft) and not deathFade and not immersive and settled
+	-- (Unit frame parts held or fading after the mouse go on in the steps too:
+	-- each step was a whole pass, 55 of 105 in 120 s in a city, 2.6 ms against
+	-- 0.1, /perf 2026-12-28. ns.perfOld.partsFade: as before.)
+	tickTables.fadeOnly = not (oldCheap and castLeft) and not deathFade and not immersive
+		and (settled or partsBusy and not ns.layoutFadeUntil and not ns.previewRows
+			and not (ns.perfOld and ns.perfOld.partsFade))
 	-- (A CPU recording: why the steps after this pass can't be the in-between
 	-- ones, the first thing found: "frames pass not cheap: <why>", counted
 	-- by the tick, Core.lua, as each whole pass for a fade runs. 2026-12-02.)
@@ -19662,7 +19644,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 	if ns.profiling then tickTables.TimerProbe() end
 	-- (Not settled, and every frame left fading can go on alone: the tick
 	-- may run ns.UpdateFadingFrames instead of the whole pass, Core.lua.)
-	ns.framesFadeOnly = not settled and tickTables.fadeOnly and (#tickTables.fading > 0 or questFading) or false
+	ns.framesFadeOnly = not settled and tickTables.fadeOnly
+		and (#tickTables.fading > 0 or questFading or tickTables.partsFading) or false
 	-- (Profiling: why not, for the tick's count, Core.lua.)
 	ns.framesNotCheap = ns.profiling and not settled and not ns.framesFadeOnly
 		and (tickTables.notCheap or "nothing left fading, still not settled") or nil
@@ -19727,6 +19710,41 @@ end
 -- whole pass, still every quarter second at most.
 -- (The frames the steps fade on, for Tools/offline/fadecheap.lua.)
 function ns.FadingFramesList() return tickTables.fading end
+-- (Its unit frame parts part, the whole pass's too: the frames' hidden parts
+-- up with the mouse, held after it out of CineMode, faded in and out. In
+-- CineMode the rows the pass found hovered; out of it each frame asked, so a
+-- frame leaving a still mouse lets go. True while any is held or fading.
+-- Cost: a name looked up a managed frame, up to 6 frames asked out of
+-- CineMode, no tables; only while one is held or fading.)
+function tickTables.StepUnitParts(now, elapsed)
+	if not ns.SetUnitPartsHovered then return false end
+	local cinematic, groupOn = tickTables.partsCine, tickTables.groupOn
+	local ownPartyRows = ns.db.raidStylePartySame == false
+	local busy = false
+	ns.SetUnitPartsOff(tickTables.partsGroups, cinematic and tickTables.groupsUp or nil, groupOn)
+	local partsHovered, partsHeldUntil = wipe(tickTables.partsHovered), tickTables.partsHeldUntil
+	for _, entry in ipairs(ns.db.mouseover and ns.managed or NO_DEFAULTS) do
+		local name = entry.name
+		if name and ns.UNIT_PART_FRAME_NAMES[name] then
+			entry.row = entry.row or ns.HoverRowFor(entry)
+			local row = ownPartyRows and entry.rspGroup or entry.row
+			if cinematic then
+				partsHovered[name] = tickTables.hovered[row]
+			else
+				-- (Its groups all Off: the mouse brings nothing up, as in CineMode.)
+				if ns.IsEntryHovered(entry) and not ns.HoverRowBlocked(row) then
+					local hold = ns.HoverRowHold(row, groupOn, ns.HoldTime("mouseoverHold"))
+					partsHeldUntil[name] = now + math.max(0, hold - ns.FadeOutTime())
+				end
+				partsHovered[name] = (partsHeldUntil[name] or 0) > now
+				-- (Held after the mouse left: on till it lets go.)
+				if partsHovered[name] then busy = true end
+			end
+		end
+	end
+	return ns.SetUnitPartsHovered(partsHovered, elapsed) or busy
+end
+
 function ns.UpdateFadingFrames(elapsed)
 	local fading = tickTables.fading
 	local left, buttons, rows = 0, false, false
@@ -19791,7 +19809,11 @@ function ns.UpdateFadingFrames(elapsed)
 		end
 		personalPower.AfterFade(not personalPower.displayOn)
 	end
-	if left == 0 and not ns.questFocusFading then
+	-- (Unit frame parts held or fading after the mouse: on as the whole pass does.)
+	if tickTables.partsFading then
+		tickTables.partsFading = tickTables.StepUnitParts(GetTime(), elapsed)
+	end
+	if left == 0 and not ns.questFocusFading and not tickTables.partsFading then
 		ns.framesSettled = true
 		ns.framesFadeOnly = false
 	end
