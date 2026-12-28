@@ -81,18 +81,19 @@ local function Settle()
 	end
 end
 
--- (own: its bar and name alone, no mark kept over a plate with neither.)
-local function Shows(plate, own)
+local function Shows(plate)
 	local named = name[plate] or 0
 	if named > 0 and ns.PlateSightOf then named = named * ns.PlateSightOf(plate) end
-	return (whole[plate] or 1) * math.max(body[plate] or 1, named, not own and mark[plate] or 0)
+	return (whole[plate] or 1) * math.max(body[plate] or 1, named, mark[plate] or 0)
 end
 
 -- What a plate takes up in the game's stacking (Forever: nameplateStackingTypes), which goes by all that is shown on
 -- it, see-through or not (rule forever.plate.stacking-measures-all). A plate we fade to nothing still pushed the ones
 -- you see, ~50 px, all at once as a fight starts and the sleeping ones are shown again (PlateSleep.WakeAll); and Quest
--- Sense's light lifted plates while it was up. So: with no bar or name to see, nothing is measured (a hidden box; a
--- quest mark alone stays over its unit); with the light up, the plate alone. Else the game's own measure, never touched.
+-- Sense's light lifted plates while it was up. So: with no bar to see, nothing is measured (a hidden box): a name or a
+-- quest mark alone stays over its unit, and may overlap another (the user, 2026-12-28: a name alone took its unseen
+-- bar's room, so a player's minions' names stood far over them). With the light up, the plate alone. Else the game's
+-- own measure, never touched.
 -- An addon that sets a box of its own keeps it. Cost: a few compares as a plate fades; a call as its state changes,
 -- none for one asleep out of a fight (its frame is hidden: not measured). A small frame a plate, made when first needed.
 local Stack = { way = "hidden" } -- (way: "tiny", a 1 px box, and off: the old way: for the test)
@@ -154,7 +155,7 @@ function Stack.Told(plate) return told[plate] end -- (tests)
 local function Decide(plate)
 	local now, was = Shows(plate), drawn[plate]
 	drawn[plate] = now
-	Stack.Seen(plate, Shows(plate, true) > 0)
+	Stack.Seen(plate, (whole[plate] or 1) * (body[plate] or 1) > 0)
 	if now <= 0 then
 		falling[plate] = nil
 		Take(plate)

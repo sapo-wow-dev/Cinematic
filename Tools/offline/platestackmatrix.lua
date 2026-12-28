@@ -65,7 +65,8 @@ dofile("Tools/offline/matrix.lua").Run({
 	cell = Cell,
 	expect = function(c)
 		if c.client == "retail" or c.addon == "yes" or c.when == "next" then return "own" end
-		if c.shows == "bar" or c.shows == "name" then return c.light == "yes" and "plate" or "own" end
+		if c.shows == "bar" then return c.light == "yes" and "plate" or "own" end
+		-- (A name alone takes no room: Tools/audits/2026-12-28-name-only-no-room.md.)
 		-- (Asleep and calm: its frame is hidden, nothing measured already. With a light it had a box: that emptied.)
 		if c.when == "calm" and c.asleep == "yes" and c.light == "no" then return "own" end
 		return "none"

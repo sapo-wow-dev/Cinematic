@@ -143,6 +143,9 @@ ns.TestKit.Define({
 --   3 fight  target an enemy away from those two and cast at it, standing
 --            still: the first plate faded, the fight starting, then the old way
 --            and the fix in turn, that one faded and then the others.
+--   4 name   enemies by their name alone (the Names rows, as an enemy player's
+--            minions are) beside your target's whole plate, hands off: the old
+--            way (the unseen bar's room kept), no room, the old way, no room.
 do
 	local Steps = ns.TestSteps
 	local STACK = "nameplateStackingTypes"
@@ -446,6 +449,13 @@ do
 	local function LetGo()
 		driver:Hide()
 		Unfade()
+		-- (Stopped in the name step's old way: every plate told afresh.)
+		if ns.PlateStack and ns.PlateStack.off then
+			ns.PlateStack.off = nil
+			for i, each in ipairs(seen) do
+				ns.PlateStack.Seen(each.plate, i == 1 or ns.PlateBodyLevel(each.unit, each.plate) > 0)
+			end
+		end
 		if ns.PlateStack then Light(false) end
 		ShowOurs()
 		if targetMode then
@@ -635,6 +645,101 @@ do
 				State(r, "11 the others faded, the fix", 1.8)
 				Told(r, "11", false, "hidden")
 				r:Verdict(InCombatLockdown(), "in the fight all through")
+				LetGo()
+			end },
+			{ key = "name", title = "a name alone takes no room",
+				proven = "platestack run 7 (q4362): a name beside the target's whole plate comes down 36 px with no room, twice", run = function(r)
+				r:Require(ns.PlateStack, "ns.PlateStack loaded")
+				r:Require(not (ns.addonPlateAlpha or ns.addonPlateHidden), "no nameplate addon draws the plates")
+				if InCombatLockdown() and not Steps.Need(r, "outOfFight") then return end
+				r:Keep("stacking", GetCVar(STACK))
+				Stacking(true)
+				-- (Enemies' names on, their nameplates off, your target's plate on: whatever this character has.)
+				for _, key in ipairs({ "handlePlates", "handleNames", "nameAlwaysHostileNPCs", "nameAlwaysNeutralNPCs",
+					"plateAlwaysYourTarget" }) do r:Set(key, true) end
+				for _, key in ipairs({ "plateAlwaysNearbyEnemies", "plateAlwaysEnemyNPCs", "plateAlwaysEnemyMinor",
+					"plateAlwaysNeutralNPCs", "plateAlwaysNeutralMinor" }) do r:Set(key, false) end
+				if not Steps.Cine(r, true) then return end
+				local function Named()
+					local target, named, whole = C_NamePlate.GetNamePlateForUnit("target"), 0, false
+					for _, each in ipairs(EnemyPlates()) do
+						local body = ns.PlateBodyLevel(each.unit, each.plate)
+						if each.plate == target then
+							whole = body >= 0.95
+						elseif body <= 0 and ns.PlateNameLevel(each.unit, each.plate) > 0.5 then
+							named = named + 1
+						end
+					end
+					return whole and named > 0, ("%d enemies by their name alone, %s"):format(named,
+						whole and "your target's nameplate whole" or "no target with its nameplate up")
+				end
+				r:Log("at the start: " .. select(2, Named()))
+				local rounding = false -- (hands off: the box keeps its own line)
+				local ticker = C_Timer.NewTicker(1, function(self)
+					if ns.TestKit.Running() ~= r or r.stopped then self:Cancel() return end
+					if not rounding then r:Sub("It sees " .. select(2, Named())) end
+				end)
+				-- (Its button, not a check: only you know the two stand beside each other. Run qbbd5: running, and another
+				-- target by the second shot, so no two shots compared. You moving or your target's plate changing now
+				-- ends the round at once and it asks again, saying why.)
+				local stack, why = ns.PlateStack, nil
+				local function Spoiled()
+					if InCombatLockdown() then return "a fight started" end
+					if (Steps.Num(GetUnitSpeed("player")) or 0) > 0 then return "you moved" end
+					if C_NamePlate.GetNamePlateForUnit("target") ~= seen[1].plate then return "your target changed" end
+				end
+				local function Round()
+					r:Prompt("Hands off for about 15 seconds", "Don't move, turn the camera or change target", nil, nil, true)
+					while (Steps.Num(GetUnitSpeed("player")) or 0) > 0 do r:Sleep(0.5) end
+					r:Sleep(1.5)
+					Gather(r)
+					if #seen < 2 then return "only one enemy nameplate was up" end
+					for i, label in ipairs({ "1 names, old way", "2 names, no room", "3 names, old way again", "4 names, no room again" }) do
+						local old = i % 2 == 1
+						stack.off = old or nil
+						for n, each in ipairs(seen) do stack.Seen(each.plate, n == 1) end
+						driver:Show()
+						for _ = 1, 8 do
+							r:Sleep(0.25)
+							local bad = Spoiled()
+							if bad then return bad end
+						end
+						r:Shot(label, { before = 0.4 })
+						local bad = Spoiled()
+						if bad then return bad end
+						local words, good, names = {}, true, 0
+						for n, each in ipairs(seen) do
+							local body, named = ns.PlateBodyLevel(each.unit, each.plate), ns.PlateNameLevel(each.unit, each.plate)
+							local told = stack.Told(each.plate)
+							words[n] = ("%s bar %.2f name %.2f %s"):format(each.color, body, named, tostring(told or "own"))
+							if n > 1 and body <= 0 and named > 0.5 then names = names + 1 end
+							if told ~= (not old and body <= 0 and "unseen" or nil) then good = false end
+						end
+						r:Verdict(good and names > 0, ("%s: %d by name alone, the game told: %s"):format(label, names,
+							table.concat(words, ", ")))
+					end
+				end
+				CVars(r, "in CineMode")
+				repeat
+					local ready, sees
+					repeat
+						r:WaitFor((why and ("Again: " .. why .. ". ") or "")
+							.. "Stand still near two enemies that stay right beside each other, target one of them, then click Ready",
+							{ buttons = { "Ready" } })
+						ready, sees = Named()
+						r:Log("Ready: " .. sees)
+					until ready
+					rounding = true
+					why = Round()
+					rounding = false
+					if why then
+						r:Log("round dropped: " .. why)
+						LetGo()
+					end
+				until not why
+				ticker:Cancel()
+				stack.off = nil
+				r:Verdict(not InCombatLockdown(), "no fight all through")
 				LetGo()
 			end },
 		},

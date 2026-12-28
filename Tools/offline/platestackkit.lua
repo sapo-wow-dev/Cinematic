@@ -233,4 +233,49 @@ want = { "up up faded up up up", "up up faded" .. ALL .. " up up up", "up up fad
 	"faded+unseen faded+unseen up faded+unseen faded+unseen faded+unseen" }
 for i, state in ipairs(want) do Check("the fix's shot " .. i, detail[i] == state, detail[i]) end
 Check("the fix's run: all put back", Plates() == UP and RealSeen() == CLEAN, Plates())
+-- A name alone: the old way and no room in turn, your target's plate whole all along.
+locked = false
+wow.Fire("PLAYER_REGEN_ENABLED")
+byUnit.target = plates[3]
+ns.PlateBodyLevel = function(_, plate) return plate == plates[3] and 1 or 0 end
+ns.PlateNameLevel = function(_, plate) return plate == plates[3] and 0 or 1 end
+detail = {}
+local function Ready()
+	local run = ns.TestKit.Running()
+	local button = run and run.buttons and run.buttons.Ready
+	if button then button:GetScript("OnClick")(button, "LeftButton") end
+	return button ~= nil
+end
+ns.HandleSlash("debug platestack name")
+Advance(8)
+byUnit.target = nil
+Check("the name step asks with a Ready button", Ready())
+Advance(2)
+Check("Ready with no target: it asks again", #detail == 0 and Has(Log(), "no target with its nameplate up") ~= nil)
+byUnit.target = plates[3]
+Ready()
+Advance(5)
+byUnit.target = plates[4] -- (another target half way: the round is dropped, the plates let go, and it asks again)
+Advance(2)
+Check("another target mid-way: dropped, asked again", Has(Log(), "round dropped: your target changed") ~= nil
+	and ns.PlateStack.off == nil and ns.TestKit.Running().buttons.Ready ~= nil)
+byUnit.target = plates[3]
+detail = {}
+Ready()
+Advance(30)
+if os.getenv("SHOWLOG") then for _, line in ipairs(Log()) do print(line) end end
+done = Has(Log(), "DONE: ")
+Check("the name step, nothing failed", done and done:find(" 0 fail", 1, true) ~= nil, done)
+local NONE = "up+unseen up+unseen up up+unseen up+unseen up+unseen"
+want = { UP, NONE, UP, NONE }
+Check("the name step: 4 shots", #detail == 4, #detail)
+for i, state in ipairs(want) do Check("the name step's shot " .. i, detail[i] == state, detail[i]) end
+ns.HandleSlash("debug platestack name")
+Advance(8)
+Ready()
+Advance(3)
+Check("mid-way in the old way", ns.PlateStack.off == true)
+ns.HandleSlash("debug platestack name")
+Advance(1)
+Check("stopped in the name step: the old way let go", ns.PlateStack.off == nil, Plates())
 print(fails == 0 and "all passed" or fails .. " FAILED")
