@@ -91,13 +91,31 @@ local function Caller()
 	return "game"
 end
 
+-- A root another addon holds at 0 for good, showing some of its parts by having
+-- them ignore it (EllesmereUI's quest tracker over the game's on retail: the
+-- boss list): its alpha says nothing of our fade, and the part times 0 stayed
+-- gone with the row up (B190). ns.heldRoots[root] = fn, true while it's held:
+-- its parts then go by the row's own fade (info.drawn, from ns.SetEntryAlpha).
+-- One table read more per alpha read; empty for everyone without such an addon.
+ns.heldRoots = {}
+local function AlphaOver(frame)
+	local held = ns.heldRoots[frame]
+	local info = held and roots[frame]
+	if info and info.drawn and held() then
+		local parent = frame:GetParent()
+		local up = parent and parent.GetEffectiveAlpha and Plain(parent:GetEffectiveAlpha())
+		return info.drawn * (up or 1)
+	end
+	return frame.GetEffectiveAlpha and Plain(frame:GetEffectiveAlpha())
+end
+
 -- The nearest root over a part that's faded (below full, however: ours, or
 -- the whole UI's).
 local function FadedRoot(region)
 	local parent, depth = region:GetParent(), 0
 	while parent and depth < 40 do
 		if roots[parent] and parent.GetEffectiveAlpha then
-			local alpha = Plain(parent:GetEffectiveAlpha())
+			local alpha = AlphaOver(parent)
 			if alpha and alpha < 1 then return parent end
 		end
 		parent, depth = parent.GetParent and parent:GetParent(), depth + 1
@@ -155,7 +173,7 @@ local function Release(region)
 		pcall(how, region, 1)
 	elseif how == "frame" then
 		local parent = region:GetParent()
-		region:SetAlpha(parent and Plain(parent:GetEffectiveAlpha()) or 1)
+		region:SetAlpha(parent and AlphaOver(parent) or 1)
 	elseif info.secret ~= nil then
 		region:SetAlpha(info.secret)
 	else
@@ -180,12 +198,12 @@ function Apply(region)
 		-- (Every step comes here: it has no kept parent for the cheap ones. By
 		-- its root's alpha: a frame between can be at a secret one, for range.)
 		busy = true
-		pcall(info.how, region, Plain(root:GetEffectiveAlpha()))
+		pcall(info.how, region, AlphaOver(root))
 		busy = false
 		return
 	end
 	local parent = region:GetParent()
-	local alpha = parent and parent.GetEffectiveAlpha and Plain(parent:GetEffectiveAlpha())
+	local alpha = parent and AlphaOver(parent)
 	if not alpha then return end
 	-- (Kept for the cheap fade steps below: its parent, checked just now.)
 	info.parent = parent
@@ -520,14 +538,16 @@ end
 -- A frame whose alpha Cinematic just set: its detached parts follow it while
 -- it's faded, and are handed back once it's up. owner: the frame /cine why
 -- shows it under (the action bar art's stand-in, say), the root if none.
-function ns.SyncDetached(root, owner)
+-- drawn: our fade's alpha for it, for one an addon holds at 0 (ns.heldRoots).
+function ns.SyncDetached(root, owner, drawn)
 	if not Usable(root) or not root.GetEffectiveAlpha then return end
 	local info = roots[root]
 	if not info then
 		info = { owner = owner or root, down = false, list = {} }
 		roots[root] = info
 	end
-	local alpha = Plain(root:GetEffectiveAlpha())
+	if drawn then info.drawn = drawn end
+	local alpha = AlphaOver(root)
 	if not alpha then return end
 	if alpha < 1 and not info.down then
 		-- (Gone down: its parts looked over once, as the budget allows; ones
@@ -590,7 +610,7 @@ function ns.SyncDetached(root, owner)
 				else
 					local up = parentAlpha[parent]
 					if up == nil then
-						up = parent.GetEffectiveAlpha and Plain(parent:GetEffectiveAlpha()) or false
+						up = AlphaOver(parent) or false
 						parentAlpha[parent] = up
 					end
 					if up and not busy then
@@ -610,6 +630,56 @@ function ns.SyncDetached(root, owner)
 			end
 		end
 	end
+end
+
+-- A frame let go (Frames.lua's RemoveFrame): no fade of ours comes again to bring
+-- its parts back, so here, or one let go while hidden left them invisible till
+-- a reload. A part still under another faded frame goes on with that one. One
+-- refusing our code now (a fight, Forever) is asked again once that's over.
+-- Runs once per frame let go; nothing for one that never had such parts.
+-- Tools/offline/detachedletgomatrix.lua.
+local owed, owedWaiter = {}, nil
+local function HandBack(region)
+	if not taken[region] then return true end
+	local root = Detached(region) and FadedRoot(region)
+	if not root then
+		Release(region)
+		return not taken[region]
+	end
+	local list, listed = roots[root].list, false
+	for i = 1, #list do listed = listed or list[i] == region end
+	if not listed then list[#list + 1] = region end
+	Apply(region)
+	return true
+end
+local function HandBackOwed()
+	for region in pairs(owed) do
+		if HandBack(region) then owed[region] = nil end
+	end
+	if next(owed) == nil then owedWaiter:UnregisterAllEvents() end
+end
+function ns.LetGoDetached(root)
+	local info = roots[root]
+	if not info then return end
+	roots[root] = nil
+	if info.down then walkCount.down = walkCount.down - 1 end
+	if walk.root == root then walk.root = nil end
+	for _, region in ipairs(info.list) do
+		if not HandBack(region) then owed[region] = true end
+	end
+	-- (The roots inside it its walk left to their own: looked at again without it.)
+	for _, kid in ipairs(info.kids or {}) do
+		if roots[kid] and roots[kid].down then ns.SyncDetached(kid) end
+	end
+	if next(owed) == nil then return end
+	if not owedWaiter then
+		owedWaiter = CreateFrame("Frame")
+		-- (A moment on: a part can still refuse while the event is sent.)
+		local again = ns.Profiled("Detached parts handed back", HandBackOwed)
+		owedWaiter:SetScript("OnEvent", function() C_Timer.After(0.1, again) end)
+	end
+	owedWaiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+	pcall(owedWaiter.RegisterEvent, owedWaiter, "ADDON_RESTRICTION_STATE_CHANGED") -- (not on every client)
 end
 
 -- The shared SetIgnoreParentAlpha, after the game's: who detached it, and a
@@ -730,7 +800,7 @@ function ns.DetachedFor(owner)
 	local out = {}
 	for root, info in pairs(roots) do
 		if info.owner == owner then
-			local rootAlpha = Plain(root:GetEffectiveAlpha())
+			local rootAlpha = AlphaOver(root)
 			for _, region in ipairs(info.list) do
 				if taken[region] then
 					local alpha = region.GetEffectiveAlpha and Plain(region:GetEffectiveAlpha())

@@ -1638,6 +1638,8 @@ local function RemoveFrame(frame, keepAlpha)
 				ns.SetFrameAlpha(frame, frame.cinematicFishingHidden and 0 or entry.baseAlpha or 1)
 			end
 			if entry.looseParts then FadeLooseParts(entry, 1) end
+			-- (Its parts that ignore its alpha, faded with it: back, FadeDetached.lua.)
+			ns.LetGoDetached(frame)
 			-- (Let go mid-peek, Just the new one's faded buff pictures and its
 			-- copies would stay till a reload: only the tick over a managed
 			-- BuffFrame puts them back. Tested, 2026-11-16, WoW Forever.)
@@ -3086,7 +3088,10 @@ function ns.SetEntryAlpha(entry, alpha)
 	entry.easeStep = nil
 	-- (Its parts that ignore its alpha follow it while it's faded: FadeDetached.lua.
 	-- Not a raid tile's: FadeLooseParts has them.)
-	if not LOOSE_PART_GROUPS[entry.group] then ns.SyncDetached(entry.frame) end
+	if not LOOSE_PART_GROUPS[entry.group] then
+		-- (Held at 0 by an addon: its parts go by our fade alone, ns.heldRoots.)
+		ns.SyncDetached(entry.frame, nil, ns.heldRoots[entry.frame] and (entry.nested and 1 or ns.DrawnAlpha(entry)))
+	end
 	-- (Between up and the game's secret curve: whichever shows more, so a hurt
 	-- frame doesn't dip to nothing on the way. After its detached parts, which
 	-- go by the plain alpha: a secret one can't be read. Up: done with it.)

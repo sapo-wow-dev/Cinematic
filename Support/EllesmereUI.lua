@@ -758,6 +758,21 @@ ns.WhenAddonLoads("EllesmereUIQuestTracker", function()
 		local tracker = _G.EUI_CustomQuestTracker
 		if type(tracker) == "table" and type(tracker.GetObjectType) == "function" then
 			ns.ClaimLinkPart("EllesmereUI", "questtracker", tracker)
+			-- (On retail it holds the game's tracker at 0 and keeps its dungeon
+			-- boss list and zone widgets up by having them ignore that
+			-- (EllesmereUIQuestTracker_Skin.lua SetKept): they follow the Quest
+			-- tracker row's fade, not that 0. B190; Tools/offline/euikeptscenario.lua.)
+			local game = _G.ObjectiveTrackerFrame
+			if ns.isRetail and type(game) == "table" and not ns.heldRoots[game] then
+				ns.heldRoots[game] = function()
+					local alpha = game:GetAlpha()
+					return not (issecretvalue and issecretvalue(alpha)) and alpha == 0
+				end
+				-- (Drawn again now: faded before this, they'd wait for the row's next fade.)
+				for _, entry in ipairs(ns.managed) do
+					if entry.frame == game then ns.SetEntryAlpha(entry, entry.alpha) end
+				end
+			end
 			-- (Its item buttons' layer: on UIParent, unnamed, holding buttons
 			-- that each know their quest and have a cooldown.)
 			-- (It hands the layer out itself, made with the tracker: qb312 found it
