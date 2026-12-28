@@ -1799,7 +1799,9 @@ ns.ChatCamImmersive = ns.OncePerFrame(ns.ChatCamImmersive) -- (asked over once a
 
 -- Who's talking in the conversation now (for the camera mode log), or nil.
 function ns.ChatCamSpeaker()
-	return convo and convo.speaker and convo.speaker.name
+	if convo then return convo.speaker and convo.speaker.name end
+	-- (Played as its script, no convo of its own: the script's.)
+	return ScriptScene() and ns.CameraScriptSpeaker() or nil
 end
 
 -- /cine chatcam [flip|log|steady|debug|mark <note>].

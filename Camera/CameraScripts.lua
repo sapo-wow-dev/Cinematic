@@ -2902,6 +2902,7 @@ function STEP.keepup(step)
 	run.rides = false
 	local LOOK_EVERY, CATCH, EASE, STILL, START = 0.25, 1, 0.6, 0.2, 2
 	local speed, sign, wantNow, lookAt = 0, 1, 0, -math.huge
+	local turnedFrom -- (where its turn going now began, for the log)
 	while true do
 		local dt = run.dt or 0
 		if run.t - lookAt >= LOOK_EVERY then
@@ -2923,6 +2924,11 @@ function STEP.keepup(step)
 		-- (Eased toward each look's speed: the looks jump about.)
 		speed = speed + (wantNow - speed) * math.min(1, dt / EASE)
 		if speed >= STILL then
+			if not turnedFrom then
+				turnedFrom = movers.yaw.amount
+				ns.Log("state", ("camera script: %s's off the framing, turning after them (turned %.0f so far)"):format(
+					tostring(heard.name), turnedFrom))
+			end
 			TakeYaw()
 			DriveFollow(sign * speed)
 			if follower.drive.moving then movers.yaw.amount = movers.yaw.amount + sign * speed * dt end
@@ -2930,6 +2936,8 @@ function STEP.keepup(step)
 			speed = 0
 			StopFollowDrive()
 			GiveYaw()
+			ns.Log("state", ("camera script: kept up with them, %+.0f degrees"):format(movers.yaw.amount - (turnedFrom or 0)))
+			turnedFrom = nil
 		end
 		Yield()
 	end
@@ -3078,6 +3086,14 @@ local function Start(script, trigger, camera)
 	ns.Log("state", ("camera script %s started (%s)"):format(script.name, trigger or "played"))
 	-- (Its watcher at once, resting or not, now the run is there: Audit 2026-11-25.)
 	if zoomer.watcher then ns.WakeFeatureLoop(zoomer.watcher) end
+	-- (And the camera director: it decided before this started, and rests with no timer, so the camera playing,
+	-- ns.activeCam, stayed unknown till something else woke it: the Shoulder Cam slid you back to the middle up to
+	-- 4 s late, after the turn. The user's log, 2026-12-28; Tools/offline/directorscriptstart.lua.)
+	if trigger and ns.WakeDirector and ns.DirectorLive and ns.DirectorLive() then ns.WakeDirector("a camera script started") end
+end
+-- Who the script playing for a line hears talking (nil: none playing, or no one yet), for the log.
+function ns.CameraScriptSpeaker()
+	return run and heard.at > -math.huge and heard.name or nil
 end
 
 local stoppedFor -- trigger..camera a script was stopped for: not again until that trigger's over
