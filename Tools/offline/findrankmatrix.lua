@@ -156,10 +156,10 @@ local PINS = {
 	{ "query=damage_numbers", "Combat Text Style [Combat Text Style] (page)" },
 	{ "query=dof", "Depth of field: three strengths [Demo Commands]" },
 	{ "query=exp", "Export [CineMode]" }, -- (was Combat Text's Experimental, a skull now; OK'd by the user 2026-12-28)
-	-- (As they are today, no row of the distance unit's own; OK'd by the user 2026-12-28.)
-	{ "query=meters", "EllesmereUI meters [Advanced Frames]" },
-	{ "query=metres", "EllesmereUI meters [Advanced Frames]" },
-	{ "query=yards", "Unit Frames [HUD:units] (page)" },
+	-- (Its own row, found since B287; EllesmereUI's meters and Unit Frames before. OK'd by the user 2026-12-28.)
+	{ "query=meters", "Distance unit [CineMode]" },
+	{ "query=metres", "Distance unit [CineMode]" },
+	{ "query=yards", "Distance unit [CineMode]" },
 	{ "query=floating_text", "Combat Text Style [Combat Text Style] (page)" },
 	{ "query=hotkeys", "Keybinds [CineMode]" },
 	{ "query=hp", "Health [Vitals Vision]" },

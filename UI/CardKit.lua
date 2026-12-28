@@ -329,9 +329,10 @@ function ns.CardPage(kit, canvas, content, spec)
 			for _, button in ipairs(self.buttons) do button:SetEnabled(enabled) end
 			self:SetAlpha(enabled and 1 or 0.5) -- (greyed to the eye too: run qee0c's shot)
 		end
+		-- (Found by its line's name with no saved key of its own too: the distance unit, B287.)
+		bar.searchLabel, bar.searchEdges = how.label or row.label, row.edges
 		if how.key then
-			bar.settingKey, bar.searchLabel = how.key, how.label or row.label
-			bar.searchEdges = row.edges
+			bar.settingKey = how.key
 			kit.RecordKey(content, how.key)
 			Keep(bar, how.key)
 		end
