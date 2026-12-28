@@ -303,7 +303,6 @@ local SHORT = {
 	["CLICK CinematicMasterWheelButton:LeftButton"] = "Wheels",
 	["CLICK CinematicMenuWheelButton:LeftButton"] = "Menu wheel",
 	["CLICK CinematicMarkerWheelButton:LeftButton"] = "Markers",
-	["CLICK CinematicVisionWheelButton:LeftButton"] = "Visions",
 	["CLICK CinematicReloadKey:LeftButton"] = "Reload", -- (Forever's Reload key, QoL/Reload.lua)
 }
 local function FullName(command)

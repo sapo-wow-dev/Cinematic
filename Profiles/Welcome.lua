@@ -43,7 +43,7 @@ local VISIONS = { label = "Visions", page = "Heal Vision", question = "Which Vis
 -- its own set of settings, which no slot's choices touch.)
 local THEMES = { label = "Theme", page = "Style General", question = "How should your UI look?",
 	about = "A ready-made look for your frames, bars and fonts, in one click.", themes = true }
--- What each Vision does, in a line (the vision wheel's list: MarkerWheel.lua).
+-- What each Vision does, in a line (the list: MarkerWheel.lua).
 local VISION_LINES = {
 	heal = "Party and raid frames show only who needs healing",
 	quest = "Quest mobs keep their nameplates, with a quest mark",
@@ -54,7 +54,7 @@ local VISION_LINES = {
 	emote = "A card shows who buffed you or emoted at you",
 	damage = "Your race with the top of the meter, in dungeons and raids",
 }
--- (Visions the vision wheel doesn't have, ticked here as the wheel's are:
+-- (Visions that list doesn't have, ticked here as its own are:
 -- their setting on or off. The profiles turn them on: ProfileChoices.lua.)
 -- (A slot with no choices on this client isn't listed: Layout on retail.)
 for _, slot in ipairs({ "frames", "layout", "bars", "camera", "vfx", "themes", "visions", "chat", "sound" }) do
@@ -1845,7 +1845,7 @@ function ns.CustomizePanel(parent, width, onChange, skinned)
 		about:SetText(shown.about or "")
 		local choices = shown.slot and ns.SlotChoices(shown.slot) or {}
 		if shown.visions then
-			-- (each a row that's ticked on or off, its icon as the vision wheel has it)
+			-- (each a row that's ticked on or off, its icon from the list)
 			choices = {}
 			for _, vision in ipairs(ns.VISION_LIST or {}) do
 				if not vision.notWelcome then

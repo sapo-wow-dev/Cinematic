@@ -522,9 +522,9 @@ ns.TestKit.Define({
 			-- (Each part's own checks, for the parts in this run only.)
 			local ok, said
 			if Has(r, "visions") then
-				-- Visions: every Vision's switch off, its wheel empty, the plates' check no.
+				-- Visions: every Vision's switch off, its list empty, the plates' check no.
 				local _, all = 0, #(ns.VISION_LIST or {})
-				r:Verdict(all == 0, ("vision wheel: %d slots left"):format(all))
+				r:Verdict(all == 0, ("the Visions' list: %d left"):format(all))
 				r:Verdict(ns.Setting("lowHealth") == false and ns.Setting("questVision") == false and ns.Setting("cards") == false,
 					"Vitals, Quest and Card Vision read as off")
 				r:Verdict(ns.IsQuestMob("target") == false, "nameplates' Quest Vision check answers no")

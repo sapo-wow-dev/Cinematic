@@ -60,12 +60,10 @@ local WHEELS = {
 		Entries = function() return SlotsOf("marker") end },
 	world = { title = "Ground Marker Wheel", action = "CLICK CinematicWorldMarkerWheelButton:LeftButton", extras = true,
 		Entries = function() return SlotsOf("world") end },
-	vision = { title = "Vision Wheel", action = "CLICK CinematicVisionWheelButton:LeftButton", extras = true,
-		Entries = function() return SlotsOf("vision") end },
 }
 -- Their switches from when each was a page, by those pages' names (the profile parts look them up by them).
 local SWITCHES = { { "Master wheel", "wheelMasterOn" }, { "Your wheels", "wheelYoursOn" }, { "Camera wheel", "wheelCameraOn" },
-	{ "Marker wheel", "wheelMarkerOn" }, { "Ground marker wheel", "wheelWorldOn" }, { "Vision wheel", "wheelVisionOn" },
+	{ "Marker wheel", "wheelMarkerOn" }, { "Ground marker wheel", "wheelWorldOn" },
 	{ "Menu wheel", "wheelMenuOn" } }
 
 -- One of yours, by the master wheel's key ("custom3").

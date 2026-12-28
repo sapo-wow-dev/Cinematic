@@ -18,7 +18,7 @@ local _, ns = ...
 local HELPERS = { "dragEquipCharacter", "talentLink", "talentCalc", "ahDressUp", "centerPanels", "centerPanelsMiddle", "dragPanels", "chatCopyButton",
 	"chatHistory", "chatHistoryTime", "chatKeepTab", "loginZoom", "reloadButton", "reloadKeepWindows", "addonListAll", "xpLeft", "hideCombatText" }
 local SWITCHES = { "handleFishing", "handleHunter", "handleDruid", "keyboardMap", "wheelsOn" }
-local WHEELS = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn", "wheelVisionOn" }
+local WHEELS = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }
 
 local function Views() return ns.settingsTab and ns.settingsTab.views end
 local function Click(r, button, wait)
@@ -260,8 +260,9 @@ ns.TestKit.Define({
 			local on = 0
 			for _, item in ipairs(ns.MasterWheelOrder()) do if item.on then on = on + 1 end end
 			r:Verdict(Icons(W.ring) == on and W.key:IsShown(), ("the Master Wheel: %d on it, %d drawn, its key under it"):format(on, Icons(W.ring)))
+			r:Verdict(W.rows.vision == nil and _G.CinematicVisionWheel == nil, "no Vision Wheel (gone since 2026-12-28)")
 			Look(r, "Wheels")
-			for _, key in ipairs({ "camera", "menu", "marker", "world", "vision" }) do
+			for _, key in ipairs({ "camera", "menu", "marker", "world" }) do
 				local row = W.rows[key]
 				if row then
 					Click(r, row, 0.6)

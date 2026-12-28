@@ -152,7 +152,7 @@ local function Open()
 	for i, camera in ipairs(CAMERAS) do slots[i].icon:SetTexture(ns.CameraWheelIcon(camera)) end
 	-- (One wheel at a time. It only opens out of a fight, so ours may hide
 	-- the secure ones.)
-	for _, other in ipairs({ CinematicMenuWheel, CinematicMarkerWheel, CinematicMasterWheel, CinematicVisionWheel,
+	for _, other in ipairs({ CinematicMenuWheel, CinematicMarkerWheel, CinematicMasterWheel,
 		CinematicWorldMarkerWheel }) do -- (last: not on every client)
 		if other:IsShown() and not InCombatLockdown() then
 			other:Hide()

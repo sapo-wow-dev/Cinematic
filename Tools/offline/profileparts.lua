@@ -191,7 +191,7 @@ for _, client in ipairs({ "era" }) do
 	for _, line in ipairs(log or {}) do
 		if line:find("verdict FAIL") then Check("step 5 verdict", false, line) end
 	end
-	for _, what in ipairs({ "Auto%-Hide UI: all 8 off", "Blank Slate: all 8 off", "Balanced: all 8 off",
+	for _, what in ipairs({ "Auto%-Hide UI: all off", "Blank Slate: all off", "Balanced: all off",
 		"Auto%-Hide UI: Your wheels link reads off", "Blank Slate: Keyboard Map link reads off",
 		"Auto%-Hide UI: the open Keyboard Map closed", "Blank Slate: the Keyboard Map won't open" }) do
 		Check("step 5: " .. what:gsub("%%", ""), Has(log, "PASS offswitches: " .. what) ~= nil)

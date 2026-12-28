@@ -126,8 +126,6 @@
 	</Binding>
 	<Binding name="CLICK CinematicWorldMarkerWheelButton:LeftButton" category="Cinematic">
 	</Binding>
-	<Binding name="CLICK CinematicVisionWheelButton:LeftButton" category="Cinematic">
-	</Binding>
 	<Binding name="CLICK CinematicCustomWheel1Button:LeftButton" category="Cinematic">
 	</Binding>
 	<Binding name="CLICK CinematicCustomWheel2Button:LeftButton" category="Cinematic">

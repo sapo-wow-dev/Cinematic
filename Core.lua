@@ -2235,7 +2235,7 @@ local PAGE_SWITCH = {}
 for page, keys in pairs({
 	handleHunter = { "hunterRightClickShot", "hunterAmmoSort", "hunterQuiverFill", "petUnhappyShow" },
 	-- Wheels' switch over each wheel's own (MarkerWheel.lua): one page since 2026-12-28.
-	wheelsOn = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn", "wheelVisionOn" },
+	wheelsOn = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" },
 	handleAddonSupport = { "questieMoveIcons", "eqolMoveIcons", "bbpMoveIcons" },
 	duelPlates = { "duelCC", "duelInstants", "duelInstantNames", "duelHideOthers" }, -- Duel Vision's page
 	-- The Cards page's rows (Cards.lua) and the time of day at login.
@@ -2478,8 +2478,7 @@ ns.LivePart("qol", function(on)
 	for _, key in ipairs({ "dragEquipCharacter", "talentLink", "talentCalc", "ahDressUp", "centerPanels", "centerPanelsMiddle",
 		"dragPanels", "chatCopyButton", "chatHistory", "chatHistoryTime", "chatKeepTab", "loginZoom", "reloadButton",
 		"reloadKeepWindows", "addonListAll", "xpLeft", "hideCombatText",
-		"handleHunter", "handleDruid", "handleFishing", "keyboardMap", "wheelsOn", "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn",
-		"wheelVisionOn" }) do
+		"handleHunter", "handleDruid", "handleFishing", "keyboardMap", "wheelsOn", "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }) do
 		LEFT_OUT[key] = not on or nil
 	end
 end)

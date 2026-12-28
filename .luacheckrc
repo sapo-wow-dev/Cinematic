@@ -145,7 +145,7 @@ read_globals = {
 	"GetCVar", "GetCVarBitfield",
 	"GetRaidTargetIndex", "SetRaidTarget", "CanBeRaidTarget",
 	"UnitIsGroupLeader", "UnitIsGroupAssistant", "IsEveryoneAssistant", "NONE",
-	"CinematicMenuWheel", "CinematicMarkerWheel", "CinematicWorldMarkerWheel", "CinematicMasterWheel", "CinematicVisionWheel",
+	"CinematicMenuWheel", "CinematicMarkerWheel", "CinematicWorldMarkerWheel", "CinematicMasterWheel",
 	"PlaceRaidMarker", "IsRaidMarkerActive", "NUM_WORLD_RAID_MARKERS",
 	"GetCVarDefault",
 	"ConsoleGetAllCommands",

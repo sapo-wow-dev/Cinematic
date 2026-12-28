@@ -26,7 +26,7 @@ local QUERIES = {
 	"nameplate style", "minimap", "mini map", "hide minimap", "letterbox", "letter box", "letterbox size",
 	"cinematic bars", "shoulder", "shoulder cam", "camera", "chat",
 	"action bars", "actionbar", "tooltip", "cursor", "hide cursor", "mouse", "cinemode", "cine mode",
-	"quest tracker", "quest talk", "dialogue", "music", "keybinds", "keybind", "hotkey", "vision wheel",
+	"quest tracker", "quest talk", "dialogue", "music", "keybinds", "keybind", "hotkey",
 	"profiles", "import", "export", "cooldown manager", "cdm", "cooldown", "combat text", "buffs",
 	"gamepad", "tint", "vignette", "effects", "graphics", "fps", "emote", "emotes", "death", "teleport",
 	"duel", "roll", "low health", "quest vision", "raid frames", "unit frames", "language", "translation",
@@ -97,7 +97,6 @@ local PINS = {
 	{ "query=keybinds", "Keybinds [CineMode]" },
 	{ "query=keybind", "Keybinds [CineMode]" },
 	{ "query=hotkey", "Keybinds [CineMode]" },
-	{ "query=vision_wheel", "Vision Wheel [Vision wheel] (page)" },
 	-- (Profiles and Keybinds tabs of the Cinematic page's Settings since 497c657f: Profiles,
 	-- Import, Export and the Keybinds queries land there, Tools/audits/2026-12-09-find-export-cinemode.md.)
 	{ "query=profiles", "Profiles [CineMode]" },

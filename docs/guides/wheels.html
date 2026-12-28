@@ -104,7 +104,7 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
     <div class="inner">
       <div class="eyebrow">Cinematic · Wheels</div>
       <h1>Everything in reach from one key</h1>
-      <p>Hold a key and a ring of icons comes up round your cursor: cameras, the game's menus, raid markers, visions, or commands of your own. Point at one and let go. No bars needed, even with the UI hidden.</p>
+      <p>Hold a key and a ring of icons comes up round your cursor: cameras, the game's menus, raid markers, or commands of your own. Point at one and let go. No bars needed, even with the UI hidden.</p>
     </div>
   </div>
   <div class="band"></div>
@@ -157,9 +157,8 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
       <div class="opt" id="menu"><span class="l">Menu wheel</span><span class="d">The game's menu buttons, the ones your menu bar has on your game version, in its order: character, spellbook, talents, quest log and the rest. Opens their windows even with the UI hidden, in a fight too. Picking a window that's open closes it.</span></div>
       <div class="opt" id="marker"><span class="l">Marker wheel</span><span class="d">The raid target markers (skull, cross, square...) for your target, or with none, whatever the cursor is on. <b>None</b> takes theirs off. In a fight it always marks your target.</span></div>
       <div class="opt" id="ground"><span class="l">Ground marker wheel</span><span class="d">The colored lights you drop on the floor: it drops under the cursor where you let go. Picking one that's already down moves it; <b>Clear all</b> takes them all up. Only in a group, on game versions with ground markers.</span></div>
-      <div class="opt" id="vision"><span class="l">Vision wheel</span><span class="d">Heal, Quest, Duel, Roll and Vitals Vision, ringed while they're on: pick one to turn it on or off, in a fight too. See <a href="visions.html">Visions</a>.</span></div>
     </div>
-    <p class="muted">The marker, ground marker and vision wheels can hold icons of your own too, after their own (<b>Your icons on it</b>, on each wheel's page). Each runs a command, as on your own wheels.</p>
+    <p class="muted">The marker and ground marker wheels can hold icons of your own too, after their own (<b>Your icons on it</b>, on each wheel's page). Each runs a command, as on your own wheels.</p>
   </section>
 
   <section id="yours">
@@ -205,7 +204,7 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
   var WHEELS = [
     { key: "master", name: "Master wheel", foot: "Opens any of the other wheels, waiting for your click.", pick: "Opens the %s",
       slots: [{ n: "Camera wheel", g: "◎", c: "#ffd27a" }, { n: "Menu wheel", g: "⚙", c: "#ffd27a" }, { n: "Marker wheel", g: "☠", c: "#f2f2f2" },
-        { n: "Vision wheel", g: "◉", c: "#59ff73" }, { n: "Ground marker wheel", g: "■", c: "#3d8bff" }] },
+        { n: "Ground marker wheel", g: "■", c: "#3d8bff" }] },
     { key: "camera", name: "Camera wheel", foot: "Picking the camera that's running stops it.", pick: "Starts the %s", toggle: true,
       on: "running: pick it to stop it",
       slots: [{ n: "AFK camera", g: "z", c: "#9fb6ff" }, { n: "Cozy camera", g: "♨", c: "#ff9a4a" }, { n: "Vista camera", g: "⛰", c: "#cfe0a0" },
@@ -220,15 +219,11 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
       slots: markers({ n: "None", g: "○", c: "#9a9ca2" }) },
     { key: "ground", name: "Ground marker wheel", foot: "Drops under the cursor where you let go. Only in a group.", pick: "Drops the %s here",
       slots: markers({ n: "Clear all", g: "⌫", c: "#ffffff" }) },
-    { key: "vision", name: "Vision wheel", foot: "A ring shows round each vision that's on. Works in a fight too.", toggle: true, ringed: true,
-      slots: [{ n: "Heal Vision", g: "✚", c: "#59ff73" }, { n: "Quest Vision", g: "!", c: "#ffd100" }, { n: "Duel Vision", g: "⚔", c: "#ff594d" },
-        { n: "Roll Vision", g: "⚅", c: "#73b3ff" }, { n: "Vitals Vision", g: "♥", c: "#ff4066" }] },
     { key: "yours", name: "A wheel of your own", tab: "Yours", foot: "Each icon runs the command you gave it, in a fight too.", pick: "Runs: %s",
       slots: [{ n: "Ready check", g: "✔", c: "#59ff73", cmd: "/readycheck" }, { n: "Pull in 10", g: "⏱", c: "#ff8a6a", cmd: "/rw Pull in 10" },
         { n: "Wave", g: "✋", c: "#ffd27a", cmd: "/wave" }, { n: "Mount up", g: "♘", c: "#c9b0ff", cmd: "/cast Swift Brown Steed" }] }
   ];
   var state = { wheel: 0, hot: -1, on: {} };
-  WHEELS[5].slots.forEach(function (s, i) { if (i < 2) state.on["vision:" + i] = true; });
   var tabs = document.getElementById("tabs"), ring = document.getElementById("ring"), mid = document.getElementById("mid");
   var stage = document.getElementById("stage"), foot = document.getElementById("foot");
   var R = 112, slots = [];
@@ -251,14 +246,13 @@ dl.faq dd { margin: 2px 0 0; color: var(--muted) }
     var w = WHEELS[state.wheel], s = w.slots[i], id = w.key + ":" + i;
     if (w.toggle) {
       var was = state.on[id];
-      if (w.key !== "vision") Object.keys(state.on).forEach(function (k) { if (k.indexOf(w.key + ":") === 0) delete state.on[k]; });
+      Object.keys(state.on).forEach(function (k) { if (k.indexOf(w.key + ":") === 0) delete state.on[k]; });
       if (!was) state.on[id] = true; else delete state.on[id];
       draw();
-      if (w.ringed) midText(s.n, was ? "turned off" : "turned on");
-      else midText(s.n, was ? (w.key === "camera" ? "stopped" : "closed") : (w.key === "camera" ? "started" : "opened"));
+      midText(s.n, was ? (w.key === "camera" ? "stopped" : "closed") : (w.key === "camera" ? "started" : "opened"));
       return;
     }
-    if (w.key === "master") { state.wheel = [1, 2, 3, 5, 4][i]; draw(); midText(WHEELS[state.wheel].name, "opened: click one"); return; }
+    if (w.key === "master") { state.wheel = i + 1; draw(); midText(WHEELS[state.wheel].name, "opened: click one"); return; }
     midText(s.n, (w.pick || "%s").replace("%s", s.cmd || s.n.toLowerCase()));
   }
   function draw() {

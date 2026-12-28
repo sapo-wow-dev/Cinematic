@@ -83,8 +83,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Kept("Keyboard Map", key)
 	end
 	for page, key in pairs({ ["Master wheel"] = "wheelMasterOn", ["Your wheels"] = "wheelYoursOn", ["Camera wheel"] = "wheelCameraOn",
-		["Menu wheel"] = "wheelMenuOn", ["Marker wheel"] = "wheelMarkerOn", ["Ground marker wheel"] = "wheelWorldOn",
-		["Vision wheel"] = "wheelVisionOn" }) do Kept(page, key) end
+		["Menu wheel"] = "wheelMenuOn", ["Marker wheel"] = "wheelMarkerOn", ["Ground marker wheel"] = "wheelWorldOn" }) do Kept(page, key) end
 	Kept("Master wheel", "wheelsOn")
 	Check(pages.CineMode.keys.handleFishing == nil and pages.CineMode.keys.kbLayout == nil, "none of them counted as Settings' own")
 
@@ -160,7 +159,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	PutBack(was)
 
 	-- The wheels' switch: the first time every wheel with it; later, as they were.
-	local SWITCHES = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn", "wheelVisionOn" }
+	local SWITCHES = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }
 	for _, key in ipairs(SWITCHES) do db[key] = false end
 	db.wheelsOn = false
 	Check(not ns.WheelOn("wheelMasterOn"), "Wheels off: none opens")
@@ -172,6 +171,11 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	ns.FlipPageSwitch("Wheels")
 	Check(db.wheelMarkerOn == false and ns.WheelOn("wheelCameraOn"), "on again: one off before stays")
 
+	-- (No Vision Wheel since 2026-12-28, the user: "get rid of vision wheel". A saved order may still name it.)
+	db.masterWheelOrder = { "vision", "marker" }
+	Check(ns.MasterWheelOrder()[1].choice.key == "marker" and not W.rows.vision, "a saved order naming the Vision Wheel: left off")
+	Check(rawget(_G, "CinematicVisionWheel") == nil and ns.QolPage("Vision wheel") == nil and ns.DEFAULTS.wheelVisionOn == nil, "no Vision Wheel")
+	db.masterWheelOrder = nil
 	-- The list: a switch puts it on the master wheel, and wakes it.
 	Open("Wheels")
 	Check(not W.rows.marker.switch.On(), "Marker wheel: shown off")

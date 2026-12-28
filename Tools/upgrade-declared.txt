@@ -786,3 +786,4 @@ NEW ON wheelsOn | only where a wheel was on: the switch over the wheels, so they
 UPDATE clearedWordsKeptV1 | keeps what they see: the Dungeon cleared banner says the dungeon's name for new installs and Resets; this writes VICTORY ACHIEVED and no bosses wherever a player's settings, saved profiles, backups and older shared codes say nothing. The user, 2026-12-28: "15%, build it", told existing players keep theirs
 NEW ON cardClearedTime | keeps what they see: the banner always said the time, now a switch of its own. The user, 2026-12-28: "15%, build it", told existing players keep theirs
 NEW ON cardClearedDeaths | keeps what they see: the banner always said the deaths, now a switch of its own. The user, 2026-12-28: "15%, build it", told existing players keep theirs
+DROPPED wheelVisionOn | the Vision Wheel's switch: the wheel is gone. The Visions, their own switches and Toggle keys stay. The user, 2026-12-28: "get rid of vision wheel"

@@ -801,12 +801,18 @@ elseif phase == "off" then
 		if spec.row then
 			local switch = Row()
 			if not switch or switch.On() then Problem(("no %s row on Settings, off, while left out"):format(spec.label)) end
+		-- (One whose General page goes with it, Style: its box on Settings > Unloaded.)
+		elseif spec.unloaded then
+			if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
+			local box = ns.unloadedButtons and ns.unloadedButtons[part]
+			if not box then Problem(("no %s box on Settings > Unloaded while left out"):format(spec.label)) end
 		elseif not canvases[spec.general] then Problem(spec.general .. " gone while left out") end
-		if not spec.row and not Box(spec) then Problem(("no %s box on %s while left out"):format(spec.box, spec.general)) end
+		local paged = not spec.row and not spec.unloaded
+		if paged and not Box(spec) then Problem(("no %s box on %s while left out"):format(spec.box, spec.general)) end
 		-- (What the menu shows there: the page with its box, not the off card
 		-- over it. Camera > General showed "General is off", 2026-11-22.)
-		local card = not spec.row and ns.PageOffCardWanted and ns.PageOffCardWanted(spec.general)
-		if not spec.row and card ~= false then
+		local card = paged and ns.PageOffCardWanted and ns.PageOffCardWanted(spec.general)
+		if paged and card ~= false then
 			Problem(("%s shows %s while left out, not its Load box"):format(spec.general,
 				card and "its off card" or "nothing (no such page in the menu)"))
 		end
@@ -839,7 +845,7 @@ elseif phase == "off" then
 		if part == "style" and ns.StyleOn(nil) then Problem("ns.StyleOn says Style is on while left out") end
 	end
 	if partArg == "visions" then
-		for _, vision in ipairs(ns.VISION_LIST or {}) do Problem("vision wheel still has " .. vision.key) end
+		for _, vision in ipairs(ns.VISION_LIST or {}) do Problem("the Visions' list still has " .. vision.key) end
 		-- (Its Cards tab kept, one row saying Visions aren't loaded.)
 		local cards = whyTabs.cards
 		local row = cards and cards[1] and cards[1].rows and cards[1].rows[1]

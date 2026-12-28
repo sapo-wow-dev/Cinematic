@@ -12,7 +12,7 @@
 -- Clients without it get nothing here (the options hide).
 local ADDON_NAME, ns = ...
 local CreateFrame, _, C_Timer = ns.TimedFile("Visions/RollWindow.lua")
--- (Whether this client can have it: as the files load, for the vision wheel's slots.)
+-- (Whether this client can have it: as the files load, for MarkerWheel.lua's list of Visions.)
 local History = C_LootHistory
 ns.hasRollWindow = History and History.GetSortedInfoForDrop and History.GetSortedDropsForEncounter and true or nil
 ns.Module("visions", function() -- (the rest of this file: only with Visions loaded, Modules.lua)

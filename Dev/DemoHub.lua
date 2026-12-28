@@ -159,7 +159,7 @@ local TOURS = {
 	{ "tour-look", "Atmosphere", { "Effects", "Tint", "Tint Zones", "Letterbox", "Weather", "Screen Effects", "Tint Style", "Graphics+", "Audio" } },
 	{ "tour-visions", "Visions", { "Heal Vision", "Vitals Vision", "Quest Vision", "Roll Vision", "Duel Vision",
 		"Card Vision" } },
-	{ "tour-wheels", "Wheels", { "Wheels", "Camera wheel", "Menu wheel", "Marker wheel", "Ground marker wheel", "Vision wheel" } },
+	{ "tour-wheels", "Wheels", { "Wheels", "Camera wheel", "Menu wheel", "Marker wheel", "Ground marker wheel" } },
 	{ "tour-more", "Quality of Life, Keybinds, Help, Community", { "Quality Settings", "Fishing", "Hunter", "Keybinds",
 		"New features", "All changes", "Socials", "Help", "Why showing" } },
 }

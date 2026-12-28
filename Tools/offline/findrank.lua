@@ -51,7 +51,7 @@ local LANDS = {
 	-- 2026-12-05 and 2026-12-08, found over the Profiler page; Import and
 	-- Export on the Profiles tab.)
 	{ "dialogue", "Dialogue", "page" }, { "music", "Music", "Audio" }, { "keybinds", "Keybinds", "CineMode" },
-	{ "keybind", "Keybinds", "CineMode" }, { "hotkey", "Keybinds", "CineMode" }, { "vision wheel", "Vision Wheel", "page" },
+	{ "keybind", "Keybinds", "CineMode" }, { "hotkey", "Keybinds", "CineMode" },
 	{ "profiles", "Profiles", "CineMode" }, { "profile", "Profiles", "CineMode" }, { "profiler", "Profiler", "page" }, { "import", "Import", "CineMode" }, { "export", "Export", "CineMode" },
 	{ "cooldown manager", "Cooldown Manager", "page" }, { "cdm", "Cooldown Manager", "page" },
 	{ "cooldown", "Cooldown Manager", "page" }, { "combat text", "Combat Text Style", "page" },

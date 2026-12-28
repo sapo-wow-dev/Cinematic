@@ -23,7 +23,7 @@ local CreateFrame = ns.TimedFile("QoL/MarkerWheel.lua")
 local L = ns.L
 
 -- The visions: each one's switch, turned on and off by its keybind and the
--- vision wheel. Apply() puts the change into effect, as the options pages do.
+-- welcome window. Apply() puts the change into effect, as the options pages do.
 -- (Loaded with Quality of Life left out too, 2026-12-05: the Toggle Heal
 -- Vision... keys and the welcome window's Visions page are Visions', not the
 -- wheels'. The wheels are below, in ns.Module("qol").)
@@ -90,7 +90,7 @@ local function VisionOn(vision)
 	return ns.Setting(vision.setting) and true or false
 end
 
--- Turns a vision on or off. quiet: no message in chat (the wheel shows it).
+-- Turns a vision on or off. quiet: no message in chat (the welcome window shows it).
 local function ToggleVision(vision, quiet)
 	local db = ns.db
 	if not db then
@@ -146,8 +146,7 @@ SetVisionBindingNames()
 ns.OnLanguage(SetVisionBindingNames)
 
 -- (part = "visions": with Visions left out, Modules.lua, those come off the
--- list, so off its keybinds and the welcome window's list; the wheel's slots
--- below.)
+-- list, so off its keybinds and the welcome window's list.)
 local leftOut = {}
 ns.ModuleLeftOut("visions", function()
 	for i = #VISIONS, 1, -1 do
@@ -165,8 +164,7 @@ ns.VisionLeftOut = function(key) return leftOut[key] == true end
 -- of yours; wheelMasterOn: the master wheel doesn't open). The page turns them on as it needs them (WheelsPage.lua).
 -- All off to start with, in every profile: the user, 2026-12-04. (Out here: the profiles keep them with Quality of Life
 -- left out.)
-local SWITCHES = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn",
-	"wheelVisionOn" }
+local SWITCHES = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }
 for _, key in ipairs(SWITCHES) do ns.DEFAULTS[key] = false end
 ns.DEFAULTS.wheelsOn = false
 -- Wheels turned on or off: the first time, every wheel with it.
@@ -295,12 +293,8 @@ local OPEN_SNIPPET = [[
 -- Cant(), why that slot can't be used now), and these, all optional:
 -- Cant() (why it can't be used now, or nil), Active(slot) (true: shows its
 -- ring), Title() (the middle's text with nothing picked), activeText (under a
--- picked slot that's active), inactiveText (under one that isn't),
--- dimInactive (true: slots that aren't active are greyed), onColor and
--- offColor (r, g, b, a: the ring always shows, in these, not just while
--- active), linger (seconds
--- the wheel stays up after a slot that calls wheel.Linger(index) is picked,
--- showing it turn on or off), lingerPicks (true: every pick lingers, for
+-- picked slot that's active), linger (seconds
+-- the wheel stays up after a slot that calls wheel.Linger(index) is picked), lingerPicks (true: every pick lingers, for
 -- slots whose secure actions can't call it), OnOpen() (as the key goes down, before the
 -- snippet: out of a fight our code may still change the buttons). Text is
 -- English, translated as it's shown (the language is only known later).
@@ -359,9 +353,6 @@ local function MakeWheel(spec)
 			stateText:SetText(cant)
 		elseif entry and not entry.extra and spec.activeText and spec.Active and spec.Active(entry) then
 			stateText:SetText(L[spec.activeText])
-		elseif entry and not entry.extra and spec.inactiveText and spec.Active and spec.Active(entry) == false then
-			stateText:SetText(L[spec.inactiveText])
-			stateText:SetTextColor(1, 0.4, 0.35)
 		else
 			stateText:SetText("")
 		end
@@ -374,8 +365,7 @@ local function MakeWheel(spec)
 			local can = (usable or entry.extra) and not (entry.Cant and entry.Cant())
 			local active = not entry.extra and spec.Active and spec.Active(entry)
 			slot.ringTo = (can and active == true) and 1 or 0
-			-- (Greyed: can't be used now, or with dimInactive, isn't active.)
-			slot.colorTo = (not can or (spec.dimInactive and active == false)) and 0 or 1
+			slot.colorTo = can and 1 or 0 -- (greyed: can't be used now)
 		end
 		UpdateText()
 	end
@@ -386,14 +376,7 @@ local function MakeWheel(spec)
 		for _, slot in ipairs(slots) do
 			slot.ringLit = elapsed and ns.Approach(slot.ringLit, slot.ringTo, elapsed, TURN_TIME) or slot.ringTo
 			slot.colorLit = elapsed and ns.Approach(slot.colorLit, slot.colorTo, elapsed, TURN_TIME) or slot.colorTo
-			local on, off, lit = spec.onColor, spec.offColor, slot.ringLit
-			if on and off then
-				slot.ring:SetVertexColor(off[1] + (on[1] - off[1]) * lit, off[2] + (on[2] - off[2]) * lit,
-					off[3] + (on[3] - off[3]) * lit)
-				slot.ring:SetAlpha(off[4] + (on[4] - off[4]) * lit)
-			else
-				slot.ring:SetAlpha(lit)
-			end
+			slot.ring:SetAlpha(slot.ringLit)
 			if slot.icon.SetDesaturation then
 				slot.icon:SetDesaturation(1 - slot.colorLit)
 			else
@@ -505,11 +488,7 @@ local function MakeWheel(spec)
 		glow:Hide()
 		local ring = art:CreateTexture(nil, "BORDER") -- active (theirs now, or down)
 		ring:SetPoint("CENTER")
-		if spec.onColor then
-			ring:SetColorTexture(1, 1, 1) -- (coloured as it turns)
-		else
-			ring:SetColorTexture(1, 1, 1, 0.3)
-		end
+		ring:SetColorTexture(1, 1, 1, 0.3)
 		ring:SetAlpha(0)
 		local icon = art:CreateTexture(nil, "ARTWORK")
 		icon:SetAllPoints()
@@ -957,54 +936,6 @@ ns.hasWorldMarkerWheel = CinematicWorldMarkerWheel ~= nil
 -- (The visions' list, switches and keys: at the top, loaded with Quality of
 -- Life left out too.)
 
--- The vision wheel: an icon for each vision, ringed green while it's on and
--- grey while it's off; picking
--- one turns it on or off. Each slot clicks a plain button of ours (no size:
--- never seen) that does it, in a fight too.
-local visionSlots = {}
-local visionWheel
-for _, vision in ipairs(VISIONS) do
-	local toggler = CreateFrame("Button")
-	toggler:SetScript("OnClick", function()
-		ToggleVision(vision, true)
-		-- (its place now: Visions left out takes slots off, below)
-		for i, slot in ipairs(visionWheel.GetSlots()) do
-			if slot.vision == vision then visionWheel.Linger(i) end
-		end
-	end)
-	visionSlots[#visionSlots + 1] = { icon = vision.icon, trim = vision.trim, color = vision.color,
-		label = vision.label, vision = vision, attributes = { type = "click", clickbutton = toggler } }
-end
-visionWheel = MakeWheel({
-	name = "CinematicVisionWheel",
-	title = "Vision wheel",
-	binding = "Vision wheel (hold)",
-	slots = visionSlots,
-	switch = "wheelVisionOn",
-	activeText = "on: pick it to turn it off",
-	inactiveText = "off: pick it to turn it on",
-	dimInactive = true, -- (the ones off greyed, so they stand out from the ones on)
-	onColor = { 0.2, 0.8, 0.3, 0.9 }, offColor = { 0.45, 0.45, 0.45, 0.6 },
-	linger = 1, -- (up a second after a pick, showing it turn on or off)
-	Active = function(entry) return VisionOn(entry.vision) end,
-})
-
--- (part = "visions": with Visions left out, Modules.lua, those come off the
--- wheel (its keybinds and the welcome window's list: at the top). Secure
--- slots: out of a fight, after one if the game starts in it.)
-ns.ModuleLeftOut("visions", function()
-	for i = #visionSlots, 1, -1 do
-		if visionSlots[i].vision.part == "visions" then table.remove(visionSlots, i) end
-	end
-	if not visionWheel.SetSlots(visionSlots) then
-		local waiter = CreateFrame("Frame")
-		waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
-		waiter:SetScript("OnEvent", function(self)
-			if visionWheel.SetSlots(visionSlots) then self:UnregisterAllEvents() end
-		end)
-	end
-end)
-
 -- The master wheel: one icon for each of the other wheels. Picking one opens
 -- it round the cursor, waiting for a click. The camera wheel isn't secure:
 -- its slot clicks a plain button of ours (no size: never seen) that opens
@@ -1020,24 +951,18 @@ local MASTER_CHOICES = {
 		label = "Menu wheel", opens = CinematicMenuWheel, switch = "wheelMenuOn" },
 	{ key = "marker", icon = ICON .. 8, color = COLORS[8], label = "Marker wheel", opens = markerWheel,
 		switch = "wheelMarkerOn" },
-	-- (Off it until ticked, in every profile: the wheels list is the account's.)
-	{ key = "vision", icon = "Interface\\Icons\\Ability_EyeOfTheOwl", trim = true, color = { 0.35, 1, 0.45 },
-		label = "Vision wheel", opens = visionWheel, offByDefault = true, switch = "wheelVisionOn" },
 }
 if CinematicWorldMarkerWheel then
 	MASTER_CHOICES[#MASTER_CHOICES + 1] = { key = "world", icon = ICON .. 6, color = COLORS[6],
 		label = "Ground marker wheel", opens = CinematicWorldMarkerWheel, switch = "wheelWorldOn" }
 end
 ns.MASTER_WHEEL_CHOICES = MASTER_CHOICES
--- (Visions or Cameras left out, Modules.lua: no Vision or camera wheel to
--- open, so none on this one.)
-for part, key in pairs({ visions = "vision", cameras = "camera" }) do
-	ns.ModuleLeftOut(part, function()
-		for i = #MASTER_CHOICES, 1, -1 do
-			if MASTER_CHOICES[i].key == key then table.remove(MASTER_CHOICES, i) end
-		end
-	end)
-end
+-- (Cameras left out, Modules.lua: no camera wheel to open, so none on this one.)
+ns.ModuleLeftOut("cameras", function()
+	for i = #MASTER_CHOICES, 1, -1 do
+		if MASTER_CHOICES[i].key == "camera" then table.remove(MASTER_CHOICES, i) end
+	end
+end)
 
 -- Every wheel the master wheel can have: the built-in ones, then the
 -- player's own (CustomWheels.lua; off it until ticked: offByDefault).
@@ -1056,7 +981,8 @@ end
 -- profile: db.masterWheelOrder, the keys in their order, and
 -- db.masterWheelOff, the ones taken off it): each choice in order, with
 -- whether it's on. A wheel the saved order doesn't name (one new since) goes
--- at the end, on (the vision wheel or a wheel of the player's own: off).
+-- at the end, on (a wheel of the player's own: off). (The Vision Wheel, gone
+-- since 2026-12-28, may still be named in one: skipped.)
 function ns.MasterWheelOrder()
 	local db = ns.db or {}
 	local off = type(db.masterWheelOff) == "table" and db.masterWheelOff or {}
@@ -1162,17 +1088,17 @@ function ns.SetMasterWheelOrder(list)
 		end
 		db.masterWheelOrder, db.masterWheelOff = order, next(off) and off or nil
 	else
-		-- (The vision wheel and the player's own stay off it.)
+		-- (The player's own stay off it.)
 		db.masterWheelOrder, db.masterWheelOff = nil, nil
 	end
 	ns.RebuildMasterWheel()
 end
 
--- Icons of the player's own on the marker, ground marker and vision wheels,
+-- Icons of the player's own on the marker and ground marker wheels,
 -- after the wheel's own (for the account: db.wheelExtras[key], each a label,
 -- icon and command, as on a wheel of their own: CustomWheels.lua). Each runs
 -- its command, as a macro. The wheels hold 12 icons in all.
-local EXTRA_WHEELS = { marker = markerWheel, vision = visionWheel, world = CinematicWorldMarkerWheel }
+local EXTRA_WHEELS = { marker = markerWheel, world = CinematicWorldMarkerWheel }
 local baseSlots = {}
 for key, wheel in pairs(EXTRA_WHEELS) do
 	baseSlots[key] = wheel.GetSlots()
@@ -1244,7 +1170,7 @@ end)
 ns.AtLogin(extrasFrame, "PLAYER_LOGIN")
 
 -- For the Wheels pages' previews: each built-in secure wheel's slots now.
-ns.markerWheels = { master = masterWheel, marker = markerWheel, vision = visionWheel,
+ns.markerWheels = { master = masterWheel, marker = markerWheel,
 	world = CinematicWorldMarkerWheel }
 -- (The menu wheel opens from the master wheel's snippet too.)
 CinematicMenuWheel:SetAttribute("_onattributechanged", OPEN_SNIPPET)

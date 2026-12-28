@@ -41,7 +41,6 @@ ns.QOL_PAGES = {
 	["Menu wheel"] = Wheel("Menu Wheel", ICONS .. "INV_Misc_Gear_01", "menu"),
 	["Marker wheel"] = Wheel("Marker Wheel", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", "marker"),
 	["Ground marker wheel"] = Wheel("Ground Marker Wheel", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6", "world"),
-	["Vision wheel"] = Wheel("Vision Wheel", ICONS .. "Ability_EyeOfTheOwl", "vision"),
 }
 -- One of them that's there to open on this client and character: its entry, or nil.
 function ns.QolPage(name)
@@ -52,7 +51,6 @@ function ns.QolPage(name)
 	if name == "Druid" and not ns.DruidHelpers() then return nil end
 	if name == "Ground marker wheel" and not ns.hasWorldMarkerWheel then return nil end
 	if name == "Camera wheel" and not ns.ModuleLoaded("cameras") then return nil end
-	if name == "Vision wheel" and not ns.ModuleLoaded("visions") then return nil end
 	return place
 end
 -- A page's switch turned on or off, as its row's is.
@@ -92,7 +90,7 @@ end
 -- (Page switches before: "..." > Reset page leaves them as they are.)
 ns.resetKeepsSwitches = ns.resetKeepsSwitches or {}
 for _, key in ipairs({ "handleFishing", "handleHunter", "handleDruid", "keyboardMap", "wheelsOn", "wheelMasterOn", "wheelYoursOn",
-	"wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn", "wheelVisionOn" }) do
+	"wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }) do
 	ns.resetKeepsSwitches[key] = true
 end
 

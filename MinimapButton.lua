@@ -24,7 +24,7 @@ end
 
 -- The visions: while one is in use (doing something now, not just switched
 -- on), the button glows in its colour, and the menu and tooltip list it with
--- a link to its page, with its icon (as the vision wheel has them). Not
+-- a link to its page, with its icon (as MarkerWheel.lua's list has them). Not
 -- with the main page's Minimap Glow Helper (minimapHelper) unticked.
 -- active: its file's ns function saying so. trim: an icon's edge cut off.
 local VISIONS = {

@@ -37,7 +37,7 @@
     { section: "guides", path: "guides/visions.html", title: "Visions",
       line: "Heal, Quest, Roll, Duel and Vitals Vision, and Card Vision." },
     { section: "guides", path: "guides/wheels.html", title: "Wheels",
-      line: "Camera, menu, marker and vision wheels, and wheels of your own." },
+      line: "Camera, menu and marker wheels, and wheels of your own." },
     { section: "guides", path: "guides/nameplates.html", title: "Nameplates and names",
       line: "What shows for each kind of unit and place, plate parts and the target arrow." },
     { section: "guides", path: "guides/style.html", title: "Style",
