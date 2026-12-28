@@ -13554,6 +13554,26 @@ L["The login recording is canceled."] = "La grabación del inicio de sesión se 
 L["The outline of tooltips, dialogue and roll panels."] = "El contorno de los tooltips y de los paneles de diálogo y de tiradas."
 -- Style/StylePage.lua
 L["Tooltips, minimap, fonts"] = "Tooltips, minimapa, fuentes"
+-- Options.lua, UI/RuleEditor.lua, UI/ShowHeads.lua, Visions/RollPage.lua, Visions/RollWindow.lua (v2.1.78)
+L[" Friendly players while they fight: their names on their nameplates in CineMode."] = " Jugadores amistosos mientras luchan: sus nombres en sus placas de nombre en CineMode."
+L["Last save"] = "Último guardado"
+L["Not PvP flagged"] = "Sin marcar JcJ"
+L["Not true now"] = "No se cumple ahora"
+L["Original"] = "Original"
+L["Pick Need, Greed or Pass right on these cards. The game's own roll window stays hidden."] = "Elige Necesidad, Codicia o Paso en estas mismas tarjetas. La ventana de tiradas del juego queda oculta."
+L["Put the profile %s back to how you last saved it, or to the original?"] = "¿Devolver el perfil %s a como lo guardaste por última vez, o al original?"
+L["Replace the game's roll window"] = "Sustituir la ventana de tiradas"
+L["You rolled %d"] = "Has sacado %d"
+L["While fighting"] = "En combate"
+L["Weapon Master"] = "Maestro armero"
+L["Baker"] = "Panadero"
+L["Meat Vendor"] = "Vendedor de carne"
+L["Fishing Trainer"] = "Instructor de pesca"
+L["Wind Rider Master"] = "Maestro de jinete del viento"
+L["Orgrimmar Grunt"] = "Bruto de Orgrimmar"
+L["Roll right on Roll Vision's cards"] = "Tira los dados en las tarjetas de Visión de tiradas"
+L["Need, Greed and Pass on the cards, in place of the game's roll window. Off until you turn on Replace the game's roll window."] = "Necesidad, Codicia y Paso en las tarjetas, en lugar de la ventana de tiradas del juego. Desactivado hasta que actives Sustituir la ventana de tiradas."
+
 -- What's new: Mouse Look on Gamepad, the rule editor and Backups (Changelog.lua, 2026-12-27)
 L["Mouse Look plays like a gamepad"] = "La Vista con ratón se juega como un mando"
 L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "Pon Clics en Mando: un clic derecho ataca, habla o despoja a lo que miras, y uno izquierdo lo selecciona. También puedes ajustar la altura y el tamaño del cursor."

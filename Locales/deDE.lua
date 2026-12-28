@@ -13315,6 +13315,26 @@ L["The login recording is canceled."] = "Die Login-Aufzeichnung ist abgebrochen.
 L["The outline of tooltips, dialogue and roll panels."] = "Der Umriss von Tooltips, Dialog- und Würfelfeldern."
 -- Style/StylePage.lua
 L["Tooltips, minimap, fonts"] = "Tooltips, Minikarte, Schriftarten"
+-- Options.lua, UI/RuleEditor.lua, UI/ShowHeads.lua, Visions/RollPage.lua, Visions/RollWindow.lua (v2.1.78)
+L[" Friendly players while they fight: their names on their nameplates in CineMode."] = " Freundliche Spieler, solange sie kämpfen: ihre Namen auf ihren Namensplaketten in CineMode."
+L["Last save"] = "Letzter Stand"
+L["Not PvP flagged"] = "Nicht für PvP markiert"
+L["Not true now"] = "Gerade nicht wahr"
+L["Original"] = "Original"
+L["Pick Need, Greed or Pass right on these cards. The game's own roll window stays hidden."] = "Wähle Bedarf, Gier oder Passen direkt auf diesen Karten. Das Würfelfenster des Spiels bleibt ausgeblendet."
+L["Put the profile %s back to how you last saved it, or to the original?"] = "Das Profil %s auf deinen zuletzt gespeicherten Stand oder auf das Original zurücksetzen?"
+L["Replace the game's roll window"] = "Würfelfenster des Spiels ersetzen"
+L["You rolled %d"] = "Du hast %d gewürfelt"
+L["While fighting"] = "Im Kampf"
+L["Weapon Master"] = "Waffenmeister"
+L["Baker"] = "Bäcker"
+L["Meat Vendor"] = "Fleischverkäufer"
+L["Fishing Trainer"] = "Angellehrer"
+L["Wind Rider Master"] = "Windreitermeister"
+L["Orgrimmar Grunt"] = "Grunzer von Orgrimmar"
+L["Roll right on Roll Vision's cards"] = "Direkt auf den Karten von Roll Vision würfeln"
+L["Need, Greed and Pass on the cards, in place of the game's roll window. Off until you turn on Replace the game's roll window."] = "Bedarf, Gier und Passen auf den Karten, statt im Würfelfenster des Spiels. Aus, bis du „Würfelfenster des Spiels ersetzen“ einschaltest."
+
 -- What's new: Mouse Look on Gamepad, the rule editor and Backups (Changelog.lua, 2026-12-27)
 L["Mouse Look plays like a gamepad"] = "Mausblick spielt sich wie ein Gamepad"
 L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "Stell Klicks auf Gamepad: Ein Rechtsklick greift an, spricht an oder plündert, was du ansiehst, ein Linksklick nimmt es ins Ziel. Auch Höhe und Größe des Cursors kannst du einstellen."

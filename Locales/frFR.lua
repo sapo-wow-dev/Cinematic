@@ -13315,6 +13315,26 @@ L["The login recording is canceled."] = "L'enregistrement de la connexion est an
 L["The outline of tooltips, dialogue and roll panels."] = "Le contour des infobulles et des panneaux de dialogue et de jets."
 -- Style/StylePage.lua
 L["Tooltips, minimap, fonts"] = "Infobulles, minicarte, polices"
+-- Options.lua, UI/RuleEditor.lua, UI/ShowHeads.lua, Visions/RollPage.lua, Visions/RollWindow.lua (v2.1.78)
+L[" Friendly players while they fight: their names on their nameplates in CineMode."] = " Les joueurs alliés pendant qu'ils combattent : leurs noms sur leurs barres de nom en CineMode."
+L["Last save"] = "Dernier état"
+L["Not PvP flagged"] = "Non marqué JcJ"
+L["Not true now"] = "Pas vrai actuellement"
+L["Original"] = "Original"
+L["Pick Need, Greed or Pass right on these cards. The game's own roll window stays hidden."] = "Choisissez Besoin, Cupidité ou Passer directement sur ces cartes. La fenêtre des jets du jeu reste masquée."
+L["Put the profile %s back to how you last saved it, or to the original?"] = "Remettre le profil %s tel que vous l'avez enregistré la dernière fois, ou à l'original ?"
+L["Replace the game's roll window"] = "Remplacer la fenêtre des jets"
+L["You rolled %d"] = "Vous avez obtenu %d"
+L["While fighting"] = "En combat"
+L["Weapon Master"] = "Maître d'armes"
+L["Baker"] = "Boulanger"
+L["Meat Vendor"] = "Marchand de viande"
+L["Fishing Trainer"] = "Maître des pêcheurs"
+L["Wind Rider Master"] = "Maître des Cavaliers célestes"
+L["Orgrimmar Grunt"] = "Grunt d'Orgrimmar"
+L["Roll right on Roll Vision's cards"] = "Lancez les dés sur les cartes de Roll Vision"
+L["Need, Greed and Pass on the cards, in place of the game's roll window. Off until you turn on Replace the game's roll window."] = "Besoin, Cupidité et Passer sur les cartes, à la place de la fenêtre des jets du jeu. Désactivé tant que vous n'activez pas Remplacer la fenêtre des jets."
+
 -- What's new: Mouse Look on Gamepad, the rule editor and Backups (Changelog.lua, 2026-12-27)
 L["Mouse Look plays like a gamepad"] = "La Vue souris se joue comme à la manette"
 L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "Mettez Clics sur Manette : un clic droit attaque, parle ou fouille ce que vous regardez, et un clic gauche le cible. Vous pouvez aussi régler la hauteur et la taille du curseur."

@@ -13311,6 +13311,26 @@ L["Something keeps changing it"] = "Что-то постоянно это мен
 
 -- UI/WhyPanel.lua
 L["Turns this page, the /cine why window and Pick on screen on or off."] = "Включает или выключает эту страницу, окно /cine why и «Выбрать на экране»."
+-- Options.lua, UI/RuleEditor.lua, UI/ShowHeads.lua, Visions/RollPage.lua, Visions/RollWindow.lua (v2.1.78)
+L[" Friendly players while they fight: their names on their nameplates in CineMode."] = " Дружественные игроки, пока они сражаются: их имена на их индикаторах в CineMode."
+L["Last save"] = "Сохраненный"
+L["Not PvP flagged"] = "Не в режиме PvP"
+L["Not true now"] = "Сейчас неверно"
+L["Original"] = "Исходный"
+L["Pick Need, Greed or Pass right on these cards. The game's own roll window stays hidden."] = "Выбирайте «Нужно», «Не откажусь» или «Отказ» прямо на этих карточках. Окно розыгрыша самой игры остается скрытым."
+L["Put the profile %s back to how you last saved it, or to the original?"] = "Вернуть профиль %s к последнему сохраненному виду или к исходному?"
+L["Replace the game's roll window"] = "Заменить окно розыгрыша"
+L["You rolled %d"] = "Ваш бросок: %d"
+L["While fighting"] = "В бою"
+L["Weapon Master"] = "Эксперт по оружию"
+L["Baker"] = "Пекарь"
+L["Meat Vendor"] = "Торговец мясом"
+L["Fishing Trainer"] = "Учитель рыбной ловли"
+L["Wind Rider Master"] = "Укротитель ветрокрылов"
+L["Orgrimmar Grunt"] = "Рубака Оргриммара"
+L["Roll right on Roll Vision's cards"] = "Розыгрыш прямо на карточках Roll Vision"
+L["Need, Greed and Pass on the cards, in place of the game's roll window. Off until you turn on Replace the game's roll window."] = "«Нужно», «Не откажусь» и «Отказ» на карточках вместо окна розыгрыша самой игры. Выключено, пока вы не включите «Заменить окно розыгрыша»."
+
 -- What's new: Mouse Look on Gamepad, the rule editor and Backups (Changelog.lua, 2026-12-27)
 L["Mouse Look plays like a gamepad"] = "Обзор мышью — как с геймпадом"
 L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "Выберите для «Щелчки» значение «Геймпад»: правый щелчок атакует, начинает разговор или обыскивает то, на что вы смотрите, а левый берет это в цель. Высоту и размер курсора тоже можно настроить."

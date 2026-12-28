@@ -13310,6 +13310,26 @@ L["Something keeps changing it"] = "有東西不斷變更它"
 
 -- UI/WhyPanel.lua
 L["Turns this page, the /cine why window and Pick on screen on or off."] = "開啟或關閉此頁面、/cine why 視窗與「在畫面上選取」。"
+-- Options.lua, UI/RuleEditor.lua, UI/ShowHeads.lua, Visions/RollPage.lua, Visions/RollWindow.lua (v2.1.78)
+L[" Friendly players while they fight: their names on their nameplates in CineMode."] = " CineMode 中正在戰鬥的友方玩家名條上的名字。"
+L["Last save"] = "上次儲存"
+L["Not PvP flagged"] = "未開啟 PvP"
+L["Not true now"] = "目前不成立"
+L["Original"] = "原始版本"
+L["Pick Need, Greed or Pass right on these cards. The game's own roll window stays hidden."] = "直接在這些卡片上選擇需求、貪婪或放棄。遊戲內建的擲骰視窗保持隱藏。"
+L["Put the profile %s back to how you last saved it, or to the original?"] = "將設定檔 %s 恢復到你上次儲存的狀態，還是恢復到原始版本？"
+L["Replace the game's roll window"] = "取代遊戲的擲骰視窗"
+L["You rolled %d"] = "你擲出了 %d"
+L["While fighting"] = "戰鬥中"
+L["Weapon Master"] = "武器大師"
+L["Baker"] = "麵包師"
+L["Meat Vendor"] = "肉商"
+L["Fishing Trainer"] = "釣魚訓練師"
+L["Wind Rider Master"] = "雙足飛龍管理員"
+L["Orgrimmar Grunt"] = "奧格瑪步兵"
+L["Roll right on Roll Vision's cards"] = "直接在 Roll Vision 卡片上擲骰"
+L["Need, Greed and Pass on the cards, in place of the game's roll window. Off until you turn on Replace the game's roll window."] = "需求、貪婪和放棄顯示在卡片上，取代遊戲的擲骰視窗。在你開啟「取代遊戲的擲骰視窗」之前為關閉狀態。"
+
 -- What's new: Mouse Look on Gamepad, the rule editor and Backups (Changelog.lua, 2026-12-27)
 L["Mouse Look plays like a gamepad"] = "滑鼠視角，玩起來像控制器"
 L["Set Clicks to Gamepad: a right click attacks, talks to or loots what you're looking at, and a left click targets it. You can set the cursor's height and size too."] = "把「點擊」設為「控制器」：右鍵點擊會攻擊你所看的目標、與其對話或拾取，左鍵點擊則將其選為目標。游標的高度和大小也可以設定。"
