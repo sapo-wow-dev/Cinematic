@@ -423,7 +423,7 @@ end
 local function Click(self)
 	local card = self:GetParent():GetParent()
 	local roll = card.pickRoll
-	if not roll or GetTime() - (card.movedAt or 0) < SETTLE then return end
+	if not roll or GetTime() - math.max(card.movedAt or 0, B.windowMovedAt or 0) < SETTLE then return end
 	B.Pick(roll, self.kind)
 end
 

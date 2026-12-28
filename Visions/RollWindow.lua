@@ -1799,6 +1799,19 @@ local function OwnSpot()
 	end
 end
 
+-- The window put somewhere else, every card with it: another one can be under
+-- the mouse now, so RollButtons.lua's Click waits, as for a card that moved
+-- (B254). By where it really is, and only asked as it's placed. A nudge doesn't
+-- count: a slow slide adds up till it does.
+local NUDGE = 4
+local function Moved()
+	local left, top = Number(window:GetLeft()), Number(window:GetTop())
+	if not (left and top) then return end
+	if window.stoodLeft and math.abs(left - window.stoodLeft) <= NUDGE and math.abs(top - window.stoodTop) <= NUDGE then return end
+	window.stoodLeft, window.stoodTop = left, top
+	Pick.windowMovedAt = GetTime()
+end
+
 -- Where the game's roll frames are (their top, centred), so its frame and
 -- then our panel come up in the same spot; else a spot of our own.
 local function Place()
@@ -1823,6 +1836,7 @@ local function Place()
 		if follows and not ns.LiftRolls and ns.KeepAboveBars then
 			ns.KeepAboveBars(window)
 		end
+		Moved()
 		return
 	elseif x then
 		return
@@ -1831,6 +1845,7 @@ local function Place()
 	window:ClearAllPoints()
 	local across, up = ns.ScreenShift() -- (the screen the game is on: Effects.lua)
 	window:SetPoint("LEFT", UIParent, "CENTER", 240 + across, 80 + up)
+	Moved() -- (held by its middle here: taller or shorter, its cards move too)
 end
 
 -- The top panel's dock button (DockButton): docked (Down, Right, Left) ->
