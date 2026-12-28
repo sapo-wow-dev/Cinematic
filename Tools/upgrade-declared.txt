@@ -764,3 +764,6 @@ FALLBACK nameServiceBrackets: or db.nameServiceBracketsWithName -> or not | no s
 since v2.1.77
 UPDATE enemyNamesAlwaysV1 | keeps what they see: Enemy players' names start on Always for new installs and Resets; this writes the old start, off, wherever a player's settings, saved profiles, backups and older shared codes say nothing. The user, 2026-12-27: "set enemy players name to always for new installs/resets"
 NEW ON startsFromBefore | no setting changes: a hidden marker for players from before, so their profile does not say "(changed)" over the old starts they keep. The user, 2026-12-27: "OK, declare it"
+
+since v2.1.78
+UPDATE limitFullV1 | mends an Always the "Health under" and power sliders saved at 100% from v2.1.75 to v2.1.77 (B247): it becomes "not full" only where a backup from v2.1.74 or older says something else, or it's one resource's own number, which never had an Always. Unclear ones stay Always. The user, 2026-12-28: "Backup-based migration, offline test and upgrade check; unclear cases stay Always"

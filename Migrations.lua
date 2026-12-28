@@ -10861,6 +10861,87 @@ STEPS[#STEPS + 1] = function()
 	ns.db.enemyNamesAlwaysV1 = true
 end
 
+-- "Health under" and its like at 100% saved 1, which is Always, from v2.1.75 to v2.1.77 (B247): the frame never hid. It
+-- saves "not full" since v2.1.78; this mends a 1 saved in between, only where it's known to be the slider's (the user,
+-- 2026-12-28: "unclear cases stay Always"; up to v2.1.74 the menu had a real Always, also a 1).
+-- One resource's own (prOwn, new in v2.1.75, its slider never said Always): while its row isn't on Always itself. Live
+-- settings, saved profiles, reset points, backups, shared codes.
+-- Health, the pet's and the mana bar's: where the profile's newest backup from v2.1.74 or older says something else. The
+-- live settings and saved profiles; not reset points (no word on when they were saved), nor backups (the way back).
+-- Tools/offline/limitfullkeep.lua. Cost: once ever, a base per saved profile that has a backup that old.
+local LIMIT_ROWS = { "prHealthPlayer", "prHealthPrd", "prPetHealth", "prPowerMana" }
+local ranSincePowerLines -- (a mark v2.1.75 first saved, as read before this load's steps: ns.RunMigrations)
+function ns.LimitFullForImport(store)
+	local own = type(store) == "table" and store.prOwn
+	for _, side in pairs(type(store) == "table" and type(store.padStash) == "table" and store.padStash or {}) do
+		if type(side) == "table" and type(side.rows) == "table" then ns.LimitFullForImport({ prOwn = side.rows.prOwn }) end
+	end
+	for id, text in pairs(type(own) == "table" and own or {}) do
+		local token = type(id) == "string" and id:match(":([%u_]+)$")
+		if token and type(text) == "string" and not ns.EMPTY_AT_REST[token] then
+			local before, out, after, row = text:match("^([%d.]+/[%d.]+/)([%d.]+)(@[%d.]+/[%d.]+/([%d.]+))$")
+			if before and (tonumber(out) or 0) >= 1 and (tonumber(row) or 1) < 1 then
+				own[id] = ("%s%.4f%s"):format(before, ns.PR_NOT_FULL, after)
+			end
+		end
+	end
+end
+-- (A row's share out of fights, its links followed.)
+local function LimitOut(values, base, key)
+	local row = {}
+	for _, part in ipairs({ "", "Calm", "Always", "LinkCalm", "LinkAlways" }) do
+		local value = values[key .. part]
+		if value == nil then value = base[key .. part] end
+		row[key .. part] = value
+	end
+	return ns.PrColumnShare(row, key, 3)
+end
+-- (The mouse's or the gamepad UI's values in a store: its own, or its kept copy.)
+local function LimitSide(store, mode)
+	if (store.padValuesMode or "mouse") == mode then return store end
+	local side = type(store.padStash) == "table" and store.padStash[mode]
+	return type(side) == "table" and type(side.keys) == "table" and side.keys or nil
+end
+-- (Not one made by Save: it holds an earlier saved version, whatever its own version says.)
+local function LimitOldBackup(list)
+	for _, backup in ipairs(type(list) == "table" and list or {}) do
+		if type(backup) == "table" and type(backup.settings) == "table" and backup.why ~= "save" then
+			local a, b, c = tostring(backup.version):match("^v?(%d+)%.(%d+)%.(%d+)")
+			if a and tonumber(a) * 1e6 + tonumber(b) * 1e3 + tonumber(c) < 2001075 then return backup.settings end
+		end
+	end
+end
+function ns.LimitFullForOld(db)
+	ns.PersonalFormForOld(db, ns.LimitFullForImport)
+	if not ranSincePowerLines then return end -- (straight from v2.1.74 or older: never had that slider)
+	local backups = type(db.profileBackups) == "table" and db.profileBackups or {}
+	local function Mend(store, name)
+		local old = type(store) == "table" and LimitOldBackup(backups[name])
+		if not old then return end
+		local base = ns.RawProfileBase(name)
+		for _, mode in ipairs({ "mouse", "pad" }) do
+			local now, was = LimitSide(store, mode), LimitSide(old, mode)
+			for _, key in ipairs(now and was and LIMIT_ROWS or {}) do
+				local link = now[key .. "LinkAlways"]
+				if link == nil then link = base[key .. "LinkAlways"] end
+				-- (Linked: not the slider's, it gives the row columns of its own.)
+				if link == false and now[key .. "Always"] == 1 and LimitOut(was, ns.DEFAULTS, key) < 1 then
+					now[key .. "Always"] = ns.PR_NOT_FULL
+				end
+			end
+		end
+	end
+	Mend(db, ns.ActiveProfile())
+	for name, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Mend(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, name)
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.limitFullV1 then return end
+	if not ns.newInstall then ns.LimitFullForOld(ns.db) end
+	ns.db.limitFullV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only
@@ -10870,6 +10951,7 @@ end
 -- Tools/offline/modules.lua fails on a step's error with Visions off.)
 function ns.RunMigrations()
 	ranSinceRollsRow = ns.db.nearbyEnemiesOffV1 == true
+	ranSincePowerLines = ns.db.personalManaGradV1 == true
 	for index, step in ipairs(STEPS) do
 		local ok, err = xpcall(step, function(message)
 			return tostring(message) .. "\n" .. ns.Stack(3)

@@ -351,6 +351,8 @@ function ns.ReadSharedProfile(text)
 	-- (One from before the error text had a row: Quality of Life's two boxes as
 	-- the row and its page. Migrations.lua's ns.ErrorBoxesToRow.)
 	if ns.ErrorBoxesToRow then ns.ErrorBoxesToRow(data.settings) end
+	-- (One from v2.1.75 to v2.1.77: a resource's slider at 100% was saved as Always. Migrations.lua, B247.)
+	if ns.LimitFullForImport then ns.LimitFullForImport(data.settings) end
 	-- (One from before 2026-12-09's defaults: what it left out as equal to the
 	-- old ones, those old ones, as saved profiles got them. Migrations.lua.
 	-- The checkup 2026-12-09.)
