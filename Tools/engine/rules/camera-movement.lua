@@ -641,6 +641,18 @@ return {
     source = "Tools/tests/logs/2026-12-10-forever-testQueue_qdaebLog-ec2c6522.txt",
   },
   {
+    id = "forever.camera.fast-zoom-asks-lose-a-share",
+    area = "camera",
+    clients = { "forever" },
+    api = { "CameraZoomIn", "CameraZoomOut", "GetCameraZoom" },
+    when = "on foot, Elwynn outdoors, a zoom of 11 to 34 yards in 1.5 s asked in whole fiftieths once a frame (about 80 fps), cameraZoomSpeed held at up to 49",
+    rule = "Fast zooms asked once a frame come short by a share of what's asked, though each ask is a whole fiftieth: 5 to 6 in a hundred over the whole zoom (35.50 asked, 33.79 moved; 11.28 asked, 10.76 moved), up to 8 in a hundred in a tenth of a second at 31 to 35 yards a second. Both ways. Why isn't known. So compare what was asked with what GetCameraZoom moved each tenth of a second and ask again for what's missing (Camera/CameraScripts.lua StepZoom): with that it lands within 0.05 yards.",
+    status = "tested",
+    tested = "2026-12-27",
+    proof = "/cine debug craftcast farcam (runs qcb4b, q7deb, qdc1b)",
+    source = "Tools/tests/logs/2026-12-27-forever-testQueue_qdc1bLog-2da206ae.txt",
+  },
+  {
     id = "forever.camera.small-zoom-lands-at-once",
     area = "camera",
     clients = { "forever" },

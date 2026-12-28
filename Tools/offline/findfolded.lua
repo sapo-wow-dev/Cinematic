@@ -50,5 +50,5 @@ Check(P.OpenNow() == a and a:IsShown(), "its section open already: the open line
 -- Another section's: that one unfolds, the open line shuts with its own.
 ns.OpenSettingByKey("row:" .. b.rows[b.side].key)
 Check(b:IsShown() and not a:IsShown() and P.OpenNow() ~= a, "another section's: it unfolds, the open line shut")
-print(("%s: %d checks, %d fail"):format(client, checks, fails))
+print(("findfolded %s: %d checks, %s"):format(client, checks, fails == 0 and "all passed" or fails .. " FAIL"))
 if fails > 0 then os.exit(1) end

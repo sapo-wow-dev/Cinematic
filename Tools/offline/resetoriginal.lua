@@ -66,6 +66,6 @@ ns.AskResetProfile()
 Check(asked == "CINEMATIC_PROFILE_RESET_POINT", "yours, saved: asks " .. tostring(asked))
 ns.ResetProfile(true)
 Check(ns.HasResetPoint("Mine") and ns.db[KEY] == 0.35, "yours: there's no original, its save stays")
-print(("resetoriginal %s: %d checks, %d failed"):format(client, checks, fails))
+print(("resetoriginal %s: %d checks, %s"):format(client, checks, fails == 0 and "all passed" or fails .. " FAIL"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop

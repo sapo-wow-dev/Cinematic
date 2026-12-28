@@ -150,6 +150,6 @@ do
 	end
 	Check(not mouse, "Mouse Look before the settings are there: " .. tostring(mouse))
 end
-print(("scrollsecret %s: %d checks, %d failed"):format(client, checks, fails))
+print(("scrollsecret %s: %d checks, %s"):format(client, checks, fails == 0 and "all passed" or fails .. " FAIL"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop

@@ -68,7 +68,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			Check(Changed(was) ~= nil, name .. ": its slider changes a setting")
 			PutBack(was)
 		end
-		if row.picks and row.label ~= "Menu look" then -- (the account's, below)
+		if row.picks and row.label ~= "Menu look" and row.label ~= "Distance unit" then -- (the account's, below)
 			for _, button in ipairs(row.picks.buttons) do
 				for _, other in ipairs(row.picks.buttons) do if other ~= button then other:Click() break end end
 				local before = Snap()
@@ -97,6 +97,14 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	rows["Menu look"].picks.buttons[1]:Click()
 	Check(CinematicDB.menuSkin == nil, "Menu look: Auto is none of its own")
 	CinematicDB.menuSkin = skin
+	if rows["Distance unit"] then -- (in English only)
+		local unit = CinematicDB.distanceUnit
+		rows["Distance unit"].picks.buttons[2]:Click()
+		Check(CinematicDB.distanceUnit == "meters", "Distance unit: meters")
+		rows["Distance unit"].picks.buttons[1]:Click()
+		Check(CinematicDB.distanceUnit == nil, "Distance unit: yards is none of its own")
+		CinematicDB.distanceUnit = unit
+	end
 
 	-- Fading: a name for its three times, Custom for others.
 	local start = Snap()

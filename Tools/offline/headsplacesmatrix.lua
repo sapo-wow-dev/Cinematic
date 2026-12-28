@@ -225,5 +225,5 @@ if group and friends then
 	P.MakeAll()
 	Check(P.controls[KEY] == friends, "all made: still Friendly players")
 end
-print(("headsplacesmatrix %s: %d checks, %d fail"):format(client, checks, fails))
+print(("headsplacesmatrix %s: %d checks, %s"):format(client, checks, fails == 0 and "all passed" or fails .. " FAIL"))
 if fails > 0 then os.exit(1) end

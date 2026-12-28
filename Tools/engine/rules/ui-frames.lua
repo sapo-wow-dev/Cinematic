@@ -1971,6 +1971,7 @@ return {
     status = "tested",
     tested = "2026-12-27",
     proof = "/cine debug showpages wheel, runs q5e88 (the ways out on sample scroll frames) and q35e9 (on Unit Frames)",
+    source = "Tools/tests/show-one-page.md",
   },
   {
     id = "forever.scrollframe.clips-scroll-child-only",

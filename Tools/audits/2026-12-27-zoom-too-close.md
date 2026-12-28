@@ -51,4 +51,4 @@ Test: Tools/offline/zoomhandovermatrix.lua retail
 | none | | | | |
 
 ## Risk
-medium: every scripted camera zoom is asked in a new rhythm. Not proven offline: the game's own response to being brought back out (Tools/tests/craft-vision.md, the one run); the small steps on retail with the tilt off.
+medium: every scripted camera zoom is asked in a new rhythm. In game on Forever: brought back out, no stop, back where it began (runs qcb4b, qdc1b). Not proven: the small steps on retail with the tilt off; the saved view, Cinematic off mid-scene and scroll past a quest zoom's goal (offline only).
