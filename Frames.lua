@@ -9315,6 +9315,17 @@ local function AnyAuraHold(updateInfo, found)
 	return hold
 end
 
+-- Auras hidden from addons now, the game says: in fights, and all through a
+-- battleground's match (rule forever.pvpmatch.auras-secret). Only a plain true
+-- counts: any other answer, the auras are read as before.
+function ns.AurasHidden()
+	local Should = C_Secrets and C_Secrets.ShouldAurasBeSecret
+	if not Should then return false end
+	local ok, hidden = pcall(Should)
+	if not ok or (issecretvalue and issecretvalue(hidden)) then return false end
+	return hidden == true
+end
+
 do
 	local auraWatcher = ns.TimedFrame("Frames.lua")
 	auraWatcher:RegisterUnitEvent("UNIT_AURA", "player")
@@ -9383,7 +9394,14 @@ do
 		-- "Only after combat").
 		local inFight = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
 			or GetTime() - lastCombatAt < COMBAT_END_AURA_GRACE
-		local fightPeeks = inFight and not ns.db.debuffPeekAfterCombat and not ns.OnTaxi()
+		-- (A battleground's match hides auras out of a fight too: told as in a
+		-- fight then, by the icons. It went the out-of-fight way, where nothing
+		-- can be read: a new debuff never came up, and any change brought all
+		-- the buffs. "Only after combat" as out of fights: PeekAllowed. Fix card
+		-- Tools/audits/2026-12-28-match-aura-peeks.md.)
+		local hidden = not inFight and ns.AurasHidden()
+		local hiddenPeeks = hidden and not ns.OnTaxi() and not ns.wasOnTaxi and GetTime() >= landedQuietUntil
+		local fightPeeks = hiddenPeeks or inFight and not ns.db.debuffPeekAfterCombat and not ns.OnTaxi()
 		-- (No count, as on retail in a fight: the game's debuff icons, kept
 		-- counted out of fights too, to compare with.)
 		if PeekAllowed(true) then
@@ -9396,6 +9414,10 @@ do
 			and not ns.db.buffPeekAfterCombat and not ns.OnTaxi()
 			and not (ns.db.buffPeekNotSkyriding and ns.OnSkyridingMount())
 			and (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")))
+		-- (Out of a fight all the buffs may come up: Just the new one unticked too.)
+		if hiddenPeeks and PeekAllowed(false) and not (ns.db.buffPeekNotSkyriding and ns.OnSkyridingMount()) then
+			fightBuffPeeks = true
+		end
 		-- (A cast of yours in the same moment: its picture, and whether this
 		-- change updated an aura, which is what a refresh does. In a fight the
 		-- list of updated ones is secret: there at all is all that's asked.)
@@ -9419,7 +9441,7 @@ do
 				ns.TimedAfter("Frames.lua", 0.5, ns.BuffProbeLater)
 			end
 		end
-		if inFight then
+		if inFight or hidden then
 			if gainedDebuff and fightPeeks then
 				ns.StartDebuffPeek()
 			end
@@ -10024,7 +10046,8 @@ function ns.CheckNewBuffIcons(peek, castIcon, updated, swapped, gained)
 		end
 		-- (WoW Forever: the game's own display shows them, UI/FightBuffs.lua. The
 		-- rest of this is for a client without it, and for when it fails.)
-		if peek and ns.FightBuffChange
+		-- (Just the new one unticked, a match out of a fight: all come up, below.)
+		if peek and ns.db.buffPeekOnlyNew and ns.FightBuffChange
 			and ns.FightBuffChange(totalBefore and total - totalBefore, gained, updated) then
 			return
 		end

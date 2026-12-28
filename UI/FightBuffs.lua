@@ -464,7 +464,8 @@ pcall(watcher.RegisterEvent, watcher, "EDIT_MODE_LAYOUTS_UPDATED")
 watcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 watcher:SetScript("OnEvent", function(_, event, _, _, spell)
 	if event == "UNIT_SPELLCAST_SUCCEEDED" then
-		if container and InCombatLockdown() then ns.FightBuffCast(spell) end
+		-- (A battleground's match hides buffs out of a fight too.)
+		if container and (InCombatLockdown() or ns.AurasHidden()) then ns.FightBuffCast(spell) end
 		return
 	end
 	if not Wanted() then return end
