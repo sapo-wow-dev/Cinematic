@@ -1565,17 +1565,173 @@ end
 samples.quest = function() return QuestCard(L["The Defias Brotherhood"], "Dungeon") end
 
 ---------------------------------------------------------------------------
--- Dungeon cleared: its last boss down (the Journal's last), with the time
--- since you came in and your deaths.
-local run = { at = GetTime(), deaths = 0 }
+-- Dungeon cleared: its last boss down (the Journal's last, else LAST_BOSS, or the dungeon finder's reward), with the
+-- time since you came in, the bosses and your deaths, and whether it's your first clear or your best time.
+-- The run (chardb.dungeonRun) is kept for the character: a death run back, a /reload or a disconnect goes on with it. A
+-- new one: another dungeon, a reset, coming back in after it's cleared, or after RUN_AWAY outside. Its fields: key (the
+-- instance's map), name, at (time() as you came in), deaths, kills ({ [encounter] = true }), left (time() as you went
+-- out), done; again: maybe not a fresh dungeon (some bosses may be down from before); partial: not seen from its start
+-- (the game crashed, or Cinematic is new here), so its time, deaths and bosses aren't known.
+-- Cost: an event each, nothing between them; the Journal's read at a boss's end only.
+local RUN_AWAY = 600
+-- The last boss of each old dungeon and raid (one a wing), by instance map and encounter, for where the Journal's empty:
+-- Forever (rule forever.encounterjournal.empty). IDs from warcraft.wiki.gg/wiki/DungeonEncounterID, 2026-12-28; none seen in
+-- the game yet. Not there: the Stockade (no ID for its old boss) and Forever's nine new dungeons, added as the dev copy
+-- logs them (Dev/ClearedCardTest.lua's "cleared" lines).
+local LAST_BOSS = {
+	[389] = { [433] = true }, -- Ragefire Chasm: Bazzalan
+	[36] = { [167] = true }, -- the Deadmines: Edwin VanCleef
+	[43] = { [592] = true }, -- Wailing Caverns: Mutanus the Devourer
+	[33] = { [471] = true }, -- Shadowfang Keep: Archmage Arugal
+	[48] = { [226] = true }, -- Blackfathom Deeps: Aku'mai
+	[90] = { [382] = true }, -- Gnomeregan: Mekgineer Thermaplugg
+	[47] = { [443] = true }, -- Razorfen Kraul: Charlga Razorflank
+	[189] = { [445] = true, [447] = true, [448] = true, [450] = true }, -- Scarlet Monastery: Thalnos, Doan, Herod, Whitemane
+	[129] = { [437] = true }, -- Razorfen Downs: Amnennar the Coldbringer
+	[70] = { [554] = true }, -- Uldaman: Archaedas
+	[209] = { [600] = true }, -- Zul'Farrak: Chief Ukorz Sandscalp
+	[349] = { [429] = true }, -- Maraudon: Princess Theradras
+	[109] = { [493] = true }, -- the Sunken Temple: Shade of Eranikus
+	[230] = { [245] = true }, -- Blackrock Depths: Emperor Dagran Thaurissan
+	[229] = { [275] = true, [280] = true }, -- Blackrock Spire: Overlord Wyrmthalak, General Drakkisath
+	[429] = { [346] = true, [361] = true, [368] = true }, -- Dire Maul: Alzzin, Prince Tortheldrin, King Gordok
+	[289] = { [463] = true }, -- Scholomance: Darkmaster Gandling
+	[329] = { [478] = true, [484] = true }, -- Stratholme: Balnazzar, Lord Aurius Rivendare
+	[249] = { [1084] = true }, -- Onyxia's Lair
+	[409] = { [672] = true }, -- Molten Core: Ragnaros
+	[469] = { [617] = true }, -- Blackwing Lair: Nefarian
+	[309] = { [793] = true }, -- Zul'Gurub: Hakkar
+	[509] = { [723] = true }, -- Ruins of Ahn'Qiraj: Ossirian the Unscarred
+	[531] = { [717] = true }, -- Temple of Ahn'Qiraj: C'Thun
+	[533] = { [1114] = true }, -- Naxxramas: Kel'Thuzad
+}
+local BANNER_UP = 0.15 -- (the banner's middle over the screen's, a share of its height: clear of your character)
+local spareRun = {} -- (before the character's saved variables are there)
+local function RunStore() return ns.chardb or spareRun end
+local function RunInside()
+	local run = RunStore().dungeonRun
+	return run and not run.left and run or nil
+end
+local function RunEntered(login, reload)
+	local store, now = RunStore(), time()
+	local run = store.dungeonRun
+	local inside, kind = IsInInstance()
+	inside, kind = ns.Flag(inside), Plain(kind)
+	local name, key
+	if inside and kind ~= "none" and kind ~= "pvp" and kind ~= "arena" then
+		name = Plain((GetInstanceInfo()))
+		key = Plain(select(8, GetInstanceInfo())) or name
+	end
+	if not key then
+		if run and not run.left then run.left = now end
+		return
+	end
+	local again
+	if run and run.key == key then
+		-- (Still in it: a /reload, or a loading screen between its floors.)
+		if reload or not login and not run.left then
+			run.left = nil
+			return
+		end
+		if not run.done then
+			if run.left and not run.over and now - run.left <= RUN_AWAY then
+				run.left = nil
+				return
+			end
+			again = true
+		end
+	end
+	store.dungeonRun = { key = key, name = name, at = now, deaths = 0, kills = {}, again = again,
+		partial = (login or reload) and true or nil }
+end
+-- (The game's "%s has been reset.", heard outside.)
+local wasReset = Pattern(INSTANCE_RESET_SUCCESS)
+local function RunReset(message)
+	local store = RunStore()
+	local run = store.dungeonRun
+	if not (run and run.left and wasReset) then return end
+	message = Plain(message)
+	if type(message) == "string" and run.name and message:match(wasReset) == run.name then store.dungeonRun = nil end
+end
+
 local function ClearedBanner() return (ns.GetDB() or DEFAULTS).cardSouls_cleared == "souls" end
-local function ClearedCard(name, seconds, deaths)
-	local under = { Span(seconds) }
-	under[2] = deaths == 0 and L["no deaths"] or deaths == 1 and L["1 death"] or L["%d deaths"]:format(deaths)
-	-- (As a souls banner: VICTORY ACHIEVED, the place's name with them under it.)
-	if ClearedBanner() then table.insert(under, 1, name) end
-	local card = { meta = L["Cleared"], name = name, sub = table.concat(under, SEPARATOR) }
-	return ns.SoulsCard("cleared", card, "VICTORY ACHIEVED")
+-- (The banner as the Victory style has it, the name in capitals and higher up; moved by you, where you moved it.)
+local highBanner = setmetatable({}, { __index = function(_, key)
+	if key == "combatCaps" then return true end
+	local value = ns.CardStyleCardLook("victory", "cleared")[key]
+	if key == "combatOffsetY" and (tonumber(value) or 0) == 0 then return BANNER_UP end
+	return value
+end })
+-- won: { name, seconds, deaths, down, count, record ("first", "best") }; what isn't known is nil and left out.
+local function ClearedCard(won)
+	local db = ns.GetDB() or DEFAULTS
+	local under = {}
+	if won.seconds and db.cardClearedTime then under[1] = Span(won.seconds) end
+	local down, count, deaths = won.down, won.count, won.deaths
+	if down and down > 0 and db.cardClearedBosses then
+		under[#under + 1] = count and down < count and L["%d of %d bosses"]:format(down, count)
+			or down == 1 and L["1 boss"] or L["%d bosses"]:format(down)
+	end
+	if deaths and db.cardClearedDeaths then
+		under[#under + 1] = deaths == 0 and L["no deaths"] or deaths == 1 and L["1 death"] or L["%d deaths"]:format(deaths)
+	end
+	-- (VICTORY ACHIEVED: the banner as it was before 2026-12-28, in the middle and with no line over it. Its players keep it.)
+	local words, banner = db.clearedWords, ClearedBanner()
+	local over = words ~= "victory" and (won.record == "first" and L["First clear"] or won.record == "best" and L["Best time"])
+		or L["Cleared"]
+	local card = { meta = over, name = won.name }
+	if banner then
+		local own = words == "custom" and type(db.clearedText) == "string" and db.clearedText:match("^%s*(.-)%s*$") or ""
+		if words == "victory" or own ~= "" then table.insert(under, 1, won.name) end
+		if own ~= "" then card.name = own end
+	end
+	card.sub = table.concat(under, SEPARATOR)
+	if not banner then return card end
+	if words == "victory" then return ns.SoulsCard("cleared", card, "VICTORY ACHIEVED") end
+	card.look = highBanner
+	return card
+end
+ns.ClearedCard = ClearedCard -- (for tests)
+
+-- The run's end: what its card says, and the character's records (chardb.dungeonsCleared, a map each; dungeonTimes, a map
+-- and difficulty each: only a clear of every boss, seen from its start). boss: its last boss from LAST_BOSS (a wing's
+-- records are its own). How many bosses there are isn't known then: a time counts against one with no more bosses down.
+-- finder: the dungeon finder said it's done (its bosses can be fewer than the Journal's: a wing).
+local function RunWon(run, place, count, finder, boss)
+	local store = RunStore()
+	local fresh = not run.done -- (not a second wing in one go: its time isn't that wing's)
+	run.done = true
+	local down = 0
+	for _ in pairs(run.kills) do down = down + 1 end
+	if count and down > count then down = count end
+	local whole = count and count > 0 and down == count and not run.partial
+	local won = { name = place, count = not finder and count or nil }
+	if not run.partial then
+		won.seconds, won.deaths = time() - run.at, run.deaths
+		-- (Fewer than all of them, some maybe down before this run: a raid's on another evening. Not said.)
+		local raid = select(2, IsInInstance()) == "raid"
+		if finder or whole or not (run.again or raid) then won.down = down end
+	end
+	store.dungeonsCleared, store.dungeonTimes = store.dungeonsCleared or {}, store.dungeonTimes or {}
+	local id = boss and ("%s/%s"):format(run.key, boss) or run.key
+	if not store.dungeonsCleared[id] then won.record = "first" end
+	store.dungeonsCleared[id] = true
+	local key = ("%s:%s"):format(id, tostring(Plain(select(3, GetInstanceInfo())) or 0))
+	if boss then
+		if not (fresh and won.down) then return won end
+		local best = store.dungeonTimes[key]
+		if not best or down > best.down or down == best.down and won.seconds < best.seconds then
+			store.dungeonTimes[key] = { seconds = won.seconds, down = down }
+		end
+		if best and not won.record and down >= best.down and won.seconds < best.seconds then won.record = "best" end
+	elseif whole then
+		local best = store.dungeonTimes[key]
+		if not best or won.seconds < best then
+			store.dungeonTimes[key] = won.seconds
+			if best and not won.record then won.record = "best" end
+		end
+	end
+	return won
 end
 
 -- Boss defeated: a dungeon or raid boss (its encounter won), or a world boss
@@ -1596,11 +1752,18 @@ local function EncounterEnd(encounterID, encounterName, success)
 	-- (Its name from the Journal where the event's is secret.)
 	local name = Plain(encounterName)
 	if not name and EJ_GetEncounterInfo then name = Plain((EJ_GetEncounterInfo(encounterID))) end
+	local run = RunInside()
+	local again = run and run.kills[encounterID]
+	if run then run.kills[encounterID] = true end
 	-- (The last boss, the Journal's: the run's card too.)
-	local place
-	if ns.EncounterIndex and ns.CardOn("cleared") then
+	local place, bosses, listed
+	if run and not again and ns.EncounterIndex and ns.CardOn("cleared") then
 		local index, count = ns.EncounterIndex(encounterID)
-		if index and index == count then place = Plain((GetInstanceInfo())) end
+		if index and index == count and not run.done then
+			place, bosses = Plain((GetInstanceInfo())), count
+		elseif (count or 0) == 0 and LAST_BOSS[run.key] and LAST_BOSS[run.key][encounterID] then
+			place, listed = Plain((GetInstanceInfo())), encounterID
+		end
 		if place == "" then place = nil end
 	end
 	-- (The run's as the big banner: it's the win's one card, the last boss's
@@ -1608,12 +1771,30 @@ local function EncounterEnd(encounterID, encounterName, success)
 	local alone = place and ClearedBanner()
 	if not alone then BossDown(name, select(2, IsInInstance()) == "raid") end
 	if not place then return end
-	local card = ClearedCard(place, GetTime() - run.at, run.deaths)
+	local card = ClearedCard(RunWon(run, place, bosses, nil, listed))
 	-- (The kill's own moment first, if it shows.)
 	card.delay = not alone and ns.CardOn("bossDown") and 6 or 3
 	ns.Cards.Fire("cleared", card)
 end
-samples.cleared = function() return ClearedCard(L["The Deadmines"], 34 * 60, 1) end
+-- The dungeon finder's reward: a dungeon the Journal doesn't know, or whose last boss isn't its last there. A moment
+-- on, so its last boss's own end is counted first (and, known as the last, has had the card).
+local function FinderDone()
+	if not ns.CardOn("cleared") then return end
+	C_Timer.After(1, function()
+		local run = RunInside()
+		if not run or run.done or select(2, IsInInstance()) ~= "party" then return end
+		local place = Plain((GetInstanceInfo()))
+		if not place or place == "" then return end
+		local _, count
+		if ns.EncounterIndex then _, count = ns.EncounterIndex() end
+		local card = ClearedCard(RunWon(run, place, count, true))
+		card.delay = ns.CardOn("bossDown") and 6 or 3
+		ns.Cards.Fire("cleared", card)
+	end)
+end
+samples.cleared = function()
+	return ClearedCard({ name = L["The Deadmines"], seconds = 34 * 60, deaths = 1, down = 5, count = 5, record = "first" })
+end
 
 ---------------------------------------------------------------------------
 -- Rare spotted: a rare's name as you first target it, point at it or (out
@@ -1860,7 +2041,7 @@ local watcher = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "ZONE_CHANGED_NEW_AREA",
 	"UI_INFO_MESSAGE", "CHAT_MSG_SYSTEM", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "PLAYER_UPDATE_RESTING",
 	"ACHIEVEMENT_EARNED", "NEW_MOUNT_ADDED", "NEW_PET_ADDED", "SKILL_LINES_CHANGED", "QUEST_COMPLETE",
-	"QUEST_TURNED_IN", "ENCOUNTER_END", "PLAYER_DEAD",
+	"QUEST_TURNED_IN", "ENCOUNTER_END", "LFG_COMPLETION_REWARD", "PLAYER_LOGOUT", "GROUP_LEFT", "PLAYER_DEAD",
 	"START_TIMER", "PVP_MATCH_ACTIVE", "UPDATE_BATTLEFIELD_STATUS", "PVP_MATCH_COMPLETE",
 	"PLAYER_PVP_KILLS_CHANGED", "CHAT_MSG_COMBAT_FACTION_CHANGE", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED",
 	"PLAYER_ALIVE", "PLAYER_UNGHOST", "CRITERIA_EARNED" }) do
@@ -1922,9 +2103,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, even
 			professions = ReadProfessions()
 			dead = ns.Flag(UnitIsDeadOrGhost("player")) and true or false
 		end
-		local inInstance = ns.Flag(IsInInstance())
-		local key = inInstance and (Plain(select(8, GetInstanceInfo())) or Plain((GetInstanceInfo()))) or nil
-		if key ~= run.key then run = { key = key, at = GetTime(), deaths = 0 } end
+		RunEntered(login, reload)
 		match = { started = false, ended = false }
 		C_Timer.After(1, ZoneEntered)
 	elseif event == "PLAYER_LEVEL_UP" then
@@ -1951,6 +2130,7 @@ watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, even
 	elseif event == "CHAT_MSG_SYSTEM" then
 		InfoLine(...)
 		SystemLine(...)
+		RunReset(...)
 	elseif event == "CHAT_MSG_COMBAT_FACTION_CHANGE" then
 		Gained(...)
 	elseif event == "MAJOR_FACTION_RENOWN_LEVEL_CHANGED" then
@@ -1990,8 +2170,18 @@ watcher:SetScript("OnEvent", ns.Profiled("Card moments events", function(_, even
 	elseif event == "ENCOUNTER_END" then
 		local encounterID, encounterName, _, _, success = ...
 		EncounterEnd(encounterID, encounterName, success)
+	elseif event == "LFG_COMPLETION_REWARD" then
+		FinderDone()
+	elseif event == "PLAYER_LOGOUT" then
+		local run = RunInside()
+		if run then run.left = time() end
+	elseif event == "GROUP_LEFT" then
+		-- (The dungeon with that group's over for you, unless you're still in it: then as you go out.)
+		local run = RunStore().dungeonRun
+		if run then run.over = true end
 	elseif event == "PLAYER_DEAD" then
-		run.deaths = run.deaths + 1
+		local run = RunInside()
+		if run and not run.done then run.deaths = run.deaths + 1 end
 		streak = 0
 		dead = true
 	elseif event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then

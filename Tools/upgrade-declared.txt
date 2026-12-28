@@ -783,3 +783,6 @@ CHANGED handleDruid: true -> false | only where the Druid page's one tick was of
 DROPPED handleQuality | the page switch itself: gone with the page, carried to each helper (qolPageV1). The user, 2026-12-28: "Build it all" and "with old settings kept"
 DROPPED druidCatProwl | the Druid page's one tick: the line's own switch now, handleDruid (qolPageV1). The user, 2026-12-28: "Build it all" and "with old settings kept"
 NEW ON wheelsOn | only where a wheel was on: the switch over the wheels, so they open as they did (qolPageV1). The user, 2026-12-28: "Build it all" and "with old settings kept"
+UPDATE clearedWordsKeptV1 | keeps what they see: the Dungeon cleared banner says the dungeon's name for new installs and Resets; this writes VICTORY ACHIEVED and no bosses wherever a player's settings, saved profiles, backups and older shared codes say nothing. The user, 2026-12-28: "15%, build it", told existing players keep theirs
+NEW ON cardClearedTime | keeps what they see: the banner always said the time, now a switch of its own. The user, 2026-12-28: "15%, build it", told existing players keep theirs
+NEW ON cardClearedDeaths | keeps what they see: the banner always said the deaths, now a switch of its own. The user, 2026-12-28: "15%, build it", told existing players keep theirs

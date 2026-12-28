@@ -1371,6 +1371,13 @@ function ns.EncounterIndex(encounterID)
 	if not (EJ_GetInstanceForMap and EJ_GetEncounterInfoByIndex) then return nil end
 	local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
 	local ok, journal = pcall(EJ_GetInstanceForMap, mapID or 0)
+	-- (Not known by the map you're on: by the dungeon itself.)
+	if (not ok or not journal or journal == 0) and C_EncounterJournal and C_EncounterJournal.GetInstanceForGameMap then
+		local instance = select(8, GetInstanceInfo())
+		if instance and not (issecretvalue and issecretvalue(instance)) then
+			ok, journal = pcall(C_EncounterJournal.GetInstanceForGameMap, instance)
+		end
+	end
 	if not ok or not journal or journal == 0 then return nil end
 	-- (The Journal's own choice put back after, in case its window is open.)
 	local before = EJ_GetCurrentInstance and EJ_GetCurrentInstance()

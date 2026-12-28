@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Dungeon cleared card: mock</title>
+<style>
+/*WINDOW*/
+.wrap{width:1280px;max-width:100%}
+.bar{align-items:center}.bar .gap{width:18px}
+/* 1 game unit = .6 px: a 16:9 screen, 1200 units tall (1440p at UI scale .64) */
+.stage{position:relative;width:1280px;height:720px;overflow:hidden;background-size:cover;background-position:center;border-radius:6px;zoom:var(--z,1)}
+.cue{position:absolute;inset:0;opacity:0;text-align:center;white-space:nowrap}
+.band{position:absolute;left:0;right:0;top:50%;height:148px;margin-top:-74px;background:linear-gradient(#0000,#000000b3 43px,#000000b3 105px,#0000)}
+.w{position:absolute;left:0;right:0;line-height:1;text-shadow:1px 1px 1px #000c}
+.w.out{text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,1px 2px 2px #000c}
+.lb{position:absolute;left:0;right:0;height:72px;background:#000}.lb.t{top:0}.lb.b{bottom:0}
+.roll{position:absolute;left:0;right:0;top:72px;bottom:72px;overflow:hidden;text-align:center}
+.roll div{position:absolute;left:0;right:0;font-size:17px;line-height:27px;text-shadow:1px 1px 2px #000}
+.roll h2{font:400 34px/1.2 Marcellus;color:#edc24d;margin:0 0 26px}.roll h3{font:400 13px/1.2 Marcellus;color:#ccc7b8;margin:26px 0 4px}
+.clock{color:#9e997f;font-size:12px}
+.set{display:flex;gap:18px;margin-top:14px;align-items:flex-start}.set .head{margin:0}
+</style></head><body><div class="wrap">
+<div class="bar" id="tabs"></div>
+<div class="stage" id="stage"></div>
+<div class="set" id="set"></div></div>
+<script>
+const ART=/*DATA*/null,$=i=>document.getElementById(i);
+const S={view:"new",m:"first",up:15,as:"souls",words:"name",own:"RUN COMPLETE",time:true,bosses:true,deaths:true};
+const M={first:["First clear","First clear","The Deadmines","34 min","5 bosses","1 death"],best:["Best time","Best time","The Deadmines","26 min","5 bosses","no deaths"],
+ usual:["Any other run","Cleared","The Deadmines","31 min","5 bosses","2 deaths"],skip:["Bosses skipped","Cleared","The Deadmines","19 min","3 of 5 bosses","no deaths"],
+ long:["Long name","First clear","Excavation Site: Wetlands","1 h 12 min","6 bosses","3 deaths"]};
+const U=.6;let t0=0,still=true;
+function line(size,y,color,text,cls=""){return `<div class="w ${cls}" style="font-size:${size*U}px;top:${y*U}px;color:${color}">${text}</div>`}
+function cue(){const m=M[S.m],today=S.view==="today",souls=today||S.as==="souls";
+ const name=today||S.words==="victory"?"VICTORY ACHIEVED":S.words==="own"?S.own.replace(/[<&]/g,""):souls?m[2].toUpperCase():m[2];
+ let parts=today?[m[2],m[3],m[5]]:[...(S.words==="name"?[]:[m[2]]),...(S.time?[m[3]]:[]),...(S.bosses?[m[4]]:[]),...(S.deaths?[m[5]]:[])];
+ const over=today?"":m[1],under=parts.join(" · "),H=1200;
+ if(souls){const up=today?0:S.up/100,c=H/2-H*up,z=60,sub=z*.42,meta=z*.36;
+  return `<div class="band" style="top:${50-up*100}%"></div>`+(over?line(meta,c-z/2-12-meta,"#ccc7b8",over):"")+`<div style="opacity:.9">${line(z,c-z/2,"#edc24d",name)}</div>`+line(sub,c+z/2+15,"#f6e0a6",under)}
+ const z=44,c=H/2-H*.12,sub=z*.42*1.4,meta=z*.36*1.4;
+ return line(meta,c-z/2-9-meta,"#ccc7b8",over,"out")+line(z,c-z/2,"#ffd159",name,"out")+line(sub,c+z/2+11,"#ffe8ac",under,"out")}
+const CREDITS=`<h2>The Deadmines</h2><h3>With</h3>Player<br>Brannoc<br>Elowyn<br>Tamsin<br>Orrik<h3>Defeated</h3>Rhahk'Zor<br>Sneed<br>Gilnid<br>Mr. Smite<br>Edwin VanCleef<h3>Time</h3>34 min<h3>Deaths</h3>1`;
+const LEN=()=>S.view==="credits"?20:8.5;
+function draw(){const b=(on,a,l)=>`<button class="${on?"on":""}" ${a}>${l}</button>`;
+ $("tabs").innerHTML=b(S.view==="today",'data-v="today"',"Today")+b(S.view==="new",'data-v="new"',"New")+b(S.view==="credits",'data-v="credits"',"Film credits")+
+  `<span class="gap"></span>`+(S.view==="credits"?"":Object.keys(M).map(k=>b(S.m===k,`data-m="${k}"`,M[k][0])).join("")+`<span class="gap"></span>`)+(S.view==="new"&&S.as==="souls"?[15,20,25].map(v=>b(S.up===v,`data-up="${v}"`,v+"% up")).join("")+`<span class="gap"></span>`:"")+b(!still,"data-play","Play")+`<span class="clock" id="clock"></span>`;
+ $("stage").style.backgroundImage=`url(${ART})`;
+ $("stage").innerHTML=S.view==="credits"?`<div class="lb t"></div><div class="lb b"></div><div class="roll"><div id="cr">${CREDITS}</div></div>`:`<div class="cue" id="cue">${cue()}</div>`;
+ const seg=(k,o)=>`<span class="seg">${o.map(([v,n])=>`<button class="${S[k]===v?"on":""}" data-set="${k}" data-to="${v}">${n}</button>`).join("")}</span>`,
+  sw=(k,l)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span><button class="sw ${S[k]?"on":""}" data-sw="${k}" aria-label="${l}"></button></div>`;
+ $("set").innerHTML=S.view!=="new"?"":`<div><div class="head"><span class="n">Dungeon cleared</span></div><div class="card">
+ <div class="row"><span class="n">Shows as</span><span class="sp"></span>${seg("as",[["usual","Its card"],["souls","Souls banner"]])}</div>
+ <div class="row"><span class="n">Words</span><span class="sp"></span><select id="words" aria-label="Words">${[["name","Dungeon's name"],["victory","VICTORY ACHIEVED"],["own","Custom"]].map(([v,n])=>`<option value="${v}" ${S.words===v?"selected":""}>${n}</option>`).join("")}</select></div>
+ ${S.words==="own"?`<div class="row"><span class="n">Your words</span><span class="sp"></span><input class="find" id="own" value="${S.own}" aria-label="Your words"></div>`:""}
+ ${sw("time","Time")}${sw("bosses","Bosses")}${sw("deaths","Deaths")}</div></div>`;
+ frame()}
+function frame(){const t=still?(S.view==="credits"?7:5):(performance.now()-t0)/1000,L=LEN();
+ if(!still&&t>=L+.6){still=true;return draw()}
+ if(S.view==="credits"){const e=$("cr"),h=576;if(e)e.style.top=(h-(h+e.offsetHeight)*Math.min(t/L,1))+"px"}
+ else{let a=t<3?t/3:t>7?1-(t-7)/1.5:1;a=Math.max(0,Math.min(1,a));$("cue").style.opacity=a*a*(3-2*a)}
+ $("clock").textContent=(still?"":Math.min(t,L).toFixed(1)+" of ")+L+" s";
+ if(!still)requestAnimationFrame(frame)}
+const fit=()=>document.body.style.setProperty("--z",Math.min(1,(innerWidth-28)/1280));addEventListener("resize",fit);fit();
+document.onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if("play" in d){const run=!still;still=false;t0=performance.now();if(run)return;}
+ else{still=true;if(d.v)S.view=d.v;if(d.m)S.m=d.m;if(d.up)S.up=+d.up;if(d.set)S[d.set]=d.to;if(d.sw)S[d.sw]=!S[d.sw]}draw()};
+document.onchange=e=>{if(e.target.id==="words")S.words=e.target.value;if(e.target.id==="own")S.own=e.target.value;draw()};
+draw();
+</script></body></html>

@@ -11000,6 +11000,37 @@ STEPS[#STEPS + 1] = function()
 	ns.db.qolPageV1 = true
 end
 
+-- Dungeon cleared's banner says the dungeon's name, with the bosses under it, for new installs and Resets (the user,
+-- 2026-12-28). A player from before keeps VICTORY ACHIEVED and its lines: the live settings, saved profiles, backups and
+-- older shared codes, wherever they say nothing. Not the reset points: a Reset brings the start.
+-- Tools/offline/clearedmatrix.lua. Cost: once ever, two reads a copy.
+function ns.ClearedWordsForImport(store)
+	if type(store) ~= "table" then return end
+	if store.clearedWords == nil then store.clearedWords = "victory" end
+	if store.cardClearedBosses == nil then store.cardClearedBosses = false end
+end
+function ns.ClearedWordsForOld(db)
+	local Keep = ns.ClearedWordsForImport
+	Keep(db)
+	for _, copy in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Keep(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.clearedWordsKeptV1 then return end
+	if not ns.newInstall then ns.ClearedWordsForOld(ns.db) end
+	ns.db.clearedWordsKeptV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

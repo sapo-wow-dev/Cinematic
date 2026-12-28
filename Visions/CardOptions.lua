@@ -90,9 +90,8 @@ end
 local USUAL = { { "usual", "Its card", "Its usual card, in its own look." },
 	{ "souls", "Souls banner", "Big words across the middle of the screen, like YOU DIED." } }
 for _, each in ipairs({
-	{ "cleared", "Shows the dungeon's end as its card or as a souls banner: VICTORY ACHIEVED across the middle " ..
-		"of the screen, with its name, the time and deaths under it (in place of the last boss's own " ..
-		"card)." },
+	{ "cleared", "Shows the dungeon's end as its card or as a souls banner across the screen (in place of the last " ..
+		"boss's own card)." },
 	{ "battleground", "Shows the result as its card in the top bar or as a souls banner: VICTORY ACHIEVED or DEFEATED " ..
 		"across the middle of the screen (the game's scoreboard may cover it)." },
 	{ "streak", "Shows it as its card or as a souls banner: PREY SLAUGHTERED across the middle of the screen, " ..
@@ -100,5 +99,16 @@ for _, each in ipairs({
 	{ "duel", "Shows the result as its card or as a big banner.", when = function(db) return db.cardDuelResult end } }) do
 	rows[#rows + 1] = { each[1], "picks", "cardSouls_" .. each[1], "Shows as", each[2], choices = USUAL, when = each.when }
 end
+-- Dungeon cleared's words and lines, under its Shows as.
+local function Banner(db) return db.cardSouls_cleared == "souls" end
+for _, row in ipairs({
+	{ "cleared", "list", "clearedWords", "Words", "The big words across the screen.", when = Banner, choices = {
+		{ "name", "Dungeon's name" }, { "victory", "VICTORY ACHIEVED" }, { "custom", "Custom", "Your own words." } } },
+	{ "cleared", "words", "clearedText", "Your words", "Your own words for the banner.",
+		when = function(db) return Banner(db) and db.clearedWords == "custom" end },
+	{ "cleared", "switch", "cardClearedTime", "Time", "How long since you came in." },
+	{ "cleared", "switch", "cardClearedBosses", "Bosses", "How many bosses you killed." },
+	{ "cleared", "switch", "cardClearedDeaths", "Deaths", "How many times you died." },
+}) do rows[#rows + 1] = row end
 ns.CARD_OPTIONS = rows
 end) -- (ns.Module "visions")

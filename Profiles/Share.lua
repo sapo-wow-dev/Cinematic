@@ -286,7 +286,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270123: Mouse Look's clicks are one pick, ns.MouseLookClicksForImport.)
 		-- (20270124: enemy players' names on Always, ns.EnemyNamesForImport.)
 		-- (20270125: Quality of Life's helpers each on their own, no switch over them, ns.QolPageForImport.)
-		defaultsSince = 20270125,
+		-- (20270126: Dungeon cleared's banner says the dungeon's name, ns.ClearedWordsForImport.)
+		defaultsSince = 20270126,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -572,6 +573,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Quality of Life's helpers under one switch, and the wheels each under its own, before 20270125. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270125 and ns.QolPageForImport then
 		ns.QolPageForImport(data.settings)
+	end
+	-- (And Dungeon cleared's banner, VICTORY ACHIEVED before 20270126.)
+	if (tonumber(data.defaultsSince) or 0) < 20270126 and ns.ClearedWordsForImport then
+		ns.ClearedWordsForImport(data.settings)
 	end
 	data.settings.whySorted = nil -- (the /cine why window's Sort by status, gone since v2.1.75: not a newer version's, B220)
 	for key, value in pairs(data.settings) do

@@ -116,7 +116,7 @@ end
 --     Achievement in a bar shows its points, not "Achievement".
 --   Headline (a word to a line) in a bar: one line, it fits (was two lines
 --     over the bar's edge: tallbar, offscreen).
-local BARMETA = { "achievement", "almost", "arrival", "boss", "departure", "discover", "explore", "levelUp", "login",
+local BARMETA = { "achievement", "almost", "arrival", "boss", "cleared", "departure", "discover", "explore", "levelUp", "login",
 	"profession", "quest", "reputation", "step", "streak" }
 if client == "forever" then -- (the boat cards, words over and under like the flight ones)
 	BARMETA[#BARMETA + 1], BARMETA[#BARMETA + 2] = "boatArrival", "boatDeparture"

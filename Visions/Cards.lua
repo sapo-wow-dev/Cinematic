@@ -49,6 +49,13 @@ DEFAULTS.revivedWords = "restored"
 DEFAULTS.revivedText = ""
 for _, id in ipairs({ "duel", "battleground", "cleared", "streak" }) do DEFAULTS["cardSouls_" .. id] = "usual" end
 DEFAULTS.cardSouls_cleared = "souls" -- (the run's end: the one big banner, its bosses' small in the top bar)
+-- (Its big words: "name" the dungeon's, "victory" VICTORY ACHIEVED as before 2026-12-28, "custom" clearedText; and what
+-- the line under them says. A player from before keeps theirs: Migrations.lua's clearedWordsKeptV1.)
+DEFAULTS.clearedWords = "name"
+DEFAULTS.clearedText = ""
+DEFAULTS.cardClearedTime = true
+DEFAULTS.cardClearedBosses = true
+DEFAULTS.cardClearedDeaths = true
 
 local BOOK = "Interface\\Icons\\INV_Misc_Book_09"
 local MAP = "Interface\\Icons\\INV_Misc_Map_01"
