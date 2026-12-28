@@ -145,16 +145,34 @@ Q57 off -> MAGE's numbers (Dev/ThemesTwoWarrior.lua); the numbers too big for th
 ## The Hunter (the user's own design, 2026-12-28: 'Add the brighter one'; art: Media/make_hunter_art.py)
 | # | Question | Client | Answer | From |
 |---|----------|--------|--------|------|
-| Q61 | On your frame: as the approved picture, the name on its strip (99 points), a long name, even fades, low bars; the health bar full into the arrow's point and the shorter power bar right? | forever | open | run 20 |
-| Q62 | Does its lower horn meet the pet frame, or anything your buffs? (by the numbers inside where the Mage's claw was, which was clear) | forever | open | run 20 |
-| Q63 | The Classic layout's spot: is it whole (by the numbers under 2 points over the top, shadow and all)? | forever | open | run 20 |
-| Q64 | Its tile: inside, a click on, None off? | forever | open | run 20 |
+| Q61 | On your frame: as the approved picture, the name on its strip (99 points), a long name, even fades, low bars; the health bar full into the arrow's point and the shorter power bar right? | forever | YES. Your name 59 of 99 points wide, a long one is cut with dots; a full bar fills the point | q9e42 |
+| Q62 | Does its lower horn meet the pet frame, or anything your buffs? (by the numbers inside where the Mage's claw was, which was clear) | forever | clear of both | q9e42 |
+| Q63 | The Classic layout's spot: is it whole (by the numbers under 2 points over the top, shadow and all)? | forever | whole: 1.7 points over the top, only shadow | q9e42 |
+| Q64 | Its tile: inside, a click on, None off? | forever | YES | q9e42 |
 
 Q61 off -> HUNTER's numbers (Dev/ThemesTwoWarrior.lua). Q62 meets -> a shorter lower horn in the art. Q63 cut -> the user's call. Q64 -> HUNTER.tile.
+
+## Shaman, Rogue, Warrior and Priest (the user's own designs, 2026-12-28: 'Add all four', the brighter ones, the axe in the sword's place; art: Media/make_class_art.py)
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q65 | Each on your frame: as the approved picture, the name on its strip (Shaman 68 points, Rogue 95, Warrior 81, Priest 79), a long name, even fades, low bars, the Rogue's curved bar ends right? | forever | YES, all four. Your name 59 points wide fits each strip; a long one is cut with dots (the Shaman's after 9 letters) | q9c94 |
+| Q66 | The Priest's spear is over the pet frame's top (by the numbers 46 x 9 points): which lies over the other, and does it look right? | forever | The pet frame, a level up (3 over 2): the spear passes behind it, and its texts and bars are whole | q9c94 |
+| Q67 | The Classic layout's spot: what's cut (by the numbers about 14 points of the Shaman, 19 of the Rogue, 15 of the Warrior, 10 of the Priest, shadow and all)? | forever | Over the top, shadow and all: Shaman 14.5, Rogue 18.9, Warrior 15, Priest 9.7. Names and bars whole. The user's call | q9c94 |
+| Q68 | Their tiles: inside, a click on, None off? | forever | YES | q9c94 |
+
+Q65 off -> that class's numbers (Dev/ThemesTwoWarrior.lua). Q66 ours on top -> the pet frame a level up is protected, so a smaller spear in the art. Q67 -> the user's call. Q68 -> its tile.
+Offline: where the game puts a class's bar under your frame (66 to 226, from 75 down) the Rogue's barbs reach 78, so 3 points; a real rogue's combo points aren't in this run.
+
+## Reevaluation before run 7 (this session's, the last four classes; run 21 below)
+- Broke: nothing: runs 1 to 6 were one class each, as the user approved each picture on its own.
+- Unknown: Q65 to Q68, all four classes at once. Known from the runs before: the drawing code, the fades, the cost, None, the buffs' place.
+- Covers: steps warrior, shaman, rogue, priest answer Q65 and Q67, priestpet Q66, the four tile steps Q68. Not covered: a fight (run once with the old Warrior, the same code), a real rogue's combo points, a real shaman's totems, a priest's own pet, a vehicle, retail.
 
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 21 (the last four, q9c94) | 2026-12-28 | themestwo priestpet and the frame and tile steps of warrior, shaman, rogue, priest, forever (level 44 druid in Cat Form, 3440x1440) | Q65 to Q68: 36 pass, 0 fail, errors +0, all 43 shots looked at; 0.003 ms a health or power event | A fight, a real rogue's combo points, a real shaman's totems, a priest's own pet, a vehicle, retail |
+| 20 (Hunter's first, q9e42) | 2026-12-28 | themestwo hunterpet hunter huntertile, forever (level 44 druid, 3440x1440) | Q61 to Q64: 12 pass, 0 fail, errors +0, all 13 shots looked at; 0.0047 ms a health event, 0.0043 a power event | A fight, a real hunter's own pet, a vehicle, retail |
 | 19 (Mage's first, q6311) | 2026-12-27 | themestwo magepet mage magetile, forever (level 7 mage) | Q57 to Q60: 12 pass, 0 fail, errors +0, all 13 shots looked at; 0.003 ms a health or power event | A fight, a vehicle, retail |
 | 18 (Paladin's first, qf625) | 2026-12-27 | themestwo paladinpet paladin paladintile, forever (level 7 mage) | Q53 to Q56: 12 pass, 0 fail, errors +0, all 13 shots looked at; 0.003 ms a health or power event | A fight, a real paladin's own bar, a vehicle, retail |
 | 17 (Druid's first, qa2ef) | 2026-12-27 | themestwo druid druidtile druidpet, forever (level 7 mage) | Q50 to Q52: 12 pass, 0 fail, errors +0, all 12 shots looked at; 0.004 ms a health event, 0.005 a power event | A real druid changing form, a fight, Astral Power's third bar, retail |

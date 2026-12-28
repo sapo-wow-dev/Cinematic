@@ -1,13 +1,7 @@
-"""Themes 2.0's Warrior: a war blade round your player frame, drawn from scratch as one lit object (one height map, one
-set of lights), none of it the game's. The user's approved picture, 2026-12-26, as the layers the game needs. From the
-repo root: python Media/make_warrior_art.py
-Textures/WarriorSword.tga (1024x256) and WarriorSwordSmall.tga (512x128): the sword, with holes for the face and the two
-  bars; in the holes only the shade the ring and guard throw. The game draws a big picture small by skipping pixels, so
-  the frame takes the one nearer its size on screen (Dev/ThemesTwoWarrior.lua).
-Textures/WarriorHoles.tga (512x128): the holes in white, a hair wider: what's behind the sword is cut to it, so nothing
-  shows through it in a fade.
-Textures/WarriorFill.tga (16x64): a bar's fill, gray, tinted in the game.
-It prints the boxes in points and the fill's colors, for the Lua's numbers. Dev copy only (.pkgmeta) until its release.
+"""Themes 2.0's bar fill, every class's: Textures/WarriorFill.tga (16x64), gray, tinted in the game (Dev/ThemesTwoWarrior.lua).
+It's cut from the health bar of the first Warrior, a war blade drawn from scratch as one lit object (one height map, one set of
+lights), so that scene is still built here. The blade itself gave way to the user's own axe on 2026-12-28 (make_class_art.py).
+From the repo root: python Media/make_warrior_art.py      Dev copy only (.pkgmeta) until its release.
 """
 import math
 import os
@@ -252,27 +246,13 @@ oa = np.clip(aa + (1 - aa) * (shade + halo * (1 - shade)), 0, 1)
 out_rgb = (col * aa[..., None] + (1 - aa[..., None]) * lay(halo * (1 - shade), C(0, 0, 0))) / np.maximum(oa, 1e-4)[..., None]
 
 # The layers. S: points to a pixel here, so the face's hole is the game's own portrait (60 points, middle at 54, 49).
-S, BOX = .1203, (120, 325, 2480, 1015)
 holes = (glass | face).astype(np.float32); hs = G(holes, .7)
 dark = np.where(face, (1 - .75 * sm(HOLE * .80, HOLE, R)) * (.45 + .55 * sh), .62 + .38 * sh)
 over = 1 - np.clip(dark, 0, 1) ** (1 / 2.2)
-al = oa * (1 - hs) + over * hs
-rgb = np.clip(out_rgb, 0, 1) * (oa * (1 - hs) / np.maximum(al, 1e-4))[..., None]
-x0, y0, x1, y1 = BOX
 def tga(a, size, name):
     im = Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
-    if size: im = im.crop(BOX).resize(size, Image.LANCZOS)
     im.save(os.path.join(ROOT, 'Textures', name + '.tga'), compression=None)
-pic = np.dstack([rgb, al])
-tga(pic, (1024, 256), 'WarriorSword'); tga(pic, (512, 128), 'WarriorSwordSmall')
-wide = (nd.distance_transform_edt(holes < .5) < 7).astype(np.float32)
-tga(np.dstack([wide] * 4), (512, 128), 'WarriorHoles')
 lit = col / np.clip(dark, .05, 1)[..., None] ** (1 / 2.2)         # (the shade is in the sword's holes: not twice)
 band = lit[538:700, 1000:1600].mean(1); top = band.max(0); g = band[:, 1] / top[1]
 g = np.interp((np.arange(64) + .5) / 64 * 162, np.arange(162) + .5, g)
 tga(np.dstack([np.repeat(g[:, None], 16, 1)] * 3 + [np.ones((64, 16))]), None, 'WarriorFill')
-at = lambda x, y: (54 + (x - CX) * S, 49 + (y - CY) * S)
-print('sword', [round(v, 2) for v in at(x0, y0)], round((x1 - x0) * S, 2), round((y1 - y0) * S, 2), 'face', round(HOLE * S, 2))
-for n_, a, b in (('health', 538, 700), ('power', 716, 796)): print(n_, [round(v, 2) for v in at(860, a)], round(1040 * S, 2), round((b - a) * S, 2))
-print('name', [round(v, 2) for v in at(930, 487)], 'level', [round(v, 2) for v in at(LX, LY - 2)])
-print('fill', top.round(3), lit[730:780, 900:1200].mean((0, 1)).round(3), 'empty', col[600:640, 1780:1860].mean((0, 1)).round(3))

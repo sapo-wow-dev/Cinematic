@@ -39,8 +39,9 @@ ignore:
   - Textures/CursorTestRed.tga
   - Textures/HonorLeavesMask.tga
   - Textures/HonorHoleMask.tga
-  - Textures/WarriorSword.tga
-  - Textures/WarriorSwordSmall.tga
+  - Textures/WarriorFrame.tga
+  - Textures/WarriorFrameSmall.tga
+  - Textures/WarriorFrameTiny.tga
   - Textures/WarriorHoles.tga
   - Textures/WarriorFill.tga
   - Textures/WarlockFrame.tga
@@ -63,6 +64,18 @@ ignore:
   - Textures/HunterFrameSmall.tga
   - Textures/HunterFrameTiny.tga
   - Textures/HunterHoles.tga
+  - Textures/ShamanFrame.tga
+  - Textures/ShamanFrameSmall.tga
+  - Textures/ShamanFrameTiny.tga
+  - Textures/ShamanHoles.tga
+  - Textures/RogueFrame.tga
+  - Textures/RogueFrameSmall.tga
+  - Textures/RogueFrameTiny.tga
+  - Textures/RogueHoles.tga
+  - Textures/PriestFrame.tga
+  - Textures/PriestFrameSmall.tga
+  - Textures/PriestFrameTiny.tga
+  - Textures/PriestHoles.tga
   # (Vitals Vision's old sprites: only make_wind_guide.py reads them now)
   - Textures/LowHealth/Effects.tga
   # (Vitals edges no theme or edge list names: only make_lowhealth.py made them.

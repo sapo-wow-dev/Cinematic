@@ -1,12 +1,14 @@
--- Themes 2.0, your own player frame drawn whole for a class: the Warrior (the user's pick, 2026-12-26), an old war blade
--- with your face in the guard's ring; the Warlock (2026-12-27), a horned skull over the ring and a demon's wing under it;
+-- Themes 2.0, your own player frame drawn whole for a class: the Warrior (2026-12-28, the user's own design, in place of
+-- an old war blade), a great axe with your face in its ring; the Warlock (2026-12-27), a horned skull over the ring and a demon's wing under it;
 -- the Druid (2026-12-27), old oak, antlers and vines, the moon over your face and your level in the sun;
 -- the Paladin (2026-12-27), a steel lion over the ring, two swords behind it, old gold and indigo cloth;
 -- the Mage (2026-12-27, the user's own design), a staff lying down: a crystal and gold claws round the ring, a forked end;
--- the Hunter (2026-12-28, the user's own design), a drawn bow with fangs in its ring, the bars its arrow.
+-- the Hunter (2026-12-28, the user's own design), a drawn bow with fangs in its ring, the bars its arrow;
+-- the Shaman, the Rogue and the Priest (2026-12-28, the user's own designs): standing rocks and a wolf's head; a hood and a
+-- poisoned blade; a halo, two wings and a staff.
 -- Your name is on the metal or wood, health and power are set into it. Only yours: target, pet and party stay the game's,
 -- but the Warlock's pet frame takes its violet: the game's own metal, gray and tinted.
--- The art is our own (Media/make_warrior_art.py, make_warlock_art.py, make_druid_art.py, make_paladin_art.py,
+-- The art is our own (Media/make_class_art.py for the last four, make_warrior_art.py for the bars' fill, make_warlock_art.py, make_druid_art.py, make_paladin_art.py,
 -- make_mage_art.py, make_hunter_art.py), not the game's.
 --
 -- The picture lies over the face and bars, with holes for them; what's behind is cut to the holes (one mask), so nothing
@@ -27,10 +29,10 @@ local GOLD = { 1, 0.87, 0.45 }
 -- pictures: the art at each size, the first whose { from this many pixels wide on screen, file } fits. tile: the page's small one.
 -- name: x, y of its left middle, and how wide it may be (112 without).
 local WARRIOR = {
-	key = "warrior", art = { -3.74, 8.1, 283.91, 83.01 }, holes = "WarriorHoles",
-	pictures = { { 600, "WarriorSword" }, { 0, "WarriorSwordSmall" } },
-	face = 28.39, health = { 85.28, 33.72, 125.11, 19.49 }, power = { 85.28, 55.14, 125.11, 9.62 },
-	name = { 93.7, 27.6 }, level = { 30.4, 73.8 }, tile = { scale = 0.91, x = -40, y = -8 },
+	key = "warrior", art = { 2.05, -18.99, 227.64, 136.43 }, holes = "WarriorHoles",
+	pictures = { { 600, "WarriorFrame" }, { 300, "WarriorFrameSmall" }, { 0, "WarriorFrameTiny" } },
+	face = 28.3, health = { 86.74, 33.69, 123.53, 19.42 }, power = { 86.89, 55.75, 123.53, 9.01 },
+	name = { 93.2, 24.5, 81 }, level = { 29.22, 73.54 }, tile = { scale = 0.78, x = -3.9, y = -19.5 },
 }
 local WARLOCK = {
 	key = "warlock", art = { -4.95, -1.41, 221.35, 110.68 }, holes = "WarlockHoles",
@@ -66,6 +68,27 @@ local HUNTER = {
 	pictures = { { 600, "HunterFrame" }, { 300, "HunterFrameSmall" }, { 0, "HunterFrameTiny" } },
 	face = 28.3, health = { 88.6, 34, 116.07, 19.11 }, power = { 88.29, 55.13, 103.8, 9.79 },
 	name = { 88.89, 25.78, 99 }, level = { 29.22, 73.54 }, tile = { scale = 0.89, x = -16, y = -6.5 },
+}
+-- (Its name strip is short: it ends at the rope round the log.)
+local SHAMAN = {
+	key = "shaman", art = { 1.9, -18.52, 226.71, 136.59 }, holes = "ShamanHoles",
+	pictures = { { 600, "ShamanFrame" }, { 300, "ShamanFrameSmall" }, { 0, "ShamanFrameTiny" } },
+	face = 28.7, health = { 86.74, 33.69, 123.53, 19.42 }, power = { 89.07, 55.6, 121.05, 10.1 },
+	name = { 90.3, 22.8, 68 }, level = { 29.22, 73.54 }, tile = { scale = 0.78, x = -3.3, y = -19 },
+}
+-- (The tallest: its hood stands 22 points over the game's frame's top.)
+local ROGUE = {
+	key = "rogue", art = { -5.25, -22.87, 234.17, 145.91 }, holes = "RogueHoles",
+	pictures = { { 600, "RogueFrame" }, { 300, "RogueFrameSmall" }, { 0, "RogueFrameTiny" } },
+	face = 28.4, health = { 88.29, 33.53, 118.72, 19.89 }, power = { 96.68, 55.13, 102.56, 9.79 },
+	name = { 90.7, 28.15, 95 }, level = { 29.22, 73.54 }, tile = { scale = 0.73, x = 7.8, y = -23.4 },
+}
+-- (Its bars are the shortest; the staff under them ends in a spear, over where a pet frame's top is.)
+local PRIEST = {
+	key = "priest", art = { -5.56, -13.7, 233.55, 134.88 }, holes = "PriestHoles",
+	pictures = { { 600, "PriestFrame" }, { 300, "PriestFrameSmall" }, { 0, "PriestFrameTiny" } },
+	face = 28.3, health = { 87.98, 34.0, 103.8, 19.11 }, power = { 88.14, 55.6, 92.77, 9.32 },
+	name = { 91.1, 26.05, 79 }, level = { 29.22, 73.54 }, tile = { scale = 0.79, x = -0.7, y = -14.2 },
 }
 
 local Honor = ns.ThemesTwoHonor
@@ -246,3 +269,4 @@ end
 ns.ThemesTwoWarrior, ns.ThemesTwoWarlock = Make(WARRIOR), Make(WARLOCK)
 ns.ThemesTwoDruid, ns.ThemesTwoPaladin = Make(DRUID), Make(PALADIN)
 ns.ThemesTwoMage, ns.ThemesTwoHunter = Make(MAGE), Make(HUNTER)
+ns.ThemesTwoShaman, ns.ThemesTwoRogue, ns.ThemesTwoPriest = Make(SHAMAN), Make(ROGUE), Make(PRIEST)
