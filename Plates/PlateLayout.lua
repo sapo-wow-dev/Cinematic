@@ -326,6 +326,31 @@ local function Dirty(plate)
 	end
 end
 
+-- A real plate's name won't say where it is ("Can't measure restricted regions"), so where it hangs now is
+-- kept as it's set, by the game or by us: t.now = { { point, relative, relativePoint, x, y }, ... }, whole
+-- (t.nowWhole) once its points were cleared under our watch. t.moved: set since SpanName (below) last put it.
+-- Its tables are filled again, not made anew (as own.spare, Watch). Name width did nothing on real plates
+-- without it, only on the preview's copy, which reads (the user 2026-12-28, 80% drawn at the whole bar).
+local spanning = false
+local function NoteCleared(t)
+	local now, spare = t.now, t.nowSpare
+	for i = #now, 1, -1 do
+		spare[#spare + 1] = now[i]
+		now[i] = nil
+	end
+	t.nowWhole = true
+	if not spanning then t.moved = true end
+end
+local function NotePoint(t, frame, point, ...)
+	local now, at = t.now, nil
+	for i = 1, #now do
+		if now[i][1] == point then at = i end
+	end
+	local anchor = Anchor(frame, point, at and now[at] or table.remove(t.nowSpare) or {}, ...)
+	if not anchor then t.nowWhole = false elseif not at then now[#now + 1] = anchor end
+	if not spanning then t.moved = true end
+end
+
 -- Watches a part's frame: its anchors and scale as the game sets them.
 local function Watch(frame, plate)
 	local t = track[frame]
@@ -339,8 +364,9 @@ local function Watch(frame, plate)
 	-- part: the anchors' tables are kept and filled again (own.spare) rather than made each time. Turning
 	-- in Stormwind, plates coming and going 35-72 a second, the layout loop made 180 KB a second, run qfb78.)
 	hooksecurefunc(frame, "ClearAllPoints", function(self)
-		if busy then return end
 		local own = track[self]
+		if own.now then NoteCleared(own) end
+		if busy then return end
 		local list = own.anchors
 		if list then
 			own.spare = own.spare or {}
@@ -355,8 +381,9 @@ local function Watch(frame, plate)
 		Dirty(own.plate)
 	end)
 	hooksecurefunc(frame, "SetPoint", function(self, point, ...)
-		if busy then return end
 		local own = track[self]
+		if own.now then NotePoint(own, self, point, ...) end
+		if busy then return end
 		own.anchors = own.anchors or {}
 		local list = own.anchors
 		local at
@@ -850,16 +877,56 @@ local aligned = setmetatable({}, { __mode = "k" })
 -- twice: "name alignment not working". The test's style hung it by both sides; Classic doesn't.)
 -- cutL, cutR: how far in from the bar's left and right ends (a name width under the whole bar, by its
 -- alignment: NameCut, below); with neither, a name hung by both sides is left as it is.
-local function SpanName(name, on, cutL, cutR)
-	if on then
+-- Where a name hangs now: read off it (a copy's), else as kept (a real plate's: NoteCleared, NotePoint), else,
+-- the game not heard placing it yet, as the recipe has it. Kept ones are filled again later: copy them.
+local function NameAnchors(name, unitFrame)
+	local t = track[name]
+	if not (t and t.unreadable) then
 		local now = ReadAnchors(name)
+		if now or not (t and t.now) then return now end
+		t.unreadable = true
+	end
+	if t.nowWhole then return t.now end
+	return Seed(name, "name", unitFrame, t) and t.anchors or nil
+end
+-- (Kept anchors copied into a list of ours, made once.)
+local function Filled(into, from)
+	into = into or {}
+	for i = #into, #from + 1, -1 do into[i] = nil end
+	for i = 1, #from do
+		local a, b = into[i] or {}, from[i]
+		a[1], a[2], a[3], a[4], a[5] = b[1], b[2], b[3], b[4], b[5]
+		into[i] = a
+	end
+	return into
+end
+local function Upright(at) return (at:gsub("LEFT", ""):gsub("RIGHT", "")) end
+local function Side(at, side) return (at == "" or at == "CENTER") and side or at .. side end
+local function HangAcross(name, v, rel, rv, left, right, y)
+	name:ClearAllPoints()
+	name:SetPoint(Side(v, "LEFT"), rel, Side(rv, "LEFT"), left, y)
+	name:SetPoint(Side(v, "RIGHT"), rel, Side(rv, "RIGHT"), right, y)
+end
+local function HangBack(name, points)
+	name:ClearAllPoints()
+	for _, p in ipairs(points) do name:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+end
+local function SpanName(name, on, cutL, cutR, unitFrame)
+	if on then
+		local t = track[name]
+		local kept = t and t.unreadable
+		-- (Still where this put it, for the same cut: nothing to do.)
+		if kept and not t.moved and spanned[name] and t.cutL == cutL and t.cutR == cutR then return end
+		local now = NameAnchors(name, unitFrame)
 		if not now then return end
+		kept = t and t.unreadable
+		local wantL, wantR = cutL, cutR
 		local points = now
 		if spanSet[name] and spanned[name] and SamePoints(now, spanSet[name]) then points = spanned[name] end
 		local cut = (cutL or 0) > 0 or (cutR or 0) > 0
 		if #points ~= 1 and not cut then
 			-- (Hung by both sides, no width now: the game's back if it was cut before.)
-			if spanned[name] and points == spanned[name] then return SpanName(name, false) end
+			if spanned[name] and points == spanned[name] then return SpanName(name, false, nil, nil, unitFrame) end
 			return
 		end
 		local p = points[1]
@@ -870,7 +937,6 @@ local function SpanName(name, on, cutL, cutR)
 		if type(rel) == "table" and rel.healthBar then rel = rel.healthBar end
 		-- (Its height from its first point; its sides' own insets kept where they're on that bar (Name in bar's
 		-- 4 in), else none.)
-		local function Upright(at) return (at:gsub("LEFT", ""):gsub("RIGHT", "")) end
 		local v, rv = Upright(point), Upright(relPoint)
 		if #points == 1 and (point:find("LEFT") or point:find("RIGHT")) and not cut then return end
 		local baseL, baseR = 0, 0
@@ -880,7 +946,6 @@ local function SpanName(name, on, cutL, cutR)
 			if eachRel == rel and each[1]:find("LEFT") then baseL = each[4] end
 			if eachRel == rel and each[1]:find("RIGHT") then baseR = each[4] end
 		end
-		local function Side(at, side) return (at == "" or at == "CENTER") and side or at .. side end
 		-- (The insets it has already count toward the cut: the width is a share of the whole bar. Run q213b: Name in
 		-- bar's 4 each side on top of the cut, 90% came out 86%.)
 		local total = (cutL or 0) + (cutR or 0)
@@ -888,31 +953,27 @@ local function SpanName(name, on, cutL, cutR)
 			local keep = math.max(0, total - (baseL - baseR)) / total
 			cutL, cutR = (cutL or 0) * keep, (cutR or 0) * keep
 		end
-		if points == now then spanned[name] = now end
-		local set = {
-			{ Side(v, "LEFT"), rel, Side(rv, "LEFT"), baseL + (cutL or 0), p[5] },
-			{ Side(v, "RIGHT"), rel, Side(rv, "RIGHT"), baseR - (cutR or 0), p[5] },
-		}
-		busy = true
-		pcall(function()
-			name:ClearAllPoints()
-			for _, each in ipairs(set) do name:SetPoint(each[1], each[2], each[3], each[4], each[5]) end
-		end)
-		busy = false
-		spanSet[name] = ReadAnchors(name)
+		local y = p[5]
+		if points == now then spanned[name] = kept and Filled(spanned[name], now) or now end
+		busy, spanning = true, true
+		pcall(HangAcross, name, v, rel, rv, baseL + (cutL or 0), baseR - (cutR or 0), y)
+		busy, spanning = false, false
+		if kept then
+			spanSet[name] = Filled(spanSet[name], t.now)
+			t.moved, t.cutL, t.cutR = false, wantL, wantR
+		else
+			spanSet[name] = ReadAnchors(name)
+		end
 	elseif spanned[name] then
 		local set, points = spanSet[name], spanned[name]
 		spanSet[name], spanned[name] = nil, nil
 		-- (Only while it's still where this put it. Placed since, by the layout (into the bar or back out of it)
 		-- or the game, that's its place now: the kept one put Name in bar's back after Cinematic's theme was
 		-- left, and took a name just put in the bar out of it. 2026-12-24.)
-		local now = set and ReadAnchors(name)
+		local now = set and NameAnchors(name, unitFrame)
 		if now and not SamePoints(now, set) then return end
 		busy = true
-		pcall(function()
-			name:ClearAllPoints()
-			for _, p in ipairs(points) do name:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
-		end)
+		pcall(HangBack, name, points)
 		busy = false
 	end
 end
@@ -947,7 +1008,7 @@ local function AlignName(unitFrame, align, spanToo, width, plate)
 	-- (A plate that shows only the name: none of it, nor stretched for the debuffs, which it doesn't show.)
 	if ShowsOnlyName(plate, unitFrame) then want, cutL, cutR, spanToo = nil, 0, 0, false end
 	if (want or cutL > 0 or cutR > 0) and ns.PlateNameCentred and ns.PlateNameCentred(name) then want, cutL, cutR = nil, 0, 0 end
-	SpanName(name, want ~= nil or spanToo == true or cutL > 0 or cutR > 0, cutL, cutR)
+	SpanName(name, want ~= nil or spanToo == true or cutL > 0 or cutR > 0, cutL, cutR, unitFrame)
 	if want then
 		local now = name:GetJustifyH()
 		if aligned[name] == nil then aligned[name] = now or "CENTER" end
@@ -1142,6 +1203,8 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 			local frame = Field(unitFrame, part.path)
 			if frame and frame.ClearAllPoints then
 				local t = Watch(frame, plate)
+				-- (A real plate's name: where it hangs kept from here on, NoteCleared.)
+				if part.key == "name" and not t.now and not plate.gameCopy then t.now, t.nowSpare = {}, {} end
 				local p = parts[part.key]
 				-- (Crowd control with the level box hidden by Cinematic: where the game puts
 				-- it with no level box, right of the bar (UpdateControlAnchors), not beside

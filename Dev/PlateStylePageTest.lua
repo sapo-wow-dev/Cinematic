@@ -9,6 +9,8 @@
 --   4 keys      an arrow moves the part 1, W goes on to the game, Escape goes back, the keyboard let go (PASS/FAIL)
 --   5 live      your target's real plate: its kind's own height, width and cast bar height measured before,
 --               on and after Undo; whether this client's plates take a width at all; Target's mark (shots)
+--   width       your target's real plate: its name at 100%, 80% and 50% of the bar, left, center and right, in the bar
+--               and above it: the share it's set to (PASS/FAIL), a shot of each (what the game drew)
 --   6 cost      ms the page takes to be made, each view's first and later draws, one setting's change
 -- Hands off but for step 5's target. Your settings are kept first and put back at the end.
 -- Into CinematicDB.plateStylePageTestLog. Dev copy only.
@@ -529,6 +531,56 @@ ns.TestKit.Define({
 				now = function() return entry and GetCVar(entry.cvar) end,
 				bar = function() return entry and P.TickNow("plateGameThreatBar") end,
 			})
+		end },
+		{ key = "width", title = "the name's Width and Alignment on your target's real plate",
+			proven = "platestyle q4d1c: the game's own width of the name 165.8 of 207.5 at 80%, 104.2 at 50%, the shots right", run = function(r)
+			if not Steps.Need(r, "enemyTarget") then return end
+			KeepYours(r)
+			local P = Open(r)
+			if not P then return end
+			if ns.isRetail then return r:Skip("no name Width on this client") end
+			ns.db.handlePlates, ns.db.handlePlateStyle, ns.db.plateLayout = true, true, true
+			Redraw()
+			local plate = C_NamePlate.GetNamePlateForUnit("target")
+			local unitFrame = plate and plate.UnitFrame
+			local name = unitFrame and unitFrame.name
+			if not name then return r:Skip("your target has no nameplate") end
+			ns.TestKit.CloseSettings() -- (off the plate, for the shots)
+			local kind = ns.PlateLayoutKindOf("target")
+			local bar = ns.PlateSeenBarWidth(plate)
+			local drawn = PlateNow().wide
+			r:Log(("  a %s plate, the bar %s wide by the game's numbers, %s read"):format(tostring(kind), tostring(bar), tostring(drawn)))
+			if bar and drawn then
+				r:Verdict(math.abs(bar - drawn) < 1, ("the bar's width the share is taken of: %.1f, drawn %.1f"):format(bar, drawn))
+			end
+			-- (Big letters: any name is too long for half the bar.)
+			P.Write("test", { { P.At(kind, "look:LookTextSize"), 2 } })
+			for _, each in ipairs({ { true, 1, "center" }, { true, 0.8, "center" }, { true, 0.5, "center" }, { true, 0.5, "left" },
+				{ true, 0.5, "right" }, { false, 0.8, "center" } }) do
+				local inbar, width, align = each[1], each[2], each[3]
+				P.Write("test", { { P.At(kind, "layout:name.inbar"), inbar or nil }, { P.At(kind, "layout:name.width"), width },
+					{ P.At(kind, "layout:name.align"), align } })
+				r:Sleep(0.6)
+				local label = ("name %s, Width %d%%, %s"):format(inbar and "in the bar" or "above the bar", width * 100, align)
+				local t = ns.plateLayoutInner.track[name]
+				local left, right
+				for _, p in ipairs(t and t.now or {}) do
+					if p[1]:find("LEFT") then left = p[4] elseif p[1]:find("RIGHT") then right = p[4] end
+				end
+				local share = bar and left and right and (bar - left + right) / bar
+				if width < 1 then
+					r:Verdict(share ~= nil and math.abs(share - width) < 0.01, ("%s: set to %s of the bar (%s in, %s in)"):format(label,
+						share and ("%.0f%%"):format(share * 100) or "nothing", tostring(left), tostring(right)))
+				end
+				-- (The name's place can't be read on a real plate, its width can: q4d1c.)
+				local ok, wide = pcall(name.GetWidth, name)
+				wide = ok and Steps.Num(wide)
+				if bar and wide and width < 1 then
+					r:Verdict(math.abs(wide / bar - width) < 0.01, ("%s: the game has it %.1f wide, %.0f%% of the bar"):format(label, wide, wide / bar * 100))
+				end
+				r:Fields(label, { width = function() return name:GetWidth() end, cut = function() return name:IsTruncated() end })
+				r:Shot(label)
+			end
 		end },
 		{ key = "cost", title = "what the page costs", handsOff = true, run = function(r)
 			KeepYours(r)

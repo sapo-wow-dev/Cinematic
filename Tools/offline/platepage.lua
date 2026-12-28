@@ -459,7 +459,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		ns.PadTestBox, ns.PadTestBoxHide = function() end, function() end
 		ns.IsCineModeOn = function() return false end
 		ns.HandleSlash("debug platestyle")
-		local log, done
+		local log, done, target
 		for _ = 1, 20000 do
 			now = now + 0.05
 			for i = #timers, 1, -1 do
@@ -477,6 +477,21 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			-- (No plate and no target here: the live step left out, as its button would.)
 			local run = ns.TestKit.Running and ns.TestKit.Running()
 			if run and run.waiting and run.step and run.step.key == "live" then run:SkipStep() end
+			-- (The width step gets a target: a plate whose name won't say where it is, as a real one's.)
+			if run and run.waiting and run.step and run.step.key == "width" and not target then
+				target = ns.MakeGamePlate(UIParent)
+				target:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+				ns.GamePlateReady(target)
+				target.UnitFrame, target.gameCopy = target.gameCopy, nil
+				target.UnitFrame.unit = "target"
+				target.UnitFrame.HealthBarsContainer.healthBar.GetWidth = function() return 207.5 end -- (the game's, run q5557)
+				local function Refuse() error("Can't measure restricted regions") end
+				target.UnitFrame.name.GetPoint, target.UnitFrame.name.GetNumPoints = Refuse, Refuse
+				C_NamePlate.GetNamePlateForUnit = function(unit) return unit == "target" and target or nil end
+				C_NamePlate.GetNamePlates = function() return { target } end
+				UnitExists = function(unit) return unit == "target" end
+				UnitCanAttack = function() return true end
+			end
 		end
 		for _, line in ipairs(log or {}) do
 			if line:find("verdict", 1, true) or line:find("DONE", 1, true) or line:find("rror", 1, true) or line:find("put back", 1, true) then print("  | " .. line:sub(1, 260)) end

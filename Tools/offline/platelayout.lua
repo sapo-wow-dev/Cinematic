@@ -125,6 +125,7 @@ local function Field(root, path)
 	for name in path:gmatch("[^.]+") do value = value and value[name] end
 	return value
 end
+local classicNames = false -- (the game's Classic style: a name hung by one middle point)
 local function BuildUnitFrame(plate, live)
 	local uf = New(plate)
 	uf:SetAllPoints(plate)
@@ -188,8 +189,12 @@ local function BuildUnitFrame(plate, live)
 		hbc.healthBar:ClearAllPoints()
 		hbc.healthBar:SetPoint("TOPLEFT", hbc, "TOPLEFT", 0, 0)
 		hbc.healthBar:SetPoint("BOTTOMRIGHT", hbc, "BOTTOMRIGHT", 0, 0)
-		self.name:SetPoint("BOTTOMLEFT", hbc, "TOPLEFT", 0, 2)
-		self.name:SetPoint("RIGHT", hbc, "RIGHT", 0, 0)
+		if classicNames then
+			self.name:SetPoint("BOTTOM", hbc, "TOP", 0, 2)
+		else
+			self.name:SetPoint("BOTTOMLEFT", hbc, "TOPLEFT", 0, 2)
+			self.name:SetPoint("RIGHT", hbc, "RIGHT", 0, 0)
+		end
 		self.RaidTargetFrame:ClearAllPoints()
 		self.RaidTargetFrame:SetPoint("RIGHT", hbc, "LEFT", 0, 0)
 		self.AurasFrame.DebuffListFrame:SetPoint("BOTTOM", self.name, "TOP", 0, 4)
@@ -1004,6 +1009,123 @@ do
 	local count = 0
 	for _ in pairs(looks) do count = count + 1 end
 	Check("name setups: they do differ, or the four above prove nothing", count >= 8, count)
+	C_NamePlate.GetNamePlateSize, _G.NamePlateSetupOptions = wasSize, wasOptions
+end
+
+-- The same on a real plate, which won't say where its name is: every setup drawn as the preview draws it. (The
+-- user 2026-12-28: Name width 80%, the preview 80% wide, the real plate's name still the whole bar. The checks
+-- above only had copies, which read.)
+do
+	local wasSize, wasOptions, wasData, wasLive = C_NamePlate.GetNamePlateSize, _G.NamePlateSetupOptions,
+		ns.db.plateLayoutData, live
+	C_NamePlate.GetNamePlateSize = function() return 237.5, 85 end
+	_G.NamePlateSetupOptions = { insetWidth = 12 }
+	ns.db.plateLayout, ns.db.styleGeneral = true, nil
+	local SETUPS = {
+		{ "game" }, { "bar", { inbar = true } }, { "width 80", { width = 0.8 } }, { "width 50", { width = 0.5 } },
+		{ "bar+80", { inbar = true, width = 0.8 } }, { "bar+50", { inbar = true, width = 0.5 } },
+		{ "left", { align = "left" } }, { "center", { align = "center" } }, { "right", { align = "right" } },
+		{ "left+80", { align = "left", width = 0.8 } }, { "bar+right+80", { inbar = true, align = "right", width = 0.8 } },
+	}
+	local function Just(uf)
+		uf.name.justify = "CENTER"
+		uf.name.GetJustifyH = function(self) return self.justify end
+		uf.name.SetJustifyH = function(self, how) self.justify = how end
+		return uf
+	end
+	local function Copy()
+		local plate = ns.MakeGamePlate(UIParent)
+		plate:SetPoint("CENTER", UIParent, "BOTTOMLEFT", 500, 400)
+		ns.GamePlateReady(plate)
+		return plate, Just(plate.gameCopy)
+	end
+	local function Real()
+		local plate = MakePlate(true, 500)
+		live = { plate }
+		return plate, Just(plate.UnitFrame)
+	end
+	local function PutReal(setup)
+		ns.db.plateLayoutData = { all = { parts = { name = setup[2] } } }
+		ns.PlateLayoutChanged()
+		ns.plateLayoutInner.Flush()
+	end
+	local function Where(uf)
+		local l, r, b, top = uf.name:Rect()
+		return ("%.1f %.1f %.1f %.1f %s"):format(l, r, b, top, uf.name.justify)
+	end
+	local function Share(uf)
+		local l, r = uf.name:Rect()
+		local bl, br = uf.HealthBarsContainer.healthBar:Rect()
+		return (r - l) / (br - bl)
+	end
+	for _, classic in ipairs({ false, true }) do
+		classicNames = classic
+		local style = classic and "Classic" or "both sides"
+		assert(loadfile("Plates/PlateLayout.lua"))("Cinematic", ns) -- (its recipe read again, in this style)
+		local want = {}
+		for i, setup in ipairs(SETUPS) do
+			local plate, uf = Copy()
+			ns.PlateLayoutApply(plate, setup[2] and { parts = { name = setup[2] } } or false)
+			want[i] = Where(uf)
+		end
+		local shares = {}
+		for _, i in ipairs({ 3, 4, 5, 6, 10, 11 }) do
+			local _, uf = Real()
+			PutReal(SETUPS[i])
+			shares[#shares + 1] = ("%s %.0f%%"):format(SETUPS[i][1], Share(uf) * 100)
+			if not Near(Share(uf), SETUPS[i][2].width) then shares.bad = true end
+		end
+		Check(("a real plate's name (%s): its Width's share of the bar"):format(style), not shares.bad, table.concat(shares, ", "))
+		local wrong, tried = {}, 0
+		for _, again in ipairs({ false, true }) do
+			for f, from in ipairs(SETUPS) do
+				for t, to in ipairs(SETUPS) do
+					local _, uf = Real()
+					PutReal(from)
+					if again then uf:UpdateAnchors() ns.plateLayoutInner.Flush() end
+					local first = Where(uf)
+					PutReal(to)
+					if again then uf:UpdateAnchors() ns.plateLayoutInner.Flush() end
+					tried = tried + 1
+					if first ~= want[f] or Where(uf) ~= want[t] then
+						wrong[#wrong + 1] = ("%s to %s%s: %s, not %s"):format(from[1], to[1], again and " (laid out again)" or "",
+							Where(uf), want[t])
+					end
+				end
+			end
+		end
+		Check(("a real plate's name (%s), any setup to any other: as the preview has it"):format(style), #wrong == 0,
+			#wrong == 0 and tried or #wrong .. " of " .. tried .. " wrong; " .. table.concat(wrong, "; ", 1, math.min(4, #wrong)))
+		-- What it costs: the game laying the plate out again (turning in a crowd), and an apply with nothing changed.
+		local function Made(fn)
+			collectgarbage("collect")
+			collectgarbage("stop")
+			local kb0 = collectgarbage("count")
+			for _ = 1, 50 do fn() end
+			local kb = collectgarbage("count") - kb0
+			collectgarbage("restart")
+			return kb / 50
+		end
+		PutReal(SETUPS[1])
+		local plain = MakePlate(true, 900).UnitFrame
+		local bare = Made(function() plain:UpdateAnchors() end)
+		local real, uf = Real()
+		PutReal(SETUPS[2])
+		local barOnly = Made(function() uf:UpdateAnchors() end) - bare
+		PutReal(SETUPS[5])
+		local narrowed = Made(function() uf:UpdateAnchors() end) - bare
+		Check(("a real plate laid out again (%s): the width's garbage, KB a pass"):format(style), narrowed - barOnly < 1,
+			("%.2f in the bar, %.2f with its width"):format(barOnly, narrowed))
+		local sets = 0
+		local SetPoint = uf.name.SetPoint
+		uf.name.SetPoint = function(...) sets = sets + 1 return SetPoint(...) end
+		for _ = 1, 10 do ns.PlateLayoutApply(real, ns.db.plateLayoutData.all) end
+		Check(("a real plate (%s), nothing changed: its name left alone"):format(style), sets == 0, sets)
+		Check(("a real plate (%s): still 80%%"):format(style), Near(Share(uf), 0.8), Share(uf))
+	end
+	classicNames = false
+	live = wasLive
+	ns.db.plateLayoutData = wasData
 	C_NamePlate.GetNamePlateSize, _G.NamePlateSetupOptions = wasSize, wasOptions
 end
 
