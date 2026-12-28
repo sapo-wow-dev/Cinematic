@@ -26,6 +26,7 @@ end
 
 local function Go(unit, goal)
 	goals[unit] = goal
+	if not frame:GetScript("OnUpdate") then levels[unit] = goal end -- (its fades stopped by errors: at once then)
 	if levels[unit] ~= goal then frame:Show() end
 end
 
@@ -113,7 +114,7 @@ frame:SetScript("OnEvent", function(_, event, unit)
 end)
 
 local since = 0
-frame:SetScript("OnUpdate", ns.Profiled("Fighting plates fade", function(_, elapsed)
+ns.SetOnUpdate(frame, ns.Profiled("Fighting plates fade", function(_, elapsed)
 	since = since + elapsed
 	if since < STEP then return end
 	elapsed, since = since, 0
@@ -129,7 +130,10 @@ frame:SetScript("OnUpdate", ns.Profiled("Fighting plates fade", function(_, elap
 		end
 	end
 	if not fading then frame:Hide() end
-end))
+end), function() -- (stopped by errors, or with Cinematic: no plate left halfway)
+	for unit in pairs(levels) do levels[unit] = goals[unit] end
+	frame:Hide()
+end)
 
 -- (For the tests: what a plate is at and going to.)
 function F.State(unit) return levels[unit], goals[unit], on, frame:IsShown(), ticking end
