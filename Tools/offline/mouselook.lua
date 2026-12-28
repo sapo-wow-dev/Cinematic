@@ -66,10 +66,16 @@ ns.SetOnUpdate = function(frame, fn, ...)
 	end
 	return SetOnUpdate(frame, fn, ...)
 end
+local timers = {}
+C_Timer.After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end
 local function Run(seconds)
 	local stop = now + seconds
 	while now < stop do
 		now = now + 0.02
+		for i = #timers, 1, -1 do
+			local timer = timers[i]
+			if timer.at <= now then table.remove(timers, i) timer.fn() end
+		end
 		if tick then tick(0.02) end
 	end
 end
@@ -353,8 +359,83 @@ Check("the slider moved: the cursor with it", cvars.CursorCenteredYPos == "0.700
 wow.Fire("PLAYER_LOGOUT")
 Check("logout or /reload: all your settings back", AllYours())
 Reset()
+Run(0.2) -- (the cursor made anew: another size for 0.1 s, "fresh" below)
 Check("key off: all your settings back", AllYours())
 db.mouseLookHeight, db.mouseLookBig = 0, false
+
+-- The cursor made anew after a centered turning (run q92fe: clicks on the world landed beside the drawn tip till the size
+-- was written). sizes: each size written, in order.
+do
+	local sizes, SetWas = {}, SetCVar
+	SetCVar = function(name, value, ...)
+		if name == "cursorSizePreferred" then sizes[#sizes + 1] = tostring(value) end
+		return SetWas(name, value, ...)
+	end
+	local function Sizes() local all = table.concat(sizes, " ") sizes = {} return all end
+	db.mouseLookClicks = "left"
+	Run(0.5)
+	Key()
+	Run(0.3)
+	sizes = {}
+	Run(1)
+	Check("fresh: nothing written while it turns", Sizes() == "")
+	Key()
+	Run(0.3)
+	local all = Sizes()
+	Check("fresh: key off: another size, then yours, nothing kept", all == "0 -1" and AllYours()
+		and db.savedCVars.cursorSizePreferred == nil, all)
+	Key()
+	popup = true
+	Run(0.4)
+	all = Sizes()
+	Check("fresh: let go for a window: the same", all == "0 -1", all)
+	looking = true
+	down.RightButton = true
+	Run(0.2)
+	Check("fresh: your own right-drag then: nothing while it's held", Sizes() == "")
+	down.RightButton, looking = false, false
+	wow.Fire("GLOBAL_MOUSE_UP", "RightButton")
+	Run(0.3)
+	all = Sizes()
+	Check("fresh: ...and again as it ends", all == "0 -1", all)
+	popup = false
+	Run(0.2)
+	fight = true
+	Key()
+	Run(0.3)
+	all = Sizes()
+	Check("fresh: key off in a fight: the same", all == "0 -1", all)
+	fight = false
+	wow.Fire("PLAYER_REGEN_ENABLED")
+	Run(0.3)
+	Sizes()
+	db.mouseLookBig = true
+	Key()
+	popup = true
+	Run(0.4)
+	all = Sizes()
+	Check("fresh: Large, let go: Large again after, yours still kept", all == "2 1 2" and db.savedCVars.cursorSizePreferred == "-1", all)
+	popup = false
+	Run(0.2)
+	-- (Off and on again inside the moment.)
+	Cinematic_ToggleMouseLook()
+	Run(0.05)
+	Cinematic_ToggleMouseLook()
+	Run(0.4)
+	Check("fresh: off and on at once: Large, yours still kept", cvars.cursorSizePreferred == "2"
+		and db.savedCVars.cursorSizePreferred == "-1", cvars.cursorSizePreferred)
+	db.mouseLookBig = false
+	Key()
+	Run(0.4)
+	Check("fresh: all yours at the end", AllYours() and db.savedCVars.cursorSizePreferred == nil)
+	Sizes()
+	db.mouseLookClicks = "off"
+	Key()
+	Key()
+	Run(0.3)
+	Check("fresh: Clicks off never centers: no size written", Sizes() == "")
+	SetCVar = SetWas
+end
 
 -- Gamepad.
 db.mouseLookClicks = "pad"

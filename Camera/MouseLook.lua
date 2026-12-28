@@ -428,8 +428,46 @@ local function SpeedsBack()
 	ns.ReleaseSpeed(WHO, PITCH)
 end
 
+local CENTER, HEIGHT, SIZE = "CursorFreelookCentering", "CursorCenteredYPos", "cursorSizePreferred"
+local cursor = { center = false, height = 0, big = false }
+-- (Two sizes up from yours: -1, the game picks, counts as its smallest, 32. 4 is its biggest.)
+local function BigSize()
+	local yours = tonumber(ns.db.savedCVars[SIZE] or GetCVar(SIZE)) or 0
+	return tostring(math.min(4, math.max(0, yours) + 2))
+end
+
+-- After Mouse Look the cursor could be off: over the world a click landed 14 right of the drawn tip and 16 below it, till
+-- its size was written (rule forever.mouselook.centered-end-offset, run q92fe). What starts it isn't known: the game's own
+-- centered turning alone doesn't (q5e47). So each end writes the next size for a moment, then yours: clean four ways,
+-- q5e47. Not a secure setting, so in a fight too. Saved as ours for that moment, so a /reload in it puts yours back.
+local fresh = { waiting = false, back = false }
+local function FreshBack()
+	fresh.back = false
+	-- (Turned on again with Large in that moment: that size, yours still kept.)
+	if cursor.big then pcall(SetCVar, SIZE, BigSize()) else pcall(ns.RestoreCVar, SIZE) end
+end
+local function FreshNow()
+	fresh.waiting = false
+	if state.ours or fresh.back then return end -- (turning again: its own end does it)
+	if IsMouselooking() then -- (your right button still turns it: once that ends)
+		fresh.waiting = true
+		return C_Timer.After(0.1, FreshNow)
+	end
+	local size = tonumber(GetCVar(SIZE)) or -1
+	ns.SaveCVar(SIZE)
+	pcall(SetCVar, SIZE, tostring(size > 0 and size - 1 or size + 1))
+	fresh.back = true
+	C_Timer.After(0.1, FreshBack)
+end
+local function FreshCursor()
+	if fresh.waiting then return end
+	fresh.waiting = true
+	C_Timer.After(0, FreshNow)
+end
+
 local function Stop(why)
 	SpeedsBack()
+	if state.ours and cursor.center then FreshCursor() end
 	if state.ours and IsMouselooking() and not IsMouseButtonDown("RightButton") then MouselookStop() end
 	SetOurs(false, why)
 end
@@ -456,17 +494,10 @@ local held = nil -- the mode the left button's job is of now, or nil (the game's
 local clickHeldSaid = false -- (the fight's note said)
 
 -- The game's cursor settings we hold while it's on, yours put back: centered, how high (0: yours), bigger.
-local CENTER, HEIGHT, SIZE = "CursorFreelookCentering", "CursorCenteredYPos", "cursorSizePreferred"
-local cursor = { center = false, height = 0, big = false }
 local function HoldCursor(cvar, value)
 	if value == nil then return ns.RestoreCVar(cvar) end
 	ns.SaveCVar(cvar)
 	SetCVar(cvar, value)
-end
--- (Two sizes up from yours: -1, the game picks, counts as its smallest, 32. 4 is its biggest.)
-local function BigSize()
-	local yours = tonumber(ns.db.savedCVars[SIZE] or GetCVar(SIZE)) or 0
-	return tostring(math.min(4, math.max(0, yours) + 2))
 end
 -- How high the cursor stands (0-1): yours here, else the game's setting.
 function ns.MouseLookHeight()
@@ -520,7 +551,12 @@ local function ClickApply()
 	if center ~= cursor.center then
 		cursor.center = center
 		HoldCursor(CENTER, center and "1" or nil)
-		if center then driver:RegisterEvent("PLAYER_LOGOUT") else driver:UnregisterEvent("PLAYER_LOGOUT") end
+		if center then
+			driver:RegisterEvent("PLAYER_LOGOUT")
+		else
+			driver:UnregisterEvent("PLAYER_LOGOUT")
+			if not state.wanted then driver:UnregisterEvent("GLOBAL_MOUSE_UP") end
+		end
 	end
 	if height ~= cursor.height then
 		cursor.height = height
@@ -559,7 +595,8 @@ end)
 local Tick
 local function Run(on)
 	ns.SetOnUpdate(driver, on and Tick or nil)
-	if on then driver:RegisterEvent("GLOBAL_MOUSE_UP") else driver:UnregisterEvent("GLOBAL_MOUSE_UP") end
+	-- (Still centered, as after a key off in a fight: your right-drags are watched till it's back, ClickApply.)
+	if on then driver:RegisterEvent("GLOBAL_MOUSE_UP") elseif not cursor.center then driver:UnregisterEvent("GLOBAL_MOUSE_UP") end
 end
 
 function ns.MouseLookSet(on, quiet)
@@ -635,7 +672,11 @@ end
 
 driver:SetScript("OnEvent", function(_, event, button)
 	if event == "GLOBAL_MOUSE_UP" then
-		if button == "RightButton" then state.rightUpAt = GetTime() end
+		if button == "RightButton" then
+			state.rightUpAt = GetTime()
+			-- (Let go for a window, your own right-drag is centered too, and leaves the cursor off the same.)
+			if cursor.center and not state.ours then FreshCursor() end
+		end
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		ClickApply()
 	else

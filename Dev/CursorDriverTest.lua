@@ -733,6 +733,88 @@ local function AimBack(extra)
 	waiter:SetScript("OnEvent", function(self) self:UnregisterAllEvents() Back() end)
 end
 
+-- Where a click lands against the cursor you see (the user, 2026-12-28: "after using this mode my cursor gets offset, the
+-- cursor has to be higher to click where I want"; mouse-gamepad.md Q23). No call reads where the cursor is drawn (rule
+-- forever.mouselook.centered-height-live), so you put its tip on a cross and click: the click's own place against the
+-- cross is the offset. Over the settings window too. world: the click goes through the cross to the world, so the
+-- cursor stays the world's own (over a frame the game puts up another). Returns across, up (UI units; up below 0: the click landed lower).
+local cross
+local function CrossOff()
+	if not cross then return end
+	cross:Hide()
+	cross.ears:UnregisterAllEvents()
+	ns.SetOnUpdate(cross.ears, nil) -- (stopped with the sword up)
+end
+local function CrossClick(r, label, words, world)
+	if not cross then
+		cross = CreateFrame("Button", nil, UIParent)
+		cross:SetFrameStrata("TOOLTIP")
+		cross:SetSize(300, 300)
+		cross:SetPoint("CENTER", UIParent, "BOTTOMLEFT", UIParent:GetWidth() * 0.25, UIParent:GetHeight() * 0.4)
+		local back = cross:CreateTexture(nil, "BACKGROUND")
+		back:SetAllPoints()
+		back:SetColorTexture(0, 0, 0, 0.7)
+		for _, size in ipairs({ { 41, 1 }, { 1, 41 } }) do
+			local line = cross:CreateTexture(nil, "ARTWORK")
+			line:SetColorTexture(1, 1, 1, 1)
+			line:SetSize(size[1], size[2])
+			line:SetPoint("CENTER")
+		end
+		cross.ears = CreateFrame("Frame")
+	end
+	local Num, x, y = ns.TestSteps.Num, nil, nil
+	local function Down()
+		local scale = UIParent:GetEffectiveScale()
+		local atX, atY = GetCursorPosition()
+		atX, atY = Num(atX), Num(atY)
+		if not (atX and atY) then return end
+		atX, atY = atX / scale, atY / scale
+		-- (A click elsewhere, on the kit's box say, is not one on the cross.)
+		if math.abs(atX - UIParent:GetWidth() * 0.25) > 150 or math.abs(atY - UIParent:GetHeight() * 0.4) > 150 then return end
+		x, y = atX, atY
+	end
+	cross:EnableMouse(not world)
+	if world then
+		cross.ears:SetScript("OnEvent", function(_, _, button) if button == "LeftButton" then Down() end end)
+		cross.ears:RegisterEvent("GLOBAL_MOUSE_DOWN")
+	else
+		cross:SetScript("OnMouseDown", Down)
+	end
+	cross:Show()
+	r:WaitFor(words or "Put the TIP of the cursor on the middle of the white cross and LEFT click",
+		{ check = function() return x ~= nil end })
+	cross:SetScript("OnMouseDown", nil)
+	CrossOff()
+	if not x then return nil end
+	local dx, dy = x - UIParent:GetWidth() * 0.25, y - UIParent:GetHeight() * 0.4
+	r:Log(("cross, %s: the click landed %.1f across, %.1f up from where the tip was put; centering %s, sticky %s, height %s, size %s, hardware %s, aim picture %s"):format(
+		label, dx, dy, tostring(GetCVar("CursorFreelookCentering")), tostring(GetCVar("CursorStickyCentering")),
+		tostring(GetCVar("CursorCenteredYPos")), tostring(GetCVar("cursorSizePreferred")), tostring(GetCVar("HardwareCursor")),
+		tostring(ns.MouseLookAimCursor and ns.MouseLookAimCursor())))
+	return dx, dy
+end
+-- Your right button pressed and let go, once.
+local function RightOnce(r, words)
+	local up = false
+	cross.ears:SetScript("OnEvent", function(_, _, button) if button == "RightButton" then up = true end end)
+	cross.ears:RegisterEvent("GLOBAL_MOUSE_UP")
+	r:WaitFor(words, { check = function() return up end })
+	CrossOff()
+	r:Sleep(0.5)
+end
+-- Mouse Look on and really used: the camera turned by the mouse (or 4 s, where the facing can't be read).
+local function UseLook(r)
+	if not KeyTo(r, true) then return false end
+	local Num, start = ns.TestSteps.Num, GetTime()
+	local from = Num(GetPlayerFacing())
+	r:WaitFor("Turn the camera with the mouse, a big turn", { check = function()
+		local now = Num(GetPlayerFacing())
+		if not (from and now) then return GetTime() - start > 4 end
+		return math.abs((now - from + math.pi) % (2 * math.pi) - math.pi) > 0.7
+	end })
+	return IsMouselooking() and true or false
+end
+
 ns.TestKit.Define({
 	name = "freelook",
 	key = "freeLookTest",
@@ -762,6 +844,8 @@ ns.TestKit.Define({
 		if extra.afkStarted and ns.manualCam == "afk" then ns.manualCam = nil end
 		if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then pcall(ChatEdit_DeactivateChat, ChatEdit_GetActiveWindow()) end
 		StopLook()
+		CrossOff()
+		if extra.stickyWas then pcall(SetCVar, "CursorStickyCentering", extra.stickyWas) end
 		AimBack(extra)
 		PutSpeedsBack()
 		pcall(ns.CallCameraFunction, "MoveViewRightStop")
@@ -1674,6 +1758,166 @@ ns.TestKit.Define({
 			local _, said = r:WaitFor("Did the cursor go LOW, then HIGH, then LOW again?", { buttons = { "Yes, all", "Only the last",
 				"Never moved" } })
 			r:Verdict(said == "Yes, all", "you saw: " .. tostring(said))
+		end },
+		{ key = "padoffset", title = "does a click land where the cursor's tip is, after Mouse Look", seconds = 60,
+			proven = "q8ba8, 2026-12-28: at the Normal size, on a frame, every way of ending it within 2.5 of your first click", run = function(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			-- (Your own picks, before LookReady puts the shipped ones: the report is with them.)
+			local yours = {}
+			for _, key in ipairs({ "mouseLookHeight", "mouseLookBig", "mouseLookEffect", "mouseLookAim" }) do yours[key] = ns.db[key] end
+			local sticky = tostring(GetCVar("CursorStickyCentering"))
+			r:Keep("stickyWas", sticky)
+			r:Keep("aimCentering", tostring(GetCVar("CursorFreelookCentering")))
+			LookReady(r)
+			for key, value in pairs(yours) do r:Set(key, value) end
+			r:Set("mouseLookClicks", "pad")
+			r:Log(("yours: height %s, big %s, effect %s"):format(tostring(yours.mouseLookHeight), tostring(yours.mouseLookBig),
+				tostring(yours.mouseLookEffect)))
+			local baseX, baseY = CrossClick(r, "before any of it")
+			if not baseX then return r:Fail("no click read") end
+			-- Judged against your own first click: 6 is more than a hand's miss on a cross.
+			local function Judge(label, words)
+				local x, y = CrossClick(r, label, words)
+				if not x then return r:Fail(label .. ": no click read") end
+				r:Verdict(math.abs(x - baseX) <= 6 and math.abs(y - baseY) <= 6,
+					("%s: off by %.1f across, %.1f up against your first click"):format(label, x - baseX, y - baseY))
+			end
+			-- (The two possible cures first: an offset that stays would spoil what comes after it.)
+			pcall(SetCVar, "CursorStickyCentering", "0")
+			if not UseLook(r) then return r:Fail("Mouse Look didn't stay on: " .. tostring(ns.MouseLookBlocked())) end
+			KeyTo(r, false)
+			Judge("key off, the game's sticky centering off")
+			pcall(SetCVar, "CursorStickyCentering", sticky)
+			pcall(SetCVar, "CursorFreelookCentering", "1")
+			MouselookStart()
+			r:Prompt("Turn the camera with the mouse", nil, nil, nil, false)
+			r:Sleep(2.5)
+			StopLook()
+			r:Sleep(0.5)
+			pcall(SetCVar, "CursorFreelookCentering", "0")
+			Judge("the game's own turning, the centering put back 0.5 s after its end")
+			UseLook(r)
+			KeyTo(r, false)
+			Judge("key off, as you play")
+			UseLook(r)
+			pcall(ns.OpenOptions, "Controls")
+			r:Sleep(0.5)
+			r:Log("let go by: " .. tostring(ns.MouseLookWhy()))
+			Judge("let go for the settings window")
+			r:Set("mouseLookHeight", 0.45)
+			ns.MouseLookApply()
+			r:Sleep(0.3)
+			Judge("let go, then the height moved to 45%")
+			KeyTo(r, false) -- (first: closing the window would start it again)
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.3)
+			Judge("all off: does it stay")
+		end },
+		{ key = "padoffsetbig", title = "the same on the world: Large, the aim picture, a right click", seconds = 60, proven = "q92fe, 2026-12-28: found the offset (13-14 right, 14-17 below), the size written clears it", run = function(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			local effect = ns.db.mouseLookEffect
+			LookReady(r)
+			r:Set("mouseLookEffect", effect)
+			r:Set("mouseLookClicks", "pad")
+			local baseX, baseY = CrossClick(r, "before any of it", nil, true)
+			if not baseX then return r:Fail("no click read") end
+			local off = false
+			local function Judge(label, frame)
+				local x, y = CrossClick(r, label, nil, not frame)
+				if not x then return r:Fail(label .. ": no click read") end
+				local good = math.abs(x - baseX) <= 6 and math.abs(y - baseY) <= 6
+				off = off or not good
+				r:Verdict(good, ("%s: off by %.1f across, %.1f up against your first click"):format(label, x - baseX, y - baseY))
+			end
+			-- The aim picture (the driver's own calls: SetCursor each frame, ResetCursor at the end) and a right click.
+			if not UseLook(r) then return r:Fail("Mouse Look didn't stay on: " .. tostring(ns.MouseLookBlocked())) end
+			local down = false
+			cross.ears:SetScript("OnEvent", function(_, _, button) if button == "RightButton" then down = true end end)
+			cross.ears:RegisterEvent("GLOBAL_MOUSE_UP")
+			ns.SetOnUpdate(cross.ears, function() SetCursor("Interface\\Cursor\\Attack") end)
+			r:WaitFor("RIGHT-press once, anywhere", { check = function() return down end })
+			r:Sleep(0.5)
+			ns.SetOnUpdate(cross.ears, nil)
+			CrossOff()
+			ResetCursor()
+			KeyTo(r, false)
+			Judge("the sword shown and a right click, then the key off")
+			-- Large, as you had it at 07:40 that day.
+			r:Set("mouseLookBig", true)
+			if not UseLook(r) then return r:Fail("Mouse Look didn't stay on with Large") end
+			r:Log("Large: the setting " .. tostring(GetCVar("cursorSizePreferred")))
+			KeyTo(r, false)
+			Judge("Large, then the key off")
+			Judge("the same, on a frame", true)
+			UseLook(r)
+			r:Set("mouseLookBig", false)
+			ns.MouseLookApply()
+			r:Sleep(0.5)
+			KeyTo(r, false)
+			Judge("Large made Normal while on, then the key off")
+			if not off then return r:Log("no offset seen: the ways to clear it not tried") end
+			-- An offset: what clears it.
+			local size = tostring(GetCVar("cursorSizePreferred"))
+			ResetCursor()
+			Judge("ResetCursor")
+			pcall(SetCVar, "cursorSizePreferred", "0")
+			r:Sleep(0.3)
+			pcall(SetCVar, "cursorSizePreferred", size)
+			Judge("the size setting written again")
+		end },
+		{ key = "padoffsetfix", title = "the cursor's tip after Mouse Look, the cure built", seconds = 60,
+			proven = "q5e47, 2026-12-28: four ends within 3.3 of the first click, the size back; the plain turning wasn't off", run = function(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			local effect, size = ns.db.mouseLookEffect, tostring(GetCVar("cursorSizePreferred"))
+			LookReady(r)
+			r:Set("mouseLookEffect", effect)
+			r:Set("mouseLookClicks", "pad")
+			local baseX, baseY = CrossClick(r, "before any of it", nil, true)
+			if not baseX then return r:Fail("no click read") end
+			local function Judge(label, control)
+				r:Log("the mouse on " .. PadName(ns.MouseFocus()))
+				local x, y = CrossClick(r, label, nil, true)
+				if not x then return r:Fail(label .. ": no click read") end
+				local good = math.abs(x - baseX) <= 6 and math.abs(y - baseY) <= 6
+				local line = ("%s: off by %.1f across, %.1f up against your first click"):format(label, x - baseX, y - baseY)
+				if control then return r:Log("read: " .. line) end
+				r:Verdict(good, line)
+			end
+			-- The game's own centered turning, nothing of ours after it: read, not judged (q5e47: not off, so not the cause alone).
+			r:Keep("aimCentering", tostring(GetCVar("CursorFreelookCentering")))
+			pcall(SetCVar, "CursorFreelookCentering", "1")
+			r:Prompt("Turn the camera with the mouse", nil, nil, nil, false)
+			MouselookStart()
+			r:Sleep(2.5)
+			MouselookStop()
+			pcall(SetCVar, "CursorFreelookCentering", "0")
+			r:Sleep(0.5)
+			Judge("the game's own turning", true)
+			if not UseLook(r) then return r:Fail("Mouse Look didn't stay on: " .. tostring(ns.MouseLookBlocked())) end
+			RightOnce(r, "RIGHT-press once, anywhere")
+			KeyTo(r, false)
+			r:Sleep(0.3)
+			Judge("a right click in it, then the key off")
+			r:Set("mouseLookBig", true)
+			UseLook(r)
+			r:Set("mouseLookBig", false)
+			ns.MouseLookApply()
+			r:Sleep(0.5)
+			KeyTo(r, false)
+			r:Sleep(0.3)
+			Judge("Large made Normal while on, then the key off")
+			UseLook(r)
+			pcall(ns.OpenOptions, "Controls")
+			r:Sleep(0.5)
+			r:Log("let go by: " .. tostring(ns.MouseLookWhy()))
+			Judge("let go for the settings window")
+			RightOnce(r, "RIGHT-drag the camera once, on the world, and let go")
+			Judge("a right-drag while it's let go")
+			KeyTo(r, false) -- (first: closing the window would start it again)
+			ns.TestKit.CloseSettings()
+			r:Sleep(0.5)
+			r:Verdict(tostring(GetCVar("cursorSizePreferred")) == size and ns.db.savedCVars.cursorSizePreferred == nil,
+				"your cursor size back: " .. tostring(GetCVar("cursorSizePreferred")))
 		end },
 		{ key = "padeffect", title = "the screen effects, in and out", seconds = 16, handsOff = true,
 			proven = "q95bd, 2026-12-27: each all the way in and gone with the key, four shots", run = function(r)

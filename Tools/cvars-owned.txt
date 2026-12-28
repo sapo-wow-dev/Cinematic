@@ -287,6 +287,8 @@ write | Atmosphere/Music.lua | SetCVar("Sound_MusicVolume", text) | hold
 write | Camera/Camera.lua | SetCVar("cameraPitchSmoothSpeed", pitch) (x2) | hold
 write | Camera/Camera.lua | SetCVar("cameraYawSmoothSpeed", yaw) (x2) | hold
 write | Camera/MouseLook.lua | SetCVar(cvar, value) | hold
+write | Camera/MouseLook.lua | if cursor.big then pcall(SetCVar, SIZE, BigSize()) else pcall(ns.RestoreCVar, SIZE) end | hold
+write | Camera/MouseLook.lua | pcall(SetCVar, SIZE, tostring(size > 0 and size - 1 or size + 1)) | hold
 write | Camera/Camera.lua | if pcall(SetCVar, cvar, value) then | own cvarputbackmatrix.lua:fishing
 write | Camera/Camera.lua | pcall(SetCVar, cvar, entry.from) | own cvarputbackmatrix.lua:fishing
 write | Camera/Director.lua | SetCVar(cvar, (tonumber(yours) or 180) + (i % 2 == 1 and 1 or 0)) | dev /cine debug cvarcost, put back in the same call

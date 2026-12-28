@@ -91,6 +91,8 @@ GetBindingAction = function() return "TURNORACTION" end
 local rule = function() return ns.db.frameRules and ns.db.frameRules["effect:vignette"] end
 -- The frame the probe listens for clicks on.
 local click, asked, sampler, pressAt = nil, nil, nil, nil
+-- (padoffset's cross, at 250, 240 on the 1000 x 600 screen: clicked when asked, crossMiss lower than its middle.)
+local crossDown, crossMiss = nil, function() return 0 end
 local Make = CreateFrame
 CreateFrame = function(...)
 	local frame = Make(...)
@@ -109,6 +111,7 @@ CreateFrame = function(...)
 	local Set = frame.SetScript
 	frame.SetScript = function(self, what, fn)
 		if what == "OnEvent" and fn and debug.getinfo(fn, "S").source:find("CursorDriverTest", 1, true) then click = fn end
+		if what == "OnMouseDown" and debug.getinfo(2, "S").source:find("CursorDriverTest", 1, true) then crossDown = fn end
 		-- (mlrightframes' frame sampler: run each step of the clock, as the game runs OnUpdates.)
 		if what == "OnUpdate" and fn and debug.getinfo(fn, "S").source:find("CursorDriverTest", 1, true) then
 			sampler = { frame = self, fn = fn }
@@ -206,6 +209,25 @@ local function Advance(seconds)
 			click(nil, "GLOBAL_MOUSE_UP", "RightButton")
 			local ml = drive and drive.frame:GetScript("OnEvent")
 			if ml then ml(drive.frame, "GLOBAL_MOUSE_UP", "RightButton") end
+		end
+		if click and asked and asked:find("RIGHT-press once", 1, true) then
+			asked = nil
+			click(nil, "GLOBAL_MOUSE_UP", "RightButton")
+		end
+		if click and asked and asked:find("RIGHT-drag the camera", 1, true) then
+			asked = nil
+			local ml = lookFrame and lookFrame:GetScript("OnEvent")
+			looking = true
+			MouselookStop()
+			click(nil, "GLOBAL_MOUSE_UP", "RightButton")
+			if ml then ml(lookFrame, "GLOBAL_MOUSE_UP", "RightButton") end
+		end
+		if (crossDown or click) and asked and asked:find("white cross", 1, true) then
+			asked = nil
+			local Real = GetCursorPosition
+			GetCursorPosition = function() return 250, 240 - crossMiss() end
+			if crossDown then crossDown() else click(nil, "GLOBAL_MOUSE_DOWN", "LeftButton") end
+			GetCursorPosition = Real
 		end
 		if giveUp and not padPlays and asked and (asked:find("RIGHT click", 1, true) or asked:find("LEFT click", 1, true)
 			or asked:find("look at the cursor", 1, true)) then
@@ -423,6 +445,80 @@ do
 	Check("pad: the speeds, the driver and the right button back", speeds.cameraYawMoveSpeed == "180"
 		and speeds.cameraPitchMoveSpeed == "90" and driver == nil and secure == nil)
 	Clean("pad")
+	-- padoffset: a click that lands where the tip is passes every way; one that lands 20 lower once Mouse Look has ended
+	-- with the game's sticky centering on fails as you play, and not with it off.
+	speeds.CursorStickyCentering = "1"
+	local ended = false
+	local StopWas = MouselookStop
+	MouselookStop = function() ended = speeds.CursorStickyCentering == "1" return StopWas() end
+	local function OffsetRun(step)
+		fight, click, asked, thing, x, facing = false, nil, nil, nil, 500, 0
+		ended = false
+		ns.HandleSlash("debug freelook full " .. (step or "padoffset"))
+		for _ = 1, 900 do
+			if looking then facing = facing + 0.05 end
+			Advance(0.1)
+		end
+		if os.getenv("FL_DUMP") then for _, l in ipairs(CinematicDB.freeLookTestLog) do print("  | " .. l) end end
+		return CinematicDB.freeLookTestLog
+	end
+	log = OffsetRun()
+	Check("offset: none planted, all six pass", Has(log, "verdict FAIL") == nil and Has(log, "PASS padoffset: all off") ~= nil
+		and Has(log, "PASS padoffset: let go, then the height") ~= nil, Has(log, "verdict FAIL"))
+	Check("offset: the sticky setting put back", speeds.CursorStickyCentering == "1" and GetCVar("CursorFreelookCentering") == "0")
+	Clean("offset")
+	crossMiss = function() return ended and 20 or 0 end
+	log = OffsetRun()
+	Check("offset: 20 lower as you play fails, and says so", Has(log, "FAIL padoffset: key off, as you play: off by 0.0 across, -20.0 up") ~= nil,
+		Has(log, "as you play"))
+	Check("offset: with sticky centering off it passes", Has(log, "PASS padoffset: key off, the game's sticky centering off") ~= nil)
+	-- padoffsetbig: the same with a size that leaves the cursor off once it was Large.
+	crossMiss = function() return 0 end
+	log = OffsetRun("padoffsetbig")
+	Check("offset, Large: none planted, all pass", Has(log, "verdict FAIL") == nil and Has(log, "PASS padoffsetbig: Large made Normal") ~= nil
+		and Has(log, "no offset seen") ~= nil, Has(log, "verdict FAIL"))
+	Clean("offset, Large")
+	local wasBig = false
+	crossMiss = function() return wasBig and 20 or 0 end
+	local SetWas = SetCVar
+	SetCVar = function(name, value, ...)
+		-- (Only the step's own write clears it here: the driver's own cure, FreshCursor, left out.)
+		if name == "cursorSizePreferred" then
+			local steps = debug.traceback():find("CursorDriverTest", 1, true) ~= nil
+			wasBig = tostring(value) == "2" or wasBig and not (steps and tostring(value) == "0")
+		end
+		return SetWas(name, value, ...)
+	end
+	log = OffsetRun("padoffsetbig")
+	Check("offset, Large: fails, and says what clears it", Has(log, "PASS padoffsetbig: the sword shown") ~= nil
+		and Has(log, "FAIL padoffsetbig: Large, then the key off") ~= nil and Has(log, "FAIL padoffsetbig: ResetCursor") ~= nil
+		and Has(log, "PASS padoffsetbig: the size setting written again") ~= nil, Has(log, "padoffsetbig: Large"))
+	SetCVar = SetWas
+	-- padoffsetfix: a game that leaves the cursor off at each centered turning's end till a size is written (q92fe): the
+	-- game's own turning is off, ours never; with our cure gone (sizes written do nothing), ours fail too.
+	local bad, cures = false, true
+	crossMiss = function() return bad and 16 or 0 end
+	SetCVar = function(name, value, ...)
+		if name == "cursorSizePreferred" and cures then bad = false end
+		return SetWas(name, value, ...)
+	end
+	local EndWas = MouselookStop
+	MouselookStop = function()
+		if looking and GetCVar("CursorFreelookCentering") == "1" then bad = true end
+		return EndWas()
+	end
+	log = OffsetRun("padoffsetfix")
+	Check("offset, the cure: the control is off, ours all land", Has(log, "verdict FAIL") == nil
+		and Has(log, "read: the game's own turning: off by 0.0 across, -16.0") ~= nil and Has(log, "PASS padoffsetfix: a right-drag") ~= nil,
+		Has(log, "verdict FAIL"))
+	Clean("offset, the cure")
+	cures = false
+	log = OffsetRun("padoffsetfix")
+	Check("offset, no cure: ours fail", Has(log, "FAIL padoffsetfix: a right click in it, then the key off") ~= nil)
+	bad = false
+	SetCVar = SetWas
+	crossMiss = function() return 0 end
+	MouselookStop = StopWas
 	works = false
 	log = PadRun()
 	Check("pad: a dead right click fails, out of a fight and in one", Has(log, "FAIL padclick: right click on the enemy: nothing came") ~= nil
