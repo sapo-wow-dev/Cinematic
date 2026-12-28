@@ -527,6 +527,7 @@ return function(client, opts)
 	function W.Pad(on) -- a gamepad in use
 		me.padOn = on
 		cvars.GamePadEnable = on and "1" or "0"
+		W.Fire("GAME_PAD_ACTIVE_CHANGED", on and true or false) -- (the game says so; ns.PadInUse, Core.lua)
 	end
 	-- A cast: its events as the game sends them. channel: a channel's.
 	function W.Cast(id, secs, channel)
