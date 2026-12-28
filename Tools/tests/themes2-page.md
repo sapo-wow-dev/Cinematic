@@ -61,7 +61,7 @@ Honor is built on the dev page and stays there; the live themes are unchanged. N
 | Q46 | Its tile: inside, a click on, None off? | forever | YES | q67ed |
 
 ## Plan tree
-Q44 blurred -> another size in pictures (Dev/ThemesTwoWarrior.lua); a box off -> WARLOCK's numbers (Media/make_warlock_art.py prints them). Q45 meets -> a shorter wing on that side, or the user's call; under a shard bar the pet frame moves down, then measured there. Q46 -> WARLOCK.tile.
+Q44 blurred -> another size in pictures (Dev/ThemesTwoWarrior.lua); a box off -> WARLOCK's numbers (Media/make_class_art.py prints them). Q45 meets -> a shorter wing on that side, or the user's call; under a shard bar the pet frame moves down, then measured there. Q46 -> WARLOCK.tile.
 Q37 blurred or broken lines -> another size of the picture (Fit). A box off -> SWORD, FACE, HEALTH_BOX, POWER_BOX. Q38 no -> a darker strip in the art, or a bigger font. Q39 shows through -> WarriorHoles. Q40 meets -> the user's call: a shorter blade or guard, or leave it. Q42 blocked -> what touched it.
 Q32 a box off -> SPECS.tot, SPECS.partypet. Q34 too dark or gaudy -> STEEL, RED in Dev/ThemesTwoPanels.lua; a picture gone flat (calendar, tracking) -> off the list. Q35 not dressed -> its hook in AsItOpens. Q36 one left -> what set it meanwhile.
 Q28 a band off its cell -> SPECS.<kind>.name, from the shot; a bar off -> LIVE.<kind>. Q29 no -> the dragon keeps its gold, or goes. Q30 a game part seen -> its name into PARTS.
@@ -107,7 +107,7 @@ Not in Honor, on purpose: the quests' own panel and a band behind bag titles (in
 | Q48 | The pet frame's metal takes the violet, and None gives the game's back? | forever | YES, by its shots: 751 violet pixels on it, 5 with None | qca5d |
 | Q49 | A real warlock: shards and a demon out clear of the art? (left from Q45) | forever | The demon's frame and the buffs: clear. No shards bar was up at level 16: open | qca5d |
 
-## The Druid (the user, 2026-12-27: 'Add the greener one'; art: Media/make_druid_art.py)
+## The Druid (the user, 2026-12-27: 'Add the greener one'; its art was replaced on 2026-12-28, see The seven new pictures)
 A third bar isn't open for it: the game's code shows one for Astral Power only, and q67ed's druid with energy had none.
 | # | Question | Client | Answer | From |
 |---|----------|--------|--------|------|
@@ -142,7 +142,7 @@ Q53 off -> PALADIN's numbers (Dev/ThemesTwoWarrior.lua). Q54 meets -> shorter cl
 
 Q57 off -> MAGE's numbers (Dev/ThemesTwoWarrior.lua); the numbers too big for the bars -> a taller slot in the art (mage-ai/fit.py). Q58 meets -> a shorter claw or hook in the art. Q59 -> the user's call: leave it, or a shorter crystal. Q60 -> MAGE.tile.
 
-## The Hunter (the user's own design, 2026-12-28: 'Add the brighter one'; art: Media/make_hunter_art.py)
+## The Hunter (the user's own design, 2026-12-28: 'Add the brighter one'; its art was replaced the same day, see The seven new pictures)
 | # | Question | Client | Answer | From |
 |---|----------|--------|--------|------|
 | Q61 | On your frame: as the approved picture, the name on its strip (99 points), a long name, even fades, low bars; the health bar full into the arrow's point and the shorter power bar right? | forever | YES. Your name 59 of 99 points wide, a long one is cut with dots; a full bar fills the point | q9e42 |
@@ -173,14 +173,62 @@ Offline: where the game puts a class's bar under your frame (66 to 226, from 75 
 
 Q69 off -> that class's numbers (Dev/ThemesTwoWarrior.lua). Q70 looks bad -> shorter tails or tassels in the art. Q71 -> the user's call. Q72 -> its tile.
 
+## The seven new pictures (the user, 2026-12-28: Shaman, Hunter, Evoker, Druid, Rogue, Monk, and the Priest with a longer name panel and no wing over its health bar: 'add them'; art: Media/make_class_art.py)
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q73 | Each on your frame: as the approved picture, its emblem readable small, the name on its strip (Shaman 86 points, Hunter 111, Evoker 107, Druid 105, Rogue 92, Monk 61, Priest 88), a long name, even fades, low bars, your face whole under the shortened snouts? | forever | YES, all seven: emblems readable at game size, your face clear under every snout. "Sapo Druid" (59 points) fits everywhere, the Monk's 61 with 2 to spare; the Rogue's starts right at the poison drip; a long name ends in dots; fades even | run 23 |
+| Q74 | What hangs under each (Hunter to 118 points down, Druid 113, Monk 109, Shaman 108, Rogue 104, Evoker 104): does it meet the pet frame (it lies on top there), does it look right; or anything your buffs? | forever | NO clash: the pet frame lies over the Rogue's lower blade and the Monk's staff foot, and touches the Shaman's blade; all look right. The rest and your buffs clear | run 23 |
+| Q75 | The Classic layout's spot: what's cut (by the numbers about 25 points of the Hunter, 23 Shaman, 21 Druid, 19 Priest, 18 Evoker, 13 Rogue, 12 Monk, shadow and all)? | forever | Cut, shadow and all: Hunter 24.6, Shaman 23.1, Priest 19, Evoker 17.8, Rogue 13.4, Monk 11.7; the Druid 21 by the numbers only. Names and bars whole. The user's call | run 23 |
+| Q76 | Their tiles, two of them new (Evoker, Monk): inside, a click on, None off? | forever | YES, all seven | run 23 |
+
+Q73 off -> that class's numbers (Dev/ThemesTwoWarrior.lua). Q74 looks bad -> shorter pieces in the art. Q75 -> the user's call. Q76 -> its tile.
+
 ## Reevaluation before run 7 (this session's, the last four classes; run 21 below)
 - Broke: nothing: runs 1 to 6 were one class each, as the user approved each picture on its own.
 - Unknown: Q65 to Q68, all four classes at once. Known from the runs before: the drawing code, the fades, the cost, None, the buffs' place.
 - Covers: steps warrior, shaman, rogue, priest answer Q65 and Q67, priestpet Q66, the four tile steps Q68. Not covered: a fight (run once with the old Warrior, the same code), a real rogue's combo points, a real shaman's totems, a priest's own pet, a vehicle, retail.
 
+## All 13 classes: new name panels and the last four (the user, 2026-12-28: 'a lot of them dont leave a lot of space for the name like in mage or do something kind of boring like in hunter', then 'Add all ten'; art: Media/make_class_art.py)
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q77 | Each on your frame: as the approved picture, the name on its new panel (Warrior 96, Warlock 74, Druid 91, Paladin 93, Mage 100, Hunter 91, Rogue 75, Monk 98, Death Knight 86, Demon Hunter 80 points), a long name, even fades, low bars; the Death Knight's face whole in its smaller ring? | forever | YES, all ten, the Death Knight's face whole in its ring. A real long name (Kaistiffana Olwynne, 105.8 points at size 11) is cut with dots on every one, where the game's own frame shows it whole: a smaller size for long names would fit most | run 24 |
+| Q78 | Beside the pet frame: the Warlock's wings and chain, the Warrior's sword and chains, the Death Knight's spikes, the Demon Hunter's belt: does it look right; the Warlock's violet on the pet's metal beside its new gray iron; your buffs clear? | forever | Looks right: the pet frame lies over the tip of the Warlock's right wing, its hook and the red strap's edge by less than a point, clear of the other three; buffs clear. The violet pet frame beside the gray iron: the user's call | run 24 |
+| Q79 | The Classic layout's spot: what's cut (by the numbers about 29 points of the Warrior's sword, 24 of the Demon Hunter's horns, 6 of the Death Knight's crown)? | forever | Cut, shadow and all: Warrior 29.1, Hunter 24.6, Demon Hunter 24.2, Rogue 13.4, Paladin 12.5, Monk 11.7, Death Knight 5.7, Mage 5.2; Warlock nothing and Druid 21 by the numbers only. Names and bars whole. The user's call | run 24 |
+| Q80 | The ten tiles, two of them new (Death Knight, Demon Hunter): inside, a click on, None off? | forever | YES, all ten | run 24 |
+
+Q77 off -> that class's numbers (Dev/ThemesTwoWarrior.lua). Q78 looks bad -> shorter pieces in the art, or no tint. Q79 -> the user's call. Q80 -> its tile.
+
+## Reevaluation before run 10 (this session's, the ten new name panels; run 24 below)
+- Broke: nothing in the code: runs 7 to 9 all passed. The user saw at game size that several name strips were short or plain, so eight pictures were changed and the last four classes came in.
+- Unknown: Q77 to Q80, all ten at once. Known from the runs before: the drawing code, the cost, None, the buffs' place, what hangs under the six classes whose art only changed at the name (their pet steps stay proven).
+- Covers: the ten frame steps answer Q77 and Q79, four pet steps Q78, ten tile steps Q80. Not covered: a fight (run once with the first Warrior, the same code), the classes themselves (combo points, runes, shards), a real pet, a vehicle, retail (the only client of the Evoker, Monk, Death Knight and Demon Hunter).
+
+## The name sits better (the user, 2026-12-28: 'we will need to adjust some a bit more to make sure the name sits better')
+In its panel's middle now, size 10 (11 filled the panels), a long one down to 8.5 before dots (FitName, Dev/ThemesTwoWarrior.lua).
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q81 | On all 13: a middling name in its panel's middle, nothing hanging over the edge; a long one (Kaistiffana Olwynne) smaller and still readable; which still cut it (by the numbers Warlock, Rogue, Demon Hunter)? | forever | YES, all 13 in the middle, readable. The long name whole on ten (size 10 Mage, Evoker, Monk; 9.5 Warrior, Paladin, Hunter, Priest, Death Knight; 8.5 Druid, Shaman), dots on Warlock, Rogue, Demon Hunter: the user makes their panels longer | run 25 |
+| Q82 | The tiles with the new name place: as clean as before? | forever | YES | run 25 |
+
+Q81 off -> that class's numbers; still cut -> a longer panel in the art, or dots are fine (the user's call). Q82 -> the tile's name.
+
+## Longer name panels: Warlock, Rogue, Demon Hunter (the user, 2026-12-28; the Demon Hunter with a second top blade behind the bar)
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q83 | The long name (Kaistiffana Olwynne) whole on all three (room 86.9, 88.2, 101.2 points; it is 85.8 at the smallest), in the panel's middle? | forever | YES: 85.8 of 86.9 (Warlock) and 88.2 (Rogue) at size 8.5, 97.5 of 101.2 at size 10 (Demon Hunter), in the middle | run 26 |
+| Q84 | Each as the approved picture on your frame: fades, low bars, no line where the blade goes behind the bar; the Classic layout's spot? | forever | YES, no line at the blade. Cut in the Classic spot: Rogue 13.4, Demon Hunter 24.5 points, names and bars whole | run 26 |
+| Q85 | The Demon Hunter's second blade: clear of your buffs, the pet frame and what else is over your frame? | forever | YES, clear of all of it | run 26 |
+| Q86 | Their three tiles inside, a click on, None off? | forever | YES | run 26 |
+
+Q83 cut -> a wider field in the art or a smaller edge. Q84 a line -> the cut (Tools/style-lab, blade3.py). Q85 a clash -> a shorter blade.
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 26 (the three longer panels, q473b) | 2026-12-28 | themestwo demonhunterpet, the frame and tile steps of warlock, rogue, demonhunter, names (forever, level 5 rogue, 3440x1440) | Q83 to Q86: 43 pass, 0 fail, errors +0, all 38 shots looked at; 0.003 ms a health or power event | A fight, the classes themselves, a real pet, a vehicle, retail |
+| 25 (the names, q3351) | 2026-12-28 | themestwo evokertile names (forever, level 5 rogue, 3440x1440) | Q81, Q82: 57 pass, 0 fail, errors +0, all 27 shots looked at; fitting a name 0.001 to 0.002 ms, a new size 0.07 | The three longer panels, once drawn; a fight, a vehicle, retail |
+| 24 (the ten new name panels, qb5f2) | 2026-12-28 | themestwo, the pet steps of warlock, warrior, deathknight, demonhunter, the frame and tile steps of all ten (forever, a level 1 character with a long name, 3440x1440) | Q77 to Q80: 96 pass, 0 fail, errors +0, all 110 shots looked at; 0.003 to 0.006 ms a health or power event | A fight, the classes themselves, a real pet, a vehicle, retail |
+| 23 (the seven new pictures, qcf6c) | 2026-12-28 | themestwo, the pet, frame and tile steps of druid, hunter, shaman, rogue, priest, evoker, monk (forever, the level 44 druid, 3440x1440) | Q73 to Q76: 84 pass, 0 fail, errors +0, all 90 shots looked at; 0.003 to 0.005 ms a health or power event | A fight, the classes themselves (a real rogue's combo points, a shaman's totems), a real pet, a vehicle, retail (the Evoker's and the Monk's only client) |
 | 22 (the three redone, q07b1) | 2026-12-28 | themestwo paladinpet magepet priestpet paladin paladintile mage magetile priest priesttile (q07b1, forever, a druid) | Q69 to Q72, 36 pass, 0 fail, errors +0, all 39 shots looked at | A fight, a real paladin, mage or priest, a real pet, a vehicle, retail |
 | 21 (the last four, q9c94) | 2026-12-28 | themestwo priestpet and the frame and tile steps of warrior, shaman, rogue, priest, forever (level 44 druid in Cat Form, 3440x1440) | Q65 to Q68: 36 pass, 0 fail, errors +0, all 43 shots looked at; 0.003 ms a health or power event | A fight, a real rogue's combo points, a real shaman's totems, a priest's own pet, a vehicle, retail |
 | 20 (Hunter's first, q9e42) | 2026-12-28 | themestwo hunterpet hunter huntertile, forever (level 44 druid, 3440x1440) | Q61 to Q64: 12 pass, 0 fail, errors +0, all 13 shots looked at; 0.0047 ms a health event, 0.0043 a power event | A fight, a real hunter's own pet, a vehicle, retail |

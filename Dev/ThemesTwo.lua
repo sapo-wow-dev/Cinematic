@@ -63,15 +63,19 @@ end
 -- own in place of the game's (Dev/ThemesTwoHonor.lua, ThemesTwoWarrior.lua), not a crest behind it: no pieces, no size and place to tune.
 local THEMES = {
 	{ key = "honor", name = "Honor", about = "The game's frame in steel and laurel for you, steel for the other frames, bars and panels", pieces = {}, whole = ns.ThemesTwoHonor },
-	{ key = "warrior", name = "Warrior", about = "Your own frame as a great axe, iron, fur and red cloth", pieces = {}, whole = ns.ThemesTwoWarrior },
-	{ key = "warlock", name = "Warlock", about = "Your own frame under a horned skull, fel fire in its cracks", pieces = {}, whole = ns.ThemesTwoWarlock },
-	{ key = "druid", name = "Druid", about = "Your own frame in old oak, antlers and vines, under the moon", pieces = {}, whole = ns.ThemesTwoDruid },
+	{ key = "warrior", name = "Warrior", about = "Your own frame under a horned helmet, a sword and two shields", pieces = {}, whole = ns.ThemesTwoWarrior },
+	{ key = "warlock", name = "Warlock", about = "Your own frame under a demon's horned skull, wings below", pieces = {}, whole = ns.ThemesTwoWarlock },
+	{ key = "druid", name = "Druid", about = "Your own frame in red bark, the moon between two antlers", pieces = {}, whole = ns.ThemesTwoDruid },
 	{ key = "paladin", name = "Paladin", about = "Your own frame under a steel lion's head, its mane gold plates", pieces = {}, whole = ns.ThemesTwoPaladin },
 	{ key = "mage", name = "Mage", about = "Your own frame on an open spellbook, an eye over it, crystals", pieces = {}, whole = ns.ThemesTwoMage },
-	{ key = "hunter", name = "Hunter", about = "Your own frame as a drawn bow, fangs in its ring, an iron arrow", pieces = {}, whole = ns.ThemesTwoHunter },
-	{ key = "shaman", name = "Shaman", about = "Your own frame in standing rocks, lava in their cracks, a wolf's head", pieces = {}, whole = ns.ThemesTwoShaman },
-	{ key = "rogue", name = "Rogue", about = "Your own frame under a hood, a poisoned blade", pieces = {}, whole = ns.ThemesTwoRogue },
+	{ key = "hunter", name = "Hunter", about = "Your own frame under a stag's skull, a gun behind it", pieces = {}, whole = ns.ThemesTwoHunter },
+	{ key = "shaman", name = "Shaman", about = "Your own frame under a stone wolf's head, lava in the rocks", pieces = {}, whole = ns.ThemesTwoShaman },
+	{ key = "rogue", name = "Rogue", about = "Your own frame under a hooded skull, poisoned blades", pieces = {}, whole = ns.ThemesTwoRogue },
 	{ key = "priest", name = "Priest", about = "Your own frame under a blindfolded angel, her wings and halo", pieces = {}, whole = ns.ThemesTwoPriest },
+	{ key = "evoker", name = "Evoker", about = "Your own frame under a gold dragon's mask, its wings round you", pieces = {}, whole = ns.ThemesTwoEvoker },
+	{ key = "monk", name = "Monk", about = "Your own frame in bamboo and jade, a bear's paw over it", pieces = {}, whole = ns.ThemesTwoMonk },
+	{ key = "deathknight", name = "Death Knight", about = "Your own frame under a crowned skull, cold iron and frost", pieces = {}, whole = ns.ThemesTwoDeathKnight },
+	{ key = "demonhunter", name = "Demon Hunter", about = "Your own frame under a horned skull, fel glaives round it", pieces = {}, whole = ns.ThemesTwoDemonHunter },
 	{ key = "adventurer", name = "Adventurer", about = "The elite golden dragon", pieces = {
 		Piece("Interface\\HUD\\UIUnitFrameBoss2x", 512, 512, 1, 198, 1, 162, -14, 2, 0.6, { front = true, flip = true }) } },
 	{ key = "glade", name = "Moonlit Glade", about = "Night Elf crest", pieces = Crest("Nightelfcrest", 128, -3, 0) },
@@ -151,7 +155,8 @@ function ns.ApplyThemesTwo()
 	local whole = theme and theme.whole
 	-- (Off before on: both take the game's look off your frame.)
 	for _, other in ipairs({ ns.ThemesTwoHonor, ns.ThemesTwoWarrior, ns.ThemesTwoWarlock, ns.ThemesTwoDruid, ns.ThemesTwoPaladin,
-		ns.ThemesTwoMage, ns.ThemesTwoHunter, ns.ThemesTwoShaman, ns.ThemesTwoRogue, ns.ThemesTwoPriest }) do if other ~= whole then other.Wear(false) end end
+		ns.ThemesTwoMage, ns.ThemesTwoHunter, ns.ThemesTwoShaman, ns.ThemesTwoRogue, ns.ThemesTwoPriest,
+		ns.ThemesTwoEvoker, ns.ThemesTwoMonk, ns.ThemesTwoDeathKnight, ns.ThemesTwoDemonHunter }) do if other ~= whole then other.Wear(false) end end
 	local ok, why = true, nil
 	if whole then ok, why = whole.Wear(true) end
 	if whole then theme = nil end -- (no crest, no panel)

@@ -352,6 +352,10 @@ for _, class in ipairs({
 	{ "shaman", "Shaman", ns.ThemesTwoShaman, "ShamanFrame", "ShamanFrameSmall", "ShamanFrameTiny", "ShamanHoles" },
 	{ "rogue", "Rogue", ns.ThemesTwoRogue, "RogueFrame", "RogueFrameSmall", "RogueFrameTiny", "RogueHoles" },
 	{ "priest", "Priest", ns.ThemesTwoPriest, "PriestFrame", "PriestFrameSmall", "PriestFrameTiny", "PriestHoles" },
+	{ "evoker", "Evoker", ns.ThemesTwoEvoker, "EvokerFrame", "EvokerFrameSmall", "EvokerFrameTiny", "EvokerHoles" },
+	{ "monk", "Monk", ns.ThemesTwoMonk, "MonkFrame", "MonkFrameSmall", "MonkFrameTiny", "MonkHoles" },
+	{ "deathknight", "Death Knight", ns.ThemesTwoDeathKnight, "DeathKnightFrame", "DeathKnightFrameSmall", "DeathKnightFrameTiny", "DeathKnightHoles" },
+	{ "demonhunter", "Demon Hunter", ns.ThemesTwoDemonHunter, "DemonHunterFrame", "DemonHunterFrameSmall", "DemonHunterFrameTiny", "DemonHunterHoles" },
 }) do
 	local key, title, Theme = class[1], class[2], class[3]
 	local function Wear(key)
@@ -368,6 +372,17 @@ for _, class in ipairs({
 		title .. ": name and numbers")
 	Check(blade.health.ground ~= nil and blade.health:GetParent() == blade and blade.health:GetFrameLevel() == blade:GetFrameLevel(),
 		title .. ": its bars are on its own level, under the art's layer")
+	-- (Its name in the panel's middle; a long one smaller, down to 8.5, and a short one back at 10. A stand-in's letter: half its size.)
+	local letters = 10
+	function blade.name:SetFont(_, size) self.size = size end
+	function blade.name:GetUnboundedStringWidth() return letters * (self.size or 10) / 2 end
+	local room, sizes = blade.look.name[3], {}
+	for i, wide in ipairs({ room - 1, room * 10 / 9.4, room * 2, room - 1 }) do
+		letters = wide / 5
+		Theme.FitName(blade)
+		sizes[i] = blade.nameSize
+	end
+	Check(table.concat(sizes, " ") == "10 9 8.5 10", title .. ": a long name gets smaller, a short one doesn't (" .. table.concat(sizes, " ") .. ")")
 	-- (The Warlock's violet on the pet's metal; its fade, here half, goes along untouched.)
 	local metal, violet = _G.PetFrameTexture, key == "warlock"
 	local function Metal() return metal.gray == true, metal.tint and metal.tint[1], metal.tint and metal.tint[4] end
@@ -596,7 +611,9 @@ do
 	ns.TestSteps.Need = function() return true end
 	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
 	debugprofilestop = debugprofilestop or function() return 0 end
-	for key, want in pairs({ warrior = 9, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3 }) do
+	for key, want in pairs({ warrior = 9, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
+		shamanpet = 3, roguepet = 3, evokerpet = 3, monkpet = 3, evoker = 9, monk = 9,
+		warriorpet = 3, deathknightpet = 3, demonhunterpet = 3, deathknight = 9, demonhunter = 9 }) do
 		local one
 		for _, s in ipairs(tests.themestwo.steps) do if s.key == key then one = s end end
 		bad, passed, shots = {}, 0, 0
@@ -620,6 +637,8 @@ do
 	Check(at.magepet == at.paladinpet + 1, "the Mage's Edit Mode step comes right after them")
 	Check(at.hunterpet == at.magepet + 1, "and the Hunter's after the Mage's")
 	Check(at.priestpet == at.hunterpet + 1, "and the Priest's after the Hunter's")
+	Check(at.shamanpet == at.priestpet + 1 and at.monkpet == at.shamanpet + 3, "and the last four's after the Priest's")
+	Check(at.warriorpet == at.monkpet + 1 and at.demonhunterpet == at.warriorpet + 2, "and the newest three's after the Monk's")
 	local function Takes(what, keys, fail)
 		open, opens, closes, bad = false, 0, 0, {}
 		run.steps = {}
@@ -650,6 +669,10 @@ do
 	Takes("the Mage's", { "magepet", "mage", "magetile" })
 	Takes("the Hunter's", { "hunterpet", "hunter", "huntertile" })
 	Takes("the last four's", { "priestpet", "warrior", "warriortile", "shaman", "shamantile", "rogue", "roguetile", "priest", "priesttile" })
+	Takes("the seven new pictures'", { "druidpet", "hunterpet", "priestpet", "shamanpet", "roguepet", "evokerpet", "monkpet", "druid", "druidtile", "hunter", "huntertile",
+		"shaman", "shamantile", "rogue", "roguetile", "priest", "priesttile", "evoker", "evokertile", "monk", "monktile" })
+	Takes("the ten new name panels'", { "warlockpet", "warriorpet", "deathknightpet", "demonhunterpet", "warrior", "warriortile", "warlock", "warlocktile", "druid", "druidtile", "paladin", "paladintile",
+		"mage", "magetile", "hunter", "huntertile", "rogue", "roguetile", "monk", "monktile", "deathknight", "deathknighttile", "demonhunter", "demonhuntertile" })
 	ns.ThemesTwoHonor.State = State
 	_G.PartyFrame, _G.TargetFrame, _G.FocusFrame = party, target, focus
 	run.WaitFor, run.steps, run.index = WaitFor, nil, nil

@@ -1,15 +1,15 @@
--- Themes 2.0, your own player frame drawn whole for a class: the Warrior (2026-12-28, the user's own design, in place of
--- an old war blade), a great axe with your face in its ring; the Warlock (2026-12-27), a horned skull over the ring and a demon's wing under it;
--- the Druid (2026-12-27), old oak, antlers and vines, the moon over your face and your level in the sun;
+-- Themes 2.0, your own player frame drawn whole for a class (2026-12-28, the user's own designs, all with a name panel of their own):
+-- the Warrior, a horned helmet on a sword, two shields and fire; the Warlock, a horned demon's skull over the ring, wings and an eye under it;
+-- the Druid (2026-12-28, the user's second one), red bark, the moon between two antlers, leaves under it;
 -- the Paladin (2026-12-28, the user's second one), a steel lion's head as big as your face, its mane gold plates round the ring, two swords and indigo cloth;
 -- the Mage (2026-12-28, the user's second one), an open spellbook behind the ring, an eye over it, crystals in the air;
--- the Hunter (2026-12-28, the user's own design), a drawn bow with fangs in its ring, the bars its arrow;
--- the Shaman, the Rogue and the Priest (2026-12-28, the user's own designs): standing rocks and a wolf's head; a hood and a
--- poisoned blade; a blindfolded angel under a halo, her wings round the ring.
+-- the Hunter, the Shaman, the Rogue and the Priest (2026-12-28, the user's second ones): a stag's skull over a gun; a stone wolf's head,
+-- lava in the rocks; a hooded skull, poisoned blades; a blindfolded angel under a halo, her wings round the ring;
+-- the Evoker and the Monk (2026-12-28, the user's), retail's: a gold dragon's mask, its wings round the ring; bamboo, jade and a bear's paw;
+-- the Death Knight and the Demon Hunter (2026-12-28, the user's), retail's: a crowned skull in cold iron, frost under it; a horned skull, a fel glaive on each side.
 -- Your name is on the metal or wood, health and power are set into it. Only yours: target, pet and party stay the game's,
 -- but the Warlock's pet frame takes its violet: the game's own metal, gray and tinted.
--- The art is our own (Media/make_class_art.py for the Shaman, Rogue, Priest, Warrior, Paladin and Mage, make_warrior_art.py for the bars' fill, make_warlock_art.py, make_druid_art.py,
--- make_hunter_art.py), not the game's.
+-- The art is our own (Media/make_class_art.py; make_warrior_art.py for the bars' fill), not the game's.
 --
 -- The picture lies over the face and bars, with holes for them; what's behind is cut to the holes (one mask), so nothing
 -- shows through it in a fade. The game's art, bars and texts are see-through while it's on, its icons stay; the click
@@ -24,71 +24,103 @@ local ADDON_NAME, ns = ...
 local FONT = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Fonts\\Marcellus-Regular.ttf"
 local CLAMP = "CLAMPTOBLACKADDITIVE"
 local HEALTH, MANA, TONE = { 0.22, 0.64, 0.19 }, { 0.14, 0.33, 0.72 }, 0.64
+-- (Your name's sizes: the first it fits at. 11 filled the panels, a y hung over the edge, qb5f2.)
+local NAME_SIZES = { 10, 9.5, 9, 8.5 }
 local GOLD = { 1, 0.87, 0.45 }
 -- A class's look. art, health, power: x, y down from the game's frame's top left, wide, high (its make_*_art.py prints them).
 -- pictures: the art at each size, the first whose { from this many pixels wide on screen, file } fits. tile: the page's small one.
--- name: x, y of its left middle, and how wide it may be (112 without).
+-- name: x, y of its panel's clear middle, and how wide it may be. faceAt: its ring's middle, where it isn't the game's (54, 49).
+-- (The tallest: its sword stands 32 points over the game's frame's top.)
 local WARRIOR = {
-	key = "warrior", art = { 2.05, -18.99, 227.64, 136.43 }, holes = "WarriorHoles",
+	key = "warrior", art = { -6.34, -33.13, 237.43, 140.94 }, holes = "WarriorHoles",
 	pictures = { { 600, "WarriorFrame" }, { 300, "WarriorFrameSmall" }, { 0, "WarriorFrameTiny" } },
-	face = 28.3, health = { 86.74, 33.69, 123.53, 19.42 }, power = { 86.89, 55.75, 123.53, 9.01 },
-	name = { 93.2, 24.5, 81 }, level = { 29.22, 73.54 }, tile = { scale = 0.78, x = -3.9, y = -19.5 },
+	face = 28.67, health = { 92.18, 33.53, 118.25, 20.04 }, power = { 87.21, 54.98, 123.22, 10.26 },
+	name = { 150.0, 26.5, 97.0 }, level = { 28.8, 73.7 }, tile = { scale = 0.75, x = 4.3, y = -34.2 },
 }
+-- (Its name starts right of the horn, in a panel of its own.)
 local WARLOCK = {
-	key = "warlock", art = { -4.95, -1.41, 221.35, 110.68 }, holes = "WarlockHoles",
+	key = "warlock", art = { -5.87, -0.5, 235.26, 109.86 }, holes = "WarlockHoles",
 	pictures = { { 600, "WarlockFrame" }, { 300, "WarlockFrameSmall" }, { 0, "WarlockFrameTiny" } },
-	face = 28.59, health = { 84.79, 33.47, 126.17, 20.82 }, power = { 84.48, 54.76, 126.17, 10.57 },
-	name = { 93.7, 27.83 }, level = { 29.22, 73.42 }, tile = { scale = 1, x = -16, y = 0 },
+	face = 28.67, health = { 89.23, 33.53, 121.2, 20.04 }, power = { 93.42, 54.67, 117.01, 11.19 },
+	name = { 158.8, 23.3, 86.9 }, level = { 28.9, 73.7 }, tile = { scale = 0.87, x = -11.2, y = -7.3 },
 	pet = { 0.81, 0.58, 1 },
 }
--- (Its name starts right of the vine that hangs over the plank.)
+-- (Its leaf stands 24 points over the game's frame's top; its name starts right of the vine.)
 local DRUID = {
-	key = "druid", art = { -0.38, -10.31, 225.68, 112.84 }, holes = "DruidHoles",
+	key = "druid", art = { -5.87, -25.2, 232.77, 141.71 }, holes = "DruidHoles",
 	pictures = { { 600, "DruidFrame" }, { 300, "DruidFrameSmall" }, { 0, "DruidFrameTiny" } },
-	face = 28.67, health = { 84.79, 33.32, 125.87, 20.2 }, power = { 84.48, 54.6, 126.18, 10.41 },
-	name = { 101, 27.83, 107 }, level = { 29.22, 73.42 }, tile = { scale = 0.95, x = -20, y = -9.5 },
+	face = 28.67, health = { 89.69, 33.69, 120.43, 19.58 }, power = { 89.69, 55.13, 120.43, 9.79 },
+	name = { 149.0, 25.7, 86.0 }, level = { 28.9, 73.6 }, tile = { scale = 0.75, x = 6.2, y = -25.8 },
 }
 -- (Its swords stand 15 points over the game's frame's top; its name starts right of the mane.)
 local PALADIN = {
 	key = "paladin", art = { -2.92, -16.5, 232.77, 138.76 }, holes = "PaladinHoles",
 	pictures = { { 600, "PaladinFrame" }, { 300, "PaladinFrameSmall" }, { 0, "PaladinFrameTiny" } },
 	face = 28.67, health = { 86.43, 33.38, 124, 20.2 }, power = { 86.12, 54.98, 124.31, 10.26 },
-	name = { 108.5, 26.2, 105 }, level = { 29.02, 73.62 }, tile = { scale = 0.77, x = -0.1, y = -17 },
+	name = { 155.5, 24.2, 93.6 }, level = { 29, 73.6 }, tile = { scale = 0.76, x = 1.7, y = -17.7 },
 }
--- (Its name starts right of the ring's bolt; the strip is short: it ends in a step.)
+-- (Its name has a panel of its own, a crystal at each end.)
 local MAGE = {
 	key = "mage", art = { -2.45, -9.2, 233.55, 111.26 }, holes = "MageHoles",
 	pictures = { { 600, "MageFrame" }, { 300, "MageFrameSmall" }, { 0, "MageFrameTiny" } },
-	face = 28.59, health = { 86.27, 33.38, 124.15, 20.36 }, power = { 85.96, 54.82, 124.47, 10.41 },
-	name = { 88, 24.7, 70 }, level = { 29, 73.6 }, tile = { scale = 0.88, x = -15.6, y = -13.2 },
+	face = 28.67, health = { 86.27, 33.38, 124.15, 20.36 }, power = { 85.96, 54.82, 124.47, 10.41 },
+	name = { 147.8, 25.7, 97.5 }, level = { 28.9, 73.6 }, tile = { scale = 0.87, x = -13.8, y = -15.3 },
 }
--- (Its health bar ends in the arrow's point; the power bar is shorter, under the arrowhead's barb.)
+-- (Its antlers stand 27 points over the game's frame's top; its name is on leather laced to the iron.)
 local HUNTER = {
-	key = "hunter", art = { -1.58, -5.74, 230.01, 119.82 }, holes = "HunterHoles",
+	key = "hunter", art = { -6.18, -28.62, 236.81, 149.02 }, holes = "HunterHoles",
 	pictures = { { 600, "HunterFrame" }, { 300, "HunterFrameSmall" }, { 0, "HunterFrameTiny" } },
-	face = 28.3, health = { 88.6, 34, 116.07, 19.11 }, power = { 88.29, 55.13, 103.8, 9.79 },
-	name = { 88.89, 25.78, 99 }, level = { 29.22, 73.54 }, tile = { scale = 0.89, x = -16, y = -6.5 },
+	face = 28.67, health = { 89.85, 33.53, 120.58, 19.58 }, power = { 89.85, 55.29, 120.43, 9.32 },
+	name = { 152.8, 25.4, 94.0 }, level = { 29, 73.5 }, tile = { scale = 0.71, x = 11, y = -29.6 },
 }
--- (Its name strip is short: it ends at the rope round the log.)
+-- (Its name strip ends at the hammer.)
 local SHAMAN = {
-	key = "shaman", art = { 1.9, -18.52, 226.71, 136.59 }, holes = "ShamanHoles",
+	key = "shaman", art = { -3.7, -27.07, 232.46, 138.29 }, holes = "ShamanHoles",
 	pictures = { { 600, "ShamanFrame" }, { 300, "ShamanFrameSmall" }, { 0, "ShamanFrameTiny" } },
-	face = 28.7, health = { 86.74, 33.69, 123.53, 19.42 }, power = { 89.07, 55.6, 121.05, 10.1 },
-	name = { 90.3, 22.8, 68 }, level = { 29.22, 73.54 }, tile = { scale = 0.78, x = -3.3, y = -19 },
+	face = 28.67, health = { 89.69, 33.53, 120.74, 19.89 }, power = { 89.69, 55.13, 120.74, 9.94 },
+	name = { 153.5, 25.8, 87.4 }, level = { 28.9, 73.7 }, tile = { scale = 0.77, x = 1.1, y = -27.6 },
 }
--- (The tallest: its hood stands 22 points over the game's frame's top.)
+-- (Its name is on a blade's sheath, from the poison to the steel tip.)
 local ROGUE = {
-	key = "rogue", art = { -5.25, -22.87, 234.17, 145.91 }, holes = "RogueHoles",
+	key = "rogue", art = { -4.94, -17.43, 235.1, 125.24 }, holes = "RogueHoles",
 	pictures = { { 600, "RogueFrame" }, { 300, "RogueFrameSmall" }, { 0, "RogueFrameTiny" } },
-	face = 28.4, health = { 88.29, 33.53, 118.72, 19.89 }, power = { 96.68, 55.13, 102.56, 9.79 },
-	name = { 90.7, 28.15, 95 }, level = { 29.22, 73.54 }, tile = { scale = 0.73, x = 7.8, y = -23.4 },
+	face = 28.67, health = { 89.54, 33.53, 120.89, 20.04 }, power = { 89.54, 54.98, 120.89, 10.1 },
+	name = { 154.3, 24.4, 88.2 }, level = { 28.9, 73.5 }, tile = { scale = 0.85, x = -9.7, y = -18 },
 }
--- (Its halo stands 22 points over the game's frame's top; the name has a panel of its own, the shortest of all.)
+-- (Its halo stands 22 points over the game's frame's top; the name has a panel of its own.)
 local PRIEST = {
 	key = "priest", art = { -5.56, -23.03, 235.26, 141.4 }, holes = "PriestHoles",
 	pictures = { { 600, "PriestFrame" }, { 300, "PriestFrameSmall" }, { 0, "PriestFrameTiny" } },
-	face = 28.59, health = { 89.54, 33.53, 120.89, 20.04 }, power = { 89.54, 54.98, 121.05, 10.1 },
-	name = { 124, 25.1, 64 }, level = { 29, 73.6 }, tile = { scale = 0.75, x = 4.5, y = -23.5 },
+	face = 28.67, health = { 89.54, 33.53, 120.89, 20.04 }, power = { 89.54, 54.98, 121.05, 10.1 },
+	name = { 144.2, 25.7, 91.3 }, level = { 28.9, 73.6 }, tile = { scale = 0.75, x = 4.6, y = -23.5 },
+}
+-- (Its health bar's end is under the gold claw.)
+local EVOKER = {
+	key = "evoker", art = { -5.1, -21.78, 229.82, 128.66 }, holes = "EvokerHoles",
+	pictures = { { 600, "EvokerFrame" }, { 300, "EvokerFrameSmall" }, { 0, "EvokerFrameTiny" } },
+	face = 28.67, health = { 86.89, 33.84, 126.8, 19.42 }, power = { 86.89, 55.29, 126.8, 9.63 },
+	name = { 146.2, 27.3, 110.5 }, level = { 29, 73.6 }, tile = { scale = 0.82, x = -3.1, y = -22.3 },
+}
+-- (Its holes are a little smaller.)
+local MONK = {
+	key = "monk", art = { -6.34, -15.72, 233.55, 128.19 }, holes = "MonkHoles",
+	pictures = { { 600, "MonkFrame" }, { 300, "MonkFrameSmall" }, { 0, "MonkFrameTiny" } },
+	face = 27, health = { 95.6, 33.53, 112.35, 19.42 }, power = { 95.6, 55.75, 112.35, 10.26 },
+	name = { 150.2, 26.0, 97.7 }, level = { 29.3, 73.5 }, tile = { scale = 0.83, x = -5, y = -16.3 },
+}
+-- (Its ring is smaller and 4 points further right, and its bars are shorter.)
+local DEATHKNIGHT = {
+	key = "deathknight", art = { -2.61, -9.66, 229.97, 104.27 }, holes = "DeathKnightHoles",
+	pictures = { { 600, "DeathKnightFrame" }, { 300, "DeathKnightFrameSmall" }, { 0, "DeathKnightFrameTiny" } },
+	face = 26.5, faceAt = { 58.2, 50 }, health = { 89.23, 35.71, 106.6, 17.4 }, power = { 88.91, 55.44, 96.81, 9.48 },
+	name = { 137.0, 26.2, 91.0 }, level = { 29.9, 73.5 }, tile = { scale = 0.89, x = -14.1, y = -17.9 },
+}
+-- (Its horns stand 27 points over the game's frame's top; its name ends at the glaive.)
+local DEMONHUNTER = {
+	key = "demonhunter", art = { -7.58, -28.47, 235.72, 152.44 }, holes = "DemonHunterHoles",
+	pictures = { { 600, "DemonHunterFrame" }, { 300, "DemonHunterFrameSmall" }, { 0, "DemonHunterFrameTiny" } },
+	face = 28.67, health = { 86.12, 33.53, 124.31, 20.04 }, power = { 85.65, 54.98, 124.78, 10.1 },
+	name = { 137.7, 26.6, 101.2 }, level = { 29, 73.6 }, tile = { scale = 0.69, x = 16.5, y = -29.9 },
 }
 
 local Honor = ns.ThemesTwoHonor
@@ -107,6 +139,19 @@ local function Fit(f)
 			f.picture = picture[2]
 			return f.art:SetTexture(ns.TEXTURES .. picture[2])
 		end
+	end
+end
+
+-- A long name a little smaller, before it's cut with dots. (Only when your frame is brought up to date, never on a health
+-- or power event; a name that fits at 10 costs one width read.)
+local function FitName(f)
+	for _, size in ipairs(NAME_SIZES) do
+		if f.nameSize ~= size then
+			f.nameSize = size
+			f.name:SetFont(FONT, size, "")
+		end
+		local wide = f.name:GetUnboundedStringWidth()
+		if not wide or issecretvalue and issecretvalue(wide) or wide <= f.look.name[3] then return end
 	end
 end
 
@@ -168,15 +213,17 @@ local function Draw(look, on)
 	Fit(f)
 	f.face = f:CreateTexture(nil, "BACKGROUND", nil, 2)
 	f.face:SetSize(2 * look.face + 1, 2 * look.face + 1)
-	f.face:SetPoint("CENTER", f, "TOPLEFT", 54, -49)
+	local at = look.faceAt
+	f.face:SetPoint("CENTER", f, "TOPLEFT", at and at[1] or 54, at and -at[2] or -49)
 	Cut(f, f, f.face)
 	f.health = Bar(f, look.health, HEALTH)
 	f.power = Bar(f, look.power, MANA)
 	local health, power, white = look.health, look.power, { 1, 1, 1 }
 	local middle = health[1] + health[3] / 2 + 1.5
-	f.name = Text(f, nil, 11, "LEFT", look.name[1], look.name[2], GOLD)
-	f.name:SetWidth(look.name[3] or 112)
-	f.name:SetJustifyH("LEFT")
+	f.name = Text(f, nil, NAME_SIZES[1], "CENTER", look.name[1], look.name[2], GOLD)
+	f.nameSize = NAME_SIZES[1]
+	f.name:SetWidth(look.name[3])
+	f.name:SetJustifyH("CENTER")
 	f.name:SetWordWrap(false)
 	f.healthText = Text(f, "TextStatusBarText", nil, "CENTER", middle, health[2] + health[4] / 2, white)
 	f.powerText = Text(f, "TextStatusBarText", nil, "CENTER", middle, power[2] + power[4] / 2, white)
@@ -210,6 +257,7 @@ local function Make(look)
 		f.power:SetMinMaxValues(0, 1)
 		f.power:SetValue(0.55)
 		f.name:SetText((UnitName("player")))
+		FitName(f)
 		f.level:SetText(UnitLevel("player"))
 		f.healthText:SetText("82%")
 		return f
@@ -219,6 +267,7 @@ local function Make(look)
 		if not (wearing and own.host:IsVisible()) then return end -- (shown again: OnShow brings it up to date)
 		Fit(own.f)
 		Honor.Refresh(own)
+		FitName(own.f)
 	end
 	local function OnEvent(_, event, arg)
 		if not (wearing and own.host:IsVisible()) then return end
@@ -262,6 +311,7 @@ local function Make(look)
 		return true
 	end
 
+	Theme.FitName = FitName -- (the test's long name)
 	function Theme.State() return own and own.f, wearing, own end
 	return Theme
 end
@@ -270,3 +320,5 @@ ns.ThemesTwoWarrior, ns.ThemesTwoWarlock = Make(WARRIOR), Make(WARLOCK)
 ns.ThemesTwoDruid, ns.ThemesTwoPaladin = Make(DRUID), Make(PALADIN)
 ns.ThemesTwoMage, ns.ThemesTwoHunter = Make(MAGE), Make(HUNTER)
 ns.ThemesTwoShaman, ns.ThemesTwoRogue, ns.ThemesTwoPriest = Make(SHAMAN), Make(ROGUE), Make(PRIEST)
+ns.ThemesTwoEvoker, ns.ThemesTwoMonk = Make(EVOKER), Make(MONK)
+ns.ThemesTwoDeathKnight, ns.ThemesTwoDemonHunter = Make(DEATHKNIGHT), Make(DEMONHUNTER)
