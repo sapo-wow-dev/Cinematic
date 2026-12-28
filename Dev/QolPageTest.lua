@@ -47,6 +47,21 @@ local function Look(r, label)
 	r:Verdict(#list == 0, label .. ": words whole, nothing on anything" .. (#list > 0 and ": " .. table.concat(list, "; ") or ""))
 	r:Shot(label, { behind = _G.SettingsPanel })
 end
+-- Every switch in sight has its colors: painted as its setting is. (White on the page's first open, 2026-12-28.)
+local function Painted(r, view, label)
+	local n, wrong = 0, {}
+	local function Walk(frame)
+		if not ns.Flag(frame:IsVisible()) then return end
+		if frame.knob and frame.track and frame.On then
+			n = n + 1
+			if frame.on ~= frame.On() then wrong[#wrong + 1] = tostring(frame.searchLabel) end
+		end
+		for _, child in ipairs({ frame:GetChildren() }) do Walk(child) end
+	end
+	Walk(view)
+	r:Verdict(n > 0 and #wrong == 0, ("%s: %d switches drawn as they're set%s"):format(label, n,
+		#wrong > 0 and ", not " .. table.concat(wrong, ", ") or ""))
+end
 local function Lines(P, Fn)
 	for _, card in ipairs(P.cards) do
 		for _, row in ipairs(card.lines) do if row.label then Fn(row) end end
@@ -158,6 +173,8 @@ ns.TestKit.Define({
 			r:Verdict(row.switch.On() and row.chev:IsShown() and asked == 0 and ns.ModuleLoaded("qol") and ns.Flag(b:IsShown()), "on again: as it was")
 			Click(r, row)
 			r:Verdict(views.qol:IsVisible(), "a click on it opens its page")
+			Painted(r, views.qol, "Quality of Life, just opened") -- (nothing refreshed first: that hid the white switches)
+			r:Shot("Quality of Life, just opened", { behind = _G.SettingsPanel })
 			Click(r, views.qol.back)
 			r:Verdict(views.home:IsVisible(), "< Settings goes back")
 		end },
@@ -167,9 +184,11 @@ ns.TestKit.Define({
 			for _, key in ipairs({ "handleFishing", "handleHunter", "handleDruid", "keyboardMap", "centerPanels", "dragPanels", "chatHistory", "loginZoom" }) do
 				r:Set(key, true)
 			end
+			ns.TestKit.CloseSettings() -- (opened again, it reads the settings just set)
+			r:Sleep(0.5)
 			local view, P = Open(r, "Quality Settings", "qol")
 			if not view then return end
-			ns.lowHealthKit.Refresh()
+			Painted(r, view, "Quality of Life")
 			Look(r, "Quality of Life")
 			Lines(P, function(line)
 				if not line.sub then return end

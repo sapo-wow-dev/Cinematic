@@ -1013,6 +1013,9 @@ function ns.MakeSettingsTab(host, page, canvas, open, general)
 	local function Made(view, P)
 		view.P = P
 		view.kit.FitContentHeight()
+		-- (Made by a click, long after the page's own OnShow refreshed it: its switches stayed plain white, 2026-12-28.
+		-- Made ahead, out of sight: refreshed as it shows.)
+		if view ~= tab.views.home then base.Refresh() end
 	end
 	page.alsoResets = general -- (Reset page covers them too)
 	local home = View("home")
