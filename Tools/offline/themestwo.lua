@@ -383,8 +383,8 @@ for _, class in ipairs({
 		sizes[i] = blade.nameSize
 	end
 	Check(table.concat(sizes, " ") == "10 9 8.5 10", title .. ": a long name gets smaller, a short one doesn't (" .. table.concat(sizes, " ") .. ")")
-	-- (Only the Warrior, the Death Knight and the Rogue have something that moves: its files are there at every size, and it goes with the picture's size.)
-	local moves = key == "warrior" or key == "deathknight" or key == "rogue"
+	-- (Only the Warrior, the Death Knight, the Rogue and the Hunter have something that moves: its files are there at every size, and it goes with the picture's size.)
+	local moves = key == "warrior" or key == "deathknight" or key == "rogue" or key == "hunter"
 	Check((blade.flames ~= nil) == moves, title .. (moves and ": something moves" or ": nothing moves"))
 	-- (With what the flames let go, inside the flame's own round.)
 	local drifting = {}
@@ -392,6 +392,12 @@ for _, class in ipairs({
 	for _, one in ipairs(blade.look.moves and blade.look.moves.flames or {}) do
 		if not (one[3] or blade.look.moves.loop) or (one[5] and one[5][8] > one[3]) then Check(false, title .. ": a flame has no round, or its drop outlasts it") end
 		drifting[#drifting + 1] = one[5]
+		-- (A swing fills its round and ends where it began, or it jumps as the round starts again.)
+		if one.swing then
+			local seconds, turned = 0, 0
+			for _, step in ipairs(one.swing) do seconds, turned = seconds + step[1], turned + step[2] end
+			Check(math.abs(seconds - one[3]) < 0.001 and math.abs(turned) < 0.001, title .. ": " .. one[1] .. " swings back to where it began")
+		end
 	end
 	Check(not moves or #blade.bits == #drifting, title .. ": every bit is made")
 	for i, bit in ipairs(drifting) do
@@ -641,7 +647,7 @@ do
 	ns.TestSteps.Need = function() return true end
 	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
 	debugprofilestop = debugprofilestop or function() return 0 end
-	for key, want in pairs({ warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
+	for key, want in pairs({ warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
 		shamanpet = 3, roguepet = 3, evokerpet = 3, monkpet = 3, evoker = 9, monk = 9,
 		warriorpet = 3, deathknightpet = 3, demonhunterpet = 3, deathknight = 9, demonhunter = 9 }) do
 		local one

@@ -17,7 +17,7 @@
 -- Health and power are secret in the game's hands: Honor's own calls pass them straight into the bars, never read.
 --
 -- Cost: nothing until picked. Then your own unit events (a few a second in a fight), a call or two each, no table, no
--- OnUpdate. Off: every event let go. What moves (the Warrior's fire, the Death Knight's frost, the Rogue's poison) is played by the game itself (animations), only while it's shown.
+-- OnUpdate. Off: every event let go. What moves (the Warrior's fire, the Death Knight's frost, the Rogue's poison, the Hunter's wind) is played by the game itself (animations), only while it's shown.
 -- Dev copy only (CinematicDev.toc, .pkgmeta) until the release it goes in.
 local ADDON_NAME, ns = ...
 
@@ -76,8 +76,19 @@ local MAGE = {
 }
 -- (Its antlers stand 27 points over the game's frame's top; its name is on leather laced to the iron.)
 local HUNTER = {
-	key = "hunter", art = { -6.18, -28.62, 236.81, 149.02 }, holes = "HunterHoles",
-	pictures = { { 600, "HunterFrame" }, { 300, "HunterFrameSmall" }, { 0, "HunterFrameTiny" } },
+	key = "hunter", art = { -6.18, -28.62, 236.81, 139.69 }, holes = "HunterHoles",
+	pictures = { { 600, "HunterFrame", "" }, { 300, "HunterFrameSmall", "Small" }, { 0, "HunterFrameTiny", "Tiny" } },
+	-- (Wind: four tufts of fur bend, the arrow swings from its ring; the red eyes glow. The claws and the fur round the skull and by
+	-- the name bar stay still, the user's wish: Media/make_hunter_wind.py.)
+	moves = {
+		flames = {
+			{ "HunterFur1", { 32.82, 79.22, 18.02, 19.58 }, 4 }, { "HunterFur2", { 57.37, 76.73, 20.51, 22.07 }, 4 },
+			{ "HunterFur3", { 3.3, 38.51, 19.58, 29.83 }, 4 }, { "HunterFur4", { 79.44, 58.39, 12.43, 15.23 }, 4 },
+			{ "HunterArrow", { 45.25, 60.88, 16.47, 60.91 }, 8, swing = { { 1.4, 7.5 }, { 1.4, -8.5 }, { 1.3, 6.7 }, { 1.4, -6.2 }, { 1.3, 4.2 }, { 1.2, -3.7 } } },
+			{ "HunterEyes", { 34.06, 6.81, 39.78, 19.89 }, 4, glow = 0.12 },
+		},
+		bits = {},
+	},
 	face = 28.67, health = { 89.85, 33.53, 120.58, 19.58 }, power = { 89.85, 55.29, 120.43, 9.32 },
 	name = { 152.8, 25.4, 94.0 }, level = { 29, 73.5 }, tile = { scale = 0.71, x = 11, y = -29.6 },
 }
@@ -235,7 +246,8 @@ end
 -- A bit: file, from x, y, goes sideways, up, wide, high, seconds a round, where in it it starts, its strongest.
 -- It waits, then lives: seconds, till it's all there, from when it fades, its color, how it grows, and does it fall (faster and faster).
 -- A flame: file, box, and if it isn't the class's one loop from its start: its seconds a round, where in it it starts, a bit it lets go
--- (in the flame's own round, so the two can't drift apart).
+-- (in the flame's own round, so the two can't drift apart). swing: one picture the game turns, not 32, about its own middle (what it
+-- hangs from is there: rule forever.animation.origin-offset-far): seconds and degrees, one after the other, back where it began. glow: one picture that comes and goes, its weakest.
 local BITS = {
 	WarriorSpark = { 1.3, 0.2, 0.5 },
 	DeathKnightMist1 = { 3.4, 0.85, 1.36, { 0.72, 0.88, 0.97 }, 0.65, 1.4 }, DeathKnightMist2 = { 3.4, 0.85, 1.36, { 0.72, 0.88, 0.97 }, 0.65, 1.4 },
@@ -290,13 +302,34 @@ local function Burn(f, moves)
 		local flame, group = Moving(f)
 		flame.file = one[1]
 		Place(flame, one[2])
-		local flip = group:CreateAnimation("FlipBook")
-		flip:SetDuration(one[3] or moves.loop)
-		flip:SetFlipBookRows(4)
-		flip:SetFlipBookColumns(8)
-		flip:SetFlipBookFrames(32)
-		flip:SetFlipBookFrameWidth(0)
-		flip:SetFlipBookFrameHeight(0)
+		if one.swing then
+			for order, step in ipairs(one.swing) do
+				local turn = group:CreateAnimation("Rotation")
+				turn:SetOrder(order)
+				turn:SetDuration(step[1])
+				turn:SetDegrees(step[2])
+				turn:SetOrigin("CENTER", 0, 0)
+				turn:SetSmoothing("IN_OUT")
+			end
+		elseif one.glow then
+			flame:SetAlpha(one.glow)
+			for order = 1, 2 do
+				local glow = group:CreateAnimation("Alpha")
+				glow:SetOrder(order)
+				glow:SetDuration(one[3] / 2)
+				glow:SetFromAlpha(order == 1 and one.glow or 1)
+				glow:SetToAlpha(order == 1 and 1 or one.glow)
+				glow:SetSmoothing("IN_OUT")
+			end
+		else
+			local flip = group:CreateAnimation("FlipBook")
+			flip:SetDuration(one[3] or moves.loop)
+			flip:SetFlipBookRows(4)
+			flip:SetFlipBookColumns(8)
+			flip:SetFlipBookFrames(32)
+			flip:SetFlipBookFrameWidth(0)
+			flip:SetFlipBookFrameHeight(0)
+		end
 		if one[5] then Bit(f, one[5], Piece(f), group) end
 		f.flames[i], f.burning[#f.burning + 1] = flame, { group, one[4] or 0 }
 	end

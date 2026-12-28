@@ -59,11 +59,15 @@ def make(key):
     elif key == 'rogue':
         from make_rogue_poison import Cut   # (its three painted drips off the blades)
         art = Cut(art)
+    elif key == 'hunter':
+        from make_hunter_wind import Cut   # (its four tufts and the arrow that move)
+        art = Cut(art)
     lab, _ = nd.label(art[..., 3] < .5)
     hole = {k: lab == lab[int((y - TOP) * PX), int((x - LEFT) * PX)] for k, (x, y) in HOLES.items()}
     level = lab == lab[int((869 - TOP) * PX), int((394 - LEFT) * PX)]
     holes = np.logical_or.reduce(list(hole.values()))
     assert len({m.sum() for m in hole.values()} | {level.sum()}) == 4, key + ': two holes run together'
+    assert not any(m[0].any() or m[-1].any() or m[:, 0].any() or m[:, -1].any() for m in list(hole.values()) + [level]), key + ': a hole is open to the outside'
 
     under = nd.binary_dilation(level, iterations=3)
     v, u = np.mgrid[:art.shape[0], :art.shape[1]].astype(np.float32)

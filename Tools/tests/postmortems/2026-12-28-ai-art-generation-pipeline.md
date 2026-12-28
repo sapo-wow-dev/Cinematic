@@ -18,6 +18,8 @@ Date: 2026-12-28. Runs: 12 (budget 3), 0 wasted. Ledger: Tools/tests/themes2-pag
   run 14 qe64e themestwo warriorfire | why test-bug | answers: Q87 the pictures turn, Q88 round sparks | forever DONE pass=7 fail=0 skip=0
   run 15 qa4bc themestwo warriorfire deathknightfrost deathknighttile | why next-build | answers: Q92 to Q96, the Death Knight's moving frost | forever DONE pass=19 fail=0 skip=0
   run 16 q2646 themestwo roguepoison roguetile deathknightfrost | why next-build | answers: Q97 to Q101, the Rogue's dripping poison | forever DONE pass=20 fail=0 skip=0
+  run 17 q4aa7 themestwo hunterwind huntertile | why next-build | answers: Q102 to Q106, the Hunter's wind | forever DONE pass=16 fail=0 skip=0
+  run 18 qb762 themestwo hunterwind huntertile | why next-build | answers: Q103, the arrow on its ring | forever DONE pass=16 fail=0 skip=0
 
 ## What went wrong
 Nothing was wasted in the queue's sense: seven classes' art plus one color change, each picture approved by the user first.
@@ -41,6 +43,7 @@ Runs 11 and 12: a name panel of at least 86 points (about 450 px of the 1248 px 
 - Dev/ThemesTwoTest.lua:287: the names step fails when a 19 letter name is cut, so a new frame's panel is judged by a number.
 - Dev/ThemesTwoTest.lua, Fire: each shot of a loop waits a quarter loop more and logs the loop's place, so equal shots can't pass for moving ones.
 - Media/make_warrior_fire.py: a piece drawn at 3 px is made at 4 px.
+- Tools/engine/rules/ui-frames.lua, forever.animation.origin-offset-far: an animation's origin takes no offset in points (run 17: the Hunter's arrow flew off); a picture is made with its turning point in its middle.
 
 ## Cause
 cause: other (one approved picture at a time), test-bug (run 2), missed-state (runs 11, 12), test-bug (run 13)

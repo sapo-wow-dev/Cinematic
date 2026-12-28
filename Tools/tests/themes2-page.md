@@ -264,6 +264,18 @@ Q97 a drop beside its drip -> its place from the shot; not faster -> its fall in
 - Unknown: Q97 to Q101. Known: FlipBook, Translation, Alpha, Play with an offset, stop and start, no cost with 14 animations (runs 13 to 15); the Rogue's frame, name, buffs and pet frame (run 12; its art's outline and holes are the same to the hundredth).
 - Covers: step roguepoison answers Q97 to Q99 (drops held still at three moments, so a shot can't miss them), roguetile Q100, deathknightfrost Q101. Not covered: a fight, a rogue, a real pet under the drops, a vehicle, retail.
 
+The Hunter's wind (2026-12-28, the user's OK on the second preview): four tufts bent (FlipBook), the arrow turned by the game (six Rotations in order), the eyes' glow (Alpha). The claws, the fur round the skull and by the name bar stay still, the user's wish.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q102 | At game size: the tufts bend with no seam at the ring, the level's ring, the claws and the bars' iron? | forever | YES | run 31 |
+| Q103 | Six Rotations in order on one group: does the arrow turn about the ring it hangs from (SetOrigin over its top), first to the right, and is it whole at its join? | forever | NO: it flew about 158 points right; SetOrigin's offset isn't in points (rule forever.animation.origin-offset-far). Turned about its picture's middle: YES, right at 1.4 s, left at 2.8 s, whole at its join | run 31, run 32 |
+| Q104 | The eyes: dim to bright and back, the glow soft, not a box? | forever | YES, a soft glow, no box | run 31 |
+| Q105 | Plays, stops hidden, starts again, goes with a fade, None; what does a frame cost with it (6 groups) and without? | forever | YES; 22.81 ms with, 22.53 without, at the edge of the noise (0.3 ms); again: 34.07 with, 34.42 without: nothing to measure | run 31, run 32 |
+| Q106 | The Hunter's tile: all in place, a click on, None off? | forever | YES | run 31, run 32 |
+
+Q102 a seam -> the shares (make_hunter_wind.py). Q103 about its own middle -> the picture made taller, its middle on the ring; the wrong way -> the signs. Q104 a box -> the edge's fade. Q105 over 0.05 ms -> one sheet for the bottom tufts.
+
 ## Reevaluation before run 13 (this session's, the moving fire)
 - Broke: nothing: runs 10 to 12 passed. This is a new wish of the user's, a part that moves.
 - Unknown: Q87 to Q91. Known: the game's own player frame plays a FlipBook (its resting mark, PlayerFrame.xml), DemoEye's plays on Forever; the drawing code, names, bars, buffs, the pet frame and the Classic spot (runs before; the art's outline only got smaller).
@@ -272,6 +284,8 @@ Q97 a drop beside its drip -> its place from the shot; not faster -> its fall in
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 32 (the arrow on its ring, qb762) | 2026-12-28 | themestwo hunterwind huntertile (forever, level 7 warrior, 3440x1440) | Q103, Q105, Q106: 16 pass, 0 fail, errors +0, all 14 shots looked at | A fight, a hunter with a pet, a vehicle, retail |
+| 31 (the Hunter's wind, q4aa7) | 2026-12-28 | themestwo hunterwind huntertile (forever, level 7 warrior, 3440x1440) | Q102, Q104 to Q106: 16 pass, 0 fail, errors +0, all 14 shots looked at | Q103: the arrow flew off; no verdict can see it (a rect doesn't move with an animation), the shots did. A fight, a hunter with a pet, a vehicle, retail |
 | 30 (the dripping poison, q2646) | 2026-12-28 | themestwo roguepoison roguetile deathknightfrost (forever, level 7 warrior, 3440x1440) | Q97 to Q101: 20 pass, 0 fail, errors +0, all 19 shots looked at | A fight, a rogue, a real pet under the drops, a vehicle, retail |
 | 29 (the moving frost, qa4bc) | 2026-12-28 | themestwo warriorfire deathknightfrost deathknighttile (forever, level 7 warrior, 3440x1440) | Q92 to Q96: 19 pass, 0 fail, errors +0, all 16 shots looked at | A fight, a death knight, a real pet beside it, a vehicle, retail (its only client) |
 | 28 (the moving fire again, qe64e) | 2026-12-28 | themestwo warriorfire (forever, level 7 warrior, 3440x1440) | Q87, Q88: 7 pass, 0 fail, errors +0, all 6 shots looked at | A fight, a vehicle, retail |

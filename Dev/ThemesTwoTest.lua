@@ -268,7 +268,7 @@ local function OnYou(r, key, Theme)
 	r:Shot(key .. " off, the game's frame", { behind = frame, pad = 60 })
 end
 
--- What moves on a class's frame (the Warrior's fire, the Death Knight's frost, the Rogue's poison): its pictures turn, its bits drift, it goes with a
+-- What moves on a class's frame (the Warrior's fire, the Death Knight's frost, the Rogue's poison, the Hunter's wind): its pictures turn, its bits drift, it goes with a
 -- fade, stops hidden, starts again, None; what a frame costs with it. loop: its seconds. seen: what earlier runs showed.
 local function Moves(r, key, Theme, loop, seen)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
@@ -321,6 +321,26 @@ local function Moves(r, key, Theme, loop, seen)
 			r:Log(("held %.1f s after they let go: the drop's place in its fall %s, smoothed %s"):format(after,
 				Steps.Show(mine.bits[1].go:GetProgress()), Steps.Show(mine.bits[1].go:GetSmoothProgress())))
 			r:Shot(("%s, drops %.1f s after they let go"):format(key, after), { behind = frame, pad = 60 })
+		end
+		for _, one in ipairs(mine.burning) do one[1]:Stop() end
+		mine.Burn()
+	end
+	-- (A swing and a glow: everything held still where the arrow is furthest right, the eyes brightest, the arrow furthest left, and at the start.)
+	if mine.look.moves.flames[#mine.look.moves.flames].glow then
+		for _, at in ipairs({ 0, 1.4, 2, 2.8 }) do
+			for i in ipairs(mine.look.moves.flames) do
+				mine.burning[i][1]:Stop()
+				mine.burning[i][1]:Play()
+			end
+			-- (Played up to there: Play's offset doesn't land where it says in a group of steps in order, q4aa7.)
+			r:Sleep(at)
+			for i, one in ipairs(mine.look.moves.flames) do
+				mine.burning[i][1]:Pause()
+				if one.swing or one.glow then
+					r:Log(("held at %.1f s: %s at %s of its round, alpha %s"):format(at, one[1], Steps.Show(mine.burning[i][1]:GetProgress()), Steps.Show(mine.flames[i]:GetAlpha())))
+				end
+			end
+			r:Shot(("%s, held at %.1f s"):format(key, at), { behind = frame, pad = 60 })
 		end
 		for _, one in ipairs(mine.burning) do one[1]:Stop() end
 		mine.Burn()
@@ -1065,7 +1085,10 @@ ns.TestKit.Define({
 			OnYou(r, "hunter", ns.ThemesTwoHunter)
 			AtTheTop(r, ns.ThemesTwoHunter)
 		end },
-		{ key = "huntertile", title = "the Hunter tile", proven = "qb5f2 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "hunter", ns.ThemesTwoHunter) end },
+		{ key = "hunterwind", gameOnly = "the stand-in plays no animations", title = "the Hunter's wind and glowing eyes", proven = "qb762 (2026-12-28): the arrow swings from its ring, no seam at the fur, soft glow, fades, stops and starts, None, no cost to measure", run = function(r)
+			Moves(r, "hunter", ns.ThemesTwoHunter, 4)
+		end },
+		{ key = "huntertile", title = "the Hunter tile", proven = "qb762 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "hunter", ns.ThemesTwoHunter) end },
 		{ key = "shaman", title = "Shaman on your player frame", proven = "qcf6c (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "shaman", ns.ThemesTwoShaman)
 			AtTheTop(r, ns.ThemesTwoShaman)

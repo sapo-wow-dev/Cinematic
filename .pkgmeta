@@ -71,6 +71,24 @@ ignore:
   - Textures/HunterFrameSmall.tga
   - Textures/HunterFrameTiny.tga
   - Textures/HunterHoles.tga
+  - Textures/HunterFur1.tga
+  - Textures/HunterFur1Small.tga
+  - Textures/HunterFur1Tiny.tga
+  - Textures/HunterFur2.tga
+  - Textures/HunterFur2Small.tga
+  - Textures/HunterFur2Tiny.tga
+  - Textures/HunterFur3.tga
+  - Textures/HunterFur3Small.tga
+  - Textures/HunterFur3Tiny.tga
+  - Textures/HunterFur4.tga
+  - Textures/HunterFur4Small.tga
+  - Textures/HunterFur4Tiny.tga
+  - Textures/HunterArrow.tga
+  - Textures/HunterArrowSmall.tga
+  - Textures/HunterArrowTiny.tga
+  - Textures/HunterEyes.tga
+  - Textures/HunterEyesSmall.tga
+  - Textures/HunterEyesTiny.tga
   - Textures/ShamanFrame.tga
   - Textures/ShamanFrameSmall.tga
   - Textures/ShamanFrameTiny.tga
