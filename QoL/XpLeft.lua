@@ -139,7 +139,7 @@ if GameTooltip then
 end
 
 local watcher = CreateFrame("Frame")
-watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+ns.AtLogin(watcher, "PLAYER_ENTERING_WORLD")
 watcher:SetScript("OnEvent", function()
 	Find()
 	C_Timer.After(1, Find) -- (bars some clients build a moment later)

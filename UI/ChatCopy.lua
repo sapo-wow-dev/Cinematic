@@ -640,6 +640,8 @@ local function HookHistory()
 end
 ns.Listen("SETTINGS_CHANGED", HookHistory)
 
+-- (Quality of Life turned on later than login: no old lines brought into a chat in use, nor the tab below; the
+-- SETTINGS_CHANGED that follows hooks both.)
 local historyLoader = CreateFrame("Frame")
 historyLoader:RegisterEvent("PLAYER_LOGIN")
 historyLoader:SetScript("OnEvent", function()

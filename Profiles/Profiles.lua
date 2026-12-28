@@ -758,15 +758,18 @@ function ns.ProfilePartsPicked(name)
 		end
 	end
 	for _, part in ipairs(builtin.leaveOut or {}) do out[part] = true end
-	local changed = {}
+	local changed, count = {}, 0
 	for part in pairs(decided) do
 		local wanted = not out[part]
 		if ns.ModuleWanted(part) ~= wanted then
 			ns.SetModuleWanted(part, wanted)
 			changed[part] = wanted
+			count = count + 1
 		end
 	end
-	if next(changed) then ns.AskModulesReload() end
+	-- (Quality of Life alone: at once. With another it waits for the reload that one needs.)
+	if count == 1 and ns.SyncPart(next(changed)) then return changed end
+	if count > 0 then ns.AskModulesReload() end
 	return changed
 end
 

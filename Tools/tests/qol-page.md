@@ -1,7 +1,7 @@
 # Quality of Life, one page: test ledger
 Goal: Quality of Life is a row on Cinematic > Settings with its own switch, and one page; the Keyboard Map and Wheels are views of it; what ran before the update runs after.
 Code: UI/QolPage.lua, QoL/WheelsPage.lua, QoL/KeyboardMap.lua, UI/SettingsPage.lua, Migrations.lua (qolPageV1), Dev/QolPageTest.lua
-Offline: Tools/offline/qolpage.lua (every setting has a control, each changes and goes back), qolpagematrix.lua (every save before and after), the Menu Lab
+Offline: Tools/offline/qolswitch.lua (on, off, on, in a fight, a profile's pick: with no reload), Tools/offline/qolpage.lua (every setting has a control, each changes and goes back), qolpagematrix.lua (every save before and after), the Menu Lab
 
 Only the game can show (the stand-in has no game menu bar, no frame attributes, no real key names):
 
@@ -14,8 +14,11 @@ Only the game can show (the stand-in has no game menu bar, no frame attributes, 
 | Q4 | Do the Reload button, "(N left)" and the drag strips follow their own switches at once? | forever | yes: Reload button, XP left, drag | run 1 step works |
 | Q5 | Does "Open the map" open it from its new place? | forever | yes | run 1 step map |
 | Q6 | A save of the user's own after the update: the old switch gone, helpers off where the page was off? | forever | yes: helpers kept, old switch gone; all wheels were off before too | run 1 step kept |
+| Q7 | Turned on by its row with no reload, left out at login: does all of it come up (the wheels' secure buttons, the Reload button), nothing blocked, no Reload box, how long does the click take? | forever | yes, all of it, nothing blocked, no box; 22 ms, once | run 2 step late |
+| Q8 | Off and on again by its row: gone and back at once? | forever | yes, both ways | run 2 step row |
 
 ## Plan tree
+Q7 blocked or an error: which file's code, run later than login; its handler goes through ns.AtLogin. Over 100 ms: the files run over a few frames.
 Q1 a word cut: its label or place. Q2 empty: BarButtons read before the bar is there, paint again on show. Q3 no: ApplyWheelSwitches'
 gate. Q4 no: the row's "changed". Each fix is offline-checked first; one more run of that step alone.
 
@@ -23,3 +26,4 @@ gate. Q4 no: the row's "changed". Each fix is offline-checked first; one more ru
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
 | 1 | 2026-12-28 | q7b51 (/cine debug qolpage) | Q1-Q6, 54 pass, 0 errors | nothing on Forever; Retail not run in game. The named wheel read "My wheel" in its shot: the test set the box from code, typing is what saves; the test now names it as typed (checked offline) |
+| 2 | 2026-12-28 | q1200 (/cine debug qolpage leave late row works wheels) | Q7, Q8, 38 pass, 0 errors | nothing on Forever; Retail and the first turn-on in a fight only offline |

@@ -199,7 +199,7 @@ end
 ns.RefreshDruidProwl = Apply
 
 local watcher = CreateFrame("Frame")
-watcher:RegisterEvent("PLAYER_LOGIN")
+ns.AtLogin(watcher, "PLAYER_LOGIN")
 watcher:SetScript("OnEvent", function(_, event)
 	if event == "PLAYER_LOGIN" then
 		if not IsDruid() then

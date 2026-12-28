@@ -2473,13 +2473,14 @@ end)
 -- loaded either way read off: Center Panels and the reload button and
 -- windows, combat text, pet happiness (Hunter), fishing
 -- and login zoom (in the cameras' code), the wheels' and the keyboard map's.)
-ns.ModuleLeftOut("qol", function()
+-- (Switched with no reload, Modules.lua's ns.LivePart: on, each reads as saved again.)
+ns.LivePart("qol", function(on)
 	for _, key in ipairs({ "dragEquipCharacter", "talentLink", "talentCalc", "ahDressUp", "centerPanels", "centerPanelsMiddle",
 		"dragPanels", "chatCopyButton", "chatHistory", "chatHistoryTime", "chatKeepTab", "loginZoom", "reloadButton",
 		"reloadKeepWindows", "addonListAll", "xpLeft", "hideCombatText",
 		"handleHunter", "handleDruid", "handleFishing", "keyboardMap", "wheelsOn", "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn",
 		"wheelVisionOn" }) do
-		LEFT_OUT[key] = true
+		LEFT_OUT[key] = not on or nil
 	end
 end)
 ns.ModuleLeftOut("atmosphere", function()

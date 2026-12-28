@@ -39,7 +39,7 @@ local function Hook()
 end
 
 local watcher = CreateFrame("Frame")
-watcher:RegisterEvent("PLAYER_LOGIN")
+ns.AtLogin(watcher, "PLAYER_LOGIN")
 watcher:RegisterEvent("ADDON_LOADED")
 watcher:SetScript("OnEvent", Hook)
 

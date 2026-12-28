@@ -117,7 +117,7 @@ local function ApplyDriver()
 end
 
 local watcher = CreateFrame("Frame")
-watcher:RegisterEvent("PLAYER_LOGIN")
+ns.AtLogin(watcher, "PLAYER_LOGIN")
 watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 watcher:RegisterEvent("GLOBAL_MOUSE_DOWN")
 watcher:SetScript("OnEvent", function(_, event, mouseButton)

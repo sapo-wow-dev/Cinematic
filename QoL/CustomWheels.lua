@@ -115,7 +115,7 @@ pendingFrame:SetScript("OnEvent", function(self, event)
 	end
 	ns.RebuildMasterWheel()
 end)
-pendingFrame:RegisterEvent("PLAYER_LOGIN")
+ns.AtLogin(pendingFrame, "PLAYER_LOGIN")
 
 -- After a wheel's been changed on the Wheels page: it, its key's name and
 -- the master wheel.

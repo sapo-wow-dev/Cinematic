@@ -373,20 +373,12 @@ local function MakeHome(view, page, kit, Go)
 		for _, button in ipairs(loads) do button.minWidth = widest end
 		function view.ShowLeftOut() P.Open(left, true) end
 	end
-	-- Quality of Life: a part of its own (Modules.lua), in or out from the next reload; till then a "Reload" by its switch
-	-- brings the reload box back. (Here since 2026-12-28; a hub in the left list before.)
+	-- Quality of Life: a part of its own (Modules.lua), in or out at once (in a fight, on for the first time as it ends).
+	-- (Here since 2026-12-28; a hub in the left list before.)
 	local helpers = card:Line(L["Quality of Life"], { go = function() Go("qol") end,
 		goWhen = function() return HelpersIn() and ns.ModuleLoaded("qol") end,
 		switch = { label = L["Quality of Life"], get = HelpersIn, set = function() ns.FlipLoadPart("qol") end,
-			tip = L["Helpers for windows, gear, chat, fishing and your class, and the wheels."] .. " " .. L["Needs a reload."] },
-		button = function(row)
-			local reload = Link(kit, row, L["Reload"], L["Takes effect after a reload."], function() ns.AskModulesReload() end)
-			reload:SetPoint("RIGHT", row, "RIGHT", -86, 0)
-			reload:SetFrameLevel(row:GetFrameLevel() + 2)
-			reload.searchSkip = true
-			function reload.Wanted() return HelpersIn() ~= ns.ModuleLoaded("qol") end
-			return reload
-		end })
+			tip = L["Helpers for windows, gear, chat, fishing and your class, and the wheels."] } })
 	helpers.switch.noSettingId = true -- (the account's, not a profile setting)
 	P.helpers = helpers
 
@@ -749,8 +741,10 @@ local function MakeKeybinds(view, page, kit)
 	local rows = {}
 	for _, bind in ipairs(ns.KEYBIND_ROWS) do
 		-- (A key for something this client doesn't have, or in a part left out: no row.)
-		if not bind.show or bind.show() then
-			ns.keybindRows[#ns.keybindRows + 1] = bind.action
+		-- (live: a part switched with no reload: its row made, there only while it's on.)
+		local here = not bind.show or bind.show()
+		if here or bind.live then
+			if here then ns.keybindRows[#ns.keybindRows + 1] = bind.action end
 			local row = Row(P, card)
 			row.text = P.Text(row, "GameFontHighlight", bind.label, "LEFT", 12)
 			row.text.searchSkip, row.text.searchLabel = nil, bind.find
@@ -760,8 +754,8 @@ local function MakeKeybinds(view, page, kit)
 			KeySlots(kit, row, bind.action)
 			if bind.action == "CINEMATIC_PINFRAME" then row.first.pinClickSlot, row.second.pinClickSlot = true, true end
 			if not bind.common then
-				row.when = function() return moreKeys end
-				row.searchAlways = true
+				row.when = function() return moreKeys and (not bind.live or bind.show()) end
+				row.searchAlways = here
 				row.openSection = function()
 					moreKeys = true
 					P.Layout()
@@ -1029,7 +1023,8 @@ function ns.MakeSettingsTab(host, page, canvas, open, general)
 	ns.MakeKeybindsBody = ns.LazyPageBody(keys, "Keybinds", function() Made(keys, MakeKeybinds(keys, page, keys.kit)) end)
 	-- Quality of Life (UI/QolPage.lua), and the Keyboard Map and the wheels, each a view under it.
 	local make = {}
-	if ns.ModuleLoaded("qol") and ns.MakeQolView then
+	local function MakeQol()
+		if make.qol or not ns.MakeQolView then return end
 		local under = { "qol", L["Quality of Life"] }
 		local function Lazy(name, title, over, Build)
 			local view = View(name, title, over)
@@ -1039,12 +1034,22 @@ function ns.MakeSettingsTab(host, page, canvas, open, general)
 		if ns.MakeKeyboardMapView then Lazy("map", L["Keyboard Map"], under, ns.MakeKeyboardMapView) end
 		if ns.MakeWheelsView then Lazy("wheels", L["Wheels"], under, ns.MakeWheelsView) end
 	end
+	if ns.ModuleLoaded("qol") then MakeQol() end
+	-- Quality of Life switched, no reload (ns.PartSwitched, UI/QolPage.lua): its views made the first time it's on; off,
+	-- none shown, nor found by a search.
+	function tab.QolSwitched(on)
+		if on then MakeQol() end
+		for name in pairs(make) do tab.views[name].searchAlways = on end
+		if not on and make.qol and (shown == tab.views.qol or shown == tab.views.map or shown == tab.views.wheels) then Show("home") end
+		local keyRow = keys.P and keys.P.keyRows.CINEMATIC_KEYMAP
+		if keyRow then keyRow.searchAlways = on end
+	end
 	-- (One of its old pages asked for, ns.OpenOptions: its view, its row open. Left out: Settings, where its switch is.)
 	function canvas.showQol(name)
 		open()
 		local place = ns.QOL_PAGES[name]
 		local view = place and tab.views[place.view]
-		if not (view and make[place.view]("a link")) then return Go("home") end
+		if not (view and ns.ModuleLoaded("qol") and make[place.view]("a link")) then return Go("home") end
 		Go(place.view)
 		if view.OpenRow then view.OpenRow(place.row) end
 	end

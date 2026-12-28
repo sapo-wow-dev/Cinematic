@@ -14186,9 +14186,10 @@ do
 	-- A click: the part in or out from the next reload, and every part whose
 	-- choice differs from what's loaded now asked about in one question (the
 	-- same box a profile pick shows, Modules.lua).
+	-- (Quality of Life: at once, nothing asked.)
 	function ns.FlipLoadPart(part)
 		ns.SetModuleWanted(part, not ns.ModuleWanted(part))
-		ns.AskModulesReload()
+		if not ns.SyncPart(part) then ns.AskModulesReload() end
 		if ns.PaintPageSwitches then ns.PaintPageSwitches() end
 	end
 	function ns.PaintLoadButton(button)
@@ -16233,8 +16234,8 @@ local KEYBINDS = {
 	{ action = "CINEMATIC_QUESTSENSE", show = function() return not ns.questSenseParked and ns.ModuleLoaded("visions") end, label = L["Quest Sense"],
 		tip = L["Lights up nearby quest mobs and objects for a few seconds."] },
 	-- (The keyboard map and the wheels are Quality of Life's: no rows with it
-	-- left out, Modules.lua, 2026-12-05.)
-	{ action = "CINEMATIC_KEYMAP", show = function() return ns.ModuleLoaded("qol") end, label = L["Keyboard map"],
+	-- left out, Modules.lua, 2026-12-05. live: switched with no reload, asked at each look.)
+	{ action = "CINEMATIC_KEYMAP", live = true, show = function() return ns.ModuleLoaded("qol") end, label = L["Keyboard map"],
 		tip = L["Hold or tap to see what each key on your keyboard does."] },
 	{ action = "CINEMATIC_RELOAD", label = L["Reload the UI"],
 		tip = L["Reloads the UI."] },

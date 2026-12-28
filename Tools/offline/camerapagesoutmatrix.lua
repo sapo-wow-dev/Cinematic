@@ -3,8 +3,8 @@
 --   python -I Tools/offline/run.py Tools/offline/camerapagesoutmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/camerapagesoutmatrix.lua forever --base <ref>
 -- Cameras loaded or left out (Load Cameras). Each cell: whether the Quality
--- of Life hub's Fishing page is made, and whether QoL General's "Reset the
--- zoom on login and /reload" row is there (both are Camera.lua's code).
+-- of Life page's Fishing row is made, and whether its "Reset the zoom" row
+-- is there (both are Camera.lua's code; one page since 2026-12-28).
 -- The rule (2026-11-25, decided: hide what can't be used): left out, neither shows.
 -- Each cell its own load in its own process.
 local LUA = os.getenv("CINE_LUA") or "lua5.1"
@@ -28,7 +28,7 @@ if loaded then
 		for _, fn in ipairs(now) do pcall(fn) end
 	end
 	if ns.MakeLazyPages then ns.MakeLazyPages("camerapagesoutmatrix") end
-	local LOGIN = ns.L["Reset the zoom on login and /reload"]
+	local LOGIN = ns.L["Reset the zoom"]
 	local found, seen = false, {}
 	local function Walk(frame, depth)
 		if found or seen[frame] or depth > 40 or type(frame) ~= "table" then return end
@@ -39,7 +39,7 @@ if loaded then
 		end
 	end
 	for _, canvas in pairs(ns.settingsCanvases or {}) do Walk(canvas, 0) end
-	local fishing = ns.settingsCanvases and ns.settingsCanvases.Fishing ~= nil
+	local fishing = ns.QolPage("Fishing") ~= nil and ns.settingsTab.views.qol.P.rows.Fishing ~= nil
 	print(("CELLRESULT fishing page %s, login zoom row %s"):format(fishing and "yes" or "no", found and "yes" or "no"))
 	return
 end

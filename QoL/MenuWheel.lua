@@ -915,7 +915,7 @@ ns.SetOnUpdate(wheel, ns.Profiled("Menu wheel", OnUpdate))
 -- Laid out at login and again as a fight starts (just before the lockdown),
 -- so the ring in a fight matches the bar.
 local watcher = CreateFrame("Frame")
-watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+ns.AtLogin(watcher, "PLAYER_ENTERING_WORLD")
 watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 watcher:RegisterEvent("UI_SCALE_CHANGED")
 watcher:SetScript("OnEvent", Build)

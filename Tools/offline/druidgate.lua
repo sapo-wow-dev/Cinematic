@@ -48,6 +48,7 @@ local function Run(c)
 		-- (QoL/Druid.lua runs inside ns.Module("qol", ...) since ab87adab: the
 		-- module part kept, so its body runs here.)
 		Module = function(_, body) body() end,
+		AtLogin = function(frame, event) frame:RegisterEvent(event) end, -- (Modules.lua's)
 	}
 	assert(loadfile("Tools/offline/timedstubs.lua"))(ns, env)
 	local chunk = assert(loadfile("QoL/Druid.lua"))

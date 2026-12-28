@@ -253,17 +253,22 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 
 	-- The row on Settings.
 	local helpers = tab.views.home.P.helpers
-	Check(helpers.chev:IsShown() and not helpers.button:IsShown(), "Settings' row: an arrow, no Reload")
+	Check(helpers.chev:IsShown() and not helpers.button, "Settings' row: an arrow, no Reload")
 	local asked
 	local Ask = ns.AskModulesReload
 	ns.AskModulesReload = function() asked = true end
 	helpers.switch:Click()
 	kit.Refresh()
-	Check(not ns.ModuleWanted("qol") and asked, "off: out from the next reload, asked")
-	Check(not helpers.chev:IsShown() and helpers.button:IsShown(), "...no arrow, Reload")
+	-- (No reload since 2026-12-28, the user: "make it so it doesnt require a reload".)
+	Check(not ns.ModuleWanted("qol") and not ns.ModuleLoaded("qol") and not asked, "off: at once, no reload asked")
+	Check(not helpers.chev:IsShown(), "...no arrow")
+	ns.OpenOptions("Keyboard Map")
+	Flush(SettingsPanel, 0.6)
+	Check(views.home:IsVisible() and not views.map:IsShown(), "...one of its views asked for: Settings")
+	Check(not (views.qol.searchAlways or views.map.searchAlways or views.wheels.searchAlways), "...nor found by a search")
 	helpers.switch:Click()
 	kit.Refresh()
-	Check(ns.ModuleWanted("qol") and helpers.chev:IsShown() and not helpers.button:IsShown(), "on again: as it was")
+	Check(ns.ModuleLoaded("qol") and helpers.chev:IsShown() and not asked and views.map.searchAlways, "on again: as it was, no reload asked")
 	ns.AskModulesReload = Ask
 
 	-- /cine find: each lands on its line, opened.

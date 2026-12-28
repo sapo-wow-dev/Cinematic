@@ -1,8 +1,10 @@
 -- /cine debug qolpage: Settings > Quality of Life, the Keyboard Map and Wheels (UI/QolPage.lua, QoL/WheelsPage.lua, one
 -- page since 2026-12-28). Nothing to do: it opens the pages, presses their own controls and says DONE. Steps:
---   load    Quality of Life loaded (one Reload only if it's left out)
+--   leave   Quality of Life left out (one Reload, only if it was on at login)
+--   late    turned on by its row with no reload: its code runs then, no Reload box, the wheels there, how long it took.
+--           Every step after this one runs on it as turned on late
 --   kept    what the update made of your own settings: logged, nothing old left
---   row     Settings: its row above "+ More", no line for it in the left list; off: Reload in the arrow's place; on again
+--   row     Settings: its row above "+ More", no line for it in the left list; off and on again at once, no box
 --   page    every line opened: words whole, nothing over anything, the page seen; a shot of each
 --   works   the helpers' own switches: the Reload button, the XP bar's words, the drag strips come and go at once
 --   map     the Keyboard Map's view, its lines, "Open the map"
@@ -73,21 +75,46 @@ ns.TestKit.Define({
 	settings = { "loadQoL", "handleFishing", "handleHunter", "handleDruid", "keyboardMap", "wheelsOn", "wheelMasterOn" },
 	putBack = function()
 		if not InCombatLockdown() then
+			ns.SyncPart("qol") -- (off again if you had it off)
 			if ns.ApplyWheelSwitches then ns.ApplyWheelSwitches() end
 			if ns.RefreshPanelStrips then ns.RefreshPanelStrips() end
 			if ns.RefreshXpLeft then ns.RefreshXpLeft() end
 		end
 	end,
 	steps = {
-		{ key = "load", title = "Quality of Life loaded (one Reload if it's left out)", run = function(r)
+		{ key = "leave", title = "Quality of Life left out (one Reload if it's on)", run = function(r)
 			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
-			if ns.ModuleLoaded("qol") then return r:Pass("loaded already") end
-			r:Set("loadQoL", true)
-			r:WaitFor("Click Reload, to load Quality of Life (left out again at the end).",
+			if _G.CinematicMarkerWheel == nil then return r:Pass("left out already") end
+			r:Set("loadQoL", false)
+			r:WaitFor("Click Reload, to start without Quality of Life (back as you had it at the end).",
 				{ check = function() return false end, buttons = { { kind = "reload" } } })
 		end },
+		{ key = "late", title = "turned on with no reload", handsOff = true, run = function(r)
+			if _G.CinematicMarkerWheel ~= nil then return r:Abort("its code ran at login (step leave)") end
+			if InCombatLockdown() then return r:Skip("in a fight") end
+			r:Set("reloadButton", true)
+			r:Verdict(not ns.ModuleLoaded("qol") and not ns.Setting("reloadButton"), "left out: its switches read off")
+			ns.OpenCineModeSettings()
+			r:Sleep(1)
+			local row = Views().home.P.helpers
+			r:Verdict(not row.switch.On() and not row.chev:IsShown(), "its row off, no arrow")
+			r:Shot("Settings, Quality of Life off", { behind = _G.SettingsPanel })
+			r:Set("loadQoL", false)
+			local began = debugprofilestop()
+			row.switch:GetScript("OnClick")(row.switch, "LeftButton")
+			r:Log(("turned on in %.1f ms"):format(debugprofilestop() - began))
+			r:Sleep(1.6)
+			local function Box() return ns.PopupVisible(ns.MODULES_RELOAD_POPUP) and true or false end
+			r:Verdict(ns.ModuleLoaded("qol") and row.switch.On() and row.chev:IsShown() and not Box(), "on at once, its arrow, no Reload box")
+			local wheel = _G.CinematicMarkerWheel
+			r:Verdict(wheel and _G.CinematicMasterWheel and _G.CinematicMenuWheel and _G.CinematicCustomWheel8 and true or false, "every wheel made")
+			r:Verdict(wheel and math.abs(wheel:GetScale() - UIParent:GetEffectiveScale()) < 0.001, "at the UI's scale, as login does it")
+			local b = _G.CinematicReloadButton
+			r:Verdict(b and ns.Flag(b:IsShown()), "the Reload button up")
+			r:Shot("Settings, Quality of Life just turned on", { behind = _G.SettingsPanel })
+		end },
 		{ key = "kept", title = "your settings after the update", handsOff = true, run = function(r)
-			if not ns.ModuleLoaded("qol") then return r:Abort("Quality of Life isn't loaded (step load)") end
+			if not ns.ModuleLoaded("qol") then return r:Abort("Quality of Life isn't on (step late)") end
 			local db = ns.db
 			for name, list in pairs({ helpers = HELPERS, switches = SWITCHES, wheels = WHEELS }) do
 				local on = {}
@@ -111,18 +138,24 @@ ns.TestKit.Define({
 			local views = Views()
 			local row = views and views.home.P.helpers
 			if not (row and ns.Flag(row:IsVisible())) then return r:Fail("no Quality of Life row on Settings") end
-			r:Verdict(row.switch.On() and row.chev:IsShown() and not row.button:IsShown(), "on: its arrow, no Reload")
+			r:Verdict(row.switch.On() and row.chev:IsShown() and not row.button, "on: its arrow, no Reload")
+			r:Set("reloadButton", true)
+			r:Sleep(1.6)
 			r:Verdict(not (ns.TestLineCategory and ns.TestLineCategory("Quality of life")), "no line for it in the left list")
 			Look(r, "Settings")
 			local ask, asked = ns.AskModulesReload, 0
 			ns.AskModulesReload = function() asked = asked + 1 end -- (no box over the shot; nothing reloads)
 			Click(r, row.switch)
-			r:Verdict(not row.switch.On() and not row.chev:IsShown() and row.button:IsShown() and asked == 1,
-				"off: no arrow, Reload in its place, the reload asked")
+			r:Sleep(1.6)
+			local b = _G.CinematicReloadButton
+			r:Verdict(not row.switch.On() and not row.chev:IsShown() and asked == 0 and not ns.ModuleLoaded("qol")
+				and not ns.Flag(b:IsShown()) and _G.CinematicMarkerWheel:GetAttribute("cineoff"),
+				"off: no arrow, no reload asked, the Reload button gone, a wheel's key dead")
 			Look(r, "Settings, Quality of Life turned off")
 			Click(r, row.switch)
 			ns.AskModulesReload = ask
-			r:Verdict(row.switch.On() and row.chev:IsShown() and not row.button:IsShown() and ns.ModuleWanted("qol"), "on again: as it was")
+			r:Sleep(1.6)
+			r:Verdict(row.switch.On() and row.chev:IsShown() and asked == 0 and ns.ModuleLoaded("qol") and ns.Flag(b:IsShown()), "on again: as it was")
 			Click(r, row)
 			r:Verdict(views.qol:IsVisible(), "a click on it opens its page")
 			Click(r, views.qol.back)

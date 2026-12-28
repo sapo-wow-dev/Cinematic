@@ -16,7 +16,8 @@
 --
 -- The choice is CinematicDB.load<Part> (loadVisions = false: left out),
 -- outside the profiles: a profile can't take a part away, and it needs a
--- /reload either way. Tools/offline/modules.lua checks both ways.
+-- /reload either way, but for Quality of Life: switched at once, no reload
+-- (ns.LivePart below). Tools/offline/modules.lua checks both ways.
 local _, ns = ...
 
 -- Every event, script, hook and ticker a file sets, timed by the profiler
@@ -404,7 +405,21 @@ end
 
 local queue = {}
 local ran = false
-local loaded = {} -- name -> true: its code ran (false: left out)
+local loaded = {} -- name -> true: its code ran (false: left out, or a live part switched off)
+-- A part switched with no reload (the user, 2026-12-28, of Quality of Life's: "make it so it doesnt require a reload").
+-- fn(on): its switches read off or as saved, before its code runs and as it's switched. Off: its code is still there till
+-- the next reload, idle, as with each of its switches off. On, left out at login: its code, kept waiting, runs then.
+-- Cost: one login's kept functions while it's left out; nothing runs.
+local live = {} -- name -> fn
+local waiting = {} -- name -> its files' functions, not run yet
+function ns.LivePart(name, fn) live[name] = fn end
+-- frame:RegisterEvent(event) for PLAYER_LOGIN or PLAYER_ENTERING_WORLD in a live part's file: its code run later than
+-- that, the frame's handler is called once in its place.
+local late
+function ns.AtLogin(frame, event)
+	frame:RegisterEvent(event)
+	if late then late[#late + 1] = { frame = frame, event = event } end
+end
 
 -- (ns.Guard isn't loaded yet: the error goes to the game's handler, as a
 -- file's error as it loads would, and the other parts still run.)
@@ -555,7 +570,10 @@ function ns.RunModules()
 		fresh[n] = k
 	end }
 	for _, each in ipairs(list) do
-		if Loaded(each.name) then
+		if live[each.name] and not loaded[each.name] then
+			waiting[each.name] = waiting[each.name] or {}
+			table.insert(waiting[each.name], each.fn)
+		elseif Loaded(each.name) then
 			setmetatable(DEFAULTS, watch)
 			Run(each.fn)
 			setmetatable(DEFAULTS, nil)
@@ -590,6 +608,9 @@ function ns.RunModules()
 		if not loaded[each.name] then Run(each.fn) end
 	end
 	leftOut = nil
+	for name, fn in pairs(live) do
+		if not loaded[name] then fn(false) end
+	end
 	for name, list in pairs(ns.MODULE_STAND_INS) do
 		if not loaded[name] then
 			for key, fn in pairs(list) do
@@ -646,6 +667,48 @@ function ns.SetModuleWanted(name, wanted)
 	if type(db.moduleDefaults) ~= "table" then db.moduleDefaults = {} end
 	db.moduleDefaults[name] = kept
 end
+
+-- A live part (ns.LivePart) made as its switch says now, no reload: true. Another: false, it needs one. Its code's first
+-- run makes secure buttons: in a fight, once it's over.
+local afterFight = CreateFrame("Frame")
+function ns.SyncPart(name)
+	local on = ns.ModuleWanted(name)
+	if not live[name] or not ran then return false end
+	if on == loaded[name] then return true end
+	local first = on and waiting[name]
+	if first and InCombatLockdown() then
+		afterFight:RegisterEvent("PLAYER_REGEN_ENABLED")
+		return true
+	end
+	loaded[name] = on
+	live[name](on)
+	if first then
+		waiting[name] = nil
+		added[name] = added[name] or {}
+		late = {}
+		for _, fn in ipairs(first) do Run(fn) end
+		local frames = late
+		late = nil
+		for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD" }) do
+			for _, each in ipairs(frames) do
+				if each.event == event then
+					Run(function() each.frame:GetScript("OnEvent")(each.frame, event) end)
+				end
+			end
+		end
+	end
+	local db = _G.CinematicDB
+	if on and type(db.moduleDefaults) == "table" then
+		db.moduleDefaults[name] = nil
+		if next(db.moduleDefaults) == nil then db.moduleDefaults = nil end
+	end
+	if ns.PartSwitched then Run(function() ns.PartSwitched(name, on) end) end
+	return true
+end
+afterFight:SetScript("OnEvent", function(self)
+	self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+	for name in pairs(live) do ns.SyncPart(name) end
+end)
 
 -- (Loaded again: its code has its defaults, the copy goes. At login:
 -- CinematicDB is made at ADDON_LOADED, after the parts ran.)

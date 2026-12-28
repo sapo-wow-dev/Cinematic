@@ -230,6 +230,10 @@ local function Flip(r, wanted, only)
 			end
 			if not box then
 				r:Fail(("no %s Load button on %s"):format(p.label, p.onSettings and "Settings" or ns.ModuleLoaded(p.part) and p.general or "Settings > Unloaded"))
+			elseif p.onSettings then -- (switched at once, nothing asked: 2026-12-28)
+				if ns.ModuleWanted(p.part) ~= wanted then box:Click() end
+				r:Verdict(ns.ModuleWanted(p.part) == wanted and ns.ModuleLoaded(p.part) == wanted,
+					("%s %s at once"):format(p.label, wanted and "on" or "off"))
 			elseif ns.ModuleWanted(p.part) ~= wanted then
 				box:Click()
 				local key = ns.MODULE_KEYS[p.part]
@@ -265,12 +269,13 @@ local function Flip(r, wanted, only)
 	for _, p in ipairs(list) do
 		-- (Each part by the name the box gives it, its label: "cameras" in
 		-- lowercase matched no box since it says "Cameras".)
-		if (not only or only[p.part]) and reasons:find(p.label, 1, true) then
+		if not p.onSettings and (not only or only[p.part]) and reasons:find(p.label, 1, true) then
 			named = named + 1
 		end
 	end
 	local want = 0
-	for _, p in ipairs(list) do if not only or only[p.part] then want = want + 1 end end
+	for _, p in ipairs(list) do if not p.onSettings and (not only or only[p.part]) then want = want + 1 end end
+	if want == 0 then return end -- (only Quality of Life: no reload)
 	r:Verdict(#shown == 1 and named == want, ("one Reload box for it all: %d, its reasons naming %d of %d: %s (box: %s)"):format(#shown,
 		named, want, reasons, text))
 	r:SaveResume()
@@ -419,7 +424,7 @@ ns.TestKit.Define({
 				if p.onSettings then
 					local row = PartRow(r)
 					local loaded = ns.ModuleLoaded(p.part)
-					r:Verdict(row and row:IsVisible() and row.switch.On() == loaded and row.chev:IsShown() == loaded and not row.button:IsShown(),
+					r:Verdict(row and row:IsVisible() and row.switch.On() == loaded and row.chev:IsShown() == loaded and not row.button,
 						("Settings' %s row: %s, its arrow only while loaded, no Reload"):format(p.label, loaded and "on" or "off"))
 				elseif ns.ModuleLoaded(p.part) then
 					r:Set(p.switch, true)

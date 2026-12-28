@@ -1241,7 +1241,7 @@ extrasFrame:SetScript("OnEvent", function(self, event)
 		end
 	end
 end)
-extrasFrame:RegisterEvent("PLAYER_LOGIN")
+ns.AtLogin(extrasFrame, "PLAYER_LOGIN")
 
 -- For the Wheels pages' previews: each built-in secure wheel's slots now.
 ns.markerWheels = { master = masterWheel, marker = markerWheel, vision = visionWheel,
@@ -1304,7 +1304,7 @@ end)
 -- lockdown), as a mouseover's token could name someone else by the time the
 -- key's next pressed.
 local watcher = CreateFrame("Frame")
-watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+ns.AtLogin(watcher, "PLAYER_ENTERING_WORLD")
 watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 watcher:RegisterEvent("UI_SCALE_CHANGED")
 watcher:SetScript("OnEvent", function(_, event)

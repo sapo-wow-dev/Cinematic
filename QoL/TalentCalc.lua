@@ -1335,6 +1335,7 @@ function ns.ToggleTalentCalc()
 		window:Hide()
 		return
 	end
+	if not ns.ModuleLoaded("qol") then return ns.Print(ns.ModuleLeftOutLine("qol")) end -- (switched off since login)
 	OpenWindow()
 end
 
@@ -1424,7 +1425,7 @@ local function SetUpLink()
 end
 
 local watcher = CreateFrame("Frame")
-watcher:RegisterEvent("PLAYER_LOGIN")
+ns.AtLogin(watcher, "PLAYER_LOGIN")
 watcher:RegisterEvent("ADDON_LOADED")
 watcher:SetScript("OnEvent", function()
 	SetUpLink()

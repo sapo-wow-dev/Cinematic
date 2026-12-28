@@ -71,6 +71,24 @@ end
 function ns.DruidHelpers()
 	return ns.IsDruidPlayer and ns.IsDruidPlayer() and ns.DruidBarChoices and ns.DruidButtonChoices and true or false
 end
+-- Quality of Life switched, no reload (Modules.lua's ns.SyncPart): what each of its parts shows put up or away now.
+function ns.PartSwitched(name, on)
+	if name ~= "qol" then return end
+	if not on then
+		if ns.KeyboardMapClose then ns.KeyboardMapClose() end
+		if ns.FishVolumeRestore then ns.FishVolumeRestore() end
+		local calc = _G.CinematicTalentCalc
+		if calc and calc:IsShown() then calc:Hide() end
+	end
+	for _, refresh in ipairs({ "RefreshTalentLink", "RefreshTalentCalc", "RefreshAhDressUp", "RefreshXpLeft", "RefreshPanelStrips",
+		"RefreshHunterFill", "RefreshHunterPull", "RefreshDruidProwl", "ApplyWheelSwitches" }) do
+		if ns[refresh] then ns[refresh]() end
+	end
+	ns.BumpSettings()
+	if ns.SyncFeatureLoops then ns.SyncFeatureLoops() end
+	if ns.settingsTab then ns.settingsTab.QolSwitched(on) end
+	if ns.lowHealthKit then ns.lowHealthKit.Refresh() end
+end
 -- (Page switches before: "..." > Reset page leaves them as they are.)
 ns.resetKeepsSwitches = ns.resetKeepsSwitches or {}
 for _, key in ipairs({ "handleFishing", "handleHunter", "handleDruid", "keyboardMap", "wheelsOn", "wheelMasterOn", "wheelYoursOn",

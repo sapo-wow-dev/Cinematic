@@ -696,7 +696,11 @@ if phase == "on" then
 			ns.SetModuleWanted(part, false)
 		else
 			box[2]() -- ("Unload <part>")
-			if not (asked and asked:find("Reload now to unload ", 1, true) and asked:find(spec.ask, 1, true)) then
+			if part == "qol" then -- (at once, no reload: 2026-12-28, Tools/offline/qolswitch.lua)
+				if asked and asked:find(spec.ask, 1, true) or ns.ModuleLoaded(part) then
+					Problem(("Quality of Life's switch off: asked %s, on %s"):format(tostring(asked), tostring(ns.ModuleLoaded(part))))
+				end
+			elseif not (asked and asked:find("Reload now to unload ", 1, true) and asked:find(spec.ask, 1, true)) then
 				Problem(("unticking %s didn't ask to reload: %s"):format(spec.box, tostring(asked)))
 			end
 		end
@@ -859,6 +863,8 @@ elseif phase == "off" then
 		-- (Modules.lua's words, "Reload now to load Visions, Cameras")
 		local WORDS = { visions = { "Visions" }, cameras = { "Cameras" }, style = { "Style" },
 			atmosphere = { "Atmosphere" }, qol = { "Quality of Life" } }
+		-- (Quality of Life picked alone comes on at once, qolswitch.lua's: held here, this run is it left out.)
+		if partArg == "qol" then ns.SyncPart = function() return false end end
 		ns.ProfilePartsPicked("Balanced")
 		for _, part in ipairs(parts) do
 			if not (ns.ModuleWanted(part) and asked and asked:find(WORDS[part][1], 1, true)
