@@ -10,7 +10,6 @@ Quest Vision > All on > Кнопка предмета задания: cut: Св�
 Время суток: cut: Щелкните по полосе, чт
 Время суток: cut: что вы видите
 Все Visions: cut: Кнопка предмета задан
-Главное колесо: cut: Клавиша
 Группа и рейд > All on > Изменения в группе: cut: Классика  ·  В бою  ·  П
 Группа и рейд > All on > Питомцы: cut: Классика  ·  В бою  ·  П
 Группа и рейд > All on > Рамки группы: cut: Классика  ·  В бою  ·  П
@@ -26,18 +25,7 @@ Quest Vision > All on > Кнопка предмета задания: cut: Св�
 Здоровье > Вихрь: past: Непрозрачность (+16)
 Зоны: cut: Встроенное настроени
 Имена: cut: Один размер
-Индикаторы и имена > Game options Enemy, names: cut: Настройки вашей игры: 
-Индикаторы и имена > Game options Enemy, plates: cut: Настройки вашей игры: 
-Индикаторы и имена > Game options Friendly, names: cut: Настройки вашей игры: 
-Индикаторы и имена > Game options Friendly, plates: cut: Настройки вашей игры: 
-Индикаторы и имена > Game options NPCs, names: cut: Настройки вашей игры: 
-Индикаторы и имена > Game options NPCs, plates: cut: Настройки вашей игры: 
 Индикаторы: cut: По умолчанию
-Колесо Visions: cut: Клавиша
-Колесо камер: cut: Клавиша
-Колесо меню: cut: Клавиша
-Колесо меток на земле: cut: Клавиша
-Колесо меток: cut: Клавиша
 Курсор > Every camera: cut: Полет, АФК, Уют, Телепо
 Настройки игры: cut: 54 more
 Настройки игры: cut: nameplateMaxScaleDistance
@@ -155,13 +143,12 @@ Quest Vision > All on > Кнопка предмета задания: cut: Св�
 Переопределения стиля > Панели команд: past: Сбросить переопредел (+42)
 Переопределения стиля > Цель: past: Сбросить переопредел (+42)
 Подсказки > All on > More: cut: Показать или скрыть п
-Подсказки > All on > Подсказки: cut: tipenemy or (tipgather or tipquest or ti
 Подсказки > More: cut: Показать или скрыть п
-Подсказки > Подсказки: cut: tipenemy or (tipgather or tipquest or ti
 Профилировщик > Режим производительн�: over: Shoulder Cam, standing still / Сделайте запись на вк
+Расширенные рамки > Loaded: cut: Враг в цели
 Расширенные рамки > Loaded: cut: Копировать во все
 Расширенные рамки > Loaded: over: По умолчанию / Копировать во все
-Расширенные рамки > Not running: cut: 206 more
+Расширенные рамки > Not running: cut: 211 more
 Расширенные рамки > Not running: cut: Controller Forever missing buffs
 Расширенные рамки > Not running: cut: On the personal resource display
 Расширенные рамки > Not running: cut: Враг в цели
@@ -206,18 +193,21 @@ Quest Vision > All on > Кнопка предмета задания: cut: Св�
 Триггеры: cut: Вы садитесь у костра ч
 Триггеры: cut: Стоять на месте
 Триггеры: cut: Те, кто дает задания
-Удерживаемые настройки игры: cut: 338 more
-Удерживаемые настройки игры: cut: Floating combat text on
-Удерживаемые настройки игры: cut: Game's damage numbers off
-Удерживаемые настройки игры: cut: Game's heal numbers off
+Удерживаемые настройки игры: cut: 345 more
 Удерживаемые настройки игры: cut: Game's low health flash off
-Удерживаемые настройки игры: cut: Game's pet numbers off
+Удерживаемые настройки игры: cut: SoftTargetIconGameObject
 Удерживаемые настройки игры: cut: doNotFlashLowHealthWarning
 Удерживаемые настройки игры: cut: enableFloatingCombatText
 Удерживаемые настройки игры: cut: floatingCombatTextCombatDamage
 Удерживаемые настройки игры: cut: floatingCombatTextCombatDamage_v2
-Удерживаемые настройки игры: cut: floatingCombatTextCombatHealing
-Удерживаемые настройки игры: cut: floatingCombatTextCombatHealing_v2
-Удерживаемые настройки игры: cut: floatingCombatTextPetMeleeDamage
+Удерживаемые настройки игры: cut: nameplateForceShowUnitName
+Удерживаемые настройки игры: cut: nameplateShowEnemyGuardians
+Удерживаемые настройки игры: cut: nameplateShowEnemyMinions
+Удерживаемые настройки игры: cut: nameplateShowEnemyMinus
+Удерживаемые настройки игры: cut: nameplateShowEnemyPets
+Удерживаемые настройки игры: cut: nameplateShowEnemyPlayers
+Удерживаемые настройки игры: cut: nameplateShowEnemyTotems
+Удерживаемые настройки игры: cut: nameplateShowFriendlyNPCs
+Удерживаемые настройки игры: cut: nameplateUseClassColorForFriendlyPlayerU
 Цветной оттенок: clash: Грезы / +
 Цветной оттенок: cut: Новый оттенок

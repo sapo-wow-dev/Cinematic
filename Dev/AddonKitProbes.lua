@@ -253,7 +253,7 @@ Probe({
 				ns.ModelsLeftUp(entry.frame, 0, left)
 			end
 		end
-		r:Set("still up", #left)
+		r:Set("stillUp", #left)
 		if #left > 0 then r:Set("which", table.concat(left, ", ")) end
 	end,
 })

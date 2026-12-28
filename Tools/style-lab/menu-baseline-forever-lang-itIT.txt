@@ -1,90 +1,6 @@
 Attivatori: cut: You sit by a fire from its card or fire 
 Bande nere > All on > More: cut: Fuori dal combattimento
 Bande nere > More: cut: Fuori dal combattimento
-Barre dei nomi e nomi > All on > Alleati recenti: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Animaletti e compagni: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Bersaglio: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Distanza di rendering: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Giocatori amici: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Giocatori nemici: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Icone: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Il mio nome: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Il tuo famiglio: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Membri del gruppo: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > More: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Nemici entro: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Nomi delle gilde: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > PNG amici: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > PNG di servizio: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > PNG neutrali: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > PNG ostili: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Parti: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Passaggio del mouse: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Servitori: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Simbolo d'incursione: cut: In combattimento PvP +1
-Barre dei nomi e nomi > All on > Tutti i nomi: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Alleati recenti: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Animaletti e compagni: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Alleati recenti, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Alleati recenti, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Animaletti e compagni, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Bersaglio, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Bersaglio, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Giocatori amici, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Giocatori amici, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Giocatori nemici, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Giocatori nemici, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Il mio nome, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Il tuo famiglio, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Membri del gruppo, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Membri del gruppo, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Minori, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Nemici entro, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer PNG amici, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer PNG amici, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer PNG di servizio, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer PNG di servizio, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer PNG neutrali, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer PNG neutrali, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer PNG ostili, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer PNG ostili, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Passaggio del mouse, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Passaggio del mouse, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Servitori, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Answer Servitori, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Bersaglio: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Distanza di rendering: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Game options Enemy, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Game options Enemy, names: cut: Le opzioni del tuo gioco: Attivato
-Barre dei nomi e nomi > Game options Enemy, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Game options Enemy, plates: cut: Le opzioni del tuo gioco: Attivato
-Barre dei nomi e nomi > Game options Friendly, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Game options Friendly, names: cut: Le opzioni del tuo gioco: Attivato
-Barre dei nomi e nomi > Game options Friendly, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Game options Friendly, plates: cut: Le opzioni del tuo gioco: Attivato
-Barre dei nomi e nomi > Game options NPCs, names: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Game options NPCs, names: cut: Le opzioni del tuo gioco: Attivato
-Barre dei nomi e nomi > Game options NPCs, plates: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Game options NPCs, plates: cut: Le opzioni del tuo gioco: Attivato
-Barre dei nomi e nomi > Giocatori amici: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Giocatori nemici: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Icone: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Il mio nome: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Il tuo famiglio: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Membri del gruppo: cut: In combattimento PvP +1
-Barre dei nomi e nomi > More: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Nemici entro: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Nomi delle gilde: cut: In combattimento PvP +1
-Barre dei nomi e nomi > PNG amici: cut: In combattimento PvP +1
-Barre dei nomi e nomi > PNG di servizio: cut: In combattimento PvP +1
-Barre dei nomi e nomi > PNG neutrali: cut: In combattimento PvP +1
-Barre dei nomi e nomi > PNG ostili: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Parti: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Passaggio del mouse: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Servitori: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Simbolo d'incursione: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Tutti i nomi: cut: In combattimento PvP +1
-Barre dei nomi e nomi > Unfolded: cut: In combattimento PvP +1
 Collegamenti > Links: cut: Barre di salute e potere
 Collegamenti > Links: cut: Effetti benefici e penalizzanti
 Collegamenti > Links: cut: Effetti benefici seguiti
@@ -119,19 +35,22 @@ Gruppo e incursione > Riquadri d'incursione: cut: Classico  ·  Combattendo  · 
 Gruppo e incursione > Riquadri del gruppo: cut: Classico  ·  Combattendo  ·  Istanze  
 Gruppo e incursione: cut: Classico  ·  Combattendo  ·  Istanze  
 Impostazioni attivatore > Finisce: cut: Come dice il codice della sua telecamera
-Impostazioni di gioco trattenute: cut: 338 more
-Impostazioni di gioco trattenute: cut: Floating combat text on
-Impostazioni di gioco trattenute: cut: Game's damage numbers off
-Impostazioni di gioco trattenute: cut: Game's heal numbers off
+Impostazioni di gioco trattenute: cut: 345 more
 Impostazioni di gioco trattenute: cut: Game's low health flash off
-Impostazioni di gioco trattenute: cut: Game's pet numbers off
+Impostazioni di gioco trattenute: cut: SoftTargetIconGameObject
 Impostazioni di gioco trattenute: cut: doNotFlashLowHealthWarning
 Impostazioni di gioco trattenute: cut: enableFloatingCombatText
 Impostazioni di gioco trattenute: cut: floatingCombatTextCombatDamage
 Impostazioni di gioco trattenute: cut: floatingCombatTextCombatDamage_v2
-Impostazioni di gioco trattenute: cut: floatingCombatTextCombatHealing
-Impostazioni di gioco trattenute: cut: floatingCombatTextCombatHealing_v2
-Impostazioni di gioco trattenute: cut: floatingCombatTextPetMeleeDamage
+Impostazioni di gioco trattenute: cut: nameplateForceShowUnitName
+Impostazioni di gioco trattenute: cut: nameplateShowEnemyGuardians
+Impostazioni di gioco trattenute: cut: nameplateShowEnemyMinions
+Impostazioni di gioco trattenute: cut: nameplateShowEnemyMinus
+Impostazioni di gioco trattenute: cut: nameplateShowEnemyPets
+Impostazioni di gioco trattenute: cut: nameplateShowEnemyPlayers
+Impostazioni di gioco trattenute: cut: nameplateShowEnemyTotems
+Impostazioni di gioco trattenute: cut: nameplateShowFriendlyNPCs
+Impostazioni di gioco trattenute: cut: nameplateUseClassColorForFriendlyPlayerU
 Impostazioni di gioco: cut: 20 more
 Impostazioni di gioco: cut: Barre dissolte non cliccabili, CineMode 
 Impostazioni di gioco: cut: Barre dissolte non cliccabili, Duel Visi
@@ -289,13 +208,12 @@ Passaggio del mouse: cut: Gestore dei riquadri d'incursione  ·  n
 Range Vision > Home, More: cut: Evidenziazione di te stesso
 Range Vision: cut: Evidenziazione di te stesso
 Registro attivatori: cut: Ancora nulla. Fai qualcosa che uno dei t
-Riquadri avanzati > Not running: cut: 206 more
+Riquadri avanzati > Loaded: cut: Nemico mirato
+Riquadri avanzati > Not running: cut: 211 more
 Riquadri avanzati > Not running: cut: Controller Forever missing buffs
 Riquadri avanzati > Not running: cut: I suoi avvisi dei proc attorno al centro
 Riquadri avanzati > Not running: cut: La sua barra di avanzamento del volo (Sh
 Riquadri avanzati > Not running: cut: La sua indicazione del pulsante su ciò 
 Riquadri avanzati > Not running: cut: Nemico mirato
 Riquadri avanzati > Not running: cut: On the personal resource display
-Tooltip > All on > Tooltip: cut: tipenemy or (tipgather or tipquest or ti
-Tooltip > Tooltip: cut: tipenemy or (tipgather or tipquest or ti
 Zone: cut: Atmosfera integrata: Nessuna tinta

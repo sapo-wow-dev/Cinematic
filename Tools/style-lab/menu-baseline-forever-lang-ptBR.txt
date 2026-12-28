@@ -84,19 +84,22 @@ Configurações de câmera > Giro com o mouse: past: Frame 151x24 in Giro com o 
 Configurações de câmera > Giro com o mouse: past: Frame 151x44 in Frame (+710)
 Configurações de câmera > Giro com o mouse: past: Giro com o mouse (+710)
 Configurações do gatilho > Termina: cut: Como o código da câmera dele mandar, p
-Configurações do jogo retidas: cut: 338 more
-Configurações do jogo retidas: cut: Floating combat text on
-Configurações do jogo retidas: cut: Game's damage numbers off
-Configurações do jogo retidas: cut: Game's heal numbers off
+Configurações do jogo retidas: cut: 345 more
 Configurações do jogo retidas: cut: Game's low health flash off
-Configurações do jogo retidas: cut: Game's pet numbers off
+Configurações do jogo retidas: cut: SoftTargetIconGameObject
 Configurações do jogo retidas: cut: doNotFlashLowHealthWarning
 Configurações do jogo retidas: cut: enableFloatingCombatText
 Configurações do jogo retidas: cut: floatingCombatTextCombatDamage
 Configurações do jogo retidas: cut: floatingCombatTextCombatDamage_v2
-Configurações do jogo retidas: cut: floatingCombatTextCombatHealing
-Configurações do jogo retidas: cut: floatingCombatTextCombatHealing_v2
-Configurações do jogo retidas: cut: floatingCombatTextPetMeleeDamage
+Configurações do jogo retidas: cut: nameplateForceShowUnitName
+Configurações do jogo retidas: cut: nameplateShowEnemyGuardians
+Configurações do jogo retidas: cut: nameplateShowEnemyMinions
+Configurações do jogo retidas: cut: nameplateShowEnemyMinus
+Configurações do jogo retidas: cut: nameplateShowEnemyPets
+Configurações do jogo retidas: cut: nameplateShowEnemyPlayers
+Configurações do jogo retidas: cut: nameplateShowEnemyTotems
+Configurações do jogo retidas: cut: nameplateShowFriendlyNPCs
+Configurações do jogo retidas: cut: nameplateUseClassColorForFriendlyPlayerU
 Configurações do jogo: cut: 35 more
 Configurações do jogo: cut: CineMode em masmorras e raides, CineMode
 Configurações do jogo: cut: CineMode: placas somem, CineMode em masm
@@ -111,8 +114,6 @@ Configurações do jogo: cut: Placas esmaecidas não são clicáveis,
 Configurações do jogo: cut: Página Placas: placas fora da tela
 Configurações do jogo: past: DropdownButton 130x26 in Configurações do jogo (+26)
 Cursor > Every camera: cut: Voo, LDT, Aconchegante, Teleporte, Panor
-Dicas > All on > Dicas: cut: tipenemy or (tipgather or tipquest or ti
-Dicas > Dicas: cut: tipenemy or (tipgather or tipquest or ti
 Editor de módulos: cut: 21 more
 Editor de módulos: cut: Esmaecer interface automaticamente
 Editor de módulos: cut: Faixas e tonalidade
@@ -154,12 +155,6 @@ Interruptores das placas: cut: Outside CineMode
 Melhoria gráfica > All on > Câmera e placas de identificação: cut: Distância das placas de identificação
 Melhoria gráfica > Câmera e placas de identificação: cut: Distância das placas de identificação
 Nomes: cut: Um só tamanho
-Placas de nome e nomes > Game options Enemy, names: cut: Suas opções do jogo: Ativado
-Placas de nome e nomes > Game options Enemy, plates: cut: Suas opções do jogo: Ativado
-Placas de nome e nomes > Game options Friendly, names: cut: Suas opções do jogo: Ativado
-Placas de nome e nomes > Game options Friendly, plates: cut: Suas opções do jogo: Ativado
-Placas de nome e nomes > Game options NPCs, names: cut: Suas opções do jogo: Ativado
-Placas de nome e nomes > Game options NPCs, plates: cut: Suas opções do jogo: Ativado
 Quadros avançados > Not running: cut: A barra de progresso de voo dele (Show f
 Quadros avançados > Not running: cut: Controller Forever missing buffs
 Quadros avançados > Not running: cut: Forever Enhanced Cooldown Manager (2)

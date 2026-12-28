@@ -1,88 +1,3 @@
-Barres de nom et noms > All on > Alliés récents: cut: N'importe lequel
-Barres de nom et noms > All on > Bestioles et mascottes: cut: N'importe lequel
-Barres de nom et noms > All on > Cible: cut: N'importe lequel
-Barres de nom et noms > All on > Distance d'affichage: cut: N'importe lequel
-Barres de nom et noms > All on > Ennemis à: cut: N'importe lequel
-Barres de nom et noms > All on > Icônes: cut: N'importe lequel
-Barres de nom et noms > All on > Joueurs alliés: cut: N'importe lequel
-Barres de nom et noms > All on > Joueurs ennemis: cut: N'importe lequel
-Barres de nom et noms > All on > Marqueur de raid: cut: N'importe lequel
-Barres de nom et noms > All on > Membres du groupe: cut: N'importe lequel
-Barres de nom et noms > All on > Mon nom: cut: N'importe lequel
-Barres de nom et noms > All on > More: cut: N'importe lequel
-Barres de nom et noms > All on > Noms de guilde: cut: N'importe lequel
-Barres de nom et noms > All on > PNJ alliés: cut: N'importe lequel
-Barres de nom et noms > All on > PNJ de service: cut: N'importe lequel
-Barres de nom et noms > All on > PNJ hostiles: cut: N'importe lequel
-Barres de nom et noms > All on > PNJ neutres: cut: N'importe lequel
-Barres de nom et noms > All on > Serviteurs: cut: N'importe lequel
-Barres de nom et noms > All on > Survol: cut: N'importe lequel
-Barres de nom et noms > All on > Tous les noms: cut: N'importe lequel
-Barres de nom et noms > All on > Votre familier: cut: N'importe lequel
-Barres de nom et noms > All on > Éléments: cut: N'importe lequel
-Barres de nom et noms > Alliés récents: cut: N'importe lequel
-Barres de nom et noms > Answer Alliés récents, names: cut: N'importe lequel
-Barres de nom et noms > Answer Alliés récents, plates: cut: N'importe lequel
-Barres de nom et noms > Answer Bestioles et mascottes, names: cut: N'importe lequel
-Barres de nom et noms > Answer Cible, names: cut: N'importe lequel
-Barres de nom et noms > Answer Cible, plates: cut: N'importe lequel
-Barres de nom et noms > Answer Ennemis à, plates: cut: N'importe lequel
-Barres de nom et noms > Answer Joueurs alliés, names: cut: N'importe lequel
-Barres de nom et noms > Answer Joueurs alliés, plates: cut: N'importe lequel
-Barres de nom et noms > Answer Joueurs ennemis, names: cut: N'importe lequel
-Barres de nom et noms > Answer Joueurs ennemis, plates: cut: N'importe lequel
-Barres de nom et noms > Answer Membres du groupe, names: cut: N'importe lequel
-Barres de nom et noms > Answer Membres du groupe, plates: cut: N'importe lequel
-Barres de nom et noms > Answer Mineurs, plates: cut: N'importe lequel
-Barres de nom et noms > Answer Mon nom, names: cut: N'importe lequel
-Barres de nom et noms > Answer PNJ alliés, names: cut: N'importe lequel
-Barres de nom et noms > Answer PNJ alliés, plates: cut: N'importe lequel
-Barres de nom et noms > Answer PNJ de service, names: cut: N'importe lequel
-Barres de nom et noms > Answer PNJ de service, plates: cut: N'importe lequel
-Barres de nom et noms > Answer PNJ hostiles, names: cut: N'importe lequel
-Barres de nom et noms > Answer PNJ hostiles, plates: cut: N'importe lequel
-Barres de nom et noms > Answer PNJ neutres, names: cut: N'importe lequel
-Barres de nom et noms > Answer PNJ neutres, plates: cut: N'importe lequel
-Barres de nom et noms > Answer Serviteurs, names: cut: N'importe lequel
-Barres de nom et noms > Answer Serviteurs, plates: cut: N'importe lequel
-Barres de nom et noms > Answer Survol, names: cut: N'importe lequel
-Barres de nom et noms > Answer Survol, plates: cut: N'importe lequel
-Barres de nom et noms > Answer Votre familier, plates: cut: N'importe lequel
-Barres de nom et noms > Bestioles et mascottes: cut: N'importe lequel
-Barres de nom et noms > Cible: cut: N'importe lequel
-Barres de nom et noms > Distance d'affichage: cut: N'importe lequel
-Barres de nom et noms > Ennemis à: cut: N'importe lequel
-Barres de nom et noms > Game options Enemy, names: cut: N'importe lequel
-Barres de nom et noms > Game options Enemy, names: cut: Vos options de jeu: Activé
-Barres de nom et noms > Game options Enemy, plates: cut: N'importe lequel
-Barres de nom et noms > Game options Enemy, plates: cut: Vos options de jeu: Activé
-Barres de nom et noms > Game options Friendly, names: cut: N'importe lequel
-Barres de nom et noms > Game options Friendly, names: cut: Vos options de jeu: Activé
-Barres de nom et noms > Game options Friendly, plates: cut: N'importe lequel
-Barres de nom et noms > Game options Friendly, plates: cut: Vos options de jeu: Activé
-Barres de nom et noms > Game options NPCs, names: cut: N'importe lequel
-Barres de nom et noms > Game options NPCs, names: cut: Vos options de jeu: Activé
-Barres de nom et noms > Game options NPCs, plates: cut: N'importe lequel
-Barres de nom et noms > Game options NPCs, plates: cut: Vos options de jeu: Activé
-Barres de nom et noms > Icônes: cut: N'importe lequel
-Barres de nom et noms > Joueurs alliés: cut: N'importe lequel
-Barres de nom et noms > Joueurs ennemis: cut: N'importe lequel
-Barres de nom et noms > Marqueur de raid: cut: N'importe lequel
-Barres de nom et noms > Membres du groupe: cut: N'importe lequel
-Barres de nom et noms > Mon nom: cut: N'importe lequel
-Barres de nom et noms > More: cut: N'importe lequel
-Barres de nom et noms > Noms de guilde: cut: N'importe lequel
-Barres de nom et noms > PNJ alliés: cut: N'importe lequel
-Barres de nom et noms > PNJ de service: cut: N'importe lequel
-Barres de nom et noms > PNJ hostiles: cut: N'importe lequel
-Barres de nom et noms > PNJ neutres: cut: N'importe lequel
-Barres de nom et noms > Serviteurs: cut: N'importe lequel
-Barres de nom et noms > Survol: cut: N'importe lequel
-Barres de nom et noms > Tous les noms: cut: N'importe lequel
-Barres de nom et noms > Unfolded: cut: N'importe lequel
-Barres de nom et noms > Votre familier: cut: N'importe lequel
-Barres de nom et noms > Éléments: cut: N'importe lequel
-Barres de nom et noms: cut: N'importe lequel
 Cadres avancés > Not running: cut: Controller Forever missing buffs
 Cadres avancés > Not running: cut: Forever Enhanced Cooldown Manager (2)
 Cadres avancés > Not running: cut: On the personal resource display
@@ -113,12 +28,8 @@ Heure du jour: cut: Cliquez sur la barre pour prévisualiser
 Heure du jour: cut: Heure du jour  Jour (12:00)
 Heure du jour: cut: Teinte de couleur  Chaude / heure dorée
 Heure du jour: cut: ce que vous voyez
-Infobulles > All on > Infobulles: cut: tipenemy or (tipgather or tipquest or ti
 Infobulles > All on > More: cut: Afficher ou masquer les infobulles
-Infobulles > Infobulles: cut: tipenemy or (tipgather or tipquest or ti
 Infobulles > More: cut: Afficher ou masquer les infobulles
-Intelligent: cut: N'importe quelle unité au-delà de 28 m
-Intelligent: cut: N'importe quelle unité au-delà de 40 m
 Interrupteurs des barres: cut: Battlegrounds
 Interrupteurs des barres: cut: Critters, minor mobs
 Interrupteurs des barres: cut: Dungeons, raids
@@ -233,19 +144,22 @@ Réglages des caméras > Rotation à la souris: past: Frame 159x24 in Rotation �
 Réglages des caméras > Rotation à la souris: past: Frame 159x44 in Frame (+675)
 Réglages des caméras > Rotation à la souris: past: Rotation à la souris (+675)
 Réglages du déclencheur > Fin: cut: Selon le code de sa caméra, pour l'inst
-Réglages du jeu retenus: cut: 338 more
-Réglages du jeu retenus: cut: Floating combat text on
-Réglages du jeu retenus: cut: Game's damage numbers off
-Réglages du jeu retenus: cut: Game's heal numbers off
+Réglages du jeu retenus: cut: 345 more
 Réglages du jeu retenus: cut: Game's low health flash off
-Réglages du jeu retenus: cut: Game's pet numbers off
+Réglages du jeu retenus: cut: SoftTargetIconGameObject
 Réglages du jeu retenus: cut: doNotFlashLowHealthWarning
 Réglages du jeu retenus: cut: enableFloatingCombatText
 Réglages du jeu retenus: cut: floatingCombatTextCombatDamage
 Réglages du jeu retenus: cut: floatingCombatTextCombatDamage_v2
-Réglages du jeu retenus: cut: floatingCombatTextCombatHealing
-Réglages du jeu retenus: cut: floatingCombatTextCombatHealing_v2
-Réglages du jeu retenus: cut: floatingCombatTextPetMeleeDamage
+Réglages du jeu retenus: cut: nameplateForceShowUnitName
+Réglages du jeu retenus: cut: nameplateShowEnemyGuardians
+Réglages du jeu retenus: cut: nameplateShowEnemyMinions
+Réglages du jeu retenus: cut: nameplateShowEnemyMinus
+Réglages du jeu retenus: cut: nameplateShowEnemyPets
+Réglages du jeu retenus: cut: nameplateShowEnemyPlayers
+Réglages du jeu retenus: cut: nameplateShowEnemyTotems
+Réglages du jeu retenus: cut: nameplateShowFriendlyNPCs
+Réglages du jeu retenus: cut: nameplateUseClassColorForFriendlyPlayerU
 Scripts > Script: cut: Balancement dans les 45° autour de son 
 Teinte de couleur: cut: Nouvelle teinte
 Zones: cut: Ambiance intégrée: Pas de teinte

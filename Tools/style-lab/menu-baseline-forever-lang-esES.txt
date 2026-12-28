@@ -87,19 +87,22 @@ Ajustes de cámara > Giro con ratón: past: Frame 131x24 in Giro con ratón (+65
 Ajustes de cámara > Giro con ratón: past: Frame 131x44 in Frame (+657)
 Ajustes de cámara > Giro con ratón: past: Giro con ratón (+657)
 Ajustes del activador > Termina: cut: Según diga el código de su cámara, po
-Ajustes del juego retenidos: cut: 338 more
-Ajustes del juego retenidos: cut: Floating combat text on
-Ajustes del juego retenidos: cut: Game's damage numbers off
-Ajustes del juego retenidos: cut: Game's heal numbers off
+Ajustes del juego retenidos: cut: 345 more
 Ajustes del juego retenidos: cut: Game's low health flash off
-Ajustes del juego retenidos: cut: Game's pet numbers off
+Ajustes del juego retenidos: cut: SoftTargetIconGameObject
 Ajustes del juego retenidos: cut: doNotFlashLowHealthWarning
 Ajustes del juego retenidos: cut: enableFloatingCombatText
 Ajustes del juego retenidos: cut: floatingCombatTextCombatDamage
 Ajustes del juego retenidos: cut: floatingCombatTextCombatDamage_v2
-Ajustes del juego retenidos: cut: floatingCombatTextCombatHealing
-Ajustes del juego retenidos: cut: floatingCombatTextCombatHealing_v2
-Ajustes del juego retenidos: cut: floatingCombatTextPetMeleeDamage
+Ajustes del juego retenidos: cut: nameplateForceShowUnitName
+Ajustes del juego retenidos: cut: nameplateShowEnemyGuardians
+Ajustes del juego retenidos: cut: nameplateShowEnemyMinions
+Ajustes del juego retenidos: cut: nameplateShowEnemyMinus
+Ajustes del juego retenidos: cut: nameplateShowEnemyPets
+Ajustes del juego retenidos: cut: nameplateShowEnemyPlayers
+Ajustes del juego retenidos: cut: nameplateShowEnemyTotems
+Ajustes del juego retenidos: cut: nameplateShowFriendlyNPCs
+Ajustes del juego retenidos: cut: nameplateUseClassColorForFriendlyPlayerU
 Cursor > Every camera: cut: Vuelo, AFK, Acogedora, Teletransporte, P
 Editor de módulos: cut: 21 more
 Editor de módulos: cut: Atenuar interfaz auto.
@@ -127,7 +130,8 @@ Interruptores de placas: cut: Enemy + neutral NPCs
 Interruptores de placas: cut: Friendly pets, totems
 Interruptores de placas: cut: Open world
 Interruptores de placas: cut: Outside CineMode
-Marcos avanzados > Not running: cut: 206 more
+Marcos avanzados > Loaded: cut: Enemigo fijado
+Marcos avanzados > Not running: cut: 211 more
 Marcos avanzados > Not running: cut: Controller Forever missing buffs
 Marcos avanzados > Not running: cut: Enemigo fijado
 Marcos avanzados > Not running: cut: On the personal resource display
@@ -149,15 +153,7 @@ Opciones del juego: cut: Nombres de PNJ interactivos
 Opciones del juego: cut: Nombres de alimañas y mascotas
 Opciones del juego: cut: Placas de esbirros amistosos
 Opciones del juego: past: DropdownButton 130x26 in Opciones del juego (+31)
-Placas de nombre y nombres > Game options Enemy, names: cut: Tus opciones del juego: Activado
-Placas de nombre y nombres > Game options Enemy, plates: cut: Tus opciones del juego: Activado
-Placas de nombre y nombres > Game options Friendly, names: cut: Tus opciones del juego: Activado
-Placas de nombre y nombres > Game options Friendly, plates: cut: Tus opciones del juego: Activado
-Placas de nombre y nombres > Game options NPCs, names: cut: Tus opciones del juego: Activado
-Placas de nombre y nombres > Game options NPCs, plates: cut: Tus opciones del juego: Activado
 Registro de activadores: cut: Nada todavía. Haz algo que vigile uno d
-Tooltips > All on > Tooltips: cut: tipenemy or (tipgather or tipquest or ti
-Tooltips > Tooltips: cut: tipenemy or (tipgather or tipquest or ti
 Visión de tiradas > Look, Plain > Filas: cut: Elecciones mostradas como
 Vínculos > Links: cut: Barra de recursos personal
 Vínculos > Links: cut: Barras de salud y poder

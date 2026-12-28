@@ -1,5 +1,5 @@
 Addons > Loaded: cut: Enemy targeted
-Addons > Not running: cut: 206 more
+Addons > Not running: cut: 211 more
 Addons > Not running: cut: Controller Forever missing buffs
 Addons > Not running: cut: Enemy targeted
 Addons > Not running: cut: Its button prompt over what you can talk
@@ -18,19 +18,22 @@ Game Settings: cut: Faded nameplates can't be clicked, CineM
 Game Settings: cut: Faded nameplates can't be clicked, Duel 
 Game Settings: cut: Friendly guardian nameplates
 Game Settings: cut: Friendly minion nameplates
-Held Game Settings: cut: 338 more
-Held Game Settings: cut: Floating combat text on
-Held Game Settings: cut: Game's damage numbers off
-Held Game Settings: cut: Game's heal numbers off
+Held Game Settings: cut: 345 more
 Held Game Settings: cut: Game's low health flash off
-Held Game Settings: cut: Game's pet numbers off
+Held Game Settings: cut: SoftTargetIconGameObject
 Held Game Settings: cut: doNotFlashLowHealthWarning
 Held Game Settings: cut: enableFloatingCombatText
 Held Game Settings: cut: floatingCombatTextCombatDamage
 Held Game Settings: cut: floatingCombatTextCombatDamage_v2
-Held Game Settings: cut: floatingCombatTextCombatHealing
-Held Game Settings: cut: floatingCombatTextCombatHealing_v2
-Held Game Settings: cut: floatingCombatTextPetMeleeDamage
+Held Game Settings: cut: nameplateForceShowUnitName
+Held Game Settings: cut: nameplateShowEnemyGuardians
+Held Game Settings: cut: nameplateShowEnemyMinions
+Held Game Settings: cut: nameplateShowEnemyMinus
+Held Game Settings: cut: nameplateShowEnemyPets
+Held Game Settings: cut: nameplateShowEnemyPlayers
+Held Game Settings: cut: nameplateShowEnemyTotems
+Held Game Settings: cut: nameplateShowFriendlyNPCs
+Held Game Settings: cut: nameplateUseClassColorForFriendlyPlayerU
 Links > Links: cut: Health and power bars
 Links > Links: cut: Personal resource display
 Links: cut: Health and power bars

@@ -8,7 +8,8 @@ Auslöser: cut: Gespräch in der Nähe
 Auslöser: cut: Priorität
 Auslöser: cut: Rasten mit einem Lagerfeuer-Stärkungsza
 Auslöserprotokoll: cut: Noch nichts. Tu etwas, worauf einer dein
-Erweiterte Rahmen > Not running: cut: 206 more
+Erweiterte Rahmen > Loaded: cut: Feind anvisiert
+Erweiterte Rahmen > Not running: cut: 211 more
 Erweiterte Rahmen > Not running: cut: Controller Forever missing buffs
 Erweiterte Rahmen > Not running: cut: Feind anvisiert
 Erweiterte Rahmen > Not running: cut: On the personal resource display
@@ -17,19 +18,22 @@ Erweiterte Rahmen > Not running: cut: Seine Flugfortschrittsleiste (Show fligh
 Erweiterte Rahmen > Not running: cut: Seine Proc-Hinweise um die Bildschirmmit
 Farbtönung: cut: Dämmerungsverlauf
 Farbtönung: cut: Neue Tönung
-Gehaltene Spieleinstellungen: cut: 338 more
-Gehaltene Spieleinstellungen: cut: Floating combat text on
-Gehaltene Spieleinstellungen: cut: Game's damage numbers off
-Gehaltene Spieleinstellungen: cut: Game's heal numbers off
+Gehaltene Spieleinstellungen: cut: 345 more
 Gehaltene Spieleinstellungen: cut: Game's low health flash off
-Gehaltene Spieleinstellungen: cut: Game's pet numbers off
+Gehaltene Spieleinstellungen: cut: SoftTargetIconGameObject
 Gehaltene Spieleinstellungen: cut: doNotFlashLowHealthWarning
 Gehaltene Spieleinstellungen: cut: enableFloatingCombatText
 Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatDamage
 Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatDamage_v2
-Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatHealing
-Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatHealing_v2
-Gehaltene Spieleinstellungen: cut: floatingCombatTextPetMeleeDamage
+Gehaltene Spieleinstellungen: cut: nameplateForceShowUnitName
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyGuardians
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyMinions
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyMinus
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyPets
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyPlayers
+Gehaltene Spieleinstellungen: cut: nameplateShowEnemyTotems
+Gehaltene Spieleinstellungen: cut: nameplateShowFriendlyNPCs
+Gehaltene Spieleinstellungen: cut: nameplateUseClassColorForFriendlyPlayerU
 Kameraeinstellungen > AFK-Kamera: past: Autolauf-Kamera (+106)
 Kameraeinstellungen > AFK-Kamera: past: Chat-Kamera (+365)
 Kameraeinstellungen > AFK-Kamera: past: Mausdrehung (+454)
@@ -184,8 +188,6 @@ Spieleinstellungen: cut: Namensplakettenstil: Plakettengröße
 Spieleinstellungen: cut: Namensstil: Klassenfarben
 Spieleinstellungen: cut: Profil: persönliche Ressourcenanzeige
 Tageszeit: cut: Klicke auf die Leiste, um eine beliebige
-Tooltips > All on > Tooltips: cut: tipenemy or (tipgather or tipquest or ti
-Tooltips > Tooltips: cut: tipenemy or (tipgather or tipquest or ti
 Verknüpfungen > Links: cut: Gesundheits- und Ressourcenleisten
 Verknüpfungen > Links: cut: Pers. Ressourcenanzeige
 Verknüpfungen > Links: cut: Schwächungszauber

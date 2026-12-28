@@ -1,16 +1,19 @@
-保留的遊戲設定: cut: 338 more
-保留的遊戲設定: cut: Floating combat text on
-保留的遊戲設定: cut: Game's damage numbers off
-保留的遊戲設定: cut: Game's heal numbers off
+保留的遊戲設定: cut: 345 more
 保留的遊戲設定: cut: Game's low health flash off
-保留的遊戲設定: cut: Game's pet numbers off
+保留的遊戲設定: cut: SoftTargetIconGameObject
 保留的遊戲設定: cut: doNotFlashLowHealthWarning
 保留的遊戲設定: cut: enableFloatingCombatText
 保留的遊戲設定: cut: floatingCombatTextCombatDamage
 保留的遊戲設定: cut: floatingCombatTextCombatDamage_v2
-保留的遊戲設定: cut: floatingCombatTextCombatHealing
-保留的遊戲設定: cut: floatingCombatTextCombatHealing_v2
-保留的遊戲設定: cut: floatingCombatTextPetMeleeDamage
+保留的遊戲設定: cut: nameplateForceShowUnitName
+保留的遊戲設定: cut: nameplateShowEnemyGuardians
+保留的遊戲設定: cut: nameplateShowEnemyMinions
+保留的遊戲設定: cut: nameplateShowEnemyMinus
+保留的遊戲設定: cut: nameplateShowEnemyPets
+保留的遊戲設定: cut: nameplateShowEnemyPlayers
+保留的遊戲設定: cut: nameplateShowEnemyTotems
+保留的遊戲設定: cut: nameplateShowFriendlyNPCs
+保留的遊戲設定: cut: nameplateUseClassColorForFriendlyPlayerU
 名條開關: cut: Battlegrounds
 名條開關: cut: Critters, minor mobs
 名條開關: cut: Dungeons, raids
@@ -24,9 +27,6 @@
 模組編輯器: cut: 沒有 NPC 閒聊
 模組編輯器: cut: 鏡頭播放音樂
 模組編輯器: cut: 飛行、傳送與暫離
-滑鼠提示 > All on > 滑鼠提示: cut: tipenemy or (tipgather or tipquest or ti
-滑鼠提示 > 滑鼠提示: cut: tipenemy or (tipgather or tipquest or ti
-觸發條件: cut: You sit by a fire from its card or fire 
 進階框架 > Not running: cut: Controller Forever missing buffs
 進階框架 > Not running: cut: Forever Enhanced Cooldown Manager (2)
 進階框架 > Not running: cut: On the personal resource display

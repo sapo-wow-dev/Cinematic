@@ -46,8 +46,7 @@ OffscreenProbe.lua world-wait 1
 PaceTest.lua own-cine 1
 PartyFlickerTest.lua world-wait 1
 PetPlateTest.lua own-cine 1
-PlateMatchTest.lua secret-geometry 5
-PlateMatchTest.lua world-wait 7
+PlateMatchTest.lua world-wait 1
 PlatePageTest.lua world-wait 2
 PlateRangeTest.lua own-cine 1
 PreviewMatch.lua own-cine 1
@@ -62,7 +61,6 @@ ResetCvarsTest.lua world-wait 1
 RollSpotTest.lua secret-geometry 3
 RollSpotTest.lua world-wait 6
 RuleWordsTest.lua own-cine 1
-SelfTextPageTest.lua secret-geometry 5
 SelfTextStyleTest.lua secret-geometry 1
 SelfTextStyleTest.lua together-wait 1
 ShoulderCamTest.lua secret-geometry 2
