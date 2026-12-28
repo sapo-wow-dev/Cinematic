@@ -82,7 +82,8 @@ frame, each only as often as it needs.
   Camera.lua) when one changes or an event wakes it, otherwise every 0.1 s.
   Moves go through `ns.CameraCall`, which lets one camera hold the view at a
   time and never while you're moving it (`ns.ClaimCamera`); `ZoomGuard.lua`
-  holds our zooms if they swing in and out.
+  holds our zooms if they swing in and out. `IndoorCam.lua` (Auto Cams'
+  Indoors) isn't a scene: it changes the distance the others take as yours.
 - **Feature loops** (`ns.FeatureLoop`, Diagnostics.lua): a feature's own
   OnUpdate, there only while its `wanted()` says so (asked once a second and
   on the feature's wakes). Many other loops are set with `ns.SetOnUpdate`,

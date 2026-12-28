@@ -341,6 +341,7 @@ local BUILT_IN = {
 	{ "Flight", "Flight path", "You take a flight", "Ability_Mount_Wyvern_01", "Travel", "state" },
 	{ "Walk", "RP walk", "You walk (walk mode on)", "Ability_Rogue_Sprint", "Travel", "state" },
 	{ "Run", "Auto-run", "You auto-run", "Ability_Rogue_Sprint", "Travel", "state" },
+	{ "Indoors", "Indoors", "You go into a building or a cave", "INV_Misc_Key_03", "Travel", "state" },
 	{ "Quest", "Quest giver", "You talk to a quest giver", "INV_Misc_Note_01", "Talk", "interact" },
 	{ "QuestGossip", "Quest talk", "You talk about a quest", "INV_Scroll_02", "Talk", "interact" },
 	{ "Chat", "Talked to", "Someone talks to you", "INV_Scroll_03", "Talk", "chat" },

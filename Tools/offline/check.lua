@@ -687,7 +687,7 @@ if arg[1] and not update then
 	-- The Cameras page's triggers, in the order they always had (the chat
 	-- camera's only where it's loaded).
 	local expected = { "Hearth", "Teleport", "Logout", "AFK", "Sit", "SitButton", "Sleep", "Dance", "Kneel", "Stare",
-		"Chair", "Weapon", "Campfire", "Fishing", "Still", "Flight", "Quest", "QuestGossip", "Walk", "Run", "Death" }
+		"Chair", "Weapon", "Campfire", "Fishing", "Still", "Flight", "Quest", "QuestGossip", "Walk", "Run", "Indoors", "Death" }
 	if ns.ChatCamCommand then
 		expected[#expected + 1] = "Chat"
 		expected[#expected + 1] = "ChatNearby"

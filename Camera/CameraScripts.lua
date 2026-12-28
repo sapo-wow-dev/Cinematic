@@ -2524,7 +2524,12 @@ local function ZoomStep(step, goal, secs)
 end
 function STEP.zoom(step)
 	local secs = step.fit == "cast" and ns.DepartCastLeft and ns.DepartCastLeft() or step.secs
-	ZoomStep(step, ZoomGoal(step, ZoomYards(step, math.random), run.startZoom), secs)
+	local yards = ZoomYards(step, math.random)
+	-- (Auto-running inside, the Indoors camera on: its drifts stay close in as well, not 8 yards back into a wall.)
+	if step.of == "yours" and run.rides and ns.IndoorCamIn and ns.IndoorCamIn() then
+		yards = math.min(yards, tonumber(ns.db.indoorZoomOut) or 1)
+	end
+	ZoomStep(step, ZoomGoal(step, yards, run.startZoom), secs)
 end
 -- (Its middle: where the camera was as this sway first ran in the scene,
 -- by the running total; again from where you leave it after you move the
@@ -3003,7 +3008,19 @@ end
 function zoomer.TakeStart()
 	local held = ns.QuestCamTakeHeldZoom and ns.QuestCamTakeHeldZoom()
 	local distance = zoomer.StartDistance()
-	return held or distance
+	-- (Cut into the Indoors camera's zoom: where that was going.)
+	return held or ns.IndoorCamHeading and ns.IndoorCamHeading() or distance
+end
+-- The distance the script playing goes back to (nil: none playing), or that changed: you went indoors or out
+-- (IndoorCam.lua). The RP walk and auto-run cameras play on as you go through the door, so they zoom there now.
+function ns.CameraScriptHome(to, secs)
+	if to and zoomer.left then zoomer.left.home = to end
+	if not run then return nil end
+	if to then
+		run.startZoom = to
+		if secs and run.rides and run.phase == "steps" and not run.pausedUntil then ZoomTo(to, secs) end
+	end
+	return run.startZoom
 end
 
 -- Whether Follow Turns has your turns while the script plays (run.rides, CameraFollower.lua): the built-in RP walk and

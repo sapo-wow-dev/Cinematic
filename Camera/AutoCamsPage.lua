@@ -226,7 +226,7 @@ end
 
 -- What's on each camera -------------------------------------------------------------------------------------------
 -- (Built-in ids, in the page's order; the last two only while something else plays them.)
-local CAMERAS = { "afk", "cozy", "vista", "fish", "flight", "walk", "run", "quest", "chat", "tele", "death" }
+local CAMERAS = { "afk", "cozy", "vista", "fish", "flight", "walk", "run", "indoor", "quest", "chat", "tele", "death" }
 local ELSEWHERE = { tele = true, death = true }
 -- A setting's row: { key, name, least, most, step, how it reads }, or { key, name } for a switch.
 local function Sec(value) return L["%.1f sec"]:format(value) end
@@ -251,6 +251,8 @@ local MOVES = {
 	-- (Following your turns: Follow Turns on the Controls page, for these two as well; the user, 2026-12-25.)
 	walk = { Sway("walk"), Takes("walk"), Rest("walk") },
 	run = { Out("run"), Sway("run"), Takes("run") },
+	indoor = { { "indoorCamDistance", "Zoom in to about", 1.5, 15, 0.5, YARD1 },
+		{ "indoorCamTime", "Each move takes", 0.5, 10, 0.5, Sec } },
 	quest = { { "questCamDistance", "Zoom in to about", 1.5, 10, 0.5, YARD1 },
 		{ "questCamAngle", "Come round to the side", 0, 90, 5, DEG }, { "questCamLower", "Lower the camera", 0, 45, 5, DEG },
 		{ "questCamDrift", "Drift", 0, 10, 1, DEG } },
@@ -267,6 +269,7 @@ local WAITS = {
 	Walk = { "walkCameraDelay", "After auto-walking for", 0, 60, 1, SECS },
 	Run = { "runCameraDelay", "After auto-running for", 0, 60, 1, SECS },
 	ChatNearby = { "chatNearbyDelay", "After standing still for", 0, 60, 1, SECS },
+	Indoors = { "indoorCamWait", "Wait before starting", 0, 10, 0.5, Sec },
 }
 local LISTS = {
 	Campfire = { "cozyBuffs", "Buffs", "Buff names or spell IDs, separated by commas." },
@@ -533,7 +536,12 @@ function ns.CreateAutoCamsPage(kit, canvas, content, key)
 		kit.Refresh()
 		Replan()
 	end
-	local function Script(id) return ns.FindCameraScript(id) end
+	-- (The Indoors camera is no script: one made to show what it does, for the picture and the eye.)
+	local function Script(id)
+		if id == "indoor" then return ns.IndoorCamScript and ns.IndoorCamScript() end
+		return ns.FindCameraScript(id)
+	end
+	local function HasScript() return cam ~= "indoor" end
 	local function NameOf(id) return model[id] and model[id].script and model[id].script.name or ns.CAMERA_NAMES[id] or id end
 	local function IconOf(id) return ns.CameraIcon(model[id] and model[id].script or { id = id }) end
 	local function Mine() return Here().script ~= nil end
@@ -1163,7 +1171,8 @@ function ns.CreateAutoCamsPage(kit, canvas, content, key)
 		Fix(move.sub.host, function() Show("camera", id) end)
 	end
 
-	local more = P.Card({ when = function() return OnCam() and P.camMore end })
+	-- (Not on the Indoors camera: nothing under it is for it.)
+	local more = P.Card({ when = function() return OnCam() and HasScript() and P.camMore end })
 	do -- (its own + More: the kit's is the home view's)
 		local button = CreateFrame("Button", nil, content)
 		button:SetSize(160, 24)
@@ -1177,7 +1186,7 @@ function ns.CreateAutoCamsPage(kit, canvas, content, key)
 			kit.Refresh()
 			if P.camMore then P.Reveal(more, button) end
 		end)
-		local holder = P.Card({ when = OnCam, bare = true, gap = 4 })
+		local holder = P.Card({ when = function() return OnCam() and HasScript() end, bare = true, gap = 4 })
 		button:SetParent(holder.host)
 		holder:Part(button)
 		button:SetWidth(160)
@@ -1217,7 +1226,7 @@ function ns.CreateAutoCamsPage(kit, canvas, content, key)
 		more:Line(L["Fade at once"], { when = function() return cam == id end, switch = { key = INSTANT[id],
 			tip = L["Skips the wait before fading, so the UI fades and the camera starts moving straight away."] } })
 	end
-	more:Line(L["Steps"], { go = function() ns.ShowCameraScript(cam) end })
+	more:Line(L["Steps"], { when = HasScript, go = function() ns.ShowCameraScript(cam) end })
 	more:Line(L["Fly-by steps"], { go = function() ns.ShowCameraScript("flyby") end, when = function() return cam == "flight" end })
 	more:Line(L["Rename"], { when = Mine, go = function()
 		ns.UseCameraPage(P.manager)
@@ -1234,7 +1243,7 @@ function ns.CreateAutoCamsPage(kit, canvas, content, key)
 		end)
 		P.picker:Open(row, cam, IconOf(cam))
 	end })
-	more:Line(L["Make a copy"], { go = function()
+	more:Line(L["Make a copy"], { when = HasScript, go = function()
 		local from = Script(cam)
 		local icon = IconOf(cam)
 		local script = from and ns.AddCameraScript(from)
@@ -1242,7 +1251,7 @@ function ns.CreateAutoCamsPage(kit, canvas, content, key)
 		script.icon = script.icon or icon
 		Show("camera", script.id)
 	end })
-	more:Line(L["Share"], { go = function() ns.ShareCameraScript(Script(cam)) end })
+	more:Line(L["Share"], { when = HasScript, go = function() ns.ShareCameraScript(Script(cam)) end })
 	more:Line(L["Delete"], { when = Mine, go = function()
 		ns.UseCameraPage(P.manager)
 		ns.CameraPopups()

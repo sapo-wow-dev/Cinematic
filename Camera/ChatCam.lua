@@ -1770,6 +1770,14 @@ end, function()
 	ns.ReleaseSpeed(WHO, CVAR) -- (your speed now: see OnUpdate's hand over)
 end)
 
+-- The distance the conversation goes back to (nil: none), or that changed: you went indoors or out (IndoorCam.lua).
+function ns.ChatCamHome(to)
+	local talk = convo or leaving
+	if not (talk and talk.zoom) then return nil end
+	if to then talk.zoom = to end
+	return talk.zoom
+end
+
 -- Whether a conversation has the camera now (the Minimap page hides the
 -- minimap by it: ns.activeCam, Camera.lua).
 function ns.ChatCamActive()

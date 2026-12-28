@@ -9193,7 +9193,7 @@ function PageMakers.CreateCamerasPanel()
 
 	-- Each trigger's name and tip (the events' from ns.EVENTS and EVENT_TIPS).
 	local LABELS = { Walk = L["Auto-walk (RP walk)"], Run = L["Auto-run"], Death = L["Die"],
-		Chat = L["NPCs you talk to"], ChatNearby = L["NPCs chatting nearby"] }
+		Chat = L["NPCs you talk to"], ChatNearby = L["NPCs chatting nearby"], Indoors = L["Indoors"] }
 	for _, event in ipairs(ns.EVENTS) do LABELS[event.key] = event.label end
 	-- (A trigger of your own: what starts it, "/cheer"; its name is the row's.)
 	local function TriggerName(trigger)
@@ -9248,6 +9248,7 @@ function PageMakers.CreateCamerasPanel()
 		Walk = L["Auto-running in walk mode."],
 		Run = L["Auto-running."],
 		Death = L["Dying, until you release or are resurrected."],
+		Indoors = L["Going into a building or a cave, until you're outside again."],
 		Chat = L["An NPC talking to you or your party; the camera swings toward whoever's talking."],
 		ChatNearby = L["Other NPCs talking near you, once you've stood still a while."],
 	}
@@ -9270,6 +9271,7 @@ function PageMakers.CreateCamerasPanel()
 			L["%.1f sec"] }, tip = L["How long the camera waits on the window before it starts."] },
 		Walk = { L["Wait"], slider = { "walkCameraDelay", L["After auto-walking for"], 0, 60, 1, L["%d sec"] } },
 		Run = { L["Wait"], slider = { "runCameraDelay", L["After auto-running for"], 0, 60, 1, L["%d sec"] } },
+		Indoors = { L["Wait"], slider = { "indoorCamWait", L["Wait before starting"], 0, 10, 0.5, L["%.1f sec"] } },
 		ChatNearby = { L["Wait"], slider = { "chatNearbyDelay", L["After standing still for"], 0, 60, 1,
 			L["%d sec"] }, tip = L["How long you stand still before NPCs chatting nearby start this camera."] },
 	}

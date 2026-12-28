@@ -279,7 +279,7 @@ ns.TestKit.Define({
 		"Visions/QuestMobs.lua", "Visions/QuestItemButton.lua", "Visions/SleepingBag.lua", "Visions/CardMoments.lua",
 		"Visions/CombatVision.lua", "Visions/Recap.lua", "Visions/DamageVision.lua", "Visions/RollWindow.lua",
 		"Camera/Camera.lua", "Camera/CameraRows.lua", "Camera/CameraScripts.lua", "Camera/ChatCam.lua",
-		"Camera/CustomTriggers.lua", "Camera/QuestCam.lua", "Camera/ShoulderCam.lua", "Camera/SkyrideCam.lua",
+		"Camera/CustomTriggers.lua", "Camera/IndoorCam.lua", "Camera/QuestCam.lua", "Camera/ShoulderCam.lua", "Camera/SkyrideCam.lua",
 		"Camera/Triggers.lua", "Camera/ZoomGuard.lua", "QoL/Campfire.lua", "QoL/CenterPanels.lua", "QoL/Hunter.lua",
 		"QoL/HunterAmmo.lua", "QoL/MarkerWheel.lua", "QoL/Reload.lua", "Profiles/Profiles.lua", "Dev/MouseTurn.lua" },
 	context = function()
@@ -814,7 +814,8 @@ ns.TestKit.Define({
 		{ key = "cameras", title = "Cameras: Enable Cameras off, Mouse Turn's tab, the fishing watch", run = function(r)
 			if not ns.ModuleLoaded("cameras") then return r:Skip("Cameras isn't loaded") end
 			local CAMERA_LOOPS = { ["CustomTriggers.lua"] = true, ["CameraScripts.lua"] = true, ["ZoomGuard.lua"] = true,
-				["SkyrideCam.lua"] = true, ["QuestCam.lua"] = true, ["ChatCam.lua"] = true, ["Triggers.lua"] = true }
+				["SkyrideCam.lua"] = true, ["QuestCam.lua"] = true, ["ChatCam.lua"] = true, ["Triggers.lua"] = true,
+				["IndoorCam.lua"] = true }
 			Apply(r, { { "cameraModes", false } }, 2.5)
 			local audit = Loops(r, 3)
 			local running = Running(audit, CAMERA_LOOPS)

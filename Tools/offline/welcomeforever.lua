@@ -368,7 +368,8 @@ do
 	local function ScenesOff()
 		local off = {}
 		for _, scene in ipairs(ns.BUILTIN_SCENES or {}) do
-			if ns.DEFAULTS[scene.sceneOff] ~= nil and db[scene.sceneOff] ~= false then
+			-- (Not Indoors: off to start with, the user 2026-12-28.)
+			if scene.key ~= "Indoors" and ns.DEFAULTS[scene.sceneOff] ~= nil and db[scene.sceneOff] ~= false then
 				off[#off + 1] = scene.key
 			end
 		end

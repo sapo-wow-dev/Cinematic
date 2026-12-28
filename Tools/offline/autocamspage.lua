@@ -45,7 +45,7 @@ end
 local rows = {}
 for id, row in pairs(A.Rows) do if not row.when or row.when() then rows[#rows + 1] = id end end
 table.sort(rows)
-Check(table.concat(rows, ",") == "afk,chat,cozy,fish,flight,quest,run,u1,vista,walk", "home: ours, and Slow orbit, the one yours starts with cameras: " .. table.concat(rows, ","))
+Check(table.concat(rows, ",") == "afk,chat,cozy,fish,flight,indoor,quest,run,u1,vista,walk", "home: ours, and Slow orbit, the one yours starts with cameras: " .. table.concat(rows, ","))
 Check(#Model().tele.rows == 0 and #Model().death.rows == 0, "no teleport or death camera")
 for cam, list in pairs(A.Moves) do Check(list ~= nil, cam) end
 
@@ -60,6 +60,11 @@ for _, id in ipairs(rows) do
 			if line.sub and line:IsShown() then P.Open(line, true) end
 		end
 	end
+	-- (+ More only where it opens something: not on the Indoors camera.)
+	-- (Its card asked, up from the button: the stand-in's IsVisible doesn't look at the parents.)
+	local host, more = P.camMoreButton:GetParent(), nil
+	for _, card in ipairs(P.cards) do if card.host == host then more = card end end
+	Check(more and (more.frame:IsShown() and true or false) == (id ~= "indoor"), id .. "'s + More")
 	local _, now, total = P.PictureNow()
 	Check(type(now) == "number" and type(total) == "number" and total > 0, id .. "'s picture has moves")
 end

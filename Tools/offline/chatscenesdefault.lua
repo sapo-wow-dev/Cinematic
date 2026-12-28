@@ -38,10 +38,11 @@ end
 
 ns.SwitchProfileLayout = function() end -- (no Edit Mode here)
 
--- 1: every scene on to start with.
+-- 1: every scene on to start with, but Indoors (off, the user 2026-12-28).
 local off = {}
+Check("Indoors is off in the defaults", ns.DEFAULTS.sceneOffIndoors == true)
 for _, scene in ipairs(ns.BUILTIN_SCENES) do
-	if ns.DEFAULTS[scene.sceneOff] then off[#off + 1] = scene.key end
+	if ns.DEFAULTS[scene.sceneOff] and scene.key ~= "Indoors" then off[#off + 1] = scene.key end
 end
 Check("no scene off in the defaults", #off == 0 and ns.DEFAULTS[A] == false, table.concat(off, " "))
 

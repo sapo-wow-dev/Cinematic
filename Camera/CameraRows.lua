@@ -44,6 +44,8 @@ local SCENES = {
 		off = "none" },
 	{ key = "Run", camera = "runCamera", music = "musicCamRun", cine = "runCine", cameras = { "run", "none" },
 		off = "none" },
+	-- (No scene that runs and ends: IndoorCam.lua zooms by it. Off to start with, the user 2026-12-28.)
+	{ key = "Indoors", camera = "indoorCamera", cameras = { "indoor", "none" }, off = "none", startsOff = true },
 	{ key = "Death", camera = "deathOrbit", music = "deathSong", cine = "deathCine", cameras = { true, false },
 		off = false },
 	{ key = "Chat", camera = "chatCamera", cine = "chatCine", cameras = { "chat", "none" }, off = "none", chat = true },
@@ -276,9 +278,13 @@ for _, scene in ipairs(SCENES) do
 		local trigger = SceneTrigger(scene)
 		-- (A flight's music is the flight camera's own switch.)
 		if trigger.key == "Flight" then trigger.music = "musicCamFlight" end
-		if not (FOREVER_ONLY[trigger.key] and ns.isRetail) then OwnScene(trigger, false) end
+		if not (FOREVER_ONLY[trigger.key] and ns.isRetail) then OwnScene(trigger, scene.startsOff == true) end
 	end
 end
+-- (Going indoors, once it's on: out in the world and in cities. Not in dungeons, raids and battlegrounds, where
+-- you want the view: caves and most of a dungeon are indoors.)
+ns.DEFAULTS.indoorCamera = "indoor"
+ns.LIST_DEFAULTS.worldShow["trig:Indoors"], ns.LIST_DEFAULTS.cityShow["trig:Indoors"] = true, true
 -- (The chat camera: ChatCam.lua; no music switch yet.)
 if ns.ChatCamCommand then
 	-- (On to start with as every scene, the user 2026-12-12: new installs and
@@ -296,6 +302,7 @@ end
 ns.CAMERA_NAMES = { cozy = L["Cozy camera"], vista = L["Vista camera"], fish = L["Fish camera"], death = L["Death camera"],
 	afk = L["AFK camera"], tele = L["Tele camera"], flight = L["Flight camera"], quest = L["Quest camera"],
 	walk = L["RP walk camera"], run = L["Auto-run camera"], [true] = L["Death camera"], chat = L["Chat camera"],
+	indoor = L["Indoors camera"],
 	none = L["No camera"], [false] = L["No camera"] }
 ns.OnLanguage(function()
 	for value, name in pairs(ns.CAMERA_NAMES) do ns.CAMERA_NAMES[value] = L[name] end

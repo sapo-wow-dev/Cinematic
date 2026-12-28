@@ -14,6 +14,7 @@ local ICONS = {
 	flight = "Interface\\Icons\\Ability_Mount_Wyvern_01", flyby = "Interface\\Icons\\Ability_Hunter_EagleEye",
 	walk = "Interface\\Icons\\INV_Boots_01", run = "Interface\\Icons\\Ability_Rogue_Sprint",
 	death = "Interface\\Icons\\Ability_Rogue_FeignDeath", quest = "Interface\\Icons\\INV_Misc_Note_01",
+	indoor = "Interface\\Icons\\INV_Misc_Key_03",
 	chat = 132305, -- (a file ID: the blue face in flames, picked in game)
 }
 local MINE_ICON = "Interface\\Icons\\INV_Misc_Spyglass_02"
@@ -23,7 +24,8 @@ ns.CameraIcon = IconOf -- (the minimap button's Cameras in use, Auto Cams)
 -- A row's camera value and the script that is it (CameraRows.lua's values:
 -- a built-in camera's, true for the Die row's, "script:<id>" for a script).
 local VALUE_SCRIPT = { cozy = "cozy", vista = "vista", fish = "fish", afk = "afk", tele = "tele", flight = "flight",
-	quest = "quest", walk = "walk", run = "run", [true] = "death", death = "death", chat = "chat" }
+	quest = "quest", walk = "walk", run = "run", [true] = "death", death = "death", chat = "chat",
+	indoor = "indoor" }
 -- The camera (a script's id) a scene's camera value is, or nil.
 function ns.CameraOfValue(value)
 	if ns.ShotBase then value = ns.ShotBase(value) end

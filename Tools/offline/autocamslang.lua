@@ -51,7 +51,7 @@ ns.OpenOptions("Camera/Cameras")
 RunTimers()
 if not ns.autoCams then ns.MakeLazyPages("autocamslang") end
 RunTimers()
-for _, cam in ipairs({ "afk", "cozy", "vista", "fish", "flight", "walk", "run", "quest", "chat" }) do
+for _, cam in ipairs({ "afk", "cozy", "vista", "fish", "flight", "walk", "run", "indoor", "quest", "chat" }) do
 	ns.autoCams.Show("camera", cam)
 	RunTimers()
 end

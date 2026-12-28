@@ -1842,6 +1842,17 @@ function ns.QuestCamTakeHeldZoom()
 	return pending and pending.to
 end
 
+-- The distance a quest giver's talk, or a zoom back out held till you walk off or on its way, goes back to (nil: none
+-- of them), or that changed: you went indoors or out (IndoorCam.lua). One on its way plays out first.
+function ns.QuestCamHeldHome(to)
+	local pending = zoomer.pending
+	if to then
+		if pending then pending.to = to end
+		if cam.zoom then cam.zoom = to end
+	end
+	return pending and pending.to or zoomer.leaving and zoomer.moving and zoomer.goal or cam.zoom
+end
+
 -- For /cine debug: whether the quest cam is on now and its moves.
 function ns.GetQuestCamDebug()
 	return {

@@ -81,6 +81,7 @@ local RULES = {
 	{ "Shoulder Cam", "file", "ShoulderCalibrate" },
 	{ "Quest Cam", "has", "Quest cam" },
 	{ "Quest Cam", "file", "QuestCam" },
+	{ "Indoors camera", "file", "IndoorCam" },
 	{ "Quest Cam", "file", "MultiQuestFix" },
 	{ "Chat Cam", "file", "ChatCam" },
 	{ "Chat Cam", "file", "ChatCamSubtitles" },

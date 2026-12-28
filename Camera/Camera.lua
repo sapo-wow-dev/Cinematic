@@ -3007,7 +3007,12 @@ function ns.PlayerZoom()
 	if (idleZoom.active or idleZoom.restoring) and idleZoom.saved then
 		return idleZoom.saved
 	end
-	return GetCameraZoom and GetCameraZoom()
+	-- (Zooming in or out as you go through a door: where it's going.)
+	return ns.IndoorCamHeading and ns.IndoorCamHeading() or GetCameraZoom and GetCameraZoom()
+end
+-- That slow zoom's starting point changed: you went indoors or out (IndoorCam.lua).
+function ns.IdleZoomHome(to)
+	if (idleZoom.active or idleZoom.restoring) and idleZoom.saved then idleZoom.saved = to end
 end
 
 -- Glides back to distance over 2 seconds.
