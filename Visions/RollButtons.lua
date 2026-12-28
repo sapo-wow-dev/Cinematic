@@ -94,14 +94,20 @@ local function Uncover(frame)
 end
 
 -- Each game's roll frame out of sight while its roll has buttons on a card of
--- ours (or had, and is picked: the game keeps the frame a moment more), else back.
-function B.Cover()
+-- ours (or had, and is picked: the game keeps the frame 5 s more to show your
+-- Need's number, our card gone or not, B255), else back. B.beside: one of them
+-- stays, so our cards go by it, not where it is (RollWindow.lua's RollsTop, B257).
+-- early: ours aren't drawn yet, so that's not known.
+function B.Cover(early)
+	local stays = false
 	for i = 1, 4 do
 		local frame = _G["GroupLootFrame" .. i]
-		if not frame then return end
+		if not frame then break end
 		local id = frame.rollID
-		local hide = B.on and id ~= nil and mine[id] and (not rolls[id] or Drawn(rolls[id]))
-			and B.Up() and ns.Flag(frame:IsShown())
+		local up = ns.Flag(frame:IsShown())
+		local hide = B.on and up and id ~= nil and mine[id]
+			and (not rolls[id] or B.Up() and Drawn(rolls[id]))
+		stays = stays or up and not hide and not (rolls[id] and not CardOf(rolls[id])) -- (one still to get its card: no)
 		if hide then
 			if not covered[frame] then covered[frame] = frame:GetAlpha() end
 			if frame:GetAlpha() ~= 0 then frame:SetAlpha(0) end
@@ -110,12 +116,13 @@ function B.Cover()
 			Uncover(frame)
 		end
 	end
+	if not early then B.beside = B.on and stays end
 end
 
 -- Our cards stopped by an error that kept coming, or Cinematic stopped: the
 -- game has its rolls back. (The window's loop's clean-up, RollWindow.lua.)
 function B.GiveBack()
-	B.on = false
+	B.on, B.beside = false, false
 	for i = 1, 4 do
 		local frame = _G["GroupLootFrame" .. i]
 		if frame then Uncover(frame) end
@@ -253,7 +260,7 @@ local function Fill()
 	end
 	if added then
 		B.Trim(most)
-		B.Cover() -- (before they're drawn too: a frame the game uses again for a new roll isn't left hidden if that fails)
+		B.Cover(true) -- (before they're drawn too: a frame the game uses again for a new roll isn't left hidden if that fails)
 		B.Show()
 	end
 	B.Cover()
@@ -518,8 +525,8 @@ end
 
 -- A roll starts (RollWindow.lua's START_LOOT_ROLL, any sample cards closed first).
 function B.Start(id, duration)
-	B.on = Taking()
-	if not B.on then return B.Cover() end
+	if not Taking() then return B.Refresh() end -- (off since the last: the buttons still up go with it, B256)
+	B.on = true
 	Add(id, duration)
 	Fill()
 end

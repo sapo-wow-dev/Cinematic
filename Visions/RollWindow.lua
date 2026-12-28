@@ -1600,7 +1600,7 @@ Layout = function()
 			local x = classic and (CARD_W - LOOT.W) / 2 or 0
 			card:ClearAllPoints()
 			card:SetPoint("TOPLEFT",
-				x + (i > PER_COLUMN and (CARD_W + GAP) * (RollPlace() == "left" and not Pick.on and -1 or 1) or 0), y)
+				x + (i > PER_COLUMN and (CARD_W + GAP) * (RollPlace() == "left" and (not Pick.on or Pick.beside) and -1 or 1) or 0), y)
 			-- (Another item under the mouse than a moment ago: RollButtons.lua's Click waits.)
 			if card.atY ~= y or card.key ~= drop.key then
 				card.atY, card.movedAt = y, GetTime()
@@ -1733,10 +1733,11 @@ local halfWidth -- half the game's roll frames' width, last seen
 -- How far right of the game's roll frames' centre ours sit with rollPlace
 -- "right" (their tops level, ours just past their right edge), left of it
 -- with "left"; else 0.
--- (In place of the game's window, rollTakeOver: right where its frames are.)
+-- (In place of the game's window, rollTakeOver: right where its frames are,
+-- unless one of them stays, Pick.beside: by it, as without rollTakeOver.)
 local function BesideShift()
 	local place = RollPlace()
-	if Pick.on or place ~= "right" and place ~= "left" then
+	if Pick.on and not Pick.beside or place ~= "right" and place ~= "left" then
 		return 0
 	end
 	local half = halfWidth
@@ -1757,7 +1758,7 @@ local function RollsTop()
 		if boxX then
 			offsetX, offsetY = lastX - boxX, lastTop - boxTop
 		end
-		if Pick.on or BesideShift() ~= 0 then
+		if Pick.on and not Pick.beside or BesideShift() ~= 0 then
 			return lastX + BesideShift(), top
 		end
 		return lastX, bottom - (window and window.gap or GAP)
@@ -1897,7 +1898,7 @@ function ns.RollPanelBottom()
 	local uiScale = UIParent:GetEffectiveScale()
 	local scale = window:GetEffectiveScale() / (uiScale > 0 and uiScale or 1)
 	height, width = height * scale, width * scale
-	local beside = Pick.on or BesideShift() ~= 0
+	local beside = Pick.on and not Pick.beside or BesideShift() ~= 0
 	local x, top
 	local left, right, framesTop, framesBottom = RollFramesBox()
 	if left then
@@ -1994,6 +1995,10 @@ local function HookRollFrames()
 			hooked[frame] = true
 			ns.TimedHookScript("Visions/RollWindow.lua", frame, "OnShow", function()
 				frameShown = true
+				if Pick.on then Pick.Cover() end
+			end)
+			-- (One we hid is gone: whole again, whether our cards are still up or not. B255.)
+			ns.TimedHookScript("Visions/RollWindow.lua", frame, "OnHide", function()
 				if Pick.on then Pick.Cover() end
 			end)
 		end
