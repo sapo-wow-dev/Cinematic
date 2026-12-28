@@ -160,14 +160,25 @@ ns.ModuleLeftOut("visions", function()
 end)
 ns.VisionLeftOut = function(key) return leftOut[key] == true end
 
--- Each Wheels page's switch (off to start with, in every profile: the user
--- 2026-12-04, Quality of life off by default): off, its key doesn't open
--- the wheel and the master wheel leaves it off (Your Wheels: all of yours;
--- Master Wheel: the master wheel doesn't open). (Out here: the profiles keep
--- them with Quality of Life left out.)
-for _, key in ipairs({ "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn",
-	"wheelWorldOn", "wheelVisionOn" }) do
-	ns.DEFAULTS[key] = false
+-- wheelsOn: the wheels' switch, Settings > Quality of Life. Under it (Core.lua's PAGE_SWITCH), one for each wheel, its
+-- page's own before 2026-12-28: off, its key doesn't open the wheel and the master wheel leaves it off (wheelYoursOn: all
+-- of yours; wheelMasterOn: the master wheel doesn't open). The page turns them on as it needs them (WheelsPage.lua).
+-- All off to start with, in every profile: the user, 2026-12-04. (Out here: the profiles keep them with Quality of Life
+-- left out.)
+local SWITCHES = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn",
+	"wheelVisionOn" }
+for _, key in ipairs(SWITCHES) do ns.DEFAULTS[key] = false end
+ns.DEFAULTS.wheelsOn = false
+-- Wheels turned on or off: the first time, every wheel with it.
+function ns.SetWheelsOn(on)
+	local db = ns.GetDB()
+	db.wheelsOn = on
+	local any = false
+	for _, key in ipairs(SWITCHES) do any = any or db[key] end
+	if on and not any then
+		for _, key in ipairs(SWITCHES) do db[key] = true end
+	end
+	if ns.ApplyWheelSwitches then ns.ApplyWheelSwitches() end
 end
 
 -- (The camera wheel's key, CameraWheel.lua: not opened with its page off;

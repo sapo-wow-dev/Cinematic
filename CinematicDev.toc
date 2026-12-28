@@ -52,6 +52,7 @@ UI\ShowPagesMore.lua
 UI\ShowHeads.lua
 UI\ShowMouse.lua
 UI\SettingsPage.lua
+UI\QolPage.lua
 UI\RowPeek.lua
 UI\FrameScan.lua
 UI\RuleCatalog.lua
@@ -523,6 +524,7 @@ Dev\ResetPopupTest.lua
 Dev\ResetCvarsTest.lua
 Dev\KeybindSwitchTest.lua
 Dev\OverviewPageTest.lua
+Dev\QolPageTest.lua
 Dev\StylePageTest.lua
 Dev\GeneralPagesTest.lua
 Dev\OverlayGuardTest.lua

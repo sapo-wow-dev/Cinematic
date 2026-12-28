@@ -18,26 +18,6 @@
 -- copy only.
 local _, ns = ...
 
-local function FindText(root, words)
-	local function Walk(frame, depth)
-		if depth > 30 then return nil end
-		for _, region in ipairs({ frame:GetRegions() }) do
-			if region.GetText then
-				local text = region:GetText()
-				if type(text) == "string" and not (issecretvalue and issecretvalue(text)) and text == words
-					and region:IsVisible() then
-					return region
-				end
-			end
-		end
-		for _, child in ipairs({ frame:GetChildren() }) do
-			local hit = Walk(child, depth + 1)
-			if hit then return hit end
-		end
-	end
-	return Walk(root, 0)
-end
-
 -- A window's edges in UIParent's units, or nil.
 local function Box(frame)
 	if not (frame and frame:IsShown()) then return nil end
@@ -72,9 +52,9 @@ ns.TestKit.Define({
 	name = "windowspots",
 	key = "windowSpotsTest",
 	title = "Where windows open (Dead center)",
-	about = "General's cards, the Settings page's groups, then the character and friends windows beside you, dead center, beside a dropped one; nothing to do",
+	about = "its line on Settings > Quality of Life, then the character and friends windows beside you, dead center, beside a dropped one; nothing to do",
 	needs = "be out of combat",
-	settings = { "handleQuality", "centerPanels", "centerPanelsMiddle", "dragPanels", "panelSpots" },
+	settings = { "centerPanels", "centerPanelsMiddle", "dragPanels", "panelSpots" },
 	context = function()
 		local db = ns.db
 		return ("centerPanels %s, centerPanelsMiddle %s, dragPanels %s, Quest Vision talk %s, UI scale %s"):format(
@@ -83,57 +63,32 @@ ns.TestKit.Define({
 	end,
 	putBack = function() CloseAll() end,
 	steps = {
-		{ key = "page", title = "General: cards only; the Settings page: its groups and the Dead center row", run = function(r)
-			r:Set("handleQuality", true)
+		{ key = "page", title = "Settings > Quality of Life > Windows: the switch and Dead center under it", run = function(r)
 			r:Set("centerPanels", true)
 			r:Set("centerPanelsMiddle", false)
-			-- (General: only the hub's cards since 2026-12-06; its groups on the
-			-- Settings page, first in the Helpers band.)
-			local panel = SettingsPanel or UIParent
-			ns.OpenOptions("General")
-			r:Sleep(0.8)
-			r:Verdict(FindText(panel, ns.L["Windows"]) == nil and FindText(panel, ns.L["Open windows clear of your character"]) == nil,
-				"General: no groups left on it")
-			r:Verdict(FindText(panel, ns.L["Settings"]) ~= nil, "General: a Settings card")
-			r:Shot("General page: cards only", { behind = panel })
 			ns.OpenOptions("Quality Settings")
 			r:Sleep(0.8)
-			-- (Its title: a page's intro is only its "?"'s tooltip, never drawn:
-			-- qa06e looked for the intro's words and failed with the page open.)
-			r:Verdict(FindText(panel, ns.L["Settings"]) ~= nil and FindText(panel, ns.L["Windows"]) ~= nil,
-				"Settings page open")
-			for _, header in ipairs({ "Windows", "Gear and talents", "Chat", "Login and reload", "Text on screen" }) do
-				r:Verdict(FindText(panel, ns.L[header]) ~= nil, "header " .. header)
+			local view = ns.settingsTab and ns.settingsTab.views.qol
+			if not (view and view.P and view:IsVisible()) then return r:Fail("the Quality of Life page isn't shown") end
+			local windows = view.P.rows.Windows
+			view.P.Open(windows, true)
+			r:Sleep(0.4)
+			local row, middle
+			for _, line in ipairs(windows.sub.lines) do
+				local key = line.switch and line.switch.settingKey
+				if key == "centerPanels" then row = line elseif key == "centerPanelsMiddle" then middle = line end
 			end
-			-- (An Interface row and the Error Messages page since 2026-12-11, UI/ErrorText.lua.)
-			r:Verdict(FindText(panel, ns.L["Hide error messages"]) == nil, "Hide error messages: gone from here")
-			local row = FindText(panel, ns.L["Open windows clear of your character"])
-			local middle = FindText(panel, ns.L["Dead center instead"])
-			r:Verdict(row ~= nil, "the windows row")
-			r:Verdict(middle ~= nil, "the Dead center row")
+			r:Verdict(row and middle and row:IsVisible() and middle:IsVisible(), "Open clear of your character, Dead center under it")
 			if row and middle then
-				r:Verdict(middle:GetTop() < row:GetTop() and middle:GetLeft() > row:GetLeft(), "Dead center under it, in a step")
-				r:Verdict(#r:Overlaps(row:GetParent(), panel) == 0, "nothing over the windows row")
-				r:Verdict(#r:Overlaps(middle:GetParent(), panel) == 0, "nothing over the Dead center row")
-				local box = middle:GetParent()
-				r:Verdict(box.IsEnabled == nil or box:IsEnabled(), "Dead center usable with the windows row on")
+				r:Verdict(middle:GetTop() < row:GetTop(), "Dead center below it")
+				r:Verdict(#r:Overlaps(row.switch, view) == 0 and #r:Overlaps(middle.switch, view) == 0, "nothing over their switches")
+				r:Shot("Quality of Life > Windows", { behind = SettingsPanel })
+				row.switch:GetScript("OnClick")(row.switch)
+				r:Sleep(0.4)
+				r:Verdict(ns.db.centerPanels == false and not middle:IsShown(), "off: Dead center goes")
+				r:Shot("off: no Dead center", { behind = SettingsPanel })
 			end
-			r:Shot("Settings page, grouped", { behind = panel })
-			r:Set("centerPanels", false)
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			r:Sleep(0.4)
-			if middle then
-				local box = middle:GetParent()
-				r:Verdict(box.IsEnabled ~= nil and not box:IsEnabled(), "Dead center greyed with the windows row off")
-			end
-			r:Shot("windows row off: Dead center greyed", { behind = panel })
-			r:Set("handleQuality", false)
-			if ns.RefreshOptions then ns.RefreshOptions() end
-			r:Sleep(0.4)
-			r:Shot("Settings page off: its off card", { behind = panel })
-			r:Set("handleQuality", true)
 			r:Set("centerPanels", true)
-			if ns.RefreshOptions then ns.RefreshOptions() end
 			CloseAll()
 		end },
 		{ key = "side", title = "beside your character (Dead center off)", run = function(r)

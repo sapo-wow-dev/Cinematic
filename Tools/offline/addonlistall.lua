@@ -68,9 +68,6 @@ local function Close()
 end
 
 local dev = toc == "CinematicDev.toc"
--- (The Quality of life page's switch: off on a fresh offline install, as
--- every helper on it; on here, as most players have it.)
-ns.db.handleQuality = true
 Check("hooked the window", ns.AddonListAllState().hooked == true)
 
 -- Opened as installed: the dev copy on All, the player copy as the game left it.
@@ -94,14 +91,6 @@ Open()
 Check("setting ticked: on All", character == "All", character)
 Close()
 
--- The Quality of life page off: left alone.
-character = "Player-1"
-ns.db.handleQuality = false
-ns.AddonListAllRestart()
-Open()
-Check("Quality of life page off: left alone", character == "Player-1", character)
-Close()
-ns.db.handleQuality = true
 
 -- No cover of ours over Reload UI on any client (2026-11-21: the cover's
 -- save, run from our code, was dropped by the game, so no tick was kept): the

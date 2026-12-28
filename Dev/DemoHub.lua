@@ -159,9 +159,8 @@ local TOURS = {
 	{ "tour-look", "Atmosphere", { "Effects", "Tint", "Tint Zones", "Letterbox", "Weather", "Screen Effects", "Tint Style", "Graphics+", "Audio" } },
 	{ "tour-visions", "Visions", { "Heal Vision", "Vitals Vision", "Quest Vision", "Roll Vision", "Duel Vision",
 		"Card Vision" } },
-	{ "tour-wheels", "Wheels", { "Master wheel", "Your wheels", "Camera wheel", "Menu wheel", "Marker wheel",
-		"Ground marker wheel", "Vision wheel" } },
-	{ "tour-more", "Quality of life, Keybinds, Help, Community", { "General", "Quality Settings", "Fishing", "Hunter", "Keybinds",
+	{ "tour-wheels", "Wheels", { "Wheels", "Camera wheel", "Menu wheel", "Marker wheel", "Ground marker wheel", "Vision wheel" } },
+	{ "tour-more", "Quality of Life, Keybinds, Help, Community", { "Quality Settings", "Fishing", "Hunter", "Keybinds",
 		"New features", "All changes", "Socials", "Help", "Why showing" } },
 }
 local function TourPages(pages)

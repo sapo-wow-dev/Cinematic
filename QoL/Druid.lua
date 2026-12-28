@@ -1,4 +1,4 @@
--- Cinematic: Cat Form and Prowl on one key (druidCatProwl, Quality of life >
+-- Cinematic: Cat Form and Prowl on one key (handleDruid, Settings > Quality of Life >
 -- Druid). Key down shifts you into Cat Form, key up casts Prowl.
 --
 -- Why two halves: a macro can't cast Prowl in the same press as Cat Form (the
@@ -68,7 +68,7 @@ end
 
 -- The two macros, as the setting, the class and the stance bar have them.
 function ns.DruidProwlMacros()
-	if not IsDruid() or not ns.Setting("druidCatProwl") then
+	if not IsDruid() or not ns.Setting("handleDruid") then
 		return "", ""
 	end
 	local cat, prowl = SpellName(CAT_FORM, "Cat Form"), SpellName(PROWL, "Prowl")
@@ -132,7 +132,7 @@ end
 
 -- On, and a key to press: a slot picked, or its own key bound.
 local function Wanted()
-	if not IsDruid() or not ns.Setting("druidCatProwl") then return false end
+	if not IsDruid() or not ns.Setting("handleDruid") then return false end
 	return ns.DruidProwlSlot() ~= nil or GetBindingKey(ACTION) ~= nil
 end
 

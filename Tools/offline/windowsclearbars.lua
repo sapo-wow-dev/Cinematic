@@ -138,7 +138,7 @@ local rollWindow -- (Roll Vision's window, once made)
 
 local function Rolls(c)
 	local place = c.window:match("^rolls%-(%a+)$")
-	db.dragPanels, db.handleQuality, db.centerPanels = c.drag == "on", c.drag == "on", false
+	db.dragPanels, db.centerPanels = c.drag == "on", false
 	db.panelSpots, db.rollSpot = nil, nil
 	db.rollWindow, db.rollPlace = true, place
 	if ns.CloseRollWindow then ns.CloseRollWindow() end

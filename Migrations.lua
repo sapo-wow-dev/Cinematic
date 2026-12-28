@@ -7174,7 +7174,8 @@ function ns.QolOffKeep(db)
 					if not Held(saved, key) then
 						local value
 						if store == db.profiles and name == live then value = db[key] else value = WasOn(name, key) end
-						if value == true and ns.DEFAULTS[key] == false then saved[key] = true end
+						-- (handleQuality has no default any more: qolPageV1, below, takes it from here.)
+						if value == true and (ns.DEFAULTS[key] == false or key == "handleQuality") then saved[key] = true end
 					end
 				end
 			end
@@ -10940,6 +10941,63 @@ STEPS[#STEPS + 1] = function()
 	if ns.db.limitFullV1 then return end
 	if not ns.newInstall then ns.LimitFullForOld(ns.db) end
 	ns.db.limitFullV1 = true
+end
+
+-- Quality of Life is one page since 2026-12-28 (UI/QolPage.lua). Its helpers' page had a switch over them all
+-- (handleQuality, off to start with) and most of them on under it: each is on now only if it ran, and starts off. The
+-- Druid page's one tick (druidCatProwl) is its switch. The wheels have one switch, on if any of theirs was; theirs stay
+-- under it as they were. The live settings, saved profiles, reset points, backups and older shared codes. (No built-in's
+-- base has any of them on, so a copy that says nothing of one had its old default: QOL_PAGE_OLD.) Before a profile's
+-- picked the page's switch is off, so its helpers are too. Tools/offline/qolpagematrix.lua. Cost: once ever, no base made.
+local DEV_COPY = (...) == "CinematicDev" -- (some start on in the dev copy)
+local QOL_PAGE_OLD = { dragEquipCharacter = issecretvalue == nil, talentLink = true, talentCalc = true, ahDressUp = false,
+	centerPanels = false, dragPanels = true, chatCopyButton = DEV_COPY, chatHistory = DEV_COPY, chatKeepTab = false,
+	loginZoom = false, reloadButton = false, reloadKeepWindows = true, addonListAll = DEV_COPY, xpLeft = DEV_COPY,
+	hideCombatText = false }
+function ns.QolPageForImport(store)
+	if type(store) ~= "table" then return end
+	local page = store.handleQuality == true
+	if DEV_COPY and page and store.chatHistoryTime == nil then store.chatHistoryTime = true end
+	for key, old in pairs(QOL_PAGE_OLD) do
+		local on = store[key]
+		if on == nil then on = old end
+		store[key] = page and on and true or nil
+	end
+	store.handleQuality = nil
+	local held = type(store.offUntilPicked) == "table" and store.offUntilPicked or nil
+	if held then held.handleQuality = nil end
+	if store.druidCatProwl == false then
+		if store.handleDruid then store.handleDruid = false end
+		if held and held.handleDruid then held.handleDruid = false end
+	end
+	store.druidCatProwl = nil
+	for _, key in ipairs({ "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn",
+		"wheelVisionOn" }) do
+		if store[key] then store.wheelsOn = true end
+	end
+end
+function ns.QolPageForOld(db)
+	local Convert = ns.QolPageForImport
+	Convert(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, copy in pairs(type(list) == "table" and list or {}) do
+			Convert(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Convert(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.qolPageV1 then return end
+	if not ns.newInstall then ns.QolPageForOld(ns.db) end
+	ns.db.qolPageV1 = true
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the

@@ -101,7 +101,7 @@ local function Quest(c)
 end
 
 local function Rolls()
-	db.dragPanels, db.handleQuality, db.centerPanels = false, false, false
+	db.dragPanels, db.centerPanels = false, false
 	db.panelSpots, db.rollSpot, db.rollWindow = nil, nil, false
 	box:Show()
 	box:ClearAllPoints()

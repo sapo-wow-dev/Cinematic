@@ -67,7 +67,6 @@ Matrix.Run({
 		if ns.AhDressUpUndock then ns.AhDressUpUndock() end
 		side.parentFrame = nil
 		side:Hide()
-		ns.db.handleQuality = true
 		ns.db.ahDressUp = c.row == "on"
 		-- The AH opens, an item's tried on (the side frame shows).
 		ah:Show()

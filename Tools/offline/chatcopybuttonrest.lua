@@ -53,7 +53,6 @@ rawset(cf, "IsMouseOver", function() return mouse == "chat" end)
 cf:Show()
 
 local db = ns.db
-db.handleQuality = true -- (its page: Quality of life)
 local fadeIn = FCF_FadeInChatFrame
 db.chatCopyButton = false
 ns.BumpSettings()

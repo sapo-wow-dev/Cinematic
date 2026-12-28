@@ -663,11 +663,9 @@ ns.TestKit.Define({
 				return r:Skip("a roll is up: not touching the game's roll frames")
 			end
 			-- (q4da6: Drag windows read off with dragPanels true saved: a switch
-			-- over it was off. Each logged as saved, then all on for the look:
-			-- Drag windows is under Quality of life's page switch, handleQuality.)
+			-- over it was off, Quality of Life's page switch, gone 2026-12-28. Each logged as saved.)
 			local db = ns.db or {}
 			r:Fields("gates before", {
-				handleQuality = function() return tostring(db.handleQuality) end,
 				centerPanels = function() return tostring(db.centerPanels) end,
 				dragPanels = function() return tostring(db.dragPanels) end,
 				dragPanelsAsRead = function() return tostring(ns.Setting("dragPanels")) end,

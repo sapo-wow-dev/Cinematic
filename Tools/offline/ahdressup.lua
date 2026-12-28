@@ -68,7 +68,6 @@ Close()
 
 -- On.
 ns.db.ahDressUp = true
-ns.db.handleQuality = true
 Open()
 Check(Docked() and setups == 1, "on: opening the AH docks the side dressing room")
 Check(side.ModelBackground and not side.ModelBackground:IsShown(),
@@ -111,11 +110,6 @@ Check(not Docked(), "row turned off: undocked")
 ns.db.ahDressUp = true
 ns.RefreshAhDressUp()
 Check(Docked(), "row turned on again: docked")
-ns.db.handleQuality = false
-ns.RefreshAhDressUp()
-Check(not Docked(), "Quality of Life page off: undocked")
-ns.db.handleQuality = true
-ns.RefreshAhDressUp()
 Close()
 
 -- Someone else's docking (Recruit-a-Friend) is left alone.

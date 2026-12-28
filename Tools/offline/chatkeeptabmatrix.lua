@@ -2,15 +2,15 @@
 -- state (the audit kit's matrix, Tools/offline/matrix.lua):
 --   python -I Tools/offline/run.py Tools/offline/chatkeeptabmatrix.lua [forever|retail] < /dev/null
 -- Window 5 ("Cinespam", docked) was picked last session. Then a login: the
--- tick on or off, the Quality of life page on or off, window 5 as it was,
+-- tick on or off, window 5 as it was,
 -- renamed or closed since, and the game's windows docked before
 -- PLAYER_LOGIN or only at a later UPDATE_CHAT_WINDOWS (the game picks
 -- window 1 as it docks it, FloatingChatFrame.lua:523). After it, tab 3 is
 -- clicked. Each cell: the tab picked after the login, then what's saved
 -- after the click.
--- The rule (2026-12-10): tick and page on, window 5 still there and docked
+-- The rule (2026-12-10): tick on, window 5 still there and docked
 -- = picked again; anything else = the game's window 1. A click is saved
--- only with the tick and page on; the tick off wipes what's saved.
+-- only with the tick on; the tick off wipes what's saved.
 
 -- luacheck: globals GENERAL_CHAT_DOCK FCF_SelectDockFrame FCFDock_SelectWindow FCFDock_GetSelectedWindow
 -- luacheck: globals GetChatWindowInfo NUM_CHAT_WINDOWS hooksecurefunc
@@ -61,13 +61,11 @@ Matrix.Run({
 	fixed = { client = client },
 	dims = {
 		{ "tick", { "on", "off" } },
-		{ "page", { "on", "off" } },
 		{ "tab", { "kept", "renamed", "closed" } },
 		{ "docked", { "before login", "after login" } },
 	},
 	cell = function(c)
 		db.chatKeepTab = c.tick == "on"
-		db.handleQuality = c.page == "on"
 		ns.chardb.chatTab = { id = 5, name = "Cinespam" }
 		for id = 1, 5 do
 			chatInfo[id] = { name = id == 1 and "General" or ("Tab" .. id), docked = true }
@@ -103,10 +101,9 @@ Matrix.Run({
 			saved and ("" .. tostring(saved.id)) or "none")
 	end,
 	pins = {
-		{ "tick=on page=on tab=kept", "picked=ChatFrame5 saved=3" },
-		{ "tick=on page=on tab=renamed", "picked=ChatFrame1 saved=3" },
-		{ "tick=on page=on tab=closed", "picked=ChatFrame1 saved=3" },
-		{ "tick=on page=off", "picked=ChatFrame1 saved=5" },
+		{ "tick=on tab=kept", "picked=ChatFrame5 saved=3" },
+		{ "tick=on tab=renamed", "picked=ChatFrame1 saved=3" },
+		{ "tick=on tab=closed", "picked=ChatFrame1 saved=3" },
 		{ "tick=off", "picked=ChatFrame1 saved=none" },
 	},
 })

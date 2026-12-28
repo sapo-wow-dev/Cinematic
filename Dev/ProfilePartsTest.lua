@@ -636,14 +636,13 @@ ns.TestKit.Define({
 				r:Fail("no profile picked yet on this character: the first pick asks about game settings first")
 				return
 			end
-			local KEYS = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn",
-				"wheelWorldOn", "wheelVisionOn", "keyboardMap" }
+			local KEYS = { "wheelsOn", "keyboardMap" } -- (the wheels' one switch since 2026-12-28)
 			local function Keys(want, what)
 				local wrong = {}
 				for _, key in ipairs(KEYS) do
 					if (ns.db[key] ~= false) ~= want then wrong[#wrong + 1] = key .. "=" .. tostring(ns.db[key]) end
 				end
-				r:Verdict(#wrong == 0, ("%s: all 8 %s (wrong: %s)"):format(what, want and "on" or "off",
+				r:Verdict(#wrong == 0, ("%s: all %s (wrong: %s)"):format(what, want and "on" or "off",
 					#wrong > 0 and table.concat(wrong, ", ") or "none"))
 			end
 			-- The shelf's two links' switches, as drawn, and as ShowMe reads them.

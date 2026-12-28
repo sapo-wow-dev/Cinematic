@@ -297,13 +297,9 @@ local WHEN = {
 	["Controls"] = "How the camera turns, sways, looks with the mouse and zooms with the wheel",
 	-- (Quality of Life's and the Wheels'.)
 	["Quality Settings"] = "Helpers for windows, gear, chat and text on screen",
-	["Fishing"] = "Helps while you fish",
+	["Fishing"] = "Helps while you fish", ["Wheels"] = "Your cameras, menus, markers and commands on wheels",
 	["Hunter"] = "Hunter helpers: pets, ammo...", ["Druid"] = "Cat Form and Prowl on one key",
-["Keyboard Map"] = "Your key bindings on a keyboard; drag spells onto it to bind them",
-	["Master wheel"] = "Opens every wheel from one key", ["Your wheels"] = "Wheels you made",
-	["Camera wheel"] = "Starts a camera from a wheel", ["Menu wheel"] = "The game's menus on a wheel",
-	["Marker wheel"] = "Raid markers on a wheel", ["Ground marker wheel"] = "Ground markers on a wheel",
-	["Vision wheel"] = "Visions on a wheel",
+	["Keyboard Map"] = "Your key bindings on a keyboard; drag spells onto it to bind them",
 }
 -- A tab's name as its folder tab has it: its label, else its page's name
 -- without its parent's ("Tooltips Settings": Settings).
@@ -492,16 +488,23 @@ ns.WhyProvider("atmosphere", "Atmosphere", "Each Atmosphere page with its tabs: 
 	return { HubSection("Atmosphere", "Atmosphere") }
 end)
 
--- Quality of Life and the Wheels: at the end of the Interface tab, by their switches.
+-- Quality of Life and the wheels: at the end of the Interface tab, by their switches (Settings > Quality of Life).
+local QOL_ROWS = { "Fishing", "Hunter", "Druid", "Keyboard Map", "Wheels" }
 ns.WhyProvider("qol", "Quality of Life", nil, function()
 	-- (Quality of Life left out, Modules.lua: one row saying so, opening
-	-- Settings > Unloaded, where its box is.)
+	-- Settings, where its switch is.)
 	if not ns.ModuleLoaded("qol") then
-		local why = R("block", L["Load Quality of Life is off: none of it runs"], "General")
+		local why = R("block", L["Quality of Life is off: none of it runs"], "General")
 		return { { label = L["Quality of Life"], rows = { { key = "qol:loaded", title = L["Quality of Life isn't loaded"],
 			status = "off", reasons = { why }, main = why, settingsPage = "General" } } } }
 	end
-	return { HubSection("Quality of life", "Quality of Life") } -- (its Wheels band too since 2026-12-05)
+	local rows = { SwitchRow({ name = "Quality Settings" }, L["Quality of Life"], "Quality Settings", WHEN["Quality Settings"]) }
+	for _, name in ipairs(QOL_ROWS) do
+		if ns.QolPage(name) then
+			rows[#rows + 1] = SwitchRow({ name = name, on = not ns.PageSwitchOff(name) }, ns.PageLabel(name), name, WHEN[name])
+		end
+	end
+	return { { label = L["Quality of Life"], rows = rows, keepOrder = true } }
 end, "interface")
 
 -- Coverage ----------------------------------------------------------------
@@ -511,7 +514,7 @@ end, "interface")
 -- what it's for (WHEN); every camera with one (CAM_WHEN); and every hub on
 -- some tab (WHY_HUBS: the Interface hub's are the frames' rows; Style's
 -- looks, Help & Community's and the dev copy's do nothing to explain).
-local SWITCH_HUBS = { "Camera", "Visions", "Atmosphere", "Quality of life" } -- (Wheels in it since 2026-12-05)
+local SWITCH_HUBS = { "Camera", "Visions", "Atmosphere" }
 local WHY_HUBS = { ["UI Manager"] = true, Addons = true, Style = true, Help = true, Dev = true } -- (Community in Help since 2026-12-05)
 for _, hub in ipairs(SWITCH_HUBS) do WHY_HUBS[hub] = true end
 function ns.WhyCoverage()

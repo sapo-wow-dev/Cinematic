@@ -324,7 +324,7 @@ local OFF_UNTIL_PICKED = {
 	"plateCastStyle", "irStyle", "minimapStyle", "combatTextStyle",
 	"handleHealVision", "damageVision", "lowHealth", "questVision", "rollWindow", "teleportVision", "deathScreen",
 	"duelPlates", "emoteVision", "cards", "windGuide", "craftVision", "handleRangeHint",
-	"handleQuality", "handleFishing", "handleHunter", "handleDruid",
+	"handleFishing", "handleHunter", "handleDruid",
 	"cooldownManagerOn", "prdOn", "prdOnFights", -- (the game switches a profile turns on: ApplyProfileSwitches)
 }
 ns.OFF_UNTIL_PICKED = OFF_UNTIL_PICKED

@@ -1,0 +1,25 @@
+# Quality of Life, one page: test ledger
+Goal: Quality of Life is a row on Cinematic > Settings with its own switch, and one page; the Keyboard Map and Wheels are views of it; what ran before the update runs after.
+Code: UI/QolPage.lua, QoL/WheelsPage.lua, QoL/KeyboardMap.lua, UI/SettingsPage.lua, Migrations.lua (qolPageV1), Dev/QolPageTest.lua
+Offline: Tools/offline/qolpage.lua (every setting has a control, each changes and goes back), qolpagematrix.lua (every save before and after), the Menu Lab
+
+Only the game can show (the stand-in has no game menu bar, no frame attributes, no real key names):
+
+## Questions
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q1 | Do the pages look right with the game's art: words whole, nothing on anything? | forever | yes, 19 shots looked at | run 1 steps row, page, map, wheels |
+| Q2 | Does the Menu Wheel's ring draw the game's own buttons (empty offline)? | forever | yes, 11 of 11 | run 1 step wheels |
+| Q3 | Wheels off: is a wheel's key dead at once, and alive again as it's on? | forever | yes, both ways | run 1 step wheels |
+| Q4 | Do the Reload button, "(N left)" and the drag strips follow their own switches at once? | forever | yes: Reload button, XP left, drag | run 1 step works |
+| Q5 | Does "Open the map" open it from its new place? | forever | yes | run 1 step map |
+| Q6 | A save of the user's own after the update: the old switch gone, helpers off where the page was off? | forever | yes: helpers kept, old switch gone; all wheels were off before too | run 1 step kept |
+
+## Plan tree
+Q1 a word cut: its label or place. Q2 empty: BarButtons read before the bar is there, paint again on show. Q3 no: ApplyWheelSwitches'
+gate. Q4 no: the row's "changed". Each fix is offline-checked first; one more run of that step alone.
+
+## Runs
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| 1 | 2026-12-28 | q7b51 (/cine debug qolpage) | Q1-Q6, 54 pass, 0 errors | nothing on Forever; Retail not run in game. The named wheel read "My wheel" in its shot: the test set the box from code, typing is what saves; the test now names it as typed (checked offline) |

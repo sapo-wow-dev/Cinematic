@@ -1,4 +1,4 @@
--- Keyboard Map (Quality of life > Keyboard Map): your keyboard on screen, each
+-- Keyboard Map (Settings > Quality of Life > Keyboard Map): your keyboard on screen, each
 -- key showing what it does now: its action's icon, cooldown and count, or the
 -- command's short name. Holding Shift, Ctrl or Alt (any mix) shows those keys'
 -- bindings; clicking one of them on the map keeps its layer up.
@@ -1417,9 +1417,9 @@ end
 -- Opens it (stay: up till closed, rather than while its key's held).
 function ns.KeyboardMapOpen(stay)
 	if not ns.db then return end
-	-- (Its page's Enable Page off: it doesn't open, by its key, /cine keys or anything.)
+	-- (Its switch off: it doesn't open, by its key, /cine keys or anything.)
 	if not ns.PageOn("keyboardMap") then
-		if stay then ns.Print(L["Keyboard Map is off: turn on its page's Enable Page."]) end
+		if stay then ns.Print(L["Keyboard Map is off: turn it on in Cinematic > Settings > Quality of Life."]) end
 		return
 	end
 	if not board then CreateBoard() end
@@ -1538,149 +1538,86 @@ function Cinematic_KeyboardMap(keystate)
 	end
 end
 
--- The page ----------------------------------------------------------------------
-function ns.CreateKeyboardMapPage(kit)
-	local canvas, content = kit.CreateScrollPage()
-	local title = kit.Label(content, "GameFontNormalLarge", L["Keyboard Map"])
-	title:SetPoint("TOPLEFT", 16, -16)
-	local intro = kit.PageIntro(content, title, L["Your keyboard on screen, showing what each key does."])
-
+-- The page: a view under Settings > Quality of Life (UI/QolPage.lua; view.body, view.Rec: UI/SettingsPage.lua) -------
+function ns.MakeKeyboardMapView(view, page, kit)
+	local body = view.body
+	local Shared = ns.SettingsKit
+	local P = ns.CardPage(kit, view.canvas, body, { tab = page, at = 224, on = function() return true end })
 	local function Changed() ns.KeyboardMapChanged() end
-
-	-- (Off: the map doesn't open, and closes if it's up: KeyboardMapOpen.)
-	local switch = kit.PageSwitch(content, "keyboardMap", L["Enable Page"],
-		L["When on, the map opens with its key or /cine keys. When off, it doesn't open at all, and this " ..
-			"page keeps its settings for when you turn it back on."], intro, function(value)
-			if not value then ns.KeyboardMapClose() end
+	local function Tick(list, key, label, tip)
+		list:Line(label, { switch = { key = key, tip = tip, set = function(on)
+			ns.GetDB()[key] = on
 			Changed()
-		end)
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Its UPDATE_BINDINGS
-	-- only draws its own key buttons again; ns.KeyboardMapShownChanged (its
-	-- Open button's words) is guarded where the map calls it. Not indented a
-	-- step more, to keep the change small.)
-	local function MakeBody()
-	local stack = kit.Stack(switch, "check")
+		end } })
+	end
 
-	-- Its key (two slots, as on the Keybinds page) and a button to open it.
-	local keyLabel = stack:Add(kit.Label(content, "GameFontHighlight", L["Key"]), "label")
-	keyLabel:SetSize(150, 24)
-	local first = kit.CreateKeybindButton(content, "CINEMATIC_KEYMAP", 1)
-	first:SetPoint("LEFT", keyLabel, "RIGHT", 4, 0)
-	local second = kit.CreateKeybindButton(content, "CINEMATIC_KEYMAP", 2)
-	second:SetPoint("LEFT", first, "RIGHT", 8, 0)
-	local open = ns.PanelButton(content)
-	open:SetSize(140, 22)
-	open:SetPoint("LEFT", second, "RIGHT", 16, 0)
-	local function OpenText() open:SetText(ns.KeyboardMapShown() and L["Close the map"] or L["Open the map"]) end
-	open:SetScript("OnClick", ns.KeyboardMapToggle)
-	kit.Tooltip(open, L["Opens the map until you close it (also /cine keys)."])
+	view.Rec("Keyboard Map", L["Keyboard"])
+	local card = P.Card()
+	local key = card:Line(L["Key"], { at = true, button = Shared.KeyAt(kit, "CINEMATIC_KEYMAP", 224, L["Keyboard Map"]) })
+	local open = Shared.Link(kit, key, L["Open the map"], L["Opens the map until you close it (also /cine keys)."]
+		.. "\n\n" .. L["Based on Keyboard Bars by Ben."], ns.KeyboardMapToggle)
+	open:SetPoint("RIGHT", -14, 0)
+	local function OpenText() open:SetWords(ns.KeyboardMapShown() and L["Close the map"] or L["Open the map"]) end
 	ns.KeyboardMapShownChanged = OpenText
+	view:HookScript("OnShow", OpenText)
 	OpenText()
-	open.Refresh = OpenText -- (greyed with the page's switch)
-	kit.AddControl(open)
-
-	stack:Header(content, L["Keyboard"])
-	local layoutName = stack:Add(kit.Label(content, "GameFontHighlight", L["Layout:"]), "label")
-	layoutName:SetSize(150, 30)
-	layoutName:SetJustifyV("MIDDLE")
-	local layoutMenu = kit.Dropdown(content, "kbLayout", function()
+	card:Line(L["Layout"], { at = true, button = Shared.Drop(P, kit, body, "kbLayout", function()
 		local list = { { value = "auto", text = L["Auto: %s"]:format(L[LAYOUT[AutoLayoutId()].text]) } }
 		for _, layout in ipairs(LAYOUTS) do list[#list + 1] = { value = layout.id, text = L[layout.text] } end
 		return list
-	end, 200, Changed)
-	if layoutMenu then
-		layoutMenu:SetPoint("LEFT", layoutName, "RIGHT", 4, 0)
-		kit.Tooltip(layoutMenu, L["Which keyboard layout to draw."])
-	end
-	local function Tick(key, label, tip)
-		local check = stack:Add(kit.Check(content, key, label, tip), "check")
-		check:HookScript("OnClick", Changed)
-		return check
-	end
-	Tick("kbExtended", L["Show navigation and arrow keys"], L["Shows the navigation and arrow keys to the right."])
-	Tick("kbMouse", L["Show mouse buttons"], L["The middle button, buttons 4 and 5 and the wheel, at the right."])
-	Tick("kbRound", L["Round keys"], L["Round keys and icons, each at the left of a wide key's space."])
+	end, L["Which keyboard layout to draw."], Changed) })
 	-- (Key size: the map as it makes it again, not stretched.)
-	stack:Add(kit.Slider(content, "kbKeySize", L["Key size"], 28, 64, 1, "%d", nil, function()
+	card:Line(L["Key size"], { slider = { key = "kbKeySize", min = 28, max = 64, step = 1, fmt = "%d", changed = function()
 		local db = ns.GetDB()
 		db.kbWidth, db.kbHeight = false, false
 		Changed()
-	end), "slider")
-	kit.RecordKey(content, "kbWidth")
-	kit.RecordKey(content, "kbHeight")
-	stack:Add(kit.Slider(content, "kbTextScale", L["Text size"], 70, 160, 5, "%d%%", 100, Changed), "slider")
+	end } })
+	kit.RecordKey(body, "kbWidth")
+	kit.RecordKey(body, "kbHeight")
+	card:Line(L["Text size"], { slider = { key = "kbTextScale", min = 70, max = 160, step = 5, scale = 100, changed = Changed } })
 
-	stack:Header(content, L["Keys"])
-	Tick("kbHideUnbound", L["Hide unbound keys"], L["Hides keys with nothing bound to them."])
-	Tick("kbHideEmpty", L["Hide keys bound to empty action buttons"], L["Hides keys bound to empty action buttons."])
-	Tick("kbHideCommands", L["Hide keys bound to menus and movement"], L["Shows only keys bound to action buttons."])
-	Tick("kbSplitWords", L["Split long names over two lines"], L["Wraps long one-word key names onto two lines."])
+	card = P.Card({ gap = 12 })
+	Tick(card, "kbExtended", L["Navigation and arrow keys"])
+	Tick(card, "kbMouse", L["Mouse buttons"], L["The middle button, buttons 4 and 5 and the wheel, at the right."])
+	Tick(card, "kbRound", L["Round keys"])
+	view.Rec("Keyboard Map", L["Keys"])
+	Tick(card, "kbSplitWords", L["Split long names"], L["Wraps long one-word key names onto two lines."])
 
-	-- Colors: a dropdown of colors for each kind of key, and a swatch for your own.
-	stack:Header(content, L["Colors"])
+	card = P.Card({ gap = 12 })
+	local hide = card:Line(L["Hide"], { opens = true, value = Shared.Count({ "kbHideUnbound", "kbHideEmpty", "kbHideCommands" }) }).sub
+	Tick(hide, "kbHideUnbound", L["Unbound keys"])
+	Tick(hide, "kbHideEmpty", L["Empty action buttons"])
+	Tick(hide, "kbHideCommands", L["Menus and movement"])
+
+	-- Colors: a dropdown for each kind of key, and a dot for your own.
+	view.Rec("Keyboard Map", L["Colors"])
+	local colors = card:Line(L["Colors"], { opens = true }).sub
 	for _, info in ipairs(KINDS) do
-		local name = stack:Add(kit.Label(content, "GameFontHighlight", L[info.label]), "label")
-		name:SetSize(150, 30)
-		name:SetJustifyV("MIDDLE")
-		local menu = kit.Dropdown(content, info.setting, function()
-			local list = {}
-			if info.kind == "modifier" then
-				list[1] = { value = "each", text = L["Each its own"],
-					tip = L["Shift blue, Ctrl red, Alt amber."] }
-			end
-			for _, p in ipairs(PRESETS) do
-				list[#list + 1] = { value = p[1], text = L[p[2]], texture = WHITE, tint = { p[3], p[4], p[5] } }
-			end
-			list[#list + 1] = { value = "custom", text = L["Your own"], tip = L["Pick it with the square at the right."] }
-			return list
-		end, 160, Changed)
-		local swatch = CreateFrame("Button", nil, content)
-		swatch:SetSize(18, 18)
-		swatch:SetPoint("LEFT", menu or name, "RIGHT", 10, 0)
-		local border = swatch:CreateTexture(nil, "BACKGROUND")
-		border:SetAllPoints()
-		border:SetColorTexture(0.6, 0.6, 0.6, 1)
-		local color = swatch:CreateTexture(nil, "ARTWORK")
-		color:SetPoint("TOPLEFT", 2, -2)
-		color:SetPoint("BOTTOMRIGHT", -2, 2)
-		swatch.Refresh = function()
-			if ns.db then color:SetColorTexture(ColorOf(info.kind, "shift")) end
-		end
-		swatch:SetScript("OnClick", function()
-			local r, g, b = ColorOf(info.kind, "shift")
-			kit.OpenColorPicker(r, g, b, function(nr, ng, nb)
-				local db = ns.GetDB()
-				db[info.setting .. "R"], db[info.setting .. "G"], db[info.setting .. "B"] = nr, ng, nb
-				db[info.setting] = "custom"
-				Changed()
-				kit.Refresh()
-			end)
-		end)
-		kit.Tooltip(swatch, L["Pick your own color."])
-		if menu then
-			menu:SetPoint("LEFT", name, "RIGHT", 4, 0)
-			kit.Tooltip(menu, L[info.tip])
-		end
-		kit.AddControl(swatch)
-		kit.RecordKey(content, info.setting .. "R")
-		kit.RecordKey(content, info.setting .. "G")
-		kit.RecordKey(content, info.setting .. "B")
+		local setting = info.setting
+		colors:Line(L[info.label], {
+			button = Shared.Drop(P, kit, body, setting, function()
+				local list = {}
+				if info.kind == "modifier" then
+					list[1] = { value = "each", text = L["Each its own"], tip = L["Shift blue, Ctrl red, Alt amber."] }
+				end
+				for _, p in ipairs(PRESETS) do
+					list[#list + 1] = { value = p[1], text = L[p[2]], texture = WHITE, tint = { p[3], p[4], p[5] } }
+				end
+				list[#list + 1] = { value = "custom", text = L["Your own"] }
+				return list
+			end, L[info.tip], Changed),
+			colors = { right = 36, { keys = { setting .. "R", setting .. "G", setting .. "B" }, tip = L["Pick your own color."],
+				get = function() return ColorOf(info.kind, "shift") end,
+				after = function()
+					ns.GetDB()[setting] = "custom"
+					Changed()
+					kit.Refresh()
+				end } } })
 	end
-	stack:Note(content, L["Based on Keyboard Bars by Ben."], 540)
-
-	canvas:RegisterEvent("UPDATE_BINDINGS")
-	canvas:SetScript("OnEvent", kit.RefreshKeybinds)
-	kit.OnReset(content, Changed)
-	canvas:SetScript("OnShow", kit.PageShown(function()
-		kit.RefreshKeybinds()
-		OpenText()
-		kit.Refresh()
-	end, content))
-	canvas:SetScript("OnHide", kit.StopListening)
-	end
-	ns.LazyPageBody(canvas, "Keyboard Map", MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, "Keyboard Map")
+	kit.OnReset(view.rec, Changed)
+	P.openMap = open -- (the tests')
+	P.Done("Keyboard Map")
+	Shared.WatchKeys(kit, view, P)
+	return P
 end
 end) -- (ns.Module "qol")

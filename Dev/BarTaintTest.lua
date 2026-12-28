@@ -323,7 +323,7 @@ end
 ns.TestKit.Define({
 	name = "bartaint", key = "barTaintTest", title = "Action bars: fields we tainted",
 	about = "opening the spellbook in a fight blocked every action bar call as ours: which bar or spellbook field we wrote",
-	settings = { "loadQoL", "handleQuality", "talentLink", "talentCalc", "reloadKeepWindows", "dragPanels" },
+	settings = { "loadQoL", "talentLink", "talentCalc", "reloadKeepWindows", "dragPanels" },
 	cvars = { "threatShowNumeric", "threatWarning" },
 	putBack = function(extra)
 		if extra[THREAT] == nil then return end
@@ -570,17 +570,16 @@ ns.TestKit.Define({
 			r:WaitFor("Click Reload, to load Quality of Life (switched off again at the end).",
 				{ check = function() return false end, buttons = { { kind = "reload" } } })
 		end },
-		{ key = "charqol", title = "turn the Quality of life page and its window features on, scan (nothing to do)", run = function(r)
+		{ key = "charqol", title = "turn Quality of Life's window features on, scan (nothing to do)", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight") end
 			if not (ns.ModuleLoaded and ns.ModuleLoaded("qol")) then
 				return r:Abort("Quality of Life not loaded (charload first): none of its features exist")
 			end
-			for _, key in ipairs({ "handleQuality", "talentLink", "talentCalc", "reloadKeepWindows", "dragPanels" }) do
+			for _, key in ipairs({ "talentLink", "talentCalc", "reloadKeepWindows", "dragPanels" }) do
 				r:Set(key, true)
 			end
 			r:Sleep(0.5)
 			r:Fields("setup now", {
-				handleQuality = function() return ns.Setting("handleQuality") end,
 				talentLink = function() return ns.Setting("talentLink") end,
 				talentCalc = function() return ns.Setting("talentCalc") end,
 				reloadKeepWindows = function() return ns.Setting("reloadKeepWindows") end,

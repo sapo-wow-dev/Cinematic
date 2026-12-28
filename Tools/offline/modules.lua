@@ -118,8 +118,8 @@ local SPECS = {
 	-- (Quality of Life, 2026-12-05: its files bar the shared ones loaded either
 	-- way (Reload.lua's popups, IconBrowser, Campfire for Emote Vision,
 	-- CenterPanels for Quest Vision's talk spot), chat copy, and the wheels.
-	-- Left out, its whole hub goes, General page too: its box is on Cinematic >
-	-- Settings > Unloaded, unloaded = true.)
+	-- No pages in the menu since 2026-12-28: its row on Settings switches it, row = true; its views are
+	-- there only while it's loaded, views.)
 	qol = {
 		label = "Quality of Life",
 		files = { "QoL/AddonListAll.lua", "QoL/AhDressUp.lua", "QoL/CustomWheels.lua", "QoL/DragEquip.lua",
@@ -127,12 +127,12 @@ local SPECS = {
 			"QoL/MenuWheel.lua", "QoL/TalentCalc.lua", "QoL/TalentLink.lua", "QoL/WheelsPage.lua", "QoL/XpLeft.lua",
 			"UI/ChatCopy.lua" },
 		allowed = {},
-		pages = { "General", "Quality Settings", "Hunter", "Druid", "Keyboard Map", "Fishing", "Your wheels" },
-		general = "General", box = "Load Quality of Life", ask = "Quality of Life", unloaded = true,
+		pages = {}, views = { "Quality Settings", "Keyboard Map", "Fishing", "Your wheels" },
+		box = "Load Quality of Life", ask = "Quality of Life", row = true,
 		setting = { "kbKeySize", 44 }, noOwnDefaults = true,
 		demos = {},
-		slash = { "keys", "Quality of Life isn't loaded" },
-		switch = "handleQuality",
+		slash = { "keys", "Quality of Life is off" },
+		switch = "handleFishing",
 	},
 }
 for part, spec in pairs(SPECS) do spec.part = part end
@@ -599,6 +599,21 @@ local function Box(spec)
 	return nil
 end
 
+-- The names once pages that are Settings' views now (spec.views): each there as asked, or none.
+local function Views(spec, there)
+	for _, name in ipairs(spec.views or {}) do
+		if ns.HasOptionsPage(name) ~= there then
+			Problem(("%s %s with %s %s"):format(name, there and "missing" or "still there", spec.label, there and "on" or "left out"))
+		end
+	end
+end
+-- Its row on Settings (spec.row), its switch.
+local function Row()
+	ns.OpenCineModeSettings()
+	local row = ns.settingsTab and ns.settingsTab.views.home.P.helpers
+	return row and row.switch
+end
+
 if phase == "on" then
 	local bases = Bases()
 	local keys = {}
@@ -666,13 +681,18 @@ if phase == "on" then
 		for _, name in ipairs(spec.pages) do
 			if canvases[name] then found = found + 1 end
 		end
-		if found < 3 then Problem(("only %d of %s' pages there with it on"):format(found, spec.label)) end
+		if not spec.views and found < 3 then Problem(("only %d of %s' pages there with it on"):format(found, spec.label)) end
+		Views(spec, true)
 		-- One of its settings changed, then its page's box unticked (then a
 		-- /reload: the off run).
 		ns.db[spec.setting[1]] = spec.setting[2]
-		local box = Box(spec)
+		local box = not spec.row and Box(spec)
+		if spec.row then
+			local switch = Row()
+			box = switch and switch.On() and { false, function() switch:GetScript("OnClick")(switch) end }
+		end
 		if not box then
-			Problem(("no %s box on %s"):format(spec.box, spec.general))
+			Problem(("no %s box on %s"):format(spec.box, spec.general or "Settings"))
 			ns.SetModuleWanted(part, false)
 		else
 			box[2]() -- ("Unload <part>")
@@ -772,17 +792,17 @@ elseif phase == "off" then
 				end
 			end
 		end
-		-- (A part whose General page goes with it: its box on Settings > Unloaded.)
-		if spec.unloaded then
-			if ns.ShowUnloadedTab then ns.ShowUnloadedTab() end
-			local box = ns.unloadedButtons and ns.unloadedButtons[part]
-			if not box then Problem(("no %s box on Settings > Unloaded while left out"):format(spec.label)) end
+		Views(spec, false)
+		-- (One with no pages: its row on Settings, off.)
+		if spec.row then
+			local switch = Row()
+			if not switch or switch.On() then Problem(("no %s row on Settings, off, while left out"):format(spec.label)) end
 		elseif not canvases[spec.general] then Problem(spec.general .. " gone while left out") end
-		if not spec.unloaded and not Box(spec) then Problem(("no %s box on %s while left out"):format(spec.box, spec.general)) end
+		if not spec.row and not Box(spec) then Problem(("no %s box on %s while left out"):format(spec.box, spec.general)) end
 		-- (What the menu shows there: the page with its box, not the off card
 		-- over it. Camera > General showed "General is off", 2026-11-22.)
-		local card = not spec.unloaded and ns.PageOffCardWanted and ns.PageOffCardWanted(spec.general)
-		if not spec.unloaded and card ~= false then
+		local card = not spec.row and ns.PageOffCardWanted and ns.PageOffCardWanted(spec.general)
+		if not spec.row and card ~= false then
 			Problem(("%s shows %s while left out, not its Load box"):format(spec.general,
 				card and "its off card" or "nothing (no such page in the menu)"))
 		end
@@ -902,7 +922,8 @@ else
 		for _, name in ipairs(spec.pages) do
 			if canvases[name] then found = found + 1 end
 		end
-		if found < 3 then Problem(("only %d of %s' pages back"):format(found, spec.label)) end
+		if not spec.views and found < 3 then Problem(("only %d of %s' pages back"):format(found, spec.label)) end
+		Views(spec, true)
 	end
 	if CinematicDB.moduleDefaults ~= nil then Problem("the copy of the defaults stayed once loaded") end
 end

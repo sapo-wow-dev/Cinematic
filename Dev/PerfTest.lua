@@ -761,7 +761,7 @@ ns.TestKit.Define({
 	cineMode = true,
 	gamepad = false, -- (mouse and keyboard: the loops it times are those of the mouse UI)
 	settings = { "perfPlateNames", "perfShoulderCam", "perfReadyIcons", "enabled", "idleOrbit", "scriptBuiltIns", "fadeUI", "questRevealOnProgress", "questRevealOnlyThat", "handleQuests", "questRevealTime",
-		"handleQuality", "chatCopyButton", "handleTooltips", "outsideCinePlates", "outsideCineLetterbox", "outsideCineTint",
+		"chatCopyButton", "handleTooltips", "outsideCinePlates", "outsideCineLetterbox", "outsideCineTint",
 		"outsideCineVignette", "outsideCineWeather" },
 	context = function()
 		local client, build = Client()
@@ -4566,7 +4566,6 @@ ns.TestKit.Define({
 		{ key = "chathover", title = "Copy chat button: shows on a hover, asleep before and after", seconds = 40,
 			run = function(r)
 				if not ns.ChatCopyWanted then return r:Skip("no Copy chat button in this copy") end
-				if not ns.Setting("handleQuality") then r:Set("handleQuality", true) end
 				if not ns.db.chatCopyButton then r:Set("chatCopyButton", true) end
 				local function Shown()
 					for chatFrame, button in pairs(ns.chatCopyButtons) do

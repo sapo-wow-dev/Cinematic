@@ -153,7 +153,6 @@ Matrix.Run({
 		qol = c.drag == "on"
 		local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", Install)
 		ns.db.dragPanels = c.drag == "on"
-		ns.db.handleQuality = c.drag == "on" -- (Drag windows sits under the Quality of life page switch)
 		ns.db.centerPanels = false
 		local depth = PANEL_DEPTH[c.panel]
 		ns.RollPanelBottom = depth and function()

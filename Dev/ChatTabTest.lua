@@ -636,7 +636,6 @@ local function TabBeforeReload(r, on)
 		ns.SetModuleWanted("qol", true)
 		r:Log("Quality of Life was left out: loaded from this reload, left out again when the test ends")
 	end
-	if on then r:Set("handleQuality", true) end
 	r:Set("chatKeepTab", on)
 	Select(tab)
 	local saved = ns.chardb.chatTab

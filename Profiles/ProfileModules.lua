@@ -68,9 +68,9 @@ end
 local MUSIC_EVENTS = { "AFK", "Still", "Chair", "Kneel", "Sleep", "Dance", "Weapon", "Campfire",
 	"SitButton", "Fishing", "Hearth", "Teleport", "Logout", "Quest" }
 
--- The Wheels pages' and the Keyboard Map's switches (and their pages, for a
+-- The wheels' and the Keyboard Map's switches (and their pages, for a
 -- module's scope): off on Blank Slate and Auto-Hide UI, the user 2026-11-22.
-local KEYS_OFF = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn",
+local KEYS_OFF = { "wheelsOn", "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn",
 	"wheelWorldOn", "wheelVisionOn", "keyboardMap" }
 ns.PROFILE_KEYS_OFF = KEYS_OFF -- (Migrations.lua: kept on in the saved copies from before)
 local KEYS_OFF_SCOPE = { "Master wheel/top", "Your wheels/top", "Camera wheel/top", "Menu wheel/top",
@@ -538,7 +538,7 @@ ns.PROFILE_MODULES = {
 	{ key = "all-pages-off", name = "Every page off", scope = WithKeysOff({ "Action Style/top", "Advanced Frames/Supported addons",
 		"Audio/top", "HUD:buffs/top", "Cameras/top", "Card Vision/top",
 		"HUD:chat/top", "Cooldown Manager/top", "Death Vision/top", "Duel Vision/top", "Effects/top", "Fishing/top", "Gamepad/top",
-		"Quality Settings/top", "Graphics+/top", "Heal Vision/top", "Hunter/top", "Letterbox/top", "Weather/top",
+		"Graphics+/top", "Heal Vision/top", "Hunter/top", "Letterbox/top", "Weather/top",
 		"Screen Effects/top", "HUD:minimap/top",
 		"Interface Recolor/top", "Minimap Style/top", "Mouseover groups/top", "Name Style/top", "Nameplate Style/top", "Nameplates/top", "HUD:prd/top",
 		"Personal Style/top", "Quest Vision/top", "HUD:quests/top", "Raid Style/top", "Roll Vision/top",
@@ -557,7 +557,7 @@ ns.PROFILE_MODULES = {
 	-- only the fading and the frame pages are left.)
 	{ key = "ui-pages-only", name = "Only the UI pages", scope = WithKeysOff({ "Cameras/top", "Shoulder Cam",
 		"Skyriding Cam/top", "Effects/top", "Letterbox/top", "Weather/top", "Screen Effects/top", "Tint/top", "Tint Zones/top",
-		"Graphics+/top", "Quality Settings/top",
+		"Graphics+/top",
 		"Style General/top", "Unit Style/top", "Raid Style/top", "Action Style/top", "Personal Style/top",
 		"Tooltip Style/top", "Nameplate Style/top",
 		"Interface Recolor/top", "Minimap Style/top", "Heal Vision/top", "Damage Vision", "Vitals Vision", "Quest Vision/top",
@@ -575,7 +575,7 @@ ns.PROFILE_MODULES = {
 				"rollWindow", "teleportVision", "deathScreen", "duelPlates", "emoteVision", "cards",
 				-- (Discovered and Zone too: on to start with since 2026-12-09.)
 				"cardDiscoverOn", "storyZoneCard",
-				"windGuide", "craftVision", "handleRangeHint", "handleQuality", "handleFishing", "handleHunter", "handleDruid",
+				"windGuide", "craftVision", "handleRangeHint", "handleFishing", "handleHunter", "handleDruid",
 				-- (Its Cooldown Manager page off too: the game's as it is, the user 2026-11-22.)
 				"handleCooldowns" }) do
 				if ns.DEFAULTS[key] ~= nil and ns.DEFAULTS[key] ~= false then set(key, false) end
@@ -678,7 +678,7 @@ ns.PROFILE_MODULES = {
 			for _, event in ipairs({ "Flight", "Hearth", "Teleport", "AFK" }) do set("event" .. event .. "Cine", true) end
 		end },
 	{ key = "pure-cameras", name = "Cinema: cameras", scope = { "Scenes", "Camera Settings/Chat Cam",
-		"Quality Settings/top", "Card Vision" },
+		"Card Vision" },
 		tip = "The cameras don't wait for things to calm down after a fight, auto-run carries on in cities " ..
 		"and instances (as RP walk always does), and the death camera runs in instances too. NPCs " ..
 		"talking bring the chat camera, those chatting nearby once you stand still 3 seconds, and it " ..

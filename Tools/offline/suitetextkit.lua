@@ -198,18 +198,18 @@ do
 			boxes[1].lines[1] = {}
 			if pick == "ours" and ct._shown then ns.SelfTextStats.shown = ns.SelfTextStats.shown + 1 end
 		end
-		-- (As Effects.lua has it: the option through its page's switch, and not
+		-- (As Effects.lua has it: the option as read, and not
 		-- till the Calm Timer is out. Run q0129 failed on both.)
 		if fighting then fought = now end
 		floating = quiets and cine and ns.Setting("hideCombatText") and not fighting
 			and now - fought >= db.calmTime and "0" or "1"
 	end
-	db.calmTime, db.handleQuality = 60, false -- (as they start)
+	db.calmTime = 60 -- (as it starts)
 	Judge("flareui text", Play("flareui", "flareUISupportTest", "text", 60))
 	start = -1000 -- (no fight: just after the one above)
 	Judge("flareui quiet", Play("flareui", "flareUISupportTest", "quiet", 40))
-	Check("flareui quiet: the Calm Timer, the page switch and CineMode back",
-		db.calmTime == 60 and db.handleQuality == false and cine == false)
+	Check("flareui quiet: the Calm Timer and CineMode back",
+		db.calmTime == 60 and cine == false)
 	local ModuleLoaded = ns.ModuleLoaded
 	ns.ModuleLoaded = function(name) return name ~= "qol" and ModuleLoaded(name) end
 	CinematicDB.loadQoL = false

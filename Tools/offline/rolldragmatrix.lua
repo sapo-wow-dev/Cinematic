@@ -104,7 +104,7 @@ local cells = Matrix.Run({
 		local db = ns.db
 		ns.rollDemoSpot = nil
 		ns.CloseRollWindow()
-		db.handleQuality, db.dragPanels, db.centerPanels = c.windows ~= "out", c.windows == "on", false
+		db.dragPanels, db.centerPanels = c.windows == "on", false
 		db.rollWindow, db.rollPlace = c.vision == "on", "right"
 		db.panelSpots, db.rollSpot = nil, nil
 		box:ClearAllPoints()

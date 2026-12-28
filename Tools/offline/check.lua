@@ -621,7 +621,7 @@ if arg[1] and not update then
 			end
 			for _, key in ipairs({ "cameraModes", "visualEffects", "letterboxPage", "tintPage", "weatherPage",
 				"screenEffectsPage", "styleGeneral",
-				"cards", "emoteVision", "teleportVision", "handleFishing", "musicInCinematic", "handleQuality",
+				"cards", "emoteVision", "teleportVision", "handleFishing", "musicInCinematic", "wheelsOn",
 				"handleHealVision", "rollWindow", "cardDuelOn", "cardLevelUpOn", "storyZoneCard",
 				"shoulderCam", "skyrideCam" }) do
 				if ns.DEFAULTS[key] ~= nil and hide[key] ~= false then

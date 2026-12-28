@@ -163,11 +163,12 @@ local L = ns.L or setmetatable({}, { __index = function(_, k) return k end })
 local visions, atmosphere, style = Named(L["Visions"]), Named(L["Atmosphere"]), Named(L["Style"])
 local qol, wheels = Named(L["Quality of life"]) or Named(L["Quality of Life"]), Named(L["Wheels"])
 local hidden = ns.LeftListHiddenLines()
+-- (Quality of Life has no line, loaded or not, since 2026-12-28: a row on Settings with its own switch.)
+Check(qol == nil and wheels == nil, ("no Quality of life or Wheels line (QoL %s, Wheels %s)"):format(
+	tostring(qol ~= nil), tostring(wheels ~= nil)))
 if leaveOut then
 	Check(visions == nil and atmosphere == nil, ("no Visions or Atmosphere line (Visions %s, Atmosphere %s)"):format(
 		tostring(visions ~= nil), tostring(atmosphere ~= nil)))
-	Check(qol == nil and wheels == nil, ("no Quality of life or Wheels line (QoL %s, Wheels %s)"):format(
-		tostring(qol ~= nil), tostring(wheels ~= nil)))
 	-- (Left out, Visions makes no band lines at all (its icons aren't made);
 	-- any line hung under a left-out one isn't registered: none with no parent
 	-- but Cinematic's own.)
@@ -182,8 +183,8 @@ if leaveOut then
 else
 	Check(#hidden == 0, ("all loaded: every line made (%d not: %s)"):format(#hidden, table.concat(hidden, ", ")))
 	-- (One line an area since 2026-12-26, none under it.)
-	Check(visions ~= nil and atmosphere ~= nil and qol ~= nil, "Visions', Atmosphere's and Quality of Life's lines made")
-	Check(wheels == nil and Under(visions) + Under(atmosphere) + Under(qol) == 0, "no line under any of them")
+	Check(visions ~= nil and atmosphere ~= nil, "Visions' and Atmosphere's lines made")
+	Check(Under(visions) + Under(atmosphere) == 0, "no line under either of them")
 end
 
 -- The Cinematic page, made as it's first shown.
@@ -203,13 +204,15 @@ if leaveOut then
 		"its Atmosphere and Visions tabs taken off: " .. table.concat(leftOut, ", "))
 	Check(main.showUnloaded ~= nil, "Settings > Unloaded there")
 	local boxes = ns.unloadedButtons or {}
-	Check(boxes.visions and boxes.atmosphere and boxes.qol and not boxes.style and not boxes.cameras,
-		"a Load button for Visions, Atmosphere and Quality of Life only")
+	Check(boxes.visions and boxes.atmosphere and not boxes.qol and not boxes.style and not boxes.cameras,
+		"a Load button for Visions and Atmosphere only (Quality of Life's is its own row's switch)")
+	local own = ns.settingsTab.views.home.P.helpers
+	Check(own and not own.switch.On() and not own.goWhen(), "Quality of Life's row there: off, and leads nowhere")
 	-- (2026-12-06, the user's shot: each box after the first stepped 30 px in,
 	-- hung under the line above, which is set in. Every box's left, followed
 	-- up its anchors to the tab: one x.)
 	local xs, firstX, same = {}, nil, true
-	for _, part in ipairs({ "visions", "atmosphere", "qol" }) do
+	for _, part in ipairs({ "visions", "atmosphere" }) do
 		local f, x, hops = boxes[part], 0, 0
 		while f and points[f] and hops < 20 do
 			x, f, hops = x + points[f].x, points[f].rel, hops + 1
@@ -221,7 +224,7 @@ if leaveOut then
 	Check(same, "every Load button starts at one x: " .. table.concat(xs, ", "))
 	-- (One width, the widest's: the lines beside them line up, 2026-12-06.)
 	local widths, oneWidth = {}, true
-	for _, part in ipairs({ "visions", "atmosphere", "qol" }) do
+	for _, part in ipairs({ "visions", "atmosphere" }) do
 		local w = boxes[part] and boxes[part].minWidth
 		widths[#widths + 1] = ("%s %s"):format(part, tostring(w))
 		if not w or w ~= (boxes.visions and boxes.visions.minWidth) then oneWidth = false end

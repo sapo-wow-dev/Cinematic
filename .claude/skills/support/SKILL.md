@@ -127,7 +127,7 @@ and the player gets a fix instead of homework.
 - **Setup**: can the player's state be made here (class, zone, combat,
   settings from their `/cine log` or what they said)? A feature in a module or
   page that is off by default (Quality of Life: `loadQoL` is off for new
-  installs, `handleQuality` off in every profile) never runs unless the test
+  installs, each helper off till its own switch is on) never runs unless the test
   turns it on and loads it first: the first two runs of B115 tested nothing
   because of that. Make the step abort when the feature's entry point is nil
   (`ns.ReloadOpenWindows`, `ns.ToggleTalentCalc`), as `charload` and `winscan` do.

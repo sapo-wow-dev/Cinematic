@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Quality of Life in Settings (mock)</title>
+<style>
+@font-face{font-family:Face;src:url(data:font/ttf;base64,/*FACE*/)}
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:13px/1.25 "Friz Quadrata TT",Face,serif;padding:14px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;max-width:920px}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;font-size:12px}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0}
+.tree div{height:22px;line-height:22px;padding-left:46px}.tree .sel{padding-left:36px;color:#ffd100;background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000)}
+.main{position:absolute;left:236px;top:64px;width:665px;bottom:46px;display:flex;flex-direction:column;padding-left:8px}
+.head{flex:none;height:46px;display:flex;align-items:center;gap:10px;color:#ffd100;margin-right:14px}.head b{font-weight:400;font-size:18px}
+.sp{flex:1}
+.tabs{flex:none;display:flex;gap:4px;align-items:flex-end;margin:0 14px 12px 0;border-bottom:1px solid #55555a;height:28px}
+.tabs span{height:22px;line-height:21px;padding:0 9px;font-size:12px;color:#ffd100;background:#141415;border:1px solid #38383c;border-bottom:0;border-radius:6px 6px 0 0}
+.tabs .on{height:27px;line-height:26px;color:#fff;background:#232326;border-color:#ffd100}
+#body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-bottom:4px;scrollbar-width:thin;scrollbar-color:#77777a #0000}
+.sw{width:36px;height:18px;border-radius:9px;background:#222225;border:1px solid #55555a;position:relative;flex:none}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#8a8a8d}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:4px}
+.row{height:36px;display:flex;align-items:center;padding:0 12px 0 10px;position:relative}
+.row+.row:before,.sub+.row:before,.sub .row:before{content:"";position:absolute;top:0;left:8px;right:8px;height:1px;background:#ffffff12}
+.n{width:206px;flex:none;white-space:nowrap}.n.w{width:auto}.v{color:#909095;font-size:12px;white-space:nowrap;margin-right:10px}.v.gold{color:#ffd100}
+.go{cursor:pointer}.go:hover{background:#ffffff0a}.go.open{background:#ffffff0a}
+.ch{color:#ffd100;width:14px;text-align:center;flex:none;height:26px;line-height:26px;margin-left:12px}
+.seg{display:inline-flex;border:1px solid #4a4a50;border-radius:7px;background:#101011;overflow:hidden}.seg span{padding:3px 12px;font-size:12px;color:#b9b9bd}.seg .on{background:#3a3a3e;color:#fff;border-radius:6px}
+.two{display:flex}.two>.l{width:226px;flex:none;text-align:center;padding-top:4px}.two>.r{flex:1;min-width:0;border-left:1px solid #ffffff12;padding-left:4px}.two .sub .n{width:78px}.two .name{width:120px}
+.name{width:180px;height:22px;border:1px solid #4a4a50;border-radius:5px;background:#101011;padding:0 8px;line-height:20px}
+.sub{padding-bottom:6px}.sub .n{padding-left:18px}.sub .n.w{padding-left:18px}.sub .row:before{left:28px}
+.in2 .n{padding-left:36px!important}.in2:before{left:46px!important}
+.sl{width:180px;height:20px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:8px;height:4px;background:#101011;border:1px solid #4a4a50}
+.sl i{position:absolute;left:0;top:8px;height:4px;background:#c99700}
+.sl u{position:absolute;top:3px;width:8px;height:14px;margin-left:-4px;background:#d8d8d8}
+.val{font-size:12px;white-space:nowrap;margin-left:12px}
+.lnk{color:#ffd100;height:26px;font-size:12px}.lnk:hover{color:#fff}
+.gap{height:12px}
+.back{display:flex;align-items:center;gap:14px;height:24px;margin-bottom:8px}.back button{color:#ffd100;height:24px}.back b{font-weight:400;font-size:16px}
+.more{color:#ffd100;height:26px;padding:0 4px;margin-top:8px}
+.key{width:120px;height:22px;border:1px solid #4a4a50;border-radius:6px;background:#101011;color:#ffd100;font-size:12px;flex:none}.key.no{color:#808080}.key.hear{border-color:#ffd100;color:#fff}
+.drop{width:180px;height:24px;border:1px solid #4a4a50;border-radius:5px;background:#101011;font-size:12px;display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 10px;white-space:nowrap;overflow:hidden}
+.drop i{font-style:normal;color:#ffd100;width:16px;height:16px;border:1px solid #7a6420;border-radius:4px;font-size:9px;line-height:14px;text-align:center;flex:none;margin-left:6px}
+.ring{position:relative;margin:4px auto 8px}
+.ring .d,.ring .h{position:absolute;border-radius:50%}.ring .d{inset:0;background:#0000008c}
+.ring .h{left:50%;top:50%;width:88px;height:88px;margin:-44px;background:#735c1f99;display:grid;place-items:center;text-align:center;color:#ffd100;padding:6px}
+.ring img{position:absolute;width:34px;height:34px;margin:-17px}.ring img.r{border-radius:50%}
+.ic{width:20px;height:20px;border-radius:4px;margin-right:10px;flex:none}
+.ar{width:20px;height:22px;color:#ffd100;flex:none}.ar:disabled{color:#4a4a4e;cursor:default}
+.dot{width:16px;height:16px;border-radius:4px;border:1px solid #55555a;margin-left:10px}
+.pop{position:absolute;left:50%;top:30px;width:320px;margin-left:-160px;background:#0d0d0ef8;border:1px solid #6a6a70;border-radius:9px;padding:18px 18px 14px;text-align:center;z-index:9}
+.pop div{margin-top:14px;display:flex;gap:10px;justify-content:center}
+.btn{min-width:110px;height:22px;background:#2a2a2e;border:1px solid #55555a;border-radius:6px;color:#ffd100;font-size:12px;padding:0 12px}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,.sl:focus-visible{outline:2px solid #ffd100}
+</style></head><body>
+<div class="bar" id="views"></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="sel">Cinematic</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div><div>Style</div><div>Help &amp; Community</div></div>
+<div class="main"><div class="head"><b>Cinematic</b><span class="sp"></span></div>
+<div class="tabs"><span>Overview</span><span class="on">Settings</span></div>
+<div id="body"></div></div><div class="close">Close</div><div id="pop"></div></div>
+<script>
+const ART=/*ART*/null;
+/* loaded: what runs now; want: after the next reload. The rest: a player's defaults on Forever. */
+const NEW={loaded:true,want:true,ask:false,cls:"Druid",
+ centerPanels:false,middle:false,drag:true,keepWin:true,ah:false,dragEquip:false,talentLink:true,talentCalc:true,copy:false,hist:false,histTime:true,tab:false,
+ zoom:false,zoomTo:15,reloadBtn:false,addons:false,xp:false,combat:false,
+ fish:true,fishBar:true,cast:0,wait:.5,miss:5,reel:true,pad:false,padKey:0,loud:false,master:100,sfx:100,bg:true,
+ druid:true,prowl:0,bar:0,slot:0,hunter:true,ammo:true,quiver:true,pet:false,petCam:true,
+ map:true,lay:0,kExt:true,kMouse:false,kRound:false,kSize:44,kText:100,kUn:false,kEmpty:false,kCmd:false,kSplit:true,
+ wheels:true,order:["camera","menu","marker","world","vision","mine1"],on:{camera:1,menu:1,marker:1,world:1,vision:1,mine1:0},padLook:false,
+ mine:{mine1:"Raid night"},made:1,keys:{master:"ALT-Q",marker:"ALT-F",map:"ALT-K"}};
+const DROPS={cast:["Right-click","Right-click, Interact key"],padKey:["Left face button","Top face button","Bottom face button","Right face button"],
+ prowl:["When you let go","On your next press"],bar:["None","Action Bar 1","Action Bar 2","Action Bar 3"],slot:["Button 1","Button 2","Button 3"],lay:["Auto: QWERTY","QWERTY","QWERTZ","AZERTY"]};
+const WHEELS=[["camera","Camera Wheel"],["menu","Menu Wheel"],["marker","Marker Wheel"],["world","Ground Marker Wheel"],["vision","Vision Wheel"]];
+const WICON={camera:"INV_Misc_Spyglass_03",menu:"INV_Misc_Gear_01",marker:"m8",world:"m6",vision:"Ability_EyeOfTheOwl"};
+const MARKS=[["m8","Skull"],["m7","Cross"],["m6","Square"],["m5","Moon"],["m4","Triangle"],["m3","Diamond"],["m2","Circle"],["m1","Star"]];
+const RINGS={camera:[["Spell_Nature_Sleep","AFK camera"],["Spell_Fire_Fire","Cozy camera"],["INV_Misc_Spyglass_03","Vista camera"],["Trade_Fishing","Fish camera"],["INV_Misc_Rune_01","Tele camera"],["INV_Boots_01","RP walk camera"],["Ability_Rogue_Sprint","Auto-run camera"],["Ability_Rogue_FeignDeath","Death camera"]],
+ menu:[["Trade_BlackSmithing","Professions"],["INV_Misc_Book_09","Spellbook"],["Ability_Marksmanship","Talents"],["INV_Scroll_03","Quest Log"],["INV_Misc_GroupNeedMore","Social"],["INV_Misc_GroupLooking","Group Finder"],["INV_Misc_Map02","Map"],["INV_Misc_Gear_01","Game Menu"]],
+ marker:[...MARKS,["clear","None"]],world:[...MARKS,["clear","Clear all"]],
+ vision:[["Spell_Holy_FlashHeal","Heal"],["INV_Misc_Head_Dragon_01","Quest"],["Ability_DualWield","Duel"],["INV_Misc_Dice_01","Roll"],["Spell_Shadow_LifeDrain02","Vitals"],["Ability_Warrior_Rampage","Damage"],["Spell_Arcane_TeleportStormWind","Teleport"],["Spell_Holy_PrayerOfFortitude","Emote"]]};
+const V=[["Settings","home"],["Turned off","home",0,()=>{S.want=false;S.ask=true}],["Off","home",0,()=>{S.loaded=S.want=false}],["Quality of Life","qol"],["Windows","qol","win"],["Fishing","qol","fish"],["Druid","qol","druid"],["Hunter","qol","hunter",()=>{S.cls="Hunter"}],["Wheels","wheels"],["Marker Wheel","wheels","marker"],["Your own wheel","wheels","mine1"],["Keyboard Map","map"]];
+let S,page,open,view,hear=null;
+const $=i=>document.getElementById(i);
+const sw=(k,l,on,t="")=>`<button class="sw ${on?"on":""}" role="switch" aria-checked="${!!on}" data-k="${k}" aria-label="${l}" title="${t}"></button>`;
+const END='<span class="ch"></span>';
+const line=(l,k,t="",c="")=>`<div class="row ${c}" title="${t}"><span class="n w">${l}</span><span class="sp"></span>${sw(k,l,S[k],t)}${END}</div>`;
+const slide=(l,k,a,b,st,f,t="",c="")=>{const p=(S[k]-a)/(b-a)*100;return `<div class="row ${c}"><span class="n">${l}</span><div class="sl" title="${t}" tabindex="0" role="slider" aria-label="${l}" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${S[k]}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}"><i style="width:${p}%"></i><u style="left:${p}%"></u></div><span class="val">${f(S[k])}</span></div>`};
+const drop=(l,k,t="",c="")=>`<div class="row ${c}"><span class="n">${l}</span><button class="drop" data-drop="${k}" title="${t}">${DROPS[k][S[k]]}<i>v</i></button></div>`;
+const key=(id,l)=>`<button class="key ${S.keys[id]?"":"no"} ${hear===id?"hear":""}" data-hear="${id}" aria-label="${l}: key" title="Click, then press a key. Right-click to clear.">${hear===id?"Press a key":S.keys[id]||"Not set"}</button>`;
+/* a row that opens: in place (sub), or a step in (to) */
+function row(id,l,right,sub,to,can=true){const o=open===id&&can&&!to;return `<div class="row ${can?"go":""} ${o?"open":""}" ${can?(to?`data-go="${to}"`:`data-open="${id}"`):""}><span class="n w">${l}</span><span class="sp"></span>${right}${can?`<button class="ch" aria-label="${l.replace(/<[^>]*>/g,"")}">${o?"v":"&gt;"}</button>`:END}</div>${o?`<div class="sub">${sub()}</div>`:""}`}
+const count=(...k)=>{const n=k.filter(x=>S[x]).length;return `<span class="v ${n?"gold":""}" style="margin:0">${n?n+" on":"Off"}</span>`};
+const card=h=>`<div class="card">${h}</div>`,gap='<div class="gap"></div>',sec=v=>v.toFixed(1)+" sec",pct=v=>v+"%";
+const back=(to,l,t)=>`<div class="back"><button data-go="${to}">&lt; ${l}</button><b>${t}</b></div>`;
+function ring(list,title){const n=list.length,R=Math.max(78,n*46/(2*Math.PI)),o=R+34*.9;return `<div class="ring" style="width:${o*2}px;height:${o*2}px"><div class="d"></div><div class="h" data-title="${title}">${n?title:'<span style="color:#999">Nothing on it yet</span>'}</div>${list.map(([i,l],x)=>{const a=(90-x*360/n)*Math.PI/180;return `<img class="${/^(m\d|clear)$/.test(i)?"":"r"}" src="${ART[i]}" alt="${l}" data-l="${l}" style="left:${o+R*Math.cos(a)}px;top:${o-R*Math.sin(a)}px">`}).join("")}</div>`}
+const PAGES={
+home(){const wait=S.loaded!==S.want;return card(
+  `<div class="row"><span class="n w">Start in CineMode</span><span class="sp"></span>${sw("-","Start in CineMode",1)}${END}</div>`
+  +`<div class="row"><span class="n">Fading</span><span class="seg"><span>Quick</span><span class="on">Normal</span><span>Slow</span></span><span class="sp"></span><span class="ch">&gt;</span></div><div class="row"><span class="n">After a fight</span><div class="sl"><i style="width:25%"></i><u style="left:25%"></u></div><span class="val">30 sec</span><span class="sp"></span><span class="ch">&gt;</span></div><div class="row"><span class="n w">Turns off in</span><span class="sp"></span><span class="v" style="margin:0">Nothing</span><span class="ch">&gt;</span></div>`)
+ +gap+card(`<div class="row"><span class="n w">Profile</span><span class="sp"></span><span class="v gold" style="margin:0">My setup</span><span class="ch">&gt;</span></div><div class="row"><span class="n w">Keybinds</span><span class="sp"></span><span class="v gold" style="margin:0">5 set</span><span class="ch">&gt;</span></div>`
+  +row("q","Quality of Life",(wait?'<button class="lnk" data-ask="1" style="margin-right:14px">Reload</button>':"")+sw("want","Quality of Life",S.want,"Helpers for windows, gear, chat, fishing and your class, and the wheels. Needs a reload."),0,"qol",S.loaded&&S.want))
+ +`<button class="more">+ More</button>`},
+qol(){const c=S.cls;return back("home","Settings","Quality of Life")+card(
+  row("win","Windows",count("centerPanels","drag","keepWin","ah"),()=>line("Open clear of your character","centerPanels","Moves game windows away from the left edge so your character stays in view.")+(S.centerPanels?line("Dead center","middle","Opens them in the very middle of the screen.","in2"):"")
+   +`<div class="row"><span class="n w">Drag to move</span><span class="sp"></span>${S.drag?'<button class="lnk" style="margin-right:14px" title="Forgets where you dragged the windows.">Put back</button>':""}${sw("drag","Drag to move",S.drag)}${END}</div>`
+   +line("Stay open across a reload","keepWin")+line("Dressing room at the Auction House","ah","Ctrl+Click an auction to see it on you without the Auction House closing."))
+ +row("gear","Gear and talents",count("dragEquip","talentLink","talentCalc"),()=>line("Character window when dragging gear","dragEquip","Opens the character window when you drag gear out of your bags.")+line("Talents button when inspecting","talentLink")+line("Talent calculator","talentCalc","A button on your talents window, to plan a build."))
+ +row("chat","Chat",count("copy","hist","tab"),()=>line("Copy button","copy","An icon on chat windows to copy their text.")+line("Keep history","hist","Chat windows bring back their last lines after a reload or login.")+(S.hist?line("With the time","histTime","","in2"):"")+line("Keep the tab picked","tab"))
+ +row("login","Login and reload",count("zoom","reloadBtn","addons"),()=>line("Reset the zoom","zoom","The camera zooms to one distance when you log in or reload.")+(S.zoom?slide("Zoom to","zoomTo",2,39,.5,v=>v.toFixed(1)+" yards","","in2"):"")+line("Reload button on the screen","reloadBtn")+line("AddOns list starts on All","addons"))
+ +row("text","Text on screen",count("xp","combat"),()=>line("XP left to level","xp")+line("Hide combat text out of combat","combat","In CineMode.")))
+ +gap+card(
+  row("fish","Fishing",sw("fish","Fishing",S.fish),()=>drop("Cast with","cast","With a fishing pole equipped, these cast Fishing when nothing is near.")+slide("Wait after a cast","wait",0,3,.1,sec)+slide("Pause after a miss","miss",0,30,1,v=>v?v+" sec":"Off")+line("Reel in the same way","reel","Reels in with the same click or key you cast with.")+line("Hide the cast bar","fishBar")
+   +line("Gamepad button casts too","pad")+(S.pad?drop("Button","padKey","","in2"):"")
+   +line("Louder while fishing","loud","So you hear a bite.")+(S.loud?slide("Master volume","master",0,100,5,pct,"","in2")+slide("Sound effects","sfx",0,100,5,pct,"","in2")+line("In the background too","bg","","in2"):""),0,S.fish)
+ +(c==="Druid"?row("druid","Druid",sw("druid","Druid",S.druid,"Cat Form, then Prowl, on one key."),()=>`<div class="row"><span class="n">Cat Form and Prowl</span>${key("druidKey","Cat Form and Prowl")}</div>`+drop("Or the key of","bar","This action bar slot's key does Cat Form, then Prowl. Your other characters keep it as it is.")+(S.bar?drop("Slot","slot","","in2"):"")+drop("Prowl","prowl"),0,S.druid)
+  :row("hunter","Hunter",sw("hunter","Hunter",S.hunter),()=>line("Smallest ammo stack first","ammo","After Clean Up Bags, so it's shot first.")+line("Fill quiver button at vendors","quiver")+line("Show the pet frame when it isn't happy","pet")+(S.pet?line("Hide in camera modes","petCam","","in2"):""),0,S.hunter))
+ +row("map","Keyboard Map",sw("map","Keyboard Map",S.map,"Your keyboard on screen, showing what each key does."),0,"map",S.map)
+ +row("wheels","Wheels",sw("wheels","Wheels",S.wheels),0,"wheels",S.wheels))},
+wheels(){const N={...Object.fromEntries(WHEELS),...S.mine},I=k=>WICON[k]||"INV_Misc_Note_01",o=open&&N[open]?open:null;
+ return back("qol","Quality of Life","Wheels")+card(`<div class="two"><div class="l">${o?ring(RINGS[o]||[],N[o]):ring(S.order.filter(k=>S.on[k]).map(k=>[I(k),N[k]]),"Master Wheel")}${o?"":key("master","Master Wheel")}</div><div class="r">`+S.order.map((k,i)=>row(k,`<img class="ic" src="${ART[I(k)]}" alt="" style="vertical-align:middle">${N[k]}`,sw("on:"+k,N[k]+" on the Master Wheel",S.on[k],"On the Master Wheel."),()=>
+   `<div class="row"><span class="n">Own key</span>${key(k,N[k])}</div>`+(S.mine[k]?`<div class="row"><span class="n">Name</span><span class="name">${N[k]}</span></div>`:"")
+   +(k==="menu"?line("Gamepad menu look","padLook"):"")
+   +(S.on[k]?`<div class="row"><span class="n w">Place</span><span class="sp"></span><button class="ar" data-mv="${i}:-1" ${i?"":"disabled"} aria-label="Earlier">&#9650;</button><button class="ar" data-mv="${i}:1" ${i<S.order.length-1?"":"disabled"} aria-label="Later">&#9660;</button>${END}</div>`:"")
+   +(["marker","world","vision"].includes(k)||S.mine[k]?`<div class="row"><button class="lnk" style="padding-left:18px" title="An icon of your own on this wheel, for a command.">+ Add an icon</button><span class="sp"></span>${S.mine[k]?`<button class="lnk">Share</button><button class="lnk" style="margin:0 26px 0 18px" data-del="${k}">Delete</button>`:""}</div>`:""))).join("")
+  +`<div class="row"><button class="lnk" data-new="1" title="A wheel of your own: each icon runs a command.">+ New wheel</button><span class="sp"></span><button class="lnk" title="Add a wheel someone shared with you.">Import</button></div></div></div>`)},
+map(){const col=(l,n,h)=>`<div class="row"><span class="n">${l}</span><button class="drop">${n}<i>v</i></button><span class="dot" style="background:${h}"></span></div>`;return back("qol","Quality of Life","Keyboard Map")+card(
+  `<div class="row"><span class="n">Key</span>${key("map","Keyboard Map")}<span class="sp"></span><button class="lnk">Open the map</button></div>`+drop("Layout","lay")+slide("Key size","kSize",28,64,1,v=>v)+slide("Text size","kText",70,160,5,pct))
+ +gap+card(line("Navigation and arrow keys","kExt")+line("Mouse buttons","kMouse")+line("Round keys","kRound")+line("Split long names","kSplit","Wraps long one-word key names onto two lines."))
+ +gap+card(row("hide","Hide",count("kUn","kEmpty","kCmd"),()=>line("Unbound keys","kUn")+line("Empty action buttons","kEmpty")+line("Menus and movement","kCmd"))
+  +row("col","Colors","",()=>col("Action buttons","Blue","#3f78c8")+col("Empty action slots","Gold","#c99700")+col("Menus and movement","Teal","#2f9a90")+col("Unbound keys","Dark","#2a2a2e")+col("Modifiers","Each its own","linear-gradient(90deg,#3f78c8 33%,#b03a3a 33% 66%,#d08a20 66%)")))}};
+function draw(){$("views").innerHTML=V.map((v,i)=>`<button data-view="${i}" class="${i===view?"on":""}">${v[0]}</button>`).join("");$("body").innerHTML=PAGES[page]();
+ $("pop").innerHTML=S.ask?'<div class="pop">Cinematic needs a reload for some changes to take effect.<div><button class="btn" data-re="1">Reload</button><button class="btn" data-later="1">Later</button></div></div>':""}
+function reveal(){const b=$("body"),r=b.querySelector(".go.open");if(!r)return;const q=b.getBoundingClientRect(),e=r.nextElementSibling.getBoundingClientRect();if(e.bottom>q.bottom)b.scrollTop+=Math.min(e.bottom-q.bottom+4,r.getBoundingClientRect().top-q.top)}
+function show(i){view=i;S=structuredClone(NEW);[,page,open]=V[i];hear=null;if(V[i][3])V[i][3]();draw();$("body").scrollTop=0;reveal()}
+document.addEventListener("click",e=>{const c=s=>e.target.closest(s);let b;
+ if(b=c("[data-view]"))return show(+b.dataset.view);
+ if(c("[data-re]")){S.loaded=S.want;S.ask=false;return draw()}
+ if(c("[data-later]")){S.ask=false;return draw()}
+ if(S.ask)return;
+ if(c("[data-ask]")){S.ask=true;return draw()}
+ if(b=c("[data-k]")){const k=b.dataset.k;if(k==="-")return;if(k==="want"){S.want=!S.want;S.ask=S.want!==S.loaded}else if(k.includes(":")){const [t,x]=k.split(":");S[t][x]=!S[t][x]}else S[k]=!S[k];return draw()}
+ if(b=c("[data-hear]")){hear=hear===b.dataset.hear?null:b.dataset.hear;return draw()}
+ if(b=c("[data-drop]")){const k=b.dataset.drop;S[k]=(S[k]+1)%DROPS[k].length;return draw()}
+ if(b=c("[data-mv]")){const [i,d]=b.dataset.mv.split(":").map(Number),o=S.order;[o[i],o[i+d]]=[o[i+d],o[i]];return draw()}
+ if(b=c("[data-del]")){const k=b.dataset.del;delete S.mine[k];S.order=S.order.filter(x=>x!==k);open=null;return draw()}
+ if(c("[data-new]")){if(Object.keys(S.mine).length<8){const k="mine"+(++S.made);S.mine[k]="My wheel";S.order.push(k);S.on[k]=1;open=k}draw();return reveal()}
+ if(c(".sl,.lnk"))return;
+ if(b=c("[data-go]")){page=b.dataset.go;open=null;hear=null;draw();$("body").scrollTop=0;return}
+ if(b=c("[data-open]")){open=open===b.dataset.open?null:b.dataset.open;draw();reveal()}});
+document.addEventListener("mouseover",e=>{const i=e.target.closest(".ring img"),h=i&&i.parentNode.querySelector(".h");if(h)h.textContent=i.dataset.l});
+document.addEventListener("mouseout",e=>{const i=e.target.closest(".ring img"),h=i&&i.parentNode.querySelector(".h");if(h)h.textContent=h.dataset.title});
+document.addEventListener("contextmenu",e=>{const b=e.target.closest("[data-hear]");if(!b)return;e.preventDefault();delete S.keys[b.dataset.hear];hear=null;draw()});
+document.addEventListener("keydown",e=>{if(!hear||["Shift","Control","Alt"].includes(e.key))return;e.preventDefault();e.stopImmediatePropagation();if(e.key!=="Escape")S.keys[hear]=(e.altKey?"ALT-":"")+(e.ctrlKey?"CTRL-":"")+(e.shiftKey?"SHIFT-":"")+e.key.toUpperCase();hear=null;draw()},true);
+let drag=null;const put=(d,v)=>{S[d.s]=+Math.min(+d.b,Math.max(+d.a,Math.round((v-d.a)/d.st)*d.st+ +d.a)).toFixed(2);draw()};
+const slideTo=e=>put(drag.d,+drag.d.a+(drag.d.b-drag.d.a)*(e.clientX-drag.r.left)/drag.r.width);
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl[data-s]");if(s){drag={d:{...s.dataset},r:s.getBoundingClientRect()};slideTo(e);e.preventDefault()}});
+document.addEventListener("pointermove",e=>{if(drag)slideTo(e)});document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl[data-s]"),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(s&&d){const k={...s.dataset};put(k,+s.getAttribute("aria-valuenow")+d*k.st);document.querySelector(`[data-s="${k.s}"]`).focus();e.preventDefault()}});
+show(Math.max(0,+location.hash.slice(1)||0));
+</script></body></html>

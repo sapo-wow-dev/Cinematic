@@ -49,7 +49,7 @@ Matrix.Run({
 		{ "hud", { "on", "off" } },
 	},
 	cell = function(c)
-		db.enabled, db.handleQuality = true, true
+		db.enabled = true
 		fighting = c.fight == "yes"
 		letterbox = c.letterbox == "up"
 		-- (Quality of Life's two boxes till 2026-12-11: both set, for a diff against older code.)

@@ -65,17 +65,12 @@ local PARTS = {
 		pages = { "Tint", "Letterbox", "Weather", "Screen Effects", "Graphics+", "Audio", "Tint Style" },
 		frames = { "CinematicTint", "CinematicLetterbox", "CinematicFocus" }, switch = "visualEffects", proven = "loadparts runs 1-5, 2026-11-21/22: left out and back, menu, leaks" },
 	-- (Quality of Life, 2026-12-05: its helpers, keyboard map, chat copy and
-	-- the wheels. Left out, its whole hub goes, General page too
-	-- (generalGone), and it's no tab on the Cinematic page (noTab).)
-	{ part = "qol", label = "Quality of Life", general = "General",
+	-- the wheels. No pages in the menu since 2026-12-28: a row on Settings with its switch, onSettings, its
+	-- views there only while it's loaded, views.)
+	{ part = "qol", label = "Quality of Life", onSettings = true,
 		popup = "CINEMATIC_LOAD_PARTS", setting = "kbNumpad", why = "qol", row = "qol:loaded",
-		pages = { "General", "Quality Settings", "Fishing", "Hunter", "Druid", "Keyboard Map", "Your wheels", "Menu wheel", "Marker wheel" },
-		frames = { "CinematicMenuWheel", "CinematicMenuWheelButton" }, switch = "handleQuality",
-		generalGone = true, noTab = true,
-		-- (Its switch on its Settings page since 2026-12-06: its General page,
-		-- only the hub's cards, has no off state.)
-		generalNoSwitch = true,
-		proven = "loadparts q4b93, qdd0a, q0e4f 2026-12-05 (49/49): left out with Visions, Settings > Unloaded, leaks" },
+		pages = {}, views = { "Quality Settings", "Keyboard Map", "Your wheels", "Menu wheel", "Marker wheel" },
+		frames = { "CinematicMenuWheel", "CinematicMenuWheelButton" } },
 }
 
 ns.loadPartsParts = PARTS -- (Tools/offline/loadparts.lua: one marked new, the quick run)
@@ -126,6 +121,14 @@ end
 -- The pages there (pages registered at all: some aren't on every client) or gone.
 local function Pages(r, p, want, what)
 	local canvases = ns.settingsCanvases or {}
+	if p.views then -- (views of Settings, not pages: there as ns.OpenOptions would find them)
+		local off = {}
+		for _, name in ipairs(p.views) do
+			if ns.HasOptionsPage(name) ~= (want ~= false) then off[#off + 1] = name end
+		end
+		return r:Verdict(#off == 0, ("%s's views %s%s"):format(p.label, want ~= false and "there" or "gone",
+			#off > 0 and ": not so for " .. table.concat(off, ", ") or ""))
+	end
 	local data = Data()
 	data.pagesThere = data.pagesThere or {}
 	local wrong, list = {}, want == "record" and p.pages or (data.pagesThere[p.part] or p.pages)
@@ -183,6 +186,13 @@ local function Said(fn, ...)
 	return ok, said
 end
 
+-- Quality of Life's row on Settings (p.onSettings), Settings shown.
+local function PartRow(r)
+	ns.OpenCineModeSettings()
+	r:Sleep(0.5)
+	return ns.settingsTab and ns.settingsTab.views.home.P.helpers
+end
+
 -- A part's "Unload <part>" in its General page's menu (its top right's dots, since 2026-12-26), that page
 -- shown: the entry and its bar, or nil and what the menu has.
 local function Entry(p)
@@ -207,7 +217,10 @@ local function Flip(r, wanted, only)
 			-- (Its General page's menu entry, the one you'd click; left out, its
 			-- page has no line now: the button on Settings > Unloaded.)
 			local box
-			if ns.ModuleLoaded(p.part) then
+			if p.onSettings then
+				local row = PartRow(r)
+				box = row and { Click = function() row.switch:GetScript("OnClick")(row.switch) end }
+			elseif ns.ModuleLoaded(p.part) then
 				ns.OpenOptions(p.general)
 				local item = Entry(p)
 				box = item and { Click = function() item[2]() end }
@@ -216,7 +229,7 @@ local function Flip(r, wanted, only)
 				box = ns.unloadedButtons and ns.unloadedButtons[p.part]
 			end
 			if not box then
-				r:Fail(("no %s Load button on %s"):format(p.label, ns.ModuleLoaded(p.part) and p.general or "Settings > Unloaded"))
+				r:Fail(("no %s Load button on %s"):format(p.label, p.onSettings and "Settings" or ns.ModuleLoaded(p.part) and p.general or "Settings > Unloaded"))
 			elseif ns.ModuleWanted(p.part) ~= wanted then
 				box:Click()
 				local key = ns.MODULE_KEYS[p.part]
@@ -403,7 +416,12 @@ ns.TestKit.Define({
 					tostring(shown), text, want, spot, #hits > 0 and table.concat(hits, ", ") or "nothing"))
 			end
 			for _, p in ipairs(PARTS) do
-				if ns.ModuleLoaded(p.part) then
+				if p.onSettings then
+					local row = PartRow(r)
+					local loaded = ns.ModuleLoaded(p.part)
+					r:Verdict(row and row:IsVisible() and row.switch.On() == loaded and row.chev:IsShown() == loaded and not row.button:IsShown(),
+						("Settings' %s row: %s, its arrow only while loaded, no Reload"):format(p.label, loaded and "on" or "off"))
+				elseif ns.ModuleLoaded(p.part) then
 					r:Set(p.switch, true)
 					if ns.PaintPageSwitches then ns.PaintPageSwitches() end
 					ns.OpenOptions(p.general)
@@ -484,7 +502,7 @@ ns.TestKit.Define({
 				Pages(r, p, false, p.label .. "' pages gone")
 				if p.generalGone then
 					Pages(r, { label = p.label, pages = { p.general } }, false, p.general .. " gone too (its box on Settings > Unloaded)")
-				else
+				elseif not p.onSettings then
 					Pages(r, { label = p.label, pages = { p.general } }, true, p.general .. " kept (its Load box)")
 				end
 				if p.why then -- (Style has no Why tab)
@@ -536,13 +554,13 @@ ns.TestKit.Define({
 				-- Quality of Life: its switches read off (the helpers, fishing, the
 				-- keyboard map, every wheel), no wheel button, its commands and the
 				-- camera wheel's key say so.
-				r:Verdict(ns.Setting("handleQuality") == false and ns.Setting("handleFishing") == false
-					and ns.Setting("keyboardMap") == false and ns.Setting("wheelMasterOn") == false
-					and ns.Setting("wheelMenuOn") == false, "General, Fishing, Keyboard Map and the wheels read as off")
+				r:Verdict(ns.Setting("reloadButton") == false and ns.Setting("handleFishing") == false
+					and ns.Setting("keyboardMap") == false and ns.Setting("wheelsOn") == false
+					and ns.Setting("wheelMenuOn") == false, "the helpers, Fishing, Keyboard Map and the wheels read as off")
 				r:Verdict(rawget(_G, "CinematicMarkerWheelButton") == nil and rawget(_G, "CinematicMasterWheelButton") == nil,
 					"no master or marker wheel button")
 				ok, said = Said(ns.HandleSlash, "keys")
-				r:Verdict(ok and said and said:find("isn't loaded", 1, true), "/cine keys: " .. tostring(said))
+				r:Verdict(ok and said and said:find("Quality of Life is off", 1, true), "/cine keys: " .. tostring(said))
 				if ns.ModuleLoaded("cameras") then
 					ok, said = Said(Cinematic_CameraWheel, "down")
 					r:Verdict(ok and said and said:find("Quality of Life", 1, true), "the camera wheel's key: " .. tostring(said))
@@ -591,6 +609,14 @@ ns.TestKit.Define({
 			r:Log("lines not made: " .. table.concat(hidden, ", "))
 			local main = ns.settingsCanvases and ns.settingsCanvases.CineMode
 			for _, p in ipairs(Active(r)) do
+				if p.onSettings then
+					ns.OpenOptions("Keyboard Map") -- (one of its views asked for: Settings, where its switch is)
+					r:Sleep(1)
+					local row = ns.settingsTab and ns.settingsTab.views.home.P.helpers
+					r:Verdict(row and row:IsVisible() and row.switch.On() == ns.ModuleWanted(p.part) and not row.chev:IsShown(),
+						p.label .. " asked for: Settings, its row's switch, no arrow")
+					r:Shot("Settings with " .. p.label .. " left out", { behind = _G.SettingsPanel })
+				else
 				local hub
 				for _, each in ipairs(ns.PART_HUBS or {}) do
 					if each.part == p.part then hub = each.hub end
@@ -615,7 +641,6 @@ ns.TestKit.Define({
 				for _, each in ipairs(main and main.leftOut or {}) do
 					if each[1] == hub then tabShown = true end -- (taken off the page's tabs)
 				end
-				if p.noTab then tabShown = true end -- (never a tab there)
 				local hits = box and box:IsVisible() and r:Overlaps(box, main, { box.what })
 					or { "no button shown" }
 				local want = ns.ModuleWanted(p.part) and "Undo" or "Load" -- (its name is beside it: dc79410e)
@@ -631,6 +656,7 @@ ns.TestKit.Define({
 				if ns.padTestBox then ns.padTestBox:Hide() end
 				r:Shot("Settings > Unloaded with " .. p.label .. " left out", { behind = _G.SettingsPanel })
 				if ns.padTestBox then ns.padTestBox:Show() end
+				end
 			end
 			-- No loop of theirs running (the leak audit, 2026-11-22: the camera
 			-- orbit's ran every frame with Cameras left out): each running loop's

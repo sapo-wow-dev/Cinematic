@@ -1,48 +1,24 @@
--- Cinematic: the Wheels pages, the Wheels band of the Quality of Life hub (2026-12-05), one icon per wheel. A wheel's
--- page says what it does, shows its ring as it is now (point at an icon for
--- its name) and has its keybind, and, but for the master wheel's, an "On the
--- master wheel" tick. The master wheel's page lists the wheels on it, in
--- their order round the ring. Your wheels makes and edits wheels of the
--- player's own (CustomWheels.lua).
+-- Cinematic: the wheels' page, a view under Settings > Quality of Life (UI/QolPage.lua; the mock
+-- Tools/qol-one-page-mock.src.html). Every wheel in one list, in the master wheel's order, each with its switch (on the
+-- master wheel) and, opened, its own key, its place and, where it takes them, icons of the player's own. The wheel's ring
+-- beside the list as it is now: the master wheel's, or the opened one's. Yours are in the same list (CustomWheels.lua).
+-- (One page since 2026-12-28; seven in the Quality of Life hub before.)
+-- Cost: nothing outside the open page; a change draws the list and one ring again.
 local _, ns = ...
 local L = ns.L
-ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs, no Wheels pages)
+ns.Module("qol", function() -- (Quality of Life, Modules.lua: left out, none of this runs)
+if not ns.SettingsKit then return end
 
 local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask" -- (a round mask every client has)
-local RADIUS = 78     -- the preview's: from the middle to each icon's centre; more for many icons
+local RADIUS = 78     -- the ring's: from the middle to each icon's centre; more for many icons
 local ICON_SIZE = 34
 local ICON_GAP = 12   -- at least this between icons round the ring
 local DEAD_ZONE = 44  -- the middle circle's radius
-local ROW = 28        -- the master wheel's list: each wheel's row
-local SLOT_ROW = 46   -- Your wheels: each icon's row
-local TILE = 36       -- Your wheels: each wheel's icon in the row of them
+local LEFT_W = 226    -- the ring's side of the card
+local ROW_H = 36
+local SLOT_H = 74     -- an icon of your own: its two lines
+local SUB_X, SUB_AT = 28, 112 -- (where an opened wheel's lines and their controls start)
 local BACKDROP = BackdropTemplateMixin and "BackdropTemplate" or nil
-
--- The text that's the wheels' (the same as the Keybinds page's, so it's
--- translated once).
-local TIPS = {
-	master = "Hold to bring up a wheel of the wheels below (camera, menu, marker...): point at one and " ..
-		"let go to open it, then click what you want on it. Tap it instead and the wheel stays up for you " ..
-		"to click one. The camera wheel can't open in a fight.",
-	camera = "Hold to bring up a wheel of the cameras below, an icon for each: point at one and let go " ..
-		"to start it. Tap it instead and the wheel stays up for you to click one. Picking the camera " ..
-		"that's running stops it.",
-	menu = "Hold to bring up a wheel of the game's menu buttons (character, spellbook, quest log...), " ..
-		"the ones on your menu bar: point at one and let go to open its window, even with the UI hidden. " ..
-		"Tap it instead and the wheel stays up for you to click one.",
-	marker = "Hold to bring up a wheel of the raid target markers (skull, cross, square...): point at one " ..
-		"and let go to put it on your target, or on whatever the cursor is on if you have no target. " ..
-		"Point at None to take theirs off. Tap it instead and the wheel stays up for you to click one.",
-	world = "Hold to bring up a wheel of the ground markers (the colored lights you drop on the floor): " ..
-		"point at one and let go, and it drops under the cursor. Picking one that's down moves it; Clear " ..
-		"all takes them all up. Tap it instead and the wheel stays up for you to click one. Only in a group.",
-	vision = "Hold to bring up a wheel of the visions (Heal, Quest, Duel...), ringed while they're on: " ..
-		"point at one and let go to turn it on or off, in a fight too. Tap it instead and the wheel stays " ..
-		"up for you to click one.",
-	yours = "Wheels of your own, up to 8: each icon on one runs a command when you pick it, such as " ..
-		"/rw Pull in 10 or /readycheck (anything a macro can do, a line each), in a fight too. Give a " ..
-		"wheel its own key here, or put it on the master wheel. They're the same for all your characters.",
-}
 
 -- (The skinned look where Skin.lua has it, else the game's own.)
 local function PanelButton(parent)
@@ -56,7 +32,7 @@ local function InputBox(parent)
 	return ns.SkinEditBox and ns.SkinEditBox(box) or box
 end
 
--- A secure wheel's slots now, for its preview.
+-- A secure wheel's slots now, for its ring.
 local function SlotsOf(key)
 	local wheel = ns.markerWheels and ns.markerWheels[key]
 	local list = {}
@@ -66,20 +42,11 @@ local function SlotsOf(key)
 	return list
 end
 
--- Each wheel's page, in the hub's order: key (as the master wheel saves
--- it), its page's name (English), its key binding, and Entries(), its slots
--- now (each: label, and icon with trim and color, or Paint(icon, under)).
--- extras: the player can put icons of their own on it (MarkerWheel.lua).
--- switch: its page's switch (switchTip: what it does, Top).
-local ON_TIP = "When on, its key opens this wheel, and it can be on the master wheel."
+-- The built-in wheels, by the master wheel's keys: its name, its key binding, and Entries(), its slots now (each: label,
+-- and icon with trim and color, or Paint(icon, under)). extras: the player can put icons of their own on it (MarkerWheel.lua).
+local MASTER = "CLICK CinematicMasterWheelButton:LeftButton"
 local WHEELS = {
-	{ key = "master", label = "Master wheel", title = "Master Wheel", action = "CLICK CinematicMasterWheelButton:LeftButton",
-		switch = "wheelMasterOn", switchTip = "When on, its key opens the master wheel.",
-		Entries = function() return SlotsOf("master") end },
-	{ key = "yours", label = "Your wheels", title = "Your Wheels", switch = "wheelYoursOn",
-		switchTip = "When on, your wheels' keys open them, and they can be on the master wheel." },
-	{ key = "camera", label = "Camera wheel", title = "Camera Wheel", action = "CINEMATIC_CAMWHEEL",
-		switch = "wheelCameraOn", switchTip = ON_TIP,
+	camera = { title = "Camera Wheel", action = "CINEMATIC_CAMWHEEL",
 		Entries = function()
 			local list = {}
 			for _, camera in ipairs(ns.CAMERA_WHEEL_LIST or {}) do
@@ -87,45 +54,71 @@ local WHEELS = {
 			end
 			return list
 		end },
-	{ key = "menu", label = "Menu wheel", title = "Menu Wheel", action = "CLICK CinematicMenuWheelButton:LeftButton",
-		switch = "wheelMenuOn", switchTip = ON_TIP,
+	menu = { title = "Menu Wheel", action = "CLICK CinematicMenuWheelButton:LeftButton",
 		Entries = function() return ns.MenuWheelPreview and ns.MenuWheelPreview() or {} end },
-	{ key = "marker", label = "Marker wheel", title = "Marker Wheel", action = "CLICK CinematicMarkerWheelButton:LeftButton", extras = true,
-		switch = "wheelMarkerOn", switchTip = ON_TIP,
+	marker = { title = "Marker Wheel", action = "CLICK CinematicMarkerWheelButton:LeftButton", extras = true,
 		Entries = function() return SlotsOf("marker") end },
-	{ key = "world", label = "Ground marker wheel", title = "Ground Marker Wheel", action = "CLICK CinematicWorldMarkerWheelButton:LeftButton",
-		extras = true, switch = "wheelWorldOn", switchTip = ON_TIP, Entries = function() return SlotsOf("world") end },
-	{ key = "vision", label = "Vision wheel", title = "Vision Wheel", action = "CLICK CinematicVisionWheelButton:LeftButton", extras = true,
-		switch = "wheelVisionOn", switchTip = ON_TIP,
+	world = { title = "Ground Marker Wheel", action = "CLICK CinematicWorldMarkerWheelButton:LeftButton", extras = true,
+		Entries = function() return SlotsOf("world") end },
+	vision = { title = "Vision Wheel", action = "CLICK CinematicVisionWheelButton:LeftButton", extras = true,
 		Entries = function() return SlotsOf("vision") end },
 }
--- (Visions or Cameras left out, Modules.lua: no Vision or camera wheel tab.)
-for part, key in pairs({ visions = "vision", cameras = "camera" }) do
-	ns.ModuleLeftOut(part, function()
-		for i = #WHEELS, 1, -1 do
-			if WHEELS[i].key == key then table.remove(WHEELS, i) end
-		end
-	end)
-end
+-- Their switches from when each was a page, by those pages' names (the profile parts look them up by them).
+local SWITCHES = { { "Master wheel", "wheelMasterOn" }, { "Your wheels", "wheelYoursOn" }, { "Camera wheel", "wheelCameraOn" },
+	{ "Marker wheel", "wheelMarkerOn" }, { "Ground marker wheel", "wheelWorldOn" }, { "Vision wheel", "wheelVisionOn" },
+	{ "Menu wheel", "wheelMenuOn" } }
 
-local function IsOnMaster(key)
-	for _, item in ipairs(ns.MasterWheelOrder()) do
-		if item.choice.key == key then
-			return item.on
-		end
+-- One of yours, by the master wheel's key ("custom3").
+local function CustomOf(key)
+	for _, data in ipairs(ns.CustomWheels()) do
+		if "custom" .. data.pool == key then return data end
 	end
-	return false
+end
+local function NameOf(choice)
+	local info = WHEELS[choice.key]
+	return info and L[info.title] or choice.label
+end
+local function ActionOf(choice)
+	local info = WHEELS[choice.key]
+	if info then return info.action end
+	local data = CustomOf(choice.key)
+	return data and ns.CustomWheelAction(data) or ""
 end
 
-local function SetOnMaster(key, on)
+-- Whether a wheel's on the master wheel. (Its choice.switch, once its page's own: off, neither its key nor the master
+-- wheel opens it. Off only for who had it so before 2026-12-28, till they turn it on here or set its key: Wake.)
+local function IsOn(item) return item.on and ns.GetDB()[item.choice.switch] and true or false end
+-- (The ones behind the same switch stay off the master wheel, as they were: all of yours have one between them.)
+local function Wake(list, switch)
+	if ns.GetDB()[switch] then return end
+	for _, item in ipairs(list) do
+		if item.choice.switch == switch then item.on = false end
+	end
+	ns.GetDB()[switch] = true
+end
+local function SetOn(key, on)
 	local list = ns.MasterWheelOrder()
 	for _, item in ipairs(list) do
 		if item.choice.key == key then
+			if on then
+				Wake(list, item.choice.switch)
+				ns.GetDB().wheelMasterOn = true
+			end
 			item.on = on
 		end
 	end
 	ns.SetMasterWheelOrder(list)
+	ns.ApplyWheelSwitches()
 end
+-- A key just set for a wheel: it opens it.
+local function KeySet(action, switch)
+	if ns.GetDB()[switch] or not GetBindingKey(action) then return end
+	local list = ns.MasterWheelOrder()
+	Wake(list, switch)
+	ns.SetMasterWheelOrder(list)
+	ns.ApplyWheelSwitches()
+end
+ns.PutOnMasterWheel, ns.WheelKeySet = SetOn, KeySet -- (the checks': Tools/offline/qolpagematrix.lua)
 
 -- (Round, like the wheel's own.)
 local function Round(frame, texture)
@@ -139,11 +132,11 @@ local function Round(frame, texture)
 end
 
 -- A wheel drawn on the page as it looks in the game: icons round a dark
--- disc, the one the cursor's on named in the middle. preview:SetEntries(list)
--- puts its icons on it; title: the middle's text with none pointed at
--- (preview:SetTitle changes it).
-local function Preview(parent, title)
+-- disc, the one the cursor's on named in the middle. ring:SetEntries(list, title)
+-- puts its icons on it; title: the middle's text with none pointed at.
+local function Ring(parent)
 	local frame = CreateFrame("Frame", nil, parent)
+	local title = ""
 	local disc = frame:CreateTexture(nil, "BACKGROUND")
 	disc:SetPoint("CENTER")
 	disc:SetColorTexture(0, 0, 0, 0.55)
@@ -158,6 +151,7 @@ local function Preview(parent, title)
 	centerText:SetWidth(DEAD_ZONE * 2 - 8)
 	centerText.searchSkip = true
 	local icons = {}
+	frame.icons, frame.centerText = icons, centerText -- (the tests')
 	local empty = true
 
 	local function ShowTitle()
@@ -194,16 +188,13 @@ local function Preview(parent, title)
 		return button
 	end
 
-	function frame:SetTitle(text)
-		title = text
-		ShowTitle()
-	end
-
-	function frame:SetEntries(list)
+	function frame:SetEntries(list, words)
+		title = words
 		local count = #list
 		local radius = math.max(RADIUS, count * (ICON_SIZE + ICON_GAP) / (2 * math.pi))
 		local outer = radius + ICON_SIZE * 0.9
 		frame:SetSize(outer * 2, outer * 2)
+		frame:SetScale(math.min(1, (LEFT_W - 8) / (outer * 2))) -- (many icons: all of it still in its side)
 		disc:SetSize(outer * 2, outer * 2)
 		for i = 1, math.max(count, #icons) do
 			local entry, button = list[i], icons[i]
@@ -245,67 +236,8 @@ local function Preview(parent, title)
 		empty = count == 0
 		ShowTitle()
 	end
-
-	ShowTitle()
 	return frame
 end
-
--- The keybind row: a label and two slots, as on the Keybinds page. (Their
--- .action can change: Your wheels' are the wheel being edited's.)
-local function KeyRow(kit, parent, anchor, action, yOffset)
-	local label = kit.Label(parent, "GameFontHighlight", L["Key"])
-	label:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, yOffset or -16)
-	label:SetWidth(60)
-	local first = kit.CreateKeybindButton(parent, action, 1)
-	first:SetPoint("LEFT", label, "RIGHT", 10, 0)
-	local second = kit.CreateKeybindButton(parent, action, 2)
-	second:SetPoint("LEFT", first, "RIGHT", 8, 0)
-	return label, first, second
-end
-
--- A page's title and what the wheel does, under it.
--- Its switch (info.switch, MarkerWheel.lua's ns.ApplyWheelSwitches): an
--- On/Off right of the title (no "?" there: a spot for it to go past).
-local function Top(kit, content, info)
-	local title = kit.Label(content, "GameFontNormalLarge", L[info.title])
-	title:SetPoint("TOPLEFT", 16, -16)
-	local spot = CreateFrame("Frame", nil, content)
-	spot:SetSize(1, 18)
-	spot:SetPoint("LEFT", title, "RIGHT", 1, 0)
-	content.pageHelp, content.pageTitle = spot, title
-	kit.PageSwitch(content, info.switch, L["Enable Page"], L[info.switchTip], title, function()
-		if ns.ApplyWheelSwitches then ns.ApplyWheelSwitches() end
-	end)
-	local text = kit.Label(content, "GameFontHighlight", L[TIPS[info.key]])
-	text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
-	text:SetWidth(560)
-	text:SetSpacing(2)
-	return text
-end
-
--- The end of a page's body: its scripts. (Its UPDATE_BINDINGS only draws
--- its own key buttons again: made with the body, 2026-12-03.)
-local function Finish(kit, canvas, content, RefreshPage, OnHide)
-	canvas:RegisterEvent("UPDATE_BINDINGS")
-	canvas:SetScript("OnEvent", kit.RefreshKeybinds)
-	canvas:SetScript("OnShow", kit.PageShown(function()
-		RefreshPage()
-		kit.RefreshKeybinds()
-	end, content))
-	canvas:SetScript("OnHide", function()
-		kit.StopListening()
-		if OnHide then OnHide() end
-	end)
-end
--- A page in the list, its body (MakeBody: all but its Top) made the first
--- time it's needed, not at login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md.
-local function Register(kit, canvas, info, MakeBody)
-	ns.LazyPageBody(canvas, info.label, MakeBody)
-	canvas:Hide()
-	kit.RegisterSubpage(canvas, info.label, L[info.title])
-end
-
-local refreshMaster -- the master wheel's page, laid out again (once made)
 
 -- Up and down arrows (the chat frame's).
 local function Arrow(parent, dir)
@@ -317,123 +249,6 @@ local function Arrow(parent, dir)
 	button:SetDisabledTexture(base .. "-Disabled")
 	button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 	return button
-end
-
--- The master wheel's page: a row for each wheel it can have (yours too),
--- ticked while it's on it, with arrows to move it round the ring, then its
--- preview.
-local function MasterPage(kit, info)
-	local canvas, content = kit.CreateScrollPage(true)
-	local text = Top(kit, content, info)
-	-- (Not indented a step more, to keep the change small; the same below.)
-	local function MakeBody()
-	local keyLabel = KeyRow(kit, content, text, info.action)
-	local header = kit.Header(content, L["Wheels on it"], keyLabel, -24)
-	local rows = {} -- by key (made as each wheel first shows up)
-	local preview = Preview(content, L[info.label])
-	local usual -- the Usual order button
-
-	local function Move(key, by)
-		local list = ns.MasterWheelOrder()
-		for i, item in ipairs(list) do
-			if item.choice.key == key and list[i + by] then
-				list[i], list[i + by] = list[i + by], list[i]
-				break
-			end
-		end
-		ns.SetMasterWheelOrder(list)
-		refreshMaster()
-	end
-
-	local function Row(key)
-		local row = CreateFrame("Frame", nil, content)
-		row:SetSize(320, ROW)
-		local check = kit.Check(row, nil, "", nil, function(value)
-			SetOnMaster(key, value)
-			refreshMaster()
-		end)
-		check:SetPoint("LEFT", 26, 0)
-		check.Refresh = function(self) self:SetChecked(IsOnMaster(key)) end
-		row.icon = row:CreateTexture(nil, "ARTWORK")
-		row.icon:SetSize(20, 20)
-		row.icon:SetPoint("LEFT", 0, 0)
-		row.up, row.down = Arrow(row, "Up"), Arrow(row, "Down")
-		row.down:SetPoint("RIGHT", 0, 0)
-		row.up:SetPoint("RIGHT", row.down, "LEFT", -2, 0)
-		kit.Tooltip(row.up, L["Earlier around the wheel (the first is at the top)."])
-		kit.Tooltip(row.down, L["Later around the wheel."])
-		row.up:SetScript("OnClick", function() Move(key, -1) end)
-		row.down:SetScript("OnClick", function() Move(key, 1) end)
-		row.check, row.label = check, check.Text or check.text
-		return row
-	end
-
-	usual = PanelButton(content)
-	usual:SetSize(140, 22)
-	usual:SetText(L["Usual order"])
-	kit.Tooltip(usual, L["Every wheel back on the master wheel, in their usual order (your own wheels " ..
-		"off it)."])
-	usual:SetScript("OnClick", function()
-		ns.SetMasterWheelOrder(nil)
-		refreshMaster()
-	end)
-
-	refreshMaster = function()
-		local list = ns.MasterWheelOrder()
-		local last, listed = header, {}
-		for i, item in ipairs(list) do
-			local choice = item.choice
-			local row = rows[choice.key] or Row(choice.key)
-			rows[choice.key] = row
-			listed[choice.key] = true
-			-- (A wheel of your own may have a new name or icon.)
-			row.label:SetText(L[choice.label])
-			row.icon:SetTexture(choice.icon)
-			if choice.trim then
-				row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-			else
-				row.icon:SetTexCoord(0, 1, 0, 1)
-			end
-			row:ClearAllPoints()
-			row:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -8 - (i - 1) * ROW)
-			row.check:Refresh()
-			row.up:SetEnabled(i > 1)
-			row.down:SetEnabled(i < #list)
-			row:Show()
-			last = row
-		end
-		-- (A wheel of yours that's been deleted.)
-		for key, row in pairs(rows) do
-			if not listed[key] then
-				row:Hide()
-			end
-		end
-		usual:ClearAllPoints()
-		usual:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
-		preview:ClearAllPoints()
-		preview:SetPoint("TOPLEFT", usual, "BOTTOMLEFT", 0, -20)
-		preview:SetEntries(info.Entries())
-		kit.Refresh() -- (the other pages' "On the master wheel" ticks)
-	end
-	-- (The wheel's laid out again after a fight if changed in one; its
-	-- preview shows the settings meanwhile.)
-	local entries = info.Entries
-	info.Entries = function()
-		if InCombatLockdown() then
-			local list = {}
-			for _, item in ipairs(ns.MasterWheelOrder()) do
-				if item.on then
-					list[#list + 1] = { label = L[item.choice.label], icon = item.choice.icon,
-						trim = item.choice.trim, color = item.choice.color }
-				end
-			end
-			return list
-		end
-		return entries()
-	end
-	Finish(kit, canvas, content, refreshMaster)
-	end
-	Register(kit, canvas, info, MakeBody)
 end
 
 -- A command's box: a few lines' room in a dark well, a click anywhere on it
@@ -470,27 +285,20 @@ local function CommandBox(parent, width)
 	return well
 end
 
--- A square icon button: gold edge when it's the one picked.
+-- A square icon button.
 local function IconTile(parent, size)
 	local tile = CreateFrame("Button", nil, parent)
 	tile:SetSize(size, size)
-	tile.border = tile:CreateTexture(nil, "BACKGROUND")
-	tile.border:SetAllPoints()
-	tile.border:SetColorTexture(0.45, 0.38, 0.2, 1)
-	local bg = tile:CreateTexture(nil, "BORDER")
-	bg:SetPoint("TOPLEFT", 1, -1)
-	bg:SetPoint("BOTTOMRIGHT", -1, 1)
-	bg:SetColorTexture(0.06, 0.05, 0.04, 0.95)
+	local border = tile:CreateTexture(nil, "BACKGROUND")
+	border:SetAllPoints()
+	border:SetColorTexture(0.29, 0.29, 0.31, 1)
 	tile.icon = tile:CreateTexture(nil, "ARTWORK")
-	tile.icon:SetPoint("TOPLEFT", 2, -2)
-	tile.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+	tile.icon:SetPoint("TOPLEFT", 1, -1)
+	tile.icon:SetPoint("BOTTOMRIGHT", -1, 1)
 	tile.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	local hl = tile:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints(tile.icon)
 	hl:SetColorTexture(1, 1, 1, 0.15)
-	function tile:SetPicked(picked)
-		self.border:SetColorTexture(picked and 1 or 0.45, picked and 0.82 or 0.38, picked and 0 or 0.2, 1)
-	end
 	return tile
 end
 
@@ -499,9 +307,10 @@ end
 -- of a fight. It isn't in the settings window, as a secure button in it
 -- would make the window's frames protected, and they couldn't move or hide
 -- in a fight. It goes as the cursor leaves it (a secure snippet, so in a
--- fight too). Made with the first page that has Test buttons.
+-- fight too). Made at the first hover of a Test button out of one.
 local tester
 local function CoverWith(button, command)
+	if InCombatLockdown() then return end
 	if not tester then
 		tester = CreateFrame("Button", "CinematicWheelTestButton", UIParent,
 			"SecureActionButtonTemplate, SecureHandlerEnterLeaveTemplate")
@@ -524,7 +333,6 @@ local function CoverWith(button, command)
 			GameTooltip:Hide()
 		end)
 	end
-	if InCombatLockdown() then return end
 	local scale = button:GetEffectiveScale() / UIParent:GetEffectiveScale()
 	local left, bottom = button:GetLeft(), button:GetBottom()
 	if not left then return end
@@ -539,29 +347,12 @@ local function HideTester()
 	if tester and not InCombatLockdown() then tester:Hide() end
 end
 
--- The icon picker: every icon the game has, and a box to find one by name
--- (IconBrowser.lua). onPick(key, file).
-local function SearchPicker(_, canvas, onPick)
-	return ns.IconBrowser(canvas, onPick)
-end
-
--- The rows of a wheel's icons, each its icon, name and command, a Test
--- button, arrows to move it and a delete, then Add an icon. Under anchor
--- (column names first). hooks: Slots() (the list, live: made if need be),
--- Max() (how many it can have), Edited() (typed in: saved, not on the wheel
--- yet), Commit() (put on the wheel, and the page laid out again). The page's
--- picker calls editor:SetIcon(i, file) for slot i.
-local function SlotEditor(kit, parent, anchor, picker, hooks)
+-- Icons of the player's own on a wheel, two lines each: icon, name, its place and a delete; then its command and Test.
+-- hooks: Slots() (the list, live), Edited() (typed in: saved, not on the wheel yet), Commit() (put on the wheel, the page
+-- laid out again), Pick(owner, icon, set) (the icon browser).
+local function SlotEditor(kit, parent, hooks)
 	local editor = { rows = {} }
-	local COLUMNS = { { L["Icon"], 0 }, { L["Name"], 48 }, { L["Command"], 172 } }
-	for _, column in ipairs(COLUMNS) do
-		local label = kit.Label(parent, "GameFontNormalSmall", column[1])
-		label:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", column[2], -8)
-	end
-
-	local function Slot(i)
-		return hooks.Slots()[i]
-	end
+	local function Slot(i) return hooks.Slots()[i] end
 	local function Move(i, by)
 		local slots = hooks.Slots()
 		if slots[i] and slots[i + by] then
@@ -569,23 +360,26 @@ local function SlotEditor(kit, parent, anchor, picker, hooks)
 			hooks.Commit()
 		end
 	end
-
 	local function Row(i)
 		local row = CreateFrame("Frame", nil, parent)
-		row:SetSize(580, SLOT_ROW)
-		row:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -26 - (i - 1) * SLOT_ROW)
-		local icon = IconTile(row, 32)
-		icon:SetPoint("TOPLEFT", 0, 0)
+		row:SetSize(parent:GetWidth(), SLOT_H)
+		local icon = IconTile(row, 26)
+		icon:SetPoint("TOPLEFT", SUB_X, -5)
 		kit.Tooltip(icon, L["Click to pick its icon."])
 		icon:SetScript("OnClick", function(self)
 			local slot = Slot(i)
-			if slot then picker:Open(self, i, slot.icon) end
+			if slot then
+				hooks.Pick(self, slot.icon, function(file)
+					slot.icon = file
+					hooks.Commit()
+				end)
+			end
 		end)
 		local label = InputBox(row)
-		label:SetSize(120, 22)
+		label:SetSize(130, 20)
 		label:SetAutoFocus(false)
 		label:SetMaxLetters(40)
-		label:SetPoint("TOPLEFT", 48, -5)
+		label:SetPoint("TOPLEFT", 68, -8)
 		kit.Tooltip(label, L["The name shown in the wheel's middle when you point at it."])
 		label:SetScript("OnTextChanged", function(self, userInput)
 			local slot = Slot(i)
@@ -597,8 +391,28 @@ local function SlotEditor(kit, parent, anchor, picker, hooks)
 		label:SetScript("OnEnterPressed", label.ClearFocus)
 		label:SetScript("OnEscapePressed", label.ClearFocus)
 		label:SetScript("OnEditFocusLost", hooks.Commit)
-		local command = CommandBox(row, 250)
-		command:SetPoint("TOPLEFT", 172, 0)
+		row.up, row.down = Arrow(row, "Up"), Arrow(row, "Down")
+		row.up:SetPoint("TOPLEFT", 212, -7)
+		row.down:SetPoint("LEFT", row.up, "RIGHT", 2, 0)
+		row.up:SetScript("OnClick", function() Move(i, -1) end)
+		row.down:SetScript("OnClick", function() Move(i, 1) end)
+		kit.Tooltip(row.up, L["Earlier around the wheel (the first is at the top)."])
+		kit.Tooltip(row.down, L["Later around the wheel."])
+		local remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
+		if ns.SkinClose then ns.SkinClose(remove) end
+		remove:SetSize(20, 20)
+		remove:ClearAllPoints()
+		remove:SetPoint("TOPRIGHT", -12, -8)
+		kit.Tooltip(remove, L["Takes this icon off the wheel."])
+		remove:SetScript("OnClick", function()
+			local slots = hooks.Slots()
+			if slots[i] then
+				table.remove(slots, i)
+				hooks.Commit()
+			end
+		end)
+		local command = CommandBox(row, 180)
+		command:SetPoint("TOPLEFT", 62, -32)
 		kit.Tooltip(command, L["The slash commands this runs, one per line."])
 		command.box:SetScript("OnTextChanged", function(self, userInput)
 			local slot = Slot(i)
@@ -610,62 +424,19 @@ local function SlotEditor(kit, parent, anchor, picker, hooks)
 		command.box:SetScript("OnEditFocusLost", hooks.Commit)
 		-- Test: runs its command now, as a pick would (through the tester above).
 		local test = PanelButton(row)
-		test:SetSize(52, 22)
-		test:SetPoint("TOPLEFT", 430, -5)
+		test:SetSize(60, 22)
+		test:SetPoint("TOPRIGHT", -12, -40)
 		test:SetText(L["Test"])
 		test:HookScript("OnEnter", function(self)
 			local slot = Slot(i)
 			if slot then CoverWith(self, slot.command) end
 		end)
-		row.up, row.down = Arrow(row, "Up"), Arrow(row, "Down")
-		row.up:SetPoint("TOPLEFT", 488, -5)
-		row.down:SetPoint("LEFT", row.up, "RIGHT", 2, 0)
-		row.up:SetScript("OnClick", function() Move(i, -1) end)
-		row.down:SetScript("OnClick", function() Move(i, 1) end)
-		kit.Tooltip(row.up, L["Earlier around the wheel (the first is at the top)."])
-		kit.Tooltip(row.down, L["Later around the wheel."])
-		local remove = CreateFrame("Button", nil, row)
-		remove:SetSize(20, 20)
-		remove:SetPoint("LEFT", row.down, "RIGHT", 6, 0)
-		remove:SetNormalTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
-		remove:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-		kit.Tooltip(remove, L["Takes this icon off the wheel."])
-		remove:SetScript("OnClick", function()
-			local slots = hooks.Slots()
-			if slots[i] then
-				table.remove(slots, i)
-				hooks.Commit()
-			end
-		end)
-		row.icon, row.label, row.command, row.test = icon, label, command, test
+		row.icon, row.label, row.command, row.test, row.remove = icon, label, command, test, remove
 		return row
 	end
-
-	local add = PanelButton(parent)
-	add:SetSize(120, 22)
-	add:SetText(L["Add an icon"])
-	kit.Tooltip(add, L["Adds an icon to the wheel, for a command of its own."])
-	add:SetScript("OnClick", function()
-		local slots = hooks.Slots()
-		if #slots < hooks.Max() then
-			slots[#slots + 1] = { label = "", icon = ns.CUSTOM_WHEEL_DEFAULT_ICON, command = "" }
-			hooks.Commit()
-		end
-	end)
-	editor.add = add
-
-	function editor:SetIcon(i, file)
-		local slot = Slot(i)
-		if slot then
-			slot.icon = file
-			hooks.Commit()
-		end
-	end
-
-	-- Lays the rows out for the list as it is now.
-	function editor:Refresh()
-		local slots = hooks.Slots()
-		local rows = self.rows
+	-- Lays the rows out for the list as it is now, from y down: how far down they end.
+	function editor.Lay(y)
+		local slots, rows = hooks.Slots(), editor.rows
 		for i = 1, math.max(#slots, #rows) do
 			local slot, row = slots[i], rows[i]
 			if slot and not row then
@@ -673,13 +444,12 @@ local function SlotEditor(kit, parent, anchor, picker, hooks)
 				rows[i] = row
 			end
 			if slot then
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", 0, -y)
+				y = y + SLOT_H
 				row.icon.icon:SetTexture(slot.icon or ns.CUSTOM_WHEEL_DEFAULT_ICON)
-				if not row.label:HasFocus() then
-					row.label:SetText(slot.label or "")
-				end
-				if not row.command.box:HasFocus() then
-					row.command.box:SetText(slot.command or "")
-				end
+				if not row.label:HasFocus() then row.label:SetText(slot.label or "") end
+				if not row.command.box:HasFocus() then row.command.box:SetText(slot.command or "") end
 				row.test:SetEnabled(not InCombatLockdown())
 				row.up:SetEnabled(i > 1)
 				row.down:SetEnabled(i < #slots)
@@ -688,10 +458,7 @@ local function SlotEditor(kit, parent, anchor, picker, hooks)
 				row:Hide()
 			end
 		end
-		add:ClearAllPoints()
-		add:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -26 - #slots * SLOT_ROW - 4)
-		add:SetEnabled(#slots < hooks.Max())
-		return #slots
+		return y
 	end
 	return editor
 end
@@ -860,7 +627,7 @@ local function ShowExport(data)
 	window.text = ns.ExportWheel(data)
 	window.title:SetText(L["Share %s"]:format(data.name))
 	window.hint:SetText(L["Press Ctrl+C to copy this, then paste it wherever your friends will see it. They add " ..
-		"it with Import a wheel on their Your wheels page."])
+		"it with Import on their Wheels page."])
 	window.reviewWell:Hide()
 	window.accept:Hide()
 	window.selectAll:Show()
@@ -885,340 +652,395 @@ local function ShowImport(onAdded)
 	window.box:SetFocus()
 end
 
--- A built-in wheel's page; on the marker, ground marker and vision wheels'
--- (info.extras), a section for icons of the player's own on it too.
-local function WheelPage(kit, info)
-	local canvas, content = kit.CreateScrollPage(true)
-	local text = Top(kit, content, info)
-	local function MakeBody()
-	local keyLabel = KeyRow(kit, content, text, info.action)
-	local onMaster = kit.Check(content, nil, L["On the master wheel"],
-		L["Puts this wheel's icon on the master wheel."],
-		function(value)
-			SetOnMaster(info.key, value)
-			if refreshMaster then refreshMaster() end
-		end)
-	onMaster.noSettingId = true -- (each wheel's own: no one setting for /cine find)
-	onMaster:SetPoint("TOPLEFT", keyLabel, "BOTTOMLEFT", -2, -12)
-	onMaster.Refresh = function(self) self:SetChecked(IsOnMaster(info.key)) end
-	local preview = Preview(content, L[info.label])
-	local RefreshPage, editor, picker
-	-- The Menu wheel's gamepad look, where the game has its art (Forever).
-	local under, padLook = onMaster, nil
-	if info.key == "menu" and C_Texture and C_Texture.GetAtlasInfo
-		and C_Texture.GetAtlasInfo("gamepad-radial-menu-wheelbg") then
-		padLook = kit.Check(content, "menuWheelPad", L["Gamepad menu look"],
-			L["The gamepad menu's art and pages (mouse wheel)."])
-		padLook:SetPoint("TOPLEFT", onMaster, "BOTTOMLEFT", 0, -4)
-		padLook:HookScript("OnClick", function() RefreshPage() end)
-		under = padLook
+-- The view (UI/SettingsPage.lua's: view.body, view.Rec) ---------------------------------------------
+function ns.MakeWheelsView(view, page, kit)
+	local body, canvas = view.body, view.canvas
+	local Link = ns.SettingsKit.Link
+	local P = ns.CardPage(kit, canvas, body, { tab = page, on = function() return true end })
+	for _, each in ipairs(SWITCHES) do
+		view.Rec(each[1])
+		kit.RecordKey(body, each[2])
 	end
-	local dirty
+	-- (body's settings from here on: the Menu wheel's, the last above.)
 
-	if info.extras then
-		local header = kit.Header(content, L["Your icons on it"], onMaster, -18)
-		header:SetPoint("TOPLEFT", onMaster, "BOTTOMLEFT", 2, -18)
-		local note = kit.Label(content, "GameFontHighlightSmall", "")
-		note:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -6)
-		note:SetWidth(560)
-		local function Commit()
-			dirty = false
-			ns.ApplyWheelExtras(info.key)
-			RefreshPage()
-		end
-		picker = SearchPicker(kit, canvas, function(key, file)
-			editor:SetIcon(key, file)
-		end)
-		editor = SlotEditor(kit, content, note, picker, {
-			Slots = function() return ns.WheelExtras(info.key, true) end,
-			Max = function() return ns.WheelExtrasRoom(info.key) end,
-			Edited = function() dirty = true end,
-			Commit = Commit,
-		})
-		RefreshPage = function()
-			note:SetText(L["Icons of your own, after the wheel's own: each runs a command, as on your own " ..
-				"wheels. Room for %d. The same for all your characters."]:format(ns.WheelExtrasRoom(info.key)))
-			editor:Refresh()
-			preview:ClearAllPoints()
-			preview:SetPoint("TOPLEFT", editor.add, "BOTTOMLEFT", 0, -20)
-			preview:SetEntries(info.Entries())
-			if kit.FitContentHeight then kit.FitContentHeight(content) end
-		end
-	else
-		preview:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 2, -16)
-		RefreshPage = function()
-			if padLook then padLook:Refresh() end
-			preview:SetEntries(info.Entries())
-		end
-	end
-	Finish(kit, canvas, content, RefreshPage, function()
-		if picker then picker:Hide() end
-		HideTester()
-		if dirty then
-			dirty = false
-			ns.ApplyWheelExtras(info.key)
-		end
+	local card = P.Card()
+	local two = CreateFrame("Frame", nil, card.host)
+	local width = ns.CARD_WIDTH - 8 - LEFT_W - 4
+	local ring = Ring(two)
+	local line = two:CreateTexture(nil, "ARTWORK")
+	line:SetColorTexture(1, 1, 1, 0.07)
+	line:SetWidth(1)
+	line:SetPoint("TOPLEFT", LEFT_W, 0)
+	line:SetPoint("BOTTOMLEFT", LEFT_W, 0)
+	local right = CreateFrame("Frame", nil, two)
+	right:SetPoint("TOPLEFT", LEFT_W + 4, 0)
+	right:SetSize(width, 1)
+	local open -- the opened wheel's key
+	local rows, dirty = {}, {}
+	local picked
+	local picker = ns.IconBrowser(canvas, function(_, file)
+		if picked then picked(file) end
 	end)
+	local function Pick(owner, icon, set)
+		picked = set
+		picker:Open(owner, 1, icon)
 	end
-	Register(kit, canvas, info, MakeBody)
-end
 
--- Your wheels: New wheel and Import a wheel, a row of the ones you've made,
--- and the one picked from it: its name, icon, key, master wheel tick, Share
--- and Delete, then a row for each icon on it, and its preview. Changes are
--- saved as you type, and put on the wheel as you leave a box.
-local function YourWheelsPage(kit, info)
-	local canvas, content = kit.CreateScrollPage(true)
-	local text = Top(kit, content, info)
-	local function MakeBody()
-	local MAX, MAX_SLOTS = ns.CUSTOM_WHEEL_MAX, ns.CUSTOM_WHEEL_SLOTS
-	local DEFAULT_ICON = ns.CUSTOM_WHEEL_DEFAULT_ICON
-	local selected -- the wheel being edited
-	local dirty    -- changed since it was last put on the wheel
-	local RefreshPage
-
-	-- Puts what's changed on the wheel (and its key's name and the master wheel).
-	local function Apply()
-		if selected and dirty then
-			dirty = false
-			ns.ApplyCustomWheel(selected)
+	-- A key's button: gray while the wheel's own switch keeps its key from opening it (IsOn above).
+	local none = "|cff808080" .. L["Not set"] .. "|r"
+	local function KeyButton(parent, Action, switch, label)
+		local button = kit.CreateKeybindButton(parent, Action(), 1)
+		button:SetSize(ns.SettingsKit.KEY_W, 22)
+		button.searchLabel = label
+		function button.Words(key)
+			if not key then return none end
+			return ns.GetDB()[switch] and key or "|cff808080" .. key .. "|r"
 		end
-	end
-	local function Select(data)
-		Apply()
-		selected = data
-		RefreshPage()
-	end
-
-	-- A button for each template, then Import a wheel.
-	local newButtons, previous = {}, nil
-	local function TopButton(label, tip, width, onClick)
-		local button = PanelButton(content)
-		button:SetSize(width, 22)
-		button:SetText(label)
-		kit.Tooltip(button, tip)
-		if previous then
-			button:SetPoint("LEFT", previous, "RIGHT", 8, 0)
-		else
-			button:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -14)
+		function button.afterBind()
+			KeySet(Action(), switch)
+			P.Layout()
+			kit.RefreshKeybinds()
+			kit.Refresh()
 		end
-		button:SetScript("OnClick", onClick)
-		newButtons[#newButtons + 1] = button
-		previous = button
 		return button
 	end
-	for _, template in ipairs(ns.CUSTOM_WHEEL_TEMPLATES or {}) do
-		TopButton(L[template.button], L[template.tip], 120, function()
-			Apply()
-			local data = ns.NewCustomWheel(template)
-			if data then
-				Select(data)
-			else
-				ns.Print(L["You have %d wheels already: delete one to make another."]:format(MAX))
+	local masterKey = KeyButton(two, function() return MASTER end, "wheelMasterOn", L["Master Wheel"])
+
+	local function Open(key)
+		open = open ~= key and key or nil
+		kit.StopListening()
+		picker:Hide()
+		P.Layout()
+		kit.RefreshKeybinds()
+		kit.Refresh()
+	end
+	-- What was typed, put on its wheel.
+	local function Apply(key)
+		if not dirty[key] then return end
+		dirty[key] = nil
+		local data = CustomOf(key)
+		if data then ns.ApplyCustomWheel(data) elseif WHEELS[key] then ns.ApplyWheelExtras(key) end
+	end
+
+	-- What a wheel opens: its lines, made the first time.
+	local function MakeSub(row)
+		local key, info = row.key, WHEELS[row.key]
+		local mine = info == nil
+		local sub = CreateFrame("Frame", nil, right)
+		sub:SetSize(width, 1)
+		sub:Hide()
+		sub.searchAlways = true
+		sub.openSection = function() if open ~= key then Open(key) end end
+		local function Line(label)
+			local each = CreateFrame("Frame", nil, sub)
+			each:SetSize(width, ROW_H)
+			each.hair = P.Hair(each, SUB_X)
+			each.label, each.list, each.opensOff = label, { open = nil }, true
+			each.edges = { top = each, bottom = each, left = each, right = each }
+			each.text = P.Text(each, "GameFontHighlight", label, "LEFT", SUB_X)
+			return each
+		end
+		local function Commit()
+			dirty[key] = true
+			Apply(key)
+			P.Layout()
+		end
+		local keyLine = Line(L["Own key"])
+		P.Fit(keyLine.text, SUB_AT - SUB_X - 6)
+		sub.key = KeyButton(keyLine, function() return ActionOf(row.choice) end, row.choice.switch, L["Own key"])
+		sub.key:SetPoint("LEFT", SUB_AT, 0)
+		local name, pad, foot, editor
+		if mine then
+			name = Line(L["Name"])
+			P.Fit(name.text, SUB_AT - SUB_X - 6)
+			local icon = IconTile(name, 22)
+			icon:SetPoint("LEFT", SUB_AT, 0)
+			kit.Tooltip(icon, L["The wheel's icon; click to pick another."])
+			icon:SetScript("OnClick", function(self)
+				local data = CustomOf(key)
+				if not data then return end
+				Pick(self, data.icon, function(file)
+					data.icon = file
+					Commit()
+				end)
+			end)
+			local box = InputBox(name)
+			box:SetSize(width - SUB_AT - 22 - 28, 20)
+			box:SetAutoFocus(false)
+			box:SetMaxLetters(40)
+			box:SetPoint("LEFT", icon, "RIGHT", 12, 0)
+			kit.Tooltip(box, L["Shown in the wheel's middle, on the master wheel and in the game's key bindings."])
+			box:SetScript("OnTextChanged", function(self, userInput)
+				local data, words = CustomOf(key), self:GetText():match("^%s*(.-)%s*$")
+				if userInput and data and words ~= "" then
+					data.name = words
+					dirty[key] = true
+				end
+			end)
+			box:SetScript("OnEnterPressed", box.ClearFocus)
+			box:SetScript("OnEscapePressed", box.ClearFocus)
+			box:SetScript("OnEditFocusLost", function(self)
+				Apply(key)
+				local data = CustomOf(key)
+				if data then self:SetText(data.name) end
+				P.Layout()
+			end)
+			sub.icon, sub.name = icon, box
+		elseif key == "menu" and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("gamepad-radial-menu-wheelbg") then
+			-- (The Menu wheel's gamepad look, where the game has its art: Forever.)
+			pad = Line(L["Gamepad menu look"])
+			P.Fit(pad.text, width - SUB_X - 80)
+			pad.switch = P.Switch(pad, { key = "menuWheelPad", tip = L["The gamepad menu's art and pages (mouse wheel)."] })
+		end
+		local place = Line(L["Place"])
+		sub.up, sub.down = Arrow(place, "Up"), Arrow(place, "Down")
+		sub.down:SetPoint("RIGHT", -32, 0)
+		sub.up:SetPoint("RIGHT", sub.down, "LEFT", -2, 0)
+		kit.Tooltip(sub.up, L["Earlier around the wheel (the first is at the top)."])
+		kit.Tooltip(sub.down, L["Later around the wheel."])
+		local function Move(by)
+			local list = ns.MasterWheelOrder()
+			for i, item in ipairs(list) do
+				if item.choice.key == key and list[i + by] then
+					list[i], list[i + by] = list[i + by], list[i]
+					break
+				end
 			end
-		end)
-	end
-	TopButton(L["Import a wheel"], L["Add a wheel someone shared with you."], 140, function()
-		Apply()
-		ShowImport(Select)
-	end)
-	local firstNew = newButtons[1]
-
-	-- The row of your wheels.
-	local tiles = {}
-	local empty = kit.Label(content, "GameFontDisable", L["You haven't made a wheel yet."])
-	empty:SetPoint("TOPLEFT", firstNew, "BOTTOMLEFT", 0, -16)
-	local function Tile(i)
-		local tile = IconTile(content, TILE)
-		tile:SetPoint("TOPLEFT", firstNew, "BOTTOMLEFT", (i - 1) * (TILE + 6), -12)
-		tile:SetScript("OnClick", function(self) Select(self.data) end)
-		tile:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-			GameTooltip:SetText(self.data.name, 1, 0.82, 0)
-			GameTooltip:Show()
-		end)
-		tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		return tile
-	end
-
-	-- The wheel picked.
-	local editorFrame = CreateFrame("Frame", nil, content)
-	editorFrame:SetPoint("TOPLEFT", firstNew, "BOTTOMLEFT", 0, -12 - TILE - 18)
-	editorFrame:SetSize(580, 10)
-
-	local slotEditor
-	local picker = SearchPicker(kit, canvas, function(key, file)
-		if not selected then return end
-		if key == 0 then
-			selected.icon = file
-			dirty = true
-			Apply()
-			RefreshPage()
-		else
-			slotEditor:SetIcon(key, file)
+			ns.SetMasterWheelOrder(list)
+			P.Layout()
 		end
-	end)
-
-	local wheelIcon = IconTile(editorFrame, TILE)
-	wheelIcon:SetPoint("TOPLEFT", 0, 0)
-	kit.Tooltip(wheelIcon, L["The wheel's icon; click to pick another."])
-	wheelIcon:SetScript("OnClick", function(self)
-		picker:Open(self, 0, selected and selected.icon)
-	end)
-	local nameLabel = kit.Label(editorFrame, "GameFontHighlight", L["Name"])
-	nameLabel:SetPoint("LEFT", wheelIcon, "RIGHT", 12, 0)
-	local nameBox = InputBox(editorFrame)
-	nameBox:SetSize(180, 22)
-	nameBox:SetAutoFocus(false)
-	nameBox:SetMaxLetters(40)
-	nameBox:SetPoint("LEFT", nameLabel, "RIGHT", 12, 0)
-	kit.Tooltip(nameBox, L["Shown in the wheel's middle, on the master wheel and in the game's key bindings."])
-	nameBox:SetScript("OnTextChanged", function(self, userInput)
-		local name = self:GetText():match("^%s*(.-)%s*$")
-		if userInput and selected and name ~= "" then
-			selected.name = name
-			dirty = true
+		sub.up:SetScript("OnClick", function() Move(-1) end)
+		sub.down:SetScript("OnClick", function() Move(1) end)
+		if mine or info.extras then
+			local function Slots()
+				if not mine then return ns.WheelExtras(key, true) end
+				local data = CustomOf(key)
+				return data and data.slots or {}
+			end
+			local function Room() return mine and ns.CUSTOM_WHEEL_SLOTS or ns.WheelExtrasRoom(key) end
+			editor = SlotEditor(kit, sub, { Slots = Slots, Edited = function() dirty[key] = true end, Commit = Commit, Pick = Pick })
+			foot = Line("")
+			sub.add = Link(kit, foot, "+ " .. L["Add an icon"], L["An icon of your own on this wheel, for a command."], function()
+				local slots = Slots()
+				if #slots >= Room() then return end
+				slots[#slots + 1] = { label = "", icon = ns.CUSTOM_WHEEL_DEFAULT_ICON, command = "" }
+				Commit()
+			end)
+			sub.add:SetPoint("LEFT", SUB_X, 0)
+			if mine then
+				sub.delete = Link(kit, foot, L["Delete"], L["Deletes this wheel, and takes its keys off."], function()
+					local data = CustomOf(key)
+					if data then ns.ShowPopup("CINEMATIC_WHEEL_DELETE", data.name, nil, data) end
+				end)
+				sub.delete:SetPoint("RIGHT", -14, 0)
+				sub.share = Link(kit, foot, L["Share"], L["A line of text to copy and paste to friends, who add it with Import."], function()
+					Apply(key)
+					local data = CustomOf(key)
+					if data then ShowExport(data) end
+				end)
+				sub.share:SetPoint("RIGHT", sub.delete, "LEFT", -14, 0)
+			end
+			function foot.Full() return #Slots() >= Room() end
+			sub.editor = editor
 		end
+		-- Laid out for the wheel as it is now: its height.
+		function sub.Lay(item, i, count)
+			local y = 0
+			local function Put(each, shown)
+				if not each then return end
+				each:SetShown(shown)
+				if not shown then return end
+				each:ClearAllPoints()
+				each:SetPoint("TOPLEFT", 0, -y)
+				y = y + ROW_H
+			end
+			sub.key.action = ActionOf(item.choice)
+			Put(keyLine, true)
+			Put(name, true)
+			if name then
+				local data = CustomOf(key)
+				sub.icon.icon:SetTexture(data and data.icon or ns.CUSTOM_WHEEL_DEFAULT_ICON)
+				if data and not sub.name:HasFocus() then sub.name:SetText(data.name) end
+			end
+			Put(pad, true)
+			Put(place, IsOn(item))
+			sub.up:SetEnabled(i > 1)
+			sub.down:SetEnabled(i < count)
+			if editor then
+				y = editor.Lay(y)
+				sub.add:SetShown(not foot.Full())
+				Put(foot, mine or not foot.Full())
+			end
+			return y + 6
+		end
+		return sub
+	end
+
+	local function MakeRow(key)
+		local row = CreateFrame("Button", nil, right)
+		row:SetSize(width, ROW_H)
+		row.key, row.list, row.opensOff = key, { open = nil }, true
+		row.edges = { top = row, bottom = row, left = row, right = row }
+		row.hair = P.Hair(row, 10)
+		row.opened = row:CreateTexture(nil, "BACKGROUND")
+		row.opened:SetAllPoints()
+		row.opened:SetColorTexture(1, 0.82, 0, 0.07)
+		local over = row:CreateTexture(nil, "HIGHLIGHT")
+		over:SetAllPoints()
+		over:SetColorTexture(1, 1, 1, 0.04)
+		row.icon = row:CreateTexture(nil, "ARTWORK")
+		row.icon:SetSize(20, 20)
+		row.icon:SetPoint("LEFT", 10, 0)
+		row.text = P.Text(row, "GameFontHighlight", "", "LEFT", 40)
+		row.text:SetJustifyH("LEFT")
+		row.chev = P.Text(row, "GameFontNormal", ">", "RIGHT", -14)
+		row.switch = P.Switch(row, { tip = L["On the Master Wheel."],
+			get = function()
+				for _, item in ipairs(ns.MasterWheelOrder()) do
+					if item.choice.key == key then return IsOn(item) end
+				end
+			end,
+			set = function(on)
+				SetOn(key, on)
+				kit.RefreshKeybinds() -- (its key's, gray till now)
+			end })
+		row.switch.noSettingId = true -- (each wheel's own: no one setting for /cine find)
+		row:SetScript("OnClick", function() Open(key) end)
+		return row
+	end
+
+	-- The foot: a wheel of your own, or one shared with you.
+	local foot = CreateFrame("Frame", nil, right)
+	foot:SetSize(width, ROW_H)
+	P.Hair(foot, 10)
+	local function Added(data)
+		local key = "custom" .. data.pool
+		SetOn(key, true)
+		open = nil
+		Open(key)
+		local sub = rows[key] and rows[key].sub
+		if sub then
+			sub.name:SetFocus()
+			sub.name:HighlightText()
+		end
+	end
+	local new = Link(kit, foot, "+ " .. L["New wheel"], L["A wheel of your own: each icon runs a command."], function()
+		local data = ns.NewCustomWheel(ns.CUSTOM_WHEEL_TEMPLATES[1])
+		if data then Added(data) end
 	end)
-	nameBox:SetScript("OnEnterPressed", nameBox.ClearFocus)
-	nameBox:SetScript("OnEscapePressed", nameBox.ClearFocus)
-	nameBox:SetScript("OnEditFocusLost", function(self)
-		Apply()
-		if selected then self:SetText(selected.name) end
-		RefreshPage()
-	end)
+	new:SetPoint("LEFT", 12, 0)
+	local import = Link(kit, foot, L["Import"], L["Add a wheel someone shared with you."], function() ShowImport(Added) end)
+	import:SetPoint("RIGHT", -14, 0)
 
 	StaticPopupDialogs.CINEMATIC_WHEEL_DELETE = {
 		text = L["Delete the wheel %s?"],
 		button1 = YES, button2 = NO,
 		OnAccept = function(_, data)
+			dirty["custom" .. data.pool] = nil
+			open = nil
 			ns.DeleteCustomWheel(data)
-			if selected == data then
-				selected, dirty = nil, false
-			end
-			RefreshPage()
-			if refreshMaster then refreshMaster() end
+			P.Layout()
+			kit.Refresh()
 		end,
 		timeout = 0, whileDead = true, hideOnEscape = true,
 	}
-	local delete = PanelButton(editorFrame)
-	delete:SetSize(100, 22)
-	delete:SetText(L["Delete wheel"])
-	delete:SetPoint("TOPRIGHT", editorFrame, "TOPRIGHT", -20, -7)
-	kit.Tooltip(delete, L["Deletes this wheel, and takes its keys off."])
-	delete:SetScript("OnClick", function()
-		if selected then
-			ns.ShowPopup("CINEMATIC_WHEEL_DELETE", selected.name, nil, selected)
-		end
-	end)
-	local shareButton = PanelButton(editorFrame)
-	shareButton:SetSize(100, 22)
-	shareButton:SetText(L["Share wheel"])
-	shareButton:SetPoint("RIGHT", delete, "LEFT", -8, 0)
-	kit.Tooltip(shareButton, L["A line of text to copy and paste to friends, who add it with Import a wheel."])
-	shareButton:SetScript("OnClick", function()
-		Apply()
-		if selected then ShowExport(selected) end
-	end)
 
-	local keyLabel, firstKey, secondKey = KeyRow(kit, editorFrame, wheelIcon,
-		"CLICK CinematicCustomWheel1Button:LeftButton", -14)
-	local onMaster = kit.Check(editorFrame, nil, L["On the master wheel"],
-		L["Puts this wheel's icon on the master wheel."],
-		function(value)
-			if not selected then return end
-			SetOnMaster("custom" .. selected.pool, value)
-			if refreshMaster then refreshMaster() end
-		end)
-	onMaster.noSettingId = true -- (each wheel's own: no one setting for /cine find)
-	onMaster:SetPoint("TOPLEFT", keyLabel, "BOTTOMLEFT", -2, -12)
-	onMaster.Refresh = function(self)
-		self:SetChecked(selected and IsOnMaster("custom" .. selected.pool) or false)
+	function two.fit()
+		local list, y, listed = ns.MasterWheelOrder(), 0, {}
+		local shown -- (the opened one's)
+		for i, item in ipairs(list) do
+			local choice = item.choice
+			local key = choice.key
+			local row = rows[key] or MakeRow(key)
+			rows[key], listed[key], row.choice = row, true, choice
+			local name = NameOf(choice)
+			row.label, row.switch.searchLabel = name, name
+			if row.named ~= name then -- (a long one: smaller letters)
+				row.named = name
+				row.text:SetFontObject("GameFontHighlight")
+				row.text:SetWidth(0)
+				row.text:SetText(name)
+				P.Fit(row.text, width - 40 - 80)
+			end
+			row.icon:SetTexture(choice.icon)
+			local edge = choice.trim and 0.07 or 0
+			row.icon:SetTexCoord(edge, 1 - edge, edge, 1 - edge)
+			row.hair:SetShown(i > 1)
+			row.opened:SetShown(open == key)
+			row.chev:SetText(open == key and "v" or ">")
+			row.switch:Refresh()
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", 0, -y)
+			row:Show()
+			y = y + ROW_H
+			-- (The Menu wheel's made at once: it has a setting to find.)
+			if open == key or key == "menu" then row.sub = row.sub or MakeSub(row) end
+			if open == key then
+				shown = choice
+				row.sub:ClearAllPoints()
+				row.sub:SetPoint("TOPLEFT", 0, -y)
+				row.sub:Show()
+				local tall = row.sub.Lay(item, i, #list)
+				row.sub:SetHeight(tall)
+				y = y + tall
+			elseif row.sub then
+				row.sub:Hide()
+				Apply(key)
+			end
+		end
+		for key, row in pairs(rows) do -- (one of yours that's been deleted)
+			if not listed[key] then
+				row:Hide()
+				if row.sub then row.sub:Hide() end
+			end
+		end
+		local room = #ns.CustomWheels() < ns.CUSTOM_WHEEL_MAX
+		foot:SetShown(room)
+		if room then
+			foot:ClearAllPoints()
+			foot:SetPoint("TOPLEFT", 0, -y)
+			y = y + ROW_H
+		end
+		right:SetHeight(y)
+
+		-- The ring: the opened wheel's, or the master wheel's with its key under it.
+		local entries = {}
+		if shown then
+			local info, data = WHEELS[shown.key], CustomOf(shown.key)
+			entries = info and info.Entries() or data and ns.CustomWheelEntries(data) or entries
+		else
+			for _, item in ipairs(list) do
+				if IsOn(item) then
+					entries[#entries + 1] = { label = NameOf(item.choice), icon = item.choice.icon, trim = item.choice.trim,
+						color = item.choice.color }
+				end
+			end
+		end
+		ring:SetEntries(entries, shown and NameOf(shown) or L["Master Wheel"])
+		local scale = ring:GetScale()
+		ring:ClearAllPoints()
+		ring:SetPoint("TOP", two, "TOPLEFT", LEFT_W / 2 / scale, -6 / scale)
+		local tall = 6 + ring:GetHeight() * scale + 8
+		masterKey:SetShown(shown == nil)
+		masterKey:ClearAllPoints()
+		masterKey:SetPoint("TOP", two, "TOPLEFT", LEFT_W / 2, -tall)
+		if not shown then tall = tall + 22 + 8 end
+		return math.max(y, tall)
 	end
+	card:Part(two)
 
-	local header = kit.Header(editorFrame, L["Icons on it"], onMaster, -18)
-	header:SetPoint("TOPLEFT", onMaster, "BOTTOMLEFT", 2, -18)
-	slotEditor = SlotEditor(kit, editorFrame, header, picker, {
-		Slots = function() return selected and selected.slots or {} end,
-		Max = function() return MAX_SLOTS end,
-		Edited = function() dirty = true end,
-		Commit = function()
-			dirty = true
-			Apply()
-			RefreshPage()
-		end,
-	})
-
-	local preview = Preview(content, "")
-
-	RefreshPage = function()
-		local list = ns.CustomWheels()
-		local found = false
-		for _, data in ipairs(list) do
-			found = found or data == selected
-		end
-		if not found then
-			selected, dirty = list[1], false
-		end
-		for i = 1, math.max(#list, #tiles) do
-			local data, tile = list[i], tiles[i]
-			if data and not tile then
-				tile = Tile(i)
-				tiles[i] = tile
-			end
-			if data then
-				tile.data = data
-				tile.icon:SetTexture(data.icon or DEFAULT_ICON)
-				tile:SetPicked(data == selected)
-				tile:Show()
-			elseif tile then
-				tile:Hide()
-			end
-		end
-		for _, button in ipairs(newButtons) do
-			button:SetEnabled(#list < MAX)
-		end
-		empty:SetShown(#list == 0)
-		editorFrame:SetShown(selected ~= nil)
-		preview:SetShown(selected ~= nil)
-		if selected then
-			wheelIcon.icon:SetTexture(selected.icon or DEFAULT_ICON)
-			if not nameBox:HasFocus() then
-				nameBox:SetText(selected.name)
-			end
-			local action = ns.CustomWheelAction(selected)
-			firstKey.action, secondKey.action = action, action
-			kit.RefreshKeybinds()
-			onMaster:Refresh()
-			local count = slotEditor:Refresh()
-			-- (The editor's height: down to Add an icon, for the page's scroll.)
-			editorFrame:SetHeight(TILE + 120 + count * SLOT_ROW + 30)
-			preview:ClearAllPoints()
-			preview:SetPoint("TOPLEFT", slotEditor.add, "BOTTOMLEFT", 0, -20)
-			preview:SetTitle(selected.name)
-			preview:SetEntries(ns.CustomWheelEntries(selected))
-		end
-		if kit.FitContentHeight then kit.FitContentHeight(content) end
+	-- (A link: that wheel's lines open; to Wheels itself, none.)
+	function view.OpenRow(key)
+		if open ~= key and (key == nil or rows[key]) then Open(key) end
 	end
-	Finish(kit, canvas, content, RefreshPage, function()
+	view:HookScript("OnHide", function()
 		picker:Hide()
 		HideTester()
-		Apply()
+		for key in pairs(rows) do Apply(key) end
 	end)
-	end
-	Register(kit, canvas, info, MakeBody)
-end
-
--- (Options.lua, once the language is known, with the helpers it shares.)
-function ns.CreateWheelsPanels(kit)
-	for _, info in ipairs(WHEELS) do
-		if info.key == "master" then
-			MasterPage(kit, info)
-		elseif info.key == "yours" then
-			YourWheelsPage(kit, info)
-		elseif info.key ~= "world" or ns.hasWorldMarkerWheel then
-			WheelPage(kit, info)
-		end
-	end
+	P.wheels = { rows = rows, ring = ring, key = masterKey, new = new, import = import, Open = Open } -- (the tests')
+	P.Done("Wheels")
+	ns.SettingsKit.WatchKeys(kit, view, P)
+	return P
 end
 end) -- (ns.Module "qol")

@@ -3,7 +3,7 @@
 --   python -I Tools/offline/run.py Tools/offline/qoltickersmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/qoltickersmatrix.lua forever --base <ref>
 -- reload-key: the Reload button and key (QoL/Reload.lua). Show a Reload button
--- ticked or not, its page on or off, the Keybinds tab with the Reload key on
+-- ticked or not, the Keybinds tab with the Reload key on
 -- or off. After a second (the change seen), two more pass. Each cell: whether
 -- the button shows, and how often the key's binding was read in those two
 -- seconds (Forever: the key is ours there; retail has no key of ours).
@@ -72,12 +72,11 @@ Matrix.Run({
 	fixed = { client = client },
 	dims = {
 		{ "tick", { "on", "off" } },
-		{ "page", { "on", "off" } },
 		{ "keytab", { "on", "off" } },
 	},
 	cell = function(c)
 		local tabKey = ns.KeybindTabKey and ns.KeybindTabKey("CINEMATIC_RELOAD")
-		db.handleQuality, db.reloadButton = c.page == "on", c.tick == "on"
+		db.reloadButton = c.tick == "on"
 		if tabKey then db[tabKey] = c.keytab == "on" end
 		Second()
 		bindingReads = 0
@@ -90,7 +89,7 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "button=hidden reads=no" },
-		{ "tick=on page=on", "button=shown reads=no" },
+		{ "tick=on", "button=shown reads=no" },
 	},
 })
 Matrix.Run({

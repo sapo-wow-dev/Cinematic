@@ -348,6 +348,7 @@ local function MakeHome(view, page, kit, Go)
 		return n > 0 and L["%d set"]:format(n) or L["None set"], true
 	end })
 	keys.searchFormerPage = true
+	local function HelpersIn() return ns.ModuleWanted("qol") end
 	local parts = ns.UnloadedParts()
 	ns.unloadedButtons = {}
 	if #parts > 0 then
@@ -372,6 +373,22 @@ local function MakeHome(view, page, kit, Go)
 		for _, button in ipairs(loads) do button.minWidth = widest end
 		function view.ShowLeftOut() P.Open(left, true) end
 	end
+	-- Quality of Life: a part of its own (Modules.lua), in or out from the next reload; till then a "Reload" by its switch
+	-- brings the reload box back. (Here since 2026-12-28; a hub in the left list before.)
+	local helpers = card:Line(L["Quality of Life"], { go = function() Go("qol") end,
+		goWhen = function() return HelpersIn() and ns.ModuleLoaded("qol") end,
+		switch = { label = L["Quality of Life"], get = HelpersIn, set = function() ns.FlipLoadPart("qol") end,
+			tip = L["Helpers for windows, gear, chat, fishing and your class, and the wheels."] .. " " .. L["Needs a reload."] },
+		button = function(row)
+			local reload = Link(kit, row, L["Reload"], L["Takes effect after a reload."], function() ns.AskModulesReload() end)
+			reload:SetPoint("RIGHT", row, "RIGHT", -86, 0)
+			reload:SetFrameLevel(row:GetFrameLevel() + 2)
+			reload.searchSkip = true
+			function reload.Wanted() return HelpersIn() ~= ns.ModuleLoaded("qol") end
+			return reload
+		end })
+	helpers.switch.noSettingId = true -- (the account's, not a profile setting)
+	P.helpers = helpers
 
 	local more = P.More()
 	local mini = more:Line(L["Minimap button"], { opens = true, switch = { key = "minimapButton",
@@ -661,6 +678,7 @@ local function KeySlots(kit, row, action)
 	hooksecurefunc(second, "SetText", Place) -- (after the first's, each time the keys are read)
 	Place()
 end
+ns.SettingsKit = { Link = Link, Row = Row, KEY_W = KEY_W } -- (UI/QolPage.lua's, and its two views')
 
 local function MemberNames(group)
 	local names = {}
@@ -929,7 +947,8 @@ function ns.MakeSettingsTab(host, page, canvas, open, general)
 		if canvas.scroll then canvas.scroll:SetVerticalScroll(0) end
 		if ns.PadRescan then ns.PadRescan() end -- (the gamepad cursor's list: another view's buttons, Skin.lua)
 	end
-	local function View(name, title)
+	-- (over: the view its "<" goes back to, { name, title }: Settings itself with none.)
+	local function View(name, title, over)
 		local view = CreateFrame("Frame", nil, host)
 		view:SetPoint("TOPLEFT")
 		view:SetSize(WIDTH, 1)
@@ -940,7 +959,8 @@ function ns.MakeSettingsTab(host, page, canvas, open, general)
 		local top = 0
 		if title then
 			top = 32
-			local back = Link(base, view, "< " .. L["Settings"], nil, function() Go("home") end, "GameFontNormal")
+			local back = Link(base, view, "< " .. (over and over[2] or L["Settings"]), nil,
+				function() Go(over and over[1] or "home") end, "GameFontNormal")
 			back:SetPoint("TOPLEFT", 2, 0)
 			back.searchSkip = true
 			local head = view:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
@@ -977,6 +997,22 @@ function ns.MakeSettingsTab(host, page, canvas, open, general)
 				if GENERAL[key] then return base.RecordKey(general, key) end
 				return base.RecordKey(parent, key)
 			end }, { __index = base })
+		-- What's made next counts as the settings of a page of this name (Quality of Life's, from when each was a page:
+		-- the profile parts look them up by it), not Settings'. "..." > Reset page on this view resets just those.
+		local recs = {}
+		function view.Rec(page_, section)
+			local rec = recs[page_]
+			if not rec then
+				rec = CreateFrame("Frame")
+				rec:Hide()
+				rec.pageName = page_
+				if view.lastRec then view.lastRec.alsoResets = rec else view.rec = rec end
+				view.lastRec, recs[page_] = rec, rec
+			end
+			body.recordAs = rec
+			if section then base.SetSection(rec, section) end
+			return rec
+		end
 		tab.views[name] = view
 		return view
 	end
@@ -991,6 +1027,31 @@ function ns.MakeSettingsTab(host, page, canvas, open, general)
 	-- (Made as each first shows, or ahead at a quiet moment, as the pages are.)
 	ns.MakeProfilesBody = ns.LazyPageBody(profile, "Profiles", function() Made(profile, MakeProfiles(profile, page, profile.kit)) end)
 	ns.MakeKeybindsBody = ns.LazyPageBody(keys, "Keybinds", function() Made(keys, MakeKeybinds(keys, page, keys.kit)) end)
+	-- Quality of Life (UI/QolPage.lua), and the Keyboard Map and the wheels, each a view under it.
+	local make = {}
+	if ns.ModuleLoaded("qol") and ns.MakeQolView then
+		local under = { "qol", L["Quality of Life"] }
+		local function Lazy(name, title, over, Build)
+			local view = View(name, title, over)
+			make[name] = ns.LazyPageBody(view, title, function() Made(view, Build(view, page, view.kit, Go)) end)
+		end
+		Lazy("qol", L["Quality of Life"], nil, ns.MakeQolView)
+		if ns.MakeKeyboardMapView then Lazy("map", L["Keyboard Map"], under, ns.MakeKeyboardMapView) end
+		if ns.MakeWheelsView then Lazy("wheels", L["Wheels"], under, ns.MakeWheelsView) end
+	end
+	-- (One of its old pages asked for, ns.OpenOptions: its view, its row open. Left out: Settings, where its switch is.)
+	function canvas.showQol(name)
+		open()
+		local place = ns.QOL_PAGES[name]
+		local view = place and tab.views[place.view]
+		if not (view and make[place.view]("a link")) then return Go("home") end
+		Go(place.view)
+		if view.OpenRow then view.OpenRow(place.row) end
+	end
+	-- (What "..." > Reset page resets here: a view's own settings, else the page's.)
+	function tab.Resets()
+		return shown and shown.rec and ns.Flag(host:IsVisible()) and shown.rec or nil
+	end
 	Show("home")
 	function canvas.showProfiles()
 		open()

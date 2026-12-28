@@ -1374,7 +1374,6 @@ ns.TestKit.Define({
 					tostring(C_CVar.GetCVar("enableFloatingCombatText")), tostring(live())))
 			end
 			r:Set("calmTime", 1)
-			r:Set("handleQuality", true)
 			r:Set("hideCombatText", false)
 			if not ns.IsCineModeOn() then Cinematic_ToggleCineMode() end
 			r:Sleep(2)

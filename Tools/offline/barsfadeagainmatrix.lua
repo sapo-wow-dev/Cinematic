@@ -77,7 +77,7 @@ for _, key in ipairs(ns.HANDLE_SWITCHES) do db[key] = true end
 db.cineShow = db.cineShow or {}
 db.cineShow.mainbar, db.cineShow.bottomleft = false, false
 db.hiddenAlpha = 0
-db.dragPanels, db.handleQuality, db.centerPanels = false, false, false
+db.dragPanels, db.centerPanels = false, false
 db.panelSpots, db.rollSpot, db.speechBehindX, db.speechBehindY = nil, nil, nil, nil
 ns.BumpSettings()
 ns.BuildManagedList()

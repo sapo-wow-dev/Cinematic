@@ -375,7 +375,8 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, os.getenv("CINE_TOC") o
 	rawset(_G, "BLACK_LISTED_MESSAGE_TYPES", {})
 	rawset(_G, "UIErrorsFrame", CreateFrame("Frame", "UIErrorsFrame", UIParent))
 	rawset(_G.UIErrorsFrame, "SetMessageTypeEnabled", function() end)
-	if state.lang then rawset(_G, "CinematicDB", { language = state.lang == "long" and "enUS" or state.lang }) end
+	-- (Quality of Life loaded: a new install starts without it, and its views went unchecked. 2026-12-28.)
+	rawset(_G, "CinematicDB", { loadQoL = true, language = state.lang and (state.lang == "long" and "enUS" or state.lang) or nil })
 	MakeWindow()
 	MakeSettings(w.Stub)
 end)
@@ -1385,6 +1386,42 @@ local function SettingsViews(page, entry)
 	At("Keybinds > More")
 	ns.DeleteKeyGroup(#ns.KeyGroups())
 	K.moreKeys.more:Click()
+	-- Quality of Life, each line opened; the Keyboard Map; the wheels, each opened, one of yours made.
+	if tab.views.qol then
+		for _, key in ipairs({ "handleFishing", "handleHunter", "handleDruid", "keyboardMap", "fishVolume", "fishGamepadCast",
+			"loginZoom", "chatHistory", "centerPanels", "dragPanels", "petUnhappyShow" }) do db[key] = true end
+		ns.SetWheelsOn(true)
+		page.canvas.showQol("Quality Settings")
+		At("Quality of Life")
+		local function Lines(from, name)
+			for _, card in ipairs(from.cards) do
+				for _, row in ipairs(card.lines) do
+					if row.sub and row.label then
+						from.Open(row, true)
+						At(name .. " > " .. row.label)
+						from.Open(row, false)
+					end
+				end
+			end
+		end
+		Lines(tab.views.qol.P, "Quality of Life")
+		page.canvas.showQol("Keyboard Map")
+		At("Keyboard Map")
+		Lines(tab.views.map.P, "Keyboard Map")
+		page.canvas.showQol("Wheels")
+		At("Wheels")
+		local W = tab.views.wheels.P.wheels
+		for _, key in ipairs({ "menu", "marker" }) do
+			W.rows[key]:Click()
+			At("Wheels > " .. key)
+		end
+		W.new:Click()
+		local mine = ns.CustomWheels()[#ns.CustomWheels()]
+		W.rows["custom" .. mine.pool].sub.add:Click()
+		At("Wheels > yours")
+		W.Open("custom" .. mine.pool)
+		ns.DeleteCustomWheel(mine)
+	end
 	for key in pairs(db) do if type(db[key]) ~= "table" and was[key] == nil then db[key] = nil end end
 	for key, value in pairs(was) do db[key] = value end
 	ns.OpenCineModeSettings()

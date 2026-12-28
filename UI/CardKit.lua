@@ -425,7 +425,8 @@ function ns.CardPage(kit, canvas, content, spec)
 	-- when = function() shown at all end, opensWhen = function() it has something to open now end, button = function(row) one of its own, with .Wanted() end, at = true: it starts where the others' controls do,
 	-- dot = true: room for a dot before its name (row.dot); wide = true: its value may be as long as the room it has, in
 	-- its own colors, its switch between it and the arrow; opensOff: it opens with its switch off too (UI/ShowKit.lua).
-	-- go = function(row) end: a click on it leads elsewhere (a view of the page's) }. A line that opens has .sub, the list under it.
+	-- go = function(row) end: a click on it leads elsewhere (a view of the page's); goWhen = function() it does now end }.
+	-- A line that opens has .sub, the list under it.
 	function Methods.Line(list, label, o)
 		if ns.PageBuildStep then ns.PageBuildStep() end -- (a settings page made ahead: may stop here till the next frame)
 		o = o or {}
@@ -436,7 +437,8 @@ function ns.CardPage(kit, canvas, content, spec)
 		local lit = o.when and list.owner or row
 		row.edges = { top = lit, bottom = lit, left = lit, right = lit }
 		-- (Two deep, a line under a line under a line: a step further in.)
-		local deep = list.under and list.owner.list.under and 16 or 0
+		-- (inner = true: the same, for a line that's there only with the switch over it on.)
+		local deep = list.under and (o.inner or list.owner.list.under) and 16 or 0
 		row.hair = Hair(row, list.under and SUB_X + deep or 10)
 		local x = list.under and SUB_X + deep or NAME_X
 		if o.dot then
@@ -464,9 +466,10 @@ function ns.CardPage(kit, canvas, content, spec)
 			row.chev = Text(row, "GameFontNormal", ">", "RIGHT", -14)
 			row:SetScript("OnEnter", function(self) self.over:SetShown(self.chev:IsShown()) end)
 			row:SetScript("OnLeave", function(self) self.over:Hide() end)
+			row.goWhen = o.goWhen
 			row:SetScript("OnClick", function(self)
-				if o.go then return o.go(self) end
 				if not self.chev:IsShown() then return end
+				if o.go then return o.go(self) end
 				P.Open(self, list.open ~= self)
 			end)
 			if o.opens then row.sub = List(CreateFrame("Frame", nil, list.host), row) end
@@ -548,6 +551,7 @@ function ns.CardPage(kit, canvas, content, spec)
 					local c = gold and GOLD or GRAY
 					row.value:SetTextColor(c[1], c[2], c[3])
 				end
+				if row.goWhen then row.chev:SetShown(row.goWhen() and true or false) end
 				if row.sub then
 					local can = not row.opensWhen or (row.opensWhen() and true or false)
 					if not can and list.open == row then list.open = nil end

@@ -263,7 +263,7 @@ ns.TestKit.Define({
 	-- a reload: the queue runs it last, Q.Order.)
 	leavesPartsOut = true,
 	settings = { "styleGeneral", "visualEffects", "cameraModes", "handleFrames", "handlePlates", "handleNames",
-		"handleQuality", "handleTooltips", "mouseover", "handleCooldowns" },
+		"handleTooltips", "mouseover", "handleCooldowns" },
 	cvars = { "farclip", "horizonStart", "Sound_MusicVolume", "weatherDensity",
 		"enableFloatingCombatText", "test_cameraOverShoulder", "CameraKeepCharacterCentered" },
 	-- (The fixes' files, from the cards' Code lines: their errors are this test's.)
@@ -860,18 +860,18 @@ ns.TestKit.Define({
 		end },
 		-- 8 ---------------------------------------------------------------
 		{ key = "qol", title = "Quality of life: XP text, wheel keys, Campfire and Hunter watches", run = function(r)
-			-- C17: the XP bar's "(N left)" goes with the page.
+			-- C17: the XP bar's "(N left)" goes with its switch.
 			if ns.RefreshXpLeft then
-				Apply(r, { { "handleQuality", true }, { "xpLeft", true } }, 1)
+				Apply(r, { { "xpLeft", true } }, 1)
 				local on = XpLeftShown()
-				Apply(r, { { "handleQuality", false } }, 1)
+				Apply(r, { { "xpLeft", false } }, 1)
 				local off = XpLeftShown()
 				if on == 0 then
 					r:Skip("C17 the XP text: needs XP to earn and the bar's words shown (none with \"left\" seen)")
 				else
-					r:Verdict(off == 0, ("C17 Quality of life off: the XP bar's \"left\" words gone (%d -> %d)"):format(on, off))
+					r:Verdict(off == 0, ("C17 XP left off: the XP bar's \"left\" words gone (%d -> %d)"):format(on, off))
 				end
-				PutBackKeys(r, { "handleQuality", "xpLeft" }, 1)
+				PutBackKeys(r, { "xpLeft" }, 1)
 			end
 			-- wheel-key-tab: the Wheels' key tab off: the menu wheel's key off.
 			local wheel = _G.CinematicMenuWheel
@@ -923,7 +923,7 @@ ns.TestKit.Define({
 		-- 9 ---------------------------------------------------------------
 		{ key = "alloff", title = "every page and part switch off at once", run = function(r)
 			local keys = { "styleGeneral", "visualEffects", "cameraModes", "handleFrames", "handleAddonFrames", "handleGamepad",
-				"handlePlates", "handleNames", "handleQuality", "handleHunter", "handleFishing",
+				"handlePlates", "handleNames", "handleHunter", "handleFishing",
 				"handleTooltips", "mouseover" }
 			for _, key in ipairs(VISION_PAGES) do keys[#keys + 1] = key end
 			local changes = {}
@@ -964,8 +964,6 @@ ns.TestKit.Define({
 			end
 			data.history = lines
 			data.historyOn = ns.Setting("chatHistory") and true or false
-			-- (B3: the Quality of life page off for one login keeps the history.)
-			r:Set("handleQuality", false)
 			local out = {}
 			for _, part in ipairs(PARTS) do
 				if ns.ModuleLoaded(part) then
@@ -1011,7 +1009,7 @@ ns.TestKit.Define({
 				end
 				-- cameras-out-pages / B2: Cameras left out.
 				if out.cameras then
-					r:Verdict(ns.settingsCanvases and ns.settingsCanvases["Fishing"] == nil, "cameras-out-pages: no Fishing page")
+					r:Verdict(ns.HasOptionsPage("Fishing") == false, "cameras-out-pages: no Fishing line")
 					r:Verdict(ns.MasterOff("cameraModes") and not ns.Setting("cameraModes") and not ns.PageOn("cameraModes"),
 						"gate-machinery Cameras out: Enable Cameras reads off by every gate")
 					if next(data.shoulder or {}) then
@@ -1068,7 +1066,7 @@ ns.TestKit.Define({
 				for _, window in pairs(ns.chardb and ns.chardb.chatHistory or {}) do
 					if type(window) == "table" then lines = lines + #window end
 				end
-				r:Verdict(lines >= data.history, ("B3 Quality of life off for a login: chat history kept (%d lines, %d before)")
+				r:Verdict(lines >= data.history, ("B3 chat history kept over the reloads (%d lines, %d before)")
 					:format(lines, data.history))
 			else
 				r:Skip("B3 chat history through a login with the page off: needs Keep chat history on with lines saved")

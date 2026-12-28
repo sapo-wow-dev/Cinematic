@@ -53,7 +53,7 @@ local uiHub = ns.settingsCanvases and ns.settingsCanvases.Nameplates and ns.sett
 uiHub = uiHub and uiHub:GetParent()
 local bar = uiHub and uiHub.pageBar
 Check(bar ~= nil, "the Interface hub has its top line")
-for _, hub in ipairs({ "UI Manager", "Visions", "Style", "Camera", "Quality of life" }) do
+for _, hub in ipairs({ "UI Manager", "Visions", "Style", "Camera" }) do
 	local shown = 0
 	for _, icon in ipairs(ns.HubIcons(hub)) do
 		if icon.frame:IsShown() then shown = shown + 1 end
@@ -79,7 +79,7 @@ if bar then
 	Check(bar.crumbs[2].step.here and not bar.crumbs[2].step.hub and bar.pageText == bar.crumbs[2].text,
 		"on it, its step is the page shown, not a link")
 	-- (Every area the same, from its last page: a page opened from Auto Cams has a step back to it, then the area's.)
-	for _, hub in ipairs({ "Camera", "Visions", "Atmosphere", "Quality of life", "Help" }) do
+	for _, hub in ipairs({ "Camera", "Visions", "Atmosphere", "Help" }) do
 		local icons = ns.HubIcons(hub)
 		Open(icons[#icons].name)
 		local canvas = ns.settingsCanvases[icons[#icons].name]
@@ -123,8 +123,7 @@ if bar then
 	if lost then lost(bar.box) end
 	Check(not bar.box:IsShown() and bar.more:IsShown(), "empty, losing focus: shut")
 	-- A part's General page: its Unload in the menu, then "Undo unload", then back.
-	for hub, part in pairs({ Visions = "Visions", Camera = "Cameras", Atmosphere = "Atmosphere", ["Quality of life"] = "Quality of Life",
-		Style = "Style" }) do
+	for hub, part in pairs({ Visions = "Visions", Camera = "Cameras", Atmosphere = "Atmosphere", Style = "Style" }) do
 		for _, icon in ipairs(ns.HubIcons(hub)) do
 			local canvas = ns.settingsCanvases[icon.name]
 			local key = canvas and canvas.content and canvas.content.loadPart
@@ -345,30 +344,14 @@ for _, canvas in pairs(ns.settingsCanvases or {}) do
 end
 Check(themeLink == nil, "the Cinematic page has no Theme button")
 
--- Quality of Life (2026-12-05): Wheels a band of it, its own hub (a second
--- line in the left list) gone; the old name Wheels opens the Master Wheel. The
--- Hunter page only on hunters (WoW Forever: none on retail).
+-- Quality of Life and its Wheels: no hub or line of their own since 2026-12-28 (Settings > Quality of Life,
+-- qolpage.lua). Hunter helpers only on hunters (WoW Forever: none on retail).
 local hubList = ("," .. table.concat(ns.HubNames(), ",") .. ","):gsub(" ", "_")
-Check(not hubList:find(",Wheels,"), "no Wheels hub of its own: " .. hubList)
-local wheelPages = 0
-for _, icon in ipairs(ns.HubIcons("Quality of life")) do
-	if icon.band == (L["Wheels"] or "Wheels") then wheelPages = wheelPages + 1 end
-end
-Check(wheelPages >= 6, ("Quality of Life's Wheels band: %d wheel pages"):format(wheelPages))
+Check(not hubList:find(",Wheels,") and not hubList:lower():find("quality"), "no Wheels or Quality of Life hub: " .. hubList)
 Open("Wheels")
-local master = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Master wheel")
-local qolHub = master and master:GetParent()
-qolHub = qolHub and qolHub:GetParent()
-if qolHub and qolHub.pageBar then
-	qolHub.pageBar.Paint()
-	local path = Shown(qolHub.pageBar)
-	local want = ("Cinematic > %s > %s"):format(L["Quality of Life"] or "Quality of Life", L["Master Wheel"] or "Master Wheel")
-	Check(path == want, "the old name Wheels opens the Master Wheel: " .. path)
-else
-	Check(false, "the old name Wheels opens the Master Wheel: no top line")
-end
+Check(ns.settingsTab and ns.settingsTab.views.wheels:IsShown(), "the old name Wheels opens Settings' Wheels")
 local class = select(2, UnitClass("player"))
-local hunterPage = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Hunter") ~= nil
+local hunterPage = ns.QolPage("Hunter") ~= nil
 local wantHunter = client ~= "retail" and (class or "HUNTER") == "HUNTER"
 Check(hunterPage == wantHunter, ("Hunter page made %s on a %s (%s wanted)"):format(tostring(hunterPage),
 	tostring(class), tostring(wantHunter)))

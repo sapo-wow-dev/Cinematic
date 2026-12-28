@@ -2,7 +2,7 @@ local _, ns = ...
 local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("QoL/Reload.lua")
 local L = ns.L
 
--- Reloading the UI (Quality of life > General). A Reload button on the
+-- Reloading the UI (Settings > Quality of Life). A Reload button on the
 -- screen (reloadButton, off to start with), up even with the UI hidden, and
 -- a key for it (Bindings.xml: CINEMATIC_RELOAD). After a reload, what was open
 -- comes back (reloadKeepWindows): the settings window at the page you were on

@@ -5,12 +5,12 @@
 --   python -I Tools/audit.py diff Tools/offline/panelstripsmatrix.lua forever --base <ref>
 -- A drag strip made on the bags first (Drag windows on as a window opened);
 -- then Drag windows on or off, Open windows clear of your character on or
--- off, the Quality of life page on or off; then the change applied either by
--- a window opening or by the page's refresh (its switch, a profile: the new
+-- off; then the change applied either by
+-- a window opening or by the page's refresh (a switch, a profile: the new
 -- ns.RefreshPanelStrips, nothing in the old code), then another window opens.
 -- Each cell: whether that last one still rearranged the windows (a pass a
 -- frame later asked for), and whether the strip is up.
--- The rule (page off = every setting on it off, and no cost): with neither
+-- The rule (off = no cost): with neither
 -- on, a window opening does nothing, and the strip is down.
 local client = arg and arg[1] or "forever"
 local afters = 0
@@ -65,16 +65,14 @@ Matrix.Run({
 	dims = {
 		{ "drag", { "on", "off" } },
 		{ "center", { "on", "off" } },
-		{ "page", { "on", "off" } },
 		{ "by", { "window", "refresh" } },
 	},
 	cell = function(c)
-		db.handleQuality, db.dragPanels, db.centerPanels = true, true, false
+		db.dragPanels, db.centerPanels = true, false
 		ShowUIPanel() -- (the strip made, or put up again)
 		local strip = bags._children[1]
 		if not strip then return "no strip made" end
 		db.dragPanels, db.centerPanels = c.drag == "on", c.center == "on"
-		db.handleQuality = c.page == "on"
 		if c.by == "window" then
 			ShowUIPanel()
 		elseif ns.RefreshPanelStrips then
@@ -87,7 +85,7 @@ Matrix.Run({
 	end,
 	pins = {
 		{ "", "rearranged=no strip=down" },
-		{ "page=on drag=on", "rearranged=yes strip=up" },
-		{ "page=on center=on drag=off", "rearranged=yes strip=down" },
+		{ "drag=on", "rearranged=yes strip=up" },
+		{ "center=on drag=off", "rearranged=yes strip=down" },
 	},
 })

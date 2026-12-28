@@ -37,7 +37,7 @@ local HUBS = {
 	{ "UI Manager", "HUD:hud" },
 	-- (Camera: no cards since 2026-12-18, its Advanced tab went; checked below.)
 	{ "Atmosphere", "Effects" }, -- (Style: one page, no cards, since 2026-12-26, stylepage.lua)
-	{ "Visions", "Visions General" }, { "Quality of life", "General" },
+	{ "Visions", "Visions General" },
 	{ "Help", "Help" }, -- (Addons: the Interface hub's Addons band since 2026-12-09)
 }
 local made = ns.hubCardsMade or {}
@@ -385,21 +385,7 @@ do
 	end
 end
 
--- Quality of Life's General: cards only; its groups and switch on the
--- Settings page, first in the Helpers band (2026-12-06, the user).
-do
-	local qol = made["Quality of life"]
-	local first
-	for _, card in ipairs((qol or {}).cards or {}) do
-		if not first and card.entry.open ~= "General" then first = card.entry end
-	end
-	Check(first and first.open == "Quality Settings" and first.label == L["Settings"],
-		"Quality of life: Settings is the first card: " .. tostring(first and first.open))
-	local states = {}
-	for _, page in ipairs(ns.HubPageStates("Quality of life") or {}) do states[page.name] = page end
-	Check(states["Quality Settings"] and states["Quality Settings"].hasSwitch and not (states.General or {}).hasSwitch,
-		"Quality of life: the Enable Page switch is on Settings, none on General")
-end
+-- (Quality of Life has no hub since 2026-12-28: Settings > Quality of Life, qolpage.lua.)
 
 -- A dot follows its switch on Refresh (made once, not made again).
 local visions = made.Visions
@@ -447,8 +433,7 @@ if tipped then
 	tipped:GetScript("OnLeave")(tipped)
 end
 
--- A heading's right-click turns its group's pages off, then on again (as the
--- folder tabs' did, 2026-11-17): Visions General's Combat.
+-- Pages' switches: as they are, each turned on (what a test then turns off).
 local function SwitchStates(entries)
 	local list = {}
 	for _, entry in ipairs(entries) do
@@ -456,17 +441,6 @@ local function SwitchStates(entries)
 	end
 	return table.concat(list, ",")
 end
-local combatHead
-for _, head in ipairs(made["Quality of life"] and made["Quality of life"].heads or {}) do
-	local n = 0
-	for _, entry in ipairs(head.group[2]) do if ns.HasPageSwitch(entry.open) then n = n + 1 end end
-	if n > 1 and not combatHead then combatHead = head end
-end
-Check(combatHead ~= nil, "Quality of Life General: a heading over switches")
-Check(made["UI Manager"] and #made["UI Manager"].heads == 0, "Interface: no headings")
-Check(visions and #visions.heads == 0, "Visions General: no headings")
--- (Each turned on first, the way a click on its switch would: any on, the
--- right-click turns all off; all off, all on. Put back after.)
 local function AllOn(entries)
 	local was = {}
 	for _, entry in ipairs(entries) do
@@ -482,18 +456,10 @@ local function PutBack(was)
 		if not ns.PageSwitchOff(name) then ns.FlipPageSwitch(name) end
 	end
 end
-if combatHead then
-	local entries = combatHead.group[2]
-	local was = AllOn(entries)
-	local before = SwitchStates(entries)
-	combatHead:GetScript("OnClick")(combatHead, "RightButton")
-	local off = SwitchStates(entries)
-	Check(off ~= "" and not off:find("=true", 1, true), "Quality of Life General: a heading's right-click turns them all off: " .. off)
-	combatHead:GetScript("OnClick")(combatHead, "RightButton")
-	local on = SwitchStates(entries)
-	Check(on == before and not on:find("=false", 1, true), "Quality of Life General: again, all on: " .. on)
-	PutBack(was)
-end
+
+-- No hub's cards have headings (the last, Quality of Life's, went 2026-12-28).
+Check(made["UI Manager"] and #made["UI Manager"].heads == 0, "Interface: no headings")
+Check(visions and #visions.heads == 0, "Visions General: no headings")
 
 -- The Cinematic page: a list a hub tab, made the first time it's picked.
 local main = ns.settingsCanvases.CineMode
@@ -663,7 +629,7 @@ do
 	for id in pairs(ns.bandPages or {}) do ids[#ids + 1] = id end
 	Check(#ids == 1 and ids[1] == "Camera/Cameras", "groups with a page of their own: " .. table.concat(ids, ", "))
 	local asked = 0
-	for _, hub in ipairs({ "UI Manager", "Visions", "Atmosphere", "Help", "Quality of life" }) do
+	for _, hub in ipairs({ "UI Manager", "Visions", "Atmosphere", "Help" }) do
 		local count, first = {}, ns.HubIcons(hub)[1]
 		for _, icon in ipairs(ns.HubIcons(hub)) do
 			local band = icon.frame.band

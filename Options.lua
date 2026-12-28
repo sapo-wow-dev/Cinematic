@@ -3491,7 +3491,7 @@ local subpages = {}
 -- Cinematic page's Settings since 2026-12-08, no line.)
 -- (Addons: the Interface hub's Addons band since 2026-12-09, no line of its own.)
 local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style",
-	"Quality of life", "Help", "Dev" }, queue = {} } -- (Community in Help since 2026-12-05)
+	"Help", "Dev" }, queue = {} } -- (Community in Help since 2026-12-05)
 -- The parts you can leave out (Modules.lua), each with its hub's line. Left
 -- out, its line isn't made, nor any under it (bands, icons): the user,
 -- 2026-12-05, "hide unloaded sections from the left nav". Loading one takes a
@@ -3503,8 +3503,8 @@ local menu = { order = { "UI Manager", "Camera", "Atmosphere", "Visions", "Style
 -- "style should not show in the left nav when not loaded"; the Visions'
 -- looks are tabs in the Visions hub then, PageGroups.)
 ns.PART_HUBS = { { part = "visions", hub = "Visions" }, { part = "style", hub = "Style" },
-	{ part = "atmosphere", hub = "Atmosphere" }, { part = "cameras", hub = "Camera" },
-	{ part = "qol", hub = "Quality of life" } } -- (its Wheels band too)
+	{ part = "atmosphere", hub = "Atmosphere" }, { part = "cameras", hub = "Camera" } }
+	-- (Quality of Life has no hub: a row of the Cinematic page's Settings since 2026-12-28, left out or not.)
 menu.hidden = {} -- (key -> true: a line not made, a left-out part's or one under it)
 -- Hubs with no line of their own, shown inside the Cinematic page under their
 -- tab instead (menu.HubFrameInto). None since 2026-12-26: Style, the only one
@@ -3594,7 +3594,7 @@ do
 	-- while the page shown is it or one under it. The game's list: a
 	-- category's SetExpanded (the list shows it once the game makes it again). (Its names unchecked on
 	-- each client: /cine log says what it found, once.)
-	menu.parentOf, menu.fold = {}, { ["UI Manager"] = true, Visions = true, Style = true, ["Quality of life"] = true }
+	menu.parentOf, menu.fold = {}, { ["UI Manager"] = true, Visions = true, Style = true }
 	local logged
 	-- Never in a fight (2026-11-20): the list made again from our code then has
 	-- every line call the gamepad UI's cursor code, blocked in fights (Forever:
@@ -5142,27 +5142,6 @@ do
 			-- Style General's tab, in the Style hub above.)
 			{ "Vitals Style", "Interface\\Icons\\Spell_Shadow_LifeDrain02", label = "Vitals", tabOf = "Vitals Vision" },
 		} },
-		-- (Wheels: a band of its own here since 2026-12-05, the user, "do the ...
-		-- wheels band": its own hub under this one till then, a second line in
-		-- the left list. WheelsPage.lua's pages, ids kept; the master wheel first.)
-		{ name = "Quality of life", label = "Quality of Life", colors = { Helpers = { 0.3, 0.7, 0.5 },
-			Wheels = { 0.65, 0.45, 0.9 } }, pages = {
-			{ "General", "Interface\\Icons\\INV_Misc_Bag_07" },
-			-- (Settings: General's groups and switch since 2026-12-06, the user.)
-			{ "Quality Settings", "Interface\\Icons\\INV_Misc_EngGizmos_01", label = "Settings", section = "Helpers" },
-			{ "Fishing", "Interface\\Icons\\Trade_Fishing", section = "Helpers" },
-			{ "Hunter", "Interface\\Icons\\INV_Weapon_Bow_07", section = "Helpers" },
-			{ "Druid", "Interface\\Icons\\Ability_Druid_CatForm", section = "Helpers" }, -- (Druid.lua)
-			{ "Keyboard Map", "Interface\\Icons\\INV_Misc_Note_06", section = "Helpers" }, -- (KeyboardMap.lua)
-			{ "Master wheel", "Interface\\Icons\\Spell_Nature_WispSplode", label = "Master Wheel", section = "Wheels" },
-			{ "Your wheels", "Interface\\Icons\\INV_Misc_Note_01", label = "Your Wheels", section = "Wheels" },
-			{ "Camera wheel", "Interface\\Icons\\INV_Misc_Spyglass_03", label = "Camera Wheel", section = "Wheels" },
-			{ "Menu wheel", "Interface\\Icons\\INV_Misc_Gear_01", label = "Menu Wheel", section = "Wheels" },
-			{ "Marker wheel", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", label = "Marker Wheel", section = "Wheels" },
-			{ "Ground marker wheel", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6", label = "Ground Marker Wheel",
-				section = "Wheels" },
-			{ "Vision wheel", "Interface\\Icons\\Ability_EyeOfTheOwl", label = "Vision Wheel", section = "Wheels" },
-		} },
 		-- (The Addons hub: the Interface hub's Addons band since 2026-12-09.)
 		-- Help & Community (2026-12-05, the user: "combine community and help"):
 		-- where to read up and report a problem, the tools for when something
@@ -6548,9 +6527,8 @@ do
 		end
 	end
 	-- Whether a page or hub is a left-out part's: its hub, or the hub that's
-	-- under (Wheels under Quality of life), left out or its line not made.
-	-- (Quality of Life's pages aren't even made with it out: by HUBS, not by
-	-- their lines. ns.OpenOptions only: a loop over HUBS, no table made.)
+	-- under, left out or its line not made.
+	-- (ns.OpenOptions only: a loop over HUBS, no table made.)
 	function menu.PageLeftOut(name)
 		-- (A look, Style left out: in its feature's hub since 2026-12-11, a loaded one, but
 		-- made with Style, so not there; a Vision's or an effect's made with its own part.)
@@ -6620,7 +6598,16 @@ do
 		end
 		return false
 	end
+	-- (Quality of Life's old pages, rows and views of Settings now: ns.QOL_PAGES, UI/QolPage.lua. Here and below.)
 	function ns.FlipPageSwitch(name)
+		if ns.QOL_PAGES[name] then
+			local place = ns.QolPage(name)
+			if place and place.key then
+				ns.SetQolPage(place, not ns.GetDB()[place.key])
+				Refresh()
+			end
+			return
+		end
 		local tile = byName[name]
 		if tile and tile.groupSwitches then
 			-- (Off: the ones that were on kept, db.groupKept[name]; on, just
@@ -6650,6 +6637,10 @@ do
 		-- no settings yet then, so none is off. An error here stopped the
 		-- setup, Cinematic's pages missing from the left list.)
 		if not ns.GetDB() then return false end
+		if ns.QOL_PAGES[name] then
+			local place = ns.QolPage(name)
+			return place ~= nil and place.key ~= nil and not ns.GetDB()[place.key]
+		end
 		local tile = byName[name]
 		if tile and tile.groupSwitches then return not GroupOn(tile) end
 		local switch = tile and TileSwitch(tile, true)
@@ -6662,6 +6653,10 @@ do
 	end
 	-- The key of a page's switch (its icon's), or nil: none.
 	function ns.PageSwitchKey(name)
+		if ns.QOL_PAGES[name] then
+			local place = ns.QolPage(name)
+			return place and place.key
+		end
 		local tile = byName[name]
 		local switch = tile and TileSwitch(tile, true)
 		return switch and not switch.follows and switch.key or nil
@@ -6719,6 +6714,7 @@ do
 	end
 	-- Whether a page has a switch a right-click on its icon or tab flips.
 	function ns.HasPageSwitch(name)
+		if ns.QOL_PAGES[name] then return ns.PageSwitchKey(name) ~= nil end
 		local tile = byName[name]
 		if not tile then return false end
 		return (tile.groupSwitches and #tile.groupSwitches > 0) or TileSwitch(tile, true) ~= nil
@@ -6781,6 +6777,7 @@ do
 
 	-- A page's name as its icon shows it, by its English name.
 	function ns.PageLabel(name)
+		if name and ns.QOL_PAGES[name] then return L[ns.QOL_PAGES[name].label] end
 		for _, hub in ipairs(HUBS) do
 			for _, page in ipairs(hub.pages) do
 				if page[1] == name then return L[page.label or name] end
@@ -6819,6 +6816,7 @@ do
 	-- ns.SettingsIcon's links hide without it.
 	function ns.PageMade(name)
 		if ns.settingsCanvases and ns.settingsCanvases[name] then return true end
+		if ns.QOL_PAGES[name] then return ns.QolPage(name) ~= nil end
 		local tile = byName[name]
 		return tile ~= nil and tile.canvas ~= nil
 	end
@@ -6893,6 +6891,7 @@ do
 		local key = name or "Cinematic"
 		if pathCache[key] then return pathCache[key] end
 		local path = { crumbs = {}, words = {}, dev = false }
+		local place = ns.QOL_PAGES[key]
 		local function addWords(text)
 			if type(text) ~= "string" then return end
 			path.words[#path.words + 1] = text:lower()
@@ -6917,6 +6916,11 @@ do
 					path.icon = page[2] -- (its menu icon: the results window's rows)
 				end
 			end
+		end
+		if place then
+			crumb("Settings")
+			crumb("Quality of Life")
+			path.icon = place.icon
 		end
 		crumb(key, ns.PageLabel(key))
 		pathCache[key] = path
@@ -6978,6 +6982,7 @@ do
 
 	-- A hub page's icon by its English name (nil for a page with none).
 	function ns.PageIcon(name)
+		if name and ns.QOL_PAGES[name] then return ns.QOL_PAGES[name].icon end
 		for _, hub in ipairs(HUBS) do
 			for _, page in ipairs(hub.pages) do
 				if page[1] == name then
@@ -7450,6 +7455,9 @@ function PageMakers.CreateRevealPanel()
 	canvas.pageBar = menu.MakePageBar(content, searchBox, { moreParent = strip,
 		anchor = { "TOPRIGHT", content, "TOPRIGHT", SCROLLBAR_WIDTH - 8, -12 },
 		reset = function()
+			-- (A view of Settings with settings of its own, Quality of Life's: those.)
+			local view = ns.settingsTab and ns.settingsTab.Resets()
+			if view then return view end
 			return not canvas.noReset and pageKeys[content] ~= nil and content or nil
 		end, left = 16, top = -19, open = true,
 		moreTip = L["Reset this page's settings, or all of Cinematic."],
@@ -7907,6 +7915,11 @@ function PageMakers.CreateRevealPanel()
 	function ns.ShowKeybindsTab()
 		if not MakeReveal("the Keybinds tab") then return end
 		if canvas.showKeybinds then canvas.showKeybinds() end
+	end
+	-- (One of Quality of Life's old pages: its view, its row open; with it left out, Settings, where its switch is.)
+	function ns.ShowQolTab(name)
+		if not MakeReveal("Quality of Life") then return end
+		if canvas.showQol then canvas.showQol(name) end
 	end
 	-- (Favorites asked for (a link, "..." menu's Edit favorites, /cine): its tab,
 	-- the page made first.)
@@ -9048,8 +9061,8 @@ function PageMakers.CreateEffectsPanel()
 	end
 	ns.lazyControlSources[#ns.lazyControlSources + 1] = lazyPages.Add(canvas, "Effects", MakeBody)
 	canvas:Hide()
-	-- (Its own name, not "General": Quality of life has a General page. Shown as
-	-- Visual Effects in search, and General on its icon.)
+	-- (Its own name, not "General". Shown as Visual Effects
+	-- in search, and General on its icon.)
 	RegisterSubpage(canvas, "Effects", L["Visual Effects"])
 end
 
@@ -10523,278 +10536,8 @@ function PageMakers.CreateCombatPanel()
 	RegisterSubpage(canvas, L["Standard Frames"], L["HUD"])
 end
 
--- Sub-page: quality of life, small helpers grouped by section (General, ...).
--- Sections and options only for one client show only there.
-function PageMakers.CreateQualityPanel()
-	local canvas, content, title, switch
-	-- (Quality of Life left out, Modules.lua, 2026-12-05: its General, Hunter
-	-- and Druid pages aren't made; Addon Support's, the Addons hub's, is.)
-	if ns.ModuleLoaded("qol") then
-	canvas, content = CreateScrollPage()
-
-	title = Label(content, "GameFontNormalLarge", L["General"])
-	title:SetPoint("TOPLEFT", 16, -16)
-
-	local subtitle = PageIntro(content, title, L["Small helpers for getting around the world."])
-	-- Load Quality of Life (2026-12-05, Modules.lua): its top line's Load
-	-- button (ns.LoadPartButton); left out, from the next reload none of its
-	-- code runs and its pages and wheels are gone; it's loaded again from
-	-- Cinematic > Settings > Unloaded.
-	ns.LoadPartButton(content, "qol")
-	-- (Only the hub's other pages as cards since 2026-12-06, the user: "all of
-	-- this being at the bottom of this page doesnt make sense". Its groups and
-	-- its switch: the Settings page below, first in the Helpers band.)
-	local generalCanvas, generalContent, generalIntro = canvas, content, subtitle
-	lazyPages.Add(canvas, "General", function()
-		local cards = ns.HubCards(generalContent, "Quality of life", "General", 600, { compact = true })
-		if cards then cards:SetPoint("TOPLEFT", generalIntro, "BOTTOMLEFT", 0, -16) end
-		generalCanvas:SetScript("OnShow", PageShown(function()
-			Refresh()
-			if cards then cards.Refresh() end
-		end, generalContent))
-	end)
-	canvas:Hide()
-	-- (Quality of life's first page: "General" there.)
-	RegisterSubpage(canvas, "General")
-
-	-- Sub-page: Settings (id "Quality Settings"), the helpers for any
-	-- character: windows, gear and talents, chat, login, text on screen.
-	canvas, content = CreateScrollPage()
-	title = Label(content, "GameFontNormalLarge", L["Settings"])
-	title:SetPoint("TOPLEFT", 16, -16)
-	subtitle = PageIntro(content, title, L["Small changes to the game's windows, chat and text on screen."])
-	switch = PageSwitch(content, "handleQuality", L["Enable Page"],
-		L["Turns this page's helpers on or off."], subtitle, function()
-		if ns.RefreshTalentLink then ns.RefreshTalentLink() end
-		if ns.RefreshTalentCalc then ns.RefreshTalentCalc() end
-		if ns.RefreshAhDressUp then ns.RefreshAhDressUp() end
-		-- (Audit 2026-11-25: the XP bar's "(N left)" and the windows' drag strips follow it too.)
-		if ns.RefreshXpLeft then ns.RefreshXpLeft() end
-		if ns.RefreshPanelStrips then ns.RefreshPanelStrips() end
-	end)
-
-	-- (Each page's body below is made the first time the page is needed, not
-	-- at login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
-	-- step more, to keep the change small.)
-	local settingsCanvas, settingsContent, settingsSwitch = canvas, content, switch -- (the next pages reuse those)
-	lazyPages.Add(canvas, "Quality Settings", function()
-	local canvas, content, switch = settingsCanvas, settingsContent, settingsSwitch
-	local stack = Stack(switch, "check")
-	-- (Grouped 2026-11-23: was one long list.)
-	stack:Header(content, L["Windows"])
-	-- (CenterPanels.lua.)
-	local centerPanels = stack:Add(Check(content, "centerPanels", L["Open windows clear of your character"],
-		L["Moves game windows away from the left edge so your character stays in view."]), "check")
-	centerPanels:HookScript("OnClick", Refresh) -- grey out / enable the option below
-	local middle = stack:Add(Check(content, "centerPanelsMiddle", L["Dead center instead"],
-		L["Opens them in the very middle of the screen."]), "check", 24)
-	GreyUnless(middle, function(db) return db.centerPanels end)
-	stack:Add(Check(content, "dragPanels", L["Drag windows to move them"],
-		L["Lets you drag the game's windows to move them."]), "check")
-	local putBack = ns.PanelButton(content)
-	putBack:SetSize(160, 22)
-	putBack:SetText(L["Put windows back"])
-	Tooltip(putBack, L["Forget where you dragged the windows, so each opens in its usual place again."]
-		.. " " .. L["Quest Vision's list of replies and its bubble too."])
-	putBack:SetScript("OnClick", function()
-		if ns.ForgetPanelSpots then
-			ns.ForgetPanelSpots()
-		end
-	end)
-	stack:Add(putBack, "label", 24)
-	stack:Add(Check(content, "reloadKeepWindows", L["Keep windows open across a reload"],
-		L["Reopens the windows you had open after a reload."]), "check")
-	-- (AhDressUp.lua; WoW Forever only.)
-	if not ns.isRetail then
-		stack:Add(Check(content, "ahDressUp", L["Dressing room beside the Auction House"],
-			L["Ctrl+Click an auction to see it on you without the Auction House closing."],
-			function(value)
-				ns.GetDB().ahDressUp = value
-				if ns.RefreshAhDressUp then
-					ns.RefreshAhDressUp()
-				end
-			end), "check")
-	end
-	stack:Header(content, L["Gear and talents"])
-	-- (DragEquip.lua.)
-	stack:Add(Check(content, "dragEquipCharacter", L["Open the character window when dragging gear out of your bags"],
-		L["Opens the character window when you drag gear out of your bags."]
-		.. (issecretvalue and "\n\n" .. L["Off by default because it can cause harmless errors in error-catching addons."] or "")), "check")
-	-- (TalentLink.lua; WoW Forever only.)
-	if not ns.isRetail then
-		stack:Add(Check(content, "talentLink", L["Talents button when inspecting someone"],
-			L["Adds a button to view the talents of someone you inspect."],
-			function(value)
-				ns.GetDB().talentLink = value
-				if ns.RefreshTalentLink then
-					ns.RefreshTalentLink()
-				end
-			end), "check")
-		-- (TalentCalc.lua.)
-		stack:Add(Check(content, "talentCalc", L["Talent calculator button on the talents window"],
-			L["Adds a talent calculator button to your talents window to plan a build."],
-			function(value)
-				ns.GetDB().talentCalc = value
-				if ns.RefreshTalentCalc then
-					ns.RefreshTalentCalc()
-				end
-			end), "check")
-	end
-	stack:Header(content, L["Chat"])
-	-- (ChatCopy.lua.)
-	stack:Add(Check(content, "chatCopyButton", L["Copy chat button"],
-		L["Adds an icon to chat windows to copy their text."]), "check")
-	local keepChat = stack:Add(Check(content, "chatHistory", L["Keep chat history"],
-		L["Chat windows bring back their last lines after a reload or login."]), "check")
-	keepChat:HookScript("OnClick", Refresh) -- grey out / enable the option below
-	local chatTime = stack:Add(Check(content, "chatHistoryTime", L["Show the time on those lines"],
-		L["Puts the time at the start of brought-back lines."]), "check", 24)
-	GreyUnless(chatTime, function(db) return db.chatHistory end)
-	stack:Add(Check(content, "chatKeepTab", L["Keep the chat tab picked"],
-		L["The chat tab you had picked is picked again after a reload or login."]), "check")
-	stack:Header(content, L["Login and reload"])
-	-- (Camera.lua: none with Cameras left out, Modules.lua. Audit 2026-11-25: they showed, doing nothing.)
-	if ns.ModuleLoaded("cameras") then
-		local loginZoom = stack:Add(Check(content, "loginZoom", L["Reset the zoom on login and /reload"],
-			L["The camera zooms to the distance below when you log in or reload."]), "check")
-		loginZoom:HookScript("OnClick", Refresh) -- grey out / enable the slider below
-		local loginDistance = stack:Add(Slider(content, "loginZoomDistance", L["Zoom to"], 2, 39, 0.5,
-			L["%.1f yards"]), "slider", 24)
-		Tooltip(loginDistance, L["The camera distance to start at."])
-		GreyUnless(loginDistance, function(db) return db.loginZoom end)
-	end
-	-- (Reload.lua.)
-	stack:Add(Check(content, "reloadButton", L["Reload button on the screen"],
-		L["A button at the top of the screen that reloads the UI in one click."]), "check")
-	-- (AddonListAll.lua.)
-	stack:Add(Check(content, "addonListAll", L["Open the AddOns list on All"],
-		L["The game's AddOns list starts on All instead of just this character."]), "check")
-	stack:Header(content, L["Text on screen"])
-	-- (XpLeft.lua.)
-	stack:Add(Check(content, "xpLeft", L["Show XP left to level"],
-		L["Shows how much XP you still need for the next level."],
-		function(value)
-			KeyPut("xpLeft", value)
-			if ns.RefreshXpLeft then ns.RefreshXpLeft() end
-		end), "check")
-	-- (On the CineMode page until 2026-11-13.)
-	local combatText = Check(content, "hideCombatText", L["Hide combat text out of combat"],
-		L["Hides floating damage and healing numbers in CineMode out of combat."])
-	stack:Add(combatText, "check")
-
-	-- (Hide all floating text, XP too: on the Style hub's Combat Text Style
-	-- page since 2026-11-10, CombatTextStyle.lua.)
-
-	-- (Hide error messages: an Interface row and the Error Messages page since
-	-- 2026-12-11, UI/ErrorText.lua.)
-	canvas:SetScript("OnShow", PageShown(Refresh, content))
-	end)
-	canvas:Hide()
-	RegisterSubpage(canvas, "Quality Settings", L["Settings"])
-
-	-- (Not on retail, which has no ammo. Hunters only since 2026-12-05 (the
-	-- user, "do the hunter page"), as Druid's: HunterAmmo.lua only runs on
-	-- hunters. A class the game doesn't say yet keeps the page.)
-	if not ns.isRetail and (select(2, UnitClass("player")) or "HUNTER") == "HUNTER" then
-		canvas, content = CreateScrollPage()
-		title = Label(content, "GameFontNormalLarge", L["Hunter"])
-		title:SetPoint("TOPLEFT", 16, -16)
-		-- (The "?" is what the page's on/off switch is drawn beside: without it
-		-- the switch was never shown, a player's report 2026-12-15, B70.)
-		local intro = PageIntro(content, title, L["Helpers for hunters: ammo, the quiver and your pet."])
-		switch = PageSwitch(content, "handleHunter", L["Enable Page"],
-			L["Turns the Hunter helpers on or off."], intro, function()
-			-- (Audit 2026-11-25: a vendor's Fill buttons and the right-click pull follow it at once.)
-			if ns.RefreshHunterFill then ns.RefreshHunterFill() end
-			if ns.RefreshHunterPull then ns.RefreshHunterPull() end
-		end)
-		local hunterCanvas, hunterContent, hunterSwitch = canvas, content, switch
-		lazyPages.Add(canvas, "Hunter", function()
-		local canvas, content, switch = hunterCanvas, hunterContent, hunterSwitch
-		local stack = Stack(switch, "check")
-		-- (Hunter.lua: Classic Era only. WoW Forever has the game's own setting.)
-		if ns.isClassicEra then
-			stack:Add(Check(content, "hunterRightClickShot", L["Right click attack also uses Auto-shot"],
-				L["Right-clicking an enemy uses Auto Shot when it's far enough away."]), "check")
-		end
-		-- (HunterAmmo.lua.)
-		stack:Add(Check(content, "hunterAmmoSort", L["Smallest ammo stack first after Clean Up Bags"],
-			L["Moves the smallest ammo stack first after Clean Up Bags, so it's shot first."]), "check")
-		stack:Add(Check(content, "hunterQuiverFill", L["Fill quiver button at vendors"],
-			L["Adds a Fill button at vendors that fills your quiver with ammo."]), "check")
-		-- (Pet happiness, Frames.lua. Off to start with.)
-		local pet = Check(content, "petUnhappyShow", L["Show the pet frame when your pet isn't happy"],
-			L["Keeps your pet frame up while your pet isn't happy."])
-		stack:Add(pet, "check")
-		pet:HookScript("OnClick", Refresh) -- grey out / enable the option below
-		local petCam = Check(content, "petUnhappyHideInCam", L["Hide in camera modes"],
-			L["The pet frame fades with the UI while a camera mode runs."])
-		stack:Add(petCam, "check", 16)
-		GreyUnless(petCam, function(db) return db.petUnhappyShow end)
-		canvas:SetScript("OnShow", PageShown(Refresh, content))
-		end)
-		canvas:Hide()
-		RegisterSubpage(canvas, "Hunter")
-	end
-
-	-- (Druid.lua. Druids only, gated fully: the user, 2026-12-02. Druid.lua
-	-- makes ns.IsDruidPlayer only where the class may be a druid.)
-	if ns.IsDruidPlayer and ns.IsDruidPlayer() and ns.DruidBarChoices and ns.DruidButtonChoices then
-		canvas, content = CreateScrollPage()
-		title = Label(content, "GameFontNormalLarge", L["Druid"])
-		title:SetPoint("TOPLEFT", 16, -16)
-		local intro = PageIntro(content, title, L["Helpers for druids: Cat Form and Prowl."])
-		switch = PageSwitch(content, "handleDruid", L["Enable Page"],
-			L["Turns the Druid helpers on or off."], intro, function()
-			if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end
-		end)
-		-- (Built at login: druids only, and Dev/DruidProwlTest.lua reads its rows.)
-		local stack = Stack(switch, "check")
-		stack:Add(Check(content, "druidCatProwl", L["Cat Form and Prowl on one key"],
-			L["One key for Cat Form, then Prowl."], function(value)
-				ns.GetDB().druidCatProwl = value
-				if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end
-			end), "check")
-		-- (When Prowl goes, the user 2026-12-02: on letting go, or on the next
-		-- press, which never misses but always takes two.)
-		local function Remake() if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end end
-		local when = Dropdown(content, "druidProwlWhen", {
-			{ value = "up", text = L["When you let go"] },
-			{ value = "next", text = L["On your next press"] },
-		}, 160, Remake)
-		if when then
-			when.inlineName = L["Prowl"]
-			stack:Add(when, "dropdown", 24)
-			Tooltip(when, L["When you let go: held a moment, one press; a quick tap needs a second press. On your next press: always two presses."])
-			ns.druidProwlWhenRow = when -- (Dev/DruidProwlTest.lua)
-		end
-		-- (An action bar slot's keys, borrowed on druids: the same keys on every
-		-- character, the user 2026-12-02. None till picked.)
-		local function Borrow() if ns.RefreshDruidProwl then ns.RefreshDruidProwl() end end
-		local bar = Dropdown(content, "druidProwlBar", ns.DruidBarChoices, 160, Borrow)
-		if bar then
-			bar.inlineName = L["Use the key of"]
-			stack:Add(bar, "dropdown", 24)
-			Tooltip(bar, L["On druids, this action bar slot's key does Cat Form, then Prowl. Your other characters keep it as it is."])
-			local slot = Dropdown(content, "druidProwlButton", ns.DruidButtonChoices, 160, Borrow)
-			if slot then
-				slot.inlineName = L["Slot"]
-				stack:Add(slot, "dropdown", 24)
-				GreyUnless(slot, function(db) return db.druidProwlBar ~= "" end)
-			end
-			ns.druidProwlBarRow, ns.druidProwlSlotRow = bar, slot -- (Dev/DruidProwlTest.lua)
-		end
-		-- (Or a key of its own, bound here only: no Bindings.xml row, which every class would see.)
-		local prowlKey = ns.lowHealthKit.CreateKeybindButton(content, ns.DRUID_PROWL_ACTION, 1)
-		prowlKey.inlineName = L["Or its own key"]
-		stack:Add(prowlKey, "dropdown", 24)
-		ns.druidProwlKeyRow = prowlKey -- (Dev/DruidProwlTest.lua)
-		canvas:SetScript("OnShow", PageShown(Refresh, content))
-		canvas:Hide()
-		RegisterSubpage(canvas, "Druid")
-	end
-	end -- (Quality of Life's pages)
-
+-- (Quality of Life's pages were here: a view of Settings since 2026-12-28, UI/QolPage.lua.)
+function PageMakers.CreateAddonSupportPanel()
 	-- Addon Support: a section for each addon Cinematic has a rule of its own
 	-- for, shown only with that addon loaded; the page only with one of them.
 	-- (Here, not a function of its own: this file's near the 200 locals cap.)
@@ -10838,178 +10581,25 @@ function PageMakers.CreateQualityPanel()
 			if ns.AddOnWillLoad(each.addon) then have[#have + 1] = each end
 		end
 		if #have > 0 then
-			canvas, content = CreateScrollPage()
-			title = Label(content, "GameFontNormalLarge", L["Addon Support"])
+			local canvas, content = CreateScrollPage()
+			local title = Label(content, "GameFontNormalLarge", L["Addon Support"])
 			title:SetPoint("TOPLEFT", 16, -16)
 			local intro = PageIntro(content, title, L["Settings for how Cinematic works with your other addons."])
-			switch = PageSwitch(content, "handleAddonSupport", L["Enable Page"],
+			local switch = PageSwitch(content, "handleAddonSupport", L["Enable Page"],
 				L["Turns Cinematic's support for your other addons on or off."], intro, RefreshPlates)
-			local supportCanvas, supportContent, supportSwitch = canvas, content, switch
 			lazyPages.Add(canvas, "Addon Support", function()
-				local stack = Stack(supportSwitch, "check")
+				local stack = Stack(switch, "check")
 				-- (Its own icon in the Addons hub since 2026-11-17, not Addon Frames' last tab.)
 				for _, each in ipairs(have) do
-					stack:Header(supportContent, each.label)
-					each.build(supportContent, stack)
+					stack:Header(content, each.label)
+					each.build(content, stack)
 				end
-				supportCanvas:SetScript("OnShow", PageShown(Refresh, supportContent))
+				canvas:SetScript("OnShow", PageShown(Refresh, content))
 			end)
 			canvas:Hide()
 			RegisterSubpage(canvas, "Addon Support")
 		end
 	end
-end
-
--- Sub-page: fishing (casting with right-click or a gamepad button, the cast bar).
-function PageMakers.CreateFishingPanel()
-	local canvas, content = CreateScrollPage()
-
-	local title = Label(content, "GameFontNormalLarge", L["Fishing"])
-	title:SetPoint("TOPLEFT", 16, -16)
-
-	local subtitle = PageIntro(content, title,
-		L["Cast and reel in with the mouse or a gamepad, in CineMode or not."])
-
-	local switch = PageSwitch(content, "handleFishing", L["Enable Page"],
-		L["Right-click casts Fishing again and the Fishing cast bar hides, as this page says."], subtitle)
-
-	-- (Everything below is made the first time the page is needed, not at
-	-- login: lazyPages, 2026-12-03, Tools/lazy-pages-plan.md. Not indented a
-	-- step more, to keep the change small.)
-	local function MakeBody()
-	local stack = Stack(switch, "check")
-	stack:Header(content, L["Casting"])
-	stack:Add(Check(content, "hideFishingCastBar", L["Hide the Fishing cast bar"],
-		L["Hides your cast bar while you're fishing."]),
-		"check")
-	-- What casts with a pole equipped: ticks, each its own setting (Camera.lua:
-	-- right-click, the keys bound to the game's Interact with Target and Jump,
-	-- the extra mouse buttons).
-	local CAST_WITH = {
-		{ key = "fishRightClickCast", text = L["Right-click"] },
-		{ key = "fishInteractCast", text = L["Interact key"] },
-		{ key = "fishJumpCast", text = L["Jump key"] },
-		{ key = "fishMouse3Cast", text = L["Middle mouse button"] },
-		{ key = "fishMouse4Cast", text = L["Mouse button 4"] },
-		{ key = "fishMouse5Cast", text = L["Mouse button 5"] },
-	}
-	local CAST_WITH_TIP = L["With a fishing pole equipped, these cast Fishing when nothing is near."]
-	local castLabel = stack:Add(Label(content, "GameFontHighlight", L["Cast with"]), "label")
-	local okMenu, castWith = ns.MenuDropdown(content)
-	if okMenu and castWith and castWith.SetupMenu then
-		castWith:SetWidth(200)
-		-- (Found by its name and key, not the ticks it shows.)
-		castLabel.searchSkip = true
-		castWith.searchLabel = L["Cast with"]
-		castWith.searchEdges = { top = castLabel, bottom = castWith, left = castWith, right = castWith }
-		castWith:SetupMenu(function(_, root)
-			for _, choice in ipairs(CAST_WITH) do
-				root:CreateCheckbox(choice.text,
-					function()
-						local db = ns.GetDB()
-						return db ~= nil and db[choice.key] and true or false
-					end,
-					function()
-						local db = ns.GetDB()
-						db[choice.key] = not db[choice.key]
-						Refresh() -- (grey out / enable the options below)
-						return MenuResponse and MenuResponse.Refresh
-					end)
-			end
-		end)
-		if castWith.SetSelectionText then
-			castWith:SetSelectionText(function()
-				local db, ticked = ns.GetDB(), {}
-				for _, choice in ipairs(CAST_WITH) do
-					if db and db[choice.key] then ticked[#ticked + 1] = choice.text end
-				end
-				return #ticked > 0 and table.concat(ticked, ", ") or L["Off"]
-			end)
-		end
-		castWith.Refresh = function(self) self:GenerateMenu() end
-		castWith.settingKey = "fishRightClickCast" -- (its id for /cine find: the first tick's)
-		controls[#controls + 1] = castWith
-		for _, choice in ipairs(CAST_WITH) do RecordKey(content, choice.key) end
-		stack:Add(castWith, "dropdown")
-		Tooltip(castWith, CAST_WITH_TIP)
-	else
-		for _, choice in ipairs(CAST_WITH) do
-			stack:Add(Check(content, choice.key, choice.text, CAST_WITH_TIP, function(value)
-				ns.GetDB()[choice.key] = value
-				Refresh()
-			end), "check")
-		end
-	end
-	-- (They apply to the gamepad button too.)
-	local function IfRecast(db)
-		return db.fishRightClickCast or db.fishInteractCast or db.fishJumpCast
-			or db.fishMouse3Cast or db.fishMouse4Cast or db.fishMouse5Cast
-			or (C_GamePad ~= nil and db.fishGamepadCast)
-	end
-	local delay = stack:Add(Slider(content, "fishRecastDelay", L["Wait after a cast ends"], 0, 3, 0.1,
-		L["%.1f sec"]), "slider")
-	Tooltip(delay, L["How long after a cast ends before right-click casts again."])
-	GreyUnless(delay, IfRecast)
-	local missPause = stack:Add(Slider(content, "fishMissPause", L["Pause after a missed cast"], 0, 30, 1,
-		function(value) return value == 0 and L["Off"] or (L["%d sec"]):format(value) end), "slider")
-	Tooltip(missPause, L["After a failed cast, right-click goes back to normal for this long."])
-	GreyUnless(missPause, IfRecast)
-	stack:Add(Check(content, "fishRightClickReel", L["Reel in with same key/click"],
-		L["Reels in with the same click or key you cast with."]), "check")
-
-	-- Gamepad mode: a gamepad button does what right-click does.
-	if C_GamePad then
-		local padCast = stack:Add(Check(content, "fishGamepadCast", L["Gamepad: a button casts too"],
-			L["In gamepad mode, the button below casts Fishing like right-click does."]), "check")
-		padCast:HookScript("OnClick", Refresh) -- grey out / enable the button choice (and the options above)
-		local function IfPadCast(db) return db.fishGamepadCast end
-		local PAD_BUTTONS = {
-			-- (By where the button sits: pads print different letters there.)
-			{ value = "PAD3", text = L["Left face button (Xbox X)"] },
-			{ value = "PAD4", text = L["Top face button (Xbox Y)"] },
-			{ value = "PAD1", text = L["Bottom face button (Xbox A)"] },
-			{ value = "PAD2", text = L["Right face button (Xbox B)"] },
-		}
-		local BUTTON_TIP = L["The gamepad button that casts Fishing."]
-		local button = Dropdown(content, "fishGamepadKey", PAD_BUTTONS, 200)
-		if button then
-			stack:Add(button, "dropdown", 24)
-			Tooltip(button, BUTTON_TIP)
-			GreyUnless(button, IfPadCast)
-		else
-			for _, choice in ipairs(PAD_BUTTONS) do
-				GreyUnless(stack:Add(Choice(content, "fishGamepadKey", choice.value, choice.text, BUTTON_TIP),
-					"check", 24), IfPadCast)
-			end
-		end
-	end
-
-	-- (Camera.lua: the volumes go up as a Fishing cast starts, back after.)
-	stack:Header(content, L["Sound"])
-	local volume = stack:Add(Check(content, "fishVolume", L["Louder while fishing"],
-		L["Turns the game's volume up while your bobber is out, so you hear a bite."]), "check")
-	volume:HookScript("OnClick", function()
-		if not ns.db.fishVolume and ns.FishVolumeRestore then ns.FishVolumeRestore() end
-		Refresh()
-	end)
-	local function IfVolume(db) return db.fishVolume end
-	local master = stack:Add(Slider(content, "fishMasterVolume", L["Master volume"], 0, 100, 5, "%d%%", 100),
-		"slider")
-	Tooltip(master, L["The game's master volume while you fish."])
-	GreyUnless(master, IfVolume)
-	local effects = stack:Add(Slider(content, "fishSfxVolume", L["Sound effects volume"], 0, 100, 5, "%d%%", 100),
-		"slider")
-	Tooltip(effects, L["The game's sound effects volume while you fish. The splash of a bite is a sound effect."])
-	GreyUnless(effects, IfVolume)
-	local background = stack:Add(Check(content, "fishVolumeBackground", L["Sound in the background too"],
-		L["Keeps the game's sound playing in the background while you fish."]), "check", 16)
-	GreyUnless(background, IfVolume)
-
-	canvas:SetScript("OnShow", PageShown(Refresh, content))
-	end
-	lazyPages.Add(canvas, "Fishing", MakeBody)
-	canvas:Hide()
-	RegisterSubpage(canvas, "Fishing")
 end
 
 -- Folder tabs (Heal Vision's and the Standard Frames, Unit Frames and
@@ -14650,7 +14240,6 @@ function ns.UnloadedParts()
 		style = "How the whole interface looks.",
 		atmosphere = "How the world looks and sounds in CineMode.",
 		cameras = "The camera coming alive.",
-		qol = "Helpers for windows, gear, chat, fishing and your class, and the wheels.",
 	}
 	local list = {}
 	for _, each in ipairs(ns.PART_HUBS) do
@@ -17003,7 +16592,6 @@ local MOVED_PAGES = { ["Combat Vision"] = "Card Vision", ["Story Vision"] = "Car
 	["Roll Style"] = "Roll Vision", -- (one page since 2026-12-25, Visions/RollPage.lua)
 	["Style Pages"] = "Style General", ["Style Quick"] = "Style General", -- (one page since 2026-12-26, Style/StylePage.lua)
 	["Letterbox Style"] = "Letterbox", ["Weather Style"] = "Weather", -- (one page each since 2026-12-26, VisualsPages.lua)
-	["Wheels"] = "Master wheel", -- (Wheels: a band of Quality of Life, its hub gone, 2026-12-05)
 	-- (Addons: the Interface hub's Addons band, its hub gone, 2026-12-09; its
 	-- General page that band's own page, ns.AddBandPages.)
 	-- (Its band one page since 2026-12-23, the Addons page: "Advanced Frames".)
@@ -17077,6 +16665,11 @@ function ns.OpenOptions(page)
 	-- (Profiles: a tab of the Cinematic page's Settings since 2026-12-08.)
 	if (page == "Profiles" or page == L["Profiles"]) and ns.ShowProfilesTab then
 		ns.ShowProfilesTab()
+		page = nil
+	end
+	-- (Quality of Life's: Settings' too since 2026-12-28.)
+	if page and ns.QOL_PAGES[page] and ns.ShowQolTab then
+		ns.ShowQolTab(page)
 		page = nil
 	end
 	-- (Favorites: a tab of the Cinematic page since 2026-12-05, no line of its own.)
@@ -17284,6 +16877,7 @@ end
 -- page or a page of its own), as ns.OpenOptions takes it.
 function ns.HasOptionsPage(page)
 	page = MOVED_PAGES[page] or page
+	if page and ns.QOL_PAGES[page] then return ns.QolPage(page) ~= nil end
 	-- (A left-out part's: no line to open, the welcome window's links leave it out.)
 	if menu.PageLeftOut and menu.PageLeftOut(page) then return false end
 	-- (Tabs of the Cinematic page's Settings, once pages: ns.OpenOptions opens them.)
@@ -17825,22 +17419,8 @@ ns.OnLanguage(function()
 		ns.CreateCameraScriptsPanel(ns.lowHealthKit)
 		Lap("CreateCameraScriptsPanel")
 	end
-	if ns.CreateWheelsPanels then -- (WheelsPage.lua; its hub listed after Camera)
-		ns.CreateWheelsPanels(ns.lowHealthKit)
-		Lap("CreateWheelsPanels")
-	end
-	-- (its code is Camera.lua's: none with Cameras left out. Audit 2026-11-25. A
-	-- Quality of Life page: none with that left out either, 2026-12-05.)
-	if ns.ModuleLoaded("cameras") and ns.ModuleLoaded("qol") then
-		PageMakers.CreateFishingPanel()
-		Lap("CreateFishingPanel")
-	end
-	PageMakers.CreateQualityPanel()
-	Lap("CreateQualityPanel")
-	if ns.CreateKeyboardMapPage then -- (KeyboardMap.lua)
-		ns.CreateKeyboardMapPage(ns.lowHealthKit)
-		Lap("CreateKeyboardMapPage")
-	end
+	PageMakers.CreateAddonSupportPanel()
+	Lap("CreateAddonSupportPanel")
 	Lap("CreateKeybindsPanel")
 	-- Help & Community's Help, Updates and Community pages (WhatsNew.lua, with the
 	-- helpers it shares from here).

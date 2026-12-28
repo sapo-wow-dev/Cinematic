@@ -86,17 +86,13 @@ local base -- the tainted fields before the run touched anything
 ns.TestKit.Define({
 	name = "ahdress", key = "ahDressTest", title = "Dressing room beside the Auction House",
 	about = "Ctrl+Click on an auction dresses you beside the AH, which stays open (QoL/AhDressUp.lua)",
-	settings = { "ahDressUp", "handleQuality" },
+	settings = { "ahDressUp" },
 	needs = "stand by an auctioneer",
 	steps = {
-		{ key = "gate", title = "the row's switch and its page's", proven = "q52a0 2026-11-23 4/4", run = function(r)
+		{ key = "gate", title = "the row's switch", proven = "q52a0 2026-11-23 4/4", run = function(r)
 			r:Verdict(ns.DEFAULTS and ns.DEFAULTS.ahDressUp == false, "off by default")
-			r:Set("handleQuality", true)
 			r:Set("ahDressUp", true)
-			r:Verdict(ns.Setting("ahDressUp") == true, "on with the row and the page on")
-			r:Set("handleQuality", false)
-			r:Verdict(not ns.Setting("ahDressUp"), "off with the Quality of Life page off")
-			r:Set("handleQuality", true)
+			r:Verdict(ns.Setting("ahDressUp") == true, "on with the row on")
 			r:Verdict(type(SideDressUpFrame) == "table" and type(SetUpSideDressUpFrame) == "function",
 				"the game's side dressing room and its docking call are there")
 			base = Scan()
@@ -106,7 +102,6 @@ ns.TestKit.Define({
 		end },
 		{ key = "open", title = "open the Auction House (your one action)", run = function(r)
 			-- (Here too: the gate step is left out once proven.)
-			r:Set("handleQuality", true)
 			r:Set("ahDressUp", true)
 			base = base or Scan()
 			if ns.RefreshAhDressUp then ns.RefreshAhDressUp() end

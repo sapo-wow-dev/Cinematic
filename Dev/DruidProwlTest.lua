@@ -150,10 +150,10 @@ ns.TestKit.Define({
 	name = "druidprowl",
 	key = "druidProwlTest",
 	title = "Druid: Cat Form and Prowl on one key",
-	about = "Quality of life > Druid: key down Cat Form, key up Prowl",
+	about = "Settings > Quality of Life > Druid: key down Cat Form, key up Prowl",
 	needs = "Your druid, out of combat, not mounted; building: next to a building you can walk into",
 	gamepad = false,
-	settings = { "handleDruid", "druidCatProwl", "druidProwlBar", "druidProwlButton", "druidProwlWhen" },
+	settings = { "handleDruid", "druidProwlBar", "druidProwlButton", "druidProwlWhen" },
 	context = function()
 		local _, class = UnitClass("player")
 		return ("class %s, Cat Form at %s, form now %s, stealthed %s"):format(tostring(class),
@@ -165,7 +165,6 @@ ns.TestKit.Define({
 			if class ~= "DRUID" then return r:Fail("not a druid: log in on your druid") end
 			r:Set("druidProwlWhen", "up") -- (the press step is the key-up way)
 			r:Set("handleDruid", true)
-			r:Set("druidCatProwl", true)
 			ns.RefreshDruidProwl()
 			local down, up = ns.DruidProwlMacros()
 			local ok, parsed = r:Probe("SecureCmdOptionParse([nostealth] a; b)", SecureCmdOptionParse, "[nostealth] a; b")
@@ -188,15 +187,15 @@ ns.TestKit.Define({
 				r:Verdict(ns.DruidProwlButton == nil, "page on, no slot, no key: no button made yet")
 			end
 		end },
-		{ key = "page", title = "the Druid page", handsOff = true, run = function(r)
+		{ key = "page", title = "the Druid line", handsOff = true, run = function(r)
 			ns.OpenOptions("Druid")
 			r:Sleep(1)
-			local canvas = ns.SettingsPageCanvas("Druid")
+			local canvas = ns.settingsTab and ns.settingsTab.views.qol
 			local row = ns.druidProwlKeyRow
-			r:Verdict(canvas and canvas:IsVisible(), "the Druid page shows")
+			r:Verdict(canvas and canvas:IsVisible(), "the Quality of Life page shows")
 			r:Verdict(row and row:IsVisible(), "the key row shows")
 			for label, control in pairs({ ["key row"] = row, ["bar picker"] = ns.druidProwlBarRow,
-				["slot picker"] = ns.druidProwlSlotRow, ["Prowl picker"] = ns.druidProwlWhenRow }) do
+				["slot picker"] = ns.db.druidProwlBar ~= "" and ns.druidProwlSlotRow or nil, ["Prowl picker"] = ns.druidProwlWhenRow }) do
 				r:Verdict(control and control:IsVisible(), "the " .. label .. " shows")
 				if control and canvas then
 					local hits = r:Overlaps(control, canvas)
@@ -204,7 +203,7 @@ ns.TestKit.Define({
 						.. (#hits > 0 and table.concat(hits, ", ") or "none"))
 				end
 			end
-			r:Shot("Druid page", { behind = SettingsPanel })
+			r:Shot("the Druid line", { behind = SettingsPanel })
 			ns.TestKit.CloseSettings()
 		end },
 		-- (2026-12-02: an action bar slot's keys borrowed, the same keys on every
@@ -238,7 +237,7 @@ ns.TestKit.Define({
 			keyName = keys[1]
 			ns.OpenOptions("Druid")
 			r:Sleep(1)
-			r:Shot("the Druid page, slot picked", { behind = SettingsPanel })
+			r:Shot("the Druid line, slot picked", { behind = SettingsPanel })
 			ns.TestKit.CloseSettings()
 		end },
 		{ key = "key", title = "a key for it", handsOff = true, run = function(r)

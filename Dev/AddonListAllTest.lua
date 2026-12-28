@@ -61,11 +61,10 @@ local function Open(r)
 		r:WaitFor("Leave the fight first: the AddOns window can't open in one.", { events = { "PLAYER_REGEN_ENABLED" } })
 	end
 	CinematicDB.addonListTest = nil
-	r:Log(("you %s, setting was %s, Quality of life page %s"):format(tostring(UnitName("player")),
-		tostring(ns.db.addonListAll), tostring(ns.db.handleQuality)))
+	r:Log(("you %s, setting was %s"):format(tostring(UnitName("player")), tostring(ns.db.addonListAll)))
 	r:Set("addonListAll", true)
-	if ns.db.handleQuality == false then
-		return r:Fail("the Quality of life page is off: the setting can't work")
+	if not ns.Setting("addonListAll") then
+		return r:Fail("Quality of Life isn't loaded: the setting can't work")
 	end
 	local list = Window()
 	if not list then return r:Fail("no AddonList window on this client") end
@@ -149,7 +148,7 @@ ns.TestKit.Define({
 	title = "AddOns list on All",
 	about = "the AddOns list opens on All and a tick changed there survives its Reload UI (you click Reload UI twice)",
 	needs = "Out of a fight, another addon installed (its tick is flipped and put back)",
-	settings = { "addonListAll", "handleQuality" },
+	settings = { "addonListAll" },
 	files = { "QoL/AddonListAll.lua" },
 	-- (A run cut short: the window closed, the test's addon as it was.)
 	putBack = function()

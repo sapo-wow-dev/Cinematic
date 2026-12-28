@@ -38,7 +38,6 @@ local PAGES = {
 	{ open = "Cameras", key = "Camera", label = "Camera", roomy = true },
 	{ open = "Effects", key = "Atmosphere", label = "Atmosphere", roomy = true },
 	{ open = "Visions General", key = "Visions", label = "Visions", roomy = true },
-	{ open = "Quality of life", key = "Quality of life", label = "Quality of life" },
 	-- (world: seen on the real world, no backing box behind the window: the user's "too see through", 2026-12-17.)
 }
 

@@ -99,15 +99,15 @@ local function Why(r, label)
 		return ok and tostring(a1) or ("error " .. tostring(a1))
 	end
 	local db = ns.db
-	r:Log(("%s why: Setting(hideCombatText)=%s handleQuality=%s hideCombatText(db)=%s CineMode=%s lastCinematic=%s lingering=%s fight=%s suspended=%s"):format(
-		label, Safe(ns.Setting, "hideCombatText"), tostring(db.handleQuality), tostring(db.hideCombatText),
+	r:Log(("%s why: Setting(hideCombatText)=%s hideCombatText(db)=%s CineMode=%s lastCinematic=%s lingering=%s fight=%s suspended=%s"):format(
+		label, Safe(ns.Setting, "hideCombatText"), tostring(db.hideCombatText),
 		Safe(ns.IsCineModeOn), tostring(ns.lastCinematic), Safe(ns.FightLingering or function() return "none" end),
 		tostring(InCombatLockdown()), Safe(ns.IsSuspended or function() return "none" end)))
 	-- (ns.Setting says false for a key whose part is left out, a page switch off,
 	-- or Allow outside CineMode: each asked on its own, run qae30: Setting false
 	-- with handleQuality and hideCombatText true.)
-	r:Log(("%s why: qol loaded=%s loadQoL(db)=%s Setting(handleQuality)=%s Setting(xpLeft)=%s Setting(reloadButton)=%s PageSetting(hideCombatText)=%s left out line=%s"):format(
-		label, Safe(ns.ModuleLoaded, "qol"), tostring(db.loadQoL), Safe(ns.Setting, "handleQuality"), Safe(ns.Setting, "xpLeft"),
+	r:Log(("%s why: qol loaded=%s loadQoL(db)=%s Setting(xpLeft)=%s Setting(reloadButton)=%s PageSetting(hideCombatText)=%s left out line=%s"):format(
+		label, Safe(ns.ModuleLoaded, "qol"), tostring(db.loadQoL), Safe(ns.Setting, "xpLeft"),
 		Safe(ns.Setting, "reloadButton"), Safe(ns.PageSetting, "hideCombatText"),
 		Safe(ns.ModuleLeftOutLine or function() return "none" end, "qol")))
 	for _, cvar in ipairs(TEXT) do
@@ -189,7 +189,7 @@ ns.TestKit.Define({
 	about = "CineMode with Hide combat text: the game's combat text and Damage Meter settings, in and out, with Text on You's page off and on",
 	gamepad = false,
 	cineMode = true, -- (the steps turn it on and off themselves)
-	settings = { "handleQuality", "hideCombatText", "styleGeneral", "selfTextStyle", "selfTextBy", "selfTextAlways", "loadQoL" },
+	settings = { "hideCombatText", "styleGeneral", "selfTextStyle", "selfTextBy", "selfTextAlways", "loadQoL" },
 	cvars = { "enableFloatingCombatText", "floatingCombatTextCombatDamage", "floatingCombatTextCombatDamage_v2", "damageMeterEnabled" },
 	files = { "Effects.lua", "Style/SelfTextStyle.lua", "Core.lua" },
 	putBack = function(extra)
@@ -203,14 +203,13 @@ ns.TestKit.Define({
 			-- (CineMode off first: the settings are read as CineMode comes on, run q8337's
 			-- first step set them with it already on and nothing was written.)
 			if not ns.TestSteps.Cine(r, false) then return end
-			r:Set("handleQuality", true) -- (its page switch: off, the row reads false, q5486)
 			r:Set("hideCombatText", true)
 			r:Set("selfTextStyle", false)
 			-- (A part left out reads every one of its settings false: say so here, once, not as a
 			-- FAIL of CineMode. Runs q8337 to q7ecf lost five runs to it.)
 			if not ns.Setting("hideCombatText") then
 				r:Log("hide only: ns.Setting(hideCombatText) is false: " .. tostring(ns.ModuleLeftOutLine and ns.ModuleLeftOutLine("qol")))
-				return r:Skip("Hide combat text reads off here (Quality of Life not loaded, or its page off): CineMode never writes the game's text")
+				return r:Skip("Hide combat text reads off here (Quality of Life not loaded): CineMode never writes the game's text")
 			end
 			OneRound(r, "hide only", true)
 		end },
@@ -222,7 +221,6 @@ ns.TestKit.Define({
 				r:Set(switch, true)
 				switch = ns.PageSwitchOf(switch)
 			end
-			r:Set("handleQuality", true) -- (its page switch: off, the row reads false, q5486)
 			r:Set("hideCombatText", true)
 			r:Set("selfTextBy", "ours")
 			r:Sleep(2.5)
@@ -275,7 +273,6 @@ ns.TestKit.Define({
 			end
 			r:Set("selfTextBy", "ours")
 			r:Set("selfTextAlways", true)
-			r:Set("handleQuality", true)
 			r:Set("hideCombatText", true)
 			r:Sleep(3)
 			if not ns.Setting("hideCombatText") then

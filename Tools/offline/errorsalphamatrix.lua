@@ -40,7 +40,7 @@ Matrix.Run({
 		{ "before", { "ours", "none" } },
 	},
 	cell = function(c)
-		db.enabled, db.handleQuality = true, true
+		db.enabled = true
 		-- (From the last cell: nothing of ours held.)
 		Boxes(false)
 		alpha = 0

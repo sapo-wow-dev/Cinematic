@@ -48,7 +48,7 @@ Matrix.Run({
 		local button = c.wheel == "marker" and "CinematicMarkerWheelButton" or "CinematicMenuWheelButton"
 		local tabKey = ns.KeybindTabKey("CLICK " .. button .. ":LeftButton")
 		if not tabKey then return "no tab" end
-		db.wheelMasterOn, db[switch] = true, c.page == "on"
+		db.wheelsOn, db.wheelMasterOn, db[switch] = true, true, c.page == "on"
 		ns.ApplyWheelSwitches() -- (the wheel page's switch applied: its own Changed)
 		-- (No tabs since 2026-12-25: one left off stays off, read as the wheels are set; the
 		-- Keybinds page's Turn keys back on button turns it on and tells them.)
