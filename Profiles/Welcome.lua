@@ -648,7 +648,8 @@ ns.WelcomeDemoInfo = NoticeText
 -- (Visions, Cameras, Style, Atmosphere or Quality of Life left out, Modules.lua: none of them
 -- anywhere here: their section (Visions, the Camera slot, Themes), the shelf's tiles and links of
 -- their group (a group with none left goes too), the tour's stops.)
-for part, group in pairs({ visions = "vis", cameras = "cam", style = "style", atmosphere = "atmo", qol = "qol" }) do
+-- (Not Quality of Life: it's switched with no reload, so its links are left out as the shelf's drawn: Links, B286.)
+for part, group in pairs({ visions = "vis", cameras = "cam", style = "style", atmosphere = "atmo" }) do
 	ns.ModuleLeftOut(part, function()
 		local gone = {}
 		for _, list in ipairs({ DEMO_ROW, SHELF_MORE, SHELF_LINKS }) do
@@ -1445,7 +1446,7 @@ local function BuildDemoRow(page, width)
 		for _, b in ipairs(rowButtons) do
 			if Playable(b.demo) then rowN = rowN + 1 end
 		end
-		local text = table.concat(sig, " ")
+		local text = table.concat(sig, " ") .. (ns.ModuleLoaded("qol") and " +qol" or "") -- (its links come and go too)
 		if text == playableWas then return end
 		playableWas = text
 		local i = 0
