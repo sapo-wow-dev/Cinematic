@@ -10,7 +10,7 @@
 --   6 editmode the game's real target, pet and party frames, which Edit Mode shows with you in them: one click, then None
 --   7 warlockpet the horned skull beside a pet frame that is up: your own pet, or the one Edit Mode shows, and your buffs
 --   8 druidpet, 9 paladinpet, 10 magepet, 11 hunterpet the same for the Druid, the Paladin, the Mage and the Hunter (the pet frame stays the game's bronze)
---   12 priestpet the same for the Priest: its staff's spear is where the pet frame's top is, so which of the two lies over the other
+--   12 priestpet the same for the Priest: its right tassel and scroll come near the pet frame's face
 --   13 target  your real target frame with you in it: one click, then None
 --   14 bar     Honor's steel on your real action bar 1, a button held down, then None; what a block in a fight would come from
 --   15 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
@@ -22,8 +22,8 @@
 --   21 warlock  the horned skull on your player frame: as the Warrior's, and which of its parts meets what
 --   22 warlocktile its tile on the page, clicked
 --   23 druid, 24 druidtile  the same two for the Druid, antlers and vines
---   25 paladin, 26 paladintile  the same two for the Paladin, a lion and two swords, and the room its swords have at the screen's top
---   27 mage, 28 magetile  the same two for the Mage, a staff with a great crystal, and what the screen's top cuts off it
+--   25 paladin, 26 paladintile  the same two for the Paladin, a lion's head and two swords, and the room they have at the screen's top
+--   27 mage, 28 magetile  the same two for the Mage, a spellbook under an eye, and what the screen's top cuts off it
 --   29 hunter, 30 huntertile  the same two for the Hunter, a drawn bow and its arrow: its power bar is shorter than its health bar
 --   31 shaman, 32 shamantile, 33 rogue, 34 roguetile, 35 priest, 36 priesttile  the same two for the user's Shaman, Rogue and Priest
 -- Your style is put back at the end (the kit's undo). Into CinematicDB.themesTwoTestLog. Dev copy only.
@@ -114,17 +114,20 @@ local PARTS = {
 	warlock = { horns = { 2.6, 0, 119.9, 20.6 }, ["left horn"] = { 2.6, 0, 16.6, 59.6 }, wing = { -3.2, 59.6, 91, 49 }, plate = { 76, 20.7, 138.7, 45.4 } },
 	druid = { antlers = { 1.9, -8, 104.2, 24 }, leaves = { 34.6, 74.4, 52, 24.8 }, vine = { 83, 67, 28, 9.7 }, planks = { 83.6, 20, 137.7, 47.3 },
 		["left planks"] = { 4.7, 40.3, 13, 35 } },
-	paladin = { swords = { 4.1, -17, 94, 36.6 }, ["left sword"] = { 4.1, -17, 20, 68 }, cloth = { 4.1, 55.4, 76, 47.7 },
-		["right cloth"] = { 80, 66.6, 21.2, 7.4 }, ["its tail"] = { 80, 74, 15.9, 9.6 }, plate = { 84.3, 19.5, 138, 47.9 } },
-	mage = { crystal = { 36.7, -27, 34.6, 37 }, claws = { 12.7, -6.5, 82.9, 39.6 }, ["left claw"] = { 12.3, 59.9, 30.3, 43.8 }, plate = { 93.7, 11.4, 128.4, 53 },
-		["hook under it"] = { 91.6, 64.4, 21.9, 7.3 }, ["right claw"] = { 71.1, 64.4, 24.4, 10.6 }, ["its blade"] = { 71.1, 75, 24.6, 12.5 },
-		["its point"] = { 71.1, 87.5, 21.5, 16.1 }, fork = { 205.3, 19, 44.2, 55.5 } },
+	paladin = { swords = { 14, -15.4, 79.5, 14.6 }, lion = { 30.7, -13.5, 45.7, 41.3 }, mane = { -1.2, 3.1, 31.8, 68.7 }, ["right mane"] = { 76.6, -0.7, 30.7, 32.3 },
+		cloth = { 7, 71.9, 72.9, 28 }, ["right cloth"] = { 79.9, 71.9, 21, 12 }, ["its hem"] = { 79.9, 83.9, 17.7, 16 }, tails = { 27.8, 99.9, 51.6, 19.6 },
+		plate = { 107.2, 20.4, 119.8, 49.3 } },
+	mage = { eye = { 35, -8.3, 37.3, 27.5 }, crystals = { 23.5, 0.9, 11.5, 14.9 }, ["right crystals"] = { 74, 1.1, 8.1, 12.4 }, book = { -0.9, 10.7, 44.9, 74.9 },
+		["right pages"] = { 72.6, 10.2, 32.6, 9.9 }, ["right cover"] = { 82.2, 69, 25.2, 10.9 }, ring = { 44, 71.9, 38.2, 13.4 }, ribbon = { 31.6, 85.6, 10.6, 14.1 },
+		plate = { 84.1, 19.1, 120.6, 51.3 }, ["right end"] = { 203.7, 27.8, 24.9, 43 } },
 	hunter = { ["upper horn"] = { 46.9, -3, 45.7, 20.7 }, bones = { 10, 4, 32, 56.4 }, feathers = { 2, 61.4, 40.5, 48 }, ["lower horn"] = { 46, 84.4, 30.6, 17.2 },
 		["its tip"] = { 76.6, 80.9, 16.1, 11.1 }, plate = { 84.2, 20.7, 105, 48.6 }, arrowhead = { 189, 18, 34.8, 53.2 } },
 	warrior = { axe = { 2.7, -18.1, 111.9, 32.8 }, ["lower blade"] = { 51.6, 74.1, 57.3, 32.6 }, fur = { 4.2, 55.4, 47.4, 59.8 }, plate = { 85.3, 15.0, 142.3, 55.6 } },
 	shaman = { rocks = { 9.7, -17.7, 75.7, 32.5 }, ["left rocks"] = { 3.5, 14.7, 19.1, 52.4 }, ["lower rocks"] = { 64.5, 67.1, 27.3, 21.6 }, feathers = { 29.6, 84.5, 23.8, 31.1 }, plate = { 91.9, 2.5, 134.4, 72.1 } },
 	rogue = { hood = { 6.6, -22.3, 90.4, 76.6 }, cloak = { 38.9, 54.4, 45.5, 48.5 }, ["cloak's edge"] = { 84.4, 54.4, 12.6, 29.1 }, knives = { -4.6, 81.1, 43.5, 39.8 }, blade = { 97.0, 0.4, 129.3, 77.7 } },
-	priest = { halo = { 3.9, -13.1, 65.3, 52.4 }, wing = { 69.2, -8.6, 77.2, 30.3 }, ["dark wing"] = { -4.9, 39.3, 30.3, 73.3 }, cloth = { 25.4, 85.7, 60.0, 33.1 }, ["right cloth"] = { 85.3, 74.1, 15.2, 35.6 }, staff = { 100.6, 62.4, 66, 13.4 }, ["staff's spear"] = { 166.6, 62.4, 59.7, 22.1 }, plate = { 85.3, 21.7, 114.5, 45.4 } },
+	priest = { halo = { 44.5, -21.9, 18.5, 5.4 }, head = { 35.3, -15.1, 37.3, 45.4 }, wing = { -4.5, -13.1, 39.8, 63.9 }, ["wing's tip"] = { -4.2, 50.8, 20.4, 32.8 },
+		["right wing"] = { 72.6, -13.1, 34.5, 54.4 }, ["left tassel"] = { 20.4, 85.6, 10.3, 17.2 }, banners = { 30.6, 79.5, 45.8, 36 }, ["right scroll"] = { 76.5, 67.1, 14.3, 14.8 },
+		["right tassel"] = { 76.5, 81.9, 10.4, 21.1 }, plate = { 87.5, 18.3, 122.9, 50.2 }, staff = { 202.3, 10.1, 24.7, 63.6 } },
 }
 -- What of the game's lies under or over it (its place on screen; a pet's or a target's even while hidden).
 local function Meets(r, mine)
@@ -616,10 +619,10 @@ ns.TestKit.Define({
 			run = InEditMode(function(r) return BesidePet(r, "warlock", ns.ThemesTwoWarlock, true) end) },
 		{ key = "druidpet", title = "Druid beside a pet frame", proven = "qa2ef (2026-12-27): pet frame and buffs clear, the pet frame stays bronze",
 			run = InEditMode(function(r) return BesidePet(r, "druid", ns.ThemesTwoDruid) end) },
-		{ key = "paladinpet", title = "Paladin beside a pet frame", proven = "qf625 (2026-12-27): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "paladin", ns.ThemesTwoPaladin) end) },
-		{ key = "magepet", title = "Mage beside a pet frame", proven = "q6311 (2026-12-27): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "mage", ns.ThemesTwoMage) end) },
+		{ key = "paladinpet", title = "Paladin beside a pet frame", proven = "q07b1 (2026-12-28): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "paladin", ns.ThemesTwoPaladin) end) },
+		{ key = "magepet", title = "Mage beside a pet frame", proven = "q07b1 (2026-12-28): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "mage", ns.ThemesTwoMage) end) },
 		{ key = "hunterpet", title = "Hunter beside a pet frame", proven = "q9e42 (2026-12-28): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "hunter", ns.ThemesTwoHunter) end) },
-		{ key = "priestpet", title = "Priest beside a pet frame", proven = "q9c94 (2026-12-28): the pet frame lies over the staff's spear, buffs clear", run = InEditMode(function(r) return BesidePet(r, "priest", ns.ThemesTwoPriest) end) },
+		{ key = "priestpet", title = "Priest beside a pet frame", proven = "q07b1 (2026-12-28): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "priest", ns.ThemesTwoPriest) end) },
 		{ key = "target", title = "your real target frame", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
@@ -875,16 +878,16 @@ ns.TestKit.Define({
 			run = function(r) return OnPage(r, "warlock", ns.ThemesTwoWarlock) end },
 		{ key = "druid", title = "Druid on your player frame", proven = "qa2ef (2026-12-27): as the picture, name clear of the vine, even fades, low bars, None", run = function(r) return OnYou(r, "druid", ns.ThemesTwoDruid) end },
 		{ key = "druidtile", title = "the Druid tile", proven = "qa2ef (2026-12-27): inside its tile, a click on, None off", run = function(r) return OnPage(r, "druid", ns.ThemesTwoDruid) end },
-		{ key = "paladin", title = "Paladin on your player frame", proven = "qf625 (2026-12-27): as the picture, name readable, even fades, low bars, None", run = function(r)
+		{ key = "paladin", title = "Paladin on your player frame", proven = "q07b1 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "paladin", ns.ThemesTwoPaladin)
 			AtTheTop(r, ns.ThemesTwoPaladin)
 		end },
-		{ key = "paladintile", title = "the Paladin tile", proven = "qf625 (2026-12-27): inside its tile, a click on, None off", run = function(r) return OnPage(r, "paladin", ns.ThemesTwoPaladin) end },
-		{ key = "mage", title = "Mage on your player frame", proven = "q6311 (2026-12-27): as the picture, texts readable, even fades, low bars, None", run = function(r)
+		{ key = "paladintile", title = "the Paladin tile", proven = "q07b1 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "paladin", ns.ThemesTwoPaladin) end },
+		{ key = "mage", title = "Mage on your player frame", proven = "q07b1 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "mage", ns.ThemesTwoMage)
 			AtTheTop(r, ns.ThemesTwoMage)
 		end },
-		{ key = "magetile", title = "the Mage tile", proven = "q6311 (2026-12-27): inside its tile, a click on, None off", run = function(r) return OnPage(r, "mage", ns.ThemesTwoMage) end },
+		{ key = "magetile", title = "the Mage tile", proven = "q07b1 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "mage", ns.ThemesTwoMage) end },
 		{ key = "hunter", title = "Hunter on your player frame", proven = "q9e42 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "hunter", ns.ThemesTwoHunter)
 			AtTheTop(r, ns.ThemesTwoHunter)
@@ -900,10 +903,10 @@ ns.TestKit.Define({
 			AtTheTop(r, ns.ThemesTwoRogue)
 		end },
 		{ key = "roguetile", title = "the Rogue tile", proven = "q9c94 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "rogue", ns.ThemesTwoRogue) end },
-		{ key = "priest", title = "Priest on your player frame", proven = "q9c94 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
+		{ key = "priest", title = "Priest on your player frame", proven = "q07b1 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "priest", ns.ThemesTwoPriest)
 			AtTheTop(r, ns.ThemesTwoPriest)
 		end },
-		{ key = "priesttile", title = "the Priest tile", proven = "q9c94 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "priest", ns.ThemesTwoPriest) end },
+		{ key = "priesttile", title = "the Priest tile", proven = "q07b1 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "priest", ns.ThemesTwoPriest) end },
 	},
 })

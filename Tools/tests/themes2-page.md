@@ -117,7 +117,7 @@ A third bar isn't open for it: the game's code shows one for Astral Power only, 
 
 Q50 name on the vine -> DRUID.name (Dev/ThemesTwoWarrior.lua); a box off -> DRUID's numbers. Q51 meets -> a shorter vine in the art, or the user's call. Q52 -> DRUID.tile.
 
-## The Paladin (the user, 2026-12-27: 'Add the richer gold one'; art: Media/make_paladin_art.py)
+## The Paladin (the user, 2026-12-27: 'Add the richer gold one'; its art was replaced on 2026-12-28, see Paladin, Priest and Mage redone)
 | # | Question | Client | Answer | From |
 |---|----------|--------|--------|------|
 | Q53 | On your frame: as the approved picture, the name readable, a long name, even fades, low bars right? | forever | YES. The name is gold on gray steel: readable, weaker than the game's gold on black, and its p touches the line under it (the Warlock's too) | qf625 shots |
@@ -132,7 +132,7 @@ Q53 off -> PALADIN's numbers (Dev/ThemesTwoWarrior.lua). Q54 meets -> shorter cl
 - Unknown: Q53 to Q56; and for every class frame: a real fight, its own class's third bar, a vehicle, retail in game.
 - Covers: step paladin answers Q53 and Q55 (with a stand-in at the Classic layout's spot, as the user's own frame is low on the screen), paladinpet Q54, paladintile Q56. Not covered: a fight, a real paladin's own bar, a vehicle, retail: the drawing code is the Warrior's, run in a fight there.
 
-## The Mage (the user's own design, 2026-12-27: 'Add the richer one'; art: Media/make_mage_art.py)
+## The Mage (the user's own design, 2026-12-27: 'Add the richer one'; its art was replaced on 2026-12-28, see Paladin, Priest and Mage redone)
 | # | Question | Client | Answer | From |
 |---|----------|--------|--------|------|
 | Q57 | On your frame: as the approved picture, the name in its short strip (82 points), a long name, even fades, low bars, the numbers in the thinner bars (16 and 9.3 points) right? | forever | YES. The name takes 79 of 82 points; a gold tip in the strip's corner touched its first letter's foot: painted out after the run (art only, seen on the texture, not run again). A long name is cut after its first word | q6311 shots |
@@ -163,6 +163,16 @@ Q61 off -> HUNTER's numbers (Dev/ThemesTwoWarrior.lua). Q62 meets -> a shorter l
 Q65 off -> that class's numbers (Dev/ThemesTwoWarrior.lua). Q66 ours on top -> the pet frame a level up is protected, so a smaller spear in the art. Q67 -> the user's call. Q68 -> its tile.
 Offline: where the game puts a class's bar under your frame (66 to 226, from 75 down) the Rogue's barbs reach 78, so 3 points; a real rogue's combo points aren't in this run.
 
+## Paladin, Priest and Mage redone (the user, 2026-12-28: 'i dont feel like they capture the class emblem spirit well', then 'Use the calmer lion', 'insane how much better these look'; art: Media/make_class_art.py)
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q69 | Each on your frame: as the approved picture, its emblem readable small, the name on its strip (Paladin 105 points right of the mane, Mage 70, Priest 64), a long name, even fades, low bars? | forever | YES: all three as their pictures, the lion, the blindfolded face and the eye readable at game size; "Sapo Druid" fits (59 points wide), a long name ends in dots; fades even | run 22 |
+| Q70 | The Paladin's cloth reaches 119 points down, the Priest's right tassel 103, the Mage's book 80: do they meet the pet frame (it lies on top there), does it look right; or anything your buffs? | forever | NO clash: the pet frame lies clear or on an empty corner, the cloth, tassels and book look right beside it; buffs clear | run 22 |
+| Q71 | The Classic layout's spot: what's cut (by the numbers about 11 points of the Paladin's swords, 18 of the Priest's halo and hair, 4 of the Mage's eye)? | forever | Cut: 12.5 points of the Paladin (sword hilts, the top of the lion), 19 of the Priest (halo, hood top), 5.2 of the Mage (cap tip); faces stay whole enough to read. The user's call | run 22 |
+| Q72 | Their tiles: inside, a click on, None off? | forever | YES, all three | run 22 |
+
+Q69 off -> that class's numbers (Dev/ThemesTwoWarrior.lua). Q70 looks bad -> shorter tails or tassels in the art. Q71 -> the user's call. Q72 -> its tile.
+
 ## Reevaluation before run 7 (this session's, the last four classes; run 21 below)
 - Broke: nothing: runs 1 to 6 were one class each, as the user approved each picture on its own.
 - Unknown: Q65 to Q68, all four classes at once. Known from the runs before: the drawing code, the fades, the cost, None, the buffs' place.
@@ -171,6 +181,7 @@ Offline: where the game puts a class's bar under your frame (66 to 226, from 75 
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 22 (the three redone, q07b1) | 2026-12-28 | themestwo paladinpet magepet priestpet paladin paladintile mage magetile priest priesttile (q07b1, forever, a druid) | Q69 to Q72, 36 pass, 0 fail, errors +0, all 39 shots looked at | A fight, a real paladin, mage or priest, a real pet, a vehicle, retail |
 | 21 (the last four, q9c94) | 2026-12-28 | themestwo priestpet and the frame and tile steps of warrior, shaman, rogue, priest, forever (level 44 druid in Cat Form, 3440x1440) | Q65 to Q68: 36 pass, 0 fail, errors +0, all 43 shots looked at; 0.003 ms a health or power event | A fight, a real rogue's combo points, a real shaman's totems, a priest's own pet, a vehicle, retail |
 | 20 (Hunter's first, q9e42) | 2026-12-28 | themestwo hunterpet hunter huntertile, forever (level 44 druid, 3440x1440) | Q61 to Q64: 12 pass, 0 fail, errors +0, all 13 shots looked at; 0.0047 ms a health event, 0.0043 a power event | A fight, a real hunter's own pet, a vehicle, retail |
 | 19 (Mage's first, q6311) | 2026-12-27 | themestwo magepet mage magetile, forever (level 7 mage) | Q57 to Q60: 12 pass, 0 fail, errors +0, all 13 shots looked at; 0.003 ms a health or power event | A fight, a vehicle, retail |

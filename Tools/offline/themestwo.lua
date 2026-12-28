@@ -646,6 +646,7 @@ do
 	Takes("all four", { "editmode", "warlockpet", "druidpet", "paladinpet" })
 	Takes("all five", { "editmode", "warlockpet", "druidpet", "paladinpet", "magepet" })
 	Takes("this run's", { "paladinpet", "paladin", "paladintile" })
+	Takes("the three redone", { "paladinpet", "magepet", "priestpet", "paladin", "paladintile", "mage", "magetile", "priest", "priesttile" })
 	Takes("the Mage's", { "magepet", "mage", "magetile" })
 	Takes("the Hunter's", { "hunterpet", "hunter", "huntertile" })
 	Takes("the last four's", { "priestpet", "warrior", "warriortile", "shaman", "shamantile", "rogue", "roguetile", "priest", "priesttile" })

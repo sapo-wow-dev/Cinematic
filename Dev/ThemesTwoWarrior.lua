@@ -1,15 +1,15 @@
 -- Themes 2.0, your own player frame drawn whole for a class: the Warrior (2026-12-28, the user's own design, in place of
 -- an old war blade), a great axe with your face in its ring; the Warlock (2026-12-27), a horned skull over the ring and a demon's wing under it;
 -- the Druid (2026-12-27), old oak, antlers and vines, the moon over your face and your level in the sun;
--- the Paladin (2026-12-27), a steel lion over the ring, two swords behind it, old gold and indigo cloth;
--- the Mage (2026-12-27, the user's own design), a staff lying down: a crystal and gold claws round the ring, a forked end;
+-- the Paladin (2026-12-28, the user's second one), a steel lion's head as big as your face, its mane gold plates round the ring, two swords and indigo cloth;
+-- the Mage (2026-12-28, the user's second one), an open spellbook behind the ring, an eye over it, crystals in the air;
 -- the Hunter (2026-12-28, the user's own design), a drawn bow with fangs in its ring, the bars its arrow;
 -- the Shaman, the Rogue and the Priest (2026-12-28, the user's own designs): standing rocks and a wolf's head; a hood and a
--- poisoned blade; a halo, two wings and a staff.
+-- poisoned blade; a blindfolded angel under a halo, her wings round the ring.
 -- Your name is on the metal or wood, health and power are set into it. Only yours: target, pet and party stay the game's,
 -- but the Warlock's pet frame takes its violet: the game's own metal, gray and tinted.
--- The art is our own (Media/make_class_art.py for the last four, make_warrior_art.py for the bars' fill, make_warlock_art.py, make_druid_art.py, make_paladin_art.py,
--- make_mage_art.py, make_hunter_art.py), not the game's.
+-- The art is our own (Media/make_class_art.py for the Shaman, Rogue, Priest, Warrior, Paladin and Mage, make_warrior_art.py for the bars' fill, make_warlock_art.py, make_druid_art.py,
+-- make_hunter_art.py), not the game's.
 --
 -- The picture lies over the face and bars, with holes for them; what's behind is cut to the holes (one mask), so nothing
 -- shows through it in a fade. The game's art, bars and texts are see-through while it's on, its icons stay; the click
@@ -48,19 +48,19 @@ local DRUID = {
 	face = 28.67, health = { 84.79, 33.32, 125.87, 20.2 }, power = { 84.48, 54.6, 126.18, 10.41 },
 	name = { 101, 27.83, 107 }, level = { 29.22, 73.42 }, tile = { scale = 0.95, x = -20, y = -9.5 },
 }
--- (Its swords stand 17 points over the game's frame's top.)
+-- (Its swords stand 15 points over the game's frame's top; its name starts right of the mane.)
 local PALADIN = {
-	key = "paladin", art = { -9.04, -17.77, 245.41, 122.71 }, holes = "PaladinHoles",
+	key = "paladin", art = { -2.92, -16.5, 232.77, 138.76 }, holes = "PaladinHoles",
 	pictures = { { 600, "PaladinFrame" }, { 300, "PaladinFrameSmall" }, { 0, "PaladinFrameTiny" } },
-	face = 28.67, health = { 84.79, 33.32, 125.86, 20.2 }, power = { 84.95, 54.45, 125.71, 10.57 },
-	name = { 93.7, 27.83 }, level = { 29.22, 73.54 }, tile = { scale = 0.87, x = -13.2, y = -16.9 },
+	face = 28.67, health = { 86.43, 33.38, 124, 20.2 }, power = { 86.12, 54.98, 124.31, 10.26 },
+	name = { 108.5, 26.2, 105 }, level = { 29.02, 73.62 }, tile = { scale = 0.77, x = -0.1, y = -17 },
 }
--- (The tallest and widest: its crystal stands 28 points over the game's frame's top. Its name strip is short: it ends in a curl.)
+-- (Its name starts right of the ring's bolt; the strip is short: it ends in a step.)
 local MAGE = {
-	key = "mage", art = { 3.71, -29.32, 249.26, 136.18 }, holes = "MageHoles",
+	key = "mage", art = { -2.45, -9.2, 233.55, 111.26 }, holes = "MageHoles",
 	pictures = { { 600, "MageFrame" }, { 300, "MageFrameSmall" }, { 0, "MageFrameTiny" } },
-	face = 28.83, health = { 94.03, 30.48, 116.39, 16 }, power = { 95.12, 51.14, 115.3, 9.32 },
-	name = { 100.3, 20.97, 82 }, level = { 27.29, 76.43 }, tile = { scale = 0.78, x = -16.3, y = -29.4 },
+	face = 28.59, health = { 86.27, 33.38, 124.15, 20.36 }, power = { 85.96, 54.82, 124.47, 10.41 },
+	name = { 88, 24.7, 70 }, level = { 29, 73.6 }, tile = { scale = 0.88, x = -15.6, y = -13.2 },
 }
 -- (Its health bar ends in the arrow's point; the power bar is shorter, under the arrowhead's barb.)
 local HUNTER = {
@@ -83,12 +83,12 @@ local ROGUE = {
 	face = 28.4, health = { 88.29, 33.53, 118.72, 19.89 }, power = { 96.68, 55.13, 102.56, 9.79 },
 	name = { 90.7, 28.15, 95 }, level = { 29.22, 73.54 }, tile = { scale = 0.73, x = 7.8, y = -23.4 },
 }
--- (Its bars are the shortest; the staff under them ends in a spear, over where a pet frame's top is.)
+-- (Its halo stands 22 points over the game's frame's top; the name has a panel of its own, the shortest of all.)
 local PRIEST = {
-	key = "priest", art = { -5.56, -13.7, 233.55, 134.88 }, holes = "PriestHoles",
+	key = "priest", art = { -5.56, -23.03, 235.26, 141.4 }, holes = "PriestHoles",
 	pictures = { { 600, "PriestFrame" }, { 300, "PriestFrameSmall" }, { 0, "PriestFrameTiny" } },
-	face = 28.3, health = { 87.98, 34.0, 103.8, 19.11 }, power = { 88.14, 55.6, 92.77, 9.32 },
-	name = { 91.1, 26.05, 79 }, level = { 29.22, 73.54 }, tile = { scale = 0.79, x = -0.7, y = -14.2 },
+	face = 28.59, health = { 89.54, 33.53, 120.89, 20.04 }, power = { 89.54, 54.98, 121.05, 10.1 },
+	name = { 124, 25.1, 64 }, level = { 29, 73.6 }, tile = { scale = 0.75, x = 4.5, y = -23.5 },
 }
 
 local Honor = ns.ThemesTwoHonor

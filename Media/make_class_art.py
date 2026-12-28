@@ -1,7 +1,7 @@
-"""Themes 2.0's Shaman, Rogue, Warrior and Priest: the user's own designs (2026-12-28, "Add all four", the brighter ones) as the
-layers the game needs. Media/<class>_frame.png is each picture: made by the user with an image tool from our size guide, then cut
+"""Themes 2.0's Shaman, Rogue, Warrior, Priest, Paladin and Mage: the user's own designs (2026-12-28, "Add all four", the brighter ones;
+the Paladin's, the Priest's and the Mage's second ones) as the layers the game needs. Media/<class>_frame.png is each picture: made by the user with an image tool from our size guide, then cut
 out by us, a clean strip under the name, its dark edge and shadow, brighter colors. The Warrior's axe took the old sword's place.
-From the repo root: python Media/make_class_art.py [class ...]      (all four without one)
+From the repo root: python Media/make_class_art.py [class ...]      (all of them without one)
 Textures/<Class>Frame.tga (1024x512), <Class>FrameSmall.tga (512x256) and <Class>FrameTiny.tga (256x128): the frame, clear where
   the face and the two bars go; the game takes the one nearer its size on screen (Dev/ThemesTwoWarrior.lua).
 Textures/<Class>Holes.tga (512x256): those three holes in white, a hair wider: what's behind the frame is cut to it.
@@ -21,9 +21,10 @@ ROOT = os.path.dirname(HERE)
 LEFT, TOP, PX = 600 - 322 * 1984 / 1248, 665 - 440 * 1984 / 1248, 1536 / 1984
 CX, CY, S = 600., 665., .1203                 # S: points a unit
 HOLES = {'face': (600, 667), 'health': (1400, 620), 'power': (1400, 757)}
-# The level's own ground, its middle and its edge: dark rock, night cloth, iron, violet.
+# The level's own ground, its middle and its edge: dark rock, night cloth, iron, violet, blue steel, plum.
 GROUND = {'shaman': ((.22, .19, .18), (.08, .07, .065)), 'rogue': ((.17, .16, .22), (.06, .055, .08)),
-          'warrior': ((.2, .2, .22), (.07, .07, .075)), 'priest': ((.2, .17, .27), (.07, .06, .1))}
+          'warrior': ((.2, .2, .22), (.07, .07, .075)), 'priest': ((.2, .17, .27), (.07, .06, .1)),
+          'paladin': ((.19, .19, .25), (.07, .07, .10)), 'mage': ((.17, .13, .22), (.07, .055, .09))}
 
 
 def tga(a, size, name, box=None, sharp=0):
