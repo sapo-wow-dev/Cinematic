@@ -18,7 +18,7 @@ end
 local OLD = { dragEquipCharacter = issecretvalue == nil, talentLink = true, talentCalc = true, ahDressUp = false, centerPanels = false,
 	dragPanels = true, chatCopyButton = false, chatHistory = false, chatKeepTab = false, loginZoom = false, reloadButton = false,
 	reloadKeepWindows = true, addonListAll = false, xpLeft = false, hideCombatText = false }
-local WHEELS = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn", "wheelVisionOn" }
+local WHEELS = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }
 local function Say(value) return value == nil and "unsaved" or tostring(value) end
 -- Each place a save can be: made in db, and read back.
 local PLACES = {
@@ -62,6 +62,9 @@ for place in pairs(PLACES) do
 			Check(after.druidCatProwl == nil, place .. ": the Druid tick is gone")
 		end
 	end
+	-- (The Vision Wheel, gone: alone it turns nothing on, and its switch goes. B285, B289.)
+	local vision = Convert(place, { wheelVisionOn = true })
+	Check(not vision.wheelsOn and vision.wheelVisionOn == nil, place .. ": only the Vision Wheel: Wheels off, its switch gone")
 	-- (Each wheel, on or not: what opened it still does, and what didn't doesn't.)
 	for mask = 0, 2 ^ #WHEELS - 1 do
 		local store, any = {}, false

@@ -10971,10 +10971,10 @@ function ns.QolPageForImport(store)
 		if held and held.handleDruid then held.handleDruid = false end
 	end
 	store.druidCatProwl = nil
-	for _, key in ipairs({ "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn",
-		"wheelVisionOn" }) do
+	for _, key in ipairs({ "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }) do
 		if store[key] then store.wheelsOn = true end
 	end
+	store.wheelVisionOn = nil -- (the Vision Wheel, gone: it turned Wheels on with none on, and a code said a newer version's: B285, B289)
 end
 function ns.QolPageForOld(db)
 	local Convert = ns.QolPageForImport
