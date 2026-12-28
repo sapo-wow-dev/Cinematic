@@ -19,6 +19,7 @@ local function Install()
 	-- Quality of Life out, and its hide boxes read off then.)
 	CinematicDB = CinematicDB or {}
 	CinematicDB.loadQoL, CinematicDB.loadVisions = true, true
+	CinematicDB.resetKept = true -- (still a new install: a player from before keeps the game's line with no letterbox)
 	InCombatLockdown = function() return fighting end
 	UnitAffectingCombat = function() return fighting end
 	-- luacheck: pop
@@ -49,7 +50,7 @@ Matrix.Run({
 		{ "hud", { "on", "off" } },
 	},
 	cell = function(c)
-		db.enabled = true
+		db.enabled, db.cards = true, true -- (cards: Card Vision's own switch, off on a new install)
 		fighting = c.fight == "yes"
 		letterbox = c.letterbox == "up"
 		-- (Quality of Life's two boxes till 2026-12-11: both set, for a diff against older code.)

@@ -3,9 +3,8 @@
 --   python -I Tools/offline/run.py Tools/offline/addonlistall.lua < /dev/null
 -- On a stand-in AddOns window (the game's AddonList, its OkayButton and
 -- Dropdown, AddonList_ClearCharacterDropdown / _Update / _Hide), per client
--- and copy: the player copy leaves it on your character, the dev copy puts it
--- on All once a load; the player copy does too with the setting ticked, not
--- with the Quality of life page off. No cover of ours over Reload UI on any
+-- and copy: left on your character, the dev copy too since 2026-12-28 (it started
+-- on All there); with the setting ticked, on All once a load. No cover of ours over Reload UI on any
 -- client. Each run its own Lua (run.py's CINE_LUA). Says PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 143
 local client, toc = arg and arg[1], arg and arg[2]
@@ -67,15 +66,13 @@ local function Close()
 	if fn then fn(list) end
 end
 
-local dev = toc == "CinematicDev.toc"
 Check("hooked the window", ns.AddonListAllState().hooked == true)
 
--- Opened as installed: the dev copy on All, the player copy as the game left it.
+-- Opened as installed: as the game left it.
 Open()
-Check(dev and "dev copy: on All" or "player copy: still your character",
-	character == (dev and "All" or "Player-1"), character)
-Check("dropdown made again and list updated only when put on All",
-	(generated == 1 and updates == 1) == dev, ("%d menus, %d updates"):format(generated, updates))
+Check("as installed: still your character", character == "Player-1", character)
+Check("dropdown and list left alone",
+	generated == 0 and updates == 0, ("%d menus, %d updates"):format(generated, updates))
 Close()
 
 -- Your own pick after that stays (once a load).
@@ -84,11 +81,12 @@ Open()
 Check("your pick stays when opened again", character == "Player-1", character)
 Close()
 
--- The player copy, ticked: next load (restart) puts it on All.
+-- Ticked: next load (restart) puts it on All.
 ns.db.addonListAll = true
 ns.AddonListAllRestart()
 Open()
 Check("setting ticked: on All", character == "All", character)
+Check("dropdown made again and list updated then", generated == 1 and updates == 1, ("%d menus, %d updates"):format(generated, updates))
 Close()
 
 

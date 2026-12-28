@@ -128,7 +128,7 @@ local PINS = {
 	{ "query=how_do_i_hide_the_minimap", "Minimap [HUD:minimap] (page)" },
 	{ "query=hide_nameplates", "Size and distance, more > Hide delay [Name Style]" }, -- (since the Name Style redesign, eea405c8)
 	{ "query=minimap_fade", "Minimap [HUD:minimap] (page)" },
-	{ "query=chat_font", "Chat [HUD:chat] (page)" }, -- (was the bubbles' Font: their look's page went 2026-12-27, the user's call)
+	{ "query=chat_font", "Text > Font [Chat Style]" }, -- (was the Chat page, till Chat Style; OK'd by the user 2026-12-28)
 	-- (was Show hidden tooltips [Keybinds]: the stand-in reads a button's text through GetFontString now, so
 	-- Cursor Hide's Tooltips button ranks first; OK'd by the user 2026-12-03)
 	{ "query=hide_tooltip", "Show or hide tooltips [CineMode]" }, -- (was Cursor Hide's; OK'd by the user 2026-12-25)
@@ -155,7 +155,11 @@ local PINS = {
 	{ "query=controller", "Gamepad Frames [Gamepad] (page)" },
 	{ "query=damage_numbers", "Combat Text Style [Combat Text Style] (page)" },
 	{ "query=dof", "Depth of field: three strengths [Demo Commands]" },
-	{ "query=exp", "Experimental [Combat Text Style]" },
+	{ "query=exp", "Export [CineMode]" }, -- (was Combat Text's Experimental, a skull now; OK'd by the user 2026-12-28)
+	-- (As they are today, no row of the distance unit's own; OK'd by the user 2026-12-28.)
+	{ "query=meters", "EllesmereUI meters [Advanced Frames]" },
+	{ "query=metres", "EllesmereUI meters [Advanced Frames]" },
+	{ "query=yards", "Unit Frames [HUD:units] (page)" },
 	{ "query=floating_text", "Combat Text Style [Combat Text Style] (page)" },
 	{ "query=hotkeys", "Keybinds [CineMode]" },
 	{ "query=hp", "Health [Vitals Vision]" },

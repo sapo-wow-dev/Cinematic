@@ -104,6 +104,7 @@ local cells = Matrix.Run({
 		local db = ns.db
 		ns.rollDemoSpot = nil
 		ns.CloseRollWindow()
+		db.handleQuality = c.windows ~= "out" -- (v2.1.78's page switch, off to start with there: for a diff against that code; nothing reads it now.)
 		db.dragPanels, db.centerPanels = c.windows == "on", false
 		db.rollWindow, db.rollPlace = c.vision == "on", "right"
 		db.panelSpots, db.rollSpot = nil, nil

@@ -37,7 +37,8 @@ local function Entry(rect, group) return { frame = Make(rect), name = "CineX", g
 
 local LEFT_OUT = { dlCursorRing = 1, euiCursor = 1, euiCursorTrail = 1, euiCursorCast = 1, euiCursorGCD = 1,
 	euiCursorReminders = 1, weakaurasMouse = 1, foreveraurasMouse = 1, euiCrosshair = 1, naowhCrosshair = 1,
-	spellActivationOverlay = 1, procDocAlerts = 1, dlProcs = 1, cfProcAlerts = 1 }
+	spellActivationOverlay = 1, procDocAlerts = 1, dlProcs = 1, cfProcAlerts = 1,
+	bfHUD = 1 } -- (Blackthornes Farmer's Farm HUD: a ring around you)
 local seen, missed = 0, {}
 for _, known in ipairs(ns.ADDON_FRAMES) do
 	local key = known.key:lower()

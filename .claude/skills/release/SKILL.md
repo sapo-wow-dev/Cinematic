@@ -9,7 +9,8 @@ disable-model-invocation: true
 
 A release takes **everything uncommitted** in C:\dev\Cinematic (on `main`):
 here, other sessions' work is the user's own work and is included, unless the
-user's words after /release leave something out. Two phases with a hard stop
+user's words after /release leave something out, and except dev-only features
+("Dev-only features" below). Two phases with a hard stop
 between them: nothing is committed, pushed or tagged until the user says go.
 
 What a check line means (the upgrade check's line types, game settings, fix
@@ -52,6 +53,25 @@ parallel pass of 2026-12-17):
   rule); subagents (API time, not cores) run beside them, **at most 3 at once**
   in all: the audit's and the translators' share that limit, so they never
   overlap.
+
+## Dev-only features (the user, 2026-12-28)
+
+A release ignores them: v2.1.79 stopped twice and failed two checks over the
+Themes 2.0 art, which no player gets. A dev-only feature is one where every
+file is out of the player's copy: code only in `CinematicDev.toc`, art and
+files under `ignore:` in `.pkgmeta`, its own tools, tests and notes. The test
+or tool of a feature that ships (`Dev/IndoorCamTest.lua`) is not one: it goes
+in that feature's commit. For a dev-only feature:
+- **Uncommitted**: left out, never asked about, before or after the review;
+  one line in the report names it. Its session commits it.
+- **Already on main**: goes out with the push, never asked about (step 9b too)
+  and never a reason to run the checks again.
+- **A failed check of its own** (`themestwo.lua`): not a finding, never fixed
+  or waited for here; one line in the report. "All passed" means all but these.
+- **Still checked, and a finding if wrong**: that it stays out of the player's
+  copy (a new texture missing from `.pkgmeta`, code in or called from a file
+  that ships). A change to a file that ships is never dev-only: it's reviewed
+  like any other, whoever made it.
 
 ## Phase 1: gather, check, review (no commits)
 
@@ -373,7 +393,7 @@ parallel pass of 2026-12-17):
 9b. **What landed since the review** (other sessions keep working):
    `git log --oneline $(cat <scratchpad>/review-point)..HEAD` and the
    uncommitted files not in `review-files` (`Locales/` files the translators
-   wrote don't count). Nothing: carry on. Something:
+   wrote don't count, nor do dev-only features). Nothing: carry on. Something:
    never a restart and never a silent stop. Audit only that
    (`python -I Tools/release-audit.py areas $(cat <scratchpad>/review-point) --out ...`
    and `impact <review point>`, subagents as in step 4 for its parts) and

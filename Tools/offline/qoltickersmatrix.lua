@@ -76,6 +76,7 @@ Matrix.Run({
 	},
 	cell = function(c)
 		local tabKey = ns.KeybindTabKey and ns.KeybindTabKey("CINEMATIC_RELOAD")
+		db.handleQuality = true -- (v2.1.78's page switch, off to start with there: for a diff against that code; nothing reads it now.)
 		db.reloadButton = c.tick == "on"
 		if tabKey then db[tabKey] = c.keytab == "on" end
 		Second()

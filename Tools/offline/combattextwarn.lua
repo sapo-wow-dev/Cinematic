@@ -3,7 +3,7 @@
 --   python -I Tools/offline/run.py Tools/offline/combattextwarn.lua < /dev/null
 -- Back at the top of the page (2026-11-20): our numbers can take someone
 -- else's damage for yours. Checked on each client: the page builds with
--- Experimental on it, the notice in its tip. Says PASS or FAIL per check.
+-- Experimental on it (a skull since 2026-12-28), its name and the notice in its tip. Says PASS or FAIL per check.
 local fails = 0
 local function Check(name, ok, detail)
 	if not ok then fails = fails + 1 end
@@ -13,13 +13,21 @@ end
 local client = arg and arg[1] or "forever"
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
 
--- (The page is made on first open, Options.lua's lazyPages: made now. One page since 2026-12-25: a skull and its
--- word at the top right, the notice in its tip.)
+-- (The page is made on first open, Options.lua's lazyPages: made now. A skull by the page's switch.)
 for _, entry in ipairs(wow and ns.lazySettingsPages or {}) do
 	if entry.name == "Combat Text Style" and not entry.made then pcall(entry.Make, "combattextwarn test") end
 end
 local mark = ns.combatTextPage and ns.combatTextPage.mark
-Check(client .. ": Experimental is on the page", mark and mark:IsShown() and mark.words:GetText() == "Experimental")
-Check(client .. ": the notice is in its tip", mark and mark.studioTip == "You may see other people's damage as your own.", mark and mark.studioTip)
+Check(client .. ": Experimental's skull is on the page", mark and mark.skull ~= nil)
+local tip = {}
+-- luacheck: push ignore 122
+local set, add = GameTooltip.SetText, GameTooltip.AddLine
+GameTooltip.SetText = function(_, text) tip[1] = text end
+GameTooltip.AddLine = function(_, text) tip[#tip + 1] = text end
+if mark then mark:GetScript("OnEnter")(mark) end
+GameTooltip.SetText, GameTooltip.AddLine = set, add
+-- luacheck: pop
+Check(client .. ": its name and the notice are in its tip", tip[1] == "Experimental" and tip[2] == "You may see other people's damage as your own.",
+	table.concat(tip, " | "))
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

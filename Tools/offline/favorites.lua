@@ -115,8 +115,9 @@ for _, star in ipairs(stars) do
 end
 -- (One hub fewer since 2026-12-05, Wheels a band of Quality of Life: 10 then;
 -- 9 since 2026-12-08, Profiles a tab of the Cinematic page's Settings; 8 since
--- 3b8a9c90, 2026-12-09, Addons a band of Interface.)
-Check("stars made, each left of its search box", #stars >= 8 and onBox == #stars, #stars .. " stars, " .. onBox .. " on a box")
+-- 3b8a9c90, 2026-12-09, Addons a band of Interface; 7 since 30988730, 2026-12-28,
+-- Quality of Life a row on Cinematic > Settings.)
+Check("stars made, each left of its search box", #stars >= 7 and onBox == #stars, #stars .. " stars, " .. onBox .. " on a box")
 -- Each star placed from its box's drawn border (its Left piece when the box
 -- has one; the real gap, 4 to 8 px, is measured in game: /cine debug favorites).
 local spaced = 0

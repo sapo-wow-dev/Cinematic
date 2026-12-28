@@ -27,6 +27,7 @@ Matrix.Run({
 		shown = false
 		ns.chardb.chatHistory = { [1] = { { time(), "a line from last time" } } }
 		db.chatHistory = c.tick == "on"
+		db.handleQuality = true -- (v2.1.78's page switch, off to start with there: for a diff against that code; nothing reads it now.)
 		wow.Fire("PLAYER_LOGIN")
 		local kept = ns.chardb.chatHistory and ns.chardb.chatHistory[1] and #ns.chardb.chatHistory[1] > 0
 		return ("shown=%s kept=%s"):format(shown and "yes" or "no", kept and "yes" or "no")

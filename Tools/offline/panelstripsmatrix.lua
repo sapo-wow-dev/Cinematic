@@ -68,6 +68,7 @@ Matrix.Run({
 		{ "by", { "window", "refresh" } },
 	},
 	cell = function(c)
+		db.handleQuality = true -- (v2.1.78's page switch, off to start with there: for a diff against that code; nothing reads it now.)
 		db.dragPanels, db.centerPanels = true, false
 		ShowUIPanel() -- (the strip made, or put up again)
 		local strip = bags._children[1]

@@ -196,5 +196,5 @@ Check(On("BOTTOM", bar), "a plate with no aura rows: the bar")
 -- (The other ends of the words, and between.)
 local Y = ns.RangeYards
 Check(Y.Words(40, nil, true) == "> 40 yd" and Y.Words(5, 10, true) == "5–10 yd" and Y.Words(nil, nil, false) == nil, "over the longest, between two, unknown")
-print(failed == 0 and ("%d passed"):format(passed) or failed .. " FAILED, " .. passed .. " passed")
+print(failed == 0 and ("%d checks, all passed"):format(passed) or failed .. " FAILED, " .. passed .. " passed")
 if failed > 0 then os.exit(1) end

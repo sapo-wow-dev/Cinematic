@@ -28,7 +28,7 @@ if loaded then
 		for _, fn in ipairs(now) do pcall(fn) end
 	end
 	if ns.MakeLazyPages then ns.MakeLazyPages("camerapagesoutmatrix") end
-	local LOGIN = ns.L["Reset the zoom"]
+	local LOGIN = ns.L[ns.QolPage and "Reset the zoom" or "Reset the zoom on login and /reload"] -- (v2.1.78 and before)
 	local found, seen = false, {}
 	local function Walk(frame, depth)
 		if found or seen[frame] or depth > 40 or type(frame) ~= "table" then return end
@@ -39,7 +39,9 @@ if loaded then
 		end
 	end
 	for _, canvas in pairs(ns.settingsCanvases or {}) do Walk(canvas, 0) end
-	local fishing = ns.QolPage("Fishing") ~= nil and ns.settingsTab.views.qol.P.rows.Fishing ~= nil
+	local fishing
+	if ns.QolPage then fishing = ns.QolPage("Fishing") ~= nil and ns.settingsTab.views.qol.P.rows.Fishing ~= nil
+	else fishing = ns.HasOptionsPage and ns.HasOptionsPage("Fishing") end -- (a page of its own then)
 	print(("CELLRESULT fishing page %s, login zoom row %s"):format(fishing and "yes" or "no", found and "yes" or "no"))
 	return
 end

@@ -25,6 +25,7 @@ name | CursorCenteredYPos | read
 name | cameraYawMoveSpeed | own cvarputbackmatrix.lua:speeds
 name | cameraYawSmoothSpeed | hold
 name | cameraZoomSpeed | own cvarputbackmatrix.lua:speeds
+name | ChatStyle | read
 name | chatBubbles | hold
 name | chatBubblesParty | hold
 name | colorblindMode | read

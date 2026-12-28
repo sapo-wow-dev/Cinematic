@@ -387,9 +387,10 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, os.getenv("CINE_TOC") o
 	rawset(_G, "BLACK_LISTED_MESSAGE_TYPES", {})
 	rawset(_G, "UIErrorsFrame", CreateFrame("Frame", "UIErrorsFrame", UIParent))
 	rawset(_G.UIErrorsFrame, "SetMessageTypeEnabled", function() end)
-	-- (Quality of Life loaded: a new install starts without it, and its views went unchecked. 2026-12-28.)
+	-- (Quality of Life loaded: a new install starts without it, and its views went unchecked. 2026-12-28. resetKept: still
+	-- taken for a new install, Core.lua's ns.newInstall, or the pages opened with an old player's kept choices.)
 	-- (MENU_DUMP_DB: a caller's saved settings in place of a new install's, Tools/offline/rehearse.lua.)
-	rawset(_G, "CinematicDB", rawget(_G, "MENU_DUMP_DB") or { loadQoL = true, language = state.lang and (state.lang == "long" and "enUS" or state.lang) or nil })
+	rawset(_G, "CinematicDB", rawget(_G, "MENU_DUMP_DB") or { loadQoL = true, resetKept = true, language = state.lang and (state.lang == "long" and "enUS" or state.lang) or nil })
 	MakeWindow()
 	MakeSettings(w.Stub)
 end)
