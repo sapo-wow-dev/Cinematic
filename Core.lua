@@ -254,6 +254,8 @@ local DEFAULTS = {
 	-- brought it in unasked; Migrations.lua's vignetteOffV1 turns it off once.
 	vignette = false,
 	vignetteStrength = 0.1,
+	vignetteCavesOn = false, -- the vignette at a strength of its own in caves (Caves.lua)
+	vignetteCaves = 0.3,
 	innGlow = true,        -- indoors in an inn: lift the outdoor tint and add a warm glow
 	innGlowAmount = 0.02,  -- light the inn glow adds at its brightest (0.1 = 10%)
 	tintClock = "game",    -- time-of-day tint follows "game" (realm) time or "local" (computer) time

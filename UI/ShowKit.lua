@@ -131,12 +131,12 @@ function Body:Line(label, tip, inset)
 	line:SetSize(INNER, LINE_H)
 	line.label, line.list = label, self.owner.sub
 	line.edges = { top = line, bottom = line, left = line, right = line }
-	local x = LABEL_X + (inset or 0)
+	local x, at = LABEL_X + (inset or 0), self.at or CTRL_X
 	if label ~= "" then
 		line.text = P.Text(line, "GameFontHighlightSmall", label, "TOPLEFT", x)
 		line.text:SetPoint("TOPLEFT", x, -10)
 		line.text:SetTextColor(0.74, 0.74, 0.76)
-		line.nameRoom = CTRL_X - x - 8
+		line.nameRoom = at - x - 8
 		-- (Longer than its column, as many are translated: on two rows, the line as tall as they need.)
 		if line.text:GetStringWidth() > line.nameRoom then
 			line.text:SetWordWrap(true)
@@ -247,7 +247,7 @@ function Body:Chips(label, items, o)
 		end
 	end
 	local function Lay()
-		local list, left = List(), o.at or CTRL_X
+		local list, left = List(), o.at or self.at or CTRL_X
 		local x, y, n = left, 5, 0
 		for i, how in ipairs(list) do
 			local chip = line.chips[i]
@@ -300,13 +300,13 @@ end
 -- editor's), inset, wanted, text = fn (the rule now), back = fn (the x), tip (the x's) }.
 function Body:RuleLine(row, how)
 	local P = self.P
-	local said = self:Line(how.label, nil, how.inset)
+	local said, at = self:Line(how.label, nil, how.inset), self.at or CTRL_X
 	local rule = CreateFrame("Button", nil, said)
-	rule:SetPoint("TOPLEFT", CTRL_X, -4)
-	rule:SetSize(INNER - CTRL_X - 48, 24)
+	rule:SetPoint("TOPLEFT", at, -4)
+	rule:SetSize(INNER - at - 48, 24)
 	rule:SetFrameLevel(said:GetFrameLevel() + 2)
 	rule.words = P.Text(rule, "GameFontHighlightSmall", "", "LEFT", 10)
-	rule.words:SetWidth(INNER - CTRL_X - 68)
+	rule.words:SetWidth(INNER - at - 68)
 	rule.words:SetJustifyH("LEFT")
 	rule.searchSkip = true
 	ns.CardBox(rule, CHIP_OFF, CHIP_OFF_EDGE, 7)
@@ -335,7 +335,7 @@ end
 -- Always reads "With it"), noNever = true (its switch is that), inset }.
 function Body:Answer(row, how)
 	local P, page = self.P, self.P.page
-	local kit, inset = P.kit, how.inset
+	local kit, inset, at = P.kit, how.inset, self.at or CTRL_X
 	local function Wanted() return not how.wanted or how.wanted() end
 	local function Kind()
 		local kind, what, ticks = S.Read(row)
@@ -412,7 +412,7 @@ function Body:Answer(row, how)
 			else
 				S.SetWhen(row)
 			end
-		end }, CTRL_X)
+		end }, at)
 		line.bar = bar
 		local drop
 		if choices[3] and choices[3][1] == "same" then
@@ -429,16 +429,20 @@ function Body:Answer(row, how)
 		self:Add(line, Plain, function()
 			if not (drop and drop:IsShown()) then return LINE_H end
 			-- (No room beside the bar, as in longer languages: under it.)
-			local under = CTRL_X + bar:GetWidth() + 8 + 170 > INNER - 10
+			local under = at + bar:GetWidth() + 8 + 170 > INNER - 10
 			drop:ClearAllPoints()
-			drop:SetPoint("TOPLEFT", line, "TOPLEFT", under and CTRL_X or CTRL_X + bar:GetWidth() + 8, under and -32 or -3)
+			drop:SetPoint("TOPLEFT", line, "TOPLEFT", under and at or at + bar:GetWidth() + 8, under and -32 or -3)
 			return under and LINE_H + 30 or LINE_H
 		end, function()
 			local kind = Kind()
 			bar:ClearAllPoints()
-			bar:SetPoint("TOPLEFT", line, "TOPLEFT", CTRL_X, -4)
+			bar:SetPoint("TOPLEFT", line, "TOPLEFT", at, -4)
 			bar:Refresh()
 			line.quill:SetShown(kind == "when")
+			if how.quillEnd then
+				line.quill:ClearAllPoints()
+				line.quill:SetPoint("TOPRIGHT", line, "TOPRIGHT", -14, -4)
+			end
 			if drop then drop:SetShown(kind == "same") end
 		end)
 	end
@@ -469,6 +473,33 @@ function Body:Answer(row, how)
 	local combat = self:Chips(L["Combat"], Words(row.combat or S.COMBAT_WORDS), { wanted = When, inset = inset })
 	local places = self:Chips(L["Location"], Words(row.places or S.PLACE_WORDS), { wanted = When, inset = inset })
 	return { line = line, said = said, combat = combat, places = places }
+end
+
+-- The same choices on a page of ns.CardPage's own (Screen Effects, 2026-12-28: "update the show in rows to look nicer"):
+-- under owner, a line that opens. row: ns.ShowRow's; one that shows nowhere is off by its own switch, so no Never.
+-- at: where the page's controls start. Made with the page (two lines of chips), and nothing runs by itself.
+function ns.CardShowIn(P, kit, content, owner, row, at)
+	P.kit, P.content = kit, content
+	P.asked, P.makers, P.rowOf = P.asked or {}, P.makers or {}, P.rowOf or {}
+	P.page = P.page or { all = {} }
+	P.SetMoment = P.SetMoment or function() end -- (its picture has no moments)
+	P.rowOf[row.key], row.alone = row, true
+	local frame = CreateFrame("Frame", nil, owner.sub.host)
+	frame:SetSize(INNER, 1)
+	owner.sub:Part(frame)
+	local body = setmetatable({ P = P, frame = frame, parts = {}, owner = owner, at = at }, Body)
+	local made = #P.makers
+	body.answer = body:Answer(row, { label = L["Show in"], name = row.label, noNever = true, quillEnd = true })
+	for i = made + 1, #P.makers do P.makers[i]() P.makers[i] = nil end -- (every chip there for the search)
+	-- (Its name as the page's other lines have theirs, what's under it smaller.)
+	for _, line in ipairs({ body.answer.line, body.answer.said }) do
+		line.text:SetFontObject("GameFontHighlight")
+		line.text:SetTextColor(1, 1, 1)
+		if not line.least then line.text:SetPoint("TOPLEFT", LABEL_X, -9) end
+	end
+	frame.fit = function() return body:Fit() end
+	owner.body = body
+	return body
 end
 
 -- A slider on a line of its own. how: ns.CardPage's slider, with off = { get, set } (its switch: off, only that is left),

@@ -1265,6 +1265,18 @@ return {
     source = "Dev/RuleWordsTest.lua",
   },
   {
+    id = "forever.player-state.cave-indoors",
+    area = "movement",
+    clients = { "forever" },
+    api = { "IsIndoors", "GetSubZoneText", "GetMinimapZoneText", "C_Map.GetAreaInfo" },
+    when = "any",
+    rule = "In an open-world cave IsIndoors is true and IsOutdoors false; each flips once at the mouth, in a fight too. The subzone and minimap names are the cave's, but the ground outside its mouth can have the same name (Skulk Rock), and the map id stays the zone's: name and IsIndoors together tell a cave. C_Map.GetAreaInfo(id) gives area names in the client's language (1421 on enUS).",
+    status = "tested",
+    tested = "2026-12-28",
+    proof = "/cine debug caves (2026-12-28, Forever, Skulk Rock in The Hinterlands, one cave; testQueue_q3e8e)",
+    source = "Dev/CavesTest.lua",
+  },
+  {
     id = "forever.player-state.change-events",
     area = "movement",
     clients = { "forever" },

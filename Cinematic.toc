@@ -227,6 +227,7 @@ Visions\QuestTalk.lua
 Visions\TalkingHeads.lua
 Camera\CameraTests.lua
 Atmosphere\Holidays.lua
+Atmosphere\Caves.lua
 Atmosphere\Tint.lua
 Atmosphere\DeathVision.lua
 Visions\TimeOfDay.lua

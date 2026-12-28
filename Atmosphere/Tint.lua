@@ -1016,10 +1016,10 @@ local function ApplyTint(level, vignetteLevel, weatherLevel)
 	-- the default 0.1 if that is 0.)
 	local vignetteAlpha = 0
 	if db.vignette then
-		vignetteAlpha = ns.VignetteAlpha(db.vignetteStrength) * vignetteLevel
+		vignetteAlpha = ns.caves.Alpha(db, db.vignetteStrength) * vignetteLevel
 	end
 	if vignetteAlpha == 0 and ns.atmoPreview.kind == "vignette" then
-		vignetteAlpha = ns.VignetteAlpha((db.vignetteStrength or 0) > 0 and db.vignetteStrength or 0.1)
+		vignetteAlpha = ns.caves.Alpha(db, (db.vignetteStrength or 0) > 0 and db.vignetteStrength or 0.1)
 			* vignetteLevel
 	end
 	SetVignette(vignetteEdges, VIGNETTE_SIZE, vignetteAlpha)
@@ -1268,6 +1268,9 @@ end
 -- drew last time, or anything marked to redraw,
 -- keeps it at every tick. On ns: no more locals for this file's main chunk.)
 ns.tintPace = { elapsed = 0, every = 0.2 }
+-- (Updated while the game ran, a new file waits for its next start: the vignette as it was till then.)
+ns.caves = ns.caves or { Update = function() return false end,
+	Alpha = function(_, strength) return ns.VignetteAlpha(strength) end }
 -- (On but unchanged costs nothing, Tools/inert-plan.md: a layer whose settings
 -- draw nothing isn't wanted, so with none drawing the colour's inputs (the
 -- zone's preset and mood, the weather, the clock) aren't read, 5 times a
@@ -1339,6 +1342,11 @@ local function UpdateTint(cinematic, elapsed, vignetteOn, weatherOn)
 	-- (Its own Show in row since 2026-11-23, effect:inn: Core's effectWanted.)
 	local innWant = (TintWanted(ns.effectWanted and ns.effectWanted.inn and draws.inn) or preview.kind == "inn")
 		and 1 or 0
+	-- (Darker in caves: Caves.lua. Before the way out below, so its next look isn't left asked for.)
+	if ns.caves.Update(db, elapsed, vignetteWant == 1, layerLevel.vignette > 0, preview) then
+		tintDirty = tintDirty or layerLevel.vignette > 0 or vignetteWant == 1
+		pace.fading = ns.caves.fading
+	end
 	-- (None of them wanted or showing, nothing to redraw: the colour's
 	-- inputs (the preset swap, an inn, the weather, the zone's mood) aren't
 	-- looked at. Picked up again as one's wanted: its checks are due by then.)
@@ -1459,7 +1467,8 @@ ns.UpdateTint = UpdateTint
 -- CineMode or out of it ("is it even on?": nothing showed outside CineMode,
 -- and there was no way to see weather or an inn's glow on demand).
 -- kind: "vignette", "weather" or "inn"; weather: the Enum.WeatherType to
--- show (default: the Weather page's pick, weatherPreviewKind).
+-- show (default: the Weather page's pick, weatherPreviewKind). cave: the
+-- vignette as in a cave.
 -- (On ns: no more locals for this file's main chunk.)
 ns.atmoPreview = { kind = nil, untilT = 0, weather = nil }
 ns.EFFECT_PREVIEW_SECONDS = 3
@@ -1468,14 +1477,14 @@ ns.EffectPreviewing = function(kind, weather)
 	if not p.kind or GetTime() >= p.untilT then return false end
 	return (kind == nil or p.kind == kind) and (weather == nil or p.weather == weather)
 end
-ns.PreviewEffect = function(kind, seconds, weather)
+ns.PreviewEffect = function(kind, seconds, weather, cave)
 	db = db or ns.GetDB()
 	local p = ns.atmoPreview
 	if kind == "weather" then
 		-- (Else the Weather page's pick, Rain to start with.)
 		p.weather = weather or ns.WeatherTypeOf(db.weatherPreviewKind or "Rain")
 	end
-	p.kind, p.untilT = kind, GetTime() + (seconds or ns.EFFECT_PREVIEW_SECONDS)
+	p.kind, p.untilT, p.cave = kind, GetTime() + (seconds or ns.EFFECT_PREVIEW_SECONDS), cave
 	tintDirty = true
 	innCheckedAt, weatherCheckedAt = 0, 0
 	-- (Out of CineMode the main tick waits a second at a time: at the full

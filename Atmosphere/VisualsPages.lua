@@ -531,7 +531,7 @@ function ns.CreateScreenEffectsPage(kit)
 	local Make = MakePage(kit, { id = "Screen Effects", title = L["Screen Effects"], key = "screenEffectsPage",
 		tip = L["A dark vignette, a warm glow and a soft haze on the screen in CineMode."],
 		changed = Refreshed,
-		body = function(P)
+		body = function(P, _, content)
 			local EACH = 1.5 -- (the eye's seconds on each effect)
 			local vignette = ns.EffectSwitch("vignette", "vignette", "vignetteStrength", 0.5, L["Darkens the edges of the screen."])
 			local glow = ns.EffectSwitch("inn", "innGlow", "innGlowAmount", 0.02,
@@ -563,17 +563,32 @@ function ns.CreateScreenEffectsPage(kit)
 						nil, nil, nil, picture.width, picture.height)
 				end })
 			local card = P.Card()
-			local function Effect(fx, label, how, key, min, step, Preview)
+			-- (extra: a line of its own under it, over its Show in.)
+			local function Effect(fx, label, how, key, min, step, Preview, extra)
 				local row = card:Line(label, { opens = true, switch = how,
 					slider = { key = key, min = min, max = 100, step = step, scale = 100, tip = how.tip, changed = Preview } })
-				row.sub:ShowIn({ ns.EffectShowRow(fx, label, L["Shows all the time in CineMode, fights included."], Refreshed,
-					L["Show in"]) }, label)
+				if extra then extra(row.sub) end
+				local show = ns.EffectShowRow(fx, label, nil, Refreshed)
+				P.RowKeys(show.key, show.alwaysKey)
+				local body = ns.CardShowIn(P, kit, content, row, { key = show.key, label = label, apply = show.apply,
+					always = { get = show.alwaysOn, set = show.setAlways }, words = { nocombat = true, camera = true },
+					combat = { "combat", "nocombat", "camera", "enemy", "friendly" } }, 200)
+				local line = body.answer.line
+				line.RowId, line.settingKey = function() return show.key end, show.alwaysKey
+				line.searchLabel = L["Show in"]
+				P.controls["row:" .. show.key] = line
 				return row.slider
 			end
 			-- (The sliders: for /cine debug atmosphere, moved as a drag does. Each shows over the world a moment too.)
 			ns.effectSliders = {
 				vignette = Effect("vignette", L["Vignette"], vignette, "vignetteStrength", 5, 5,
-					function() ns.PreviewEffect("vignette") end),
+					function() ns.PreviewEffect("vignette") end, function(sub)
+						sub:Line(L["Caves"], {
+							switch = { key = "vignetteCavesOn", tip = L["Darkens the edges of the screen this much in caves."] },
+							slider = { key = "vignetteCaves", min = 5, max = 100, step = 5, scale = 100,
+								tip = L["Darkens the edges of the screen this much in caves."],
+								changed = function() ns.PreviewEffect("vignette", nil, nil, true) end } })
+					end),
 				inn = Effect("inn", L["Glow"], glow, "innGlowAmount", 1, 1, function() ns.PreviewEffect("inn") end),
 				haze = Effect("haze", L["Haze"], haze, "dofScale", 1, 1, function(value) ns.FocusPreview(value / 100) end),
 			}

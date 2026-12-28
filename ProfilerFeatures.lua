@@ -242,6 +242,7 @@ local RULES = {
 	{ "Visual effects", "exact", "UpdateLetterbox" },
 	{ "Visual effects", "prefix", "Depth of field" },
 	{ "Visual effects", "file", "Tint" },
+	{ "Visual effects", "file", "Caves" },
 	{ "Visual effects", "file", "Letterbox" },
 	{ "Visual effects", "file", "WeatherFX" },
 	{ "Visual effects", "file", "AtmosphereDemos" },

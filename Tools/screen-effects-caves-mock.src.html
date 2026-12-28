@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screen Effects page: caves on the Vignette</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+/*WINDOW*/
+/* this page's own: UI/CardKit.lua's sizes (560 wide, 36 a line, controls at 200, sliders 180) */
+.try{display:flex;flex-wrap:wrap;gap:6px 26px;flex:1 1 100%;color:var(--soft)}
+.try div{display:flex;gap:14px}.try button{color:var(--soft)}.try .on{color:var(--gold)}
+.pg{bottom:0}
+.crumb i{margin-left:auto;margin-right:2px;font-style:normal;letter-spacing:2px;font-size:20px;line-height:1}
+#stage{width:560px;height:190px;margin:12px 0 0 13px;border:0;background:#0c0d0f}
+#cv{display:block;width:560px;height:190px}
+#eye{position:absolute;right:14px;top:12px;width:22px;height:22px;border-radius:50%;border:2px solid #b9bcae;background:radial-gradient(ellipse 3px 8px,#0b0f05 95%,#7d9a35)}
+#eye.on{box-shadow:0 0 6px #a8d13f}
+#under{height:auto;margin:14px 0 0 13px;width:560px}.off{opacity:.4}
+.l{position:relative;display:flex;align-items:center;height:36px;padding-left:16px}
+.l+.l::before,.sub+.l::before,.show::before{content:"";position:absolute;left:12px;right:10px;top:0;height:1px;background:#ffffff12}
+.sub>.l{padding-left:32px}.sub>.l::before,.show::before{left:28px}
+.l.go2{cursor:pointer}.l.go2:hover{background:#ffffff08}.l.open{background:#ffd1000d}
+.n{font-size:14px;color:#fff;white-space:nowrap}
+.at{position:absolute;left:200px;display:flex;align-items:center;gap:12px;font-size:13px;color:#e6e6e8;white-space:nowrap}
+.at input[type=range]{width:180px;background:linear-gradient(90deg,#c99700 var(--p),#4b4b50 var(--p)) center/100% 4px no-repeat}
+.at input[type=range]::-webkit-slider-thumb{background:#dcdcdc}.at input[type=range]::-moz-range-thumb{background:#dcdcdc}
+.l .sw{position:absolute;right:36px;width:36px;height:18px;border-radius:9px}.l .sw::after{width:13px;height:13px}.l .sw.on::after{left:19px}
+.chev{position:absolute;right:14px;color:var(--gold);font-size:14px}
+/* Show in, as the Interface pages say it (UI/ShowKit.lua): an answer, then chips only when it needs them */
+.sr{position:relative;display:flex;min-height:32px;padding:4px 14px 0 32px}.sr.first{padding-top:6px}.sr.last{padding-bottom:9px}.sr+.sr{padding-top:7px}
+.sr>.k{flex:0 0 168px;font-size:12.5px;color:var(--soft);line-height:24px}.sr.first>.k{font-size:14px;color:#fff}
+.seg{display:flex;padding:0;gap:0;height:24px;border:1px solid #46464b;border-radius:7px;overflow:hidden;background:#0f0f12}
+.seg button{height:100%;margin:0;border:0;border-radius:0;padding:0 13px;font-size:12.5px;color:#bdbdc0;white-space:nowrap}.seg button+button{border-left:1px solid #46464b}.seg button:hover{color:#fff}.seg .on,.seg .on:hover{background:#4a3d12;color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:4px 5px;flex:1;margin-right:-6px}
+.chips button{height:23px;border-radius:12px;padding:0 10px;font-size:12.5px;color:#bdbdc0;background:#0f0f12;border:1px solid #46464b;white-space:nowrap}
+.chips button:hover{color:#fff;border-color:#808085}.chips .on{background:#4a3d12;border-color:#a98a18;color:var(--gold)}
+.tiny{margin-left:auto;width:24px;height:24px;flex:none;border-radius:7px;border:1px solid #46464b;background:#0f0f12;display:grid;place-items:center;color:var(--gold);font-size:12px}.tiny:hover{border-color:var(--gold)}.tiny img{width:14px;height:14px}
+.rule{flex:1;height:24px;margin-right:6px;border:1px solid #46464b;border-radius:7px;background:#0f0f12;padding:0 10px;font-size:13px;color:#73bfff}.rule:hover{border-color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Screen Effects: caves on the Vignette</h1><button id="again">Start over</button>
+<div class="try"><div><span>Idea:</span><button data-idea="own">Darker in caves</button><button data-idea="place">Location choice</button></div>
+<div><span>You are:</span><button data-in="">Outside</button><button data-in="1">In a cave</button></div></div></header>
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g" style="margin-left:-10px">Cinematic</div><div>Interface</div><div>Camera</div><div class="on">Atmosphere</div><div>Visions</div><div>Style</div><div>Quality of Life</div><div>Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> Atmosphere <span>&gt;</span> <span>Screen Effects</span><button class="sw" id="power" role="switch" aria-label="Screen Effects on"></button><i>•••</i></div>
+<div id="stage"><canvas id="cv" width="1120" height="380"></canvas><button id="eye" aria-label="Show each effect" title="Shows each effect in the picture, one after another."></button></div>
+<div id="under"></div>
+</div></div>
+<div class="close">Close</div>
+</div></div>
+</div>
+<script>
+const ART=/*DATA*/{},$=id=>document.getElementById(id);
+const COMBAT=["In combat","Out of combat","In a camera mode","Enemy targeted","Friend targeted"];
+const PLACES=()=>["Open world","Cities","Instances","BGs & arenas","Grouped",...(st.idea==="place"?["Caves"]:[])];
+const TIPS={vig:"Darkens the edges of the screen.",cave:"Darkens the edges more while you're in a cave.",glow:"A warm firelight glow, brightest low on the screen.",haze:"A light haze around the edges of the screen."};
+let st,playAt=null,drag="",level=0,last=0;
+function start(idea){st={idea,page:true,open:"vig",in:st?st.in:false,
+ on:{vig:true,cave:idea==="own",glow:true,haze:false},v:{vig:10,cave:30,glow:2,haze:50},
+ show:{vig:{is:"always",at:[]},glow:{is:"rule",rule:"inn",at:[]},haze:{is:"rule",rule:"camera",at:[]}}};playAt=null;drag="";draw()}
+const sw=(k,name)=>`<button class="sw ${st.on[k]?"on":""}" data-sw="${k}" role="switch" aria-checked="${st.on[k]}" aria-label="${name}" title="${TIPS[k]}"></button>`;
+const slider=(k,name)=>{const min=k==="vig"||k==="cave"?5:1,v=st.v[k];return st.on[k]?`<span class="at"><input type="range" data-v="${k}" min="${min}" max="100" step="${min}" value="${v}" style="--p:${(v-min)/(100-min)*100}%" aria-label="${name}" title="${TIPS[k]}"><span>${v}%</span></span>`:""};
+const chips=(k,list)=>`<div class="chips">${list.map(w=>{const on=st.show[k].at.includes(w);return `<button data-chip="${w}" data-of="${k}" class="${on?"on":""}" role="checkbox" aria-checked="${on}">${w.replace("&","&amp;")}</button>`}).join("")}</div>`;
+function showIn(k){const s=st.show[k],line=(name,body,more="")=>`<div class="sr ${more}"><span class="k">${name}</span>${body}</div>`;
+ if(s.is==="rule")return line("Show in",`<button class="rule" title="Click to open the editor.">${s.rule}</button><button class="tiny" style="margin:0" data-back="${k}" aria-label="Back to the choices" title="Back to the choices, as they were.">x</button>`,"first last");
+ const when=s.is==="when";
+ return line("Show in",`<div class="seg">${[["always","Always"],["when","When..."]].map(([is,name])=>`<button data-is="${is}" data-of="${k}" class="${s.is===is?"on":""}" aria-pressed="${s.is===is}">${name}</button>`).join("")}</div>${when?`<button class="tiny" aria-label="Edit as a rule" title="Edit as a rule"><img alt="" src="${ART.quill}"></button>`:""}`,"first "+(when?"":"last"))+
+  (when?line("Combat",chips(k,COMBAT))+line("Location",chips(k,PLACES()),"last"):"")}
+function effect(k,name){const open=st.on[k]&&st.open===k;
+ return `<div class="l ${st.on[k]?"go2":""} ${open?"open":""}" ${st.on[k]?`data-open="${k}"`:""}><span class="n">${name}</span>${slider(k,name)}${sw(k,name)}${st.on[k]?`<button class="chev" aria-expanded="${open}" aria-label="${name} settings">${open?"v":"&gt;"}</button>`:""}</div>`+
+ (open?`<div class="sub">${k==="vig"&&st.idea==="own"?`<div class="l"><span class="n">Caves</span>${slider("cave","Caves")}${sw("cave","Caves")}</div>`:""}${showIn(k)}</div>`:"")}
+function draw(){
+ document.querySelectorAll("[data-idea]").forEach(b=>b.classList.toggle("on",b.dataset.idea===st.idea));
+ document.querySelectorAll("[data-in]").forEach(b=>b.classList.toggle("on",!!b.dataset.in===st.in));
+ $("power").className="sw"+(st.page?" on":"");$("power").setAttribute("aria-checked",st.page);
+ $("under").innerHTML=`<div class="box ${st.page?"":"off"}">${effect("vig","Vignette")+effect("glow","Glow")+effect("haze","Haze")}</div>`}
+document.addEventListener("click",e=>{const b=e.target.closest("button,[data-open]");
+ if(!b)return;
+ const d=b.dataset;drag="";
+ if(d.idea)return start(d.idea);if(b.id==="again")return start(st.idea);
+ if("in" in d){st.in=!!d.in;playAt=null;return draw()}
+ if(b.id==="eye"){playAt=playAt===null?performance.now():null;return}
+ if(b.id==="power"){st.page=!st.page;return draw()}
+ if(!st.page)return;
+ if(d.sw)st.on[d.sw]=!st.on[d.sw];
+ else if(d.is)st.show[d.of].is=d.is;
+ else if(d.back)st.show[d.back].is="when";
+ else if(d.chip){const at=st.show[d.of].at,i=at.indexOf(d.chip);i<0?at.push(d.chip):at.splice(i,1)}
+ else{const row=b.closest("[data-open]");if(!row)return;st.open=st.open===row.dataset.open?"":row.dataset.open}
+ draw()});
+document.addEventListener("input",e=>{const t=e.target,k=t.dataset.v;if(!k)return;if(!st.page)return draw();
+ t.style.setProperty("--p",(t.value-t.min)/(t.max-t.min)*100+"%");st.v[k]=+t.value;t.nextSibling.textContent=t.value+"%";drag=k;playAt=null});
+document.addEventListener("change",e=>{if(e.target.dataset.v)setTimeout(()=>drag="",900)});
+// The picture, as Atmosphere/VisualsPages.lua draws it: ns.SetVignette's eight pieces a quarter deep, the glow, the haze.
+const cv=$("cv"),x=cv.getContext("2d"),W=560,H=190,img={},dark=v=>v>0?Math.pow(v/100,.6):0;
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function vignette(a){const w=W/4,h=H/4,s=img.vig.width;x.globalAlpha=a;
+ for(const fx of [0,1])for(const fy of [0,1]){x.save();x.translate(fx?W:0,fy?H:0);x.scale(fx?1:-1,fy?1:-1);x.drawImage(img.vig,-w,-h,w,h);x.restore()}
+ for(const f of [1,-1]){x.save();x.translate(W/2,f>0?H:0);x.scale(1,f);x.drawImage(img.vig,0,0,1,s,-w,-h,W/2,h);x.restore();
+  x.save();x.translate(f>0?W:0,H/2);x.scale(f,1);x.drawImage(img.vig,0,0,s,1,-w,-h,w,H/2);x.restore()}
+ x.globalAlpha=1}
+function wanted(step){ // the Vignette's darkness here, or while its slider moves or the eye shows it
+ if(!st.page||!st.on.vig)return 0;
+ const own=st.idea==="own"&&st.on.cave;
+ if(step==="cave"||drag==="cave")return own?dark(st.v.cave):dark(st.v.vig);
+ if(step==="vig"||drag==="vig")return dark(st.v.vig);
+ if(step)return 0;
+ const s=st.show.vig,here=s.is==="always"||s.at.includes("Out of combat")||s.at.includes("Open world")||st.in&&s.at.includes("Caves");
+ return here?dark(st.in&&own?st.v.cave:st.v.vig):0}
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+ const steps=["vig",...(st.idea==="own"&&st.on.cave?["cave"]:[]),"glow","haze"];
+ let step="";if(playAt!==null){const i=Math.floor((now-playAt)/1500);if(i>=steps.length)playAt=null;else step=steps[i]}
+ $("eye").className=playAt===null?"":"on";
+ const to=wanted(step),speed=drag||step||calm?99:.25;level+=Math.max(-dt*speed,Math.min(dt*speed,to-level));
+ x.setTransform(2,0,0,2,0,0);x.drawImage(img.scene,0,0,W,H);
+ if(st.page&&st.on.haze&&(!step||step==="haze")){x.globalAlpha=st.v.haze/100;x.drawImage(img.haze,0,0,W,H);x.globalAlpha=1}
+ if(st.page&&st.on.glow&&(!step||step==="glow")){const a=st.v.glow/100,c=(r,g,b)=>`rgb(${r*a*255},${g*a*255},${b*a*255})`,g=x.createLinearGradient(0,H,0,0);g.addColorStop(0,c(1,.62,.23));g.addColorStop(1,c(.46,.27,.09));x.globalCompositeOperation="lighter";x.fillStyle=g;x.fillRect(0,0,W,H);x.globalCompositeOperation="source-over"}
+ if(level>.001)vignette(level);
+ requestAnimationFrame(frame)}
+function fit(){const k=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${k})`;$("fit").style.height=725*k+"px"}
+addEventListener("resize",fit);fit();start("own");
+Promise.all(Object.entries(ART).filter(([n])=>n!=="quill").map(([n,s])=>new Promise(ok=>{const i=new Image;i.onload=()=>{img[n]=i;ok()};i.src=s}))).then(()=>requestAnimationFrame(frame));
+</script>
+</body>
+</html>
