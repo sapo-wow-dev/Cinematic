@@ -292,6 +292,7 @@ local PART_GROUPS = {
 local followsRow = {}
 
 ns.managed = {}       -- { frame, name, group, alpha, baseAlpha }
+ns.managedOf = {}     -- [frame] = its entry in ns.managed (AddFrame, RemoveFrame)
 -- Addons' frames in the game's own rows, by name or the frame itself, as their
 -- Support files hand them over (ns.FadeWithRow, ns.AddFoundFrame): ns.HoverByRect.
 ns.addonFrames = setmetatable({}, { __mode = "k" })
@@ -1342,6 +1343,7 @@ local function AddFrame(frame, group)
 		shrinkWhenFaded = frame == Minimap,
 	}
 	ns.managed[#ns.managed + 1] = entry
+	ns.managedOf[frame] = entry
 	-- (An addon row's frame: its key, for the fight meter, Conflicts.lua.)
 	if group:sub(1, 6) == "addon:" then entry.addonKey = group:sub(7) end
 	ns.managedVersion = (ns.managedVersion or 0) + 1 -- (the hover probe's lists made again: ns.HoverProbe)
@@ -1675,6 +1677,7 @@ local function RemoveFrame(frame, keepAlpha)
 				ns.UnparkFullSize(entry)
 			end
 			table.remove(ns.managed, i)
+			ns.managedOf[frame] = nil
 			ns.managedVersion = (ns.managedVersion or 0) + 1 -- (the hover probe's lists: ns.HoverProbe)
 			entry.removed = true -- (for script hooks still holding it: see HookPartyScripts)
 			-- (Its parts that ignored its alpha follow it again.)
@@ -20708,21 +20711,28 @@ do
 	-- (While sorting the raid-style party frames: theirs get their own rows'
 	-- groups as well (rspGroup), for when they're set apart from the raid frames.)
 	local sortingParty = false
+	-- (The entry a frame has, looked up. Each part walked ns.managed for it: solo 0.8 ms a scan round (the
+	-- raid-style party frames and the party's, 2026-12-27), and a raid's parts make both the walks and the
+	-- list longer. ns.perfOld.raidWalk: the walk, as before. Fix card 2026-12-28-raid-scan-lookup.md.)
+	local function HeldEntry(part)
+		if not (ns.perfOld and ns.perfOld.raidWalk) then return ns.managedOf[part] end
+		for _, entry in ipairs(ns.managed) do
+			if entry.frame == part then return entry end
+		end
+	end
 	local function SortRaidPart(part, group)
 		if not part or IsForbidden(part) then
 			return
 		end
 		if seen[part] then
-			for _, entry in ipairs(ns.managed) do
-				if entry.frame == part then
-					if entry.group == group then
-						entry.rspGroup = sortingParty and ns.RAID_STYLE_PARTY[group] or nil
-						entry.rsParty = sortingParty or nil
-						return
-					end
-					RemoveFrame(part) -- (sorted again below)
-					break
+			local entry = HeldEntry(part)
+			if entry then
+				if entry.group == group then
+					entry.rspGroup = sortingParty and ns.RAID_STYLE_PARTY[group] or nil
+					entry.rsParty = sortingParty or nil
+					return
 				end
+				RemoveFrame(part) -- (sorted again below)
 			end
 		end
 		if AddFrame(part, group) then

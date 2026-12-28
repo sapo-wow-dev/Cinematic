@@ -3457,6 +3457,7 @@ function ns.DotNameUnasked(now)
 	if cursor.askedAt ~= now then
 		if shownTip and shownTip:IsShown() then shownTip:Hide() end
 		cursor.dueSweep, cursor.dueQuest = false, false -- (not asked: nothing for cursor.RunDue)
+		cursor.dueSpot = false -- (nor for cursor.SpotCheck)
 	end
 end
 
@@ -3464,9 +3465,39 @@ end
 -- only when no reveal renewed it at this pass: one that did is asked again
 -- at every pass and renews it again, so its end never comes while it holds.
 -- A wake at it ran a pass every 3 s, 0.30 a second standing still, runs
--- q665d and q5703, 2026-12-03.)
+-- q665d and q5703, 2026-12-03. Nor while a spot holds it: cursor.SpotCheck
+-- renews the hold between passes, and wakes the pass as it lets go.)
 function cursor.HoldEnd(now)
+	if cursor.dueSpot then return end
 	if ns.WakeFramesAt and seenAt < now then ns.WakeFramesAt(seenAt + HOLD, "end: minimap hold") end
+end
+
+-- Held by where you stand: asked again every half second from a timer of its
+-- own. It woke the whole frames' pass only to ask cursor.Held: 103 of the 203
+-- passes in a city, 3.4 ms each (forever-1798485725, 2026-12-28). Held still,
+-- it does what that pass did for it (the hold renewed, the dot's name shown
+-- and hidden on time); let go, it wakes the pass. One timer out at most, and
+-- none past a pass that didn't ask (ns.DotNameUnasked). ns.perfOld.spotHold:
+-- the pass woken each time. Fix card Tools/audits/2026-12-28-minimap-spot-check.md.
+cursor.SPOT_EVERY = 0.5
+function cursor.ArmSpot()
+	cursor.dueSpot = true
+	if cursor.spotOut then return end
+	cursor.spotOut = true
+	C_Timer.After(cursor.SPOT_EVERY, cursor.SpotCheck)
+end
+function cursor.SpotCheck()
+	cursor.spotOut = false
+	if not cursor.dueSpot then return end
+	local now = GetTime()
+	if cursor.On() and cursor.Held(now) then
+		seenAt = now
+		cursor.ShowName(cursor.spot)
+		cursor.ArmSpot()
+	else
+		cursor.dueSpot = false
+		ns.framesWake = ns.framesWake or "minimap spot let go"
+	end
 end
 
 function cursor.Reveal(now)
@@ -3474,11 +3505,15 @@ function cursor.Reveal(now)
 		seenAt = now
 		cursor.Note("holding the minimap up for " .. tostring(cursor.spot and cursor.spot.name))
 		cursor.ShowName(cursor.spot)
-		-- (Held by where you stand: looked at again every half second, the
-		-- frames' pass's old pace here. Core.lua's ns.WakeFramesAt.)
-		if ns.WakeFramesAt then ns.WakeFramesAt(now + 0.5, "end: minimap spot held") end
+		if not (ns.perfOld and ns.perfOld.spotHold) then
+			cursor.ArmSpot()
+		else
+			cursor.dueSpot = false
+			if ns.WakeFramesAt then ns.WakeFramesAt(now + 0.5, "end: minimap spot held") end
+		end
 		return true
 	end
+	cursor.dueSpot = false -- (not held: the hold's end is the pass's again, cursor.HoldEnd)
 	cursor.ShowName(nil)
 	if not sweepJob and now - sweptAt >= cursor.EVERY then
 		local why = cursor.NotReady()
@@ -4164,7 +4199,10 @@ function ns.IsMinimapRevealed(now)
 		cursor.Note(("off: Minimap page %s, game answers %s, client can %s"):format(tostring(ns.db.handleMinimap),
 			tostring(answer.state), tostring(cursor.Can())))
 	end
-	if not cursor.On() then cursor.ShowName(nil) end
+	if not cursor.On() then
+		cursor.dueSpot = false
+		cursor.ShowName(nil)
+	end
 	if cursor.On() then
 		local started = ns.framePassTimes and debugprofilestop()
 		local quests = QuestReveals(now, QuestReveal())

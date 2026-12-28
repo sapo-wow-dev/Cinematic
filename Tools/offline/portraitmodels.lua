@@ -43,6 +43,7 @@ local function Region(kind, parent)
 	region.GetAlpha = function() return alpha end
 	region.IsObjectType = function(_, what) return what == kind end
 	region.GetChildren = function(self) return unpack(self.kids) end
+	region.GetNumChildren = function(self) return #self.kids end
 	if parent then parent.kids[#parent.kids + 1] = region end
 	return region
 end
@@ -156,6 +157,102 @@ partyOne:SetAlpha(1)
 Check("and comes back", Alpha(memberModel) == 1 and Alpha(partyOneModel) == 1, Alpha(memberModel))
 local total, followed = ns.CountPortraitModels()
 Check("the kit's count: every model in a unit frame followed", total == followed and total == 6, total .. " / " .. followed)
+
+-- The search is made again only as something changed (the gate, fix card 2026-12-28-portrait-scan-gate.md):
+-- in a stepped round (ns.scanRound), whether PlayerFrame's children were read says it was. Every frame
+-- it reads can gain a model, so one is put in each depth in turn and must be followed the same round.
+local nopins = os.getenv("MATRIX_NOPINS") == "1"
+if ns.ReachEpoch and not nopins then
+	local reads, plain = 0, player.GetChildren
+	player.GetChildren = function(self) reads = reads + 1 return plain(self) end
+	local function Round()
+		reads = 0
+		ns.scanRound = true
+		Scan()
+		ns.scanRound = nil
+		return reads > 0
+	end
+	Round()
+	Check("nothing changed: no search", not Round() and not Round())
+	Scan()
+	Check("the whole scan always searches", reads > 0)
+	local deep = Region("Frame", container)
+	Check("a frame came: searched", Round())
+	for _, place in ipairs({ { "on the frame", player }, { "one down", container }, { "two down", deep },
+		{ "on the target", target }, { "in a party member", member }, { "on a boss", boss } }) do
+		Round()
+		local came = Region("PlayerModel", place[2])
+		Round()
+		Check("a model put " .. place[1] .. ": followed the same round", ns.ModelFollowed(came))
+	end
+	local newMember = Region("Frame", holder)
+	local newModel = Region("PlayerModel", newMember)
+	Round()
+	Check("a new party member's face: the same round", ns.ModelFollowed(newModel))
+	local boss2 = Region("Frame")
+	local boss2Model = Region("PlayerModel", boss2)
+	_G.Boss2TargetFrame = boss2
+	Round()
+	Check("a unit frame made later: the same round", ns.ModelFollowed(boss2Model))
+	Round()
+	ns.ReachEpoch = ns.ReachEpoch + 1 -- (a fight starts or ends)
+	Check("a fight starting or ending: searched once", Round() and not Round())
+	-- One model out, another in between two rounds: no count moves, the twelfth round finds it.
+	Round()
+	deep.kids[#deep.kids] = nil
+	local swapped = Region("PlayerModel", deep)
+	local rounds = 0
+	repeat rounds = rounds + 1 Round() until ns.ModelFollowed(swapped) or rounds > 20
+	Check("a model swapped for another: within twelve rounds", rounds <= 12, rounds)
+	-- A frame that won't answer, or answers a secret: searched, no error.
+	Round()
+	local count = deep.GetNumChildren
+	deep.GetNumChildren = function() error("not now") end
+	local ok = pcall(Round)
+	Check("a frame that won't answer: searched, no error", ok and reads > 0)
+	Check("and the next round too", pcall(Round) and reads > 0)
+	deep.GetNumChildren = function() return SECRET end
+	Check("a secret count: searched, no error", pcall(Round) and reads > 0)
+	Check("and the next round as well", pcall(Round) and reads > 0)
+	deep.GetNumChildren = count
+	Round()
+	ns.perfOld = { portraitWalk = true }
+	Check("the old way: every round", Round() and Round())
+	ns.perfOld = nil
+end
+
+-- The audit kit's matrix: how many stepped rounds till a model that came is followed.
+do
+	local places = { frame = player, container = container, target = target, member = member, boss = boss }
+	local cells = dofile("Tools/offline/matrix.lua").Run({
+		name = "portrait-scan-gate",
+		dims = { { "came", { "frame", "container", "target", "member", "boss", "newMember", "newFrame", "swapped" } } },
+		cell = function(c)
+			local came
+			local into = places[c.came] or container
+			if c.came == "swapped" then Region("PlayerModel", into) end
+			Scan() -- (a whole search first: the rounds counted from it)
+			if c.came == "newMember" then
+				came = Region("PlayerModel", Region("Frame", holder))
+			elseif c.came == "newFrame" then
+				local frame = Region("Frame")
+				_G.Boss3TargetFrame = frame
+				came = Region("PlayerModel", frame)
+			else
+				if c.came == "swapped" then into.kids[#into.kids] = nil end
+				came = Region("PlayerModel", into)
+			end
+			local rounds = 0
+			ns.scanRound = true
+			repeat rounds = rounds + 1 Scan() until ns.ModelFollowed(came) or rounds > 20
+			ns.scanRound = nil
+			return "round " .. rounds
+		end,
+		pins = { { "", "round 1" }, { "came=swapped", "round 12" } },
+	})
+	if nopins then return end
+	fails = fails + (cells and cells.fails or 0)
+end
 
 print(fails == 0 and "OK" or ("FAILED " .. fails))
 if fails > 0 then os.exit(1) end

@@ -798,6 +798,25 @@ in a city at 33 fps, ~2.5 ms off each such frame. Old way: ns.perfOld.partsFade.
 real tick: levels the same within 3 frames; whole passes 251 -> 23 in CineMode, 179 -> 56 in a fight, 425 -> 13 out of CineMode.
 Left: PlayerFrame faded under secret health still takes whole passes (35 of 161 in forever-1797626167).
 
+2026-12-28 /perf (on forever-1798382461, city, 40 plates, 0.950 ms a frame), two fixes, built:
+1. Raid and party scan (scanners 2 and 4, 0.518 + 0.278 ms a round solo): each part's entry looked up (ns.managedOf), not walked for. Lua steps of the
+raid scan old -> new: 5 members 35,730 -> 16,670, 40 members 411,750 -> 72,790 (5.7x). Expected ~0.4 ms a round solo; a raid not measured. Old way:
+ns.perfOld.raidWalk. Offline raidscanlookup.lua. Card 2026-12-28-raid-scan-lookup.md.
+2. 3D portrait search (scanner 5, 0.726 ms a round): only as a unit frame's child count moved, a fight's edge, or every twelfth round. Turning replay,
+login included: 60% less of its work. Expected ~0.5 ms a round. Old way: ns.perfOld.portraitWalk. Offline portraitmodels.lua. Card 2026-12-28-portrait-scan-gate.md.
+Measured, forever-1798485725 (2026-12-28 14:22, city, solo, 28 rounds, 19 fps): scanner 2 518 -> 213 us a round, scanner 4 278 -> 110, scanner 5 726 -> 291;
+the three 1.52 -> 0.61 ms a round (-60%). The scan parts nobody touched read about 1.1 to 1.9x slower in that run, so the real saving is if anything larger.
+The raid itself still not measured. That run's total (2.322 ms a frame) isn't comparable with the 0.950 before: 19 fps against 33, calls dearer, other play.
+Leads, not built: the timed plate refresh sets every plate again with nothing changed (Plates refresh step 0.036 ms a frame; ~60% of it is the setting, by
+the replay; raid markers, sleep and the target's plate must be in the key; the user: waits). Plates coming and going ~0.16 ms a frame, spread over a dozen
+handlers. Vitals drawn 40 times a second in fights with secret health: no fight recording since 12-03.
+
+Minimap held by a spot near you (2026-12-28, built, not yet measured in game): a whole frames pass every 0.5 s only to ask cursor.Held again,
+103 of the 203 whole passes in forever-1798485725 at 3.36 ms, ~0.15 ms a frame at its 19 fps. Now a light timer asks it (UI/NodeSweep.lua
+cursor.SpotCheck), the pass woken as it lets go. On the real tick offline: 56 -> 5 passes in 30 s, 240 -> 26 in two minutes. Expected ~0.13 ms a frame
+while held. Old way: ns.perfOld.spotHold. Offline spothold.lua. Card 2026-12-28-minimap-spot-check.md. Measure: "frames pass ran: woken: end: minimap
+spot held" gone from the next recording by such a spot.
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's

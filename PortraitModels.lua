@@ -24,8 +24,9 @@
 -- be secret (a unit frame on the low health curve), which that one can't work with.
 --
 -- Cost: nothing at rest. A fade step writes one SetAlpha per followed model. The search
--- makes no table (children go into scratch ones), a few hundred GetChildren calls per
--- scan round, which runs every few seconds a piece at a time.
+-- makes no table (children go into scratch ones). It is made again only when a frame it
+-- looked in has gained or lost a child (one count read a frame, a round), else every
+-- twelfth round (gate, below): it was 0.73 ms a round, every few seconds, 2026-12-27.
 local _, ns = ...
 local FILE = "PortraitModels.lua"
 
@@ -118,6 +119,23 @@ local function Fill(list, ...)
 	return n
 end
 
+-- The last whole search's frames, each one whose children it read, and how many it had.
+-- A model can't come in without one of these counts moving (a swap, one out and one in
+-- between two rounds, waits for the twelfth). Fix card 2026-12-28-portrait-scan-gate.md.
+local gate = { n = 0, frames = {}, counts = {}, roots = {}, skips = 0 }
+local noting = false -- (a search the gate goes by, not the kit's count)
+local SKIPS = 11
+
+-- (The game's own count, not how many we were given: Same asks for the same one. None
+-- given, or a secret one: -1, never the same, so the next round searches.)
+local function Note(frame)
+	if not noting then return end
+	local ok, count = pcall(frame.GetNumChildren, frame)
+	if not ok or Secret(count) then count = -1 end
+	gate.n = gate.n + 1
+	gate.frames[gate.n], gate.counts[gate.n] = frame, count
+end
+
 -- visit(root, model) for each model under a root.
 local function Walk(root, frame, depth, visit)
 	local kids = pool[depth]
@@ -126,6 +144,7 @@ local function Walk(root, frame, depth, visit)
 		pool[depth] = kids
 	end
 	local n = Fill(kids, frame:GetChildren())
+	Note(frame)
 	for i = 1, n do
 		local child = kids[i]
 		if ns.Reachable(child) then -- (a forbidden one errors on any other call)
@@ -157,6 +176,7 @@ local function Each(visit)
 			pool[0] = kids
 		end
 		local n = Fill(kids, holder:GetChildren())
+		Note(holder)
 		for i = 1, n do
 			local member = kids[i]
 			if member ~= _G.CompactPartyFrame and Usable(member) then Walk(member, member, 1, visit) end
@@ -164,7 +184,46 @@ local function Each(visit)
 	end
 end
 
-function ns.ScanPortraitModels() Each(ns.FollowModelAlpha) end
+-- Whether every frame of the last search still holds as many children. (Called in a pcall:
+-- a frame that won't answer, or a secret count, means search again.)
+local function Same()
+	local frames, counts = gate.frames, gate.counts
+	for i = 1, gate.n do
+		if frames[i]:GetNumChildren() ~= counts[i] then return false end
+	end
+	return true
+end
+
+-- Whether a round's search can be skipped. The whole scan (ns.scanRound nil: login, a
+-- setting) always searches, and so does the first round after a fight starts or ends
+-- (ns.ReachEpoch: other frames can be read then).
+local function Unchanged()
+	if not ns.scanRound or (ns.perfOld and ns.perfOld.portraitWalk) then return false end
+	if gate.n == 0 or gate.epoch ~= ns.ReachEpoch or gate.skips >= SKIPS then return false end
+	for i = 1, #ROOTS do
+		if gate.roots[i] ~= (_G[ROOTS[i]] or false) then return false end
+	end
+	if gate.holder ~= (_G.PartyFrame or false) then return false end
+	local ok, same = pcall(Same)
+	return ok and same
+end
+
+function ns.ScanPortraitModels()
+	if Unchanged() then
+		gate.skips = gate.skips + 1
+		return
+	end
+	gate.n, gate.skips, gate.epoch = 0, 0, ns.ReachEpoch
+	for i = 1, #ROOTS do gate.roots[i] = _G[ROOTS[i]] or false end
+	gate.holder = _G.PartyFrame or false
+	noting = true
+	local ok, err = pcall(Each, ns.FollowModelAlpha)
+	noting = false
+	if not ok then
+		gate.n = 0 -- (cut short: the next round searches again)
+		error(err, 0)
+	end
+end
 ns.AddScanner(ns.ScanPortraitModels)
 
 -- How many models sit in the game's unit frames, and how many of them we follow (the
