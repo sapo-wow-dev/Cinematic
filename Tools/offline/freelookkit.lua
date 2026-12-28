@@ -445,6 +445,38 @@ do
 	Check("pad: the speeds, the driver and the right button back", speeds.cameraYawMoveSpeed == "180"
 		and speeds.cameraPitchMoveSpeed == "90" and driver == nil and secure == nil)
 	Clean("pad")
+	-- padfriend: a sword by the soft pick, then a left click on an NPC. A game that gives the unit passes the first two
+	-- verdicts; one that gives none there names it.
+	local function FriendRun(unit)
+		fight, click, asked, thing, x, facing = false, nil, nil, nil, 500, 0
+		ns.HandleSlash("debug freelook full padfriend")
+		local since
+		for _ = 1, 900 do
+			if asked and asked:find("ON a friendly NPC", 1, true) then
+				since = since or now
+				if driver then driver.GetAttribute = function(_, key) return key == "state-aim" and "attack" or nil end end
+				if now - since > 1 then thing = unit end
+				if now - since > 1.5 then
+					asked = nil
+					if click then click(nil, "GLOBAL_MOUSE_DOWN", "LeftButton") end
+				end
+			end
+			Advance(0.1)
+		end
+		thing = nil
+		local holder = select(3, ns.MouseLookRight())
+		if holder then holder.GetAttribute = nil end
+		return CinematicDB.freeLookTestLog
+	end
+	log = FriendRun("friend")
+	Check("friend: the unit given, our sword gone", Has(log, "PASS padfriend: the game gives the NPC as mouseover: friend") ~= nil
+		and Has(log, "PASS padfriend: our picture there: Interface") ~= nil and Has(log, "PASS padfriend: you saw the sword gone") ~= nil and Has(log, "DONE: ") ~= nil,
+		Has(log, "padfriend"))
+	Clean("friend")
+	log = FriendRun(nil)
+	Check("friend: no unit there, both named", Has(log, "FAIL padfriend: the game gives the NPC as mouseover: nothing") ~= nil
+		and Has(log, "FAIL padfriend: our picture there: Interface\\Cursor\\Attack") ~= nil, Has(log, "padfriend"))
+	Clean("friend, no unit")
 	-- padoffset: a click that lands where the tip is passes every way; one that lands 20 lower once Mouse Look has ended
 	-- with the game's sticky centering on fails as you play, and not with it off.
 	speeds.CursorStickyCentering = "1"

@@ -2050,6 +2050,60 @@ ns.TestKit.Define({
 				"Only the sword", "Only the NPC", "Neither", "It flickered" } })
 			r:Verdict(said == "Yes, both", "you saw: " .. tostring(said))
 		end },
+		-- (The user, 2026-12-28: "i still have the attack cursor in the Mouse cursor mode when there is a soft target active
+		-- despite me mousing over a friendly NPC". Run q3800: the unit is there and our pick let go, so ResetCursor left the
+		-- sword up. Built since: the NPC's own picture, or the arrow, set each frame. Your click says what you see as you see it:
+		-- q3800 asked after, and nobody could tell the ways apart.)
+		{ key = "padfriend", title = "the sword stays over a friendly NPC", seconds = 40,
+			proven = "qdb25, 2026-12-28: the arrow on a friend, the player saw the sword gone", run = function(r)
+			LookReady(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			r:Set("mouseLookClicks", "pad")
+			ns.MouseLookApply()
+			if not KeyTo(r, true) then return r:Fail("Mouse Look didn't come on: " .. tostring(ns.MouseLookBlocked())) end
+			local function World()
+				local get = C_TooltipInfo and C_TooltipInfo.GetWorldCursor
+				local ok, data = pcall(get)
+				return ok and type(data) == "table" and "type " .. AimShow(data.type) or ok and "nil" or "error"
+			end
+			local function Now()
+				local look, _, holder = ns.MouseLookRight()
+				return ("ours %s | right button ours %s, picks %s | world cursor %s | %s"):format(
+					tostring(ns.MouseLookAimCursor()), tostring(look), tostring(holder and holder:GetAttribute("state-aim")),
+					World(), AimUnits())
+			end
+			-- Every change, from the sword coming up on.
+			local last, lines, sword = nil, 0, false
+			pad.ticker = C_Timer.NewTicker(0.1, function()
+				local file = ns.MouseLookAimCursor()
+				if file and file:find("Attack", 1, true) then sword = true end
+				local line = Now()
+				if line == last or lines >= 80 then return end
+				last, lines = line, lines + 1
+				r:Log("  " .. line)
+			end)
+			local clicked
+			pad.watcher = pad.watcher or CreateFrame("Frame")
+			pad.watcher:RegisterEvent("GLOBAL_MOUSE_DOWN")
+			pad.watcher:SetScript("OnEvent", function(_, _, button)
+				if sword and (button == "LeftButton" or button == "RightButton") then
+					clicked = clicked or { gone = button == "LeftButton", thing = PadThing(), ours = ns.MouseLookAimCursor(), now = Now() }
+				end
+			end)
+			r:WaitFor("Face an enemy, cursor off it, till you get the SWORD. Then put the cursor ON a friendly NPC: " ..
+				"LEFT click if the sword is GONE, RIGHT click if it's STILL a sword",
+				{ buttons = { "Can't do it" }, check = function() return clicked and "clicked" end })
+			pad.watcher:UnregisterAllEvents()
+			if not clicked then
+				KeyTo(r, false)
+				return r:Skip("no click after a sword; sword seen " .. tostring(sword))
+			end
+			r:Log("at the click: " .. clicked.now)
+			r:Verdict(clicked.thing == "friend", "the game gives the NPC as mouseover: " .. clicked.thing)
+			r:Verdict(clicked.ours ~= nil and not clicked.ours:find("Attack", 1, true), "our picture there: " .. tostring(clicked.ours))
+			r:Verdict(clicked.gone, "you saw the sword " .. (clicked.gone and "gone" or "still up"))
+			KeyTo(r, false)
+		end },
 		{ key = "padclick", title = "Clicks on Gamepad: one right click, in a fight too", seconds = 60,
 			proven = "qbc3c and q95bd, 2026-12-27: a mob, again in the fight, the key off and on in it, an NPC by aim help", run = function(r)
 			LookReady(r)

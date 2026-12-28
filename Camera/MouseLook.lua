@@ -362,8 +362,11 @@ function ns.MouseLookRight() return pad.look, pad.at, pad.driver end
 -- picture for whoever is picked (speech, a bag, loot, a quest; grey out of reach). The game puts its own back every frame,
 -- so ours is set each frame while there's a pick (plain SetCursor holds while the mouse turns the camera, run qb2a8).
 -- The pick itself is the state driver's answer, read ten times a second: no conditions worked out here.
+-- On someone, their own picture is set the same way, the arrow if they have none: ResetCursor alone could leave our sword
+-- up over a friendly NPC (the user, 2026-12-28; run q3800: the unit was there and our pick let go).
 local CURSORS, SWORD, USE = "Interface\\Cursor\\", "Interface\\Cursor\\Attack", "Interface\\Cursor\\Interact"
-local aim = { file = nil, probe = nil, files = {} } -- (files: [the game's atlas or file] = its cursor file)
+local ARROW = "Interface\\Cursor\\Point"
+local aim = { file = nil, probe = nil, files = {} } -- (files: [the game's atlas or file] = its cursor file, false: none)
 -- (The game answers with an atlas named after the cursor, or the file's number: these are looked up by it.)
 local PICTURES = { "Speak", "Buy", "Quest", "QuestTurnIn", "Trainer", "Taxi", "Innkeeper", "Repair", "RepairNPC", "Mail",
 	"LootAll", "PickUp", "Skin", "Mine", "GatherHerbs", "StableMaster", "Inspect", "Point", "Interact" }
@@ -378,25 +381,36 @@ local function PictureOf(got)
 			end
 		end
 	end
-	if not (file and Id and Id(file)) then file = USE end -- (a missing file would draw a black square)
-	ns.Log("cursor", "aim help's cursor: the game says " .. tostring(got) .. ", shown " .. file)
+	if not (file and Id and Id(file)) then file = false end -- (a missing file would draw a black square)
+	ns.Log("cursor", "aim help's cursor: the game says " .. tostring(got) .. ", shown " .. tostring(file))
 	return file
 end
-local function AimFile()
-	if not (state.ours and pad.look and pad.at == AT_AIM) or ns.cursorHidden or UnitExists("mouseover") then return nil end
-	if pad.driver:GetAttribute("state-aim") == "attack" then return SWORD end
-	if not (UnitExists("softinteract") or UnitIsGameObject and UnitIsGameObject("softinteract")) then return nil end
+-- The game's picture for a unit, or `other` where it has none we can draw.
+local function UnitFile(unit, other)
 	aim.probe = aim.probe or pad.key:CreateTexture()
 	aim.probe:SetTexture(nil)
 	-- (true: its lesser pictures too, as Visions/QuestGlow.lua asks.)
-	local ok = SetUnitCursorTexture and pcall(SetUnitCursorTexture, aim.probe, "softinteract", nil, true)
+	local ok = SetUnitCursorTexture and pcall(SetUnitCursorTexture, aim.probe, unit, nil, true)
 	local got = ok and (aim.probe:GetAtlas() or aim.probe:GetTexture()) or "nothing"
-	if issecretvalue and issecretvalue(got) then return USE end
-	aim.files[got] = aim.files[got] or PictureOf(got)
-	return aim.files[got]
+	if issecretvalue and issecretvalue(got) then return other end
+	if aim.files[got] == nil then aim.files[got] = PictureOf(got) end
+	return aim.files[got] or other
+end
+local function AimFile()
+	if not (state.ours and pad.look and pad.at == AT_AIM) or ns.cursorHidden then return nil end
+	if UnitExists("mouseover") then
+		if UnitIsDead("mouseover") then return nil end -- (a body: the game's own, loot or skin)
+		return UnitFile("mouseover", UnitCanAttack("player", "mouseover") and SWORD or ARROW)
+	end
+	if pad.driver:GetAttribute("state-aim") == "attack" then return SWORD end
+	if not (UnitExists("softinteract") or UnitIsGameObject and UnitIsGameObject("softinteract")) then return nil end
+	return UnitFile("softinteract", USE)
 end
 local function AimCursor(file)
-	if file == nil and aim.file ~= nil and not ns.cursorHidden then ResetCursor() end
+	if file == nil and aim.file ~= nil and not ns.cursorHidden then
+		SetCursor(ARROW) -- (what's left should ResetCursor not take: never our sword)
+		ResetCursor()
+	end
 	aim.file = file
 end
 function ns.MouseLookAimCursor() return aim.file end

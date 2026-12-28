@@ -29,6 +29,7 @@ Code: Camera/MouseLook.lua, Camera/ControlsPage.lua (the Mouse tab). Test: Dev/C
 | Q22 | Does the left button's CLICK on a secure macro button target by the pick? | forever | YES | q7c86 |
 | Q23 | After Mouse Look, does a click land where the cursor's tip is? (the user, 2026-12-28: "after using this mode my cursor gets offset, the cursor has to be higher to click where i want"; on things in the world) | forever | NO on the world: 14 right, 16 below the tip, till the size setting is written after the turning ends. On a frame: clean, all six endings (q8ba8) | q92fe, rule forever.mouselook.centered-end-offset |
 | Q24 | Does the built cure (FreshCursor: another size for 0.1 s at each end) land clicks on the tip: key off, let go, your own right-drag while let go? And is the game's own centered turning alone enough to cause it (the control)? | forever | The cure: YES, all four ends within 3.3 of the first click. The control: NO, the plain centered turning was not off, so what starts the offset is NOT known; no run has the cure off and on side by side | q5e47 |
+| Q25 | With an enemy soft targeted, why does the sword stay up over a friendly NPC? (the user, 2026-12-28, with a picture) No mouseover unit there, or ResetCursor leaving our SetCursor picture up? Which gives the cursor back: ResetCursor, SetCursor(nil) each frame, the NPC's own picture each frame? | forever | The unit is there and our pick lets go: not that. ResetCursor didn't clear it: the player saw the sword till the end, where the arrow was set each frame (the ways were not told apart one by one). Built: the unit's own picture or the arrow, set each frame. Built one: the player saw the sword gone, with the enemy soft targeted as the cursor reached the NPC. An NPC with a picture of their own (speech), a fight: offline only | q3800, qdb25 padfriend |
 
 Built 2026-12-27 (the mock Tools/mouse-gamepad-mock.src.html): Clicks (Off, Left, Gamepad), cursor height and size, aim help, a screen effect; the mark gone (the user: "i just want one cursor").
 
@@ -39,6 +40,8 @@ Q3 ours -> their mouse off while Mouse Look is on. The game's or an addon's -> n
 Q4 + Q5 + Q6 yes -> one right button: attack or interact by itself. Q4 no -> the retry by the turning's own binding answers whether the button works: then right attacks, left interacts.
 Q7 no -> no restart after a click, so no jump there. Yes -> keep the restart, with Q2's fix.
 Q8 no -> loot stays on the left button.
+
+Q25 no mouseover unit at the click -> go by what the log shows there (the world cursor's type). A unit, our pick let go, still a sword -> the way that showed none. A unit and no sword at the click -> the picture was the game's own or the cursor was just off the NPC: read the changes before the click.
 
 Not covered: an NPC and an object by right click (the same binding as Q8, proven on the left button: q5643, qd095), a dungeon or PvP match, retail (the user brings it up).
 
@@ -57,6 +60,8 @@ The user, 2026-12-28: it was off on things in the WORLD, not on buttons. q92fe (
 | 7 | 2026-12-28 | q8ba8, Forever 71619, druid 43, Tanaris: padoffset. 6 PASS, 0 errors | Q23 at Normal, on a frame | Large, the world: knowable before, the saved log had the user's own session with Large on; it was not read first |
 | 8 | 2026-12-28 | q92fe, Forever, Hillsbrad: padoffsetbig. 3 PASS, 3 FAIL (the bug itself), 0 errors | Q23 | Q24: the cure is built from it |
 | 9 | 2026-12-28 | q5e47, Forever: padoffsetfix. 5 PASS, 1 FAIL (the control, a wrong prediction), 0 errors | Q24 | What starts the offset (the sword picture by SetCursor, a right click, a size written while turning); in a fight: not tried |
+| 10 | 2026-12-28 | q3800, Forever, The Hinterlands, druid 44: padfriend. 2 PASS, 1 SKIP, 0 errors | Q25's cause | The built fix; the test's own questions came after the ways, so nobody could tell them apart: the step now takes a left or right click as you see it |
+| 11 | 2026-12-28 | qdb25, the same character: padfriend. 3 PASS, 0 errors | Q25 | nothing for the report |
 
 ## Plan for Q18, Q19
 Q18 yes -> the cursor shows what a right click would do by aim help (sword, speech, loot). A cover needed: only if Q19's third way still finds units. No -> no cursor change; ask the user before any other mark (they want one cursor).

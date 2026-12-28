@@ -459,6 +459,8 @@ Check("the left button targets what you face, off everything", _G.CinematicMouse
 -- The cursor by the pick (the user, 2026-12-27: "a system that has the cursor change depending on what you target").
 do
 	local units, atlas, drawn, resets, sets = {}, nil, nil, 0, 0
+	local foe, dead, CanWas, DeadWas = false, false, UnitCanAttack, UnitIsDead
+	UnitCanAttack, UnitIsDead = function() return foe end, function() return dead end
 	local Exists, Set, Back, Pic = UnitExists, SetCursor, ResetCursor, SetUnitCursorTexture
 	UnitExists = function(unit) return units[unit] or false end
 	UnitIsGameObject = function() return false end
@@ -484,7 +486,30 @@ do
 	Check("cursor: an enemy picked, the sword, set each frame", drawn == "Interface\\Cursor\\Attack" and sets >= 5, sets)
 	units.mouseover = true
 	Run(0.2)
-	Check("cursor: on the unit itself, the game's own", drawn == nil and resets == 1)
+	-- (The user, 2026-12-28: the sword stayed over a friendly NPC, ResetCursor alone not taking it. So the picture is ours
+	-- there too, set each frame: this one has none, the arrow.)
+	Check("cursor: on a friend with no picture, the arrow, not the sword", drawn == "Interface\\Cursor\\Point" and resets == 0, drawn)
+	sets = 0
+	Run(0.2)
+	Check("cursor: ...set each frame", sets >= 2, sets)
+	atlas = "Cursor Crosshair_Buy_64"
+	Run(0.2)
+	Check("cursor: on a friend with one, theirs", drawn == "Interface\\Cursor\\Buy", drawn)
+	atlas, foe = nil, true
+	Run(0.2)
+	Check("cursor: on an enemy, the sword", drawn == "Interface\\Cursor\\Attack", drawn)
+	dead = true
+	Run(0.2)
+	Check("cursor: on a body, the game's own", drawn == nil and resets == 1, drawn)
+	-- (A game whose ResetCursor takes nothing: off everyone with no pick, the arrow is left, never the sword.)
+	foe, dead, units.mouseover = false, false, nil
+	Run(0.2)
+	local Real = ResetCursor
+	ResetCursor = function() end
+	On("use")
+	Run(0.2)
+	Check("cursor: a dead ResetCursor leaves the arrow", drawn == "Interface\\Cursor\\Point", drawn)
+	ResetCursor = Real
 	units.mouseover, units.softinteract, atlas = nil, true, "Cursor Crosshair_Speak_64"
 	On("use")
 	Run(0.2)
@@ -515,6 +540,7 @@ do
 	units = {}
 	Run(0.2)
 	UnitExists, SetCursor, ResetCursor, SetUnitCursorTexture = Exists, Set, Back, Pic
+	UnitCanAttack, UnitIsDead = CanWas, DeadWas
 end
 On("attack")
 Check("over an enemy: the right button attacks", override.BUTTON2 == "CLICK CinematicMouseLookAttack", override.BUTTON2)
