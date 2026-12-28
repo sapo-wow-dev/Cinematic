@@ -268,6 +268,108 @@ local function OnYou(r, key, Theme)
 	r:Shot(key .. " off, the game's frame", { behind = frame, pad = 60 })
 end
 
+-- What moves on a class's frame (the Warrior's fire, the Death Knight's frost, the Rogue's poison): its pictures turn, its bits drift, it goes with a
+-- fade, stops hidden, starts again, None; what a frame costs with it. loop: its seconds. seen: what earlier runs showed.
+local function Moves(r, key, Theme, loop, seen)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	CinematicDB.devThemesTwo = { theme = key, tune = {} }
+	local ok, why = ns.ApplyThemesTwo()
+	local mine, on, own = Theme.State()
+	if not (ok and on) then return r:Fail(key .. " didn't go on: " .. tostring(why)) end
+	local frame = _G.PlayerFrame
+	local function Playing()
+		local n = 0
+		for _, one in ipairs(mine.burning) do if one[1]:IsPlaying() then n = n + 1 end end
+		return n
+	end
+	r:Sleep(1)
+	local all = #mine.look.moves.flames + #mine.look.moves.bits
+	r:Verdict(#mine.burning == all and Playing() == all, ("everything that moves is playing (%d of %d)"):format(Playing(), all))
+	for i, flame in ipairs(mine.flames) do
+		r:Log(("flame %d: %s, texture %s, %s; the frame's picture %s"):format(i, flame.file, Steps.Show(flame:GetTexture()), Rect(flame), tostring(mine.picture)))
+		r:Verdict(flame:GetTexture() ~= nil, "flame " .. i .. " has its pictures")
+	end
+	for i, bit in ipairs(mine.bits) do
+		if not bit:GetTexture() then r:Fail("bit " .. i .. " has no picture") end
+	end
+	-- (Its place in the loop, read twice: does it move? The shots show the pictures.)
+	local group = mine.burning[1][1]
+	local first = Steps.Num(group:GetProgress())
+	r:Sleep(0.4)
+	local second = Steps.Num(group:GetProgress())
+	r:Log(("the loop's place: %s, 0.4 s later %s"):format(Steps.Show(first), Steps.Show(second)))
+	r:Verdict(first and second and math.abs(first - second) > 0.01, "it moves")
+	-- (Shots come about 1.65 s apart, the fire's loop is 1.6 s: five showed the same picture, q6dc3. So a wait that makes it a fifth of a loop more.)
+	for i = 1, 5 do
+		r:Sleep((loop * 1.2 - 1.65) % loop)
+		r:Shot(key .. " moving " .. i, { behind = frame, pad = 60 })
+		r:Log(("%s %d: the loop's place just after it %s"):format(key, i, Steps.Show(group:GetProgress())))
+	end
+	-- (A drip's drop is in the air for 0.75 s of its round: all held still 0.1, 0.4 and 0.6 s after they let go.)
+	if mine.look.moves.flames[1][5] then
+		for _, after in ipairs({ 0.1, 0.4, 0.6 }) do
+			for i, one in ipairs(mine.look.moves.flames) do
+				local own = mine.burning[i][1]
+				own:Stop()
+				own:Play(false, one[5][8] - 0.75 + after)
+			end
+			r:Sleep(0)
+			for i in ipairs(mine.look.moves.flames) do mine.burning[i][1]:Pause() end
+			r:Log(("held %.1f s after they let go: the drop's place in its fall %s, smoothed %s"):format(after,
+				Steps.Show(mine.bits[1].go:GetProgress()), Steps.Show(mine.bits[1].go:GetSmoothProgress())))
+			r:Shot(("%s, drops %.1f s after they let go"):format(key, after), { behind = frame, pad = 60 })
+		end
+		for _, one in ipairs(mine.burning) do one[1]:Stop() end
+		mine.Burn()
+	end
+	if not (seen and r:Proven(seen)) then
+		r:Shot(key .. " moving, over the world")
+	end
+	for _, alpha in ipairs(seen and r:Proven(seen) and {} or { 0.5, 0 }) do
+		frame:SetAlpha(alpha)
+		r:Shot(("%s moving, your frame faded to %d%%"):format(key, alpha * 100), { behind = frame, pad = 60 })
+	end
+	frame:SetAlpha(1)
+	-- (Hidden and back.)
+	mine:Hide()
+	r:Sleep(0.2)
+	r:Verdict(Playing() == 0, "hidden: nothing plays")
+	mine:Show()
+	r:Sleep(0.5)
+	r:Verdict(Playing() == all, "shown again: it plays again")
+	-- What the game's own playing costs: a frame's time with the fire and without, in turns (a frame cap or V-Sync hides it).
+	local function Frames(seconds)
+		local began, n = GetTime(), 0
+		while GetTime() - began < seconds and n < 2000 do
+			r:Sleep(0)
+			n = n + 1
+		end
+		return 1000 * (GetTime() - began) / math.max(n, 1)
+	end
+	r:Log(("frame caps: V-Sync %s, foreground %s of %s"):format(tostring(GetCVar("vsync")), tostring(GetCVar("useMaxFPS")), tostring(GetCVar("maxFPS"))))
+	local with, without = 0, 0
+	for _ = 1, seen and r:Proven(seen) and 0 or 4 do
+		with = with + Frames(1.5) / 4
+		for _, one in ipairs(mine.burning) do one[1]:Stop() end
+		without = without + Frames(1.5) / 4
+		mine.Burn()
+	end
+	if without > 0 then r:Log(("a frame: %.3f ms with what moves, %.3f without"):format(with, without)) end
+	local function Cost(what, fn)
+		local began = debugprofilestop()
+		for _ = 1, 500 do fn() end
+		r:Log(("cost: %s %.4f ms each"):format(what, (debugprofilestop() - began) / 500))
+	end
+	Cost("a health event", function() ns.ThemesTwoHonor.Health(own) end)
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyThemesTwo()
+	r:Verdict(not mine:IsShown() and Playing() == 0, "None: hidden, nothing plays")
+	r:Shot(key .. " moving, off: the game's frame", { behind = frame, pad = 60 })
+end
+
 -- Every class's name on its panel: a middling one with letters that hang, and a long one that has to get smaller.
 local NAMED = { "Warrior", "Warlock", "Druid", "Paladin", "Mage", "Hunter", "Shaman", "Rogue", "Priest", "Evoker", "Monk", "DeathKnight", "DemonHunter" }
 local function NameOn(r, class)
@@ -913,7 +1015,10 @@ ns.TestKit.Define({
 			OnYou(r, "warrior", ns.ThemesTwoWarrior)
 			AtTheTop(r, ns.ThemesTwoWarrior)
 		end },
-		{ key = "warriortile", title = "the Warrior tile", proven = "qb5f2 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "warrior", ns.ThemesTwoWarrior) end },
+		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)
+			Moves(r, "warrior", ns.ThemesTwoWarrior, 1.6, "q6dc3 (2026-12-28): over the world, faded to 50% and 0%, 12.73 ms a frame with it, 12.75 without")
+		end },
+		{ key = "warriortile", title = "the Warrior tile", proven = "q6dc3 (2026-12-28): inside its tile, its fire in place, a click on, None off", run = function(r) return OnPage(r, "warrior", ns.ThemesTwoWarrior) end },
 		{ key = "warriorfight", title = "Warrior in a fight", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight already: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
@@ -970,7 +1075,10 @@ ns.TestKit.Define({
 			OnYou(r, "rogue", ns.ThemesTwoRogue)
 			AtTheTop(r, ns.ThemesTwoRogue)
 		end },
-		{ key = "roguetile", title = "the Rogue tile", proven = "q473b (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "rogue", ns.ThemesTwoRogue) end },
+		{ key = "roguepoison", gameOnly = "the stand-in plays no animations", title = "the Rogue's dripping poison", proven = "q2646 (2026-12-28): as the preview, no seam, drops fall faster and fade, fades, stops and starts, None, no cost to measure", run = function(r)
+			Moves(r, "rogue", ns.ThemesTwoRogue, 4)
+		end },
+		{ key = "roguetile", title = "the Rogue tile", proven = "q2646 (2026-12-28): inside its tile, its drips in place, a click on, None off", run = function(r) return OnPage(r, "rogue", ns.ThemesTwoRogue) end },
 		{ key = "priest", title = "Priest on your player frame", proven = "qcf6c (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "priest", ns.ThemesTwoPriest)
 			AtTheTop(r, ns.ThemesTwoPriest)
@@ -990,7 +1098,10 @@ ns.TestKit.Define({
 			OnYou(r, "deathknight", ns.ThemesTwoDeathKnight)
 			AtTheTop(r, ns.ThemesTwoDeathKnight)
 		end },
-		{ key = "deathknighttile", title = "the Death Knight tile", proven = "qb5f2 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "deathknight", ns.ThemesTwoDeathKnight) end },
+		{ key = "deathknightfrost", gameOnly = "the stand-in plays no animations", title = "the Death Knight's moving frost", proven = "q2646 (2026-12-28): as the preview, no seam, stops and starts, None", run = function(r)
+			Moves(r, "deathknight", ns.ThemesTwoDeathKnight, 2.4, "qa4bc (2026-12-28): over the world, faded to 50% and 0%, no cost to measure")
+		end },
+		{ key = "deathknighttile", title = "the Death Knight tile", proven = "qa4bc (2026-12-28): inside its tile, its frost in place, a click on, None off", run = function(r) return OnPage(r, "deathknight", ns.ThemesTwoDeathKnight) end },
 		{ key = "demonhunter", title = "Demon Hunter on your player frame", proven = "q473b (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "demonhunter", ns.ThemesTwoDemonHunter)
 			AtTheTop(r, ns.ThemesTwoDemonHunter)

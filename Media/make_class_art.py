@@ -50,6 +50,15 @@ def at(x, y):
 
 def make(key):
     art = np.asarray(Image.open(os.path.join(HERE, key + '_frame.png')).convert('RGBA')).astype(np.float32) / 255
+    if key == 'warrior':
+        from make_warrior_fire import Cut   # (its painted flames off: the game has moving ones)
+        art = Cut(art)
+    elif key == 'deathknight':
+        from make_deathknight_frost import Cut   # (its painted curls off the horns)
+        art = Cut(art)
+    elif key == 'rogue':
+        from make_rogue_poison import Cut   # (its three painted drips off the blades)
+        art = Cut(art)
     lab, _ = nd.label(art[..., 3] < .5)
     hole = {k: lab == lab[int((y - TOP) * PX), int((x - LEFT) * PX)] for k, (x, y) in HOLES.items()}
     level = lab == lab[int((869 - TOP) * PX), int((394 - LEFT) * PX)]

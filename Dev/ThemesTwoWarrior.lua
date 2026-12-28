@@ -17,7 +17,7 @@
 -- Health and power are secret in the game's hands: Honor's own calls pass them straight into the bars, never read.
 --
 -- Cost: nothing until picked. Then your own unit events (a few a second in a fight), a call or two each, no table, no
--- OnUpdate. Off: every event let go.
+-- OnUpdate. Off: every event let go. What moves (the Warrior's fire, the Death Knight's frost, the Rogue's poison) is played by the game itself (animations), only while it's shown.
 -- Dev copy only (CinematicDev.toc, .pkgmeta) until the release it goes in.
 local ADDON_NAME, ns = ...
 
@@ -33,7 +33,15 @@ local GOLD = { 1, 0.87, 0.45 }
 -- (The tallest: its sword stands 32 points over the game's frame's top.)
 local WARRIOR = {
 	key = "warrior", art = { -6.34, -33.13, 237.43, 140.94 }, holes = "WarriorHoles",
-	pictures = { { 600, "WarriorFrame" }, { 300, "WarriorFrameSmall" }, { 0, "WarriorFrameTiny" } },
+	pictures = { { 600, "WarriorFrame", "" }, { 300, "WarriorFrameSmall", "Small" }, { 0, "WarriorFrameTiny", "Tiny" } },
+	-- (Two moving flames on the sword's guard, Media/make_warrior_fire.py: file, box. Sparks: see Burn.)
+	moves = {
+		loop = 1.6, flames = { { "WarriorFireLeft", { 20.08, -19.92, 14.92, 29.83 } }, { "WarriorFireRight", { 72.6, -19.92, 14.92, 29.83 } } },
+		bits = {
+			{ "WarriorSpark", 27.5, -11.8, -2.5, 14.8, 3, 3, 2.8, 0, 1 }, { "WarriorSpark", 80, -11.8, 2.2, 14.8, 3, 3, 3.4, 0, 1 },
+			{ "WarriorSpark", 27.5, -11.8, 1.9, 14.8, 3, 3, 4.2, 0, 1 }, { "WarriorSpark", 80, -11.8, -1.6, 14.8, 3, 3, 4.9, 0, 1 },
+		},
+	},
 	face = 28.67, health = { 92.18, 33.53, 118.25, 20.04 }, power = { 87.21, 54.98, 123.22, 10.26 },
 	name = { 150.0, 26.5, 97.0 }, level = { 28.8, 73.7 }, tile = { scale = 0.75, x = 4.3, y = -34.2 },
 }
@@ -83,7 +91,16 @@ local SHAMAN = {
 -- (Its name is on a blade's sheath, from the poison to the steel tip.)
 local ROGUE = {
 	key = "rogue", art = { -4.94, -17.43, 235.1, 125.24 }, holes = "RogueHoles",
-	pictures = { { 600, "RogueFrame" }, { 300, "RogueFrameSmall" }, { 0, "RogueFrameTiny" } },
+	pictures = { { 600, "RogueFrame", "" }, { 300, "RogueFrameSmall", "Small" }, { 0, "RogueFrameTiny", "Tiny" } },
+	-- (Poison drips off three blades, each in its own time, and lets a drop go; two short drips do now and then: Media/make_rogue_poison.py.)
+	moves = {
+		flames = {
+			{ "RoguePoison", { 6.64, 90.72, 9.94, 19.89 }, 4, 0, { "RoguePoisonDrop", 11.6, 105, 0, -16.3, 3.1, 6.2, 3.63, 0, 1 } },
+			{ "RoguePoison", { 88.99, 90.72, 9.94, 19.89 }, 4, 2.3, { "RoguePoisonDrop", 94, 105, 0, -16.3, 3.1, 6.2, 3.63, 0, 1 } },
+			{ "RoguePoison", { -3.93, 17.94, 8.55, 17.11 }, 6, 3.4, { "RoguePoisonDrop", 0.3, 30.2, 0, -14.8, 2.7, 5.3, 5.07, 0, 1 } },
+		},
+		bits = { { "RoguePoisonDrop", 16.9, 96.3, 0, -13.2, 2.2, 4.5, 12, 9.35, 1 }, { "RoguePoisonDrop", 90.2, 95.7, 0, -13.2, 2.2, 4.5, 12, 3.15, 1 } },
+	},
 	face = 28.67, health = { 89.54, 33.53, 120.89, 20.04 }, power = { 89.54, 54.98, 120.89, 10.1 },
 	name = { 154.3, 24.4, 88.2 }, level = { 28.9, 73.5 }, tile = { scale = 0.85, x = -9.7, y = -18 },
 }
@@ -111,7 +128,19 @@ local MONK = {
 -- (Its ring is smaller and 4 points further right, and its bars are shorter.)
 local DEATHKNIGHT = {
 	key = "deathknight", art = { -2.61, -9.66, 229.97, 104.27 }, holes = "DeathKnightHoles",
-	pictures = { { 600, "DeathKnightFrame" }, { 300, "DeathKnightFrameSmall" }, { 0, "DeathKnightFrameTiny" } },
+	pictures = { { 600, "DeathKnightFrame", "" }, { 300, "DeathKnightFrameSmall", "Small" }, { 0, "DeathKnightFrameTiny", "Tiny" } },
+	-- (Cold curls off the horns; mist sinks off the ice, a little rises off the horns, flakes fall: Media/make_deathknight_frost.py.)
+	moves = {
+		loop = 2.4, flames = { { "DeathKnightFrostLeft", { 21.32, -10.91, 12.43, 24.86 } }, { "DeathKnightFrostRight", { 83.01, -10.91, 12.43, 24.86 } } },
+		bits = {
+			{ "DeathKnightMist1", 50.2, 84.2, -4, -5.3, 18.6, 9, 3.6, 0.2, 0.95 }, { "DeathKnightMist2", 63.1, 87.6, 0.9, -5.3, 21.8, 9.3, 3.6, 2.9, 0.85 },
+			{ "DeathKnightMist1", 71.7, 85.3, 4.7, -5.9, 23.3, 9.6, 3.6, 2, 0.95 }, { "DeathKnightMist2", 79.4, 80.6, 6.2, -5.6, 18.6, 8.4, 3.6, 1.1, 0.85 },
+			{ "DeathKnightMist2", 57.7, 87.6, -2.5, -6.8, 21.8, 8.7, 7.2, 1.6, 0.8 }, { "DeathKnightMist1", 70.1, 86.8, 2.8, -7.1, 23.3, 9, 7.2, 5.4, 0.8 },
+			{ "DeathKnightMist1", 32.2, 10.2, -5.3, 6.2, 10.9, 6.2, 7.2, 2, 0.45 }, { "DeathKnightMist2", 84.7, 10.2, 5.3, 6.5, 10.9, 6.2, 7.2, 5.8, 0.45 },
+			{ "DeathKnightFlake", 50.2, 85.3, -2.2, -13.2, 2.6, 2.6, 3.6, 1.1, 0.95 }, { "DeathKnightFlake", 69.3, 89.2, 1.2, -12.4, 2.6, 2.6, 7.2, 3.1, 0.95 },
+			{ "DeathKnightFlake", 77.9, 83.7, 2.8, -14, 2.6, 2.6, 3.6, 2.7, 0.95 }, { "DeathKnightFlake", 85.7, 77.5, 2.2, -12.4, 2.6, 2.6, 7.2, 0, 0.95 },
+		},
+	},
 	face = 26.5, faceAt = { 58.2, 50 }, health = { 89.23, 35.71, 106.6, 17.4 }, power = { 88.91, 55.44, 96.81, 9.48 },
 	name = { 137.0, 26.2, 91.0 }, level = { 29.9, 73.5 }, tile = { scale = 0.89, x = -14.1, y = -17.9 },
 }
@@ -137,7 +166,9 @@ local function Fit(f)
 		if wide > picture[1] then
 			if f.picture == picture[2] then return end
 			f.picture = picture[2]
-			return f.art:SetTexture(ns.TEXTURES .. picture[2])
+			f.art:SetTexture(ns.TEXTURES .. picture[2])
+			for _, flame in ipairs(f.flames or {}) do flame:SetTexture(ns.TEXTURES .. flame.file .. picture[3]) end
+			return
 		end
 	end
 end
@@ -199,6 +230,88 @@ local function Text(f, font, size, point, x, y, color)
 	return text
 end
 
+-- What moves on a class's art, under the texts: the game turns the flames' pictures and drifts the bits (sparks, mist,
+-- flakes), none of our code runs. (Started as the frame shows, stopped as it hides.)
+-- A bit: file, from x, y, goes sideways, up, wide, high, seconds a round, where in it it starts, its strongest.
+-- It waits, then lives: seconds, till it's all there, from when it fades, its color, how it grows, and does it fall (faster and faster).
+-- A flame: file, box, and if it isn't the class's one loop from its start: its seconds a round, where in it it starts, a bit it lets go
+-- (in the flame's own round, so the two can't drift apart).
+local BITS = {
+	WarriorSpark = { 1.3, 0.2, 0.5 },
+	DeathKnightMist1 = { 3.4, 0.85, 1.36, { 0.72, 0.88, 0.97 }, 0.65, 1.4 }, DeathKnightMist2 = { 3.4, 0.85, 1.36, { 0.72, 0.88, 0.97 }, 0.65, 1.4 },
+	DeathKnightFlake = { 2.2, 0.33, 1.32, { 0.85, 0.96, 1 } },
+	RoguePoisonDrop = { 0.75, 0.03, 0.49, nil, nil, nil, true },
+}
+local function Piece(f)
+	local texture = f:CreateTexture(nil, "OVERLAY", nil, 1)
+	texture:SetTexelSnappingBias(0)
+	texture:SetSnapToPixelGrid(false)
+	return texture
+end
+local function Moving(f)
+	local texture = Piece(f)
+	local group = texture:CreateAnimationGroup()
+	group:SetLooping("REPEAT")
+	return texture, group
+end
+local function Bit(f, one, bit, group)
+	local life, whole, fade, color, small, big, falls = unpack(BITS[one[1]], 1, 7)
+	bit:SetTexture(ns.TEXTURES .. one[1])
+	if color then bit:SetVertexColor(color[1], color[2], color[3]) end
+	bit:SetSize(one[6], one[7])
+	bit:SetPoint("CENTER", f, "TOPLEFT", one[2], -one[3])
+	bit:SetAlpha(0)
+	local function Add(kind, from, till)
+		local step = group:CreateAnimation(kind)
+		if group:GetParent() ~= bit then step:SetTarget(bit) end
+		step:SetStartDelay(one[8] - life + from)
+		step:SetDuration(till - from)
+		return step
+	end
+	local go = Add("Translation", 0, life)
+	go:SetOffset(one[4], one[5])
+	if falls then go:SetSmoothing("IN") end
+	if small then
+		local grow = Add("Scale", 0, life)
+		grow:SetScaleFrom(small, small)
+		grow:SetScaleTo(big, big)
+	end
+	local up, out = Add("Alpha", 0, whole), Add("Alpha", fade, life)
+	up:SetFromAlpha(0)
+	up:SetToAlpha(one[10])
+	out:SetFromAlpha(one[10])
+	out:SetToAlpha(0)
+	bit.go = go
+	f.bits[#f.bits + 1] = bit
+end
+local function Burn(f, moves)
+	f.flames, f.bits, f.burning = {}, {}, {}
+	for i, one in ipairs(moves.flames) do
+		local flame, group = Moving(f)
+		flame.file = one[1]
+		Place(flame, one[2])
+		local flip = group:CreateAnimation("FlipBook")
+		flip:SetDuration(one[3] or moves.loop)
+		flip:SetFlipBookRows(4)
+		flip:SetFlipBookColumns(8)
+		flip:SetFlipBookFrames(32)
+		flip:SetFlipBookFrameWidth(0)
+		flip:SetFlipBookFrameHeight(0)
+		if one[5] then Bit(f, one[5], Piece(f), group) end
+		f.flames[i], f.burning[#f.burning + 1] = flame, { group, one[4] or 0 }
+	end
+	for _, one in ipairs(moves.bits) do
+		local bit, group = Moving(f)
+		Bit(f, one, bit, group)
+		f.burning[#f.burning + 1] = { group, one[9] }
+	end
+	local function Play() for _, one in ipairs(f.burning) do one[1]:Play(false, one[2]) end end
+	f.Burn = Play
+	f:SetScript("OnShow", Play)
+	f:SetScript("OnHide", function() for _, one in ipairs(f.burning) do one[1]:Stop() end end)
+	if f:IsVisible() then Play() end
+end
+
 local function Draw(look, on)
 	local f = CreateFrame("Frame", nil, on)
 	f.look = look
@@ -210,6 +323,7 @@ local function Draw(look, on)
 	f.art:SetTexelSnappingBias(0)
 	f.art:SetSnapToPixelGrid(false)
 	Place(f.art, look.art)
+	if look.moves then Burn(f, look.moves) end
 	Fit(f)
 	f.face = f:CreateTexture(nil, "BACKGROUND", nil, 2)
 	f.face:SetSize(2 * look.face + 1, 2 * look.face + 1)

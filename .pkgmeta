@@ -43,6 +43,13 @@ ignore:
   - Textures/WarriorFrameSmall.tga
   - Textures/WarriorFrameTiny.tga
   - Textures/WarriorHoles.tga
+  - Textures/WarriorFireLeft.tga
+  - Textures/WarriorFireLeftSmall.tga
+  - Textures/WarriorFireLeftTiny.tga
+  - Textures/WarriorFireRight.tga
+  - Textures/WarriorFireRightSmall.tga
+  - Textures/WarriorFireRightTiny.tga
+  - Textures/WarriorSpark.tga
   - Textures/WarriorFill.tga
   - Textures/WarlockFrame.tga
   - Textures/WarlockFrameSmall.tga
@@ -72,6 +79,10 @@ ignore:
   - Textures/RogueFrameSmall.tga
   - Textures/RogueFrameTiny.tga
   - Textures/RogueHoles.tga
+  - Textures/RoguePoison.tga
+  - Textures/RoguePoisonSmall.tga
+  - Textures/RoguePoisonTiny.tga
+  - Textures/RoguePoisonDrop.tga
   - Textures/PriestFrame.tga
   - Textures/PriestFrameSmall.tga
   - Textures/PriestFrameTiny.tga
@@ -88,6 +99,15 @@ ignore:
   - Textures/DeathKnightFrameSmall.tga
   - Textures/DeathKnightFrameTiny.tga
   - Textures/DeathKnightHoles.tga
+  - Textures/DeathKnightFrostLeft.tga
+  - Textures/DeathKnightFrostLeftSmall.tga
+  - Textures/DeathKnightFrostLeftTiny.tga
+  - Textures/DeathKnightFrostRight.tga
+  - Textures/DeathKnightFrostRightSmall.tga
+  - Textures/DeathKnightFrostRightTiny.tga
+  - Textures/DeathKnightMist1.tga
+  - Textures/DeathKnightMist2.tga
+  - Textures/DeathKnightFlake.tga
   - Textures/DemonHunterFrame.tga
   - Textures/DemonHunterFrameSmall.tga
   - Textures/DemonHunterFrameTiny.tga

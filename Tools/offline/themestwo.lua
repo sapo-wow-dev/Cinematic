@@ -383,6 +383,35 @@ for _, class in ipairs({
 		sizes[i] = blade.nameSize
 	end
 	Check(table.concat(sizes, " ") == "10 9 8.5 10", title .. ": a long name gets smaller, a short one doesn't (" .. table.concat(sizes, " ") .. ")")
+	-- (Only the Warrior, the Death Knight and the Rogue have something that moves: its files are there at every size, and it goes with the picture's size.)
+	local moves = key == "warrior" or key == "deathknight" or key == "rogue"
+	Check((blade.flames ~= nil) == moves, title .. (moves and ": something moves" or ": nothing moves"))
+	-- (With what the flames let go, inside the flame's own round.)
+	local drifting = {}
+	for _, bit in ipairs(blade.look.moves and blade.look.moves.bits or {}) do drifting[#drifting + 1] = bit end
+	for _, one in ipairs(blade.look.moves and blade.look.moves.flames or {}) do
+		if not (one[3] or blade.look.moves.loop) or (one[5] and one[5][8] > one[3]) then Check(false, title .. ": a flame has no round, or its drop outlasts it") end
+		drifting[#drifting + 1] = one[5]
+	end
+	Check(not moves or #blade.bits == #drifting, title .. ": every bit is made")
+	for i, bit in ipairs(drifting) do
+		local tga = io.open("Textures/" .. bit[1] .. ".tga", "rb")
+		if tga then tga:close() end
+		-- (Its round holds its life, and it starts inside it.)
+		local life = bit[1]:find("Spark") and 1.3 or bit[1]:find("Flake") and 2.2 or bit[1]:find("Drop") and 0.75 or 3.4
+		if not (tga and bit[8] >= life and bit[9] < bit[8]) then Check(false, title .. ": bit " .. i .. " has no file or no room in its round") end
+	end
+	for at, flame in ipairs(blade.flames or {}) do
+		local suffixes = {}
+		for i, picture in ipairs(blade.look.pictures) do
+			local tga = io.open("Textures/" .. flame.file .. picture[3] .. ".tga", "rb")
+			suffixes[i] = tga and picture[2] == blade.look.pictures[1][2] .. picture[3] and picture[3] or "missing"
+			if tga then tga:close() end
+		end
+		Check(table.concat(suffixes, ",") == ",Small,Tiny", title .. ": " .. flame.file .. " in the frame's three sizes")
+		local box, art = blade.look.moves.flames[at][2], blade.look.art
+		Check(box[1] > art[1] and box[2] > art[2] - 3 and box[1] + box[3] < art[1] + art[3], title .. ": " .. flame.file .. " lies inside the picture")
+	end
 	-- (The Warlock's violet on the pet's metal; its fade, here half, goes along untouched.)
 	local metal, violet = _G.PetFrameTexture, key == "warlock"
 	local function Metal() return metal.gray == true, metal.tint and metal.tint[1], metal.tint and metal.tint[4] end
@@ -599,6 +628,7 @@ end
 function run.Verdict(_, good, text) if good then passed = passed + 1 else bad[#bad + 1] = text end end
 function run.Fail(_, text) bad[#bad + 1] = text end
 function run.WaitFor() end
+function run.Proven() return false end
 function run.Skip(_, text) bad[#bad + 1] = "skipped: " .. text end
 local ran, slip = pcall(step.run, run)
 Check(ran and #bad == 0 and passed == 5 and shots == 5, ("the game test's panels step runs to its end: %d good, %d shots %s %s"):format(passed, shots,
@@ -611,7 +641,7 @@ do
 	ns.TestSteps.Need = function() return true end
 	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
 	debugprofilestop = debugprofilestop or function() return 0 end
-	for key, want in pairs({ warrior = 9, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
+	for key, want in pairs({ warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
 		shamanpet = 3, roguepet = 3, evokerpet = 3, monkpet = 3, evoker = 9, monk = 9,
 		warriorpet = 3, deathknightpet = 3, demonhunterpet = 3, deathknight = 9, demonhunter = 9 }) do
 		local one

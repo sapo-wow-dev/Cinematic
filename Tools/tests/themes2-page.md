@@ -222,9 +222,60 @@ Q81 off -> that class's numbers; still cut -> a longer panel in the art, or dots
 
 Q83 cut -> a wider field in the art or a smaller edge. Q84 a line -> the cut (Tools/style-lab, blade3.py). Q85 a clash -> a shorter blade.
 
+## The Warrior's fire moves (the user, 2026-12-28: 'warrior fire moving'; a preview approved, Tools/style-lab/out/fire)
+Two flames (a FlipBook each, Media/make_warrior_fire.py) and four sparks over the art, the painted flames cut off it. Played by the game, no code of ours.
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q87 | On your frame at game size: do the flames turn their pictures, sit on the guard's gold with no seam, and go with the frame's fade (50%, 0%)? | forever | YES: five shots at five places in the loop, five shapes; no seam, fades along | runs 27, 28 |
+| Q88 | Do sparks show, one at a time, rising and fading out (none stuck at the start or the end)? | forever | YES, round dots since the 4x4 picture (a 16x16 one drawn at 3 pixels came out as dashes) | runs 27, 28 |
+| Q89 | Hidden, shown again, None: does it stop and start as it should? | forever | YES | run 27 |
+| Q90 | What does a frame cost with it and without? | forever | Nothing to measure: 12.73 ms with, 12.75 without, no frame cap; a health event 0.003 ms | run 27 |
+| Q91 | The Warrior's tile: its small fire in place, a click on, None off? | forever | YES | run 27 |
+
+Q87 no turning -> pictures changed by a slow ticker (12 a second); a seam -> the cut (Cut). Q88 stuck -> one Alpha step in, one out, by order. Q90 over 0.05 ms -> fewer sparks, 16 pictures. Q91 a mess -> no fire on the tile.
+
+## The Death Knight's frost moves (the user, 2026-12-28: 'dk frost coming off'; a preview approved, Tools/style-lab/out/frost)
+Two curls off the horns (as the flames), eight scraps of mist and four flakes (as the sparks; mist also grows): one table a class, `moves` in Dev/ThemesTwoWarrior.lua. Art: Media/make_deathknight_frost.py.
+The pet frame: settled by numbers, run 24's log. It starts 93, 75 from your frame's corner on level 3, ours is 2: mist that reaches it goes behind it.
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q92 | On your frame at game size: the curls turn and start at the horns with no seam; mist sinks off the ice and spreads as in the preview (does Scale stretch the way it drifts?); flakes round? | forever | YES, as the preview; the growth doesn't stretch the drift enough to see | run 29 |
+| Q93 | It starts partway into its rounds (Play with an offset), goes with a fade, stops hidden, starts again, None? | forever | YES, mist and flakes at different places in their rounds from the first shot | run 29 |
+| Q94 | What does a frame cost with it (14 animations) and without? | forever | Nothing to measure: 21.4 ms with, 21.7 without (the PC was slower than in run 27, the noise is about 0.3 ms); no code of ours a frame | run 29 |
+| Q95 | The Death Knight's tile with it: in place, a click on, None off? | forever | YES | run 29 |
+| Q96 | The Warrior's fire, its code now shared: as before? | forever | YES | run 29 |
+
+Q92 the drift too long -> the way divided by the growth. Q93 an offset not taken -> a wait of its own at the start. Q94 over 0.05 ms -> fewer scraps.
+
+The Rogue's poison (2026-12-28, the user's "build" on the moving preview): three painted drips cut off, one moving drip used three times, its drop in the drip's own animation group.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q97 | At game size: the drips hang from the goo with no seam, swell and let go; do the drops start at the drip's end, fall faster and faster, fade out below? | forever | YES, as the preview; the game's "IN" smoothing: .56 of the time is .36 of the way | run 30 |
+| Q98 | One group moving two textures (SetTarget), three loops of their own (4 s, 6 s, 12 s), each partway in: do they play, stop hidden, start again, go with a fade, None? | forever | YES, 5 of 5 play; the drop stays with its drip | run 30 |
+| Q99 | What does a frame cost with it (5 groups) and without? | forever | Nothing to measure: 15.86 ms with, 15.73 without (the noise is about 0.3 ms); a health event 0.003 ms | run 30 |
+| Q100 | The Rogue's tile: drips in place, a drop not over other tiles' texts, a click on, None off? | forever | YES | run 30 |
+| Q101 | The Death Knight's frost, its bits now made by a shared function: as before? | forever | YES | run 30 |
+
+Q97 a drop beside its drip -> its place from the shot; not faster -> its fall in two steps. Q98 the drop doesn't move -> a group of its own, same round. Q99 over 0.05 ms -> no short drips' drops. Q100 a mess -> no drops on the tile.
+
+## Reevaluation before run 16 (this session's, the dripping poison)
+- Broke: nothing: run 15 passed. The next class's moving part, a wish of the user's.
+- Unknown: Q97 to Q101. Known: FlipBook, Translation, Alpha, Play with an offset, stop and start, no cost with 14 animations (runs 13 to 15); the Rogue's frame, name, buffs and pet frame (run 12; its art's outline and holes are the same to the hundredth).
+- Covers: step roguepoison answers Q97 to Q99 (drops held still at three moments, so a shot can't miss them), roguetile Q100, deathknightfrost Q101. Not covered: a fight, a rogue, a real pet under the drops, a vehicle, retail.
+
+## Reevaluation before run 13 (this session's, the moving fire)
+- Broke: nothing: runs 10 to 12 passed. This is a new wish of the user's, a part that moves.
+- Unknown: Q87 to Q91. Known: the game's own player frame plays a FlipBook (its resting mark, PlayerFrame.xml), DemoEye's plays on Forever; the drawing code, names, bars, buffs, the pet frame and the Classic spot (runs before; the art's outline only got smaller).
+- Covers: step warriorfire answers Q87 to Q90, warriortile Q91. Not covered: a fight (the fire reads nothing of it), a warrior, a vehicle, retail; a frame cap can hide Q90's difference (the caps are logged).
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 30 (the dripping poison, q2646) | 2026-12-28 | themestwo roguepoison roguetile deathknightfrost (forever, level 7 warrior, 3440x1440) | Q97 to Q101: 20 pass, 0 fail, errors +0, all 19 shots looked at | A fight, a rogue, a real pet under the drops, a vehicle, retail |
+| 29 (the moving frost, qa4bc) | 2026-12-28 | themestwo warriorfire deathknightfrost deathknighttile (forever, level 7 warrior, 3440x1440) | Q92 to Q96: 19 pass, 0 fail, errors +0, all 16 shots looked at | A fight, a death knight, a real pet beside it, a vehicle, retail (its only client) |
+| 28 (the moving fire again, qe64e) | 2026-12-28 | themestwo warriorfire (forever, level 7 warrior, 3440x1440) | Q87, Q88: 7 pass, 0 fail, errors +0, all 6 shots looked at | A fight, a vehicle, retail |
+| 27 (the moving fire, q6dc3) | 2026-12-28 | themestwo warriorfire warriortile (forever, level 7 warrior, 3440x1440) | Q89 to Q91, half of Q87 and Q88: 12 pass, 0 fail, errors +0, all 10 shots looked at | Q87: the test's fault, shots spaced as the loop. Q88: the spark's picture. Both changed since. A fight, a vehicle, retail |
 | 26 (the three longer panels, q473b) | 2026-12-28 | themestwo demonhunterpet, the frame and tile steps of warlock, rogue, demonhunter, names (forever, level 5 rogue, 3440x1440) | Q83 to Q86: 43 pass, 0 fail, errors +0, all 38 shots looked at; 0.003 ms a health or power event | A fight, the classes themselves, a real pet, a vehicle, retail |
 | 25 (the names, q3351) | 2026-12-28 | themestwo evokertile names (forever, level 5 rogue, 3440x1440) | Q81, Q82: 57 pass, 0 fail, errors +0, all 27 shots looked at; fitting a name 0.001 to 0.002 ms, a new size 0.07 | The three longer panels, once drawn; a fight, a vehicle, retail |
 | 24 (the ten new name panels, qb5f2) | 2026-12-28 | themestwo, the pet steps of warlock, warrior, deathknight, demonhunter, the frame and tile steps of all ten (forever, a level 1 character with a long name, 3440x1440) | Q77 to Q80: 96 pass, 0 fail, errors +0, all 110 shots looked at; 0.003 to 0.006 ms a health or power event | A fight, the classes themselves, a real pet, a vehicle, retail |
