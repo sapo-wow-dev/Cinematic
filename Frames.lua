@@ -16115,6 +16115,23 @@ do
 			if ready.looker then ns.WakeFeatureLoop(ready.looker) end -- (its 0.1 s look)
 			return
 		end
+		-- (Its own buff or totem up: the game puts that one's times on the icon,
+		-- over the cooldown's (CheckCacheCooldownValuesFromAura), and the flash
+		-- came as the buff ended. The spell's own asked instead, afresh: one
+		-- table a refresh, only while such a buff is up with the spell on
+		-- cooldown. Not told: the 0.1 s look, as above. Fix card
+		-- Tools/audits/2026-12-28-ready-flash-buff.md.)
+		if active == true and (Secret(icon.wasSetFromAura) or icon.wasSetFromAura) then
+			local id = ns.CooldownIconSpellOf(icon)
+			start, duration = nil, nil
+			if id then start, duration = ns.cooldownKept.Ask(id) end
+			if not start then
+				ready.poll[icon], ready.due[icon] = true, nil
+				if watcher then ns.WakeFeatureLoop(watcher) end
+				if ready.looker then ns.WakeFeatureLoop(ready.looker) end
+				return
+			end
+		end
 		ready.poll[icon] = nil
 		if active == true and type(start) == "number" and type(duration) == "number" and duration > 1.5 then
 			local at = start + duration
