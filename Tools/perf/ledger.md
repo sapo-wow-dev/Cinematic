@@ -784,6 +784,13 @@ all plates 1, row QuestMobs 1, row NearbyEnemies 1, in two passes: one of the tw
 - Support scanners 2 and 4 (7.8 and 3.6 ms a minute in run 11, 32% and 15% of the gated scan): untouched, the biggest scan parts left. Read them before gating (2026-12-23).
 - The addon-frames walk with the player's other addons on (10.4 ms a round in run 8, 14 addons): the gate's key is built (ScanAddonFrames sig) but every run with the gate had no addon walk on. One A/B with their addons (Steps.AB, /cine debug ownsync gate) settles it.
 
+- Settings answers kept (2026-12-28, built, measured): Vitals' look values on their proxy (LowHealth.lua ns.vitalsLook, 0.25 s, let go by a
+settings bump, a refresh, a theme, CineMode or the profile), ns.QuestMobsShow and ns.StyleOn for per-plate callers (Core.lua ns.FrameKept, a frame).
+Replays, our own steps a second old -> new, same code (ns.perfOld vitalsLook, questKept, styleKept): fight 2,831,867 -> 1,811,417 (-36%), turn
+1,097,146 -> 941,683 (-14%), street 1,024,050 -> 914,450 (-11%); every call into the game the same. keptanswers.lua; /cine debug perf cine keptanswers.
+In the game (q91f9, forever, out of a fight): Vitals' edges drawing 0.283 -> 0.164 ms a frame (-42%); a call of Quest Vision's switch 2.46 -> 0.35 us, Style's
+1.91 -> 0.35 us (at the turn replay's 161 + 264 calls a second: ~0.02 ms a frame at 31 fps, small).
+
 ## Ruled out
 
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's

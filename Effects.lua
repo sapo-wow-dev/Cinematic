@@ -1925,7 +1925,7 @@ if ns.TRP3_NAMES_ON then unitRowLevel.TRP3Players = 0 end
 ns.plates.WITHIN_ROWS = { ServiceNPCs = true, RecentAllies = true, TRP3Players = true, FriendsFighting = true }
 local function UnitRowAlpha(unit, kind, plate)
 	local alpha = 0
-	local questPlates = ns.QuestMobsShow("plate")
+	local questPlates = ns.QuestMobsShowKept("plate")
 	for row, level in pairs(unitRowLevel) do
 		if row == "NearbyEnemies" then
 			-- (Each plate eased in and out as it crosses the yards, not
@@ -3969,7 +3969,7 @@ end
 
 -- How far Quest Vision's Quest mark shows quest marks (0 to 1), for PlateParts.
 function ns.QuestMarkLevel()
-	return ns.QuestMobsShow("mark") and unitRowLevel.QuestMobs or 0
+	return ns.QuestMobsShowKept("mark") and unitRowLevel.QuestMobs or 0
 end
 
 -- The plate's alpha with its name kept (see nameLevel), and how much of that
@@ -4051,7 +4051,7 @@ local function PlateAlphasOnce(unit, plate, besidesHeal)
 	-- mark: the plate kept up for a quest mark.
 	local mark = 0
 	if unitRowLevel.QuestMobs > 0 and unit and notMine then
-		local questName, questMark = ns.QuestMobsShow("name"), ns.QuestMobsShow("mark")
+		local questName, questMark = ns.QuestMobsShowKept("name"), ns.QuestMobsShowKept("mark")
 		local kind = (questName or questMark) and MemoKind(unit)
 		if kind and InUnitRow("QuestMobs", unit, kind) then
 			if questName then
@@ -4223,6 +4223,7 @@ function ns.RefreshPlateAlpha(plate)
 end
 
 local function RefreshAllPlates()
+	ns.FrameKeptDrop() -- (a setting may just have changed: the switches read afresh)
 	if not (C_NamePlate and C_NamePlate.GetNamePlates) then
 		return
 	end

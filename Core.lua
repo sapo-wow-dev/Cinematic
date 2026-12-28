@@ -3404,6 +3404,43 @@ function ns.SettingsGate(compute)
 	return Ask, function() stamp = -1 end
 end
 
+-- An answer from the settings that every nameplate asks for, kept for the frame: ns.FrameKept(flag, compute)
+-- gives a function(key) answering compute(key) (key may be nil). Turning in a city, plates coming and going,
+-- each asked the same few switches afresh, ~15% of our own work (Tools/perf/ledger.md, 2026-12-28).
+-- Worked out again: the next frame, a settings bump, another profile, CineMode or Quest Sense going on or
+-- off, ns.FrameKeptDrop() (every refresh that follows a change calls it first), and always while our settings
+-- window or Style Studio is open. No garbage. For per-plate callers only: anything a click asks reads live.
+-- (ns.perfOld[flag]: asked each time, as before.)
+do
+	local at, stamp, cine, sense, db, open, turn = -1, nil, nil, nil, nil, false, 0
+	function ns.FrameKeptDrop() at = -1 end
+	function ns.FrameKept(flag, compute)
+		local seen, answers = -1, {}
+		return function(key)
+			local now = GetTime()
+			if now ~= at or stamp ~= ns.settingsStamp or cine ~= ns.lastCinematic or sense ~= ns.questSensing or db ~= ns.db then
+				at, stamp, cine, sense, db = now, ns.settingsStamp, ns.lastCinematic, ns.questSensing, ns.db
+				open, turn = SettingsOpen(), turn + 1
+			end
+			if open or (ns.perfOld and ns.perfOld[flag]) then return compute(key) end
+			if seen ~= turn then
+				seen = turn
+				wipe(answers)
+			end
+			local slot = key or ""
+			local answer = answers[slot]
+			if answer == nil then
+				answer = compute(key) or false
+				answers[slot] = answer
+			end
+			return answer
+		end
+	end
+	-- ns.QuestMobsShow and ns.StyleOn, for the plates' own passes.
+	ns.QuestMobsShowKept = ns.FrameKept("questKept", function(what) return ns.QuestMobsShow(what) end)
+	ns.StyleOnKept = ns.FrameKept("styleKept", function(switch) return ns.StyleOn ~= nil and ns.StyleOn(switch) end)
+end
+
 -- How long things take to fade out: always the Fade out time. (After a fight,
 -- the Calm Timer keeps things up first; there's no slower fade on top.)
 -- (ns.testFadeTime, set only while the addon test's rows run, stands in for

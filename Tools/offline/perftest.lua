@@ -39,6 +39,8 @@ local GAME_ONLY = {
 	{ "targetparts", "an apply at least" }, { "cdmlayouts", "bar hooks at least" },
 	-- (The stand-in's frames take no clicks, so the walk finds none to turn off: clickswalk, 7d5d761e.)
 	{ "clickswalk", "the walk turned" },
+	-- (The stand-in draws no frames, so its recording has no Vitals row: keptanswers, 2026-12-28.)
+	{ "keptanswers", "edges drawing: 0%.0000 ms" },
 }
 local function GameOnly(line)
 	for _, each in ipairs(GAME_ONLY) do

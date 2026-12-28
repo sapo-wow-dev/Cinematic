@@ -272,6 +272,9 @@ function ns.StyleOn(key)
 	if key == nil then return true end
 	return ns.db[key] and true or false
 end
+-- (Core.lua's kept answers, asked live here: Tools/offline/keptanswers.lua proves the keeping.)
+function ns.StyleOnKept(key) return ns.StyleOn(key) end
+function ns.FrameKeptDrop() end
 function ns.Reachable() return true end
 function ns.Guard(fn, ...) fn(...) end
 function ns.SetOnUpdate(frame, fn) frame:SetScript("OnUpdate", fn) end

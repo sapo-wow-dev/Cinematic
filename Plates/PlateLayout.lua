@@ -214,7 +214,7 @@ local function CrowdCenterIn(layout)
 	return type(p) == "table" and p.center == true
 end
 local function SwitchOn()
-	return not ns.isRetail and ns.StyleOn and ns.StyleOn("plateLayout") and true or false
+	return not ns.isRetail and ns.StyleOnKept("plateLayout") and true or false
 end
 local function Active()
 	if active ~= nil then return active end
@@ -289,7 +289,7 @@ ns.PlateLayoutShowsOnlyName = ShowsOnlyName
 local function Wanted(plate)
 	-- (A hidden level box is Style's to handle: with Style off, nothing of it. Gating run 2,
 	-- 2026-11-25: a box marked hidden before Style went off still woke the flush.)
-	return plate and (plate.gameCopy or (levelHidden[plate] and ns.StyleOn and ns.StyleOn()) or Active())
+	return plate and (plate.gameCopy or (levelHidden[plate] and ns.StyleOnKept()) or Active())
 		and true or false
 end
 
@@ -1138,7 +1138,7 @@ local function ApplyPlateLayout(plate, layout, rootOff)
 	end
 	-- (Never touched: the game's as it is. A level box hidden by Cinematic still
 	-- moves crowd control in, with no layout too: see ns.PlateLayoutLevelHidden.)
-	local noLevel = levelHidden[plate] and (plate.gameCopy or (ns.StyleOn and ns.StyleOn())) and true or nil
+	local noLevel = levelHidden[plate] and (plate.gameCopy or ns.StyleOnKept()) and true or nil
 	-- (A copy's stand-in class icon, with or without a layout: the previews show it on a player.)
 	if plate.gameCopy then
 		CopyClassIcon(plate, unitFrame, layout and type(layout.parts) == "table" and layout.parts.classIcon or nil)
@@ -1321,7 +1321,7 @@ local CROWD_CENTER_SCALE, AURA_GAP = 1.4, 2
 local function AuraNumbersShown(plate)
 	if plate and plate.auraNumbers ~= nil then return plate.auraNumbers end
 	local db = ns.db
-	if not (db and ns.StyleOn and ns.StyleOn("handlePlateStyle")) then return true end
+	if not (db and ns.StyleOnKept("handlePlateStyle")) then return true end
 	local own = plate and ns.PlateTypeValue and ns.PlateTypeValue(plate, "plateAuraNumbers")
 	if own ~= nil then return own ~= false end
 	return db.plateAuraNumbers ~= false
@@ -1568,6 +1568,7 @@ end
 -- (Every plate's auras again: a setting changed. Nameplate Quick's page refresh, and a profile loaded,
 -- a theme picked or the settings closed. Wanted now: the plates up hooked first.)
 function ns.RefreshPlateAuraLooks()
+	ns.FrameKeptDrop()
 	ns.plateAuraWork.numbersAgain()
 	-- (Some kinds' shown and some hidden: all back, then each plate's own below.)
 	if AuraNumbersShown() or ns.plateAuraWork.pictures or (ns.PlateTypeAny and ns.PlateTypeAny("plateAuraNumbers")) then
@@ -1704,7 +1705,7 @@ ns.FeatureLoop(driver, FlushDirty, function()
 	-- (Audit 2026-11-25: asked with no plate hooked too. Only while one was, a layout saved
 	-- with a switch off at the first plate stayed off once the switch came on, till a
 	-- loading screen or a change on the page. Two switch reads a second: nothing per frame.)
-	local on = (SwitchOn() and "layout" or "") .. (ns.StyleOn and ns.StyleOn() and "+style" or "")
+	local on = (SwitchOn() and "layout" or "") .. (ns.StyleOnKept() and "+style" or "")
 	if switchWas ~= nil and on ~= switchWas and ns.PlateLayoutChanged then
 		switchWas = on
 		ns.PlateLayoutChanged()
@@ -1793,6 +1794,7 @@ do
 end
 
 function ns.PlateLayoutChanged()
+	ns.FrameKeptDrop()
 	ns.PlateLayoutFollow()
 	active = nil
 	version = version + 1

@@ -225,13 +225,35 @@ end
 DEFAULTS[ns.VITALS_HEALTH_TAB] = true
 ns.VITALS_TAB_OFF = { lowHealthGameAlpha = "blizzard", lowHealthBloodAlpha = "cinematic", lowHealthPortalAlpha = "cinematic",
 	lowHealthSparks = "cinematic", lowHealthSwirlAlpha = "swirl", lowHealthDark = "general", lowHealthPulse = "general" }
+-- (Its values kept on the proxy itself, read straight off it, for HOLD seconds: each read walked two proxies
+-- and the switches over the setting, ~1,280 a second in a fight, 30% of our own work there
+-- (Tools/perf/ledger.md, 2026-12-28). Let go at once by a settings bump, another profile, CineMode on or off,
+-- a theme put on (SyncThemeLook) and RefreshLowHealth; none kept while our settings window or Style Studio is
+-- open. No garbage. ns.perfOld.vitalsLook: read afresh each time, as before.)
+ns.vitalsLook = { HOLD = 0.25, at = -1, keep = false }
+function ns.vitalsLook.Drop()
+	ns.vitalsLook.at = -1
+	for _, byBase in pairs(themed) do
+		for _, proxy in pairs(byBase) do wipe(proxy) end
+	end
+end
+function ns.vitalsLook.Fresh()
+	local kept, now = ns.vitalsLook, GetTime()
+	local keep = not (ns.perfOld and ns.perfOld.vitalsLook)
+		and not (ns.SettingsWindowOpen and ns.SettingsWindowOpen())
+	if keep and kept.keep and now >= kept.at and now - kept.at < kept.HOLD and kept.stamp == ns.settingsStamp
+		and kept.cine == ns.lastCinematic and kept.db == ns.db then return end
+	if kept.keep or keep then kept.Drop() end
+	kept.keep, kept.at, kept.stamp, kept.cine, kept.db = keep, now, ns.settingsStamp, ns.lastCinematic, ns.db
+end
 local function ThemeLook(base, wanted)
+	ns.vitalsLook.Fresh()
 	wanted = wanted or false
 	local byBase = themed[wanted] or {}
 	themed[wanted] = byBase
 	local proxy = byBase[base]
 	if not proxy then
-		proxy = setmetatable({}, { __index = function(_, key)
+		local function Read(key)
 			local tab = ns.VITALS_TAB_OFF[key]
 			if tab and not ns.PageOn(ns.VITALS_TABS[tab]) then
 				local was = base[key]
@@ -248,6 +270,11 @@ local function ThemeLook(base, wanted)
 			if reach and type(value) == "number" then
 				value = Scaled(value, base.lowHealthReachAll or 0.5, reach)
 			end
+			return value
+		end
+		proxy = setmetatable({}, { __index = function(self, key)
+			local value = Read(key)
+			if ns.vitalsLook.keep then rawset(self, key, value) end
 			return value
 		end })
 		byBase[base] = proxy
@@ -289,6 +316,7 @@ local function SyncThemeLook(wanted, again, reset)
 		end
 	end
 	from.theme, from.values = wanted.key, values
+	ns.vitalsLook.Drop() -- (the settings just written: this frame's look reads them)
 end
 
 -- Players' own themes and their versions of ours (the Style page's theme
@@ -1877,6 +1905,7 @@ function ns.vitalsGate.Sync()
 end
 ns.Listen("SETTINGS_CHANGED", function() ns.vitalsGate.Sync() end)
 ns.RefreshLowHealth = function()
+	ns.vitalsLook.Drop()
 	wipe(secretCurves) -- (their points follow the start and full settings)
 	if screen then screen.shown = nil end -- (set up again: the look may have changed)
 	ns.vitalsGate.LiveAgain()

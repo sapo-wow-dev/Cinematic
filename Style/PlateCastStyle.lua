@@ -351,7 +351,7 @@ local function View(id, plateType)
 		view = setmetatable({}, { __index = function(_, key)
 			local look = ns.StyleLook(SwitchFor(id))
 			local db = ns.db
-			if plateType and OWN_KEY[key] and db and ns.StyleOn(SwitchFor(id)) then
+			if plateType and OWN_KEY[key] and db and ns.StyleOnKept(SwitchFor(id)) then
 				local own = ns.PlateTypeOwn(plateType, key)
 				if own ~= nil then
 					if ns.IsGeneralStyle and ns.IsGeneralStyle(own) and ns.GeneralStyleValue then
@@ -367,13 +367,13 @@ local function View(id, plateType)
 			-- (Each setting its own where set, else Default's, the user 2026-11-25 ("it locks
 			-- everything"): the nameplates' always, the other kinds' while plateCastOwn_ is on (a
 			-- theme picked turns it off).)
-			if id == "PLATE" and OWN_KEY[key] and db and ns.StyleOn(SwitchFor(id)) then
+			if id == "PLATE" and OWN_KEY[key] and db and ns.StyleOnKept(SwitchFor(id)) then
 				local mine = db[key .. "_PLATE"]
 				-- ("general" of their own: General's, as Default's goes there too)
 				if mine ~= nil and not (ns.IsGeneralStyle and ns.IsGeneralStyle(mine)) then return look[key .. "_PLATE"] end
 				return look[key]
 			end
-			if id and id ~= "PLATE" and OWN_KEY[key] and db and db[ownGate[id]] and ns.StyleOn(SwitchFor(id)) then
+			if id and id ~= "PLATE" and OWN_KEY[key] and db and db[ownGate[id]] and ns.StyleOnKept(SwitchFor(id)) then
 				local mine = ns.OwnLookValue(db, ownKeys[id], key)
 				if mine ~= nil then return mine end
 			end
@@ -2083,6 +2083,7 @@ watcher:RegisterEvent("PLAYER_LOGIN")
 -- Every bar again (a change on the page): each kind asked again first (a
 -- refresh runs after a setting's written), heard or not by it.
 function ns.RefreshPlateCastStyle()
+	ns.FrameKeptDrop()
 	if not ns.db then
 		return
 	end

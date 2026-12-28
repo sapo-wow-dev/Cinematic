@@ -8064,6 +8064,77 @@ ns.TestKit.Define({
 		-- in CineMode: shown, the game's figures (All addons = overall / app,
 		-- as the AddOn list's Current CPU; Cinematic = addon / app), hidden
 		-- again by its switch. Offline: Tools/offline/profilerreadout.lua.
+		-- Settings answers kept (2026-12-28, Tools/perf/ledger.md): Vitals' look (ns.perfOld.vitalsLook), and the
+		-- plates' ns.QuestMobsShowKept and ns.StyleOnKept (questKept, styleKept). Offline: keptanswers.lua (the
+		-- answers), the three replays (every call into the game the same). No fight: the quick look holds the edges.
+		{ key = "keptanswers", title = "settings answers kept: Vitals' edges and the plates' switches, old vs new",
+			proven = "perf run q91f9, 2026-12-28: edges 0.283 -> 0.164 ms a frame, a switch 2.46 -> 0.35 us",
+			seconds = 32, handsOff = true, say = "Hands off: stand still, the screen's edges close in for about 25 s.",
+			run = function(r)
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if InCombatLockdown() then return r:Skip("in a fight: out of one first") end
+				if ns.SettingsWindowOpen() then return r:Skip("our settings window is open: nothing is kept then") end
+				-- The plates' switches: right 30 times over 2 s (the plates' own passes ask in between), then timed.
+				local wrong
+				for _ = 1, 30 do
+					for _, what in ipairs({ "plate", "name", "mark" }) do
+						if (ns.QuestMobsShowKept(what) and true) ~= (ns.QuestMobsShow(what) and true) then wrong = "quest " .. what end
+					end
+					for _, switch in ipairs({ "plateLayout", "handlePlateStyle", "plateCastStyle" }) do
+						if (ns.StyleOnKept(switch) and true) ~= (ns.StyleOn(switch) and true) then wrong = "style " .. switch end
+					end
+					r:Sleep(0.07)
+				end
+				r:Verdict(not wrong, "the kept switches are the live ones, 30 looks" .. (wrong and (" (" .. wrong .. ")") or ""))
+				local function Timed(old, fn, key)
+					ns.perfOld = old
+					fn(key)
+					local from = debugprofilestop()
+					for _ = 1, 4000 do fn(key) end
+					local us = (debugprofilestop() - from) / 4
+					ns.perfOld = nil
+					return us
+				end
+				for _, row in ipairs({ { "Quest Vision's switch", "questKept", ns.QuestMobsShowKept, "mark" },
+					{ "Style's switch", "styleKept", ns.StyleOnKept, "plateLayout" } }) do
+					local old = Timed({ [row[2]] = true }, row[3], row[4])
+					r:Sleep(0.2)
+					local new = Timed(nil, row[3], row[4])
+					r:Verdict(new > 0 and new < old, ("%s: %.2f us a call the old way, %.2f kept"):format(row[1], old, new))
+				end
+				-- Vitals: its edges held at 10% health, 4 s recorded a window, old, new, new, old.
+				r:Set("lowHealth", true)
+				ns.RefreshLowHealth()
+				ns.FlashVitals(40)
+				r:Sleep(3)
+				if not Within(r, 5, function() return ns.VitalsTestShare() end) then return r:Fail("the quick look did not start") end
+				local function Window(old)
+					ns.perfOld = old and { vitalsLook = true } or nil
+					r:Sleep(0.5)
+					local before = ns.lastProfile
+					ns.StartProfile(10, true, false)
+					r:Sleep(4)
+					local summary = StopQuiet(before) or {}
+					ns.perfOld = nil
+					local ms = 0
+					for _, part in ipairs(summary.sections or {}) do
+						if part.name == "Vitals" then ms = part.ms or 0 end -- (its parts are in it)
+					end
+					r:Log(("Vitals %s: %.4f ms a frame, %.0f fps, up %s"):format(old and "old" or "new", ms, summary.fps or 0,
+						tostring(ns.VitalsTestShare() ~= nil)))
+					return ms, ns.VitalsTestShare() ~= nil
+				end
+				local a, up1 = Window(true)
+				local b, up2 = Window(false)
+				local c, up3 = Window(false)
+				local d, up4 = Window(true)
+				r:Shot("Vitals' edges, the new way")
+				ns.StopVitalsFlash()
+				local old, new = (a + d) / 2, (b + c) / 2
+				r:Verdict(up1 and up2 and up3 and up4 and new > 0 and new < old,
+					("Vitals' edges drawing: %.4f ms a frame the old way, %.4f kept (%.0f%% less)"):format(old, new,
+						old > 0 and 100 * (1 - new / old) or 0))
+			end },
 		{ key = "readout", title = "the Profiler's CPU readout on screen, in CineMode", seconds = 12, handsOff = true,
 			run = function(r)
 				local metric = ns.ProfileGameMetric
