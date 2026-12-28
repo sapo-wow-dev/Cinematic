@@ -1,0 +1,5 @@
+# addon-kit miss, format 1
+fix 9b90cc73
+test Tools/offline/portraitmodels.lua
+addon ForeverFaces
+what Forever 3D Portraits' faces stayed up round the faded unit frames (2026-12-24, runs q14bc to q980f)

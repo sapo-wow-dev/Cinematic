@@ -1,0 +1,5 @@
+# addon-kit miss, format 1
+fix c34afbb9
+test Tools/offline/spokenhead.lua
+addon Spoken
+what The speaker's 3D head stayed on screen alone with Spoken's narrator window faded (a player, 2026-11-17)

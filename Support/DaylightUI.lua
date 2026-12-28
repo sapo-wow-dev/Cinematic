@@ -351,6 +351,12 @@ end)
 ns.WhenAddonLoads("DaylightUI_UnitFrames", function()
 	ns.FadeWithRow("swing", "swing", { "DaylightUISwingTimer" }, true, true)
 	ns.AddPortraitFrame("DaylightUIFrame_player")
+	-- Its 3D portraits (portrait.model, backdrop.model): it writes their frame's
+	-- alpha onto them as it paints its own fade, not as we set ours.
+	ns.AddModelFade(function(model)
+		local holder = model:GetParent()
+		if type(holder) == "table" and holder.model == model and (holder.disc or holder.wash) then return "frame" end
+	end)
 	-- Its cast bars standing apart from their unit frames (named only then):
 	-- yours with the Cast bar row, the others with their unit's.
 	ns.FadeWithRow("castbar", "castbar", { "DaylightUICastBar_player" }, true, true)

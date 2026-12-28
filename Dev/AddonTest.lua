@@ -879,6 +879,29 @@ local function Hidden(reading)
 	if reading.visible and reading.alpha == nil then return nil end
 	return not reading.visible or (type(reading.alpha) == "number" and reading.alpha <= 0.05)
 end
+-- The 3D models still drawn inside a frame that's hidden: a model doesn't take its
+-- parents' alpha, so the frame reads 0 with a face still up. Missed so four times
+-- (EllesmereUI, Spoken, Forever 3D Portraits, Farmer's window in run qe48b, whose
+-- test read the window's alpha only). Its own alpha is what's drawn; a secret one
+-- can't be told. Deeper than FadeDetached.lua looks, so one past its reach shows.
+function ns.ModelsLeftUp(frame, depth, list)
+	depth, list = depth or 0, list or {}
+	if depth > 10 or type(frame) ~= "table" or not frame.GetChildren or not ns.Reachable(frame) then return list end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if ns.Reachable(child) then
+			local visible = child:IsVisible()
+			if child:IsObjectType("Model") and not Secret(visible) and visible then
+				local alpha = child:GetAlpha()
+				if not Secret(alpha) and type(alpha) == "number" and alpha > 0.05 then
+					list[#list + 1] = ("%s at alpha %.2f"):format(tostring(ns.DebugName(child) or "a model"), alpha)
+				end
+			end
+			ns.ModelsLeftUp(child, depth + 1, list)
+		end
+	end
+	return list
+end
+
 -- Back to what it showed before the row was hidden (its own fade can keep
 -- it at 0: DaylightUI's mouseover bars, 2026-11-19, first read as a FAIL).
 -- before: entry -> its reading then.
@@ -925,7 +948,7 @@ local function TestRow(index)
 	Force(item.key, "hide")
 	Settle(entries, Hidden, function(hiddenResults)
 		Shot("hidden " .. item.key)
-		local fought, notHidden, mouseOff = {}, {}, {}
+		local fought, notHidden, mouseOff, models = {}, {}, {}, {}
 		for _, result in ipairs(hiddenResults) do
 			Log("hidden " .. ReadingLine(result))
 			local name = result.entry.name or Name(result.entry.frame)
@@ -935,7 +958,9 @@ local function TestRow(index)
 				Log(("set back %s: %.1fs after the hide (held %.1fs), visible %s, alpha %s, ours %s, its base %s"):format(
 					name, b.at or 0, b.heldFor or 0, Num(b.visible), Num(b.alpha), Num(b.ours), Num(b.base)))
 			end
-			if Hidden(result.reading) == false then notHidden[#notHidden + 1] = name end
+			local hidden = Hidden(result.reading)
+			if hidden == false then notHidden[#notHidden + 1] = name end
+			if hidden and result.reading.visible then ns.ModelsLeftUp(result.entry.frame, 0, models) end
 			if before[result.entry].mouse == true and result.reading.mouse == false
 				and not (ns.HOVER_BY_RECT and result.entry.name and ns.HOVER_BY_RECT[result.entry.name]) then
 				mouseOff[#mouseOff + 1] = name
@@ -945,6 +970,9 @@ local function TestRow(index)
 			(#entries .. " frames"))
 		Verdict(label .. " stays hidden", #fought == 0,
 			#fought > 0 and ("set its alpha back: " .. table.concat(fought, ", ")) or nil)
+		if #models > 0 then
+			Verdict(label .. " hides its 3D models", false, "still drawn: " .. table.concat(models, ", "))
+		end
 		if #mouseOff > 0 then
 			Verdict(label .. " keeps the mouse while hidden", false,
 				"turned the mouse off, hover can't bring it back (ns.HOVER_BY_RECT?): " .. table.concat(mouseOff, ", "))

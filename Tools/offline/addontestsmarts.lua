@@ -188,6 +188,25 @@ for i = #addons, 1, -1 do addons[i] = nil end
 for i, a in ipairs(saved) do addons[i] = a end
 ns.DevErrorEntries = nil
 
+-- 3D models still drawn in a hidden frame (Farmer's window, run qe48b: PASS with
+-- its mob's face on screen, only the window's alpha was read).
+local function Model(parent, alpha, visible)
+	local m = CreateFrame("PlayerModel", nil, parent)
+	rawset(m, "IsObjectType", function(_, kind) return kind == "Model" or kind == "PlayerModel" end)
+	rawset(m, "GetAlpha", function() return alpha end)
+	rawset(m, "IsVisible", function() return visible end)
+	return m
+end
+local shell = CreateFrame("Frame", nil, UIParent)
+local inner = CreateFrame("Frame", nil, shell)
+for _, f in ipairs({ shell, inner }) do rawset(f, "IsObjectType", function() return false end) end
+local kids = { Model(inner, 0, true), Model(inner, 1, false) }
+rawset(shell, "GetChildren", function() return inner end)
+rawset(inner, "GetChildren", function() return unpack(kids) end)
+Check("models faded or not shown: none left up", #ns.ModelsLeftUp(shell) == 0, #ns.ModelsLeftUp(shell))
+kids[3] = Model(inner, 1, true)
+Check("one still at full in a hidden frame is named", #ns.ModelsLeftUp(shell) == 1, ns.ModelsLeftUp(shell)[1])
+
 -- Row fades: while the rows run, both fades take ns.testFadeTime (0.2 s, not
 -- the player's 1.5 s), and the player's own come back once it's cleared.
 ns.db.fadeInTime, ns.db.fadeOutTime, ns.db.combatFadeInTime = 1.5, 1.5, 1.5

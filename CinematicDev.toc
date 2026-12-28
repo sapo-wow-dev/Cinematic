@@ -660,6 +660,7 @@ Dev\PolestartrackerdockSupportTest.lua
 Dev\DaylightPolestarSupportTest.lua
 Dev\PathlabSupportTest.lua
 Dev\WeakAurasAnchorTest.lua
+Dev\ModelFadeTest.lua
 Dev\GamepadXIVSupportTest.lua
 Dev\SpellActivationOverlaySupportTest.lua
 Dev\ProcDocSupportTest.lua

@@ -239,6 +239,25 @@ Probe({
 	end,
 })
 
+-- And in any frame we fade: one hidden now with a 3D model of its still drawn
+-- (FadeDetached.lua takes them; Farmer's window, run qe48b). The kit's rows
+-- stage hides each of the addon's rows and asks the same (ns.ModelsLeftUp).
+Probe({
+	id = "fade.models", v = 1, touches = { "PlayerFrame", "TargetFrame" },
+	about = "3D models still drawn inside a frame Cinematic has hidden",
+	run = function(r)
+		local left = {}
+		for _, entry in ipairs(ns.managed) do
+			local alpha = Call(entry.frame, "GetEffectiveAlpha")
+			if type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)) and alpha <= 0.05 then
+				ns.ModelsLeftUp(entry.frame, 0, left)
+			end
+		end
+		r:Set("still up", #left)
+		if #left > 0 then r:Set("which", table.concat(left, ", ")) end
+	end,
+})
+
 -- (Made once everything has loaded: rows, parts and hooks are all known then.)
 function ns.AddonKit.MakeGenerated()
 	if ns.AddonKit.generatedMade then return end

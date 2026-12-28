@@ -68,6 +68,8 @@ ns.WhenAddonLoads("Spoken", function()
 	local windowOf = setmetatable({}, { __mode = "k" }) -- model -> its window
 	local hookedWindow = {}
 	local syncing = false
+	-- (Written here: not FadeDetached.lua's as well.)
+	ns.AddModelFade(function(model) return windowOf[model] and "own" or nil end)
 	local function Follow(window, model)
 		if syncing then return end
 		local alpha = window:GetEffectiveAlpha()

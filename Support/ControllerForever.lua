@@ -256,6 +256,9 @@ local function RollsTheirs()
 end
 
 ns.WhenAddonLoads(ADDON, function()
+	-- Its moving faces on the unit frames take their box's alpha ten times a
+	-- second by themselves (CFFrames.lua:2251, cf.fadeModel).
+	ns.AddModelFade(function(model) return model.cfUnit and "own" or nil end)
 	-- Forever's gamepad bar: its Layout fade's (the flicker, above).
 	ns.FollowOwnAlpha({ "GamepadMainActionBarFrame" }, true)
 	-- Its buttons on that fade, and the face spells' holder: with the bar.

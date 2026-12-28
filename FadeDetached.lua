@@ -13,6 +13,14 @@
 -- Found two ways: a walk of the root's parts when it goes down, and a hook on
 -- the game's shared SetIgnoreParentAlpha, for parts detached later.
 --
+-- A 3D model never takes its parents' alpha and doesn't say so
+-- (IsIgnoringParentAlpha answers false: engine rule
+-- forever.playermodel.ignores-parent-alpha), so every model under a root is
+-- such a part, by its kind. Found by the walk, and as it's given something to
+-- show while a root is down (made late, or passed on from a pool). The ones
+-- PortraitModels.lua follows are its own; an addon that fades its models itself
+-- says so through ns.AddModelFade. Tools/offline/modelfade.lua.
+--
 -- Parts Cinematic detaches itself (a prompt kept up while the UI fades, the
 -- fade's own parts) are left alone: marked as they're set, by the call stack.
 -- Loads early (after FrameGuess.lua) so that's all of them.
@@ -96,6 +104,38 @@ local function FadedRoot(region)
 	end
 end
 
+-- The 3D models met: how each fades, or false for one left alone (its addon
+-- fades it, PortraitModels.lua follows it, or it says it ignores its parent and
+-- goes as any such part). How:
+--   "low"     the lower of its own alpha and its frame's (its addon may write
+--             its frame's opacity onto it as well: multiplied, it'd be squared)
+--   "frame"   its frame's alpha whatever its own: its addon writes that too, at
+--             its own times, so a 0 it wrote while hidden isn't its own
+--   fn        fn(model, alpha) draws it, with its faded frame's alpha (1: back up)
+-- ns.AddModelFade(fn): fn(model) gives one of those, "own" to leave it alone, or
+-- nil for a model that isn't that addon's. Asked once a model.
+local models = setmetatable({}, { __mode = "k" })
+local MODEL_KINDS = { Model = true, PlayerModel = true, DressUpModel = true, CinematicModel = true, TabardModel = true }
+local modelFades = {}
+function ns.AddModelFade(fn) modelFades[#modelFades + 1] = fn end
+-- (A frame already found usable.)
+local function NoteModel(frame)
+	if models[frame] ~= nil or not MODEL_KINDS[frame:GetObjectType()] then return end
+	local how = "low"
+	if Ignoring(frame) == true or (ns.ModelFollowed and ns.ModelFollowed(frame)) then
+		how = false
+	else
+		for i = 1, #modelFades do
+			local theirs = modelFades[i](frame)
+			if theirs then
+				how = theirs ~= "own" and theirs
+				break
+			end
+		end
+	end
+	models[frame] = how
+end
+
 local Apply, Detached, Drain
 local function Release(region)
 	local info = taken[region]
@@ -109,15 +149,40 @@ local function Release(region)
 		return
 	end
 	taken[region] = nil
+	local how = info.how
 	busy = true
-	region:SetAlpha(info.own)
+	if type(how) == "function" then
+		pcall(how, region, 1)
+	elseif how == "frame" then
+		local parent = region:GetParent()
+		region:SetAlpha(parent and Plain(parent:GetEffectiveAlpha()) or 1)
+	elseif info.secret ~= nil then
+		region:SetAlpha(info.secret)
+	else
+		region:SetAlpha(info.own)
+	end
 	busy = false
+end
+-- What a part gets under a parent at this alpha.
+local function Want(info, alpha)
+	local how = info.how
+	if not how then return info.own * alpha end
+	return how == "frame" and alpha or math.min(info.own, alpha)
 end
 function Apply(region)
 	local info = taken[region]
 	if not info or busy or not Usable(region) then return end
-	if not Detached(region) or not FadedRoot(region) then
+	local root = Detached(region) and FadedRoot(region)
+	if not root then
 		return Release(region)
+	end
+	if type(info.how) == "function" then
+		-- (Every step comes here: it has no kept parent for the cheap ones. By
+		-- its root's alpha: a frame between can be at a secret one, for range.)
+		busy = true
+		pcall(info.how, region, Plain(root:GetEffectiveAlpha()))
+		busy = false
+		return
 	end
 	local parent = region:GetParent()
 	local alpha = parent and parent.GetEffectiveAlpha and Plain(parent:GetEffectiveAlpha())
@@ -127,7 +192,7 @@ function Apply(region)
 	-- (And that it was reachable, under which restriction state, and the alpha
 	-- set, so a step that changes nothing sets nothing.)
 	info.okEpoch, info.stale = ns.ReachEpoch, nil
-	local want = info.own * alpha
+	local want = Want(info, alpha)
 	if Plain(region:GetAlpha()) ~= want then
 		busy = true
 		region:SetAlpha(want)
@@ -147,8 +212,12 @@ local function OnOwnAlpha(region, alpha)
 	local info = taken[region]
 	if busy or not info then return end
 	-- (Its own alpha, as another addon sets it: kept, to hand back and to fade by.)
-	alpha = Plain(alpha)
-	if alpha then info.own = alpha end
+	local plain = Plain(alpha)
+	if plain then
+		info.own, info.secret = plain, nil
+	elseif info.how then
+		info.secret = alpha -- (a model's: handed back as it came, no math on it)
+	end
 	Apply(region)
 end
 
@@ -157,8 +226,11 @@ end
 local timedHooks = {}
 local function Take(region, root)
 	if taken[region] then return Apply(region) end
-	local own = Plain(region:GetAlpha()) or 1
-	taken[region] = { own = own }
+	local first = region:GetAlpha()
+	local own = Plain(first)
+	local how = models[region] or nil
+	taken[region] = { own = own or 1, how = how }
+	if how and not own then taken[region].secret = first end
 	if not timedHooks.own and ns.Profiled then
 		timedHooks.own = ns.Profiled("Detached part SetAlpha hook", OnOwnAlpha)
 		timedHooks.bool = ns.Profiled("Detached part SetAlphaFromBoolean hook", OnBoolAlpha)
@@ -191,7 +263,7 @@ end
 -- and a GetParent: ~2.2 ms a walk, /perf 2026-12-05. The same answer: every
 -- test is needed, in any order. ns.perfOld.detachedOrder: the old order.)
 local function DetachedUsable(region)
-	if ours[region] or Ignoring(region) ~= true or region.cinematicAlpha ~= nil then return false end
+	if ours[region] or not (models[region] or Ignoring(region) == true) or region.cinematicAlpha ~= nil then return false end
 	local parent = region:GetParent()
 	if parent and parent.Selection == region then return false end
 	return not (ns.IsOwnDetached and ns.IsOwnDetached(region))
@@ -200,7 +272,7 @@ end
 local function DetachedOld(region)
 	local parent = Usable(region) and region:GetParent()
 	if parent and parent.Selection == region then return false end
-	return Usable(region) and not ours[region] and Ignoring(region) == true
+	return Usable(region) and not ours[region] and (models[region] or Ignoring(region) == true)
 		and region.cinematicAlpha == nil
 		and not (ns.IsOwnDetached and ns.IsOwnDetached(region))
 		and not (ns.IsManagedFrame and ns.IsManagedFrame(region))
@@ -229,10 +301,12 @@ local function WalkChildren(depth, list, count, ...)
 		local child = select(i, ...)
 		count[1] = count[1] + 1
 		if old then
+			if Reachable(child) then NoteModel(child) end
 			if Detached(child) then list[#list + 1] = child end
 			if Reachable(child) then Walk(child, depth + 1, list, count) end
 		-- (Reachable asked once, for both: Usable is it plus two type checks.)
 		elseif Reachable(child) then
+			NoteModel(child)
 			if type(child.SetAlpha) == "function" and type(child.IsIgnoringParentAlpha) == "function"
 				and DetachedUsable(child) then
 				list[#list + 1] = child
@@ -316,6 +390,7 @@ local function Step(w, deadline, list)
 			level.i = level.i + 1
 			w.count = w.count + 1
 			if Reachable(child) then
+				NoteModel(child)
 				if type(child.SetAlpha) == "function" and type(child.IsIgnoringParentAlpha) == "function"
 					and DetachedUsable(child) then
 					list[#list + 1] = child
@@ -519,7 +594,7 @@ function ns.SyncDetached(root, owner)
 						parentAlpha[parent] = up
 					end
 					if up and not busy then
-						local want = part.own * up
+						local want = Want(part, up)
 						-- (Its alpha as we last set it, not read back: another addon's set
 						-- comes through the hook, which looks in full.)
 						if part.set ~= want then
@@ -591,6 +666,35 @@ local function OnIgnoreHook(region, on)
 	end
 	return OnIgnore(region, on)
 end
+
+-- A model given something to show (its unit, creature or file) inside a faded
+-- frame: one made after the walk, or come from a pool, taken at once. Cost: one
+-- compare a call with nothing of ours faded; these run a few times per face.
+local function OnModelSet(model)
+	if busy or (walkCount.down or 0) <= 0 or taken[model] or not Usable(model) then return end
+	NoteModel(model)
+	local root = models[model] and Detached(model) and FadedRoot(model)
+	if not root then return end
+	local list = roots[root].list
+	list[#list + 1] = model
+	Take(model, root)
+end
+ns.OnModelSet = OnModelSet -- (Tools/offline/modelfade.lua: its stand-in has no shared methods)
+local function OnModelSetHook(model)
+	if (walkCount.down or 0) <= 0 then return end
+	if ns.profiling then
+		timedHooks.model = timedHooks.model or ns.Profiled("3D model set hook", OnModelSet)
+		return timedHooks.model(model)
+	end
+	return OnModelSet(model)
+end
+-- One PortraitModels.lua takes over (ns.FollowModelAlpha): handed back first, or
+-- the alpha it reads as its addon's would be our faded one.
+function ns.LeaveModel(model)
+	Release(model)
+	models[model] = false
+end
+
 do
 	local done = {}
 	local function HookKind(object)
@@ -599,13 +703,18 @@ do
 		if type(methods) == "table" and not done[methods] and type(methods.SetIgnoreParentAlpha) == "function" then
 			done[methods] = true
 			hooksecurefunc(methods, "SetIgnoreParentAlpha", OnIgnoreHook)
+			if object.GetObjectType and MODEL_KINDS[object:GetObjectType()] then
+				for _, name in ipairs({ "SetUnit", "SetCreature", "SetDisplayInfo", "SetModel" }) do
+					if type(methods[name]) == "function" then hooksecurefunc(methods, name, OnModelSetHook) end
+				end
+			end
 		end
 	end
 	local probe = CreateFrame("Frame")
 	probe:Hide()
 	HookKind(probe)
 	for _, kind in ipairs({ "Button", "CheckButton", "StatusBar", "Cooldown", "Slider", "EditBox", "ScrollFrame",
-		"MessageFrame", "SimpleHTML", "PlayerModel", "ModelScene" }) do
+		"MessageFrame", "SimpleHTML", "PlayerModel", "DressUpModel", "CinematicModel", "ModelScene" }) do
 		local ok, frame = pcall(CreateFrame, kind, nil, probe)
 		if ok then HookKind(frame) end
 	end

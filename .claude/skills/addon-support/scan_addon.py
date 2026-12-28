@@ -77,6 +77,15 @@ for f in sorted(os.listdir(support_dir)):
     elif f.lower().startswith(ADDON.lower()) and f.endswith(".lua"):
         print(f"Cinematic has Support/{f} (related).\n")
 
+# (Its parts under names of their own, EllesmereUIRaidFrames: not read here, and
+# what's only in them is missed: its party portraits were.)
+siblings = sorted({n for c in CLIENTS if os.path.isdir(os.path.join(WOW, c, "Interface", "AddOns"))
+                   for n in os.listdir(os.path.join(WOW, c, "Interface", "AddOns"))
+                   if n.lower().startswith(ADDON.lower()) and n.lower() != ADDON.lower()
+                   and not n.lower().startswith(ADDON.lower() + "_")})
+if siblings:
+    print("NOT READ here, more of its folders: scan each one too: " + ", ".join(siblings) + "\n")
+
 print("## 1. Installed\n")
 scan_dirs = OrderedDict()  # folder name -> path (the first client listed wins: Forever first)
 versions_by_folder = OrderedDict()  # folder name -> {client: version}
@@ -141,6 +150,13 @@ GAME_FRAME = (r"(?:_G\.|_G\[\s*[\"'])?(" + FRAME_WORDS +
 CREATE = re.compile(r"(?:CreateFrame\s*\(|pcall\s*\(\s*CreateFrame\s*,)\s*([\"'][^\"']+[\"'])\s*(?:,\s*([^,\)]+))?")
 XML_FRAME = re.compile(r"<(Frame|Button|StatusBar|ScrollFrame|CheckButton|Cooldown|PlayerModel|Slider|EditBox)\b"
                        r"[^>]*\bname=\"([^\"]+)\"", re.I)
+# A 3D model: it doesn't take its frame's alpha (engine rule
+# forever.playermodel.ignores-parent-alpha), so each one needs a decision.
+MODEL_KIND = r"(?:PlayerModel|DressUpModel|CinematicModel|TabardModel|ModelScene|Model)"
+MODEL_MADE = re.compile(r"CreateFrame\w*\s*[,(]\s*[\"']" + MODEL_KIND + r"[\"']|"
+                        r"\bNew\w*\s*\(\s*[\"']" + MODEL_KIND + r"[\"']")
+MODEL_XML = re.compile(r"<" + MODEL_KIND + r"\b", re.I)
+MODEL_FADE = re.compile(r"model\w*\s*:\s*(?:SetAlpha|SetModelAlpha|SetIgnoreParentAlpha)\s*\(", re.I)
 GAME_CALL = re.compile(NOT_FIELD + GAME_FRAME + r"\s*[:.]\s*(Hide|Show|SetParent|SetAlpha|UnregisterAllEvents|"
                        r"UnregisterEvent|SetScale|ClearAllPoints|SetPoint|SetShown|EnableMouse|SetIgnoreParentAlpha|"
                        r"HookScript|SetScript)\b")
@@ -207,6 +223,8 @@ for rel, path in files:
     lines = text.splitlines()
     if path.lower().endswith(".xml"):
         for i, line in enumerate(lines, 1):
+            if MODEL_XML.search(line):
+                add("models", f"{rel}:{i}", line.strip()[:150])
             for m in XML_FRAME.finditer(line):
                 # (Not a template: a virtual one is no frame.)
                 if not re.search(r"\bvirtual=\"true\"", line, re.I):
@@ -227,6 +245,12 @@ for rel, path in files:
             continue
         where = f"{rel}:{i}"
         short = code.strip()[:150]
+        # (The plain word first: a data file's lines are long, a search in each slow.)
+        has_model = "odel" in code
+        if has_model and MODEL_MADE.search(code):
+            add("models", where, short)
+        if has_model and MODEL_FADE.search(code):
+            add("modelfades", where, short)
         for m in CREATE.finditer(code):
             kind, name = m.group(1).strip("\"'"), (m.group(2) or "nil").strip()
             if name in ("nil", ""):
@@ -486,6 +510,13 @@ print()
 print("## 4. Fade / hover traps\n")
 show("SetAlpha hooks, with the lines after", lists["alphahooks"],
      "Read each: a hook that turns the mouse off, or sets alpha back, fights our fade.")
+SHOW_SOME, SHOW_ALL = SHOW_ALL, True  # (every one: each needs a decision)
+show("3D models it makes", lists["models"],
+     "A model doesn't take its frame's alpha: hidden, the face stays up alone. EACH ONE needs a decision "
+     "(SKILL.md, Section 4): a window of its own, ours by itself (FadeDetached.lua), or ns.AddModelFade.")
+show("Its own fades of a model", lists["modelfades"],
+     "It writes a model's alpha itself: read each, ns.AddModelFade says how the two go together.")
+SHOW_ALL = SHOW_SOME
 show("Its own fades", lists["fade"])
 show_counts("Own alpha work, by file", {"SetAlpha(variable)", "fade/mouseover setting"})
 show("Mouse handling", lists["hover"])

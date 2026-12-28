@@ -523,6 +523,21 @@ ns.WhenAddonLoads("EllesmereUIRaidFrames", function()
 	})
 	ns.AddPartyStandIn("EllesmereUI", function() return UnlockFrame("RF_PartyFrames") ~= nil end)
 	ns.AddRaidStandIn("EllesmereUI", function() return _G.EllesmereUIRaidFrameContainer ~= nil end)
+	-- Its party frames' 3D portraits: it sets them to the party holder's alpha
+	-- times the member's range dimming, but only as either of its own changes. So
+	-- on our fade they're set the same way: the dimming it keeps on the portrait's
+	-- box (_rA1 in range, _rA2 out), picked by a secret answer while _rSecret.
+	ns.AddModelFade(function(model)
+		local box = model._bd
+		if type(box) ~= "table" or box._3d ~= model then return nil end
+		return function(face, alpha)
+			if box._rSecret and face.SetAlphaFromBoolean then
+				face:SetAlphaFromBoolean(box._rIn, alpha * box._rA1, alpha * box._rA2)
+			else
+				face:SetAlpha(alpha * (box._rA1 or 1))
+			end
+		end
+	end)
 	-- Its pet frames: a pet header in a screen-sized holder of no name, outside
 	-- its raid container. With the Pets row.
 	ns.FadeFoundByName("raidpets", { "ERFPetHeader" })

@@ -1,0 +1,5 @@
+# addon-kit miss, format 1
+fix e42a3666
+test Tools/offline/euiportraits.lua
+addon EllesmereUI
+what EllesmereUI's 3D portraits stayed up round its faded unit frames (a player, 2026-12-19)

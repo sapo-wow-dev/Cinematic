@@ -49,7 +49,10 @@ end
 
 -- (PortraitModels.lua registers this scan with the whole scan; here it runs alone, as the
 -- stand-in has none of what the other scanners read.)
-local function Scan() ns.ScanPortraitModels() end
+-- (On the code before PortraitModels.lua: no scan, so the faces just stay up.
+-- Tools/addon-kit/misses/foreverfaces-3d-portraits.txt.)
+local function Scan() if ns.ScanPortraitModels then ns.ScanPortraitModels() end end
+ns.ModelFollowed = ns.ModelFollowed or function() return false end
 
 local function Alpha(region) return region:GetAlpha() end
 

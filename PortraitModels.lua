@@ -19,8 +19,9 @@
 -- The game's own unit frames (player, pet, target, focus, their targets, party, boss) are
 -- searched here for models an addon put in them
 -- (ns.AddScanner, with every scan): Forever 3D Portraits, and the next addon that does
--- it, with no list of names. An addon whose models sit elsewhere calls
--- ns.FollowModelAlpha itself (Support/EllesmereUI.lua).
+-- it, with no list of names. Models in any other frame we fade are FadeDetached.lua's,
+-- found by their kind: nothing to call. ns.FollowModelAlpha is for a frame whose alpha can
+-- be secret (a unit frame on the low health curve), which that one can't work with.
 --
 -- Cost: nothing at rest. A fade step writes one SetAlpha per followed model. The search
 -- makes no table (children go into scratch ones), a few hundred GetChildren calls per
@@ -65,6 +66,7 @@ end
 
 function ns.FollowModelAlpha(frame, model, product)
 	if not (frame and model and model.SetAlpha and frame.SetAlpha) or frameOf[model] then return false end
+	if ns.LeaveModel then ns.LeaveModel(model) end -- (FadeDetached.lua had it: its own alpha back first)
 	frameOf[model] = frame
 	-- (Its alpha as it comes, a secret one too: Apply reads it only through Secret().)
 	local first = model:GetAlpha()
