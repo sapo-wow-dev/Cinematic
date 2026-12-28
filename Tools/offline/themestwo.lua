@@ -341,13 +341,14 @@ CinematicDB.devThemesTwo.theme = nil
 ns.ApplyThemesTwo()
 Check(ns.GetDB().styleTheme == was, "the live theme is untouched")
 
--- Warrior, Warlock, Druid, Paladin and Mage: your own frame only, over the game's; from and to Honor; its values, its events, and all of it back.
+-- Warrior, Warlock, Druid, Paladin, Mage and Hunter: your own frame only, over the game's; from and to Honor; its values, its events, and all of it back.
 for _, class in ipairs({
 	{ "warrior", "Warrior", ns.ThemesTwoWarrior, "WarriorSword", "WarriorSwordSmall", "WarriorHoles", "WarriorFill" },
 	{ "warlock", "Warlock", ns.ThemesTwoWarlock, "WarlockFrame", "WarlockFrameSmall", "WarlockFrameTiny", "WarlockHoles" },
 	{ "druid", "Druid", ns.ThemesTwoDruid, "DruidFrame", "DruidFrameSmall", "DruidFrameTiny", "DruidHoles" },
 	{ "paladin", "Paladin", ns.ThemesTwoPaladin, "PaladinFrame", "PaladinFrameSmall", "PaladinFrameTiny", "PaladinHoles" },
 	{ "mage", "Mage", ns.ThemesTwoMage, "MageFrame", "MageFrameSmall", "MageFrameTiny", "MageHoles" },
+	{ "hunter", "Hunter", ns.ThemesTwoHunter, "HunterFrame", "HunterFrameSmall", "HunterFrameTiny", "HunterHoles" },
 }) do
 	local key, title, Theme = class[1], class[2], class[3]
 	local function Wear(key)
@@ -592,7 +593,7 @@ do
 	ns.TestSteps.Need = function() return true end
 	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
 	debugprofilestop = debugprofilestop or function() return 0 end
-	for key, want in pairs({ warrior = 8, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3 }) do
+	for key, want in pairs({ warrior = 8, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3 }) do
 		local one
 		for _, s in ipairs(tests.themestwo.steps) do if s.key == key then one = s end end
 		bad, passed, shots = {}, 0, 0
@@ -614,6 +615,7 @@ do
 	for i, s in ipairs(tests.themestwo.steps) do at[s.key] = i end
 	Check(at.warlockpet == at.editmode + 1 and at.druidpet == at.warlockpet + 1 and at.paladinpet == at.druidpet + 1, "the Edit Mode steps are back to back")
 	Check(at.magepet == at.paladinpet + 1, "the Mage's Edit Mode step comes right after them")
+	Check(at.hunterpet == at.magepet + 1, "and the Hunter's after the Mage's")
 	local function Takes(what, keys, fail)
 		open, opens, closes, bad = false, 0, 0, {}
 		run.steps = {}
@@ -641,6 +643,7 @@ do
 	Takes("all five", { "editmode", "warlockpet", "druidpet", "paladinpet", "magepet" })
 	Takes("this run's", { "paladinpet", "paladin", "paladintile" })
 	Takes("the Mage's", { "magepet", "mage", "magetile" })
+	Takes("the Hunter's", { "hunterpet", "hunter", "huntertile" })
 	ns.ThemesTwoHonor.State = State
 	_G.PartyFrame, _G.TargetFrame, _G.FocusFrame = party, target, focus
 	run.WaitFor, run.steps, run.index = WaitFor, nil, nil

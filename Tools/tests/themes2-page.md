@@ -142,6 +142,16 @@ Q53 off -> PALADIN's numbers (Dev/ThemesTwoWarrior.lua). Q54 meets -> shorter cl
 
 Q57 off -> MAGE's numbers (Dev/ThemesTwoWarrior.lua); the numbers too big for the bars -> a taller slot in the art (mage-ai/fit.py). Q58 meets -> a shorter claw or hook in the art. Q59 -> the user's call: leave it, or a shorter crystal. Q60 -> MAGE.tile.
 
+## The Hunter (the user's own design, 2026-12-28: 'Add the brighter one'; art: Media/make_hunter_art.py)
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q61 | On your frame: as the approved picture, the name on its strip (99 points), a long name, even fades, low bars; the health bar full into the arrow's point and the shorter power bar right? | forever | open | run 20 |
+| Q62 | Does its lower horn meet the pet frame, or anything your buffs? (by the numbers inside where the Mage's claw was, which was clear) | forever | open | run 20 |
+| Q63 | The Classic layout's spot: is it whole (by the numbers under 2 points over the top, shadow and all)? | forever | open | run 20 |
+| Q64 | Its tile: inside, a click on, None off? | forever | open | run 20 |
+
+Q61 off -> HUNTER's numbers (Dev/ThemesTwoWarrior.lua). Q62 meets -> a shorter lower horn in the art. Q63 cut -> the user's call. Q64 -> HUNTER.tile.
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|

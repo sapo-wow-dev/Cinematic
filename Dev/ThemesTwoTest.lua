@@ -6,23 +6,24 @@
 --   3 frame   each theme on your real player frame, the game's own look put on it for the run
 --   4 honor   Honor on your player frame: the game's frame in steel, faded, the game's look back
 --   5 others  Honor's target, pet and party frames on a board of ours beside the game's own art: each band, an elite, a small mob, one offline, half faded
---   (6 to 10 use Edit Mode: opened once, left open between them, closed after the last one the run takes)
+--   (6 to 11 use Edit Mode: opened once, left open between them, closed after the last one the run takes)
 --   6 editmode the game's real target, pet and party frames, which Edit Mode shows with you in them: one click, then None
 --   7 warlockpet the horned skull beside a pet frame that is up: your own pet, or the one Edit Mode shows, and your buffs
---   8 druidpet, 9 paladinpet, 10 magepet the same for the Druid, the Paladin and the Mage (the pet frame stays the game's bronze)
---   11 target  your real target frame with you in it: one click, then None
---   12 bar     Honor's steel on your real action bar 1, a button held down, then None; what a block in a fight would come from
---   13 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
---   14 small   Honor's target of target and party pet on a board, beside the game's
---   15 panels  the rest of the screen in steel: bars, minimap, cast bar, bags, a window, a tooltip; then None, every color back
---   16 warrior  the war blade on your player frame: beside the game's, faded, low, a long name, what it meets, what it costs, None
---   17 warriortile its tile on the page, clicked
---   18 warriorfight a few seconds of a real fight with it on: one easy mob, then None
---   19 warlock  the horned skull on your player frame: as the Warrior's, and which of its parts meets what
---   20 warlocktile its tile on the page, clicked
---   21 druid, 22 druidtile  the same two for the Druid, antlers and vines
---   23 paladin, 24 paladintile  the same two for the Paladin, a lion and two swords, and the room its swords have at the screen's top
---   25 mage, 26 magetile  the same two for the Mage, a staff with a great crystal, and what the screen's top cuts off it
+--   8 druidpet, 9 paladinpet, 10 magepet, 11 hunterpet the same for the Druid, the Paladin, the Mage and the Hunter (the pet frame stays the game's bronze)
+--   12 target  your real target frame with you in it: one click, then None
+--   13 bar     Honor's steel on your real action bar 1, a button held down, then None; what a block in a fight would come from
+--   14 page    the Dev hub's Themes 2.0 page: every tile clicked, the sliders, Reset and None, nothing overlapping
+--   15 small   Honor's target of target and party pet on a board, beside the game's
+--   16 panels  the rest of the screen in steel: bars, minimap, cast bar, bags, a window, a tooltip; then None, every color back
+--   17 warrior  the war blade on your player frame: beside the game's, faded, low, a long name, what it meets, what it costs, None
+--   18 warriortile its tile on the page, clicked
+--   19 warriorfight a few seconds of a real fight with it on: one easy mob, then None
+--   20 warlock  the horned skull on your player frame: as the Warrior's, and which of its parts meets what
+--   21 warlocktile its tile on the page, clicked
+--   22 druid, 23 druidtile  the same two for the Druid, antlers and vines
+--   24 paladin, 25 paladintile  the same two for the Paladin, a lion and two swords, and the room its swords have at the screen's top
+--   26 mage, 27 magetile  the same two for the Mage, a staff with a great crystal, and what the screen's top cuts off it
+--   28 hunter, 29 huntertile  the same two for the Hunter, a drawn bow and its arrow: its power bar is shorter than its health bar
 -- Your style is put back at the end (the kit's undo). Into CinematicDB.themesTwoTestLog. Dev copy only.
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -116,6 +117,8 @@ local PARTS = {
 	mage = { crystal = { 36.7, -27, 34.6, 37 }, claws = { 12.7, -6.5, 82.9, 39.6 }, ["left claw"] = { 12.3, 59.9, 30.3, 43.8 }, plate = { 93.7, 11.4, 128.4, 53 },
 		["hook under it"] = { 91.6, 64.4, 21.9, 7.3 }, ["right claw"] = { 71.1, 64.4, 24.4, 10.6 }, ["its blade"] = { 71.1, 75, 24.6, 12.5 },
 		["its point"] = { 71.1, 87.5, 21.5, 16.1 }, fork = { 205.3, 19, 44.2, 55.5 } },
+	hunter = { ["upper horn"] = { 46.9, -3, 45.7, 20.7 }, bones = { 10, 4, 32, 56.4 }, feathers = { 2, 61.4, 40.5, 48 }, ["lower horn"] = { 46, 84.4, 30.6, 17.2 },
+		["its tip"] = { 76.6, 80.9, 16.1, 11.1 }, plate = { 84.2, 20.7, 105, 48.6 }, arrowhead = { 189, 18, 34.8, 53.2 } },
 }
 -- What of the game's lies under or over it (its place on screen; a pet's or a target's even while hidden).
 local function Meets(r, mine)
@@ -288,7 +291,7 @@ end
 
 -- The steps that use Edit Mode, back to back in the list: it's opened once and left open for the next of them this run
 -- takes, and only the last asks to close it, however its own part ended (the user, 2026-12-27: "Open it once").
-local USES_EDIT_MODE = { editmode = true, warlockpet = true, druidpet = true, paladinpet = true, magepet = true }
+local USES_EDIT_MODE = { editmode = true, warlockpet = true, druidpet = true, paladinpet = true, magepet = true, hunterpet = true }
 local function EditModeUp()
 	local manager = _G.EditModeManagerFrame
 	return manager ~= nil and manager:IsShown()
@@ -605,6 +608,7 @@ ns.TestKit.Define({
 			run = InEditMode(function(r) return BesidePet(r, "druid", ns.ThemesTwoDruid) end) },
 		{ key = "paladinpet", title = "Paladin beside a pet frame", proven = "qf625 (2026-12-27): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "paladin", ns.ThemesTwoPaladin) end) },
 		{ key = "magepet", title = "Mage beside a pet frame", proven = "q6311 (2026-12-27): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "mage", ns.ThemesTwoMage) end) },
+		{ key = "hunterpet", title = "Hunter beside a pet frame", run = InEditMode(function(r) return BesidePet(r, "hunter", ns.ThemesTwoHunter) end) },
 		{ key = "target", title = "your real target frame", run = function(r)
 			if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 			r:Keep("snapshot", ns.StyleSnapshot())
@@ -870,5 +874,10 @@ ns.TestKit.Define({
 			AtTheTop(r, ns.ThemesTwoMage)
 		end },
 		{ key = "magetile", title = "the Mage tile", proven = "q6311 (2026-12-27): inside its tile, a click on, None off", run = function(r) return OnPage(r, "mage", ns.ThemesTwoMage) end },
+		{ key = "hunter", title = "Hunter on your player frame", run = function(r)
+			OnYou(r, "hunter", ns.ThemesTwoHunter)
+			AtTheTop(r, ns.ThemesTwoHunter)
+		end },
+		{ key = "huntertile", title = "the Hunter tile", run = function(r) return OnPage(r, "hunter", ns.ThemesTwoHunter) end },
 	},
 })

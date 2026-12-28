@@ -59,6 +59,10 @@ ignore:
   - Textures/MageFrameSmall.tga
   - Textures/MageFrameTiny.tga
   - Textures/MageHoles.tga
+  - Textures/HunterFrame.tga
+  - Textures/HunterFrameSmall.tga
+  - Textures/HunterFrameTiny.tga
+  - Textures/HunterHoles.tga
   # (Vitals Vision's old sprites: only make_wind_guide.py reads them now)
   - Textures/LowHealth/Effects.tga
   # (Vitals edges no theme or edge list names: only make_lowhealth.py made them.

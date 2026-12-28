@@ -2,11 +2,12 @@
 -- with your face in the guard's ring; the Warlock (2026-12-27), a horned skull over the ring and a demon's wing under it;
 -- the Druid (2026-12-27), old oak, antlers and vines, the moon over your face and your level in the sun;
 -- the Paladin (2026-12-27), a steel lion over the ring, two swords behind it, old gold and indigo cloth;
--- the Mage (2026-12-27, the user's own design), a staff lying down: a crystal and gold claws round the ring, a forked end.
+-- the Mage (2026-12-27, the user's own design), a staff lying down: a crystal and gold claws round the ring, a forked end;
+-- the Hunter (2026-12-28, the user's own design), a drawn bow with fangs in its ring, the bars its arrow.
 -- Your name is on the metal or wood, health and power are set into it. Only yours: target, pet and party stay the game's,
 -- but the Warlock's pet frame takes its violet: the game's own metal, gray and tinted.
 -- The art is our own (Media/make_warrior_art.py, make_warlock_art.py, make_druid_art.py, make_paladin_art.py,
--- make_mage_art.py), not the game's.
+-- make_mage_art.py, make_hunter_art.py), not the game's.
 --
 -- The picture lies over the face and bars, with holes for them; what's behind is cut to the holes (one mask), so nothing
 -- shows through it in a fade. The game's art, bars and texts are see-through while it's on, its icons stay; the click
@@ -58,6 +59,13 @@ local MAGE = {
 	pictures = { { 600, "MageFrame" }, { 300, "MageFrameSmall" }, { 0, "MageFrameTiny" } },
 	face = 28.83, health = { 94.03, 30.48, 116.39, 16 }, power = { 95.12, 51.14, 115.3, 9.32 },
 	name = { 100.3, 20.97, 82 }, level = { 27.29, 76.43 }, tile = { scale = 0.78, x = -16.3, y = -29.4 },
+}
+-- (Its health bar ends in the arrow's point; the power bar is shorter, under the arrowhead's barb.)
+local HUNTER = {
+	key = "hunter", art = { -1.58, -5.74, 230.01, 119.82 }, holes = "HunterHoles",
+	pictures = { { 600, "HunterFrame" }, { 300, "HunterFrameSmall" }, { 0, "HunterFrameTiny" } },
+	face = 28.3, health = { 88.6, 34, 116.07, 19.11 }, power = { 88.29, 55.13, 103.8, 9.79 },
+	name = { 88.89, 25.78, 99 }, level = { 29.22, 73.54 }, tile = { scale = 0.89, x = -16, y = -6.5 },
 }
 
 local Honor = ns.ThemesTwoHonor
@@ -237,4 +245,4 @@ end
 
 ns.ThemesTwoWarrior, ns.ThemesTwoWarlock = Make(WARRIOR), Make(WARLOCK)
 ns.ThemesTwoDruid, ns.ThemesTwoPaladin = Make(DRUID), Make(PALADIN)
-ns.ThemesTwoMage = Make(MAGE)
+ns.ThemesTwoMage, ns.ThemesTwoHunter = Make(MAGE), Make(HUNTER)
