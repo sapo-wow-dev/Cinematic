@@ -4718,25 +4718,48 @@ do
 	function ns.FrameKeyState(key)
 		return ns.db and ns.db.frameForce and ns.db.frameForce[key] or nil
 	end
+	-- A row with none of its frames managed: is any there, up as the game has
+	-- it (its page off, the frames at rest, one left alone)? Not a row of
+	-- another client's, of an addon that isn't on, or with nothing of it here
+	-- (no raid): those said "up", and a group's first press hid what was
+	-- hidden already. Asked on a key press only.
+	-- Fix card Tools/audits/2026-12-28-group-key-first-press.md.
+	local function RowThere(item)
+		if not ns.OptionAvailable(item) then return false end
+		if item.addon and item.key:find("^addon:") and not ns.AddonUp(item.addon) then return false end
+		if ns.framesResting then return true end
+		for _, name in ipairs(item.frames or NONE) do
+			local frame = _G[name]
+			if type(frame) == "table" and frame.IsVisible and not IsForbidden(frame) and ns.Flag(frame:IsVisible()) then
+				return true
+			end
+		end
+		for _, group in ipairs(item.groups or NONE) do
+			if not GroupHandled(group) then return true end
+		end
+		return false
+	end
 	-- Whether a row's frames are up now: any of its managed frames at more
-	-- than half. None managed (its page off, or not found yet): as the game
-	-- has it, up.
+	-- than half. None managed: as the game has it, up, or (among: one of a
+	-- group's rows) only if there's any of it: RowThere.
 	local function Has(list, value)
 		for _, each in ipairs(list or NONE) do
 			if each == value then return true end
 		end
 		return false
 	end
-	local function RowUp(item)
+	local function RowUp(item, among)
 		local any = false
 		for _, entry in ipairs(ns.managed) do
+			-- (rspGroup: a raid-style party frame's own row, ns.RAID_STYLE_PARTY.)
 			local mine = (entry.name and Has(item.frames, entry.name)) or Has(item.groups, entry.group)
+				or (entry.rspGroup and Has(item.groups, entry.rspGroup))
 			if mine then
 				any = true
 				if (entry.alpha or 1) > 0.5 then return true end
 			end
 		end
-		return not any
+		return not any and (not among or RowThere(item))
 	end
 	-- The next press number (db.frameForceAt: the key pressed last wins).
 	local function Stamp(key)
@@ -4770,7 +4793,7 @@ do
 			hide = false
 			for _, member in ipairs(group.members or NONE) do
 				local item = ItemOf(member)
-				if item and RowUp(item) then hide = true break end
+				if item and RowUp(item, true) then hide = true break end
 			end
 		end
 		ns.db.frameForce[key] = hide and "hide" or "show"
