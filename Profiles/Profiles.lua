@@ -1300,13 +1300,14 @@ function ns.ResetProfile(original)
 	if ns.ProfileSwitchBlocked() then return false end
 	if ns.CloseRuleEditor then ns.CloseRuleEditor() end -- (closed after, its rule came back over the reset)
 	local name = ns.ActiveProfile()
-	if original and ns.IsBuiltinProfile(name) and ns.HasResetPoint(name) then
+	local letGo = original and ns.IsBuiltinProfile(name) and ns.HasResetPoint(name)
+	if letGo then
 		if ns.BackupProfile then
 			ns.BackupProfile(name, "save", AgainstDefaults(ns.db.profileResetPoints[name], ns.ProfileBase(name)))
 		end
 		ns.ForgetResetPoint(name)
 	end
-	if ns.BackupProfile then ns.BackupProfile(name, "reset") end -- (Backups.lua)
+	if ns.BackupProfile then ns.BackupProfile(name, "reset", nil, letGo) end -- (Backups.lua)
 	local point = ns.db.profileResetPoints and ns.db.profileResetPoints[name]
 	ns.db.profiles[name] = point and CopyTable(point) or nil
 	-- (The game switches back to the profile's too: the Cooldown Manager or

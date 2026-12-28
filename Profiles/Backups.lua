@@ -65,21 +65,24 @@ local function TrimAll()
 	if window and window:IsShown() then return end
 	local keep = ns.BackupKeep()
 	for _, list in pairs(ns.db.profileBackups or {}) do
-		for i = #list, keep + 1, -1 do list[i] = nil end
+		-- (A Reset to the original makes two at once, the save it let go under what was on: with 1 kept too. B258.)
+		local most = list[1] and list[1].pair and math.max(keep, 2) or keep
+		for i = #list, most + 1, -1 do list[i] = nil end
 	end
 end
 
 -- A copy of the profile's settings as they are now (why: "daily", "reset"
 -- or "delete"), or of the given ones (as ns.ProfileForSharing has them: "save",
 -- the saved version Save replaces). None when they're the same as its newest.
-function ns.BackupProfile(name, why, given)
+-- pair: made with the one before it, which stays as long as this is the newest.
+function ns.BackupProfile(name, why, given, pair)
 	local db = ns.db
 	if not (db and db.profiles and name and ns.ProfileExists(name)) then return end
 	db.profileBackups = db.profileBackups or {}
 	local list = db.profileBackups[name] or {}
 	local settings = CopyTable(given or ns.ProfileForSharing(name))
 	if list[1] and Same(list[1].settings, settings) then return end
-	table.insert(list, 1, { time = time(), version = Version(), why = why, settings = settings,
+	table.insert(list, 1, { time = time(), version = Version(), why = why, settings = settings, pair = pair and list[1] ~= nil or nil,
 		note = db.profileNotes and db.profileNotes[name], icon = ns.ProfileIcon(name) })
 	db.profileBackups[name] = list
 	TrimAll()
