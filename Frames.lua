@@ -1098,7 +1098,7 @@ do
 			"gamepadBarsFadeIn gamepadBarsFadeOut gamepadPressButtons gamepadPressHold gamepadPressReveal padEditModeLayout")
 	end
 	local P, plates, names = "tabOn:Nameplates:", "handlePlates", "handleNames"
-	Tab(P .. "Enemy", plates, "followEnemyPlates plateNearYards plateOwnPartsEnemies plateOwnPartsEnemyMinions "
+	Tab(P .. "Enemy", plates, "followEnemyPlates plateNearYards plateNearWasMobs plateNearWasPlayers plateOwnPartsEnemies plateOwnPartsEnemyMinions "
 		.. "plateOwnPartsEnemyMinor plateOwnPartsEnemyNPCs plateOwnPartsNeutralMinor plateOwnPartsNeutralNPCs")
 	Tab(P .. "Friendly", plates, "followFriendlyPlates plateOwnPartsFriendlyMinions plateOwnPartsFriends plateWithinFriendly")
 	Tab(P .. "FriendlyNPCs", plates, "followFriendlyNPCs plateOwnPartsFriendlyNPCs plateWithinNPCs")

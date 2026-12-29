@@ -465,7 +465,7 @@ function Body:Answer(row, how)
 					S.SetWord(row, word, on)
 					if how.works and S.Read(row) == "never" then S.SetAlways(row) end
 					P.asked[row.key] = not how.works or nil
-					if not how.works or P.moment ~= "event" then P.SetMoment(word) end
+					if not how.works or P.moment ~= "event" then P.SetMoment(word, P.page.oneButton) end
 				end }
 		end
 		return list
@@ -1158,11 +1158,12 @@ function ns.ShowPage(kit, canvas, content, page)
 		end
 	end
 
-	function P.SetMoment(moment)
-		if moment == "nocombat" then moment = "world" end
-		if moment ~= "event" then P.lastMoment = moment end
+	-- (one: only the picture's button this word is about moves, UI/ShowPicture.lua's ABOUT.)
+	function P.SetMoment(moment, one)
+		if moment == "nocombat" and not one then moment = "world" end
+		if moment ~= "event" then P.lastMoment = one and "mix" or moment end
 		P.moment = moment
-		if P.pic then P.pic.Moment(moment) end
+		if P.pic then P.pic.Moment(moment, one) end
 	end
 	function P.Lit() if P.pic then P.pic.Lit() end end
 	-- (A page with sections has its own: UI/ShowHeads.lua, made by page.build above.)

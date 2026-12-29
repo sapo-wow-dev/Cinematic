@@ -1525,7 +1525,11 @@ local FOLLOW_IDLE = { shoulderCamFrames = true, shoulderCamFollowSelfText = true
 -- (And 2026-12-27: what a player from before keeps as its start changed for new installs, Migrations.lua's
 -- enemyAnyDistanceV1 and enemyNamesAlwaysV1: not theirs either.)
 local FROM_BEFORE = { plateNearYards = 30, nameAlwaysEnemies = false }
+-- (With that distance kept, the nearby line is still what's on Always: Migrations.lua's nearbyIntoKindsV1.)
+local WITH_30 = { plateAlwaysNearbyEnemies = true, plateAlwaysEnemies = false, plateAlwaysEnemyNPCs = false,
+	plateNearWasPlayers = false, plateNearWasMobs = false }
 local function IdleKept(k)
+	if WITH_30[k] ~= nil then return ns.db.startsFromBefore and ns.db.plateNearYards == 30 and ns.db[k] == WITH_30[k] end
 	if FROM_BEFORE[k] ~= nil then return ns.db.startsFromBefore and ns.db[k] == FROM_BEFORE[k] end
 	return FOLLOW_IDLE[k] and not ns.db.shoulderCam
 end

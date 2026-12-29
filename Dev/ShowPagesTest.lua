@@ -30,6 +30,10 @@
 --   17 whofit  its words, one too long for its place ("Professions" was cut in run 15), other languages' longest
 --   18 wheel   Unit Frames and Personal Resources with a limit's arrow up (B243, fixed 2026-12-27): the range and the bar plain, the
 --              wheel moves the page; the same with the arrow counted in the page's size again (the bar's own guard), and on a sample
+--   19 nearline  "Enemies, any distance" (2026-12-29; offline: nearbymovematrix.lua): no line at Any, "Enemies within 20 yd" once
+--              picked, there and back changes nothing; a When choice clicked moves its own button and picks no target
+--   20 nearplate  your one act: target a red mob. Its real nameplate in CineMode and the picture say the same: kept by the
+--              nearby line with Target on Never, gone with both off (the control), up by its kind's line (offline: headstargetmatrix.lua)
 -- Into CinematicDB.showPagesTestLog. Dev copy only.
 local _, ns = ...
 local Steps, S = ns.TestSteps, ns.ShowRow
@@ -67,6 +71,41 @@ local function Drawn(name)
 end
 local function Near(a, b) return type(a) == "number" and math.abs(a - b) < 0.03 end
 local state = {}
+
+-- Nameplates & Names' enemy lines, each set here so it's put back: everyone's nameplate on Never, Always for those named.
+local ENEMY_KINDS = { "Enemies", "EnemyMinions", "EnemyNPCs", "EnemyMinor", "NeutralNPCs", "NeutralMinor", "NearbyEnemies", "YourTarget", "YourMouseover",
+	"QuestMobs" }
+local PLATE_TICKS = { "plateAlways", "plateGroup", "plateCombat", "plateCombatPvP", "plateCinematic", "plateInCities", "plateInInstances", "plateInPvP",
+	"plateInBGs", "plateTargetEnemy", "plateTargetFriendly" }
+local function EnemyPlatesOn(r, on, from)
+	for _, kind in ipairs(ENEMY_KINDS) do
+		for _, tick in ipairs(PLATE_TICKS) do
+			if ns.DEFAULTS[tick .. kind] ~= nil then r:Set(tick .. kind, tick == "plateAlways" and on[kind] or false) end
+		end
+	end
+	r:Set("plateNearWasPlayers", from or false)
+	r:Set("plateNearWasMobs", from or false)
+	ns.BumpSettings()
+end
+local function NoEnemyRules(r)
+	local rules = Copy(ns.db.frameRules or {})
+	for _, kind in ipairs(ENEMY_KINDS) do rules["plate:" .. kind] = nil end
+	r:Set("frameRules", rules)
+end
+Steps.DefineNeed("redTarget", {
+	ask = "Target a red mob that isn't attacking you, its nameplate in sight. Then stand still",
+	read = function(_, info)
+		info.has = ns.Flag(UnitExists("target")) and ns.Flag(UnitCanAttack("player", "target")) and not ns.Flag(UnitIsPlayer("target")) or false
+		local reaction = info.has and Steps.Num(UnitReaction("target", "player"))
+		info.red = reaction and reaction <= 3 and UnitClassification("target") ~= "minus" and not ns.Flag(UnitIsDead("target")) or false
+		info.plate = info.red and C_NamePlate.GetNamePlateForUnit("target") ~= nil
+		return info.plate and not InCombatLockdown()
+	end,
+	line = function(info)
+		return info.plate and (InCombatLockdown() and "a red mob, but you're in a fight" or "a red mob with a nameplate")
+			or info.red and "a red mob, no nameplate yet: a bit closer" or info.has and "that one isn't a red mob" or "no enemy targeted"
+	end,
+})
 
 -- Each page opened (timed), then its lines one by one, a shot of the first, or of the line named. Returns how many, the slowest.
 local function Walk(r, pages)
@@ -517,6 +556,9 @@ ns.TestKit.Define({
 			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
 			for _, key in ipairs({ "handlePlates", "handleNames" }) do r:Set(key, true) end
 			for _, key in ipairs({ "plateNearYards", "plateWithinFriendly", "plateWithinNPCs" }) do r:Set(key, 0) end
+			-- (A distance picked moves these too, ns.KindsIntoNearby: set here, so they're put back.)
+			r:Set("plateAlwaysNearbyEnemies", false)
+			for _, key in ipairs({ "plateAlwaysEnemies", "plateAlwaysEnemyNPCs", "plateNearWasPlayers", "plateNearWasMobs" }) do r:Set(key, true) end
 			ns.OpenOptions("Nameplates")
 			r:Sleep(1.2)
 			local P = ns.showPages.Nameplates
@@ -1234,6 +1276,114 @@ ns.TestKit.Define({
 			for i, npc in ipairs(list) do r:Log(("NPC %d: model %s"):format(npc, Steps.Show(strip[i]:GetModelFileID()))) end
 			r:Shot("who could stand there: friends 376 to 4138, then animals", { behind = strip })
 			strip:Hide()
+		end },
+		{ key = "nearline", title = "Nameplates & Names: enemies within a distance", handsOff = true, seconds = 20,
+			proven = "showpages run 21 (qd966, Forever): no line at Any, there at 20 yd, back again; a click picks no target", run = function(r)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			for _, key in ipairs({ "handlePlates", "handleNames" }) do r:Set(key, true) end
+			r:Set("plateNearYards", 0)
+			NoEnemyRules(r)
+			EnemyPlatesOn(r, { Enemies = true, EnemyNPCs = true, YourTarget = true }, true)
+			ns.OpenOptions("Nameplates")
+			r:Sleep(1.2)
+			local P = ns.showPages.Nameplates
+			if not r:Verdict(ns.PageOnScreen("Nameplates") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright") then return end
+			local near = P.lineOf.near
+			P.Fold(near.group, true)
+			P.Layout()
+			P.kit.Refresh()
+			r:Sleep(0.5)
+			r:Verdict(P.lineOf.hostile:IsVisible() and not near:IsShown(), "at Any: Hostile NPCs' line there, no nearby line")
+			r:Shot("Enemy open, at Any", { behind = SettingsPanel })
+			local function Pick(words)
+				P.OpenLine("render")
+				local clicked = false
+				for _, chip in ipairs(P.controls.plateNearYards.chips) do
+					if chip.words:GetText() == words then chip:Click() clicked = true end
+				end
+				P.Open(P.lineOf.render, false)
+				P.Fold(near.group, true)
+				P.Layout()
+				P.kit.Refresh()
+				r:Sleep(0.5)
+				return clicked
+			end
+			local yards = ns.L["%d yd"]:format(20)
+			r:Verdict(Pick(yards) and ns.db.plateNearYards == 20, "20 yd clicked")
+			local hits = near:IsVisible() and r:Overlaps(near, P.content) or { "not shown" }
+			r:Verdict(near:IsVisible() and near.text:GetText() == ns.L["Enemies within %d yd"]:format(20), "20 yd: the line says " .. Steps.Show(near.text:GetText()))
+			r:Verdict(#hits == 0, "20 yd: nothing over the line " .. table.concat(hits, "; "))
+			r:Verdict(ns.db.plateAlwaysNearbyEnemies and not ns.db.plateAlwaysEnemies and not ns.db.plateAlwaysEnemyNPCs, "20 yd: the line has the Always, not the two kinds")
+			r:Shot("Enemy open, at 20 yd", { behind = SettingsPanel })
+			r:Verdict(Pick(ns.L["Any"]) and not near:IsShown() and not ns.db.plateAlwaysNearbyEnemies and ns.db.plateAlwaysEnemies
+				and ns.db.plateAlwaysEnemyNPCs and true or false, "Any again: no line, the two kinds have it back")
+			-- A When choice: its own button, no target picked.
+			P.OpenSide(P.lineOf.hostile, "plates", true)
+			S.SetWhen(P.lineOf.hostile.rows.plates)
+			P.asked[P.lineOf.hostile.rows.plates.key] = true
+			P.MakeAll()
+			P.Layout()
+			P.kit.Refresh()
+			r:Sleep(0.5)
+			local fight
+			local function Find(frame)
+				for _, child in ipairs({ frame:GetChildren() }) do
+					if child.how and child.words and child.words:GetText() == S.WORD_NAMES.combat then fight = fight or child end
+					Find(child)
+				end
+			end
+			Find(P.lineOf.hostile.sub.host)
+			if r:Verdict(fight ~= nil and fight:IsVisible(), "Hostile NPCs' In combat choice is there") then
+				local now3 = P.pic.now
+				now3[1], now3[2], now3[3] = 2, 3, 1
+				P.SetMoment("mix")
+				fight:Click()
+				r:Verdict(now3[1] == 1 and now3[2] == 3 and now3[3] == 1, ("In combat clicked: a fight, still nobody targeted, still the open world (%d %d %d)"):format(now3[1], now3[2], now3[3]))
+				r:Sleep(0.5)
+				r:Shot("In combat clicked: nobody targeted", { behind = SettingsPanel })
+			end
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "nearplate", title = "Nameplates & Names: the picture and a real nameplate", seconds = 40,
+			proven = "showpages run 21 (qd966, Forever): a yeti's nameplate 1, 0, 1 and the picture the same", run = function(r)
+			if ns.Flag(IsInInstance()) then return r:Skip("in an instance: the open world's the question") end
+			for _, key in ipairs({ "handlePlates", "handleNames" }) do r:Set(key, true) end
+			for _, key in ipairs({ "followEnemyPlates", "followEnemyNames" }) do r:Set(key, false) end
+			r:Set("plateNearYards", 0)
+			NoEnemyRules(r)
+			EnemyPlatesOn(r, { NearbyEnemies = true })
+			ns.OpenOptions("Nameplates")
+			r:Sleep(1)
+			local P = ns.showPages.Nameplates
+			ns.TestKit.CloseSettings()
+			if not Steps.Need(r, "redTarget") then return r:Skip("no red mob") end
+			if not Steps.Cine(r, true) then return end
+			local guid = UnitGUID("target")
+			local function Stage(label, on, want)
+				EnemyPlatesOn(r, on)
+				local till, body = GetTime() + 8
+				repeat
+					r:Sleep(0.25)
+					local plate = C_NamePlate.GetNamePlateForUnit("target")
+					body = plate and Steps.Num(ns.PlateBodyLevel(Steps.UnitOf(plate), plate))
+				until body and (want and body >= 0.95 or not want and body <= 0.05) or GetTime() > till
+				P.pic.now[1], P.pic.now[2], P.pic.now[3] = 2, 1, 1
+				P.SetMoment("mix")
+				P.page.Stand("Enemy", "hostile")
+				local picture = P.page.Over("Enemy")
+				if InCombatLockdown() or UnitGUID("target") ~= guid then
+					r:Skip(label .. ": a fight started or your target changed")
+					return false
+				end
+				r:Verdict(body ~= nil and (body >= 0.95) == want and (body <= 0.05) ~= want, ("%s: your target's nameplate at %s"):format(label, Steps.Show(body)))
+				r:Verdict((picture == "plates") == want, ("%s: the picture has %s over it"):format(label, Steps.Show(picture)))
+				r:Shot(label)
+				return true
+			end
+			r:Prompt("Hands off for about 15 seconds", "Keep your target", nil, nil, true)
+			if not Stage("1 the nearby line alone, Target on Never", { NearbyEnemies = true }, true) then return end
+			if not Stage("2 no line on", {}, false) then return end
+			Stage("3 moved: its kinds and Target", { Enemies = true, EnemyNPCs = true, YourTarget = true }, true)
 		end },
 	},
 })

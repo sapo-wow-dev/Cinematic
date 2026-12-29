@@ -1737,6 +1737,25 @@ do
 	KeptHere, ShownInFights = PerFrame(KeptHere), PerFrame(ShownInFights)
 end
 
+-- The two enemy kinds whose Always can be the nearby line's, moved to them (Migrations.lua's ns.NearbyIntoKinds): kind ->
+-- the setting saying so.
+ns.plates.NEAR_WAS = { Enemies = "plateNearWasPlayers", EnemyNPCs = "plateNearWasMobs" }
+-- What a kind's own ticks say with its Always left out: ShownInFights and KeptHere's, in one.
+function ns.plates.TickedNow(kind, inCombat)
+	local db = ns.db
+	local grouped = db["plateGroup" .. kind] and ns.InGroup()
+	if (inCombat or not (ns.perfOld and ns.perfOld.namesDropAtCalm) and ns.FightLingering())
+		and not ns.follow.HoldsPlate(kind, true)
+		and (grouped or db["plateCombat" .. kind] or db["plateCombatPvP" .. kind] and InPvPFight()) then
+		return true
+	end
+	if ns.follow.HoldsPlate(kind, false) then return false end
+	if grouped or db[placeSuffix and ("plateIn" .. placeSuffix .. kind) or ("plateCinematic" .. kind)] then return true end
+	local facts = ns.RuleFactsNow()
+	return not facts.combat and (db["plateTargetEnemy" .. kind] and facts.enemy or db["plateTargetFriendly" .. kind] and facts.friendly)
+		and true or false
+end
+
 -- Whether a names row's units show their names on plates now: CineMode
 -- keeping its kind's plates up (in a fight, those shown in fights). Then the
 -- game's own names for that kind stay on too (ns.UpdateCVars): a unit with a
@@ -1755,7 +1774,13 @@ do
 	-- stayed up, and back at the next pull, 12 name settings written in two
 	-- frames (~0.5 ms each, recording forever-1796346838). Now they go when the
 	-- plates do. ns.perfOld.namesDropAtCalm: off at the fight's end, as before.)
+	-- (An Always moved from the nearby line leaves no names on past nameplate range, as that line never did: the kind's own
+	-- ticks answer here. Cost: asked with the name settings alone, not each frame.)
 	local function KindShown(kind, inCombat)
+		local moved = ns.plates.NEAR_WAS[kind]
+		if moved and ns.db[moved] and ns.db["plateAlways" .. kind] and not ns.RuleTest(PLATE_RULE_KEY[kind]) and not ns.PlateTabOff(kind) then
+			return ns.plates.TickedNow(kind, inCombat)
+		end
 		return (inCombat and ShownInFights(kind)) or KeptHere(kind)
 			or (not (ns.perfOld and ns.perfOld.namesDropAtCalm) and ns.FightLingering() and ShownInFights(kind)) or false
 	end

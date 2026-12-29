@@ -23,6 +23,7 @@ function ns.METERS(L)
 	L["Elite near (11 yards)"] = "Elite near (11 meters)"
 	L["Elite near (28 yards)"] = "Elite near (28 meters)"
 	L["Elite near (40 yards)"] = "Elite near (40 meters)"
+	L["Enemies within %d yd"] = "Enemies within %d m"
 	L["from your speed: %.1f yards/sec"] = "from your speed: %.1f m/s"
 	L["How far away nameplates show, in yards."] = "How far away nameplates show, in meters."
 	L["How far back the camera eases, in yards."] = "How far back the camera eases, in meters."

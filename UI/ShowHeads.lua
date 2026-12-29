@@ -665,7 +665,8 @@ local function Build(P, page)
 			if row then
 				local kind = S.Read(row)
 				if kind == "never" then
-					all = false
+					-- (The nearby line has no say at any distance.)
+					if each.key ~= "near" or (DB().plateNearYards or 0) ~= 0 then all = false end
 				elseif row.heldOff() then
 					all = false
 					if not QUIET[each.key] then held[#held + 1] = each.key end
@@ -793,7 +794,20 @@ local function Build(P, page)
 	for _, group in ipairs(groups) do
 		if group.label then Heading(group) end
 		for _, each in ipairs(group.people) do
-			Person(group, each.key, each.label, each.rows, each.kin)
+			-- (Nearby enemies: with a distance set. At Any only while it's set to show, open, or asked for by a search.)
+			local when = each.key == "near" and function()
+				return Unfolded(group) and ((DB().plateNearYards or 0) ~= 0 or page.nearAsked or card.open == P.lineOf.near
+					or S.Read(each.rows.plates) ~= "never")
+			end or nil
+			local line = Person(group, each.key, each.label, each.rows, each.kin, when)
+			if when then
+				local open = line.openSection
+				line.openSection = function()
+					page.nearAsked = true
+					if Unfolded(group) then P.Layout() end
+					open()
+				end
+			end
 			if each.key == "target" then TargetReason() end
 		end
 	end
@@ -807,6 +821,8 @@ local function Build(P, page)
 	-- (Whose lines go by each: with none of them ever showing, its distance does nothing, and is dimmed.)
 	local GOES_BY = { Enemy = { "near" }, Friendly = { "friends", "fighting", "fminions", "allies", "trp" }, NPCs = { "npcs", "service" } }
 	local function Moves(group)
+		-- (At Any the two kinds hold what the nearby line gets back with a distance.)
+		if group == "Enemy" and not Dead("plates") and (DB().plateNearYards or 0) == 0 and ns.NearbyInKinds(DB()) then return true end
 		for _, id in ipairs(GOES_BY[group]) do
 			local line = P.lineOf[id]
 			for side, row in pairs(line and line.rows or {}) do
@@ -842,8 +858,17 @@ local function Build(P, page)
 				items[#items + 1] = 0
 				for i, yards in ipairs(items) do
 					items[i] = { text = Yards(yards), on = function() return (DB()[key] or 0) == yards end, click = function()
+						local was = DB()[key] or 0
 						DB()[key] = yards
-						if not how.enemy then ns.PlateWithin.Changed() end
+						if not how.enemy then
+							ns.PlateWithin.Changed()
+						elseif (was == 0) ~= (yards == 0) then
+							-- (Who shows stays: from Any the two kinds' Always becomes the nearby line's, and at Any theirs again.)
+							local move = yards == 0 and ns.NearbyIntoKinds or ns.KindsIntoNearby
+							move(DB())
+							ns.BumpSettings()
+							P.Layout()
+						end
 						if page.StandAt then page.StandAt(yards, how.group) end
 					end }
 				end
@@ -1014,7 +1039,7 @@ end
 
 -- The table -------------------------------------------------------------------------------------------------
 ns.ShowPageTables["Nameplates"] = function()
-	local page = { rows = {}, more = {}, groups = {}, anyFrame = true, brings = {}, render = {} }
+	local page = { rows = {}, more = {}, groups = {}, anyFrame = true, brings = {}, render = {}, oneButton = true }
 	local groupOf = {} -- (a names row's key -> its line in ns.NAME_GROUPS)
 	for _, group in ipairs(ns.NAME_GROUPS) do
 		for _, key in ipairs(group.keys) do groupOf[key] = group end
@@ -1255,16 +1280,23 @@ ns.ShowPageTables["Nameplates"] = function()
 		if GetCVar(each[1]) ~= nil then page.render[#page.render + 1] = each end
 	end
 
-	-- What a line is called: Nearby enemies are all of them while the distance is Any.
+	-- What a line is called: the nearby enemies' by their distance. (At Any their line is there only while it still says
+	-- something the two kinds' can't: ns.NearbyIntoKinds.)
 	function page.LabelOf(id)
-		if id == "near" and (DB().plateNearYards or 0) == 0 then return L["Enemies, any distance"] end
-		return page.P.lineOf[id].label
+		if id ~= "near" then return page.P.lineOf[id].label end
+		local yards = DB().plateNearYards or 0
+		return yards == 0 and L["Enemies, any distance"] or L["Enemies within %d yd"]:format(yards)
 	end
 	-- What shows over a person in the picture's moment.
 	function page.SideUp(line, side)
 		local row = line.rows[side]
 		if not row or not ColumnOn(side) or side == "names" and HeldBack() then return false end
-		if S.Up(row, page.P.facts) then return true end
+		local facts = page.P.facts
+		if S.Up(row, facts) then
+			-- (Always show nameplates off in the game's options: none out of fights. Friendly ones in there go by their own pick.)
+			return not (side == "plates" and not (facts.instance and row.inside)
+				and ns.follow.HoldsPlate(row.key:sub(7), facts.combat or false))
+		end
 		-- (In dungeons and raids your group's row keeps the game's friendly names up.)
 		if side == "names" and page.P.facts.instance and (line.person == "friends" or line.person == "fminions") then
 			local group = page.P.rowOf[line.person == "friends" and "name:GroupMembers" or "name:GroupMinions"]
@@ -1427,6 +1459,10 @@ local CROWD = {
 	self = { "you", function() return UnitName("player") end, GREEN, {} },
 	npcs = { "npc", Host, GREEN, {} }, service = { "npc", Host, GREEN, { "npcs" } },
 }
+-- A minor one's name goes by the kind it's under: it has no name line of its own (Effects.lua's KIND_NAME_GROUP).
+local NAMED = { minor = "hostile", nminor = "neutral" }
+-- Lines for particular units: they keep a nameplate up on your target too, whatever the Target line says (UnitRowAlpha).
+local KEEPS = { near = true, group = true, gminions = true, fighting = true, allies = true, trp = true, pet = true, service = true }
 -- What each is as your target, in the rules' words (ns.TargetNameRow: a minion is an NPC; not here: a hostile NPC).
 local KIND = { enemies = "TargetEnemyPlayer", neutral = "TargetNeutralNPC", nminor = "TargetNeutralNPC", critters = "TargetNeutralNPC",
 	group = "TargetFriendlyPlayer", friends = "TargetFriendlyPlayer", fighting = "TargetFriendlyPlayer", allies = "TargetFriendlyPlayer",
@@ -1513,28 +1549,50 @@ ns.ShowScenes.Nameplates = function(stage, D)
 			and not (side == "plates" and P.facts.instance) then return false end
 		return line ~= nil and page.SideUp(line, side)
 	end
-	local function AnyUp(id, side)
-		if Up(id, side) and not Past(id) then return true end
-		for _, also in ipairs(CROWD[id][4]) do if Up(also, side) and not Past(also) then return true end end
+	-- (keeps: only the lines that keep one up on your target.)
+	local function AnyUp(id, side, keeps)
+		if side == "names" then id = NAMED[id] or id end
+		if (not keeps or KEEPS[id]) and Up(id, side) and not Past(id) then return true end
+		for _, also in ipairs(CROWD[id][4]) do
+			if (not keeps or KEEPS[also]) and Up(also, side) and not Past(also) then return true end
+		end
 		return false
 	end
-	-- What's over it: "plates", "names" or nil. Your target's nameplate goes by the Target line alone, Mouseover only adds,
-	-- and a nameplate comes before the name (Effects.lua's TargetHeldDown, HoverWanted). In dungeons and raids a friendly
-	-- kind's go by their own pick there.
+	-- A person's kind, in the nameplate rows' words, for what the game's own options hold back.
+	local function KindOf(id)
+		local row = P.lineOf[id].rows.plates
+		return PARTS_OF[id] or row and row.key:sub(7) or nil
+	end
+	-- What's over it: "plates", "names" or nil. Your target's nameplate goes by the Target line, and by the lines for
+	-- particular units; Mouseover only adds, and a nameplate comes before the name (Effects.lua's PlateAlpha and
+	-- PlateAlphasOnce, held together by Tools/offline/headstargetmatrix.lua). In dungeons and raids a friendly kind's go by
+	-- their own pick there.
 	local function Over(place)
 		TellKind()
 		local id = WhoOf(place)
 		local at, over = Target() == place[1], Pointed() == place[1]
 		-- (The game gives an enemy player with no PvP flag no nameplate: the game's own name, by their row, or nothing.)
 		if id == "enemies" and stands.unflagged then return Up(id, "names") and "names" or nil, id end
+		local kind, wanted = KindOf(id), at and Up("target", "plates")
 		if P.lineOf[id].rows.plates then
 			local up
-			if P.facts.instance and place[1] ~= "Enemy" then up = Up(id, "plates")
-			else up = over and Up("mouse", "plates") or at and Up("target", "plates") or not at and AnyUp(id, "plates") end
+			if P.facts.instance and place[1] ~= "Enemy" then
+				up = Up(id, "plates")
+			else
+				-- (Its kind held back by the game's options: the Target line brings none, and its own lines decide.)
+				up = over and Up("mouse", "plates") or wanted and not ns.follow.HoldsTarget(kind, P.facts.combat or false)
+					or AnyUp(id, "plates", at and not wanted)
+			end
 			if up then return "plates", id end
 		end
-		if AnyUp(id, "names") or at and Up("target", "names") or over and Up("mouse", "names") then return "names", id end
-		return nil, id
+		if over and Up("mouse", "names") then return "names", id end
+		local named = at and not (kind and ns.follow.TargetNameHeld(kind)) and Up("target", "names") or false
+		-- (A rule on the Target line's name decides it alone. In dungeons and raids names are the game's own: any line adds.)
+		if at and not P.facts.instance and KIND[id] ~= false and ns.RuleTest(P.lineOf.target.rows.names.key)
+			and not ns.NameTabOff("YourTarget") then
+			return named and "names" or nil, id
+		end
+		return (named or AnyUp(id, "names")) and "names" or nil, id
 	end
 	page.Over = function(key) for _, place in ipairs(PLACES) do if place[1] == key then return Over(place) end end end
 	-- The list beside a person: { value, words }. A person's value is its line's id, "unflagged", or "service:" and its kind.
@@ -1571,6 +1629,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 	page.stands, page.Chosen = stands, function(key) for _, place in ipairs(PLACES) do if place[1] == key then return Chosen(place) end end end
 	stage:HookScript("OnHide", function()
 		AtFirst()
+		page.nearAsked = nil
 		last = nil
 	end)
 	-- An NPC's body, name and title: the one its kind has on your side.

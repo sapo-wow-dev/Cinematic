@@ -2,7 +2,8 @@
 --   python -I Tools/offline/many.py "platesclearer forever" "platesclearer retail"
 -- 1. A folded section says who shows, never when; one spot never says on and off at once; the critters' off stays on their line.
 -- 2. One section open at a time. Distance: a line of its own, Enemy has Any, the start; Any names the line and the heading.
--- 3. The picture: three people. Your target goes by the Target line alone, Mouseover only adds, a nameplate beats the name.
+-- 3. The picture: three people. Your target goes by the Target line and the lines for particular units, Mouseover only adds,
+--    a nameplate beats the name.
 -- 4. An open line's kind stands in its section's place with its name; every line, both answers, in every mix of the buttons.
 -- 5. Nothing but a setting's own click writes a setting.
 -- 6. Distance open: the picture's fourth button, how far off they stand (Any first), each kind gone past its own pick; not
@@ -116,7 +117,8 @@ for _, key in ipairs({ "Enemy", "Friendly", "NPCs" }) do
 	Check(open[key] and next(open, next(open)) == nil, key .. " opened alone")
 	local shown = 0
 	for _, line in ipairs(page.persons) do if line:IsShown() and line.group.key == key then shown = shown + 1 end end
-	Check(shown == #groups[key].people, key .. ": every kind has its line", shown)
+	-- (Nearby enemies: none at any distance, nearbymovematrix.lua.)
+	Check(shown == #groups[key].people - (key == "Enemy" and 1 or 0), key .. ": every kind has its line", shown)
 end
 Fold()
 Check(P.lineOf.render.value:GetText() == "Any", "Distance says Any to start", P.lineOf.render.value:GetText())
@@ -126,7 +128,8 @@ local chips = P.controls.plateNearYards.chips
 Check(#chips == #ns.YARD_STEPS + 1 and chips[#chips].words:GetText() == "Any" and chips[#chips].how.on(), "Enemy's distances end in Any, lit")
 Click(chips[3])
 Check(db.plateNearYards == ns.YARD_STEPS[3] and P.lineOf.render.value:GetText() == "Enemy 15 yd", "15 yd clicked: said", P.lineOf.render.value:GetText())
-Check(page.LabelOf("near") == "Nearby enemies" and Head("Enemy", "plates") == "Nearby", "15 yd: nearby ones", Head("Enemy", "plates"))
+Check(page.LabelOf("near") == "Enemies within 15 yd" and S.Read(Row("near", "plates")) == "always" and S.Read(Row("hostile", "plates")) == "never",
+	"15 yd: the nearby line has it (hostile's own ticks were cleared above)", Head("Enemy", "plates"))
 Click(chips[#chips])
 Check(db.plateNearYards == 0 and page.LabelOf("near") == "Enemies, any distance", "Any clicked")
 P.Open(P.lineOf.render, false)
@@ -174,7 +177,11 @@ Over("plates - names", "the button on to No target")
 Click(P.pic.choose[2])
 Over("plates* - names", "and round to the enemy")
 S.SetNever(Row("target", "plates"))
-Over("-* - names", "Target at Never: your target's goes, whatever its kind says")
+-- (Corrected 2026-12-29 by the game's own code, headstargetmatrix.lua: a line for particular units keeps one up on your target.)
+Over("plates* - names", "Target at Never: your target keeps the one the nearby line gives it")
+S.SetNever(Row("near", "plates"))
+S.SetAlways(Row("hostile", "plates"))
+Over("-* - names", "...and goes with only its kind's line on")
 S.SetAlways(Row("mouse", "plates"))
 P.hot = "Friendly"
 Over("-* plates* names", "Mouseover adds the friend's")
@@ -183,6 +190,8 @@ Over("plates* - names", "and your target's")
 P.hot = nil
 S.SetNever(Row("mouse", "plates"))
 S.SetAlways(Row("target", "plates"))
+S.SetNever(Row("hostile", "plates"))
+S.SetAlways(Row("near", "plates"))
 P.SetMoment("world")
 Over("plates - names", "nobody targeted")
 

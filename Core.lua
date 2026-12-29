@@ -2090,9 +2090,10 @@ ns.PLATE_TARGET_ROWS = { "MyEnemyPlayerTarget", "MyEnemyNPCTarget", "MyNeutralPl
 -- NearbyEnemies: Enemies in, top of the enemy grid: hostile
 -- NPCs' and enemy players' plates within plateNearYards of you (Frames'
 -- ns.UnitWithinYards), whatever their kind's row
--- says. Always to start (fresh installs and Reset; Migrations keeps it off
--- for setups from before, 2026-11-25). No yards to set: a number box
--- promised distances only a few spells can tell (the user, 2026-11-25).
+-- says. Only with a distance set since 2026-12-29 (the user: "Enemies, any
+-- distance" said the same as Enemy players and Hostile NPCs on Always, and
+-- hid what those two said): at Any those two are Always and it's off,
+-- Migrations.lua's ns.NearbyIntoKinds and back, ns.KindsIntoNearby.
 -- ServiceNPCs: Service NPCs, under Friendly NPCs in the friendly grid:
 -- friendly and neutral NPCs whose title fits a kind ticked under this row
 -- (its own plateService<kind> ticks, all off to start since fcbaade0),
@@ -2117,7 +2118,6 @@ for _, row in ipairs(defaultRows) do
 	end
 end
 DEFAULTS.plateAlwaysYourTarget = true
-DEFAULTS.plateAlwaysNearbyEnemies = true
 ns.NEAR_YARDS = 30 -- (Smart rows' Within / Past too)
 -- The distances to pick from (2026-12-25, Tools/plate-distance-ladder-plan.md):
 -- those the game can measure, 5 being melee; 40 for enemies only.
@@ -2808,6 +2808,11 @@ for _, kind in ipairs(ns.PLATE_KINDS) do
 	DEFAULTS["plateGroup" .. kind] = false
 	DEFAULTS["plateAlways" .. kind] = false
 end
+-- (But enemy players' and hostile NPCs' nameplates, 2026-12-29: what the nearby enemies' line did at any distance, moved to
+-- them. plateNearWas...: that Always is the line's: it goes back to it as a distance is picked, and doesn't leave the
+-- game's own names on past nameplate range, as the line never did: ns.plates.NamesOnPlates.)
+DEFAULTS.plateAlwaysEnemies, DEFAULTS.plateAlwaysEnemyNPCs = true, true
+DEFAULTS.plateNearWasPlayers, DEFAULTS.plateNearWasMobs = true, true
 for _, key in ipairs({ "Self", "HostileNPCs", "NeutralNPCs", "FriendlyNPCs", "ServiceNPCs", "Critters", "Friends",
 	"GroupMembers", "GroupMinions", "RecentAllies", "TRP3Players", "FriendsFighting", "FriendlyMinions", "Enemies",
 	"EnemyMinions", "Guild", "AllNames" }) do

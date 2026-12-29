@@ -71,7 +71,7 @@ end
 -- (q5a01: Cinematic asked no fade on any plate with CineMode on, out of a fight: the character's Nameplates
 -- rows keep these kinds up in CineMode. The run turns the keep-up ticks off and the put-back restores them.)
 -- (qd33e: with every kind off, three plates were still asked 1: the Enemies in yd row (plateAlwaysNearbyEnemies,
--- on by default) is one of the unit rows. The fade phase has the kinds and the rows off; the kept phase turns that
+-- on by default then) is one of the unit rows. The fade phase has the kinds and the rows off; the kept phase turns that
 -- row back on, the control.)
 local KEEP_PREFIXES = { "plateCinematic", "plateAlways", "plateGroup" }
 local KEEP_NAMES = {}
@@ -220,6 +220,7 @@ ns.TestKit.Define({
 			-- Baseline: CineMode off first (it is always on at the start), so step 2 is a real change and
 			-- the plates are seen at their own look.
 			local turnedOff = {}
+			r:Set("plateAlwaysNearbyEnemies", true) -- (off at any distance to start since 2026-12-29)
 			for _, name in ipairs(KEEP_NAMES) do
 				for _, prefix in ipairs(KEEP_PREFIXES) do
 					-- (The Enemies in yd row stays on for the kept step; the fade step turns it off.)

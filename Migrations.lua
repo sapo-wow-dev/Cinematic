@@ -11122,6 +11122,90 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeRowKeepV1 = true
 end
 
+-- "Enemies, any distance" on Always is Enemy players and Hostile NPCs on Always since 2026-12-29 (the user: it said the same
+-- as those two and hid what they said). Only where everything stays as it was: not with a rule on one of the three, nor with
+-- When ticks on it in place of Always, nor with a Target line that hides such a target (this line keeps its nameplate up, a
+-- kind's doesn't). Those keep the line. plateNearWas...: which Always came from it, so it goes back as a distance is picked,
+-- and the game's own names stay off past nameplate range (ns.plates.NamesOnPlates).
+-- The live settings, saved profiles, reset points, backups and older shared codes, and the Distance line's clicks.
+-- Tools/offline/nearbymovematrix.lua. Cost: once ever, and a few reads a click.
+local NEAR_ROW = "NearbyEnemies"
+local NEAR_TICKS = { "plateCombat", "plateCombatPvP", "plateCinematic", "plateInCities", "plateGroup", "plateTargetEnemy", "plateTargetFriendly" }
+local function PlateRule(store, base, row)
+	local rules = type(store.frameRules) == "table" and store.frameRules or base and base.frameRules
+	local rule = type(rules) == "table" and rules["plate:" .. row]
+	return rule and rule ~= "" and rule or nil
+end
+-- Whether the Target line keeps up every target that line would.
+local function TargetCovers(store, base)
+	local rule = PlateRule(store, base, "YourTarget")
+	if not rule then
+		local always = store.plateAlwaysYourTarget
+		if always == nil and base then always = base.plateAlwaysYourTarget end
+		if always == nil then always = ns.DEFAULTS.plateAlwaysYourTarget end
+		return always == true
+	end
+	if type(rule) ~= "string" then return false end
+	-- (Plain words with "or" between them, those three among them.)
+	local said, word = {}, true
+	for each in rule:gmatch("%S+") do
+		if word and (not each:find("^%l+$") or each == "not" or each == "or" or each == "and") or not word and each ~= "or" then return false end
+		if word then said[each] = true end
+		word = not word
+	end
+	return not word and said.enemyplayer and said.neutralplayer and said.hostilenpc or false
+end
+function ns.NearbyIntoKinds(store, base)
+	if not store["plateAlways" .. NEAR_ROW] or PlateRule(store, base, NEAR_ROW) or not TargetCovers(store, base) then return false end
+	for kind in pairs(ns.plates.NEAR_WAS) do
+		if PlateRule(store, base, kind) then return false end
+	end
+	for kind, was in pairs(ns.plates.NEAR_WAS) do
+		if not store["plateAlways" .. kind] then store["plateAlways" .. kind], store[was] = true, true end
+	end
+	store["plateAlways" .. NEAR_ROW] = false
+	-- (Its ticks said nothing under its Always; left, they'd speak up now.)
+	for _, prefix in ipairs(NEAR_TICKS) do if store[prefix .. NEAR_ROW] then store[prefix .. NEAR_ROW] = false end end
+	for _, place in ipairs(ns.PLATE_PLACES) do
+		if store["plateIn" .. place .. NEAR_ROW] then store["plateIn" .. place .. NEAR_ROW] = false end
+	end
+	return true
+end
+-- And back: whether both kinds are on Always, one at least by the line; into the line, its kinds' own ticks theirs again.
+function ns.NearbyInKinds(store)
+	local moved = false
+	for kind, was in pairs(ns.plates.NEAR_WAS) do
+		if not store["plateAlways" .. kind] or PlateRule(store, nil, kind) then return false end
+		moved = moved or store[was] == true
+	end
+	return moved
+end
+function ns.KindsIntoNearby(store)
+	if PlateRule(store, nil, NEAR_ROW) or not ns.NearbyInKinds(store) then return false end
+	for kind, was in pairs(ns.plates.NEAR_WAS) do
+		if store[was] then store["plateAlways" .. kind] = false end
+	end
+	store["plateAlways" .. NEAR_ROW] = true
+	return true
+end
+-- (What a store from before leaves out was off, and the line's own Always on.)
+function ns.NearbyForImport(store, base)
+	if type(store) ~= "table" then return end
+	for kind, was in pairs(ns.plates.NEAR_WAS) do
+		if store["plateAlways" .. kind] == nil then store["plateAlways" .. kind] = false end
+		store[was] = false
+	end
+	if store["plateAlways" .. NEAR_ROW] == nil then store["plateAlways" .. NEAR_ROW] = true end
+	local yards = store.plateNearYards
+	if yards == nil and base then yards = base.plateNearYards end
+	if (yards or 0) == 0 then ns.NearbyIntoKinds(store, base) end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.nearbyIntoKindsV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(ns.db, ns.NearbyForImport) end
+	ns.db.nearbyIntoKindsV1 = true
+end
+
 -- Buff running out has a least length and lists of its own since 2026-12-29: before, any buff over a minute counted but the
 -- ones on New buff's Except. Where it's on, both stay as they were; where it's off, it starts as a new install's. (Of the
 -- Except list's own start, the ones that could never count aren't taken along: under a minute, no timer, or a debuff.)

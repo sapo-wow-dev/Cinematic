@@ -83,6 +83,11 @@ local STANDS = { combat = { 1, 1, 1 }, world = { 2, 3, 1 }, instance = { 2, 3, 2
 	enemy = { 2, 1, 1 }, friendly = { 2, 2, 1 }, infriend = { 2, 2, 2 }, pvpfight = { 1, 1, 1 } }
 -- (The moments with more to them than the three can say: a button of their own beside them while they're on.)
 local ASIDE = { city = true, low = true, res = true, group = true, pvpfight = true, flagged = true, camera = true }
+-- A page whose choices change only the button they're about (page.oneButton: Nameplates & Names, 2026-12-29, where who you
+-- target is a line of its own): { which of the three, where it goes }, and what an aside adds to them.
+local ABOUT = { combat = { 1, 1 }, nocombat = { 1, 2 }, pvpfight = { 1, 1 }, enemy = { 2, 1 }, friendly = { 2, 2 },
+	world = { 3, 1 }, instance = { 3, 2 }, bg = { 3, 3 }, city = { 3, 1 }, flagged = { 3, 1 } }
+local ADDS = { group = { "group" }, pvpfight = { "pvpfight", "flagged" }, flagged = { "flagged" } }
 
 -- The art, by the game's own names for it (both clients').
 local ART = {
@@ -514,21 +519,26 @@ function ns.ShowPicture(P, page)
 
 	local pic, shownScene = { frame = picture, stage = stage, bar = bar, choose = choose, own = own, extra = extra, now = now }, nil
 	P.pic, P.pictureFrame = pic, picture
-	function pic.Moment(moment)
+	-- (one: only the button that word is about moves, the other two stay as they stand.)
+	function pic.Moment(moment, one)
 		local how = MOMENTS[moment] or MOMENTS.world
-		local mix = not page.demo and moment ~= "event" and not ASIDE[moment]
-		if moment ~= "mix" and moment ~= "event" then
+		local mix = one or not page.demo and moment ~= "event" and not ASIDE[moment]
+		if one then
+			local about = ABOUT[moment]
+			if about then now[about[1]] = about[2] end
+		elseif moment ~= "mix" and moment ~= "event" then
 			local stand = STANDS[moment] or STANDS.world
 			for i = 1, 3 do now[i] = stand[i] end
 		end
 		local fight, target, spot = CHOICES[1][now[1]], CHOICES[2][now[2]], CHOICES[3][now[3]]
-		if mix then how = MOMENTS[spot] end
+		if mix and not (one and moment == "city") then how = MOMENTS[spot] end
 		-- (One table for good: each fact there or not.)
 		for fact in pairs(P.facts) do P.facts[fact] = nil end
 		for _, fact in ipairs(how[2]) do P.facts[fact] = true end
 		if mix then
 			P.facts[fight] = true
 			if target ~= "none" then P.facts[target] = true end
+			for _, fact in ipairs(one and ADDS[moment] or {}) do P.facts[fact] = true end
 		end
 		if not P.facts.combat then P.facts.nocombat = true elseif P.facts.bg then P.facts.pvpfight = true end
 		ns.ShowTargetKind(P.facts)

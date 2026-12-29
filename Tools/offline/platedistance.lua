@@ -161,10 +161,12 @@ local function RunClient(client, toc)
 	Check("NearbyEnemies is a plate unit row", (function()
 		for _, row in ipairs(ns.PLATE_UNIT_ROWS) do if row == "NearbyEnemies" then return true end end
 	end)() == true)
-	Check("fresh install: Always on, ~30 yards, no yards setting", ns.DEFAULTS.plateAlwaysNearbyEnemies == true
-		and ns.NEAR_YARDS == 30 and ns.DEFAULTS.plateNearbyYards == nil)
-	Check("fresh install: the migration left it alone", ns.db.plateAlwaysNearbyEnemies == nil
-		or ns.db.plateAlwaysNearbyEnemies == true, tostring(ns.db.plateAlwaysNearbyEnemies))
+	-- (Its Always is Enemy players' and Hostile NPCs' at any distance since 2026-12-29: nearbymovematrix.lua.)
+	Check("fresh install: off, the two kinds on, ~30 yards, no yards setting", ns.DEFAULTS.plateAlwaysNearbyEnemies == false
+		and ns.DEFAULTS.plateAlwaysEnemies == true and ns.DEFAULTS.plateAlwaysEnemyNPCs == true and ns.NEAR_YARDS == 30 and ns.DEFAULTS.plateNearbyYards == nil)
+	-- (Both clients run in one process: the second one starts with what the first one's checks saved, no new install.)
+	Check("fresh install: the migrations left it alone", not ns.newInstall or not ns.db.plateAlwaysNearbyEnemies,
+		tostring(ns.db.plateAlwaysNearbyEnemies))
 	local old = { plateAlwaysEnemies = true, profiles = { A = { x = 1 }, B = { plateAlwaysNearbyEnemies = true } },
 		profileResetPoints = { R = { settings = {} } } }
 	ns.NearbyEnemiesOffForOld(old)
@@ -213,6 +215,7 @@ local function RunClient(client, toc)
 	local reachable = ns.Reachable
 	ns.Reachable = function(f) return f ~= plate and reachable(f) end
 	ns.db.handlePlates, ns.db.plateAlwaysNearbyEnemies = true, true
+	for _, key in ipairs({ "plateAlwaysEnemies", "plateAlwaysEnemyNPCs", "plateNearWasPlayers", "plateNearWasMobs" }) do ns.db[key] = false end
 	ns.plates.nearYards = 20 -- (the test's own distance: Shock 20 tells 15 from 35)
 	units.nameplate1 = { yards = 15, enemy = true }
 	for _ = 1, 40 do now = now + 0.1 pcall(ns.UpdatePlates, true, 0.1) end -- (CineMode: the row's own level up)

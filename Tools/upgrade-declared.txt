@@ -857,6 +857,12 @@ NEW ON rangeIconPlateFlash | Range Vision's Flash in range, on the nameplate: a 
 NEW ON rangeIconFrameClose | Range Vision's Close the gaps, on the target frame: the shown icons sit together, as they did (the user: "by default the icons should auto collapse. like in our CDM", 2026-12-29)
 NEW ON rangeIconFrameFlash | Range Vision's Flash in range, on the target frame: a switch for the glow everyone has now, on as it was (2026-12-29)
 UPDATE rangeRowKeepV1 | keeps what they see: Range Vision's icons under you are centered on their spot now; who had two or more up together gets rangeHintNudge, so their row stays where it was till they move it: live settings, saved profiles, reset points, backups and older shared codes (2026-12-29)
+UPDATE nearbyIntoKindsV1 | keeps what they see: the nearby enemies' line on Always at any distance is Enemy players and Hostile NPCs on Always, the same nameplates and names (the user: "hide 'Enemies, any distance' at Any, moving saved settings", 2026-12-29; nearbymovematrix.lua); with a distance, a rule, When ticks or a Target line that hides them, left as it was: live settings, saved profiles, reset points, backups and older shared codes
+CHANGED plateAlwaysNearbyEnemies: true -> false | as nearbyIntoKindsV1 above
+CHANGED plateAlwaysEnemies: false -> true | as nearbyIntoKindsV1 above
+CHANGED plateAlwaysEnemyNPCs: false -> true | as nearbyIntoKindsV1 above
+NEW ON plateNearWasPlayers | as nearbyIntoKindsV1 above: marks that Always as the nearby line's, so names past nameplate range stay off as they were
+NEW ON plateNearWasMobs | as plateNearWasPlayers above
 NEW ON addonFrames.dlHealerMana | only for a player with DaylightUI installed who unticked Always on the Addons page's Default row: its healer mana list's new row fades as they asked of newly supported addons (ns.DefaultNewAddons); everyone else's stay up (the user OKd it, 2026-12-29)
 NEW ON calmShow.addon:dlHealerMana | as addonFrames.dlHealerMana above
 NEW ON combatShow.addon:dlHealerMana | as addonFrames.dlHealerMana above

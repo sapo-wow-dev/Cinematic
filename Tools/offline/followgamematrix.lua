@@ -162,6 +162,9 @@ local function Reset(c)
 	for key, v in pairs(KEYS) do ns.db[key] = v end
 	ns.db.frameRules = {}
 	ns.db.calmTime, ns.db.questVision, ns.db.duelPlates, ns.db.plateNearYards = 0, false, false, 30
+	-- (With a distance the nearby line has the Always, not the two kinds: as ns.KindsIntoNearby leaves it, 2026-12-29.)
+	ns.db.plateAlwaysNearbyEnemies = true
+	for _, key in ipairs({ "plateAlwaysEnemies", "plateAlwaysEnemyNPCs", "plateNearWasPlayers", "plateNearWasMobs" }) do ns.db[key] = false end
 	ns.db.savedCVars, ns.db.cvarsLeftAlone, ns.db.cvarsBefore, ns.db.cvarsOursChars = {}, {}, nil, nil
 	if ns.chardb then ns.chardb.cvarsOurs = nil end
 	ns.db.cvarsOurs = nil

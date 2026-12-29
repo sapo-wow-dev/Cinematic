@@ -36,6 +36,10 @@ Code: UI/ShowRow.lua, ShowKit.lua, ShowPicture.lua, ShowScenes.lua, ShowPages.lu
 | Q29 | ns.ScrollRange (2026-12-27: the one reader of a page's range, for the wheel, /cine find, a reload's place, + More, the Addons page): a plain number in game with the arrow counted again, the wheel still moving? | forever | YES: 209 by the page's own 217 (8 px short, only while the range is hidden), a notch each way 60 | run 20 wheel, shot |
 | Q30 | A rule naming your target's kind ("enemyplayer or hostilenpc or ...") on the Target line: does the picture go by it (2026-12-27: a targeted enemy had a name and no nameplate; no picture told the rules what the target is)? | both | YES offline, every choice in the three lists by every target word (platesclearer.lua part 8: 149 fail without the fix; showpicturebuttons.lua); not run in game | offline |
 | Q31 | An enemy player with no PvP flag, targeted, Enemy players' names off but the Target line's Name only on Always (UnitNameFocused 1): does the game show their name? The picture says no | forever | open. enemy-flag-names.md run 5 saw no name with UnitNameEnemyPlayerName 0, UnitNameFocused not logged | |
+| Q32 | Nameplates & Names' picture against the game code, person by person, targeted or not (2026-12-29, a player's "weird behaviour")? | both | NO before, 1362 of 32554 on Forever: a targeted unit lost the nameplate a line for particular units keeps up, a rule on the Target name and the game's own options weren't followed, minor enemies had no name, a clicked choice moved the other buttons. YES since, 0 on both | headstargetmatrix.lua, offline |
+| Q33 | "Enemies, any distance" moved to Enemy players and Hostile NPCs on Always: does anyone see something else? | both | NO: nameplates and the game's own names the same in every place and mix; a rule, When ticks or a Target line that hides them keeps the line | nearbymovematrix.lua, offline |
+| Q34 | In game: the nearby line gone at Any, "Enemies within 20 yd" once picked with nothing over it, there and back changes nothing; In combat clicked picks no target? | forever | YES, all of it | run 21, qd966 |
+| Q35 | In game, CineMode: a red mob targeted with Target on Never keeps its nameplate by the nearby line, loses it with both off, has it by its kind's; the picture says the same each time? | forever | YES: nameplate at 1, 0 (its name alone), 1; the picture the same | run 21, qd966 |
 
 ## Plan tree
 Q28 no, the range still hidden -> the slider leaves its children out too (it worked in run 18). The bar hidden -> read which handler gave it that
@@ -69,6 +73,7 @@ Q3 no -> the line named in the log: its body's height or its cell's spot, from t
 | 18 | 2026-12-27 | showpages wheel (q5e88, Forever) | Q26, Q27: 4 pass, 2 fail, 0 errors; the 2 fails are the bug itself (B243) | The fix on the real page: not built yet, waits for the user's OK |
 | 19 | 2026-12-27 | showpages wheel (q35e9, Forever) | Q28: 11 pass, 1 fail, 0 errors; the shot opened: both arrows in place. The fail was the test's: no limit of Personal Resources was on, so no arrow there | nothing to rerun: that line is only logged now; retail not run in game |
 | 20 | 2026-12-27 | showpages wheel (qc48a, Forever, a shaman) | Q29: 12 pass, 0 fail, 0 errors; the shot opened | nothing; retail not run in game |
+| 21 | 2026-12-29 | showpages nearline nearplate (qd966, Forever, a druid in Feralas) | Q34, Q35: 15 pass, 0 fail, 0 errors; all 6 shots opened | nothing; retail not run in game |
 
 ## Reevaluation before run 4
 (Run 4 of the session "Distance preview option", run 12 here.)
