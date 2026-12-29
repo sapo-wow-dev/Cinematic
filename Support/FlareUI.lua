@@ -269,14 +269,22 @@ local CLICK = "FlareUI_ResourceHealthClick"
 local ASKED = { name = "FlareUI_Resource_health", group = "prd" }
 -- FlareUI's own Show choices that keep the bar away in a fight.
 local NOT_IN_FIGHTS = { never = true, mouseover = true, nocombat = true, ["mouseover,nocombat"] = true }
+-- A frame's entry in the frames pass, or nil: not ours to fade.
+local function EntryOf(frame)
+	for i = 1, #ns.managed do
+		if ns.managed[i].frame == frame then return ns.managed[i] end
+	end
+end
 -- Whether the bar comes up in the fight that's starting.
-local function HealthUpInFight()
+local function HealthUpInFight(bar)
 	local visibility = type(_G.FlareUI) == "table" and _G.FlareUI.Visibility
 	if type(visibility) == "table" and visibility.GetShow and NOT_IN_FIGHTS[visibility:GetShow("rb_health")] then
 		return false
 	end
-	local force = ns.db.frameForce
-	if force and force.prd == false then return false end
+	-- (Its row's key, or a key group's: over all the rest.)
+	local entry = EntryOf(bar)
+	local forced = entry and ns.FrameForced(entry)
+	if forced then return forced == "show" end
 	if not ns.IsCineModeOn() or not ns.StaysInCombat() or ns.IsCombatShowOn("prd") then return true end
 	return ns.KeepYourFrameUp ~= nil and ns.KeepYourFrameUp("prdWhenNotFull", ASKED, false, true) or false
 end
@@ -284,7 +292,7 @@ local function ReadyHealthClick()
 	local bar, button = _G.FlareUI_Resource_health, _G[CLICK]
 	if not (bar and button and ns.db) or InCombatLockdown() or not ns.IsFaded(bar) then return end
 	if not ns.Flag(bar:IsVisible()) then return end
-	if HealthUpInFight() then
+	if HealthUpInFight(bar) then
 		local left, bottom, width, height = bar:GetRect()
 		if not left or width <= 0 then return end
 		local scale = bar:GetEffectiveScale() / UIParent:GetEffectiveScale()
@@ -314,10 +322,7 @@ local BAR_ROW = "addon:flareDataBar"
 local barClicksOff = 0 -- (how many, from the first)
 -- Whether the bar is on the screen in the fight that's starting.
 local function BarUpInFight(bar)
-	local entry
-	for i = 1, #ns.managed do
-		if ns.managed[i].frame == bar then entry = ns.managed[i] break end
-	end
+	local entry = EntryOf(bar)
 	if not entry then return true end -- (not ours to fade)
 	local forced = ns.FrameForced(entry)
 	if forced then return forced == "show" end
