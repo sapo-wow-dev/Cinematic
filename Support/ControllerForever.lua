@@ -365,7 +365,12 @@ local function VeilRule(frame, name)
 end
 local function VeilOver()
 	ns.beforeOwnAlpha = nil
-	for frame in pairs(veiledOwn) do ns.IgnoreOwnAlpha(frame, nil) end
+	-- (Ours put back on each at once: the veil's last write is the alpha the piece set itself meanwhile, and
+	-- one we hide stayed up till the next frames pass. B299.)
+	for frame in pairs(veiledOwn) do
+		ns.IgnoreOwnAlpha(frame, nil)
+		ns.SyncFrameAlpha(frame)
+	end
 	wipe(veiledOwn)
 	-- Its Layout fade leaves a piece at 0 alone unless it faded it out itself
 	-- (fadeOne, Layout.lua:3168): one we had at 0 never got its look back, LB,

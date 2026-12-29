@@ -302,6 +302,7 @@ ns.RefreshDetached = Refresh
 -- hiding its parts: it took our 0 for their own alpha and put that back as it
 -- ended, so they never came up again (run qeca9: compass, info bar, orbs).
 local veil = 0
+local beforeOwn = ns.beforeOwnAlpha -- (its rule, gone once a veil ends)
 local function VeilHook(f)
 	hooksecurefunc(f, "SetAlpha", function(self, alpha)
 		if veil >= 1 or rawget(self, "crVeilBusy") then return end
@@ -366,6 +367,42 @@ for _, each in ipairs(veiled) do
 			entry.baseAlpha)
 	end
 end
+
+-- 10b. The veil ending on one of its parts, ours hiding it or not, set by its own code under the veil or left
+-- alone: where it is at once, before the next frames pass (B299), and its own look known after.
+local spare = { "DispelRadar", "RezRadar", "BuffRadar3", "MissingBuffs" }
+dofile("Tools/offline/matrix.lua").Run({
+	name = "cf-veil-end",
+	dims = { { "ours", { "hides", "shows" } }, { "its", { "sets its own", "left alone" } } },
+	cell = function(c)
+		local f = Track(CreateFrame("Frame", "ControllerForever" .. table.remove(spare), UIParent), 1)
+		ns.beforeOwnAlpha = beforeOwn
+		veil = 0
+		VeilHook(f)
+		VeilStep(f)
+		pcall(ns.BuildManagedList)
+		local entry = Entry(f)
+		if not entry then return "not managed" end
+		ns.SetEntryAlpha(entry, c.ours == "hides" and 0 or 1)
+		ns.SyncOwnAlphas()
+		veil = 0.5
+		if c.its == "sets its own" then f:SetAlpha(0.9) end
+		VeilStep(f)
+		veil = 1
+		VeilStep(f, true)
+		cf.Layout.afterVeil()
+		local ends = f:GetAlpha()
+		ns.SyncOwnAlphas()
+		ns.SetEntryAlpha(entry, 1)
+		return ("ends %.1f, its own %.1f"):format(ends, f:GetAlpha())
+	end,
+	pins = {
+		{ "ours=hides its=sets its own", "ends 0.0, its own 0.9" },
+		{ "ours=shows its=sets its own", "ends 0.9, its own 0.9" },
+		{ "ours=hides its=left alone", "ends 0.0, its own 1.0" },
+		{ "ours=shows its=left alone", "ends 1.0, its own 1.0" },
+	},
+})
 
 -- 11. Its bind buttons (LB, RB, the sticks...) through that login with CineMode
 -- hiding them: its Layout fade (Layout.lua:3168 fadeOne) leaves a piece alone
