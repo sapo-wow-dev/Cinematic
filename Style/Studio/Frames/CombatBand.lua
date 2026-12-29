@@ -570,7 +570,7 @@ ns.StyleFrame("cast", {
 			local writes = {}
 			if not db.styleGeneral then writes[#writes + 1] = { "styleGeneral", true } end
 			if not db[switch] then writes[#writes + 1] = { switch, true } end
-			Studio.Apply(Studio.frames.cast, L["Cast bars"] .. " · " .. L["Turn on"], writes)
+			Studio.Apply(Studio.frames.cast, L["Cast bars"] .. ns.DOT .. L["Turn on"], writes)
 		end
 	end,
 	variants = { { id = "default", label = L["Default"] }, { id = "PLAYER", label = L["Your cast bar"] },

@@ -21,7 +21,7 @@ DEFAULTS.storyZoneTerritory = false   -- "Contested Territory" and such under it
 DEFAULTS.storyZoneGap = 10            -- seconds after a Zone or Subzone card before the next can come
 DEFAULTS.storyZoneNotFlying = true    -- none on a flight path (the Flight departure and arrival cards say where)
 
-local SEPARATOR = " · "
+local SEPARATOR = ns.DOT
 -- The game's lines: zone, PvP status, arena/sanctuary note, subzone.
 local LINES = { "ZoneTextString", "PVPInfoTextString", "PVPArenaTextString", "SubZoneTextString" }
 -- Seconds a card waits for the game's "Discovered:" line, which the server

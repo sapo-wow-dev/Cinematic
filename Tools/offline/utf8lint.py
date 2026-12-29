@@ -13,6 +13,9 @@ in the game. Rules, on the shipped Lua files (not Dev/, Tools/, Libs/, the Local
            line, msg, str, tip, desc, header, who...) or on L[...]: use ns.Utf8Cut(x, n), or utf8 whole
            letters; a hit that is only ever ASCII (a key, a token, a hex id) carries `-- utf8: ascii (why)`
 
+  dot      the "·" sign written out in a drawn text: use ns.DOT (B310: the game's Russian font has no such sign and
+           draws a box). L["..."] is fine, Locales.lua changes it; ruRU.lua's own words may have no "·", "½" or "→".
+
 A line with `utf8: ascii` is skipped. A ratchet like stepslint: Tools/offline/utf8lint-baseline.txt holds,
 per file and rule, the hits reviewed and left; a file may have fewer, never more; a new file starts at none.
 Exit 1 on any rise.
@@ -33,6 +36,8 @@ RULES = {
     "capital": (re.compile(r":sub\(\s*1\s*,\s*1\s*\)\s*:(?:upper|lower)\(\)"), "ns.UpperFirst(text)"),
     "cut": (re.compile(r"(?:\b\w*" + TEXTY + r"\w*|\bL\[[^\]]*\]|\))" + SUB, re.I),
             "ns.Utf8Cut(text, n) (whole letters), or `-- utf8: ascii (why)` when it is only ever ASCII"),
+    "dot": (re.compile(r'(?<!L\[)"(?:[^"\\]|\\.)*?(?:·|\\194\\183)(?:[^"\\]|\\.)*"'),
+            "ns.DOT (Locales.lua: Russian has its own), or a sign the Russian font has"),
 }
 
 
@@ -48,6 +53,10 @@ def hits(text):
         if capital:
             found.append(("capital", number, line))
             code = RULES["capital"][0].sub("", code)
+        # (Whole quoted texts first, so a closing quote is never taken for an opening one.)
+        for quoted in re.finditer(r'"(?:[^"\\]|\\.)*"', code):
+            if RULES["dot"][0].fullmatch(quoted.group()) and not code[:quoted.start()].endswith("L["):
+                found.append(("dot", number, line))
         for _ in RULES["cut"][0].finditer(code):
             found.append(("cut", number, line))
     return found
@@ -66,10 +75,24 @@ def count(listing=False):
     for rel, path in files():
         text = open(path, encoding="utf-8", errors="replace").read()
         for rule, number, line in hits(text):
+            if rule == "dot" and rel == "Changelog.lua":
+                continue  # (its texts are shown through L)
             found[(rel, rule)] = found.get((rel, rule), 0) + 1
             if listing:
                 print(f"{rel}:{number}: {rule}: {line.strip()[:120]}")
+    russian = open(os.path.join(ROOT, "Locales", "ruRU.lua"), encoding="utf-8").read()
+    for number, line in enumerate(russian.split("\n"), 1):
+        if boxed_russian(line):
+            found[("Locales/ruRU.lua", "dot")] = found.get(("Locales/ruRU.lua", "dot"), 0) + 1
+            if listing:
+                print(f"Locales/ruRU.lua:{number}: dot: {line.strip()[:120]}")
     return found
+
+
+def boxed_russian(line):
+    """A Russian translation with a sign the game's Russian font lacks (rule forever.font.russian-no-middle-dot)."""
+    words = re.match(r'L\["(?:[^"\\]|\\.)*"\] = (.*)', line)
+    return bool(words and re.search(r"[·½→]|\\194\\18[39]", words.group(1)))
 
 
 def load():
@@ -93,6 +116,12 @@ def selftest():
         ("a tail cut is counted", len(hits("local rest = label:sub(3)")) == 1),
         ("an ascii note exempts the line", len(hits("local k = name:sub(1, 3) -- utf8: ascii (a key)")) == 0),
         ("a key's cut is not counted", len(hits("local k = key:sub(1, 3)")) == 0),
+        ("B310's dot is counted", [h[0] for h in hits('local SEPARATOR = " · "')] == ["dot"]),
+        ("its bytes written out are counted", [h[0] for h in hits('S.DOT = "  \\194\\183  "')] == ["dot"]),
+        ("a dot in L[...] is not counted", len(hits('x = L["%s · added by you"]:format(y) .. "z"')) == 0),
+        ("ns.DOT is not counted", len(hits('x = "a" .. ns.DOT .. "b" -- (" · ")')) == 0),
+        ("a dot in a Russian translation is counted", boxed_russian('L["%ds · Stop"] = "%d с · Стоп"')),
+        ("a dot in only its English key is not", not boxed_russian('L["%ds · Stop"] = "%d с • Стоп"')),
         ("a comment is not counted", len(hits("-- label:sub(1, 20)")) == 0),
     ]
     bad = 0

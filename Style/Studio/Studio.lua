@@ -722,7 +722,7 @@ function Studio.Body(parent, width, host)
 				-- (What fits the card whole: both values, else the first, else the second; never cut.)
 				local first, second = Studio.PartSummary(f, p, variant)
 				local room = w - 22
-				card.sum:SetText(second and (first .. " · " .. second) or first)
+				card.sum:SetText(second and (first .. ns.DOT .. second) or first)
 				if second and card.sum:GetStringWidth() > room then
 					card.sum:SetText(first)
 					if card.sum:GetStringWidth() > room then card.sum:SetText(second) end
@@ -996,7 +996,7 @@ function Studio.Body(parent, width, host)
 		self.title:SetText(multi and part.label or f.label)
 		local vname
 		for vi, v in ipairs(f.variants or {}) do if vi > 1 and v.id == variant then vname = v.label end end
-		self.titleSub:SetText(multi and (vname and (f.label .. " · " .. vname) or f.label) or (vname or ""))
+		self.titleSub:SetText(multi and (vname and (f.label .. ns.DOT .. vname) or f.label) or (vname or ""))
 		if not pickers then Place(self.title, 20, 2) end
 		if note then
 			self.variantNote:SetText(note)
@@ -2150,7 +2150,7 @@ local function BuildStudio()
 			end
 			local vname
 			for vi, v in ipairs(f.variants or {}) do if vi > 1 and v.id == each.variant then vname = v.label end end
-			line.text:SetText((vname and (vname .. "  ·  ") or "") .. each.part.label .. "  ·  |cffe8e2d4" .. (each.prop.label or "") .. "|r")
+			line.text:SetText((vname and (vname .. " " .. ns.DOT .. " ") or "") .. each.part.label .. " " .. ns.DOT .. " |cffe8e2d4" .. (each.prop.label or "") .. "|r")
 			line:SetPoint("TOPLEFT", mine.title, "BOTTOMLEFT", -4, -4 - (i - 1) * 21)
 			line:SetScript("OnClick", function() host:Pick(each.part.id, each.variant) end)
 			line.x:SetScript("OnClick", function() Studio.Reset("prop", f, each.variant, each.part.id, each.prop) end)

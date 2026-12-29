@@ -189,7 +189,7 @@ end
 local quiet = false -- (our own change: drawn once, not again by the page's refresh)
 local function Step(words, list)
 	quiet = true
-	Studio.Apply(Studio.frames.cdm, L[PAGE] .. " · " .. words, list)
+	Studio.Apply(Studio.frames.cdm, L[PAGE] .. ns.DOT .. words, list)
 	quiet = false
 	Apply()
 	P.Draw()
@@ -225,7 +225,7 @@ end
 P.Write, P.Do = Write, Do
 local function Undoable()
 	local last = Studio.CanUndo()
-	return last ~= nil and last:find(L[PAGE] .. " · ", 1, true) == 1
+	return last ~= nil and last:find(L[PAGE] .. ns.DOT, 1, true) == 1
 end
 function P.Undo()
 	if not Undoable() then return end

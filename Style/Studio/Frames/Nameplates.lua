@@ -653,7 +653,7 @@ function ns.PlateLayoutRecord(kind, partKey, before)
 	if #writes > 0 then
 		local label = partKey
 		for _, part in ipairs(ns.PLATE_LAYOUT_PARTS or {}) do if part.key == partKey then label = L[part.label] end end
-		Studio.Apply(f, L["Nameplate Layout"] .. " · " .. label .. " · " .. L["Moved"], writes)
+		Studio.Apply(f, L["Nameplate Layout"] .. ns.DOT .. label .. ns.DOT .. L["Moved"], writes)
 	end
 end
 local function LField(partKey, field, default)

@@ -43,7 +43,7 @@ local function load(db, forever)
 	queue, sent, fired, docked = {}, {}, {}, {}
 	CinematicDB = {}
 	local ns = { isForever = forever ~= false, DEFAULTS = {}, db = db, CardSamples = {},
-		L = setmetatable({}, { __index = function(_, k) return k end }), Cards = {} }
+		DOT = " · ", L = setmetatable({}, { __index = function(_, k) return k end }), Cards = {} }
 	ns.TimedFile = function() return nil, nil, { After = function(d, f) queue[#queue + 1] = { at = now + d, f = f } end } end
 	ns.Module = function(_, f) f() end
 	ns.Setting = function(k) if k == "cards" then return true end return db[k] end

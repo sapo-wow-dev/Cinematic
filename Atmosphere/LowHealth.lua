@@ -2116,7 +2116,7 @@ do
 		text.who:SetText(Who(demoTheme))
 		if ordered then -- (numbered, with its key, to match a recording to the themes)
 			shownCount = shownCount + 1
-			text.who:SetText(("%d / %d  ·  %s\n%s"):format(shownCount, total, demoTheme.key, Who(demoTheme)))
+			text.who:SetText(("%d / %d " .. ns.DOT .. " %s\n%s"):format(shownCount, total, demoTheme.key, Who(demoTheme)))
 		end
 		text.holder:Show()
 		text.fade:Stop()

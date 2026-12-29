@@ -191,7 +191,7 @@ local function TitleText(showTime)
 	local text = L[TimeTitleAt(hour)]
 	-- (By the Tint page's gate, as the tint: Holidays.lua's ns.HolidayMoodsOn.)
 	local holiday = ns.HolidayMoodsOn and ns.HolidayMoodsOn() and ns.HolidayNow()
-	if holiday then text = holiday .. " · " .. text end
+	if holiday then text = holiday .. ns.DOT .. text end
 	return text
 end
 

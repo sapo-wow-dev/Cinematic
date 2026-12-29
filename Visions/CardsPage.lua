@@ -1188,7 +1188,7 @@ function ns.CreateCardsPanel(kit)
 	lookLine = look:Line(L["Look"], { when = Card, opens = true, value = function()
 		local event = ns.CARD_BY_ID[CARD.now]
 		if DB()["cardBase_" .. CARD.now] == "follow" and event.parent then
-			return L["Same as %s"]:format(L[ns.CARD_BY_ID[event.parent].name]) .. "  \194\183  " .. BaseName()
+			return L["Same as %s"]:format(L[ns.CARD_BY_ID[event.parent].name]) .. " " .. ns.DOT .. " " .. BaseName()
 		end
 		return BaseName()
 	end })

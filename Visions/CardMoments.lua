@@ -64,7 +64,7 @@ DEFAULTS.cardErrorOn = true
 -- No row: /run CinematicDB.cardQuestDoneCenter=true.)
 DEFAULTS.cardQuestDoneCenter = false
 
-local SEPARATOR = " · "
+local SEPARATOR = ns.DOT
 local samples = ns.CardSamples
 
 -- A plain string or number (nil: none, or one the game keeps secret).

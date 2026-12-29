@@ -12793,7 +12793,7 @@ do
 							local value = ns.GetDB() and ns.GetDB()[MarkKey(kind, each[1])]
 							if value ~= nil and value ~= LOOK_DEFAULT[each[1]] then parts[#parts + 1] = each[2] end
 						end
-						self:SetText(#parts > 0 and table.concat(parts, " · ") or L["Customize"])
+						self:SetText(#parts > 0 and table.concat(parts, ns.DOT) or L["Customize"])
 						self:SetWidth(math.max(120, self:GetFontString():GetStringWidth() + 30))
 					end
 					Tooltip(button, L["This row's own look on its plates, in the Style Studio."])

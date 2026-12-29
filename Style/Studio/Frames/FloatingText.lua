@@ -422,7 +422,7 @@ if CT then
 		status = function(db)
 			if db.combatTextNumbers == false then
 				return L["Our numbers are off, from an older setting."], "warn", L["Turn on"], function()
-					Studio.Apply(Studio.frames.ct, L["Combat Text"] .. " · " .. L["Turn on"], { { "combatTextNumbers", true } })
+					Studio.Apply(Studio.frames.ct, L["Combat Text"] .. ns.DOT .. L["Turn on"], { { "combatTextNumbers", true } })
 				end
 			end
 			local ours = false

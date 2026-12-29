@@ -48,7 +48,7 @@ local function Write(words, keys, value)
 		if to == nil then to = Usual(key) end
 		list[i] = { Raw(key), to }
 	end
-	Studio.Apply(Studio.frames.chat, L[PAGE] .. " · " .. words, list)
+	Studio.Apply(Studio.frames.chat, L[PAGE] .. ns.DOT .. words, list)
 	P.Draw()
 end
 
@@ -118,7 +118,7 @@ local function DrawStage()
 	if peek then DB()[peek[1]] = was end
 	if not ok then error(err, 0) end
 	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. " · ", 1, true) == 1)
+	P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. ns.DOT, 1, true) == 1)
 end
 P.DrawStage = DrawStage
 

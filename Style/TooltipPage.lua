@@ -81,7 +81,7 @@ local function Write(words, changes)
 	if #changes == 0 then return end
 	local list = {}
 	for i, each in ipairs(changes) do list[i] = { Raw(each[1]), each[2] } end
-	Studio.Apply(Frame(), L[PAGE] .. " · " .. words, list)
+	Studio.Apply(Frame(), L[PAGE] .. ns.DOT .. words, list)
 	P.Draw()
 end
 P.Write = Write
@@ -254,7 +254,7 @@ local function DrawStage()
 		if spots.bar then spots.bar:SetShown(spots.tip.bar:IsShown()) end
 	end
 	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. " · ", 1, true) == 1)
+	P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. ns.DOT, 1, true) == 1)
 end
 P.DrawStage = DrawStage
 -- A part pointed at on the stage: its line under it lit.

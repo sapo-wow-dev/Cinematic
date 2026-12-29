@@ -1359,7 +1359,7 @@ local function InstanceLine()
 		return ""
 	end
 	if type(difficulty) == "string" and not (issecretvalue and issecretvalue(difficulty)) and difficulty ~= "" then
-		return name .. " · " .. difficulty
+		return name .. ns.DOT .. difficulty
 	end
 	return name
 end
@@ -1405,7 +1405,7 @@ end
 -- its own line under the name).
 function ns.BossSampleCard()
 	local sub = InstanceLine()
-	if sub == "" and ns.db.combatBossSub then sub = L["The Deadmines"] .. " · " .. L["Normal"] end
+	if sub == "" and ns.db.combatBossSub then sub = L["The Deadmines"] .. ns.DOT .. L["Normal"] end
 	return { name = L["Edwin VanCleef"], sub = sub,
 		meta = ns.db.combatBossCount and L["Boss %d of %d"]:format(5, 5) or "" }
 end

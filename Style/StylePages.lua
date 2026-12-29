@@ -4516,7 +4516,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			-- (The inherited one: what it gives and where from, in a word:
 			-- Default row, General, theme. Nothing more for the game's own.)
 			local from = usualText and Source(key)
-			if from and from.short then usualText = usualText .. " · " .. from.short end
+			if from and from.short then usualText = usualText .. ns.DOT .. from.short end
 			tile.sub:SetText(usualText or "")
 			local top = (kind == "texture" or kind == "border") and -22 or -9
 			tile.words:ClearAllPoints()
@@ -4609,7 +4609,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			for _, item in ipairs(items) do
 				if item.value == picked then
 					local usualText = Usual(key, item.value)
-					head:Set((item.text or tostring(item.value)) .. (usualText and (" · " .. usualText) or ""))
+					head:Set((item.text or tostring(item.value)) .. (usualText and (ns.DOT .. usualText) or ""))
 				end
 			end
 			-- (What the grid's tiles show, and so how high they are.)
@@ -4753,7 +4753,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 				local handed = not on and ns.GetDB() and Inherited(key) and Resolved(key) == self.value
 				if on then
 					local usualText = Usual(key, self.value)
-					head:Set(info[2] .. (usualText and (" · " .. usualText) or ""))
+					head:Set(info[2] .. (usualText and (ns.DOT .. usualText) or ""))
 				elseif handed then
 					head:Set(info[2])
 				end
@@ -5237,7 +5237,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			-- (A page whose settings inherit: said so.)
 			local inherits = type(tabbed) == "table" and tabbed.source
 			summary:SetText(#names > 0 and ns.L[inherits and "Changed here: %s" or "Changed: %s"]:format(
-				table.concat(names, " · ")) or ns.L[inherits and "Nothing changed here: all inherited" or "Nothing changed"])
+				table.concat(names, ns.DOT)) or ns.L[inherits and "Nothing changed here: all inherited" or "Nothing changed"])
 			if preview and preview:IsVisible() then preview:Refresh() end
 		end
 		-- (Its pages' rows as tiles and buttons: one pointed at shows on the
@@ -5877,7 +5877,7 @@ function ns.StyleRows(kit, content, stack, changed, switchKey, fieldOf, panel)
 			if value and value ~= "game" and value ~= "none" and BORDER_NAMES[value] then
 				parts[#parts + 1] = ns.L["%s border"]:format(ns.L[BORDER_NAMES[value]])
 			end
-			return #parts > 0 and table.concat(parts, " · ") or ns.L["The game's"]
+			return #parts > 0 and table.concat(parts, ns.DOT) or ns.L["The game's"]
 		end
 		button.Refresh = function(self)
 			self:SetText(Summary())

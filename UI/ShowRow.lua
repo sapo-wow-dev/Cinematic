@@ -29,6 +29,7 @@ S.WORD_NAMES = { combat = L["In combat"], nocombat = L["Out of combat"], camera 
 	enemy = L["Enemy targeted"], friendly = L["Friend targeted"], world = L["Open world"], city = L["Cities"],
 	instance = L["Instances"], bg = L["BGs & arenas"], group = L["Grouped"], pvpfight = L["In PvP combat"], flagged = L["PvP"] }
 -- (Read as the file loads, in English: again once the language is known. Every page's own tables of words do the same.)
+ns.OnLanguage(function() S.DOT = " " .. ns.DOT .. " " end) -- (Russian has its own: Locales.lua)
 ns.OnLanguage(function() for word, name in pairs(S.WORD_NAMES) do S.WORD_NAMES[word] = L[name] end end)
 -- The chips every frame's When has. (A line may have its own: row.combat.)
 S.COMBAT_WORDS = { "combat", "enemy", "friendly" }
@@ -326,7 +327,7 @@ local function Words(row, out)
 	for _, each in ipairs(places) do out[#out + 1] = each end
 	return out
 end
-S.DOT = "  \194\183  "
+S.DOT = " " .. ns.DOT .. " "
 -- A row's name, for "Same as": the page's own, else the table's.
 function S.Name(key, page)
 	for _, row in ipairs(page and page.rows or {}) do

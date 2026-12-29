@@ -185,7 +185,7 @@ local function DepartureCard(meta, place, seconds)
 	local name, sub = PlaceParts(place)
 	if seconds then
 		local how = ns.TimeSaid(seconds)
-		sub = sub ~= "" and (sub .. " · " .. how) or how
+		sub = sub ~= "" and (sub .. ns.DOT .. how) or how
 	end
 	return { meta = meta, name = name, sub = sub }
 end
@@ -200,7 +200,7 @@ end
 local function DockCard(path, place, due)
 	local name, sub = PlaceParts(place)
 	local meta = ToWords(path)
-	if due then sub = sub ~= "" and (sub .. " · " .. due) or due end
+	if due then sub = sub ~= "" and (sub .. ns.DOT .. due) or due end
 	return { meta = meta, name = name, sub = sub }
 end
 
@@ -388,7 +388,7 @@ local function GreetTower(d)
 		turnAt, turnsLeft = now + FIRST_TURN, TURNS
 		local kind = LINES[dockPath][1]
 		ns.Cards.Fire("boatDock", { meta = kind == "zeppelin" and L["Zeppelins to"] or L["Boats to"],
-			name = first .. " · " .. second, sub = "" })
+			name = first .. ns.DOT .. second, sub = "" })
 	elseif turnAt and now >= turnAt then
 		local server = GetServerTime()
 		if Due(path1, stop1, server) and Due(path2, stop2, server) then

@@ -119,7 +119,7 @@ local function Write(words, writes)
 		if tab and FOREVER and DB()[tab] == false then turned = tab end
 	end
 	if turned then list[#list + 1] = { Raw(turned), true } end
-	Studio.Apply(Frame(), L[PAGE] .. " · " .. words, list)
+	Studio.Apply(Frame(), L[PAGE] .. ns.DOT .. words, list)
 end
 P.Write = Write
 
@@ -1074,7 +1074,7 @@ local function DrawStage()
 	end
 	-- The corners: Undo, whose name it is, and whether it's drawn smaller than it is.
 	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. " · ", 1, true) == 1)
+	P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. ns.DOT, 1, true) == 1)
 	P.undo:ClearAllPoints()
 	if walking and not P.noted then
 		P.undo:SetPoint("LEFT", stage.walk.views, "RIGHT", 10, 0)

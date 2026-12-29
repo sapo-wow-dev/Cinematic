@@ -270,9 +270,9 @@ function AP.StateOf(entry)
 		local gone, new = ns.AddonGone and ns.AddonGone(entry.name), AP.NewOf(entry.name)
 		if gone then
 			state = "look"
-			sub = sub .. " · " .. (#gone == 1 and L["1 frame gone"] or L["%d frames gone"]:format(#gone))
+			sub = sub .. ns.DOT .. (#gone == 1 and L["1 frame gone"] or L["%d frames gone"]:format(#gone))
 		end
-		if new > 0 then sub = sub .. " · " .. L["%d new"]:format(new) end
+		if new > 0 then sub = sub .. ns.DOT .. L["%d new"]:format(new) end
 	end
 	return state, sub, kind
 end
@@ -319,7 +319,7 @@ function AP.List(entries, where, status, query)
 		local all, unpicked = AP.ConflictOrder(it.addon)
 		local undecided = AP.Undecided(it.addon)
 		it.sub = (#all == 1 and L["1 conflict"] or L["%d conflicts"]:format(#all))
-			.. (undecided > 0 and " · " .. L["%d to pick"]:format(undecided) or (unpicked == 0 and " · " .. L["all picked"] or ""))
+			.. (undecided > 0 and ns.DOT .. L["%d to pick"]:format(undecided) or (unpicked == 0 and ns.DOT .. L["all picked"] or ""))
 	end
 	local function Hit(it) return q == "" or it.addon:lower():find(q, 1, true) ~= nil end
 	for _, it in ipairs(tops) do
@@ -370,7 +370,7 @@ function AP.List(entries, where, status, query)
 				it.sub = (q ~= "" and not Hit(it) and match) and L["Suite · matches %s"]:format(match)
 					or (it.loaded or it.waits) and L["Suite · %d modules · %d loaded"]:format(#it.modules, on)
 					or L["Suite · %d modules · off"]:format(#it.modules)
-				if new > 0 then it.sub = it.sub .. " · " .. L["%d new"]:format(new) end
+				if new > 0 then it.sub = it.sub .. ns.DOT .. L["%d new"]:format(new) end
 				out.counts.where[w] = out.counts.where[w] + 1
 				out.counts.where.all = out.counts.where.all + 1
 				if where == "all" or where == w then
@@ -891,7 +891,7 @@ local function BuildHome(v)
 				-- after a home scan: how many frames it found, where its page lists them
 				if S.homeScanned and Scannable(it.kind, it.state) then
 					local found = #AP.ScanOf(it.addon).rows
-					if found > 0 then row.sub:SetText(it.sub .. "  ·  " .. L["%d found"]:format(found)) end
+					if found > 0 then row.sub:SetText(it.sub .. " " .. ns.DOT .. " " .. L["%d found"]:format(found)) end
 				end
 				PillText(row.pill, it.state)
 				row.dot:Set(it.state)
@@ -1493,7 +1493,7 @@ local function BuildFind(v)
 			if it and i <= shown then
 				row.frameName = it.name
 				row.name:SetText(it.label)
-				row.sub:SetText(it.addon .. "  ·  " .. it.guess)
+				row.sub:SetText(it.addon .. " " .. ns.DOT .. " " .. it.guess)
 				row.dot:Set(it.added and "ok" or "new")
 				row.load:SetShown(not it.added and not it.picked and not it.blocked)
 				row.loaded:SetShown(it.added)
@@ -2000,7 +2000,7 @@ local function BuildDetail(v)
 				label = L["Show fewer"]
 			else
 				local left = undecided - shownUndecided
-				label = L["Show %d more"]:format(total - FOLD) .. (left > 0 and " · " .. L["%d still to pick"]:format(left) or "")
+				label = L["Show %d more"]:format(total - FOLD) .. (left > 0 and ns.DOT .. L["%d still to pick"]:format(left) or "")
 			end
 			Link(label, 0, y + 2, function() S.open[k] = not S.open[k] or nil AP.Redraw() end, true)
 			y = y + 32
@@ -2009,7 +2009,7 @@ local function BuildDetail(v)
 			if not has.Conflicts then return end
 			-- the ones still to pick first (the rest keep the addon's own order)
 			local all, undecided = AP.ConflictOrder(a)
-			local head = L["Conflicts"] .. " · " .. #all .. (undecided > 0 and " · " .. L["%d to pick"]:format(undecided) or "")
+			local head = L["Conflicts"] .. ns.DOT .. #all .. (undecided > 0 and ns.DOT .. L["%d to pick"]:format(undecided) or "")
 			y = Head(head, y + Gap())
 			local open = S.open["Conflicts#" .. a]
 			local shown, shownUndecided = open and #all or math.min(#all, FOLD), 0
@@ -2018,7 +2018,7 @@ local function BuildDetail(v)
 				local row = each.row
 				if each.todo then shownUndecided = shownUndecided + 1 end
 				local sub = ns.ConflictTheirsOn(row) and L["Its version is on"] or L["Its version is off"]
-				local item = CardRow(y, L[row.label], each.tag and (each.tag .. " · " .. sub) or sub, true)
+				local item = CardRow(y, L[row.label], each.tag and (each.tag .. ns.DOT .. sub) or sub, true)
 				local pick = ns.ConflictPick(row)
 				if not Idle(state) then
 					local choices = {}
@@ -2035,7 +2035,7 @@ local function BuildDetail(v)
 		local function DoLinks()
 			if not has.Links then return end
 			local all = AP.LinksAll(a)
-			y = Head(L["Links"] .. " · " .. #all, y + Gap())
+			y = Head(L["Links"] .. ns.DOT .. #all, y + Gap())
 			local open = S.open["Links#" .. a]
 			for n = 1, open and #all or math.min(#all, FOLD) do
 				local each = all[n]
@@ -2223,7 +2223,7 @@ local function BuildDetail(v)
 				S.folds = S.folds or {}
 				local id = key .. ":" .. a
 				local open = S.folds[id]
-				Link(label:format(#list) .. (open and " · " .. L["Hide"] or " >"), 4, y + 4, function()
+				Link(label:format(#list) .. (open and ns.DOT .. L["Hide"] or " >"), 4, y + 4, function()
 					S.folds[id] = not S.folds[id]
 					AP.Redraw()
 				end)
@@ -2260,7 +2260,7 @@ local function BuildDetail(v)
 					if gone then
 						y = y + 8
 						local item = CardRow(y, (part.tag and part.tag .. ": " or "") .. (#gone == 1 and L["1 frame gone"]
-							or L["%d frames gone"]:format(#gone)), L["Since version %s"]:format(from or "?") .. " · " .. table.concat(gone, ", "))
+							or L["%d frames gone"]:format(#gone)), L["Since version %s"]:format(from or "?") .. ns.DOT .. table.concat(gone, ", "))
 						item.name:SetTextColor(PILL.look[2][1], PILL.look[2][2], PILL.look[2][3])
 						item.sub:SetWidth(W - 100)
 						item.dismiss:SetScript("OnClick", function()
@@ -2423,7 +2423,7 @@ local function BuildDetail(v)
 		if has.Modules then -- a suite's modules last: cards three across (named without the suite's name)
 			local mods = AP.ModulesOf(a)
 			local cw = (W - 40 - 16) / 3
-			y = Head(L["Modules"] .. " · " .. #mods, y + Gap())
+			y = Head(L["Modules"] .. ns.DOT .. #mods, y + Gap())
 			for i, m in ipairs(mods) do
 				local c = Card(i)
 				local mstate, msub = AP.StateOf(m)

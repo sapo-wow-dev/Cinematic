@@ -157,7 +157,7 @@ function ns.CooldownGroupWhere(group)
 		if not (world and (place == "city" or place == "inn")) then names[#names + 1] = PLACE_NAME[place] end
 	end
 	local text = table.concat(names, ", ")
-	if group.combat ~= "any" then text = text .. " · " .. COMBAT_NAME[group.combat] end
+	if group.combat ~= "any" then text = text .. ns.DOT .. COMBAT_NAME[group.combat] end
 	return text
 end
 

@@ -616,7 +616,7 @@ local function Write(words, list, copy)
 		end
 	end
 	Edit.copyOk = copy
-	Studio.Apply(Frame(), L[TITLE] .. " · " .. words, list)
+	Studio.Apply(Frame(), L[TITLE] .. ns.DOT .. words, list)
 	Edit.copyOk = nil
 	P.Draw()
 end
@@ -679,7 +679,7 @@ function P.DrawStage()
 	if not (stage and stage:IsVisible()) then return end
 	P.sample:Dress()
 	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L[TITLE] .. " · ", 1, true) == 1)
+	P.undo:SetShown(last ~= nil and last:find(L[TITLE] .. ns.DOT, 1, true) == 1)
 end
 -- The mouse over the picture: its zoom buttons, and the line of the part it's on lit.
 function P.Point(part)

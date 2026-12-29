@@ -171,7 +171,7 @@ local function Read()
 	local built = Build(bosses, overall, allTime)
 	built.healing = meterType == Enum.DamageMeterType.HealingDone
 	local where, _, _, difficulty = GetInstanceInfo()
-	built.where = where and difficulty and difficulty ~= "" and (where .. " · " .. difficulty) or where
+	built.where = where and difficulty and difficulty ~= "" and (where .. ns.DOT .. difficulty) or where
 	return built
 end
 

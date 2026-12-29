@@ -30,7 +30,7 @@ DEFAULTS.storyRecapGold = false
 DEFAULTS.storyRecapIcons = false
 
 local MAX_AGE = 14 * 24 * 3600 -- seconds: an older last session isn't worth recalling
-local SEPARATOR = " · "
+local SEPARATOR = ns.DOT
 
 -- The zone shown is the one you spent the most time in, not the last one:
 -- you often log out in a city or an inn, which says little about what you

@@ -1947,7 +1947,7 @@ function ns.CreateTintStylePanel(kit, which)
 			local p = PhaseOf(c.name)
 			c.swatch:SetColor(p.color)
 			c.sub:SetText(("%d%%"):format(p.shown * 100 + 0.5) .. ((p.own or p.ownStrength) and
-				("  ·  " .. L["yours"]) or ""))
+				(" " .. ns.DOT .. " " .. L["yours"]) or ""))
 			c:Ring(c.name == pickedPhase)
 		end
 		-- The phase row only with a phase picked; the day card is as tall as what shows (the page lays out after).

@@ -23,6 +23,10 @@ local ADDON_NAME, ns = ...
 ns.LANGUAGES = {} -- locale -> { English = translation }, from Locales/<locale>.lua
 ns.L = setmetatable({}, { __index = function(_, text) return text end })
 ns.locale = "enUS"
+-- The dot between two pieces of a line ("Stranglethorn · about 2 min"). Always ns.DOT, never the sign itself: the game's
+-- Russian font has no "·" and draws a box, so it's a bullet there (rule forever.font.russian-no-middle-dot). Set below,
+-- once the language is known: a file outside ns.Module reads it as it's used, or in ns.OnLanguage.
+ns.DOT = " · "
 
 -- Languages that share a table.
 local SAME_AS = { esMX = "esES" }
@@ -63,6 +67,19 @@ watcher:SetScript("OnEvent", function(self, _, name)
 	end
 	self:UnregisterEvent("ADDON_LOADED")
 	ns.locale = ChosenLocale()
+	if ns.locale == "ruRU" or GetLocale() == "ruRU" then
+		ns.DOT = " • "
+		-- (A text with no translation, or all of them with Cinematic in English on a Russian game: its dots too.)
+		local meta = getmetatable(ns.L)
+		local before = meta.__index
+		meta.__index = function(list, text)
+			local shown = before(list, text)
+			if type(shown) ~= "string" or not shown:find("·", 1, true) then return shown end
+			local dotted = shown:gsub("·", "•")
+			rawset(list, text, dotted)
+			return dotted
+		end
+	end
 	local strings = ns.LANGUAGES[SAME_AS[ns.locale] or ns.locale]
 	if strings then
 		for english, translated in pairs(strings) do

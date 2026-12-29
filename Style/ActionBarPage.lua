@@ -326,7 +326,7 @@ local function Write(words, list)
 	local made = {}
 	for i, each in ipairs(list) do made[i] = { Raw(each[1]), each[2] } end
 	P.peek = nil
-	Studio.Apply(Frame(), L[TITLE] .. " · " .. words, made)
+	Studio.Apply(Frame(), L[TITLE] .. ns.DOT .. words, made)
 	P.Draw()
 end
 P.Write = Write
@@ -464,7 +464,7 @@ function P.DrawStage()
 	for i = #was, 1, -1 do db[was[i][1]] = was[i][2] end
 	if not ok then error(err, 0) end
 	local last = Studio.CanUndo()
-	P.undo:SetShown(On() and last ~= nil and last:find(L[TITLE] .. " · ", 1, true) == 1)
+	P.undo:SetShown(On() and last ~= nil and last:find(L[TITLE] .. ns.DOT, 1, true) == 1)
 end
 local KeysOn, KeysOff = function() end, function() end
 function P.Go(view)

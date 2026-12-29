@@ -340,7 +340,7 @@ ns.StyleFrame("cards", {
 	status = function(db)
 		if not On(db) then
 			return L["Off: %s. Nothing here shows in the game."]:format(L["Enable Style"]), "off", L["Turn on"], function()
-				Studio.Apply(Studio.frames.cards, L["Card Types"] .. " · " .. L["Turn on"], { { "styleGeneral", true } })
+				Studio.Apply(Studio.frames.cards, L["Card Types"] .. ns.DOT .. L["Turn on"], { { "styleGeneral", true } })
 			end
 		end
 		if not db.cards then

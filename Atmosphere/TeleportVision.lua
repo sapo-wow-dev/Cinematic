@@ -538,7 +538,7 @@ function ns.TeleportColorReel(arg)
 		end
 		local theme = ns.LOW_HEALTH_THEME[entry.key]
 		reelLabel:SetText(entry.text)
-		reelLabel.sub:SetText(("%d / %d  ·  %s (%s)"):format(at, #list, theme and L[theme.name] or entry.key, entry.key))
+		reelLabel.sub:SetText(("%d / %d " .. ns.DOT .. " %s (%s)"):format(at, #list, theme and L[theme.name] or entry.key, entry.key))
 		reelLabel:GetParent():Show()
 		local now = GetTime()
 		test = { startAt = now, endsAt = now + seconds, themeKey = entry.key }

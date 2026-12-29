@@ -75,7 +75,7 @@ local function Write(words, changes)
 	-- (A druid who had this page on before their second mana bar was on it: it stays the game's till the first
 	-- change here, Migrations.lua's personalFormV1.)
 	if ns.PersonalFormMana() and Value("prdFormMana") == false then list[#list + 1] = { Raw("prdFormMana"), true } end
-	Studio.Apply(Frame(), L[TITLE] .. " · " .. words, list)
+	Studio.Apply(Frame(), L[TITLE] .. ns.DOT .. words, list)
 	P.Draw()
 end
 P.Write = Write
@@ -280,7 +280,7 @@ local function DrawStage()
 	for part, spot in pairs(P.spots) do spot:SetShown(P.sample[BAR_OF[part]]:IsShown()) end
 	Lit()
 	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L[TITLE] .. " · ", 1, true) == 1)
+	P.undo:SetShown(last ~= nil and last:find(L[TITLE] .. ns.DOT, 1, true) == 1)
 	P.pick:SetShown(P.view == "power" and show.own ~= "MANA")
 	P.pick:SetWords(_G[show.token] or show.token)
 	P.shown = show

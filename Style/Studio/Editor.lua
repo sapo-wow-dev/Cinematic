@@ -377,7 +377,7 @@ function Studio.Describe(f, prop, variant, part, value)
 			if v == value then shown = o.text or o[2] end
 		end
 	end
-	return table.concat(where, " · ") .. (shown ~= nil and (" > " .. tostring(shown)) or "")
+	return table.concat(where, ns.DOT) .. (shown ~= nil and (" > " .. tostring(shown)) or "")
 end
 
 -- Look C's part cards (2026-12-11): a setting's value in words, as its list names it ("Thin",
@@ -551,7 +551,7 @@ function Studio.ApplyLook(f, look, variant)
 		local before = {}
 		for i, key in ipairs(keys) do before[i] = Get(key) end
 		look.apply(variant)
-		local step = { desc = f.label .. " · " .. look.label, f = f.id, changes = {} }
+		local step = { desc = f.label .. ns.DOT .. look.label, f = f.id, changes = {} }
 		for i, key in ipairs(keys) do
 			local now = Get(key)
 			if now ~= before[i] then step.changes[#step.changes + 1] = { key = key, before = before[i], after = now } end
@@ -572,7 +572,7 @@ function Studio.ApplyLook(f, look, variant)
 	if look.reset then -- (the theme's look: every setting of this variant back first)
 		for _, w in ipairs(Studio.ResetWrites("variant", f, variant)) do table.insert(writes, 1, w) end
 	end
-	return Studio.Apply(f, f.label .. " · " .. look.label, writes)
+	return Studio.Apply(f, f.label .. ns.DOT .. look.label, writes)
 end
 
 -- The look a preview shows for a moment (hover: never saved). Writes the value,
@@ -673,7 +673,7 @@ function Studio.Status(f, variant, partId)
 					at, guard = ns.PageSwitchOf(at), guard + 1
 					if db[at] == false then writes[#writes + 1] = { at, true } end
 				end
-				Studio.Apply(f, f.label .. " · " .. L["Turn on"], writes)
+				Studio.Apply(f, f.label .. ns.DOT .. L["Turn on"], writes)
 			end
 	end
 	if f.status then

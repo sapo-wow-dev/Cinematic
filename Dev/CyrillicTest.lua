@@ -32,6 +32,8 @@
 --                add picks the languages whose Locales file changed since
 --                last measured, and English (then every language) only when
 --                code did; the English baseline is kept between runs
+--   28 signs    which signs ("·", dashes...) the Russian, Korean and Chinese
+--                fonts lack, and the Flight departure card in Russian
 -- A shot of each page with a finding (at most 10 a pass), behind the
 -- settings window. Into CinematicDB.cyrillicTestLog. Dev copy only.
 local ADDON_NAME, ns = ...
@@ -578,6 +580,68 @@ local function GoTo(r, lang)
 		{ check = function() return false end, buttons = { { kind = "reload" } } })
 end
 
+-- Which signs a font lacks, inside Russian, Korean and Chinese words: a line is drawn whole in its alphabet's one file,
+-- so a sign that file lacks is a box though the Latin file has it (a player's square on the Flight departure card,
+-- 2026-12-29). Each sign's width between two letters beside a sign no font has, and a shot: the shot decides.
+local SIGNS = { "\194\183", "\226\128\162", "\226\128\147", "\226\128\148", "-", "|", ",", "/", "<", "\194\171", "\194\189",
+	"\226\128\166", "\226\134\146", "\226\132\150" }
+local SIGN_NAMES = { "middle dot", "bullet", "en dash", "em dash", "hyphen", "bar", "comma", "slash", "less than", "quote", "half",
+	"ellipsis", "arrow", "numero" }
+local NO_SIGN = "\238\128\128" -- (U+E000: in no font)
+local function SignsStep(r)
+	local holder = CreateFrame("Frame", nil, UIParent)
+	holder:SetSize(900, 330)
+	holder:SetPoint("CENTER", 0, 60)
+	local file = _G.GameFontNormalHuge:GetFont()
+	local y = -10
+	local function Line(text)
+		local fs = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+		fs:SetPoint("TOPLEFT", 10, y)
+		y = y - 38
+		fs:SetText(text)
+		ns.SetPlateNameFont(fs, _G.GameFontNormalHuge, file, 26, 1, "")
+		return fs
+	end
+	local controls = 0
+	for _, way in ipairs({ { "Latin", "a" }, { "Russian", "ш" }, { "Korean", "황" }, { "Chinese", "地" } }) do
+		local letter, all = way[2], {}
+		local fs = Line(letter)
+		local function Width(sign)
+			fs:SetText("")
+			fs:SetText(letter .. sign .. letter)
+			return fs:GetUnboundedStringWidth()
+		end
+		local bare, none = Width(""), Width(NO_SIGN)
+		r:Log(("%s: font %s, two letters %.2f, with a sign no font has %.2f"):format(way[1], tostring(fs:GetFont()), bare, none))
+		for i, sign in ipairs(SIGNS) do
+			local wide = Width(sign)
+			r:Log(("  %s %s: %.2f%s"):format(way[1], SIGN_NAMES[i], wide,
+				math.abs(wide - none) < 0.05 and " SAME AS NO SIGN (likely a box)" or ""))
+			if sign == "-" and math.abs(wide - none) >= 0.05 then controls = controls + 1 end
+			all[#all + 1] = sign
+		end
+		fs:SetText("")
+		fs:SetText(letter .. " " .. table.concat(all, " " .. letter .. " ") .. " " .. letter .. " none: " .. NO_SIGN)
+	end
+	Line("Степи \194\183 около 2 мин")
+	Line("황야의 땅 \194\183 약 2분")
+	Line("贫瘠之地 \194\183 约2分钟")
+	r:Verdict(controls == 4, ("a hyphen measures apart from a sign no font has in %d of 4 alphabets"):format(controls))
+	r:Sleep(0.3)
+	r:Shot("signs, in order: " .. table.concat(SIGN_NAMES, ", ") .. "; then a sign no font has; under them the card's small line",
+		{ behind = holder })
+	holder:Hide()
+	-- The real card (its own Test's words), with the dot Locales.lua picked for the language.
+	local card = ns.CardSample("departure")
+	local bullet = " \226\128\162 "
+	r:Log(("Cinematic in %s: the dot is %q, the card's small line %q"):format(tostring(ns.locale), ns.DOT, tostring(card.sub)))
+	if ns.locale == "ruRU" then
+		r:Verdict(ns.DOT == bullet and card.sub:find(bullet, 1, true) ~= nil, "Russian: a bullet on the card, no middle dot (B310)")
+	end
+	r:Verdict(ns.Cards.Fire("departure", card, true), "the Flight departure card was taken")
+	r:Shot("the Flight departure card in Russian")
+end
+
 ns.TestKit.Define({
 	name = "cyrillic",
 	key = "cyrillicTest",
@@ -830,6 +894,7 @@ ns.TestKit.Define({
 		{ key = "builtzhCN", title = "every page built in zhCN: cut lines", run = function(r) Built(r, "zhCN") end },
 		{ key = "tozhTW", title = "Cinematic in zhTW (a Reload)", run = function(r) GoTo(r, "zhTW") end },
 		{ key = "builtzhTW", title = "every page built in zhTW: cut lines", run = function(r) Built(r, "zhTW") end },
+		{ key = "signs", title = "signs a Russian, Korean or Chinese font lacks", run = SignsStep },
 	},
 	putBack = function()
 		-- (The English baseline is kept for the next run: see Built.)

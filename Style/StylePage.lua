@@ -194,7 +194,7 @@ local function Write(words, writes)
 	if #writes == 0 then return end
 	-- (Every change here, as a theme picked: the frames it dresses can't all be touched in a fight.)
 	if not ns.StyleThemeOutOfFights() then return P.Draw() end
-	P.Once(Studio.Apply, Frame(), L["Style"] .. " · " .. words, writes)
+	P.Once(Studio.Apply, Frame(), L["Style"] .. ns.DOT .. words, writes)
 end
 local WORDS = { theme = "Theme", own = "My own", off = "Off", on = "On", game = "Game", cinematic = "Cinematic", yours = "Yours" }
 local function Pick(part, value)
@@ -394,7 +394,7 @@ function P.DrawStage()
 	if not (P.stage and P.stage:IsVisible()) then return end
 	if P.try then ns.WithStyleTheme(P.try, Held(), DrawPieces) else DrawPieces() end
 	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L["Style"] .. " · ", 1, true) == 1)
+	P.undo:SetShown(last ~= nil and last:find(L["Style"] .. ns.DOT, 1, true) == 1)
 end
 
 -- The themes ------------------------------------------------------------------------------------------------

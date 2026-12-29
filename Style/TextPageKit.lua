@@ -94,7 +94,7 @@ function T.New(spec)
 	-- One change: one Undo step, the real text and the page drawn again (the Studio frame's refresh).
 	function P.Write(words, list)
 		P.peek = nil
-		if list and #list > 0 then Studio.Apply(Frame(), Title() .. " · " .. words, list) end
+		if list and #list > 0 then Studio.Apply(Frame(), Title() .. ns.DOT .. words, list) end
 		P.Draw()
 	end
 
@@ -336,7 +336,7 @@ function T.New(spec)
 			if view.t == "home" then P.card.Refresh() end
 		end
 		local last = Studio.CanUndo()
-		P.undo:SetShown(on and last ~= nil and last:find(Title() .. " · ", 1, true) == 1)
+		P.undo:SetShown(on and last ~= nil and last:find(Title() .. ns.DOT, 1, true) == 1)
 		P.play:SetShown(on)
 		P.play:Say(P.playing and L["Stop"] or L["Play"])
 		P.Restart()

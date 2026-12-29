@@ -207,7 +207,7 @@ local function MakePage(spec)
 	local function Frame() return Studio.frames[spec.frame] end
 	local function Write(words, list)
 		if not list or #list == 0 then return end
-		Studio.Apply(Frame(), L[spec.title] .. " · " .. words, list)
+		Studio.Apply(Frame(), L[spec.title] .. ns.DOT .. words, list)
 		P.Draw()
 	end
 	P.Write = Write
@@ -390,7 +390,7 @@ local function MakePage(spec)
 			for _, spot in pairs(unit.spots or {}) do spot.lit:SetShown(not crowd and spot.part == part and unit:IsShown()) end
 		end
 		local last = Studio.CanUndo()
-		P.undo:SetShown(last ~= nil and last:find(L[spec.title] .. " · ", 1, true) == 1 and not (spec.noteLow and not ns.StyleOn(spec.switch, DB())))
+		P.undo:SetShown(last ~= nil and last:find(L[spec.title] .. ns.DOT, 1, true) == 1 and not (spec.noteLow and not ns.StyleOn(spec.switch, DB())))
 		P.undo:SetPoint("BOTTOMLEFT", 14, 2)
 		P.pick:SetShown(not crowd and not r and P.who ~= "all")
 		if not crowd and not r then P.pick:SetWords(LABEL[P.who]) end

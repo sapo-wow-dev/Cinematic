@@ -170,7 +170,7 @@ local function Write(words, writes)
 	if turn then list[#list + 1] = { turn, true } end
 	local f = Studio.frames.platequick
 	f.pageCanvas = P.content or f.pageCanvas
-	Studio.Apply(f, L[PAGE] .. " · " .. words, list) -- (its refresh draws the page again: Refresh, below)
+	Studio.Apply(f, L[PAGE] .. ns.DOT .. words, list) -- (its refresh draws the page again: Refresh, below)
 end
 P.Write = Write
 
@@ -717,7 +717,7 @@ function MakeControl.prop(frame, row)
 	end
 	local function Set(value)
 		-- (Named as this page's changes are: Undo's there for those alone.)
-		Studio.Apply(f, L[PAGE] .. " · " .. Studio.Describe(f, prop, P.scope, nil, value), { { Key(), value } })
+		Studio.Apply(f, L[PAGE] .. ns.DOT .. Studio.Describe(f, prop, P.scope, nil, value), { { Key(), value } })
 		P.Draw()
 	end
 	if prop.kind == "slider" then
@@ -817,7 +817,7 @@ function P.DrawStage()
 		P.unit:SetWords(L[holder.SampleKind()])
 		for _, b in ipairs({ P.unit, P.undo }) do b:SetFrameLevel(math.min(9900, P.overlay:GetFrameLevel() + 40)) end
 		local last = Studio.CanUndo()
-		P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. " · ", 1, true) == 1)
+		P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. ns.DOT, 1, true) == 1)
 	end
 end
 local function Outlined()
