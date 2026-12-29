@@ -22,6 +22,8 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | Q13 | The empty part of the health and power bars see-through as the game's (the user, 2026-12-29; measured on their picture: black at half), the numbers readable on it, nothing of the game's own frame showing behind? | forever | YES on yours: the ground shows through, the numbers read, nothing behind | qe627 shots |
 | Q14 | The Shaman's map ring at 14 points (the user, 2026-12-29: "make the minimap art thinner"; it was 25, the game's is about 10), round and square: on the map's edge, nothing of the game's ring showing, clear of the zone's panel, the dial and the count? | forever | YES: round in HD and SD, square in HD (square SD: the picture looked at, not in game) | q59b5 shots |
 | Q15 | Rare, rare elite and elite frames in SD with an SD class, HD beside one that has none? | forever | YES: SD beside the SD Shaman; HD beside a class with none: offline YES | q59b5 shots |
+| Q16 | The Shaman's frame without the hammer (the user, 2026-12-29), its name in the longer strip, in HD and SD; every small frame's emblem at 70% ("too big")? | forever | YES, both | q24b3 shots |
+| Q17 | A bar beside bar 1 (the Cinematic layout's bar 3): the bar ends at the row's two ends, not on its buttons (the user, 2026-12-29), also after CineMode hid the bars? | forever | YES, CineMode on and off too; a bar shrunk away: offline YES (at 4 s in CineMode both bars were still at full scale) | qc8e7 shots |
 
 ## Runs
 | Run | Date | What | Result | Not covered |
@@ -30,8 +32,15 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | 2 | 2026-12-29 | themestwo themelook, forever (qdc65, level 25 shaman, 3440x1440) | 9 pass, 0 fail, errors +0, all 4 shots looked at. The shots showed the row's name cut, which no check read: fixed, and the test reads it now | The fix in game; Auto on Standard Definition; a real pet and party in SD |
 | 3 | 2026-12-29 | themestwo shamanmoves themelook, forever (qe627, level 7 warrior, 3440x1440) | 19 pass, 0 fail, errors +0, all 9 shots looked at: Q9, Q12, Q13 | A real fight, Retail, Auto on Standard Definition, a real pet and party |
 | 4 | 2026-12-29 | themestwo themelook squaremap, forever (q59b5, level 7 warrior, 3440x1440) | 24 pass, 0 fail, errors +0, all 16 shots looked at: Q14, Q15 | A real rare or elite (the dragons were put on yourself), square in SD, Retail |
+| 5 | 2026-12-29 | themestwo themelook littles, forever (q24b3, the same character) | 18 pass, 0 fail, errors +0, the frame, the small frames and both whole-screen shots looked at: Q16 | Its shots showed Q17; Retail |
+| 6 | 2026-12-29 | themestwo barrow, forever (qc8e7, Retail Inspired layout) | 6 pass, 0 fail, errors +0, both shots looked at: Q17; the look put on again 0.093 ms | A bar shrunk away by CineMode, Retail |
 
 ## Reevaluation before run 37
 - Broke: the first motion was judged in an enlarged preview: its rocks rose 10 pixels of the painting, under 2 on the screen, and the shoulders had no motion of their own. No run measured how far a piece goes on the screen.
 - Unknown: Q12; Q13; Q9's fix (the row's name no longer cut); SD on the moving pieces that are new.
 - Covers: shamanmoves holds the frame at 0.1, 1.9 and 4.4 s in HD (lava bright, dark, rising; the rocks high and low) and about 3.4 s in SD: Q12, then 40% health and no power over the world: Q13. themelook: Q9. Not covered: how it feels in play (the user's eye), a real fight, Retail, Auto on Standard Definition.
+
+## Reevaluation before run 40
+- Broke: every run of the bar ends judged them by bar 1 alone, though the shots had bar 3 beside it and the right end on its buttons; no verdict looked at the neighbors.
+- Unknown: Q17: the ends round a row of bars, after a fade too (bars shrink to 1% then), and what re-placing costs.
+- Covers: barrow reads the row's end off the buttons themselves, before CineMode and after it hid and brought back the bars, with a shot each, and times the look. It can't cover: a bar switched on or off by hand (offline YES), a fight, Retail.

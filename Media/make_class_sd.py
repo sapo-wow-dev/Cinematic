@@ -19,9 +19,9 @@ FACE = 1.02     # (an animal's face on the frame: its eyes are two dots across, 
 # name: (points wide, high, file's size[, the face: its middle and half size, in parts of the picture]). sheets: 8 by 4 pictures each.
 SETS = dict(
     Shaman=dict(
-        Frame=(232.46, 138.29, (256, 128), (.246, .258, .072, .141)),
+        Frame=(229.82, 138.29, (256, 128), (.249, .258, .073, .141)),
         Target=(224.64, 74.11, (256, 128)),
-        Little=(136, 60, (128, 64)),
+        Little=(136, 60, (128, 64), (.129, .703, .062, .14)),
         MapRing=(225.3, 226.5, (256, 256)), MapSquare=(227.1, 229.3, (256, 256)),
         ZonePanel=(183.1, 30.6, (256, 64)), CastBar=(230, 47.8, (256, 64)), BarEnd=(90.5, 99.8, (128, 128)),
         RockLeft=(25.79, 32.01, (256, 128)), RockRight=(25.79, 32.01, (256, 128)),

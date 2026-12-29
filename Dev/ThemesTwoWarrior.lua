@@ -524,14 +524,14 @@ local HUNTER = {
 	face = 28.67, health = { 89.85, 33.53, 120.58, 19.58 }, power = { 89.85, 55.29, 120.43, 9.32 },
 	name = { 152.8, 25.4, 94.0 }, level = { 29, 73.5 }, tile = { scale = 0.71, x = 11, y = -29.6 },
 }
--- (Its name strip ends at the hammer.)
+-- (Its name strip ends at the corner's bracket; a hammer's head was there, off since 2026-12-29, the user.)
 local SHAMAN = {
 	aim = { art = { -7.38, 14.36, 224.64, 74.11 }, health = { 21.81, 34.91, 125.38, 18.24 }, power = { 22.58, 56.41, 124.42, 8.45 }, name = { 88.0, 119.0, 25.7 }, faceAt = { 178.1, 49.7 }, face = 27.77, level = { 203.2, 73.9 } },
-	key = "shaman", art = { -3.7, -27.07, 232.46, 138.29 }, holes = "ShamanHoles", sd = "ShamanFrameSD",
+	key = "shaman", art = { -3.7, -27.07, 229.82, 138.29 }, holes = "ShamanHoles", sd = "ShamanFrameSD",
 	-- (The smaller file only while the frame is no wider than it: stretched, it was softer than the bar's ends, the user, 2026-12-29.)
 	pictures = { { 512, "ShamanFrame", "" }, { 256, "ShamanFrameSmall", "Small" }, { 0, "ShamanFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.69, 33.53, 120.74, 19.89 }, power = { 89.69, 55.13, 120.74, 9.94 },
-	name = { 153.5, 25.8, 87.4 }, level = { 28.9, 73.7 }, tile = { scale = 0.77, x = 1.1, y = -27.6 },
+	name = { 157.4, 25.8, 95.2 }, level = { 28.9, 73.7 }, tile = { scale = 0.77, x = 1.1, y = -27.6 },
 }
 -- (Its name is on a blade's sheath, from the poison to the steel tip.)
 local ROGUE = {

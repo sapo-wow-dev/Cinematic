@@ -18,6 +18,7 @@ import make_class_plain as M
 
 Z=16; W,H=136,60; OX,OY=8,5            # pixels a point; the canvas, and where the game's frame starts in it
 CX,CY,FACE=23.5,23.5,17.4             # the face
+BADGE=.7                              # the emblems' size, of the points in D (the user, 2026-12-29: 'too big')
 RIGHT=117.6; Y=[4.6,6.5,17.0,18.9,29.7,31.0,37.5,39.4]     # top, strip, strip's end, health, its end, power, its end, bottom
 # One emblem each: its outline (pixels of the painting), or a round one (x, y, radius); how big (points).
 D=dict(
@@ -61,7 +62,7 @@ def small(key,plain=False):
         if len(shape)==3: x,y,rr=shape; dr.ellipse([(x-rr)*2,(y-rr)*2,(x+rr)*2,(y+rr)*2],fill=255)
         else: dr.polygon([(x*2,y*2) for x,y in shape],fill=255)
         ms=np.asarray(ms.resize((1536,1024),Image.BOX)).astype(np.float32)/255*(art[...,3]>.6); ms=nd.binary_opening(ms>.5,iterations=2); lab,n=nd.label(ms); ms=lab==1+np.argmax(nd.sum(ms,lab,range(1,n+1)))
-        y,x=np.where(ms); x0,x1,y0,y1=x.min(),x.max(),y.min(),y.max(); kk=big/max(x1-x0,y1-y0); mx,my=(x0+x1)/2,(y0+y1)/2
+        y,x=np.where(ms); x0,x1,y0,y1=x.min(),x.max(),y.min(),y.max(); kk=big*BADGE/max(x1-x0,y1-y0); mx,my=(x0+x1)/2,(y0+y1)/2
         soft=nd.gaussian_filter(ms.astype(np.float32),1.2)[...,None]; ink=np.clip(1.3/kk-nd.distance_transform_edt(~ms)+.5,0,1)[...,None]*.95
         lay=over(np.dstack([art[...,:3]*soft,soft]),np.dstack([np.full(ms.shape+(3,),.03,np.float32)*ink,ink])).astype(np.float32)
         lay=nd.gaussian_filter(lay,(.35/kk/Z*2,)*2+(0,)) if kk*Z<1 else lay

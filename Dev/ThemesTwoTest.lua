@@ -665,6 +665,65 @@ local function BarEnd(r)
 	end
 end
 
+-- Bars in one row with bar 1 (our Cinematic layout has bar 3 beside it): the ends go round them all, before and after CineMode hid them.
+-- Nothing to do. The row's end is read here off the buttons themselves, not off the kit's own measure.
+local function BarRow(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	CinematicDB.devThemesTwo = { theme = "shaman", tune = {} }
+	ns.ApplyThemesTwo()
+	r:Sleep(0.3)
+	local Kit, main = ns.ThemesTwoKit, _G.MainActionBar
+	local look, parts, apart = Kit.State()
+	local ends = parts.ends
+	if not (ends and ends.on) then return r:Fail("no ends: " .. tostring(apart.ends)) end
+	local function Edges(region)
+		local ok, x, y, w = pcall(region.GetScaledRect, region)
+		x, y, w = ok and Steps.Num(x), ok and Steps.Num(y), ok and Steps.Num(w)
+		return x, y, x and w and x + w
+	end
+	local function Row()
+		local from, low, to = Edges(main)
+		local beside
+		for _, name in ipairs({ "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" }) do
+			for i = 1, 12 do
+				local button = _G[name .. "Button" .. i]
+				if button and button:IsVisible() then
+					local x, y, right = Edges(button)
+					if x and to and math.abs(y - low) < 12 and x > to - 4 and x < to + 30 then to, beside = right, name end
+				end
+			end
+		end
+		return from, to, beside
+	end
+	local layout = ns.ActiveLayoutName and ns.ActiveLayoutName()
+	local function Look(when)
+		local from, to, beside = Row()
+		local _, _, left = Edges(ends.left)
+		local right = Edges(ends.right)
+		local scale, over = ends:GetEffectiveScale(), look.bar[4] or 0
+		r:Log(("%s: layout %s; bar 1 %s; beside it %s; row %s to %s, the ends' edges %s and %s; measured %.1f, %.1f"):format(when, tostring(layout), Rect(main), tostring(beside),
+			Steps.Show(from), Steps.Show(to), Steps.Show(left), Steps.Show(right), Kit.row.left, Kit.row.right))
+		r:Verdict(beside ~= nil, when .. ": a bar of yours is beside bar 1 (else this proves nothing)")
+		r:Verdict(left and from and math.abs((left - from) / scale - over) < 6, when .. ": the left end is at the row's start")
+		r:Verdict(right and to and math.abs((to - right) / scale - over) < 6, when .. ": the right end is at the row's end")
+		r:Shot("the bars, " .. when)
+	end
+	Look("before")
+	if Steps.Cine(r, true) then
+		r:Sleep(4)
+		r:Log(("in CineMode: bar 1's scale %s, bar 3's %s"):format(Steps.Show(main:GetScale()), Steps.Show(_G.MultiBarBottomRight:GetScale())))
+		Steps.Cine(r, false)
+		r:Sleep(2)
+		Look("after CineMode")
+	end
+	local began = debugprofilestop()
+	for _ = 1, 50 do ns.ApplyThemesTwo() end
+	r:Log(("the whole look put on again: %.3f ms"):format((debugprofilestop() - began) / 50))
+end
+
 -- The kits (Dev/ThemesTwoKit.lua): the ring, the zone's panel, the cast bar and the ends of bar 1, all 13 on the real ones with you as the target;
 -- a real cast, half faded, in CineMode, the zone's bar under the map, None. Every part logged by its place.
 local KITS = { "paladin", "priest", "demonhunter", "evoker", "shaman", "warlock", "hunter", "deathknight", "druid", "rogue", "monk", "mage", "warrior" }
@@ -2153,6 +2212,7 @@ ns.TestKit.Define({
 		{ key = "squaremap", proven = "q4bb4, qa206, q59b5 (2026-12-29): all 13 and the Shaman's thinner one, the count and mail clear of it, your border color kept, None", gameOnly = "needs the game's own minimap", title = "the square map's frame, all 13", run = SquareMap },
 		{ key = "healcoming", proven = "qa206 (2026-12-29): on you and your target, cut at the bar's end, gone when it lands", gameOnly = "needs a real heal", title = "the heal on its way, on your health bar", run = HealComing },
 		{ key = "iconsself", proven = "q8cff (2026-12-29): the class icon at once and back, on yours, the stand-in in your look and the plain one, and the page", gameOnly = "the tryout has no portrait options, no class icons and no click (played whole in Tools/offline/themestwo.lua)", title = "the game's portrait options, and selecting yourself with Keep the shoulder", run = IconsAndSelf },
+		{ key = "barrow", proven = "qc8e7 (2026-12-29): round bar 3 beside bar 1, CineMode on and off", gameOnly = "needs the game's own bars", title = "the ends of bar 1 round a row of bars", run = BarRow },
 		{ key = "barend", gameOnly = "needs the game's own bar 1", title = "the new ends of bar 1", run = BarEnd },
 		{ key = "kits", proven = "qe7f0 (2026-12-29): all 13 drawn, a real cast, fades, None", gameOnly = "needs the game's own minimap, cast bar and bar 1", title = "the kits: minimap, zone, cast bar and bar ends, all 13, with their target frames", run = Kits },
 		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)

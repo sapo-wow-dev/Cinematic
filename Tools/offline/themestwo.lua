@@ -1335,6 +1335,39 @@ do
 	Wear("druid")
 	Check(parts.ring.on and not parts.ends.on and why.ends and main.EndCaps.LeftEndCap.Texture:GetAlpha() == 1, "bar 1 standing: no ends")
 	main.isHorizontal = true
+	-- Bars in one row with bar 1: the ends go round them all (our Cinematic layout: bar 3 beside it).
+	do
+		local was = { main.GetScaledRect, main.GetScale }
+		local function Lies(bar, x, y, w, scale)
+			bar.GetScaledRect = function() return x, y, w, 45 end
+			bar.GetScale = function() return scale or 1 end
+			bar.IsVisible = function() return true end
+		end
+		local beside, over_, far = Real("Frame"), Real("Frame"), Real("Frame")
+		Lies(main, 100, 40, 500)
+		Lies(beside, 602, 40, 250)
+		Lies(over_, 100, 87, 500)
+		Lies(far, 1000, 40, 250)
+		Global("MultiBarBottomRight", beside)
+		Global("MultiBarBottomLeft", over_)
+		Global("MultiBar5", far)
+		Wear("mage")
+		Check(Kit.row.left == 0 and Kit.row.right == 252, "bar 3 beside bar 1: the right end past it, the bar over it and one far off left out (" .. Kit.row.right .. ")")
+		Check(ended[2][4] == -(Kit.LOOKS.mage.bar[4] or 0) + 252 and ended[1][4] == (Kit.LOOKS.mage.bar[4] or 0), "the ends are hung there")
+		Lies(beside, 0, 0, 2, 0.01)
+		Wear("druid")
+		Check(Kit.row.right == 252, "bar 3 hidden away by CineMode: the end stays")
+		Lies(beside, -152, 40, 250)
+		Wear("mage")
+		Check(Kit.row.left == 252 and Kit.row.right == 0, "on the left of it: the left end past it")
+		beside.IsVisible = function() return false end
+		Wear("druid")
+		Check(Kit.row.left == 0 and Kit.row.right == 0, "bar 3 off: round bar 1 alone")
+		Global("MultiBarBottomRight", nil)
+		Global("MultiBarBottomLeft", nil)
+		Global("MultiBar5", nil)
+		main.GetScaledRect, main.GetScale = was[1], was[2]
+	end
 	ns.CastLookChanges = function() return true end
 	Wear("mage")
 	Check(not parts.cast.on and parts.ends.on, "your own cast bar look: kept")

@@ -274,6 +274,35 @@ local function RightOf(host)
 	local left, low, right, base = bags:GetLeft(), bags:GetBottom(), host:GetRight(), host:GetBottom()
 	return left and low and right and base and left >= right - 5 and math.abs(low - base) < 20 and bags or host
 end
+-- (Bars of yours in one row with bar 1, as our Cinematic layout has bar 3: the ends go round them all, not over their buttons (the user,
+-- 2026-12-29). How far past bar 1 the row reaches at each side, in the ends' own points; a bar hidden away by CineMode is shrunk
+-- and off its place: then it stays as it was.)
+local BARS = { "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" }
+local row = { left = 0, right = 0 }
+local function Away(frame) return frame:GetScale() < 0.05 end
+local function MeasureRow(host, scale)
+	local left, low, wide = host:GetScaledRect()
+	if not (Plain(left) and left and wide) or Away(host) then return end
+	local from, to, near, rects = left, left + wide, 24 * scale, {}
+	for _, name in ipairs(BARS) do
+		local bar = _G[name]
+		if bar and bar:IsVisible() then
+			if Away(bar) then return end
+			local x, y, w = bar:GetScaledRect()
+			if Plain(x) and x and math.abs(y - low) < 8 * scale then rects[#rects + 1] = { x, x + w } end
+		end
+	end
+	local grew = true
+	while grew do
+		grew = false
+		for _, rect in ipairs(rects) do
+			if rect[2] > to + 1 and math.abs(rect[1] - to) < near then to, grew = rect[2], true end
+			if rect[1] < from - 1 and math.abs(rect[2] - from) < near then from, grew = rect[1], true end
+		end
+	end
+	row.left, row.right = (left - from) / scale, (to - left - wide) / scale
+end
+local RowSoon
 local function Ends(look)
 	local host, ends = _G.MainActionBar, parts.ends
 	if look and not ends then
@@ -287,6 +316,15 @@ local function Ends(look)
 		if ns.DetachWhileFading then ns.DetachWhileFading(ends, "barart", ns.BarArtApart) end
 		hooksecurefunc(host.EndCaps, "SetAlpha", function(_, alpha) if ends.on then ends:SetAlpha(alpha) end end)
 		Hook(host, "EditModeSetScale", Soon)
+		Hook(host, "ApplySystemAnchor", RowSoon)
+		for _, name in ipairs(BARS) do -- (a bar shown, hidden, moved, resized, or back from CineMode)
+			local bar = _G[name]
+			if bar then
+				for _, method in ipairs({ "ApplySystemAnchor", "UpdateGridLayout", "SetScale" }) do Hook(bar, method, RowSoon) end
+				bar:HookScript("OnShow", RowSoon)
+				bar:HookScript("OnHide", RowSoon)
+			end
+		end
 	end
 	if not ends then return end
 	ends.on = look ~= nil
@@ -298,13 +336,26 @@ local function Ends(look)
 	ends:SetFrameLevel(host:GetFrameLevel() + (box[4] and 1 or 0))
 	ends:SetScale(host.EndCaps:GetEffectiveScale() / ends:GetParent():GetEffectiveScale())
 	ends:SetAlpha(host.EndCaps:GetAlpha())
+	MeasureRow(host, host.EndCaps:GetEffectiveScale())
+	local past = RightOf(host)
 	for key, side in pairs({ left = "LEFT", right = "RIGHT" }) do
 		local art = ends[key]
 		art:SetTexture(file)
 		art:SetSize(box[1], box[2])
 		art:ClearAllPoints()
-		art:SetPoint("BOTTOM" .. (key == "left" and "RIGHT" or "LEFT"), key == "left" and host or RightOf(host), "BOTTOM" .. side, (key == "left" and 1 or -1) * (box[4] or 0), -box[3] - LOW)
+		art:SetPoint("BOTTOM" .. (key == "left" and "RIGHT" or "LEFT"), key == "left" and host or past, "BOTTOM" .. side,
+			(key == "left" and 1 or -1) * ((box[4] or 0) - (past == host and row[key] or 0)), -box[3] - LOW)
 	end
+end
+-- (Only the ends, once, a frame after the last of them: the map and the cast bar have no part in it.)
+local rowWaits = false
+function RowSoon()
+	if rowWaits or not parts.ends.on then return end
+	rowWaits = true
+	C_Timer.After(0, function()
+		rowWaits = false
+		if parts.ends.on and want and not InCombatLockdown() then Ends(want) elseif want then Soon() end
+	end)
 end
 
 local picked -- (the parts let in, nil: all)
@@ -355,6 +406,7 @@ function Kit.Wear(on, key, only)
 end
 for key, look in pairs(LOOKS) do look.key = key end
 Kit.LOOKS, Kit.File, Kit.Art = LOOKS, File, Art
+Kit.row = row -- (for the tests)
 Kit.MapTaken, Kit.CastTaken = MapTaken, CastTaken -- (why it would be left alone, by the settings now: the builder page)
 -- What a test reads: the look on, its parts (.on), why one is left alone, what's moved.
 function Kit.State() return want, parts, why, spots end
