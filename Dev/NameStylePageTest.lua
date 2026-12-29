@@ -8,7 +8,7 @@
 --   5 live       a service NPC's real name: Game, then Cinematic: its icon in front, its name not moved (shots)
 --   6 icons      other players' real names with class (and role) icons in front: art, place, 150% (shots)
 --   sizes        Size and distance: each control used, then every real name near and far against the preview (PASS/FAIL)
---   crowd        Size and distance's Distance and Crowd views, Hide Blizzard's player names clicked there (PASS/FAIL), shots
+--   crowd        Size and distance's Distance and Crowd views, Blizzard's names in CineMode clicked there (PASS/FAIL), shots
 --   heads        the game's own names over heads: each unit's camera distance logged, then a shot to measure them in
 --   far          how many NPC nameplates come up at each range, 20 to 100 yards
 --   reach        (answered: 42 out, 38 back, run qcb1d) you run 80 yards from an NPC and back: where its nameplate goes and returns with the range at 100
@@ -42,7 +42,7 @@ end
 -- The page's settings: every name setting there is, the kinds' own too.
 local function Ours(key)
 	return type(key) == "string" and (key:find("^plateName") or key:find("^nameLook") or key:find("^nameService") or key:find("^nameTheme")
-		or key == "hidePlayerHeadNames")
+		or key == "hidePlayerHeadNames" or key:find("^hideHeadNames"))
 end
 local function Snap()
 	local made = {}
@@ -799,7 +799,7 @@ ns.TestKit.Define({
 				return ours, none, named
 			end
 			local function Flip()
-				for _, frame in ipairs(Shown(P).box.rows) do if frame.row.key == "hidePlayerHeadNames" then frame.control:Click() end end
+				for _, frame in ipairs(Shown(P).box.rows) do if frame.row.find == "hidePlayerHeadNames" then frame.control:Click() end end
 			end
 			for _, each in ipairs({ { "line", 5 }, { "street", 12 } }) do
 				View(each[1])
@@ -808,10 +808,10 @@ ns.TestKit.Define({
 				r:Shot(each[1] .. ", Blizzard's names showing", { behind = _G.SettingsPanel })
 				Flip()
 				ours, none, named = Count()
-				r:Verdict(ns.db.hidePlayerHeadNames == true and ours + none == each[2] and named == 0, ("%s, switch on: %d without a nameplate, %d named"):format(each[1], none, named))
-				r:Shot(each[1] .. ", the switch on", { behind = _G.SettingsPanel })
+				r:Verdict(ns.db.hidePlayerHeadNames == true and ours + none == each[2] and named == 0, ("%s, switch off: %d without a nameplate, %d named"):format(each[1], none, named))
+				r:Shot(each[1] .. ", the switch off", { behind = _G.SettingsPanel })
 				Flip()
-				r:Verdict(ns.db.hidePlayerHeadNames == false, each[1] .. ": the switch off again")
+				r:Verdict(ns.db.hidePlayerHeadNames == false, each[1] .. ": the switch on again")
 			end
 			-- (Run q77b1 passed with no figure on screen: they stood on the stage's own level, under its backdrop.)
 			local under = walk.under:GetFrameLevel()

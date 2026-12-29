@@ -484,15 +484,13 @@ end
 local function RaiseWrites(_, value)
 	return { { "plateNameCloseY", ns.DEFAULTS.plateNameCloseY + value }, { "plateNameFarY", ns.DEFAULTS.plateNameFarY + value } }
 end
--- (Nameplates & Names' own, under + More: UI/ShowHeads.lua. The same setting, where its picture is. Changed with
--- another kind shown, the picture goes to the players it's about.)
-local HEAD_NAMES = { Friends = true, GroupMembers = true, RecentAllies = true }
-local function HideHeads()
-	return Sw(nil, "Hide Blizzard's player names", true, false, { key = "hidePlayerHeadNames",
-		has = function() return GetCVar("UnitNameFriendlyPlayerName") ~= nil end, writes = function(_, value)
-			if not HEAD_NAMES[P.who] then P.who = "Friends" end
-			return { { "hidePlayerHeadNames", value } }
-		end })
+-- (Nameplates & Names' own, under + More: UI/ShowHeads.lua. The switch of the kind in the picture, the same setting:
+-- asked each time, the row is made once.)
+local function HeadNames()
+	return Sw(nil, "Blizzard's names in CineMode", true, false, { find = "hidePlayerHeadNames", start = true,
+		has = function() return GetCVar("UnitNameFriendlyPlayerName") ~= nil end,
+		now = function() return DB()[ns.HeadNameHide(P.who)] ~= true end,
+		writes = function(_, value) return { { ns.HeadNameHide(P.who), not value } } end })
 end
 -- How far off nameplates show, for the kind in the picture: the game's own two settings, players' and NPCs' (Nameplates
 -- & Names has both: UI/ShowHeads.lua). Dragged, here or by the line in the picture, only the picture follows
@@ -524,12 +522,12 @@ function ROWS.size()
 	if not FOREVER then
 		return { Percent(nil, "Far names", 50, 100, 1, { key = "plateNameFarStep", off = function() return DB().plateNameFixedSize == false end }),
 			Slide("MinPx", "Never smaller than", 6, 30, 1), Slide("MaxPx", "Never bigger than", 12, 80, 1),
-			Slide(nil, "Raise", -30, 30, 1, { key = "plateNameY" }), HideHeads(), Nav("sizeMore", "More") }
+			Slide(nil, "Raise", -30, 30, 1, { key = "plateNameY" }), HeadNames(), Nav("sizeMore", "More") }
 	end
 	return { Seg(nil, "Names are", SIZES, { key = "plateNameSizeBy", now = SizeMode, writes = ModeWrites }),
 		Slide("SizePx", "Size", 6, 80),
 		Percent(nil, "Far names", 50, 100, 1, { key = "plateNameFarStep", writes = FarWrites, has = function() return SizeMode() ~= "one" end }),
-		RANGE, HideHeads(), Nav("sizeMore", "More") }
+		RANGE, HeadNames(), Nav("sizeMore", "More") }
 end
 function ROWS.sizeMore()
 	local rows = FOREVER and { Slide("MinPx", "Never smaller than", 6, 30, 1, { has = Not(Flat) }),
@@ -1394,7 +1392,7 @@ local function Record(kit, content)
 	end
 	for _, key in ipairs({ "nameTheme", "nameThemeKept", "nameServiceShow", "nameServiceTextOwn", "nameServiceIcons", "nameServiceIconScale",
 		"nameServiceBrackets", "nameServiceBracketsWithName", "plateNameShadowX", "plateNameShadowY", "plateNameHideDelay",
-		"plateNameFadeTime", "hidePlayerHeadNames", unpack(FOREVER and { "plateNameSizeBy", "plateNameSizeFree", "plateNameFarStep", "plateNameCloseY", "plateNameFarY",
+		"plateNameFadeTime", "hidePlayerHeadNames", "hideHeadNamesEnemies", "hideHeadNamesNPCs", unpack(FOREVER and { "plateNameSizeBy", "plateNameSizeFree", "plateNameFarStep", "plateNameCloseY", "plateNameFarY",
 			"plateNameCloseSize", "plateNameFarSize" } or { "plateNameY", "plateNameFixedSize", "plateNameFarStep" }) }) do kit.RecordKey(content, key) end
 	-- (Names the Cinematic theme turned on, till 2026-12-27, go with it: back as they were, unless Show was changed since.)
 	kit.OnReset(content, function()

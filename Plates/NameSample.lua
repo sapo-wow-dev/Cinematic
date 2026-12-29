@@ -273,15 +273,19 @@ function ns.HeadNameDrawnAt(camera, yards)
 	return math.max(1, math.floor(HEAD_NAME / math.max(1, camera + yards) * high / 1440 + 0.5))
 end
 -- Whether the game draws one for a row's kind in CineMode, by your own game settings (Effects.lua's ns.UpdateCVars:
--- interactive NPCs' always off there, friendly players' with Hide Blizzard's player names on). The settings that name
+-- interactive NPCs' always off there, a kind's with its Blizzard's names in CineMode switch off). The settings that name
 -- the kind; any one on is enough.
 local HEAD_CVARS = { Friends = { "UnitNameFriendlyPlayerName" }, Enemies = { "UnitNameEnemyPlayerName" },
 	HostileNPCs = { "UnitNameHostleNPC", "UnitNameNPC" }, NeutralNPCs = { "UnitNameNPC" } }
 HEAD_CVARS.GroupMembers, HEAD_CVARS.RecentAllies, HEAD_CVARS.Target = HEAD_CVARS.Friends, HEAD_CVARS.Friends, HEAD_CVARS.HostileNPCs
 HEAD_CVARS.FriendlyNPCs, HEAD_CVARS.ServiceNPCs = HEAD_CVARS.NeutralNPCs, HEAD_CVARS.NeutralNPCs
+-- (Which of Effects.lua's names setting sets a row's are: its switch, ns.HEAD_NAME_HIDES.)
+local HEAD_SETS = { Friends = "Friends", GroupMembers = "Friends", RecentAllies = "Friends", Enemies = "Enemies",
+	NeutralNPCs = "AllNPCs", FriendlyNPCs = "AllNPCs", ServiceNPCs = "AllNPCs" }
+function ns.HeadNameHide(row) return ns.HEAD_NAME_HIDES[HEAD_SETS[row] or "HostileNPCs"] end
 function ns.HeadNameShown(row)
 	local cvars = HEAD_CVARS[row] or HEAD_CVARS.HostileNPCs
-	if cvars == HEAD_CVARS.Friends and ns.db.hidePlayerHeadNames and ns.PageOn("handleNames") and not ns.NameTabOff("Friends") then return false end
+	if ns.HeadNamesHidden(HEAD_SETS[row] or "HostileNPCs") and ns.PageOn("handleNames") then return false end
 	for _, cvar in ipairs(cvars) do
 		if tostring(ns.follow.Own(cvar)) == "1" then return true end
 	end

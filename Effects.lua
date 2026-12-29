@@ -227,6 +227,20 @@ do
 		local tab = nameTab[key]
 		return tab ~= nil and ns.db[tab] == false
 	end
+	-- Blizzard's names in CineMode (Nameplates & Names, + More): the setting that hides each of the names setting sets
+	-- (true: hidden). Interactive NPCs' are off in CineMode anyway (ns.UpdateCVars).
+	ns.HEAD_NAME_HIDES = { Friends = "hidePlayerHeadNames", FriendlyMinions = "hideHeadNamesFriendlyMinions",
+		Enemies = "hideHeadNamesEnemies", EnemyMinions = "hideHeadNamesEnemyMinions", HostileNPCs = "hideHeadNamesNPCs",
+		FriendlyNPCs = "hideHeadNamesNPCs", AllNPCs = "hideHeadNamesNPCs" }
+	-- Whether a set's are hidden by it. Not with its row's tab off: the game's own names (All NPCs': with all three's).
+	function ns.HeadNamesHidden(key)
+		local setting = ns.HEAD_NAME_HIDES[key]
+		if not (setting and ns.db[setting]) then return false end
+		if key == "AllNPCs" then
+			return not (ns.NameTabOff("HostileNPCs") and ns.NameTabOff("NeutralNPCs") and ns.NameTabOff("FriendlyNPCs"))
+		end
+		return not ns.NameTabOff(key)
+	end
 	-- The Friendly plates in dungeons and raids tab's.
 	function ns.InstancePlatesTabOff()
 		return ns.db[TAB .. "Instances"] == false
@@ -878,10 +892,9 @@ function ns.UpdateCVars(cinematic, fightStarting)
 		-- them (an innkeeper 60 yards off, 2026-11-18). Only in dungeons and
 		-- raids, plates locked, do the rows keep them up. (Past the 40 plates up
 		-- at once in a city crowd, a vendor close by has no name: the user's call.)
-		-- (Friendly players' likewise with Hide Blizzard's player names on: only the names on plates, which Name
+		-- (A kind's likewise with its Blizzard's names in CineMode switch off: only the names on plates, which Name
 		-- Style can color and size. Not with the row's tab off.)
-		local forcedOff = (set.key == "InteractiveNPCs" or set.key == "Friends" and ns.db.hidePlayerHeadNames
-			and not ns.NameTabOff("Friends")) and ns.PageOn("handleNames") and ns.PlatesForcedHere(cinematic)
+		local forcedOff = (set.key == "InteractiveNPCs" or ns.HeadNamesHidden(set.key)) and ns.PageOn("handleNames") and ns.PlatesForcedHere(cinematic)
 		-- (Nor with its row's tab off: the game's own names. Audit 2026-11-25)
 		local want
 		if set.key == "EnemiesForAll" then

@@ -914,11 +914,32 @@ local function Build(P, page)
 		line.dot:Hide()
 	end
 	if GetCVar("UnitNameFriendlyPlayerName") ~= nil then
-		local line = more:Line(L["Hide Blizzard's player names"], { dot = true, switch = { key = "hidePlayerHeadNames",
-			tip = L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] } })
-		line.switch:ClearAllPoints()
-		line.switch:SetPoint("RIGHT", -14, 0)
+		-- (Which of the game's own names over heads stay in CineMode: a switch a kind, in the game's words and order. Off
+		-- is the setting on: ns.HEAD_NAME_HIDES, Effects.lua.)
+		local ALL40 = L["Off: in CineMode, only those with a nameplate have a name. The game only gives out about 40 nameplates at once."]
+		local kinds = {
+			{ "hideHeadNamesNPCs", L["NPC names"] },
+			{ "hidePlayerHeadNames", L["Friendly players"] },
+			{ "hideHeadNamesFriendlyMinions", L["Minions"], under = L["Friendly players"] },
+			{ "hideHeadNamesEnemies", L["Enemy players"], tip = L["Enemy players who aren't flagged for PvP never have a nameplate."] },
+			{ "hideHeadNamesEnemyMinions", L["Minions"], under = L["Enemy players"] },
+		}
+		local title = L["Blizzard's names in CineMode"]
+		local line = more:Line(title, { opens = true, dot = true, value = function()
+			local hidden = 0
+			for _, kind in ipairs(kinds) do if DB()[kind[1]] == true then hidden = hidden + 1 end end
+			return hidden == 0 and L["On"] or hidden == #kinds and L["Off"] or L["Mixed"]
+		end })
 		line.dot:Hide()
+		for _, kind in ipairs(kinds) do
+			local key = kind[1]
+			local each = line.sub:Line(kind[2], { inner = kind.under ~= nil, switch = { key = key,
+				label = title .. ": " .. (kind.under and kind.under .. ", " or "") .. kind[2],
+				tip = kind.tip and ALL40 .. " " .. kind.tip or ALL40,
+				get = function() return DB()[key] ~= true end, set = function(on) DB()[key] = not on end } })
+			each.switch:ClearAllPoints()
+			each.switch:SetPoint("RIGHT", -14, 0)
+		end
 	end
 	-- (The game's own, all of them: a gold frame.)
 	local game = P.Card({ bare = true, gap = 10, when = function() return P.moreOpen and true or false end })

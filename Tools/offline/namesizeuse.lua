@@ -281,6 +281,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			UnitNameHostleNPC = "1", UnitNameNPC = "0" }
 		for key, value in pairs(heads) do cvars[key] = value end
 		local FRIENDLY = { Friends = true, GroupMembers = true, RecentAllies = true }
+		local HIDES = { "hidePlayerHeadNames", "hideHeadNamesEnemies", "hideHeadNamesNPCs" }
+		local function HideOf(who) return HIDES[FRIENDLY[who] and 1 or who == "Enemies" and 2 or 3] end
 		local own = ns.follow.Own
 		ns.follow.Own = function(cvar) return cvars[cvar] or own(cvar) end
 		local views = P.stage.walk.views
@@ -288,10 +290,10 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		local function Judge(words)
 			local reach = tonumber(cvars[FRIENDLY[P.who] and "nameplatePlayerMaxDistance" or P.who == "Enemies" and "nameplatePlayerMaxDistance" or "nameplateMaxDistance"])
 			reach = math.min(reach, 45) -- (past it the game shows none: rule forever.plate.range-stops-at-45)
-			local named = FRIENDLY[P.who] and cvars.UnitNameFriendlyPlayerName == "1" and not db.hidePlayerHeadNames
+			local named = not db[HideOf(P.who)] and (FRIENDLY[P.who] and cvars.UnitNameFriendlyPlayerName == "1"
 				or P.who == "Enemies" and cvars.UnitNameEnemyPlayerName == "1"
 				or (P.who == "HostileNPCs" or P.who == "Target") and (cvars.UnitNameHostleNPC == "1" or cvars.UnitNameNPC == "1")
-				or P.who:find("NPCs") and cvars.UnitNameNPC == "1" or false
+				or P.who:find("NPCs") and cvars.UnitNameNPC == "1") or false
 			local count, bare, wrong, last = 0, 0, nil, nil
 			for _, unit in ipairs(P.stage.units) do
 				if unit:IsShown() then
@@ -318,12 +320,13 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		for _, row in ipairs(P.MAIN) do
 			for _, reach in ipairs({ 10, 25, 40, 60, 85, 100 }) do
 				for _, on in ipairs({ "1", "0" }) do
-					for _, hide in ipairs({ false, true }) do
+					for _, hide in ipairs({ false, true, "others" }) do -- (others: every kind's but this one's)
 						for _, street in ipairs({ false, true }) do
 							P.who, P.street = row, street and row:find("NPC") == nil and row ~= "Target"
 							cvars.nameplatePlayerMaxDistance, cvars.nameplateMaxDistance = tostring(reach), tostring(reach)
 							for _, key in ipairs({ "UnitNameFriendlyPlayerName", "UnitNameEnemyPlayerName", "UnitNameHostleNPC", "UnitNameNPC" }) do cvars[key] = on end
-							db.hidePlayerHeadNames = hide
+							for _, key in ipairs(HIDES) do db[key] = hide == "others" end
+							db[HideOf(row)] = hide == true
 							for _, camera in ipairs({ 0, 4, 15 }) do
 								P.cam = camera
 								P.DrawStage()
@@ -350,6 +353,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			end
 		end
 		cvars.nameplatePlayerMaxDistance, cvars.nameplateMaxDistance, P.cam, db.hidePlayerHeadNames = "40", "60", 4, false
+		for _, key in ipairs(HIDES) do db[key] = false end
 		for _, key in ipairs({ "UnitNameFriendlyPlayerName", "UnitNameEnemyPlayerName", "UnitNameHostleNPC", "UnitNameNPC" }) do cvars[key] = "1" end
 		-- By its own clicks: from an NPC, Crowd goes to players; an NPC picked goes back to Distance; the switch.
 		P.who = "HostileNPCs"
@@ -359,12 +363,25 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Check(not P.stage.units[1].tag:IsShown() and not P.stage.units[1].size:IsShown(), "Crowd: no yards under them")
 		View("line")
 		Check(not P.street and P.stage.units[1].tag:IsShown(), "Distance again")
-		P.who = "NeutralNPCs"
-		Row("size", "Hide Blizzard's player names").control:Click()
-		Check(db.hidePlayerHeadNames == true and P.who == "Friends", "the switch clicked: on, and the picture goes to players", P.who)
-		Check(P.stage.units[5].none and P.stage.units[5].sample.text:GetText() == "" and P.stage.units[5].size:GetText() == "" and P.stage.walk.words:GetText() == "Hidden", "on: the far player has no name", P.stage.units[5].size:GetText())
-		ns.Studio.Undo()
-		Check(db.hidePlayerHeadNames == false and P.stage.units[5].sample.text:GetText() ~= "", "Undo: off, the name back")
+		-- (The switch is the kind's in the picture, and its alone; the picture stays with it.)
+		for _, who in ipairs({ "NeutralNPCs", "HostileNPCs", "Enemies", "Friends", "GroupMembers" }) do
+			-- (Another kind picked with the page up: the switch is that one's at once.)
+			P.chosen = true
+			P.Go({ t = "size", r = "all" })
+			P.who = who
+			P.Draw()
+			Flush(SettingsPanel, 0.05)
+			local switch
+			for _, page in pairs(P.pages) do
+				if page:IsShown() then for _, f in ipairs(page.box.rows) do if f:IsShown() and f.row.l == "Blizzard's names in CineMode" then switch = f end end end
+			end
+			switch.control:Click()
+			for _, key in ipairs(HIDES) do Check(db[key] == (key == HideOf(who)), who .. ", the switch clicked off: its own setting alone", key) end
+			Check(P.who == who, "and the picture stays", P.who)
+			Check(P.stage.units[5].none and P.stage.units[5].sample.text:GetText() == "" and P.stage.units[5].size:GetText() == "" and P.stage.walk.words:GetText() == "Hidden", who .. ", off: the far one has no name", P.stage.units[5].size:GetText())
+			ns.Studio.Undo()
+			Check(db[HideOf(who)] == false and P.stage.units[5].sample.text:GetText() ~= "", who .. ", Undo: on, the name back")
+		end
 		-- Nameplate range, by the row's slider and by the line itself: only the picture follows a drag, the game's setting is
 		-- written once, let go. Players' and NPCs' are two; Undo and Reset page put yours back; not in a fight.
 		do
@@ -457,6 +474,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			Page("size")
 		end
 		-- (The names part left to the game: the switch holds nothing there.)
+		P.chosen = nil
 		db.hidePlayerHeadNames, db.handleNames = true, false
 		Check(ns.HeadNameShown("Friends"), "the names part off: the switch hides nothing")
 		db.hidePlayerHeadNames, db.handleNames = false, true
@@ -472,8 +490,10 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Check(clicks[1] == true and clicks[3] == true, "the first page: every name clicks")
 		P.SetStreet(false)
 		-- /cine find still goes where it did.
-		local entry = ns.FindEntryOf("hidePlayerHeadNames")
-		Check(entry and entry.page.name == "Nameplates & Names", "/cine find hidePlayerHeadNames: + More, as before", entry and entry.page.name)
+		for _, key in ipairs({ "hidePlayerHeadNames", "hideHeadNamesFriendlyMinions", "hideHeadNamesEnemies", "hideHeadNamesEnemyMinions", "hideHeadNamesNPCs" }) do
+			local entry = ns.FindEntryOf(key)
+			Check(entry and entry.page.name == "Nameplates & Names", "/cine find " .. key .. ": + More", entry and entry.page.name)
+		end
 		Page("size")
 	end
 	-- Off: the preview gives way to the note, and other pages are as high as they were.

@@ -463,64 +463,77 @@ ns.TestKit.Define({
 			r:Log(("Name Style off: nameplateMinScale %s, nameplateMaxScale %s"):format(tostring(GetCVar("nameplateMinScale")), tostring(GetCVar("nameplateMaxScale"))))
 			r:Shot("Name Style off: the game's text, sizes by distance")
 		end },
-		-- (Hide Blizzard's player names, 2026-12-28: only names of ours on friendly players in CineMode, the game's back
-		-- with CineMode off or the switch off. Its hold in every state: Tools/offline/nevernamesmatrix.lua.
+		-- (Blizzard's names in CineMode, Friendly players off (the one switch Hide Blizzard's player names till 2026-12-29): only names of ours on friendly players in CineMode, the game's back
+		-- with CineMode off or the switch on. Its hold in every state: Tools/offline/nevernamesmatrix.lua.
 		-- Anywhere, no players needed: run qf0d9 waited for a crowd in Elwynn and was stopped with nothing checked.)
-		{ key = "hide", title = "Hide Blizzard's player names, anywhere",
-			proven = "playernames qf6d4: 1, 0 with the switch on, 1 with CineMode off, back to 1 with it off; the switch in view, over nothing", run = function(r)
-			r:Set("hidePlayerHeadNames", false)
-			if not Dress(r) then return end
-			local HEADS = "UnitNameFriendlyPlayerName"
-			local function Heads(want, words)
-				r:Sleep(3)
-				r:Verdict(GetCVar(HEADS) == want, ("%s: the game's friendly player names are %s, wanted %s"):format(words, tostring(GetCVar(HEADS)), want))
+		{ key = "hide", title = "Blizzard's names in CineMode: each switch", run = function(r)
+			-- (setting, the game's settings it holds off, the rows that keep them up otherwise)
+			local KINDS = { { "hideHeadNamesNPCs", { "UnitNameNPC" }, { "HostileNPCs", "NeutralNPCs", "FriendlyNPCs" } },
+				{ "hidePlayerHeadNames", { "UnitNameFriendlyPlayerName" }, { "Friends" } },
+				{ "hideHeadNamesFriendlyMinions", { "UnitNameFriendlyMinionName" }, { "FriendlyMinions" } },
+				{ "hideHeadNamesEnemies", { "UnitNameEnemyPlayerName" }, { "Enemies" } },
+				{ "hideHeadNamesEnemyMinions", { "UnitNameEnemyMinionName" }, { "EnemyMinions" } } }
+			for _, key in ipairs({ "followEnemyNames", "followEnemyPlates", "followFriendlyNPCNames", "followFriendlyNPCs" }) do r:Set(key, false) end
+			r:Set("nameAlwaysAllNames", true)
+			for _, kind in ipairs(KINDS) do
+				r:Set(kind[1], false)
+				for _, row in ipairs(kind[3]) do r:Set("nameAlways" .. row, true) end
 			end
-			local function Page()
+			if not Dress(r) then return end
+			r:Sleep(3)
+			-- (Yours with CineMode off is what each has to be left at: read, not taken for on.)
+			local yours, tried = {}, 0
+			for i, kind in ipairs(KINDS) do yours[i] = tostring(ns.follow.Own(kind[2][1])) end
+			r:Log("yours: " .. table.concat(yours, " "))
+			local function Holds(off, words)
+				r:Sleep(3)
+				for i, kind in ipairs(KINDS) do
+					local now, want = tostring(GetCVar(kind[2][1])), off[i] and "0" or yours[i]
+					r:Verdict(now == want, ("%s: %s is %s, wanted %s"):format(words, kind[2][1], now, want))
+				end
+			end
+			local function Page(key)
 				ns.OpenOptions("Nameplates")
 				r:Sleep(1.2)
 				local P = ns.showPages.Nameplates
 				if not r:Verdict(ns.PageOnScreen("Nameplates") and P.canvas:GetEffectiveAlpha() > 0.9, "the page is on screen") then return nil end
 				local before = ns.findSettledAt
-				ns.FindSetting("hidePlayerHeadNames") -- (the player's way there: + More opens, scrolled to it; up to 3 s)
+				ns.FindSetting(key) -- (the player's way there: + More and the list open, scrolled to it; up to 3 s)
 				for _ = 1, 50 do
 					if ns.findSettledAt ~= before then break end
 					r:Sleep(0.1)
 				end
 				r:Sleep(0.3)
-				local switch = P.controls.hidePlayerHeadNames
-				if not r:Verdict(switch ~= nil and switch:IsVisible(), "/cine find hidePlayerHeadNames: + More open, the switch there") then return nil end
-				local scroll, middle = P.content:GetParent(), Steps.Num(select(2, switch:GetCenter()))
-				if not ns.noRealLayout and scroll and scroll.GetBottom and middle then
-					local low, high = Steps.Num(scroll:GetBottom()) or 0, Steps.Num(scroll:GetTop()) or 0
-					-- (Offline the page's contents stay put as it scrolls: what they haven't moved is added.)
-					middle = middle + (Steps.Num(scroll:GetVerticalScroll()) or 0) - ((Steps.Num(P.content:GetTop()) or high) - high)
-					r:Verdict(middle > low and middle < high, ("and scrolled into view: at %.0f, the page from %.0f to %.0f, scrolled %.0f of %.0f")
-						:format(middle, low, high, Steps.Num(scroll:GetVerticalScroll()) or -1, Steps.Num(scroll:GetVerticalScrollRange()) or -1))
-				end
+				local switch = P.controls[key]
+				if not r:Verdict(switch ~= nil and switch:IsVisible(), "/cine find " .. key .. ": the list open, the switch there") then return nil end
 				return P, switch
 			end
-			Heads("1", "switch off")
-			local _, switch = Page()
-			if not switch then return end
-			local over = r:Overlaps(switch, ns.showPages.Nameplates.content)
-			r:Verdict(#over == 0, "the switch covers nothing" .. (#over > 0 and ": " .. table.concat(over, ", ") or ""))
-			switch:Click()
-			r:Verdict(ns.db.hidePlayerHeadNames == true, "a click turns it on")
-			r:Shot("+ More, the switch on", { behind = SettingsPanel })
-			ns.TestKit.CloseSettings()
-			Heads("0", "switch on")
+			Holds({}, "all on")
+			for i, kind in ipairs(KINDS) do
+				if yours[i] ~= "0" then tried = tried + 1 end
+				local P, switch = Page(kind[1])
+				if not switch then return end
+				local over = r:Overlaps(switch, P.content)
+				r:Verdict(#over == 0, kind[1] .. ": the switch covers nothing" .. (#over > 0 and ": " .. table.concat(over, ", ") or ""))
+				switch:Click()
+				r:Verdict(ns.db[kind[1]] == true, kind[1] .. ": a click turns it off")
+				if i == 2 then r:Shot("the list open, Friendly players off", { behind = SettingsPanel }) end
+				ns.TestKit.CloseSettings()
+				Holds({ [i] = true }, kind[1] .. " alone off")
+				ns.db[kind[1]] = false
+				ns.BumpSettings()
+			end
+			r:Verdict(tried > 0, tried .. " of 5 kinds on in your game, so their switch was seen working")
+			for _, kind in ipairs(KINDS) do r:Set(kind[1], true) end
+			ns.BumpSettings()
+			local all = { true, true, true, true, true }
+			Holds(all, "all off")
 			if not Steps.Cine(r, false) then return end
-			Heads("1", "CineMode off, switch on")
+			Holds({}, "CineMode off, all off")
 			if not Steps.Cine(r, true) then return end
-			Heads("0", "CineMode on again")
-			local _, again = Page()
-			if not again then return end
-			again:Click()
-			r:Verdict(not ns.db.hidePlayerHeadNames, "a click turns it off")
-			ns.TestKit.CloseSettings()
-			Heads("1", "switch off again")
+			Holds(all, "CineMode on again")
 		end },
-		{ key = "street", title = "Hide Blizzard's player names, in a crowd", gameOnly = "needs real players' nameplates",
+		{ key = "street", title = "Blizzard's names in CineMode: Friendly players off, in a crowd", gameOnly = "needs real players' nameplates",
 			proven = "playernames qf6d4: 31 names of ours before and with it on, no blue name in the shot", run = function(r)
 			r:Set("hidePlayerHeadNames", false)
 			if not Ready(r) then return r:Skip("no crowd to read") end

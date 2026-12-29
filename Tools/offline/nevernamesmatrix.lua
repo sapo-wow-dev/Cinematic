@@ -15,6 +15,8 @@ local db = ns.db
 for _, key in ipairs({ "followEnemyPlates", "followFriendlyPlates", "followFriendlyNPCs", "followEnemyNames",
 	"followFriendlyNames", "followFriendlyNPCNames" }) do db[key] = false end
 db.nameAlwaysAllNames, db.handleNames = true, true
+-- (An Always here is the player's own, not one moved from the old nearby line, which keeps no names up: 94ae6702.)
+db.plateNearWasMobs, db.plateNearWasPlayers = false, false
 ns.FightLingering = function() return false end
 ns.IsPvPFlagged = function() return false end
 ns.InPvPFight = function() return false end
@@ -24,7 +26,13 @@ ns.PlateSuffix = function() return place end
 local held
 local apply = ns.ApplyCVarSet
 ns.ApplyCVarSet = function(set, want) if set.key then held[set.key] = want and "off" or "left" end end
-local KINDS = { "Enemies", "EnemyMinions", "Friends" }
+-- (AllNPCs: the game's All NPCs, all three NPC rows set alike.)
+local KINDS = { "Enemies", "EnemyMinions", "Friends", "FriendlyMinions", "HostileNPCs", "AllNPCs" }
+-- (Each kind's Blizzard's names in CineMode switch: the setting that hides them. Two kinds may share one.)
+local HIDES = { Enemies = "hideHeadNamesEnemies", EnemyMinions = "hideHeadNamesEnemyMinions", Friends = "hidePlayerHeadNames",
+	FriendlyMinions = "hideHeadNamesFriendlyMinions", HostileNPCs = "hideHeadNamesNPCs", AllNPCs = "hideHeadNamesNPCs" }
+local PLATES = { HostileNPCs = { "EnemyNPCs", "EnemyMinor" }, AllNPCs = { "EnemyNPCs", "NeutralNPCs", "FriendlyNPCs" } }
+local NAMES = { AllNPCs = { "HostileNPCs", "NeutralNPCs", "FriendlyNPCs" } }
 local function Row(prefix, kind, how)
 	for key in pairs(ns.DEFAULTS) do
 		if key:find("^" .. prefix .. "%a+" .. kind .. "$") then db[key] = false end
@@ -43,24 +51,25 @@ dofile("Tools/offline/matrix.lua").Run({
 		{ "cine", { "on", "off" } },
 		{ "place", { "world", "BGs", "Instances" } },
 		{ "fight", { "no", "yes" } },
-		{ "hide", { "no", "yes" } }, -- (Hide Blizzard's player names, 2026-12-28)
+		{ "hide", { "no", "yes", "others" } }, -- (its Blizzard's names in CineMode switch off, or every other kind's)
 	},
 	cell = function(c)
 		now = now + 10
 		held = {}
 		fight, place = c.fight == "yes", c.place ~= "world" and c.place or nil
 		db.handlePlates = c.page == "on"
-		db.hidePlayerHeadNames = c.hide == "yes"
-		Row("name", c.kind, c.names)
-		Row("plate", c.kind, c.plates)
+		for _, key in pairs(HIDES) do db[key] = c.hide == "others" end
+		db[HIDES[c.kind]] = c.hide == "yes"
+		for _, kind in ipairs(NAMES[c.kind] or { c.kind }) do Row("name", kind, c.names) end
+		for _, kind in ipairs(PLATES[c.kind] or { c.kind }) do Row("plate", kind, c.plates) end
 		if ns.BumpSettings then ns.BumpSettings() end
 		ns.UpdateCVars(c.cine == "on", fight)
 		return held[c.kind] or "?"
 	end,
 	expect = function(c)
 		if c.cine == "off" then return "left" end
-		-- (Friendly players' go wherever CineMode has their plates; in dungeons and raids, where it can't, they stay.)
-		if c.hide == "yes" and c.kind == "Friends" and c.place ~= "Instances" then return "off" end
+		-- (They go wherever CineMode has the plates; in dungeons and raids, where it can't, they stay.)
+		if c.hide == "yes" and c.place ~= "Instances" then return "off" end
 		if c.names == "always" or (c.names == "fights" and c.fight == "yes") then return "left" end
 		-- (Hidden: off, but where their plates are up and the names past plate range stay with them: every kind but
 		-- enemy players, and theirs too in dungeons and raids, where nothing holds the names on the plates.)
