@@ -1,0 +1,5 @@
+# addon-kit miss, format 1
+fix 967d9761
+test Tools/offline/daylightuiown.lua
+addon DaylightUI
+what DaylightUI 3.4's healer mana list stayed on screen in CineMode, and its boss frames, boss warnings, boss timeline and battle res icon had no row (bug B307)
