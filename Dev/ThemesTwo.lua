@@ -146,10 +146,14 @@ end
 ns.ThemesTwoLay = Lay
 
 local pool, panel = {}, nil
--- Your player frame wearing the saved theme (nil: none, everything of ours hidden).
-function ns.ApplyThemesTwo()
+-- Your player frame wearing the saved theme (nil: none, everything of ours hidden). pick: the Style page's Class set in its
+-- place (ClassSet.lua): { key =, parts = { player =, ... }, others =, rares =, still = }.
+function ns.ApplyThemesTwo(pick)
 	local saved = Saved()
-	local theme = saved.theme and BY_KEY[saved.theme]
+	local key, parts = saved.theme, pick and pick.parts
+	if pick then key = pick.key end
+	local theme = key and BY_KEY[key]
+	local yours = not parts or parts.player
 	local holder = _G.PlayerFrame and _G.PlayerFrame.PlayerFrameContainer
 	if not holder then return false, "no PlayerFrameContainer" end
 	local whole = theme and theme.whole
@@ -159,10 +163,12 @@ function ns.ApplyThemesTwo()
 		ns.ThemesTwoEvoker, ns.ThemesTwoMonk, ns.ThemesTwoDeathKnight, ns.ThemesTwoDemonHunter }) do if other ~= whole then other.Wear(false) end end
 	local ok, why = true, nil
 	-- (A class's look goes on your target, focus, pet and party too; Honor has its own for them, so these go off first.)
-	ns.ThemesTwoTargets.Wear(whole ~= nil and whole ~= ns.ThemesTwoHonor, theme and theme.key)
-	if whole then ok, why = whole.Wear(true) end
+	local class = whole ~= nil and whole ~= ns.ThemesTwoHonor
+	ns.ThemesTwoTargets.Wear(class, theme and theme.key, parts, pick)
+	if class then whole.Still(pick and pick.still) end
+	if whole and not yours then whole.Wear(false) elseif whole then ok, why = whole.Wear(true) end
 	-- (And the rest of the screen: the minimap, the zone's bar, the cast bar, the ends of bar 1. Not Honor's: it has its own.)
-	ns.ThemesTwoKit.Wear(ok and whole ~= nil and whole ~= ns.ThemesTwoHonor, theme and theme.key)
+	ns.ThemesTwoKit.Wear(ok and class, theme and theme.key, parts)
 	if whole then theme = nil end -- (no crest, no panel)
 	if not ok then return false, why end
 	if not theme and #pool == 0 then return true end
@@ -185,7 +191,7 @@ local login = CreateFrame("Frame")
 login:RegisterEvent("PLAYER_LOGIN")
 login:SetScript("OnEvent", function(self)
 	self:UnregisterAllEvents()
-	if CinematicDB.devThemesTwo and CinematicDB.devThemesTwo.theme then ns.ApplyThemesTwo() end
+	ns.ApplyClassSet(true)
 end)
 
 -- The page (the Dev hub): a small player frame per theme, a click puts it on your real one at once; under them the
@@ -309,7 +315,7 @@ function ns.CreateThemesTwoPage(kit)
 		end
 		local function Pick(theme)
 			Saved().theme = theme and theme.key or nil
-			ns.ApplyThemesTwo()
+			ns.ApplyClassSet(true) -- (None: the Style page's Class set again, if that's on)
 			Refresh()
 			kit.FitContentHeight(content) -- (the sliders came or went: they hung past its bottom, q30d7)
 		end

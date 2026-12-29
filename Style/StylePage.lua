@@ -14,7 +14,7 @@ if not (K and Studio and Studio.frames and Studio.frames.general and ns.StyleThe
 local L, C = ns.L, Studio.C
 local LOOK, Same = ns.LOOK_C, K.Same
 local WIDTH, GAP = K.WIDTH, 8
-local STAGE, STAGE_LOW = 322, 146 -- (the first view's, and the pages' under it)
+local STAGE, STAGE_LOW, STAGE_SET = 322, 146, 268 -- (the first view's, the pages' under it, the theme builder's)
 local STRIP, LINE, ROW = 98, 36, 28
 local HALF = math.floor(WIDTH / 2) -- (two columns)
 local HIGH = 536 -- (all of it: to the window's bottom, no scroll bar)
@@ -112,6 +112,8 @@ local function Differs(part) -- (from the theme's: settings of its own, or a pla
 		or part.reach == "Plates" and (Set("plateTheme") or "main") ~= "main"
 end
 local function Own(part) return Set(REACH .. part.reach) == false or Differs(part) end
+-- (P.sets: the Class and Basic sets, Dev/StyleBuilder.lua; without it the themes are the strip, as ever.)
+local function Takes(part) return P.sets ~= nil and P.sets.Takes(part) end -- (Class is on: it says what this part shows)
 local State
 local function AllOf(part, found) if State(part) ~= "theme" then found.own = true end end
 local found = {}
@@ -121,6 +123,7 @@ function State(part)
 		Into(part, AllOf, found)
 		return found.own and "own" or "theme"
 	end
+	if Takes(part) then return P.sets.State(part) end
 	if part.kind == "names" then return Set("plateNameStyle") ~= false and ns.NameThemePicked() or nil end
 	local on = (not part.switch or Set(part.switch) ~= false) and (not part.switch2 or Set(part.switch2) ~= false)
 	if part.kind == 2 then return on and "on" or "off" end
@@ -134,7 +137,8 @@ local function Grey(part) return part.group == "Interface" and ns.MasterOff(part
 -- What a choice writes, onto writes.
 local Choose
 local function ChooseOf(part, value, writes) if State(part) ~= value then Choose(part, value, writes) end end
-function Choose(part, value, writes)
+function Choose(part, value, writes, plain)
+	if not plain and Takes(part) then return P.sets.Choose(part, value, writes) end
 	if part.all then
 		Into(part, ChooseOf, value, writes)
 		return writes
@@ -205,7 +209,7 @@ end
 -- Every part that can follow the theme, on it: a group's, or all (Interface's not while its switch is off).
 local function Follows(part, group)
 	return part.reach and (part.kind == 3 or part.kind == 1) and (not group or part.group == group) and Here(part)
-		and (part.group ~= "Interface" or Interface())
+		and (part.group ~= "Interface" or Interface()) and not (Takes(part) and not P.sets.Covers(part))
 end
 local function AllToTheme(group)
 	Edited()
@@ -230,6 +234,7 @@ end
 local function PickTheme(key)
 	if not ns.StyleThemeOutOfFights() then return end
 	local writes = ns.StyleThemeWrites(key, Held())
+	if writes and P.sets then P.sets.Basic(key, writes) end
 	if writes then Write(L["Theme"], writes) end
 end
 P.Pick, P.PickTheme, P.AllToTheme = Pick, PickTheme, AllToTheme
@@ -244,7 +249,10 @@ local LOW = { unit = { 105, 40, 150, 60 }, prd = { 304, 40, 150, 25 }, raid = { 
 local CELL_W, CAP = 197, 34
 local CELLS = { unit = { 7, 10, 146 }, prd = { 206, 10, 146 }, raid = { 405, 10, 146 },
 	action = { 7, 164, 124 }, plate = { 206, 164, 124 }, name = { 405, 164, 124 } }
-local function Spot(id) return (P.view == "home" and BIG or LOW)[id] end
+-- (The theme builder's: Basic's samples a little larger, no name; Class draws its own.)
+local WIDE = { unit = { 105, 74, 184, 110 }, prd = { 304, 74, 184, 40 }, raid = { 503, 74, 184, 110 }, action = { 205, 200, 184, 60 }, plate = { 407, 200, 190, 84 } }
+local SPOTS = { home = BIG, more = LOW, basic = WIDE, class = {} }
+local function Spot(id) return SPOTS[P.view][id] end
 local MAKE = {}
 function MAKE.unit(box)
 	local sample = ns.MakeUnitFrameSample(box, "PLAYER")
@@ -358,16 +366,26 @@ local function MakePiece(id)
 		if on then ns.RoundBox(cell.back, gold and { 1, 0.82, 0, 0.14 } or { 1, 1, 1, 0.05 }, { 0, 0, 0, 0 }, 10) end
 		cell.back:SetShown(on)
 	end
-	over:SetScript("OnEnter", function(self) if P.view == "home" then cell.Glow(true) else self.lit:Show() end end)
+	over:SetScript("OnEnter", function(self)
+		if P.view == "home" then cell.Glow(true) else self.lit:Show() end
+		if P.view == "basic" then P.sets.Point(PART_OF[id].id) end
+	end)
 	over:SetScript("OnLeave", function(self)
 		self.lit:Hide()
 		cell.Glow(false)
+		if P.view == "basic" then P.sets.Point() end
 	end)
-	over:SetScript("OnClick", function() ns.OpenOptions(PART_OF[id].page) end)
+	over:SetScript("OnClick", function()
+		if P.view == "basic" then return P.sets.Flip(PART_OF[id]) end
+		ns.OpenOptions(PART_OF[id].page)
+	end)
 	C.Tip(over, L[PART_OF[id].id])
 	local piece = { id = id, box = box, sample = sample, over = over, cell = cell }
 	function piece.Draw()
 		local spot = Spot(id)
+		box:SetShown(spot ~= nil)
+		over:SetShown(spot ~= nil)
+		if not spot then return end
 		box:ClearAllPoints()
 		box:SetPoint("CENTER", P.stage, "TOPLEFT", spot[1], -spot[2])
 		box:SetSize(spot[3], spot[4])
@@ -377,6 +395,11 @@ local function MakePiece(id)
 			over:SetPoint("BOTTOMRIGHT", cell, 0, CAP)
 		else
 			over:SetAllPoints(box)
+		end
+		if P.sets then
+			local class = P.sets.Piece(id, box) -- (the class's in its place)
+			sample:SetShown(not class)
+			if class then return end
 		end
 		local w, h = Dress()
 		if not w then return end
@@ -452,8 +475,9 @@ local function MakeThemeCard(strip, i)
 	C.Tip(card, function(self) return self.theme.name .. (self.theme.tip and "\n" .. self.theme.tip or "") end)
 	return card
 end
+local function List() return P.sets and P.sets.List() or ns.StyleThemeList(true) end
 function P.DrawStrip(again)
-	local list = ns.StyleThemeList(true)
+	local list = List()
 	P.from = math.max(1, math.min(P.from or 1, math.max(1, #list - SHOWN + 1)))
 	for i, card in ipairs(P.cards) do
 		local theme = list[P.from + i - 1]
@@ -490,7 +514,7 @@ local function Along(by)
 end
 -- The strip at the theme in use.
 local function ToPicked()
-	for i, theme in ipairs(ns.StyleThemeList(true)) do
+	for i, theme in ipairs(List()) do
 		if theme.key == (Set("styleTheme") or "game") then P.from = math.max(1, i - SHOWN + 1) end
 	end
 end
@@ -505,6 +529,7 @@ ns.OnLanguage(function()
 	NAME = { { "game", L["Game"] }, { "cinematic", L["Cinematic"] } }
 end)
 local function Options(part)
+	if Takes(part) and not P.sets.Covers(part) then return { OWN[2], OWN[3] } end
 	if part.kind == 3 then return OWN elseif part.kind == 2 then return OFF elseif part.kind == 1 then return THEME end
 	NAME[3] = ns.NameThemeYours() and { "yours", L["Yours"] } or nil
 	return NAME
@@ -647,7 +672,9 @@ local function Paint(row)
 	local part, state = row.part, State(row.part)
 	local words = L["Off"] -- (names neither, their switch off on their own page)
 	for _, option in ipairs(Options(part)) do if option[1] == state then words = option[2] end end
-	row.pick:Say(words, state ~= Options(part)[1][1] and not (part.kind == "names" and state == "cinematic"), 112)
+	local own = state ~= Options(part)[1][1] and not (part.kind == "names" and state == "cinematic")
+	if Takes(part) then own = state == "own" end
+	row.pick:Say(words, own, 112)
 	FitName(row.name, row.middle and P.stack and CELL_W - 8 or row.room - row.pick:GetWidth())
 	row.open:SetWidth(math.max(1, row.name:GetStringWidth()))
 	if row.middle and not P.stack then -- (under a sample: the two of them in its middle)
@@ -828,6 +855,7 @@ function PAGES.home()
 		for _, piece in ipairs(P.pieces) do if piece.row then Paint(piece.row) end end
 		P.turn.switch:SetValue(Interface())
 		P.turn:SetShown(not Interface())
+		if P.sets then P.sets.DrawCards() end
 	end
 	return page
 end
@@ -1020,12 +1048,17 @@ function PAGES.more()
 end
 -- The stage and what's under it as the view has them.
 local function Layout()
-	local home = P.view == "home"
-	P.stage:SetHeight(home and STAGE or STAGE_LOW)
-	P.strip:SetShown(home)
+	local home, set = P.view == "home", P.view == "class" or P.view == "basic"
+	P.stage:SetHeight(home and STAGE or set and STAGE_SET or STAGE_LOW)
+	P.strip:SetShown(P.view == "basic" or home and not P.sets)
 	P.caps:SetShown(home)
-	P.under:SetHeight(HIGH - P.stage:GetHeight() - GAP - (home and STRIP + GAP or 0))
-	P.under:SetPoint("TOPLEFT", home and P.strip or P.stage, "BOTTOMLEFT", 0, -GAP)
+	if P.sets then P.sets.Layout() end
+	P.under:SetHeight(HIGH - P.stage:GetHeight() - GAP - ((home or set) and STRIP + GAP or 0))
+	P.under:SetPoint("TOPLEFT", (home or set) and P.strip or P.stage, "BOTTOMLEFT", 0, -GAP)
+	if P.path ~= P.view then -- (the path on top: Style > Class)
+		P.path = P.view
+		if P.sets then ns.PaintPagePath() end
+	end
 end
 function P.Go(name)
 	CloseMenu()
@@ -1036,14 +1069,24 @@ end
 -- Everything again, as it is now. under: only the page under the stage changed.
 function P.Draw(under)
 	if P.held or not (P.under and P.under:IsVisible()) then return end
+	if P.sets then P.sets.Check() end
 	Layout()
 	local page = P.pages[P.view] or PAGES[P.view]()
 	P.pages[P.view] = page
 	for _, each in pairs(P.pages) do each:SetShown(each == page) end
 	page:Refresh()
 	if under == true then return end
-	if P.view == "home" then P.DrawStrip() end
+	if P.strip:IsShown() then P.DrawStrip() end
 	P.DrawStage()
+end
+-- What the sets' file draws and writes with (Dev/StyleBuilder.lua).
+P.kit = { PAGES = PAGES, Word = Word, OpenMenu = OpenMenu, FitName = FitName, Write = Write, Held = Held, DrawCard = DrawCard, Get = Set, Differs = Differs,
+	Edited = Edited, Choose = Choose, State = State, Here = Here, REACH = REACH, STRIP = STRIP, CARD_W = CARD_W, SHOWN = SHOWN, WIDTH = WIDTH, GAP = GAP, ICONS = ICONS }
+-- Mouse button 4 on a view of ours: the first one before the page you came from (UI/PageBack.lua).
+function ns.PageInnerBack()
+	if not (P.root and P.root:IsVisible()) or P.view == "home" then return false end
+	P.Go("home")
+	return true
 end
 
 -- The search and /cine find: each part and shared setting by its words, wherever the page is. ------------------
@@ -1081,6 +1124,7 @@ local function MakeStands()
 			return P.fineRows[row]
 		end)
 	end
+	if P.sets then P.sets.Stands(Stand) end
 end
 
 -- The page itself -----------------------------------------------------------------------------------------
@@ -1156,6 +1200,7 @@ function ns.CreateGeneralStylePanel(kit)
 			return b
 		end
 		P.back, P.on = Arrow("<", "LEFT", -SHOWN), Arrow(">", "RIGHT", SHOWN)
+		if P.sets then P.sets.Make() end
 		local under = CreateFrame("Frame", nil, root)
 		under:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, -GAP)
 		under:SetSize(WIDTH, LINE)
@@ -1197,6 +1242,7 @@ function ns.CreateGeneralStylePanel(kit)
 				end
 			end
 			db.styleGeneral, db.plateNameStyle, db.nameTheme = base.styleGeneral, base.plateNameStyle, base.nameTheme
+			if P.sets then P.sets.Reset(db, base) end
 			ns.StyleTurnedOn()
 			Frame().refresh()
 		end)
@@ -1218,6 +1264,10 @@ function ns.CreateGeneralStylePanel(kit)
 		end, content))
 	end
 	ns.LazyPageBody(canvas, PAGE, MakeBody)
+	function canvas.innerStep()
+		local words = P.root and P.root:IsVisible() and P.sets and P.sets.Title()
+		if words then return words, function() P.Go("home") end end
+	end
 	canvas.hubTabs = { { name = PAGE, icon = "Interface\\Icons\\INV_Misc_Gear_08", label = "Style", noSwitch = true } }
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, PAGE, L["Style"])

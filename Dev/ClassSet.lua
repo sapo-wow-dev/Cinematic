@@ -1,0 +1,171 @@
+-- The Style page's sets (the user, 2026-12-29; Tools/theme-sets-plan.md): the 13 class looks are the Class set, every other theme the
+-- Basic set, or the game's look. This file: the settings, what they come to, and the class look put on or off as they change.
+-- The page itself: StyleBuilder.lua. The looks: ThemesTwo*.lua.
+--
+-- One set at a time. Class on: the style theme is The game's under it, so what Class has no art for wears the game's look, unless it's
+-- your own. A part of yours (its Style page on) is never worn over. Basic's theme is kept beside (styleBasicTheme) for the way back.
+-- "auto" is saved as that, never the class it finds: one profile, every character in its own class.
+-- A new part: one row in PARTS, and what dresses it asks for it by its id (ns.ApplyThemesTwo's parts).
+--
+-- Cost: at login, and one short look a frame after settings changed (a dozen settings, one text); nothing is put on unless it came
+-- out different. Off: nothing listens for anything in the game.
+-- Dev copy only (CinematicDev.toc) until the release it goes in.
+local _, ns = ...
+
+local Set = {}
+ns.ClassSet = Set
+
+-- id: as ns.ApplyThemesTwo has it. own: the page switch that makes it yours. row: the Style page's sample it goes with.
+local PARTS = {
+	{ id = "player", key = "styleClassPlayer", name = "Player", own = "ufStyle", row = "Unit Frames" },
+	{ id = "target", key = "styleClassTarget", name = "Target & Focus", own = "ufStyle", row = "Unit Frames" },
+	{ id = "pet", key = "styleClassPet", name = "Pet", own = "ufStyle", row = "Unit Frames" },
+	{ id = "party", key = "styleClassParty", name = "Party", own = "ufStyle", row = "Unit Frames" },
+	{ id = "minimap", key = "styleClassMinimap", name = "Minimap" }, -- (its own and the cast bar's: ThemesTwoKit.lua asks)
+	{ id = "cast", key = "styleClassCast", name = "Cast Bar" },
+	{ id = "bar", key = "styleClassBars", name = "Action Bars", own = "abStyle", row = "Action Bars" },
+}
+Set.PARTS = PARTS
+-- The strip's order; "auto" goes before them.
+Set.CLASSES = { "warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid", "deathknight", "monk", "demonhunter", "evoker" }
+local KNOWN, NAMES = {}, {}
+for _, key in ipairs(Set.CLASSES) do KNOWN[key] = true end
+for _, theme in ipairs(ns.THEMES_TWO) do NAMES[theme.key] = theme.name end
+
+local DEFAULTS = {
+	styleClassOn = false, styleClassTheme = "auto",
+	styleClassMoves = true, styleClassOthers = "class", styleClassRares = "dragon", -- (or "mine", both)
+	styleBasicTheme = "", styleBasicPages = "", -- (Basic's last theme; the pages The game's look turned off, on again with it)
+}
+for _, part in ipairs(PARTS) do DEFAULTS[part.key] = true end
+for key, value in pairs(DEFAULTS) do ns.DEFAULTS[key] = value end
+Set.DEFAULTS = DEFAULTS
+
+local function Get(key)
+	local value = ns.db and ns.db[key]
+	if value == nil then value = DEFAULTS[key] end
+	return value
+end
+Set.Get = Get
+
+local own -- (your class: the same all session)
+function Set.Yours()
+	if not own then
+		local _, class = UnitClass("player")
+		own = class and KNOWN[class:lower()] and class:lower() or nil
+	end
+	return own or "warrior"
+end
+-- A theme's class: "auto" yours, one it doesn't know too (a word from a share code).
+function Set.ClassOf(theme) return KNOWN[theme] and theme or Set.Yours() end
+function Set.NameOf(theme) return KNOWN[theme] and ns.L[NAMES[theme]] or ns.L["Auto"] end
+function Set.On() return Get("styleClassOn") == true and ns.StyleOn(nil) end
+-- Which of the three is on.
+function Set.Now()
+	if Get("styleClassOn") == true then return "class" end
+	return (ns.db.styleTheme or "game") == "game" and "game" or "basic"
+end
+-- What it comes to now, for ns.ApplyThemesTwo.
+function Set.Pick()
+	local pick = { parts = {} }
+	if not Set.On() then return pick end
+	pick.key = Set.ClassOf(Get("styleClassTheme"))
+	pick.others, pick.rares, pick.still = Get("styleClassOthers"), Get("styleClassRares"), not Get("styleClassMoves")
+	for _, part in ipairs(PARTS) do
+		pick.parts[part.id] = Get(part.key) and not (part.own and ns.StyleOn(part.own)) and true or false
+	end
+	return pick
+end
+
+-- Put on, if it came out different from what's on (or always). The Dev page's pick goes over it.
+local worn = ""
+local fight = CreateFrame("Frame")
+local function Sign(pick)
+	local sign = ("%s %s %s %s"):format(tostring(pick.key), tostring(pick.others), tostring(pick.rares), tostring(pick.still))
+	for _, part in ipairs(PARTS) do sign = sign .. (pick.parts[part.id] and "1" or "0") end
+	return sign
+end
+function ns.ApplyClassSet(always)
+	if not ns.db then return end
+	local pick = Set.Pick()
+	local sign = Sign(pick)
+	if sign == worn and not always then return end
+	if not always and InCombatLockdown() then return fight:RegisterEvent("PLAYER_REGEN_ENABLED") end
+	worn = sign
+	local dev = CinematicDB.devThemesTwo
+	if dev and dev.theme then return ns.ApplyThemesTwo() end
+	-- (None at login: nothing of ours was ever put on.)
+	if pick.key or Set.dressed then
+		Set.dressed = true
+		return ns.ApplyThemesTwo(pick)
+	end
+end
+fight:SetScript("OnEvent", function(self)
+	self:UnregisterAllEvents()
+	ns.ApplyClassSet()
+end)
+local waiting = false
+local function Later()
+	waiting = false
+	ns.ApplyClassSet()
+end
+ns.Listen("SETTINGS_CHANGED", function()
+	if waiting or not ns.db then return end
+	waiting = true
+	C_Timer.After(0, Later)
+end)
+
+-- A set picked, onto writes ({ { key, value } ... }, one step of Undo): what goes with the theme's own. was: the settings before.
+-- (Pages at the game's look go off with it, ns.SettleStyleToGame: the ones no theme turns on again are kept by name.)
+local function Pages()
+	local list = {}
+	for _, switch in ipairs(ns.STYLE_GAME_OFF) do if ns.db[switch] == true then list[#list + 1] = switch end end
+	return table.concat(list, " ")
+end
+function Set.Writes(set, theme, writes)
+	local now, taken = Set.Now(), {}
+	for _, each in ipairs(writes) do taken[each[1]] = each end
+	local function Put(key, value)
+		if taken[key] then taken[key][2] = value else writes[#writes + 1] = { key, value } end
+	end
+	if set ~= "basic" and now == "basic" then
+		Put("styleBasicTheme", ns.db.styleTheme)
+		Put("styleBasicPages", Pages())
+	elseif set == "basic" then
+		Put("styleBasicTheme", theme)
+		if now ~= "basic" then
+			local was = " " .. Get("styleBasicPages") .. " "
+			for _, switch in ipairs(ns.STYLE_GAME_OFF) do
+				local part = ns.ThemePartOf(switch) -- (one turned off or made yours since: left so)
+				if was:find(" " .. switch .. " ", 1, true) and not (part and ns.db["styleThemeReach" .. part] == false) then Put(switch, true) end
+			end
+		end
+	end
+	Put("styleClassOn", set == "class")
+	return writes
+end
+-- (A theme put on elsewhere, Your themes, a demo, the game's too: Class goes off with it, and what's kept to put back has it.)
+ns.Module("style", function()
+	local Apply, Snapshot = ns.ApplyStyleTheme, ns.StyleSnapshot
+	function ns.StyleSnapshot()
+		local kept = Snapshot()
+		kept.styleClassOn = Get("styleClassOn")
+		return kept
+	end
+	function ns.ApplyStyleTheme(...)
+		local done = Apply(...)
+		if done and ns.db.styleClassOn then
+			ns.db.styleClassOn = false
+			ns.BumpSettings()
+		end
+		return done
+	end
+end)
+-- (The Dev page's pick is over everything: gone with a set picked on the Style page.)
+function Set.ClearDev()
+	local dev = CinematicDB.devThemesTwo
+	if not (dev and dev.theme) then return end
+	dev.theme = nil
+	worn = "" -- (so what's picked goes on, whatever it was before)
+	Set.dressed = true
+end

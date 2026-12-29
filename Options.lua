@@ -4947,7 +4947,7 @@ function menu.MakePageBar(parent, box, opts)
 		crumb.gap = parent:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 		crumb.gap:SetText(">")
 		crumb:SetScript("OnEnter", function(self)
-			if self.step and (self.step.open or self.step.hub) then self.text:SetTextColor(1, 1, 1) end
+			if self.step and (self.step.open or self.step.hub or self.step.run) then self.text:SetTextColor(1, 1, 1) end
 		end)
 		crumb:SetScript("OnLeave", function(self)
 			local c = self.color or GOLD
@@ -4956,7 +4956,9 @@ function menu.MakePageBar(parent, box, opts)
 		crumb:SetScript("OnClick", function(self)
 			local step = self.step
 			if not step then return end
-			if step.hub then
+			if step.run then
+				step.run()
+			elseif step.hub then
 				ns.OpenFirstTabs(step.hub.tiles[1]) -- (its main page, as its left list line)
 			elseif step.back and ns.ShowHubTab then
 				ns.ShowHubTab(step.back)
@@ -4977,7 +4979,7 @@ function menu.MakePageBar(parent, box, opts)
 			local crumb = Crumb(i)
 			crumb.step = step
 			crumb.text:SetText(step.text)
-			local link = step.open ~= nil or step.hub ~= nil
+			local link = step.open ~= nil or step.hub ~= nil or step.run ~= nil
 			crumb.color = step.here and WHITE or link and GOLD or DIM
 			crumb.text:SetTextColor(crumb.color[1], crumb.color[2], crumb.color[3])
 			crumb:EnableMouse(link)
@@ -6578,6 +6580,15 @@ do
 		-- (On the hub's own page, its step is the last: "Cinematic > Visions", no "> General", 2026-12-26.)
 		local own = tile and tile == hub.tiles[1]
 		steps[#steps + 1] = { text = L[hub.label or hub.name], hub = tile and not own and hub or nil, here = own or nil }
+		-- (A view inside the hub's own page, Style's theme builder: its step after the page's, that one back to it.)
+		local inner = own and tile.canvas and tile.canvas.innerStep
+		local view, back
+		if inner then view, back = inner() end
+		if view then
+			local step = steps[#steps]
+			step.here, step.run = nil, back
+			steps[#steps + 1] = { text = view, here = true }
+		end
 		if tile and not own then
 			local text = L[tile.label or tile.english]
 			-- (A page opened from a band's own page, Scripts from Auto Cams: that band's step, back to it.)
@@ -6960,6 +6971,12 @@ do
 		return tile ~= nil and tile.canvas ~= nil
 	end
 	-- The hub page on screen now, by its name; nil with none (UI/PageBack.lua).
+	-- (The path on top, written again: a page's own view changed, canvas.innerStep.)
+	function ns.PaintPagePath()
+		for _, hub in ipairs(HUBS) do
+			if hub.bar and hub.current and hub.current.canvas:IsVisible() then hub.bar.Paint() end
+		end
+	end
 	function ns.HubPageNow()
 		for _, hub in ipairs(HUBS) do
 			local tile = hub.current

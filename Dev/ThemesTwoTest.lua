@@ -1432,13 +1432,121 @@ local function IconsAndSelf(r)
 	if _G.SettingsPanel then _G.SettingsPanel:Hide() end
 end
 
+-- The Style page's Class and Basic sets (StyleBuilder.lua, ClassSet.lua): the three cards, each part off and on by its own line with the
+-- game's frames read after each, the rules, standing still, then Basic and The game's, all by the page's own buttons.
+local function Sets(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local P, Set, Targets, Kit, Panel = ns.stylePage, ns.ClassSet, ns.ThemesTwoTargets, ns.ThemesTwoKit, _G.SettingsPanel
+	if not (P and P.sets) then return r:Fail("the sets aren't on the Style page") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	for key, value in pairs(Set.DEFAULTS) do r:Set(key, value) end
+	for _, key in ipairs({ "ufStyle", "abStyle", "minimapStyle", "plateCastOn_PLAYER" }) do if ns.DEFAULTS[key] ~= nil then r:Set(key, false) end end
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyStyleTheme("codex", true)
+	ns.ApplyClassSet(true) -- (your own pick off: q23df's first shot still had it)
+	local function Both() return UnitIsUnit("target", "player") and UnitIsUnit("focus", "player") end
+	if not Both() then r:WaitFor("Target and focus yourself", { check = Both, buttons = { { kind = "targetfocus" } } }) end
+	pcall(ns.OpenOptions, "Style General")
+	r:Sleep(1)
+	if not (P.root and P.root:IsVisible()) then return r:Fail("the Style page didn't open") end
+	P.Go("home")
+	r:Shot("the three cards", { behind = Panel })
+	local S, cards = P.sets, P.sets.list
+	local began = debugprofilestop()
+	cards[2]:Click()
+	r:Log(("Class clicked: its builder made and the look put on in %.1f ms"):format(debugprofilestop() - began))
+	r:Sleep(1)
+	r:Verdict(P.view == "class" and Set.On(), "Class: on, its builder open")
+	local page, class = P.pages.class, Set.Yours()
+	for _, row in ipairs(page.rows) do r:Verdict(row.switch.value == true, row.id .. ": its switch is on as the page opens") end
+	local whole
+	for _, theme in ipairs(ns.THEMES_TWO) do if theme.key == class then whole = theme.whole end end
+	r:Shot("the Class builder", { behind = Panel })
+	local cut = select(1, ns.PageLayoutFindings(P.root))
+	r:Verdict(#(cut or {}) == 0, "no words cut" .. (cut and #cut > 0 and ": " .. table.concat(cut, ", ") or ""))
+	-- (Each part as it is on your screen: ours on, and what our kit says of its four.)
+	local function Worn(id)
+		local _, parts, why = Kit.State()
+		if id == "player" then return select(2, whole.State()) and true or false end
+		if id == "target" then return Targets.State("target") ~= nil and Targets.State("focus") ~= nil end
+		if id == "pet" or id == "party" then return nil end -- (none out: the offline checks have them)
+		local key = id == "minimap" and "ring" or id == "bar" and "ends" or id
+		return parts[key] ~= nil and parts[key].on and true or false, why[key]
+	end
+	for i, part in ipairs(Set.PARTS) do
+		local was, said = Worn(part.id)
+		page.rows[i]:Click()
+		r:Sleep(0.3)
+		local off = Worn(part.id)
+		page.rows[i].switch:Click()
+		r:Sleep(0.3)
+		local on = Worn(part.id)
+		if was == nil then r:Log(part.id .. ": none out, only its line tried")
+		elseif not was and (part.id == "player" or part.id == "target") then r:Fail(part.id .. ": the class's frame isn't on it")
+		elseif not was then r:Log(("%s: not worn here (%s)"):format(part.id, tostring(said)))
+		else r:Verdict(off == false and on == true, part.id .. ": its line takes it off your screen and puts it on again") end
+		r:Verdict(Set.Get(part.key) == true, part.id .. ": its switch is on again")
+	end
+	page.rows[2]:Click()
+	page.rows[5]:Click()
+	r:Sleep(0.5)
+	r:Shot("Target and Minimap off: the game's in the picture", { behind = Panel })
+	page.rows[2]:Click()
+	page.rows[5]:Click()
+	page.rares:GetScript("OnEnter")(page.rares)
+	r:Sleep(0.3)
+	r:Shot("Rares & Elites pointed at: the dragon", { behind = Panel })
+	page.rares:GetScript("OnLeave")(page.rares)
+	S.tiles[4]:GetScript("OnEnter")(S.tiles[4])
+	r:Sleep(0.3)
+	r:Shot("the Hunter pointed at", { behind = Panel })
+	S.tiles[4]:GetScript("OnLeave")(S.tiles[4])
+	began = debugprofilestop()
+	for _ = 1, 9 do S.on:Click() end
+	r:Log(("the strip to its end, nine classes drawn: %.1f ms"):format(debugprofilestop() - began))
+	r:Sleep(0.5)
+	r:Shot("the strip's end", { behind = Panel })
+	-- Standing still: nothing plays, each sheet on its first picture (the shot shows it whole or not).
+	local mine = whole.State()
+	local function Playing()
+		local n = 0
+		for _, one in ipairs(mine.burning or {}) do if one[1]:IsPlaying() then n = n + 1 end end
+		return n
+	end
+	local all = #(mine.burning or {})
+	r:Verdict(Playing() == all, ("Animation on: all of it plays (%d of %d)"):format(Playing(), all))
+	page.moves:Click()
+	r:Sleep(0.3)
+	r:Verdict(Playing() == 0, "Animation off: nothing plays")
+	ns.TestKit.CloseSettings()
+	r:Sleep(0.5)
+	r:Shot("your frame, standing still", { behind = _G.PlayerFrame, pad = 60 })
+	r:Shot("the whole screen, Class on")
+	pcall(ns.OpenOptions, "Style General")
+	r:Sleep(0.5)
+	r:Verdict(P.view == "home", "opened again: the first view")
+	r:Shot("the cards, Class on", { behind = Panel })
+	cards[3]:Click()
+	r:Sleep(1)
+	r:Verdict(P.view == "basic" and not Set.On() and ns.db.styleTheme == "codex" and not select(2, whole.State()), "Basic: its own theme again, the class's off")
+	r:Shot("the Basic builder", { behind = Panel })
+	r:Verdict(ns.SettingsPageBack() and P.view == "home", "mouse button 4's way back: the first view")
+	cards[1]:Click()
+	r:Sleep(0.5)
+	r:Verdict(Set.Now() == "game" and P.view == "home" and Targets.State("target") == nil and Kit.State() == nil, "The game's: nothing of ours left on")
+	ns.TestKit.CloseSettings()
+	r:Sleep(0.5)
+	r:Shot("the whole screen, The game's")
+end
+
 ns.TestKit.Define({
 	name = "themestwo",
 	key = "themesTwoTest",
 	title = "Themes 2.0 art",
 	gamepad = false,
 	about = "the crests drawn on a board and on your player frame, screenshots, nothing to do",
-	files = { "Camera/ShoulderCam.lua", "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoPanels.lua", "Dev/ThemesTwoKit.lua", "Dev/ThemesTwoTest.lua" },
+	files = { "Camera/ShoulderCam.lua", "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoPanels.lua", "Dev/ThemesTwoKit.lua", "Dev/ClassSet.lua", "Dev/StyleBuilder.lua", "Style/StylePage.lua", "Dev/ThemesTwoTest.lua" },
 	context = function()
 		return ("Themes 2.0: %d looks, style theme %s"):format(#ns.THEMES_TWO, tostring(ns.db.styleTheme))
 	end,
@@ -1447,7 +1555,7 @@ ns.TestKit.Define({
 		local said = {}
 		if extra.kept then
 			CinematicDB.devThemesTwo = type(extra.kept.was) == "table" and extra.kept.was or nil
-			ns.ApplyThemesTwo()
+			ns.ApplyClassSet(true)
 			said[#said + 1] = "your Themes 2.0 choice"
 		end
 		if type(extra.portraits) == "table" then
@@ -1922,6 +2030,7 @@ ns.TestKit.Define({
 		{ key = "evokermoves", gameOnly = "the stand-in plays no animations", title = "the Evoker's embers and gems", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "evoker", ns.ThemesTwoEvoker, { 4.2 }) end },
 		{ key = "monkmoves", gameOnly = "the stand-in plays no animations", title = "the Monk's mist, feathers and tassels", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "monk", ns.ThemesTwoMonk, { 4.4, 6.5 }) end },
 		{ key = "demonhuntermoves", gameOnly = "the stand-in plays no animations", title = "the Demon Hunter's fire and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "demonhunter", ns.ThemesTwoDemonHunter, { 2.1, 2.9 }) end },
+		{ key = "sets", gameOnly = "needs the game's own frames and its settings window", title = "the Style page's Class and Basic sets", run = Sets },
 		{ key = "warrior", title = "Warrior on your player frame", proven = "qb5f2 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "warrior", ns.ThemesTwoWarrior)
 			AtTheTop(r, ns.ThemesTwoWarrior)

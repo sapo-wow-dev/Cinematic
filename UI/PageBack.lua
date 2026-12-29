@@ -68,7 +68,9 @@ end
 
 -- One page back; false with none.
 function ns.SettingsPageBack()
-	if #trail < 2 or InCombatLockdown() then return false end
+	if InCombatLockdown() then return false end
+	if ns.PageInnerBack and ns.PageInnerBack() then return true end -- (a view inside the page: back to the page first)
+	if #trail < 2 then return false end
 	trail[#trail] = nil
 	Open(trail[#trail])
 	return true

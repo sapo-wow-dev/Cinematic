@@ -805,6 +805,7 @@ local function Pieces(f, pieces)
 			for j = 3, #round do
 				local step = round[j]
 				local kind = STEPS[step[1]]
+				if step[1] == "flip" then texture.sheet = true end
 				local move = group:CreateAnimation(kind[1])
 				move:SetStartDelay(step[2])
 				move:SetDuration(step[3])
@@ -851,6 +852,7 @@ local function Burn(f, moves)
 			flip:SetFlipBookFrames(32)
 			flip:SetFlipBookFrameWidth(0)
 			flip:SetFlipBookFrameHeight(0)
+			flame.sheet = true
 		end
 		if one[5] then Bit(f, one[5], Piece(f), group) end
 		f.flames[i], f.burning[#f.burning + 1] = flame, { group, one[4] or 0 }
@@ -860,10 +862,26 @@ local function Burn(f, moves)
 		Bit(f, one, bit, group)
 		f.burning[#f.burning + 1] = { group, one[9] }
 	end
-	local function Play() for _, one in ipairs(f.burning) do one[1]:Play(false, one[2]) end end
+	local still = false
+	local function Play()
+		if still then return end
+		for _, one in ipairs(f.burning) do one[1]:Play(false, one[2]) end
+	end
+	local function Rest() for _, one in ipairs(f.burning) do one[1]:Stop() end end
 	f.Burn = Play
+	-- (Animation off: each piece as it stands before it moves, the first of a sheet's 32 pictures.)
+	function f.Still(on)
+		on = on and true or false
+		if on == still then return end
+		still = on
+		Rest()
+		for _, flame in ipairs(f.flames) do
+			if flame.sheet then flame:SetTexCoord(0, on and 1 / 8 or 1, 0, on and 1 / 4 or 1) end
+		end
+		if f:IsVisible() then Play() end
+	end
 	f:SetScript("OnShow", Play)
-	f:SetScript("OnHide", function() for _, one in ipairs(f.burning) do one[1]:Stop() end end)
+	f:SetScript("OnHide", Rest)
 	if f:IsVisible() then Play() end
 end
 
@@ -931,7 +949,7 @@ end
 
 -- One class's frame: Preview(on) the page's small one, Wear(on) your real one, State() what a test reads.
 local function Make(look)
-	local Theme, own, wearing = {}, nil, false
+	local Theme, own, wearing, still = {}, nil, false, false
 	if PIECES[look.key] then look.moves = { flames = {}, bits = {}, pieces = PIECES[look.key] } end
 
 	-- (Numbers that never change, your face; the whole picture fits the tile.)
@@ -985,6 +1003,7 @@ local function Make(look)
 			own = { key = look.key, host = host, f = Draw(look, host), events = CreateFrame("Frame") }
 			own.events:SetScript("OnEvent", OnEvent)
 			host:HookScript("OnShow", Refresh)
+			if still and own.f.Still then own.f.Still(true) end
 		end
 		wearing = on
 		own.f:SetShown(on)
@@ -1000,6 +1019,12 @@ local function Make(look)
 		end
 		Refresh()
 		return true
+	end
+
+	-- (The Class set's Animation, off: nothing of it moves, worn now or later.)
+	function Theme.Still(on)
+		still = on and true or false
+		if own and own.f.Still then own.f.Still(still) end
 	end
 
 	Theme.FitName = FitName -- (the test's long name)
@@ -1061,6 +1086,10 @@ local aims, aiming, flipped = {}, false, {}
 -- class at the lower left; still. Media/make_little_art.py. Raid-style party frames are left alone.
 local KINDS = { pet = {}, party = {}, tot = { quiet = true }, partypet = { quiet = true, bare = true, scale = 0.5 } }
 local little, mine = {}, nil -- (little: look -> its small one; mine: the look picked)
+-- (The Class set's, nil for all of it: which frames wear one, by part; others, rares "mine": the look you picked there too.)
+local wants, rules
+local PART = { focus = "target", tot = "target", self = "target", partypet = "party" } -- (the others by their own name)
+local function Wanted(kind) return not wants or wants[PART[kind] or kind] and true or false end
 local function Little(look)
 	local file = (look.creature and "Creature" or look.holes:gsub("Holes$", "")) .. "Little"
 	return {
@@ -1080,6 +1109,7 @@ local function LookOf(unit, o)
 	if pretend ~= nil then return BY_CLASS[pretend] or CREATURES[pretend] end
 	local player, guid = UnitIsPlayer(unit), UnitGUID(unit)
 	if Plain(player) and player or Plain(guid) and guid:find("^Player%-") then
+		if rules and rules.others == "mine" then return mine end
 		local _, class = UnitClass(unit)
 		return Plain(class) and BY_CLASS[class] or nil
 	end
@@ -1090,7 +1120,8 @@ local function LookOf(unit, o)
 	end
 	local rank = UnitClassification(unit)
 	if not Plain(rank) then return nil end
-	return not KINDS[o.key] and rank ~= "normal" and CREATURES[rank] or mine, true -- (trivial, minus: as a normal one)
+	local dragon = not KINDS[o.key] and rank ~= "normal" and not (rules and rules.rares == "mine")
+	return dragon and CREATURES[rank] or mine, true -- (trivial, minus: as a normal one)
 end
 -- A name in its side's color on a class's frame, a soft dark behind it (red on the Druid's bark couldn't be read, qc92c); a plain one in gold, nothing
 -- behind it. Dark right to its ends: a long name's first and last letters were lost on the art (the user, 2026-12-29). As wide as the name's room, not the name: a name's width can be secret. Made at the first colored name.
@@ -1127,7 +1158,7 @@ local function Dress(f, unit, own)
 	f.level:SetShown(not skull)
 end
 local function Aim(o)
-	if not (aiming and o.host:IsVisible()) then return end -- (shown again: OnShow brings it up to date)
+	if not (aiming and o.on and o.host:IsVisible()) then return end -- (shown again: OnShow brings it up to date)
 	local unit, kind = Unit(o), KINDS[o.key]
 	if not UnitExists(unit) then return end
 	local look, creature = LookOf(unit, o)
@@ -1183,9 +1214,9 @@ local function OnAim(events, event, arg)
 end
 -- (The game sends no events for a target's target: a look 5 times a second while one is up, as Honor's.)
 local function Look(o)
-	if o.looks or not (aiming and o.host:IsVisible()) then return end
+	if o.looks or not (aiming and o.on and o.host:IsVisible()) then return end
 	o.looks = C_Timer.NewTicker(0.2, function()
-		if not (aiming and o.host:IsVisible()) then
+		if not (aiming and o.on and o.host:IsVisible()) then
 			o.looks:Cancel()
 			o.looks = nil
 		elseif o.f and UnitExists(Unit(o)) then
@@ -1237,9 +1268,18 @@ local function PutOn(id, key, host)
 	if key == "tot" then Look(o) end
 	return o
 end
+local function TakeOff(o)
+	if not (o and o.on) then return end
+	o.events:UnregisterAllEvents()
+	if o.f then
+		o.f:Hide()
+		Honor.PARTS[o.key](o.host, false)
+	end
+	o.look, o.f, o.on, o.listens = nil, nil, false, nil
+end
 local function Members()
 	local members = _G.PartyFrame and _G.PartyFrame.PartyMemberFramePool
-	if not members or ns.RaidStyleParty and ns.RaidStyleParty() then return end
+	if not (members and Wanted("party")) or ns.RaidStyleParty and ns.RaidStyleParty() then return end
 	for host in members:EnumerateActive() do
 		PutOn(host, "party", host)
 		if host.PetFrame then PutOn(host.PetFrame, "partypet", host.PetFrame) end
@@ -1249,7 +1289,7 @@ end
 -- calls this as it comes up): dressed as your target frame would be with you in it, on a box where the game's frame round that art is.
 -- (It listens only while it's up.)
 local function DressSelf()
-	local stand = aiming and ns.ShoulderSelfTargetFrame and ns.ShoulderSelfTargetFrame()
+	local stand = aiming and Wanted("self") and ns.ShoulderSelfTargetFrame and ns.ShoulderSelfTargetFrame()
 	if not (stand and stand:IsShown()) then return end
 	local o = aims.self
 	if o then return PutOn("self", "self", o.host) end
@@ -1269,37 +1309,54 @@ end
 ns.DressSelfTarget = DressSelf
 local roster = CreateFrame("Frame")
 roster:SetScript("OnEvent", Members)
--- (key: the look you picked, your pet's too.)
-function Targets.Wear(on, key)
-	on = on and true or false
+-- (key: the look you picked, your pet's too. parts, says: the Class set's own, { target =, pet =, party = } and { others =, rares = }: nil, all of it.)
+function Targets.Wear(on, key, parts, says)
+	on = on and (not parts or parts.target or parts.pet or parts.party) and true or false
 	local look = on and key and BY_CLASS[key:upper()] or nil
-	local other = look ~= mine
-	mine = look
-	if on == aiming then
-		if on and other then for _, o in pairs(aims) do Aim(o) end end -- (your pet's, and a creature's on the rest)
-		return
+	local other = look ~= mine or (rules and rules.others) ~= (says and says.others) or (rules and rules.rares) ~= (says and says.rares)
+	mine, wants, rules, aiming = look, parts, says, on
+	if not (on and Wanted("party")) then roster:UnregisterEvent("GROUP_ROSTER_UPDATE") end
+	for _, o in pairs(aims) do
+		if not (on and Wanted(o.key)) then TakeOff(o)
+		elseif other and o.on then Aim(o) end -- (your pet's, and a creature's on the rest)
 	end
-	aiming = on
-	if on then
+	if not on then return end
+	if Wanted("target") then
 		for id, host in pairs({ target = _G.TargetFrame, focus = _G.FocusFrame }) do
 			if host.TargetFrameContainer then PutOn(id, id, host) end
 			if host.totFrame then PutOn(id == "target" and "tot" or "focustot", "tot", host.totFrame) end
 		end
-		if _G.PetFrame and _G.PetPortrait then PutOn("pet", "pet", _G.PetFrame) end
-		Members()
 		DressSelf()
+	end
+	if Wanted("pet") and _G.PetFrame and _G.PetPortrait then PutOn("pet", "pet", _G.PetFrame) end
+	if Wanted("party") then
+		Members()
 		roster:RegisterEvent("GROUP_ROSTER_UPDATE")
-		return
 	end
-	roster:UnregisterEvent("GROUP_ROSTER_UPDATE")
-	for _, o in pairs(aims) do
-		o.events:UnregisterAllEvents()
-		if o.f then
-			o.f:Hide()
-			Honor.PARTS[o.key](o.host, false)
+end
+-- One for a page: kind "own", "target" or "little", key a class, or a creature's rank (a target's). On a box of the page's, the game's
+-- frame's size; made once for each and kept, the one before put away. Who's in it is the page's to say.
+function ns.ClassSample(host, kind, key)
+	host.made = host.made or {}
+	local f = host.made[kind .. key]
+	if host.up and host.up ~= f then host.up:Hide() end
+	if not f then
+		local look = BY_CLASS[key:upper()] or CREATURES[key]
+		if kind == "little" then
+			little[look] = little[look] or Little(look)
+			look = little[look]
+		elseif kind == "target" then
+			flipped[look] = flipped[look] or look.creature and look or Flip(look)
+			look = flipped[look]
 		end
-		o.look, o.f, o.on, o.listens = nil, nil, false, nil
+		f = Draw(look, host, kind == "little" and KINDS.pet or nil)
+		f.Fit, f.FitName, f.Named = Fit, FitName, Named
+		host.made[kind .. key] = f
 	end
+	host.up = f
+	f:Show()
+	Fit(f)
+	return f
 end
 -- What a test reads: a frame's own, whether they're on, its record; and one class or rank on every target (false: none, nil: their own), a side.
 Targets.PutOn = PutOn -- (a test's stand-ins: its own id, a kind, a frame with a unit)

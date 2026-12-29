@@ -305,17 +305,19 @@ local function Ends(look)
 	end
 end
 
+local picked -- (the parts let in, nil: all)
 local function Dress()
 	local function Part(name, taken, dress)
 		why[name] = want and taken or nil
 		dress(want and not taken and want or nil)
 	end
-	local map = want and MapTaken()
+	local function Off(part) return picked and not picked[part] and "it's off" or nil end
+	local map = want and (Off("minimap") or MapTaken())
 	Part("ring", map, Ring)
 	Part("zone", map or want and ZoneTaken() or nil, Zone)
 	Corners(parts.ring ~= nil and parts.ring.on and parts.ring.square)
-	Part("cast", want and CastTaken(), Cast)
-	Part("ends", want and EndsTaken(), Ends)
+	Part("cast", want and (Off("cast") or CastTaken()), Cast)
+	Part("ends", want and (Off("bar") or EndsTaken()), Ends)
 end
 -- (The action bar is locked in fights: then all of it waits for the end.)
 local after = CreateFrame("Frame")
@@ -336,17 +338,21 @@ function Soon() -- (the game laid a part out again: after it's done, once)
 end
 
 local follows = false
-function Kit.Wear(on, key)
+-- (only: the Class set's parts, { minimap =, cast =, bar = }; nil, all.)
+function Kit.Wear(on, key, only)
+	on = on and (not only or only.minimap or only.cast or only.bar) and true or false
+	picked = only
 	if on and not follows and ns.RefreshMinimapStyle then -- (our Minimap page: the map made square, round again)
 		follows = true
 		hooksecurefunc(ns, "RefreshMinimapStyle", Soon)
 	end
 	local look = on and LOOKS[key] or nil
-	if look then look.key = key end
 	if look == want and not look then return end
 	want = look
 	Now()
 end
+for key, look in pairs(LOOKS) do look.key = key end
 Kit.LOOKS, Kit.File = LOOKS, File
+Kit.MapTaken, Kit.CastTaken = MapTaken, CastTaken -- (why it would be left alone, by the settings now: the builder page)
 -- What a test reads: the look on, its parts (.on), why one is left alone, what's moved.
 function Kit.State() return want, parts, why, spots end

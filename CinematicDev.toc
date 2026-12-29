@@ -402,6 +402,8 @@ Dev\ThemesTwoHonor.lua
 Dev\ThemesTwoWarrior.lua
 Dev\ThemesTwoKit.lua
 Dev\ThemesTwo.lua
+Dev\ClassSet.lua
+Dev\StyleBuilder.lua
 Dev\MinimapTiles.lua
 Dev\MinimapCopy.lua
 Dev\MinimapCopyTest.lua

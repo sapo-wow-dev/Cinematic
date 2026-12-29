@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Style: Class and Basic themes</title>
+<meta name="claude:search" content="A clickable mock of a game addon's Style page with three choices, The game's, Class and Basic. Class and Basic open a theme builder: a live picture of the player's screen, a strip of themes, a switch per part and, for Class, rules for animation, other players and elites. Dark game options window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONT*/
+:root{color-scheme:dark;--raised:#1c1c1f;--edge:#575759;--gold:#ffd100;--soft:#c7c7c7;--green:#3b9150}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0c0d10;color:#eee;font:16px/1.45 MarcellusHere,Georgia,serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+[hidden]{display:none!important}
+.page{max-width:945px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;align-items:center;margin-bottom:14px}
+h1{font-weight:400;font-size:28px;line-height:1.1;margin:0;flex:1}
+#again{border:1px solid var(--edge);border-radius:8px;padding:8px 14px;background:var(--raised)}
+.note{color:var(--soft);font-size:14px}
+#fit{position:relative;overflow:hidden}
+#win{width:913px;height:725px;position:relative;transform-origin:0 0;font-size:13px;line-height:1.25;border:3px solid #6b5227;border-radius:6px;background:linear-gradient(#17120d,#121113 30%,#131316);user-select:none}
+.top{height:24px;text-align:center;color:var(--gold);line-height:24px;border-bottom:1px solid #4a381c}
+.gt{position:absolute;left:24px;top:39px;display:flex;gap:6px}
+.gt span{width:76px;height:27px;border:1px solid #57431f;border-bottom:0;border-radius:6px 6px 0 0;display:grid;place-items:center;font-size:12px;color:var(--gold)}
+.gt span+span{width:90px;color:#fff;background:#1a1613}
+.search{position:absolute;right:14px;top:36px;width:354px;height:19px;border:1px solid #6b5a38;border-radius:4px;font-size:11px;color:#777;padding:2px 20px}
+.body{position:absolute;left:10px;right:12px;top:66px;bottom:38px;border:1px solid #4a381c;border-radius:3px}
+.list{position:absolute;left:0;top:0;bottom:0;width:199px;border-right:1px solid #4a381c;padding:9px 0 0 36px;line-height:22px}
+.list div{padding-left:10px}.list .g{color:var(--gold);padding:0}.list .on{background:linear-gradient(90deg,transparent,#5c4a0c 60%,transparent)}
+.close{position:absolute;right:14px;bottom:9px;width:92px;height:20px;border:1px solid #6b5227;border-radius:3px;background:linear-gradient(#8e1010,#4e0505);color:var(--gold);text-align:center;line-height:18px}
+.pg{position:absolute;left:222px;top:0;bottom:0;width:612px}
+.crumb{height:50px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #55524c;color:var(--gold);padding-left:8px}.crumb span{color:#fff}
+.pb{border:1px solid #6b5227;border-radius:3px;width:28px;height:22px;text-align:center;color:var(--gold);background:#1a1613}.pb:hover{background:#2c2418}
+#stage{margin-top:12px;position:relative;border:1.5px solid #2b3134;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse 60% 80% at 50% 42%,#2c3b44,#1b2226 66%,#161a1d)}
+.cell{position:absolute;width:197px;border-radius:10px;display:flex;flex-direction:column;align-items:center}
+.cell:hover{background:#ffffff0b}
+.cell .pc{flex:1;width:100%;display:grid;place-items:center;line-height:0}
+.cap{display:flex;align-items:center;gap:7px;height:36px;white-space:nowrap}
+.cap .nm{font-size:13.5px;height:auto;flex:none;padding:4px 0}
+.cap .pick,.fr .pick{border:1px solid #57575c;background:#0f0f1299;height:24px;border-radius:12px;padding:0 9px;color:var(--soft)}
+.cap .pick.ch,.fr .pick.ch{color:#fff;border-color:#a9a9ae}.cap .pick:hover,.cap .pick.open,.fr .pick:hover,.fr .pick.open{color:var(--gold);border-color:var(--gold)}
+#stage .pc.mini{position:absolute;transform:translate(-50%,-50%)}
+#power2{position:absolute;right:14px;bottom:7px;display:flex;align-items:center;gap:8px;color:var(--gold);font-size:13px}
+#stage img{display:block}
+#stage .nmp{line-height:1.1;white-space:nowrap;text-align:center;padding:2px 4px;color:#0f0;text-shadow:1px 1px 0 #000}
+.nmp small{display:block;font-size:.85em}
+#stage .nmp.cinematic{color:#f1ead9;-webkit-text-stroke:1.4px #000;paint-order:stroke fill;display:flex;align-items:center;gap:5px}#stage .nmp img{width:1.25em}
+#undo{position:absolute;left:14px;bottom:8px;color:var(--soft);font-size:12.5px}#undo:hover{color:var(--gold)}
+#strip{display:grid;grid-template-columns:24px 1fr 24px;align-items:center;margin-top:10px;height:98px}
+.ar{height:80px;color:var(--gold);font-size:20px;text-align:center}.ar:hover{color:#fff}.ar:disabled{opacity:.2;pointer-events:none}
+#themes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.th{flex:0 0 112.8px;scroll-snap-align:start;height:94px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 2px 9px;color:var(--soft);font-size:13px;white-space:nowrap}
+.th i{height:44px;font-style:normal;display:grid;place-items:center}.th i>img{max-width:98px;max-height:42px;display:block}
+.th:hover{color:var(--gold)}.th.on{color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.box{background:var(--raised);border:1.5px solid var(--edge);border-radius:8px;margin-top:10px}
+.nav{width:100%;display:flex;align-items:center;height:36px;padding:0 13px;gap:10px;font-size:15px;color:#fff}
+.nav:hover{color:var(--gold)}.nav span{margin-left:auto;color:var(--soft);font-size:13px}.nav em{font-style:normal;color:var(--gold)}
+.hd{display:flex;align-items:center;height:36px;margin-top:8px;gap:16px}.hd label{display:flex;align-items:center;gap:8px;color:var(--gold);font-size:14px;padding-right:13px}
+#back{font-size:18px;color:#fff;flex:1}#back::before{content:"<";color:var(--gold);margin:0 9px 0 4px;font-size:16px}#back:hover{color:var(--gold)}
+#all{color:var(--soft);font-size:12.5px}#all:hover{color:var(--gold)}
+.hd+.box{margin-top:2px}
+h2{font-weight:400;font-size:14px;color:var(--gold);margin:0;height:30px;padding:0 13px;display:flex;align-items:center;gap:10px}
+.sw{width:32px;height:16px;border-radius:8px;background:#17171a;border:1.5px solid #8f8f94;position:relative}
+.sw::after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;left:1px;top:1px;background:#c7c7cc}
+.sw.on{background:var(--green);border-color:#62b973}.sw.on::after{left:17px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;padding-bottom:3px}
+.r{display:flex;align-items:center;height:36px;padding:0 6px 0 12px;gap:10px}.r:hover{background:#ffffff08}
+.r img{width:24px;height:24px;border-radius:5px}
+.nm{font-size:15px;color:#fff;white-space:nowrap;flex:1;height:30px}.nm:hover{color:var(--gold)}
+.pick{color:#8d8d92;font-size:13px;height:26px;padding:0 8px;border-radius:6px;white-space:nowrap}.pick::after{content:"";display:inline-block;margin-left:7px;border:4px solid transparent;border-top-color:#8d8d92;border-bottom:0;vertical-align:2px}
+.pick.ch{color:#fff}.pick:hover,.pick.open{color:var(--gold);background:#0f0f12}
+.gone{opacity:.35;pointer-events:none}
+#menu{position:absolute;z-index:9;background:#101013;border:1.5px solid var(--edge);border-radius:8px;padding:4px;min-width:112px}
+#menu button{display:block;width:100%;height:26px;padding:0 10px;border-radius:5px;font-size:13px;color:#ddd;white-space:nowrap}#menu button:hover{background:#2a2a2e;color:var(--gold)}#menu .on{color:var(--gold)}
+.fr{display:flex;align-items:center;height:28px;padding:0 13px;font-size:13.5px;color:#fff}.fr .dot{flex:none;width:15px;height:15px;border-radius:50%;background:#2e8f86;border:1.5px solid #ddd;margin-right:9px}.fr span{flex:1}
+#say{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);background:#000d;border:1px solid var(--edge);border-radius:8px;padding:7px 14px;font-size:14px;color:#fff;z-index:9;white-space:nowrap}
+
+.crumb button{color:var(--gold)}.crumb button:hover{color:#fff}.crumb b{font-weight:400;color:#fff}
+#undo{margin-left:auto}
+#sets{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px;height:112px}
+.set{position:relative;border:1.5px solid #2b3134;background:var(--raised);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:9px;font-size:15px;color:#fff}
+.set .pic{position:absolute;inset:0 0 32px;display:grid;place-items:center}.set .pic>img{max-height:52px}
+.set small{font-size:13px;color:var(--soft);margin-left:7px}.set em{font-style:normal;color:var(--gold);margin-left:8px}
+.set:hover{border-color:#8a7a3a;color:var(--gold)}.set.on{border-color:var(--gold);color:var(--gold)}
+.fp{position:relative;flex:none}.f{position:absolute;left:0;top:0;transform-origin:0 0;line-height:1;text-align:center;isolation:isolate}
+.f>*{position:absolute}.f .z{left:0;top:0;z-index:9}.f .t{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 1px 1px #000,1px 0 1px #000,0 0 2px #000;overflow:hidden;text-overflow:ellipsis;padding:2px 0}
+.f .face{border-radius:50%;background:#0b0b0d center/cover}.f .bar{background:#131314;overflow:hidden}.f .bar i{display:block;height:100%;background-size:100% 100%}
+.mv{background-size:100% 100%;background-repeat:no-repeat;will-change:transform,opacity;pointer-events:none}
+.part{position:absolute;padding:0;border-radius:10px}.part:focus-visible{outline-offset:4px}
+#stage.look .part{opacity:.28}#stage.look .part.at{opacity:1}#stage .part{transition:opacity .15s}
+#stage .part.at{filter:drop-shadow(0 0 5px #ffd10099)}
+.ic{border-radius:6px}
+.low{display:grid;gap:9px;margin-top:9px}.low .box{margin:0;padding:6px 0}
+.sr{display:flex;align-items:center;gap:8px;height:30px;padding:0 13px;font-size:14px;color:#fff;width:100%;white-space:nowrap}
+.sr>span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis}.sr:hover,.sr.at{background:#ffffff0d;color:var(--gold)}
+.sr .own{font-size:12px;color:var(--soft)}.sr .sw{flex:none}.sr .pick{border:1px solid #57575c;background:#0f0f1299;height:22px;border-radius:11px;padding:0 9px;color:#fff}
+.sr .pick:hover,.sr .pick.open{color:var(--gold);border-color:var(--gold)}
+@media(prefers-reduced-motion:reduce){#stage .part{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>Style: Class and Basic themes</h1><button id="again">Start over</button></header>
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div>Visions</div><div class="on">Style</div><div>Help &amp; Community</div><div>Dev</div></div>
+<div class="pg"><div class="crumb" id="crumb"></div><div id="stage"></div>
+<div id="strip"><button class="ar" id="prev" aria-label="Earlier themes">&lt;</button><div id="themes"></div><button class="ar" id="next" aria-label="More themes">&gt;</button></div>
+<div id="under"></div></div></div>
+<div class="close">Close</div><div id="menu" hidden></div><div id="say" role="status" hidden></div>
+</div></div>
+<p class="note">Mock. Class art, its places and its motion are the addon's own files. This player is a shaman. The game's raid frames and nameplate here are stand-ins.</p>
+</div>
+<script>
+{
+const DATA=/*DATA*/;
+const $=i=>document.getElementById(i),G=DATA.game,MOV=DATA.moving,CL=DATA.classes,BY=Object.fromEntries(CL.map(c=>[c.key,c])),TH=DATA.basic.themes.filter(t=>t.key!=="game"),PIC=DATA.basic.pics;
+const MINE="shaman",STILL=matchMedia("(prefers-reduced-motion:reduce)").matches;
+// Parts: Class dresses these, Basic those. piece: its sample on the stage.
+const CP=[["player","Player"],["target","Target & Focus"],["pet","Pet"],["party","Party"],["minimap","Minimap"],["cast","Cast Bar"],["bar","Action Bars"]];
+const BP=[["unit","Unit Frames"],["prd","Personal Resources"],["raid","Raid Frames"],["action","Action Bars"],["cdm","Cooldown Manager"],["plate","Nameplates"],["tooltips","Tooltips"],["minimap","Minimap"],["chat","Chat"],["ct","Combat Text"],["visions","Visions"]];
+const all=(l,v)=>Object.fromEntries(l.map(([k])=>[k,v]));
+const fresh=()=>({page:"home",set:"game",names:"game",own:{},cls:{theme:"mine",p:all(CP,1),anim:true,players:"their",elites:"dragon"},basic:{theme:"glade",p:{...all(BP,1),plate:2}}});
+let st=fresh(),past=[],hover=null,lit=null,show="player",timer;
+const keep=()=>{past.push(JSON.stringify(st));if(past.length>50)past.shift()};
+const say=t=>{$("say").textContent=t;$("say").hidden=false;clearTimeout(timer);timer=setTimeout(()=>$("say").hidden=true,2000)};
+const look=()=>{const k=hover||st.cls.theme;return BY[k==="mine"?MINE:k]};
+const basicName=()=>TH.find(t=>t.key===st.basic.theme).name,className=()=>look().name;
+
+/* Pictures ------------------------------------------------------------- */
+const px=(b,more="")=>`left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px;${more}`;
+const img=(src,b,more="")=>`<img src="${src}" alt="" style="${px(b,more)}">`;
+const text=(s,x,y,size,color,wide)=>`<span class="t" style="left:${x}px;top:${y}px;font-size:${size}px;color:${color};${wide?`width:${wide}px`:""}">${s}</span>`;
+const face=(src,x,y,r)=>`<div class="face" style="${px([x-r,y-r,2*r,2*r])}background-image:url(${src})"></div>`;
+const bar=(b,src,share,tint="")=>`<div class="bar" style="${px(b)}"><i style="width:${share*100}%;background-image:url(${src});${tint}"></i></div>`;
+const BLUE="background-color:#2f6fe0;background-blend-mode:multiply",GOLD="#ffde73";
+const wrap=(w,h,s,inner)=>`<div class="fp" style="width:${w*s}px;height:${h*s}px"><div class="f" style="transform:scale(${s})">${inner}</div></div>`;
+const bars=(l,h,p,num)=>bar(l.health,G.health,h)+bar(l.power,G.power,p,BLUE)+(num?"@":"");
+const nums=(l,a,b)=>text(a,l.health[0]+l.health[2]/2,l.health[1]+l.health[3]/2,11,"#fff")+text(b,l.power[0]+l.power[2]/2,l.power[1]+l.power[3]/2,9.5,"#fff");
+// Yours: all of the class's art, and what moves on it.
+function yours(c,s,o={}){const l=c.look,at=l.faceAt||[54,49];
+ return wrap(232,100,s,face(G.thrall,at[0],at[1],l.face)+bars(l,1,1)+img(c.art,l.art,"z-index:1")+(o.move?moving(c,1)+moving(c):"")
+  +`<div class="z">${o.plain?"":nums(l,"2433 / 2433","1840 / 1840")}${text("Thrall",l.name[0],l.name[1],11,GOLD,l.name[2])}${text("60",l.level[0],l.level[1],11,GOLD)}</div>`)}
+// Theirs: the plain frame, flipped.
+function theirs(c,s,name,pic,color=GOLD){const a=c.look.aim,own=c.look.faceAt||[54,49],at=a.faceAt||[232-own[0],own[1]],lv=a.level||[232-c.look.level[0],c.look.level[1]];
+ return wrap(232,100,s,face(pic,at[0],at[1],a.face||c.look.face)+bars(a,.82,1)+img(c.aim,a.art,"z-index:1")
+  +`<div class="z">${nums(a,"2010 / 2433","1840 / 1840")}${text(name,a.name[0],a.name[2]||c.look.name[1],11,color,a.name[1])}${text("60",lv[0],lv[1],11,GOLD)}</div>`)}
+const EL={health:[21.85,33.51,122.78,19.89],power:[21.85,54.93,122.97,10.13]};
+const elite=s=>wrap(232,100,s,face(G.gnoll,178,49,28.67)+bars(EL,.82,1)+`<div style="${px([21.27,18.59,136.94,10.9])}background:#b5140f url(${G.strip}) 0 0/100% 100%;background-blend-mode:multiply"></div>`+img(G.elite,[15.54,-2.45,228.54,105.57],"z-index:1")+`<div class="z">${nums(EL,"5120 / 6240","900 / 900")}${text("Hogger",84.7,24.2,11,GOLD,94)}${text("11",203.1,73.7,11,GOLD)}</div>`);
+const LI={health:[42.6,18.6,75.5,11.4],power:[37.8,30.7,80.3,7.1]};
+const little=(c,s,name,pic)=>wrap(120,49,s,face(pic,23.5,23.5,17.4)+bars(LI,.9,1)+img(c.small,[-8,-5,136,60],"z-index:1")+`<div class="z">${text(name,82,11.2,9,GOLD,68)}</div>`);
+// The game's own.
+const GF=flip=>{const x=(a,w)=>flip?232-a-w:a;return{art:(src=G.frame)=>img(src,[x(15.75,204.2),12.5,204.2,83.3],"z-index:2;"+(flip?"transform:scaleX(-1)":"")),health:[x(23,120),44.4,120,13.4],power:[x(23,120),60.2,120,10],name:[x(23,120),25.6,120,15.6],mid:x(83,0),face:x(178,0),level:x(198.7,0)}};
+const over=(s)=>`<div style="position:absolute;left:0;top:0;z-index:3">${s.replace(/class="bar" style="/g,'class="bar" style="position:absolute;').replace(/<div class="face" style="/g,'<div class="face" style="position:absolute;')}</div>`;
+const gBig=(flip,s,name,pic,h,p,lv,foe)=>{const f=GF(flip);return wrap(232,100,s,f.art()+over(`<div style="position:absolute;${px(f.name)}background:${foe?"#5c1410":"#0000"}"></div>`+face(pic,f.face,49,27)+bar(f.health,G.health,h)+bar(f.power,G.power,p,BLUE))+`<div style="left:0;top:0;z-index:4"><div class="face" style="position:absolute;${px([f.level-15,58.5,30,30])}background:#1b140f;border:2px solid #7d5f3f"></div>${text(name,f.mid,33.4,11,"#ffd100",116)}${text(lv,f.level,73.5,11.5,"#ffd100")}</div>`)};
+const gPlayer=(s)=>gBig(true,s,"Thrall",G.thrall,1,1,"60");
+const gTarget=(s,name,pic,foe)=>gBig(false,s,name,pic,.82,1,foe?"11":"60",foe);
+const gLittle=(s,name,pic)=>{const f=GF(true);return wrap(120,49,s,`<div style="left:-10px;top:-7px;transform-origin:0 0;transform:scale(.62)">${f.art(G.little).replace('style="','style="position:absolute;')}${over(face(pic,f.face,49,27)+bar(f.health,G.health,.9)+bar(f.power,G.power,1,BLUE))}<div style="z-index:4;position:absolute;left:0;top:0">${text(name,f.mid,33.4,14,"#ffd100",116)}</div></div>`)};
+function map(c,s){const k=1/1.2,at=(dx,dy,r,src)=>img(src,[120+(dx-r)*k,146+(dy-r)*k,2*r*k,2*r*k],"z-index:3"),z=c&&c.kit.zone;
+ return wrap(240,272,s,`<div style="${px([120-(c?96:99),146-(c?96:99),c?192:198,c?192:198])}border-radius:50%;background:url(${G.map}) center/${c?198:198}px"></div>`
+  +(c?img(c.ring,[120+c.kit.ring[0],146+c.kit.ring[1],c.kit.ring[2],c.kit.ring[3]],"z-index:2"):"")+at(64,-103,21,G.sun)+at(123,-22,17,G.plus)+at(-102,81,16,G.track)
+  +(c?img(c.zone,[120-z[0]/2,15-z[1]/2,z[0],z[1]])+text("Durotar",120-z[0]/2+38+(c.kit.inset||0),15,10,"#ffd100")+text("7:09",120+z[0]/2-34-(c.kit.inset||0),15,10,"#fff"):`<div style="${px([49,4,142,22])}background:#17130fe6;border:1px solid #6b5227;border-radius:3px"></div>`+text("Durotar",80,15,10,"#ffd100")+text("7:09",170,15,10,"#fff")))}
+function cast(c,s){const b=c&&c.kit.cast;
+ return wrap(250,62,s,`<div style="${px([21,20,208,12])}background:#131314"><div style="width:63%;height:100%;background:#ffb71f url(${G.power}) 0 0/100% 100%;background-blend-mode:multiply"></div></div>`
+  +(c?img(c.cast,[125+b[0],26+b[1],b[2],b[3]],"z-index:1"):img(G.castframe,[19,18,212,16],"z-index:1"))+`<div class="z">${text("Lightning Bolt",125,26+(c?b[4]+5.5:16),10,"#fff")}</div>`)}
+const buttons=s=>wrap(190,49,s,[0,1,2,3].map(i=>`<img class="ic" src="${G.icons[i]}" alt="" style="${px([2+i*47,2,45,45])}">`+img(G.rim,[1+i*47,1,47,47])).join(""));
+function actions(c,s,n=6){const w=n*47+2,b=c&&c.kit.bar,e=c?[b[0],b[1],b[2]+5]:[128,76,0],W=w+400;
+ return wrap(W,140,s,Array.from({length:n},(_,i)=>`<img class="ic" src="${G.icons[i%6]}" alt="" style="${px([200+2+i*47,140-24-45,45,45])}">`+img(G.rim,[200+1+i*47,140-24-46,47,47])).join("")
+  +[0,1].map(r=>img(c?c.end:G.end,[r?200+w:200-e[0],140-24+e[2]-e[1],e[0],e[1]],r?"transform:scaleX(-1)":"")).join(""))}
+
+/* What moves ------------------------------------------------------------ */
+// The addon's own tables, played here: fade, move, turn, grow, flip (32 pictures, 8 by 4).
+const BITS={Spark:[1.3,.2,.5],Mist:[3.4,.85,1.36,"#b8e0f7",.65,1.4],Flake:[2.2,.33,1.32,"#d9f5ff"],Drop:[.75,.03,.49,0,0,0,"IN"]};
+function plays(c){if(c.plays)return c.plays;const m=c.moves,l=[];
+ const bit=b=>{const [life,whole,fade,color,small,big,ease]=BITS[/Spark|Mist|Flake|Drop/.exec(b[0])[0]],t=b[7]-life,[,,,dx,dy]=b;
+  l.push({src:b[0],box:[b[1]-b[5]/2,b[2]-b[6]/2,b[5],b[6]],alpha:0,color,layer:1,rounds:[[b[7],b[8],["fade",t,whole,0,b[9]],["fade",t+fade,life-fade,b[9],0],["move",t,life,dx,dy,ease],...(small?[["grow",t,life,big,big,"",small]]:[])]]})};
+ for(const q of m.pieces){const p=Array.isArray(q)?{n:q}:q;l.push({src:p.n[0],box:p.n[1],alpha:p.alpha,add:p.add,layer:p.layer||1,mask:p.mask,rounds:p.n.slice(2)})}
+ for(const f of m.flames){const a=Array.isArray(f)?f:f.n,o={src:a[0],box:a[1],layer:1};
+  if(f.swing){let t=0;o.rounds=[[f.swing.reduce((n,s)=>n+s[0],0),0,...f.swing.map(([d,deg])=>{const r=["turn",t,d,deg,0,"IN_OUT"];t+=d;return r})]]}
+  else if(f.glow){o.alpha=f.glow;o.rounds=[[a[2],0,["fade",0,a[2]/2,f.glow,1,"IN_OUT"],["fade",a[2]/2,a[2]/2,1,f.glow,"IN_OUT"]]]}
+  else{const d=a[2]||m.loop;o.flip=1;o.rounds=[[d,a[3]||0,["flip",0,d]]];if(a[4]){bit(a[4]);l[l.length-1].rounds[0][0]=d;l[l.length-1].rounds[0][1]=a[3]||0}}
+  l.push(o)}
+ (m.bits.n||m.bits).forEach(bit);
+ for(const p of l)p.flip=p.rounds.some(r=>r.slice(2).some(s=>s[0]==="flip"));
+ return c.plays=l}
+const moving=(c,behind)=>{const mk=c.moves.mask;return `<div style="z-index:${behind?0:2};left:0;top:0">`+plays(c).map((p,i)=>{const s=MOV[p.src];if(!s||(p.layer<0)!==!!behind)return"";
+ const inner=`<div class="mv" data-i="${i}" style="position:absolute;${px(p.box)}${p.color?`background:${p.color};-webkit-mask:url(${s}) 0 0/100% 100%;mask:url(${s}) 0 0/100% 100%`:`background-image:url(${s})`};${p.flip?"background-size:800% 400%;":""}${p.add?"mix-blend-mode:plus-lighter;":""}opacity:${STILL||!st.cls.anim?p.alpha??1:0};z-index:${Math.max(0,p.layer)}"></div>`;
+ return p.mask&&mk?`<div style="position:absolute;${px(mk)}-webkit-mask:url(${MOV[p.mask]}) 0 0/100% 100%;mask:url(${MOV[p.mask]}) 0 0/100% 100%"><div style="position:absolute;left:${-mk[0]}px;top:${-mk[1]}px">${inner}</div></div>`:inner}).join("")+`</div>`};
+const EASE={IN:x=>x*x,OUT:x=>1-(1-x)*(1-x),IN_OUT:x=>x<.5?2*x*x:1-2*(1-x)*(1-x)};
+function tick(now){requestAnimationFrame(tick);if(!st.cls.anim||STILL)return;
+ const box=$("stage").querySelector("[data-moves]");if(!box)return;const l=plays(BY[box.dataset.moves]),sec=now/1000;
+ for(const e of box.querySelectorAll(".mv")){const p=l[e.dataset.i];let a=p.alpha??1,x=0,y=0,r=0,gx=1,gy=1,cell=0;
+  for(const g of p.rounds){const t=(sec+(g[1]||0))%g[0];
+   for(let i=2;i<g.length;i++){const [k,from,d,u,v,ez,s0]=g[i];if(t<from)continue;const q=Math.min(1,(t-from)/d),z=(EASE[ez]||(n=>n))(q);
+    if(k==="fade")a=u+(v-u)*z;else if(k==="move"){x+=u*z;y-=v*z}else if(k==="turn")r-=u*z;else if(k==="grow"){const b=s0||1;gx*=b+(u-b)*z;gy*=b+(v-b)*z}else if(k==="flip")cell=Math.min(31,Math.floor(q*32))}}
+  e.style.opacity=a;e.style.transform=`translate(${x}px,${y}px) rotate(${r}deg) scale(${gx},${gy})`;
+  if(p.flip)e.style.backgroundPosition=`${cell%8/7*100}% ${Math.floor(cell/8)/3*100}%`}}
+
+/* The stage ------------------------------------------------------------- */
+const HOME=[["Unit Frames","unit"],["Personal Resources","prd"],["Raid Frames","raid"],["Action Bars","action"],["Nameplates","plate"],["Names","name"]];
+const COVER={unit:["player","target","pet","party"],action:["bar"]};
+function stateOf(k){if(st.own[st.set+k])return"own";if(st.set==="basic")return["off","theme","own"][st.basic.p[k]];
+ if(st.set==="class"&&COVER[k])return COVER[k].some(p=>st.cls.p[p])?"theme":"off";return"off"}
+const WORD={theme:"Theme",own:"My own",off:"Off"};
+const pic=(key,w,h)=>{const i=PIC[key],z=Math.min(w/i.w,h/i.h,1.35);return `<img src="${i.src}" alt="" style="width:${i.w*z}px">`};
+const basicPic=(k,w,h)=>{const v=stateOf(k),t=v==="off"?"game":v==="own"?"reel":hover||st.basic.theme;return pic(t+"_"+k,w,h)};
+function homePic(k){const v=stateOf(k);if(k==="name")return `<span class="nmp ${st.names==="game"?"":"cinematic"}" style="font-size:17px">${st.names==="game"?"Innkeeper":`<img src="${DATA.basic.inn}" alt="">Innkeeper`}</span>`;
+ if(st.set==="class"&&v==="theme")return k==="unit"?(st.cls.p.player?yours(look(),.8,{plain:1}):gPlayer(.8)):actions(look(),188/(143+2*look().kit.bar[0]),3);
+ if(k==="unit"&&v==="off")return gPlayer(.85);if(k==="action"&&v==="off")return buttons(.9);return st.set==="basic"?basicPic(k,176,96):pic((v==="own"?"reel_":"game_")+k,176,96)}
+function home(s){s.style.height="322px";s.className="";
+ s.innerHTML=HOME.map(([n,k],i)=>{const w=k==="name"?(st.names==="game"?"Game":"Cinematic"):WORD[stateOf(k)],ch=k==="name"?w!=="Game":w!=="Off";
+  return `<div class="cell" style="left:${7+i%3*199}px;top:${i<3?10:164}px;height:${i<3?146:146}px"><button class="pc" data-open="${n}" aria-label="${n}">${homePic(k)}</button><div class="cap"><button class="nm" data-open="${n}">${n}</button><button class="pick ${ch?"ch":""}" data-k="${k}" aria-label="${n}: ${w}">${w}</button></div></div>`}).join("");
+ s.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>say(`Opens ${b.dataset.open} > Style, as today`));
+ s.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+  if(k==="name")return menu(b,[["cinematic","Cinematic"],["game","Game"]],st.names,v=>{keep();st.names=v;draw()});
+  const has=st.set==="basic"||st.set==="class"&&COVER[k];
+  menu(b,[...(has?[["theme","Theme"]]:[]),["own","My own"],["off","Off"]],stateOf(k),v=>{keep();
+   if(st.set==="basic")st.basic.p[k]={off:0,theme:1,own:2}[v];else{delete st.own[st.set+k];if(v==="own")st.own[st.set+k]=1;else if(st.set==="class"&&COVER[k])COVER[k].forEach(p=>st.cls.p[p]=v==="theme"?1:0)}draw()})})}
+const SPOT={player:[20,40],target:[236,40],minimap:[452,6],pet:[24,160],party:[24,213],cast:[268,143],bar:[118,182]};
+function classStage(s){const c=look(),o=st.cls,p=o.p,other=o.players==="their"?BY.hunter:c,mate=o.players==="their"?BY.druid:c;
+ const el=show==="elite",draws={
+  player:()=>p.player?yours(c,.9,{move:1}):gPlayer(.9),
+  target:()=>el?(p.target?(o.elites==="dragon"?elite(.88):theirs(c,.88,"Hogger",G.gnoll,"#ff5c47")):gTarget(.88,"Hogger",G.gnoll,1)):p.target?theirs(other,.88,"Sylvanas",G.sylvanas):gTarget(.88,"Sylvanas",G.sylvanas),
+  minimap:()=>map(p.minimap?c:null,.64),pet:()=>p.pet?little(c,.92,"Wolf",G.beast):gLittle(.92,"Wolf",G.beast),
+  party:()=>p.party?little(mate,.92,"Cairne",G.cairne):gLittle(.92,"Cairne",G.cairne),cast:()=>cast(p.cast?c:null,.62),bar:()=>actions(p.bar?c:null,.56)};
+ s.style.height="268px";s.innerHTML=CP.map(([k,n])=>`<button class="part" data-p="${k}" ${k==="player"&&p.player?`data-moves="${c.key}"`:""} aria-label="${n}" style="left:${SPOT[k][0]}px;top:${SPOT[k][1]}px;${k==="bar"?"pointer-events:none;":""}">${draws[k]()}</button>`).join("")}
+const BSPOT={unit:[103,72],prd:[306,72],raid:[509,72],action:[205,196],plate:[407,196]};
+function basicStage(s){s.style.height="268px";
+ s.innerHTML=Object.keys(BSPOT).map(k=>`<button class="part" data-p="${k}" aria-label="${BP.find(b=>b[0]===k)[1]}" style="left:${BSPOT[k][0]}px;top:${BSPOT[k][1]}px;transform:translate(-50%,-50%)">${stateOf(k)==="off"&&k==="unit"?gPlayer(.85):stateOf(k)==="off"&&k==="action"?buttons(.9):basicPic(k,184,110)}</button>`).join("")}
+function light(k){lit=k;const s=$("stage"),in_=k&&s.querySelector(`[data-p="${k}"]`);s.classList.toggle("look",!!in_);
+ s.querySelectorAll(".part").forEach(e=>e.classList.toggle("at",e.dataset.p===k));document.querySelectorAll(".sr").forEach(e=>e.classList.toggle("at",e.dataset.p===k))}
+function flip(k){keep();const p=st.page==="class"?st.cls.p:st.basic.p;p[k]=p[k]?0:1;draw()}
+function stage(){const s=$("stage");if(st.page==="home")return home(s);(st.page==="class"?classStage:basicStage)(s);
+ s.querySelectorAll(".part").forEach(b=>{b.onclick=()=>flip(b.dataset.p);b.onmouseenter=()=>light(b.dataset.p);b.onmouseleave=()=>light(null)})
+ s.querySelectorAll('[data-p="bar"] .f>*').forEach(e=>e.style.pointerEvents="auto");light(lit)}
+
+/* Under it -------------------------------------------------------------- */
+const shut=()=>{$("menu").hidden=true;document.querySelectorAll(".open").forEach(e=>e.classList.remove("open"))};
+function menu(at,list,now,pick){const m=$("menu"),w=$("win").getBoundingClientRect(),z=w.width/913,r=at.getBoundingClientRect();shut();at.classList.add("open");
+ m.innerHTML=list.map(([v,l])=>`<button data-v="${v}" class="${v===now?"on":""}">${l}</button>`).join("");m.hidden=false;
+ m.style.left=(r.right-w.left)/z-m.offsetWidth-3+"px";m.style.top=Math.min((r.bottom-w.top)/z+2,717-m.offsetHeight)+"px";
+ m.querySelectorAll("button").forEach(b=>b.onclick=()=>{shut();pick(b.dataset.v)})}
+addEventListener("pointerdown",e=>{if(!e.target.closest("#menu"))shut()});
+addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("menu").hidden)shut();else if(st.page!=="home")go("home")}});
+const go=p=>{st.page=p;hover=lit=null;show="player";draw();if(p!=="home")ends(true)};
+const sw=(on,label,id="")=>`<span class="sw ${on?"on":""}" ${id}></span>`;
+function under(){const u=$("under"),page=st.page;$("strip").hidden=page==="home";
+ if(page==="home"){
+  const card=(k,n,small,p,more)=>`<button class="set ${st.set===k?"on":""}" data-set="${k}" aria-pressed="${st.set===k}"><span class="pic">${p}</span><span>${n}${small?`<small>${small}</small>`:""}${more?"<em>&gt;</em>":""}</span></button>`;
+  u.innerHTML=`<div id="sets">${card("game","The game's","",gPlayer(.6))}${card("class","Class",st.cls.theme==="mine"?"Auto":className(),`<div style="margin-top:12px">${yours(look(),.54,{plain:1})}</div>`,1)}${card("basic","Basic",basicName(),pic(st.basic.theme+"_unit",124,52),1)}</div>
+  <div class="box"><button class="nav" id="more">More<span style="margin-left:4px">Tooltips, minimap, fonts</span><em style="margin-left:auto">&gt;</em></button></div>`;
+  $("more").onclick=()=>say("Opens More, as today");
+  u.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{const k=b.dataset.set;if(st.set!==k){keep();st.set=k}k==="game"?draw():go(k)});return}
+ const cls=page==="class",list=cls?CP:BP,p=cls?st.cls.p:st.basic.p,rows=4;
+ const row=([k,n])=>`<button class="sr" data-p="${k}" role="switch" aria-checked="${!!p[k]}"><span>${n}</span>${p[k]===2?`<span class="own">My own</span>`:""}${sw(p[k])}</button>`;
+ const gone=!st.cls.p.target&&!st.cls.p.party,eg=!st.cls.p.target;
+ u.innerHTML=`<div class="low" style="grid-template-columns:${cls?"366px 1fr":"1fr"}"><div class="box" style="display:grid;grid-template:repeat(${rows},30px)/repeat(${cls?2:3},1fr);grid-auto-flow:column">${list.map(row).join("")}</div>
+ ${cls?`<div class="box" style="align-content:start;display:grid"><button class="sr ${st.cls.p.player?"":"gone"}" id="anim" role="switch" aria-checked="${st.cls.anim}"><span>Animation</span>${sw(st.cls.anim)}</button>
+ <div class="sr ${gone?"gone":""}" data-r="player"><span>Other Players</span><button class="pick" id="who">${st.cls.players==="their"?"Their Class":"Mine"}</button></div>
+ <div class="sr ${eg?"gone":""}" data-r="elite"><span>Rares & Elites</span><button class="pick" id="big">${st.cls.elites==="dragon"?"Dragon":"Mine"}</button></div></div>`:""}</div>`;
+ u.querySelectorAll(".sr[data-p]").forEach(b=>{b.onclick=()=>flip(b.dataset.p);b.onmouseenter=()=>light(b.dataset.p);b.onmouseleave=()=>light(null)});
+ if(!cls)return;
+ $("anim").onclick=()=>{keep();st.cls.anim=!st.cls.anim;draw()};$("anim").onmouseenter=()=>light("player");$("anim").onmouseleave=()=>light(null);
+ u.querySelectorAll("[data-r]").forEach(b=>b.onmouseenter=()=>{if(show!==b.dataset.r){show=b.dataset.r;stage()}});
+ $("who").onclick=e=>menu(e.currentTarget,[["their","Their Class"],["mine","Mine"]],st.cls.players,v=>{keep();st.cls.players=v;show="player";draw()});
+ $("big").onclick=e=>menu(e.currentTarget,[["dragon","Dragon"],["mine","Mine"]],st.cls.elites,v=>{keep();st.cls.elites=v;show="elite";draw()})}
+
+/* The strip ------------------------------------------------------------- */
+const T=$("themes");let strip="";
+function tiles(){if(st.page==="home")return;const cls=st.page==="class",now=cls?st.cls.theme:st.basic.theme;
+ if(strip!==st.page){strip=st.page;const l=cls?[{key:"mine",name:"Auto"},...CL]:TH;
+  T.innerHTML=l.map(t=>`<button class="th" data-t="${t.key}"><i>${cls?yours(BY[t.key==="mine"?MINE:t.key],.44,{plain:1}):`<img src="${PIC[t.key+"_unit"].src}" alt="">`}</i>${t.name}</button>`).join("");T.scrollLeft=0;
+  T.querySelectorAll(".th").forEach(b=>{b.onclick=()=>{keep();(cls?st.cls:st.basic).theme=b.dataset.t;hover=null;draw()};b.onmouseenter=()=>{hover=b.dataset.t;stage()};b.onmouseleave=()=>{hover=null;stage()}})}
+ T.querySelectorAll(".th").forEach(b=>{const on=b.dataset.t===now;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
+function ends(to){if(to){const e=T.querySelector(".on");if(e)T.scrollLeft=Math.max(0,e.offsetLeft-T.offsetLeft-226)}$("prev").disabled=T.scrollLeft<4;$("next").disabled=T.scrollLeft>T.scrollWidth-T.clientWidth-4}
+T.onscroll=()=>ends();$("prev").onclick=()=>{T.scrollLeft-=564};$("next").onclick=()=>{T.scrollLeft+=564};
+T.addEventListener("wheel",e=>{e.preventDefault();T.scrollLeft+=Math.sign(e.deltaY||e.deltaX)*113},{passive:false});
+
+function crumb(){const p=st.page;$("crumb").innerHTML=`Cinematic <span>&gt;</span> ${p==="home"?"<b>Style</b>":`<button id="up">Style</button> <span>&gt;</span> <b>${p==="class"?"Class":"Basic"}</b>`}<button class="pb" id="undo" style="position:static;color:var(--gold);font-size:15px;visibility:${past.length?"visible":"hidden"}" aria-label="Undo">&#8630;</button><button class="pb" id="dots" aria-label="More">...</button>`;
+ if($("up"))$("up").onclick=()=>go("home");
+ $("undo").onclick=()=>{const page=st.page;st=JSON.parse(past.pop());st.page=page;draw()};
+ $("dots").onclick=e=>menu(e.currentTarget,[["f","Find a setting"]],"",()=>say("Opens the search, as today"))}
+function draw(){shut();crumb();stage();under();tiles();ends()}
+$("again").onclick=()=>{st=fresh();past=[];hover=lit=null;draw()};
+const fit=()=>{const z=Math.min(1,$("fit").clientWidth/913);$("win").style.transform=`scale(${z})`;$("fit").style.height=725*z+"px"};
+addEventListener("resize",fit);fit();
+const h=self.claude?.hot;h?.snapshot?.(()=>st);
+const boot=d=>{if(d?.cls)st={...fresh(),...d};const p=location.hash.slice(1);if(p==="class"||p==="basic"){st.set=p;st.page=p}draw();requestAnimationFrame(tick)};h?.ready?h.ready(boot):boot();
+}
+</script>
+</body>
+</html>

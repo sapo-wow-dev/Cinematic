@@ -20,7 +20,7 @@ local function OpenPage(page) Open(page) Flush(SettingsPanel, 0.6) end
 OpenPage("Style General") -- (the Overview's line)
 Check("the page opens on its line", ns.PageOnScreen("Style General"), db.hubLastTab and db.hubLastTab.Style)
 Check("its body is made", P.root ~= nil and P.pages.home ~= nil)
-Check("it opens on the first view", P.view == "home" and P.strip:IsShown() and not P.pages.parts)
+Check("it opens on the first view", P.view == "home" and (P.sets and P.sets.cards or P.strip):IsShown() and not P.pages.parts)
 if not P.root then return end
 local parts = {}
 for _, part in ipairs(P.PARTS) do parts[part.id] = part end
@@ -271,6 +271,133 @@ for _, page in ipairs({ "Interface Recolor", "Style Overrides", "Visions Style" 
 	Check(page .. " opens", ns.PageOnScreen(page))
 end
 
+-- The sets (Dev/StyleBuilder.lua): The game's, Class, Basic, the builder's switches, and one Undo each back to the start.
+if P.sets then
+	local S, Class = P.sets, ns.ClassSet
+	OpenPage("Style General")
+	P.PickTheme("codex")
+	P.AllToTheme() -- (the checks before left some their own)
+	P.Pick(parts["Tooltips"], "own")
+	local KEYS = { "styleTheme", "styleClassOn", "styleBasicTheme", "styleBasicPages", "ufStyle", "abStyle", "prdStyle", "rfStyle", "cdmStyle", "chatStyle", "tooltipStyle",
+		"minimapStyle", "combatTextStyle", "styleThemeReachUnit", "styleThemeReachTooltips" }
+	for key in pairs(Class.DEFAULTS) do KEYS[#KEYS + 1] = key end
+	for _, each in ipairs(Class.PARTS) do KEYS[#KEYS + 1] = each.key end
+	table.sort(KEYS)
+	local function Now()
+		local said = {}
+		for i, key in ipairs(KEYS) do
+			local value = db[key]
+			if value == nil then value = ns.DEFAULTS[key] end
+			said[i] = key .. "=" .. tostring(value)
+		end
+		return table.concat(said, " ")
+	end
+	local start = Now()
+	local function Undone(name, before) Studio.Undo() Same(name .. ": one Undo", Now(), before) end
+	Same("sets: three cards", #S.list, 3)
+	Check("sets: Basic is on", Class.Now() == "basic" and S.list[3].theme_:GetText() ~= "")
+	S.list[2]:Click()
+	Check("Class: its builder opens", P.view == "class" and S.stage:IsVisible() and S.strip:IsShown() and not S.cards:IsShown() and not P.strip:IsShown())
+	Check("Class: on, the game's look under it, Basic's theme kept", Class.On() and db.styleTheme == "game" and db.styleBasicTheme == "codex")
+	Is("Class: Unit Frames wears it", "Unit Frames", "theme")
+	Is("Class: Tooltips has no class art, yours stays", "Tooltips", "own")
+	Is("Class: Raid Frames the game's", "Raid Frames", "off")
+	Check("Class: the path says so", (function() local words, back = P.canvas.innerStep() return words == ns.L["Class"] and back ~= nil end)())
+	local on = Now()
+	local rows = P.pages.class.rows
+	Same("Class: a line a part", #rows, #Class.PARTS)
+	for _, row in ipairs(rows) do Check("Class: on as the page opens, from Gilded Codex, " .. row.id, row.switch.value == true and row.mine:GetText() == "") end
+	for i, row in ipairs(rows) do
+		local key = Class.PARTS[i].key
+		row:Click()
+		Check("Class: off, " .. row.id, db[key] == false and row.switch.value == false)
+		row.switch:Click()
+		Check("Class: its switch, on again, " .. row.id, db[key] == true and row.switch.value == true)
+		Studio.Undo()
+		Studio.Undo()
+		Same("Class: two Undos, " .. row.id, Now(), on)
+	end
+	for _, each in ipairs(Class.PARTS) do db[each.key] = false end
+	P.Draw()
+	Is("Class: every frame off, Unit Frames off", "Unit Frames", "off")
+	local page = P.pages.class
+	Check("Class: rules with nothing to rule are grey", page.moves:GetAlpha() < 1 and page.others:GetAlpha() < 1 and page.rares:GetAlpha() < 1)
+	for _, each in ipairs(Class.PARTS) do db[each.key] = true end
+	P.Draw()
+	Check("Class: and back", page.moves:GetAlpha() == 1 and page.others:GetAlpha() == 1 and page.rares:GetAlpha() == 1)
+	for _, rule in ipairs({ { page.others, "styleClassOthers" }, { page.rares, "styleClassRares" } }) do
+		rule[1].pick:Click()
+		for _, b in ipairs(P.menu.buttons) do if b:IsShown() and b.value == "mine" then b:Click() break end end
+		Same("Class: a rule picked, " .. rule[2], db[rule[2]], "mine")
+		Undone("Class: " .. rule[2], on)
+	end
+	page.rares:GetScript("OnEnter")(page.rares)
+	Same("Class: Rares & Elites pointed at", S.show, "elite")
+	page.rares:GetScript("OnLeave")(page.rares)
+	rows[1]:GetScript("OnEnter")(rows[1])
+	Same("Class: another line after it, him gone", S.show, nil)
+	page.moves:Click()
+	Check("Class: Animation off", db.styleClassMoves == false)
+	Undone("Class: Animation", on)
+	Same("Class: Auto first, then all 13", #S.tiles, 14)
+	Check("Class: Auto is first", S.tiles[1].key == "auto" and S.tiles[1]:IsShown())
+	S.tiles[3]:Click()
+	Same("Class: a theme picked", db.styleClassTheme, S.tiles[3].key)
+	Undone("Class: a theme", on)
+	P.Pick(parts["Unit Frames"], "own")
+	Is("Class: Unit Frames your own", "Unit Frames", "own")
+	Check("Class: then no class frames", not Class.Pick().parts.player and Class.Pick().parts.bar)
+	P.Pick(parts["Unit Frames"], "theme")
+	Check("Class: back on the class", Class.Pick().parts.player == true)
+	Studio.Undo()
+	Studio.Undo()
+	Same("Class: both undone", Now(), on)
+	Check("mouse button 4 goes to the first view", ns.PageInnerBack() and P.view == "home" and S.cards:IsShown())
+	Check("and from there it's not ours", ns.PageInnerBack() == false)
+	-- (Looking a setting up never changes the set.)
+	S.list[1]:Click()
+	Check("The game's: on, no builder", Class.Now() == "game" and P.view == "home" and not Class.On())
+	local game = Now()
+	for _, f in ipairs({ P.stands:GetChildren() }) do if f.settingKey == "styleClassMoves" then f.openSection() end end
+	Check("found by search: the set stays", Now() == game and P.view == "home")
+	S.list[3]:Click()
+	Check("Basic: its builder, its own theme again", P.view == "basic" and db.styleTheme == "codex" and P.strip:IsShown() and not S.strip:IsShown())
+	Is("Basic: yours still yours", "Tooltips", "own")
+	local basic = Now()
+	for _, row in ipairs(P.pages.basic.rows) do
+		if row.switch then
+			local was = State(row.id)
+			row:Click()
+			Check("Basic: off, " .. row.id, State(row.id) == (was ~= "off" and "off" or row.part.kind == 2 and "on" or "theme"), was .. " to " .. tostring(State(row.id)))
+			Undone("Basic: " .. row.id, basic)
+		else Same("Basic: Visions have a choice, no switch", row.id, "Visions") end
+	end
+	local order = {}
+	for i, theme in ipairs(S.List()) do
+		Check("Basic: not The game's in its strip", theme.key ~= "game")
+		order[i], order[theme.key] = theme.key, i
+	end
+	Same("Basic: Moonlit Glade first", order[1], "glade")
+	Same("Basic: Silver Screen right after Void Whisper", order.reel, order.void + 1)
+	Check("Basic: every built-in there, once", #order >= #ns.StyleThemeList() - 1 and order.codex == 2)
+	Studio.Undo() -- (Basic)
+	Same("an Undo of the set: the first view", P.view, "home")
+	Studio.Undo() -- (The game's)
+	Studio.Undo() -- (Class)
+	Same("every set undone: as it started", Now(), start)
+	P.PickTheme("game")
+	P.PickTheme("codex")
+	-- (A theme put on somewhere else takes Class off.)
+	S.Use("class")
+	local kept = ns.StyleSnapshot()
+	ns.ApplyStyleTheme("codex", true)
+	Check("a theme from Your themes: Basic", Class.Now() == "basic" and not Class.On())
+	ns.RestoreStyleSnapshot(kept)
+	Check("put back: Class again", Class.Now() == "class" and Class.On())
+	ns.ApplyStyleTheme("codex", true)
+	P.Go("home")
+end
+
 -- Who had the theme kept off several parts by one setting.
 local function Of(store) ns.StylePartsForImport(store) return store end
 local old = Of({ styleThemeReachFrames = false, styleThemeReachVisions = false, styleThemeReachPanels = true })
@@ -286,7 +413,7 @@ Check("a demo cut short: the old name gone", demo.styleDemoRestore.__reach.Frame
 for i = warned + 1, #wow.warnings do Check("a warning", false, wow.warnings[i]) end
 print(("%s stylepage %s: %d checks, %d failed"):format(fails == 0 and "PASS" or "FAIL", client, count, fails))
 end
--- (arg 2: a picture's state in place of the checks: home, more (a border of your own), or a theme's key; drawn into arg 3, a Menu Lab dump; arg 4: a language.)
+-- (arg 2: a picture's state in place of the checks: home, more (a border of your own), class, basic (the theme builder), or a theme's key; drawn into arg 3, a Menu Lab dump; arg 4: a language.)
 local shot = arg and arg[2]
 if shot then
 	_G.MENU_DUMP_AFTER = nil
@@ -303,9 +430,10 @@ if shot then
 				if not done and P.under and P.under:IsVisible() then
 					done = true
 					ns.GetDB().styleGeneral = true
-					if shot ~= "home" then P.PickTheme(shot == "more" and "glade" or shot) end
+					if shot ~= "home" then P.PickTheme((shot == "more" or shot == "class" or shot == "basic") and "glade" or shot) end
 					for _, part in ipairs(P.PARTS) do if part.id == "Raid Frames" then P.Pick(part, "own") end end
 					if shot == "more" then P.view = shot ns.GetDB().styleBorder = "custom" end
+					if shot == "class" or shot == "basic" then P.sets.Use(shot) end
 				end
 				return draw(...)
 			end

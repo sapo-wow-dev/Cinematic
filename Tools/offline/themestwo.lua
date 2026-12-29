@@ -1478,6 +1478,127 @@ for name in hub:gmatch('\n%s*{ "([^"]+)"') do
 	end
 end
 Check(listed == (client == "retail" and 7 or 8) and list.toolsShown == without + listed, ("%d lines in all, %d pages"):format(list.toolsShown, listed))
+-- The Style page's Class set (ClassSet.lua): each part off by itself and on again, its two rules, standing still, a style of your own, Auto.
+do
+	local Set, Targets, Kit = ns.ClassSet, ns.ThemesTwoTargets, ns.ThemesTwoKit
+	local GUID, Class, Is = UnitGUID, UnitClass, UnitIsPlayer
+	local db = ns.db
+	CinematicDB.devThemesTwo = nil
+	raid = false
+	UnitGUID = function(unit) return unit == "player" and GUID(unit) or "Player-1-1" end
+	UnitClass = function(unit) if unit == "player" then return "x", "MAGE" end return "x", "SHAMAN" end
+	UnitIsPlayer = function() return true end
+	db.styleGeneral, db.ufStyle, db.abStyle, db.styleTheme = true, false, false, "game"
+	for key, value in pairs(Set.DEFAULTS) do db[key] = value end
+	ns.ApplyClassSet(true)
+	Check(target.TargetFrameContainer:GetAlpha() == 1 and Kit.State() == nil, "Class set off: nothing of it on")
+	db.styleClassOn, db.styleClassTheme = true, "warrior"
+	ns.ApplyClassSet()
+	local function Worn() -- (each part as it is on the screen)
+		local ours, on = ns.ThemesTwoWarrior.State()
+		local _, _, why = Kit.State()
+		return {
+			player = ours ~= nil and on and holder:GetAlpha() == 0,
+			target = target.TargetFrameContainer:GetAlpha() == 0 and focus.TargetFrameContainer:GetAlpha() == 0 and tot.Portrait:GetAlpha() == 0,
+			pet = _G.PetPortrait:GetAlpha() == 0, party = member.Portrait:GetAlpha() == 0 and member.PetFrame.Portrait:GetAlpha() == 0,
+			minimap = why.ring ~= "it's off", cast = why.cast ~= "it's off", bar = why.ends ~= "it's off",
+		}
+	end
+	local function Only(off, words) -- (every part on but that one)
+		local worn, wrong = Worn(), {}
+		for _, part in ipairs(Set.PARTS) do
+			local want = part.id ~= off
+			if (worn[part.id] and true or false) ~= want then wrong[#wrong + 1] = part.id end
+		end
+		Check(#wrong == 0, words .. " (" .. table.concat(wrong, ", ") .. ")")
+	end
+	Only(nil, "Class set, all on: every part wears it")
+	for _, part in ipairs(Set.PARTS) do
+		db[part.key] = false
+		ns.ApplyClassSet()
+		Only(part.id, part.id .. " off: the game's again, the rest as they were")
+		db[part.key] = true
+		ns.ApplyClassSet()
+		Only(nil, part.id .. " on again")
+	end
+	local function At() return Targets.State("target").look.key end
+	Check(At() == "shaman" and Targets.State(member).look.key == "shaman", "Other Players, Their Class: theirs")
+	db.styleClassOthers = "mine"
+	ns.ApplyClassSet()
+	Check(At() == "warrior" and Targets.State(member).look.key == "warrior" and Targets.State("pet").look.key == "warrior", "Other Players, Mine: yours, at once")
+	UnitIsPlayer = function() return false end
+	UnitGUID = function() return "Creature-0-1" end
+	world.rank = "elite"
+	db.styleClassOthers = "class"
+	ns.ApplyClassSet()
+	Check(At() == "elite", "Rares & Elites, Dragon: the dragon's")
+	db.styleClassRares = "mine"
+	ns.ApplyClassSet()
+	Check(At() == "warrior", "Rares & Elites, Mine: yours, at once")
+	db.styleClassRares = "dragon"
+	-- Standing still.
+	local ours = ns.ThemesTwoWarrior.State()
+	local plays, coords = 0, {}
+	for _, one in ipairs(ours.burning) do one[1].Play = function() plays = plays + 1 end end
+	for i, flame in ipairs(ours.flames) do
+		flame.SetTexCoord = function(_, ...) coords[i] = table.concat({ ... }, " ") end
+	end
+	db.styleClassMoves = false
+	ns.ApplyClassSet()
+	ours.Burn()
+	local sheets, first = 0, 0
+	for i, flame in ipairs(ours.flames) do
+		if flame.sheet then
+			sheets = sheets + 1
+			if coords[i] == "0 0.125 0 0.25" then first = first + 1 end
+		elseif coords[i] then first = -99 end
+	end
+	Check(plays == 0 and sheets > 0 and first == sheets, ("Animation off: nothing plays, %d of %d sheets on their first picture"):format(first, sheets))
+	db.styleClassMoves = true
+	ns.ApplyClassSet()
+	local back = 0
+	for i, flame in ipairs(ours.flames) do if flame.sheet and coords[i] == "0 1 0 1" then back = back + 1 end end
+	Check(back == sheets, "Animation on: every sheet whole again")
+	plays = 0
+	ours.Burn()
+	Check(plays == #ours.burning, "and all of it plays")
+	-- One of yours, never worn over.
+	db.ufStyle = true
+	ns.ApplyClassSet()
+	local worn = Worn()
+	Check(not (worn.player or worn.target or worn.pet or worn.party) and worn.bar, "Unit Frames your own: none of the class's frames, the bar still")
+	db.ufStyle = false
+	ns.ApplyClassSet()
+	Only(nil, "and the class's again")
+	-- In a fight it waits; nothing changed, nothing done.
+	local puts, real = 0, ns.ApplyThemesTwo
+	ns.ApplyThemesTwo = function(...) puts = puts + 1 return real(...) end
+	ns.ApplyClassSet()
+	Check(puts == 0, "nothing changed: nothing put on")
+	local Fight = InCombatLockdown
+	InCombatLockdown = function() return true end
+	db.styleClassBars = false
+	ns.ApplyClassSet()
+	Check(puts == 0, "changed in a fight: not yet")
+	InCombatLockdown = Fight
+	db.styleClassBars = true
+	-- Auto: your class; the Dev page's pick over it; off: the game's.
+	db.styleClassTheme = "auto"
+	ns.ApplyClassSet()
+	Check(Set.Pick().key == Set.Yours() and db.styleClassTheme == "auto", "Auto: your own class, saved as Auto")
+	CinematicDB.devThemesTwo = { theme = "druid", tune = {} }
+	ns.ApplyClassSet(true)
+	Check(Targets.State("pet").look.key == "druid", "the Dev page's pick goes over it")
+	Set.ClearDev()
+	ns.ApplyClassSet()
+	Check(Targets.State("pet").look.key == Set.Yours(), "gone: the Class set's again")
+	db.styleClassOn = false
+	ns.ApplyClassSet()
+	Check(holder:GetAlpha() == 1 and target.TargetFrameContainer:GetAlpha() == 1 and _G.PetPortrait:GetAlpha() == 1 and member.Portrait:GetAlpha() == 1
+		and Kit.State() == nil, "Class set off: all of it the game's again")
+	ns.ApplyThemesTwo = real
+	UnitGUID, UnitClass, UnitIsPlayer = GUID, Class, Is
+end
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 if fails > 0 then os.exit(1) end
 -- luacheck: pop
