@@ -296,6 +296,37 @@ if stand then
 		strip and art and ("strip's frame level %d, art's %d"):format(strip:GetParent():GetFrameLevel(), art:GetParent():GetFrameLevel()))
 end
 
+-- The game's "Replace My Frame Portrait": your class icon on it at once, your face back; no other setting redraws it.
+if stand then
+	local Read, Face, Atlas, Class = GetCVar, SetPortraitTexture, _G.GetClassAtlas, UnitClass
+	local on, shows, draws = "0", nil, 0
+	db.ufStyle = false
+	if ns.RefreshUnitStyle then ns.RefreshUnitStyle() end
+	-- luacheck: push ignore 111 121 122
+	GetCVar = function(name) if name == "ReplaceMyPlayerPortrait" then return on end return Read(name) end
+	SetPortraitTexture = function(tex) if tex == stand.portrait then shows, draws = "face", draws + 1 end end
+	GetClassAtlas = function(class) return "classicon-" .. class end
+	UnitClass = function() return "Druid", "DRUID" end
+	stand.portrait.SetAtlas = function(_, atlas) shows, draws = atlas, draws + 1 end
+	wow.Fire("CVAR_UPDATE", "ReplaceMyPlayerPortrait", "0")
+	Check("portrait option off: your face", shows == "face", shows)
+	on = "1"
+	wow.Fire("CVAR_UPDATE", "ReplaceMyPlayerPortrait", "1")
+	Check("portrait option on: your class icon at once", shows == "classicon-DRUID", shows)
+	local before = draws
+	wow.Fire("CVAR_UPDATE", "test_cameraOverShoulder", "1")
+	Check("another game setting written: nothing drawn again", draws == before)
+	wow.Fire("UNIT_PORTRAIT_UPDATE", "player")
+	Check("a new face drawn by the game: the icon stays", shows == "classicon-DRUID", shows)
+	on = "0"
+	wow.Fire("CVAR_UPDATE", "ReplaceMyPlayerPortrait", "0")
+	Check("and off again: your face", shows == "face", shows)
+	GetCVar, SetPortraitTexture, GetClassAtlas, UnitClass = Read, Face, Atlas, Class
+	stand.portrait.SetAtlas = nil
+	-- luacheck: pop
+	db.ufStyle = true
+end
+
 -- The theme off: the game's plain look back on it.
 db.ufStyle = false
 if ns.RefreshUnitStyle then ns.RefreshUnitStyle() end

@@ -2717,11 +2717,20 @@ do
 		end
 		return _G.GetUnitName and _G.GetUnitName("player")
 	end
+	-- (The game's own "Replace My Frame Portrait": your class icon in place of
+	-- your face, as its frames show you with it on; the user, 2026-12-29.)
+	function stand.Face()
+		if GetCVar("ReplaceMyPlayerPortrait") == "1" and _G.GetClassAtlas then
+			local _, class = UnitClass("player")
+			if class and pcall(stand.portrait.SetAtlas, stand.portrait, _G.GetClassAtlas(class)) then return end
+		end
+		pcall(SetPortraitTexture, stand.portrait, "player")
+	end
 	local function Looks()
 		local f = stand.frame
 		if not (f and f:IsShown()) then return end
 		pcall(Pvp)
-		pcall(SetPortraitTexture, stand.portrait, "player")
+		stand.Face()
 		local named, yourName = pcall(stand.YourName)
 		stand.name:SetText(named and yourName or UnitName("player"))
 		stand.level:SetText(UnitLevel("player"))
@@ -2751,6 +2760,7 @@ do
 		stand.health:SetStatusBarColor(1, 1, 1)
 		Values()
 		if ns.RefreshUnitStyle then ns.RefreshUnitStyle() end
+		if ns.DressSelfTarget then ns.DressSelfTarget() end -- (Themes 2.0, dev copy only)
 	end
 	local LOOK_EVENTS = { UNIT_DISPLAYPOWER = true, UNIT_PORTRAIT_UPDATE = true, UNIT_LEVEL = true, UNIT_FACTION = true }
 	-- Where the game's target frame art is (its top-left, in its own units) and
@@ -2846,6 +2856,7 @@ do
 			"UNIT_DISPLAYPOWER", "UNIT_PORTRAIT_UPDATE", "UNIT_LEVEL", "UNIT_FACTION" }) do
 			stand.events:RegisterUnitEvent(event, "player")
 		end
+		stand.events:RegisterEvent("CVAR_UPDATE")
 		stand.alpha = nil
 		Respot()
 		stand.frame:SetAlpha(TargetAlpha())
@@ -2857,7 +2868,14 @@ do
 		if stand.watcher then ns.WakeFeatureLoop(stand.watcher) end
 	end
 	stand.events = CreateFrame("Frame")
-	stand.events:SetScript("OnEvent", function(_, event) ns.Guard(LOOK_EVENTS[event] and Looks or Values) end)
+	stand.events:SetScript("OnEvent", function(_, event, name)
+		-- (Any game setting written comes here, the camera's own too: only the portrait's counts.)
+		if event == "CVAR_UPDATE" then
+			if name == "ReplaceMyPlayerPortrait" then ns.Guard(Looks) end
+			return
+		end
+		ns.Guard(LOOK_EVENTS[event] and Looks or Values)
+	end)
 	-- (Your Target Self key or a left-click: our button's click, after it ran.)
 	-- (A select-yourself click, after it cleared your target: our button's, or
 	-- a party or raid frame of you that's set up the same way, below.)
