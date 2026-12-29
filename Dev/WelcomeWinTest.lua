@@ -40,6 +40,8 @@
 --               Retail group (17 groups, the menus apart, no menus in
 --               fights), off is Classic group (the defaults, never an empty
 --               list), and the reach the frames' tick builds follows (a shot each)
+--   settingsrow the same switch on the Settings page, clicked twice (back as it
+--               was): the line clear of the rest, Edit Mode follows (a shot each)
 --   platetheme  Cinematic layout clicked twice (back as it was): on leaves the
 --               nameplates' theme and page alone; off too, but for a theme an
 --               old version's window picked (The game's back; a shot each);
@@ -2279,6 +2281,52 @@ ns.TestKit.Define({
 				r:Shot(("Cinematic layout %s"):format(on and "on" or "off"), { behind = w })
 			end
 			r:Verdict(row.control.on == was, "the switch back as it was (" .. tostring(was) .. ")")
+		end },
+		-- (The same switch on the Settings page, 2026-12-28. What each click writes against the welcome window's:
+		-- offline, settingspage.lua. Here: the line as shown, and Edit Mode following both clicks.)
+		{ key = "settingsrow", title = "Cinematic layout's switch on the Settings page", handsOff = true, run = function(r)
+			local cine = ns.CineLayoutSwitch
+			if not (cine and cine.Has()) then return r:Skip("no Cinematic layout on this client") end
+			r:Require(not InCombatLockdown(), "out of a fight")
+			local w = Window()
+			if w and w:IsShown() then w:Hide() end
+			ns.OpenCineModeSettings()
+			r:Sleep(2)
+			local home, row = ns.settingsTab and ns.settingsTab.views.home, nil
+			for _, card in ipairs(home and home.P.cards or {}) do
+				for _, line in ipairs(card.lines) do if line.label == ns.L["Cinematic layout"] then row = line end end
+			end
+			if not r:Verdict(row ~= nil and row:IsVisible(), "the line is on the Settings page") then return end
+			local lines, n = ns.TestSteps.Collisions(row:GetParent())
+			for i = 1, math.min(#lines, 6) do r:Log("  page: " .. lines[i]) end
+			-- (Offline, nothing has a place to collide at: the Menu Lab checks the page there.)
+			r:Verdict(ns.noRealLayout or n > 0 and #lines == 0, ("the page: %d things looked at, %d collide"):format(n, #lines))
+			KeepLayout(r)
+			KeepFrames(r)
+			r:Keep("hoverGroupsWas", type(ns.db.hoverGroups) == "table" and Copy(ns.db.hoverGroups) or false)
+			local menus = { combat = {}, enemy = {} }
+			for _, key in ipairs({ "micro", "bags", "xp", "rep" }) do
+				menus.combat[key], menus.enemy[key] = (ns.db.combatShow or {})[key], (ns.db.enemyShow or {})[key]
+			end
+			r:Keep("menuRowsWas", menus)
+			local was = row.switch.On()
+			for i = 1, 2 do
+				Click(r, row.switch, ("Cinematic layout %s, on the Settings page"):format(row.switch.On() and "off" or "on"))
+				r:Sleep(5) -- (a layout switch waits up to 2.5 s for the UI)
+				local on, active = row.switch.On(), ns.ActiveLayoutName()
+				r:Log(("click %d: switch %s, the profile's layout %s, Edit Mode on %s, profile %s, reload asked for %s"):format(i,
+					tostring(on), tostring(ns.db.editModeLayout), tostring(active), tostring(ns.ActiveProfile()),
+					tostring(ns.ReloadReasons())))
+				r:Verdict(on == (was == (i == 2)), ("click %d: the switch turned %s"):format(i, on and "on" or "off"))
+				-- (Made this session, ours is switched to after the reload its box asks for.)
+				if not ns.noRealLayout then
+					r:Verdict((active == ns.LAYOUT_NAME) == on or (on and ns.chardb.layoutPending ~= nil),
+						("Edit Mode follows: on %s"):format(tostring(active)))
+				end
+				if ns.MODULES_RELOAD_POPUP and StaticPopup_Hide then StaticPopup_Hide(ns.MODULES_RELOAD_POPUP) end
+				r:Shot(("the Settings page, Cinematic layout %s"):format(on and "on" or "off"), { behind = _G.SettingsPanel })
+			end
+			r:Verdict(row.switch.On() == was, "the switch back as it was (" .. tostring(was) .. ")")
 		end },
 		-- (The user 2026-12-13, "Yes, stop it too": Cinematic layout leaves your cast bar's theme alone. One an
 		-- old version's window picked (marked, welcomeStyleOn) goes back to The game's as the layout goes

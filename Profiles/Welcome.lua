@@ -2418,12 +2418,17 @@ do
 		end
 	end
 
+	-- Whether the profile's Edit Mode layout is ours.
+	local function LayoutOn()
+		local name = ns.db.editModeLayout
+		return name == RETAIL_INSPIRED or name == SHOULDER_LAYOUT
+	end
 	-- The live settings, as the switches show them.
 	local function Read()
 		local db = ns.db
 		S.iface = db.fadeUI ~= false and db.handleFrames ~= false
 		if HasLayout() then
-			S.layout = (db.editModeLayout == RETAIL_INSPIRED or db.editModeLayout == SHOULDER_LAYOUT) and "cine" or "default"
+			S.layout = LayoutOn() and "cine" or "default"
 		else
 			-- (No layout of ours: Cinema's frames say it, as the switch writes them.)
 			S.layout = (LayoutRow() and FramesCine()) and "cine" or "default"
@@ -3025,6 +3030,23 @@ do
 		if want == (ns.PadPresetName and ns.PadPresetName()) then return L["Gamepad UI: the game's Gamepad layout is used"] end
 		return L["Gamepad UI: your %s layout is used"]:format(want)
 	end
+	-- The same switch on the Settings page (UI/SettingsPage.lua, 2026-12-28), so the two always agree.
+	-- Has: only where there's a layout of ours (Forever). Cost: On is one read per refresh of that page; Set is a
+	-- click, the live settings read again first (they may have changed since this window opened).
+	ns.CineLayoutSwitch = {
+		Has = HasLayout, On = LayoutOn, PadLine = PadLayoutLine,
+		Set = function(on)
+			if InCombatLockdown() then ns.ProfileSwitchBlocked() return end
+			-- (No profile picked yet: nothing's on till then, so the window that starts one.)
+			if not ns.ProfileChosen() then ns.ShowWelcome() return end
+			-- (This window open too: what closing it decides by stays as it found it.)
+			local open = UI.window and UI.window:IsShown()
+			local touched, cams, atmo = S.touched, S.camsWas, S.atmoWas
+			Read()
+			if open then S.touched, S.camsWas, S.atmoWas = touched, cams, atmo end
+			Change("layout", on)
+		end,
+	}
 	-- Every switch as the state has it (the Shoulder Cam no longer greyed with
 	-- the gamepad UI on: it works there since 2026-12-10); a part's card
 	-- dimmed with every row off; the play buttons' colors; the window's height.

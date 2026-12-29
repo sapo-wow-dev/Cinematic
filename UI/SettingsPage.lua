@@ -246,15 +246,28 @@ end
 local function MakeHome(view, page, kit, Go)
 	local body = view.body
 	local P = ns.CardPage(kit, view.canvas, body, { tab = page, at = AT, on = function() return true end, paint = function() view.Paint() end })
-	local healthy
+	local healthy, layout
 	local loads = {}
 	function view.Paint()
+		-- (In the gamepad UI, whose layout is on there.)
+		if layout then
+			local pad = ns.CineLayoutSwitch.PadLine()
+			layout.switch.liveTip = pad and layout.tip .. "\n\n" .. pad or nil
+		end
 		healthy.switch.liveTip = not DB().calmEndsAtFullPet and L["Once your health and power are full."] or nil
 		for _, button in ipairs(loads) do ns.PaintLoadButton(button) end
 	end
 	local card = P.Card()
 	kit.SetSection(page, L["Fading"])
 	card:Line(L["Start in CineMode"], { switch = { key = "fadeUI", tip = L["CineMode turns on by itself when you log in."] } })
+	-- The welcome window's Cinematic layout switch, its own code (Profiles/Welcome.lua ns.CineLayoutSwitch). No key:
+	-- it's more than one setting, so Reset page leaves it alone.
+	local cine = ns.CineLayoutSwitch
+	if cine and cine.Has() then
+		local tip = L["Bars centered, menus in a corner, and no buffs or minimap in fights."]
+		layout = card:Line(L["Cinematic layout"], { switch = { get = cine.On, set = cine.Set, tip = tip } })
+		layout.tip = tip
+	end
 	local fading = card:Line(L["Fading"], { opens = true, picks = { get = Speed,
 		set = function(name)
 			for i, key in ipairs(TIMES) do DB()[key] = SPEEDS[name][i] end

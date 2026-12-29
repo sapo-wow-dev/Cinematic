@@ -83,7 +83,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		for _, row in ipairs(list.lines) do
 			if row.label then
 				rows[row.label] = row
-				Use(row, under .. row.label)
+				if row.label ~= "Cinematic layout" then Use(row, under .. row.label) end -- (more than one setting: at the end)
 			end
 			if row.sub then All(row.sub, under .. row.label .. " > ") end
 		end
@@ -250,6 +250,81 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		end
 		Walk(tab.views.home)
 		Check(control and control:IsVisible() and tab.views.home:IsShown(), "/cine find " .. key .. ": on screen")
+	end
+
+	-- Cinematic layout: the welcome window's switch, here too. Each click leaves the very settings a click there does.
+	local layout, W = rows["Cinematic layout"], ns.WelcomeForever
+	Check((layout ~= nil) == (client == "forever"), "Cinematic layout: a line on Forever only")
+	if layout then
+		ns.OpenCineModeSettings()
+		Flush(SettingsPanel, 0.3)
+		local function Words(value)
+			if type(value) ~= "table" then return tostring(value) end
+			local out = {}
+			for k, v in pairs(value) do out[#out + 1] = tostring(k) .. "=" .. Words(v) end
+			table.sort(out)
+			return "{" .. table.concat(out, " ") .. "}"
+		end
+		local function Now()
+			local out = {}
+			for key in pairs(ns.DEFAULTS) do out[key] = Words(ns.db[key]) end
+			return out
+		end
+		local function Differ(a, b)
+			for key, value in pairs(a) do if b[key] ~= value then return key .. ": " .. value .. " / " .. b[key] end end
+		end
+		local function On() return layout.switch.On() end
+		local realPopup, realWelcome, realCombat = ns.ShowPopup, ns.ShowWelcome, InCombatLockdown
+		ns.ShowPopup = function() end
+		-- (Edit Mode's layouts, none of ours, as welcomeforever.lua's stand-in.)
+		_G.C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
+		-- (No profile picked: the welcome window, nothing written.)
+		local chosen, asked = ns.db.profileChosen, 0
+		ns.ShowWelcome = function() asked = asked + 1 end
+		ns.db.profileChosen = false
+		local before = Now()
+		layout.switch:Click()
+		Check(asked == 1 and Differ(before, Now()) == nil, "no profile picked: the welcome window", Differ(before, Now()))
+		ns.ShowWelcome, ns.db.profileChosen = realWelcome, true
+		-- (In a fight: nothing.)
+		before = Now()
+		_G.InCombatLockdown = function() return true end
+		layout.switch:Click()
+		_G.InCombatLockdown = realCombat
+		Check(Differ(before, Now()) == nil, "in a fight: nothing written", Differ(before, Now()))
+		-- (Off and on by each, from the same start.)
+		if On() then layout.switch:Click() end
+		layout.switch:Click()
+		Check(On() and ns.db.editModeLayout == ns.LAYOUT_NAME, "on: our layout", ns.db.editModeLayout)
+		local onHere = Now()
+		layout.switch:Click()
+		Check(not On() and ns.db.editModeLayout ~= ns.LAYOUT_NAME, "off: yours", ns.db.editModeLayout)
+		local offHere = Now()
+		Check(Differ(onHere, offHere) ~= nil, "on and off differ")
+		W.Show()
+		W.Set("layout", true)
+		Check(On(), "switched on in the welcome window: on here")
+		Check(Differ(onHere, Now()) == nil, "on: the same settings as there", Differ(onHere, Now()))
+		W.Set("layout", false)
+		Check(Differ(offHere, Now()) == nil, "off: the same settings as there", Differ(offHere, Now()))
+		-- (The window open behind it: its switch follows, what closing it decides by is kept.)
+		W.State().touched.visions = true
+		layout.switch:Click()
+		Check(W.State().layout == "cine" and W.Rows().layout.control.on == true, "the open window's switch follows")
+		Check(W.State().touched.visions == true, "...and still knows what was changed in it")
+		layout.switch:Click()
+		-- (The gamepad UI's own layout on: the tooltip says so.)
+		local padUI, wanted = ns.GamepadUIOn, ns.PadLayoutWanted
+		ns.GamepadUIOn, ns.PadLayoutWanted = function() return true end, function() return "Mine" end
+		kit.Refresh()
+		P.Layout()
+		Check((layout.switch.liveTip or ""):find("your Mine layout", 1, true), "gamepad UI: its tooltip names that layout",
+			layout.switch.liveTip)
+		ns.GamepadUIOn, ns.PadLayoutWanted = padUI, wanted
+		P.Layout()
+		Check(layout.switch.liveTip == nil, "...and not with a mouse")
+		W.Window():Hide()
+		ns.ShowPopup, ns.db.profileChosen = realPopup, chosen
 	end
 	for i = warned + 1, #wow.warnings do Check(false, "a warning", wow.warnings[i]) end
 end
