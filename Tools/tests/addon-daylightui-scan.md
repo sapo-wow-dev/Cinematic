@@ -9,6 +9,7 @@ Code: Support/DaylightUI.lua (BubbleCopies, ScanAreas), Dev/DaylightUISupportTes
 | Q2 | Does the new way find a real new copy in one round? | forever | yes | run 1 |
 | Q3 | What do the fade areas cost a round? | forever | 0.10 ms, 0 KB (49 frames, alone): under 0.2, ScanAreas left alone (offline, 93 frames: 0.10 ms) | run 1 |
 | Q4 | ns.FillChildren against a new table on the real UIParent? | forever | 0.54 against 0.09 ms, but 2.7 against 11.7 KB a call (495 children) | run 1 |
+| Q5 | Does a release search at all? | both | no: the dev copy only, just our addon tests read what it finds | offline, dlbubblesrelease.lua |
 
 ## Plan tree
 Q1 no saving -> take the gate out. Q3 under 0.2 ms a round -> leave ScanAreas; over -> gate it by each list's count. Q4 as offline -> Frames.lua's two UIParent walks should use a new table too (another session's file).

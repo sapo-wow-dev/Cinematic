@@ -9,6 +9,7 @@ Base: f51b2fc9
 - Before: a walk each round with a bubble up, into a new table (about 570 slots, 8 KB).
 - After: a walk only as the count of UIParent's children, or the frames we hold (ns.managedVersion), moved, and every twelfth round. Still a new table for a walk that is made: ns.FillChildren's kept list is quadratic (570 children offline: 0.37 ms, a new table 0.007). The whole scan (login, a setting) always walks. ns.perfOld.bubbleCopies: as before.
 - A copy DaylightUI made but failed to fill (an error of its own) was marked as looked at for good, and never found. Now it is looked at again.
+- Then the dev copy only (ns.isDev): a release adds no search at all, as only our addon tests read the mark. The matrix runs the dev copy; Tools/offline/dlbubblesrelease.lua checks both.
 
 ## Who relies on the old behavior
 (`python -I Tools/audit.py refs BubbleCopies ScanAreas LeaveAloneFrame IsLeftAloneFrame`, every hit read.)

@@ -716,11 +716,14 @@ ns.WhenAddonLoads("DaylightUI", function()
 end)
 
 -- Its chat bubble copies (BubbleCopies, above) go with the game's bubbles:
--- left alone.
-ns.WhenAddonLoads("DaylightUI_Chat", function()
-	ns.scanGate.dlBubbles = {}
-	ns.AddScanner(BubbleCopies)
-end)
+-- left alone. In the dev copy only: just our addon tests read that mark
+-- (Dev/AddonTest.lua, Dev/SupportLab.lua), so a release never searches.
+if ns.isDev then
+	ns.WhenAddonLoads("DaylightUI_Chat", function()
+		ns.scanGate.dlBubbles = {}
+		ns.AddScanner(BubbleCopies)
+	end)
+end
 
 -- The addon kit's expectations (Tools/addon-kit/diff.py): game frames it
 -- puts away, moves or holds at alpha 0 because its own stand in (and fade
