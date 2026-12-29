@@ -1,0 +1,295 @@
+-- Themes 2.0's kits (the user, 2026-12-29: "Build all 13"): with a class's look on your frame, the rest of the screen in the same art:
+-- the minimap's ring, the zone's panel, the cast bar's frame and an ornament at each end of action bar 1. Still pictures over the
+-- game's own parts, which are see-through meanwhile and come back with None. Art and numbers: Media/make_class_kit.py.
+-- Each part is left alone, and Kit.State() says why, where something else dresses it: our Minimap or cast bar page, another addon's
+-- minimap, a map that turns with you, a cast bar locked to your frame, a standing bar 1.
+-- What moves out of the art's way: the zone's row (a little lower, its two buttons further out), the coordinates (into the map), bar 1's page arrows.
+-- Cost: 7 textures made once. No events but a fight's end, no OnUpdate: hooks on what the game or CineMode sets now and then.
+-- Dev copy only (CinematicDev.toc).
+local ADDON_NAME, ns = ...
+
+local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\" -- (never a name written out: the dev copy has its own folder, qd268)
+local FILES = { deathknight = "DeathKnight", demonhunter = "DemonHunter" } -- (the others: the key with a capital)
+-- Points. ring: its box from the map's middle (left, top, w, h). zone: w, h. cast: its box from the bar's middle, then how far under it
+-- the spell's name goes. bar: w, h, how far it hangs under the bar's lower edge, how far out the page arrows go.
+local LOOKS = {
+	paladin = { ring = { -118.7, -118.6, 237.4, 238.4 }, zone = { 182.2, 30.3 }, cast = { -115.8, -14.6, 231.6, 45.5, 16.1 }, bar = { 167.6, 126.3, 17, 167 } },
+	priest = { ring = { -118.1, -117.9, 235.9, 237.4 }, zone = { 182.8, 27.1 }, cast = { -117.3, -13.3, 234.4, 42.9, 16.1 }, bar = { 135, 78.4, 1, 134.3 } },
+	demonhunter = { ring = { -122.1, -127.9, 239.9, 253.7 }, zone = { 175.7, 27.1 }, cast = { -123.7, -14.3, 247.4, 44, 16.1 }, bar = { 152.2, 114.2, 8, 151.6 } },
+	evoker = { ring = { -121.2, -118.2, 242.1, 241.2 }, zone = { 190.3, 33.1 }, cast = { -125, -18.4, 250.7, 48.3, 16.1 }, bar = { 156.4, 111.6, 4.8, 154.8 } },
+	shaman = { ring = { -120.6, -120.4, 245.2, 247.1 }, zone = { 183.1, 30.6 }, cast = { -115, -16.1, 230, 47.8, 16.1 }, bar = { 167.3, 135.9, 21.4, 162.2 } },
+	warlock = { ring = { -120.3, -120.1, 239.9, 243.7 }, zone = { 179.7, 27.1 }, cast = { -122.4, -13.3, 245.1, 43.2, 16.1 }, bar = { 125.7, 134.3, 9.9, 124.7 } },
+	hunter = { ring = { -121.8, -118.2, 239.9, 240.2 }, zone = { 179.1, 29.3 }, cast = { -126.3, -18.7, 252.5, 51.6, 16.1 }, bar = { 146.2, 122.5, 5.1, 145.5 } },
+	deathknight = { ring = { -120.9, -120.1, 241.5, 248.4 }, zone = { 184.7, 32.1 }, cast = { -114.8, -15.3, 229.8, 52.7, 16.1 }, bar = { 161.8, 95.3, 1.6, 161.2 } },
+	druid = { ring = { -122.5, -121.1, 241.5, 245.5 }, zone = { 185.8, 36.3 }, cast = { -122.7, -19.7, 246.1, 52.1, 16.4 }, bar = { 197, 134, 9.3, 195.7 } },
+	rogue = { ring = { -119, -118.9, 237.4, 241.5 }, zone = { 181, 29.6 }, cast = { -127.3, -26.3, 254.6, 62.4, 16.1 }, bar = { 146.3, 108.9, 6.5, 145.7 } },
+	monk = { ring = { -119.3, -119.5, 238.7, 241.5 }, zone = { 181, 27.1 }, cast = { -126.3, -17.1, 252.5, 50.1, 16.1 }, bar = { 155.8, 100.6, 23, 153.6 } },
+	mage = { inset = 10, ring = { -118.4, -118.6, 236.5, 250.8 }, zone = { 183.1, 29.6 }, cast = { -124, -15.6, 248.4, 46.8, 16.1 }, bar = { 120.2, 109.1, 0.9, 119.3 } },
+	warrior = { ring = { -119, -118.6, 241.5, 239.6 }, zone = { 186.9, 28.4 }, cast = { -115.3, -13.8, 230.3, 45.5, 16.1 }, bar = { 154.9, 108, 21.9, 154.2 } },
+}
+-- (The spell's name: its middle 8 under its top, the bar's 5.5: 2.5 between. Not read: a text's size can be secret.)
+local NAME = -10 -- (the game's: its cast bar name's place)
+-- (The coordinates go from 18 under the map to 18 over its lower edge, clear of the ring's gem. Under the ring, a quest list right below hid them, qd268.)
+local COORDS = 36
+local LOW, DOWN = 5, 5                 -- (the ornaments' ground under the buttons; the zone's row down from the screen's edge)
+local MINIMAPS = { "SexyMap", "EllesmereUIMinimap", "BasicMinimap", "ElvUI" }
+
+local Kit = {}
+ns.ThemesTwoKit = Kit
+local want, parts, why = nil, {}, {} -- (want: the look picked; parts: name -> its texture or frame, .on; why: name -> why it's left alone)
+local function Plain(value) return value ~= nil and not (issecretvalue and issecretvalue(value)) end
+
+-- The game's own parts, see-through while ours are on. What they're set to meanwhile is kept, and is what they go back to; a part of
+-- ours that stands in for one (stand) takes the alpha it's given: CineMode fades the zone's bar and the bar's art by theirs.
+local veiled, asked, stands, veiling = {}, {}, {}, false
+local function Again(region)
+	if veiling or not veiled[region] then return end
+	veiling = true
+	region:SetAlpha(0)
+	veiling = false
+end
+local function Veil(region, on, stand)
+	if not region then return end
+	if stand then stands[region] = stand end
+	if on == (veiled[region] or false) then return end
+	if on then
+		if asked[region] == nil then
+			hooksecurefunc(region, "SetAlpha", function(self, alpha)
+				if veiling or not Plain(alpha) then return Again(self) end
+				asked[self] = alpha
+				if veiled[self] and stands[self] then stands[self]:SetAlpha(alpha) end
+				Again(self)
+			end)
+			if region.SetVertexColor then hooksecurefunc(region, "SetVertexColor", Again) end
+		end
+		local now = region:GetAlpha()
+		asked[region] = Plain(now) and now or 1
+		if stands[region] then stands[region]:SetAlpha(asked[region]) end
+		veiled[region] = true
+		ns.alphaHolds[region] = true -- (CineMode's fade: not to be written round, Frames.lua)
+		return Again(region)
+	end
+	veiled[region] = nil
+	ns.alphaHolds[region] = false
+	region:SetAlpha(asked[region])
+end
+
+-- A game frame moved by so much from its own place; the game putting it somewhere else meanwhile is its place from then on.
+local spots = {}
+local function Near(a, b) return math.abs(a - b) < 0.01 end
+local function Shift(frame, dx, dy)
+	if not frame or frame:GetNumPoints() ~= 1 then return end
+	local point, to, toPoint, x, y = frame:GetPoint(1)
+	if not (Plain(x) and Plain(y)) then return end
+	local spot = spots[frame]
+	if not (spot and spot.point == point and spot.to == to and Near(x, spot.atX) and Near(y, spot.atY)) then
+		if dx == 0 and dy == 0 then
+			spots[frame] = nil
+			return
+		end
+		spot = { point = point, to = to, toPoint = toPoint, x = x, y = y }
+	end
+	spot.atX, spot.atY = spot.x + dx, spot.y + dy
+	spots[frame] = (dx ~= 0 or dy ~= 0) and spot or nil
+	frame:ClearAllPoints()
+	frame:SetPoint(point, to, toPoint, spot.atX, spot.atY)
+end
+
+local function File(look) return ART .. (FILES[look.key] or look.key:gsub("^%l", string.upper)) end
+local function Hook(frame, method, again)
+	if frame and type(frame[method]) == "function" then hooksecurefunc(frame, method, again) end
+end
+local Soon
+
+-- The minimap's ring, on what holds the game's own (it's drawn there, under the zoom buttons and the dial), and the coordinates inside it.
+local function MapTaken()
+	if not (_G.Minimap and _G.MinimapBackdrop and _G.MinimapCompassTexture) then return "not the game's own minimap" end
+	if ns.MinimapStyleLive and ns.MinimapStyleLive() then return "our Minimap page dresses it" end
+	for _, name in ipairs(MINIMAPS) do if C_AddOns.IsAddOnLoaded(name) then return name .. " dresses it" end end
+	local shape = type(_G.GetMinimapShape) == "function" and _G.GetMinimapShape()
+	if shape and shape ~= "ROUND" then return "the map isn't round" end
+	if GetCVarBool("rotateMinimap") then return "the map turns with you" end
+end
+local function Ring(look)
+	local ring = parts.ring
+	if look and not ring then
+		ring = _G.MinimapBackdrop:CreateTexture(nil, "OVERLAY", nil, 2)
+		parts.ring = ring
+		Hook(_G.MinimapCluster, "UpdateMinimapConfig", Soon)
+	end
+	if not ring then return end
+	ring.on = look ~= nil
+	ring:SetShown(ring.on)
+	Veil(_G.MinimapCompassTexture, ring.on)
+	Veil(_G.MinimapCompassTextureUnderlay, ring.on)
+	local coords = _G.MinimapCluster and _G.MinimapCluster.MinimapContainer and _G.MinimapCluster.MinimapContainer.PlayerCoords
+		or _G.Minimap.PlayerCoords
+	if coords and ring.on ~= (ring.coords ~= nil) then -- (over the map's picture while they're on it)
+		local level = ring.coords or coords:GetFrameLevel()
+		ring.coords = ring.on and level or nil
+		coords:SetFrameLevel(ring.on and _G.Minimap:GetFrameLevel() + 10 or level)
+	end
+	if not look then return Shift(coords, 0, 0) end
+	local box = look.ring
+	ring:SetTexture(File(look) .. "MapRing")
+	ring:SetSize(box[3], box[4])
+	ring:ClearAllPoints()
+	ring:SetPoint("TOPLEFT", _G.Minimap, "CENTER", box[1], -box[2])
+	Shift(coords, 0, COORDS)
+end
+
+-- The zone's panel, on its button, under its words. (WoW Forever's; retail's bar is another shape: left alone.)
+local function Zone(look)
+	local cluster = _G.MinimapCluster
+	local button = cluster and cluster.ZoneTextButton
+	local panel = parts.zone
+	if look and not panel then
+		panel = button:CreateTexture(nil, "BACKGROUND", nil, 2)
+		panel:SetPoint("CENTER")
+		parts.zone = panel
+		if ns.DetachWhileFading then ns.DetachWhileFading(panel, "minimapheader") end
+		Hook(cluster, "SetHeaderUnderneath", Soon)
+	end
+	if not panel then return end
+	panel.on = look ~= nil
+	panel:SetShown(panel.on)
+	Veil(button.StateTexture, panel.on, panel)
+	Veil(button.AddTexture, panel.on)
+	local out, down, inset = 0, 0, 0
+	if look then
+		panel:SetTexture(File(look) .. "ZonePanel")
+		panel:SetSize(look.zone[1], look.zone[2])
+		out, down, inset = look.zone[1] / 2 - button:GetWidth() / 2 + 1, DOWN, look.inset or 0
+	end
+	-- (Its row hangs on the button: the buttons beside it, the addons' count and the mail go down with it. Under the map: no need to.)
+	Shift(button, 0, button:GetPoint(1) == "TOP" and -down or 0)
+	Shift(cluster.Tracking, -out, 0)
+	Shift(_G.GameTimeFrame, out, 0)
+	Shift(_G.MinimapZoneText, inset, 0)
+	Shift(_G.TimeManagerClockButton, -inset, 0)
+end
+
+-- The cast bar's frame, over the bar where the game's was; the spell's name in its lower panel.
+local function CastTaken()
+	local bar = _G.PlayerCastingBarFrame
+	if not (bar and bar.Border and bar.TextBorder and bar.Text) then return "not the game's own cast bar" end
+	if bar.attachedToPlayerFrame or bar.look and bar.look ~= "CLASSIC" or bar.classicStyleCastBar then return "it's locked to your frame" end
+	if ns.CastLookChanges and ns.CastLookChanges("PLAYER") then return "our cast bar page dresses it" end
+end
+local function Cast(look)
+	local bar, frame = _G.PlayerCastingBarFrame, parts.cast
+	if look and not frame then
+		frame = bar:CreateTexture(nil, "ARTWORK", nil, 4)
+		parts.cast = frame
+		Hook(bar, "SetLook", Soon)
+	end
+	if not frame then return end
+	local was = frame.on
+	frame.on = look ~= nil
+	frame:SetShown(frame.on)
+	Veil(bar.Border, frame.on)
+	Veil(bar.TextBorder, frame.on)
+	local classic = not bar.look or bar.look == "CLASSIC" -- (locked to your frame, its name has another place: the game's to set)
+	if classic and (was or frame.on) then
+		bar.Text:ClearAllPoints()
+		bar.Text:SetPoint("TOP", 0, look and -(look.cast[5] - 2.5) or NAME)
+	end
+	if not look then return end
+	local box = look.cast
+	frame:SetTexture(File(look) .. "CastBar")
+	frame:SetSize(box[3], box[4])
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", bar, "CENTER", box[1], -box[2])
+end
+
+-- An ornament at each end of bar 1, hung on its first button's holder (the bar measures all it holds itself), as big as the game's
+-- griffins would be; the page arrows go outside the left one.
+local function EndsTaken()
+	local host, first = _G.MainActionBar, _G.ActionButton1
+	local holder = first and first:GetParent()
+	if not (host and host.EndCaps and host.EndCaps.LeftEndCap and holder and holder ~= host and holder:GetParent() == host) then return "not the game's own bar 1" end
+	if host.isHorizontal == false then return "bar 1 stands" end
+end
+-- (WoW Forever's default layout has the menu and the bags in one row with bar 1: the right one goes past the bags, as the game's does.)
+local function RightOf(host)
+	local bags = _G.BagsBar
+	local _, to = host.EndCaps.RightEndCap:GetPoint(1)
+	if not bags or to ~= bags or not bags:IsVisible() then return host end
+	local left, low, right, base = bags:GetLeft(), bags:GetBottom(), host:GetRight(), host:GetBottom()
+	return left and low and right and base and left >= right - 5 and math.abs(low - base) < 20 and bags or host
+end
+local function Ends(look)
+	local host, ends = _G.MainActionBar, parts.ends
+	if look and not ends then
+		local holder = _G.ActionButton1:GetParent()
+		ends = CreateFrame("Frame", nil, holder)
+		ends:SetAllPoints(host)
+		ends:EnableMouse(false)
+		ends.left, ends.right = ends:CreateTexture(nil, "ARTWORK"), ends:CreateTexture(nil, "ARTWORK")
+		ends.right:SetTexCoord(1, 0, 0, 1)
+		parts.ends = ends
+		if ns.DetachWhileFading then ns.DetachWhileFading(ends, "barart", ns.BarArtApart) end
+		hooksecurefunc(host.EndCaps, "SetAlpha", function(_, alpha) if ends.on then ends:SetAlpha(alpha) end end)
+		Hook(host, "EditModeSetScale", Soon)
+	end
+	if not ends then return end
+	ends.on = look ~= nil
+	ends:SetShown(ends.on)
+	Veil(host.EndCaps.LeftEndCap.Texture, ends.on)
+	Veil(host.EndCaps.RightEndCap.Texture, ends.on)
+	local arrows = host.ActionBarPageNumber
+	if not look then return Shift(arrows, 0, 0) end
+	local box, file = look.bar, File(look) .. "BarEnd"
+	ends:SetFrameLevel(host:GetFrameLevel())
+	ends:SetScale(host.EndCaps:GetEffectiveScale() / ends:GetParent():GetEffectiveScale())
+	ends:SetAlpha(host.EndCaps:GetAlpha())
+	for key, side in pairs({ left = "LEFT", right = "RIGHT" }) do
+		local art = ends[key]
+		art:SetTexture(file)
+		art:SetSize(box[1], box[2])
+		art:ClearAllPoints()
+		art:SetPoint("BOTTOM" .. (key == "left" and "RIGHT" or "LEFT"), key == "left" and host or RightOf(host), "BOTTOM" .. side, 0, -box[3] - LOW)
+	end
+	Shift(arrows, -box[4], 0)
+end
+
+local function Dress()
+	local function Part(name, taken, dress)
+		why[name] = want and taken or nil
+		dress(want and not taken and want or nil)
+	end
+	local map = want and MapTaken()
+	local button = _G.MinimapCluster and _G.MinimapCluster.ZoneTextButton
+	Part("ring", map, Ring)
+	Part("zone", map or want and not (button and button.StateTexture) and "not WoW Forever's zone bar" or nil, Zone)
+	Part("cast", want and CastTaken(), Cast)
+	Part("ends", want and EndsTaken(), Ends)
+end
+-- (The action bar is locked in fights: then all of it waits for the end.)
+local after = CreateFrame("Frame")
+local function Now()
+	if InCombatLockdown() then return after:RegisterEvent("PLAYER_REGEN_ENABLED") end
+	after:UnregisterEvent("PLAYER_REGEN_ENABLED")
+	Dress()
+end
+after:SetScript("OnEvent", Now)
+local waiting = false
+function Soon() -- (the game laid a part out again: after it's done, once)
+	if waiting or not want then return end
+	waiting = true
+	C_Timer.After(0, function()
+		waiting = false
+		Now()
+	end)
+end
+
+function Kit.Wear(on, key)
+	local look = on and LOOKS[key] or nil
+	if look then look.key = key end
+	if look == want and not look then return end
+	want = look
+	Now()
+end
+Kit.LOOKS, Kit.File = LOOKS, File
+-- What a test reads: the look on, its parts (.on), why one is left alone, what's moved.
+function Kit.State() return want, parts, why, spots end

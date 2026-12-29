@@ -458,6 +458,9 @@ local function Power(o, snap)
 	if f.powerText then
 		local most = UnitPowerMax(unit)
 		if Plain(most) and most <= 0 then f.powerText:SetText("") -- (no power at all: the game writes nothing)
+		elseif not Plain(most) and says and says ~= "PERCENT" and _G.C_StringUtil and _G.C_StringUtil.TruncateWhenZero then
+			-- (A target's is secret, out of a fight too: these two take it, and give an empty text for a most of 0.)
+			f.powerText:SetText(_G.C_StringUtil.WrapString(_G.C_StringUtil.TruncateWhenZero(most), ("%d / "):format(UnitPower(unit))))
 		else Says(f.powerText, UnitPower(unit), most, says == "PERCENT" and UnitPowerPercent and CurveConstants
 			and UnitPowerPercent(unit, nil, false, CurveConstants.ScaleTo100)) end
 	end
@@ -510,7 +513,7 @@ local function Online(o)
 	if o.key ~= "party" then return end
 	local on = UnitIsConnected(Unit(o))
 	local gone = Plain(on) and not on
-	local color = gone and OFFLINE or HEALTH
+	local color = gone and OFFLINE or o.f.health.color or HEALTH -- (a class's own green)
 	o.f.health:SetStatusBarColor(color[1], color[2], color[3])
 	o.f.face:SetDesaturated(gone)
 end

@@ -316,8 +316,36 @@ Known: the target's places are yours flipped to a point (Honor's stand-ins); Set
 | Q126 | The strip's four colors: told apart, the gold name readable on each, a long name whole or cut before the dragon's head? | forever | YES: red, yellow, green, gray; a long name cut with dots before the head | run 37 |
 | Q127 | The dragon's tail with the target's own buffs, and faded to 50%: anything showing through? | forever | half: faded even, but the face showed through the level's circle (its mask cut since); the yeti had no buffs, so tail and buffs not seen | run 37 |
 | Q128 | Rank, reaction and tapped in a dungeon and a battleground: readable? (Secret keeps the game's frame) | forever | open | not in this run: needs one |
+| Q129 | The small frames (pet, party, target of target, party pet): every class, each side, in their boxes; numbers and long names readable at 9 and 8? | forever | YES but two: names a pixel low, on the rail (raised since); the sides' strips near twice as bright as the big ones' (art made again): both right in run 39 | run 38, 39 |
+| Q130 | The pet frame in the look beside your own frame and the buffs: emblem clear of both, back to the game's at None? | forever | YES: clear of the buffs, over the cloth and hook, the game's back at None | run 38 |
+| Q131 | A target of target in its real place, by the dragon's tail and the buffs? | forever | YES: right under the dragon's tail; a stand-in with the player in it, no buffs on the target | run 38 |
+| Q132 | What they cost: made, a health event, one brought up to date? | forever | 19 made in 6.4 ms (0.79 the slowest); 0.0038 ms a health event; 0.022 ms one brought up to date | run 38 |
+| Q133 | A real party, its pets, a real target of target, secret classes, a vehicle in the pet frame, a fight? | forever | open | not in run 38: needs a group and a fight |
+| Q134 | "0 / 0" on a creature with no power: gone with C_StringUtil's two calls on the secret number? | forever | YES, the bar is empty with no text (run 38: still there, the target's most power is secret out of a fight too) | run 39 |
+| Q135 | The nine new target frames in their place: bars, name, level, face, nothing over the buffs' row? | forever | YES, all 13: bars, name, level and face in place; the Demon Hunter's blade tip and the Warlock's whip end at the buffs | run 40 |
+| Q136 | The ring round the map, the zone's panel, the cast bar and the ends of bar 1, all 13, on the real ones? | forever | YES, all 13 drawn and in place | run 41 |
+| Q137 | What they'd cover: the magnifier, the calendar, the coordinates, the page arrows beside them? | forever | YES: buttons and arrows beside the art, the coordinates readable inside the map; the Demon Hunter's gem touches them | run 41 |
+| Q138 | The ends show and sit on the bar where the game's griffins are hidden in Edit Mode (this user's layout)? | forever | YES by the code: hung on the button holder, not on the griffins; this run's character shows griffins, and ours take their place | run 41 |
+| Q139 | A real cast in the frame, the spell's name in its panel, the game's effects over it? | forever | YES: Hearthstone, name in the panel, yellow and red bars | run 41 |
+| Q140 | Fades: half faded by the game's parts' alphas, and in CineMode; the zone's bar under the map; None puts every place and alpha back; cost? | forever | YES: half faded, gone in CineMode with the game's, the zone's bar under the map, None exact; 3.54 ms the slowest first time on | run 41 |
+| Q141 | In a fight, on the default layout (bags beside bar 1), a gamepad, retail? | both | open | not in run 40 |
+
+Q129 texts too big -> the two SetFont sizes in Draw; a box off -> Little() in ThemesTwoWarrior.lua. Q130 or Q131 emblem on something -> D's sizes in make_little_art.py. Q132 over 3 ms a frame -> made one a frame for a party.
 
 Q125 off by a point -> the boxes make_creature_art.py prints. Q126 too dark or too bright -> SIDES in ThemesTwoWarrior.lua, no new art. Q127 -> the tail cut from the picture.
+
+## The kits (the user, 2026-12-29: 'Write all 12', then 'Build all 13'; art: Media/make_class_kit.py, code: Dev/ThemesTwoKit.lua)
+Q135 a box off -> the aim numbers make_class_kit.py prints. Q136 off -> LOOKS. Q137 -> Shift's numbers. Q138 none seen -> hang them on the bar's own strata. Q139 the name hidden -> OVERLAY under it. Q140 a part left behind -> its alpha's hook.
+
+## Reevaluation before run 28 (this session's, run 40's missing art)
+- Broke: that a part shown with a file set has a picture. The folder was written out as Cinematic; the dev copy is CinematicDev. The offline check compared the file's name only.
+- Unknown: how all four parts look on the real ones (Q136, Q138, Q139, Q140's shots); the coordinates' text over the map (Q137).
+- Covers: kits, all 13, with each picture's loading told apart from a missing file's. Not Q141.
+
+## Reevaluation before run 25 (this session's, what q10c8's shots showed)
+- Broke: that a target's most power is plain out of a fight; the offline stand-in gave it plain, so the check passed.
+- Unknown: Q134; the small names a pixel higher, the strips' new brightness; Q133 stays open.
+- Covers: creatures (Q134, on a creature with no power; its log says secret or not), littles (names, strips). Not Q133: it needs a group and a fight. The pet steps are proven.
 
 ## Reevaluation before run 22 (this session's, the plain target frames)
 - Broke: nothing in the code; the user saw the full art on the target in run 35 and found it too much, and the bars flat beside the game's.
@@ -334,6 +362,10 @@ Q115 off by a point -> WIDE. Q117 the target of target unreadable -> the hanging
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 41 (this session's 27) | 2026-12-29 | themestwo kits, forever (qe7f0) | 29 pass, 0 fail, errors +0, all 20 shots looked at. Q136 to Q140 | Q141: a fight, bags beside bar 1, a gamepad, retail; a real cast with hidden griffins |
+| 40 (this session's 26) | 2026-12-29 | themestwo kits, forever (qd268) | 28 pass, 1 fail, the test's own (a place compared to 6 decimals; now 2). Q135, half of Q137 and Q140; all 21 shots looked at | None of the kit art was drawn: the wrong folder. The test passed it: shown is not drawn; it now tells a missing picture |
+| 38 (the small frames, q10c8) | 2026-12-29 | themestwo warlockpet paladinpet creatures littles (forever, level 44 druid, 3440x1440) | Q129 to Q132, the rest of Q127 but buffs: 16 pass, 0 fail, errors +0, all 27 shots looked at; the Shaman's name is whole, the level's circle is clean at 50% | Q134: no verdict looked at the text, only the shots showed 0 / 0 |
+| 39 (the fixes, qee46) | 2026-12-29 | themestwo creatures littles (forever, level 44 druid, 3440x1440) | Q134, Q129's two: 7 pass, 0 fail, errors +0, blocked +0, all 13 shots looked at; 19 small frames made in 5.4 ms, a health event 0.0035 ms, one brought up to date 0.022 ms | Q133: a group, a fight, a real target of target, a vehicle |
 | 37 (the creature frames, q9458) | 2026-12-29 | themestwo creatures (forever, level 44 druid, a normal enemy yeti, 3440x1440) | Q125, Q126, half of Q127: 4 pass, 0 fail, errors +0, all 15 shots looked at; 3.12 ms a rank's first time at most, 0.037 ms a change after | No buffs on the target, a real rare or elite, focus. The Shaman's name was cut by its top rail: the rail is higher since, not seen in game |
 | 36 (q02c4) | 2026-12-29 | themestwo targets | Q122 to Q124; 10 pass | Q121: needs another player and a fight |
 | 35 (q58b9) | 2026-12-29 | themestwo warlockmoves priestmoves targets | Q115, Q116, Q118 to Q120, half of Q117; 16 pass | Q117's target of target: not up, and the step didn't make sure of it; Q121 not asked |

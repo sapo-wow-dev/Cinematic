@@ -30,8 +30,9 @@
 --   38 shaman, 39 shamantile, 40 rogue, 41 roguetile, 42 priest, 43 priesttile  the same two for the user's Shaman, Rogue and Priest
 --   44 evoker, 45 evokertile, 46 monk, 47 monktile  the same two for the Evoker and the Monk
 --   48 deathknight, 49 deathknighttile, 50 demonhunter, 51 demonhuntertile  the same two for the Death Knight (its ring isn't where the game's is) and the Demon Hunter
+--   and: creatures (one creature targeted: every rank and side, a target of target), littles (the small frames on a board: hands off)
 -- Your style is put back at the end (the kit's undo). Into CinematicDB.themesTwoTestLog. Dev copy only.
-local _, ns = ...
+local ADDON_NAME, ns = ...
 local Steps = ns.TestSteps
 
 local function Rect(region)
@@ -470,8 +471,10 @@ local function AimAtCreature(r)
 	r:Verdict((one == nil or one == 0) and (two == nil or two == 0), "the game's target frame is see-through")
 	r:Shot("creature, its own rank", { behind = target, pad = 70 })
 	r:Shot("creature, its own rank, over the world")
+	local most = UnitPowerMax("target")
+	r:Log(("its most power: secret %s, a number to add with %s; what ours says: %s"):format(tostring(issecretvalue and issecretvalue(most)), Steps.Show(Steps.Num(most)), Steps.Show(f.powerText:GetText())))
 	local slow, wrong = 0, {}
-	for _, want in ipairs({ { "normal", "foe" }, { "normal", "neutral" }, { "normal", "friend" }, { "normal", "taken" }, { "rare", "foe" }, { "rareelite", "foe" }, { "elite", "foe" }, { "worldboss", "foe" } }) do
+	if not r:Proven("q10c8 (2026-12-29): five ranks, four sides, every shot looked at") then for _, want in ipairs({ { "normal", "foe" }, { "normal", "neutral" }, { "normal", "friend" }, { "normal", "taken" }, { "rare", "foe" }, { "rareelite", "foe" }, { "elite", "foe" }, { "worldboss", "foe" } }) do
 		local began = debugprofilestop()
 		Targets.Pretend(want[1], want[2])
 		slow = math.max(slow, debugprofilestop() - began)
@@ -483,7 +486,9 @@ local function AimAtCreature(r)
 		r:Sleep(0.1)
 		r:Shot(want[1] .. ", " .. want[2], { behind = target, pad = 70 })
 	end
-	r:Verdict(#wrong == 0, "every rank and side goes on " .. table.concat(wrong, ", "))
+	r:Verdict(#wrong == 0, "every rank and side goes on " .. table.concat(wrong, ", ")) end
+	Targets.Pretend("worldboss", "foe")
+	f = Targets.State("target")
 	-- (Hardest for the art: a long name, bars part full. The next event puts the real ones back.)
 	f.name:SetText("Grimtotem Ravenwing Stalker")
 	ns.ThemesTwoPaladin.FitName(f)
@@ -505,11 +510,251 @@ local function AimAtCreature(r)
 	-- (Its name moved up after q02c4, only checked offline since.)
 	Targets.Pretend("SHAMAN")
 	r:Shot("shaman, its name's new place", { behind = target, pad = 70 })
+	-- (Whose target it is, in the game's own place: its own if one is up, else a stand-in with you in it, through the same code.)
+	Targets.Pretend("elite", "foe")
+	local real, stand = target.totFrame, nil
+	if not real:IsVisible() then
+		stand = CreateFrame("Frame", nil, target)
+		stand:SetSize(120, 49)
+		stand:SetPoint("TOPLEFT", real, "TOPLEFT")
+		stand:SetFrameLevel(real:GetFrameLevel())
+		stand.unit = "player"
+	end
+	local record = stand and Targets.PutOn("test tot", "tot", stand) or select(3, Targets.State("tot"))
+	record.pretend = "PALADIN"
+	record.Soon()
+	r:Log(("target of target: %s; at %s; its art %s"):format(stand and "a stand-in" or "the real one", Rect(real), record.f and Rect(record.f.art) or "none"))
+	r:Verdict(record.f ~= nil and record.f:IsVisible() and record.f.look.key == "paladin", "the target of target wears its class")
+	r:Shot("elite and a target of target, a paladin", { behind = target, pad = 90 })
+	record.pretend, record.side = "normal", "friend"
+	record.Soon()
+	r:Shot("elite and a target of target, a villager", { behind = target, pad = 90 })
+	record.pretend, record.side = nil, nil
+	if stand then stand:Hide() end
 	Targets.Pretend(nil)
 	CinematicDB.devThemesTwo = {}
 	ns.ApplyThemesTwo()
 	r:Verdict(Targets.State("target") == nil, "None: the game's target frame is back")
 	r:Shot("creature, None", { behind = target, pad = 70 })
+end
+
+-- The small frames on a board of ours, through the real code: every class as a party member, each with your numbers; a creature of each side;
+-- a target of target (no numbers); a party pet at half size. Bars part full, a long name, faded; what they cost; None.
+local LITTLES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID", "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER",
+	{ "normal", "foe" }, { "normal", "neutral" }, { "normal", "friend" }, { "normal", "taken" }, { "DRUID", kind = "tot" }, { "normal", kind = "partypet" } }
+local function Littles(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local Targets = ns.ThemesTwoTargets
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	local _, class = UnitClass("player")
+	CinematicDB.devThemesTwo = { theme = class:lower(), tune = {} }
+	local ok, why = ns.ApplyThemesTwo()
+	if not (ok and select(2, Targets.State("target"))) then return r:Fail("your class's look didn't go on: " .. tostring(why)) end
+	local board = CreateFrame("Frame", nil, UIParent)
+	board:SetSize(580, 320)
+	board:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+	board:SetFrameStrata("HIGH")
+	local records, slow, whole, wrong = {}, 0, 0, {}
+	for i, one in ipairs(LITTLES) do
+		local pretend, side, kind = one, nil, "party"
+		if type(one) == "table" then pretend, side, kind = one[1], one[2], one.kind or "party" end
+		local host = CreateFrame("Frame", nil, board)
+		host:SetSize(kind == "partypet" and 64 or 120, kind == "partypet" and 23 or 49)
+		host:SetPoint("TOPLEFT", 14 + (i - 1) % 4 * 142, -8 - math.floor((i - 1) / 4) * 62)
+		host:Hide()
+		host.unit = "player"
+		local o = Targets.PutOn("test " .. i, kind, host)
+		o.pretend, o.side = pretend, side or kind == "partypet" and "friend" or nil
+		local began = debugprofilestop()
+		host:Show()
+		o.Soon()
+		local took = debugprofilestop() - began
+		slow, whole = math.max(slow, took), whole + took
+		local f = o.f
+		if not (f and f:IsVisible() and f.art:GetTexture() and f.look.key == pretend:lower() and (side == nil or f.side == side)) then wrong[#wrong + 1] = pretend .. (side or kind) end
+		records[i] = o
+	end
+	r:Verdict(#wrong == 0, "every small frame is on " .. table.concat(wrong, ", "))
+	local f = records[1].f
+	r:Log(("one: art %s; file %s; name size %s; %d made in %.1f ms, %.2f the slowest"):format(Rect(f.art), tostring(f.picture), tostring(f.nameSize), #records, whole, slow))
+	r:Verdict(records[18].f.healthText == nil and not records[19].f.name:IsShown() and records[19].f.picture == "CreatureLittleTiny", "a target of target has no numbers, a party pet no name and the small picture")
+	r:Sleep(1)
+	r:Shot("the small frames", { behind = board, pad = 10 })
+	-- (Hardest: bars part full, a long name. The next event puts the real ones back.)
+	for i, o in ipairs(records) do
+		for _, bar in ipairs({ o.f.health, o.f.power }) do
+			bar:SetMinMaxValues(0, 100)
+			bar:SetValue(i % 4 * 25 + 5)
+		end
+		o.f.name:SetText(i % 2 == 0 and "Grimtotem Ravenwing Stalker" or "Marrowgrain Oakheart")
+		ns.ThemesTwoPaladin.FitName(o.f)
+	end
+	r:Shot("the small frames, long names, bars from 5% to 80%", { behind = board, pad = 10 })
+	board:SetAlpha(0.5)
+	r:Shot("the small frames, faded to 50%", { behind = board, pad = 10 })
+	board:SetAlpha(1)
+	r:Shot("the small frames, over the world")
+	local o = records[1]
+	local OnEvent = o.events:GetScript("OnEvent")
+	local began = debugprofilestop()
+	for _ = 1, 100 do OnEvent(o.events, "UNIT_HEALTH", "player") end
+	local health = debugprofilestop() - began
+	began = debugprofilestop()
+	for _ = 1, 100 do o.Soon() end
+	r:Log(("a health event: %.4f ms; a frame brought up to date: %.4f ms"):format(health / 100, (debugprofilestop() - began) / 100))
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyThemesTwo()
+	r:Verdict(o.f == nil and not f:IsShown() and next(o.events._events or {}) == nil, "None: they go, and listen to nothing")
+	board:Hide()
+end
+
+-- The kits (Dev/ThemesTwoKit.lua): the ring, the zone's panel, the cast bar and the ends of bar 1, all 13 on the real ones with you as the target;
+-- a real cast, half faded, in CineMode, the zone's bar under the map, None. Every part logged by its place.
+local KITS = { "paladin", "priest", "demonhunter", "evoker", "shaman", "warlock", "hunter", "deathknight", "druid", "rogue", "monk", "mage", "warrior" }
+local function Kits(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	local Kit, cluster, bar, main = ns.ThemesTwoKit, _G.MinimapCluster, _G.PlayerCastingBarFrame, _G.MainActionBar
+	local function Wear(key)
+		CinematicDB.devThemesTwo = key and { theme = key, tune = {} } or {}
+		return ns.ApplyThemesTwo()
+	end
+	Wear(nil)
+	if not UnitIsUnit("target", "player") then
+		r:WaitFor("Target yourself", { check = function() return UnitIsUnit("target", "player") end, buttons = { { kind = "targetself" } } })
+	end
+	-- (The game's own, to put back: every part that moves or goes see-through.)
+	local coords = cluster.MinimapContainer.PlayerCoords or _G.Minimap.PlayerCoords
+	local moved = { zone = cluster.ZoneTextButton, tracking = cluster.Tracking, calendar = _G.GameTimeFrame, coordinates = coords, ["page arrows"] = main.ActionBarPageNumber,
+		["zone text"] = _G.MinimapZoneText, clock = _G.TimeManagerClockButton }
+	local seen = { compass = _G.MinimapCompassTexture, ["zone bar"] = cluster.ZoneTextButton.StateTexture, ["cast border"] = bar.Border, ["cast text border"] = bar.TextBorder,
+		["left griffin"] = main.EndCaps.LeftEndCap.Texture, ["right griffin"] = main.EndCaps.RightEndCap.Texture }
+	local function Place(frame)
+		local point, _, toPoint, x, y = frame:GetPoint(1)
+		return ("%s %s %.2f %.2f"):format(tostring(point), tostring(toPoint), Steps.Num(x) or 0, Steps.Num(y) or 0)
+	end
+	local places, alphas = {}, {}
+	for name, frame in pairs(moved) do places[name] = Place(frame) end
+	for name, region in pairs(seen) do alphas[name] = Steps.Num(region:GetAlpha()) end
+	-- (No cast in the shots of all 13: the bar put up as it looks part way through one.)
+	local function CastUp()
+		bar:SetAlpha(1)
+		bar:SetMinMaxValues(0, 1)
+		bar:SetValue(0.6)
+		bar.Text:SetText("Lightning Bolt")
+		bar:Show()
+	end
+	CastUp()
+	r:Shot("the game's own", { behind = { cluster, bar, main }, pad = 60 })
+	-- (Is a picture there? A missing one still counts as shown: qd268 passed with none drawn. Told by one that is there and one that isn't.)
+	local probe = UIParent:CreateTexture(nil, "BACKGROUND")
+	probe:SetAlpha(0)
+	local function Loads(file)
+		local set = probe:SetTexture(file)
+		return ("%s %s"):format(tostring(set), tostring(_G.GetFileIDFromPath and (_G.GetFileIDFromPath(file) or 0) ~= 0))
+	end
+	local folder = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\"
+	local there, gone = Loads(folder .. "MageTargetSmall"), Loads(folder .. "NoSuchPicture")
+	r:Log(("a picture that is there: %s; one that isn't: %s"):format(there, gone))
+	local function InFolder(file) return tostring(file):lower():find(folder:lower(), 1, true) ~= nil end
+	local covers = {}
+	for i = 1, 2 do covers[i] = CreateFrame("Frame", nil, UIParent) end
+	local slow = 0
+	for _, key in ipairs(KITS) do
+		local began = debugprofilestop()
+		local ok, why = Wear(key)
+		slow = math.max(slow, debugprofilestop() - began)
+		ns.ThemesTwoTargets.Pretend(key:upper())
+		CastUp()
+		r:Sleep(0.2)
+		local look, parts, apart = Kit.State()
+		local on = ok and look and look.key == key
+		for _, part in ipairs({ "ring", "zone", "cast", "ends" }) do
+			if not (parts[part] and parts[part].on and parts[part]:IsVisible()) then
+				on = false
+				r:Log(("%s: no %s: %s"):format(key, part, tostring(apart[part] or why)))
+			end
+		end
+		for _, name in ipairs({ "MapRing", "ZonePanel", "CastBar", "BarEnd" }) do
+			local file = Kit.File(Kit.LOOKS[key]) .. name
+			local loads = Loads(file)
+			if not InFolder(file) or (there ~= gone and loads ~= there) then
+				on = false
+				r:Log(("%s: %s isn't there: %s"):format(key, file, loads))
+			end
+		end
+		r:Verdict(on, key .. ": its ring, zone panel, cast bar and bar ends are on, their pictures there")
+		if not on then break end
+		local ring, zone, ends = parts.ring, parts.zone, parts.ends
+		r:Log(("%s: ring %s; zone %s; cast %s; left end %s; right end %s"):format(key, Rect(ring), Rect(zone), Rect(parts.cast), Rect(ends.left), Rect(ends.right)))
+		-- (Nothing of the game's under the art: the coordinates inside the ring, the row's two buttons beside the panel, the arrows outside the left end.)
+		local over = Steps.Gap(coords:GetBottom(), _G.Minimap:GetBottom()) or 0
+		local left = Steps.Gap(cluster.Tracking:GetRight(), zone:GetLeft())
+		local right = Steps.Gap(_G.GameTimeFrame:GetLeft(), zone:GetRight())
+		local arrows = Steps.Gap(main.ActionBarPageNumber:GetRight(), ends.left:GetLeft())
+		r:Log(("%s: coordinates over the map's lower edge %s; tracking to panel %s, calendar to panel %s; arrows to the end's left %s"):format(key,
+			Steps.Show(over), Steps.Show(left), Steps.Show(right), Steps.Show(arrows)))
+		r:Verdict(over > 14 and over < 24 and left and left < 5 and right and right < 5 and arrows and arrows < 20, key .. ": the row, the coordinates and the arrows sit beside the art")
+		for i, side in ipairs({ ends.left, ends.right }) do covers[i]:SetAllPoints(side) end
+		r:Shot(key .. ", the whole kit", { behind = { cluster, bar, main, covers[1], covers[2], _G.PlayerFrame, _G.TargetFrame }, pad = 30 })
+	end
+	r:Log(("the slowest whole look, first time on: %.2f ms"):format(slow))
+	bar:Hide()
+	local _, class = UnitClass("player")
+	ns.ThemesTwoTargets.Pretend(nil)
+	Wear(class:lower())
+	local _, parts = Kit.State()
+	r:Shot("your class, over the world")
+	-- A real cast.
+	r:WaitFor("Start your Hearthstone and stand still. I tell you when to stop it.", { events = { "UNIT_SPELLCAST_START" }, filter = function(_, unit) return unit == "player" end })
+	r:Sleep(0.4)
+	r:Log(("a real cast: frame %s, name %s, alpha %s"):format(Rect(parts.cast), Rect(bar.Text), Steps.Show(bar:GetAlpha())))
+	r:Verdict(parts.cast:IsVisible() and (Steps.Num(bar.Border:GetAlpha()) or 0) == 0, "a real cast: our frame on the bar, the game's see-through")
+	r:Shot("a real cast", { behind = bar, pad = 60 })
+	if bar:IsShown() then r:WaitFor("Take a step: it stops the Hearthstone", { check = function() return not bar:IsShown() end }) end
+	-- Half faded, as CineMode sets it: on the game's own parts.
+	local zoneArt = cluster.ZoneTextButton.StateTexture
+	CastUp()
+	for _, part in ipairs({ _G.Minimap, zoneArt, bar, main.EndCaps }) do part:SetAlpha(0.5) end
+	local half = Steps.Num(parts.zone:GetAlpha())
+	r:Verdict(half and math.abs(half - 0.5) < 0.01 and (Steps.Num(zoneArt:GetAlpha()) or 0) == 0, "half faded: the zone's panel goes with the game's bar")
+	r:Shot("half faded", { behind = { cluster, bar, main }, pad = 60 })
+	for _, part in ipairs({ _G.Minimap, zoneArt, bar, main.EndCaps }) do part:SetAlpha(1) end
+	bar:Hide()
+	-- In CineMode: whatever your rows fade, ours fades with it.
+	if Steps.Cine(r, true) then
+		r:Sleep(2)
+		local function Seen(region) return Steps.Show(Steps.Num(region:GetEffectiveAlpha())) end
+		r:Log(("in CineMode: map %s, ring %s; zone's words %s, its panel %s; griffins %s, our ends %s"):format(Seen(_G.Minimap), Steps.Show(Steps.Num(parts.ring:GetAlpha())),
+			Seen(cluster.ZoneTextButton), Steps.Show(Steps.Num(parts.zone:GetAlpha())), Seen(main.EndCaps), Seen(parts.ends)))
+		r:Shot("in CineMode")
+	end
+	Steps.Cine(r, false)
+	-- Edit Mode's "header underneath", as it sets it, and back.
+	local top = cluster.ZoneTextButton:GetPoint(1) == "TOP"
+	cluster:SetHeaderUnderneath(top)
+	r:Sleep(0.5)
+	r:Log("the zone's bar on the other side: " .. Rect(parts.zone))
+	r:Shot("the zone's bar on the other side", { behind = cluster, pad = 40 })
+	cluster:SetHeaderUnderneath(not top)
+	r:Sleep(0.5)
+	Wear(nil)
+	r:Sleep(0.2)
+	local wrong = {}
+	for name, frame in pairs(moved) do
+		local now = Place(frame)
+		if now ~= places[name] then wrong[#wrong + 1] = ("%s: %s, was %s"):format(name, now, places[name]) end
+	end
+	for name, region in pairs(seen) do
+		local now = Steps.Num(region:GetAlpha())
+		if now ~= alphas[name] then wrong[#wrong + 1] = ("%s: alpha %s, was %s"):format(name, Steps.Show(now), Steps.Show(alphas[name])) end
+	end
+	r:Verdict(#wrong == 0 and not (parts.ring:IsShown() or parts.zone:IsShown() or parts.cast:IsShown() or parts.ends:IsShown()), "None: all the game's, each in its place " .. table.concat(wrong, "; "))
+	CastUp()
+	r:Shot("None", { behind = { cluster, bar, main }, pad = 60 })
+	bar:Hide()
 end
 
 -- What moves on a class's frame (the Warrior's fire, the Death Knight's frost, the Rogue's poison, the Hunter's wind): its pictures turn, its bits drift, it goes with a
@@ -745,8 +990,8 @@ local function InEditMode(body)
 	end
 end
 
--- It beside a pet frame that is up, and your buffs. violet: the Warlock's, the pet's metal takes its color; else it stays the game's.
-local function BesidePet(r, key, Theme, violet)
+-- It beside a pet frame that is up, wearing the same look, and your buffs.
+local function BesidePet(r, key, Theme)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
 	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
@@ -769,19 +1014,15 @@ local function BesidePet(r, key, Theme, violet)
 		if editing and frame and frame.Selection then frame.Selection:SetAlpha(0) end
 	end
 	r:Log(("the pet frame is up: %s, your pet %s"):format(editing and "Edit Mode's" or "your own", tostring(UnitExists("pet"))))
-	-- (The violet, on the pet's metal too; the tint must not touch the fade, so its alpha is only logged.
-	-- Its color reads secret once CineMode has faded it, qca5d: then gray or not decides, and the shots show the color.)
-	local metal = _G.PetFrameTexture
-	local function Worn()
-		local red, green, blue, alpha = metal:GetVertexColor()
-		r:Log(("the pet frame's metal: %s, %s, %s, alpha %s, gray %s"):format(Steps.Show(red), Steps.Show(green), Steps.Show(blue),
-			Steps.Show(alpha), tostring(metal:IsDesaturated())))
-		red, green, blue = Steps.Num(red), Steps.Num(green), Steps.Num(blue)
-		if not (red and green and blue) then return metal:IsDesaturated() and "violet" or "game" end
-		if metal:IsDesaturated() and blue > 0.95 and red < 0.9 and green < 0.7 then return "violet" end
-		return not metal:IsDesaturated() and red > 0.95 and green > 0.95 and blue > 0.95 and "game" or "neither"
-	end
-	r:Verdict(Worn() == (violet and "violet" or "game"), violet and "the pet frame's metal is violet" or "the pet frame's metal is the game's")
+	-- (The pet frame in the look too. No pet out: Edit Mode's, with you in it.)
+	local Targets = ns.ThemesTwoTargets
+	local _, _, o = Targets.State("pet")
+	if not UnitExists(pet.unit or "pet") then o.fixed = "player" end
+	o.Soon()
+	r:Sleep(0.2)
+	local small = o.f
+	r:Verdict(small and small:IsVisible() and small.look.key == key and (Steps.Num(_G.PetPortrait:GetAlpha()) or 0) == 0, "the pet frame wears " .. key .. ", the game's is see-through")
+	if small then r:Log(("the pet frame's: art %s; file %s; name %s"):format(Rect(small.art), tostring(small.picture), Rect(small.name))) end
 	local met = Meets(r, mine) or {}
 	-- (Where they meet, the pet frame on a higher level hides our art there, not the other way round.)
 	local petLevel, ourLevel = Steps.Num(pet:GetFrameLevel()), Steps.Num(mine:GetFrameLevel())
@@ -793,7 +1034,8 @@ local function BesidePet(r, key, Theme, violet)
 	r:Shot(key .. " and a pet frame, the whole screen")
 	CinematicDB.devThemesTwo = {}
 	ns.ApplyThemesTwo()
-	r:Verdict(Worn() == "game", "None: the pet frame's metal is the game's")
+	o.fixed = nil
+	r:Verdict(Targets.State("pet") == nil and (Steps.Num(_G.PetPortrait:GetAlpha()) or 1) > 0, "None: the pet frame is the game's")
 	r:Shot("the game's frame and a pet frame", { behind = { _G.PlayerFrame, pet }, pad = 60 })
 	for _, frame in ipairs({ pet, _G.PlayerFrame, _G.BuffFrame }) do
 		if editing and frame and frame.Selection then frame.Selection:SetAlpha(1) end
@@ -806,7 +1048,7 @@ ns.TestKit.Define({
 	title = "Themes 2.0 art",
 	gamepad = false,
 	about = "the crests drawn on a board and on your player frame, screenshots, nothing to do",
-	files = { "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoPanels.lua", "Dev/ThemesTwoTest.lua" },
+	files = { "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoPanels.lua", "Dev/ThemesTwoKit.lua", "Dev/ThemesTwoTest.lua" },
 	context = function()
 		return ("Themes 2.0: %d looks, style theme %s"):format(#ns.THEMES_TWO, tostring(ns.db.styleTheme))
 	end,
@@ -1045,10 +1287,10 @@ ns.TestKit.Define({
 				if system and system.Selection then system.Selection:SetAlpha(1) end
 			end
 		end) },
-		{ key = "warlockpet", title = "Warlock beside a pet frame", proven = "qb5f2 (2026-12-28): pet frame and buffs clear or right beside it, the pet frame violet, None gives the bronze back",
-			run = InEditMode(function(r) return BesidePet(r, "warlock", ns.ThemesTwoWarlock, true) end) },
+		{ key = "warlockpet", title = "Warlock beside a pet frame", proven = "q10c8 (2026-12-29): the pet frame in the look, clear of the buffs, None gives the game\'s back",
+			run = InEditMode(function(r) return BesidePet(r, "warlock", ns.ThemesTwoWarlock) end) },
 		{ key = "druidpet", title = "Druid beside a pet frame", proven = "qcf6c (2026-12-28): pet frame and buffs clear or right beside it, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "druid", ns.ThemesTwoDruid) end) },
-		{ key = "paladinpet", title = "Paladin beside a pet frame", proven = "q07b1 (2026-12-28): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "paladin", ns.ThemesTwoPaladin) end) },
+		{ key = "paladinpet", title = "Paladin beside a pet frame", proven = "q10c8 (2026-12-29): the pet frame in the look, clear of the buffs, None gives the game\'s back", run = InEditMode(function(r) return BesidePet(r, "paladin", ns.ThemesTwoPaladin) end) },
 		{ key = "magepet", title = "Mage beside a pet frame", proven = "q07b1 (2026-12-28): pet frame and buffs clear, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "mage", ns.ThemesTwoMage) end) },
 		{ key = "hunterpet", title = "Hunter beside a pet frame", proven = "qcf6c (2026-12-28): pet frame and buffs clear or right beside it, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "hunter", ns.ThemesTwoHunter) end) },
 		{ key = "priestpet", title = "Priest beside a pet frame", proven = "qcf6c (2026-12-28): pet frame and buffs clear or right beside it, the pet frame stays bronze", run = InEditMode(function(r) return BesidePet(r, "priest", ns.ThemesTwoPriest) end) },
@@ -1290,7 +1532,9 @@ ns.TestKit.Define({
 			AtTheTop(r, ns.ThemesTwoWarrior)
 		end },
 		{ key = "targets", gameOnly = "needs the game's own target and focus frames", title = "class frames on your target and focus", proven = "themestwo q02c4, 2026-12-29, forever: the plain frames, every shot looked at", run = AimAtYou },
-		{ key = "creatures", gameOnly = "needs the game's own target frame", title = "creature frames on your target, by rank and side", proven = "themestwo q9458, 2026-12-29, forever: five ranks, four sides, every shot looked at", run = AimAtCreature },
+		{ key = "creatures", proven = "q10c8, qee46 (2026-12-29): ranks, sides, no 0 / 0, target of target clear of the dragon, None", gameOnly = "needs the game's own target frame", title = "creature frames on your target, by rank and side", run = AimAtCreature },
+		{ key = "littles", proven = "q10c8, qee46 (2026-12-29): every class and side, names off the rail, long names, fades, None", title = "the small frames on a board: every class, a creature of each side, a party pet", run = Littles },
+		{ key = "kits", gameOnly = "needs the game's own minimap, cast bar and bar 1", title = "the kits: minimap, zone, cast bar and bar ends, all 13, with their target frames", run = Kits },
 		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)
 			Moves(r, "warrior", ns.ThemesTwoWarrior, 1.6, "q6dc3 (2026-12-28): over the world, faded to 50% and 0%, 12.73 ms a frame with it, 12.75 without")
 		end },

@@ -399,6 +399,7 @@ Dev\DemoHub.lua
 Dev\ThemesTwoPanels.lua
 Dev\ThemesTwoHonor.lua
 Dev\ThemesTwoWarrior.lua
+Dev\ThemesTwoKit.lua
 Dev\ThemesTwo.lua
 Dev\MinimapTiles.lua
 Dev\MinimapCopy.lua

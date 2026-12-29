@@ -471,16 +471,15 @@ local WARRIOR = {
 }
 -- (Its name starts right of the horn, in a panel of its own.)
 local WARLOCK = {
-	aim = { art = { 15.2, 10.69, 208.22, 83.29 }, health = { 21.73, 33.53, 123.38, 19.89 }, power = { 21.73, 54.98, 123.84, 10.1 }, name = { 87.2, 127.9 } },
+	aim = { art = { 12.59, 12.25, 208.70, 80.06 }, health = { 22.58, 34.33, 123.46, 19.20 }, power = { 22.58, 55.64, 123.84, 9.60 }, name = { 86.1, 122.9, 25.7 }, faceAt = { 178.4, 48.9 }, face = 28.44, level = { 203.2, 73.9 } },
 	key = "warlock", art = { -5.87, -0.5, 235.26, 109.86 }, holes = "WarlockHoles",
 	pictures = { { 600, "WarlockFrame", "" }, { 300, "WarlockFrameSmall", "Small" }, { 0, "WarlockFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.23, 33.53, 121.2, 20.04 }, power = { 93.42, 54.67, 117.01, 11.19 },
 	name = { 158.8, 23.3, 86.9 }, level = { 28.9, 73.7 }, tile = { scale = 0.87, x = -11.2, y = -7.3 },
-	pet = { 0.81, 0.58, 1 },
 }
 -- (Its leaf stands 24 points over the game's frame's top; its name starts right of the vine.)
 local DRUID = {
-	aim = { art = { 12.87, 10.69, 206.82, 79.56 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 86.6, 126.6 } },
+	aim = { art = { 8.94, 8.22, 210.43, 81.60 }, health = { 24.88, 35.29, 118.66, 18.24 }, power = { 24.69, 55.64, 119.62, 9.79 }, name = { 86.1, 122.9, 25.7 }, faceAt = { 178.0, 49.0 }, face = 27.68, level = { 203.2, 73.9 } },
 	key = "druid", art = { -5.87, -17.12, 232.77, 129.75 }, holes = "DruidHoles",
 	pictures = { { 600, "DruidFrame", "" }, { 300, "DruidFrameSmall", "Small" }, { 0, "DruidFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.69, 33.69, 120.43, 19.58 }, power = { 89.69, 55.13, 120.43, 9.79 },
@@ -488,7 +487,7 @@ local DRUID = {
 }
 -- (Its swords stand 15 points over the game's frame's top; its name starts right of the mane.)
 local PALADIN = {
-	aim = { art = { 15.36, 10.54, 207.91, 83.28 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.91, 10.1 }, name = { 87.1, 127.6 } },
+	aim = { art = { 4.14, 8.99, 217.54, 83.90 }, health = { 21.62, 34.52, 123.07, 18.82 }, power = { 22.77, 56.03, 121.73, 8.83 }, name = { 89.0, 117.1, 25.7 }, faceAt = { 178.5, 49.6 }, face = 28.35, level = { 203.2, 73.9 } },
 	key = "paladin", art = { -2.92, -16.5, 232.77, 138.76 }, holes = "PaladinHoles",
 	pictures = { { 600, "PaladinFrame", "" }, { 300, "PaladinFrameSmall", "Small" }, { 0, "PaladinFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.43, 33.38, 124, 20.2 }, power = { 86.12, 54.98, 124.31, 10.26 },
@@ -504,7 +503,7 @@ local MAGE = {
 }
 -- (Its antlers stand 27 points over the game's frame's top; its name is on leather laced to the iron.)
 local HUNTER = {
-	aim = { art = { 15.05, 11.47, 203.55, 77.69 }, health = { 21.73, 33.53, 123.84, 19.89 }, power = { 21.73, 54.98, 124.0, 10.1 }, name = { 87.5, 128.4 } },
+	aim = { art = { 10.86, 13.21, 208.70, 77.38 }, health = { 22.58, 34.14, 123.07, 19.39 }, power = { 22.58, 55.84, 123.26, 9.41 }, name = { 96.7, 101.8, 25.7 }, faceAt = { 178.3, 49.5 }, face = 28.16, level = { 203.2, 73.9 } },
 	key = "hunter", art = { -6.18, -28.62, 236.81, 139.69 }, holes = "HunterHoles",
 	pictures = { { 600, "HunterFrame", "" }, { 300, "HunterFrameSmall", "Small" }, { 0, "HunterFrameTiny", "Tiny" } },
 	-- (Wind: four tufts of fur bend, the arrow swings from its ring; the red eyes glow. The claws and the fur round the skull and by
@@ -523,7 +522,7 @@ local HUNTER = {
 }
 -- (Its name strip ends at the hammer.)
 local SHAMAN = {
-	aim = { art = { 10.23, 12.87, 208.37, 76.45 }, health = { 21.73, 33.53, 125.55, 19.89 }, power = { 21.73, 54.98, 125.71, 10.1 }, name = { 87.8, 129.1, 25 } },
+	aim = { art = { -7.38, 14.36, 224.64, 74.11 }, health = { 21.81, 34.91, 125.38, 18.24 }, power = { 22.58, 56.41, 124.42, 8.45 }, name = { 88.0, 119.0, 25.7 }, faceAt = { 178.1, 49.7 }, face = 27.77, level = { 203.2, 73.9 } },
 	key = "shaman", art = { -3.7, -27.07, 232.46, 138.29 }, holes = "ShamanHoles",
 	pictures = { { 600, "ShamanFrame", "" }, { 300, "ShamanFrameSmall", "Small" }, { 0, "ShamanFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.69, 33.53, 120.74, 19.89 }, power = { 89.69, 55.13, 120.74, 9.94 },
@@ -548,7 +547,7 @@ local ROGUE = {
 }
 -- (Its halo stands 22 points over the game's frame's top; the name has a panel of its own.)
 local PRIEST = {
-	aim = { art = { 14.89, 12.71, 203.25, 75.99 }, health = { 21.73, 33.53, 125.4, 19.89 }, power = { 21.73, 54.98, 125.55, 10.1 }, name = { 87.7, 128.8 } },
+	aim = { art = { 14.51, 5.92, 211.78, 81.60 }, health = { 22.38, 33.95, 124.61, 19.58 }, power = { 22.38, 55.45, 124.61, 9.79 }, name = { 86.1, 122.9, 27.4 }, faceAt = { 178.5, 49.5 }, face = 28.54, level = { 203.2, 73.9 } },
 	key = "priest", art = { -5.56, -23.03, 235.26, 141.4 }, holes = "PriestHoles",
 	pictures = { { 600, "PriestFrame", "" }, { 300, "PriestFrameSmall", "Small" }, { 0, "PriestFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.54, 33.53, 120.89, 20.04 }, power = { 89.54, 54.98, 121.05, 10.1 },
@@ -556,7 +555,7 @@ local PRIEST = {
 }
 -- (Its health bar's end is under the gold claw.)
 local EVOKER = {
-	aim = { art = { 15.82, 10.07, 204.8, 81.11 }, health = { 21.73, 33.53, 122.29, 19.89 }, power = { 21.73, 54.98, 122.44, 10.1 }, name = { 85.8, 125.0 } },
+	aim = { art = { 2.99, 9.76, 216.58, 80.26 }, health = { 22.58, 34.33, 121.15, 19.01 }, power = { 24.69, 55.84, 119.23, 9.02 }, name = { 86.1, 122.9, 27.2 }, faceAt = { 178.3, 49.5 }, face = 27.58, level = { 203.2, 73.9 } },
 	key = "evoker", art = { -5.1, -21.78, 229.82, 128.66 }, holes = "EvokerHoles",
 	pictures = { { 600, "EvokerFrame", "" }, { 300, "EvokerFrameSmall", "Small" }, { 0, "EvokerFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.89, 33.84, 126.8, 19.42 }, power = { 86.89, 55.29, 126.8, 9.63 },
@@ -572,7 +571,7 @@ local MONK = {
 }
 -- (Its ring is smaller and 4 points further right, and its bars are shorter.)
 local DEATHKNIGHT = {
-	aim = { art = { 10.7, 14.11, 208.21, 76.45 }, health = { 21.73, 35.71, 121.04, 17.25 }, power = { 21.73, 55.44, 121.67, 9.33 }, name = { 86.1, 125.6 } },
+	aim = { art = { 8.37, 13.02, 210.82, 82.94 }, health = { 22.38, 36.25, 120.77, 16.51 }, power = { 22.58, 56.22, 121.34, 8.64 }, name = { 83.2, 119.0, 27.8 }, faceAt = { 173.7, 49.7 }, face = 24.70, level = { 203.2, 73.9 } },
 	key = "deathknight", art = { -2.61, -9.66, 229.97, 104.27 }, holes = "DeathKnightHoles",
 	pictures = { { 600, "DeathKnightFrame", "" }, { 300, "DeathKnightFrameSmall", "Small" }, { 0, "DeathKnightFrameTiny", "Tiny" } },
 	-- (Cold curls off the horns; mist sinks off the ice, a little rises off the horns, flakes fall: Media/make_deathknight_frost.py.)
@@ -592,7 +591,7 @@ local DEATHKNIGHT = {
 }
 -- (Its horns stand 27 points over the game's frame's top; its name ends at the glaive.)
 local DEMONHUNTER = {
-	aim = { art = { 15.51, 11.0, 204.18, 79.25 }, health = { 21.73, 33.53, 123.06, 19.89 }, power = { 21.73, 54.98, 123.22, 10.1 }, name = { 86.6, 126.6 } },
+	aim = { art = { 10.48, 6.11, 207.74, 82.94 }, health = { 24.30, 34.14, 121.15, 19.39 }, power = { 23.73, 55.45, 121.92, 9.79 }, name = { 89.0, 117.1, 25.7 }, faceAt = { 178.0, 49.3 }, face = 28.25, level = { 203.2, 73.9 } },
 	key = "demonhunter", art = { -7.58, -28.47, 235.72, 152.44 }, holes = "DemonHunterHoles",
 	pictures = { { 600, "DemonHunterFrame", "" }, { 300, "DemonHunterFrameSmall", "Small" }, { 0, "DemonHunterFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.12, 33.53, 124.31, 20.04 }, power = { 85.65, 54.98, 124.78, 10.1 },
@@ -623,7 +622,7 @@ end
 -- A long name a little smaller, before it's cut with dots. (Only when your frame is brought up to date, never on a health
 -- or power event; a name that fits at 10 costs one width read.)
 local function FitName(f)
-	for _, size in ipairs(NAME_SIZES) do
+	for _, size in ipairs(f.look.sizes or NAME_SIZES) do
 		if f.nameSize ~= size then
 			f.nameSize = size
 			f.name:SetFont(FONT, size, "")
@@ -647,7 +646,7 @@ local function Bar(f, box, color, file)
 	Place(bar, box)
 	bar:SetStatusBarTexture(ns.TEXTURES .. file) -- (darker at its left end; the dark edge round it is on the art)
 	bar:SetStatusBarColor(color[1], color[2], color[3])
-	bar.tone, bar.mana = TONE, MANA
+	bar.tone, bar.mana, bar.color = TONE, MANA, color
 	local fill = bar:GetStatusBarTexture()
 	fill:SetDrawLayer("ARTWORK", 0)
 	-- (The dark only where it's empty, and the bright line at the fill's end: both hang on the fill.)
@@ -845,12 +844,14 @@ local function Burn(f, moves)
 	if f:IsVisible() then Play() end
 end
 
-local function Draw(look, on)
+-- (kind: a small frame's, KINDS below: quiet, no numbers; bare, no name; its scale.)
+local function Draw(look, on, kind)
 	local f = CreateFrame("Frame", nil, on)
 	f.look = look
 	f.spec = { yours = true } -- (no bands, no sides: Honor's calls ask)
+	if kind and kind.scale then f:SetScale(kind.scale) end
 	f:SetAllPoints(on)
-	f:SetFrameLevel(on:GetFrameLevel() + 1)
+	f:SetFrameLevel(on:GetFrameLevel() + (kind and 0 or 1)) -- (a party member's icons stay over it)
 	f:EnableMouse(false)
 	f.art = f:CreateTexture(nil, "OVERLAY", nil, 0)
 	f.art:SetTexelSnappingBias(0)
@@ -869,11 +870,27 @@ local function Draw(look, on)
 	local middle = health[1] + health[3] / 2 + 1.5
 	f.name = Text(f, nil, NAME_SIZES[1], "CENTER", look.name[1], look.name[2], GOLD)
 	f.nameSize = NAME_SIZES[1]
+	f.name:SetShown(not (kind and kind.bare))
 	f.name:SetWidth(look.name[3])
 	f.name:SetJustifyH("CENTER")
 	f.name:SetWordWrap(false)
-	f.healthText = Text(f, "TextStatusBarText", nil, "CENTER", middle, health[2] + health[4] / 2, white)
-	f.powerText = Text(f, "TextStatusBarText", nil, "CENTER", middle, power[2] + power[4] / 2, white)
+	if not (kind and kind.quiet) then
+		f.healthText = Text(f, "TextStatusBarText", nil, "CENTER", middle, health[2] + health[4] / 2, white)
+		f.powerText = Text(f, "TextStatusBarText", nil, "CENTER", middle, power[2] + power[4] / 2, white)
+	end
+	if kind then -- (no level on the small ones; their numbers a little smaller, for the lower bars)
+		if f.healthText then
+			local file, _, flags = f.healthText:GetFont()
+			f.healthText:SetFont(file, 9, flags)
+			f.powerText:SetFont(file, 8, flags)
+		end
+		if look.creature then
+			f.strip = f:CreateTexture(nil, "ARTWORK", nil, -1)
+			f.strip:SetTexture(ns.TEXTURES .. "CreatureLittleStrip")
+			f.strip:SetAllPoints(f.art)
+		end
+		return f
+	end
 	f.level = Text(f, "GameFontNormalSmall", nil, "CENTER", look.level[1], look.level[2], GOLD)
 	if look.strip then -- (a creature's: its side's color behind its name, the game's own skull in its level's place)
 		f.strip = f:CreateTexture(nil, "ARTWORK", nil, -1)
@@ -886,15 +903,6 @@ local function Draw(look, on)
 		f.skull:Hide()
 	end
 	return f
-end
-
--- The pet frame's metal in a class's color, or the game's own (white, not gray: how the game leaves it).
--- (The alpha goes along as it is: a tint's alpha is the texture's own, and CineMode may have faded it.)
-local function TintPet(color)
-	local metal = _G.PetFrameTexture
-	if not metal then return end
-	metal:SetDesaturated(color ~= nil)
-	metal:SetVertexColor(color and color[1] or 1, color and color[2] or 1, color and color[3] or 1, metal:GetAlpha())
 end
 
 -- One class's frame: Preview(on) the page's small one, Wear(on) your real one, State() what a test reads.
@@ -955,7 +963,6 @@ local function Make(look)
 		wearing = on
 		own.f:SetShown(on)
 		Honor.PARTS.player(host, on)
-		if look.pet then TintPet(on and look.pet or nil) end
 		if not on then
 			own.events:UnregisterAllEvents()
 			return true
@@ -981,7 +988,7 @@ ns.ThemesTwoShaman, ns.ThemesTwoRogue, ns.ThemesTwoPriest = Make(SHAMAN), Make(R
 ns.ThemesTwoEvoker, ns.ThemesTwoMonk = Make(EVOKER), Make(MONK)
 ns.ThemesTwoDeathKnight, ns.ThemesTwoDemonHunter = Make(DEATHKNIGHT), Make(DEMONHUNTER)
 
--- Your target and your focus while they're players: their own class's frame, flipped, still and plain (the user, 2026-12-29: all the art was too
+-- Your target and your focus (the small frames: KINDS below) while they're players: their own class's frame, flipped, still and plain (the user, 2026-12-29: all the art was too
 -- much there): the ring, the bars' frame, the name strip, the level. A creature: its rank's (CREATURES below). A
 -- player whose class the game keeps secret (rule forever.plate.names-in-battleground) keeps the game's frame.
 -- (Runs on their own events only; each class's and rank's frame is made when first seen, and kept.)
@@ -1012,19 +1019,37 @@ local function Flip(look)
 	local aim = look.aim
 	return {
 		key = look.key, art = aim.art, holes = file .. "Holes", pictures = { { 300, file .. "Small", "Small" }, { 0, file .. "Tiny", "Tiny" } },
-		face = look.face, faceAt = { WIDE - at[1], at[2] }, health = aim.health, power = aim.power,
-		name = { aim.name[1], aim.name[3] or look.name[2], aim.name[2] }, level = { WIDE - look.level[1], look.level[2] },
+		face = aim.face or look.face, faceAt = aim.faceAt or { WIDE - at[1], at[2] }, health = aim.health, power = aim.power,
+		name = { aim.name[1], aim.name[3] or look.name[2], aim.name[2] }, level = aim.level or { WIDE - look.level[1], look.level[2] },
 	}
 end
 local function Plain(value) return value ~= nil and not (issecretvalue and issecretvalue(value)) end
 local Targets = {}
 ns.ThemesTwoTargets = Targets
+-- (aims: the records, by "target", "focus", "pet", "tot", "focustot", a party frame by itself.)
 local aims, aiming, flipped = {}, false, {}
+
+-- The small ones: your pet's (the look you picked), a party member's and a target's target's (their own class's; a creature's plain silver, its
+-- name strip by its side), a party pet's (plain, at half size). One shape: the game's 120x49 frame, the face at the left, one emblem of the
+-- class at the lower left; still. Media/make_little_art.py. Raid-style party frames are left alone.
+local KINDS = { pet = {}, party = {}, tot = { quiet = true }, partypet = { quiet = true, bare = true, scale = 0.5 } }
+local little, mine = {}, nil -- (little: look -> its small one; mine: the look picked)
+local function Little(look)
+	local file = (look.creature and "Creature" or look.holes:gsub("Holes$", "")) .. "Little"
+	return {
+		key = look.key, creature = look.creature, art = { -8, -5, 136, 60 }, holes = file .. "Holes", pictures = { { 128, file, "" }, { 0, file .. "Tiny", "" } },
+		face = 17.4, faceAt = { 23.5, 23.5 }, health = { 42.6, 18.6, 75.5, 11.4 }, power = { 37.8, 30.7, 80.3, 7.1 },
+		name = { 82, 11.2, 68 }, sizes = { 9, 8, 7 },
+	}
+end
+local function Unit(o) return o.fixed or o.host.unit or o.host.unitToken or o.key end -- (as Honor's: the vehicle while in one)
 
 -- (UnitIsPlayer says no for a friend you just buffed: rule forever.unit.unitisplayer-false. Its GUID tells, and where that's secret,
 -- whether a player controls it.)
-local function LookOf(unit)
-	local pretend = Targets.pretend -- (the test's)
+local function LookOf(unit, o)
+	local pretend = o.pretend or Targets.pretend -- (the test's)
+	if o.key == "pet" then return mine end
+	if o.key == "partypet" then return CREATURES.normal end
 	if pretend ~= nil then return BY_CLASS[pretend] or CREATURES[pretend] end
 	local player, guid = UnitIsPlayer(unit), UnitGUID(unit)
 	if Plain(player) and player or Plain(guid) and guid:find("^Player%-") then
@@ -1040,17 +1065,18 @@ local function LookOf(unit)
 	return Plain(rank) and (CREATURES[rank] or CREATURES.normal) or nil -- (trivial, minus: as a normal one)
 end
 -- What only a creature's has: its side's color, its face gray when it's someone else's kill, the skull.
-local function Dress(f, unit)
+local function Dress(f, unit, own)
 	local taken, how, rank, level = UnitIsTapDenied(unit), UnitReaction(unit, "player"), UnitClassification(unit), UnitLevel(unit)
 	if Plain(taken) and taken then
 		local driven = UnitPlayerControlled(unit)
 		taken = Plain(driven) and not driven
 	else taken = false end
-	local side = Targets.side or taken and "taken" or not Plain(how) and "taken" or how >= 5 and "friend" or how == 4 and "neutral" or "foe"
+	local side = own or Targets.side or taken and "taken" or not Plain(how) and "taken" or how >= 5 and "friend" or how == 4 and "neutral" or "foe"
 	local color, shade = SIDES[side], taken and 0.5 or 1
 	f.side = side
 	f.strip:SetVertexColor(color[1], color[2], color[3])
 	f.face:SetVertexColor(shade, shade, shade)
+	if not f.skull then return end -- (a small one)
 	if Targets.pretend then rank = Targets.pretend end
 	local skull = Plain(rank) and rank == "worldboss" or Plain(level) and level <= 0
 	f.skull:SetShown(skull)
@@ -1058,16 +1084,18 @@ local function Dress(f, unit)
 end
 local function Aim(o)
 	if not (aiming and o.host:IsVisible()) then return end -- (shown again: OnShow brings it up to date)
-	local unit = o.host.unit or o.key
+	local unit, kind = Unit(o), KINDS[o.key]
 	if not UnitExists(unit) then return end
-	local look = LookOf(unit)
+	local look = LookOf(unit, o)
+	if kind and look and look.creature then look = CREATURES.normal end -- (one for every rank)
 	if look ~= o.look then
 		if o.f then o.f:Hide() end
 		if (look == nil) ~= (o.look == nil) then Honor.PARTS[o.key](o.host, look ~= nil) end
 		o.look, o.f = look, look and o.made[look]
 		if look and not o.f then
-			flipped[look] = flipped[look] or look.creature and look or Flip(look)
-			o.f = Draw(flipped[look], o.host)
+			if kind then little[look] = little[look] or Little(look)
+			else flipped[look] = flipped[look] or look.creature and look or Flip(look) end
+			o.f = Draw(kind and little[look] or flipped[look], o.host, kind)
 			o.f.spec = { bare = look.creature } -- (its level as a target's: ??, and red for a stronger enemy; no + beside a dragon)
 			o.made[look] = o.f
 		end
@@ -1076,8 +1104,18 @@ local function Aim(o)
 	if not look then return end
 	Fit(o.f)
 	Honor.Refresh(o)
-	FitName(o.f)
-	if look.creature then return Dress(o.f, unit) end
+	if o.key == "party" then -- (its role icon sits at the end of the name's strip)
+		local icon = o.host.PartyMemberOverlay and o.host.PartyMemberOverlay.RoleIcon
+		local shown = icon and icon:IsShown()
+		local room = Plain(shown) and shown and 13 or 0
+		if o.f.room ~= room then
+			o.f.room = room
+			o.f.name:SetWidth(o.f.look.name[3] - room)
+			o.f.name:SetPoint("CENTER", o.f, "TOPLEFT", o.f.look.name[1] - room / 2, -o.f.look.name[2])
+		end
+	end
+	if not (kind and kind.bare) then FitName(o.f) end
+	if look.creature then return Dress(o.f, unit, o.side) end
 	-- (The game's strip of red for an enemy went with its frame: the name says it.)
 	local foe = UnitCanAttack("player", unit)
 	if Plain(foe) and foe then o.f.name:SetTextColor(1, 0.36, 0.28) else o.f.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
@@ -1085,43 +1123,114 @@ end
 local function OnAim(events, event, arg)
 	local o = events.o
 	if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
-		if o.f and o.host:IsVisible() then Honor.Health(o) end
+		if o.f and arg == Unit(o) and o.host:IsVisible() then Honor.Health(o) end
 	elseif event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" then
-		if o.f and o.host:IsVisible() then Honor.Power(o) end
+		if o.f and arg == Unit(o) and o.host:IsVisible() then Honor.Power(o) end
 	elseif event == "UNIT_PORTRAIT_UPDATE" or event == "PORTRAITS_UPDATED" then
-		if o.f and o.host:IsVisible() then SetPortraitTexture(o.f.face, o.host.unit or o.key) end
-	elseif event ~= "CVAR_UPDATE" or arg == "statusText" or arg == "statusTextDisplay" then Aim(o) end
+		if o.f and o.host:IsVisible() then SetPortraitTexture(o.f.face, Unit(o)) end
+	elseif event ~= "CVAR_UPDATE" or arg == "statusText" or arg == "statusTextDisplay" then
+		Aim(o)
+		if KINDS[o.key] then C_Timer.After(0, o.Soon) end -- (a new pet, a vehicle: the game's own frame first, then ours by it)
+	end
 end
-function Targets.Wear(on)
-	on = on and true or false
-	if on == aiming then return end
-	aiming = on
-	for key, host in pairs({ target = _G.TargetFrame, focus = _G.FocusFrame }) do
-		local o = aims[key]
-		if on and not o and host.TargetFrameContainer then
-			o = { key = key, host = host, made = {}, events = CreateFrame("Frame") }
-			aims[key], o.events.o = o, o
-			o.events:SetScript("OnEvent", OnAim)
-			host:HookScript("OnShow", function() Aim(o) end)
+-- (The game sends no events for a target's target: a look 5 times a second while one is up, as Honor's.)
+local function Look(o)
+	if o.looks or not (aiming and o.host:IsVisible()) then return end
+	o.looks = C_Timer.NewTicker(0.2, function()
+		if not (aiming and o.host:IsVisible()) then
+			o.looks:Cancel()
+			o.looks = nil
+		elseif o.f and UnitExists(Unit(o)) then
+			Honor.Health(o)
+			Honor.Power(o)
 		end
-		if o and on then
-			for _, list in ipairs({ Honor.EVENTS, Honor.MORE[key], { "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_CLASSIFICATION_CHANGED" } }) do
-				for _, event in ipairs(list) do
-					if event:find("^UNIT_") then o.events:RegisterUnitEvent(event, key) else o.events:RegisterEvent(event) end
-				end
-			end
-			Aim(o)
-		elseif o then
-			o.events:UnregisterAllEvents()
-			if o.f then
-				o.f:Hide()
-				Honor.PARTS[key](host, false)
-			end
-			o.look, o.f = nil, nil
+	end)
+end
+local SIZED = { "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_CLASSIFICATION_CHANGED" }
+local TOT = { "UNIT_TARGET", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PORTRAITS_UPDATED", "PLAYER_ENTERING_WORLD", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }
+local function Listen(o)
+	local one, two, parent = o.key, nil, o.host:GetParent()
+	if one == "pet" then two = "player" -- (driving a vehicle, you're in the pet frame)
+	elseif one == "party" then one, two = o.host.unitToken, o.host.petUnitToken
+	elseif one == "partypet" then one, two = o.host.unitToken, parent and parent.unitToken
+	elseif one == "tot" then one = parent and parent.unit end -- (whose target it is)
+	if not one or o.listens == one then return end
+	o.listens = one
+	for _, list in ipairs(o.key == "tot" and { TOT } or { Honor.EVENTS, Honor.MORE[o.key], SIZED }) do
+		for _, event in ipairs(list) do
+			if not event:find("^UNIT_") then o.events:RegisterEvent(event)
+			elseif two then o.events:RegisterUnitEvent(event, one, two)
+			else o.events:RegisterUnitEvent(event, one) end
 		end
 	end
 end
+local function PutOn(id, key, host)
+	local o = aims[id]
+	if not o then
+		o = { key = key, host = host, made = {}, events = CreateFrame("Frame") }
+		aims[id], o.events.o = o, o
+		o.Soon = function() Aim(o) end
+		o.events:SetScript("OnEvent", OnAim)
+		host:HookScript("OnShow", o.Soon)
+		if key == "tot" then host:HookScript("OnShow", function() Look(o) end) end
+		if key == "party" and host.UpdateArt then -- (the game deals its party frames out anew here)
+			hooksecurefunc(host, "UpdateArt", function()
+				if not (aiming and o.on) then return end
+				Listen(o)
+				Aim(o)
+			end)
+		end
+	end
+	if o.on then return o end
+	o.on = true
+	Listen(o)
+	Aim(o)
+	if key == "tot" then Look(o) end
+	return o
+end
+local function Members()
+	local members = _G.PartyFrame and _G.PartyFrame.PartyMemberFramePool
+	if not members or ns.RaidStyleParty and ns.RaidStyleParty() then return end
+	for host in members:EnumerateActive() do
+		PutOn(host, "party", host)
+		if host.PetFrame then PutOn(host.PetFrame, "partypet", host.PetFrame) end
+	end
+end
+local roster = CreateFrame("Frame")
+roster:SetScript("OnEvent", Members)
+-- (key: the look you picked, your pet's too.)
+function Targets.Wear(on, key)
+	on = on and true or false
+	local look = on and key and BY_CLASS[key:upper()] or nil
+	local other = look ~= mine
+	mine = look
+	if on == aiming then
+		if on and other and aims.pet then Aim(aims.pet) end
+		return
+	end
+	aiming = on
+	if on then
+		for id, host in pairs({ target = _G.TargetFrame, focus = _G.FocusFrame }) do
+			if host.TargetFrameContainer then PutOn(id, id, host) end
+			if host.totFrame then PutOn(id == "target" and "tot" or "focustot", "tot", host.totFrame) end
+		end
+		if _G.PetFrame and _G.PetPortrait then PutOn("pet", "pet", _G.PetFrame) end
+		Members()
+		roster:RegisterEvent("GROUP_ROSTER_UPDATE")
+		return
+	end
+	roster:UnregisterEvent("GROUP_ROSTER_UPDATE")
+	for _, o in pairs(aims) do
+		o.events:UnregisterAllEvents()
+		if o.f then
+			o.f:Hide()
+			Honor.PARTS[o.key](o.host, false)
+		end
+		o.look, o.f, o.on, o.listens = nil, nil, false, nil
+	end
+end
 -- What a test reads: a frame's own, whether they're on, its record; and one class or rank on every target (false: none, nil: their own), a side.
+Targets.PutOn = PutOn -- (a test's stand-ins: its own id, a kind, a frame with a unit)
 function Targets.State(key) return aims[key] and aims[key].f, aiming, aims[key] end
 function Targets.Pretend(class, side)
 	Targets.pretend, Targets.side = class, side

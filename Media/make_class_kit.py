@@ -1,0 +1,249 @@
+"""Themes 2.0's kits, all 13 classes: the target's frame of nine of them, the minimap's ring, the zone's panel, the cast bar's frame and the
+action bar's end (the user's own designs from our layout, 2026-12-29: Media/kit/<class>.jpg, druid.webp), cut out and tidied.
+From the repo root: python Media/make_class_kit.py [class ...]      (all without one; about 25 s)
+Textures/<Class>Target{Small,Tiny,Holes}.tga for NINE (the other four keep make_class_art.py's), <Class>MapRing.tga (512), <Class>ZonePanel.tga
+(256x64), <Class>CastBar.tga (512x128), <Class>BarEnd.tga (256: the left one, the right one is flipped).
+It prints the numbers for Dev/ThemesTwoWarrior.lua (aim) and Dev/ThemesTwoKit.lua (LOOKS). Dev copy only (.pkgmeta).
+"""
+import os
+import sys
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage as nd
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAD, W, H = 120, 2000, 1333          # every sheet at 2000x1333, PAD empty pixels at its left
+FULL = 'paladin priest demonhunter evoker shaman warlock hunter deathknight'.split()
+NINE = FULL + ['druid']
+# Stone and steel as gray as the ground: never cut there.
+SOLID=dict(paladin=[(90,800,295,320),(130,990,597,625),(200,930,660,760)],priest=[(560,806,972,1204),(380,806,1160,1204)],monk=[(560,902,1040,1146),(250,902,1112,1146)],shaman=[(620,804,975,1204)],rogue=[(540,904,1040,1150)])
+# Small gaps the ground shows through.
+GAP=dict(warlock=[(728,752,378,408)],monk=[(340,368,955,985),(282,308,985,1012)])
+def cut(key):
+    a=np.asarray(Image.open(os.path.join(HERE,'kit',key+'.jpg')).convert('RGB').resize((W,H),Image.LANCZOS)).astype(np.float32)/255
+    # The gray: a smooth field through the picture's empty places.
+    v,u=np.mgrid[:H,:W].astype(np.float32); x,y=u/W-.5,v/H-.5; B=np.stack([np.ones_like(x),x,y,x*x,y*y,x*y],-1)
+    seed=np.zeros((H,W),bool); seed[:40]=seed[-60:]=True; seed[:,:10]=seed[:,-30:]=True; seed[500:560,:1100]=key in FULL
+    med=np.median(a[seed],0); s=seed&(abs(a-med).max(2)<.05)
+    for _ in range(2):
+        f=np.stack([B@np.linalg.lstsq(B[s][::7],a[...,i][s][::7],rcond=None)[0] for i in range(3)],-1); dif=abs(a-f).max(2); s=dif<.03
+    like=dif<.055
+    for x0,x1,y0,y1 in SOLID.get(key,()): like[y0:y1,x0:x1]=False
+    lab,n=nd.label(like); size=nd.sum(like,lab,range(n+1)); mean=nd.mean(dif,lab,range(n+1)); big=np.argmax(size)
+    bg=(lab==big)|((size[lab]>60)&(np.asarray(mean)[lab]<.022)&(lab>0))
+    for x0,x1,y0,y1 in GAP.get(key,()): bg[y0:y1,x0:x1]|=nd.binary_opening(dif[y0:y1,x0:x1]<.07)
+    al=np.ones((H,W),np.float32); near=nd.binary_dilation(bg,iterations=3); lum,fl=a.mean(2),f.mean(2)
+    t=np.clip((fl-lum)/(fl-.17),0,1); al=np.where(near,t,1); al[bg]=0
+    c=np.where((near&(al>0))[...,None],np.clip((a-f*(1-al[...,None]))/np.maximum(al[...,None],.08),0,1),a)
+    k=a.max(2)<.055; lab,n=nd.label(k); size=nd.sum(k,lab,range(n+1)); hole=k&(size[lab]>1500)
+    hole=nd.binary_closing(hole,iterations=2)
+    al*=1-nd.gaussian_filter(hole.astype(np.float32),.7)
+    p=np.dstack([c*al[...,None],al]); return np.pad(p,((0,0),(PAD,0),(0,0))).astype(np.float32)
+def cols(p,x0,x1,y0,y1,s0,s1):
+    x0,x1,s0,s1=(n+PAD for n in (x0,x1,s0,s1)); n=s1-s0; x=np.arange(x0,x1); t=(x1-1-x if s0==x1 else x-x0)%(2*n); s=s0+np.where(t<n,t,2*n-1-t)
+    new=p[y0:y1][:,s].copy(); w=np.clip((x-x0+1 if s0==x1 else np.minimum(x-x0+1,x1-x))/4,0,1)[None,:,None]; p[y0:y1,x0:x1]=p[y0:y1,x0:x1]*(1-w)+new*w
+def shape(pts):
+    m=Image.new('L',((W+PAD),H),0); ImageDraw.Draw(m).polygon([(x+PAD,y) for x,y in pts],fill=255); return nd.gaussian_filter(np.asarray(m).astype(np.float32)/255,.8)[...,None]
+def move(p,pts,dx,fills):
+    m=shape(pts); part=p*m
+    for f in fills: cols(p,*f)
+    part=np.roll(part,-dx,1); p[:]=part+p*(1-part[...,3:])
+def crop(p,x0,x1,y0,y1):
+    q=p[y0:y1,x0+PAD:x1+PAD].copy(); return q
+# The action bar's end: where it stops at the right, so the ornament sits by the bar and not a long empty plate.
+END=dict(rogue=(60,722,690,1180),monk=(120,815,800,1260),mage=(190,915,665,1155),warrior=(215,905,765,1250),
+ paladin=(285,810,860,1260),hunter=(285,745,840,1225),evoker=(318,807,870,1222),demonhunter=(298,775,872,1232),deathknight=(300,807,910,1212),warlock=(228,622,815,1240),priest=(322,745,960,1212),shaman=(198,722,846,1275))
+ZONE=dict(rogue=(1272,1852),hunter=(1275,1849),warlock=(1275,1851),demonhunter=(1281,1844))
+def pieces(key):
+    p=cut(key)
+    if key=='shaman':
+        cols(p,30,215,0,1,300,600); move(p,[(36,100),(212,100),(212,188),(196,192),(196,335),(190,420),(60,425),(36,300)],104,[(20,300,95,430,300,640)])
+        p[95:430,PAD-120:PAD-119]=0
+    if key=='paladin': move(p,[(58,93),(203,95),(172,158),(150,140),(125,165),(115,200),(131,242),(115,290),(130,332),(168,331),(203,391),(58,392),(26,242)],36,[(20,206,90,395,206,600)])
+    if key=='demonhunter': cols(p,186,312,108,207,312,600)
+    if key=='hunter': cols(p,161,306,98,207,306,680)
+    if key=='evoker':
+        t=np.linspace(0,6.283,40); pts=[(92+76*np.cos(i),333+76*np.sin(i)) for i in t]; move(p,pts,44,[(84,175,255,296,220,600),(84,175,296,388,220,600)]); p[388:410,PAD+70:PAD+180]=0
+    r=dict(map=crop(p,1160,1975,312,1160),cast=crop(p,55,1065,*((560,800) if key in FULL else (160,415))))
+    a,b=ZONE.get(key,(1255,1870)); r['zone']=crop(p,a,b,198,310)
+    if key in ZONE:
+        z=r['zone']; al=z[...,3]; edge=np.zeros_like(al)
+        for i in range(3): edge[:,i]=edge[:,-1-i]=.8*al[:,i if i else 0]
+        z[...,:3]*=(1-edge[...,None])
+    x0,x1,y0,y1=END[key]; r['end']=crop(p,x0,x1,y0,y1); r['endbase']=(1207 if key in FULL else 1150)-y0
+    if key=='demonhunter':
+        e=r['end']; dark=np.zeros_like(e); dark[1055-y0:1118-y0,655-x0:]=(.13,.105,.1,1); r['end']=e+dark*(1-e[...,3:])
+    if key=='mage':    # (its plinth's plain middle out)
+        e=r['end']; r['end']=np.concatenate([e[:,:660-190],e[:,850-190:]],1)
+    if key in FULL: r['target']=crop(p,-PAD,1150,45,525)
+    return r
+
+
+def druid():
+    """Its own sheet (1248x832, another ground), then as the others."""
+    a = np.asarray(Image.open(os.path.join(HERE, 'kit', 'druid.webp')).convert('RGB')).astype(np.float32) / 255
+    p = DRUIDCUT(a)
+
+    def cols(x0, x1, y0, y1, s0, s1):
+        n = s1 - s0
+        x = np.arange(x0, x1)
+        t = (x - x0) % (2 * n)
+        new = p[y0:y1][:, s0 + np.where(t < n, t, 2 * n - 1 - t)].copy()
+        w = np.clip(np.minimum(x - x0 + 1, x1 - x) / 4, 0, 1)[None, :, None]
+        p[y0:y1, x0:x1] = p[y0:y1, x0:x1] * (1 - w) + new * w
+    p[34:64, 326:402, 3] = 0
+    cols(133, 196, 62, 133, 197, 292)
+    cols(292, 418, 62, 133, 197, 292)
+    yy, xx = np.mgrid[:832, :1248]
+    r = np.hypot(xx - 557.5, yy - 172.5)
+    out = (xx > 518) & (xx < 596) & (yy > 265) & (yy < 340) & (np.hypot(xx - 640, yy - 254) > 48)
+    p[..., 3] = np.where(out, p[..., 3] * np.clip(117 - r, 0, 1), p[..., 3])
+    z = out & (r > 112) & (r < 117)
+    p[z, :3] *= np.clip((117 - r[z]) / 5, .15, 1)[:, None]
+    cols(849, 887, 128, 166, 892, 1060)
+    cols(1066, 1097, 150, 167, 900, 1060)
+    pre = np.dstack([p[..., :3] * p[..., 3:], p[..., 3]]).astype(np.float32)
+    big = np.dstack([np.asarray(Image.fromarray(pre[..., i]).resize((W, 1333), Image.LANCZOS)) for i in range(4)]).clip(0, 1)
+    big = np.pad(big, ((0, 0), (PAD, 0), (0, 0)))
+    k = W / 1248
+
+    def box(x0, y0, x1, y1):
+        return crop(big, *(round(n * k) for n in (x0, x1, y0, y1)))
+    r = dict(map=box(730, 205, 1220, 712), zone=box(806, 126, 1144, 194), cast=box(48, 354, 652, 482), end=box(118, 510, 503, 772))
+    r['endbase'] = (754 - 510) * k
+    r['target'] = crop(big, -PAD, 1150, 45, 540)
+    r['mapat'], r['castat'] = (round(730 * k), round(205 * k)), (round(48 * k), round(354 * k))
+    return r
+
+
+def DRUIDCUT(a):
+    """-> its straight RGBA, holes empty: gray gone, a dark edge kept."""
+    sat, lum = a.max(2) - a.min(2), a.mean(2)
+    g = (sat < .045) & (lum > .62)
+    lab, n = nd.label(g)
+    bg = (nd.sum(g, lab, range(n + 1))[lab] > 7) & g
+    ground = np.median(a[bg], 0)
+    near = nd.binary_dilation(bg, iterations=4)
+    al = np.ones(lum.shape, np.float32)
+    t = np.clip((ground.mean() - lum) / (ground.mean() - .16), 0, 1)
+    al = np.where(near & (sat < .16), t, al)
+    al[bg] = 0
+    c = np.where((near & (al < .999) & (al > 0))[..., None], np.clip((a - ground * (1 - al[..., None])) / np.maximum(al[..., None], .05), 0, 1), a)
+    blk = a.max(2) < 18 / 255
+    lab, n = nd.label(blk)
+    hole = nd.binary_closing((nd.sum(blk, lab, range(n + 1))[lab] > 1200) & blk, iterations=2)
+    return np.dstack([c, al * (1 - nd.gaussian_filter(hole.astype(np.float32), .6))])
+
+
+Q = 1.2                     # the mock-ups' screen pixels a point: every size below is theirs
+TARGET, RING, ZONEBAR, CAST = .2304 / Q, .3744 / Q, .3744 / Q, .3067 / Q
+MAPMID = (1562.5, 729)
+
+
+def tight(a, more=3):
+    """-> the box round what's drawn, a few empty pixels round it."""
+    y, x = np.where(a[..., 3] > .02)
+    return (float(max(x.min() - more, 0)), float(max(y.min() - more, 0)), float(min(x.max() + more + 1, a.shape[1])), float(min(y.max() + more + 1, a.shape[0])))
+
+
+def straight(a):
+    return np.dstack([np.clip(a[..., :3] / np.maximum(a[..., 3:], 1 / 255), 0, 1), np.clip(a[..., 3], 0, 1)])
+
+
+def target(key, a, title):
+    import make_class_art as A
+    pic = straight(a)
+    face = (872 if key == 'deathknight' else 895, 279)
+    seeds = {'face': face, 'health': (405, 250), 'power': (405, 336), 'level': (1025, 406)}
+    lab, _ = nd.label(pic[..., 3] < .5)
+    hole = {k: lab == lab[y - 45, x + PAD] for k, (x, y) in seeds.items()}
+    for k, m in hole.items():
+        x, y = seeds[k]
+        assert lab[y - 45, x + PAD] and not (m[0].any() or m[-1].any() or m[:, 0].any() or m[:, -1].any()), '%s: %s is open or shut' % (key, k)
+    assert len({int(m.sum()) for m in hole.values()}) == 4, key + ': two holes run together'
+    # The level's own ground, then the bars sunk in their frame.
+    v, u = np.mgrid[:pic.shape[0], :pic.shape[1]].astype(np.float32)
+    far = np.clip(np.hypot(u - PAD - 1025, v + 45 - 406) / 60, 0, 1)[..., None]
+    ground = np.array(A.GROUND[key][0]) * (1 - far) + np.array(A.GROUND[key][1]) * far
+    under = nd.binary_dilation(hole['level'], iterations=3)[..., None]
+    pic = np.dstack([np.where(under, pic[..., :3] * pic[..., 3:] + ground * (1 - pic[..., 3:]), pic[..., :3]), np.where(under[..., 0], 1, pic[..., 3])])
+    A.bevel(pic, hole)
+    box = tight(pic)
+    wide = (nd.distance_transform_edt(~(hole['health'] | hole['power'] | hole['face'])) < 4).astype(np.float32)
+    A.tga(pic, (512, 256), title + 'TargetSmall', box, 40)
+    A.tga(pic, (256, 128), title + 'TargetTiny', box, 70)
+    A.tga(np.dstack([wide] * 4), (512, 256), title + 'TargetHoles', box)
+
+    def X(x):
+        return 178 + (x - 893.5) * TARGET
+
+    def Y(y):
+        return 49 + (y - 276.4) * TARGET
+
+    def flat(x0, y0, x1, y1):
+        return '{ %.2f, %.2f, %.2f, %.2f }' % (X(x0), Y(y0), (x1 - x0) * TARGET, (y1 - y0) * TARGET)
+    out = ['art = ' + flat(box[0] - PAD, box[1] + 45, box[2] - PAD, box[3] + 45)]
+    for k in ('health', 'power'):
+        y, x = np.where(hole[k])
+        out.append('%s = %s' % (k, flat(x.min() - PAD, y.min() + 45, x.max() + 1 - PAD, y.max() + 46)))
+    nx = {'shaman': 425, 'paladin': 430, 'hunter': 470, 'demonhunter': 430, 'deathknight': 400}.get(key, 415)
+    ny = {'evoker': 163, 'priest': 164, 'deathknight': 166}.get(key, 155)
+    out.append('name = { %.1f, %.1f, %.1f }' % (X(nx), 2 * min(nx - 90, 735 - nx) * TARGET, Y(ny)))
+    y, x = np.where(hole['face'])
+    out.append('faceAt = { %.1f, %.1f }, face = %.2f' % (X((x.min() + x.max() + 1) / 2 - PAD), Y((y.min() + y.max() + 1) / 2 + 45), (x.max() + 1 - x.min()) / 2 * TARGET + .7))
+    out.append('level = { %.1f, %.1f }' % (X(1025), Y(406)))
+    return 'aim = { %s },' % ', '.join(out)
+
+
+def make(key):
+    import make_class_art as A
+    title, full = A.TITLE.get(key, key.capitalize()), key in NINE
+    r = druid() if key == 'druid' else pieces(key)
+    out = [target(key, r['target'], title)] if full else []
+    row = []
+
+    a, (mx, my) = r['map'], r.get('mapat', (1160, 312))
+    b = tight(a)
+    A.tga(straight(a), (512, 512), title + 'MapRing', b, 30)
+    v, u = np.mgrid[:a.shape[0], :a.shape[1]]
+    d = np.hypot(u + mx - MAPMID[0], v + my - MAPMID[1])
+    solid = a[..., 3] > .5
+    inside = [(solid & (abs(d - n) < 1)).sum() / max((abs(d - n) < 1).sum(), 1) for n in range(280, 345)]
+    row.append('ring = { %.1f, %.1f, %.1f, %.1f }' % ((b[0] + mx - MAPMID[0]) * RING, (my + b[1] - MAPMID[1]) * RING, (b[2] - b[0]) * RING, (b[3] - b[1]) * RING))
+    hole = next((280 + i for i, n in enumerate(inside) if n > .5), 0) * RING
+
+    a = r['zone']
+    b = tight(a, 2)
+    k = ZONEBAR * (.6 * 1.13 / (W / 1248) / .3744 if key == 'druid' else 1)
+    A.tga(straight(a), (256, 64), title + 'ZonePanel', b, 40)
+    row.append('zone = { %.1f, %.1f }' % ((b[2] - b[0]) * k, (b[3] - b[1]) * k))
+
+    a, (cx, cy) = r['cast'], r.get('castat', (55, 560 if key in FULL else 160))
+    b, mid, name = tight(a), 646 if full else 269, 709 if full else 332
+    if key == 'druid':
+        mid, name = 402 * W / 1248, 442 * W / 1248
+    A.tga(straight(a), (512, 128), title + 'CastBar', b, 40)
+    row.append('cast = { %.1f, %.1f, %.1f, %.1f, %.1f }' % ((b[0] + cx - 560) * CAST, (b[1] + cy - mid) * CAST, (b[2] - b[0]) * CAST, (b[3] - b[1]) * CAST, (name - mid) * CAST))
+    y, x = np.where((a[..., 3] < .5) & (nd.label(a[..., 3] < .5)[0] == nd.label(a[..., 3] < .5)[0][int(mid - cy), int(560 - cx)]))
+    bar = tuple(round(float(n) * CAST, 1) for n in (x.min() + cx - 560, x.max() + 1 + cx - 560, y.min() + cy - mid, y.max() + 1 + cy - mid))
+
+    a, k = r['end'], (.3838 if full else .2706) / Q
+    b = tight(a, 2)
+    b = (b[0], b[1], float(a.shape[1]), b[3])                   # (its right edge meets the bar)
+    A.tga(straight(a), (256, 256), title + 'BarEnd', b, 40)
+    # (Where the page arrows go: outside what stands beside them, 0 to 42 points over the bar's lower edge.)
+    band = a[int(max(r['endbase'] - 42 / k, 0)):int(r['endbase']), :, 3] > .3
+    left = np.where(band.any(0))[0].min()
+    row.append('bar = { %.1f, %.1f, %.1f, %.1f }' % ((b[2] - b[0]) * k, (b[3] - b[1]) * k, (b[3] - r['endbase']) * k, (b[2] - left) * k))
+    out.append('\t%s = { %s },' % (key, ', '.join(row)))
+    out.append('   (hole of the ring %.1f points; the cast bar\'s: %s)' % (hole, bar))
+    return key, '\n'.join(out)
+
+
+if __name__ == '__main__':
+    with ProcessPoolExecutor(4) as pool:
+        for key, text in pool.map(make, sys.argv[1:] or FULL + ['druid', 'rogue', 'monk', 'mage', 'warrior']):
+            print('--', key)
+            print(text)

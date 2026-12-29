@@ -2035,4 +2035,17 @@ return {
     proof = "/cine debug platerange fighting, queue q2f8a (Forever 71619, Elwynn Forest)",
     source = "Tools/tests/fighting-friends.md",
   },
+  {
+    id = "forever.unit.target-max-power-secret",
+    area = "units",
+    clients = { "forever" },
+    api = { "UnitPowerMax", "C_StringUtil.TruncateWhenZero", "C_StringUtil.WrapString" },
+    when = "a creature targeted in the open world, out of a fight",
+    rule = "UnitPowerMax(\"target\") is secret out of a fight too, so a check for 0 can't be made and a creature with no power reads 0 / 0. TruncateWhenZero(secret) gives an empty text at 0, WrapString(that, prefix) adds the prefix only when there is a text; SetText takes the secret result.",
+    works = { "text:SetText(C_StringUtil.WrapString(C_StringUtil.TruncateWhenZero(most), prefix))" },
+    status = "tested",
+    tested = "2026-12-29",
+    proof = "/cine debug themestwo creatures, queue q10c8 (0 / 0 shown, most power secret) and qee46 (Forever 71619, Feralas, Hulking Feral Scar: no text).",
+    source = "Tools/tests/themes2-page.md",
+  },
 }

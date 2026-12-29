@@ -159,7 +159,7 @@ UnitIsPlayer = function() return world.player or false end -- (a creature, till 
 
 -- (The stand-in's catch-all answers any name, and its lists never end: the panels' frames aren't here till made below.)
 for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "BagsBar", "MicroMenu", "MinimapCluster",
-	"ContainerFrameCombinedBags" }) do _G[name] = false end
+	"ContainerFrameCombinedBags", "Minimap", "PlayerCastingBarFrame", "ActionButton1", "MainActionBar" }) do _G[name] = false end
 for i = 1, 13 do _G["ContainerFrame" .. i] = false end
 
 local seen = {}
@@ -367,8 +367,9 @@ for _, class in ipairs({
 	local blade, wearing, record = Theme.State()
 	Check(worn and wearing and blade:IsShown() and holder:GetAlpha() == 0 and main:GetAlpha() == 0 and not panel.shown,
 		title .. " on: ours shown, the game's see-through, no crest panel")
-	Check(target.TargetFrameContainer:GetAlpha() == 1 and _G.PetPortrait:GetAlpha() == 1 and insets == nil,
-		title .. " on: target, pet and the click area are the game's")
+	local small = ns.ThemesTwoTargets.State("pet")
+	Check(target.TargetFrameContainer:GetAlpha() == 1 and insets == nil, title .. " on: target and the click area are the game's")
+	Check(small and small:IsShown() and small.look.key == key and _G.PetPortrait:GetAlpha() == 0, title .. " on: the pet frame wears it, the game's see-through")
 	Check(blade.healthText:GetText() == "82 / 100" and blade.powerText:GetText() == "40 / 100" and blade.name:GetText() ~= nil,
 		title .. ": name and numbers")
 	Check(blade.health.ground ~= nil and blade.health:GetParent() == blade and blade.health:GetFrameLevel() == blade:GetFrameLevel(),
@@ -450,11 +451,6 @@ for _, class in ipairs({
 		-- (The nine's halos, leaf, fire and glints reach out of it: 16 points over its top and 3 past its left at most.)
 		Check(box[1] > art[1] - (pieces and 3 or 0) and box[2] > art[2] - (pieces and 16 or 3) and box[1] + box[3] < art[1] + art[3], title .. ": " .. flame.file .. " lies inside the picture")
 	end
-	-- (The Warlock's violet on the pet's metal; its fade, here half, goes along untouched.)
-	local metal, violet = _G.PetFrameTexture, key == "warlock"
-	local function Metal() return metal.gray == true, metal.tint and metal.tint[1], metal.tint and metal.tint[4] end
-	local gray, red = Metal()
-	Check(gray == violet and (red ~= nil and red < 0.9) == violet, title .. (violet and " on: the pet frame's metal is violet" or " on: the pet frame's metal is the game's"))
 	local value
 	blade.power.SetValue = function(_, now) value = now end
 	record.events:GetScript("OnEvent")(record.events, "UNIT_POWER_FREQUENT", "party1")
@@ -467,13 +463,8 @@ for _, class in ipairs({
 	Wear(key)
 	Check(blade:IsShown() and not mine:IsShown() and holder:GetAlpha() == 0 and target.TargetFrameContainer:GetAlpha() == 1 and Theme.State() == blade,
 		"Honor to " .. title .. ": and back, nothing made twice")
-	metal:SetAlpha(0.5)
 	Wear("glade")
-	if violet then
-		local still, back, alpha = Metal()
-		Check(not still and back == 1 and alpha == 0.5, title .. " off: the pet frame's metal is the game's again, its fade as it was")
-	end
-	metal:SetAlpha(1)
+	Check(ns.ThemesTwoTargets.State("pet") == nil and not small:IsShown() and _G.PetPortrait:GetAlpha() == 1, title .. " off: the pet frame is the game's again")
 	Check(not blade:IsShown() and holder:GetAlpha() == 1 and panel.shown, title .. " to a crest: the game's frame back under it")
 	-- (The other class's: one off, the other on, and the picture for its size on screen.)
 	local other = key == "warrior" and "warlock" or "warrior"
@@ -509,6 +500,7 @@ local strip = CreateFrame("Frame", nil, UIParent)
 strip:SetSize(562, 45)
 Part(strip, "BorderArt")
 Part(strip, "EndCaps")
+strip.EndCaps.LeftEndCap = false -- (no griffins: the kits, below, have a bar of their own)
 local out = {}
 local function Pool() return { EnumerateActive = function() return pairs(out) end } end
 strip.HorizontalDividersPool, strip.VerticalDividersPool = Pool(), { EnumerateActive = function() return pairs({}) end }
@@ -740,6 +732,20 @@ do
 	UnitPowerMax = function() return 0 end
 	Now()
 	Check((creature.powerText:GetText() or "") == "", "a creature with no power: no 0 / 0, as the game")
+	-- (The same with its most kept secret, as in the game: q10c8 still showed 0 / 0.)
+	local Hides, Strings = issecretvalue, C_StringUtil
+	C_StringUtil = {
+		TruncateWhenZero = function(number) return number == 0 and "" or tostring(number) end,
+		WrapString = function(text, before, after) return text == "" and "" or (before or "") .. text .. (after or "") end,
+	}
+	issecretvalue = function(value) return value == 0 or value == 77 end
+	UnitPowerMax = function() return 0 end
+	Now()
+	Check((creature.powerText:GetText() or "") == "", "its most power secret and 0: nothing written")
+	UnitPowerMax = function() return 77 end
+	Now()
+	Check(creature.powerText:GetText() == UnitPower("target") .. " / 77", "secret and not 0: its numbers")
+	issecretvalue, C_StringUtil = Hides, Strings
 	UnitPowerMax = Most
 	Now()
 	world.player = true
@@ -750,7 +756,7 @@ do
 		Check(f and f:IsShown() and o.look.key == key and Targets.State("focus") ~= f and target.TargetFrameContainer:GetAlpha() == 0, key .. " targeted: its frame, the game's see-through")
 		-- (Plain: inside the game's own box but for the ring and the level's plate, nothing hanging off it.)
 		local art = f.look.art
-		Check(art[1] > 0 and art[1] + art[3] < 232 and art[2] > 0 and art[2] + art[4] < 100 and f.look.moves == nil and f.flames == nil, key .. ": plain, still, inside the game's frame")
+		Check(art[1] > -8 and art[1] + art[3] < 232 and art[2] > 0 and art[2] + art[4] < 100 and f.look.moves == nil and f.flames == nil, key .. ": plain, still, inside the game's frame")
 		local inside = true
 		for _, box in ipairs({ f.look.health, f.look.power }) do inside = inside and box[1] > art[1] and box[1] + box[3] < 178 end
 		Check(inside and f.look.name[1] < 100 and f.look.level[1] > 190, key .. ": bars and name left of the face, the level right")
@@ -791,6 +797,265 @@ do
 	world.player, UnitClass = false, Class
 end
 
+-- The small ones: a target's target, a party member and its pet; raid-style, a secret class and None: the game's.
+do
+	local Targets, Class, GUID, Secret = ns.ThemesTwoTargets, UnitClass, UnitGUID, issecretvalue
+	local function Wear(key)
+		CinematicDB.devThemesTwo = { theme = key, tune = {} }
+		return ns.ApplyThemesTwo()
+	end
+	world.player = true
+	UnitClass = function() return "x", "SHAMAN" end
+	UnitGUID = function() return "Player-1-1" end
+	raid = true
+	Wear("mage")
+	Check(Targets.State(member) == nil and member.Portrait:GetAlpha() == 1, "raid-style party frames: left alone")
+	Wear("glade")
+	raid = false
+	Wear("mage")
+	local f, _, o = Targets.State(member)
+	Check(f and f:IsShown() and f.look.key == "shaman" and member.Portrait:GetAlpha() == 0 and f.healthText:GetText() ~= nil, "a party member: its own class, the game's see-through")
+	local dog = Targets.State(member.PetFrame)
+	Check(dog and dog.look.creature and not dog.name:IsShown() and dog.healthText == nil and member.PetFrame.Portrait:GetAlpha() == 0, "its pet: plain, no name, no numbers")
+	local his = Targets.State("tot")
+	Check(his and his.look.key == "shaman" and his.healthText == nil and tot.Portrait:GetAlpha() == 0, "a target's target: its own class, no numbers")
+	Check(Targets.State("pet").look.key == "mage", "your pet: the look you picked")
+	local count = 0
+	f.health.SetValue = function() count = count + 1 end
+	local OnEvent = o.events:GetScript("OnEvent")
+	OnEvent(o.events, "UNIT_HEALTH", "partypet1")
+	Check(count == 0, "a party member's pet hurt: its own bar isn't touched")
+	OnEvent(o.events, "UNIT_HEALTH", "party1")
+	Check(count == 1, "the member hurt: its bar is")
+	f.health.SetValue = nil
+	member.PartyMemberOverlay.RoleIcon:SetShown(true)
+	OnEvent(o.events, "PLAYER_ROLES_ASSIGNED")
+	Check(f.room == 13, "a role icon: the name makes room")
+	member.PartyMemberOverlay.RoleIcon:SetShown(false)
+	OnEvent(o.events, "PLAYER_ROLES_ASSIGNED")
+	Check(f.room == 0, "and takes it back")
+	world.online = false
+	OnEvent(o.events, "UNIT_CONNECTION")
+	local said
+	f.health.SetStatusBarColor = function(_, red) said = red end
+	OnEvent(o.events, "UNIT_CONNECTION")
+	local gray = said
+	world.online = true
+	OnEvent(o.events, "UNIT_CONNECTION")
+	Check(gray == 0.5 and said == 1, "offline: gray, and its own green after")
+	Wear("druid")
+	Check(Targets.State("pet").look.key == "druid" and Targets.State(member) == f, "another look: the pet changes, the party doesn't")
+	issecretvalue, UnitClass = function(value) return value == "SHAMAN" end, function() return "x", "SHAMAN" end
+	OnEvent(o.events, "UNIT_NAME_UPDATE")
+	Check(Targets.State(member) == nil and not f:IsShown() and member.Portrait:GetAlpha() == 1, "a class kept secret: the game's")
+	issecretvalue = Secret
+	OnEvent(o.events, "UNIT_NAME_UPDATE")
+	Check(Targets.State(member) == f, "told again: ours, the same frame")
+	Wear("glade")
+	Check(not f:IsShown() and not dog:IsShown() and not his:IsShown() and member.Portrait:GetAlpha() == 1 and tot.Portrait:GetAlpha() == 1 and next(o.events._events) == nil, "None: all the game's, nothing listens")
+	raid, world.player, UnitClass, UnitGUID = true, false, Class, GUID
+end
+
+-- The kits: the minimap's ring, the zone's panel, the cast bar's frame and bar 1's ends, over the game's own; left alone where another look has them.
+do
+	local function Global(name, value) _G[name] = value end -- (kept to the end of the file: the parts made on them stay)
+	-- (A part with an alpha, a place and a size: the stand-in's own keep none of them.)
+	local function Real(kind, point)
+		local o = kind == "Frame" and CreateFrame("Frame", nil, UIParent) or {}
+		local alpha, shown, w, h = 1, true, 0, 0
+		o.at = point
+		function o:GetAlpha() return alpha end
+		function o:SetAlpha(a) alpha = a end
+		function o:SetVertexColor() end
+		function o:Show() shown = true end
+		function o:Hide() shown = false end
+		function o:SetShown(on) shown = on end
+		function o:IsShown() return shown end
+		function o:IsVisible() return shown end
+		function o:SetSize(a, b) w, h = a, b end
+		function o:GetWidth() return w end
+		function o:GetHeight() return h end
+		function o:GetNumPoints() return self.at and 1 or 0 end
+		function o:GetPoint() if self.at then return unpack(self.at) end end
+		function o:ClearAllPoints() self.at = nil end
+		function o:SetPoint(...)
+			local p = { ... }
+			if type(p[2]) ~= "table" then p = { p[1], UIParent, p[1], p[2] or 0, p[3] or 0 } end
+			self.at = p
+		end
+		function o:SetTexture(file) self.file = file end
+		function o:GetTexture() return self.file end
+		function o:SetTexCoord() end
+		function o:SetIgnoreParentAlpha() end
+		function o:SetText() end
+		for _, side in ipairs({ "GetLeft", "GetRight", "GetTop", "GetBottom" }) do o[side] = function() return 0 end end
+		function o:GetEffectiveScale() return self.scale or 1 end
+		function o:SetScale(scale) self.scaled = scale end
+		if kind == "Frame" then o.CreateTexture = function() made = made + 1 return Real("Texture") end end
+		return o
+	end
+	local cluster, map, button = Real("Frame"), Real("Frame"), Real("Frame")
+	button:SetPoint("TOP", 10, 0)
+	button:SetSize(152, 23)
+	cluster.ZoneTextButton, button.StateTexture, button.AddTexture = button, Real("Texture"), Real("Texture")
+	cluster.Tracking = Real("Frame", { "RIGHT", button, "LEFT", 0, 0 })
+	cluster.MinimapContainer = Real("Frame")
+	cluster.MinimapContainer.PlayerCoords = Real("Frame", { "BOTTOM", map, "BOTTOM", 0, -18 })
+	cluster.UpdateMinimapConfig = function() end
+	cluster.SetHeaderUnderneath = function(_, under)
+		button.at = under and { "BOTTOM", cluster, "BOTTOM", -1, 8 } or { "TOP", UIParent, "TOP", 10, 0 }
+	end
+	Global("MinimapCluster", cluster)
+	Global("Minimap", map)
+	Global("MinimapBackdrop", Real("Frame"))
+	Global("MinimapCompassTexture", Real("Texture"))
+	Global("MinimapCompassTextureUnderlay", Real("Texture"))
+	Global("GameTimeFrame", Real("Frame", { "TOPLEFT", button, "TOPRIGHT", -4, 0 }))
+	Global("MinimapZoneText", Real("Texture", { "LEFT", button, "LEFT", 8, -1 }))
+	Global("TimeManagerClockButton", Real("Frame", { "RIGHT", button, "RIGHT", -3, -1 }))
+	Global("GetMinimapShape", nil)
+	local bar = Real("Frame")
+	bar.Border, bar.TextBorder, bar.Text = Real("Texture"), Real("Texture"), Real("Texture", { "TOP", UIParent, "TOP", 0, -10 })
+	bar.look, bar.attachedToPlayerFrame, bar.classicStyleCastBar = "CLASSIC", false, false
+	bar.SetLook = function(self, look) self.look = look end
+	Global("PlayerCastingBarFrame", bar)
+	local main, holder = Real("Frame"), Real("Frame")
+	main.isHorizontal = true
+	main.EndCaps = Real("Frame")
+	main.EndCaps.LeftEndCap, main.EndCaps.RightEndCap = Real("Frame"), Real("Frame", { "LEFT", main, "RIGHT", -30, 5 })
+	main.EndCaps.LeftEndCap.Texture, main.EndCaps.RightEndCap.Texture = Real("Texture"), Real("Texture")
+	main.ActionBarPageNumber = Real("Frame", { "BOTTOMRIGHT", main, "BOTTOMLEFT", -4, 9 })
+	main.EditModeSetScale = function() end
+	main.GetFrameLevel = function() return 1 end
+	holder.GetParent = function() return main end
+	Global("MainActionBar", main)
+	Global("ActionButton1", { GetParent = function() return holder end })
+	Global("BagsBar", false)
+	local GetBool, LooksOther = GetCVarBool, ns.CastLookChanges
+	local turns = false
+	GetCVarBool = function(name) if name == "rotateMinimap" then return turns end return GetBool(name) end
+	ns.CastLookChanges = function() return false end
+	local Kit = ns.ThemesTwoKit
+	local function Wear(key)
+		CinematicDB.devThemesTwo = { theme = key, tune = {} }
+		return ns.ApplyThemesTwo()
+	end
+	local function Later() -- (the game's own layout pass, then ours)
+		local now = soon
+		soon = {}
+		for _, fn in ipairs(now) do fn() end
+	end
+	local movers = { button, cluster.Tracking, _G.GameTimeFrame, cluster.MinimapContainer.PlayerCoords, _G.MinimapZoneText, _G.TimeManagerClockButton, main.ActionBarPageNumber, bar.Text }
+	local ghosts = { _G.MinimapCompassTexture, _G.MinimapCompassTextureUnderlay, button.StateTexture, bar.Border, bar.TextBorder, main.EndCaps.LeftEndCap.Texture, main.EndCaps.RightEndCap.Texture }
+	local function Places()
+		local out = {}
+		for i, frame in ipairs(movers) do out[i] = ("%s %.2f %.2f"):format(frame.at[1], frame.at[4], frame.at[5]) end
+		return table.concat(out, ", ")
+	end
+	local function Ghosts(alpha)
+		for _, part in ipairs(ghosts) do if part:GetAlpha() ~= alpha then return false end end
+		return true
+	end
+	local home, count = Places(), made
+	Wear("glade")
+	Check(made == count + 0 or select(2, Kit.State()).ring == nil, "a crest: no kit, nothing of it made")
+	local InFight = InCombatLockdown
+	InCombatLockdown = function() return true end
+	Wear("mage")
+	Check(select(2, Kit.State()).ring == nil and Places() == home, "picked in a fight: waits for its end")
+	InCombatLockdown = InFight
+	Wear("glade")
+	local first
+	for key, look in pairs(Kit.LOOKS) do
+		Wear(key)
+		local want, parts, why = Kit.State()
+		Check(want == look and parts.ring.on and parts.zone.on and parts.cast.on and parts.ends.on and next(why) == nil and Ghosts(0), key .. ": all four parts on, the game's see-through")
+		first = first or made
+		for _, file in ipairs({ parts.ring.file, parts.zone.file, parts.cast.file, parts.ends.left.file }) do
+			local name = tostring(file):match("[^\\]+$")
+			local tga = io.open("Textures/" .. name .. ".tga", "rb")
+			local ignored = io.open(".pkgmeta"):read("*a"):find("Textures/" .. name .. ".tga", 1, true)
+			Check(tga ~= nil and ignored, key .. ": " .. name .. " is there, and left out of a release")
+			if tga then tga:close() end
+		end
+		-- (The art round the game's own: the ring over the map's edge, the cast bar's hole on the bar, the coordinates inside it.)
+		local ring, cast = look.ring, look.cast
+		Check(ring[1] < -99 and ring[2] < -99 and ring[1] + ring[3] > 99 and ring[2] + ring[4] > 99, key .. ": the ring goes round the map")
+		Check(cast[1] < -104 and cast[1] + cast[3] > 104 and cast[2] < -5.5 and cast[2] + cast[4] > cast[5] + 5, key .. ": the cast bar's frame goes round the bar and its name")
+		Check(cluster.MinimapContainer.PlayerCoords.at[5] == 18, key .. ": the coordinates are inside the ring")
+		Check(-main.ActionBarPageNumber.at[4] >= look.bar[4], key .. ": the page arrows are outside the end")
+		Check(-cluster.Tracking.at[4] >= look.zone[1] / 2 - 76 and _G.GameTimeFrame.at[4] + 4 >= 0, key .. ": the row's buttons are beside the panel")
+	end
+	for _, file in ipairs({ "Dev/ThemesTwoKit.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwo.lua" }) do
+		Check(not io.open(file):read("*a"):find("AddOns\\\\Cinematic\\\\"), file .. ": no folder name written out (the dev copy's is another)")
+	end
+	Check(made == first, "from one class to another: nothing made twice")
+	local _, parts, why = Kit.State()
+	Wear("mage")
+	local worn = Places()
+	-- CineMode fades the game's parts: the ones that stand in for them go with them.
+	local faint
+	parts.ends.SetAlpha = function(_, alpha) faint = alpha end -- (made by the addon: its GetAlpha is always 1 here)
+	button.StateTexture:SetAlpha(0.4)
+	main.EndCaps:SetAlpha(0.3)
+	Check(parts.zone:GetAlpha() == 0.4 and button.StateTexture:GetAlpha() == 0 and faint == 0.3, ("faded: the panel and the ends with it, the game's still see-through (%s, %s, %s)"):format(tostring(parts.zone:GetAlpha()), tostring(button.StateTexture:GetAlpha()), tostring(faint)))
+	button.StateTexture:SetAlpha(1)
+	main.EndCaps:SetAlpha(1)
+	Wear("mage")
+	Check(Places() == worn, "on again: nothing moves twice")
+	cluster:SetHeaderUnderneath(true)
+	Later()
+	Check(button.at[1] == "BOTTOM" and button.at[5] == 8 and parts.zone.on, "the zone's bar under the map: where the game puts it")
+	cluster:SetHeaderUnderneath(false)
+	Later()
+	Check(Places() == worn, "and over it again: as before")
+	-- What stands aside, each by itself.
+	bar:SetLook("UNITFRAME")
+	bar.attachedToPlayerFrame = true
+	bar.Text:SetPoint("TOPLEFT", 0, 3)
+	Later()
+	Check(not parts.cast.on and why.cast and bar.Border:GetAlpha() == 1 and bar.Text.at[1] == "TOPLEFT" and parts.ring.on, "the cast bar locked to your frame: the game's, the rest stays")
+	bar.attachedToPlayerFrame = false
+	bar.Text:SetPoint("TOP", 0, -10)
+	bar:SetLook("CLASSIC")
+	Later()
+	Check(parts.cast.on and Places() == worn, "and loose again: ours")
+	turns = true
+	cluster.UpdateMinimapConfig()
+	Later()
+	Check(not parts.ring.on and not parts.zone.on and why.ring and _G.MinimapCompassTexture:GetAlpha() == 1 and parts.ends.on, "a map that turns with you: the game's")
+	turns = false
+	main.isHorizontal = false
+	Wear("druid")
+	Check(parts.ring.on and not parts.ends.on and why.ends and main.EndCaps.LeftEndCap.Texture:GetAlpha() == 1, "bar 1 standing: no ends")
+	main.isHorizontal = true
+	ns.CastLookChanges = function() return true end
+	Wear("mage")
+	Check(not parts.cast.on and parts.ends.on, "your own cast bar look: kept")
+	ns.CastLookChanges = function() return false end
+	Honor.BarTaken = function() return "a stand-in" end -- (this bar has no buttons)
+	Wear("honor")
+	Check(Places() == home and not parts.ring.on, "to Honor: ours off, everything back in its place")
+	Wear("mage")
+	Wear("glade")
+	Check(Places() == home and Ghosts(1) and not (parts.ring:IsShown() or parts.zone:IsShown() or parts.cast:IsShown() or parts.ends:IsShown()), "None: all the game's, each in its place")
+	-- (The game's own step, start to end.)
+	local step_
+	for _, s in ipairs(tests.themestwo.steps) do if s.key == "kits" then step_ = s end end
+	local Snapshot, Theme, Cine, Click = ns.StyleSnapshot, ns.ApplyStyleTheme, ns.TestSteps.Cine, UnitIsUnit
+	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
+	ns.TestSteps.Cine, UnitIsUnit = function() return true end, function() return true end
+	bad, passed, shots = {}, 0, 0
+	local Clock = debugprofilestop
+	debugprofilestop = debugprofilestop or function() return 0 end
+	local fine, err = pcall(step_.run, run)
+	debugprofilestop = Clock
+	ns.StyleSnapshot, ns.ApplyStyleTheme, ns.TestSteps.Cine, UnitIsUnit = Snapshot, Theme, Cine, Click
+	Check(fine and shots == 20, ("the game test's kits step runs to its end: %d good, %d shots %s %s"):format(passed, shots, table.concat(bad, "; "), fine and "" or tostring(err)))
+	Wear("glade")
+	GetCVarBool, ns.CastLookChanges = GetBool, LooksOther
+end
+
 -- (The Warrior steps too, start to end: a slip in one costs a run in the game. Places on screen aren't here, so what
 -- is measured may say no; only an error or a missing shot counts.)
 do
@@ -800,7 +1065,7 @@ do
 	debugprofilestop = debugprofilestop or function() return 0 end
 	world.player, world.driven = false, false
 	UnitGUID = function() return "Creature-0-1" end
-	for key, want in pairs({ creatures = 15, warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 3, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 5, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
+	for key, want in pairs({ creatures = 17, littles = 4, warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 3, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 5, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
 		shamanpet = 3, roguepet = 3, evokerpet = 3, monkpet = 3, evoker = 9, monk = 9,
 		warriorpet = 3, deathknightpet = 3, demonhunterpet = 3, deathknight = 9, demonhunter = 9 }) do
 		local one
