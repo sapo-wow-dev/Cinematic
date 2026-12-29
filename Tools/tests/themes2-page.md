@@ -276,6 +276,26 @@ The Hunter's wind (2026-12-28, the user's OK on the second preview): four tufts 
 
 Q102 a seam -> the shares (make_hunter_wind.py). Q103 about its own middle -> the picture made taller, its middle on the ring; the wrong way -> the signs. Q104 a box -> the edge's fade. Q105 over 0.05 ms -> one sheet for the bottom tufts.
 
+## Reevaluation before run 19 (this session's, what moves on the other nine classes)
+- Broke: run 17's arrow (an origin with an offset). So every turned or stretched piece now has its turning point in its picture's middle, and the steps of a group wait their own time in one order.
+- Unknown: Q107 to Q114. Known: FlipBook, Rotation about the middle, Alpha, Translation, one Scale, stop and start (runs 13 to 18); from the game's own files: a second Scale multiplies the first (Blizzard_AzeriteEssenceUI.xml), a mask stands still while what it cuts moves or turns (ActionButtonComponentTemplate.xml). Offline: the game's files drawn by the drawer's numbers against each approved preview (make_class_moves.py check: mean off by .0013 at most).
+- Covers: steps <class>moves hold each class still at moments picked for what's new there; monktile the page with all thirteen moving. Not covered: a fight, the classes themselves, a real pet, a vehicle, retail.
+
+The other nine (2026-12-28, the user approved each preview): Media/make_class_moves.py, its scripts in Media/moves.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q107 | Added light (ADD: halo, gems, moon, glints, lightning): soft, no box, also over a bright world and half faded? | forever | YES: soft, no box, over stone, at 50%; glints and lightning too | run 33; run 34 |
+| Q108 | Pieces under the art (the Druid's vines, the Monk's feathers, the Warlock's eye, the Paladin's halo behind face and bars): in their place, no gap? | forever | YES | run 33 |
+| Q109 | A sheet unseen until its time (glints, blink, gusts): only its own picture then, never the whole sheet? | forever | YES: blink, glints, shimmer each show their own picture only | run 33; run 34 |
+| Q110 | Two groups on one picture (the Druid's leaf: 32 pictures and a turn; its vines: a stretch and a turn): both at once, about the stem? | forever | YES: leaf and vines as drawn at 5.03 and 9.81 s | run 34 |
+| Q111 | The Monk's mist: does the still mask keep it off the level, face and name while it turns? | forever | YES, in the gust too | run 33; run 34 |
+| Q112 | Lightning in steps of 0.04 s: seen, and gone after? | forever | YES: on the right blade at 1.77 s, the left at 6.06 s; between them the blades are plain | run 34 |
+| Q113 | What a frame costs with each class's pieces and without; what putting one on costs? | forever | nothing to measure: from .10 ms less to .08 more of 11.1 to 11.3 ms; putting one on .2 to 1.7 ms, once | run 33 |
+| Q114 | The page with every class moving, the Monk's tile (its picture is shorter now)? | forever | YES | run 33 |
+
+Q107 a box -> its edge's fade; too strong -> its alpha. Q108 a gap -> the layer, the lap under the art. Q109 a whole sheet -> a picture of its own at rest. Q110 only one plays -> the turn baked in the pictures. Q111 the mask turns along -> the still parts drawn over it. Q113 over 0.3 ms -> fewer embers and rune slices first.
+
 ## Reevaluation before run 13 (this session's, the moving fire)
 - Broke: nothing: runs 10 to 12 passed. This is a new wish of the user's, a part that moves.
 - Unknown: Q87 to Q91. Known: the game's own player frame plays a FlipBook (its resting mark, PlayerFrame.xml), DemoEye's plays on Forever; the drawing code, names, bars, buffs, the pet frame and the Classic spot (runs before; the art's outline only got smaller).
@@ -284,6 +304,8 @@ Q102 a seam -> the shares (make_hunter_wind.py). Q103 about its own middle -> th
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 34 (their moments, q7509) | 2026-12-28 | themestwo <class>moves x9 (forever, level 7 mage, 3440x1440) | Q107, Q109 to Q112: 16 held shots, each beside its drawing at the logged time, all alike; errors +0 | 7 FAILs of the test's own: it allowed 0.03 s, a frame took up to 0.05 s. Still never tried: a fight, the classes themselves, a vehicle, retail |
+| 33 (what moves on nine classes, qeaf1) | 2026-12-28 | themestwo <class>moves x9, monktile (forever, level 10 paladin, 3440x1440) | Q108, Q113, Q114; 50 pass, 0 fail, errors +0, every shot kind looked at | Q107, Q109 to Q112: the test's wait ended at once, so every held shot was the round's start |
 | 32 (the arrow on its ring, qb762) | 2026-12-28 | themestwo hunterwind huntertile (forever, level 7 warrior, 3440x1440) | Q103, Q105, Q106: 16 pass, 0 fail, errors +0, all 14 shots looked at | A fight, a hunter with a pet, a vehicle, retail |
 | 31 (the Hunter's wind, q4aa7) | 2026-12-28 | themestwo hunterwind huntertile (forever, level 7 warrior, 3440x1440) | Q102, Q104 to Q106: 16 pass, 0 fail, errors +0, all 14 shots looked at | Q103: the arrow flew off; no verdict can see it (a rect doesn't move with an animation), the shots did. A fight, a hunter with a pet, a vehicle, retail |
 | 30 (the dripping poison, q2646) | 2026-12-28 | themestwo roguepoison roguetile deathknightfrost (forever, level 7 warrior, 3440x1440) | Q97 to Q101: 20 pass, 0 fail, errors +0, all 19 shots looked at | A fight, a rogue, a real pet under the drops, a vehicle, retail |

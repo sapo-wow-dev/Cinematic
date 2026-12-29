@@ -384,7 +384,37 @@ for _, class in ipairs({
 	end
 	Check(table.concat(sizes, " ") == "10 9 8.5 10", title .. ": a long name gets smaller, a short one doesn't (" .. table.concat(sizes, " ") .. ")")
 	-- (Only the Warrior, the Death Knight, the Rogue and the Hunter have something that moves: its files are there at every size, and it goes with the picture's size.)
-	local moves = key == "warrior" or key == "deathknight" or key == "rogue" or key == "hunter"
+	-- (The other nine play make_class_moves.py's pieces.)
+	local pieces = blade.look.moves and blade.look.moves.pieces
+	local moves = true
+	Check((pieces ~= nil) == not (key == "warrior" or key == "deathknight" or key == "rogue" or key == "hunter"), title .. ": moves its own way")
+	for _, one in ipairs(pieces or {}) do
+		local wrong
+		for i = 3, #one do
+			local round = one[i]
+			local x, y, turned, gx, gy, last = 0, 0, 0, 1, 1, one.alpha or 1
+			for j = 3, #round do
+				local step = round[j]
+				if step[2] < 0 or step[2] + step[3] > round[1] + 0.012 then wrong = "a step runs over its round's end" end
+				if step[1] == "move" then x, y = x + step[4], y + step[5] end
+				if step[1] == "turn" then turned = turned + step[4] end
+				if step[1] == "grow" then gx, gy = gx * step[4], gy * step[5] end
+				if step[1] == "fade" then
+					if math.abs(step[4] - last) > 0.35 and not (step[3] <= 1 or one.alpha == 0 or one.alpha == 1) then wrong = "its light jumps" end
+					last = step[5]
+				end
+			end
+			if math.abs(last - (one.alpha or 1)) > 0.002 and one.alpha ~= nil and round[3][1] == "fade" and round[2] == 0 then wrong = "its light ends elsewhere" end
+			-- (Unseen as its round ends: it may start again from its place. Seen: it must be back there.)
+			if last > 0.01 and (math.abs(x) > 0.03 or math.abs(y) > 0.03 or math.abs(turned) % 360 > 0.03 or math.abs(gx - 1) > 0.005 or math.abs(gy - 1) > 0.005) then wrong = "it jumps as its round starts again" end
+			if round[2] < 0 or round[2] >= round[1] then wrong = "it starts outside its round" end
+		end
+		if one.mask then
+			local tga = io.open("Textures/" .. one.mask .. ".tga", "rb")
+			if tga then tga:close() else wrong = "no mask file" end
+		end
+		if wrong then Check(false, title .. ": " .. one[1] .. ": " .. wrong) end
+	end
 	Check((blade.flames ~= nil) == moves, title .. (moves and ": something moves" or ": nothing moves"))
 	-- (With what the flames let go, inside the flame's own round.)
 	local drifting = {}
@@ -415,8 +445,9 @@ for _, class in ipairs({
 			if tga then tga:close() end
 		end
 		Check(table.concat(suffixes, ",") == ",Small,Tiny", title .. ": " .. flame.file .. " in the frame's three sizes")
-		local box, art = blade.look.moves.flames[at][2], blade.look.art
-		Check(box[1] > art[1] and box[2] > art[2] - 3 and box[1] + box[3] < art[1] + art[3], title .. ": " .. flame.file .. " lies inside the picture")
+		local box, art = pieces and pieces[at][2] or blade.look.moves.flames[at][2], blade.look.art
+		-- (The nine's halos, leaf, fire and glints reach out of it: 16 points over its top and 3 past its left at most.)
+		Check(box[1] > art[1] - (pieces and 3 or 0) and box[2] > art[2] - (pieces and 16 or 3) and box[1] + box[3] < art[1] + art[3], title .. ": " .. flame.file .. " lies inside the picture")
 	end
 	-- (The Warlock's violet on the pet's metal; its fade, here half, goes along untouched.)
 	local metal, violet = _G.PetFrameTexture, key == "warlock"
@@ -647,13 +678,24 @@ do
 	ns.TestSteps.Need = function() return true end
 	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
 	debugprofilestop = debugprofilestop or function() return 0 end
-	for key, want in pairs({ warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
+	for key, want in pairs({ warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 4, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 5, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
 		shamanpet = 3, roguepet = 3, evokerpet = 3, monkpet = 3, evoker = 9, monk = 9,
 		warriorpet = 3, deathknightpet = 3, demonhunterpet = 3, deathknight = 9, demonhunter = 9 }) do
 		local one
 		for _, s in ipairs(tests.themestwo.steps) do if s.key == key then one = s end end
 		bad, passed, shots = {}, 0, 0
+		-- (A clock that runs while a step sleeps: a wait that ends at once must show here, not in the game, qeaf1.)
+		local Sleep, Time, clock = run.Sleep, GetTime, 100
+		if key:find("moves$") then
+			run.Sleep = function(_, seconds) clock = clock + math.max(seconds or 0, 0.01) end
+			GetTime = function() return clock end
+		end
 		local fine, err = pcall(one.run, run)
+		run.Sleep, GetTime = Sleep, Time
+		if key:find("moves$") then
+			local early = table.concat(bad, "; "):match("held at [^;]+")
+			Check(not early, ("the game test's %s step waits for its moments %s"):format(key, early or ""))
+		end
 		Check(fine and shots == want, ("the game test's %s step runs to its end: %d good, %d shots %s %s"):format(key, passed, shots, table.concat(bad, "; "), fine and "" or tostring(err)))
 	end
 	-- (Edit Mode: opened once and closed once, whichever of its steps a run takes, also when one of them fails early.

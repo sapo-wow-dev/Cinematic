@@ -62,6 +62,9 @@ def make(key):
     elif key == 'hunter':
         from make_hunter_wind import Cut   # (its four tufts and the arrow that move)
         art = Cut(art)
+    else:
+        from make_class_moves import Cut   # (what moves on the other nine)
+        art = Cut(key, art)
     lab, _ = nd.label(art[..., 3] < .5)
     hole = {k: lab == lab[int((y - TOP) * PX), int((x - LEFT) * PX)] for k, (x, y) in HOLES.items()}
     level = lab == lab[int((869 - TOP) * PX), int((394 - LEFT) * PX)]

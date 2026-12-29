@@ -28,6 +28,8 @@ class each, about 12 checks a run; run 7 took four classes and 36 checks for the
 Runs 8 to 12 (2026-12-28): the classes redrawn, then again for the name's room. Runs 11 and 12 were for the name alone: the room a
 long name needs was measured in game only after the art was approved.
 Run 14 repeated run 13's fire: the shots came 1.65 s apart, the loop is 1.6 s, so all five showed one picture; and a 16 px spark drawn at 3 px broke up.
+Run 19 passed 50 checks but its held shots were all taken at the round's start: a guard for the offline clock, which stood still, ended every wait at once.
+Run 20 caught every moment, but its limit of 0.03 s was shorter than a frame: 7 FAILs with nothing wrong.
 
 ## What would have caught it before the run
 Run 2's FAILs: known.py on GetVertexColor and secret alpha. Runs 3 to 6: asking for the remaining designs together, as was done
@@ -44,6 +46,8 @@ Runs 11 and 12: a name panel of at least 86 points (about 450 px of the 1248 px 
 - Dev/ThemesTwoTest.lua, Fire: each shot of a loop waits a quarter loop more and logs the loop's place, so equal shots can't pass for moving ones.
 - Media/make_warrior_fire.py: a piece drawn at 3 px is made at 4 px.
 - Tools/engine/rules/ui-frames.lua, forever.animation.origin-offset-far: an animation's origin takes no offset in points (run 17: the Hunter's arrow flew off); a picture is made with its turning point in its middle.
+- Tools/offline/themestwo.lua: the <class>moves steps run with a clock that moves, and fail when a moment is held early; the step itself has a verdict on the time (run 19).
+- Dev/ThemesTwoTest.lua, PiecesMove: a moment is right when it is the first frame past it, whatever the frame rate (run 20).
 
 ## Cause
-cause: other (one approved picture at a time), test-bug (run 2), missed-state (runs 11, 12), test-bug (run 13)
+cause: other (one approved picture at a time), test-bug (run 2), missed-state (runs 11, 12), test-bug (runs 13, 19, 20)

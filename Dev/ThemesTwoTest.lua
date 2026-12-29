@@ -268,6 +268,83 @@ local function OnYou(r, key, Theme)
 	r:Shot(key .. " off, the game's frame", { behind = frame, pad = 60 })
 end
 
+-- The nine classes whose pieces make_class_moves.py writes: all of them play and have their picture; everything held still at some moments of
+-- its round (seconds after all began together, so a shot can be laid beside make_class_moves.py's own drawing of it); over the world, half
+-- faded, hidden and back, None; what a frame costs.
+local function PiecesMove(r, key, Theme, moments)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	CinematicDB.devThemesTwo = { theme = key, tune = {} }
+	local began = debugprofilestop()
+	local ok, why = ns.ApplyThemesTwo()
+	r:Log(("put on in %.2f ms"):format(debugprofilestop() - began))
+	local mine, on = Theme.State()
+	if not (ok and on) then return r:Fail(key .. " didn't go on: " .. tostring(why)) end
+	local frame, all, none = _G.PlayerFrame, #mine.burning, {}
+	local function Playing()
+		local n = 0
+		for _, one in ipairs(mine.burning) do if one[1]:IsPlaying() then n = n + 1 end end
+		return n
+	end
+	r:Sleep(0.5)
+	r:Verdict(all > 0 and Playing() == all, ("everything that moves is playing (%d of %d, on %d pictures)"):format(Playing(), all, #mine.flames))
+	for _, piece in ipairs(mine.flames) do if not piece:GetTexture() then none[#none + 1] = piece.file end end
+	r:Verdict(#none == 0, "every piece has its picture" .. (#none > 0 and ", not: " .. table.concat(none, ", ") or ""))
+	for _, at in ipairs(moments) do
+		for _, one in ipairs(mine.burning) do one[1]:Stop() end
+		local from, frames, before = GetTime(), 0, GetTime()
+		mine.Burn()
+		while GetTime() - from < at and frames < 9000 do -- (a cap, not a check of the time: that one ended every wait at once, qeaf1)
+			before = GetTime()
+			r:Sleep(0)
+			frames = frames + 1
+		end
+		local held = GetTime() - from
+		for _, one in ipairs(mine.burning) do one[1]:Pause() end
+		-- (The first frame past its moment: how late is that frame's own length, 0.05 s at 20 a second, q7509.)
+		r:Verdict(held >= at and before - from <= at, ("held at %.3f s, asked %.2f"):format(held, at))
+		r:Shot(("%s held at %.2f s"):format(key, at), { behind = frame, pad = 60 })
+	end
+	for _, one in ipairs(mine.burning) do one[1]:Stop() end
+	mine.Burn()
+	if r:Proven("qeaf1 (2026-12-28): " .. key .. " over the world, at 50%, stops and starts, nothing to measure in a frame's time, None") then
+		CinematicDB.devThemesTwo = {}
+		return ns.ApplyThemesTwo()
+	end
+	r:Shot(key .. " moving, over the world")
+	frame:SetAlpha(0.5)
+	r:Shot(key .. " moving, your frame faded to 50%", { behind = frame, pad = 60 })
+	frame:SetAlpha(1)
+	mine:Hide()
+	r:Sleep(0.1)
+	r:Verdict(Playing() == 0, "hidden: nothing plays")
+	-- (A frame's time without what moves and with it, in turns.)
+	local function Frames(seconds)
+		local start, n = GetTime(), 0
+		while GetTime() - start < seconds and n < 2000 do
+			r:Sleep(0)
+			n = n + 1
+		end
+		return 1000 * (GetTime() - start) / math.max(n, 1)
+	end
+	mine:Show()
+	r:Sleep(0.2)
+	r:Verdict(Playing() == all, "shown again: it plays again")
+	local with, without = 0, 0
+	for _ = 1, 3 do
+		with = with + Frames(1) / 3
+		for _, one in ipairs(mine.burning) do one[1]:Stop() end
+		without = without + Frames(1) / 3
+		mine.Burn()
+	end
+	r:Log(("a frame: %.3f ms with what moves, %.3f without"):format(with, without))
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyThemesTwo()
+	r:Verdict(not mine:IsShown() and Playing() == 0, "None: hidden, nothing plays")
+end
+
 -- What moves on a class's frame (the Warrior's fire, the Death Knight's frost, the Rogue's poison, the Hunter's wind): its pictures turn, its bits drift, it goes with a
 -- fade, stops hidden, starts again, None; what a frame costs with it. loop: its seconds. seen: what earlier runs showed.
 local function Moves(r, key, Theme, loop, seen)
@@ -1031,6 +1108,15 @@ ns.TestKit.Define({
 			r:Sleep(0.5)
 			r:Shot("screen, none")
 		end },
+		{ key = "warlockmoves", gameOnly = "the stand-in plays no animations", title = "the Warlock's green fire and looking eye", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "warlock", ns.ThemesTwoWarlock, { 5.68, 8.5 }) end },
+		{ key = "druidmoves", gameOnly = "the stand-in plays no animations", title = "the Druid's moon, leaf and vines", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "druid", ns.ThemesTwoDruid, { 5, 9.8 }) end },
+		{ key = "paladinmoves", gameOnly = "the stand-in plays no animations", title = "the Paladin's holy light and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "paladin", ns.ThemesTwoPaladin, { 2.9, 7.5 }) end },
+		{ key = "magemoves", gameOnly = "the stand-in plays no animations", title = "the Mage's sparks, runes and crystals", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "mage", ns.ThemesTwoMage, { 2.7 }) end },
+		{ key = "shamanmoves", gameOnly = "the stand-in plays no animations", title = "the Shaman's rocks, gems and lightning", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "shaman", ns.ThemesTwoShaman, { 1.63, 1.74, 6.03 }) end },
+		{ key = "priestmoves", gameOnly = "the stand-in plays no animations", title = "the Priest's halo, motes and tassels", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "priest", ns.ThemesTwoPriest, { 3 }) end },
+		{ key = "evokermoves", gameOnly = "the stand-in plays no animations", title = "the Evoker's embers and gems", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "evoker", ns.ThemesTwoEvoker, { 4.2 }) end },
+		{ key = "monkmoves", gameOnly = "the stand-in plays no animations", title = "the Monk's mist, feathers and tassels", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "monk", ns.ThemesTwoMonk, { 4.4, 6.5 }) end },
+		{ key = "demonhuntermoves", gameOnly = "the stand-in plays no animations", title = "the Demon Hunter's fire and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "demonhunter", ns.ThemesTwoDemonHunter, { 2.1, 2.9 }) end },
 		{ key = "warrior", title = "Warrior on your player frame", proven = "qb5f2 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "warrior", ns.ThemesTwoWarrior)
 			AtTheTop(r, ns.ThemesTwoWarrior)
@@ -1116,7 +1202,7 @@ ns.TestKit.Define({
 			OnYou(r, "monk", ns.ThemesTwoMonk)
 			AtTheTop(r, ns.ThemesTwoMonk)
 		end },
-		{ key = "monktile", title = "the Monk tile", proven = "qb5f2 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "monk", ns.ThemesTwoMonk) end },
+		{ key = "monktile", title = "the Monk tile", proven = "qeaf1 (2026-12-28): inside its tile, every class moving on the page, a click on, None off", run = function(r) return OnPage(r, "monk", ns.ThemesTwoMonk) end },
 		{ key = "deathknight", title = "Death Knight on your player frame", proven = "qb5f2 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "deathknight", ns.ThemesTwoDeathKnight)
 			AtTheTop(r, ns.ThemesTwoDeathKnight)
