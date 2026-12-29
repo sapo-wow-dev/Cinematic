@@ -685,7 +685,7 @@ do
 	world.level = 12
 	-- (A creature: its rank's frame, its side's strip, the skull; what the game won't tell keeps the game's.)
 	local Is, Rank, Level = UnitIsPlayer, UnitClassification, UnitLevel
-	for rank, want in pairs({ normal = "normal", trivial = "normal", minus = "normal", rare = "rare", rareelite = "rareelite", elite = "elite", worldboss = "elite" }) do
+	for rank, want in pairs({ rare = "rare", rareelite = "rareelite", elite = "elite", worldboss = "elite" }) do
 		world.rank = rank
 		Now()
 		local f, _, o = Targets.State("target")
@@ -697,6 +697,46 @@ do
 			if tga then tga:close() end
 		end
 	end
+	-- (A normal one: the look you picked, its side in its name's color; a player of that class right after it has none of that left.)
+	local color
+	world.reaction, world.tapped = 2, false
+	for _, rank in ipairs({ "normal", "trivial", "minus" }) do
+		world.rank = rank
+		Now()
+		local f, _, o = Targets.State("target")
+		Check(f and f:IsShown() and o.look.key == "mage" and not o.look.creature and not f.strip and f.side == "foe" and target.TargetFrameContainer:GetAlpha() == 0, ("%s targeted: your look, the game's see-through (%s, %s, %s, %s, %s)"):format(rank, tostring(f and f:IsShown()), tostring(o.look and o.look.key), type(f and f.strip), tostring(f and f.side), tostring(target.TargetFrameContainer:GetAlpha())))
+	end
+	world.rank = "normal"
+	local names, colors = {}, 0
+	Targets.State("target").name.SetTextColor = function(_, red, green, blue) color = ("%.2f %.2f %.2f"):format(red, green, blue) end
+	for _, want in ipairs({ { 2, false, "foe" }, { 4, false, "neutral" }, { 5, false, "friend" }, { 2, true, "taken" } }) do
+		world.reaction, world.tapped = want[1], want[2]
+		Now()
+		local f = Targets.State("target")
+		if not names[color] then names[color], colors = true, colors + 1 end
+		Check(f.side == want[3] and f.shade and f.shade:IsShown(), "a normal creature, " .. want[3] .. ": its name says it, the dark behind it")
+	end
+	Check(colors == 4, "four sides, four colors")
+	world.reaction, world.tapped = 2, false
+	local worn = Targets.State("target")
+	Wear("druid")
+	local _, _, changed = Targets.State("target")
+	Check(changed.look.key == "druid" and not worn:IsShown() and changed.f:IsShown(), "another look picked with a creature targeted: its frame changes at once")
+	Wear("mage")
+	local Kept = UnitClass
+	UnitClass = function() return "Mage", "MAGE", 8 end
+	world.player = true
+	local Attack = UnitCanAttack
+	UnitCanAttack = function() return true end
+	Now()
+	Check(worn.shade:IsShown(), "an enemy player: the dark behind the red name")
+	UnitCanAttack = function() return false end
+	Now()
+	Check(not worn.shade:IsShown(), "a friend: gold, no dark behind it")
+	UnitCanAttack = Attack
+	Now()
+	Check(Targets.State("target") == worn and worn.side == nil and (color == "1.00 0.87 0.45" or UnitCanAttack("player", "target")), "a mage after it, in the same frame: no side")
+	world.player, UnitClass = false, Kept
 	world.rank = "elite"
 	for _, want in ipairs({ { 2, false, "foe" }, { 4, false, "neutral" }, { 5, false, "friend" }, { 2, true, "taken" }, { 2, true, "foe", true } }) do
 		world.reaction, world.tapped, world.driven = want[1], want[2], want[4]
@@ -1065,7 +1105,7 @@ do
 	debugprofilestop = debugprofilestop or function() return 0 end
 	world.player, world.driven = false, false
 	UnitGUID = function() return "Creature-0-1" end
-	for key, want in pairs({ creatures = 17, littles = 4, warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 3, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 5, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
+	for key, want in pairs({ creatures = 17, mobs = 10, littles = 4, warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 3, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 5, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
 		shamanpet = 3, roguepet = 3, evokerpet = 3, monkpet = 3, evoker = 9, monk = 9,
 		warriorpet = 3, deathknightpet = 3, demonhunterpet = 3, deathknight = 9, demonhunter = 9 }) do
 		local one

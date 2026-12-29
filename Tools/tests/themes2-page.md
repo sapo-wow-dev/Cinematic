@@ -329,6 +329,9 @@ Known: the target's places are yours flipped to a point (Honor's stand-ins); Set
 | Q139 | A real cast in the frame, the spell's name in its panel, the game's effects over it? | forever | YES: Hearthstone, name in the panel, yellow and red bars | run 41 |
 | Q140 | Fades: half faded by the game's parts' alphas, and in CineMode; the zone's bar under the map; None puts every place and alpha back; cost? | forever | YES: half faded, gone in CineMode with the game's, the zone's bar under the map, None exact; 3.54 ms the slowest first time on | run 41 |
 | Q141 | In a fight, on the default layout (bags beside bar 1), a gamepad, retail? | both | open | not in run 40 |
+| Q142 | A normal creature on your target wears the look you picked, its side in its name's color, and you right after it have none of that left? | forever | YES: normal creature in the look, four name colors, the look changed while targeted, none left on you. Red is hard to read on the Druid's red bark | run 42 |
+| Q144 | A colored name readable on every red and brown panel with the soft dark behind it, none behind your own gold one? | forever | YES: Druid, Monk, Warrior, Hunter, Paladin; nothing behind your own | run 43 |
+| Q143 | A creature as a target's target in your look; a real tapped kill? | forever | open | not in run 42 |
 
 Q129 texts too big -> the two SetFont sizes in Draw; a box off -> Little() in ThemesTwoWarrior.lua. Q130 or Q131 emblem on something -> D's sizes in make_little_art.py. Q132 over 3 ms a frame -> made one a frame for a party.
 
@@ -336,6 +339,10 @@ Q125 off by a point -> the boxes make_creature_art.py prints. Q126 too dark or t
 
 ## The kits (the user, 2026-12-29: 'Write all 12', then 'Build all 13'; art: Media/make_class_kit.py, code: Dev/ThemesTwoKit.lua)
 Q135 a box off -> the aim numbers make_class_kit.py prints. Q136 off -> LOOKS. Q137 -> Shift's numbers. Q138 none seen -> hang them on the bar's own strata. Q139 the name hidden -> OVERLAY under it. Q140 a part left behind -> its alpha's hook.
+
+## A creature wears your look (the user, 2026-12-29: 'themes arent working for target except when its myself')
+Normal, trivial and minus creatures wear the look picked, not the silver rails (kept for a party member's pet); rares, elites and bosses keep their dragon. No strip on a class's frame: the name is red, yellow, green or gray.
+Q142 the wrong frame -> LookOf's last line. A color left behind -> the end of Aim.
 
 ## Reevaluation before run 28 (this session's, run 40's missing art)
 - Broke: that a part shown with a file set has a picture. The folder was written out as Cinematic; the dev copy is CinematicDev. The offline check compared the file's name only.
@@ -362,6 +369,8 @@ Q115 off by a point -> WIDE. Q117 the target of target unreadable -> the hanging
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 43 (this session's 29) | 2026-12-29 | themestwo mobs, forever (qae1e) | 7 pass, 0 fail, errors +0, all 10 shots looked at. Q144 | Q143 |
+| 42 (this session's 28) | 2026-12-29 | themestwo mobs, forever (qc92c) | 3 pass, 0 fail, errors +0, all 7 shots looked at. Q142 | Q143; red names on the red panels |
 | 41 (this session's 27) | 2026-12-29 | themestwo kits, forever (qe7f0) | 29 pass, 0 fail, errors +0, all 20 shots looked at. Q136 to Q140 | Q141: a fight, bags beside bar 1, a gamepad, retail; a real cast with hidden griffins |
 | 40 (this session's 26) | 2026-12-29 | themestwo kits, forever (qd268) | 28 pass, 1 fail, the test's own (a place compared to 6 decimals; now 2). Q135, half of Q137 and Q140; all 21 shots looked at | None of the kit art was drawn: the wrong folder. The test passed it: shown is not drawn; it now tells a missing picture |
 | 38 (the small frames, q10c8) | 2026-12-29 | themestwo warlockpet paladinpet creatures littles (forever, level 44 druid, 3440x1440) | Q129 to Q132, the rest of Q127 but buffs: 16 pass, 0 fail, errors +0, all 27 shots looked at; the Shaman's name is whole, the level's circle is clean at 50% | Q134: no verdict looked at the text, only the shots showed 0 / 0 |

@@ -989,15 +989,15 @@ ns.ThemesTwoEvoker, ns.ThemesTwoMonk = Make(EVOKER), Make(MONK)
 ns.ThemesTwoDeathKnight, ns.ThemesTwoDemonHunter = Make(DEATHKNIGHT), Make(DEMONHUNTER)
 
 -- Your target and your focus (the small frames: KINDS below) while they're players: their own class's frame, flipped, still and plain (the user, 2026-12-29: all the art was too
--- much there): the ring, the bars' frame, the name strip, the level. A creature: its rank's (CREATURES below). A
+-- much there): the ring, the bars' frame, the name strip, the level. A creature: the look you picked, a rare, an elite or a boss its dragon (CREATURES below). A
 -- player whose class the game keeps secret (rule forever.plate.names-in-battleground) keeps the game's frame.
 -- (Runs on their own events only; each class's and rank's frame is made when first seen, and kept.)
 local BY_CLASS = {}
 for _, look in ipairs({ WARRIOR, WARLOCK, DRUID, PALADIN, MAGE, HUNTER, SHAMAN, ROGUE, PRIEST, EVOKER, MONK, DEATHKNIGHT, DEMONHUNTER }) do
 	BY_CLASS[look.key:upper()] = look
 end
--- A creature's, by its rank (the user's dragon, 2026-12-29; art and boxes: Media/make_creature_art.py): silver rails for a normal one, a silver
--- dragon for a rare, winged for a rare elite, a gold one for an elite; a boss is the elite with the game's skull for its level, as in the game.
+-- A creature's, by its rank (the user's dragon, 2026-12-29; art and boxes: Media/make_creature_art.py): silver rails for a party member's pet (a normal
+-- creature wears your look: the user, 2026-12-29: 'themes arent working for target except when its myself'), a silver dragon for a rare, winged for a rare elite, a gold one for an elite; a boss is the elite with the game's skull for its level, as in the game.
 local function Creature(key, file, room)
 	return {
 		key = key, creature = true, art = { 15.54, -2.45, 228.54, 105.57 }, holes = "CreatureHoles", strip = { 21.27, 18.59, 136.94, 10.9 },
@@ -1013,6 +1013,8 @@ local CREATURES = {
 CREATURES.worldboss = CREATURES.elite
 -- (The strip by its side: an enemy, a neutral one, a friend, someone else's kill or one the game won't tell.)
 local SIDES = { foe = { 0.71, 0.08, 0.06 }, neutral = { 0.71, 0.53, 0.06 }, friend = { 0.12, 0.48, 0.09 }, taken = { 0.38, 0.38, 0.4 } }
+-- (No strip on a class's frame: the name says it. The foe's red is a hostile player's too.)
+local NAMES = { foe = { 1, 0.36, 0.28 }, neutral = { 1, 0.86, 0.16 }, friend = { 0.5, 0.95, 0.42 }, taken = { 0.66, 0.66, 0.68 } }
 local WIDE = 232 -- (the game's frame, yours and theirs)
 local function Flip(look)
 	local file, at = look.holes:gsub("Holes$", "Target"), look.faceAt or { 54, 49 }
@@ -1029,8 +1031,7 @@ ns.ThemesTwoTargets = Targets
 -- (aims: the records, by "target", "focus", "pet", "tot", "focustot", a party frame by itself.)
 local aims, aiming, flipped = {}, false, {}
 
--- The small ones: your pet's (the look you picked), a party member's and a target's target's (their own class's; a creature's plain silver, its
--- name strip by its side), a party pet's (plain, at half size). One shape: the game's 120x49 frame, the face at the left, one emblem of the
+-- The small ones: your pet's (the look you picked), a party member's and a target's target's (their own class's; a creature's the look you picked), a party pet's (plain, at half size). One shape: the game's 120x49 frame, the face at the left, one emblem of the
 -- class at the lower left; still. Media/make_little_art.py. Raid-style party frames are left alone.
 local KINDS = { pet = {}, party = {}, tot = { quiet = true }, partypet = { quiet = true, bare = true, scale = 0.5 } }
 local little, mine = {}, nil -- (little: look -> its small one; mine: the look picked)
@@ -1062,9 +1063,26 @@ local function LookOf(unit, o)
 		if not Plain(driven) or driven then return nil end
 	end
 	local rank = UnitClassification(unit)
-	return Plain(rank) and (CREATURES[rank] or CREATURES.normal) or nil -- (trivial, minus: as a normal one)
+	if not Plain(rank) then return nil end
+	return not KINDS[o.key] and rank ~= "normal" and CREATURES[rank] or mine, true -- (trivial, minus: as a normal one)
 end
--- What only a creature's has: its side's color, its face gray when it's someone else's kill, the skull.
+-- A name in its side's color on a class's frame, a soft dark behind it (red on the Druid's bark couldn't be read, qc92c); a plain one in gold, nothing
+-- behind it. The dark is as wide as the name's room, not the name: a name's width can be secret. Made at the first colored name.
+local function Named(f, color)
+	color = color or GOLD
+	f.name:SetTextColor(color[1], color[2], color[3])
+	local on = color ~= GOLD
+	if on and not f.shade then
+		local name = f.look.name
+		f.shade = f:CreateTexture(nil, "OVERLAY", nil, 1)
+		f.shade:SetTexture(ns.TEXTURES .. "SoftGlow")
+		f.shade:SetVertexColor(0, 0, 0, 0.85)
+		f.shade:SetSize(name[3] + 24, f.look.sizes and 16 or 20) -- (sizes: a small frame's)
+		f.shade:SetPoint("CENTER", f, "TOPLEFT", name[1], -name[2])
+	end
+	if f.shade then f.shade:SetShown(on) end
+end
+-- What only a creature's has: its side's color, on its strip or its name, its face gray when it's someone else's kill, the skull.
 local function Dress(f, unit, own)
 	local taken, how, rank, level = UnitIsTapDenied(unit), UnitReaction(unit, "player"), UnitClassification(unit), UnitLevel(unit)
 	if Plain(taken) and taken then
@@ -1072,11 +1090,11 @@ local function Dress(f, unit, own)
 		taken = Plain(driven) and not driven
 	else taken = false end
 	local side = own or Targets.side or taken and "taken" or not Plain(how) and "taken" or how >= 5 and "friend" or how == 4 and "neutral" or "foe"
-	local color, shade = SIDES[side], taken and 0.5 or 1
+	local color, shade = (f.strip and SIDES or NAMES)[side], taken and 0.5 or 1
 	f.side = side
-	f.strip:SetVertexColor(color[1], color[2], color[3])
+	if f.strip then f.strip:SetVertexColor(color[1], color[2], color[3]) else Named(f, color) end
 	f.face:SetVertexColor(shade, shade, shade)
-	if not f.skull then return end -- (a small one)
+	if not f.skull then return end -- (a small one, a class's: its level says ??)
 	if Targets.pretend then rank = Targets.pretend end
 	local skull = Plain(rank) and rank == "worldboss" or Plain(level) and level <= 0
 	f.skull:SetShown(skull)
@@ -1086,7 +1104,7 @@ local function Aim(o)
 	if not (aiming and o.host:IsVisible()) then return end -- (shown again: OnShow brings it up to date)
 	local unit, kind = Unit(o), KINDS[o.key]
 	if not UnitExists(unit) then return end
-	local look = LookOf(unit, o)
+	local look, creature = LookOf(unit, o)
 	if kind and look and look.creature then look = CREATURES.normal end -- (one for every rank)
 	if look ~= o.look then
 		if o.f then o.f:Hide() end
@@ -1115,10 +1133,12 @@ local function Aim(o)
 		end
 	end
 	if not (kind and kind.bare) then FitName(o.f) end
-	if look.creature then return Dress(o.f, unit, o.side) end
+	if creature or look.creature then return Dress(o.f, unit, o.side) end
+	o.f.side = nil
+	o.f.face:SetVertexColor(1, 1, 1) -- (a creature may have worn it last)
 	-- (The game's strip of red for an enemy went with its frame: the name says it.)
 	local foe = UnitCanAttack("player", unit)
-	if Plain(foe) and foe then o.f.name:SetTextColor(1, 0.36, 0.28) else o.f.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+	Named(o.f, Plain(foe) and foe and NAMES.foe or nil)
 end
 local function OnAim(events, event, arg)
 	local o = events.o
@@ -1205,7 +1225,7 @@ function Targets.Wear(on, key)
 	local other = look ~= mine
 	mine = look
 	if on == aiming then
-		if on and other and aims.pet then Aim(aims.pet) end
+		if on and other then for _, o in pairs(aims) do Aim(o) end end -- (your pet's, and a creature's on the rest)
 		return
 	end
 	aiming = on

@@ -465,8 +465,8 @@ local function AimAtCreature(r)
 	r:Log(("the creature: rank %s, reaction %s, level %s, tapped %s"):format(Steps.Show(rank), Steps.Show(how), Steps.Show(level), Steps.Show(UnitIsTapDenied("target"))))
 	local f, _, o = Targets.State("target")
 	if not f then return r:Fail("no creature frame on it") end
-	r:Log(("art %s; file %s; side %s; skull %s"):format(Rect(f.art), tostring(f.picture), tostring(f.side), tostring(f.skull:IsShown())))
-	r:Verdict(o.look.creature and f:IsVisible() and f.strip:GetTexture() ~= nil, "its own rank's frame is on it")
+	r:Log(("art %s; file %s; side %s; skull %s"):format(Rect(f.art), tostring(f.picture), tostring(f.side), tostring(f.skull and f.skull:IsShown())))
+	r:Verdict((o.look.creature or o.look.key == class:lower()) and f:IsVisible(), "its own rank's frame is on it, a normal one your look")
 	local one, two = Steps.Num(target.TargetFrameContainer:GetAlpha()), Steps.Num(target.TargetFrameContent.TargetFrameContentMain:GetAlpha())
 	r:Verdict((one == nil or one == 0) and (two == nil or two == 0), "the game's target frame is see-through")
 	r:Shot("creature, its own rank", { behind = target, pad = 70 })
@@ -755,6 +755,55 @@ local function Kits(r)
 	CastUp()
 	r:Shot("None", { behind = { cluster, bar, main }, pad = 60 })
 	bar:Hide()
+end
+
+-- A normal creature wears the look you picked (the user, 2026-12-29: "themes arent working for target except when its myself"): its four sides by its
+-- name's color, another look picked while it's targeted, you as the target right after it.
+local function Mobs(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local Targets, target = ns.ThemesTwoTargets, _G.TargetFrame
+	local function One()
+		local rank = UnitExists("target") and not UnitPlayerControlled("target") and UnitClassification("target")
+		return rank == "normal" or rank == "trivial" or rank == "minus"
+	end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	local function Wear(key)
+		CinematicDB.devThemesTwo = { theme = key, tune = {} }
+		ns.ApplyThemesTwo()
+		r:Sleep(0.3)
+	end
+	Wear("druid")
+	if not One() then r:WaitFor("Target any normal creature or villager near you (no elite)", { check = One }) end
+	r:Sleep(0.3)
+	local f, _, o = Targets.State("target")
+	r:Log(("rank %s, reaction %s, level %s; look %s, side %s"):format(Steps.Show(UnitClassification("target")), Steps.Show(UnitReaction("target", "player")), Steps.Show(UnitLevel("target")),
+		tostring(o and o.look and o.look.key), tostring(f and f.side)))
+	r:Verdict(f ~= nil and f:IsVisible() and o.look.key == "druid" and f.side ~= nil, "a normal creature wears the look you picked")
+	r:Shot("a creature in the druid look, over the world")
+	for _, side in ipairs({ "neutral", "friend", "taken", "foe" }) do
+		Targets.Pretend(nil, side)
+		f = Targets.State("target")
+		r:Verdict(f.shade ~= nil and f.shade:IsVisible(), side .. ": the dark is behind the name")
+		r:Shot("a creature, " .. side, { behind = target, pad = 70 })
+	end
+	for _, key in ipairs({ "monk", "warrior", "hunter" }) do -- (the other red and brown panels)
+		Wear(key)
+		r:Shot("a creature in the " .. key .. " look", { behind = target, pad = 70 })
+	end
+	Targets.Pretend(nil)
+	Wear("paladin")
+	f, _, o = Targets.State("target")
+	r:Verdict(f ~= nil and f:IsVisible() and o.look.key == "paladin", "another look picked: the creature's changes too")
+	r:Shot("a creature in the paladin look", { behind = target, pad = 70 })
+	local _, class = UnitClass("player")
+	Wear(class:lower())
+	r:WaitFor("Target yourself", { check = function() return UnitIsUnit("target", "player") end, buttons = { { kind = "targetself" } } })
+	r:Sleep(0.3)
+	f = Targets.State("target")
+	r:Verdict(f ~= nil and f:IsVisible() and f.side == nil and not (f.shade and f.shade:IsShown()), "you after it, in the same frame: no side left, nothing behind the name")
+	r:Shot("you after it", { behind = target, pad = 70 })
 end
 
 -- What moves on a class's frame (the Warrior's fire, the Death Knight's frost, the Rogue's poison, the Hunter's wind): its pictures turn, its bits drift, it goes with a
@@ -1534,7 +1583,8 @@ ns.TestKit.Define({
 		{ key = "targets", gameOnly = "needs the game's own target and focus frames", title = "class frames on your target and focus", proven = "themestwo q02c4, 2026-12-29, forever: the plain frames, every shot looked at", run = AimAtYou },
 		{ key = "creatures", proven = "q10c8, qee46 (2026-12-29): ranks, sides, no 0 / 0, target of target clear of the dragon, None", gameOnly = "needs the game's own target frame", title = "creature frames on your target, by rank and side", run = AimAtCreature },
 		{ key = "littles", proven = "q10c8, qee46 (2026-12-29): every class and side, names off the rail, long names, fades, None", title = "the small frames on a board: every class, a creature of each side, a party pet", run = Littles },
-		{ key = "kits", gameOnly = "needs the game's own minimap, cast bar and bar 1", title = "the kits: minimap, zone, cast bar and bar ends, all 13, with their target frames", run = Kits },
+		{ key = "mobs", proven = "qc92c, qae1e (2026-12-29): your look on a normal creature, four name colors, the dark behind them", gameOnly = "needs the game's own target frame and a real creature", title = "a normal creature on your target wears your look", run = Mobs },
+		{ key = "kits", proven = "qe7f0 (2026-12-29): all 13 drawn, a real cast, fades, None", gameOnly = "needs the game's own minimap, cast bar and bar 1", title = "the kits: minimap, zone, cast bar and bar ends, all 13, with their target frames", run = Kits },
 		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)
 			Moves(r, "warrior", ns.ThemesTwoWarrior, 1.6, "q6dc3 (2026-12-28): over the world, faded to 50% and 0%, 12.73 ms a frame with it, 12.75 without")
 		end },
