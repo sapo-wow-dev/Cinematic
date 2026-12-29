@@ -470,6 +470,7 @@ Dev\ScriptZoomFloorTest.lua
 Dev\IndoorCamTest.lua
 Dev\CavesTest.lua
 Dev\OwnSyncTest.lua
+Dev\FlareSyncTest.lua
 Dev\QuestMarkSpotTest.lua
 Dev\QuestMedalTest.lua
 Dev\QuestPageTest.lua

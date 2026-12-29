@@ -7270,11 +7270,17 @@ function idleTick.Fight()
 	end
 	return idleTick.fightRead
 end
+-- Whether own alphas are checked every frame: an addon's support asks for it
+-- (ns.syncEveryFrame), /cine debug alpha, or the old way is back for a test
+-- (ns.syncOldFlag: that flag's name in ns.perfOld, Support/FlareUI.lua).
+function idleTick.SyncAlways()
+	return ns.syncEveryFrame or ns.alphaWatch or (ns.syncOldFlag and ns.perfOld and ns.perfOld[ns.syncOldFlag]) or false
+end
 local function OnUpdate(_, elapsed)
 	idleTick.fightRead = nil
 	-- Every frame (with EllesmereUI, or watching with /cine debug alpha): frames
 	-- setting their own alpha are faded again before they're drawn.
-	if (ns.syncEveryFrame or ns.alphaWatch) and ns.SyncOwnAlphas then
+	if idleTick.SyncAlways() and ns.SyncOwnAlphas then
 		ns.syncFromFrame = true -- (for the profiler's count of who finds a change, Frames.lua)
 		Step(ns.SyncOwnAlphas)
 		ns.syncFromFrame = nil
@@ -7492,7 +7498,7 @@ local function OnUpdate(_, elapsed)
 	-- second half due, CineMode on or off) takes the whole tick as before.
 	-- ns.perfOld.fadeStep: the whole tick, as before.)
 	if p.fadeStep and not fightStarted and not mouseTick and idleTick.wake == nil and tickRest.cinematic == nil
-		and not (framesPass.scanning or switchedProfile or calmTrace.endedAt or ns.syncEveryFrame or ns.alphaWatch)
+		and not (framesPass.scanning or switchedProfile or calmTrace.endedAt or idleTick.SyncAlways())
 		and accumulated < idleTick.CINE and GetTime() >= startSnapUntil then
 		local dt = accumulated - framesPass.stepped
 		if dt >= TICK then
@@ -7518,7 +7524,7 @@ local function OnUpdate(_, elapsed)
 		local scanSleep = framesPass.scanning and not (ns.perfOld and ns.perfOld.scanSleep)
 		local due = scanSleep and TICK or p.wait
 		if p.quiet and tickRest.cinematic == nil and idleTick.wake == nil and accumulated < due
-			and not (ns.syncEveryFrame or ns.alphaWatch or (framesPass.scanning and not scanSleep) or switchedProfile
+			and not (idleTick.SyncAlways() or (framesPass.scanning and not scanSleep) or switchedProfile
 				or calmTrace.endedAt)
 			and GetTime() >= startSnapUntil and not (ns.perfOld and ns.perfOld.tickSleep) then
 			idleTick.Sleep(due - accumulated, p.readAt ~= nil)

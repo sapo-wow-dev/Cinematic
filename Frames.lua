@@ -2415,30 +2415,55 @@ end
 -- or ns.managedVersion moved. ownAlpha is set once, in AddFrame.)
 local SyncAllOwnAlpha
 do
-local own = { list = {}, fast = {}, of = nil, count = -1, version = -1, filter = false }
+local own = { list = {}, fast = {}, byFrame = {}, of = nil, count = -1, version = -1, filter = false }
+local function Fresh()
+	local managed, filter = ns.managed, ns.syncFilter
+	if own.of == managed and own.count == #managed and own.version == ns.managedVersion and own.filter == filter then return end
+	wipe(own.list)
+	wipe(own.fast)
+	wipe(own.byFrame)
+	for _, entry in ipairs(managed) do
+		if entry.ownAlpha then
+			own.list[#own.list + 1] = entry
+			own.byFrame[entry.frame] = entry
+			if filter and filter(entry) then own.fast[#own.fast + 1] = entry end
+		end
+	end
+	own.of, own.count, own.version, own.filter = managed, #managed, ns.managedVersion, filter
+end
+-- One frame, for a support file told of its addon's write to it (Support/FlareUI.lua): ours put back at
+-- once. Gives the alpha the addon wants it at and whether we hold it lower; nil when we don't follow it.
+-- (A table read, and the frame's alpha read.)
+function ns.SyncFrameAlpha(frame)
+	Fresh()
+	local entry = own.byFrame[frame]
+	if not entry or not entry.ownAlpha then return nil end
+	SyncOwnAlpha(entry)
+	return entry.baseAlpha or 1, VisualAlpha(entry) < 1
+end
+-- The alpha an addon is on its way to, for a frame it steps from the alpha it reads back (ours in it).
+-- Only right after ns.SyncFrameAlpha: nothing of its own waits to be taken then.
+function ns.SetOwnAlpha(frame, alpha)
+	local entry = own.byFrame[frame]
+	if not entry then return end
+	entry.baseAlpha = alpha
+	ApplyAlpha(entry)
+end
 function SyncAllOwnAlpha()
 	local managed = ns.managed
 	if not ns.alphaWatch then
+		Fresh()
 		local list = own.list
-		local filter = ns.syncFilter
-		if own.of ~= managed or own.count ~= #managed or own.version ~= ns.managedVersion or own.filter ~= filter then
-			wipe(list)
-			wipe(own.fast)
-			for _, entry in ipairs(managed) do
-				if entry.ownAlpha then
-					list[#list + 1] = entry
-					if filter and filter(entry) then own.fast[#own.fast + 1] = entry end
-				end
-			end
-			own.of, own.count, own.version, own.filter = managed, #managed, ns.managedVersion, filter
-		end
 		-- (The every-frame check, with an addon that names the frames it sets the alpha of
 		-- (ns.syncFilter, Support/EllesmereUI.lua) and no other that wants them all
-		-- (ns.syncAllFrames, FlareUI): just those. The rest are followed by their hooks, and by the
+		-- (ns.syncAllFrames, FlareUI when its fader can't be reached): just those. The rest are followed by their hooks, and by the
 		-- frames pass at its pace as without the addon; its own callbacks still walk them all.
 		-- ns.perfOld.syncAll: all of them every frame, as before. Fix card
 		-- Tools/audits/2026-12-23-every-frame-own-alpha-subset.md.)
-		if ns.syncFromFrame and filter and not ns.syncAllFrames and not (ns.perfOld and ns.perfOld.syncAll) then
+		-- (ns.syncOldFlag: FlareUI's old way, for a test, wanted them all too.)
+		local old = ns.perfOld
+		if ns.syncFromFrame and ns.syncFilter and not ns.syncAllFrames
+			and not (old and (old.syncAll or (ns.syncOldFlag and old[ns.syncOldFlag]))) then
 			list = own.fast
 		end
 		if ns.profiling then

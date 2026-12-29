@@ -292,6 +292,174 @@ local function ReadyHealthClick()
 	end
 end
 
+-- Its writes to the game's frames, followed as it makes them. Till 2026-12-28 every own-alpha frame (~90) was
+-- checked every frame instead, and the update tick could never sleep. Four places write:
+--   its fader (Visibility.lua, one frame for every element): hooked after each run. `fading` says it wrote,
+--     a group with no `settled` which; only those frames are looked at.
+--   Visibility:Refresh (a setting, a login): any of them. Every followed frame once.
+--   Chat:SetChatFrameAlpha: one window a call.
+--   the damage meter's own fade, a frame we can't reach: it asks DamageMeter.FadeSpeed before each step, so
+--     the meter is checked every frame for as long as it does.
+-- And in the Gamepad UI the chat isn't written but held by a looping animation (FadeBlizzard), which no
+-- hook sees: those windows are checked every frame while one plays.
+-- ns.perfOld.flareSync: every frame checked, as before. Fix card
+-- Tools/audits/2026-12-28-flareui-own-alpha-on-its-fades.md.
+-- Cost: at rest one hook call per run of its loop (nothing when that sleeps), no garbage.
+local FollowWrites
+do
+	local OLD = "flareSync"
+	local EVEN = 0.005 -- (its own: closer than this, a fade is done)
+	local hurried = setmetatable({}, { __mode = "k" }) -- a member of its fader -> its own Show Speed
+
+	local function Old() return ns.perfOld ~= nil and ns.perfOld[OLD] ~= nil and ns.perfOld[OLD] ~= false end
+
+	-- Its Show Speeds back, on every frame we no longer hold (all: on every one).
+	local function GiveSpeedsBack(all)
+		for data, fadeIn in pairs(hurried) do
+			local _, held = ns.SyncFrameAlpha(data.frame)
+			if all or not held then
+				data.fadeIn = fadeIn
+				hurried[data] = nil
+			end
+		end
+	end
+
+	-- One member after a step. True: at the alpha its group is going to. Second: we hold it lower.
+	-- It steps from the alpha it reads back, ours in it, so a bar we hide and it wants shown never arrived:
+	-- its loop ran every frame for as long as CineMode hid the bar, and its own alpha was taken for that one
+	-- step (0.08), so with an opacity while hidden the bar was all but gone, and faint as it came back. Such
+	-- a bar goes to its alpha at once, its Show Speed 0 till we let go.
+	local function Arrived(data, shows)
+		local frame = data.frame
+		local target = shows and (data.maxAlpha or 1) or data.minAlpha
+		local value, held = ns.SyncFrameAlpha(frame)
+		if data.apply then
+			value, held = data.value, false -- (it keeps these itself)
+		elseif frame.FlareUI_FadeAlpha then
+			value, held = frame.FlareUI_FadeAlpha, false
+		elseif not value then
+			value = frame:GetAlpha()
+		end
+		if type(value) ~= "number" or (issecretvalue and issecretvalue(value)) or type(target) ~= "number" then return false end
+		if math.abs(value - target) <= EVEN then return true, held end
+		if held and target > value then
+			if hurried[data] == nil then hurried[data] = data.fadeIn or 0 end
+			data.fadeIn = 0
+			ns.SetOwnAlpha(frame, target) -- (it writes it itself on its next run, with all that goes with it)
+		end
+		return false, held
+	end
+
+	local function AfterFader(fader)
+		if Old() then
+			if next(hurried) then GiveSpeedsBack(true) end
+			return
+		end
+		-- (updateTimer 0: it has just looked at its conditions, 5 to 20 times a second.)
+		if fader.updateTimer == 0 and next(hurried) then GiveSpeedsBack(false) end
+		if not fader.fading then return end
+		local busy = false
+		for name, members in pairs(fader.groups) do
+			if fader.settled[name] == nil then
+				local shows = fader.shows[name]
+				local arrived, holding = true, false
+				for i = 1, #members do
+					local data = members[i]
+					if not data.external then
+						local there, held = Arrived(data, shows)
+						arrived = arrived and there
+						holding = holding or held
+					end
+				end
+				-- (Only a group we hold: any other finds it has arrived itself, on its next run.)
+				if arrived and holding then fader.settled[name] = shows else busy = true end
+			end
+		end
+		if not busy then fader.fading = false end
+	end
+
+	-- What's checked every frame, while it has to be: the damage meter in a fade, the Gamepad UI's chat.
+	local watch, meterFrames, padRegions = nil, 0, {}
+	local function OnWatch(self)
+		if Old() then return end
+		if meterFrames > 0 then
+			meterFrames = meterFrames - 1
+			if _G.DamageMeter then ns.SyncFrameAlpha(_G.DamageMeter) end
+		end
+		for region in pairs(padRegions) do ns.SyncFrameAlpha(region) end
+		if meterFrames == 0 and not next(padRegions) then self:Hide() end
+	end
+	-- (Two frames: its fade can step after ours looked, the last one is seen on the next.)
+	local function MeterFades()
+		meterFrames = 2
+		watch:Show()
+	end
+	local meterHooked = false
+	-- (The meter shown at its Faded Opacity: written just before, with no fade. Asked with each scan till it's made.)
+	function ns.FlareWatchMeter()
+		local meter = _G.DamageMeter
+		if meterHooked or not watch or type(meter) ~= "table" or not meter.HookScript then return end
+		meterHooked = true
+		meter:HookScript("OnShow", MeterFades)
+	end
+
+	-- Its fader is a frame with no name, kept local: found by its fields, one walk over the frames, at login.
+	local function FindFader()
+		local frame = EnumerateFrames and EnumerateFrames()
+		while frame do
+			if type(rawget(frame, "UpdateScript")) == "function" and type(rawget(frame, "SafetyTick")) == "function"
+				and type(rawget(frame, "groups")) == "table" and type(rawget(frame, "shows")) == "table"
+				and type(rawget(frame, "settled")) == "table" and type(rawget(frame, "updateTimer")) == "number"
+				and rawget(frame, "fading") ~= nil then
+				return frame
+			end
+			frame = EnumerateFrames(frame)
+		end
+	end
+
+	-- True once every write is followed; false (nothing hooked) when a part isn't as known.
+	function FollowWrites()
+		local flare = _G.FlareUI
+		if type(flare) ~= "table" then return false end
+		local visibility, chat, meter = flare.Visibility, flare.Chat, flare.DamageMeter
+		if type(visibility) ~= "table" or type(visibility.Refresh) ~= "function"
+			or type(chat) ~= "table" or type(chat.SetChatFrameAlpha) ~= "function"
+			or type(meter) ~= "table" or type(meter.FadeSpeed) ~= "function" or type(meter.SetChatTabAlpha) ~= "function"
+			or type(flare.FadeBlizzard) ~= "function" then
+			return false
+		end
+		local ok, fader = pcall(FindFader)
+		-- (Its loop already going: it keeps the unhooked function. Its modules start at PLAYER_LOGIN, after this.)
+		if not ok or not fader or fader:GetScript("OnUpdate") then return false end
+		watch = ns.TimedFrame("Support/FlareUI.lua")
+		watch:Hide()
+		watch:SetScript("OnUpdate", OnWatch)
+		ns.TimedHook("Support/FlareUI.lua", fader, "UpdateScript", AfterFader)
+		ns.TimedHook("Support/FlareUI.lua", visibility, "Refresh", function()
+			wipe(hurried) -- (its members are new ones now, with their own speeds)
+			if not Old() then ns.SyncOwnAlphas() end
+		end)
+		ns.TimedHook("Support/FlareUI.lua", chat, "SetChatFrameAlpha", function(_, window)
+			if window and not Old() then ns.SyncFrameAlpha(window) end
+		end)
+		ns.TimedHook("Support/FlareUI.lua", meter, "FadeSpeed", MeterFades)
+		ns.TimedHook("Support/FlareUI.lua", meter, "SetChatTabAlpha", MeterFades)
+		ns.TimedHook("Support/FlareUI.lua", flare, "FadeBlizzard", function(region, alpha)
+			if not region then return end
+			padRegions[region] = alpha ~= nil or nil
+			if alpha ~= nil then watch:Show() end
+		end)
+		ns.syncOldFlag = OLD
+		-- (Dev/FlareSyncTest.lua: its fader, and what's watched every frame now.)
+		function ns.FlareSyncState()
+			local pads = 0
+			for _ in pairs(padRegions) do pads = pads + 1 end
+			return fader, watch:IsShown(), pads
+		end
+		return true
+	end
+end
+
 ns.WhenAddonLoads("FlareUI", function()
 	local fight = ns.TimedFrame("Support/FlareUI.lua")
 	fight:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -321,7 +489,7 @@ ns.WhenAddonLoads("FlareUI", function()
 	ns.HOVER_ICONS.FlareUI_Buffs = NearShownAura
 	ns.HOVER_ICONS.FlareUI_Debuffs = NearShownAura
 	-- (A bar set to a Show choice other than Always is stepped towards its
-	-- alpha every frame, so it's faded again every frame, not just each tick.)
+	-- alpha every frame, so it's faded again after each step: FollowWrites.)
 	ns.FollowOwnAlpha(FOLLOWED)
 	-- Its fade group writes the minimap's alpha too (Visibility.lua:341, from any of its refreshes: a
 	-- raid roster change, its unit frames' setup). Only checked by the frames pass, ours came back
@@ -329,8 +497,13 @@ ns.WhenAddonLoads("FlareUI", function()
 	-- backing for that long (run qb87a, 2026-12-17). Hooked, ours goes back on in the same call. One
 	-- hook per frame, run per write, no garbage.
 	ns.FollowOwnAlpha({ "MinimapCluster", "Minimap" }, true)
-	ns.syncEveryFrame = true
-	ns.syncAllFrames = true -- (every own-alpha frame every frame, with EllesmereUI's subset or not)
+	-- (Its writes followed as it makes them; if any part of it can't be reached, a newer FlareUI say, every
+	-- own-alpha frame checked every frame, with EllesmereUI's subset or not, as before 2026-12-28.)
+	if not FollowWrites() then
+		ns.syncEveryFrame = true
+		ns.syncAllFrames = true
+		ns.Log("support", "FlareUI: its fader isn't as known, every frame checked instead")
+	end
 	-- Its raid frames (the main tanks' apart) fade with the game's, as Players.
 	ns.FadeFoundByName("raidplayers", { "FlareUI_Raid", "FlareUI_RaidTanks" })
 	ns.AddScanner(function()
@@ -338,6 +511,7 @@ ns.WhenAddonLoads("FlareUI", function()
 		-- the fight ends: checked with each scan till then.)
 		LeaveKeptTargetAlone()
 		LeaveGameTrackerAlone()
+		ns.FlareWatchMeter()
 		-- The mouse on its click button is on the health bar: the button sits
 		-- beside the bar, not in it (made at login, after this file loads).
 		local click, bar = _G[CLICK], _G.FlareUI_Resource_health
