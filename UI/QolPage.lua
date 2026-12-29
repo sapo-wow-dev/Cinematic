@@ -339,19 +339,17 @@ function ns.MakeQolView(view, page, kit, Go)
 
 	-- (The zoom is Camera.lua's: none with Cameras left out.)
 	local zoom = ns.ModuleLoaded("cameras")
-	keys = { "reloadButton", "addonListAll", zoom and "loginZoom" or nil }
+	keys = { "addonListAll", zoom and "loginZoom" or nil }
 	sub = Group(L["Login and reload"], L["Login and reload"], keys)
 	if zoom then
 		Tick(sub, "loginZoom", L["Reset the zoom"], L["The camera zooms to one distance when you log in or reload."])
 		sub:Line(L["Zoom to"], { inner = true, when = function() return DB().loginZoom end,
 			slider = { key = "loginZoomDistance", min = 2, max = 39, step = 0.5, fmt = L["%.1f yards"] } })
 	end
-	Tick(sub, "reloadButton", L["Reload button on the screen"], L["A button at the top of the screen that reloads the UI in one click."])
 	Tick(sub, "addonListAll", L["AddOns list starts on All"], L["The game's AddOns list starts on All instead of just this character."])
 
-	sub = Group(L["Text on screen"], L["Text on screen"], { "xpLeft", "hideCombatText" })
+	sub = Group(L["Text on screen"], L["Text on screen"], { "xpLeft" })
 	Tick(sub, "xpLeft", L["XP left to level"], nil, Now("RefreshXpLeft"))
-	Tick(sub, "hideCombatText", L["Hide combat text out of combat"], L["In CineMode."])
 
 	-- The rest, each with a switch of its own.
 	card = P.Card({ gap = 12 })

@@ -286,7 +286,6 @@ L["%d sec after you're healthy"] = "через %d с после восстано
 L["Include your pet"] = "Учитывать питомца"
 L["%d sec after a fight"] = "%d с после боя"
 L["Combat text"] = "Текст боя"
-L["Hide combat text out of combat"] = "Скрывать текст боя вне боя"
 L["Only after combat"] = "Только после боя"
 L["Show the pet frame when your pet isn't happy"] = "Показывать рамку питомца, если он недоволен"
 L["Buffs/debuffs"] = "Баффы/дебаффы"
@@ -1349,7 +1348,6 @@ L["Discovered"] = "Открыто"
 L["Do /%s"] = "Выполнить /%s"
 L["Dock"] = "Закрепить"
 L["Drag over the lines you want (or Select all), then press Ctrl+C to copy them."] = "Выделите нужные строки (или «Выделить всё»), затем нажмите Ctrl+C, чтобы скопировать."
-L["Drag to move it."] = "Перетащите, чтобы переместить."
 L["Drifting gas"] = "Плывущий газ"
 L["Duel"] = "Дуэль"
 L["Duel Vision"] = "Duel Vision"
@@ -2005,7 +2003,6 @@ L["Recording (the addon's own timers)"] = "Запись (собственные 
 L["Recording CPU  %d:%02d"] = "Запись нагрузки ЦП  %d:%02d"
 L["Recording: %d:%02d left."] = "Запись: осталось %d:%02d."
 L["Regenerate"] = "Пересоздать"
-L["Reload button on the screen"] = "Кнопка перезагрузки на экране"
 L["Reload the UI"] = "Перезагрузить интерфейс"
 L["Remove this copy."] = "Убрать эту копию."
 L["Remove this rule and its sounds."] = "Убрать это правило и его звуки."
@@ -3160,8 +3157,6 @@ L["Platynator's nameplates fade in CineMode and follow the Nameplates page."] = 
 -- Support/ThreatPlates.lua
 L["Threat Plates' nameplates fade in CineMode and follow the Nameplates page."] = "Индикаторы Threat Plates скрываются в CineMode и следуют странице «Индикаторы»."
 
--- Support/HorizonSuite.lua
-
 -- Support/WeakAuras.lua
 L["its auras attached to the mouse"] = "ее ауры, привязанные к мыши"
 L["its auras attached to the personal resource display"] = "ее ауры, привязанные к личной полосе ресурса"
@@ -3179,8 +3174,6 @@ L["Its messages aren't faded, like the game's raid warnings."] = "Ее сооб�
 L["its info box"] = "ее информационное окно"
 L["its alternate power list"] = "ее список доп. ресурса"
 L["its proximity window"] = "ее окно близости"
-
--- Support/Questie.lua
 
 -- Support/RestedXP.lua
 L["its guide window"] = "ее окно гайда"
@@ -5376,7 +5369,6 @@ L["Show XP left to level"] = "Опыт до уровня"
 L["Shows how much XP you still need for the next level."] = "Показывает, сколько опыта осталось до следующего уровня."
 L["The camera zooms to the distance below when you log in or reload."] = "Камера переходит на расстояние ниже при входе или перезагрузке."
 L["The camera distance to start at."] = "Начальное расстояние камеры."
-L["A button at the top of the screen that reloads the UI in one click."] = "Кнопка вверху экрана, перезагружающая интерфейс одним щелчком."
 L["Reopens the windows you had open after a reload."] = "Снова открывает окна, открытые до перезагрузки."
 L["Hides floating damage and healing numbers in CineMode out of combat."] = "Скрывает всплывающие числа урона и исцеления в CineMode вне боя."
 L["Hides the error text while you're fighting."] = "Скрывает текст ошибок в бою."
@@ -7182,7 +7174,6 @@ L["CineMode hides names"] = "CineMode: без имён"
 L["CineMode hides the target circle"] = "CineMode скрывает круг цели"
 L["CineMode hides your self highlight"] = "CineMode скрывает подсветку себя"
 L["CineMode in dungeons and raids"] = "CineMode в подземельях и рейдах"
-L["CineMode out of fights"] = "CineMode вне боя"
 L["Cinematic's now"] = "Сейчас у Cinematic"
 L["Cinematic's value is in use now. Yours comes back when it's done, or when you pick Keep yours."] = "Сейчас используется значение Cinematic. Ваше вернется, когда он закончит или когда вы выберете «Оставить ваше»."
 L["Class colors for friendly names"] = "Цвета классов для дружеских имен"
@@ -7245,8 +7236,6 @@ L["Your own value follows its %s row. Click to open it."] = "Ваше значе
 L["Your own value: Cinematic puts this back when it's done."] = "Ваше значение: Cinematic вернет его, когда закончит."
 L["Yours. Cinematic changes it only while it needs it, then puts yours back."] = "Ваше. Cinematic меняет его, только пока это нужно, затем возвращает ваше."
 L["set by its row"] = "задано строкой"
-
--- MinimapButton.lua
 
 -- Modules.lua
 L["Cameras aren't loaded"] = "Камеры не загружены"
@@ -7790,7 +7779,6 @@ L["Visions isn't loaded (Visions > General)"] = "Visions не загружены
 
 -- QoL/Reload.lua
 L["Type /reload to finish."] = "Введите /reload, чтобы завершить."
-L["Windows you have open reopen after the reload."] = "Открытые окна снова откроются после перезагрузки."
 
 -- QoL/TalentCalc.lua
 L["Puts the %d points the plan adds into your talents window, ready for you to click Apply Changes."] = "Вносит %d очков плана в окно талантов, остается нажать «Применить изменения»."
@@ -9223,8 +9211,6 @@ L["Quality of Life isn't loaded"] = "«Удобство» не загружен�
 L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick a frame on screen"] = "Чтобы скрывать одну из его рамок, добавьте ее в Аддоны > Найти рамки или укажите через «Выбрать рамку на экране»"
 L["Visions aren't loaded"] = "Visions не загружены"
 
--- UI/WhyPanel.lua
-
 -- Visions/CardMoments.lua
 L["Complete"] = "Выполнено"
 L["Handful of Oats"] = "Горсть овса"
@@ -9507,8 +9493,6 @@ L["Your pet's hits, smaller than yours."] = "Удары вашего питом�
 L["Your physical abilities, like Claw."] = "Ваши физические способности, например «Цапнуть»."
 L["Your spells' and abilities' crits."] = "Криты ваших заклинаний и способностей."
 L["Your swings' crits."] = "Криты ваших ударов."
-
--- Style/LetterboxStyle.lua
 
 -- Style/PersonalStyle.lua
 L["Sunset"] = "Закат"
@@ -9910,8 +9894,6 @@ L["On now: %s"] = "Сейчас: %s"
 
 -- Support/ForeverImmersion.lua
 L["Forever Immersion stops fading the frames Cinematic fades at a reload."] = "Forever Immersion перестает скрывать рамки, которые скрывает Cinematic, при перезагрузке."
-
--- Support/OneMoreQuest.lua
 
 -- UI/CooldownRules.lua
 L["%s, %s"] = "%s, %s"
@@ -11743,8 +11725,6 @@ L["Step aside for other loot addons"] = "Уступать место други�
 L["Top only"] = "Только лучший"
 L["Winner color"] = "Цвет победителя"
 
--- Support/EnhanceQoLTracker.lua
-
 -- Support/Pathlab.lua
 L["Only there when its arrow is set to Free. On the PathLab icon, the arrow is part of the services bar."] = "Есть, только когда его стрелка установлена на «Свободная». На значке PathLab стрелка входит в панель служб."
 L["its bar of services (repair, inn, trainer...) and its icon"] = "его панель служб (ремонт, таверна, тренер...) и значок"
@@ -11978,7 +11958,6 @@ L["its buttons for the group buffs you cast"] = "ее кнопки для баф
 L["its frames for your focus and the players you picked"] = "ее рамки для вашего фокуса и выбранных вами игроков"
 L["its icons for your debuffs on your target"] = "ее значки ваших дебаффов на цели"
 L["its list of players a mob is on"] = "ее список игроков, на которых нацелен моб"
--- Support/LegacyForever.lua
 -- UI/WhyFeatures.lua
 L["A craft is showing its look"] = "Ремесло показывает свой вид"
 -- Visions/CraftVision.lua
@@ -13415,7 +13394,6 @@ L["Reset the zoom"] = "Сбрасывать зум"
 L["The camera zooms to one distance when you log in or reload."] = "При входе или перезагрузке камера переходит на одно и то же расстояние."
 L["AddOns list starts on All"] = "Список аддонов на «Все»"
 L["XP left to level"] = "Опыт до уровня"
-L["In CineMode."] = "В CineMode."
 L["Icons round the cursor for your cameras, menus, markers and commands."] = "Значки вокруг курсора для ваших камер, меню, меток и команд."
 
 -- UI/ShowPages.lua, UI/Why.lua

@@ -73,8 +73,12 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	end
 	for key, section in pairs({ centerPanels = "Windows", centerPanelsMiddle = "Windows", dragPanels = "Windows", reloadKeepWindows = "Windows",
 		dragEquipCharacter = "Gear and talents", chatCopyButton = "Chat", chatHistory = "Chat", chatHistoryTime = "Chat", chatKeepTab = "Chat",
-		loginZoom = "Login and reload", loginZoomDistance = "Login and reload", reloadButton = "Login and reload",
-		addonListAll = "Login and reload", xpLeft = "Text on screen", hideCombatText = "Text on screen" }) do Kept("Quality Settings", key, section) end
+		loginZoom = "Login and reload", loginZoomDistance = "Login and reload",
+		addonListAll = "Login and reload", xpLeft = "Text on screen" }) do Kept("Quality Settings", key, section) end
+	-- (Gone since 2026-12-28, the user: "get rid of these 2".)
+	for _, key in ipairs({ "reloadButton", "hideCombatText" }) do
+		Check(pages["Quality Settings"].keys[key] == nil and ns.DEFAULTS[key] == nil, "gone: " .. key)
+	end
 	for _, key in ipairs({ "handleFishing", "fishRightClickCast", "fishInteractCast", "fishJumpCast", "fishMouse3Cast", "fishMouse4Cast",
 		"fishMouse5Cast", "fishRecastDelay", "fishMissPause", "fishRightClickReel", "hideFishingCastBar", "fishVolume", "fishMasterVolume",
 		"fishSfxVolume", "fishVolumeBackground" }) do Kept("Fishing", key) end
@@ -240,17 +244,17 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 
 	-- Reset: the view shown's settings only, its switches left as they are.
 	Open("Keyboard Map")
-	db.keyboardMap, db.kbKeySize, db.reloadButton = true, 60, true
+	db.keyboardMap, db.kbKeySize, db.xpLeft = true, 60, true
 	local reset = tab.Resets()
 	Check(reset ~= nil and reset == views.map.rec, "Reset on the Keyboard Map: its own")
 	local function Reset(content) StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, content) end
 	Reset(reset)
-	Check(db.kbKeySize == ns.DEFAULTS.kbKeySize and db.reloadButton == true and db.keyboardMap == true, "...its size back, the rest left")
+	Check(db.kbKeySize == ns.DEFAULTS.kbKeySize and db.xpLeft == true and db.keyboardMap == true, "...its size back, the rest left")
 	Open("Quality Settings")
 	db.handleFishing, db.fishRecastDelay = true, 2.5
 	Reset(tab.Resets())
-	Check(db.reloadButton == false and db.fishRecastDelay == ns.DEFAULTS.fishRecastDelay and db.handleFishing == true,
-		"Reset on Quality of Life: helpers and Fishing's back, its switch left", tostring(db.reloadButton) .. " " .. tostring(db.fishRecastDelay))
+	Check(db.xpLeft == ns.DEFAULTS.xpLeft and db.fishRecastDelay == ns.DEFAULTS.fishRecastDelay and db.handleFishing == true,
+		"Reset on Quality of Life: helpers and Fishing's back, its switch left", tostring(db.xpLeft) .." " .. tostring(db.fishRecastDelay))
 	ns.OpenCineModeSettings()
 	Check(tab.Resets() == nil, "Settings itself: the page's own Reset")
 	PutBack(was)

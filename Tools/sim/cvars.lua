@@ -49,7 +49,6 @@ local MARKS = {
 	["Friendly player bars on"] = "untested",
 	["Friendly minion plates on"] = "untested",
 	["Object icons hidden"] = "untested",
-	["Combat text off"] = "unclear",
 	["Target circle off"] = "untested",
 	["Self highlight off"] = "untested",
 	["Floating combat text on"] = "untested",

@@ -347,7 +347,6 @@ L["%d sec after you're healthy"] = "%d s después de tener buena salud"
 L["Include your pet"] = "Incluir tu mascota"
 L["%d sec after a fight"] = "%d s tras un combate"
 L["Combat text"] = "Texto de combate"
-L["Hide combat text out of combat"] = "Ocultar el texto de combate fuera de combate"
 L["Hide error messages"] = "Ocultar los mensajes de error"
 L["Out of combat"] = "Fuera de combate"
 L["Personal Resources"] = "Recursos personales"
@@ -1539,8 +1538,6 @@ L["Zoom to"] = "Zoom a"
 
 -- Quality of life: reloading (Reload.lua)
 L["Reload the UI"] = "Recargar la interfaz"
-L["Drag to move it."] = "Arrástralo para moverlo."
-L["Reload button on the screen"] = "Botón de recargar en la pantalla"
 L["Keep windows open across a reload"] = "Mantener las ventanas abiertas al recargar"
 
 -- What's new: Copy chat
@@ -6350,7 +6347,6 @@ L["Show XP left to level"] = "Mostrar PX para subir de nivel"
 L["Shows how much XP you still need for the next level."] = "Muestra cuántos PX te faltan para el siguiente nivel."
 L["The camera zooms to the distance below when you log in or reload."] = "La cámara se pone a la distancia de abajo al conectarte o recargar."
 L["The camera distance to start at."] = "La distancia de cámara con la que empezar."
-L["A button at the top of the screen that reloads the UI in one click."] = "Un botón arriba de la pantalla que recarga la interfaz con un clic."
 L["Reopens the windows you had open after a reload."] = "Vuelve a abrir tras recargar las ventanas que tenías abiertas."
 L["Hides floating damage and healing numbers in CineMode out of combat."] = "Oculta las cifras flotantes de daño y sanación en CineMode fuera de combate."
 L["Hides the error text while you're fighting."] = "Oculta el texto de error mientras combates."
@@ -7325,7 +7321,6 @@ L["CineMode hides names"] = "CineMode: sin nombres"
 L["CineMode hides the target circle"] = "CineMode oculta el círculo del objetivo"
 L["CineMode hides your self highlight"] = "CineMode: sin resaltado"
 L["CineMode in dungeons and raids"] = "CineMode en mazmorras y bandas"
-L["CineMode out of fights"] = "CineMode sin combate"
 L["Cinematic's now"] = "De Cinematic ahora"
 L["Cinematic's value is in use now. Yours comes back when it's done, or when you pick Keep yours."] = "El valor de Cinematic está en uso ahora. El tuyo vuelve cuando termine, o cuando elijas Mantener el tuyo."
 L["Class colors for friendly names"] = "Colores de clase en nombres amistosos"
@@ -7922,7 +7917,6 @@ L["Visions isn't loaded (Visions > General)"] = "Visiones no está cargado (Visi
 
 -- QoL/Reload.lua
 L["Type /reload to finish."] = "Escribe /reload para terminar."
-L["Windows you have open reopen after the reload."] = "Las ventanas que tienes abiertas se vuelven a abrir tras la recarga."
 
 -- QoL/TalentCalc.lua
 L["Puts the %d points the plan adds into your talents window, ready for you to click Apply Changes."] = "Pone los %d puntos que añade el plan en tu ventana de talentos, listos para que hagas clic en Aplicar cambios."
@@ -13648,7 +13642,6 @@ L["Drag to move"] = "Arrastrar para mover"
 L["Gamepad button casts too"] = "El botón del mando también lanza"
 L["Hide the cast bar"] = "Ocultar la barra de lanzamiento"
 L["Icons round the cursor for your cameras, menus, markers and commands."] = "Iconos alrededor del cursor para tus cámaras, menús, marcas y órdenes."
-L["In CineMode."] = "En CineMode."
 L["In the background too"] = "También en segundo plano"
 L["Keep history"] = "Conservar el historial"
 L["Keep the tab picked"] = "Mantener la pestaña elegida"

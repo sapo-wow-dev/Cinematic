@@ -4,9 +4,7 @@
 --  * /cine debug dlprocs timers: DaylightUI's battleground timers, its sample
 --    made and tweened as its own code does;
 --  * /cine debug flareui text: FlareUI's scrolling combat text against Text
---    on You, the fight's messages sent to whichever is listening;
---  * /cine debug flareui quiet: CineMode's Hide combat text out of combat, its
---    page switch and the Calm Timer as they start.
+--    on You, the fight's messages sent to whichever is listening.
 -- Each ends DONE with no FAIL, and puts everything it changed back; with the
 -- thing it's there to catch broken, it FAILs. Only the pieces the steps ask
 -- for are stood in: the fades themselves are daylightuitimers.lua's, the
@@ -18,7 +16,6 @@ local function Check(name, ok, detail)
 	print((ok and "PASS " or "FAIL ") .. name .. (detail ~= nil and (" (" .. tostring(detail) .. ")") or ""))
 end
 
--- (With our Quality of Life part loaded, as the texton step's Reload brings it.)
 local ns = dofile("Tools/offline/load.lua")("forever", "CinematicDev.toc", function()
 	rawset(_G, "CinematicDB", { loadQoL = true, resetKept = true })
 end)
@@ -143,9 +140,8 @@ do
 		boxes[#boxes + 1] = box
 	end
 	local tweaks = { enabled = true, scrollingText = true }
-	local floating = "1"
-	C_CVar.GetCVar = function(name) return name == "enableFloatingCombatText" and floating or nil end
-	_G.FlareUI = { db = { profile = { tweaks = tweaks } }, ScrollingText = { Live = function() return floating == "1" end } }
+	C_CVar.GetCVar = function(name) return name == "enableFloatingCombatText" and "1" or nil end
+	_G.FlareUI = { db = { profile = { tweaks = tweaks } }, ScrollingText = { Live = function() return true end } }
 	ns.AddonUp = function(name) return name == "FlareUI" end
 	local pick = "theirs"
 	local row = { key = "style:selftext", addon = "FlareUI", id = "FlareUI:style:selftext" }
@@ -163,7 +159,6 @@ do
 	ns.SelfTextStats = { copied = 0, shown = 0 }
 	-- The fight: starts 3 s in, a hit on you each second, over 15 s later.
 	local counters, start, hit = {}, nil, 0
-	local fought, quiets = -1000, true -- (quiets false: CineMode's option doesn't reach the game's setting)
 	local Make = CreateFrame
 	CreateFrame = function(...)
 		local frame = Make(...)
@@ -198,30 +193,9 @@ do
 			boxes[1].lines[1] = {}
 			if pick == "ours" and ct._shown then ns.SelfTextStats.shown = ns.SelfTextStats.shown + 1 end
 		end
-		-- (As Effects.lua has it: the option as read, and not
-		-- till the Calm Timer is out. Run q0129 failed on both.)
-		if fighting then fought = now end
-		floating = quiets and cine and ns.Setting("hideCombatText") and not fighting
-			and now - fought >= db.calmTime and "0" or "1"
 	end
-	db.calmTime = 60 -- (as it starts)
 	Judge("flareui text", Play("flareui", "flareUISupportTest", "text", 60))
-	start = -1000 -- (no fight: just after the one above)
-	Judge("flareui quiet", Play("flareui", "flareUISupportTest", "quiet", 40))
-	Check("flareui quiet: the Calm Timer and CineMode back",
-		db.calmTime == 60 and cine == false)
-	local ModuleLoaded = ns.ModuleLoaded
-	ns.ModuleLoaded = function(name) return name ~= "qol" and ModuleLoaded(name) end
-	CinematicDB.loadQoL = false
-	local out = Play("flareui", "flareUISupportTest", "quiet", 40)
-	Check("flareui quiet: Quality of Life left out, it says so at once", out == 1, out)
-	Play("flareui", "flareUISupportTest", "texton", 5) -- (stopped at its Reload)
-	Check("flareui texton: stopped at its Reload, Quality of Life left out as it was", CinematicDB.loadQoL == false,
-		CinematicDB.loadQoL)
-	CinematicDB.loadQoL, ns.ModuleLoaded = true, ModuleLoaded
-	quiets = false
-	local loud = Play("flareui", "flareUISupportTest", "quiet", 40)
-	Check("flareui quiet: the game's text staying on FAILs", loud == 1, loud)
+	Play("flareui", "flareUISupportTest", "texton", 5) -- (running already: nothing asked)
 	Check("flareui text: CineMode and the pick back, FlareUI's switch left on", cine == false
 		and (ns.GetDB().conflictPicks or {})[row.id] == nil and tweaks.scrollingText == true)
 	draws, start, hit = false, nil, 0

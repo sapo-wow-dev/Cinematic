@@ -1,12 +1,13 @@
 -- /cine debug resetcvars: does Reset Settings give your game settings back,
--- the game's Damage numbers above all, with two of Cinematic's features
+-- the game's Damage numbers above all, with Combat Text Style
 -- holding them (fixes ca8a9fb and 553ff33, audit 2026-11-23; ledger
 -- Tools/tests/reset-cvars.md)? The REAL reset, then your whole setup put
 -- back: a copy of your saved settings (account and character) rides
 -- through the reset in what it keeps, and goes back after it.
---   1 setup  Combat Text Style on with Your damage Cinematic's, CineMode's
---            Hide combat text on, CineMode on: both hold the game's Damage
---            numbers (off). Yours set to on for the run if they were off.
+--   1 setup  Combat Text Style on with Your damage Cinematic's: it holds the
+--            game's Damage numbers (off). Yours set to on for the run if they
+--            were off. (Till 2026-12-28 CineMode's Hide combat text held them
+--            too; that's gone, two sets at once are cvarholdersmatrix.lua's.)
 --   2 reset  ns.ResetAddon(true), its own reload held back (as Forever's
 --            "Type /reload to finish"): yours right away, every set let go,
 --            nothing of yours left saved; your copy put in what it kept.
@@ -116,9 +117,9 @@ ns.TestKit.Define({
 	name = "resetcvars",
 	key = KEY,
 	title = "Reset gives game settings back",
-	about = "the real Reset Settings with two features holding Damage numbers, then your setup put back",
+	about = "the real Reset Settings with Combat Text Style holding Damage numbers, then your setup put back",
 	needs = "Out of fights",
-	settings = { "combatTextStyle", "combatTextDamageBy", "hideCombatText" },
+	settings = { "combatTextStyle", "combatTextDamageBy" },
 	cvars = DAMAGES,
 	cineMode = true,
 	context = function()
@@ -133,12 +134,6 @@ ns.TestKit.Define({
 	end,
 	putBack = function(extra)
 		local said = {}
-		-- (Quality of Life loaded for the run by step qol: left out again
-		-- from the next reload.)
-		if extra.qolWas == false and ns.SetModuleWanted then
-			ns.SetModuleWanted("qol", false)
-			said[#said + 1] = "Quality of Life left out again from the next reload"
-		end
 		if PutCopyBack() then
 			said[#said + 1] = "your saved settings copy put back (reload to load it)"
 			if ns.ReloadOrAsk then
@@ -159,23 +154,8 @@ ns.TestKit.Define({
 		return #said > 0 and table.concat(said, ", ") or "nothing of its own"
 	end,
 	steps = {
-		-- (CineMode's Hide combat text is Quality of Life's, a part a new
-		-- install, and Reset Settings, leave out: qe972 2026-12-10, loadQoL
-		-- false, its hold never came. Loaded for the run, left out again at
-		-- the end.)
-		{ key = "qol", title = "Quality of Life loaded (Hide combat text is in it)", run = function(r)
-			if ns.ModuleLoaded("qol") then
-				r:Verdict(true, "Quality of Life loaded")
-				return
-			end
-			r:Keep("qolWas", false)
-			ns.SetModuleWanted("qol", true)
-			r:Log("  Quality of Life was left out: loaded from this reload, left out again when the test ends")
-			r:WaitFor("Click Reload: CineMode's Hide combat text is in Quality of Life, left out on this setup.",
-				{ buttons = { { kind = "reload" } }, check = function() return false end })
-		end },
-		{ key = "setup", title = "two features hold Damage numbers",
-			proven = "resetcvars runs 1 (retail) + 2 (forever) 2026-11-23: both hold", run = function(r)
+		{ key = "setup", title = "Combat Text Style holds Damage numbers",
+			proven = "resetcvars runs 1 (retail) + 2 (forever) 2026-11-23: held", run = function(r)
 			local damages = Damages()
 			if #damages == 0 then
 				r:Skip("this client has no Damage numbers setting")
@@ -196,92 +176,24 @@ ns.TestKit.Define({
 			end
 			-- (Each page and every switch above it on: ns.StyleOn and
 			-- ns.Setting need the whole chain.)
-			for _, key in ipairs({ "combatTextStyle", "hideCombatText" }) do
-				local seen = {}
-				while key and not seen[key] do
-					seen[key] = true
-					if ns.db[key] ~= true then r:Set(key, true) end
-					key = ns.PageSwitchOf and ns.PageSwitchOf(key)
-				end
+			local key, seen = "combatTextStyle", {}
+			while key and not seen[key] do
+				seen[key] = true
+				if ns.db[key] ~= true then r:Set(key, true) end
+				key = ns.PageSwitchOf and ns.PageSwitchOf(key)
 			end
 			if ns.db.styleGeneral ~= true then r:Set("styleGeneral", true) end
 			r:Set("combatTextDamageBy", "ours")
 			if ns.RefreshCombatTextStyle then ns.RefreshCombatTextStyle() end
-			local page, cine = SetByLabel("Game's damage numbers off"), SetByLabel("Combat text off")
-			if not ns.ModuleLoaded("qol") then
-				r:Fail("Quality of Life isn't loaded: run step qol first (CineMode's Hide combat text is in it)")
-				return
-			end
-			local function Both()
-				return page and page.active and cine and cine.active and not InCombatLockdown() and "both held"
-			end
-			-- (CineMode already on: the hold comes at the next pass, nothing
-			-- to do. qe972: "Turn CineMode on" asked with it on already.)
-			if ns.IsCineModeOn() then
-				r:WaitFor("CineMode is on: both take hold by themselves.", { handsOff = true, seconds = 10, check = Both })
-			else
-				r:WaitFor("Turn CineMode on (the button does it) and stay out of fights.",
-					{ buttons = { { label = "CineMode on", fn = function()
-						if not ns.IsCineModeOn() and Cinematic_ToggleCineMode then Cinematic_ToggleCineMode() end
-					end } }, check = Both })
-			end
-			r:Log(("  CineMode's Hide combat text reads %s, CineMode %s"):format(tostring(ns.Setting("hideCombatText")),
-				tostring(ns.IsCineModeOn())))
+			local page = SetByLabel("Game's damage numbers off")
+			local giveUp = GetTime() + 10
+			r:WaitFor("Combat Text Style takes hold by itself.", { handsOff = true, seconds = 10,
+				check = function() return page and page.active and "held" or GetTime() > giveUp and "not held in 10 s" end })
 			for _, cvar in ipairs(damages) do
 				r:Fields(cvar, { now = function() return GetCVar(cvar) end, yours = function() return Yours(cvar) end,
 					holder = function() return ns.CVarHolder(cvar) and ns.CVarHolder(cvar).label end })
 			end
-			r:Verdict(page and page.active and cine and cine.active,
-				"Combat Text Style and CineMode's combat text off both hold Damage numbers")
-		end },
-		-- (2026-12-10, the user's Damage numbers off for good: fix card
-		-- Tools/audits/2026-12-10-cvar-two-holders.md. Offline:
-		-- Tools/offline/cvarholdersmatrix.lua. This step: the game's real
-		-- SetCVar hooks and CVAR_UPDATE, with the two real sets.)
-		{ key = "twoheld", title = "your change while two features hold Damage numbers", run = function(r)
-			local damages = Damages()
-			if #damages == 0 then
-				r:Skip("this client has no Damage numbers setting")
-				return
-			end
-			local page, cine = SetByLabel("Game's damage numbers off"), SetByLabel("Combat text off")
-			if not (page and page.active and cine and cine.active) then
-				r:Fail("both don't hold Damage numbers (run step setup first): page "
-					.. tostring(page and page.active) .. ", CineMode's " .. tostring(cine and cine.active))
-				return
-			end
-			-- Your change, as the game's options make it: SetCVar from outside
-			-- the addon's own writes.
-			for _, cvar in ipairs(damages) do
-				r:Log(("  %s before: now %s yours %s holder %s"):format(cvar, tostring(GetCVar(cvar)), tostring(Yours(cvar)),
-					tostring(ns.CVarHolder(cvar) and ns.CVarHolder(cvar).label)))
-				SetCVar(cvar, "1")
-			end
-			r:Sleep(1)
-			for _, cvar in ipairs(damages) do
-				r:Verdict(GetCVar(cvar) == "0" and Yours(cvar) == "1",
-					("%s after your change: %s, yours %s (want 0 written back by Combat Text Style, yours 1 kept)"):format(
-						cvar, tostring(GetCVar(cvar)), tostring(Yours(cvar))))
-			end
-			-- CineMode's hold lets go: Combat Text Style's still holds.
-			r:Set("hideCombatText", false)
-			r:WaitFor("CineMode's Hide combat text lets go.", { handsOff = true, seconds = 10,
-				check = function() return not cine.active and "let go" end })
-			r:Sleep(0.5)
-			for _, cvar in ipairs(damages) do
-				r:Verdict(GetCVar(cvar) == "0" and Yours(cvar) == "1",
-					("%s with CineMode's let go: %s, yours %s (want 0, yours 1)"):format(cvar, tostring(GetCVar(cvar)),
-						tostring(Yours(cvar))))
-			end
-			-- Combat Text Style's lets go: yours back.
-			r:Set("combatTextDamageBy", "game")
-			if ns.RefreshCombatTextStyle then ns.RefreshCombatTextStyle() end
-			r:WaitFor("Combat Text Style lets go.", { handsOff = true, seconds = 10,
-				check = function() return not page.active and "let go" end })
-			r:Sleep(0.5)
-			for _, cvar in ipairs(damages) do
-				r:Verdict(GetCVar(cvar) == "1", ("%s with both let go: %s (want yours, 1)"):format(cvar, tostring(GetCVar(cvar))))
-			end
+			r:Verdict(page and page.active, "Combat Text Style holds Damage numbers")
 		end },
 		{ key = "reset", title = "the real Reset Settings",
 			proven = "resetcvars runs 1 (retail) + 2 (forever) 2026-11-23: yours right after, none held", run = function(r)

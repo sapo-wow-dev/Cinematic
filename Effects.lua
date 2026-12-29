@@ -631,28 +631,6 @@ local PLATE_CVARS = ns.CVarSet("Plates off", "every plate faded out: switched of
 	},
 })
 
--- Floating combat text (damage and healing numbers, like "+10" from a heal or
--- regen): off in cinematic mode while you're out of combat; back for fights.
--- CVars this client doesn't have are skipped (retail's end in _v2).
-local COMBAT_TEXT_CVARS = ns.CVarSet("Combat text off", "CineMode out of fights (hideCombatText)", {
-	playerWins = true,
-	values = {
-		enableFloatingCombatText = "0",
-		floatingCombatTextCombatHealing = "0",
-		floatingCombatTextCombatDamage = "0",
-		floatingCombatTextCombatHealingAbsorbSelf = "0",
-		floatingCombatTextCombatHealingAbsorbTarget = "0",
-		floatingCombatTextPetMeleeDamage = "0",
-		floatingCombatTextPetSpellDamage = "0",
-		floatingCombatTextCombatHealing_v2 = "0",
-		floatingCombatTextCombatDamage_v2 = "0",
-		floatingCombatTextCombatHealingAbsorbSelf_v2 = "0",
-		floatingCombatTextCombatHealingAbsorbTarget_v2 = "0",
-		floatingCombatTextPetMeleeDamage_v2 = "0",
-		floatingCombatTextPetSpellDamage_v2 = "0",
-	},
-})
-
 -- The selection circle the game draws on the ground under your target (a box
 -- on WoW Forever): off in CineMode unless its Standard Frames row
 -- (targetcircle) says to show it now.
@@ -936,7 +914,6 @@ function ns.UpdateCVars(cinematic, fightStarting)
 	end
 	-- (Kept through the Calm Timer after a fight, like the plates.)
 	local fighting = inCombat or (ns.FightLingering and ns.FightLingering())
-	ns.ApplyCVarSet(COMBAT_TEXT_CVARS, (cinematic and ns.Setting("hideCombatText") and not fighting) or false)
 	ns.ApplyCVarSet(TARGET_CIRCLE_CVARS, (cinematic and ns.PageOn("showInHighlight")
 		and not ns.RowOnNow("targetcircle", nil, true)) or immersive)
 	-- (Not while Range Vision's Self highlight look holds it: that tick was

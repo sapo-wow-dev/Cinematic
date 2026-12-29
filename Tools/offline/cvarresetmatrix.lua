@@ -60,6 +60,11 @@ local cineSet
 for _, set in ipairs(ns.cvarSets) do
 	if set.label == "Combat text off" then cineSet = set end
 end
+-- (CineMode's own is gone since 2026-12-28: a second set of the test's in its place, so two still hold one setting.)
+if not cineSet then
+	cineSet = ns.CVarSet("Combat text off", "the test's own",
+		{ playerWins = true, values = { [DAMAGE] = "0", floatingCombatTextCombatDamage = "0" } })
+end
 local pageOn = false
 ns.StyleOn = function(key) return key == "combatTextStyle" and pageOn end
 ns.MasterOff = function() return false end

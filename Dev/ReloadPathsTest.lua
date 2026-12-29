@@ -7,19 +7,21 @@
 --   1 timer      ReloadUI from a timer, no click: the old way (INFO; Forever
 --                blocks it, retail reloads)
 --   2 old popup  a popup with OnAccept = ReloadUI, as ours were (INFO)
---   3 button     the Reload button (Quality of life > General), on for the test
---   4 key        the Reload key (a free one bound for the test if none is)
+--   3 key        the Reload key (a free one bound for the test if none is),
+--                Keep windows open on and the World Map up
+--   4 windows    no click: the World Map came back after it, and there's
+--                no Reload button on the screen (gone since 2026-12-28)
 --   5 language   the language popup's Reload
 --   6 turn off   Turn off and reload (Cinematic is kept on for the test)
 --   7 reset      Reset Cinematic > Reset Settings (nothing reset for the test)
 --   8 ask        the "Reload now?" popup (/cine debug solo's)
 --   9 last       the last reload's verdict
--- 3-8: PASS when the UI reloads. A step proven on this client (the log that
+-- 3, 5-8: PASS when the UI reloads. A step proven on this client (the log that
 -- showed it) is left out unless the run is "full". Each step logs any
 -- ADDON_ACTION_BLOCKED and the "Type /reload" fallback. Into
 -- CinematicDB.reloadPathsLog, with the client, ActionButtonUseKeyDown and the
--- key used. CineMode off for the run (the kit's); the Reload button and the
--- test key put back. Dev copy only.
+-- key used. CineMode off for the run (the kit's); the test key and your
+-- settings put back. Dev copy only.
 local _, ns = ...
 
 local WAIT = 4 -- seconds after a click with no reload: not reloaded
@@ -29,6 +31,12 @@ local LOAD = tostring(GetTime()) .. "-" .. tostring(math.random(1, 1e9)) -- (thi
 local function State()
 	CinematicDB.reloadPathsTest = CinematicDB.reloadPathsTest or {}
 	return CinematicDB.reloadPathsTest
+end
+
+-- (Not the friends window: ToggleFriendsFrame opens SocialUIFrame there now, q16de. Not the character's: B115.)
+local function MapUp()
+	local f = _G.WorldMapFrame
+	return f and ns.Flag(f:IsShown()) and true or false
 end
 
 -- The step running now (this load's): what it showed, so a click is told.
@@ -178,20 +186,7 @@ local STEPS = {
 		proven = Proven("run 1 (2026-11-23): reloaded; the game's popup click lets ReloadUI through"), run = function(r)
 		RunPopup(r, "oldpopup", "a popup with OnAccept = ReloadUI (how ours were)", "CINEMATIC_RELOADTEST_OLD", OldPopup, 1)
 	end },
-	{ key = "button", title = "the Reload button", proven = Proven("run 1 (2026-11-23): reloaded"), run = function(r)
-		local step = Begin(r, "button")
-		ns.reloadTestShowButton = true -- (QoL/Reload.lua: up whatever its setting and page say)
-		r:Keep("showButton", true)
-		step.undo = function() ns.reloadTestShowButton = nil end
-		r:Sleep(0.6)
-		local button = _G.CinematicReloadButton
-		HookOnce(button, ns.reloadBlocked and "PreClick" or "OnClick", "the Reload button")
-		r:Log(("button shown %s, secure %s, at %s"):format(tostring(button and button:IsShown()),
-			tostring(button and button:IsProtected()), button and table.concat({ tostring(button:GetLeft()),
-			tostring(button:GetTop()) }, ",") or "?"))
-		AwaitReload(r, step, "Click the Reload button at the top of the screen.")
-	end },
-	{ key = "key", title = "the Reload key", proven = Proven("run 1 (2026-11-23): reloaded (SHIFT-/)"), run = function(r)
+	{ key = "key", gameOnly = "real key bindings and a real reload (offline: Tools/offline/reload.lua)", title = "the Reload key", proven = Proven("q5850 (2026-12-28): reloaded (SHIFT-/)"), run = function(r)
 		local step = Begin(r, "key")
 		local key = GetBindingKey("CINEMATIC_RELOAD")
 		if not key then
@@ -218,7 +213,31 @@ local STEPS = {
 			-- (retail: the binding's own code, Cinematic_Reload)
 			hooksecurefunc("Cinematic_Reload", function() Clicked("the Reload key (Cinematic_Reload)") end)
 		end
+		-- (Keep windows open, its part on with no reload, and a window up. A kit run keeps none over a reload
+		-- otherwise: let go for this load. Seen back by the PLAYER_ENTERING_WORLD below, before the kit closes it.)
+		r:Set("loadQoL", true)
+		if ns.SyncPart then ns.SyncPart("qol") end
+		r:Set("reloadKeepWindows", true)
+		local Holds = ns.TestKitHoldsWindows
+		ns.TestKitHoldsWindows = function() return false end
+		step.undo = function() ns.TestKitHoldsWindows = Holds end
+		if not MapUp() then ToggleWorldMap() end
+		r:Sleep(0.5)
+		State().mapUp, State().mapBack = MapUp(), nil
+		r:Log(("Keep windows open reads %s, the World Map up %s"):format(tostring(ns.Setting("reloadKeepWindows")), tostring(MapUp())))
+		if not MapUp() then -- (nothing asked of you for a run that can't answer)
+			State().pending, live = nil, nil
+			step.undo()
+			return r:Fail("the World Map didn't open")
+		end
 		AwaitReload(r, step, ("Press %s (the Reload key)."):format(GetBindingText and GetBindingText(key) or key))
+	end },
+	{ key = "windows", gameOnly = "the game's own window after a real reload", title = "the window back after the key's reload, no Reload button", proven = Proven("q5850 (2026-12-28): the World Map came back"), handsOff = true, run = function(r)
+		kit = r
+		Judge(r)
+		r:Verdict(rawget(_G, "CinematicReloadButton") == nil, "no Reload button on the screen")
+		if not State().mapUp then return r:Fail("the World Map wasn't up before the reload (run step key first)") end
+		r:Verdict(State().mapBack == true, "the World Map came back: " .. tostring(State().mapBack))
 	end },
 	{ key = "language", title = "the language popup", proven = POPUP_PROVEN, run = function(r)
 		RunPopup(r, "language", "the language popup", "CINEMATIC_LANGUAGE_RELOAD",
@@ -249,7 +268,16 @@ local STEPS = {
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_ACTION_BLOCKED")
 events:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:SetScript("OnEvent", function(_, event, addon, fn)
+	if event == "PLAYER_ENTERING_WORLD" then
+		-- (After the windows open again, 0.5 s; before the kit picks up, 2 s, and closes them.)
+		local state = CinematicDB and CinematicDB.reloadPathsTest
+		if fn and state and state.mapUp then
+			C_Timer.After(1.2, function() state.mapBack = MapUp() end)
+		end
+		return
+	end
 	if not live then return end
 	local text = ("%s %s %s"):format(event, tostring(addon), tostring(fn))
 	live.blocked = text
@@ -271,19 +299,19 @@ ns.TestKit.Define({
 	title = "Reload paths",
 	about = "each of our reloads reloads or is blocked, one reload a step (full: the proven ones too)",
 	files = { "QoL/Reload.lua", "Core.lua" },
+	settings = { "loadQoL", "reloadKeepWindows" },
 	context = function()
 		local build, _, _, toc = GetBuildInfo()
-		return ("client %s (build %s, toc %s), reloadBlocked %s, ActionButtonUseKeyDown %s, Reload key %s, Reload button %s"):format(
+		return ("client %s (build %s, toc %s), reloadBlocked %s, ActionButtonUseKeyDown %s, Reload key %s"):format(
 			ns.isRetail and "retail" or ns.isClassicEra and "Classic Era" or "Forever", tostring(build), tostring(toc),
 			tostring(ns.reloadBlocked), tostring(GetCVarBool("ActionButtonUseKeyDown")),
-			tostring(GetBindingKey("CINEMATIC_RELOAD")), tostring(ns.db and ns.db.reloadButton))
+			tostring(GetBindingKey("CINEMATIC_RELOAD")))
 	end,
 	finish = function() live, kit = nil, nil end,
 	putBack = function(extra)
 		local said = {}
 		CinematicDB.reloadPathsTest = nil
-		ns.reloadTestShowButton = nil
-		if extra and extra.showButton then said[#said + 1] = "the Reload button back to its setting" end
+		if ns.SyncPart and not InCombatLockdown() then ns.SyncPart("qol") end -- (off again if you had it off)
 		local key = extra and extra.testKey
 		if type(key) == "string" and key ~= "<nil>" then
 			if InCombatLockdown() then

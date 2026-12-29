@@ -9,7 +9,7 @@ local client, phase, out = arg and arg[1] or "forever", arg and arg[2], arg and 
 if phase == nil then client, phase, out = ... end
 client = client or "forever"
 local LUA = os.getenv("CINE_LUA") or "lua5.1"
-local HELD = { "reloadButton", "xpLeft", "dragPanels", "handleFishing", "keyboardMap", "chatHistory", "wheelsOn", "wheelMarkerOn",
+local HELD = { "reloadKeepWindows", "xpLeft", "dragPanels", "handleFishing", "keyboardMap", "chatHistory", "wheelsOn", "wheelMarkerOn",
 	"wheelMasterOn" }
 local db = { resetKept = true, loadQoL = phase == "on" }
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function() rawset(_G, "CinematicDB", db) end)

@@ -288,7 +288,6 @@ L["%d sec after you're healthy"] = "건강해진 뒤 %d초"
 L["Include your pet"] = "소환수 포함"
 L["%d sec after a fight"] = "전투 후 %d초"
 L["Combat text"] = "전투 문자"
-L["Hide combat text out of combat"] = "비전투 중 전투 문자 숨기기"
 L["Only after combat"] = "전투 후에만"
 L["Show the pet frame when your pet isn't happy"] = "소환수가 행복하지 않을 때 소환수 프레임 표시"
 L["Buffs/debuffs"] = "강화/약화 효과"
@@ -1348,7 +1347,6 @@ L["Discovered"] = "발견함"
 L["Do /%s"] = "/%s 하기"
 L["Dock"] = "도킹"
 L["Drag over the lines you want (or Select all), then press Ctrl+C to copy them."] = "원하는 줄 위로 끌어서 고르고(또는 '모두 선택'), Ctrl+C로 복사하세요."
-L["Drag to move it."] = "끌어서 옮기세요."
 L["Drifting gas"] = "떠도는 가스"
 L["Duel"] = "결투"
 L["Duel Vision"] = "Duel Vision"
@@ -2003,7 +2001,6 @@ L["Recording (the addon's own timers)"] = "기록 (애드온 자체 타이머)"
 L["Recording CPU  %d:%02d"] = "CPU 기록 중  %d:%02d"
 L["Recording: %d:%02d left."] = "기록 중: %d:%02d 남음."
 L["Regenerate"] = "다시 만들기"
-L["Reload button on the screen"] = "화면의 다시 불러오기 버튼"
 L["Reload the UI"] = "UI 다시 불러오기"
 L["Remove this copy."] = "이 사본을 제거합니다."
 L["Remove this rule and its sounds."] = "이 규칙과 그 소리를 제거합니다."
@@ -3157,8 +3154,6 @@ L["Platynator's nameplates fade in CineMode and follow the Nameplates page."] = 
 -- Support/ThreatPlates.lua
 L["Threat Plates' nameplates fade in CineMode and follow the Nameplates page."] = "Threat Plates의 이름표는 CineMode에서 흐려지고 이름표 페이지를 따릅니다."
 
--- Support/HorizonSuite.lua
-
 -- Support/WeakAuras.lua
 L["its auras attached to the mouse"] = "마우스에 붙인 오라"
 L["its auras attached to the personal resource display"] = "개인 자원 표시에 붙인 오라"
@@ -3176,8 +3171,6 @@ L["Its messages aren't faded, like the game's raid warnings."] = "게임의 공�
 L["its info box"] = "정보 상자"
 L["its alternate power list"] = "보조 자원 목록"
 L["its proximity window"] = "근접 창"
-
--- Support/Questie.lua
 
 -- Support/RestedXP.lua
 L["its guide window"] = "가이드 창"
@@ -5379,7 +5372,6 @@ L["Show XP left to level"] = "레벨업까지 남은 경험치 표시"
 L["Shows how much XP you still need for the next level."] = "다음 레벨까지 필요한 경험치를 보여 줍니다."
 L["The camera zooms to the distance below when you log in or reload."] = "접속하거나 다시 불러오면 카메라가 아래 거리로 확대/축소합니다."
 L["The camera distance to start at."] = "시작할 카메라 거리."
-L["A button at the top of the screen that reloads the UI in one click."] = "한 번 클릭으로 UI를 다시 불러오는 화면 위쪽 버튼."
 L["Reopens the windows you had open after a reload."] = "다시 불러온 뒤 열려 있던 창을 다시 엽니다."
 L["Hides floating damage and healing numbers in CineMode out of combat."] = "전투 밖 CineMode에서 떠오르는 피해량 및 치유량 숫자를 숨깁니다."
 L["Hides the error text while you're fighting."] = "전투 중에 오류 문구를 숨깁니다."
@@ -7185,7 +7177,6 @@ L["CineMode hides names"] = "CineMode가 이름을 숨김"
 L["CineMode hides the target circle"] = "CineMode 대상 원 숨김"
 L["CineMode hides your self highlight"] = "CineMode 내 강조 숨김"
 L["CineMode in dungeons and raids"] = "던전과 공격대에서 CineMode"
-L["CineMode out of fights"] = "전투 밖 CineMode"
 L["Cinematic's now"] = "지금 Cinematic 값"
 L["Cinematic's value is in use now. Yours comes back when it's done, or when you pick Keep yours."] = "지금 Cinematic 값을 쓰는 중입니다. 끝나거나 '내 값 유지'를 고르면 내 값이 돌아옵니다."
 L["Class colors for friendly names"] = "아군 이름에 직업 색상"
@@ -7248,8 +7239,6 @@ L["Your own value follows its %s row. Click to open it."] = "내 값은 %s 줄�
 L["Your own value: Cinematic puts this back when it's done."] = "내 값: Cinematic이 끝나면 이것을 되돌립니다."
 L["Yours. Cinematic changes it only while it needs it, then puts yours back."] = "내 값. Cinematic은 필요할 때만 바꾸고 다시 내 값으로 되돌립니다."
 L["set by its row"] = "줄에서 설정됨"
-
--- MinimapButton.lua
 
 -- Modules.lua
 L["Cameras aren't loaded"] = "카메라를 불러오지 않음"
@@ -7780,7 +7769,6 @@ L["Visions isn't loaded (Visions > General)"] = "Visions를 불러오지 않음 
 
 -- QoL/Reload.lua
 L["Type /reload to finish."] = "/reload를 입력해 마무리하세요."
-L["Windows you have open reopen after the reload."] = "열려 있던 창은 다시 불러온 뒤 다시 열립니다."
 
 -- QoL/TalentCalc.lua
 L["Puts the %d points the plan adds into your talents window, ready for you to click Apply Changes."] = "계획이 더하는 %d포인트를 특성 창에 넣어, 변경 사항 적용만 누르면 되게 합니다."
@@ -8952,8 +8940,6 @@ L["Lore subtitles"] = "Lore 자막"
 -- Support/NaowhForever.lua
 L["Naowh top bar"] = "Naowh 상단 바"
 
--- Support/RareScanner.lua
-
 -- Support/RestedXP.lua
 L["RestedXP arrow"] = "RestedXP 화살표"
 L["RestedXP guide"] = "RestedXP 가이드"
@@ -9215,8 +9201,6 @@ L["Quality of Life isn't loaded"] = "편의 기능을 불러오지 않음"
 L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick a frame on screen"] = "그 창 중 하나를 흐리려면 애드온 > 창 찾기에서추가하거나, 화면에서 창 고르기로 가리키세요"
 L["Visions aren't loaded"] = "Visions를 불러오지 않음"
 
--- UI/WhyPanel.lua
-
 -- Visions/CardMoments.lua
 L["Complete"] = "완료"
 L["Handful of Oats"] = "귀리 한 줌"
@@ -9340,8 +9324,6 @@ L["Anything"] = "무엇이든"
 
 -- Camera/QuestCam.lua
 L["Interacting"] = "상호작용 중"
-
--- Camera/ShoulderCalibrate.lua
 
 -- Camera/ShoulderCam.lua
 L["Edit Mode"] = "편집 모드"
@@ -9501,8 +9483,6 @@ L["Your pet's hits, smaller than yours."] = "내 소환수의 타격, 내 것보
 L["Your physical abilities, like Claw."] = "할퀴기 같은 내 물리 능력."
 L["Your spells' and abilities' crits."] = "내 주문과 능력의 치명타."
 L["Your swings' crits."] = "내 평타의 치명타."
-
--- Style/LetterboxStyle.lua
 
 -- Style/PersonalStyle.lua
 L["Sunset"] = "노을"
@@ -9899,8 +9879,6 @@ L["Holiday moods"] = "축제 분위기"
 
 -- Support/ForeverImmersion.lua
 L["Forever Immersion stops fading the frames Cinematic fades at a reload."] = "UI를 다시 불러올 때 Forever Immersion이 Cinematic이 흐리게 하는 창을 더 이상 흐리게 하지 않습니다."
-
--- Support/OneMoreQuest.lua
 
 -- UI/CooldownRules.lua
 L["%s, %s"] = "%s, %s"
@@ -11353,8 +11331,6 @@ L["Works"] = "작동"
 -- UI/Why.lua
 L["Hover group \"%s\" isn't working here (its Show in row)"] = "마우스오버 그룹 \"%s\"은(는) 여기서 작동하지 않음 (표시 장소 행)"
 
--- Plates/PlateParts.lua
-
 -- UI/ProfilerPage.lua
 L["%.3f ms a frame"] = "프레임당 %.3f ms"
 L["%.4f ms a frame"] = "프레임당 %.4f ms"
@@ -11886,8 +11862,6 @@ L["This turns the game's Use Raid-Style Party Frames on, in the game's own Edit 
 L["Your Edit Mode layout has no such setting."] = "현재 편집 모드 레이아웃에는 그런 설정이 없습니다."
 L["Your Edit Mode layout is one of the game's own, which can't be changed. Make your own layout in Edit Mode first."] = "현재 편집 모드 레이아웃은 게임 기본 레이아웃이라 바꿀 수 없습니다. 먼저 편집 모드에서 직접 레이아웃을 만드세요."
 
--- Support/EnhanceQoLTracker.lua
-
 -- Support/Pathlab.lua
 L["Only there when its arrow is set to Free. On the PathLab icon, the arrow is part of the services bar."] = "화살표가 '자유'로 설정되어 있을 때만 있습니다. PathLab 아이콘에서는 화살표가 서비스 막대의 일부입니다."
 L["its bar of services (repair, inn, trainer...) and its icon"] = "서비스 막대(수리, 여관, 훈련사...)와 아이콘"
@@ -12050,8 +12024,6 @@ L["Your left button is back to normal when the fight ends."] = "전투가 끝나
 -- Support/ForeverFaces.lua
 L["Follows your unit frames"] = "유닛 프레임을 따라감"
 L["Its 3D portraits fade and come back with the unit frame they're on."] = "3D 초상화는 붙어 있는 유닛 프레임과 함께 흐려지고 돌아옵니다."
-
--- Support/LegacyForever.lua
 
 -- Support/HealForever.lua
 L["its border around the frames"] = "프레임 둘레의 테두리"
@@ -13355,7 +13327,6 @@ L["Drag to move"] = "끌어서 이동"
 L["Gamepad button casts too"] = "게임패드 버튼으로도 시전"
 L["Hide the cast bar"] = "시전 바 숨기기"
 L["Icons round the cursor for your cameras, menus, markers and commands."] = "커서 주위에 카메라, 메뉴, 징표, 명령어 아이콘을 띄웁니다."
-L["In CineMode."] = "CineMode에서."
 L["In the background too"] = "백그라운드에서도"
 L["Keep history"] = "기록 유지"
 L["Keep the tab picked"] = "고른 탭 유지"

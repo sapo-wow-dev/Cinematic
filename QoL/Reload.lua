@@ -2,13 +2,12 @@ local _, ns = ...
 local CreateFrame, hooksecurefunc, C_Timer = ns.TimedFile("QoL/Reload.lua")
 local L = ns.L
 
--- Reloading the UI (Settings > Quality of Life). A Reload button on the
--- screen (reloadButton, off to start with), up even with the UI hidden, and
--- a key for it (Bindings.xml: CINEMATIC_RELOAD). After a reload, what was open
--- comes back (reloadKeepWindows): the settings window at the page you were on
--- (scrolled where it was), the game's windows and bags, and Cinematic's own
--- windows. A /reload of your own does the same. Drag the button to move it
--- (db.reloadPoint, for the account).
+-- Reloading the UI (Settings > Quality of Life): a key for it (Bindings.xml:
+-- CINEMATIC_RELOAD). After a reload, what was open comes back
+-- (reloadKeepWindows): the settings window at the page you were on (scrolled
+-- where it was), the game's windows and bags, and Cinematic's own windows. A
+-- /reload of your own does the same. (The Reload button on the screen is gone
+-- since 2026-12-28, the user: "get rid of these 2".)
 
 local STALE = 120 -- seconds: what was open, saved longer ago than this, isn't reopened
 
@@ -197,8 +196,8 @@ end
 -- Forever blocks ReloadUI from addon code (2026-11-20: ADDON_ACTION_BLOCKED
 -- UNKNOWN() via C_UI.Reload, from a timer and from a plain button's click),
 -- while a secure button running /reload as a macro, clicked by the player,
--- works (Dev/BlockedLineTest.lua's taint test). So there: the Reload button
--- and the Reload key are such buttons, and a popup of ours that reloads
+-- works (Dev/BlockedLineTest.lua's taint test). So there: the Reload key
+-- clicks such a button, and a popup of ours that reloads
 -- (cineReload = the number of its button that does) gets one laid over that
 -- button. Retail as before: ReloadUI. (/cine debug reloadpaths)
 ns.reloadBlocked = not ns.isRetail
@@ -220,19 +219,12 @@ function ns.Reload()
 end
 
 -- A secure button that runs /reload. (Down or up as the game's own buttons,
--- not both: two reloads. upOnly for the button you drag, so pressing to drag
--- it isn't a reload.)
-local function SecureReload(name, parent, template, upOnly)
-	local button = CreateFrame("Button", name, parent,
-		template and ("SecureActionButtonTemplate, " .. template) or "SecureActionButtonTemplate")
+-- not both: two reloads.)
+local function SecureReload(name, parent)
+	local button = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
 	button:SetAttribute("type", "macro")
 	button:SetAttribute("macrotext", "/reload")
-	if upOnly then
-		button:SetAttribute("useOnKeyDown", false)
-		button:RegisterForClicks("LeftButtonUp")
-	else
-		button:RegisterForClicks(GetCVarBool("ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
-	end
+	button:RegisterForClicks(GetCVarBool("ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
 	return button
 end
 
@@ -563,93 +555,29 @@ local function BindKey()
 	end
 end
 
--- The button. No parent, so hiding the UI (Alt+Z, CineMode) leaves it up;
--- scaled as UIParent is so it's the size of the rest. (Forever: a secure
--- one, see above. It can't be shown, hidden or moved in a fight: those wait.)
-local button = ns.reloadBlocked and SecureReload("CinematicReloadButton", nil, "UIPanelButtonTemplate", true)
-	or CreateFrame("Button", "CinematicReloadButton", nil, "UIPanelButtonTemplate")
-local function Locked() return ns.reloadBlocked and InCombatLockdown() end
-button:SetSize(64, 20)
-button:SetFrameStrata("FULLSCREEN_DIALOG")
-button:SetMovable(true)
-button:SetClampedToScreen(true)
-button:RegisterForDrag("LeftButton")
-button:Hide()
-if ns.reloadBlocked then
-	button:SetScript("PreClick", Save)
-else
-	button:SetScript("OnClick", Cinematic_Reload)
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+if keyOwner then
+	-- (Audit 2026-11-25: a key bound or a fight over: looked at then, not every half second.)
+	events:RegisterEvent("UPDATE_BINDINGS")
+	events:RegisterEvent("PLAYER_REGEN_ENABLED")
 end
-button:SetScript("OnDragStart", function(self) if not Locked() then self:StartMoving() end end)
-button:SetScript("OnDragStop", function(self)
-	self:StopMovingOrSizing()
-	local point, _, relativePoint, x, y = self:GetPoint()
-	ns.db.reloadPoint = { point, relativePoint, x, y }
-end)
-button:SetScript("OnEnter", function(self)
-	GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-	GameTooltip:SetText(L["Reload the UI"])
-	if ns.Setting("reloadKeepWindows") then
-		GameTooltip:AddLine(L["Windows you have open reopen after the reload."], 1, 1, 1, true)
-	end
-	GameTooltip:AddLine(L["Drag to move it."], 0.7, 0.7, 0.7, true)
-	GameTooltip:Show()
-end)
-button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-local function Place()
-	button:SetText(L["Reload"])
-	if Locked() then return end
-	button:SetScale(UIParent:GetEffectiveScale())
-	button:ClearAllPoints()
-	local saved = ns.db and ns.db.reloadPoint
-	if saved then
-		button:SetPoint(saved[1], nil, saved[2], saved[3], saved[4])
-	else
-		button:SetPoint("TOP", nil, "TOP", 300, -4)
-	end
-end
-
--- Shown while ticked (and its page on), checked now and then: the tick, the
--- page's switch and a profile change all come round to it.
-local function Update()
+ns.TimedSetScript("QoL/Reload.lua", events, "OnEvent", function(_, event, _, isReload)
 	BindKey()
-	if Locked() then return end
-	local on = (ns.reloadTestShowButton or ns.Setting("reloadButton")) and true or false
-	if on ~= button:IsShown() then button:SetShown(on) end
-end
-
-button:RegisterEvent("PLAYER_ENTERING_WORLD")
-button:RegisterEvent("UI_SCALE_CHANGED")
-button:RegisterEvent("DISPLAY_SIZE_CHANGED")
--- (Audit 2026-11-25: a key bound or a fight over: looked at then, not every half second.)
-button:RegisterEvent("UPDATE_BINDINGS")
-button:RegisterEvent("PLAYER_REGEN_ENABLED")
-ns.TimedSetScript("QoL/Reload.lua", button, "OnEvent", function(_, event, _, isReload)
-	if event == "UPDATE_BINDINGS" or event == "PLAYER_REGEN_ENABLED" then
-		Update()
-		return
-	end
-	Place()
-	if event == "PLAYER_ENTERING_WORLD" then
-		Update()
-		if isReload then
-			-- (A moment for the settings pages and the rest to be made.)
-			C_Timer.After(0.5, Restore)
-		elseif ns.db then
-			ns.db.reloadState = nil
-		end
+	if event ~= "PLAYER_ENTERING_WORLD" then return end
+	if isReload then
+		-- (A moment for the settings pages and the rest to be made.)
+		C_Timer.After(0.5, Restore)
+	elseif ns.db then
+		ns.db.reloadState = nil
 	end
 end)
--- (Audit 2026-11-25: was a game timer running Update twice a second for good, the
--- key's binding string built each time on Forever. Now the feature loops' once-a-second
--- look asks only whether the button or the key is out of step with its settings (the
--- tick, its page, a profile, the Keybinds tab), and Update runs just then.)
-local function OutOfStep()
-	if not Locked() then
-		local on = (ns.reloadTestShowButton or ns.Setting("reloadButton")) and true or false
-		if on ~= (button:IsShown() and true or false) then return true end
-	end
-	return keyOwner ~= nil and not InCombatLockdown() and KeyOn() ~= boundOn
+-- (Audit 2026-11-25: was a game timer running twice a second for good, the key's
+-- binding string built each time. Now the feature loops' once-a-second look asks
+-- only whether the key is out of step with the Keybinds tab, and BindKey runs just
+-- then. Forever's only: retail has no key of ours.)
+if keyOwner then
+	ns.FeatureLoop(CreateFrame("Frame"), BindKey, function()
+		return not InCombatLockdown() and KeyOn() ~= boundOn
+	end, 0.5)
 end
-ns.FeatureLoop(CreateFrame("Frame"), Update, OutOfStep, 0.5)

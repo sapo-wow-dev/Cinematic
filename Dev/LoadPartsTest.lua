@@ -559,7 +559,7 @@ ns.TestKit.Define({
 				-- Quality of Life: its switches read off (the helpers, fishing, the
 				-- keyboard map, every wheel), no wheel button, its commands and the
 				-- camera wheel's key say so.
-				r:Verdict(ns.Setting("reloadButton") == false and ns.Setting("handleFishing") == false
+				r:Verdict(ns.Setting("reloadKeepWindows") == false and ns.Setting("handleFishing") == false
 					and ns.Setting("keyboardMap") == false and ns.Setting("wheelsOn") == false
 					and ns.Setting("wheelMenuOn") == false, "the helpers, Fishing, Keyboard Map and the wheels read as off")
 				r:Verdict(rawget(_G, "CinematicMarkerWheelButton") == nil and rawget(_G, "CinematicMasterWheelButton") == nil,

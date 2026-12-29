@@ -13,6 +13,7 @@ name in it (L["Show " .. what]) stops the tool, as its keys can't be found.
 
     python -I Tools/offline/locale_unused.py           report
     python -I Tools/offline/locale_unused.py --fix     remove them
+    ... --fix --only "Drag to move it."                just these (once per text; the rest left)
 
 After --fix, each file is loaded again and checked: the same table as before,
 less exactly the removed keys. Exit 1 on any problem.
@@ -205,6 +206,7 @@ def get_key(lua, lines):
 
 def main():
     fix = "--fix" in sys.argv
+    only = {sys.argv[i + 1] for i, a in enumerate(sys.argv[:-1]) if a == "--only"}
     built = built_lookups()
     if built:
         print("A key built from pieces (its translation can't be told from an old one), fix first:")
@@ -237,6 +239,10 @@ def main():
         if not fix:
             continue
         drop = set(unused) | set(near)
+        if only:
+            for key in sorted(only - drop):
+                print("  left: %s (%s)" % (key, "still in the code" if key in strings else "not in this file"))
+            drop &= only
         kept_lines = []
         for kind, lines in blocks(text):
             if kind == "entry" and get_key(lua, lines) in drop:

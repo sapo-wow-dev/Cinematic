@@ -287,7 +287,6 @@ L["%d sec after you're healthy"] = "恢复健康后 %d 秒"
 L["Include your pet"] = "包括宠物"
 L["%d sec after a fight"] = "战斗后%d秒"
 L["Combat text"] = "战斗文字"
-L["Hide combat text out of combat"] = "脱离战斗时隐藏战斗文字"
 L["Only after combat"] = "仅限战斗后"
 L["Show the pet frame when your pet isn't happy"] = "宠物不快乐时显示宠物框体"
 L["Buffs/debuffs"] = "增益/减益"
@@ -1349,7 +1348,6 @@ L["Discovered"] = "已发现"
 L["Do /%s"] = "执行 /%s"
 L["Dock"] = "停靠"
 L["Drag over the lines you want (or Select all), then press Ctrl+C to copy them."] = "拖动选中你想要的行（或点击“全选”），然后按 Ctrl+C 复制。"
-L["Drag to move it."] = "拖动可移动它。"
 L["Drifting gas"] = "飘散的气体"
 L["Duel"] = "决斗"
 L["Duel Vision"] = "Duel Vision"
@@ -2005,7 +2003,6 @@ L["Recording (the addon's own timers)"] = "记录（插件自己的计时器）"
 L["Recording CPU  %d:%02d"] = "记录CPU  %d:%02d"
 L["Recording: %d:%02d left."] = "记录中：剩余%d:%02d。"
 L["Regenerate"] = "重新生成"
-L["Reload button on the screen"] = "屏幕上的重载按钮"
 L["Reload the UI"] = "重载界面"
 L["Remove this copy."] = "移除此副本。"
 L["Remove this rule and its sounds."] = "移除此规则及其音效。"
@@ -3160,8 +3157,6 @@ L["Platynator's nameplates fade in CineMode and follow the Nameplates page."] = 
 -- Support/ThreatPlates.lua
 L["Threat Plates' nameplates fade in CineMode and follow the Nameplates page."] = "Threat Plates的姓名板在CineMode中淡出，并按照姓名板页面设置。"
 
--- Support/HorizonSuite.lua
-
 -- Support/WeakAuras.lua
 L["its auras attached to the mouse"] = "其附着在鼠标上的光环"
 L["its auras attached to the personal resource display"] = "其附着在个人资源显示上的光环"
@@ -3179,8 +3174,6 @@ L["Its messages aren't faded, like the game's raid warnings."] = "其消息不�
 L["its info box"] = "其信息框"
 L["its alternate power list"] = "其特殊能量列表"
 L["its proximity window"] = "其近距离窗口"
-
--- Support/Questie.lua
 
 -- Support/RestedXP.lua
 L["its guide window"] = "其指南窗口"
@@ -5376,7 +5369,6 @@ L["Show XP left to level"] = "显示升级所需经验值"
 L["Shows how much XP you still need for the next level."] = "显示升到下一级还需要多少经验值。"
 L["The camera zooms to the distance below when you log in or reload."] = "登录或重载时镜头缩放到下方的距离。"
 L["The camera distance to start at."] = "起始的镜头距离。"
-L["A button at the top of the screen that reloads the UI in one click."] = "屏幕顶部的按钮，一键重载界面。"
 L["Reopens the windows you had open after a reload."] = "重载后重新打开你之前打开的窗口。"
 L["Hides floating damage and healing numbers in CineMode out of combat."] = "在CineMode中战斗外隐藏浮动的伤害和治疗数字。"
 L["Hides the error text while you're fighting."] = "战斗时隐藏错误文字。"
@@ -7181,7 +7173,6 @@ L["CineMode hides names"] = "CineMode隐藏名字"
 L["CineMode hides the target circle"] = "CineMode关目标圈"
 L["CineMode hides your self highlight"] = "CineMode关高亮"
 L["CineMode in dungeons and raids"] = "地下城和团队副本中的CineMode"
-L["CineMode out of fights"] = "脱战CineMode"
 L["Cinematic's now"] = "Cinematic当前值"
 L["Cinematic's value is in use now. Yours comes back when it's done, or when you pick Keep yours."] = "正在使用Cinematic的值。完成后或你选择“保留你的”时，你的值会恢复。"
 L["Class colors for friendly names"] = "友方名字职业色"
@@ -7244,8 +7235,6 @@ L["Your own value follows its %s row. Click to open it."] = "你自己的值遵�
 L["Your own value: Cinematic puts this back when it's done."] = "你自己的值：Cinematic完成后会恢复它。"
 L["Yours. Cinematic changes it only while it needs it, then puts yours back."] = "你的值。Cinematic只在需要时更改，然后恢复你的值。"
 L["set by its row"] = "由行设置"
-
--- MinimapButton.lua
 
 -- Modules.lua
 L["Cameras aren't loaded"] = "镜头未载入"
@@ -7789,7 +7778,6 @@ L["Visions isn't loaded (Visions > General)"] = "Visions未载入（Visions > �
 
 -- QoL/Reload.lua
 L["Type /reload to finish."] = "输入 /reload 完成。"
-L["Windows you have open reopen after the reload."] = "你打开的窗口会在重载后重新打开。"
 
 -- QoL/TalentCalc.lua
 L["Puts the %d points the plan adds into your talents window, ready for you to click Apply Changes."] = "把规划添加的%d点放入你的天赋窗口，等你点击“应用更改”。"
@@ -9222,8 +9210,6 @@ L["Quality of Life isn't loaded"] = "便利功能未载入"
 L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick a frame on screen"] = "要淡出它的某个框体，请在 插件 > 查找框体 中添加，或用“在屏幕上选取框体”指向它"
 L["Visions aren't loaded"] = "Visions未载入"
 
--- UI/WhyPanel.lua
-
 -- Visions/CardMoments.lua
 L["Complete"] = "完成"
 L["Handful of Oats"] = "一把燕麦"
@@ -9506,8 +9492,6 @@ L["Your pet's hits, smaller than yours."] = "你的宠物的命中，比你的�
 L["Your physical abilities, like Claw."] = "你的物理技能，例如爪击。"
 L["Your spells' and abilities' crits."] = "你的法术和技能暴击。"
 L["Your swings' crits."] = "你的挥击暴击。"
-
--- Style/LetterboxStyle.lua
 
 -- Style/PersonalStyle.lua
 L["Sunset"] = "日落"
@@ -9909,8 +9893,6 @@ L["On now: %s"] = "正在进行：%s"
 
 -- Support/ForeverImmersion.lua
 L["Forever Immersion stops fading the frames Cinematic fades at a reload."] = "重载时，Forever Immersion会停止淡出由Cinematic淡出的框体。"
-
--- Support/OneMoreQuest.lua
 
 -- UI/CooldownRules.lua
 L["%s, %s"] = "%s，%s"
@@ -11742,8 +11724,6 @@ L["Step aside for other loot addons"] = "为其他拾取插件让路"
 L["Top only"] = "仅最高者"
 L["Winner color"] = "获胜者颜色"
 
--- Support/EnhanceQoLTracker.lua
-
 -- Support/Pathlab.lua
 L["Only there when its arrow is set to Free. On the PathLab icon, the arrow is part of the services bar."] = "仅当其箭头设为“自由”时才有。在 PathLab 图标上，箭头属于服务栏的一部分。"
 L["its bar of services (repair, inn, trainer...) and its icon"] = "其服务栏（修理、旅店、训练师……）和图标"
@@ -11977,7 +11957,6 @@ L["its buttons for the group buffs you cast"] = "其用于你施放的团队增�
 L["its frames for your focus and the players you picked"] = "其用于你的焦点和所选玩家的框体"
 L["its icons for your debuffs on your target"] = "其你在目标身上的减益图标"
 L["its list of players a mob is on"] = "其怪物所针对的玩家列表"
--- Support/LegacyForever.lua
 -- UI/WhyFeatures.lua
 L["A craft is showing its look"] = "正在显示制作的外观"
 -- Visions/CraftVision.lua
@@ -13414,7 +13393,6 @@ L["Reset the zoom"] = "重置缩放"
 L["The camera zooms to one distance when you log in or reload."] = "登录或重载时镜头缩放到固定的距离。"
 L["AddOns list starts on All"] = "插件列表默认显示“全部”"
 L["XP left to level"] = "升级所需经验值"
-L["In CineMode."] = "在CineMode中。"
 L["Icons round the cursor for your cameras, menus, markers and commands."] = "环绕鼠标指针的图标，用于你的镜头、菜单、标记和命令。"
 
 -- UI/ShowPages.lua, UI/Why.lua

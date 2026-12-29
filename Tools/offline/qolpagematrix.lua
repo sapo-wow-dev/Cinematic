@@ -14,10 +14,11 @@ local function Check(ok, text)
 	tried = tried + 1
 	if not ok then fails = fails + 1 print("FAIL " .. text) end
 end
--- (The old defaults, from v2.1.78's Core.lua: written here, not read from the update.)
+-- (The old defaults, from v2.1.78's Core.lua: written here, not read from the update. The Reload button and Hide combat
+-- text out of combat are gone since: helpersgonematrix.lua.)
 local OLD = { dragEquipCharacter = issecretvalue == nil, talentLink = true, talentCalc = true, ahDressUp = false, centerPanels = false,
-	dragPanels = true, chatCopyButton = false, chatHistory = false, chatKeepTab = false, loginZoom = false, reloadButton = false,
-	reloadKeepWindows = true, addonListAll = false, xpLeft = false, hideCombatText = false }
+	dragPanels = true, chatCopyButton = false, chatHistory = false, chatKeepTab = false, loginZoom = false,
+	reloadKeepWindows = true, addonListAll = false, xpLeft = false }
 local WHEELS = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }
 local function Say(value) return value == nil and "unsaved" or tostring(value) end
 -- Each place a save can be: made in db, and read back.
@@ -95,9 +96,9 @@ Check(not ns.WheelOn("wheelMarkerOn"), "Wheels off: none")
 ns.db.wheelsOn = true
 Check(ns.WheelOn("wheelMarkerOn"), "Wheels on: by its own")
 -- (A code shared before today, and one from today.)
-local old = { handleQuality = true, reloadButton = true, wheelMarkerOn = true }
+local old = { handleQuality = true, xpLeft = true, wheelMarkerOn = true }
 ns.QolPageForImport(old)
-Check(old.reloadButton and old.dragPanels and old.wheelsOn and old.handleQuality == nil, "an older shared code: what ran in it")
+Check(old.xpLeft and old.dragPanels and old.wheelsOn and old.handleQuality == nil, "an older shared code: what ran in it")
 print(fails == 0 and ("PASS qolpagematrix: %d checks"):format(tried) or ("FAIL qolpagematrix: %d of %d"):format(fails, tried))
 -- luacheck: pop
 if fails > 0 then os.exit(1) end

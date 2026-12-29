@@ -808,3 +808,7 @@ DROPPED wheelVisionOn | the Vision Wheel's switch: the wheel is gone. The Vision
 since v2.1.79
 DROPPED wheelVisionOn | the Vision Wheel's old switch, taken out of saves and older codes: alone it turned Wheels on with none on (B285, B289). The user, 2026-12-28: "Yes, change it"
 NEW ON followMoveKeys | on for everyone with Follow Turns on and Camera comes back on When you stop (it reads When you turn from here): a view you drag stays till you turn with a key. Right away stays as picked. The user, 2026-12-28: "on by default?", and "build" on the plan that names existing players
+UPDATE helpersGoneV1 | takes out what the two removed helpers saved (the Reload button on the screen, Hide combat text out of combat) and where the button was dragged; nothing else is written. The user, 2026-12-28: "plan to get rid of these 2" and "Remove both"
+DROPPED reloadButton | the Reload button on the screen is gone (helpersGoneV1); the Reload key and Keep windows open stay. The user, 2026-12-28: "Remove both"
+DROPPED hideCombatText | CineMode's Hide combat text out of combat is gone (helpersGoneV1); the game's own combat text settings come back at login. The user, 2026-12-28: "Remove both"
+DROPPED reloadPoint | where the Reload button was dragged: gone with it (helpersGoneV1)

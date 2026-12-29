@@ -162,7 +162,6 @@ local DEFAULTS = {
 	menuBacking = false,      -- a solid backing behind the game's whole settings window (Skin.lua ApplyMenuBacking)
 	menuWheelPad = false,     -- the Menu wheel looks and pages like the gamepad menu (QoL/MenuWheel.lua; Forever)
 	minimapAngle = 205,       -- its position around the minimap, in degrees (clear of the dungeon finder's eye)
-	hideCombatText = false,   -- no floating combat text (heals, regen) in cinematic mode out of combat (after the Calm Timer)
 	hideWorldText = false,    -- no floating world text at all (XP gained, damage and healing numbers): a blank font, from the next game start
 	visualEffects = true,     -- the Visual Effects page's master switch (off: none of its effects)
 	timeOfDayMessage = true,  -- "Dusk" under the zone name on login and /reload, and when it
@@ -587,7 +586,6 @@ local DEFAULTS = {
 	xpLeft = false,            -- the XP bar's text and tooltip say how much XP is left to the next level (XpLeft.lua)
 	loginZoom = false,         -- after a login or /reload, zoom to loginZoomDistance (Camera.lua)
 	loginZoomDistance = 15,    -- ...yards
-	reloadButton = false,      -- a Reload button on the screen (Reload.lua)
 	reloadKeepWindows = false, -- after a reload, the windows that were open open again (Reload.lua)
 	addonListAll = false,      -- the game's AddOns list opens on All, not just this character (AddonListAll.lua)
 	rollWindow = true,         -- a window of the group's loot rolls, instead of reading them in chat (RollWindow.lua)
@@ -2470,14 +2468,14 @@ end)
 -- (Atmosphere left out: Enable Visual Effects and each of its pages, the
 -- Letterbox's, Tint's, Graphics Boost's and Audio's, and their Style pages.)
 -- (Quality of Life left out, 2026-12-05: its switches, so the parts
--- loaded either way read off: Center Panels and the reload button and
--- windows, combat text, pet happiness (Hunter), fishing
+-- loaded either way read off: Center Panels and the windows kept over a
+-- reload, pet happiness (Hunter), fishing
 -- and login zoom (in the cameras' code), the wheels' and the keyboard map's.)
 -- (Switched with no reload, Modules.lua's ns.LivePart: on, each reads as saved again.)
 ns.LivePart("qol", function(on)
 	for _, key in ipairs({ "dragEquipCharacter", "talentLink", "talentCalc", "ahDressUp", "centerPanels", "centerPanelsMiddle",
-		"dragPanels", "chatCopyButton", "chatHistory", "chatHistoryTime", "chatKeepTab", "loginZoom", "reloadButton",
-		"reloadKeepWindows", "addonListAll", "xpLeft", "hideCombatText",
+		"dragPanels", "chatCopyButton", "chatHistory", "chatHistoryTime", "chatKeepTab", "loginZoom",
+		"reloadKeepWindows", "addonListAll", "xpLeft",
 		"handleHunter", "handleDruid", "handleFishing", "keyboardMap", "wheelsOn", "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }) do
 		LEFT_OUT[key] = not on or nil
 	end
@@ -4269,7 +4267,7 @@ end
 -- (Two sets holding one setting: your change is judged by both. A kept one
 -- among them writes it back; else yours stands and neither writes its value
 -- over it as it lets go (yoursNow). Before, only the last to take hold was
--- asked: with CineMode's Hide combat text holding the game's Damage numbers
+-- asked: with CineMode's Hide combat text (gone since 2026-12-28) holding the game's Damage numbers
 -- after Combat Text Style, your tick in the game's options let go and wiped
 -- your saved value, the page's set wrote off again as CineMode let go, and
 -- nothing of yours was left to put back. 2026-12-10, fix card

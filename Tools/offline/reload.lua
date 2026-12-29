@@ -4,13 +4,14 @@
 -- a popup of ours that reloads (cineReload) gets the secure /reload button laid
 -- over the right button, whose PreClick runs the popup's own work without our
 -- ReloadUI; ns.Reload with no secure click says "type /reload" instead; the
--- Reload button and key are secure /reload buttons. Retail: ns.Reload calls
+-- Reload key clicks a secure /reload button. Retail: ns.Reload calls
 -- ReloadUI and nothing is covered. Says PASS or FAIL per check.
 local client = arg and arg[1] or "forever"
 local reloads, printed = 0, {}
 local popups = {}
 local anchored, placed -- (the cover's anchors and size)
 local inFight, opened = false, {} -- (the restore after a reload: what it opened)
+local keyOwner, reloadKey, overrides = nil, nil, {} -- (the key bound to Reload the UI, and what each key of ours clicks)
 -- luacheck: push ignore 111 112 113 121 122 212
 local ns, wow = dofile("Tools/offline/load.lua")(client, nil, function()
 	-- (A real hooksecurefunc for the popup hook only: the stand-in's does nothing.)
@@ -60,7 +61,14 @@ local ns, wow = dofile("Tools/offline/load.lua")(client, nil, function()
 	C_RestrictedActions = { IsAddOnRestrictionActive = function(kind) return kind == 0 and inFight end }
 	Enum = Enum or {}
 	Enum.AddOnRestrictionType = { Combat = 0 }
-	GetBindingKey = function() end -- (the stand-in's returns a table: BindKey, run before the restore)
+	GetBindingKey = function(action) if action == "CINEMATIC_RELOAD" then return reloadKey end end
+	SetOverrideBindingClick = function(owner, _, key, button)
+		if button == "CinematicReloadKey" then keyOwner, overrides[key] = owner, button end
+	end
+	ClearOverrideBindings = function(owner) -- (the owner's alone, as the game does)
+		if owner ~= keyOwner then return end
+		for key in pairs(overrides) do overrides[key] = nil end
+	end
 	-- (The cover's anchoring, watched: Forever refuses a secure frame anchored
 	-- to the popup's own button, "Cannot anchor protected frames to regions".)
 	local create = CreateFrame
@@ -140,7 +148,7 @@ if blocked then
 	Check("a popup without cineReload isn't covered", not ns.ReloadCover():IsShown())
 
 	Check("Reload key button made", rawget(_G, "CinematicReloadKey") ~= nil)
-	Check("Reload button has PreClick (secure)", _G.CinematicReloadButton:GetScript("PreClick") ~= nil)
+	Check("Reload key button keeps the windows first (PreClick)", _G.CinematicReloadKey:GetScript("PreClick") ~= nil)
 
 	-- ns.ReloadOrAsk: a covered popup, no ReloadUI.
 	reloads = 0
@@ -157,7 +165,27 @@ else
 	ns.ReloadOrAsk("x")
 	Check("retail: ReloadOrAsk reloads straight away", reloads == 1, reloads)
 	Check("retail: Reload key button not made", rawget(_G, "CinematicReloadKey") == nil)
-	Check("retail: Reload button clicks as before", _G.CinematicReloadButton:GetScript("OnClick") ~= nil)
+	reloads = 0
+	Cinematic_Reload()
+	Check("retail: the Reload key's own code reloads", reloads == 1, reloads)
+end
+Check("no Reload button on the screen (gone since 2026-12-28)", rawget(_G, "CinematicReloadButton") == nil)
+
+-- The key bound, rebound in a fight, unbound: ours follows (Forever); in a fight once it's over. Retail: the game's binding.
+do
+	local want = blocked and "CinematicReloadKey" or nil
+	reloadKey = "F5"
+	wow.Fire("UPDATE_BINDINGS")
+	Check("a key bound: clicks the secure one on Forever", overrides.F5 == want, overrides.F5)
+	inFight, reloadKey = true, "F6"
+	wow.Fire("UPDATE_BINDINGS")
+	Check("rebound in a fight: waits", overrides.F5 == want and overrides.F6 == nil)
+	inFight = false
+	wow.Fire("PLAYER_REGEN_ENABLED")
+	Check("the fight over: the new key, not the old", overrides.F6 == want and overrides.F5 == nil, overrides.F6)
+	reloadKey = nil
+	wow.Fire("UPDATE_BINDINGS")
+	Check("unbound: let go", next(overrides) == nil)
 end
 
 -- A reload in a fight: bags and windows wait for its end (pasted 2026-11-23:

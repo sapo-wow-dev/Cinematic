@@ -18,3 +18,17 @@ Tests: Tools/offline/reload.lua (both clients, prerelease), Dev/ReloadPathsTest.
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
 | 1 | 2026-11-23 | /cine debug reloadpaths | Q1-Q5: 7 pass, 0 fail | Q6 not probed (not needed); Q7 retail not run. The prompt box hid the popups' buttons: TestPrompt now goes below any open popup. All Forever steps marked proven. |
+
+## Since run 1
+2026-12-28: the Reload button on the screen is gone (the user: "Remove both"), step button with it. QoL/Reload.lua's events are a plain frame of their own now, not the button's, so the key and the windows coming back are asked again:
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q8 | The Reload key still reloads with the button gone? | forever | yes (SHIFT-/), and no button on the screen | run 2 (q16de) |
+| Q9 | A window open at the key's reload comes back (Keep windows open)? | forever | yes (World Map) | run 3 (q5850) |
+
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| 2 | 2026-12-28 | reloadpaths key windows (forever, Elwynn Forest, q16de) | Q8: 2 pass, 1 fail, errors +0, blocked +0 | Q9: test bug. ToggleFriendsFrame opens SocialUIFrame now, never FriendsFrame, so no listed window was up to keep. The step opens the World Map now, and stops before asking for the key if it isn't up. |
+| 3 | 2026-12-28 | reloadpaths key windows (forever, Elwynn Forest, q5850) | Q8, Q9: 3 pass, 0 fail, errors +0, blocked +0 | nothing open on Forever; both steps marked proven |
+
+Found on the way: QoL/Reload.lua's list has FriendsFrame, not SocialUIFrame, so the Social window isn't reopened (from before this change).

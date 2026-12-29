@@ -11031,6 +11031,40 @@ STEPS[#STEPS + 1] = function()
 	ns.db.clearedWordsKeptV1 = true
 end
 
+-- The Reload button on the screen and Hide combat text out of combat are gone (the user, 2026-12-28: "get rid of these
+-- 2"): their switches and the button's saved place out of the live settings, saved profiles, reset points, backups and
+-- shared codes. The game's combat text left off by a session cut short comes back at the login as any setting held does
+-- (Core.lua's RestoreSavedCVars). Tools/offline/helpersgonematrix.lua. Cost: once ever, no table made.
+function ns.HelpersGoneForImport(store)
+	if type(store) ~= "table" then return end
+	store.reloadButton, store.hideCombatText, store.reloadPoint = nil, nil, nil
+	local held = type(store.offUntilPicked) == "table" and store.offUntilPicked or nil
+	if held then held.reloadButton, held.hideCombatText = nil, nil end
+end
+function ns.HelpersGoneForOld(db)
+	local Drop = ns.HelpersGoneForImport
+	Drop(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for _, copy in pairs(type(list) == "table" and list or {}) do
+			Drop(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy)
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Drop(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.helpersGoneV1 then return end
+	if not ns.newInstall then ns.HelpersGoneForOld(ns.db) end
+	ns.db.helpersGoneV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

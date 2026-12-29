@@ -288,7 +288,6 @@ L["%d sec after you're healthy"] = "%d s dopo che sei in salute"
 L["Include your pet"] = "Includi il famiglio"
 L["%d sec after a fight"] = "%d s dopo un combattimento"
 L["Combat text"] = "Testo di combattimento"
-L["Hide combat text out of combat"] = "Nascondi il testo di combattimento fuori dal combattimento"
 L["Only after combat"] = "Solo dopo il combattimento"
 L["Show the pet frame when your pet isn't happy"] = "Mostra il riquadro del famiglio quando non è felice"
 L["Buffs/debuffs"] = "Effetti benefici/penalizzanti"
@@ -1349,7 +1348,6 @@ L["Discovered"] = "Scoperto"
 L["Do /%s"] = "Esegui /%s"
 L["Dock"] = "Aggancia"
 L["Drag over the lines you want (or Select all), then press Ctrl+C to copy them."] = "Trascina sulle righe che vuoi (o Seleziona tutto), poi premi Ctrl+C per copiarle."
-L["Drag to move it."] = "Trascinalo per spostarlo."
 L["Drifting gas"] = "Gas fluttuante"
 L["Duel"] = "Duello"
 L["Duel Vision"] = "Duel Vision"
@@ -2004,7 +2002,6 @@ L["Recording (the addon's own timers)"] = "Registrazione (i timer dell'AddOn)"
 L["Recording CPU  %d:%02d"] = "Registrazione della CPU  %d:%02d"
 L["Recording: %d:%02d left."] = "Registrazione: %d:%02d rimanenti."
 L["Regenerate"] = "Rigenera"
-L["Reload button on the screen"] = "Pulsante Ricarica sullo schermo"
 L["Reload the UI"] = "Ricarica l'interfaccia"
 L["Remove this copy."] = "Rimuovi questa copia."
 L["Remove this rule and its sounds."] = "Rimuovi questa regola e i suoi suoni."
@@ -3158,8 +3155,6 @@ L["Platynator's nameplates fade in CineMode and follow the Nameplates page."] = 
 -- Support/ThreatPlates.lua
 L["Threat Plates' nameplates fade in CineMode and follow the Nameplates page."] = "Le barre dei nomi di Threat Plates si dissolvono in CineMode e seguono la pagina Barre dei nomi."
 
--- Support/HorizonSuite.lua
-
 -- Support/WeakAuras.lua
 L["its auras attached to the mouse"] = "le sue aure attaccate al mouse"
 L["its auras attached to the personal resource display"] = "le sue aure attaccate alla barra della risorsa personale"
@@ -3177,8 +3172,6 @@ L["Its messages aren't faded, like the game's raid warnings."] = "I suoi messagg
 L["its info box"] = "il suo riquadro informazioni"
 L["its alternate power list"] = "il suo elenco della risorsa alternativa"
 L["its proximity window"] = "la sua finestra di prossimità"
-
--- Support/Questie.lua
 
 -- Support/RestedXP.lua
 L["its guide window"] = "la sua finestra della guida"
@@ -5380,7 +5373,6 @@ L["Show XP left to level"] = "Mostra i PE mancanti al livello"
 L["Shows how much XP you still need for the next level."] = "Mostra quanti PE ti servono ancora per il livello successivo."
 L["The camera zooms to the distance below when you log in or reload."] = "La telecamera va alla distanza qui sotto quando accedi o ricarichi."
 L["The camera distance to start at."] = "La distanza iniziale della telecamera."
-L["A button at the top of the screen that reloads the UI in one click."] = "Un pulsante in cima allo schermo che ricarica l'interfaccia con un clic."
 L["Reopens the windows you had open after a reload."] = "Riapre le finestre che avevi aperte dopo aver ricaricato."
 L["Hides floating damage and healing numbers in CineMode out of combat."] = "Nasconde i numeri fluttuanti di danni e cure in CineMode fuori dal combattimento."
 L["Hides the error text while you're fighting."] = "Nasconde il testo degli errori mentre combatti."
@@ -7186,7 +7178,6 @@ L["CineMode hides names"] = "CineMode cela i nomi"
 L["CineMode hides the target circle"] = "CineMode cela il cerchio"
 L["CineMode hides your self highlight"] = "CineMode cela evidenz."
 L["CineMode in dungeons and raids"] = "CineMode in spedizioni e incursioni"
-L["CineMode out of fights"] = "CineMode fuori scontro"
 L["Cinematic's now"] = "Ora quella di Cinematic"
 L["Cinematic's value is in use now. Yours comes back when it's done, or when you pick Keep yours."] = "Ora è in uso il valore di Cinematic. Il tuo torna quando ha finito, o quando scegli Mantieni la tua."
 L["Class colors for friendly names"] = "Colori di classe per i nomi amici"
@@ -7249,8 +7240,6 @@ L["Your own value follows its %s row. Click to open it."] = "Il tuo valore segue
 L["Your own value: Cinematic puts this back when it's done."] = "Il tuo valore: Cinematic lo rimette quando ha finito."
 L["Yours. Cinematic changes it only while it needs it, then puts yours back."] = "Il tuo. Cinematic lo cambia solo mentre gli serve, poi rimette il tuo."
 L["set by its row"] = "dalla riga"
-
--- MinimapButton.lua
 
 -- Modules.lua
 L["Cameras aren't loaded"] = "Le telecamere non sono caricate"
@@ -7781,7 +7770,6 @@ L["Visions isn't loaded (Visions > General)"] = "Le Vision non sono caricate (Vi
 
 -- QoL/Reload.lua
 L["Type /reload to finish."] = "Digita /reload per completare."
-L["Windows you have open reopen after the reload."] = "Le finestre aperte si riaprono dopo il ricaricamento."
 
 -- QoL/TalentCalc.lua
 L["Puts the %d points the plan adds into your talents window, ready for you to click Apply Changes."] = "Mette i %d punti che il piano aggiunge nella finestra dei talenti, pronti perché tu clicchi Applica modifiche."
@@ -8953,8 +8941,6 @@ L["Lore subtitles"] = "Sottotitoli Lore"
 -- Support/NaowhForever.lua
 L["Naowh top bar"] = "Barra superiore Naowh"
 
--- Support/RareScanner.lua
-
 -- Support/RestedXP.lua
 L["RestedXP arrow"] = "Freccia RestedXP"
 L["RestedXP guide"] = "Guida RestedXP"
@@ -9216,8 +9202,6 @@ L["Quality of Life isn't loaded"] = "Comodità non è caricato"
 L["To fade one of its frames, add it on Addons > Find frames, or point at it with Pick a frame on screen"] = "Per dissolvere uno dei suoi riquadri, aggiungilo in Addon > Trova riquadri,o puntalo con Scegli un riquadro sullo schermo"
 L["Visions aren't loaded"] = "Le Vision non sono caricate"
 
--- UI/WhyPanel.lua
-
 -- Visions/CardMoments.lua
 L["Complete"] = "Completata"
 L["Handful of Oats"] = "Manciata di avena"
@@ -9341,8 +9325,6 @@ L["Anything"] = "Qualsiasi"
 
 -- Camera/QuestCam.lua
 L["Interacting"] = "In interazione"
-
--- Camera/ShoulderCalibrate.lua
 
 -- Camera/ShoulderCam.lua
 L["Edit Mode"] = "Modalità Modifica"
@@ -9502,8 +9484,6 @@ L["Your pet's hits, smaller than yours."] = "I colpi del tuo famiglio, più picc
 L["Your physical abilities, like Claw."] = "Le tue abilità fisiche, come Artiglio."
 L["Your spells' and abilities' crits."] = "I critici dei tuoi incantesimi e delle tue abilità."
 L["Your swings' crits."] = "I critici dei tuoi colpi."
-
--- Style/LetterboxStyle.lua
 
 -- Style/PersonalStyle.lua
 L["Sunset"] = "Tramonto"
@@ -9900,8 +9880,6 @@ L["Holiday moods"] = "Atmosfere delle festività"
 
 -- Support/ForeverImmersion.lua
 L["Forever Immersion stops fading the frames Cinematic fades at a reload."] = "Forever Immersion smette di dissolvere i riquadri che Cinematic dissolve, al caricamento dell'interfaccia."
-
--- Support/OneMoreQuest.lua
 
 -- UI/CooldownRules.lua
 L["%s, %s"] = "%s, %s"
@@ -11357,8 +11335,6 @@ L["Works"] = "Funziona"
 -- UI/Why.lua
 L["Hover group \"%s\" isn't working here (its Show in row)"] = "Il gruppo al passaggio \"%s\" qui non funziona (la sua riga Mostra in)"
 
--- Plates/PlateParts.lua
-
 -- UI/ProfilerPage.lua
 L["%.3f ms a frame"] = "%.3f ms per fotogramma"
 L["%.4f ms a frame"] = "%.4f ms per fotogramma"
@@ -11890,8 +11866,6 @@ L["This turns the game's Use Raid-Style Party Frames on, in the game's own Edit 
 L["Your Edit Mode layout has no such setting."] = "La tua disposizione della Modalità Modifica non ha tale impostazione."
 L["Your Edit Mode layout is one of the game's own, which can't be changed. Make your own layout in Edit Mode first."] = "La tua disposizione della Modalità Modifica è una di quelle del gioco, che non si possono cambiare. Crea prima una disposizione tua nella Modalità Modifica."
 
--- Support/EnhanceQoLTracker.lua
-
 -- Support/Pathlab.lua
 L["Only there when its arrow is set to Free. On the PathLab icon, the arrow is part of the services bar."] = "C'è solo quando la sua freccia è su Libera. Sull'icona di PathLab, la freccia fa parte della barra dei servizi."
 L["its bar of services (repair, inn, trainer...) and its icon"] = "la sua barra dei servizi (riparazione, locanda, istruttore...) e la sua icona"
@@ -12054,8 +12028,6 @@ L["Your left button is back to normal when the fight ends."] = "Il tasto sinistr
 -- Support/ForeverFaces.lua
 L["Follows your unit frames"] = "Segue i tuoi riquadri delle unità"
 L["Its 3D portraits fade and come back with the unit frame they're on."] = "I suoi ritratti 3D svaniscono e tornano insieme al riquadro dell'unità su cui sono."
-
--- Support/LegacyForever.lua
 
 -- Support/HealForever.lua
 L["its border around the frames"] = "il suo bordo intorno ai riquadri"
@@ -13359,7 +13331,6 @@ L["Drag to move"] = "Trascina per spostare"
 L["Gamepad button casts too"] = "Lancia anche un pulsante del controller"
 L["Hide the cast bar"] = "Nascondi la barra di lancio"
 L["Icons round the cursor for your cameras, menus, markers and commands."] = "Icone attorno al cursore per telecamere, menu, simboli e comandi."
-L["In CineMode."] = "In CineMode."
 L["In the background too"] = "Anche in secondo piano"
 L["Keep history"] = "Mantieni la cronologia"
 L["Keep the tab picked"] = "Mantieni la scheda scelta"

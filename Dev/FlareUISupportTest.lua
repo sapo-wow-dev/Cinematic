@@ -25,8 +25,6 @@
 --   texton    FlareUI's scrolling combat text turned on (a Reload)
 --   text      one short fight: your combat text drawn by FlareUI (Theirs),
 --             then by Text on You (Ours), never both
---   quiet     hands off: CineMode's Hide combat text out of combat quiets
---             FlareUI's text too
 --   5 back    your addon list back (a Reload), if step 0 changed it
 -- Into CinematicDB.flareUISupportTestLog. Dev copy only.
 local _, ns = ...
@@ -343,8 +341,6 @@ local function FlareTextBack(extra)
 		if extra[key] == "<nil>" then return nil end
 		return extra[key]
 	end
-	-- (Our Quality of Life part as it was: at the next reload.)
-	if extra.loadQoL ~= nil then CinematicDB.loadQoL = Was("loadQoL") end
 	local db = FlareDB()
 	local tweaks = db and type(db.profile) == "table" and db.profile.tweaks
 	if extra["flare:text"] == nil or type(tweaks) ~= "table" then return end
@@ -1250,20 +1246,12 @@ ns.TestKit.Define({
 			local db = FlareDB()
 			local tweaks = db and type(db.profile) == "table" and db.profile.tweaks
 			if not ns.AddonUp("FlareUI") or type(tweaks) ~= "table" then return r:Fail("FlareUI isn't loaded") end
-			-- (Our Quality of Life part too, left out on the test's character: the
-			-- quiet step's option is in it, and reads off without it.)
-			local running, qol = _G.FlareUI_ScrollingText_damage ~= nil, ns.ModuleLoaded("qol")
-			r:Log(("FlareUI's text running %s, our Quality of Life loaded %s"):format(tostring(running), tostring(qol)))
-			if running and qol then return end
-			if not running then
-				r:Keep("flare:text", tweaks.scrollingText)
-				r:Keep("flare:tweaks", tweaks.enabled)
-				tweaks.scrollingText, tweaks.enabled = true, true
-			end
-			if not qol then
-				r:Keep("loadQoL", CinematicDB.loadQoL)
-				CinematicDB.loadQoL = true
-			end
+			local running = _G.FlareUI_ScrollingText_damage ~= nil
+			r:Log("FlareUI's text running " .. tostring(running))
+			if running then return end
+			r:Keep("flare:text", tweaks.scrollingText)
+			r:Keep("flare:tweaks", tweaks.enabled)
+			tweaks.scrollingText, tweaks.enabled = true, true
 			r:WaitFor("Reload, to start FlareUI's scrolling combat text",
 				{ check = function() return false end, buttons = { { kind = "reload" } } })
 		end },
@@ -1284,7 +1272,6 @@ ns.TestKit.Define({
 			if not row then return r:Fail("no Combat text on you row for FlareUI") end
 			r:Keep("flare:pick", (ns.GetDB().conflictPicks or {})[row.id])
 			r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() and true or false)
-			r:Set("hideCombatText", false)
 			r:Set("styleGeneral", true)
 			r:Set("selfTextStyle", true)
 			r:Set("selfTextBy", "ours")
@@ -1351,44 +1338,6 @@ ns.TestKit.Define({
 			r:Sleep(0.5)
 			State("Theirs again")
 			r:Verdict(game and not ns.Flag(game:IsShown()) and Boxes(1), "Theirs again: FlareUI's boxes up, the game's frame hidden again")
-		end },
-		-- Hide combat text out of combat, CineMode on, no fight: FlareUI's text
-		-- asks the same game setting, so it goes quiet too. (Run q0129 gave up
-		-- after 30 s: the Calm Timer is 60 to start with, and the option is in
-		-- our Quality of Life part, left out there, under a page switch off to
-		-- start with. All set by the test now, its gates logged.)
-		{ key = "quiet", title = "Hide combat text out of combat with FlareUI's text (hands off)", run = function(r)
-			local live = _G.FlareUI and _G.FlareUI.ScrollingText and _G.FlareUI.ScrollingText.Live
-			if type(live) ~= "function" or not _G.FlareUI_ScrollingText_damage then
-				return r:Fail("FlareUI's scrolling combat text isn't running")
-			end
-			if not ns.ModuleLoaded("qol") then return r:Fail("our Quality of Life part isn't loaded: the option can't work") end
-			if InCombatLockdown() then
-				r:WaitFor("Leave the fight. It goes on by itself.", { events = { "PLAYER_REGEN_ENABLED" } })
-			end
-			r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() and true or false)
-			local function Gates(label)
-				r:Log(("%s: CineMode %s, option reads %s, just after a fight %s, floating text %s, FlareUI's live %s"):format(
-					label, tostring(ns.IsCineModeOn()), tostring(ns.Setting("hideCombatText")),
-					tostring(ns.FightLingering and ns.FightLingering()),
-					tostring(C_CVar.GetCVar("enableFloatingCombatText")), tostring(live())))
-			end
-			r:Set("calmTime", 1)
-			r:Set("hideCombatText", false)
-			if not ns.IsCineModeOn() then Cinematic_ToggleCineMode() end
-			r:Sleep(2)
-			Gates("unticked")
-			r:Verdict(live() and true or false, "unticked: FlareUI's text is on in CineMode")
-			r:Set("hideCombatText", true)
-			local giveUp = GetTime() + 10
-			r:WaitFor("CineMode on: the combat text switches off.", { handsOff = true, seconds = 10,
-				check = function() return C_CVar.GetCVar("enableFloatingCombatText") == "0" or GetTime() > giveUp or nil end })
-			Gates("ticked")
-			r:Verdict(not live(), "Hide combat text out of combat: FlareUI's text is quiet too")
-			r:Set("hideCombatText", false)
-			r:Sleep(2)
-			Gates("unticked again")
-			r:Verdict(live() and true or false, "unticked again: FlareUI's text is back")
 		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			-- (FlareUI's own text setting back now: after the Reload it isn't loaded.)

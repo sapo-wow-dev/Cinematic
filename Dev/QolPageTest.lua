@@ -6,7 +6,7 @@
 --   kept    what the update made of your own settings: logged, nothing old left
 --   row     Settings: its row above "+ More", no line for it in the left list; off and on again at once, no box
 --   page    every line opened: words whole, nothing over anything, the page seen; a shot of each
---   works   the helpers' own switches: the Reload button, the XP bar's words, the drag strips come and go at once
+--   works   the helpers' own switches: the XP bar's words, the drag strips come and go at once
 --   map     the Keyboard Map's view, its lines, "Open the map"
 --   wheels  the list and the ring; each wheel opened with what's on it; one of yours made, named and deleted; Wheels off:
 --           no wheel's key does anything
@@ -16,7 +16,7 @@
 local _, ns = ...
 
 local HELPERS = { "dragEquipCharacter", "talentLink", "talentCalc", "ahDressUp", "centerPanels", "centerPanelsMiddle", "dragPanels", "chatCopyButton",
-	"chatHistory", "chatHistoryTime", "chatKeepTab", "loginZoom", "reloadButton", "reloadKeepWindows", "addonListAll", "xpLeft", "hideCombatText" }
+	"chatHistory", "chatHistoryTime", "chatKeepTab", "loginZoom", "reloadKeepWindows", "addonListAll", "xpLeft" }
 local SWITCHES = { "handleFishing", "handleHunter", "handleDruid", "keyboardMap", "wheelsOn" }
 local WHEELS = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }
 
@@ -87,7 +87,7 @@ ns.TestKit.Define({
 	title = "Quality of Life, one page",
 	about = "Settings' Quality of Life row, its page, the Keyboard Map and Wheels: opened, pressed, put back. Nothing to do",
 	gamepad = false,
-	settings = { "loadQoL", "handleFishing", "handleHunter", "handleDruid", "keyboardMap", "wheelsOn", "wheelMasterOn" },
+	settings = { "loadQoL", "xpLeft", "handleFishing", "handleHunter", "handleDruid", "keyboardMap", "wheelsOn", "wheelMasterOn" },
 	putBack = function()
 		if not InCombatLockdown() then
 			ns.SyncPart("qol") -- (off again if you had it off)
@@ -107,8 +107,8 @@ ns.TestKit.Define({
 		{ key = "late", title = "turned on with no reload", handsOff = true, run = function(r)
 			if _G.CinematicMarkerWheel ~= nil then return r:Abort("its code ran at login (step leave)") end
 			if InCombatLockdown() then return r:Skip("in a fight") end
-			r:Set("reloadButton", true)
-			r:Verdict(not ns.ModuleLoaded("qol") and not ns.Setting("reloadButton"), "left out: its switches read off")
+			r:Set("xpLeft", true)
+			r:Verdict(not ns.ModuleLoaded("qol") and not ns.Setting("xpLeft"), "left out: its switches read off")
 			ns.OpenCineModeSettings()
 			r:Sleep(1)
 			local row = Views().home.P.helpers
@@ -124,8 +124,7 @@ ns.TestKit.Define({
 			local wheel = _G.CinematicMarkerWheel
 			r:Verdict(wheel and _G.CinematicMasterWheel and _G.CinematicMenuWheel and _G.CinematicCustomWheel8 and true or false, "every wheel made")
 			r:Verdict(wheel and math.abs(wheel:GetScale() - UIParent:GetEffectiveScale()) < 0.001, "at the UI's scale, as login does it")
-			local b = _G.CinematicReloadButton
-			r:Verdict(b and ns.Flag(b:IsShown()), "the Reload button up")
+			r:Verdict(ns.Setting("xpLeft") == true, "its switches read on")
 			r:Shot("Settings, Quality of Life just turned on", { behind = _G.SettingsPanel })
 		end },
 		{ key = "kept", title = "your settings after the update", handsOff = true, run = function(r)
@@ -154,7 +153,7 @@ ns.TestKit.Define({
 			local row = views and views.home.P.helpers
 			if not (row and ns.Flag(row:IsVisible())) then return r:Fail("no Quality of Life row on Settings") end
 			r:Verdict(row.switch.On() and row.chev:IsShown() and not row.button, "on: its arrow, no Reload")
-			r:Set("reloadButton", true)
+			r:Set("xpLeft", true)
 			r:Sleep(1.6)
 			r:Verdict(not (ns.TestLineCategory and ns.TestLineCategory("Quality of life")), "no line for it in the left list")
 			Look(r, "Settings")
@@ -162,15 +161,14 @@ ns.TestKit.Define({
 			ns.AskModulesReload = function() asked = asked + 1 end -- (no box over the shot; nothing reloads)
 			Click(r, row.switch)
 			r:Sleep(1.6)
-			local b = _G.CinematicReloadButton
 			r:Verdict(not row.switch.On() and not row.chev:IsShown() and asked == 0 and not ns.ModuleLoaded("qol")
-				and not ns.Flag(b:IsShown()) and _G.CinematicMarkerWheel:GetAttribute("cineoff"),
-				"off: no arrow, no reload asked, the Reload button gone, a wheel's key dead")
+				and not ns.Setting("xpLeft") and _G.CinematicMarkerWheel:GetAttribute("cineoff"),
+				"off: no arrow, no reload asked, its switches read off, a wheel's key dead")
 			Look(r, "Settings, Quality of Life turned off")
 			Click(r, row.switch)
 			ns.AskModulesReload = ask
 			r:Sleep(1.6)
-			r:Verdict(row.switch.On() and row.chev:IsShown() and asked == 0 and ns.ModuleLoaded("qol") and ns.Flag(b:IsShown()), "on again: as it was")
+			r:Verdict(row.switch.On() and row.chev:IsShown() and asked == 0 and ns.ModuleLoaded("qol") and ns.Setting("xpLeft") == true, "on again: as it was")
 			Click(r, row)
 			r:Verdict(views.qol:IsVisible(), "a click on it opens its page")
 			Painted(r, views.qol, "Quality of Life, just opened") -- (nothing refreshed first: that hid the white switches)
@@ -203,7 +201,7 @@ ns.TestKit.Define({
 		{ key = "works", title = "the switches work at once", handsOff = true, run = function(r)
 			if not ns.ModuleLoaded("qol") then return r:Skip("not loaded") end
 			Hold(r)
-			for _, key in ipairs({ "reloadButton", "xpLeft", "dragPanels" }) do r:Set(key, false) end
+			for _, key in ipairs({ "xpLeft", "dragPanels" }) do r:Set(key, false) end
 			local view, P = Open(r, "Quality Settings", "qol")
 			if not view then return end
 			local by = {}
@@ -212,11 +210,8 @@ ns.TestKit.Define({
 					if row.switch and row.switch.settingKey then by[row.switch.settingKey] = row.switch end
 				end
 			end)
-			local function Reload() local b = _G.CinematicReloadButton return b and ns.Flag(b:IsShown()) or false end
-			for _, on in ipairs({ true, false }) do
-				Click(r, by.reloadButton, 1.6)
-				r:Verdict(ns.db.reloadButton == on and Reload() == on, ("Reload button %s: %s"):format(on and "on" or "off", tostring(Reload())))
-			end
+			r:Verdict(by.reloadButton == nil and by.hideCombatText == nil and _G.CinematicReloadButton == nil,
+				"no Reload button nor Hide combat text (gone since 2026-12-28)")
 			for key, name in pairs({ xpLeft = "RefreshXpLeft", dragPanels = "RefreshPanelStrips" }) do
 				local was, ran = ns[name], 0
 				if was then
@@ -308,10 +303,10 @@ ns.TestKit.Define({
 			r:Verdict(#wrong == 0, "each opens its place: " .. (#wrong > 0 and table.concat(wrong, ", ") or "all"))
 			Hold(r)
 			r:Set("kbKeySize", 60)
-			r:Set("reloadButton", true)
+			r:Set("xpLeft", true)
 			if not Open(r, "Keyboard Map", "map") then return end
 			StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, ns.settingsTab.Resets())
-			r:Verdict(ns.db.kbKeySize ~= 60 and ns.db.reloadButton == true, "Reset page on the Keyboard Map: its own settings only")
+			r:Verdict(ns.db.kbKeySize ~= 60 and ns.db.xpLeft == true, "Reset page on the Keyboard Map: its own settings only")
 			ns.TestKit.CloseSettings()
 		end },
 	},

@@ -76,7 +76,6 @@ local NAMES = {
 local PURPOSES = {
 	{ "^Names", "CineMode hides names", "handleNames" },
 	{ "^Plates off$", "Faded nameplates can't be clicked", "handlePlates" },
-	{ "^Combat text off$", "CineMode out of fights", "hideCombatText" },
 	{ "^Target circle off$", "CineMode hides the target circle", "row:targetcircle" },
 	{ "^Self highlight off$", "CineMode hides your self highlight", "row:selfhighlight" },
 	{ "^Duel plates$", "Duel Vision", "duelHideOthers" },

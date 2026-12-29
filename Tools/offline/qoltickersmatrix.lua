@@ -2,16 +2,15 @@
 -- fix card Tools/audits/2026-11-25-qol-tickers.md):
 --   python -I Tools/offline/run.py Tools/offline/qoltickersmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/qoltickersmatrix.lua forever --base <ref>
--- reload-key: the Reload button and key (QoL/Reload.lua). Show a Reload button
--- ticked or not, the Keybinds tab with the Reload key on
--- or off. After a second (the change seen), two more pass. Each cell: whether
--- the button shows, and how often the key's binding was read in those two
--- seconds (Forever: the key is ours there; retail has no key of ours).
+-- reload-key: the Reload key (QoL/Reload.lua), the Keybinds tab with it on or
+-- off. After a second (the change seen), two more pass. Each cell: whether the
+-- key's binding was read as the tab changed, and in those two seconds
+-- (Forever: the key is ours there; retail has no key of ours).
 -- conflict-holds: an Addon Conflicts row that hides a frame, its pick Theirs
 -- or Ours, its addon's version on or off. Each cell: whether its frame is
 -- held hidden, and whether the holds were looked at in two seconds.
--- The rule: no work while nothing can change: the button and key looked at
--- as their settings change, the holds only while a row can hold.
+-- The rule: no work while nothing can change: the key looked at as its
+-- setting changes, the holds only while a row can hold.
 local client = arg and arg[1] or "forever"
 local tickers = {}
 local loaded = false
@@ -71,26 +70,26 @@ Matrix.Run({
 	name = client == "retail" and "reload-key-retail" or "reload-key", -- (no key of ours on retail)
 	fixed = { client = client },
 	dims = {
-		{ "tick", { "on", "off" } },
 		{ "keytab", { "on", "off" } },
 	},
 	cell = function(c)
 		local tabKey = ns.KeybindTabKey and ns.KeybindTabKey("CINEMATIC_RELOAD")
-		db.handleQuality = true -- (v2.1.78's page switch, off to start with there: for a diff against that code; nothing reads it now.)
-		db.reloadButton = c.tick == "on"
-		if tabKey then db[tabKey] = c.keytab == "on" end
+		if tabKey then db[tabKey] = c.keytab ~= "on" end -- (the other way first, so each cell is a change)
 		Second()
+		if tabKey then db[tabKey] = c.keytab == "on" end
+		bindingReads = 0
+		Second()
+		local seen = bindingReads > 0
 		bindingReads = 0
 		Second()
 		Second()
-		local shown = _G.CinematicReloadButton and _G.CinematicReloadButton:IsShown()
-		local out = ("button=%s reads=%s"):format(shown and "shown" or "hidden", bindingReads > 0 and "yes" or "no")
+		local out = ("seen=%s reads=%s"):format(seen and "yes" or "no", bindingReads > 0 and "yes" or "no")
 		if tabKey then db[tabKey] = true end
 		return out
 	end,
-	pins = {
-		{ "", "button=hidden reads=no" },
-		{ "tick=on", "button=shown reads=no" },
+	pins = client == "retail" and { { "", "seen=no reads=no" } } or {
+		{ "keytab=on", "seen=yes reads=no" },
+		{ "keytab=off", "seen=no reads=no" }, -- (off: the keys let go, no binding to read)
 	},
 })
 Matrix.Run({
