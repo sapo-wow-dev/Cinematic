@@ -351,6 +351,7 @@ Known: the target's places are yours flipped to a point (Honor's stand-ins); Set
 | Q163 | None while the stand-in is up: exactly the plain one again? | forever | YES | q8cff |
 | Q164 | "Replace Player Frame Portraits" on another player: target, target of target, party? | both | offline YES; needs another player in game | - |
 | Q165 | The plain stand-in (None, the released addon): your class icon with the option on, your face with it off, at once? | forever | YES, at once both ways | q8cff |
+| Q166 | Q157's answer by the user: no window at either end (2026-12-29, "the real game doesnt even have a box"). The arrows easy to read on the plain leather, no trace of the window left or right? | forever | YES, both | q0d77 |
 
 Q129 texts too big -> the two SetFont sizes in Draw; a box off -> Little() in ThemesTwoWarrior.lua. Q130 or Q131 emblem on something -> D's sizes in make_little_art.py. Q132 over 3 ms a frame -> made one a frame for a party.
 
@@ -412,6 +413,7 @@ Q115 off by a point -> WIDE. Q117 the target of target unreadable -> the hanging
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 50 (this session's 35) | 2026-12-29 | themestwo barend, forever (q0d77, level 44 druid, 3440x1440) | 3 pass, 0 fail, errors +0, both shots looked at. Q166 | Q154 (Retail) |
 | 49 (the portrait options, that session's 1st) | 2026-12-29 | themestwo iconsself, forever (q8cff, level 44 druid in Cat Form, 3440x1440) | 14 pass, 0 fail, errors +0, all 10 shots looked at. Q160 to Q163, Q165 | Q164: needs another player; a fight; Retail |
 | 48 (this session's 34) | 2026-12-29 | themestwo barend, forever (qd650, level 44 druid, 3440x1440) | 5 pass, 0 fail, errors +0, all 4 shots looked at. Q156, Q157, Q151 on this one | Retail; a bar off the screen's edge (here the screen cuts its foot, 8 points); a scaled bar |
 | 47 (this session's 33) | 2026-12-29 | themestwo druidmoves longnames, forever (q024a, level 25 shaman) | 9 pass, 0 fail, errors +0, all 7 shots looked at. Q152, Q153, Q155 | Q154 (Retail, the bar off the screen's edge); a target's buffs beside the four new ends |

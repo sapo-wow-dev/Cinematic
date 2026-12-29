@@ -263,8 +263,8 @@ def square(key, a, cx, cy):
 
 
 # The bar's end as a statue of its own, no plank (Media/kit/<class>-end.jpg, on its own layout: the bar's left edge at 1354, its bottom at 1211, 9.9 pixels
-# a point; two blue blocks stand for the buttons). CLAWS: from where to the right it is drawn narrower, and how much, so its claws end on the bar's border and
-# the page arrows' window has them in its middle.
+# a point; two blue blocks stand for the buttons). CLAWS: from where to the right it is drawn narrower, and how much, so its claws end on the bar's border.
+# No window for the page arrows: they lie on the dark leather, as on the game's griffin, and the right end is the same picture mirrored (the user, 2026-12-29).
 EDGE, FOOT, STEP, CLAWS = 1354, 1211, 7.6 * W / 1536, dict(demonhunter=(1312, .69))
 
 
