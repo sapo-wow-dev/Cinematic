@@ -95,4 +95,47 @@ Matrix.Run({
 	},
 })
 
+-- Its mouse turned off whole by another addon while ours has the clicks off (Controller Forever's Keyboard
+-- Mode over the game's bars it keeps at 0, B301): left off, unless it was given back since. still: a frame
+-- that took clicks with no mouse motion to start with gets them back as ever. back: the fight's start, or
+-- CineMode letting the frame up out of a fight.
+function Frame:EnableMouse(on) self:SetMouseClickEnabled(on) self.motion = on and true or false end
+local function Mouse(c)
+	ns.managed = {}
+	ns.clicksStuckSeen = nil
+	locked = false
+	local button = New(true, true)
+	button.motion = c.still == "no"
+	button.IsMouseMotionEnabled = function(self) return self.motion end
+	local frame = New(true, true)
+	frame.kids = { button }
+	local entry = { frame = frame, group = "bars", name = "T_bars", alpha = 0, dirtyTarget = 0 }
+	ns.managed[1] = entry
+	now = now + 1
+	ns.UpdateEntryClicks(entry, 0)
+	if c.mouse ~= "untouched" then button:EnableMouse(false) end
+	if c.mouse == "off, on again" then button:EnableMouse(true) end
+	if c.back == "fight" then
+		wow.Fire("PLAYER_REGEN_DISABLED")
+	else
+		entry.alpha, entry.dirtyTarget = 1, 1
+		ns.UpdateEntryClicks(entry, 1)
+	end
+	return button.clicks and "on" or "off"
+end
+Matrix.Run({
+	name = "clicksmouse",
+	fixed = { client = client },
+	dims = {
+		{ "mouse", { "untouched", "off", "off, on again" } },
+		{ "still", { "no", "yes" } },
+		{ "back", { "fight", "shown" } },
+	},
+	cell = Mouse,
+	pins = {
+		{ "", "on" },
+		{ "mouse=off still=no", "off" },
+	},
+})
+
 -- luacheck: pop

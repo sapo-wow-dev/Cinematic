@@ -2883,6 +2883,15 @@ local function FindClicks(frame, list, depth)
 	end
 end
 
+-- Its mouse turned off whole since we took its clicks (EnableMouse(false) takes the motion too, which we
+-- never touch): another addon's doing, left off. Controller Forever's Keyboard Mode does it to the game's
+-- bars it keeps at 0, and they took clicks, unseen, all fight (B301). One call a frame given back.
+local function MouseTaken(entry, frame)
+	local still = entry.clicksStill
+	return not (still and still[frame]) and frame.IsMouseMotionEnabled ~= nil
+		and not ns.Flag(frame:IsMouseMotionEnabled())
+end
+
 function ns.EntryClicksBack(entry)
 	local list = entry.clicksOff
 	if not list then return end
@@ -2898,7 +2907,7 @@ function ns.EntryClicksBack(entry)
 				if frame.IsProtected and frame:IsProtected() then
 					stuck = stuck + 1
 					list[stuck] = frame
-				else
+				elseif not MouseTaken(entry, frame) then
 					frame:SetMouseClickEnabled(true)
 				end
 			end
@@ -2920,7 +2929,7 @@ function ns.EntryClicksBack(entry)
 	entry.clicksOff = nil
 	for i = 1, #list do
 		local frame = list[i]
-		if ns.Reachable(frame) then frame:SetMouseClickEnabled(true) end
+		if ns.Reachable(frame) and not MouseTaken(entry, frame) then frame:SetMouseClickEnabled(true) end
 	end
 end
 
@@ -3011,11 +3020,17 @@ function ns.UpdateEntryClicks(entry, alpha)
 	end
 	-- (Only the ones taking clicks now are turned off, and so given back:
 	-- one the game turned off itself stays as it set it, still kept.)
+	-- (clicksStill: the few that take clicks with no motion to start with, MouseTaken. Hardly ever made.)
 	local off = wipe(entry.clicksList or {})
 	entry.clicksList = off
+	if entry.clicksStill then wipe(entry.clicksStill) end
 	for i = 1, #known do
 		local frame = known[i]
 		if ns.Reachable(frame) and ns.Flag(frame:IsMouseClickEnabled()) then
+			if frame.IsMouseMotionEnabled and not ns.Flag(frame:IsMouseMotionEnabled()) then
+				entry.clicksStill = entry.clicksStill or {}
+				entry.clicksStill[frame] = true
+			end
 			frame:SetMouseClickEnabled(false)
 			off[#off + 1] = frame
 		end
