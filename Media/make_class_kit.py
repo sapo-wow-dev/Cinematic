@@ -175,6 +175,40 @@ def straight(a):
     return np.dstack([np.clip(a[..., :3] / np.maximum(a[..., 3:], 1 / 255), 0, 1), np.clip(a[..., 3], 0, 1)])
 
 
+def harder(pic, px, plate):
+    """pic: the Shaman's finished target frame, straight; px: its pixels to one of the screen's; plate: the level's ground, left alone. -> painted over
+    to match the player frame (the user, 2026-12-29: "Add the whole frame"): a dark outline, bright edges on the stone, a wider and hotter crack."""
+    def rough(n, s):
+        return nd.gaussian_filter(n.astype(np.float32), s)[..., None]
+    o, al = pic[..., :3], pic[..., 3].astype(np.float32)
+    t = tune(np.dstack([o * al[..., None], al]).astype(np.float32), px)
+    c = match(t[..., :3].astype(np.float32), al, px, 1.25, .55, .30) / np.maximum(al, .02)[..., None]
+    # The copper keeps its own orange: only its light and shadow are harder.
+    y0, y1 = ((n @ np.array([.3, .59, .11]))[..., None] for n in (o, c))
+    metal = rough(np.clip(((o.max(2) - o.min(2)) / np.maximum(o.max(2), .02) - .42) * 6, 0, 1) * (o.max(2) > .12), .6)
+    c = c * (1 - metal) + np.clip(o * np.array([1.06, .96, .86]) * np.minimum(y1 * .72 + y0 * .28, .6) / np.maximum(y0, .04), 0, 1) * metal
+    # As bright as it was (the user, 2026-12-29: "a lot darker than before"): each place's own light put back, but for the thin outline.
+    def near(n):
+        return rough(n[..., 0] * al, 3 * px) / np.maximum(rough(al, 3 * px), .05)
+    c = c * (1 - .6 * (1 - metal)) + o * .6 * (1 - metal)       # (the stone's own middle grays: hard light alone left it near black)
+    y1 = (c @ np.array([.3, .59, .11]))[..., None]
+    c = np.clip(c * np.clip(near(y0) / np.maximum(near(y1), .02), 1, 2) * 1.08, 0, 1)
+    v, u = np.mgrid[:al.shape[0], :al.shape[1]]
+    strip = rough((u > 222) & (u < 852) & (v > 82) & (v < 134) & (y0[..., 0] < .2), .5 * px)      # (the name's strip: its own dark)
+    c = c * (1 - strip) + o * strip
+    c = np.where(plate[..., None], o, c)
+    # The crack: wider, yellow in its middle, its light on the stone.
+    red = o[..., 0] - o[..., 2]
+    hot = ((o[..., 0] > .72) & (red > .5) & (o[..., 1] < .62) & (al > .9)).astype(np.float32)
+    lab, n = nd.label(nd.binary_dilation(hot > 0, iterations=2))
+    hot *= (nd.sum(hot, lab, range(n + 1))[lab] > 60) & (rough(red > .62, 2)[..., 0] > .25)
+    c = c + np.clip(rough(hot, 2.6 * px) * 2.6, 0, .75) * np.array([.55, .2, .03])
+    for soft, much, less, color in ((.45, 1.9, 0, (1, .45, .06)), (.4, 3.4, 1.1, (1, .9, .4))):
+        m = np.clip(rough(hot, soft * px) * much - less, 0, 1)
+        c = c * (1 - m) + np.array(color) * m
+    return np.dstack([np.clip(c, 0, 1), al])
+
+
 def target(key, a, title):
     import make_class_art as A
     pic = straight(a)
@@ -195,8 +229,10 @@ def target(key, a, title):
     A.bevel(pic, hole)
     box = tight(pic)
     wide = (nd.distance_transform_edt(~(hole['health'] | hole['power'] | hole['face'])) < 4).astype(np.float32)
-    A.tga(pic, (512, 256), title + 'TargetSmall', box, 40)
-    A.tga(pic, (256, 128), title + 'TargetTiny', box, 70)
+    if key == 'shaman':
+        pic = harder(pic, (box[2] - box[0]) / 270, np.hypot(u - PAD - 1025, v + 45 - 406) < 54)
+    A.tga(pic, (512, 256), title + 'TargetSmall', box, 0 if key == 'shaman' else 40)      # (the Shaman's is hard enough as it is)
+    A.tga(pic, (256, 128), title + 'TargetTiny', box, 30 if key == 'shaman' else 70)
     A.tga(np.dstack([wide] * 4), (512, 256), title + 'TargetHoles', box)
 
     def X(x):
