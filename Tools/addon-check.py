@@ -112,7 +112,12 @@ SINCE = {
                    # v2.2.7, by v2.5.3. Neither in retail's leftover 1.9.5.)
                    "DaylightUIProcs": "1.16", "DaylightUIProcsAuras": "2.2.8",
                    # (Its battleground timers: 2.7 by its options page's "since".)
-                   "DaylightUIBgTimers": "2.7"},
+                   "DaylightUIBgTimers": "2.7",
+                   # (After v3.0.4, the check's baseline till then, by v3.4: the exact versions not
+                   # known. The boss holder and timeline are named through a variable: could be earlier.)
+                   "DaylightUIHealerMana": "3.0.5", "DaylightUIBattleRes": "3.0.5",
+                   "DaylightUIBossWarnings": "3.0.5", "DaylightUIBossTimeline": "3.0.5",
+                   "DaylightUIBossHolder": "3.0.5"},
 }
 
 

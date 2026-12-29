@@ -30,12 +30,13 @@ local WANT = {
 	{ "InfoPanel", "threat.at", "free" },
 	{ "Quests", "nav.marker", true },
 	{ "Quests", "nav.arrow", true },
+	{ "UnitFrames", "healerMana.enabled", true },
 }
 -- Its test mode's parts whose samples our rows cover (its tick box can hide them).
 -- (procs, 2.5: its proc alerts' test flare, the proc its Alerts page has
 -- picked, else the character's first: no click needed, Procs/Options.lua.)
 local PARTS = { "flight", "loot", "questprogress", "meter", "threat", "buffreminder", "party", "datatexts", "procs",
-	"bgtimers" }
+	"bgtimers", "healermana" }
 
 -- A module that's up, or nil (each is its own addon, and can be off).
 local function Module(name)
@@ -224,6 +225,71 @@ ns.TestKit.DefineAddonReady("DaylightUI", {
 	},
 })
 
+-- One of its settings set (its saved table; a fade is read again within a second),
+-- kept to put back: PutItsBack.
+local function SetItsFade(r, name, path, mode)
+	local db = Module(name) and Module(name).db
+	if not db then return false end
+	local key = "dl:set:" .. name .. ":" .. path
+	if not r.dlKept then r.dlKept = {} end
+	if not r.dlKept[key] then
+		r.dlKept[key] = true
+		r:Keep(key, Get(db, path))
+	end
+	local ok = Put(db, path, mode)
+	Refresh(name, path)
+	return ok
+end
+
+-- Waits for a fade to be done (up: at full, else gone), then says how long it
+-- took and whether that was in time: our own fade time and a second over. A
+-- fixed wait shorter than the player's fade time failed good rows (q1935).
+-- Late: where it was each quarter second, with our level, the alpha the addon
+-- set, and whether we let the frame be (">30 a second", Conflicts.lua).
+local function Faded(r, frame, up)
+	local limit = (up and ns.FadeInTime() or ns.FadeOutTime()) + 1
+	local entry
+	for _, each in ipairs(ns.managed) do
+		if each.frame == frame then entry = each end
+	end
+	local function Plain(value)
+		if issecretvalue and issecretvalue(value) then return "secret" end
+		return type(value) == "number" and ("%.2f"):format(value) or tostring(value)
+	end
+	local start, nextLine, trace = GetTime(), 0, {}
+	while true do
+		local alpha, took = frame:GetEffectiveAlpha(), GetTime() - start
+		local plain = not (issecretvalue and issecretvalue(alpha)) and alpha or nil
+		local there = plain and (up and plain > 0.95 or not up and plain < 0.05)
+		if took >= nextLine then
+			nextLine = nextLine + 0.25
+			trace[#trace + 1] = ("%.2fs %s (ours %s, its %s%s)"):format(took, Plain(alpha), Plain(entry and entry.alpha),
+				Plain(entry and entry.baseAlpha), entry and entry.backoff and ", let be" or "")
+		end
+		if there or took > limit + 2 then
+			local inTime = there and took <= limit
+			if not inTime then r:Log("late: " .. table.concat(trace, "; ")) end
+			return inTime, ("%s after %.1f s of %.1f"):format(Plain(alpha), took, limit)
+		end
+		r:Sleep(0.05)
+	end
+end
+
+-- What SetItsFade kept, back as it was (a test's putBack); what it put back goes in said.
+local function PutItsBack(extra, said)
+	for key, old in pairs(extra) do
+		local name, path
+		if type(key) == "string" then name, path = key:match("^dl:set:([^:]+):(.+)$") end
+		local t = name and ModuleTable(name)
+		if t then
+			if old == "<nil>" then old = nil end
+			Put(t, path, old)
+			Refresh(name, path)
+			said[#said + 1] = name .. " " .. path
+		end
+	end
+end
+
 -- /cine debug dlprocs (dev copy only): DaylightUI 2.5's proc alerts with
 -- Shoulder Cam's Frames follow you (the user, 2026-12-01: they stand in for
 -- the game's spell alerts, as SpellActivationOverlay's do). Its holder,
@@ -236,6 +302,10 @@ ns.TestKit.DefineAddonReady("DaylightUI", {
 --              back where it was
 --   timers     its battleground timers (2.7, off till asked for) on its own
 --              sample: up on Always, gone with their row, back with it
+--   healers    (3.4, bug B307) its healer mana list, off till asked for, on its
+--              own sample: the same with its own row
+--   piece      its player power bar standing on its own with a fade of its own:
+--              goes and comes with the Player frame row, its own fade still works
 -- Into CinematicDB.dlProcsTestLog.
 local function Holder() return rawget(_G, "DaylightUIProcs") end
 local function Auras() return rawget(_G, "DaylightUIProcsAuras") end
@@ -270,7 +340,8 @@ ns.TestKit.Define({
 	name = "dlprocs",
 	key = "dlProcsTest",
 	title = "DaylightUI proc alerts",
-	about = "its proc alerts (and their aura layer) slide with Shoulder Cam's Spell alerts pick",
+	about = "its proc alerts (and their aura layer) slide with Shoulder Cam's Spell alerts pick; its timers,"
+		.. " healer mana and power bar fade with their rows",
 	gamepad = false,
 	settings = { "shoulderCam", "shoulderCamFrames", "shoulderCamFollowSpellAlerts",
 		"shoulderCamFollowSpellAlertsHeight", "shoulderCamFramesHeight" },
@@ -284,10 +355,24 @@ ns.TestKit.Define({
 			pcall(dui.SetTestMode, false)
 			said[#said + 1] = "DaylightUI test mode off"
 		end
+		PutItsBack(extra, said)
+		if extra.dlHiddenHealers and HiddenParts() then HiddenParts().healermana = true end
 		-- (The timers step: its row, and DaylightUI's own setting.)
 		local function Was(key)
 			if extra[key] == "<nil>" then return nil end
 			return extra[key]
+		end
+		if extra.dlPieceForce ~= nil then
+			ns.db.frameForce.player = Was("dlPieceForce")
+			ns.RefreshFrameForce()
+			said[#said + 1] = "the Player frame row as it was"
+		end
+		if extra.dlHmFades ~= nil then
+			ns.db.frameForce["addon:dlHealerMana"] = Was("dlHmForce")
+			ns.RefreshFrameForce()
+			ns.db.addonFrames.dlHealerMana = Was("dlHmFades")
+			if not ns.IsAddonFramesOn("dlHealerMana") then ns.RemoveGroupFrames("addon:dlHealerMana") end
+			said[#said + 1] = "the healer mana row as it was"
 		end
 		if extra.dlBgFades ~= nil then
 			ns.db.frameForce["addon:dlBgTimers"] = Was("dlBgForce")
@@ -461,6 +546,114 @@ ns.TestKit.Define({
 			mod.db.bgTimers = was
 			Refresh("QoL", "bgTimers")
 		end },
+		-- Its healer mana list (dlHealerMana) on its own sample, as the timers.
+		{ key = "healers", title = "its healer mana list fades with its own row (hands off)", seconds = 12, run = function(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return end
+			if not Module("UnitFrames") then return r:Fail("DaylightUI's unit frames aren't up") end
+			r:Log(("row as it stands: fades %s (saved %s)"):format(tostring(ns.IsAddonFramesOn("dlHealerMana")),
+				tostring(ns.db.addonFrames.dlHealerMana)))
+			r:Keep("dlHmFades", ns.db.addonFrames.dlHealerMana)
+			r:Keep("dlHmForce", ns.db.frameForce["addon:dlHealerMana"])
+			-- (Its sample is made as its test mode comes on: off first.)
+			if DUI().testMode == true then pcall(DUI().SetTestMode, false) end
+			SetItsFade(r, "UnitFrames", "healerMana.enabled", true)
+			local hidden = HiddenParts()
+			if hidden and hidden.healermana then
+				r:Keep("dlHiddenHealers", true)
+				hidden.healermana = nil
+			end
+			TestFlare(r)
+			r:Sleep(1)
+			local list = rawget(_G, "DaylightUIHealerMana")
+			local rows = 0
+			for _, row in ipairs(list and { list:GetChildren() } or {}) do
+				if ns.Flag(row:IsShown()) then rows = rows + 1 end
+			end
+			if rows == 0 then
+				return r:Fail(("its sample didn't show: list made %s, test mode %s"):format(tostring(list ~= nil),
+					tostring(DUI().testMode)))
+			end
+			local function Alpha()
+				local alpha = list:GetEffectiveAlpha()
+				return not (issecretvalue and issecretvalue(alpha)) and alpha or nil
+			end
+			local function Force(state)
+				ns.db.frameForce["addon:dlHealerMana"] = state
+				if ns.db.frameForceAt then ns.db.frameForceAt["addon:dlHealerMana"] = state and GetTime() or nil end
+				ns.RefreshFrameForce()
+			end
+			ns.SetAddonFramesOn("dlHealerMana", false)
+			local up, how = Faded(r, list, true)
+			r:Verdict(up and not ns.IsFaded(list), ("on Always: up, not faded by us (%s, %d healers)"):format(how, rows))
+			r:Shot("DaylightUI healer mana up", { behind = list })
+			ns.SetAddonFramesOn("dlHealerMana", true)
+			Force("hide")
+			local gone, goneHow = Faded(r, list, false)
+			-- (Its fade engine paints a resting area again each second.)
+			local most, till = 0, GetTime() + 2.5
+			while GetTime() < till do
+				most = math.max(most, Alpha() or 1)
+				r:Sleep(0.05)
+			end
+			r:Verdict(ns.IsFaded(list) and gone and most < 0.05, ("its row hidden: gone (%s), and stays gone (most %.2f)"):format(
+				goneHow, most))
+			r:Shot("DaylightUI healer mana hidden by its row")
+			Force("show")
+			local back, backHow = Faded(r, list, true)
+			r:Verdict(back, ("its row shown: back (%s)"):format(backHow))
+			Force(nil)
+			pcall(DUI().SetTestMode, false)
+		end },
+		-- A piece of a unit frame with a fade of its own (its power bar, which
+		-- every class has; a class resource leaves the same way). On at login is
+		-- Tools/offline/daylightuiown.lua's.
+		{ key = "piece", title = "its power bar with its own fade goes with the Player frame row (hands off)", seconds = 20,
+			run = function(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return end
+			if not Module("UnitFrames") then return r:Fail("DaylightUI's unit frames aren't up") end
+			-- (Its test mode holds its areas at full.)
+			if DUI().testMode == true then pcall(DUI().SetTestMode, false) end
+			r:Keep("dlPieceForce", ns.db.frameForce.player)
+			SetItsFade(r, "UnitFrames", "player.powerFade.mode", "never")
+			SetItsFade(r, "UnitFrames", "player.powerOwnFade", true)
+			SetItsFade(r, "UnitFrames", "player.powerAt", "free")
+			r:Sleep(2)
+			local bar, scans = rawget(_G, "DaylightUIPowerBar_player"), ns.DaylightUIScans
+			if not (bar and ns.Flag(bar:IsShown())) then return r:Fail("its power bar didn't stand on its own") end
+			local area = scans and scans.list["UnitFrames.power.player"]
+			local ok, list = pcall(area or error)
+			r:Verdict(ok and type(list) == "table" and list[1] == bar, "it has a fade area of its own, and we know it")
+			local function Alpha()
+				local alpha = bar:GetEffectiveAlpha()
+				return not (issecretvalue and issecretvalue(alpha)) and alpha or nil
+			end
+			local function Force(state)
+				ns.db.frameForce.player = state
+				if ns.db.frameForceAt then ns.db.frameForceAt.player = state and GetTime() or nil end
+				ns.RefreshFrameForce()
+			end
+			Force("show")
+			local up, how = Faded(r, bar, true)
+			r:Verdict(ns.IsFaded(bar) and up, ("Player frame row shown: up (%s)"):format(how))
+			r:Shot("DaylightUI power bar on its own, up")
+			Force("hide")
+			local gone, goneHow = Faded(r, bar, false)
+			local most, till = 0, GetTime() + 2.5
+			while GetTime() < till do
+				most = math.max(most, Alpha() or 1)
+				r:Sleep(0.05)
+			end
+			r:Verdict(gone and most < 0.05, ("Player frame row hidden: gone (%s), and stays gone (most %.2f)"):format(goneHow, most))
+			r:Shot("DaylightUI power bar on its own, hidden")
+			Force("show")
+			local back, backHow = Faded(r, bar, true)
+			r:Verdict(back, ("Player frame row shown again: back (%s)"):format(backHow))
+			SetItsFade(r, "UnitFrames", "player.powerFade.mode", "always")
+			r:Sleep(7) -- (it waits 4.5 s, then takes 0.6 s)
+			local own = Alpha()
+			r:Verdict(own and own < 0.05, ("row shown, its own fade on: DaylightUI fades it (%s)"):format(tostring(own)))
+			Force(nil)
+		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.dlProcsSolo then return r:Log("solo wasn't set by this test") end
 			CinematicDB.dlProcsSolo = nil
@@ -527,21 +720,6 @@ local function ItsFade(key)
 	return ok and ("its fade %s to %s"):format(Two(now), Two(goal)) or "its fade can't be read"
 end
 
--- One of its fades set (its saved table; it reads it again within a second).
-local function SetItsFade(r, name, path, mode)
-	local db = Module(name) and Module(name).db
-	if not db then return false end
-	local key = "dl:set:" .. name .. ":" .. path
-	if not r.dlKept then r.dlKept = {} end
-	if not r.dlKept[key] then
-		r.dlKept[key] = true
-		r:Keep(key, Get(db, path))
-	end
-	local ok = Put(db, path, mode)
-	Refresh(name, path)
-	return ok
-end
-
 local CDM_ROWS = { "cooldowns", "cooldownsutility", "cooldownsbuffs", "cooldownsbars" }
 local CDM_VIEWERS = { "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer" }
 
@@ -593,17 +771,7 @@ ns.TestKit.Define({
 	end,
 	putBack = function(extra)
 		local said = {}
-		for key, old in pairs(extra) do
-			local name, path
-			if type(key) == "string" then name, path = key:match("^dl:set:([^:]+):(.+)$") end
-			local t = name and ModuleTable(name)
-			if t then
-				if old == "<nil>" then old = nil end
-				Put(t, path, old)
-				Refresh(name, path)
-				said[#said + 1] = name .. " " .. path
-			end
-		end
+		PutItsBack(extra, said)
 		if extra.dlBubbleCVar then
 			pcall(SetCVar, "chatBubbles", extra.dlBubbleCVar)
 			said[#said + 1] = "chatBubbles " .. tostring(extra.dlBubbleCVar)

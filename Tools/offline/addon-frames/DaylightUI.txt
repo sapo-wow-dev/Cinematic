@@ -106,8 +106,9 @@ DaylightUIPluginParked the hidden parent it puts replaced game frames under: nev
 DaylightUIPadBars the full-screen, mouse-off holder of its gamepad action bar copies, which stand in for the game's gamepad bars (PadBars.lua:350); not yet checked in game for how our fades treat those copies
 DaylightUIPadClicks an art-less secure click holder over UIParent (DaylightUI_ActionBars/PadClicks.lua:119): nothing to fade; checked against v3.0.4, source read 2026-12-22
 
-# v3.4, 2026-12-29 (read in its code, not run). Its healer mana, boss warnings and battle res icon are not
-# here: on the screen and not covered yet, on the bug list.
+# v3.4, 2026-12-29 (read in its code). This check can't see two frames named through a variable, both
+# with rows of their own: DaylightUIBossTimeline (DaylightUI/BossTimeline.lua:97, 672) and
+# DaylightUIBossHolder (DaylightUI_UnitFrames/Stacks.lua:55, Boss.lua:30).
 DaylightUIPadCollectionBind a button a gamepad key clicks in the collections journal, no size or art: draws nothing (DaylightUI/Pad.lua:1167)
 DaylightUISwap* a button a gamepad key clicks to swap to its window, no size or art: draws nothing (DaylightUI/Windows/Swap.lua:89)
-DaylightUIResource_* a resource row's holder, one of the player frame's pieces: in the player's fade area, UnitFrames.player (DaylightUI_UnitFrames/Resources.lua:178); not checked with the row's own fade on
+DaylightUIResource_* a resource row's holder, one of the player frame's pieces: in the player's fade area, UnitFrames.player (DaylightUI_UnitFrames/Resources.lua:178), or with its own fade on in UnitFrames.res.<id>, which takes the player's row too (Support PieceSpot)

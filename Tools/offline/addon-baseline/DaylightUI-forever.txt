@@ -1,10 +1,14 @@
-# version 3.0.4
+# version 3.4
+EnableMouse(false or a variable) in DaylightUI/Achievements/Rows.lua
 EnableMouse(false or a variable) in DaylightUI/Book/Fight.lua
+EnableMouse(false or a variable) in DaylightUI/Book/Groups.lua
 EnableMouse(false or a variable) in DaylightUI/Character/List.lua
 EnableMouse(false or a variable) in DaylightUI/Character/Slots.lua
 EnableMouse(false or a variable) in DaylightUI/Fade.lua
+EnableMouse(false or a variable) in DaylightUI/GameMovers.lua
 EnableMouse(false or a variable) in DaylightUI/Guild/Card.lua
 EnableMouse(false or a variable) in DaylightUI/InstallerCards.lua
+EnableMouse(false or a variable) in DaylightUI/Lfg/Retail/Applicants.lua
 EnableMouse(false or a variable) in DaylightUI/Motion.lua
 EnableMouse(false or a variable) in DaylightUI/Movers.lua
 EnableMouse(false or a variable) in DaylightUI/Options/SampleStrip.lua
@@ -64,6 +68,7 @@ EnableMouse(false or a variable) in DaylightUI_Quests/Look.lua
 EnableMouse(false or a variable) in DaylightUI_Quests/Nav.lua
 EnableMouse(false or a variable) in DaylightUI_Quests/Progress.lua
 EnableMouse(false or a variable) in DaylightUI_Quests/Rows.lua
+EnableMouse(false or a variable) in DaylightUI_Quests/Scenario.lua
 EnableMouse(false or a variable) in DaylightUI_Quests/Tracker.lua
 EnableMouse(false or a variable) in DaylightUI_Skins/Kit.lua
 EnableMouse(false or a variable) in DaylightUI_Skins/MapPins.lua
@@ -74,30 +79,39 @@ EnableMouse(false or a variable) in DaylightUI_Skins/Packs/LossOfControl.lua
 EnableMouse(false or a variable) in DaylightUI_Skins/Packs/Social.lua
 EnableMouse(false or a variable) in DaylightUI_Skins/Packs/Spells.lua
 EnableMouse(false or a variable) in DaylightUI_Skins/Packs/System.lua
+EnableMouse(false or a variable) in DaylightUI_Skins/Packs/TalkingHead.lua
 EnableMouse(false or a variable) in DaylightUI_Skins/Rolls/Stack.lua
 EnableMouse(false or a variable) in DaylightUI_Tooltip/Ghost.lua
 EnableMouse(false or a variable) in DaylightUI_Tooltip/Rich/Design.lua
 EnableMouse(false or a variable) in DaylightUI_Tooltip/Rich/Panel.lua
 EnableMouse(false or a variable) in DaylightUI_Tooltip/Rich/Pill.lua
+EnableMouse(false or a variable) in DaylightUI_UnitFrames/ArenaParts.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/Arrive.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/Auras.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/Blizzard.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/GroupParts.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/GroupPrivate.lua
-EnableMouse(false or a variable) in DaylightUI_UnitFrames/IconGallery.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/Indicators.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/PageSample.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/PartyPets.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/PartyTargets.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/Personal.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/PowerBar.lua
+EnableMouse(false or a variable) in DaylightUI_UnitFrames/Resources.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/Sample.lua
 EnableMouse(false or a variable) in DaylightUI_UnitFrames/Socket.lua
+EnableMouse(false or a variable) in DaylightUI_UnitFrames/TileInfo.lua
 SetAlpha hook in DaylightUI_ActionBars/PadBars.lua
 SetAlpha hook in DaylightUI_InfoPanel/Panel.lua
 SetAlpha hook in DaylightUI_Tooltip/Rich/Rich.lua
+SetAlphaFromBoolean (secret alpha) in DaylightUI/BossWarnings.lua
+SetAlphaFromBoolean (secret alpha) in DaylightUI/CastTarget.lua
+SetAlphaFromBoolean (secret alpha) in DaylightUI/Interrupt.lua
+SetAlphaFromBoolean (secret alpha) in DaylightUI/ResourceKinds.lua
 SetAlphaFromBoolean (secret alpha) in DaylightUI/ShellGlow.lua
+SetAlphaFromBoolean (secret alpha) in DaylightUI_Nameplates/Cues.lua
 SetAlphaFromBoolean (secret alpha) in DaylightUI_Skins/Packs/Addons/OPie.lua
+SetAlphaFromBoolean (secret alpha) in DaylightUI_UnitFrames/ArenaParts.lua
 SetAlphaFromBoolean (secret alpha) in DaylightUI_UnitFrames/CastBar.lua
 SetAlphaFromBoolean (secret alpha) in DaylightUI_UnitFrames/GroupParts.lua
 SetAlphaFromBoolean (secret alpha) in DaylightUI_UnitFrames/HealLook.lua
@@ -110,15 +124,16 @@ SetIgnoreParentAlpha(true) in DaylightUI_InfoPanel/Minimap.lua
 SetIgnoreParentAlpha(true) in DaylightUI_QoL/Afk.lua
 frame DaylightUIAfkScreen
 frame DaylightUIAfkStage
-frame DaylightUIArenaHolder
 frame DaylightUIBagUse
 frame DaylightUIBar
 frame DaylightUIBar*Button*
 frame DaylightUIBarKeys
+frame DaylightUIBattleRes
 frame DaylightUIBgClock
 frame DaylightUIBgCount
 frame DaylightUIBgSay
 frame DaylightUIBgTimers
+frame DaylightUIBossWarnings
 frame DaylightUIBuffReminderCast
 frame DaylightUIBuffReminderCast*
 frame DaylightUIBuffRemindersCursor
@@ -171,6 +186,7 @@ frame DaylightUIFlightWelcomeHolder
 frame DaylightUIFrame_
 frame DaylightUIFrame_*
 frame DaylightUIGuildInvite
+frame DaylightUIHealerMana
 frame DaylightUIInfoPanel
 frame DaylightUIInfoPanelBody
 frame DaylightUIInfoPanelEdge
@@ -193,7 +209,9 @@ frame DaylightUIMoverEditor
 frame DaylightUIOptions
 frame DaylightUIPadBars
 frame DaylightUIPadBind*
+frame DaylightUIPadBindCLEAR
 frame DaylightUIPadClicks
+frame DaylightUIPadCollectionBind
 frame DaylightUIPadHudNext
 frame DaylightUIPadKey*
 frame DaylightUIPadLeft
@@ -222,10 +240,14 @@ frame DaylightUIQuestTracker
 frame DaylightUIRepBanner
 frame DaylightUIRepBannerHolder
 frame DaylightUIReputationBar
+frame DaylightUIResource_
+frame DaylightUIResource_*
 frame DaylightUIRollStack
 frame DaylightUISocialRaidTarget
 frame DaylightUISocialRaidTarget*
 frame DaylightUISocialRaidTargets
+frame DaylightUISwap
+frame DaylightUISwap*
 frame DaylightUISweep
 frame DaylightUISwingTimer
 frame DaylightUIThreatMeter
@@ -244,6 +266,9 @@ frame DaylightUITrainAllButton
 frame DaylightUIWelcomeHolder
 frame DaylightUIZoneTitle
 frame DaylightUIZoneTitleHolder
+hooks AchievementFrame_DisplayComparison
+hooks AchievementFrame_SelectAchievement
+hooks AchievementFrame_ToggleAchievementFrame
 hooks AlertFrame_ShowNewAlert
 hooks Attune_Frame
 hooks Attune_Select
@@ -257,12 +282,15 @@ hooks GamepadActionBarStyleUtil:ApplyExtraButtonStyles
 hooks H:BuildUI
 hooks H:CreateDisplay
 hooks HandleModifiedItemClick
+hooks HonorFrameSpecificList_FindAndSelectBattleground
 hooks InboxFrame_OnClick
 hooks InspectPaperDollItemSlotButton_Update
+hooks LoggingCombat
 hooks MerchantFrame_UpdateMerchantInfo
 hooks MoneyFrame_Update
 hooks MultiCastFlyoutFrame_ToggleFlyout
 hooks NavBar_AddButton
+hooks NotifyInspect
 hooks PanelTemplates_DeselectTab
 hooks PanelTemplates_SelectTab
 hooks PaperDollFrame_UpdateSidebarTabs
@@ -286,16 +314,20 @@ hooks TaxiRequestEarlyLanding
 hooks ToggleCharacter
 hooks UpdateMicroButtons
 hooks UpdateUIPanelPositions
+partial mouse handling in DaylightUI/BossTimeline.lua
+partial mouse handling in DaylightUI/BossWarnings.lua
 partial mouse handling in DaylightUI/Lfg/Panel.lua
 partial mouse handling in DaylightUI_ActionBars/BuffBars.lua
 partial mouse handling in DaylightUI_ActionBars/CdmAuras.lua
 partial mouse handling in DaylightUI_ActionBars/CdmBars.lua
 partial mouse handling in DaylightUI_ActionBars/CdmEffects.lua
 partial mouse handling in DaylightUI_ActionBars/PadBars.lua
+partial mouse handling in DaylightUI_InfoPanel/Minimap.lua
 partial mouse handling in DaylightUI_QoL/Flight.lua
 partial mouse handling in DaylightUI_QoL/LootFeed.lua
 partial mouse handling in DaylightUI_Skins/MapPins.lua
 partial mouse handling in DaylightUI_UnitFrames/Auras.lua
+sets CVar pendingInviteInfoShown
 sets CVar questPOI
 state driver in DaylightUI/Social/Raid.lua
 state driver in DaylightUI_ActionBars/Bars.lua

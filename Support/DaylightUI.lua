@@ -124,6 +124,50 @@ for _, known in ipairs({
 		about = L["its group leader tab on the left edge of the screen"],
 		names = { "DaylightUILeaderTab" },
 	},
+	-- (3.4, bug B307. from: for one who'd added it by hand, as dlBgTimers'.
+	-- Its list of the healers' mana, off till asked for on Forever. The game
+	-- has none, so its own row, not the party's.)
+	{
+		key = "dlHealerMana", from = "DaylightUIHealerMana", addon = "DaylightUI_UnitFrames",
+		label = "DaylightUI healer mana", short = "DaylightUI healers",
+		about = L["its list of your healers' mana"],
+		names = { "DaylightUIHealerMana" },
+	},
+	-- (Its boss frames, retail only: a 1x1 holder with a button for each boss.
+	-- The game's have no row of ours.)
+	{
+		key = "dlBoss", from = "DaylightUIBossHolder", addon = "DaylightUI_UnitFrames",
+		label = "DaylightUI boss frames", short = "DaylightUI bosses",
+		about = L["its boss frames"],
+		names = { "DaylightUIBossHolder" },
+	},
+	-- (Its battle res icon, retail only and off till asked for: the group's
+	-- battle resurrections left, in a Mythic+ key or a raid's boss fight.)
+	{
+		key = "dlBattleRes", from = "DaylightUIBattleRes", addon = "DaylightUI_QoL",
+		label = "DaylightUI battle res", short = "DaylightUI battle res",
+		about = L["its battle res timer"],
+		names = { "DaylightUIBattleRes" },
+	},
+	-- (Its boss warnings and boss timeline, in its core, only where the game
+	-- has its own (C_EncounterWarnings, C_EncounterTimeline): they stand in
+	-- for those, which have no row of ours. follows: with the Raid warnings row
+	-- (on Always to start with) till set, whatever the Default row says: no
+	-- update hides what a boss is about to do.)
+	{
+		key = "dlBossWarnings", from = "DaylightUIBossWarnings", addon = "DaylightUI",
+		follows = "raidwarning",
+		label = "DaylightUI boss warnings", short = "DaylightUI warnings",
+		about = L["its boss warnings at the top of the screen"],
+		names = { "DaylightUIBossWarnings" },
+	},
+	{
+		key = "dlBossTimeline", from = "DaylightUIBossTimeline", addon = "DaylightUI",
+		follows = "raidwarning",
+		label = "DaylightUI boss timeline", short = "DaylightUI timeline",
+		about = L["its timeline of what a boss does next"],
+		names = { "DaylightUIBossTimeline" },
+	},
 }) do
 	known.suite, known.hookAlpha = "DaylightUI", true
 	table.insert(ns.ADDON_FRAMES, known)
@@ -190,6 +234,18 @@ local AREAS = {
 	["Quests.tracker"] = { "quests", "quests" },
 }
 
+-- A piece of a unit frame standing on its own (a class resource, a power bar,
+-- a portrait) with a fade of its own leaves its unit's area for one made the
+-- first time it's wanted: UnitFrames.res.<id> (always yours),
+-- UnitFrames.power.<unit>, UnitFrames.portrait.<unit>. It keeps its unit's
+-- row. Asked once per area, as it registers.
+local function PieceSpot(key)
+	local kind, of = key:match("^UnitFrames%.(%a+)%.(%w+)$")
+	if kind == "res" then return AREAS["UnitFrames.player"] end
+	if kind == "power" or kind == "portrait" then return AREAS["UnitFrames." .. of] end
+	return nil
+end
+
 -- Its bars 1-8, by the game's bar each stands in for (Standard Frames row,
 -- fade group).
 local BARS = {
@@ -248,6 +304,7 @@ ns.WhenAddonLoads("DaylightUI", function()
 	hooksecurefunc(fade, "Register", function(def)
 		if type(def) == "table" and type(def.key) == "string" and type(def.frames) == "function" then
 			areas[def.key] = def.frames
+			AREAS[def.key] = AREAS[def.key] or PieceSpot(def.key)
 		end
 	end)
 	ns.AddScanner(ScanAreas)
@@ -422,6 +479,19 @@ table.insert(ns.DiscoveredLineHiders, function(text)
 end)
 
 ns.WhenAddonLoads("DaylightUI_QoL", function()
+	-- Its battle res icon asks for full alpha every second it's up, and eases
+	-- there from the alpha it reads back, ours in it: part faded, it dipped
+	-- each second. Its fade's end counts as its own (OnOwnSetAlpha, Frames.lua).
+	-- Made the first time it's switched on.
+	local resSeen = false
+	ns.AddScanner(function()
+		if resSeen then return end
+		local icon = rawget(_G, "DaylightUIBattleRes")
+		if type(icon) == "table" then
+			resSeen = true
+			icon.cinematicFadeEnd = 1
+		end
+	end)
 	-- Its zone title showing a place's name as you walk into an inn: our
 	-- Rested card (the inn's name too) waits till it's gone, rather than
 	-- both names at once (the user's pick, 2026-11-19).

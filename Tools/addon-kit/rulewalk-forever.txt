@@ -55,10 +55,15 @@ CELL addon:details none=----- always=+++++ combat=-+--- enemy=---+- friendly=---
 CELL addon:djArrow none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:djQuests none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
 CELL addon:djRun none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=quests+
+CELL addon:dlBattleRes none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlBgTimers none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:dlBoss none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:dlBossTimeline none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=raidwarning+
+CELL addon:dlBossWarnings none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+ follows=raidwarning+
 CELL addon:dlCursorRing none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlDataBar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlFlightTimer none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:dlHealerMana none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlLeaderTab none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlLootFeed none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:dlMeter1 none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
