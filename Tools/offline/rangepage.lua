@@ -307,6 +307,25 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 				R.SetDeep(true)
 				Use(R.deepCard, "Fine tuning > ")
 				Check(shown > 0, type .. " " .. look .. ": Fine tuning has lines", shown)
+				-- (Color by's own color, right under it: there for the two that use it, B315.)
+				for i, row in ipairs(R.deepCard.lines) do
+					if row.label == L["Color by"] and row:IsShown() then
+						local own = R.deepCard.lines[i + 1]
+						for _, each in ipairs(row.button.List()) do
+							row.button.Pick(each.value)
+							P.Layout()
+							Check((own.label == L["Custom color"] and own:IsShown()) == (each.value == "custom" or each.value == "school"),
+								type .. " " .. look .. ": Color by " .. each.value .. ", its color to pick")
+						end
+						row.button.Pick("custom")
+						P.Layout()
+						local open = kit.OpenColorPicker
+						kit.OpenColorPicker = function(_, _, _, set) set(0.11, 0.22, 0.33) end
+						own.dots[#own.dots]:Click()
+						kit.OpenColorPicker = open
+						Check(Value("rangeHintR") == 0.11 and Value("rangeHintB") == 0.33, type .. " " .. look .. ": its own color saved", Value("rangeHintR"))
+					end
+				end
 				R.stage.At(40, 0.5)
 				R.stage.At(10, 0.5)
 				R.back:Click()

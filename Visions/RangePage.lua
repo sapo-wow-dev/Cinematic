@@ -1234,6 +1234,10 @@ function ns.CreateRangePage(kit)
 					{ value = "class", text = L["Class"], tip = L["Your class's color."] },
 					{ value = "school", text = L["Spell school"], tip = L["Fire orange, frost blue and so on; a spell it doesn't know keeps your custom color."] } }
 			end, L["Every out of range color you haven't picked yourself."], "rangeHintColorBy") })
+		deepCard:Line(L["Custom color"], { when = function()
+			local by = Saved("rangeHintColorBy")
+			return (IconColored() or Colored()) and (by == "custom" or by == "school")
+		end, colors = { { keys = { "rangeHintR", "rangeHintG", "rangeHintB" }, tip = L["Click to choose the mark's custom color."] } } })
 		-- A fine setting as a line.
 		local UNIT = { ["%"] = "%d%%", px = "%d px", ms = "%d ms", s = "%d " .. L["sec"] }
 		local function Fine(list, prop, here)
