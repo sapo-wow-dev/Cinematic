@@ -7,6 +7,9 @@
 --            XP, resting, the fire's signals and the bar. The bar fades in
 --            once and fills as the buff or the debuff arrives; with Boosted
 --            Rest already on, 20 s and no bar
+--   nohover  YOUR TURN: /sit with the cursor never on the fire (B303), then
+--            hands off, about 70 s: the bar starts from the Welcoming Campfire
+--            buff and is full as Camp Benefits (or Boosted Rest) comes
 -- Standing up mid-watch doesn't end it: it asks you back down and goes on.
 -- (A second sit was cut 2026-12-20: it waited on the fire's card, which comes
 -- once a minute, and then showed nothing. Run q304e: "seems broken".)
@@ -28,7 +31,7 @@ local start -- GetTime() the first sit step began
 local function Stamp() return ("+%.1f s"):format(GetTime() - (start or GetTime())) end
 
 local signals = {}
-for _, name in ipairs({ "CAMPFIRE_REST", "CAMPFIRE_LEFT", "CAMP_BENEFITS", "CAMP_BENEFITS_DONE" }) do
+for _, name in ipairs({ "CAMPFIRE_REST", "CAMPFIRE_LEFT", "CAMPFIRE_SEATED", "CAMP_BENEFITS", "CAMP_BENEFITS_DONE" }) do
 	ns.Listen(name, function()
 		if not live or live.stopped then return end
 		signals[name] = (signals[name] or 0) + 1
@@ -105,7 +108,7 @@ local function Line(s)
 end
 
 -- A fresh sit: seen standing, then seated with the fire's cursor rest taken
--- (the timer starts from nothing else).
+-- (the buff alone starts it too: step nohover).
 local function FreshSit(r, words)
 	local up = false
 	local function Sat()
@@ -268,6 +271,79 @@ ns.TestKit.Define({
 				r:Verdict(signaled <= sits, ("CAMP_BENEFITS at most once a sit: %d in %d"):format(signaled, sits))
 				if restCame then r:Verdict(full, "the bar filled as Boosted Rest arrived") end
 			end
+			live = nil
+		end },
+		-- B303 (Discord 2026-12-28): sat with /sit, the fire never hovered, no bar.
+		{ key = "nohover", title = "/sit, the cursor never on the fire",
+			on = { "visions", "emoteVision", "emoteVisionCampBenefits", "emoteVisionCampTimer", "cine" }, run = function(r)
+			live, start = r, GetTime()
+			local function Up()
+				return not ns.IsResting() and not ns.SeatedAtCampfire() and not ns.SleepBagState().campByFire
+			end
+			if not Up() then
+				r:WaitFor("Keep your cursor off the campfire, take a few steps and stop beside the fire again.", { check = Up })
+			end
+			wipe(signals)
+			local boosted = Aura(BOOSTED_REST) == true
+			LogOnYou(r, "standing")
+			r:WaitFor("Type /sit beside the Welcoming Campfire, cursor OFF the fire (at the edge of the screen). Stay sitting.",
+				{ check = function() return ns.IsResting() or ns.SeatedAtCampfire() end })
+			local satAt = GetTime()
+			r:Prompt("Stay sitting, about 70 seconds.", "Keep the cursor off the fire.", nil, nil, true)
+			-- (The buff is on within 1 to 6 s of sitting, runs q1e40, q23c3.)
+			while not ns.SeatedAtCampfire() and GetTime() - satAt < 10 do r:Sleep(0.1) end
+			if not ns.SeatedAtCampfire() then
+				r:Fail("setup: no Welcoming Campfire buff 10 s after sitting: not a Welcoming Campfire, or too far from it")
+				live = nil
+				return
+			end
+			r:Log(("  %s: the buff is on, %.1f s after sitting; %s"):format(Stamp(), GetTime() - satAt, AuraLine("Welcoming Campfire", WELCOMING)))
+			r:Sleep(1)
+			local s = ns.SleepBagState()
+			r:Log("  " .. Stamp() .. ": " .. Line(s))
+			r:Verdict((signals.CAMPFIRE_REST or 0) == 0, ("the fire was never hovered: CAMPFIRE_REST %d"):format(signals.CAMPFIRE_REST or 0))
+			r:Verdict(s.campByFire == true and s.campByBuff == true, "the buff alone started the watch")
+			if boosted then
+				r:Sleep(5)
+				s = ns.SleepBagState()
+				r:Verdict(not s.wanted and not s.campSince, "Boosted Rest already on: no bar, as meant")
+				r:Skip("the bar itself: Boosted Rest was on you, it can't show now")
+				live = nil
+				return
+			end
+			-- (Until it came and went: the share as it comes says whether the minute is right.)
+			local ins, up, shot, before, came = 0, false, false, 0, nil
+			local from = GetTime()
+			while GetTime() - from < 80 and ns.SeatedAtCampfire() do
+				s = ns.SleepBagState()
+				local alpha = s.shown and s.alpha or 0
+				if not up and alpha > 0.05 then
+					up, ins = true, ins + 1
+					r:Log(("  %s: bar FADES IN (number %d), %.1f s after sitting"):format(Stamp(), ins, GetTime() - satAt))
+				elseif up and alpha <= 0.05 then
+					up = false
+					r:Log(("  %s: bar GONE"):format(Stamp()))
+					if came then break end
+				end
+				if s.campGotAt and not came then
+					came = GetTime()
+					r:Log(("  %s: it came, %.1f s after sitting, the bar at %.2f just before"):format(Stamp(), came - satAt, before))
+				elseif not came then
+					before = s.share or 0
+				end
+				if not shot and alpha > 0.95 and GetTime() - from > 15 then
+					shot = true
+					r:Shot("the bar, sat without hovering the fire", { behind = s.frame })
+				end
+				r:Sleep(0.1)
+			end
+			r:Verdict(ins == 1, ("the bar came once: %d fade in(s)"):format(ins))
+			if came then
+				r:Verdict(before >= 0.93, ("nearly full as the buff came: %.2f"):format(before))
+			else
+				r:Skip("Camp Benefits or Boosted Rest never came (the game doesn't always give it), or you stood up")
+			end
+			LogOnYou(r, "at the end")
 			live = nil
 		end },
 		-- B105 came back on v2.1.72 (player log 2026-12-24): each Camp Benefits

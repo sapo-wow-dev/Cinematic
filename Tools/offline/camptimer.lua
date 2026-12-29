@@ -4,6 +4,7 @@
 -- again till you're up. (2026-12-03: "camp benefits timer doesnt go away",
 -- held at 98% while sitting.) When it comes, full and gone 5 s later, and so
 -- when only Boosted Rest comes; none at all with Boosted Rest already on you.
+-- Sat with the cursor never on the fire (/sit, B303): the buff starts it.
 --   python -I Tools/offline/run.py Tools/offline/camptimer.lua
 local now = 1000
 local tickers = {}
@@ -235,6 +236,107 @@ welcome = false -- (really standing: the buff goes)
 wow.Fire("UNIT_AURA", "player")
 Run(2)
 Check(dones == 1, ("really standing, the buff gone: the card goes, DONE %d time(s)"):format(dones))
+
+-- 10: /sit or the sit key, the cursor never on the fire (B303): no
+-- CAMPFIRE_REST, only the Welcoming Campfire buff, 3 s after sitting.
+local function Buff(on)
+	welcome, welcomeEnds = on, on and now + 60 or welcomeEnds
+	wow.Fire("UNIT_AURA", "player")
+end
+local function Fresh() -- (up and away from the fire, nothing left of the last sit)
+	Stand()
+	Buff(false)
+	ns.Signal("CAMPFIRE_LEFT")
+	Run(12)
+	appeared, signals = 0, 0
+end
+Fresh()
+Sit()
+Run(2)
+Check(appeared == 0, ("sat, no buff yet (any other fire): bar %d"):format(appeared))
+Buff(true)
+Run(30)
+up, s = Up()
+Check(up and appeared == 1 and math.abs(s.share - 0.5) < 0.03,
+	("never hovered, the buff on: the bar is up, half way at 30 s: up %s, bar %d, share %.2f"):format(tostring(up), appeared, s.share))
+Run(29.5)
+for _ = 1, 5 do -- (five minutes: the buff out as Camp Benefits comes, back 5 s on)
+	welcome = false
+	Arrive()
+	Run(5)
+	Buff(true)
+	Run(55)
+end
+Check(appeared == 1 and signals == 1, ("...once a sit through the renewals: bar %d, signal %d"):format(appeared, signals))
+local function Watching()
+	for _, t in ipairs(tickers) do
+		if not t.cancelled then return true end
+	end
+	return false
+end
+Stand()
+Buff(false)
+Run(2)
+Check(not ns.SleepBagState().campByFire and not Watching(), "...up: the watch is off, no ticker left")
+
+-- 11: straight down again, no hover: a fresh bar (nothing left waiting).
+appeared, signals = 0, 0
+Sit()
+Buff(true)
+Run(20)
+Check(appeared == 1, ("sat again, no hover: bar %d"):format(appeared))
+-- ...and up before the minute: gone.
+Stand()
+Buff(false)
+Run(3)
+s = select(2, Up())
+Check(not s.shown and not Watching(), ("up at 20 s: gone: shown %s"):format(tostring(s.shown)))
+
+-- 12: a /reload while seated: the buff is read with 20 s left, the bar starts there.
+Fresh()
+resting = false -- (our emote tracking starts over with a reload)
+welcome, welcomeEnds = true, now + 20
+wow.Fire("PLAYER_ENTERING_WORLD")
+Run(1)
+up, s = Up()
+Check(up and s.share > 0.6 and s.share < 0.75, ("reloaded seated, 20 s left: up %s, share %.2f"):format(tostring(up), s.share))
+
+-- 13: the fire goes out while you stay down: gone, and not back till you're up.
+Fresh()
+Sit()
+Buff(true)
+Run(20)
+Buff(false)
+Run(5)
+s = select(2, Up())
+Check(not s.shown, ("the fire out at 20 s, still sitting: gone: shown %s"):format(tostring(s.shown)))
+
+-- 14: no hover, Boosted Rest already on you: no bar.
+Fresh()
+boosted = true
+Sit()
+Buff(true)
+Run(30)
+Check(appeared == 0, ("no hover, Boosted Rest on: bar %d"):format(appeared))
+boosted = false
+
+-- 15: hovered first, then the buff: still one bar.
+Fresh()
+ns.Signal("CAMPFIRE_REST", "Campfire")
+Sit()
+Run(3)
+Buff(true)
+Run(40)
+Check(appeared == 1, ("hovered, sat, the buff on: bar %d"):format(appeared))
+
+-- 16: the timer switched off: the buff starts nothing.
+Fresh()
+ns.CampTimerOn = function() return false end
+Sit()
+Buff(true)
+Run(10)
+Check(appeared == 0 and not ns.SleepBagState().campByFire, ("timer off: bar %d, no watch"):format(appeared))
+ns.CampTimerOn = function() return true end
 
 Check(otherWords == nil, ("never the sleeping bag's words on the fire's line: %s"):format(tostring(otherWords)))
 

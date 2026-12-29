@@ -11,8 +11,10 @@ Code: QoL/Campfire.lua, Visions/SleepingBag.lua, Visions/Cards.lua; test Dev/Cam
 | Q5 | B105 back on v2.1.72: seated the player's way (sit key or /sit, mouse turning), does ns.IsResting flip false within 3 s of Camp Benefits arriving, and which call or facing change clears it? | forever | NOT reproduced on the dev character (run 6): 0 flips in 190 s; cause on the player's side still unknown | player log 2026-12-24; run 6 (q23cf) |
 | Q6 | An addon's auto /thank 3 s after Camp Benefits comes (the player's idea): does Camera.lua's OnEmote then make IsResting false while seated, and does the card (does the game keep you seated: not asked, it needs a 60 s renewal; run is ~85 s) close and reopen (CAMP_BENEFITS_DONE then CAMP_BENEFITS again)? | forever | YES (run 7): DoEmote THANK 3 s after the gain -> IsResting false 0.2 s later, CAMP_BENEFITS_DONE 0.4 s after that. Whether the game keeps the character seated: not known | player idea 2026-12-24; run 7 (q9c7a) |
 | Q7 | The user stayed seated after a /thank and kept the Welcoming Campfire buff (screenshot, 58 s left). Does that buff (1289723) stay near 60 s while seated, also after a /thank, and run down once you stand? Then it can say 'still seated' within seconds | forever | ANSWERED (run q1e40): the buff is spell 1229739 (not 1289723). It is NOT renewed within a minute: it counts down from 60 (instance 71), through a /thank, and is gone within 0.3 s of standing (jump). So it is on only while seated at the fire, and the game keeps you seated after /thank | user 2026-12-24; run q1e40 |
+| Q8 | B303: /sit with the cursor never on the fire: does the Welcoming Campfire buff alone start the bar, once, nearly full as Camp Benefits comes? | forever | YES, started by the buff alone and once; nearly full as it comes: not seen, neither buff came (offline yes: camptimer.lua cases 10-16) | run q23c3 |
 
 ## Plan tree
+- Q8 no buff signal -> read the UNIT_AURA log lines (CAMPFIRE_SEATED); bar early or late -> the buff's logged end gives the offset.
 - Renewals move the end and the bar reopens with each: fire CAMP_BENEFITS once per sit (Campfire.lua).
 - Fades with "put away true" or a card up: the card row is the cause; fix the line's place in the row.
 - Fades with "resting false" or "since" restarting: the resting read flickers; fix the timer's restart.
@@ -105,3 +107,14 @@ Code: QoL/Campfire.lua, Visions/SleepingBag.lua, Visions/Cards.lua; test Dev/Cam
 - Reproduced offline: 10 pops in 20 s with the game monitor lower, none with the tops level.
 - Fix: the line goes by ns.GameScreen / ns.CoverSize (SleepingBag.lua). Pinned by Tools/offline/offhandscreen.lua (8 checks failed before).
 - Open: the player's monitor heights (asked in the reply); not seen in game with the real Offhand.
+
+## B303 (Discord 2026-12-28): /sit without hovering the fire, no bar
+- Cause: the watch started only on CAMPFIRE_REST (the cursor on the fire while standing), never sent once seated. Every
+  earlier run hovered the fire, so none saw it. Reproduced offline.
+- Fix: the Welcoming Campfire buff arriving (CAMPFIRE_SEATED, Campfire.lua) starts it too, from the buff's own minute.
+- Known already, not asked again: the buff is on 1-4 s after sitting, gone within 0.3 s of standing (q1e40).
+- Run q23c3 (campbar setup nohover, 2026-12-29): 4 pass, 1 skip, no errors. CAMPFIRE_REST 0; the buff came 6.2 s after /sit,
+  the bar 1 s later, one fade in; the shot shows it about 30% full 18 s on. The buff's return at the minute (signal
+  number 2) did not bring a second bar.
+- Not seen in game: the bar filling as Camp Benefits comes after a no-hover sit (6750 rested XP, no grant in 81 s). It
+  goes by the buff's own end, which run qbf96 saw fall as Camp Benefits arrives.

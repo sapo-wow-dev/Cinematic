@@ -839,7 +839,11 @@ campWatcher:SetScript("OnEvent", ns.Profiled("UNIT_AURA (camp benefits)", functi
 	end
 	local fireOn, fireEnd = WelcomingOn()
 	if fireOn then
+		-- (Just on you: seated by the fire, however you got down. Starts the Camp
+		-- Benefits bar without the cursor ever on the fire, B303.)
+		local fresh = not atFire
 		atFire, fireEnds = true, fireEnd
+		if fresh then ns.Signal("CAMPFIRE_SEATED", fireEnd) end
 	elseif atFire then
 		-- (Gone: ran out on time keeps its end for the grace, taken off early doesn't.)
 		atFire = false

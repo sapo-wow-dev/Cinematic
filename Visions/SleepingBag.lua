@@ -183,7 +183,8 @@ end
 -- ns.CampTimerOn): resting by a Welcoming Campfire for a minute gives it
 -- (Campfire.lua). The same line, "Camp Benefits" and the bar filling over
 -- that minute from when you sat, kneeled or lay down by the fire (the cursor
--- on it, CAMPFIRE_REST, then resting); full and flashing as it arrives
+-- on it, CAMPFIRE_REST, then resting; or the Welcoming Campfire buff on you,
+-- CAMPFIRE_SEATED, the cursor never on it); full and flashing as it arrives
 -- (CAMP_BENEFITS), or as Boosted Rest does. Up before it: gone, from empty
 -- next time. Boosted Rest already on you: no line, there's nothing to wait for.
 local CAMP_TIME = 60 -- seconds by the fire Camp Benefits takes
@@ -193,7 +194,10 @@ local CAMP_GIVE_UP = CAMP_TIME + 30 -- seconds by the fire with no Camp Benefits
 -- always come with it, and while it's on you a sit gives nothing more
 -- (runs q0e34, qa4a7, 2026-12-20).
 local BOOSTED_REST = 1229451
-local camp = { byFire = false } -- since: when you sat by it; gotAt: when Camp Benefits or Boosted Rest came
+-- since: when you sat by it; gotAt: when Camp Benefits or Boosted Rest came;
+-- byBuff: only the buff says you're by a fire (no CAMPFIRE_LEFT will come);
+-- buffFrom: when that buff's minute began
+local camp = { byFire = false }
 local function CampWanted() return ns.CampTimerOn ~= nil and ns.CampTimerOn() end
 
 -- The card's Test (the Cards page's Test button: Cards.lua's ns.CardTest):
@@ -592,11 +596,14 @@ function ns.SleepBagState()
 		alpha = frame:GetAlpha(), wanted = wanted, allowed = allowed, why = why, text = label:GetText(),
 		frame = frame, share = drawn.share, parts = drawn.parts, refreshWait = refreshWait == true,
 		inBar = inBar, inRow = inRow, align = align, shift = shiftNow, blocked = select(2, RowShift()),
-		campByFire = camp.byFire, campSince = camp.since, campGotAt = camp.gotAt, campWaitUp = camp.waitUp }
+		campByFire = camp.byFire, campSince = camp.since, campGotAt = camp.gotAt, campWaitUp = camp.waitUp,
+		campByBuff = camp.byBuff }
 end
 
 -- Camp Benefits' minute by the fire: watched every half second from the
--- cursor resting on a fire till you move away. Once a sit: after it came
+-- cursor resting on a fire till you move away, or from the Welcoming Campfire
+-- buff arriving till you're up (B303: /sit or the sit key, the fire never
+-- hovered, had no bar). Once a sit: after it came
 -- and showed full (or ended), you stand up first before another minute
 -- counts, so a renewal while you stay sat never brings the line back (B105,
 -- 2026-12-20: "it just flashes in and out").
@@ -616,11 +623,27 @@ local function CampCame(what)
 	pulseAt = camp.gotAt
 	ns.Log("sleepbag", ("%s came %.1f s after resting by the fire"):format(what, camp.gotAt - camp.since))
 end
+local CampStop
 local function CampWatch()
 	if not camp.byFire then return end
 	-- (Or the Welcoming Campfire buff is on you: an emote done sitting, an addon's
 	-- /thank, made IsResting false while you sat, and the bar started over, B105.)
-	local resting = (ns.IsResting and ns.IsResting() or ns.SeatedAtCampfire and ns.SeatedAtCampfire()) and true or false
+	local seated = ns.SeatedAtCampfire and ns.SeatedAtCampfire()
+	local resting = (ns.IsResting and ns.IsResting() or seated) and true or false
+	if camp.byBuff then
+		if not resting and not camp.gotAt then
+			if camp.since then
+				ns.Log("sleepbag", ("up after %.0f s by the fire, before Camp Benefits"):format(GetTime() - camp.since))
+			end
+			CampStop()
+			return
+		elseif not seated and camp.since and not camp.gotAt then
+			-- (The buff gone, still down: the fire went out. Not again till you're up.)
+			ns.Log("sleepbag", "the Welcoming Campfire buff went, still down: timer put away")
+			camp.since, camp.waitUp = nil, true
+			return
+		end
+	end
 	if camp.waitUp then
 		if not resting then camp.waitUp = nil end
 		return
@@ -631,8 +654,9 @@ local function CampWatch()
 			ns.Log("sleepbag", "resting by the fire with Boosted Rest on: no Camp Benefits timer")
 			return
 		end
-		camp.since, camp.gotAt = GetTime(), nil
-		ns.Log("sleepbag", "resting by the fire: Camp Benefits timer started")
+		camp.since, camp.gotAt = camp.byBuff and camp.buffFrom or GetTime(), nil
+		ns.Log("sleepbag", camp.byBuff and "seated by the fire (its buff): Camp Benefits timer started"
+			or "resting by the fire: Camp Benefits timer started")
 		Start()
 	elseif not resting and camp.since and not camp.gotAt then
 		ns.Log("sleepbag", ("up after %.0f s by the fire, before Camp Benefits"):format(GetTime() - camp.since))
@@ -650,17 +674,32 @@ local function CampWatch()
 		CampCame("Boosted Rest")
 	end
 end
-local function CampStop()
+CampStop = function()
 	camp.byFire, camp.since, camp.gotAt, camp.waitUp = false, nil, nil, nil
+	camp.byBuff, camp.buffFrom = nil, nil
 	if campTicker then
 		campTicker:Cancel()
 		campTicker = nil
 	end
 end
-ns.Listen("CAMPFIRE_REST", function()
+local function CampStart()
 	camp.byFire = true
 	if not campTicker then campTicker = C_Timer.NewTicker(0.5, CampWatch) end
 	CampWatch()
+end
+ns.Listen("CAMPFIRE_REST", function()
+	camp.byBuff, camp.buffFrom = nil, nil -- (the cursor's sighting: CAMPFIRE_LEFT ends it)
+	CampStart()
+end, CampWanted)
+-- (The Welcoming Campfire buff just on you, ends its end or nil: Campfire.lua.
+-- Its minute is Camp Benefits' own, so the bar starts where the buff is, a
+-- /reload while seated too. Back each minute you stay: byFire is set, nothing.)
+ns.Listen("CAMPFIRE_SEATED", function(ends)
+	if camp.byFire or not CampWanted() then return end
+	local now = GetTime()
+	camp.byBuff, camp.waitUp = true, nil
+	camp.buffFrom = ends and math.max(now - CAMP_TIME, math.min(now, ends - CAMP_TIME)) or now
+	CampStart()
 end, CampWanted)
 ns.Listen("CAMPFIRE_LEFT", CampStop, CampWanted)
 ns.Listen("CAMP_BENEFITS", function()
@@ -668,6 +707,7 @@ ns.Listen("CAMP_BENEFITS", function()
 	CampCame("Camp Benefits")
 end, CampWanted)
 ns.Listen("CAMP_BENEFITS_DONE", function()
+	if not camp.byFire then return end -- (ended already: no wait left for the next sit)
 	camp.since, camp.gotAt, camp.waitUp = nil, nil, true
 end, CampWanted)
 
