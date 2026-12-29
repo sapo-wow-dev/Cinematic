@@ -7,6 +7,7 @@
 -- 4. What only some clients or addons have: Nearby Dots, the party frames another addon draws.
 -- 5. What a page answers for: Reset page and the profiles.
 -- 6. A chip's look: on, off, a button, one that can't be picked, pointed at.
+-- 7. Buff running out's Always and Never: a suggestion clicked, a name typed, one list at a time, taken off, Add closed.
 -- luacheck: ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, nil, function()
@@ -72,6 +73,76 @@ table.sort(names)
 Check(#names >= 14, "the pages made: " .. #names)
 local wrote = Diff(first, Settings())
 Check(#wrote == 0, "opening wrote " .. table.concat(wrote, ", ", 1, math.min(8, #wrote)))
+
+-- 7. Buff running out's two lists, by clicks alone (before 2: its clicks move the page's settings).
+do
+	local was, P, L, now = Settings(), ns.showPages["HUD:buffs"], ns.L, GetTime() + 100
+	local GetTimeWas, ByIndex, InFight = GetTime, C_UnitAuras.GetAuraDataByIndex, UnitAffectingCombat
+	UnitAffectingCombat = function() return false end
+	local buffs = { { "Thorns", 600 }, { "Battle Shout", 120 }, { "Flash", 5 }, { "Aura", 0 } }
+	GetTime = function() return now end
+	C_UnitAuras.GetAuraDataByIndex = function(_, i, filter)
+		local b = filter == "HELPFUL" and buffs[i]
+		return b and { auraInstanceID = i, name = b[1], spellId = 900 + i, icon = i, duration = b[2], expirationTime = b[2] > 0 and now + b[2] or 0 } or nil
+	end
+	db.buffEnding, db.buffEndingLongMinutes, db.buffEndingAlways, db.buffEndingNever = true, 10, "", ""
+	ns.BumpSettings()
+	if P.lineOf.buffending.list.open == P.lineOf.buffending then P.OpenLine("buffending") end -- (closed: it opens or closes)
+	P.OpenLine("buffending")
+	local lines = {}
+	local function Find(frame, depth)
+		if frame.settingKey and frame.chips and frame.suggested then lines[frame.settingKey] = frame end
+		if depth < 30 then for _, child in ipairs({ frame:GetChildren() }) do Find(child, depth + 1) end end
+	end
+	Find(P.content, 0)
+	local always, never = lines.buffEndingAlways, lines.buffEndingNever
+	Check(always and never, "Buff running out has its two lists")
+	local function Words(line)
+		local out = {}
+		for _, chip in ipairs(line:IsShown() and line.chips or {}) do
+			if chip:IsShown() then out[#out + 1] = type(chip.how.text) == "function" and chip.how.text() or chip.how.text end
+		end
+		return table.concat(out, "|")
+	end
+	local function Click(line, words)
+		for _, chip in ipairs(line.chips) do
+			if chip:IsShown() and (type(chip.how.text) == "function" and chip.how.text() or chip.how.text) == words then
+				chip:GetScript("OnClick")(chip)
+				P.Paint()
+				return
+			end
+		end
+		Check(false, "Buff running out: no chip " .. words .. " in " .. Words(line))
+	end
+	local function Is(got, want, what) Check(got == want, ("Buff running out, %s: got '%s', want '%s'"):format(what, tostring(got), want)) end
+	if always and never then
+		P.Paint()
+		Is(table.concat(ns.BuffEndingSuggest(true), "|"), "Battle Shout", "your buffs are read")
+		local more, less = "+ " .. L["Add"], "- " .. L["Add"]
+		Is(Words(always), less, "Always starts open")
+		Is(Words(always.suggested), "+ Battle Shout", "Always suggests the short one")
+		Is(Words(never), more, "Never starts closed")
+		Is(Words(never.suggested), "", "closed: nothing suggested")
+		Click(always.suggested, "+ Battle Shout")
+		Is(db.buffEndingAlways, "Battle Shout", "a suggestion clicked")
+		Is(Words(always), "Battle Shout|" .. less, "its chip")
+		Is(Words(always.suggested), "", "and it's no longer suggested")
+		Click(never, more)
+		Is(Words(never.suggested), "+ Thorns", "Never opened: suggests the long one")
+		never.box:SetText(" battle shout ")
+		never.add:GetScript("OnClick")(never.add)
+		P.Paint()
+		Is(db.buffEndingNever, "battle shout", "typed on Never")
+		Is(db.buffEndingAlways, "", "so off Always")
+		Click(never, "battle shout")
+		Is(db.buffEndingNever, "", "taken off again")
+		Click(never, less)
+		Is(Words(never), more, "Never closed again")
+	end
+	GetTime, C_UnitAuras.GetAuraDataByIndex, UnitAffectingCombat = GetTimeWas, ByIndex, InFight
+	PutBack(was)
+	P.Paint()
+end
 
 -- 2. What a click can go to: every chip and switch of a page, with what it reads.
 local function Controls(P)

@@ -2,8 +2,10 @@
 --
 -- A long buff comes back, alone, once it has less than buffEndingSeconds left,
 -- until it ends or is cast again. A player kept missing it (2026-12-27).
--- "Long": over a minute (Until it ends, if under has the rest) and at least
--- twice the time picked. The page's Except list is passed over.
+-- "Long": lasts at least buffEndingLongMinutes in full (10 to start; ONLY_LIST:
+-- none by its length), over a minute, and at least twice the time picked. The
+-- ones on Always count however short, from half their time at most (a 90 second
+-- one isn't up from its cast); the ones on Never don't.
 --
 -- Your long buffs are kept by their instance ID: read whole at login, after a
 -- fight and on a full refresh, else only what each aura change names. The
@@ -16,6 +18,9 @@
 local _, ns = ...
 
 local LEAST = 60 -- seconds: a buff no longer than this isn't a long one
+local ONLY_LIST = 61 -- buffEndingLongMinutes, the slider's end: only the ones on Always
+ns.BUFF_ENDING_ONLY_LIST = ONLY_LIST
+local SUGGEST_LEAST = 30 -- seconds: a shorter one isn't worth suggesting
 local RETRY = 5 -- seconds between tries while the game keeps your buffs secret out of a fight
 
 local state = ns.buffEnding -- { icons, up, enchant } (Frames.lua)
@@ -37,7 +42,27 @@ local function Changed()
 	if ns.WakeTick then ns.WakeTick("buff running out") end
 end
 
--- One buff's data kept, or let go if it isn't a long one. False: secret.
+-- Always and Never, each read again only when its text changes.
+local lists = {}
+local function Listed(key, spell, name)
+	local text, list = ns.db[key] or "", lists[key]
+	if not list then
+		list = {}
+		lists[key] = list
+	end
+	if list.from ~= text then
+		list.from = text
+		list.ids, list.names = ns.SpellList(text)
+	end
+	return list.ids[spell or 0] or name and list.names[name] or false
+end
+-- Whether one counts by how long it lasts in full.
+local function LongEnough(lasts)
+	local least = tonumber(ns.db.buffEndingLongMinutes) or 10
+	return least < ONLY_LIST and lasts > LEAST and lasts >= least * 60 and lasts >= 2 * (tonumber(ns.db.buffEndingSeconds) or 120)
+end
+
+-- One buff's data kept, or let go if it isn't a long one or on Always. False: secret.
 local function Track(aura)
 	local id, ends, lasts = aura.auraInstanceID, aura.expirationTime, aura.duration
 	if IsSecret(id) or IsSecret(ends) or IsSecret(lasts) or IsSecret(aura.icon) or IsSecret(aura.name)
@@ -46,7 +71,9 @@ local function Track(aura)
 	end
 	if id == nil or aura.isHarmful then return true end
 	local entry = entries[id]
-	if type(ends) ~= "number" or type(lasts) ~= "number" or lasts <= LEAST or ends <= 0 then
+	local name = type(aura.name) == "string" and aura.name:lower() or nil
+	if type(ends) ~= "number" or type(lasts) ~= "number" or ends <= 0 or lasts <= 0
+		or lasts <= LEAST and not Listed("buffEndingAlways", aura.spellId, name) then
 		if entry then
 			entries[id], dirty = nil, true
 		end
@@ -59,7 +86,7 @@ local function Track(aura)
 		return true
 	end
 	entry.ends, entry.lasts, entry.icon, entry.spell = ends, lasts, aura.icon, aura.spellId
-	entry.name = type(aura.name) == "string" and aura.name:lower() or nil
+	entry.name = name
 	dirty = true
 	return true
 end
@@ -100,7 +127,9 @@ local function ReadEnchants()
 end
 
 -- Every buff read afresh. False: the game keeps them secret.
+local alwaysRead -- (Always as it was then: a short one just put on it isn't kept yet)
 local function ReadAll()
+	alwaysRead = ns.db.buffEndingAlways
 	for id, entry in pairs(entries) do
 		if not entry.enchant then entries[id] = nil end
 	end
@@ -203,8 +232,14 @@ end
 -- Which ones show now (state.icons: picture -> when it's over), until when,
 -- and when the next is due.
 local function Work(now)
-	local icons, under = state.icons, tonumber(ns.db.buffEndingSeconds) or 120
-	local ids, names = ns.BuffIgnoreLists()
+	if alwaysRead ~= ns.db.buffEndingAlways then
+		local ok, readable = pcall(ReadAll)
+		if not (ok and readable) then
+			stale, upUntil = true, 0
+			return
+		end
+	end
+	local icons, most = state.icons, tonumber(ns.db.buffEndingSeconds) or 120
 	-- (One no longer due fades out from now, as a new buff whose time is up.)
 	for icon, untilAt in pairs(icons) do
 		if untilAt > now then icons[icon] = now elseif now - untilAt > 10 then icons[icon] = nil end
@@ -213,10 +248,12 @@ local function Work(now)
 	local test = ns.buffEndingTest -- (the test's: { icon, shift }, seconds taken off that one)
 	for id, entry in pairs(entries) do
 		local ends = entry.ends - (test and test.icon == entry.icon and test.shift or 0)
+		local always = Listed("buffEndingAlways", entry.spell, entry.name)
+		local under = always and math.min(most, entry.lasts / 2) or most
 		if entry.ends <= now then
 			entries[id] = nil
-		elseif ends > now and entry.icon and entry.lasts > LEAST and entry.lasts >= 2 * under
-			and not (ids[entry.spell or 0] or entry.name and names[entry.name]) then
+		elseif ends > now and entry.icon and (always or LongEnough(entry.lasts))
+			and not Listed("buffEndingNever", entry.spell, entry.name) then
 			if ends - under > now then
 				nextAt = math.min(nextAt, ends - under)
 			else
@@ -241,6 +278,43 @@ function ns.BuffEndingPass(now, cinematic, fighting)
 	if dirty or now >= nextAt or settingsSeen ~= ns.settingsStamp then Work(now) end
 	state.up = upUntil > now
 	if nextAt < math.huge then ns.WakeFramesAt(nextAt, "buff running out") end
+end
+
+-- The page's suggestions: your buffs with a timer now, by name, on neither
+-- list, that a click would change: for Always the ones that don't count yet,
+-- for Never the ones that do. Only while the page draws its line, and read at
+-- most once a second (a slider's drag draws it each step); in a fight, or kept
+-- secret, the ones last read.
+local yours, yoursAt = {}, -math.huge
+local function ReadYours()
+	local found, seen = {}, {}
+	for i = 1, 80 do
+		local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+		if not aura then break end
+		local name, lasts = aura.name, aura.duration
+		if IsSecret(name) or IsSecret(lasts) or IsSecret(aura.spellId) then return end
+		if type(name) == "string" and name ~= "" and type(lasts) == "number" and lasts >= SUGGEST_LEAST and not seen[name] then
+			seen[name] = true
+			found[#found + 1] = { name = name, spell = aura.spellId, lasts = lasts }
+		end
+	end
+	yours = found
+end
+function ns.BuffEndingSuggest(always)
+	if GetTime() - yoursAt >= 1 and not Fighting() then
+		yoursAt = GetTime()
+		pcall(ReadYours)
+	end
+	local out = {}
+	for _, buff in ipairs(yours) do
+		local name = buff.name:lower()
+		-- (A comma parts the list's entries: one with it in its name can't be on it.)
+		if LongEnough(buff.lasts) ~= always and not buff.name:find(",", 1, true)
+			and not Listed("buffEndingAlways", buff.spell, name) and not Listed("buffEndingNever", buff.spell, name) then
+			out[#out + 1] = buff.name
+		end
+	end
+	return out
 end
 
 -- (For the tests: worked out again; and what's kept.)

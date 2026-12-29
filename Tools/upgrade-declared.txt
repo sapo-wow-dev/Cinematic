@@ -869,3 +869,4 @@ NEW ON addonFrames.dlBattleRes | as addonFrames.dlHealerMana above
 NEW ON calmShow.addon:dlBattleRes | as addonFrames.dlBattleRes above
 NEW ON combatShow.addon:dlBattleRes | as addonFrames.dlBattleRes above
 NEW ON enemyShow.addon:dlBattleRes | as addonFrames.dlBattleRes above
+UPDATE buffEndingListsV1 | keeps what they see: Buff running out now has a least length (10 min for a new install) and lists of its own; who had it on gets 1 min and their Except list as Never, so the same buffs remind them; off, nothing they see changes: live settings, saved profiles, reset points, backups, older shared codes. The user OK'd it, 2026-12-29

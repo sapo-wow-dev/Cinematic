@@ -11122,6 +11122,33 @@ STEPS[#STEPS + 1] = function()
 	ns.db.rangeRowKeepV1 = true
 end
 
+-- Buff running out has a least length and lists of its own since 2026-12-29: before, any buff over a minute counted but the
+-- ones on New buff's Except. Where it's on, both stay as they were; where it's off, it starts as a new install's. (Of the
+-- Except list's own start, the ones that could never count aren't taken along: under a minute, no timer, or a debuff.)
+-- Same places as the steps above. Tools/offline/buffendingkeep.lua. Cost: once ever.
+local NEVER_COUNTED = { ["2479"] = true, ["8326"] = true, ["20584"] = true, ["1953"] = true, ["campfire nearby"] = true }
+function ns.BuffEndingKeepForImport(store, base)
+	if type(store) ~= "table" then return end
+	local function Had(key)
+		if store[key] ~= nil then return store[key] end
+		if base and base[key] ~= nil then return base[key] end
+		return ns.DEFAULTS[key]
+	end
+	if not Had("buffEnding") then return end
+	local lust, never = {}, {}
+	for _, id in ipairs(ns.LUST_DEBUFFS) do lust[tostring(id)] = true end
+	for entry in tostring(Had("buffPeekIgnore") or ""):gmatch("[^,]+") do
+		entry = entry:match("^%s*(.-)%s*$")
+		if entry ~= "" and not NEVER_COUNTED[entry:lower()] and not lust[entry] then never[#never + 1] = entry end
+	end
+	store.buffEndingLongMinutes, store.buffEndingNever = 1, table.concat(never, ", ")
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.buffEndingListsV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(ns.db, ns.BuffEndingKeepForImport) end
+	ns.db.buffEndingListsV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

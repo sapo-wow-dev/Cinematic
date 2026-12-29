@@ -1216,6 +1216,55 @@ local function HeadCells(page, entry)
 	P.Layout()
 end
 
+-- Buffs & Debuffs' Buff running out (UI/ShowPages.lua), open, with buffs of yours on: as it starts, and with both its lists
+-- filled and open to add to.
+local function BuffEndingViews(page, entry)
+	local P, db, was = ns.showPages and ns.showPages[page.key], ns.db, {}
+	local line = P and P.lineOf.buffending
+	if not line then entry.error = "no Buff running out line" return end
+	for _, key in ipairs({ "buffEnding", "buffEndingLongMinutes", "buffEndingAlways", "buffEndingNever", "handleBuffs", "showInBuffs" }) do
+		was[key] = db[key]
+	end
+	local ByIndex, InFight = C_UnitAuras.GetAuraDataByIndex, UnitAffectingCombat
+	local mine = { { "Mark of the Wild", 1800 }, { "Well Fed", 900 }, { "Thorns", 600 }, { "Blessing of Might", 300 }, { "Battle Shout", 120 },
+		{ "Greater Blessing of Kings", 1800 }, { "Prayer of Shadow Protection", 1200 } }
+	-- luacheck: push ignore 121 122
+	UnitAffectingCombat = function() return false end
+	C_UnitAuras.GetAuraDataByIndex = function(_, i, filter)
+		local buff = filter == "HELPFUL" and mine[i]
+		return buff and { auraInstanceID = i, name = buff[1], spellId = 900 + i, icon = 134400, duration = buff[2],
+			expirationTime = GetTime() + buff[2], isHarmful = false } or nil
+	end
+	db.buffEnding, db.buffEndingLongMinutes, db.buffEndingAlways, db.buffEndingNever = true, 10, "", ""
+	db.handleBuffs, db.showInBuffs = true, true
+	ns.PaintHeaderSwitches()
+	if line.list.open ~= line then P.OpenLine("buffending") end
+	Flush(panel, 2) -- (your buffs are read once a second)
+	P.kit.Refresh()
+	Flush(panel, SETTLE)
+	Look(page, "Buff running out", entry)
+	db.buffEndingAlways, db.buffEndingNever = "Battle Shout, Renewed Hope, Slice and Dice", "Well Fed"
+	P.kit.Refresh()
+	-- (Never's "+ Add", the last chip on its line.)
+	local function Never(frame, depth)
+		if frame.settingKey == "buffEndingNever" and frame.suggested then return frame end
+		for _, child in ipairs(depth < 30 and { frame:GetChildren() } or {}) do
+			local found = Never(child, depth + 1)
+			if found then return found end
+		end
+	end
+	local chips = Never(P.content, 0).chips
+	chips[2]:GetScript("OnClick")(chips[2])
+	Flush(panel, SETTLE)
+	Look(page, "Buff running out, lists filled", entry)
+	C_UnitAuras.GetAuraDataByIndex, UnitAffectingCombat = ByIndex, InFight
+	-- luacheck: pop
+	for key, value in pairs(was) do db[key] = value end
+	ns.PaintHeaderSwitches()
+	P.OpenLine("buffending")
+	P.kit.Refresh()
+end
+
 -- Cursor (UI/ShowMouse.lua): never turned on, every camera lit, a rule in the chips' place.
 local function CursorViews(page, entry)
 	local P = ns.cardPages and ns.cardPages[page.key]
@@ -1598,6 +1647,7 @@ for index, page in ipairs(pages) do
 			if page.key == "Camera/Cameras" then AutoCamViews(page, entry) end
 			if page.key == "Nameplates" then HeadCells(page, entry) end
 			if page.key == "Cursor Hide" then CursorViews(page, entry) end
+			if page.key == "HUD:buffs" then BuffEndingViews(page, entry) end
 			if page.key == "Mouseover groups" then HoverViews(page, entry) end
 			if page.key == "Controls" then ControlTabs(page, entry) end
 			if page.key == "Roll Vision" then RollViews(page, entry) end

@@ -6,7 +6,8 @@
 --   1 buff    a buff of 5 minutes or more on you (asks for one if there's none)
 --   2 off     the switch off: low, and nothing shows
 --   3 due     on: faded with time to go, up at the moment it's due, alone
---   4 recast  the ONE real action: cast it again, and it goes
+--   4 lists   only my list: not up; on Always: up; on Never: gone (what the page suggests, too)
+--   5 recast  the ONE real action: cast it again, and it goes
 -- Log: CinematicDB.buffEndingTestLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 local Steps = ns.TestSteps
@@ -90,11 +91,11 @@ ns.TestKit.Define({
 	needs = "Out of a fight, on a druid (Thorns), or with another buff you can cast on yourself that lasts 5 minutes or more",
 	files = { "UI/BuffEnding.lua" },
 	settings = { "handleFrames", "handleBuffs", "mouseover", "buffPeek", "debuffPeek", "buffPeekCollapse", "buffEnding",
-		"buffEndingSeconds" },
+		"buffEndingSeconds", "buffEndingLongMinutes", "buffEndingAlways", "buffEndingNever" },
 	context = function()
 		local _, stale, nextAt, upUntil, watching = ns.BuffEndingState()
-		return ("watching %s, stale %s, next in %.0f s, up for %.0f s, Except '%s'"):format(tostring(watching), tostring(stale),
-			nextAt - GetTime(), upUntil - GetTime(), tostring(ns.db.buffPeekIgnore or ""))
+		return ("watching %s, stale %s, next in %.0f s, up for %.0f s, Always '%s', Never '%s'"):format(tostring(watching), tostring(stale),
+			nextAt - GetTime(), upUntil - GetTime(), tostring(ns.db.buffEndingAlways), tostring(ns.db.buffEndingNever))
 	end,
 	putBack = function(extra)
 		ns.buffEndingTest = nil
@@ -108,7 +109,8 @@ ns.TestKit.Define({
 	setup = function(r)
 		-- (New buff off: the recast's own peek would hide whether the reminder went.)
 		for key, value in pairs({ handleFrames = true, handleBuffs = true, mouseover = true, buffPeek = false,
-			debuffPeek = false, buffPeekCollapse = true, buffEnding = false, buffEndingSeconds = UNDER }) do
+			debuffPeek = false, buffPeekCollapse = true, buffEnding = false, buffEndingSeconds = UNDER,
+			buffEndingLongMinutes = 5, buffEndingAlways = "", buffEndingNever = "" }) do
 			r:Set(key, value)
 		end
 		if ns.IsCineModeOn and not ns.IsCineModeOn() and Cinematic_ToggleCineMode then
@@ -168,6 +170,34 @@ ns.TestKit.Define({
 			local drawn = Drawn()
 			r:Verdict(#drawn == 1 and drawn[1] == buff.icon and Alpha("DebuffFrame") < 0.05, "just that one: " .. DrawnLine())
 			r:Shot("the buff running out", _G.BuffFrame and { behind = _G.BuffFrame } or nil)
+		end },
+		{ key = "lists", title = "Always and Never", run = function(r)
+			local buff = r.longBuff
+			if not buff then r:Skip("no long buff") return end
+			local function Suggested(always)
+				for _, name in ipairs(ns.BuffEndingSuggest(always)) do if name == buff.name then return true end end
+				return false
+			end
+			local function Names(always) return table.concat(ns.BuffEndingSuggest(always), ", ") end
+			r:Prompt("Hands off: " .. tostring(buff.name) .. " comes up and goes on its own", nil, 14, nil, true)
+			LeftIs(buff, 60)
+			r:Set("buffEndingLongMinutes", ns.BUFF_ENDING_ONLY_LIST)
+			r:Set("buffEnding", true)
+			r:Sleep(3)
+			r:Verdict(not ns.buffEnding.up, "only my list, on neither: not up: " .. DrawnLine())
+			r:Verdict(Suggested(true) and not Suggested(false), ("suggested for Always (%s), not for Never (%s)"):format(Names(true), Names(false)))
+			r:Set("buffEndingAlways", buff.name)
+			r:Sleep(2.5)
+			r:Verdict(ns.buffEnding.up and Alpha("BuffFrame") > 0.9, "on Always: up: " .. DrawnLine())
+			r:Verdict(not Suggested(true), "on Always: not suggested any more")
+			r:Set("buffEndingAlways", "")
+			r:Set("buffEndingLongMinutes", 5)
+			r:Sleep(1)
+			r:Verdict(ns.buffEnding.up and Suggested(false), ("counted by its length: up, suggested for Never (%s)"):format(Names(false)))
+			r:Set("buffEndingNever", buff.name)
+			r:Sleep(3)
+			r:Verdict(not ns.buffEnding.up and Alpha("BuffFrame") < 0.05, "on Never: gone: " .. DrawnLine())
+			r:Set("buffEndingNever", "")
 		end },
 		{ key = "recast", title = "cast it again: it goes",
 			proven = "buffending run 3 (q5b24): let go at once, faded 1.45 s after the cast", run = function(r)

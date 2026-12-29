@@ -53,6 +53,8 @@ BuffsBu & DebuffsDeb > BuffsBuBufBuff andananand debuffsdebdebudebuff: cut: In c
 BuffsBu & DebuffsDeb > NewNe buffbu: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > NewNe debuffdeb: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > Buff running out, lists filled: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > Buff running out: cut: In combatcom  ·  EnemyEnEne targetedtar
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: ChatCh CamCa (+730)
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: DeathDe CamCa (+522)

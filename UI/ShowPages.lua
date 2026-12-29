@@ -537,10 +537,10 @@ Make["HUD:interface"] = function()
 end
 
 -- Buffs & Debuffs -------------------------------------------------------------------------------------
--- The buffs and debuffs that never bring them up, by name or spell number: one list for both lines.
-local function Ignored()
+-- A list of buffs kept as text, by name or spell number: its chips.
+local function Listed(key)
 	local list, by = {}, {}
-	for entry in (DB().buffPeekIgnore or ""):gmatch("[^,]+") do
+	for entry in (DB()[key] or ""):gmatch("[^,]+") do
 		entry = entry:match("^%s*(.-)%s*$")
 		if entry ~= "" then
 			local id, name = tonumber(entry), nil
@@ -559,22 +559,47 @@ local function Ignored()
 	end
 	return list
 end
-local function SaveIgnored(add, remove)
+local function SaveListed(key, add, remove)
 	local keep = {}
-	for entry in (DB().buffPeekIgnore or ""):gmatch("[^,]+") do
+	for entry in (DB()[key] or ""):gmatch("[^,]+") do
 		entry = entry:match("^%s*(.-)%s*$")
 		if entry ~= "" and entry ~= add and not (remove and remove[entry]) then keep[#keep + 1] = entry end
 	end
 	keep[#keep + 1] = add
-	DB().buffPeekIgnore = table.concat(keep, ", ")
+	DB()[key] = table.concat(keep, ", ")
 	if ns.BumpSettings then ns.BumpSettings() end
 end
-local function Except()
-	return { kind = "list", key = "buffPeekIgnore", label = L["Except"], items = function()
-		local list = Ignored()
-		for _, item in ipairs(list) do item.remove = function() SaveIgnored(nil, item.entries) end end
+local function ListItems(key)
+	return function()
+		local list = Listed(key)
+		for _, item in ipairs(list) do item.remove = function() SaveListed(key, nil, item.entries) end end
 		return list
-	end, typed = { tip = L["A buff or debuff's name, or its spell ID."], add = function(text) SaveIgnored((text:gsub(",", " "))) end } }
+	end
+end
+-- The buffs and debuffs that never bring them up: one list for New buff and New debuff.
+local function Except()
+	return { kind = "list", key = "buffPeekIgnore", label = L["Except"], items = ListItems("buffPeekIgnore"),
+		typed = { tip = L["A buff or debuff's name, or its spell ID."],
+			add = function(text) SaveListed("buffPeekIgnore", (text:gsub(",", " "))) end } }
+end
+-- Buff running out's two, a buff on one of them at a time. (Whether each is open to add to: till you log out.)
+local addOpen = { buffEndingAlways = true, buffEndingNever = false }
+local function EndingList(key, other, label, tip)
+	local function Add(text)
+		text = text:gsub(",", " ")
+		local id = tonumber(text)
+		local name = id and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or text
+		for _, each in ipairs({ key, other }) do
+			for _, item in ipairs(Listed(each)) do
+				if item.text:lower() == name:lower() then SaveListed(each, nil, item.entries) end
+			end
+		end
+		SaveListed(key, text)
+	end
+	return { kind = "list", key = key, label = label, tip = tip, items = ListItems(key), typed = {
+		tip = L["A buff's name, or its spell ID."], add = Add,
+		open = { get = function() return addOpen[key] end, set = function(on) addOpen[key] = on end },
+		suggest = function() return ns.BuffEndingSuggest(key == "buffEndingAlways") end } }
 end
 Make["HUD:buffs"] = function()
 	local SW = "handleBuffs"
@@ -608,8 +633,12 @@ Make["HUD:buffs"] = function()
 	local ending = { id = "buffending", switch = SW, flag = "buffEnding", settingId = "buffEnding", of = { "buffs" }, label = L["Buff running out"],
 		tip = L["A long buff shows again when it's about to end, until you recast it."], fields = {
 			Kit.Slider("buffEndingSeconds", L["When under"], 10, 300, 10, Kit.MinSec, {
-				tip = L["Only buffs longer than a minute that last at least twice this long."] }),
-			Except() } }
+				tip = L["A buff has to last at least twice this long to count."] }),
+			Kit.Slider("buffEndingLongMinutes", L["Lasting at least"], 1, ns.BUFF_ENDING_ONLY_LIST, 1, function(value)
+				return value >= ns.BUFF_ENDING_ONLY_LIST and L["Only my list"] or Kit.Minutes(value)
+			end, { tip = L["A buff's full time, not what's left of it."] }),
+			EndingList("buffEndingAlways", "buffEndingNever", L["Always"], L["These count however short they are."]),
+			EndingList("buffEndingNever", "buffEndingAlways", L["Never"], L["These never count."]) } }
 	ending.says = function() return L["Under %s"]:format(Kit.MinSec(tonumber(DB().buffEndingSeconds) or 120)) end
 	return {
 		rows = Kit.List(Kit.Row("buffs"), Kit.Row("buffcollapse")), events = { buff, ending, debuff }, folded = { handleBuffs = "newbuff" },

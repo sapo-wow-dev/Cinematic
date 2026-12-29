@@ -838,9 +838,11 @@ function Fields.link(body, field, wanted)
 	end)
 	return line
 end
--- What a player adds and takes off: a chip each with its x, then "+ Add" or a box to type in.
+-- What a player adds and takes off: a chip each with its x, then "+ Add" or a box to type in. field.typed.open, { get, set }:
+-- the box waits behind a "+ Add" chip, under field.typed.suggest's names (a function), a chip each that adds it.
 function Fields.list(body, field, wanted)
 	local P = body.P
+	local open = field.typed and field.typed.open
 	local line = body:Chips(field.label, function()
 		local list = {}
 		for _, item in ipairs(field.items()) do
@@ -850,10 +852,26 @@ function Fields.list(body, field, wanted)
 			list[#list + 1] = { text = function() return "+ " .. (type(field.addText) == "function" and field.addText() or field.addText or L["Add"]) end,
 				tip = field.tip, click = function(_, chip) field.add(chip) end }
 		end
+		if open then
+			list[#list + 1] = { text = function() return (open.get() and "- " or "+ ") .. L["Add"] end,
+				click = function() open.set(not open.get()) end }
+		end
 		return list
-	end, { wanted = function() return wanted() and (field.add ~= nil or #field.items() > 0) end })
+	end, { tip = open and field.tip, wanted = function() return wanted() and (field.add ~= nil or open ~= nil or #field.items() > 0) end })
 	if field.key then line.settingKey, line.searchLabel = field.key, field.label end
 	if not field.typed then return line end
+	-- (The box's own answer: the line above goes by wanted.)
+	local function Adding() return wanted() and (not open or open.get()) end
+	if field.typed.suggest then
+		line.suggested = body:Chips("", function()
+			local list = {}
+			for _, name in ipairs(field.typed.suggest()) do
+				-- (Its words a function: yours now, nothing for the search to keep.)
+				list[#list + 1] = { text = function() return "+ " .. name end, click = function() field.typed.add(name) end }
+			end
+			return list
+		end, { wanted = function() return Adding() and #field.typed.suggest() > 0 end })
+	end
 	local type_ = body:Line("", nil)
 	local name = P.Text(type_, "GameFontHighlightSmall", field.label, "TOPLEFT", LABEL_X)
 	name:SetPoint("TOPLEFT", LABEL_X, -10)
@@ -884,7 +902,7 @@ function Fields.list(body, field, wanted)
 	add:SetScript("OnClick", Take)
 	add.searchSkip = true
 	line.box, line.add = box, add
-	body:Add(type_, wanted, nil, function() name:SetShown(#field.items() == 0) end)
+	body:Add(type_, Adding, nil, function() name:SetShown(not open and #field.items() == 0) end)
 	return line
 end
 -- Chips that lead somewhere, or change as you add to them. field.items: a function giving them.

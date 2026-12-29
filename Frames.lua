@@ -8881,20 +8881,26 @@ end
 -- Honorless Target never counts.
 -- Buffs that never bring the buffs up: the player's list (buffPeekIgnore), spell
 -- IDs or names (names match your game language), parsed when it changes.
+-- (ns.SpellList: any such text's, for Buff running out's lists too.)
+function ns.SpellList(text)
+	local ids, names = {}, {}
+	for entry in text:gmatch("[^,]+") do
+		entry = entry:match("^%s*(.-)%s*$")
+		local id = tonumber(entry)
+		if id then
+			ids[id] = true
+		elseif entry ~= "" then
+			names[entry:lower()] = true
+		end
+	end
+	return ids, names
+end
 local ignoredIDs, ignoredNames, ignoredFrom = {}, {}, nil
 local function IgnoreLists()
 	local text = ns.db.buffPeekIgnore or ""
 	if text ~= ignoredFrom then
-		ignoredIDs, ignoredNames, ignoredFrom = {}, {}, text
-		for entry in text:gmatch("[^,]+") do
-			entry = entry:match("^%s*(.-)%s*$")
-			local id = tonumber(entry)
-			if id then
-				ignoredIDs[id] = true
-			elseif entry ~= "" then
-				ignoredNames[entry:lower()] = true
-			end
-		end
+		ignoredFrom = text
+		ignoredIDs, ignoredNames = ns.SpellList(text)
 	end
 	return ignoredIDs, ignoredNames
 end

@@ -4,7 +4,8 @@
 -- Off by default and then no events; a long buff alone comes up as it goes
 -- under the time picked, at that moment (the pass's own wake, no polling);
 -- goes with a recast, a cancel or its end; short ones, not twice the time,
--- the Except list and debuffs don't count; hidden in a fight, on a flight and
+-- Never and debuffs don't count; the least length, Always (a short one from half
+-- its time), only the list, and what each list suggests; hidden in a fight, on a flight and
 -- out of CineMode, and right after a fight it's read again; a /reload with one
 -- low; secret buffs out of a fight; weapon enchants; beside a new buff's peek.
 -- kit: the in-game test (Dev/BuffEndingTest.lua) rehearsed, pretend time.
@@ -120,11 +121,13 @@ for _, list in ipairs({ "cineShow", "combatShow", "quietShow", "camShow", "enemy
 	db[list].buffs = false
 end
 Check(ns.DEFAULTS.buffEnding == false and ns.DEFAULTS.buffEndingSeconds == 120, "off by default, at 2 minutes")
+Check(ns.DEFAULTS.buffEndingLongMinutes == 10 and ns.DEFAULTS.buffEndingAlways == "" and ns.DEFAULTS.buffEndingNever == "",
+	"10 minutes or longer, both lists empty to start")
 db.handleFrames, db.handleBuffs, db.showInBuffs, db.debuffPeek = true, true, true, false
 db.buffPeek, db.buffPeekCollapse, db.buffPeekOnlyNew = false, false, true
 db.mouseover, db.mouseoverHold = true, 0
 ns.RedrawMinimapNow = function() end
-db.buffPeekIgnore, db.fadeOutTime = "4242, Ignored By Name", 0
+db.buffPeekIgnore, db.fadeOutTime = "Fortitude", 0 -- (New buff's Except: not this one's any more)
 db.hoverGroups = { { preset = "buffs", name = "Buffs", members = { "buffs" }, triggers = { aura = true } } }
 
 -- The pass as the game runs it: when something wakes it, or at the time it
@@ -219,6 +222,7 @@ local function Clear()
 	Pass()
 	wipe(W.buffs)
 	db.buffEnding, db.buffEndingSeconds, db.buffPeek = true, 120, false
+	db.buffEndingLongMinutes, db.buffEndingAlways, db.buffEndingNever = 1, "", "4242, Ignored By Name"
 	ns.BumpSettings()
 	Pass()
 	W.now = W.now + 100
@@ -344,7 +348,7 @@ Gain("No Timer", 0)
 Gain("Ignored By Name", 1800, 50)
 Gain("By ID", 1800, 50, { spell = 4242 })
 Gain("Sickness", 600, 50, { harmful = true })
-Is("none", "short, under twice the time, no timer, Except, a debuff")
+Is("none", "short, under twice the time, no timer, Never, a debuff")
 db.buffEndingSeconds = 60
 ns.BumpSettings()
 Pass()
@@ -356,7 +360,64 @@ Is("none", "the slider at 30 seconds: 50 left")
 Wait(20)
 Is("Three Minutes", "30 left")
 
+-- (The next part's, with these on still.)
+local function Set(key, value)
+	db[key] = value
+	ns.BumpSettings()
+	Pass()
+end
+local function Suggests(always) return table.concat(ns.BuffEndingSuggest(always), ", ") end
+Clear()
+db.buffEndingLongMinutes = 10
+Gain("Ten", 600, 50)
+Gain("Nine", 540, 50)
+Gain("Song", 90, 50)
+Gain("Blip", 10, 8)
+Gain("Forever", 0)
+Is("Ten", "10 minutes or longer: exactly 10 counts, 9 doesn't")
+Check(Suggests(true) == "Nine, Song", "Always suggests the ones that don't count, not a blip or one with no timer", Suggests(true))
+Check(Suggests(false) == "Ten", "Never suggests the ones that do", Suggests(false))
+W.looks = 0
+for _ = 1, 50 do ns.BuffEndingSuggest(true) end
+Check(W.looks == 0, "asked again in the same second: nothing read", W.looks)
+Set("buffEndingAlways", "nine")
+Is("Ten, Nine", "9 minutes on Always, by name in any case")
+Check(Suggests(true) == "Song", "on Always: not suggested", Suggests(true))
+Set("buffEndingNever", "Ten")
+Is("Nine", "Ten on Never")
+Set("buffEndingNever", "")
+Set("buffEndingLongMinutes", 61)
+Is("Nine", "only the list")
+Check(Suggests(true) == "Ten, Song", "only the list: Always suggests the long one too", Suggests(true))
+Check(Suggests(false) == "", "only the list: nothing for Never", Suggests(false))
+Fight(true)
+Check(Suggests(true) == "Ten, Song", "in a fight: the ones last read", Suggests(true))
+Fight(false)
+Wait(1)
+
+-- A short one on Always: from half its time, not from its cast; put there with it on you already.
+Clear()
+db.buffEndingLongMinutes = 10
+local song = Gain("Song", 40)
+Set("buffEndingAlways", tostring(song.spell))
+Is("none", "40 seconds on Always, just cast: not yet")
+Wait(19)
+Is("none", "21 left")
+Wait(1)
+Is("Song", "half its time left")
+Recast(song)
+Is("none", "cast again")
+Wait(20)
+Is("Song", "low again")
+Set("buffEndingAlways", "")
+Is("none", "taken off Always")
+
 -- Switched off while one's up; the page off too.
+Clear()
+Gain("Three Minutes", 180, 25)
+db.buffEndingSeconds = 30
+ns.BumpSettings()
+Pass()
 db.buffEnding = false
 Pass()
 Is("none", "switched off")
