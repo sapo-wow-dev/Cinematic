@@ -11,13 +11,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 H,W=1024,1536
 v,u=np.mgrid[:H,:W].astype(np.float32)
 # c: the ring's middle and inner radius; band: how far out it goes; put: (from, to, source from, source to) degrees, back and forth;
-# T, M, B: clean columns of the name strip, the line between the bars, the bottom rail; y: health and power's rows, lip: the strip's top rail ends.
+# T, M, B: clean columns of the name strip, the line between the bars, the bottom rail; y: health and power's rows, lip: the strip's top rail ends; up: that rail that much higher (a strip too thin for a name).
 K=dict(
  warrior=dict(c=(394.8,542.9,180.6),band=48,put=[(110,362,68,1)],T=(705,900),M=(700,1250),B=(640,1240),lip=366),
  paladin=dict(c=(394.1,542.1,183.),band=46,put=[(70,160,68,8),(216,324,216,162)],T=(760,1330),M=(650,1380),B=(770,1380),lip=344),
  priest=dict(c=(393.7,541.7,183.1),band=31,put=[(110,162,110,60),(214,324,214,162)],T=(770,1170),M=(650,1380),B=(650,1370),lip=372),
  evoker=dict(c=(394.3,541.7,178.7),band=53,put=[(108,160,108,60),(236,304,236,165)],T=(800,1170),M=(650,1400),B=(650,1390),lip=374),
- shaman=dict(c=(393.7,541.5,182.1),band=31,put=[(20,162,18,-16),(246,299,246,165)],T=(840,1300),M=(790,1380),B=(870,1360),lip=370),
+ shaman=dict(c=(393.7,541.5,182.1),band=31,put=[(20,162,18,-16),(246,299,246,165)],T=(840,1300),M=(790,1380),B=(870,1360),lip=370,up=14),
  mage=dict(c=(393.9,542.3,182.9),band=47,put=[(108,162,108,60),(243,297,60,107)],T=(750,1300),M=(650,1390),B=(760,1340),lip=374),
  druid=dict(c=(395.1,542.9,180.4),band=48,put=[(36,362,36,1)],T=(770,1250),M=(650,1380),B=(930,1370),lip=360),
  monk=dict(c=(398.7,547.,164.7),band=69,put=[(63,78,117,102),(76,104,166,194),(102,115,63,76),(108,162,63,74),(243,260,75,62),(256,284,166,194),(281,299,62,75)],T=(800,1290),M=(690,1370),B=(885,1140),lip=360,y=(442,566,585,650)),
@@ -77,12 +77,14 @@ def make(k, ground):
     bars=np.zeros((H,W,4),np.float32)
     mid=(h1+p0)//2
     for lo,hi,rng in ((290,h0+30,q['T']),(h1-30,p0+30,q['M']),(p1-30,780,q['B'])): bars[lo:hi]=pick(v[lo:hi],cols(u[lo:hi],rng))
+    up=q.get('up',0); lip=q['lip']-up
+    if up: cut=q['lip']+14; bars[290-up:cut-up]=bars[290:cut].copy(); bars[cut-up:cut]=bars[cut:cut+up][::-1].copy()
     clean=lambda y,rng:np.median(pre[y,rng[0]:rng[1],3])
-    low=max(y for y in range(p1,770) if clean(y,q['B'])>.9); top=min(y for y in range(300,h0) if clean(y,q['T'])>.9)
-    low=q.get('low',low); wide,high=low-p1,q['lip']-top
+    low=max(y for y in range(p1,770) if clean(y,q['B'])>.9); top=min(y for y in range(300,h0) if clean(y,q['T'])>.9)-up
+    low=q.get('low',low); wide,high=low-p1,lip-top
     # (a rail up the side from the bottom one)
     side=(u>RIGHT-1)&(v>290)&(v<790); d=u-RIGHT
-    corner=np.where(v>p1,d>=v-p1,np.where(v<q['lip'],d/wide>=(q['lip']-v)/high,True))
+    corner=np.where(v>p1,d>=v-p1,np.where(v<lip,d/wide>=(lip-v)/high,True))
     m=side&corner; y,x=np.where(m)
     bars[side&(d>wide+24)]=0; bars[v<top-7]=0
     bars[y,x]=np.stack([nd.map_coordinates(pre[...,i],[p1+d[m],cols(v[m]+400,q['B'])],order=1) for i in range(4)],-1)
@@ -111,5 +113,5 @@ def make(k, ground):
     under=np.dstack([g*1.,np.ones((H,W))])*soft(nd.binary_dilation(holes['level'],iterations=3)&pm,.8)[...,None]
     pic=over(over(lay,under),over(ink(pm),pic))
     # The name's room: from the ring to the frame's end, a little in from both.
-    y=(q['lip']+h0-16)/2; name=(cx+np.sqrt((R+q['band'])**2-(y-cy)**2)+10,RIGHT-10,y)
+    y=(lip+h0-16)/2; name=(cx+np.sqrt((R+q['band'])**2-(y-cy)**2)+10,RIGHT-10,y)
     a=np.clip(pic,0,1); return np.dstack([np.clip(a[...,:3]/np.maximum(a[...,3:],1/255),0,1),a[...,3]]).astype(np.float32),holes,name

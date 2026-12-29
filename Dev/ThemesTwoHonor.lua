@@ -456,8 +456,10 @@ local function Power(o, snap)
 	if not f.power then return end
 	Fill(f.power, UnitPower(unit), UnitPowerMax(unit), snap)
 	if f.powerText then
-		Says(f.powerText, UnitPower(unit), UnitPowerMax(unit), says == "PERCENT" and UnitPowerPercent and CurveConstants
-			and UnitPowerPercent(unit, nil, false, CurveConstants.ScaleTo100))
+		local most = UnitPowerMax(unit)
+		if Plain(most) and most <= 0 then f.powerText:SetText("") -- (no power at all: the game writes nothing)
+		else Says(f.powerText, UnitPower(unit), most, says == "PERCENT" and UnitPowerPercent and CurveConstants
+			and UnitPowerPercent(unit, nil, false, CurveConstants.ScaleTo100)) end
 	end
 	if f.grown then Fill(f.second, UnitPower(unit, o.secondType), UnitPowerMax(unit, o.secondType), snap) end
 end
@@ -490,7 +492,7 @@ local function Level(o, now)
 	-- (The target's: the game's own skull and dragon are see-through, so ?? for a skull and + for an elite.)
 	local rank = UnitClassification(unit)
 	if Plain(level) and level <= 0 then text:SetText("??")
-	else text:SetFormattedText(Plain(rank) and rank:find("elite") and "%d+" or "%d", level) end
+	else text:SetFormattedText(not o.f.spec.bare and Plain(rank) and rank:find("elite") and "%d+" or "%d", level) end
 	local foe = UnitCanAttack("player", unit)
 	local color = Plain(foe) and foe and Plain(level) and _G.GetCreatureDifficultyColor and _G.GetCreatureDifficultyColor(level)
 	if color then text:SetTextColor(color.r, color.g, color.b) else text:SetTextColor(1, 0.82, 0) end

@@ -875,6 +875,16 @@ local function Draw(look, on)
 	f.healthText = Text(f, "TextStatusBarText", nil, "CENTER", middle, health[2] + health[4] / 2, white)
 	f.powerText = Text(f, "TextStatusBarText", nil, "CENTER", middle, power[2] + power[4] / 2, white)
 	f.level = Text(f, "GameFontNormalSmall", nil, "CENTER", look.level[1], look.level[2], GOLD)
+	if look.strip then -- (a creature's: its side's color behind its name, the game's own skull in its level's place)
+		f.strip = f:CreateTexture(nil, "ARTWORK", nil, -1)
+		f.strip:SetTexture(ns.TEXTURES .. "CreatureStrip")
+		Place(f.strip, look.strip)
+		f.skull = f:CreateTexture(nil, "OVERLAY", nil, 6)
+		f.skull:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame-Skull")
+		f.skull:SetSize(16, 16)
+		f.skull:SetPoint("CENTER", f, "TOPLEFT", look.level[1], -look.level[2])
+		f.skull:Hide()
+	end
 	return f
 end
 
@@ -972,13 +982,30 @@ ns.ThemesTwoEvoker, ns.ThemesTwoMonk = Make(EVOKER), Make(MONK)
 ns.ThemesTwoDeathKnight, ns.ThemesTwoDemonHunter = Make(DEATHKNIGHT), Make(DEMONHUNTER)
 
 -- Your target and your focus while they're players: their own class's frame, flipped, still and plain (the user, 2026-12-29: all the art was too
--- much there): the ring, the bars' frame, the name strip, the level. A creature, or a
--- player whose class the game keeps secret (rule forever.plate.names-in-battleground), keeps the game's frame.
--- (Runs on their own events only; each class's frame is made when first seen, and kept.)
+-- much there): the ring, the bars' frame, the name strip, the level. A creature: its rank's (CREATURES below). A
+-- player whose class the game keeps secret (rule forever.plate.names-in-battleground) keeps the game's frame.
+-- (Runs on their own events only; each class's and rank's frame is made when first seen, and kept.)
 local BY_CLASS = {}
 for _, look in ipairs({ WARRIOR, WARLOCK, DRUID, PALADIN, MAGE, HUNTER, SHAMAN, ROGUE, PRIEST, EVOKER, MONK, DEATHKNIGHT, DEMONHUNTER }) do
 	BY_CLASS[look.key:upper()] = look
 end
+-- A creature's, by its rank (the user's dragon, 2026-12-29; art and boxes: Media/make_creature_art.py): silver rails for a normal one, a silver
+-- dragon for a rare, winged for a rare elite, a gold one for an elite; a boss is the elite with the game's skull for its level, as in the game.
+local function Creature(key, file, room)
+	return {
+		key = key, creature = true, art = { 15.54, -2.45, 228.54, 105.57 }, holes = "CreatureHoles", strip = { 21.27, 18.59, 136.94, 10.9 },
+		pictures = { { 300, "Creature" .. file .. "Small", "Small" }, { 0, "Creature" .. file .. "Tiny", "Tiny" } },
+		face = 28.67, faceAt = { 178, 49 }, health = { 21.85, 33.51, 122.78, 19.89 }, power = { 21.85, 54.93, 122.97, 10.13 },
+		name = { 84.7, 24.2, room }, level = { 203.1, 73.7 },
+	}
+end
+local CREATURES = {
+	normal = Creature("normal", "Normal", 118), rare = Creature("rare", "Rare", 94),
+	rareelite = Creature("rareelite", "RareElite", 94), elite = Creature("elite", "Elite", 94),
+}
+CREATURES.worldboss = CREATURES.elite
+-- (The strip by its side: an enemy, a neutral one, a friend, someone else's kill or one the game won't tell.)
+local SIDES = { foe = { 0.71, 0.08, 0.06 }, neutral = { 0.71, 0.53, 0.06 }, friend = { 0.12, 0.48, 0.09 }, taken = { 0.38, 0.38, 0.4 } }
 local WIDE = 232 -- (the game's frame, yours and theirs)
 local function Flip(look)
 	local file, at = look.holes:gsub("Holes$", "Target"), look.faceAt or { 54, 49 }
@@ -994,27 +1021,54 @@ local Targets = {}
 ns.ThemesTwoTargets = Targets
 local aims, aiming, flipped = {}, false, {}
 
--- (UnitIsPlayer says no for a friend you just buffed: rule forever.unit.unitisplayer-false.)
-local function ClassOf(unit)
-	if Targets.pretend ~= nil then return Targets.pretend or nil end -- (the test's)
+-- (UnitIsPlayer says no for a friend you just buffed: rule forever.unit.unitisplayer-false. Its GUID tells, and where that's secret,
+-- whether a player controls it.)
+local function LookOf(unit)
+	local pretend = Targets.pretend -- (the test's)
+	if pretend ~= nil then return BY_CLASS[pretend] or CREATURES[pretend] end
 	local player, guid = UnitIsPlayer(unit), UnitGUID(unit)
-	if not (Plain(player) and player or Plain(guid) and guid:find("^Player%-")) then return nil end
-	local _, class = UnitClass(unit)
-	return Plain(class) and class or nil
+	if Plain(player) and player or Plain(guid) and guid:find("^Player%-") then
+		local _, class = UnitClass(unit)
+		return Plain(class) and BY_CLASS[class] or nil
+	end
+	if not Plain(player) then return nil end
+	if not Plain(guid) then
+		local driven = UnitPlayerControlled(unit)
+		if not Plain(driven) or driven then return nil end
+	end
+	local rank = UnitClassification(unit)
+	return Plain(rank) and (CREATURES[rank] or CREATURES.normal) or nil -- (trivial, minus: as a normal one)
+end
+-- What only a creature's has: its side's color, its face gray when it's someone else's kill, the skull.
+local function Dress(f, unit)
+	local taken, how, rank, level = UnitIsTapDenied(unit), UnitReaction(unit, "player"), UnitClassification(unit), UnitLevel(unit)
+	if Plain(taken) and taken then
+		local driven = UnitPlayerControlled(unit)
+		taken = Plain(driven) and not driven
+	else taken = false end
+	local side = Targets.side or taken and "taken" or not Plain(how) and "taken" or how >= 5 and "friend" or how == 4 and "neutral" or "foe"
+	local color, shade = SIDES[side], taken and 0.5 or 1
+	f.side = side
+	f.strip:SetVertexColor(color[1], color[2], color[3])
+	f.face:SetVertexColor(shade, shade, shade)
+	if Targets.pretend then rank = Targets.pretend end
+	local skull = Plain(rank) and rank == "worldboss" or Plain(level) and level <= 0
+	f.skull:SetShown(skull)
+	f.level:SetShown(not skull)
 end
 local function Aim(o)
 	if not (aiming and o.host:IsVisible()) then return end -- (shown again: OnShow brings it up to date)
 	local unit = o.host.unit or o.key
 	if not UnitExists(unit) then return end
-	local look = BY_CLASS[ClassOf(unit)]
+	local look = LookOf(unit)
 	if look ~= o.look then
 		if o.f then o.f:Hide() end
 		if (look == nil) ~= (o.look == nil) then Honor.PARTS[o.key](o.host, look ~= nil) end
 		o.look, o.f = look, look and o.made[look]
 		if look and not o.f then
-			flipped[look] = flipped[look] or Flip(look)
+			flipped[look] = flipped[look] or look.creature and look or Flip(look)
 			o.f = Draw(flipped[look], o.host)
-			o.f.spec = {} -- (its level as a target's: ??, and red for a stronger enemy)
+			o.f.spec = { bare = look.creature } -- (its level as a target's: ??, and red for a stronger enemy; no + beside a dragon)
 			o.made[look] = o.f
 		end
 		if o.f then o.f:Show() end
@@ -1023,6 +1077,7 @@ local function Aim(o)
 	Fit(o.f)
 	Honor.Refresh(o)
 	FitName(o.f)
+	if look.creature then return Dress(o.f, unit) end
 	-- (The game's strip of red for an enemy went with its frame: the name says it.)
 	local foe = UnitCanAttack("player", unit)
 	if Plain(foe) and foe then o.f.name:SetTextColor(1, 0.36, 0.28) else o.f.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
@@ -1050,7 +1105,7 @@ function Targets.Wear(on)
 			host:HookScript("OnShow", function() Aim(o) end)
 		end
 		if o and on then
-			for _, list in ipairs({ Honor.EVENTS, Honor.MORE[key], { "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" } }) do
+			for _, list in ipairs({ Honor.EVENTS, Honor.MORE[key], { "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_CLASSIFICATION_CHANGED" } }) do
 				for _, event in ipairs(list) do
 					if event:find("^UNIT_") then o.events:RegisterUnitEvent(event, key) else o.events:RegisterEvent(event) end
 				end
@@ -1066,9 +1121,9 @@ function Targets.Wear(on)
 		end
 	end
 end
--- What a test reads: a frame's own, whether they're on, its record; and one class on every target (false: none, nil: their own).
+-- What a test reads: a frame's own, whether they're on, its record; and one class or rank on every target (false: none, nil: their own), a side.
 function Targets.State(key) return aims[key] and aims[key].f, aiming, aims[key] end
-function Targets.Pretend(class)
-	Targets.pretend = class
+function Targets.Pretend(class, side)
+	Targets.pretend, Targets.side = class, side
 	for _, o in pairs(aims) do Aim(o) end
 end

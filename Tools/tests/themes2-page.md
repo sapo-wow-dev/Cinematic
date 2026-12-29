@@ -312,6 +312,12 @@ Known: the target's places are yours flipped to a point (Honor's stand-ins); Set
 | Q122 | The plain target frames (the user, 2026-12-29: all the art was too much), all 13: whole, name, level, bars and face in place? | forever | YES, all 13, target and focus | run 36 |
 | Q123 | The bars' dark edge, round corners and shading on yours and theirs, full and at 60%: as the game's? | forever | YES, full and part full; energy was olive, its tint is whole now (offline since) | run 36 |
 | Q124 | A target of target's art in its place: does it touch the ring or the level? (Its own art drawn there: the game shows none while you're the target) | forever | NO, clear of both by a few points; its corner meets the fifth buff, as in the game's own places | run 36 |
+| Q125 | A creature targeted: its rank's frame, name strip, face, bars and level in place, all five ranks (boss: the game's skull)? | forever | YES, all five. "0 / 0" on a creature with no power: written no more (offline since) | run 37 |
+| Q126 | The strip's four colors: told apart, the gold name readable on each, a long name whole or cut before the dragon's head? | forever | YES: red, yellow, green, gray; a long name cut with dots before the head | run 37 |
+| Q127 | The dragon's tail with the target's own buffs, and faded to 50%: anything showing through? | forever | half: faded even, but the face showed through the level's circle (its mask cut since); the yeti had no buffs, so tail and buffs not seen | run 37 |
+| Q128 | Rank, reaction and tapped in a dungeon and a battleground: readable? (Secret keeps the game's frame) | forever | open | not in this run: needs one |
+
+Q125 off by a point -> the boxes make_creature_art.py prints. Q126 too dark or too bright -> SIDES in ThemesTwoWarrior.lua, no new art. Q127 -> the tail cut from the picture.
 
 ## Reevaluation before run 22 (this session's, the plain target frames)
 - Broke: nothing in the code; the user saw the full art on the target in run 35 and found it too much, and the bars flat beside the game's.
@@ -328,6 +334,7 @@ Q115 off by a point -> WIDE. Q117 the target of target unreadable -> the hanging
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 37 (the creature frames, q9458) | 2026-12-29 | themestwo creatures (forever, level 44 druid, a normal enemy yeti, 3440x1440) | Q125, Q126, half of Q127: 4 pass, 0 fail, errors +0, all 15 shots looked at; 3.12 ms a rank's first time at most, 0.037 ms a change after | No buffs on the target, a real rare or elite, focus. The Shaman's name was cut by its top rail: the rail is higher since, not seen in game |
 | 36 (q02c4) | 2026-12-29 | themestwo targets | Q122 to Q124; 10 pass | Q121: needs another player and a fight |
 | 35 (q58b9) | 2026-12-29 | themestwo warlockmoves priestmoves targets | Q115, Q116, Q118 to Q120, half of Q117; 16 pass | Q117's target of target: not up, and the step didn't make sure of it; Q121 not asked |
 | 34 (their moments, q7509) | 2026-12-28 | themestwo <class>moves x9 (forever, level 7 mage, 3440x1440) | Q107, Q109 to Q112: 16 held shots, each beside its drawing at the logged time, all alike; errors +0 | 7 FAILs of the test's own: it allowed 0.03 s, a frame took up to 0.05 s. Still never tried: a fight, the classes themselves, a vehicle, retail |

@@ -346,7 +346,7 @@ local function PiecesMove(r, key, Theme, moments)
 end
 
 -- Your target and focus (you, both: one click): your class's frame flipped on each, the game's see-through, the texts yours; then every
--- class in turn on your target, over your buffs and your target's target; a creature's way (none of ours); half faded; None.
+-- class in turn on your target, over your buffs and your target's target; none of ours; half faded; None.
 local function AimAtYou(r)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
@@ -433,14 +433,83 @@ local function AimAtYou(r)
 	target:SetAlpha(1)
 	Targets.Pretend(false)
 	stand:Hide()
-	r:Verdict(Targets.State("target") == nil and Game(1), "a creature: the game's own frame, whole")
-	r:Shot("target, as a creature's", { behind = target, pad = 70 })
+	r:Verdict(Targets.State("target") == nil and Game(1), "none of ours: the game's own frame, whole")
+	r:Shot("target, none of ours", { behind = target, pad = 70 })
 	Targets.Pretend(nil)
 	r:Verdict(Targets.State("target") ~= nil, "and back on you: your class again")
 	CinematicDB.devThemesTwo = {}
 	ns.ApplyThemesTwo()
 	r:Verdict(Targets.State("target") == nil and Game(1), "None: the game's target frame is back")
 	r:Shot("target, None", { behind = target, pad = 70 })
+end
+
+-- A creature as your target (one click, any): its own rank and side first, then every rank and side on it; faded; None.
+local function AimAtCreature(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local Targets, target = ns.ThemesTwoTargets, _G.TargetFrame
+	local function One() return UnitExists("target") and not UnitPlayerControlled("target") end
+	if not One() then r:WaitFor("Target any creature or villager near you", { check = One }) end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyThemesTwo()
+	r:Sleep(0.5)
+	r:Shot("creature, the game's", { behind = target, pad = 70 })
+	local _, class = UnitClass("player")
+	CinematicDB.devThemesTwo = { theme = class:lower(), tune = {} }
+	ns.ApplyThemesTwo()
+	r:Sleep(0.5)
+	local rank, how, level = UnitClassification("target"), UnitReaction("target", "player"), UnitLevel("target")
+	r:Log(("the creature: rank %s, reaction %s, level %s, tapped %s"):format(Steps.Show(rank), Steps.Show(how), Steps.Show(level), Steps.Show(UnitIsTapDenied("target"))))
+	local f, _, o = Targets.State("target")
+	if not f then return r:Fail("no creature frame on it") end
+	r:Log(("art %s; file %s; side %s; skull %s"):format(Rect(f.art), tostring(f.picture), tostring(f.side), tostring(f.skull:IsShown())))
+	r:Verdict(o.look.creature and f:IsVisible() and f.strip:GetTexture() ~= nil, "its own rank's frame is on it")
+	local one, two = Steps.Num(target.TargetFrameContainer:GetAlpha()), Steps.Num(target.TargetFrameContent.TargetFrameContentMain:GetAlpha())
+	r:Verdict((one == nil or one == 0) and (two == nil or two == 0), "the game's target frame is see-through")
+	r:Shot("creature, its own rank", { behind = target, pad = 70 })
+	r:Shot("creature, its own rank, over the world")
+	local slow, wrong = 0, {}
+	for _, want in ipairs({ { "normal", "foe" }, { "normal", "neutral" }, { "normal", "friend" }, { "normal", "taken" }, { "rare", "foe" }, { "rareelite", "foe" }, { "elite", "foe" }, { "worldboss", "foe" } }) do
+		local began = debugprofilestop()
+		Targets.Pretend(want[1], want[2])
+		slow = math.max(slow, debugprofilestop() - began)
+		f = Targets.State("target")
+		local key = want[1] == "worldboss" and "elite" or want[1]
+		if not (f and f:IsVisible() and f.look.key == key and f.side == want[2] and (f.skull:IsShown() or want[1] ~= "worldboss")) then
+			wrong[#wrong + 1] = want[1] .. " " .. want[2]
+		end
+		r:Sleep(0.1)
+		r:Shot(want[1] .. ", " .. want[2], { behind = target, pad = 70 })
+	end
+	r:Verdict(#wrong == 0, "every rank and side goes on " .. table.concat(wrong, ", "))
+	-- (Hardest for the art: a long name, bars part full. The next event puts the real ones back.)
+	f.name:SetText("Grimtotem Ravenwing Stalker")
+	ns.ThemesTwoPaladin.FitName(f)
+	for _, bar in ipairs({ f.health, f.power }) do
+		bar:SetMinMaxValues(0, 100)
+		bar:SetValue(60)
+	end
+	r:Shot("worldboss, a long name, 60%", { behind = target, pad = 70 })
+	local began = debugprofilestop()
+	for _ = 1, 20 do
+		Targets.Pretend("elite", "foe")
+		Targets.Pretend("normal", "neutral")
+	end
+	r:Log(("a rank's first time: %.2f ms at most; a change after that: %.3f ms"):format(slow, (debugprofilestop() - began) / 40))
+	Targets.Pretend("elite", "foe")
+	target:SetAlpha(0.5)
+	r:Shot("elite, faded to 50%", { behind = target, pad = 70 })
+	target:SetAlpha(1)
+	-- (Its name moved up after q02c4, only checked offline since.)
+	Targets.Pretend("SHAMAN")
+	r:Shot("shaman, its name's new place", { behind = target, pad = 70 })
+	Targets.Pretend(nil)
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyThemesTwo()
+	r:Verdict(Targets.State("target") == nil, "None: the game's target frame is back")
+	r:Shot("creature, None", { behind = target, pad = 70 })
 end
 
 -- What moves on a class's frame (the Warrior's fire, the Death Knight's frost, the Rogue's poison, the Hunter's wind): its pictures turn, its bits drift, it goes with a
@@ -1221,6 +1290,7 @@ ns.TestKit.Define({
 			AtTheTop(r, ns.ThemesTwoWarrior)
 		end },
 		{ key = "targets", gameOnly = "needs the game's own target and focus frames", title = "class frames on your target and focus", proven = "themestwo q02c4, 2026-12-29, forever: the plain frames, every shot looked at", run = AimAtYou },
+		{ key = "creatures", gameOnly = "needs the game's own target frame", title = "creature frames on your target, by rank and side", proven = "themestwo q9458, 2026-12-29, forever: five ranks, four sides, every shot looked at", run = AimAtCreature },
 		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)
 			Moves(r, "warrior", ns.ThemesTwoWarrior, 1.6, "q6dc3 (2026-12-28): over the world, faded to 50% and 0%, 12.73 ms a frame with it, 12.75 without")
 		end },

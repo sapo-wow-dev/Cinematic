@@ -685,9 +685,63 @@ do
 			o.events:GetScript("OnEvent")(o.events, key == "target" and "PLAYER_TARGET_CHANGED" or "PLAYER_FOCUS_CHANGED")
 		end
 	end
+	UnitPlayerControlled = function() return world.driven or world.player or false end
 	local function Its() return target.TargetFrameContainer:GetAlpha() == 1 and focus.TargetFrameContainer:GetAlpha() == 1 and not Targets.State("target") end
 	Wear("mage")
-	Check(Its(), "a creature targeted, Mage on: the game's own frame")
+	UnitGUID = function() return "Creature-0-1" end
+	local high = world.level
+	world.level = 12
+	-- (A creature: its rank's frame, its side's strip, the skull; what the game won't tell keeps the game's.)
+	local Is, Rank, Level = UnitIsPlayer, UnitClassification, UnitLevel
+	for rank, want in pairs({ normal = "normal", trivial = "normal", minus = "normal", rare = "rare", rareelite = "rareelite", elite = "elite", worldboss = "elite" }) do
+		world.rank = rank
+		Now()
+		local f, _, o = Targets.State("target")
+		Check(f and f:IsShown() and o.look.creature and o.look.key == want and target.TargetFrameContainer:GetAlpha() == 0, rank .. " targeted: the " .. want .. " frame, the game's see-through")
+		Check(f.skull:IsShown() == (rank == "worldboss") and f.level:IsShown() ~= f.skull:IsShown(), ("%s: the skull for a boss only, or its level (%s, %s)"):format(rank, tostring(f.skull:IsShown()), tostring(f.level:IsShown())))
+		for _, name in ipairs({ f.look.holes, f.look.pictures[1][2], f.look.pictures[2][2], "CreatureStrip" }) do
+			local tga = io.open("Textures/" .. name .. ".tga", "rb")
+			Check(tga ~= nil, rank .. ": " .. name .. " is there")
+			if tga then tga:close() end
+		end
+	end
+	world.rank = "elite"
+	for _, want in ipairs({ { 2, false, "foe" }, { 4, false, "neutral" }, { 5, false, "friend" }, { 2, true, "taken" }, { 2, true, "foe", true } }) do
+		world.reaction, world.tapped, world.driven = want[1], want[2], want[4]
+		Now()
+		Check(Targets.State("target").side == want[3], ("reaction %d%s%s: its strip says %s"):format(want[1], want[2] and ", tapped" or "", want[4] and ", a player's pet" or "", want[3]))
+	end
+	world.reaction, world.tapped, world.driven = 2, false, nil
+	UnitLevel = function() return -1 end
+	Now()
+	Check(Targets.State("target").skull:IsShown(), "an elite too high to tell: the skull, as the game")
+	UnitLevel = Level
+	local Shut = issecretvalue
+	issecretvalue = function(value) return value == "elite" end
+	Now()
+	Check(Its(), "a rank kept secret: the game's")
+	UnitGUID = function() return "secret" end
+	issecretvalue = function(value) return value == "secret" end
+	Now()
+	Check(Targets.State("target") ~= nil, "a secret GUID, nobody driving it: a creature")
+	world.driven = true
+	Now()
+	Check(Its(), "a secret GUID, a player driving it: the game's")
+	world.driven = nil
+	UnitIsPlayer = function() return "secret" end
+	Now()
+	Check(Its(), "won't say if it's a player: the game's")
+	issecretvalue, UnitGUID, UnitIsPlayer, UnitClassification, world.rank = Shut, function() return "Creature-0-1" end, Is, Rank, "normal"
+	world.level = high
+	Now()
+	local creature = Targets.State("target")
+	Check(creature.powerText:GetText() == "40 / 100", "a creature with power: its numbers, as the game's setting has them")
+	local Most = UnitPowerMax
+	UnitPowerMax = function() return 0 end
+	Now()
+	Check((creature.powerText:GetText() or "") == "", "a creature with no power: no 0 / 0, as the game")
+	UnitPowerMax = Most
+	Now()
 	world.player = true
 	for _, key in ipairs({ "warrior", "warlock", "druid", "paladin", "mage", "hunter", "shaman", "rogue", "priest", "evoker", "monk", "deathknight", "demonhunter" }) do
 		UnitClass = function() return key, key:upper(), 1 end
@@ -719,7 +773,7 @@ do
 	Check(Targets.State("target") == before, "a friend you buffed (UnitIsPlayer says no): still a player")
 	UnitGUID = GUID
 	Now()
-	Check(Its() and not before:IsShown(), "a creature after a player: the game's again")
+	Check(Targets.State("target") == creature and creature:IsShown() and not before:IsShown(), "a creature after a player: its own again, the same frame")
 	world.player = true
 	issecretvalue = function(value) return value == "DEMONHUNTER" end
 	Now()
@@ -744,7 +798,9 @@ do
 	ns.TestSteps.Need = function() return true end
 	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
 	debugprofilestop = debugprofilestop or function() return 0 end
-	for key, want in pairs({ warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 3, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 5, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
+	world.player, world.driven = false, false
+	UnitGUID = function() return "Creature-0-1" end
+	for key, want in pairs({ creatures = 15, warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 3, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 5, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
 		shamanpet = 3, roguepet = 3, evokerpet = 3, monkpet = 3, evoker = 9, monk = 9,
 		warriorpet = 3, deathknightpet = 3, demonhunterpet = 3, deathknight = 9, demonhunter = 9 }) do
 		local one

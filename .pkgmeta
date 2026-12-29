@@ -90,6 +90,16 @@ ignore:
   - Textures/HunterEyes.tga
   - Textures/HunterEyesSmall.tga
   - Textures/HunterEyesTiny.tga
+  - Textures/CreatureEliteSmall.tga
+  - Textures/CreatureEliteTiny.tga
+  - Textures/CreatureHoles.tga
+  - Textures/CreatureNormalSmall.tga
+  - Textures/CreatureNormalTiny.tga
+  - Textures/CreatureRareEliteSmall.tga
+  - Textures/CreatureRareEliteTiny.tga
+  - Textures/CreatureRareSmall.tga
+  - Textures/CreatureRareTiny.tga
+  - Textures/CreatureStrip.tga
   - Textures/DeathKnightTargetHoles.tga
   - Textures/DeathKnightTargetSmall.tga
   - Textures/DeathKnightTargetTiny.tga
