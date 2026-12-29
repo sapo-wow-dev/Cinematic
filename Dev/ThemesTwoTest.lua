@@ -1015,6 +1015,36 @@ local function LongNames(r)
 	Targets.Pretend(nil)
 end
 
+-- The Rogue's target frame: its knife lies against the frame's left end (the user, 2026-12-29: it stood off with a gap), a long name, bars part full.
+local function RogueKnife(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local Targets, target = ns.ThemesTwoTargets, _G.TargetFrame
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	CinematicDB.devThemesTwo = { theme = "rogue", tune = {} }
+	ns.ApplyThemesTwo()
+	r:WaitFor("Target yourself", { check = function() return UnitIsUnit("target", "player") end, buttons = { { kind = "targetself" } } })
+	Targets.Pretend("ROGUE")
+	r:Sleep(0.5)
+	local f, _, o = Targets.State("target")
+	if not f then return r:Fail("no Rogue frame on your target") end
+	f.name:SetText("Gordunni Battlemaster")
+	ns.ThemesTwoPaladin.FitName(f)
+	for _, bar in ipairs({ f.health, f.power }) do
+		bar:SetMinMaxValues(0, 100)
+		bar:SetValue(60)
+	end
+	local art, wide, high = f.look.art, Steps.Num(f.art:GetWidth()), Steps.Num(f.art:GetHeight())
+	r:Log(("art %s; file %s"):format(Rect(f.art), tostring(f.picture)))
+	r:Verdict(o.look.key == "rogue" and f:IsVisible() and f.art:GetTexture() ~= nil, "the Rogue's frame is on your target")
+	r:Verdict(wide ~= nil and high ~= nil and math.abs(wide - art[3]) < 0.1 and math.abs(high - art[4]) < 0.1,
+		("its art is %s by %s points, wants %s by %s"):format(Steps.Show(wide), Steps.Show(high), art[3], art[4]))
+	r:Shot("rogue's knife, a long name", { behind = target, pad = 70 })
+	r:Shot("rogue's knife, over the world")
+	Targets.Pretend(nil)
+end
+
 -- What moves on a class's frame (the Warrior's fire, the Death Knight's frost, the Rogue's poison, the Hunter's wind): its pictures turn, its bits drift, it goes with a
 -- fade, stops hidden, starts again, None; what a frame costs with it. loop: its seconds. seen: what earlier runs showed.
 local function Moves(r, key, Theme, loop, seen)
@@ -1901,6 +1931,7 @@ ns.TestKit.Define({
 		{ key = "littles", proven = "q10c8, qee46 (2026-12-29): every class and side, names off the rail, long names, fades, None", title = "the small frames on a board: every class, a creature of each side, a party pet", run = Littles },
 		{ key = "mobs", proven = "qc92c, qae1e (2026-12-29): your look on a normal creature, four name colors, the dark behind them", gameOnly = "needs the game's own target frame and a real creature", title = "a normal creature on your target wears your look", run = Mobs },
 		{ key = "longnames", proven = "qf684, q024a (2026-12-29): whole and readable on all 13", gameOnly = "needs the game's own target frame and its font", title = "a long name on your target, all 13", run = LongNames },
+		{ key = "rogueknife", proven = "q3d77 (2026-12-29): against the frame, a long name, bars and buffs clear", gameOnly = "needs the game's own target frame", title = "the Rogue's knife against its target frame", run = RogueKnife },
 		{ key = "squaremap", proven = "q4bb4, qa206 (2026-12-29): all 13, the count and mail clear of it, your border color kept, None", gameOnly = "needs the game's own minimap", title = "the square map's frame, all 13", run = SquareMap },
 		{ key = "healcoming", proven = "qa206 (2026-12-29): on you and your target, cut at the bar's end, gone when it lands", gameOnly = "needs a real heal", title = "the heal on its way, on your health bar", run = HealComing },
 		{ key = "iconsself", proven = "q8cff (2026-12-29): the class icon at once and back, on yours, the stand-in in your look and the plain one, and the page", gameOnly = "the tryout has no portrait options, no class icons and no click (played whole in Tools/offline/themestwo.lua)", title = "the game's portrait options, and selecting yourself with Keep the shoulder", run = IconsAndSelf },

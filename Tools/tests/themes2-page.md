@@ -352,6 +352,7 @@ Known: the target's places are yours flipped to a point (Honor's stand-ins); Set
 | Q164 | "Replace Player Frame Portraits" on another player: target, target of target, party? | both | offline YES; needs another player in game | - |
 | Q165 | The plain stand-in (None, the released addon): your class icon with the option on, your face with it off, at once? | forever | YES, at once both ways | q8cff |
 | Q166 | Q157's answer by the user: no window at either end (2026-12-29, "the real game doesnt even have a box"). The arrows easy to read on the plain leather, no trace of the window left or right? | forever | YES, both | q0d77 |
+| Q167 | The Rogue's target frame: does the knife lie against the frame's left end, no gap, clear of a long name, the bars and the buffs (new art box)? | forever | YES, on the target and the focus, over the world too | q3d77 shots |
 
 Q129 texts too big -> the two SetFont sizes in Draw; a box off -> Little() in ThemesTwoWarrior.lua. Q130 or Q131 emblem on something -> D's sizes in make_little_art.py. Q132 over 3 ms a frame -> made one a frame for a party.
 
@@ -413,6 +414,7 @@ Q115 off by a point -> WIDE. Q117 the target of target unreadable -> the hanging
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 51 (the Rogue's knife, that session's 1st) | 2026-12-29 | themestwo rogueknife, forever (q3d77, level 45 druid, 3440x1440) | 2 pass, 0 fail, errors +0, blocked +0, both shots looked at. Q167 | A real rogue as the target, retail |
 | 50 (this session's 35) | 2026-12-29 | themestwo barend, forever (q0d77, level 44 druid, 3440x1440) | 3 pass, 0 fail, errors +0, both shots looked at. Q166 | Q154 (Retail) |
 | 49 (the portrait options, that session's 1st) | 2026-12-29 | themestwo iconsself, forever (q8cff, level 44 druid in Cat Form, 3440x1440) | 14 pass, 0 fail, errors +0, all 10 shots looked at. Q160 to Q163, Q165 | Q164: needs another player; a fight; Retail |
 | 48 (this session's 34) | 2026-12-29 | themestwo barend, forever (qd650, level 44 druid, 3440x1440) | 5 pass, 0 fail, errors +0, all 4 shots looked at. Q156, Q157, Q151 on this one | Retail; a bar off the screen's edge (here the screen cuts its foot, 8 points); a scaled bar |

@@ -530,7 +530,7 @@ local SHAMAN = {
 }
 -- (Its name is on a blade's sheath, from the poison to the steel tip.)
 local ROGUE = {
-	aim = { art = { -7.48, 6.65, 226.55, 82.98 }, health = { 21.73, 33.53, 123.53, 19.89 }, power = { 21.73, 54.98, 123.69, 10.1 }, name = { 87.2, 127.9 } },
+	aim = { art = { -0.18, 6.81, 219.25, 82.82 }, health = { 21.73, 33.53, 123.53, 19.89 }, power = { 21.73, 54.98, 123.69, 10.1 }, name = { 87.2, 127.9 } },
 	key = "rogue", art = { -4.94, -17.43, 235.1, 125.24 }, holes = "RogueHoles",
 	pictures = { { 600, "RogueFrame", "" }, { 300, "RogueFrameSmall", "Small" }, { 0, "RogueFrameTiny", "Tiny" } },
 	-- (Poison drips off three blades, each in its own time, and lets a drop go; two short drips do now and then: Media/make_rogue_poison.py.)

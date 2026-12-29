@@ -12,8 +12,9 @@ MAPMID = (1562.5, 729)
 ROOM = 300          # pixels more at the bars' end, for what sticks out there
 # ring: the minimap's paint on it. pts: the ornament's outline on the sheet (loose where nothing lies beside it). turn: degrees, against the clock.
 # tall: its height on the frame, points. at: how far its right edge goes in over the bars' left end, how far its middle is under the frame's middle.
+# close: its shadow on the frame it lies against, points wide.
 DRESS = dict(
-    rogue=dict(tall=70, at=(2, 0), turn=0, pts=[(101, 166), (106, 216), (121, 249), (123, 262), (121, 276), (131, 305), (138, 299), (152, 305), (153, 317), (141, 325),
+    rogue=dict(tall=70, at=(2, 0), turn=-14, close=2.6, pts=[(101, 166), (106, 216), (121, 249), (123, 262), (121, 276), (131, 305), (138, 299), (152, 305), (153, 317), (141, 325),
         (149, 345), (157, 380), (162, 389), (161, 407), (122, 402), (122, 393), (131, 382), (128, 363), (111, 335), (103, 347), (80, 332), (80, 322), (106, 323), (88, 308), (60, 250), (60, 220), (83, 180)]),
     monk=dict(tall=72, at=(1.5, 0), turn=0, pts=[(60, 200), (132.5, 200), (131, 380), (134, 384), (134, 400), (60, 400)]),
     mage=dict(ring=True, tall=56, at=(11.5, 0), turn=0, pts=[(118, 210), (181, 210), (172, 234), (160, 229), (132, 229), (124, 238), (134, 262), (141, 272), (134, 284), (146, 300), (134, 316),
@@ -87,6 +88,9 @@ def dress(key, pic, hole, pt):
     lay[max(y, 0):y + size[1], max(x, 0):x + size[0]] = o[max(-y, 0):, max(-x, 0):][:h - max(y, 0)]
     if key == 'monk':                             # (its old side of bamboo is under the new post; the lower one ends in it)
         p[:, :max(x + 4, 0)] = 0
+    if q.get('close'):                            # (only on what's painted: none on the bars or beside the frame)
+        dark = np.clip(1 - (nd.distance_transform_edt(lay[..., 3] < .5) - 5) * pt / q['close'], 0, 1) * .75
+        p[..., :3] *= 1 - dark[..., None]
     p = over(over(lay, ink(lay[..., 3])), p)
     a = np.clip(p, 0, 1)
     return np.dstack([np.clip(a[..., :3] / np.maximum(a[..., 3:], 1 / 255), 0, 1), a[..., 3]]).astype(np.float32)
