@@ -301,6 +301,12 @@ ns.TestKit.Define({
 			RH.Demo(4) -- (the mark up with no target)
 			r:Sleep(0.8)
 			At(0.12, 0.75, "sliders at 12 and 75")
+			-- (The box beside each, for finer steps than a drag: the mouse wheel moves it 0.1%.)
+			if r:Verdict(across.box and across.box:IsVisible(), "a box to type in beside the slider") then
+				across.box:GetScript("OnMouseWheel")(across.box, 1)
+				r:Verdict(math.abs(ns.RangeHintSpot() - 0.121) < 0.0004, ("one step of the wheel: %.4f"):format(ns.RangeHintSpot()))
+				r:Verdict(math.abs(across:GetValue() - 12.1) < 0.06, ("the slider follows: %s"):format(tostring(across:GetValue())))
+			end
 			r:Shot("the sliders at 12% and 75%, the mark up left")
 			RH.Demo(0)
 			RH.EditEnter()
@@ -5762,6 +5768,85 @@ ns.TestKit.Define({
 			local icon = ns.rangeMarkBoxes.Plate and ns.rangeMarkBoxes.Plate.icons[1]
 			r:Verdict(icon and icon:IsVisible(), "the icon drawn")
 			r:Shot("the icon over the target's nameplate")
+		end },
+		-- Three spell icons under you as one row (a player, 2026-12-29: only the first had the border and the background, a wider gap
+		-- after it, the row off to the right): the same look, one gap, the middle on the spot, sliding together as one goes.
+		{ key = "iconrow", title = "three spell icons under you, as one row", seconds = 15,
+			needs = "an enemy you can target", run = function(r)
+			if not (ns.RangeMarkAcross and ns.rangeMarkBoxes and ns.RangeHintParts) then return r:Skip("an older Range Vision: /reload") end
+			local RH = ns.RangeHint
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			for i, slot in ipairs({ "You", "You2", "You3" }) do
+				if i > 1 then r:Set("rangeCopy" .. slot, true) end
+				r:Set("rangeLook" .. slot, "spell")
+				r:Set("rangePlaceWhen" .. slot, i == 2 and "out" or "always")
+				r:Set("rangePlaceKeep" .. slot, 0)
+				r:Set("rangePlaceAlways" .. slot, true)
+				r:Set(ns.RangeHintSpellKey(slot), "auto")
+			end
+			r:Set("rangeHintX", ns.DEFAULTS.rangeHintX) r:Set("rangeHintY", ns.DEFAULTS.rangeHintY) r:Set("rangeHintNudge", 0)
+			r:Set("shoulderCamFollowRangeHint", false)
+			r:Set("rangeHintStyle", true)
+			r:Set("rangeHintScale", 2) r:Set("rangeHintText", "none")
+			r:Set("rangeHintBorder", "mark") r:Set("rangeHintBack", "panel") r:Set("rangeHintPad", 6)
+			r:Set("rangeIconYouClose", true) r:Set("rangeIconYouFlash", false)
+			local function Near() return UnitExists("target") and not ns.RangeTargetWhyNot() end
+			-- (The page's picture of it: the first icon was smaller there, the others over it, run qa494.)
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(0.8)
+			local page = ns.rangePage
+			if r:Verdict(page and page.stage and page.stage.youBox, "the page and its picture") then
+				page.Go("You")
+				r:Sleep(1)
+				local mark, second = page.stage.youMark, page.stage.youBox.icons[2]
+				if r:Verdict(mark:IsVisible() and second and second.holder:IsVisible(), "the picture: its icons up") then
+					local a, b = mark:GetWidth() * mark:GetEffectiveScale(), second.holder:GetWidth() * second.holder:GetEffectiveScale()
+					r:Verdict(math.abs(a - b) < 1, ("the picture: as big, %.1f and %.1f"):format(a, b))
+				end
+				r:Shot("the page's picture: three icons as big, side by side", { behind = _G.SettingsPanel })
+			end
+			-- (Closed: it stood over the real icons, run qa494.)
+			if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+			r:Sleep(0.3)
+			r:Verdict(not (_G.SettingsPanel and _G.SettingsPanel:IsShown()), "the settings window is closed")
+			r:WaitFor("Target an enemy, no attack yet", { handsOff = Near() or nil, check = Near })
+			local function Boxes()
+				local box, list = ns.rangeMarkBoxes.You, { RH.mark }
+				for i = 2, 3 do list[i] = box and box.icons[i] and box.icons[i]:IsVisible() and box.icons[i].holder or nil end
+				return list
+			end
+			local function Row(words, want)
+				local list, up = Boxes(), {}
+				for i = 1, 3 do if list[i] then up[#up + 1] = list[i] == RH.mark and ns.RangeHintParts.back[1] or list[i] end end
+				if not r:Verdict(#up == want, ("%s: %d icons up"):format(words, #up)) then return end
+				local spot = RH.frame:GetCenter()
+				local middle = (up[1]:GetLeft() + up[#up]:GetRight()) / 2
+				r:Verdict(math.abs(middle - spot) < 1.5, ("%s: the row's middle %.1f off the spot"):format(words, middle - spot))
+				for i = 2, #up do
+					local gap = up[i]:GetLeft() - up[i - 1]:GetRight()
+					r:Verdict(math.abs(gap - 3) < 1, ("%s: %.1f between %d and %d"):format(words, gap, i - 1, i))
+				end
+			end
+			RH.Fake(false)
+			ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			r:Sleep(1)
+			Row("all up", 3)
+			local box = ns.rangeMarkBoxes.You
+			for i = 2, 3 do
+				local parts = box.icons[i] and box.icons[i].parts
+				r:Verdict(parts and parts.edges[1]:IsVisible() and parts.back[1]:IsVisible(), ("icon %d has the border and the background"):format(i))
+			end
+			r:Shot("three icons under you: the same border and panel, even gaps, centered under your feet")
+			RH.Fake(true)
+			r:Sleep(0.15)
+			r:Verdict(not (ns.RangeMarkGlow() and ns.RangeMarkGlow().glowing) and not (box.icons[3] and box.icons[3].glowing), "Flash in range off: no glow coming in")
+			r:Sleep(1.4)
+			Row("the middle one gone", 2)
+			r:Shot("two icons left, slid together, centered")
+			RH.Fake(nil)
+			ns.RangeHintRefresh()
 		end },
 		-- Two spell icons under you: as big and clear of each other (a player's shot, 2026-12-28: the second a third smaller). And a
 		-- probe: a text hung on the game's own debuff row rides up when a debuff lands (Distance sat on the debuffs, same player).

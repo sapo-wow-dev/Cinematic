@@ -358,6 +358,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Check(across and up, "Under you's + More: Left / right and Up / down")
 		if across and up then
 			local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+			local mine, first = R.stage.youBox, R.stage.youMark
+			Check(mine:GetScale() == first:GetParent():GetScale(), "the picture: Under you's icons all at one scale", mine:GetScale())
 			Check(across.slider:GetValue() == 50 and up.slider:GetValue() == 40, "they start at 50 and 40", across.slider:GetValue())
 			Slide(across.slider, 30)
 			Check(Near(db.rangeHintX, 0.3) and Near(db.rangeHintY, 0.4), "Left / right 30: across only", tostring(db.rangeHintX) .. " " .. tostring(db.rangeHintY))

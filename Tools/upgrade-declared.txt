@@ -850,6 +850,13 @@ NEW ON combatShow.addon:cfDotGlow | as addonFrames.cfDotGlow above
 NEW ON enemyShow.addon:cfDotGlow | as addonFrames.cfDotGlow above
 
 since v2.1.80
+NEW ON rangeIconYouClose | Range Vision's Close the gaps, under you: the shown icons sit together, as they did (the user: "by default the icons should auto collapse. like in our CDM", 2026-12-29)
+NEW ON rangeIconYouFlash | Range Vision's Flash in range, under you: a switch for the glow everyone has now, on as it was (2026-12-29)
+NEW ON rangeIconPlateClose | Range Vision's Close the gaps, on the nameplate: the shown icons sit together, as they did (the user: "by default the icons should auto collapse. like in our CDM", 2026-12-29)
+NEW ON rangeIconPlateFlash | Range Vision's Flash in range, on the nameplate: a switch for the glow everyone has now, on as it was (2026-12-29)
+NEW ON rangeIconFrameClose | Range Vision's Close the gaps, on the target frame: the shown icons sit together, as they did (the user: "by default the icons should auto collapse. like in our CDM", 2026-12-29)
+NEW ON rangeIconFrameFlash | Range Vision's Flash in range, on the target frame: a switch for the glow everyone has now, on as it was (2026-12-29)
+UPDATE rangeRowKeepV1 | keeps what they see: Range Vision's icons under you are centered on their spot now; who had two or more up together gets rangeHintNudge, so their row stays where it was till they move it: live settings, saved profiles, reset points, backups and older shared codes (2026-12-29)
 NEW ON addonFrames.dlHealerMana | only for a player with DaylightUI installed who unticked Always on the Addons page's Default row: its healer mana list's new row fades as they asked of newly supported addons (ns.DefaultNewAddons); everyone else's stay up (the user OKd it, 2026-12-29)
 NEW ON calmShow.addon:dlHealerMana | as addonFrames.dlHealerMana above
 NEW ON combatShow.addon:dlHealerMana | as addonFrames.dlHealerMana above

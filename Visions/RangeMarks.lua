@@ -3,8 +3,9 @@
 -- Visions/RangeLooks.lua. Under you's first icon row stays Range Hint's own mark, Visions/RangeHint.lua: here only its cooldown.)
 -- When each shows, its spell and whether it's in range: the rows' own answers (ns.RangeState.places), nothing asked again.
 -- Cost: nothing with none picked (no events, no frames made). Shown: drawn when an answer, a setting or a plate changes; the
--- cooldown read when the game says one changed; a distance asked 4 times a second, 4 questions at most for all of them. No
--- per-frame code: the fades, the swipe and the glow are the game's own animations.
+-- cooldown read when the game says one changed; a distance asked 4 times a second, 4 questions at most for all of them. Per
+-- frame: only the icons sliding together, half a second as one comes or goes; the fades, the swipe and the glow are the game's
+-- own animations.
 local _, ns = ...
 ns.Module("visions", function()
 local DEFAULTS = ns.DEFAULTS
@@ -15,6 +16,8 @@ for _, family in ipairs(FAMILIES) do
 		DEFAULTS["rangeIcon" .. family .. "Size"] = 1
 		DEFAULTS["rangeIcon" .. family .. "Red"], DEFAULTS["rangeIcon" .. family .. "Cooldown"] = true, true
 	end
+	-- (The ready glow; and Close the gaps, as the Cooldown Manager's: the shown icons together, centered. Off: each keeps its place.)
+	DEFAULTS["rangeIcon" .. family .. "Flash"], DEFAULTS["rangeIcon" .. family .. "Close"] = true, true
 	-- (Where they sit, by the bar or the portrait: a side, or "free", the user's own spot, that far from its middle.)
 	if family ~= "You" then
 		DEFAULTS["rangeSpot" .. family] = family == "Plate" and "above" or "right"
@@ -31,7 +34,8 @@ local KEYS = {} -- [family] = its settings' names, joined once
 for _, family in ipairs(FAMILIES) do
 	local icon, yards = "rangeIcon" .. family, "rangeYards" .. family
 	KEYS[family] = { size = family == "You" and "rangeHintScale" or icon .. "Size", red = family == "You" and "rangeHintRed" or icon .. "Red",
-		cooldown = family == "You" and "rangeHintCooldown" or icon .. "Cooldown", ySize = yards .. "Size", own = yards .. "Own",
+		cooldown = family == "You" and "rangeHintCooldown" or icon .. "Cooldown", flash = icon .. "Flash", close = icon .. "Close",
+		ySize = yards .. "Size", own = yards .. "Own",
 		r = yards .. "R", g = yards .. "G", b = yards .. "B", inOwn = yards .. "InOwn", inR = yards .. "InR", inG = yards .. "InG",
 		inB = yards .. "InB", spot = family ~= "You" and "rangeSpot" .. family or nil,
 		spotX = "rangeSpot" .. family .. "X", spotY = "rangeSpot" .. family .. "Y" }
@@ -152,7 +156,7 @@ local function Put(frame, on, now) -- (now: no fade)
 end
 -- The ready glow: the action bar's own, a burst (30 pictures in 0.7 s), then its loop a moment. Made at an icon's first.
 local function Sheet(icon, atlas, size, seconds, loops)
-	local t = icon:CreateTexture(nil, "OVERLAY", nil, 2)
+	local t = (icon.over or icon):CreateTexture(nil, "OVERLAY", nil, 2)
 	t:SetPoint("CENTER")
 	t:SetSize(size, size)
 	t:Hide()
@@ -210,10 +214,24 @@ local function Glow(icon, on)
 	icon.burst:Show()
 	icon.burst.group:Play()
 end
-local function MakeIcon(box)
+local function MakeIcon(box, family)
 	local icon = CreateFrame("Frame", nil, box)
 	icon:EnableMouse(false)
 	icon:Hide()
+	if family == "You" then
+		-- (Drawn by Range Hint's own code, as the first icon: its border, background, opacity, tint, round and glow. A player,
+		-- 2026-12-29: only the first had them.)
+		icon.holder = CreateFrame("Frame", nil, icon)
+		icon.holder:SetPoint("CENTER")
+		icon.parts = ns.RangeHintMakeParts(icon.holder)
+		icon.art = icon.parts.shape
+		icon.over = CreateFrame("Frame", nil, icon.holder) -- (the ready glow's)
+		icon.over:SetPoint("CENTER")
+		icon.over:SetSize(1, 1)
+		icon.over:SetFrameLevel(icon.holder:GetFrameLevel() + 3)
+		Fade(icon)
+		return icon
+	end
 	local edge = icon:CreateTexture(nil, "BACKGROUND")
 	edge:SetPoint("TOPLEFT", -1, 1)
 	edge:SetPoint("BOTTOMRIGHT", 1, -1)
@@ -452,7 +470,7 @@ end
 local cooldowns = false -- (a cooldown on screen now)
 local distance -- (the words last asked for)
 local markSwipe
-local stats = { draws = 0, ticks = 0 }
+local stats = { draws = 0, ticks = 0, slides = 0 }
 ns.rangeMarksStats = stats -- (the speed bench)
 
 -- Under you's first icon, Range Hint's own mark, is on screen: due and its Show in here, or still fading. (The rest stand
@@ -460,6 +478,112 @@ ns.rangeMarksStats = stats -- (the speed bench)
 local function MarkUp()
 	local state, first = ns.RangeState, rows.You.spells[1]
 	return first ~= nil and first == state.markRow and (state.markUp or state.out and ns.RangeVisionHere(first)) and true or false
+end
+
+-- One of Under you's further icons, drawn as the first is: only when its spell, its answer or a setting changed.
+local lookStamp = 0 -- (one more at each settings change)
+local plain = { plain = true }
+local function DrawYou(icon, spell, far, inside)
+	if icon.stamp == lookStamp and icon.spell == spell and icon.far == far and icon.inside == inside then return end
+	icon.stamp, icon.spell, icon.far, icon.inside = lookStamp, spell, far, inside
+	plain.spell, plain.far, plain.inside = spell, far, inside
+	icon.wide = ns.RangeHintDraw(icon.parts, plain)
+	icon.holder:SetAlpha(tonumber(ns.RangeHintLook.rangeHintAlpha) or 1)
+end
+
+-- The icons in their line. One that just came up stands in its place at once, the others slide there (the Cooldown Manager's
+-- Close the gaps, at its pace). A frame's OnUpdate, up only while one moves. Cost: a point a sliding icon a frame.
+local SLIDE_RATE = 12 -- (share of the way left, a second)
+local sliding = {} -- [icon, or MARK for Range Hint's own] = true
+local MARK = { x = 0 }
+local slider
+local function PutAcross(icon, x)
+	icon.x = x
+	if icon == MARK then return ns.RangeMarkAcross(x) end
+	icon:ClearAllPoints()
+	icon:SetPoint(icon.point, icon.box, icon.point, x, 0)
+end
+local function Slide(_, elapsed)
+	stats.slides = stats.slides + 1
+	local k = math.min(1, elapsed * SLIDE_RATE)
+	for icon in pairs(sliding) do
+		local left = icon.goal - icon.x
+		if math.abs(left) < 0.5 then
+			sliding[icon] = nil
+			PutAcross(icon, icon.goal)
+		else
+			PutAcross(icon, icon.x + left * k)
+		end
+	end
+	if not next(sliding) then slider:Hide() end
+end
+-- (side: its row's; moved to another, it stands there at once.)
+local function GoTo(icon, point, box, x, now, side)
+	local moved = icon.point ~= point or icon.box ~= box or icon.side ~= side
+	icon.point, icon.box, icon.side = point, box, side
+	if now or moved or not icon.x then
+		sliding[icon] = nil
+		icon.goal = x
+		if moved or icon.x ~= x then PutAcross(icon, x) end
+		return
+	end
+	if icon.goal == x then return end
+	icon.goal = x
+	if not slider then
+		slider = CreateFrame("Frame")
+		slider:Hide()
+		ns.TimedSetScript("Visions/RangeMarks.lua", slider, "OnUpdate", Slide)
+	end
+	sliding[icon] = true
+	slider:Show()
+end
+-- Range Hint's own mark back on the spot, once it's off the screen: with no row beside it.
+local function MarkHome()
+	if ns.RangeState.markUp then return end
+	sliding[MARK] = nil
+	MARK.x, MARK.goal, MARK.up = 0, 0, false
+	ns.RangeMarkAcross(0)
+end
+-- up: how many have a place. Under you: centered on the spot, the mark one of them, one gap between any two whatever is round them.
+local function Line(family, box, spells, side, up, size, step, close, markOn, fresh)
+	if family ~= "You" then
+		for i = 1, #spells do
+			local icon = box.icons[i]
+			if icon and icon:IsShown() then
+				local point, x = ns.RangeIconAt(side, icon.at, up, size, step)
+				GoTo(icon, point, box, x, fresh or icon.new, side)
+				icon.new = nil
+			end
+		end
+		return
+	end
+	local look, markRow = ns.RangeHintLook, ns.RangeState.markRow
+	local usual = size + (look.rangeHintBack ~= "none" and 2 * (tonumber(look.rangeHintPad) or 0) or 0)
+	local first = ns.RangeState.wide or usual
+	local x
+	for pass = 1, 2 do
+		local along = 0
+		for i, slot in ipairs(spells) do
+			local mark = slot == markRow
+			local icon = not mark and box.icons[i] or nil
+			local there = mark and markOn or icon and icon:IsShown()
+			if there or not close then
+				local wide = mark and (markOn and first or usual) or icon and icon.wide or usual
+				if pass == 2 and there then
+					local at = x + along + wide / 2
+					if mark then GoTo(MARK, "CENTER", box, at, fresh or not MARK.up)
+					else
+						GoTo(icon, "CENTER", box, at, fresh or icon.new)
+						icon.new = nil
+					end
+				end
+				along = along + wide + GAP
+			end
+		end
+		x = -(along - GAP) / 2
+	end
+	MARK.up = markOn
+	if not markOn then MarkHome() end
 end
 
 -- One family's row of icons and its line of words. Gives how high it stands (the plate's beacon goes over it).
@@ -480,13 +604,20 @@ local function DrawFamily(family, foe, here)
 			old:Hide()
 			old.plate = nil
 		end
+		if family == "You" then MarkHome() end
 		return 0
+	end
+	local fresh = not box:IsShown()
+	if family == "You" and not box.set then
+		box.set = true
+		box:SetPoint("CENTER", _G.CinematicRangeHint or UIParent, "CENTER", 0, 0)
 	end
 	box:Show()
 	local places, state = ns.RangeState.places, ns.RangeState
 	local size = PX[family] * math.max(0.3, tonumber(Get(family, "size")) or 1)
-	box.size = size -- (Under you's: as big as Range Hint's own mark beside it, PlaceYou)
-	local red, cools = Get(family, "red"), Get(family, "cooldown")
+	box.size = size -- (Under you's: as big as Range Hint's own mark beside it)
+	local red, cools, flash, close = Get(family, "red"), Get(family, "cooldown"), Get(family, "flash"), Get(family, "close")
+	local markOn = family == "You" and MarkUp()
 	-- (In a line, in the page's order, over the middle; those not up now leave no hole.)
 	local up = 0
 	for i, slot in ipairs(r.spells) do
@@ -495,39 +626,44 @@ local function DrawFamily(family, foe, here)
 		local mark = family == "You" and slot == state.markRow -- (Range Hint's own)
 		local show = pl.show and pl.spell and not mark and ns.RangeVisionHere(slot) and true or false
 		if show and not icon then
-			icon = MakeIcon(box)
+			icon = MakeIcon(box, family)
 			box.icons[i] = icon
 		end
 		if icon then
 			if show then
-				if icon.spell ~= pl.spell then
+				if icon.px ~= size then
+					icon.px = size
+					icon:SetSize(size, size)
+				end
+				-- (An attack pressed too far: its row has no answer of its own.)
+				local far = red and (pl.reaches == false or pl.onPress and pl.when == "pressout") or false
+				if icon.parts then DrawYou(icon, pl.spell, far, pl.reaches == true)
+				elseif icon.spell ~= pl.spell then
 					icon.spell = pl.spell
 					icon.art:SetTexture(Icon(pl.spell))
 				end
-				icon:SetSize(size, size)
-				-- (An attack pressed too far: its row has no answer of its own.)
-				local far = red and (pl.reaches == false or pl.onPress and pl.when == "pressout") or false
-				if icon.far ~= far then
+				if not icon.parts and icon.far ~= far then
 					icon.far = far
 					if far then icon.art:SetVertexColor(RED[1], RED[2], RED[3]) else icon.art:SetVertexColor(1, 1, 1) end
 				end
 				if cools then
-					icon.swipe = icon.swipe or Swipe(icon, icon)
+					icon.swipe = icon.swipe or Swipe(icon.holder or icon, icon)
 					SetCooldown(icon.swipe, pl.spell)
 				elseif icon.swipe then
 					icon.swipe:Clear()
 				end
 				cooldowns = cooldowns or cools and true or false
 			end
+			if show and not icon:IsShown() then icon.new = true end
 			Put(icon, show)
 			-- (One fading out keeps its place till it's gone: the others slid over it.)
 			if icon:IsShown() then
 				up = up + 1
-				icon.at = up
+				icon.at = close and up or i
 			end
 			-- (Come into range: the ready glow. A new target: never.)
-			if show and pl.reaches == true and box.was[slot] == false then Glow(icon, true) end
-			if not show or pl.reaches == false then Glow(icon, false) end
+			if show and flash and pl.reaches == true and box.was[slot] == false then Glow(icon, true) end
+			if not show or not flash or pl.reaches == false then Glow(icon, false) end
 		end
 		-- (An empty answer on the way in: still out before it, so it flashes. Kept by its row: an icon first made as it comes into
 		-- range had no answer before, and no flash.)
@@ -537,16 +673,8 @@ local function DrawFamily(family, foe, here)
 		if i > #r.spells then Put(icon, false, true) Glow(icon, false) end
 	end
 	local step = size + GAP
-	for i = 1, #r.spells do
-		local icon = box.icons[i]
-		if icon and icon:IsShown() then
-			icon:ClearAllPoints()
-			if side then
-				local point, x, y = ns.RangeIconAt(side, icon.at, up, size, step)
-				icon:SetPoint(point, box, point, x, y)
-			else icon:SetPoint("CENTER", box, "CENTER", (icon.at - 1) * step, 0) end
-		end
-	end
+	if not close and up > 0 then up = #r.spells end
+	Line(family, box, r.spells, side, up, size, step, close, markOn, fresh)
 	-- (The distance: one line however many rows show it, in the first one's color.)
 	local line = box.words[1]
 	local from
@@ -585,7 +713,8 @@ local function DrawFamily(family, foe, here)
 				line.text:SetPoint(point, box, side ~= "on" and side ~= "free" and point or "CENTER", x, y)
 			-- (Under the first icon, as the page's picture has it: it was beside it, on it when long.)
 			elseif MarkUp() then line.text:SetPoint("TOP", _G.CinematicRangeHint, "BOTTOM", 0, -4)
-			else line.text:SetPoint("TOP", box, "BOTTOM", 0, up > 0 and -size / 2 - 4 or 6) end
+			else line.text:SetPoint("TOP", box, "BOTTOM", 0, up > 0 and -(size + (ns.RangeHintLook.rangeHintBack ~= "none"
+				and 2 * (tonumber(ns.RangeHintLook.rangeHintPad) or 0) or 0)) / 2 - 4 or 6) end
 		end
 		Put(line, from ~= nil)
 	end
@@ -594,19 +723,6 @@ local function DrawFamily(family, foe, here)
 	return tall > 0 and tall + (box.gap or 6) - 6 + (box.over or 0) or 0
 end
 
--- Under you's box: at the mark, its own icons after Range Hint's one.
-local function PlaceYou()
-	local box = boxes.You
-	local frame = _G.CinematicRangeHint
-	if not (box and frame) then return end
-	local beside = MarkUp()
-	-- (Past the mark by half an icon and the gap, its dark edge clear too.)
-	local off = beside and (box.size or PX.You) / 2 + GAP + 1 or 0
-	if box.beside == beside and box.off == off then return end
-	box.beside, box.off = beside, off
-	box:ClearAllPoints()
-	if beside then box:SetPoint("CENTER", frame, "RIGHT", off, 0) else box:SetPoint("CENTER", frame, "CENTER", 0, 0) end
-end
 -- Range Hint's own mark's cooldown (Under you's first icon).
 local function MarkCooldown()
 	local state, parts = ns.RangeState, ns.RangeHintParts
@@ -628,6 +744,7 @@ local markWas
 local function MarkGlow(here)
 	local state, parts = ns.RangeState, ns.RangeHintParts
 	local on = here and #rows.You.spells > 0 and state.out and state.spell and state.foe and parts and ns.RangeVisionHere(state.markRow)
+		and Get("You", "flash")
 	if on and state.reaches == true and markWas == false then
 		if not markGlow then
 			markGlow = CreateFrame("Frame", nil, parts.holder)
@@ -659,7 +776,6 @@ function Draw()
 	local here = frame ~= nil and frame:IsVisible() -- (CineMode's own row for all of Range Vision)
 	if anyYards and state.foe and not distance then distance = Y.Words(Y.Bracket()) end
 	DrawFamily("You", state.foe, here)
-	PlaceYou()
 	MarkCooldown()
 	MarkGlow(here)
 	local high = DrawFamily("Plate", state.foe, here)
@@ -720,6 +836,7 @@ function ns.RangeMarksNewTarget()
 end
 local hooked = false
 function ns.RangeMarksRefresh()
+	lookStamp = lookStamp + 1
 	ReadRows()
 	if any and not hooked and _G.CinematicRangeHint then
 		hooked = true
@@ -752,4 +869,5 @@ ns.TimedSetScript("Visions/RangeMarks.lua", events, "OnEvent", function(_, event
 end)
 ns.rangeMarkBoxes = boxes -- (the tests)
 function ns.RangeMarkGlow() return markGlow end
+function ns.RangeMarksSlider() return slider end
 end) -- (ns.Module "visions")

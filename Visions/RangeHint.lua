@@ -264,6 +264,9 @@ local function HereNow() wipe(hereAt) end -- (asked again at once: a fight start
 -- at 0.3 the mark sat on those, run qeb71). Before: 0.19, under the bars and
 -- the swing timer (run q85c2), low under you even lifted +100 over the shoulder.)
 DEFAULTS.rangeHintX, DEFAULTS.rangeHintY = 0.5, 0.40
+-- (UI pixels right of it: a row of icons from before it was centered on the spot, kept where it was, Migrations.lua's
+-- ns.RangeRowKeepForImport. Gone once the spot is moved.)
+DEFAULTS.rangeHintNudge = 0
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE",
 	"WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }
 for _, class in ipairs(CLASSES) do
@@ -1045,7 +1048,7 @@ function ns.RangeHintDraw(p, info)
 	info = info or {}
 	local spell = info.spell
 	local r, g, b = MarkColor(spell, info.inside)
-	local shape = MarkShape()
+	local shape = info.plain and "icon" or MarkShape() -- (plain: one of Under you's further icons, no words)
 	local size = BASE * (tonumber(look.rangeHintScale) or 1)
 	-- The shape.
 	local hasShape = shape ~= "none"
@@ -1083,7 +1086,7 @@ function ns.RangeHintDraw(p, info)
 		p.glow:Hide()
 	end
 	-- The words.
-	local words = Words(spell, info.why, info.name)
+	local words = not info.plain and Words(spell, info.why, info.name) or nil
 	local text = p.text
 	if words then
 		local base = p.baseFont
@@ -1222,16 +1225,18 @@ local label = parts.text
 local placedAt = {}
 local function Place()
 	local db = ns.GetDB()
+	local nudge = db and tonumber(db.rangeHintNudge) or 0
 	local x = db and tonumber(db.rangeHintX) or DEFAULTS.rangeHintX
 	local y = db and tonumber(db.rangeHintY) or DEFAULTS.rangeHintY
 	-- (Never moved: by the screen the game is on, Effects.lua. Dragged: a share of the whole window, as it was saved.)
 	local l, b, w, h = 0, 0, UIParent:GetWidth(), UIParent:GetHeight()
 	if x == DEFAULTS.rangeHintX and y == DEFAULTS.rangeHintY then l, b, w, h = ns.ScreenRect() end
 	if placedAt[1] == x and placedAt[2] == y and placedAt[3] == w and placedAt[4] == h and placedAt[5] == l
-		and placedAt[6] == b then return end
+		and placedAt[6] == b and placedAt[7] == nudge then return end
+	placedAt[7] = nudge
 	placedAt[1], placedAt[2], placedAt[3], placedAt[4], placedAt[5], placedAt[6] = x, y, w, h, l, b
 	frame:ClearAllPoints()
-	frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", l + x * w, b + y * h)
+	frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", l + x * w + nudge, b + y * h)
 end
 
 -- The page's Left / right and Up / down (Visions/RangePage.lua): the same saved
@@ -1240,15 +1245,17 @@ end
 function ns.RangeHintSpot()
 	local db = ns.GetDB()
 	local x, y = tonumber(db.rangeHintX) or DEFAULTS.rangeHintX, tonumber(db.rangeHintY) or DEFAULTS.rangeHintY
-	if x == DEFAULTS.rangeHintX and y == DEFAULTS.rangeHintY then return x, y end
 	local l, b, w, h = ns.ScreenRect()
-	return (x * UIParent:GetWidth() - l) / w, (y * UIParent:GetHeight() - b) / h
+	local nudge = tonumber(db.rangeHintNudge) or 0
+	if x == DEFAULTS.rangeHintX and y == DEFAULTS.rangeHintY then return x + nudge / w, y end
+	return (x * UIParent:GetWidth() + nudge - l) / w, (y * UIParent:GetHeight() - b) / h
 end
 -- (x or y nil: that one stays where it is.)
 function ns.SetRangeHintSpot(x, y)
 	local db = ns.GetDB()
 	local nowX, nowY = ns.RangeHintSpot()
 	x, y = x or nowX, y or nowY
+	db.rangeHintNudge = 0 -- (in the spot now)
 	if math.abs(x - DEFAULTS.rangeHintX) < 0.0005 and math.abs(y - DEFAULTS.rangeHintY) < 0.0005 then
 		db.rangeHintX, db.rangeHintY = DEFAULTS.rangeHintX, DEFAULTS.rangeHintY
 		return
@@ -1488,6 +1495,7 @@ local function Redraw()
 	drawInfo.inside = state.reaches == true and state.always or false
 	local w, h = ns.RangeHintDraw(parts, drawInfo)
 	frame:SetSize(w, h)
+	state.wide = w -- (for the row of icons, Visions/RangeMarks.lua)
 end
 
 -- Motion (Motion tab), each frame while it watches: wait the Show after time
@@ -1497,6 +1505,17 @@ local outSince, shownSince
 -- (The mark's offset, scale and alpha as last set: set again only when they
 -- change. It stood still with the same three set every frame.)
 local markY, markScale, markAlpha = 0, 1, 0
+-- Its place in the row of icons, across from the spot (Visions/RangeMarks.lua).
+local markX = 0
+local function PlaceMark()
+	mark:ClearAllPoints()
+	mark:SetPoint("CENTER", frame, "CENTER", markX / markScale, markY)
+end
+function ns.RangeMarkAcross(x)
+	if x == markX then return end
+	markX = x
+	PlaceMark()
+end
 local function SetMarkAlpha(a)
 	if a ~= markAlpha then
 		markAlpha = a
@@ -1538,13 +1557,13 @@ local function Motion(elapsed)
 	local y = (enter == "rise" and coming) and -(1 - alpha) * 8 or 0
 	if y ~= markY then
 		markY = y
-		mark:ClearAllPoints()
-		mark:SetPoint("CENTER", frame, "CENTER", 0, y)
+		PlaceMark()
 	end
 	local scale = (enter == "grow" and coming) and (0.8 + 0.2 * alpha) or 1
 	if scale ~= markScale then
 		markScale = scale
 		mark:SetScale(scale)
+		if markX ~= 0 then PlaceMark() end
 	end
 	local pulse = 1
 	local mode = look.rangeHintPulse
@@ -2471,6 +2490,7 @@ do
 				local db = ns.GetDB()
 				db.rangeHintX = math.floor(x * scale / width * 1000 + 0.5) / 1000
 				db.rangeHintY = math.floor(y * scale / height * 1000 + 0.5) / 1000
+				db.rangeHintNudge = 0
 			end
 			Place()
 			Snap()
@@ -2480,7 +2500,7 @@ do
 		mover:SetScript("OnClick", function(self)
 			if self.draggedAt and GetTime() - self.draggedAt < 0.2 then return end
 			local db = ns.GetDB()
-			db.rangeHintX, db.rangeHintY = DEFAULTS.rangeHintX, DEFAULTS.rangeHintY
+			db.rangeHintX, db.rangeHintY, db.rangeHintNudge = DEFAULTS.rangeHintX, DEFAULTS.rangeHintY, 0
 			Place()
 			Snap()
 			if ns.RefreshOptions then pcall(ns.RefreshOptions) end

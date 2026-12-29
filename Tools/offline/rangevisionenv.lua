@@ -309,6 +309,7 @@ function env.Run(seconds, dt)
 		Step(env.RH.frame, dt)
 		Step(env.RH.motionFrame, dt)
 		Step(env.RL.driver, dt)
+		Step(env.ns.RangeMarksSlider and env.ns.RangeMarksSlider(), dt)
 		t = t + dt
 	end
 end

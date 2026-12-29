@@ -78,12 +78,14 @@ local function Under(c)
 	local lit = (rawget(env.RH.mark, "_a") or 0) > 0.05
 	local wide = size[frame][1]
 	local mid = (at[box].x or 0) + (at[box].to == "RIGHT" and wide / 2 or 0)
+	local first = at[env.RH.mark] and at[env.RH.mark].x or 0 -- (its place in the row since 2026-12-29; on the spot before)
 	local out = { lit and "first up" or "first gone" }
 	local icon = box.icons[2]
 	if icon and icon.on then
 		local x = mid + at[icon].x
-		out[#out + 1] = ("second at %d"):format(x)
-		if lit and x - 18 < 18 then out[#out] = out[#out] .. " ON IT" end
+		out[#out + 1] = ("second at %g"):format(x)
+		if lit then out[1] = ("first up at %g"):format(first) end
+		if lit and x - 18 < first + 18 then out[#out] = out[#out] .. " ON IT" end
 	end
 	local line = box.words[1]
 	if line and line.on then
@@ -102,7 +104,10 @@ Matrix.Run({
 	expect = function(c)
 		local up = c.when ~= "hidden" and (c.first == "always" or c.when ~= "in")
 		local words = { up and "first up" or "first gone" }
-		if c.with ~= "distance" then words[2] = "second at " .. (up and 40 or 0) end
+		if c.with ~= "distance" then
+			words[2] = "second at " .. (up and 19.5 or 0)
+			if up then words[1] = "first up at -19.5" end
+		end
 		if c.with ~= "icon" then words[#words + 1] = "distance at 0, " .. ((up or c.with == "both") and "under" or "level") end
 		return table.concat(words, ", ")
 	end,
@@ -122,7 +127,7 @@ Matrix.Run({
 		Run(1)
 		local box = ns.rangeMarkBoxes.Plate
 		if c.when ~= "up" then env.Answer(({ 116, 133, 2136 })[n], true) Run(0.4) end
-		if c.when == "gone" then EndFades(box) end
+		if c.when == "gone" then EndFades(box) Run(1) end -- (the rest slide together)
 		local out, last, over = {}, nil, false
 		for i = 1, 3 do
 			local icon = box.icons[i]
@@ -141,6 +146,44 @@ Matrix.Run({
 		local out = {}
 		for i, x in ipairs({ -29, 0, 29 }) do out[i] = (c.when == "fading" and i == n and "fading " or "") .. x end
 		return table.concat(out, " ")
+	end,
+})
+
+-- Three icons (2026-12-29): the row's middle, its gaps, and what the border and the background are drawn round; Close the gaps off,
+-- each in its place. (x: the middles of those on screen; the drawn ones: how many border lines each has.)
+Matrix.Run({
+	name = "range-you-row", fixed = { client = client },
+	dims = { { "close", { "on", "off" } }, { "look", { "plain", "border", "panel" } }, { "up", { "all", "no-first", "no-middle" } } },
+	cell = function(c)
+		Clean()
+		db.rangeIconYouClose = c.close == "on"
+		db.rangeHintBorder, db.rangeHintBack = c.look == "border" and "thin" or "none", c.look == "panel" and "panel" or "none"
+		Rows("You", { { 116, c.up == "no-first" and "in" or "always" }, { 133, c.up == "no-middle" and "in" or "always" }, { 2136, "always" } })
+		All(false)
+		env.Target(true)
+		Run(1.5)
+		local box, out = ns.rangeMarkBoxes.You, {}
+		local function Say(parts, x)
+			local lines = 0
+			for _, t in ipairs(parts and parts.edges or {}) do if t:IsShown() then lines = lines + 1 end end
+			local back = parts and parts.back[1]:IsShown() and " back" or ""
+			out[#out + 1] = ("%g%s%s"):format(x, lines > 0 and " border" or "", back)
+		end
+		local mid = (at[box].x or 0) + (at[box].to == "RIGHT" and size[env.RH.frame][1] / 2 or 0)
+		if (rawget(env.RH.mark, "_a") or 0) > 0.05 then Say(ns.RangeHintParts, at[env.RH.mark] and at[env.RH.mark].x or 0) end
+		for i = 2, 3 do
+			local icon = box.icons[i]
+			if icon and icon:IsShown() then Say(icon.parts, mid + at[icon].x) end
+		end
+		db.rangeIconYouClose, db.rangeHintBorder, db.rangeHintBack = nil, nil, nil
+		return table.concat(out, ", ")
+	end,
+	expect = function(c)
+		local step = c.look == "panel" and 51 or 39
+		local places = c.up == "all" and { -step, 0, step } or c.close == "on" and { -step / 2, step / 2 }
+			or c.up == "no-first" and { 0, step } or { -step, step }
+		for i, x in ipairs(places) do places[i] = ("%g"):format(x) .. (c.look == "border" and " border" or c.look == "panel" and " back" or "") end
+		return table.concat(places, ", ")
 	end,
 })
 

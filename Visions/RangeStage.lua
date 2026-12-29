@@ -168,11 +168,14 @@ function ns.MakeRangeStage(picture, how)
 	boxes.Frame.on, boxes.Frame.px = small.unit, 0.655
 	boxes.Frame.at = { above = { "BOTTOM", 0, 23 }, below = { "TOP", 0, -23 }, left = { "RIGHT", -88, 0 }, right = { "LEFT", 27, 0 } }
 	boxes.You:SetPoint("CENTER", youHost, "CENTER", 0, 0)
+	boxes.You:SetScale(YOU_SCALE) -- (as the first icon, on youHost: the others were drawn bigger, over it, run qa494)
 	local mark = CreateFrame("Frame", nil, youHost) -- (Under you's first icon: Range Hint's own, drawn by it)
 	mark:SetSize(140, 40)
 	mark:SetPoint("CENTER", youHost, "CENTER", 0, 0)
 	mark:SetAlpha(0)
+	stage.youBox, stage.youMark = boxes.You, mark -- (the tests)
 	local markParts, markInfo = ns.RangeHintMakeParts(mark), { why = "out of range" }
+	local lookStamp, plain = 0, { plain = true }
 
 	-- What the settings say --------------------------------------------------------------------------------------------
 	local st = D.NewState()
@@ -390,6 +393,7 @@ function ns.MakeRangeStage(picture, how)
 		if #used == 0 then Use(ns.RangeHintChosenSpell("page")) end
 		if how.also then Use(how.also()) end
 		if not held then held = min(44, Yards(ns.RangeHintChosenSpell("page")) + 8) d = held end
+		lookStamp = lookStamp + 1 -- (the settings may have changed: Under you's icons drawn again)
 		if lookOn.rangeLookSpell then
 			markInfo.spell = ns.RangeHintChosenSpell(ns.RangeLookHolder("rangeLookSpell"))
 			ns.RangeHintDraw(markParts, markInfo)
@@ -404,9 +408,11 @@ function ns.MakeRangeStage(picture, how)
 			local size = MARK_PX[family] * (tonumber(Setting(keys.size)) or 1)
 			local red, cools, up, words = Setting(keys.red), Setting(keys.cooldown), 0, nil
 			local markRow = family == "You" and lookOn.rangeLookSpell and ns.RangeLookHolder("rangeLookSpell")
+			local close, places = Setting(keys.close), 0 -- (Close the gaps off: each keeps its place, up or not)
 			for i, slot in ipairs(ns.RANGE_SLOTS_OF[family]) do
 				local pl, icon = pls[slot], box.icons[i]
 				local isIcon = pl.used and pl.choice == "spell"
+				if isIcon then places = places + 1 end
 				local want = isIcon and pl.show and 1 or 0
 				if slot == markRow then
 					if pl.k ~= want then
@@ -416,6 +422,7 @@ function ns.MakeRangeStage(picture, how)
 					mark:SetAlpha(pl.k)
 					if want == 1 then
 						up = up + 1
+						mark.at = close and up or places
 						local far = red and pl.reaches == false
 						if mark.far ~= far and markParts.shape and markParts.shape.SetVertexColor then
 							mark.far = far
@@ -426,6 +433,13 @@ function ns.MakeRangeStage(picture, how)
 				else
 					if want == 1 and not icon then
 						icon = SpellIcon(box, size)
+						if family == "You" then -- (drawn as the first, as in the game)
+							icon.edge:Hide()
+							icon.art:Hide()
+							icon.holder = CreateFrame("Frame", nil, icon)
+							icon.holder:SetPoint("CENTER")
+							icon.parts = ns.RangeHintMakeParts(icon.holder)
+						end
 						icon:SetAlpha(0)
 						icon.k = 0
 						box.icons[i] = icon
@@ -438,8 +452,17 @@ function ns.MakeRangeStage(picture, how)
 						end
 						if want == 1 then
 							up = up + 1
-							icon.at = up
+							icon.at = close and up or places
 							icon:SetSize(size, size)
+							if icon.parts then
+								local far, inside = red and pl.reaches == false, pl.reaches == true
+								if icon.stamp ~= lookStamp or icon.far ~= far or icon.inside ~= inside or icon.drawn ~= pl.spell then
+									icon.stamp, icon.far, icon.inside, icon.drawn = lookStamp, far, inside, pl.spell
+									plain.spell, plain.far, plain.inside = pl.spell, far, inside
+									ns.RangeHintDraw(icon.parts, plain)
+									icon.holder:SetAlpha(tonumber(ns.RangeHintLook.rangeHintAlpha) or 1)
+								end
+							end
 							if icon.spell ~= pl.spell then
 								icon.spell = pl.spell
 								icon.art:SetTexture(Texture(pl.spell))
@@ -461,12 +484,22 @@ function ns.MakeRangeStage(picture, how)
 				if not words and pl.used and pl.choice == "yards" and pl.show then words = pl end
 			end
 			if family == "You" and not markRow then mark:SetAlpha(0) end
+			if not close and up > 0 then up = places end
 			local step = size + 3
+			-- (Under you: centered on the spot, the mark one of them, their background's room between them too.)
+			local look, pad = ns.RangeHintLook, 0
+			if family == "You" then
+				pad = look.rangeHintBack ~= "none" and 2 * (tonumber(look.rangeHintPad) or 0) or 0
+				if markRow and mark.at then
+					mark:ClearAllPoints()
+					mark:SetPoint("CENTER", youHost, "CENTER", up > 0 and (mark.at - (up + 1) / 2) * (step + pad) or 0, 0)
+				end
+			end
 			for _, icon in pairs(box.icons) do
 				if icon.k > 0 and icon.at then
 					icon:ClearAllPoints()
 					if family == "You" then
-						icon:SetPoint("CENTER", box, "CENTER", markRow and (icon.at - 1) * step or (icon.at - (up + 1) / 2) * step, 0)
+						icon:SetPoint("CENTER", box, "CENTER", (icon.at - (up + 1) / 2) * (step + pad), 0)
 					else
 						local point, x, y = ns.RangeIconAt(box.side, icon.at, up, size, step)
 						icon:SetPoint(point, box, point, x, y)
@@ -493,9 +526,9 @@ function ns.MakeRangeStage(picture, how)
 					box.said = text
 					box.words:SetText(text or "")
 				end
-				box.words:SetTextHeight(12 * max(0.4, tonumber(Setting(keys.ySize)) or 1))
+				box.words:SetTextHeight(12 * max(0.4, tonumber(Setting(keys.ySize)) or 1) / (family == "You" and YOU_SCALE or 1))
 				box.words:ClearAllPoints()
-				if family == "You" then box.words:SetPoint("TOP", box, "CENTER", 0, up > 0 and -size / 2 - 3 or 5)
+				if family == "You" then box.words:SetPoint("TOP", box, "CENTER", 0, up > 0 and -(size + pad) / 2 - 3 or 5)
 				else
 					local point, x, y = ns.RangeWordsAt(box.side, up, size, step)
 					box.words:SetPoint(point, box, box.at[box.side] and point or "CENTER", x, y)

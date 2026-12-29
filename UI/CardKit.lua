@@ -226,13 +226,16 @@ function ns.CardPage(kit, canvas, content, spec)
 		return Keep(sw, how.key)
 	end
 	-- how: { key, get, set, min, max, step, fmt, scale, tip, label, changed(value), own() }. own: the value a small
-	-- mark stands at (the game's own).
+	-- mark stands at (the game's own). box: its value in a box, to type or to step with the mouse wheel (for fine steps, finer
+	-- than a drag of the slider can hit).
 	local function Slider(row, how)
 		local field = how.key
 		if how.get then field = { key = how.key, get = how.get, set = how.set } end
+		local box
 		local slider = kit.Slider(content, field, "", how.min, how.max, how.step, how.fmt or "%d%%", how.scale,
 			function(value)
 				if how.changed then how.changed(value) end
+				if box then box:Refresh() end
 				P.Touched()
 			end)
 		slider.valueOnly, slider.valueColor = true, "|cffe6e6e8"
@@ -250,6 +253,23 @@ function ns.CardPage(kit, canvas, content, spec)
 		slider:SetFrameLevel(row:GetFrameLevel() + 2)
 		slider.title:ClearAllPoints()
 		slider.title:SetPoint("LEFT", slider, "RIGHT", 12, 0)
+		if how.box then
+			slider.title:Hide()
+			local line = kit.BoxLine(content)
+			line:SetParent(slider)
+			line:ClearAllPoints()
+			line:SetPoint("LEFT", slider, "RIGHT", 12, 0)
+			line:SetFrameLevel(slider:GetFrameLevel() + 1)
+			box = line:Box("", { key = how.key, noSettingId = true, get = how.get or function() return DB()[how.key] end,
+				set = how.set or function(value) DB()[how.key] = value end }, how.min, how.max, how.step, how.box, how.scale, nil,
+				function()
+					slider:Refresh()
+					if how.changed then how.changed() end
+					P.Touched()
+				end, 44)
+			box.searchSkip = true
+			slider.box = box
+		end
 		if how.own then
 			local mark = slider:CreateTexture(nil, "BACKGROUND", nil, 7)
 			mark:SetSize(2, 12)

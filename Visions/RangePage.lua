@@ -904,6 +904,16 @@ function ns.CreateRangePage(kit)
 				set = function(value) if value then DB()[MARK_ON] = nil else DB()[MARK_ON] = false end end } })
 		card:Line(L["Red out of range"], { when = IconIs, switch = MarkSwitch("red", L["The icon turns red while your target is out of range, as your action bars' do."]) })
 		card:Line(L["Cooldown"], { when = IconIs, switch = MarkSwitch("cooldown", L["The spell's cooldown on the icon."]) })
+		card:Line(L["Flash in range"], { when = IconIs, switch = MarkSwitch("flash", L["The icon glows for a moment as your target comes into range."]) })
+		-- (There with two icons or more in the place.)
+		card:Line(L["Close the gaps"], { when = function()
+				if not IconIs() then return false end
+				local count = 0
+				for _, each in ipairs(ns.RANGE_SLOTS_OF[view]) do
+					if ns.RangeSlotAdded(each) and Look(each) == "spell" then count = count + 1 end
+				end
+				return count > 1
+			end, switch = MarkSwitch("close", L["Closes the gaps so the shown icons sit centered."]) })
 
 		-- A look's art, from its fine settings' list.
 		local function PropsOf(id)
@@ -1071,8 +1081,8 @@ function ns.CreateRangePage(kit)
 		-- (Under you's spot, every look of it: the same one its Edit Mode box is dragged to.)
 		local function Spot(label, key, get, set)
 			more:Line(label, { when = function() return view == "You" and Placed() end,
-				slider = { key = key, min = 0, max = 100, step = 1, scale = 100, get = get, set = set,
-					fmt = function(value) return ("%d%%"):format(math.floor(value + 0.5)) end,
+				slider = { key = key, min = 0, max = 100, step = 0.1, scale = 100, get = get, set = set,
+					fmt = "%.1f%%", box = "%.1f%%",
 					tip = L["Where it is on your screen. In Edit Mode you can drag it too."] } })
 		end
 		Spot(L["Left / right"], "rangeHintX", function() return (ns.RangeHintSpot()) end, function(value) ns.SetRangeHintSpot(value) end)

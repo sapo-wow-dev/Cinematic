@@ -11065,6 +11065,63 @@ STEPS[#STEPS + 1] = function()
 	ns.db.helpersGoneV1 = true
 end
 
+-- Range Vision's spell icons under you are centered on their spot, as a row (2026-12-29). Before, the first stood on it and
+-- the rest to its right: who has several up together keeps the row where it was, by as many pixels to the right as its middle
+-- was (rangeHintNudge; gone once they move it). Icons shown at other times than the first stood on the spot alone, and still do.
+-- The live settings, saved profiles, reset points, backups and older shared codes. Tools/offline/rangerowkeep.lua.
+-- Cost: once ever, a base per saved profile and reset point.
+function ns.RangeRowKeepForImport(store, base)
+	if type(store) ~= "table" then return end
+	local function Now(key)
+		local value = store[key]
+		if value == nil and base then value = base[key] end
+		if value == nil then value = ns.DEFAULTS[key] end
+		return value
+	end
+	local count, when = 0, nil
+	for i, slot in ipairs(ns.RANGE_SLOTS_OF.You) do
+		if (i == 1 or Now("rangeCopy" .. slot) == true) and Now(ns.RANGE_ROW_CHOICE[slot]) == "spell" then
+			local mine = Now("rangePlaceWhen" .. slot)
+			when = when or mine
+			if mine == when or mine == "always" or when == "always" then count = count + 1 end
+		end
+	end
+	if count < 2 then return end
+	local scale = Now("rangeHintScale")
+	if Now("rangeHintStyle") == false or Now("tabOn:" .. ns.RANGE_STYLE_TABS .. ":1") == false then scale = ns.DEFAULTS.rangeHintScale end
+	store.rangeHintNudge = ((count - 1) * (24 * (tonumber(scale) or 1.5) + 3) + 1) / 2
+end
+function ns.RangeRowKeepForOld(db)
+	local Keep = ns.RangeRowKeepForImport
+	local function Base(name)
+		local ok, base = pcall(ns.RawProfileBase, name)
+		return ok and type(base) == "table" and base or nil
+	end
+	Keep(db)
+	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
+		for name, copy in pairs(type(list) == "table" and list or {}) do
+			Keep(type(copy) == "table" and type(copy.settings) == "table" and copy.settings or copy, Base(name))
+		end
+	end
+	local function Backups(list)
+		for _, backup in ipairs(type(list) == "table" and list or {}) do
+			if type(backup) == "table" then Keep(backup.settings) end
+		end
+	end
+	for _, list in pairs(type(db.profileBackups) == "table" and db.profileBackups or {}) do Backups(list) end
+	for _, entry in pairs(type(db.deletedProfiles) == "table" and db.deletedProfiles or {}) do
+		if type(entry) == "table" then Backups(entry.backups) end
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.rangeRowKeepV1 then return end
+	if not ns.newInstall then
+		if not ns.ModuleLoaded("visions") then return end -- (its settings aren't there to go by till it's back)
+		ns.RangeRowKeepForOld(ns.db)
+	end
+	ns.db.rangeRowKeepV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

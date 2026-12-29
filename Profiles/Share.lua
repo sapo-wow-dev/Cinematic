@@ -287,7 +287,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270124: enemy players' names on Always, ns.EnemyNamesForImport.)
 		-- (20270125: Quality of Life's helpers each on their own, no switch over them, ns.QolPageForImport.)
 		-- (20270126: Dungeon cleared's banner says the dungeon's name, ns.ClearedWordsForImport.)
-		defaultsSince = 20270126,
+		-- (20270127: Range Vision's icons under you centered as a row, ns.RangeRowKeepForImport.)
+		defaultsSince = 20270127,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -577,6 +578,10 @@ function ns.ReadSharedProfile(text)
 	-- (And Dungeon cleared's banner, VICTORY ACHIEVED before 20270126.)
 	if (tonumber(data.defaultsSince) or 0) < 20270126 and ns.ClearedWordsForImport then
 		ns.ClearedWordsForImport(data.settings)
+	end
+	-- (And Range Vision's icons under you, to the right of their spot before 20270127. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270127 and ns.RangeRowKeepForImport and ns.RANGE_ROW_CHOICE then
+		ns.RangeRowKeepForImport(data.settings)
 	end
 	-- (The Reload button and Hide combat text out of combat, gone since 2026-12-28: not a newer version's either. Migrations.lua.)
 	if ns.HelpersGoneForImport then ns.HelpersGoneForImport(data.settings) end
