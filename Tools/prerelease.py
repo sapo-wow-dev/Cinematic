@@ -493,7 +493,7 @@ OFFLINE_TESTS = [
 
 
 PASS_PRINT = re.compile(r'"\s*(PASS[ "%]|FAIL |ok  )|ALL PASS|all ok')
-VERDICT_HELPERS = ("restclock.lua", "rangevisionenv.lua")
+VERDICT_HELPERS = ("restclock.lua", "rangevisionenv.lua", "checkkit.lua")
 CLIENT_ARG = re.compile(r'client\w*\s*=\s*[^\n]*arg\s+and\s+arg\[1\]')
 # Offline files that print PASS/FAIL lines but aren't tests to run on their
 # own: run above with their own arguments (the sweep per client, the check,
@@ -503,6 +503,8 @@ NOT_RUN = {"sweep.lua", "check.lua", "migrate-test.lua", "matrix.lua",
            "gamepadmode.lua", "tabswitchdupes.lua",
            # (Stand-ins dofile'd by tests: the rest-sleep matrices' clock, Range Vision's game.)
            "restclock.lua", "rangevisionenv.lua",
+           # (The checks' shared helpers; checkkitcheck.lua is their test.)
+           "checkkit.lua",
            # (Run through switchreload.py: a long run in one process dies at random.)
            "switchreload.lua"}
 

@@ -13,6 +13,10 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
   install, so every options page is built.
   It also keeps what the load cost in `wow.loadCost`: per file, the ms to compile and run it, the Lua KB made and
   the frames; per login event, its handlers by the file that made their frame.
+- `checkkit.lua`: the checks' shared helpers, for every new check: PASS / FAIL lines and the end, game time with its
+  timers, a click, finding a control by its setting. Its head shows how to use it; `checkkitcheck.lua` is its test.
+  `checklint.py` (at every commit) refuses a check that makes its own copy: the old ones are in
+  `checklint-baseline.txt` and only go down.
 - `loadcost.lua [forever|retail] [Cinematic.toc] [top]`: the addon's startup cost on the stand-in, from load.lua's
   figures. Shows the costliest files, the ADDON_LOADED and PLAYER_LOGIN handlers by file, and each part's code
   (`ns.Module`) and language pass (`ns.OnLanguage`) by file, plus the rest of Locales.lua's handler. Lua work only:

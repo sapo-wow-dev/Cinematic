@@ -90,7 +90,9 @@ Q2 yes -> build the bar on the curve; then need: Q5. Q2 no -> way B (...); then 
    (date, proof, `status = "changed"` if the game changed), per
    Tools/engine/README.md, and run
    `python -I Tools/offline/run.py Tools/offline/enginerules.lua`.
-5. Nothing open: build it, prove it offline (Tools/offline via run.py), and
+5. Nothing open: build it, prove it offline (Tools/offline via run.py; a new
+   check takes its helpers from `Tools/offline/checkkit.lua`, never its own
+   `Check`, `Advance` or `Click`: `checklint.py` refuses a copy), and
    the only run is the confirm run. Tell the user why no probe was needed.
 
 ## 2. Widen the net

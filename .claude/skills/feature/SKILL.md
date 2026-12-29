@@ -153,7 +153,7 @@ Add or update its line in `Tools/features/requests.md`:
 ## Phase 2: on the user's OK
 
 - Build it in the plan's spot, with the test in the same change (offline
-  check + the kit test). luacheck, the offline checks, the whats-new skill
+  check on `Tools/offline/checkkit.lua` + the kit test). luacheck, the offline checks, the whats-new skill
   before any commit (new feature = likely a What's new entry). No locale edits
   till release.
 - **Every build ends with the in-game test handed over**, never "done" without

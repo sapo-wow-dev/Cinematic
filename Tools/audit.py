@@ -83,10 +83,12 @@ HARNESS = ("Tools/offline/run.py", "Tools/offline/wow.lua", "Tools/offline/load.
            # (The profiler's timing helpers as pass-throughs, for a matrix loading one player file with its
            # own ns: 2a418e08. Copied to the old side too, where it's missing.)
            "Tools/offline/timedstubs.lua",
+           # (The checks' shared helpers: a matrix's clock and finders.)
+           "Tools/offline/checkkit.lua",
            # (The roll cards' stand-ins, for their matrices: rollframesmatrix, rollmovedmatrix.)
            "Tools/offline/rollkit.lua")
 # Tools/offline files that are no test (the stand-in game and helpers).
-NOT_TESTS = {"wow.lua", "addonspagestage.lua", "load.lua", "matrix.lua", "check.lua", "export.lua", "upgrade-dump.lua", "migrate-test.lua"}
+NOT_TESTS = {"wow.lua", "addonspagestage.lua", "checkkit.lua", "load.lua", "matrix.lua", "check.lua", "export.lua", "upgrade-dump.lua", "migrate-test.lua"}
 ARCHIVE_PATHS = ["*.lua", "*.toc", "*.xml", "Tools/offline"]
 OK_RE = re.compile(r"ok'?d by the user\b.*\b20\d\d-\d\d-\d\d", re.I)
 AUDIT_RE = re.compile(r"code audit|audit fix|from an? audit|^audit\b|^audit:", re.I | re.M)

@@ -80,7 +80,8 @@ the whats-new skill first: the repo's commit rules).
 - Write `Tools/offline/<area>matrix.lua` on `Tools/offline/matrix.lua` (copy
   `Tools/offline/zonecardmatrix.lua`). The cell function returns one outcome
   string from what the player sees (alpha, text, a setting, a card fired), and
-  uses only what the **old** code has too: it runs on both.
+  uses only what the **old** code has too: it runs on both. Its clock, clicks
+  and finders come from `Tools/offline/checkkit.lua`, never its own.
 - Pin every cell (`pins`, later pins win). An unpinned cell FAILs.
 - Run it on the old code: `python -I Tools/audit.py diff <test> <client> --base HEAD`
   (nothing changed yet: 0 changed cells). The pins that FAIL now must be
