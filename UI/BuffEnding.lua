@@ -51,6 +51,7 @@ local HANDS = { ["@main"] = 16, ["@off"] = 17 } -- a weapon on Always -> its slo
 -- (A weapon's place on Always, "@main" or "@off", not a buff's name.)
 function ns.IsBuffHand(key) return key:byte(1) == 64 end
 ns.BUFF_HANDS = { { "@main", ns.L["Main hand"] }, { "@off", ns.L["Off hand"] } }
+ns.OnLanguage(function() ns.TranslateFields(ns.BUFF_HANDS, 2) end) -- (this file loads before the language is known)
 local handsWanted, held = false, {} -- When missing on a weapon; whether a weapon is in each slot
 local entries = {} -- instance ID, or "main" / "off" -> { ends, lasts, icon, spell, name }
 local watcher
