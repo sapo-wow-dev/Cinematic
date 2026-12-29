@@ -11,6 +11,7 @@ A whole-UI suite: one addon, a module per part, each with its own page and switc
 - Action Bars page: the game's bars skinned, and its XP bar `FlareUI_XPBar` (XPBar.lua:761).
 - Minimap page: the game's minimap redrawn, its button drawer `FlareUI_MinimapBag` (MinimapBag.lua:975).
 - Bags & Looting page: Loot Feed `FlareUI_LootFeed` (LootFeed.lua:472).
+- Data Bar page (7.4.8, read in v7.4.9): `FlareUI_DataBar` (DataBar.lua:1839), a bar along the bottom of the screen with the micro menu, zone, clock, professions, durability, bags, gold and hearthstone. Its cells drop the mouse below 5% (:965). Its secure click areas `FlareUIDataBarClick1`, `2`... sit on `FlareUIDataBarClicks` (UIParent), out of a fight up as the bar shows, in one as its Visibility says (:1263, :1314); none in the Gamepad UI. Hides and comes back with our row, hovered by its place, no clicks in a fight it stays hidden in: runs qcd07, q24f8 (v7.4.9).
 - Always (no page switch): the plate behind the game's top-center event boxes `FlareUI_BattlegroundObjectivesBox` (Movers.lua:419).
 - Scrolling combat text (7.3, read in v7.3.8; Quality of Life > Gameplay > Combat): the game's messages about you in three boxes, `FlareUI_ScrollingText_damage`, `_healing`, `_other` (ScrollingText.lua:586). Off by default (`tweaks.scrollingText`, with `tweaks.enabled`), starts at login only. While on it hides the game's `CombatText` frame (:421) and holds `enableFloatingCombatText` at 1 (:394). The Addon Conflicts row "Combat text on you" picks between it and Text on You. Proved in run q0129 (2026-12-12, one fight): Theirs draws only FlareUI's; Ours shows the game's frame again at alpha 0 and only Text on You draws; back to Theirs hides it again.
 - Also chat, tooltips, nameplates, meters, cooldowns, radial menu: not covered frames.
@@ -32,6 +33,7 @@ A whole-UI suite: one addon, a module per part, each with its own page and switc
 - Buffs / debuffs: `auras.enabled` (off, Core.lua:844); never in the Gamepad UI (Auras.lua:1224).
 - Buff reminders: `auras.reminders` (off, Core.lua:855); never in the Gamepad UI (BuffReminders.lua:2698); only while a class buff is missing, out of fights.
 - Quest tracker: `objectivetracker.enabled` (off, Core.lua:961); in the Gamepad UI only with `padBlizzard` off (ObjectiveTracker.lua:168).
+- Data bar: `databar.enabled` (off, Core.lua:697), from the next reload; by code, `FlareUI.db.profile.databar.enabled = true` (Dev/FlareUIHealthClickTest.lua's barsetup step).
 - XP bar: `actionbars.enabled` (off, Core.lua:521) and its XP Bar switch not off (XPBar.lua:818).
 - Minimap bag: `minimap.enabled` (off, Core.lua:604), drawer style not Off (MinimapBag.lua:77).
 - Loot feed: the bag module on (`tweaks.bagModule`, Core.lua:1376) and `tweaks.lootFeed` (off, Core.lua:1089; LootFeed.lua:465); something looted.

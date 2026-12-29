@@ -10,6 +10,8 @@ Code: Support/FlareUI.lua, Dev/FlareUIHealthClickTest.lua
 | Q3 | A right-click reaches it, and the mouse on it counts as hovering? | forever | open (no press landed on the bar; offline only) | |
 | Q4 | Button gone again after the fight? | forever | YES | qabf8, qa8fc step 4 |
 | Q5 | Bar not shown in fights (your row unticked): button stays off? | forever | YES | qa8fc step 3 (button hidden all fight) |
+| Q6 | Data bar (B308): hidden in CineMode, back at full by its row's key, the mouse on it counted? | forever | YES | qcd07 |
+| Q7 | Its click areas in a fight the bar stays hidden in: clicks off, back after, nothing blocked? | forever | YES (0 of 18 looks took clicks, FlareUI's holder up in all 18) | qcd07, q24f8 |
 
 ## Runs
 | Run | Id | Answered | Still open, and why |
@@ -17,6 +19,8 @@ Code: Support/FlareUI.lua, Dev/FlareUIHealthClickTest.lua
 | 1 | qec89 | Q1 | cut off: Gamepad UI on; the test had no gamepad gate |
 | 2 | qabf8 | Q4 | stuck in the fight: the step logged nothing |
 | 3 | qa8fc | Q5 | the tester's row does not show in fights and the test didn't set it |
+| 5 | qcd07 | Q6, Q7 | "stays hidden in the fight" failed: the mob you target brings the row up (Target enemy, ticked by default), and it fades as the fight begins |
+| 6 | q24f8 | Q7 | the same, not the mouse as thought: up in 2 looks, then 0.00 in 15. The test unticks Target enemy now (not run since) |
 | 4 | q0fb3 | Q2 | the two right-clicks were not over the bar. Also: Wait at pull held the bar (alpha 0) at 1 s with the button shown |
 
 ## Reevaluation before run 4

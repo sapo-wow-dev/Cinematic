@@ -1,4 +1,4 @@
-# version 7.3.15
+# version 7.4.9
 EnableMouse(false or a variable) in FlareUI/EditModeOverlays.lua
 EnableMouse(false or a variable) in FlareUI/Modules/ActionBars.lua
 EnableMouse(false or a variable) in FlareUI/Modules/Bags.lua
@@ -6,6 +6,7 @@ EnableMouse(false or a variable) in FlareUI/Modules/BuffReminders.lua
 EnableMouse(false or a variable) in FlareUI/Modules/Chat.lua
 EnableMouse(false or a variable) in FlareUI/Modules/CooldownManager.lua
 EnableMouse(false or a variable) in FlareUI/Modules/DamageMeter.lua
+EnableMouse(false or a variable) in FlareUI/Modules/DataBar.lua
 EnableMouse(false or a variable) in FlareUI/Modules/LootRolls.lua
 EnableMouse(false or a variable) in FlareUI/Modules/LootWindow.lua
 EnableMouse(false or a variable) in FlareUI/Modules/Minimap.lua
@@ -28,6 +29,7 @@ EnableMouse(false or a variable) in FlareUI/Modules/XPBar.lua
 EnableMouse(false or a variable) in FlareUI/Settings/Preview.lua
 EnableMouse(false or a variable) in FlareUI/Settings/RadialEditor.lua
 SetAlpha hook in FlareUI/Modules/Chat.lua
+SetAlpha hook in FlareUI/Modules/DataBar.lua
 SetAlpha hook in FlareUI/Modules/Minimap.lua
 SetAlpha hook in FlareUI/Modules/MinimapBag.lua
 SetAlpha hook in FlareUI/Modules/MinimapDurability.lua
@@ -39,6 +41,9 @@ SetAlpha hook in FlareUI/Modules/XPBar.lua
 SetAlphaFromBoolean (secret alpha) in FlareUI/Modules/ProcGlow.lua
 SetIgnoreParentAlpha(true) in FlareUI/Modules/UnitFrames.lua
 UIFrameFadeIn/Out in FlareUI/Modules/BuffReminders.lua
+frame FlareUIDataBarClick
+frame FlareUIDataBarClick*
+frame FlareUIDataBarClicks
 frame FlareUIDialog
 frame FlareUIDialogPadAlt
 frame FlareUIDialogPadNo
@@ -70,13 +75,19 @@ frame FlareUI_BuffReminder*
 frame FlareUI_BuffReminders
 frame FlareUI_BuffRemindersCombat
 frame FlareUI_BuffRemindersNative
+frame FlareUI_ChatCopyHeader
 frame FlareUI_ColorPickerWindow
 frame FlareUI_CopyChat
 frame FlareUI_CopyLink
+frame FlareUI_DataBar
+frame FlareUI_DialogKey
+frame FlareUI_DialogKey*
 frame FlareUI_DrawerButton
 frame FlareUI_EditModeBox
+frame FlareUI_EditModeCollapse
 frame FlareUI_EditModeEye
 frame FlareUI_FishingCast
+frame FlareUI_FishingCast*
 frame FlareUI_FlagCarrier
 frame FlareUI_FlagCarrier*
 frame FlareUI_FlagCarriers
@@ -92,6 +103,7 @@ frame FlareUI_LootWindowHolder
 frame FlareUI_MicroMenuToggle
 frame FlareUI_MinimapBag
 frame FlareUI_MinimapMenu
+frame FlareUI_NextBuff
 frame FlareUI_ObjectiveTracker
 frame FlareUI_PadNav
 frame FlareUI_Party
@@ -120,6 +132,7 @@ frame FlareUI_TrackerItem*
 frame FlareUI_UF_
 frame FlareUI_UF_*
 frame FlareUI_UF_PlayerCastBar
+frame FlareUI_VolumePanel
 frame FlareUI_XPBar
 frame MerchantItem
 hooks ActionButtonDown
@@ -150,8 +163,10 @@ hooks FCF_OpenTemporaryWindow
 hooks FCF_Tab_OnClick
 hooks GameTime_UpdateTooltip
 hooks GameTooltip_SetDefaultAnchor
+hooks GroupLootContainer_Update
 hooks HelpTip:Show
 hooks LBG:ShowOverlayGlow
+hooks LEM:AddFrame
 hooks LootFrame:RegisterEvent
 hooks MerchantFrame_UpdateBuybackInfo
 hooks MerchantFrame_UpdateMerchantInfo
@@ -172,11 +187,13 @@ hooks MultiCastFlyoutFrame_ToggleFlyout
 hooks PetHitIndicator:Show
 hooks QuestFrameGreetingPanel_OnShow
 hooks QuestInfo_Display
+hooks QuestInfo_ShowRewards
 hooks QuickJoinToastButton:ShowToast
 hooks RollOnLoot
 hooks SendMailFrame_SendMail
 hooks SetCVar
 hooks SetItemButtonDesaturated
+hooks SetItemButtonTextureVertexColor
 hooks SharedTooltip_SetBackdropStyle
 hooks SpellBookItemMixin:UpdateActionBarAnim
 hooks StaticPopup_Show
@@ -185,10 +202,14 @@ hooks TaxiNodeOnButtonEnter
 hooks TaxiRequestEarlyLanding
 hooks TimeManagerClockButton_Update
 hooks ToggleMinimap
+hooks TooltipComparisonManager:AnchorShoppingTooltips
 hooks UpdateContainerFrameAnchors
 hooks UpdateUIPanelPositions
 partial mouse handling in FlareUI/Modules/Auras.lua
 partial mouse handling in FlareUI/Modules/Bags.lua
+partial mouse handling in FlareUI/Modules/DataBar.lua
+partial mouse handling in FlareUI/Modules/EquipmentSets.lua
+partial mouse handling in FlareUI/Modules/MapPins.lua
 partial mouse handling in FlareUI/Modules/Minimap.lua
 partial mouse handling in FlareUI/Modules/MinimapBag.lua
 partial mouse handling in FlareUI/Modules/Nameplates.lua
@@ -197,6 +218,7 @@ partial mouse handling in FlareUI/Modules/Tooltips.lua
 partial mouse handling in FlareUI/Modules/UnitFrames.lua
 sets CVar AutoPushSpellToActionBar
 sets CVar Sound_MasterVolume
+sets CVar Sound_OutputDriverIndex
 sets CVar chatStyle
 sets CVar combinedBags
 sets CVar cooldownViewerEnabled
@@ -212,10 +234,12 @@ state driver in FlareUI/Modules/ActionBarsSmall.lua
 state driver in FlareUI/Modules/Bags.lua
 state driver in FlareUI/Modules/BossFrames.lua
 state driver in FlareUI/Modules/BuffReminders.lua
+state driver in FlareUI/Modules/DataBar.lua
 state driver in FlareUI/Modules/Fishing.lua
 state driver in FlareUI/Modules/MinimapVehicle.lua
 state driver in FlareUI/Modules/PadGroupTargeting.lua
 state driver in FlareUI/Modules/PartyFrames.lua
+state driver in FlareUI/Modules/QuestRewards.lua
 state driver in FlareUI/Modules/RaidFrames.lua
 state driver in FlareUI/Modules/UnitFrames.lua
 state driver in FlareUI/Modules/XPBar.lua

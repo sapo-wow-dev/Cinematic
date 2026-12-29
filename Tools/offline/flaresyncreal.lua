@@ -6,6 +6,7 @@
 -- FlareUI steps each fade from frame:GetAlpha(), which has our share in it: a bar CineMode
 -- hides and FlareUI wants shown never arrived, so its loop (and ours after it) ran every frame.
 -- Each case: FlareUI wants a frame up, we hold it at a level, 3 seconds of frames, then we let go.
+-- Two frames: the game's bar 2, and its own data bar (7.4.8), on a row of ours with a hook (B308).
 -- Counts the frames on which FlareUI wrote the alpha in the last second (at rest: about 1 or 2,
 -- its once-a-second look) and what's drawn. SKIP when FlareUI isn't installed.
 -- Fix card: Tools/audits/2026-12-28-flareui-own-alpha-on-its-fades.md.
@@ -48,7 +49,7 @@ UnitAffectingCombat = function() return false end
 -- luacheck: pop
 -- (Fields it puts on a frame, not there till it does.)
 wow.absent = { FlareUI_FadeAlpha = true, FlareUI_HomeParent = true, FlareUI_Hidden = true, SafetyTick = true, UpdateScript = true }
-ns.db.handleFrames = true
+ns.db.handleFrames, ns.db.handleAddonFrames = true, true
 ns.MarkChatHolders = function() end
 
 -- FlareUI's namespace as its Visibility.lua needs it: its Conditions and speeds, cut out of its Core.lua.
@@ -61,7 +62,8 @@ stop = core:find("\nend\n", core:find("function ns.StagedFall", at, true), true)
 assert(loadstring("local ns = ... " .. core:sub(at, stop + 4)))(flare)
 flare.db = { profile = {
 	visibility = { mouseToken = true, fadesMoved = true, pvpSplit = true, capsBar1Moved = true, elements = {}, groups = {} },
-	actionbars = { enabled = true }, unitframes = {}, tweaks = {}, chat = {} } }
+	actionbars = { enabled = true }, unitframes = {}, tweaks = {}, chat = {}, databar = { enabled = true } } }
+flare.DataBar = { GetFrame = function() return rawget(_G, "FlareUI_DataBar") end }
 flare.IsGamepadUI = function() return false end
 flare.Chat = { SetChatFrameAlpha = function(_, window, alpha) window:SetAlpha(alpha) end }
 flare.DamageMeter = { FadeSpeed = function() end, SetChatTabAlpha = function() end }
@@ -119,7 +121,8 @@ local function Bar(name)
 	rawset(frame, "actionButtons", {})
 	return frame
 end
-local bar = Bar("MultiBarBottomLeft")
+local bars = { bar2 = Bar("MultiBarBottomLeft"), databar = Bar("FlareUI_DataBar") }
+for name, frame in pairs({ MultiBarBottomLeft = bars.bar2, FlareUI_DataBar = bars.databar }) do rawset(_G, name, frame) end
 if OLD then ns.perfOld = { flareSync = true } end
 -- luacheck: push ignore 121
 EnumerateFrames = function(after)
@@ -135,9 +138,16 @@ Check("its writes followed (new), or every frame checked (unreached)",
 	(ns.syncEveryFrame or false) == (MODE == "unreached") and (ns.FlareSyncState ~= nil) == (MODE ~= "unreached"))
 if arg and arg[3] then for _, w in ipairs(wow.warnings) do print("WARN " .. w) end end
 pcall(ns.BuildManagedList)
-local entry
-for _, each in ipairs(ns.managed) do if each.frame == bar then entry = each end end
+local entries = {}
+for key, frame in pairs(bars) do
+	for _, each in ipairs(ns.managed) do if each.frame == frame then entries[key] = each end end
+end
+local bar, entry, KEY -- (the one looked at)
+local function Pick(key) bar, entry, KEY = bars[key], entries[key], key end
+Pick("bar2")
 Check("the bar is ours to fade, its own alpha followed", entry and entry.ownAlpha)
+Check("so is its data bar, on its own row", entries.databar and entries.databar.ownAlpha
+	and entries.databar.group == "addon:flareDataBar", entries.databar and entries.databar.group)
 
 -- A second of frames at 60 a second: FlareUI's loop and safety timer, then ours. Gives the frames
 -- its fader was mid-fade on.
@@ -152,7 +162,7 @@ local function Run(seconds)
 		end
 		local script = fader:GetScript("OnUpdate")
 		if script then script(fader, DT) end
-		if script and fader.groups.bar2 and fader.settled.bar2 == nil then busy = busy + 1 end
+		if script and fader.groups[KEY] and fader.settled[KEY] == nil then busy = busy + 1 end
 		if ns.syncEveryFrame or OLD then
 			ns.syncFromFrame = true
 			ns.SyncOwnAlphas()
@@ -166,10 +176,12 @@ local function Hold(level)
 	ns.SetEntryAlpha(entry, level)
 end
 
+for _, key in ipairs({ "bar2", "databar" }) do
+Pick(key)
 for _, speed in ipairs({ "instant", "fast", "slow" }) do
 	for _, level in ipairs({ 0, 0.3 }) do
-		local label = ("%s, held at %.1f: "):format(speed, level)
-		flare.db.profile.visibility.elements.bar2 = { show = "nocombat", group = 0, fadeIn = speed, fadeOut = speed }
+		local label = ("%s, %s, held at %.1f: "):format(key, speed, level)
+		flare.db.profile.visibility.elements[KEY] = { show = "nocombat", group = 0, fadeIn = speed, fadeOut = speed }
 		Hold(1)
 		V:Refresh()
 		Run(1.5)
@@ -204,15 +216,17 @@ for _, speed in ipairs({ "instant", "fast", "slow" }) do
 		V.MarkAllDirty()
 	end
 end
+end
 -- Gone to hidden, or not, while we hold the bar at 0, then we let go: hidden it stays so, no flash till its
 -- look a second later (B300).
 if not BEFORE then
 	dofile("Tools/offline/matrix.lua").Run({
 		name = "flare-held-hide",
 		fixed = { client = client },
-		dims = { { "speed", { "instant", "fast", "slow" } }, { "wants", { "hidden", "shown" } } },
+		dims = { { "frame", { "bar2", "databar" } }, { "speed", { "instant", "fast", "slow" } }, { "wants", { "hidden", "shown" } } },
 		cell = function(c)
-			flare.db.profile.visibility.elements.bar2 = { show = "nocombat", group = 0, fadeIn = c.speed, fadeOut = c.speed }
+			Pick(c.frame)
+			flare.db.profile.visibility.elements[KEY] = { show = "nocombat", group = 0, fadeIn = c.speed, fadeOut = c.speed }
 			V.inFight = nil
 			Hold(1)
 			V:Refresh()

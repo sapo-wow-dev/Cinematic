@@ -2,8 +2,8 @@
 -- swaps the game's unit frames, buffs, quest tracker, party and raid frames
 -- and XP bar for its own, which fade with the frames they stand in for and
 -- follow the same rows on the Standard Frames page. It keeps the game's
--- action bars, minimap and damage meter, skinned. Its boss frames, with no
--- game frame to follow, get a row on the Advanced Frames page.
+-- action bars, minimap and damage meter, skinned. Its boss frames and data
+-- bar, with no game frame to follow, get rows on the Advanced Frames page.
 --
 -- It sets alphas itself: its unit frames' fade-out (out of combat with no
 -- target) and its quest items' are its own frames, so they're hooked; its
@@ -42,6 +42,17 @@ table.insert(ns.ADDON_FRAMES, {
 	label = "FlareUI Loot Feed", short = "FlareUI loot feed",
 	about = L["what you loot, beside your character"],
 	names = { "FlareUI_LootFeed" },
+})
+-- Its data bar (7.4.8, off in its options to start with): micro menu, zone,
+-- clock, bags, gold and more in one bar across the screen. No one game frame
+-- it stands in for, so a row of its own. Its fader steps its alpha, and moving
+-- its items sets it to full: hooked. (Its click areas: ReadyBarClicks below.)
+table.insert(ns.ADDON_FRAMES, {
+	key = "flareDataBar", addon = "FlareUI",
+	label = "FlareUI Data Bar", short = "FlareUI data bar",
+	about = L["its bar with the time, your bags, gold and more"],
+	names = { "FlareUI_DataBar" },
+	hookAlpha = true,
 })
 
 -- Its frames standing in for the game's, by Standard Frames row: the row,
@@ -292,6 +303,43 @@ local function ReadyHealthClick()
 	end
 end
 
+-- The data bar's click areas (FlareUIDataBarClick1, 2...: secure buttons on
+-- UIParent over its cells). Out of a fight FlareUI hides them itself once the
+-- bar is under 5%, ours counted; in one they're up as its own Show says, so a
+-- bar we keep hidden took clicks, unseen, all fight (B308). Their clicks go off
+-- at PLAYER_REGEN_DISABLED, just before the lock, and come back as it ends. A
+-- bar the mouse brings up mid-fight has none till then: they can't be changed.
+-- Once at a fight's start and end, a few buttons, no garbage.
+local BAR_ROW = "addon:flareDataBar"
+local barClicksOff = 0 -- (how many, from the first)
+-- Whether the bar is on the screen in the fight that's starting.
+local function BarUpInFight(bar)
+	local entry
+	for i = 1, #ns.managed do
+		if ns.managed[i].frame == bar then entry = ns.managed[i] break end
+	end
+	if not entry then return true end -- (not ours to fade)
+	local forced = ns.FrameForced(entry)
+	if forced then return forced == "show" end
+	if not ns.IsCineModeOn() or not ns.StaysInCombat() or ns.ExitRowOn() then return true end
+	-- (Opacity while hidden: its faint look still takes clicks, as every frame's.)
+	return (entry.hiddenFloor or ns.RowOnNow(BAR_ROW)) and true or false
+end
+local function ReadyBarClicks(event)
+	if InCombatLockdown() then return end
+	if event == "PLAYER_REGEN_ENABLED" then
+		for i = 1, barClicksOff do _G["FlareUIDataBarClick" .. i]:SetMouseClickEnabled(true) end
+		barClicksOff = 0
+		return
+	end
+	local bar = _G.FlareUI_DataBar
+	if not (bar and ns.db) or barClicksOff > 0 or not _G.FlareUIDataBarClick1 or BarUpInFight(bar) then return end
+	while _G["FlareUIDataBarClick" .. (barClicksOff + 1)] do
+		barClicksOff = barClicksOff + 1
+		_G["FlareUIDataBarClick" .. barClicksOff]:SetMouseClickEnabled(false)
+	end
+end
+
 -- Its writes to the game's frames, followed as it makes them. Till 2026-12-28 every own-alpha frame (~90) was
 -- checked every frame instead, and the update tick could never sleep. Four places write:
 --   its fader (Visibility.lua, one frame for every element): hooked after each run. `fading` says it wrote,
@@ -487,7 +535,11 @@ end
 ns.WhenAddonLoads("FlareUI", function()
 	local fight = ns.TimedFrame("Support/FlareUI.lua")
 	fight:RegisterEvent("PLAYER_REGEN_DISABLED")
-	fight:SetScript("OnEvent", ReadyHealthClick)
+	fight:RegisterEvent("PLAYER_REGEN_ENABLED")
+	fight:SetScript("OnEvent", function(_, event)
+		if event == "PLAYER_REGEN_DISABLED" then ReadyHealthClick() end
+		ReadyBarClicks(event)
+	end)
 	ns.FadeWithRows(ROWS)
 	ns.AddPartyStandIn("FlareUI", function() return _G.FlareUI_Party ~= nil end)
 	ns.AddRaidStandIn("FlareUI", function() return _G.FlareUI_Raid ~= nil end)
@@ -502,6 +554,7 @@ ns.WhenAddonLoads("FlareUI", function()
 	-- Its XP bar stops taking the mouse when faded below 5% (its own SetAlpha
 	-- hook), so the mouse never lands on it: hovered by its rect instead.
 	ns.HOVER_BY_RECT.FlareUI_XPBar = true
+	ns.HOVER_BY_RECT.FlareUI_DataBar = true -- (its cells the same, and it has no mouse itself)
 	-- Its buffs and debuffs: icons the game's flow container draws, never under
 	-- the mouse as far as the game says while faded (run qd39c 2026-12-10: the
 	-- mouse on them 13 s, the world under it), so the Buffs hover group never
