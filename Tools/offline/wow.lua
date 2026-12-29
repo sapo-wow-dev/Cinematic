@@ -394,6 +394,7 @@ function Methods:GetUnboundedStringWidth() return 50 end
 function Methods:GetStringHeight() return 12 end
 function Methods:GetLineHeight() return 12 end
 function Methods:GetNumLines() return 1 end
+function Methods:NumLines() return self:GetNumLines() end -- (a tooltip's: Effects.lua's NoteLines)
 function Methods:IsMouseOver() return false end
 function Methods:IsMouseEnabled() return false end
 function Methods:GetAttribute() return nil end

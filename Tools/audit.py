@@ -348,20 +348,38 @@ def worktree_hash():
         return _tree_hash[0]
 
 
+# (A test that plays the user's own saved settings: Tools/sim/saved.lua, or its own look in WTF.)
+SAVED_RE = re.compile(r"\bWTF\b|sim[/\\]+saved\b")
+SAVED_GLOB = r"C:\Program Files (x86)\World of Warcraft\_*_\WTF\Account\*\SavedVariables\CinematicDev.lua"
+
+
+def saved_files(source, test):
+    """The user's saved settings, when the test reads them: they change at every logout and /reload, so a run kept from
+    before that isn't today's (tickrestmatrix said "changed since v2.1.80" where only they had, 2026-12-29)."""
+    for rel in [test] + [h for h in HARNESS if h.endswith(".lua")]:
+        try:
+            with open(os.path.join(source, rel), encoding="utf-8", errors="replace") as f:
+                if SAVED_RE.search(f.read()):
+                    return sorted(glob.glob(SAVED_GLOB))
+        except OSError:
+            pass
+    return []
+
+
 def new_key(new, source, test, args):
     """The run cache's key for the new code's cells: the working tree's content, or a commit's id plus the
     harness and test copied in; None (not kept) for staged code or a folder."""
     if new in (None, "worktree"):
-        return runcache.key("audit new", worktree_hash(), test, list(args))
+        return runcache.key("audit new", worktree_hash(), test, list(args), files=saved_files(source, test))
     sha = runcache.commit(new)
     return sha and runcache.key("audit new", sha, test, list(args),
-                                files=[os.path.join(source, rel) for rel in list(HARNESS) + [test]])
+                                files=[os.path.join(source, rel) for rel in list(HARNESS) + [test]] + saved_files(source, test))
 
 
 def old_key(sha, test, args, source):
     """The kept old-code run's key (cmd_warm writes the same one diff reads)."""
     return runcache.key("audit base", sha, test, list(args),
-                        files=[os.path.join(source, rel) for rel in list(HARNESS) + [test]])
+                        files=[os.path.join(source, rel) for rel in list(HARNESS) + [test]] + saved_files(source, test))
 
 
 def diff(test, args, base_ref="HEAD", new="worktree", changes=(), loose=False, pins=True, code=None, say=print):
@@ -1241,6 +1259,27 @@ def selftest():
     check("run cache: the new code's key is the working tree's, per test and arguments, none for staged code",
           k1 == k2 and k1 != new_key("worktree", ROOT, "b.lua", ["x"]) and k1 != new_key("worktree", ROOT, "a.lua", [])
           and new_key("staged", ROOT, "a.lua", []) is None)
+    # (A test on the user's saved settings: other settings, another key, old code's and new; the other tests' stay.)
+    real_glob = SAVED_GLOB
+    with tempfile.TemporaryDirectory() as top:
+        for name, text in (("live.lua", 'dofile("Tools/sim/saved.lua")'), ("own.lua", "dir _forever_\\WTF"), ("plain.lua", "x")):
+            with open(os.path.join(top, name), "w") as f:
+                f.write(text)
+        path = os.path.join(top, "CinematicDev.lua")
+        globals()["SAVED_GLOB"] = path
+        try:
+            def keys(name):
+                return old_key("abc", name, [], top), new_key("worktree", top, name, []), new_key("HEAD", top, name, [])
+            seen = []
+            for text in ("one", "two"):
+                with open(path, "w") as f:
+                    f.write(text)
+                seen.append([keys(n) for n in ("live.lua", "own.lua", "plain.lua")])
+            one, two = seen
+            check("run cache: other saved settings, another key for a test that plays them, and only for it",
+                  all(a != b for i in (0, 1) for a, b in zip(one[i], two[i])) and one[2] == two[2])
+        finally:
+            globals()["SAVED_GLOB"] = real_glob
     print("audit selftest: %s" % ("all passed" if fails == 0 else "%d FAILED" % fails))
     return fails
 
