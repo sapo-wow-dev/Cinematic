@@ -6210,7 +6210,7 @@ L["Quest cam"] = "Caméra de quête"
 L["Quest tracker page"] = "Page Suivi des quêtes"
 L["Questie support"] = "Prise en charge de Questie"
 L["Questie's quest tracker and its quest item buttons fade with the Quest tracker row."] = "Le suivi des quêtes de Questie et ses boutons d'objets de quête s'estompent avec la ligne Suivi des quêtes."
-L["Reload button"] = "Bouton de rechargement"
+L["Reload key"] = "Touche de rechargement"
 L["Resource Display page"] = "Page Affichage des ressources"
 L["Retail profile"] = "Profil retail"
 L["Retail too"] = "Retail aussi"
@@ -6678,7 +6678,7 @@ L["Triggers: %s"] = "Déclencheurs : %s"
 -- Text Spanish already had
 L["\"Dun Algaz is under attack!\" shows in red where the zone name appears, with your faction's city bell."] = "« Dun Algaz est attaqué ! » s'affiche en rouge là où apparaît le nom de la zone, avec la cloche de la capitale de votre faction."
 L["A Minimap page in the Style hub: make the minimap square with a border in your theme's color, change its size, and hide its zoom buttons, zone bar or day and night dial."] = "Une page Minicarte dans la section Style : rendez la minicarte carrée avec une bordure à la couleur de votre thème, changez sa taille et masquez ses boutons de zoom, sa barre de zone ou son cadran jour/nuit."
-L["A Reload button on the screen and a key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "Un bouton Recharger à l'écran et une touche pour recharger l'interface d'un coup, et après tout rechargement les fenêtres que vous aviez ouvertes (ces options à votre page, les sacs, la carte, les fenêtres du jeu) se rouvrent."
+L["A key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "Une touche pour recharger l'interface d'un coup, et après tout rechargement les fenêtres que vous aviez ouvertes (ces options à votre page, les sacs, la carte, les fenêtres du jeu) se rouvrent."
 L["A boss down in a dungeon or raid with your group (each one, not just the last): the emotes go to everyone."] = "Un boss vaincu en donjon ou en raid avec votre groupe (chacun, pas seulement le dernier) : les emotes vont à tout le monde."
 L["A boss's name as a title card, as its fight starts or as you first target it or come near: on the screen, in a letterbox bar or low on the left like a film, with its dungeon and which boss it is. Its look has its own tab on Battle Vision's Style page."] = "Le nom d'un boss en carton-titre, au début de son combat ou quand vous le ciblez ou l'approchez pour la première fois : à l'écran, dans une bande noire ou en bas à gauche comme au cinéma, avec son donjon et le rang du boss. Son apparence a son propre onglet sur la page Style de Battle Vision."
 L["A buff of a minute or more someone else puts on you (Fortitude, Arcane Intellect, a blessing...). Not heals over time."] = "Une amélioration d'une minute ou plus qu'un autre joueur vous lance (Robustesse, Intelligence des Arcanes, une bénédiction...). Pas les soins sur la durée."
@@ -13433,3 +13433,26 @@ L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back 
 L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "Une longue amélioration réapparaît d'elle-même quand elle va se terminer, pour penser à la relancer. Désactivé tant que vous ne l'activez pas."
 L["Blackthornes Farmer support"] = "Prise en charge de Blackthornes Farmer"
 L["Daylight Polestar"] = "Daylight Polestar"
+
+-- Camera/FollowTurns.lua
+L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] = "La vue reste où vous l'avez mise jusqu'à ce que vous tourniez avec une touche, puis revient derrière vous quand vous partez."
+L["When you turn"] = "En tournant"
+-- UI/ShowHeads.lua
+L["Hide Blizzard's player names"] = "Masquer noms joueurs Blizzard"
+L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] = "En CineMode, les joueurs alliés sans barre de nom n'affichent aucun nom. Le jeu ne fournit qu'environ 40 barres de nom à la fois."
+-- UI/SettingsPage.lua
+L["Bars centered, menus in a corner, and no buffs or minimap in fights."] = "Barres centrées, menus dans un coin, et ni améliorations ni minicarte en combat."
+-- Support/ControllerForever.lua
+L["its Keyboard Mode bar with what you put on keys yourself"] = "sa barre du Keyboard Mode avec ce que vous avez mis vous-même sur des touches"
+L["its arcs of your health and power around your character"] = "ses arcs de votre vie et de votre ressource autour de votre personnage"
+L["its glass ball with your health"] = "sa boule de verre avec votre vie"
+L["its glass ball with your mana, rage or energy"] = "sa boule de verre avec votre mana, rage ou énergie"
+L["its glowing pictures of your damage over time spells on your target"] = "ses images lumineuses de vos sorts de dégâts sur la durée sur votre cible"
+L["its marker over the nameplate of your target, or of who you'd target next"] = "son repère au-dessus de la barre de nom de votre cible, ou de celle que vous cibleriez ensuite"
+L["its slim bar with your gold, bags, clock and more"] = "sa fine barre avec votre or, vos sacs, l'horloge et plus encore"
+L["its strip of the spells your rotation casts next"] = "sa bande des prochains sorts que lance votre rotation"
+L["its strip with the way you face, and the way to your map pin or quest"] = "sa bande avec la direction où vous regardez, et celle de votre épingle de carte ou de votre quête"
+
+-- What's new (Changelog.lua), 2026-12-28
+L["Small changes in this update"] = "Petits changements de cette mise à jour"
+L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "Le bouton Recharger à l'écran et Masquer le texte de combat hors combat ont disparu ; la touche de rechargement reste, et vos fenêtres se rouvrent toujours. Avec Suivre les virages, une vue déplacée à la souris reste maintenant en place jusqu'à ce que vous tourniez avec une touche."

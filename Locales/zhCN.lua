@@ -6211,7 +6211,7 @@ L["Quest cam"] = "任务镜头"
 L["Quest tracker page"] = "任务追踪页面"
 L["Questie support"] = "Questie支持"
 L["Questie's quest tracker and its quest item buttons fade with the Quest tracker row."] = "Questie的任务追踪及其任务物品按钮随任务追踪一行淡出。"
-L["Reload button"] = "重载按钮"
+L["Reload key"] = "重载按键"
 L["Resource Display page"] = "资源显示页面"
 L["Retail profile"] = "正式服配置文件"
 L["Retail too"] = "也支持正式服"
@@ -6680,7 +6680,7 @@ L["Triggers: %s"] = "触发条件：%s"
 -- Text Spanish already had
 L["\"Dun Algaz is under attack!\" shows in red where the zone name appears, with your faction's city bell."] = "“丹阿加兹正遭到攻击！”会以红色显示在区域名称出现的位置，并伴有你阵营主城的钟声。"
 L["A Minimap page in the Style hub: make the minimap square with a border in your theme's color, change its size, and hide its zoom buttons, zone bar or day and night dial."] = "风格中心里的小地图页面：把小地图变成方形，加上主题颜色的边框，调整大小，并隐藏缩放按钮、区域栏或昼夜表盘。"
-L["A Reload button on the screen and a key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "屏幕上的重载按钮和一键重载界面的按键；任何重载后，你之前打开的窗口（停留在你所在页面的设置、背包、地图、游戏窗口）都会重新打开。"
+L["A key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "一键重载界面的按键；任何重载后，你之前打开的窗口（停留在你所在页面的设置、背包、地图、游戏窗口）都会重新打开。"
 L["A boss down in a dungeon or raid with your group (each one, not just the last): the emotes go to everyone."] = "与你的队伍在地下城或团队副本中击败首领（每一个，不只是最后一个）：表情会发给所有人。"
 L["A boss's name as a title card, as its fight starts or as you first target it or come near: on the screen, in a letterbox bar or low on the left like a film, with its dungeon and which boss it is. Its look has its own tab on Battle Vision's Style page."] = "首领的名字作为标题卡片，在战斗开始、你第一次选中它或靠近时显示：在屏幕上、宽银幕黑边中，或像电影一样显示在左下方，并附上其地下城和是第几个首领。其外观在 Battle Vision 风格页面上有自己的标签页。"
 L["A buff of a minute or more someone else puts on you (Fortitude, Arcane Intellect, a blessing...). Not heals over time."] = "别人给你施加的持续一分钟或更久的增益（坚韧、奥术智慧、祝福……）。不包括持续治疗。"
@@ -13422,3 +13422,29 @@ L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back 
 L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "持续时间长的增益效果即将结束时会自动重新显示，提醒你重新施放。默认关闭，需手动开启。"
 L["Blackthornes Farmer support"] = "支持 Blackthornes Farmer"
 L["Daylight Polestar"] = "Daylight Polestar"
+
+-- Camera/FollowTurns.lua
+L["When you turn"] = "转身后"
+L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] = "视角保持在你转到的位置，直到你用按键转身；开始移动时转回你身后。"
+
+-- UI/ShowHeads.lua
+L["Hide Blizzard's player names"] = "隐藏暴雪的玩家名字"
+L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] = "在CineMode中，没有姓名板的友方玩家不显示名字。游戏同时最多只提供约40个姓名板。"
+
+-- UI/SettingsPage.lua
+L["Bars centered, menus in a corner, and no buffs or minimap in fights."] = "动作条居中，菜单在角落，战斗中不显示增益效果和小地图。"
+
+-- Support/ControllerForever.lua
+L["its strip with the way you face, and the way to your map pin or quest"] = "其显示你的朝向以及地图标记或任务方向的长条"
+L["its slim bar with your gold, bags, clock and more"] = "其显示金币、背包、时钟等信息的细条"
+L["its Keyboard Mode bar with what you put on keys yourself"] = "其键盘模式动作条，显示你自己绑定到按键上的内容"
+L["its strip of the spells your rotation casts next"] = "其循环中接下来要施放的法术一行"
+L["its glass ball with your health"] = "其显示你生命值的玻璃球"
+L["its glass ball with your mana, rage or energy"] = "其显示你法力、怒气或能量的玻璃球"
+L["its marker over the nameplate of your target, or of who you'd target next"] = "其在你的目标或下一个可选目标的姓名板上方的标记"
+L["its arcs of your health and power around your character"] = "其环绕你角色的生命值和能量弧线"
+L["its glowing pictures of your damage over time spells on your target"] = "其目标身上你的持续伤害法术的发光图案"
+
+-- What's new (Changelog.lua), 2026-12-28
+L["Small changes in this update"] = "本次更新的小改动"
+L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "屏幕上的重载按钮和“脱离战斗时隐藏战斗文字”已移除；重载按键保留，你的窗口仍会重新打开。使用跟随转向时，用鼠标拖动的视角现在会保持不变，直到你用按键转向。"

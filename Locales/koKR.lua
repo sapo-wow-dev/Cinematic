@@ -6215,7 +6215,7 @@ L["Quest cam"] = "퀘스트 카메라"
 L["Quest tracker page"] = "퀘스트 추적기 페이지"
 L["Questie support"] = "Questie 지원"
 L["Questie's quest tracker and its quest item buttons fade with the Quest tracker row."] = "Questie의 퀘스트 추적기와 퀘스트 아이템 버튼이 퀘스트 추적기 줄에 따라 흐려집니다."
-L["Reload button"] = "다시 불러오기 버튼"
+L["Reload key"] = "다시 불러오기 키"
 L["Resource Display page"] = "자원 표시 페이지"
 L["Retail profile"] = "정규 서버 프로필"
 L["Retail too"] = "정규 서버도"
@@ -6684,7 +6684,7 @@ L["Triggers: %s"] = "발동 조건: %s"
 -- Text Spanish already had
 L["\"Dun Algaz is under attack!\" shows in red where the zone name appears, with your faction's city bell."] = "지역 이름이 나오는 자리에 \"던 알가즈가 공격받고 있습니다!\"가 붉게 나타나고, 내 진영 도시의 종이 울립니다."
 L["A Minimap page in the Style hub: make the minimap square with a border in your theme's color, change its size, and hide its zoom buttons, zone bar or day and night dial."] = "스타일 허브의 미니맵 페이지: 미니맵을 테마 색 테두리가 있는 사각형으로 만들고, 크기를 바꾸고, 확대 버튼, 지역 바, 낮밤 다이얼을 숨깁니다."
-L["A Reload button on the screen and a key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "화면의 다시 불러오기 버튼과 UI를 한 번에 다시 불러오는 키. 다시 불러온 뒤에는 언제나 열려 있던 창(보던 페이지의 이 설정, 가방, 지도, 게임 창)이 다시 열립니다."
+L["A key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "UI를 한 번에 다시 불러오는 키. 다시 불러온 뒤에는 언제나 열려 있던 창(보던 페이지의 이 설정, 가방, 지도, 게임 창)이 다시 열립니다."
 L["A boss down in a dungeon or raid with your group (each one, not just the last): the emotes go to everyone."] = "그룹과 함께 던전이나 공격대에서 우두머리 처치(마지막 우두머리만이 아니라 모두): 감정 표현이 모두에게 갑니다."
 L["A boss's name as a title card, as its fight starts or as you first target it or come near: on the screen, in a letterbox bar or low on the left like a film, with its dungeon and which boss it is. Its look has its own tab on Battle Vision's Style page."] = "우두머리의 이름을 타이틀 카드로. 전투가 시작될 때, 또는 처음 대상으로 잡거나 가까이 갈 때: 화면에, 레터박스 바에, 또는 영화처럼 왼쪽 아래에. 던전과 몇 번째 우두머리인지도 함께. 모양은 Battle Vision 스타일 페이지에 전용 탭이 있습니다."
 L["A buff of a minute or more someone else puts on you (Fortitude, Arcane Intellect, a blessing...). Not heals over time."] = "다른 사람이 걸어 준 1분 이상의 강화 효과(인내, 신비한 지능, 축복...). 지속 치유는 제외."
@@ -13428,3 +13428,29 @@ L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back 
 L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "긴 강화 효과가 곧 끝날 때 저절로 다시 나타나, 잊지 않고 다시 걸 수 있습니다. 켜기 전까지는 꺼져 있습니다."
 L["Blackthornes Farmer support"] = "Blackthornes Farmer 지원"
 L["Daylight Polestar"] = "Daylight Polestar"
+
+-- Camera/FollowTurns.lua
+L["When you turn"] = "회전할 때"
+L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] = "키로 회전할 때까지 시점이 돌려 둔 곳에 머물고, 그 뒤 움직이면 등 뒤로 돌아옵니다."
+
+-- UI/ShowHeads.lua
+L["Hide Blizzard's player names"] = "블리자드 플레이어 이름 숨기기"
+L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] = "CineMode에서 이름표가 없는 아군 플레이어는 이름이 보이지 않습니다. 게임은 이름표를 한 번에 약 40개까지만 제공합니다."
+
+-- UI/SettingsPage.lua
+L["Bars centered, menus in a corner, and no buffs or minimap in fights."] = "바는 가운데, 메뉴는 구석에, 전투 중에는 강화 효과와 미니맵이 없습니다."
+
+-- Support/ControllerForever.lua
+L["its strip with the way you face, and the way to your map pin or quest"] = "바라보는 방향과 지도 핀 또는 퀘스트 방향을 보여 주는 띠"
+L["its slim bar with your gold, bags, clock and more"] = "골드, 가방, 시계 등을 보여 주는 얇은 바"
+L["its Keyboard Mode bar with what you put on keys yourself"] = "직접 키에 지정한 것을 보여 주는 Keyboard Mode 바"
+L["its strip of the spells your rotation casts next"] = "주문 순서에서 다음에 시전할 주문 띠"
+L["its glass ball with your health"] = "생명력을 보여 주는 유리 구슬"
+L["its glass ball with your mana, rage or energy"] = "마나, 분노 또는 기력을 보여 주는 유리 구슬"
+L["its marker over the nameplate of your target, or of who you'd target next"] = "현재 대상 또는 다음에 선택될 대상의 이름표 위 표시"
+L["its arcs of your health and power around your character"] = "캐릭터 주위의 생명력과 자원 호"
+L["its glowing pictures of your damage over time spells on your target"] = "대상에게 걸린 내 지속 피해 주문의 빛나는 그림"
+
+-- What's new (Changelog.lua), 2026-12-28
+L["Small changes in this update"] = "이번 업데이트의 작은 변경"
+L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "화면의 다시 불러오기 버튼과 비전투 중 전투 문자 숨기기가 없어졌습니다. 다시 불러오기 키는 그대로이며 열려 있던 창도 계속 다시 열립니다. 회전 따라가기에서는 이제 마우스로 끌어 돌린 시점이 키로 회전할 때까지 유지됩니다."

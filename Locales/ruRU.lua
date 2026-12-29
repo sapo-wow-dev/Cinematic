@@ -6211,7 +6211,7 @@ L["Quest cam"] = "Камера заданий"
 L["Quest tracker page"] = "Страница «Список заданий»"
 L["Questie support"] = "Поддержка Questie"
 L["Questie's quest tracker and its quest item buttons fade with the Quest tracker row."] = "Список заданий Questie и его кнопки предметов скрываются вместе со строкой «Список заданий»."
-L["Reload button"] = "Кнопка перезагрузки"
+L["Reload key"] = "Клавиша перезагрузки"
 L["Resource Display page"] = "Страница «Отображение ресурсов»"
 L["Retail profile"] = "Профиль для актуальной версии"
 L["Retail too"] = "И для актуальной версии"
@@ -6680,7 +6680,7 @@ L["Triggers: %s"] = "Триггеры: %s"
 -- Text Spanish already had
 L["\"Dun Algaz is under attack!\" shows in red where the zone name appears, with your faction's city bell."] = "«Дун Альгаз подвергается нападению!» показывается красным там, где появляется название зоны, под звон колокола столицы вашей фракции."
 L["A Minimap page in the Style hub: make the minimap square with a border in your theme's color, change its size, and hide its zoom buttons, zone bar or day and night dial."] = "Страница «Миникарта» в разделе «Стиль»: квадратная миникарта с рамкой цвета вашей темы, ее размер, скрытие кнопок масштаба, полосы зоны или циферблата дня и ночи."
-L["A Reload button on the screen and a key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "Кнопка перезагрузки на экране и клавиша для перезагрузки интерфейса в одно нажатие, а после любой перезагрузки снова открываются окна, что были открыты (эти настройки на вашей странице, сумки, карта, окна игры)."
+L["A key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "Клавиша для перезагрузки интерфейса в одно нажатие, а после любой перезагрузки снова открываются окна, что были открыты (эти настройки на вашей странице, сумки, карта, окна игры)."
 L["A boss down in a dungeon or raid with your group (each one, not just the last): the emotes go to everyone."] = "Босс побежден в подземелье или рейде с вашей группой (каждый, не только последний): эмоции идут всем."
 L["A boss's name as a title card, as its fight starts or as you first target it or come near: on the screen, in a letterbox bar or low on the left like a film, with its dungeon and which boss it is. Its look has its own tab on Battle Vision's Style page."] = "Имя босса как титр в начале боя или когда вы впервые берете его в цель или подходите близко: на экране, в полосе кадра или внизу слева, как в кино, с подземельем и номером босса. Его вид — на своей вкладке страницы «Стиль» Battle Vision."
 L["A buff of a minute or more someone else puts on you (Fortitude, Arcane Intellect, a blessing...). Not heals over time."] = "Бафф на минуту и дольше, который на вас наложил кто-то другой (Стойкость, Чародейский интеллект, благословение...). Не исцеление со временем."
@@ -13423,3 +13423,29 @@ L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back 
 L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "Долгий бафф сам появляется снова, когда скоро закончится, чтобы вы не забыли его обновить. Выключено, пока вы не включите."
 L["Blackthornes Farmer support"] = "Поддержка Blackthornes Farmer"
 L["Daylight Polestar"] = "Daylight Polestar"
+
+-- Camera/FollowTurns.lua
+L["When you turn"] = "Когда повернетесь"
+L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] = "Обзор остается там, куда вы его повернули, пока вы не повернетесь клавишей, и возвращается вам за спину, когда вы двинетесь."
+
+-- UI/ShowHeads.lua
+L["Hide Blizzard's player names"] = "Скрыть имена игроков Blizzard"
+L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] = "В CineMode у дружественных игроков без индикатора имя не показывается. Игра выдает одновременно лишь около 40 индикаторов."
+
+-- UI/SettingsPage.lua
+L["Bars centered, menus in a corner, and no buffs or minimap in fights."] = "Панели по центру, меню в углу, а в бою — без баффов и миникарты."
+
+-- Support/ControllerForever.lua
+L["its strip with the way you face, and the way to your map pin or quest"] = "его полоса с направлением вашего взгляда и направлением к метке карты или заданию"
+L["its slim bar with your gold, bags, clock and more"] = "его тонкая панель с золотом, сумками, часами и прочим"
+L["its Keyboard Mode bar with what you put on keys yourself"] = "его панель режима клавиатуры с тем, что вы сами назначили на клавиши"
+L["its strip of the spells your rotation casts next"] = "его полоса следующих заклинаний вашей ротации"
+L["its glass ball with your health"] = "его стеклянный шар с вашим здоровьем"
+L["its glass ball with your mana, rage or energy"] = "его стеклянный шар с вашей маной, яростью или энергией"
+L["its marker over the nameplate of your target, or of who you'd target next"] = "его метка над индикатором вашей цели или того, кто станет целью следующим"
+L["its arcs of your health and power around your character"] = "его дуги здоровья и ресурса вокруг вашего персонажа"
+L["its glowing pictures of your damage over time spells on your target"] = "его светящиеся изображения ваших заклинаний периодического урона на цели"
+
+-- What's new (Changelog.lua), 2026-12-28
+L["Small changes in this update"] = "Небольшие изменения в этом обновлении"
+L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "Кнопки перезагрузки на экране и настройки «Скрывать текст боя вне боя» больше нет; клавиша перезагрузки остается, и ваши окна по-прежнему открываются снова. Со «Следованием поворотам» обзор, повернутый мышью, теперь остается, пока вы не повернетесь клавишей."

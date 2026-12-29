@@ -6211,7 +6211,7 @@ L["Quest cam"] = "Questkamera"
 L["Quest tracker page"] = "Seite Questverfolgung"
 L["Questie support"] = "Unterstützung für Questie"
 L["Questie's quest tracker and its quest item buttons fade with the Quest tracker row."] = "Die Questverfolgung von Questie und ihre Questgegenstandstasten blenden mit der Zeile Questverfolgung aus."
-L["Reload button"] = "Neuladen-Taste"
+L["Reload key"] = "Neuladen-Taste"
 L["Resource Display page"] = "Seite Ressourcenanzeige"
 L["Retail profile"] = "Retail-Profil"
 L["Retail too"] = "Auch für Retail"
@@ -6679,7 +6679,7 @@ L["Triggers: %s"] = "Auslöser: %s"
 -- Text Spanish already had
 L["\"Dun Algaz is under attack!\" shows in red where the zone name appears, with your faction's city bell."] = "„Dun Algaz wird angegriffen!“ erscheint in Rot, wo der Zonenname steht, mit der Stadtglocke deiner Fraktion."
 L["A Minimap page in the Style hub: make the minimap square with a border in your theme's color, change its size, and hide its zoom buttons, zone bar or day and night dial."] = "Eine Seite Minikarte in der Stil-Übersicht: Mach die Minikarte eckig mit einem Rand in der Farbe deines Themas, ändere ihre Größe und blende ihre Zoomknöpfe, die Zonenleiste oder die Tag-und-Nacht-Anzeige aus."
-L["A Reload button on the screen and a key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "Ein Knopf Neu laden auf dem Bildschirm und eine Taste, um die UI in einem Schritt neu zu laden, und nach jedem Neuladen öffnen sich die Fenster wieder, die du offen hattest (diese Einstellungen auf deiner Seite, Taschen, Karte, die Fenster des Spiels)."
+L["A key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "Eine Taste, um die UI in einem Schritt neu zu laden, und nach jedem Neuladen öffnen sich die Fenster wieder, die du offen hattest (diese Einstellungen auf deiner Seite, Taschen, Karte, die Fenster des Spiels)."
 L["A boss down in a dungeon or raid with your group (each one, not just the last): the emotes go to everyone."] = "Ein Boss fällt in einem Dungeon oder Schlachtzug mit deiner Gruppe (jeder, nicht nur der letzte): Die Emotes gehen an alle."
 L["A boss's name as a title card, as its fight starts or as you first target it or come near: on the screen, in a letterbox bar or low on the left like a film, with its dungeon and which boss it is. Its look has its own tab on Battle Vision's Style page."] = "Der Name eines Bosses als Titelkarte, wenn sein Kampf beginnt oder du ihn zum ersten Mal anvisierst oder nahe kommst: auf dem Bildschirm, in einem Kinobalken oder unten links wie im Film, mit seinem Dungeon und welcher Boss es ist. Sein Aussehen hat einen eigenen Reiter auf der Stilseite von Battle Vision."
 L["A buff of a minute or more someone else puts on you (Fortitude, Arcane Intellect, a blessing...). Not heals over time."] = "Ein Stärkungszauber von einer Minute oder mehr, den dir jemand anderes gibt (Seelenstärke, Arkane Intelligenz, ein Segen...). Keine Heilung über Zeit."
@@ -13433,3 +13433,26 @@ L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back 
 L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "Ein langer Stärkungszauber erscheint von selbst wieder, wenn er bald endet, damit du ihn erneuerst. Aus, bis du es einschaltest."
 L["Blackthornes Farmer support"] = "Unterstützung für Blackthornes Farmer"
 L["Daylight Polestar"] = "Daylight Polestar"
+
+-- Camera/FollowTurns.lua
+L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] = "Die Sicht bleibt, wo du sie hingedreht hast, bis du dich mit einer Taste drehst, und schwenkt wieder hinter dich, wenn du losgehst."
+L["When you turn"] = "Beim Drehen"
+-- UI/ShowHeads.lua
+L["Hide Blizzard's player names"] = "Ohne Blizzards Spielernamen"
+L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] = "In CineMode zeigen freundliche Spieler ohne Namensplakette keinen Namen. Das Spiel vergibt nur etwa 40 Namensplaketten gleichzeitig."
+-- UI/SettingsPage.lua
+L["Bars centered, menus in a corner, and no buffs or minimap in fights."] = "Leisten mittig, Menüs in einer Ecke, und im Kampf weder Stärkungszauber noch Minikarte."
+-- Support/ControllerForever.lua
+L["its Keyboard Mode bar with what you put on keys yourself"] = "seine Leiste des Keyboard Mode mit dem, was du selbst auf Tasten gelegt hast"
+L["its arcs of your health and power around your character"] = "seine Bögen mit deiner Gesundheit und Ressource um deinen Charakter"
+L["its glass ball with your health"] = "seine Glaskugel mit deiner Gesundheit"
+L["its glass ball with your mana, rage or energy"] = "seine Glaskugel mit deinem Mana, deiner Wut oder Energie"
+L["its glowing pictures of your damage over time spells on your target"] = "seine leuchtenden Bilder deiner Zauber mit regelmäßigem Schaden auf deinem Ziel"
+L["its marker over the nameplate of your target, or of who you'd target next"] = "seine Markierung über der Namensplakette deines Ziels oder dessen, den du als Nächstes anvisieren würdest"
+L["its slim bar with your gold, bags, clock and more"] = "seine schmale Leiste mit deinem Gold, deinen Taschen, der Uhr und mehr"
+L["its strip of the spells your rotation casts next"] = "seine Leiste der Zauber, die deine Rotation als Nächstes wirkt"
+L["its strip with the way you face, and the way to your map pin or quest"] = "seine Leiste mit deiner Blickrichtung und der Richtung zu deiner Kartenmarkierung oder Quest"
+
+-- What's new (Changelog.lua), 2026-12-28
+L["Small changes in this update"] = "Kleine Änderungen in diesem Update"
+L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "Der Knopf Neu laden auf dem Bildschirm und Kampftext außerhalb des Kampfes ausblenden sind weg; die Neuladen-Taste bleibt, und deine Fenster öffnen sich weiter wieder. Mit Drehungen folgen bleibt eine mit der Maus gezogene Sicht jetzt, bis du dich mit einer Taste drehst."

@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-28", title = "Small changes in this update",
+		text = "The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. " ..
+			"With Follow Turns, a view you drag with the mouse now stays until you turn with a key." },
 	{ date = "2026-12-28", page = "Auto Cams", title = "Indoors camera",
 		text = "Walk into a building or a cave and the camera zooms in close, " ..
 			"then goes back to your own distance as you step out. Off until you turn it on." },
@@ -515,8 +518,8 @@ ns.CHANGELOG_FEATURES = {
 		"nearby on the Cameras page." },
 	{ date = "2026-10-29", page = "Personal Resources", title = "Mana cost",
 		text = "While you cast, your mana bar's numbers can show what you'll have left after the spell." },
-	{ date = "2026-10-29", page = "Quality Settings", title = "Reload button",
-		text = "A Reload button on the screen and a key to reload the UI in one go, and after any reload the " ..
+	{ date = "2026-10-29", page = "Quality Settings", title = "Reload key",
+		text = "A key to reload the UI in one go, and after any reload the " ..
 		"windows you had open (these settings at your page, bags, map, the game's windows) open again." },
 	{ date = "2026-10-29", page = "Style General", title = "Style hub",
 		text = "A page for the look of each part of your UI: unit, raid and arena frames, the bars under your " ..

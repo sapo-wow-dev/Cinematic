@@ -6215,7 +6215,7 @@ L["Quest cam"] = "Câmera de missão"
 L["Quest tracker page"] = "Página Rastreador de missões"
 L["Questie support"] = "Suporte ao Questie"
 L["Questie's quest tracker and its quest item buttons fade with the Quest tracker row."] = "O rastreador de missões do Questie e os botões de item de missão dele esmaecem com a linha Rastreador de missões."
-L["Reload button"] = "Botão de recarregar"
+L["Reload key"] = "Tecla de recarregar"
 L["Resource Display page"] = "Página Exibição de recursos"
 L["Retail profile"] = "Perfil de retail"
 L["Retail too"] = "Retail também"
@@ -6684,7 +6684,7 @@ L["Triggers: %s"] = "Gatilhos: %s"
 -- Text Spanish already had
 L["\"Dun Algaz is under attack!\" shows in red where the zone name appears, with your faction's city bell."] = "\"Dun Algaz está sob ataque!\" aparece em vermelho onde surge o nome da zona, com o sino da cidade da sua facção."
 L["A Minimap page in the Style hub: make the minimap square with a border in your theme's color, change its size, and hide its zoom buttons, zone bar or day and night dial."] = "Uma página Minimapa no grupo Estilo: deixe o minimapa quadrado com uma borda na cor do seu tema, mude o tamanho dele e oculte os botões de zoom, a barra da zona ou o mostrador de dia e noite."
-L["A Reload button on the screen and a key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "Um botão Recarregar na tela e uma tecla para recarregar a interface de uma vez, e após qualquer recarga as janelas que você tinha abertas (estas configurações na sua página, bolsas, mapa, as janelas do jogo) abrem de novo."
+L["A key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "Uma tecla para recarregar a interface de uma vez, e após qualquer recarga as janelas que você tinha abertas (estas configurações na sua página, bolsas, mapa, as janelas do jogo) abrem de novo."
 L["A boss down in a dungeon or raid with your group (each one, not just the last): the emotes go to everyone."] = "Um chefe derrotado numa masmorra ou raide com o seu grupo (cada um, não só o último): as expressões vão para todos."
 L["A boss's name as a title card, as its fight starts or as you first target it or come near: on the screen, in a letterbox bar or low on the left like a film, with its dungeon and which boss it is. Its look has its own tab on Battle Vision's Style page."] = "O nome de um chefe como cartão de título, quando a luta começa ou quando você o seleciona ou se aproxima pela primeira vez: na tela, numa faixa ou embaixo à esquerda como num filme, com a masmorra e qual chefe ele é. A aparência tem a própria aba na página de Estilo do Battle Vision."
 L["A buff of a minute or more someone else puts on you (Fortitude, Arcane Intellect, a blessing...). Not heals over time."] = "Um bônus de um minuto ou mais que outra pessoa põe em você (Fortitude, Intelecto Arcano, uma bênção...). Não curas ao longo do tempo."
@@ -13431,3 +13431,29 @@ L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back 
 L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "Um bônus longo reaparece sozinho quando está para acabar, para você lembrar de lançá-lo de novo. Desativado até você ativar."
 L["Blackthornes Farmer support"] = "Suporte ao Blackthornes Farmer"
 L["Daylight Polestar"] = "Daylight Polestar"
+
+-- Camera/FollowTurns.lua
+L["When you turn"] = "Quando você vira"
+L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] = "A visão fica onde você a deixou até você virar com uma tecla, e então volta para trás de você quando você começa a andar."
+
+-- UI/ShowHeads.lua
+L["Hide Blizzard's player names"] = "Ocultar nomes da Blizzard"
+L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] = "No CineMode, jogadores amistosos sem placa de nome não mostram nome algum. O jogo só fornece cerca de 40 placas de nome por vez."
+
+-- UI/SettingsPage.lua
+L["Bars centered, menus in a corner, and no buffs or minimap in fights."] = "Barras no centro, menus num canto, e sem bônus nem minimapa em combate."
+
+-- Support/ControllerForever.lua
+L["its strip with the way you face, and the way to your map pin or quest"] = "a faixa dele com a direção para onde você olha, e a do seu alfinete do mapa ou missão"
+L["its slim bar with your gold, bags, clock and more"] = "a barra fina dele com seu ouro, bolsas, relógio e mais"
+L["its Keyboard Mode bar with what you put on keys yourself"] = "a barra Keyboard Mode dele com o que você mesmo colocou nas teclas"
+L["its strip of the spells your rotation casts next"] = "a faixa dele com os próximos feitiços da sua rotação"
+L["its glass ball with your health"] = "a esfera de vidro dele com a sua vida"
+L["its glass ball with your mana, rage or energy"] = "a esfera de vidro dele com a sua mana, raiva ou energia"
+L["its marker over the nameplate of your target, or of who you'd target next"] = "o marcador dele sobre a placa de nome do seu alvo, ou de quem seria o próximo alvo"
+L["its arcs of your health and power around your character"] = "os arcos dele da sua vida e poder em volta do seu personagem"
+L["its glowing pictures of your damage over time spells on your target"] = "as imagens brilhantes dele dos seus feitiços de dano periódico no alvo"
+
+-- What's new (Changelog.lua), 2026-12-28
+L["Small changes in this update"] = "Pequenas mudanças nesta atualização"
+L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "O botão Recarregar na tela e Ocultar o texto de combate fora de combate não existem mais; a tecla de recarregar continua, e suas janelas ainda abrem de novo. Com Seguir giros, uma visão arrastada com o mouse agora fica até você girar com uma tecla."

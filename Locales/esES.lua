@@ -2575,11 +2575,8 @@ L["Behind the bar"] = "Detrás de la barra"
 L["How dark it is behind the health bar, with a border of ours."] = "Lo oscuro que es detrás de la barra de salud, con un borde nuestro."
 L["As the game's options say (class colors, or green)."] = "Como dicen las opciones del juego (colores de clase o verde)."
 L["Arena"] = "Arena"
-L["Reload button"] = "Botón de recargar"
-L["A Reload button on the screen and a key to reload the UI in one go, and after any reload the " ..
-	"windows you had open (these settings at your page, bags, map, the game's windows) open again."] =
-	"Un botón Recargar en la pantalla y una tecla para recargar la interfaz de una vez, y tras cualquier recarga " ..
-	"se vuelven a abrir las ventanas que tenías abiertas (esta configuración en tu página, las bolsas, el mapa, las ventanas del juego)."
+L["Reload key"] = "Tecla de recargar"
+L["A key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "Una tecla para recargar la interfaz de una vez, y tras cualquier recarga se vuelven a abrir las ventanas que tenías abiertas (esta configuración en tu página, las bolsas, el mapa, las ventanas del juego)."
 -- What's new: Mana cost
 L["Mana cost"] = "Coste de maná"
 -- What's new: Style hub
@@ -13680,3 +13677,26 @@ L["First clear"] = "Primera vez completada"
 -- What's new: Indoors camera, small changes (Changelog.lua, 2026-12-28)
 L["Walk into a building or a cave and the camera zooms in close, then goes back to your own distance as you step out. Off until you turn it on."] = "Entra en un edificio o una cueva y la cámara se acerca; al salir, vuelve a tu propia distancia. Desactivada hasta que la actives."
 L["Quality of Life is now a row on Cinematic > Settings, and turns on and off with no reload. The Vision Wheel is gone; your Visions and their keys stay. With Blackthornes Farmer's lights on, Quest Vision's glow steps aside: pick yours under Addon Conflicts."] = "Comodidades es ahora una fila en Cinematic > Opciones, y se activa y desactiva sin recargar. La Rueda de Visiones ya no está; tus Visiones y sus teclas se quedan. Con las luces de Blackthornes Farmer activadas, el brillo de Visión de misión se aparta: elige el tuyo en Conflictos de addons."
+
+-- Camera/FollowTurns.lua
+L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] = "La vista se queda donde la pusiste hasta que giras con una tecla, y vuelve detrás de ti cuando echas a andar."
+L["When you turn"] = "Al girar"
+-- UI/ShowHeads.lua
+L["Hide Blizzard's player names"] = "Ocultar nombres de Blizzard"
+L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] = "En CineMode, los jugadores amistosos sin placa de nombre no muestran ningún nombre. El juego solo ofrece unas 40 placas de nombre a la vez."
+-- UI/SettingsPage.lua
+L["Bars centered, menus in a corner, and no buffs or minimap in fights."] = "Barras centradas, menús en una esquina, y sin beneficios ni minimapa en combate."
+-- Support/ControllerForever.lua
+L["its Keyboard Mode bar with what you put on keys yourself"] = "su barra del Keyboard Mode con lo que tú pones en las teclas"
+L["its arcs of your health and power around your character"] = "sus arcos de tu salud y tu recurso alrededor de tu personaje"
+L["its glass ball with your health"] = "su bola de cristal con tu salud"
+L["its glass ball with your mana, rage or energy"] = "su bola de cristal con tu maná, ira o energía"
+L["its glowing pictures of your damage over time spells on your target"] = "sus imágenes brillantes de tus hechizos de daño en el tiempo sobre tu objetivo"
+L["its marker over the nameplate of your target, or of who you'd target next"] = "su marcador sobre la placa de nombre de tu objetivo, o de quien seleccionarías a continuación"
+L["its slim bar with your gold, bags, clock and more"] = "su barra fina con tu oro, bolsas, reloj y más"
+L["its strip of the spells your rotation casts next"] = "su tira de los próximos hechizos que lanza tu rotación"
+L["its strip with the way you face, and the way to your map pin or quest"] = "su tira con la dirección en la que miras, y la dirección a tu marcador del mapa o misión"
+
+-- What's new (Changelog.lua), 2026-12-28
+L["Small changes in this update"] = "Pequeños cambios en esta actualización"
+L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "El botón de recargar en la pantalla y Ocultar el texto de combate fuera de combate ya no están; la tecla de recargar se queda, y tus ventanas se vuelven a abrir. Con Seguir giros, una vista que arrastras con el ratón se queda ahora hasta que giras con una tecla."

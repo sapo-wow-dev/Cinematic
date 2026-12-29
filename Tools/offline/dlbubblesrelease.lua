@@ -1,9 +1,11 @@
 -- DaylightUI's chat bubble copies are searched for in the dev copy only: just our addon tests read
 -- what the search finds (fix card Tools/audits/2026-12-28-daylight-bubble-search.md). Run with each:
---   python -I Tools/offline/run.py Tools/offline/dlbubblesrelease.lua Cinematic.toc [forever|retail] < /dev/null
---   python -I Tools/offline/run.py Tools/offline/dlbubblesrelease.lua CinematicDev.toc [forever|retail] < /dev/null
+--   python -I Tools/offline/run.py Tools/offline/dlbubblesrelease.lua [forever|retail] Cinematic.toc < /dev/null
+--   python -I Tools/offline/run.py Tools/offline/dlbubblesrelease.lua [forever|retail] CinematicDev.toc < /dev/null
 -- luacheck: ignore 111 112 113 121 122
-local toc, client = arg and arg[1] or "Cinematic.toc", arg and arg[2] or "forever"
+-- (The client first: the release run gives each test only that, Tools/prerelease.py CLIENT_ARG.)
+local client = arg and arg[1] or "forever"
+local toc = arg and arg[2] or "Cinematic.toc"
 local ns, wow = dofile("Tools/offline/load.lua")(client, toc)
 local dev = toc == "CinematicDev.toc"
 

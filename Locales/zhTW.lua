@@ -6211,7 +6211,7 @@ L["Quest cam"] = "任務鏡頭"
 L["Quest tracker page"] = "任務追蹤頁面"
 L["Questie support"] = "Questie 支援"
 L["Questie's quest tracker and its quest item buttons fade with the Quest tracker row."] = "Questie 的任務追蹤及其任務物品按鈕隨「任務追蹤」列淡出。"
-L["Reload button"] = "重新載入按鈕"
+L["Reload key"] = "重新載入按鍵"
 L["Resource Display page"] = "資源條頁面"
 L["Retail profile"] = "正式版設定檔"
 L["Retail too"] = "也支援正式版"
@@ -6680,7 +6680,7 @@ L["Triggers: %s"] = "觸發條件：%s"
 -- Text Spanish already had
 L["\"Dun Algaz is under attack!\" shows in red where the zone name appears, with your faction's city bell."] = "「杜安加茲正遭受攻擊！」會以紅色顯示在區域名稱出現的位置，並伴隨你陣營主城的鐘聲。"
 L["A Minimap page in the Style hub: make the minimap square with a border in your theme's color, change its size, and hide its zoom buttons, zone bar or day and night dial."] = "樣式分類中的小地圖頁面：讓小地圖變成方形並加上主題顏色的邊框、調整大小，並隱藏縮放按鈕、區域列或日夜錶盤。"
-L["A Reload button on the screen and a key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "畫面上的重新載入按鈕與一鍵重新載入介面的按鍵，且每次重新載入後，你原本開著的視窗（停在你所在頁面的這些設定、背包、地圖、遊戲的視窗）都會再次開啟。"
+L["A key to reload the UI in one go, and after any reload the windows you had open (these settings at your page, bags, map, the game's windows) open again."] = "一鍵重新載入介面的按鍵，且每次重新載入後，你原本開著的視窗（停在你所在頁面的這些設定、背包、地圖、遊戲的視窗）都會再次開啟。"
 L["A boss down in a dungeon or raid with your group (each one, not just the last): the emotes go to everyone."] = "與你的隊伍在地城或團隊副本中擊敗首領（每一個，而不只是最後一個）：表情動作會傳給所有人。"
 L["A boss's name as a title card, as its fight starts or as you first target it or come near: on the screen, in a letterbox bar or low on the left like a film, with its dungeon and which boss it is. Its look has its own tab on Battle Vision's Style page."] = "首領的名字以標題卡呈現，在戰鬥開始、你第一次選取它或靠近時出現：顯示在畫面上、黑邊中，或像電影般顯示在左下方，並附上其地城以及是第幾個首領。它的外觀在 Battle Vision 樣式頁面有專屬分頁。"
 L["A buff of a minute or more someone else puts on you (Fortitude, Arcane Intellect, a blessing...). Not heals over time."] = "別人施加在你身上、持續一分鐘以上的增益（真言術：韌、秘法智力、祝福...）。不含持續治療。"
@@ -13422,3 +13422,29 @@ L["Polestar's guide in its box on DaylightUI's tracker now hides and comes back 
 L["A long buff shows again on its own when it's about to end, so you remember to recast it. Off until you turn it on."] = "持續時間長的增益即將結束時會自動重新顯示，提醒你重新施放。預設關閉，需手動開啟。"
 L["Blackthornes Farmer support"] = "支援 Blackthornes Farmer"
 L["Daylight Polestar"] = "Daylight Polestar"
+
+-- Camera/FollowTurns.lua
+L["When you turn"] = "轉身後"
+L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] = "視角會停在你轉到的位置，直到你用按鍵轉身；開始移動時轉回你身後。"
+
+-- UI/ShowHeads.lua
+L["Hide Blizzard's player names"] = "隱藏暴雪的玩家名稱"
+L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] = "在 CineMode 中，沒有名條的友方玩家不顯示名稱。遊戲同時最多只提供約 40 個名條。"
+
+-- UI/SettingsPage.lua
+L["Bars centered, menus in a corner, and no buffs or minimap in fights."] = "快捷列置中，選單在角落，戰鬥中不顯示增益與小地圖。"
+
+-- Support/ControllerForever.lua
+L["its strip with the way you face, and the way to your map pin or quest"] = "它顯示你的朝向，以及地圖標記或任務方向的長條"
+L["its slim bar with your gold, bags, clock and more"] = "它顯示金幣、背包、時鐘等資訊的細條"
+L["its Keyboard Mode bar with what you put on keys yourself"] = "它的鍵盤模式快捷列，顯示你自己設定到按鍵上的內容"
+L["its strip of the spells your rotation casts next"] = "它的循環中接下來要施放的法術列"
+L["its glass ball with your health"] = "它顯示你生命值的玻璃球"
+L["its glass ball with your mana, rage or energy"] = "它顯示你法力、怒氣或能量的玻璃球"
+L["its marker over the nameplate of your target, or of who you'd target next"] = "它在你的目標或下一個可選目標的名條上方的標記"
+L["its arcs of your health and power around your character"] = "它環繞你角色的生命值與能量弧線"
+L["its glowing pictures of your damage over time spells on your target"] = "它在目標身上顯示你的持續傷害法術的發光圖案"
+
+-- What's new (Changelog.lua), 2026-12-28
+L["Small changes in this update"] = "本次更新的小變更"
+L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "畫面上的重新載入按鈕與「非戰鬥中隱藏戰鬥文字」已移除；重新載入按鍵保留，你的視窗仍會再次開啟。使用跟隨轉向時，用滑鼠拖曳的視角現在會保持不變，直到你用按鍵轉向。"

@@ -126,7 +126,8 @@ local PINS = {
 	{ "query=language", "Language [CineMode]" },
 	{ "query=translation", "Language [CineMode]" },
 	{ "query=how_do_i_hide_the_minimap", "Minimap [HUD:minimap] (page)" },
-	{ "query=hide_nameplates", "Size and distance, more > Hide delay [Name Style]" }, -- (since the Name Style redesign, eea405c8)
+	-- (was Name Style's Hide delay, till the switch of f59f6622; OK'd by the user 2026-12-28)
+	{ "query=hide_nameplates", "Hide Blizzard's player names [Nameplates]" },
 	{ "query=minimap_fade", "Minimap [HUD:minimap] (page)" },
 	{ "query=chat_font", "Text > Font [Chat Style]" }, -- (was the Chat page, till Chat Style; OK'd by the user 2026-12-28)
 	-- (was Show hidden tooltips [Keybinds]: the stand-in reads a button's text through GetFontString now, so

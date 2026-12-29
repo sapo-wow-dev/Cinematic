@@ -3,7 +3,7 @@ Fix: an option, off to start: in CineMode friendly players without a nameplate s
 Found by: player report, 2026-12-28 (colors and sizes reach only some players; run q2a54). The user: "Build the option. Off by default; players without a nameplate would show no name"
 Code: Effects.lua: ns.UpdateCVars; UI/ShowHeads.lua: + More
 Clients: both
-Base: HEAD
+Base: 1000df28
 
 ## Before / after
 - Before: with Friendly players' names up, UnitNameFriendlyPlayerName stayed on, so players past plate range or the ~40 plate cap kept the game's name.
@@ -19,17 +19,20 @@ Base: HEAD
 Row x its nameplates x the Nameplates page's switch x CineMode x place x fight x the new switch, 864 cells a client.
 Test: Tools/offline/nevernamesmatrix.lua forever
 Test: Tools/offline/nevernamesmatrix.lua retail
+Test: Tools/offline/findrankmatrix.lua forever
+Test: Tools/offline/findrankmatrix.lua retail
 
 ## Meant to change
 | Matrix | Cell | Before | After |
 |--------|------|--------|-------|
 | never-names | kind=Friends cine=on place=world hide=yes | left | off |
 | never-names | kind=Friends cine=on place=BGs hide=yes | left | off |
+| findrank-top | query=hide_nameplates | Size and distance, more > Hide delay [Name Style] | Hide Blizzard's player names [Nameplates] |
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |
 |------|-------|-----|-----|------|
-| none | | | | |
+| Tools/offline/findrankmatrix.lua | hide nameplates | Size and distance, more > Hide delay | Hide Blizzard's player names | the user 2026-12-28 |
 
 ## Risk
 low: off by default. In game only: the blue names gone and ours still drawn (/cine debug playernames hide).
