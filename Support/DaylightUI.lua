@@ -547,22 +547,38 @@ end)
 -- up, and remembered.
 local bubbleCopies = setmetatable({}, { __mode = "k" })
 local looked = setmetatable({}, { __mode = "k" })
+-- (With a bubble up, a scan round walked every child of UIParent. Now only as their count moved,
+-- which a new copy always does, and every twelfth round whatever (ns.ScanWalkDue, Frames.lua).
+-- A new table for each walk, not ns.FillChildren's kept list: its select loop grows with the
+-- square of the count, 0.37 ms against 0.007 for 570 children offline.
+-- ns.perfOld.bubbleCopies: every round, as before. Fix card
+-- Tools/audits/2026-12-28-daylight-bubble-search.md.)
 local function BubbleCopies()
 	local bubbles = _G.C_ChatBubbles
 	local all = bubbles and bubbles.GetAllChatBubbles and bubbles.GetAllChatBubbles()
-	if type(all) == "table" and next(all) ~= nil then
-		for _, child in ipairs({ UIParent:GetChildren() }) do
-			if not looked[child] then
-				looked[child] = true
-				if ns.Reachable(child) and rawget(child, "balloon") ~= nil and rawget(child, "said") ~= nil then
+	if type(all) ~= "table" or next(all) == nil then return bubbleCopies end
+	if not (ns.perfOld and ns.perfOld.bubbleCopies)
+		and not ns.ScanWalkDue("dlBubbles", UIParent:GetNumChildren()) then
+		return bubbleCopies
+	end
+	for _, child in ipairs({ UIParent:GetChildren() }) do
+		if not looked[child] then
+			looked[child] = true
+			if ns.Reachable(child) then
+				if rawget(child, "balloon") ~= nil and rawget(child, "said") ~= nil then
 					bubbleCopies[child] = true
 					ns.LeaveAloneFrame(child)
+				elseif rawget(child, "band") ~= nil and rawget(child, "tail") ~= nil then
+					-- (A copy an error of its own left without its line: looked at again.)
+					looked[child] = nil
 				end
 			end
 		end
 	end
 	return bubbleCopies
 end
+-- (For /cine debug dlshow scan, which times each.)
+ns.DaylightUIScans = { bubbles = BubbleCopies, areas = ScanAreas, list = areas }
 
 ns.WhenAddonLoads("DaylightUI_InfoPanel", function()
 	ns.AddConflict({ key = "style:minimap", addon = LABEL, label = "Minimap look", group = "style", noBoth = true,
@@ -702,6 +718,7 @@ end)
 -- Its chat bubble copies (BubbleCopies, above) go with the game's bubbles:
 -- left alone.
 ns.WhenAddonLoads("DaylightUI_Chat", function()
+	ns.scanGate.dlBubbles = {}
 	ns.AddScanner(BubbleCopies)
 end)
 

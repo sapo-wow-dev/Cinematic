@@ -489,6 +489,10 @@ ns.TestKit.Define({
 --              ticked before the fight: its icons up in it. (Ticks are read as a
 --              fight starts and kept till it ends, Frames.lua's fightTicks: run
 --              q367c ticked mid-fight and failed on that. Unticked: hidden, proven there.)
+--   scan       what our two DaylightUI scanners cost a round, a real chat bubble up (you
+--              click once to say a line): the bubble search old against new
+--              (ns.perfOld.bubbleCopies), its fade areas, and ns.FillChildren against a
+--              new table on the real UIParent. Fix card 2026-12-28-daylight-bubble-search.md
 -- Into CinematicDB.dlShowTestLog.
 local function CopyOf(t)
 	local out = {}
@@ -599,6 +603,10 @@ ns.TestKit.Define({
 				Refresh(name, path)
 				said[#said + 1] = name .. " " .. path
 			end
+		end
+		if extra.dlBubbleCVar then
+			pcall(SetCVar, "chatBubbles", extra.dlBubbleCVar)
+			said[#said + 1] = "chatBubbles " .. tostring(extra.dlBubbleCVar)
 		end
 		local dui = DUI()
 		if extra.dlPlaced and dui then
@@ -797,6 +805,80 @@ ns.TestKit.Define({
 			Report("buffs row forced to hide")
 			ns.db.frameForce.buffs = nil
 			ns.RefreshFrameForce()
+		end },
+		{ key = "scan", title = "what our DaylightUI scans cost, a chat bubble up", run = function(r)
+			local Steps, scans = ns.TestSteps, ns.DaylightUIScans
+			if not (scans and Module("Chat")) then return r:Fail("DaylightUI's chat part isn't up") end
+			if IsInInstance() then return r:Skip("in an instance: no bubbles of its own there") end
+			if GetCVar("chatBubbles") ~= "1" then
+				r:Keep("dlBubbleCVar", GetCVar("chatBubbles"))
+				SetCVar("chatBubbles", "1")
+			end
+			SetItsFade(r, "Chat", "bubbles", true)
+			-- One scanner, as the regular scan calls it: 5 goes of 12 rounds (12: the gate's whole
+			-- cycle, its one forced walk in it). The middle ms, the most KB a round: the collector running
+			-- in a go only takes away.
+			local function Cost(fn)
+				local ms, kb = {}, {}
+				for go = 1, 5 do
+					local mem, at = collectgarbage("count"), debugprofilestop()
+					for _ = 1, 12 do
+						ns.scanRound = true
+						fn()
+						ns.scanRound = nil
+					end
+					ms[go], kb[go] = (debugprofilestop() - at) / 12, (collectgarbage("count") - mem) / 12
+				end
+				table.sort(ms)
+				table.sort(kb)
+				return ms[3], kb[5]
+			end
+			local function Bubbles() return #C_ChatBubbles.GetAllChatBubbles(false) end
+			local LINE = "Testing, one two"
+			local function Copy()
+				for _, child in ipairs({ UIParent:GetChildren() }) do
+					if ns.Reachable(child) and rawget(child, "balloon") and rawget(child, "said") == LINE
+						and ns.Flag(child:IsShown()) then return child end
+				end
+			end
+			r:Click("Say a line, so a chat bubble comes up over you. Then hands off.", function()
+				local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+				send(LINE, "SAY")
+			end, "Say it")
+			local by, copy = GetTime() + 5, nil
+			r:WaitFor("Waiting for the bubble", { handsOff = true, check = function()
+				copy = copy or Copy()
+				return copy ~= nil or GetTime() >= by
+			end })
+			if not copy then return r:Fail(("no DaylightUI bubble came up (%d of the game's)"):format(Bubbles())) end
+			ns.scanRound = true
+			scans.bubbles()
+			ns.scanRound = nil
+			r:Verdict(ns.IsLeftAloneFrame(copy), "the new way finds the new bubble in one round")
+			r:Log(("%d children of UIParent, %d bubbles up"):format(UIParent:GetNumChildren(), Bubbles()))
+			local kbs = {}
+			Steps.AB(r, { flag = "bubbleCopies", what = "the bubble search costs less a round (microseconds)",
+				measure = function(label)
+					local ms, kb = Cost(scans.bubbles)
+					kbs[label] = kb
+					r:Log(("bubble search %s: %.4f ms, %.2f KB a round"):format(label, ms, kb))
+					return ms * 1000
+				end })
+			r:Verdict((kbs.on or 0) < (kbs.off or 0), "and makes less garbage")
+			r:Verdict(Bubbles() > 0 and ns.Flag(copy:IsShown()), "the bubble was still up at the end of it")
+			local frames, keys = 0, 0
+			for _, fn in pairs(scans.list) do
+				local ok, list = pcall(fn)
+				if ok and type(list) == "table" then frames, keys = frames + #list, keys + 1 end
+			end
+			local ms, kb = Cost(scans.areas)
+			r:Log(("fade areas: %d areas, %d frames: %.4f ms, %.2f KB a round, group of %d"):format(keys, frames, ms, kb,
+				GetNumGroupMembers()))
+			local list = {}
+			ms, kb = Cost(function() ns.FillChildren(list, UIParent:GetChildren()) end)
+			r:Log(("ns.FillChildren on UIParent: %.4f ms, %.2f KB a call"):format(ms, kb))
+			ms, kb = Cost(function() list = { UIParent:GetChildren() } end)
+			r:Log(("a new table of the same: %.4f ms, %.2f KB a call"):format(ms, kb))
 		end },
 		{ key = "back", title = "your addon list back", run = function(r)
 			if not CinematicDB.dlShowSolo then return r:Log("solo wasn't set by this test") end
