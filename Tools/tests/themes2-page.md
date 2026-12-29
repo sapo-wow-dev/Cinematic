@@ -343,6 +343,14 @@ Known: the target's places are yours flipped to a point (Honor's stand-ins); Set
 | Q153 | The Rogue's, Monk's, Mage's and Warrior's target frames dressed from their sheets (the user, 2026-12-29: some look really basic): drawn right, clear of the bars, the name and the buffs? | forever | YES: all four, nothing over the bars or the name, on a creature with no buffs up | q024a |
 | Q154 | Bar 1's ends level with the bar's border at the bottom, with the bar off the screen's edge? | both | NO on the user's Retail shot (3 pixels low; on Forever's default place the screen's edge hid it): LOW 5 -> 2.5, open in game | - |
 | Q155 | Q150's last: the Druid's trimmed target frame with that long name, in game? | forever | YES: whole, 105 of 109 points at size 9.5, easy to read | q024a |
+| Q156 | The Demon Hunter's new end of bar 1 (a statue, no plank): over the bar's border, under the icons, the page arrows in its window? | forever | YES: the arrows in its middle, no icon covered; on Forever the icons start at the bar's edge, so the claws' tips go under them | qd650 |
+| Q157 | Its mirror at the right end, past the bags, its window empty: does it look right? | forever | In place, but the empty window reads as a blank panel: the user's call | qd650 |
+| Q160 | The game's "Replace My Frame Portrait": your class icon on your themed frame at once, and your face back? | forever | YES, at once both ways | q8cff |
+| Q161 | The class icon round and centered in our hole, also in the smallest (Death Knight, Monk), and on the page's small pictures? | forever | YES: Druid, Death Knight, Monk and the page. (The dark sliver under the Druid's icon is the icon's own: the game's frame has it too) | q8cff |
+| Q162 | Keep the shoulder on, you select yourself: the stand-in in your class's target look, in the real target frame's place and size, buffs and PvP icon over it? | forever | YES: 0.00 pixels off the real target frame's box; buffs and PvP icon over it | q8cff |
+| Q163 | None while the stand-in is up: exactly the plain one again? | forever | YES | q8cff |
+| Q164 | "Replace Player Frame Portraits" on another player: target, target of target, party? | both | offline YES; needs another player in game | - |
+| Q165 | The plain stand-in (None, the released addon): your class icon with the option on, your face with it off, at once? | forever | YES, at once both ways | q8cff |
 
 Q129 texts too big -> the two SetFont sizes in Draw; a box off -> Little() in ThemesTwoWarrior.lua. Q130 or Q131 emblem on something -> D's sizes in make_little_art.py. Q132 over 3 ms a frame -> made one a frame for a party.
 
@@ -391,9 +399,21 @@ Q115 off by a point -> WIDE. Q117 the target of target unreadable -> the hanging
 - Unknown: Q150. Still not: Q148.
 - Covers: longnames, all 13, one target. Not covered: the small frames' longest names in color (same dark, their room unchanged).
 
+## Reevaluation before run 34 (this session's, the bar's end as a statue)
+- Broke: our layout asked for a block cut straight where the bar begins, so every end looks sawn off beside the game's griffin (the user, 2026-12-29). No run asked how the end meets the bar, only where it is.
+- Unknown: Q156, Q157, Q151 on this one. Still not: Q154 (Retail, the bar off the screen's edge).
+- Covers: barend (the Demon Hunter's, then the Druid's as before: levels, reach, arrows, both ends in the shots). Not covered: Retail, a scaled bar, the other 11 (unchanged).
+
+## Reevaluation before run 49 (the session "Themes 2.0: portrait options and selecting yourself", its first)
+- Broke: the themes drew every face with SetPortraitTexture, never asking the game's two options; and nothing told them of the Shoulder Cam's stand-in (its own frame, CinematicShoulderSelfTarget, no TargetFrame), so it stayed plain.
+- Unknown: Q160 to Q163, Q165.
+- Covers: iconsself (one click). Not covered: Q164, a fight, Retail.
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 49 (the portrait options, that session's 1st) | 2026-12-29 | themestwo iconsself, forever (q8cff, level 44 druid in Cat Form, 3440x1440) | 14 pass, 0 fail, errors +0, all 10 shots looked at. Q160 to Q163, Q165 | Q164: needs another player; a fight; Retail |
+| 48 (this session's 34) | 2026-12-29 | themestwo barend, forever (qd650, level 44 druid, 3440x1440) | 5 pass, 0 fail, errors +0, all 4 shots looked at. Q156, Q157, Q151 on this one | Retail; a bar off the screen's edge (here the screen cuts its foot, 8 points); a scaled bar |
 | 47 (this session's 33) | 2026-12-29 | themestwo druidmoves longnames, forever (q024a, level 25 shaman) | 9 pass, 0 fail, errors +0, all 7 shots looked at. Q152, Q153, Q155 | Q154 (Retail, the bar off the screen's edge); a target's buffs beside the four new ends |
 | 46 (this session's 32) | 2026-12-29 | themestwo longnames, forever (qf684, level 25 shaman) | 12 pass, 1 real fail (the Druid's), errors +0, all 13 shots looked at | The picture's letters were narrower than the game's (103 points for 111.7 at size 10): the game draws whole pixel sizes. Take a name's width from a log, not a picture |
 | 45 (this session's 31) | 2026-12-29 | themestwo squaremap healcoming, forever (qa206, level 44 druid) | 15 pass, 1 fail, the test's own (the count and mail compared with None's places while a look's zone row moves them; asked after None now), errors +0, all 10 shots looked at. Q146, Q147, Q149 | Q148 |

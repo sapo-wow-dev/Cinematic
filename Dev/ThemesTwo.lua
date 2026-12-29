@@ -205,6 +205,10 @@ local function GameLook(tile, small)
 	tile.face = small:CreateTexture(nil, "BACKGROUND", nil, 1)
 	tile.face:SetSize(60, 60)
 	tile.face:SetPoint("TOPLEFT", 24, -19)
+	local round = small:CreateMaskTexture() -- (a class icon is square)
+	round:SetAtlas("CircleMask", false, nil, nil, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	round:SetAllPoints(tile.face)
+	tile.face:AddMaskTexture(round)
 	local art = small:CreateTexture(nil, "BACKGROUND", nil, 2)
 	art:SetAtlas("UI-HUD-UnitFrame-Player-PortraitOn")
 	art:SetSize(ART.w, ART.h)
@@ -286,7 +290,7 @@ function ns.CreateThemesTwoPage(kit)
 			for _, tile in ipairs(tiles) do
 				tile.picked = tile.key == (BY_KEY[saved.theme or ""] and saved.theme or nil)
 				tile:Paint(tile.picked)
-				if SetPortraitTexture then SetPortraitTexture(tile.face, "player") end
+				ns.ThemesTwoHonor.Face(tile.face, "player")
 			end
 			local now = BY_KEY[saved.theme or ""]
 			local on = now ~= nil and not now.whole

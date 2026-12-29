@@ -969,7 +969,7 @@ local function Make(look)
 			if arg == (own.host.unit or "player") then Honor.Power(own) end
 		elseif event == "PLAYER_LEVEL_UP" then Honor.Level(own, arg)
 		elseif event == "CVAR_UPDATE" then
-			if arg == "statusText" or arg == "statusTextDisplay" then Refresh() end
+			if Honor.FOLLOWS[arg] then Refresh() end
 		else -- (a form, a vehicle, a new zone or screen size: the game's own frame first, then ours by it)
 			Refresh()
 			C_Timer.After(0, Refresh)
@@ -1054,7 +1054,7 @@ end
 local function Plain(value) return value ~= nil and not (issecretvalue and issecretvalue(value)) end
 local Targets = {}
 ns.ThemesTwoTargets = Targets
--- (aims: the records, by "target", "focus", "pet", "tot", "focustot", a party frame by itself.)
+-- (aims: the records, by "target", "focus", "pet", "tot", "focustot", "self", a party frame by itself.)
 local aims, aiming, flipped = {}, false, {}
 
 -- The small ones: your pet's (the look you picked), a party member's and a target's target's (their own class's; a creature's the look you picked), a party pet's (plain, at half size). One shape: the game's 120x49 frame, the face at the left, one emblem of the
@@ -1175,8 +1175,8 @@ local function OnAim(events, event, arg)
 	elseif event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" then
 		if o.f and arg == Unit(o) and o.host:IsVisible() then Honor.Power(o) end
 	elseif event == "UNIT_PORTRAIT_UPDATE" or event == "PORTRAITS_UPDATED" then
-		if o.f and o.host:IsVisible() then SetPortraitTexture(o.f.face, Unit(o)) end
-	elseif event ~= "CVAR_UPDATE" or arg == "statusText" or arg == "statusTextDisplay" then
+		if o.f and o.host:IsVisible() then Honor.Face(o.f.face, Unit(o)) end
+	elseif event ~= "CVAR_UPDATE" or Honor.FOLLOWS[arg] then
 		Aim(o)
 		if KINDS[o.key] then C_Timer.After(0, o.Soon) end -- (a new pet, a vehicle: the game's own frame first, then ours by it)
 	end
@@ -1195,10 +1195,11 @@ local function Look(o)
 	end)
 end
 local SIZED = { "UNIT_HEAL_PREDICTION", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_CLASSIFICATION_CHANGED" }
-local TOT = { "UNIT_TARGET", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PORTRAITS_UPDATED", "PLAYER_ENTERING_WORLD", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }
+local TOT = { "CVAR_UPDATE", "UNIT_TARGET", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PORTRAITS_UPDATED", "PLAYER_ENTERING_WORLD", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }
 local function Listen(o)
 	local one, two, parent = o.key, nil, o.host:GetParent()
-	if one == "pet" then two = "player" -- (driving a vehicle, you're in the pet frame)
+	if one == "self" then one = "player"
+	elseif one == "pet" then two = "player" -- (driving a vehicle, you're in the pet frame)
 	elseif one == "party" then one, two = o.host.unitToken, o.host.petUnitToken
 	elseif one == "partypet" then one, two = o.host.unitToken, parent and parent.unitToken
 	elseif one == "tot" then one = parent and parent.unit end -- (whose target it is)
@@ -1244,6 +1245,28 @@ local function Members()
 		if host.PetFrame then PutOn(host.PetFrame, "partypet", host.PetFrame) end
 	end
 end
+-- With the Shoulder Cam's "Keep the shoulder", selecting yourself clears your target and a stand-in of ours shows you (ShoulderCam.lua, which
+-- calls this as it comes up): dressed as your target frame would be with you in it, on a box where the game's frame round that art is.
+-- (It listens only while it's up.)
+local function DressSelf()
+	local stand = aiming and ns.ShoulderSelfTargetFrame and ns.ShoulderSelfTargetFrame()
+	if not (stand and stand:IsShown()) then return end
+	local o = aims.self
+	if o then return PutOn("self", "self", o.host) end
+	local host = CreateFrame("Frame", nil, stand)
+	host.stand, host.unit = stand, "player"
+	host:SetSize(WIDE, 100)
+	host:SetPoint("CENTER", stand, "CENTER") -- (the stand-in is as big as the art, and the art is in the middle of the game's frame)
+	host:SetFrameLevel(math.max(stand:GetFrameLevel() - 1, 0)) -- (ours one over it: under its buffs and PvP icon)
+	host:EnableMouse(false)
+	o = PutOn("self", "self", host)
+	host:HookScript("OnShow", function() if o.on then Listen(o) end end)
+	host:HookScript("OnHide", function()
+		o.events:UnregisterAllEvents()
+		o.listens = nil
+	end)
+end
+ns.DressSelfTarget = DressSelf
 local roster = CreateFrame("Frame")
 roster:SetScript("OnEvent", Members)
 -- (key: the look you picked, your pet's too.)
@@ -1264,6 +1287,7 @@ function Targets.Wear(on, key)
 		end
 		if _G.PetFrame and _G.PetPortrait then PutOn("pet", "pet", _G.PetFrame) end
 		Members()
+		DressSelf()
 		roster:RegisterEvent("GROUP_ROSTER_UPDATE")
 		return
 	end

@@ -934,6 +934,149 @@ do
 	raid, world.player, UnitClass, UnitGUID = true, false, Class, GUID
 end
 
+-- The game's two options, a class icon in place of a player's face (yours, everyone else's): on every frame of ours, at once, and back.
+do
+	local Targets, Class, GUID, Secret, Same, Face = ns.ThemesTwoTargets, UnitClass, UnitGUID, issecretvalue, UnitIsUnit, SetPortraitTexture
+	local Human, Atlas = UnitIsHumanPlayer, GetClassAtlas
+	local human, you = {}, {}
+	frame.unit = "player" -- (the game's has it)
+	UnitIsHumanPlayer = function(unit) return human[unit] or false end
+	UnitIsUnit = function(a, b) return a == b or b == "player" and you[a] or false end
+	GetClassAtlas = function(class) return "classicon-" .. class end
+	UnitClass = function(unit) return "x", unit == "player" and "MAGE" or "SHAMAN" end
+	UnitGUID = function() return "Player-1-1" end
+	world.player, raid, world.level = true, false, 12
+	local faces = {}
+	SetPortraitTexture = function(face, unit) faces[face] = "face of " .. unit end
+	local function Watch(f)
+		f.face.SetAtlas = function(self, atlas) faces[self] = atlas end
+		return f
+	end
+	local function Wear(key)
+		CinematicDB.devThemesTwo = { theme = key, tune = {} }
+		return ns.ApplyThemesTwo()
+	end
+	Wear("mage")
+	local mine_, _, own_ = ns.ThemesTwoMage.State()
+	Watch(mine_)
+	local records = { { mine_, own_, "player" } }
+	for _, one in ipairs({ { "target", "target" }, { "focus", "focus" }, { "tot", "targettarget" }, { "pet", "pet" }, { member, "party1" }, { member.PetFrame, "partypet1" } }) do
+		local f, _, o = Targets.State(one[1])
+		records[#records + 1] = { Watch(f), o, one[2] }
+	end
+	local function Set(name, value)
+		cvars[name] = value
+		for _, one in ipairs(records) do
+			local events = one[2].events
+			if events._events.CVAR_UPDATE then events:GetScript("OnEvent")(events, "CVAR_UPDATE", name) end
+		end
+	end
+	local function Says()
+		local out = {}
+		for _, one in ipairs(records) do out[#out + 1] = (one[3] .. " " .. tostring(faces[one[1].face])) end
+		return table.concat(out, ", ")
+	end
+	local plain = "player face of player, target face of target, focus face of focus, targettarget face of targettarget, pet face of pet, party1 face of party1, partypet1 face of partypet1"
+	human = { player = true, target = true, targettarget = true, party1 = true } -- (the focus a creature)
+	Set("ReplaceMyPlayerPortrait", "0")
+	Set("ReplaceOtherPlayerPortraits", "0")
+	Check(Says() == plain, "both options off: every face " .. Says())
+	Set("ReplaceOtherPlayerPortraits", "1")
+	Check(Says() == "player face of player, target classicon-SHAMAN, focus face of focus, targettarget classicon-SHAMAN, pet face of pet, party1 classicon-SHAMAN, partypet1 face of partypet1",
+		"the other players' on: theirs at once; yours, creatures and pets keep their faces " .. Says())
+	you.target = true
+	Set("ReplaceOtherPlayerPortraits", "0")
+	Set("ReplaceMyPlayerPortrait", "1")
+	Check(faces[mine_.face] == "classicon-MAGE" and faces[records[2][1].face] == "classicon-SHAMAN" and faces[records[6][1].face] == "face of party1", "yours on: you, and you as the target; no one else " .. Says())
+	for _, one in ipairs(records) do
+		if one[2].events._events.UNIT_PORTRAIT_UPDATE then one[2].events:GetScript("OnEvent")(one[2].events, "UNIT_PORTRAIT_UPDATE", one[3]) end
+	end
+	Check(faces[mine_.face] == "classicon-MAGE" and faces[records[2][1].face] == "classicon-SHAMAN", "a new face drawn by the game: the icon stays")
+	-- (Whether it's you kept secret: the icon only where both say so; never an error.)
+	UnitIsUnit = function() return "hidden" end
+	issecretvalue = function(value) return value == "hidden" end
+	Set("ReplaceMyPlayerPortrait", "1")
+	local one = faces[records[2][1].face]
+	Set("ReplaceOtherPlayerPortraits", "1")
+	Check(one == "face of target" and faces[records[2][1].face] == "classicon-SHAMAN", "who it is kept secret: the icon only with both on")
+	issecretvalue = Secret
+	UnitIsUnit = function(a, b) return a == b or b == "player" and you[a] or false end
+	-- The Shoulder Cam's stand-in for your target frame (the real one, from ShoulderCam.lua).
+	Wear("glade")
+	human.player = true
+	local GetTime_, Spot = GetTime, { "GetLeft", "GetTop" }
+	for _, name in ipairs(Spot) do target[name] = function() return 100 end end
+	local up = ns.ShoulderSelfTargetBeside(0)
+	local stand = ns.ShoulderSelfTargetFrame()
+	Check(up and stand and stand:IsShown() and Targets.State("self") == nil, "the Shoulder Cam's stand-in of you, no class look: left alone, nothing made")
+	-- (Its parts' alpha, watched: the stand-in's own GetAlpha is always 1.)
+	local parts, alphas = { stand.TargetFrameContainer, stand.healthbar, stand.manabar, stand.name, stand.TargetFrameContent.TargetFrameContentMain.ReputationColor,
+		stand.TargetFrameContent.TargetFrameContentMain.LevelText, stand.TargetFrameContent.TargetFrameContentMain.LevelBackgroundCircle }, {}
+	for _, part in pairs(parts) do
+		alphas[part] = 1
+		part.SetAlpha = function(self, alpha) alphas[self] = alpha end
+	end
+	local function All(want)
+		for _, part in pairs(parts) do if alphas[part] ~= want then return false end end
+		return true
+	end
+	Wear("druid")
+	local f, _, o = Targets.State("self")
+	Check(f and f:IsShown() and f.look.key == "mage", "a class look put on while it's up: your own class's target frame on it")
+	Check(All(0), "its own look is see-through")
+	Check(f.name:GetText() ~= nil and f.level:GetText() == tostring(UnitLevel("player")) and f.coming ~= nil and f.healthText:GetText() == "82 / 100", ("your name, level, numbers and a heal's preview (%s, %s, %s)"):format(tostring(f.name:GetText()), tostring(f.level:GetText()), tostring(f.healthText:GetText())))
+	Watch(f)
+	records = { { f, o, "player" } }
+	Set("ReplaceMyPlayerPortrait", "0")
+	Check(faces[f.face] == "face of player", "its face with the option off")
+	Set("ReplaceMyPlayerPortrait", "1")
+	Check(faces[f.face] == "classicon-MAGE", "its class icon with it on")
+	local health
+	f.health.SetValue = function(_, value) health = value end
+	o.events:GetScript("OnEvent")(o.events, "UNIT_HEALTH", "player")
+	Check(health == 82 and o.events._events.UNIT_HEALTH and o.events._events.UNIT_HEAL_PREDICTION, "you're hurt: its bar is")
+	f.health.SetValue = nil
+	stand.TargetFrameContent.TargetFrameContentMain.ReputationColor:SetVertexColor(0, 1, 0)
+	Check(All(0), "its strip colored again: still see-through")
+	ns.ShoulderSelfTargetBeside(nil)
+	if o.host:GetScript("OnHide") then o.host:GetScript("OnHide")(o.host) end -- (the stand-in fires a child's by itself or not: harmless twice)
+	Check(next(o.events._events) == nil, "put away: it listens to nothing")
+	local count = made
+	ns.ShoulderSelfTargetBeside(0)
+	if o.host:GetScript("OnShow") then o.host:GetScript("OnShow")(o.host) end
+	Check(Targets.State("self") == f and o.events._events.UNIT_HEALTH and made == count and All(0), "selected again: the same frame, listening again")
+	Wear("glade")
+	Check(not f:IsShown() and All(1) and next(o.events._events) == nil, "None: the stand-in as it was, nothing of ours listens")
+	ns.ShoulderSelfTargetBeside(nil)
+	ns.ShoulderSelfTargetBeside(0)
+	if o.host:GetScript("OnShow") then o.host:GetScript("OnShow")(o.host) end
+	Check(not f:IsShown() and All(1) and next(o.events._events) == nil, "and up again with None: still as it was")
+	-- (The game test's step, start to end: places aren't here, so only an error or a missing shot counts.)
+	do
+		local Need, Snapshot, Theme, Write, Wait, Exists = run.NeedsOn, ns.StyleSnapshot, ns.ApplyStyleTheme, SetCVar, run.WaitFor, UnitExists
+		ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
+		run.Set, run.NeedsOn = function() end, function() end
+		SetCVar = Set
+		UnitExists = function(unit) return unit ~= "target" and Exists(unit) end
+		run.WaitFor = function() ns.ShoulderSelfTargetBeside(0) end
+		local step_
+		for _, one_ in ipairs(tests.themestwo.steps) do if one_.key == "iconsself" then step_ = one_ end end
+		bad, passed, shots = {}, 0, 0
+		local fine, err = pcall(step_.run, run)
+		Check(fine and shots == 10, ("the game test's iconsself step runs to its end: %d good, %d shots %s %s"):format(passed, shots, table.concat(bad, "; "), fine and "" or tostring(err)))
+		run.Set, run.NeedsOn, run.WaitFor = nil, Need, Wait
+		ns.StyleSnapshot, ns.ApplyStyleTheme, SetCVar, UnitExists = Snapshot, Theme, Write, Exists
+		Wear("glade")
+	end
+	ns.ShoulderSelfTargetBeside(nil)
+	for _, name in ipairs(Spot) do target[name] = nil end
+	GetTime = GetTime_
+	cvars.ReplaceMyPlayerPortrait, cvars.ReplaceOtherPlayerPortraits = nil, nil
+	UnitClass, UnitGUID, issecretvalue, UnitIsUnit, SetPortraitTexture = Class, GUID, Secret, Same, Face
+	UnitIsHumanPlayer, GetClassAtlas = Human, Atlas
+	world.player, raid = false, true
+end
+
 -- The kits: the minimap's ring, the zone's panel, the cast bar's frame and bar 1's ends, over the game's own; left alone where another look has them.
 do
 	local function Global(name, value) _G[name] = value end -- (kept to the end of the file: the parts made on them stay)
@@ -1045,7 +1188,7 @@ do
 	Check(select(2, Kit.State()).ring == nil and Places() == home, "picked in a fight: waits for its end")
 	InCombatLockdown = InFight
 	Wear("glade")
-	local first
+	local first, ended
 	for key, look in pairs(Kit.LOOKS) do
 		Wear(key)
 		local want, parts, why = Kit.State()
@@ -1063,6 +1206,13 @@ do
 		Check(ring[1] < -99 and ring[2] < -99 and ring[1] + ring[3] > 99 and ring[2] + ring[4] > 99, key .. ": the ring goes round the map")
 		Check(cast[1] < -104 and cast[1] + cast[3] > 104 and cast[2] < -5.5 and cast[2] + cast[4] > cast[5] + 5, key .. ": the cast bar's frame goes round the bar and its name")
 		Check(cluster.MinimapContainer.PlayerCoords.at[5] == 18, key .. ": the coordinates are inside the ring")
+		if not ended then -- (the stand-in's textures keep no place: watched from here on)
+			ended = {}
+			for i, side in ipairs({ parts.ends.left, parts.ends.right }) do side.SetPoint = function(_, ...) ended[i] = { ... } end end
+			Wear(key)
+		end
+		local left, right, over = ended[1], ended[2], look.bar[4] or 0
+		Check(left[1] == "BOTTOMRIGHT" and right[1] == "BOTTOMLEFT" and left[4] == over and right[4] == -over and over < 9, key .. ": the bar's ends meet it, or lie over its border, alike on both sides")
 		Check(main.ActionBarPageNumber.at[4] == -4, key .. ": the page arrows stay beside the bar")
 		Check(-cluster.Tracking.at[4] >= look.zone[1] / 2 - 76 and _G.GameTimeFrame.at[4] + 4 >= 0, key .. ": the row's buttons are beside the panel")
 	end

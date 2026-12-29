@@ -13,11 +13,12 @@ local ADDON_NAME, ns = ...
 local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\" -- (never a name written out: the dev copy has its own folder, qd268)
 local FILES = { deathknight = "DeathKnight", demonhunter = "DemonHunter" } -- (the others: the key with a capital)
 -- Points. ring: its box from the map's middle (left, top, w, h); square: the same on a square map. zone: w, h. cast: its box from the bar's middle, then how far under it
--- the spell's name goes. bar: w, h, how far it hangs under the bar's lower edge.
+-- the spell's name goes. bar: w, h, how far it hangs under the bar's lower edge, and how far it reaches
+-- over the bar (a statue holding the bar's border: drawn over it, under the buttons).
 local LOOKS = {
 	paladin = { ring = { -118.7, -118.6, 237.4, 238.4 }, square = { -120.7, -120.4, 241.5, 241.5 }, zone = { 182.2, 30.3 }, cast = { -115.8, -14.6, 231.6, 45.5, 16.1 }, bar = { 167.6, 126.3, 17 } },
 	priest = { ring = { -118.1, -117.9, 235.9, 237.4 }, square = { -118.9, -118.6, 237.7, 238.7 }, zone = { 182.8, 27.1 }, cast = { -117.3, -13.3, 234.4, 42.9, 16.1 }, bar = { 135, 78.4, 1 } },
-	demonhunter = { ring = { -122.1, -127.9, 239.9, 253.7 }, square = { -134.8, -128.5, 255.5, 254.3 }, zone = { 175.7, 27.1 }, cast = { -123.7, -14.3, 247.4, 44, 16.1 }, bar = { 152.2, 114.2, 8 } },
+	demonhunter = { ring = { -122.1, -127.9, 239.9, 253.7 }, square = { -134.8, -128.5, 255.5, 254.3 }, zone = { 175.7, 27.1 }, cast = { -123.7, -14.3, 247.4, 44, 16.1 }, bar = { 109.5, 124.7, 10.3, 7.6 } },
 	evoker = { ring = { -121.2, -118.2, 242.1, 241.2 }, square = { -122.3, -120.4, 244.6, 244.6 }, zone = { 190.3, 33.1 }, cast = { -125, -18.4, 250.7, 48.3, 16.1 }, bar = { 156.4, 111.6, 4.8 } },
 	shaman = { ring = { -120.6, -120.4, 245.2, 247.1 }, square = { -127.0, -127.9, 254.3, 257.4 }, zone = { 183.1, 30.6 }, cast = { -115, -16.1, 230, 47.8, 16.1 }, bar = { 167.3, 135.9, 21.4 } },
 	warlock = { ring = { -120.3, -120.1, 239.9, 243.7 }, square = { -121.1, -128.9, 244.6, 253.3 }, zone = { 179.7, 27.1 }, cast = { -122.4, -13.3, 245.1, 43.2, 16.1 }, bar = { 125.7, 134.3, 9.9 } },
@@ -292,7 +293,7 @@ local function Ends(look)
 	Veil(host.EndCaps.RightEndCap.Texture, ends.on)
 	if not look then return end
 	local box, file = look.bar, File(look) .. "BarEnd"
-	ends:SetFrameLevel(host:GetFrameLevel())
+	ends:SetFrameLevel(host:GetFrameLevel() + (box[4] and 1 or 0))
 	ends:SetScale(host.EndCaps:GetEffectiveScale() / ends:GetParent():GetEffectiveScale())
 	ends:SetAlpha(host.EndCaps:GetAlpha())
 	for key, side in pairs({ left = "LEFT", right = "RIGHT" }) do
@@ -300,7 +301,7 @@ local function Ends(look)
 		art:SetTexture(file)
 		art:SetSize(box[1], box[2])
 		art:ClearAllPoints()
-		art:SetPoint("BOTTOM" .. (key == "left" and "RIGHT" or "LEFT"), key == "left" and host or RightOf(host), "BOTTOM" .. side, 0, -box[3] - LOW)
+		art:SetPoint("BOTTOM" .. (key == "left" and "RIGHT" or "LEFT"), key == "left" and host or RightOf(host), "BOTTOM" .. side, (key == "left" and 1 or -1) * (box[4] or 0), -box[3] - LOW)
 	end
 end
 

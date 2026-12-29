@@ -526,6 +526,26 @@ local function Online(o)
 	o.f.health:SetStatusBarColor(color[1], color[2], color[3])
 	o.f.face:SetDesaturated(gone)
 end
+-- The game's own two options: a class icon in place of a player's face, yours by one, anyone else's by the other. A creature, a pet or a
+-- vehicle keeps its face. (Whether it's you can be secret: then only where both options say the same.)
+local function ByClass(unit)
+	local yours, theirs = GetCVar("ReplaceMyPlayerPortrait") == "1", GetCVar("ReplaceOtherPlayerPortraits") == "1"
+	if not (yours or theirs) then return nil end
+	if unit ~= "player" then
+		local human, you = (_G.UnitIsHumanPlayer or UnitIsPlayer)(unit), UnitIsUnit(unit, "player")
+		if not (Plain(human) and human) then return nil end
+		if not Plain(you) then yours = yours and theirs elseif not you then yours = theirs end
+	end
+	local _, class = UnitClass(unit)
+	return yours and Plain(class) and _G.GetClassAtlas and _G.GetClassAtlas(class) or nil
+end
+local function Face(face, unit)
+	local icon = ByClass(unit)
+	if icon then face:SetAtlas(icon) else SetPortraitTexture(face, unit) end
+end
+-- The game's settings a frame of ours follows.
+local FOLLOWS = { statusText = true, statusTextDisplay = true, ReplaceMyPlayerPortrait = true, ReplaceOtherPlayerPortraits = true }
+Honor.Face, Honor.FOLLOWS = Face, FOLLOWS
 local function Who(o)
 	local unit = Unit(o)
 	local name, last = UnitName(unit)
@@ -534,7 +554,7 @@ local function Who(o)
 	Level(o)
 	Side(o)
 	Online(o)
-	SetPortraitTexture(o.f.face, unit)
+	Face(o.f.face, unit)
 end
 local function Refresh(o)
 	if not UnitExists(Unit(o)) then return end
@@ -578,6 +598,15 @@ local PARTS = {
 		Clear(host.TargetFrameContainer, clear)
 		Clear(content.TargetFrameContentMain, clear)
 		Clear(content.TargetFrameContentContextual and content.TargetFrameContentContextual.HighLevelTexture, clear)
+	end,
+	-- (The Shoulder Cam's stand-in for your target frame while it's you: its parts carry the game's names, its PvP icon stays.)
+	self = function(host, clear)
+		local stand = host.stand
+		local main = stand.TargetFrameContent.TargetFrameContentMain
+		for _, part in ipairs({ stand.TargetFrameContainer, stand.healthbar, stand.manabar, stand.name }) do Clear(part, clear) end
+		Clear(main.ReputationColor, clear)
+		Clear(main.LevelBackgroundCircle, clear)
+		Clear(main.LevelText, clear)
 	end,
 	pet = function(_, clear)
 		for _, name in ipairs({ "PetPortrait", "PetFrameTexture", "PetFrameFlash", "PetAttackModeTexture", "PetName", "PetFrameHealthBar",
@@ -797,8 +826,8 @@ local function OnEvent(events, event, arg)
 		if arg == Unit(o) then Power(o) end
 	elseif event == "PLAYER_LEVEL_UP" then Level(o, arg)
 	elseif event == "CVAR_UPDATE" then
-		if arg == "statusText" or arg == "statusTextDisplay" then Refresh(o) end
-	elseif event == "UNIT_PORTRAIT_UPDATE" or event == "PORTRAITS_UPDATED" then SetPortraitTexture(o.f.face, Unit(o))
+		if FOLLOWS[arg] then Refresh(o) end
+	elseif event == "UNIT_PORTRAIT_UPDATE" or event == "PORTRAITS_UPDATED" then Face(o.f.face, Unit(o))
 	elseif event == "UNIT_FACTION" then Side(o)
 	elseif event == "UNIT_CONNECTION" then Online(o)
 	else -- (a new target or pet, a form, a vehicle, a new zone: the game's own frame first, then ours by it)
@@ -816,6 +845,7 @@ Honor.MORE = {
 	focus = { "PLAYER_FOCUS_CHANGED", "UNIT_FACTION", "UNIT_LEVEL" },
 	tot = { "UNIT_TARGET", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED" },
 	partypet = { "UNIT_PET" },
+	self = { "UNIT_FACTION", "UNIT_LEVEL" },
 	pet = { "UNIT_PET", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" },
 	party = { "UNIT_CONNECTION", "PLAYER_ROLES_ASSIGNED", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" },
 }

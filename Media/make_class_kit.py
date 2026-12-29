@@ -3,7 +3,8 @@ action bar's end (the user's own designs from our layout, 2026-12-29: Media/kit/
 From the repo root: python Media/make_class_kit.py [class ...]      (all without one; about 25 s)
 Textures/<Class>Target{Small,Tiny,Holes}.tga for NINE (the other four keep make_class_art.py's), <Class>MapRing.tga (512), <Class>MapSquare.tga (512: the same ring
 laid along a square map's edge), <Class>ZonePanel.tga
-(256x64), <Class>CastBar.tga (512x128), <Class>BarEnd.tga (256: the left one, the right one is flipped).
+(256x64), <Class>CastBar.tga (512x128), <Class>BarEnd.tga (256: the left one, the right one is flipped;
+from Media/kit/<class>-end.jpg where there is one).
 It prints the numbers for Dev/ThemesTwoWarrior.lua (aim) and Dev/ThemesTwoKit.lua (LOOKS). Dev copy only (.pkgmeta).
 """
 import os
@@ -261,6 +262,49 @@ def square(key, a, cx, cy):
     return out, b, 'square = { %.1f, %.1f, %.1f, %.1f }' % tuple(m * RING for m in (b[0] - n / 2, b[1] - n / 2, b[2] - b[0], b[3] - b[1]))
 
 
+# The bar's end as a statue of its own, no plank (Media/kit/<class>-end.jpg, on its own layout: the bar's left edge at 1354, its bottom at 1211, 9.9 pixels
+# a point; two blue blocks stand for the buttons). CLAWS: from where to the right it is drawn narrower, and how much, so its claws end on the bar's border and
+# the page arrows' window has them in its middle.
+EDGE, FOOT, STEP, CLAWS = 1354, 1211, 7.6 * W / 1536, dict(demonhunter=(1312, .69))
+
+
+def statue(key, title):
+    a = np.asarray(Image.open(os.path.join(HERE, 'kit', key + '-end.jpg')).convert('RGB').resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    blue = (a[..., 2] > .6) & (a[..., 2] - a[..., 0] > .45) & (a[..., 2] - a[..., 1] > .3)
+    # The gray: a smooth field through all that is near it.
+    v, u = np.mgrid[:H, :W].astype(np.float32)
+    x, y = u / W - .5, v / H - .5
+    B = np.stack([np.ones_like(x), x, y, x * x, y * y, x * y], -1)
+    s = abs(a - np.median(a[:60], (0, 1))).max(2) < .06
+    for _ in range(2):
+        f = np.stack([B @ np.linalg.lstsq(B[s][::17], a[..., i][s][::17], rcond=None)[0] for i in range(3)], -1)
+        dif = abs(a - f).max(2)
+        s = dif < .03
+    lab, n = nd.label(dif < .06)
+    ground = np.isin(lab, np.where(nd.sum(dif < .06, lab, range(n + 1)) > 400)[0]) & (dif < .06) | blue
+    lab, n = nd.label(nd.binary_opening(~ground, iterations=4))
+    main = lab == np.argmax(np.bincount(lab.ravel())[1:]) + 1
+    body = ~ground & nd.binary_dilation(main, iterations=7)
+    al = nd.gaussian_filter(nd.binary_erosion(body, iterations=2).astype(np.float32), 1)
+    core = nd.binary_erosion(body, iterations=4)                # (the edge's own colors: from just inside it)
+    at = nd.distance_transform_edt(~core, return_distances=False, return_indices=True)
+    c = a[at[0], at[1]] * al[..., None]
+    x0, n = CLAWS[key]
+    way = np.arange(W, dtype=np.float32)
+    way = np.where(way < x0, way, x0 + (way - x0) / n)
+    left, part = np.clip(way.astype(int), 0, W - 2), np.clip(way - way.astype(int), 0, 1)[:, None]
+    p = np.dstack([c, al])
+    p = p[:, left] * (1 - part) + p[:, left + 1] * part
+    c, al = p[..., :3], p[..., 3]
+    # A soft shadow round it, a little down and to the right: it stands in front of the bar.
+    dark = np.roll(nd.gaussian_filter(al, 16), (8, 8), (0, 1)) * .6
+    out = np.dstack([c, al + dark * (1 - al)])
+    b = tight(out)
+    A = __import__('make_class_art')
+    A.tga(straight(out), (256, 256), title + 'BarEnd', b, 40)
+    return 'bar = { %.1f, %.1f, %.1f, %.1f }' % ((b[2] - b[0]) / STEP, (b[3] - b[1]) / STEP, (b[3] - FOOT) / STEP, (b[2] - EDGE) / STEP)
+
+
 def make(key):
     import make_class_art as A
     title, full = A.TITLE.get(key, key.capitalize()), key in NINE
@@ -296,6 +340,10 @@ def make(key):
     y, x = np.where((a[..., 3] < .5) & (nd.label(a[..., 3] < .5)[0] == nd.label(a[..., 3] < .5)[0][int(mid - cy), int(560 - cx)]))
     bar = tuple(round(float(n) * CAST, 1) for n in (x.min() + cx - 560, x.max() + 1 + cx - 560, y.min() + cy - mid, y.max() + 1 + cy - mid))
 
+    if key in CLAWS:
+        row.append(statue(key, title))
+        out.append('\t%s = { %s },' % (key, ', '.join(row)))
+        return key, '\n'.join(out)
     a, k = r['end'], (.3838 if full else .2706) / Q
     b = tight(a, 2)
     b = (b[0], b[1], float(a.shape[1]), b[3])                   # (its right edge meets the bar)

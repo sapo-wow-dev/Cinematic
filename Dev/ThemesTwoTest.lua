@@ -608,6 +608,41 @@ local function Littles(r)
 	board:Hide()
 end
 
+-- The Demon Hunter's end of bar 1, a statue with no plank (the user, 2026-12-29: the plank's cut end was abrupt): over the bar's border, under the
+-- buttons and the page arrows, the arrows in its window; then a class that still has its plank.
+local function BarEnd(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	local Kit, main, button, pages = ns.ThemesTwoKit, _G.MainActionBar, _G.ActionButton1, _G.MainActionBar.ActionBarPageNumber
+	for _, key in ipairs({ "demonhunter", "druid" }) do
+		CinematicDB.devThemesTwo = { theme = key, tune = {} }
+		ns.ApplyThemesTwo()
+		r:Sleep(0.3)
+		local look, parts, apart = Kit.State()
+		local ends = parts.ends
+		if not (look and look.key == key and ends and ends.on and ends:IsVisible()) then return r:Fail(key .. ": no ends: " .. tostring(apart.ends)) end
+		local over, reach = look.bar[4], Steps.Gap(ends.left:GetRight(), main:GetLeft())
+		r:Log(("%s: bar %s, left %s, right %s, bags %s; levels: bar %s, ends %s, button %s, arrows %s"):format(key, Rect(main), Rect(ends.left), Rect(ends.right), _G.BagsBar and Rect(_G.BagsBar) or "none",
+			main:GetFrameLevel(), ends:GetFrameLevel(), button:GetFrameLevel(), pages:GetFrameLevel()))
+		r:Verdict(reach and math.abs(reach - (over or 0)) < 0.2, ("%s: reaches %s over the bar's edge, %s wanted"):format(key, Steps.Show(reach), tostring(over or 0)))
+		r:Verdict(ends:GetFrameLevel() < button:GetFrameLevel() and ends:GetFrameLevel() < pages:GetFrameLevel() and (not over or ends:GetFrameLevel() > main:GetFrameLevel()),
+			key .. ": under the buttons and the arrows" .. (over and ", over the bar's border" or ""))
+		if over then -- (Its window, in points from the bar's lower left corner: Media/make_class_kit.py's picture.)
+			local left, low = Steps.Num(main:GetLeft()), Steps.Num(main:GetBottom())
+			local up, down = pages.UpButton, pages.DownButton
+			local x = left and Steps.Num((up:GetCenter()))
+			local top, bottom = Steps.Num(select(2, up:GetCenter())), Steps.Num(select(2, down:GetCenter()))
+			local mid = x and x - left
+			r:Verdict(mid and math.abs(mid + 14.4) < 2.5 and top and bottom and top - low < 42 and bottom - low > 11,
+				("the page arrows are inside the window: middle %s from the bar (the window's -14.4), up %s, down %s over its foot (window 8.7 to 44.5)"):format(Steps.Show(mid), Steps.Show(top and top - low), Steps.Show(bottom and bottom - low)))
+		end
+		r:Shot(key .. ", its left end", { behind = { main, ends }, pad = 130 })
+		r:Shot(key .. ", over the world")
+	end
+end
+
 -- The kits (Dev/ThemesTwoKit.lua): the ring, the zone's panel, the cast bar and the ends of bar 1, all 13 on the real ones with you as the target;
 -- a real cast, half faded, in CineMode, the zone's bar under the map, None. Every part logged by its place.
 local KITS = { "paladin", "priest", "demonhunter", "evoker", "shaman", "warlock", "hunter", "deathknight", "druid", "rogue", "monk", "mage", "warrior" }
@@ -1265,13 +1300,115 @@ local function BesidePet(r, key, Theme)
 	end
 end
 
+-- The game's two portrait options (a class icon in place of a player's face), and the Shoulder Cam's stand-in for your target frame, which shows
+-- you with its "Keep the shoulder" on (the user, 2026-12-29: the themes followed neither). One click of yours, on your player frame.
+local function IconsAndSelf(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local Targets, MINE, THEIRS = ns.ThemesTwoTargets, "ReplaceMyPlayerPortrait", "ReplaceOtherPlayerPortraits"
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	r:Keep("portraits", { [MINE] = GetCVar(MINE) or "0", [THEIRS] = GetCVar(THEIRS) or "0" })
+	ns.ApplyStyleTheme("game", true)
+	local _, class = UnitClass("player")
+	local key, icon = class:lower(), _G.GetClassAtlas(class)
+	local function Wear(theme)
+		CinematicDB.devThemesTwo = { theme = theme, tune = {} }
+		ns.ApplyThemesTwo()
+		r:Sleep(0.3)
+	end
+	local function State(theme)
+		for name, one in pairs(ns) do if type(name) == "string" and name:upper() == "THEMESTWO" .. theme:upper() then return one.State() end end
+	end
+	local function Icon(f)
+		local atlas = f and f.face:GetAtlas()
+		r:Log(("the face's picture: %s, texture %s"):format(Steps.Show(atlas), Steps.Show(f and f.face:GetTexture())))
+		return type(atlas) == "string" and atlas:lower() == icon:lower()
+	end
+	SetCVar(MINE, "0")
+	Wear(key)
+	r:Verdict(not Icon(State(key)), "option off: your face")
+	r:Shot("your frame, the option off", { behind = _G.PlayerFrame, pad = 60 })
+	SetCVar(MINE, "1")
+	r:Sleep(0.3)
+	r:Verdict(Icon(State(key)), "option on: your class icon, with nothing else done")
+	r:Shot("your frame, the option on", { behind = _G.PlayerFrame, pad = 60 })
+	for _, other in ipairs({ "deathknight", "monk" }) do -- (the smallest holes for a face)
+		Wear(other)
+		r:Verdict(Icon(State(other)), other .. "'s frame: your class icon")
+		r:Shot("the " .. other .. " frame, the option on", { behind = _G.PlayerFrame, pad = 60 })
+	end
+	Wear(key)
+	r:Set("shoulderCam", true)
+	r:Set("shoulderCamFakeSelf", true)
+	r:Set("shoulderCamAlways", true) -- (on wherever you stand; its row's own rule, which goes first, lifted for the step)
+	if type(ns.db.frameRules) == "table" and ns.db.frameRules["shoulder:cam"] then
+		local rules = _G.CopyTable(ns.db.frameRules)
+		rules["shoulder:cam"] = nil
+		r:Set("frameRules", rules)
+	end
+	r:Set("shoulderCamNoticed", true)
+	r:Set("outsideCineCameras", true)
+	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
+	r:NeedsOn("Keep the shoulder when selecting yourself", function()
+		local s = ns.ShoulderFakeSelfState()
+		return s.want and s.rect ~= "", s.why
+	end)
+	local selects = ns.ShoulderSelfTargetSelects()
+	r:WaitFor("Left-click your player frame", { check = function() return ns.ShoulderSelfTargetSelects() > selects end })
+	r:Sleep(0.6)
+	local stand = ns.ShoulderSelfTargetFrame()
+	if not (stand and stand:IsShown()) then return r:Fail("the stand-in for your target frame didn't come up") end
+	local f, _, o = Targets.State("self")
+	if not f then return r:Fail("the stand-in has no class frame on it") end
+	r:Verdict(not UnitExists("target") and f:IsVisible() and o.look.key == key and (Steps.Num(f:GetEffectiveAlpha()) or 1) > 0.9, "you selected yourself: the stand-in wears your class's target frame")
+	r:Verdict(Icon(f), "its portrait: your class icon")
+	r:Verdict(f.name:GetText() ~= nil and f.level:GetText() == tostring(UnitLevel("player")), "your name and level on it")
+	local seen = {}
+	local main = stand.TargetFrameContent.TargetFrameContentMain
+	for name, part in pairs({ frame = stand.TargetFrameContainer, health = stand.healthbar, power = stand.manabar, name = stand.name, level = main.LevelText, strip = main.ReputationColor }) do
+		local alpha = Steps.Num(part:GetAlpha())
+		if alpha and alpha > 0 then seen[#seen + 1] = name end
+	end
+	r:Verdict(#seen == 0, "nothing of its plain look shows " .. table.concat(seen, ", "))
+	-- (Where the game's own target frame is, hidden now: ours is hung on that box when you're the real target.)
+	local game, off = _G.TargetFrame, {}
+	local k, g = Steps.Num(o.host:GetEffectiveScale()), Steps.Num(game:GetEffectiveScale())
+	for _, side in ipairs({ "GetLeft", "GetRight", "GetTop", "GetBottom" }) do
+		local ours, theirs = Steps.Num(o.host[side](o.host)), Steps.Num(game[side](game))
+		off[#off + 1] = ours and theirs and k and g and math.abs(ours * k - theirs * g) or -1
+	end
+	r:Log(("its box to the game's target frame, pixels apart: %.2f, %.2f, %.2f, %.2f; levels: stand-in %d, ours %d"):format(off[1], off[2], off[3], off[4], stand:GetFrameLevel(), f:GetFrameLevel()))
+	r:Verdict(math.min(unpack(off)) >= 0 and math.max(unpack(off)) < 1.5, "it's in your target frame's place, as big")
+	r:Shot("the stand-in in your look, the option on", { behind = { _G.PlayerFrame, stand }, pad = 60 })
+	r:Shot("the stand-in in your look, over the world")
+	SetCVar(MINE, "0")
+	r:Sleep(0.3)
+	r:Verdict(not Icon(f) and not Icon(State(key)), "option off: your face on both, with nothing else done")
+	r:Shot("the stand-in in your look, the option off", { behind = { _G.PlayerFrame, stand }, pad = 60 })
+	Wear(nil)
+	r:Verdict(not f:IsShown() and stand:IsShown() and (Steps.Num(stand.healthbar:GetAlpha()) or 1) > 0, "None: the plain stand-in is back")
+	local plain = { face = stand.portrait }
+	r:Verdict(not Icon(plain), "None, option off: your face on it")
+	r:Shot("the stand-in, None", { behind = { _G.PlayerFrame, stand }, pad = 60 })
+	SetCVar(MINE, "1")
+	r:Sleep(0.3)
+	r:Verdict(Icon(plain), "None, option on: your class icon on it, with nothing else done")
+	r:Shot("the stand-in, None, the option on", { behind = { _G.PlayerFrame, stand }, pad = 60 })
+	ns.OpenOptions("Themes 2.0")
+	r:Sleep(1)
+	local tile = ns.themesTwoPage and ns.themesTwoPage.tiles[1]
+	r:Verdict(tile and tile:IsVisible() and Icon(tile), "the page's small pictures: your class icon")
+	r:Shot("Themes 2.0 page, the option on", { behind = _G.SettingsPanel })
+	if _G.SettingsPanel then _G.SettingsPanel:Hide() end
+end
+
 ns.TestKit.Define({
 	name = "themestwo",
 	key = "themesTwoTest",
 	title = "Themes 2.0 art",
 	gamepad = false,
 	about = "the crests drawn on a board and on your player frame, screenshots, nothing to do",
-	files = { "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoPanels.lua", "Dev/ThemesTwoKit.lua", "Dev/ThemesTwoTest.lua" },
+	files = { "Camera/ShoulderCam.lua", "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoPanels.lua", "Dev/ThemesTwoKit.lua", "Dev/ThemesTwoTest.lua" },
 	context = function()
 		return ("Themes 2.0: %d looks, style theme %s"):format(#ns.THEMES_TWO, tostring(ns.db.styleTheme))
 	end,
@@ -1282,6 +1419,10 @@ ns.TestKit.Define({
 			CinematicDB.devThemesTwo = type(extra.kept.was) == "table" and extra.kept.was or nil
 			ns.ApplyThemesTwo()
 			said[#said + 1] = "your Themes 2.0 choice"
+		end
+		if type(extra.portraits) == "table" then
+			for name, value in pairs(extra.portraits) do SetCVar(name, value) end
+			said[#said + 1] = "the game's portrait options"
 		end
 		if type(extra.snapshot) == "table" and ns.RestoreStyleSnapshot then
 			ns.RestoreStyleSnapshot(extra.snapshot)
@@ -1762,6 +1903,8 @@ ns.TestKit.Define({
 		{ key = "longnames", proven = "qf684, q024a (2026-12-29): whole and readable on all 13", gameOnly = "needs the game's own target frame and its font", title = "a long name on your target, all 13", run = LongNames },
 		{ key = "squaremap", proven = "q4bb4, qa206 (2026-12-29): all 13, the count and mail clear of it, your border color kept, None", gameOnly = "needs the game's own minimap", title = "the square map's frame, all 13", run = SquareMap },
 		{ key = "healcoming", proven = "qa206 (2026-12-29): on you and your target, cut at the bar's end, gone when it lands", gameOnly = "needs a real heal", title = "the heal on its way, on your health bar", run = HealComing },
+		{ key = "iconsself", proven = "q8cff (2026-12-29): the class icon at once and back, on yours, the stand-in in your look and the plain one, and the page", gameOnly = "the tryout has no portrait options, no class icons and no click (played whole in Tools/offline/themestwo.lua)", title = "the game's portrait options, and selecting yourself with Keep the shoulder", run = IconsAndSelf },
+		{ key = "barend", proven = "qd650 (2026-12-29): over the border, under the icons, the arrows in its window", gameOnly = "needs the game's own bar 1", title = "the Demon Hunter's new end of bar 1", run = BarEnd },
 		{ key = "kits", proven = "qe7f0 (2026-12-29): all 13 drawn, a real cast, fades, None", gameOnly = "needs the game's own minimap, cast bar and bar 1", title = "the kits: minimap, zone, cast bar and bar ends, all 13, with their target frames", run = Kits },
 		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)
 			Moves(r, "warrior", ns.ThemesTwoWarrior, 1.6, "q6dc3 (2026-12-28): over the world, faded to 50% and 0%, 12.73 ms a frame with it, 12.75 without")
