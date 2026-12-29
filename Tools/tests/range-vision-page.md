@@ -132,3 +132,15 @@ After run 2: on retail the marks sat a bar too high, on the next plate: the name
 - P34: counted in the shots: under you 1, 6, and 1 between two borders; the nameplate 1 and 6; every row even.
 - P35: the small screen follows the Gap (2 pixels at 6), even.
 - Not run: retail in game, the target frame in game, a border on the nameplate's icons (offline only).
+
+## Reevaluation before run 18
+- The user, 2026-12-29: walking into range the icons fade together; on Esc or another target the first one lingers.
+- Cause: the first icon is Range Hint's own mark, with its own fade (0.35 s). The others are hidden at once with no enemy, and fade
+  in 0.2 s for an enemy in range. Offline on the old code: Esc and a death leave the first at 0.94 with the others gone.
+- Now: beside other icons or a distance it goes as they do. Alone, and walking into range, as it was.
+- Unknown: P36: in the game, Esc: the first and the others gone within 0.05 s of each other, watched each frame.
+- Covers: iconsleave alone, one Esc. Not: a death, another target in range (offline only: both would need more of the user).
+
+## Run 18 (qf8db, Forever, 2026-12-29): 1 pass, 0 errors
+- P36: on Esc the first icon and the others were gone in the same frame (0.00 s and 0.00 s).
+- Offline only: a death, another target in range, retail.

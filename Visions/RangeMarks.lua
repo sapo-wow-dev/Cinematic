@@ -511,6 +511,9 @@ local function MarkUp()
 	return first ~= nil and first == state.markRow and (state.markUp or state.out and ns.RangeVisionHere(first)) and true or false
 end
 
+-- Whether more of Under you's stands beside that first icon: another icon, or a distance.
+function ns.RangeMarkBeside() return #rows.You.spells > 1 or #rows.You.yards > 0 end
+
 -- One of Under you's further icons, drawn as the first is (or another place's with a look past the plain one): only when its
 -- spell, its answer or a setting changed.
 local lookStamp = 0 -- (one more at each settings change)

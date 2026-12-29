@@ -374,6 +374,50 @@ do
 	Run(1)
 	Check(pictures[#pictures] == "tex116", "targeted again: its spell's picture (" .. tostring(pictures[#pictures]) .. ")")
 	rawset(shape, "SetTexture", nil)
+	-- (The user, 2026-12-29: walking in, the icons fade together, but on Esc or another target the first one lingered. The
+	-- others go at once with no enemy, in 0.2 s for one in range: the first with them. Alone, it fades as it's set to.)
+	do
+		local function First() return rawget(env.RH.mark, "_a") or 0 end
+		local function Second() local icon = ns.rangeMarkBoxes.You and ns.rangeMarkBoxes.You.icons[2] return icon and icon.on and icon:IsVisible() or false end
+		local function Up() env.Target(false) Run(1) env.Answer(116, false) env.Answer(2136, false) env.Target(true) Run(1) end
+		local function In() env.Answer(116, true) env.Answer(2136, true) end
+		db.rangePlaceWhenYou, db.rangePlaceWhenYou2 = "out", "out"
+		ns.RangeHintRefresh() ns.RangeLooksRefresh()
+		Up()
+		Check(First() > 0.9 and Second(), "too far: both icons up")
+		env.Target(false)
+		Run(0.02, 0.02)
+		Check(First() == 0 and not Second(), ("Esc: both gone in the same frame (the first at %.2f)"):format(First()))
+		Up()
+		env.Target(true, true)
+		Run(0.02, 0.02)
+		Check(First() == 0 and not Second(), ("it died: both gone in the same frame (the first at %.2f)"):format(First()))
+		Up()
+		env.Answer(116, true, true) env.Answer(2136, true, true)
+		env.Target(true)
+		Run(0.1, 0.02)
+		local half = First()
+		Run(0.12, 0.02)
+		Check(half > 0.2 and half < 0.75 and First() == 0, ("an enemy in range: the first fades in 0.2 s, as the others (%.2f, then %.2f)"):format(half, First()))
+		Up()
+		env.Target(true)
+		Run(0.02, 0.02)
+		Check(First() > 0.9 and Second(), "another enemy too far: both stay up")
+		In()
+		Run(0.2, 0.02)
+		Check(First() > 0.3, ("then walking in: the first at its own pace (%.2f at 0.2 s)"):format(First()))
+		local was = db.rangeCopyYou2
+		db.rangeCopyYou2 = nil
+		ns.RangeHintRefresh() ns.RangeLooksRefresh()
+		Up()
+		env.Target(false)
+		Run(0.1, 0.02)
+		Check(First() > 0.5 and First() < 1, ("one icon alone: Esc fades it as it's set to (%.2f at 0.1 s)"):format(First()))
+		db.rangeCopyYou2 = was
+		db.rangePlaceWhenYou, db.rangePlaceWhenYou2 = "always", "always"
+		ns.RangeHintRefresh() ns.RangeLooksRefresh()
+		Run(1)
+	end
 	-- (The ready flash, a player 2026-12-28: every icon's, the first one's too; an empty answer on the way in doesn't lose it;
 	-- back out while it plays, it's hidden.)
 	db.rangeHintScale = 1.5

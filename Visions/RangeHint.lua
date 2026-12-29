@@ -1759,9 +1759,15 @@ local function Motion(elapsed)
 	wanted = target
 	if alpha ~= wanted then
 		local time = tonumber(wanted > alpha and look.rangeHintFadeIn or look.rangeHintFadeOut) or 0
+		-- (Beside other icons or a distance it goes as they do when the enemy does: at once with none, in 0.2 s for another
+		-- one in range. It lingered after them, the user, 2026-12-29.)
+		if wanted == 0 and (state.newTarget or not state.foe) and ns.RangeMarkBeside and ns.RangeMarkBeside() then
+			time = state.foe and math.min(time, 0.2) or 0
+		end
 		local step = time > 0 and elapsed / time or 1
 		alpha = wanted > alpha and math.min(wanted, alpha + step) or math.max(wanted, alpha - step)
 	end
+	if alpha == wanted then state.newTarget = nil end
 	-- (Rise and grow only coming in: going, it just fades.)
 	local enter = look.rangeHintEnter
 	local coming = wanted == 1
@@ -2468,6 +2474,7 @@ local function NewTarget()
 		if not KEEP.stays[place] then pl.upAt = nil end
 	end
 	Yards.NewTarget()
+	state.newTarget = true -- (till the mark has settled for it: Motion)
 	if ns.RangeLooksNewTarget then ns.RangeLooksNewTarget() end
 	if ns.RangeMarksNewTarget then ns.RangeMarksNewTarget() end
 end

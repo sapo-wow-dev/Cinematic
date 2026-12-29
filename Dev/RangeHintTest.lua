@@ -6026,6 +6026,46 @@ ns.TestKit.Define({
 			RH.Fake(nil)
 			ns.RangeHintRefresh()
 		end },
+		-- The target dropped: the first icon leaves with the others (the user, 2026-12-29: on Esc or another target it lingered).
+		{ key = "iconsleave", title = "the icons leave together", seconds = 12, needs = "an enemy too far for your spells", run = function(r)
+			if not (ns.rangeMarkBoxes and ns.RangeHintParts and ns.RangeMarkBeside) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			for _, slot in ipairs({ "You", "You2", "You3" }) do
+				if slot ~= "You" then r:Set("rangeCopy" .. slot, true) end
+				r:Set("rangeLook" .. slot, "spell") r:Set("rangePlaceWhen" .. slot, "out") r:Set(ns.RangeHintSpellKey(slot), "auto")
+			end
+			r:Set(ns.RANGE_OFF_KEY.You, false)
+			ns.RangeHint.Fake(false)
+			ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			local holder = ns.RangeHintParts.holder
+			local function Rest()
+				local box, up = ns.rangeMarkBoxes.You, 0
+				for _, icon in pairs(box and box.icons or {}) do if icon:IsVisible() then up = up + 1 end end
+				return up
+			end
+			local function First() return holder:IsVisible() and holder:GetEffectiveAlpha() or 0 end
+			local function Ready() return UnitExists("target") and not ns.RangeTargetWhyNot() and First() > 0.95 and Rest() >= 2 end
+			r:WaitFor("Target an enemy too far for your spells", { handsOff = Ready() or nil, check = Ready })
+			r:Shot("three icons up, before Esc")
+			-- (Watched each frame from the drop on: how long each stays up. ClearTarget is protected: your Esc, once.)
+			local gone, firstAt, restAt
+			local watch = CreateFrame("Frame")
+			watch:SetScript("OnUpdate", function()
+				local now = GetTime()
+				if not gone then
+					if UnitExists("target") then return end
+					gone = now
+				end
+				if not firstAt and First() == 0 then firstAt = now end
+				if not restAt and Rest() == 0 then restAt = now end
+			end)
+			r:WaitFor("Press Esc to drop your target", { check = function() return firstAt and restAt end })
+			watch:SetScript("OnUpdate", nil)
+			r:Verdict(firstAt and restAt and math.abs(firstAt - restAt) < 0.05,
+				("Esc: the first icon gone after %.2f s, the others after %.2f s"):format((firstAt or 0) - (gone or 0), (restAt or 0) - (gone or 0)))
+		end },
 		-- The gap between icons, in the screen's own pixels (the user's shot, 2026-12-29: 4 then 3): 1 at first, then the Gap slider's.
 		{ key = "icongaps", title = "the gaps between icons", seconds = 25,
 			needs = "an enemy you can target, its nameplate showing", run = function(r)
