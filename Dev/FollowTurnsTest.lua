@@ -1149,7 +1149,7 @@ end
 -- the next turn key glides it home. The shots and the user say where the view is: the game tells no addon.
 local function LostOn(r)
 	r:Set("outsideCineCameras", true)
-	r:Set("followMoveOn", true)
+	r:Set("followMoveOn", true) r:Set("followMoveKeys", false)
 	r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true) r:Set("followAnyWait", 0)
 	ns.FollowTurnsAsk()
 	r:Sleep(1.5)
@@ -1571,7 +1571,7 @@ end
 local function LiveHoldRow(r)
 	r:Set("outsideCineCameras", true) r:Set("cameraModes", true) r:Set("cameraControls", true)
 	r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
-	r:Set("followMoveOn", true) r:Set("followMoveHold", false)
+	r:Set("followMoveOn", true) r:Set("followMoveKeys", false) r:Set("followMoveHold", false)
 	ns.FollowTurnsAsk()
 	ns.OpenSettingByKey("followMoveHold")
 	r:Sleep(0.6)
@@ -1583,8 +1583,11 @@ local function LiveHoldRow(r)
 	r:Verdict(#over == 0, "Camera comes back: nothing over it " .. table.concat(over, ", "))
 	r:Shot("Camera comes back: Right away", { behind = panel })
 	picks.buttons[2]:Click()
-	r:Verdict(ns.db.followMoveHold == true, "a click on When you stop saves it (" .. tostring(ns.db.followMoveHold) .. ")")
+	r:Verdict(ns.db.followMoveHold == true and ns.db.followMoveKeys == false, "a click on When you stop saves it (" .. tostring(ns.db.followMoveHold) .. ")")
 	r:Shot("Camera comes back: When you stop", { behind = panel })
+	picks.buttons[3]:Click()
+	r:Verdict(ns.db.followMoveHold == true and ns.db.followMoveKeys == true, "a click on When you turn saves it")
+	r:Shot("Camera comes back: When you turn", { behind = panel })
 	tab.follow.switch:Click()
 	r:Sleep(0.3)
 	r:Verdict(ns.db.followMoveOn == false and not picks.buttons[2]:IsEnabled() and picks:GetAlpha() < 0.6,
@@ -1641,6 +1644,51 @@ local function LiveHold(r)
 	r:Verdict(seen == "Yes", "hold: it stayed, then came round (" .. tostring(seen) .. ")")
 end
 
+-- Camera comes back: When you turn, the real feature (Camera.lua, m.Rest): dragged standing, a run by the player's own
+-- forward key leaves the view where it is; a turn key tapped, the next run brings it round. (Ledger: K1 to K3.)
+local MOUSE_KEYS = { BUTTON3 = "the MIDDLE MOUSE button", BUTTON4 = "MOUSE BUTTON 4", BUTTON5 = "MOUSE BUTTON 5" }
+local function LiveKeys(r)
+	if not LostOn(r) then return end
+	r:Set("followMoveHold", true) r:Set("followMoveKeys", true)
+	r:Sleep(0.6)
+	local fwd, w = KeyOf("MOVEFORWARD", "W"), LostWatch()
+	fwd = MOUSE_KEYS[fwd] or fwd
+	w.r = r
+	if ns.playerMoving then
+		r:WaitFor("Let go of everything and stand still.", { check = function() return not ns.playerMoving and "still" or nil end })
+	end
+	r:Verdict(GetCVar("cameraSmoothStyle") == "1", "the game's follow is ready before the drag")
+	w.dragged, w.tapped, w.key = nil, nil, nil
+	r:WaitFor("Stand still. With the LEFT mouse button, drag the view to your character's side, then let go.",
+		{ check = function() return w.dragged and "dragged" or nil end })
+	r:Sleep(0.3)
+	r:Verdict(GetCVar("cameraSmoothStyle") == "0", "the drag let go: the game's follow is off before you run")
+	r:Shot("keys: dragged, standing", { before = 0.05 })
+	w.walkAt = nil
+	r:WaitFor(("HOLD %s and run straight. No turn key, no other mouse button."):format(fwd),
+		{ check = function() return w.walkAt and GetTime() - w.walkAt >= 4 and "running" or nil end })
+	r:Shot("keys: 4 s into the run, still from the side", { before = 0.05 })
+	r:Verdict(not w.key and GetCVar("cameraSmoothStyle") == "0", ("no turn key in the run (%s), the game's follow stayed off (%s)"):format(
+		tostring(w.key or false), tostring(GetCVar("cameraSmoothStyle"))))
+	if ns.playerMoving then
+		r:WaitFor("LET GO of " .. fwd .. " now.", { check = function() return not ns.playerMoving and "let go" or nil end })
+	end
+	r:Sleep(0.4)
+	w.tapped, w.key = nil, nil
+	r:WaitFor(("Stand still. Now tap %s once, briefly."):format(TurnKeys()), { check = function() return w.tapped and "tapped" or nil end })
+	r:Sleep(0.3)
+	r:Verdict(GetCVar("cameraSmoothStyle") == "1", "the turn key: the game's follow is ready again")
+	r:Shot("keys: standing after the turn key", { before = 0.05 })
+	w.walkAt = nil
+	r:WaitFor(("Once more: HOLD %s and run straight."):format(fwd),
+		{ check = function() return w.walkAt and GetTime() - w.walkAt >= 3 and "running" or nil end })
+	r:Shot("keys: 3 s into the run after it, from behind", { before = 0.05 })
+	w.Stop("keys")
+	local _, seen = r:WaitFor("Did the view stay on your side for the first run, then come round behind you on the run after the turn key?",
+		{ check = function() end, buttons = { "Yes", "Yes, but it looked bad", "No" } })
+	r:Verdict(seen == "Yes", "keys: it stayed, then came round (" .. tostring(seen) .. ")")
+end
+
 ns.TestKit.Define({
 	name = "followturns",
 	key = "followTurnsTest",
@@ -1648,7 +1696,7 @@ ns.TestKit.Define({
 	about = "the standalone Follow Turns read gate by gate, then one real key turn standing still, on auto-run and on an RP walk",
 	gamepad = false, -- (turn keys)
 	needs = "Open ground, out of a fight, standing; a turn key (A or D)",
-	settings = { "outsideCineCameras", "cameraControls", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "followMoveOn", "followMoveHold", "followMoveRespect", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
+	settings = { "outsideCineCameras", "cameraControls", "followAnyAlways", "followAnyWait", "followAnyChase", "followAnyDrift", "followMoveOn", "followMoveHold", "followMoveKeys", "followMoveRespect", "tabOn:Shoulder Cam/page:followturns" }, -- (the tab ships off)
 	putBack = function(extra)
 		FilmStop()
 		MoveSpeed()
@@ -1730,7 +1778,7 @@ ns.TestKit.Define({
 			r:Set("outsideCineCameras", true)
 			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
 			r:Set("followAnyWait", 0) r:Set("followAnyChase", 0)
-			r:Set("followMoveOn", true) r:Set("followMoveRespect", false)
+			r:Set("followMoveOn", true) r:Set("followMoveKeys", false) r:Set("followMoveRespect", false)
 			ns.FollowTurnsAsk()
 			r:Sleep(1.5)
 			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
@@ -1753,7 +1801,7 @@ ns.TestKit.Define({
 			proven = "followturns q6806: held 83 deg in the fight, glided back, 0 blocked, seen by the user; the walk is step fightwalk's", run = function(r)
 			r:Set("outsideCineCameras", true)
 			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
-			r:Set("followAnyWait", 0) r:Set("followMoveOn", true) r:Set("followMoveRespect", false)
+			r:Set("followAnyWait", 0) r:Set("followMoveOn", true) r:Set("followMoveKeys", false) r:Set("followMoveRespect", false)
 			ns.FollowTurnsAsk()
 			r:Sleep(1.5)
 			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
@@ -1763,7 +1811,7 @@ ns.TestKit.Define({
 		{ key = "fightwalk", title = "Drag and walk, out of a fight and in one", run = function(r)
 			r:Set("outsideCineCameras", true)
 			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true) r:Set("followAnyAlways", true)
-			r:Set("followMoveOn", true) r:Set("followMoveRespect", false)
+			r:Set("followMoveOn", true) r:Set("followMoveKeys", false) r:Set("followMoveRespect", false)
 			ns.FollowTurnsAsk()
 			r:Sleep(1.5)
 			if ns.activeCam ~= nil then r:Fail("a camera of ours has the view: " .. tostring(ns.activeCam)) return end
@@ -1789,7 +1837,7 @@ ns.TestKit.Define({
 			-- outside CineMode tick is set as there; qdbba read "off" in every state without it.)
 			r:Set("outsideCineCameras", true)
 			r:Set(ns.FOLLOW_TURNS_TAB_KEY, true)
-			r:Set("followMoveOn", true)
+			r:Set("followMoveOn", true) r:Set("followMoveKeys", false)
 			ns.FollowTurnsAsk()
 			local was = GetCVar("cameraSmoothStyle")
 			for _, c in ipairs({
@@ -1830,6 +1878,7 @@ ns.TestKit.Define({
 		{ key = "holdRow", title = "Camera comes back: the row, by its own clicks", handsOff = true, run = LiveHoldRow },
 		{ key = "hold", title = "Camera comes back, When you stop: one run",
 			proven = "followturns qee0c: held 5 s of running and standing, round behind on the next run, the user: Yes", run = LiveHold },
+		{ key = "keys", title = "Camera comes back, When you turn: two runs", run = LiveKeys },
 		{ key = "picture", title = "The tab's picture: its two turns, the lit key, your own turn",
 			proven = "followturns qcb89: left, right, rest; a real key lit its key with Settings open; drawn as the mock", run = function(r)
 			r:Set("outsideCineCameras", true)

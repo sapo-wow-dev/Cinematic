@@ -7,7 +7,7 @@
 -- letgo: "late" (lets go when asked, default) or "early" (lets go of a held key too soon).
 -- luacheck: ignore 111 112 113 121 122
 local client, letgo, stepKey = ...
-client, letgo, stepKey = client or "forever", letgo or "late", stepKey or "cancel" -- (step: cancel, fight, fightwalk, lostWalk, lostCut, steer, steered, midDrag or hold)
+client, letgo, stepKey = client or "forever", letgo or "late", stepKey or "cancel" -- (step: cancel, fight, fightwalk, lostWalk, lostCut, steer, steered, midDrag, hold or keys)
 local W = dofile("Tools/camera-sim/world.lua")(client, { tick = 1 / 60, frames = { "FollowTurnsTest" } })
 local ns, me = W.ns, W.me
 W.cvars.TurnSpeed, W.cvars.cameraSmoothTimeMin = "180", "0.1"
@@ -65,7 +65,8 @@ function r.WaitFor(_, text, opts)
 				end
 				Down() W.Run(0.5) Up()
 			end
-		elseif text:find("keep running straight. No mouse yet", 1, true) or text:find("Once more: HOLD", 1, true) then -- (midDrag)
+		elseif text:find("keep running straight. No mouse yet", 1, true) or text:find("Once more: HOLD", 1, true)
+			or text:find("and run straight", 1, true) then -- (midDrag, keys)
 			if for_ > 0.3 then W.Move(true) end
 		elseif text:find("Keep running. With the LEFT", 1, true) then
 			if for_ > 0.5 and not plays["d" .. asks] then

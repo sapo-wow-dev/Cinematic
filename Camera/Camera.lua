@@ -1594,6 +1594,7 @@ function ns.HookCameraInput()
 			end
 			ns.StopAFKEvent()
 			-- (Follow Turns: up with the key, so the turn is held from its first frame. CameraFollower.lua.)
+			if ns.MoveFollowKey then ns.MoveFollowKey() end -- (first: Follow Turns asks whether the game's follow is ready)
 			if ns.FollowTurnsKey then ns.FollowTurnsKey() end
 		end
 	end
@@ -3766,7 +3767,9 @@ local SWING_EXTRA = 0.5 -- seconds past a half turn at the swing's speed: its st
 -- known: the view is behind you (or off by what our glide counts); swingEnds: when a swing running now is over at the latest.
 -- steeredAt: when you last let go of steering with the mouse, the view behind you.
 local m = { known = true, startedAt = 0, swings = false, swingEnds = nil, quietUntil = 0, checkedAt = 0, optionsOpen = false,
-	steeredAt = -math.huge }
+	steeredAt = -math.huge, heldAt = 0,
+	-- byMouse: you dragged the view, and no turn key since. cam: the camera of ours that had the view at the last check.
+	byMouse = false, cam = nil }
 local function SwingTime()
 	return 180 / (tonumber(READY.values.cameraYawSmoothSpeed) or 90) + SWING_EXTRA
 end
@@ -3781,6 +3784,7 @@ end
 -- after it, or after the next first step, took the view along.)
 function ns.MoveFollowSteered()
 	m.known, m.swingEnds, m.quietUntil, m.steeredAt = true, nil, 0, GetTime()
+	m.byMouse = false
 end
 -- The view is behind you, for all we know (CameraFollower.lua, as the right button goes down: the last drag as noted, for
 -- ns.LastCameraDrag would take the mouselook of this very press for one).
@@ -3835,6 +3839,26 @@ function m.Style(style)
 	end
 end
 function m.Held() return READY.values.cameraSmoothStyle == "0" end
+-- Camera comes back: When you turn (followMoveKeys, over followMoveHold; the user, 2026-12-28: "i only expect this mode to work
+-- with a keyboard turn"). A view you dragged stays, for as many runs as you like, till a turn key goes down: the style is
+-- off before your first step (rule forever.camera.follow-decided-at-start), and on again with that key.
+-- Cost: a compare or two per press, turn key, walk and check; the settings written as it changes, never by a click.
+function m.Rest()
+	local db = ns.db
+	m.Style(m.byMouse and db.followMoveHold and db.followMoveKeys and "0" or "1")
+end
+-- The left button let go: a drag, or a click?
+function m.Let()
+	if not m.left or m.right or GetTime() - m.left < ns.CAMERA_CLICK_SECS then return end
+	m.byMouse = true
+	if not ns.playerMoving then m.Rest() end -- (in a run m.Hold has it, and the stop asks again)
+end
+-- A turn key went down. (In a run the rest waits for the stop: the game's follow back on would swing nothing now.)
+function ns.MoveFollowKey()
+	if not m.byMouse then return end
+	m.byMouse = false
+	if not ns.playerMoving then m.Rest() end
+end
 -- moving: you just set off (ns.playerMoving may not say so yet).
 function m.Hold(moving)
 	if not m.left or m.right or m.Held() or not READY.active or not (moving or ns.playerMoving) or not ns.db.followMoveHold then
@@ -3854,7 +3878,7 @@ end
 function m.HoldNow() m.Hold() end
 for name, set in pairs({
 	CameraOrSelectOrMoveStart = function() m.left = GetTime() m.Hold() end,
-	CameraOrSelectOrMoveStop = function() m.left = nil end,
+	CameraOrSelectOrMoveStop = function() m.Let() m.left = nil end,
 	TurnOrActionStart = function() m.right = true end,
 	TurnOrActionStop = function() -- (the left button still down: from here it drags the view alone)
 		m.right = nil
@@ -3869,7 +3893,13 @@ function ns.MoveFollowCheck(slow)
 	local now = GetTime()
 	if slow and now - m.checkedAt < 0.5 then return end
 	m.checkedAt = now
-	if m.Held() and not ns.playerMoving and now - m.heldAt > 0.5 then m.Style("1") end -- (a stop nobody told us of: a loading screen)
+	-- (A camera of ours took the view: it's no longer where you put it.)
+	if ns.activeCam ~= m.cam then
+		m.cam = ns.activeCam
+		if m.cam ~= nil then m.byMouse = false end
+	end
+	-- (A stop nobody told us of, a loading screen; or another pick on the page.)
+	if not ns.playerMoving and now - m.heldAt > 0.5 then m.Rest() end
 	if ns.activeCam ~= nil and ns.FollowTurnsForget then ns.FollowTurnsForget() end
 	local on = ns.FollowMovingState ~= nil and ns.FollowMovingState() == "works" and ns.activeCam == nil and not m.optionsOpen
 		-- (Paused by /cine panic: let go too.)
@@ -3897,14 +3927,15 @@ events:RegisterEvent("PLAYER_STARTED_MOVING")
 events:RegisterEvent("PLAYER_STOPPED_MOVING")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:SetScript("OnEvent", function(_, event)
 	local now = GetTime()
 	if event == "PLAYER_STARTED_MOVING" then
-		m.Style("1")
+		m.Rest()
 		if m.Dragged() then m.known = false end -- (dragged since the last walk began)
 		m.startedAt, m.swingEnds = now, nil
 		m.swings = GetCVar("cameraSmoothStyle") ~= "0"
-		if READY.active and not m.known then
+		if READY.active and not m.known and not m.Held() then -- (held: no swing to come, ours goes on)
 			if turnOffset ~= 0 or turnGlide ~= 0 then -- (ours hands its turn over: the swing brings all of it round)
 				turnOffset, turnGlide, turnChasing = 0, 0, false
 				StopAxis(ns.yawAxis)
@@ -3915,12 +3946,15 @@ events:SetScript("OnEvent", function(_, event)
 		end
 		if IsMouseOnCamera() then m.Hold(true) end -- (you set off with the view still in your hand)
 	elseif event == "PLAYER_STOPPED_MOVING" then
-		m.Style("1") -- (now, not at the next check: the game's follow must be on before your next step)
+		m.Rest() -- (now, not at the next check: the game's follow must be on before your next step)
 		if m.swingEnds and now >= m.swingEnds and not m.Dragged() then m.known = true end
 		if m.swings and now - m.startedAt >= SwingTime() and not m.Dragged() and ns.FollowTurnsKnown then
 			ns.FollowTurnsKnown()
 		end
 		m.swingEnds, m.swings = nil, false
+	elseif event == "PLAYER_ENTERING_WORLD" then
+		m.byMouse = false -- (the world loaded puts the view behind you)
+		return
 	elseif ns.FollowTurnsAsk then
 		ns.FollowTurnsAsk() -- (a fight began or ended: the row's rule read again)
 	end

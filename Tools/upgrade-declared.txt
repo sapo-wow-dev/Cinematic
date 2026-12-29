@@ -807,3 +807,4 @@ DROPPED wheelVisionOn | the Vision Wheel's switch: the wheel is gone. The Vision
 
 since v2.1.79
 DROPPED wheelVisionOn | the Vision Wheel's old switch, taken out of saves and older codes: alone it turned Wheels on with none on (B285, B289). The user, 2026-12-28: "Yes, change it"
+NEW ON followMoveKeys | on for everyone with Follow Turns on and Camera comes back on When you stop (it reads When you turn from here): a view you drag stays till you turn with a key. Right away stays as picked. The user, 2026-12-28: "on by default?", and "build" on the plan that names existing players

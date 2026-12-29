@@ -119,11 +119,17 @@ do
 	do -- (Camera comes back: its picks save it, and are greyed where Follow while moving can't bring anything back.)
 		local db, picks, had = ns.db, tab.back.picks, {}
 		for _, key in ipairs({ ns.FOLLOW_TURNS_TAB_KEY, "cameraControls", "cameraModes", "followMoveOn", "followMoveHold" }) do had[key] = db[key] end
-		Check(ns.DEFAULTS.followMoveHold == true, "Camera comes back: When you stop to start")
+		had.followMoveKeys = db.followMoveKeys
+		Check(ns.DEFAULTS.followMoveHold == true and ns.DEFAULTS.followMoveKeys == true, "Camera comes back: When you turn to start")
 		Check(Find(follow5, "followMoveHold") == picks, "Camera comes back: found by its setting")
 		db[ns.FOLLOW_TURNS_TAB_KEY], db.cameraControls, db.cameraModes, db.followMoveOn = true, true, true, true
+		local lines3 = {}
+		for i, button in ipairs(picks.buttons) do lines3[i] = button.words:GetText() end
+		Check(table.concat(lines3, "/") == "Right away/When you stop/When you turn", "Camera comes back: its three picks (" .. table.concat(lines3, "/") .. ")")
+		picks.buttons[3]:GetScript("OnClick")(picks.buttons[3])
+		Check(db.followMoveHold == true and db.followMoveKeys == true, "Camera comes back: a click on When you turn saves it")
 		picks.buttons[2]:GetScript("OnClick")(picks.buttons[2])
-		Check(db.followMoveHold == true, "Camera comes back: a click on When you stop saves it")
+		Check(db.followMoveHold == true and db.followMoveKeys == false, "Camera comes back: a click on When you stop saves it")
 		picks.buttons[1]:GetScript("OnClick")(picks.buttons[1])
 		Check(db.followMoveHold == false, "Camera comes back: a click on Right away saves it")
 		local lit, clicks -- (the stand-in's own IsEnabled and GetAlpha always say on: what it's told is kept)
@@ -136,6 +142,7 @@ do
 		picks:Refresh()
 		Check(clicks == true and lit == 1, "Camera comes back: lit again with it on")
 		picks.SetAlpha, picks.buttons[2].SetEnabled = nil, nil
+		db.followMoveKeys = had.followMoveKeys
 		for _, key in ipairs({ ns.FOLLOW_TURNS_TAB_KEY, "cameraControls", "cameraModes", "followMoveOn", "followMoveHold" }) do db[key] = had[key] end
 	end
 	Check(tab.smooth ~= nil and tab.smooth.searchLabel == "Smoothness" and Find(follow5, "followAnySpeed") == tab.smooth,

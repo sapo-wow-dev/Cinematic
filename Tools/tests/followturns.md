@@ -294,3 +294,16 @@ Offline already proven (Tools/camera-sim, real Camera.lua): held, delay, speed, 
 - Run 3 (qee0c, Forever, Tanaris, on foot, 10 pass, 0 fail, 0 errors, 0 blocked, 7 shots opened; queued as Q48/Q49, renamed as the steering section has those). H1 YES: from the side for 5 s of running and as you stood, behind you 3 s into the next run; the user: Yes. H2: on screen, clear, saved by its clicks, but NOT greyed to the eye: disabled only, and the check asked just that.
 - Fixed after it: the kit's picks dim as they're disabled (UI/CardKit.lua); both checks read the alpha now. Offline only, not seen in game: holdRow stays unproven (hands off).
 - Not tried in game: mounted, in a fight, retail.
+
+## Camera comes back: When you turn (2026-12-28)
+
+- The user: "i only expect this mode to work with a keybaord turn and not when i use the mouse to move forward". Their forward is mouse button 5. Plan: Tools/follow-turns-keys-plan.md; built on their "build", the default for existing players too.
+- Built: followMoveKeys (over followMoveHold; Right away wins), Camera/Camera.lua's m.byMouse / m.Rest: a drag let go puts the game's follow off before the first step, a turn key puts it on again.
+- Offline: sim.lua 20 "keys:" scenes on both clients, 0 failed; the old code (f51b2fc9) fails 11 of them, the other 9 are same as before (forever). shoulderpage: the three picks and what each saves.
+- K1 does a view dragged standing stay through a run begun with the player's own forward key? K2 does it come round on the run after a turn key? K3 is the third pick on screen, lit, saved by its click?
+- Tree: K1 no and style 1 in the lines before the step -> what gave it back. K1 no and style 0 -> not the game's follow: who moved it. K2 no and style 1 before the step -> read lost / flipped. K3 no -> the row's width.
+- Steps: holdRow (hands off), keys (two runs, one question). Played first: drystep.lua forever late / early keys, 0 failed.
+- Known, not handled: a drag shorter than 0.25 s counts as a click, so the view still swings back after one.
+- q9807 (forever, 2026-12-28 19:02): 12 pass, 0 fail, 0 errors, 0 blocked, 8 shots opened. K1 yes: style 0 from the let-go through the run, side-on in the shot. K2 yes: style 1 at the turn key, behind in the shot 3 s into the run. K3 yes: lit, saved, one line.
+- Both runs were on UP, not mouse button 5 (the step asked for UP).
+- Not covered: a run begun with button 5 in game, retail in game, mounted, a fight, the button-5 press while the drag is still held.

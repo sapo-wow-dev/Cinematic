@@ -41,6 +41,7 @@ DEFAULTS.followMoveOn = true      -- ...Follow while moving (the game's own foll
 DEFAULTS.followMoveRespect = true -- ...Respect Blizzard setting (the user, 2026-12-24: on): your Camera Following Style stays; off lets CineMode hold Never adjust camera
 
 DEFAULTS.followMoveHold = true    -- ...Camera comes back: a view you drag while running comes back When you stop (the user, 2026-12-27: "make this default. even for existing players": new, so nobody has a saved value) or Right away (false)
+DEFAULTS.followMoveKeys = true    -- ...and over it, When you turn: a view you drag stays till you turn with a key (the user, 2026-12-28: on by default, existing players too; Right away, followMoveHold off, wins)
 
 ns.CINE_SHOW_SETTING[ns.FOLLOW_TURNS_ROW] = "followAnyAlways"
 
@@ -399,10 +400,20 @@ function ns.BuildFollowTurnsTab(host, kit)
 		L["The game's own camera follow swings the view behind you while you move."],
 		function() return ns.FollowMovingState(true) == "blocked" end)
 	-- (Mock: Tools/follow-turns-hold-mock.src.html, look A. A wait in seconds can't be done: rule forever.camera.follow-swings-after-drag.)
-	local back = moving:Line(L["Camera comes back"], { picks = { key = "followMoveHold", choices = {
-		{ false, L["Right away"], L["The view swings back behind you as soon as you let go of the mouse."] },
-		{ true, L["When you stop"], L["The view stays where you put it until you stop, then swings back behind you as you set off again."] },
+	local back = moving:Line(L["Camera comes back"], { picks = { key = "followMoveHold",
+		get = function()
+			local db = ns.db
+			return not db.followMoveHold and "now" or db.followMoveKeys and "turn" or "stop"
+		end,
+		set = function(value)
+			local db = ns.GetDB()
+			db.followMoveHold, db.followMoveKeys = value ~= "now", value ~= "stop"
+		end, choices = {
+		{ "now", L["Right away"], L["The view swings back behind you as soon as you let go of the mouse."] },
+		{ "stop", L["When you stop"], L["The view stays where you put it until you stop, then swings back behind you as you set off again."] },
+		{ "turn", L["When you turn"], L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] },
 	} } })
+	kit.RecordKey(host, "followMoveKeys") -- (Reset page)
 	kit.GreyUnless(back.picks, function(db)
 		return On() and db.followMoveOn ~= false and ns.FollowMovingState(true) ~= "blocked"
 	end)
