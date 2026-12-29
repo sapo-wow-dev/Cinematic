@@ -358,8 +358,9 @@ do
 		-- (Centered on the spot as a row since 2026-12-29: the first as far left of it as the second is right.)
 		local mark = points[env.RH.mark] or {}
 		local gap = (own[4] or 0) - (mark[4] or 0) - (a + b) / 2
-		Check(spot[3] == "CENTER" and gap == 3, ("Under you at %d%%: the second %s past the first"):format(scale * 100, gap))
-		Check((own[4] or 0) == -(mark[4] or 0), ("Under you at %d%%: the row's middle on the spot (%s, %s)"):format(scale * 100, tostring(mark[4]), tostring(own[4])))
+		Check(spot[3] == "CENTER" and gap == 1, ("Under you at %d%%: the second %s past the first"):format(scale * 100, gap))
+		Check(math.abs((own[4] or 0) + (mark[4] or 0)) <= 1, ( -- (from a whole pixel: half of one off at most)
+			"Under you at %d%%: the row's middle on the spot (%s, %s)"):format(scale * 100, tostring(mark[4]), tostring(own[4])))
 	end
 	wow.Methods.SetPoint, wow.Methods.SetSize = plain, plainSize
 	-- (The target dropped, a video 2026-12-28: the icon turned into a question mark, then faded. It fades as it was.)

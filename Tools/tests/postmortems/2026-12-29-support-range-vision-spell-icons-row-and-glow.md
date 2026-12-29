@@ -27,3 +27,10 @@ Date: 2026-12-29. Runs: 5 (budget 3), 1 wasted. Ledger: Tools/tests/range-vision
 ## Cause
 <!-- One of: test-bug, setup, missed-state, new-question, user-redo, game-fact, other. -->
 cause: missed-state
+
+## Runs q02ce and q759e (the even gaps)
+- q02ce, wasted halfway: the step called GetRight on a nameplate's icon, which the game refuses. forever.plate.* in
+  Tools/engine/rules/nameplates-units.lua already said so. Its shots still answered most of it.
+- Earlier runs passed gaps that looked uneven: they compared units, not the pixels drawn. Steps on gaps now round each edge to a
+  pixel (icongaps in Dev/RangeHintTest.lua), and range-gap-pixels does it offline.
+- Next time: known.py for each measure on a nameplate before the step is written; count the shot's pixels there.

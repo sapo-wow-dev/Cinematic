@@ -6026,6 +6026,83 @@ ns.TestKit.Define({
 			RH.Fake(nil)
 			ns.RangeHintRefresh()
 		end },
+		-- The gap between icons, in the screen's own pixels (the user's shot, 2026-12-29: 4 then 3): 1 at first, then the Gap slider's.
+		{ key = "icongaps", title = "the gaps between icons", seconds = 25,
+			needs = "an enemy you can target, its nameplate showing", run = function(r)
+			if not (ns.rangeMarkBoxes and ns.RangeHintParts and ns.RangePixel) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			for _, slot in ipairs({ "You", "You2", "You3", "Plate", "Plate2", "Plate3" }) do
+				if slot:find("%d") then r:Set("rangeCopy" .. slot, true) end
+				r:Set("rangeLook" .. slot, "spell") r:Set("rangePlaceWhen" .. slot, "always") r:Set("rangePlaceAlways" .. slot, true)
+				r:Set(ns.RangeHintSpellKey(slot), "auto") r:Set(ns.RANGE_ICON_LOOK_KEY[slot], "")
+			end
+			for _, type in ipairs({ "You", "Plate" }) do r:Set(ns.RANGE_OFF_KEY[type], false) r:Set("rangeIcon" .. type .. "Gap", 1) end
+			for key, value in pairs({ rangeHintX = ns.DEFAULTS.rangeHintX, rangeHintY = ns.DEFAULTS.rangeHintY, rangeHintNudge = 0,
+				shoulderCamFollowRangeHint = false, rangeHintStyle = true, rangeHintScale = 1.5, rangeHintText = "none", rangeHintBorder = "none",
+				rangeHintBack = "none", rangeHintGlow = 0, rangeHintAlpha = 1, rangeHintIconRound = false, rangeIconYouClose = true,
+				rangeIconPlateClose = true, rangeIconYouFlash = false, rangeIconPlateFlash = false, rangeSpotPlate = "above" }) do r:Set(key, value) end
+			ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(1)
+			local page, panel = ns.rangePage, _G.SettingsPanel
+			if not page then return r:Fail("the page didn't open") end
+			page.Go("You", nil, "Position")
+			r:Sleep(0.5)
+			local gapLine
+			for _, line in ipairs(page.spotCard.lines) do if line.label == ns.L["Gap"] and line:IsVisible() then gapLine = line end end
+			r:Verdict(gapLine ~= nil, "Position has the Gap line")
+			r:Verdict(ns.SettingsPageCanvas("Range Vision").scroll:GetVerticalScrollRange() < 1, "Position fits, no scroll bar")
+			r:Shot("Position with Gap: 1 px", { behind = panel })
+			if gapLine then gapLine.slider:SetValue(6) end
+			r:Verdict(ns.db.rangeIconYouGap == 6, ("the slider at 6 saves 6 (%s)"):format(tostring(ns.db.rangeIconYouGap)))
+			r:Sleep(0.3)
+			r:Shot("Gap 6 px: the picture's icons further apart", { behind = panel })
+			local at = {}
+			for _, icon in ipairs(page.screen.icons) do if icon:IsVisible() then at[#at + 1] = icon end end
+			local px, said, even = select(2, GetPhysicalScreenSize()) / 768, {}, true
+			for i = 2, #at do
+				said[i - 1] = math.floor(at[i]:GetLeft() * at[i]:GetEffectiveScale() * px + 0.5) - math.floor(at[i - 1]:GetRight() * at[i - 1]:GetEffectiveScale() * px + 0.5)
+				even = even and said[i - 1] == said[1]
+			end
+			r:Verdict(even and said[1] and said[1] > 3, "the small picture at 6: " .. table.concat(said, " ") .. " pixels, even and wider than at 1")
+			if panel and panel:IsShown() then pcall(HideUIPanel, panel) end
+			local function Plate() return C_NamePlate.GetNamePlateForUnit("target") end
+			local function Near() return UnitExists("target") and not ns.RangeTargetWhyNot() and Plate() ~= nil end
+			r:WaitFor("Target an enemy whose nameplate shows, no attack yet", { handsOff = Near() or nil, check = Near })
+			ns.RangeHint.Fake(false)
+			local tall = select(2, GetPhysicalScreenSize())
+			-- (Each edge rounded to a pixel, as the game draws it; out: how far a border stands out of it.)
+			local function Gaps(words, parts, wanted, out)
+				local said, even = {}, true
+				for i = 2, #parts do
+					local a, b = parts[i - 1], parts[i]
+					local right = math.floor(a:GetRight() * a:GetEffectiveScale() * tall / 768 + 0.5)
+					local left = math.floor(b:GetLeft() * b:GetEffectiveScale() * tall / 768 + 0.5)
+					said[#said + 1] = left - right - 2 * out
+					even = even and left - right - 2 * out == wanted
+				end
+				r:Verdict(even and #said == 2, ("%s: %s pixels between them, %d wanted"):format(words, table.concat(said, " and "), wanted))
+			end
+			local function Both(words, gap, out)
+				ns.RangeHintRefresh() ns.RangeLooksRefresh()
+				r:Sleep(0.9)
+				local you, plate = ns.rangeMarkBoxes.You, ns.rangeMarkBoxes.Plate
+				if not r:Verdict(you and you.icons[3] and you.icons[3]:IsVisible() and plate and plate.icons[3] and plate.icons[3]:IsVisible(),
+					words .. ": the six icons are up") then return end
+				Gaps(words .. ", under you", { ns.RangeHintParts.shape, you.icons[2].parts.shape, you.icons[3].parts.shape }, gap, out)
+				-- (On the nameplate the game refuses any measure (run q02ce): counted in the shot.)
+				r:Shot(words)
+			end
+			ns.db.rangeIconYouGap = 1
+			Both("gap 1", 1, 0)
+			ns.db.rangeIconYouGap, ns.db.rangeIconPlateGap = 6, 6
+			Both("gap 6", 6, 0)
+			ns.db.rangeIconYouGap, ns.db.rangeIconPlateGap, ns.db.rangeHintBorder = 1, 1, "mark"
+			local you = ns.RangePixel(ns.RangeHintParts.holder:GetParent())
+			Both("gap 1 with a border", 1, math.floor(ns.RangeLineOut(you) / you + 0.5))
+		end },
 		-- Two spell icons under you: as big and clear of each other (a player's shot, 2026-12-28: the second a third smaller). And a
 		-- probe: a text hung on the game's own debuff row rides up when a debuff lands (Distance sat on the debuffs, same player).
 		{ key = "twoicons", title = "two spell icons under you, then a text riding on the target's debuffs", seconds = 25,
@@ -6054,7 +6131,8 @@ ns.TestKit.Define({
 				if not r:Verdict(second and second:IsVisible() and first:IsVisible(), ("%d%%: both icons up"):format(scale * 100)) then return end
 				local a, b, gap = first:GetWidth(), second:GetWidth(), second:GetLeft() - first:GetRight()
 				r:Verdict(math.abs(a - b) < 0.5, ("%d%%: as big, %.1f and %.1f"):format(scale * 100, a, b))
-				r:Verdict(gap > 1 and gap < 7, ("%d%%: %.1f between them"):format(scale * 100, gap))
+				gap = gap * first:GetEffectiveScale() * select(2, GetPhysicalScreenSize()) / 768
+				r:Verdict(math.abs(gap - 1) < 0.1, ("%d%%: %.2f pixels between them"):format(scale * 100, gap))
 				r:Shot(("two icons under you, %d%%"):format(scale * 100))
 			end
 			-- The ready flash (a player, 2026-12-28: "sometimes the icon flashes, sometimes it doesn't", and its sparks left on a red

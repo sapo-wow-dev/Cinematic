@@ -106,3 +106,29 @@ After run 2: on retail the marks sat a bar too high, on the next plate: the name
 - Now: lines are at least a pixel (ns.RangeLineOn; pinned for 720 to 2160 in rangehintstyle.lua), the page's end is 4, not 16, and
   offline asks for 10 to spare. The step measures both itself: the scroll range, the thinnest line.
 - Unknown: P31: both, in the game. Covers: iconpick alone.
+
+## Reevaluation before run 16
+- Broke: "even gaps (1.9 1.9)" passed in runs 13-15, and the user's shot has 4 pixels then 3, the icons 43, 43 and 44 wide. The step
+  measured units before the game rounds them to pixels. 3 units are 3.6 pixels there.
+- Now (the user's OK, existing players too): sizes, padding, borders and gaps are whole pixels (ns.RangePixel, ns.RangeWhole), 1 apart
+  by default, and a Gap slider on Position. Offline: range-gap-pixels, 324 cells of screens, scales, sides, gaps and looks, each edge
+  rounded; with the rounding or the gap put back as it was, it fails.
+- Unknown: P32: the gaps as drawn, 1 and 6, with a border and without, under you and on the nameplate. P33: Position with one more
+  line still fits, the slider saves.
+- Covers: icongaps alone, edges rounded to pixels as drawn. Not: retail (offline on both), the target frame (the same code).
+
+## Run 16 (q02ce, Forever, 2026-12-29): stopped, 5 pass, 1 error in the step
+- P33: Position fits, the slider at 6 saves 6.
+- P32, counted in the shots: under you five icons of 43 pixels each, 1 apart, then 6 apart; the nameplate's three, 1 apart, even.
+- The step measured a region on a nameplate, which the game refuses (nameplates-units.lua already had it: known.py before the step is
+  written, not at the queue). Its shots at 6 on the nameplate and with a border never came.
+- Seen in the shots: Position's small screen ignored the Gap, its own gaps 0 and 1. Fixed (whole pixels, the gap to the icons' size).
+
+## Reevaluation before run 17
+- Unknown: P34: 1 with a border under you, 6 and a border on the nameplate (from the shots). P35: the small screen follows the gap, even.
+- Covers: icongaps alone, nothing on the nameplate measured by the step.
+
+## Run 17 (q759e, Forever, 2026-12-29): 10 pass, 0 errors, all five shots opened
+- P34: counted in the shots: under you 1, 6, and 1 between two borders; the nameplate 1 and 6; every row even.
+- P35: the small screen follows the Gap (2 pixels at 6), even.
+- Not run: retail in game, the target frame in game, a border on the nameplate's icons (offline only).

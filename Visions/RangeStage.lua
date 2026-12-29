@@ -20,6 +20,7 @@ local WALK_TIME, PRESS_EVERY, CLICK_EVERY = 13, 2.2, 2.6
 local YOU_SCALE, PLATE_SCALE = 0.7, 0.8
 local FAMILIES = { "You", "Plate", "Frame" }
 local MARK_PX = { You = 24, Plate = 20, Frame = 18 }
+local GAME_PX = { You = 0.7, Plate = 0.77, Frame = 0.82 } -- (the game's icons to the picture's: its gaps)
 local ROOM = { Plate = 34, Frame = 22 } -- (over a bar or a portrait, up to the picture's top: bigger icons are drawn to fit it)
 -- (A thin line in the picture, which is drawn small: put on whole pixels, one side of a border was gone, run qc424.)
 local function Soft(line)
@@ -28,6 +29,7 @@ local function Soft(line)
 end
 local function MakeParts(holder)
 	local parts = ns.RangeHintMakeParts(holder)
+	parts.pixelsOf = holder:GetParent():GetParent() -- (its row's box, not an icon drawn smaller to fit)
 	for _, edge in ipairs(parts.edges or {}) do Soft(edge) end
 	return parts
 end
@@ -63,8 +65,9 @@ local function SpellIcon(parent, size)
 	local icon = CreateFrame("Frame", nil, parent)
 	icon:SetSize(size, size)
 	local edge = icon:CreateTexture(nil, "BACKGROUND")
-	edge:SetPoint("TOPLEFT", -1, 1)
-	edge:SetPoint("BOTTOMRIGHT", 1, -1)
+	local out = ns.RangeLineOut(ns.RangePixel(parent))
+	edge:SetPoint("TOPLEFT", -out, out)
+	edge:SetPoint("BOTTOMRIGHT", out, -out)
 	edge:SetColorTexture(0, 0, 0, 0.8)
 	icon.edge = edge
 	icon.art = icon:CreateTexture(nil, "ARTWORK")
@@ -187,6 +190,7 @@ function ns.MakeRangeStage(picture, how)
 	mark:SetAlpha(0)
 	stage.youBox, stage.youMark = boxes.You, mark -- (the tests)
 	local markParts, markInfo = MakeParts(mark), { why = "out of range" }
+	markParts.pixelsOf = youHost
 	local lookStamp, plain = 0, { plain = true }
 
 	-- (Its lines never thinner than a pixel, or one isn't drawn.)
@@ -470,6 +474,10 @@ function ns.MakeRangeStage(picture, how)
 			local box, keys = boxes[family], ns.RANGE_MARK_KEYS[family]
 			local base, words = MARK_PX[family], nil
 			local all, tall, any = 0, 0, false -- (how wide the row is, its tallest, one up)
+			local pixel, before = ns.RangePixel(box), nil
+			-- (The gap as small as the picture is, but there.)
+			local gap = tonumber(Setting(keys.gap)) or 1
+			if gap > 0 then gap = max(1, floor(gap * GAME_PX[family] + 0.5)) end
 			local markRow = family == "You" and lookOn.rangeLookSpell and ns.RangeLookHolder("rangeLookSpell")
 			local close = Setting(keys.close) -- (off: each keeps its place, up or not)
 			for i, slot in ipairs(ns.RANGE_SLOTS_OF[family]) do
@@ -478,11 +486,16 @@ function ns.MakeRangeStage(picture, how)
 				local want = isIcon and pl.show and 1 or 0
 				local wide, size = 0, 0
 				if isIcon then
-					wide, size = ns.RangeIconWide(slot, base)
+					local out
+					wide, size, out = ns.RangeIconWide(slot, base, pixel)
 					if want == 1 then any, tall = true, max(tall, wide) end
+					if want == 1 or not close then
+						if before then all = all + ns.RangeIconGap(gap, pixel, before, out) end
+						before = out
+					end
 					pl.along = want == 1 and all or nil
 					pl.wide = wide
-					if want == 1 or not close then all = all + wide + 3 end
+					if want == 1 or not close then all = all + wide end
 				end
 				if slot == markRow then
 					if pl.k ~= want then
@@ -586,16 +599,16 @@ function ns.MakeRangeStage(picture, how)
 				if not words and pl.used and pl.choice == "yards" and pl.show then words = pl end
 			end
 			if family == "You" and not markRow then mark:SetAlpha(0) end
-			all = any and max(0, all - 3) or 0
+			if not any then all = 0 end
 			-- (Under you: centered on the spot, the mark one of them. One going out stays where it was.)
 			if markRow and mark.along and pls[markRow].along then
-				local _, x = ns.RangeIconAt(nil, mark.along, mark.wide, all)
+				local _, x = ns.RangeIconAt(nil, mark.along, mark.wide, all, pixel)
 				mark:ClearAllPoints()
 				mark:SetPoint("CENTER", youHost, "CENTER", x, 0)
 			end
 			for _, icon in pairs(box.icons) do
 				if icon.k > 0 and icon.along and pls[icon.slot].along then
-					local point, x = ns.RangeIconAt(box.side, icon.along, icon.wide, all)
+					local point, x = ns.RangeIconAt(box.side, icon.along, icon.wide, all, pixel)
 					icon:ClearAllPoints()
 					icon:SetPoint(point, box, point, x, 0)
 				end
@@ -887,6 +900,13 @@ function ns.MakeRangeScreen(picture, how)
 		wipe(spells)
 		how.spells(spells)
 		local count = max(1, #spells)
+		-- (The gap as big to the icons as in the game, but there; whole pixels, so all are even.)
+		local pixel, keep = ns.RangePixel(row), (ns.db or ns.DEFAULTS)[ns.RANGE_MARK_KEYS.You.gap]
+		local gap, size = tonumber(keep) or 1, ns.RangeWhole(SIZE, pixel)
+		local _, real = ns.RangeIconWide("You", 24, pixel)
+		if gap > 0 then gap = max(1, floor(gap * size / max(1, real) + 0.5)) end
+		local step = size + (gap + 2 * floor(ns.RangeLineOut(pixel) / pixel + 0.5)) * pixel
+		local left = -ns.RangeWhole((count - 1) * step / 2, pixel)
 		for i = 1, count do
 			local icon = icons[i]
 			if not icon then
@@ -902,7 +922,8 @@ function ns.MakeRangeScreen(picture, how)
 			end
 			icon.edge:SetShown(spells[i] ~= nil)
 			icon.art:SetVertexColor(1, spells[i] and 1 or 0.82, spells[i] and 1 or 0)
-			icon:SetPoint("CENTER", row, "CENTER", (i - (count + 1) / 2) * (SIZE + 2), 0)
+			icon:SetSize(size, size)
+			icon:SetPoint("CENTER", row, "CENTER", left + (i - 1) * step, 0)
 			icon:Show()
 		end
 		for i = count + 1, #icons do icons[i]:Hide() end

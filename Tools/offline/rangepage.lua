@@ -608,6 +608,23 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		R.SetTab("Position")
 		buttons[1]:Click()
 		Check(Picked() == "You3" and not buttons[1].tick:IsShown() and Line("Close the gaps") ~= nil, "Position: the whole row's", Picked())
+		local gap = Line("Gap")
+		Check(gap and gap.slider:GetValue() == 1, "Gap: 1 pixel at first", gap and gap.slider:GetValue())
+		if gap then
+			local function Apart() -- (the small screen's icons: the gap shows there too, and all are even)
+				local at = {}
+				for _, icon in ipairs(R.screen.icons) do if icon:IsShown() then at[#at + 1] = select(4, icon:GetPoint(1)) end end
+				local step = at[2] and at[2] - at[1] or 0
+				for i = 3, #at do if math.abs(at[i] - at[i - 1] - step) > 0.01 then return "uneven" end end
+				return step
+			end
+			local small = Apart()
+			Slide(gap.slider, 7)
+			Check(type(small) == "number" and small > 0 and type(Apart()) == "number" and Apart() > small,
+				"Gap 7: the small screen's icons further apart, all even", tostring(small) .. " then " .. tostring(Apart()))
+			Check(db.rangeIconYouGap == 7 and db.rangeIconPlateGap == ns.DEFAULTS.rangeIconPlateGap, "Gap 7: this place's alone", db.rangeIconYouGap)
+			db.rangeIconYouGap = nil
+		end
 		R.SetTab("Look")
 		-- (A new icon looks as the picked one; Remove takes the picked alone.)
 		R.Pick("You2")

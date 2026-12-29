@@ -1546,13 +1546,18 @@ function ns.CreateRangePage(kit)
 		local getY, setY = Off("Y")
 		local offUp = Pixels(L["Up / down"], nil, 250, getY, setY, Marks)
 		offAcross.slider.noSettingId, offUp.slider.noSettingId = true, true -- (the open place's own setting)
-		-- (There with two icons or more in the place.)
-		spotCard:Line(L["Close the gaps"], { when = function()
-				if not OnPosition() then return false end
-				local count = 0
-				for _, slot in ipairs(Rows(view)) do if Look(slot) == "spell" then count = count + 1 end end
-				return count > 1
-			end, switch = { tip = L["Closes the gaps so the shown icons sit centered."],
+		-- (These two with two icons or more in the place.)
+		local function InRow()
+			if not OnPosition() then return false end
+			local count = 0
+			for _, slot in ipairs(Rows(view)) do if Look(slot) == "spell" then count = count + 1 end end
+			return count > 1
+		end
+		spotCard:Line(L["Gap"], { when = InRow, slider = { min = 0, max = 20, step = 1, fmt = "%d px",
+			get = function() local keys = ns.RANGE_MARK_KEYS[view] return keys and Saved(keys.gap) or 1 end,
+			set = function(value) if InRow() then DB()[ns.RANGE_MARK_KEYS[view].gap] = math.floor(value + 0.5) end end,
+			tip = L["Space between two icons."] } }).slider.noSettingId = true -- (the open place's own setting)
+		spotCard:Line(L["Close the gaps"], { when = InRow, switch = { tip = L["Closes the gaps so the shown icons sit centered."],
 				get = function() return InPlace() and ns.RANGE_MARK_KEYS[view] and Saved(ns.RANGE_MARK_KEYS[view].close) end,
 				set = function(value) DB()[ns.RANGE_MARK_KEYS[view].close] = value end } })
 		local foot = spotCard:Part(CreateFrame("Frame", nil, spotCard.frame))

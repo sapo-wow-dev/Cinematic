@@ -105,8 +105,8 @@ Matrix.Run({
 		local up = c.when ~= "hidden" and (c.first == "always" or c.when ~= "in")
 		local words = { up and "first up" or "first gone" }
 		if c.with ~= "distance" then
-			words[2] = "second at " .. (up and 19.5 or 0)
-			if up then words[1] = "first up at -19.5" end
+			words[2] = "second at " .. (up and 18 or 0) -- (1 apart, the row from a whole pixel: the user, 2026-12-29)
+			if up then words[1] = "first up at -19" end
 		end
 		if c.with ~= "icon" then words[#words + 1] = "distance at 0, " .. ((up or c.with == "both") and "under" or "level") end
 		return table.concat(words, ", ")
@@ -141,7 +141,7 @@ Matrix.Run({
 		return table.concat(out, " ") .. (over and " OVER EACH OTHER" or "")
 	end,
 	expect = function(c)
-		if c.when == "gone" then return "-14.5 14.5" end
+		if c.when == "gone" then return "-15 14" end -- (the row from a whole pixel)
 		local n = c.goes == "first" and 1 or c.goes == "middle" and 2 or 3
 		local out = {}
 		for i, x in ipairs({ -29, 0, 29 }) do out[i] = (c.when == "fading" and i == n and "fading " or "") .. x end
@@ -179,13 +179,76 @@ Matrix.Run({
 		return table.concat(out, ", ")
 	end,
 	expect = function(c)
-		local step = c.look == "panel" and 51 or 39
-		local places = c.up == "all" and { -step, 0, step } or c.close == "on" and { -step / 2, step / 2 }
+		local step = c.look == "panel" and 49 or c.look == "border" and 39 or 37 -- (1 apart, their lines clear of each other)
+		local left = math.floor(step / 2) -- (two: from a whole pixel)
+		if c.look == "border" then left = 19 end
+		local places = c.up == "all" and { -step, 0, step } or c.close == "on" and { left - step, left }
 			or c.up == "no-first" and { 0, step } or { -step, step }
 		for i, x in ipairs(places) do places[i] = ("%g"):format(x) .. (c.look == "border" and " border" or c.look == "panel" and " back" or "") end
 		return table.concat(places, ", ")
 	end,
 })
+
+-- The gaps in the screen's own pixels, rounded as the game draws (the user's shot, 2026-12-29: 3 units were 3.6 pixels, drawn 4
+-- then 3): every gap the setting's, plus the lines that stand out into it, on any screen and scale, whatever the sizes.
+do
+	local plainScale = wow.Methods.GetEffectiveScale
+	local wasScreen = _G.GetPhysicalScreenSize
+	Matrix.Run({
+		name = "range-gap-pixels", fixed = { client = client },
+		dims = { { "screen", { 768, 1080, 1440, 2160 } }, { "scale", { 0.64, 0.71, 1 } }, { "row", { "You", "above", "left" } },
+			{ "gap", { 0, 1, 6 } }, { "look", { "plain", "border", "panel" } } },
+		cell = function(c)
+			Clean()
+			_G.GetPhysicalScreenSize = function() return c.screen * 16 / 9, c.screen end
+			wow.Methods.GetEffectiveScale = function() return c.scale end
+			local family = c.row == "You" and "You" or "Plate"
+			local slots = { family, family .. "2", family .. "3" }
+			Rows(family, { { 116, "always" }, { 133, "always" }, { 2136, "always" } })
+			if family == "Plate" then db.rangeSpotPlate = c.row end
+			db["rangeIcon" .. family .. "Gap"] = c.gap
+			for i, slot in ipairs(slots) do
+				ns.SetRangeIconSetting({ slot }, "scale", ({ 1.05, 1.5, 2.35 })[i], false)
+				ns.SetRangeIconSetting({ slot }, "border", c.look == "border" and "mark" or "none", false)
+				ns.SetRangeIconSetting({ slot }, "back", c.look == "panel" and "panel" or "none", false)
+			end
+			Refresh()
+			All(false)
+			env.Target(true)
+			Run(1.5)
+			local px, box, edges = c.scale * c.screen / 768, ns.rangeMarkBoxes[family], {}
+			local anchor = family == "You" and at[box].to == "RIGHT" and size[env.RH.frame][1] / 2 or 0
+			for i = 1, 3 do
+				local icon = box.icons[i]
+				local parts = icon and icon.parts or family == "You" and i == 1 and ns.RangeHintParts
+				local mark = parts == ns.RangeHintParts
+				local x = mark and at[env.RH.mark].x or at[icon].x + anchor
+				local wide = parts and size[parts.holder][1] or size[icon][1]
+				edges[#edges + 1] = { (x - wide / 2) * px, (x + wide / 2) * px }
+			end
+			for _, slot in ipairs(slots) do db[ns.RANGE_ICON_LOOK_KEY[slot]] = nil end
+			db["rangeIcon" .. family .. "Gap"] = nil
+			_G.GetPhysicalScreenSize, wow.Methods.GetEffectiveScale = wasScreen, plainScale
+			local out, widths = {}, {}
+			for _, off in ipairs({ 0.13, 0.4, 0.61, 0.87 }) do -- (wherever the row itself falls on the pixels)
+				local function Round(v) return math.floor(v + off + 0.5) end
+				local w = {}
+				for i, edge in ipairs(edges) do w[i] = Round(edge[2]) - Round(edge[1]) end
+				widths[#widths + 1] = table.concat(w, " ") -- (an icon as wide wherever it falls: the shot's were 43, 43 and 44)
+				out[#out + 1] = ("%d %d"):format(Round(edges[2][1]) - Round(edges[1][2]), Round(edges[3][1]) - Round(edges[2][2]))
+			end
+			for i = 2, #out do
+				if out[i] ~= out[1] then return "UNEVEN: " .. table.concat(out, ", ") end
+				if widths[i] ~= widths[1] then return "ICONS DRAWN UNEVEN: " .. table.concat(widths, ", ") end
+			end
+			return out[1]
+		end,
+		expect = function(c)
+			local line = c.look == "border" and 2 * math.max(1, math.floor(c.scale * c.screen / 768 + 0.5)) or 0
+			return ("%d %d"):format(c.gap + line, c.gap + line)
+		end,
+	})
+end
 
 local function Lit(icon) return icon and icon.burst and icon.burst:IsShown() and true or false end
 Matrix.Run({

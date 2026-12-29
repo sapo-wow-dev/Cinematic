@@ -18,6 +18,7 @@ for _, family in ipairs(FAMILIES) do
 	end
 	-- (The ready glow; and Close the gaps, as the Cooldown Manager's: the shown icons together, centered. Off: each keeps its place.)
 	DEFAULTS["rangeIcon" .. family .. "Flash"], DEFAULTS["rangeIcon" .. family .. "Close"] = true, true
+	DEFAULTS["rangeIcon" .. family .. "Gap"] = 1 -- (between two icons, in the screen's pixels)
 	-- (Where they sit, by the bar or the portrait: a side, or "free", the user's own spot, that far from its middle.)
 	if family ~= "You" then
 		DEFAULTS["rangeSpot" .. family] = family == "Plate" and "above" or "right"
@@ -35,7 +36,7 @@ local KEYS = {} -- [family] = its settings' names, joined once
 for _, family in ipairs(FAMILIES) do
 	local icon, yards = "rangeIcon" .. family, "rangeYards" .. family
 	KEYS[family] = { size = family == "You" and "rangeHintScale" or icon .. "Size", red = family == "You" and "rangeHintRed" or icon .. "Red",
-		cooldown = family == "You" and "rangeHintCooldown" or icon .. "Cooldown", flash = icon .. "Flash", close = icon .. "Close",
+		cooldown = family == "You" and "rangeHintCooldown" or icon .. "Cooldown", flash = icon .. "Flash", close = icon .. "Close", gap = icon .. "Gap",
 		ySize = yards .. "Size", own = yards .. "Own",
 		r = yards .. "R", g = yards .. "G", b = yards .. "B", inOwn = yards .. "InOwn", inR = yards .. "InR", inG = yards .. "InG",
 		inB = yards .. "InB", spot = family ~= "You" and "rangeSpot" .. family or nil,
@@ -44,7 +45,7 @@ for _, family in ipairs(FAMILIES) do
 end
 ns.RANGE_MARK_KEYS = KEYS
 local PX = { You = 24, Plate = 26, Frame = 22 } -- (an icon at 100%)
-local GAP = 3
+local GAP = 3 -- (the words' off the icons)
 local RED = { 0.9, 0.12, 0.12 } -- (as an action button's out of range)
 
 local function Get(family, name) -- (an icon's own settings: ns.RangeIconSetting, Visions/RangeHint.lua)
@@ -68,11 +69,12 @@ function ns.RangeSpot(family)
 end
 -- How they stand on their side, the game's and the page's picture alike: away from the bar or the portrait. An icon's point
 -- on the box and how far across its middle goes (along: how wide what's before it is, gaps and all; wide: its own; all: the
--- whole row's); then the words' (all 0: no icon up; tall: the tallest).
+-- whole row's; pixel: one of the screen's, a middle row starts on a whole one); then the words' (all 0: no icon up; tall: the
+-- tallest).
 local ICON_POINT = { above = "BOTTOM", below = "TOP" }
-function ns.RangeIconAt(side, along, wide, all)
+function ns.RangeIconAt(side, along, wide, all, pixel)
 	local x = along + wide / 2
-	if side == "left" then x = x - all elseif side ~= "right" then x = x - all / 2 end
+	if side == "left" then x = x - all elseif side ~= "right" then x = x - ns.RangeWhole(all / 2, pixel) end
 	return ICON_POINT[side] or "CENTER", x
 end
 function ns.RangeWordsAt(side, all, tall)
@@ -84,12 +86,16 @@ function ns.RangeWordsAt(side, all, tall)
 	if up then return "TOP", 0, -tall / 2 - 4 end
 	return "CENTER", 0, 0
 end
--- An icon's room in its row: its size, and its background's edge round it.
-function ns.RangeIconWide(slot, px)
-	local size = px * math.max(0.3, tonumber(ns.RangeIconSetting(slot, "scale")) or 1)
-	if ns.RangeIconSetting(slot, "back") == "none" then return size, size end
-	return size + 2 * (tonumber(ns.RangeIconSetting(slot, "pad")) or 0), size
+-- An icon's room in its row: its size, and its background's edge round it; then how far a border stands out past that. All in
+-- whole pixels, as ns.RangeHintDraw draws them.
+function ns.RangeIconWide(slot, px, pixel)
+	local size = ns.RangeWhole(px * math.max(0.3, tonumber(ns.RangeIconSetting(slot, "scale")) or 1), pixel)
+	local back, lined = ns.RangeIconSetting(slot, "back"), ns.RangeIconSetting(slot, "border") ~= "none"
+	if back == "none" then return size, size, lined and ns.RangeLineOut(pixel) or 0 end
+	return size + 2 * ns.RangeWhole(tonumber(ns.RangeIconSetting(slot, "pad")) or 0, pixel), size, 0
 end
+-- The gap between two icons (gap: the setting's, in pixels): their borders keep clear of each other.
+function ns.RangeIconGap(gap, pixel, before, out) return math.max(0, math.floor((tonumber(gap) or 1) + 0.5)) * pixel + before + out end
 local spots = { Plate = {}, Frame = {} } -- (read with the settings; a change places the box again)
 
 -- What's picked: rows[family] = { spells = {slot...}, yards = {slot...} }, read at each settings change.
@@ -511,7 +517,7 @@ local lookStamp = 0 -- (one more at each settings change)
 local plain = { plain = true }
 local function DrawYou(icon, slot, px, spell, far, inside)
 	if icon.stamp == lookStamp and icon.spell == spell and icon.far == far and icon.inside == inside then return end
-	icon.stamp, icon.spell, icon.far, icon.inside = lookStamp, spell, far, inside
+	icon.stamp, icon.spell, icon.far, icon.inside = lookStamp, spell, far, inside -- (stamp nil: another pixel size, below)
 	plain.spell, plain.far, plain.inside, plain.slot, plain.px = spell, far, inside, slot, px
 	icon.wide = ns.RangeHintDraw(icon.parts, plain)
 	icon.holder:SetAlpha(tonumber(ns.RangeIconSetting(slot, "alpha")) or 1)
@@ -572,31 +578,34 @@ local function MarkHome()
 end
 -- One gap between any two, however big each is and whatever is round it. Under you: centered on the spot, Range Hint's own mark
 -- one of them. Gives how wide the row is and how tall its tallest, 0 with none up.
-local function Line(family, box, spells, side, close, markOn, fresh)
+local function Line(family, box, spells, side, close, markOn, fresh, pixel)
 	local you, markRow = family == "You", ns.RangeState.markRow
+	local gap = Get(family, "gap")
 	local all, tall, any_ = 0, 0, false
 	for pass = 1, 2 do
-		local along = 0
+		local along, before = 0, nil -- (before: how far the last one's border stands out)
 		for i, slot in ipairs(spells) do
 			local mark = you and slot == markRow
 			local icon = not mark and box.icons[i] or nil
 			local there = mark and markOn or icon and icon:IsShown()
 			if there or not close then
-				local wide = ns.RangeIconWide(slot, PX[family])
+				local wide, _, out = ns.RangeIconWide(slot, PX[family], pixel)
 				if pass == 1 and there then any_, tall = true, math.max(tall, wide) end
-				if mark and markOn then wide = ns.RangeState.wide or wide end -- (with its words)
+				if mark and markOn then wide = ns.RangeWhole(ns.RangeState.wide or wide, pixel) end -- (with its words)
+				if before then along = along + ns.RangeIconGap(gap, pixel, before, out) end
+				before = out
 				if pass == 2 and there then
-					local point, x = ns.RangeIconAt(side, along, wide, all)
+					local point, x = ns.RangeIconAt(side, along, wide, all, pixel)
 					if mark then GoTo(MARK, point, box, x, fresh or not MARK.up)
 					else
 						GoTo(icon, point, box, x, fresh or icon.new, side)
 						icon.new = nil
 					end
 				end
-				along = along + wide + GAP
+				along = along + wide
 			end
 		end
-		all = math.max(0, along - GAP)
+		all = along
 	end
 	if you then
 		MARK.up = markOn
@@ -634,7 +643,7 @@ local function DrawFamily(family, foe, here)
 	end
 	box:Show()
 	local places, state = ns.RangeState.places, ns.RangeState
-	local close = Get(family, "close")
+	local close, pixel = Get(family, "close"), ns.RangePixel(box)
 	local markOn = family == "You" and MarkUp()
 	-- (In a line, in the page's order, over the middle; those not up now leave no hole.)
 	for i, slot in ipairs(r.spells) do
@@ -648,12 +657,20 @@ local function DrawFamily(family, foe, here)
 		end
 		if icon then
 			if show then
-				local wide, size = ns.RangeIconWide(slot, PX[family])
+				local wide, size = ns.RangeIconWide(slot, PX[family], pixel)
 				if family ~= "You" then Dress(icon, ns.RangeIconFancy(slot) and true or false) end
 				local room = family ~= "You" and wide or size -- (by a side, its background stands off it too)
 				if icon.px ~= size or icon.room ~= room then
 					icon.px, icon.room = size, room
 					icon:SetSize(room, room)
+				end
+				if icon.pixel ~= pixel then
+					icon.pixel, icon.stamp = pixel, nil
+					if icon.edge then
+						local out = ns.RangeLineOut(pixel)
+						icon.edge:SetPoint("TOPLEFT", -out, out)
+						icon.edge:SetPoint("BOTTOMRIGHT", out, -out)
+					end
 				end
 				local red, cools = ns.RangeIconSetting(slot, "red"), ns.RangeIconSetting(slot, "cooldown")
 				-- (An attack pressed too far: its row has no answer of its own.)
@@ -701,7 +718,7 @@ local function DrawFamily(family, foe, here)
 	for i, icon in pairs(box.icons) do
 		if i > #r.spells then Put(icon, false, true) Glow(icon, false) end
 	end
-	local all, high = Line(family, box, r.spells, side, close, markOn, fresh)
+	local all, high = Line(family, box, r.spells, side, close, markOn, fresh, pixel)
 	-- (The distance: one line however many rows show it, in the first one's color.)
 	local line = box.words[1]
 	local from

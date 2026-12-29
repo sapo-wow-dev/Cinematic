@@ -1181,17 +1181,33 @@ ns.RangeMarkShape = MarkShape
 
 -- A line's thickness on a frame: one unit, or as many as one of the screen's pixels takes. (Thinner, it falls between two pixels and
 -- isn't drawn: a border side gone in the page's small picture, run q69cc.)
-local function LineOn(frame)
+-- (These on ns, not locals: this function is near Lua's 200.)
+function ns.RangeLineOn(frame)
 	local tall = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize())
 	local scale = frame:GetEffectiveScale()
 	if not tall or not Plain(scale) or not scale or scale <= 0 then return 1 end
 	return math.max(1, 1.02 * 768 / tall / scale)
 end
-ns.RangeLineOn = LineOn
+-- One of the screen's pixels in a frame's units (1 if it can't be read), and a length in whole ones. An icon, its padding, its
+-- border and the gap after it are whole: at 3.6 pixels a gap was drawn 4 wide, the next 3 (the user's shot, 2026-12-29).
+function ns.RangePixel(frame)
+	local tall = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize())
+	local scale = frame:GetEffectiveScale()
+	if not tall or not Plain(scale) or not scale or scale <= 0 then return 1 end
+	return 768 / tall / scale
+end
+function ns.RangeWhole(length, pixel) return math.floor(length / pixel + 0.5) * pixel end
+-- How far a border stands out round an icon with nothing behind it.
+function ns.RangeLineOut(pixel) return math.max(1, math.floor(1 / pixel + 0.5)) * pixel end
 -- The border's four lines, on the box or (nothing behind the icon) just outside it.
-local function PlaceLines(p)
-	local holder, line = p.holder, LineOn(p.holder)
-	local out = p.linesOut and line or 0
+function ns.RangePlaceLines(p)
+	local holder, line = p.holder, ns.RangeLineOn(p.holder)
+	local out = 0
+	if p.linesOut then
+		local pixel = ns.RangePixel(holder)
+		out = ns.RangeLineOut(pixel)
+		line = math.max(line, out + 0.02 * pixel) -- (a hair under the icon's edge: no seam)
+	end
 	for i, t in ipairs(p.edges) do
 		t:ClearAllPoints()
 		if i == 1 then t:SetPoint("TOPLEFT", holder, -out, out); t:SetPoint("TOPRIGHT", holder, out, out); t:SetHeight(line)
@@ -1200,7 +1216,6 @@ local function PlaceLines(p)
 		else t:SetPoint("TOPRIGHT", holder, out, out); t:SetPoint("BOTTOMRIGHT", holder, out, -out); t:SetWidth(line) end
 	end
 end
-ns.RangePlaceLines = PlaceLines
 
 -- Lays the parts out: info = { spell, why, name (a sample's), slot (whose
 -- icon: its own look), px (its size at 100%, 24 if not said) }. Gives the
@@ -1211,7 +1226,8 @@ function ns.RangeHintDraw(p, info)
 	local look = info.slot and ns.RangeIconLook(info.slot) or look -- luacheck: ignore 431 (an icon's own over the place's)
 	local r, g, b = MarkColor(spell, info.inside, info.slot)
 	local shape = info.plain and "icon" or MarkShape() -- (plain: one of Under you's further icons, no words)
-	local size = (info.px or BASE) * (tonumber(look.rangeHintScale) or 1)
+	local pixel = ns.RangePixel(p.pixelsOf or p.holder)
+	local size = ns.RangeWhole((info.px or BASE) * (tonumber(look.rangeHintScale) or 1), pixel)
 	-- The shape.
 	local hasShape = shape ~= "none"
 	if shape == "icon" then
@@ -1289,7 +1305,7 @@ function ns.RangeHintDraw(p, info)
 		w, h = math.max(sw, tw), sh + gap + th
 	end
 	local back = look.rangeHintBack
-	local pad = back ~= "none" and (tonumber(look.rangeHintPad) or 0) or 0
+	local pad = back ~= "none" and ns.RangeWhole(tonumber(look.rangeHintPad) or 0, pixel) or 0
 	local W, H = math.max(1, w + 2 * pad), math.max(1, h + 2 * pad)
 	local holder = p.holder
 	p.shape:ClearAllPoints()
@@ -1361,14 +1377,15 @@ function ns.RangeHintDraw(p, info)
 			ring:SetPoint("CENTER", p.shape, "CENTER")
 			p.ring = ring
 		end
-		ring:SetSize(size + 2, size + 2)
+		local out = ns.RangeLineOut(pixel)
+		ring:SetSize(size + 2 * out, size + 2 * out)
 		ring:SetTexture(ROUND_LINE[math.max(1, math.min(10, math.floor(LINE_OF / (size + 2) + 0.5)))]) -- (a line one pixel thick)
 		if border == "mark" then ring:SetVertexColor(r, g, b, 1) else ring:SetVertexColor(0, 0, 0, 0.9) end
 	end
 	if p.ring then p.ring:SetShown(ringed) end
 	-- (Nothing behind it: just outside, or the icon covered the line; the user, 2026-12-29.)
 	p.linesOut = back == "none" and hasShape
-	if lined then PlaceLines(p) end
+	if lined then ns.RangePlaceLines(p) end
 	for _, t in ipairs(p.edges) do
 		t:SetShown(lined)
 		if lined then
@@ -1389,6 +1406,7 @@ mark:SetSize(140, 40)
 mark:SetAlpha(0)
 local alpha = 0 -- (the mark's fade, 0-1, kept here: no reading it back each frame)
 local parts = ns.RangeHintMakeParts(mark)
+parts.pixelsOf = frame -- (not the mark: it grows as it comes in)
 ns.RangeHintParts = parts -- (its cooldown: Visions/RangeMarks.lua)
 local label = parts.text
 
