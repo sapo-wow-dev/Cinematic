@@ -228,6 +228,28 @@ local function Glow(icon, on)
 	icon.burst:Show()
 	icon.burst.group:Play()
 end
+-- When it plays, every icon by this one rule (the first had a copy of its own): the same spell on the same enemy went from out
+-- of range to in, on an icon that shows in range by its When. One up only out of range glowed by chance, when it was still up
+-- its least time as you came in (the user, 2026-12-29: "sometimes the icons glow when i walk out of range"). An empty answer
+-- between is no answer. Asked once a draw for every row, drawn or not: a row hidden as you came in doesn't glow later.
+local GLOWS = { always = true, ["in"] = true, arrive = true }
+function ns.RangeIconGlows(when) return GLOWS[when] or false end
+local wasIn, wasSpell, came = {}, {}, {} -- [row] = its last answer about this enemy, the spell it was for, just came in
+local function Arrivals()
+	local places = ns.RangeState.places
+	for _, family in ipairs(FAMILIES) do
+		for _, slot in ipairs(rows[family].spells) do
+			local pl = places[slot]
+			came[slot] = pl.reaches == true and wasIn[slot] == false and wasSpell[slot] == pl.spell
+			if pl.reaches ~= nil then wasIn[slot], wasSpell[slot] = pl.reaches, pl.spell end
+		end
+	end
+end
+local function ReadyGlow(icon, slot, up) -- (icon: what it's drawn on; up: it shows now)
+	local pl = ns.RangeState.places[slot]
+	if not (up and GLOWS[pl.when] and ns.RangeIconSetting(slot, "flash")) or pl.reaches == false then Glow(icon, false)
+	elseif came[slot] then Glow(icon, true) end
+end
 -- (Drawn by Range Hint's own code, as Under you's first icon: its border, background, opacity, tint, round and glow. A player,
 -- 2026-12-29: only the first had them. The nameplate's and the target frame's too, once one has a look past the plain icon.)
 local function Dressed(icon)
@@ -321,7 +343,7 @@ local function BoxOf(family)
 	box:SetSize(1, 1)
 	box:EnableMouse(false)
 	box:Hide()
-	box.icons, box.words, box.was = {}, {}, {} -- (was: [row] = its last answer about this target)
+	box.icons, box.words = {}, {}
 	boxes[family] = box
 	if family == "Frame" then box:SetFrameLevel(parent:GetFrameLevel() + 20) end -- (over the portrait, set on it)
 	return box
@@ -709,14 +731,8 @@ local function DrawFamily(family, foe, here)
 			if show and not icon:IsShown() then icon.new = true end
 			Put(icon, show)
 			if icon:IsShown() then icon.at = i end -- (one fading out keeps its place till it's gone: the others slid over it)
-			local flash = ns.RangeIconSetting(slot, "flash")
-			-- (Come into range: the ready glow. A new target: never.)
-			if show and flash and pl.reaches == true and box.was[slot] == false then Glow(icon, true) end
-			if not show or not flash or pl.reaches == false then Glow(icon, false) end
+			ReadyGlow(icon, slot, show)
 		end
-		-- (An empty answer on the way in: still out before it, so it flashes. Kept by its row: an icon first made as it comes into
-		-- range had no answer before, and no flash.)
-		if pl.reaches ~= nil then box.was[slot] = pl.reaches end
 	end
 	for i, icon in pairs(box.icons) do
 		if i > #r.spells then Put(icon, false, true) Glow(icon, false) end
@@ -786,22 +802,16 @@ end
 -- Its ready glow, as the other icons' (it had none, so some icons flashed and the first never did, 2026-12-28). On a frame over
 -- its picture, made at its first; faded with it.
 local markGlow
-local markWas
 local function MarkGlow(here)
 	local state, parts = ns.RangeState, ns.RangeHintParts
-	local on = here and #rows.You.spells > 0 and state.out and state.spell and state.foe and parts and ns.RangeVisionHere(state.markRow)
-		and ns.RangeIconSetting(state.markRow, "flash")
-	if on and state.reaches == true and markWas == false then
-		if not markGlow then
-			markGlow = CreateFrame("Frame", nil, parts.holder)
-			markGlow:SetAllPoints(parts.shape)
-			markGlow:EnableMouse(false)
-		end
-		Glow(markGlow, true)
-	elseif markGlow and (not on or state.reaches == false) then
-		Glow(markGlow, false)
+	local slot = state.markRow
+	local up = here and parts and rows.You.spells[1] == slot and state.out and state.spell and state.foe and ns.RangeVisionHere(slot) and true or false
+	if up and came[slot] and not markGlow then
+		markGlow = CreateFrame("Frame", nil, parts.holder)
+		markGlow:SetAllPoints(parts.shape)
+		markGlow:EnableMouse(false)
 	end
-	if state.reaches ~= nil then markWas = state.reaches end
+	if markGlow then ReadyGlow(markGlow, slot, up) end
 end
 
 local events = CreateFrame("Frame")
@@ -821,6 +831,7 @@ function Draw()
 	local frame = _G.CinematicRangeHint
 	local here = frame ~= nil and frame:IsVisible() -- (CineMode's own row for all of Range Vision)
 	if anyYards and state.foe and not distance then distance = Y.Words(Y.Bracket()) end
+	Arrivals()
 	DrawFamily("You", state.foe, here)
 	MarkCooldown()
 	MarkGlow(here)
@@ -869,13 +880,12 @@ function ns.RangeMarksTick()
 end
 function ns.RangeMarksNewTarget()
 	distance = nil
-	markWas = nil
+	wipe(wasIn)
 	if markGlow then Glow(markGlow, false) end
 	for _, family in ipairs(FAMILIES) do
 		local box = boxes[family]
 		if box then
 			box.plate = nil
-			wipe(box.was)
 			for _, icon in pairs(box.icons) do Glow(icon, false) end
 		end
 	end

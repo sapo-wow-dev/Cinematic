@@ -273,7 +273,7 @@ Matrix.Run({
 		end
 		return any and "flash" or "no flash"
 	end,
-	pins = { { "", "flash" }, { "when=leave", "no flash" }, { "target=new-in-range", "no flash" } },
+	pins = { { "", "flash" }, { "when=leave", "no flash" }, { "when=out", "no flash" }, { "target=new-in-range", "no flash" } },
 })
 
 Matrix.Run({

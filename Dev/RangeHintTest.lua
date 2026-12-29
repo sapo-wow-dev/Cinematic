@@ -6026,6 +6026,54 @@ ns.TestKit.Define({
 			RH.Fake(nil)
 			ns.RangeHintRefresh()
 		end },
+		-- The ready glow by its one rule (the user, 2026-12-29: "sometimes the icons glow when i walk out of range"): the answer faked,
+		-- nobody walks. The first and third show in range, the second only out of it. In long after, just after, and at the edge.
+		{ key = "iconglow", title = "which icons glow", seconds = 25, needs = "an enemy you can target", run = function(r)
+			local RH = ns.RangeHint
+			if not (ns.rangeMarkBoxes and RH and ns.RangeIconGlows) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			for slot, when in pairs({ You = "always", You2 = "out", You3 = "arrive" }) do
+				if slot ~= "You" then r:Set("rangeCopy" .. slot, true) end
+				r:Set("rangeLook" .. slot, "spell") r:Set("rangePlaceWhen" .. slot, when) r:Set(ns.RangeHintSpellKey(slot), "auto")
+				r:Set(ns.RANGE_KEEP_KEY[slot], 1.5)
+			end
+			r:Set("rangeIconYouFlash", true)
+			r:Set(ns.RANGE_OFF_KEY.You, false)
+			local function Ready() return UnitExists("target") and not ns.RangeTargetWhyNot() end
+			r:WaitFor("Target an enemy, no attack yet", { handsOff = Ready() or nil, check = Ready })
+			local function Lit(i)
+				local box = ns.rangeMarkBoxes.You
+				local icon = i == 1 and ns.RangeMarkGlow() or i > 1 and box and box.icons[i]
+				return icon and icon.burst and (icon.burst:IsVisible() or icon.loop:IsVisible()) and true or false
+			end
+			-- (Each icon that glowed at any frame of the wait.)
+			local function Watch(seconds, shot)
+				local got, till = { false, false, false }, GetTime() + seconds
+				while GetTime() < till do
+					for i = 1, 3 do got[i] = got[i] or Lit(i) end
+					if shot and got[1] then r:Sleep(0.15) r:Shot(shot) shot = nil end
+					r:Sleep(0.03)
+				end
+				return ("%s %s %s"):format(tostring(got[1]), tostring(got[2]), tostring(got[3]))
+			end
+			RH.Fake(false)
+			ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			r:Sleep(3)
+			RH.Fake(true)
+			local got = Watch(0.8, "in after 3 s out: the first and the third glow")
+			r:Verdict(got == "true false true", "in after 3 s out, glows (Always, Out of range, Coming into range): " .. got)
+			r:Sleep(2)
+			RH.Fake(false)
+			got = Watch(0.7)
+			r:Verdict(got == "false false false", "walking out: " .. got)
+			RH.Fake(true)
+			got = Watch(0.5, "back in at once: the second still up, no glow on it")
+			r:Verdict(got == "true false true", "back in 0.7 s later, the second still up: " .. got)
+			RH.Fake(nil)
+			ns.RangeHintRefresh()
+		end },
 		-- The target dropped: the first icon leaves with the others (the user, 2026-12-29: on Esc or another target it lingered).
 		{ key = "iconsleave", title = "the icons leave together", seconds = 12, needs = "an enemy too far for your spells", run = function(r)
 			if not (ns.rangeMarkBoxes and ns.RangeHintParts and ns.RangeMarkBeside) then return r:Skip("Range Vision not loaded") end

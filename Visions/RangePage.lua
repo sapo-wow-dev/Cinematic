@@ -995,10 +995,13 @@ function ns.CreateRangePage(kit)
 			{ "pill", L["Shadow"], L["A soft dark shape behind it."] } })
 		-- What the icon shows, each on or off by a click.
 		local shows = card:Line(L["Shows"], { at = true, when = Icons, value = function()
-			for _, name in ipairs({ "cooldown", "red", "flash" }) do if Icons() and select(2, Icon(name)) then return L["Mixed"] end end
+			for _, chip in ipairs(card.shows and card.shows.chips or {}) do
+				if Icons() and chip.Fits() and select(2, chip.Get()) then return L["Mixed"] end
+			end
 			return ""
 		end })
 		shows.chips = {}
+		card.shows = shows
 		for i, each in ipairs({ { "cooldown", L["Cooldown"], L["The spell's cooldown on the icon."], "rangeHintCooldown" },
 			{ "red", L["Red when far"], L["The icon turns red while your target is out of range, as your action bars' do."], "rangeHintRed" },
 			{ "flash", L["Flash in range"], L["The icon glows for a moment as your target comes into range."], "rangeIconYouFlash" } }) do
@@ -1012,6 +1015,12 @@ function ns.CreateRangePage(kit)
 			kit.Tooltip(chip, each[3])
 			chip.settingKey, chip.searchLabel, chip.searchEdges = each[4], each[2], shows.edges
 			function chip.Get() return Icon(name) end
+			-- (The glow: only with an icon picked that shows in range. The rest never glow, Visions/RangeMarks.lua.)
+			function chip.Fits()
+				if name ~= "flash" then return true end
+				for _, slot in ipairs(picks) do if ns.RangeIconGlows(Saved("rangePlaceWhen" .. slot)) then return true end end
+				return false
+			end
 			function chip:Refresh()
 				if not Icons() then return end
 				local on, mixed = Icon(name)
@@ -1032,10 +1041,13 @@ function ns.CreateRangePage(kit)
 			local x, y = AT, 0
 			for _, chip in ipairs(shows.chips) do
 				chip:Refresh()
-				if x > AT and x + chip:GetWidth() > INNER - 70 then x, y = AT, y + 28 end
-				chip:ClearAllPoints()
-				chip:SetPoint("TOPLEFT", x, -6 - y)
-				x = x + chip:GetWidth() + 6
+				chip:SetShown(chip.Fits())
+				if chip:IsShown() then
+					if x > AT and x + chip:GetWidth() > INNER - 70 then x, y = AT, y + 28 end
+					chip:ClearAllPoints()
+					chip:SetPoint("TOPLEFT", x, -6 - y)
+					x = x + chip:GetWidth() + 6
+				end
 			end
 			return 36 + y
 		end

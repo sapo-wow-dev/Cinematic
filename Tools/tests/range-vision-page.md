@@ -144,3 +144,17 @@ After run 2: on retail the marks sat a bar too high, on the next plate: the name
 ## Run 18 (qf8db, Forever, 2026-12-29): 1 pass, 0 errors
 - P36: on Esc the first icon and the others were gone in the same frame (0.00 s and 0.00 s).
 - Offline only: a death, another target in range, retail.
+
+## Reevaluation before run 19
+- The user, 2026-12-29: "sometimes the icons glow when i walk out of range somtimes they dont". Their log: in after 24 s out, hidden,
+  no glow; in 0.3 s after the icons came up, kept up by their least time, a glow. Card: Tools/audits/2026-12-29-range-glow.md.
+- Now one rule: the same spell, the same enemy, out to in, an icon that shows in range. Offline: range-glow, 159 cells a client, only
+  the 18 declared changed.
+- Unknown: P37: in the game, Always and Coming into range glow each time, Out of range never, also when still up; none going out.
+- Covers: iconglow alone, the answer faked, one enemy targeted, no walking. Not: retail, the nameplate's (offline).
+
+## Run 19 (q8d85, Forever, 2026-12-29): 3 pass, 0 errors
+- P37: in after 3 s out: Always and Coming into range glowed, Out of range did not; none going out; the same back in 0.7 s later.
+- The two shots came as the glow ended (a shot waits its turn): the first icon lit, another fading. The watch each 0.03 s is the proof.
+  The step did not check that the second icon was still up the second time (offline does). Next time: a shot first, or none.
+- Offline only: another spell, the nameplate's, retail.

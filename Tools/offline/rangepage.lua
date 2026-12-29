@@ -569,6 +569,21 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		local was = Snap()
 		kit.Refresh() P.Layout() kit.Refresh()
 		Check(#Changed(was) == 0, "Mixed shown changes nothing", table.concat(Changed(was), " "))
+		-- (Flash in range: on the page only with an icon picked that shows in range; the rest never glow.)
+		do
+			local chip, was = R.shows.chips[3], {}
+			local list = R.Picks()
+			for _, slot in ipairs(list) do was[slot] = db["rangePlaceWhen" .. slot] end
+			for _, when in ipairs(ns.RANGE_WHEN) do
+				for _, slot in ipairs(list) do db["rangePlaceWhen" .. slot] = when end
+				kit.Refresh() P.Layout() kit.Refresh()
+				local glows = when == "always" or when == "in" or when == "arrive"
+				Check(chip:IsShown() == glows, "When " .. when .. ": Flash in range " .. (glows and "there" or "not there"))
+				Check(R.shows.chips[1]:IsShown() and R.shows.chips[2]:IsShown(), "When " .. when .. ": Cooldown and Red when far there")
+			end
+			for _, slot in ipairs(list) do db["rangePlaceWhen" .. slot] = was[slot] end
+			kit.Refresh() P.Layout() kit.Refresh()
+		end
 		local cooldown = R.shows.chips[1]
 		local before = Set("You3", "cooldown") and true or false
 		ns.SetRangeIconSetting({ "You2" }, "cooldown", not before, false)
