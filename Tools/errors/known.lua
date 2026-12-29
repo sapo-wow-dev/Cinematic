@@ -2175,4 +2175,28 @@ Interface/AddOns/CinematicDev/Options.lua:1454: attempt to call a nil value]],
 [C]: in function 'GetEffectiveAlpha']],
     source = "test queue q65c2, Forever, 2026-12-28 10:35:21",
   },
+  {
+    id = "name-settings-written-in-fight",
+    status = "fixed",
+    title = "Retail: the Options search box or Nameplates page opened in a fight in CineMode, a row of blocked actions (Core.lua, the page's Sync)",
+    match = { all = { "[C]: ?", "in function 'SetCVar'", "CvarUtil.lua]:13" }, none = { "InputDeviceInterfaceStyle", "QuestGlow.lua" } },
+    why = {
+      call = "SetCVar on a UnitName* setting in a fight: the write takes, and the game blocks a row of its own calls inside it, named after us (UNKNOWN())",
+      caller = "Park and Unpark in Core.lua (the game's Nameplates page or search open: yours in place, then ours again)",
+      path = "CineMode on, in a fight, a click into the Options search box -> Sync -> each held name setting written, again as it closes -> 45 blocked in 4 s",
+      rule = "retail.cvar.unitname-fight-blocked: on Retail these aren't flagged secure, yet each write in a fight sets off blocked actions",
+      pattern = "taking the game's secure flag (FightStops) as the whole answer to whether a setting can be written in a fight",
+    },
+    dont = "Don't write a UnitName* setting in a fight on Retail: ask ns.CVarFightWaits, and do it at PLAYER_REGEN_ENABLED. (ns.CVarFightStops only says whether the write takes: for a logout's give-back.)",
+    fix = "2026-12-29: Sync and WriteBackCine ask ns.CVarFightWaits, the names go back once the fight is over. Tools/offline/panelresetmatrix.lua retail (41 such writes before, 0 after)",
+    engine = { "retail.cvar.unitname-fight-blocked", "forever.cvar.secure-flag" },
+    seen = { "2026-12-29" },
+    example = [[blocked: CinematicDev: UNKNOWN() (in combat)
+      [C]: ?
+      [C]: ?
+      [C]: ?
+      [C]: in function 'SetCVar'
+      [Blizzard_SharedXMLBase/CvarUtil.lua]:13: in function <Blizzard_SharedXMLBase/CvarUtil.lua:9>]],
+    source = "the user, Retail, 2026-12-29 13:26:10; in v2.1.77 since abee065c (the search), the page's own since 2026-12-12",
+  },
 }

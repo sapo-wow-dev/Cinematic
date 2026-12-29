@@ -4470,6 +4470,13 @@ do
 		end
 		return secure[cvar]
 	end
+	-- One to leave till the fight's end: those, and on Retail the UnitName ones.
+	-- They aren't flagged and the write takes, but each also sets off a row of
+	-- blocked actions named after us (rule retail.cvar.unitname-fight-blocked).
+	-- Not for a logout's give-back: there the value counts, not the noise.
+	function ns.CVarFightWaits(cvar)
+		return FightStops(cvar) or ns.isRetail and InCombatLockdown() and cvar:find("^UnitName") ~= nil or false
+	end
 end
 
 -- A nameplate setting CineMode needs on (a cineHold set's), changed by
@@ -4596,7 +4603,7 @@ local function CineHoldChanged(key, held, now)
 	local back = not SameValue(now, held.value)
 	overridden[key] = back and "cine" or nil
 	ns.Log("cvar", ("%s changed to %s outside the addon in CineMode (by %s): %s%s"):format(held.name, tostring(now), who,
-		not back and "ours already" or FightStops(held.name) and "ours back after the fight" or "ours goes back",
+		not back and "ours already" or ns.CVarFightWaits(held.name) and "ours back after the fight" or "ours goes back",
 		plateKey and ", yours turned over" or yours and ", yours is this once CineMode ends" or ""))
 	if back then BackSoon() end
 end
@@ -4874,7 +4881,7 @@ end
 -- (Those CineMode needs on, "cine": only the ones the game flags, FightStops.
 -- One written in a fight that didn't take waits for its end too.)
 local function WriteBackCine(key, held)
-	if FightStops(held.name) or (held.fightNo and InCombatLockdown()) then return end
+	if ns.CVarFightWaits(held.name) or (held.fightNo and InCombatLockdown()) then return end
 	held.seen, held.fightNo = nil, nil
 	if SameValue(GetCVar(held.name), held.value) then
 		overridden[key] = nil
@@ -4994,7 +5001,7 @@ do
 		for _, key in ipairs(keys) do
 			local held = heldCVars[key]
 			if held then
-				local ok = not FightStops(held.name)
+				local ok = not ns.CVarFightWaits(held.name)
 				if ok then
 					if pageOpen then ok = Park(held) else ok = Unpark(key, held) end
 				end

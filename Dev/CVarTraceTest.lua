@@ -69,6 +69,12 @@
 --     closes (by code), what you set yours as CineMode ends. Its shot: the
 --     boxes and the NPC Names list match the log's "yours" line.
 --   9 optionssearch (B230, 2026-12-27): the same as 7, the settings found with the Options window's search box.
+--   10 fightwrites (2026-12-29, 45 blocked lines on Retail from the search box in
+--     a fight): with Cinematic paused, every nameplateShow* and UnitName* on/off
+--     setting changed and put back in a fight, one at a time, the Nameplates
+--     page's first. One line each: the game's secure flag, how often it was
+--     blocked, what it reads, and which other settings moved with it. You hit a
+--     training dummy; about 15 s.
 -- Your own values and CineMode put back at the end (or at the next login if
 -- the run was cut off: the kit's putBack).
 local _, ns = ...
@@ -103,8 +109,10 @@ end
 
 -- Every game setting's name (C_Console's list), or nil where there's none.
 local function AllCVars()
-	if not (C_Console and C_Console.GetAllCommands) then return nil end
-	local ok, list = pcall(C_Console.GetAllCommands)
+	-- (Retail has the old name only: rule retail.console.c-console-getallcommands-nil.)
+	local all = C_Console and C_Console.GetAllCommands or _G.ConsoleGetAllCommands
+	if not all then return nil end
+	local ok, list = pcall(all)
 	if not ok or type(list) ~= "table" then return nil end
 	local cvarType = Enum and Enum.ConsoleCommandType and Enum.ConsoleCommandType.Cvar or 0
 	local names = {}
@@ -1159,10 +1167,135 @@ local function KeysSay(r)
 		tostring(GetCVar(ENEMIES)), tostring(e), tostring(Yours(FRIENDS)), tostring(f)))
 end
 
+-- Which settings a fight blocks as they change (step 10).
+local FIGHT_PAGE = { "nameplateShowAll", "nameplateShowEnemies", "nameplateShowEnemyMinions", "nameplateShowEnemyMinus",
+	"nameplateShowFriendlyPlayers", "nameplateShowFriendlyPlayerMinions", "nameplateShowOnlyNameForFriendlyPlayerUnits",
+	"nameplateShowFriendlyNPCs", "nameplateShowOffscreen", "UnitNameOwn", "UnitNameNPC", "UnitNameHostleNPC",
+	"UnitNameInteractiveNPC", "UnitNameFriendlySpecialNPCName", "UnitNameNonCombatCreatureName",
+	"UnitNameFriendlyPlayerName", "UnitNameFriendlyMinionName", "UnitNameEnemyPlayerName", "UnitNameEnemyMinionName" }
+-- The snapshot's settings that read something else now, written back. Returns how many still differ.
+local function FightWritesBack(before)
+	local left = 0
+	for cvar, value in tostring(before):gmatch("([%w_]+)=([^;]*);") do
+		if GetCVar(cvar) ~= value and not (ns.IsCVarHeld and ns.IsCVarHeld(cvar)) then
+			pcall(SetCVar, cvar, value)
+			if GetCVar(cvar) ~= value then left = left + 1 end
+		end
+	end
+	return left
+end
+local function FightWrites(r)
+	if not ns.TestSteps.Need(r, "outOfFight") then return r:Skip("still in a fight") end
+	if ns.Suspend and not ns.IsSuspended() then
+		r:Keep("fightPaused", true)
+		ns.suspendQuiet = true
+		ns.Suspend("which settings a fight blocks: paused so it holds none")
+		ns.suspendQuiet = nil
+	end
+	r:Sleep(1)
+	local list, seen = {}, {}
+	local function Add(cvar)
+		local ok, value = pcall(GetCVar, cvar)
+		if ok and (value == "0" or value == "1") and not seen[cvar:lower()] then
+			seen[cvar:lower()] = true
+			list[#list + 1] = { name = cvar, value = value }
+		end
+	end
+	for _, cvar in ipairs(FIGHT_PAGE) do Add(cvar) end
+	local onPage = #list
+	for _, cvar in ipairs(AllCVars() or {}) do
+		local low = cvar:lower()
+		if low:find("^nameplateshow") or low:find("^unitname") then Add(cvar) end
+	end
+	local parts = {}
+	for _, each in ipairs(list) do parts[#parts + 1] = each.name .. "=" .. each.value .. ";" end
+	local before = table.concat(parts)
+	r:Keep("fightBefore", before)
+	r:Log(("%d settings, the first %d on the Nameplates page"):format(#list, onPage))
+	-- What happens inside a write, in order.
+	local heard = {}
+	local ears = CreateFrame("Frame")
+	for _, event in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "CVAR_UPDATE" }) do ears:RegisterEvent(event) end
+	ears:SetScript("OnEvent", function(_, event, a, b)
+		if event == "CVAR_UPDATE" then
+			heard[#heard + 1] = tostring(a)
+		else
+			heard[#heard + 1] = "BLOCKED"
+			heard.blocked = heard.blocked + 1
+			heard.by = tostring(a) .. " " .. tostring(b)
+		end
+	end)
+	local function Write(cvar, value)
+		heard = { blocked = 0 }
+		local ok, err = pcall(SetCVar, cvar, value)
+		local inside = heard.blocked
+		r:Sleep(0.05) -- (one told of a frame later)
+		local moved = {}
+		for _, each in ipairs(list) do
+			local now = GetCVar(each.name)
+			if each.name ~= cvar and now ~= each.value then moved[#moved + 1] = each.name .. "=" .. tostring(now) end
+		end
+		return heard.blocked, ("blocked %d (%d at once)%s, reads %s, order: %s, others now not as before: %s"):format(heard.blocked,
+			inside, ok and "" or " error " .. tostring(err), tostring(GetCVar(cvar)), #heard > 0 and table.concat(heard, " ") or "-",
+			#moved > 0 and table.concat(moved, " ") or "none")
+	end
+	local flags = C_CVar and C_CVar.GetCVarInfo
+	local blocked, free, done, by = {}, 0, 0, nil
+	for i, each in ipairs(list) do
+		if not InCombatLockdown() and not ns.TestSteps.Need(r, "fight", {
+			ask = "Hit a training dummy and keep hitting it, about 15 s. It goes on by itself." }) then break end
+		local ok, flag = false, nil
+		if flags then ok, flag = pcall(function() return (select(6, flags(each.name))) end) end
+		local same = Write(each.name, each.value)
+		local there, thereLine = Write(each.name, each.value == "1" and "0" or "1")
+		by = heard.by or by
+		local back, backLine = Write(each.name, each.value)
+		local inFight = InCombatLockdown()
+		r:Log(("fightwrite|%s|%s|secure %s|in fight %s|same value: blocked %d"):format(each.name, i <= onPage and "page" or "other",
+			ok and tostring(flag) or "?", tostring(inFight), same))
+		r:Log(("  %s -> %s: %s"):format(each.value, each.value == "1" and "0" or "1", thereLine))
+		r:Log("  and back: " .. backLine)
+		if inFight then
+			done = done + 1
+			if same + there + back > 0 then
+				blocked[#blocked + 1] = each.name .. (flag and " (secure)" or " (NOT secure)")
+			else
+				free = free + 1
+			end
+		end
+	end
+	ears:UnregisterAllEvents()
+	r:Log(("blocked in a fight, %d of %d (named %s): %s"):format(#blocked, done, tostring(by),
+		#blocked > 0 and table.concat(blocked, ", ") or "none"))
+	r:Verdict(done == #list, ("%d of %d settings answered in a fight, %d of them free"):format(done, #list, free))
+	if not ns.TestSteps.Need(r, "outOfFight", { ask = "Done with the fight: step away from the dummy.", handsOff = false }) then return end
+	r:Verdict(FightWritesBack(before) == 0, "every setting as it was, after the fight")
+end
+
 -- Your options and CineMode as they were (the end, or a cut-off run at login).
 local function PutBack(extra)
 	local said = {}
 	KeyRelease()
+	if extra and extra.fightBefore and extra.fightBefore ~= "<nil>" then
+		local before = extra.fightBefore
+		if InCombatLockdown() then -- (stopped in the fight: once it's over)
+			local later = CreateFrame("Frame")
+			later:RegisterEvent("PLAYER_REGEN_ENABLED")
+			later:SetScript("OnEvent", function(self)
+				self:UnregisterAllEvents()
+				FightWritesBack(before)
+				if extra.fightPaused == true and ns.IsSuspended() then ns.Resume() end
+			end)
+			said[#said + 1] = "your name and plate settings go back as the fight ends"
+		else
+			FightWritesBack(before)
+			said[#said + 1] = "your name and plate settings put back"
+		end
+	end
+	if extra and extra.fightPaused == true and ns.IsSuspended and ns.IsSuspended() and not InCombatLockdown() then
+		ns.Resume()
+		said[#said + 1] = "Cinematic started again"
+	end
 	if CinematicDB.cvarTraceUndo then
 		ns.CVarTraceUndo()
 		said[#said + 1] = "your plate options put back"
@@ -1291,5 +1424,8 @@ ns.TestKit.Define({
 		{ key = "optionspage", title = "the game's Nameplates options page, opened in CineMode", run = OptionsPage },
 		{ key = "keyssay", title = "the three nameplate keys in CineMode: on, then off", run = KeysSay },
 		{ key = "optionssearch", title = "the game's options searched in CineMode", run = function(r) return OptionsPage(r, true) end },
+		{ key = "fightwrites", title = "name and plate settings changed in a fight: which are blocked", blockedOk = true,
+			proven = "cvartrace run q18e4 (Retail): every UnitName* takes and sets off blocked actions, plate settings go by the secure flag",
+			run = FightWrites },
 	},
 })

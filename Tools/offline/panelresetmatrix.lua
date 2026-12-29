@@ -40,6 +40,10 @@ local heard, timers, writes = {}, {}, 0
 local FREE = { nameplateShowEnemies = true, nameplateShowFriendlyPlayers = true, nameplateShowEnemyMinions = true,
 	nameplateShowAll = true, nameplateShowOnlyNameForFriendlyPlayerUnits = true, nameplateShowFriendlyPlayerMinions = true,
 	nameplateShowFriendlyNPCs = true }
+-- (Retail flags no name setting: a write in a fight takes, and sets off blocked
+-- actions, rule retail.cvar.unitname-fight-blocked. noise: ours that did.)
+local noise = 0
+local function NoisyName(name) return client == "retail" and name:find("^UnitName") ~= nil end
 local byGame = false -- (the game's own code writes: no fight stops it)
 local ns, W
 
@@ -53,7 +57,11 @@ local function Install(w)
 	end
 	C_CVar.SetCVar = function(name, value)
 		value = tostring(value)
-		if fight and not byGame and not FREE[name] then return end
+		if fight and not byGame and NoisyName(name) then
+			noise = noise + 1
+		elseif fight and not byGame and not FREE[name] then
+			return
+		end
 		local was = cvars[name]
 		writes = writes + 1
 		cvars[name] = value
@@ -74,7 +82,7 @@ local function Install(w)
 	end
 	GetTime = function() return now end
 	InCombatLockdown = function() return fight end
-	C_CVar.GetCVarInfo = function(name) return C_CVar.GetCVar(name), "0", true, false, false, not FREE[name], false end
+	C_CVar.GetCVarInfo = function(name) return C_CVar.GetCVar(name), "0", true, false, false, not FREE[name] and not NoisyName(name), false end
 	Settings = Settings or {}
 	Settings.NAMEPLATE_OPTIONS_CATEGORY_ID = 77
 	EventRegistry = { RegisterCallback = function(_, event, fn)
@@ -291,6 +299,8 @@ local function Check(name, ok, detail)
 	if not ok then fails = fails + 1 end
 	print((ok and "PASS " or "FAIL ") .. name .. " (" .. tostring(detail) .. ")")
 end
+-- (45 blocked lines on Retail from the Options search box in a fight, 2026-12-29.)
+Check("a fight: no name setting written that sets off blocked actions", noise == 0, noise)
 for _, box in ipairs(BOXES) do SetCVar(box[1], "1") end
 cine = false
 Pass()
