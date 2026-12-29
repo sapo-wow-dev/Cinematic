@@ -38,7 +38,11 @@ changed line in a function the map doesn't know yet (a matrix that called
 anything in that file); a deleted file; a .toc change (every matrix). A new
 file's lines alone reach nothing (the .toc line that loads it does).
 
-The re-run after a fix (prerelease.py --since REF, since_plan here) runs, of
+The re-run after a fix (prerelease.py --since REF or --after-fail; rerun_plan
+here) first asks unshipped_plan, which needs no map: with no code of the
+player's copy changed, only the checks whose script, helper, input, fix card or
+dev-only test changed run (2026-12-29: until then every re-run ran them all, as
+the map held almost none of a release's checks). Else since_plan runs, of
 the Lua checks: those the change reaches as above; those whose own script, or a
 Tools file their text names (load.lua, a stand-in, an input; found by the file
 names in the text, over what those name in turn), changed; those with no entry
@@ -580,7 +584,8 @@ DATA_EXT = (".lua", ".txt", ".json", ".csv", ".tsv", ".xml", ".toc", ".yml", ".y
 READ_BY = (
     ("Tools/addon-kit/*.txt", ()),                  # (the addon kit's own tools)
     ("Tools/offline/addon-baseline/*", ()),         # (addon-check.py)
-    ("Tools/offline/addon-frames/ProcDoc.txt", ()), # (addon-check.py)
+    ("Tools/offline/addon-frames/*.txt", ()),       # (addon-check.py and supportlab/backtest.py)
+    ("Tools/viewturn/last-result.txt", ()),         # (a report analyze.py leaves: nothing reads it)
     ("Tools/offline/profile-settings-*.txt", ("Tools/offline/check.lua", "Tools/offline/rangehint.lua")),
     ("Tools/upgrade-declared.txt", ()),             # (upgrade-check.py)
     ("Tools/offline/upgrade-dump.lua", ()),         # (upgrade-check.py)
@@ -591,6 +596,7 @@ READ_BY = (
     ("Tools/offline/rangecopies.lua", ()),          # (run by hand: no PASS lines)
     ("Tools/offline/rangecopiescost.lua", ()),
     ("Tools/offline/rangerows.lua", ()),
+    ("Tools/viewturn/*", ()),                       # (the camera films' own tools and last result)
     ("Tools/errors/known.lua", ()),                 # (errors.py, the commit hook's own check: no Lua check)
 )
 
@@ -1133,6 +1139,132 @@ def since_plan(ref, paths, items, light, data=None, blob_fn=None, tree=None, dif
     return run, None
 
 
+# --- a re-run when nothing that ships changed (no map needed) -----------------------
+
+KIT_NAME = re.compile(r'Define\w*\(\{\s*name\s*=\s*"(\w+)"')
+DEV_EXPORT = re.compile(r"(?m)^(?:function\s+)?(ns(?:\.\w+)+)\s*(?:=(?!=)|\()")
+NS_NAME = re.compile(r"\bns\.\w+(?:\.\w+)?")
+NEWS_WORDS = re.compile(r"[Cc]hangelog|What's new|[Ww]hats-?[Nn]ew")
+
+
+def toc_lines(text):
+    return {l.strip().replace("\\", "/") for l in (text or "").splitlines() if l.strip() and not l.startswith("#")}
+
+
+def dev_exports(text):
+    """The ns.X (or ns.X.Y) names a dev file sets at its top level, but for a `local function` or a value it
+    only calls (ns.TestKit.Define({...}) is no export)."""
+    out = set()
+    for m in DEV_EXPORT.finditer(text or ""):
+        if m.group(0).startswith("function") or not m.group(0).endswith("("):
+            out.add(".".join(m.group(1).split(".")[:3]))
+    return out
+
+
+def unshipped_plan(paths, items, light, now, was, tree=None):
+    """({key: why}, None) for a change that touches no code a player gets, else (None, why not). What a check
+    answers comes from the addon's code and the Tools files its script names, so with the player's code the same
+    since the last whole run, only these can answer differently: a check whose script, helper or input changed,
+    a changed fix card's tests, and the checks of a changed dev-only file (by its name, its kit tests' names, or
+    those of a dev file using what it sets on ns). Changelog.lua is text: the checks that speak of it, and the
+    offline check, which loads it. now, was: path -> text (None: no such file) today and at the ref.
+    Not narrowed here: a file Cinematic.toc loads (now or then), the .toc itself, any .xml, a Tools data file no
+    check names (as in since_plan). Player code that calls into a dev file (Options.lua opening a dev page) is no
+    reason to run all: no player has that file, and dev-only work never re-runs a release (the user, 2026-12-28)."""
+    paths = [p.replace("\\", "/") for p in paths]
+    tree = tree or ToolTree()
+    closures = {k: tree.closure(k, argv) for k, argv, _ in items}
+    own = {k: {f for f in tree.seeds(argv) if f != "Tools/offline/run.py" and f.endswith(CODE_EXT)
+               and os.path.getsize(os.path.join(tree.root, f)) < 4 * 2 ** 20} for k, argv, _ in items}
+    scripts = {f: now(f) or "" for f in set().union(*own.values())}  # (comments too: a header names its dev test)
+
+    def speaking(found):
+        """The checks whose own script holds what found(text) looks for: each script read and searched once."""
+        hit = {f for f, text in scripts.items() if found(text)}
+        return {k for k, files in own.items() if files & hit}
+    ship_now, ship_was = toc_lines(now("Cinematic.toc")), toc_lines(was("Cinematic.toc"))
+    all_now, all_was = toc_lines(now("CinematicDev.toc")), toc_lines(was("CinematicDev.toc"))
+    shipped, loaded = ship_now | ship_was, all_now | all_was
+    run, dev = {}, set()
+
+    def add(keys, why):
+        for k in keys:
+            run.setdefault(k, why)
+    for p in sorted(paths):
+        ext = os.path.splitext(p)[1].lower()
+        if p.startswith("Tools/audits/") and p.endswith(".md"):
+            text = now(p)
+            if text is not None:
+                tests = {test_key(*t) for t in audit.read_card(os.path.join(ROOT, p), text)["tests"]}
+                add(tests & set(closures), "%s changed (its fix card)" % p)
+        elif light(p) or p.startswith((".claude/", "docs/")):
+            continue
+        elif p == "Changelog.lua":
+            add(speaking(NEWS_WORDS.search) | tree.claimed_by(p, closures)
+                | {k for k in closures if k == "Tools/offline/check.lua"}, "Changelog.lua changed (What's new)")
+        elif p in shipped or p == "Cinematic.toc" or ext == ".xml":
+            return None, "%s changed (the player's copy)" % p
+        elif p == "CinematicDev.toc":
+            dev |= {f for f in all_now ^ all_was if f not in shipped}
+        elif p in loaded and p.startswith("Tools/"):
+            return None, "%s changed (a tool the dev copy loads)" % p
+        elif p in loaded:
+            dev.add(p)
+        elif p.startswith("Tools/"):
+            by, listed = tree.claimed_by(p, closures), read_by(p, closures)
+            gone = ext in CODE_EXT and p not in tree.set
+            if not by and listed is None and not gone and (ext in DATA_EXT
+                                                           or (ext == ".py" and p.startswith("Tools/offline/"))):
+                return None, "%s changed and no check names it" % p
+            add(by | (listed or set()), "%s changed (its script or a file it names)" % p)
+        else:
+            add(tree.claimed_by(p, closures), "%s changed (its script names it)" % p)
+    if not dev:
+        return run, None
+    add({k for k in closures if k == "Tools/offline/check.lua"}, "a dev-only file changed (the check loads it)")
+    users_of = {}  # (every ns.X and ns.X.Y a file of the dev copy names -> those files: read once)
+    for f in all_now:
+        if f.endswith(".lua"):
+            for m in set(NS_NAME.findall(now(f) or "")):
+                users_of.setdefault(m, set()).add(f)
+                users_of.setdefault(".".join(m.split(".")[:2]), set()).add(f)
+    seen, todo = set(), sorted(dev)
+    while todo:
+        f = todo.pop()
+        if f in seen:
+            continue
+        seen.add(f)
+        text = (now(f) or "") + "\n" + (was(f) or "")
+        for name in dev_exports(text):
+            todo += [g for g in users_of.get(name, ()) if g not in seen and g not in shipped]
+        base = os.path.basename(f)
+        kits = [(n, re.compile(r"\b%s\b" % n)) for n in set(KIT_NAME.findall(text))]
+        add(speaking(lambda t: base in t or any(n in t and word.search(t) for n, word in kits))
+            | tree.claimed_by(f, closures), "%s changed (dev copy only)" % f)
+    return run, None
+
+
+def rerun_plan(ref, paths, items, light):
+    """What prerelease.py's re-run asks: unshipped_plan first, since_plan's map when the player's code changed."""
+    def now(path):
+        try:
+            with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as f:
+                return f.read()
+        except OSError:
+            return None
+    old = {}
+
+    def was(path):
+        if path not in old:
+            old[path] = blobs(ref, [path]).get(path)
+        return old[path]
+    run, why = unshipped_plan(paths, items, light, now, was)
+    if run is not None:
+        return run, None, "no code of the player's copy changed"
+    run, everything = since_plan(ref, paths, items, light)
+    return run, everything, why
+
+
 def cmd_since(ref, plain=False):
     """since REF: what a re-run since REF would run, and why (nothing is run)."""
     import prerelease
@@ -1141,11 +1273,11 @@ def cmd_since(ref, plain=False):
         print("reach: git can't list what changed since %s" % ref)
         return 1
     items = all_items(None, True)
-    run, everything = since_plan(ref, paths, items, lambda p: prerelease.light_only([p]))
+    run, everything, why = rerun_plan(ref, paths, items, lambda p: prerelease.light_only([p]))
     for k in sorted(run):
         print("%s  <- %s" % (k, run[k]))
-    print("reach: %d of %d Lua checks run since %s%s" % (len(run), len(items), ref,
-                                                         ("; ALL: " + everything) if everything else ""))
+    print("reach: %d of %d Lua checks run since %s (%s)%s" % (len(run), len(items), ref, why,
+                                                              ("; ALL: " + everything) if everything else ""))
     return 0
 
 
@@ -1159,7 +1291,7 @@ def cmd_cards(ref, every=False):
     if paths is None:
         run = {it[0] for it in items}
     else:
-        run = set(since_plan(ref, paths, items, lambda p: prerelease.light_only([p]))[0])
+        run = set(rerun_plan(ref, paths, items, lambda p: prerelease.light_only([p]))[0])
     for card in cards:
         card["tests"] = [t for t in card["tests"] if test_key(*t) in run]
     mine = [t for card in cards for t in card["tests"]]
@@ -1274,13 +1406,13 @@ def selftest():
                            ("Tools/offline/b.lua", 'dofile("Tools/offline/load.lua")\n'),
                            ("Tools/offline/c.lua", 'dofile("Tools/offline/load.lua")\n'),
                            ("Tools/offline/base.txt", "x\n"), ("Tools/offline/other.txt", "y\n"),
-                           ("Tools/offline/addon-frames/F.txt", "z\n")):
+                           ("Tools/offline/own-folder/F.txt", "z\n")):
             os.makedirs(os.path.dirname(os.path.join(work, name)), exist_ok=True)
             with open(os.path.join(work, name), "w", encoding="utf-8") as f:
                 f.write(text)
         tree = ToolTree(work, ["Tools/offline/load.lua", "Tools/offline/a.lua", "Tools/offline/b.lua",
                                "Tools/offline/c.lua", "Tools/offline/base.txt", "Tools/offline/other.txt",
-                               "Tools/offline/addon-frames/F.txt"])
+                               "Tools/offline/own-folder/F.txt"])
         items = [("Tools/offline/%s.lua" % n, ["Tools/offline/run.py", "Tools/offline/%s.lua" % n], False)
                  for n in "abc"]
         data = {"format": 2, "tests": {}, "known": {}, "bodies": {}, "tops": {}, "sums": {}, "scripts": {},
@@ -1322,7 +1454,7 @@ def selftest():
               every is None and set(run) == {"Tools/offline/a.lua", "Tools/offline/c.lua"}, run)
         run, every = plan(["Tools/offline/other.txt"], "", {})
         check("since: a data file no check names runs every check", bool(every) and len(run) == 3, (run, every))
-        run, every = plan(["Tools/offline/addon-frames/F.txt"], "", {})
+        run, every = plan(["Tools/offline/own-folder/F.txt"], "", {})
         check("since: an unnamed data file in a folder of its own: every check", bool(every), run)
         run, every = plan(["Tools/addon-kit/baseline-forever.txt", "Tools/offline/modules.lua"], "", {})
         check("since: a file READ_BY says no Lua check reads runs none for it (c, never mapped, still runs)",
@@ -1387,6 +1519,47 @@ def selftest():
         shutil.rmtree(folder, ignore_errors=True)
         check("build: a run with the call hook records the functions it called, not the others",
               res[key][0] and 1 in called and 4 not in called, (res.get(key), called))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    # (unshipped_plan, on made-up files: a uses helper.lua, b names the dev test Two by its kit name, n is What's new's.)
+    files = {"Cinematic.toc": "Core.lua\n", "CinematicDev.toc": "Core.lua\nDev/One.lua\nDev/Two.lua\nDev/Kit.lua\n",
+             "Core.lua": "if ns.Shared then ns.Shared() end\n", "Dev/One.lua": "ns.OneArt = {}\n",
+             "Dev/Two.lua": "local art = ns.OneArt\nns.TestKit.Define({\n\tname = \"twotest\",\n})\n",
+             "Dev/Kit.lua": "function ns.Shared() end\n",
+             "Tools/offline/a.lua": "dofile('Tools/offline/helper.lua')\n", "Tools/offline/helper.lua": "\n",
+             "Tools/offline/b.lua": "Run(\"twotest\")\n", "Tools/offline/n.lua": "-- What's new\n",
+             "Tools/offline/check.lua": "\n", "Tools/offline/loose.txt": "\n", "Core.xml": "\n",
+             "Tools/audits/c.md": "Test: Tools/offline/a.lua\n"}
+    work = tempfile.mkdtemp(prefix="cine-reach-selftest-")
+    try:
+        for name, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(work, name)), exist_ok=True)
+            with open(os.path.join(work, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        tree = ToolTree(work, [f for f in files if f.startswith("Tools/")])
+        items = [("Tools/offline/%s.lua" % n, ["Tools/offline/run.py", "Tools/offline/%s.lua" % n], False)
+                 for n in ("a", "b", "n", "check")]
+
+        def plan(*paths, was=None):
+            old = dict(files, **(was or {}))
+            run, why = unshipped_plan(paths, items, lambda p: p.endswith(".md"), files.get, old.get, tree)
+            return None if run is None else {k[len("Tools/offline/"):-len(".lua")] for k in run}
+        for name, want, got in (
+                ("notes reach nothing", set(), plan("Tools/tests/x.md", "docs/a.html")),
+                ("a check's own script runs it alone", {"b"}, plan("Tools/offline/b.lua")),
+                ("a helper runs the checks that name it", {"a"}, plan("Tools/offline/helper.lua")),
+                ("a changed fix card runs its test", {"a"}, plan("Tools/audits/c.md")),
+                ("What's new runs its own checks and the offline check", {"n", "check"}, plan("Changelog.lua")),
+                ("a dev file runs the checks of the dev test using it", {"b", "check"}, plan("Dev/One.lua")),
+                ("a dev file new in the dev .toc counts as changed", {"b", "check"},
+                 plan("CinematicDev.toc", was={"CinematicDev.toc": "Core.lua\nDev/One.lua\nDev/Kit.lua\n"})),
+                ("player code is not narrowed", None, plan("Core.lua", "Tools/offline/b.lua")),
+                ("a file gone from the player's .toc is not narrowed", None,
+                 plan("Old.lua", was={"Cinematic.toc": "Core.lua\nOld.lua\n"})),
+                ("a dev file the player's code calls is dev-only all the same", {"check"}, plan("Dev/Kit.lua")),
+                ("an .xml is not narrowed", None, plan("Core.xml")),
+                ("a data file no check names is not narrowed", None, plan("Tools/offline/loose.txt"))):
+            check("unshipped: " + name, got == want, got)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     got = blobs("HEAD", ["Tools/reach.py", "no/such/file.lua"])

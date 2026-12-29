@@ -109,17 +109,25 @@ Run alone for the full list: `python -I Tools/upgrade-check.py`
 
 ## How `prerelease.py --since` narrows (step 11a)
 
-It runs only the ~100 s fast gate when nothing but locale files, notes and docs
-changed since the ref. Otherwise it runs every check that isn't a Lua run
-(luacheck, the compile, the upgrade check, the kits, the scanners, the updates
-on your saved settings) and, of the Lua checks, only those `Tools/reach.py`
-says the change can reach: a changed line in a function the check called, a
-changed script or a Tools file its text names, a check with no map yet, a
-function it called that changed since the map was built. The fix cards'
-matrices likewise (`reach.py cards --since`). A changed baseline or helper no
-check names, an .xml, a .toc line that isn't a file, or no map (format 2): all
-of step 3. It says which and why in its first lines;
-`python -I Tools/reach.py since <ref>` lists each check it would run and why,
-without running any. The map is `Tools/.cache/reach.json`: /cleanup refreshes it after each tag
-(`python -I Tools/reach.py build --all --stale`, 3 runs at a time, can take
-hours).
+`--after-fail` narrows the same way, and always runs what failed. Every check
+that isn't a Lua run (luacheck, the compile, the upgrade check, the kits, the
+scanners, the updates on your saved settings) runs whenever anything but the
+first case changed. Three cases, by what changed since the ref:
+
+- **Only locale files, notes and docs**: the ~100 s fast gate alone.
+- **No code of the player's copy** (nothing `Cinematic.toc` loads; 2026-12-29):
+  of the Lua checks, those whose script, helper or input changed, a changed fix
+  card's tests, the checks of a changed dev-only file, and for Changelog.lua
+  the What's new ones and the offline check. No map needed. On two past re-runs
+  that was 6 and 22 of 1263. A Tools data file no check names still runs all.
+- **Player code**: all of the Lua checks, unless the map
+  (`Tools/.cache/reach.json`) shows a check can't reach the change. It holds
+  the fix cards' matrices only, so expect all of them. /cleanup no longer
+  builds it: about 21 hours, and out of date a day later.
+
+It says which and why in its first lines; `python -I Tools/reach.py since
+<ref>` lists each check it would run and why, without running any.
+
+A test that passes but ends in words the runner doesn't know ("49 passed")
+FAILs as "no PASS lines and no all-passed end". The commit hook refuses those
+(`prerelease.py --endings`); "<n> checks, 0 fail" counts as a pass.

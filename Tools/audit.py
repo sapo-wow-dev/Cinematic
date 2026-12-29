@@ -30,6 +30,10 @@ live in Tools/audits/. From the repo root:
   python -I Tools/audit.py since [REF]
       Every expectation changed by the commits since REF (last tag), with the
       OK line each commit gave, for the release review. Never a FAIL.
+  python -I Tools/audit.py pending
+      The same for what isn't committed yet (the working tree against HEAD):
+      what the commit hook will want the user's OK for, so a release asks
+      while its checks run and not at the commit. Never a FAIL.
   python -I Tools/audit.py precommit <staged dir>
       The pre-commit hook: each staged fix card's matrices, HEAD vs staged.
   python -I Tools/audit.py prerelease [REF] [--all]
@@ -773,6 +777,25 @@ def cmd_since(ref):
 
 # --- refs ---------------------------------------------------------------------
 
+def cmd_pending():
+    diff_text = git("diff", "-U0", "--no-color", "-M", "HEAD").stdout
+    new_text_cache.clear()
+    for f in parse_diff(diff_text):
+        if f["new"].startswith("Tools/tests/") and not f["deleted"]:
+            with open(os.path.join(ROOT, f["new"]), encoding="utf-8", errors="replace") as fh:
+                new_text_cache[f["new"]] = fh.read()
+
+    def old_text(path):
+        out = git("show", "HEAD:" + path)
+        return out.stdout if out.returncode == 0 else None
+    found = expectations(diff_text, old_text)
+    for path, what in found:
+        print("  %s: %s" % (path, what))
+    print("expectations changed and not committed: %d%s" % (
+        len(found), " (each needs the user's OK in its commit)" if found else ""))
+    return 0
+
+
 def cmd_refs(words, limit=12):
     words = [w for w in words if w]
     pat = re.compile("|".join(re.escape(w) for w in words), re.I)
@@ -1274,6 +1297,8 @@ def main():
             return cmd_refs(argv)
         if cmd == "since":
             return cmd_since(argv[0] if argv else None)
+        if cmd == "pending":
+            return cmd_pending()
         if cmd == "precommit":
             return 1 if cmd_precommit(argv[0]) else 0
         if cmd == "prerelease":

@@ -13,6 +13,8 @@ the repo root:
     python -I Tools/prerelease.py ... --no-cleanup   with any of the above: the checks a release waits for (not the
                                              developer's baselines, speed benches or tools' selftests)
     python -I Tools/prerelease.py --cleanup  only those left out, after the tag (the cleanup skill)
+    python -I Tools/prerelease.py --endings <test.lua ...>   the offline tests whose pass couldn't be told from their
+                                             last line (the commit hook's question; under a second)
     python -I Tools/prerelease.py --game     only the in-game runs' results
     python -I Tools/prerelease.py --nogame   the in-game runs not read at all
     python -I Tools/prerelease.py --needgame each client needs a full in-game run of this code
@@ -155,7 +157,8 @@ def release_part(jobs, argv):
 
 
 def narrow(jobs, ref, paths):
-    """The jobs a re-run since ref needs (Tools/reach.py): every one that isn't a Lua check (luacheck, the
+    """The jobs a re-run since ref needs (Tools/reach.py rerun_plan; with no player code changed only the Lua
+    checks that changed themselves, else what its map says): every one that isn't a Lua check (luacheck, the
     compile, the upgrade check, the kits, the updates on your saved settings...: all of it when code
     changed), and of the Lua checks only those the change can reach, those whose script or input changed and
     those with no map yet. The fix cards' matrices likewise (reach.py cards --since). Everything when the
@@ -163,21 +166,21 @@ def narrow(jobs, ref, paths):
     try:
         import reach
         items = reach.all_items(None, True)
-        run, everything = reach.since_plan(ref, paths, items, lambda p: light_only([p]))
+        run, everything, why = reach.rerun_plan(ref, paths, items, lambda p: light_only([p]))
     except Exception as e:  # (a map that can't be read: never skip on a guess)
         print("prerelease: since %s: the reach map failed (%s: %s): running all of it" % (ref, type(e).__name__, e))
         return jobs
     lua = [j for j in jobs if j.key is not None]
     if everything:
-        print("prerelease: since %s: running all of it: %s" % (ref, everything))
+        print("prerelease: since %s: running all of it: %s; %s" % (ref, why, everything))
         return jobs
     kept = [j for j in jobs if j.key is None or j.key in run]
     for j in kept:
         if j.name.startswith("fix cards' matrices"):
             j.cmd = [PY, "-I", "Tools/reach.py", "cards", "--since", ref]
-    print("prerelease: since %s: %d of %d Lua checks can reach what changed (%d skipped); every other check runs "
-          "(why each: python -I Tools/reach.py since %s)" % (
-              ref, sum(1 for j in kept if j.key is not None), len(lua), len(lua) - sum(
+    print("prerelease: since %s: %s: %d of %d Lua checks can reach what changed (%d skipped); every other check "
+          "runs (why each: python -I Tools/reach.py since %s)" % (
+              ref, why, sum(1 for j in kept if j.key is not None), len(lua), len(lua) - sum(
                   1 for j in kept if j.key is not None), ref))
     return kept
 
@@ -845,9 +848,45 @@ def judge_test(ok, output):
     if passed:
         return True, "%d checks passed" % passed
     end = last_line(output)
-    if re.search(r"(?i)^all pass\b|all passed|all pass$|all ok$|^\d+ checks, 0 failed$|^ok$", end):
+    # ("x forever: 1673 checks, 0 fail": 10 tests that passed failed two releases for these words, 2026-12-27. A
+    # count of nothing, "0 checks, 0 fail", still fails: the test checked nothing.)
+    if re.search(r"(?i)^all pass\b|all passed|all pass$|all ok$|^\d+ checks, 0 failed$|^ok$|"
+                 r"(?<![\d.,])[1-9]\d* \w+, 0 (fail|fails|failed|failures?)$", end):
         return True, end
     return False, "no PASS lines and no all-passed end: " + end
+
+
+# What a test's source must hold for judge_test to know a pass: a PASS or ok line, an all-passed end, or a count
+# with its failures ("%d checks, %d fail").
+VERDICT_TEXT = re.compile(r"""["'\[]\s*(PASS[\s"'%:]|ok  ?)|all pass|all ok|["']ok["']|%d \w+, (%d|0) fail""", re.I)
+
+
+def no_verdict(paths, root=ROOT):
+    """The offline tests among paths whose source has no ending judge_test knows as a pass, so a run that passes
+    would FAIL at the release (rangeplaterows.lua ended "49 passed", v2.1.79). The commit hook asks, for the
+    tests it commits: --endings <files>."""
+    helpers = {}  # (a helper's text, and its functions that print a verdict: one only counts when called)
+    for name in VERDICT_HELPERS:
+        full = os.path.join(root, "Tools", "offline", name)
+        if os.path.isfile(full):
+            with open(full, encoding="utf-8", errors="replace") as f:
+                helpers[name] = f.read()
+    printers = {name: [m.group(1) for part in re.split(r"\n(?=function )", t) if VERDICT_TEXT.search(part)
+                       for m in [re.match(r"function \w+\.(\w+)", part)] if m] for name, t in helpers.items()}
+    out = []
+    for path in paths:
+        path = path.replace("\\", "/")
+        full = os.path.join(root, path)
+        if not re.match(r"^Tools/offline/[^/]+\.lua$", path) or os.path.basename(path) in NOT_RUN \
+                or not os.path.isfile(full):
+            continue
+        with open(full, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        whole = text + "".join(t for name, t in helpers.items() if name in text)
+        called = any(re.search(r"\.%s\(" % fn, text) for name in helpers if name in text for fn in printers[name])
+        if "Matrix.Run" not in text and PASS_PRINT.search(whole) and not VERDICT_TEXT.search(text) and not called:
+            out.append(path)
+    return out
 
 
 def judge_switch(ok, output):
@@ -1037,6 +1076,26 @@ def selftest():
     kept = [n for n in names if n.startswith(FAST_PREFIXES)]
     good = kept == names[:7]
     failed += 0 if good else 1
+    for text, want in (("headsplacesmatrix forever: 1673 checks, 0 fail", True), ("t: 1220 cells, 0 FAIL", True),
+                       ("t: 12 checks, 1 fail", False), ("t: 12 checks, 10 fail", False), ("0 checks, 0 fail", False),
+                       ("49 passed", False), ("FAIL x\n12 checks, 0 fail", False)):
+        good = judge_test(True, text)[0] == want and not judge_test(False, text)[0]
+        failed += 0 if good else 1
+        print("%s a test's end %r is %s" % ("PASS" if good else "FAIL", text, "a pass" if want else "no pass"))
+    made = tempfile.mkdtemp(prefix="cine-prerelease-selftest-")
+    try:
+        os.makedirs(os.path.join(made, "Tools", "offline"))
+        for name, text in (("bare", 'print("FAIL " .. n)\nprint(n .. " passed")\n'),
+                           ("count", 'print("FAIL " .. n)\nprint(("%d checks, %d fail"):format(n, f))\n'),
+                           ("lines", 'print((ok and "PASS " or "FAIL ") .. n)\n'), ("helper", "return {}\n")):
+            with open(os.path.join(made, "Tools", "offline", name + ".lua"), "w") as f:
+                f.write(text)
+        good = no_verdict(["Tools/offline/%s.lua" % n for n in ("bare", "count", "lines", "helper", "gone")]
+                          + ["Core.lua"], made) == ["Tools/offline/bare.lua"]
+    finally:
+        shutil.rmtree(made, ignore_errors=True)
+    failed += 0 if good else 1
+    print("%s --endings names a test whose pass can't be told, and no other file" % ("PASS" if good else "FAIL"))
     print("%s --fast keeps the quick gate and leaves the sweeps, the fix cards and the upgrade check" % (
         "PASS" if good else "FAIL"))
     # --since narrows the Lua checks to what a change reaches: the list of them, and what is kept.
@@ -1052,7 +1111,7 @@ def selftest():
     print("%s --since: every listed and found test, the sweeps, the check, switchreload and the cost gate have a "
           "key; the updates on your saved settings have none" % ("PASS" if good else "FAIL"))
     import reach
-    real_plan = reach.since_plan
+    real_plan, real_rerun = reach.since_plan, reach.rerun_plan
     real_items = reach.all_items
     tiny = {"format": 2, "tests": {}, "checks": {"Tools/offline/m.lua": {"X.lua": {0}}}, "known": {"X.lua": ["f"]},
             "bodies": {"X.lua": [reach.fn_hashes("function f()\nend\n")[0].get("function f()" + reach.SEP + "1")]},
@@ -1068,8 +1127,9 @@ def selftest():
                   ("Tools/offline/u.lua", ["Tools/offline/run.py", "Tools/offline/u.lua"], False)]
     tiny["scripts"]["Tools/offline/m.lua"] = tree.closure_sha(*fake_items[0][:2])
     reach.all_items = lambda *a: fake_items
-    reach.since_plan = lambda ref, paths, items, light: real_plan(
-        ref, paths, items, light, tiny, lambda r, p: {"X.lua": "function f()\nend\n"}, tree, "", lambda r, p: "")
+    reach.rerun_plan = lambda ref, paths, items, light: real_plan(
+        ref, paths, items, light, tiny, lambda r, p: {"X.lua": "function f()\nend\n"}, tree, "", lambda r, p: "") + (
+        "the map",)
     try:
         mapped = Job("m", [], key="Tools/offline/m.lua")
         unknown = Job("u", [], key="Tools/offline/u.lua")
@@ -1088,8 +1148,14 @@ def selftest():
         good = len(kept) == 3
         failed += 0 if good else 1
         print("%s --since: a baseline no check names runs everything" % ("PASS" if good else "FAIL"))
+        reach.rerun_plan = lambda ref, paths, items, light: ({"Tools/offline/u.lua": "changed"}, None, "none shipped")
+        kept = narrow([mapped, unknown, other], "R", ["Tools/offline/u.lua"])
+        good = [j.name for j in kept] == ["u", "luacheck"]
+        failed += 0 if good else 1
+        print("%s --since: no player code changed: only the check that changed and the non-Lua ones" % (
+            "PASS" if good else "FAIL"))
     finally:
-        reach.since_plan, reach.all_items = real_plan, real_items
+        reach.rerun_plan, reach.all_items = real_rerun, real_items
         shutil.rmtree(work, ignore_errors=True)
     split = [Job(n, [PY, "-I"] + argv) for n, argv in (
         ("upgrade", ["Tools/upgrade-check.py"]),
@@ -1399,6 +1465,12 @@ def main():
     if "--help" in sys.argv or "-h" in sys.argv:  # (it ran every check: a second run beside the first, 2026-12-26)
         print(__doc__)
         return
+    if "--endings" in sys.argv:
+        bad = no_verdict(sys.argv[sys.argv.index("--endings") + 1:])
+        for path in bad:
+            print("%s: a run that passes would FAIL at the release: it prints no PASS line and no ending "
+                  "prerelease.py knows. End it with \"all passed\", or \"<n> checks, 0 fail\"." % path)
+        sys.exit(1 if bad else 0)
     if "--selftest" in sys.argv:
         sys.exit(1 if selftest() else 0)
     only_game = "--game" in sys.argv

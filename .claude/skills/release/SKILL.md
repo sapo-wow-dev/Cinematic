@@ -202,6 +202,8 @@ in that feature's commit. For a dev-only feature:
      `python -I .claude/skills/release/translations.py --all` and
      `python -I Tools/offline/locale_unused.py` (step 5),
      `python -I Tools/release-audit.py base`,
+     `python -I Tools/audit.py pending` (expectations changed but not committed:
+     each needs the user's OK at step 13, so it's asked at the review),
      `python -I Tools/bugs.py list --p 1,2`, and the greps
      `grep -l "| open |" Tools/tests/*.md` (a ledger with open questions is a
      feature in this release never proved in game; a feature in the diff with
@@ -334,6 +336,8 @@ in that feature's commit. For a dev-only feature:
      this code, its NEW FAIL lines if any; with `game`, "running: say check
      log with your answer" (then phase 2 starts by reading them,
      and stops again if there's a NEW FAIL),
+   - changed expectations not committed yet (the scan batch's `pending`): each
+     as was -> now and why, asked with the flags,
    - translations: how many keys missing / stale, per language, and that the
      translators are already running,
    - review findings, worst first, each with file:line and a proposed fix,
@@ -461,11 +465,18 @@ in that feature's commit. For a dev-only feature:
     `python -I Tools/prerelease.py --since $(cat <scratchpad>/review-point) --no-cleanup < /dev/null`
     in the background; **when any check failed in step 3, run
     `python -I Tools/prerelease.py --after-fail --no-cleanup < /dev/null` instead** ("After
-    a failed check" below) (since 2026-12-17: only the ~100 s fast gate when
-    nothing but locale files, notes and docs changed since the review;
-    otherwise every non-Lua check and only the Lua checks the change can reach:
-    how it narrows and the reach map are in reference.md). It says which and
-    why in its first lines. Nothing changed at all since step 3: skip it.
+    a failed check" below). It narrows itself: only the ~100 s fast gate when
+    nothing but locale files, notes and docs changed; when no code of the
+    player's copy did (tests, dev-only files, What's new), the non-Lua checks,
+    what failed and the few Lua checks that changed; when player code did, all
+    of it (reference.md). It says which and why in its first lines. Nothing
+    changed at all since step 3: skip it.
+    **Ask for the changed expectations now, not at the commit** (2026-12-29:
+    v2.1.71, v2.1.73 and v2.1.79 each stopped for one at step 13): in the same
+    message as the run, `python -I Tools/audit.py pending`; each line the
+    review didn't already settle goes in one AskUserQuestion (was -> now, and
+    why), with the PushNotification, while the run goes on. Each yes is an
+    `Expectation-changed:` line in its topic's commit; a no is a fix.
     While it runs, prepare step 13: the staged file list per topic and the
     -U3 patch files for split files (nothing staged yet).
 
