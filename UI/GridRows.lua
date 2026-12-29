@@ -164,17 +164,26 @@ end
 -- (Some ticks say more than their word, and read back only as ns.TicksText writes them. The target ticks count out of
 -- fights only: "(enemy and nocombat)", "(enemy and not combat)" where the fight is the fight alone (alone:
 -- ns.RuleFightAlone). In combat has the Calm Timer in it but there: "combat or calm". Cities isn't on a flight path:
--- "(city and not taxi)". A bare one is a tick only beside a tick that covers the rest.)
+-- "(city and not taxi)", or that alone with no brackets, as Migrations.lua leaves it. A bare one is a tick only beside a tick
+-- that covers the rest; so is a target one from before 2026-12-29, "(enemy and (calm or not combat))": it counts in the Calm
+-- Timer.)
 local TARGET_WORDS = { enemy = true, friendly = true, target = true }
 local PLACE_WORDS = { city = true, inn = true }
 local QUIET_ALONE = "%(%s*(%a+)%s+[Aa][Nn][Dd]%s+[Nn][Oo][Tt]%s+[Cc][Oo][Mm][Bb][Aa][Tt]%s*%)"
 local QUIET = "%(%s*(%a+)%s+[Aa][Nn][Dd]%s+[Nn][Oo][Cc][Oo][Mm][Bb][Aa][Tt]%s*%)"
 local GROUND = "%(%s*(%a+)%s+[Aa][Nn][Dd]%s+[Nn][Oo][Tt]%s+[Tt][Aa][Xx][Ii]%s*%)"
+local MOVED = "%(%s*(%a+)%s+and%s+%(calm or not combat%)%s*%)"
 function ns.ReadGridRule(whole, grid, alone)
 	local always, ticked, n = false, {}, 0
-	local bare, barePlace, fight, calm
-	local text = whole:gsub(alone and QUIET_ALONE or QUIET, function(word)
+	local bare, barePlace, fight, calm, moved
+	local text = whole:match("^%s*%a+%s+[Aa][Nn][Dd]%s+[Nn][Oo][Tt]%s+[Tt][Aa][Xx][Ii]%s*$") and "(" .. whole .. ")" or whole
+	text = text:gsub(alone and QUIET_ALONE or QUIET, function(word)
 		return TARGET_WORDS[word:lower()] and " " .. word .. "_quiet " or nil
+	end)
+	text = text:gsub(MOVED, function(word)
+		if not TARGET_WORDS[word:lower()] then return nil end
+		moved = true
+		return " " .. word .. "_quiet "
 	end)
 	text = text:gsub(GROUND, function(word)
 		return PLACE_WORDS[word:lower()] and " " .. word .. "_quiet " or nil
@@ -228,6 +237,7 @@ function ns.ReadGridRule(whole, grid, alone)
 	if fight and not (alone or calm or ticked.calm or always) then
 		return nil, (L["\"%s\" is the fight alone, the dropdowns' has the Calm Timer too"]):format(fight)
 	end
+	if moved and not (always or ticked.combat or ticked.calm) then return nil, L["the dropdowns only join with OR"] end
 	if bare and not (always or ticked.combat) then
 		return nil, (L["\"%s\" counts in fights too, the dropdowns' doesn't"]):format(bare)
 	end
