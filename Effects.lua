@@ -812,7 +812,7 @@ do
 		if db[prefix .. "Always" .. row] then return "always" end
 		local words = {}
 		for _, tick in ipairs({ { "Combat", "(combat or calm)" }, { "CombatPvP", "((combat or calm) and flagged)" },
-			{ "Group", "group" }, { world, "(not combat and world)" }, { "InCities", "(not combat and city)" },
+			{ "Group", "group" }, { world, "(not combat and world)" }, { "InCities", "(not combat and city and not taxi)" },
 			{ "InPvP", "(not combat and flagged and not bg)" }, { "InBGs", "(not combat and bg)" },
 			{ "InInstances", "(not combat and instance)" }, { "TargetEnemy", "(not combat and enemy)" },
 			{ "TargetFriendly", "(not combat and friendly)" } }) do
@@ -3439,12 +3439,18 @@ end
 -- ns.RuleFacts), players and NPCs apart: Enemy (those you can attack), Neutral (NPCs the game calls neutral,
 -- and the other faction's players you can't attack) or Friendly (the rest,
 -- and the dead). nil when the game won't say.
-local function TargetRow(unit)
+-- corpse: a dead one by what it was alive (the words hostile and neutral, ns.SetKindAtoms).
+local function TargetRow(unit, corpse)
 	local who = Ask(UnitIsPlayer, unit) and "Player" or "NPC"
-	if Ask(UnitIsDeadOrGhost, unit) then
+	if not corpse and Ask(UnitIsDeadOrGhost, unit) then
 		return "MyFriendly" .. who .. "Target"
 	end
 	local enemy = ns.IsEnemyUnit(unit)
+	if corpse and enemy == false and who == "NPC" then
+		-- (Whether the game still calls a corpse attackable isn't proven: how it feels about you, too.)
+		local ok, reaction = pcall(UnitReaction, unit, "player")
+		enemy = ok and Known(reaction) and type(reaction) == "number" and reaction <= 4
+	end
 	if enemy == nil then
 		return nil
 	end
@@ -3462,9 +3468,9 @@ local function TargetRow(unit)
 end
 
 -- Which kind a unit is as your target ("TargetEnemyPlayer"...: the rules'
--- enemyplayer and the rest, see ns.RuleFacts), or nil.
-function ns.TargetNameRow(unit)
-	local row = Ask(UnitExists, unit) and TargetRow(unit)
+-- enemyplayer and the rest, see ns.RuleFacts), or nil. corpse: a dead one by what it was.
+function ns.TargetNameRow(unit, corpse)
+	local row = Ask(UnitExists, unit) and TargetRow(unit, corpse)
 	return row and "Target" .. row:match("^My(.-)Target$") or nil
 end
 

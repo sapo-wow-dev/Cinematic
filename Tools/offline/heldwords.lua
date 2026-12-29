@@ -94,17 +94,17 @@ local function RunClient(client)
 	seated = false
 	At(405)
 
-	-- combat[secs:n]: the fight's seconds, whoever asks; the calm after it keeps counting for rows.
+	-- combat[secs:n]: the fight's seconds, whoever asks; the calm after it isn't the fight (2026-12-29).
 	local fought = ns.CompileRule("combat[secs:5]")
 	combat = true
 	At(500)
 	Check("combat[secs:5]: not at 4 s", not fought(At(504)))
 	Check("combat[secs:5]: at 5 s", fought(At(505)))
 	combat, calm = false, true
-	Check("calm, a row's ask: still true", fought(At(506)))
+	Check("calm, a row's ask: false", not fought(At(506)))
 	now = 506.5
 	Check("calm, the plates' ask (fight only): false", not fought(ns.RuleFacts(false, false)))
-	Check("calm, a row's ask again: not counted over", fought(At(507)))
+	Check("calm, a row's ask again: false", not fought(At(507)))
 	calm = false
 	Check("calm over: false", not fought(At(520)))
 

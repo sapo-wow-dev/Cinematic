@@ -19,6 +19,7 @@ local L = ns.L
 local EDIT_W, EDIT_H = 480, 650
 local PAD = 16
 local INNER = EDIT_W - PAD * 2
+local MAX = 500 -- letters in a rule (255 till 2026-12-29: one from before, written out by Migrations.lua, is longer)
 local HEAD_H, STAGE_H, FIND_H, GAP, FOOT = 52, 176, 32, 10, 14
 local LIST_H = EDIT_H - HEAD_H - STAGE_H - FIND_H - GAP * 2 - FOOT
 local RULE_TOP, RULE_H, RULE_W = 9, 129, INNER - 20 -- (the chips' room in the picture)
@@ -89,8 +90,11 @@ local function Pieces(text)
 		if c:find("%s") then
 			i = i + 1
 		elseif c == "(" or c == ")" then
-			out[#out + 1] = { paren = c }
 			i = i + 1
+			-- (Brackets held, (a or b)[secs:n]: the [secs:n] goes with the ")", whole or still being typed.)
+			local hold = c == ")" and text:match("^%[%s*[%a_]*%s*:?%s*[%d%.]*%s*%]?", i)
+			if hold then i = i + #hold end
+			out[#out + 1] = { paren = c, hold = hold or nil, raw = hold and c .. hold or nil }
 		elseif c == "&" or c == "|" or c == "!" then
 			local run = text:match("^[&|]+", i) or c
 			out[#out + 1] = { op = OPS[run] or "and" }
@@ -184,7 +188,7 @@ local function Join(pieces)
 	for i, p in ipairs(pieces) do
 		local before = pieces[i - 1]
 		if before and before.paren ~= "(" and p.paren ~= ")" then out[#out + 1] = " " end
-		out[#out + 1] = p.op or p.paren or p.raw or p.bad
+		out[#out + 1] = p.op or p.raw or p.paren or p.bad
 	end
 	return table.concat(out)
 end
@@ -222,10 +226,11 @@ local function Without(pieces, i)
 	if IsJoiner(pieces[a - 1]) then a = a - 1 elseif IsJoiner(pieces[b + 1]) then b = b + 1 end
 	local out = {}
 	for n, p in ipairs(pieces) do if n < a or n > b then out[#out + 1] = p end end
-	-- (Brackets round one word say nothing.)
+	-- (Brackets round one word say nothing, but with a [secs:n].)
 	-- (One pair out can leave fewer than two pieces after the next: a rule with a "(" too many.)
 	for n = #out - 2, 1, -1 do
-		if out[n + 2] and out[n].paren == "(" and (out[n + 1].word or out[n + 1].axis) and out[n + 2].paren == ")" then
+		if out[n + 2] and out[n].paren == "(" and (out[n + 1].word or out[n + 1].axis) and out[n + 2].paren == ")"
+			and not out[n + 2].hold then
 			table.remove(out, n + 2)
 			table.remove(out, n)
 		end
@@ -342,7 +347,7 @@ function BuildEditor()
 	box:SetPoint("TOPLEFT", 11, -9)
 	box:SetPoint("BOTTOMRIGHT", -11, 9)
 	box:EnableMouse(true)
-	box:SetMaxLetters(255)
+	box:SetMaxLetters(MAX)
 	if box.SetAltArrowKeyMode then box:SetAltArrowKeyMode(false) end
 	-- (The words in their colors: a colored copy over the box's own grey text, as before:
 	-- Forever's cursor takes the text's color, so the box's own text stays seen.)
@@ -536,7 +541,7 @@ function BuildEditor()
 	local function Recolor()
 		colored:SetText(ns.ColoredRule(box:GetText()))
 		local n = #box:GetText()
-		count:SetText(n > 200 and (n .. "/255") or "")
+		count:SetText(n > MAX - 55 and (n .. "/" .. MAX) or "")
 	end
 	local function Changed()
 		if target and target.SetText then target.SetText(box:GetText()) end
@@ -564,7 +569,7 @@ function BuildEditor()
 	editor.SetRuleText = SetText -- (for the tests)
 	-- (A longer rule than the box holds would lose its end, mid-word: not done at all.)
 	local function Write(text)
-		if #text > 255 or text == box:GetText() then return end
+		if #text > MAX or text == box:GetText() then return end
 		Push()
 		state.typingAt, state.autoAnd = nil, nil
 		SetText(text)
@@ -594,7 +599,7 @@ function BuildEditor()
 	-- A word in at the cursor: spaced from its neighbors; AND first after a word or ")";
 	-- OR right after an AND that was put in for you takes its place; with not, NOT first.
 	local function Insert(word, withNot)
-		if #box:GetText() + #word + 9 > 255 then return end -- (the box would cut its end off)
+		if #box:GetText() + #word + 9 > MAX then return end -- (the box would cut its end off)
 		Push()
 		state.typingAt = nil
 		local text, pos = box:GetText(), Cursor()
@@ -909,7 +914,7 @@ function BuildEditor()
 					brackets[bracketN] = t
 				end
 				local c = p.bad and ERR_C or DIM
-				t:SetText(p.paren or p.bad)
+				t:SetText(p.raw or p.paren or p.bad)
 				t:SetTextColor(c[1], c[2], c[3])
 				Add(t, math.ceil(t:GetStringWidth()) + 2)
 			else

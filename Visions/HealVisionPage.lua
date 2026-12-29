@@ -642,7 +642,7 @@ function ns.CreateHealVisionPanel(kit)
 				words[#words + 1] = tick[2]
 			end
 		end
-		return #words > 0 and ns.TicksText(words) or "never"
+		return #words > 0 and ns.TicksText(words, true) or "never"
 	end
 	local function WorksIn(card, rowKey, name, changed)
 		local row = Row(card, 1, L["Works in"])

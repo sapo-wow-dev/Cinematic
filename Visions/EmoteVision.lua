@@ -271,7 +271,7 @@ local MOMENTS = {
 			"Once you've looked away, it can happen again.",
 		sample = { name = "Velmora", class = "WARLOCK", line = "is looking back at you" } },
 	{ id = "Stalked", on = "emoteVisionStalked", name = "An enemy stalks you", emotes = { "THREATEN", "RUDE", "LAUGH" },
-		rule = "not combat and not bg", -- (its When to start with: no Always, not in battlegrounds or arenas)
+		rule = "nocombat and not bg", -- (its When to start with: no Always, not in battlegrounds or arenas)
 		tip = "An enemy player keeps you targeted for 5 seconds while you're out of a fight, not in " ..
 			"battlegrounds (needs enemy nameplates on). Once they've looked away, it can happen again.",
 		sample = { name = "Kargash", class = "ROGUE", line = "is stalking you" } },
@@ -412,7 +412,8 @@ end
 local OLD_ROW = "emote:vision"
 -- The rules that row was once given (not written by you).
 local GIVEN_RULES = { ["not combat"] = true, ["not combat and world"] = true,
-	["not combat and (world or city)"] = true }
+	["not combat and (world or city)"] = true, ["nocombat"] = true, ["nocombat and world"] = true,
+	["nocombat and (world or (city and not taxi))"] = true, ["nocombat and (world or city)"] = true }
 -- Any of these on it is a choice of yours. (Not quietShow: Out of combat is
 -- its start.)
 local CHOICE_LISTS = { "combatShow", "calmShow", "camShow", "enemyShow", "friendlyShow", "bgShow",

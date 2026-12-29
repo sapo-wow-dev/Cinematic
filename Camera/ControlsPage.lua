@@ -269,7 +269,7 @@ local function WhenWords(row, always)
 	local rules = DB().frameRules
 	local rule = rules and rules[row]
 	if type(rule) ~= "string" or not rule:find("%S") then rule = ns.RowTicksRule(row) end
-	if rule == "not indoors and not combat" then return L["Not indoors, not in combat"] end
+	if rule == "not indoors and nocombat" then return L["Not indoors, not in combat"] end
 	if rule == "always" then return L["Always"] end
 	if rule == "never" then return L["Nowhere"] end
 	return rule

@@ -576,7 +576,7 @@ do
 			Click(grid.renameButton)
 			grid.nameBox:SetText("")
 			grid.nameBox:GetScript("OnEnterPressed")(grid.nameBox)
-			Check("left empty: named by its rule again", ns.CooldownGroupName(g2) == ns.CooldownGroupText(g2),
+			Check("left empty: named by its rule again", ns.CooldownGroupName(g2) == ns.CooldownGroupText(g2, true),
 				ns.CooldownGroupName(g2))
 			Click(head)
 			Check("heading again shuts it", not grid.editor:IsShown())

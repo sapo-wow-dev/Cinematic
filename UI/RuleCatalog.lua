@@ -28,10 +28,10 @@ local UNIT_SECTIONS = {
 		{ "friendly", "Friendly", "One you can't attack, the dead too." },
 		{ "dead", "Dead", "Dead: a corpse to loot or skin.", "corpse loot skin" } } },
 	{ "Kind", {
-		{ "npc", "Any NPC", "An NPC, whatever it thinks of you." },
-		{ "player", "Any player", "A player character." },
-		{ "hostile", "Hostile", "A unit you can attack, red to you.", "red" },
-		{ "neutral", "Neutral", "A yellow NPC, or an enemy player you can't attack yet.", "yellow" } } },
+		{ "npc", "Any NPC", "An NPC, whatever it thinks of you, dead or alive." },
+		{ "player", "Any player", "A player character, friend or enemy, dead or alive." },
+		{ "hostile", "Hostile", "Red to you: one you can attack, dead or alive.", "red" },
+		{ "neutral", "Neutral", "A yellow NPC, or an enemy player you can't attack yet, dead or alive.", "yellow" } } },
 	{ "Distance" }, -- (each unit's own: UNITS[unit].distance)
 	{ "Rank", {
 		{ "elite", "Elite", "Elite, rare elite or a world boss." },
@@ -52,16 +52,16 @@ local TARGET_BARE = { [""] = "target", self = "targetself", dead = "targetdead",
 local TARGET_LABELS = { [""] = "Anything targeted", enemy = "Enemy targeted", friendly = "Friend targeted" }
 local UNITS = {
 	{ key = "target", label = "Target", sub = "Your target.",
-		distance = { { "near", "Near (11 yards)", "Up close, about 11 yards.", "yards meters close" },
-			{ "near28", "Near (28 yards)", "About 28 yards.", "yards meters" },
+		distance = { { "near", "Near (11 yards)", "Up close, about 11 yards. In a fight, keeps its answer from before it for the same target.", "yards meters close" },
+			{ "near28", "Near (28 yards)", "About 28 yards. In a fight, keeps its answer from before it for the same target.", "yards meters" },
 			{ "noplate", "Plate off screen", "Its nameplate isn't up: behind you, off the side or far." } },
 		only = { { "targetid:", "This NPC...", "Picks the NPC you have targeted: true when you target that NPC again.",
 			"npc id", pick = "targetid" } } },
 	{ key = "hover", label = "Mouse", sub = "The unit under your mouse.",
 		only = { { "hoverframe", "On a unit frame", "The mouse on a unit frame, not out in the world.", "portrait" } } },
 	{ key = "focus", label = "Focus", sub = "Your focus.",
-		distance = { { "focusnear", "Near (11 yards)", "Your focus up close, about 11 yards.", "yards meters close" },
-			{ "focusnear28", "Near (28 yards)", "Your focus about 28 yards away.", "yards meters" } } },
+		distance = { { "focusnear", "Near (11 yards)", "Your focus up close, about 11 yards. In a fight, always false: the game doesn't say.", "yards meters close" },
+			{ "focusnear28", "Near (28 yards)", "Your focus about 28 yards away. In a fight, always false: the game doesn't say.", "yards meters" } } },
 }
 -- (Target: the bare words, else targetelite... and targetingyou, as Frames.lua's
 -- ns.UnitPropField spells them; the mouse's and focus's: hover..., focus....)
@@ -129,11 +129,11 @@ function ns.RuleCatalog()
 	catalog = {
 		{ key = "fight", name = L["Combat"], sub = L["Fights and what's in them."], color = { 1, 0.45, 0.4 },
 			sections = { { words = Words({
-				{ "combat", "In combat", "You're in a fight.", "fighting" },
+				{ "combat", "In combat", "You're in a fight. The Calm Timer after it is its own word.", "fighting" },
 				{ "calm", "Calm Timer", "Just after a fight, till the Calm Timer runs out." },
-				{ "nocombat", "Out of combat", "No fight, and the Calm Timer run out.", "peace" },
-				{ "boss", "Boss fight", "An encounter, boss frames, or a boss targeted.", "encounter" },
-				{ "pvpfight", "PvP fight", "In a battleground or arena, or with an enemy player in the fight." },
+				{ "nocombat", "Out of combat", "No fight, and the Calm Timer has run out.", "peace" },
+				{ "boss", "Boss fight", "A boss encounter, boss frames, or fighting a boss you've targeted.", "encounter" },
+				{ "pvpfight", "PvP fight", "A fight in a battleground or arena, or with an enemy player in it, and its Calm Timer." },
 				{ "aggro", "Aggro on you", "A mob is attacking you. Where the game hides threat, false.", "threat tanking" },
 				{ "entering", "Entering combat", "The moment a fight starts.", "start", only = EDGE },
 				{ "leaving", "Leaving combat", "The moment a fight ends.", "end", only = EDGE },
@@ -154,15 +154,17 @@ function ns.RuleCatalog()
 					return list
 				end)() },
 				{ name = L["Elites"], words = Words({
-					{ "elite11", "Elite near (11 yards)", "An elite mob within 11 yards.", "yards meters" },
-					{ "elite28", "Elite near (28 yards)", "An elite mob within 28 yards.", "yards meters" },
+					{ "elite11", "Elite near (11 yards)", "An elite mob within 11 yards. In a fight, keeps its answer from before it.", "yards meters" },
+					{ "elite28", "Elite near (28 yards)", "An elite mob within 28 yards. In a fight, keeps its answer from before it.", "yards meters" },
 					{ "elite40", "Elite near (40 yards)", "An elite mob within 40 yards.", "yards meters" } }) } } },
 		-- (Location, as the grids' heading; Grouped and the rest here too, as the grids' Location
 		-- dropdown has Grouped.)
 		{ key = "place", name = L["Location"], sub = L["Where you are, and who with."], color = { 0.45, 0.75, 1 },
 			colorOnly = { "warmode", "delve", "mythicplus", "housing" }, sections = {
 				{ name = L["Kind"], words = Words({
-					{ "world", "Open world" }, { "city", "Cities", "Capital cities." }, { "inn", "Inns" },
+					{ "world", "Open world", "Not a city, an inn or an instance. Every flight path counts, over a city too." },
+					{ "city", "Cities", "Capital cities, on a flight path over one too." },
+					{ "inn", "Inns", "An inn, on a flight path over one too." },
 					{ "bg", "BGs & arenas", nil, "pvp battleground arena" },
 					{ "battleground", "Battlegrounds", client = Retail }, { "arena", "Arenas", client = Retail },
 					{ "instance", "Instances", "Dungeons, scenarios and raids." }, { "dungeon", "Dungeons" },
@@ -188,7 +190,7 @@ function ns.RuleCatalog()
 			{ name = L["State"], words = Words({
 				{ "dead", "Dead", "Dead, or a ghost." }, { "ghost", "Ghost", "A ghost after releasing." },
 				{ "casting", "Casting", "Casting or channeling.", "channel" },
-				{ "controlled", "Lost control", "Stunned, feared, charmed and the like.", "stun stunned cc fear" },
+				{ "controlled", "Lost control", "Stunned, feared, charmed and the like, and on a flight path.", "stun stunned cc fear" },
 				{ "stealthed", "Stealthed", nil, "stealth" }, { "mounted", "Mounted", nil, "mount" },
 				{ "vehicle", "In a vehicle" },
 				{ "shapeshifted", "In a form", "A druid's, shaman's, priest's or warlock's form; not a stance.", "form" },
@@ -199,7 +201,7 @@ function ns.RuleCatalog()
 				{ "afk", "AFK", nil, "away" }, { "dnd", "Busy (DND)", nil, "busy" },
 				{ "flagged", "PvP flagged", nil, "pvp" } }) },
 			{ name = L["You have"], words = Words({
-				{ "aura:", "Aura...", "Picks a buff or debuff on you now: true while you have it.", "buff debuff",
+				{ "aura:", "Aura...", "Picks a buff or debuff on you now: true while you have it. In a fight the game can hide it: then it keeps its last answer.", "buff debuff",
 					pick = "aura" },
 				{ "form:", "Form...", "Picks one of your forms or stances.", "stance", pick = "form" },
 				{ "mount:", "Mount...", "Picks the mount you're on now.", nil, pick = "mount" } }) } } },
@@ -219,10 +221,12 @@ function ns.RuleCatalog()
 					{ "gamepad", "Using a gamepad", nil, "controller", client = function() return C_GamePad ~= nil end } }) } } },
 		{ key = "travel", name = L["Travel"], sub = L["How you're moving."], color = { 0.6, 0.85, 1 },
 			sections = { { words = Words({
-				{ "moving", "Moving" }, { "autorun", "Auto-run" }, { "rpwalk", "RP Walk", nil, "walk" },
+				{ "moving", "Moving", "On foot, mounted or on a flight path." },
+				{ "autorun", "Auto-run", "Auto-run on. RP Walk is its own word." },
+				{ "rpwalk", "RP Walk", "Walking, by RP Walk. Auto-run is its own word.", "walk" },
 				{ "swimming", "Swimming", nil, "swim" }, { "underwater", "Under water", nil, "submerged" },
 				{ "flying", "Flying", nil, "fly" }, { "gliding", "Gliding", nil, "skyriding", client = Retail },
-				{ "fast", "Moving fast", "Faster than a 60% mount.", "speed" }, { "falling", "Falling", nil, "jump" },
+				{ "fast", "Moving fast", "Faster than a 60% mount, on a flight path too.", "speed" }, { "falling", "Falling", nil, "jump" },
 				{ "taxi", "On a flight path", nil, "flight taxi" },
 				{ "stopwatch", "Stopwatch running", "The game's stopwatch counting.", "timer clock" } }) } } },
 		{ key = "world", name = L["World"], sub = L["The weather and the time of day."], color = { 0.55, 0.9, 0.7 },

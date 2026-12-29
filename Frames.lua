@@ -4310,7 +4310,9 @@ do
 		for _, place in ipairs(ns.PLACE_SHOW) do
 			local field = ns.RULE_WORDS[place.list == "bgShow" and "bg" or place.list == "worldShow" and "world"
 				or place.list == "cityShow" and "city" or place.list == "groupShow" and "group" or "instance"]
-			tickTests[#tickTests + 1] = { function(key) return ns.IsPlaceShowOn(place.list, key) end, field }
+			-- (Fourth: not on a flight path, the Cities tick; the word city counts there.)
+			tickTests[#tickTests + 1] = { function(key) return ns.IsPlaceShowOn(place.list, key) end, field, false,
+				place.list == "cityShow" }
 		end
 		return tickTests
 	end
@@ -4358,7 +4360,8 @@ do
 		local facts = ns.RuleFacts(fight, fight)
 		if test then return test(facts) and true or false end
 		for _, each in ipairs(tickTests or TickTests()) do
-			if each[2] and facts[each[2]] and not (each[3] and facts.combat) and each[1](key) then return true end
+			if each[2] and facts[each[2]] and not (each[3] and facts.combat) and not (each[4] and facts.taxi)
+				and each[1](key) then return true end
 		end
 		return false
 	end
@@ -5875,8 +5878,10 @@ ns.RULE_WORDS = {
 -- one word, one fact, joined with and/or instead of a word for each mix
 -- ("hostile and player", not enemyplayer). hostile: a red unit you can
 -- attack; neutral: a yellow NPC, or an enemy player you can't attack yet;
--- player or npc: what it is (the kinds' rows, ns.TargetNameRow: a dead unit
--- counts as friendly). Your target's are bare words, targethostile... too;
+-- player or npc: what it is. Each its one thing (2026-12-29, the user): dead or
+-- alive, and player and npc whatever side it's on. (Before, a dead one was
+-- never hostile or neutral: enemy still means alive. Rules from before:
+-- Migrations.lua's ns.OneConditionKept.) Your target's are bare words, targethostile... too;
 -- the mouse's hover..., mouseover... too; your focus's focus..., with its
 -- distance (focusnear, focusnear28). The old kind words (enemyplayer,
 -- hoverhostilenpc...) stay, out of the rule editor.
@@ -5976,7 +5981,17 @@ function ns.SetUnitProps(v, prefix, unit, want)
 		and Plain(UnitIsUnit, tickTables.unitTarget[unit], "player") == true or false
 end
 -- The atoms from a unit's kind row (prefix "" for your target, "hover", "focus").
-function ns.SetKindAtoms(v, prefix, row)
+-- unit: a dead one (dead), or one the game won't say a kind for (row nil), asked again without that. Cost: three or four
+-- plain reads then, on a corpse only; nothing made.
+function ns.SetKindAtoms(v, prefix, row, unit, dead)
+	if unit and dead and ns.TargetNameRow then row = ns.TargetNameRow(unit, true) end
+	if unit and not row then
+		-- (Its side unknown: what it is, still.)
+		local player = tickTables.PlainCall(UnitIsPlayer, unit)
+		v[prefix .. "hostile"], v[prefix .. "neutral"] = false, false
+		v[prefix .. "player"], v[prefix .. "npc"] = player == true, player == false
+		return
+	end
 	v[prefix .. "hostile"] = row == "TargetEnemyPlayer" or row == "TargetEnemyNPC"
 	v[prefix .. "neutral"] = row == "TargetNeutralPlayer" or row == "TargetNeutralNPC"
 	v[prefix .. "player"] = row == "TargetEnemyPlayer" or row == "TargetNeutralPlayer" or row == "TargetFriendlyPlayer"
@@ -6089,7 +6104,7 @@ function ns.HoverWords(facts, now, force)
 	v.hoverneutralplayer, v.hoverneutralnpc = row == "TargetNeutralPlayer", row == "TargetNeutralNPC"
 	v.hoverfriendlyplayer, v.hoverfriendlynpc = row == "TargetFriendlyPlayer", row == "TargetFriendlyNPC"
 	v.hoverframe = onFrame
-	ns.SetKindAtoms(v, "hover", row)
+	ns.SetKindAtoms(v, "hover", row, exists and not isSelf and "mouseover" or nil, dead)
 	ns.SetUnitProps(v, "hover", exists and not isSelf and "mouseover" or nil)
 	local changed = false
 	for _, field in ipairs(state.fields) do
@@ -6130,7 +6145,7 @@ function ns.FocusWords(facts)
 	facts.focus, facts.focusself, facts.focusdead = true, isSelf, dead
 	facts.focusenemy = enemy == true
 	facts.focusfriendly = dead or enemy == false
-	ns.SetKindAtoms(facts, "focus", row)
+	ns.SetKindAtoms(facts, "focus", row, not isSelf and "focus" or nil, dead)
 	ns.SetUnitProps(facts, "focus", not isSelf and "focus" or nil)
 	local within = ns.UnitWithin
 	facts.focusnear = not isSelf and within ~= nil and within("focus", 2) or false
@@ -6149,7 +6164,7 @@ ns.STATE_WORDS = {
 	{ "raidgroup", "inraid" }, -- (in a raid group, not a party; raid stays the place)
 	{ "maxlevel" }, -- (at this client's level cap)
 	{ "falling" }, -- (in the air, not flying: a jump or a fall)
-	{ "controlled", "stunned", "cc" }, -- (stunned, feared, charmed...: not on a flight path)
+	{ "controlled", "stunned", "cc" }, -- (no control of your character: stunned, feared, charmed..., a flight path too)
 	{ "talking", "dialog" }, -- (a conversation: gossip, quest text, a book, a talking head)
 	{ "movie" }, -- (a game cinematic or movie playing)
 	{ "mapopen", "map" }, -- (the world map up)
@@ -6186,7 +6201,7 @@ function ns.StateWords(facts, want)
 	-- (A secret answer is false: not "no control".)
 	local full = nil
 	if want("controlled") and type(HasFullControl) == "function" then full = HasFullControl() end
-	facts.controlled = full == false and not ns.Flag(ns.OnTaxi()) or false
+	facts.controlled = full == false
 	local talking = false
 	if want("talking") then
 		for _, name in ipairs(ns.TALK_FRAMES) do
@@ -6219,8 +6234,10 @@ function ns.StateWords(facts, want)
 		ns.pvpFightState = state
 		local ok, how = pcall(ns.CardPvpFight)
 		how = ok and how or nil
-		if not facts.combat then state.held = how ~= nil end
-		facts.pvpfight = facts.combat and (state.held or how ~= nil) or false
+		-- (The Calm Timer after it too, as before combat was the fight alone.)
+		local fighting = facts.combat or facts.calm
+		if not fighting then state.held = how ~= nil end
+		facts.pvpfight = fighting and (state.held or how ~= nil) or false
 	else
 		facts.pvpfight = false
 	end
@@ -6240,6 +6257,8 @@ ns.factsUsed = {}
 -- Named in the brackets, so another setting can join secs later. Each one a rule names, set by
 -- ns.CompileRule and kept as factsUsed is; its answer a field of the facts ("autorun[secs:15]"), worked out in each full working out of ns.RuleFacts. heldDue: when the next one comes
 -- true, so the facts are worked out afresh and the watch and the camera director look then: no event fires.
+-- Brackets hold too, (autorun or rpwalk)[secs:15]: all of it true that long, whichever word it is (2026-12-29). Theirs has
+-- a test of the facts (held.test), its field the brackets as written.
 ns.heldWords, ns.heldByKey = {}, {}
 tickTables.heldSince, tickTables.heldDue = {}, math.huge
 function ns.HeldWordDue() return tickTables.heldDue end
@@ -6249,15 +6268,7 @@ function tickTables.UpdateHeld(facts, now)
 	local since, due = tickTables.heldSince, math.huge
 	for _, held in ipairs(ns.heldWords) do
 		local field, on = held.field
-		-- (The fight and the Calm Timer together as combat, whoever asks: a caller that counts the fight
-		-- alone must not start the count over in the calm.)
-		if field == "combat" then
-			on = tickTables.heldFight or facts.calm
-		elseif field == "nocombat" then
-			on = not (tickTables.heldFight or facts.calm)
-		else
-			on = facts[field]
-		end
+		if held.test then on = held.test(facts) else on = facts[field] end
 		local value = false
 		if on then
 			local from = since[field] or now
@@ -6287,7 +6298,9 @@ do
 	-- (A value word's token shows as written, in messages.)
 	local AXIS_TOKEN = { __tostring = function(t) return t.axis .. ":" .. table.concat(t.values, ",") end }
 	-- (word[secs:n]: the word once it has held that long, tickTables.UpdateHeld.)
+	-- (held "": the brackets before it.)
 	local HELD_TOKEN = { __tostring = function(t) return ("%s[secs:%g]"):format(t.held, t.secs) end }
+	local SECS = "^%[%s*[Ss][Ee][Cc][Ss]%s*:%s*(%d*%.?%d+)%s*%]"
 	-- (True for a moment only: nothing to hold.)
 	local NO_HOLD = { entering = true, leaving = true, tipenemy = true, tipfriendly = true, tipgather = true,
 		tipquest = true, tipother = true }
@@ -6302,6 +6315,11 @@ do
 			elseif c == "(" or c == ")" then
 				tokens[#tokens + 1] = c
 				i = i + 1
+				local number = c == ")" and text:match(SECS, i)
+				if number then
+					i = text:find("]", i, true) + 1
+					tokens[#tokens + 1] = setmetatable({ held = "", secs = tonumber(number) }, HELD_TOKEN)
+				end
 			elseif c == "&" or c == "|" or c == "!" then
 				local run = text:match("^[&|]+", i) or c
 				tokens[#tokens + 1] = OPERATORS[run] or run
@@ -6328,7 +6346,7 @@ do
 					end
 					tokens[#tokens + 1] = setmetatable({ axis = word, values = values }, AXIS_TOKEN)
 				elseif text:sub(i, i) == "[" then
-					local number = text:match("^%[%s*[Ss][Ee][Cc][Ss]%s*:%s*(%d*%.?%d+)%s*%]", i)
+					local number = text:match(SECS, i)
 					if not number then
 						local name = text:match("^%[%s*([%a_]+)%s*:", i)
 						if name and name:lower() ~= "secs" then
@@ -6358,7 +6376,26 @@ do
 		local usesFocus = false -- (a focus word: ns.FocusWords, the same)
 		local words = {} -- (every word it names: ns.factsUsed)
 		local holds = {} -- (its word[secs:n]: ns.heldByKey)
+		local holdAt, briefAt = 0, 0 -- (where the last [secs:n], and the last word true for a moment only, stood)
 		local Or
+		-- (Brackets with [secs:n] after them, their first word at from: the whole of it held.)
+		local function HeldGroup(inner, from, token)
+			if holdAt >= from then
+				err = err or "[secs:n] can't be inside brackets with one of their own"
+				return nil
+			elseif briefAt >= from then
+				err = err or "a word only true for a moment is in there: it can't take [secs:n]"
+				return nil
+			end
+			local parts = {}
+			for i = from, pos - 2 do parts[#parts + 1] = tostring(tokens[i]) end
+			local field = "(" .. table.concat(parts, " ") .. ")"
+			local key = field .. tostring(token)
+			holds[key] = { key = key, field = field, secs = token.secs, test = inner }
+			holdAt = pos
+			pos = pos + 1
+			return function(f) return f[key] end
+		end
 		local function Unary()
 			local token = tokens[pos]
 			if token == "not" then
@@ -6367,6 +6404,7 @@ do
 				return inner and function(f) return not inner(f) end
 			elseif token == "(" then
 				pos = pos + 1
+				local from = pos
 				local inner = Or()
 				if not inner then return nil end
 				if tokens[pos] ~= ")" then
@@ -6374,6 +6412,8 @@ do
 					return nil
 				end
 				pos = pos + 1
+				local after = tokens[pos]
+				if type(after) == "table" and after.held == "" then return HeldGroup(inner, from, after) end
 				return inner
 			elseif token == nil then
 				err = err or "it ends too soon"
@@ -6390,16 +6430,13 @@ do
 					err = err or ("\"%s\" is only true for a moment: it can't take [secs:n]"):format(token.held)
 					return nil
 				end
+				holdAt = pos
 				pos = pos + 1
 				if ns.hoverState.isField[field] then usesHover = true end
 				if ns.focusState.isField[field] then usesFocus = true end
 				words[field] = true
 				local key = ("%s[secs:%g]"):format(field, token.secs)
 				holds[key] = { key = key, field = field, secs = token.secs }
-				-- (combat and nocombat go by who's asking, ns.RuleFactsFor: the word as asked now, and held.)
-				if field == "combat" or field == "nocombat" then
-					return function(f) return f[field] and f[key] end
-				end
 				return function(f) return f[key] end
 			elseif type(token) == "table" then
 				-- (axis:value: RuleAxes.lua's ns.AxisTest. Its axis read from now.)
@@ -6414,6 +6451,7 @@ do
 				return test
 			elseif ns.RULE_WORDS[token] then
 				local field = ns.RULE_WORDS[token]
+				if NO_HOLD[field] then briefAt = pos end
 				pos = pos + 1
 				if ns.hoverState.isField[field] then usesHover = true end
 				if ns.focusState.isField[field] then usesFocus = true end
@@ -6486,13 +6524,21 @@ do
 	-- own (names, plates, marks) give theirs by ns.TICKS_RULE (key pattern ->
 	-- function(key)).
 	ns.TICKS_RULE = {}
-	-- Ticked words as a rule's text. The Enemy and Friend targeted ticks count out of fights only and the words
-	-- don't, so it's written out; not beside combat, which is true in every fight anyway. ns.ReadGridRule reads both back.
-	function ns.TicksText(words)
-		local fights, out = false, {}
-		for _, word in ipairs(words) do fights = fights or word == "combat" end
-		for i, word in ipairs(words) do
-			out[i] = not fights and (word == "enemy" or word == "friendly") and "(" .. word .. " and not combat)" or word
+	-- Ticked words as a rule's text, where a tick says more than its word (each word is one thing, 2026-12-29):
+	-- In combat has the Calm Timer after the fight in it, but where a row's fight is the fight alone (alone: ns.RuleFightAlone);
+	-- Enemy and Friend targeted count out of fights only, so not said beside combat, which is true in every fight anyway;
+	-- Cities (and a plate row's Inns) isn't on a flight path, not said beside Open world, which is true on every flight. ns.ReadGridRule reads all of it back.
+	function ns.TicksText(words, alone)
+		local on, out = {}, {}
+		for _, word in ipairs(words) do on[word] = true end
+		for _, word in ipairs(words) do
+			if (word == "enemy" or word == "friendly") and not on.combat then
+				word = "(" .. word .. (alone and " and not combat)" or " and nocombat)")
+			elseif (word == "city" or word == "inn") and not on.world then
+				word = "(" .. word .. " and not taxi)"
+			end
+			out[#out + 1] = word
+			if word == "combat" and not alone and not on.calm then out[#out + 1] = "calm" end
 		end
 		return table.concat(out, " or ")
 	end
@@ -6514,7 +6560,7 @@ do
 		for _, place in ipairs(ns.PLACE_SHOW) do
 			Add(PLACE_WORD[place.list] and ns.IsPlaceShowOn(place.list, key), PLACE_WORD[place.list])
 		end
-		return #words > 0 and ns.TicksText(words) or "never"
+		return #words > 0 and ns.TicksText(words, ns.RuleFightAlone(key)) or "never"
 	end
 
 	-- The grids' Roles column is gone (2026-11-02): a row it kept hidden while
@@ -8033,7 +8079,8 @@ do
 		end
 		if factsAt and now >= factsAt and now - factsAt < (ns.SlowChecks() and FACTS_SLOW_HOLD or FACTS_HOLD)
 			and fight == factsFight and now < tickTables.heldDue then
-			facts.combat = inCombat
+			-- (combat: the fight alone, whoever asks, 2026-12-29; the callers with the Calm Timer in it say so in inCombat.)
+			facts.combat = inCombat and not facts.calm
 			facts.nocombat = not inCombat and not facts.calm
 			-- (The camera words: as they are this frame.)
 			if factsAt ~= now and factsCameraAt ~= now then
@@ -8069,7 +8116,8 @@ do
 		local dead = hasTarget and ns.Flag(UnitIsDeadOrGhost("target"))
 		local enemy = hasTarget and not dead and ns.IsEnemyUnit("target")
 		facts.always, facts.never = true, false
-		facts.combat = inCombat and true or false
+		facts.calm = ns.InCalm and ns.InCalm() or false -- (just after a fight, till the Calm Timer runs out)
+		facts.combat = inCombat and not facts.calm
 		-- (A camera mode running: flights, AFK, cozy and the rest; or a camera script.)
 		local script = ns.PlayingCameraScript ~= nil and ns.PlayingCameraScript() ~= nil
 		facts.camera = ns.activeCam ~= nil or script
@@ -8081,7 +8129,6 @@ do
 		end
 		facts.cam_script = script
 		facts.cam_mouselook = ns.MouseLookOn ~= nil and ns.MouseLookOn() or false
-		facts.calm = ns.InCalm and ns.InCalm() or false -- (just after a fight, till the Calm Timer runs out)
 		-- (Out of combat: no fight, and the Calm Timer after one run out.)
 		facts.nocombat = not facts.combat and not facts.calm
 		anyTarget = hasTarget and true or false
@@ -8098,7 +8145,7 @@ do
 		-- (hostile, neutral, player and npc: the unit words, ns.SetKindAtoms. npc,
 		-- any NPC targeted, 2026-11-24: before, npc meant interacting, and
 		-- Migrations.lua moved saved rules over.)
-		ns.SetKindAtoms(facts, "", row)
+		ns.SetKindAtoms(facts, "", row, hasTarget and not targetSelf and "target" or nil, dead)
 		ns.FocusWords(facts) -- (your focus: focus and the rest)
 		-- (The words below the target's: only those a rule names, or all while
 		-- the rule editor is up or ns.RuleFactsAll asks; false otherwise.
@@ -8146,14 +8193,16 @@ do
 		facts.battleground = facts.bg and not facts.arena
 		facts.dungeon, facts.raid = place == "dungeon", place == "raid"
 		facts.instance = facts.dungeon or facts.raid
-		facts.city, facts.inn = place == "city", place == "inn"
-		-- (The open world: not capital cities, as the grids' Cities is apart.)
-		facts.world = not facts.bg and not facts.instance and not facts.city
+		facts.taxi = ns.Flag(ns.OnTaxi()) and true or false -- (on a flight path, whatever camera plays: cam_flight is only our Flight camera)
+		-- (The open world: not capital cities, as the grids' Cities is apart. A flight is out in the world, over a city too.)
+		facts.world = not facts.bg and not facts.instance and place ~= "city"
+		-- (On a flight path as anywhere, 2026-12-29: ns.GetPlaceType says neither there, what's below you is still kept.)
+		local below = place
+		if below == nil and facts.taxi then below = ns.placeWatch and ns.placeWatch.place end
+		facts.city, facts.inn = below == "city", below == "inn"
 		-- (group: by event, ns.AddEventFact.)
 		-- (flagged: by event, ns.AddEventFact.)
 		-- (mounted: by event, ns.AddEventFact.)
-		-- (On a flight path, whatever camera plays: cam_flight is only our Flight camera.)
-		facts.taxi = ns.Flag(ns.OnTaxi()) and true or false
 		-- (You dead, or a ghost after releasing. A secret answer counts as alive.)
 		-- (dead: by event, ns.AddEventFact.)
 		facts.indoors = Want("indoors") and IsIndoors and ns.Flag(IsIndoors()) and true or false
@@ -8163,13 +8212,14 @@ do
 		-- the combat list was worked out again (~1 ms) and the names rows asked
 		-- again with no rule naming it, /perf 2026-12-06. ns.perfOld.movingFact:
 		-- always, as before.)
+		-- (moving: on a flight path too, if the game says so; auto-run and RP walk apart, 2026-12-29: ns.IsAutoRunning
+		-- is false while ns.IsRPWalking is true.)
 		local moving = (Want("moving") or Want("rpwalk") or Want("autorun") or (ns.perfOld and ns.perfOld.movingFact))
-			and ns.playerMoving and not facts.taxi and true or false
-		local rpWalk = moving and (Want("rpwalk") or Want("autorun")) and ns.IsRPWalking ~= nil and ns.IsRPWalking()
-			and true or false
-		facts.moving, facts.rpwalk = moving, rpWalk
-		facts.autorun = rpWalk or (moving and Want("autorun") and ns.IsAutoRunning ~= nil and ns.IsAutoRunning())
-			and true or false
+			and ns.playerMoving and true or false
+		local ownFeet = moving and not facts.taxi
+		facts.moving = moving
+		facts.rpwalk = ownFeet and Want("rpwalk") and ns.IsRPWalking ~= nil and ns.IsRPWalking() and true or false
+		facts.autorun = ownFeet and Want("autorun") and ns.IsAutoRunning ~= nil and ns.IsAutoRunning() and true or false
 		-- (afk: by event, ns.AddEventFact.)
 		facts.swimming = Want("swimming") and IsSwimming and ns.Flag(IsSwimming()) and true or false
 		facts.flying = Want("flying") and IsFlying and ns.Flag(IsFlying()) and true or false
@@ -8188,7 +8238,7 @@ do
 		if ns.AxisWords then ns.AxisWords(facts, Want) end -- (zone:, aura: and the rest: RuleAxes.lua, phase 4)
 		-- (Under water, speed, weather and the time of day: RULE_WORDS above.)
 		facts.underwater = Want("underwater") and IsSubmerged and ns.Flag(IsSubmerged()) and true or false
-		facts.fast = Want("fast") and not facts.taxi and ns.PlayerSpeedNow() >= 12 or false
+		facts.fast = Want("fast") and ns.PlayerSpeedNow() >= 12 or false
 		local weather, intensity
 		if Want("rain") or Want("snow") or Want("sandstorm") or Want("weather") or Want("storm") then
 			weather, intensity = ns.WeatherNow()
@@ -8201,13 +8251,14 @@ do
 		local time = (Want("dawn") or Want("day") or Want("dusk") or Want("night")) and ns.TimeOfDayWord() or nil
 		facts.dawn, facts.day, facts.dusk, facts.night = time == "dawn", time == "day", time == "dusk", time == "night"
 		-- (casting: by event, ns.AddEventFact.)
-		-- (A boss fight: an encounter on, the game's boss frames up, or a boss
-		-- targeted: a world boss, or in a dungeon or raid an elite at ?? or 2+
-		-- levels above you (retail's dungeon bosses are +2, trash +0: tested).
-		-- Not ?? alone: out in the world that's any mob far above you.)
+		-- (A boss fight: an encounter on, the game's boss frames up, or in a
+		-- fight with a boss targeted: a world boss, or in a dungeon or raid an
+		-- elite at ?? or 2+ levels above you (retail's dungeon bosses are +2,
+		-- trash +0: tested). Not ?? alone: out in the world that's any mob far
+		-- above you. Out of fights too till 2026-12-29: that's targetboss.)
 		if Want("boss") then
 			local rank, level
-			if hasTarget and enemy then
+			if fight and hasTarget and enemy then
 				rank, level = UnitClassification("target"), UnitLevel("target")
 				if issecretvalue and (issecretvalue(rank) or issecretvalue(level)) then rank, level = nil, nil end
 			end
@@ -8222,10 +8273,7 @@ do
 		-- (tank, healer, damage: by event, ns.AddEventFact.)
 		-- (Class and the rest the game announces by event: ns.AddEventFact.)
 		ns.ReadEventFacts(facts, Want, now)
-		if ns.heldWords[1] then
-			tickTables.heldFight = fight
-			tickTables.UpdateHeld(facts, now)
-		end
+		if ns.heldWords[1] then tickTables.UpdateHeld(facts, now) end
 		-- (The stamp moves only when a fact did: standing still, the rows'
 		-- answers stay kept across workings out.)
 		local changed = false
@@ -17901,7 +17949,8 @@ function tickTables.FactsLookDue(now)
 		due = true
 	end
 	if due then return true end
-	if ns.playerMoving or ns.stopWhileGliding or ns.Flag(IsFalling()) then tickTables.movedAt = now end
+	-- (A flight path moves you with no movement event known: fast.)
+	if taxi or ns.playerMoving or ns.stopWhileGliding or ns.Flag(IsFalling()) then tickTables.movedAt = now end
 	local moved = now - (tickTables.movedAt or -math.huge) < tickTables.MOVED_LOOK
 	local skip, evented, moving, targetWords = tickTables.WATCH_SKIP, tickTables.WORD_EVENTED, tickTables.WORD_MOVING,
 		tickTables.WORD_TARGET

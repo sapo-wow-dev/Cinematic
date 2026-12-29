@@ -778,7 +778,7 @@ local DEFAULTS = {
 	shoulderCamFollowSelfTextAcross = 0,
 	shoulderCamFollowCraftVisionAcross = 0,
 	shoulderCamTalkTurn = true, -- (on since 2026-12-25, user: the Turning tab is off to start instead) ...the camera turns slowly to whoever you talk to (the game's interact focus, eased in)
-	shoulderCamTalkTurnAlways = false, -- (since 2026-11-16) ...everywhere: its Show in row's Always (off: the row's ticks or rule, "not indoors and not combat" to start with)
+	shoulderCamTalkTurnAlways = false, -- (since 2026-11-16) ...everywhere: its Show in row's Always (off: the row's ticks or rule, "not indoors and nocombat" to start with)
 	shoulderCamTalkTime = 3, -- (3 since 2026-11-16, user) ...seconds the turn to your target takes
 	shoulderCamTargetBack = 3, -- (since 2026-11-16, 3: user; shoulderCamTalkTime did both before) ...seconds its glide back takes
 	shoulderCamTalkIn = 3, -- (3 since 2026-11-16, user) ...seconds the turn to who you talk to takes
@@ -2899,7 +2899,7 @@ ns.RULE_DEFAULTS.durability = "not camera"
 -- friendly player's plate), and its tab starts switched off.
 ns.HEAL_VISION_PLATE_ROW = "healVisionNameplates"
 ns.RULE_DEFAULTS.healVision = "(dungeon or raid) and not dead"
-ns.RULE_DEFAULTS[ns.HEAL_VISION_PLATE_ROW] = "not city and not dead"
+ns.RULE_DEFAULTS[ns.HEAL_VISION_PLATE_ROW] = "not (city and not taxi) and not dead"
 -- The Visual Effects page's Glow and Haze (2026-11-23, the user: "just call it
 -- glow and make the default show in only in Inns, same thing with camera
 -- haze"): where they showed before they had rows, now rules you can change.
@@ -2916,7 +2916,7 @@ ns.RULE_DEFAULTS["effect:density"] = "weather"
 -- not in a battleground or arena (bg is both): a battle res or a spirit
 -- healer's mid-match was a card over the action. New installs only: players
 -- from before keep it unset, Migrations.lua's revivedRuleOldV1.
-ns.RULE_DEFAULTS["card:revived"] = "not combat and not bg"
+ns.RULE_DEFAULTS["card:revived"] = "nocombat and not bg"
 do
 	local OFF_GRID_ROWS, OLD_GRID_DEFAULTS = {}, {}
 
@@ -3994,7 +3994,7 @@ end
 -- (Not on flight paths, as the Not on flight paths box had it till
 -- 2026-12-01: in its rule now. A player's own ticks were made a rule with
 -- it, Migrations.lua's minimapRevealRowV1.)
-ns.RULE_DEFAULTS[ns.MINIMAP_TRACKING_ROW] = "(combat or world) and not taxi"
+ns.RULE_DEFAULTS[ns.MINIMAP_TRACKING_ROW] = "(combat or calm or world) and not taxi"
 
 -- Where pings and the Reveal tab's reveals bring the minimap up: its Reveal
 -- row (Minimap page, Reveal tab, 2026-12-01, the user: "a show in row for

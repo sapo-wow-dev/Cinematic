@@ -59,10 +59,13 @@ for _, target in ipairs(TARGETS) do
 			Is(facts.enemy, target.enemy or false, "enemy: " .. what)
 			Is(facts.friendly, unit ~= nil and not target.enemy, "friendly: " .. what)
 			Is(facts.target, unit ~= nil, "target: " .. what)
-			Is(facts.combat, at == "fight" or at == "calm" and not alone, "combat: " .. what)
-			Is(facts.enemy, facts.hostile or facts.neutral or false, "enemy is hostile or neutral: " .. what)
+			Is(facts.combat, at == "fight", "combat: " .. what)
+			Is(facts.enemy, (facts.hostile or facts.neutral) and not facts.targetdead or false, "enemy is hostile or neutral, alive: " .. what)
 			local copy = {}
 			for k, v in pairs(facts) do copy[k] = v end
+			-- (ns.TargetWordsKept's rules are from when a row's own combat had the Calm Timer in it: ns.OneConditionKept
+			-- comes after it, onecondition.lua.)
+			copy.combat = at == "fight" or at == "calm" and not alone
 			states[#states + 1] = { copy, Was(copy), alone, what }
 		end
 	end
@@ -196,8 +199,8 @@ end
 
 -- 4. The ticks: out of fights as before, and the same as a rule, in the editor and back.
 local GRID = { combat = true, nocombat = true, enemy = true, friendly = true, city = true }
-for _, each in ipairs({ { { "enemy" }, "(enemy and not combat)" }, { { "enemy", "friendly" }, "(enemy and not combat) or (friendly and not combat)" },
-	{ { "combat", "enemy" }, "combat or enemy" }, { { "city", "friendly" }, "city or (friendly and not combat)" } }) do
+for _, each in ipairs({ { { "enemy" }, "(enemy and nocombat)" }, { { "enemy", "friendly" }, "(enemy and nocombat) or (friendly and nocombat)" },
+	{ { "combat", "enemy" }, "combat or calm or enemy" }, { { "city", "friendly" }, "(city and not taxi) or (friendly and nocombat)" } }) do
 	local text = ns.GridRule(false, each[1])
 	Is(text, each[2], "the ticks' words")
 	local always, ticked = ns.ReadGridRule(text, GRID)

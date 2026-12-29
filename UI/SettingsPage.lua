@@ -106,7 +106,7 @@ local function RuleWords()
 	local text = rules and rules[ns.EXIT_ROW]
 	if type(text) == "string" and text:find("%S") then return text end
 	local words = OwnRow().parts.words()
-	if DB().cineExitAlways or #words > 0 then return ns.GridRule(DB().cineExitAlways and true or false, words) end
+	if DB().cineExitAlways or #words > 0 then return ns.GridRule(DB().cineExitAlways and true or false, words, ns.RuleFightAlone(ns.EXIT_ROW)) end
 	return nil
 end
 local function OwnRule() return DB().exitByRow and RuleWords() or nil end

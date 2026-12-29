@@ -102,7 +102,7 @@ for _, peekType in ipairs(ns.CHAT_PEEK_TYPES) do
 end
 -- Players' yells: not in cities, where people yell their trade all day
 -- (user, 2026-11-17). NPCs' yells are the NPC speech row's.
-ns.RULE_DEFAULTS[PEEK_ROW.yell] = "not city"
+ns.RULE_DEFAULTS[PEEK_ROW.yell] = "not (city and not taxi)"
 -- Each row's tab on the Chat page (Options.lua's tabs: Conversations 2, Game
 -- Messages 3, Channels 4): a tab switched off (a right-click on it) turns its
 -- rows off. They're list rows, not settings, so the switch tree never hung
@@ -412,13 +412,13 @@ end
 -- General: not in cities, like players' yells (user, 2026-11-17). Rows go by
 -- the game's own channel name, so also the client's word for it (zone channel
 -- 1) where that isn't "General".
-ns.RULE_DEFAULTS[CHANNEL_ROW.General] = "not city"
+ns.RULE_DEFAULTS[CHANNEL_ROW.General] = "not (city and not taxi)"
 do
 	local getName = C_ChatInfo and C_ChatInfo.GetChannelShortcutForChannelID
 	local ok, name = false, nil
 	if getName then ok, name = pcall(getName, 1) end
 	if ok and type(name) == "string" and name ~= "" and not (issecretvalue and issecretvalue(name)) then
-		ns.RULE_DEFAULTS[CHANNEL_ROW[name]] = "not city"
+		ns.RULE_DEFAULTS[CHANNEL_ROW[name]] = "not (city and not taxi)"
 	end
 end
 local function IsChannelPeekNow(name)

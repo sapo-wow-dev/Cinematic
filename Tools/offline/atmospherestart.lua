@@ -82,8 +82,8 @@ local function Read(since, settings)
 	return ns.ReadSharedProfile(ns.PackShared("CINE", 1, { format = 1, version = "v", name = "M", npcWord = "target",
 		defaultsSince = since, settings = settings })).settings
 end
-Is("a code from before: the old start", Read(20270119, Store()), true, true, OLD_RULE)
-Is("...its own picks kept", Read(20270119, Store(false, false, { [GLOW] = "city" })), false, false, "city")
+Is("a code from before: the old start", Read(20270119, Store()), true, true, "inn and not taxi and indoors")
+Is("...its own picks kept", Read(20270119, Store(false, false, { [GLOW] = "city" })), false, false, "city and not taxi") -- (city: on a flight path too since 2026-12-29)
 Is("a code from now: nothing filled in", Read(20270120, Store()), nil, nil, nil)
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end

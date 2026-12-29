@@ -40,7 +40,7 @@ end
 Check("the row keys", ns.MINIMAP_REVEAL_ROW == REVEAL and ns.MINIMAP_TRACKING_ROW == TRACK)
 Check("Reveal row starts with not taxi", ns.RULE_DEFAULTS[REVEAL] == "not taxi", ns.RULE_DEFAULTS[REVEAL])
 Check("Tracking row starts with its old ticks and not taxi",
-	ns.RULE_DEFAULTS[TRACK] == "(combat or world) and not taxi", ns.RULE_DEFAULTS[TRACK])
+	ns.RULE_DEFAULTS[TRACK] == "(combat or calm or world) and not taxi", ns.RULE_DEFAULTS[TRACK])
 Check("no Not on flight paths or ping time defaults", ns.DEFAULTS.minimapHideOnTaxi == nil
 	and ns.DEFAULTS.minimapPingTime == nil)
 Check("a ping holds it 30 s", ns.MINIMAP_PING_TIME == 30, ns.MINIMAP_PING_TIME)
@@ -54,12 +54,12 @@ local off = db.profiles.Off.frameRules or {}
 Check("box unticked (a profile): both rules cleared", off[REVEAL] == "" and off[TRACK] == "",
 	tostring(off[REVEAL]) .. " / " .. tostring(off[TRACK]))
 local ticks = db.profiles.Ticks.frameRules or {}
-Check("box ticked (a profile): its own ticks and not taxi", ticks[TRACK] == "(combat or instance) and not taxi",
+Check("box ticked (a profile): its own ticks and not taxi", ticks[TRACK] == "(combat or calm or instance) and not taxi",
 	ticks[TRACK])
 local sparse = db.profiles.Sparse.frameRules or {}
 Check("a sparse profile: nothing of its own written", sparse[TRACK] == nil or sparse[TRACK] == ns.RULE_DEFAULTS[TRACK],
 	sparse[TRACK])
-Check("a rule already: kept", db.profiles.HadRule.frameRules[TRACK] == "city", db.profiles.HadRule.frameRules[TRACK])
+Check("a rule already: kept, as it was", db.profiles.HadRule.frameRules[TRACK] == "city and not taxi", db.profiles.HadRule.frameRules[TRACK])
 local wrapped = db.profiles.Wrapped.settings.frameRules or {}
 Check("a wrapped profile unticked: cleared", wrapped[REVEAL] == "" and wrapped[TRACK] == "")
 local point = db.profileResetPoints.Cinema.frameRules or {}

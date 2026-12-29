@@ -38,7 +38,7 @@ Check("an existing player with the old default keeps it", db.frameRules[ROW] == 
 local function Rule(name) return (db.profiles[name].frameRules or {})[ROW] end
 Check("...a saved profile with it keeps it", Rule("HadOld") == OLD, Rule("HadOld"))
 Check("...a reset point with it keeps it", db.profileResetPoints.Cinema.frameRules[ROW] == OLD)
-Check("a rule of the player's own stays", Rule("Own") == "not combat", Rule("Own"))
+Check("a rule of the player's own says the same", Rule("Own") == "nocombat", Rule("Own"))
 Check("a rule cleared on purpose stays cleared", Rule("Cleared") == "", Rule("Cleared"))
 Check("a sparse profile: nothing of its own written", Rule("Sparse") == nil, Rule("Sparse"))
 

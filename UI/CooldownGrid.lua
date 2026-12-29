@@ -1390,7 +1390,8 @@ function ns.CooldownGrid(parent, opts)
 		if not nameBox:HasFocus() then
 			nameBox:SetText(ns.CooldownGroupAutoNamed(group) and "" or group.name)
 		end
-		namePlace:SetText(ns.CooldownGroupText(group) ~= "" and ns.CooldownGroupText(group) or L["Scene"])
+		local text = ns.CooldownGroupText(group, true)
+		namePlace:SetText(text ~= "" and text or L["Scene"])
 		namePlace:SetShown(nameBox:GetText() == "")
 		local _, index = ns.CooldownPlaceGroup(group.id)
 		earlier:SetAlpha(index > 1 and 1 or 0.35)

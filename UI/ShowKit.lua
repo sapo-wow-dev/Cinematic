@@ -64,7 +64,7 @@ local function EditRule(P, row, label)
 				Put(before)
 				return Done()
 			end
-			local always, ticked = ns.ReadGridRule(typed, grid)
+			local always, ticked = ns.ReadGridRule(typed, grid, ns.RuleFightAlone(key))
 			if always ~= nil then
 				if typed ~= start then S.SetTicks(row, always, ticked) end
 				-- (A rule there from before, untouched, stays one: only a change turns it into ticks.)

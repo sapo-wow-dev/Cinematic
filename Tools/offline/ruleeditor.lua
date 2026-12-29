@@ -321,8 +321,8 @@ local function RunClient(client)
 	SetRule("camera:flight,idle")
 	Press(flight)
 	Rule("camera: one of two values out, the other stays", "camera:idle")
-	-- (The box's 255 letters: nothing half written.)
-	local long = ("combat and "):rep(22) .. "calm"
+	-- (The box's 500 letters: nothing half written.)
+	local long = ("combat and "):rep(44) .. "calm"
 	SetRule(long)
 	editor.Insert("targetingyou")
 	Check("insert: past the box's room, not at all", box:GetText() == long)

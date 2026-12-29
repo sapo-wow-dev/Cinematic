@@ -1427,7 +1427,7 @@ local function TalkOutTime() return math.max(0.1, ns.db.shoulderCamTalkOut or 3)
 -- as Turn to enemy's (rules aren't cheap). Its Always: shoulderCamTalkTurnAlways.
 ns.SHOULDER_TALK_ROW = "shoulder:talkturn"
 ns.CINE_SHOW_SETTING[ns.SHOULDER_TALK_ROW] = "shoulderCamTalkTurnAlways"
-ns.RULE_DEFAULTS[ns.SHOULDER_TALK_ROW] = "not indoors and not combat"
+ns.RULE_DEFAULTS[ns.SHOULDER_TALK_ROW] = "not indoors and nocombat"
 for _, list in ipairs({ "combatShow", "worldShow", "cityShow", "bgShow", "instanceShow", "groupShow" }) do
 	ns.LIST_DEFAULTS[list][ns.SHOULDER_TALK_ROW] = true
 end
@@ -3902,7 +3902,7 @@ end
 ns.SHOULDER_TURN_ROW = "shoulder:targetturn"
 ns.CINE_SHOW_SETTING[ns.SHOULDER_TURN_ROW] = "shoulderCamTargetTurnAlways"
 -- (Out of fights to start with, its Always off: user, 2026-11-15; and not indoors, 2026-11-16.)
-ns.RULE_DEFAULTS[ns.SHOULDER_TURN_ROW] = "not indoors and not combat"
+ns.RULE_DEFAULTS[ns.SHOULDER_TURN_ROW] = "not indoors and nocombat"
 for _, list in ipairs({ "combatShow", "worldShow", "cityShow", "bgShow", "instanceShow", "groupShow" }) do
 	ns.LIST_DEFAULTS[list][ns.SHOULDER_TURN_ROW] = true
 end

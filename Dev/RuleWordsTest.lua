@@ -580,8 +580,8 @@ local function BuildSteps()
 		more = function(step) return step.ok == false and "rpwalk turned on while running" or "rpwalk stayed off" end }))
 	Add(Cycle("rpwalk", "rpwalk", "Press your walk key, then auto-run", "Stop, then press walk again to run",
 		{ sub = "The walk key is / on the number pad by default.",
-		extra = function(step, words) if words.rpwalk and not words.autorun then step.ok = false end end,
-		more = function(step) return step.ok == false and "autorun was off while rpwalk was on" or "autorun on with it" end }))
+		extra = function(step, words) if words.rpwalk and words.autorun then step.ok = false end end,
+		more = function(step) return step.ok == false and "autorun was on while rpwalk was on" or "autorun stayed off" end }))
 	Add(Cycle("swimming", "swimming", "Get into deep water and swim", "Get out of the water"))
 	Add(Cycle("flying", "flying", "Fly on a flying mount, in the air", "Land",
 		{ sub = "Or press Skip step" }))
@@ -596,7 +596,8 @@ local function BuildSteps()
 			elseif step.t.on then
 				step.t.landAt = step.t.landAt or now
 				if now - step.t.landAt > 0.5 then
-					Result("flightpath", not step.t.moving and not step.t.autorun, ("on a flight path: flying %s,"
+					-- (moving: whatever the game says there, 2026-12-29.)
+					Result("flightpath", not step.t.autorun, ("on a flight path: flying %s,"
 						.. " moving %s, autorun %s"):format(step.t.flying and "ON" or "off", step.t.moving and "ON" or "off",
 						step.t.autorun and "ON" or "off"))
 					return true

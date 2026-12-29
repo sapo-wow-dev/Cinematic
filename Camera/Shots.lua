@@ -343,7 +343,7 @@ local AT_OK = { start = true, success = true, gain = true, lose = true, arrive =
 	["true"] = true, ["false"] = true, open = true, close = true }
 local function CleanDef(def, source)
 	if type(def) ~= "table" then return nil end
-	local out = { src = source, name = Clean(def.name, MAX_NAME), cond = Clean(def.cond, 300),
+	local out = { src = source, name = Clean(def.name, MAX_NAME), cond = Clean(def.cond, 600),
 		at = AT_OK[def.at] and def.at or nil, rearm = def.rearm == "no" and "no" or nil }
 	if type(def.ends) == "string" then
 		local kept = {}
@@ -402,6 +402,8 @@ function ns.ExportCameraTrigger(id)
 		npcWord = "target",
 		-- (Their enemy, friendly and target count in fights too, since 2026-12-29.)
 		targetWord = "fights",
+		-- (And each word is one condition: Migrations.lua's ns.OneConditionKept.)
+		oneWord = "one",
 	})
 end
 function ns.ExportShot(id)
@@ -448,6 +450,7 @@ function ns.ReadCameraShare(text)
 				end
 				-- (And one from before enemy, friendly and target counted in fights.)
 				if def and data.targetWord == nil then def.cond = ns.TargetWordsKept(def.cond, true) end
+				if def and data.oneWord == nil then def.cond = ns.OneConditionKept(def.cond, true) end
 			end
 		end
 		if #triggers == 0 then

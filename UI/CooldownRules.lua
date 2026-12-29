@@ -172,17 +172,23 @@ end
 ns.CooldownGroupAutoNamed = function(group) return AutoNamed(group.name) end
 function ns.CooldownGroupName(group)
 	if not AutoNamed(group.name) then return group.name end
-	local text = ns.CooldownGroupText(group)
+	local text = ns.CooldownGroupText(group, true)
 	if text:find("%S") then return text end
 	if group.name and group.name:find("%S") then return group.name end
 	return ns.CooldownGroupWhere(group)
 end
 
--- A group's where as a CQL rule: its own, or its places and combat ("" for anywhere, any).
-function ns.CooldownGroupText(group)
+-- A group's where as a CQL rule: its own, or its places and combat ("" for anywhere, any). name: as its name says it.
+-- (Cities and Inns aren't on a flight path, Spot below, and the words are: written out, not beside Open world.)
+function ns.CooldownGroupText(group, name)
 	if group.cql then return group.cql end
 	local words = {}
 	local places = PlacesOf(group)
+	if not (name or group.places and group.places.world) then
+		for i, place in ipairs(places) do
+			if place == "city" or place == "inn" then places[i] = "(" .. place .. " and not taxi)" end
+		end
+	end
 	if #places > 0 and places[1] ~= "any" then
 		words[1] = #places == 1 and places[1] or ("(" .. table.concat(places, " or ") .. ")")
 	end
@@ -208,10 +214,10 @@ function ns.SetCooldownGroupText(group, text)
 end
 
 -- Where you are now: one of PLACES, and whether it's a fight (the Calm Timer
--- after one too), from the rules' facts.
+-- after one too), from the rules' facts. (A flight is the open world, over a city too.)
 local function Spot(facts)
 	local place = facts.bg and "bg" or facts.dungeon and "dungeon" or facts.raid and "raid"
-		or facts.city and "city" or facts.inn and "inn" or "world"
+		or facts.taxi and "world" or facts.city and "city" or facts.inn and "inn" or "world"
 	return place, not facts.nocombat
 end
 ns.CooldownSpot = Spot

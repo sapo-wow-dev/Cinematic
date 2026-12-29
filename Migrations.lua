@@ -7387,7 +7387,7 @@ STEPS[#STEPS + 1] = function()
 	ns.db.smartRowsOldV1 = true
 end
 
--- The Revived card's Show in row starts as "not combat and not bg" since
+-- The Revived card's Show in row starts as "nocombat and not bg" since
 -- 2026-12-16 (Core.lua's RULE_DEFAULTS), for new installs and a Reset only: a
 -- player from before keeps it as it was, unset, so their card shows
 -- everywhere still. Their settings, saved profiles and reset points get ""
@@ -11244,9 +11244,9 @@ end
 local TARGET_WORD = { enemy = true, friendly = true, target = true }
 local EDGE_CARD = { ["card:combatIn"] = true, ["card:combatPvp"] = true, ["card:combatOut"] = true, ["card:boss"] = true }
 local JOINS = { ["and"] = "and", ["&"] = "and", ["&&"] = "and", ["or"] = "or", ["|"] = "or", ["||"] = "or", ["not"] = "not", ["!"] = "not" }
-function ns.TargetWordsKept(text, alone)
-	if type(text) ~= "string" then return text end
-	-- The words: { what, from, to, held }, what a join, a bracket, or a word's field ("" for a value word).
+-- A rule's words: { what, from, to, held }, what a join, a bracket, or a word's field ("" for a value word); held its
+-- [secs:n] as written. nil for one that doesn't read. Its second answer: whether one is in names (field -> anything).
+local function RuleTokens(text, names)
 	local list, i, named = {}, 1, false
 	while i <= #text do
 		local from = text:find("%S", i)
@@ -11254,10 +11254,12 @@ function ns.TargetWordsKept(text, alone)
 		local each = text:match("^[()]", from) or text:match("^[&|]+", from) or text:match("^!", from)
 		if each then
 			i = from + #each
-			list[#list + 1] = { JOINS[each] or each, from, i - 1 }
+			local held = each == ")" and text:match("^%b[]", i) or nil -- (brackets held: since 2026-12-29)
+			i = i + #(held or "")
+			list[#list + 1] = { JOINS[each] or each, from, i - 1, held }
 		else
 			each = text:match("^[%w_]+", from)
-			if not each then return text end -- (doesn't read: its ticks decide)
+			if not each then return nil end
 			i = from + #each
 			local tail, held = text:match('^:"[^"]*"', i) or text:match("^:[%w_,%.%-']*", i), nil
 			if not tail then
@@ -11268,10 +11270,15 @@ function ns.TargetWordsKept(text, alone)
 			local what = JOINS[each] or (tail and not held) and "" or ns.RULE_WORDS[each] or ""
 			i = i + #(tail or "")
 			list[#list + 1] = { what, from, i - 1, held }
-			named = named or TARGET_WORD[what] or false
+			named = named or names[what] ~= nil
 		end
 	end
-	if not named then return text end
+	return list, named
+end
+function ns.TargetWordsKept(text, alone)
+	if type(text) ~= "string" then return text end
+	local list, named = RuleTokens(text, TARGET_WORD)
+	if not (list and named) then return text end -- (one that doesn't read: its ticks decide)
 	-- Whether a fight settles the brackets' level at place k (a word's, or a bracket's) or one round it.
 	local function Settled(k)
 		local first, last = k, k
@@ -11320,20 +11327,19 @@ function ns.TargetWordsKept(text, alone)
 	end
 	return table.concat(out) .. text:sub(last)
 end
-function ns.TargetWordsForImport(store)
+-- Every rule kept in a store (the live settings, a profile's, a shared code's) through Kept(text, alone, edge, key): alone,
+-- where the fight is the fight alone; edge, for one read at a fight's edge: true, a fight card's, or a combat sound's own
+-- ("in", "out", "kill", "wipe"); key, a row's.
+local function EachRule(store, Kept)
 	if type(store) ~= "table" then return end
-	local Kept = ns.TargetWordsKept
-	local function Rules(rules)
-		for key, text in pairs(type(rules) == "table" and rules or {}) do
-			if not EDGE_CARD[key] then rules[key] = Kept(text, ns.RuleFightAlone(key)) end
-		end
+	for key, text in pairs(type(store.frameRules) == "table" and store.frameRules or {}) do
+		store.frameRules[key] = Kept(text, ns.RuleFightAlone(key), EDGE_CARD[key], key)
 	end
-	Rules(store.frameRules)
 	-- (What a line was before Never or its switch: "frameRules|<row>" -> its rule.)
 	for _, was in pairs(type(store.rowWas) == "table" and store.rowWas or {}) do
 		for path, text in pairs(type(was) == "table" and was or {}) do
 			local key = type(path) == "string" and path:match("^frameRules|(.+)$")
-			if key and not EDGE_CARD[key] then was[path] = Kept(text, ns.RuleFightAlone(key)) end
+			if key then was[path] = Kept(text, ns.RuleFightAlone(key), EDGE_CARD[key], key) end
 		end
 	end
 	for key, text in pairs(type(store.cameraRows) == "table" and store.cameraRows or {}) do
@@ -11343,22 +11349,138 @@ function ns.TargetWordsForImport(store)
 		if type(group) == "table" then group.cql = Kept(group.cql, true) end
 	end
 	for key, text in pairs(store) do
-		if type(text) == "string" and type(key) == "string" and (key == "cardTimeSounds" or key:find("^cardSounds_")) then
+		if type(text) == "string" and type(key) == "string"
+			and (key == "combatSounds" or key == "cardTimeSounds" or key:find("^cardSounds_")) then
 			local chunks = {}
 			for chunk in text:gmatch("[^;]+") do
 				local edge, rule, sounds = chunk:match("^(%a+)#([^#]*)#(.*)$")
-				chunks[#chunks + 1] = edge and edge .. "#" .. Kept(rule, true) .. "#" .. sounds or chunk
+				chunks[#chunks + 1] = edge and edge .. "#" .. Kept(rule, true, key == "combatSounds" and edge or nil) .. "#" .. sounds
+					or chunk
 			end
 			store[key] = table.concat(chunks, ";")
 		end
 	end
 	-- (The other input's kept copy: mouse or gamepad.)
-	for _, side in pairs(type(store.padStash) == "table" and store.padStash or {}) do ns.TargetWordsForImport(side) end
+	for _, side in pairs(type(store.padStash) == "table" and store.padStash or {}) do EachRule(side, Kept) end
+end
+function ns.TargetWordsForImport(store)
+	EachRule(store, function(text, alone, edge) return edge and text or ns.TargetWordsKept(text, alone) end)
 end
 STEPS[#STEPS + 1] = function()
 	if ns.db.targetWordsV1 then return end
 	if not ns.newInstall then ns.PersonalFormForOld(ns.db, function(store) ns.TargetWordsForImport(store) end) end
 	ns.db.targetWordsV1 = true
+end
+
+-- Each rule word is one condition since 2026-12-29 (the user). A rule from before says what its word had in it:
+--   combat: the fight alone everywhere; a row's own (not alone, ns.RuleFightAlone) had the Calm Timer after it too;
+--   boss: a boss fight, no longer a boss targeted out of one (targetboss);
+--   hostile, neutral (the mouse's and focus's too): dead ones as well, where only enemies, alive, were;
+--   moving, fast, controlled, city, inn: on a flight path as anywhere, where they were false;
+--   autorun: not RP walk, which it had in it.
+-- Each: the word's text, written out as was; Where it's one word less ("not combat"): that. off, sure: words that settle
+-- the answer where the two differ, so it's left as it is: off, joined by and (true: the word, "not": the word with not
+-- before it, false then), sure, joined by or (true then).
+-- Not the same to the last case: out of fights, boss as targetboss has it (the game's own boss mark counts; one in a
+-- scenario doesn't). Tools/offline/onecondition.lua. Cost: once ever.
+local NOT_FLYING = { taxi = "not" }
+local ONE = {
+	combat = { text = "(%s or calm)", quiet = "nocombat", off = { nocombat = true, calm = "not" }, sure = { calm = true } },
+	boss = { text = "(%s or (enemy and targetboss))", after = "^%s+or%s+%(enemy and targetboss%)" },
+	autorun = { text = "(%s or rpwalk)", off = { rpwalk = "not" }, sure = { rpwalk = true } },
+	-- (Beside world, which is true on every flight over a city or an inn.)
+	city = { text = "(%s and not taxi)", off = NOT_FLYING, sure = { taxi = true, world = true } },
+}
+ONE.inn = ONE.city
+for _, word in ipairs({ "moving", "fast", "controlled" }) do
+	ONE[word] = { text = "(%s and not taxi)", off = NOT_FLYING, sure = { taxi = true } }
+end
+for _, prefix in ipairs({ "", "hover", "focus" }) do
+	local side = { text = "(%s and " .. prefix .. "enemy)", off = { [prefix .. "enemy"] = true } }
+	ONE[prefix .. "hostile"], ONE[prefix .. "neutral"] = side, side
+end
+-- Whether the brackets' level at place k (or one round it) comes out the same whatever that word says there.
+local function SettledBy(list, k, one)
+	local first, last = k, k
+	while first and last do
+		local open, close
+		for _, step in ipairs({ -1, 1 }) do
+			local depth, at, sameAnd = 0, (step == 1 and last or first) + step, true
+			while list[at] do
+				local what = list[at][1]
+				if what == (step == 1 and "(" or ")") then depth = depth + 1
+				elseif what == (step == 1 and ")" or "(") then
+					if depth == 0 then
+						if step == -1 then open = at else close = at end
+						break
+					end
+					depth = depth - 1
+				elseif depth == 0 and what == "or" then sameAnd = false
+				elseif depth == 0 and not list[at][4] then -- (held: it lags)
+					local before = list[at - 1] and list[at - 1][1]
+					local off = sameAnd and one.off and one.off[what]
+					if off == true and before ~= "not" then return true end
+					if off == "not" and before == "not" and (not list[at - 2] or list[at - 2][1] ~= "not") then return true end
+					if one.sure and one.sure[what] and (before == nil or before == "or" or before == "(") then
+						local after = list[at + 1] and list[at + 1][1]
+						if after == nil or after == "or" or after == ")" then return true end
+					end
+				end
+				at = at + step
+			end
+		end
+		if close and list[close][4] then return false end -- (held brackets: they lag what's in them)
+		first, last = open, close
+	end
+	return false
+end
+function ns.OneConditionKept(text, alone, edge)
+	if type(text) ~= "string" then return text end
+	local list, named = RuleTokens(text, ONE)
+	if not (list and named) then return text end
+	local out, last = {}, 1
+	for k, each in ipairs(list) do
+		local what, held = each[1], each[4]
+		local one = ONE[what]
+		-- (As a fight starts, and at a boss fight's end, which reads as one: the same boss.)
+		if what == "boss" and edge and edge ~= true and edge ~= "out" then one = nil end
+		if what == "combat" and alone and not held then one = nil end
+		if one and (held or not SettledBy(list, k, one)) and not (one.after and text:find(one.after, each[3] + 1)) then
+			local from, new = each[2]
+			local word = text:sub(each[2], each[3] - #(held or ""))
+			if held then
+				-- (The count was all of it: the fight and the Calm Timer as one, for a row read by the fight alone too.)
+				new = one.text:format(word) .. held
+				if what == "combat" and alone then new = "(" .. word .. " and " .. new .. ")" end
+			elseif one.quiet and list[k - 1] and list[k - 1][1] == "not" then
+				from, new = list[k - 1][2], one.quiet
+			else
+				new = one.text:format(word)
+				-- (No brackets where they'd say nothing: nothing beside it but its own join.)
+				local join = new:match("^%([%w_]+ (%a+) ")
+				local before, after = list[k - 1] and list[k - 1][1], list[k + 1] and list[k + 1][1]
+				if (before == nil or before == "(" or before == join) and (after == nil or after == ")" or after == join) then
+					new = new:sub(2, -2)
+				end
+			end
+			out[#out + 1] = text:sub(last, from - 1)
+			out[#out + 1] = new
+			last = each[3] + 1
+		end
+	end
+	return table.concat(out) .. text:sub(last)
+end
+-- (A row's own start rule stays as it is now: only effect:inn's, "inn", has one of the words bare, and no flight is in an inn.)
+function ns.OneConditionForImport(store)
+	EachRule(store, function(text, alone, edge, key)
+		if key and text == ns.RULE_DEFAULTS[key] then return text end
+		return ns.OneConditionKept(text, alone, edge)
+	end)
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.oneConditionV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(ns.db, function(store) ns.OneConditionForImport(store) end) end
+	ns.db.oneConditionV1 = true
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the

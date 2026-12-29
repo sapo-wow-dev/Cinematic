@@ -13588,7 +13588,7 @@ do
 					Changed()
 				end
 				local before = RuleNow()
-				local start = before or (ns.GridRule and ns.GridRule(db[whenKey] and true or false, Words())) or ""
+				local start = before or (ns.GridRule and ns.GridRule(db[whenKey] and true or false, Words(), true)) or ""
 				ns.OpenRuleEditor({ label = RowInfo(kind).full, grid = WHEN_GRID, key = whenKey,
 					Text = function() return start end,
 					SetText = function(typed) SetRule(typed) Done() end,
@@ -13597,7 +13597,7 @@ do
 							SetRule(before and ns.CompileRule(before) and before or nil)
 							return Done()
 						end
-						local isAlways, ticked = ns.ReadGridRule(typed, WHEN_GRID)
+						local isAlways, ticked = ns.ReadGridRule(typed, WHEN_GRID, true)
 						if isAlways ~= nil then
 							if before or typed ~= start then
 								db[whenKey] = isAlways and true or false

@@ -30,7 +30,7 @@ local KINDS = {
 	{ name = "friendly player", unit = { attack = false, player = true, friend = true }, kind = "friendlyplayer",
 		atoms = { "player" } },
 	{ name = "dead hostile NPC", unit = { attack = true, reaction = 2, dead = true }, kind = "friendlynpc",
-		atoms = { "npc" } },
+		atoms = { "hostile", "npc" }, dead = true }, -- (dead or alive: each word one condition, 2026-12-29; the old kind words aren't)
 }
 local OLD_KINDS = { "enemyplayer", "hostilenpc", "neutralplayer", "neutralnpc", "friendlyplayer", "friendlynpc" }
 local ATOMS = { "hostile", "neutral", "player", "npc" }
@@ -115,7 +115,7 @@ local function RunClient(client)
 		for old, text in pairs(PAIRS) do
 			local test, oldTest = ns.CompileRule(text), ns.CompileRule(old)
 			compared = compared + 1
-			if not (test and oldTest) or test(facts) ~= oldTest(facts) then
+			if not (test and oldTest) or not k.dead and test(facts) ~= oldTest(facts) then
 				mismatched[#mismatched + 1] = ("%s: %s %s, %s %s"):format(k.name, old,
 					tostring(oldTest and oldTest(facts)), text, tostring(test and test(facts)))
 			end

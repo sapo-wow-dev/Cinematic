@@ -150,11 +150,11 @@ local function RunClient(client)
 	ok, wrong = Is(Facts(), { contested = true })
 	Check("the game says no: each word false (contested only)", ok, wrong)
 
-	-- 3. One at a time: leader only in a group, controlled not on a flight path.
+	-- 3. One at a time: leader only in a group, controlled on a flight path too (each word one condition, 2026-12-29).
 	g = { leader = true, group = false, control = true }
 	Check("leader out of a group: false", Facts().leader == false)
 	g = { control = false, taxi = true }
-	Check("no control on a flight path: not controlled", Facts().controlled == false)
+	Check("no control on a flight path: controlled", Facts().controlled == true)
 	g = { control = false }
 	Check("no control off a flight path: controlled", Facts().controlled == true)
 

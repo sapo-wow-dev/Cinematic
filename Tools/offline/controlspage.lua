@@ -131,7 +131,7 @@ do
 	db.shoulderCamTalkTurnAlways = true
 	turning.P.Layout()
 	Check(turning.talk.value:GetText() == "Always", "Always: " .. tostring(turning.talk.value:GetText()))
-	db.shoulderCamTalkTurnAlways, db.frameRules[ns.SHOULDER_TALK_ROW] = false, "not indoors and not combat"
+	db.shoulderCamTalkTurnAlways, db.frameRules[ns.SHOULDER_TALK_ROW] = false, "not indoors and nocombat"
 	local why = page.turnRow.why
 	for _, on in ipairs({ true, false }) do
 		db.shoulderCamFrames = on

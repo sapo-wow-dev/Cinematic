@@ -1,4 +1,4 @@
--- The Revived card's Show in row, "not combat and not bg" to start with, for new installs only
+-- The Revived card's Show in row, "nocombat and not bg" to start with, for new installs only
 -- (dev tool, offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/revivedruledefault.lua < /dev/null
 -- 2026-12-16, the user: the Revived card showed in a fight and in a battleground. A new
@@ -25,14 +25,14 @@ local function Check(name, ok, detail)
 end
 
 local db = ns.db
-Check("the start rule", ns.RULE_DEFAULTS["card:revived"] == "not combat and not bg",
+Check("the start rule", ns.RULE_DEFAULTS["card:revived"] == "nocombat and not bg",
 	tostring(ns.RULE_DEFAULTS["card:revived"]))
 Check("not taken for a new install", ns.newInstall ~= true)
 Check("player from before: live rule stays unset (\"\")", db.frameRules["card:revived"] == "",
 	tostring(db.frameRules["card:revived"]))
 Check("...a saved copy that left it out: \"\"", db.profiles.Mine.frameRules["card:revived"] == "")
 Check("...in a wrapped copy", db.profiles.Wrapped.settings.frameRules["card:revived"] == "")
-Check("...a copy with their own rule keeps it", db.profiles.Set.frameRules["card:revived"] == "combat")
+Check("...a copy with their own rule keeps it", db.profiles.Set.frameRules["card:revived"] == "combat or calm")
 Check("...a copy that cleared it keeps \"\"", db.profiles.Cleared.frameRules["card:revived"] == "")
 Check("...in a reset point", db.profileResetPoints.Balanced.frameRules["card:revived"] == "")
 Check("the update marked done", db.revivedRuleOldV1 == true)
@@ -44,7 +44,7 @@ Check("a rule set after the update: stays", db.frameRules["card:revived"] == "wo
 CinematicDB = nil
 local fresh = dofile("Tools/offline/load.lua")("forever", arg and arg[1])
 Check("a new install is taken as one", fresh.newInstall == true)
-Check("...reads the rule", fresh.db.frameRules["card:revived"] == "not combat and not bg",
+Check("...reads the rule", fresh.db.frameRules["card:revived"] == "nocombat and not bg",
 	tostring(fresh.db.frameRules["card:revived"]))
 Check("...marked done", fresh.db.revivedRuleOldV1 == true)
 

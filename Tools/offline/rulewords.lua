@@ -276,7 +276,7 @@ local function RunClient(client)
 	g.taxi, g.flying = false, false
 	ns.playerMoving = false
 	Advance(1)
-	Check("flight path: flying read, moving off", Has("RESULT flightpath: PASS on a flight path: flying ON, moving off") ~= nil,
+	Check("flight path: flying read, moving as anywhere", Has("RESULT flightpath: PASS on a flight path: flying ON, moving ON, autorun off") ~= nil,
 		Has("RESULT flightpath"))
 	if client == "retail" then
 		Word("Skyride", function() g.gliding = true end, function() g.gliding = false end, "gliding")

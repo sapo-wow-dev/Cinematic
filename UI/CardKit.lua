@@ -706,7 +706,7 @@ function ns.CardPage(kit, canvas, content, spec)
 				local rule = DB().frameRules and DB().frameRules[Key()]
 				if type(rule) == "string" and rule:find("%S") then return rule end
 				if AlwaysOn() then return "always" end -- (not "always or nocombat": the ticks under Always add nothing)
-				return ns.GridRule(AlwaysOn(), parts.words())
+				return ns.GridRule(AlwaysOn(), parts.words(), ns.RuleFightAlone(Key()))
 			end
 			function box:Refresh()
 				local rule = Rule()

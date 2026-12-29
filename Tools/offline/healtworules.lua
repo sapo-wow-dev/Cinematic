@@ -17,7 +17,7 @@ end
 
 local db = ns.db
 local PLATES = ns.HEAL_VISION_PLATE_ROW
-local FRAMES_START, PLATES_START = "(dungeon or raid) and not dead", "not city and not dead"
+local FRAMES_START, PLATES_START = "(dungeon or raid) and not dead", "not (city and not taxi) and not dead"
 Check("the plates' row has a key", type(PLATES) == "string" and PLATES ~= "healVision", PLATES)
 
 -- 1. A fresh install's starts.
@@ -71,7 +71,7 @@ local function Migrate(rule, plateRule)
 	db.profiles.twoRulesTest = nil
 	return db.frameRules.healVision, db.frameRules[PLATES], saved.healVision, saved[PLATES]
 end
-local mine, minePlates, profile, profilePlates = Migrate(PLATES_START, nil)
+local mine, minePlates, profile, profilePlates = Migrate("not city and not dead", nil)
 Check("update: v2.1.17's untouched start goes back to dungeons and raids", mine == FRAMES_START, mine)
 Check("update: ... in a saved profile too", profile == FRAMES_START, profile)
 Check("update: the plates' row left to its start", minePlates == nil and profilePlates == nil,

@@ -185,8 +185,8 @@ local function RunClient(client)
 	mo, focus = { guid = "Creature-3", dead = true, attack = true, reaction = 2 }, WorldFrame
 	Step()
 	ok, wrong = Is(Facts(), { hover = true, hoverdead = true, hoverfriendly = true, hoverfriendlynpc = true,
-		hovernpc = true })
-	Check("a corpse: hoverdead, hoverfriendly, hoverfriendlynpc, not hoverenemy", ok, wrong)
+		hovernpc = true, hoverhostile = true })
+	Check("a corpse: hoverdead, hoverhostile, hoverfriendly, hoverfriendlynpc, not hoverenemy", ok, wrong)
 
 	-- 8. A mob dying under a still mouse: the next full working out sees it.
 	mo = { guid = "Creature-4", attack = true, reaction = 2 }

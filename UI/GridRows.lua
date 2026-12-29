@@ -151,8 +151,9 @@ end
 
 -- A row's ticks as a rule: the ticked words joined by OR, always first
 -- with Always on (the rest kept, for when it's off again); never with none.
-function ns.GridRule(always, words)
-	local text = ns.TicksText(words)
+-- (alone: the row's fight is the fight alone, ns.RuleFightAlone; else In combat has the Calm Timer in it.)
+function ns.GridRule(always, words, alone)
+	local text = ns.TicksText(words, alone)
 	if always then return text ~= "" and "always or " .. text or "always" end
 	return text ~= "" and text or "never"
 end
@@ -160,15 +161,23 @@ end
 -- A rule read back into a row: words joined by OR, each one of the grid's
 -- (grid: field -> true; target is enemy and friendly both), brackets
 -- allowed. Gives always, and the fields ticked (field -> true); or nil and why not.
--- (The target ticks count out of fights only: "(enemy and not combat)", as ns.TicksText writes them. A bare enemy
--- counts in fights too, so it's a tick only beside combat or always, which cover those.)
+-- (Some ticks say more than their word, and read back only as ns.TicksText writes them. The target ticks count out of
+-- fights only: "(enemy and nocombat)", "(enemy and not combat)" where the fight is the fight alone (alone:
+-- ns.RuleFightAlone). In combat has the Calm Timer in it but there: "combat or calm". Cities isn't on a flight path:
+-- "(city and not taxi)". A bare one is a tick only beside a tick that covers the rest.)
 local TARGET_WORDS = { enemy = true, friendly = true, target = true }
-local QUIET_TARGET = "%(%s*(%a+)%s+[Aa][Nn][Dd]%s+[Nn][Oo][Tt]%s+[Cc][Oo][Mm][Bb][Aa][Tt]%s*%)"
-function ns.ReadGridRule(whole, grid)
+local PLACE_WORDS = { city = true, inn = true }
+local QUIET_ALONE = "%(%s*(%a+)%s+[Aa][Nn][Dd]%s+[Nn][Oo][Tt]%s+[Cc][Oo][Mm][Bb][Aa][Tt]%s*%)"
+local QUIET = "%(%s*(%a+)%s+[Aa][Nn][Dd]%s+[Nn][Oo][Cc][Oo][Mm][Bb][Aa][Tt]%s*%)"
+local GROUND = "%(%s*(%a+)%s+[Aa][Nn][Dd]%s+[Nn][Oo][Tt]%s+[Tt][Aa][Xx][Ii]%s*%)"
+function ns.ReadGridRule(whole, grid, alone)
 	local always, ticked, n = false, {}, 0
-	local bare
-	local text = whole:gsub(QUIET_TARGET, function(word)
+	local bare, barePlace, fight, calm
+	local text = whole:gsub(alone and QUIET_ALONE or QUIET, function(word)
 		return TARGET_WORDS[word:lower()] and " " .. word .. "_quiet " or nil
+	end)
+	text = text:gsub(GROUND, function(word)
+		return PLACE_WORDS[word:lower()] and " " .. word .. "_quiet " or nil
 	end)
 	local i = 1
 	while i <= #text do
@@ -193,12 +202,16 @@ function ns.ReadGridRule(whole, grid)
 				local quiet = lower:match("^(%a+)_quiet$")
 				local field = ns.RULE_WORDS[quiet or lower]
 				if TARGET_WORDS[field] and not quiet then bare = token end
+				if PLACE_WORDS[field] and not quiet then barePlace = token end
+				if field == "combat" then fight = token end
 				if not field then
 					return nil, (L["\"%s\" isn't a word it knows"]):format(token)
 				elseif field == "always" then
 					always = true
 				elseif field == "target" and grid.enemy and grid.friendly then
 					ticked.enemy, ticked.friendly = true, true
+				elseif field == "calm" and not alone and not grid.calm then
+					calm = token -- (In combat's, below)
 				elseif field ~= "never" then
 					if not grid[field] then return nil, (L["\"%s\" isn't in the dropdowns"]):format(quiet or token) end
 					ticked[field] = true
@@ -211,8 +224,15 @@ function ns.ReadGridRule(whole, grid)
 	-- (Brackets matched, or the rules can't read it either.)
 	local _, err = ns.CompileRule(whole)
 	if err then return nil, err end
+	if calm and not fight then return nil, (L["\"%s\" isn't in the dropdowns"]):format(calm) end
+	if fight and not (alone or calm or ticked.calm or always) then
+		return nil, (L["\"%s\" is the fight alone, the dropdowns' has the Calm Timer too"]):format(fight)
+	end
 	if bare and not (always or ticked.combat) then
 		return nil, (L["\"%s\" counts in fights too, the dropdowns' doesn't"]):format(bare)
+	end
+	if barePlace and not (always or ticked.world) then
+		return nil, (L["\"%s\" counts on flight paths too, the dropdowns' doesn't"]):format(barePlace)
 	end
 	return always, ticked
 end
@@ -622,6 +642,9 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 	-- click opens the editor), its edge red while it doesn't read (the
 	-- ticks decide then); Edit opens the editor, Grid puts it back.
 	local ruleText, edit
+	-- (Its dropdowns' ticks as a rule, and a rule read back into them: ns.TicksText's, by how the row reads a fight.)
+	local function GridText() return ns.GridRule(AlwaysOn(), rule.words(), ns.RuleFightAlone(RuleKey())) end
+	local function ReadGrid(text) return ns.ReadGridRule(text, rule.grid, ns.RuleFightAlone(RuleKey())) end
 	if rule and cols.edit then
 		ruleText = RuleButton(row, cols.menusEnd - GAP)
 		ruleText:SetPoint("LEFT", 0, 0)
@@ -631,7 +654,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 			-- (No rule yet: its dropdowns' or ticks' words to start from; none ticked, blank.)
 			local ticksRule = not rule.grid and spec.liveRule and spec.liveRule()
 			local start = before or (rule.grid and (AlwaysOn() or #rule.words() > 0)
-				and ns.GridRule(AlwaysOn(), rule.words())) or (rule.grid and "")
+				and GridText()) or (rule.grid and "")
 				or (ticksRule ~= "never" and ticksRule) or ""
 			return { label = rule.label(), grid = rule.grid, key = RuleKey(),
 				Text = function() return start end,
@@ -644,7 +667,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 						return
 					end
 					local isAlways, ticked
-					if rule.grid then isAlways, ticked = ns.ReadGridRule(typed, rule.grid) end
+					if rule.grid then isAlways, ticked = ReadGrid(typed) end
 					if isAlways ~= nil then
 						-- (Unchanged and never a rule: nothing to write.)
 						if before or typed ~= start then rule.apply(isAlways, ticked) end
@@ -726,7 +749,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 			elseif not text then
 				GameTooltip:SetText(L["Edit as a rule"], 1, 1, 1)
 				if rule.grid then
-					GameTooltip:AddLine(ns.ColoredRule(ns.GridRule(AlwaysOn(), rule.words())), 1, 1, 1, true)
+					GameTooltip:AddLine(ns.ColoredRule(GridText()), 1, 1, 1, true)
 				elseif spec.liveRule then
 					GameTooltip:AddLine(ns.ColoredRule(spec.liveRule()), 1, 1, 1, true)
 				end
@@ -734,7 +757,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 				AddOpacityLine()
 			elseif rule.grid then
 				-- (Its second answer is the ticks when it reads, why not only when it doesn't.)
-				local isAlways, why = ns.ReadGridRule(text, rule.grid)
+				local isAlways, why = ReadGrid(text)
 				if isAlways ~= nil then why = nil end
 				GameTooltip:SetText(L["Back to the dropdowns"], 1, 1, 1)
 				GameTooltip:AddLine(why and (L["Can't: %s. Open the rule to change it."])
@@ -755,7 +778,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 		local key = RuleKey()
 		local facts = ns.db and ns.RuleFactsFor and ns.RuleFactsFor(key)
 		local text = RuleOf(key and ns.FollowKey(key)) or (spec.liveRule and spec.liveRule())
-			or (rule and rule.grid and ns.GridRule(AlwaysOn(), rule.words()))
+			or (rule and rule.grid and GridText())
 		local test = facts and text and ns.CompileRule(text)
 		if not test then
 			live:Hide()
@@ -803,7 +826,7 @@ function ns.GridRow(kit, parent, labelWidth, layout, spec)
 			end
 			edit:SetShown(full)
 			edit.icon:SetTexture((text or leader) and GRID_ICON or EDIT_ICON)
-			local usable = enabled and (leader or not text or not rule.grid or ns.ReadGridRule(text, rule.grid) ~= nil)
+			local usable = enabled and (leader or not text or not rule.grid or ReadGrid(text) ~= nil)
 				and true or false
 			edit:SetEnabled(usable)
 			edit.icon:SetDesaturated(not usable)

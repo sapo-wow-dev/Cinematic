@@ -291,7 +291,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270128: enemies at any distance are Enemy players and Hostile NPCs on Always, ns.NearbyForImport.)
 		-- (20270129: Buff running out's least length and own lists, ns.BuffEndingKeepForImport.)
 		-- (20270130: rules' enemy, friendly and target count in fights too, ns.TargetWordsForImport.)
-		defaultsSince = 20270130,
+		-- (20270131: rules' words each one condition, ns.OneConditionForImport.)
+		defaultsSince = 20270131,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -597,6 +598,10 @@ function ns.ReadSharedProfile(text)
 	-- (And rules' enemy, friendly and target out of fights only, before 20270130. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270130 and ns.TargetWordsForImport then
 		ns.TargetWordsForImport(data.settings)
+	end
+	-- (And rules' combat, boss, hostile, moving, city and autorun with more in them, before 20270131. Migrations.lua.)
+	if (tonumber(data.defaultsSince) or 0) < 20270131 and ns.OneConditionForImport then
+		ns.OneConditionForImport(data.settings)
 	end
 	-- (The Reload button and Hide combat text out of combat, gone since 2026-12-28: not a newer version's either. Migrations.lua.)
 	if ns.HelpersGoneForImport then ns.HelpersGoneForImport(data.settings) end
