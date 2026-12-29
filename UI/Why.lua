@@ -69,10 +69,17 @@ end
 -- (The raid-style party frames with "Same as raid frames" unticked: their own
 -- rows (rspGroup), as Frames.lua's ownPartyRows decides for them, not the raid
 -- frames'. Before 2026-12-11 the list and its reasons were the raid frames' rows'.)
+-- (The XP and rep bars are on two rows each: the Gamepad page's in gamepad mode, Menus & Info's out of it, as
+-- Frames.lua's GetCombatShownFrames picks them. Retail has no Gamepad page. B204.)
+local function RowCounts(item)
+	if not (item.notGamepad or item.gamepadOnly) then return true end
+	local pad = not ns.isRetail and ns.IsGamePadOn()
+	return not (pad and item.notGamepad) and not (item.gamepadOnly and not pad)
+end
 local function RowItem(entry)
 	for _, item in ipairs(ns.COMBAT_SHOW) do
 		for _, name in ipairs(item.frames or NONE) do
-			if name == entry.name then return item end
+			if name == entry.name and RowCounts(item) then return item end
 		end
 	end
 	local own = entry.rspGroup and ns.db.raidStylePartySame == false and entry.rspGroup or entry.group
