@@ -338,6 +338,7 @@ Known: the target's places are yours flipped to a point (Honor's stand-ins); Set
 | Q148 | The same in a fight, on the pet's and party's small frames; another addon's square map; the square map turning? | both | open | not in this run |
 | Q149 | On a square map: the mail in the map's corner, the addons' count at the row's left end, both seen, and back on a round one? | forever | YES | qa206 |
 | Q150 | On each class's target frame: a long enemy name (Gordunni Battlemaster) whole, clear of the art, easy to read end to end? | forever | YES on 12. The Druid's cut it (95.8 points at its smallest, room 93): the vine trimmed off its panel on the target's frame (the user's OK), room 109, size 9.5; not seen yet | qf684 |
+| Q151 | Bar 1's page arrows at the game's own place, over the left end: readable on all 13? | forever | open in game; YES on a picture (the user: outside the end they were too far off) | - |
 
 Q129 texts too big -> the two SetFont sizes in Draw; a box off -> Little() in ThemesTwoWarrior.lua. Q130 or Q131 emblem on something -> D's sizes in make_little_art.py. Q132 over 3 ms a frame -> made one a frame for a party.
 

@@ -4,7 +4,7 @@
 -- Each part is left alone, and Kit.State() says why, where something else dresses it: our Minimap or cast bar page, another addon's
 -- minimap, a map that turns with you, a cast bar locked to your frame, a standing bar 1. A square map (the user, 2026-12-29) wears the
 -- ring laid along a square, in place of our Minimap page's plain border; a border color picked there is kept.
--- What moves out of the art's way: the zone's row (a little lower, its two buttons further out), the coordinates (into the map), bar 1's page arrows,
+-- What moves out of the art's way: the zone's row (a little lower, its two buttons further out), the coordinates (into the map),
 -- on a square map the mail and the addons' count.
 -- Cost: 7 textures made once. No events but a fight's end, no OnUpdate: hooks on what the game or CineMode sets now and then.
 -- Dev copy only (CinematicDev.toc).
@@ -13,21 +13,21 @@ local ADDON_NAME, ns = ...
 local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\" -- (never a name written out: the dev copy has its own folder, qd268)
 local FILES = { deathknight = "DeathKnight", demonhunter = "DemonHunter" } -- (the others: the key with a capital)
 -- Points. ring: its box from the map's middle (left, top, w, h); square: the same on a square map. zone: w, h. cast: its box from the bar's middle, then how far under it
--- the spell's name goes. bar: w, h, how far it hangs under the bar's lower edge, how far out the page arrows go.
+-- the spell's name goes. bar: w, h, how far it hangs under the bar's lower edge.
 local LOOKS = {
-	paladin = { ring = { -118.7, -118.6, 237.4, 238.4 }, square = { -120.7, -120.4, 241.5, 241.5 }, zone = { 182.2, 30.3 }, cast = { -115.8, -14.6, 231.6, 45.5, 16.1 }, bar = { 167.6, 126.3, 17, 167 } },
-	priest = { ring = { -118.1, -117.9, 235.9, 237.4 }, square = { -118.9, -118.6, 237.7, 238.7 }, zone = { 182.8, 27.1 }, cast = { -117.3, -13.3, 234.4, 42.9, 16.1 }, bar = { 135, 78.4, 1, 134.3 } },
-	demonhunter = { ring = { -122.1, -127.9, 239.9, 253.7 }, square = { -134.8, -128.5, 255.5, 254.3 }, zone = { 175.7, 27.1 }, cast = { -123.7, -14.3, 247.4, 44, 16.1 }, bar = { 152.2, 114.2, 8, 151.6 } },
-	evoker = { ring = { -121.2, -118.2, 242.1, 241.2 }, square = { -122.3, -120.4, 244.6, 244.6 }, zone = { 190.3, 33.1 }, cast = { -125, -18.4, 250.7, 48.3, 16.1 }, bar = { 156.4, 111.6, 4.8, 154.8 } },
-	shaman = { ring = { -120.6, -120.4, 245.2, 247.1 }, square = { -127.0, -127.9, 254.3, 257.4 }, zone = { 183.1, 30.6 }, cast = { -115, -16.1, 230, 47.8, 16.1 }, bar = { 167.3, 135.9, 21.4, 162.2 } },
-	warlock = { ring = { -120.3, -120.1, 239.9, 243.7 }, square = { -121.1, -128.9, 244.6, 253.3 }, zone = { 179.7, 27.1 }, cast = { -122.4, -13.3, 245.1, 43.2, 16.1 }, bar = { 125.7, 134.3, 9.9, 124.7 } },
-	hunter = { ring = { -121.8, -118.2, 239.9, 240.2 }, square = { -126.0, -121.7, 246.8, 245.2 }, zone = { 179.1, 29.3 }, cast = { -126.3, -18.7, 252.5, 51.6, 16.1 }, bar = { 146.2, 122.5, 5.1, 145.5 } },
-	deathknight = { ring = { -120.9, -120.1, 241.5, 248.4 }, square = { -122.0, -121.4, 244.0, 250.8 }, zone = { 184.7, 32.1 }, cast = { -114.8, -15.3, 229.8, 52.7, 16.1 }, bar = { 161.8, 95.3, 1.6, 161.2 } },
-	druid = { ring = { -122.5, -121.1, 241.5, 245.5 }, square = { -123.2, -122.9, 245.9, 248.4 }, zone = { 185.8, 36.3 }, cast = { -122.7, -19.7, 246.1, 52.1, 16.4 }, bar = { 197, 134, 9.3, 195.7 } },
-	rogue = { ring = { -119, -118.9, 237.4, 241.5 }, square = { -121.4, -121.7, 243.0, 245.5 }, zone = { 181, 29.6 }, cast = { -127.3, -26.3, 254.6, 62.4, 16.1 }, bar = { 146.3, 108.9, 6.5, 145.7 } },
-	monk = { ring = { -119.3, -119.5, 238.7, 241.5 }, square = { -127.6, -127.3, 255.2, 255.2 }, zone = { 181, 27.1 }, cast = { -126.3, -17.1, 252.5, 50.1, 16.1 }, bar = { 155.8, 100.6, 23, 153.6 } },
-	mage = { inset = 10, ring = { -118.4, -118.6, 236.5, 250.8 }, square = { -125.4, -125.1, 250.5, 257.4 }, zone = { 183.1, 29.6 }, cast = { -124, -15.6, 248.4, 46.8, 16.1 }, bar = { 120.2, 109.1, 0.9, 119.3 } },
-	warrior = { ring = { -119, -118.6, 241.5, 239.6 }, square = { -120.1, -122.9, 243.7, 246.5 }, zone = { 186.9, 28.4 }, cast = { -115.3, -13.8, 230.3, 45.5, 16.1 }, bar = { 154.9, 108, 21.9, 154.2 } },
+	paladin = { ring = { -118.7, -118.6, 237.4, 238.4 }, square = { -120.7, -120.4, 241.5, 241.5 }, zone = { 182.2, 30.3 }, cast = { -115.8, -14.6, 231.6, 45.5, 16.1 }, bar = { 167.6, 126.3, 17 } },
+	priest = { ring = { -118.1, -117.9, 235.9, 237.4 }, square = { -118.9, -118.6, 237.7, 238.7 }, zone = { 182.8, 27.1 }, cast = { -117.3, -13.3, 234.4, 42.9, 16.1 }, bar = { 135, 78.4, 1 } },
+	demonhunter = { ring = { -122.1, -127.9, 239.9, 253.7 }, square = { -134.8, -128.5, 255.5, 254.3 }, zone = { 175.7, 27.1 }, cast = { -123.7, -14.3, 247.4, 44, 16.1 }, bar = { 152.2, 114.2, 8 } },
+	evoker = { ring = { -121.2, -118.2, 242.1, 241.2 }, square = { -122.3, -120.4, 244.6, 244.6 }, zone = { 190.3, 33.1 }, cast = { -125, -18.4, 250.7, 48.3, 16.1 }, bar = { 156.4, 111.6, 4.8 } },
+	shaman = { ring = { -120.6, -120.4, 245.2, 247.1 }, square = { -127.0, -127.9, 254.3, 257.4 }, zone = { 183.1, 30.6 }, cast = { -115, -16.1, 230, 47.8, 16.1 }, bar = { 167.3, 135.9, 21.4 } },
+	warlock = { ring = { -120.3, -120.1, 239.9, 243.7 }, square = { -121.1, -128.9, 244.6, 253.3 }, zone = { 179.7, 27.1 }, cast = { -122.4, -13.3, 245.1, 43.2, 16.1 }, bar = { 125.7, 134.3, 9.9 } },
+	hunter = { ring = { -121.8, -118.2, 239.9, 240.2 }, square = { -126.0, -121.7, 246.8, 245.2 }, zone = { 179.1, 29.3 }, cast = { -126.3, -18.7, 252.5, 51.6, 16.1 }, bar = { 146.2, 122.5, 5.1 } },
+	deathknight = { ring = { -120.9, -120.1, 241.5, 248.4 }, square = { -122.0, -121.4, 244.0, 250.8 }, zone = { 184.7, 32.1 }, cast = { -114.8, -15.3, 229.8, 52.7, 16.1 }, bar = { 161.8, 95.3, 1.6 } },
+	druid = { ring = { -122.5, -121.1, 241.5, 245.5 }, square = { -123.2, -122.9, 245.9, 248.4 }, zone = { 185.8, 36.3 }, cast = { -122.7, -19.7, 246.1, 52.1, 16.4 }, bar = { 197, 134, 9.3 } },
+	rogue = { ring = { -119, -118.9, 237.4, 241.5 }, square = { -121.4, -121.7, 243.0, 245.5 }, zone = { 181, 29.6 }, cast = { -127.3, -26.3, 254.6, 62.4, 16.1 }, bar = { 146.3, 108.9, 6.5 } },
+	monk = { ring = { -119.3, -119.5, 238.7, 241.5 }, square = { -127.6, -127.3, 255.2, 255.2 }, zone = { 181, 27.1 }, cast = { -126.3, -17.1, 252.5, 50.1, 16.1 }, bar = { 155.8, 100.6, 23 } },
+	mage = { inset = 10, ring = { -118.4, -118.6, 236.5, 250.8 }, square = { -125.4, -125.1, 250.5, 257.4 }, zone = { 183.1, 29.6 }, cast = { -124, -15.6, 248.4, 46.8, 16.1 }, bar = { 120.2, 109.1, 0.9 } },
+	warrior = { ring = { -119, -118.6, 241.5, 239.6 }, square = { -120.1, -122.9, 243.7, 246.5 }, zone = { 186.9, 28.4 }, cast = { -115.3, -13.8, 230.3, 45.5, 16.1 }, bar = { 154.9, 108, 21.9 } },
 }
 -- (The spell's name: its middle 8 under its top, the bar's 5.5: 2.5 between. Not read: a text's size can be secret.)
 local NAME = -10 -- (the game's: its cast bar name's place)
@@ -256,7 +256,7 @@ local function Cast(look)
 end
 
 -- An ornament at each end of bar 1, hung on its first button's holder (the bar measures all it holds itself), as big as the game's
--- griffins would be; the page arrows go outside the left one.
+-- griffins would be. The page arrows stay the game's, over it beside the bar (outside it they were too far off: the user, 2026-12-29).
 local function EndsTaken()
 	local host, first = _G.MainActionBar, _G.ActionButton1
 	local holder = first and first:GetParent()
@@ -290,8 +290,7 @@ local function Ends(look)
 	ends:SetShown(ends.on)
 	Veil(host.EndCaps.LeftEndCap.Texture, ends.on)
 	Veil(host.EndCaps.RightEndCap.Texture, ends.on)
-	local arrows = host.ActionBarPageNumber
-	if not look then return Shift(arrows, 0, 0) end
+	if not look then return end
 	local box, file = look.bar, File(look) .. "BarEnd"
 	ends:SetFrameLevel(host:GetFrameLevel())
 	ends:SetScale(host.EndCaps:GetEffectiveScale() / ends:GetParent():GetEffectiveScale())
@@ -303,7 +302,6 @@ local function Ends(look)
 		art:ClearAllPoints()
 		art:SetPoint("BOTTOM" .. (key == "left" and "RIGHT" or "LEFT"), key == "left" and host or RightOf(host), "BOTTOM" .. side, 0, -box[3] - LOW)
 	end
-	Shift(arrows, -box[4], 0)
 end
 
 local function Dress()

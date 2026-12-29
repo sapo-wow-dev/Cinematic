@@ -1063,7 +1063,7 @@ do
 		Check(ring[1] < -99 and ring[2] < -99 and ring[1] + ring[3] > 99 and ring[2] + ring[4] > 99, key .. ": the ring goes round the map")
 		Check(cast[1] < -104 and cast[1] + cast[3] > 104 and cast[2] < -5.5 and cast[2] + cast[4] > cast[5] + 5, key .. ": the cast bar's frame goes round the bar and its name")
 		Check(cluster.MinimapContainer.PlayerCoords.at[5] == 18, key .. ": the coordinates are inside the ring")
-		Check(-main.ActionBarPageNumber.at[4] >= look.bar[4], key .. ": the page arrows are outside the end")
+		Check(main.ActionBarPageNumber.at[4] == -4, key .. ": the page arrows stay beside the bar")
 		Check(-cluster.Tracking.at[4] >= look.zone[1] / 2 - 76 and _G.GameTimeFrame.at[4] + 4 >= 0, key .. ": the row's buttons are beside the panel")
 	end
 	for _, file in ipairs({ "Dev/ThemesTwoKit.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwo.lua" }) do

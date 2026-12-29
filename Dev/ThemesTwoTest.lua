@@ -689,14 +689,14 @@ local function Kits(r)
 		if not on then break end
 		local ring, zone, ends = parts.ring, parts.zone, parts.ends
 		r:Log(("%s: ring %s; zone %s; cast %s; left end %s; right end %s"):format(key, Rect(ring), Rect(zone), Rect(parts.cast), Rect(ends.left), Rect(ends.right)))
-		-- (Nothing of the game's under the art: the coordinates inside the ring, the row's two buttons beside the panel, the arrows outside the left end.)
+		-- (Nothing of the game's under the art: the coordinates inside the ring, the row's two buttons beside the panel, the arrows beside the bar, over the left end, as over the game's griffin.)
 		local over = Steps.Gap(coords:GetBottom(), _G.Minimap:GetBottom()) or 0
 		local left = Steps.Gap(cluster.Tracking:GetRight(), zone:GetLeft())
 		local right = Steps.Gap(_G.GameTimeFrame:GetLeft(), zone:GetRight())
-		local arrows = Steps.Gap(main.ActionBarPageNumber:GetRight(), ends.left:GetLeft())
-		r:Log(("%s: coordinates over the map's lower edge %s; tracking to panel %s, calendar to panel %s; arrows to the end's left %s"):format(key,
+		local arrows = Steps.Gap(main:GetLeft(), main.ActionBarPageNumber:GetRight())
+		r:Log(("%s: coordinates over the map's lower edge %s; tracking to panel %s, calendar to panel %s; arrows to the bar %s"):format(key,
 			Steps.Show(over), Steps.Show(left), Steps.Show(right), Steps.Show(arrows)))
-		r:Verdict(over > 14 and over < 24 and left and left < 5 and right and right < 5 and arrows and arrows < 20, key .. ": the row, the coordinates and the arrows sit beside the art")
+		r:Verdict(over > 14 and over < 24 and left and left < 5 and right and right < 5 and arrows and arrows > 0 and arrows < 10, key .. ": the row, the coordinates and the arrows sit beside the art")
 		for i, side in ipairs({ ends.left, ends.right }) do covers[i]:SetAllPoints(side) end
 		r:Shot(key .. ", the whole kit", { behind = { cluster, bar, main, covers[1], covers[2], _G.PlayerFrame, _G.TargetFrame }, pad = 30 })
 	end

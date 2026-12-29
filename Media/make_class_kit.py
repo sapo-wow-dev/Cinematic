@@ -300,10 +300,7 @@ def make(key):
     b = tight(a, 2)
     b = (b[0], b[1], float(a.shape[1]), b[3])                   # (its right edge meets the bar)
     A.tga(straight(a), (256, 256), title + 'BarEnd', b, 40)
-    # (Where the page arrows go: outside what stands beside them, 0 to 42 points over the bar's lower edge.)
-    band = a[int(max(r['endbase'] - 42 / k, 0)):int(r['endbase']), :, 3] > .3
-    left = np.where(band.any(0))[0].min()
-    row.append('bar = { %.1f, %.1f, %.1f, %.1f }' % ((b[2] - b[0]) * k, (b[3] - b[1]) * k, (b[3] - r['endbase']) * k, (b[2] - left) * k))
+    row.append('bar = { %.1f, %.1f, %.1f }' % ((b[2] - b[0]) * k, (b[3] - b[1]) * k, (b[3] - r['endbase']) * k))
     out.append('\t%s = { %s },' % (key, ', '.join(row)))
     out.append('   (hole of the ring %.1f points; the cast bar\'s: %s)' % (hole, bar))
     return key, '\n'.join(out)
