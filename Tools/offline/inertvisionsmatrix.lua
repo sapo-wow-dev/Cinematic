@@ -121,7 +121,7 @@ local EMOTE_TICKS = { "emoteVisionBuffs", "emoteVisionRes", "emoteVisionEmotes",
 	"emoteVisionTrade", "emoteVisionLevel", "emoteVisionDungeon", "emoteVisionDuel", "emoteVisionJoin",
 	"emoteVisionLeave", "emoteVisionJoined", "emoteVisionAchievement", "emoteVisionBoss", "emoteVisionGuild",
 	"emoteVisionAlly", "emoteVisionEyes", "emoteVisionStalked", "emoteVisionYouLevel", "emoteVisionCampfire",
-	"emoteVisionCampBenefits" }
+	"emoteVisionCampBenefits", "emoteVisionNearLevel" }
 local function CardKey(id) return ns.CARD_BY_ID and ns.CARD_BY_ID[id] and ns.CARD_BY_ID[id].on end
 
 -- Everything of the nine parts off, then this cell's part as asked.

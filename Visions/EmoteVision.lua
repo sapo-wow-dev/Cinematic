@@ -247,6 +247,11 @@ local MOMENTS = {
 		near = true, tip = "Someone near you earns an achievement (a stranger, someone in your group or in " ..
 			"your guild).",
 		sample = { name = "Aelwyn", class = "PRIEST", line = "earned %s", spell = "Explore Elwynn Forest" } },
+	{ id = "NearLevel", on = "emoteVisionNearLevel", name = "Someone nearby levels up", off = true, plates = true,
+		places = { "worldShow", "instanceShow", "bgShow" }, -- (everywhere but cities, as Buff's: plates cost there)
+		emotes = { "CONGRATULATE", "CHEER", "APPLAUD" },
+		near = true, tip = "A player near you who isn't in your group reaches a new level, while their nameplate is up.",
+		sample = { name = "Pip", class = "MAGE", line = "reached level %d", level = 12 } },
 	{ id = "Boss", on = "emoteVisionBoss", name = "Your group kills a boss", emotes = { "CHEER", "ROAR", "VICTORY" },
 		maxAge = 300, soon = true, tip = "A boss down in a dungeon or raid with your group (each one, not just the last): the emotes go to " ..
 			"everyone.",
@@ -313,7 +318,7 @@ end
 -- (One not listed goes at the end, in the last group.)
 local MOMENT_GROUPS = {
 	{ name = "Help from others", "Buff", "Res", "Summon", "Trade" },
-	{ name = "Meeting people", "Emote", "Eyes", "Stalked", "Guild", "Ally", "Achievement", "Duel" },
+	{ name = "Meeting people", "Emote", "Eyes", "Stalked", "Guild", "Ally", "Achievement", "NearLevel", "Duel" },
 	{ name = "Your group", "Join", "Leave", "Joined", "Level", "Boss", "Dungeon" },
 	{ name = "Yourself", "YouLevel", "Campfire", "CampBenefits" },
 }
@@ -930,7 +935,7 @@ DEFAULTS.emoteVisionLook = "quest"
 -- The banner's heading over the name, by moment.
 local HEADINGS = { Buff = "A KINDNESS", Res = "SAVED", Emote = "A GREETING", Summon = "SUMMONED",
 	Trade = "A FAIR TRADE", Level = "LEVEL UP", Dungeon = "VICTORY", Duel = "THE DUEL", Join = "WELCOME",
-	Leave = "FAREWELL", Joined = "WELL MET", Achievement = "WELL DONE", Boss = "VICTORY",
+	Leave = "FAREWELL", Joined = "WELL MET", Achievement = "WELL DONE", NearLevel = "WELL DONE", Boss = "VICTORY",
 	YouLevel = "LEVEL UP", Guild = "WELL MET", Ally = "WELL MET", Eyes = "EYES MEET", Stalked = "STALKED", Campfire = "A WARM FIRE" }
 local BUTTON_W, BUTTON_H, BUTTON_GAP, ROW_GAP = 84, 24, 8, 6
 -- The face's glow: circles this far out past the face, and how strong each.
@@ -3414,6 +3419,40 @@ local function LevelChanged(unit)
 	end
 end
 
+-- Someone near you, not in your group, levels up (Blu's wish, 2026-12-29):
+-- UNIT_LEVEL comes with their plate's unit, the new level in already (rule
+-- forever.unit.stranger-level-event). Each player's level is kept as their
+-- plate comes up and let go as it leaves, so a level gained out of sight is
+-- no moment. By unit, two plain values a plate: no table made. (On nameLink:
+-- this file is at Lua's cap of 200 locals.)
+nameLink.nearGuid, nameLink.nearLevel = {}, {}
+function nameLink.NearSeen(unit)
+	local guid = nameLink.Guid(unit)
+	if not (guid and guid:find("^Player%-")) or guid == nameLink.MyGuid() then guid = nil end
+	local level = guid and Plain(UnitLevel(unit))
+	if type(level) ~= "number" or level <= 0 then level = nil end -- (not known yet: its first is no level up)
+	nameLink.nearGuid[unit], nameLink.nearLevel[unit] = guid, level
+	return guid, level
+end
+function nameLink.NearGone(unit)
+	nameLink.nearGuid[unit], nameLink.nearLevel[unit] = nil, nil
+end
+-- The plates up already, as its tick comes on or after a loading screen.
+function nameLink.LearnNear()
+	wipe(nameLink.nearGuid) wipe(nameLink.nearLevel)
+	for i = 1, 40 do nameLink.NearSeen("nameplate" .. i) end
+end
+function nameLink.NearLevelChanged(unit)
+	if issecretvalue and issecretvalue(unit) then return ns.NoteSecretSkip("Emote Vision level events") end
+	if type(unit) ~= "string" or not unit:find("^nameplate%d") then return end
+	local wasGuid, was = nameLink.nearGuid[unit], nameLink.nearLevel[unit]
+	local guid, level = nameLink.NearSeen(unit)
+	if not (guid and level and was) or guid ~= wasGuid or level <= was then return end
+	-- (Your group's have a card of their own. An enemy's isn't one to cheer.)
+	if ns.Flag(UnitInParty(unit)) or ns.Flag(UnitInRaid(unit)) or ns.Flag(UnitCanAttack("player", unit)) then return end
+	FireFor("NearLevel", Plain((UnitName(unit))), guid, L["reached level %d"]:format(level))
+end
+
 -- Who's in your group (GUID -> name and class), to tell who joined and who
 -- left. Learnt quietly at login and on loading screens.
 local roster, grouped
@@ -3819,7 +3858,8 @@ end
 -- on with nothing ticked costs what it off does, Tools/inert-plan.md): your
 -- buffs (UNIT_AURA, and their scans after fights) for Buff; the group's
 -- roster for Join, Leave and Joined, its levels for Level; plates, the
--- mouse and your target for Guild and Ally (Spotted), Eyes and Stalked.
+-- mouse and your target for Guild and Ally (Spotted), Eyes and Stalked;
+-- the plates' levels for NearLevel.
 -- The busy events are listened to only then (NameLinkSync, as the settings
 -- change and at each PLAYER_ENTERING_WORLD), and what a part keeps is let go
 -- as its tick goes, learnt again quietly as it's back. (On nameLink, not
@@ -3846,9 +3886,10 @@ function nameLink.Sync()
 	local page = ns.PageSetting("emoteVision") and true or false
 	local T = nameLink.Ticked
 	local spot = page and (T("Guild") or T("Ally"))
+	local near = page and T("NearLevel")
 	local eyes, stalk, buff = page and T("Eyes"), page and T("Stalked"), page and T("Buff")
-	nameLink.ListenIf(spot or stalk, "NAME_PLATE_UNIT_ADDED")
-	nameLink.ListenIf(stalk, "NAME_PLATE_UNIT_REMOVED")
+	nameLink.ListenIf(spot or stalk or near, "NAME_PLATE_UNIT_ADDED")
+	nameLink.ListenIf(stalk or near, "NAME_PLATE_UNIT_REMOVED")
 	nameLink.ListenIf(stalk, "UNIT_TARGET")
 	nameLink.ListenIf(spot, "UPDATE_MOUSEOVER_UNIT")
 	nameLink.ListenIf(spot or eyes, "PLAYER_TARGET_CHANGED")
@@ -3864,6 +3905,10 @@ function nameLink.Sync()
 	if not (page and (T("Join") or T("Leave") or T("Joined"))) then roster = nil end
 	if not (page and T("Level")) then wipe(levels) end
 	if not stalk then wipe(nameLink.stalk) end
+	if near ~= nameLink.nearOn then
+		nameLink.nearOn = near
+		if near then nameLink.LearnNear() else wipe(nameLink.nearGuid) wipe(nameLink.nearLevel) end
+	end
 end
 ns.Listen("SETTINGS_CHANGED", nameLink.Sync)
 nameLink.Sync() -- (now, if the settings are in: else at PLAYER_ENTERING_WORLD)
@@ -3878,6 +3923,7 @@ function nameLink.Relearn(aurasOnly)
 	if aurasOnly then return end
 	nameLink.guildStale = true -- (the list read again at its next use)
 	if T("Level") then LearnLevels() end
+	if T("NearLevel") then nameLink.LearnNear() end
 	if T("Join") or T("Leave") or T("Joined") then RosterChanged(true) end
 end
 -- (For tests: whether an event is listened to now.)
@@ -3918,7 +3964,9 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 	if event == "UNIT_AURA" then
 		if nameLink.Ticked("Buff") then AurasChanged(select(2, ...)) end
 	elseif event == "UNIT_TARGET" or event == "NAME_PLATE_UNIT_REMOVED" then
-		nameLink.Stalking(Plain((...)), event)
+		local unit = Plain((...))
+		if nameLink.nearOn and unit and event == "NAME_PLATE_UNIT_REMOVED" then nameLink.NearGone(unit) end
+		nameLink.Stalking(unit, event)
 	elseif event == "CHAT_MSG_TEXT_EMOTE" then
 		local text, author = ...
 		LogOwn(text, (select(12, ...)))
@@ -3945,6 +3993,7 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 		nameLink.guildStale = true
 	elseif event == "UNIT_LEVEL" then
 		if nameLink.Ticked("Level") then LevelChanged(...) end
+		if nameLink.nearOn then nameLink.NearLevelChanged((...)) end
 	elseif event == "GROUP_ROSTER_UPDATE" then
 		-- (Each only for its moments: Level's levels, the joins' and leaves' roster.)
 		if nameLink.Ticked("Level") then LearnLevels() end
@@ -3969,6 +4018,7 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 		end
 		-- (A new plate may already have you targeted.)
 		if added then nameLink.Stalking(added, event) end
+		if added and nameLink.nearOn then nameLink.NearSeen(added) end
 		nameLink.guidUnit, nameLink.guid = nil, nil
 		if event == "PLAYER_TARGET_CHANGED" then GazeTargetChanged() end
 	elseif event == "LOADING_SCREEN_ENABLED" then

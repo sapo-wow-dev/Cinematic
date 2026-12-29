@@ -19,7 +19,7 @@ local MOMENT, SAME = E.MOMENT, E.SAME
 
 -- (A group's moments in a word or two; the moment's own page has its whole name.)
 local SHORT = { Buff = "Buffs", Res = "Resurrections", Summon = "Summons", Trade = "Trades", Emote = "Emotes", Eyes = "Eyes meet",
-	Stalked = "Stalkers", Guild = "Guild", Ally = "Recent allies", Achievement = "Achievements", Duel = "Duels", Join = "Joining",
+	Stalked = "Stalkers", Guild = "Guild", Ally = "Recent allies", Achievement = "Achievements", NearLevel = "Level ups nearby", Duel = "Duels", Join = "Joining",
 	Leave = "Leaving", Joined = "You join", Level = "Level ups", Boss = "Bosses", Dungeon = "Dungeons", YouLevel = "Level up",
 	Campfire = "Campfire", CampBenefits = "Camp Benefits" }
 
