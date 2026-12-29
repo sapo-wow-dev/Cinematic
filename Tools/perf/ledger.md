@@ -857,3 +857,11 @@ out twice for each frame shown in it (ManagedFrameSystem.lua UpdateFrame), each 
 2. Close the gaps: a bar left while nothing changed that frame (ns.perfOld.barRelaid). Offline cdmlayouthook: 6 placings -> 1. Card 2026-12-29-bar-placed-once.md.
 Expected: over half of a pull frame by our timers, ~0.04 ms a frame on average. Measured, run qd905 (one session, at rest, 8 rounds in one frame, the game's own layout included): Shoulder Cam 44.5 -> 37.5 ms (16%), Close the gaps 49.2 -> 46.7 ms (5%). Most of what is left is not split up yet.
 Left: the update tick in that frame (3-10 ms, ~50 small parts); the enemy name settings (2.4 ms on the first pull, must land before lockdown).
+
+2026-12-29 fewer whole frames passes out of fights (Tools/frame-pass-plan.md), built, measured:
+1. A player frame's fade out under secret health or power in the cheap steps (ns.perfOld.secretFade): it held 0, 34 and 75 of 205 to 241 passes a recording.
+2. A small look (ns.CalmLook) before the pass for health, power and cooldown events (ns.perfOld.calmLook).
+Offline, all of the pass, looks and steps: quest-solo 1178 -> 965 ms (462 -> 383 passes), city-walk about 3% less (269 -> 254). Cards 2026-12-29-fewer-frames-passes.md, -secret-fade-steps.md.
+In game, A/B in one session (q6243, forever, Cinematic alone, standing in Stormwind): one fade 62.5 -> 4.5 ms (38 passes -> 1); twenty events that change nothing
+34.8 -> 11.3 ms (20 passes -> 1). The save in real play is not measured yet.
+Left out: the combat list a frame later when only the facts' stamp moved (8 of 76 recomputes, never moved an answer).

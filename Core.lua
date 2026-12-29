@@ -6589,7 +6589,7 @@ local CINE_SLOW_PASS = 1 -- (seconds: the same, and the Calm Timer over with the
 -- IDLE_PASS: as before for what changes). Fights as they were, till
 -- 2026-12-28: the watch there too, at fightSettledWait.)
 framesPass.SAFE, framesPass.OFF_SAFE, framesPass.OFF_WOKEN, framesPass.WATCH = 5, 2, 0.5, 0.25
-framesPass.watchAt = 0
+framesPass.watchAt, framesPass.looked, framesPass.lookEventAt = 0, 0, -math.huge
 -- The pass again at t (GetTime seconds) at the latest: the soonest asked is
 -- kept, and each whole pass starts it afresh (what it reads asks again).
 -- why: a fixed name ("end: calm"), what woke it as /cine debug framepass and a
@@ -6598,6 +6598,28 @@ function ns.WakeFramesAt(t, why)
 	if t and t > GetTime() and (framesPass.wakeAt == nil or t < framesPass.wakeAt) then
 		framesPass.wakeAt, framesPass.wakeWhy = t, why
 	end
+end
+-- Your health or power, your pet's, or a cooldown changed (ns.framesLook, Frames.lua's wake events), out of fights with
+-- every frame settled: a small look first (ns.CalmLook), and the frames' pass only when that found something. Else, and
+-- where the look can't say (still fading, the last pass had no look before it: calmSeen), the pass at once, as before.
+-- same: nothing else the pass goes by changed since the last (OnUpdate).
+-- since: seconds since the last pass. A fade starting after a look counts from that look, as from the pass it saves
+-- (looked, taken off in OnUpdate), or its first step would jump ahead.
+function framesPass.EventLook(same, fadeOn, fight, immersive, framesRest, since)
+	local event = ns.framesLook
+	if not event then return end
+	ns.framesLook, framesPass.lookEventAt = nil, GetTime()
+	if ns.framesWake then return end -- (the pass runs anyway)
+	if same and fadeOn and framesPass.calmSeen and not (fight or immersive or framesRest or ns.previewRows
+		or ns.layoutFadeUntil) then
+		framesPass.calmAt = GetTime()
+		if Step(ns.CalmLook, true) == false then
+			framesPass.looked = since
+			if ns.profiling then ns.ProfileCount("frames look, no pass needed: " .. event) end
+			return
+		end
+	end
+	ns.framesWake = event
 end
 -- The mouse moved (ns.Pace's read, every idleTick.MOUSE_EVERY seconds): with
 -- the frames faded at the last pass, the hover probe at once (Frames.lua's
@@ -6671,7 +6693,9 @@ function idleTick.BusyWhy(now, fight, cine, mouseMoved, unitParts)
 	if ns.framesFadeOnly then return "tick busy: frames fade-only" end
 	if not ns.framesSettled then return "tick busy: frames fading" end
 	if idleTick.restFading then return idleTick.CountName("tick busy: fading: ", idleTick.restFading) end
-	if cine and ns.framesWake then return idleTick.CountName("tick busy: wake: ", ns.framesWake) end
+	if cine and (ns.framesWake or ns.framesLook) then
+		return idleTick.CountName("tick busy: wake: ", ns.framesWake or ns.framesLook)
+	end
 	if ns.playerMoving or ns.stopWhileGliding then return "tick busy: moving" end
 	if ns.OnTaxi() then return "tick busy: flight" end
 	if idleTick.TooltipHolds() then return "tick busy: tooltip shown (Tooltips page on)" end
@@ -6766,7 +6790,7 @@ function ns.Pace()
 	-- other loops see the fades as before. ns.perfOld.fadeStep: the whole tick.)
 	local framesFading = not ns.framesSettled or ns.framesFadeOnly
 	local busy = fightOld or pace.fightStarted or held
-		or (cine and ns.framesWake) or ns.previewRows or ns.layoutFadeUntil
+		or (cine and (ns.framesWake or ns.framesLook)) or ns.previewRows or ns.layoutFadeUntil
 		or ns.fadeDemo or ns.effectsDemo or ns.plateDemo
 		or walkOld
 		-- (The mouse moving keeps the full pace only as before (ns.perfOld.hover)
@@ -7546,7 +7570,7 @@ local function OnUpdate(_, elapsed)
 	elapsed, accumulated = accumulated, 0
 	framesPass.stepped = 0 -- (the fades' own steps since the last run: off framesPass.elapsed already)
 	idleTick.runs = idleTick.runs + 1 -- (counted for the tests: Tools/offline/tickrestmatrix.lua)
-	local wakeEvent = ns.framesWake -- (for idleTick.Note: the pass below clears it)
+	local wakeEvent = ns.framesWake or ns.framesLook -- (for idleTick.Note: the pass below clears it)
 	-- (A wake: the second half's inputs may have changed, idleTick.RestWaits.)
 	if wakeEvent then idleTick.rest.dirty = true end
 
@@ -7747,6 +7771,7 @@ local function OnUpdate(_, elapsed)
 	-- (Out of CineMode nothing it goes by needs the pass at once: kept to its
 	-- IDLE_PASS whatever comes, as before. Now a wake there brings it once that
 	-- long has gone by since the last (OFF_WOKEN, the old IDLE_PASS), not at once.)
+	pass.EventLook(same, fadeOn, fight, immersive, framesRest, pass.elapsed + elapsed)
 	local woken = (fadeOn or (not passOld and pass.elapsed + elapsed >= pass.OFF_WOKEN)) and ns.framesWake
 	local idle = same and wait and not woken and pass.elapsed + elapsed < wait
 	-- (Only frames still fading, every one able to go on alone, and nothing
@@ -7759,7 +7784,7 @@ local function OnUpdate(_, elapsed)
 	-- (Resting, above: nothing to fade. Waking, the pass runs at once, its
 	-- state from before the rest not the same as now.)
 	if framesRest then
-		pass.elapsed, pass.sinceFull, pass.fadeOn = 0, 0, nil
+		pass.elapsed, pass.sinceFull, pass.looked, pass.fadeOn = 0, 0, 0, nil
 		ns.framesWake, pass.wakeAt = nil, nil
 	elseif fadeOnly then
 		pass.sinceFull = pass.sinceFull + pass.elapsed + elapsed
@@ -7822,13 +7847,18 @@ local function OnUpdate(_, elapsed)
 			pass.watchAt = GetTime() + pass.fightSettledWait
 			if ns.framesFightShort then pass.shortTill = GetTime() + pass.SAFE end
 		end
+		-- (Out of one the same for the next event's look, framesPass.EventLook: while such events
+		-- come, one in the last SAFE seconds. The first after a lull has the pass, as before.)
+		pass.calmSeen = GetTime() - pass.lookEventAt < pass.SAFE and ns.framesSettled and not fight and fadeOn and not immersive and not ns.previewRows
+			and not ns.layoutFadeUntil and ns.CalmLook and not (ns.perfOld and ns.perfOld.calmLook)
+			and (pass.calmAt == GetTime() or Step(ns.CalmLook) ~= nil) or false
 		ns.framesWake, ns.framesSoftDue = nil, nil
 		pass.wakeAt = nil -- (the pass asks again for what it still waits on: ns.WakeFramesAt)
 		pass.skip = true
 		pass.fadeOn, pass.fight, pass.immersive, pass.x, pass.y = fadeOn, fight, immersive, x, y
-		Step(ns.UpdateFrames, fadeOn, idleTick.Step(elapsed + pass.elapsed, frameElapsed))
+		Step(ns.UpdateFrames, fadeOn, idleTick.Step(elapsed + pass.elapsed - pass.looked, frameElapsed))
 		Step(ns.CheckRowWatchers, true) -- (the facts just worked out: ns.WatchRow)
-		pass.elapsed, pass.sinceFull = 0, 0
+		pass.elapsed, pass.sinceFull, pass.looked = 0, 0, 0
 		idleTick.rest.dirty = true -- (the ready icons and combat rows go by the pass: the second half next)
 	end
 	idleTick.Note(GetTime(), cinematic, fight, wakeEvent)

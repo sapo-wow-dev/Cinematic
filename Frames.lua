@@ -18002,27 +18002,60 @@ function tickTables.FightWord(word, value)
 	seen[word] = value
 	return was ~= nil and was ~= value
 end
-function tickTables.FightLook(now)
-	local Word, wake, short = tickTables.FightWord, nil, false
+-- calmLook: out of fights, for health, power and cooldown events (ns.CalmLook
+-- below): the same questions with the columns the pass goes by then, and only
+-- of the frames with something to answer (LookEntries: ~10 of ~170).
+-- The list kept till the managed frames change, 5 s at most (a support file may
+-- add a keep-up later); the same table again.
+tickTables.lookList = {}
+-- A frame's alpha as the pass keeps it: an addon's own followed, a faded one the game set back up faded again.
+function tickTables.KeepFaded(entry)
+	if entry.ownAlpha then
+		SyncOwnAlpha(entry)
+	elseif entry.alpha == 0 and entry.dirtyTarget == 0 then
+		if entry.shrinkWhenFaded or entry.shrunk or LOOSE_PART_GROUPS[entry.group] or entry.frame == artStandIn then
+			ns.SetEntryAlpha(entry, 0)
+		else
+			ReapplyIfChanged(entry)
+		end
+	end
+end
+function tickTables.LookEntries(now)
+	local list = tickTables.lookList
+	if tickTables.lookVersion == ns.managedVersion and now - tickTables.lookListAt < 5 then return list end
+	tickTables.lookVersion, tickTables.lookListAt = ns.managedVersion, now
+	wipe(list)
 	for _, entry in ipairs(ns.managed) do
 		local name = entry.name
-		if entry.ownAlpha then
-			SyncOwnAlpha(entry)
-		elseif entry.alpha == 0 and entry.dirtyTarget == 0 then
-			-- (As the pass keeps a faded frame faded.)
-			if entry.shrinkWhenFaded or entry.shrunk or LOOSE_PART_GROUPS[entry.group] or entry.frame == artStandIn then
-				ns.SetEntryAlpha(entry, 0)
-			else
-				ReapplyIfChanged(entry)
-			end
+		if entry.group == "swing" or name and (PORTRAIT_FRAMES[name] or ns.PET_FRAMES[name] or ns.KEEP_UP[name])
+			or entry.frame == personalPower.standIn then
+			list[#list + 1] = entry
 		end
+	end
+	return list
+end
+function tickTables.FightLook(now, calmLook)
+	local Word, wake, short = tickTables.FightWord, nil, false
+	local fighting = not calmLook
+	-- (The pass's portraitAllowed: these events can open it, by a fall or lost health.)
+	local afterFight = fighting or now - math.max(lastCombatAt, lastFallDamageAt) < ns.db.calmTime or resurrectRecovering
+	local calm = fighting or now - lastCombatAt < ns.db.calmTime
+	if calmLook then
+		-- (Coming back to life, or a cast at an enemy: the pass itself.)
+		if resurrectRecovering or ns.HostileCastLeft(now) then short = "back to life or a cast" end
+		if Word("after a fight", afterFight) then wake = "the Calm Timer" end
+		if Word("pet unhappy", ns.IsPetUnhappy() and true or false) then wake = wake or "your pet's mood" end
+	end
+	for _, entry in ipairs(calmLook and tickTables.LookEntries(now) or ns.managed) do
+		local name = entry.name
+		if not calmLook then tickTables.KeepFaded(entry) end
 		if entry.standInSecret or (entry.manaSecret and not entry.curveDrawn) then short = name or entry.group end
 		local setting, answer = PORTRAIT_FRAMES[name], nil
 		if setting or ns.PET_FRAMES[name] then
-			answer = ns.KeepYourFrameUp(setting, entry, true, true) and true or false
+			answer = ns.KeepYourFrameUp(setting, entry, afterFight, fighting) and true or false
 			if not answer and setting then
 				if name ~= "CinematicPersonalPower" and name ~= "CinematicPersonalMana" then
-					answer = ns.KeepUpFadeLevel(setting, entry, true, true) or false
+					answer = ns.KeepUpFadeLevel(setting, entry, afterFight, fighting) or false
 				end
 				if not answer then
 					local spec = ns.ThresholdSecret(setting, entry)
@@ -18046,9 +18079,11 @@ function tickTables.FightLook(now)
 			entry.fightSeen = answer
 		end
 	end
-	if Word("pull health", ns.FightHold("prd") and true or false) then wake = wake or "a bar held at the pull" end
-	if Word("pull power", ns.FightHold("prdpower") and true or false) then wake = wake or "a bar held at the pull" end
-	if Word("pull mana", ns.FightHold("prdmana") and true or false) then wake = wake or "a bar held at the pull" end
+	if fighting then
+		if Word("pull health", ns.FightHold("prd") and true or false) then wake = wake or "a bar held at the pull" end
+		if Word("pull power", ns.FightHold("prdpower") and true or false) then wake = wake or "a bar held at the pull" end
+		if Word("pull mana", ns.FightHold("prdmana") and true or false) then wake = wake or "a bar held at the pull" end
+	end
 	if Word("mana bar", ns.PersonalManaShown ~= nil and ns.PersonalManaShown() and true or false) then
 		wake = wake or "the mana bar"
 	end
@@ -18057,10 +18092,12 @@ function tickTables.FightLook(now)
 	if Word("frames", ns.managedVersion) then wake = wake or "a frame found" end
 	if Word("debuff held", debuffHeld and true or false) then wake = wake or "a debuff's hold" end
 	if ns.PageOn("handleCooldowns") then
-		if ns.db.cooldownWhileRecharging and Word("essential", AnyCooldownRecharging(now, "essential")) then
+		if ns.db.cooldownWhileRecharging and (calm or not ns.db.cooldownAfterCombat)
+			and Word("essential", AnyCooldownRecharging(now, "essential")) then
 			wake = wake or "a cooldown"
 		end
-		if ns.db.cooldownUtilityWhileRecharging and Word("utility", AnyCooldownRecharging(now, "utility")) then
+		if ns.db.cooldownUtilityWhileRecharging and (calm or not ns.db.cooldownUtilityAfterCombat)
+			and Word("utility", AnyCooldownRecharging(now, "utility")) then
 			wake = wake or "a cooldown"
 		end
 	end
@@ -18076,6 +18113,22 @@ function tickTables.FightLook(now)
 	ns.framesFightShort = short
 	return wake
 end
+-- Out of a fight, every frame settled: your or your pet's health or power
+-- changed, or a cooldown (Frames.lua's wake.look events). false: nothing the
+-- frames go by moved since the last pass, which then doesn't run (Core.lua's
+-- framesPass.EventLook); else why it must. Most such passes moved nothing (46
+-- of 73 in three replays, ~5 ms each, 2026-12-29). Nothing made.
+-- Fix card Tools/audits/2026-12-29-fewer-frames-passes.md.
+-- instead: asked in place of a pass (not the look just before one): with
+-- nothing moved, the faded frames kept faded, as that pass would.
+function ns.CalmLook(instead)
+	local wake = tickTables.FightLook(GetTime(), true) or ns.framesFightShort or false
+	if instead and not wake then
+		for _, entry in ipairs(ns.managed) do tickTables.KeepFaded(entry) end
+	end
+	return wake
+end
+ns.ProfileName(ns.CalmLook, "CalmLook")
 -- framesRest: no row can fade a frame (Core.lua): only the rule words, for
 -- the tick's second half (its effects' rows), no pass woken.
 -- fightLook: in a fight, its own part too (tickTables.FightLook).
@@ -18275,6 +18328,10 @@ do
 		SPELL_UPDATE_COOLDOWN = true, UNIT_SPELLCAST_SUCCEEDED = true, BAG_UPDATE_DELAYED = true,
 		QUEST_LOG_UPDATE = true }
 	wake.softRare = { UNIT_MAXHEALTH = true, BAG_UPDATE_DELAYED = true, QUEST_LOG_UPDATE = true }
+	-- (Out of a fight, in CineMode: these ask ns.CalmLook first, in the tick,
+	-- and the pass runs only if it found something. Kept apart from
+	-- ns.framesWake, so neither hides the other. ns.perfOld.calmLook: as before.)
+	wake.look = { UNIT_HEALTH = true, UNIT_POWER_UPDATE = true, SPELL_UPDATE_COOLDOWN = true }
 	-- (Core.lua's idle tick: these wake it, but don't keep it at the full pace after.)
 	ns.FRAMES_SOFT_WAKE = wake.soft
 	-- (A fight's end: the rows' ticks kept for it go, GetCombatShownFrames.)
@@ -18293,7 +18350,11 @@ do
 		-- under a still mouse changes 3-5 times a second, and each woke the whole pass, ~1.5 ms: a third of
 		-- the passes there, the turning bench 2026-12-03. The faded frames' own hover goes by the cursor.)
 		if event == "UPDATE_MOUSEOVER_UNIT" and not ns.HoverWordsWanted() then return end
-		ns.framesWake = event
+		if self.look[event] and ns.lastCinematic and not (ns.perfOld and ns.perfOld.calmLook) then
+			ns.framesLook = event
+		else
+			ns.framesWake = event
+		end
 		-- (The tick asleep, Core.lua: at once in CineMode, where the pass runs at
 		-- once for it; out of it a wake waits its OFF_WOKEN anyway.)
 		if ns.lastCinematic and ns.WakeTick then ns.WakeTick(event) end
@@ -19100,6 +19161,9 @@ function ns.UpdateFrames(cinematic, elapsed)
 	-- the hostile cast, the swing bars, recovering, the minimap's sweeps.)
 	-- (No local for it: this function is near Lua's local limit.)
 	tickTables.WakeAt(math.max(lastCombatAt, lastFallDamageAt) + ns.db.calmTime, "end: calm")
+	-- (And the fight's own, which the rows' lists go by: with a fall since, only a pass by chance saw it end.
+	-- Offline calmlookmatrix.lua, 2026-12-29.)
+	tickTables.WakeAt(lastCombatAt + ns.db.calmTime, "end: calm")
 	tickTables.WakeAt(ns.chatTypingUntil, "end: typing")
 	tickTables.WakeAt(buffPeekUntil, "end: buff peek")
 	if ns.BuffEndingPass then ns.BuffEndingPass(now, cinematic, fighting) end
@@ -19832,8 +19896,8 @@ function ns.UpdateFrames(cinematic, elapsed)
 			-- (Only frames whose fade is their alpha and nothing else can fade on
 			-- in the passes in between: not a chat window while its background
 			-- fades on its own, what shrinks, the minimap, unit frames' parts,
-			-- the personal resource rows, the quest tracker, the stand-ins,
-			-- secret health. The chat otherwise yes, its buttons' columns kept
+			-- the personal resource rows, the quest tracker, the stand-ins.
+			-- The chat otherwise yes, its buttons' columns kept
 			-- with them there: all chat was left out, and each peek for a
 			-- message ran the whole pass every other frame for its fade, 93
 			-- passes in 20 s in a busy city, /cine debug framepass 2026-11-15.)
@@ -19850,7 +19914,12 @@ function ns.UpdateFrames(cinematic, elapsed)
 			local group = entry.group
 			if group == "chat" and backgroundMoving
 				or entry.shrunk or entry.parkedFullSize or LOOSE_PART_GROUPS[group]
-				or entry.manaSecret
+				-- (Fading out under secret health or power: in the steps too, which end
+				-- on the game's curve as this pass does. A change of either wakes a
+				-- whole pass. It held the whole pass every tick of the fade, 0-75 of
+				-- ~230 passes a recording, 2026-12-29. ns.perfOld.secretFade: as before.)
+				or entry.manaSecret and (ns.secretEaseOff or ns.layoutFadeUntil or ns.previewRows
+					or ns.perfOld and ns.perfOld.secretFade)
 				or (oldCheap and entry.frame == _G.ObjectiveTrackerFrame) or ns.chatLinkBackdrop[entry.frame] then
 				tickTables.fadeOnly = false
 				if ns.profiling and not tickTables.notCheap then
@@ -20193,6 +20262,12 @@ function ns.UpdateFadingFrames(elapsed)
 				entry.fadeDuration = castLeft > 0 and castLeft / (1 - entry.alpha) or ns.db.combatFadeInTime
 			end
 			ns.SetEntryAlpha(entry, ns.Approach(entry.alpha, entry.fadeTarget, elapsed, entry.fadeDuration))
+			-- (Out, under secret health or power: the game's curve from now on, as the whole pass draws it.)
+			if entry.manaSecret and entry.alpha == 0 and entry.fadeTarget == 0 then
+				entry.settingAlpha, entry.curveDrawn = true, true
+				ns.DrawSecretCurve(entry)
+				entry.settingAlpha = nil
+			end
 			rows = rows or personalPower.GROUPS[entry.group]
 			if entry.frame == personalPower.healthStandIn then
 				ns.SetPersonalPlateAlpha(entry.alpha)

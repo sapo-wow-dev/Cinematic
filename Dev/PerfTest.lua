@@ -4470,6 +4470,146 @@ ns.TestKit.Define({
 						sides.new.ms, sides.old.ms))
 				end
 			end },
+		-- Fewer whole frames passes out of fights, 2026-12-29 (card 2026-12-29-fewer-frames-passes.md): your frame's
+		-- fade out under secret health in the cheap steps (ns.perfOld.secretFade), and a small look before the pass
+		-- for health, power and cooldown events (ns.perfOld.calmLook). Standing still: the fade started by code, the
+		-- events' own wake set as their handler does. What only the game shows: real secret health drawn by the
+		-- steps, and the real cost.
+		{ key = "fewerpasses", title = "fewer whole frames passes out of fights: a hidden player frame's fade, and "
+			.. "health, power and cooldown events, old against new", seconds = 40, handsOff = true,
+			run = function(r)
+				if ns.loopAudit then return r:Skip("another loop measure is running") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				if InCombatLockdown() then return r:Skip("in a fight: this one is for out of fights") end
+				local entry
+				for _, each in ipairs(ns.managed) do if each.name == "PlayerFrame" then entry = each end end
+				r:Set("personalResources", true)
+				-- (Hidden at rest but for your health under 99%, which the game keeps secret on Forever.)
+				ns.SetKeepUp(function(key, value) r:Set(key, value) end, "prHealthPlayer", 1, 0.99, 0.99)
+				ns.SetKeepUp(function(key, value) r:Set(key, value) end, "prPowerPlayer", 0, 0, 0)
+				local update, fading, look = ns.UpdateFrames, ns.UpdateFadingFrames, ns.CalmLook
+				local passes, steps, looks, ms = 0, 0, 0, 0
+				local function Timed(fn, count)
+					return function(...)
+						local at = debugprofilestop()
+						local answer = fn(...)
+						ms = ms + debugprofilestop() - at
+						count()
+						return answer
+					end
+				end
+				ns.UpdateFrames = Timed(update, function() passes = passes + 1 end)
+				ns.UpdateFadingFrames = Timed(fading, function() steps = steps + 1 end)
+				ns.CalmLook = Timed(look, function() looks = looks + 1 end)
+				ns.perfSplitUndo = function() ns.UpdateFrames, ns.UpdateFadingFrames, ns.CalmLook = update, fading, look end
+				local function Settled() return Within(r, 8, function() return ns.framesSettled and not ns.framesWake end) end
+				local function Wake(why)
+					ns.framesWake = why
+					if ns.WakeTick then ns.WakeTick(why) end
+				end
+				r:Prompt("Hands off, stand still: about 40 s.", nil, 45, nil, true)
+				r:Sleep(4)
+				-- (1) The fade.
+				local proven, ended, kept = 0, 0, {}
+				local function Fade(label)
+					Settled()
+					passes, steps, ms = 0, 0, 0
+					ns.SetEntryAlpha(entry, 1)
+					Wake("bench")
+					local secret = false
+					local gone = Within(r, 8, function()
+						secret = secret or (entry.manaSecret ~= nil and entry.alpha > 0 and entry.alpha < 1)
+						return entry.alpha == 0 and ns.framesSettled
+					end)
+					if secret then proven = proven + 1 end
+					if gone and entry.curveDrawn then ended = ended + 1 end
+					r:Log(("fade out, %s way: %d whole passes, %d steps, %.2f ms in all; under secret health %s, on the game's "
+						.. "curve at the end %s"):format(label == "off" and "old" or "new", passes, steps, ms, tostring(secret),
+						tostring(entry.curveDrawn or false)))
+					kept[label] = { passes = passes, ms = ms }
+					return ms
+				end
+				if not entry then
+					r:Skip("no PlayerFrame of the game's managed here: the fade not proven")
+				else
+					Settled()
+					if not entry.manaSecret then
+						r:Skip("the player frame isn't under secret health here: the fade not proven")
+					else
+						ns.TestSteps.AB(r, { flag = "secretFade", measure = Fade,
+							what = "your frame's fade out under secret health costs less (ms a fade)" })
+						r:Verdict(proven == 2, "both fades were under secret health")
+						r:Verdict(ended == 2, "both ended on the game's curve")
+						r:Verdict(kept.on.passes < kept.off.passes, ("fewer whole passes in the fade: %d vs %d"):format(
+							kept.on.passes, kept.off.passes))
+					end
+				end
+				-- (2) The events: twenty, a quarter second apart, and after each look that said nothing the whole
+				-- pass, which must move nothing (not counted).
+				local checks, missed, ran = 0, {}, {}
+				local function Plain(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
+				local function Events(label)
+					Settled()
+					local sum, n = 0, 0
+					for i = 1, 20 do
+						passes, looks, ms = 0, 0, 0
+						local event = i % 3 == 0 and "SPELL_UPDATE_COOLDOWN" or i % 3 == 1 and "UNIT_HEALTH" or "UNIT_POWER_UPDATE"
+						if label == "off" then
+							Wake(event)
+						else
+							ns.framesLook = event
+							if ns.WakeTick then ns.WakeTick(event) end
+						end
+						r:Sleep(0.25)
+						sum, n = sum + ms, n + passes
+						if label == "on" and looks > 0 and passes == 0 and ns.framesSettled then
+							local targets = {}
+							for _, each in ipairs(ns.managed) do
+								if Plain(each.dirtyTarget) then targets[each] = each.dirtyTarget end
+							end
+							Wake("bench")
+							if Within(r, 1, function() return passes > 0 end) then
+								checks = checks + 1
+								for each, target in pairs(targets) do
+									if Plain(each.dirtyTarget) and each.dirtyTarget ~= target then
+										missed[#missed + 1] = ("%s %s -> %s"):format(tostring(each.name or each.group), tostring(target),
+											tostring(each.dirtyTarget))
+									end
+								end
+							end
+						end
+					end
+					ran[label] = n
+					r:Log(("20 events, %s way: %d whole passes, %.2f ms in all"):format(label == "off" and "old" or "new", n, sum))
+					return sum
+				end
+				-- (Passes that come anyway, with no event of ours: a second of them would hide what the look saves.)
+				Settled()
+				passes = 0
+				r:Sleep(1)
+				r:Log(("one second with no event: %d whole passes, settled %s, mouse on a frame %s"):format(passes,
+					tostring(ns.framesSettled), tostring(ns.MouseFocus and ns.MouseFocus() ~= nil)))
+				if passes > 6 then
+					ns.perfSplitUndo() ns.perfSplitUndo = nil
+					return r:Skip("whole passes come all the time here: the events not proven")
+				end
+				ns.TestSteps.AB(r, { flag = "calmLook", measure = Events,
+					what = "twenty health, power and cooldown events that change nothing cost less (ms)" })
+				if ran.off == 0 then
+					r:Skip("no whole pass ran the old way: nothing to compare")
+				else
+					r:Verdict(ran.on < ran.off, ("fewer whole passes for them: %d vs %d"):format(ran.on, ran.off))
+				end
+				if checks == 0 then
+					r:Skip("no look said nothing here: what it misses not checked")
+				else
+					r:Verdict(#missed == 0, ("the look missed nothing the whole pass found (%d checks)%s"):format(checks,
+						#missed > 0 and ": " .. table.concat(missed, ", ", 1, math.min(8, #missed)) or ""))
+				end
+				ns.perfSplitUndo() ns.perfSplitUndo = nil
+				Save({ step = "fewerpasses", label = "fewer frames passes", at = time(), fade = kept, events = ran })
+			end },
 		-- The update tick asleep out of CineMode, 2026-12-03 (Core.lua's
 		-- idleTick.Sleep): reststill (run qa976) had its look ("Core.lua
 		-- timer") 9.7 times a second there, for what has no event. Now one

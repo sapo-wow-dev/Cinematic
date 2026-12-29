@@ -12,9 +12,15 @@
 -- "own" after the file: the frame as EllesmereUI's and FlareUI's player
 -- frames are, its SetAlpha hooked and its alpha put back every frame
 -- (ns.syncEveryFrame); a secret alpha left out of that flickers (2026-11-16).
+-- "steps" (or "ownsteps"): the passes in between as the tick runs them, ns.UpdateFadingFrames, while it says the
+-- fades can go on alone and no event came (2026-12-29: a fade out under secret health too, ns.perfOld.secretFade
+-- the old way). Every check the same, and at the end that such steps ran. "broken": those steps leave the game's
+-- curve out as they end, which must fail.
 -- PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212
-local OWN = (...) == "own" or (arg and arg[1] == "own") or false
+local MODE = (...) or (arg and arg[1]) or ""
+local OWN = MODE:find("^own") ~= nil
+local STEPS, BROKEN = MODE:find("steps") ~= nil or MODE == "broken", MODE == "broken"
 local now, health, fighting = 100, 1, false
 local samples = 0
 -- (Your power: rage, at rest, until the mana case.)
@@ -164,10 +170,23 @@ local function Drivers()
 	end
 end
 local driver
+local secretSteps, lastCine = 0, false
 local function Frame(cine, pass)
 	now = now + 1 / 60
 	if ns.syncEveryFrame then ns.SyncOwnAlphas() end
-	if pass then ns.UpdateFrames(cine ~= false, 1 / 15) end
+	if pass then
+		if STEPS and cine ~= false and ns.framesFadeOnly and not ns.framesSettled and not ns.framesWake and lastCine then
+			if entry and entry.manaSecret then secretSteps = secretSteps + 1 end
+			local draw = ns.DrawSecretCurve
+			if BROKEN then ns.DrawSecretCurve = function() end end
+			ns.UpdateFadingFrames(1 / 15)
+			ns.DrawSecretCurve = draw
+		else
+			ns.framesWake = nil
+			ns.UpdateFrames(cine ~= false, 1 / 15)
+		end
+		lastCine = cine ~= false
+	end
 	if not driver then driver = Drivers() end
 	if driver and driver:IsShown() then driver._scripts.OnUpdate(driver, 1 / 60) end
 	return Open(frame:GetAlpha())
@@ -423,6 +442,7 @@ ns.SetKeepUp(function(k, v) db[k] = v end, "prPowerPlayer", 0, 0, 0)
 Share(1, 0.95)
 Run(6)
 
+if STEPS and not BROKEN then Check(secretSteps > 50, "fades under secret health went on in the steps", secretSteps) end
 -- Its garbage while it fades (real numbers stand for secrets: the stand-in
 -- secret is a table, the game's isn't).
 Check(ns.secretEaseOff == nil, "never refused", ns.secretEaseOff)

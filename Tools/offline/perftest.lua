@@ -43,6 +43,8 @@ local GAME_ONLY = {
 	{ "keptanswers", "edges drawing: 0%.0000 ms" },
 	-- (Its passes and calls stood in for cost and count alike: fightsavings, 2026-12-28.)
 	{ "fightsavings", "fewer whole frames passes" }, { "fightsavings", "cheaper" }, { "fightsavings", "less garbage" },
+	-- (No pass to save on the stand-in, only the clock's noise: fewerpasses, 2026-12-29.)
+	{ "fewerpasses", "cost less" },
 }
 local function GameOnly(line)
 	for _, each in ipairs(GAME_ONLY) do

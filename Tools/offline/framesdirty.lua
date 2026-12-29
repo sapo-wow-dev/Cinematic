@@ -14,6 +14,12 @@
 -- same at every one. And the new code left frames standing (else it saved
 -- nothing): its counts printed.
 -- Child run: framesdirty.lua <scenario> old|new (prints SIG and COUNT lines).
+-- "timed <scenario name>" (2026-12-29, fewer whole passes, Tools/frame-pass-plan.md): the same minutes with
+-- ns.perfOld.secretFade and .calmLook against without. Fewer passes run, so compared by time: after every
+-- frame each managed frame's target, alpha, own alpha, secret curve and hidden floor. Targets the same frame, or
+-- LATE frames apart at most; a fade within LAG frames; the same once settled. "shadow": after each look that says
+-- nothing changed the whole pass is run there and then, and must move no target. "lookno": a look that always
+-- says so, which must fail. Its walk also fires health, power and cooldown events, some with a change.
 -- Says PASS or FAIL per check.
 local SCENARIOS = {
 	"Tools/sim/scenarios/calibrate-quest-forever.lua",
@@ -22,9 +28,14 @@ local SCENARIOS = {
 local PERTURB_STEPS = 900 -- (30 s at 30 fps)
 
 local childScenario, childMode = arg and arg[1], arg and arg[2]
+local TIMED = { ["timed-old"] = true, ["timed-new"] = true, ["timed-shadow"] = true, ["timed-lookno"] = true }
+-- (Frames at 30 a second. LATE: the tick's own idle wait, 0.1 s: a pass saved shifts which frame the next tick
+-- runs on, earlier as often as later. A fade may be that far on, its steps falling between the other's.)
+local LAG, LATE = 4, 3
 
 -- The child: one scenario, one code, its signatures printed.
-if childMode == "old" or childMode == "new" then
+if childMode == "old" or childMode == "new" or TIMED[childMode] then
+	local timed = TIMED[childMode] or false
 	local Bench = dofile("Tools/sim/bench.lua")
 	local function SavedFile()
 		local list = io.popen('dir /b /s "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\WTF\\Account\\CinematicDev.lua" 2>nul')
@@ -41,6 +52,7 @@ if childMode == "old" or childMode == "new" then
 		frameMap = Bench.FrameMap(scenario, "forever"), plateMap = scenario.plateMap })
 	local ns = bench.ns
 	if childMode == "old" then ns.perfOld = { frames = true } end
+	if childMode == "timed-old" then ns.perfOld = { secretFade = true, calmLook = true } end
 	-- (Every managed frame's alpha, ours and its own, in the list's order.)
 	local n = 0
 	local parts = {}
@@ -56,15 +68,70 @@ if childMode == "old" or childMode == "new" then
 		print(("SIG %d %s %s"):format(n, kind, table.concat(parts, " ")))
 	end
 	local whole, fading = ns.UpdateFrames, ns.UpdateFadingFrames
+	local passes, steps, looks, skipped, wrong = 0, 0, 0, 0, 0
 	ns.UpdateFrames = function(...)
+		passes = passes + 1
 		local r = whole(...)
-		Sig("pass")
+		if not timed then Sig("pass") end
 		return r
 	end
 	ns.UpdateFadingFrames = function(...)
+		steps = steps + 1
 		local r = fading(...)
-		Sig("step")
+		if not timed then Sig("step") end
 		return r
+	end
+	if timed then
+		local look = ns.CalmLook
+		local said, saidPasses -- (a look that said nothing this frame, and the passes run by then)
+		if look then
+			ns.CalmLook = function(...)
+				looks = looks + 1
+				local why = look(...)
+				why = childMode ~= "timed-lookno" and why
+				if why == false then said, saidPasses = true, passes end
+				return why
+			end
+		end
+		-- (Skipped: no pass came after it. The one just before a pass is that pass's own.)
+		local function Shadow(tick)
+			if not said then return end
+			said = nil
+			if passes ~= saidPasses then return end
+			skipped = skipped + 1
+			if childMode ~= "timed-shadow" then return end
+			local was = {}
+			for _, entry in ipairs(ns.managed) do was[entry] = entry.dirtyTarget end
+			whole(true, 0)
+			for _, entry in ipairs(ns.managed) do
+				if was[entry] ~= nil and was[entry] ~= entry.dirtyTarget then
+					wrong = wrong + 1
+					if wrong <= 5 then
+						print(("WRONG at %d %s: %s -> %s"):format(tick, tostring(entry.name or entry.group),
+							tostring(was[entry]), tostring(entry.dirtyTarget)))
+					end
+				end
+			end
+		end
+		-- (After every frame: what changed since the last, a line a change.)
+		local tick, seen = 0, {}
+		local step = bench.Step
+		bench.Step = function(self, ...)
+			step(self, ...)
+			tick = tick + 1
+			Shadow(tick)
+			for _, entry in ipairs(ns.managed) do
+				local own = entry.frame and entry.frame.GetAlpha and entry.frame:GetAlpha()
+				local state = ("%s %s %s %s %s"):format(tostring(entry.dirtyTarget),
+					type(entry.alpha) == "number" and ("%.3f"):format(entry.alpha) or tostring(entry.alpha),
+					type(own) == "number" and ("%.3f"):format(own) or tostring(own), tostring(entry.curveDrawn or false),
+					entry.hiddenFloor and ("%.2f"):format(entry.hiddenFloor) or "-")
+				if seen[entry] ~= state then
+					seen[entry] = state
+					print(("AT %d|%s|%s"):format(tick, tostring(entry.name or entry.group) .. "#" .. tostring(entry.row), state))
+				end
+			end
+		end
 	end
 	-- (The mouse put on a frame of the walk's choosing, or let be.)
 	local focusFrame
@@ -105,6 +172,18 @@ if childMode == "old" or childMode == "new" then
 			bench:Fire(P.combat and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
 		elseif roll == 14 then
 			bench:Fire("PLAYER_TARGET_CHANGED")
+		elseif timed and roll >= 15 and roll <= 30 then
+			-- (Health, power and cooldown events, a third with something changed.)
+			local kind, change = roll % 3, Rand(3) == 1
+			if kind == 0 then
+				if change then P.power, P.powermax = Rand(2) * 50, 100 end
+				bench:Fire("UNIT_POWER_UPDATE", "player", "MANA")
+			elseif kind == 1 then
+				if change then P.hp, P.hpmax = Rand(2) * 50, 100 end
+				bench:Fire("UNIT_HEALTH", "player")
+			else
+				bench:Fire("SPELL_UPDATE_COOLDOWN")
+			end
 		end
 		bench:Step(dt)
 	end
@@ -130,6 +209,9 @@ if childMode == "old" or childMode == "new" then
 	local errors = 0
 	for _, count in pairs(bench.count.errors) do errors = errors + count end
 	local d = ns.framesDirty or {}
+	if timed then
+		print(("PASSES whole=%d steps=%d looks=%d skipped=%d wrong=%d errors=%d"):format(passes, steps, looks, skipped, wrong, errors))
+	end
 	print(("COUNT full=%d partial=%d walked=%d left=%d errors=%d sigs=%d"):format(d.full or 0, d.partial or 0,
 		d.walked or 0, d.left or 0, errors, n))
 	for e, count in pairs(bench.count.errors) do print("ERROR " .. count .. "x " .. tostring(e)) end
@@ -162,6 +244,122 @@ local function Child(path, mode)
 	if pipe then pipe:close() end
 	return sigs, count, errors
 end
+
+-- Timed: the four children side by side, compared frame by frame.
+if childScenario == "timed" then
+	local name = childMode or "calibrate-quest-forever"
+	local path = "Tools/sim/scenarios/" .. name .. ".lua"
+	local pipes, runs = {}, {}
+	-- (At most three at once, the user's rule: the broken one after the rest.)
+	local function Start(mode) pipes[mode] = io.popen(lua .. " Tools/offline/framesdirty.lua " .. path .. " " .. mode) end
+	local function Finish(mode)
+		local run = { at = {}, order = {}, last = 0, notes = {} }
+		for line in pipes[mode]:lines() do
+			local tick, who, state = line:match("^AT (%d+)|(.-)|(.*)$")
+			if tick then
+				local list = run.at[who]
+				if not list then
+					list = {}
+					run.at[who] = list
+					run.order[#run.order + 1] = who
+				end
+				tick = tonumber(tick)
+				local target, alpha, own, curve, floor = state:match("^(%S+) (%S+) (%S+) (%S+) (%S+)$")
+				list[#list + 1] = { tick = tick, target = target, alpha = tonumber(alpha), own = tonumber(own) or own,
+					rest = curve .. " " .. floor }
+				run.last = math.max(run.last, tick)
+			elseif line:find("^PASSES ") then
+				run.passes = line
+				for key, value in line:gmatch("(%w+)=(%d+)") do run[key] = tonumber(value) end
+			elseif line:find("^WRONG ") or line:find("^ERROR ") then
+				run.notes[#run.notes + 1] = line
+			end
+		end
+		pipes[mode]:close()
+		runs[mode] = run
+	end
+	for _, mode in ipairs({ "timed-old", "timed-new", "timed-shadow" }) do Start(mode) end
+	for _, mode in ipairs({ "timed-old", "timed-new", "timed-shadow" }) do Finish(mode) end
+	Start("timed-lookno")
+	Finish("timed-lookno")
+	-- (A list's state at a tick: walked forward, i kept by the caller.)
+	local function Compare(a, b)
+		local late, apart, unsettled, first = 0, 0, 0, nil
+		for _, who in ipairs(a.order) do
+			local x, y = a.at[who], b.at[who] or {}
+			-- (Every tick's state, both ways.)
+			local function Spread(list)
+				local out, i = {}, 0
+				for tick = 1, math.max(a.last, b.last) do
+					while list[i + 1] and list[i + 1].tick <= tick do i = i + 1 end
+					out[tick] = list[i]
+				end
+				return out
+			end
+			local p, q = Spread(x), Spread(y)
+			local function Note(kind, tick)
+				if not first then
+					local m, n = p[tick] or {}, q[tick] or {}
+					first = ("%s at %d %s: %s %s %s / %s %s %s"):format(kind, tick, who, tostring(m.target), tostring(m.alpha),
+						tostring(m.own), tostring(n.target), tostring(n.alpha), tostring(n.own))
+				end
+			end
+			local differ, wrongFor = 0, 0
+			for tick = 1, #p do
+				local m, n = p[tick], q[tick]
+				if m and n then
+					if m.target ~= n.target then
+						differ = differ + 1
+						if differ == LATE + 1 then late = late + 1 Note("target", tick) end
+					else
+						differ = 0
+					end
+					-- (The alpha within what the other went through in LAG frames either way.)
+					local low, high = math.huge, -math.huge
+					for d = -LAG, LAG do
+						local o = q[tick + d]
+						if o then low, high = math.min(low, o.alpha or 0), math.max(high, o.alpha or 0) end
+					end
+					if (m.alpha or 0) < low - 0.05 or (m.alpha or 0) > high + 0.05 then apart = apart + 1 Note("alpha", tick) end
+					-- (Neither moving for LAG frames, and not the same.)
+					local still = tick - m.tick > LAG and tick - n.tick > LAG
+					if still and (m.alpha ~= n.alpha or m.own ~= n.own or m.rest ~= n.rest) then
+						wrongFor = wrongFor + 1
+					else
+						wrongFor = 0
+					end
+					if wrongFor == 1 then unsettled = unsettled + 1 Note("settled", tick) end
+				end
+			end
+		end
+		return late, apart, unsettled, first
+	end
+	local old, new = runs["timed-old"], runs["timed-new"]
+	for _, mode in ipairs({ "timed-old", "timed-new", "timed-shadow", "timed-lookno" }) do
+		print("  " .. mode .. ": " .. tostring(runs[mode].passes))
+	end
+	Check(name .. ": all ran, no errors", old.passes and new.passes and runs["timed-shadow"].passes and runs["timed-lookno"].passes
+		and old.errors + new.errors + runs["timed-shadow"].errors == 0, table.concat(old.notes, "; ") .. table.concat(new.notes, "; "))
+	local late, apart, unsettled, first = Compare(old, new)
+	Check(name .. ": every frame's target the same, " .. LATE .. " frame late at most", late == 0, late .. " late; " .. tostring(first))
+	Check(name .. ": fades within " .. LAG .. " frames", apart == 0, apart .. " apart; " .. tostring(first))
+	Check(name .. ": the same once settled", unsettled == 0, unsettled .. "; " .. tostring(first))
+	Check(name .. ": the whole pass after each look that said nothing moved no target", runs["timed-shadow"].wrong == 0,
+		table.concat(runs["timed-shadow"].notes, "; "))
+	if new.looks > 0 then
+		Check(name .. ": fewer whole passes", new.whole < old.whole, old.whole .. " -> " .. new.whole)
+		-- (Where the look saved enough passes to tell; calmlookmatrix.lua's "never" fails too.)
+		if new.skipped >= 30 then
+			local bl, _, bu = Compare(old, runs["timed-lookno"])
+			Check(name .. ": a look that always says nothing fails this", bl + bu > 0, bl .. " late, " .. bu .. " unsettled")
+		end
+	else
+		print("NOTE " .. name .. ": no look ran (the code from before it)")
+	end
+	print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
+	os.exit(fails == 0 and 0 or 1)
+end
+
 for _, path in ipairs(SCENARIOS) do
 	local name = path:match("([^/]+)%.lua$")
 	local old, oldCount, oldErrors = Child(path, "old")
