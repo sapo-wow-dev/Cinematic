@@ -21,6 +21,11 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, "Tools", ".cache", "runs")
+try:  # (A release's own folder, Tools/release-folder.py, uses the main folder's kept runs: its first run isn't from scratch.)
+    with open(os.path.join(ROOT, "Tools", ".cache", "runs-at"), encoding="utf-8") as _f:
+        DIR = _f.read().strip() or DIR
+except OSError:
+    pass
 KEEP_SECONDS = 30 * 24 * 3600
 _pruned = []
 

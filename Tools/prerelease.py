@@ -1533,6 +1533,8 @@ def main():
                         [PY, "-I", "Tools/release-audit.py", "selftest"], judge_test))
         jobs.append(Job("release log's own checks (Tools/release-log.py selftest)",
                         [PY, "-I", "Tools/release-log.py", "selftest"], judge_test))
+        jobs.append(Job("release folder's own checks (Tools/release-folder.py selftest)",
+                        [PY, "-I", "Tools/release-folder.py", "selftest"], judge_test))
         jobs.append(Job("bug list's own checks (Tools/bugs.py selftest)",
                         [PY, "-I", "Tools/bugs.py", "selftest"], judge_test))
         jobs.append(Job("bug list: well formed, its commits in the history (Tools/bugs.py)",

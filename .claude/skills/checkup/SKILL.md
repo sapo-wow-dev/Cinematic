@@ -30,6 +30,10 @@ Follow the release skill's rules for the whole run: never wait silently
 (AskUserQuestion + PushNotification at every stop), keep the conversation
 small (long outputs to the scratchpad, subagents report findings only).
 
+A checkup works in C:\dev\Cinematic itself: the release skill's release
+folder (its step 1b) isn't used, and its step 9b (what landed since the
+review) counts here.
+
 ## 1. Where things stand (release steps 1, 2)
 
 Release step 1 (on `main`, not behind `origin/main`, identity, latest tag,

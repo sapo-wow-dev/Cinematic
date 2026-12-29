@@ -12,6 +12,9 @@ here, other sessions' work is the user's own work and is included, unless the
 user's words after /release leave something out, and except dev-only features
 ("Dev-only features" below). Two phases with a hard stop
 between them: nothing is committed, pushed or tagged until the user says go.
+It works on a copy of all that, frozen as it starts, in a folder of its own
+("The release folder" below), so the user and other sessions go on in
+C:\dev\Cinematic meanwhile.
 
 What a check line means (the upgrade check's line types, game settings, fix
 cards, sweep, setting ids, how `--since` narrows) is in
@@ -53,6 +56,35 @@ parallel pass of 2026-12-17):
   rule); subagents (API time, not cores) run beside them, **at most 3 at once**
   in all: the audit's and the translators' share that limit, so they never
   overlap.
+
+## The release folder (the user, 2026-12-29)
+
+"so i can keep working on other stuff while its running". The user stays in
+C:\dev\Cinematic on `main` (the game loads only that folder); the release is
+what moves. `Tools/release-folder.py` (its header says how it merges):
+- **`start vX.Y.Z`** (step 1b): copies every file, uncommitted ones too, to
+  `C:\dev\Cinematic\.claude\worktrees\release`, on the branch
+  `release/vX.Y.Z`. From then to step 14 **every command runs there (`cd` to it
+  once) and every edit, a subagent's too, is to a file under that path**: give
+  subagents the full path. "The working tree", "uncommitted" and
+  `git status` below mean that folder's.
+- **Only these run in C:\dev\Cinematic**: `read_log.py`, `testqueue.py` and
+  anything else about the game's test runs; `Tools/bugs.py add` (after step
+  14a, so two sessions never give out the same id); step 14a on.
+- **Edits made in C:\dev\Cinematic after `start` aren't in this release**:
+  never looked at, never asked about. The user wants one in: make the same
+  edit in the release folder (step 9), an identical edit merges by itself.
+- **A fix the user wants to try in game first**: `bring` puts the release's
+  changes so far into C:\dev\Cinematic's files (no commit there). Then
+  `/reload`.
+- **`land`** (step 14a, after the push): the release's fixes, translations and
+  commits into `main`; newer edits stay as they are.
+- **The release is given up**: `bring`, then `drop`. Never delete the folder
+  by hand, never `git merge` the branch.
+
+**Not used by** `/release quick` and the fast path after a /checkup (step 1a):
+both are over in minutes and work in C:\dev\Cinematic as before; for them
+skip steps 1b and 14a, and push `main` in step 14. /checkup doesn't use it.
 
 ## Dev-only features (the user, 2026-12-28)
 
@@ -114,6 +146,15 @@ in that feature's commit. For a dev-only feature:
    - **Stale or no plan** (no checkup since the tag, E's commit rebased
      away, or a plan for another snapshot): the full release below.
    Say in one line which it is.
+
+1b. **Open the release folder** (all but the fast path), at once: until it's
+   done an edit here still gets into the release.
+   `python -I Tools/release-folder.py start vX.Y.Z` (~10 s), then `cd` into
+   the folder it prints. "already open": an earlier release never ended;
+   `status` says what's in it, ask the user (carry on with it, or `bring` and
+   `drop`). Tell the user in one line: the copy is made, they can keep working
+   here, and work that was uncommitted when it was made is best not committed
+   here till the release lands (committed twice, it still merges).
 
 2. **Untracked files** (decide them while 2a runs: they don't depend on its
    result). For each new file decide: part of the release, a dev
@@ -178,7 +219,9 @@ in that feature's commit. For a dev-only feature:
      again (the user, 2026-12-19: one release ran the checks 5 times, each
      small fix leaving another break downstream).
      - **`/release game`** (the word `game` after /release): the user wants
-       them this time. Right after starting the offline run, give the
+       them this time. The game loads C:\dev\Cinematic, so the runs are of
+       this release only while nothing is edited there: say so with the
+       commands. Right after starting the offline run, give the
        commands, each in its own code block: `/cine prerelease` on Forever,
        then on retail, then `/reload`. Carry on with phase 1 while they run
        (about 8 minutes each); the review's stop (step 8) reminds them to
@@ -196,8 +239,9 @@ in that feature's commit. For a dev-only feature:
      are started **in the same message as the main run**, in the background,
      each to a scratchpad file, and read back when they end (light on the CPU,
      so they don't break the three-at-a-time rule):
-     `python -I .claude/skills/test/read_log.py` (archives every saved test
-     log before a run clears it; look at its FAIL counts),
+     `python -I .claude/skills/test/read_log.py` (from C:\dev\Cinematic;
+     archives every saved test log before a run clears it; look at its FAIL
+     counts),
      `python -I Tools/release-audit.py impact` (step 4a),
      `python -I .claude/skills/release/translations.py --all` and
      `python -I Tools/offline/locale_unused.py` (step 5),
@@ -265,8 +309,9 @@ in that feature's commit. For a dev-only feature:
    Only a **must-fix**: new since the last tag AND it changes or loses a
    player's saved setting, stops the addon loading, throws a Lua error, or
    blocks an action (taint). Every other finding (an old bug, a risk, a nit)
-   is left as it is: add it to the bug list (`python -I Tools/bugs.py add`,
-   `--next "after vX.Y.Z (cleanup)"`), list it in one line at the review,
+   is left as it is: add it to the bug list after step 14a (`python -I
+   Tools/bugs.py add`, `--next "after vX.Y.Z (cleanup)"`), list it in one
+   line at the review,
    and /cleanup fixes it. The user can still ask for one now.
 
 4a. **Player impact audit** (not in `/release quick`). Everything an update
@@ -394,7 +439,9 @@ in that feature's commit. For a dev-only feature:
    pass, step 11). No step 3 re-run here: it runs once, after the fixes and
    translations are all in (step 11a).
 
-9b. **What landed since the review** (other sessions keep working):
+9b. **What landed since the review.** In the release folder nothing lands:
+   skip this step. On the fast path (step 1a), in C:\dev\Cinematic, other
+   sessions keep working:
    `git log --oneline $(cat <scratchpad>/review-point)..HEAD` and the
    uncommitted files not in `review-files` (`Locales/` files the translators
    wrote don't count, nor do dev-only features). Nothing: carry on. Something:
@@ -434,8 +481,9 @@ in that feature's commit. For a dev-only feature:
     the fast path's first step), all in one message, in the background,
     general-purpose, three languages each: **deDE esES frFR**, **itIT koKR
     ptBR**, **ruRU zhCN zhTW**. Each is told:
-    - edit only its three `Locales/<lang>.lua` files, nothing else (the
-      files are its own: no two agents ever touch the same one);
+    - edit only its three `Locales/<lang>.lua` files, in the release folder
+      (give the full path), nothing else (the files are its own: no two
+      agents ever touch the same one);
     - the missing and stale list: `python -I
       .claude/skills/release/translations.py --all` (its own languages'
       sections) and step 5's stale ones, with the hand-checked keys step 5
@@ -498,15 +546,19 @@ in that feature's commit. For a dev-only feature:
    only what that one commit touches). The fast path keeps its own rule (step
    1a). A fix card staged in any commit still gets its matrices (the hook runs
    them in both modes). Commit messages
-   have no Co-Authored-By line (the addon page says it's AI developed). If something changed in the working tree
+   have no Co-Authored-By line (the addon page says it's AI developed). On the fast path: if something changed in the working tree
    since the review (another session still working), list it and ask whether
    it goes in.
 
-14. **Push and tag**, in one atomic push (never a tag out without its commits):
+14. **Push and tag**, from the release folder, in one atomic push (never a tag
+    out without its commits):
     ```
     git tag -a vX.Y.Z -m "vX.Y.Z"
-    git push --atomic origin main vX.Y.Z
+    git push --atomic origin release/vX.Y.Z:main vX.Y.Z
     ```
+    (The fast path, and quick: `git push --atomic origin main vX.Y.Z`.)
+    Refused because `origin/main` moved (something was pushed from here
+    meanwhile): never force it. Say what was pushed and ask.
     The "Package and release" workflow builds it and uploads to CurseForge
     and GitHub releases (`gh` isn't installed). Give the user the link
     https://github.com/sapo-wow-dev/Cinematic/actions to watch it. Then
@@ -521,12 +573,32 @@ in that feature's commit. For a dev-only feature:
     the script also writes `Release/changelog-vX.Y.Z.md`; tell the user to
     paste it into the Changelog box with type Markdown (left empty, the file
     has no changelog on CurseForge or in its app). The Discord post
-    doesn't go out this way.
+    doesn't go out this way. Step 14a is then `land --not-pushed` (it keeps
+    the zip and the changelog).
+
+14a. **Land it in main** (not on the fast path): `cd` back to
+    C:\dev\Cinematic, then `python -I Tools/release-folder.py land`. It
+    writes nothing unless everything merges, and keeps the files as they were
+    before under `refs/release-backup/vX.Y.Z/`.
+    - `CONFLICT`: the user, or another session, changed the same lines here.
+      Read both sides and edit the marked file it names, so that both changes
+      stay, then run `land` again. Two changes that can't both stay: ask the
+      user, showing both. A picture or a deleted file: ask, then
+      `--take-main <path>` or `--take-release <path>`.
+    - "edited while merging": another session just saved a file; run it again.
+    - `MERGED <file>`: edits from both sides are now in one file. luacheck and
+      luacompile those `.lua` files, and read each one's `git diff`: two edits
+      can merge cleanly and still not fit together. The release is out either
+      way: a problem here is the next one's.
+    - `main` had commits of its own: it's now a merge, not pushed; it goes out
+      with the next push.
+    Then add the findings left for later to the bug list (step 4).
 
 15. **Report**: the version, the commits (`git log --oneline <prev tag>..`),
     the priority 1 and 2 bugs still open, the findings left for /cleanup,
     the last tag /cleanup finished for (`Tools/.cache/cleanup-tag`; older
     than the previous tag: say its checks haven't run since),
+    what came back into C:\dev\Cinematic (files, any merged with newer edits),
     what's left uncommitted, if anything, and the timeline
     (`python -I Tools/release-log.py show vX.Y.Z`: work and waiting; a
     fast-path release over 5 min of work: say which step took it). If a commit answers a GitHub
