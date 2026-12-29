@@ -652,7 +652,8 @@ ns.TestKit.Define({
 				:format(tostring(plate ~= nil), Text(alpha), Text(bar)))
 			-- (Told apart only where the unticked bar shows: else the dungeon's own rows hide it either way.)
 			if bar ~= nil and bar > 0.5 then
-				r:Verdict(tickedBar ~= nil and tickedBar < 0.05, ("ticked, yours off: the target's bar is held back (ticked %s, unticked %s)")
+				-- (No plate at all while they're ticked: held back too.)
+				r:Verdict(tickedPlate == nil or tickedBar ~= nil and tickedBar < 0.05, ("ticked, yours off: the target's bar is held back (ticked %s, unticked %s)")
 					:format(tostring(tickedPlate ~= nil), Text(tickedBar), Text(bar)))
 				if takes ~= nil then r:Verdict(takes == false, "ticked: the held back plate takes no clicks") end
 			else

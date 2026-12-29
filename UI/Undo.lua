@@ -461,9 +461,19 @@ end
 
 -- Key bindings ----------------------------------------------------------------------------------------------------
 
+-- What fn() writes is part of a step of its own (a Mouseover group's key id, made for its first key): taken into the copy, no
+-- edit by itself. Gives what fn does. Cost: one compare a key set.
+function ns.EditsPartOf(fn)
+	if due then Look(true) end -- (an edit still waiting is its own)
+	local got = fn()
+	if snap then Changes() end
+	return got
+end
+
 -- fn() binds or clears a key of these actions: a step that puts their keys back. after(): what shows them drawn again.
+-- keep(): asked as it's redone, before the keys: what the action needs made sure of (a group's key id).
 -- Cost: a key set on a settings page; a few GetBindingKey calls.
-function ns.BindingEdit(name, actions, fn, after)
+function ns.BindingEdit(name, actions, fn, after, keep)
 	local function Keys()
 		local keys = { click = ns.db.pinClick, slot = ns.db.pinClickSlot }
 		for _, action in ipairs(actions) do keys[action] = { GetBindingKey(action) } end
@@ -491,5 +501,8 @@ function ns.BindingEdit(name, actions, fn, after)
 		if after then after() end
 		return true
 	end
-	ns.AddEdit(name, function() return Put(before) end, function() return Put(now) end)
+	ns.AddEdit(name, function() return Put(before) end, function()
+		if keep and not InCombatLockdown() then keep() end
+		return Put(now)
+	end)
 end

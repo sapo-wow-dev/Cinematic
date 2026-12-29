@@ -176,7 +176,8 @@ end
 -- second pass draws the name anew, so the title too.
 Step("its row's Size changed", function()
 	ns.NameLookValue = function(row, setting)
-		if setting == "Size" then return 1.4 end
+		-- (Smaller on retail: its name is at its Max size already, 24 px, and stops there.)
+		if setting == "Size" then return client == "retail" and 0.7 or 1.4 end
 		return Value(row, setting)
 	end
 	ns.DirtyPlateName(plate)

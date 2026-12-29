@@ -12241,8 +12241,6 @@ L["Why Is It Hidden?"] = "왜 숨겨졌나요?"
 
 -- Options.lua
 L["Search this page, add it to your favorites, or reset it."] = "이 페이지에서 검색하거나, 즐겨찾기에 추가하거나, 초기화합니다."
-L["Move Better Blizz Plates' quest icons"] = "Better Blizz Plates 퀘스트 아이콘 이동"
-L["Moves its quest icons beside the name when only the name shows."] = "이름만 표시될 때 퀘스트 아이콘을 이름 옆으로 옮깁니다."
 L["Within melee"] = "근접 거리 안"
 L["Past melee"] = "근접 거리 밖"
 L["Within %d yd"] = "%dm 안"
@@ -12521,9 +12519,6 @@ L["How far over or under the nameplate it plays."] = "이름표 위나 아래로
 L["Dialogue is off on Quest Vision's page: the game's windows show."] = "Quest Vision 페이지에서 대화가 꺼져 있어 게임 창이 나옵니다."
 L["The quest item button is off on Quest Vision's page."] = "Quest Vision 페이지에서 퀘스트 아이템 버튼이 꺼져 있습니다."
 
--- Support/BetterBlizzPlates.lua
-L["Better Blizz Plates' additions fade in CineMode with their nameplates, and its quest icons go beside the name when only the name shows."] = "Better Blizz Plates가 더한 요소가 CineMode에서 이름표와 함께 흐려지고, 이름만 표시될 때 퀘스트 아이콘이 이름 옆으로 갑니다."
-
 -- Support/EllesmereUI.lua
 L["EllesmereUI's addon buttons menu is open"] = "EllesmereUI의 애드온 버튼 메뉴가 열려 있음"
 
@@ -12615,7 +12610,6 @@ L["Show within (yd)"] = "표시 거리 (m)"
 L["Farther ones fade out in CineMode. Your target, pet and group keep to their own rows."] = "더 먼 것은 CineMode에서 사라집니다. 대상, 소환수, 파티는 자기 줄을 따릅니다."
 L["Not respected"] = "따르지 않음"
 L["Off in game"] = "게임에서 꺼짐"
-L["Render distance"] = "표시 거리"
 L["This is the game's own setting, for this character. Reset page puts yours back."] = "이 캐릭터에 적용되는 게임 자체 설정입니다. 페이지 초기화로 내 설정을 되돌립니다."
 L["Same as Parts"] = "구성 요소와 같게"
 L["Gives these nameplates their own parts instead of the ones under Parts."] = "이 이름표에 '구성 요소' 설정 대신 자체 구성 요소를 부여합니다."
@@ -12963,10 +12957,6 @@ L["Back to the spell's own range."] = "주문 자체의 사거리로 되돌립�
 L["Attacks"] = "공격"
 L["The ones you picked"] = "직접 고른 것"
 L["Out of range color"] = "사거리 밖 색상"
-L["On the portrait"] = "초상화 위"
-L["On the bar"] = "바 위"
-L["Or drag it in the picture above."] = "또는 위 그림에서 드래그하세요."
-L["Red out of range"] = "사거리 밖이면 빨갛게"
 L["The icon turns red while your target is out of range, as your action bars' do."] = "대상이 사거리 밖이면 행동 단축바처럼 아이콘이 빨개집니다."
 L["The spell's cooldown on the icon."] = "아이콘에 주문의 재사용 대기시간을 표시합니다."
 L["%s, from your talents"] = "%s, 특성에서"
@@ -13223,7 +13213,6 @@ L["Critters"] = "동물"
 L["Enemies, any distance"] = "적, 모든 거리"
 L["Its nameplate already has the name in it."] = "이름표에 이미 이름이 들어 있습니다."
 L["Nearby enemies"] = "근처의 적"
-L["Render: %s"] = "표시: %s"
 L["Service"] = "서비스"
 
 -- UI/Why.lua
@@ -13349,7 +13338,6 @@ L["XP left to level"] = "레벨업까지 남은 경험치"
 -- UI/ShowPages.lua
 L["A long buff shows again when it's about to end, until you recast it."] = "긴 강화 효과가 끝나 갈 때 다시 시전할 때까지 다시 표시됩니다."
 L["Buff running out"] = "강화 효과 만료 임박"
-L["Only buffs longer than a minute that last at least twice this long."] = "1분보다 길고 이 시간의 두 배 이상 지속되는 강화 효과만."
 L["Under %s"] = "%s 미만"
 L["When under"] = "남은 시간이 다음 미만"
 
@@ -13432,10 +13420,6 @@ L["Daylight Polestar"] = "Daylight Polestar"
 L["When you turn"] = "회전할 때"
 L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] = "키로 회전할 때까지 시점이 돌려 둔 곳에 머물고, 그 뒤 움직이면 등 뒤로 돌아옵니다."
 
--- UI/ShowHeads.lua
-L["Hide Blizzard's player names"] = "블리자드 플레이어 이름 숨기기"
-L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] = "CineMode에서 이름표가 없는 아군 플레이어는 이름이 보이지 않습니다. 게임은 이름표를 한 번에 약 40개까지만 제공합니다."
-
 -- UI/SettingsPage.lua
 L["Bars centered, menus in a corner, and no buffs or minimap in fights."] = "바는 가운데, 메뉴는 구석에, 전투 중에는 강화 효과와 미니맵이 없습니다."
 
@@ -13453,3 +13437,107 @@ L["its glowing pictures of your damage over time spells on your target"] = "대�
 -- What's new (Changelog.lua), 2026-12-28
 L["Small changes in this update"] = "이번 업데이트의 작은 변경"
 L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "화면의 다시 불러오기 버튼과 비전투 중 전투 문자 숨기기가 없어졌습니다. 다시 불러오기 키는 그대로이며 열려 있던 창도 계속 다시 열립니다. 회전 따라가기에서는 이제 마우스로 끌어 돌린 시점이 키로 회전할 때까지 유지됩니다."
+
+-- FrameGuess.lua
+L["The row you picked"] = "내가 고른 줄"
+L["Covers the game's %s"] = "게임의 %s을(를) 덮음"
+L["Its name has \"%s\""] = "이름에 \"%s\"이(가) 있음"
+L["No clue which row"] = "어느 줄인지 단서 없음"
+L["Named like a window"] = "창 같은 이름"
+L["Part of %s"] = "%s의 일부"
+L["Inside the game's %s"] = "게임의 %s 안에 있음"
+L["Not seen on screen yet"] = "아직 화면에서 보이지 않음"
+L["Not named after its addon"] = "이름이 애드온과 다름"
+
+-- Options.lua
+L["Undo %s"] = "실행 취소: %s"
+L["Redo %s"] = "다시 실행: %s"
+L["Move Better Blizz Plates' icons"] = "Better Blizz Plates 아이콘 이동"
+L["Moves its quest, target and friend icons beside the name when only the name shows."] = "이름만 표시될 때 퀘스트, 대상, 친구 아이콘을 이름 옆으로 옮깁니다."
+
+-- Plates/NamePage.lua
+L["Blizzard's names"] = "블리자드 이름"
+L["No nameplate"] = "이름표 없음"
+L["Crowd"] = "군중"
+L["%d yd away"] = "%dm 거리"
+L["%d px min"] = "최소 %d px"
+L["%d px max"] = "최대 %d px"
+
+-- Support/BetterBlizzPlates.lua
+L["Better Blizz Plates' additions fade in CineMode with their nameplates, and its quest, target and friend icons go beside the name when only the name shows."] = "Better Blizz Plates가 더한 요소가 CineMode에서 이름표와 함께 흐려지고, 이름만 표시될 때 퀘스트, 대상, 친구 아이콘이 이름 옆으로 갑니다."
+
+-- Support/DaylightUI.lua
+L["its list of your healers' mana"] = "치유 전담들의 마나 목록"
+L["its boss warnings at the top of the screen"] = "화면 위쪽의 우두머리 경고"
+L["its timeline of what a boss does next"] = "우두머리의 다음 행동을 보여 주는 시간표"
+
+-- Support/FlareUI.lua
+L["its bar with the time, your bags, gold and more"] = "시간, 가방, 골드 등을 보여 주는 바"
+
+-- UI/AddonsPage.lua
+L["1 frame gone"] = "사라진 프레임 1개"
+L["%d frames gone"] = "사라진 프레임 %d개"
+L["%d new"] = "새 프레임 %d개"
+L["The row it fades with"] = "함께 흐려지는 줄"
+L["Not sure"] = "확실하지 않음"
+L["Since version %s"] = "버전 %s부터"
+L["New since its update"] = "업데이트 후 새로 생김"
+L["Likely windows and parts · %d"] = "창이나 일부로 보임 · %d"
+
+-- UI/BuffEnding.lua
+L["Main hand"] = "주장비"
+L["Off hand"] = "보조장비"
+
+-- UI/GridRows.lua
+L["\"%s\" is the fight alone, the dropdowns' has the Calm Timer too"] = "\"%s\"은(는) 전투만 뜻하지만 드롭다운의 것은 진정 타이머도 포함합니다"
+L["\"%s\" counts in fights too, the dropdowns' doesn't"] = "\"%s\"은(는) 전투 중에도 적용되지만 드롭다운의 것은 아닙니다"
+L["\"%s\" counts on flight paths too, the dropdowns' doesn't"] = "\"%s\"은(는) 비행 경로에서도 적용되지만 드롭다운의 것은 아닙니다"
+
+-- UI/ShowHeads.lua
+L["Enemies within %d yd"] = "%dm 이내의 적"
+L["Nameplate range"] = "이름표 표시 거리"
+L["Off: in CineMode, only those with a nameplate have a name. The game only gives out about 40 nameplates at once."] = "끄기: CineMode에서 이름표가 있는 대상만 이름이 보입니다. 게임은 이름표를 한 번에 약 40개까지만 제공합니다."
+L["Enemy players who aren't flagged for PvP never have a nameplate."] = "PvP가 비활성화된 적 플레이어는 이름표가 전혀 없습니다."
+L["Blizzard's names in CineMode"] = "CineMode에서 블리자드 이름"
+
+-- UI/ShowPages.lua
+L["A buff's name, or its spell ID."] = "강화 효과의 이름이나 주문 ID."
+L["This buff's own time."] = "이 강화 효과만의 시간."
+L["When missing"] = "없을 때"
+L["Its icon shows gray while you don't have it."] = "효과가 없는 동안 아이콘이 회색으로 표시됩니다."
+L["Or"] = "또는"
+L["Any one of these is enough."] = "이 중 하나만 있어도 됩니다."
+L["The gray icon."] = "회색 아이콘."
+L["Last used"] = "마지막 사용"
+L["Not in fights, PvP matches or Mythic+."] = "전투, PvP 경기, 쐐기돌 던전에서는 제외."
+L["In battlegrounds, only what's on your weapons."] = "전장에서는 무기에 걸린 효과만."
+L["A buff has to last at least twice this long to count."] = "이 시간의 두 배 이상 지속되는 강화 효과만 해당됩니다."
+L["Lasting at least"] = "최소 지속 시간"
+L["Only my list"] = "내 목록만"
+L["A buff's full time, not what's left of it."] = "남은 시간이 아니라 강화 효과의 전체 지속 시간."
+L["Shows them in fights too."] = "전투 중에도 표시합니다."
+L["These count however short they are."] = "아무리 짧아도 해당됩니다."
+L["These never count."] = "절대 해당되지 않습니다."
+
+-- UI/Why.lua
+L["A buff you asked for is missing"] = "요청한 강화 효과가 없습니다"
+
+-- Visions/RangePage.lua
+L["Leave it out"] = "빼기"
+L["Pick it too"] = "이것도 고르기"
+L["%d icons"] = "아이콘 %d개"
+L["%d picked"] = "%d개 선택됨"
+L["One icon at a time can have this look."] = "이 모양은 한 번에 아이콘 하나만 쓸 수 있습니다."
+L["A line in its range color."] = "사거리 색으로 된 선."
+L["A soft dark shape behind it."] = "뒤에 깔리는 부드럽고 어두운 모양."
+L["Red when far"] = "멀면 빨갛게"
+L["Flash in range"] = "사거리 안에서 번쩍임"
+L["The icon glows for a moment as your target comes into range."] = "대상이 사거리 안에 들어오면 아이콘이 잠깐 빛납니다."
+L["Background opacity"] = "배경 불투명도"
+L["Every out of range color you haven't picked yourself."] = "직접 고르지 않은 모든 사거리 밖 색상."
+L["On it"] = "겹쳐서"
+L["On the health bar, or on the target frame's portrait."] = "생명력 바 위, 또는 대상 프레임의 초상화 위."
+L["Drag it in the picture too."] = "그림에서 드래그할 수도 있습니다."
+L["One pixel less, ten with Shift."] = "1픽셀 줄이기, Shift와 함께 10픽셀."
+L["One pixel more, ten with Shift."] = "1픽셀 늘리기, Shift와 함께 10픽셀."
+L["Space between two icons."] = "두 아이콘 사이의 간격."

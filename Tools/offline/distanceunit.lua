@@ -192,6 +192,8 @@ if english and unit == "meters" then
 	ns.OpenOptions = function(name, ...) open(name, ...) Stand(name) end
 	ns.OpenSettingByKey = function(...) byKey(...) Stand("CineMode") end
 	ns.RangeHintChoices = function() return { { value = 133, spell = 133, text = "Fireball" } } end -- (the mock has no bars)
+	-- (The page's Range slider, which says the distance, asks for the spell in use and a client that tells how far: 2026-12-29.)
+	ns.RangeHintChosenSpell = function() return 133 end
 	test.steps[2].run(r)
 end
 

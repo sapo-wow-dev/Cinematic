@@ -325,17 +325,31 @@ end
 -- The rows picked, one step of the page's Undo (UI/Undo.lua): each back as it was. False when one couldn't (a fight).
 local function PickAll(rows, ours, name)
 	local db, was, done = ns.db, {}, true
+	-- (A game switch's own "left as you put it" mark: Profiles.lua's PROFILE_SWITCHES.)
+	local function Marks() return ns.ProfileSwitchMarks and ns.ProfileSwitchMarks() or ns.db end
 	for _, row in ipairs(rows) do
-		local alone = (db.cvarsLeftAlone or {})[row.cvar] == true
-		if PickOne(row, ours) then was[#was + 1] = { row = row, ours = not alone } else done = false end
+		local cvar, mark = row.cvar, row.switch and row.switch.leftAloneKey
+		local alone = (db.cvarsLeftAlone or {})[cvar] == true
+		-- (Changed by you while Cinematic uses it: neither pick gives that back, so it's kept here.)
+		local yours = not alone and row.state == "changed"
+			and { value = GetCVar(cvar), saved = (db.savedCVars or {})[cvar], mark = mark and Marks()[mark] } or nil
+		if PickOne(row, ours) then was[#was + 1] = { row = row, ours = not alone, yours = yours, mark = mark } else done = false end
 	end
 	if #was == 0 then return done end
 	local function Put(which)
 		local ok = true
 		for _, each in ipairs(was) do
-			local to = ours
+			local to, yours = ours, which == "undo" and each.yours
 			if which == "undo" then to = each.ours end
-			if not PickOne(each.row, to) then ok = false end
+			if yours then
+				if not ns.PutBackYourChange(each.row.cvar, yours.value, yours.saved) then
+					ok = false
+				elseif each.mark then
+					Marks()[each.mark] = yours.mark
+				end
+			elseif not PickOne(each.row, to) then
+				ok = false
+			end
 		end
 		if ns.RefreshOptions then ns.RefreshOptions() end
 		return ok

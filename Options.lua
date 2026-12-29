@@ -16622,14 +16622,15 @@ function menu.BindNow(button, key)
 end
 -- (A step of its page's Undo: the keys of its action and of the one that had the key.)
 local function Bind(button, key)
-	local action = button.getAction and button.getAction(key ~= nil) or button.action
+	-- (Asking for it can make it, a Mouseover group's first key: part of this step, not an edit of its own.)
+	local action = button.getAction and ns.EditsPartOf(function() return button.getAction(key ~= nil) end) or button.action
 	if not action or InCombatLockdown() then return menu.BindNow(button, key) end
 	local actions, had = { action }, key and GetBindingAction(key)
 	if had and had ~= "" and had ~= action then actions[2] = had end
 	ns.BindingEdit(_G["BINDING_NAME_" .. action], actions, function() menu.BindNow(button, key) end, function()
 		RefreshKeybinds()
 		if button.afterBind then button.afterBind() end
-	end)
+	end, button.keepAction and button.keepAction(action))
 end
 
 local function WithModifiers(key)

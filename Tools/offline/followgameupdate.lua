@@ -157,7 +157,9 @@ if six then
 				PaintPage()
 				local held = cell.row.heldOff() and true or false
 				if held then count = count + 1 end
-				if not line:IsShown() or (cell.full == "Off in game") ~= (held and ns.ShowRow.Read(cell.row) ~= "never") then redRight = false end
+				-- (The nearby line with no distance picked is off the page: Enemy players and Hostile NPCs say it, 2026-12-29.)
+				local away = line.label == ns.L["Nearby enemies"] and ns.ShowRow.Read(cell.row) == "never"
+				if line:IsShown() == away or (cell.full == "Off in game") ~= (held and ns.ShowRow.Read(cell.row) ~= "never") then redRight = false end
 			end
 		end
 		return count

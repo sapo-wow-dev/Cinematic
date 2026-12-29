@@ -132,7 +132,7 @@ for _, broken in ipairs({ false }) do
 		if Get(name) ~= value then changed[#changed + 1] = name .. " " .. value .. " -> " .. Get(name) end
 	end
 	Check("your own settings back exactly", #changed == 0, table.concat(changed, ", "))
-	local ok = done ~= nil and (broken and fail > 0 or not broken and fail == 0 and pass == 2 and skips == 1) and not cine
+	local ok = done ~= nil and (broken and fail > 0 or not broken and fail == 0 and pass == (os.getenv("OPEN") == "1" and 4 or 3) and skips == 0) and not cine
 	if not ok then fails = fails + 1 end
 	print(("%s %s (%d pass, %d fail; %s)"):format(ok and "PASS" or "FAIL", broken and "boxes never hold: told" or "DONE, every verdict passes", pass, fail, tostring(done)))
 end

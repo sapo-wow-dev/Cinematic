@@ -198,6 +198,8 @@ def start(root, version):
             notes[name] = digest(src)
             copy_any(src, os.path.join(folder, CACHE, name))
         os.makedirs(os.path.join(folder, CACHE), exist_ok=True)
+        # Git-ignored and written by the settings page checks, which don't make it (v2.1.81: nine failed for it).
+        os.makedirs(os.path.join(folder, "Tools", "style-lab", "out"), exist_ok=True)
         with open(os.path.join(folder, CACHE, "runs-at"), "w", encoding="utf-8") as f:
             f.write(os.path.join(root, CACHE, "runs"))
         # (The tree of the copy itself, not of the main folder: an edit made here meanwhile is then a later one.)

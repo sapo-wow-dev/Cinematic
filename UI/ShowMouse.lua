@@ -13,7 +13,7 @@ local function DB() return ns.GetDB() end
 local function Bump() if ns.BumpSettings then ns.BumpSettings() end end
 
 -- Keys: a line's two buttons for a binding, the same as the Keybinds page's. ------------------------------------------
--- how: { action, or get = fn(create) giving it, after = fn }.
+-- how: { action, or get = fn(create) giving it, after = fn, keep = fn(action) giving what makes sure of it as it's redone }.
 local function KeyButtons(P, parent, how)
 	local buttons = {}
 	for slot = 1, 2 do
@@ -21,7 +21,7 @@ local function KeyButtons(P, parent, how)
 		button:SetSize(112, 22)
 		button:SetParent(parent)
 		button:SetFrameLevel(parent:GetFrameLevel() + 2)
-		button.getAction, button.afterBind = how.get, how.after
+		button.getAction, button.afterBind, button.keepAction = how.get, how.after, how.keep
 		button.searchSkip = true
 		buttons[slot] = button
 	end
@@ -909,7 +909,18 @@ Make["Mouseover groups"] = function()
 						group = Writable()[index]
 						ns.NewHoverKeyId(group)
 						return ns.HoverKeyAction(group)
-					end, after = function() P.Layout() end }).keys
+					end, after = function() P.Layout() end, keep = function()
+						-- (An earlier edit of the group undone and redone writes it as it was then: with no id.)
+						local id = Group().keyId
+						return function()
+							local group = Groups()[index]
+							if not group or group.keyId or not id then return end
+							group = Writable()[index]
+							group.keyId = id
+							ns.NameHoverKeyBinding(group)
+							Bump()
+						end
+					end }).keys
 
 				-- Its icon, its name, and away with it.
 				local last = body:Line(L["Name"], nil)
