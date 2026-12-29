@@ -33,6 +33,7 @@ name | cooldownViewerEnabled | own cvarputbackmatrix.lua:profileswitch
 name | countdownForCooldowns | read
 name | cursorSizePreferred | dev /cine debug cursorsize
 name | damageMeterEnabled | player the off card's own button turns it on
+name | displayTemporaryEnchantIcon | read
 name | doNotFlashLowHealthWarning | hold
 name | doodadLodScale | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
 name | enableFloatingCombatText | hold
@@ -156,6 +157,7 @@ name | raidFramesDisplayDebuffs | hold
 name | RAIDOutlineEngineMode | own shoulderlogoutmatrix.lua:SoftTargetEnemy
 name | reflectionMode | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
 name | renderScale | read
+name | ReplaceMyPlayerPortrait | read
 name | ResampleAlwaysSharpen | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
 name | ResampleSharpness | read
 name | rippleDetail | player a Graphics+ slider: stays after a logout, put back when Graphics+ goes off (graphicsleavematrix.lua)
@@ -322,7 +324,7 @@ write | Core.lua | local ok, err = pcall(C_CVar.SetTempCVar, cvar, value) | sess
 write | Core.lua | SetCVar("Sound_EnableMusic", 1) | hold
 write | Core.lua | SetCVar(ZOOM_CVAR, yours) | own cvarputbackmatrix.lua:speeds
 write | Core.lua | SetCVar(cvar, default) | own cvarputbackmatrix.lua:speeds
-write | Core.lua | SetCVar(cvar, value) (x3) | own cvarputbackmatrix.lua:speeds (the others: the player's own, set on the Game Settings page or by the game's nameplate keys, friendretakematrix.lua)
+write | Core.lua | SetCVar(cvar, value) (x4) | own cvarputbackmatrix.lua:speeds (the others: the player's own, set on the Game Settings page or by the game's nameplate keys, friendretakematrix.lua; Undo there puts your own back, undopicksmatrix.lua)
 write | Core.lua | SetCVar(cvar, yours) (x2) | own cvarputbackmatrix.lua:speeds
 write | Core.lua | local ok, err = pcall(SetCVar, cvar, value) | hold
 write | Core.lua | pcall(SetCVar, cvar, value) | player a nameplate key pressed in CineMode: the player's own turned over (friendretakematrix.lua: plates-keys-said)

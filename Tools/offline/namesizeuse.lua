@@ -8,6 +8,7 @@
 -- luacheck: ignore 111 112 113 121 122 143 211 212 431 631
 local client, what = arg and arg[1] or "forever", arg and arg[2] or "check"
 local out = "Tools/style-lab/out/namesizeuse-" .. client .. "-" .. what .. ".json"
+local total, wrong = 0, 1 -- (wrong till the checks have all run)
 _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local db, P = ns.GetDB(), ns.namePage
 	local now, yards, zoom, high, ui = 1000, 5, 4, 1440, 0.64
@@ -32,6 +33,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local frame = CreateFrame("Button", nil, plate)
 	frame:SetAllPoints()
 	plate.UnitFrame, plate.namePlateUnitToken, frame.unit = frame, "nameplate1", "nameplate1"
+	frame.healthBar = CreateFrame("StatusBar", nil, frame) -- (every plate has one; without it the stand-in made one up)
 	frame.name = frame:CreateFontString()
 	local FONT = 17.5 -- (21 px per 1.0 of size at 0.64 on a 1440 screen: name-sizing.md Q4)
 	frame.name:SetFont("Fonts\\FRIZQT__.TTF", FONT, "")
@@ -556,7 +558,11 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	end
 	ns.SetPlateBody = setBody
 	UIParent.GetEffectiveScale = uiScale
-	for _, w in ipairs(wow.warnings) do print("WARN " .. tostring(w)) end
+	for _, w in ipairs(wow.warnings) do Check(false, "a warning", w) end
+	total, wrong = done, bad
 end
 assert(loadfile("Tools/style-lab/menu_dump.lua"))(client, out, "only=name style,on=handlePlates,on=handleNames")
 os.remove(out)
+-- (The end the prerelease reads: the live checks after the first count, and warnings, are in it.)
+print(("%s namesizeuse %s: %d checks, %d failed"):format(wrong == 0 and "ALL PASS" or "FAILED", client, total, wrong))
+if wrong > 0 then os.exit(1) end

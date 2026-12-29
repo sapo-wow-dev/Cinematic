@@ -50,6 +50,11 @@ if childMode == "old" or childMode == "new" then
 	local bench = Bench.New({ client = "forever", fps = 30, saved = SavedFile(),
 		frameMap = Bench.FrameMap(scenario, "forever"), plateMap = scenario.plateMap })
 	local ns = bench.ns
+	-- (A tooltip's own line count, as the game's: the stand-in's answered nothing, and Effects.lua's NoteLines stopped there
+	-- with the saved settings of 2026-12-29.)
+	local _, methods = debug.getupvalue(getmetatable(CreateFrame("Frame")).__index, 1)
+	assert(type(methods) == "table" and methods.GetNumLines, "the stand-in's methods")
+	methods.NumLines = methods.GetNumLines
 	if childMode == "old" then ns.perfOld = OLD end
 	-- (Why each whole pass ran: printed as WHY lines. Slash.lua's shape.)
 	ns.framePassTimes = { passes = 0, entries = 0, setup = 0, hover = 0, events = 0, target = 0, apply = 0,

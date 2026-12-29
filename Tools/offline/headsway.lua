@@ -176,7 +176,11 @@ ns.CheckHeadSwayReload(true)
 do
 	local later = {}
 	local realAfter = C_Timer.After
-	C_Timer.After = function(_, fn) later[#later + 1] = fn end -- luacheck: ignore 122
+	-- (The close's own look alone: a page shown or hidden is heard by its Undo and by mouse button 4 too, 2026-12-29.)
+	C_Timer.After = function(_, fn) -- luacheck: ignore 122
+		local from = debug.traceback("", 2)
+		if not (from:find("UI/Undo.lua", 1, true) or from:find("UI/PageBack.lua", 1, true)) then later[#later + 1] = fn end
+	end
 	local a, b = CreateFrame("Frame", nil, UIParent), CreateFrame("Frame", nil, UIParent)
 	-- (The stub's Show and Hide run no scripts: as the game's do, here.)
 	local function Set(frame, on)
