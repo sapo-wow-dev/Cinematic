@@ -174,8 +174,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			if not ok then return Check(false, name, err) end
 			if #Diff(before, Snap()) == 0 then return Check(false, name .. ": changes nothing") end
 			if after then after(name) end
-			Check(P.undo:IsShown(), name .. ": Undo is there")
-			P.undo:Click()
+			Check(ns.CanUndoEdit(ns.EditsPage()), name .. ": Undo is there")
+			ns.UndoHere()
 			local left = Diff(before, Snap())
 			Check(#left == 0, name .. ": Undo puts it back", table.concat(left, " | "):sub(1, 300))
 		end
@@ -283,7 +283,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					Point(spot, card)
 					local before = Snap()
 					card:Click()
-					if #Diff(before, Snap()) > 0 then P.undo:Click() end
+					if #Diff(before, Snap()) > 0 then ns.UndoHere() end
 					Check(#Diff(before, Snap()) == 0, spot .. ": Undo puts it back")
 				end
 			end
@@ -531,7 +531,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		P.Home()
 		db[P.spec.key] = false
 		P.Draw()
-		Check(P.shield:IsShown() and P.note:IsShown() and not P.undo:IsShown() and P.halt, "the page off: grey, with its note, stopped")
+		Check(P.shield:IsShown() and P.note:IsShown() and P.halt, "the page off: grey, with its note, stopped")
 		db[P.spec.key] = true
 		P.Draw()
 		Check(not P.shield:IsShown() and not P.note:IsShown() and not P.halt, "the page on again")

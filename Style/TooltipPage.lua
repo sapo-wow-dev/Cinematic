@@ -253,8 +253,6 @@ local function DrawStage()
 		for i, spot in ipairs(spots) do spot:SetFrameLevel(level + (i > 2 and 2 or i - 1)) end
 		if spots.bar then spots.bar:SetShown(spots.tip.bar:IsShown()) end
 	end
-	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. ns.DOT, 1, true) == 1)
 end
 P.DrawStage = DrawStage
 -- A part pointed at on the stage: its line under it lit.
@@ -383,7 +381,6 @@ function P.Draw()
 	page:Refresh()
 	local off = not ns.StyleOn("tooltipStyle", DB())
 	P.note:SetShown(off)
-	if off then P.undo:Hide() end
 	for _, spots in ipairs(P.spots) do for _, spot in ipairs(spots) do spot:EnableMouse(not off) end end
 	P.under:SetAlpha(off and 0.4 or 1)
 	P.shield:SetShown(off)
@@ -429,6 +426,7 @@ function ns.CreateTooltipStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	canvas:Hide()
 	P.canvas, P.content = canvas, content
+	content.undoWith = K.UndoWith(P)
 	content.fitTail = 0
 	local title = kit.Label(content, "GameFontNormalLarge", L[PAGE])
 	local tabs = ns.PageTabs(content, ns.ShowInTabs("mouse"), ns.ShowInIndex("mouse", PAGE))
@@ -458,20 +456,10 @@ function ns.CreateTooltipStylePanel(kit)
 		P.sample:SetPoint("CENTER")
 		P.spots = {}
 		for i, tip in ipairs(P.sample.tips) do P.spots[i] = Spots(tip) end
-		-- (Over the tooltips: Undo, how much smaller they're drawn, and that the page is off.)
+		-- (Over the tooltips: how much smaller they're drawn, and that the page is off.)
 		local over = CreateFrame("Frame", nil, stage)
 		over:SetAllPoints()
 		over:SetFrameLevel(stage:GetFrameLevel() + 60)
-		P.undo = CreateFrame("Button", nil, over)
-		P.undo.words = K.Text(P.undo, "GameFontHighlightSmall", L["Undo"], "LEFT", 0, LOOK.SOFT)
-		P.undo:SetSize(P.undo.words:GetStringWidth() + 8, 22)
-		P.undo:SetPoint("TOPLEFT", 14, -4)
-		P.undo:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-		P.undo:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
-		P.undo:SetScript("OnClick", function()
-			Studio.Undo()
-			P.Draw()
-		end)
 		local function Corner(words, point, x, color)
 			local text = K.Text(over, "GameFontHighlightSmall", words, point, x, color)
 			text:ClearAllPoints()

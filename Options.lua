@@ -749,6 +749,7 @@ local function Slider(parent, key, label, minV, maxV, step, fmt, scale, onChange
 			ns.GetDB()[key] = value / scale
 		end
 		if onChange then onChange(value) end
+		ns.LookForEdits(true)
 	end)
 	slider.Refresh = function(self)
 		-- (No value saved (a key added since, a profile without it): its
@@ -1286,6 +1287,7 @@ local function Refresh()
 	if ns.PaintHeaderSwitches then ns.PaintHeaderSwitches() end -- (the switches by page titles)
 	-- (A look's feature switched: its look goes or comes back now, Core.lua's LOOK_FEATURE.)
 	if ns.LookFeaturesChanged() and ns.RefreshAllStyles then ns.Guard(ns.RefreshAllStyles) end
+	ns.LookForEdits(ns.GamepadUIOn()) -- (UI/Undo.lua: a setting changed is a step to undo; the gamepad's click may be no mouse event)
 end
 
 -- A page's master switch at the top (below anchor): "CineMode <page>". Not
@@ -1894,7 +1896,10 @@ end
 StaticPopupDialogs.CINEMATIC_RESET_PAGE = {
 	text = L["Put this page's settings back to your profile's defaults?"],
 	button1 = YES, button2 = NO,
-	OnAccept = function(_, content) ResetPage(content) end,
+	OnAccept = function(_, content)
+		ns.NameEdit(L["Reset page"])
+		ResetPage(content)
+	end,
 	timeout = 0, whileDead = true, hideOnEscape = true,
 }
 -- A part of a page's own Reset: data = { content, keys = key -> true, after = fn }.
@@ -1902,6 +1907,7 @@ StaticPopupDialogs.CINEMATIC_RESET_PART = {
 	text = L["Put these settings back to your profile's defaults?"],
 	button1 = YES, button2 = NO,
 	OnAccept = function(_, data)
+		ns.NameEdit(L["Reset"])
 		ResetPage(data.content, data.keys)
 		if data.after then data.after() end
 	end,
@@ -2171,11 +2177,21 @@ ns.shownSettingsCanvases = {}
 -- too.)
 do -- (a block: this file's main chunk is near Lua's 200 locals)
 local function ClosedLater() -- (one function, no closure per close)
-	if not next(ns.shownSettingsCanvases) then ns.SettingsClosedAsk() end
+	if next(ns.shownSettingsCanvases) then return end
+	ns.WatchEdits(false)
+	if ns.HearUndo then ns.HearUndo(false) end
+	if ns.SettingsClosedAsk then ns.SettingsClosedAsk() end
+end
+local function Watch() -- (each page's edits, to undo: UI/Undo.lua)
+	ns.WatchEdits(true)
+	if ns.HearUndo then ns.HearUndo(true) end
 end
 function ns.WatchSettingsCanvas(canvas)
 	local shown = ns.shownSettingsCanvases
-	canvas:HookScript("OnShow", function(self) shown[self] = true end)
+	canvas:HookScript("OnShow", function(self)
+		shown[self] = true
+		Watch()
+	end)
 	canvas:HookScript("OnHide", function(self)
 		shown[self] = nil
 		-- (Closed: every ns.SettingsGate asks again, Core.lua. One asked only
@@ -2184,12 +2200,13 @@ function ns.WatchSettingsCanvas(canvas)
 		-- (Still none a frame on: closed, or another addon's page, not one of
 		-- ours swapped for another. Then the Reload box for a change that
 		-- waits for it: Modules.lua's ns.SettingsClosedAsk, Head sway's.)
-		if not next(shown) and ns.SettingsClosedAsk then C_Timer.After(0, ClosedLater) end
+		if not next(shown) then C_Timer.After(0, ClosedLater) end
 	end)
 	-- (Not one with no parent yet: not in the settings window, and left
 	-- shown it would count as open till first shown and hidden there.)
 	if canvas:GetParent() and canvas:IsVisible() then
 		shown[canvas] = true
+		Watch()
 	end
 end
 end
@@ -4563,6 +4580,113 @@ function menu.PlaceTitleLine(line, target, stop)
 	end
 end
 
+-- The arrow left of the dots: the page's last edit taken back (UI/Undo.lua), there only while it has one. Its tip names
+-- the edit; what it put back glows. Cost: painted as a page shows or an edit's made, nothing per frame.
+menu.undoBars = {}
+function menu.AddUndo(bar)
+	local opts, more = bar.opts, bar.more
+	local undo = CreateFrame("Button", nil, more:GetParent())
+	undo:SetSize(24, 22)
+	undo:SetPoint("RIGHT", more, "LEFT", -4, 0)
+	undo:SetFrameLevel(more:GetFrameLevel())
+	undo.searchSkip = true
+	undo.arrow = undo:CreateTexture(nil, "ARTWORK")
+	undo.arrow:SetTexture(ns.TEXTURES .. "UndoArrow")
+	undo.arrow:SetSize(16, 16)
+	undo.arrow:SetPoint("CENTER")
+	undo:Hide()
+	bar.undo = undo
+	menu.undoBars[#menu.undoBars + 1] = bar
+	local CLEAR, OVER = { 0, 0, 0, 0 }, { 1, 1, 1, 0.08 }
+	local function Paint(over)
+		if over then undo.arrow:SetVertexColor(1, 0.82, 0) else undo.arrow:SetVertexColor(0.79, 0.73, 0.42) end
+		if ns.RoundBox and (over or undo.painted) then
+			undo.painted = true
+			ns.RoundBox(undo, over and OVER or CLEAR, over and OVER or CLEAR, 6)
+		end
+	end
+	Paint(false)
+	local function Tip()
+		local words = ns.EditWords(ns.CanUndoEdit(opts.page()))
+		GameTooltip:SetOwner(undo, "ANCHOR_RIGHT")
+		GameTooltip:SetText(words and L["Undo %s"]:format(words) or L["Undo"], 1, 1, 1)
+		GameTooltip:Show()
+	end
+	undo:SetScript("OnEnter", function()
+		undo.over = true
+		Paint(true)
+		Tip()
+	end)
+	local function Leave()
+		if not undo.over then return end
+		undo.over = nil
+		Paint(false)
+		GameTooltip:Hide()
+	end
+	undo:SetScript("OnLeave", Leave)
+	undo:SetScript("OnHide", Leave)
+	function bar.PaintUndo()
+		undo:SetShown(ns.CanUndoEdit(opts.page()) ~= nil)
+		if undo.over then Tip() end
+	end
+	-- again: Redo. (content.undoWith: a page with more to do around it, given what does it.)
+	function bar.Undo(again)
+		local content = opts.content and opts.content() or opts.shown
+		local function Run() return (again and ns.RedoEdit or ns.UndoEdit)(opts.page()) end
+		local done, step
+		if content and content.undoWith then done, step = content.undoWith(Run) else done, step = Run() end
+		if not done then return end
+		-- (What it was, still there under the same name: a drawn-again row can be another setting's by now.)
+		local at = step.at
+		if content and at and at.name and at.frame:IsVisible() then
+			local name, frame = ns.EditNameOf(at.frame)
+			if name == at.name then
+				content.undoGlow = content.undoGlow or { content = content }
+				Highlight(content.undoGlow, frame.searchEdges or { top = frame, bottom = frame, left = frame, right = frame })
+			end
+		end
+		return done
+	end
+	undo:SetScript("OnClick", function() bar.Undo() end)
+end
+-- The bar on screen: a hub's over the Cinematic page's it can be shown in.
+function menu.UndoBar()
+	local found
+	for _, bar in ipairs(menu.undoBars) do
+		if bar.parent:IsVisible() and (bar.opts.holder or not found) then found = bar end
+	end
+	return found
+end
+function ns.UndoPageShown()
+	local bar = menu.UndoBar()
+	return bar and bar.opts.page() or nil
+end
+-- The page on screen's arrow as a click (again: its Redo): Ctrl+Z, and the checks'. Gives the edit's name.
+function ns.UndoHere(again)
+	local bar = menu.UndoBar()
+	return bar and bar.Undo(again)
+end
+function ns.UndoBarShown() return menu.UndoBar() end
+-- A setting's name on its page, by its key.
+function ns.SettingNameOf(key)
+	local made = settingMakers[key]
+	return made and made.control.searchLabel
+end
+ns.OnEdits(function()
+	for _, bar in ipairs(menu.undoBars) do if bar.parent:IsVisible() then bar.PaintUndo() end end
+end)
+-- Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y while a settings page is open, never in a fight (a typed-in box keeps its keys).
+function ns.HearUndo(on)
+	if not menu.undoKeys then
+		if not on then return end
+		menu.undoKeys = { ns.HearKeys(CreateFrame("Frame", nil, UIParent), function(key)
+			if not IsControlKeyDown() or (key ~= "Z" and key ~= "Y") then return false end
+			return ns.UndoHere(key == "Y" or IsShiftKeyDown()) ~= nil
+		end) }
+	end
+	menu.undoKeys[on and 1 or 2]()
+end
+
 function menu.MakePageBar(parent, box, opts)
 	local bar = { parent = parent, box = box, opts = opts, crumbs = {} }
 	local GOLD, WHITE, DIM = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.55, 0.55, 0.55 }
@@ -4600,6 +4724,8 @@ function menu.MakePageBar(parent, box, opts)
 		more:HookScript("OnHide", function() Paint(false) end)
 	end
 	bar.more = more
+	menu.AddUndo(bar)
+	local undo = bar.undo -- (its room always kept, so nothing moves as it comes)
 	-- The named page's On/Off switch, right of its name, on every page that has
 	-- one (2026-12-11, the user: "some pages have this green on off switch and
 	-- some dont. it seems sporadic"): a page with no tabs has its own there
@@ -4670,7 +4796,8 @@ function menu.MakePageBar(parent, box, opts)
 	local function PlaceStar()
 		local star = box.favoriteStar
 		local last = bar.pageText
-		local right = more -- (what the line stays left of)
+		bar.PaintUndo()
+		local right = undo -- (what the line stays left of)
 		-- (The page's quiet ways to its look, content.looks: UI/ShowPages.lua's. Left of the dots, away while the search box is open.)
 		local shown = opts.content and opts.content()
 		local looks = shown and shown.looks
@@ -4693,7 +4820,7 @@ function menu.MakePageBar(parent, box, opts)
 			local to = from and link:IsShown() and link:GetLeft()
 			if to and to < from + 12 then
 				link:Hide()
-				right = i > 1 and looks[i - 1]:IsShown() and looks[i - 1] or more
+				right = i > 1 and looks[i - 1]:IsShown() and looks[i - 1] or undo
 			end
 		end
 		-- (The page's title line after the star while it's a favorite, else
@@ -4718,7 +4845,7 @@ function menu.MakePageBar(parent, box, opts)
 	-- The search box: left of the dots while open ("Search this page" in their menu); shut again as it loses
 	-- focus empty (Escape empties it). opts.open: always open, the Cinematic page's (the user, 2026-12-17).
 	box:ClearAllPoints()
-	box:SetPoint("RIGHT", more, "LEFT", -8, 0)
+	box:SetPoint("RIGHT", undo, "LEFT", -6, 0)
 	box:SetShown(opts.open or false)
 	function bar.OpenSearch()
 		box:Show()
@@ -4740,6 +4867,12 @@ function menu.MakePageBar(parent, box, opts)
 	function bar.MenuItems()
 		local items = {}
 		if not opts.open then items[1] = { L["Search this page"], bar.OpenSearch } end
+		-- (After an undo here: the edit made again. Gone with the next edit.)
+		local again = ns.CanRedoEdit(opts.page())
+		if again then
+			again = ns.EditWords(again)
+			items[#items + 1] = { again and L["Redo %s"]:format(again) or L["Redo"], function() bar.Undo(true) end }
+		end
 		local here = ns.FavoriteHere and ns.FavoriteHere()
 		if here and ns.SetFavorite then
 			local on = ns.IsFavorite(here)
@@ -5749,6 +5882,7 @@ do
 				left = EDGE + 4, top = -19,
 				reset = function() return hub.current and hub.resetContent end,
 				path = function() return menu.HubPath(hub) end, holder = true,
+				page = function() return hub.current and hub.current.english end,
 				switchPage = function() return menu.NamedPage(hub) end,
 				content = function() return hub.current and hub.current.canvas and hub.current.canvas.content end })
 			frame.pageBar = hub.bar -- (the tests')
@@ -7183,6 +7317,7 @@ local function RegisterSubpage(subpanel, name, shown)
 			reset:Hide()
 			local bar = menu.MakePageBar(content, box, { anchor = { "TOPRIGHT", content, "TOPRIGHT", -8, -8 },
 				reset = function() return not subpanel.noReset and pageKeys[content] ~= nil and content or nil end,
+				page = function() return name end,
 				left = 16, top = -19, content = function() return content end,
 				path = function()
 					return { { text = L["Cinematic"], open = "" }, { text = subpanel.name, here = true } }
@@ -7461,7 +7596,8 @@ function PageMakers.CreateRevealPanel()
 			local view = ns.settingsTab and ns.settingsTab.Resets()
 			if view then return view end
 			return not canvas.noReset and pageKeys[content] ~= nil and content or nil
-		end, left = 16, top = -19, open = true,
+		end, left = 16, top = -19, open = true, page = function() return "Cinematic" end,
+		shown = content,
 		moreTip = L["Reset this page's settings, or all of Cinematic."],
 		more = function()
 			-- (ADDON in capitals, the user 2026-12-10.)
@@ -8157,7 +8293,10 @@ end
 StaticPopupDialogs.CINEMATIC_RESET_SECTION = {
 	text = L["Put this camera's settings back to your profile's defaults?"],
 	button1 = YES, button2 = NO,
-	OnAccept = function(_, content) ResetPage(content) end,
+	OnAccept = function(_, content)
+		ns.NameEdit(L["Reset"])
+		ResetPage(content)
+	end,
 	timeout = 0, whileDead = true, hideOnEscape = true,
 }
 
@@ -16410,7 +16549,7 @@ end
 -- never runs over a frame, so a click chord (Middle, 4, 5, or Ctrl/Alt/Shift with Left or Right) is kept as
 -- ns.db.pinClick and Frames.lua listens for it. It holds one slot (pinClickSlot), a key the other: setting
 -- one in the click's slot lets the click go, the other slot keeps its key.
-local function Bind(button, key)
+function menu.BindNow(button, key)
 	if not button.pinClickSlot or not ns.db or not ns.SetPinClick then return BindKey(button, key) end
 	-- (A key in a fight: BindKey only says it can't, so the click it would replace stays.)
 	if key and InCombatLockdown() and not ns.ParsePinClick(key) then return BindKey(button, key) end
@@ -16451,6 +16590,17 @@ local function Bind(button, key)
 		end
 	end
 	return BindKey(button, key)
+end
+-- (A step of its page's Undo: the keys of its action and of the one that had the key.)
+local function Bind(button, key)
+	local action = button.getAction and button.getAction(key ~= nil) or button.action
+	if not action or InCombatLockdown() then return menu.BindNow(button, key) end
+	local actions, had = { action }, key and GetBindingAction(key)
+	if had and had ~= "" and had ~= action then actions[2] = had end
+	ns.BindingEdit(_G["BINDING_NAME_" .. action], actions, function() menu.BindNow(button, key) end, function()
+		RefreshKeybinds()
+		if button.afterBind then button.afterBind() end
+	end)
 end
 
 local function WithModifiers(key)

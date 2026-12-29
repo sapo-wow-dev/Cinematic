@@ -11,6 +11,8 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-29", title = "Undo on every settings page",
+		text = "Changed something you didn't mean to? Click the new arrow at the top of the page, or press Ctrl+Z, to take back your last edit." },
 	{ date = "2026-12-28", title = "Small changes in this update",
 		text = "The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. " ..
 			"With Follow Turns, a view you drag with the mouse now stays until you turn with a key." },

@@ -335,8 +335,6 @@ function T.New(spec)
 			P.card:SetShown(view.t == "home")
 			if view.t == "home" then P.card.Refresh() end
 		end
-		local last = Studio.CanUndo()
-		P.undo:SetShown(on and last ~= nil and last:find(Title() .. ns.DOT, 1, true) == 1)
 		P.play:SetShown(on)
 		P.play:Say(P.playing and L["Stop"] or L["Play"])
 		P.Restart()
@@ -347,6 +345,7 @@ function T.New(spec)
 		local canvas, content = kit.CreateScrollPage()
 		canvas:Hide()
 		P.canvas, P.content = canvas, content
+		content.undoWith = K.UndoWith(P)
 		content.fitTail = 0
 		content.showsOff = true -- (off: itself, paler, not the "is off" card, which would cover Text on You's box)
 		local title = kit.Label(content, "GameFontNormalLarge", Title())
@@ -395,10 +394,6 @@ function T.New(spec)
 				b:SetScript("OnClick", onClick)
 				return b
 			end
-			P.undo = P.Corner(L["Undo"], "TOPLEFT", 10, function()
-				Studio.Undo()
-				P.Draw()
-			end)
 			P.play = P.Corner(L["Stop"], "TOPRIGHT", -10, function()
 				P.playing = not P.playing
 				P.Draw()

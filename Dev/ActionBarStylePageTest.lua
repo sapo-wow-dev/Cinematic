@@ -127,7 +127,7 @@ ns.TestKit.Define({
 				r:Verdict(up == (pick == "show" and #S.cuts or 0) and bad == 0, ("dividers %s: %d up, %d pieces not drawn"):format(pick, up, bad))
 				r:Shot("dividers " .. pick, { behind = _G.SettingsPanel })
 			end
-			P.undo:Click()
+			ns.UndoHere()
 			for _, cap in ipairs(ns.actionPage.sample.caps) do r:Verdict(cap.atlas ~= nil, cap.side .. " gryphon's art: " .. tostring(cap.atlas)) end
 		end },
 		{ key = "match", title = "the drawn bar against the real one", handsOff = true, run = function(r)
@@ -172,7 +172,7 @@ ns.TestKit.Define({
 					local ok, err = pcall(fn)
 					local words = not ok and tostring(err) or #Diff(before, Snap()) == 0 and "changes nothing" or nil
 					if not words then
-						P.undo:Click()
+						ns.UndoHere()
 						local left = Diff(before, Snap())
 						words = #left > 0 and "Undo leaves " .. table.concat(left, " | ") or nil
 					end
@@ -294,7 +294,7 @@ ns.TestKit.Define({
 				r:Verdict(ms < 25, ("%s drawn again: %.2f ms"):format(view, ms))
 			end
 			local ms = Time(function() P.Write("test", { { "abShape", "rounded" } }) end)
-			P.undo:Click()
+			ns.UndoHere()
 			r:Verdict(ms < 60, ("one shape picked, every button dressed: %.1f ms"):format(ms))
 		end },
 	},

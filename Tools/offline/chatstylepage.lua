@@ -82,8 +82,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			Check(ok, name .. " runs", err)
 			Check(#Diff(before, Snap()) > 0, name .. ": changes a setting")
 			if check then check(name) end
-			Check(P.undo:IsShown(), name .. ": Undo there")
-			P.undo:Click()
+			Check(ns.CanUndoEdit(ns.EditsPage()), name .. ": Undo there")
+			ns.UndoHere()
 			local left = Diff(before, Snap())
 			Check(#left == 0, name .. ": Undo puts all of it back", table.concat(left, " | "))
 		end
@@ -153,7 +153,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		-- The page off: grey, and says so.
 		db.chatStyle = false
 		P.Draw()
-		Check(P.shield:IsShown() and P.note:IsShown() and not P.undo:IsShown(), "the page off: grey, with its note")
+		Check(P.shield:IsShown() and P.note:IsShown(), "the page off: grey, with its note")
 		db.chatStyle = true
 		P.Draw()
 		Check(not P.shield:IsShown() and not P.note:IsShown(), "the page on again")

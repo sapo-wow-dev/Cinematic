@@ -156,7 +156,7 @@ ns.TestKit.Define({
 							local before = Snap()
 							local ok, err = pcall(b.Click, b)
 							local words = not ok and tostring(err) or #Diff(before, Snap()) == 0 and "changes nothing" or nil
-							P.undo:Click()
+							ns.UndoHere()
 							local left = Diff(before, Snap())
 							words = words or #left > 0 and "Undo leaves " .. table.concat(left, " | ") or nil
 							if words then bad = bad + 1 r:Fail(frame.row.l .. " = " .. tostring(b.value) .. ": " .. words) end

@@ -393,8 +393,6 @@ end
 function P.DrawStage()
 	if not (P.stage and P.stage:IsVisible()) then return end
 	if P.try then ns.WithStyleTheme(P.try, Held(), DrawPieces) else DrawPieces() end
-	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L["Style"] .. ns.DOT, 1, true) == 1)
 end
 
 -- The themes ------------------------------------------------------------------------------------------------
@@ -993,8 +991,6 @@ function PAGES.more()
 		local loose, shown = nil, {}
 		for _, part in ipairs(PARTS) do loose = loose or Follows(part) and State(part) ~= "theme" end
 		self.all:SetShown(loose and true or false)
-		P.undo:ClearAllPoints()
-		P.undo:SetPoint("RIGHT", loose and self.all or self.head.note, "LEFT", -18, 0)
 		for _, row in ipairs(self.parts) do Paint(row) end
 		for _, frame in ipairs(self.lines) do
 			local row = frame.row
@@ -1028,10 +1024,6 @@ local function Layout()
 	P.stage:SetHeight(home and STAGE or STAGE_LOW)
 	P.strip:SetShown(home)
 	P.caps:SetShown(home)
-	if home then
-		P.undo:ClearAllPoints()
-		P.undo:SetPoint("BOTTOMLEFT", P.stage, 14, 2)
-	end
 	P.under:SetHeight(HIGH - P.stage:GetHeight() - GAP - (home and STRIP + GAP or 0))
 	P.under:SetPoint("TOPLEFT", home and P.strip or P.stage, "BOTTOMLEFT", 0, -GAP)
 end
@@ -1138,11 +1130,12 @@ function ns.CreateGeneralStylePanel(kit)
 		P.turn.switch = K.Switch(P.turn, SetInterface)
 		P.turn.switch:SetPoint("RIGHT")
 		P.turn.words = K.Text(P.turn, K.WORD_FONT, L["Interface"], "RIGHT", -40, { 1, 0.82, 0 })
-		P.undo = HeadWord(root, L["Undo"])
-		P.undo:SetFrameLevel(stage:GetFrameLevel() + 90)
-		P.undo:SetScript("OnClick", function()
-			if ns.StyleThemeOutOfFights() then P.Once(Studio.Undo) end
-		end)
+		content.undoWith = function(run) -- (the arrow at the top)
+			if not ns.StyleThemeOutOfFights() then return end
+			local desc, step
+			P.Once(function() desc, step = run() end)
+			return desc, step
+		end
 		-- (The themes.)
 		local strip = CreateFrame("Frame", nil, root)
 		strip:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -GAP)
@@ -1205,7 +1198,6 @@ function ns.CreateGeneralStylePanel(kit)
 			end
 			db.styleGeneral, db.plateNameStyle, db.nameTheme = base.styleGeneral, base.plateNameStyle, base.nameTheme
 			ns.StyleTurnedOn()
-			Studio.ClearHistory()
 			Frame().refresh()
 		end)
 		-- (With the page's controls too: a profile switched while it's open. A plain table: Refresh only.)

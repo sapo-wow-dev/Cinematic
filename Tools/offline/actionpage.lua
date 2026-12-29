@@ -137,8 +137,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			if not ok then return Check(false, name, err) end
 			if #Diff(before, Snap()) == 0 then return Check(false, name .. ": changes nothing") end
 			if after then after(name) end
-			Check(P.undo:IsShown(), name .. ": Undo is there")
-			P.undo:Click()
+			Check(ns.CanUndoEdit(ns.EditsPage()), name .. ": Undo is there")
+			ns.UndoHere()
 			local left = Diff(before, Snap())
 			Check(#left == 0, name .. ": Undo puts it back", table.concat(left, " | "):sub(1, 300))
 		end
@@ -194,7 +194,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		local before = Snap()
 		P.pages.home.box.rows[2].control.buttons[6]:Click()
 		P.pages.home.box.rows[4].control:Click()
-		P.undo:Click() P.undo:Click()
+		ns.UndoHere() ns.UndoHere()
 		Check(#Diff(before, Snap()) == 0, "two changes, two Undos")
 		-- The bar's parts.
 		local S = P.sample
@@ -227,7 +227,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		State({ abShape = "hex", abEdge = "custom", abAlpha = 0.5 })
 		db.abStyle = false
 		P.Draw()
-		Check(P.shield:IsShown() and P.cover:IsShown() and P.note:IsShown() and not P.undo:IsShown() and S.buttons[1]:GetAlpha() == 1, "the page off: the game's look")
+		Check(P.shield:IsShown() and P.cover:IsShown() and P.note:IsShown() and S.buttons[1]:GetAlpha() == 1, "the page off: the game's look")
 		db.abStyle = true
 		local By = ns.ActionBarsSkinnedBy
 		ns.ActionBarsSkinnedBy = function() return "Masque" end

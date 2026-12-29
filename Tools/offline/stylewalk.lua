@@ -307,7 +307,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 				if not (shield and shield:IsShown()) then rows[#rows + 1] = f end
 				return false
 			end
-			if f:GetObjectType() == "Button" and f:GetScript("OnClick") and f ~= P.undo then
+			if f:GetObjectType() == "Button" and f:GetScript("OnClick") then
 				local parent = f:GetParent()
 				if not (parent and rawget(parent, "back") == f) then loose[#loose + 1] = f end
 			end
@@ -464,13 +464,13 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			for _, frame in ipairs((Here())) do if not had[frame] then fresh[#fresh + 1] = frame end end
 			if #fresh > 0 then Rows(where, fresh, depth + 1, math.min(most, 3)) end
 		end
-		if not (P.undo and P.undo:IsShown()) then
+		if not ns.CanUndoEdit(ns.EditsPage()) then
 			Fail("no Undo", where, table.concat(changed, " "))
 			PutBack(whole)
 			P.Draw()
 			return "done"
 		end
-		P.undo:Click()
+		ns.UndoHere()
 		Settle()
 		if all and Picture(true) == all then Stays() end
 		local left = Changed(before, Snap())

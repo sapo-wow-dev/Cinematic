@@ -164,7 +164,7 @@ local function Real(what)
 	return into
 end
 local function Picture(P)
-	local into = LookOf(P.stage, {}, "stage", true, P.undo)
+	local into = LookOf(P.stage, {}, "stage", true)
 	if type(P.sample) == "table" and P.sample.lens then LookOf(P.sample.lens, into, "map", true) end
 	return into
 end
@@ -473,7 +473,7 @@ local function Walk(r, page)
 							end
 							if #Apart(picture, Picture(P), plays) > 0 then shows = true end
 							if #Apart(real, Real(page[4]), moves) > 0 then follows = true end
-							if not P.undo:IsShown() then Bad(name .. " = " .. choice[1] .. ": no Undo") end
+							if not ns.CanUndoEdit(ns.EditsPage()) then Bad(name .. " = " .. choice[1] .. ": no Undo") end
 							ns.Studio.Undo()
 							r:Sleep(0.06)
 							local left = Changed(before, Snap())

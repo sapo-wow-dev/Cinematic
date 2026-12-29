@@ -238,8 +238,8 @@ ns.TestKit.Define({
 						("%s pressed: %s, Unit Frames %s (%.1f ms)"):format(key, tostring(ns.db.styleTheme),
 							tostring(P.State(Part(P, "Unit Frames"))), took))
 					r:Shot("theme " .. key, { behind = SettingsPanel })
-					r:Verdict(P.undo:IsShown(), "Undo is there")
-					P.undo:Click()
+					r:Verdict(ns.CanUndoEdit(ns.EditsPage()), "Undo is there")
+					ns.UndoHere()
 					r:Sleep(0.3)
 					local left = Diff(snap, Snap())
 					r:Verdict(#left == 0, "Undo: as before it: " .. Few(left))
@@ -354,9 +354,9 @@ ns.TestKit.Define({
 			r:Verdict(P.colors:IsVisible() and P.colors:GetLeft() >= P.root:GetLeft() - 1, "Color's dots: inside the page")
 			r:Shot("a border of your own, its colors", { behind = SettingsPanel })
 			P.CloseMenu()
-			P.undo:Click()
+			ns.UndoHere()
 			r:Sleep(0.2)
-			if bordered then P.undo:Click() end
+			if bordered then ns.UndoHere() end
 			r:Sleep(0.3)
 			r:Verdict(#Diff(before, Snap()) == 0, "Undo: as before: " .. Few(Diff(before, Snap())))
 			P.Go("home")

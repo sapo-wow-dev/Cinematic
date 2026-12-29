@@ -389,9 +389,6 @@ local function MakePage(spec)
 		for _, unit in pairs(P.units) do
 			for _, spot in pairs(unit.spots or {}) do spot.lit:SetShown(not crowd and spot.part == part and unit:IsShown()) end
 		end
-		local last = Studio.CanUndo()
-		P.undo:SetShown(last ~= nil and last:find(L[spec.title] .. ns.DOT, 1, true) == 1 and not (spec.noteLow and not ns.StyleOn(spec.switch, DB())))
-		P.undo:SetPoint("BOTTOMLEFT", 14, 2)
 		P.pick:SetShown(not crowd and not r and P.who ~= "all")
 		if not crowd and not r then P.pick:SetWords(LABEL[P.who]) end
 	end
@@ -662,6 +659,7 @@ local function MakePage(spec)
 		local canvas, content = kit.CreateScrollPage()
 		canvas:Hide()
 		P.canvas, P.content = canvas, content
+		content.undoWith = K.UndoWith(P)
 		content.fitTail = 0
 		local title = kit.Label(content, "GameFontNormalLarge", L[spec.title])
 		local tabs = ns.PageTabs(content, ns.ShowInTabs(spec.tabs), ns.ShowInIndex(spec.tabs, spec.page))
@@ -698,17 +696,8 @@ local function MakePage(spec)
 				end)
 			end, "GameFontHighlightSmall")
 			P.pick:SetPoint("TOPRIGHT", -12, -4)
-			P.undo = CreateFrame("Button", nil, stage)
-			P.undo.words = K.Text(P.undo, "GameFontHighlightSmall", L["Undo"], "LEFT", 0, LOOK.SOFT)
-			P.undo:SetSize(P.undo.words:GetStringWidth() + 8, 22)
-			P.undo:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-			P.undo:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
-			P.undo:SetScript("OnClick", function()
-				Studio.Undo()
-				P.Draw()
-			end)
 			-- (While they aren't styled, by this page's switch or one over it.)
-			-- (spec.noteLow: in Undo's place, short, where the stage's top left is taken.)
+			-- (spec.noteLow: low on the left, short, where the stage's top left is taken.)
 			P.note = K.Text(stage, "GameFontHighlightSmall", spec.noteLow and L["Off"] or L["Off"] .. ": " .. L["The game's"]:lower(), "BOTTOMLEFT", 14, { 1, 0.55, 0.3 })
 			P.note:ClearAllPoints()
 			P.note:SetPoint(spec.noteLow and "BOTTOMLEFT" or "TOPLEFT", 14, spec.noteLow and 8 or -8)
@@ -723,7 +712,7 @@ local function MakePage(spec)
 				P.unused.searchSkip = true
 				P.unused:Hide()
 			end
-			for _, corner in ipairs({ P.pick, P.undo, over }) do corner:SetFrameLevel(stage:GetFrameLevel() + 60) end
+			for _, corner in ipairs({ P.pick, over }) do corner:SetFrameLevel(stage:GetFrameLevel() + 60) end
 			local under = CreateFrame("Frame", nil, root)
 			under:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -K.GAP)
 			under:SetPoint("BOTTOMRIGHT")

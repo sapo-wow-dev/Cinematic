@@ -169,8 +169,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			if not ok then return Check(false, name, err) end
 			if #Diff(before, Snap()) == 0 then return Check(false, name .. ": changes nothing") end
 			if after then after(name) end
-			Check(P.undo:IsShown(), name .. ": Undo is there")
-			P.undo:Click()
+			Check(ns.CanUndoEdit(ns.EditsPage()), name .. ": Undo is there")
+			ns.UndoHere()
 			local left = Diff(before, Snap())
 			Check(#left == 0, name .. ": Undo puts it back", table.concat(left, " | "):sub(1, 300))
 		end
@@ -272,7 +272,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		State({ theme = "game", square = false, extra = { mmScale = 1.5 } })
 		Pick("zone", "Place", "under")
 		Check(Edits() == "150 1" and db.mmScale == 1, "Under with a size from before: the game's size now", Edits() .. " " .. tostring(db.mmScale))
-		P.undo:Click()
+		ns.UndoHere()
 		Check(Edits() == "100 0" and db.mmScale == 1.5, "...Undo: all of it back", Edits() .. " " .. tostring(db.mmScale))
 		State({ theme = "game", square = false, extra = { mmHideZoneBar = true } })
 		Check(P.Place() == "name", "Hidden from before: the name hidden, as it was", P.Place())

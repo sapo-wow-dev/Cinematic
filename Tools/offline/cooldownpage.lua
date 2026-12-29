@@ -217,9 +217,9 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			local ok, err = pcall(fn)
 			if not ok then return Check(false, name, err) end
 			if #Diff(before, Snap()) == 0 then return Check(same, name .. ": changes nothing") end
-			Check(P.undo:IsShown(), name .. ": Undo is there")
+			Check(ns.CanUndoEdit(ns.EditsPage()), name .. ": Undo is there")
 			local n = 0
-			while P.undo:IsShown() and #Diff(before, Snap()) > 0 and n < 3 do P.undo:Click() n = n + 1 end
+			while ns.CanUndoEdit(ns.EditsPage()) and #Diff(before, Snap()) > 0 and n < 3 do ns.UndoHere() n = n + 1 end
 			local left = Diff(before, Snap())
 			Check(#left == 0 and n == 1, name .. ": Undo puts it back", n .. ": " .. table.concat(left, " | "):sub(1, 300))
 		end
@@ -407,7 +407,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					local after = Seen()
 					Check(after[pick[1]] == pick[2], name .. ": the pick shows", after[pick[1]])
 					for _, key in ipairs(LOOKS) do if key ~= pick[1] then Check(after[key] == before[key], name .. ": " .. key .. " stays", tostring(before[key]) .. " > " .. tostring(after[key])) end end
-					P.Undo()
+					ns.UndoHere()
 					Check(#Diff(was, Snap()) == 0, name .. ": Undo", table.concat(Diff(was, Snap()), " | "):sub(1, 300))
 				end
 			end
@@ -499,7 +499,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 						if has[i] then Check(Shown(key) == before[i], name .. ": " .. key .. " keeps its own", before[i] .. " > " .. Shown(key))
 						else Check(Shown(key) == Shown("cooldowns"), name .. ": " .. key .. " goes along", Shown(key) .. " / " .. Shown("cooldowns")) end
 					end
-					for _ = 1, change == "ruleback" and 2 or 1 do P.Undo() end
+					for _ = 1, change == "ruleback" and 2 or 1 do ns.UndoHere() end
 					Check(#Diff(was, Snap()) == 0, name .. ": Undo", table.concat(Diff(was, Snap()), " | "):sub(1, 300))
 					Make()
 					for _ = 1, 3 do

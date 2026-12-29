@@ -292,9 +292,9 @@ function Studio.CountNow(f)
 end
 
 -- History -----------------------------------------------------------------------------
--- One for the whole session: each step { desc, changes = { { key, before, after } } }.
-local hist, fut = {}, {}
-Studio.hist, Studio.fut = hist, fut
+-- The settings pages' one list (UI/Undo.lua): each step { desc, changes = { { key, before, after } } }.
+Studio.hist, Studio.fut = ns.edits.hist, ns.edits.fut
+ns.edits.Put = Put
 local listeners = {}
 function Studio.OnChange(fn) listeners[#listeners + 1] = fn end
 local function Notify(f)
@@ -346,9 +346,7 @@ function Studio.Apply(f, desc, writes)
 		end
 	end
 	if #step.changes == 0 then return false end
-	hist[#hist + 1] = step
-	if #hist > 200 then table.remove(hist, 1) end
-	for i = #fut, 1, -1 do fut[i] = nil end
+	ns.PushEdit(step)
 	Refresh(f)
 	Notify(f)
 	return true
@@ -446,41 +444,16 @@ function Studio.PartSwatches(part, variant, out, max)
 	return n
 end
 
-local function Replay(step, which)
-	local f = step.f and frames[step.f]
-	for i = (which == "before" and #step.changes or 1), (which == "before" and 1 or #step.changes),
-		(which == "before" and -1 or 1) do
-		local c = step.changes[i]
-		Put(c.key, c[which])
-	end
-	Refresh(f)
-	Notify(f)
-end
-function Studio.Undo()
-	local step = table.remove(hist)
-	if not step then return nil end
-	Replay(step, "before")
-	fut[#fut + 1] = step
-	return step.desc
-end
-function Studio.Redo()
-	local step = table.remove(fut)
-	if not step then return nil end
-	Replay(step, "after")
-	hist[#hist + 1] = step
-	return step.desc
-end
--- (Audit 2026-11-25: other settings loaded under the editor (a profile switched, loaded or
--- reset: Profiles.lua's SettingsChanged; yours put back over a style demo) start a new
--- history: Undo wrote the profile left's value into the new one.)
-function Studio.ClearHistory()
-	if #hist == 0 and #fut == 0 then return end
-	for i = #hist, 1, -1 do hist[i] = nil end
-	for i = #fut, 1, -1 do fut[i] = nil end
-	Notify(nil)
-end
-function Studio.CanUndo() return hist[#hist] and hist[#hist].desc end
-function Studio.CanRedo() return fut[#fut] and fut[#fut].desc end
+-- (A step undone or redone: its frame drawn again, its page and the rest told.)
+function ns.edits.Refresh(step) Refresh(step.f and frames[step.f]) end
+ns.OnEdits(function(step, replayed)
+	if replayed then Notify(step and step.f and frames[step.f]) end
+end)
+-- The last step of all, whichever page's (the settings pages' arrow: ns.UndoEdit with the page).
+function Studio.Undo() return (ns.UndoEdit()) end
+function Studio.Redo() return (ns.RedoEdit()) end
+Studio.ClearHistory = ns.ClearEdits
+Studio.CanUndo, Studio.CanRedo = ns.CanUndoEdit, ns.CanRedoEdit
 
 -- What Reset writes to a key: its reset value; a field that follows another setting while it
 -- has no value of its own (key.follows, Moved above) gets nil, which its set clears, so it
@@ -556,10 +529,7 @@ function Studio.ApplyLook(f, look, variant)
 			local now = Get(key)
 			if now ~= before[i] then step.changes[#step.changes + 1] = { key = key, before = before[i], after = now } end
 		end
-		if #step.changes > 0 then
-			hist[#hist + 1] = step
-			for i = #fut, 1, -1 do fut[i] = nil end
-		end
+		if #step.changes > 0 then ns.PushEdit(step) end
 		Refresh(f)
 		Notify(f)
 		return true

@@ -223,23 +223,23 @@ local function Do(words, fn, show)
 	Commit(words, before)
 end
 P.Write, P.Do = Write, Do
-local function Undoable()
-	local last = Studio.CanUndo()
-	return last ~= nil and last:find(L[PAGE] .. ns.DOT, 1, true) == 1
-end
-function P.Undo()
-	if not Undoable() then return end
+-- (The arrow at the top: run takes the step back.)
+function P.UndoWith(run)
 	quiet = true
-	Studio.Undo()
+	local desc, step = run()
 	quiet = false
+	if not desc then return end
 	Apply()
 	if P.scene ~= 0 and not ns.CooldownPlaceGroup(P.scene) then
 		P.scene = 0
-		if P.View().t == "scene" then return P.Home() end
+		if P.View().t == "scene" then
+			P.Home()
+			return desc, step
+		end
 	end
 	P.List()
-	if P.View().t == "sel" and #P.sel == 0 then return P.Home() end
-	P.Draw()
+	if P.View().t == "sel" and #P.sel == 0 then P.Home() else P.Draw() end
+	return desc, step
 end
 
 -- What's picked: when it shows ---------------------------------------------------------------------------------------
@@ -992,7 +992,6 @@ function P.DrawStage()
 	end
 	EachFace(function(face, tab) if tab ~= "bars" and not (P.flashing and face.flashes) then Flash(face, false) end end)
 	P.none:SetShown(not any)
-	P.undo:SetShown(Undoable())
 end
 function P.Try(try)
 	P.try = try
@@ -2350,7 +2349,7 @@ function ns.CreateCooldownPage(kit)
 	local canvas, content = kit.CreateScrollPage()
 	canvas:Hide()
 	P.canvas, P.content, P.FitHeight = canvas, content, kit.FitContentHeight
-	content.fitTail = 0
+	content.fitTail, content.undoWith = 0, P.UndoWith
 	content.tabbedPage = true -- (one page, no tab line: its name and switch are on the path's line)
 	local title = kit.Label(content, "GameFontNormalLarge", L[PAGE])
 	title:SetPoint("TOPLEFT", content, "TOPLEFT", 8, 0)
@@ -2385,14 +2384,6 @@ function ns.CreateCooldownPage(kit)
 		P.stage = stage
 		ns.SetOnUpdate(stage, OnUpdate)
 		P.none = Text(stage, "GameFontDisable", L["Nothing in the Cooldown Manager right now."], "CENTER", 0)
-		P.undo = CreateFrame("Button", nil, stage)
-		P.undo.words = Text(P.undo, "GameFontHighlightSmall", L["Undo"], "RIGHT", 0, LOOK.SOFT)
-		P.undo:SetSize(P.undo.words:GetStringWidth() + 8, 22)
-		P.undo:SetPoint("TOPRIGHT", -12, -4)
-		P.undo:SetFrameLevel(stage:GetFrameLevel() + 60)
-		P.undo:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-		P.undo:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
-		P.undo:SetScript("OnClick", P.Undo)
 		P.under = CreateFrame("Frame", nil, root)
 		P.under:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -8)
 		P.under:SetPoint("BOTTOMRIGHT")

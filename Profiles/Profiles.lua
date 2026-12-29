@@ -560,12 +560,13 @@ end)
 local optionsMs = 0
 -- oneSetting: one setting switched, not a profile (ns.RestartTimers: no snap
 -- of every frame to hidden, so the ones that stay shown don't blink).
+-- "edit": a settings page's Undo or Redo (UI/Undo.lua), the same, the layout and the steps left alone.
 local function SettingsChanged(oneSetting)
 	ns.letterboxDirty = true
 	if ns.BumpSettings then ns.BumpSettings() end -- (every ns.SettingsGate asks again: Core.lua)
-	-- (Audit 2026-11-25: the style editor's Undo/Redo were the settings left's.)
-	if ns.Studio and ns.Studio.ClearHistory then ns.Guard(ns.Studio.ClearHistory) end
-	if ns.RestartTimers then ns.RestartTimers(oneSetting == true) end
+	-- (Audit 2026-11-25: the steps to undo were the settings left's.)
+	if not oneSetting then ns.ClearEdits() end
+	if ns.RestartTimers then ns.RestartTimers(oneSetting and true or false) end
 	-- (Holiday moods on or off with the profile: the calendar read or the
 	-- holiday dropped at once, not at the next /reload. Before RefreshTint,
 	-- whose page check then sees nothing new: one read, not two. Audit
@@ -582,7 +583,7 @@ local function SettingsChanged(oneSetting)
 	if ns.RefreshChatStyle then ns.RefreshChatStyle() end
 	if ns.RefreshQuestTrackerStyle then ns.RefreshQuestTrackerStyle() end
 	if ns.RefreshInterfaceRecolor then ns.RefreshInterfaceRecolor() end
-	if ns.SwitchProfileLayout then ns.SwitchProfileLayout() end
+	if oneSetting ~= "edit" and ns.SwitchProfileLayout then ns.SwitchProfileLayout() end
 	if ns.ApplyShoulderCam then ns.ApplyShoulderCam() end
 	-- (Head sway's settings, read by the game only as the UI loads: a profile
 	-- with others files a reload into our box, asked as the settings close.

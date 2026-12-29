@@ -548,30 +548,13 @@ end
 
 -- Keys heard while a page asks (keys: a frame, up with it): On() and Off(); onKey(key) gives true for a key it took.
 -- The rest go on to the game. Never touched in a fight.
-function K.Keys(keys, onKey)
-	local function Off()
-		if InCombatLockdown() then return end
-		pcall(keys.SetScript, keys, "OnKeyDown", nil)
-		pcall(keys.EnableKeyboard, keys, false)
+K.Keys = ns.HearKeys
+-- A page's own part in the arrow's undo (Options.lua's bar.Undo): drawn again after it. Its step on, for the glow.
+function K.UndoWith(P)
+	return function(run)
+		local desc, step = run()
+		if desc then P.Draw() end
+		return desc, step
 	end
-	local function PassOn()
-		if not InCombatLockdown() then keys:SetPropagateKeyboardInput(true) end
-	end
-	local function OnKey(self, key)
-		if InCombatLockdown() then return end
-		if onKey(key) then
-			self:SetPropagateKeyboardInput(false)
-			C_Timer.After(0, PassOn)
-		else
-			self:SetPropagateKeyboardInput(true)
-		end
-	end
-	local function On()
-		if InCombatLockdown() or not keys.SetPropagateKeyboardInput then return end
-		keys:SetPropagateKeyboardInput(true)
-		keys:SetScript("OnKeyDown", OnKey)
-		keys:EnableKeyboard(true)
-	end
-	return On, Off
 end
 end) -- (ns.Module "style")

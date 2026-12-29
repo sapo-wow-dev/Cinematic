@@ -312,7 +312,7 @@ ns.OnLanguage(function()
 	for key, tip in pairs(STATE_TIPS) do STATE_TIPS[key] = L[tip] end
 end)
 
-local function Pick(row, ours)
+local function PickOne(row, ours)
 	local ok
 	if ours then
 		if row.switch and row.switch.leftAloneKey then (ns.ProfileSwitchMarks and ns.ProfileSwitchMarks() or ns.db)[row.switch.leftAloneKey] = nil end
@@ -322,12 +322,44 @@ local function Pick(row, ours)
 	end
 	return ok
 end
+-- The rows picked, one step of the page's Undo (UI/Undo.lua): each back as it was. False when one couldn't (a fight).
+local function PickAll(rows, ours, name)
+	local db, was, done = ns.db, {}, true
+	for _, row in ipairs(rows) do
+		local alone = (db.cvarsLeftAlone or {})[row.cvar] == true
+		if PickOne(row, ours) then was[#was + 1] = { row = row, ours = not alone } else done = false end
+	end
+	if #was == 0 then return done end
+	local function Put(which)
+		local ok = true
+		for _, each in ipairs(was) do
+			local to = ours
+			if which == "undo" then to = each.ours end
+			if not PickOne(each.row, to) then ok = false end
+		end
+		if ns.RefreshOptions then ns.RefreshOptions() end
+		return ok
+	end
+	ns.AddEdit(name, function() return Put("undo") end, function() return Put("redo") end)
+	return done
+end
+local function Pick(row, ours) return PickAll({ row }, ours, row.name) end
 local function FightNote()
 	ns.Print(L["the game won't change nameplate and name settings in a fight: try again once it's over"])
 end
 -- Yours set from the page (a switch, the menu, the box).
 local function SetYours(row, value)
-	if not ns.SetYourCVar(row.cvar, value) then FightNote() end
+	local cvar = row.cvar
+	local was = not (ns.db.cvarsLeftAlone or {})[cvar] and (ns.db.savedCVars or {})[cvar] or GetCVar(cvar)
+	if not ns.SetYourCVar(cvar, value) then return FightNote() end
+	if tostring(was) == tostring(value) then return end
+	local function Put(to)
+		local ok = ns.SetYourCVar(cvar, to)
+		if not ok then FightNote() end
+		if ns.RefreshOptions then ns.RefreshOptions() end
+		return ok
+	end
+	ns.AddEdit(row.name, function() return Put(was) end, function() return Put(value) end)
 end
 
 function ns.CreateGameSettingsPage(kit)
@@ -743,19 +775,15 @@ function ns.CreateGameSettingsPage(kit)
 	}
 
 	allOurs:SetScript("OnClick", function(self)
-		local blocked
-		for _, row in ipairs(self.rows or {}) do
-			if row.canOurs and not Pick(row, true) then blocked = true end
-		end
-		if blocked then FightNote() end
+		local rows = {}
+		for _, row in ipairs(self.rows or {}) do if row.canOurs then rows[#rows + 1] = row end end
+		if not PickAll(rows, true, self:GetText()) then FightNote() end
 		Refresh()
 	end)
 	allYours:SetScript("OnClick", function(self)
-		local blocked
-		for _, row in ipairs(self.rows or {}) do
-			if row.canYours and not Pick(row, false) then blocked = true end
-		end
-		if blocked then FightNote() end
+		local rows = {}
+		for _, row in ipairs(self.rows or {}) do if row.canYours then rows[#rows + 1] = row end end
+		if not PickAll(rows, false, self:GetText()) then FightNote() end
 		Refresh()
 	end)
 

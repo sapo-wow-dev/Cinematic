@@ -463,8 +463,6 @@ function P.DrawStage()
 	end)
 	for i = #was, 1, -1 do db[was[i][1]] = was[i][2] end
 	if not ok then error(err, 0) end
-	local last = Studio.CanUndo()
-	P.undo:SetShown(On() and last ~= nil and last:find(L[TITLE] .. ns.DOT, 1, true) == 1)
 end
 local KeysOn, KeysOff = function() end, function() end
 function P.Go(view)
@@ -572,6 +570,7 @@ function ns.CreateActionBarStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	canvas:Hide()
 	P.canvas, P.content = canvas, content
+	content.undoWith = K.UndoWith(P)
 	content.fitTail = 0
 	local title = kit.Label(content, "GameFontNormalLarge", L[TITLE])
 	local tabs = ns.PageTabs(content, ns.ShowInTabs("bars"), ns.ShowInIndex("bars", PAGE))
@@ -603,20 +602,10 @@ function ns.CreateActionBarStylePanel(kit)
 		P.cover:Hide()
 		local over = CreateFrame("Frame", nil, stage)
 		over:SetAllPoints()
-		P.undo = CreateFrame("Button", nil, stage)
-		P.undo.words = K.Text(P.undo, "GameFontHighlightSmall", L["Undo"], "LEFT", 0, LOOK.SOFT)
-		P.undo:SetSize(P.undo.words:GetStringWidth() + 8, 22)
-		P.undo:SetPoint("TOPLEFT", 14, -4)
-		P.undo:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-		P.undo:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
-		P.undo:SetScript("OnClick", function()
-			Studio.Undo()
-			P.Draw()
-		end)
 		P.note = K.Text(over, "GameFontHighlightSmall", "", "TOPLEFT", 14, { 1, 0.55, 0.3 })
 		P.note:SetPoint("TOPLEFT", 14, -8)
 		P.note.searchSkip = true
-		for _, corner in ipairs({ P.undo, over }) do corner:SetFrameLevel(stage:GetFrameLevel() + 60) end
+		over:SetFrameLevel(stage:GetFrameLevel() + 60)
 		local under = CreateFrame("Frame", nil, root)
 		under:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -K.GAP)
 		under:SetPoint("BOTTOMRIGHT")

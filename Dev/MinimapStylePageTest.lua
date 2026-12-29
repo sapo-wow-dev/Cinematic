@@ -175,7 +175,7 @@ ns.TestKit.Define({
 						local ok, err = pcall(fn)
 						local words = not ok and tostring(err) or #Diff(before, Snap()) == 0 and "changes nothing" or nil
 						if not words then
-							P.undo:Click()
+							ns.UndoHere()
 							local left = Diff(before, Snap())
 							words = #left > 0 and "Undo leaves " .. table.concat(left, " | ") or nil
 						end
@@ -218,7 +218,7 @@ ns.TestKit.Define({
 			P.Write("test", { { ns.MinimapEdit.SIZE, 1.3 } })
 			r:Sleep(0.6)
 			r:Verdict(at > 0 and math.abs(Wide() / at - 1.3) < 0.03, ("Size 130%%: the real map %.0f > %.0f"):format(at, Wide()))
-			P.undo:Click()
+			ns.UndoHere()
 			r:Sleep(0.6)
 			r:Verdict(math.abs(Wide() - at) < 1, "Undo: its size back")
 			local zone = _G.MinimapCluster and _G.MinimapCluster.ZoneTextButton
@@ -226,7 +226,7 @@ ns.TestKit.Define({
 				P.Write("test", { { "mmHideZoneBar", true } })
 				r:Sleep(0.3)
 				r:Verdict(Steps.Num(zone:GetAlpha()) == 0, "Zone bar hidden: the real one's gone")
-				P.undo:Click()
+				ns.UndoHere()
 				r:Sleep(0.3)
 				r:Verdict((Steps.Num(zone:GetAlpha()) or 0) > 0, "Undo: it's back")
 			end
@@ -239,7 +239,7 @@ ns.TestKit.Define({
 				r:Verdict(ring and Steps.Num(ring:GetAlpha()) == 0, "Square on a theme: the game's round ring is gone")
 				r:Shot("square on a theme: no round ring", { behind = _G.SettingsPanel })
 				r:Verdict(_G.GetMinimapShape and _G.GetMinimapShape() == "SQUARE", "Square: the real map's square")
-				P.undo:Click()
+				ns.UndoHere()
 				r:Sleep(0.3)
 				r:Verdict(not _G.GetMinimapShape or _G.GetMinimapShape() ~= "SQUARE", "Undo: round again")
 				r:Verdict(ring and (Steps.Num(ring:GetAlpha()) or 0) > 0, "...with its ring")
@@ -362,7 +362,7 @@ ns.TestKit.Define({
 				r:Verdict(ms < 25, ("%s drawn again: %.2f ms"):format(view, ms))
 			end
 			local ms = Time(function() P.Write("test", { { "mmButtons", false } }) end)
-			P.undo:Click()
+			ns.UndoHere()
 			r:Verdict(ms < 60, ("one setting changed: %.1f ms"):format(ms))
 		end },
 	},

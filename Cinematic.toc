@@ -43,6 +43,7 @@ Core.lua
 PerfMode.lua
 Migrations.lua
 Skin.lua
+UI\Undo.lua
 UI\GridRows.lua
 UI\CardKit.lua
 UI\ShowRow.lua

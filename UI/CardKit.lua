@@ -240,6 +240,7 @@ function ns.CardPage(kit, canvas, content, spec)
 			end)
 		slider.valueOnly, slider.valueColor = true, "|cffe6e6e8"
 		slider.searchLabel = how.label or row.label
+		slider.editLabel = row.label -- (what its line says: Undo's name for it)
 		slider.searchAlways = true -- (hidden while its line is off: found all the same)
 		slider.searchEdges = row.edges
 		if how.get and how.key then

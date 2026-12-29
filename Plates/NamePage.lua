@@ -1072,15 +1072,7 @@ local function DrawStage()
 		Place(unit, WIDTH / 2, (STAGE - h) / 2 + 3)
 		HideFrom(stage, 2)
 	end
-	-- The corners: Undo, whose name it is, and whether it's drawn smaller than it is.
-	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. ns.DOT, 1, true) == 1)
-	P.undo:ClearAllPoints()
-	if walking and not P.noted then
-		P.undo:SetPoint("LEFT", stage.walk.views, "RIGHT", 10, 0)
-	else
-		P.undo:SetPoint(crowd and "BOTTOMLEFT" or "TOPLEFT", 14, crowd and 2 or -4)
-	end
+	-- The corners: whose name it is, and whether it's drawn smaller than it is.
 	local pick = not crowd and (view.r or "all") == "all"
 	P.unit:SetShown(pick)
 	if pick then P.unit:SetWords(Label(P.who)) end
@@ -1458,14 +1450,8 @@ function ns.CreateNamePage(kit)
 			end)
 		end, "GameFontHighlightSmall")
 		P.unit:SetPoint("TOPRIGHT", -12, -4)
-		P.undo = CreateFrame("Button", nil, stage)
-		P.undo.words = K.Text(P.undo, "GameFontHighlightSmall", L["Undo"], "LEFT", 0, LOOK.SOFT)
-		P.undo:SetSize(P.undo.words:GetStringWidth() + 8, 22)
-		P.undo:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-		P.undo:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
-		P.undo:SetScript("OnClick", function() Studio.Undo() end)
 		P.small = K.Text(stage, "GameFontHighlightSmall", L["Shown smaller"], "BOTTOMRIGHT", -14, LOOK.SOFT)
-		for _, corner in ipairs({ P.unit, P.undo }) do corner:SetFrameLevel(stage:GetFrameLevel() + 20) end
+		P.unit:SetFrameLevel(stage:GetFrameLevel() + 20)
 		-- (While names aren't styled, by this page's switch or one over it: what that leaves out.)
 		local note = K.Text(stage, "GameFontHighlightSmall", "", "TOP", 0, { 1, 0.55, 0.3 })
 		note:SetWordWrap(true)

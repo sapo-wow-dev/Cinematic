@@ -8,7 +8,7 @@ ns.Module("style", function()
 local K = ns.RowKit
 if not (K and ns.MakeChatSample) then return end
 local L, Studio, C = ns.L, ns.Studio, ns.Studio.C
-local LOOK, Same = ns.LOOK_C, K.Same
+local Same = K.Same
 local WIDTH, HEAD, ROW_H = K.WIDTH, K.HEAD, K.ROW_H
 local STAGE = 178 -- (taller than the other pages': a chat window and its tabs at their real size)
 local PAGE = "Chat Style"
@@ -117,8 +117,6 @@ local function DrawStage()
 	local ok, err = pcall(P.sample.Dress, P.sample)
 	if peek then DB()[peek[1]] = was end
 	if not ok then error(err, 0) end
-	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. ns.DOT, 1, true) == 1)
 end
 P.DrawStage = DrawStage
 
@@ -180,7 +178,6 @@ function P.Draw()
 	page:Refresh()
 	local off = not ns.StyleOn("chatStyle", DB())
 	P.note:SetShown(off)
-	if off then P.undo:Hide() end
 	P.under:SetAlpha(off and 0.4 or 1)
 	P.shield:SetShown(off)
 end
@@ -213,6 +210,7 @@ function ns.CreateChatStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	canvas:Hide()
 	P.canvas, P.content = canvas, content
+	content.undoWith = K.UndoWith(P)
 	content.fitTail = 0
 	local title = kit.Label(content, "GameFontNormalLarge", L[PAGE])
 	local tabs = ns.PageTabs(content, ns.ShowInTabs("chat"), ns.ShowInIndex("chat", PAGE))
@@ -243,16 +241,6 @@ function ns.CreateChatStylePanel(kit)
 		local over = CreateFrame("Frame", nil, stage)
 		over:SetAllPoints()
 		over:SetFrameLevel(stage:GetFrameLevel() + 60)
-		P.undo = CreateFrame("Button", nil, over)
-		P.undo.words = K.Text(P.undo, "GameFontHighlightSmall", L["Undo"], "LEFT", 0, LOOK.SOFT)
-		P.undo:SetSize(P.undo.words:GetStringWidth() + 8, 22)
-		P.undo:SetPoint("TOPLEFT", 14, -4)
-		P.undo:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-		P.undo:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
-		P.undo:SetScript("OnClick", function()
-			Studio.Undo()
-			P.Draw()
-		end)
 		P.note = K.Text(over, "GameFontHighlightSmall", L["Off"], "TOPLEFT", 14, { 1, 0.55, 0.3 })
 		P.note:ClearAllPoints()
 		P.note:SetPoint("TOPLEFT", 14, -9)

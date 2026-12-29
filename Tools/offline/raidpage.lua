@@ -118,8 +118,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			if not ok then return Check(false, name, err) end
 			if #Diff(before, Snap()) == 0 then return Check(false, name .. ": changes nothing") end
 			if after then after(name) end
-			Check(P.undo:IsShown(), name .. ": Undo is there")
-			P.undo:Click()
+			Check(ns.CanUndoEdit(ns.EditsPage()), name .. ": Undo is there")
+			ns.UndoHere()
 			local left = Diff(before, Snap())
 			Check(#left == 0, name .. ": Undo puts it back", table.concat(left, " | "):sub(1, 300))
 		end
@@ -244,7 +244,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		db.rfStyle = false
 		ns.BumpSettings()
 		P.Draw()
-		Check(P.shield:IsShown() and P.note:IsShown() and not P.undo:IsShown(), "the page off: grey, with its note, no Undo under it")
+		Check(P.shield:IsShown() and P.note:IsShown(), "the page off: grey, with its note")
 		Check(ns.RaidStyleView("RAID").ufNameSize == 1, "the page off: the game's look")
 		db.rfStyle = true
 		ns.BumpSettings()

@@ -238,7 +238,7 @@ ns.TestKit.Define({
 						local ok, err = pcall(each[2])
 						local words = not ok and tostring(err) or #Diff(before, Snap()) == 0 and "changes nothing" or nil
 						if not words then
-							P.undo:Click()
+							ns.UndoHere()
 							local left = Diff(before, Snap())
 							words = #left > 0 and "Undo leaves " .. table.concat(left, " | ") or nil
 						end
@@ -263,8 +263,8 @@ ns.TestKit.Define({
 			local left = icon and type(icon.Icon) == "table" and icon.Icon.GetTexCoord and Steps.Num((icon.Icon:GetTexCoord()))
 			r:Verdict(not square and Round(), "Icons Square, then Round: the shape in use follows")
 			if left then r:Verdict(left > 0.05, ("a real icon is cut round (its crop starts at %.2f)"):format(left)) else r:Log("no real icon up to read") end
-			P.undo:Click()
-			P.undo:Click()
+			ns.UndoHere()
+			ns.UndoHere()
 			r:Sleep(0.3)
 			local item = P.bars.essential[1] or P.bars.utility[1]
 			if not item then return r:Skip("no spell in your Essentials or Utility") end
@@ -273,7 +273,7 @@ ns.TestKit.Define({
 			for _, b in ipairs(P.pages.sel.when.choices) do if b:IsShown() and b.mode == (was == "never" and "always" or "never") then b:Click() break end end
 			local now = ns.CooldownSpellMode(item.id, item.tab, false)
 			r:Verdict(now ~= was, ("%s: %s, then %s"):format(tostring(C_Spell.GetSpellName(item.id)), tostring(was), tostring(now)))
-			P.undo:Click()
+			ns.UndoHere()
 			r:Verdict(ns.CooldownOtherwise("spell", item.id, item.tab) == was, "Undo: as it was")
 		end },
 		{ key = "names", title = "the old tabs' names lead here", handsOff = true, run = function(r)
@@ -332,7 +332,7 @@ ns.TestKit.Define({
 			local ms = Time(function() for _ = 1, 50 do tick(P.stage, 0.11) end end) / 50
 			r:Verdict(ms < 1.5, ("a tick, ten a second: %.3f ms"):format(ms))
 			ms = Time(function() P.Write("test", { { "cooldownFlashTime", 4.5 } }) end)
-			P.undo:Click()
+			ns.UndoHere()
 			r:Verdict(ms < 60, ("one setting changed: %.1f ms"):format(ms))
 		end },
 		{ key = "allbars", title = "Show in, for all the bars at once", handsOff = true, run = function(r)
@@ -357,7 +357,7 @@ ns.TestKit.Define({
 			local with, own = P.Together()
 			r:Verdict(#with == 4 and #own == 0, ("%s clicked: %d of 4 bars go along"):format(tostring(words), #with))
 			r:Shot("all bars, a place picked", { behind = _G.SettingsPanel })
-			P.undo:Click()
+			ns.UndoHere()
 			local left = Diff(was, Snap())
 			r:Verdict(#left == 0, "Undo: as it was" .. (left[1] and ": " .. left[1] or ""))
 			ns.db.frameRules.cooldownsbuffs = "mounted"

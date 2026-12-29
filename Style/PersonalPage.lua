@@ -10,7 +10,7 @@ ns.Module("style", function()
 local K = ns.RowKit
 if not (K and ns.MakePersonalSample) then return end
 local L, Studio, C = ns.L, ns.Studio, ns.Studio.C
-local LOOK, Same = ns.LOOK_C, K.Same
+local Same = K.Same
 local WIDTH, STAGE, HEAD, PART_H, TITLE_H = K.WIDTH, K.STAGE, K.HEAD, K.PART_H, K.TITLE_H
 local PAGE, TITLE = "Personal Style", "Personal Resource Style"
 local RGB = { "R", "G", "B" }
@@ -279,8 +279,6 @@ local function DrawStage()
 	Dim()
 	for part, spot in pairs(P.spots) do spot:SetShown(P.sample[BAR_OF[part]]:IsShown()) end
 	Lit()
-	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L[TITLE] .. ns.DOT, 1, true) == 1)
 	P.pick:SetShown(P.view == "power" and show.own ~= "MANA")
 	P.pick:SetWords(_G[show.token] or show.token)
 	P.shown = show
@@ -446,7 +444,6 @@ function P.Draw()
 	page:Refresh()
 	local off = not ns.StyleOn("prdStyle", DB())
 	P.note:SetShown(off)
-	if off then P.undo:Hide() end
 	for _, spot in pairs(P.spots) do spot:EnableMouse(not off) end
 	P.under:SetAlpha(off and 0.4 or 1)
 	P.shield:SetShown(off)
@@ -499,6 +496,7 @@ function ns.CreatePersonalStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	canvas:Hide()
 	P.canvas, P.content = canvas, content
+	content.undoWith = K.UndoWith(P)
 	content.fitTail = 0
 	local title = kit.Label(content, "GameFontNormalLarge", L[TITLE])
 	local tabs = ns.PageTabs(content, ns.ShowInTabs("prd"), ns.ShowInIndex("prd", PAGE))
@@ -538,16 +536,6 @@ function ns.CreatePersonalStylePanel(kit)
 				end)
 		end, "GameFontHighlightSmall")
 		P.pick:SetPoint("TOPRIGHT", -12, -4)
-		P.undo = CreateFrame("Button", nil, stage)
-		P.undo.words = K.Text(P.undo, "GameFontHighlightSmall", L["Undo"], "LEFT", 0, LOOK.SOFT)
-		P.undo:SetSize(P.undo.words:GetStringWidth() + 8, 22)
-		P.undo:SetPoint("BOTTOMLEFT", 14, 2)
-		P.undo:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-		P.undo:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
-		P.undo:SetScript("OnClick", function()
-			Studio.Undo()
-			P.Draw()
-		end)
 		-- (While they aren't styled, by this page's switch or one over it.)
 		local over = CreateFrame("Frame", nil, stage)
 		over:SetAllPoints()
@@ -555,7 +543,7 @@ function ns.CreatePersonalStylePanel(kit)
 		P.note:ClearAllPoints()
 		P.note:SetPoint("BOTTOMLEFT", 14, 8)
 		P.note.searchSkip = true
-		for _, corner in ipairs({ P.pick, P.undo, over }) do corner:SetFrameLevel(stage:GetFrameLevel() + 60) end
+		for _, corner in ipairs({ P.pick, over }) do corner:SetFrameLevel(stage:GetFrameLevel() + 60) end
 		local under = CreateFrame("Frame", nil, root)
 		under:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -K.GAP)
 		under:SetPoint("BOTTOMRIGHT")

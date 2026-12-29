@@ -121,8 +121,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			if not ok then return Check(false, name, err) end
 			if #Diff(before, Snap()) == 0 then return Check(false, name .. ": changes nothing") end
 			if after then after(name) end
-			Check(P.undo:IsShown(), name .. ": Undo is there")
-			P.undo:Click()
+			Check(ns.CanUndoEdit(ns.EditsPage()), name .. ": Undo is there")
+			ns.UndoHere()
 			local left = Diff(before, Snap())
 			Check(#left == 0, name .. ": Undo puts it back", table.concat(left, " | "):sub(1, 300))
 		end
@@ -325,7 +325,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		-- The page off: grey, and says so.
 		db.prdStyle = false
 		P.Draw()
-		Check(P.shield:IsShown() and P.note:IsShown() and not P.undo:IsShown(), "the page off: grey, with its note")
+		Check(P.shield:IsShown() and P.note:IsShown(), "the page off: grey, with its note")
 		db.prdStyle = true
 		P.Draw()
 		Check(not P.shield:IsShown() and not P.note:IsShown(), "the page on again")

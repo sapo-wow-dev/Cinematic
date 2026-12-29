@@ -11,7 +11,7 @@ local K = ns.RowKit
 local Look, Edit = ns.MinimapStyleParts, ns.MinimapEdit
 if not (K and Look and Edit) then return end
 local L, Studio, C = ns.L, ns.Studio, ns.Studio.C
-local LOOK, Same = ns.LOOK_C, K.Same
+local Same = K.Same
 local WIDTH, STAGE, HEAD = K.WIDTH, K.STAGE, K.HEAD
 local PAGE, TITLE, SWITCH = "Minimap Style", "Minimap Style", "minimapStyle"
 local DISC = (ns.HELP_DISC:gsub("HelpDisc$", "Themes\\Shapes\\SwitchKnob"))
@@ -678,8 +678,6 @@ function P.DrawStage()
 	local stage = P.stage
 	if not (stage and stage:IsVisible()) then return end
 	P.sample:Dress()
-	local last = Studio.CanUndo()
-	P.undo:SetShown(last ~= nil and last:find(L[TITLE] .. ns.DOT, 1, true) == 1)
 end
 -- The mouse over the picture: its zoom buttons, and the line of the part it's on lit.
 function P.Point(part)
@@ -765,6 +763,7 @@ function ns.CreateMinimapStylePanel(kit)
 	local canvas, content = kit.CreateScrollPage()
 	canvas:Hide()
 	P.canvas, P.content = canvas, content
+	content.undoWith = K.UndoWith(P)
 	content.fitTail = 0
 	local title = kit.Label(content, "GameFontNormalLarge", L[TITLE])
 	local tabs = ns.PageTabs(content, ns.ShowInTabs("minimap"), ns.ShowInIndex("minimap", PAGE))
@@ -793,21 +792,11 @@ function ns.CreateMinimapStylePanel(kit)
 		P.sample = MakeSample(stage)
 		local over = CreateFrame("Frame", nil, stage)
 		over:SetAllPoints()
-		P.undo = CreateFrame("Button", nil, stage)
-		P.undo.words = K.Text(P.undo, "GameFontHighlightSmall", L["Undo"], "LEFT", 0, LOOK.SOFT)
-		P.undo:SetSize(P.undo.words:GetStringWidth() + 8, 22)
-		P.undo:SetPoint("BOTTOMLEFT", 14, 2)
-		P.undo:SetScript("OnEnter", function(self) self.words:SetTextColor(1, 0.82, 0) end)
-		P.undo:SetScript("OnLeave", function(self) self.words:SetTextColor(LOOK.SOFT[1], LOOK.SOFT[2], LOOK.SOFT[3]) end)
-		P.undo:SetScript("OnClick", function()
-			Studio.Undo()
-			P.Draw()
-		end)
 		-- (While it isn't styled, by this page's switch or one over it.)
 		P.note = K.Text(over, "GameFontHighlightSmall", L["Off"] .. ": " .. L["The game's"]:lower(), "TOPLEFT", 14, { 1, 0.55, 0.3 })
 		P.note:SetPoint("TOPLEFT", 14, -8)
 		P.note.searchSkip = true
-		for _, corner in ipairs({ P.undo, over }) do corner:SetFrameLevel(stage:GetFrameLevel() + 60) end
+		over:SetFrameLevel(stage:GetFrameLevel() + 60)
 		local under = CreateFrame("Frame", nil, root)
 		under:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -K.GAP)
 		under:SetPoint("BOTTOMRIGHT")
