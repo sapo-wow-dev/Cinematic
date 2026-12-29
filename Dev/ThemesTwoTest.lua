@@ -272,7 +272,7 @@ end
 -- The nine classes whose pieces make_class_moves.py writes: all of them play and have their picture; everything held still at some moments of
 -- its round (seconds after all began together, so a shot can be laid beside make_class_moves.py's own drawing of it); over the world, half
 -- faded, hidden and back, None; what a frame costs.
-local function PiecesMove(r, key, Theme, moments)
+local function PiecesMove(r, key, Theme, moments, coarse) -- (coarse: a moment to hold in SD too)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
 	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
@@ -307,6 +307,25 @@ local function PiecesMove(r, key, Theme, moments)
 		-- (The first frame past its moment: how late is that frame's own length, 0.05 s at 20 a second, q7509.)
 		r:Verdict(held >= at and before - from <= at, ("held at %.3f s, asked %.2f"):format(held, at))
 		r:Shot(("%s held at %.2f s"):format(key, at), { behind = frame, pad = 60 })
+	end
+	if coarse then
+		local was, wrong = ns.ClassSD(), {}
+		ns.SetClassSD(true)
+		for _, one in ipairs(mine.burning) do one[1]:Stop() end
+		mine.Burn()
+		r:Sleep(coarse)
+		for _, one in ipairs(mine.burning) do one[1]:Pause() end
+		for _, piece in ipairs(mine.flames) do if not piece:GetTexture() then wrong[#wrong + 1] = piece.file end end
+		r:Verdict(ns.ClassSD() and mine.picture:find("SD$") ~= nil and #wrong == 0, "SD: its picture and every piece's " .. table.concat(wrong, ", "))
+		r:Shot(("%s in SD, held at about %.2f s"):format(key, coarse), { behind = frame, pad = 60 })
+		ns.SetClassSD(was)
+		-- (The empty part of both bars, over the world: see-through as the game's.)
+		for bar, value in pairs({ [mine.health] = 0.4, [mine.power] = 0 }) do
+			bar:SetMinMaxValues(0, 1)
+			bar:SetValue(value)
+		end
+		r:Shot(key .. ", health at 40% and no power, over the world")
+		ns.ThemesTwoHonor.Refresh((select(3, Theme.State())))
 	end
 	for _, one in ipairs(mine.burning) do one[1]:Stop() end
 	mine.Burn()
@@ -608,15 +627,18 @@ local function Littles(r)
 	board:Hide()
 end
 
--- The Demon Hunter's end of bar 1, a statue with no plank (the user, 2026-12-29: the plank's cut end was abrupt): over the bar's border, under the
--- buttons and the page arrows, the arrows on its plain leather, no window at either end; on a full run also a class that still has its plank.
+-- The ends of bar 1 that are statues with no plank (the user, 2026-12-29: the plank's cut end was abrupt): over the bar's border, under the
+-- buttons and the page arrows, the arrows on a plain part of the art, no window at either end.
+local STATUES = { "shaman", "demonhunter" }
 local function BarEnd(r)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
 	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
 	ns.ApplyStyleTheme("game", true)
 	local Kit, main, button, pages = ns.ThemesTwoKit, _G.MainActionBar, _G.ActionButton1, _G.MainActionBar.ActionBarPageNumber
-	for _, key in ipairs(r:Proven("the plank's end, on the Druid: qd650") and { "demonhunter" } or { "demonhunter", "druid" }) do
+	local proven = r:Proven("the Demon Hunter's: q0d77")
+	for _, key in ipairs(STATUES) do
+		if key == "demonhunter" and proven then break end
 		CinematicDB.devThemesTwo = { theme = key, tune = {} }
 		ns.ApplyThemesTwo()
 		r:Sleep(0.3)
@@ -629,17 +651,17 @@ local function BarEnd(r)
 		r:Verdict(reach and math.abs(reach - (over or 0)) < 0.2, ("%s: reaches %s over the bar's edge, %s wanted"):format(key, Steps.Show(reach), tostring(over or 0)))
 		r:Verdict(ends:GetFrameLevel() < button:GetFrameLevel() and ends:GetFrameLevel() < pages:GetFrameLevel() and (not over or ends:GetFrameLevel() > main:GetFrameLevel()),
 			key .. ": under the buttons and the arrows" .. (over and ", over the bar's border" or ""))
-		if over then -- (The hilt's leather, in points from the bar's lower left corner: Media/make_class_kit.py's picture.)
+		if over then -- (The place kept plain for them, in points from the bar's lower left corner: Media/make_class_kit.py's pictures.)
 			local left, low = Steps.Num(main:GetLeft()), Steps.Num(main:GetBottom())
 			local up, down = pages.UpButton, pages.DownButton
 			local x = left and Steps.Num((up:GetCenter()))
 			local top, bottom = Steps.Num(select(2, up:GetCenter())), Steps.Num(select(2, down:GetCenter()))
 			local mid = x and x - left
 			r:Verdict(mid and math.abs(mid + 14.4) < 2.5 and top and bottom and top - low < 42 and bottom - low > 11,
-				("the page arrows lie on the leather: middle %s from the bar (the leather's -14.4), up %s, down %s over its foot (leather 8.7 to 44.5)"):format(Steps.Show(mid), Steps.Show(top and top - low), Steps.Show(bottom and bottom - low)))
+				("%s: the page arrows lie on its plain part: middle %s from the bar (-14.4 wanted), up %s, down %s over its foot (8.7 to 44.5)"):format(key, Steps.Show(mid), Steps.Show(top and top - low), Steps.Show(bottom and bottom - low)))
 		end
-		r:Shot(key .. ", its left end", { behind = { main, ends }, pad = 130 })
-		r:Shot(key .. ", over the world")
+		if key == "demonhunter" then r:Shot(key .. ", its left end", { behind = { main, ends }, pad = 130 }) end
+		r:Shot(key .. ", over the world") -- (what it's about: the art against the ground, both ends)
 	end
 end
 
@@ -1540,6 +1562,82 @@ local function Sets(r)
 	r:Shot("the whole screen, The game's")
 end
 
+-- Theme Look on the Class page, by its own buttons: the Shaman's whole set in HD, in SD, in Auto, on your screen and in the page's picture.
+local function ThemeLook(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local P, Set, Targets, Kit, Panel = ns.stylePage, ns.ClassSet, ns.ThemesTwoTargets, ns.ThemesTwoKit, _G.SettingsPanel
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	for key, value in pairs(Set.DEFAULTS) do r:Set(key, value) end
+	for _, key in ipairs({ "ufStyle", "abStyle", "minimapStyle", "plateCastOn_PLAYER" }) do if ns.DEFAULTS[key] ~= nil then r:Set(key, false) end end
+	r:Set("styleClassTheme", "shaman")
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyStyleTheme("game", true)
+	local function You() return UnitIsUnit("target", "player") end
+	if not You() then r:WaitFor("Target yourself", { check = You, buttons = { { kind = "targetself" } } }) end
+	Targets.Pretend("SHAMAN")
+	pcall(ns.OpenOptions, "Style General")
+	r:Sleep(1)
+	if not (P.root and P.root:IsVisible()) then return r:Fail("the Style page didn't open") end
+	P.Go("home")
+	P.sets.list[2]:Click()
+	r:Sleep(1)
+	local row = P.pages.class.quality
+	local over = r:Overlaps(row.pick, P.root, { row.name }) or {}
+	r:Verdict(#over == 0 and Steps.Gap(row.pick:GetLeft(), row.name:GetRight()) and Steps.Gap(row.pick:GetLeft(), row.name:GetRight()) > 4,
+		"Theme Look: its buttons clear of its name and all else " .. table.concat(over, ", "))
+	for _, each in ipairs({ row, P.pages.class.moves, P.pages.class.others, P.pages.class.rares }) do
+		r:Verdict(not each.name:IsTruncated(), "its name whole: " .. tostring(each.name:GetText()) .. (" (%.0f wide)"):format(each.name:GetWidth())) -- (qdc65: "Theme Lo..." passed)
+	end
+	r:Log(("Character Models on Standard: %s; Auto comes to %s"):format(tostring(ns.StandardModels()), Set.SD() and "SD" or "HD"))
+	local auto = Set.SD()
+	local bar, main = _G.PlayerCastingBarFrame, _G.MainActionBar
+	local seen = {}
+	for i, look in ipairs({ "HD", "SD", "auto" }) do
+		local button = row.pick.buttons[({ HD = 2, SD = 3, auto = 1 })[look]]
+		local began = debugprofilestop()
+		button:Click()
+		local clicked = debugprofilestop() - began
+		r:Sleep(0.4)
+		local want = look == "SD" or look == "auto" and auto
+		local you, target = ns.ThemesTwoShaman.State(), Targets.State("target")
+		local _, parts, apart = Kit.State()
+		local said = {}
+		for name, region in pairs({ map = parts.ring, zone = parts.zone, cast = parts.cast, ends = parts.ends and parts.ends.left }) do
+			said[name] = region and region:GetTexture()
+			if region == nil or not said[name] then r:Log(("%s: no %s: %s"):format(look, name, tostring(apart[name == "map" and "ring" or name]))) end
+		end
+		seen[look] = said
+		r:Verdict(Set.Get("styleClassLook") == look and button.on, look .. ": picked by its button")
+		r:Verdict(you and target and (you.picture == "ShamanFrameSD") == want and (target.picture == "ShamanTargetSD") == want,
+			("%s: your frame %s, your target's %s"):format(look, tostring(you and you.picture), tostring(target and target.picture)))
+		r:Log(("%s: the click %.1f ms"):format(look, clicked))
+		if i < 3 then
+			r:Shot("the Class page, " .. look, { behind = Panel })
+			ns.TestKit.CloseSettings()
+			bar:SetAlpha(1)
+			bar:SetMinMaxValues(0, 1)
+			bar:SetValue(0.6)
+			bar.Text:SetText("Lightning Bolt")
+			bar:Show()
+			r:Sleep(0.4)
+			r:Shot("the whole screen, " .. look)
+			bar:Hide()
+			pcall(ns.OpenOptions, "Style General")
+			r:Sleep(0.6)
+			if P.view ~= "class" then P.Go("class") end
+			r:Sleep(0.3)
+		end
+	end
+	local same = {}
+	for name, file in pairs(seen.HD) do if file == seen.SD[name] then same[#same + 1] = name end end
+	r:Verdict(#same == 0 and seen.HD.map and seen.HD.ends and true or false, "map ring, zone, cast bar and bar ends: another picture in SD " .. table.concat(same, ", "))
+	P.sets.tiles[1]:GetScript("OnLeave")(P.sets.tiles[1])
+	r:Verdict(main:IsShown() and Set.HasSD("shaman") and not Set.HasSD("mage"), "only the Shaman has SD pictures yet")
+	ns.TestKit.CloseSettings()
+	Targets.Pretend(nil)
+end
+
 ns.TestKit.Define({
 	name = "themestwo",
 	key = "themesTwoTest",
@@ -2025,12 +2123,13 @@ ns.TestKit.Define({
 		{ key = "druidmoves", proven = "q024a (2026-12-29): the stronger vines, moon and gem: eight playing, seen at 5 and 9.8 s", gameOnly = "the stand-in plays no animations", title = "the Druid's moon, leaf and vines", run = function(r) PiecesMove(r, "druid", ns.ThemesTwoDruid, { 5, 9.8 }) end },
 		{ key = "paladinmoves", gameOnly = "the stand-in plays no animations", title = "the Paladin's holy light and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "paladin", ns.ThemesTwoPaladin, { 2.9, 7.5 }) end },
 		{ key = "magemoves", gameOnly = "the stand-in plays no animations", title = "the Mage's sparks, runes and crystals", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "mage", ns.ThemesTwoMage, { 2.7 }) end },
-		{ key = "shamanmoves", gameOnly = "the stand-in plays no animations", title = "the Shaman's rocks, gems and lightning", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "shaman", ns.ThemesTwoShaman, { 1.63, 1.74, 6.03 }) end },
+		{ key = "shamanmoves", gameOnly = "the stand-in plays no animations", title = "the Shaman's shoulders, rocks, gems and lightning", proven = "qe627 (2026-12-29): each held moment as drawn in HD and SD, the empty bars see-through", run = function(r) PiecesMove(r, "shaman", ns.ThemesTwoShaman, { 0.1, 1.9, 4.4 }, 3.4) end },
 		{ key = "priestmoves", gameOnly = "the stand-in plays no animations", title = "the Priest's halo, motes and tassels", proven = "themestwo q58b9, 2026-12-29, forever: every shot looked at", run = function(r) PiecesMove(r, "priest", ns.ThemesTwoPriest, { 4.3 }) end },
 		{ key = "evokermoves", gameOnly = "the stand-in plays no animations", title = "the Evoker's embers and gems", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "evoker", ns.ThemesTwoEvoker, { 4.2 }) end },
 		{ key = "monkmoves", gameOnly = "the stand-in plays no animations", title = "the Monk's mist, feathers and tassels", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "monk", ns.ThemesTwoMonk, { 4.4, 6.5 }) end },
 		{ key = "demonhuntermoves", gameOnly = "the stand-in plays no animations", title = "the Demon Hunter's fire and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "demonhunter", ns.ThemesTwoDemonHunter, { 2.1, 2.9 }) end },
 		{ key = "sets", gameOnly = "needs the game's own frames and its settings window", title = "the Style page's Class and Basic sets", run = Sets },
+		{ key = "themelook", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Shaman in HD, SD and Auto", run = ThemeLook },
 		{ key = "warrior", title = "Warrior on your player frame", proven = "qb5f2 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "warrior", ns.ThemesTwoWarrior)
 			AtTheTop(r, ns.ThemesTwoWarrior)
@@ -2044,7 +2143,7 @@ ns.TestKit.Define({
 		{ key = "squaremap", proven = "q4bb4, qa206 (2026-12-29): all 13, the count and mail clear of it, your border color kept, None", gameOnly = "needs the game's own minimap", title = "the square map's frame, all 13", run = SquareMap },
 		{ key = "healcoming", proven = "qa206 (2026-12-29): on you and your target, cut at the bar's end, gone when it lands", gameOnly = "needs a real heal", title = "the heal on its way, on your health bar", run = HealComing },
 		{ key = "iconsself", proven = "q8cff (2026-12-29): the class icon at once and back, on yours, the stand-in in your look and the plain one, and the page", gameOnly = "the tryout has no portrait options, no class icons and no click (played whole in Tools/offline/themestwo.lua)", title = "the game's portrait options, and selecting yourself with Keep the shoulder", run = IconsAndSelf },
-		{ key = "barend", proven = "q0d77 (2026-12-29): over the border, under the icons, the arrows on plain leather, no window at either end", gameOnly = "needs the game's own bar 1", title = "the Demon Hunter's new end of bar 1", run = BarEnd },
+		{ key = "barend", gameOnly = "needs the game's own bar 1", title = "the new ends of bar 1", run = BarEnd },
 		{ key = "kits", proven = "qe7f0 (2026-12-29): all 13 drawn, a real cast, fades, None", gameOnly = "needs the game's own minimap, cast bar and bar 1", title = "the kits: minimap, zone, cast bar and bar ends, all 13, with their target frames", run = Kits },
 		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)
 			Moves(r, "warrior", ns.ThemesTwoWarrior, 1.6, "q6dc3 (2026-12-28): over the world, faded to 50% and 0%, 12.73 ms a frame with it, 12.75 without")

@@ -175,7 +175,7 @@ local function MakeBar(parent, scale, count)
 			local box = look and look.bar or info and { info.width, info.height, 0 }
 			if box then
 				if look then
-					art:SetTexture(Kit.File(look) .. "BarEnd")
+					art:SetTexture(Kit.Art(look, "BarEnd"))
 					art:SetTexCoord(left and 0 or 1, left and 1 or 0, 0, 1)
 				else
 					art:SetTexCoord(0, 1, 0, 1)
@@ -453,7 +453,7 @@ function DRAW.minimap(cell, on, class)
 	host.ring:ClearAllPoints()
 	if look then
 		host.ring:SetTexCoord(0, 1, 0, 1)
-		host.ring:SetTexture(Kit.File(look) .. "MapRing")
+		host.ring:SetTexture(Kit.Art(look, "MapRing"))
 		host.ring:SetSize(look.ring[3], look.ring[4])
 		host.ring:SetPoint("TOPLEFT", host, "TOPLEFT", 120 + look.ring[1], -146 - look.ring[2])
 		host.ring:Show()
@@ -462,7 +462,7 @@ function DRAW.minimap(cell, on, class)
 		GameArt(host.ring, _G.MinimapCompassTexture)
 	end
 	if look and state then
-		host.panel:SetTexture(Kit.File(look) .. "ZonePanel")
+		host.panel:SetTexture(Kit.Art(look, "ZonePanel"))
 		host.panel:SetTexCoord(0, 1, 0, 1)
 		host.panel:SetSize(look.zone[1], look.zone[2])
 		host.panel:Show()
@@ -496,7 +496,7 @@ function DRAW.cast(cell, on, class)
 	host.frame:ClearAllPoints()
 	if look then
 		host.frame:SetTexCoord(0, 1, 0, 1)
-		host.frame:SetTexture(Kit.File(look) .. "CastBar")
+		host.frame:SetTexture(Kit.Art(look, "CastBar"))
 		host.frame:SetSize(look.cast[3], look.cast[4])
 		host.frame:SetPoint("TOPLEFT", host, "TOPLEFT", 125 + look.cast[1], -26 - look.cast[2])
 		host.frame:Show()
@@ -634,7 +634,22 @@ function X.PAGES.class()
 		page.rows[i] = row
 	end
 	local wide = WIDTH - 364
-	local moves = MakeRow(right, "player", "Animation", 0, 0, wide, function()
+	-- (Auto, HD or SD, as Menu look's; grey for a class with no SD pictures yet.)
+	local quality = MakeRow(right, nil, "Theme Look", 0, 0, wide)
+	local LOOKS = { { "auto", L["Auto"] }, { "HD", "HD" }, { "SD", "SD" } }
+	quality.pick = K.Segments(quality, function(value)
+		if Set.Get("styleClassLook") == value then return end
+		X.Write(L["Theme Look"] .. " > " .. (value == "auto" and L["Auto"] or value), { { "styleClassLook", value } })
+	end, 12) -- (at 24 its name was cut: run qdc65)
+	quality.pick:SetPoint("RIGHT", -12, 0)
+	function quality:Paint()
+		self.pick:SetOptions(LOOKS, Set.Get("styleClassLook"))
+		self:Say()
+		local grey = not Set.HasSD(Set.ClassOf(Set.Get("styleClassTheme")))
+		self:Grey(grey)
+		for _, b in ipairs(self.pick.buttons) do b:EnableMouse(not grey) end
+	end
+	local moves = MakeRow(right, "player", "Animation", 0, ROW, wide, function()
 		local on = not Set.Get("styleClassMoves")
 		X.Write(L["Animation"] .. " > " .. (on and L["On"] or L["Off"]), { { "styleClassMoves", on } })
 	end)
@@ -662,15 +677,17 @@ function X.PAGES.class()
 		end
 		return row
 	end
-	local others = Rule("Other Players", ROW, "styleClassOthers", { { "class", L["Their Class"] }, { "mine", L["Mine"] } })
-	local rares = Rule("Rares & Elites", 2 * ROW, "styleClassRares", { { "dragon", L["Dragon"] }, { "mine", L["Mine"] } }, "elite")
-	page.moves, page.others, page.rares = moves, others, rares
+	local others = Rule("Other Players", 2 * ROW, "styleClassOthers", { { "class", L["Their Class"] }, { "mine", L["Mine"] } })
+	local rares = Rule("Rares & Elites", 3 * ROW, "styleClassRares", { { "dragon", L["Dragon"] }, { "mine", L["Mine"] } }, "elite")
+	page.quality, page.moves, page.others, page.rares = quality, moves, others, rares
 	function page:Refresh()
 		local on = {}
 		for _, row in ipairs(self.rows) do
 			on[row.part.id] = On(row.part)
 			row:Say(on[row.part.id], Yours(row.part))
 		end
+		ns.SetClassSD(Set.SD())
+		quality:Paint()
 		moves:Say(Set.Get("styleClassMoves"))
 		moves:Grey(not on.player)
 		others:Paint()
@@ -769,6 +786,7 @@ function S.Stands(Stand)
 	end
 	for _, part in ipairs(Set.PARTS) do Stand(L["Class"] .. " > " .. L[part.name], part.key, Open) end
 	Stand(L["Class"] .. " > " .. L["Theme"], "styleClassTheme", Open)
+	Stand(L["Class"] .. " > " .. L["Theme Look"], "styleClassLook", Open)
 	Stand(L["Class"] .. " > " .. L["Animation"], "styleClassMoves", Open)
 	Stand(L["Class"] .. " > " .. L["Other Players"], "styleClassOthers", Open)
 	Stand(L["Class"] .. " > " .. L["Rares & Elites"], "styleClassRares", Open)

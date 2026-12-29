@@ -7,6 +7,7 @@ laid along a square map's edge), <Class>ZonePanel.tga
 from Media/kit/<class>-end.jpg where there is one).
 It prints the numbers for Dev/ThemesTwoWarrior.lua (aim) and Dev/ThemesTwoKit.lua (LOOKS). Dev copy only (.pkgmeta).
 """
+import json
 import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -265,10 +266,51 @@ def square(key, a, cx, cy):
 # The bar's end as a statue of its own, no plank (Media/kit/<class>-end.jpg, on its own layout: the bar's left edge at 1354, its bottom at 1211, 9.9 pixels
 # a point; two blue blocks stand for the buttons). CLAWS: from where to the right it is drawn narrower, and how much, so its claws end on the bar's border.
 # No window for the page arrows: they lie on the dark leather, as on the game's griffin, and the right end is the same picture mirrored (the user, 2026-12-29).
-EDGE, FOOT, STEP, CLAWS = 1354, 1211, 7.6 * W / 1536, dict(demonhunter=(1312, .69))
+EDGE, FOOT, STEP, CLAWS = 1354, 1211, 7.6 * W / 1536, dict(demonhunter=(1312, .69), shaman=(1900, 1))
+# AT: an older end with only its plank painted over, on a sheet of its own: the bar's edge (a little right of the sheet's: the plain part
+# under the arrows), the bar's foot, pixels a point.
+AT = dict(shaman=(EDGE, FOOT, STEP / .85), druid=(1692, 1171.9, 8 * W / 1536))     # (the step: 5.6 as painted, drawn at 70%, so its gem and antler are about as small as the frame's)
+# Another older end repainted so: Media/kit/<class>-end.png, its ground already clear, and <class>-end.json: edge, foot and step as in AT, claws as in CLAWS.
+# The player frames are the crisper paintings (the user, 2026-12-29: the ends "do not match the unit frame style"): the Shaman's is painted over to
+# match: how much harder their small and their large light and shadow are, and how bright the whole is.
+MATCH = dict(shaman=(1.2, .5, .37))
 
 
-def statue(key, title):
+def tune(p, px):
+    """p: the finished end, premultiplied; px: its pixels to one of the 256 file's. -> the Shaman's stone and copper in the frame's own colors (slate
+    shadows, pale green-blue lights, brighter metal), the lava's glow on the stone by it. (The user, 2026-12-29: "still looks stylistically different".)"""
+    al = p[..., 3:]
+    c = np.where(al > .02, p[..., :3] / np.maximum(al, .02), 0)
+    light = (c @ np.array([.299, .587, .114]))[..., None]
+    sat = ((c.max(2) - c.min(2)) / np.maximum(c.max(2), .02))[..., None]
+    gray, t = np.clip((.34 - sat) * 7, 0, 1), np.clip((light - .22) / .35, 0, 1)
+    stone = np.clip(light * (np.array([.86, .87, 1.10]) * (1 - t) + np.array([.86, 1.03, .98]) * t) * (.90 + .10 * t), 0, 1)
+    hot = ((c[..., 0] > .75) & (sat[..., 0] > .65) & (al[..., 0] > .5))[..., None]
+    glow = np.clip(nd.gaussian_filter(hot[..., 0].astype(np.float32), 6 * px) * 2.2, 0, .55)[..., None]
+    copper = np.clip((sat - .42) * 6, 0, 1) * ~hot
+    c = c * (1 - gray) + (stone * .8 + c * .2) * gray
+    c = c * (1 - copper) + np.clip(c * np.array([1.16, 1.13, 1.0]), 0, 1) * copper
+    return np.dstack([np.clip(c + glow * np.array([.42, .17, .03]) * ~hot, 0, 1) * al, al])
+
+
+def match(c, al, px, small, large, light):
+    """c: premultiplied; px: how many of its pixels are one on the screen. -> harder light and shadow, fewer soft steps, a dark outline."""
+    def soft(n, s):
+        return nd.gaussian_filter(n * al, s * px, truncate=3) / np.maximum(nd.gaussian_filter(al, s * px, truncate=3), .05)
+    c = c / np.maximum(al, .02)[..., None]
+    y = c @ np.array([.3, .59, .11], np.float32)
+    near = soft(y, .9)
+    t = np.clip((np.clip(y + small * (y - near) + large * (near - soft(y, 4)), 0, 1) - .33) * 1.12 + light, .015, 1)
+    c = np.clip(c * np.clip(t / np.maximum(y, .03), 0, 2.2)[..., None], 0, 1)
+    m = c.mean(2, keepdims=True)
+    c = np.clip(m + (c - m) * 1.12, 0, 1)
+    c = c * .6 + np.round(c * 14) / 14 * .4
+    inside = np.clip(nd.distance_transform_edt(al > .5) / px, 0, 1.4)      # (a line a little over a screen pixel wide)
+    return c * (.4 + .6 * np.clip((inside - .8) / .6, 0, 1))[..., None] * al[..., None]
+
+
+def keyed(key):
+    """-> a painted end without its gray and blue: its colors (premultiplied) and what is solid."""
     a = np.asarray(Image.open(os.path.join(HERE, 'kit', key + '-end.jpg')).convert('RGB').resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
     blue = (a[..., 2] > .6) & (a[..., 2] - a[..., 0] > .45) & (a[..., 2] - a[..., 1] > .3)
     # The gray: a smooth field through all that is near it.
@@ -281,28 +323,58 @@ def statue(key, title):
         dif = abs(a - f).max(2)
         s = dif < .03
     lab, n = nd.label(dif < .06)
-    ground = np.isin(lab, np.where(nd.sum(dif < .06, lab, range(n + 1)) > 400)[0]) & (dif < .06) | blue
+    ground = np.isin(lab, np.where(nd.sum(dif < .06, lab, range(n + 1)) > (40 if key == 'druid' else 400))[0]) & (dif < .06)      # (the Druid's gaps are small, and nothing on it is gray)
+    if key == 'druid':
+        ground |= nd.binary_dilation(blue, iterations=5)
+    if key == 'shaman':
+        # Its rock is nearly the ground's gray: only what is open to the picture's border counts (through gaps wider than 6 pixels), and a closed gap
+        # that is as flat as the ground.
+        ground |= nd.binary_dilation(blue, iterations=3)
+        lab, n = nd.label(nd.binary_erosion(ground, iterations=3, border_value=1))
+        flat, size = nd.mean(dif < .025, lab, range(n + 1)), np.bincount(lab.ravel())
+        keep = [i for i in range(1, n + 1) if i in lab[0] or i in lab[:, 0] or i in lab[-1] or size[i] > 50 and flat[i] > .85]
+        ground &= nd.binary_dilation(np.isin(lab, keep), iterations=6)
+    ground |= blue
     lab, n = nd.label(nd.binary_opening(~ground, iterations=4))
     main = lab == np.argmax(np.bincount(lab.ravel())[1:]) + 1
     body = ~ground & nd.binary_dilation(main, iterations=7)
     al = nd.gaussian_filter(nd.binary_erosion(body, iterations=2).astype(np.float32), 1)
     core = nd.binary_erosion(body, iterations=4)                # (the edge's own colors: from just inside it)
     at = nd.distance_transform_edt(~core, return_distances=False, return_indices=True)
-    c = a[at[0], at[1]] * al[..., None]
-    x0, n = CLAWS[key]
+    return a[at[0], at[1]] * al[..., None], al
+
+
+def statue(key, title):
+    clear = os.path.join(HERE, 'kit', key + '-end.png')
+    if os.path.exists(clear):
+        with open(clear[:-3] + 'json') as f:
+            at = json.load(f)
+        (edge, foot, step), (x0, n) = (at['edge'], at['foot'], at['step']), at['claws']
+        a = np.asarray(Image.open(clear).convert('RGBA')).astype(np.float32) / 255
+        a = np.dstack([a[..., :3] * a[..., 3:], a[..., 3]])
+        a = np.dstack([np.asarray(Image.fromarray(a[..., i]).resize((W, H), Image.LANCZOS)) for i in range(4)]).clip(0, 1)
+        c, al = a[..., :3], a[..., 3]
+    else:
+        (edge, foot, step), (x0, n) = AT.get(key, (EDGE, FOOT, STEP)), CLAWS[key]
+        c, al = keyed(key)
     way = np.arange(W, dtype=np.float32)
     way = np.where(way < x0, way, x0 + (way - x0) / n)
     left, part = np.clip(way.astype(int), 0, W - 2), np.clip(way - way.astype(int), 0, 1)[:, None]
     p = np.dstack([c, al])
     p = p[:, left] * (1 - part) + p[:, left + 1] * part
     c, al = p[..., :3], p[..., 3]
+    if key in MATCH:
+        c = match(c, al, STEP / Q, *MATCH[key])        # (as it was painted, whatever size it's drawn at)
     # A soft shadow round it, a little down and to the right: it stands in front of the bar.
     dark = np.roll(nd.gaussian_filter(al, 16), (8, 8), (0, 1)) * .6
+    dark[:8] = 0        # (the foot's, come round to the top)
     out = np.dstack([c, al + dark * (1 - al)])
     b = tight(out)
+    if key == 'shaman':
+        out = tune(out, (b[2] - b[0]) / 256)
     A = __import__('make_class_art')
     A.tga(straight(out), (256, 256), title + 'BarEnd', b, 40)
-    return 'bar = { %.1f, %.1f, %.1f, %.1f }' % ((b[2] - b[0]) / STEP, (b[3] - b[1]) / STEP, (b[3] - FOOT) / STEP, (b[2] - EDGE) / STEP)
+    return 'bar = { %.1f, %.1f, %.1f, %.1f }' % ((b[2] - b[0]) / step, (b[3] - b[1]) / step, (b[3] - foot) / step, (b[2] - edge) / step)
 
 
 def make(key):
@@ -340,7 +412,7 @@ def make(key):
     y, x = np.where((a[..., 3] < .5) & (nd.label(a[..., 3] < .5)[0] == nd.label(a[..., 3] < .5)[0][int(mid - cy), int(560 - cx)]))
     bar = tuple(round(float(n) * CAST, 1) for n in (x.min() + cx - 560, x.max() + 1 + cx - 560, y.min() + cy - mid, y.max() + 1 + cy - mid))
 
-    if key in CLAWS:
+    if key in CLAWS or os.path.exists(os.path.join(HERE, 'kit', key + '-end.png')):
         row.append(statue(key, title))
         out.append('\t%s = { %s },' % (key, ', '.join(row)))
         return key, '\n'.join(out)

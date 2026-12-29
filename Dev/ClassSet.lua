@@ -34,6 +34,7 @@ for _, theme in ipairs(ns.THEMES_TWO) do NAMES[theme.key] = theme.name end
 
 local DEFAULTS = {
 	styleClassOn = false, styleClassTheme = "auto",
+	styleClassLook = "auto", -- (or "HD", "SD": Theme Look)
 	styleClassMoves = true, styleClassOthers = "class", styleClassRares = "dragon", -- (or "mine", both)
 	styleBasicTheme = "", styleBasicPages = "", -- (Basic's last theme; the pages The game's look turned off, on again with it)
 }
@@ -60,6 +61,14 @@ end
 function Set.ClassOf(theme) return KNOWN[theme] and theme or Set.Yours() end
 function Set.NameOf(theme) return KNOWN[theme] and ns.L[NAMES[theme]] or ns.L["Auto"] end
 function Set.On() return Get("styleClassOn") == true and ns.StyleOn(nil) end
+-- Theme Look: SD, the coarse pictures, for a class that has them (the others stay HD). Auto as Menu look's: with Forever's Character Models on
+-- Standard Definition. (That setting comes a moment after login: HD till then, SETTINGS_LOADED below.)
+function Set.SD()
+	local look = Get("styleClassLook")
+	if look == "HD" or look == "SD" then return look == "SD" end
+	return not ns.isRetail and ns.StandardModels() == true
+end
+function Set.HasSD(class) return ns.ThemesTwoKit.LOOKS[class].sd == true end
 -- Which of the three is on.
 function Set.Now()
 	if Get("styleClassOn") == true then return "class" end
@@ -83,10 +92,11 @@ local fight = CreateFrame("Frame")
 local function Sign(pick)
 	local sign = ("%s %s %s %s"):format(tostring(pick.key), tostring(pick.others), tostring(pick.rares), tostring(pick.still))
 	for _, part in ipairs(PARTS) do sign = sign .. (pick.parts[part.id] and "1" or "0") end
-	return sign
+	return sign .. (ns.ClassSD() and " SD" or "")
 end
 function ns.ApplyClassSet(always)
 	if not ns.db then return end
+	ns.SetClassSD(Set.SD()) -- (the frames at once, a fight too: only their pictures; the rest with what's put on below)
 	local pick = Set.Pick()
 	local sign = Sign(pick)
 	if sign == worn and not always then return end
@@ -113,6 +123,15 @@ ns.Listen("SETTINGS_CHANGED", function()
 	if waiting or not ns.db then return end
 	waiting = true
 	C_Timer.After(0, Later)
+end)
+
+local models = CreateFrame("Frame")
+models:RegisterEvent("SETTINGS_LOADED")
+models:SetScript("OnEvent", function(self)
+	self:UnregisterAllEvents()
+	if ns.isRetail then return end
+	ns.ApplyClassSet()
+	pcall(Settings.SetOnValueChangedCallback, "PROXY_CHARACTER_MODELS_TOGGLE", function() ns.ApplyClassSet() end)
 end)
 
 -- A set picked, onto writes ({ { key, value } ... }, one step of Undo): what goes with the theme's own. was: the settings before.

@@ -1371,7 +1371,7 @@ do
 	debugprofilestop = debugprofilestop or function() return 0 end
 	world.player, world.driven = false, false
 	UnitGUID = function() return "Creature-0-1" end
-	for key, want in pairs({ creatures = 17, mobs = 10, littles = 4, warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 3, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 5, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
+	for key, want in pairs({ creatures = 17, mobs = 10, littles = 4, warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 3, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 7, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
 		shamanpet = 3, roguepet = 3, evokerpet = 3, monkpet = 3, evoker = 9, monk = 9,
 		warriorpet = 3, deathknightpet = 3, demonhunterpet = 3, deathknight = 9, demonhunter = 9 }) do
 		local one
@@ -1562,6 +1562,51 @@ do
 	plays = 0
 	ours.Burn()
 	Check(plays == #ours.burning, "and all of it plays")
+	-- Theme Look: every picture of the set, on every frame, there on disk; the other classes stay HD.
+	local Standard, isRetail = ns.StandardModels, ns.isRetail
+	local ART_ = ns.TEXTURES
+	local function There(file)
+		local tga = io.open("Textures/" .. file:gsub("^.*\\", "") .. ".tga", "rb")
+		if tga then tga:close() end
+		return tga ~= nil
+	end
+	local function Coarse(want, words)
+		local own, wrong = ns.ThemesTwoShaman.State(), {}
+		local function Is(name, file)
+			if type(file) ~= "string" or (file:find("SD$") ~= nil) ~= want or not There(file) then wrong[#wrong + 1] = name .. "=" .. tostring(file) end
+		end
+		Is("player", ART_ .. tostring(own.picture))
+		Is("target", ART_ .. tostring(Targets.State("target").picture))
+		Is("pet", ART_ .. tostring(Targets.State("pet").picture))
+		Is("party", ART_ .. tostring(Targets.State(member).picture))
+		if want then for _, flame in ipairs(own.flames) do Is(flame.file, ART_ .. flame.file .. "SD") end end
+		for _, part in ipairs({ "MapRing", "MapSquare", "ZonePanel", "CastBar", "BarEnd" }) do Is(part, Kit.Art(Kit.LOOKS.shaman, part)) end
+		Check(#wrong == 0 and #own.flames > 0, words .. " (" .. table.concat(wrong, ", ") .. ")")
+		Check(not Kit.Art(Kit.LOOKS.mage, "BarEnd"):find("SD$"), words .. ": a class with none stays HD")
+	end
+	UnitIsPlayer = function() return true end
+	UnitGUID = function() return "Player-1-1" end
+	ns.StandardModels = function() end
+	db.styleClassTheme = "shaman"
+	ns.ApplyClassSet()
+	Coarse(false, "Theme Look, Auto, the models setting not read yet: HD")
+	db.styleClassLook = "SD"
+	ns.ApplyClassSet()
+	Coarse(true, "Theme Look, SD")
+	db.styleClassLook = "HD"
+	ns.StandardModels = function() return true end
+	ns.ApplyClassSet()
+	Coarse(false, "Theme Look, HD, on Standard Definition too")
+	db.styleClassLook = "auto"
+	ns.isRetail = false
+	ns.ApplyClassSet()
+	Coarse(true, "Theme Look, Auto on Standard Definition: SD")
+	ns.isRetail = true
+	ns.ApplyClassSet()
+	Coarse(false, "Theme Look, Auto on Retail: HD")
+	ns.StandardModels, ns.isRetail = Standard, isRetail
+	db.styleClassTheme = "warrior"
+	ns.ApplyClassSet()
 	-- One of yours, never worn over.
 	db.ufStyle = true
 	ns.ApplyClassSet()

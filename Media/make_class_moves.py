@@ -294,6 +294,8 @@ def evoker(o):
 def shaman(o):
     m = mod('shaman')
     T = 2 * np.pi
+    for side, name in enumerate(('Left', 'Right')):
+        o.piece('Lava' + name, [m.lava(side, k) for k in range(32)], m.SHOULDER[side][0], (m.LAVA, 0, [('flip', 0, m.LAVA, 0, 0, None)]), sharpen=True)
     for (n, _, _, (a, b, c, d), sec, ph, up, lean, _), f, l, (px, py) in zip(m.PART, m.FIELD, m.LAYER, m.MID):
         if not n.startswith('chip'):
             cells = []

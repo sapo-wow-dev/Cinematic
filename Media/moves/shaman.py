@@ -1,4 +1,4 @@
-"""The Shaman's frame moving: the rocks float, the gems glow in turn, small lightning on the tusks. Only a preview.
+"""The Shaman's frame moving: the rocks float, the lava in the shoulders glows, the gems light in turn, small lightning on the tusks. Only a preview.
 In the game: a FlipBook of 32 pictures per big rock (its chain bends with it), a moved picture per loose rock,
 a glow picture faded per gem, and BOLTS still pictures per tusk, each faded in and out at its own times in one 12 s round."""
 import os as _os
@@ -31,13 +31,14 @@ grow=lambda m,n:nd.binary_dilation(m,iterations=n)
 r2a=lambda q:[(500+x/3.077,80+y/3.077) for x,y in q]
 LOOSE=[poly(q) for q in (c2a([(405,20),(470,20),(515,75),(500,140),(480,190),(430,190),(405,110)]),c2a([(65,560),(105,520),(165,516),(200,525),(203,560),(165,618),(70,612)]),
        r2a([(440,472),(540,466),(575,520),(572,570),(558,625),(500,608),(442,592)]))]
+# (The user, 2026-12-29: "shoulders arent animated": the rocks rose under 2 pixels on the screen. Three times that now, the chips twice.)
 # name, what moves, what may not, box, seconds a round, start, up (art px), lean (degrees), smooth?
 solid=AL>.7
-PART=[('left',poly(ROCK),poly(ROCK)|poly(NECK),(84,86,250,262),6.,.10,10,1.6,False),
-      ('right',poly(mir(ROCK)),poly(mir(ROCK))|poly(mir(NECK)),(538,86,704,262),6.,.62,9,-1.5,False),
-      ('chip top',LOOSE[0],LOOSE[0],(194,66,266,160),4.,.35,10,5,True),
-      ('chip left',LOOSE[1],LOOSE[1],(84,222,160,296),4.,.80,6,-4,True),
-      ('chip right',LOOSE[2],LOOSE[2],(628,208,704,296),3.,.15,6,4,True)]
+PART=[('left',poly(ROCK),poly(ROCK)|poly(NECK),(84,56,250,262),6.,.10,28,3,False),
+      ('right',poly(mir(ROCK)),poly(mir(ROCK))|poly(mir(NECK)),(538,56,704,262),6.,.62,27,-3,False),
+      ('chip top',LOOSE[0],LOOSE[0],(194,46,266,160),4.,.35,20,9,True),
+      ('chip left',LOOSE[1],LOOSE[1],(84,212,160,296),4.,.80,13,-8,True),
+      ('chip right',LOOSE[2],LOOSE[2],(628,198,704,296),3.,.15,13,8,True)]
 # each piece its own layer; what's left stays put. (Paint is cut sharp, the soft shadow is shared out softly.)
 BASE=PRE.copy(); LAYER=[]
 def edge(h,w,k=5):   # 0 at the sides of a piece's box, so its shadow has no cut
@@ -55,7 +56,7 @@ def fields():
         else: o.append(spread(m,solid&~own,(a,b,c,d)))
     return o
 FIELD=fields()
-ROCKBOX=(80,60,710,300)
+ROCKBOX=(80,20,710,300)
 def bend(t):
     x0,y0,x1,y1=ROCKBOX; o=BASE[y0:y1,x0:x1].copy()
     for (n,m,_,(a,b,c,d),sec,ph,up,lean,smooth),f,l,(px,py) in zip(PART,FIELD,LAYER,MID):
@@ -65,6 +66,23 @@ def bend(t):
     return o.reshape((y1-y0)//2,2,(x1-x0)//2,2,4).mean((1,3))
 MID=[(np.nonzero(p[1])[1].mean(),np.nonzero(p[1])[0].mean()) for p in PART]
 clock('rocks')
+# ---- the lava in the shoulders: its cracks sink to a dark ember, a glow runs up through them and lights the stone beside them (the copper stays)
+LAVA=4.; _c=np.where(AL[...,None]>.05,BASE[...,:3]/np.maximum(BASE[...,3:],.05),0); _r=_c[...,0]; _b=_c[...,2]; _s=(_c.max(2)-_c.min(2))/np.maximum(_c.max(2),.02)
+HOT=np.clip((_r-.70)*5,0,1)*np.clip((_r-_b-.42)*5,0,1)*np.clip(_s*5-3.4,0,1)*(BASE[...,3]>.8)
+CRACK=[[(146,280),(164,276),(228,316),(222,352),(180,352),(146,300)],[(108,362),(134,362),(134,406),(104,406)]]; SHOULDER=[]
+for side in (0,1):
+    m=np.zeros_like(solid)
+    for p in CRACK: m|=poly(mir(p) if side else p)
+    h=HOT*m; ys,xs=np.nonzero(h>.2); a,b,c,d=(xs.min()-30)//2*2,(ys.min()-30)//2*2,(xs.max()+32)//2*2,(ys.max()+32)//2*2; z=np.s_[b:d,a:c]; h=nd.gaussian_filter(h[z],.7)
+    w=np.clip(nd.gaussian_filter(nd.binary_dilation(h>.2,iterations=17).astype(np.float32),4)*1.04-.02,0,1)*np.clip((Y[z]-263)/6,0,1)*BASE[z][...,3]   # (its light ends under the rock)
+    SHOULDER.append(((a,b,c,d),h,_c[z],w[...,None],Y[z]))
+def lava(side,k):
+    """Picture k of 32: colors times alpha. (0 is bright: what shows with Animation off. The right one runs .9 s ahead.)"""
+    _,h,col,w,y=SHOULDER[side]; s=k/32+.35+(.22 if side else 0); v=.5-.5*np.cos(T*s); at=457-((s+.12)%1)*252; band=np.exp(-((y-at)/21)**2)
+    heat=np.clip(.05+.5*v+.85*band,0,1.25)[...,None]; ember=col*np.array([.36,.13,.12]); on=np.clip(heat,0,1); H=h[...,None]
+    lit=ember+(np.clip(col*1.08+np.array([0,.07,.02]),0,1)-ember)*on+np.array([.25,.34,.24])*np.clip(heat-.72,0,1)*1.3; q=col*(1-H)+np.clip(lit,0,1)*H
+    near=nd.gaussian_filter(h*heat[...,0],4.5)[...,None]+nd.gaussian_filter(h*heat[...,0],12)[...,None]*1.5
+    return np.dstack([np.clip(q+near*np.array([1,.36,.06])*.95*(1-H),0,1)*w,w]).astype(np.float32)
 # ---- the gems: middle, radius, color of the glow, when each one lights (seconds)
 GEM=[((124,492),21,(1,.86,.25),(.6,6.9)),((123,576),21,(1,.45,.08),(3.4,9.9)),((582,692),23,(.62,.68,.95),(2.0,8.3)),((516,750),23,(.25,.6,1),(4.7,11.1)),((393,789),25,(1,.72,.15),(5.8,.0))]
 RISE,FALL=.45,1.15
@@ -112,6 +130,8 @@ FLASH={s:[(round(t/STEP)+d,i if d<3 else j,a) for t,i,j in q for d,a in ((0,.8),
 OLD=half(FULL).astype(np.float32)
 def frame(t):
     p=OLD.copy(); x0,y0,x1,y1=[v//2 for v in ROCKBOX]; p[y0:y1,x0:x1]=bend(t)
+    for side in (0,1):
+        l=half(lava(side,int(t/LAVA%1*32+1e-6))); a,b,c,d=[v//2 for v in SHOULDER[side][0]]; q=p[b:d,a:c]; q[:]=l+q*(1-l[...,3:])
     for (z,g),(_,_,_,ts) in zip(GLOW,GEM):
         v=lit(t,ts)
         if v: p[z][...,:3]+=g*v

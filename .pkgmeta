@@ -157,6 +157,30 @@ ignore:
   - Textures/ShamanMapRing.tga
   - Textures/ShamanMapSquare.tga
   - Textures/ShamanZonePanel.tga
+  - Textures/ShamanBarEndSD.tga
+  - Textures/ShamanBoltLeft3SD.tga
+  - Textures/ShamanBoltLeft4SD.tga
+  - Textures/ShamanBoltRight0SD.tga
+  - Textures/ShamanBoltRight1SD.tga
+  - Textures/ShamanBoltRight2SD.tga
+  - Textures/ShamanBoltRight3SD.tga
+  - Textures/ShamanCastBarSD.tga
+  - Textures/ShamanChipLeftSD.tga
+  - Textures/ShamanChipRightSD.tga
+  - Textures/ShamanChipTopSD.tga
+  - Textures/ShamanFrameSD.tga
+  - Textures/ShamanGem1SD.tga
+  - Textures/ShamanGem2SD.tga
+  - Textures/ShamanGem3SD.tga
+  - Textures/ShamanGem4SD.tga
+  - Textures/ShamanGem5SD.tga
+  - Textures/ShamanLittleSD.tga
+  - Textures/ShamanMapRingSD.tga
+  - Textures/ShamanMapSquareSD.tga
+  - Textures/ShamanRockLeftSD.tga
+  - Textures/ShamanRockRightSD.tga
+  - Textures/ShamanTargetSD.tga
+  - Textures/ShamanZonePanelSD.tga
   - Textures/WarlockBarEnd.tga
   - Textures/WarlockCastBar.tga
   - Textures/WarlockMapRing.tga
@@ -201,6 +225,14 @@ ignore:
   - Textures/RogueLittle.tga
   - Textures/RogueLittleHoles.tga
   - Textures/RogueLittleTiny.tga
+  - Textures/ShamanLavaLeft.tga
+  - Textures/ShamanLavaLeftSD.tga
+  - Textures/ShamanLavaLeftSmall.tga
+  - Textures/ShamanLavaLeftTiny.tga
+  - Textures/ShamanLavaRight.tga
+  - Textures/ShamanLavaRightSD.tga
+  - Textures/ShamanLavaRightSmall.tga
+  - Textures/ShamanLavaRightTiny.tga
   - Textures/ShamanLittle.tga
   - Textures/ShamanLittleHoles.tga
   - Textures/ShamanLittleTiny.tga

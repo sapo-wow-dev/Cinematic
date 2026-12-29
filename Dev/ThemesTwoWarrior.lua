@@ -179,19 +179,23 @@ PIECES.evoker = {
 			{ "fade", 9.28, 1.62, 0.95, 0.095 }, { "fade", 10.9, 0.18, 0.095, 0 } } },
 }
 PIECES.shaman = {
-	{ "ShamanRockLeft", { 5.47, -21.78, 25.79, 27.35 },
+	{ "ShamanLavaLeft", { 3.92, 4.94, 28.59, 27.97 },
+		{ 4, 0, { "flip", 0, 4 } } },
+	{ "ShamanLavaRight", { 74.77, 4.94, 28.9, 27.66 },
+		{ 4, 0, { "flip", 0, 4 } } },
+	{ "ShamanRockLeft", { 5.47, -26.45, 25.79, 32.01 },
 		{ 6, 0, { "flip", 0, 6 } } },
-	{ "ShamanRockRight", { 76.02, -21.78, 25.79, 27.35 },
+	{ "ShamanRockRight", { 76.02, -26.45, 25.79, 32.01 },
 		{ 6, 0, { "flip", 0, 6 } } },
-	{ "ShamanChipTop", { 21.8, -25.02, 11.81, 14.92 },
+	{ "ShamanChipTop", { 21.8, -24.87, 11.81, 14.92 },
 		{ 4, 1.4,
-			{ "move", 0, 2, 0, 1.709, "IN_OUT" }, { "move", 2, 2, 0, -1.709, "IN_OUT" }, { "turn", 0, 0.3, -0.544, 0, "OUT" }, { "turn", 0.3, 2, 10, 0, "IN_OUT" }, { "turn", 2.3, 1.7, -9.456, 0, "IN" } } },
-	{ "ShamanChipLeft", { 6.21, 1.21, 10.57, 9.32 },
+			{ "move", 0, 2, 0, 3.419, "IN_OUT" }, { "move", 2, 2, 0, -3.419, "IN_OUT" }, { "turn", 0, 0.3, -0.979, 0, "OUT" }, { "turn", 0.3, 2, 18, 0, "IN_OUT" }, { "turn", 2.3, 1.7, -17.021, 0, "IN" } } },
+	{ "ShamanChipLeft", { 6.21, 1.32, 10.57, 9.32 },
 		{ 4, 3.2,
-			{ "move", 0, 2, 0, 1.026, "IN_OUT" }, { "move", 2, 2, 0, -1.026, "IN_OUT" }, { "turn", 0, 0.3, 0.435, 0, "OUT" }, { "turn", 0.3, 2, -8, 0, "IN_OUT" }, { "turn", 2.3, 1.7, 7.565, 0, "IN" } } },
-	{ "ShamanChipRight", { 89.05, -1.47, 13.05, 12.12 },
+			{ "move", 0, 2, 0, 2.222, "IN_OUT" }, { "move", 2, 2, 0, -2.222, "IN_OUT" }, { "turn", 0, 0.3, 0.87, 0, "OUT" }, { "turn", 0.3, 2, -16, 0, "IN_OUT" }, { "turn", 2.3, 1.7, 15.13, 0, "IN" } } },
+	{ "ShamanChipRight", { 89.05, -1.36, 13.05, 12.12 },
 		{ 3, 0.45,
-			{ "move", 0, 1.5, 0, 1.026, "IN_OUT" }, { "move", 1.5, 1.5, 0, -1.026, "IN_OUT" }, { "turn", 0, 0.225, -0.435, 0, "OUT" }, { "turn", 0.225, 1.5, 8, 0, "IN_OUT" }, { "turn", 1.725, 1.275, -7.565, 0, "IN" } } },
+			{ "move", 0, 1.5, 0, 2.222, "IN_OUT" }, { "move", 1.5, 1.5, 0, -2.222, "IN_OUT" }, { "turn", 0, 0.225, -0.87, 0, "OUT" }, { "turn", 0.225, 1.5, 16, 0, "IN_OUT" }, { "turn", 1.725, 1.275, -15.13, 0, "IN" } } },
 	{ "ShamanGem1", { 3.92, 32.91, 16.16, 16.78 }, add = true, alpha = 0,
 		{ 12, 0,
 			{ "fade", 0.6, 0.45, 0, 1, "IN_OUT" }, { "fade", 1.05, 1.15, 1, 0, "IN_OUT" }, { "fade", 6.9, 0.45, 0, 1, "IN_OUT" }, { "fade", 7.35, 1.15, 1, 0, "IN_OUT" } } },
@@ -523,8 +527,9 @@ local HUNTER = {
 -- (Its name strip ends at the hammer.)
 local SHAMAN = {
 	aim = { art = { -7.38, 14.36, 224.64, 74.11 }, health = { 21.81, 34.91, 125.38, 18.24 }, power = { 22.58, 56.41, 124.42, 8.45 }, name = { 88.0, 119.0, 25.7 }, faceAt = { 178.1, 49.7 }, face = 27.77, level = { 203.2, 73.9 } },
-	key = "shaman", art = { -3.7, -27.07, 232.46, 138.29 }, holes = "ShamanHoles",
-	pictures = { { 600, "ShamanFrame", "" }, { 300, "ShamanFrameSmall", "Small" }, { 0, "ShamanFrameTiny", "Tiny" } },
+	key = "shaman", art = { -3.7, -27.07, 232.46, 138.29 }, holes = "ShamanHoles", sd = "ShamanFrameSD",
+	-- (The smaller file only while the frame is no wider than it: stretched, it was softer than the bar's ends, the user, 2026-12-29.)
+	pictures = { { 512, "ShamanFrame", "" }, { 256, "ShamanFrameSmall", "Small" }, { 0, "ShamanFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.69, 33.53, 120.74, 19.89 }, power = { 89.69, 55.13, 120.74, 9.94 },
 	name = { 153.5, 25.8, 87.4 }, level = { 28.9, 73.7 }, tile = { scale = 0.77, x = 1.1, y = -27.6 },
 }
@@ -606,8 +611,18 @@ local function Place(region, box)
 end
 
 -- The picture nearer its size on screen: the game draws a big one small by skipping pixels, and thin lines break up.
+-- (SD, the Class set's Theme Look: one coarse picture at any size, for a look that has one: Media/make_class_sd.py.)
+local coarse, drawn = false, {} -- (drawn: every frame made)
 local function Fit(f)
-	local look, wide = f.look, Honor.Dots(f) * f.look.art[3]
+	local look = f.look
+	if coarse and look.sd then
+		if f.picture == look.sd then return end
+		f.picture = look.sd
+		f.art:SetTexture(ns.TEXTURES .. look.sd)
+		for _, flame in ipairs(f.flames or {}) do flame:SetTexture(ns.TEXTURES .. flame.file .. "SD") end
+		return
+	end
+	local wide = Honor.Dots(f) * look.art[3]
 	for _, picture in ipairs(look.pictures) do
 		if wide > picture[1] then
 			if f.picture == picture[2] then return end
@@ -617,6 +632,13 @@ local function Fit(f)
 			return
 		end
 	end
+end
+
+function ns.ClassSD() return coarse end
+function ns.SetClassSD(on)
+	if on == coarse then return end
+	coarse = on
+	for _, f in ipairs(drawn) do Fit(f) end
 end
 
 -- A long name a little smaller, before it's cut with dots. (Only when your frame is brought up to date, never on a health
@@ -653,7 +675,7 @@ local function Bar(f, box, color, file)
 	bar.ground = bar:CreateTexture(nil, "ARTWORK", nil, 0)
 	bar.ground:SetPoint("TOPLEFT", fill, "TOPRIGHT")
 	bar.ground:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT")
-	bar.ground:SetColorTexture(0.075, 0.075, 0.08)
+	bar.ground:SetColorTexture(0, 0, 0, 0.5) -- (as the game's: the world shows through where it's empty, the user, 2026-12-29; measured, half its light)
 	bar.tip = bar:CreateTexture(nil, "ARTWORK", nil, 1)
 	bar.tip:SetWidth(1.2)
 	bar.tip:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
@@ -899,6 +921,7 @@ local function Draw(look, on, kind)
 	f.art:SetSnapToPixelGrid(false)
 	Place(f.art, look.art)
 	if look.moves then Burn(f, look.moves) end
+	drawn[#drawn + 1] = f
 	Fit(f)
 	f.face = f:CreateTexture(nil, "BACKGROUND", nil, 2)
 	f.face:SetSize(2 * look.face + 1, 2 * look.face + 1)
@@ -1071,7 +1094,7 @@ local function Flip(look)
 	local file, at = look.holes:gsub("Holes$", "Target"), look.faceAt or { 54, 49 }
 	local aim = look.aim
 	return {
-		key = look.key, art = aim.art, holes = file .. "Holes", pictures = { { 300, file .. "Small", "Small" }, { 0, file .. "Tiny", "Tiny" } },
+		key = look.key, art = aim.art, holes = file .. "Holes", sd = look.sd and file .. "SD", pictures = { { look.pictures[2][1], file .. "Small", "Small" }, { 0, file .. "Tiny", "Tiny" } },
 		face = aim.face or look.face, faceAt = aim.faceAt or { WIDE - at[1], at[2] }, health = aim.health, power = aim.power,
 		name = { aim.name[1], aim.name[3] or look.name[2], aim.name[2] }, level = aim.level or { WIDE - look.level[1], look.level[2] },
 	}
@@ -1093,7 +1116,7 @@ local function Wanted(kind) return not wants or wants[PART[kind] or kind] and tr
 local function Little(look)
 	local file = (look.creature and "Creature" or look.holes:gsub("Holes$", "")) .. "Little"
 	return {
-		key = look.key, creature = look.creature, art = { -8, -5, 136, 60 }, holes = file .. "Holes", pictures = { { 128, file, "" }, { 0, file .. "Tiny", "" } },
+		key = look.key, creature = look.creature, art = { -8, -5, 136, 60 }, holes = file .. "Holes", sd = look.sd and file .. "SD", pictures = { { 128, file, "" }, { 0, file .. "Tiny", "" } },
 		face = 17.4, faceAt = { 23.5, 23.5 }, health = { 42.6, 18.6, 75.5, 11.4 }, power = { 37.8, 30.7, 80.3, 7.1 },
 		name = { 82, 11.2, 68 }, sizes = { 9, 8, 7 },
 	}

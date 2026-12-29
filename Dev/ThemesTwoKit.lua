@@ -20,7 +20,7 @@ local LOOKS = {
 	priest = { ring = { -118.1, -117.9, 235.9, 237.4 }, square = { -118.9, -118.6, 237.7, 238.7 }, zone = { 182.8, 27.1 }, cast = { -117.3, -13.3, 234.4, 42.9, 16.1 }, bar = { 135, 78.4, 1 } },
 	demonhunter = { ring = { -122.1, -127.9, 239.9, 253.7 }, square = { -134.8, -128.5, 255.5, 254.3 }, zone = { 175.7, 27.1 }, cast = { -123.7, -14.3, 247.4, 44, 16.1 }, bar = { 109.5, 124.8, 10.3, 7.6 } },
 	evoker = { ring = { -121.2, -118.2, 242.1, 241.2 }, square = { -122.3, -120.4, 244.6, 244.6 }, zone = { 190.3, 33.1 }, cast = { -125, -18.4, 250.7, 48.3, 16.1 }, bar = { 156.4, 111.6, 4.8 } },
-	shaman = { ring = { -120.6, -120.4, 245.2, 247.1 }, square = { -127.0, -127.9, 254.3, 257.4 }, zone = { 183.1, 30.6 }, cast = { -115, -16.1, 230, 47.8, 16.1 }, bar = { 167.3, 135.9, 21.4 } },
+	shaman = { ring = { -120.6, -120.4, 245.2, 247.1 }, square = { -127.0, -127.9, 254.3, 257.4 }, zone = { 183.1, 30.6 }, cast = { -115, -16.1, 230, 47.8, 16.1 }, bar = { 90.5, 99.8, 6.9, 6.7 }, sd = true },
 	warlock = { ring = { -120.3, -120.1, 239.9, 243.7 }, square = { -121.1, -128.9, 244.6, 253.3 }, zone = { 179.7, 27.1 }, cast = { -122.4, -13.3, 245.1, 43.2, 16.1 }, bar = { 125.7, 134.3, 9.9 } },
 	hunter = { ring = { -121.8, -118.2, 239.9, 240.2 }, square = { -126.0, -121.7, 246.8, 245.2 }, zone = { 179.1, 29.3 }, cast = { -126.3, -18.7, 252.5, 51.6, 16.1 }, bar = { 146.2, 122.5, 5.1 } },
 	deathknight = { ring = { -120.9, -120.1, 241.5, 248.4 }, square = { -122.0, -121.4, 244.0, 250.8 }, zone = { 184.7, 32.1 }, cast = { -114.8, -15.3, 229.8, 52.7, 16.1 }, bar = { 161.8, 95.3, 1.6 } },
@@ -97,6 +97,8 @@ local function Shift(frame, dx, dy)
 end
 
 local function File(look) return ART .. (FILES[look.key] or look.key:gsub("^%l", string.upper)) end
+-- (sd: it has coarse pictures too, for the Class set's Theme Look: Media/make_class_sd.py.)
+local function Art(look, part) return File(look) .. part .. (look.sd and ns.ClassSD() and "SD" or "") end
 local function Hook(frame, method, again)
 	if frame and type(frame[method]) == "function" then hooksecurefunc(frame, method, again) end
 end
@@ -160,7 +162,7 @@ local function Ring(look)
 	if not look then return Shift(coords, 0, 0) end
 	local box, wide = ring.square and look.square or look.ring, _G.Minimap:GetWidth()
 	local k = ring.square and Plain(wide) and wide > 0 and wide / MAP or 1 -- (another addon's square map can be any size)
-	ring:SetTexture(File(look) .. (ring.square and "MapSquare" or "MapRing"))
+	ring:SetTexture(Art(look, ring.square and "MapSquare" or "MapRing"))
 	ring:SetSize(box[3] * k, box[4] * k)
 	ring:ClearAllPoints()
 	ring:SetPoint("TOPLEFT", _G.Minimap, "CENTER", box[1] * k, -box[2] * k)
@@ -186,7 +188,7 @@ local function Zone(look)
 	Veil(button.AddTexture, panel.on)
 	local out, down, inset = 0, 0, 0
 	if look then
-		panel:SetTexture(File(look) .. "ZonePanel")
+		panel:SetTexture(Art(look, "ZonePanel"))
 		panel:SetSize(look.zone[1], look.zone[2])
 		out, down, inset = look.zone[1] / 2 - button:GetWidth() / 2 + 1, DOWN, look.inset or 0
 	end
@@ -250,7 +252,7 @@ local function Cast(look)
 	end
 	if not look then return end
 	local box = look.cast
-	frame:SetTexture(File(look) .. "CastBar")
+	frame:SetTexture(Art(look, "CastBar"))
 	frame:SetSize(box[3], box[4])
 	frame:ClearAllPoints()
 	frame:SetPoint("TOPLEFT", bar, "CENTER", box[1], -box[2])
@@ -292,7 +294,7 @@ local function Ends(look)
 	Veil(host.EndCaps.LeftEndCap.Texture, ends.on)
 	Veil(host.EndCaps.RightEndCap.Texture, ends.on)
 	if not look then return end
-	local box, file = look.bar, File(look) .. "BarEnd"
+	local box, file = look.bar, Art(look, "BarEnd")
 	ends:SetFrameLevel(host:GetFrameLevel() + (box[4] and 1 or 0))
 	ends:SetScale(host.EndCaps:GetEffectiveScale() / ends:GetParent():GetEffectiveScale())
 	ends:SetAlpha(host.EndCaps:GetAlpha())
@@ -352,7 +354,7 @@ function Kit.Wear(on, key, only)
 	Now()
 end
 for key, look in pairs(LOOKS) do look.key = key end
-Kit.LOOKS, Kit.File = LOOKS, File
+Kit.LOOKS, Kit.File, Kit.Art = LOOKS, File, Art
 Kit.MapTaken, Kit.CastTaken = MapTaken, CastTaken -- (why it would be left alone, by the settings now: the builder page)
 -- What a test reads: the look on, its parts (.on), why one is left alone, what's moved.
 function Kit.State() return want, parts, why, spots end

@@ -230,7 +230,8 @@ K.Picker = Picker
 -- One segment bar: a dark well, the picked one raised.
 local WELL, PICKED = { 0.06, 0.06, 0.07 }, { 0.23, 0.23, 0.25 }
 local CLEAR = { 0, 0, 0, 0 }
-local function Segments(parent, onPick)
+-- (pad: what's round a word in its button, 24 unless a short row wants less.)
+local function Segments(parent, onPick, pad)
 	local bar = CreateFrame("Frame", nil, parent)
 	bar:SetHeight(26)
 	ns.RoundBox(bar, WELL, WELL, 7)
@@ -256,7 +257,7 @@ local function Segments(parent, onPick)
 			b.value = option[1]
 			b.on = Same(option[1], value) and value ~= nil
 			b.words:SetText(option[2])
-			b:SetWidth(b.words:GetStringWidth() + 24)
+			b:SetWidth(b.words:GetStringWidth() + (pad or 24))
 			b:ClearAllPoints()
 			b:SetPoint("LEFT", x, 0)
 			x = x + b:GetWidth() + 2

@@ -339,6 +339,21 @@ if P.sets then
 	page.moves:Click()
 	Check("Class: Animation off", db.styleClassMoves == false)
 	Undone("Class: Animation", on)
+	-- Theme Look, by its own buttons: written, drawn at once in the picture, one Undo; grey for a class with no SD pictures.
+	db.styleClassTheme = "shaman"
+	P.Draw()
+	local shaman, look = Now(), page.quality.pick
+	Same("Class: Theme Look, three picks", #look.buttons, 3)
+	Check("Class: Theme Look on Auto, not grey", look.buttons[1].on and not look.buttons[2].on and page.quality:GetAlpha() == 1)
+	look.buttons[3]:Click()
+	Check("Class: SD picked", db.styleClassLook == "SD" and look.buttons[3].on and not look.buttons[1].on and ns.ClassSD() == true)
+	Undone("Class: Theme Look", shaman)
+	Check("Class: and its pictures back", ns.ClassSD() == false and look.buttons[1].on)
+	db.styleClassTheme = "mage"
+	P.Draw()
+	Check("Class: no SD pictures, Theme Look grey", page.quality:GetAlpha() < 1)
+	db.styleClassTheme = "auto"
+	P.Draw()
 	Same("Class: Auto first, then all 13", #S.tiles, 14)
 	Check("Class: Auto is first", S.tiles[1].key == "auto" and S.tiles[1]:IsShown())
 	S.tiles[3]:Click()
