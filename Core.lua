@@ -7803,8 +7803,10 @@ local function OnUpdate(_, elapsed)
 			end
 		end
 		-- (In a fight: the watch's look first, so what its next one compares with
-		-- is what this pass draws. fightSeen: it did.)
-		pass.fightSeen = fight and fadeOn and not immersive and not passOld and ns.FramesWatch
+		-- is what this pass draws. fightSeen: it did. Not while a frame still fades:
+		-- those passes come one after the other, and the old timer, half a second,
+		-- brings the one that looks once they're done: B296.)
+		pass.fightSeen = ns.framesSettled and fight and fadeOn and not immersive and not passOld and ns.FramesWatch
 			and GetTime() >= pass.shortTill and not (ns.perfOld and ns.perfOld.fightWatch) or false
 		if pass.fightSeen and pass.watchAt ~= GetTime() + pass.fightSettledWait then
 			ns.framesFightShort = true

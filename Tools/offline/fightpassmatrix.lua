@@ -160,6 +160,7 @@ local CHANGE = {
 	{ "bags", function() wow.Fire("BAG_UPDATE_DELAYED") end },
 	{ "quests", function() wow.Fire("QUEST_LOG_UPDATE") end },
 	{ "maxhealth", function() wow.Fire("UNIT_MAXHEALTH", "player") end },
+	{ "newframe", function() ns.managedVersion = ns.managedVersion + 1 end }, -- (the scan found an addon's frame, or let one go: B297)
 }
 local names = {}
 for i, each in ipairs(CHANGE) do names[i] = each[1] CHANGE[each[1]] = each[2] end
@@ -216,6 +217,45 @@ Matrix.Run({
 	end,
 	pins = { { "", "down, in time" } },
 })
+
+-- Your power bar under a hidden row, set back up by the game with no event (B298).
+do
+	local display, power, level = CreateFrame("Frame"), CreateFrame("Frame"), 1
+	power.GetParent = function() return display end
+	power.SetAlpha = function(_, a) level = a end
+	power.GetAlpha = function() return level end
+	display.PowerBar = power
+	local was = rawget(_G, "PersonalResourceDisplayFrame")
+	rawset(_G, "PersonalResourceDisplayFrame", display)
+	local row = Entry("CinematicPersonalPowerTest", "prdpower")
+	db.prdOn = true
+	for _, list in ipairs({ "cineShow", "combatShow", "groupShow", "worldShow", "instanceShow", "cityShow" }) do
+		db[list].prdpower = false
+	end
+	ns.managed[#ns.managed + 1] = row
+	ns.managedVersion = ns.managedVersion + 1
+	Matrix.Run({
+		name = "fight-powerbar",
+		fixed = { client = client },
+		dims = { { "after", { "soon", "late" } } },
+		cell = function(c)
+			Reset()
+			ns.framesWake = "test"
+			Run(4)
+			local down = level
+			Sync()
+			Run(c.after == "soon" and 0.05 or 0.4)
+			level = 1
+			local at = now
+			while level > 0.01 and now - at < 7 do Step1() end
+			return (down < 0.01 and "down, " or "never down, ") .. (now - at <= 0.6 and "in time" or "late")
+		end,
+		pins = { { "", "down, in time" } },
+	})
+	ns.managed[#ns.managed] = nil
+	ns.managedVersion = ns.managedVersion + 1
+	rawset(_G, "PersonalResourceDisplayFrame", was)
+end
 
 -- A swing bar shown only while in use: how soon after your first swing it is
 -- up, and how long after the last it is gone (swingHideAfter, 5 s), with
@@ -292,6 +332,35 @@ if ns.FRAMES_SOFT_WAKE and ns.framesFightShort ~= nil then
 	ns.managedVersion = ns.managedVersion + 1
 	n = Count()
 	Check(n <= 3, ("...without it again: %d"):format(n))
+	-- (Whole passes while a frame still fades, a raid's worth of tiles: no look on top of each, B296.)
+	do
+		local tiles, before = {}, #ns.managed
+		for i = 1, 40 do
+			tiles[i] = Entry("FightPassTile" .. i, "raidplayers")
+			ns.managed[#ns.managed + 1] = tiles[i]
+		end
+		ns.managedVersion = ns.managedVersion + 1
+		Reset()
+		ns.framesWake = "test"
+		Run(4)
+		local looks, watch = 0, ns.FramesWatch
+		ns.FramesWatch = function(...) looks = looks + 1 return watch(...) end
+		local from, clock = passes, os.clock()
+		for _ = 1, 100 do
+			for i = 1, 40 do tiles[i].alpha = 1 end
+			ns.framesSettled, ns.framesFadeOnly = false, false
+			ns.framesWake = "test"
+			Step1()
+		end
+		clock = os.clock() - clock
+		local ran = passes - from
+		print(("NOTE a raid's 40 tiles fading: %d whole passes, %d looks, %.2f ms a pass"):format(ran, looks, clock * 1000 / math.max(ran, 1)))
+		Check(ran >= 40 and looks <= 3, ("...while a raid's tiles fade: %d looks in %d whole passes"):format(looks, ran))
+		ns.FramesWatch = watch
+		for i = #ns.managed, before + 1, -1 do ns.managed[i] = nil end
+		ns.managedVersion = ns.managedVersion + 1
+		Run(4)
+	end
 	-- (Your frame hidden on the game's secret curve: drawn as often as the passes did.)
 	local draw, looks, watch, reset = ns.DrawSecretCurve, 0, ns.FramesWatch, Reset
 	ns.DrawSecretCurve = function() curves = curves + 1 end

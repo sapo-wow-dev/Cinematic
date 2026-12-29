@@ -17906,6 +17906,8 @@ function tickTables.FightLook(now)
 		wake = wake or "the mana bar"
 	end
 	if Word("gamepad", ns.IsGamePadOn() and true or false) then wake = wake or "gamepad mode" end
+	-- (A frame found or let go since: another addon's, first seen by the scan, stayed up till the timer. B297.)
+	if Word("frames", ns.managedVersion) then wake = wake or "a frame found" end
 	if Word("debuff held", debuffHeld and true or false) then wake = wake or "a debuff's hold" end
 	if ns.PageOn("handleCooldowns") then
 		if ns.db.cooldownWhileRecharging and Word("essential", AnyCooldownRecharging(now, "essential")) then
@@ -17921,6 +17923,9 @@ function tickTables.FightLook(now)
 		or Word("target enemy", target and ns.IsEnemyUnit("target") and true or false) then
 		wake = wake or "your target"
 	end
+	-- (The power and mana bars drawn at their rows' levels again, as the pass does: the game showing one
+	-- brought it back up till the timer. B298.)
+	personalPower.AfterFade(not personalPower.displayOn)
 	ns.framesFightShort = short
 	return wake
 end
