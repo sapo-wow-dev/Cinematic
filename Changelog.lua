@@ -11,6 +11,13 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-29", page = "Range Vision", title = "Range Vision: a look for each icon",
+		text = "Pick one spell icon, a few or all of them, and change their size, border and spacing together. " ..
+			"Positions are in pixels now, and icons sit closer together." },
+	{ date = "2026-12-29", title = "Small changes to know about",
+		text = "Name Style's sizes are real pixels now, so a number may read differently; your names look the same. " ..
+			"Saved rules may read longer, like combat or calm, and work as before. " ..
+			"If Buff running out is on, WoW Forever battlegrounds now show your weapon enchants too." },
 	{ date = "2026-12-29", title = "Undo on every settings page",
 		text = "Changed something you didn't mean to? Click the new arrow at the top of the page, or press Ctrl+Z, to take back your last edit." },
 	{ date = "2026-12-28", title = "Small changes in this update",

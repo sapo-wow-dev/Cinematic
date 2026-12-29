@@ -12245,8 +12245,6 @@ L["Why Is It Hidden?"] = "Perché è nascosto?"
 
 -- Options.lua
 L["Search this page, add it to your favorites, or reset it."] = "Cerca in questa pagina, aggiungila ai preferiti, o ripristinala."
-L["Move Better Blizz Plates' quest icons"] = "Sposta le icone di Better Blizz Plates"
-L["Moves its quest icons beside the name when only the name shows."] = "Sposta le sue icone delle missioni accanto al nome quando si vede solo il nome."
 L["Within melee"] = "Entro la mischia"
 L["Past melee"] = "Oltre la mischia"
 L["Within %d yd"] = "Entro %d m"
@@ -12525,9 +12523,6 @@ L["How far over or under the nameplate it plays."] = "Quanto sopra o sotto la ba
 L["Dialogue is off on Quest Vision's page: the game's windows show."] = "Dialogo è disattivato nella pagina di Quest Vision: appaiono le finestre del gioco."
 L["The quest item button is off on Quest Vision's page."] = "Il pulsante dell'oggetto della missione è disattivato nella pagina di Quest Vision."
 
--- Support/BetterBlizzPlates.lua
-L["Better Blizz Plates' additions fade in CineMode with their nameplates, and its quest icons go beside the name when only the name shows."] = "Le aggiunte di Better Blizz Plates si dissolvono in CineMode con le loro barre dei nomi, e le sue icone delle missioni vanno accanto al nome quando si vede solo il nome."
-
 -- Support/EllesmereUI.lua
 L["EllesmereUI's addon buttons menu is open"] = "Il menu dei pulsanti degli addon di EllesmereUI è aperto"
 
@@ -12619,7 +12614,6 @@ L["Show within (yd)"] = "Mostra entro (m)"
 L["Farther ones fade out in CineMode. Your target, pet and group keep to their own rows."] = "Quelle più lontane si dissolvono in CineMode. Bersaglio, famiglio e gruppo seguono le proprie righe."
 L["Not respected"] = "Non rispettata"
 L["Off in game"] = "Disattivata nel gioco"
-L["Render distance"] = "Distanza di rendering"
 L["This is the game's own setting, for this character. Reset page puts yours back."] = "È un'impostazione del gioco, per questo personaggio. Ripristina pagina rimette la tua."
 L["Same as Parts"] = "Come Parti"
 L["Gives these nameplates their own parts instead of the ones under Parts."] = "Dà a queste barre dei nomi parti proprie invece di quelle in Parti."
@@ -12967,10 +12961,6 @@ L["Back to the spell's own range."] = "Torna alla portata propria dell'incantesi
 L["Attacks"] = "Attacchi"
 L["The ones you picked"] = "Quelli che hai scelto"
 L["Out of range color"] = "Colore fuori portata"
-L["On the portrait"] = "Sul ritratto"
-L["On the bar"] = "Sulla barra"
-L["Or drag it in the picture above."] = "O trascinalo nell'immagine sopra."
-L["Red out of range"] = "Rosso fuori portata"
 L["The icon turns red while your target is out of range, as your action bars' do."] = "L'icona diventa rossa mentre il tuo bersaglio è fuori portata, come sulle barre delle azioni."
 L["The spell's cooldown on the icon."] = "Il tempo di recupero dell'incantesimo sull'icona."
 L["%s, from your talents"] = "%s, dai tuoi talenti"
@@ -13227,7 +13217,6 @@ L["Critters"] = "Animaletti"
 L["Enemies, any distance"] = "Nemici, qualsiasi distanza"
 L["Its nameplate already has the name in it."] = "La sua barra del nome contiene già il nome."
 L["Nearby enemies"] = "Nemici vicini"
-L["Render: %s"] = "Rendering: %s"
 L["Service"] = "Servizio"
 
 -- UI/Why.lua
@@ -13353,7 +13342,6 @@ L["XP left to level"] = "PE mancanti al livello"
 -- UI/ShowPages.lua
 L["A long buff shows again when it's about to end, until you recast it."] = "Un effetto benefico lungo riappare quando sta per finire, finché non lo rilanci."
 L["Buff running out"] = "Effetto benefico in scadenza"
-L["Only buffs longer than a minute that last at least twice this long."] = "Solo effetti benefici di oltre un minuto che durano almeno il doppio di questo tempo."
 L["Under %s"] = "Sotto %s"
 L["When under"] = "Quando manca meno di"
 
@@ -13436,10 +13424,6 @@ L["Daylight Polestar"] = "Daylight Polestar"
 L["When you turn"] = "Quando ti giri"
 L["The view stays where you put it until you turn with a key, then swings back behind you as you set off."] = "La visuale resta dove l'hai messa finché non ti giri con un tasto, poi torna dietro di te quando riparti."
 
--- UI/ShowHeads.lua
-L["Hide Blizzard's player names"] = "Nascondi i nomi di Blizzard"
-L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] = "In CineMode, i giocatori amici senza una barra del nome non mostrano alcun nome. Il gioco concede solo circa 40 barre dei nomi alla volta."
-
 -- UI/SettingsPage.lua
 L["Bars centered, menus in a corner, and no buffs or minimap in fights."] = "Barre al centro, menu in un angolo, e niente effetti benefici o minimappa in combattimento."
 
@@ -13457,3 +13441,107 @@ L["its glowing pictures of your damage over time spells on your target"] = "le s
 -- What's new (Changelog.lua), 2026-12-28
 L["Small changes in this update"] = "Piccole modifiche in questo aggiornamento"
 L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "Il pulsante Ricarica sullo schermo e Nascondi il testo di combattimento fuori dal combattimento non ci sono più; il tasto di ricaricamento resta e le tue finestre si riaprono ancora. Con Segui le svolte, una visuale trascinata con il mouse ora resta finché non giri con un tasto."
+
+-- FrameGuess.lua
+L["The row you picked"] = "La riga che hai scelto"
+L["Covers the game's %s"] = "Copre %s del gioco"
+L["Its name has \"%s\""] = "Il suo nome contiene \"%s\""
+L["No clue which row"] = "Nessun indizio su quale riga"
+L["Named like a window"] = "Ha un nome da finestra"
+L["Part of %s"] = "Parte di %s"
+L["Inside the game's %s"] = "Dentro %s del gioco"
+L["Not seen on screen yet"] = "Non ancora visto sullo schermo"
+L["Not named after its addon"] = "Il nome non richiama il suo addon"
+
+-- Options.lua
+L["Undo %s"] = "Annulla %s"
+L["Redo %s"] = "Ripeti %s"
+L["Move Better Blizz Plates' icons"] = "Sposta le icone di Better Blizz Plates"
+L["Moves its quest, target and friend icons beside the name when only the name shows."] = "Sposta le sue icone di missioni, bersaglio e amici accanto al nome quando si vede solo il nome."
+
+-- Plates/NamePage.lua
+L["Blizzard's names"] = "Nomi di Blizzard"
+L["No nameplate"] = "Senza barra del nome"
+L["Crowd"] = "Folla"
+L["%d yd away"] = "a %d m"
+L["%d px min"] = "%d px min"
+L["%d px max"] = "%d px max"
+
+-- Support/BetterBlizzPlates.lua
+L["Better Blizz Plates' additions fade in CineMode with their nameplates, and its quest, target and friend icons go beside the name when only the name shows."] = "Le aggiunte di Better Blizz Plates si dissolvono in CineMode con le loro barre dei nomi, e le sue icone di missioni, bersaglio e amici vanno accanto al nome quando si vede solo il nome."
+
+-- Support/DaylightUI.lua
+L["its list of your healers' mana"] = "il suo elenco del mana dei tuoi guaritori"
+L["its boss warnings at the top of the screen"] = "i suoi avvisi dei boss in cima allo schermo"
+L["its timeline of what a boss does next"] = "la sua sequenza temporale di ciò che il boss farà dopo"
+
+-- Support/FlareUI.lua
+L["its bar with the time, your bags, gold and more"] = "la sua barra con l'ora, le tue borse, l'oro e altro"
+
+-- UI/AddonsPage.lua
+L["1 frame gone"] = "1 riquadro scomparso"
+L["%d frames gone"] = "%d riquadri scomparsi"
+L["%d new"] = "%d nuovi"
+L["The row it fades with"] = "La riga con cui si dissolve"
+L["Not sure"] = "Incerti"
+L["Since version %s"] = "Dalla versione %s"
+L["New since its update"] = "Nuovi dal suo aggiornamento"
+L["Likely windows and parts · %d"] = "Probabili finestre e parti · %d"
+
+-- UI/BuffEnding.lua
+L["Main hand"] = "Mano primaria"
+L["Off hand"] = "Mano secondaria"
+
+-- UI/GridRows.lua
+L["\"%s\" is the fight alone, the dropdowns' has the Calm Timer too"] = "\"%s\" è solo il combattimento, quello dei menu a tendina include anche il Timer di calma"
+L["\"%s\" counts in fights too, the dropdowns' doesn't"] = "\"%s\" vale anche in combattimento, quello dei menu a tendina no"
+L["\"%s\" counts on flight paths too, the dropdowns' doesn't"] = "\"%s\" vale anche sulle rotte di volo, quello dei menu a tendina no"
+
+-- UI/ShowHeads.lua
+L["Enemies within %d yd"] = "Nemici entro %d m"
+L["Nameplate range"] = "Distanza barre dei nomi"
+L["Off: in CineMode, only those with a nameplate have a name. The game only gives out about 40 nameplates at once."] = "Disattivato: in CineMode ha un nome solo chi ha una barra del nome. Il gioco concede solo circa 40 barre dei nomi alla volta."
+L["Enemy players who aren't flagged for PvP never have a nameplate."] = "I giocatori nemici senza PvP attivo non hanno mai una barra del nome."
+L["Blizzard's names in CineMode"] = "Nomi di Blizzard in CineMode"
+
+-- UI/ShowPages.lua
+L["A buff's name, or its spell ID."] = "Il nome di un effetto benefico, o l'ID del suo incantesimo."
+L["This buff's own time."] = "Il tempo proprio di questo effetto benefico."
+L["When missing"] = "Quando manca"
+L["Its icon shows gray while you don't have it."] = "La sua icona appare grigia finché non ce l'hai."
+L["Or"] = "Oppure"
+L["Any one of these is enough."] = "Ne basta uno qualsiasi."
+L["The gray icon."] = "L'icona grigia."
+L["Last used"] = "Ultimo usato"
+L["Not in fights, PvP matches or Mythic+."] = "Non in combattimento, nelle partite PvP o nelle Mitica+."
+L["In battlegrounds, only what's on your weapons."] = "Nei campi di battaglia, solo ciò che è sulle tue armi."
+L["A buff has to last at least twice this long to count."] = "Un effetto benefico conta solo se dura almeno il doppio di questo tempo."
+L["Lasting at least"] = "Durata minima"
+L["Only my list"] = "Solo la mia lista"
+L["A buff's full time, not what's left of it."] = "La durata totale di un effetto benefico, non quella rimasta."
+L["Shows them in fights too."] = "Li mostra anche in combattimento."
+L["These count however short they are."] = "Questi contano per quanto brevi siano."
+L["These never count."] = "Questi non contano mai."
+
+-- UI/Why.lua
+L["A buff you asked for is missing"] = "Manca un effetto benefico che hai chiesto"
+
+-- Visions/RangePage.lua
+L["Leave it out"] = "Escludi"
+L["Pick it too"] = "Scegli anche questo"
+L["%d icons"] = "%d icone"
+L["%d picked"] = "%d scelti"
+L["One icon at a time can have this look."] = "Solo un'icona alla volta può avere questo aspetto."
+L["A line in its range color."] = "Una linea nel suo colore di portata."
+L["A soft dark shape behind it."] = "Una forma scura e sfumata dietro."
+L["Red when far"] = "Rosso se lontano"
+L["Flash in range"] = "Lampo in portata"
+L["The icon glows for a moment as your target comes into range."] = "L'icona si illumina per un attimo quando il tuo bersaglio entra in portata."
+L["Background opacity"] = "Opacità dello sfondo"
+L["Every out of range color you haven't picked yourself."] = "Ogni colore fuori portata che non hai scelto tu."
+L["On it"] = "Sovrapposto"
+L["On the health bar, or on the target frame's portrait."] = "Sulla barra della salute, o sul ritratto del riquadro del bersaglio."
+L["Drag it in the picture too."] = "Puoi anche trascinarlo nell'immagine."
+L["One pixel less, ten with Shift."] = "Un pixel in meno, dieci con Maiusc."
+L["One pixel more, ten with Shift."] = "Un pixel in più, dieci con Maiusc."
+L["Space between two icons."] = "Spazio tra due icone."
