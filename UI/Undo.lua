@@ -140,6 +140,7 @@ end
 -- press since the last look; the next step's name.)
 local page, pressed, clicked, nextName
 local added = 0 -- (steps added since the last compare)
+local lost -- (a deleted group's keys, unbound as it went: [action] = its keys; the next step's, ns.EditForgets)
 -- The page on screen: its English name (Options.lua), nil when none is.
 function ns.EditsPage() return ns.UndoPageShown and ns.UndoPageShown() or nil end
 
@@ -243,7 +244,8 @@ local function Look(now)
 	end
 	local list, mine = Changes(), added
 	local on, at, name, press = page, pressed, nextName, clicked
-	added, nextName, clicked = 0, nil, false
+	local keys = lost
+	added, nextName, clicked, lost = 0, nil, false, nil
 	local did = acted or mine > 0 or name ~= nil
 	acted = false
 	if drop or not did or (ns.StyleDemoRunning and ns.StyleDemoRunning()) then
@@ -270,6 +272,7 @@ local function Look(now)
 				step.more[#step.more + 1] = change
 			end
 		end
+		step.keys = keys
 		return Notify(step)
 	end
 	if not list then return end
@@ -277,7 +280,7 @@ local function Look(now)
 	if not label and not name then
 		label = ns.SettingNameOf and ns.SettingNameOf(list[1].key)
 	end
-	Notify(Push({ desc = name or label, page = on or ns.EditsPage(), changes = {}, more = list,
+	Notify(Push({ desc = name or label, page = on or ns.EditsPage(), changes = {}, more = list, keys = keys,
 		at = frame and not name and { frame = frame, name = label } or nil }))
 end
 function LookNow() Look() end
@@ -363,11 +366,33 @@ local function Newer(from, step, key, sub)
 	return false
 end
 
+-- A deleted group's keys, bound again as it comes back (one bound to something else since stays that), unbound as it goes again.
+-- false: they can't be now, in a fight.
+local function PutLost(keys, back)
+	local wrong
+	for action, list in pairs(keys) do
+		if not Equal({ GetBindingKey(action) }, back and list or {}) then wrong = true end
+	end
+	if not wrong then return true end
+	if InCombatLockdown() then
+		ns.Print(L["keybinds can't be changed in combat"])
+		return false
+	end
+	for action, list in pairs(keys) do
+		for _, key in ipairs({ GetBindingKey(action) }) do SetBinding(key) end
+		for _, key in ipairs(back and list or {}) do
+			if (GetBindingAction(key) or "") == "" then SetBinding(key, action) end
+		end
+	end
+	SaveBindings(GetCurrentBindingSet())
+	return true
+end
 local function Replay(step, which, from)
 	if step.undo then
 		local run = which == "before" and step.undo or step.redo
 		return run() ~= false
 	end
+	if step.keys and not PutLost(step.keys, which == "before") then return false end
 	local db, count = ns.GetDB(), #step.changes
 	local first, last, by = 1, count, 1
 	if which == "before" then first, last, by = count, 1, -1 end
@@ -468,6 +493,16 @@ function ns.EditsPartOf(fn)
 	local got = fn()
 	if snap then Changes() end
 	return got
+end
+
+-- An action about to lose its keys with what's deleted (a Mouseover group): they go with the step that deletes it.
+-- Cost: one GetBindingKey a group deleted on a settings page.
+function ns.EditForgets(action)
+	if not snap then return end
+	local keys = { GetBindingKey(action) }
+	if #keys == 0 then return end
+	lost = lost or {}
+	lost[action] = keys
 end
 
 -- fn() binds or clears a key of these actions: a step that puts their keys back. after(): what shows them drawn again.

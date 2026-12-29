@@ -5330,6 +5330,7 @@ do
 	function ns.ForgetHoverKey(group)
 		if not (group and group.keyId) then return end
 		local key = "h" .. tostring(group.keyId)
+		if ns.EditForgets then ns.EditForgets(ns.HoverKeyAction(group)) end -- (Undo binds them again: B314)
 		if not InCombatLockdown() then
 			UnbindHoverId(group.keyId)
 		else
