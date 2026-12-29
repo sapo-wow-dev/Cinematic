@@ -1400,6 +1400,12 @@ end
 local frame = CreateFrame("Frame", "CinematicRangeHint", UIParent)
 frame:SetSize(140, 40)
 frame:SetFrameStrata("LOW")
+-- (The saved spot itself: the frame's middle, or left of it by rangeHintNudge, Place. The mark, the icons beside it and the
+-- looks stand on it: on the frame's middle, a kept row's looks sat 20 px right of where they were, B313.)
+local spot = CreateFrame("Frame", nil, frame)
+spot:SetSize(1, 1)
+spot:SetPoint("CENTER")
+ns.RangeHintSpotFrame = spot
 local mark = CreateFrame("Frame", nil, frame)
 mark:SetPoint("CENTER")
 mark:SetSize(140, 40)
@@ -1428,6 +1434,8 @@ local function Place()
 	placedAt[1], placedAt[2], placedAt[3], placedAt[4], placedAt[5], placedAt[6] = x, y, w, h, l, b
 	frame:ClearAllPoints()
 	frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", l + x * w + nudge, b + y * h)
+	spot:ClearAllPoints()
+	spot:SetPoint("CENTER", frame, "CENTER", -nudge, 0)
 end
 
 -- The page's Left / right and Up / down (Visions/RangePage.lua): the same saved
@@ -1720,7 +1728,7 @@ local markY, markScale, markAlpha = 0, 1, 0
 local markX = 0
 local function PlaceMark()
 	mark:ClearAllPoints()
-	mark:SetPoint("CENTER", frame, "CENTER", markX / markScale, markY)
+	mark:SetPoint("CENTER", spot, "CENTER", markX / markScale, markY)
 end
 function ns.RangeMarkAcross(x)
 	if x == markX then return end

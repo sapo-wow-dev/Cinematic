@@ -1011,7 +1011,7 @@ local function MakeRig(spec)
 	-- Under you: the trail and the ripple.
 	local you = CreateFrame("Frame", nil, spec.you)
 	you:SetSize(1, 1)
-	you:SetPoint("CENTER", spec.you, "CENTER", 0, 0)
+	you:SetPoint("CENTER", spec.spot or spec.you, "CENTER", 0, 0)
 	rig.you, rig.pips = you, {}
 	for i = 1, 4 do
 		local t = Pair(you:CreateTexture(nil, "ARTWORK"))
@@ -2679,7 +2679,7 @@ local Kick -- (below: one more frame drawn)
 local function Rig()
 	if rig then return rig end
 	local mark = _G.CinematicRangeHint
-	rig = MakeRig({ you = mark or UIParent, plate = UIParent, edge = UIParent, live = true,
+	rig = MakeRig({ you = mark or UIParent, spot = ns.RangeHintSpotFrame, plate = UIParent, edge = UIParent, live = true,
 		height = function() return UIParent:GetHeight() end, width = function() return UIParent:GetWidth() end })
 	-- (The looks show only with the mark's frame shown, Shown(): drawn again
 	-- as CineMode shows or hides it, not asked each frame.)

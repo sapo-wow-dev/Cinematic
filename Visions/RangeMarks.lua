@@ -602,11 +602,12 @@ local function MarkHome()
 	ns.RangeMarkAcross(0)
 end
 -- One gap between any two, however big each is and whatever is round it. Under you: centered on the spot, Range Hint's own mark
--- one of them. Gives how wide the row is and how tall its tallest, 0 with none up.
+-- one of them; a row kept from before that (rangeHintNudge): the first one up on the spot, the rest to its right. Gives how wide the row is and how tall its tallest, 0 with none up.
 local function Line(family, box, spells, side, close, markOn, fresh, pixel)
 	local you, markRow = family == "You", ns.RangeState.markRow
 	local gap = Get(family, "gap")
-	local all, tall, any_ = 0, 0, false
+	local kept = you and (tonumber(ns.GetDB().rangeHintNudge) or 0) > 0
+	local all, tall, any_, first = 0, 0, false, nil
 	for pass = 1, 2 do
 		local along, before = 0, nil -- (before: how far the last one's border stands out)
 		for i, slot in ipairs(spells) do
@@ -618,9 +619,11 @@ local function Line(family, box, spells, side, close, markOn, fresh, pixel)
 				if pass == 1 and there then any_, tall = true, math.max(tall, wide) end
 				if mark and markOn then wide = ns.RangeWhole(ns.RangeState.wide or wide, pixel) end -- (with its words)
 				if before then along = along + ns.RangeIconGap(gap, pixel, before, out) end
+				first = first or wide
 				before = out
 				if pass == 2 and there then
 					local point, x = ns.RangeIconAt(side, along, wide, all, pixel)
+					if kept then x = along + (wide - first) / 2 end
 					if mark then GoTo(MARK, point, box, x, fresh or not MARK.up)
 					else
 						GoTo(icon, point, box, x, fresh or icon.new, side)
@@ -664,7 +667,7 @@ local function DrawFamily(family, foe, here)
 	local fresh = not box:IsShown()
 	if family == "You" and not box.set then
 		box.set = true
-		box:SetPoint("CENTER", _G.CinematicRangeHint or UIParent, "CENTER", 0, 0)
+		box:SetPoint("CENTER", ns.RangeHintSpotFrame or _G.CinematicRangeHint or UIParent, "CENTER", 0, 0)
 	end
 	box:Show()
 	local places, state = ns.RangeState.places, ns.RangeState
@@ -775,7 +778,7 @@ local function DrawFamily(family, foe, here)
 				local point, x, y = ns.RangeWordsAt(side, all, high)
 				line.text:SetPoint(point, box, side ~= "on" and side ~= "free" and point or "CENTER", x, y)
 			-- (Under the first icon, as the page's picture has it: it was beside it, on it when long.)
-			elseif MarkUp() then line.text:SetPoint("TOP", _G.CinematicRangeHint, "BOTTOM", 0, -4)
+			elseif MarkUp() then line.text:SetPoint("TOP", _G.CinematicRangeHint, "BOTTOM", -(tonumber(ns.GetDB().rangeHintNudge) or 0), -4)
 			else line.text:SetPoint("TOP", box, "BOTTOM", 0, all > 0 and -high / 2 - 4 or 6) end
 		end
 		Put(line, from ~= nil)
