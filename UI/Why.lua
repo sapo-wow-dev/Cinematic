@@ -248,7 +248,8 @@ end
 local function TriggerNow(key, n)
 	if key == "aura" then
 		return n.tick.buffPeekUp and L["You just gained or refreshed a buff"]
-			or n.tick.buffEndingUp and L["One of your buffs is running out"] or L["You just gained or refreshed a debuff"]
+			or n.tick.buffEndingUp and (n.tick.buffRunningOut and L["One of your buffs is running out"] or L["A buff you asked for is missing"])
+			or L["You just gained or refreshed a debuff"]
 	end
 	-- (Tracking or a Reveal box: only the one that's true now, not both.)
 	if key == "tracking" and ns.IsKeepingMinimapForTracking then

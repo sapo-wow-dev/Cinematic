@@ -51,7 +51,8 @@ end
 -- place of being on or off ("+ Add"), a dark shape. picked: the one opened under the chips, a light edge.
 -- Cost: drawn as a page is laid out, clicked or pointed at, and only when its look changed; no garbage.
 local CHIP_ON, CHIP_BUTTON, NOTHING = { 0.173, 0.173, 0.188 }, { 0.06, 0.06, 0.07 }, { 0, 0, 0, 0 }
-local BUTTON_EDGE, OVER_EDGE, OPEN_EDGE = { 0.27, 0.27, 0.29, 1 }, { 0.36, 0.36, 0.38, 1 }, { 0.62, 0.62, 0.65, 1 }
+local BUTTON_EDGE, OVER_EDGE, OPEN_EDGE = { 0.27, 0.27, 0.29, 1 }, { 0.36, 0.36, 0.38, 1 }, { 0.85, 0.7, 0.1, 1 }
+local CHIP_OPEN = { 0.2, 0.17, 0.07 } -- (the open one, gold as the sliders: a pale edge alone was missed, the user, 2026-12-29)
 ns.CHIP_DIM = 0.5 -- (how much of one that can't be picked shows)
 local function DrawChip(chip)
 	local on, button, dim, picked = chip.softOn, chip.softButton, chip.softDim, chip.softPicked
@@ -59,7 +60,7 @@ local function DrawChip(chip)
 	local look = (on and 1 or 0) + (button and 2 or 0) + (picked and 4 or 0) + (over and 8 or 0)
 	if chip.softLook == look then return end
 	chip.softLook = look
-	ns.CardBox(chip, on and CHIP_ON or button and CHIP_BUTTON or NOTHING,
+	ns.CardBox(chip, picked and CHIP_OPEN or on and CHIP_ON or button and CHIP_BUTTON or NOTHING,
 		picked and OPEN_EDGE or over and OVER_EDGE or button and not on and BUTTON_EDGE or NOTHING, chip.softCorner)
 	local c = over and 1 or on and 0.9 or button and 0.74 or 0.467
 	chip.words:SetTextColor(c, c, math.min(1, c + 0.02))

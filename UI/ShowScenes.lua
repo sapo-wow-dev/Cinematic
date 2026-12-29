@@ -272,7 +272,7 @@ end
 
 Scenes["HUD:buffs"] = function(stage, D)
 	stage:Frame("buffcollapse", 356, 14, 12, 18, function(on) D.Words(on, "<", 0, 2, 13, 1, 0.82, 0, 12) end)
-	local good, bad = {}, {}
+	local good, bad, gray, own = {}, {}, {}, nil
 	local function Put(tex, i) tex:SetPoint("TOPRIGHT", -i * 25, 0) end
 	local f = stage:Frame("buffs", 372, 12, 226, 74, function(on)
 		for i = 0, 8 do
@@ -281,6 +281,21 @@ Scenes["HUD:buffs"] = function(stage, D)
 			Put(spot, i)
 			D.Icon(spot, i + 4, 0, 0, 22)
 			good[i] = spot
+		end
+		-- (Buff running out's: the one open on the page, with its time, and gray ones for When missing.)
+		for i = 0, 3 do
+			local spot = CreateFrame("Frame", nil, on)
+			spot:SetSize(22, 22)
+			spot.icon = D.Icon(spot, 1, 0, 0, 22)
+			if i == 0 then
+				own = spot
+				own.time = D.Words(spot, "", -6, 24, 9, 1, 0.82, 0, 34)
+			else
+				gray[i] = spot
+				spot.icon:SetDesaturated(true)
+				spot:SetAlpha(0.65)
+			end
+			spot:Hide()
 		end
 		for i = 0, 1 do
 			local spot = CreateFrame("Frame", nil, on)
@@ -293,7 +308,9 @@ Scenes["HUD:buffs"] = function(stage, D)
 	end)
 	if not f then return end
 	f.Paint = function(_, _, moment)
-		local event, db = moment == "event" and OpenEvent(stage.P), ns.GetDB()
+		local event, db, open = moment == "event" and OpenEvent(stage.P), ns.GetDB(), stage.P.OpenNow()
+		local fights = moment ~= "event" and open and open.event and open.event.fights and open.event.fights(stage.P, "buffs")
+		if fights then event = open.event.id end
 		local ending = event == "buffending"
 		local one = ending or event == "newbuff" and db.buffPeekOnlyNew
 		local gone = event == "newdebuff"
@@ -302,6 +319,34 @@ Scenes["HUD:buffs"] = function(stage, D)
 			good[i]:SetShown(own and not gone)
 			good[i]:ClearAllPoints()
 			Put(good[i], one and db.buffPeekCollapse and 0 or i)
+		end
+		local name, its, isGray, missing
+		if ending then name, its, isGray, missing = ns.BuffEndingOpen() end
+		if fights then isGray, missing = false, nil end -- (nothing gray in a fight)
+		local at = db.buffPeekCollapse and 0 or 5
+		local inColor = ending and name and not isGray
+		if ending and name then good[5]:Hide() end
+		own:SetShown(inColor and true or false)
+		if inColor then
+			own.icon:SetTexture(ns.BuffEndingIcon(name) or 134400) -- (the question mark)
+			local words, left
+			if SecondsToTimeAbbrev then words, left = SecondsToTimeAbbrev(its and its.under or tonumber(db.buffEndingSeconds) or 120) end
+			own.time:SetText(type(words) == "string" and words:format(left) or "") -- (as under the game's own icons)
+			own:ClearAllPoints()
+			Put(own, at)
+		end
+		if ending and (inColor or not name) then at = at + 1 end
+		-- (The open one first; not gray as well as in color.)
+		local list = {}
+		if name and isGray then list[1] = name end
+		for _, each in ipairs(missing or {}) do if each ~= name then list[#list + 1] = each end end
+		for i = 1, 3 do
+			gray[i]:SetShown(list[i] ~= nil)
+			if list[i] then
+				gray[i].icon:SetTexture(ns.BuffEndingIcon(list[i], true) or 134400)
+				gray[i]:ClearAllPoints()
+				Put(gray[i], at + i - 1)
+			end
 		end
 		for i = 0, 1 do bad[i]:SetShown(event ~= "newbuff" and not ending and (not gone or i == 0)) end
 	end

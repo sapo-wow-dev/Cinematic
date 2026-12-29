@@ -1,0 +1,126 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Buff running out in fights: mock</title>
+<style>
+/*FONT*/
+*{box-sizing:border-box}
+html{overflow-y:scroll}
+body{margin:0;padding:14px;background:#0b0b0c;color:#fff;font:12px/1.15 Marcellus}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0}
+button{cursor:pointer}
+:focus-visible{outline:1px solid #ffd100;outline-offset:2px}
+#win{position:relative;width:920px;height:724px;margin:0 auto;zoom:var(--z,1)}
+#page{position:absolute;left:246px;top:120px;width:584px;height:558px;overflow-y:auto;padding:7px 4px;scrollbar-width:thin;scrollbar-color:#555 #0000}
+#stage{position:relative;width:558px;height:177px}
+#stage i{position:absolute;top:10px;width:22px;height:22px;background-size:cover}
+#stage i.gone{filter:grayscale(1);opacity:.65}
+#stage b{position:absolute;left:-9px;top:24px;width:40px;text-align:center;font:400 10px/1 Marcellus;color:#ffd100;text-shadow:1px 1px 1px #000}
+.sw{width:36px;height:18px;border-radius:9px;background:#3a3a3d;border:1.5px solid #59595d;position:relative;margin-top:0}
+.sw:after{content:"";position:absolute;left:0;top:0;width:15px;height:15px;border-radius:50%;background:#c9c9cc}
+.sw.on{background:#3d8f4b;border-color:#6fb77b}.sw.on:after{left:auto;right:0;background:#eef5ee}
+#row{width:558px;height:43px;margin:13px 0 11px}
+#card{width:558px;border:2px solid #3a3a3d;border-radius:9px;background:#161618}
+.h{display:flex;align-items:center;height:36px;padding:0 14px 0 29px;font-size:13px}
+.h.open{background:#2c2719}
+.h span{margin-left:auto;margin-right:10px;color:#88888c;font-size:11px}
+.h u{width:36px;height:18px;border-radius:9px;background:#3d8f4b;border:1.5px solid #6fb77b;position:relative;margin-right:15px}
+.h u:after{content:"";position:absolute;right:0;top:0;width:15px;height:15px;border-radius:50%;background:#eef5ee}
+.h em{font-style:normal;color:#ffd100;width:8px}
+.f{display:flex;padding:4px 14px 4px 29px;min-height:32px;font-size:11px}
+.f>label,.f>.l{width:119px;flex:none;color:#bdbdc2;line-height:24px}
+.c{display:flex;flex-wrap:wrap;gap:6px 7px;align-items:center;flex:1}
+.chip{display:flex;height:22px;border-radius:7px;background:#2f2f33;border:1px solid #2f2f33;align-items:center;white-space:nowrap}
+.chip button{height:20px;padding:0 0 0 10px}.chip button.t{padding-right:2px}
+.chip .x{padding:0 10px 0 7px;color:#c9c9cc}.chip .x:hover{color:#ffd100}
+.chip s{text-decoration:none;color:#d9c36a;margin-left:6px}
+.chip.on{border-color:#c9a227;background:#3a3422}
+.add{height:22px;border-radius:7px;background:#0e0e10;border:1px solid #46464a;padding:0 10px}
+.chip:hover,.add:hover{border-color:#77777c}.chip.on:hover{border-color:#c9a227}
+input[type=range]{-webkit-appearance:none;appearance:none;width:170px;height:16px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:5px;background:linear-gradient(90deg,#c9a00c var(--p),#3a3a3d var(--p));border:1px solid #000}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7px;height:13px;margin-top:-5px;background:#e6e6e6;border:1px solid #777}
+output{margin-left:5px;font-size:12px}
+input[type=text]{width:230px;height:24px;border-radius:7px;background:#0e0e10;border:1px solid #46464a;padding:0 10px}
+.go{width:70px;height:24px;border:1px solid #46464a;background:#131315;color:#ffd100;font-size:12px}
+.ic{width:24px;height:24px;border-radius:4px;background-size:cover;border:1px solid #000;opacity:.75}.ic:hover{opacity:1}.ic.on{opacity:1;outline:2px solid #c9a227;outline-offset:1px}
+.add.on{border-color:#c9a227;background:#3a3422}
+.chip em{font-style:normal;color:#9a9a9e;margin-left:5px}
+.line{height:1px;background:#333336;margin:6px 12px 0}
+.sr{display:flex;align-items:center;width:558px;height:41px;margin:13px 0 11px;border:2px solid #3a3a3d;border-radius:9px;background:#161618;padding:0 14px 0 29px;font-size:13px}
+.sr span{margin-left:auto;margin-right:18px;color:#88888c;font-size:11px}.sr em{font-style:normal;color:#ffd100}
+#pill{position:absolute;left:54px;top:145px;width:104px;height:28px;border-radius:8px;background:#0e0f0d;border:1px solid #46464a;font-size:11px;padding-bottom:7px}
+#pill:after{content:"";position:absolute;left:46px;bottom:4px;width:3px;height:3px;border-radius:50%;background:var(--a);box-shadow:8px 0 0 var(--b)}
+#story{width:920px;margin:14px auto 0;zoom:var(--z,1);display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+#story div{border:1px solid #2c2c2f;border-radius:8px;overflow:hidden;background:#161618}
+#story p{margin:0;padding:8px 10px 10px;font-size:12px;line-height:1.35;color:#bdbdc2;min-height:62px}#story p b{display:block;color:#fff;font-weight:400;font-size:13px}
+#story .s{position:relative;height:84px;background-size:auto 150px;background-position:right top}
+#story .s i{position:absolute;right:10px;top:10px;width:26px;height:26px;background-size:cover;border:1px solid #000}
+#story .s i+i{right:42px}
+#story .s i.gone{filter:grayscale(1);opacity:.65}
+#story .s i b{position:absolute;left:-9px;top:28px;width:44px;text-align:center;font:400 11px/1 Marcellus;color:#ffd100;text-shadow:1px 1px 1px #000}
+</style></head><body><div id="win"><div id="page"><div id="stage"></div><div class="sr">Buffs and debuffs<span>Never</span><em>&gt;</em></div><div id="card"></div></div></div><div id="story"></div>
+<script>
+const D=/*DATA*/null,$=i=>document.getElementById(i);
+// (0: Default, the page's own When under)
+const STOPS=[0,5,10,15,20,30,45,60,90,120,180,240,300];
+const PIC={"Lightning Shield":"light","Water Shield":"water","Earth Shield":"earth","Power Word: Shield":"shield","Mark of the Wild":"mark","Battle Shout":"shout","Renew":"renew","Fear Ward":"ward"};
+// n: its name, t: its time (0 Default), miss, any: the others, show: the icon picked ("" last used), last: the one last used, hand: a weapon's, its pictures
+const B=(n,t,miss,any=[],o={})=>({n,t,miss,any,show:"",last:n,...o});
+const HANDS={"Main hand":["deadly","instant"],"Off hand":["cripple","deadly"]};
+const HAND=n=>B(n,0,1,[],{hand:HANDS[n],last:HANDS[n][0]});
+const S={under:120,least:10,fights:0,combat:1,always:[B("Mark of the Wild",0,1),B("Power Word: Shield",15,0)],never:["Plainsrunning","Violet Flames"],pick:"",add:"",see:"time"};
+const YOURS=["Mark of the Wild","Renew","Battle Shout"];
+const time=s=>s<60?s+" sec":s%60?Math.floor(s/60)+" min "+s%60+" sec":s/60+" min",short=s=>s<60?s+" s":Math.ceil(s/60)+" m";
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const slide=(id,l,a,b,st,v,w)=>`<div class="f"><label for="${id}">${l}</label><div class="c"><input type="range" id="${id}" min="${a}" max="${b}" step="${st}" value="${v}" style="--p:${(v-a)/(b-a)*100}%"><output>${w}</output></div></div>`;
+const least=v=>v>60?"Only my list":v+" min",own=v=>v?time(v):"Default";
+const x=(n,l)=>`<button class="x" data-off="${esc(n)}" data-l="${l}" aria-label="Remove ${esc(n)}">x</button>`;
+const chip=b=>`<span class="chip ${S.pick===b.n?"on":""}"><button class="t" data-pick="${esc(b.n)}" aria-pressed="${S.pick===b.n}">${words(b)}</button>${x(b.n,"always")}</span>`;
+const words=b=>esc(b.n)+(b.any.length?`<em>+${b.any.length}</em>`:"")+(b.t?`<s>${time(b.t)}</s>`:"");
+const plain=(n,l)=>`<span class="chip"><button class="t" data-off="${esc(n)}" data-l="${l}">${esc(n)}</button>${x(n,l)}</span>`;
+const low=s=>s.toLowerCase(),all=()=>[...S.always.flatMap(b=>[b.n,...b.any]),...S.never].map(low),has=n=>all().includes(low(n));
+const offers=l=>[...(l==="always"?Object.keys(HANDS):[]),...YOURS].filter(n=>!has(n));
+const adder=l=>S.add!==l?"":`<div class="f"><span class="l"></span><div class="c">${offers(l).map(n=>`<button class="add" data-new="${n}" data-l="${l}">+ ${n}</button>`).join("")}</div></div><div class="f"><span class="l"></span><div class="c"><input type="text" id="name" aria-label="Buff" data-l="${l}"><button class="go" data-go="${l}">Add</button></div></div>`;
+const more=l=>`<button class="add" data-add="${l}">${S.add===l?"-":"+"} Add</button>`;
+const picked=()=>S.always.find(b=>b.n===S.pick);
+const pic=n=>D[PIC[n]||n]||D.mark,gray=b=>pic(b.show||b.last);
+function look(){const p=picked(),run=p||S.always[0],list=[];
+ const hidden=S.combat&&!S.fights;
+ if(run&&!hidden&&!(S.see==="missing"&&run.miss&&!S.combat))list.push([pic(run.last),run.t||S.under]);
+ if(!S.combat)for(const b of S.always)if(b.miss&&(b!==run||S.see==="missing"))list.push([gray(b)]);
+ $("stage").innerHTML=list.map((e,i)=>`<i class="${e[1]?"":"gone"}" style="right:${10+i*27}px;background-image:url(${e[0]})">${e[1]?`<b>${short(e[1])}</b>`:""}</i>`).join("")+`<button id="pill" style="--a:${S.combat?"#ffd100":"#77777c"};--b:${S.combat?"#77777c":"#ffd100"}">${S.combat?"In combat":"Out of combat"}</button>`;
+ $("pill").onclick=()=>{S.combat=S.combat?0:1;look()}}
+function icons(p){const o=p.hand||[p.n,...p.any];return o.length<2?"":`<div class="f"><span class="l">Icon</span><div class="c"><button class="add ${p.show?"":"on"}" data-show="" aria-pressed="${!p.show}">Last used</button>${o.map(n=>`<button class="ic ${p.show===n?"on":""}" data-show="${esc(n)}" aria-label="${esc(n)}" title="${p.hand?"":esc(n)}" aria-pressed="${p.show===n}" style="background-image:url(${pic(n)})"></button>`).join("")}</div></div>`}
+const panel=p=>slide("own","When under",0,STOPS.length-1,1,STOPS.indexOf(p.t),own(p.t))+`<div class="f"><span class="l">When missing</span><div class="c"><button class="sw ${p.miss?"on":""}" data-miss role="switch" aria-checked="${!!p.miss}" aria-label="When missing"></button></div></div>`+
+ (p.hand?"":`<div class="f"><span class="l">Or</span><div class="c">${p.any.map(n=>plain(n,"any")).join("")}${more("any")}</div></div>`+adder("any"))+icons(p);
+function draw(){const p=picked();
+ $("card").innerHTML=`<div class="h">New buff<span>3 sec</span><u></u><em>&gt;</em></div><div class="h open">Buff running out<span id="says">Under ${time(S.under)}</span><u></u><em>v</em></div>`+
+ slide("under","When under",10,300,10,S.under,time(S.under))+slide("least","Lasting at least",1,61,1,S.least,least(S.least))+
+ `<div class="f"><span class="l">In fights</span><div class="c"><button class="sw ${S.fights?"on":""}" data-fights role="switch" aria-checked="${!!S.fights}" aria-label="In fights" title="Shows them in fights too."></button></div></div>`+
+ `<div class="f"><span class="l">Always</span><div class="c">${S.always.map(chip).join("")}${more("always")}</div></div>`+(p?panel(p):"")+adder("always")+
+ `<div class="f"><span class="l">Never</span><div class="c">${S.never.map(n=>plain(n,"never")).join("")}${more("never")}</div></div>`+adder("never")+
+ `<div class="line"></div><div class="h">New debuff<span>3 sec</span><u></u><em>&gt;</em></div>`;look()}
+function drop(n){S.always=S.always.filter(b=>low(b.n)!==low(n));for(const b of S.always){b.any=b.any.filter(o=>low(o)!==low(n));for(const k of["show","last"])if(!b.hand&&low(b[k])===low(n))b[k]=k==="last"?b.n:""}S.never=S.never.filter(o=>low(o)!==low(n))}
+function add(l,n){n=n.trim();const p=picked();if(!n||l==="any"&&(!p||low(p.n)===low(n)))return;drop(n);
+ if(l==="always"){S.always.push(HANDS[n]?HAND(n):B(n,0,0));S.pick=n;S.see=HANDS[n]?"missing":"time"}else if(l==="any")p.any.push(n);else S.never.push(n);
+ if(l!=="never")S.add="";if(!picked())S.pick="";draw()}
+$("card").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset,p=picked();
+ if("fights" in d){S.fights=S.fights?0:1;S.combat=1;S.see="time"}
+ else if("miss" in d){S.combat=0;p.miss=p.miss?0:1;S.see="missing"}
+ else if("show" in d){p.show=d.show;p.miss=1;S.see="missing"}
+ else if(d.pick){S.pick=S.pick===d.pick?"":d.pick;S.add="";S.see=picked()?.miss?"missing":"time"}
+ else if(d.off){drop(d.off);if(!picked())S.pick=""}
+ else if(d.add){S.add=S.add===d.add?"":d.add;if(d.add!=="any")S.pick=""}
+ else if(d.new)return add(d.l,d.new);
+ else if(d.go)return add(d.go,$("name").value);
+ else return;
+ draw();if(d.add&&S.add)$("name").focus()};
+$("card").onkeydown=e=>{if(e.key==="Enter"&&e.target.id==="name")add(e.target.dataset.l,e.target.value)};
+$("card").oninput=e=>{const t=e.target;if(t.type!=="range")return;const v=+t.value;t.style.setProperty("--p",(v-t.min)/(t.max-t.min)*100+"%");
+ let w;S.see="time";if(t.id==="own"){const p=picked();p.t=STOPS[v];w=own(p.t);document.querySelector(".chip.on .t").innerHTML=words(p)}
+ else if(t.id==="under"){S.under=v;w=time(v);$("says").textContent="Under "+w}else{S.least=v;w=least(v)}
+ t.nextElementSibling.textContent=w;look()};
+$("win").style.background=`url(${D.win})`;$("stage").style.background=`url(${D.stage})`;
+const fit=()=>document.body.style.setProperty("--z",Math.max(.4,Math.min(1.35,(document.documentElement.clientWidth-28)/920)));addEventListener("resize",fit);fit();draw();
+const one=(k,t)=>`<i style="background-image:url(${D[k]})"><b>${t}</b></i>`;
+$("story").innerHTML=[["In a fight","Nothing is low yet.",""],["2 min left","It comes up, alone.",one("mark","2 m")],["You cast it again","It goes.",""],["A friend casts it","It stays till the old one's end, with the new time.",one("mark","30 m")],["After the fight","Missing ones are gray again.",`<i class="gone" style="background-image:url(${D.mark})"></i>`]]
+ .map(([h,p,i])=>`<div><div class="s" style="background-image:url(${D.stage})">${i}</div><p><b>${h}</b>${p}</p></div>`).join("");
+</script></body></html>

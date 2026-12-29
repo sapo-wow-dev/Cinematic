@@ -9355,8 +9355,9 @@ end
 -- all show).
 ns.newBuffIcons, ns.newBuffUnknown = {}, false
 -- (Buff running out, UI/BuffEnding.lua: icons, picture -> when it's over; up:
--- one shows now; enchant: a weapon's among them.)
-ns.buffEnding = { icons = {}, up = false, enchant = false }
+-- one shows now; enchant: a weapon's among them; missing: the pictures of the
+-- ones you asked for and don't have; running: up for one running out.)
+ns.buffEnding = { icons = {}, up = false, enchant = false, missing = {}, running = false }
 ns.foundBuffIcons = {} -- (one aura change's, filled by AnyAuraHold)
 ns.foundBuffHolds = {} -- (...and each icon's own hold: a short buff's is longer)
 
@@ -9628,33 +9629,56 @@ end
 
 -- Weapon enchants (Flametongue Weapon, a poison, an oil...) aren't auras: a
 -- new or refreshed one is spotted by its time left going up, and peeks like a
--- buff you cast on yourself. Its icon is the weapon's (as the game's buff
--- frame draws it).
+-- buff you cast on yourself. Its icon is the one the game's buff row draws:
+-- the enchant's own by the game's option (displayTemporaryEnchantIcon, on by
+-- default on Forever), else the weapon's. (It was always the weapon's: an
+-- imbue's icon never matched, so it faded with the rest.)
+function ns.WeaponEnchantIcon(slot, own)
+	if type(own) == "number" and not (issecretvalue and issecretvalue(own)) and own > 0
+		and GetCVarBool("displayTemporaryEnchantIcon") then
+		return own
+	end
+	return GetInventoryItemTexture("player", slot)
+end
 do
-	local lastLeft = {} -- slot -> ms left at the last look (nil: none)
+	local lastLeft = {} -- one of a weapon's enchants -> ms left at the last look (nil: none)
+	local gained = false
+	local function Saw(key, slot, has, left, own, quiet)
+		local now = ns.Flag(has) and type(left) == "number" and not (issecretvalue and issecretvalue(left)) and left or nil
+		-- (Gained, or its time gone up by more than a second: refreshed.)
+		if not quiet and now and (not lastLeft[key] or now > lastLeft[key] + 1000) then
+			gained = true
+			local icon = ns.WeaponEnchantIcon(slot, own)
+			if icon then ns.foundBuffIcons[#ns.foundBuffIcons + 1] = icon end
+		end
+		lastLeft[key] = now
+	end
+	-- (An oil and a shaman's imbue have an entry each: rule forever.weapon-enchant.imbue-second-entry. 1: permanent.)
+	local function Look(quiet)
+		local Info = C_Item and C_Item.GetWeaponEnchantInfo
+		if Info then
+			for slot = 16, 17 do
+				local list = Info(slot - 16)
+				for i = 1, 3 do
+					local one = list[i]
+					local counts = one and one.enchantType ~= 1
+					Saw(slot * 10 + i, slot, counts and one.hasEnchant, counts and one.timeLeft, counts and one.enchantIconID, quiet)
+				end
+			end
+		elseif GetWeaponEnchantInfo then
+			local hasMain, mainLeft, _, _, hasOff, offLeft = GetWeaponEnchantInfo()
+			Saw(160, 16, hasMain, mainLeft, nil, quiet)
+			Saw(170, 17, hasOff, offLeft, nil, quiet)
+		end
+	end
 	local enchantWatcher = ns.TimedFrame("Frames.lua")
 	enchantWatcher:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
 	pcall(enchantWatcher.RegisterEvent, enchantWatcher, "WEAPON_ENCHANT_CHANGED")
 	enchantWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 	enchantWatcher:SetScript("OnEvent", ns.Profiled("Weapon enchant peeks", function(_, event)
-		if not GetWeaponEnchantInfo then return end
-		local ok, hasMain, mainLeft, _, _, hasOff, offLeft = pcall(GetWeaponEnchantInfo)
-		if not ok then return end
-		local now = {}
-		now[16] = ns.Flag(hasMain) and type(mainLeft) == "number" and not (issecretvalue and issecretvalue(mainLeft))
-			and mainLeft or nil
-		now[17] = ns.Flag(hasOff) and type(offLeft) == "number" and not (issecretvalue and issecretvalue(offLeft))
-			and offLeft or nil
-		local found, gained = wipe(ns.foundBuffIcons), false
-		for slot = 16, 17 do
-			-- (Gained, or its time gone up by more than a second: refreshed.)
-			if event ~= "PLAYER_ENTERING_WORLD" and now[slot] and (not lastLeft[slot] or now[slot] > lastLeft[slot] + 1000) then
-				gained = true
-				local icon = GetInventoryItemTexture("player", slot)
-				if icon then found[#found + 1] = icon end
-			end
-			lastLeft[slot] = now[slot]
-		end
+		local found = wipe(ns.foundBuffIcons)
+		gained = false
+		if not pcall(Look, event == "PLAYER_ENTERING_WORLD") then return end
 		if ns.auraDebug and gained then
 			ns.AuraSay("weapon enchant gained or refreshed, icons: " .. table.concat(found, " "))
 		end
@@ -10791,6 +10815,8 @@ do
 	local faded = ns.newBuffFaded
 	local slots, shownNew, entries = {}, {}, {}
 	local collapse, now, fightDisplay = false, 0, false
+	-- (The row's own redraw, below: a fade under way, the next one's end, the last one's.)
+	local moving, nextEnd, lastEnd = false, math.huge, 0
 	local function Note(parts, ...)
 		for i = 1, select("#", ...) do
 			local part = select(i, ...)
@@ -10841,6 +10867,12 @@ do
 			local fadeTime = ns.db.fadeOutTime or 0
 			level = untilAt and fadeTime > 0 and math.max(0, 1 - (now - untilAt) / fadeTime) or 0
 		end
+		-- (Its first moment is still at 1.)
+		if level > 0 and untilAt and untilAt <= now then
+			moving = true
+		elseif level == 1 and untilAt and untilAt < math.huge then
+			nextEnd, lastEnd = math.min(nextEnd, untilAt), math.max(lastEnd, untilAt)
+		end
 		local okShown, isShown = pcall(button.IsShown, button)
 		if collapse and okShown and ns.Flag(isShown) then
 			slots[#slots + 1] = button
@@ -10864,26 +10896,56 @@ do
 		end
 	end
 	local counter = { count = 0 }
+	-- The row stays up for one while another's time is over or comes: its frame has nothing to fade then, so no pass looks
+	-- at it again for seconds, and that icon stood there (run qcc55, 2026-12-29). So the row redraws itself: 30 times a second
+	-- while one fades, once as the next one's time is over, nothing in between. With none left up the row fades as a whole.
+	local redraw, onlyUp, sinceDraw, askedFor = CreateFrame("Frame"), false, 0, nil
+	ns.newBuffRedraw = redraw
+	redraw:Hide()
+	function ns.RedrawNewBuffs()
+		if not onlyUp then return end
+		if lastEnd > GetTime() or ns.buffEnding.up then ns.ShowOnlyNewBuffs(true) else redraw:Hide() end
+	end
+	ns.SetOnUpdate(redraw, function(_, elapsed)
+		sinceDraw = sinceDraw + elapsed
+		if sinceDraw < 0.033 then return end
+		sinceDraw = 0
+		ns.RedrawNewBuffs()
+	end)
+	local function AtEnd()
+		askedFor = nil
+		ns.RedrawNewBuffs()
+	end
 	function ns.ShowOnlyNewBuffs(only)
+		onlyUp = only
 		if ns.FightBuffsShow then ns.FightBuffsShow(only) end
 		if not only then
 			ns.newBuffDebugDone = nil
+			redraw:Hide()
 			for button in pairs(faded) do
 				ns.UnfadeBuffIcon(button)
 			end
 			ns.MirrorBuffs(nil)
+			if ns.BuffMissingDraw then ns.BuffMissingDraw() end
 			return
 		end
 		-- (Close the gaps: every icon fades, and copies of the new ones show in
 		-- the row's first places, ns.MirrorBuffs.)
 		collapse, now = ns.db.buffPeekCollapse, GetTime()
-		fightDisplay = ns.FightBuffsOn ~= nil and ns.FightBuffsOn()
+		fightDisplay = ns.FightBuffsOn ~= nil and ns.FightBuffsOn(true)
 		wipe(slots)
 		wipe(shownNew)
 		counter.count = 0
+		moving, nextEnd, lastEnd = false, math.huge, 0
 		ns.ForEachBuffIcon(Apply, counter)
+		if moving ~= redraw:IsShown() then redraw:SetShown(moving) end
+		if nextEnd < math.huge and (not askedFor or nextEnd < askedFor or askedFor <= now) then
+			askedFor = nextEnd
+			ns.TimedAfter("Frames.lua", nextEnd - now + 0.02, AtEnd)
+		end
 		local count = counter.count
 		ns.MirrorBuffs(collapse and slots, shownNew)
+		if ns.BuffMissingDraw then ns.BuffMissingDraw(collapse and #shownNew or nil) end
 		-- (/cine debug peeks: what it found, once per peek.)
 		if ns.auraDebug and not ns.newBuffDebugDone then
 			ns.newBuffDebugDone = true
@@ -19600,6 +19662,7 @@ function ns.UpdateFrames(cinematic, elapsed)
 		tickTables.whyTick = w
 		w.debuffsOnly, w.auraOnly, w.buffPeekUp = debuffsOnly, auraOnly, buffPeekUntil > now
 		w.buffsOnly, w.buffEndingUp = events.aura and not debuffPeekOn, ns.buffEnding.up
+		w.buffRunningOut = ns.buffEnding.running
 		w.flashTestUp, w.trackerTimerUp, w.questTimerUp = flashTestUp, trackerTimerUp, questTimerUp
 		w.revealOff, w.keepOnTaxi, w.trackingPaused, w.cooldownBarUp = revealOff, keepOnTaxi, trackingPaused, barUp
 		w.portraitAllowed, w.fighting, w.calm, w.groupOn = portraitAllowed, fighting, calm, groupOn

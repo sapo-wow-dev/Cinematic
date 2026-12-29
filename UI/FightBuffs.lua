@@ -13,6 +13,12 @@
 --  * "casts": the buffs of the spells you just cast, by their spell IDs;
 --  * "procs": as many of your newest other buffs as you just gained (a proc,
 --    another player's).
+-- Before those, "ending": Buff running out's (UI/BuffEnding.lua), the ones about
+-- to end, by their spell IDs, and what's on your weapons, which it draws too.
+-- Each of those buffs has a group of its own (OWN), where the game takes it off
+-- by itself once it has more time left than it's shown at: a friend cast it
+-- again, which nothing else tells. Its picture and timer are one text there, by
+-- the time left (rule forever.auracontainer.duration-text-rule).
 -- It lays them out side by side and closes the gaps itself. Frames.lua still
 -- tells when to show it and for how long; a client without it (retail), or a
 -- call that fails, leaves the old way.
@@ -26,7 +32,8 @@ if not ns.isForever then return end
 local MOST = 8 -- the most of each kind up at once
 local LONG = 300 -- seconds: a buff you had before the fight lasting longer isn't a proc's
 local CAST_WINDOW = 0.5 -- seconds after a cast in which a change can be its buff
-local KINDS = { "short", "casts", "procs" } -- (in the row's order)
+local KINDS = { "ending", "short", "casts", "procs" } -- (in the row's order; the ones of their own come before them)
+local OWN = 6 -- the most buffs with a group of their own (each is ten buttons, made once: the game's batch)
 
 local holder, container, failed
 local groups = {} -- kind -> { spells, filters (both reused), on, changed }
@@ -38,6 +45,13 @@ local seen = {} -- spell ID -> the full time (0: none) of a buff of yours that h
 local buffOf = {} -- a cast's spell ID -> its buff's, where they differ
 local before = {} -- spell ID -> its full time (0: none): your buffs as the fight began
 local casts = {} -- spell ID -> true: your casts' buffs shown this fight
+local ending = {} -- Buff running out's: the spell IDs up now
+local weapons = { false, false } -- ...and your main and off hand's
+local weaponsOff = true -- the game's display can't draw what's on a weapon
+local owns = {} -- the groups of one buff each: { kind, spell, under, icon, use }
+local handPictures, handShown = {}, {} -- your main and off hand's enchants' own pictures, and which they are now
+local ownsOff = false -- the game's display can't
+local function EndingOn() return #ending > 0 or weapons[1] or weapons[2] end
 local nextAt = math.huge -- when something asked for next changes
 
 local function IsSecret(value) return issecretvalue and issecretvalue(value) or false end
@@ -111,6 +125,62 @@ local function MakeButton(button)
 	button:SetApplicationCount(count)
 end
 
+-- How big to ask for a picture in the timer's text, to be 30 as the row's: the game scales it with the text's font, by
+-- its height over 13 (run qff76: 27 pixels of 30, qc76b: 33 of 37, the row's 35). Its own GetStringWidth says a bit more.
+local pictureSize
+local function PictureSize()
+	if not pictureSize then
+		local _, height = GameFontNormalSmall:GetFont()
+		pictureSize = math.floor(30 * 13 / (type(height) == "number" and height > 0 and height or 10) + 0.5)
+	end
+	return pictureSize
+end
+-- One buff's text by the time it has left: its picture and timer up to under seconds, nothing over it.
+local function OwnRule(icon, under)
+	local across, right, top = Row()
+	local size = PictureSize()
+	local picture, timer = ("|T%d:%d:%d|t"):format(icon, size, size), GetCVar("buffDurations") ~= "0"
+	local function Format(words)
+		if not timer then return picture end
+		if across then return top and words .. "\n" .. picture or picture .. "\n" .. words end
+		return right and picture .. " " .. words or words .. " " .. picture
+	end
+	-- (The game's own words and steps: seconds up to 90, then whole minutes, up.)
+	local up, list = Enum.NumericRuleFormatRounding.Up, {}
+	local function At(from, words, div)
+		if from > under then return end
+		list[#list + 1] = { threshold = from, format = Format(words),
+			components = timer and { { div = div, step = 1, rounding = up } } or nil }
+	end
+	At(0, _G.SECOND_ONELETTER_ABBR, 1)
+	At(91, _G.MINUTE_ONELETTER_ABBR, 60)
+	At(5401, _G.HOUR_ONELETTER_ABBR, 3600)
+	list[#list + 1] = { threshold = under + 1, format = "" }
+	local rule = _G.C_StringUtil.CreateNumericRuleFormatter()
+	rule:SetBreakpoints(list)
+	return rule
+end
+local function MakeOwnButton(button)
+	button:EnableMouse(false)
+	button.CinematicOwn = button:CreateFontString(nil, "BACKGROUND", "GameFontNormalSmall")
+end
+-- Every button of its group, dressed for its buff. (Out of fights: they can't be touched in one.)
+local function DressOwn(own)
+	local across, right, top = Row()
+	local point = across and (top and "BOTTOM" or "TOP") or right and "LEFT" or "RIGHT"
+	local rule = OwnRule(own.icon, own.under)
+	local okColor, options = pcall(TimerColor)
+	options = okColor and options or {}
+	options.textFormatter = rule
+	for index = 1, container:GetAuraGroupFrameCount(own.kind) do
+		local button = container:GetAuraGroupFrame(own.kind, index)
+		button:SetSize(across and 30 or 60, across and 40 or 30)
+		button.CinematicOwn:ClearAllPoints()
+		button.CinematicOwn:SetPoint(point, button, point)
+		button:SetDurationText(button.CinematicOwn, options)
+	end
+end
+
 -- The holder follows the buff frame's opacity, every frame it's up.
 local Step
 local function OnUpdate(self)
@@ -141,6 +211,10 @@ local function LayOut(kinds)
 		container:SetAuraGroupLayout(kind, { elementSpacing = padding, layoutIndex = index,
 			elementWidth = across and 30 or 60, elementHeight = across and 40 or 30 })
 	end
+	if not weaponsOff then
+		container:SetItemEnchantmentLayout({ elementSpacing = padding, groupSpacing = padding,
+			elementWidth = across and 30 or 60, elementHeight = across and 40 or 30 })
+	end
 end
 
 local function Build()
@@ -164,13 +238,32 @@ local function Build()
 		})
 		container:SetAuraGroupEnabled(kind, false)
 	end
+	-- (On their own: without them the buffs still work.)
+	weaponsOff = not pcall(function()
+		for hand = 0, 1 do -- (AuraContainerItemEnchantmentSlot's MainHand and OffHand)
+			container:AddItemEnchantment(hand, { initializeFrame = function(button)
+				MakeButton(button)
+				-- (The enchant's own picture, as the row has it, over the weapon's: ns.FightHandsKnown.)
+				local own = button:CreateTexture(nil, "BORDER")
+				own:SetAllPoints(button.CinematicIcon)
+				own:Hide()
+				handPictures[hand + 1] = own
+			end, hidePermanent = true })
+			container:SetItemEnchantmentEnabled(hand, false)
+		end
+	end)
 	LayOut(KINDS)
 	container:SetEnabled(true)
 end
 
-local function Wanted()
+local function NewWanted()
 	local db = ns.db
 	return db and db.buffPeek and db.buffPeekOnlyNew and not db.buffPeekAfterCombat and ns.PageOn("handleBuffs")
+end
+
+local function Wanted()
+	local db = ns.db
+	return NewWanted() or db and db.buffEnding and db.buffEndingInFights and ns.PageOn("handleBuffs")
 end
 
 -- Made out of fights only, once something would use it.
@@ -204,6 +297,25 @@ end
 -- own, reused: the game copies them.)
 local function Ask(kind, group)
 	local spells, filters = wipe(group.spells), wipe(group.filters)
+	if kind == "ending" or group.own then
+		for _, id in ipairs(ending) do spells[id] = true end
+		if group.own then
+			local id = group.own.use and group.own.spell
+			id = id and spells[id] and id
+			wipe(spells)
+			if id then spells[id] = true end
+		else
+			for _, own in ipairs(owns) do if own.use then spells[own.spell] = nil end end
+		end
+		-- (Just cast: it's up as that already.)
+		for _, entry in ipairs(entries) do
+			spells[entry.spell] = nil
+			if buffOf[entry.spell] then spells[buffOf[entry.spell]] = nil end
+		end
+		if next(spells) == nil then return false end
+		filters.includeSpellIDs = spells
+		return filters
+	end
 	if kind ~= "procs" then
 		for _, entry in ipairs(entries) do
 			if (entry.short or false) == (kind == "short") then AddSpell(spells, entry.spell) end
@@ -223,6 +335,7 @@ local function Ask(kind, group)
 		end
 	end
 	for id in pairs(casts) do spells[id] = true end
+	for _, id in ipairs(ending) do spells[id] = true end
 	-- (Never one that's simply always there. With the new one maybe gone, none
 	-- from before the fight, or an old one would come up in its place.)
 	for id, lasts in pairs(before) do
@@ -235,6 +348,10 @@ end
 
 -- The groups that changed, told to the game (each costs about 0.1 ms).
 local function Apply()
+	if #ending > 0 and (groups.short.changed or groups.casts.changed) then
+		groups.ending.changed = true
+		for _, own in ipairs(owns) do groups[own.kind].changed = true end
+	end
 	for _, kind in ipairs(KINDS) do
 		local group = groups[kind]
 		if group.changed then
@@ -261,13 +378,13 @@ end
 local function Changed(kind) groups[kind].changed = true end
 
 -- What's up goes as its time is up. (Not the last ones: they fade out with the
--- buff frame, ns.FightBuffsShow.)
+-- buff frame, ns.FightBuffsShow. Unless one running out keeps it up.)
 function Step()
 	local now, left = GetTime(), false
 	nextAt = math.huge
 	for _, entry in ipairs(entries) do left = left or entry.untilAt > now end
 	for _, untilAt in ipairs(procs) do left = left or untilAt > now end
-	if not left then return end
+	if not (left or EndingOn()) then return end
 	for i = #entries, 1, -1 do
 		local entry = entries[i]
 		if entry.untilAt <= now then
@@ -396,15 +513,117 @@ local function Drop()
 end
 
 -- The new buffs are the game's display's now: the row's own icons all fade.
-function ns.FightBuffsOn()
-	return #entries + #procs > 0
+-- (any: Buff running out's too.)
+function ns.FightBuffsOn(any)
+	return #entries + #procs > 0 or any and EndingOn() or false
+end
+
+-- A group for one buff more. (Out of fights.)
+local function MakeOwn()
+	local kind = "own" .. #owns + 1
+	groups[kind] = { spells = {}, filters = {} }
+	container:AddAuraGroup(kind, "HELPFUL", { maxFrameCount = 1, initializeFrame = MakeOwnButton })
+	container:SetAuraGroupEnabled(kind, false)
+	local own = { kind = kind }
+	groups[kind].own = own
+	owns[#owns + 1] = own
+	table.insert(KINDS, #owns, kind)
+	LayOut(KINDS)
+	return own
+end
+-- Buff running out's, out of a fight: the buffs that may run low in one, the soonest first: { spell, icon, under }, under
+-- the seconds left it's shown at. Each gets its group; only what changed is dressed. (The entries are the caller's.)
+local taken = {}
+function ns.FightEndingKnown(list, count)
+	if ownsOff or InCombatLockdown() or not Ready() then return end
+	count = math.min(count, OWN)
+	wipe(taken)
+	for _, own in ipairs(owns) do
+		for i = 1, count do
+			local one = list[i]
+			if own.spell and one.spell == own.spell and one.icon == own.icon and math.abs(one.under - own.under) < 0.5 then
+				taken[own], taken[one] = true, true
+			end
+		end
+	end
+	local ok, problem = pcall(function()
+		for i = 1, count do
+			local one, free = list[i], nil
+			if not taken[one] then
+				for _, own in ipairs(owns) do if not taken[own] then free = own break end end
+				free = free or MakeOwn()
+				taken[free], free.spell = true, nil
+				free.icon, free.under = one.icon, one.under
+				DressOwn(free)
+				free.spell = one.spell
+			end
+		end
+	end)
+	if not ok then
+		ownsOff = true
+		for _, own in ipairs(owns) do own.spell, own.use = nil, false end
+		ns.Log("fightbuffs", "the game's buff display refused a buff's own time, off till a reload: "
+			.. (IsSecret(problem) and "secret error" or tostring(problem)))
+	end
+end
+
+-- What's on your main and off hand, as the row draws it (nil: nothing, the weapon's own then). Out of fights only: the
+-- buttons can't be touched in one.
+function ns.FightHandsKnown(main, off)
+	if weaponsOff or InCombatLockdown() or not container or main == handShown[1] and off == handShown[2] then return end
+	handShown[1], handShown[2] = main, off
+	for hand = 1, 2 do
+		local own, icon = handPictures[hand], handShown[hand]
+		if own and icon then own:SetTexture(icon) end
+		if own then own:SetShown(icon ~= nil) end
+	end
+end
+
+-- Buff running out's in a fight: these spells' buffs, and what's on your main
+-- and off hand. False: the display can't. (list is the caller's. The game is
+-- told only as they change.) under: spell ID -> the seconds left it's shown at;
+-- a group made for fewer (the slider moved in the fight) would hide it.
+function ns.FightEnding(list, main, off, under)
+	for _, own in ipairs(owns) do
+		local at = own.spell and under and under[own.spell]
+		local use = at and own.under > at - 0.5 or false
+		if use ~= (own.use or false) then
+			own.use = use
+			Changed("ending")
+			Changed(own.kind)
+			nextAt = 0
+		end
+	end
+	local same = #list == #ending and main == weapons[1] and off == weapons[2]
+	for i = 1, same and #list or 0 do same = same and list[i] == ending[i] end
+	if same then return not failed end
+	if not Ready() then return false end
+	wipe(ending)
+	for i, id in ipairs(list) do ending[i] = id end
+	if not weaponsOff and (main ~= weapons[1] or off ~= weapons[2]) then
+		local ok = pcall(function()
+			if main ~= weapons[1] then container:SetItemEnchantmentEnabled(0, main) end
+			if off ~= weapons[2] then container:SetItemEnchantmentEnabled(1, off) end
+		end)
+		if not ok then
+			weaponsOff = true
+			ns.Log("fightbuffs", "the game's buff display refused a weapon's enchant, off till a reload")
+		end
+	end
+	weapons[1], weapons[2] = not weaponsOff and main, not weaponsOff and off
+	Changed("ending")
+	for _, own in ipairs(owns) do Changed(own.kind) end
+	nextAt = 0 -- (any whose time is up already: off it now)
+	if #procs > 0 then Changed("procs") end
+	return Set() and (EndingOn() or #list == 0 and not (main or off))
 end
 
 -- With ns.ShowOnlyNewBuffs (every pass of a peek): up with it. Let go, the
 -- ones whose time is up are forgotten.
 function ns.FightBuffsShow(on)
 	if not holder then return end
-	if #entries + #procs == 0 then
+	local new = #entries + #procs > 0
+	if not (new or EndingOn()) then
 		if holder:IsShown() then holder:Hide() end
 		return
 	end
@@ -418,6 +637,7 @@ function ns.FightBuffsShow(on)
 		return
 	end
 	if holder:IsShown() then holder:Hide() end
+	if not new then return end
 	local now = GetTime()
 	for _, entry in ipairs(entries) do if entry.untilAt > now then return end end
 	for _, untilAt in ipairs(procs) do if untilAt > now then return end end
@@ -454,8 +674,13 @@ end
 -- For the test: what's asked for now.
 function ns.FightBuffsState()
 	return { container = container, holder = holder, failed = failed, entries = entries,
-		procs = procs, recent = recent, seen = seen, Drop = Drop, buffOf = buffOf, before = before, Ready = Ready }
+		procs = procs, recent = recent, seen = seen, Drop = Drop, buffOf = buffOf, before = before, Ready = Ready,
+		ending = ending, weapons = weapons, weaponsOff = weaponsOff, owns = owns, ownsOff = ownsOff,
+		pictureSize = pictureSize, handShown = handShown }
 end
+
+-- Made now, if it isn't and can be (Buff running out, just switched on).
+ns.FightBuffsReady = Ready
 
 local watcher = ns.TimedFrame("UI/FightBuffs.lua")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -465,7 +690,7 @@ watcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 watcher:SetScript("OnEvent", function(_, event, _, _, spell)
 	if event == "UNIT_SPELLCAST_SUCCEEDED" then
 		-- (A battleground's match hides buffs out of a fight too.)
-		if container and (InCombatLockdown() or ns.AurasHidden()) then ns.FightBuffCast(spell) end
+		if container and NewWanted() and (InCombatLockdown() or ns.AurasHidden()) then ns.FightBuffCast(spell) end
 		return
 	end
 	if not Wanted() then return end
@@ -475,13 +700,19 @@ watcher:SetScript("OnEvent", function(_, event, _, _, spell)
 			if InCombatLockdown() or not Ready() then return end
 			pcall(LayOut, KINDS)
 			for _, kind in ipairs(KINDS) do
-				for index = 1, container:GetAuraGroupFrameCount(kind) do
-					pcall(DressButton, container:GetAuraGroupFrame(kind, index))
+				local own = groups[kind].own
+				if own then
+					if own.spell then pcall(DressOwn, own) end
+				else
+					for index = 1, container:GetAuraGroupFrameCount(kind) do
+						pcall(DressButton, container:GetAuraGroupFrame(kind, index))
+					end
 				end
 			end
 		end)
 		return
 	end
+	if not NewWanted() then return end
 	-- A fight starts: what you have, readable one last time (rule
 	-- forever.auras.caster-readable-at-fight-start).
 	Ready()

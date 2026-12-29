@@ -119,6 +119,7 @@ read_globals = {
 	"Enum",
 	"GameFontNormalHuge",
 	"GameFontNormalLarge",
+	"GameFontNormalSmall",
 	"GetFactionInfoByID",
 	"C_Reputation",
 	"GameTooltip",

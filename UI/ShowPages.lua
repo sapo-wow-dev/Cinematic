@@ -550,8 +550,9 @@ local function Listed(key)
 			-- (Several numbers can be one spell's ranks: one chip for them all. A number this client has no spell for
 			-- can't come up here: kept in the list, no chip.)
 			local words = not id and entry or name ~= "" and name or nil
+			for _, hand in ipairs(ns.BUFF_HANDS or {}) do if entry == hand[1] then words = hand[2] end end -- (a weapon's)
 			if words and not by[words] then
-				by[words] = { text = words, entries = {} }
+				by[words] = { text = words, entries = {}, key = ns.IsBuffHand(entry) and entry or words:lower() }
 				list[#list + 1] = by[words]
 			end
 			if words then by[words].entries[entry] = true end
@@ -582,24 +583,241 @@ local function Except()
 		typed = { tip = L["A buff or debuff's name, or its spell ID."],
 			add = function(text) SaveListed("buffPeekIgnore", (text:gsub(",", " "))) end } }
 end
--- Buff running out's two, a buff on one of them at a time. (Whether each is open to add to: till you log out.)
-local addOpen = { buffEndingAlways = true, buffEndingNever = false }
-local function EndingList(key, other, label, tip)
-	local function Add(text)
-		text = text:gsub(",", " ")
-		local id = tonumber(text)
-		local name = id and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or text
-		for _, each in ipairs({ key, other }) do
-			for _, item in ipairs(Listed(each)) do
-				if item.text:lower() == name:lower() then SaveListed(each, nil, item.entries) end
+-- Buff running out's two and a group's, a buff in one place at a time. (Whether each is open to add to: till you log out.)
+local addOpen = { buffEndingAlways = false, buffEndingNever = false, any = false }
+local function OpenToAdd(key)
+	for each in pairs(addOpen) do addOpen[each] = each == key end
+end
+-- The one on Always whose own lines are open, by its key (its name in small letters, "@main" for a weapon), and what the
+-- picture shows of it: gray (missing) or with its time. Till you log out too.
+local openBuff, openGray
+local function OpenBuff()
+	if openBuff then
+		for _, item in ipairs(Listed("buffEndingAlways")) do
+			if item.key == openBuff then return openBuff, item.text end
+		end
+		openBuff = nil
+	end
+end
+local function OwnOf(name)
+	local all = DB().buffEndingOwn
+	return type(all) == "table" and name and all[name] or nil
+end
+-- One buff's own settings changed: change(own), on a copy (the saved table can be the defaults' own); without it all of
+-- them go, as they do once none is left.
+local function SaveOwn(name, change)
+	local all, own = {}, {}
+	for each, was in pairs(type(DB().buffEndingOwn) == "table" and DB().buffEndingOwn or {}) do all[each] = was end
+	if change then
+		for each, was in pairs(all[name] or {}) do own[each] = was end
+		change(own)
+	end
+	all[name] = (own.under or own.missing or own.any or own.show) and own or nil
+	DB().buffEndingOwn = all
+	if ns.BumpSettings then ns.BumpSettings() end
+end
+-- The other buffs of a group, one added (with its picture, if known) or taken off.
+local function SaveAny(lead, add, remove, icon)
+	SaveOwn(lead, function(own)
+		local any, icons = {}, {}
+		for each, was in pairs(own.icons or {}) do icons[each] = was end
+		for _, each in ipairs(own.any or {}) do
+			if each:lower() ~= (remove or add):lower() then any[#any + 1] = each end
+		end
+		if add then
+			any[#any + 1] = add
+			icons[add:lower()] = icon
+		else
+			local gone = remove:lower()
+			icons[gone] = nil
+			if own.show == gone then own.show = nil end
+			if own.last == gone then own.last = nil end
+		end
+		own.any, own.icons = #any > 0 and any or nil, next(icons) and icons or nil
+	end)
+end
+-- One taken from wherever it is, before it goes somewhere else. keep: its own settings stay.
+local function TakeOut(key, keep)
+	for _, list in ipairs({ "buffEndingAlways", "buffEndingNever" }) do
+		for _, item in ipairs(Listed(list)) do
+			if item.key == key then SaveListed(list, nil, item.entries) end
+		end
+	end
+	if not keep and OwnOf(key) then SaveOwn(key) end
+	for lead, own in pairs(type(DB().buffEndingOwn) == "table" and DB().buffEndingOwn or {}) do
+		for _, each in ipairs(own.any or {}) do
+			if each:lower() == key then
+				SaveAny(lead, nil, each)
+				return -- (the table is a new one now, and it's in one place)
 			end
 		end
-		SaveListed(key, text)
 	end
-	return { kind = "list", key = key, label = label, tip = tip, items = ListItems(key), typed = {
+end
+-- What was typed or clicked: its key, its name, and its spell ID if it was one.
+local function Named(text)
+	text = text:gsub(",", " "):match("^%s*(.-)%s*$")
+	for _, hand in ipairs(ns.BUFF_HANDS) do if text:lower() == hand[2]:lower() then return hand[1], hand[1] end end
+	local id = tonumber(text)
+	local name = id and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or text
+	return name:lower(), name, id
+end
+-- For the picture (UI/ShowScenes.lua): the open one's key, its own settings, whether to show it gray; and the ones with
+-- When missing, by key.
+function ns.BuffEndingOpen()
+	local key = OpenBuff()
+	local missing = {}
+	for _, item in ipairs(Listed("buffEndingAlways")) do
+		local own = OwnOf(item.key)
+		if own and own.missing then missing[#missing + 1] = item.key end
+	end
+	return key, OwnOf(key), openGray and true or false, missing
+end
+local UNDERS = { 0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300 } -- (seconds; 0: as the slider over the lists)
+local function UnderStop()
+	local own = OwnOf(OpenBuff())
+	local under, stop = own and own.under or 0, 1
+	for i, each in ipairs(UNDERS) do if under >= each then stop = i end end
+	return stop
+end
+local function AlwaysItems()
+	local list = Listed("buffEndingAlways")
+	for _, item in ipairs(list) do
+		local name, key = item.text, item.key
+		local own = OwnOf(key)
+		if own and (own.under or own.any) then
+			item.text = function()
+				return name .. (own.any and "  |cff9a9a9e+" .. #own.any .. "|r" or "")
+					.. (own.under and "  |cffd9c36a" .. Kit.MinSec(own.under) .. "|r" or "")
+			end
+		end
+		item.picked = function() return openBuff == key end
+		item.open = function()
+			local open = openBuff ~= key
+			openBuff, openGray = open and key or nil, own and own.missing
+			OpenToAdd(nil)
+		end
+		item.remove = function() TakeOut(key) end
+	end
+	return list
+end
+local function EndingList(key, label, tip)
+	local always = key == "buffEndingAlways"
+	local function Add(text)
+		local name, words = Named(text)
+		if name == "" then return end
+		TakeOut(name, always)
+		SaveListed(key, ns.IsBuffHand(words) and words or (text:gsub(",", " ")))
+		if not always then return end
+		if not OwnOf(name) then
+			-- (A weapon is there to be missed; an armor or a shield comes with the others you could have instead.)
+			local others = {}
+			for _, other in ipairs(ns.BuffEndingChoices(name) or {}) do
+				local free = true
+				for _, list in ipairs({ "buffEndingAlways", "buffEndingNever" }) do
+					for _, item in ipairs(Listed(list)) do if item.key == other:lower() then free = false end end
+				end
+				if free then others[#others + 1] = other end
+			end
+			if words == name and ns.IsBuffHand(name) then SaveOwn(name, function(own) own.missing = true end)
+			elseif #others > 0 then SaveOwn(name, function(own) own.any = others end) end
+		end
+		openBuff, openGray = name, OwnOf(name) and OwnOf(name).missing
+		OpenToAdd(nil)
+	end
+	return { kind = "list", key = key, label = label, tip = tip, items = always and AlwaysItems or ListItems(key), typed = {
 		tip = L["A buff's name, or its spell ID."], add = Add,
-		open = { get = function() return addOpen[key] end, set = function(on) addOpen[key] = on end },
-		suggest = function() return ns.BuffEndingSuggest(key == "buffEndingAlways") end } }
+		open = { get = function() return addOpen[key] end, set = function(on)
+			OpenToAdd(on and key or nil)
+			if on then openBuff = nil end
+		end },
+		suggest = function() return ns.BuffEndingSuggest(always) end } }
+end
+-- The open one's own lines, under Always: When under, When missing, Or, Icon.
+local function EndingOwn()
+	local function Open() return OpenBuff() ~= nil end
+	local function OpenGroup()
+		local key = OpenBuff()
+		return key ~= nil and not ns.IsBuffHand(key)
+	end
+	local under = Kit.Slider(nil, L["When under"], 1, #UNDERS, 1, function(stop)
+		return stop <= 1 and L["Default"] or Kit.MinSec(UNDERS[math.min(stop, #UNDERS)])
+	end, { need = Open, get = UnderStop, set = function(stop)
+		local name = OpenBuff()
+		if not name then return end
+		SaveOwn(name, function(own) own.under = stop > 1 and UNDERS[stop] or nil end)
+		openGray = false
+	end, tip = L["This buff's own time."] })
+	local missing = Kit.Switch("buffEndingOwn", L["When missing"], L["Its icon shows gray while you don't have it."], { need = Open, inline = true,
+		get = function()
+			local own = OwnOf(OpenBuff())
+			return own and own.missing or false
+		end, set = function(on)
+			local name, words = OpenBuff()
+			if not name then return end
+			SaveOwn(name, function(own)
+				own.missing = on or nil
+				local icon = on and not ns.IsBuffHand(name) and ns.BuffEndingPicture(words)
+				if icon then
+					local icons = { [name] = icon }
+					for each, was in pairs(own.icons or {}) do icons[each] = icons[each] or was end
+					own.icons = icons
+				end
+			end)
+			openGray = on
+		end })
+	local any = { kind = "list", label = L["Or"], tip = L["Any one of these is enough."], need = OpenGroup, items = function()
+		local lead, list = OpenBuff(), {}
+		local own = OwnOf(lead)
+		for _, each in ipairs(own and own.any or {}) do
+			list[#list + 1] = { text = each, remove = function() SaveAny(lead, nil, each) end }
+		end
+		return list
+	end, typed = { tip = L["A buff's name, or its spell ID."], add = function(text)
+		local lead = OpenBuff()
+		local name, words, id = Named(text)
+		if not lead or name == "" or name == lead or ns.IsBuffHand(name) then return end
+		local icon = id and C_Spell.GetSpellTexture(id) or ns.BuffEndingPicture(words)
+		TakeOut(name)
+		SaveAny(lead, words, nil, icon)
+		OpenToAdd(nil)
+	end, open = { get = function() return addOpen.any end, set = function(on) OpenToAdd(on and "any" or nil) end },
+		suggest = function()
+			local lead, out = OpenBuff(), {}
+			for _, each in ipairs(ns.BuffEndingSuggest(true, true)) do if each:lower() ~= lead then out[#out + 1] = each end end
+			return out
+		end } }
+	-- Its gray icon: each { what's kept, its picture, its name }. (A weapon's have no name.)
+	local function Icons()
+		local key, words = OpenBuff()
+		local own, list = OwnOf(key), {}
+		if key and ns.IsBuffHand(key) then
+			for _, icon in ipairs(own and own.seen or {}) do list[#list + 1] = { icon, icon } end
+		elseif key then
+			list[1] = { key, ns.BuffEndingPicture(words), words }
+			for _, each in ipairs(own and own.any or {}) do
+				local icon = ns.BuffEndingPicture(each)
+				list[#list + 1] = icon and { each:lower(), icon, each } or nil
+			end
+			if not list[1][2] then table.remove(list, 1) end
+		end
+		return list, key, own
+	end
+	local icon = { kind = "pills", label = L["Icon"], tip = L["The gray icon."], need = function() return #Icons() > 1 end, items = function()
+		local list, key, own = Icons()
+		local function Pick(what)
+			return function()
+				SaveOwn(key, function(new) new.show, new.missing = what, true end)
+				openGray = true
+			end
+		end
+		local chips = { { text = L["Last used"], picked = function() return not (own and own.show) end, click = Pick(nil) } }
+		for _, each in ipairs(list) do
+			chips[#chips + 1] = { text = "", icon = each[2], title = each[3], picked = function() return own and own.show == each[1] end,
+				click = Pick(each[1]) }
+		end
+		return chips
+	end }
+	return under, missing, any, icon
 end
 Make["HUD:buffs"] = function()
 	local SW = "handleBuffs"
@@ -630,15 +848,27 @@ Make["HUD:buffs"] = function()
 				tip = L["Debuffs that last longer than this don't bring them up."] }),
 			Except() } }
 	debuff.says = Kit.EventSays(debuff, "debuffPeekTime")
+	local ownUnder, ownMissing, ownAny, ownIcon = EndingOwn()
 	local ending = { id = "buffending", switch = SW, flag = "buffEnding", settingId = "buffEnding", of = { "buffs" }, label = L["Buff running out"],
-		tip = L["A long buff shows again when it's about to end, until you recast it."], fields = {
+		tip = L["A long buff shows again when it's about to end, until you recast it."] .. " " .. (ns.isRetail
+			and L["Not in fights, PvP matches or Mythic+."] or L["In battlegrounds, only what's on your weapons."]), fields = {
 			Kit.Slider("buffEndingSeconds", L["When under"], 10, 300, 10, Kit.MinSec, {
 				tip = L["A buff has to last at least twice this long to count."] }),
 			Kit.Slider("buffEndingLongMinutes", L["Lasting at least"], 1, ns.BUFF_ENDING_ONLY_LIST, 1, function(value)
 				return value >= ns.BUFF_ENDING_ONLY_LIST and L["Only my list"] or Kit.Minutes(value)
 			end, { tip = L["A buff's full time, not what's left of it."] }),
-			EndingList("buffEndingAlways", "buffEndingNever", L["Always"], L["These count however short they are."]),
-			EndingList("buffEndingNever", "buffEndingAlways", L["Never"], L["These never count."]) } }
+			ns.isForever and Kit.Switch("buffEndingInFights", L["In fights"],
+				L["Shows them in fights too."], { inline = true, moment = "combat" }) or false,
+			EndingList("buffEndingAlways", L["Always"], L["These count however short they are."]),
+			ownUnder, ownMissing, ownAny, ownIcon,
+			EndingList("buffEndingNever", L["Never"], L["These never count."]) } }
+	if not ending.fields[3] then table.remove(ending.fields, 3) end
+	-- (The picture in a fight: just the one, where your buffs' own line leaves them out.)
+	ending.fights = function(P, id)
+		local db = DB()
+		return id == "buffs" and P.facts.combat and db.buffEnding and db.buffEndingInFights and ns.isForever
+			and not S.Up(P.rowOf[id], P.facts) or false
+	end
 	ending.says = function() return L["Under %s"]:format(Kit.MinSec(tonumber(DB().buffEndingSeconds) or 120)) end
 	return {
 		rows = Kit.List(Kit.Row("buffs"), Kit.Row("buffcollapse")), events = { buff, ending, debuff }, folded = { handleBuffs = "newbuff" },

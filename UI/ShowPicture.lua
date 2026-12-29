@@ -556,6 +556,8 @@ function ns.ShowPicture(P, page)
 		if event and event.of then
 			for _, each in ipairs(event.of) do if each == id then return true end end
 		end
+		-- (One that shows in a fight too, its line open: Buff running out.)
+		if open and open.event and open.event.fights and open.event.fights(P, id) then return true end
 		local row = P.rowOf[id]
 		return row ~= nil and S.Up(row, P.facts)
 	end

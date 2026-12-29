@@ -156,7 +156,7 @@ end
 
 -- A chip: { text (or fn), on = fn, click = fn(on now), tip, dim = fn (why it can't be picked now, or nil), dots = fn (it has
 -- a When of its own), picked = fn (the one opened under the chips), key, rowId, x = true (a click takes it off), remove = fn
--- (its own "x" does, beside what a click on it does), button = true (it does something, it isn't on or off; so is one with
+-- (its own "x" does, beside what a click on it does), icon = a picture in place of its words (title: its tooltip's), button = true (it does something, it isn't on or off; so is one with
 -- no on) }. Its look: ns.PaintSoftChip (UI/CardKit.lua).
 local function ChipAlpha(chip) chip:SetAlpha(chip.dimmed and ns.CHIP_DIM or chip.pale and 0.55 or 1) end
 local function PaintChip(chip)
@@ -167,7 +167,20 @@ local function PaintChip(chip)
 	if how.dots and how.dots() then words = words .. " ..." end
 	if how.x then words = words .. "  x" end
 	if chip.words:GetText() ~= words then chip.words:SetText(words) end
-	local width = math.ceil(chip.words:GetStringWidth()) + (how.remove and 38 or 20)
+	local width = how.icon and 27 or math.ceil(chip.words:GetStringWidth()) + (how.remove and 38 or 20)
+	if how.icon and not chip.art then
+		chip.art = chip:CreateTexture(nil, "ARTWORK")
+		chip.art:SetPoint("CENTER")
+		chip.art:SetSize(19, 19)
+		chip.art:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	end
+	if chip.art then
+		chip.art:SetShown(how.icon ~= nil)
+		if how.icon then
+			chip.art:SetTexture(how.icon)
+			chip.art:SetAlpha(picked and 1 or 0.7)
+		end
+	end
 	chip:SetSize(width, 23)
 	if how.remove and not chip.cut then
 		local cut = CreateFrame("Button", nil, chip)
@@ -209,11 +222,12 @@ local function MakeChip(P, line)
 		P.kit.Refresh()
 	end)
 	chip:SetScript("OnEnter", function(self)
-		local tip = self.dimmed or self.how.tip
-		if type(tip) ~= "string" or tip == "" then return end
+		local tip, title = self.dimmed or self.how.tip, self.how.title
+		if type(tip) ~= "string" or tip == "" then tip = nil end
+		if not (tip or title) then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(self.words:GetText() or "", 1, 1, 1)
-		GameTooltip:AddLine(tip, nil, nil, nil, true)
+		GameTooltip:SetText(title or self.words:GetText() or "", 1, 1, 1)
+		if tip then GameTooltip:AddLine(tip, nil, nil, nil, true) end
 		GameTooltip:Show()
 	end)
 	chip:SetScript("OnLeave", GameTooltip_Hide)
@@ -798,16 +812,23 @@ function Fields.chips(body, field, wanted)
 	end)
 end
 function Fields.slider(body, field, wanted) return body:Slide(field.label, field, { wanted = wanted }) end
+-- (inline: where the sliders start, for one among them; else at the right edge. moment: what the picture goes to by it.)
 Fields["switch"] = function(body, field, wanted)
 	local P = body.P
-	local line = body:Line("", field.tip)
-	line.label = field.label
-	line.text = P.Text(line, "GameFontHighlightSmall", field.label, "LEFT", LABEL_X)
-	line.text:SetTextColor(0.74, 0.74, 0.76)
-	P.Fit(line.text, INNER - LABEL_X - 70)
-	local on = P.Switch(line, { key = field.key, get = field.get, set = field.set, tip = field.tip, label = field.label })
+	local line = body:Line(field.inline and field.label or "", field.tip)
+	if not field.inline then
+		line.label = field.label
+		line.text = P.Text(line, "GameFontHighlightSmall", field.label, "LEFT", LABEL_X)
+		line.text:SetTextColor(0.74, 0.74, 0.76)
+		P.Fit(line.text, INNER - LABEL_X - 70)
+	end
+	local set = field.moment and function(value)
+		if field.set then field.set(value) else ns.GetDB()[field.key] = value end
+		P.SetMoment(field.moment)
+	end or field.set
+	local on = P.Switch(line, { key = field.key, get = field.get, set = set, tip = field.tip, label = field.label })
 	on:ClearAllPoints()
-	on:SetPoint("RIGHT", line, "RIGHT", -14, 0)
+	on:SetPoint(field.inline and "LEFT" or "RIGHT", line, field.inline and "LEFT" or "RIGHT", field.inline and CTRL_X or -14, 0)
 	line.switch = on
 	body:Add(line, wanted, nil, function() on:Refresh() end)
 	return line
@@ -863,14 +884,16 @@ function Fields.link(body, field, wanted)
 	return line
 end
 -- What a player adds and takes off: a chip each with its x, then "+ Add" or a box to type in. field.typed.open, { get, set }:
--- the box waits behind a "+ Add" chip, under field.typed.suggest's names (a function), a chip each that adds it.
+-- the box waits behind a "+ Add" chip, under field.typed.suggest's names (a function), a chip each that adds it. An item's
+-- open (a function): a click on its name calls it, only its x takes it off; picked: whether it's the open one.
 function Fields.list(body, field, wanted)
 	local P = body.P
 	local open = field.typed and field.typed.open
 	local line = body:Chips(field.label, function()
 		local list = {}
 		for _, item in ipairs(field.items()) do
-			list[#list + 1] = { text = item.text, tip = item.tip, x = true, on = function() return true end, click = item.remove }
+			list[#list + 1] = { text = item.text, tip = item.tip, x = not item.open, on = function() return true end,
+				click = item.open or item.remove, remove = item.open and item.remove, picked = item.picked }
 		end
 		if field.add then
 			list[#list + 1] = { text = function() return "+ " .. (type(field.addText) == "function" and field.addText() or field.addText or L["Add"]) end,
