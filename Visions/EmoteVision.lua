@@ -247,7 +247,7 @@ local MOMENTS = {
 		near = true, tip = "Someone near you earns an achievement (a stranger, someone in your group or in " ..
 			"your guild).",
 		sample = { name = "Aelwyn", class = "PRIEST", line = "earned %s", spell = "Explore Elwynn Forest" } },
-	{ id = "NearLevel", on = "emoteVisionNearLevel", name = "Someone nearby levels up", off = true, plates = true,
+	{ id = "NearLevel", on = "emoteVisionNearLevel", name = "Someone nearby levels up", plates = true, -- (off for players from before it: Migrations.lua's nearLevelOnNewV1)
 		places = { "worldShow", "instanceShow", "bgShow" }, -- (everywhere but cities, as Buff's: plates cost there)
 		emotes = { "CONGRATULATE", "CHEER", "APPLAUD" },
 		near = true, tip = "A player near you who isn't in your group reaches a new level, while their nameplate is up.",

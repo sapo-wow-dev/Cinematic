@@ -235,7 +235,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "page", title = "its row and its page",
 			proven = "q4890, both shots looked at", run = function(r)
-			r:Verdict(ns.DEFAULTS.emoteVisionNearLevel == false, "off by default")
+			r:Verdict(ns.DEFAULTS.emoteVisionNearLevel == true, "on by default")
 			r:Set("visionsAll", true)
 			r:Set("emoteVision", true)
 			r:Set("emoteVisionNearLevel", true)

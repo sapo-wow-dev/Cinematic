@@ -11483,6 +11483,19 @@ STEPS[#STEPS + 1] = function()
 	ns.db.oneConditionV1 = true
 end
 
+-- Emote Vision's "Someone nearby levels up" is on for a new install and a
+-- Reset, off for a player from before, as the Pet ability card (the user,
+-- 2026-12-29). Tools/offline/nearlevelupdate.lua. Cost: once ever.
+ns.NEAR_LEVEL_ON_NEW = { "emoteVisionNearLevel" }
+STEPS[#STEPS + 1] = function()
+	if ns.db.nearLevelOnNewV1 then return end
+	if not ns.newInstall then
+		if ns.DEFAULTS.emoteVisionNearLevel == nil then return end -- (Visions left out: once it's back)
+		ns.CardsOnForNewOnly(ns.db, ns.NEAR_LEVEL_ON_NEW)
+	end
+	ns.db.nearLevelOnNewV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

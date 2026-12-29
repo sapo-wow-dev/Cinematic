@@ -1,6 +1,6 @@
 -- Emote Vision's "Someone nearby levels up" (offline, Lua 5.1 via Tools/offline/run.py):
 --   python -I Tools/offline/run.py Tools/offline/emotenearlevel.lua [forever|retail] < /dev/null
--- Off by default and not in cities; a card for a stranger whose level goes up
+-- On by default (nearlevelupdate.lua: off for players from before) and not in cities; a card for a stranger whose level goes up
 -- with their plate up, and none for: a first sight, your group, an enemy, an
 -- NPC, a level gained out of sight, a plate now someone else's, a secret unit.
 -- Off, it listens to no plates and reads nothing.
@@ -54,7 +54,7 @@ end
 local KEY, ROW = "emoteVisionNearLevel", "emote:NearLevel"
 local function Tick(on) db[KEY] = on ns.BumpSettings() end
 
-K.Is("off by default", ns.DEFAULTS[KEY], false)
+K.Is("on by default", ns.DEFAULTS[KEY], true)
 K.Is("its Always off", ns.DEFAULTS.emoteVisionAlwaysNearLevel, false)
 K.Check("shows in the world, dungeons and battlegrounds, not cities", ns.LIST_DEFAULTS.worldShow[ROW]
 	and ns.LIST_DEFAULTS.instanceShow[ROW] and ns.LIST_DEFAULTS.bgShow[ROW] and not ns.LIST_DEFAULTS.cityShow[ROW])

@@ -292,7 +292,8 @@ function ns.ExportProfile(name, longForm)
 		-- (20270129: Buff running out's least length and own lists, ns.BuffEndingKeepForImport.)
 		-- (20270130: rules' enemy, friendly and target count in fights too, ns.TargetWordsForImport.)
 		-- (20270131: rules' words each one condition, ns.OneConditionForImport.)
-		defaultsSince = 20270131,
+		-- (20270201: Emote Vision's Someone nearby levels up, on for a new install, ns.NEAR_LEVEL_ON_NEW.)
+		defaultsSince = 20270201,
 	}
 	-- (A theme of yours is the account's, not the profile's: it goes along as
 	-- a theme's own share text, added to theirs on import. Older versions skip it.)
@@ -602,6 +603,10 @@ function ns.ReadSharedProfile(text)
 	-- (And rules' combat, boss, hostile, moving, city and autorun with more in them, before 20270131. Migrations.lua.)
 	if (tonumber(data.defaultsSince) or 0) < 20270131 and ns.OneConditionForImport then
 		ns.OneConditionForImport(data.settings)
+	end
+	-- (And Emote Vision's Someone nearby levels up, on since 20270201: one from before had none.)
+	if (tonumber(data.defaultsSince) or 0) < 20270201 and ns.CardsOnForImport and ns.NEAR_LEVEL_ON_NEW then
+		ns.CardsOnForImport(data.settings, ns.NEAR_LEVEL_ON_NEW)
 	end
 	-- (The Reload button and Hide combat text out of combat, gone since 2026-12-28: not a newer version's either. Migrations.lua.)
 	if ns.HelpersGoneForImport then ns.HelpersGoneForImport(data.settings) end

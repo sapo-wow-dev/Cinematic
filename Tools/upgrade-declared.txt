@@ -891,3 +891,6 @@ NEW ON addonFrames.flareDataBar | only for a player with FlareUI installed who u
 NEW ON calmShow.addon:flareDataBar | as addonFrames.flareDataBar above
 NEW ON combatShow.addon:flareDataBar | as addonFrames.flareDataBar above
 NEW ON enemyShow.addon:flareDataBar | as addonFrames.flareDataBar above
+
+since v2.1.81
+UPDATE nearLevelOnNewV1 | Emote Vision's Someone nearby levels up is on for new installs and a Reset; existing players' live settings, saved profiles, backups and older shared codes get it off (the user, 2026-12-29: "on by default for new installs/resets")
