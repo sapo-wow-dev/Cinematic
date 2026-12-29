@@ -3,6 +3,7 @@ Everything here is one Blizzard animation a part:
   LEAF   one FlipBook of 32 pictures (its tip bending, 8 s a round) on a texture turned about its stem (Rotation)
   VINES  one picture each, grown up and down from where it hangs (Scale, y only) and turned a hair (Rotation); under the frame
   MOON, GEM  one picture each, added light (blend ADD), faded (Alpha)
+The user, 2026-12-29: only the leaf seemed to move: the vines swung under a pixel at the game's size, so they swing and the lights glow more now.
 The user, 2026-12-28: slower, more sporadic. So each part has its own uneven keys with quiet stretches, 24 s a round
 (in the game the rounds may differ in length, so the parts never line up the same way twice).
 frame(sec) draws the whole frame, half size, colors times alpha. python druid.py writes the map of what moves and the look pictures."""
@@ -26,8 +27,8 @@ def keys(k,t):
 SOLID=A>.5; BASE=PRE.copy()
 
 # --- vines: outline, where each hangs, its stretch, its turn (degrees), how late it is
-VINE={'left':([(299,850),(321,853),(326,864),(332,873),(338,880),(341,892),(356,912),(356,970),(270,970),(270,905),(294,888),(298,866)],(311,853),.095,1.6,0.),
-      'right':([(470,850),(492,847),(497,856),(508,864),(532,866),(532,930),(456,930),(456,884),(466,862)],(481,848),.14,2.2,0.)}
+VINE={'left':([(299,850),(321,853),(326,864),(332,873),(338,880),(341,892),(356,912),(356,970),(270,970),(270,905),(294,888),(298,866)],(311,853),.11,9.,0.),
+      'right':([(470,850),(492,847),(497,856),(508,864),(532,866),(532,930),(456,930),(456,884),(466,862)],(481,848),.15,11.,0.)}
 BOUNCE={'left':[(0,0),(2.6,.15),(4.3,1),(6.2,-.7),(8.1,.4),(10.2,-.15),(14,.1),(15.9,-.55),(17.8,.8),(19.8,-.4),(21.8,.15),(24,0)],
         'right':[(0,-.3),(2,.1),(5.2,0),(7,.85),(8.9,-.6),(10.9,.3),(13,-.1),(18.6,.1),(20.4,1),(22.3,-.7),(24,-.3)]}
 PIECE={}; MOVES={}
@@ -71,13 +72,13 @@ def turned(p,off,pivot,deg,grow=1.):
 MOON=(raw.min(-1)*0+raw[...,2]>.38)&(raw[...,0]>.6)&(raw[...,1]>.5)&(np.hypot(X-396,Y-287)<78)&(Y>214)
 lab,c=nd.label(nd.binary_closing(MOON,iterations=2)); MOON=nd.binary_fill_holes(lab==1+np.argmax(nd.sum(MOON,lab,range(1,c+1))))
 g=lambda m,s:nd.gaussian_filter(m.astype(np.float32),s); near=lambda x,y,a,b:sm(np.clip((b-np.hypot(X-x,Y-y))/(b-a),0,1))
-halo=(.30*g(MOON,7)+.55*g(MOON,18)+.35*g(MOON,34))*near(396,287,55,118)
+halo=(.75*g(MOON,7)+1.25*g(MOON,18)+.8*g(MOON,34))*near(396,287,55,118)
 # (what's added is less where the painting is already light, so the moon never burns out to plain white)
-LIGHT=(halo*(1.15-.65*g(MOON,1.2))+g(MOON,1.2)*.12)[...,None]*np.array([.86,.92,1.])*(1-raw[...,:3])*np.clip(g(A,2),0,1)[...,None]
+LIGHT=(halo*(1.15-1.0*g(MOON,1.2))+g(MOON,1.2)*.34)[...,None]*np.array([.5,.78,1.15])*(1-raw[...,:3])*np.clip(g(A,2),0,1)[...,None]
 JX,JY,JR=354,750,29; d=np.hypot(X-JX,Y-JY); GEM=d<JR
 blade=np.clip((JR+1-d)/3,0,1); core=np.exp(-((X-JX+2)**2+(Y-JY-7)**2)/(2*15.**2))
-aura=np.exp(-np.clip(d-JR+4,0,None)**2/(2*13.**2))*near(JX,JY,34,66)*np.clip(g(A,3),0,1)
-SHINE=(blade*(.18+.5*core))[...,None]*np.array([.85,.42,1.])+(blade*.30)[...,None]*raw[...,:3]+(aura*(1-blade)*.30)[...,None]*np.array([.62,.22,1.])
+aura=np.exp(-np.clip(d-JR+4,0,None)**2/(2*17.**2))*near(JX,JY,36,84)*np.clip(g(A,3),0,1)
+SHINE=(blade*(.18+.5*core))[...,None]*np.array([.85,.42,1.])+(blade*.30)[...,None]*raw[...,:3]+(aura*(1-blade)*.75)[...,None]*np.array([.62,.22,1.])
 LIGHT,SHINE=half(LIGHT),half(SHINE); CUT=BASE.copy(); BASE=half(BASE); OLD=half(PRE)
 GLOWS={'moon':[(0,.1),(4.8,.9),(9.4,.2),(11.6,.35),(14,.1),(18.4,1),(24,.1)],
        'gem':[(0,.3),(2.8,.08),(6.6,.08),(9.8,1),(12.6,.3),(14.8,.55),(18.6,.08),(21.6,.8),(24,.3)]}

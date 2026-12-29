@@ -964,7 +964,7 @@ local function LongNames(r)
 	r:WaitFor("Target any normal creature or villager near you (no elite)", { check = function()
 		return UnitExists("target") and not UnitPlayerControlled("target") and UnitClassification("target") == "normal"
 	end })
-	for _, key in ipairs(r:Proven("qf684 (2026-12-29): whole and readable on the other 12") and { "druid" } or KITS) do
+	for _, key in ipairs(r:Proven("qf684 (2026-12-29): whole and readable on the other 8") and { "druid", "rogue", "monk", "mage", "warrior" } or KITS) do
 		CinematicDB.devThemesTwo = { theme = key, tune = {} }
 		ns.ApplyThemesTwo()
 		Targets.Pretend(nil, "foe")
@@ -1743,7 +1743,7 @@ ns.TestKit.Define({
 			r:Shot("screen, none")
 		end },
 		{ key = "warlockmoves", gameOnly = "the stand-in plays no animations", title = "the Warlock's green fire and looking eye", proven = "themestwo q58b9, 2026-12-29, forever: every shot looked at", run = function(r) PiecesMove(r, "warlock", ns.ThemesTwoWarlock, { 12.96 }) end },
-		{ key = "druidmoves", gameOnly = "the stand-in plays no animations", title = "the Druid's moon, leaf and vines", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "druid", ns.ThemesTwoDruid, { 5, 9.8 }) end },
+		{ key = "druidmoves", proven = "q024a (2026-12-29): the stronger vines, moon and gem: eight playing, seen at 5 and 9.8 s", gameOnly = "the stand-in plays no animations", title = "the Druid's moon, leaf and vines", run = function(r) PiecesMove(r, "druid", ns.ThemesTwoDruid, { 5, 9.8 }) end },
 		{ key = "paladinmoves", gameOnly = "the stand-in plays no animations", title = "the Paladin's holy light and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "paladin", ns.ThemesTwoPaladin, { 2.9, 7.5 }) end },
 		{ key = "magemoves", gameOnly = "the stand-in plays no animations", title = "the Mage's sparks, runes and crystals", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "mage", ns.ThemesTwoMage, { 2.7 }) end },
 		{ key = "shamanmoves", gameOnly = "the stand-in plays no animations", title = "the Shaman's rocks, gems and lightning", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "shaman", ns.ThemesTwoShaman, { 1.63, 1.74, 6.03 }) end },
@@ -1759,7 +1759,7 @@ ns.TestKit.Define({
 		{ key = "creatures", proven = "q10c8, qee46 (2026-12-29): ranks, sides, no 0 / 0, target of target clear of the dragon, None", gameOnly = "needs the game's own target frame", title = "creature frames on your target, by rank and side", run = AimAtCreature },
 		{ key = "littles", proven = "q10c8, qee46 (2026-12-29): every class and side, names off the rail, long names, fades, None", title = "the small frames on a board: every class, a creature of each side, a party pet", run = Littles },
 		{ key = "mobs", proven = "qc92c, qae1e (2026-12-29): your look on a normal creature, four name colors, the dark behind them", gameOnly = "needs the game's own target frame and a real creature", title = "a normal creature on your target wears your look", run = Mobs },
-		{ key = "longnames", gameOnly = "needs the game's own target frame and its font", title = "a long name on your target, all 13", run = LongNames },
+		{ key = "longnames", proven = "qf684, q024a (2026-12-29): whole and readable on all 13", gameOnly = "needs the game's own target frame and its font", title = "a long name on your target, all 13", run = LongNames },
 		{ key = "squaremap", proven = "q4bb4, qa206 (2026-12-29): all 13, the count and mail clear of it, your border color kept, None", gameOnly = "needs the game's own minimap", title = "the square map's frame, all 13", run = SquareMap },
 		{ key = "healcoming", proven = "qa206 (2026-12-29): on you and your target, cut at the bar's end, gone when it lands", gameOnly = "needs a real heal", title = "the heal on its way, on your health bar", run = HealComing },
 		{ key = "kits", proven = "qe7f0 (2026-12-29): all 13 drawn, a real cast, fades, None", gameOnly = "needs the game's own minimap, cast bar and bar 1", title = "the kits: minimap, zone, cast bar and bar ends, all 13, with their target frames", run = Kits },

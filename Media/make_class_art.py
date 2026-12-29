@@ -5,7 +5,7 @@ Textures/<Class>Frame.tga (1024x512), <Class>FrameSmall.tga (512x256) and <Class
   the face and the two bars go; the game takes the one nearer its size on screen (Dev/ThemesTwoWarrior.lua).
 Textures/<Class>Holes.tga (512x256): those three holes in white, a hair wider: what's behind the frame is cut to it.
 Textures/<Class>Target{Small,Tiny,Holes}.tga: your target's and focus's (python Media/make_class_art.py target [class ...]): flipped, still and plain
-  (make_class_plain.py). No big one: past 600 pixels wide the small one is a little soft.
+  (make_class_plain.py), four of them dressed (make_class_dress.py). No big one: past 600 pixels wide the small one is a little soft.
 Textures/Class{Health,Power}Fill.tga: the bars' fill (python Media/make_class_art.py fills).
 It prints the boxes in points, for the Lua's numbers. Dev copy only (.pkgmeta).
 """
@@ -79,6 +79,11 @@ def target(key):
     from make_class_plain import make as plain
     pic, hole, name = plain(key, GROUND[key])
     bevel(pic, hole)
+    from make_class_dress import DRESS, ROOM, dress
+    if key in DRESS:                          # (room for what sticks out at the bars' end)
+        pic = np.pad(pic, ((0, 0), (0, ROOM), (0, 0)))
+        hole = {k: np.pad(m, ((0, 0), (0, ROOM))) for k, m in hole.items()}
+        pic = dress(key, pic[:, ::-1], hole, S / PX)[:, ::-1]
     y, x = np.where(pic[..., 3] > .02)
     w, title = pic.shape[1], TITLE.get(key, key.capitalize())
     box = (float(w - x.max() - 4), float(y.min() - 3), float(w - x.min() + 3), float(y.max() + 4))

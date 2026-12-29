@@ -225,30 +225,30 @@ PIECES.shaman = {
 PIECES.druid = {
 	{ "DruidVineLeft", { 28.62, 76.58, 24.24, 41.64 }, layer = -1,
 		{ 24, 0,
-			{ "grow", 0, 2.6, 1, 1.014, "IN_OUT" }, { "grow", 2.6, 1.7, 1, 1.08, "IN_OUT" }, { "grow", 4.3, 1.9, 1, 0.853, "IN_OUT" }, { "grow", 6.2, 1.9, 1, 1.112, "IN_OUT" }, { "grow", 8.1, 2.1, 1, 0.95, "IN_OUT" },
-			{ "grow", 10.2, 3.8, 1, 1.024, "IN_OUT" }, { "grow", 14, 1.9, 1, 0.939, "IN_OUT" }, { "grow", 15.9, 1.9, 1, 1.135, "IN_OUT" }, { "grow", 17.8, 2, 1, 0.894, "IN_OUT" }, { "grow", 19.8, 2, 1, 1.054, "IN_OUT" },
-			{ "grow", 21.8, 2.2, 1, 0.986, "IN_OUT" } },
+			{ "grow", 0, 2.6, 1, 1.016, "IN_OUT" }, { "grow", 2.6, 1.7, 1, 1.092, "IN_OUT" }, { "grow", 4.3, 1.9, 1, 0.832, "IN_OUT" }, { "grow", 6.2, 1.9, 1, 1.131, "IN_OUT" }, { "grow", 8.1, 2.1, 1, 0.942, "IN_OUT" },
+			{ "grow", 10.2, 3.8, 1, 1.028, "IN_OUT" }, { "grow", 14, 1.9, 1, 0.929, "IN_OUT" }, { "grow", 15.9, 1.9, 1, 1.158, "IN_OUT" }, { "grow", 17.8, 2, 1, 0.879, "IN_OUT" }, { "grow", 19.8, 2, 1, 1.063, "IN_OUT" },
+			{ "grow", 21.8, 2.2, 1, 0.984, "IN_OUT" } },
 		{ 24, 23.5,
-			{ "turn", 0, 2.6, -0.24, 0, "IN_OUT" }, { "turn", 2.6, 1.7, -1.36, 0, "IN_OUT" }, { "turn", 4.3, 1.9, 2.72, 0, "IN_OUT" }, { "turn", 6.2, 1.9, -1.76, 0, "IN_OUT" }, { "turn", 8.1, 2.1, 0.88, 0, "IN_OUT" },
-			{ "turn", 10.2, 3.8, -0.4, 0, "IN_OUT" }, { "turn", 14, 1.9, 1.04, 0, "IN_OUT" }, { "turn", 15.9, 1.9, -2.16, 0, "IN_OUT" }, { "turn", 17.8, 2, 1.92, 0, "IN_OUT" }, { "turn", 19.8, 2, -0.88, 0, "IN_OUT" },
-			{ "turn", 21.8, 2.2, 0.24, 0, "IN_OUT" } } },
-	{ "DruidVineRight", { 54.73, 82.33, 24.86, 28.58 }, layer = -1,
+			{ "turn", 0, 2.6, -1.35, 0, "IN_OUT" }, { "turn", 2.6, 1.7, -7.65, 0, "IN_OUT" }, { "turn", 4.3, 1.9, 15.3, 0, "IN_OUT" }, { "turn", 6.2, 1.9, -9.9, 0, "IN_OUT" }, { "turn", 8.1, 2.1, 4.95, 0, "IN_OUT" },
+			{ "turn", 10.2, 3.8, -2.25, 0, "IN_OUT" }, { "turn", 14, 1.9, 5.85, 0, "IN_OUT" }, { "turn", 15.9, 1.9, -12.15, 0, "IN_OUT" }, { "turn", 17.8, 2, 10.8, 0, "IN_OUT" }, { "turn", 19.8, 2, -4.95, 0, "IN_OUT" },
+			{ "turn", 21.8, 2.2, 1.35, 0, "IN_OUT" } } },
+	{ "DruidVineRight", { 54.73, 82.37, 24.86, 28.49 }, layer = -1,
 		{ 24, 0,
-			{ "grow", 0, 2, 1, 1.058, "IN_OUT" }, { "grow", 2, 3.2, 1, 0.986, "IN_OUT" }, { "grow", 5.2, 1.8, 1, 1.119, "IN_OUT" }, { "grow", 7, 1.9, 1, 0.819, "IN_OUT" }, { "grow", 8.9, 2, 1, 1.138, "IN_OUT" },
-			{ "grow", 10.9, 2.1, 1, 0.946, "IN_OUT" }, { "grow", 13, 5.6, 1, 1.028, "IN_OUT" }, { "grow", 18.6, 1.8, 1, 1.124, "IN_OUT" }, { "grow", 20.4, 1.9, 1, 0.791, "IN_OUT" }, { "grow", 22.3, 1.7, 1, 1.062, "IN_OUT" } },
+			{ "grow", 0, 2, 1, 1.063, "IN_OUT" }, { "grow", 2, 3.2, 1, 0.985, "IN_OUT" }, { "grow", 5.2, 1.8, 1, 1.127, "IN_OUT" }, { "grow", 7, 1.9, 1, 0.807, "IN_OUT" }, { "grow", 8.9, 2, 1, 1.148, "IN_OUT" },
+			{ "grow", 10.9, 2.1, 1, 0.943, "IN_OUT" }, { "grow", 13, 5.6, 1, 1.03, "IN_OUT" }, { "grow", 18.6, 1.8, 1, 1.133, "IN_OUT" }, { "grow", 20.4, 1.9, 1, 0.778, "IN_OUT" }, { "grow", 22.3, 1.7, 1, 1.067, "IN_OUT" } },
 		{ 24, 23.5,
-			{ "turn", 0, 2, -0.88, 0, "IN_OUT" }, { "turn", 2, 3.2, 0.22, 0, "IN_OUT" }, { "turn", 5.2, 1.8, -1.87, 0, "IN_OUT" }, { "turn", 7, 1.9, 3.19, 0, "IN_OUT" }, { "turn", 8.9, 2, -1.98, 0, "IN_OUT" },
-			{ "turn", 10.9, 2.1, 0.88, 0, "IN_OUT" }, { "turn", 13, 5.6, -0.44, 0, "IN_OUT" }, { "turn", 18.6, 1.8, -1.98, 0, "IN_OUT" }, { "turn", 20.4, 1.9, 3.74, 0, "IN_OUT" }, { "turn", 22.3, 1.7, -0.88, 0, "IN_OUT" } } },
+			{ "turn", 0, 2, -4.4, 0, "IN_OUT" }, { "turn", 2, 3.2, 1.1, 0, "IN_OUT" }, { "turn", 5.2, 1.8, -9.35, 0, "IN_OUT" }, { "turn", 7, 1.9, 15.95, 0, "IN_OUT" }, { "turn", 8.9, 2, -9.9, 0, "IN_OUT" },
+			{ "turn", 10.9, 2.1, 4.4, 0, "IN_OUT" }, { "turn", 13, 5.6, -2.2, 0, "IN_OUT" }, { "turn", 18.6, 1.8, -9.9, 0, "IN_OUT" }, { "turn", 20.4, 1.9, 18.7, 0, "IN_OUT" }, { "turn", 22.3, 1.7, -4.4, 0, "IN_OUT" } } },
 	{ "DruidLeaf", { 42.14, -28.93, 25.48, 50.66 },
 		{ 8, 0, { "flip", 0, 8 } },
 		{ 24, 0,
 			{ "turn", 0, 3.2, -2, 0, "IN_OUT" }, { "turn", 3.2, 2, -5.5, 0, "IN_OUT" }, { "turn", 5.2, 2.7, 5, 0, "IN_OUT" }, { "turn", 7.9, 2, -2, 0, "IN_OUT" }, { "turn", 9.9, 3.1, 5, 0, "IN_OUT" },
 			{ "turn", 13, 3.6, -2, 0, "IN_OUT" }, { "turn", 16.6, 2.1, -7.5, 0, "IN_OUT" }, { "turn", 18.7, 1.7, 4, 0, "IN_OUT" }, { "turn", 20.4, 1.4, -1.2, 0, "IN_OUT" }, { "turn", 21.8, 2.2, 6.2, 0, "IN_OUT" } } },
-	{ "DruidMoon", { 36.55, -7.49, 34.19, 34.5 }, layer = 2, add = true, alpha = 0.1,
+	{ "DruidMoon", { 35.93, -8.42, 35.43, 36.05 }, layer = 2, add = true, alpha = 0.1,
 		{ 24, 0,
 			{ "fade", 0, 4.8, 0.1, 0.9, "IN_OUT" }, { "fade", 4.8, 4.6, 0.9, 0.2, "IN_OUT" }, { "fade", 9.4, 2.2, 0.2, 0.35, "IN_OUT" }, { "fade", 11.6, 2.4, 0.35, 0.1, "IN_OUT" }, { "fade", 14, 4.4, 0.1, 1, "IN_OUT" },
 			{ "fade", 18.4, 5.6, 1, 0.1, "IN_OUT" } } },
-	{ "DruidGem", { 37.48, 72.69, 19.89, 18.65 }, layer = 2, add = true, alpha = 0.3,
+	{ "DruidGem", { 35.31, 70.83, 24.55, 23 }, layer = 2, add = true, alpha = 0.3,
 		{ 24, 0,
 			{ "fade", 0, 2.8, 0.3, 0.08, "IN_OUT" }, { "fade", 2.8, 3.8, 0.08, 0.08, "IN_OUT" }, { "fade", 6.6, 3.2, 0.08, 1, "IN_OUT" }, { "fade", 9.8, 2.8, 1, 0.3, "IN_OUT" }, { "fade", 12.6, 2.2, 0.3, 0.55, "IN_OUT" },
 			{ "fade", 14.8, 3.8, 0.55, 0.08, "IN_OUT" }, { "fade", 18.6, 3, 0.08, 0.8, "IN_OUT" }, { "fade", 21.6, 2.4, 0.8, 0.3, "IN_OUT" } } },
@@ -455,7 +455,7 @@ PIECES.paladin = {
 -- name: x, y of its panel's clear middle, and how wide it may be. faceAt: its ring's middle, where it isn't the game's (54, 49).
 -- (The tallest: its sword stands 32 points over the game's frame's top.)
 local WARRIOR = {
-	aim = { art = { 10.23, 10.69, 209.93, 80.03 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 86.4, 126.2 } },
+	aim = { art = { -7.48, 10.69, 227.64, 80.03 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 86.4, 126.2 } },
 	key = "warrior", art = { -6.34, -33.13, 237.43, 140.94 }, holes = "WarriorHoles",
 	pictures = { { 600, "WarriorFrame", "" }, { 300, "WarriorFrameSmall", "Small" }, { 0, "WarriorFrameTiny", "Tiny" } },
 	-- (Two moving flames on the sword's guard, Media/make_warrior_fire.py: file, box. Sparks: see Burn.)
@@ -495,7 +495,7 @@ local PALADIN = {
 }
 -- (Its name has a panel of its own, a crystal at each end.)
 local MAGE = {
-	aim = { art = { 13.49, 10.38, 205.11, 80.65 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 86.0, 125.5 } },
+	aim = { art = { -2.67, 10.38, 221.27, 82.2 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 86.0, 125.5 } },
 	key = "mage", art = { -2.45, -9.2, 233.55, 111.26 }, holes = "MageHoles",
 	pictures = { { 600, "MageFrame", "" }, { 300, "MageFrameSmall", "Small" }, { 0, "MageFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.27, 33.38, 124.15, 20.36 }, power = { 85.96, 54.82, 124.47, 10.41 },
@@ -530,7 +530,7 @@ local SHAMAN = {
 }
 -- (Its name is on a blade's sheath, from the poison to the steel tip.)
 local ROGUE = {
-	aim = { art = { 12.25, 11.31, 206.82, 78.32 }, health = { 21.73, 33.53, 123.53, 19.89 }, power = { 21.73, 54.98, 123.69, 10.1 }, name = { 87.2, 127.9 } },
+	aim = { art = { -7.48, 6.65, 226.55, 82.98 }, health = { 21.73, 33.53, 123.53, 19.89 }, power = { 21.73, 54.98, 123.69, 10.1 }, name = { 87.2, 127.9 } },
 	key = "rogue", art = { -4.94, -17.43, 235.1, 125.24 }, holes = "RogueHoles",
 	pictures = { { 600, "RogueFrame", "" }, { 300, "RogueFrameSmall", "Small" }, { 0, "RogueFrameTiny", "Tiny" } },
 	-- (Poison drips off three blades, each in its own time, and lets a drop go; two short drips do now and then: Media/make_rogue_poison.py.)
@@ -563,7 +563,7 @@ local EVOKER = {
 }
 -- (Its holes are a little smaller.)
 local MONK = {
-	aim = { art = { 8.68, 10.54, 210.23, 78.93 }, health = { 21.73, 33.53, 121.67, 19.27 }, power = { 21.73, 55.75, 121.36, 10.1 }, name = { 86.0, 125.5 } },
+	aim = { art = { -4.22, 8.98, 223.13, 80.49 }, health = { 21.73, 33.53, 121.67, 19.27 }, power = { 21.73, 55.75, 121.36, 10.1 }, name = { 86.0, 125.5 } },
 	key = "monk", art = { -6.34, -15.72, 233.55, 110.48 }, holes = "MonkHoles",
 	pictures = { { 600, "MonkFrame", "" }, { 300, "MonkFrameSmall", "Small" }, { 0, "MonkFrameTiny", "Tiny" } },
 	face = 27, health = { 95.6, 33.53, 112.35, 19.42 }, power = { 95.6, 55.75, 112.35, 10.26 },

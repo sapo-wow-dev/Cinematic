@@ -339,6 +339,10 @@ Known: the target's places are yours flipped to a point (Honor's stand-ins); Set
 | Q149 | On a square map: the mail in the map's corner, the addons' count at the row's left end, both seen, and back on a round one? | forever | YES | qa206 |
 | Q150 | On each class's target frame: a long enemy name (Gordunni Battlemaster) whole, clear of the art, easy to read end to end? | forever | YES on 12. The Druid's cut it (95.8 points at its smallest, room 93): the vine trimmed off its panel on the target's frame (the user's OK), room 109, size 9.5; not seen yet | qf684 |
 | Q151 | Bar 1's page arrows at the game's own place, over the left end: readable on all 13? | forever | open in game; YES on a picture (the user: outside the end they were too far off) | - |
+| Q152 | The Druid's vines, moon and gem seen to move at the game's size (the user, 2026-12-29: only the leaf seemed to; they played, the vines swung under a pixel)? | forever | YES in two held moments: the moon blue at 5 s and plain at 9.8 s, the gem glowing at 9.8 s, the vines swung. How it feels in motion: the user's to say | q024a |
+| Q153 | The Rogue's, Monk's, Mage's and Warrior's target frames dressed from their sheets (the user, 2026-12-29: some look really basic): drawn right, clear of the bars, the name and the buffs? | forever | YES: all four, nothing over the bars or the name, on a creature with no buffs up | q024a |
+| Q154 | Bar 1's ends level with the bar's border at the bottom, with the bar off the screen's edge? | both | NO on the user's Retail shot (3 pixels low; on Forever's default place the screen's edge hid it): LOW 5 -> 2.5, open in game | - |
+| Q155 | Q150's last: the Druid's trimmed target frame with that long name, in game? | forever | YES: whole, 105 of 109 points at size 9.5, easy to read | q024a |
 
 Q129 texts too big -> the two SetFont sizes in Draw; a box off -> Little() in ThemesTwoWarrior.lua. Q130 or Q131 emblem on something -> D's sizes in make_little_art.py. Q132 over 3 ms a frame -> made one a frame for a party.
 
@@ -390,6 +394,7 @@ Q115 off by a point -> WIDE. Q117 the target of target unreadable -> the hanging
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 47 (this session's 33) | 2026-12-29 | themestwo druidmoves longnames, forever (q024a, level 25 shaman) | 9 pass, 0 fail, errors +0, all 7 shots looked at. Q152, Q153, Q155 | Q154 (Retail, the bar off the screen's edge); a target's buffs beside the four new ends |
 | 46 (this session's 32) | 2026-12-29 | themestwo longnames, forever (qf684, level 25 shaman) | 12 pass, 1 real fail (the Druid's), errors +0, all 13 shots looked at | The picture's letters were narrower than the game's (103 points for 111.7 at size 10): the game draws whole pixel sizes. Take a name's width from a log, not a picture |
 | 45 (this session's 31) | 2026-12-29 | themestwo squaremap healcoming, forever (qa206, level 44 druid) | 15 pass, 1 fail, the test's own (the count and mail compared with None's places while a look's zone row moves them; asked after None now), errors +0, all 10 shots looked at. Q146, Q147, Q149 | Q148 |
 | 44 (this session's 30) | 2026-12-29 | themestwo squaremap healcoming, forever (q4bb4, level 44 druid) | 23 pass, 1 real fail (the game's ring left hidden), errors +0, all 21 shots looked at. Q145, most of Q146 and Q147; a heal event 0.0017 ms | Two faults only the shots showed: the heal through the target's face, the count under the corner |

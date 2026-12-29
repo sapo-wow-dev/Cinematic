@@ -34,7 +34,7 @@ local NAME = -10 -- (the game's: its cast bar name's place)
 -- (The coordinates go from 18 under the map to 18 over its lower edge, clear of the ring's gem. Under the ring, a quest list right below hid them, qd268.)
 local COORDS = 36
 local MAP = 198 -- (the game's map, across)
-local LOW, DOWN = 5, 5                 -- (the ornaments' ground under the buttons; the zone's row down from the screen's edge)
+local LOW, DOWN = 2.5, 5               -- (the ornaments' ground under the buttons, level with the border's own lower edge: 5 hung 3 pixels under it, seen on Retail with the bar off the screen's edge, the user, 2026-12-29; the zone's row down from the screen's edge)
 local MINIMAPS = { "SexyMap", "EllesmereUIMinimap", "BasicMinimap", "ElvUI" }
 
 local Kit = {}
