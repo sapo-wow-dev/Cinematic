@@ -988,7 +988,7 @@ function ns.PageTabs(content, list, picked, noPalette)
 		and not content.noAllStyles then
 		local link = CreateFrame("Button", nil, content)
 		local text = link:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		text:SetText(ns.L["All styles"] .. " »")
+		text:SetText(ns.L["All styles"] .. " " .. ns.GO)
 		text:SetPoint("RIGHT")
 		link:SetSize(text:GetStringWidth() + 4, 16)
 		link:SetPoint("BOTTOMRIGHT", topPanel or panel, "TOPRIGHT", -4, 6)

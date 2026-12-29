@@ -1000,7 +1000,7 @@ function ns.BuildSupportFilesPanel(parent, width)
 		-- from Chat to Personal Resource Display.)
 		local buttonW = 90
 		for _, group in ipairs(ns.LINK_GROUPS) do
-			Line(1).open:SetText((ns.PageLabel and ns.PageLabel(group.page) or L[group.page]) .. " »")
+			Line(1).open:SetText((ns.PageLabel and ns.PageLabel(group.page) or L[group.page]) .. " " .. ns.GO)
 			local label = Line(1).open:GetFontString()
 			buttonW = math.max(buttonW, (label and label:GetStringWidth() or 120) + 28)
 		end
@@ -1041,7 +1041,7 @@ function ns.BuildSupportFilesPanel(parent, width)
 			for i, clash in ipairs(clashes) do
 				local row = ClashRow(i)
 				row.part = clash.part.key
-				row.label:SetText(("%s › %s"):format(L[clash.group.label], L[clash.part.label]))
+				row.label:SetText(("%s %s %s"):format(L[clash.group.label], ns.INTO, L[clash.part.label]))
 				if row.choice and row.choice.Refresh then row.choice:Refresh() end
 				row:ClearAllPoints()
 				row:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
@@ -1078,7 +1078,7 @@ function ns.BuildSupportFilesPanel(parent, width)
 			for _, entry in ipairs(byAddon[addon]) do
 				Text(("    %s  |cff808080%s|r"):format(L[entry.group.label],
 					(L["%d of %d parts in use"]):format(entry.used, entry.total)),
-					(ns.PageLabel and ns.PageLabel(entry.group.page) or L[entry.group.page]) .. " »", entry.group.key)
+					(ns.PageLabel and ns.PageLabel(entry.group.page) or L[entry.group.page]) .. " " .. ns.GO, entry.group.key)
 			end
 			y = y + 4
 		end

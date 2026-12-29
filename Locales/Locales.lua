@@ -27,6 +27,9 @@ ns.locale = "enUS"
 -- Russian font has no "·" and draws a box, so it's a bullet there (rule forever.font.russian-no-middle-dot). Set below,
 -- once the language is known: a file outside ns.Module reads it as it's used, or in ns.OnLanguage.
 ns.DOT = " · "
+-- The arrow on a link to another page ("All styles »"), and the one between a page and its tab ("Style › Chat"). The same
+-- way: the game's Chinese font has neither (rule forever.font.chinese-no-angle-quotes).
+ns.GO, ns.INTO = "»", "›"
 
 -- Languages that share a table.
 local SAME_AS = { esMX = "esES" }
@@ -67,17 +70,28 @@ watcher:SetScript("OnEvent", function(self, _, name)
 	end
 	self:UnregisterEvent("ADDON_LOADED")
 	ns.locale = ChosenLocale()
-	if ns.locale == "ruRU" or GetLocale() == "ruRU" then
+	local game = GetLocale()
+	local swap -- sign -> the one drawn in its place
+	if ns.locale == "ruRU" or game == "ruRU" then
 		ns.DOT = " • "
-		-- (A text with no translation, or all of them with Cinematic in English on a Russian game: its dots too.)
+		swap = { ["·"] = "•" }
+	elseif ns.locale == "zhCN" or ns.locale == "zhTW" or game == "zhCN" or game == "zhTW" then
+		ns.GO, ns.INTO = ">>", ">"
+		swap = { ["»"] = ">>", ["›"] = ">" }
+	end
+	if swap then
+		-- (A text with no translation, or all of them with Cinematic in English on a Russian or Chinese game: its signs too.)
 		local meta = getmetatable(ns.L)
 		local before = meta.__index
 		meta.__index = function(list, text)
 			local shown = before(list, text)
-			if type(shown) ~= "string" or not shown:find("·", 1, true) then return shown end
-			local dotted = shown:gsub("·", "•")
-			rawset(list, text, dotted)
-			return dotted
+			if type(shown) ~= "string" then return shown end
+			local drawn = shown
+			for sign, other in pairs(swap) do
+				if drawn:find(sign, 1, true) then drawn = drawn:gsub(sign, other) end
+			end
+			if drawn ~= shown then rawset(list, text, drawn) end
+			return drawn
 		end
 	end
 	local strings = ns.LANGUAGES[SAME_AS[ns.locale] or ns.locale]

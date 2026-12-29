@@ -366,7 +366,7 @@ function V.home(_, page)
 			by[i] = not On(kind) and "none" or Value(BY[kind])
 			any = any or by[i] == "ours" or by[i] == "group"
 		end
-		return { { name = L["Theme"], sum = theme and L[theme.name] or L["The game's"], tail = "»", click = function() ns.OpenOptions("Style General") end },
+		return { { name = L["Theme"], sum = theme and L[theme.name] or L["The game's"], tail = ns.GO, click = function() ns.OpenOptions("Style General") end },
 			{ name = L["Text"], to = "text", r = "all", sum = SUM.text("all"), dead = not any },
 			{ name = L["Place"], to = "place", r = "all", sum = SUM.place("all"), dead = not any },
 			{ name = L["Motion"], to = "motion", r = "all", sum = SUM.motion("all"), dead = not any },

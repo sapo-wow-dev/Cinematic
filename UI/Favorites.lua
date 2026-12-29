@@ -141,7 +141,7 @@ function ns.FavoriteLabel(place)
 			parts[#parts + 1] = label
 		end
 	end
-	return table.concat(parts, " \226\128\186 ")
+	return table.concat(parts, " " .. ns.INTO .. " ")
 end
 
 -- A favorite's name as shown: the one you gave it (right-click its tile,

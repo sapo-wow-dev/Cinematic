@@ -1,0 +1,120 @@
+# Tools/offline/signlint.py: each sign in each font, as the game draws it. ok, missing (a box), wrong (another sign)
+latin U+00A1 ok # run q153c
+latin U+00AB ok # run q153c
+latin U+00B0 ok # run q153c
+latin U+00B7 ok # run q153c
+latin U+00BA ok # run q153c
+latin U+00BB ok # run q153c
+latin U+00BD ok # run q153c
+latin U+00BF ok # run q153c
+latin U+00C0 ok # run q153c
+latin U+00C1 ok # run q153c
+latin U+00C2 ok # run q153c
+latin U+00C3 ok # run q153c
+latin U+00C4 ok # run q153c
+latin U+00C7 ok # run q153c
+latin U+00C8 ok # run q153c
+latin U+00C9 ok # run q153c
+latin U+00CA ok # run q153c
+latin U+00CD ok # run q153c
+latin U+00D3 ok # run q153c
+latin U+00D4 ok # run q153c
+latin U+00D5 ok # run q153c
+latin U+00D6 ok # run q153c
+latin U+00D7 ok # run q153c
+latin U+00DA ok # run q153c
+latin U+00DC ok # run q153c
+latin U+00DF ok # run q153c
+latin U+00E0 ok # run q153c
+latin U+00E1 ok # run q153c
+latin U+00E2 ok # run q153c
+latin U+00E3 ok # run q153c
+latin U+00E4 ok # run q153c
+latin U+00E7 ok # run q153c
+latin U+00E8 ok # run q153c
+latin U+00E9 ok # run q153c
+latin U+00EA ok # run q153c
+latin U+00EC ok # run q153c
+latin U+00ED ok # run q153c
+latin U+00EE ok # run q153c
+latin U+00EF ok # run q153c
+latin U+00F1 ok # run q153c
+latin U+00F2 ok # run q153c
+latin U+00F3 ok # run q153c
+latin U+00F4 ok # run q153c
+latin U+00F5 ok # run q153c
+latin U+00F6 ok # run q153c
+latin U+00F9 ok # run q153c
+latin U+00FA ok # run q153c
+latin U+00FB ok # run q153c
+latin U+00FC ok # run q153c
+latin U+0152 ok # run q153c
+latin U+0153 ok # run q153c
+latin U+2013 ok # run q153c
+latin U+201C ok # run q153c
+latin U+201D ok # run q153c
+latin U+201E ok # run q153c
+latin U+2026 ok # run q153c
+latin U+203A ok # run q153c
+russian U+00AB ok # shot: run qec48, WoWScrnShot_122926_115116
+russian U+00B0 ok # run q153c
+russian U+00B1 ok # run q153c
+russian U+00B7 missing # shot: run qec48, WoWScrnShot_122926_115116
+russian U+00BB ok # run q153c
+russian U+00BD wrong # shot: run q153c, 123353, draws S
+russian U+00D7 ok # run q153c
+russian U+2013 ok # shot: run qec48, WoWScrnShot_122926_115116
+russian U+2014 ok # shot: run qec48, WoWScrnShot_122926_115116
+russian U+201C ok # run q153c
+russian U+201E ok # run q153c
+russian U+2022 ok # shot: run qec48, WoWScrnShot_122926_115116
+russian U+2026 ok # shot: run qec48, WoWScrnShot_122926_115116
+russian U+203A ok # run q153c
+russian U+2116 ok # shot: run qec48, WoWScrnShot_122926_115116
+russian U+2192 missing # shot: run q153c, 123353
+korean U+00B0 ok # run q153c
+korean U+00B7 ok # run q153c
+korean U+00BB ok # run q153c
+korean U+00D7 ok # run q153c
+korean U+2013 ok # run q153c
+korean U+2026 ok # run q153c
+korean U+203A ok # run q153c
+korean2002 U+00B0 ok # run q153c
+korean2002 U+00B7 ok # run q153c
+korean2002 U+00BB ok # run q153c
+korean2002 U+00D7 ok # run q153c
+korean2002 U+2013 ok # run q153c
+korean2002 U+2026 ok # run q153c
+korean2002 U+203A ok # run q153c
+chinese U+00B0 ok # run q153c
+chinese U+00B7 ok # run q153c
+chinese U+00BB missing # shot: run q153c, 123400
+chinese U+00D7 ok # run q153c
+chinese U+2013 ok # run q153c
+chinese U+2014 ok # run q153c
+chinese U+201C ok # run q153c
+chinese U+201D ok # run q153c
+chinese U+2026 ok # run q153c
+chinese U+203A missing # shot: run q153c, 123400
+chinese U+3001 ok # run q153c
+chinese U+3002 ok # run q153c
+chinese U+FF01 ok # run q153c
+chinese U+FF08 ok # run q153c
+chinese U+FF09 ok # run q153c
+chinese U+FF0C ok # run q153c
+chinese U+FF1A ok # run q153c
+chinese U+FF1B ok # run q153c
+chinese U+FF1F ok # run q153c
+arial U+00AB ok # run q153c
+arial U+00B0 ok # run q153c
+arial U+00B1 ok # run q153c
+arial U+00BB ok # run q153c
+arial U+00D7 ok # run q153c
+arial U+2013 ok # run q153c
+arial U+2014 ok # run q153c
+arial U+201C ok # run q153c
+arial U+201E ok # run q153c
+arial U+2022 ok # run q153c
+arial U+2026 ok # run q153c
+arial U+203A ok # run q153c
+arial U+2116 ok # run q153c

@@ -7,7 +7,8 @@
 --          alphabet: boxes; SetLabelFont in Options.lua is the cure)
 --   boxed  "шшшш" and "гггг" come out the same width: the font has no
 --          Cyrillic letters at all, every letter one box (a Latin file set
---          by path, a Style font)
+--          by path, a Style font). Or one of the line's own signs isn't in
+--          its font (SignsLacking; the "·" was missed for 8 weeks: B310)
 -- Steps:
 --   1 russian  Cinematic's language to Russian, then Reload (put back after)
 --   2 tabs     folder tabs with Russian names, the old way and the fix
@@ -32,8 +33,9 @@
 --                add picks the languages whose Locales file changed since
 --                last measured, and English (then every language) only when
 --                code did; the English baseline is kept between runs
---   28 signs    which signs ("·", dashes...) the Russian, Korean and Chinese
---                fonts lack, and the Flight departure card in Russian
+--   28 signs     every sign Cinematic draws, measured in each alphabet's font
+--                (Tools/offline/signlint.py), the check of a line's own signs
+--                proved on a "·", every card's words, and the departure card
 -- A shot of each page with a finding (at most 10 a pass), behind the
 -- settings window. Into CinematicDB.cyrillicTestLog. Dev copy only.
 local ADDON_NAME, ns = ...
@@ -58,6 +60,46 @@ end)
 local MAX_SHOTS = 10
 local LATIN = "Fonts\\FRIZQT__.TTF" -- (the game's Friz, Latin letters only)
 
+-- Every sign Cinematic draws, by the font a line can be drawn in, and what the game answered (B310: "·" is a box in
+-- Russian). "new": not measured yet. Step 28 measures them all, Tools/offline/signlint.py takes the answers.
+-- SIGNS: written by Tools/offline/signlint.py --write
+local SIGNS = {
+	latin = {
+		ok = "\194\161\194\171\194\176\194\183\194\186\194\187\194\189\194\191\195\128\195\129\195\130\195\131\195\132\195\135\195\136\195\137\195\138\195\141\195\147\195\148\195\149\195\150\195\151\195\154\195\156\195\159\195\160\195\161\195\162\195\163\195\164\195\167\195\168\195\169\195\170\195\172\195\173\195\174\195\175\195\177\195\178\195\179\195\180\195\181\195\182\195\185\195\186\195\187\195\188\197\146\197\147\226\128\147\226\128\156\226\128\157\226\128\158\226\128\166\226\128\186",
+	},
+	russian = {
+		ok = "\194\171\194\176\194\177\194\187\195\151\226\128\147\226\128\148\226\128\156\226\128\158\226\128\162\226\128\166\226\128\186\226\132\150",
+		missing = "\194\183\226\134\146",
+		wrong = "\194\189",
+	},
+	korean = {
+		ok = "\194\176\194\183\194\187\195\151\226\128\147\226\128\166\226\128\186",
+	},
+	korean2002 = {
+		ok = "\194\176\194\183\194\187\195\151\226\128\147\226\128\166\226\128\186",
+	},
+	chinese = {
+		ok = "\194\176\194\183\195\151\226\128\147\226\128\148\226\128\156\226\128\157\226\128\166\227\128\129\227\128\130\239\188\129\239\188\136\239\188\137\239\188\140\239\188\154\239\188\155\239\188\159",
+		missing = "\194\187\226\128\186",
+	},
+	taiwan = {
+		new = "\194\176\194\183\195\151\226\128\147\226\128\166\227\128\129\227\128\130\227\128\140\227\128\141\239\188\129\239\188\136\239\188\137\239\188\140\239\188\143\239\188\154\239\188\155\239\188\159",
+	},
+	arial = {
+		ok = "\194\171\194\176\194\177\194\187\195\151\226\128\147\226\128\148\226\128\156\226\128\158\226\128\162\226\128\166\226\128\186\226\132\150",
+	},
+}
+-- SIGNS END
+local SIGN = "[\194-\244][\128-\191]+"
+local NO_SIGN = "\238\128\128" -- (U+E000: in no font)
+local signAnswer = {} -- way -> sign -> its answer
+for way, answers in pairs(SIGNS) do
+	signAnswer[way] = {}
+	for answer, signs in pairs(answers) do
+		for sign in signs:gmatch(SIGN) do signAnswer[way][sign] = answer end
+	end
+end
+
 local function HasCyrillic(text)
 	return type(text) == "string" and text:find("[\208\209][\128-\191]") ~= nil
 end
@@ -78,6 +120,43 @@ local function NameOf(frame)
 	return table.concat(parts, "<")
 end
 
+-- The font a line is drawn in, whole: its alphabet's. And a letter of it.
+local function WayOf(text)
+	if HasCyrillic(text) then return "russian", "ш" end
+	if text:find("[\234-\237][\128-\191]") then return "korean", "황" end
+	if text:find("[\227-\233\239][\128-\191]") then return GetLocale() == "zhTW" and "taiwan" or "chinese", "地" end
+	return "latin", "a"
+end
+local function OwnLetter(way, sign)
+	local lead = sign:byte()
+	if way == "russian" then return lead >= 208 and lead <= 211 end
+	if way == "korean" then return lead >= 234 and lead <= 237 end
+	return (way == "chinese" or way == "taiwan") and lead >= 228 and lead <= 233
+end
+-- The signs of a line its font lacks (nil: none): by the list, and one not on it by its width in this very line's font,
+-- beside a sign no font has. The line's text is the caller's to put back (second answer: it was changed).
+local function SignsLacking(fs, text)
+	local way, letter = WayOf(text)
+	local out, changed, none
+	for sign in Plain(text):gmatch(SIGN) do
+		local answer = signAnswer[way] and signAnswer[way][sign]
+		if not OwnLetter(way, sign) and answer ~= "ok" then
+			local lacks = answer == "missing" or answer == "wrong"
+			if not lacks then
+				changed = true
+				if not none then
+					fs:SetText(letter .. NO_SIGN .. letter)
+					none = fs:GetUnboundedStringWidth()
+				end
+				fs:SetText(letter .. sign .. letter)
+				lacks = math.abs(fs:GetUnboundedStringWidth() - none) < 0.05
+			end
+			if lacks then out = (out or "") .. sign end
+		end
+	end
+	return out, changed
+end
+
 -- One line: stale (drawn with the wrong alphabet till set again) and boxed
 -- (no Cyrillic in its font). Its text is set again, as it was, after.
 local function Measure(fs)
@@ -91,12 +170,14 @@ local function Measure(fs)
 	local wide = fs:GetUnboundedStringWidth()
 	fs:SetText("гггг")
 	local narrow = fs:GetUnboundedStringWidth()
+	local lacking = SignsLacking(fs, text)
 	fs:SetText(text)
 	local file = fs:GetFont()
 	local object = fs.GetFontObject and fs:GetFontObject()
 	local objectName = object and object.GetName and object:GetName()
 	return {
-		stale = math.abs(before - after) > 0.5, boxed = math.abs(wide - narrow) < 0.5,
+		stale = math.abs(before - after) > 0.5, boxed = math.abs(wide - narrow) < 0.5 or lacking ~= nil,
+		lacking = lacking,
 		before = before, after = after, file = file, object = objectName, text = Plain(text):sub(1, 50),
 		name = NameOf(fs),
 	}
@@ -127,7 +208,7 @@ local function Report(r, where, found)
 			r:Log(("  %s%s %s | %q | font %s, object %s | width %.1f -> %.1f set again"):format(
 				info.stale and "STALE " or "", info.boxed and "BOXED " or "", where, info.text,
 				tostring(info.file), tostring(info.object), info.before, info.after))
-			r:Log("     at " .. info.name)
+			r:Log("     at " .. info.name .. (info.lacking and (", signs its font lacks: " .. info.lacking) or ""))
 		end
 	end
 	return stale, boxed
@@ -232,6 +313,9 @@ end
 
 -- Drawn as boxes, for a line showing a language's text now (put back after).
 local function Boxed(fs, lang, text)
+	local lacking, changed = SignsLacking(fs, text)
+	if changed then fs:SetText(text) end
+	if lacking then return true end
 	local script = SCRIPT[lang]
 	-- (A line left in Latin letters in that language, "RP", can't box: run
 	-- qeaad flagged 4 page titles whose font has no Korean but shows none.)
@@ -502,7 +586,7 @@ local function Built(r, lang)
 	end
 	ns.MakeLazyPages("the cyrillic test")
 	local pages = ns.SettingsPages()
-	local cut, distinct, lines, shots, seen = 0, 0, 0, 0, {}
+	local cut, distinct, lines, shots, lacks, seen = 0, 0, 0, 0, 0, {}
 	local skipped, englishToo, devPages, unmapped = { n = 0 }, 0, 0, { n = 0 }
 	for _, page in ipairs(pages) do
 		local pageName = Plain(page.name or "Cinematic")
@@ -519,6 +603,13 @@ local function Built(r, lang)
 				for _, line in ipairs(found) do
 					local key = english[line.text] or line.text
 					local isCut, why = Cut(line.fs)
+					local lacking, changed = SignsLacking(line.fs, line.text)
+					if changed then line.fs:SetText(line.text) end
+					if lacking then
+						lacks, onPage = lacks + 1, onPage + 1
+						r:Log(("  SIGN %s | %s | %q: its font lacks %s | at %s"):format(lang, pageName,
+							Plain(line.text), lacking, NameOf(line.fs)))
+					end
 					if isCut then
 						local id = tostring(page.key) .. "\1" .. Address(line.fs, page.canvas)
 						if lang == "enUS" then
@@ -557,6 +648,7 @@ local function Built(r, lang)
 		end
 	end
 	if _G.SettingsPanel and _G.SettingsPanel:IsShown() then HideUIPanel(_G.SettingsPanel) end
+	r:Verdict(lacks == 0, ("%s: %d lines with a sign their font lacks"):format(lang, lacks))
 	if lang == "enUS" then
 		local count = 0
 		for _ in pairs(baseline) do count = count + 1 end
@@ -580,66 +672,138 @@ local function GoTo(r, lang)
 		{ check = function() return false end, buttons = { { kind = "reload" } } })
 end
 
--- Which signs a font lacks, inside Russian, Korean and Chinese words: a line is drawn whole in its alphabet's one file,
--- so a sign that file lacks is a box though the Latin file has it (a player's square on the Flight departure card,
--- 2026-12-29). Each sign's width between two letters beside a sign no font has, and a shot: the shot decides.
-local SIGNS = { "\194\183", "\226\128\162", "\226\128\147", "\226\128\148", "-", "|", ",", "/", "<", "\194\171", "\194\189",
-	"\226\128\166", "\226\134\146", "\226\132\150" }
-local SIGN_NAMES = { "middle dot", "bullet", "en dash", "em dash", "hyphen", "bar", "comma", "slash", "less than", "quote", "half",
-	"ellipsis", "arrow", "numero" }
-local NO_SIGN = "\238\128\128" -- (U+E000: in no font)
+-- Every sign, in each font a line can be drawn in, as wide as a sign no font has at three sizes ("same": likely a box;
+-- two signs can be as wide by chance, and a font can draw a sign as another: the shots decide, signlint.py --set).
+local SIGN_WAYS = {
+	{ "latin", "a" }, { "russian", "ш" }, { "arial", "ш", "Fonts\\ARIALN.TTF" }, { "korean", "황" },
+	{ "korean2002", "황", "Fonts\\2002.TTF" }, { "chinese", "地" }, { "taiwan", "體", "Fonts\\blei00d.TTF" },
+}
+local SIGN_SIZES, SIGN_COLS = { 14, 26, 47 }, 12
+local function CodePoint(sign)
+	local lead = sign:byte()
+	local code = lead < 224 and lead - 192 or lead < 240 and lead - 224 or lead - 240
+	for i = 2, #sign do code = code * 64 + sign:byte(i) - 128 end
+	return ("U+%04X"):format(code)
+end
 local function SignsStep(r)
-	local holder = CreateFrame("Frame", nil, UIParent)
-	holder:SetSize(900, 330)
-	holder:SetPoint("CENTER", 0, 60)
-	local file = _G.GameFontNormalHuge:GetFont()
-	local y = -10
-	local function Line(text)
-		local fs = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-		fs:SetPoint("TOPLEFT", 10, y)
-		y = y - 38
-		fs:SetText(text)
-		ns.SetPlateNameFont(fs, _G.GameFontNormalHuge, file, 26, 1, "")
-		return fs
-	end
-	local controls = 0
-	for _, way in ipairs({ { "Latin", "a" }, { "Russian", "ш" }, { "Korean", "황" }, { "Chinese", "地" } }) do
-		local letter, all = way[2], {}
-		local fs = Line(letter)
-		local function Width(sign)
-			fs:SetText("")
-			fs:SetText(letter .. sign .. letter)
-			return fs:GetUnboundedStringWidth()
+	local ways = {}
+	for _, each in ipairs(SIGN_WAYS) do
+		local way = { name = each[1], letter = each[2], file = each[3], list = {}, sized = {}, ok = true }
+		for sign in pairs(signAnswer[way.name] or {}) do way.list[#way.list + 1] = sign end
+		table.sort(way.list)
+		way.holder = CreateFrame("Frame", nil, UIParent)
+		way.holder:SetPoint("CENTER", 0, 60)
+		way.holder:SetSize(SIGN_COLS * 96 + 20, math.ceil((#way.list + 1) / SIGN_COLS) * 46 + 50)
+		function way.Text(size)
+			local fs = way.holder:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+			fs:SetText(way.letter)
+			if way.file then way.ok = fs:SetFont(way.file, size, "") ~= false and way.ok
+			else ns.SetPlateNameFont(fs, _G.GameFontNormalHuge, LATIN, size, 1, "") end
+			return fs
 		end
-		local bare, none = Width(""), Width(NO_SIGN)
-		r:Log(("%s: font %s, two letters %.2f, with a sign no font has %.2f"):format(way[1], tostring(fs:GetFont()), bare, none))
-		for i, sign in ipairs(SIGNS) do
-			local wide = Width(sign)
-			r:Log(("  %s %s: %.2f%s"):format(way[1], SIGN_NAMES[i], wide,
-				math.abs(wide - none) < 0.05 and " SAME AS NO SIGN (likely a box)" or ""))
-			if sign == "-" and math.abs(wide - none) >= 0.05 then controls = controls + 1 end
-			all[#all + 1] = sign
+		for i, size in ipairs(SIGN_SIZES) do
+			way.sized[i] = way.Text(size)
+			way.sized[i]:SetPoint("TOPLEFT")
+			way.sized[i]:SetAlpha(0)
 		end
-		fs:SetText("")
-		fs:SetText(letter .. " " .. table.concat(all, " " .. letter .. " ") .. " " .. letter .. " none: " .. NO_SIGN)
+		ways[#ways + 1] = way
 	end
-	Line("Степи \194\183 около 2 мин")
-	Line("황야의 땅 \194\183 약 2분")
-	Line("贫瘠之地 \194\183 约2分钟")
-	r:Verdict(controls == 4, ("a hyphen measures apart from a sign no font has in %d of 4 alphabets"):format(controls))
-	r:Sleep(0.3)
-	r:Shot("signs, in order: " .. table.concat(SIGN_NAMES, ", ") .. "; then a sign no font has; under them the card's small line",
-		{ behind = holder })
-	holder:Hide()
+	-- (A font's first use can be measured before it's loaded: Korean's letters read 35 then 45.8, runs qec48, qd932.)
+	r:Sleep(1.5)
+	local measured = 0
+	for _, way in ipairs(ways) do
+		if not way.ok then
+			r:Log(("%s: this client has no %s"):format(way.name, way.file))
+		else
+			local none, bare = {}, {}
+			local function Width(i, words)
+				way.sized[i]:SetText("")
+				way.sized[i]:SetText(words)
+				return way.sized[i]:GetUnboundedStringWidth()
+			end
+			for i in ipairs(SIGN_SIZES) do
+				bare[i] = Width(i, way.letter .. way.letter)
+				none[i] = Width(i, way.letter .. NO_SIGN .. way.letter)
+			end
+			r:Log(("%s: font %s, two letters %.2f, a sign no font has %.2f"):format(way.name,
+				tostring(way.sized[2]:GetFont()), bare[2], none[2]))
+			local row = {}
+			for n, sign in ipairs(way.list) do
+				local same = true
+				for i in ipairs(SIGN_SIZES) do
+					if math.abs(Width(i, way.letter .. sign .. way.letter) - none[i]) >= 0.05 then same = false end
+				end
+				row[#row + 1] = " " .. CodePoint(sign) .. "=" .. (same and "same" or "apart")
+				measured = measured + 1
+				if #row == 12 or n == #way.list then
+					r:Log("SIGNS " .. way.name .. ":" .. table.concat(row))
+					row = {}
+				end
+			end
+			local hyphen = Width(2, way.letter .. "-" .. way.letter)
+			r:Verdict(none[2] > bare[2] and math.abs(hyphen - none[2]) >= 0.05, way.name .. ": a hyphen measures apart from a box")
+		end
+		for _, fs in ipairs(way.sized) do fs:Hide() end -- (two came out over the title in run q153c's shots)
+		way.holder:Hide()
+	end
+	r:Log(("%d signs measured"):format(measured))
+	for _, way in ipairs(ways) do
+		if way.ok then
+			local title = way.holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			title:SetPoint("TOPLEFT", 10, -8)
+			title:SetText(way.name .. " (the last: a sign no font has)")
+			for n = 1, #way.list + 1 do
+				local fs = way.Text(30)
+				fs:SetPoint("TOPLEFT", 10 + (n - 1) % SIGN_COLS * 96, -34 - math.floor((n - 1) / SIGN_COLS) * 46)
+				fs:SetText("")
+				fs:SetText(way.letter .. (way.list[n] or NO_SIGN) .. way.letter)
+			end
+			way.holder:Show()
+			r:Sleep(0.3)
+			local order = {}
+			for _, sign in ipairs(way.list) do order[#order + 1] = CodePoint(sign) end
+			r:Log(way.name .. ", " .. SIGN_COLS .. " a row: " .. table.concat(order, " "))
+			r:Shot("signs in " .. way.name, { behind = way.holder })
+			way.holder:Hide()
+		end
+	end
+	-- The check of a line's own signs, on the line that got past it for 8 weeks (B310), and on the fixed one.
+	local probe = CreateFrame("Frame", nil, UIParent):CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	probe:SetText("Степи \194\183 около 2 мин")
+	local old = Measure(probe)
+	probe:SetText("Степи \226\128\162 около 2 мин")
+	local fixed = Measure(probe)
+	r:Verdict(old and old.boxed and old.lacking == "\194\183", "a Russian line with a middle dot is called boxed, though its letters draw")
+	r:Verdict(fixed and not fixed.lacking, "the same line with a bullet isn't")
+	-- Every card's words (the pages' walk never sees a card).
+	local cards, words, wrong = 0, 0, 0
+	for id in pairs(ns.CardSamples) do
+		local ok, card = pcall(ns.CardSample, id)
+		if ok and type(card) == "table" then
+			cards = cards + 1
+			for _, field in ipairs({ "meta", "name", "sub" }) do
+				local text = card[field]
+				if type(text) == "string" and not (issecretvalue and issecretvalue(text)) and text ~= "" then
+					words = words + 1
+					local lacking = SignsLacking(probe, text)
+					if lacking then
+						wrong = wrong + 1
+						r:Log(("  SIGN card %s, %s: %q lacks %s"):format(id, field, text, lacking))
+					end
+				end
+			end
+		end
+	end
+	probe:Hide()
+	r:Verdict(cards > 10 and wrong == 0, ("Cinematic in %s: %d cards, %d lines, %d with a sign their font lacks"):format(
+		tostring(ns.locale), cards, words, wrong))
 	-- The real card (its own Test's words), with the dot Locales.lua picked for the language.
 	local card = ns.CardSample("departure")
-	local bullet = " \226\128\162 "
-	r:Log(("Cinematic in %s: the dot is %q, the card's small line %q"):format(tostring(ns.locale), ns.DOT, tostring(card.sub)))
-	if ns.locale == "ruRU" then
-		r:Verdict(ns.DOT == bullet and card.sub:find(bullet, 1, true) ~= nil, "Russian: a bullet on the card, no middle dot (B310)")
+	r:Log(("the dot is %q, the departure card's small line %q"):format(ns.DOT, tostring(card.sub)))
+	if ns.locale == "ruRU" and not r:Proven("run qd932: the card with a bullet, no box") then
+		r:Verdict(ns.Cards.Fire("departure", card, true), "the Flight departure card was taken")
+		r:Shot("the Flight departure card in Russian")
 	end
-	r:Verdict(ns.Cards.Fire("departure", card, true), "the Flight departure card was taken")
-	r:Shot("the Flight departure card in Russian")
 end
 
 ns.TestKit.Define({
@@ -894,7 +1058,7 @@ ns.TestKit.Define({
 		{ key = "builtzhCN", title = "every page built in zhCN: cut lines", run = function(r) Built(r, "zhCN") end },
 		{ key = "tozhTW", title = "Cinematic in zhTW (a Reload)", run = function(r) GoTo(r, "zhTW") end },
 		{ key = "builtzhTW", title = "every page built in zhTW: cut lines", run = function(r) Built(r, "zhTW") end },
-		{ key = "signs", title = "signs a Russian, Korean or Chinese font lacks", run = SignsStep },
+		{ key = "signs", title = "every sign Cinematic draws, in each alphabet's font", run = SignsStep },
 	},
 	putBack = function()
 		-- (The English baseline is kept for the next run: see Built.)

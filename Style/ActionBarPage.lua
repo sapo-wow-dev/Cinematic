@@ -285,7 +285,7 @@ end
 local TITLES = { border = "Border", more = "More" }
 local ROWS = {
 	home = { title = "Look", high = HIGH,
-		{ t = "line", l = "Theme", go = "»", open = function() ns.OpenOptions("Style General") end, sum = function()
+		{ t = "line", l = "Theme", go = ns.GO, open = function() ns.OpenOptions("Style General") end, sum = function()
 			local theme = ns.ActiveStyleTheme and ns.ActiveStyleTheme()
 			return theme and L[theme.name] or L["The game's"]
 		end },
@@ -304,7 +304,7 @@ local ROWS = {
 	},
 	more = {
 		OverRow("barArt", "Action bar art"), OverRow("barDividers", "Button dividers"),
-		{ t = "line", l = "Cooldown Manager", go = "»", open = function() ns.OpenOptions("Cooldown Manager Style") end,
+		{ t = "line", l = "Cooldown Manager", go = ns.GO, open = function() ns.OpenOptions("Cooldown Manager Style") end,
 			sum = function() return L[CDM[Set("cdmIconShape")] or "Same as action bars"] end },
 	},
 }

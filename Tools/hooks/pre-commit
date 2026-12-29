@@ -146,6 +146,9 @@ else
 		# (Text from the game or a translation cut or capitalized by byte, half a letter in Russian or Chinese,
 		# B134: more byte cuts than Tools/offline/utf8lint-baseline.txt holds. They only go down.)
 		if [ -f Tools/offline/utf8lint.py ]; then check utf8lint "$python" -I Tools/offline/utf8lint.py; fi
+		# (A sign its font lacks, a box in the game (B310: "·" in Russian): every sign we draw is measured there first,
+		# Tools/offline/signs-measured.txt.)
+		if [ -f Tools/offline/signlint.py ]; then check signlint "$python" -I Tools/offline/signlint.py; fi
 		# (An offline test whose pass the release couldn't tell from its last line,
 		# 11 of 40 failures in v2.1.77-80: only this commit's. Under a second.)
 		tests=$(printf '%s\n' $changed | grep '^Tools/offline/[^/]*\.lua$' | tr '\n' ' ')
