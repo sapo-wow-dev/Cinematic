@@ -2,35 +2,38 @@
 -- the minimap's ring, the zone's panel, the cast bar's frame and an ornament at each end of action bar 1. Still pictures over the
 -- game's own parts, which are see-through meanwhile and come back with None. Art and numbers: Media/make_class_kit.py.
 -- Each part is left alone, and Kit.State() says why, where something else dresses it: our Minimap or cast bar page, another addon's
--- minimap, a map that turns with you, a cast bar locked to your frame, a standing bar 1.
--- What moves out of the art's way: the zone's row (a little lower, its two buttons further out), the coordinates (into the map), bar 1's page arrows.
+-- minimap, a map that turns with you, a cast bar locked to your frame, a standing bar 1. A square map (the user, 2026-12-29) wears the
+-- ring laid along a square, in place of our Minimap page's plain border; a border color picked there is kept.
+-- What moves out of the art's way: the zone's row (a little lower, its two buttons further out), the coordinates (into the map), bar 1's page arrows,
+-- on a square map the mail and the addons' count.
 -- Cost: 7 textures made once. No events but a fight's end, no OnUpdate: hooks on what the game or CineMode sets now and then.
 -- Dev copy only (CinematicDev.toc).
 local ADDON_NAME, ns = ...
 
 local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\" -- (never a name written out: the dev copy has its own folder, qd268)
 local FILES = { deathknight = "DeathKnight", demonhunter = "DemonHunter" } -- (the others: the key with a capital)
--- Points. ring: its box from the map's middle (left, top, w, h). zone: w, h. cast: its box from the bar's middle, then how far under it
+-- Points. ring: its box from the map's middle (left, top, w, h); square: the same on a square map. zone: w, h. cast: its box from the bar's middle, then how far under it
 -- the spell's name goes. bar: w, h, how far it hangs under the bar's lower edge, how far out the page arrows go.
 local LOOKS = {
-	paladin = { ring = { -118.7, -118.6, 237.4, 238.4 }, zone = { 182.2, 30.3 }, cast = { -115.8, -14.6, 231.6, 45.5, 16.1 }, bar = { 167.6, 126.3, 17, 167 } },
-	priest = { ring = { -118.1, -117.9, 235.9, 237.4 }, zone = { 182.8, 27.1 }, cast = { -117.3, -13.3, 234.4, 42.9, 16.1 }, bar = { 135, 78.4, 1, 134.3 } },
-	demonhunter = { ring = { -122.1, -127.9, 239.9, 253.7 }, zone = { 175.7, 27.1 }, cast = { -123.7, -14.3, 247.4, 44, 16.1 }, bar = { 152.2, 114.2, 8, 151.6 } },
-	evoker = { ring = { -121.2, -118.2, 242.1, 241.2 }, zone = { 190.3, 33.1 }, cast = { -125, -18.4, 250.7, 48.3, 16.1 }, bar = { 156.4, 111.6, 4.8, 154.8 } },
-	shaman = { ring = { -120.6, -120.4, 245.2, 247.1 }, zone = { 183.1, 30.6 }, cast = { -115, -16.1, 230, 47.8, 16.1 }, bar = { 167.3, 135.9, 21.4, 162.2 } },
-	warlock = { ring = { -120.3, -120.1, 239.9, 243.7 }, zone = { 179.7, 27.1 }, cast = { -122.4, -13.3, 245.1, 43.2, 16.1 }, bar = { 125.7, 134.3, 9.9, 124.7 } },
-	hunter = { ring = { -121.8, -118.2, 239.9, 240.2 }, zone = { 179.1, 29.3 }, cast = { -126.3, -18.7, 252.5, 51.6, 16.1 }, bar = { 146.2, 122.5, 5.1, 145.5 } },
-	deathknight = { ring = { -120.9, -120.1, 241.5, 248.4 }, zone = { 184.7, 32.1 }, cast = { -114.8, -15.3, 229.8, 52.7, 16.1 }, bar = { 161.8, 95.3, 1.6, 161.2 } },
-	druid = { ring = { -122.5, -121.1, 241.5, 245.5 }, zone = { 185.8, 36.3 }, cast = { -122.7, -19.7, 246.1, 52.1, 16.4 }, bar = { 197, 134, 9.3, 195.7 } },
-	rogue = { ring = { -119, -118.9, 237.4, 241.5 }, zone = { 181, 29.6 }, cast = { -127.3, -26.3, 254.6, 62.4, 16.1 }, bar = { 146.3, 108.9, 6.5, 145.7 } },
-	monk = { ring = { -119.3, -119.5, 238.7, 241.5 }, zone = { 181, 27.1 }, cast = { -126.3, -17.1, 252.5, 50.1, 16.1 }, bar = { 155.8, 100.6, 23, 153.6 } },
-	mage = { inset = 10, ring = { -118.4, -118.6, 236.5, 250.8 }, zone = { 183.1, 29.6 }, cast = { -124, -15.6, 248.4, 46.8, 16.1 }, bar = { 120.2, 109.1, 0.9, 119.3 } },
-	warrior = { ring = { -119, -118.6, 241.5, 239.6 }, zone = { 186.9, 28.4 }, cast = { -115.3, -13.8, 230.3, 45.5, 16.1 }, bar = { 154.9, 108, 21.9, 154.2 } },
+	paladin = { ring = { -118.7, -118.6, 237.4, 238.4 }, square = { -120.7, -120.4, 241.5, 241.5 }, zone = { 182.2, 30.3 }, cast = { -115.8, -14.6, 231.6, 45.5, 16.1 }, bar = { 167.6, 126.3, 17, 167 } },
+	priest = { ring = { -118.1, -117.9, 235.9, 237.4 }, square = { -118.9, -118.6, 237.7, 238.7 }, zone = { 182.8, 27.1 }, cast = { -117.3, -13.3, 234.4, 42.9, 16.1 }, bar = { 135, 78.4, 1, 134.3 } },
+	demonhunter = { ring = { -122.1, -127.9, 239.9, 253.7 }, square = { -134.8, -128.5, 255.5, 254.3 }, zone = { 175.7, 27.1 }, cast = { -123.7, -14.3, 247.4, 44, 16.1 }, bar = { 152.2, 114.2, 8, 151.6 } },
+	evoker = { ring = { -121.2, -118.2, 242.1, 241.2 }, square = { -122.3, -120.4, 244.6, 244.6 }, zone = { 190.3, 33.1 }, cast = { -125, -18.4, 250.7, 48.3, 16.1 }, bar = { 156.4, 111.6, 4.8, 154.8 } },
+	shaman = { ring = { -120.6, -120.4, 245.2, 247.1 }, square = { -127.0, -127.9, 254.3, 257.4 }, zone = { 183.1, 30.6 }, cast = { -115, -16.1, 230, 47.8, 16.1 }, bar = { 167.3, 135.9, 21.4, 162.2 } },
+	warlock = { ring = { -120.3, -120.1, 239.9, 243.7 }, square = { -121.1, -128.9, 244.6, 253.3 }, zone = { 179.7, 27.1 }, cast = { -122.4, -13.3, 245.1, 43.2, 16.1 }, bar = { 125.7, 134.3, 9.9, 124.7 } },
+	hunter = { ring = { -121.8, -118.2, 239.9, 240.2 }, square = { -126.0, -121.7, 246.8, 245.2 }, zone = { 179.1, 29.3 }, cast = { -126.3, -18.7, 252.5, 51.6, 16.1 }, bar = { 146.2, 122.5, 5.1, 145.5 } },
+	deathknight = { ring = { -120.9, -120.1, 241.5, 248.4 }, square = { -122.0, -121.4, 244.0, 250.8 }, zone = { 184.7, 32.1 }, cast = { -114.8, -15.3, 229.8, 52.7, 16.1 }, bar = { 161.8, 95.3, 1.6, 161.2 } },
+	druid = { ring = { -122.5, -121.1, 241.5, 245.5 }, square = { -123.2, -122.9, 245.9, 248.4 }, zone = { 185.8, 36.3 }, cast = { -122.7, -19.7, 246.1, 52.1, 16.4 }, bar = { 197, 134, 9.3, 195.7 } },
+	rogue = { ring = { -119, -118.9, 237.4, 241.5 }, square = { -121.4, -121.7, 243.0, 245.5 }, zone = { 181, 29.6 }, cast = { -127.3, -26.3, 254.6, 62.4, 16.1 }, bar = { 146.3, 108.9, 6.5, 145.7 } },
+	monk = { ring = { -119.3, -119.5, 238.7, 241.5 }, square = { -127.6, -127.3, 255.2, 255.2 }, zone = { 181, 27.1 }, cast = { -126.3, -17.1, 252.5, 50.1, 16.1 }, bar = { 155.8, 100.6, 23, 153.6 } },
+	mage = { inset = 10, ring = { -118.4, -118.6, 236.5, 250.8 }, square = { -125.4, -125.1, 250.5, 257.4 }, zone = { 183.1, 29.6 }, cast = { -124, -15.6, 248.4, 46.8, 16.1 }, bar = { 120.2, 109.1, 0.9, 119.3 } },
+	warrior = { ring = { -119, -118.6, 241.5, 239.6 }, square = { -120.1, -122.9, 243.7, 246.5 }, zone = { 186.9, 28.4 }, cast = { -115.3, -13.8, 230.3, 45.5, 16.1 }, bar = { 154.9, 108, 21.9, 154.2 } },
 }
 -- (The spell's name: its middle 8 under its top, the bar's 5.5: 2.5 between. Not read: a text's size can be secret.)
 local NAME = -10 -- (the game's: its cast bar name's place)
 -- (The coordinates go from 18 under the map to 18 over its lower edge, clear of the ring's gem. Under the ring, a quest list right below hid them, qd268.)
 local COORDS = 36
+local MAP = 198 -- (the game's map, across)
 local LOW, DOWN = 5, 5                 -- (the ornaments' ground under the buttons; the zone's row down from the screen's edge)
 local MINIMAPS = { "SexyMap", "EllesmereUIMinimap", "BasicMinimap", "ElvUI" }
 
@@ -83,10 +86,7 @@ local function Shift(frame, dx, dy)
 	if not (Plain(x) and Plain(y)) then return end
 	local spot = spots[frame]
 	if not (spot and spot.point == point and spot.to == to and Near(x, spot.atX) and Near(y, spot.atY)) then
-		if dx == 0 and dy == 0 then
-			spots[frame] = nil
-			return
-		end
+		if dx == 0 and dy == 0 then return end -- (its spot kept: our Minimap page moves the zone's button into a square map, and puts it back where we had it)
 		spot = { point = point, to = to, toPoint = toPoint, x = x, y = y }
 	end
 	spot.atX, spot.atY = spot.x + dx, spot.y + dy
@@ -102,13 +102,28 @@ end
 local Soon
 
 -- The minimap's ring, on what holds the game's own (it's drawn there, under the zoom buttons and the dial), and the coordinates inside it.
+local function Shape() return type(_G.GetMinimapShape) == "function" and _G.GetMinimapShape() or "ROUND" end
+-- (Our Minimap page's square map with nothing picked for its border: the frame goes round it. All else it sets: left alone.)
+local function OursIsPlain()
+	if not (ns.MinimapSquareState and ns.MinimapSquareState()) or ns.ThemeRing() then return false end
+	local border = ns.StyleLook("minimapStyle").mmBorderColor
+	return border == nil or border == "theme"
+end
 local function MapTaken()
 	if not (_G.Minimap and _G.MinimapBackdrop and _G.MinimapCompassTexture) then return "not the game's own minimap" end
-	if ns.MinimapStyleLive and ns.MinimapStyleLive() then return "our Minimap page dresses it" end
+	if ns.MinimapStyleLive and ns.MinimapStyleLive() and not OursIsPlain() then return "our Minimap page dresses it" end
 	for _, name in ipairs(MINIMAPS) do if C_AddOns.IsAddOnLoaded(name) then return name .. " dresses it" end end
-	local shape = type(_G.GetMinimapShape) == "function" and _G.GetMinimapShape()
-	if shape and shape ~= "ROUND" then return "the map isn't round" end
+	local shape = Shape()
+	if shape ~= "ROUND" and shape ~= "SQUARE" then return "the map isn't round or square" end
 	if GetCVarBool("rotateMinimap") then return "the map turns with you" end
+end
+local function ZoneTaken()
+	local cluster = _G.MinimapCluster
+	local button = cluster and cluster.ZoneTextButton
+	if not (button and button.StateTexture) then return "not WoW Forever's zone bar" end
+	local look = ns.MinimapStyleLive and ns.MinimapStyleLive() and ns.StyleLook("minimapStyle")
+	if look and look.mmHideZoneBar == true then return "our Minimap page hides it" end
+	if select(2, button:GetPoint(1)) == _G.Minimap then return "it's inside the map" end
 end
 local function Ring(look)
 	local ring = parts.ring
@@ -120,7 +135,19 @@ local function Ring(look)
 	if not ring then return end
 	ring.on = look ~= nil
 	ring:SetShown(ring.on)
-	Veil(_G.MinimapCompassTexture, ring.on)
+	ring.square = ring.on and Shape() == "SQUARE"
+	-- (On a square map the game's ring is hidden already, by whoever made it square. Our page's plain border: under the frame's edge, out of sight.)
+	local compass = _G.MinimapCompassTexture
+	local was = veiled[compass]
+	Veil(compass, ring.on and not ring.square)
+	local ours = ns.MinimapSquareState and ns.MinimapSquareState()
+	local edges = ns.MinimapSquareState and select(4, ns.MinimapSquareState())
+	if ours then
+		-- (The page hid it while it was see-through for us: whole is what it goes back to, or it's gone for good, q4bb4. The hold on it is the page's.)
+		if was and not veiled[compass] then compass:SetAlpha(1) end
+		ns.alphaHolds[compass] = true
+	end
+	if edges then edges:SetAlpha(ring.square and 0 or 1) end
 	Veil(_G.MinimapCompassTextureUnderlay, ring.on)
 	local coords = _G.MinimapCluster and _G.MinimapCluster.MinimapContainer and _G.MinimapCluster.MinimapContainer.PlayerCoords
 		or _G.Minimap.PlayerCoords
@@ -130,11 +157,12 @@ local function Ring(look)
 		coords:SetFrameLevel(ring.on and _G.Minimap:GetFrameLevel() + 10 or level)
 	end
 	if not look then return Shift(coords, 0, 0) end
-	local box = look.ring
-	ring:SetTexture(File(look) .. "MapRing")
-	ring:SetSize(box[3], box[4])
+	local box, wide = ring.square and look.square or look.ring, _G.Minimap:GetWidth()
+	local k = ring.square and Plain(wide) and wide > 0 and wide / MAP or 1 -- (another addon's square map can be any size)
+	ring:SetTexture(File(look) .. (ring.square and "MapSquare" or "MapRing"))
+	ring:SetSize(box[3] * k, box[4] * k)
 	ring:ClearAllPoints()
-	ring:SetPoint("TOPLEFT", _G.Minimap, "CENTER", box[1], -box[2])
+	ring:SetPoint("TOPLEFT", _G.Minimap, "CENTER", box[1] * k, -box[2] * k)
 	Shift(coords, 0, COORDS)
 end
 
@@ -167,6 +195,31 @@ local function Zone(look)
 	Shift(_G.GameTimeFrame, out, 0)
 	Shift(_G.MinimapZoneText, inset, 0)
 	Shift(_G.TimeManagerClockButton, -inset, 0)
+end
+
+-- A square frame's upper corners are where the mail and the addons' count hang: the mail goes into the map's corner, the count to the row's left end.
+local cornered = false
+local function Corners(square)
+	local cluster, map, cal, count = _G.MinimapCluster, _G.Minimap, _G.GameTimeFrame, _G.AddonCompartmentFrame
+	local mail, button, side = cluster and cluster.IndicatorFrame, cluster and cluster.ZoneTextButton, cluster and cluster.Tracking
+	if not (mail and button and side and cal and count) then return end
+	if square and select(2, button:GetPoint(1)) == map then square = false end -- (the whole row is inside the map)
+	if not (square or cornered) then return end
+	if square ~= cornered then
+		cornered = square
+		mail:SetFrameLevel(square and map:GetFrameLevel() + 10 or cluster:GetFrameLevel() + 1)
+	end
+	if not square then
+		Shift(mail, 0, 0)
+		return Shift(count, 0, 0)
+	end
+	local under = button:GetPoint(1) ~= "TOP" -- (Edit Mode's header underneath: the lower corners)
+	local s = map:GetEffectiveScale() / cluster:GetEffectiveScale()
+	local left, edge, from = map:GetLeft(), under and map:GetBottom() or map:GetTop(), button:GetLeft()
+	local at, first, last = under and button:GetTop() or button:GetBottom(), side:GetLeft(), cal:GetLeft()
+	if not (Plain(left) and Plain(edge) and Plain(from) and Plain(at) and Plain(first) and Plain(last)) then return end
+	Shift(mail, left * s - from + 5, edge * s - at + (under and 5 or -5))
+	Shift(count, first - 1 - count:GetWidth() / 2 - last - cal:GetWidth() / 2, (under and -1 or 1) * ((cal:GetHeight() + count:GetHeight()) / 2 - 1))
 end
 
 -- The cast bar's frame, over the bar where the game's was; the spell's name in its lower panel.
@@ -259,9 +312,9 @@ local function Dress()
 		dress(want and not taken and want or nil)
 	end
 	local map = want and MapTaken()
-	local button = _G.MinimapCluster and _G.MinimapCluster.ZoneTextButton
 	Part("ring", map, Ring)
-	Part("zone", map or want and not (button and button.StateTexture) and "not WoW Forever's zone bar" or nil, Zone)
+	Part("zone", map or want and ZoneTaken() or nil, Zone)
+	Corners(parts.ring ~= nil and parts.ring.on and parts.ring.square)
 	Part("cast", want and CastTaken(), Cast)
 	Part("ends", want and EndsTaken(), Ends)
 end
@@ -283,7 +336,12 @@ function Soon() -- (the game laid a part out again: after it's done, once)
 	end)
 end
 
+local follows = false
 function Kit.Wear(on, key)
+	if on and not follows and ns.RefreshMinimapStyle then -- (our Minimap page: the map made square, round again)
+		follows = true
+		hooksecurefunc(ns, "RefreshMinimapStyle", Soon)
+	end
 	local look = on and LOOKS[key] or nil
 	if look then look.key = key end
 	if look == want and not look then return end

@@ -479,7 +479,7 @@ local WARLOCK = {
 }
 -- (Its leaf stands 24 points over the game's frame's top; its name starts right of the vine.)
 local DRUID = {
-	aim = { art = { 8.94, 8.22, 210.43, 81.60 }, health = { 24.88, 35.29, 118.66, 18.24 }, power = { 24.69, 55.64, 119.62, 9.79 }, name = { 86.1, 122.9, 25.7 }, faceAt = { 178.0, 49.0 }, face = 27.68, level = { 203.2, 73.9 } },
+	aim = { art = { 8.94, 8.22, 210.43, 81.60 }, health = { 24.88, 35.29, 118.66, 18.24 }, power = { 24.69, 55.64, 119.62, 9.79 }, name = { 85.6, 109, 26.9 }, faceAt = { 178.0, 49.0 }, face = 27.68, level = { 203.2, 73.9 } },
 	key = "druid", art = { -5.87, -17.12, 232.77, 129.75 }, holes = "DruidHoles",
 	pictures = { { 600, "DruidFrame", "" }, { 300, "DruidFrameSmall", "Small" }, { 0, "DruidFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.69, 33.69, 120.43, 19.58 }, power = { 89.69, 55.13, 120.43, 9.79 },
@@ -487,7 +487,7 @@ local DRUID = {
 }
 -- (Its swords stand 15 points over the game's frame's top; its name starts right of the mane.)
 local PALADIN = {
-	aim = { art = { 4.14, 8.99, 217.54, 83.90 }, health = { 21.62, 34.52, 123.07, 18.82 }, power = { 22.77, 56.03, 121.73, 8.83 }, name = { 89.0, 117.1, 25.7 }, faceAt = { 178.5, 49.6 }, face = 28.35, level = { 203.2, 73.9 } },
+	aim = { art = { 4.14, 8.99, 217.54, 83.90 }, health = { 21.62, 34.52, 123.07, 18.82 }, power = { 22.77, 56.03, 121.73, 8.83 }, name = { 90.5, 113, 25.3 }, faceAt = { 178.5, 49.6 }, face = 28.35, level = { 203.2, 73.9 } },
 	key = "paladin", art = { -2.92, -16.5, 232.77, 138.76 }, holes = "PaladinHoles",
 	pictures = { { 600, "PaladinFrame", "" }, { 300, "PaladinFrameSmall", "Small" }, { 0, "PaladinFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.43, 33.38, 124, 20.2 }, power = { 86.12, 54.98, 124.31, 10.26 },
@@ -503,7 +503,7 @@ local MAGE = {
 }
 -- (Its antlers stand 27 points over the game's frame's top; its name is on leather laced to the iron.)
 local HUNTER = {
-	aim = { art = { 10.86, 13.21, 208.70, 77.38 }, health = { 22.58, 34.14, 123.07, 19.39 }, power = { 22.58, 55.84, 123.26, 9.41 }, name = { 96.7, 101.8, 25.7 }, faceAt = { 178.3, 49.5 }, face = 28.16, level = { 203.2, 73.9 } },
+	aim = { art = { 10.86, 13.21, 208.70, 77.38 }, health = { 22.58, 34.14, 123.07, 19.39 }, power = { 22.58, 55.84, 123.26, 9.41 }, name = { 92.5, 109, 26 }, faceAt = { 178.3, 49.5 }, face = 28.16, level = { 203.2, 73.9 } },
 	key = "hunter", art = { -6.18, -28.62, 236.81, 139.69 }, holes = "HunterHoles",
 	pictures = { { 600, "HunterFrame", "" }, { 300, "HunterFrameSmall", "Small" }, { 0, "HunterFrameTiny", "Tiny" } },
 	-- (Wind: four tufts of fur bend, the arrow swings from its ring; the red eyes glow. The claws and the fur round the skull and by
@@ -547,7 +547,7 @@ local ROGUE = {
 }
 -- (Its halo stands 22 points over the game's frame's top; the name has a panel of its own.)
 local PRIEST = {
-	aim = { art = { 14.51, 5.92, 211.78, 81.60 }, health = { 22.38, 33.95, 124.61, 19.58 }, power = { 22.38, 55.45, 124.61, 9.79 }, name = { 86.1, 122.9, 27.4 }, faceAt = { 178.5, 49.5 }, face = 28.54, level = { 203.2, 73.9 } },
+	aim = { art = { 14.51, 5.92, 211.78, 81.60 }, health = { 22.38, 33.95, 124.61, 19.58 }, power = { 22.38, 55.45, 124.61, 9.79 }, name = { 88, 116, 27.4 }, faceAt = { 178.5, 49.5 }, face = 28.54, level = { 203.2, 73.9 } },
 	key = "priest", art = { -5.56, -23.03, 235.26, 141.4 }, holes = "PriestHoles",
 	pictures = { { 600, "PriestFrame", "" }, { 300, "PriestFrameSmall", "Small" }, { 0, "PriestFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.54, 33.53, 120.89, 20.04 }, power = { 89.54, 54.98, 121.05, 10.1 },
@@ -591,7 +591,7 @@ local DEATHKNIGHT = {
 }
 -- (Its horns stand 27 points over the game's frame's top; its name ends at the glaive.)
 local DEMONHUNTER = {
-	aim = { art = { 10.48, 6.11, 207.74, 82.94 }, health = { 24.30, 34.14, 121.15, 19.39 }, power = { 23.73, 55.45, 121.92, 9.79 }, name = { 89.0, 117.1, 25.7 }, faceAt = { 178.0, 49.3 }, face = 28.25, level = { 203.2, 73.9 } },
+	aim = { art = { 10.48, 6.11, 207.74, 82.94 }, health = { 24.30, 34.14, 121.15, 19.39 }, power = { 23.73, 55.45, 121.92, 9.79 }, name = { 91.5, 111, 27.2 }, faceAt = { 178.0, 49.3 }, face = 28.25, level = { 203.2, 73.9 } },
 	key = "demonhunter", art = { -7.58, -28.47, 235.72, 152.44 }, holes = "DemonHunterHoles",
 	pictures = { { 600, "DemonHunterFrame", "" }, { 300, "DemonHunterFrameSmall", "Small" }, { 0, "DemonHunterFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.12, 33.53, 124.31, 20.04 }, power = { 85.65, 54.98, 124.78, 10.1 },
@@ -660,6 +660,29 @@ local function Bar(f, box, color, file)
 	bar.tip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
 	bar.tip:SetColorTexture(1, 1, 0.9, 0.3) -- (a full bar's is under the art's dark edge)
 	Cut(f, bar, fill, bar.ground, bar.tip)
+	return bar
+end
+
+-- The heals on their way (the user, 2026-12-29: the game's own preview went see-through with its frame): a paler piece from the health's end on,
+-- as wide as they're worth, cut to the bar's own box (the class's holes have the face's too: past full health it showed there, q4bb4). The heal is secret in a fight: it goes straight into the bar. Shown for all healers in one color.
+local function Coming(f, health)
+	local bar, fill = CreateFrame("StatusBar", nil, health), health:GetStatusBarTexture()
+	bar:SetFrameLevel(health:GetFrameLevel())
+	bar:EnableMouse(false)
+	bar:SetPoint("TOPLEFT", fill, "TOPRIGHT")
+	bar:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT")
+	bar:SetWidth(f.look.health[3])
+	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+	bar:SetStatusBarColor(0.55, 0.95, 0.6, 0.65)
+	bar:SetMinMaxValues(0, 1)
+	bar:SetValue(0)
+	local own = bar:GetStatusBarTexture()
+	own:SetDrawLayer("ARTWORK", 2)
+	Cut(f, bar, own)
+	local box = bar:CreateMaskTexture()
+	box:SetTexture(ns.TEXTURES .. "ClassSolid", CLAMP, CLAMP)
+	box:SetAllPoints(health)
+	own:AddMaskTexture(box)
 	return bar
 end
 
@@ -866,6 +889,7 @@ local function Draw(look, on, kind)
 	Cut(f, f, f.face)
 	f.health = Bar(f, look.health, HEALTH, "ClassHealthFill")
 	f.power = Bar(f, look.power, MANA, "ClassPowerFill")
+	if not (kind and kind.quiet) then f.coming = Coming(f, f.health) end -- (the game's own quiet ones have none either)
 	local health, power, white = look.health, look.power, { 1, 1, 1 }
 	local middle = health[1] + health[3] / 2 + 1.5
 	f.name = Text(f, nil, NAME_SIZES[1], "CENTER", look.name[1], look.name[2], GOLD)
@@ -938,7 +962,9 @@ local function Make(look)
 	local function OnEvent(_, event, arg)
 		if not (wearing and own.host:IsVisible()) then return end
 		if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
-			if arg == (own.host.unit or "player") then Honor.Health(own) end
+			if arg == (own.host.unit or "player") then Honor.Health(own, event == "UNIT_MAXHEALTH") end
+		elseif event == "UNIT_HEAL_PREDICTION" then
+			if arg == (own.host.unit or "player") then Honor.Coming(own) end
 		elseif event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" then
 			if arg == (own.host.unit or "player") then Honor.Power(own) end
 		elseif event == "PLAYER_LEVEL_UP" then Honor.Level(own, arg)
@@ -967,7 +993,7 @@ local function Make(look)
 			own.events:UnregisterAllEvents()
 			return true
 		end
-		for _, list in ipairs({ Honor.EVENTS, Honor.MORE.player, { "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" } }) do
+		for _, list in ipairs({ Honor.EVENTS, Honor.MORE.player, { "UNIT_HEAL_PREDICTION", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" } }) do
 			for _, event in ipairs(list) do
 				if event:find("^UNIT_") then own.events:RegisterUnitEvent(event, "player", "vehicle") else own.events:RegisterEvent(event) end
 			end
@@ -1014,7 +1040,7 @@ CREATURES.worldboss = CREATURES.elite
 -- (The strip by its side: an enemy, a neutral one, a friend, someone else's kill or one the game won't tell.)
 local SIDES = { foe = { 0.71, 0.08, 0.06 }, neutral = { 0.71, 0.53, 0.06 }, friend = { 0.12, 0.48, 0.09 }, taken = { 0.38, 0.38, 0.4 } }
 -- (No strip on a class's frame: the name says it. The foe's red is a hostile player's too.)
-local NAMES = { foe = { 1, 0.36, 0.28 }, neutral = { 1, 0.86, 0.16 }, friend = { 0.5, 0.95, 0.42 }, taken = { 0.66, 0.66, 0.68 } }
+local NAMES = { foe = { 1, 0.5, 0.4 }, neutral = { 1, 0.86, 0.16 }, friend = { 0.5, 0.95, 0.42 }, taken = { 0.66, 0.66, 0.68 } }
 local WIDE = 232 -- (the game's frame, yours and theirs)
 local function Flip(look)
 	local file, at = look.holes:gsub("Holes$", "Target"), look.faceAt or { 54, 49 }
@@ -1067,7 +1093,7 @@ local function LookOf(unit, o)
 	return not KINDS[o.key] and rank ~= "normal" and CREATURES[rank] or mine, true -- (trivial, minus: as a normal one)
 end
 -- A name in its side's color on a class's frame, a soft dark behind it (red on the Druid's bark couldn't be read, qc92c); a plain one in gold, nothing
--- behind it. The dark is as wide as the name's room, not the name: a name's width can be secret. Made at the first colored name.
+-- behind it. Dark right to its ends: a long name's first and last letters were lost on the art (the user, 2026-12-29). As wide as the name's room, not the name: a name's width can be secret. Made at the first colored name.
 local function Named(f, color)
 	color = color or GOLD
 	f.name:SetTextColor(color[1], color[2], color[3])
@@ -1075,9 +1101,9 @@ local function Named(f, color)
 	if on and not f.shade then
 		local name = f.look.name
 		f.shade = f:CreateTexture(nil, "OVERLAY", nil, 1)
-		f.shade:SetTexture(ns.TEXTURES .. "SoftGlow")
-		f.shade:SetVertexColor(0, 0, 0, 0.85)
-		f.shade:SetSize(name[3] + 24, f.look.sizes and 16 or 20) -- (sizes: a small frame's)
+		f.shade:SetTexture(ns.TEXTURES .. "ClassNameDark")
+		f.shade:SetVertexColor(0, 0, 0, 0.72)
+		f.shade:SetSize(name[3] + 8, f.look.sizes and 11 or 14) -- (sizes: a small frame's)
 		f.shade:SetPoint("CENTER", f, "TOPLEFT", name[1], -name[2])
 	end
 	if f.shade then f.shade:SetShown(on) end
@@ -1143,7 +1169,9 @@ end
 local function OnAim(events, event, arg)
 	local o = events.o
 	if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
-		if o.f and arg == Unit(o) and o.host:IsVisible() then Honor.Health(o) end
+		if o.f and arg == Unit(o) and o.host:IsVisible() then Honor.Health(o, event == "UNIT_MAXHEALTH") end
+	elseif event == "UNIT_HEAL_PREDICTION" then
+		if o.f and arg == Unit(o) and o.host:IsVisible() then Honor.Coming(o) end
 	elseif event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" then
 		if o.f and arg == Unit(o) and o.host:IsVisible() then Honor.Power(o) end
 	elseif event == "UNIT_PORTRAIT_UPDATE" or event == "PORTRAITS_UPDATED" then
@@ -1166,7 +1194,7 @@ local function Look(o)
 		end
 	end)
 end
-local SIZED = { "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_CLASSIFICATION_CHANGED" }
+local SIZED = { "UNIT_HEAL_PREDICTION", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_CLASSIFICATION_CHANGED" }
 local TOT = { "UNIT_TARGET", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PORTRAITS_UPDATED", "PLAYER_ENTERING_WORLD", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }
 local function Listen(o)
 	local one, two, parent = o.key, nil, o.host:GetParent()

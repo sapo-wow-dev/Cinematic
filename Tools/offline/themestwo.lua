@@ -145,6 +145,7 @@ local raid = true
 ns.RaidStyleParty = function() return raid end
 local world = { reaction = 2, tapped = false, online = true, level = 12, rank = "normal" }
 UnitExists = function() return true end
+UnitGetIncomingHeals = function() end
 UnitHealth, UnitHealthMax = function() return 82 end, function() return 100 end
 UnitPower, UnitPowerMax = function() return 40 end, function() return 100 end
 UnitPowerType = function() return 0, "MANA" end
@@ -717,6 +718,19 @@ do
 		Check(f.side == want[3] and f.shade and f.shade:IsShown(), "a normal creature, " .. want[3] .. ": its name says it, the dark behind it")
 	end
 	Check(colors == 4, "four sides, four colors")
+	do -- (dark right to the ends of a long name: qa206's Gordunni Battlemaster)
+		local f = Targets.State("target")
+		local was, Make, wide, high = f.shade, f.CreateTexture, nil, nil
+		f.shade = nil -- (made again, its size caught: the stand-in's textures keep none)
+		f.CreateTexture = function(...)
+			local made = Make(...)
+			made.SetSize = function(_, w, h) wide, high = w, h end
+			return made
+		end
+		Now()
+		Check(f.shade and wide and wide >= f.look.name[3] and high <= 14, ("the dark is as wide as the name's room, no higher than its panel (%s x %s, room %s)"):format(tostring(wide), tostring(high), tostring(f.look.name[3])))
+		f.shade, f.CreateTexture = was, Make
+	end
 	world.reaction, world.tapped = 2, false
 	local worn = Targets.State("target")
 	Wear("druid")
@@ -874,6 +888,30 @@ do
 	member.PartyMemberOverlay.RoleIcon:SetShown(false)
 	OnEvent(o.events, "PLAYER_ROLES_ASSIGNED")
 	Check(f.room == 0, "and takes it back")
+	-- A heal on its way: its piece as much as the heal, against the same most; none again after it; nothing told apart when it's secret.
+	do
+		local heal, asked, put, most = 30, nil, nil, nil
+		UnitGetIncomingHeals = function(unit) asked = unit return heal end
+		f.coming.SetValue = function(_, value) put = value end
+		f.coming.SetMinMaxValues = function(_, _, top) most = top end
+		OnEvent(o.events, "UNIT_HEAL_PREDICTION", "partypet1")
+		Check(put == nil, "a heal on its pet: not on its bar")
+		OnEvent(o.events, "UNIT_HEAL_PREDICTION", "party1")
+		Check(put == 30 and most == 100 and asked == "party1", "a heal on the member: its preview")
+		heal = nil
+		OnEvent(o.events, "UNIT_HEAL_PREDICTION", "party1")
+		Check(put == 0, "none on the way: gone")
+		local you = ns.ThemesTwoMage.State()
+		local own = select(3, ns.ThemesTwoMage.State())
+		heal = 12
+		you.coming.SetValue = function(_, value) put = value end
+		own.events:GetScript("OnEvent")(own.events, "UNIT_HEAL_PREDICTION", "player")
+		Check(put == 12 and own.events._events.UNIT_HEAL_PREDICTION, "a heal on you: your preview")
+		Check(his.coming == nil and dog.coming == nil, "a target's target and a party pet: none, as the game's")
+		UnitGetIncomingHeals = nil
+		f.coming.SetValue, f.coming.SetMinMaxValues, you.coming.SetValue = nil, nil, nil
+		UnitGetIncomingHeals = function() end
+	end
 	world.online = false
 	OnEvent(o.events, "UNIT_CONNECTION")
 	local said
@@ -942,6 +980,8 @@ do
 	cluster.MinimapContainer = Real("Frame")
 	cluster.MinimapContainer.PlayerCoords = Real("Frame", { "BOTTOM", map, "BOTTOM", 0, -18 })
 	cluster.UpdateMinimapConfig = function() end
+	cluster.IndicatorFrame = Real("Frame", { "TOPLEFT", button, "BOTTOMLEFT", 0, 0 })
+	Global("AddonCompartmentFrame", Real("Frame", { "TOP", UIParent, "BOTTOM", 0, 1 }))
 	cluster.SetHeaderUnderneath = function(_, under)
 		button.at = under and { "BOTTOM", cluster, "BOTTOM", -1, 8 } or { "TOP", UIParent, "TOP", 10, 0 }
 	end
@@ -1031,6 +1071,82 @@ do
 	end
 	Check(made == first, "from one class to another: nothing made twice")
 	local _, parts, why = Kit.State()
+	-- A square map, our Minimap page's (its own functions, stood in for): the square frame in place of its plain border; a border color of yours is kept.
+	do
+		local Live, Square, Look, Ring_, Refresh_ = ns.MinimapStyleLive, ns.MinimapSquareState, ns.StyleLook, ns.ThemeRing, ns.RefreshMinimapStyle
+		local edges, page = Real("Frame"), { mmSquare = true }
+		map:SetSize(198, 198)
+		ns.MinimapStyleLive, ns.StyleLook, ns.ThemeRing = function() return page.mmSquare end, function() return page end, function() end
+		ns.MinimapSquareState = function() return page.mmSquare, true, true, edges end
+		GetMinimapShape = function() return page.mmSquare and "SQUARE" or "ROUND" end
+		for key, look in pairs(Kit.LOOKS) do
+			Wear(key)
+			local name = tostring(parts.ring.file):match("[^\\]+$")
+			local tga, box = io.open("Textures/" .. name .. ".tga", "rb"), look.square
+			Check(name:find("MapSquare$") and tga and io.open(".pkgmeta"):read("*a"):find("Textures/" .. name .. ".tga", 1, true), key .. ": " .. name .. " is there, and left out of a release")
+			if tga then tga:close() end
+			Check(box[1] < -110 and box[2] < -110 and box[1] + box[3] > 110 and box[2] + box[4] > 110, key .. ": the square frame goes round the map")
+		end
+		local ring = parts.ring
+		Check(made == first and ring.on and parts.zone.on and edges:GetAlpha() == 0 and _G.MinimapCompassTexture:GetAlpha() == 1, "a square map: the frame on, the page's border out of sight, the game's ring left to the page")
+		local mail, count = cluster.IndicatorFrame, _G.AddonCompartmentFrame
+		Check(mail.at[5] == -5 and mail.at[4] == 5 and count.at[4] < 0 and count.at[5] > -1, "the mail and the addons' count go out from under its corners")
+		-- (The page's own hold on the game's ring, as its SetHidden does it: what's written while it's hidden is what it goes back to.)
+		do
+			local compass = _G.MinimapCompassTexture
+			local kept, busy = nil, false
+			hooksecurefunc(compass, "SetAlpha", function(_, alpha)
+				if busy or not kept then return end
+				kept, busy = alpha, true
+				compass:SetAlpha(0)
+				busy = false
+			end)
+			page.mmSquare = false
+			Wear("druid")
+			Check(compass:GetAlpha() == 0 and mail.at[5] == 0 and count.at[5] == 1, "round: the game's ring see-through, the mail and the count back")
+			page.mmSquare, kept, busy = true, compass:GetAlpha(), true
+			compass:SetAlpha(0)
+			busy = false
+			Wear("mage")
+			Check(kept == 1 and compass:GetAlpha() == 0, "made square while ours is on: the page gives the game's ring back whole")
+			Wear("glade")
+			page.mmSquare = false
+			local back = kept
+			kept = nil
+			compass:SetAlpha(back)
+			Check(compass:GetAlpha() == 1, "and round with None: it's there")
+			page.mmSquare = true
+			Wear("mage")
+		end
+		map:SetSize(99, 99)
+		Wear("mage")
+		Check(math.abs(ring:GetWidth() - Kit.LOOKS.mage.square[3] / 2) < 0.01, "a square map half as big: the frame half as big")
+		map:SetSize(198, 198)
+		page.mmHideZoneBar = true
+		Wear("druid")
+		Check(ring.on and not parts.zone.on and why.zone, "the page hides the zone's bar: no panel of ours")
+		page.mmHideZoneBar = nil
+		Wear("mage")
+		local before = button.at
+		button:SetPoint("TOP", map, "TOP", 0, -4) -- (the page moves it into the map, and back where it was)
+		Wear("druid")
+		Check(ring.on and not parts.zone.on and button.at[5] == -4, "the zone inside the map: left there, no panel")
+		button.at = before
+		Wear("mage")
+		Check(parts.zone.on and button.at[5] == before[5], "and out of it: down no further than before")
+		page.mmBorderColor = "gold"
+		Wear("druid")
+		Check(not ring.on and why.ring and edges:GetAlpha() == 1, "a border color of yours: kept")
+		page.mmBorderColor, page.mmSquare = "theme", false
+		ns.MinimapStyleLive = function() return false end
+		Wear("mage")
+		Check(ring.on and ring.file:find("MapRing$") and _G.MinimapCompassTexture:GetAlpha() == 0, "round again: the ring")
+		GetMinimapShape = function() return "CORNER-TOPLEFT" end
+		Wear("druid")
+		Check(not ring.on and why.ring, "any other shape: left alone")
+		GetMinimapShape = nil
+		ns.MinimapStyleLive, ns.MinimapSquareState, ns.StyleLook, ns.ThemeRing, ns.RefreshMinimapStyle = Live, Square, Look, Ring_, Refresh_
+	end
 	Wear("mage")
 	local worn = Places()
 	-- CineMode fades the game's parts: the ones that stand in for them go with them.

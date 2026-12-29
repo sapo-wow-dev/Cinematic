@@ -757,6 +757,153 @@ local function Kits(r)
 	bar:Hide()
 end
 
+-- A square map (our Minimap page's, set for the run): every class's square frame on it, a border color of yours kept, the zone inside the map and
+-- out, round again, None on both. Nothing to do.
+local function SquareMap(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	if ns.isRetail then return r:Skip("retail: no square map there") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	local Kit, cluster, map, compass = ns.ThemesTwoKit, _G.MinimapCluster, _G.Minimap, _G.MinimapCompassTexture
+	local function Wear(key)
+		CinematicDB.devThemesTwo = key and { theme = key, tune = {} } or {}
+		return ns.ApplyThemesTwo()
+	end
+	local function Page(key, value)
+		r:Set(key, value)
+		ns.RefreshMinimapStyle()
+		r:Sleep(0.3)
+	end
+	local function Zone()
+		local point, _, _, x, y = cluster.ZoneTextButton:GetPoint(1)
+		return ("%s %.2f %.2f"):format(tostring(point), Steps.Num(x) or 0, Steps.Num(y) or 0)
+	end
+	Wear(nil)
+	for key, value in pairs({ styleGeneral = true, minimapStyle = true, mmSquareBorderSize = 2, mmBorderColor = "theme", mmHeaderInside = false, mmScale = 1,
+		mmHideZoom = false, mmHideZoneBar = false, mmHideDial = false }) do r:Set(key, value) end
+	Page("mmSquare", false)
+	local home, whole = Zone(), Steps.Num(compass:GetAlpha())
+	Page("mmSquare", true)
+	local on, _, border, edges = ns.MinimapSquareState()
+	if not on then return r:Fail("the map isn't square: another addon's?") end
+	r:Log(("square: map %s, its border %s, zone at %s, the game's ring %s"):format(Rect(map), tostring(border), Zone(), Steps.Show(compass:GetAlpha())))
+	r:Shot("square, the page's own border", { behind = cluster, pad = 30 })
+	local probe, slow = UIParent:CreateTexture(nil, "BACKGROUND"), 0
+	probe:SetAlpha(0)
+	local function There(file) return _G.GetFileIDFromPath and (_G.GetFileIDFromPath(file) or 0) ~= 0 end
+	local ring, parts, apart
+	-- (A thing under the frame's corner can't be read or clicked: q4bb4's shots showed the addons' count there.)
+	local count, mail = _G.AddonCompartmentFrame, cluster.IndicatorFrame
+	local countAt, mailAt = Rect(count), Rect(mail)
+	local letter, icon = mail.MailFrame:IsShown(), mail.MailFrame.MailIcon:IsShown()
+	mail.MailFrame:Show() -- (as with mail waiting; back at the end)
+	mail.MailFrame.MailIcon:Show()
+	for _, key in ipairs(r:Proven("q4bb4 (2026-12-29): all 13 square frames sit on the map's edge") and { "monk", "warrior" } or KITS) do
+		local began = debugprofilestop()
+		Wear(key)
+		slow = math.max(slow, debugprofilestop() - began)
+		r:Sleep(0.1)
+		local _
+		_, parts, apart = Kit.State()
+		ring = parts.ring
+		local fine = ring and ring.on and ring:IsVisible() and ring.square and There(Kit.File(Kit.LOOKS[key]) .. "MapSquare")
+		r:Verdict(fine, key .. ": its square frame is on, its picture there " .. tostring(apart.ring or ""))
+		if not fine then break end
+		r:Log(("%s: %s; the count %s; the mail %s, level %d of the map's %d"):format(key, Rect(ring), Rect(count), Rect(mail), mail:GetFrameLevel(), map:GetFrameLevel()))
+		local over = Steps.Gap(count:GetBottom(), ring:GetTop())
+		local clear = Steps.Gap(cluster.Tracking:GetLeft(), count:GetRight())
+		r:Verdict(over and over > -2 and clear and clear > -1, key .. ": the addons' count is over the frame, beside the row")
+		r:Shot(key .. ", square", { behind = cluster, pad = 30 })
+	end
+	r:Log(("the slowest look: %.2f ms; the page's border's alpha %s"):format(slow, Steps.Show(edges and edges:GetAlpha())))
+	r:Shot("square, over the world")
+	Page("mmHeaderInside", true)
+	r:Verdict(ring.on and not parts.zone.on, "the zone inside the map: the frame stays, no panel " .. tostring(apart.zone))
+	r:Shot("the zone's name inside the map", { behind = cluster, pad = 30 })
+	Page("mmHeaderInside", false)
+	Page("mmBorderColor", "gold")
+	r:Verdict(not ring.on and (Steps.Num(edges:GetAlpha()) or 1) == 1, "a border color of yours: kept, no frame")
+	Page("mmBorderColor", "theme")
+	r:Verdict(ring.on and ring.square and parts.zone.on, "the theme's color again: the frame and the panel are back")
+	Page("mmSquare", false)
+	r:Sleep(0.3)
+	r:Verdict(ring.on and not ring.square and (Steps.Num(compass:GetAlpha()) or 0) == 0, "round again: the ring, the game's see-through")
+	r:Shot("round again", { behind = cluster, pad = 30 })
+	Page("mmSquare", true)
+	Wear(nil)
+	r:Sleep(0.2)
+	r:Verdict(not ring:IsShown() and (Steps.Num(edges:GetAlpha()) or 1) == 1 and (Steps.Num(compass:GetAlpha()) or 0) == 0, "None on a square map: the page's own border")
+	Page("mmSquare", false)
+	r:Verdict(Zone() == home and Steps.Num(compass:GetAlpha()) == whole, ("round, None: the game's ring and zone bar as they were (%s, was %s; ring %s)"):format(Zone(), home, Steps.Show(compass:GetAlpha())))
+	r:Verdict(Rect(count) == countAt and Rect(mail):match("^[^,]+") == mailAt:match("^[^,]+"), ("round, None: the count and the mail where they were (%s, was %s; %s, was %s)"):format(Rect(count), countAt, Rect(mail), mailAt))
+	mail.MailFrame:SetShown(letter)
+	mail.MailFrame.MailIcon:SetShown(icon)
+	r:Shot("round, None", { behind = cluster, pad = 30 })
+end
+
+-- The heal on its way, on your bar and your target's (the user, 2026-12-29: none showed): one real heal on you, caught as it starts.
+-- (You may be at full health: both our bars are drawn at 45%, and held still for the shot. The heal's own piece is the real one.)
+local function HealComing(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	local _, class = UnitClass("player")
+	local Theme
+	for name, one in pairs(ns) do if type(name) == "string" and name:upper() == "THEMESTWO" .. class then Theme = one end end
+	CinematicDB.devThemesTwo = { theme = class:lower(), tune = {} }
+	ns.ApplyThemesTwo()
+	if not UnitIsUnit("target", "player") then
+		r:WaitFor("Target yourself", { check = function() return UnitIsUnit("target", "player") end, buttons = { { kind = "targetself" } } })
+	end
+	r:Sleep(0.3)
+	local mine, _, own = Theme.State()
+	local aimed, _, o = ns.ThemesTwoTargets.State("target")
+	if not (mine and aimed) then return r:Fail("your frame or your target's isn't on") end
+	local all = { { mine, own }, { aimed, o } }
+	local function Low()
+		for _, one in ipairs(all) do
+			one[1].health:SetMinMaxValues(0, 100)
+			one[1].health:SetValue(45)
+		end
+	end
+	-- (WaitFor's own watch (all of it in the event itself), then the bars held before the next frame: a cast can be 1.5 s, a shot's settle as long.)
+	r:WaitFor("Cast one healing spell on yourself (Regrowth, Healing Touch...)", { events = { "UNIT_HEAL_PREDICTION" }, filter = function(_, unit) return unit == "player" end })
+	local coming, most = UnitGetIncomingHeals("player"), UnitHealthMax("player")
+	r:Log(("the heal on its way %s, of %s"):format(Steps.Show(coming), Steps.Show(most)))
+	local listens = {}
+	for i, one in ipairs(all) do
+		listens[i] = one[2].events:GetScript("OnEvent")
+		ns.ThemesTwoHonor.Coming(one[2])
+		one[2].events:SetScript("OnEvent", nil)
+	end
+	Low()
+	for i, name in ipairs({ "you", "your target" }) do
+		local bar = all[i][1].coming
+		r:Log(("%s: the preview %s; its fill %s wide; the health's fill %s wide"):format(name, Rect(bar), Steps.Show(bar:GetStatusBarTexture():GetWidth()),
+			Steps.Show(all[i][1].health:GetStatusBarTexture():GetWidth())))
+		r:Verdict(bar:IsVisible(), name .. ": the preview's bar is up")
+		local value = bar:GetValue()
+		r:Verdict(Steps.Num(value) == nil or value > 0, name .. ": it holds the heal")
+	end
+	r:Shot("a heal on its way, health drawn at 45%", { behind = { _G.PlayerFrame, _G.TargetFrame }, pad = 60 })
+	-- (Past full: the piece ends where the bar does.)
+	for _, one in ipairs(all) do one[1].health:SetValue(97) end
+	r:Shot("a heal on its way, health drawn at 97%", { behind = { _G.PlayerFrame, _G.TargetFrame }, pad = 60 })
+	for i, one in ipairs(all) do one[2].events:SetScript("OnEvent", listens[i]) end
+	r:WaitFor("Waiting for the heal to land", { handsOff = true, check = function() return not UnitCastingInfo("player") end })
+	r:Sleep(1)
+	ns.ThemesTwoHonor.Refresh(own)
+	ns.ThemesTwoHonor.Refresh(o)
+	local after = mine.coming:GetValue()
+	r:Verdict(Steps.Num(after) == nil or after == 0, "landed: nothing on its way " .. Steps.Show(after))
+	local began = debugprofilestop()
+	for _ = 1, 200 do ns.ThemesTwoHonor.Coming(own) end
+	r:Log(("cost: a heal event %.4f ms"):format((debugprofilestop() - began) / 200))
+	r:Shot("after the heal", { behind = { _G.PlayerFrame, _G.TargetFrame }, pad = 60 })
+end
+
 -- A normal creature wears the look you picked (the user, 2026-12-29: "themes arent working for target except when its myself"): its four sides by its
 -- name's color, another look picked while it's targeted, you as the target right after it.
 local function Mobs(r)
@@ -804,6 +951,33 @@ local function Mobs(r)
 	f = Targets.State("target")
 	r:Verdict(f ~= nil and f:IsVisible() and f.side == nil and not (f.shade and f.shade:IsShown()), "you after it, in the same frame: no side left, nothing behind the name")
 	r:Shot("you after it", { behind = target, pad = 70 })
+end
+
+-- A long name on every class's target frame, as an enemy's: whole, clear of the art, dark behind all of it (the user, 2026-12-29: "kind of hard to read long
+-- names on some", Gordunni Battlemaster on the Druid's).
+local function LongNames(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local Targets, target = ns.ThemesTwoTargets, _G.TargetFrame
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	r:WaitFor("Target any normal creature or villager near you (no elite)", { check = function()
+		return UnitExists("target") and not UnitPlayerControlled("target") and UnitClassification("target") == "normal"
+	end })
+	for _, key in ipairs(r:Proven("qf684 (2026-12-29): whole and readable on the other 12") and { "druid" } or KITS) do
+		CinematicDB.devThemesTwo = { theme = key, tune = {} }
+		ns.ApplyThemesTwo()
+		Targets.Pretend(nil, "foe")
+		r:Sleep(0.3)
+		local f, _, o = Targets.State("target")
+		f.name:SetText("Gordunni Battlemaster")
+		ns.ThemesTwoPaladin.FitName(f)
+		local wide, room = Steps.Num(f.name:GetUnboundedStringWidth()), f.look.name[3]
+		r:Verdict(o.look.key == key and wide ~= nil and wide <= room and f.shade:IsVisible() and (Steps.Num(f.shade:GetWidth()) or 0) >= room,
+			("%s: Gordunni Battlemaster whole, %s of %s points at size %s, dark behind all of it"):format(key, Steps.Show(wide), room, tostring(f.nameSize)))
+		r:Shot("a long name, " .. key, { behind = target, pad = 40 })
+	end
+	Targets.Pretend(nil)
 end
 
 -- What moves on a class's frame (the Warrior's fire, the Death Knight's frost, the Rogue's poison, the Hunter's wind): its pictures turn, its bits drift, it goes with a
@@ -1112,6 +1286,7 @@ ns.TestKit.Define({
 		if type(extra.snapshot) == "table" and ns.RestoreStyleSnapshot then
 			ns.RestoreStyleSnapshot(extra.snapshot)
 			said[#said + 1] = "your style"
+			if ns.RefreshMinimapStyle then ns.RefreshMinimapStyle() end
 		end
 		return #said > 0 and (table.concat(said, " and ") .. " put back") or "nothing of its own"
 	end,
@@ -1584,6 +1759,9 @@ ns.TestKit.Define({
 		{ key = "creatures", proven = "q10c8, qee46 (2026-12-29): ranks, sides, no 0 / 0, target of target clear of the dragon, None", gameOnly = "needs the game's own target frame", title = "creature frames on your target, by rank and side", run = AimAtCreature },
 		{ key = "littles", proven = "q10c8, qee46 (2026-12-29): every class and side, names off the rail, long names, fades, None", title = "the small frames on a board: every class, a creature of each side, a party pet", run = Littles },
 		{ key = "mobs", proven = "qc92c, qae1e (2026-12-29): your look on a normal creature, four name colors, the dark behind them", gameOnly = "needs the game's own target frame and a real creature", title = "a normal creature on your target wears your look", run = Mobs },
+		{ key = "longnames", gameOnly = "needs the game's own target frame and its font", title = "a long name on your target, all 13", run = LongNames },
+		{ key = "squaremap", proven = "q4bb4, qa206 (2026-12-29): all 13, the count and mail clear of it, your border color kept, None", gameOnly = "needs the game's own minimap", title = "the square map's frame, all 13", run = SquareMap },
+		{ key = "healcoming", proven = "qa206 (2026-12-29): on you and your target, cut at the bar's end, gone when it lands", gameOnly = "needs a real heal", title = "the heal on its way, on your health bar", run = HealComing },
 		{ key = "kits", proven = "qe7f0 (2026-12-29): all 13 drawn, a real cast, fades, None", gameOnly = "needs the game's own minimap, cast bar and bar 1", title = "the kits: minimap, zone, cast bar and bar ends, all 13, with their target frames", run = Kits },
 		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)
 			Moves(r, "warrior", ns.ThemesTwoWarrior, 1.6, "q6dc3 (2026-12-28): over the world, faded to 50% and 0%, 12.73 ms a frame with it, 12.75 without")

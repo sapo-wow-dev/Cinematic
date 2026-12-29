@@ -51,6 +51,8 @@ ignore:
   - Textures/WarriorFireRightTiny.tga
   - Textures/WarriorSpark.tga
   - Textures/ClassHealthFill.tga
+  - Textures/ClassSolid.tga
+  - Textures/ClassNameDark.tga
   - Textures/ClassPowerFill.tga
   - Textures/WarlockFrame.tga
   - Textures/WarlockFrameSmall.tga
@@ -103,54 +105,67 @@ ignore:
   - Textures/DeathKnightBarEnd.tga
   - Textures/DeathKnightCastBar.tga
   - Textures/DeathKnightMapRing.tga
+  - Textures/DeathKnightMapSquare.tga
   - Textures/DeathKnightZonePanel.tga
   - Textures/DemonHunterBarEnd.tga
   - Textures/DemonHunterCastBar.tga
   - Textures/DemonHunterMapRing.tga
+  - Textures/DemonHunterMapSquare.tga
   - Textures/DemonHunterZonePanel.tga
   - Textures/DruidBarEnd.tga
   - Textures/DruidCastBar.tga
   - Textures/DruidMapRing.tga
+  - Textures/DruidMapSquare.tga
   - Textures/DruidZonePanel.tga
   - Textures/EvokerBarEnd.tga
   - Textures/EvokerCastBar.tga
   - Textures/EvokerMapRing.tga
+  - Textures/EvokerMapSquare.tga
   - Textures/EvokerZonePanel.tga
   - Textures/HunterBarEnd.tga
   - Textures/HunterCastBar.tga
   - Textures/HunterMapRing.tga
+  - Textures/HunterMapSquare.tga
   - Textures/HunterZonePanel.tga
   - Textures/MageBarEnd.tga
   - Textures/MageCastBar.tga
   - Textures/MageMapRing.tga
+  - Textures/MageMapSquare.tga
   - Textures/MageZonePanel.tga
   - Textures/MonkBarEnd.tga
   - Textures/MonkCastBar.tga
   - Textures/MonkMapRing.tga
+  - Textures/MonkMapSquare.tga
   - Textures/MonkZonePanel.tga
   - Textures/PaladinBarEnd.tga
   - Textures/PaladinCastBar.tga
   - Textures/PaladinMapRing.tga
+  - Textures/PaladinMapSquare.tga
   - Textures/PaladinZonePanel.tga
   - Textures/PriestBarEnd.tga
   - Textures/PriestCastBar.tga
   - Textures/PriestMapRing.tga
+  - Textures/PriestMapSquare.tga
   - Textures/PriestZonePanel.tga
   - Textures/RogueBarEnd.tga
   - Textures/RogueCastBar.tga
   - Textures/RogueMapRing.tga
+  - Textures/RogueMapSquare.tga
   - Textures/RogueZonePanel.tga
   - Textures/ShamanBarEnd.tga
   - Textures/ShamanCastBar.tga
   - Textures/ShamanMapRing.tga
+  - Textures/ShamanMapSquare.tga
   - Textures/ShamanZonePanel.tga
   - Textures/WarlockBarEnd.tga
   - Textures/WarlockCastBar.tga
   - Textures/WarlockMapRing.tga
+  - Textures/WarlockMapSquare.tga
   - Textures/WarlockZonePanel.tga
   - Textures/WarriorBarEnd.tga
   - Textures/WarriorCastBar.tga
   - Textures/WarriorMapRing.tga
+  - Textures/WarriorMapSquare.tga
   - Textures/WarriorZonePanel.tga
   - Textures/CreatureLittle.tga
   - Textures/CreatureLittleHoles.tga

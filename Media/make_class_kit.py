@@ -1,7 +1,8 @@
 """Themes 2.0's kits, all 13 classes: the target's frame of nine of them, the minimap's ring, the zone's panel, the cast bar's frame and the
 action bar's end (the user's own designs from our layout, 2026-12-29: Media/kit/<class>.jpg, druid.webp), cut out and tidied.
 From the repo root: python Media/make_class_kit.py [class ...]      (all without one; about 25 s)
-Textures/<Class>Target{Small,Tiny,Holes}.tga for NINE (the other four keep make_class_art.py's), <Class>MapRing.tga (512), <Class>ZonePanel.tga
+Textures/<Class>Target{Small,Tiny,Holes}.tga for NINE (the other four keep make_class_art.py's), <Class>MapRing.tga (512), <Class>MapSquare.tga (512: the same ring
+laid along a square map's edge), <Class>ZonePanel.tga
 (256x64), <Class>CastBar.tga (512x128), <Class>BarEnd.tga (256: the left one, the right one is flipped).
 It prints the numbers for Dev/ThemesTwoWarrior.lua (aim) and Dev/ThemesTwoKit.lua (LOOKS). Dev copy only (.pkgmeta).
 """
@@ -113,9 +114,29 @@ def druid():
         return crop(big, *(round(n * k) for n in (x0, x1, y0, y1)))
     r = dict(map=box(730, 205, 1220, 712), zone=box(806, 126, 1144, 194), cast=box(48, 354, 652, 482), end=box(118, 510, 503, 772))
     r['endbase'] = (754 - 510) * k
-    r['target'] = crop(big, -PAD, 1150, 45, 540)
+    r['target'] = untwine(crop(big, -PAD, 1150, 45, 540))
     r['mapat'], r['castat'] = (round(730 * k), round(205 * k)), (round(48 * k), round(354 * k))
     return r
+
+
+def untwine(p):
+    """The vine out of the Druid's name panel (the user, 2026-12-29: long names had the least room there): it still goes round the two rails and up
+    past the top one; between them the panel's own wood, mirrored, dark along the post, and the lower rail where its leaf hung."""
+    def soft(pts):
+        m = Image.new('L', (p.shape[1], p.shape[0]), 0)
+        ImageDraw.Draw(m).polygon(pts, fill=255)
+        return nd.gaussian_filter(np.asarray(m).astype(np.float32) / 255, .9)[..., None]
+    x = np.arange(p.shape[1])
+    wood = p[:, np.where(x < 340, 680 - x, x)].copy()
+    pts = [(250, 87), (338, 87), (338, 143), (242, 143), (229, 134), (232, 119), (241, 103)]
+    m = soft(pts)
+    v, u = np.mgrid[:p.shape[0], :p.shape[1]].astype(np.float32)
+    far = np.clip((u - np.interp(v, [87, 103, 119, 134, 143], [250, 241, 232, 229, 242])) / 20, 0, 1)
+    wood[..., :3] *= (.4 + .6 * far * (2 - far))[..., None]
+    p = p * (1 - m) + wood * m
+    rail = p[:, np.where(x < 268, 536 - x, x)].copy()
+    m = soft([(241, 142), (268, 142), (268, 162), (247, 162), (241, 156)])
+    return (p * (1 - m) + rail * m).astype(np.float32)
 
 
 def DRUIDCUT(a):
@@ -197,6 +218,49 @@ def target(key, a, title):
     return 'aim = { %s },' % ', '.join(out)
 
 
+# The square map's frame: the ring unrolled and laid along a square with round corners. A little longer than the ring, so it's stretched where
+# it's plain: KEEP are the places that aren't (degrees from the top, clockwise: middle, half as wide), CORNER what belongs on a corner and isn't
+# quite there on the ring.
+MAPHALF, BEND = 99 / RING, 26 / RING
+KEEP = dict(warrior=[(180, 9), (90, 9)], shaman=[(180, 12), (90, 10)], mage=[(180, 21)], evoker=[(180, 20)], warlock=[(180, 15)], demonhunter=[(180, 12)])
+CORNER = dict(warrior={325: 315, 215: 225})
+
+
+def square(key, a, cx, cy):
+    v, u = np.mgrid[:a.shape[0], :a.shape[1]]
+    d, solid = np.hypot(u - cx, v - cy), a[..., 3] > .5
+    on = [n for n in range(250, 400) if solid[(d >= n) & (d < n + 1)].mean() > .5]
+    low, high = on[0], on[-1] + 1
+    mean, mid = (low + high) / 2, MAPHALF + (high - low) / 2 - 6     # (it lies a little over the map's edge)
+    side = mid - BEND
+    eighth = side + BEND * np.pi / 4
+    n = 1000
+    y, x = np.mgrid[:n, :n].astype(np.float32) - n / 2
+    ax, ay = abs(x), abs(y)
+    bent, flat = (ax > side) & (ay > side), ax > ay
+    qx, qy = ax - side, ay - side
+    off = np.where(bent, np.hypot(qx, qy) - BEND, np.maximum(ax, ay) - mid)
+    turn = np.arctan2(np.where(flat, qy, qx), np.maximum(np.where(flat, qx, qy), 1e-6))
+    along = np.where(bent, side + BEND * turn, np.minimum(np.minimum(ax, ay), side))
+    # How far along its edge, clockwise from the top's middle.
+    middle = np.where(flat, np.where(x > 0, 2, 6), np.where(y > 0, 4, 0)) * eighth
+    way = np.where(flat, np.where(x > 0, np.sign(y), -np.sign(y)), np.where(y > 0, -np.sign(x), np.sign(x)))
+    s = (middle + way * along) % (8 * eighth)
+    knots = {i * eighth: i * 45. for i in range(9)}
+    for at, to in CORNER.get(key, {}).items():
+        knots[to / 45 * eighth] = float(at)
+    for at, half in KEEP.get(key, [(180, 10)]):
+        for sign in (-1, 1):
+            knots[at / 45 * eighth + sign * np.radians(half) * mean] = at + sign * half
+    way = sorted(knots.items())
+    turn = np.radians(np.interp(s, [k for k, _ in way], [t for _, t in way]) - 90)
+    r = mean + off
+    out = np.dstack([nd.map_coordinates(a[..., i], [cy + r * np.sin(turn), cx + r * np.cos(turn)], order=1) for i in range(4)])
+    out[off < -(high - low) / 2 - 60] = 0
+    b = tight(out)
+    return out, b, 'square = { %.1f, %.1f, %.1f, %.1f }' % tuple(m * RING for m in (b[0] - n / 2, b[1] - n / 2, b[2] - b[0], b[3] - b[1]))
+
+
 def make(key):
     import make_class_art as A
     title, full = A.TITLE.get(key, key.capitalize()), key in NINE
@@ -207,11 +271,14 @@ def make(key):
     a, (mx, my) = r['map'], r.get('mapat', (1160, 312))
     b = tight(a)
     A.tga(straight(a), (512, 512), title + 'MapRing', b, 30)
+    flat, fb, said = square(key, a, MAPMID[0] - mx, MAPMID[1] - my)
+    A.tga(straight(flat), (512, 512), title + 'MapSquare', fb, 30)
     v, u = np.mgrid[:a.shape[0], :a.shape[1]]
     d = np.hypot(u + mx - MAPMID[0], v + my - MAPMID[1])
     solid = a[..., 3] > .5
     inside = [(solid & (abs(d - n) < 1)).sum() / max((abs(d - n) < 1).sum(), 1) for n in range(280, 345)]
     row.append('ring = { %.1f, %.1f, %.1f, %.1f }' % ((b[0] + mx - MAPMID[0]) * RING, (my + b[1] - MAPMID[1]) * RING, (b[2] - b[0]) * RING, (b[3] - b[1]) * RING))
+    row.append(said)
     hole = next((280 + i for i, n in enumerate(inside) if n > .5), 0) * RING
 
     a = r['zone']
@@ -243,6 +310,13 @@ def make(key):
 
 
 if __name__ == '__main__':
+    # (A plain white one, to cut a bar to its own box: as a mask an 8x8 one would fade out over a sixteenth of the bar.)
+    Image.new('RGBA', (256, 32), (255,) * 4).save(os.path.join(HERE, '..', 'Textures', 'ClassSolid.tga'), compression=None)
+    # (The dark behind a colored name: even to its ends, soft only at the very edge. Media: ThemesTwoWarrior's Named.)
+    soft = lambda n, r: (lambda t: t * t * (3 - 2 * t))(np.clip(np.minimum(np.linspace(0, 1, n), np.linspace(1, 0, n)) / r, 0, 1))
+    dark = Image.new('RGBA', (128, 16), (255,) * 4)
+    dark.putalpha(Image.fromarray((np.outer(soft(16, .28), soft(128, .07)) * 255).astype('uint8')))
+    dark.save(os.path.join(HERE, '..', 'Textures', 'ClassNameDark.tga'), compression=None)
     with ProcessPoolExecutor(4) as pool:
         for key, text in pool.map(make, sys.argv[1:] or FULL + ['druid', 'rogue', 'monk', 'mage', 'warrior']):
             print('--', key)

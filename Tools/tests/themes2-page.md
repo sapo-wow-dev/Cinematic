@@ -332,6 +332,12 @@ Known: the target's places are yours flipped to a point (Honor's stand-ins); Set
 | Q142 | A normal creature on your target wears the look you picked, its side in its name's color, and you right after it have none of that left? | forever | YES: normal creature in the look, four name colors, the look changed while targeted, none left on you. Red is hard to read on the Druid's red bark | run 42 |
 | Q144 | A colored name readable on every red and brown panel with the soft dark behind it, none behind your own gold one? | forever | YES: Druid, Monk, Warrior, Hunter, Paladin; nothing behind your own | run 43 |
 | Q143 | A creature as a target's target in your look; a real tapped kill? | forever | open | not in run 42 |
+| Q145 | On a square map (our Minimap page's), does each class's square frame sit on the map's edge, corners covered, clear of the zone's panel? | forever | YES, all 13. But its upper right corner lay on the addons' count (and would on the mail): moved, Q149 | q4bb4 |
+| Q146 | A border color of yours kept; the zone inside the map and out; round again; None: all as they were? | forever | YES (q4bb4 left the game's own ring hidden: fixed) | q4bb4, qa206 |
+| Q147 | A heal on its way: its piece after the health's end, on yours and your target's, cut where the bar ends, gone when it lands? | forever | YES (q4bb4 showed it through the target's face, dull green: fixed) | q4bb4, qa206 |
+| Q148 | The same in a fight, on the pet's and party's small frames; another addon's square map; the square map turning? | both | open | not in this run |
+| Q149 | On a square map: the mail in the map's corner, the addons' count at the row's left end, both seen, and back on a round one? | forever | YES | qa206 |
+| Q150 | On each class's target frame: a long enemy name (Gordunni Battlemaster) whole, clear of the art, easy to read end to end? | forever | YES on 12. The Druid's cut it (95.8 points at its smallest, room 93): the vine trimmed off its panel on the target's frame (the user's OK), room 109, size 9.5; not seen yet | qf684 |
 
 Q129 texts too big -> the two SetFont sizes in Draw; a box off -> Little() in ThemesTwoWarrior.lua. Q130 or Q131 emblem on something -> D's sizes in make_little_art.py. Q132 over 3 ms a frame -> made one a frame for a party.
 
@@ -339,6 +345,10 @@ Q125 off by a point -> the boxes make_creature_art.py prints. Q126 too dark or t
 
 ## The kits (the user, 2026-12-29: 'Write all 12', then 'Build all 13'; art: Media/make_class_kit.py, code: Dev/ThemesTwoKit.lua)
 Q135 a box off -> the aim numbers make_class_kit.py prints. Q136 off -> LOOKS. Q137 -> Shift's numbers. Q138 none seen -> hang them on the bar's own strata. Q139 the name hidden -> OVERLAY under it. Q140 a part left behind -> its alpha's hook.
+
+## Square maps, and the heal on its way (the user, 2026-12-29: 'we should also support square maps', 'also need to fix the HP preview that shows when you cast a heal on yourself')
+The square frame is the ring laid along a square (square() in Media/make_class_kit.py). The game's heal preview went see-through with its frame: ours is a bar of its own hung on the health's end.
+Q145 off the edge -> MAPHALF or BEND, made again. Q146 a part left -> Ring's holds. Q147 nothing drawn -> does a bar hung on a secret fill have a place? Then the same bar over the whole hole, health + heal as its value (a StatusBar can't add: the heal calculator's total). The color -> Coming.
 
 ## A creature wears your look (the user, 2026-12-29: 'themes arent working for target except when its myself')
 Normal, trivial and minus creatures wear the look picked, not the silver rails (kept for a party member's pet); rares, elites and bosses keep their dragon. No strip on a class's frame: the name is red, yellow, green or gray.
@@ -366,9 +376,22 @@ Q115 off by a point -> WIDE. Q117 the target of target unreadable -> the hanging
 - Unknown: Q87 to Q91. Known: the game's own player frame plays a FlipBook (its resting mark, PlayerFrame.xml), DemoEye's plays on Forever; the drawing code, names, bars, buffs, the pet frame and the Classic spot (runs before; the art's outline only got smaller).
 - Covers: step warriorfire answers Q87 to Q90, warriortile Q91. Not covered: a fight (the fire reads nothing of it), a warrior, a vehicle, retail; a frame cap can hide Q90's difference (the caps are logged).
 
+## Reevaluation before run 31 (this session's, what q4bb4 showed)
+- Broke: two owners of one alpha (the Minimap page's hold and the kit's veil each kept the other's 0); the offline stand-in had no hold of the page's, it has now. The holes' mask has the face's hole in it. No check asked what hangs under the square's corners.
+- Unknown: Q146's last part, Q147's edge and color, Q149. Still not: Q148 (a fight, party and pet, another addon's square map).
+- Covers: squaremap (two classes, the mail put up), healcoming (one heal, bars drawn at 45% and 97%).
+
+## Reevaluation before run 32 (this session's, long names)
+- Broke: the dark behind a name was a soft glow, clear at the ends, and was judged with a 17 letter name (Young Fleshripper); the name's room was typed the same for several classes, over the Druid's vine, the Demon Hunter's claw and the Paladin's blade.
+- Unknown: Q150. Still not: Q148.
+- Covers: longnames, all 13, one target. Not covered: the small frames' longest names in color (same dark, their room unchanged).
+
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 46 (this session's 32) | 2026-12-29 | themestwo longnames, forever (qf684, level 25 shaman) | 12 pass, 1 real fail (the Druid's), errors +0, all 13 shots looked at | The picture's letters were narrower than the game's (103 points for 111.7 at size 10): the game draws whole pixel sizes. Take a name's width from a log, not a picture |
+| 45 (this session's 31) | 2026-12-29 | themestwo squaremap healcoming, forever (qa206, level 44 druid) | 15 pass, 1 fail, the test's own (the count and mail compared with None's places while a look's zone row moves them; asked after None now), errors +0, all 10 shots looked at. Q146, Q147, Q149 | Q148 |
+| 44 (this session's 30) | 2026-12-29 | themestwo squaremap healcoming, forever (q4bb4, level 44 druid) | 23 pass, 1 real fail (the game's ring left hidden), errors +0, all 21 shots looked at. Q145, most of Q146 and Q147; a heal event 0.0017 ms | Two faults only the shots showed: the heal through the target's face, the count under the corner |
 | 43 (this session's 29) | 2026-12-29 | themestwo mobs, forever (qae1e) | 7 pass, 0 fail, errors +0, all 10 shots looked at. Q144 | Q143 |
 | 42 (this session's 28) | 2026-12-29 | themestwo mobs, forever (qc92c) | 3 pass, 0 fail, errors +0, all 7 shots looked at. Q142 | Q143; red names on the red panels |
 | 41 (this session's 27) | 2026-12-29 | themestwo kits, forever (qe7f0) | 29 pass, 0 fail, errors +0, all 20 shots looked at. Q136 to Q140 | Q141: a fight, bags beside bar 1, a gamepad, retail; a real cast with hidden griffins |

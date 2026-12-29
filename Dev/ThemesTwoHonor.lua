@@ -443,7 +443,16 @@ local function Says(text, value, most, percent)
 	elseif says then text:SetFormattedText("%d / %d", value, most)
 	else text:SetText("") end
 end
+-- The heals on their way, after the health bar's end (a class's frames have one: Draw in ThemesTwoWarrior.lua).
+local function Coming(o)
+	local bar, unit = o.f.coming, Unit(o)
+	if not bar then return end
+	local heal = UnitGetIncomingHeals(unit)
+	if type(heal) == "nil" then heal = 0 end -- (secret or not: only its type is asked)
+	Fill(bar, heal, UnitHealthMax(unit), true)
+end
 local function Health(o, snap)
+	if snap then Coming(o) end
 	local unit, f = Unit(o), o.f
 	Fill(f.health, UnitHealth(unit), UnitHealthMax(unit), snap)
 	if f.healthText then
@@ -535,7 +544,7 @@ local function Refresh(o)
 	Health(o, true)
 	Kind(o)
 end
-Honor.Refresh, Honor.Health, Honor.Power, Honor.Level, Honor.Dots = Refresh, Health, Power, Level, Dots -- (the Warrior's frame too)
+Honor.Refresh, Honor.Health, Honor.Coming, Honor.Power, Honor.Level, Honor.Dots = Refresh, Health, Coming, Power, Level, Dots -- (the Warrior's frame too)
 
 -- The game's own parts, see-through while ours is on. The boxes stay at the alpha set; a texture's or a name's comes
 -- back with a color or a blink of the game's, so those are held.

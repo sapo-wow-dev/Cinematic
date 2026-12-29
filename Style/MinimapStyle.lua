@@ -451,7 +451,7 @@ local function SetSquare(map, on, border, size, color)
 end
 -- (The tests': Tools/offline/squaremap.lua, /cine debug minimapstyle square.)
 function ns.MinimapSquareState()
-	return square.on, square.maskOk, square.edges ~= nil and square.edges:IsShown()
+	return square.on, square.maskOk, square.edges ~= nil and square.edges:IsShown(), square.edges
 end
 
 -- The border's color: the theme's ring color (black on a theme with none),
