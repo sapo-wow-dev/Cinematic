@@ -270,3 +270,92 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug npcvoice: do NPCs still speak with Cinematic on (bug list B126, 2026-12-28: a player hears nothing as
+-- they talk to NPCs or take quests). The game's sound settings up for the run, yours back after it. One action: talk to
+-- an NPC who speaks, then say if you heard them.
+--   1 cine   CineMode on: the talk, every sound setting before and after it, and any write to one, stopped or muted sound
+--   2 plain  CineMode off, the same: only if step 1 was silent
+-- Into CinematicDB.npcVoiceTestLog.
+local VOICE_CVARS = { "Sound_EnableAllSound", "Sound_EnableSFX", "Sound_EnableDialog", "Sound_MasterVolume",
+	"Sound_SFXVolume", "Sound_DialogVolume" }
+local VOICE_WANT = { "1", "1", "1", "0.7", "1", "1" }
+local heard, hooked -- (heard: step 1's answer; hooked: { list = what was called while watching })
+
+local function Watch(on)
+	if not hooked then
+		hooked = {}
+		local function Note(what)
+			return function(a, b)
+				if not hooked.list then return end
+				if what == "SetCVar" and not (type(a) == "string" and a:find("^Sound_")) then return end
+				hooked.list[#hooked.list + 1] = ("%s(%s, %s)"):format(what, tostring(a), tostring(b))
+			end
+		end
+		hooksecurefunc("SetCVar", Note("SetCVar"))
+		if C_CVar and C_CVar.SetCVar then hooksecurefunc(C_CVar, "SetCVar", Note("SetCVar")) end
+		if StopSound then hooksecurefunc("StopSound", Note("StopSound")) end
+		if _G.MuteSoundFile then hooksecurefunc("MuteSoundFile", Note("MuteSoundFile")) end
+	end
+	local list = hooked.list
+	hooked.list = on and {} or nil
+	return list
+end
+
+local function VoiceLevels()
+	local out = {}
+	for i, cvar in ipairs(VOICE_CVARS) do out[i] = cvar:gsub("^Sound_", "") .. "=" .. tostring(GetCVar(cvar)) end
+	return table.concat(out, " ")
+end
+
+local function Talk(r)
+	for i, cvar in ipairs(VOICE_CVARS) do
+		if GetCVar(cvar) ~= VOICE_WANT[i] then SetCVar(cvar, VOICE_WANT[i]) end
+	end
+	r:Sleep(0.5)
+	local before = VoiceLevels()
+	r:Log("sound settings before: " .. before)
+	Watch(true)
+	r:WaitFor("Talk to an NPC who speaks: a vendor, an innkeeper or a quest giver", {
+		events = { "GOSSIP_SHOW", "MERCHANT_SHOW", "QUEST_GREETING", "QUEST_DETAIL" } })
+	r:Sleep(2)
+	local calls, after = Watch(false), VoiceLevels()
+	r:Log("sound settings after: " .. after)
+	r:Log(("sound calls during the talk: %d %s"):format(#calls, table.concat(calls, "; ")))
+	r:Verdict(before == after, "the talk left the sound settings alone")
+	local _, answer = r:WaitFor("Did you hear the NPC speak?", { buttons = { "Yes", "No" } })
+	r:Log("heard: " .. tostring(answer))
+	return answer == "Yes"
+end
+
+ns.TestKit.Define({
+	name = "npcvoice",
+	key = "npcVoiceTest",
+	title = "NPC voices",
+	about = "one talk with an NPC, sound on: do they speak with CineMode on",
+	needs = "An NPC to talk to (a vendor, an innkeeper), out of combat, your speakers on",
+	cineMode = true,
+	cvars = VOICE_CVARS,
+	putBack = function(extra)
+		if not extra.voiceKept then return "nothing of its own" end
+		for _, cvar in ipairs(VOICE_CVARS) do
+			if extra[cvar] ~= nil then SetCVar(cvar, extra[cvar]) end
+		end
+		return "sound settings back: " .. VoiceLevels()
+	end,
+	steps = {
+		{ key = "cine", title = "an NPC speaks, CineMode on",
+			proven = "npcvoice q5682: a vendor heard with CineMode on, no sound setting or call touched", gameOnly = "only you can hear it", run = function(r)
+			for _, cvar in ipairs(VOICE_CVARS) do r:Keep(cvar, GetCVar(cvar)) end
+			r:Keep("voiceKept", true)
+			if not ns.TestSteps.Cine(r, true, { keep = "cineWas" }) then return end
+			heard = Talk(r)
+			r:Verdict(heard, "NPC heard with CineMode on")
+		end },
+		{ key = "plain", title = "the same with CineMode off", gameOnly = "only you can hear it", run = function(r)
+			if heard then return r:Skip("heard with CineMode on") end
+			if not ns.TestSteps.Cine(r, false) then return end
+			r:Verdict(Talk(r), "NPC heard with CineMode off")
+		end },
+	},
+})

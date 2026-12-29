@@ -414,6 +414,18 @@ return {
     source = "test: /cine debug platerings",
   },
   {
+    id = "forever.plate.cap-leaves-head-names",
+    area = "nameplates",
+    clients = { "forever" },
+    api = { "nameplatePlayerMaxDistance", "UnitNameFriendlyPlayerName", "head names" },
+    when = "a city crowd with the ~40 plates all taken",
+    rule = "Friendly players the ~40 plate cap leaves without a plate keep the game's own blue head name (UnitNameFriendlyPlayerName 1), close ones too: huge near the camera, tiny far. Which players have a plate changes within seconds. nameplatePlayerMaxDistance 60 -> 100 gave no more plates (40 and 40). An addon's text on plates can't reach these names.",
+    status = "tested",
+    tested = "2026-12-28",
+    proof = "/cine debug playernames, queue run q2a54 (Stormwind), shots WoWScrnShot_122826_202310 to 202337",
+    source = "test: /cine debug playernames",
+  },
+  {
     id = "forever.headname.camera-distance",
     area = "nameplates",
     clients = { "forever" },

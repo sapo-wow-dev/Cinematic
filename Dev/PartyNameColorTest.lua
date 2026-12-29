@@ -308,3 +308,230 @@ ns.TestKit.Define({
 		{ key = "yellow", title = "a flagged enemy, you unflagged", run = YellowStep },
 	},
 })
+
+-- /cine debug playernames: which players still have the game's look, and what the size settings do (player report,
+-- 2026-12-28: "some change, some still look like blizzard", "distance and size persist after reset and turning it off").
+-- Hands off once you stand in a crowd with players near and far. Ledger: Tools/tests/player-names-look.md.
+--   1 colors   Friendly players in magenta: every name of ours counted by color; a shot shows who has the game's
+--   2 reach    the same with players' nameplates as far as they go (nameplatePlayerMaxDistance 100)
+--   3 sizes    letter pixels near and far: Far names 67% (what Reset page gives), 100%, and Name Style off
+local PINK = { 1, 0, 1 }
+local REACH = "nameplatePlayerMaxDistance"
+local function LetterPx(text) -- (letters' height on screen, nil when unreadable)
+	local ok, _, size = pcall(text.GetFont, text)
+	local scale = Steps.Num(text.GetEffectiveScale and text:GetEffectiveScale() or text:GetParent():GetEffectiveScale())
+	local own = text.GetTextScale and Steps.Num(text:GetTextScale()) or 1
+	local _, high = GetPhysicalScreenSize()
+	size = ok and Steps.Num(size)
+	return size and scale and size * own * scale * high / 768 or nil
+end
+-- Each friendly player's plate now: { ours = our text or nil, game = the game's name, far, ally, group, yards }.
+local function FriendNames()
+	local ours, list = {}, {}
+	if ns.PlateNameEach then ns.PlateNameEach(function(plate, text) if text.drawn then ours[plate] = text end end) end
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = Steps.UnitOf(plate)
+		if unit and plate.UnitFrame and ns.Flag(UnitIsPlayer(unit)) and not ns.Flag(UnitCanAttack("player", unit)) then
+			list[#list + 1] = { ours = ours[plate], game = plate.UnitFrame.name, far = ns.plateSightNear.out[plate] == true,
+				ally = ns.IsRecentAlly and ns.IsRecentAlly(unit) or false, group = ns.Flag(UnitInParty(unit)) and true or false,
+				row = ns.NameRowOf(plate.UnitFrame, unit), yards = Yards(unit) }
+		end
+	end
+	return list
+end
+Steps.DefineNeed("friendsNearFar", {
+	ask = "Stand still in a busy city street, looking down it: players close by AND far off. It goes on by itself.",
+	read = function(_, info)
+		info.near, info.far = 0, 0
+		for _, each in ipairs(FriendNames()) do
+			if each.ours then
+				if each.far then info.far = info.far + 1 else info.near = info.near + 1 end
+			end
+		end
+		return info.near >= 2 and info.far >= 2 and not ns.playerMoving
+	end,
+	line = function(info) return ("our names on players: %d near, %d far; need 2 of each, standing still"):format(info.near or 0, info.far or 0) end,
+})
+local function Dress(r) -- (friendly players' names up, in magenta, CineMode on)
+	if not Steps.Need(r, "outOfFight") then return false end
+	for key, value in pairs({ plateNameStyle = true, handleNames = true, handlePlates = true, nameAlwaysFriends = true,
+		followFriendlyNames = false, followFriendlyPlates = false, plateWithinFriendly = 0, nameTheme = "game" }) do r:Set(key, value) end
+	for _, row in ipairs({ "all", "GroupMembers", "RecentAllies", "Target" }) do
+		for _, setting in ipairs({ "Colour", "Friends" }) do r:Set(ns.NameLookKey(row, setting), nil) end
+	end
+	r:Set(ns.NameLookKey("Friends", "Friends"), nil)
+	r:Set(ns.NameLookKey("Friends", "Colour"), "one")
+	for i, part in ipairs({ "R", "G", "B" }) do r:Set(ns.NameLookKey("Friends", "Colour" .. part), PINK[i]) end
+	ns.NameRowsChanged()
+	ns.RefreshPlateNameStyle()
+	return Steps.Cine(r, true)
+end
+local function Ready(r) return Dress(r) and Steps.Need(r, "friendsNearFar") end
+local function CountColors(r, label)
+	local pink, ally, other, none = 0, 0, 0, 0
+	local list = FriendNames()
+	for _, each in ipairs(list) do
+		if not each.ours then
+			none = none + 1
+		else
+			local ok, a, b, c = pcall(each.ours.GetTextColor, each.ours)
+			local rgb = ok and Rgb(a, b, c) or "error"
+			if rgb == "1.000,0.000,1.000" then pink = pink + 1
+			elseif each.ally then ally = ally + 1
+			else
+				other = other + 1
+				r:Log(("%s: another color %s, row %s, group %s, %s yd"):format(label, rgb, tostring(each.row), tostring(each.group),
+					each.yards and math.floor(each.yards) or "?"))
+			end
+		end
+	end
+	r:Log(("%s: %d friendly players' plates (%d plates in all): %d pink, %d recent allies in their own, %d another color, %d with no name of ours; %s %s, UnitNameFriendlyPlayerName %s")
+		:format(label, #list, #(C_NamePlate.GetNamePlates() or {}), pink, ally, other, none, REACH, tostring(GetCVar(REACH)),
+			tostring(GetCVar("UnitNameFriendlyPlayerName"))))
+	return pink, other
+end
+local function Sizes(r, label, own)
+	local near, far = {}, {}
+	for _, each in ipairs(FriendNames()) do
+		local text = own and each.ours or not own and each.game or nil
+		local px = text and LetterPx(text)
+		if px then table.insert(each.far and far or near, px) end
+	end
+	table.sort(near)
+	table.sort(far)
+	local a, b = near[math.ceil(#near / 2)], far[math.ceil(#far / 2)]
+	r:Log(("%s: near %d names, %.1f to %.1f px, middle %.1f; far %d names, %.1f to %.1f px, middle %.1f"):format(label, #near,
+		near[1] or 0, near[#near] or 0, a or 0, #far, far[1] or 0, far[#far] or 0, b or 0))
+	return a, b
+end
+ns.TestKit.Define({
+	name = "playernames",
+	key = "playerNamesTest",
+	title = "Players' names: color and size",
+	about = "which players keep the game's names in CineMode, and what Far names and Name Style off do to sizes",
+	needs = "WoW Forever, out of combat; its last step a busy city street with players near and far (skip it elsewhere)",
+	cineMode = true,
+	gamepad = false,
+	cvars = { REACH, "nameplateShowFriendlyPlayers", "UnitNameFriendlyPlayerName", "nameplateMinScale", "nameplateMaxScale" },
+	files = { "Plates/NameRowLook.lua", "Plates/PlateParts.lua" },
+	putBack = function(extra)
+		if extra.reachWas and not InCombatLockdown() then SetCVar(REACH, extra.reachWas) end
+		ns.NameRowsChanged()
+		ns.RefreshPlateNameStyle()
+		return REACH .. " back at " .. tostring(GetCVar(REACH))
+	end,
+	steps = {
+		{ key = "colors", title = "Friendly players in magenta", proven = "playernames q2a54: 39 of 39 in the picked color", gameOnly = "needs real players' nameplates", run = function(r)
+			if not Ready(r) then return r:Skip("no crowd to read") end
+			local pink, other = CountColors(r, "colors")
+			r:Verdict(pink > 0 and other == 0, ("%d players' names of ours in the picked color, %d in another"):format(pink, other))
+			r:Shot("players: magenta is ours, any other color is the game's own name or a recent ally")
+		end },
+		{ key = "reach", title = "nameplates as far as they go", proven = "playernames q2a54: 40 plates at 60 and at 100 yards", gameOnly = "needs real players' nameplates", run = function(r)
+			if not Ready(r) then return r:Skip("no crowd to read") end
+			local reachWas = GetCVar(REACH)
+			r:Keep("reachWas", reachWas)
+			local before = CountColors(r, "reach before")
+			SetCVar(REACH, "100")
+			r:Sleep(3)
+			local after, other = CountColors(r, "reach 100")
+			r:Verdict(GetCVar(REACH) == "100" and other == 0, ("%d names in the picked color before, %d at 100 yards, %d in another"):format(before, after, other))
+			r:Shot("the same with players' nameplates at 100 yards")
+			SetCVar(REACH, reachWas)
+			r:Sleep(2)
+		end },
+		{ key = "sizes", title = "near and far sizes", proven = "playernames q2a54: 20 and 14 px at 67%, 20 and 20 at 100%", gameOnly = "needs real players' nameplates", run = function(r)
+			if not Ready(r) then return r:Skip("no crowd to read") end
+			for _, key in ipairs({ "plateNameSizeBy", "plateNameFarSize", "plateNameCloseSize" }) do r:Set(key, nil) end
+			local got = {}
+			for _, step in ipairs({ 0.67, 1 }) do
+				r:Set("plateNameFarStep", step)
+				ns.plates.FarStepChanged()
+				ns.RefreshPlateNameStyle()
+				r:Sleep(3)
+				local label = ("Far names %d%%"):format(step * 100 + 0.5)
+				got[step] = { Sizes(r, label, true) }
+				r:Shot(label .. ", names one size")
+			end
+			local a, b = got[1][1], got[1][2]
+			r:Verdict(a and b and math.abs(a - b) <= 1.5, ("Far names 100%%: near %.1f px, far %.1f px, the same"):format(a or 0, b or 0))
+			r:Set("plateNameStyle", false)
+			ns.plates.FarStepChanged()
+			ns.RefreshPlateNameStyle()
+			r:Sleep(3)
+			Sizes(r, "Name Style off, the game's text on plates", false)
+			r:Log(("Name Style off: nameplateMinScale %s, nameplateMaxScale %s"):format(tostring(GetCVar("nameplateMinScale")), tostring(GetCVar("nameplateMaxScale"))))
+			r:Shot("Name Style off: the game's text, sizes by distance")
+		end },
+		-- (Hide Blizzard's player names, 2026-12-28: only names of ours on friendly players in CineMode, the game's back
+		-- with CineMode off or the switch off. Its hold in every state: Tools/offline/nevernamesmatrix.lua.
+		-- Anywhere, no players needed: run qf0d9 waited for a crowd in Elwynn and was stopped with nothing checked.)
+		{ key = "hide", title = "Hide Blizzard's player names, anywhere",
+			proven = "playernames qf6d4: 1, 0 with the switch on, 1 with CineMode off, back to 1 with it off; the switch in view, over nothing", run = function(r)
+			r:Set("hidePlayerHeadNames", false)
+			if not Dress(r) then return end
+			local HEADS = "UnitNameFriendlyPlayerName"
+			local function Heads(want, words)
+				r:Sleep(3)
+				r:Verdict(GetCVar(HEADS) == want, ("%s: the game's friendly player names are %s, wanted %s"):format(words, tostring(GetCVar(HEADS)), want))
+			end
+			local function Page()
+				ns.OpenOptions("Nameplates")
+				r:Sleep(1.2)
+				local P = ns.showPages.Nameplates
+				if not r:Verdict(ns.PageOnScreen("Nameplates") and P.canvas:GetEffectiveAlpha() > 0.9, "the page is on screen") then return nil end
+				local before = ns.findSettledAt
+				ns.FindSetting("hidePlayerHeadNames") -- (the player's way there: + More opens, scrolled to it; up to 3 s)
+				for _ = 1, 50 do
+					if ns.findSettledAt ~= before then break end
+					r:Sleep(0.1)
+				end
+				r:Sleep(0.3)
+				local switch = P.controls.hidePlayerHeadNames
+				if not r:Verdict(switch ~= nil and switch:IsVisible(), "/cine find hidePlayerHeadNames: + More open, the switch there") then return nil end
+				local scroll, middle = P.content:GetParent(), Steps.Num(select(2, switch:GetCenter()))
+				if not ns.noRealLayout and scroll and scroll.GetBottom and middle then
+					local low, high = Steps.Num(scroll:GetBottom()) or 0, Steps.Num(scroll:GetTop()) or 0
+					-- (Offline the page's contents stay put as it scrolls: what they haven't moved is added.)
+					middle = middle + (Steps.Num(scroll:GetVerticalScroll()) or 0) - ((Steps.Num(P.content:GetTop()) or high) - high)
+					r:Verdict(middle > low and middle < high, ("and scrolled into view: at %.0f, the page from %.0f to %.0f, scrolled %.0f of %.0f")
+						:format(middle, low, high, Steps.Num(scroll:GetVerticalScroll()) or -1, Steps.Num(scroll:GetVerticalScrollRange()) or -1))
+				end
+				return P, switch
+			end
+			Heads("1", "switch off")
+			local _, switch = Page()
+			if not switch then return end
+			local over = r:Overlaps(switch, ns.showPages.Nameplates.content)
+			r:Verdict(#over == 0, "the switch covers nothing" .. (#over > 0 and ": " .. table.concat(over, ", ") or ""))
+			switch:Click()
+			r:Verdict(ns.db.hidePlayerHeadNames == true, "a click turns it on")
+			r:Shot("+ More, the switch on", { behind = SettingsPanel })
+			ns.TestKit.CloseSettings()
+			Heads("0", "switch on")
+			if not Steps.Cine(r, false) then return end
+			Heads("1", "CineMode off, switch on")
+			if not Steps.Cine(r, true) then return end
+			Heads("0", "CineMode on again")
+			local _, again = Page()
+			if not again then return end
+			again:Click()
+			r:Verdict(not ns.db.hidePlayerHeadNames, "a click turns it off")
+			ns.TestKit.CloseSettings()
+			Heads("1", "switch off again")
+		end },
+		{ key = "street", title = "Hide Blizzard's player names, in a crowd", gameOnly = "needs real players' nameplates",
+			proven = "playernames qf6d4: 31 names of ours before and with it on, no blue name in the shot", run = function(r)
+			r:Set("hidePlayerHeadNames", false)
+			if not Ready(r) then return r:Skip("no crowd to read") end
+			local before = CountColors(r, "switch off")
+			r:Shot("switch off: magenta is ours, blue the game's")
+			r:Set("hidePlayerHeadNames", true)
+			r:Sleep(3)
+			local after, other = CountColors(r, "switch on")
+			r:Verdict(GetCVar("UnitNameFriendlyPlayerName") == "0", "the game's friendly player names are off")
+			r:Verdict(after >= before * 0.7 and other == 0, ("names of ours still up: %d, %d before, %d in another color"):format(after, before, other))
+			r:Shot("switch on: no blue names, magenta ones stay")
+		end },
+	},
+})

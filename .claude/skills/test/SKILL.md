@@ -313,7 +313,10 @@ through the real kit, with the player's saved settings and a pretend clock.
 `testqueue.py add` runs it by itself and **refuses the run on an offline FAIL
 or Lua error**: fix the test or the code. Only when the game alone can show
 it: `gameOnly = "why"` on the step (for good), or `--game-only "<step>: why"`
-on the add (this run). A check let through that then passes in the game is
+on the add (this run). **Try the step without `gameOnly` first**, and put what
+needs the world (a crowd, a fight) in its own last step: marked out of habit,
+it cost two runs (qf0d9, q51d1, 2026-12-28), and the step then played 14
+checks offline. A check let through that then passes in the game is
 learned and not asked about again (`rehearse.py --limits`). It can't see
 secret values, protected calls, real text or the camera, and another addon's
 test isn't tried. `--no-tryout "why"` is for a broken stand-in only.

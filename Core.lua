@@ -1550,6 +1550,9 @@ DEFAULTS.plateStyleHeight = 1
 -- head names flash as units cross the screen's edge, Forever. The features
 -- work without them, just for those in view. User's call, 2026-11-20.)
 DEFAULTS.plateOffscreen = "never"
+-- Hide Blizzard's player names (Nameplates & Names, More; a player's report, 2026-12-28): in CineMode a friendly player
+-- without a nameplate (past its range, or past the game's ~40) shows no name, not the game's blue one. Effects.lua.
+DEFAULTS.hidePlayerHeadNames = false
 for _, kind in ipairs({ "aggro", "focus", "mouseover", "softtarget", "others", "npc", "elite", "npcs", "players", "minions",
 	"all" }) do
 	DEFAULTS[kind .. "MarkAlpha"] = 1

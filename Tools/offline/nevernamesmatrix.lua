@@ -43,12 +43,14 @@ dofile("Tools/offline/matrix.lua").Run({
 		{ "cine", { "on", "off" } },
 		{ "place", { "world", "BGs", "Instances" } },
 		{ "fight", { "no", "yes" } },
+		{ "hide", { "no", "yes" } }, -- (Hide Blizzard's player names, 2026-12-28)
 	},
 	cell = function(c)
 		now = now + 10
 		held = {}
 		fight, place = c.fight == "yes", c.place ~= "world" and c.place or nil
 		db.handlePlates = c.page == "on"
+		db.hidePlayerHeadNames = c.hide == "yes"
 		Row("name", c.kind, c.names)
 		Row("plate", c.kind, c.plates)
 		if ns.BumpSettings then ns.BumpSettings() end
@@ -57,6 +59,8 @@ dofile("Tools/offline/matrix.lua").Run({
 	end,
 	expect = function(c)
 		if c.cine == "off" then return "left" end
+		-- (Friendly players' go wherever CineMode has their plates; in dungeons and raids, where it can't, they stay.)
+		if c.hide == "yes" and c.kind == "Friends" and c.place ~= "Instances" then return "off" end
 		if c.names == "always" or (c.names == "fights" and c.fight == "yes") then return "left" end
 		-- (Hidden: off, but where their plates are up and the names past plate range stay with them: every kind but
 		-- enemy players, and theirs too in dungeons and raids, where nothing holds the names on the plates.)

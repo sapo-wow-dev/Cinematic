@@ -878,7 +878,10 @@ function ns.UpdateCVars(cinematic, fightStarting)
 		-- them (an innkeeper 60 yards off, 2026-11-18). Only in dungeons and
 		-- raids, plates locked, do the rows keep them up. (Past the 40 plates up
 		-- at once in a city crowd, a vendor close by has no name: the user's call.)
-		local forcedOff = set.key == "InteractiveNPCs" and ns.PageOn("handleNames") and ns.PlatesForcedHere(cinematic)
+		-- (Friendly players' likewise with Hide Blizzard's player names on: only the names on plates, which Name
+		-- Style can color and size. Not with the row's tab off.)
+		local forcedOff = (set.key == "InteractiveNPCs" or set.key == "Friends" and ns.db.hidePlayerHeadNames
+			and not ns.NameTabOff("Friends")) and ns.PageOn("handleNames") and ns.PlatesForcedHere(cinematic)
 		-- (Nor with its row's tab off: the game's own names. Audit 2026-11-25)
 		local want
 		if set.key == "EnemiesForAll" then

@@ -2168,6 +2168,10 @@ local OVERLAP_KINDS = { Button = true, CheckButton = true, Slider = true, EditBo
 function Run:Overlaps(frame, root, also)
 	local hits = {}
 	if not (frame and root and frame.GetLeft) then return { "nothing to check" } end
+	-- (Asked before the offline way out below: a label's words given for its frame passed offline and threw in game, q51d1.)
+	for _, extra in ipairs(also or {}) do
+		if type(extra) ~= "table" then error("r:Overlaps: also takes frames and font strings, not " .. type(extra), 2) end
+	end
 	-- (Offline stand-ins place every frame alike: no layout to judge there.)
 	if ns.noRealLayout then
 		Say(self, "  overlaps: no real layout here (offline), not judged")

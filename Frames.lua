@@ -1108,7 +1108,7 @@ do
 	Tab(P .. "Parts", plates, "")
 	Tab(P .. "Target", plates, "")
 	Tab(P .. "Names", names, "followEnemyNames")
-	Tab(P .. "NamesPlayers", names, "followFriendlyNames")
+	Tab(P .. "NamesPlayers", names, "followFriendlyNames hidePlayerHeadNames")
 	Tab(P .. "NamesService", names, "followFriendlyNPCNames nameServiceFarDim nameServiceShow")
 	Tab(P .. "NamesService", names, SERVICES, "nameService")
 	Tab(P .. "NamesExtras", names, "")

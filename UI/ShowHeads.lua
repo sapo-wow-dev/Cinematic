@@ -899,6 +899,13 @@ local function Build(P, page)
 		end })
 		line.dot:Hide()
 	end
+	if GetCVar("UnitNameFriendlyPlayerName") ~= nil then
+		local line = more:Line(L["Hide Blizzard's player names"], { dot = true, switch = { key = "hidePlayerHeadNames",
+			tip = L["In CineMode, friendly players without a nameplate show no name. The game only gives out about 40 nameplates at once."] } })
+		line.switch:ClearAllPoints()
+		line.switch:SetPoint("RIGHT", -14, 0)
+		line.dot:Hide()
+	end
 	-- (The game's own, all of them: a gold frame.)
 	local game = P.Card({ bare = true, gap = 10, when = function() return P.moreOpen and true or false end })
 	ns.CardBox(game.frame, { 0.1, 0.086, 0.03 }, { 0.42, 0.35, 0.12, 1 }, 10)
