@@ -2318,6 +2318,7 @@ ns.TestKit.Define({
 					tostring(on), tostring(ns.db.editModeLayout), tostring(active), tostring(ns.ActiveProfile()),
 					tostring(ns.ReloadReasons())))
 				r:Verdict(on == (was == (i == 2)), ("click %d: the switch turned %s"):format(i, on and "on" or "off"))
+				r:Verdict(row.button:IsVisible() == on, ("click %d: Regenerate %s"):format(i, on and "beside it" or "gone"))
 				-- (Made this session, ours is switched to after the reload its box asks for.)
 				if not ns.noRealLayout then
 					r:Verdict((active == ns.LAYOUT_NAME) == on or (on and ns.chardb.layoutPending ~= nil),

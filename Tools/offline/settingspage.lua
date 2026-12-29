@@ -297,7 +297,15 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		layout.switch:Click()
 		Check(On() and ns.db.editModeLayout == ns.LAYOUT_NAME, "on: our layout", ns.db.editModeLayout)
 		local onHere = Now()
+		-- (Regenerate: there only while it's on, makes ours again, changes no setting.)
+		local realMake, made = ns.RegenerateLayout, nil
+		ns.RegenerateLayout = function(name) made = name return true end
+		Check(layout.button and layout.button:IsShown(), "on: Regenerate beside it")
+		layout.button:Click()
+		ns.RegenerateLayout = realMake
+		Check(made == ns.LAYOUT_NAME and Differ(onHere, Now()) == nil, "Regenerate: our layout, no setting changed", made)
 		layout.switch:Click()
+		Check(not layout.button:IsShown(), "off: no Regenerate")
 		Check(not On() and ns.db.editModeLayout ~= ns.LAYOUT_NAME, "off: yours", ns.db.editModeLayout)
 		local offHere = Now()
 		Check(Differ(onHere, offHere) ~= nil, "on and off differ")

@@ -12376,7 +12376,6 @@ L["Why Is It Hidden?"] = "Почему это скрыто?"
 
 -- Options.lua
 L["Search this page, add it to your favorites, or reset it."] = "Поиск на странице, добавить ее в избранное или сбросить."
-L["Regenerate layout"] = "Создать макет заново"
 L["Move Better Blizz Plates' quest icons"] = "Сдвигать значки заданий Better Blizz Plates"
 L["Moves its quest icons beside the name when only the name shows."] = "Ставит значки заданий рядом с именем, когда видно только имя."
 L["Within melee"] = "В ближнем бою"

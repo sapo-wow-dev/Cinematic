@@ -7465,20 +7465,8 @@ function PageMakers.CreateRevealPanel()
 		moreTip = L["Reset this page's settings, or all of Cinematic."],
 		more = function()
 			-- (ADDON in capitals, the user 2026-12-10.)
-			local list = { { L["Reset ADDON"], function() ns.ShowResetPopup() end, red = true } }
-			-- (Our Edit Mode layout made again from the code, undoing changes to it, while there's one: the Customize
-			-- panel's Regenerate till 2026-12-26. Edit Mode then back on the profile's layout if this isn't it.)
-			local layout = ns.LAYOUT_NAME
-			if ns.LayoutMakeable and ns.LayoutMakeable(layout) and ns.LayoutState(layout) then
-				table.insert(list, 1, { L["Regenerate layout"], function()
-					if not ns.RegenerateLayout(layout) then return end
-					if (ns.db.editModeLayout or "") ~= layout then
-						ns.chardb.layoutPending = nil
-						ns.ApplyProfileLayout()
-					end
-				end })
-			end
-			return list
+			-- (Regenerate layout: on the Settings tab's Cinematic layout line since 2026-12-29.)
+			return { { L["Reset ADDON"], function() ns.ShowResetPopup() end, red = true } }
 		end })
 	-- (The CineMode block left of the search box, always open here. The Reset
 	-- addon button made, never shown: its click is the menu's.)

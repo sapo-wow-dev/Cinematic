@@ -12244,7 +12244,6 @@ L["Why Is It Hidden?"] = "Por que está oculto?"
 
 -- Options.lua
 L["Search this page, add it to your favorites, or reset it."] = "Busque nesta página, adicione-a aos favoritos, ou redefina-a."
-L["Regenerate layout"] = "Refazer layout"
 L["Move Better Blizz Plates' quest icons"] = "Mover ícones do Better Blizz Plates"
 L["Moves its quest icons beside the name when only the name shows."] = "Move os ícones de missão dele para o lado do nome quando só o nome aparece."
 L["Within melee"] = "No corpo a corpo"

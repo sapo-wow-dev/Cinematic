@@ -265,7 +265,23 @@ local function MakeHome(view, page, kit, Go)
 	local cine = ns.CineLayoutSwitch
 	if cine and cine.Has() then
 		local tip = L["Bars centered, menus in a corner, and no buffs or minimap in fights."]
-		layout = card:Line(L["Cinematic layout"], { switch = { get = cine.On, set = cine.Set, tip = tip } })
+		-- (Regenerate beside it while it's on: our Edit Mode layout made again from the code. In the "..." menu till
+		-- 2026-12-29.)
+		layout = card:Line(L["Cinematic layout"], { switch = { get = cine.On, set = cine.Set, tip = tip }, button = function(row)
+			local button = ns.PanelButton(row)
+			button:SetText(L["Regenerate"])
+			button:SetSize(math.max(96, math.ceil(button:GetFontString():GetStringWidth()) + 24), 22)
+			button:SetPoint("RIGHT", row, "RIGHT", -82, 0)
+			button:SetScript("OnClick", function()
+				-- (On with the older Shoulder Cam layout too: Edit Mode then back on that one.)
+				if not ns.RegenerateLayout(ns.LAYOUT_NAME) or ns.db.editModeLayout == ns.LAYOUT_NAME then return end
+				ns.chardb.layoutPending = nil
+				ns.ApplyProfileLayout()
+			end)
+			kit.Tooltip(button, L["Rebuilds this layout, undoing your Edit Mode changes to it."])
+			button.Wanted = cine.On
+			return button
+		end })
 		layout.tip = tip
 	end
 	local fading = card:Line(L["Fading"], { opens = true, picks = { get = Speed,

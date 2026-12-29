@@ -12375,7 +12375,6 @@ L["Why Is It Hidden?"] = "為什麼隱藏了？"
 
 -- Options.lua
 L["Search this page, add it to your favorites, or reset it."] = "搜尋此頁面、將它加入最愛，或重置它。"
-L["Regenerate layout"] = "重新產生版面配置"
 L["Move Better Blizz Plates' quest icons"] = "移動 Better Blizz Plates 的任務圖示"
 L["Moves its quest icons beside the name when only the name shows."] = "只顯示名稱時，將其任務圖示移到名稱旁邊。"
 L["Within melee"] = "近戰範圍內"

@@ -12680,7 +12680,6 @@ L["Why Is It Hidden?"] = "¿Por Qué Está Oculto?"
 
 -- Options.lua
 L["Search this page, add it to your favorites, or reset it."] = "Busca en esta página, añádela a tus favoritos o restablécela."
-L["Regenerate layout"] = "Regenerar disposición"
 L["In the camera modes, the minimap and objective tracker hover times and the buff and chat pop-up times use their short defaults, so the view clears quickly."] = "En los modos de cámara, los tiempos al pasar el ratón del minimapa y el seguimiento de misiones y los de aparición de beneficios y chat usan sus valores cortos, para que la vista se despeje rápido."
 L["Move Better Blizz Plates' quest icons"] = "Mover los iconos de misión de Better Blizz Plates"
 L["Moves its quest icons beside the name when only the name shows."] = "Mueve sus iconos de misión junto al nombre cuando solo se muestra el nombre."
