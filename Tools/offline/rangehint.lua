@@ -187,7 +187,7 @@ ns.RangeHintPickSpell("auto")
 
 -- The dropdown's list: Auto first, then the attacks by range.
 local choices = ns.RangeHintChoices()
-Check(choices[1].value == "page" and choices[1].text:find("Frostbolt"), "a place's list: the page's (Frostbolt) first")
+Check(choices[1].value == "talents", "a place's list: Auto first")
 Check(ns.RangeHintChoices("page")[1].value == "talents", "the page's own: Auto first")
 ns.RangeHintPickSpell("page")
 choices = ns.RangeHintChoices()

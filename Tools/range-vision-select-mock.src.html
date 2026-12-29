@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Range Vision page mock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:14px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+button{font:inherit;color:inherit}
+.bar{display:flex;gap:6px;margin-bottom:10px;align-items:center;color:#8a8a90;font-size:12px}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;cursor:pointer}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px;font-size:13px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0;font-size:13px}
+.tree div{height:22px;line-height:22px;padding-left:26px}.tree .t{color:#ffd100;padding-left:14px}
+.tree .sel{background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000)}
+.main{position:absolute;left:236px;top:44px;width:665px;bottom:46px;overflow:hidden auto;padding-left:8px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.crumb{display:flex;align-items:center;gap:9px;height:38px;color:#ffd100;border-bottom:1px solid #5a4c2a;margin:0 14px 12px 0;font-size:13px}
+.crumb b{font-weight:400;color:#fff}.crumb i{color:#777;font-style:normal}
+.sw{width:36px;height:18px;border-radius:9px;background:#4a4a50;border:1px solid #6c6c73;position:relative;flex:none;cursor:pointer;padding:0}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#c4c4c8}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.sw.mix{background:#5c5a3a;border-color:#8a8450}.sw.mix:after{left:10px}
+.pic{width:560px;height:152px;border-radius:12px;overflow:hidden;background:#161a1d;border:1px solid #ffffff14;margin-bottom:10px;touch-action:none;cursor:grab}
+.pic canvas{display:block}
+.head{display:flex;align-items:center;gap:10px;width:560px;height:28px;margin-bottom:10px}
+.head h1{font-size:18px;font-weight:400;color:#ffd100;margin:0}.sp{flex:1}
+.back{border:0;background:none;color:#ffd100;cursor:pointer;padding:0 8px 2px 2px;font-size:22px;line-height:20px}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:3px;margin-bottom:10px}
+.row{min-height:38px;display:flex;align-items:center;padding:0 12px;position:relative;gap:10px;width:100%;border:0;background:none;text-align:left}
+.card>.row+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.n{white-space:nowrap}.v{color:#c9c9cd}.v small{color:#8a8a90;margin-left:6px}
+.go{cursor:pointer;border-radius:7px}.go:hover{background:#ffffff0c}.ch{color:#ffd100;width:10px;text-align:center}
+.ic{width:24px;height:24px;border-radius:4px;display:block;flex:none}
+.adds{display:flex;flex-wrap:wrap;gap:6px;width:560px}.adds button{height:30px;padding:0 12px;border-radius:9px;background:#1c1c1f;border:1px solid #3d3d42;color:#bbb;cursor:pointer}.adds button:hover{color:#ffd100}
+/* the strip: All, then each icon with a tick of its own */
+.strip{display:flex;align-items:center;gap:8px;width:560px;height:46px;margin-bottom:10px}
+.all{height:40px;padding:0 14px;border-radius:9px;background:#1c1c1f;border:1px solid #3d3d42;color:#bbb;cursor:pointer}
+.pk{width:40px;height:40px;padding:3px;border-radius:9px;background:#1c1c1f;border:1px solid #3d3d42;cursor:pointer;position:relative}
+.pk .ic{width:32px;height:32px;opacity:.55}.all.on,.pk.on{border-color:#ffd100;color:#ffd100;background:#201d12}.pk.on .ic{opacity:1}
+.tk{position:absolute;right:-5px;top:-5px;width:16px;height:16px;border-radius:50%;background:#2a2a2e;border:1px solid #6c6c73;font:11px/14px Arial;text-align:center;color:#0000}
+.pk.on .tk{background:#ffd100;border-color:#ffd100;color:#1a1a1b}.tk:hover{border-color:#fff}
+.who{color:#ffd100;margin-left:4px}.txt{background:none;border:0;color:#8a8a90;cursor:pointer;padding:4px}.txt:hover{color:#fff}
+.seg{display:flex;width:560px;height:32px;background:#111112;border:1px solid #3d3d42;border-radius:9px;padding:2px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:none;border-radius:7px;color:#9a9aa0;cursor:pointer}.seg .on{background:#35301c;color:#ffd100}
+.seg.s{width:auto;height:28px;margin:0}.seg.s button{padding:0 14px;font-size:13px}
+.tiles{display:flex;gap:6px;padding:9px 9px 6px}
+.tile{flex:1;min-width:0;border:1px solid #0000;background:#141416;border-radius:8px;padding:5px 0 4px;cursor:pointer;color:#9a9aa0;font-size:10.5px;text-align:center;overflow:hidden}
+.tile canvas{display:block;margin:0 auto 3px}.tile.on{border-color:#ffd100;color:#ffd100;background:#201d12}.tile:disabled{opacity:.3;cursor:default}
+.sl{width:190px;height:20px;position:relative;cursor:pointer;flex:none;touch-action:none}
+.sl:before{content:"";position:absolute;left:0;right:0;top:8px;height:4px;border-radius:2px;background:#38383c}
+.sl i{position:absolute;top:8px;height:4px;border-radius:2px;background:#c99700}.sl u{position:absolute;top:3px;width:8px;height:14px;margin-left:-4px;border-radius:2px;background:#d8d8d8}
+.sl s{position:absolute;top:5px;width:1px;height:10px;background:#fff6}.sl.mix i{display:none}.sl.mix u{background:#77777c}
+.val{width:64px;text-align:right;color:#e6e6e8}
+.px{display:flex;align-items:center;height:28px;border:1px solid #4a4a50;border-radius:7px;background:#101011;overflow:hidden}
+.px button{width:26px;height:28px;border:0;background:#26262a;color:#ffd100;cursor:pointer}.px button:hover{background:#35301c}
+.px input{width:52px;background:none;border:0;color:#fff;font:inherit;text-align:right;outline:0;padding:0}.px span{color:#8a8a90;padding:0 8px 0 4px}
+select{background:#101011;border:1px solid #4a4230;border-radius:7px;color:#fff;font:inherit;height:28px;padding:0 8px;width:264px}
+.tg{display:flex;gap:6px}.tg button{height:28px;padding:0 11px;border-radius:8px;border:1px solid #3d3d42;background:#141416;color:#9a9aa0;cursor:pointer;font-size:13px}.tg .on{color:#ffd100;border-color:#8a7420;background:#201d12}.tg .mix{border-style:dashed;border-color:#8a7420;color:#cfc9b8}
+.dot{width:20px;height:20px;border-radius:50%;border:0;outline:1px solid #555;cursor:pointer;padding:0;margin-left:6px;vertical-align:middle}.dot.on{outline:2px solid #ffd100;outline-offset:1px}
+.show{display:flex;gap:3px;align-items:center}.show button{height:24px;width:78px;border:0;border-radius:4px;text-align:left;padding:0 8px;color:#ffffffb0;font-size:12px}.show .cb{width:16px;height:16px;background:#111;border:1px solid #777;padding:0;margin-right:8px;cursor:pointer}.cb.on:after{content:"";display:block;width:8px;height:8px;margin:3px;background:#ffd100}
+.off{opacity:.4;pointer-events:none}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,select:focus-visible,.sl:focus-visible{outline:2px solid #ffd100}
+input.dot::-webkit-color-swatch{opacity:0}
+</style></head><body>
+<div class="bar">Start with <button data-p="3">Three icons</button><button data-p="1">New player</button></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="t">Cinematic</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div class="sel">Visions</div><div>Style</div><div>Help &amp; Community</div></div>
+<div class="main"><div class="crumb">Cinematic <i>&gt;</i> Visions <i>&gt;</i> <b>Range Vision</b><button class="sw" id="page" aria-label="Range Vision"></button></div>
+<div id="all"><div class="pic" id="pic"><canvas id="cv"></canvas></div><div id="body"></div></div></div><div class="close">Close</div></div>
+<script>
+const ART=/*ART*/{};
+ART.Auto=ART.Frostbolt;const IMG={};for(const k in ART){IMG[k]=new Image();IMG[k].src=ART[k]}
+const $=i=>document.getElementById(i),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const SCR=[2560,1440]; // the player's screen, in pixels
+const SP={Auto:["Auto: Frostbolt",30],Frostbolt:["Frostbolt",30],FireBlast:["Fire Blast",20],Fireball:["Fireball",35],ArcaneBlast:["Arcane Blast",30],FrostNova:["Frost Nova",10],ConeOfCold:["Cone of Cold",10]};
+const STEPS=[5,8,10,15,20,25,30,35,40,45],snap=v=>STEPS.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a);
+const PL={You:["Under you",["icon","distance","chevrons","dots","reticle","ripple","march","halo","cone"]],Plate:["Nameplate",["icon","distance","brackets","arrows","beacon","claws"]],Frame:["Target frame",["icon","distance","fade","pring"]],Edge:["Screen edge",["vignette","letterbox"]],Camera:["Camera",["breathe","lean"]],Click:["Click",["cring","tracer","bolt","lightning","beam"]],Self:["Self highlight",["circle","outline","sicon"]],Sound:["Sound",[]]};
+const LK={icon:"Icon",distance:"Distance",chevrons:"Chevrons",dots:"Dots",reticle:"Reticle",ripple:"Ripple",march:"March",halo:"Halo",cone:"Cone",brackets:"Brackets",arrows:"Arrows",beacon:"Beacon",claws:"Claws",fade:"Fade",pring:"Ring",vignette:"Vignette",letterbox:"Letterbox",breathe:"Breathe",lean:"Lean",cring:"Ring",tracer:"Tracer",bolt:"Bolt",lightning:"Lightning",beam:"Beam",circle:"Circle",outline:"Outline",sicon:"Icon"};
+const WHEN={always:"Always",out:"Out of range",in:"In range",arrive:"Coming into range",leave:"Going out of range",pressout:"An attack is too far",pressin:"An attack goes off"};
+const COL={Gold:"#ffd100",White:"#f0f0f0",Red:"#ff4632",Blue:"#5cb8ff",Mage:"#3fc7eb"};
+const it=(spell,o)=>({spell,look:"icon",when:"always",keep:1.5,always:true,size:100,border:"Color",back:"Panel",cd:true,red:true,flash:true,cout:"Gold",cin:"Blue",alpha:100,glow:0,round:false,tint:false,...o});
+const hue=c=>COL[c]||c;
+let S,view,tab,pick,deep,d=26,drag=null;
+function start(n){S={n,on:true,color:"Gold",yd:{},p:{}};
+ for(const k in PL)S.p[k]={on:k==="You",x:0,y:-144,side:"Above",close:true,into:"Soft bell",out:"Click",items:[it("Auto",{look:k==="You"&&n===1?"chevrons":PL[k][1][0]||"",when:n===1||!PL[k][1].includes("icon")?"out":"always"})]};
+ if(n===3){S.p.You.items=["Frostbolt","FireBlast","FrostNova"].map(s=>it(s));S.p.Plate.on=true;S.p.Plate.items=[it("Fireball"),it("FireBlast")]}
+ view=null;tab="Look";pick=new Set([0]);deep=false;draw()}
+const P=()=>S.p[view],yd=s=>S.yd[s]||SP[s][1],sel=()=>P().items.filter((_,i)=>pick.has(i));
+const val=k=>{const a=sel().map(i=>k==="range"?yd(i.spell):i[k]);return a.every(v=>v===a[0])?a[0]:undefined}; // undefined: they differ
+const put=(k,v)=>sel().forEach(i=>k==="range"?S.yd[i.spell]=v:i[k]=v);
+const im=s=>`<img class="ic" src="${ART[s]}" alt="">`;
+const row=(l,c)=>`<div class="row"><span class="n">${l}</span><span class="sp"></span>${c}</div>`;
+const sw=(v,a,l)=>`<button class="sw ${v===undefined?"mix":v?"on":""}" ${a} role="switch" aria-checked="${v===undefined?"mixed":!!v}" aria-label="${l}"></button>`;
+const drop=(l,k,o)=>{const v=val(k);return row(l,`<select data-k="${k}" aria-label="${l}">${v===undefined?`<option selected disabled>Mixed</option>`:""}${o.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${b}</option>`).join("")}</select>`)};
+const bar=(k,v,a,b,st,mid)=>{const p=v===undefined?50:(v-a)/(b-a)*100,z=mid?50:0;return `<div class="sl ${v===undefined?"mix":""}" tabindex="0" role="slider" aria-label="${k}" aria-valuenow="${v}" data-s="${k}" data-a="${a}" data-b="${b}" data-st="${st}">${mid?`<s style="left:50%"></s>`:""}<i style="left:${Math.min(z,p)}%;width:${Math.abs(p-z)}%"></i><u style="left:${p}%"></u></div>`};
+const slide=(l,k,a,b,st,u)=>{const v=val(k);return row(l,bar(k,v,a,b,st)+`<span class="val">${v===undefined?"Mixed":v+u}</span>`)};
+const seg=(l,k,o)=>{const v=val(k);return row(l,`<div class="seg s">${o.map(x=>`<button class="${x===v?"on":""}" data-set="${k}" data-v="${x}">${x}</button>`).join("")}</div>`)};
+const dots=(l,k)=>{const v=val(k);return row(l,`<span>${Object.keys(COL).map(c=>`<button class="dot ${c===v?"on":""}" style="background:${COL[c]}" data-set="${k}" data-v="${c}" aria-label="${l}: ${c}"></button>`).join("")}<input type="color" class="dot ${v&&!COL[v]?"on":""}" style="appearance:none;background:conic-gradient(#f44,#fd0,#4c4,#4bf,#a5f,#f44)" data-ck="${k}" aria-label="${l}: any color"></span>`)};
+const px=(l,k,h)=>row(l,bar(k,P()[k],-h,h,1,true)+`<div class="px"><button data-step="${k}" data-by="-1" aria-label="${l}: 1 pixel less">\u2212</button><input data-px="${k}" value="${P()[k]}" inputmode="numeric" aria-label="${l}, pixels"><span>px</span><button data-step="${k}" data-by="1" aria-label="${l}: 1 pixel more">+</button></div>`);
+const showIn=()=>row("Show in",`<span class="show"><button class="cb ${val("always")?"on":""}" data-flip="always" aria-label="Always"></button><button style="background:#4a2020">Combat</button><button style="background:#4a3a1c">Target</button><button style="background:#20364a">Location</button></span>`);
+function draw(){
+ document.querySelectorAll("[data-p]").forEach(b=>b.classList.toggle("on",+b.dataset.p===S.n));
+ $("page").classList.toggle("on",S.on);$("all").className=S.on?"":"off";let b="";
+ if(!view){const on=Object.keys(PL).filter(k=>S.p[k].on),off=Object.keys(PL).filter(k=>!S.p[k].on);
+  b=(on.length?`<div class="card">${on.map(k=>{const p=S.p[k],many=p.items[0].look==="icon";return `<div class="row go" data-go="${k}" tabindex="0"><span class="n">${PL[k][0]}</span><span class="sp"></span>${many?p.items.map(i=>im(i.spell)).join(""):`<span class="v">${LK[p.items[0].look]||p.into}</span>`}<span class="ch">\u203a</span></div>`}).join("")}</div>`:"")+
+  `<div class="adds">${off.map(k=>`<button data-add="${k}">+ ${PL[k][0]}</button>`).join("")}</div>`}
+ else{const p=P(),row_=tab==="Position"&&PL[view][1].includes("icon"),looks=PL[view][1],many=looks.includes("icon"),one=pick.size===1,all=pick.size===p.items.length,first=sel()[0],look=val("look");
+  b=`<div class="head"><button class="back" data-back aria-label="Back">\u2039</button><h1>${PL[view][0]}</h1><span class="sp"></span>${sw(p.on,`data-on="${view}"`,PL[view][0])}</div>`;
+  if(view==="Sound")b+=`<div class="card">${row("Coming in",`<select><option>Soft bell</option></select>`)}${row("Going out",`<select><option>Click</option></select>`)}${drop("Spell","spell",Object.keys(SP).map(s=>[s,SP[s][0]]))}${slide("Range","range",5,45,5," yd")}</div>`;
+  else{
+   if(many)b+=`<div class="strip">${p.items.length>1?`<button class="all ${all||row_?"on":""}" data-all>All</button>`:""}${p.items.map((i,n)=>`<button class="pk ${pick.has(n)||row_?"on":""}" data-pk="${n}" aria-pressed="${pick.has(n)}" aria-label="${SP[i.spell][0]}">${im(i.spell)}${p.items.length>1&&!row_?`<span class="tk" data-tk="${n}" title="Add to the pick">\u2713</span>`:""}</button>`).join("")}${p.items.length<6?`<button class="all" data-new aria-label="Add an icon">+</button>`:""}<span class="who">${row_?"":one?SP[first.spell][0]:pick.size+" icons"}</span><span class="sp"></span>${p.items.length>pick.size&&!row_?`<button class="txt" data-del>Remove</button>`:""}</div>`;
+   const tabs=many?["Look","Spell","Position"]:["Look","Spell"];if(!tabs.includes(tab))tab="Look";
+   b+=`<div class="seg">${tabs.map(t=>`<button class="${t===tab?"on":""}" data-tab="${t}">${t}</button>`).join("")}</div><div class="card">`;
+   if(tab==="Look"){
+    if(deep)b+=`<button class="row go" data-deep><span class="ch">\u2039</span><span class="n" style="color:#ffd100">Fine tuning</span></button>`+slide("Opacity","alpha",10,100,5,"%")+slide("Glow","glow",0,100,5,"%")+row("Round",sw(val("round"),'data-flip="round"',"Round"))+row("Tint the icon",sw(val("tint"),'data-flip="tint"',"Tint the icon"));
+    else{b+=`<div class="tiles">${looks.map(l=>`<button class="tile ${l===look?"on":""}" data-look="${l}" ${l!=="icon"&&(!one||p.items.some((x,n)=>!pick.has(n)&&x.look===l))?"disabled":""}><canvas width="88" height="60" style="width:44px;height:30px" data-l="${l}"></canvas>${LK[l]}</button>`).join("")}</div>`;
+     if(!["breathe","lean","fade"].includes(look))b+=slide("Size","size",50,300,5,"%");
+     if(look==="icon")b+=seg("Border","border",["None","Thin","Color"])+seg("Background","back",["None","Panel","Shadow"])+row("Shows",`<span class="tg">${[["cd","Cooldown"],["red","Red when far"],["flash","Flash in range"]].map(([k,t])=>{const v=val(k);return `<button class="${v===undefined?"mix":v?"on":""}" data-flip="${k}" aria-pressed="${v===undefined?"mixed":v}">${t}</button>`}).join("")}</span>`)+`<button class="row go" data-deep><span class="n">Fine tuning</span><span class="sp"></span><span class="ch">\u203a</span></button>`;
+     else if(look&&!["breathe","lean","fade"].includes(look))b+=dots("Out of range","cout")+dots("In range","cin")}}
+   if(tab==="Spell")b+=drop("Spell","spell",Object.keys(SP).map(s=>[s,SP[s][0]]))+slide("Range","range",5,45,5," yd")+drop("When","when",Object.entries(WHEN))+slide("Show for at least","keep",0,5,.5," sec")+showIn();
+   if(tab==="Position"){if(view!=="You")b+=row("Side",`<div class="seg s">${["Above","Below","Left","Right"].map(x=>`<button class="${p.side===x?"on":""}" data-side="${x}">${x}</button>`).join("")}</div>`);
+    b+=view==="You"?px("Left / right","x",SCR[0]/2)+px("Up / down","y",SCR[1]/2):px("Left / right","ox",100)+px("Up / down","oy",100);
+    if(p.items.length>1)b+=row("Close the gaps",sw(p.close,"data-close","Close the gaps"));
+    if(view==="You")b+=`<div class="row"><button class="txt" data-center style="color:#ffd100;padding-left:0">Center</button><span class="sp"></span><button class="txt" data-reset>Reset</button></div>`}
+   b+=`</div>`}}
+ $("body").innerHTML=b;document.querySelectorAll("canvas[data-l]").forEach(tile);paint()}
+/* pictures */
+const G={chevrons:"chevron_normal_core",dots:"dot_normal_core",reticle:"reticlehook_normal_core",ripple:"wave_normal_core",march:"double_normal_core",halo:"ring_normal_core",brackets:"corner_normal_core",arrows:"arrow_normal_core",beacon:"ring_glow",pring:"portraitring_normal_core",fade:"portraitdash_normal_core",cring:"ring_normal_core",tracer:"lineglow",bolt:"lineglow",lightning:"lineglow",beam:"lineglow",circle:"ring_normal_core",vignette:"ring_glow"};
+function tint(n,c,w,h){const o=document.createElement("canvas");o.width=w;o.height=h;const g=o.getContext("2d");g.drawImage(IMG[n],0,0,w,h);g.globalCompositeOperation="source-in";g.fillStyle=c;g.fillRect(0,0,w,h);return o}
+function tile(c){const g=c.getContext("2d"),l=c.dataset.l;if(l==="icon"||l==="sicon")g.drawImage(IMG.Frostbolt,20,6,48,48);else if(l==="distance"){g.fillStyle="#ffd100";g.font="22px Georgia";g.textAlign="center";g.fillText("20-30",44,37)}
+ else if(l==="letterbox"){g.fillStyle="#333";g.fillRect(6,8,76,44);g.fillStyle="#000";g.fillRect(6,8,76,10);g.fillRect(6,42,76,10)}
+ else if(G[l]){const i=IMG[G[l]],k=Math.min(76/i.width,48/i.height),w=i.width*k,h=i.height*k;g.drawImage(tint(G[l],"#ffd100",Math.ceil(w),Math.ceil(h)),44-w/2,30-h/2)}
+ else{g.strokeStyle="#ffd100";g.lineWidth=3;g.beginPath();if(l==="cone"){g.moveTo(44,50);g.lineTo(20,14);g.quadraticCurveTo(44,4,68,14);g.closePath()}else if(l==="claws")for(const x of[28,42,56]){g.moveTo(x+8,10);g.lineTo(x-4,50)}else if(l==="outline")g.arc(44,30,20,0,7);else{g.rect(16,12,56,36);g.moveTo(28,30);g.lineTo(60,30)}g.stroke()}}
+function icon(g,i,x,y,s,far,on){if(i.back!=="None"){g.fillStyle=i.back==="Panel"?"#0a0a0ce0":"#0008";g.fillRect(x-s/2-4,y-s/2-4,s+8,s+8)}
+ if(i.border!=="None"){g.strokeStyle=i.border==="Thin"?"#000":hue(far?i.cout:i.cin);g.lineWidth=1.5;const o=i.back!=="None"?4:1;g.strokeRect(x-s/2-o,y-s/2-o,s+o*2,s+o*2)}
+ g.save();g.globalAlpha=i.alpha/100;if(i.round){g.beginPath();g.arc(x,y,s/2,0,7);g.clip()}g.drawImage(IMG[i.spell],x-s/2,y-s/2,s,s);if(far&&i.red){g.globalCompositeOperation="multiply";g.fillStyle="#ff5a4a";g.fillRect(x-s/2,y-s/2,s,s)}g.restore();
+ if(on){g.strokeStyle="#ffd100";g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(x-s/2-8,y-s/2-8,s+16,s+16);g.setLineDash([])}}
+const hits=[];
+const wide=(p,b)=>p.items.map(i=>b*i.size/100+(i.back!=="None"?8:0));
+function iconsAt(g,p,cx,y,base,marked){const w=wide(p,base),t=w.reduce((a,b)=>a+b+3,-3);let x=cx-t/2;p.items.forEach((i,n)=>{const c=x+w[n]/2,far=d>yd(i.spell);icon(g,i,c,y,base*i.size/100,far,marked&&p.items.length>1&&pick.has(n));hits.push([c,y,w[n]/2+2,n]);x+=w[n]+3})}
+function mark(g,p,cx,y){const i=p.items[0],c=hue(d>yd(i.spell)?i.cout:i.cin);if(i.look==="distance"){g.fillStyle=c;g.font="15px Georgia";g.textAlign="center";g.fillText(d+" yd",cx,y+5)}else if(G[i.look]){const m=IMG[G[i.look]],k=30*i.size/100/m.height;g.drawImage(tint(G[i.look],c,Math.ceil(m.width*k),Math.ceil(m.height*k)),cx-m.width*k/2,y-m.height*k/2)}}
+function face(g,k,x,y,r,c){g.save();g.beginPath();g.arc(x,y,r,0,7);g.clip();g.drawImage(IMG[k],x-r,y-r,r*2,r*2);g.restore();g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.arc(x,y,r,0,7);g.stroke()}
+const X0=150,PX=8;
+function paint(){const c=$("cv"),r=devicePixelRatio||1;c.width=558*r;c.height=150*r;c.style.width="558px";c.style.height="150px";const g=c.getContext("2d");g.scale(r,r);hits.length=0;
+ const l=g.createRadialGradient(279,60,10,279,75,320);l.addColorStop(0,"#26333c");l.addColorStop(1,"#12161a");g.fillStyle=l;g.fillRect(0,0,558,150);
+ if(view==="You"&&tab==="Position"){ // the screen, small, with its middle
+  const k=150/SCR[1],w=SCR[0]*k,x0=279-w/2,p=P(),x=279+p.x*k,y=75-p.y*k;g.fillStyle="#0a0d10";g.fillRect(0,0,x0,150);g.fillRect(x0+w,0,x0,150);
+  g.strokeStyle=p.x===0?"#ffd100":"#ffffff30";g.lineWidth=1;g.beginPath();g.moveTo(279.5,0);g.lineTo(279.5,150);g.stroke();g.strokeStyle=p.y===0?"#ffd100":"#ffffff18";g.beginPath();g.moveTo(x0,75.5);g.lineTo(x0+w,75.5);g.stroke();
+  face(g,"me",279,72,9,"#5cb8ff");p.items[0].look==="icon"?iconsAt(g,p,x,y,11,false):mark(g,p,x,y);g.fillStyle="#ffd100";g.font="12px Georgia";g.textAlign="left";g.fillText(p.x+", "+p.y,x0+8,142);return}
+ const ex=clamp(X0+45+d*PX,0,528);g.strokeStyle="#ffffff24";g.lineWidth=2;g.beginPath();g.moveTo(X0+24,48);g.lineTo(ex-20,48);g.stroke();
+ const seen=new Set((view?sel():S.p.You.items).map(i=>yd(i.spell)));g.font="11px Georgia";g.textAlign="center";for(const v of seen){const x=X0+45+v*PX;g.fillStyle="#ffd100";g.fillRect(x-1,42,2,12);g.fillText(v+" yd",x,68)}
+ face(g,"me",X0,48,22,"#5cb8ff");face(g,"bear",ex,48,18,"#ff4632");g.fillStyle="#cfcfd2";g.fillText(d+" yd",ex,20);
+ const you=S.p.You;if(you.on&&(!view||view==="You"))you.items[0].look==="icon"?iconsAt(g,you,X0,108,26,view==="You"):mark(g,you,X0,104);
+ if(S.p.Plate.on&&!view||view==="Plate"){const q=S.p.Plate;q.items[0].look==="icon"?iconsAt(g,q,clamp(ex,60,490),108,view?26:18,!!view):mark(g,q,ex,108)}
+ if(view==="Frame"){const q=P();q.items[0].look==="icon"?iconsAt(g,q,ex,108,26,true):mark(g,q,ex,108)}}
+/* hands */
+$("pic").onpointerdown=e=>{const b=$("cv").getBoundingClientRect(),k=558/b.width,x=(e.clientX-b.left)*k,y=(e.clientY-b.top)*k;
+ if(view==="You"&&tab==="Position"){const s=SCR[1]/150;drag={f:(X,Y)=>{let nx=Math.round((X-279)*s),ny=Math.round((75-Y)*s);if(Math.abs(nx)<24)nx=0;P().x=clamp(nx,-SCR[0]/2,SCR[0]/2);P().y=clamp(ny,-SCR[1]/2,SCR[1]/2)}};drag.f(x,y);draw()}
+ else{const h=view&&hits.find(h=>Math.abs(x-h[0])<=h[2]&&Math.abs(y-h[1])<=h[2]);if(h){choose(h[3],e.ctrlKey||e.shiftKey);return}drag={f:X=>d=clamp(Math.round((X-X0-45)/PX),0,42)};drag.f(x);paint()}
+ drag.box=b;drag.k=k;$("pic").setPointerCapture(e.pointerId)};
+$("pic").onpointermove=e=>{if(!drag||!drag.box)return;drag.f((e.clientX-drag.box.left)*drag.k,(e.clientY-drag.box.top)*drag.k);view==="You"&&tab==="Position"?draw():paint()};
+$("pic").onpointerup=$("pic").onpointercancel=()=>drag=null;
+function choose(n,add){if(add){if(pick.has(n)&&pick.size>1)pick.delete(n);else pick.add(n)}else pick=new Set([n]);draw()}
+const setS=(k,v)=>{if(["x","y","ox","oy"].includes(k))P()[k]=v;else put(k,k==="range"?snap(v):v)};
+document.addEventListener("pointerdown",e=>{const s=e.target.closest(".sl");if(!s)return;e.preventDefault();const {s:k,a,b,st}=s.dataset,q=s.getBoundingClientRect();
+ const f=e=>{const v=+a+clamp((e.clientX-q.left)/q.width,0,1)*(b-a);setS(k,+(Math.round(v/st)*st).toFixed(2));draw()},u=()=>{removeEventListener("pointermove",f);removeEventListener("pointerup",u)};addEventListener("pointermove",f);addEventListener("pointerup",u);f(e)});
+document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".sl"),t={ArrowLeft:-1,ArrowRight:1}[e.key];if(s&&t){const k=s.dataset.s,v=+s.getAttribute("aria-valuenow")||0;k==="range"?setS(k,STEPS[clamp(STEPS.indexOf(v)+t,0,9)]):setS(k,clamp(v+t*s.dataset.st,+s.dataset.a,+s.dataset.b));draw();const n=document.querySelector(`[data-s="${k}"]`);n&&n.focus()}
+ if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.go)e.target.click()});
+const bump=(k,by)=>{const h=k==="x"?SCR[0]/2:k==="y"?SCR[1]/2:100;P()[k]=clamp((P()[k]||0)+by,-h,h);draw()};
+document.addEventListener("wheel",e=>{const b=e.target.closest&&e.target.closest(".px");if(!b)return;e.preventDefault();bump(b.querySelector("input").dataset.px,(e.deltaY<0?1:-1)*(e.shiftKey?10:1))},{passive:false});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.ck){put(t.dataset.ck,t.value);draw()}else if(t.dataset.k){put(t.dataset.k,t.value);draw()}else if(t.dataset.px){const v=parseInt(t.value,10);if(!isNaN(v))P()[t.dataset.px]=0,bump(t.dataset.px,v);else draw()}});
+document.addEventListener("click",e=>{const t=e.target.closest("button,[data-go]");if(!t)return;const a=t.dataset,tk=e.target.closest("[data-tk]");
+ if(tk)return choose(+tk.dataset.tk,true);
+ if(a.p)return start(+a.p);if(t.id==="page")S.on=!S.on;
+ else if(a.go||a.add){view=a.go||a.add;if(a.add)S.p[view].on=true;const p=S.p[view];p.ox??=0;p.oy??=0;pick=new Set(p.items.keys());tab="Look";deep=false}
+ else if("back"in a)view=null;else if(a.on)S.p[a.on].on=!S.p[a.on].on;
+ else if("all"in a)pick=new Set(P().items.keys());else if(a.pk&&tab==="Position")return;else if(a.pk)return choose(+a.pk,e.ctrlKey||e.shiftKey);
+ else if("new"in a){const p=P(),s=Object.keys(SP).find(s=>!p.items.some(i=>i.spell===s));p.items.push({...p.items[0],spell:s,look:"icon"});pick=new Set([p.items.length-1])}
+ else if("del"in a){P().items=P().items.filter((_,n)=>!pick.has(n));pick=new Set([0])}
+ else if(a.tab){tab=a.tab;deep=false}else if("deep"in a)deep=!deep;else if(a.look)put("look",a.look);else if(a.set)put(a.set,a.v);
+ else if(a.flip)put(a.flip,!val(a.flip));else if(a.side)P().side=a.side;else if("close"in a)P().close=!P().close;
+ else if("center"in a)P().x=0;else if("reset"in a){P().x=0;P().y=-144}else if(a.step)return bump(a.step,+a.by*(e.shiftKey?10:1));else return;
+ draw()});
+Promise.all(Object.values(IMG).map(i=>i.decode().catch(()=>0))).then(()=>start(3));
+</script></body></html>

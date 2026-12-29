@@ -28,6 +28,9 @@ local function WaitOut(r, text)
 	r:WaitFor(text, { handsOff = Out() and true or nil, check = function() return Out() and "out of range" end })
 end
 
+-- (A button's own OnClick: the offline stand-in's Click runs none.)
+local function Press(button) button:GetScript("OnClick")(button, "LeftButton") end
+
 local function PageAt(r, place, more)
 	local ok, err = pcall(ns.OpenOptions, "Range Vision")
 	r:Sleep(0.8)
@@ -283,31 +286,41 @@ ns.TestKit.Define({
 			r:Sleep(0.8)
 			local page = ns.rangePage
 			if not page then return r:Fail("the page didn't open") end
-			page.Go("You")
-			if not page.P.moreOpen then page.P.moreButton:Click() end
+			page.Go("You", nil, "Position")
 			r:Sleep(0.3)
-			local across, up = page.P.controls.rangeHintX, page.P.controls.rangeHintY
-			if not (across and up and across:IsVisible() and up:IsVisible()) then return r:Fail("the two sliders aren't shown under + More") end
+			local across, up = page.acrossLine.slider, page.upLine.slider
+			if not (across:IsVisible() and up:IsVisible()) then return r:Fail("the two sliders aren't shown on the Position tab") end
+			r:Verdict(page.screen:IsVisible(), "the small screen is over them")
+			-- (In the screen's own pixels from its middle: where it's drawn, against what the page says.)
 			local function At(x, y, words)
-				local scale = RH.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				local physical = select(2, GetPhysicalScreenSize()) or UIParent:GetHeight()
 				local l, b, w, h = ns.ScreenRect()
+				local px = UIParent:GetHeight() / physical -- (one pixel, in the game's units)
+				local scale = RH.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
 				local fx, fy = RH.frame:GetCenter()
-				r:Verdict(fx and math.abs(fx * scale - (l + x * w)) < 3 and math.abs(fy * scale - (b + y * h)) < 3,
-					("%s: the mark at %s, %s"):format(words, tostring(fx), tostring(fy)))
+				local dx, dy = (fx * scale - (l + w / 2)) / px, (fy * scale - (b + h / 2)) / px
+				r:Verdict(math.abs(dx - x) < 1.1 and math.abs(dy - y) < 1.1, ("%s: the mark is drawn at %.1f, %.1f px, the page says %d, %d"):format(words,
+					dx, dy, x, y))
 			end
-			At(0.5, 0.4, "first spot")
-			across:SetValue(12)
-			up:SetValue(75)
-			RH.Demo(4) -- (the mark up with no target)
+			local x, y = ns.RangeHintPixels()
+			r:Verdict(x == 0, ("the first spot is 0 across (%s, %s)"):format(tostring(x), tostring(y)))
+			At(x, y, "the first spot")
+			ns.SetRangeHintPixels(-420, 210)
+			page.P.Touched()
+			RH.Demo(6) -- (the mark up with no target)
 			r:Sleep(0.8)
-			At(0.12, 0.75, "sliders at 12 and 75")
-			-- (The box beside each, for finer steps than a drag: the mouse wheel moves it 0.1%.)
+			At(-420, 210, "-420 and 210")
+			Press(page.acrossLine.plus)
+			Press(page.upLine.less)
+			r:Sleep(0.2)
+			At(-419, 209, "+ and - once each")
 			if r:Verdict(across.box and across.box:IsVisible(), "a box to type in beside the slider") then
 				across.box:GetScript("OnMouseWheel")(across.box, 1)
-				r:Verdict(math.abs(ns.RangeHintSpot() - 0.121) < 0.0004, ("one step of the wheel: %.4f"):format(ns.RangeHintSpot()))
-				r:Verdict(math.abs(across:GetValue() - 12.1) < 0.06, ("the slider follows: %s"):format(tostring(across:GetValue())))
+				r:Sleep(0.2)
+				At(-418, 209, "one step of the wheel")
+				r:Verdict(tostring(across.box:GetText()):find("-418", 1, true) ~= nil, "its box says -418: " .. tostring(across.box:GetText()))
 			end
-			r:Shot("the sliders at 12% and 75%, the mark up left")
+			r:Shot("Under you's Position tab, the mark up left of the middle")
 			RH.Demo(0)
 			RH.EditEnter()
 			local mover = RH.Mover()
@@ -316,9 +329,11 @@ ns.TestKit.Define({
 			mover:GetScript("OnDragStop")(mover)
 			r:Sleep(0.3)
 			RH.EditExit()
-			local sx, sy = ns.RangeHintSpot()
-			r:Verdict(math.abs(across:GetValue() - sx * 100) <= 0.6 and math.abs(up:GetValue() - sy * 100) <= 0.6,
-				("dropped in Edit Mode: the sliders say %s, %s"):format(tostring(across:GetValue()), tostring(up:GetValue())))
+			x, y = ns.RangeHintPixels()
+			At(x, y, "dropped in Edit Mode")
+			local function Says(slider) return slider:GetValue() - select(2, slider:GetMinMaxValues()) / 2 end
+			r:Verdict(math.abs(Says(across) - x) <= 1 and math.abs(Says(up) - y) <= 1,
+				("dropped in Edit Mode: the sliders say %s, %s"):format(tostring(Says(across)), tostring(Says(up))))
 		end },
 		-- Edit Mode's sample is the mark players see, the spell's icon, whatever
 		-- Under you shows (the user, 2026-12-05: Shape and Line gone; it drew a
@@ -3853,21 +3868,21 @@ ns.TestKit.Define({
 				("pictures drawn: no arrows while out (%.2f), the others stay (%.2f %.2f)"):format(a, b, c))
 			r:Set("rangePlaceWhenPlate2", "out")
 			ns.RangeHintRefresh()
-			-- The page: a chip a row; x on the second.
+			-- The page: a button a row in the strip; Remove for the second.
 			PageAt(r, "Plate", function(page)
-				local function Chips() local n = 0 for _, chip in ipairs(page.chips.buttons) do if chip:IsVisible() then n = n + 1 end end return n end
-				r:Verdict(Chips() == 3, ("Nameplate's three spells, a chip each (%d)"):format(Chips()))
-				page.Go("Plate", "Plate2") -- (only the picked one has its x)
+				local function Strip() local n = 0 for _, b in ipairs(page.strip.buttons) do if b:IsVisible() then n = n + 1 end end return n end
+				r:Verdict(Strip() == 3, ("Nameplate's three spells, a button each (%d)"):format(Strip()))
+				page.Pick("Plate2") -- (Remove is there once fewer than all are picked)
 				r:Sleep(0.3)
-				local x = page.chips.buttons[2] and page.chips.buttons[2].x
-				local hits = x and r:Overlaps(x, _G.SettingsPanel or UIParent, { page.chips.buttons[2] }) or {}
-				r:Verdict(x ~= nil and x:IsVisible() and (#hits == 0 or ns.noRealLayout), "the second's x: shown, nothing over it" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
-				if x then x:Click() end
+				local x = page.strip.remove
+				local hits = r:Overlaps(x, _G.SettingsPanel or UIParent)
+				r:Verdict(x:IsVisible() and (#hits == 0 or ns.noRealLayout), "Remove: shown, nothing over it" .. (#hits > 0 and (": " .. table.concat(hits, ", ")) or ""))
+				x:Click()
 				r:Sleep(0.6)
-				r:Verdict(ns.db.rangeCopyPlate2 == nil and ns.db.rangeLookPlate2 == nil and Chips() == 2, "x: gone, its settings back")
+				r:Verdict(ns.db.rangeCopyPlate2 == nil and ns.db.rangeLookPlate2 == nil and Strip() == 2, "Remove: gone, its settings back")
 			end)
 			b, a, c = Say("Plate 2 removed, both out")
-			r:Verdict(not places.Plate2.show and places.Plate.show and places.Plate3.show, "x: Nameplate 2 shows nothing, the others as they were")
+			r:Verdict(not places.Plate2.show and places.Plate.show and places.Plate3.show, "Remove: Nameplate 2 shows nothing, the others as they were")
 			Pic(a < 0.05 and b > 0.3 and c > 0.3, ("pictures drawn: no arrows, the brackets and beacon stay (%.2f %.2f %.2f)"):format(b, a, c))
 			RH.Fake(nil)
 			for _, slot in ipairs(ns.RangeRowList()) do ns.RangeRowRemove(slot) end
@@ -5512,17 +5527,24 @@ ns.TestKit.Define({
 			for _, place in ipairs(views) do
 				page.Go("home")
 				page.Go(place)
-				r:Sleep(0.4)
 				local over, lines = {}, 0
-				for _, card in ipairs(page.P.cards) do
-					for _, line in ipairs(card.lines) do
-						local control = line:IsVisible() and (line.button or line.slider)
-						if control and control.IsVisible and control:IsVisible() then
-							lines = lines + 1
-							for _, hit in ipairs(r:Overlaps(control, panel, { line.text })) do over[#over + 1] = tostring(line.label) .. ": " .. hit end
+				for _, tab in ipairs({ "Look", "Spell", "Position" }) do
+					if tab == "Look" or page.tabs.buttons[tab]:IsVisible() then
+						page.SetTab(tab)
+						r:Sleep(0.3)
+						for _, card in ipairs(page.P.cards) do
+							for _, line in ipairs(card.lines) do
+								local control = line:IsVisible() and (line.button or line.slider)
+								if control and control.IsVisible and control:IsVisible() then
+									lines = lines + 1
+									for _, hit in ipairs(r:Overlaps(control, panel, { line.text })) do over[#over + 1] = tostring(line.label) .. ": " .. hit end
+								end
+							end
 						end
 					end
 				end
+				page.SetTab("Look")
+				r:Sleep(0.2)
 				r:Verdict(page.View() == place and lines > 0 and #over == 0, ("%s: %d lines, nothing over them%s"):format(place, lines,
 					#over > 0 and (" (" .. table.concat(over, "; ") .. ")") or ""))
 				-- (Past any spell's range: at 28, a 30 yd spell was in range in every picture, run q1a6a.)
@@ -5533,10 +5555,10 @@ ns.TestKit.Define({
 			page.Go("Plate")
 			page.PickLook("spell")
 			r:Sleep(0.4)
-			page.P.moreButton:Click()
+			page.SetDeep(true)
 			r:Sleep(0.3)
 			r:Verdict(AtFar(page.stage), "Plate, Spell icon: its picture's enemy out of range")
-			r:Shot("Plate, Spell icon picked, More open", { behind = panel })
+			r:Shot("Plate, Spell icon picked, Fine tuning open", { behind = panel })
 			page.Go("home")
 			if panel and panel:IsShown() then pcall(HideUIPanel, panel) end
 		end },
@@ -5732,7 +5754,7 @@ ns.TestKit.Define({
 				local page = ns.rangePage
 				if not page then r:Fail("Range Vision's page not up")
 				else
-					page.Go(place)
+					page.Go(place, nil, "Position")
 					page.stage.At(30, 1)
 					r:Verdict(page.stage.boxes[place].grab:IsVisible(), place .. ": its marks can be dragged in the picture")
 					r:Shot(place .. "'s page, Position Left", { behind = SettingsPanel })
@@ -5845,6 +5867,162 @@ ns.TestKit.Define({
 			r:Sleep(1.4)
 			Row("the middle one gone", 2)
 			r:Shot("two icons left, slid together, centered")
+			RH.Fake(nil)
+			ns.RangeHintRefresh()
+		end },
+		-- Range Vision's remade page (the user, 2026-12-29): several icons under you and on the nameplate, a look for the ones
+		-- picked, a click on each control as a player's; then the real icons, each as it was set, one row centered on its spot.
+		{ key = "iconpick", title = "a look for one icon or a few: the page, then the real icons", seconds = 45,
+			needs = "an enemy you can target with its nameplate showing, out of a fight", run = function(r)
+			if not (ns.RangeIconSetting and ns.rangeMarkBoxes and ns.RangeHintParts) then return r:Skip("an older Range Vision: /reload") end
+			local RH, L = ns.RangeHint, ns.L
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+			for _, type in ipairs(ns.RANGE_TYPES) do
+				for _, slot in ipairs(ns.RANGE_SLOTS_OF[type]) do
+					if ns.RANGE_ICON_LOOK_KEY[slot] then r:Set(ns.RANGE_ICON_LOOK_KEY[slot], "") end
+					if slot ~= type then r:Set("rangeCopy" .. slot, false) end -- (rows of your own: back after)
+				end
+			end
+			for _, slot in ipairs({ "You", "You2", "You3", "Plate", "Plate2" }) do
+				if slot:find("%d") then r:Set("rangeCopy" .. slot, true) end
+				r:Set("rangeLook" .. slot, "spell")
+				r:Set("rangePlaceWhen" .. slot, "always")
+				r:Set("rangePlaceAlways" .. slot, true)
+				r:Set(ns.RangeHintSpellKey(slot), "auto")
+			end
+			for _, type in ipairs({ "You", "Plate" }) do r:Set(ns.RANGE_OFF_KEY[type], false) end
+			for key, value in pairs({ rangeHintX = ns.DEFAULTS.rangeHintX, rangeHintY = ns.DEFAULTS.rangeHintY, rangeHintNudge = 0,
+				shoulderCamFollowRangeHint = false, rangeHintStyle = true, rangeHintScale = 1.5, rangeHintText = "none", rangeHintBorder = "none",
+				rangeHintBack = "none", rangeHintGlow = 0, rangeHintAlpha = 1, rangeHintRed = false, rangeHintCooldown = false, rangeIconYouClose = true,
+				rangeIconYouFlash = false, rangeIconPlateClose = true, rangeSpotPlate = "above", rangeSpotPlateX = 0, rangeSpotPlateY = 0,
+				rangeSpotPlateOffX = 0, rangeSpotPlateOffY = 0 }) do r:Set(key, value) end
+			ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			local ok, err = pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(1)
+			local page, panel = ns.rangePage, _G.SettingsPanel
+			if not (ok and page) then return r:Fail("the page didn't open: " .. tostring(err)) end
+			page.Go("home")
+			r:Sleep(0.5)
+			r:Shot("home: a line for Under you and Nameplate, a button for each other place", { behind = panel })
+			local function Free(frame, words)
+				local hits = r:Overlaps(frame, panel)
+				r:Verdict(frame:IsVisible() and #hits == 0, words .. ": shown, nothing over it" .. (#hits > 0 and (" (" .. table.concat(hits, "; ") .. ")") or ""))
+			end
+			Press(page.cells.You)
+			r:Sleep(0.5)
+			local buttons = page.strip.buttons
+			r:Verdict(page.View() == "You" and #page.Picks() == 3, ("Under you opens with all three picked (%s: %s)"):format(page.View(), table.concat(page.Picks(), " ")))
+			for i = 1, 3 do Free(buttons[i].tick, "icon " .. i .. "'s corner") end
+			Free(page.plus, "+")
+			page.stage.At(40, 1)
+			local scroll = ns.SettingsPageCanvas("Range Vision").scroll
+			r:Verdict(scroll:GetVerticalScrollRange() < 1, ("the Look tab fits, no scroll bar (%.1f over)"):format(scroll:GetVerticalScrollRange()))
+			r:Shot("Under you, Look: all three picked", { behind = panel })
+			Press(buttons[2])
+			r:Sleep(0.3)
+			r:Verdict(#page.Picks() == 1 and page.Picks()[1] == "You2", "the second clicked: it alone (" .. table.concat(page.Picks(), " ") .. ")")
+			Free(page.strip.remove, "Remove")
+			local function Line(label)
+				for _, line in ipairs(page.card.lines) do if line.label == L[label] and line:IsVisible() then return line end end
+			end
+			Line("Size").slider:SetValue(250)
+			Press(page.shows.chips[1])
+			r:Verdict(ns.RangeIconSetting("You2", "scale") == 2.5 and ns.RangeIconSetting("You", "scale") == 1.5, "Size 250: the second alone")
+			-- (The border and background by their own buttons: set behind the page they read the old ones, run qc424.)
+			local function Choose(label, value)
+				for _, b in ipairs(Line(label).picks.buttons) do if b.value == value then Press(b) end end
+			end
+			Choose("Border", "mark")
+			Press(buttons[3].tick)
+			r:Sleep(0.3)
+			r:Verdict(#page.Picks() == 2, "the third's corner: two picked")
+			Choose("Background", "panel")
+			page.stage.At(40, 1)
+			r:Sleep(0.3)
+			r:Verdict(tostring(Line("Size").slider.title:GetText()):find(L["Mixed"], 1, true) ~= nil, "their sizes differ: Mixed")
+			r:Shot("two picked: Size and Border say Mixed, gold lines round both in the picture", { behind = panel })
+			page.SetDeep(true)
+			r:Sleep(0.3)
+			r:Shot("Fine tuning for the two", { behind = panel })
+			page.SetTab("Spell")
+			r:Sleep(0.4)
+			r:Shot("Spell for the two: spell and range Mixed, When, Show for at least, Show in", { behind = panel })
+			page.SetTab("Position")
+			r:Sleep(0.4)
+			r:Shot("Position: the small screen, pixels", { behind = panel })
+			page.SetTab("Look")
+			Press(buttons[1])
+			r:Sleep(0.3)
+			Choose("Border", "mark")
+			page.Go("Plate")
+			page.SetTab("Look")
+			page.Pick("Plate2")
+			Line("Size").slider:SetValue(200)
+			Choose("Border", "mark")
+			ns.SetRangeIconSetting({ "Plate2" }, "round", true, false)
+			page.P.Touched()
+			page.stage.At(40, 1)
+			r:Sleep(0.4)
+			-- (A line thinner than a pixel isn't drawn: a side gone in the picture, run q69cc.)
+			do
+				local tall, thin, count = select(2, GetPhysicalScreenSize()), 99, 0
+				local function Look(lines)
+					for i, line in ipairs(lines or {}) do
+						if line:IsVisible() then
+							count = count + 1
+							thin = math.min(thin, (i < 3 and line:GetHeight() or line:GetWidth()) * line:GetEffectiveScale() * tall / 768)
+						end
+					end
+				end
+				Look(page.stage.youMark.ring and page.stage.youMark.ring.sides)
+				for _, box in pairs(page.stage.boxes) do
+					for _, icon in pairs(box.icons) do
+						Look(icon.parts and icon.parts.edges)
+						Look(icon.ring and icon.ring.sides)
+					end
+				end
+				r:Verdict(count >= 8 and thin >= 1, ("the picture's %d thin lines: the thinnest %.2f of a pixel"):format(count, thin))
+			end
+			r:Shot("Nameplate, the second picked: bigger, round, a colored border", { behind = panel })
+			page.Go("Plate", nil, "Position")
+			r:Sleep(0.4)
+			r:Shot("Nameplate's Position: a side, and pixels off it", { behind = panel })
+			page.Go("home")
+			if panel and panel:IsShown() then pcall(HideUIPanel, panel) end
+			r:Sleep(0.4)
+			local function Plate() return C_NamePlate.GetNamePlateForUnit("target") end
+			local function Near() return UnitExists("target") and not ns.RangeTargetWhyNot() and Plate() ~= nil end
+			r:WaitFor("Target an enemy whose nameplate shows, no attack yet", { handsOff = Near() or nil, check = Near })
+			RH.Fake(false)
+			ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			r:Sleep(1)
+			local box = ns.rangeMarkBoxes.You
+			local first, second, third = ns.RangeHintParts.shape, box and box.icons[2], box and box.icons[3]
+			if not r:Verdict(first:IsVisible() and second and second:IsVisible() and third and third:IsVisible(), "the three real icons are up") then return end
+			local function Wide(region) return region:GetWidth() * region:GetEffectiveScale() end
+			local a, b, c = Wide(first), Wide(second.parts.shape), Wide(third.parts.shape)
+			r:Verdict(math.abs(b / a - 2.5 / 1.5) < 0.05 and math.abs(c / a - 1) < 0.05, ("the second is 2.5 / 1.5 as big, the third as the first (%.1f %.1f %.1f)"):format(a, b, c))
+			r:Verdict(second.parts.edges[1]:IsVisible() and not third.parts.edges[1]:IsVisible(), "the second has the border, not the third")
+			local line = ns.RangeHintParts.edges
+			r:Verdict(line[1]:IsVisible() and line[1]:GetBottom() >= first:GetTop() - 0.1 and line[3]:GetRight() <= first:GetLeft() + 0.1,
+				"the first, nothing behind it: its border just outside the icon")
+			r:Verdict(second.parts.back[1]:IsVisible() and third.parts.back[1]:IsVisible() and not ns.RangeHintParts.back[1]:IsVisible(), "the second and third have the panel, not the first")
+			local scale = RH.frame:GetEffectiveScale()
+			local left = first:GetLeft() * first:GetEffectiveScale()
+			local right = third.parts.back[1]:GetRight() * third.parts.back[1]:GetEffectiveScale()
+			local spot = RH.frame:GetCenter() * scale
+			r:Verdict(math.abs((left + right) / 2 - spot) < 2 * scale, ("one row, its middle %.1f off the spot"):format((left + right) / 2 - spot))
+			local gap1 = second.parts.back[1]:GetLeft() * second.parts.back[1]:GetEffectiveScale() - first:GetRight() * first:GetEffectiveScale()
+			local gap2 = (third.parts.back[1]:GetLeft() - second.parts.back[1]:GetRight()) * second.parts.back[1]:GetEffectiveScale()
+			r:Verdict(gap1 > 0 and math.abs(gap1 - gap2) < 1.5, ("even gaps (%.1f %.1f)"):format(gap1, gap2))
+			local plate = ns.rangeMarkBoxes.Plate
+			r:Verdict(plate and plate.icons[1] and plate.icons[1]:IsVisible() and plate.icons[2] and plate.icons[2]:IsVisible(), "the nameplate's two are up")
+			r:Verdict(plate and plate.icons[2] and plate.icons[2].parts and plate.icons[2].parts.shape:IsVisible(), "its second is drawn with its own look")
+			local ring = plate and plate.icons[2] and plate.icons[2].parts and plate.icons[2].parts.ring
+			r:Verdict(ring and ring:IsVisible() and not plate.icons[2].parts.edges[1]:IsVisible(), "its border is a ring, no straight lines")
+			r:Shot("the real icons: under you small with a border and no panel, big with border and panel, small with panel; on the nameplate a plain one and a big round one")
 			RH.Fake(nil)
 			ns.RangeHintRefresh()
 		end },
@@ -6484,14 +6662,14 @@ do
 				Icons(r, 1)
 				local page = Page(r)
 				if not page then return end
-				if not page.P.moreOpen then page.P.moreButton:Click() end
+				page.SetTab("Position")
 				r:Sleep(0.3)
-				local across, up = page.P.controls.rangeHintX, page.P.controls.rangeHintY
-				local shown = across and across.box and across.box:IsVisible() and up and up.box and up.box:IsVisible()
+				local across, up = page.acrossLine.slider, page.upLine.slider
+				local shown = across.box and across.box:IsVisible() and up.box and up.box:IsVisible()
 				if not r:Verdict(shown, "both typing boxes are shown") then return end
 				r:Verdict(not PictureIcon(page), "the picture has one icon only, none of the new ones")
-				across:SetValue(12)
-				up:SetValue(75)
+				across:SetValue(120)
+				up:SetValue(750)
 				across.box:GetScript("OnMouseWheel")(across.box, 1)
 				r:Log(("one step of the wheel: %.4f"):format(ns.RangeHintSpot()))
 				r:Sleep(0.5)

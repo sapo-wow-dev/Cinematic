@@ -143,10 +143,10 @@ do
 		for _, card in ipairs(page.P.cards) do
 			for _, line in ipairs(card.lines) do if line.button then line.button.Click = RealClick end end
 		end
-		for _, chip in ipairs(page.chips.buttons) do
-			chip.Click = RealClick
-			if chip.x then chip.x.Click = RealClick end
-		end
+		for _, b in ipairs(page.strip.buttons) do b.Click, b.tick.Click = RealClick, RealClick end
+		for _, b in ipairs({ page.strip.remove, page.plus, page.acrossLine.plus, page.upLine.less }) do b.Click = RealClick end
+		for _, b in pairs(page.cells) do b.Click = RealClick end
+		for _, b in ipairs(page.shows.chips) do b.Click = RealClick end
 	end
 end
 
@@ -771,8 +771,6 @@ do
 	plate.UnitFrame = CreateFrame("Frame", nil, plate)
 	plate.UnitFrame.healthBar = CreateFrame("Frame", nil, plate.UnitFrame)
 	C_NamePlate.GetNamePlateForUnit = function(unit) return unit == "target" and plate or nil end
-	local more = ns.rangePage.P.moreButton
-	if more then more.Click = RealClick end
 	tick = 0.05
 	local function Judge(step, wanted)
 		log = CinematicDB.rangeHintTestLog

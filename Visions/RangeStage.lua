@@ -20,6 +20,17 @@ local WALK_TIME, PRESS_EVERY, CLICK_EVERY = 13, 2.2, 2.6
 local YOU_SCALE, PLATE_SCALE = 0.7, 0.8
 local FAMILIES = { "You", "Plate", "Frame" }
 local MARK_PX = { You = 24, Plate = 20, Frame = 18 }
+local ROOM = { Plate = 34, Frame = 22 } -- (over a bar or a portrait, up to the picture's top: bigger icons are drawn to fit it)
+-- (A thin line in the picture, which is drawn small: put on whole pixels, one side of a border was gone, run qc424.)
+local function Soft(line)
+	if line.SetSnapToPixelGrid then line:SetSnapToPixelGrid(false) end
+	if line.SetTexelSnappingBias then line:SetTexelSnappingBias(0) end
+end
+local function MakeParts(holder)
+	local parts = ns.RangeHintMakeParts(holder)
+	for _, edge in ipairs(parts.edges or {}) do Soft(edge) end
+	return parts
+end
 local BLUE = { 0.55, 0.85, 1 } -- (the game's Self Highlight)
 
 -- How far the enemy is at a moment of the walk: in, a while in range, out again.
@@ -64,7 +75,8 @@ end
 
 -- picture: UI/CardKit.lua's (its .fx, .width, .height). how: { drag(spell, yards) a spell dragged to a new range, also() one
 -- more spell to show on the ground (the page's, on its own list), place() the place on the page whose icon or distance can be
--- dragged there, spot(place, side, x, y) it dropped at a side or a spot of its own }.
+-- dragged there, spot(place, side, x, y) it dropped at a side or a spot of its own, pick(slot, add) an icon clicked, picked(slot)
+-- whether it's lit as one of those picked }.
 function ns.MakeRangeStage(picture, how)
 	local fx, W, H = picture.fx, picture.width, picture.height
 	local stage = CreateFrame("Frame", nil, fx)
@@ -174,8 +186,39 @@ function ns.MakeRangeStage(picture, how)
 	mark:SetPoint("CENTER", youHost, "CENTER", 0, 0)
 	mark:SetAlpha(0)
 	stage.youBox, stage.youMark = boxes.You, mark -- (the tests)
-	local markParts, markInfo = ns.RangeHintMakeParts(mark), { why = "out of range" }
+	local markParts, markInfo = MakeParts(mark), { why = "out of range" }
 	local lookStamp, plain = 0, { plain = true }
+
+	-- (Its lines never thinner than a pixel, or one isn't drawn.)
+	local function Thin(ring)
+		local line = ns.RangeLineOn(ring)
+		if ring.line == line then return end
+		ring.line = line
+		for i, side in ipairs(ring.sides) do if i < 3 then side:SetHeight(line) else side:SetWidth(line) end end
+	end
+	-- An icon picked on the page: a gold line round it. (Made the first time one is.)
+	local function Lit(icon, slot, wide)
+		local on = how.picked and how.picked(slot) or false
+		if not on and not icon.ring then return end
+		if not icon.ring then
+			icon.ring = CreateFrame("Frame", nil, icon)
+			icon.ring:SetPoint("CENTER")
+			icon.ring.sides = {}
+			for i = 1, 4 do
+				local side = icon.ring:CreateTexture(nil, "OVERLAY")
+				side:SetColorTexture(1, 0.82, 0, 0.9)
+				Soft(side)
+				local across = i < 3
+				side:SetPoint(across and (i == 1 and "TOPLEFT" or "BOTTOMLEFT") or i == 3 and "TOPLEFT" or "TOPRIGHT")
+				side:SetPoint(across and (i == 1 and "TOPRIGHT" or "BOTTOMRIGHT") or i == 3 and "BOTTOMLEFT" or "BOTTOMRIGHT")
+				icon.ring.sides[i] = side
+			end
+		end
+		icon.ring:SetSize(wide + 6, wide + 6)
+		icon.ring:SetShown(on)
+		if on then Thin(icon.ring) end
+	end
+	local function PickHere(slot) if how.pick then how.pick(slot, IsControlKeyDown() or IsShiftKeyDown()) end end
 
 	-- What the settings say --------------------------------------------------------------------------------------------
 	local st = D.NewState()
@@ -248,6 +291,11 @@ function ns.MakeRangeStage(picture, how)
 		if side == "above" then return 0, box.tall / 2 elseif side == "below" then return 0, -box.tall / 2 end
 		return 0, 0
 	end
+	-- (Where a side's box stands from the bar's or the portrait's middle, moved off it as the settings say.)
+	local function Stand(box)
+		local at = box.at[box.side]
+		return (at and at[2] or 0) + box.sx * box.px, (at and at[3] or 0) + box.sy * box.px
+	end
 	-- (The cursor from the bar's or the portrait's middle, in the picture's px.)
 	local function CursorFrom(box)
 		local x, y = GetCursorPosition()
@@ -267,6 +315,11 @@ function ns.MakeRangeStage(picture, how)
 		return "free", Whole(x, 250), Whole(y, 110)
 	end
 	local function DragSpot(box)
+		if box.pressX then
+			local nowX, nowY = GetCursorPosition()
+			if abs(nowX - box.pressX) < DRAG_FROM and abs(nowY - box.pressY) < DRAG_FROM then return end
+			box.pressX, box.pressY = nil, nil
+		end
 		local x, y = CursorFrom(box)
 		if not x then return end
 		local side, sx, sy = SpotTo(box, x + box.grabX, y + box.grabY)
@@ -281,15 +334,24 @@ function ns.MakeRangeStage(picture, how)
 		grab:Hide()
 		grab:SetScript("OnMouseDown", function()
 			local x, y = CursorFrom(box)
+			box.pressX, box.pressY = GetCursorPosition()
 			if not (x and how.spot) then return end
-			local at = box.at[box.side]
 			local mx, my = Middle(box, box.side)
-			local bx, by = at and at[2] or box.sx * box.px, at and at[3] or box.sy * box.px
+			local bx, by = Stand(box)
 			box.grabX, box.grabY = bx + mx - x, by + my - y
 			GameTooltip:Hide()
 			StartDrag(box)
 		end)
-		grab:SetScript("OnMouseUp", StopDrag)
+		grab:SetScript("OnMouseUp", function()
+			StopDrag()
+			-- (Pressed and let go where it was: the icon under the cursor picked.)
+			local pressed = box.pressX
+			box.pressX, box.pressY = nil, nil
+			if not pressed then return end
+			for _, icon in pairs(box.icons) do
+				if icon.k > 0 and icon:IsMouseOver() then return PickHere(icon.slot) end
+			end
+		end)
 		grab:SetScript("OnEnter", function()
 			GameTooltip:SetOwner(grab, "ANCHOR_TOP")
 			GameTooltip:SetText(L["Drag it where you want it."], 1, 0.82, 0)
@@ -304,7 +366,7 @@ function ns.MakeRangeStage(picture, how)
 			box.side, box.sx, box.sy = side, x, y
 			local at = box.at[side]
 			box:ClearAllPoints()
-			if at then box:SetPoint(at[1], box.on, "CENTER", at[2], at[3])
+			if at then box:SetPoint(at[1], box.on, "CENTER", at[2] + x * box.px, at[3] + y * box.px)
 			else box:SetPoint("CENTER", box.on, "CENTER", x * box.px, y * box.px) end
 		end
 	end
@@ -395,7 +457,8 @@ function ns.MakeRangeStage(picture, how)
 		if not held then held = min(44, Yards(ns.RangeHintChosenSpell("page")) + 8) d = held end
 		lookStamp = lookStamp + 1 -- (the settings may have changed: Under you's icons drawn again)
 		if lookOn.rangeLookSpell then
-			markInfo.spell = ns.RangeHintChosenSpell(ns.RangeLookHolder("rangeLookSpell"))
+			markInfo.slot = ns.RangeLookHolder("rangeLookSpell")
+			markInfo.spell = ns.RangeHintChosenSpell(markInfo.slot)
 			ns.RangeHintDraw(markParts, markInfo)
 		end
 	end
@@ -405,42 +468,63 @@ function ns.MakeRangeStage(picture, how)
 		local moving = false
 		for _, family in ipairs(FAMILIES) do
 			local box, keys = boxes[family], ns.RANGE_MARK_KEYS[family]
-			local size = MARK_PX[family] * (tonumber(Setting(keys.size)) or 1)
-			local red, cools, up, words = Setting(keys.red), Setting(keys.cooldown), 0, nil
+			local base, words = MARK_PX[family], nil
+			local all, tall, any = 0, 0, false -- (how wide the row is, its tallest, one up)
 			local markRow = family == "You" and lookOn.rangeLookSpell and ns.RangeLookHolder("rangeLookSpell")
-			local close, places = Setting(keys.close), 0 -- (Close the gaps off: each keeps its place, up or not)
+			local close = Setting(keys.close) -- (off: each keeps its place, up or not)
 			for i, slot in ipairs(ns.RANGE_SLOTS_OF[family]) do
 				local pl, icon = pls[slot], box.icons[i]
 				local isIcon = pl.used and pl.choice == "spell"
-				if isIcon then places = places + 1 end
 				local want = isIcon and pl.show and 1 or 0
+				local wide, size = 0, 0
+				if isIcon then
+					wide, size = ns.RangeIconWide(slot, base)
+					if want == 1 then any, tall = true, max(tall, wide) end
+					pl.along = want == 1 and all or nil
+					pl.wide = wide
+					if want == 1 or not close then all = all + wide + 3 end
+				end
 				if slot == markRow then
 					if pl.k ~= want then
 						pl.k = Ease(pl.k, want, dt, 0.2)
 						moving = moving or pl.k ~= want
 					end
-					mark:SetAlpha(pl.k)
+					mark:SetAlpha(pl.k * (tonumber(ns.RangeIconSetting(slot, "alpha")) or 1))
 					if want == 1 then
-						up = up + 1
-						mark.at = close and up or places
-						local far = red and pl.reaches == false
-						if mark.far ~= far and markParts.shape and markParts.shape.SetVertexColor then
-							mark.far = far
+						mark.along, mark.wide = pl.along, wide
+						local far, inside = pl.reaches == false, pl.reaches == true
+						if mark.far ~= far or mark.inside ~= inside or mark.stamp ~= lookStamp then
+							mark.far, mark.inside, mark.stamp, markInfo.far, markInfo.inside = far, inside, lookStamp, far, inside
 							ns.RangeHintDraw(markParts, markInfo)
-							if far then markParts.shape:SetVertexColor(0.9, 0.12, 0.12) end
+						end
+						Lit(mark, slot, wide)
+						local cools = ns.RangeIconSetting(slot, "cooldown") and true or false
+						if cools and not mark.swipe then
+							mark.swipe = CreateFrame("Cooldown", nil, mark, "CooldownFrameTemplate")
+							mark.swipe:SetAllPoints(markParts.shape)
+							mark.swipe:EnableMouse(false)
+							if mark.swipe.SetDrawEdge then mark.swipe:SetDrawEdge(false) end
+						end
+						if mark.swipe and mark.cools ~= cools then
+							mark.cools = cools
+							if cools then mark.swipe:SetCooldown(GetTime(), 8) else mark.swipe:Clear() end
+						end
+						if not mark.hand then
+							mark.hand = CreateFrame("Frame", nil, mark)
+							mark.hand:SetAllPoints(markParts.shape)
+							mark.hand:EnableMouse(true)
+							mark.hand:SetScript("OnMouseUp", function() if mark:GetAlpha() > 0 then PickHere(ns.RangeLookHolder("rangeLookSpell")) end end)
 						end
 					end
 				else
 					if want == 1 and not icon then
 						icon = SpellIcon(box, size)
-						if family == "You" then -- (drawn as the first, as in the game)
-							icon.edge:Hide()
-							icon.art:Hide()
-							icon.holder = CreateFrame("Frame", nil, icon)
-							icon.holder:SetPoint("CENTER")
-							icon.parts = ns.RangeHintMakeParts(icon.holder)
+						if family == "You" then
+							icon:EnableMouse(true)
+							icon:SetScript("OnMouseUp", function() if icon.k > 0 then PickHere(icon.slot) end end)
 						end
 						icon:SetAlpha(0)
+						if box.fit then icon:SetScale(box.fit) end
 						icon.k = 0
 						box.icons[i] = icon
 					end
@@ -451,16 +535,31 @@ function ns.MakeRangeStage(picture, how)
 							icon:SetAlpha(icon.k)
 						end
 						if want == 1 then
-							up = up + 1
-							icon.at = close and up or places
-							icon:SetSize(size, size)
-							if icon.parts then
+							icon.along, icon.wide, icon.slot = pl.along, wide, slot
+							local red, cools = ns.RangeIconSetting(slot, "red"), ns.RangeIconSetting(slot, "cooldown") and true or false
+							-- (Drawn as in the game: Under you's as the first, another place's once it has a look past the plain one.)
+							local fancy = family == "You" or ns.RangeIconFancy(slot) and true or false
+							if fancy and not icon.parts then
+								icon.holder = CreateFrame("Frame", nil, icon)
+								icon.holder:SetPoint("CENTER")
+								icon.parts = MakeParts(icon.holder)
+							end
+							if icon.fancy ~= fancy then
+								icon.fancy = fancy
+								icon.edge:SetShown(not fancy)
+								icon.art:SetShown(not fancy)
+								if icon.holder then icon.holder:SetShown(fancy) end
+							end
+							local room = family == "You" and size or wide
+							icon:SetSize(room, room)
+							Lit(icon, slot, wide)
+							if fancy then
 								local far, inside = red and pl.reaches == false, pl.reaches == true
 								if icon.stamp ~= lookStamp or icon.far ~= far or icon.inside ~= inside or icon.drawn ~= pl.spell then
 									icon.stamp, icon.far, icon.inside, icon.drawn = lookStamp, far, inside, pl.spell
-									plain.spell, plain.far, plain.inside = pl.spell, far, inside
+									plain.spell, plain.far, plain.inside, plain.slot, plain.px = pl.spell, far, inside, slot, base
 									ns.RangeHintDraw(icon.parts, plain)
-									icon.holder:SetAlpha(tonumber(ns.RangeHintLook.rangeHintAlpha) or 1)
+									icon.holder:SetAlpha(tonumber(ns.RangeIconSetting(slot, "alpha")) or 1)
 								end
 							end
 							if icon.spell ~= pl.spell then
@@ -471,9 +570,12 @@ function ns.MakeRangeStage(picture, how)
 							icon.art:SetVertexColor(far and 0.9 or 1, far and 0.12 or 1, far and 0.12 or 1)
 							if cools and not icon.swipe then
 								icon.swipe = CreateFrame("Cooldown", nil, icon, "CooldownFrameTemplate")
-								icon.swipe:SetAllPoints(icon)
+								icon.swipe:SetPoint("CENTER")
+								icon.swipe:SetFrameLevel(icon:GetFrameLevel() + 3)
+								icon.swipe:EnableMouse(false)
 								if icon.swipe.SetDrawEdge then icon.swipe:SetDrawEdge(false) end
 							end
+							if icon.swipe then icon.swipe:SetSize(size, size) end
 							if icon.swipe and icon.cools ~= cools then
 								icon.cools = cools
 								if cools then icon.swipe:SetCooldown(GetTime(), 8) else icon.swipe:Clear() end
@@ -484,27 +586,31 @@ function ns.MakeRangeStage(picture, how)
 				if not words and pl.used and pl.choice == "yards" and pl.show then words = pl end
 			end
 			if family == "You" and not markRow then mark:SetAlpha(0) end
-			if not close and up > 0 then up = places end
-			local step = size + 3
-			-- (Under you: centered on the spot, the mark one of them, their background's room between them too.)
-			local look, pad = ns.RangeHintLook, 0
-			if family == "You" then
-				pad = look.rangeHintBack ~= "none" and 2 * (tonumber(look.rangeHintPad) or 0) or 0
-				if markRow and mark.at then
-					mark:ClearAllPoints()
-					mark:SetPoint("CENTER", youHost, "CENTER", up > 0 and (mark.at - (up + 1) / 2) * (step + pad) or 0, 0)
-				end
+			all = any and max(0, all - 3) or 0
+			-- (Under you: centered on the spot, the mark one of them. One going out stays where it was.)
+			if markRow and mark.along and pls[markRow].along then
+				local _, x = ns.RangeIconAt(nil, mark.along, mark.wide, all)
+				mark:ClearAllPoints()
+				mark:SetPoint("CENTER", youHost, "CENTER", x, 0)
 			end
 			for _, icon in pairs(box.icons) do
-				if icon.k > 0 and icon.at then
+				if icon.k > 0 and icon.along and pls[icon.slot].along then
+					local point, x = ns.RangeIconAt(box.side, icon.along, icon.wide, all)
 					icon:ClearAllPoints()
-					if family == "You" then
-						icon:SetPoint("CENTER", box, "CENTER", (icon.at - (up + 1) / 2) * (step + pad), 0)
-					else
-						local point, x, y = ns.RangeIconAt(box.side, icon.at, up, size, step)
-						icon:SetPoint(point, box, point, x, y)
+					icon:SetPoint(point, box, point, x, 0)
+				end
+			end
+			if family ~= "You" and any then
+				local fit = box.side == "above" and min(1, (ROOM[family] - (words and 14 or 0)) / tall) or 1
+				if box.fit ~= fit then
+					box.fit = fit
+					for _, icon in pairs(box.icons) do
+						icon:SetScale(fit)
+						if icon.parts then ns.RangePlaceLines(icon.parts) end
+						if icon.ring then Thin(icon.ring) end
 					end
 				end
+				all, tall = all * fit, tall * fit
 			end
 			local want = words and 1 or 0
 			box.k = Ease(box.k or 0, want, dt, 0.18)
@@ -528,22 +634,22 @@ function ns.MakeRangeStage(picture, how)
 				end
 				box.words:SetTextHeight(12 * max(0.4, tonumber(Setting(keys.ySize)) or 1) / (family == "You" and YOU_SCALE or 1))
 				box.words:ClearAllPoints()
-				if family == "You" then box.words:SetPoint("TOP", box, "CENTER", 0, up > 0 and -(size + pad) / 2 - 3 or 5)
+				if family == "You" then box.words:SetPoint("TOP", box, "CENTER", 0, any and -tall / 2 - 3 or 5)
 				else
-					local point, x, y = ns.RangeWordsAt(box.side, up, size, step)
+					local point, x, y = ns.RangeWordsAt(box.side, all, tall)
 					box.words:SetPoint(point, box, box.at[box.side] and point or "CENTER", x, y)
 				end
 			end
 			if family == "Plate" then
-				local over = box.side == "above" and (up > 0 and size + 4 or 0) + (words and 14 or 0) or 0
+				local over = box.side == "above" and (any and tall + 4 or 0) + (words and 14 or 0) or 0
 				rig.beaconLift = (17 * PLATE_SCALE + over) / PLATE_SCALE
 			end
 			-- (What a drag takes hold of: the icons, or the words alone; the page's own place, while they show.)
 			if box.grab then
-				local wide, tall = up * step - 3, size
-				if up == 0 then wide, tall = words and box.words:GetStringWidth() or 0, 12 * max(0.4, tonumber(Setting(keys.ySize)) or 1) end
+				local wide, high = all, tall
+				if not any then wide, high = words and box.words:GetStringWidth() or 0, 12 * max(0.4, tonumber(Setting(keys.ySize)) or 1) end
 				local held_ = dragging == box
-				if wide > 0 then box.wide, box.tall = wide, tall end
+				if wide > 0 then box.wide, box.tall = wide, high end
 				local show = held_ or (wide > 0 and how.place ~= nil and how.place() == family)
 				if box.grab.up ~= show then
 					box.grab.up = show
@@ -733,5 +839,102 @@ function ns.MakeRangeStage(picture, how)
 	stage.handle = handle
 	stage:SetScript("OnShow", function() figure:Face() end)
 	return stage
+end
+
+-- Your screen, small, over the picture while Under you's spot is set: its middle's two lines, you, and the row where it is; drag
+-- it, or click where it goes. how: { spells(list) fills list with each icon's spell (none: a dot for another look), get() gives
+-- x, y in pixels from the middle and how far the screen goes each way, set(x, y) }.
+-- Cost: drawn as the page is; a frame loop only while it's dragged.
+function ns.MakeRangeScreen(picture, how)
+	local W, H = picture.width, picture.height
+	local screen = CreateFrame("Frame", nil, picture.fx)
+	screen:SetAllPoints(picture.fx)
+	screen:SetFrameLevel(picture.fx:GetFrameLevel() + 40)
+	screen:EnableMouse(true)
+	screen:Hide()
+	local function Fill(sub, r, g, b, a)
+		local t = screen:CreateTexture(nil, "BACKGROUND", nil, sub)
+		t:SetColorTexture(r, g, b, a)
+		return t
+	end
+	Fill(-8, 0.04, 0.05, 0.06, 1):SetAllPoints()
+	local ground = Fill(-7, 0.1, 0.13, 0.15, 1)
+	ground:SetPoint("CENTER")
+	local up, across = Fill(-6, 1, 1, 1, 0.2), Fill(-6, 1, 1, 1, 0.12)
+	up:SetPoint("CENTER")
+	across:SetPoint("CENTER")
+	local you = ns.VisionPreviewUnit(screen, "player", 16, 0.35, 0.6, 1)
+	you:SetPoint("CENTER")
+	local row = CreateFrame("Frame", nil, screen)
+	row:SetSize(1, 1)
+	row:SetFrameLevel(screen:GetFrameLevel() + 6)
+	local icons, spells = {}, {}
+	local words = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	words:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", 12, 8)
+	words.searchSkip = true
+	local SIZE, MIDDLE = 12, 3 -- (an icon; how near the middle line it's held by it, the picture's px)
+	local a = 1 -- (the screen's pixels in one of the picture's)
+	function screen.Draw()
+		local x, y, halfW, halfH = how.get()
+		a = max(1, 2 * halfH / H, 2 * halfW / (W - 20))
+		ground:SetSize(2 * halfW / a, 2 * halfH / a)
+		up:SetSize(1, 2 * halfH / a)
+		across:SetSize(2 * halfW / a, 1)
+		up:SetColorTexture(1, x == 0 and 0.82 or 1, x == 0 and 0 or 1, x == 0 and 0.8 or 0.2)
+		across:SetColorTexture(1, y == 0 and 0.82 or 1, y == 0 and 0 or 1, y == 0 and 0.8 or 0.12)
+		row:ClearAllPoints()
+		row:SetPoint("CENTER", screen, "CENTER", x / a, y / a)
+		wipe(spells)
+		how.spells(spells)
+		local count = max(1, #spells)
+		for i = 1, count do
+			local icon = icons[i]
+			if not icon then
+				icon = SpellIcon(row, SIZE)
+				icons[i] = icon
+			end
+			if spells[i] then
+				icon.art:SetTexture(Texture(spells[i]))
+				icon.art:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+			else
+				icon.art:SetTexture(ns.HELP_DISC)
+				icon.art:SetTexCoord(0, 1, 0, 1)
+			end
+			icon.edge:SetShown(spells[i] ~= nil)
+			icon.art:SetVertexColor(1, spells[i] and 1 or 0.82, spells[i] and 1 or 0)
+			icon:SetPoint("CENTER", row, "CENTER", (i - (count + 1) / 2) * (SIZE + 2), 0)
+			icon:Show()
+		end
+		for i = count + 1, #icons do icons[i]:Hide() end
+		words:SetText(("%d, %d"):format(x, y))
+	end
+	local driver = CreateFrame("Frame", nil, screen)
+	driver:Hide()
+	local wasX, wasY
+	local function Follow()
+		if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then return driver:Hide() end
+		local cx, cy = GetCursorPosition()
+		if cx == wasX and cy == wasY then return end
+		wasX, wasY = cx, cy
+		local mx, my = screen:GetCenter()
+		if not mx then return end
+		local scale = screen:GetEffectiveScale()
+		local x, y = cx / scale - mx, cy / scale - my
+		if abs(x) < MIDDLE then x = 0 end
+		if abs(y) < MIDDLE then y = 0 end
+		local _, _, halfW, halfH = how.get()
+		how.set(floor(max(-halfW, min(halfW, x * a)) + 0.5), floor(max(-halfH, min(halfH, y * a)) + 0.5))
+	end
+	ns.SetOnUpdate(driver, Follow, function() driver:Hide() end)
+	screen:SetScript("OnMouseDown", function()
+		wasX, wasY = nil, nil
+		driver:Show()
+		Follow()
+	end)
+	screen:SetScript("OnMouseUp", function() driver:Hide() end)
+	screen:SetScript("OnHide", function() driver:Hide() end)
+	screen:SetScript("OnShow", function() if you.Face then you:Face() end end)
+	screen.driver, screen.row, screen.icons, screen.words = driver, row, icons, words -- (the tests')
+	return screen
 end
 end) -- (ns.Module "visions")

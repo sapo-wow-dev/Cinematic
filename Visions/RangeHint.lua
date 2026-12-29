@@ -289,6 +289,7 @@ function ns.RangeResetSlot(slot)
 	db["rangeCopy" .. slot], db["rangeLook" .. slot] = nil, nil
 	db["rangePlaceWhen" .. slot], db["rangePlaceAlways" .. slot] = nil, nil
 	if KEEP.key[slot] then db[KEEP.key[slot]] = nil end
+	db["rangeIconLook" .. slot] = nil
 	local into, out = ns.RANGE_SOUND_KEYS.into[slot], ns.RANGE_SOUND_KEYS.out[slot]
 	if into then db[into], db[out] = nil, nil end
 	for _, class in ipairs(CLASSES) do
@@ -403,6 +404,126 @@ local look = setmetatable({}, { __index = function(_, key)
 	return value
 end })
 ns.RangeHintLook = look
+
+-- An icon's own look over its place's (2026-12-29, the user: "edit all or a few of them"). One setting an icon: "" for
+-- nothing of its own, else "scale=1.2;border=thin"; what it doesn't say is its place's, as every icon was before.
+-- Cost: a setting read is two table lookups; the text is taken apart again only when it changed.
+do
+	local PLACE_KEYS = { You = { scale = "rangeHintScale", red = "rangeHintRed", cooldown = "rangeHintCooldown", flash = "rangeIconYouFlash",
+		alpha = "rangeHintAlpha", glow = "rangeHintGlow", tint = "rangeHintIconTint", round = "rangeHintIconRound", back = "rangeHintBack",
+		backAlpha = "rangeHintBackAlpha", pad = "rangeHintPad", border = "rangeHintBorder" } }
+	local NAME_OF, OWN_KEY = {}, {}
+	for name, key in pairs(PLACE_KEYS.You) do NAME_OF[key] = name end
+	for _, place in ipairs({ "Plate", "Frame" }) do
+		local p = "rangeIcon" .. place
+		PLACE_KEYS[place] = { scale = p .. "Size", red = p .. "Red", cooldown = p .. "Cooldown", flash = p .. "Flash" }
+	end
+	for place in pairs(PLACE_KEYS) do
+		for _, slot in ipairs(ns.RANGE_SLOTS_OF[place]) do
+			OWN_KEY[slot] = "rangeIconLook" .. slot
+			DEFAULTS[OWN_KEY[slot]] = ""
+		end
+	end
+	ns.RANGE_ICON_LOOK_KEY = OWN_KEY
+	-- (The rest of a nameplate's or target frame's icon, as it's always been there: a dark line round it, nothing behind.)
+	local PLAIN = { alpha = 1, glow = 0, tint = false, round = false, back = "none", backAlpha = 0.5, pad = 6, border = "thin" }
+	local ORDER = { "scale", "red", "cooldown", "flash", "alpha", "glow", "tint", "round", "back", "backAlpha", "pad", "border",
+		"r", "g", "b", "inR", "inG", "inB" }
+	local MOST = { scale = 5, alpha = 1, glow = 1, backAlpha = 1, pad = 40, r = 1, g = 1, b = 1, inR = 1, inG = 1, inB = 1 }
+	local WORDS = { back = { none = true, pill = true, panel = true }, border = { none = true, thin = true, mark = true } }
+	local function Parse(raw)
+		local own = {}
+		for name, text in (type(raw) == "string" and raw or ""):gmatch("(%a+)=([^;]+)") do
+			if MOST[name] then
+				local n = tonumber(text)
+				if n and n == n then own[name] = math.max(name == "scale" and 0.3 or 0, math.min(MOST[name], n)) end
+			elseif WORDS[name] then
+				if WORDS[name][text] then own[name] = text end
+			elseif PLACE_KEYS.You[name] and (text == "1" or text == "0") then
+				own[name] = text == "1"
+			end
+		end
+		return own
+	end
+	local read, NONE = {}, { own = {} } -- ([slot] = its text, and what it says)
+	local function Kept(slot)
+		local key = OWN_KEY[slot]
+		if not key then return NONE end
+		local raw, kept = ns.db and ns.db[key] or "", read[slot]
+		if not kept or kept.raw ~= raw then
+			local own = Parse(raw)
+			kept = { raw = raw, own = own, fancy = (own.alpha or 1) < 1 or (own.glow or 0) > 0 or own.tint or own.round
+				or (own.back or "none") ~= "none" or (own.border or "thin") ~= "thin" or false }
+			read[slot] = kept
+		end
+		return kept
+	end
+	local function PlaceSetting(place, name)
+		local key = PLACE_KEYS[place] and PLACE_KEYS[place][name]
+		if not key then return PLAIN[name] end
+		if place == "You" and name ~= "flash" then return look[key] end
+		local value = ns.db and ns.db[key]
+		if value == nil then return DEFAULTS[key] end
+		return value
+	end
+	function ns.RangeIconSetting(slot, name)
+		local value = Kept(slot).own[name]
+		if value ~= nil then return value end
+		return PlaceSetting(BASE_OF_SLOT[slot] or slot, name)
+	end
+	-- Whether one on the nameplate or the target frame has a look to draw past the plain icon.
+	function ns.RangeIconFancy(slot) return Kept(slot).fancy end
+	function ns.RangeIconColor(slot, inside)
+		local own = Kept(slot).own
+		if inside then return own.inR, own.inG, own.inB end
+		return own.r, own.g, own.b
+	end
+	local function Write(slot, changes)
+		local own, parts = Kept(slot).own, {}
+		for _, name in ipairs(ORDER) do
+			local value = own[name]
+			if changes[name] ~= nil then value = changes[name].value end
+			if value ~= nil then
+				if value == true then value = "1" elseif value == false then value = "0"
+				elseif type(value) == "number" then value = ("%.4g"):format(value) end
+				parts[#parts + 1] = name .. "=" .. value
+			end
+		end
+		ns.GetDB()[OWN_KEY[slot]] = #parts > 0 and table.concat(parts, ";") or nil
+	end
+	-- Set for these icons. all: they're every icon of the place, so it's the place's setting where it has one (a look switched
+	-- off on the old Look page reads otherwise: then theirs).
+	function ns.SetRangeIconSetting(slots, name, value, all)
+		local place = slots[1] and (BASE_OF_SLOT[slots[1]] or slots[1])
+		local key = place and PLACE_KEYS[place] and PLACE_KEYS[place][name]
+		if not place then return end
+		if all and key then ns.GetDB()[key] = value end
+		local own = value
+		if PlaceSetting(place, name) == value then own = nil end
+		for _, slot in ipairs(slots) do Write(slot, { [name] = { value = own } }) end
+	end
+	-- (r nil: the page's color again.)
+	function ns.SetRangeIconColor(slots, inside, r, g, b)
+		for _, slot in ipairs(slots) do
+			if inside then Write(slot, { inR = { value = r }, inG = { value = g }, inB = { value = b } })
+			else Write(slot, { r = { value = r }, g = { value = g }, b = { value = b } }) end
+		end
+	end
+	-- The whole look as RangeHintDraw reads it, one table a slot, made once.
+	local looks = {}
+	function ns.RangeIconLook(slot)
+		local one = looks[slot]
+		if not one then
+			one = setmetatable({}, { __index = function(_, key)
+				local name = NAME_OF[key]
+				if name then return ns.RangeIconSetting(slot, name) end
+				return look[key]
+			end })
+			looks[slot] = one
+		end
+		return one
+	end
+end
 
 -- Spell schools: the game gives no spell's school (C_Spell.GetSpellInfo has
 -- none; GetSchoolString only names a mask), so the ranged attacks' here, by
@@ -719,23 +840,32 @@ ns.RangeHintChosenSpell = ChosenSpell -- (the page's preview: Under you's spell 
 
 -- The Spell list, of the page (place "page") or a row: the page's Auto, or Same as the page; then each attack on your bars,
 -- the one picked kept in the list even off your bars now. (yards: how far it reaches, its set range if it has one.)
+-- A row's pick as its list has it: one that follows the page's spell (every row starts so) says that spell. The page's has no
+-- list of its own since 2026-12-29; a player's from before still counts, till the row picks another.
+function ns.RangeRowSpell(slot)
+	local db = ns.GetDB()
+	local picked = db and db[SpellKey(slot)]
+	if picked == nil or picked == "page" then picked = db and db[Yards.PageKey()] or "talents" end
+	return picked
+end
+function ns.SetRangeRowSpell(slot, value)
+	local db = ns.GetDB()
+	if value == "talents" and (db[Yards.PageKey()] or "talents") == "talents" then value = "page" end -- (as it starts)
+	db[SpellKey(slot)] = value
+end
 function ns.RangeHintChoices(place)
 	Scan()
 	local db = ns.GetDB()
 	local onPage = place == "page"
 	local picked = db and db[onPage and Yards.PageKey() or SpellKey(place)]
+	if not onPage then picked = ns.RangeRowSpell(place) end
 	local list = {}
 	local function Add(value, spell, text)
 		list[#list + 1] = { value = value, spell = spell, text = text, yards = spell and (Yards.Of(spell) or barYards[spell]) or nil,
 			own = spell and barYards[spell] or nil }
 	end
-	if onPage then
-		local auto = Yards.byTalents
-		Add("talents", auto, auto and L["Auto (%s)"]:format(SpellName(auto) or "?") or L["Auto (no attack spell on your bars)"])
-	else
-		local page = ChosenSpell("page")
-		Add("page", page, page and L["Same as the page (%s)"]:format(SpellName(page) or "?") or L["Same as the page"])
-	end
+	local auto = Yards.byTalents
+	Add("talents", auto, auto and L["Auto (%s)"]:format(SpellName(auto) or "?") or L["Auto (no attack spell on your bars)"])
 	-- (Only for who has it, from before your talents picked.)
 	if picked == "auto" then
 		Add("auto", autoSpell, autoSpell and L["Longest range (%s)"]:format(SpellName(autoSpell) or "?") or L["Longest range"])
@@ -906,6 +1036,9 @@ local BASE = 24 -- the mark's size at 100%, pixels
 local GLOW_FIT = 0.6 -- the shape's share of its glow texture (Media/make_range_art.py)
 local ROUND_MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
+-- (A round icon's border: the action bars' rings, each a line 1/45 of its width thicker than the last.)
+local ROUND_LINE, LINE_OF = {}, 45
+for i = 1, 10 do ROUND_LINE[i] = ART .. "ActionRing" .. i end
 -- Fonts in a language with letters of its own keep the game's (ours are Latin only).
 local ROMAN = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale and GetLocale() or ""]
 
@@ -924,8 +1057,12 @@ end
 
 -- The mark's color by the look: custom, the theme's accent, your class's,
 -- or the spell's school (custom for a spell not listed).
--- (inside: the page's In range color instead.)
-local function MarkColor(spell, inside)
+-- (inside: the page's In range color instead. slot: an icon's own color first.)
+local function MarkColor(spell, inside, slot)
+	if slot then
+		local r, g, b = ns.RangeIconColor(slot, inside)
+		if r and g and b then return r, g, b end
+	end
 	if inside then return look.rangeHintInR or 1, look.rangeHintInG or 1, look.rangeHintInB or 1 end
 	local by = look.rangeHintColorBy
 	if by == "theme" and ns.ThemeAccent then
@@ -1042,14 +1179,39 @@ local function MarkShape()
 end
 ns.RangeMarkShape = MarkShape
 
--- Lays the parts out: info = { spell, why, name (a sample's) }. Gives the
+-- A line's thickness on a frame: one unit, or as many as one of the screen's pixels takes. (Thinner, it falls between two pixels and
+-- isn't drawn: a border side gone in the page's small picture, run q69cc.)
+local function LineOn(frame)
+	local tall = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize())
+	local scale = frame:GetEffectiveScale()
+	if not tall or not Plain(scale) or not scale or scale <= 0 then return 1 end
+	return math.max(1, 1.02 * 768 / tall / scale)
+end
+ns.RangeLineOn = LineOn
+-- The border's four lines, on the box or (nothing behind the icon) just outside it.
+local function PlaceLines(p)
+	local holder, line = p.holder, LineOn(p.holder)
+	local out = p.linesOut and line or 0
+	for i, t in ipairs(p.edges) do
+		t:ClearAllPoints()
+		if i == 1 then t:SetPoint("TOPLEFT", holder, -out, out); t:SetPoint("TOPRIGHT", holder, out, out); t:SetHeight(line)
+		elseif i == 2 then t:SetPoint("BOTTOMLEFT", holder, -out, -out); t:SetPoint("BOTTOMRIGHT", holder, out, -out); t:SetHeight(line)
+		elseif i == 3 then t:SetPoint("TOPLEFT", holder, -out, out); t:SetPoint("BOTTOMLEFT", holder, -out, -out); t:SetWidth(line)
+		else t:SetPoint("TOPRIGHT", holder, out, out); t:SetPoint("BOTTOMRIGHT", holder, out, -out); t:SetWidth(line) end
+	end
+end
+ns.RangePlaceLines = PlaceLines
+
+-- Lays the parts out: info = { spell, why, name (a sample's), slot (whose
+-- icon: its own look), px (its size at 100%, 24 if not said) }. Gives the
 -- size it takes.
 function ns.RangeHintDraw(p, info)
 	info = info or {}
 	local spell = info.spell
-	local r, g, b = MarkColor(spell, info.inside)
+	local look = info.slot and ns.RangeIconLook(info.slot) or look -- luacheck: ignore 431 (an icon's own over the place's)
+	local r, g, b = MarkColor(spell, info.inside, info.slot)
 	local shape = info.plain and "icon" or MarkShape() -- (plain: one of Under you's further icons, no words)
-	local size = BASE * (tonumber(look.rangeHintScale) or 1)
+	local size = (info.px or BASE) * (tonumber(look.rangeHintScale) or 1)
 	-- The shape.
 	local hasShape = shape ~= "none"
 	if shape == "icon" then
@@ -1188,19 +1350,30 @@ function ns.RangeHintDraw(p, info)
 		t:Show()
 	end
 	-- Its border: a dark line, or one in the mark's color (round a panel or none;
-	-- a pill keeps its round edge).
+	-- a pill keeps its round edge). A round icon's is a ring on the icon itself, whatever lies behind it (the user, 2026-12-29).
 	local border = look.rangeHintBorder
-	local lined = border ~= "none" and back ~= "pill"
-	for i, t in ipairs(p.edges) do
+	local ringed = border ~= "none" and hasShape and look.rangeHintIconRound and true or false
+	local lined = border ~= "none" and back ~= "pill" and not ringed
+	if ringed then
+		local ring = p.ring
+		if not ring then
+			ring = holder:CreateTexture(nil, "ARTWORK", nil, 2) -- (over the icon's edge)
+			ring:SetPoint("CENTER", p.shape, "CENTER")
+			p.ring = ring
+		end
+		ring:SetSize(size + 2, size + 2)
+		ring:SetTexture(ROUND_LINE[math.max(1, math.min(10, math.floor(LINE_OF / (size + 2) + 0.5)))]) -- (a line one pixel thick)
+		if border == "mark" then ring:SetVertexColor(r, g, b, 1) else ring:SetVertexColor(0, 0, 0, 0.9) end
+	end
+	if p.ring then p.ring:SetShown(ringed) end
+	-- (Nothing behind it: just outside, or the icon covered the line; the user, 2026-12-29.)
+	p.linesOut = back == "none" and hasShape
+	if lined then PlaceLines(p) end
+	for _, t in ipairs(p.edges) do
 		t:SetShown(lined)
 		if lined then
 			t:SetTexture(WHITE)
 			if border == "mark" then t:SetVertexColor(r, g, b, 1) else t:SetVertexColor(0, 0, 0, 0.9) end
-			t:ClearAllPoints()
-			if i == 1 then t:SetPoint("TOPLEFT", holder); t:SetPoint("TOPRIGHT", holder); t:SetHeight(1)
-			elseif i == 2 then t:SetPoint("BOTTOMLEFT", holder); t:SetPoint("BOTTOMRIGHT", holder); t:SetHeight(1)
-			elseif i == 3 then t:SetPoint("TOPLEFT", holder); t:SetPoint("BOTTOMLEFT", holder); t:SetWidth(1)
-			else t:SetPoint("TOPRIGHT", holder); t:SetPoint("BOTTOMRIGHT", holder); t:SetWidth(1) end
 		end
 	end
 	holder:SetSize(W, H)
@@ -1256,13 +1429,33 @@ function ns.SetRangeHintSpot(x, y)
 	local nowX, nowY = ns.RangeHintSpot()
 	x, y = x or nowX, y or nowY
 	db.rangeHintNudge = 0 -- (in the spot now)
-	if math.abs(x - DEFAULTS.rangeHintX) < 0.0005 and math.abs(y - DEFAULTS.rangeHintY) < 0.0005 then
+	if math.abs(x - DEFAULTS.rangeHintX) < 0.00005 and math.abs(y - DEFAULTS.rangeHintY) < 0.00005 then
 		db.rangeHintX, db.rangeHintY = DEFAULTS.rangeHintX, DEFAULTS.rangeHintY
 		return
 	end
 	local l, b, w, h = ns.ScreenRect()
-	db.rangeHintX = math.floor((l + x * w) / UIParent:GetWidth() * 10000 + 0.5) / 10000
-	db.rangeHintY = math.floor((b + y * h) / UIParent:GetHeight() * 10000 + 0.5) / 10000
+	-- (Six decimals: at four, a pixel of a wide screen was lost.)
+	db.rangeHintX = math.floor((l + x * w) / UIParent:GetWidth() * 1000000 + 0.5) / 1000000
+	db.rangeHintY = math.floor((b + y * h) / UIParent:GetHeight() * 1000000 + 0.5) / 1000000
+end
+-- (Pixels in one of the UI's units.)
+local function PixelsAUnit()
+	local tall = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize())
+	return UIParent:GetEffectiveScale() * (tonumber(tall) or 768) / 768
+end
+-- The same in the screen's own pixels from its middle, right and up; then how far the screen goes each way.
+function ns.RangeHintPixels()
+	local x, y = ns.RangeHintSpot()
+	local _, _, w, h = ns.ScreenRect()
+	local px = PixelsAUnit()
+	local function Whole(n) return math.floor(n + 0.5) end
+	return Whole((x - 0.5) * w * px), Whole((y - 0.5) * h * px), Whole(w * px / 2), Whole(h * px / 2)
+end
+-- (x or y nil: that one stays exactly where it is.)
+function ns.SetRangeHintPixels(x, y)
+	local _, _, w, h = ns.ScreenRect()
+	local px = PixelsAUnit()
+	ns.SetRangeHintSpot(x and 0.5 + x / (w * px), y and 0.5 + y / (h * px))
 end
 
 -- ---------------------------------------------------------------------------
@@ -1489,7 +1682,7 @@ end
 -- The frame takes the mark's size: Edit Mode's box and the test's bar check.
 local drawInfo = {} -- (one table, filled each time: no garbage)
 local function Redraw()
-	drawInfo.spell, drawInfo.why = state.spell, state.why
+	drawInfo.spell, drawInfo.why, drawInfo.slot = state.spell, state.why, markRow
 	local you = places[markRow]
 	drawInfo.far = state.reaches == false and state.why == "out of range" or state.why == "pressed" and you.when == "pressout"
 	drawInfo.inside = state.reaches == true and state.always or false
@@ -1580,7 +1773,7 @@ local function Motion(elapsed)
 	local markOff = not editing and db and ns.RangeLookOn and not ns.RangeLookOn("rangeLookSpell")
 	-- (Its Show in row says not here: hidden, as CineMode's fade did for its HUD row.)
 	if not ns.RangeVisionHere() then markOff = true end
-	SetMarkAlpha(markOff and 0 or alpha * (tonumber(look.rangeHintAlpha) or 1) * pulse)
+	SetMarkAlpha(markOff and 0 or alpha * (tonumber(ns.RangeIconSetting(markRow, "alpha")) or 1) * pulse)
 	-- (On screen or gone: the icons and the distance beside it move only then, Visions/RangeMarks.lua.)
 	if (markAlpha > 0) ~= state.markUp then
 		state.markUp = markAlpha > 0
@@ -2488,8 +2681,8 @@ do
 			if type(x) == "number" and type(y) == "number" and width > 0 and height > 0 then
 				local scale = self:GetEffectiveScale() / UIParent:GetEffectiveScale()
 				local db = ns.GetDB()
-				db.rangeHintX = math.floor(x * scale / width * 1000 + 0.5) / 1000
-				db.rangeHintY = math.floor(y * scale / height * 1000 + 0.5) / 1000
+				db.rangeHintX = math.floor(x * scale / width * 1000000 + 0.5) / 1000000
+				db.rangeHintY = math.floor(y * scale / height * 1000000 + 0.5) / 1000000
 				db.rangeHintNudge = 0
 			end
 			Place()

@@ -22,6 +22,7 @@ for _, family in ipairs(FAMILIES) do
 	if family ~= "You" then
 		DEFAULTS["rangeSpot" .. family] = family == "Plate" and "above" or "right"
 		DEFAULTS["rangeSpot" .. family .. "X"], DEFAULTS["rangeSpot" .. family .. "Y"] = 0, 0
+		DEFAULTS["rangeSpot" .. family .. "OffX"], DEFAULTS["rangeSpot" .. family .. "OffY"] = 0, 0 -- (moved from its side, pixels)
 	end
 	-- (A distance's colors: the page's till it has its own.)
 	local yards = "rangeYards" .. family
@@ -38,49 +39,56 @@ for _, family in ipairs(FAMILIES) do
 		ySize = yards .. "Size", own = yards .. "Own",
 		r = yards .. "R", g = yards .. "G", b = yards .. "B", inOwn = yards .. "InOwn", inR = yards .. "InR", inG = yards .. "InG",
 		inB = yards .. "InB", spot = family ~= "You" and "rangeSpot" .. family or nil,
-		spotX = "rangeSpot" .. family .. "X", spotY = "rangeSpot" .. family .. "Y" }
+		spotX = "rangeSpot" .. family .. "X", spotY = "rangeSpot" .. family .. "Y",
+		offX = family ~= "You" and "rangeSpot" .. family .. "OffX" or nil, offY = family ~= "You" and "rangeSpot" .. family .. "OffY" or nil }
 end
 ns.RANGE_MARK_KEYS = KEYS
 local PX = { You = 24, Plate = 26, Frame = 22 } -- (an icon at 100%)
 local GAP = 3
 local RED = { 0.9, 0.12, 0.12 } -- (as an action button's out of range)
 
-local function Get(family, name)
+local function Get(family, name) -- (an icon's own settings: ns.RangeIconSetting, Visions/RangeHint.lua)
 	local key = KEYS[family][name]
-	-- (Under you's: Range Hint's own mark's settings, read as it reads them.)
-	if family == "You" and (name == "size" or name == "red" or name == "cooldown") then return ns.RangeHintLook[key] end
 	local db = ns.db
 	local value = db and db[key]
 	if value == nil then value = DEFAULTS[key] end
 	return value
 end
 
--- Where a family's marks sit: its side ("right", "left", "above", "below", "on" or "free"), and how far off when free.
+-- Where a family's marks sit: its side ("right", "left", "above", "below", "on" or "free"), and how far off it (free: off the
+-- bar's or the portrait's middle).
 local SIDES = { right = true, left = true, above = true, below = true, on = true, free = true }
 ns.RANGE_SPOT_SIDES = { "right", "left", "above", "below", "on" }
 function ns.RangeSpot(family)
 	if family == "You" then return nil, 0, 0 end
 	local side = Get(family, "spot")
 	if not SIDES[side] then side = DEFAULTS[KEYS[family].spot] end
-	if side ~= "free" then return side, 0, 0 end
+	if side ~= "free" then return side, tonumber(Get(family, "offX")) or 0, tonumber(Get(family, "offY")) or 0 end
 	return side, tonumber(Get(family, "spotX")) or 0, tonumber(Get(family, "spotY")) or 0
 end
 -- How they stand on their side, the game's and the page's picture alike: away from the bar or the portrait. An icon's point
--- on the box, across and up (at: which of up icons); then the words'.
+-- on the box and how far across its middle goes (along: how wide what's before it is, gaps and all; wide: its own; all: the
+-- whole row's); then the words' (all 0: no icon up; tall: the tallest).
 local ICON_POINT = { above = "BOTTOM", below = "TOP" }
-function ns.RangeIconAt(side, at, up, size, step)
-	local x = (at - (up + 1) / 2) * step
-	if side == "right" then x = size / 2 + (at - 1) * step
-	elseif side == "left" then x = -size / 2 - (up - at) * step end
-	return ICON_POINT[side] or "CENTER", x, 0
+function ns.RangeIconAt(side, along, wide, all)
+	local x = along + wide / 2
+	if side == "left" then x = x - all elseif side ~= "right" then x = x - all / 2 end
+	return ICON_POINT[side] or "CENTER", x
 end
-function ns.RangeWordsAt(side, up, size, step)
-	if side == "right" then return "LEFT", up * step, 0 end
-	if side == "left" then return "RIGHT", -up * step, 0 end
-	if side == "above" then return "BOTTOM", 0, up > 0 and size + 5 or 0 end
-	if side == "below" then return "TOP", 0, up > 0 and -size - 5 or 0 end
-	if up > 0 then return "TOP", 0, -size / 2 - 4 end
+function ns.RangeWordsAt(side, all, tall)
+	local up = all > 0
+	if side == "right" then return "LEFT", up and all + GAP or 0, 0 end
+	if side == "left" then return "RIGHT", up and -all - GAP or 0, 0 end
+	if side == "above" then return "BOTTOM", 0, up and tall + 5 or 0 end
+	if side == "below" then return "TOP", 0, up and -tall - 5 or 0 end
+	if up then return "TOP", 0, -tall / 2 - 4 end
 	return "CENTER", 0, 0
+end
+-- An icon's room in its row: its size, and its background's edge round it.
+function ns.RangeIconWide(slot, px)
+	local size = px * math.max(0.3, tonumber(ns.RangeIconSetting(slot, "scale")) or 1)
+	if ns.RangeIconSetting(slot, "back") == "none" then return size, size end
+	return size + 2 * (tonumber(ns.RangeIconSetting(slot, "pad")) or 0), size
 end
 local spots = { Plate = {}, Frame = {} } -- (read with the settings; a change places the box again)
 
@@ -206,7 +214,7 @@ local function Glow(icon, on)
 		end
 	end
 	if not icon.burst then return end
-	local size = icon:GetWidth()
+	local size = icon.px or icon:GetWidth()
 	icon.burst:SetSize(size * 150 / 54, size * 150 / 54)
 	icon.loop:SetSize(size * 76 / 54, size * 76 / 54)
 	Glow(icon, false)
@@ -214,33 +222,49 @@ local function Glow(icon, on)
 	icon.burst:Show()
 	icon.burst.group:Play()
 end
+-- (Drawn by Range Hint's own code, as Under you's first icon: its border, background, opacity, tint, round and glow. A player,
+-- 2026-12-29: only the first had them. The nameplate's and the target frame's too, once one has a look past the plain icon.)
+local function Dressed(icon)
+	icon.holder = CreateFrame("Frame", nil, icon)
+	icon.holder:SetPoint("CENTER")
+	icon.dress = ns.RangeHintMakeParts(icon.holder)
+end
 local function MakeIcon(box, family)
 	local icon = CreateFrame("Frame", nil, box)
 	icon:EnableMouse(false)
 	icon:Hide()
+	icon.over = CreateFrame("Frame", nil, icon) -- (the ready glow's)
+	icon.over:SetPoint("CENTER")
+	icon.over:SetSize(1, 1)
+	icon.over:SetFrameLevel(icon:GetFrameLevel() + 4)
 	if family == "You" then
-		-- (Drawn by Range Hint's own code, as the first icon: its border, background, opacity, tint, round and glow. A player,
-		-- 2026-12-29: only the first had them.)
-		icon.holder = CreateFrame("Frame", nil, icon)
-		icon.holder:SetPoint("CENTER")
-		icon.parts = ns.RangeHintMakeParts(icon.holder)
-		icon.art = icon.parts.shape
-		icon.over = CreateFrame("Frame", nil, icon.holder) -- (the ready glow's)
-		icon.over:SetPoint("CENTER")
-		icon.over:SetSize(1, 1)
-		icon.over:SetFrameLevel(icon.holder:GetFrameLevel() + 3)
+		Dressed(icon)
+		icon.parts, icon.art = icon.dress, icon.dress.shape
 		Fade(icon)
 		return icon
 	end
 	local edge = icon:CreateTexture(nil, "BACKGROUND")
+	icon.edge = edge
 	edge:SetPoint("TOPLEFT", -1, 1)
 	edge:SetPoint("BOTTOMRIGHT", 1, -1)
 	edge:SetColorTexture(0, 0, 0, 0.8)
 	icon.art = icon:CreateTexture(nil, "ARTWORK")
 	icon.art:SetAllPoints()
 	icon.art:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	icon.plain = icon.art
 	Fade(icon)
 	return icon
+end
+-- One on the nameplate or the target frame: plain, or drawn as Under you's.
+local function Dress(icon, fancy)
+	if (icon.parts ~= nil) == fancy then return end
+	if fancy and not icon.dress then Dressed(icon) end
+	icon.parts = fancy and icon.dress or nil
+	icon.art = fancy and icon.dress.shape or icon.plain
+	icon.plain:SetShown(not fancy)
+	icon.edge:SetShown(not fancy)
+	icon.holder:SetShown(fancy)
+	icon.spell, icon.stamp, icon.far = nil, nil, nil -- (drawn afresh)
 end
 local function Swipe(owner, over)
 	local swipe = CreateFrame("Cooldown", nil, owner, "CooldownFrameTemplate")
@@ -309,7 +333,7 @@ local function FramePlace(box)
 	box.placed, spot.moved, box.low = true, false, low
 	local at = FRAME_AT[spot.side]
 	box:ClearAllPoints()
-	if at then box:SetPoint(at[1], boxes.portrait, at[2], at[3], at[4] - low)
+	if at then box:SetPoint(at[1], boxes.portrait, at[2], at[3] + spot.x, at[4] - low + spot.y)
 	else box:SetPoint("CENTER", boxes.portrait, "CENTER", spot.x, spot.y) end
 end
 -- The plate's own icons there: your debuffs over the bar, crowd control past the level box, its marker, elite mark and buffs to
@@ -433,13 +457,14 @@ local function PlatePlace(box)
 	box:ClearAllPoints()
 	box.gap = lift > 0 and 14 or 6 -- (clear of the name: at 6 they touched it, run q1a6a)
 	local side, ok = spot.side
+	local dx, dy = spot.x, spot.y -- (moved from its side; free: from the bar's middle)
 	local row, off, over = PlateRow(plate, side, box, box.gap)
 	if row then
 		if side == "above" then
-			ok = pcall(box.SetPoint, box, "LEFT", bar, "LEFT") and pcall(box.SetPoint, box, "RIGHT", bar, "RIGHT")
-				and pcall(box.SetPoint, box, "BOTTOM", row, "TOP", 0, off)
-		elseif side == "left" then ok = pcall(box.SetPoint, box, "RIGHT", row, "LEFT", -off, 0)
-		else ok = pcall(box.SetPoint, box, "LEFT", row, "RIGHT", off, 0) end
+			ok = pcall(box.SetPoint, box, "LEFT", bar, "LEFT", dx, 0) and pcall(box.SetPoint, box, "RIGHT", bar, "RIGHT", dx, 0)
+				and pcall(box.SetPoint, box, "BOTTOM", row, "TOP", 0, off + dy)
+		elseif side == "left" then ok = pcall(box.SetPoint, box, "RIGHT", row, "LEFT", dx - off, dy)
+		else ok = pcall(box.SetPoint, box, "LEFT", row, "RIGHT", off + dx, dy) end
 		if not ok then
 			row, off, over = nil, nil, nil
 			box:ClearAllPoints()
@@ -447,11 +472,11 @@ local function PlatePlace(box)
 	end
 	box.row, box.off, box.over = row, off, over or 0
 	if row then -- (hung above)
-	elseif side == "above" then ok = pcall(box.SetPoint, box, "BOTTOM", bar, "TOP", 0, lift + box.gap)
-	elseif side == "below" then ok = pcall(box.SetPoint, box, "TOP", bar, "BOTTOM", 0, -CastBelow(box, bar)) -- (its cast bar between)
-	elseif side == "left" then ok = pcall(box.SetPoint, box, "RIGHT", bar, "LEFT", -10, 0)
-	elseif side == "right" then ok = pcall(box.SetPoint, box, "LEFT", far, "RIGHT", 10, 0)
-	else ok = pcall(box.SetPoint, box, "CENTER", bar, "CENTER", spot.x, spot.y) end
+	elseif side == "above" then ok = pcall(box.SetPoint, box, "BOTTOM", bar, "TOP", dx, lift + box.gap + dy)
+	elseif side == "below" then ok = pcall(box.SetPoint, box, "TOP", bar, "BOTTOM", dx, dy - CastBelow(box, bar)) -- (its cast bar between)
+	elseif side == "left" then ok = pcall(box.SetPoint, box, "RIGHT", bar, "LEFT", dx - 10, dy)
+	elseif side == "right" then ok = pcall(box.SetPoint, box, "LEFT", far, "RIGHT", 10 + dx, dy)
+	else ok = pcall(box.SetPoint, box, "CENTER", bar, "CENTER", dx, dy) end
 	if not ok then return false end
 	box.plate, spot.moved = plate, false
 	return true
@@ -480,15 +505,16 @@ local function MarkUp()
 	return first ~= nil and first == state.markRow and (state.markUp or state.out and ns.RangeVisionHere(first)) and true or false
 end
 
--- One of Under you's further icons, drawn as the first is: only when its spell, its answer or a setting changed.
+-- One of Under you's further icons, drawn as the first is (or another place's with a look past the plain one): only when its
+-- spell, its answer or a setting changed.
 local lookStamp = 0 -- (one more at each settings change)
 local plain = { plain = true }
-local function DrawYou(icon, spell, far, inside)
+local function DrawYou(icon, slot, px, spell, far, inside)
 	if icon.stamp == lookStamp and icon.spell == spell and icon.far == far and icon.inside == inside then return end
 	icon.stamp, icon.spell, icon.far, icon.inside = lookStamp, spell, far, inside
-	plain.spell, plain.far, plain.inside = spell, far, inside
+	plain.spell, plain.far, plain.inside, plain.slot, plain.px = spell, far, inside, slot, px
 	icon.wide = ns.RangeHintDraw(icon.parts, plain)
-	icon.holder:SetAlpha(tonumber(ns.RangeHintLook.rangeHintAlpha) or 1)
+	icon.holder:SetAlpha(tonumber(ns.RangeIconSetting(slot, "alpha")) or 1)
 end
 
 -- The icons in their line. One that just came up stands in its place at once, the others slide there (the Cooldown Manager's
@@ -544,46 +570,40 @@ local function MarkHome()
 	MARK.x, MARK.goal, MARK.up = 0, 0, false
 	ns.RangeMarkAcross(0)
 end
--- up: how many have a place. Under you: centered on the spot, the mark one of them, one gap between any two whatever is round them.
-local function Line(family, box, spells, side, up, size, step, close, markOn, fresh)
-	if family ~= "You" then
-		for i = 1, #spells do
-			local icon = box.icons[i]
-			if icon and icon:IsShown() then
-				local point, x = ns.RangeIconAt(side, icon.at, up, size, step)
-				GoTo(icon, point, box, x, fresh or icon.new, side)
-				icon.new = nil
-			end
-		end
-		return
-	end
-	local look, markRow = ns.RangeHintLook, ns.RangeState.markRow
-	local usual = size + (look.rangeHintBack ~= "none" and 2 * (tonumber(look.rangeHintPad) or 0) or 0)
-	local first = ns.RangeState.wide or usual
-	local x
+-- One gap between any two, however big each is and whatever is round it. Under you: centered on the spot, Range Hint's own mark
+-- one of them. Gives how wide the row is and how tall its tallest, 0 with none up.
+local function Line(family, box, spells, side, close, markOn, fresh)
+	local you, markRow = family == "You", ns.RangeState.markRow
+	local all, tall, any_ = 0, 0, false
 	for pass = 1, 2 do
 		local along = 0
 		for i, slot in ipairs(spells) do
-			local mark = slot == markRow
+			local mark = you and slot == markRow
 			local icon = not mark and box.icons[i] or nil
 			local there = mark and markOn or icon and icon:IsShown()
 			if there or not close then
-				local wide = mark and (markOn and first or usual) or icon and icon.wide or usual
+				local wide = ns.RangeIconWide(slot, PX[family])
+				if pass == 1 and there then any_, tall = true, math.max(tall, wide) end
+				if mark and markOn then wide = ns.RangeState.wide or wide end -- (with its words)
 				if pass == 2 and there then
-					local at = x + along + wide / 2
-					if mark then GoTo(MARK, "CENTER", box, at, fresh or not MARK.up)
+					local point, x = ns.RangeIconAt(side, along, wide, all)
+					if mark then GoTo(MARK, point, box, x, fresh or not MARK.up)
 					else
-						GoTo(icon, "CENTER", box, at, fresh or icon.new)
+						GoTo(icon, point, box, x, fresh or icon.new, side)
 						icon.new = nil
 					end
 				end
 				along = along + wide + GAP
 			end
 		end
-		x = -(along - GAP) / 2
+		all = math.max(0, along - GAP)
 	end
-	MARK.up = markOn
-	if not markOn then MarkHome() end
+	if you then
+		MARK.up = markOn
+		if not markOn then MarkHome() end
+	end
+	if not any_ then return 0, 0 end
+	return all, tall
 end
 
 -- One family's row of icons and its line of words. Gives how high it stands (the plate's beacon goes over it).
@@ -614,12 +634,9 @@ local function DrawFamily(family, foe, here)
 	end
 	box:Show()
 	local places, state = ns.RangeState.places, ns.RangeState
-	local size = PX[family] * math.max(0.3, tonumber(Get(family, "size")) or 1)
-	box.size = size -- (Under you's: as big as Range Hint's own mark beside it)
-	local red, cools, flash, close = Get(family, "red"), Get(family, "cooldown"), Get(family, "flash"), Get(family, "close")
+	local close = Get(family, "close")
 	local markOn = family == "You" and MarkUp()
 	-- (In a line, in the page's order, over the middle; those not up now leave no hole.)
-	local up = 0
 	for i, slot in ipairs(r.spells) do
 		local pl = places[slot]
 		local icon = box.icons[i]
@@ -631,13 +648,17 @@ local function DrawFamily(family, foe, here)
 		end
 		if icon then
 			if show then
-				if icon.px ~= size then
-					icon.px = size
-					icon:SetSize(size, size)
+				local wide, size = ns.RangeIconWide(slot, PX[family])
+				if family ~= "You" then Dress(icon, ns.RangeIconFancy(slot) and true or false) end
+				local room = family ~= "You" and wide or size -- (by a side, its background stands off it too)
+				if icon.px ~= size or icon.room ~= room then
+					icon.px, icon.room = size, room
+					icon:SetSize(room, room)
 				end
+				local red, cools = ns.RangeIconSetting(slot, "red"), ns.RangeIconSetting(slot, "cooldown")
 				-- (An attack pressed too far: its row has no answer of its own.)
 				local far = red and (pl.reaches == false or pl.onPress and pl.when == "pressout") or false
-				if icon.parts then DrawYou(icon, pl.spell, far, pl.reaches == true)
+				if icon.parts then DrawYou(icon, slot, PX[family], pl.spell, far, pl.reaches == true)
 				elseif icon.spell ~= pl.spell then
 					icon.spell = pl.spell
 					icon.art:SetTexture(Icon(pl.spell))
@@ -646,8 +667,19 @@ local function DrawFamily(family, foe, here)
 					icon.far = far
 					if far then icon.art:SetVertexColor(RED[1], RED[2], RED[3]) else icon.art:SetVertexColor(1, 1, 1) end
 				end
+				icon.cools = cools
 				if cools then
-					icon.swipe = icon.swipe or Swipe(icon.holder or icon, icon)
+					if not icon.swipe then
+						icon.swipe = Swipe(icon, icon.over)
+						icon.swipe:SetFrameLevel(icon:GetFrameLevel() + 3)
+					end
+					if icon.swiped ~= size then
+						icon.swiped = size
+						icon.swipe:ClearAllPoints()
+						icon.swipe:SetPoint("CENTER")
+						icon.swipe:SetSize(size, size)
+					end
+					icon.swipe:SetAlpha(tonumber(ns.RangeIconSetting(slot, "alpha")) or 1)
 					SetCooldown(icon.swipe, pl.spell)
 				elseif icon.swipe then
 					icon.swipe:Clear()
@@ -656,11 +688,8 @@ local function DrawFamily(family, foe, here)
 			end
 			if show and not icon:IsShown() then icon.new = true end
 			Put(icon, show)
-			-- (One fading out keeps its place till it's gone: the others slid over it.)
-			if icon:IsShown() then
-				up = up + 1
-				icon.at = close and up or i
-			end
+			if icon:IsShown() then icon.at = i end -- (one fading out keeps its place till it's gone: the others slid over it)
+			local flash = ns.RangeIconSetting(slot, "flash")
 			-- (Come into range: the ready glow. A new target: never.)
 			if show and flash and pl.reaches == true and box.was[slot] == false then Glow(icon, true) end
 			if not show or not flash or pl.reaches == false then Glow(icon, false) end
@@ -672,9 +701,7 @@ local function DrawFamily(family, foe, here)
 	for i, icon in pairs(box.icons) do
 		if i > #r.spells then Put(icon, false, true) Glow(icon, false) end
 	end
-	local step = size + GAP
-	if not close and up > 0 then up = #r.spells end
-	Line(family, box, r.spells, side, up, size, step, close, markOn, fresh)
+	local all, high = Line(family, box, r.spells, side, close, markOn, fresh)
 	-- (The distance: one line however many rows show it, in the first one's color.)
 	local line = box.words[1]
 	local from
@@ -709,24 +736,23 @@ local function DrawFamily(family, foe, here)
 			line.text:SetText(distance or "")
 			line.text:ClearAllPoints()
 			if side then
-				local point, x, y = ns.RangeWordsAt(side, up, size, step)
+				local point, x, y = ns.RangeWordsAt(side, all, high)
 				line.text:SetPoint(point, box, side ~= "on" and side ~= "free" and point or "CENTER", x, y)
 			-- (Under the first icon, as the page's picture has it: it was beside it, on it when long.)
 			elseif MarkUp() then line.text:SetPoint("TOP", _G.CinematicRangeHint, "BOTTOM", 0, -4)
-			else line.text:SetPoint("TOP", box, "BOTTOM", 0, up > 0 and -(size + (ns.RangeHintLook.rangeHintBack ~= "none"
-				and 2 * (tonumber(ns.RangeHintLook.rangeHintPad) or 0) or 0)) / 2 - 4 or 6) end
+			else line.text:SetPoint("TOP", box, "BOTTOM", 0, all > 0 and -high / 2 - 4 or 6) end
 		end
 		Put(line, from ~= nil)
 	end
-	local tall = (up > 0 and size + 5 or 0) + (from and line.size + 3 or 0)
+	local tall = (all > 0 and high + 5 or 0) + (from and line.size + 3 or 0)
 	if side and side ~= "above" then return 0 end -- (nothing of it over the bar)
-	return tall > 0 and tall + (box.gap or 6) - 6 + (box.over or 0) or 0
+	return tall > 0 and tall + (box.gap or 6) - 6 + (box.over or 0) + (side and math.max(0, spots[family].y) or 0) or 0
 end
 
 -- Range Hint's own mark's cooldown (Under you's first icon).
 local function MarkCooldown()
 	local state, parts = ns.RangeState, ns.RangeHintParts
-	local on = #rows.You.spells > 0 and state.out and state.spell and ns.RangeHintLook.rangeHintCooldown and parts and true or false
+	local on = #rows.You.spells > 0 and state.out and state.spell and parts and ns.RangeIconSetting(state.markRow, "cooldown") and true or false
 	if on then
 		markSwipe = markSwipe or Swipe(parts.holder, parts.shape)
 		cooldowns = true
@@ -744,7 +770,7 @@ local markWas
 local function MarkGlow(here)
 	local state, parts = ns.RangeState, ns.RangeHintParts
 	local on = here and #rows.You.spells > 0 and state.out and state.spell and state.foe and parts and ns.RangeVisionHere(state.markRow)
-		and Get("You", "flash")
+		and ns.RangeIconSetting(state.markRow, "flash")
 	if on and state.reaches == true and markWas == false then
 		if not markGlow then
 			markGlow = CreateFrame("Frame", nil, parts.holder)
@@ -853,7 +879,7 @@ ns.TimedSetScript("Visions/RangeMarks.lua", events, "OnEvent", function(_, event
 		for _, family in ipairs(FAMILIES) do
 			local box = boxes[family]
 			for _, icon in pairs(box and box.icons or {}) do
-				if icon.on and icon.swipe and Get(family, "cooldown") then SetCooldown(icon.swipe, icon.spell) end
+				if icon.on and icon.swipe and icon.cools then SetCooldown(icon.swipe, icon.spell) end
 			end
 		end
 		if markSwipe and markSwipe:IsShown() and ns.RangeState.spell then SetCooldown(markSwipe, ns.RangeState.spell) end

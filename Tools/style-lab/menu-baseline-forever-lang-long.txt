@@ -780,32 +780,49 @@ RaidRa FramesFra: cut: GulGu'danda
 RaidRa FramesFra: cut: MalfurionMalf
 RaidRa FramesFra: cut: SaurfangSaur
 RaidRa FramesFra: cut: SylvanasSylv
-RangeRa VisionVis > Camera breathe, More: cut: AlwaysAlw
-RangeRa VisionVis > Camera breathe, More: over: AlwaysAlw / CombatCom
-RangeRa VisionVis > Click ring, More: cut: AlwaysAlw
-RangeRa VisionVis > Click ring, More: over: AlwaysAlw / CombatCom
-RangeRa VisionVis > Click tracer, More: cut: AlwaysAlw
-RangeRa VisionVis > Edge vignette, More: cut: AlwaysAlw
-RangeRa VisionVis > Edge vignette, More: over: AlwaysAlw / CombatCom
-RangeRa VisionVis > Frame portraitring, More: cut: AlwaysAlw
-RangeRa VisionVis > Frame spell right, More: cut: AlwaysAlw
-RangeRa VisionVis > Frame yards above, More: cut: AlwaysAlw
-RangeRa VisionVis > Frame yards below, More: cut: AlwaysAlw
-RangeRa VisionVis > Frame yards left, More: cut: AlwaysAlw
-RangeRa VisionVis > Home, More: cut: AlwaysAlw
-RangeRa VisionVis > Home, More: over: AlwaysAlw / CombatCom
-RangeRa VisionVis > Plate brackets, More: cut: AlwaysAlw
-RangeRa VisionVis > Plate claws, More: cut: AlwaysAlw
-RangeRa VisionVis > Plate spell left, More: cut: AlwaysAlw
-RangeRa VisionVis > Plate yards below, More: cut: AlwaysAlw
-RangeRa VisionVis > Plate yards, More: cut: AlwaysAlw
-RangeRa VisionVis > Self, More: cut: AlwaysAlw
-RangeRa VisionVis > Self, More: over: AlwaysAlw / CombatCom
-RangeRa VisionVis > Sound, More: cut: AlwaysAlw
-RangeRa VisionVis > Sound, More: over: AlwaysAlw / CombatCom
-RangeRa VisionVis > You march, More: cut: AlwaysAlw
-RangeRa VisionVis > You spell, More: cut: AlwaysAlw
-RangeRa VisionVis > You trail:chevrons, More: cut: AlwaysAlw
+RangeRa VisionVis > Camera breathe, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Camera breathe, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Click ring, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Click ring, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Click tracer, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Click tracer, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Edge vignette, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Edge vignette, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Frame portraitring, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Frame portraitring, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Frame spell right, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Frame spell right, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Frame yards above, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Frame yards above, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Frame yards below, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Frame yards below, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Frame yards left, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Frame yards left, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Plate brackets, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Plate brackets, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Plate claws, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Plate claws, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Plate spell left, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Plate spell left, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Plate yards below, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Plate yards below, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Plate yards, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Plate yards, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Plate, full, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Plate, full, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Self, Spell: cut: AlwaysAlw
+RangeRa VisionVis > Self, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > Sound: cut: AlwaysAlw
+RangeRa VisionVis > Sound: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > You march, Spell: cut: AlwaysAlw
+RangeRa VisionVis > You spell, Spell: cut: AlwaysAlw
+RangeRa VisionVis > You spell, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > You trail:chevrons, Spell: cut: AlwaysAlw
+RangeRa VisionVis > You trail:chevrons, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > You, four icons, Spell: cut: AlwaysAlw
+RangeRa VisionVis > You, four icons, Spell: over: AlwaysAlw / CombatCom
+RangeRa VisionVis > You, two picked, mixed, Spell: cut: AlwaysAlw
+RangeRa VisionVis > You, two picked, mixed, Spell: over: AlwaysAlw / CombatCom
 ScriptsScr > ScriptScr: cut: SwaySw withinwit 45° of wherewh theth s
 ShoulderShou CamCa > All on > CalibrateCali: cut: AlwaysAlw
 ShoulderShou CamCa > All on > CalibrateCali: over: AlwaysAlw / CombatCom

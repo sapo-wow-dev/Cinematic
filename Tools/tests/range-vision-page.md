@@ -66,6 +66,9 @@ Test: Dev/RangeHintTest.lua, steps onepage, newlooks, walkin. Offline: Tools/off
 | 10 | 2026-12-29 | qa494 Forever, spotsliders and iconrow (16 pass, 0 errors), its three shots opened | P22, P21 in numbers | P21 to the eye: the step before left the settings window open over the icons. It's closed now, and the page's picture has a check of its own (P23) |
 | 11 | 2026-12-29 | qd779 Forever, iconrow (14 pass, 0 errors), its three shots opened | P21, P23 | - |
 | 12 | 2026-12-29 | qc333 Forever, rangereload (11 pass, 0 errors), the same game process throughout | P24 | - |
+| 13 | 2026-12-29 | qc424 Forever, spotsliders and iconpick (28 pass, 0 errors), its ten shots opened | P26, P27 (the mark on the very pixel), P25 but for what the shots showed | the picture: a big icon over the nameplate cut by its top, a border side gone; the Look tab 21 px too tall; a long spell cut in its dropdown. No check looked at those; the height and the cut are pinned in rangepage.lua now |
+| 14 | 2026-12-29 | q69cc Forever, iconpick (20 pass, 0 errors), its nine shots opened | P29, P30 on the real icons; the big icon whole in the picture, the spell's name whole | P28 half: a gold side still gone in the picture (0.84 of a pixel thick, between two pixels: not the snapping); a scroll bar on Look though all fits (the 16 empty under the last card) |
+| 15 | 2026-12-29 | qf62f Forever, a paladin, iconpick (22 pass, 0 errors), its nine shots opened | P31: every line in the picture drawn (the thinnest 1.02 of a pixel), no scroll bar on Look (0.0 over) | nothing. Not run: retail |
 
 After run 2: on retail the marks sat a bar too high, on the next plate: the name is inside the bar there. The first fix failed (run 3, P10).
 
@@ -78,3 +81,28 @@ After run 2: on retail the marks sat a bar too high, on the next plate: the name
 - Broke: nothing in game; the replay did twice: the press step needed you far from the enemy, and the layout step compared the saved layout with itself (none is saved now). Both set by the test now.
 - Unknown: P20. Offline has no real rows, fades or cast bar sizes.
 - Covers: all 14 in one step, one pull. Not: 13's Show in itself (same rule as 3, offline), a cast bar on screen (its size is read), retail (same code, offline only).
+
+## Reevaluation before run 13
+- Broke: nothing. The page is remade from the mock the user OK'd ("build", 2026-12-29): icons picked one, a few or all, three tabs,
+  positions in pixels, a look for each icon.
+- Unknown: P25: does each control of the new page draw, clear of its neighbors, as in the mock (sliders, dropdowns and typing
+  boxes aren't drawn in the Menu Lab)? P26: are the real icons drawn each with its own size, border, panel, one row centered on the
+  spot with even gaps, and a nameplate's icon with a look of its own? P27: is the mark drawn on the very pixel the page says?
+- Covers: all three in one run, iconpick and spotsliders, a shot per view. Not: a drag by a real hand on the small screen (offline:
+  rangepage.lua drives it), a click on an icon in the picture (offline too), retail (same code, offline on both).
+
+## Reevaluation before run 14
+- Broke: nothing in the numbers; four flaws only the shots showed (run 13's row). The test also set the border and background behind
+  the page, so they read old: it presses their own buttons now.
+- Unknown: P28: in the page's picture, is every side of a border and of the picked ring drawn (thin lines off the pixel grid)? Is the
+  big icon whole over the nameplate, the Look tab without a scroll bar, the spell's name whole?
+- P29 (added before the run, the user's OK): a round icon's border is a ring on the icon, in the picture and on the real nameplate.
+- P30 (added before the run, the user's OK): a square icon with a border and no background: all four sides show, just outside it.
+- Covers: all of it in iconpick alone. Not: spotsliders (settled), retail (offline on both).
+
+## Reevaluation before run 15
+- Broke: my reading of run 13's missing side (snapping) was a guess; the pixels of the shot said 0.84 thick. Offline had no pixel
+  sizes, and its texts are a little shorter than the game's, so its "fits" was too close.
+- Now: lines are at least a pixel (ns.RangeLineOn; pinned for 720 to 2160 in rangehintstyle.lua), the page's end is 4, not 16, and
+  offline asks for 10 to spare. The step measures both itself: the scroll range, the thinnest line.
+- Unknown: P31: both, in the game. Covers: iconpick alone.

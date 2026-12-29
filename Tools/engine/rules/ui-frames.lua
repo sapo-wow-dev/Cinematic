@@ -3826,4 +3826,18 @@ return {
     proof = "/cine debug whyunits, queue q41bf (Forever 71619, Ratchet), shot WoWScrnShot_122726_130116",
     source = "Tools/tests/why-units.md",
   },
+  {
+    id = "forever.frame.line-under-a-pixel-vanishes",
+    area = "frames",
+    clients = { "forever" },
+    api = { "Texture:SetHeight", "Texture:SetWidth", "Texture:SetSnapToPixelGrid", "Frame:GetEffectiveScale", "GetPhysicalScreenSize" },
+    when = "a plain colored texture as a thin line, on a frame drawn small",
+    rule = "A line thinner than one screen pixel is drawn at full strength or not at all, by whether it lies over a pixel's middle: a border loses a side. At 0.84 of a pixel, sides were gone both with the pixel grid snapping on and with it off.",
+    works = { "a thickness of at least 768 / the screen's height in pixels / the frame's effective scale (ns.RangeLineOn; 1.02 of a pixel: every side drawn)" },
+    fails = { "SetHeight(1) on a frame at scale 0.45, 1440 pixels tall", "SetSnapToPixelGrid(false) with SetTexelSnappingBias(0)" },
+    status = "tested",
+    tested = "2026-12-29",
+    proof = "/cine debug rangehint iconpick, queue qc424, q69cc (sides gone) and qf62f (whole), Forever, 3440x1440",
+    source = "Tools/tests/range-vision-page.md",
+  },
 }

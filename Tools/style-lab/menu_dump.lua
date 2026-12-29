@@ -813,8 +813,9 @@ local function Explore(page, entry, visited, path)
 	end
 end
 
--- Range Vision's page (Visions/RangePage.lua): its views, each place with the looks whose controls differ, + More shut and
--- open. A full place: six rows, a long name picked, a druid's worth of attacks (22 on their bars, run q11e9).
+-- Range Vision's page (Visions/RangePage.lua): home, each place's tabs with the looks whose controls differ and their Fine
+-- tuning; several icons picked, alike and mixed. A full place: six rows, a long name picked, a druid's worth of attacks (22 on
+-- their bars, run q11e9).
 local function RangeViews(page, entry)
 	local R = ns.rangePage
 	if not R then entry.error = "no page test" return end
@@ -835,18 +836,23 @@ local function RangeViews(page, entry)
 		IsSpellHelpful = function() return false end,
 		GetSpellTexture = function(id) return byId[id] and "Interface\\Icons\\" .. byId[id][4] end }, { __index = real[2] })
 	ns.RangeHintChoices("page")
-	local function At(name, more)
-		if more then
-			if not R.P.moreOpen then R.P.cards[#R.P.cards].more:Click() end
-		end
+	local function At(name)
 		Flush(panel, SETTLE)
-		Look(page, name .. (more and ", More" or ""), entry)
+		Look(page, name, entry)
 	end
-	local function Both(name) At(name) At(name, true) end
+	-- (Every tab the place has, and its look's Fine tuning.)
+	local function Each(name)
+		At(name)
+		if R.tabs.list.frame:IsShown() then
+			if R.fineLine:IsShown() then R.SetDeep(true) At(name .. ", Fine tuning") R.SetDeep(false) end
+			R.SetTab("Spell")
+			At(name .. ", Spell")
+			if R.tabs.buttons.Position:IsShown() then R.SetTab("Position") At(name .. ", Position") end
+			R.SetTab("Look")
+		end
+	end
 	R.Go("home")
-	At("Home", true)
-	R.Go("spell")
-	At("Spell")
+	At("Home")
 	for _, each in ipairs({ { "You", "trail:chevrons", "out" }, { "You", "spell", "always" }, { "You", "march", "pressout" },
 		{ "Plate", "brackets", "always" }, { "Plate", "yards", "out" }, { "Plate", "claws", "pressin" }, { "Frame", "portraitring", "always" },
 		{ "Frame", "spell", "always", "right" }, { "Frame", "yards", "always", "left" }, { "Frame", "yards", "always", "below" },
@@ -863,18 +869,33 @@ local function RangeViews(page, entry)
 		end
 		if each[4] then db["rangeSpot" .. type] = each[4] end -- (its Position, its icon or distance there)
 		R.Go(type)
-		Both(type .. " " .. look .. (each[4] and " " .. each[4] or ""))
+		Each(type .. " " .. look .. (each[4] and " " .. each[4] or ""))
 		ns.RangePressChoices = choices
 	end
 	db.rangeLookSelfHighlight = true
 	R.Go("Self")
-	Both("Self")
+	Each("Self")
 	db.rangeSoundIn, db.rangeSoundOut = 206593, 206823
 	R.Go("Sound")
-	Both("Sound")
+	At("Sound")
+	db.rangeLookYou, db.rangePlaceWhenYou = "spell", "out"
+	R.Go("You")
+	for _ = 1, 3 do R.Add() end
+	R.PickAll()
+	Each("You, four icons")
+	ns.SetRangeIconSetting({ "You2" }, "scale", 2, false)
+	ns.SetRangeIconSetting({ "You2" }, "border", "mark", false)
+	ns.SetRangeIconSetting({ "You2" }, "cooldown", true, false)
+	db.rangePlaceWhenYou2 = "in"
+	R.Pick("You3", true)
+	R.Pick("You4", true)
+	Each("You, two picked, mixed")
+	db.rangeLookPlate = "spell"
 	R.Go("Plate")
 	for _ = 1, 5 do R.Add() end
-	At("Plate, full")
+	At("Plate, full, one picked")
+	R.PickAll()
+	Each("Plate, full")
 	for key, value in pairs(db) do if type(value) ~= "table" and was[key] == nil then db[key] = nil end end
 	for key, value in pairs(was) do db[key] = value end
 	_G.GetActionInfo, _G.C_Spell = real[1], real[2]

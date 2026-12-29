@@ -1,15 +1,15 @@
--- Cinematic: Range Vision's settings page (Tools/range-vision-menu-plan.md, the mock Tools/range-vision-menu-mock.html). A
--- picture that stays put (Visions/RangeStage.lua) over one of three views: home (the spell, then the places as a card), a
--- place (its rows as spell icons, its looks as tiles, what the picked row needs, + More), the spell (its range, your
--- attacks). The lines, cards and + More: UI/CardKit.lua's. One set of controls serves every row: each reads and writes the
--- picked one's settings.
--- Cost: made the first time the page opens; a look's fine settings the first time its + More does. A change lays the lines
--- out again and lets the picture settle; nothing per frame here.
+-- Cinematic: Range Vision's settings page (the mock Tools/range-vision-select-mock.src.html, 2026-12-29; before it,
+-- Tools/range-vision-menu-plan.md). A picture that stays put (Visions/RangeStage.lua) over home, the places that are on and a
+-- button for each other one, or over a place: its icons in a strip, all of them picked or the few you click, then three tabs,
+-- Look, Spell and Position. One set of controls serves every row: each reads and writes all the picked ones, and says Mixed
+-- where they differ. The lines and cards: UI/CardKit.lua's.
+-- Cost: made the first time the page opens; a look's fine settings and a row's Show in the first time each shows. A change lays
+-- the lines out again and lets the picture settle; nothing per frame here.
 local _, ns = ...
 ns.Module("visions", function()
 if not (ns.RangeLooks and ns.RangeYards and ns.MakeRangeStage and ns.CardPage) then return end
 local Y = ns.RangeYards
-local HEIGHT, HEAD = 140, 38 -- (the picture, and a view's name under it)
+local HEIGHT, HEAD = 140, 34 -- (the picture, and a view's name under it)
 local AT, INNER = 200, 552 -- (where a line's control starts, a card's inside: UI/CardKit.lua's)
 
 local TILES = {
@@ -175,10 +175,12 @@ function ns.CreateRangePage(kit)
 		vignette = L["Vignette"], letterbox = L["Letterbox"], breathe = L["Breathes"], lean = L["Leans"], ring = L["Ring"],
 		tracer = L["Tracer"], bolt = L["Bolt"], lightning = L["Lightning"], beam = L["Beam"], Circle = L["Circle"],
 		Outline = L["Outline"], Icon = L["Icon"] }
+	local SHORT = { spell = L["Icon"], fade = L["Fade"], portraitring = L["Ring"] } -- (on a tile, its place said over it)
 	local WHEN = { always = L["Always"], out = L["Out of range"], ["in"] = L["In range"], arrive = L["Coming into range"],
 		leave = L["Going out of range"], pressout = L["An attack is too far"], pressin = L["An attack goes off"], any = L["Every click"] }
 
 	local canvas, content = kit.CreateScrollPage()
+	content.fitTail = 4 -- (the Look tab fits without a scroll bar, run q69cc: 16 put it a little past)
 	local title = kit.Label(content, "GameFontNormalLarge", L["Range Vision"])
 	title:SetPoint("TOPLEFT", 16, -16)
 	local spot = CreateFrame("Frame", nil, content)
@@ -192,19 +194,23 @@ function ns.CreateRangePage(kit)
 	kit.PageSwitch(content, "handleRangeHint", L["Enable Page"], L["Turns Range Vision on or off."], title, Woken)
 
 	ns.LazyPageBody(canvas, "Range hint", function()
-		local view, slot = "home", "You" -- ("home", "spell" or a place; the row picked in it)
-		local stage
-		local P = ns.CardPage(kit, canvas, content, { key = "handleRangeHint", changed = function()
+		local view, tab, deep = "home", "Look", false -- ("home" or a place; its tab; Fine tuning open)
+		local picks = {} -- (the rows picked in it, in the page's order; never none in a place)
+		local stage, screen
+		local Clean -- (below)
+		local P
+		P = ns.CardPage(kit, canvas, content, { key = "handleRangeHint", changed = function()
+			Clean()
 			Woken()
-			if stage then stage.Changed(view ~= "home" and view ~= "spell" and slot or nil) end
-		end })
+			if stage then stage.Changed(view ~= "home" and #picks == 1 and picks[1] or nil) end
+		end, paint = function() if screen and screen:IsShown() then screen.Draw() end end })
 		kit.OnReset(content, function()
+			Clean()
 			Woken()
 			if stage then stage.Changed() end
 		end)
 		local function Home() return view == "home" end
-		local function InSpell() return view == "spell" end
-		local function InPlace() return view ~= "home" and view ~= "spell" end
+		local function InPlace() return view ~= "home" end
 		local function Touched()
 			P.Touched()
 			kit.Refresh()
@@ -214,45 +220,76 @@ function ns.CreateRangePage(kit)
 			if type ~= "Self" or GetCVar("findYourselfAnywhere") ~= nil then places[#places + 1] = type end
 		end
 
-		-- Small pieces ---------------------------------------------------------------------------------------------------
-		local function Words(parent, font, point, x, y)
-			local text = parent:CreateFontString(nil, "OVERLAY", font)
-			text:SetPoint(point, parent, point, x or 0, y or 0)
-			text:SetWordWrap(false)
-			text.searchSkip = true
-			return text
+		-- What's picked ----------------------------------------------------------------------------------------------------
+		local function IsPicked(slot)
+			for i = 1, #picks do if picks[i] == slot then return true end end
+			return false
 		end
+		-- (Rows gone since, by a reset or another profile: let go; none left, all of them.)
+		function Clean()
+			if Home() then return end
+			local list, kept = Rows(view), {}
+			for _, slot in ipairs(list) do if IsPicked(slot) then kept[#kept + 1] = slot end end
+			picks = #kept > 0 and kept or list
+		end
+		-- One answer for all the picked: it, and whether they differ (then the first's).
+		local function Common(get)
+			local first, mixed = nil, false
+			for i = 1, #picks do
+				local value = get(picks[i])
+				if i == 1 then first = value elseif value ~= first then mixed = true end
+			end
+			return first, mixed
+		end
+		local function PickedLook()
+			local look, mixed = Common(Look)
+			return not mixed and look or nil
+		end
+		local function Icons() return InPlace() and PickedLook() == "spell" end
+		-- (Every icon of the place picked: a setting is then the place's own.)
+		local function AllIcons()
+			local count = 0
+			for _, slot in ipairs(Rows(view)) do if Look(slot) == "spell" then count = count + 1 end end
+			return count == #picks
+		end
+		local function Icon(name) return Common(function(slot) return ns.RangeIconSetting(slot, name) end) end
+		local function SetIcon(name, value) ns.SetRangeIconSetting(picks, name, value, AllIcons()) end
+		local function MixedWord(get) return function() return select(2, get()) and L["Mixed"] or "" end end
+
+		-- Small pieces ---------------------------------------------------------------------------------------------------
+		local Words, Lit = P.Words, P.Lit
 		local function Spell(parent, size)
 			local icon = parent:CreateTexture(nil, "ARTWORK")
 			icon:SetSize(size, size)
 			icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 			return icon
 		end
-		local function Lit(frame)
-			local over = frame:CreateTexture(nil, "HIGHLIGHT")
-			over:SetPoint("TOPLEFT", 2, -2)
-			over:SetPoint("BOTTOMRIGHT", -2, 2)
-			over:SetColorTexture(1, 1, 1, 0.05)
-			return over
-		end
-		-- (A switch that isn't a line's: a place's.)
-		local function Switch(parent, get, set, name, w, h)
-			local sw = CreateFrame("Button", nil, parent)
-			ns.MakeSwitchLook(sw, w or 36, h or 18)
-			sw.searchLabel = name
-			function sw:Refresh() ns.PaintSwitchLook(self, get()) end
-			sw:SetScript("OnClick", function()
-				if not P.On() then return end
-				set(not get())
-				Touched()
+		local function Tip(frame, Text)
+			frame:SetScript("OnEnter", function()
+				local head, more = Text()
+				if not head then return end
+				GameTooltip:SetOwner(frame, "ANCHOR_TOP")
+				GameTooltip:SetText(head, 1, 0.82, 0)
+				if more then GameTooltip:AddLine(more, 1, 1, 1, true) end
+				GameTooltip:Show()
 			end)
-			kit.AddControl(sw)
-			return sw
+			frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		end
-		-- A line's dropdown, as Line's button = . list: function giving { { value, text, tip }... }.
-		local function Drop(get, set, list, tip)
+		-- A line's dropdown, for its button. get: gives the value and whether the picked differ; list: gives { { value, text, tip }... }.
+		local function Drop(get, set, list, tip, key, width)
+			local function Now()
+				local value, mixed = get()
+				if mixed then return "mixed" end
+				return value
+			end
+			local function List()
+				local all = list()
+				if Now() == "mixed" then table.insert(all, 1, { value = "mixed", text = L["Mixed"] }) end
+				return all
+			end
+			local function Set(value) if value ~= "mixed" and P.On() then set(value) end end
 			return function(row)
-				local drop = kit.Dropdown(content, { get = get, set = set }, list, 230, function() P.Touched() end)
+				local drop = kit.Dropdown(content, { get = Now, set = Set }, List, width or 230, function() P.Touched() end)
 				if not drop then
 					drop = CreateFrame("Frame", nil, row)
 					drop.Wanted = function() return false end
@@ -263,11 +300,14 @@ function ns.CreateRangePage(kit)
 				drop:SetPoint("LEFT", row, "LEFT", AT, 0)
 				drop:SetFrameLevel(row:GetFrameLevel() + 2)
 				if tip then kit.Tooltip(drop, tip) end
+				if key then drop.settingKey, drop.searchLabel, drop.searchSkip = key, row.label, nil end
 				drop.Wanted = function() return true end
-				drop.Get, drop.Pick, drop.List = get, function(value) set(value) Touched() end, list -- (the tests')
+				drop.Get, drop.Pick, drop.List = Now, function(value) Set(value) Touched() end, List -- (the tests')
 				return drop
 			end
 		end
+		-- (A page's setting, not the picked rows'.)
+		local function One(get) return function() return get(), false end end
 		local function TextButton(parent, width, onClick)
 			local button = CreateFrame("Button", nil, parent)
 			button:SetSize(width, 22)
@@ -278,27 +318,83 @@ function ns.CreateRangePage(kit)
 			button:SetScript("OnClick", onClick)
 			return button
 		end
-
-		-- (The icon or the distance picked, by the bar or the portrait: it has a spot of its own.)
-		local function HasSpot() return (view == "Plate" or view == "Frame") and (Look(slot) == "spell" or Look(slot) == "yards") end
+		-- A line's slider for the picked: gray at the middle and Mixed while they differ. o: as a line's slider; get gives the value
+		-- and whether they differ.
+		local function MixedSlider(list, label, o, when)
+			local get, middle = o.get, (o.min + o.max) / 2 / (o.scale or 1)
+			o.get = function()
+				local value, mixed = get()
+				if mixed then return middle end
+				return value
+			end
+			local line = list:Line(label, { when = when, slider = o })
+			local slider, was = line.slider, nil
+			local refresh = slider.Refresh
+			local function Paint(self)
+				local mixed = select(2, get()) or false
+				if mixed then self.title:SetText("|cff909096" .. L["Mixed"] .. "|r") end
+				if was == mixed then return end
+				was = mixed
+				local thumb = self:GetThumbTexture()
+				if thumb then thumb:SetAlpha(mixed and 0.4 or 1) end
+			end
+			function slider:Refresh()
+				refresh(self)
+				Paint(self)
+			end
+			slider:HookScript("OnValueChanged", function(self) if not self.refreshing then Paint(self) end end)
+			return line
+		end
+		local function MixedSwitch(list, label, name, tip, when)
+			local function Get() return Icon(name) end
+			return list:Line(label, { when = when, wide = true, value = MixedWord(Get), switch = { tip = tip,
+				get = function() local on, mixed = Get() return on and not mixed end,
+				set = function(value) SetIcon(name, value) end } })
+		end
 
 		-- The picture ----------------------------------------------------------------------------------------------------
+		local function HasMark(type)
+			for _, slot in ipairs(Rows(type)) do if MARKS[Look(slot)] then return true end end
+			return false
+		end
+		-- (A place whose icons or distance can stand elsewhere. Under you: every look of it.)
+		local function HasPosition()
+			if view == "You" then return Used("You") end
+			return (view == "Plate" or view == "Frame") and HasMark(view)
+		end
+		local function OnPosition() return InPlace() and tab == "Position" and HasPosition() end
+		local Pick -- (below)
 		local eyeWalks = false
 		local picture = P.Picture({ height = HEIGHT, key = "rangePage", name = L["Range Vision"],
 			tip = L["An enemy walks in to you and back out."], seconds = function() return (stage and stage.seconds or 13) + 0.5 end,
 			made = function(pic)
 				stage = ns.MakeRangeStage(pic, {
-					also = function() return InSpell() and ns.RangeHintChosenSpell("page") or nil end,
 					drag = function(spell, yards)
 						Y.Set(spell, yards ~= ns.RangeSpellReach(spell) and yards or nil)
 						Touched()
 					end,
-					place = function() return HasSpot() and view or nil end,
+					place = function() return view ~= "You" and HasPosition() and view or nil end,
 					spot = function(place, side, x, y)
 						if not P.On() then return end
 						local keys, db = ns.RANGE_MARK_KEYS[place], DB()
-						db[keys.spot], db[keys.spotX], db[keys.spotY] = side, x, y
+						local free = side == "free"
+						db[keys.spot] = side
+						db[keys.spotX], db[keys.spotY] = free and x or 0, free and y or 0
+						db[keys.offX], db[keys.offY] = 0, 0
 						Touched()
+					end,
+					pick = function(slot, add) if InPlace() and not OnPosition() and TypeOf(slot) == view then Pick(slot, add) end end,
+					picked = function(slot) return InPlace() and not OnPosition() and #Rows(view) > 1 and IsPicked(slot) end })
+				screen = ns.MakeRangeScreen(pic, { get = ns.RangeHintPixels,
+					set = function(x, y)
+						if not P.On() then return end
+						ns.SetRangeHintPixels(x, y)
+						Touched()
+					end,
+					spells = function(list)
+						for _, slot in ipairs(Rows("You")) do
+							if Look(slot) == "spell" then list[#list + 1] = ns.RangeHintChosenSpell(slot) end
+						end
 					end })
 			end,
 			draw = function(_, t)
@@ -318,7 +414,7 @@ function ns.CreateRangePage(kit)
 			end })
 		picture:HookScript("OnShow", function() if not eyeWalks then stage.Walk() end end) -- (once as the page opens)
 
-		-- A view's name, under the picture: back, the place, its switch.
+		-- A place's name, under the picture: back, the name, its switch.
 		local head = CreateFrame("Frame", nil, canvas)
 		head:SetSize(ns.CARD_WIDTH, HEAD - 6)
 		head:SetPoint("TOPLEFT", canvas, "TOPLEFT", 16, -(10 + HEIGHT + 6))
@@ -330,117 +426,176 @@ function ns.CreateRangePage(kit)
 		Words(back, "GameFontNormal", "CENTER"):SetText("<")
 		kit.Tooltip(back, L["Back"])
 		local headName = Words(head, "GameFontNormalLarge", "LEFT", 42)
-		local headSwitch = Switch(head, function() return InPlace() and PlaceIsOn(view) end, function(on) SetPlace(view, on) end, nil)
+		local headSwitch = CreateFrame("Button", nil, head)
+		ns.MakeSwitchLook(headSwitch, 36, 18)
 		headSwitch:SetPoint("RIGHT", head, "RIGHT", -14, 0)
+		function headSwitch:Refresh() ns.PaintSwitchLook(self, InPlace() and PlaceIsOn(view)) end
+		headSwitch:SetScript("OnClick", function()
+			if not (P.On() and InPlace()) then return end
+			SetPlace(view, not PlaceIsOn(view))
+			Touched()
+		end)
+		kit.AddControl(headSwitch)
 		head:Hide()
 
-		local EnsureMore -- (below: a place's Show in, a look's fine settings)
-		local function Pick(which)
-			slot = which
-			if P.moreOpen then EnsureMore() end
+		local EnsureLines -- (below: a row's Show in, a look's own settings, made as they're first needed)
+		local function Settle()
+			Clean()
+			EnsureLines()
+			local small = view == "You" and OnPosition()
+			screen:SetShown(small)
+			if picture.eye then picture.eye:SetShown(not small) end
 			P.Layout()
-			if stage then stage.Changed(slot) end
+			if stage then stage.Changed(#picks == 1 and picks[1] or nil) end
 			kit.Refresh()
 		end
-		local function Go(where, which, more)
-			view = where
-			P.moreOpen = more and true or false
+		-- (add: it joins the picked, or leaves them; the last one stays.)
+		function Pick(which, add)
+			if add then
+				local list = {}
+				for _, slot in ipairs(Rows(view)) do
+					if IsPicked(slot) ~= (slot == which) then list[#list + 1] = slot end
+				end
+				if #list > 0 then picks = list end
+			else
+				picks = { which }
+			end
+			Settle()
+		end
+		local function PickAll()
+			picks = Rows(view)
+			Settle()
+		end
+		local function Tabs()
+			if view == "Sound" then return {} end
+			return HasPosition() and { "Look", "Spell", "Position" } or { "Look", "Spell" }
+		end
+		local function SetTab(which)
+			tab, deep = which, false
+			canvas.scroll:SetVerticalScroll(0)
+			Settle()
+		end
+		local function SetDeep(on)
+			deep = on
+			canvas.scroll:SetVerticalScroll(0)
+			Settle()
+		end
+		-- A place opened with every row of it picked (which: that one), or home.
+		local function Go(where, which, onTab)
+			view, tab, deep = where, onTab or "Look", false
 			canvas.PinTop(picture, HEIGHT + (Home() and 0 or HEAD), 16)
 			head:SetShown(not Home())
-			headName:SetText(InSpell() and L["Spell"] or NAME[where] or "")
-			headSwitch:SetShown(InPlace())
+			headName:SetText(NAME[where] or "")
 			canvas.scroll:SetVerticalScroll(0)
-			if InPlace() then return Pick(which or Rows(where)[1]) end
-			P.Layout()
-			if stage then stage.Changed() end
-			kit.Refresh()
+			picks = Home() and {} or which and { which } or Rows(where)
+			Settle()
 		end
-		back:SetScript("OnClick", function() Go("home") end)
+		back:SetScript("OnClick", function() if deep then SetDeep(false) else Go("home") end end)
 
-		-- Home -----------------------------------------------------------------------------------------------------------
-		local spellRow = P.Card({ when = Home }):Part(CreateFrame("Button", nil, content))
-		do
-			local row = spellRow
-			row:SetParent(row.list.host)
-			row:SetHeight(36)
-			local name = kit.Label(row, "GameFontHighlight", L["Spell"])
-			name:SetPoint("LEFT", 12, 0)
-			row.chev = Words(row, "GameFontNormal", "RIGHT", -14)
-			row.chev:SetText(">")
-			row.now = Words(row, "GameFontHighlightSmall", "RIGHT", -36)
-			row.icon = Spell(row, 20)
-			row.icon:SetPoint("RIGHT", row.now, "LEFT", -8, 0)
-			Lit(row)
-			row:SetScript("OnClick", function() Go("spell") end)
-			function row.fit()
-				local spell = ns.RangeHintChosenSpell("page")
-				local named = spell and ns.RangeSpellName(spell) or L["None"]
-				if Saved(Y.PageKey()) == "talents" then named = L["Auto: %s"]:format(named) end
-				row.now:SetText(spell and ("%s  |cff909096%s|r"):format(named, L["%d yd"]:format(ns.RangeStageYards(spell))) or named)
-				row.icon:SetTexture(ns.RangeSpellTexture(spell))
-				return 36
-			end
-		end
-		local caption = P.Card({ when = Home, bare = true, gap = 8 }):Part(CreateFrame("Frame", nil, content))
-		caption:SetParent(caption.list.host)
-		caption:SetHeight(18)
-		kit.Label(caption, "GameFontNormal", L["Where it shows"]):SetPoint("LEFT", 2, 0)
-		local grid = P.Card({ when = Home }):Part(CreateFrame("Frame", nil, content))
-		grid:SetParent(grid.list.host)
-		local cells = {}
-		local CELL_H = 42
-		for i, type in ipairs(places) do
-			local cell = CreateFrame("Button", nil, grid)
-			cell:SetSize(INNER / 2 - 2, CELL_H)
-			cell:SetPoint("TOPLEFT", grid, "TOPLEFT", ((i - 1) % 2) * (INNER / 2 + 2), -math.floor((i - 1) / 2) * CELL_H)
+		-- Home: the places that are on, then a button for each other one -----------------------------------------------------
+		local home = P.Card({ when = function()
+			if not Home() then return false end
+			for _, type in ipairs(places) do if PlaceIsOn(type) then return true end end
+			return false
+		end }):Part(CreateFrame("Frame", nil, content))
+		home:SetParent(home.list.host)
+		local cells, stands = {}, {}
+		local CELL_H = 40
+		for _, type in ipairs(places) do
+			local cell = CreateFrame("Button", nil, home)
+			cell:SetSize(INNER, CELL_H)
 			Lit(cell)
-			if i > 2 then
-				local line = cell:CreateTexture(nil, "ARTWORK")
-				line:SetColorTexture(1, 1, 1, 0.07)
-				line:SetHeight(1)
-				line:SetPoint("TOPLEFT", 10, 0)
-				line:SetPoint("TOPRIGHT", -10, 0)
-			end
-			cell.scene = ns.MakeRangeLookScene(cell)
-			cell.scene:SetScale(0.72)
-			cell.scene:SetPoint("LEFT", cell, "LEFT", 8 / 0.72, 0)
-			local name = kit.Label(cell, "GameFontHighlight", NAME[type])
-			name:SetPoint("LEFT", 64, 0)
-			name:SetWordWrap(false)
-			name:SetJustifyH("LEFT")
-			name:SetWidth(INNER / 2 - 64 - 70)
-			cell.name = name
-			cell.chev = Words(cell, "GameFontNormal", "RIGHT", -12)
-			cell.chev:SetText(">")
-			cell.switch = Switch(cell, function() return PlaceIsOn(type) end, function(on) SetPlace(type, on) end, NAME[type], 32, 16)
-			cell.switch:SetPoint("RIGHT", cell, "RIGHT", -28, 0)
-			cell.switch:SetFrameLevel(cell:GetFrameLevel() + 2)
+			cell.line = P.Hair(cell, 10)
+			cell.name = kit.Label(cell, "GameFontHighlight", NAME[type])
+			cell.name:SetPoint("LEFT", 12, 0)
+			Words(cell, "GameFontNormal", "RIGHT", -14):SetText(">")
+			cell.now = Words(cell, "GameFontHighlightSmall", "RIGHT", -36)
+			cell.now:SetTextColor(0.78, 0.78, 0.8)
+			cell.icons = {}
 			cell:SetScript("OnClick", function() Go(type) end)
 			cells[type] = cell
 		end
-		grid:SetHeight(math.ceil(#places / 2) * CELL_H)
-		function grid.fit()
-			for type, cell in pairs(cells) do
-				local on, first = PlaceIsOn(type), Rows(type)[1]
-				local look = Look(first)
-				if type == "Self" then
-					look = FIRST.Self
-					for _, part in ipairs(TILES.Self) do if Saved(SELF .. part) then look = part break end end
-				elseif look == "none" then
-					look = FIRST[type]
+		local function DrawCell(type, cell)
+			local names, count = {}, 0
+			for _, slot in ipairs(Rows(type)) do
+				local look = Look(slot)
+				if look == "spell" then
+					count = count + 1
+					local icon = cell.icons[count] or Spell(cell, 24)
+					cell.icons[count] = icon
+					icon:SetTexture(ns.RangeSpellTexture(ns.RangeHintChosenSpell(slot)))
+					icon:Show()
+				elseif type == "Sound" then
+					local id = tonumber(Saved(ns.RANGE_SOUND_KEYS.into[slot])) or 0
+					if id == 0 then id = tonumber(Saved(ns.RANGE_SOUND_KEYS.out[slot])) or 0 end
+					if id ~= 0 and #names == 0 then names[1] = ns.CombatSoundName(id) end
+				elseif LOOKS[look] then
+					names[#names + 1] = LOOKS[look]
 				end
-				DrawScene(cell.scene, first, look)
-				cell.scene:SetAlpha(on and 1 or 0.45)
-				cell.name:SetTextColor(on and 1 or 0.62, on and 1 or 0.62, on and 1 or 0.64)
 			end
-			return math.ceil(#places / 2) * CELL_H
+			if type == "Self" then
+				for _, part in ipairs(TILES.Self) do if Saved(SELF .. part) then names[#names + 1] = LOOKS[part] end end
+			end
+			cell.now:SetText(table.concat(names, ", "))
+			local x = -36 - (#names > 0 and math.ceil(cell.now:GetStringWidth()) + 8 or 0)
+			for i = count, 1, -1 do
+				cell.icons[i]:ClearAllPoints()
+				cell.icons[i]:SetPoint("RIGHT", cell, "RIGHT", x, 0)
+				x = x - 30
+			end
+			for i = count + 1, #cell.icons do cell.icons[i]:Hide() end
+		end
+		function home.fit()
+			local n = 0
+			for _, type in ipairs(places) do
+				local cell = cells[type]
+				local on = PlaceIsOn(type)
+				cell:SetShown(on)
+				if on then
+					cell:ClearAllPoints()
+					cell:SetPoint("TOPLEFT", 0, -n * CELL_H)
+					cell.line:SetShown(n > 0)
+					DrawCell(type, cell)
+					n = n + 1
+				end
+			end
+			return math.max(1, n) * CELL_H
+		end
+		local adds = P.Card({ when = Home, bare = true, gap = 10 }):Part(CreateFrame("Frame", nil, content))
+		adds:SetParent(adds.list.host)
+		adds.buttons = {}
+		for _, type in ipairs(places) do
+			local button = TextButton(adds, 60, function()
+				if not P.On() then return end
+				SetPlace(type, true)
+				P.Touched()
+				Go(type)
+			end)
+			button.words:SetText("+ " .. NAME[type])
+			button:SetSize(math.ceil(button.words:GetStringWidth()) + 24, 28)
+			adds.buttons[type] = button
+		end
+		function adds.fit()
+			local x, y = 0, 0
+			for _, type in ipairs(places) do
+				local button, on = adds.buttons[type], PlaceIsOn(type)
+				button:SetShown(not on)
+				if not on then
+					if x > 0 and x + button:GetWidth() > INNER then x, y = 0, y + 34 end
+					button:ClearAllPoints()
+					button:SetPoint("TOPLEFT", x, -y)
+					x = x + button:GetWidth() + 6
+				end
+				for _, stand in ipairs(stands[type] or {}) do stand:SetAllPoints(on and cells[type] or button) end
+			end
+			return y + 34
 		end
 
-		-- A place: its rows as chips -------------------------------------------------------------------------------------
-		local function HasChips() return InPlace() and view ~= "Self" and (view ~= "Sound" or #Rows("Sound") > 1) end
-		local chips = P.Card({ when = HasChips, bare = true }):Part(CreateFrame("Frame", nil, content))
-		chips:SetParent(chips.list.host)
-		chips.buttons = {}
+		-- A place: its rows in a strip ----------------------------------------------------------------------------------------
+		local function HasStrip() return InPlace() and view ~= "Self" and (view ~= "Sound" or #Rows("Sound") > 1) end
+		local strip = P.Card({ when = HasStrip, bare = true, gap = 0 }):Part(CreateFrame("Frame", nil, content))
+		strip:SetParent(strip.list.host)
+		strip.buttons = {}
 		-- The first look a new row can have: the icon where there is one, else one no row has.
 		local function FreeLook(type)
 			if type ~= "Click" and TILES[type] and TILES[type][1] == "spell" then return "spell" end
@@ -449,12 +604,34 @@ function ns.CreateRangePage(kit)
 			for _, look in ipairs(TILES[type] or {}) do if not held[Kind(type, look)] then return look end end
 		end
 		local function CanAdd()
-			if view == "Self" or view == "Sound" or not FreeLook(view) or Look(slot) == "none" then return false end
+			if view == "Self" or view == "Sound" or not FreeLook(view) or Look(picks[1]) == "none" then return false end
 			return #Rows(view) < math.min(6, #ns.RANGE_SLOTS_OF[view]) and #ns.RangeRowList() < ns.RANGE_MAX_ROWS
 		end
+		-- A row's Show in, its ticks, rule and Always, given to another.
+		local SHOW_LISTS = { "calmShow", "quietShow", "camShow", "rowFollow", "frameRules", "rowHiddenAlpha" }
+		for _, column in ipairs(ns.FRAME_COLUMNS) do if column[3] ~= "cineShow" then SHOW_LISTS[#SHOW_LISTS + 1] = column[3] end end
+		local function SameShow(a, b)
+			local db, rowA, rowB = DB(), ns.RANGE_PLACE_ROW[a], ns.RANGE_PLACE_ROW[b]
+			if Saved("rangePlaceAlways" .. a) ~= Saved("rangePlaceAlways" .. b) then return false end
+			for _, name in ipairs(SHOW_LISTS) do
+				local list = db[name]
+				if _G.type(list) == "table" and (list[rowA] or false) ~= (list[rowB] or false) then return false end
+			end
+			return true
+		end
+		local function CopyShow(from, to)
+			local db, rowA, rowB = DB(), ns.RANGE_PLACE_ROW[from], ns.RANGE_PLACE_ROW[to]
+			db["rangePlaceAlways" .. to] = Saved("rangePlaceAlways" .. from)
+			for _, name in ipairs(SHOW_LISTS) do
+				local list = db[name]
+				if _G.type(list) == "table" and list[rowA] ~= list[rowB] then list[rowB] = list[rowA] end
+			end
+		end
+		-- (A new icon: another spell, all else as the first picked icon.)
 		local function Add()
-			if not P.On() then return end
-			local type, look = view, FreeLook(view)
+			if not (P.On() and CanAdd()) then return end
+			local type, look, like = view, FreeLook(view), nil
+			for _, each in ipairs(picks) do if not like and Look(each) == "spell" then like = each end end
 			local taken, spell = {}, nil
 			for _, each in ipairs(Rows(type)) do taken[ns.RangeHintChosenSpell(each) or 0] = true end
 			for _, each in ipairs(ns.RangeHintChoices("page")) do
@@ -467,78 +644,185 @@ function ns.CreateRangePage(kit)
 			db[ns.RangeHintSpellKey(new)] = spell or "page"
 			db["rangePlaceWhen" .. new] = type == "Click" and "any" or look == "spell" and "always" or "out"
 			db[ns.RANGE_OFF_KEY[type]] = false
-			slot = new
+			if like and look == "spell" then
+				db["rangePlaceWhen" .. new] = Saved("rangePlaceWhen" .. like)
+				local keep = ns.RANGE_KEEP_KEY
+				if keep[new] and keep[like] then db[keep[new]] = Saved(keep[like]) end
+				db[ns.RANGE_ICON_LOOK_KEY[new]] = Saved(ns.RANGE_ICON_LOOK_KEY[like])
+				db[ns.RangePressKey(new)] = Saved(ns.RangePressKey(like))
+				CopyShow(like, new)
+			end
+			picks = { new }
 			P.Touched()
-			Pick(new)
+			Settle()
 		end
 		local function Remove(which)
 			if not P.On() then return end
-			ns.RangeRowRemove(which)
-			slot = Rows(view)[1]
+			local gone = which and { which } or picks
+			if #gone >= #Rows(view) then return end
+			for _, slot in ipairs(gone) do ns.RangeRowRemove(slot) end
+			picks = { Rows(view)[1] }
 			P.Touched()
-			Pick(slot)
+			Settle()
 		end
-		local plus = CreateFrame("Button", nil, chips)
-		plus:SetSize(34, 34)
-		ns.CardBox(plus, C.GROUND, C.EDGE, 7)
+		local all = CreateFrame("Button", nil, strip)
+		all:SetHeight(38)
+		all.words = Words(all, "GameFontHighlightSmall", "CENTER")
+		all.words:SetText(L["All"])
+		all:SetWidth(math.max(40, math.ceil(all.words:GetStringWidth()) + 24))
+		all:SetPoint("LEFT", 0, 0)
+		Lit(all)
+		all:SetScript("OnClick", PickAll)
+		local plus = CreateFrame("Button", nil, strip)
+		plus:SetSize(38, 38)
+		ns.CardBox(plus, C.GROUND, C.EDGE, 8)
 		Words(plus, "GameFontNormalLarge", "CENTER"):SetText("+")
 		Lit(plus)
 		plus:SetScript("OnClick", Add)
 		kit.Tooltip(plus, L["Add another spell here."])
-		function chips.fit()
-			local x, list = 0, Rows(view)
-			for i, each in ipairs(list) do
-				local chip = chips.buttons[i]
-				if not chip then
-					chip = CreateFrame("Button", nil, chips)
-					chip:SetHeight(34)
-					chip.icon = Spell(chip, 24)
-					chip.icon:SetPoint("LEFT", 5, 0)
-					chip.words = Words(chip, "GameFontHighlightSmall", "LEFT", 36)
-					Lit(chip)
-					chip.x = CreateFrame("Button", nil, chip)
-					chip.x:SetSize(20, 24)
-					chip.x:SetPoint("RIGHT", -3, 0)
-					local cross = Words(chip.x, "GameFontNormal", "CENTER")
-					cross:SetText("x")
-					cross:SetTextColor(0.7, 0.7, 0.72)
-					chip.x:SetScript("OnClick", function() Remove(chip.slot) end)
-					kit.Tooltip(chip.x, L["Remove"])
-					chip:SetScript("OnClick", function() Pick(chip.slot) end)
-					chip:SetScript("OnEnter", function()
-						GameTooltip:SetOwner(chip, "ANCHOR_TOP")
-						GameTooltip:SetText(chip.tip, 1, 0.82, 0)
-						GameTooltip:Show()
-					end)
-					chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-					chips.buttons[i] = chip
-				end
-				chip.slot = each
-				local spell, picked = ns.RangeHintChosenSpell(each), each == slot
-				local name = spell and ns.RangeSpellName(spell) or L["None"]
-				local look = LOOKS[Look(each)]
-				chip.tip = look and ("%s, %s"):format(name, look) or name
-				chip.icon:SetTexture(ns.RangeSpellTexture(spell))
-				chip.icon:SetAlpha(picked and 1 or 0.7)
-				chip.words:SetText(picked and name or "")
-				chip.x:SetShown(picked and #list > 1)
-				chip:SetWidth(picked and 36 + math.min(180, math.ceil(chip.words:GetStringWidth())) + (#list > 1 and 28 or 12) or 34)
-				ns.CardBox(chip, picked and C.PICK or C.RAISED, picked and C.PICK_EDGE or C.EDGE, 7)
-				chip:ClearAllPoints()
-				chip:SetPoint("TOPLEFT", x, 0)
-				chip:Show()
-				x = x + chip:GetWidth() + 6
+		local remove = CreateFrame("Button", nil, strip)
+		remove.words = Words(remove, "GameFontHighlightSmall", "CENTER")
+		remove.words:SetText(L["Remove"])
+		remove.words:SetTextColor(0.62, 0.62, 0.65)
+		remove:SetSize(math.ceil(remove.words:GetStringWidth()) + 16, 26)
+		remove:SetPoint("RIGHT", 0, 0)
+		Lit(remove)
+		remove:SetScript("OnClick", function() Remove() end)
+		local who = Words(strip, "GameFontNormal", "LEFT")
+		who:SetJustifyH("LEFT")
+		strip.all, strip.remove, strip.who = all, remove, who
+		local function NameOf(slot)
+			local spell = ns.RangeHintChosenSpell(slot)
+			return spell and ns.RangeSpellName(spell) or L["None"]
+		end
+		local function StripButton(i)
+			local button = CreateFrame("Button", nil, strip)
+			button:SetSize(38, 38)
+			button.icon = Spell(button, 30)
+			button.icon:SetPoint("CENTER")
+			Lit(button)
+			button:SetScript("OnClick", function()
+				if not OnPosition() then Pick(button.slot, IsControlKeyDown() or IsShiftKeyDown()) end
+			end)
+			Tip(button, function()
+				local look = LOOKS[Look(button.slot)]
+				return NameOf(button.slot), look
+			end)
+			-- (Its corner: joins the picked, or leaves them.)
+			local tick = CreateFrame("Button", nil, button)
+			tick:SetSize(18, 18)
+			tick:SetPoint("CENTER", button, "TOPRIGHT", -2, -2)
+			tick:SetFrameLevel(button:GetFrameLevel() + 3)
+			tick.edge, tick.fill = tick:CreateTexture(nil, "BACKGROUND"), tick:CreateTexture(nil, "BORDER")
+			tick.edge:SetTexture(ns.HELP_DISC)
+			tick.edge:SetSize(16, 16)
+			tick.edge:SetPoint("CENTER")
+			tick.fill:SetTexture(ns.HELP_DISC)
+			tick.fill:SetSize(14, 14)
+			tick.fill:SetPoint("CENTER")
+			tick.check = tick:CreateTexture(nil, "ARTWORK")
+			tick.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+			tick.check:SetDesaturated(true)
+			tick.check:SetVertexColor(0, 0, 0)
+			tick.check:SetSize(16, 16)
+			tick.check:SetPoint("CENTER")
+			tick:SetScript("OnClick", function() Pick(button.slot, true) end)
+			Tip(tick, function() return IsPicked(button.slot) and L["Leave it out"] or L["Pick it too"] end)
+			button.tick = tick
+			strip.buttons[i] = button
+			return button
+		end
+		function strip.fit()
+			local list = Rows(view)
+			local several, position = #list > 1, OnPosition()
+			local every = position or #picks == #list
+			all:SetShown(several)
+			ns.CardBox(all, every and C.PICK or C.RAISED, every and C.PICK_EDGE or C.EDGE, 8)
+			all.words:SetTextColor(every and 1 or 0.74, every and 0.82 or 0.74, every and 0 or 0.76)
+			local x = several and all:GetWidth() + 8 or 0
+			for i, slot in ipairs(list) do
+				local button = strip.buttons[i] or StripButton(i)
+				local on = position or IsPicked(slot)
+				button.slot = slot
+				button.icon:SetTexture(ns.RangeSpellTexture(ns.RangeHintChosenSpell(slot)))
+				button.icon:SetAlpha(on and 1 or 0.5)
+				ns.CardBox(button, on and C.PICK or C.RAISED, on and C.PICK_EDGE or C.EDGE, 8)
+				button.tick:SetShown(several and not position)
+				button.tick.edge:SetVertexColor(on and 1 or 0.45, on and 0.82 or 0.45, on and 0 or 0.48)
+				button.tick.fill:SetVertexColor(on and 1 or 0.16, on and 0.82 or 0.16, on and 0 or 0.18)
+				button.tick.check:SetShown(on)
+				button:ClearAllPoints()
+				button:SetPoint("LEFT", x, 0)
+				button:Show()
+				x = x + 46
 			end
-			for i = #list + 1, #chips.buttons do chips.buttons[i]:Hide() end
-			plus:SetShown(CanAdd())
+			for i = #list + 1, #strip.buttons do strip.buttons[i]:Hide() end
+			local can = CanAdd()
+			plus:SetShown(can)
 			plus:ClearAllPoints()
-			plus:SetPoint("TOPLEFT", x, 0)
-			return 36
+			plus:SetPoint("LEFT", x, 0)
+			if can then x = x + 46 end
+			local fewer = several and not every
+			remove:SetShown(fewer)
+			who:SetText(position and "" or #picks == 1 and NameOf(picks[1]) or (Icons() and L["%d icons"] or L["%d picked"]):format(#picks))
+			who:ClearAllPoints()
+			who:SetPoint("LEFT", strip, "LEFT", x + 4, 0)
+			who:SetWidth(math.max(1, INNER - x - 8 - (fewer and remove:GetWidth() + 6 or 0)))
+			return 39
 		end
 
-		-- Its looks as tiles ---------------------------------------------------------------------------------------------
-		local tiles = P.Card({ when = function() return InPlace() and view ~= "Sound" end, bare = true }):Part(CreateFrame("Frame", nil, content))
-		tiles:SetParent(tiles.list.host)
+		-- Its tabs -------------------------------------------------------------------------------------------------------------
+		local TAB = { Look = L["Look"], Spell = L["Spell"], Position = L["Position"] }
+		local tabs = P.Card({ when = function() return InPlace() and #Tabs() > 1 end, bare = true, gap = 0 }):Part(CreateFrame("Frame", nil, content))
+		tabs:SetParent(tabs.list.host)
+		tabs.buttons = {}
+		local well = CreateFrame("Frame", nil, tabs)
+		well:SetPoint("TOPLEFT")
+		well:SetPoint("TOPRIGHT")
+		well:SetHeight(30)
+		ns.CardBox(well, C.GROUND, C.EDGE, 8)
+		for _, id in ipairs({ "Look", "Spell", "Position" }) do
+			local button = CreateFrame("Button", nil, well)
+			button:SetHeight(26)
+			button:SetFrameLevel(well:GetFrameLevel() + 2)
+			button.words = Words(button, "GameFontHighlight", "CENTER")
+			button.words:SetText(TAB[id])
+			Lit(button)
+			button:SetScript("OnClick", function() SetTab(id) end)
+			tabs.buttons[id] = button
+		end
+		function tabs.fit()
+			local list = Tabs()
+			local now = tab == "Position" and not OnPosition() and "Look" or tab
+			for _, button in pairs(tabs.buttons) do button:Hide() end
+			local width = (INNER - 4) / #list
+			for i, id in ipairs(list) do
+				local button, on = tabs.buttons[id], id == now
+				button:SetWidth(width)
+				button:ClearAllPoints()
+				button:SetPoint("LEFT", well, "LEFT", 2 + (i - 1) * width, 0)
+				ns.CardBox(button, on and C.PICK or { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 7)
+				button.words:SetTextColor(on and 1 or 0.62, on and 0.82 or 0.62, on and 0 or 0.64)
+				button:Show()
+			end
+			return 30
+		end
+		local function OnLook() return InPlace() and view ~= "Sound" and (tab == "Look" or tab == "Position" and not HasPosition()) end
+		local function OnSpell() return view == "Sound" or InPlace() and tab == "Spell" end
+		-- A card of one tab: a search's match opens it (a place that's open and has it, else Under you).
+		local function TabCard(id, when)
+			local card = P.Card({ when = when, gap = 4 })
+			card.frame.searchAlways = true
+			function card.frame.openSection()
+				if not InPlace() or view == "Sound" and id ~= "Spell" or id == "Position" and not HasPosition() then return Go("You", nil, id) end
+				if tab ~= id then SetTab(id) end
+			end
+			return card
+		end
+
+		-- Look: the looks as small tiles, then what the picked one has -----------------------------------------------------------
+		local card = TabCard("Look", function() return OnLook() and not deep end)
+		local tiles = card:Part(CreateFrame("Frame", nil, card.frame))
 		tiles.buttons = {}
 		-- (Why a look can't show for you now, or nil.)
 		local function Cant(type, look)
@@ -562,218 +846,201 @@ function ns.CreateRangePage(kit)
 				db[SELF .. look] = not (Saved(SELF) and Saved(SELF .. look)) or not others
 				db[SELF] = true
 			else
-				db[CHOICE[slot]] = look
-				local whenKey = "rangePlaceWhen" .. slot
-				if look == "claws" then db[whenKey] = "pressin"
-				elseif NO_ALWAYS[look] and Saved(whenKey) == "always" then db[whenKey] = "out" end
+				for _, slot in ipairs(picks) do
+					db[CHOICE[slot]] = look
+					local whenKey = "rangePlaceWhen" .. slot
+					if look == "claws" then db[whenKey] = "pressin"
+					elseif NO_ALWAYS[look] and Saved(whenKey) == "always" then db[whenKey] = "out" end
+				end
 			end
 			P.Touched()
-			Pick(slot)
+			Settle()
 		end
-		local TILE_H, TILE_GAP = 74, 6
+		local TILE_H, TILE_GAP = 50, 5
+		local function Tile(n)
+			local tile = CreateFrame("Button", nil, tiles)
+			tile.scene = ns.MakeRangeLookScene(tile)
+			tile.scene:SetScale(0.78)
+			tile.scene:SetPoint("TOP", tile, "TOP", 0, -3 / 0.78)
+			tile.words = Words(tile, "GameFontHighlightSmall", "BOTTOM", 0)
+			tile.words:ClearAllPoints()
+			tile.words:SetPoint("BOTTOM", 0, 5)
+			tile.font = { tile.words:GetFont() }
+			Lit(tile)
+			tile:SetScript("OnClick", function() if not tile.other then PickLook(tile.look) end end)
+			Tip(tile, function() return LOOKS[tile.look], tile.tip end)
+			tiles.buttons[n] = tile
+			return tile
+		end
 		function tiles.fit()
-			local list = TILES[view]
-			local cols = #list == 5 and 5 or (#list == 6 or #list == 9) and 3 or 4
-			local width = (INNER - (cols - 1) * TILE_GAP) / cols
-			local n, now = 0, Look(slot)
+			local list = {}
+			for _, look in ipairs(TILES[view] or {}) do if look ~= "yards" or Y.Can() then list[#list + 1] = look end end
+			-- One row of them; two where a name wouldn't fit under its picture, even in smaller letters (Russian's Distance).
+			local function Wide(count) return math.min(104, (INNER - 16 - (count - 1) * TILE_GAP) / math.max(1, count)) end
+			local across, rows = #list, 1
+			local measure = tiles.measure or Words(tiles, "GameFontHighlightSmall", "BOTTOM", 0)
+			tiles.measure = measure
+			local font, size, flags = measure:GetFont()
+			if not tiles.small then tiles.small = size and size - 2 end
+			if font and tiles.small then measure:SetFont(font, tiles.small, flags or "") end
 			for _, look in ipairs(list) do
-				if look ~= "yards" or Y.Can() then
-					n = n + 1
-					local tile = tiles.buttons[n]
-					if not tile then
-						tile = CreateFrame("Button", nil, tiles)
-						tile.scene = ns.MakeRangeLookScene(tile)
-						tile.scene:SetScale(1.15)
-						tile.scene:SetPoint("TOP", tile, "TOP", 0, -7 / 1.15)
-						tile.words = Words(tile, "GameFontHighlightSmall", "BOTTOM", 0, 7)
-						tile.held = Spell(tile, 16)
-						tile.held:SetPoint("TOPRIGHT", -6, -6)
-						Lit(tile)
-						tile:SetScript("OnClick", function() if not tile.other then PickLook(tile.look) end end)
-						tile:SetScript("OnEnter", function()
-							if not tile.tip then return end
-							GameTooltip:SetOwner(tile, "ANCHOR_TOP")
-							GameTooltip:SetText(LOOKS[tile.look], 1, 0.82, 0)
-							GameTooltip:AddLine(tile.tip, 1, 1, 1, true)
-							GameTooltip:Show()
-						end)
-						tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
-						tiles.buttons[n] = tile
-					end
-					tile.look, tile.other = look, nil
-					if view ~= "Self" and not MARKS[look] then
-						for _, each in ipairs(Rows(view)) do
-							if each ~= slot and Kind(view, Look(each)) == Kind(view, look) then tile.other = each break end
-						end
-					end
-					local picked = look == now
-					if view == "Self" then picked = Saved(SELF) and Saved(SELF .. look) and true or false end
-					local cant = Cant(view, look)
-					tile.tip = tile.other and L["%s has it already."]:format(ns.RangeSpellName(ns.RangeHintChosenSpell(tile.other)) or "?") or cant
-					tile:SetSize(width, TILE_H)
-					tile:ClearAllPoints()
-					tile:SetPoint("TOPLEFT", ((n - 1) % cols) * (width + TILE_GAP), -math.floor((n - 1) / cols) * (TILE_H + TILE_GAP))
-					ns.CardBox(tile, picked and C.PICK or C.RAISED, picked and C.PICK_EDGE or C.EDGE, 8)
-					tile.words:SetText(LOOKS[look])
-					tile.words:SetWidth(width - 8)
-					tile.words:SetTextColor(picked and 1 or 0.78, picked and 0.82 or 0.78, picked and 0 or 0.78)
-					local drew = DrawScene(tile.scene, slot, look)
-					tile.scene:SetShown(drew ~= false)
-					tile.scene:SetAlpha((tile.other or cant) and 0.35 or 1)
-					tile.held:SetShown(tile.other ~= nil)
-					if tile.other then tile.held:SetTexture(ns.RangeSpellTexture(ns.RangeHintChosenSpell(tile.other))) end
-					tile:Show()
-				end
+				measure:SetText(SHORT[look] or LOOKS[look])
+				if measure:GetStringWidth() > Wide(#list) - 2 then across, rows = math.ceil(#list / 2), 2 end
 			end
-			for i = n + 1, #tiles.buttons do tiles.buttons[i]:Hide() end
-			return math.ceil(n / cols) * (TILE_H + TILE_GAP) + 2
+			measure:Hide()
+			local width = Wide(across)
+			local now, slot = PickedLook(), picks[1]
+			for n, look in ipairs(list) do
+				local tile = tiles.buttons[n] or Tile(n)
+				tile.look, tile.other = look, nil
+				if view ~= "Self" then
+					if #picks > 1 and look ~= "spell" then tile.other = "several" end
+					for _, each in ipairs(not MARKS[look] and not tile.other and Rows(view) or {}) do
+						if not IsPicked(each) and Kind(view, Look(each)) == Kind(view, look) then tile.other = each break end
+					end
+				end
+				local picked = look == now
+				if view == "Self" then picked = Saved(SELF) and Saved(SELF .. look) and true or false end
+				local cant = Cant(view, look)
+				tile.tip = tile.other == "several" and L["One icon at a time can have this look."]
+					or tile.other and L["%s has it already."]:format(NameOf(tile.other)) or cant
+				tile:SetSize(width, TILE_H)
+				tile:ClearAllPoints()
+				tile:SetPoint("TOPLEFT", 8 + (n - 1) % across * (width + TILE_GAP), -8 - math.floor((n - 1) / across) * (TILE_H + TILE_GAP))
+				ns.CardBox(tile, picked and C.PICK or C.GROUND, picked and C.PICK_EDGE or { 0, 0, 0, 0 }, 8)
+				-- (A long name in smaller letters, then cut: the tooltip has it whole.)
+				tile.words:SetWidth(0)
+				if tile.font[1] then tile.words:SetFont(tile.font[1], tile.font[2], tile.font[3] or "") end
+				tile.words:SetText(SHORT[look] or LOOKS[look])
+				if tile.font[1] and tile.words:GetStringWidth() > width - 4 then tile.words:SetFont(tile.font[1], tile.font[2] - 2, tile.font[3] or "") end
+				if tile.words:GetStringWidth() > width - 2 then tile.words:SetWidth(width - 2) end
+				tile.words:SetTextColor(picked and 1 or 0.72, picked and 0.82 or 0.72, picked and 0 or 0.74)
+				tile.scene:SetShown(DrawScene(tile.scene, slot, look) ~= false)
+				tile:SetAlpha((tile.other or cant) and 0.35 or 1)
+				tile:Show()
+			end
+			for i = #list + 1, #tiles.buttons do tiles.buttons[i]:Hide() end
+			return rows * (TILE_H + TILE_GAP) - TILE_GAP + 16
 		end
 
-		-- What the picked row needs --------------------------------------------------------------------------------------
-		local function Picked() return InPlace() and (view == "Self" or view == "Sound" or Look(slot) ~= "none") end
-		local function Placed() return Picked() and view ~= "Sound" end
-		local card = P.Card({ when = Picked })
-		local function WhenKey() return "rangePlaceWhen" .. slot end
-		local function Both()
-			local when = Saved(WhenKey())
-			return when == "always" or when == "any"
-		end
-		local spellLine = card:Line(L["Spell"], { at = true, button = Drop(
-			function() return Saved(ns.RangeHintSpellKey(slot)) end,
-			function(value) DB()[ns.RangeHintSpellKey(slot)] = value end,
-			function()
-				local list = ns.RangeHintChoices(slot)
-				for _, each in ipairs(list) do
-					if each.yards then each.text = ("%s, %s"):format(each.text, L["%d yd"]:format(each.yards)) end
-				end
-				return list
-			end) })
-		-- The range of the spell asked: the distances the game can check and its own, and back to its own.
-		local function RangeLine(where, Asked)
-			local function Spell_() return ns.RangeHintChosenSpell(Asked()) end
-			local line = where:Line(L["Range"], { when = function() return Y.Can() and Spell_() ~= nil end,
-				slider = { min = 1, max = #Y.STOPS, step = 1, tip = L["How close counts as in range. Used wherever this spell is."],
-					get = function()
-						local spell = Spell_()
-						local near = Y.Nearest(ns.RangeStageYards(spell), spell)
-						for i, stop in ipairs(Y.StopsFor(spell)) do if stop == near then return i end end
-						return 1
-					end,
-					set = function(value)
-						local spell = Spell_()
-						local stop = Y.StopsFor(spell)[math.floor(value + 0.5)]
-						if spell and stop then Y.Set(spell, stop ~= ns.RangeSpellReach(spell) and stop or nil) end
-					end,
-					fmt = function(value)
-						local stops = Y.StopsFor(Spell_())
-						return L["%d yd"]:format(stops[math.floor(value + 0.5)] or stops[1])
-					end,
-					changed = function() kit.Refresh() end },
-				button = function(row)
-					local auto = TextButton(row, 60, function()
-						Y.Set(Spell_(), nil)
-						Touched()
-					end)
-					auto.words:SetText(L["Auto"])
-					auto:SetPoint("RIGHT", -12, 0)
-					kit.Tooltip(auto, L["Back to the spell's own range."])
-					auto.Wanted = function() return Y.Of(Spell_()) ~= nil end
-					return auto
-				end })
-			line.slider.noSettingId = true -- (a spell's own distance: no one setting for /cine find)
-			-- (One stop more for a spell whose own range isn't a stop already: the slider's end moves with the spell.)
-			local refresh, ends = line.slider.Refresh, #Y.STOPS
-			function line.slider:Refresh()
-				local count = #Y.StopsFor(Spell_())
-				if count ~= ends then
-					ends = count
-					self.refreshing = true -- (a value past the new end is moved by the game: not a pick)
-					self:SetMinMaxValues(1, count)
-					self.refreshing = false
-				end
-				refresh(self)
-			end
-			return line
-		end
-		local rangeLine = RangeLine(card, function() return slot end)
-		local whenLine = card:Line(L["When"], { at = true, when = Placed, button = Drop(
-			function() return Saved(WhenKey()) end,
-			function(value) DB()[WhenKey()] = value end,
-			function()
-				local list = {}
-				for _, value in ipairs(view == "Click" and ns.RANGE_CLICK_WHEN or ns.RANGE_WHEN) do
-					if value ~= "always" or not (NO_ALWAYS[Look(slot)] or view == "Self") then
-						list[#list + 1] = { value = value, text = WHEN[value] }
+		-- (Its icon switched off on the old Look page, only its words left: the way back on. There for those players only.)
+		local MARK_ON = "tabOn:" .. ns.RANGE_STYLE_TABS .. ":1"
+		local markOff
+		local function HasMarkRow() return view == "You" and Icons() and IsPicked(ns.RangeLookHolder("rangeLookSpell") or "") end
+		card:Line(L["Icon"], { when = function()
+				if ns.db and ns.db[MARK_ON] == false then markOff = true end
+				return markOff and HasMarkRow() or false
+			end, switch = { get = function() return DB()[MARK_ON] ~= false end,
+				set = function(value) if value then DB()[MARK_ON] = nil else DB()[MARK_ON] = false end end } })
+
+		-- A look's own settings, from its fine settings' list (Style/Studio/Frames/RangeLooks.lua).
+		local function PropsOf(id)
+			local frame = ns.Studio and ns.Studio.frames["range:" .. (id == "ClickRing" and "Click" or id)]
+			local list = {}
+			for _, part in ipairs(frame and frame.parts or {}) do
+				if id ~= "Click" and id ~= "ClickRing" or (part.id == "ring") == (id == "ClickRing") then
+					for _, group in ipairs(part.groups) do
+						for _, prop in ipairs(group.props) do list[#list + 1] = prop end
 					end
 				end
-				return list
-			end) })
-		-- Which attacks count, for the two presses: a group, or the ones you light.
-		local function Presses() return Placed() and view ~= "Click" and ns.RANGE_PRESS_WHEN[Saved(WhenKey())] and true or false end
-		card:Line(L["Attacks"], { at = true, when = Presses, button = Drop(
-			function()
-				local picked = ns.RangePressPick(slot)
-				return picked:find("%d") and "own" or picked
-			end,
-			function(value) if value ~= "own" then DB()[ns.RangePressKey(slot)] = value end end,
-			function()
-				local list = { { value = "any", text = L["Any attack"] }, { value = "ranged", text = L["Ranged attacks"] },
-					{ value = "melee", text = L["Melee attacks"] } }
-				if ns.RangePressPick(slot):find("%d") then list[4] = { value = "own", text = L["The ones you picked"] } end
-				return list
-			end) })
-		local presses = card:Part(CreateFrame("Frame", nil, card.frame))
-		presses.when, presses.buttons = Presses, {}
-		function presses.fit()
-			local list = ns.RangePressChoices(slot)
-			local keys, slotKeys
-			if ns.ReadSpellKeys then keys, slotKeys = ns.ReadSpellKeys() end
-			for i, entry in ipairs(list) do
-				-- (Its key: its own button's, else its macro's.)
-				local key = keys and keys[entry.id]
-				for _, at in ipairs(not key and slotKeys and entry.slots or {}) do key = key or slotKeys[at] end
-				local b = presses.buttons[i]
-				if not b then
-					b = CreateFrame("Button", nil, presses)
-					b:SetSize(30, 30)
-					b:SetPoint("TOPLEFT", AT + ((i - 1) % 9) * 36, -2 - math.floor((i - 1) / 9) * 36)
-					b.edge = b:CreateTexture(nil, "BACKGROUND")
-					b.edge:SetPoint("TOPLEFT", -2, 2)
-					b.edge:SetPoint("BOTTOMRIGHT", 2, -2)
-					b.icon = Spell(b, 30)
-					b.icon:SetPoint("CENTER")
-					b.tag = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-					b.tag:SetPoint("TOPRIGHT", 0, -1)
-					b.tag:SetPoint("TOPLEFT", 1, -1)
-					b.tag:SetJustifyH("RIGHT")
-					b.tag:SetWordWrap(false)
-					b:SetScript("OnClick", function()
-						if not P.On() then return end
-						ns.RangePressToggle(slot, b.id)
-						Touched()
-					end)
-					b:SetScript("OnEnter", function()
-						GameTooltip:SetOwner(b, "ANCHOR_TOP")
-						GameTooltip:SetText(b.name, 1, 0.82, 0)
-						GameTooltip:Show()
-					end)
-					b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-					presses.buttons[i] = b
-				end
-				local counts = ns.RangePressCounts(slot, entry.id)
-				b.id, b.name = entry.id, entry.name
-				b.tag:SetText(key or "")
-				b.icon:SetTexture(ns.RangeSpellTexture(entry.id))
-				b.icon:SetDesaturated(not counts)
-				b.icon:SetAlpha(counts and 1 or 0.5)
-				b.edge:SetColorTexture(counts and 1 or 0.3, counts and 0.82 or 0.3, counts and 0 or 0.3, 1)
-				b:Show()
 			end
-			for i = #list + 1, #presses.buttons do presses.buttons[i]:Hide() end
-			return math.max(1, math.ceil(#list / 9)) * 36 + 4
+			return list
+		end
+		local function Options(prop)
+			local list = {}
+			for _, each in ipairs(_G.type(prop.options) == "function" and prop.options() or prop.options or {}) do
+				if each.title then list[#list + 1] = { title = each.title }
+				else
+					list[#list + 1] = { value = each.value == nil and each[1] or each.value, text = each.text or each[2], tip = each.tip or each[3],
+						font = each.font }
+				end
+			end
+			return list
+		end
+		local function StyleNow() -- (the one style of the picked, or nil)
+			if not InPlace() or view == "Sound" then return nil end
+			local id, mixed = Common(StyleOf)
+			return not mixed and id or nil
+		end
+		card:Line(L["Art"], { at = true, when = function() return ArtKey(StyleNow()) ~= nil end, button = Drop(
+			One(function() local key = ArtKey(StyleNow()) return key and Saved(key) end),
+			function(value) local key = ArtKey(StyleNow()) if key then DB()[key] = value end end,
+			function()
+				local key = ArtKey(StyleNow())
+				for _, prop in ipairs(key and PropsOf(StyleNow()) or {}) do if prop.key == key then return Options(prop) end end
+				return {}
+			end) })
+
+		-- An icon's.
+		MixedSlider(card, L["Size"], { key = "rangeHintScale", min = 50, max = 300, step = 5, scale = 100,
+			get = function() if Icons() then return Icon("scale") end return 1, false end,
+			set = function(value) if Icons() then SetIcon("scale", value) end end }, Icons)
+		local function Distance() return InPlace() and PickedLook() == "yards" end
+		card:Line(L["Size"], { when = Distance, slider = { min = 50, max = 300, step = 5, scale = 100,
+			get = function() local keys = ns.RANGE_MARK_KEYS[view] return keys and Saved(keys.ySize) or 1 end,
+			set = function(value) if Distance() then DB()[ns.RANGE_MARK_KEYS[view].ySize] = value end end } }).slider.noSettingId = true -- (each place's own)
+		local function Seg(label, name, key, choices)
+			local function Now()
+				if not Icons() then return nil end
+				local value, mixed = Icon(name)
+				if mixed then return nil end
+				return value
+			end
+			card:Line(label, { when = Icons, value = function() return Icons() and Now() == nil and L["Mixed"] or "" end,
+				picks = { key = key, get = Now, set = function(value) if P.On() then SetIcon(name, value) end end, choices = choices } })
+		end
+		Seg(L["Border"], "border", "rangeHintBorder", { { "none", L["None"] }, { "thin", L["Thin"], L["A thin dark line round it."] },
+			{ "mark", L["Color"], L["A line in its range color."] } })
+		Seg(L["Background"], "back", "rangeHintBack", { { "none", L["None"] }, { "panel", L["Panel"], L["A flat panel in your theme's color."] },
+			{ "pill", L["Shadow"], L["A soft dark shape behind it."] } })
+		-- What the icon shows, each on or off by a click.
+		local shows = card:Line(L["Shows"], { at = true, when = Icons, value = function()
+			for _, name in ipairs({ "cooldown", "red", "flash" }) do if Icons() and select(2, Icon(name)) then return L["Mixed"] end end
+			return ""
+		end })
+		shows.chips = {}
+		for i, each in ipairs({ { "cooldown", L["Cooldown"], L["The spell's cooldown on the icon."], "rangeHintCooldown" },
+			{ "red", L["Red when far"], L["The icon turns red while your target is out of range, as your action bars' do."], "rangeHintRed" },
+			{ "flash", L["Flash in range"], L["The icon glows for a moment as your target comes into range."], "rangeIconYouFlash" } }) do
+			local name = each[1]
+			local chip = CreateFrame("Button", nil, shows)
+			chip.words = Words(chip, "GameFontHighlightSmall", "CENTER")
+			chip.words:SetText(each[2])
+			chip:SetSize(math.ceil(chip.words:GetStringWidth()) + 20, 24)
+			chip:SetFrameLevel(shows:GetFrameLevel() + 2)
+			Lit(chip)
+			kit.Tooltip(chip, each[3])
+			chip.settingKey, chip.searchLabel, chip.searchEdges = each[4], each[2], shows.edges
+			function chip.Get() return Icon(name) end
+			function chip:Refresh()
+				if not Icons() then return end
+				local on, mixed = Icon(name)
+				on = on and not mixed
+				ns.CardBox(self, on and C.PICK or C.GROUND, (on or mixed) and C.PICK_EDGE or C.EDGE, 7)
+				self.words:SetTextColor(on and 1 or 0.62, on and 0.82 or 0.62, on and 0 or 0.64)
+			end
+			chip:SetScript("OnClick", function()
+				if not (P.On() and Icons()) then return end
+				local on, mixed = Icon(name)
+				SetIcon(name, mixed or not on)
+				Touched()
+			end)
+			kit.AddControl(chip)
+			shows.chips[i] = chip
+		end
+		function shows.fit()
+			local x, y = AT, 0
+			for _, chip in ipairs(shows.chips) do
+				chip:Refresh()
+				if x > AT and x + chip:GetWidth() > INNER - 70 then x, y = AT, y + 28 end
+				chip:ClearAllPoints()
+				chip:SetPoint("TOPLEFT", x, -6 - y)
+				x = x + chip:GetWidth() + 6
+			end
+			return 36 + y
 		end
 
-		-- Colors: dots, then any color. get: gives r, g, b or "art"; set(r, g, b); art: whether it has colors of its own.
+		-- Colors: dots, then any color. get: gives r, g, b, "art" or nil (they differ); set(r, g, b); art: whether it has its own.
 		local function Dots(get, set, hasArt)
 			return function(row)
 				local line = CreateFrame("Frame", nil, row)
@@ -818,8 +1085,7 @@ function ns.CreateRangePage(kit)
 					dot:SetScript("OnClick", function() Choose(color[2], color[3], color[4]) end)
 				end
 				local any = Dot(#COLORS + 1, L["Any color"])
-				local plusSign = Words(any, "GameFontHighlightSmall", "CENTER")
-				plusSign:SetText("+")
+				Words(any, "GameFontHighlightSmall", "CENTER"):SetText("+")
 				any:SetScript("OnClick", function()
 					if not P.On() then return end
 					local r, g, b = get()
@@ -856,244 +1122,107 @@ function ns.CreateRangePage(kit)
 				return line
 			end
 		end
+		-- (Shown the whole time, both colors count; else only the one it's up in.)
+		local function Both()
+			for _, slot in ipairs(picks) do
+				local when = Saved("rangePlaceWhen" .. slot)
+				if when == "always" or when == "any" then return true end
+			end
+			return false
+		end
 		local function RowDots(inside)
 			return Dots(function()
-				local keys = ColorKeys(slot)
-				if keys then return ColorOf(slot, keys, inside) end
+				local keys = #picks == 1 and ColorKeys(picks[1])
+				if keys then return ColorOf(picks[1], keys, inside) end
 			end, function(r, g, b)
-				local keys = ColorKeys(slot)
-				if keys then SetColor(slot, keys, inside, r, g, b) end
+				local keys = #picks == 1 and ColorKeys(picks[1])
+				if keys then SetColor(picks[1], keys, inside, r, g, b) end
 			end, function()
-				local keys = not inside and ColorKeys(slot)
+				local keys = not inside and #picks == 1 and ColorKeys(picks[1])
 				return keys and keys.tint ~= nil or false
 			end)
 		end
-		local function Colored() return Placed() and view ~= "Self" and ColorKeys(slot) ~= nil end
+		local function Colored() return InPlace() and view ~= "Self" and view ~= "Sound" and #picks == 1 and ColorKeys(picks[1]) ~= nil end
 		card:Line(L["Color"], { at = true, when = function() return Colored() and not Both() end, button = RowDots(false) })
 		card:Line(L["Out of range color"], { at = true, when = function() return Colored() and Both() end, button = RowDots(false) })
-		card:Line(L["In range color"], { at = true, when = function() return Colored() and Both() and ColorKeys(slot).inR ~= nil end,
+		card:Line(L["In range color"], { at = true, when = function() return Colored() and Both() and ColorKeys(picks[1]).inR ~= nil end,
 			button = RowDots(true) })
 
-		-- Where they sit: one spot for a place's icons and distance. (A spot of your own: dragged in the picture.)
-		local SIDE = { right = L["Right"], left = L["Left"], above = L["Above"], below = L["Below"], free = L["Where you put it"] }
-		card:Line(L["Position"], { at = true, when = HasSpot, button = Drop(
-			function() return HasSpot() and ns.RangeSpot(view) or nil end,
-			function(value) if HasSpot() then DB()[ns.RANGE_MARK_KEYS[view].spot] = value end end,
-			function()
-				local list = {}
-				for _, side in ipairs(ns.RANGE_SPOT_SIDES) do
-					list[#list + 1] = { value = side, text = SIDE[side] or view == "Frame" and L["On the portrait"] or L["On the bar"] }
-				end
-				if HasSpot() and ns.RangeSpot(view) == "free" then list[#list + 1] = { value = "free", text = SIDE.free } end
-				return list
-			end, L["Or drag it in the picture above."]) })
-
-		-- The spell icon's two, each place its own.
-		local MARK_ON = "tabOn:" .. ns.RANGE_STYLE_TABS .. ":1"
-		local function IconIs() return Placed() and view ~= "Self" and Look(slot) == "spell" end
-		local function MarkSwitch(name, tip)
-			return { tip = tip, get = function() return InPlace() and ns.RANGE_MARK_KEYS[view] and Saved(ns.RANGE_MARK_KEYS[view][name]) end,
-				set = function(value) DB()[ns.RANGE_MARK_KEYS[view][name]] = value end }
-		end
-		-- (Its icon switched off on the old Look page, only its words left: the way back on. There for those players only.)
-		local markOff
-		card:Line(L["Icon"], { when = function()
-				if ns.db and ns.db[MARK_ON] == false then markOff = true end
-				return markOff and view == "You" and IconIs() and ns.RangeLookHolder("rangeLookSpell") == slot or false
-			end, switch = { get = function() return DB()[MARK_ON] ~= false end,
-				set = function(value) if value then DB()[MARK_ON] = nil else DB()[MARK_ON] = false end end } })
-		card:Line(L["Red out of range"], { when = IconIs, switch = MarkSwitch("red", L["The icon turns red while your target is out of range, as your action bars' do."]) })
-		card:Line(L["Cooldown"], { when = IconIs, switch = MarkSwitch("cooldown", L["The spell's cooldown on the icon."]) })
-		card:Line(L["Flash in range"], { when = IconIs, switch = MarkSwitch("flash", L["The icon glows for a moment as your target comes into range."]) })
-		-- (There with two icons or more in the place.)
-		card:Line(L["Close the gaps"], { when = function()
-				if not IconIs() then return false end
-				local count = 0
-				for _, each in ipairs(ns.RANGE_SLOTS_OF[view]) do
-					if ns.RangeSlotAdded(each) and Look(each) == "spell" then count = count + 1 end
-				end
-				return count > 1
-			end, switch = MarkSwitch("close", L["Closes the gaps so the shown icons sit centered."]) })
-
-		-- A look's art, from its fine settings' list.
-		local function PropsOf(id)
-			local frame = ns.Studio and ns.Studio.frames["range:" .. (id == "ClickRing" and "Click" or id)]
-			local list = {}
-			for _, part in ipairs(frame and frame.parts or {}) do
-				if id ~= "Click" and id ~= "ClickRing" or (part.id == "ring") == (id == "ClickRing") then
-					for _, group in ipairs(part.groups) do
-						for _, prop in ipairs(group.props) do list[#list + 1] = prop end
-					end
-				end
+		-- Fine tuning: the rest of a look, a page of its own --------------------------------------------------------------------
+		local fine = {} -- ([look] = its lines are made)
+		local function FineCount(id) -- (whether a look has any)
+			local p = "rangeLook" .. id
+			for _, prop in ipairs(PropsOf(id)) do
+				local key = prop.key
+				if key ~= p .. "Own" and key ~= p .. "Art" and key ~= p .. "Tint" and key ~= p .. "Size" and prop.kind ~= "swatch" then return true end
 			end
-			return list
+			return false
 		end
-		local function Options(prop)
-			local list = {}
-			for _, each in ipairs(_G.type(prop.options) == "function" and prop.options() or prop.options or {}) do
-				if each.title then list[#list + 1] = { title = each.title }
-				else
-					list[#list + 1] = { value = each.value == nil and each[1] or each.value, text = each.text or each[2], tip = each.tip or each[3],
-						font = each.font }
+		local function HasFine()
+			if Icons() or Distance() then return true end
+			local id = StyleNow()
+			return id ~= nil and (FineCount(id) or Colored())
+		end
+		local fineLine = card:Line(L["Fine tuning"], { go = function() SetDeep(true) end, when = HasFine })
+		local deepCard = TabCard("Look", function() return OnLook() and deep end)
+		function deepCard.frame.openSection()
+			if not (OnLook() and HasFine()) then Go("You") end
+			if not deep then SetDeep(true) end
+		end
+		local up = deepCard:Part(CreateFrame("Button", nil, deepCard.frame))
+		Lit(up)
+		Words(up, "GameFontNormal", "LEFT", 12):SetText("<")
+		Words(up, "GameFontNormal", "LEFT", 28):SetText(L["Fine tuning"])
+		up:SetScript("OnClick", function() SetDeep(false) end)
+		function up.fit() return 34 end
+		local function FineSlider(label, name, key, min, max, step, scale, fmt, tip, when)
+			MixedSlider(deepCard, label, { key = key, min = min, max = max, step = step, scale = scale, fmt = fmt, tip = tip,
+				get = function() if Icons() then return Icon(name) end return min / (scale or 1), false end,
+				set = function(value) if Icons() then SetIcon(name, value) end end }, when or Icons)
+		end
+		local function AnyIcon(test)
+			if not Icons() then return false end
+			for _, slot in ipairs(picks) do if test(slot) then return true end end
+			return false
+		end
+		local function Backed() return AnyIcon(function(slot) return ns.RangeIconSetting(slot, "back") ~= "none" end) end
+		local function IconColored()
+			return AnyIcon(function(slot)
+				return ns.RangeIconSetting(slot, "border") == "mark" or ns.RangeIconSetting(slot, "tint")
+					or (tonumber(ns.RangeIconSetting(slot, "glow")) or 0) > 0
+			end)
+		end
+		FineSlider(L["Opacity"], "alpha", "rangeHintAlpha", 10, 100, 5, 100, nil, L["How solid the mark is once it's up."])
+		FineSlider(L["Glow"], "glow", "rangeHintGlow", 0, 100, 5, 100, nil, L["A soft halo behind the mark; 0 is none."])
+		MixedSwitch(deepCard, L["Round icon"], "round", L["Cuts the spell's icon round."], Icons)
+		MixedSwitch(deepCard, L["Tint the icon"], "tint", L["The spell's icon in gray, colored like the mark."], Icons)
+		FineSlider(L["Background opacity"], "backAlpha", "rangeHintBackAlpha", 10, 100, 5, 100, nil, L["How dark it is behind the mark."], Backed)
+		FineSlider(L["Padding"], "pad", "rangeHintPad", 0, 20, 1, nil, "%d px", L["Space round the mark and its words."], Backed)
+		local function IconDots(inside)
+			return Dots(function()
+				local r, g, b
+				for i, slot in ipairs(picks) do
+					local nr, ng, nb = ns.RangeHintMarkColor(ns.RangeHintChosenSpell(slot), inside, slot)
+					if i == 1 then r, g, b = nr, ng, nb elseif not Same(r, g, b, nr, ng, nb) then return nil end
 				end
-			end
-			return list
+				return r, g, b
+			end, function(r, g, b)
+				local pr, pg, pb = ns.RangeHintMarkColor(ns.RangeHintChosenSpell(picks[1]), inside)
+				if Same(r, g, b, pr, pg, pb) then r, g, b = nil, nil, nil end -- (the page's own: it follows it again)
+				ns.SetRangeIconColor(picks, inside, r, g, b)
+			end)
 		end
-		card:Line(L["Art"], { at = true, when = function() return Placed() and ArtKey(StyleOf(slot)) ~= nil end, button = Drop(
-			function() local key = ArtKey(StyleOf(slot)) return key and Saved(key) end,
-			function(value) local key = ArtKey(StyleOf(slot)) if key then DB()[key] = value end end,
+		deepCard:Line(L["Out of range color"], { at = true, when = IconColored, button = IconDots(false) })
+		deepCard:Line(L["In range color"], { at = true, when = IconColored, button = IconDots(true) })
+		deepCard:Line(L["Color by"], { at = true, when = function() return IconColored() or Colored() end, button = Drop(
+			One(function() return Saved("rangeHintColorBy") end), function(value) DB().rangeHintColorBy = value end,
 			function()
-				local key = ArtKey(StyleOf(slot))
-				for _, prop in ipairs(key and PropsOf(StyleOf(slot)) or {}) do if prop.key == key then return Options(prop) end end
-				return {}
-			end) })
-
-		-- Sound: one coming in, one going out.
-		for _, each in ipairs({ { "into", L["Coming in"] }, { "out", L["Going out"] } }) do
-			local which = each[1]
-			card:Line(each[2], { at = true, when = function() return view == "Sound" end, button = function(row)
-				local pick
-				local function Key() return ns.RANGE_SOUND_KEYS[which][slot] or ns.RANGE_SOUND_KEYS[which].Sound end
-				pick = TextButton(row, 230, function()
-					if not P.On() then return end
-					ns.OpenSoundPicker(tonumber(Saved(Key())) or 0, function(id)
-						DB()[Key()] = id
-						if id ~= 0 then DB()[ns.RANGE_OFF_KEY.Sound] = false end
-						Touched()
-					end, each[2], { "Alerts", "Chimes", "Bells" })
-				end)
-				pick:SetPoint("LEFT", row, "LEFT", AT, 0)
-				pick.Wanted = function() return true end
-				function pick:Refresh()
-					local id = tonumber(Saved(Key())) or 0
-					self.words:SetText(id == 0 and L["None"] or ns.CombatSoundName(id))
-				end
-				kit.AddControl(pick)
-				return pick
-			end })
-		end
-
-		-- The spell --------------------------------------------------------------------------------------------------------
-		RangeLine(P.Card({ when = InSpell }), function() return "page" end)
-		local spells = P.Card({ when = InSpell, gap = 10 }):Part(CreateFrame("Frame", nil, content))
-		spells:SetParent(spells.list.host)
-		spells.rows = {}
-		function spells.fit()
-			local list, now = ns.RangeHintChoices("page"), Saved(Y.PageKey())
-			for i, each in ipairs(list) do
-				local row = spells.rows[i]
-				if not row then
-					row = CreateFrame("Button", nil, spells)
-					row:SetSize(INNER, 34)
-					row:SetPoint("TOPLEFT", 0, -(i - 1) * 34)
-					if i > 1 then
-						local line = row:CreateTexture(nil, "ARTWORK")
-						line:SetColorTexture(1, 1, 1, 0.07)
-						line:SetHeight(1)
-						line:SetPoint("TOPLEFT", 10, 0)
-						line:SetPoint("TOPRIGHT", -10, 0)
-					end
-					row.icon = Spell(row, 22)
-					row.icon:SetPoint("LEFT", 12, 0)
-					row.name = Words(row, "GameFontHighlight", "LEFT", 44)
-					row.note = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-					row.note:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
-					row.note.searchSkip = true
-					row.yards = Words(row, "GameFontHighlightSmall", "RIGHT", -40)
-					row.yards:SetTextColor(0.565, 0.565, 0.585)
-					row.check = row:CreateTexture(nil, "OVERLAY")
-					row.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-					row.check:SetSize(20, 20)
-					row.check:SetPoint("RIGHT", -10, 0)
-					Lit(row)
-					row:SetScript("OnClick", function()
-						if not P.On() then return end
-						DB()[Y.PageKey()] = row.value
-						P.Touched()
-						Go("home")
-					end)
-					spells.rows[i] = row
-				end
-				row.value = each.value
-				local picked = each.value == now
-				local name = each.spell and ns.RangeSpellName(each.spell)
-				row.icon:SetTexture(ns.RangeSpellTexture(each.spell))
-				if each.value == "talents" then
-					row.name:SetText(L["Auto"])
-					row.note:SetText(name and L["%s, from your talents"]:format(name) or L["No attack spell on your bars"])
-				elseif each.value == "melee" or each.value == "auto" then
-					row.name:SetText(each.value == "melee" and L["Melee range"] or L["Longest range"])
-					row.note:SetText(name or "")
-				else
-					row.name:SetText(name or each.text)
-					row.note:SetText("")
-				end
-				row.name:SetTextColor(1, picked and 0.82 or 1, picked and 0 or 1)
-				row.yards:SetText(each.spell and L["%d yd"]:format(ns.RangeStageYards(each.spell)) or "")
-				row.check:SetShown(picked)
-				row:Show()
-			end
-			for i = #list + 1, #spells.rows do spells.rows[i]:Hide() end
-			return #list * 34
-		end
-
-		-- + More ----------------------------------------------------------------------------------------------------------
-		local more = P.More({ when = function() return Home() or Picked() end })
-		local function ShowRow(which, name, when)
-			local always = which == "All" and "rangeAllAlways" or "rangePlaceAlways" .. which
-			local host = more:ShowIn({ { key = which == "All" and ns.RANGE_ALL_ROW or ns.RANGE_PLACE_ROW[which], label = name, shownAs = L["Show in"],
-				alwaysKey = always, alwaysOn = function() return Saved(always) ~= false end,
-				setAlways = function(value) DB()[always] = value end,
-				alwaysTip = L["Shows the whole time in CineMode, including fights and the Calm Timer after them."], apply = function() P.Touched() end } }, name)
-			host.when = when
-			-- (First in the card, over what's already there.)
-			table.insert(more.lines, 1, table.remove(more.lines))
-			return host
-		end
-		ShowRow("All", L["Range Vision"], Home)
-		more:Line(L["Out of range color"], { at = true, when = Home, button = Dots(
-			function() return ns.RangeHintMarkColor(ns.RangeHintChosenSpell("page"), false) end,
-			function(r, g, b)
-				local db = DB()
-				db.rangeHintColorBy, db.rangeHintR, db.rangeHintG, db.rangeHintB = "custom", r, g, b
-			end) })
-		more:Line(L["In range color"], { at = true, when = Home, button = Dots(
-			function() return ns.RangeHintMarkColor(ns.RangeHintChosenSpell("page"), true) end,
-			function(r, g, b)
-				local db = DB()
-				db.rangeHintInR, db.rangeHintInG, db.rangeHintInB = r, g, b
-			end) })
-		more:Line(L["Color by"], { at = true, when = Home, button = Drop(
-			function() return Saved("rangeHintColorBy") end, function(value) DB().rangeHintColorBy = value end,
-			function()
-				return { { value = "custom", text = L["Custom"], tip = L["The color you pick above."] },
+				return { { value = "custom", text = L["Custom"], tip = L["The color you pick."] },
 					{ value = "theme", text = L["Theme"], tip = L["Your Style theme's accent color."] },
 					{ value = "class", text = L["Class"], tip = L["Your class's color."] },
 					{ value = "school", text = L["Spell school"], tip = L["Fire orange, frost blue and so on; a spell it doesn't know keeps your custom color."] } }
-			end) })
-		local function MarkSize()
-			local keys = InPlace() and ns.RANGE_MARK_KEYS[view]
-			return keys and (Look(slot) == "yards" and keys.ySize or keys.size) or "rangeHintScale"
-		end
-		more:Line(L["Size"], { when = function() return Placed() and view ~= "Self" and MARKS[Look(slot)] and true or false end,
-			slider = { key = "rangeHintScale", min = 50, max = 300, step = 10, scale = 100, get = function() return Saved(MarkSize()) end,
-				set = function(value) DB()[MarkSize()] = value end } })
-		-- (Under you's spot, every look of it: the same one its Edit Mode box is dragged to.)
-		local function Spot(label, key, get, set)
-			more:Line(label, { when = function() return view == "You" and Placed() end,
-				slider = { key = key, min = 0, max = 100, step = 0.1, scale = 100, get = get, set = set,
-					fmt = "%.1f%%", box = "%.1f%%",
-					tip = L["Where it is on your screen. In Edit Mode you can drag it too."] } })
-		end
-		Spot(L["Left / right"], "rangeHintX", function() return (ns.RangeHintSpot()) end, function(value) ns.SetRangeHintSpot(value) end)
-		Spot(L["Up / down"], "rangeHintY", function() return (select(2, ns.RangeHintSpot())) end, function(value) ns.SetRangeHintSpot(nil, value) end)
-		more:Line(L["Show for at least"], { when = function() return Placed() and ns.RANGE_KEEP_KEY[slot] ~= nil end,
-			slider = { key = "rangePlaceKeepYou", min = 0, max = 5, step = 0.5, get = function() return tonumber(Saved(ns.RANGE_KEEP_KEY[slot] or "rangePlaceKeepYou")) end,
-				set = function(value) DB()[ns.RANGE_KEEP_KEY[slot]] = value end,
-				fmt = function(value) return ("%.1f %s"):format(value, L["sec"]) end,
-				tip = L["Once it's up, it stays up at least this long, so crossing the range right after you target an enemy doesn't snap it back. Coming in, going out and a press: how long it shows."] } })
-
-		-- A fine setting as a line. (Made the first time its look's + More opens.)
+			end, L["Every out of range color you haven't picked yourself."], "rangeHintColorBy") })
+		-- A fine setting as a line.
 		local UNIT = { ["%"] = "%d%%", px = "%d px", ms = "%d ms", s = "%d " .. L["sec"] }
 		local function Fine(list, prop, here)
 			local kind = prop.kind
@@ -1112,65 +1241,386 @@ function ns.CreateRangePage(kit)
 			elseif kind == "swatch" then
 				list:Line(prop.label, { when = When, colors = { { keys = prop.rgb, tip = prop.tip } } })
 			elseif prop.options then
-				list:Line(prop.label, { at = true, when = When, button = Drop(function() return Saved(prop.key) end,
-					function(value) DB()[prop.key] = value end, function() return Options(prop) end, prop.tip) })
+				list:Line(prop.label, { at = true, when = When, button = Drop(One(function() return Saved(prop.key) end),
+					function(value) DB()[prop.key] = value end, function() return Options(prop) end, prop.tip, prop.key) })
 				if prop.rgb then
 					list:Line(L["Custom color"], { when = function() return When() and Saved(prop.key) == prop.custom end,
 						colors = { { keys = prop.rgb } } })
 				end
 			end
 		end
-		local shows, fine = {}, {}
-		function EnsureMore()
-			if not Picked() then return end
-			local which = slot
-			if not shows[which] then
-				shows[which] = true
-				ShowRow(which, NAME[TypeOf(which)], function() return Picked() and slot == which end)
+		-- (Under you's first icon can have words, and moves its own way: the row's, not one icon's.)
+		for _, part in ipairs(ns.Studio and ns.Studio.frames.range and ns.Studio.frames.range.parts or {}) do
+			if part.id == "text" or part.id == "motion" then
+				local list = deepCard:Line(part.label, { opens = true, when = HasMarkRow }).sub
+				for _, group in ipairs(part.groups) do
+					for _, prop in ipairs(group.props) do
+						if not (_G.type(prop.key) == "string" and prop.key:find("^tabOn:")) then Fine(list, prop) end
+					end
+				end
 			end
-			local look = view ~= "Self" and Look(slot) or nil
-			local id = look == "spell" and view == "You" and "spell" or look and STYLE_ID[look]
-			if not id or fine[id] then return end
+		end
+
+		-- Spell: which one, how far, when, where ------------------------------------------------------------------------------
+		local spellCard = TabCard("Spell", OnSpell)
+		-- (Sound: one coming in, one going out.)
+		for _, each in ipairs({ { "into", L["Coming in"] }, { "out", L["Going out"] } }) do
+			local which = each[1]
+			spellCard:Line(each[2], { at = true, when = function() return view == "Sound" end, button = function(row)
+				local pick
+				local function Key(slot) return ns.RANGE_SOUND_KEYS[which][slot] or ns.RANGE_SOUND_KEYS[which].Sound end
+				local function Now() return Common(function(slot) return tonumber(Saved(Key(slot))) or 0 end) end
+				pick = TextButton(row, 230, function()
+					if not P.On() then return end
+					ns.OpenSoundPicker(Now() or 0, function(id)
+						for _, slot in ipairs(picks) do DB()[Key(slot)] = id end
+						if id ~= 0 then DB()[ns.RANGE_OFF_KEY.Sound] = false end
+						Touched()
+					end, each[2], { "Alerts", "Chimes", "Bells" })
+				end)
+				pick:SetPoint("LEFT", row, "LEFT", AT, 0)
+				pick.Wanted = function() return true end
+				function pick:Refresh()
+					local id, mixed = Now()
+					self.words:SetText(mixed and L["Mixed"] or (id or 0) == 0 and L["None"] or ns.CombatSoundName(id))
+				end
+				kit.AddControl(pick)
+				return pick
+			end })
+		end
+		local spellLine = spellCard:Line(L["Spell"], { at = true, button = Drop(
+			function() return Common(ns.RangeRowSpell) end,
+			function(value) for _, slot in ipairs(picks) do ns.SetRangeRowSpell(slot, value) end end,
+			function()
+				local list = ns.RangeHintChoices(picks[1] or "You")
+				for _, each in ipairs(list) do
+					if each.yards then each.text = ("%s, %s"):format(each.text, L["%d yd"]:format(each.yards)) end
+				end
+				return list
+			end, nil, nil, 340) })
+		-- The range of the spells asked: the distances the game can check and, for one spell, its own; and back to their own.
+		local function Spells()
+			local list, seen = {}, {}
+			for _, slot in ipairs(picks) do
+				local spell = ns.RangeHintChosenSpell(slot)
+				if spell and not seen[spell] then
+					seen[spell] = true
+					list[#list + 1] = spell
+				end
+			end
+			return list
+		end
+		local function Stops(list) return #list == 1 and Y.StopsFor(list[1]) or Y.STOPS end
+		local rangeLine = MixedSlider(spellCard, L["Range"], { min = 1, max = #Y.STOPS, step = 1,
+			tip = L["How close counts as in range. Used wherever this spell is."],
+			get = function()
+				local list = Spells()
+				local yards, mixed
+				for i, spell in ipairs(list) do
+					local each = ns.RangeStageYards(spell)
+					if i == 1 then yards = each elseif each ~= yards then mixed = true end
+				end
+				if not yards or mixed then return 1, mixed end
+				local near = Y.Nearest(yards, #list == 1 and list[1] or nil)
+				for i, stop in ipairs(Stops(list)) do if stop == near then return i, false end end
+				return 1, false
+			end,
+			set = function(value)
+				local list = Spells()
+				local stop = Stops(list)[math.floor(value + 0.5)]
+				if not (stop and P.On()) then return end
+				for _, spell in ipairs(list) do Y.Set(spell, stop ~= ns.RangeSpellReach(spell) and stop or nil) end
+			end,
+			fmt = function(value)
+				local stops = Stops(Spells())
+				return L["%d yd"]:format(stops[math.floor(value + 0.5)] or stops[1])
+			end,
+			changed = function() kit.Refresh() end }, function() return InPlace() and Y.Can() and #Spells() > 0 end)
+		do
+			local slider = rangeLine.slider
+			slider.noSettingId = true -- (a spell's own distance: no one setting for /cine find)
+			local auto = TextButton(rangeLine, 60, function()
+				if not P.On() then return end
+				for _, spell in ipairs(Spells()) do Y.Set(spell, nil) end
+				Touched()
+			end)
+			auto.words:SetText(L["Auto"])
+			auto:SetPoint("RIGHT", -12, 0)
+			kit.Tooltip(auto, L["Back to the spell's own range."])
+			function auto.Wanted()
+				for _, spell in ipairs(Spells()) do if Y.Of(spell) ~= nil then return true end end
+				return false
+			end
+			rangeLine.button = auto
+			-- (One stop more for a spell whose own range isn't a stop already: the slider's end moves with the spell.)
+			local refresh, ends = slider.Refresh, #Y.STOPS
+			function slider:Refresh()
+				local count = #Stops(Spells())
+				if count ~= ends then
+					ends = count
+					self.refreshing = true -- (a value past the new end is moved by the game: not a pick)
+					self:SetMinMaxValues(1, count)
+					self.refreshing = false
+				end
+				refresh(self)
+			end
+		end
+		local function Placed() return InPlace() and view ~= "Sound" end
+		local function When() return Common(function(slot) return Saved("rangePlaceWhen" .. slot) end) end
+		local whenLine = spellCard:Line(L["When"], { at = true, when = Placed, button = Drop(When,
+			function(value) for _, slot in ipairs(picks) do DB()["rangePlaceWhen" .. slot] = value end end,
+			function()
+				local always = view ~= "Self"
+				for _, slot in ipairs(picks) do always = always and not NO_ALWAYS[Look(slot)] end
+				local list = {}
+				for _, value in ipairs(view == "Click" and ns.RANGE_CLICK_WHEN or ns.RANGE_WHEN) do
+					if value ~= "always" or always then list[#list + 1] = { value = value, text = WHEN[value] } end
+				end
+				return list
+			end) })
+		-- Which attacks count, for the two presses: a group, or the ones you light.
+		local function Presses()
+			if not Placed() or view == "Click" then return false end
+			for _, slot in ipairs(picks) do if not ns.RANGE_PRESS_WHEN[Saved("rangePlaceWhen" .. slot)] then return false end end
+			return true
+		end
+		spellCard:Line(L["Attacks"], { at = true, when = Presses, button = Drop(
+			function()
+				local picked, mixed = Common(ns.RangePressPick)
+				return picked and picked:find("%d") and "own" or picked, mixed
+			end,
+			function(value)
+				if value ~= "own" then for _, slot in ipairs(picks) do DB()[ns.RangePressKey(slot)] = value end end
+			end,
+			function()
+				local list = { { value = "any", text = L["Any attack"] }, { value = "ranged", text = L["Ranged attacks"] },
+					{ value = "melee", text = L["Melee attacks"] } }
+				if picks[1] and ns.RangePressPick(picks[1]):find("%d") then list[4] = { value = "own", text = L["The ones you picked"] } end
+				return list
+			end) })
+		local presses = spellCard:Part(CreateFrame("Frame", nil, spellCard.frame))
+		presses.when, presses.buttons = Presses, {}
+		function presses.fit()
+			local slot = picks[1]
+			local list = ns.RangePressChoices(slot)
+			local keys, slotKeys
+			if ns.ReadSpellKeys then keys, slotKeys = ns.ReadSpellKeys() end
+			for i, entry in ipairs(list) do
+				-- (Its key: its own button's, else its macro's.)
+				local key = keys and keys[entry.id]
+				for _, at in ipairs(not key and slotKeys and entry.slots or {}) do key = key or slotKeys[at] end
+				local b = presses.buttons[i]
+				if not b then
+					b = CreateFrame("Button", nil, presses)
+					b:SetSize(30, 30)
+					b:SetPoint("TOPLEFT", AT + ((i - 1) % 9) * 36, -2 - math.floor((i - 1) / 9) * 36)
+					b.edge = b:CreateTexture(nil, "BACKGROUND")
+					b.edge:SetPoint("TOPLEFT", -2, 2)
+					b.edge:SetPoint("BOTTOMRIGHT", 2, -2)
+					b.icon = Spell(b, 30)
+					b.icon:SetPoint("CENTER")
+					b.tag = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+					b.tag:SetPoint("TOPRIGHT", 0, -1)
+					b.tag:SetPoint("TOPLEFT", 1, -1)
+					b.tag:SetJustifyH("RIGHT")
+					b.tag:SetWordWrap(false)
+					b:SetScript("OnClick", function()
+						if not P.On() then return end
+						ns.RangePressToggle(picks[1], b.id)
+						for n = 2, #picks do DB()[ns.RangePressKey(picks[n])] = Saved(ns.RangePressKey(picks[1])) end
+						Touched()
+					end)
+					Tip(b, function() return b.name end)
+					presses.buttons[i] = b
+				end
+				local counts = ns.RangePressCounts(slot, entry.id)
+				b.id, b.name = entry.id, entry.name
+				b.tag:SetText(key or "")
+				b.icon:SetTexture(ns.RangeSpellTexture(entry.id))
+				b.icon:SetDesaturated(not counts)
+				b.icon:SetAlpha(counts and 1 or 0.5)
+				b.edge:SetColorTexture(counts and 1 or 0.3, counts and 0.82 or 0.3, counts and 0 or 0.3, 1)
+				b:Show()
+			end
+			for i = #list + 1, #presses.buttons do presses.buttons[i]:Hide() end
+			return math.max(1, math.ceil(#list / 9)) * 36 + 4
+		end
+		local function Keeps()
+			if not Placed() then return false end
+			for _, slot in ipairs(picks) do if not ns.RANGE_KEEP_KEY[slot] then return false end end
+			return true
+		end
+		MixedSlider(spellCard, L["Show for at least"], { key = "rangePlaceKeepYou", min = 0, max = 5, step = 0.5,
+			get = function() if not Keeps() then return 0, false end return Common(function(slot) return tonumber(Saved(ns.RANGE_KEEP_KEY[slot])) or 0 end) end,
+			set = function(value) if Keeps() then for _, slot in ipairs(picks) do DB()[ns.RANGE_KEEP_KEY[slot]] = value end end end,
+			fmt = function(value) return ("%.1f %s"):format(value, L["sec"]) end,
+			tip = L["Once it's up, it stays up at least this long, so crossing the range right after you target an enemy doesn't snap it back. Coming in, going out and a press: how long it shows."] },
+			Keeps)
+		-- Show in: the first picked row's; a change to it is given to the others.
+		local function ShowRow(list, which, name, when, Changed)
+			local always = which == "All" and "rangeAllAlways" or "rangePlaceAlways" .. which
+			local host = list:ShowIn({ { key = which == "All" and ns.RANGE_ALL_ROW or ns.RANGE_PLACE_ROW[which], label = name, shownAs = L["Show in"],
+				alwaysKey = always, alwaysOn = function() return Saved(always) ~= false end,
+				setAlways = function(value) DB()[always] = value end,
+				alwaysTip = L["Shows the whole time in CineMode, including fights and the Calm Timer after them."],
+				apply = function() if Changed then Changed() end P.Touched() end } }, name)
+			host.when = when
+			return host
+		end
+		local showRows = {}
+		local function EnsureShow()
+			local which = picks[1]
+			if not OnSpell() or not which or showRows[which] then return end
+			local host
+			host = ShowRow(spellCard, which, NAME[TypeOf(which)], function()
+				if not OnSpell() or picks[1] ~= which then return false end
+				local mixed = false
+				for i = 2, #picks do mixed = mixed or not SameShow(which, picks[i]) end
+				if host.mixed then host.mixed:SetShown(mixed) end
+				return true
+			end, function() for i = 2, #picks do CopyShow(which, picks[i]) end end)
+			host.mixed = Words(host, "GameFontHighlightSmall", "TOPLEFT", 12, L["Mixed"])
+			host.mixed:SetPoint("TOPLEFT", 12, -6)
+			host.mixed:SetTextColor(0.565, 0.565, 0.585)
+			host.mixed:Hide()
+			showRows[which] = host
+		end
+
+		-- Position: the whole row's ---------------------------------------------------------------------------------------------
+		local spotCard = TabCard("Position", OnPosition)
+		local function Marks() return (view == "Plate" or view == "Frame") and OnPosition() end
+		spotCard:Line(L["Side"], { when = Marks, picks = { get = function() return Marks() and ns.RangeSpot(view) or nil end,
+			set = function(value) if P.On() and Marks() then DB()[ns.RANGE_MARK_KEYS[view].spot] = value end end,
+			choices = { { "above", L["Above"] }, { "below", L["Below"] }, { "left", L["Left"] }, { "right", L["Right"] },
+				{ "on", L["On it"], L["On the health bar, or on the target frame's portrait."] } } } })
+		-- Pixels: a slider centered on 0, and a box with - and + (Shift: ten).
+		local function Pixels(label, key, most, get, set, when)
+			local line = spotCard:Line(label, { when = when, slider = { key = key, min = -most, max = most, step = 1, get = get,
+				set = function(value) if P.On() then set(math.floor(value + 0.5)) end end, fmt = "%d px", box = "%d px", own = function() return 0 end,
+				tip = L["Drag it in the picture too."] } })
+			local slider = line.slider
+			local box = slider.box
+			local function Step(by)
+				if not P.On() then return end
+				set(math.max(-most, math.min(most, get() + by * (IsShiftKeyDown() and 10 or 1))))
+				Touched()
+			end
+			box:SetScript("OnMouseWheel", function(_, delta) Step(delta) end)
+			local function StepButton(words, by, tip)
+				local button = TextButton(line, 24, function() Step(by) end)
+				button.words:SetFontObject("GameFontNormal")
+				button.words:SetText(words)
+				kit.Tooltip(button, tip)
+				return button
+			end
+			local less = StepButton("-", -1, L["One pixel less, ten with Shift."])
+			less:SetPoint("LEFT", slider, "RIGHT", 10, 0)
+			local host = box:GetParent()
+			host:ClearAllPoints()
+			host:SetPoint("LEFT", less, "RIGHT", 12, 0)
+			local more = StepButton("+", 1, L["One pixel more, ten with Shift."])
+			more:SetPoint("LEFT", box.unitLabel or box, "RIGHT", 8, 0)
+			line.less, line.plus, line.box = less, more, box
+			return line
+		end
+		local function OnYou() return view == "You" and OnPosition() end
+		local _, _, halfW, halfH = ns.RangeHintPixels()
+		local acrossLine = Pixels(L["Left / right"], "rangeHintX", math.max(1, math.floor(halfW)), function() return (ns.RangeHintPixels()) end,
+			function(value) ns.SetRangeHintPixels(value) end, OnYou)
+		local upLine = Pixels(L["Up / down"], "rangeHintY", math.max(1, math.floor(halfH)), function() return (select(2, ns.RangeHintPixels())) end,
+			function(value) ns.SetRangeHintPixels(nil, value) end, OnYou)
+		-- (By a side: off it. A spot of their own, dropped anywhere: off the bar's or the portrait's middle.)
+		local function Off(axis)
+			return function()
+				if not Marks() then return 0 end
+				local _, x, y = ns.RangeSpot(view)
+				return axis == "X" and x or y
+			end, function(value)
+				if not Marks() then return end
+				local keys = ns.RANGE_MARK_KEYS[view]
+				DB()[keys[(ns.RangeSpot(view) == "free" and "spot" or "off") .. axis]] = value
+			end
+		end
+		local getX, setX = Off("X")
+		local offAcross = Pixels(L["Left / right"], nil, 250, getX, setX, Marks)
+		local getY, setY = Off("Y")
+		local offUp = Pixels(L["Up / down"], nil, 250, getY, setY, Marks)
+		offAcross.slider.noSettingId, offUp.slider.noSettingId = true, true -- (the open place's own setting)
+		-- (There with two icons or more in the place.)
+		spotCard:Line(L["Close the gaps"], { when = function()
+				if not OnPosition() then return false end
+				local count = 0
+				for _, slot in ipairs(Rows(view)) do if Look(slot) == "spell" then count = count + 1 end end
+				return count > 1
+			end, switch = { tip = L["Closes the gaps so the shown icons sit centered."],
+				get = function() return InPlace() and ns.RANGE_MARK_KEYS[view] and Saved(ns.RANGE_MARK_KEYS[view].close) end,
+				set = function(value) DB()[ns.RANGE_MARK_KEYS[view].close] = value end } })
+		local foot = spotCard:Part(CreateFrame("Frame", nil, spotCard.frame))
+		foot.hair = P.Hair(foot, 10)
+		local center = TextButton(foot, 60, function()
+			if not P.On() then return end
+			if view == "You" then ns.SetRangeHintPixels(0) else setX(0) end
+			Touched()
+		end)
+		center.words:SetText(L["Center"])
+		center:SetWidth(math.ceil(center.words:GetStringWidth()) + 24)
+		center:SetPoint("LEFT", AT, 0)
+		local reset = TextButton(foot, 60, function()
+			if not P.On() then return end
+			local db = DB()
+			if view == "You" then
+				db.rangeHintX, db.rangeHintY, db.rangeHintNudge = ns.DEFAULTS.rangeHintX, ns.DEFAULTS.rangeHintY, 0
+			else
+				local keys = ns.RANGE_MARK_KEYS[view]
+				for _, name in ipairs({ "spot", "spotX", "spotY", "offX", "offY" }) do db[keys[name]] = ns.DEFAULTS[keys[name]] end
+			end
+			Touched()
+		end)
+		reset.words:SetText(L["Reset"])
+		reset:SetWidth(math.ceil(reset.words:GetStringWidth()) + 24)
+		reset:SetPoint("LEFT", center, "RIGHT", 8, 0)
+		function foot.fit() return 38 end
+
+		-- The whole page's Show in, from when it had one: there while it hides anything, for those who set it.
+		local allSet = false
+		ShowRow(P.Card({ when = function()
+			local db = DB()
+			if db and (db.rangeAllAlways == false or _G.type(db.frameRules) == "table" and db.frameRules[ns.RANGE_ALL_ROW]) then allSet = true end
+			return Home() and allSet
+		end, gap = 8 }), "All", L["Range Vision"])
+
+		-- A row's Show in, a look's own settings: made the first time each is needed.
+		function EnsureLines()
+			if Home() then return end
+			EnsureShow()
+			if not OnLook() then return end
+			local id = StyleNow()
+			if not id or id == "SelfHighlight" or fine[id] then return end
 			fine[id] = true
-			local function Here()
-				if not Placed() or view == "Self" then return false end
-				if id == "spell" then return view == "You" and Look(slot) == "spell" and ns.RangeLookHolder("rangeLookSpell") == slot end
-				return STYLE_ID[Look(slot)] == id
-			end
-			if id == "spell" then
-				-- (Under you's first icon is Range Hint's own mark: words, a background and motion too. The other places' are the plain icon.)
-				local frame = ns.Studio and ns.Studio.frames.range
-				for _, part in ipairs(frame and frame.parts or {}) do
-					local list, here = more, Here
-					if part.id ~= "mark" then list, here = more:Line(part.label, { opens = true, when = Here }).sub, nil end
-					for _, group in ipairs(part.groups) do
-						for _, prop in ipairs(group.props) do
-							local key = prop.key
-							local ours = key == "rangeHintScale" or key == "rangeHintColorBy" or prop.kind == "swatch" and prop.rgb[1] == "rangeHintR"
-							if not ours and not (_G.type(key) == "string" and key:find("^tabOn:")) then Fine(list, prop, here) end
+			local function Here() return OnLook() and StyleNow() == id end
+			local p = "rangeLook" .. id
+			local function Lines(list, props, here, everything)
+				for _, prop in ipairs(props) do
+					local key = prop.key
+					local ours = not everything and (key == p .. "Own" or key == p .. "Art" or key == p .. "Tint" or prop.kind == "swatch")
+						or id == "ClickRing" and key == "rangeLookClickRing"
+					if not ours then
+						if key == p .. "Size" and not everything then
+							-- (Its size with its look, over Fine tuning.)
+							Fine(card, prop, here)
+							for i, line in ipairs(card.lines) do
+								if line == shows then table.insert(card.lines, i + 1, table.remove(card.lines)) break end
+							end
+						else
+							Fine(list, prop, here)
 						end
 					end
 				end
-				return
 			end
-			local p = "rangeLook" .. id
-			local function Add_(list, props, here, all)
-				for _, prop in ipairs(props) do
-					local key = prop.key
-					local ours = not all and (key == p .. "Own" or key == p .. "Art" or key == p .. "Tint" or prop.kind == "swatch")
-						or id == "ClickRing" and key == "rangeLookClickRing"
-					if not ours then Fine(list, prop, here) end
-				end
-			end
-			Add_(more, PropsOf(id), Here)
+			Lines(deepCard, PropsOf(id), Here)
 			-- (A line comes with a ring at the click: its settings under a name of their own.)
-			if id == "Click" then Add_(more:Line(L["Ring"], { opens = true, when = Here }).sub, PropsOf("ClickRing"), nil, true) end
+			if id == "Click" then Lines(deepCard:Line(L["Ring"], { opens = true, when = Here }).sub, PropsOf("ClickRing"), nil, true) end
 		end
-		local moreClick = more.more:GetScript("OnClick")
-		more.more:SetScript("OnClick", function(...)
-			EnsureMore() -- (made before it's laid out)
-			moreClick(...)
-		end)
 
 		-- Every setting is this page's: Reset page, the profiles' lists. ----------------------------------------------------
 		local _, class = UnitClass("player")
@@ -1186,50 +1636,61 @@ function ns.CreateRangePage(kit)
 			for _, type in ipairs(ns.RANGE_TYPES) do
 				for _, each in ipairs(ns.RANGE_SLOTS_OF[type]) do rows[#rows + 1] = ns.RANGE_PLACE_ROW[each] end
 			end
-			local lists = { "calmShow", "quietShow", "camShow", "rowFollow", "frameRules", "rowHiddenAlpha" }
-			for _, column in ipairs(ns.FRAME_COLUMNS) do if column[3] ~= "cineShow" then lists[#lists + 1] = column[3] end end
 			for _, each in ipairs(ns.RANGE_SLOTS_OF.Sound) do kit.RecordKey(content, "rangePlaceWhen" .. each) end -- (no control of its own: Reset's alone)
-			for _, name in ipairs(lists) do
+			for _, name in ipairs(SHOW_LISTS) do
 				kit.RecordKey(content, name)
 				for _, row in ipairs(rows) do ns.GRID_KIT.RecordRow(content, name, row) end
 			end
 		end
 
-		-- Search and /cine find: a place's words, hidden over its line on home; a match opens it.
+		-- Search and /cine find: each place's words by their tab, hidden over its line on home (or its button); a match opens it.
 		for _, type in ipairs(places) do
-			local stand = CreateFrame("Frame", nil, cells[type])
-			stand:SetAllPoints()
-			stand:Hide()
-			stand.searchAlways = true
-			local seen = {}
-			local function Word(text)
-				if not text or seen[text] then return end
-				seen[text] = true
-				local words = stand:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-				words:SetAllPoints(stand)
-				words:SetText(text)
-			end
-			local ids = {}
-			for _, look in ipairs(TILES[type] or {}) do
-				Word(LOOKS[look])
-				if STYLE_ID[look] and not ids[STYLE_ID[look]] then
-					ids[STYLE_ID[look]] = true
-					for _, prop in ipairs(PropsOf(STYLE_ID[look])) do Word(prop.label) end
+			stands[type] = {}
+			for _, id in ipairs({ "Look", "Spell", "Position" }) do
+				local stand = CreateFrame("Frame", nil, home)
+				stand:SetAllPoints(cells[type])
+				stand:Hide()
+				stand.searchAlways = true
+				local seen = {}
+				local function Word(text)
+					if not text or seen[text] then return end
+					seen[text] = true
+					local words = stand:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+					words:SetAllPoints(stand)
+					words:SetText(text)
 				end
+				if id == "Look" then
+					Word(NAME[type])
+					local ids = {}
+					for _, look in ipairs(TILES[type] or {}) do
+						Word(LOOKS[look])
+						if STYLE_ID[look] and not ids[STYLE_ID[look]] then
+							ids[STYLE_ID[look]] = true
+							for _, prop in ipairs(PropsOf(STYLE_ID[look])) do Word(prop.label) end
+						end
+					end
+				elseif id == "Spell" then
+					if type == "Sound" then
+						Word(L["Coming in"])
+						Word(L["Going out"])
+					else
+						for _, value in ipairs(type == "Click" and ns.RANGE_CLICK_WHEN or ns.RANGE_WHEN) do Word(WHEN[value]) end
+					end
+				elseif ns.RANGE_MARK_KEYS[type] then
+					Word(L["Position"])
+				end
+				stand.openSection = function() Go(type, nil, id) end
+				stands[type][#stands[type] + 1] = stand
 			end
-			if type == "Sound" then
-				Word(L["Coming in"])
-				Word(L["Going out"])
-			else
-				for _, value in ipairs(type == "Click" and ns.RANGE_CLICK_WHEN or ns.RANGE_WHEN) do Word(WHEN[value]) end
-				if ns.RANGE_MARK_KEYS[type] and type ~= "You" then Word(L["Position"]) end
-			end
-			stand.openSection = function() Go(type, nil, true) end
 		end
+		home.list.frame.searchAlways = true
 
-		ns.rangePage = { P = P, stage = stage, picture = picture, head = head, cells = cells, chips = chips, plus = plus, tiles = tiles,
-			spells = spells, presses = presses, spellLine = spellLine, rangeLine = rangeLine, whenLine = whenLine, spellRow = spellRow, back = back,
-			Go = Go, Pick = Pick, Add = Add, Remove = Remove, PickLook = PickLook, View = function() return view, slot end }
+		ns.rangePage = { P = P, stage = stage, screen = screen, picture = picture, head = head, headSwitch = headSwitch, home = home, cells = cells,
+			adds = adds, strip = strip, plus = plus, tabs = tabs, tiles = tiles, card = card, deepCard = deepCard, spellCard = spellCard, spotCard = spotCard,
+			shows = shows, fineLine = fineLine, presses = presses, spellLine = spellLine, rangeLine = rangeLine, whenLine = whenLine,
+			acrossLine = acrossLine, upLine = upLine, offAcross = offAcross, offUp = offUp, center = center, reset = reset, back = back,
+			Go = Go, Pick = Pick, PickAll = PickAll, Add = Add, Remove = Remove, PickLook = PickLook, SetTab = SetTab, SetDeep = SetDeep,
+			Picks = function() return picks end, View = function() return view, picks[1], tab, deep end }
 		P.Done("Range Vision")
 		canvas:HookScript("OnHide", function() if view ~= "home" then Go("home") end end) -- (opens at home the next time)
 	end)
@@ -1243,6 +1704,6 @@ function ns.OpenRangeLookStyle(look)
 	local page = ns.rangePage
 	if not page then return end
 	local slot = look and look ~= "spell" and look ~= "chevron" and ns.RangeLookHolder and ns.RangeLookHolder(look)
-	if slot or look then page.Go(slot and TypeOf(slot) or "You", slot or nil, true) end
+	if slot or look then page.Go(slot and TypeOf(slot) or "You", slot or nil) end
 end
 end) -- (ns.Module "visions")

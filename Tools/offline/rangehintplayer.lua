@@ -93,7 +93,7 @@ for _, page in ipairs({ "Range Vision" }) do
 end
 local page = ns.rangePage
 Check(page ~= nil, "its page is made")
-for _, view in ipairs({ "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click", "Sound", "spell", "home" }) do
+for _, view in ipairs({ "You", "Self", "Plate", "Frame", "Edge", "Camera", "Click", "Sound", "home" }) do
 	local ok, err = pcall(page.Go, view)
 	Check(ok and page.View() == view, view .. " opens " .. (ok and "" or tostring(err)))
 end

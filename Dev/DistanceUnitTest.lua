@@ -96,7 +96,7 @@ ns.TestKit.Define({
 			ns.OpenOptions("Range Vision")
 			r:Sleep(1.5)
 			if not ns.rangePage then return r:Fail("no Range Vision page") end
-			ns.rangePage.Go("spell") -- (each spell with how far it reaches)
+			ns.rangePage.Go("You", nil, "Spell") -- (its Range slider and its spells, each with how far it reaches)
 			r:Sleep(1)
 			yards, meters = Count(r, "Range Vision")
 			r:Verdict(yards == 0 and meters > 0, "Range Vision is in meters")

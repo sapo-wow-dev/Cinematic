@@ -1,6 +1,7 @@
--- Range Vision's page (Visions/RangePage.lua) in the Menu Lab's window, used as a player would: each place's switch, its
--- looks, a spell added and removed, the spell's page, the range slider, When and the attacks, the colors, the sounds,
--- + More's every line; with the page off nothing changes; Reset page takes it all back; the picture's walk ends by itself.
+-- Range Vision's page (Visions/RangePage.lua) in the Menu Lab's window, used as a player would: each place added and switched,
+-- its looks, icons added, picked one, several or all, each setting given to the picked ones alone, Mixed where they differ;
+-- the range slider, When and the attacks, the colors, the sounds, Fine tuning's every line, the position in pixels; with the
+-- page off nothing changes; Reset page takes it all back; the picture's walk ends by itself.
 --   python -I Tools/offline/many.py --clients rangepage
 -- arg 2: cost (ms and garbage of the page laid out again, and of the picture's walk a frame).
 -- luacheck: ignore 111 112 113 121 122 143 211 212 431 631
@@ -36,6 +37,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	ns.RangeHintChoices("page")
 	ns.OpenOptions("Range Vision")
 	Flush(SettingsPanel, 0.6)
+	IsShiftKeyDown, IsControlKeyDown = function() return false end, function() return false end -- (the stand-in's own: held)
 	local R = ns.rangePage
 	Check(R ~= nil, "the page is made")
 	if not R then return end
@@ -54,17 +56,30 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		return words
 	end
 	local function Value(key) if db[key] == nil then return ns.DEFAULTS[key] end return db[key] end
-	local function Line(label, more)
+	local function LineIn(card, label)
+		for _, row in ipairs(card.lines) do if row.label == L[label] and row:IsShown() and card.frame:IsShown() then return row end end
+	end
+	local function Line(label)
 		for _, card in ipairs(P.cards) do
-			if (card.more ~= nil) == (more or false) then
-				for _, row in ipairs(card.lines) do if row.label == L[label] and row:IsShown() and card.frame:IsShown() then return row end end
-			end
+			local row = LineIn(card, label)
+			if row then return row end
 		end
 	end
+	-- (On its tab: opened first.)
+	local function On(tab, label)
+		if select(3, R.View()) ~= tab or select(4, R.View()) then R.SetTab(tab) end
+		return Line(label)
+	end
 	local function Slide(s, value) s:SetValue(value) s:GetScript("OnValueChanged")(s, value) end
+	-- (A slider about 0: the game's own runs from 0, Options.lua's Slider.)
+	local function Mid(s) return select(2, s:GetMinMaxValues()) / 2 end
+	local function SlidePx(s, value) Slide(s, value + Mid(s)) end
+	local function Px(s) return s:GetValue() - Mid(s) end
 	local function Tile(look) for _, tile in ipairs(R.tiles.buttons) do if tile:IsShown() and tile.look == look then return tile end end end
-	local function Chips() local n = 0 for _, chip in ipairs(R.chips.buttons) do if chip:IsShown() then n = n + 1 end end return n end
+	local function Strip() local n = 0 for _, b in ipairs(R.strip.buttons) do if b:IsShown() then n = n + 1 end end return n end
 	local function Has(list, value) for _, each in ipairs(list) do if each.value == value then return each end end end
+	local function Picked() return table.concat(R.Picks(), " ") end
+	local function Near(a, b, by) return type(a) == "number" and math.abs(a - b) < (by or 0.001) end
 
 	if what == "cost" then
 		for _, view in ipairs({ "home", "You", "Plate" }) do
@@ -90,33 +105,39 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		return
 	end
 
-	-- Home: the spell, a card per place, each switch on brings its first look, off keeps it.
-	Check(R.View() == "home" and R.spellRow:IsShown(), "opens at home")
-	Check((R.spellRow.now:GetText() or ""):find("Auto", 1, true) ~= nil and (R.spellRow.now:GetText() or ""):find("yd", 1, true) ~= nil,
-		"the spell: Auto, its name, its yards", R.spellRow.now:GetText())
-	for type, cell in pairs(R.cells) do
+	-- Home: a line per place that's on, a button for each other one: it adds the place and opens it; its switch keeps its look.
+	Check(R.View() == "home" and R.cells.You:IsShown(), "opens at home, Under you there")
+	for type in pairs(R.cells) do
 		if type ~= "You" then
-			cell.switch:Click()
+			R.Go("home")
+			Check(R.adds.buttons[type]:IsShown() and not R.cells[type]:IsShown(), type .. ": off, a button to add it")
+			R.adds.buttons[type]:Click()
 			local on = type == "Self" and Value("rangeLookSelfHighlight") or type == "Sound" and Value("rangeSoundIn") ~= 0
 				or ns.RANGE_ROW_CHOICE[type] and Value(ns.RANGE_ROW_CHOICE[type]) ~= "none"
-			Check(on and not ns.RangePlaceOff(type), type .. ": switched on, it has a look")
+			Check(on and not ns.RangePlaceOff(type) and R.View() == type, type .. ": added and open, it has a look")
 			local look = ns.RANGE_ROW_CHOICE[type] and Value(ns.RANGE_ROW_CHOICE[type])
-			cell.switch:Click()
+			R.headSwitch:Click()
 			Check(ns.RangePlaceOff(type) and (not look or Value(ns.RANGE_ROW_CHOICE[type]) == look), type .. ": off, its look kept")
-			cell.switch:Click()
+			R.headSwitch:Click()
 			Check(not ns.RangePlaceOff(type), type .. ": and on again")
+			R.back:Click()
+			Check(R.View() == "home" and R.cells[type]:IsShown() and not R.adds.buttons[type]:IsShown(), type .. ": its line on home")
+			R.cells[type]:Click()
+			Check(R.View() == type, type .. ": its line opens it")
 		end
 	end
 
-	-- The spell's page: a pick goes back home; its range set, the picture's too, and Auto takes it back.
-	R.spellRow:Click()
-	Check(R.View() == "spell" and R.head:IsShown(), "the spell row opens its page")
-	local rows = {}
-	for _, row in ipairs(R.spells.rows) do if row:IsShown() then rows[row.value] = row end end
-	Check(rows.talents and rows.melee and rows[133] and rows[116], "Auto, Melee range and your attacks listed")
-	rows[116]:Click()
-	Check(R.View() == "home" and Value(Y.PageKey()) == 116 and ns.RangeHintChosenSpell("You") == 116, "Frostbolt picked: home, and every place asks it")
-	R.Go("spell")
+	-- Its spell: Auto first; one picked is the row's; its range set, the picture's too, and Auto takes it back.
+	R.Go("You")
+	local spell = On("Spell", "Spell").button
+	Check(spell.List()[1].value == "talents" and Has(spell.List(), "melee") and Has(spell.List(), 133) and Has(spell.List(), 116) and not Has(spell.List(), "page"),
+		"Auto, Melee range and your attacks listed")
+	Check(spell.Get() == "talents", "starts on Auto", spell.Get())
+	spell.Pick(116)
+	Check(ns.RangeHintChosenSpell("You") == 116 and spell.Get() == 116, "Frostbolt picked: under you asks it")
+	spell.Pick("talents")
+	Check(spell.Get() == "talents", "Auto again")
+	spell.Pick(116)
 	local range = Line("Range")
 	Check(range and range.slider ~= nil, "its Range slider")
 	Check(not range.button:IsShown(), "Auto only once it's set")
@@ -140,7 +161,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			P.Layout()
 			kit.Refresh()
 			R.stage.At(30, 1)
-			local name, s = own .. " yd", Line("Range").slider
+			local name, s = own .. " yd", On("Spell", "Range").slider
 			local top = select(2, s:GetMinMaxValues())
 			Check(top == #Y.STOPS + (Y.ITEMS[own] and 0 or 1), name .. ": the slider's end", top)
 			Check(Y.Of(116) == nil and (s.title:GetText() or ""):find(own .. " ", 1, true) ~= nil, name .. ": shown as it is, nothing set", s.title:GetText())
@@ -184,29 +205,30 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	-- A place: every look picked is the row's, the picture draws it with no error, its lines are its own.
 	for _, type in ipairs({ "You", "Plate", "Frame", "Edge", "Camera", "Click" }) do
 		R.Go(type)
-		Check(R.View() == type and R.chips:IsShown() and Chips() == 1, type .. ": one spell")
+		Check(R.View() == type and R.strip:IsShown() and Strip() == 1, type .. ": one spell")
 		local looks = {}
 		for _, tile in ipairs(R.tiles.buttons) do if tile:IsShown() then looks[#looks + 1] = tile.look end end
 		Check(#looks >= 2, type .. ": its looks", #looks)
 		for _, look in ipairs(looks) do
+			R.SetTab("Look")
 			Tile(look):Click()
 			Check(Value(ns.RANGE_ROW_CHOICE[type]) == look, type .. " " .. look .. ": picked", Value(ns.RANGE_ROW_CHOICE[type]))
 			Check(ns.RangeRowStatus(type) == nil, type .. " " .. look .. ": runs", ns.RangeRowStatus(type))
-			local when = Line("When")
+			local when = On("Spell", "When")
 			Check(when ~= nil, type .. " " .. look .. ": When")
 			for _, each in ipairs(when.button.List()) do
 				Check(each.text ~= nil, type .. " " .. look .. ": When " .. tostring(each.value) .. " has words")
-				when.button.Pick(each.value)
+				On("Spell", "When").button.Pick(each.value)
 				Check(Value("rangePlaceWhen" .. type) == each.value, type .. " " .. look .. ": When " .. each.value)
-				local both = each.value == "always" or each.value == "any"
-				local one, two = Line("Color"), Line("Out of range color")
-				Check(not (one and two) and not (both and one) and not (not both and two), type .. " " .. look .. " " .. each.value .. ": one color, or both")
 				local press = each.value == "pressout" or each.value == "pressin"
 				Check((Line("Attacks") ~= nil) == press and R.presses:IsShown() == press, type .. " " .. look .. " " .. each.value .. ": its attacks only on a press")
+				local both = each.value == "always" or each.value == "any"
+				local one, two = On("Look", "Color"), Line("Out of range color")
+				Check(not (one and two) and not (both and one) and not (not both and two), type .. " " .. look .. " " .. each.value .. ": one color, or both")
 				R.stage.At(40, 0.5)
 				R.stage.At(10, 0.5)
 			end
-			local dots = Line("Color") or Line("Out of range color")
+			local dots = On("Look", "Color") or Line("Out of range color")
 			if dots then
 				-- (Each dot picked is lit and saved; the page's own color follows the page.)
 				local line = dots.button
@@ -226,15 +248,13 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 				line:Refresh()
 				Check(select(3, line.dots[#line.dots].ring:GetVertexColor()) == 0, type .. " " .. look .. ": any color, lit")
 			end
-			-- + More: each line there works (a slider to both ends, a switch, a list).
-			if not P.moreOpen then P.moreButton:Click() end
-			Check(P.moreCard.frame:IsShown(), type .. " " .. look .. ": + More opens")
+			-- Each line of its tabs and of Fine tuning works (a slider to both ends, a switch, a segment, a list).
 			local shown = 0
 			local function Use(list, under)
 				for _, row in ipairs(list.lines) do
 					if row:IsShown() and row.label then
 						shown = shown + 1
-						local name = type .. " " .. look .. " > More > " .. under .. row.label
+						local name = type .. " " .. look .. " > " .. under .. row.label
 						if row.switch then
 							local on = row.switch.On()
 							row.switch:Click()
@@ -254,7 +274,13 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 							end
 							Slide(row.slider, first)
 						end
-						if row.button and row.button.List then
+						for _, chip in ipairs(row.chips or {}) do
+							local on = chip.Get()
+							chip:Click()
+							Check(chip.Get() == not on, name .. " " .. chip.searchLabel .. ": switches")
+							chip:Click()
+						end
+						if row.button and row.button.List and row.label ~= L["Spell"] and row.label ~= L["When"] and row.label ~= L["Attacks"] then
 							for _, each in ipairs(row.button.List()) do
 								if each.value ~= nil then
 									row.button.Pick(each.value)
@@ -271,37 +297,54 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 					end
 				end
 			end
-			Use(P.moreCard, "")
-			Check(shown > 0, type .. " " .. look .. ": + More has lines", shown)
-			R.stage.At(40, 0.5)
-			R.stage.At(10, 0.5)
-			P.moreButton:Click()
+			Use(R.card, "Look > ")
+			R.SetTab("Spell")
+			Use(R.spellCard, "Spell > ")
+			R.SetTab("Look")
+			Check(shown > 0, type .. " " .. look .. ": has lines", shown)
+			if R.fineLine:IsShown() then
+				shown = 0
+				R.SetDeep(true)
+				Use(R.deepCard, "Fine tuning > ")
+				Check(shown > 0, type .. " " .. look .. ": Fine tuning has lines", shown)
+				R.stage.At(40, 0.5)
+				R.stage.At(10, 0.5)
+				R.back:Click()
+				Check(R.View() == type and not select(4, R.View()), type .. " " .. look .. ": back is the look again")
+			end
 		end
 	end
-	Check(not Has((function() R.Go("Camera") Tile("breathe"):Click() return Line("When").button.List() end)(), "always"), "Breathes: no Always")
+	Check(not Has((function() R.Go("Camera") Tile("breathe"):Click() return On("Spell", "When").button.List() end)(), "always"), "Breathes: no Always")
 
-	-- Where an icon or a distance sits: the Position row, and dragged in the picture. (Their other looks sit on the bar itself.)
+	-- Where an icon or a distance sits: its side and pixels off it, and dragged in the picture. (Their other looks sit on the bar.)
 	for _, place in ipairs({ "Plate", "Frame" }) do
 		local key = "rangeSpot" .. place
 		R.Go(place)
 		Tile(place == "Plate" and "brackets" or "fade"):Click()
-		Check(not Line("Position"), place .. ": no Position for a look on the bar or portrait itself")
+		Check(not R.tabs.buttons.Position:IsShown(), place .. ": no Position for a look on the bar or portrait itself")
 		for _, look in ipairs({ "spell", "yards" }) do
+			R.SetTab("Look")
 			Tile(look):Click()
-			Line("When").button.Pick("always")
-			local name, position = place .. " " .. look, Line("Position")
-			Check(position ~= nil, name .. ": Position")
-			Check(position.button.Get() == ns.DEFAULTS[key], name .. ": starts " .. ns.DEFAULTS[key], position.button.Get())
-			Check(not Has(position.button.List(), "free"), name .. ": your own spot is only listed once you have one")
+			On("Spell", "When").button.Pick("always")
+			local name = place .. " " .. look
+			R.SetTab("Position")
+			local side = Line("Side")
+			Check(side ~= nil and Line("Left / right") ~= nil and Line("Up / down") ~= nil, name .. ": Position's lines")
+			local function Side(value) db[key], db[key .. "X"], db[key .. "Y"], db[key .. "OffX"], db[key .. "OffY"] = value, 0, 0, 0, 0 P.Layout() kit.Refresh() end
 			local box = R.stage.boxes[place]
-			for _, each in ipairs(position.button.List()) do
-				position.button.Pick(each.value)
+			for _, each in ipairs({ "above", "below", "left", "right", "on" }) do
+				Side(each)
 				R.stage.At(30, 1)
-				Check(Value(key) == each.value and box.side == each.value and each.text ~= nil, name .. ": " .. each.value .. ", the picture too", box.side)
-				Check(box.grab:IsShown(), name .. " " .. each.value .. ": can be dragged")
+				Check(ns.RangeSpot(place) == each and box.side == each, name .. ": " .. each .. ", the picture too", box.side)
+				Check(box.grab:IsShown(), name .. " " .. each .. ": can be dragged")
+				SlidePx(Line("Left / right").slider, 12)
+				SlidePx(Line("Up / down").slider, -7)
+				R.stage.At(30, 1)
+				Check(ns.RangeSpot(place) == each and Value(key .. "OffX") == 12 and Value(key .. "OffY") == -7 and Value(key .. "X") == 0 and box.sx == 12 and box.sy == -7,
+					name .. " " .. each .. ": 12 across, 7 down off it, the picture too", tostring(Value(key .. "OffX")) .. " " .. tostring(Value(key .. "OffY")))
 			end
 			-- (Dragged: picked up, moved, dropped; the spot follows the cursor, a side takes it when near.)
-			position.button.Pick("right")
+			Side("right")
 			R.stage.At(30, 1)
 			local cursor, down = GetCursorPosition, IsMouseButtonDown
 			local cx, cy = 400, 400
@@ -319,7 +362,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			Check(Value(key) == "free" and Value(key .. "X") > 40 and math.abs(Value(key .. "Y") - 30 / box.px) <= 1, name .. ": dragged up and right, it's there",
 				Value(key) .. " " .. Value(key .. "X") .. " " .. Value(key .. "Y"))
 			P.Layout()
-			Check(Line("Position").button.Get() == "free" and Has(Line("Position").button.List(), "free") ~= nil, name .. ": Position says so")
+			Check(ns.RangeSpot(place) == "free" and Near(Px(Line("Left / right").slider), Value(key .. "X"), 0.6), name .. ": the sliders say so")
 			cx, cy = 403, 402 -- (back to within a few px of where it was picked up)
 			tick(R.stage.driver, 0.02)
 			Check(Value(key) == "right", name .. ": near a side, it goes there", Value(key))
@@ -332,6 +375,12 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			local free = Value(key .. "X")
 			tick(R.stage.driver, 0.02)
 			Check(Value(key .. "X") == free, name .. ": let go, it stays")
+			db[key], db[key .. "X"], db[key .. "Y"] = "free", 40, 20
+			P.Layout()
+			Line("Left / right").plus:Click()
+			Check(Value(key .. "X") == 41 and Value(key .. "OffX") == 0, name .. ": its own spot, a pixel more moves the spot", Value(key .. "X"))
+			R.reset:Click()
+			Check(ns.RangeSpot(place) == ns.DEFAULTS[key] and Value(key .. "X") == ns.DEFAULTS[key .. "X"], name .. ": Reset", ns.RangeSpot(place))
 			db[key], db[key .. "X"], db[key .. "Y"] = nil, nil, nil
 			P.Layout()
 		end
@@ -339,61 +388,93 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		R.stage.At(30, 1)
 		Check(not R.stage.boxes[place].grab:IsShown(), place .. ": not dragged by accident from home")
 	end
-	-- Under you's spot, two sliders: the mark goes there, Edit Mode's box and they agree, a dragged spot isn't rounded by the page.
+
+	-- Under you's spot in pixels from the screen's middle: the mark goes there, Edit Mode's box and the page agree, the small
+	-- screen drags it, a dragged spot isn't rounded by the page.
 	do
 		local RH = ns.RangeHint
-		local function Near(a, b) return type(a) == "number" and math.abs(a - b) < 0.001 end
 		local at = {}
 		local point = RH.frame.SetPoint
 		RH.frame.SetPoint = function(self, a, to, b, x, y, ...) at.x, at.y = x, y return point(self, a, to, b, x, y, ...) end
-		R.Go("Plate")
-		if not P.moreOpen then P.moreButton:Click() end
-		Check(Line("Show for at least", true) and Line("Left / right", true) == nil and Line("Up / down", true) == nil, "the nameplate's + More: no spot sliders")
 		R.Go("You")
 		R.PickLook("spell")
-		P.Layout()
-		if not P.moreOpen then P.moreButton:Click() end
+		R.SetTab("Position")
 		kit.Refresh()
-		local across, up = Line("Left / right", true), Line("Up / down", true)
-		Check(across and up, "Under you's + More: Left / right and Up / down")
-		if across and up then
-			local W, H = UIParent:GetWidth(), UIParent:GetHeight()
-			local mine, first = R.stage.youBox, R.stage.youMark
-			Check(mine:GetScale() == first:GetParent():GetScale(), "the picture: Under you's icons all at one scale", mine:GetScale())
-			Check(across.slider:GetValue() == 50 and up.slider:GetValue() == 40, "they start at 50 and 40", across.slider:GetValue())
-			Slide(across.slider, 30)
-			Check(Near(db.rangeHintX, 0.3) and Near(db.rangeHintY, 0.4), "Left / right 30: across only", tostring(db.rangeHintX) .. " " .. tostring(db.rangeHintY))
-			Slide(up.slider, 70)
-			Check(Near(db.rangeHintX, 0.3) and Near(db.rangeHintY, 0.7), "Up / down 70: up only", tostring(db.rangeHintX) .. " " .. tostring(db.rangeHintY))
-			Check(at.x and math.abs(at.x - 0.3 * W) < 1 and math.abs(at.y - 0.7 * H) < 1, "the mark is there", tostring(at.x) .. " " .. tostring(at.y))
-			RH.EditEnter()
-			local mover = RH.Mover()
-			mover.GetCenter = function() return 0.253 * W, 0.618 * H end
-			mover:GetScript("OnDragStop")(mover)
-			mover.GetCenter = nil
-			RH.EditExit()
-			Check(math.abs(across.slider:GetValue() - 25) <= 0.5 and math.abs(up.slider:GetValue() - 62) <= 0.5, "dragged in Edit Mode: the sliders follow",
-				across.slider:GetValue())
-			kit.Refresh()
-			Check(Near(db.rangeHintX, 0.253) and Near(db.rangeHintY, 0.618), "the page shown: the dragged spot kept as it was", db.rangeHintX)
-			Slide(across.slider, 50)
-			Slide(up.slider, 40)
-			Check(db.rangeHintX == ns.DEFAULTS.rangeHintX and db.rangeHintY == ns.DEFAULTS.rangeHintY, "back at 50 and 40: the first spot itself")
-			-- (A window over several screens, the game on the middle one: a step from the first spot moves it a step.)
-			local rect = ns.ScreenRect
-			ns.ScreenRect = function() return W / 4, 0, W / 2, H end
-			ns.RangeHintRefresh()
-			Check(math.abs(at.x - W / 2) < 1, "several screens: the first spot on the game's", at.x)
-			Slide(across.slider, 51)
-			Check(math.abs(at.x - (W / 4 + 0.51 * W / 2)) < 1 and math.abs(at.y - 0.4 * H) < 1, "several screens: one step, no jump", at.x)
-			kit.Refresh()
-			Check(math.abs(across.slider:GetValue() - 51) < 0.1, "several screens: the slider says the same", across.slider:GetValue())
-			ns.ScreenRect = rect
-			db.rangeHintX, db.rangeHintY = 0.3, 0.7 -- (left moved, for Reset page)
-			kit.Refresh()
-		end
+		local across, up = Line("Left / right"), Line("Up / down")
+		Check(across and up and R.screen:IsShown(), "Under you's Position: two sliders under a small screen")
+		local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+		local x, y, halfW, halfH = ns.RangeHintPixels()
+		local unit = H / (2 * halfH) -- (a pixel, in the game's units)
+		Check(x == 0 and y == Px(across.slider) + math.floor(-0.2 * halfH + 0.5) and Px(up.slider) == y, "they start at 0 and a tenth of the screen down",
+			Px(across.slider) .. " " .. Px(up.slider))
+		SlidePx(across.slider, -100)
+		Check(ns.RangeHintPixels() == -100 and Near(db.rangeHintY or ns.DEFAULTS.rangeHintY, ns.DEFAULTS.rangeHintY), "100 px left: across only", tostring(db.rangeHintX))
+		SlidePx(up.slider, 37)
+		Check(ns.RangeHintPixels() == -100 and select(2, ns.RangeHintPixels()) == 37, "37 px up: up only")
+		Check(at.x and Near(at.x, W / 2 - 100 * unit, 0.6) and Near(at.y, H / 2 + 37 * unit, 0.6), "the mark is there", tostring(at.x) .. " " .. tostring(at.y))
+		across.plus:Click()
+		up.less:Click()
+		Check(ns.RangeHintPixels() == -99 and select(2, ns.RangeHintPixels()) == 36, "+ and -: a pixel each")
+		local shift = IsShiftKeyDown
+		IsShiftKeyDown = function() return true end
+		across.less:Click()
+		IsShiftKeyDown = shift
+		Check(ns.RangeHintPixels() == -109, "- with Shift: ten", (ns.RangeHintPixels()))
+		across.box:GetScript("OnMouseWheel")(across.box, 1)
+		Check(ns.RangeHintPixels() == -108, "the mouse wheel over its box: one", (ns.RangeHintPixels()))
+		-- (Every pixel is reached, none skipped: a third of the screen of them.)
+		local missed = 0
+		for px = -300, 300 do ns.SetRangeHintPixels(px, px) local a, b = ns.RangeHintPixels() if a ~= px or b ~= px then missed = missed + 1 end end
+		Check(missed == 0, "every pixel can be set", missed)
+		-- (The small screen: dragged right and up; near the middle line, on it.)
+		local cursor, down = GetCursorPosition, IsMouseButtonDown
+		local cx, cy, held = 0, 0, true
+		GetCursorPosition, IsMouseButtonDown = function() return cx, cy end, function() return held end
+		local center = R.screen.GetCenter
+		R.screen.GetCenter = function() return 500, 500 end
+		local scale, tick = R.screen:GetEffectiveScale(), R.screen.driver:GetScript("OnUpdate")
+		cx, cy = 520 * scale, 510 * scale
+		R.screen:GetScript("OnMouseDown")(R.screen)
+		local px, py = ns.RangeHintPixels()
+		Check(px > 0 and py > 0 and Near(px, 2 * py, 2), "clicked right and up of its middle: the row goes there", px .. " " .. py)
+		cx = 501 * scale
+		tick(R.screen.driver, 0.02)
+		Check(ns.RangeHintPixels() == 0 and select(2, ns.RangeHintPixels()) == py, "near the middle line: on it", (ns.RangeHintPixels()))
+		cx = 9000 * scale
+		tick(R.screen.driver, 0.02)
+		Check(ns.RangeHintPixels() == math.floor(halfW + 0.5), "never off the screen", (ns.RangeHintPixels()))
+		held = false
+		tick(R.screen.driver, 0.02)
+		Check(not R.screen.driver:IsShown(), "let go: nothing runs")
+		GetCursorPosition, IsMouseButtonDown, R.screen.GetCenter = cursor, down, center
+		R.center:Click()
+		Check(ns.RangeHintPixels() == 0, "Center: across alone")
+		RH.EditEnter()
+		local mover = RH.Mover()
+		mover.GetCenter = function() return 0.253 * W, 0.618 * H end
+		mover:GetScript("OnDragStop")(mover)
+		mover.GetCenter = nil
+		RH.EditExit()
+		px, py = ns.RangeHintPixels()
+		Check(Px(across.slider) == px and Px(up.slider) == py, "dragged in Edit Mode: the sliders follow", Px(across.slider))
+		kit.Refresh()
+		Check(Near(db.rangeHintX, 0.253) and Near(db.rangeHintY, 0.618), "the page shown: the dragged spot kept as it was", db.rangeHintX)
+		R.reset:Click()
+		Check(db.rangeHintX == ns.DEFAULTS.rangeHintX and db.rangeHintY == ns.DEFAULTS.rangeHintY, "Reset: the first spot itself")
+		-- (A window over several screens, the game on the middle one: a step from the first spot moves it a step.)
+		local rect = ns.ScreenRect
+		ns.ScreenRect = function() return W / 4, 0, W / 2, H end
+		ns.RangeHintRefresh()
+		Check(Near(at.x, W / 2, 1), "several screens: the first spot on the game's", at.x)
+		across.plus:Click()
+		Check(Near(at.x, W / 2 + unit, 0.6) and Near(at.y, 0.4 * H, 1), "several screens: one step, no jump", at.x)
+		Check(Px(across.slider) == 1, "several screens: the slider says the same", Px(across.slider))
+		ns.ScreenRect = rect
+		db.rangeHintX, db.rangeHintY = 0.3, 0.7 -- (left moved, for Reset page)
+		kit.Refresh()
 		RH.frame.SetPoint = nil
-		P.moreButton:Click()
+		R.SetTab("Look")
+		Check(not R.screen:IsShown(), "another tab: the picture again")
 	end
 	-- (Left set, to see Reset page take it back.)
 	db.rangeSpotFrame, db.rangeSpotFrameX, db.rangeSpotFrameY = "free", 44, 12
@@ -401,7 +482,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	-- Which attacks: the groups, then ones of your own.
 	R.Go("Plate")
 	Tile("brackets"):Click()
-	Line("When").button.Pick("pressout")
+	On("Spell", "When").button.Pick("pressout")
 	Line("Attacks").button.Pick("ranged")
 	Check(ns.RangePressCounts("Plate", 116) and not ns.RangePressCounts("Plate", 1822), "Ranged attacks: Frostbolt counts, Claw doesn't")
 	local claw
@@ -412,19 +493,134 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	Line("When").button.Pick("out")
 
 	-- Another spell on the plate: its icon, on a spell no row has; its look held by another is dimmed and does nothing.
+	R.SetTab("Look")
 	Check(R.plus:IsShown(), "+ to add one")
 	R.plus:Click()
 	Check(db.rangeCopyPlate2 == true and Value("rangeLookPlate2") == "spell" and Value("rangePlaceWhenPlate2") == "always", "+: Nameplate's second row, a spell icon, Always")
 	Check(ns.RangeHintChosenSpell("Plate2") ~= ns.RangeHintChosenSpell("Plate"), "on another spell")
-	Check(Chips() == 2, "two chips", Chips())
+	Check(Strip() == 2 and Picked() == "Plate2", "two in the strip, the new one picked", Picked())
 	Check(Tile("brackets").other == "Plate" and (Tile("brackets").tip or "") ~= "", "Brackets is Nameplate's first: dimmed, its tip says whose")
 	Tile("brackets"):Click()
 	Check(Value("rangeLookPlate2") == "spell", "clicked: nothing changes")
-	R.chips.buttons[2].x:Click()
-	Check(db.rangeCopyPlate2 == nil and Chips() == 1, "x: gone")
+	R.strip.remove:Click()
+	Check(db.rangeCopyPlate2 == nil and Strip() == 1 and Picked() == "Plate", "Remove: gone", Picked())
+	Check(not R.strip.remove:IsShown(), "the last one: no Remove")
 	for _ = 1, 8 do if R.plus:IsShown() then R.plus:Click() end end
-	Check(Chips() == 6 and not R.plus:IsShown() or #ns.RangeRowList() == ns.RANGE_MAX_ROWS and not R.plus:IsShown(), "six at most, twelve rows in all", Chips())
-	while Chips() > 1 do R.chips.buttons[Chips()].x:Click() end
+	Check(Strip() == 6 and not R.plus:IsShown() or #ns.RangeRowList() == ns.RANGE_MAX_ROWS and not R.plus:IsShown(), "six at most, twelve rows in all", Strip())
+	while Strip() > 1 do R.Pick(R.strip.buttons[Strip()].slot) R.strip.remove:Click() end
+
+	-- (Run qc424: a big icon over the nameplate was cut by the picture's top; the Look tab was 21 px too tall, so it scrolled.)
+	do
+		local canvas = ns.SettingsPageCanvas("Range Vision")
+		for _, place in ipairs({ "You", "Plate", "Frame" }) do
+			R.Go(place)
+			local look = Value(ns.RANGE_ROW_CHOICE[place])
+			Tile("spell"):Click()
+			On("Spell", "When").button.Pick("always")
+			for _, tab in ipairs({ "Look", "Spell", "Position" }) do
+				R.SetTab(tab)
+				Flush(SettingsPanel, 0.2)
+				local child = canvas.scroll:GetScrollChild()
+				local spare = child and canvas.scroll:GetHeight() - child:GetHeight()
+				Check(spare and spare >= 10, place .. ", " .. tab .. ": 10 to spare (the game's texts are a little taller, run q69cc)", spare)
+				Check(canvas.scroll:GetVerticalScrollRange() < 1, place .. ", " .. tab .. ": no scrolling", canvas.scroll:GetVerticalScrollRange())
+			end
+			if place ~= "You" then
+				db["rangeSpot" .. place] = "above"
+				On("Spell", "When").button.Pick("always")
+				for _, size in ipairs({ 50, 100, 300 }) do
+					Slide(On("Look", "Size").slider, size)
+					R.stage.At(30, 1)
+					Flush(SettingsPanel, 0.2)
+					local icon = R.stage.boxes[place].icons[1]
+					local top = icon and icon:GetTop() and icon:GetTop() * icon:GetEffectiveScale()
+					local edge = R.stage:GetTop() * R.stage:GetEffectiveScale()
+					Check(top and top <= edge - 1, place .. " at " .. size .. "%: whole in the picture", top and top - edge)
+				end
+				db["rangeSpot" .. place] = nil
+			end
+			db[ns.RANGE_ROW_CHOICE[place]] = look
+		end
+	end
+
+	-- Several icons at once: click for one, its corner or Ctrl for more, All; a setting goes to the picked ones alone.
+	do
+		local Set = ns.RangeIconSetting
+		R.Go("You")
+		Tile("spell"):Click()
+		R.plus:Click() R.plus:Click()
+		R.strip.all:Click()
+		local buttons = R.strip.buttons
+		Check(Strip() == 3 and Picked() == "You You2 You3" and R.strip.all:IsShown(), "three icons, All picks them", Picked())
+		Check(not R.strip.remove:IsShown(), "all picked: no Remove")
+		Check(Tile("ripple").other == "several", "several picked: the other looks dimmed")
+		-- (All: the place's own setting, so a new icon has it too.)
+		Slide(Line("Size").slider, 200)
+		Check(Value("rangeHintScale") == 2 and Value("rangeIconLookYou2") == "" and Set("You3", "scale") == 2, "All, Size 200: the place's own", Value("rangeHintScale"))
+		-- (One.)
+		buttons[2]:Click()
+		Check(Picked() == "You2" and Line("Size").slider:GetValue() == 200, "the second clicked: it alone, its size said", Picked())
+		Slide(Line("Size").slider, 120)
+		Check(Set("You2", "scale") == 1.2 and Set("You", "scale") == 2 and Set("You3", "scale") == 2, "Size 120: the second alone", Value("rangeIconLookYou2"))
+		-- (Two: its corner, and Ctrl on the third.)
+		buttons[1].tick:Click()
+		Check(Picked() == "You You2", "the first's corner: both", Picked())
+		Check((Line("Size").slider.title:GetText() or ""):find(L["Mixed"], 1, true) ~= nil, "their sizes differ: Mixed", Line("Size").slider.title:GetText())
+		local was = Snap()
+		kit.Refresh() P.Layout() kit.Refresh()
+		Check(#Changed(was) == 0, "Mixed shown changes nothing", table.concat(Changed(was), " "))
+		local cooldown = R.shows.chips[1]
+		local before = Set("You3", "cooldown") and true or false
+		ns.SetRangeIconSetting({ "You2" }, "cooldown", not before, false)
+		kit.Refresh()
+		cooldown:Click()
+		Check(Set("You", "cooldown") == true and Set("You2", "cooldown") == true and (Set("You3", "cooldown") and true or false) == before, "Cooldown, mixed, clicked: on for both, the third as it was")
+		local ctrl = IsControlKeyDown
+		IsControlKeyDown = function() return true end
+		buttons[1]:Click() buttons[2]:Click()
+		IsControlKeyDown = ctrl
+		Check(Picked() == "You2", "Ctrl on both: the last one stays", Picked())
+		buttons[3].tick:Click()
+		for _, each in ipairs(R.card.lines) do
+			if each.label == L["Border"] and each:IsShown() then
+				for _, b in ipairs(each.picks.buttons) do if b.value == "mark" then b:Click() end end
+				Check(each.picks.buttons[3].words:GetTextColor() == 1, "Border Color: lit as it's clicked")
+				Check(Set("You2", "border") == "mark" and Set("You3", "border") == "mark" and Set("You", "border") ~= "mark", "Border Color: the two picked")
+			end
+		end
+		-- (The spell tab: When, Show in and the least time, to the picked.)
+		On("Spell", "When").button.Pick("in")
+		Check(Value("rangePlaceWhenYou2") == "in" and Value("rangePlaceWhenYou3") == "in" and Value("rangePlaceWhenYou") ~= "in", "When: the two picked")
+		Check(Line("Spell").button.Get() == "mixed" and Has(Line("Spell").button.List(), "mixed"), "two spells: Mixed")
+		was = Snap()
+		Line("Spell").button.Pick("mixed")
+		Check(#Changed(was) == 0, "Mixed picked: nothing changes")
+		Slide(Line("Show for at least").slider, 3)
+		Check(Value(ns.RANGE_KEEP_KEY.You2) == 3 and Value(ns.RANGE_KEEP_KEY.You3) == 3 and Value(ns.RANGE_KEEP_KEY.You) ~= 3, "Show for at least: the two picked")
+		-- (Clicked in the picture.)
+		R.SetTab("Look")
+		R.PickAll()
+		R.stage.At(10, 1)
+		local icon = R.stage.youBox.icons[3]
+		Check(icon and icon.slot == "You3", "the picture has the third")
+		if icon then icon.k = 1 icon:GetScript("OnMouseUp")(icon) Check(Picked() == "You3", "clicked in the picture: it alone", Picked()) end
+		-- (Position is the whole row's: nothing picked changes there.)
+		R.SetTab("Position")
+		buttons[1]:Click()
+		Check(Picked() == "You3" and not buttons[1].tick:IsShown() and Line("Close the gaps") ~= nil, "Position: the whole row's", Picked())
+		R.SetTab("Look")
+		-- (A new icon looks as the picked one; Remove takes the picked alone.)
+		R.Pick("You2")
+		R.plus:Click()
+		Check(Picked() == "You4" and Set("You4", "scale") == 1.2 and Value("rangePlaceWhenYou4") == "in", "+ with the second picked: the new one as it", Set("You4", "scale"))
+		buttons[2].tick:Click()
+		R.strip.remove:Click()
+		Check(Strip() == 2 and db.rangeCopyYou2 == nil and db.rangeCopyYou4 == nil and db.rangeCopyYou3 == true, "two picked, Remove: those two gone", Strip())
+		-- (All again: Size to all, each its own no more.)
+		R.PickAll()
+		Slide(Line("Size").slider, 100)
+		Check(Set("You", "scale") == 1 and Set("You3", "scale") == 1, "All, Size 100: every icon")
+	end
 
 	-- A look that can't show says why.
 	local turns, alone = ns.ShoulderTurnsToTarget, ns.IsLeftAlone
@@ -476,10 +672,14 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	local was = Snap()
 	for _, tile in ipairs(R.tiles.buttons) do if tile:IsShown() then tile:Click() end end
 	R.plus:Click()
-	R.Go("spell")
-	for _, row in ipairs(R.spells.rows) do if row:IsShown() then row:Click() end end
+	R.headSwitch:Click()
+	R.Go("You")
+	for _, chip in ipairs(R.shows.chips) do chip:Click() end
+	R.SetTab("Position")
+	Line("Left / right").plus:Click()
+	R.center:Click() R.reset:Click()
 	R.Go("home")
-	for _, cell in pairs(R.cells) do cell.switch:Click() end
+	for _, button in pairs(R.adds.buttons) do button:Click() end
 	Check(#Changed(was) == 0, "the page off: nothing changes", table.concat(Changed(was), " "))
 	db.handleRangeHint = true
 	kit.Refresh()

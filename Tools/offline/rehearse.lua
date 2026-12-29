@@ -57,6 +57,7 @@ MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	C_EditMode = C_EditMode or {}
 	C_EditMode.GetLayouts = function() return { layouts = {}, activeLayout = 1 } end
 	InputUtil = { IsGamepadUIEnabled = function() return def.gamepad == true end }
+	for _, name in ipairs({ "IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown" }) do rawset(_G, name, function() return false end) end -- (hands off)
 	date = date or os.date
 	-- (Both ways to a game setting read the same one.)
 	C_CVar = setmetatable({ GetCVar = function(name) return GetCVar(name) end,

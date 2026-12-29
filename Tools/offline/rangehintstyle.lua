@@ -277,6 +277,46 @@ Check(backs[1].rim.texture == nil and not backs[2].rim.shown, "Panel: no pill ed
 Set("rangeHintBorder", "mark")
 Check(Near(edges[1].color[1], 1) and Near(edges[1].color[2], 0.82), "a line in the mark's color")
 Reset()
+-- A line is never thinner than one of the screen's pixels, nor thick where one unit does (run q69cc).
+do
+	local was = _G.GetPhysicalScreenSize
+	for _, tall in ipairs({ 720, 1080, 1440, 2160 }) do
+		for _, scale in ipairs({ 0.3, 0.448, 0.64, 1 }) do
+			_G.GetPhysicalScreenSize = function() return tall * 16 / 9, tall end
+			local line = ns.RangeLineOn({ GetEffectiveScale = function() return scale end })
+			local pixels = line * scale * tall / 768
+			Check(pixels >= 1 and (line == 1 or pixels < 1.1), ("a line at scale %g on %d"):format(scale, tall), pixels)
+		end
+	end
+	_G.GetPhysicalScreenSize = was
+end
+-- A round icon's border is a ring on the icon, whatever lies behind it, never the square lines (the user, 2026-12-29).
+Check(p.ring == nil, "no ring made before a round icon has a border")
+for _, round in ipairs({ true, false }) do
+	for _, border in ipairs({ "none", "thin", "mark" }) do
+		for _, back in ipairs({ "none", "panel", "pill" }) do
+			Set("rangeHintIconRound", round)
+			Set("rangeHintBorder", border)
+			Set("rangeHintBack", back)
+			Draw()
+			local ring = p.ring and p.ring:IsShown() and true or false
+			local name = ("%s, border %s, background %s"):format(round and "round" or "square", border, back)
+			Check(ring == (round and border ~= "none"), name .. ": the ring", tostring(ring))
+			Check(edges[1].shown == (not round and border ~= "none" and back ~= "pill"), name .. ": the straight lines", tostring(edges[1].shown))
+			if edges[1].shown then
+				-- (With nothing behind it the line is just outside: the icon covered it.)
+				local out, ok = back == "none" and 1 or 0, true
+				for _, edge in ipairs(edges) do
+					for _, at in ipairs(edge.points) do
+						ok = ok and at[2] == p.holder and at[3] == (at[1]:find("LEFT") and -out or out) and at[4] == (at[1]:find("TOP") and out or -out) -- (no screen size here: lines of 1)
+					end
+				end
+				Check(ok, name .. ": the lines " .. (out == 1 and "just outside the icon" or "on the panel's edge"))
+			end
+		end
+	end
+end
+Reset()
 
 -- Page off: the first look. A part's Enable off: that part OFF, not its
 -- default (the user, 2026-11-25: "I have text disabled and I still see
