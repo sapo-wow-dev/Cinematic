@@ -1,0 +1,98 @@
+<div class="page">
+<div id="fit"><div id="win">
+<div class="top">Options</div><div class="gt"><span>Game</span><span>AddOns</span></div><div class="search">Search</div>
+<div class="body">
+<div class="list"><div class="g">Cinematic</div><div class="on" style="padding-left:10px">Interface</div><div style="padding-left:10px">Camera</div><div style="padding-left:10px">Atmosphere</div><div style="padding-left:10px">Visions</div><div style="padding-left:10px">Style</div><div style="padding-left:10px">Help &amp; Community</div></div>
+<div class="pg">
+<div class="crumb">Cinematic <span>&gt;</span> Interface <span>&gt;</span> Nameplates &amp; Names <span>&gt;</span> <span>Name Style</span><i class="sw on"></i></div>
+<div id="stage" class="walk"></div><div id="under"></div>
+</div></div>
+<div class="close">Close</div>
+</div></div>
+</div>
+<style>
+.walk{height:204px!important}
+.walk svg{position:absolute;inset:0;width:100%;height:100%}
+.walk .n{position:absolute;white-space:nowrap;line-height:1;transform:translate(-50%,-100%);text-shadow:none}
+.walk .t,.walk .yd{position:absolute;top:151px;transform:translateX(-50%);font-size:12px;color:var(--soft);white-space:nowrap}
+.walk .yd{top:136px;color:#fff}
+.walk .t.held{color:var(--gold)}
+.walk .cam{position:absolute;left:0;right:0;bottom:7px;display:flex;justify-content:center;align-items:center;gap:12px;font-size:12px;color:var(--soft)}
+.walk .cam input{width:190px}
+.walk .less{position:absolute;right:14px;bottom:8px;font-size:12px;color:var(--soft)}
+#undo{font-size:12px}
+#under{height:auto}
+</style>
+<script>
+{
+const $=i=>document.getElementById(i);
+const START={mode:"far",size:20,step:67,min:14,soft:true,max:24,raise:0,hide:1.5,fade:.4};
+let s={...START},past=[],view="size",cam=4,who="Hostile NPCs",base=null;
+const WHO={"Hostile NPCs":["Gnoll Brute","#ff0000"],"Neutral NPCs":["Kodo Bull","#ffff00"],"Friendly players":["Thandril","#6666ff"],"Group members":["Elandra","#aaaaff"]};
+// PlateParts.lua's Look and Solve at UI scale 0.64 on a 1440 screen: 21 px per 1.0 of size
+const look=z=>{const far=53.4,c=z+8+3.4,t=Math.min(1,(1/c-1/far)/(1/11.4-1/far));return Math.max(.5,.27+t*(1.3-.27))};
+function px(far){
+ const near=(s.mode==="zoom"?look(cam):look(4))*21*s.size/20;
+ if(s.mode==="one")return[s.size,""];
+ let p=far?near*s.step/100:near,held="";
+ if(p>s.max+.5)held="max";p=Math.min(p,s.max);
+ const min=s.soft?Math.max(8,Math.min(s.min,near,s.max)):s.min;
+ if(p<min-.5){p=min;held="min"}
+ return[Math.round(p),held==="min"&&!far&&s.soft?"":held];
+}
+const YD=[5,14,24,40],X=[.13,.38,.63,.87],U=1.2; // screen pixels in one unit of the window at 0.64 on 1440
+function stage(){
+ const[name,color]=WHO[who];let svg="",out="";
+ YD.forEach((y,i)=>{
+  const d=cam+y,far=d>18,h=660/(d+3.4),feet=50+h,x=X[i]*611;
+  svg+=`<g transform="translate(${x} ${feet}) scale(${h/100})" fill="#46565f"><ellipse cx="0" cy="0" rx="30" ry="5" fill="#0005"/><circle cx="0" cy="-90" r="10"/><path d="M-19-72Q0-84 19-72L23-38 15-36 12-58 13 0H2L0-34-2 0H-13L-12-58-15-36-23-38Z"/></g>`;
+  const[p,held]=px(far),up=Math.max(-22,Math.min(30,s.raise*.64/1.2));
+  out+=`<div class="yd" style="left:${x}px">${y} yd away</div><div class="n" style="left:${x}px;top:${feet-h-3-up}px;font-size:${p/U}px;color:${color}">${name}</div><div class="t ${held?"held":""}" style="left:${x}px">${p} px${held?" "+held:""}</div>`;
+ });
+ $("stage").innerHTML=`<svg viewBox="0 0 611 204"><path d="M0 52H611" stroke="#ffffff10"/></svg><svg viewBox="0 0 611 204">${svg}</svg>${out}
+ ${past.length?'<button class="corner" id="undo">Undo</button>':""}<select class="q corner" id="who">${Object.keys(WHO).map(w=>`<option${w===who?" selected":""}>${w}</option>`)}</select>
+ <div class="cam"><label for="cam">Camera</label><input type="range" id="cam" min="0" max="15" step=".5" value="${cam}"><output id="camOut" style="width:44px">${cam} yd</output></div>`;
+ // too wide side by side, or too high: all of them smaller by one step, and said (as the page does now)
+ const ns=[...$("stage").querySelectorAll(".n")],fit=Math.min(1,138/Math.max(...ns.map(n=>n.offsetWidth)),24/Math.max(...ns.map(n=>n.offsetHeight)));
+ if(fit<.97){ns.forEach(n=>n.style.fontSize=parseFloat(n.style.fontSize)*fit+"px");$("stage").insertAdjacentHTML("beforeend",'<span class="less">Shown smaller</span>')}
+ $("cam").oninput=e=>{cam=+e.target.value;const f=document.activeElement===e.target;repaint()};
+ $("who").onchange=e=>{who=e.target.value;stage()};
+ if(past.length)$("undo").onclick=()=>{s=past.pop();draw()};
+}
+// the camera's own slider stays put while the picture follows it
+function repaint(){const keep=$("cam");const box=keep.parentNode;stage();const now=$("cam");now.parentNode.replaceWith(box);$("camOut").textContent=cam+" yd"}
+const seg=(k,list)=>`<div class="seg">${list.map(([v,l])=>`<button data-s="${v}" class="${s[k]===v?"on":""}">${l}</button>`).join("")}</div>`;
+const slide=(k,l,a,b,st,u)=>`<div class="r"><span class="nm">${l}</span><span class="c"><input type="range" aria-label="${l}" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${s[k]}"><output data-o="${k}">${s[k]} ${u}</output></span></div>`;
+const nav=(l,to)=>`<button class="r nav" data-go="${to}"><span class="nm">${l}</span><i class="go" style="margin-left:auto">&gt;</i></button>`;
+const UNIT={size:"px",step:"%",min:"px",max:"px",raise:"px",hide:"s",fade:"s"};
+// The control moved last wins: a limit in its way moves along, in the same Undo step.
+function set(k,v){
+ s[k]=v;
+ if(s.mode==="one"&&k==="size"){if(v>s.max)s.max=v;if(!s.soft&&v<s.min)s.min=v;return}
+ if(k==="size"){if(v>s.max)s.max=v;if(!s.soft&&v<s.min)s.min=v}
+ if(k==="step"){const near=(s.mode==="zoom"?look(cam):look(4))*21*s.size/20;if(near*v/100<s.min-.5&&v<67){s.min=8;s.soft=false}}
+ if(k==="min"){s.soft=false;if(v>s.max)s.max=v}
+ if(k==="max"&&v<s.min)s.min=v;
+}
+function draw(){
+ stage();
+ const rows=view==="size"
+  ?`<div class="r"><span class="nm">Names are</span><span class="c">${seg("mode",[["one","One size"],["far","Smaller far away"],["zoom","Follow zoom"]])}</span></div>`+slide("size","Size",6,80,1,"px")+(s.mode==="one"?"":slide("step","Far names",50,95,1,"%"))+nav("More","more")
+  :(s.mode==="one"?"":slide("min","Never smaller than",6,30,1,"px")+slide("max","Never bigger than",12,80,1,"px"))+slide("raise","Raise",-20,60,1,"px")+slide("hide","Hide delay",0,10,.1,"s")+slide("fade","Fade time",0,5,.1,"s");
+ $("under").innerHTML=`<div class="head"><button id="back">Size and distance${view==="more"?", more":""}</button></div><div class="box">${rows}</div>`;
+ $("back").onclick=()=>{view="size";draw()};
+ document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{view=b.dataset.go;draw()});
+ document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{past.push({...s});s.mode=b.dataset.s;draw()});
+ document.querySelectorAll("[data-k]").forEach(i=>{
+  i.oninput=()=>{base??={...s};s={...base};set(i.dataset.k,+i.value);document.querySelector(`[data-o=${i.dataset.k}]`).textContent=i.value+" "+UNIT[i.dataset.k];stage()};
+  i.onchange=()=>{if(base){past.push(base);base=null}draw()};
+ });
+}
+function fit(){const k=Math.min(1.2,($("fit").clientWidth)/913);$("win").style.transform=`scale(${k})`;$("fit").style.height=725*k+"px"}
+addEventListener("resize",fit);
+const q=location.hash.slice(1).split(",");
+if(q[0]){s.mode=q[0];if(q[1])cam=+q[1];if(q[2]==="more")view="more";else if(q[2]){const[k,v]=q[2].split("=");past.push({...s});set(k,+v)}}
+draw();fit();
+}
+</script>
+</body></html>

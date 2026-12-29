@@ -410,7 +410,7 @@ ns.TestKit.Define({
 			local W = ns.PlateWithin
 			if InCombatLockdown() then return r:Skip("in a fight") end
 			for _, tab in ipairs({ { "plateWithinNPCs", "Friendly NPCs" }, { "plateNearYards", "Enemies" },
-				{ W.RENDER.NPCs, "Render distance" } }) do
+				{ W.RENDER.NPCs, "Nameplate range" } }) do
 				r:Verdict(ns.OpenSettingByKey(tab[1]) and true or false, tab[2] .. ": its choice found on the Nameplates page")
 				r:Sleep(1)
 				local entry = ns.FindEntryOf(tab[1])

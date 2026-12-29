@@ -1115,7 +1115,10 @@ local function Look(away, smooth, what, trace)
 	-- (No smaller than half: a name at the old 0.2 floor was too small to
 	-- read, the user's screenshot 2026-12-15. Zoomed far out, or a low
 	-- Far size, now stops here.)
-	size = math.min(3, math.max(ns.PLATE_NAME_REACH.FLOOR, size))
+	-- (Corrected for the UI's scale too once a size control was moved: see Solve.)
+	local floor = ns.PLATE_NAME_REACH.FLOOR
+	if ui > ns.PLATE_NAME_REACH.REF_SCALE and Style("plateNameSizeFree") then floor = floor * ns.PLATE_NAME_REACH.REF_SCALE / ui end
+	size = math.min(3, math.max(floor, size))
 	if trace then trace.s2 = size end
 	-- (Steps even in proportion: 4% at any size.)
 	if not smooth then size = math.exp(math.floor(math.log(size) / SIZE_STEP + 0.5) * SIZE_STEP) end
@@ -1345,7 +1348,7 @@ local function DrawName(text, name, unit)
 		fill.bar:SetShown(filled) -- (hidden with the text: OwnName)
 		if filled then Fill.Watch() end -- (again after the tick's been off)
 	end
-	local resized = text.dirty
+	local resized, rebased = text.dirty, false
 	if resized then
 		text.dirty = nil
 		-- (The game's, not a size of ours on it: ns.PlateNameOwnFont.)
@@ -1388,7 +1391,15 @@ local function DrawName(text, name, unit)
 		local scale = text.size * (tonumber(NameStyle(row, "Size")) or 1) * (look and look.size or 1)
 		SetNameFont(text, object, file, size, scale, Outlined(flags, rim and 0 or outline))
 		-- (Its font's height per unit of text.size, for pxPer below.)
+		local base = text.pxBase
 		text.pxBase = text.size > 0 and size * (scale / text.size) or nil -- (0: no NaN measure)
+		-- (Another Size, font or row while it shows: the measure was of the old letters. Kept, as a plate's drifting
+		-- scale is (ns.PlateNamePxPer), it sized the name wrong till its plate went: 8 px, not 12, run qe65e,
+		-- 2026-12-29. Taken afresh below, and the size worked out again with it.)
+		if base and text.pxBase and text.pxPer and math.abs(text.pxBase / base - 1) > 0.001 then
+			text.pxPer, text.px, text.scaleRatio, text.pxAt = nil, nil, nil, nil
+			rebased = true
+		end
 		text.rowMul = text.size > 0 and scale / text.size or nil -- (its row's Size and Look size, for /cine why)
 		if text.SetTextScale then text:SetTextScale(1) end
 		if rim then
@@ -1426,6 +1437,10 @@ local function DrawName(text, name, unit)
 	-- changed. Retail sets its scale after the measure, its own rule: below.)
 	if FAR_USED then ns.plateNameCounter.Apply(text) end
 	ns.PlateNamePxPer(text)
+	if rebased and text.pxPer then
+		ns.PlateNameUpdateLook(text)
+		if text.dirty then DrawName(text, name, unit) return true end -- (once: its letters are the same the second time)
+	end
 	-- (The game's own words: a secret name shows all the same.)
 	local ok, words = pcall(name.GetText, name)
 	if not ok then
@@ -1658,10 +1673,14 @@ function ns.PlateNameSolve(text, smooth, trace, what)
 		if trace then trace.flatPx = size * per0 end
 	end
 	local near = size -- (before the far step: Min size's start holds no name bigger than this)
+	-- (A size control moved since 2026-12-29, plateNameSizeFree: Min size alone is the floor, in pixels. FLOOR isn't
+	-- corrected for the UI's scale or the screen: at scale 1 it stopped Far names at 82%, whatever you picked. Names
+	-- nobody resized since keep it, and the size they had.)
+	local floor = Style("plateNameSizeFree") and per0 and per0 > 0 and 0 or ns.PLATE_NAME_REACH.FLOOR
 	if step then
 		-- (Not under the floor Look holds: the step on a name near it made 0.4
 		-- and 0.33, the user, 2026-12-15, names too small.)
-		size = math.max(size * step, ns.PLATE_NAME_REACH.FLOOR)
+		size = math.max(size * step, floor)
 	end
 	if trace then trace.farOut, trace.farStep, trace.sizeFar = out and stepped and not flat or false, step, size end
 	-- On screen too (the user, 2026-12-15, a player's names "really tiny" until
@@ -1670,8 +1689,8 @@ function ns.PlateNameSolve(text, smooth, trace, what)
 	-- (text.scaleRatio, measured with pxPer) never goes under the floor. The
 	-- size grows to make up for the plate, so the name holds one size on screen.
 	local ratio = not flat and text.scaleRatio
-	if ratio and ratio > 0 and size * ratio < ns.PLATE_NAME_REACH.FLOOR then
-		size = math.min(3, ns.PLATE_NAME_REACH.FLOOR / ratio)
+	if ratio and ratio > 0 and size * ratio < floor then
+		size = math.min(3, floor / ratio)
 	end
 	if trace then trace.ratio, trace.sizeRatio = ratio, size end
 	-- The Max size setting (the user, 2026-12-15, a name drawn 1.5x its size for
@@ -1680,7 +1699,7 @@ function ns.PlateNameSolve(text, smooth, trace, what)
 	local minPx, per, maxPx = text.minPx, text.pxPer, text.maxPx
 	local maxHeld = false
 	if not flat and maxPx and maxPx > 0 and per and per > 0 and size * per > maxPx then
-		size = math.max(ns.PLATE_NAME_REACH.FLOOR, maxPx / per)
+		size = math.max(floor, maxPx / per)
 		maxHeld = true
 	end
 	if trace then trace.maxPx, trace.pxPer, trace.maxHeld, trace.sizeMax = maxPx, per, maxHeld, size end

@@ -10,6 +10,7 @@ function ns.METERS(L)
 	L["%d yards"] = "%d m"
 	L["%d yards a second"] = "%d meters a second"
 	L["%d yd"] = "%d m"
+	L["%d yd away"] = "%d m away"
 	L["%d%% at %d yards"] = "%d%% at %d m"
 	L["%d–%d yd"] = "%d–%d m"
 	L["%s (%d yd)"] = "%s (%d m)"

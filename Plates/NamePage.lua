@@ -4,7 +4,7 @@
 -- A page over the settings names always had (Plates/NameRowLook.lua): the same saved keys, All names' or a kind's.
 -- The samples: Plates/NameSample.lua. The pieces: Style/RowKit.lua. The themes: Plates/NameThemes.lua.
 -- Cost: every view made the first time it's opened and kept; drawn on a change or a hover, nothing a frame.
-local _, ns = ...
+local ADDON_NAME, ns = ...
 ns.Module("style", function()
 local K, Fields = ns.RowKit, ns.nameFields
 if not (K and Fields and ns.MakeNameSample) then return end
@@ -248,7 +248,6 @@ local EFFECTS = { "Shadow", "Glow", "Back" }
 local function Match(row) return Value(row.r, "Line2Match") ~= false end
 local function Not(fn) return function(row) return not fn(row) end end
 local function IsAll(row) return row.r == "all" end
-local function Flat() return DB().plateNameSizeBy == "flat" end
 local function Titled(row) return row.r == "all" or row.r:find("^Service") ~= nil end
 local GAME = { "game", "The game's" }
 local function EffectWords(r)
@@ -404,22 +403,138 @@ function ROWS.band()
 		Sw("BackBorder", "Border", "line", "none"), Col("BackBorder", "Border color", "line", { has = Edged }),
 		Slide("BackBorderSize", "Border size", 1, 4, 1, { has = Edged }) }
 end
-local SIZES = { { "zoom", "Follow zoom" }, { "fixed", "One size" }, { "flat", "Exact pixels" } }
+-- Forever's sizes, as the page offers them (2026-12-29, Tools/names-size-mock.src.html). One size: Exact pixels, or
+-- the old One size with Far names at 100%. Smaller far away: the old One size, whose far names are a step smaller.
+-- (The last: how the first page's line says it, where the whole of it was cut in German and Russian.)
+local SIZES = { { "one", "One size" }, { "far", "Smaller far away", "2 sizes" }, { "zoom", "Follow zoom" } }
+local function Flat() return DB().plateNameSizeBy == "flat" end
+local function SizeMode()
+	local by = DB().plateNameSizeBy
+	if by == "zoom" then return "zoom" end
+	return (by == "flat" or ns.plates.FarStep() >= 1) and "one" or "far"
+end
+local LEAST = 8 -- (what a Never smaller in the way of a smaller name goes down to)
+-- Picked, not as it starts (which only holds what distance takes off: ns.NameMinPx).
+local function MinPicked(r)
+	local value, from = ns.NameLookValue(r, "MinPx")
+	return from ~= "game" and tonumber(value) or nil
+end
+-- The control moved last wins (the user, 2026-12-29): a limit in its way moves along, in the same Undo step.
+-- px: a row's name as it's drawn from now on. Its Never bigger up to it, its Never smaller down to it.
+local function MakeRoom(list, r, px)
+	local most, least = tonumber(Value(r, "MaxPx")) or 0, MinPicked(r)
+	if most > 0 and px > most then Put(list, r, "MaxPx", math.min(80, math.ceil(px))) end
+	if least and px < least then Put(list, r, "MinPx", math.max(6, math.floor(px)), true) end
+end
+-- (Names go by Never smaller alone from the first size control moved: PlateParts' FLOOR held some, unsaid.)
+local function Free(list) if not DB().plateNameSizeFree then list[#list + 1] = { "plateNameSizeFree", true } end end
+local LIMITS = {}
+function LIMITS.SizePx(list, r, value) if not Flat() then MakeRoom(list, r, value) end end
+function LIMITS.MinPx(list, r, value)
+	local most = tonumber(Value(r, "MaxPx")) or 0
+	if most > 0 and value > most then Put(list, r, "MaxPx", value) end
+end
+function LIMITS.MaxPx(list, r, value)
+	local least = MinPicked(r)
+	if least and value < least then Put(list, r, "MinPx", value, true) end
+end
+local function FarWrites(_, value)
+	local list = { { "plateNameFarStep", value } }
+	Free(list)
+	if Same(value, Studio.ProfileDefault("plateNameFarStep")) then return list end
+	local px = ns.NameDrawnAt("all", SizeMode() == "zoom" and P.cam or 4, 0) * value
+	if px < (tonumber(Value("all", "MinPx")) or 0) - 0.5 then
+		Put(list, "all", "MinPx", math.max(6, math.min(LEAST, math.floor(px))), true)
+	end
+	return list
+end
+-- One size picked, or left. Its Size is pixels on any screen and the other two's go by the screen's height, so on one
+-- that isn't 1440 high every Size is written anew, and no name jumps (all names', and each kind's own).
+local function ModeWrites(_, mode)
+	if mode == SizeMode() then return {} end
+	local list = { { "plateNameSizeBy", mode == "one" and "flat" or mode == "far" and "fixed" or "zoom" } }
+	if mode == "far" and ns.plates.FarStep() >= 1 then
+		list[2] = { "plateNameFarStep", Studio.ProfileDefault("plateNameFarStep") }
+	end
+	Free(list)
+	local was, flat = Flat(), mode == "one"
+	if was == flat then return list end
+	local high = GetPhysicalScreenSize and tonumber((select(2, GetPhysicalScreenSize()))) or 1440
+	local by = flat and high / 1440 or 1440 / high
+	for _, each in ipairs(ns.NAME_ROWS) do
+		local r = each.key
+		for _, s in ipairs({ "SizePx", "Line2Px" }) do
+			if r == "all" or Own(r, s) then
+				local px = tonumber(Value(r, s)) or ns.NAME_PX_BASE
+				local to = px * by
+				if flat then to = math.max(1, math.floor(to + 0.5)) end
+				if not Same(to, px) then Put(list, r, s, to, r ~= "all") end
+				if s == "SizePx" and not flat then MakeRoom(list, r, px) end
+			end
+		end
+	end
+	return list
+end
+-- (One slider for both of the camera's ends, 0 as it starts. Two set apart before 2026-12-29 stay till it's moved.)
+local function RaiseNow()
+	local function Up(key) return (tonumber(DB()[key]) or ns.DEFAULTS[key]) - ns.DEFAULTS[key] end
+	local close, far = Up("plateNameCloseY"), Up("plateNameFarY")
+	return math.floor(far + 0.66 * (close - far) + 0.5) -- (0.66: how close One size's camera is, PlateParts' Look)
+end
+local function RaiseWrites(_, value)
+	return { { "plateNameCloseY", ns.DEFAULTS.plateNameCloseY + value }, { "plateNameFarY", ns.DEFAULTS.plateNameFarY + value } }
+end
+-- (Nameplates & Names' own, under + More: UI/ShowHeads.lua. The same setting, where its picture is. Changed with
+-- another kind shown, the picture goes to the players it's about.)
+local HEAD_NAMES = { Friends = true, GroupMembers = true, RecentAllies = true }
+local function HideHeads()
+	return Sw(nil, "Hide Blizzard's player names", true, false, { key = "hidePlayerHeadNames",
+		has = function() return GetCVar("UnitNameFriendlyPlayerName") ~= nil end, writes = function(_, value)
+			if not HEAD_NAMES[P.who] then P.who = "Friends" end
+			return { { "hidePlayerHeadNames", value } }
+		end })
+end
+-- How far off nameplates show, for the kind in the picture: the game's own two settings, players' and NPCs' (Nameplates
+-- & Names has both: UI/ShowHeads.lua). Dragged, here or by the line in the picture, only the picture follows
+-- (P.range); the game's setting is written once, let go. Not in a fight.
+local RANGES = {}
+for _, cvar in pairs(ns.PlateWithin.RENDER) do
+	RANGES[cvar] = { get = function() return ns.PlateWithin.GetRender(cvar) end, set = function(value)
+		if value == nil or ns.PlateWithin.GetRender(cvar) == value then return end
+		if InCombatLockdown() then return P.FightNote() end
+		ns.PlateWithin.SetRender(cvar, value)
+	end }
+end
+function P.FightNote() ns.Print(L["the game won't change nameplate and name settings in a fight: try again once it's over"]) end
+local function RangeCVar(row) return ns.PlateWithin.RENDER[PLAYERS[row] and "Players" or "NPCs"] end
+local function Reach(row) return P.range or ns.PlateWithin.Reach(RangeCVar(row)) or (PLAYERS[row] and 40 or 45) end
+local RANGE = Slide(nil, "Nameplate range", ns.PlateWithin.RENDER_MIN, ns.PlateWithin.RENDER_MAX, ns.PlateWithin.RENDER_STEP, {
+	unit = (L["%d yd"]:gsub("%%d%s*", "")), has = function() return GetCVar(RangeCVar(P.who)) ~= nil end,
+	now = function() return Reach(P.who) end, usual = function() return ns.PlateWithin.RenderDefault(RangeCVar(P.who)) end,
+	slid = function(_, value) P.range = value end,
+	writes = function(_, value)
+		P.range = nil
+		if not InCombatLockdown() then return { { RANGES[RangeCVar(P.who)], value } } end
+		P.FightNote()
+		C_Timer.After(0, P.Draw) -- (the slider back where the setting is)
+		return {}
+	end })
 function ROWS.size()
 	-- (Far names: their size, of the near ones.)
 	if not FOREVER then
 		return { Percent(nil, "Far names", 50, 100, 1, { key = "plateNameFarStep", off = function() return DB().plateNameFixedSize == false end }),
 			Slide("MinPx", "Never smaller than", 6, 30, 1), Slide("MaxPx", "Never bigger than", 12, 80, 1),
-			Slide(nil, "Raise", -30, 30, 1, { key = "plateNameY" }), Nav("sizeMore", "More") }
+			Slide(nil, "Raise", -30, 30, 1, { key = "plateNameY" }), HideHeads(), Nav("sizeMore", "More") }
 	end
-	return { Seg(nil, "Names are", SIZES, { key = "plateNameSizeBy" }),
-		Percent(nil, "Far names", 50, 100, 1, { key = "plateNameFarStep", off = Flat }),
-		Slide("MinPx", "Never smaller than", 6, 30, 1, { off = Flat }), Slide("MaxPx", "Never bigger than", 12, 80, 1, { off = Flat }),
-		Nav("sizeMore", "More") }
+	return { Seg(nil, "Names are", SIZES, { key = "plateNameSizeBy", now = SizeMode, writes = ModeWrites }),
+		Slide("SizePx", "Size", 6, 80),
+		Percent(nil, "Far names", 50, 100, 1, { key = "plateNameFarStep", writes = FarWrites, has = function() return SizeMode() ~= "one" end }),
+		RANGE, HideHeads(), Nav("sizeMore", "More") }
 end
 function ROWS.sizeMore()
-	local rows = FOREVER and { Slide(nil, "Close raise", -60, 60, 1, { key = "plateNameCloseY" }),
-		Slide(nil, "Far raise", -60, 10, 1, { key = "plateNameFarY" }) }
+	local rows = FOREVER and { Slide("MinPx", "Never smaller than", 6, 30, 1, { has = Not(Flat) }),
+		Slide("MaxPx", "Never bigger than", 12, 80, 1, { has = Not(Flat) }),
+		Slide(nil, "Raise", -20, 60, 1, { find = "plateNameCloseY", start = 0, now = RaiseNow, writes = RaiseWrites }) }
 		or { Sw(nil, "Grow with nameplates", false, true, { key = "plateNameFixedSize" }) }
 	rows[#rows + 1] = Slide(nil, "Hide delay", 0, 10, 0.1, { key = "plateNameHideDelay", unit = "s" })
 	rows[#rows + 1] = Slide(nil, "Fade time", 0, 5, 0.1, { key = "plateNameFadeTime", unit = "s" })
@@ -442,6 +557,13 @@ end
 
 -- What the row pieces ask (Style/RowKit.lua) -----------------------------------------------------------
 local api = { ownTip = L["Only these names'. Click for the usual."] }
+-- (A Size's number: the pixels it draws on this screen, ns.NamePxShown.)
+local PIXELS = { SizePx = true, Line2Px = true }
+local function Pixels(row, value)
+	if not (PIXELS[row.s or ""] and tonumber(value)) then return value end
+	return math.floor(value * ns.NamePxShown() + 0.5)
+end
+local SIZE_ROW = { s = "SizePx" }
 function api.Now(row)
 	if row.t == "nav" then return nil end
 	if row.now then return row:now() end
@@ -450,17 +572,21 @@ function api.Now(row)
 		if value == nil then value = ns.DEFAULTS[row.key] end
 		return value
 	end
-	return Value(row.r, row.s)
+	return Pixels(row, Value(row.r, row.s))
 end
 function api.Default(row)
+	if row.start then return row.start end
+	if row.usual then return row:usual() end
 	if row.key then return Studio.ProfileDefault(row.key) end
-	return row.s and Fields.Inherited(row.r, row.s) or nil
+	return row.s and Pixels(row, Fields.Inherited(row.r, row.s)) or nil
 end
 local function Writes(row, value)
 	if row.writes then return row:writes(value) end
 	if row.key then return { { row.key, value } } end
 	local list = {}
-	Put(list, row.r, row.s, value)
+	-- (Never smaller at its start's number is a pick too: it then holds every name, not only far ones.)
+	Put(list, row.r, row.s, PIXELS[row.s] and value / ns.NamePxShown() or value, FOREVER and row.s == "MinPx")
+	if FOREVER and LIMITS[row.s] then LIMITS[row.s](list, row.r, value) Free(list) end
 	return list
 end
 local function RowName(row) return row.label or L[row.l] end
@@ -483,6 +609,10 @@ end
 -- (A slider dragged: the stage alone follows, the setting put back before the change is made as one step.)
 local held
 function api.Slid(row, value)
+	if row.slid then
+		row:slid(value)
+		return P.DrawStage()
+	end
 	for i = #(held or {}), 1, -1 do held[i][1].set(held[i][2]) end
 	held = nil
 	if value ~= nil then
@@ -571,6 +701,7 @@ local function Place(unit, x, y)
 	unit.under:ClearAllPoints()
 	unit.under:SetAllPoints(line)
 	unit:SetAlpha(P.hot and Crowded() and P.hot ~= unit.row and 0.35 or 1)
+	unit:EnableMouse(true)
 	unit:Show()
 end
 local function Unit(host, i)
@@ -618,12 +749,10 @@ local function Lay(host, lines, width, height, top)
 	HideFrom(host, n + 1)
 	return fit
 end
--- The distances (Size and distance): near and far; with Follow zoom, zoomed in and out, and far.
+-- The distances (Size and distance): retail's, near and far.
 local FAR = { { "Near", 4 }, { "Far", 15, true } }
-local FAR_ZOOM = { { "Zoomed in", 0 }, { "Zoomed out", 15 }, { "Far", 15, true } }
 local function LayFar(host)
 	local db, fit = DB(), 1
-	local FAR = FOREVER and db.plateNameSizeBy == "zoom" and FAR_ZOOM or FAR
 	local part = WIDTH / #FAR
 	local px = tonumber(Value(P.who, "SizePx")) or ns.NAME_PX_BASE
 	for try = 1, 2 do
@@ -638,9 +767,7 @@ local function LayFar(host)
 	for i, at in ipairs(FAR) do
 		local unit = host.units[i]
 		-- (Its raise, half as far as in the world: the stage is low.)
-		local up = i == 1 and (db.plateNameCloseY or 0) - ns.DEFAULTS.plateNameCloseY or (db.plateNameFarY or 0) - ns.DEFAULTS.plateNameFarY
-		if not FOREVER then up = db.plateNameY or 0 end
-		up = math.max(-22, math.min(22, up / 2))
+		local up = math.max(-22, math.min(22, (db.plateNameY or 0) / 2))
 		Place(unit, part * (i - 0.5), 74 - unit.h / 2 - up)
 		unit.under:Hide()
 		unit.tag:SetText(L[at[1]] .. ", " .. unit.px .. " px")
@@ -651,15 +778,285 @@ local function LayFar(host)
 	HideFrom(host, #FAR + 1)
 	return fit
 end
+-- Forever's: people as the camera sees them, each one's name as its plate draws it at this zoom. Those with no nameplate
+-- are brown, with the game's own name, or none (ns.HeadNameDrawnAt). Distance: near to far, their pixels under them
+-- (gold while a limit holds them), and where nameplates end: a line to drag, the ground past it brown. Crowd: a street with more players than the game's 40
+-- nameplates (rule forever.plate.cap-leaves-head-names). The view and the Camera slider are the picture's own: nothing's
+-- saved.
+local LINE, LINE_X = { 5, 15, 30, 50, 80 }, { 0.1, 0.29, 0.5, 0.7, 0.9 }
+-- (Any distance's place between them, and back.)
+local AT = { { 0, 0.02 }, { 5, 0.1 }, { 15, 0.29 }, { 30, 0.5 }, { 50, 0.7 }, { 80, 0.9 }, { 100, 0.985 } }
+local function Between(value, from, to)
+	value = math.max(AT[1][from], math.min(AT[#AT][from], value))
+	for i = 2, #AT do
+		local a, b = AT[i - 1], AT[i]
+		if value <= b[from] then return a[to] + (b[to] - a[to]) * (value - a[from]) / (b[from] - a[from]) end
+	end
+end
+-- (Yards, how far across, none left for them. The nearest first.)
+local STREET = { { 4, 0.16, true }, { 6, 0.8 }, { 8, 0.5, true }, { 12, 0.33 }, { 15, 0.675 }, { 19, 0.92, true }, { 23, 0.47 },
+	{ 28, 0.2 }, { 34, 0.76, true }, { 39, 0.56 }, { 52, 0.38, true }, { 64, 0.86, true } }
+local PEOPLE = { "Aerin", "Thandril", "Maren", "Oswin", "Elandra", "Bramwell", "Tessaly", "Corvin", "Ysolde", "Hadrik", "Linnet", "Perrin" }
+local WALK_HIGH, HEADS, NAME_H, CROWD_H, FLOOR = 236, 82, 36, 66, 202 -- (heads: how far down the line's are; the room a name has; where the slider's strip starts)
+local PLATED, BARE = { 0.275, 0.337, 0.373 }, { 0.49, 0.384, 0.263 }
+local BARE_WORDS = { 0.878, 0.643, 0.345 }
+local FIGURE = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\NameFigure"
+P.cam = 4 -- (One size's own camera: PLATE_NAME_REACH.FIXED_ZOOM)
+-- The Crowd view is of players; another kind picked goes back to Distance.
+function P.SetStreet(on)
+	P.street = on and true or false
+	if P.street and not PLAYERS[P.who] then P.who = "Friends" end
+end
+-- Where nameplates end: the brown ground past it, its words, and the line, dragged. Runs only while it's dragged.
+local function MakeEdge(host, walk, clip)
+	local ground = CreateFrame("Frame", nil, clip)
+	ground:SetClipsChildren(true)
+	ground:SetFrameLevel(host:GetFrameLevel() + 1)
+	-- (The whole stage's shape, seen past the line alone: its corner as round as the stage's.)
+	local shade = CreateFrame("Frame", nil, ground)
+	shade:SetPoint("TOPLEFT", clip)
+	shade:SetSize(WIDTH, WALK_HIGH)
+	shade:SetFrameLevel(host:GetFrameLevel() + 1)
+	ns.CardBox(shade, { BARE[1], BARE[2], BARE[3], 0.2 }, { 0, 0, 0, 0 }, 14)
+	walk.ground = ground
+	walk.words = K.Text(host, "GameFontHighlightSmall", "", "TOP", 0, BARE_WORDS)
+	walk.lock = host:CreateTexture(nil, "ARTWORK")
+	walk.lock:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
+	walk.lock:SetSize(16, 16)
+	-- (The game's own is dark gray on this ground, run qf0a5: its shape in the words' color, laid on twice.)
+	walk.lock:SetDesaturated(true)
+	walk.lock:SetVertexColor(BARE_WORDS[1], BARE_WORDS[2], BARE_WORDS[3])
+	walk.lock:SetBlendMode("ADD")
+	walk.lock2 = host:CreateTexture(nil, "ARTWORK")
+	walk.lock2:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
+	walk.lock2:SetAllPoints(walk.lock)
+	walk.lock2:SetDesaturated(true)
+	walk.lock2:SetVertexColor(BARE_WORDS[1], BARE_WORDS[2], BARE_WORDS[3])
+	walk.lock2:SetBlendMode("ADD")
+	walk.lock:SetPoint("RIGHT", walk.words, "LEFT", -2, 0)
+	local grab = CreateFrame("Button", nil, host)
+	grab.zoomSkip = true
+	grab:SetSize(22, 128)
+	grab:SetFrameLevel(host:GetFrameLevel() + 19)
+	local line, thumb = grab:CreateTexture(nil, "ARTWORK"), grab:CreateTexture(nil, "OVERLAY")
+	line:SetPoint("TOP")
+	line:SetPoint("BOTTOM")
+	line:SetWidth(2)
+	line:SetColorTexture(1, 0.82, 0, 0.9)
+	C.NoSnap(line) -- (snapped, it was one pixel or none by where it stood: run qf0a5)
+	thumb:SetPoint("CENTER")
+	thumb:SetSize(8, 14)
+	thumb:SetColorTexture(1, 0.82, 0, 1)
+	local function Follow()
+		local x = GetCursorPosition() / host:GetEffectiveScale() - (host:GetLeft() or 0)
+		local step = RANGE.step
+		local yards = math.max(RANGE.min, math.min(RANGE.max, math.floor(Between(x / WIDTH, 2, 1) / step + 0.5) * step))
+		if yards == Reach(P.who) then return end
+		P.range = yards
+		P.Draw()
+	end
+	local function Drop(keep)
+		if not grab.held then return end
+		grab.held = false
+		ns.SetOnUpdate(grab, nil)
+		local yards = P.range
+		P.range = nil
+		if keep and yards then api.Pick(RANGE, yards) end
+		P.Draw()
+	end
+	grab:SetScript("OnMouseDown", function(_, button)
+		if button ~= "LeftButton" then return end
+		if InCombatLockdown() then return P.FightNote() end
+		grab.held = true
+		ns.SetOnUpdate(grab, Follow)
+	end)
+	grab:SetScript("OnMouseUp", function() Drop(true) end)
+	grab:SetScript("OnHide", function() Drop(false) end)
+	grab:SetScript("OnEnter", function() thumb:SetSize(10, 18) end)
+	grab:SetScript("OnLeave", function() thumb:SetSize(8, 14) end)
+	walk.grab = grab
+end
+-- At so many yards, or away (nil: Crowd); names: the game's are up past it.
+local function LayEdge(host, reach, names)
+	local walk = host.walk
+	for _, piece in ipairs({ walk.grab, walk.ground, walk.words }) do piece:SetShown(reach ~= nil) end
+	walk.lock:SetShown(reach ~= nil and names)
+	walk.lock2:SetShown(reach ~= nil and names)
+	if reach then
+		local x = Between(reach, 1, 2) * WIDTH
+		walk.grab:ClearAllPoints()
+		walk.grab:SetPoint("TOP", host, "TOPLEFT", x, -34)
+		walk.ground:ClearAllPoints()
+		walk.ground:SetPoint("TOPLEFT", walk.scene, "TOPLEFT", x, 0)
+		walk.ground:SetPoint("BOTTOMRIGHT", walk.scene)
+		walk.words:SetText(names and L["Blizzard's names"] or L["Hidden"])
+		walk.words:ClearAllPoints()
+		walk.words:SetPoint("TOP", host, "TOPLEFT", (x + WIDTH) / 2 + (names and 8 or 0), -30)
+	end
+end
+local function MakeWalk(host)
+	local walk = { figures = {} }
+	-- (Cut off over the slider: a frame in one that clips. One level up: on the stage's own, the game paints its backdrop over them.)
+	local clip = CreateFrame("Frame", nil, host)
+	clip:SetPoint("TOPLEFT")
+	clip:SetSize(WIDTH, FLOOR)
+	clip:SetClipsChildren(true)
+	clip:SetFrameLevel(host:GetFrameLevel() + 1)
+	MakeEdge(host, walk, clip)
+	local scene = CreateFrame("Frame", nil, clip)
+	scene:SetAllPoints()
+	scene:SetFrameLevel(host:GetFrameLevel() + 2)
+	walk.under = scene
+	for i = 1, #STREET do
+		local figure = scene:CreateTexture(nil, "ARTWORK", nil, 7 - i)
+		figure:SetTexture(FIGURE)
+		walk.figures[i] = figure
+		local unit = Unit(host, i)
+		unit.size = K.Text(unit, "GameFontHighlightSmall", "", "TOP", 0, LOOK.SOFT)
+		unit:SetFrameLevel(host:GetFrameLevel() + 3 + #STREET - i)
+	end
+	walk.scene = clip
+	local cam = C.Slider(host, 210, { min = 0, max = 15, step = 1, unit = (L["%d yd"]:gsub("%%d%s*", "")) }, function(value)
+		P.cam = math.floor(value + 0.5)
+		walk.cam:SetValue(P.cam)
+		P.DrawStage()
+	end, function(value)
+		if not value then return end
+		P.cam = math.floor(value + 0.5)
+		P.DrawStage()
+	end)
+	cam:SetPoint("BOTTOM", host, "BOTTOM", 28, 7)
+	cam:SetFrameLevel(host:GetFrameLevel() + 20)
+	cam.words = K.Text(cam, "GameFontHighlightSmall", L["Camera"], "RIGHT", 0, LOOK.SOFT)
+	cam.words:ClearAllPoints()
+	cam.words:SetPoint("RIGHT", cam, "LEFT", -12, 0)
+	cam:SetValue(P.cam)
+	walk.cam = cam
+	local views = K.Segments(host, function(value)
+		P.SetStreet(value == "street")
+		P.DrawStage()
+	end)
+	views:SetScale(0.85)
+	views:SetPoint("TOPLEFT", 10, -8)
+	views:SetFrameLevel(host:GetFrameLevel() + 20)
+	walk.views = views
+	local key = CreateFrame("Frame", nil, host)
+	key:SetPoint("BOTTOMLEFT", 14, 8)
+	key:SetSize(140, 18)
+	local dot = K.Dot(key, 8, "ARTWORK")
+	dot:SetPoint("LEFT")
+	dot:SetVertexColor(BARE[1], BARE[2], BARE[3], 1)
+	key.words = K.Text(key, "GameFontHighlightSmall", L["No nameplate"], "LEFT", 14, BARE_WORDS)
+	walk.key = key
+	return walk
+end
+local function HideWalk(host)
+	local walk = host.walk
+	if not walk then return end
+	for _, piece in ipairs({ walk.cam, walk.views, walk.key, walk.scene, walk.grab, walk.words, walk.lock, walk.lock2, walk.ground }) do piece:Hide() end
+	for i in ipairs(walk.figures) do host.units[i].size:Hide() end
+end
+local function LayWalk(host)
+	host.walk = host.walk or MakeWalk(host)
+	local walk, street, row = host.walk, P.street, P.who
+	for _, piece in ipairs({ walk.cam, walk.views, walk.scene }) do piece:Show() end
+	walk.key:SetShown(street)
+	walk.views:SetOptions({ { "line", L["Distance"] }, { "street", L["Crowd"] } }, street and "street" or "line")
+	local reach, heads, n = Reach(row), ns.HeadNameShown(row), street and #STREET or #LINE
+	local perUnit = host:GetEffectiveScale() * (GetPhysicalScreenSize and select(2, GetPhysicalScreenSize()) or 768) / 768
+	LayEdge(host, not street and reach or nil, heads)
+	for i = 1, n do
+		local unit = Unit(host, i)
+		unit.yards = street and STREET[i][1] or LINE[i]
+		unit.x = WIDTH * (street and STREET[i][2] or LINE_X[i])
+		unit.none = unit.yards > reach or street and STREET[i][3] or false
+		if unit.none then
+			unit.px, unit.held, unit.up = heads and ns.HeadNameDrawnAt(P.cam, unit.yards) or nil, nil, 0
+		else
+			unit.px, unit.held, unit.up = ns.NameDrawnAt(row, P.cam, unit.yards)
+		end
+	end
+	-- (Into each other or past the edge side by side, or too high: all of them smaller by one step.)
+	local fit = 1
+	for _ = 1, 4 do
+		local step, last = 1, nil
+		for i = 1, n do
+			local unit = host.units[i]
+			local name = PLAYERS[row] and PEOPLE[i] or ns.NameSampleName(row)
+			if unit.none then
+				unit.row = row
+				unit.w, unit.h, unit.shift, unit.lined = ns.DrawHeadName(unit.sample, row, unit.px and name or "", unit.px or 1, fit)
+			else
+				Size(unit, row, { px = unit.px, fit = fit, bare = true, name = name })
+			end
+			local w = math.max(1, unit.w)
+			step = math.min(step, (street and CROWD_H or NAME_H) / math.max(1, unit.h))
+			if street then
+				step = math.min(step, WIDTH * 0.4 / w)
+			else
+				step = math.min(step, 2 * (math.min(unit.x, WIDTH - unit.x) - 4) / w)
+				if last then step = math.min(step, 2 * (unit.x - last.x - 6) / (w + last.w)) end
+			end
+			last = unit
+		end
+		if step >= 0.97 then break end
+		fit = fit * step * 0.99
+	end
+	for i = 1, n do
+		local unit, figure = host.units[i], walk.figures[i]
+		local far = P.cam + unit.yards
+		local high = (street and 900 or 620) / (far + 3.4)
+		local head = street and 50 + 520 / (far + 1.5) or HEADS
+		local tint = unit.none and BARE or PLATED
+		figure:SetSize(high * 1.06, high * 1.06) -- (the picture: 106 across and down, of it the body 100)
+		figure:SetVertexColor(tint[1], tint[2], tint[3])
+		figure:ClearAllPoints()
+		figure:SetPoint("TOP", walk.scene, "TOPLEFT", unit.x, -head)
+		figure:Show()
+		local up = math.max(-22, math.min(24, unit.up / math.max(0.1, perUnit)))
+		local half = unit.w / 2 + 4
+		Place(unit, street and math.max(half, math.min(WIDTH - half, unit.x)) or unit.x, math.max(2, head - 3 - unit.h - up))
+		unit:EnableMouse(not unit.none) -- (the game's: no page of ours to open)
+		unit.under:Hide()
+		unit.tag:SetText(L["%d yd away"]:format(unit.yards))
+		unit.tag:SetTextColor(1, 1, 1)
+		if unit.none then
+			unit.size:SetText(unit.px and L["%d px"]:format(unit.px) or "")
+		else
+			unit.size:SetText((unit.held == "min" and L["%d px min"] or unit.held == "max" and L["%d px max"] or L["%d px"]):format(unit.px))
+		end
+		local tone = unit.none and BARE_WORDS or unit.held and LOOK.GOLD or LOOK.SOFT
+		unit.size:SetTextColor(tone[1], tone[2], tone[3])
+		for at, text in ipairs({ unit.tag, unit.size }) do
+			text:ClearAllPoints()
+			text:SetPoint("TOP", host, "TOPLEFT", unit.x, at == 1 and -169 or -184)
+			text:SetShown(not street)
+		end
+	end
+	for i = n + 1, #walk.figures do walk.figures[i]:Hide() end
+	HideFrom(host, n + 1)
+	return fit
+end
 local function DrawStage()
 	local stage = P.stage
 	if not (stage and stage:IsVisible()) then return end
 	for _, unit in ipairs(stage.units or {}) do unit.tag:Hide() end
 	local crowd, view = Crowded(), P.view
+	local walking = FOREVER and (view.t == "size" or view.t == "sizeMore")
+	stage:SetHeight(walking and WALK_HIGH or STAGE)
+	if not walking or P.noted then HideWalk(stage) end
 	local fit
 	if crowd then
 		fit = ns.WithNameTheme(P.overTheme, Lay, stage, { Copy(CROWD[1]), Copy(CROWD[2]) }, WIDTH,
 			STAGE - 22 - (P.noted and 28 or 0), P.noted and 30 or 0)
+	elseif walking then
+		-- (Names not styled: the game's own sizes, not these. Its note alone.)
+		if P.noted then
+			HideFrom(stage, 1)
+			fit = 1
+		else
+			fit = LayWalk(stage)
+		end
 	elseif view.t == "size" or view.t == "sizeMore" then
 		fit = LayFar(stage)
 	else
@@ -679,7 +1076,11 @@ local function DrawStage()
 	local last = Studio.CanUndo()
 	P.undo:SetShown(last ~= nil and last:find(L[PAGE] .. " · ", 1, true) == 1)
 	P.undo:ClearAllPoints()
-	P.undo:SetPoint(crowd and "BOTTOMLEFT" or "TOPLEFT", 14, crowd and 2 or -4)
+	if walking and not P.noted then
+		P.undo:SetPoint("LEFT", stage.walk.views, "RIGHT", 10, 0)
+	else
+		P.undo:SetPoint(crowd and "BOTTOMLEFT" or "TOPLEFT", 14, crowd and 2 or -4)
+	end
 	local pick = not crowd and (view.r or "all") == "all"
 	P.unit:SetShown(pick)
 	if pick then P.unit:SetWords(Label(P.who)) end
@@ -714,6 +1115,8 @@ function P.Go(view)
 	C.CloseList()
 	P.view, P.hot, P.overTheme = view, nil, nil
 	if (view.r or "all") == "all" and (view.t == "line2" or view.t == "line2More" or view.t == "titles") then P.who = "ServiceNPCs" end
+	-- (Players first, till you pick: it's them the game leaves without a nameplate in a crowd.)
+	if FOREVER and view.t == "size" and not P.chosen then P.who = "Friends" end
 	if view.t == "home" then KeysOff() else KeysOn() end
 	P.Draw()
 end
@@ -763,13 +1166,13 @@ function MAKE.home(view)
 	end
 	function page:Refresh()
 		looks.theme:SetSummary(P.ThemeName())
-		looks.name:SetSummary(Value("all", "SizePx") .. " px")
+		looks.name:SetSummary(Pixels(SIZE_ROW, Value("all", "SizePx")) .. " px")
 		local color = Value("all", "Line2Color")
-		looks.line2:SetSummary(Value("all", "Line2Px") .. " px", color ~= "name" and { color == "grey" and { 0.72, 0.72, 0.72 }
+		looks.line2:SetSummary(Pixels(SIZE_ROW, Value("all", "Line2Px")) .. " px", color ~= "name" and { color == "grey" and { 0.72, 0.72, 0.72 }
 			or color == "gold" and { 1, 0.82, 0 } or { ns.NameLookColor("all", "Line2Color") } } or nil)
 		looks.effects:SetSummary(EffectWords("all"))
 		local by = ""
-		for _, each in ipairs(FOREVER and SIZES or {}) do if each[1] == DB().plateNameSizeBy then by = L[each[2]] end end
+		for _, each in ipairs(FOREVER and SIZES or {}) do if each[1] == SizeMode() then by = L[each[3] or each[2]] end end
 		looks.size:SetSummary(by)
 		for _, line in pairs(self.kinds) do line:Refresh() end
 	end
@@ -955,7 +1358,7 @@ local function Stand(view, group, row)
 	f:SetAllPoints(P.stage)
 	f.searchAlways = true
 	f.searchLabel = row and group .. " > " .. RowName(row) or group
-	f.settingKey = row and (row.key or row.s and Key(row.r, row.s)) or nil
+	f.settingKey = row and (row.key or row.find or row.s and Key(row.r, row.s)) or nil
 	function f.openSection()
 		if P.under:IsVisible() then P.Go(Copy(view)) else P.next = Copy(view) end
 		local page = P.pages[PageKey(view)]
@@ -999,10 +1402,11 @@ local function Record(kit, content)
 	end
 	for _, key in ipairs({ "nameTheme", "nameThemeKept", "nameServiceShow", "nameServiceTextOwn", "nameServiceIcons", "nameServiceIconScale",
 		"nameServiceBrackets", "nameServiceBracketsWithName", "plateNameShadowX", "plateNameShadowY", "plateNameHideDelay",
-		"plateNameFadeTime", unpack(FOREVER and { "plateNameSizeBy", "plateNameFarStep", "plateNameCloseY", "plateNameFarY",
+		"plateNameFadeTime", "hidePlayerHeadNames", unpack(FOREVER and { "plateNameSizeBy", "plateNameSizeFree", "plateNameFarStep", "plateNameCloseY", "plateNameFarY",
 			"plateNameCloseSize", "plateNameFarSize" } or { "plateNameY", "plateNameFixedSize", "plateNameFarStep" }) }) do kit.RecordKey(content, key) end
 	-- (Names the Cinematic theme turned on, till 2026-12-27, go with it: back as they were, unless Show was changed since.)
 	kit.OnReset(content, function()
+		if FOREVER then ns.PlateWithin.PutBackRender() end
 		local db = DB()
 		if (db.nameServiceShowKept or "none") ~= "none" and db.nameTheme ~= "cinematic" then
 			if db.nameServiceShow == "name" then db.nameServiceShow = db.nameServiceShowKept end
@@ -1048,7 +1452,8 @@ function ns.CreateNamePage(kit)
 			local list = {}
 			for i, row in ipairs(MAIN) do list[i] = { value = row, text = Label(row) } end
 			C.OpenList(self, list, P.who, function(row)
-				P.who = row
+				P.who, P.chosen = row, true
+				if not PLAYERS[row] then P.SetStreet(false) end
 				P.Draw()
 			end)
 		end, "GameFontHighlightSmall")

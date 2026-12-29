@@ -1041,8 +1041,7 @@ if ns.TestKit then ns.TestKit.Define({
 -- Settings put back after. Into CinematicDB.nameSizeTestLog.
 local SIZE_PAGE = "Name Style"
 
--- (The one page, 2026-12-25: Size and distance's rows. Names are's three buttons, then Far names' list, each of
--- its choices a stand-in button that picks it as a click in the list does.)
+-- (The one page: Size and distance's rows. Names are's three buttons, then Far names' slider let go at four places.)
 local function SizeChoices(r)
 	local P = ns.namePage
 	if not P then return {} end
@@ -1059,13 +1058,12 @@ local function SizeChoices(r)
 		if key == "plateNameSizeBy" then
 			for _, b in ipairs(frame.control.buttons) do if b:IsShown() then made[#made + 1] = { value = b.value, frame = b, Pick = function() b:Click() end } end end
 		elseif key == "plateNameFarStep" then
-			local C, list = ns.Studio.C, nil
-			local open = C.OpenList
-			C.OpenList = function(_, options, _, pick) list = { options, pick } end
-			frame.control:Click()
-			C.OpenList = open
-			for _, option in ipairs(list and list[1] or {}) do
-				if type(option.value) == "number" then made[#made + 1] = { value = option.value, frame = frame.control, Pick = function() list[2](option.value) end } end
+			for _, step in ipairs({ 0.9, 0.8, 0.65, 0.5 }) do
+				made[#made + 1] = { value = step, frame = frame.control, Pick = function()
+					local slider = frame.control.slider
+					slider:SetValue(step)
+					slider:GetScript("OnMouseUp")(slider, "LeftButton")
+				end }
 			end
 		end
 	end
@@ -1134,26 +1132,32 @@ if ns.TestKit and not ns.isRetail then ns.TestKit.Define({
 			-- page, not r:Set, and nothing would have been kept.)
 			r:Set("plateNameSizeBy", ns.db.plateNameSizeBy)
 			r:Set("plateNameFarStep", ns.db.plateNameFarStep)
+			r:Set("plateNameSizeFree", ns.db.plateNameSizeFree)
+			r:Set("plateNameMinPx", ns.db.plateNameMinPx)
+			r:Set("plateNameSizeBy", "zoom")
 			local choices = SizeChoices(r)
 			if #choices == 0 then return r:Skip("no choices made") end
+			table.sort(choices, function(a, b) return type(a.value) == "number" and type(b.value) ~= "number" end)
 			local set = ns.plates.FAR_NAME_CVARS
 			local cine = ns.IsCineModeOn()
 			for _, choice in ipairs(choices) do
 				local value = choice.value
+				-- (Far names is there while names aren't One size, which is picked last.)
 				choice.Pick()
 				r:Sleep(0.5)
 				if type(value) == "number" then
 					-- (Since 2026-11-23 Far names is our own step (from you): the
 					-- game's plates stay held one size whatever it says, min = 1.)
 					local held, cvar = set.active, GetCVar("nameplateMinScale")
-					local okSaved = ns.db.plateNameFarStep == value and ns.plates.FarStep() == value
-					local okGame = not held or tonumber(cvar) == 1
+					local okSaved = math.abs(ns.db.plateNameFarStep - value) < 0.001 and ns.plates.FarStep() == ns.db.plateNameFarStep
+					local okGame = not held or tonumber(cvar) == 0.98
 					r:Verdict(okSaved and okGame, ("Far names %s: saved %s, our step %s, plates held one size %s (game's %s)")
 						:format(tostring(value), tostring(ns.db.plateNameFarStep), tostring(ns.plates.FarStep()), tostring(held),
 						tostring(cvar)))
 				else
 					local near = ns.PlateNameSizeAt and ns.PlateNameSizeAt()
-					r:Verdict(ns.db.plateNameSizeBy == value, ("Size by %s saved (a name's size now %s)"):format(
+					local saved = ({ one = "flat", far = "fixed", zoom = "zoom" })[value]
+					r:Verdict(ns.db.plateNameSizeBy == saved, ("Size by %s saved (a name's size now %s)"):format(
 						tostring(value), tostring(near)))
 				end
 			end

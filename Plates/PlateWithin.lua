@@ -147,16 +147,22 @@ function W.State(unit) return levels[unit], goals[unit], on, frame:IsShown(), ti
 -- elsewhere since (the console, Graphics Boost's page): that's yours now, and left alone.
 -- Cost: only as a slider moves or on a reset; one small table a setting, kept.
 W.RENDER = { NPCs = "nameplateMaxDistance", Players = "nameplatePlayerMaxDistance" }
-W.RENDER_MIN, W.RENDER_MAX, W.RENDER_STEP = 10, 100, 5
+-- (Forever takes 100 and shows none past ~45: rule forever.plate.range-stops-at-45. Retail: not measured.)
+W.RENDER_MIN, W.RENDER_MAX, W.RENDER_STEP = 10, ns.isRetail and 100 or 45, 5
 local function BoostHolds(cvar)
 	return cvar == W.RENDER.NPCs and ns.ApplyGraphicsPlus ~= nil and ns.ModuleWanted("atmosphere")
 		and ns.Setting("graphicsPlus") and ns.Setting("graphicsPlusPlateDistanceOn") and true or false
 end
 function W.GetRender(cvar) return tonumber(GetCVar(cvar)) end
+-- As far as they really show: a setting past the most stays as it is, and shows as the most.
+function W.Reach(cvar)
+	local yards = W.GetRender(cvar)
+	return yards and math.min(yards, W.RENDER_MAX)
+end
 local function WriteRender(cvar, yards)
 	SetCVar(cvar, tostring(yards))
 	ns.cvarsWrittenBy = ns.cvarsWrittenBy or {}
-	ns.cvarsWrittenBy[cvar:lower()] = "Nameplates page: Render distance"
+	ns.cvarsWrittenBy[cvar:lower()] = "Nameplate range"
 end
 -- was: before this move (false: Graphics Boost's slider never moved); now: what was kept of it.
 local function Note(id, was, now)

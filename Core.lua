@@ -1695,6 +1695,9 @@ DEFAULTS.plateNameFarY = -38
 -- above), "fixed" one size, as at zoom 4 (PlateParts' FIXED_ZOOM).
 -- Fixed to start (the user, 2026-11-23: "make fixed zoom default").
 DEFAULTS.plateNameSizeBy = "fixed"
+-- (Set as a size control on the page is moved, 2026-12-29: names go as small as Never smaller says at any UI scale.
+-- Off till then, so nobody's names changed with that update. PlateParts' Solve and Look.)
+DEFAULTS.plateNameSizeFree = false
 -- (2026-12-18: "flat" is Exact pixels on the page: a name is its row's Size in px, and plateNameFlatPx below
 -- is no longer read; MigrateNameExactPx (NameRowLook.lua) moved it into the Size rows. It stays here for
 -- that migration and for old saves. Before: "flat": every name that many letter pixels high at any zoom or distance, times its row's

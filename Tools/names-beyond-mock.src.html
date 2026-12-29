@@ -1,0 +1,104 @@
+<style>
+.walk{height:226px!important}
+.walk svg{position:absolute;inset:0;width:100%;height:100%}
+.walk .n{position:absolute;white-space:nowrap;line-height:1;transform:translate(-50%,-100%)}
+.walk .t,.walk .yd{position:absolute;top:173px;transform:translateX(-50%);font-size:12px;color:var(--soft);white-space:nowrap}
+.walk .yd{top:158px;color:#fff}
+.walk .t.held{color:var(--gold)}.walk .t.game{color:#e0a458}
+.walk .cam{position:absolute;left:0;right:0;bottom:7px;display:flex;justify-content:center;align-items:center;gap:12px;font-size:12px;color:var(--soft)}
+.walk .cam input{width:150px}
+.walk .key{position:absolute;left:14px;bottom:10px;font-size:12px;color:#e0a458}
+.walk .less{position:absolute;right:14px;bottom:10px;font-size:12px;color:var(--soft)}
+.walk .views{position:absolute;left:10px;top:7px;z-index:6}
+.walk .views button{height:19px;font-size:12px;padding:0 9px}
+#undo{left:auto;right:150px;font-size:12px}
+#under{height:auto}
+.r .sw{cursor:pointer}
+</style>
+<script>
+{
+const $=i=>document.getElementById(i);
+const START={mode:"far",size:20,step:67,min:14,soft:true,max:24,raise:0,hide:1.5,fade:.4,blizz:false};
+let s={...START},past=[],page="size",cam=4,who="Friendly players",base=null,view="line";
+// label: made-up names, color, whether Hide Blizzard's player names is about them
+const WHO={"Hostile NPCs":[["Gnoll Brute"],"#ff0000",false],"Friendly players":[["Aerin","Thandril","Maren","Oswin","Elandra","Bramwell","Tessaly","Corvin","Ysolde","Hadrik","Linnet","Perrin"],"#6060ff",true]};
+const RANGE=40; // nameplatePlayerMaxDistance's default: read from the game when built
+const look=z=>{const far=53.4,c=z+8+3.4,t=Math.min(1,(1/c-1/far)/(1/11.4-1/far));return Math.max(.5,.27+t*(1.3-.27))};
+function px(far){ // ours: PlateParts.lua's Look and Solve
+ const near=(s.mode==="zoom"?look(cam):look(4))*21*s.size/20;
+ if(s.mode==="one")return[s.size,""];
+ let p=far?near*s.step/100:near,held="";
+ if(p>s.max+.5)held="max";p=Math.min(p,s.max);
+ const min=s.soft?Math.max(8,Math.min(s.min,near,s.max)):s.min;
+ if(p<min-.5){p=min;held="min"}
+ return[Math.round(p),held==="min"&&!far&&s.soft?"":held];
+}
+// the game's own name over a head: by the camera's distance. 36 px where the body is 305 px high, about 9.6 yards off
+// (shot WoWScrnShot_122926_085201, 1440 high); 56 px by the camera and 8 px far off in the same street.
+const game=d=>Math.max(4,Math.round(325/d));
+const U=1.2;
+const man=(x,head,h,bare)=>`<g transform="translate(${x} ${head+h}) scale(${h/100})" fill="${bare?"#7d6243":"#46565f"}"><ellipse rx="30" ry="5" fill="#0005"/><circle cy="-90" r="10"/><path d="M-19-72Q0-84 19-72L23-38 15-36 12-58 13 0H2L0-34-2 0H-13L-12-58-15-36-23-38Z"/></g>`;
+// Line: four in range and one past it. Crowd: a city street, more players than the game's 40 nameplates.
+const LINE=[[5,.1],[14,.3],[24,.5],[40,.7],[60,.9]];
+const CROWD=[[4,.16,1],[6,.8,0],[8,.5,1],[12,.33,0],[15,.66,0],[19,.92,1],[23,.47,0],[28,.2,0],[34,.76,1],[39,.58,0],[52,.38,1],[64,.86,1]];
+function stage(){
+ const[names,color,friends]=WHO[who];let svg="",out="",line="";
+ const crowd=view==="crowd",list=crowd?CROWD:LINE;
+ list.map((p,i)=>[p,i]).sort((a,b)=>b[0][0]-a[0][0]).forEach(([[y,at,none],i])=>{
+  const d=cam+y,x=at*611,bare=y>RANGE||!!none,h=(crowd?900:660)/(d+3.4),head=crowd?44+520/(d+1.5):66;
+  svg+=man(x,head,h,bare);
+  const gone=bare&&friends&&s.blizz;
+  const[own,held]=px(d>18),p=bare?game(d):own,up=bare?0:Math.max(-22,Math.min(30,s.raise*.64/1.2));
+  if(!gone)out+=`<div class="n" style="left:${x}px;top:${head-3-up}px;font-size:${p/U}px;color:${color}">${names[i%names.length]}</div>`;
+  if(!crowd)out+=`<div class="yd" style="left:${x}px">${y} yd away</div><div class="t ${bare?"game":held?"held":""}" style="left:${x}px">${gone?"No name":p+" px"+(bare?", Blizzard's":held?" "+held:"")}</div>`;
+ });
+ if(!crowd)line=`<path d="M489 34V188" stroke="#e0a458" stroke-dasharray="3 4" opacity=".7"/>`;
+ $("stage").innerHTML=`<svg viewBox="0 0 611 226">${svg}${line}</svg>${out}
+ <div class="views seg">${[["line","Distance"],["crowd","Crowd"]].map(([v,l])=>`<button data-v="${v}" class="${view===v?"on":""}">${l}</button>`).join("")}</div>
+ ${past.length?'<button class="corner" id="undo">Undo</button>':""}<select class="q corner" id="who">${Object.keys(WHO).map(w=>`<option${w===who?" selected":""}>${w}</option>`)}</select>
+ <span class="key"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#7d6243;margin-right:6px"></i>No nameplate</span>
+ <div class="cam"><label for="cam">Camera</label><input type="range" id="cam" min="0" max="15" step="1" value="${cam}"><output id="camOut" style="width:44px">${cam} yd</output></div>`;
+ const ns=[...$("stage").querySelectorAll(".n")],fit=crowd?1:Math.min(1,...ns.map(n=>116/n.offsetWidth),...ns.map(n=>34/n.offsetHeight));
+ if(fit<.97){ns.forEach(n=>n.style.fontSize=parseFloat(n.style.fontSize)*fit+"px");$("stage").insertAdjacentHTML("beforeend",'<span class="less">Shown smaller</span>')}
+ $("cam").oninput=e=>{cam=+e.target.value;repaint()};
+ $("who").onchange=e=>{who=e.target.value;if(who!=="Friendly players")view="line";stage()};
+ document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{view=b.dataset.v;if(view==="crowd")who="Friendly players";stage()});
+ if(past.length)$("undo").onclick=()=>{s=past.pop();draw()};
+}
+function repaint(){const box=$("cam").parentNode;stage();$("cam").parentNode.replaceWith(box);$("camOut").textContent=cam+" yd"}
+const seg=(k,list)=>`<div class="seg">${list.map(([v,l])=>`<button data-s="${v}" class="${s[k]===v?"on":""}">${l}</button>`).join("")}</div>`;
+const slide=(k,l,a,b,st,u)=>`<div class="r"><span class="nm">${l}</span><span class="c"><input type="range" aria-label="${l}" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${s[k]}"><output data-o="${k}">${s[k]} ${u}</output></span></div>`;
+const UNIT={size:"px",step:"%",min:"px",max:"px",raise:"px",hide:"s",fade:"s"};
+function set(k,v){
+ s[k]=v;
+ if(k==="size"){if(v>s.max)s.max=v;if(!s.soft&&v<s.min)s.min=v}
+ if(k==="step"){const near=(s.mode==="zoom"?look(cam):look(4))*21*s.size/20;if(near*v/100<s.min-.5&&v<67){s.min=8;s.soft=false}}
+ if(k==="min"){s.soft=false;if(v>s.max)s.max=v}
+ if(k==="max"&&v<s.min)s.min=v;
+}
+function draw(){
+ stage();
+ const rows=page==="size"
+  ?`<div class="r"><span class="nm">Names are</span><span class="c">${seg("mode",[["one","One size"],["far","Smaller far away"],["zoom","Follow zoom"]])}</span></div>`+slide("size","Size",6,80,1,"px")+(s.mode==="one"?"":slide("step","Far names",50,95,1,"%"))
+   +`<div class="r"><span class="nm">Hide Blizzard's player names</span><span class="c"><button id="blizz" role="switch" aria-label="Hide Blizzard's player names" aria-checked="${s.blizz}" class="sw ${s.blizz?"on":""}"></button></span></div><button class="r nav" data-go="more"><span class="nm">More</span><i class="go" style="margin-left:auto">&gt;</i></button>`
+  :(s.mode==="one"?"":slide("min","Never smaller than",6,30,1,"px")+slide("max","Never bigger than",12,80,1,"px"))+slide("raise","Raise",-20,60,1,"px")+slide("hide","Hide delay",0,10,.1,"s")+slide("fade","Fade time",0,5,.1,"s");
+ $("under").innerHTML=`<div class="head"><button id="back">Size and distance${page==="more"?", more":""}</button></div><div class="box">${rows}</div>`;
+ $("back").onclick=()=>{page="size";draw()};
+ // (Turned on from another kind's names: the picture goes to the players it's about.)
+ if($("blizz"))$("blizz").onclick=()=>{past.push({...s});s.blizz=!s.blizz;who="Friendly players";draw()};
+ document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{page=b.dataset.go;draw()});
+ document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{past.push({...s});s.mode=b.dataset.s;draw()});
+ document.querySelectorAll("[data-k]").forEach(i=>{
+  i.oninput=()=>{base??={...s};s={...base};set(i.dataset.k,+i.value);document.querySelector(`[data-o=${i.dataset.k}]`).textContent=i.value+" "+UNIT[i.dataset.k];stage()};
+  i.onchange=()=>{if(base){past.push(base);base=null}draw()};
+ });
+}
+function fit(){const k=Math.min(1.2,($("fit").clientWidth)/913);$("win").style.transform=`scale(${k})`;$("fit").style.height=725*k+"px"}
+addEventListener("resize",fit);
+const q=location.hash.slice(1).split(",");
+if(q.includes("crowd"))view="crowd";if(q.includes("hide"))s.blizz=true;if(q.includes("npc"))who="Hostile NPCs";
+for(const a of q)if(a.startsWith("cam"))cam=+a.slice(3);
+draw();fit();
+}
+</script>
+</body></html>

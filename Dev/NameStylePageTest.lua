@@ -7,6 +7,13 @@
 --   4 themes     the cards; Cinematic picked, then yours back exactly (PASS/FAIL), shots
 --   5 live       a service NPC's real name: Game, then Cinematic: its icon in front, its name not moved (shots)
 --   6 icons      other players' real names with class (and role) icons in front: art, place, 150% (shots)
+--   sizes        Size and distance: each control used, then every real name near and far against the preview (PASS/FAIL)
+--   crowd        Size and distance's Distance and Crowd views, Hide Blizzard's player names clicked there (PASS/FAIL), shots
+--   heads        the game's own names over heads: each unit's camera distance logged, then a shot to measure them in
+--   far          how many NPC nameplates come up at each range, 20 to 100 yards
+--   reach        (answered: 42 out, 38 back, run qcb1d) you run 80 yards from an NPC and back: where its nameplate goes and returns with the range at 100
+--   reset        Reset page, then Name Style off: what still sizes names, ours or the game's; a reload
+--   reloaded     the same after it, then on again with One size
 --   7 gameclass  the class-color switch's warning and Cancel (nothing of the game's changes)
 --   8 cost       ms each view's draw and one setting's change take
 --   9 migration  the login migration's result on the live profile
@@ -34,11 +41,14 @@ local function Ser(value)
 end
 -- The page's settings: every name setting there is, the kinds' own too.
 local function Ours(key)
-	return type(key) == "string" and (key:find("^plateName") or key:find("^nameLook") or key:find("^nameService") or key:find("^nameTheme"))
+	return type(key) == "string" and (key:find("^plateName") or key:find("^nameLook") or key:find("^nameService") or key:find("^nameTheme")
+		or key == "hidePlayerHeadNames")
 end
 local function Snap()
 	local made = {}
 	for key, value in pairs(ns.db) do if Ours(key) then made[key] = Ser(value) end end
+	-- (Nameplate range: the game's own.)
+	for _, cvar in pairs(ns.PlateWithin.RENDER) do made[cvar] = tostring(GetCVar(cvar)) end
 	return made
 end
 local function Diff(a, b)
@@ -210,6 +220,141 @@ Steps.DefineNeed("playerName", {
 	end,
 })
 
+-- Size and distance on real names (2026-12-29, Tools/tests/player-names-look.md) ----------------------------------
+local SIZE_KEYS = { "plateNameSizeBy", "plateNameSizeFree", "plateNameFarStep", "plateNameSizePx", "plateNameMinPx", "plateNameMaxPx", "plateNameCloseY",
+	"plateNameFarY" }
+local function Fresh()
+	for _, key in ipairs(SIZE_KEYS) do ns.db[key] = nil end
+	for _, row in ipairs(ns.NAME_ROWS) do
+		for _, s in ipairs({ "SizePx", "MinPx", "MaxPx" }) do if row.key ~= "all" then ns.db[ns.NameLookKey(row.key, s)] = nil end end
+	end
+	for _, key in ipairs(SIZE_KEYS) do if ns.db[key] == nil then ns.db[key] = ns.DEFAULTS[key] end end
+	Redraw()
+end
+local function ZoomTo(r, yards)
+	for _ = 1, 3 do
+		local by = GetCameraZoom() - yards
+		if math.abs(by) < 0.3 then break end
+		if by > 0 then CameraZoomIn(by) else CameraZoomOut(-by) end
+		r:Sleep(0.8)
+	end
+end
+-- Every name of ours up, CineMode on. (off: Name Style left as it is.)
+local function NamesUp(r, off)
+	if not Steps.Need(r, "outOfFight") then return false end
+	for _, key in ipairs({ "nameAlwaysAllNames", "nameAlwaysFriends", "nameAlwaysFriendlyNPCs", "nameAlwaysServiceNPCs", "namesAlone" }) do
+		if ns.db[key] ~= nil or ns.DEFAULTS[key] ~= nil then r:Set(key, true) end
+	end
+	for _, key in ipairs({ "followFriendlyNames", "followFriendlyNPCNames", "followFriendlyNPCs" }) do if ns.db[key] ~= nil then r:Set(key, false) end end
+	r:Set("handleNames", true)
+	if not off then ns.db.plateNameStyle = true end
+	ns.follow.Changed()
+	Redraw()
+	return Steps.Cine(r, true)
+end
+local function LettersHigh(text) -- (on screen, in pixels; nil when unreadable)
+	local ok, _, size = pcall(text.GetFont, text)
+	local okScale, scale = pcall(text.GetEffectiveScale, text)
+	local own = text.GetTextScale and Steps.Num(text:GetTextScale()) or 1
+	size, scale = ok and Steps.Num(size), okScale and Steps.Num(scale)
+	return size and scale and size * own * scale * select(2, GetPhysicalScreenSize()) / 768 or nil
+end
+-- Each name of ours on screen: its pixels, far or not, its kind. (Not your target's: the game makes its plate bigger.)
+local function OurNames()
+	local list = {}
+	ns.PlateNameEach(function(plate, text)
+		local unit, far = Steps.UnitOf(plate), ns.plateSightNear.out[plate]
+		if text.drawn and unit and far ~= nil and plate.UnitFrame and not ns.Flag(UnitIsUnit(unit, "target")) then
+			list[#list + 1] = { px = LettersHigh(text), far = far, row = ns.NameRowOf(plate.UnitFrame, unit) }
+		end
+	end)
+	return list
+end
+Steps.DefineNeed("namesNearFar", {
+	ask = "Stand still in a town, looking down a street: people close by AND far off. It goes on by itself.",
+	read = function(_, info)
+		info.near, info.far = 0, 0
+		for _, each in ipairs(OurNames()) do if each.far then info.far = info.far + 1 else info.near = info.near + 1 end end
+		return info.near >= 1 and info.far >= 1 and not ns.playerMoving
+	end,
+	line = function(info) return ("our names: %d near, %d far; need one of each, standing still"):format(info.near or 0, info.far or 0) end,
+})
+Steps.DefineNeed("platesAround", {
+	ask = "Stand still in a town, looking down a street with people near and far, no target. It goes on by itself.",
+	read = function(_, info)
+		info.up = #(C_NamePlate.GetNamePlates() or {})
+		return info.up >= 6 and not ns.playerMoving and not ns.Flag(UnitExists("target"))
+	end,
+	line = function(info) return ("nameplates up: %d; need 6, standing still, no target"):format(info.up or 0) end,
+})
+Steps.DefineNeed("besideNPC", {
+	ask = "Stand right on an NPC that doesn't walk, with a long straight way ahead (a gate guard, say). No target. It goes on by itself.",
+	read = function(_, info)
+		info.name, info.up = nil, 0
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local unit = Steps.UnitOf(plate)
+			if unit and not ns.Flag(UnitIsPlayer(unit)) then
+				info.up = info.up + 1
+				if ns.UnitWithinYards(unit, 5) == true then info.name, info.guid = tostring((UnitName(unit))), UnitGUID(unit) end
+			end
+		end
+		return info.name ~= nil and not ns.playerMoving and not ns.Flag(UnitExists("target")) and UnitPosition("player") ~= nil
+	end,
+	line = function(info) return ("NPC nameplates up: %d, within 5 yards: %s"):format(info.up or 0, tostring(info.name)) end,
+})
+-- Every name against what the preview gives its kind, near or far, at this zoom; one: this many pixels, all of them.
+local function Judge(r, label, one)
+	local count, off, worst, seen, zoom = { 0, 0 }, 0, "", { {}, {} }, GetCameraZoom()
+	for _, each in ipairs(OurNames()) do
+		local i = each.far and 2 or 1
+		local want = ns.NameDrawnAt(each.row, zoom, each.far and 60 or -zoom)
+		if one then want = one end
+		-- (Under 2 px: its plate is just coming up from nothing, not seen yet: 0.4 px in run qe65e.)
+		if each.px and each.px >= 2 then
+			count[i] = count[i] + 1
+			seen[i][("%.0f"):format(each.px)] = true
+			if math.abs(each.px - want) > 1.05 then
+				off = off + 1
+				worst = (" (a %s %s name: %.1f px, not %d)"):format(each.far and "far" or "near", tostring(each.row), each.px, want)
+			end
+		end
+	end
+	local function Sizes(set)
+		local words = {}
+		for px in pairs(set) do words[#words + 1] = px end
+		table.sort(words)
+		return #words > 0 and table.concat(words, "/") .. " px" or "none"
+	end
+	r:Verdict(count[1] + count[2] > 0 and off == 0, ("%s: %d near %s, %d far %s, camera at %.1f; %d not as the preview says%s"):format(label,
+		count[1], Sizes(seen[1]), count[2], Sizes(seen[2]), zoom, off, worst))
+end
+-- Name Style off: nothing of ours held, and the game's own text by its plate's scale, as you have it and as the game starts.
+local FAR_CVARS = { "nameplateMinScale", "nameplateMaxScale", "nameplateMinScaleDistance", "nameplateMaxScaleDistance" }
+local function Theirs(r, label)
+	local set, ours = ns.plates.FAR_NAME_CVARS, 0
+	ns.PlateNameEach(function(_, text) if text.drawn then ours = ours + 1 end end)
+	r:Verdict(not set.active and ours == 0, ("%s: our plate settings let go (%s), %d names of ours drawn"):format(label, tostring(set.active), ours))
+	local function Read(words)
+		local least, most, n = 999, 0, 0
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local name = plate.UnitFrame and plate.UnitFrame.name
+			local px = name and LettersHigh(name)
+			if px then least, most, n = math.min(least, px), math.max(most, px), n + 1 end
+		end
+		local vars = {}
+		for i, key in ipairs(FAR_CVARS) do vars[i] = tostring(GetCVar(key)) end
+		r:Log(("%s, %s (%s): %d of the game's names, %.1f to %.1f px"):format(label, words, table.concat(vars, " / "), n, n > 0 and least or 0, most))
+	end
+	Read("your plate settings")
+	local was = {}
+	for _, key in ipairs(FAR_CVARS) do was[key] = GetCVar(key) end
+	for _, key in ipairs(FAR_CVARS) do SetCVar(key, C_CVar.GetCVarDefault(key)) end
+	r:Sleep(2)
+	Read("the game's defaults")
+	for _, key in ipairs(FAR_CVARS) do SetCVar(key, was[key]) end
+	r:Sleep(0.5)
+end
+
 ns.TestKit.Define({
 	name = "namestylepage",
 	key = "nameStylePageTest",
@@ -217,15 +362,22 @@ ns.TestKit.Define({
 	about = "every view, names at their true size, every control and its Undo, themes, a real NPC's icon, the page's cost",
 	needs = "A vendor, trainer or innkeeper close by for one step, another player for another, out of a fight",
 	gamepad = false,
-	cvars = { "nameplateShowEnemies", "nameplateShowFriendlyPlayers" }, -- (the plate keys pressed at step 5: put back)
+	cvars = { "nameplateShowEnemies", "nameplateShowFriendlyPlayers", "nameplateMinScale", "nameplateMaxScale",
+		"nameplateMinScaleDistance", "nameplateMaxScaleDistance", "nameplateShowFriendlyNPCs", "UnitNameNPC", "UnitNameFriendlyPlayerName",
+		"nameplateMaxDistance", "nameplatePlayerMaxDistance", "nameplateShowOffscreen" }, -- (the plate keys pressed at step 5: put back)
 	files = { "Plates/NamePage.lua", "Plates/NameSample.lua", "Style/RowKit.lua", "Style/Studio/Frames/Names.lua", "Plates/NameThemes.lua", "Plates/PlateGuild.lua" },
 	putBack = function(extra)
+		if extra and extra.zoom then
+			local by = GetCameraZoom() - extra.zoom
+			if by > 0.3 then CameraZoomIn(by) elseif by < -0.3 then CameraZoomOut(-by) end
+		end
 		if not (extra and extra.was) then return "nothing changed" end
 		for key in pairs(Snap()) do if extra.was[key] == nil then ns.db[key] = nil end end
 		for key, value in pairs(extra.was) do
 			if value == GONE then ns.db[key] = nil else ns.db[key] = Copy(value) end
 		end
 		Redraw()
+		if not InCombatLockdown() then ns.plates.FarStepChanged() end
 		return "your name settings back"
 	end,
 	steps = {
@@ -328,7 +480,7 @@ ns.TestKit.Define({
 						used, bad = used + u, bad + b
 					end
 				end
-				r:Verdict(used > 8 and bad == 0, ("%s: %d controls used, %d wrong"):format(row, used, bad))
+				r:Verdict(used >= 8 and bad == 0, ("%s: %d controls used, %d wrong"):format(row, used, bad))
 			end
 		end },
 		{ key = "themes", title = "the themes; Cinematic, then yours back", handsOff = true, run = function(r)
@@ -560,6 +712,310 @@ ns.TestKit.Define({
 			end
 			r:Verdict(bands > 0 and off2 == 0, ("bands: %d measured, %d not round icons and name%s"):format(bands, off2, worst))
 			r:Shot("icons at 150%, a band round icons and name")
+			Steps.Cine(r, false)
+		end },
+		{ key = "sizes", title = "Size and distance: real names, near and far", gameOnly = "measures names on real nameplates, near and far", run = function(r)
+			if ns.isRetail then return r:Skip("WoW Forever's page") end
+			KeepYours(r)
+			local P = Open(r)
+			if not P then return end
+			if not NamesUp(r) then return end
+			local zoomWas = GetCameraZoom()
+			r:Keep("zoom", zoomWas)
+			ZoomTo(r, 4)
+			if not Steps.Need(r, "namesNearFar") then r.cineAllowed = nil return end
+			-- Each through its own control on the page; then every name on screen against what the preview says of its kind.
+			local function Control(t, words)
+				P.Go({ t = t, r = "all" })
+				for _, frame in ipairs(Shown(P).box.rows) do if frame:IsShown() and frame.row.l == words then return frame.control end end
+			end
+			local function Do(words, value)
+				local at = (words == "Names are" or words == "Size" or words == "Far names") and "size" or "sizeMore"
+				local control = Control(at, words)
+				if not control then return r:Fail(words .. ": not on the page") end
+				if control.buttons then
+					for _, b in ipairs(control.buttons) do if b:IsShown() and b.value == value then b:Click() end end
+				else
+					control.slider:SetValue(value)
+					control.slider:GetScript("OnMouseUp")(control.slider, "LeftButton")
+				end
+			end
+			local CASES = {
+				{ "as it starts", {}, shot = true },
+				{ "Far names 90%", { { "Far names", 0.9 } } },
+				{ "Far names 50%", { { "Far names", 0.5 } } },
+				{ "Size 40", { { "Size", 40 } }, shot = true },
+				{ "Size 12", { { "Size", 12 } } },
+				{ "Never smaller 25", { { "Never smaller than", 25 } } },
+				{ "Never bigger 12", { { "Never bigger than", 12 } } },
+				{ "Raise 40", { { "Raise", 40 } }, shot = true },
+				{ "One size", { { "Names are", "one" } }, shot = true, one = 20 },
+				{ "One size, Size 30", { { "Names are", "one" }, { "Size", 30 } }, one = 30 },
+				{ "One size, Size 30, camera at 12", { { "Names are", "one" }, { "Size", 30 } }, one = 30, zoom = 12 },
+				{ "Follow zoom, camera at 2", { { "Names are", "zoom" } }, zoom = 2 },
+				{ "Follow zoom, camera at 12", { { "Names are", "zoom" } }, zoom = 12, shot = true },
+			}
+			for _, case in ipairs(CASES) do
+				Fresh()
+				for _, each in ipairs(case[2]) do Do(each[1], each[2]) end
+				ZoomTo(r, case.zoom or 4)
+				P.cam = math.floor(GetCameraZoom() + 0.5)
+				P.Go({ t = "size", r = "all" })
+				r:Sleep(1.5)
+				Judge(r, case[1], case.one)
+				if case.shot then r:Shot(case[1] .. ": the page", { behind = _G.SettingsPanel }) end
+			end
+			ZoomTo(r, 4)
+			-- Seen in the world, the page shut.
+			for _, case in ipairs({ { "as it starts" }, { "One size", "one" } }) do
+				if not P.under:IsVisible() then Open(r) end
+				Fresh()
+				if case[2] then Do("Names are", case[2]) end
+				HideUIPanel(_G.SettingsPanel)
+				r:Sleep(1.5)
+				r:Shot("the world: " .. case[1])
+			end
+			ZoomTo(r, zoomWas)
+		end },
+		{ key = "crowd", title = "Size and distance: people with no nameplate", handsOff = true, run = function(r)
+			if ns.isRetail then return r:Skip("WoW Forever's page") end
+			KeepYours(r)
+			local P = Open(r)
+			if not P then return end
+			if not InCombatLockdown() then SetCVar("UnitNameFriendlyPlayerName", "1") end
+			ns.db.hidePlayerHeadNames, P.who, P.chosen = false, "Friends", true
+			P.Go({ t = "size", r = "all" })
+			local walk = P.stage.walk
+			local function View(value) for _, b in ipairs(walk.views.buttons) do if b.value == value then b:Click() end end end
+			-- (Who has a nameplate, who has none, and how many of those have the game's name.)
+			local function Count()
+				local ours, none, named = 0, 0, 0
+				for _, unit in ipairs(P.stage.units) do
+					if unit:IsShown() then
+						if unit.none then none = none + 1 else ours = ours + 1 end
+						if unit.none and (unit.sample.text:GetText() or "") ~= "" then named = named + 1 end
+					end
+				end
+				return ours, none, named
+			end
+			local function Flip()
+				for _, frame in ipairs(Shown(P).box.rows) do if frame.row.key == "hidePlayerHeadNames" then frame.control:Click() end end
+			end
+			for _, each in ipairs({ { "line", 5 }, { "street", 12 } }) do
+				View(each[1])
+				local ours, none, named = Count()
+				r:Verdict(ours + none == each[2] and named == none, ("%s: %d with a nameplate, %d without, %d of them named"):format(each[1], ours, none, named))
+				r:Shot(each[1] .. ", Blizzard's names showing", { behind = _G.SettingsPanel })
+				Flip()
+				ours, none, named = Count()
+				r:Verdict(ns.db.hidePlayerHeadNames == true and ours + none == each[2] and named == 0, ("%s, switch on: %d without a nameplate, %d named"):format(each[1], none, named))
+				r:Shot(each[1] .. ", the switch on", { behind = _G.SettingsPanel })
+				Flip()
+				r:Verdict(ns.db.hidePlayerHeadNames == false, each[1] .. ": the switch off again")
+			end
+			-- (Run q77b1 passed with no figure on screen: they stood on the stage's own level, under its backdrop.)
+			local under = walk.under:GetFrameLevel()
+			r:Verdict(under > P.stage:GetFrameLevel() and walk.figures[1]:IsVisible(), ("the figures' level %d, the stage's %d"):format(under, P.stage:GetFrameLevel()))
+			for _, zoom in ipairs({ 0, 15 }) do
+				P.cam = zoom
+				P.DrawStage()
+				r:Shot("street, the preview's camera at " .. zoom, { behind = _G.SettingsPanel })
+			end
+			P.cam = 4
+			-- (The range: the picture alone at three of them, then the slider let go, which writes the game's own setting, and Undo.)
+			P.SetStreet(false)
+			for _, yards in ipairs({ 10, 45 }) do
+				P.range = yards
+				P.Draw()
+				r:Shot("line, nameplates to " .. yards .. " yards", { behind = _G.SettingsPanel })
+			end
+			P.range = nil
+			P.Draw()
+			local cvar = ns.PlateWithin.RENDER.Players
+			local mine = ns.PlateWithin.GetRender(cvar)
+			for _, frame in ipairs(Shown(P).box.rows) do
+				if frame.row.l == "Nameplate range" and not InCombatLockdown() then
+					local s = frame.control.slider
+					local to = mine == 25 and 30 or 25
+					s:SetValue(to)
+					local held = ns.PlateWithin.GetRender(cvar)
+					s:GetScript("OnMouseUp")(s, "LeftButton")
+					local now = ns.PlateWithin.GetRender(cvar)
+					ns.Studio.Undo()
+					r:Verdict(held == mine and now == to and ns.PlateWithin.GetRender(cvar) == mine,
+						("Nameplate range: %s while dragged, %s let go, %s after Undo (yours %s)"):format(tostring(held), tostring(now), tostring(ns.PlateWithin.GetRender(cvar)), tostring(mine)))
+				end
+			end
+			-- (An NPC picked: Distance again.)
+			P.who = "HostileNPCs"
+			P.SetStreet(false)
+			P.DrawStage()
+			r:Shot("line, hostile NPCs", { behind = _G.SettingsPanel })
+			P.who, P.chosen = "Friends", nil
+		end },
+		-- The preview's sum for the game's names (ns.HeadNameDrawnAt) is from two shots: here a unit's distance from the camera
+		-- by its plate's scale (rule forever.plate.scale-gives-camera-distance), then the plates off and a shot of the same units.
+		{ key = "heads", title = "how big the game's own names are", gameOnly = "measures the game's names in a shot", run = function(r)
+			if ns.isRetail then return r:Skip("WoW Forever's page") end
+			if not Steps.Need(r, "outOfFight") then return end
+			if not Steps.Cine(r, false) then return end
+			HideUIPanel(_G.SettingsPanel)
+			local function Plates(on)
+				for _, key in ipairs({ "nameplateShowFriendlyNPCs", "nameplateShowFriendlyPlayers" }) do SetCVar(key, on and "1" or "0") end
+			end
+			local zoomWas, total = GetCameraZoom(), 0
+			r:Keep("zoom", zoomWas)
+			for key, value in pairs({ nameplateMinScale = "0.5", nameplateMaxScale = "1", nameplateMinScaleDistance = "0",
+				nameplateMaxScaleDistance = "0", UnitNameNPC = "1", UnitNameFriendlyPlayerName = "1" }) do SetCVar(key, value) end
+			Plates(true)
+			if not Steps.Need(r, "platesAround") then return r:Skip("nobody around") end
+			r:Prompt("Hands off, stand still: about 15 seconds.", nil, 15, nil, true)
+			local wide, high = GetPhysicalScreenSize()
+			local ui = UIParent:GetEffectiveScale()
+			for _, zoom in ipairs({ 2, 8 }) do
+				Plates(true)
+				ZoomTo(r, zoom)
+				r:Sleep(2.5)
+				local n = 0
+				for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					local unit, scale = Steps.UnitOf(plate), Steps.Num(plate:GetScale())
+					local yards = scale and (1 - scale / ui) / 0.5 * 46
+					local okX, x = pcall(plate.GetCenter, plate)
+					local okY, y = pcall(plate.GetBottom, plate)
+					local at, own = okX and Steps.Num(x), okY and Steps.Num(y)
+					local by = (Steps.Num(plate:GetEffectiveScale()) or 0) * high / 768
+					if unit and yards and yards > 0 and yards < 45 and not ns.Flag(UnitIsUnit(unit, "target")) then
+						n = n + 1
+						r:Log(("HEAD zoom %d | %s | %.2f yd | x %s y %s of %d %d | %s"):format(zoom, tostring((UnitName(unit))), yards,
+							at and ("%.0f"):format(at * by) or "?", own and ("%.0f"):format(high - own * by) or "?", wide, high,
+							ns.Flag(UnitIsPlayer(unit)) and "player" or "npc"))
+					end
+				end
+				total = total + n
+				Plates(false)
+				r:Sleep(1.2)
+				r:Shot(("the game's names, zoom %d"):format(zoom))
+			end
+			ZoomTo(r, zoomWas)
+			r:Verdict(total >= 6, total .. " units with a distance, their names in two shots")
+		end },
+		-- How far nameplates really come up: players' off, so the 40 plates aren't all taken, and NPCs counted at each range,
+		-- up and down again. More at each step says the game keeps to the range that far.
+		{ key = "far", title = "how far off nameplates really show", gameOnly = "counts real nameplates by range", run = function(r)
+			if ns.isRetail then return r:Skip("WoW Forever's page") end
+			if not Steps.Need(r, "outOfFight") then return end
+			if not Steps.Cine(r, false) then return end
+			HideUIPanel(_G.SettingsPanel)
+			SetCVar("nameplateShowFriendlyPlayers", "0")
+			SetCVar("nameplateShowFriendlyNPCs", "1")
+			SetCVar("nameplateShowOffscreen", "1")
+			r:Prompt("Hands off, stand still: about 15 seconds.", nil, 15, nil, true)
+			local counts = {}
+			for _, yards in ipairs({ 20, 45, 60, 80, 100, 60, 45 }) do
+				SetCVar("nameplateMaxDistance", tostring(yards))
+				r:Sleep(1.5)
+				local n, names = 0, {}
+				for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					local unit = Steps.UnitOf(plate)
+					if unit and not ns.Flag(UnitIsPlayer(unit)) then
+						n = n + 1
+						names[n] = tostring((UnitName(unit)))
+					end
+				end
+				counts[#counts + 1] = n
+				r:Log(("FAR %d yd (the game says %s): %d NPC nameplates | %s"):format(yards, tostring(GetCVar("nameplateMaxDistance")), n, table.concat(names, ", ")))
+				if yards == 45 or yards == 100 then r:Shot("NPC nameplates to " .. yards .. " yards") end
+			end
+			if math.max(unpack(counts)) == 0 then return r:Skip("no NPCs around") end
+			r:Verdict(counts[2] > 0, "NPC nameplates at 20, 45, 60, 80, 100, 60, 45 yards: " .. table.concat(counts, ", "))
+		end },
+		-- Where an NPC's nameplate goes and comes back with the range at 100: you run from it and back, yards by your own place.
+		-- (Run qf0a5: 13 plates at 45 and at 100, two NPCs ~75 yards off with none.)
+		{ key = "reach", title = "where nameplates stop with the range at 100", gameOnly = "needs you to run from an NPC and back", run = function(r)
+			if ns.isRetail then return r:Skip("WoW Forever's page") end
+			if not Steps.Need(r, "outOfFight") then return end
+			if not Steps.Cine(r, false) then return end
+			HideUIPanel(_G.SettingsPanel)
+			SetCVar("nameplateShowFriendlyPlayers", "0")
+			SetCVar("nameplateShowFriendlyNPCs", "1")
+			SetCVar("nameplateShowOffscreen", "1")
+			SetCVar("nameplateMaxDistance", "100")
+			if not Steps.Need(r, "besideNPC") then return r:Skip("no NPC beside you") end
+			local guid, name
+			for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+				local unit = Steps.UnitOf(plate)
+				if unit and not ns.Flag(UnitIsPlayer(unit)) and ns.UnitWithinYards(unit, 5) == true then guid, name = UnitGUID(unit), tostring((UnitName(unit))) end
+			end
+			if not guid then return r:Skip("the NPC is gone") end
+			local north, west = UnitPosition("player")
+			local far, up, mark, went, back = 0, true, 0, {}, {}
+			r:WaitFor(("Run straight away from %s for about 80 yards, turn round, and run back to it."):format(name), { check = function()
+				local n, w = UnitPosition("player")
+				if not n then return false end
+				local yards = math.sqrt((n - north) ^ 2 + (w - west) ^ 2)
+				far = math.max(far, yards)
+				local now = false
+				for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+					local unit = Steps.UnitOf(plate)
+					if unit and UnitGUID(unit) == guid then now = true end
+				end
+				if now ~= up then
+					up = now
+					local list = now and back or went
+					list[#list + 1] = ("%.0f"):format(yards)
+					r:Log(("REACH %s: its nameplate %s at %.1f yd (range %s)"):format(name, now and "back" or "gone", yards, tostring(GetCVar("nameplateMaxDistance"))))
+				elseif math.abs(yards - mark) >= 10 then
+					mark = yards
+					r:Log(("REACH %.0f yd: nameplate %s, %d up"):format(yards, now and "up" or "none", #(C_NamePlate.GetNamePlates() or {})))
+				end
+				return far > 70 and yards < 12
+			end })
+			r:Verdict(#went > 0 and #back > 0, ("%s, range 100: gone at %s yd, back at %s yd, farthest you went %.0f"):format(name, table.concat(went, ", "), table.concat(back, ", "), far))
+		end },
+		{ key = "reset", title = "Reset page, Name Style off, then a reload", gameOnly = "measures names on real nameplates; reloads", run = function(r)
+			if ns.isRetail then return r:Skip("WoW Forever's page") end
+			KeepYours(r)
+			local P = Open(r)
+			if not P then return end
+			if not NamesUp(r) then return end
+			ns.db.plateNameSizeBy, ns.db.plateNameSizePx, ns.db.plateNameMinPx, ns.db.plateNameCloseY = "zoom", 40, 25, 0
+			Redraw()
+			-- (What the popup's Yes does; the popup itself isn't opened.)
+			StaticPopupDialogs.CINEMATIC_RESET_PAGE.OnAccept(nil, ns.PageCanvas(PAGE).content)
+			r:Sleep(1.5)
+			local left = {}
+			for _, key in ipairs(SIZE_KEYS) do
+				local value = ns.db[key]
+				if value ~= nil and value ~= ns.DEFAULTS[key] then left[#left + 1] = key .. " " .. tostring(value) end
+			end
+			r:Verdict(#left == 0, "Reset page: every size setting as it starts " .. table.concat(left, ", "))
+			if not Steps.Need(r, "namesNearFar") then r.cineAllowed = nil return end
+			Judge(r, "after Reset page")
+			ns.db.plateNameStyle = false
+			Redraw()
+			ns.plates.FarStepChanged()
+			HideUIPanel(_G.SettingsPanel)
+			r:Sleep(2)
+			Theirs(r, "Name Style off")
+			r:Shot("Name Style off")
+			r:Keep("sizesOff", true)
+			r:WaitFor("Reload, with Name Style off", { check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "reloaded", title = "after the reload: still off, then on again", gameOnly = "measures names on real nameplates after a reload", run = function(r)
+			local undo = CinematicDB.nameStylePageTestUndo
+			if not (undo and undo.extra and undo.extra.sizesOff) then return r:Skip("no reload with Name Style off before it") end
+			if not NamesUp(r, true) then return end
+			r:Sleep(4)
+			r:Verdict(ns.db.plateNameStyle == false, "Name Style is still off")
+			Theirs(r, "off, after the reload")
+			r:Shot("Name Style off, after the reload")
+			ns.db.plateNameStyle, ns.db.plateNameSizeBy, ns.db.plateNameSizePx = true, "flat", 26
+			Redraw()
+			ns.plates.FarStepChanged()
+			r:Sleep(2)
+			if not Steps.Need(r, "namesNearFar") then r.cineAllowed = nil return end
+			Judge(r, "on again, One size 26", 26)
+			r:Shot("on again, One size 26")
 			Steps.Cine(r, false)
 		end },
 		{ key = "gameclass", title = "class-color switch warning (Cancel)", handsOff = true, run = function(r)

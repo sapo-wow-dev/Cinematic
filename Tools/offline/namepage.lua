@@ -178,7 +178,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			for _, line in ipairs(log or {}) do done = done or line:find("DONE: ", 1, true) and line end
 			if done then break end
 			local run = ns.TestKit.Running and ns.TestKit.Running()
-			if run and run.waiting and run.step and (run.step.key == "live" or run.step.key == "icons") then run:SkipStep() end
+			if run and run.waiting and run.step and (run.step.key == "live" or run.step.key == "icons" or run.step.key == "sizes" or run.step.key == "heads" or run.step.key == "far" or run.step.key == "reach" or run.step.key:find("^reset") or run.step.key == "reloaded") then run:SkipStep() end
 		end
 		for _, line in ipairs(log or {}) do
 			if line:find("verdict", 1, true) or line:find("DONE", 1, true) or line:find("rror", 1, true) or line:find("put back", 1, true) then print("  | " .. line:sub(1, 260)) end
@@ -186,8 +186,9 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Check(done and done:find(" 0 fail", 1, true), each[1] .. " finishes, nothing failed", tostring(done))
 		if each[1]:find("namesize") then
 			local all = table.concat(log or {}, "\n")
-			for _, word in ipairs({ "PASS page: seven choices made (7)", "Far names 1: saved 1, our step 1", "Far names 0.9: saved 0.9, our step 0.9",
-				"Far names 0.8: saved 0.8, our step 0.8", "Far names 0.65: saved 0.65, our step 0.65", "Size by fixed saved", "Size by zoom saved" }) do
+			for _, word in ipairs({ "PASS page: seven choices made (7)", "Far names 0.9: saved 0.9, our step 0.9",
+				"Far names 0.8: saved 0.8, our step 0.8", "Far names 0.65: saved 0.65, our step 0.65", "Far names 0.5: saved 0.5, our step 0.5",
+				"Size by one saved", "Size by far saved", "Size by zoom saved" }) do
 				Check(all:find(word, 1, true), "namesize: " .. word)
 			end
 		end
@@ -391,6 +392,7 @@ if shot then
 				db = all[1].GetDB()
 				if theme == "yours" then db.nameTheme = "lantern" elseif theme == "cine" then db.nameTheme, db.nameServiceShow = "cinematic", "name" end
 				if not view then view = { t = t, r = r ~= "" and r or "all" } v = t ~= "home" and view or v end
+				if theme:find("^street") or theme == "line" then all[1].namePage.street, db.hidePlayerHeadNames, r = theme ~= "line", theme == "streethide", "" end
 				if r ~= "" then db["nameLook" .. r .. "SizePx"] = 26 end
 				if t == "icons" or theme == "icons" then
 					db.nameLookFriendsClassIcon, db.nameLookEnemiesClassIcon, db.nameLookGroupMembersRoleIcon = true, true, "all"

@@ -80,7 +80,16 @@ function ns.MakeNameSample(parent)
 	return sample
 end
 
--- Draws a sample of a row's name. opts (all may be left out): px (the size on screen in place of the row's), fit
+-- What a Size setting's number draws on this screen, of what it says: 1 on one 1440 pixels high, and in One size
+-- (Exact pixels) anywhere. Forever's other two draw names by the screen's height: 20 is 15 pixels on 1080.
+function ns.NamePxShown()
+	if ns.isRetail or ns.db.plateNameSizeBy == "flat" then return 1 end
+	local high = GetPhysicalScreenSize and tonumber((select(2, GetPhysicalScreenSize()))) or 0
+	return high > 0 and high / 1440 or 1
+end
+
+-- Draws a sample of a row's name. opts (all may be left out): px (the size on screen in place of the row's), bare (no
+-- line under it and no title's icon), name (in place of the sample's), fit
 -- (everything times it), always (a line under it even where the kind has none, to see its look), shown (a service
 -- NPC with its name hidden, nameServiceShow: its icon or title alone, drawn in the name's own text). Gives its
 -- width, its height, how far left of the name's middle its own middle is (an icon in front), and whether a line's
@@ -99,7 +108,8 @@ function ns.DrawNameSample(sample, row, opts)
 	local screenH = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize()) or 768
 	local perUnit = (sample.owner:GetEffectiveScale() or 1) * (tonumber(screenH) or 768) / 768
 	if perUnit <= 0 then perUnit = 1 end
-	local own = styled and tonumber((ns.NameLookValue(look, "SizePx"))) or ns.NAME_PX_BASE
+	local shown = ns.NamePxShown()
+	local own = (styled and tonumber((ns.NameLookValue(look, "SizePx"))) or ns.NAME_PX_BASE) * shown
 	local grow = opts.px and opts.px / own or 1
 	local unit = (opts.fit or 1) / perUnit -- (this frame's units for one pixel)
 	local namePx = own * grow
@@ -112,16 +122,16 @@ function ns.DrawNameSample(sample, row, opts)
 	local r, g, b = 1, 1, 1
 	if styled then r, g, b = ns.NameColorNow(look) end
 	text:SetTextColor(r, g, b)
-	text:SetText(L[info.name])
+	text:SetText(opts.name or L[info.name])
 	if rim then ns.SetTextRim(text, outline, Color("OutlineColor")) else ns.SetTextRim(text, nil) end
 	local width, height = text:GetStringWidth() or 0, namePx * unit
 
 	-- The line: an icon, a title or a guild.
-	local iconPx = info.icon and ns.ServiceIconPx and ns.ServiceIconPx() * unit * grow
+	local iconPx = not opts.bare and info.icon and ns.ServiceIconPx and ns.ServiceIconPx() * unit * grow
 	local icon, front
 	if info.title and iconPx then icon, front = ns.ServiceKindIcon(info.icon, math.max(1, math.floor(iconPx + 0.5))) end
 	local icons = info.title and ns.NameServiceIcons() -- (icons on, none for this kind: the name alone)
-	local under = not icons and (info.title and L[info.title] or info.player and not (info.foe and not opts.always) and L["Guild"]
+	local under = not opts.bare and not icons and (info.title and L[info.title] or info.player and not (info.foe and not opts.always) and L["Guild"]
 		or opts.always and L[info.foe and "Guild" or "Stable Master"]) or nil
 	local below
 	line:ClearAllPoints()
@@ -155,7 +165,7 @@ function ns.DrawNameSample(sample, row, opts)
 			shadow, shadowAlpha = lineLook.shadow, lineLook.shadowAlpha
 		end
 		if not styled then lineOutline, lineRim, shadow = 0, false, false end
-		local linePx = (styled and tonumber((ns.NameLookValue(look, "Line2Px"))) or ns.NAME_PX_BASE) * grow
+		local linePx = (styled and tonumber((ns.NameLookValue(look, "Line2Px"))) or ns.NAME_PX_BASE) * shown * grow
 		ns.SetPlateNameFont(line, object, lineFile, size, linePx * unit / size, ns.OutlinedFlags(flags, lineRim and 0 or lineOutline))
 		Shadow(line, shadow, shadowAlpha)
 		local color = styled and S("Line2Color") or "name"
@@ -233,7 +243,79 @@ function ns.WithNameTheme(key, fn, ...)
 	return a, b, c
 end
 
--- The size a name of px is drawn at (a whole pixel), by where the camera is and how far the unit: the plates' own
+-- A row's name as its plate draws it (Forever), with the camera so many yards behind you and its unit so many past
+-- you: its pixels, the limit that holds it ("min", "max" or nil), and how far up from its place it stands, in pixels.
+-- PlateParts' own Solve, on a name measured as the plates' are on this screen at this UI scale.
+local LETTERS = 17.5 -- (the plates' name font's height: 21 px per 1.0 of size at 0.64 on 1440, Tools/tests/name-sizing.md Q4)
+local plateName, traced, asked = {}, {}, {}
+function ns.NameDrawnAt(row, camera, yards)
+	local look = row == "Target" and "Target:HostileNPCs" or row
+	local high = GetPhysicalScreenSize and tonumber((select(2, GetPhysicalScreenSize()))) or 1440
+	local ui, t = UIParent:GetEffectiveScale(), plateName
+	local least, from = ns.NameLookValue(look, "MinPx")
+	t.rowMul = (tonumber((ns.NameLookValue(look, "SizePx"))) or ns.NAME_PX_BASE) / ns.NAME_PX_BASE
+	t.pxPer = LETTERS * t.rowMul * ui * high / 768
+	t.scaleRatio, t.px = 1, nil
+	t.minPx, t.minSoft, t.maxPx = tonumber(least) or 0, from == "game", tonumber((ns.NameLookValue(look, "MaxPx"))) or 0
+	asked.zoom, asked.out = camera, camera + yards > ns.plateSightNear.FAR_AT
+	local size, y, px = ns.PlateNameSolve(t, true, traced, asked)
+	local free = traced.sizeRatio * t.pxPer -- (before Min and Max)
+	local held = traced.maxHeld and free > t.maxPx + 0.5 and "max" or traced.minHeld and free < traced.minPx - 0.5 and "min" or nil
+	return px or math.max(1, math.floor(size * t.pxPer + 0.5)), held, y * ui * high / 768
+end
+
+-- The game's own name over a head, on someone with no nameplate: none of Name Style's settings reach it (Forever).
+-- Its size goes by the camera's distance alone (rule forever.headname.camera-distance): HEAD_NAME / yards pixels on a
+-- screen 1440 high, measured on names 3 to 30 yards off (Tools/tests/player-names-look.md, Q13).
+local HEAD_NAME = 325
+function ns.HeadNameDrawnAt(camera, yards)
+	local high = GetPhysicalScreenSize and tonumber((select(2, GetPhysicalScreenSize()))) or 1440
+	return math.max(1, math.floor(HEAD_NAME / math.max(1, camera + yards) * high / 1440 + 0.5))
+end
+-- Whether the game draws one for a row's kind in CineMode, by your own game settings (Effects.lua's ns.UpdateCVars:
+-- interactive NPCs' always off there, friendly players' with Hide Blizzard's player names on). The settings that name
+-- the kind; any one on is enough.
+local HEAD_CVARS = { Friends = { "UnitNameFriendlyPlayerName" }, Enemies = { "UnitNameEnemyPlayerName" },
+	HostileNPCs = { "UnitNameHostleNPC", "UnitNameNPC" }, NeutralNPCs = { "UnitNameNPC" } }
+HEAD_CVARS.GroupMembers, HEAD_CVARS.RecentAllies, HEAD_CVARS.Target = HEAD_CVARS.Friends, HEAD_CVARS.Friends, HEAD_CVARS.HostileNPCs
+HEAD_CVARS.FriendlyNPCs, HEAD_CVARS.ServiceNPCs = HEAD_CVARS.NeutralNPCs, HEAD_CVARS.NeutralNPCs
+function ns.HeadNameShown(row)
+	local cvars = HEAD_CVARS[row] or HEAD_CVARS.HostileNPCs
+	if cvars == HEAD_CVARS.Friends and ns.db.hidePlayerHeadNames and ns.PageOn("handleNames") and not ns.NameTabOff("Friends") then return false end
+	for _, cvar in ipairs(cvars) do
+		if tostring(ns.follow.Own(cvar)) == "1" then return true end
+	end
+	return false
+end
+-- (UnitSelectionColor's, which the game draws them in; a recent ally's its own light blue.)
+local HEAD_COLORS = { Friends = { 0.376, 0.376, 1 }, GroupMembers = { 0.667, 0.667, 1 }, RecentAllies = { 0.325, 0.788, 1 },
+	NeutralNPCs = { 1, 1, 0 }, FriendlyNPCs = { 0, 1, 0 }, ServiceNPCs = { 0, 1, 0 } }
+-- One drawn in a sample's place: name, px high on screen, fit (everything times it). Gives its width and height.
+function ns.DrawHeadName(sample, row, name, px, fit)
+	local text = sample.text
+	local object, file, size, flags = PlateFont()
+	size = (tonumber(size) or 0) > 0 and size or 12
+	local screenH = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize()) or 768
+	local perUnit = math.max(0.01, (sample.owner:GetEffectiveScale() or 1) * (tonumber(screenH) or 768) / 768)
+	local high = px * (fit or 1) / perUnit
+	ns.SetPlateNameFont(text, object, _G.UNIT_NAME_FONT or file, size, high / size, ns.OutlinedFlags(flags, 0))
+	Shadow(text, true)
+	text:SetAlpha(1)
+	local color = HEAD_COLORS[row]
+	if color then text:SetTextColor(color[1], color[2], color[3]) else text:SetTextColor(1, 0, 0) end
+	text:SetText(name)
+	ns.SetTextRim(text, nil)
+	sample.line:SetText("")
+	ns.SetTextRim(sample.line, nil)
+	sample.icons:SetText("")
+	for _, piece in ipairs({ sample.glow, sample.back, sample.glow2 or false }) do if piece then piece:Hide() end end
+	for _, edge in ipairs(sample.edges or {}) do edge:Hide() end
+	return text:GetStringWidth() or 0, high, 0
+end
+-- The name a row's sample has.
+function ns.NameSampleName(row) return L[(ns.HordeHere() and HORDE[row] or SAMPLES[row] or SAMPLES.all).name] end
+
+-- (Retail's page.) The size a name of px is drawn at (a whole pixel), by where the camera is and how far the unit: the plates' own
 -- working out (PlateParts' Solve), measured so that One size gives px. zoom 0 to 28; far: Far names' size.
 local measure, what = {}, {}
 function ns.NameSizeAt(px, zoom, far)

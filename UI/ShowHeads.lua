@@ -868,11 +868,11 @@ local function Build(P, page)
 			end
 			for _, each in ipairs(render) do
 				local cvar = each[1]
-				body:Slide(L["Render: %s"]:format(each[2]), { min = ns.PlateWithin.RENDER_MIN, max = ns.PlateWithin.RENDER_MAX, step = ns.PlateWithin.RENDER_STEP,
+				body:Slide(L["Nameplate range"] .. ": " .. each[2], { min = ns.PlateWithin.RENDER_MIN, max = ns.PlateWithin.RENDER_MAX, step = ns.PlateWithin.RENDER_STEP,
 					fmt = L["%d yd"], tip = L["How far away nameplates show, in yards."] .. " "
 						.. L["This is the game's own setting, for this character. Reset page puts yours back."],
-					label = L["Render distance"] .. ": " .. each[2],
-					get = function() return ns.PlateWithin.GetRender(cvar) or ns.PlateWithin.RENDER_MIN end,
+					label = L["Nameplate range"] .. ": " .. each[2],
+					get = function() return ns.PlateWithin.Reach(cvar) or ns.PlateWithin.RENDER_MIN end,
 					set = function(value)
 						if InCombatLockdown() then return FightNote() end
 						ns.PlateWithin.SetRender(cvar, value)
