@@ -1075,7 +1075,7 @@ end
 local function Creature(key, file, room)
 	return {
 		key = key, creature = true, art = { 15.54, -2.45, 228.54, 105.57 }, holes = "CreatureHoles", strip = { 21.27, 18.59, 136.94, 10.9 },
-		pictures = { { 300, "Creature" .. file .. "Small", "Small" }, { 0, "Creature" .. file .. "Tiny", "Tiny" } },
+		pictures = { { 300, "Creature" .. file .. "Small", "Small" }, { 0, "Creature" .. file .. "Tiny", "Tiny" } }, sd = "Creature" .. file .. "SD",
 		face = 28.67, faceAt = { 178, 49 }, health = { 21.85, 33.51, 122.78, 19.89 }, power = { 21.85, 54.93, 122.97, 10.13 },
 		name = { 84.7, 24.2, room }, level = { 203.1, 73.7 },
 	}

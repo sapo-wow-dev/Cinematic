@@ -1,6 +1,6 @@
 """The class looks' SD pictures, out of their HD ones in Textures: <name>SD.tga beside <name>.tga (Dev/ClassSet.lua, Theme Look).
 
-    python -I Media/make_class_sd.py [shaman]
+    python -I Media/make_class_sd.py [shaman] [creature]
 
 Each is brought down to DOTS dots a point of its size on screen, its light and dark put back, in STEPS steps of each color, then spread softly
 over a file of the smallest size: the game reads it straight, and it takes a quarter of the memory. The masks (Holes) are shared.
@@ -22,7 +22,7 @@ SETS = dict(
         Frame=(232.46, 138.29, (256, 128), (.246, .258, .072, .141)),
         Target=(224.64, 74.11, (256, 128)),
         Little=(136, 60, (128, 64)),
-        MapRing=(245.2, 247.1, (256, 256)), MapSquare=(254.3, 257.4, (256, 256)),
+        MapRing=(225.3, 226.5, (256, 256)), MapSquare=(227.1, 229.3, (256, 256)),
         ZonePanel=(183.1, 30.6, (256, 64)), CastBar=(230, 47.8, (256, 64)), BarEnd=(90.5, 99.8, (128, 128)),
         RockLeft=(25.79, 32.01, (256, 128)), RockRight=(25.79, 32.01, (256, 128)),
         LavaLeft=(28.59, 27.97, (256, 128)), LavaRight=(28.9, 27.66, (256, 128)),
@@ -30,11 +30,15 @@ SETS = dict(
         Gem1=(16.16, 16.78, (16, 16)), Gem2=(16.16, 16.78, (16, 16)), Gem3=(18.02, 18.02, (32, 32)), Gem4=(18.02, 18.02, (32, 32)),
         Gem5=(16.16, 21.44, (16, 32)),
         BoltRight0=(25.17, 17.09, (32, 16)), BoltRight1=(26.11, 18.96, (32, 32)), BoltRight2=(27.35, 28.59, (32, 32)),
-        BoltRight3=(25.17, 21.13, (32, 32)), BoltLeft3=(18.65, 24.86, (32, 32)), BoltLeft4=(27.35, 18.65, (32, 32))))
+        BoltRight3=(25.17, 21.13, (32, 32)), BoltLeft3=(18.65, 24.86, (32, 32)), BoltLeft4=(27.35, 18.65, (32, 32))),
+    # (No class's: they go with whichever is on. The face: the dragon's head.)
+    Creature=dict(
+        Normal=(228.54, 105.57, (256, 128)), Little=(136, 60, (128, 64)),
+        **{rank: (228.54, 105.57, (256, 128), (.585, .16, .085, .17)) for rank in ('Rare', 'RareElite', 'Elite')}))
 SHEETS = ('RockLeft', 'RockRight', 'LavaLeft', 'LavaRight')
 SOFT = ('Lava',)            # (laid over the art, ending softly in it: its edge isn't made hard)
 GLOWS = ('Gem', 'Bolt')     # (light added over the art: only coarser)
-FROM = dict(Target='TargetSmall')
+FROM = dict(Target='TargetSmall', Normal='NormalSmall', Rare='RareSmall', RareElite='RareEliteSmall', Elite='EliteSmall')
 
 
 def sized(a, w, h, how):

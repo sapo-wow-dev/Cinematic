@@ -102,6 +102,11 @@ ignore:
   - Textures/CreatureRareSmall.tga
   - Textures/CreatureRareTiny.tga
   - Textures/CreatureStrip.tga
+  - Textures/CreatureNormalSD.tga
+  - Textures/CreatureRareSD.tga
+  - Textures/CreatureRareEliteSD.tga
+  - Textures/CreatureEliteSD.tga
+  - Textures/CreatureLittleSD.tga
   - Textures/DeathKnightBarEnd.tga
   - Textures/DeathKnightCastBar.tga
   - Textures/DeathKnightMapRing.tga

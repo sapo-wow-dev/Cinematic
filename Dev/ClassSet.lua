@@ -61,9 +61,10 @@ end
 function Set.ClassOf(theme) return KNOWN[theme] and theme or Set.Yours() end
 function Set.NameOf(theme) return KNOWN[theme] and ns.L[NAMES[theme]] or ns.L["Auto"] end
 function Set.On() return Get("styleClassOn") == true and ns.StyleOn(nil) end
--- Theme Look: SD, the coarse pictures, for a class that has them (the others stay HD). Auto as Menu look's: with Forever's Character Models on
+-- Theme Look: SD, the coarse pictures, while the class picked has them (else all stay HD, the creatures' frames too). Auto as Menu look's: with Forever's Character Models on
 -- Standard Definition. (That setting comes a moment after login: HD till then, SETTINGS_LOADED below.)
 function Set.SD()
+	if not Set.HasSD(Set.ClassOf(Get("styleClassTheme"))) then return false end
 	local look = Get("styleClassLook")
 	if look == "HD" or look == "SD" then return look == "SD" end
 	return not ns.isRetail and ns.StandardModels() == true

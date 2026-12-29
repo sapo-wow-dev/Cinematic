@@ -1577,6 +1577,11 @@ do
 		end
 		Is("player", ART_ .. tostring(own.picture))
 		Is("target", ART_ .. tostring(Targets.State("target").picture))
+		for _, rank in ipairs({ "rare", "rareelite", "elite", "worldboss" }) do
+			Targets.Pretend(rank, "foe")
+			Is(rank, ART_ .. tostring(Targets.State("target").picture))
+		end
+		Targets.Pretend(nil)
 		Is("pet", ART_ .. tostring(Targets.State("pet").picture))
 		Is("party", ART_ .. tostring(Targets.State(member).picture))
 		if want then for _, flame in ipairs(own.flames) do Is(flame.file, ART_ .. flame.file .. "SD") end end
@@ -1593,6 +1598,13 @@ do
 	db.styleClassLook = "SD"
 	ns.ApplyClassSet()
 	Coarse(true, "Theme Look, SD")
+	db.styleClassTheme = "druid"
+	ns.ApplyClassSet()
+	Targets.Pretend("elite", "foe")
+	Check(not ns.ClassSD() and not Targets.State("target").picture:find("SD$"), "Theme Look on SD, a class with none: the creatures stay HD beside it")
+	Targets.Pretend(nil)
+	db.styleClassTheme = "shaman"
+	ns.ApplyClassSet()
 	db.styleClassLook = "HD"
 	ns.StandardModels = function() return true end
 	ns.ApplyClassSet()

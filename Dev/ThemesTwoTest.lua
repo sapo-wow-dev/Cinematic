@@ -856,7 +856,7 @@ local function SquareMap(r)
 	local letter, icon = mail.MailFrame:IsShown(), mail.MailFrame.MailIcon:IsShown()
 	mail.MailFrame:Show() -- (as with mail waiting; back at the end)
 	mail.MailFrame.MailIcon:Show()
-	for _, key in ipairs(r:Proven("q4bb4 (2026-12-29): all 13 square frames sit on the map's edge") and { "monk", "warrior" } or KITS) do
+	for _, key in ipairs(r:Proven("q4bb4 (2026-12-29): all 13 square frames sit on the map's edge") and { "shaman" } or KITS) do
 		local began = debugprofilestop()
 		Wear(key)
 		slow = math.max(slow, debugprofilestop() - began)
@@ -1623,6 +1623,16 @@ local function ThemeLook(r)
 			r:Sleep(0.4)
 			r:Shot("the whole screen, " .. look)
 			bar:Hide()
+			local wrong = {}
+			for _, rank in ipairs({ "rare", "rareelite", "elite" }) do
+				Targets.Pretend(rank, "foe")
+				r:Sleep(0.1)
+				local f = Targets.State("target")
+				if not (f and f:IsVisible() and f.art:GetTexture() and f.look.key == rank and (f.picture:find("SD$") ~= nil) == want) then wrong[#wrong + 1] = rank .. "=" .. tostring(f and f.picture) end
+				r:Shot(("%s, %s"):format(rank, look), { behind = _G.TargetFrame, pad = 60 })
+			end
+			Targets.Pretend("SHAMAN")
+			r:Verdict(#wrong == 0, look .. ": the dragons on your target " .. table.concat(wrong, ", "))
 			pcall(ns.OpenOptions, "Style General")
 			r:Sleep(0.6)
 			if P.view ~= "class" then P.Go("class") end
@@ -2129,7 +2139,7 @@ ns.TestKit.Define({
 		{ key = "monkmoves", gameOnly = "the stand-in plays no animations", title = "the Monk's mist, feathers and tassels", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "monk", ns.ThemesTwoMonk, { 4.4, 6.5 }) end },
 		{ key = "demonhuntermoves", gameOnly = "the stand-in plays no animations", title = "the Demon Hunter's fire and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "demonhunter", ns.ThemesTwoDemonHunter, { 2.1, 2.9 }) end },
 		{ key = "sets", gameOnly = "needs the game's own frames and its settings window", title = "the Style page's Class and Basic sets", run = Sets },
-		{ key = "themelook", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Shaman in HD, SD and Auto", run = ThemeLook },
+		{ key = "themelook", proven = "qe627, q59b5 (2026-12-29): the whole set and the dragons in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Shaman in HD, SD and Auto", run = ThemeLook },
 		{ key = "warrior", title = "Warrior on your player frame", proven = "qb5f2 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "warrior", ns.ThemesTwoWarrior)
 			AtTheTop(r, ns.ThemesTwoWarrior)
@@ -2140,7 +2150,7 @@ ns.TestKit.Define({
 		{ key = "mobs", proven = "qc92c, qae1e (2026-12-29): your look on a normal creature, four name colors, the dark behind them", gameOnly = "needs the game's own target frame and a real creature", title = "a normal creature on your target wears your look", run = Mobs },
 		{ key = "longnames", proven = "qf684, q024a (2026-12-29): whole and readable on all 13", gameOnly = "needs the game's own target frame and its font", title = "a long name on your target, all 13", run = LongNames },
 		{ key = "rogueknife", proven = "q3d77 (2026-12-29): against the frame, a long name, bars and buffs clear", gameOnly = "needs the game's own target frame", title = "the Rogue's knife against its target frame", run = RogueKnife },
-		{ key = "squaremap", proven = "q4bb4, qa206 (2026-12-29): all 13, the count and mail clear of it, your border color kept, None", gameOnly = "needs the game's own minimap", title = "the square map's frame, all 13", run = SquareMap },
+		{ key = "squaremap", proven = "q4bb4, qa206, q59b5 (2026-12-29): all 13 and the Shaman's thinner one, the count and mail clear of it, your border color kept, None", gameOnly = "needs the game's own minimap", title = "the square map's frame, all 13", run = SquareMap },
 		{ key = "healcoming", proven = "qa206 (2026-12-29): on you and your target, cut at the bar's end, gone when it lands", gameOnly = "needs a real heal", title = "the heal on its way, on your health bar", run = HealComing },
 		{ key = "iconsself", proven = "q8cff (2026-12-29): the class icon at once and back, on yours, the stand-in in your look and the plain one, and the page", gameOnly = "the tryout has no portrait options, no class icons and no click (played whole in Tools/offline/themestwo.lua)", title = "the game's portrait options, and selecting yourself with Keep the shoulder", run = IconsAndSelf },
 		{ key = "barend", gameOnly = "needs the game's own bar 1", title = "the new ends of bar 1", run = BarEnd },

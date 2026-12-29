@@ -228,6 +228,30 @@ KEEP = dict(warrior=[(180, 9), (90, 9)], shaman=[(180, 12), (90, 10)], mage=[(18
 CORNER = dict(warrior={325: 315, 215: 225})
 
 
+# A ring drawn thinner (the user, 2026-12-29: "make the minimap art thinner", 25 points beside the game's 10): how thick, in points; where its plain
+# ring begins and ends as painted; its ornaments (degrees from the top, clockwise: middle, half as wide): they get smaller by as much both ways, so a
+# round one stays round, and the plain stone between them is drawn out. The new ring begins at INNER, over the map's edge.
+THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 10), (38, 7), (206, 5)]))
+INNER = 96.5
+
+
+def thin(key, a, cx, cy):
+    """-> the ring drawn thinner, and its middle."""
+    if key not in THIN:
+        return a, cx, cy
+    thick, low, high, ornaments = THIN[key]
+    f, n = thick / (high - low), 900
+    v, u = np.mgrid[:n, :n] - n / 2.
+    d, turn = np.hypot(u, v) * RING, np.degrees(np.arctan2(u, -v)) % 360
+    knots = sorted((at + s * half * f, at + s * half) for at, half in ornaments for s in (-1, 1))
+    to, was = [k for k, _ in knots], [w for _, w in knots]
+    turn = np.radians(np.interp(turn, [to[-1] - 360] + to + [to[0] + 360], [was[-1] - 360] + was + [was[0] + 360]))
+    r = (low + (d - INNER) / f) / RING
+    out = np.dstack([nd.map_coordinates(a[..., i], [cy - r * np.cos(turn), cx + r * np.sin(turn)], order=1) for i in range(4)])
+    out[r * RING < low - 14] = 0
+    return out, n / 2, n / 2
+
+
 def square(key, a, cx, cy):
     v, u = np.mgrid[:a.shape[0], :a.shape[1]]
     d, solid = np.hypot(u - cx, v - cy), a[..., 3] > .5
@@ -385,15 +409,16 @@ def make(key):
     row = []
 
     a, (mx, my) = r['map'], r.get('mapat', (1160, 312))
+    a, cx, cy = thin(key, a, MAPMID[0] - mx, MAPMID[1] - my)
     b = tight(a)
     A.tga(straight(a), (512, 512), title + 'MapRing', b, 30)
-    flat, fb, said = square(key, a, MAPMID[0] - mx, MAPMID[1] - my)
+    flat, fb, said = square(key, a, cx, cy)
     A.tga(straight(flat), (512, 512), title + 'MapSquare', fb, 30)
     v, u = np.mgrid[:a.shape[0], :a.shape[1]]
-    d = np.hypot(u + mx - MAPMID[0], v + my - MAPMID[1])
+    d = np.hypot(u - cx, v - cy)
     solid = a[..., 3] > .5
     inside = [(solid & (abs(d - n) < 1)).sum() / max((abs(d - n) < 1).sum(), 1) for n in range(280, 345)]
-    row.append('ring = { %.1f, %.1f, %.1f, %.1f }' % ((b[0] + mx - MAPMID[0]) * RING, (my + b[1] - MAPMID[1]) * RING, (b[2] - b[0]) * RING, (b[3] - b[1]) * RING))
+    row.append('ring = { %.1f, %.1f, %.1f, %.1f }' % ((b[0] - cx) * RING, (b[1] - cy) * RING, (b[2] - b[0]) * RING, (b[3] - b[1]) * RING))
     row.append(said)
     hole = next((280 + i for i, n in enumerate(inside) if n > .5), 0) * RING
 

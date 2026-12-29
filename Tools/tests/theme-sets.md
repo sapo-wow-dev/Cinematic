@@ -20,6 +20,8 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | Q11 | Auto on Forever: as Character Models says, known only after login (SETTINGS_LOADED)? | forever | HD on High Definition: YES. On Standard: offline YES | qdc65 |
 | Q12 | The Shaman's shoulders (the user, 2026-12-29: "shoulders arent animated"): lava that sinks to an ember and glows bottom to top every 4 s, rocks three times as far (6 pixels): as the approved preview, on your real frame, in HD and SD, no edge round the lava's picture? | forever | YES at every held moment, HD and SD, no edge; how it feels in play is the user's | qe627 shots |
 | Q13 | The empty part of the health and power bars see-through as the game's (the user, 2026-12-29; measured on their picture: black at half), the numbers readable on it, nothing of the game's own frame showing behind? | forever | YES on yours: the ground shows through, the numbers read, nothing behind | qe627 shots |
+| Q14 | The Shaman's map ring at 14 points (the user, 2026-12-29: "make the minimap art thinner"; it was 25, the game's is about 10), round and square: on the map's edge, nothing of the game's ring showing, clear of the zone's panel, the dial and the count? | forever | YES: round in HD and SD, square in HD (square SD: the picture looked at, not in game) | q59b5 shots |
+| Q15 | Rare, rare elite and elite frames in SD with an SD class, HD beside one that has none? | forever | YES: SD beside the SD Shaman; HD beside a class with none: offline YES | q59b5 shots |
 
 ## Runs
 | Run | Date | What | Result | Not covered |
@@ -27,6 +29,7 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | 1 | 2026-12-29 | themestwo sets, forever (q23df, level 45 druid, 3440x1440) | 20 pass, 0 fail, errors +0, all 11 shots looked at. Four faults only the shots showed, fixed: Minimap "My own" as the page opened (it read what the look last found), Jaina with no face (an icon Forever hasn't), Hogger staying in the picture, bar 1's left end on Varian | The fixes in game; Q7, Q8 |
 | 2 | 2026-12-29 | themestwo themelook, forever (qdc65, level 25 shaman, 3440x1440) | 9 pass, 0 fail, errors +0, all 4 shots looked at. The shots showed the row's name cut, which no check read: fixed, and the test reads it now | The fix in game; Auto on Standard Definition; a real pet and party in SD |
 | 3 | 2026-12-29 | themestwo shamanmoves themelook, forever (qe627, level 7 warrior, 3440x1440) | 19 pass, 0 fail, errors +0, all 9 shots looked at: Q9, Q12, Q13 | A real fight, Retail, Auto on Standard Definition, a real pet and party |
+| 4 | 2026-12-29 | themestwo themelook squaremap, forever (q59b5, level 7 warrior, 3440x1440) | 24 pass, 0 fail, errors +0, all 16 shots looked at: Q14, Q15 | A real rare or elite (the dragons were put on yourself), square in SD, Retail |
 
 ## Reevaluation before run 37
 - Broke: the first motion was judged in an enlarged preview: its rocks rose 10 pixels of the painting, under 2 on the screen, and the shoulders had no motion of their own. No run measured how far a piece goes on the screen.
