@@ -50,7 +50,8 @@ ignore:
   - Textures/WarriorFireRightSmall.tga
   - Textures/WarriorFireRightTiny.tga
   - Textures/WarriorSpark.tga
-  - Textures/WarriorFill.tga
+  - Textures/ClassHealthFill.tga
+  - Textures/ClassPowerFill.tga
   - Textures/WarlockFrame.tga
   - Textures/WarlockFrameSmall.tga
   - Textures/WarlockFrameTiny.tga
@@ -89,6 +90,45 @@ ignore:
   - Textures/HunterEyes.tga
   - Textures/HunterEyesSmall.tga
   - Textures/HunterEyesTiny.tga
+  - Textures/DeathKnightTargetHoles.tga
+  - Textures/DeathKnightTargetSmall.tga
+  - Textures/DeathKnightTargetTiny.tga
+  - Textures/DemonHunterTargetHoles.tga
+  - Textures/DemonHunterTargetSmall.tga
+  - Textures/DemonHunterTargetTiny.tga
+  - Textures/DruidTargetHoles.tga
+  - Textures/DruidTargetSmall.tga
+  - Textures/DruidTargetTiny.tga
+  - Textures/EvokerTargetHoles.tga
+  - Textures/EvokerTargetSmall.tga
+  - Textures/EvokerTargetTiny.tga
+  - Textures/HunterTargetHoles.tga
+  - Textures/HunterTargetSmall.tga
+  - Textures/HunterTargetTiny.tga
+  - Textures/MageTargetHoles.tga
+  - Textures/MageTargetSmall.tga
+  - Textures/MageTargetTiny.tga
+  - Textures/MonkTargetHoles.tga
+  - Textures/MonkTargetSmall.tga
+  - Textures/MonkTargetTiny.tga
+  - Textures/PaladinTargetHoles.tga
+  - Textures/PaladinTargetSmall.tga
+  - Textures/PaladinTargetTiny.tga
+  - Textures/PriestTargetHoles.tga
+  - Textures/PriestTargetSmall.tga
+  - Textures/PriestTargetTiny.tga
+  - Textures/RogueTargetHoles.tga
+  - Textures/RogueTargetSmall.tga
+  - Textures/RogueTargetTiny.tga
+  - Textures/ShamanTargetHoles.tga
+  - Textures/ShamanTargetSmall.tga
+  - Textures/ShamanTargetTiny.tga
+  - Textures/WarlockTargetHoles.tga
+  - Textures/WarlockTargetSmall.tga
+  - Textures/WarlockTargetTiny.tga
+  - Textures/WarriorTargetHoles.tga
+  - Textures/WarriorTargetSmall.tga
+  - Textures/WarriorTargetTiny.tga
   - Textures/DemonHunterEyes.tga
   - Textures/DemonHunterEyesSmall.tga
   - Textures/DemonHunterEyesTiny.tga

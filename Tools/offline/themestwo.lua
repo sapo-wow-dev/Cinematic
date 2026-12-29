@@ -155,6 +155,7 @@ UnitIsConnected = function() return world.online end
 UnitLevel = function() return world.level end
 UnitClassification = function() return world.rank end
 UnitCanAttack = function() return true end
+UnitIsPlayer = function() return world.player or false end -- (a creature, till the targets' part below)
 
 -- (The stand-in's catch-all answers any name, and its lists never end: the panels' frames aren't here till made below.)
 for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "BagsBar", "MicroMenu", "MinimapCluster",
@@ -343,7 +344,7 @@ Check(ns.GetDB().styleTheme == was, "the live theme is untouched")
 
 -- Every class's: your own frame only, over the game's; from and to Honor; its values, its events, and all of it back.
 for _, class in ipairs({
-	{ "warrior", "Warrior", ns.ThemesTwoWarrior, "WarriorFrame", "WarriorFrameSmall", "WarriorFrameTiny", "WarriorHoles", "WarriorFill" },
+	{ "warrior", "Warrior", ns.ThemesTwoWarrior, "WarriorFrame", "WarriorFrameSmall", "WarriorFrameTiny", "WarriorHoles", "ClassHealthFill", "ClassPowerFill" },
 	{ "warlock", "Warlock", ns.ThemesTwoWarlock, "WarlockFrame", "WarlockFrameSmall", "WarlockFrameTiny", "WarlockHoles" },
 	{ "druid", "Druid", ns.ThemesTwoDruid, "DruidFrame", "DruidFrameSmall", "DruidFrameTiny", "DruidHoles" },
 	{ "paladin", "Paladin", ns.ThemesTwoPaladin, "PaladinFrame", "PaladinFrameSmall", "PaladinFrameTiny", "PaladinHoles" },
@@ -671,6 +672,71 @@ local ran, slip = pcall(step.run, run)
 Check(ran and #bad == 0 and passed == 5 and shots == 5, ("the game test's panels step runs to its end: %d good, %d shots %s %s"):format(passed, shots,
 	table.concat(bad, "; "), ran and "" or tostring(slip)))
 Check(not slot.gray, "and None gives a bag slot its color back")
+-- A player as your target and focus: their class's frame, flipped; a creature, a secret class and None: the game's.
+do
+	local Targets, GUID, Class, Secret = ns.ThemesTwoTargets, UnitGUID, UnitClass, issecretvalue
+	local function Wear(key)
+		CinematicDB.devThemesTwo = { theme = key, tune = {} }
+		return ns.ApplyThemesTwo()
+	end
+	local function Now() -- (as the game: another target)
+		for _, key in ipairs({ "target", "focus" }) do
+			local _, _, o = Targets.State(key)
+			o.events:GetScript("OnEvent")(o.events, key == "target" and "PLAYER_TARGET_CHANGED" or "PLAYER_FOCUS_CHANGED")
+		end
+	end
+	local function Its() return target.TargetFrameContainer:GetAlpha() == 1 and focus.TargetFrameContainer:GetAlpha() == 1 and not Targets.State("target") end
+	Wear("mage")
+	Check(Its(), "a creature targeted, Mage on: the game's own frame")
+	world.player = true
+	for _, key in ipairs({ "warrior", "warlock", "druid", "paladin", "mage", "hunter", "shaman", "rogue", "priest", "evoker", "monk", "deathknight", "demonhunter" }) do
+		UnitClass = function() return key, key:upper(), 1 end
+		Now()
+		local f, _, o = Targets.State("target")
+		Check(f and f:IsShown() and o.look.key == key and Targets.State("focus") ~= f and target.TargetFrameContainer:GetAlpha() == 0, key .. " targeted: its frame, the game's see-through")
+		-- (Plain: inside the game's own box but for the ring and the level's plate, nothing hanging off it.)
+		local art = f.look.art
+		Check(art[1] > 0 and art[1] + art[3] < 232 and art[2] > 0 and art[2] + art[4] < 100 and f.look.moves == nil and f.flames == nil, key .. ": plain, still, inside the game's frame")
+		local inside = true
+		for _, box in ipairs({ f.look.health, f.look.power }) do inside = inside and box[1] > art[1] and box[1] + box[3] < 178 end
+		Check(inside and f.look.name[1] < 100 and f.look.level[1] > 190, key .. ": bars and name left of the face, the level right")
+		for _, name in ipairs({ f.look.holes, f.look.pictures[1][2], f.look.pictures[2][2] }) do
+			local tga = io.open("Textures/" .. name .. ".tga", "rb")
+			Check(tga ~= nil, key .. ": " .. name .. " is there")
+			if tga then tga:close() end
+		end
+	end
+	local before = Targets.State("target")
+	UnitClass = function() return "x", "WARRIOR", 1 end
+	Now()
+	Check(Targets.State("target") ~= before and not before:IsShown(), "another class: the one before goes")
+	UnitClass = function() return "x", "DEMONHUNTER", 1 end
+	Now()
+	Check(Targets.State("target") == before, "and back: the same frame, nothing made twice")
+	world.player = false
+	UnitGUID = function() return "Player-1-0000" end
+	Now()
+	Check(Targets.State("target") == before, "a friend you buffed (UnitIsPlayer says no): still a player")
+	UnitGUID = GUID
+	Now()
+	Check(Its() and not before:IsShown(), "a creature after a player: the game's again")
+	world.player = true
+	issecretvalue = function(value) return value == "DEMONHUNTER" end
+	Now()
+	Check(Its(), "a class kept secret: the game's")
+	issecretvalue = Secret
+	Now()
+	Wear("honor")
+	Check(not before:IsShown() and target.TargetFrameContainer:GetAlpha() == 0 and select(2, Targets.State("target")) == false, "to Honor: its own on the target, ours off")
+	Wear("mage")
+	Check(before:IsShown(), "and back to a class: ours")
+	Wear("glade")
+	Check(Its() and not before:IsShown(), "to a crest: the game's")
+	local _, _, o = Targets.State("target")
+	Check(next(o.events._events) == nil, "and it listens to nothing")
+	world.player, UnitClass = false, Class
+end
+
 -- (The Warrior steps too, start to end: a slip in one costs a run in the game. Places on screen aren't here, so what
 -- is measured may say no; only an error or a missing shot counts.)
 do
@@ -678,7 +744,7 @@ do
 	ns.TestSteps.Need = function() return true end
 	ns.StyleSnapshot, ns.ApplyStyleTheme = function() return {} end, function() end
 	debugprofilestop = debugprofilestop or function() return 0 end
-	for key, want in pairs({ warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 4, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 5, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
+	for key, want in pairs({ warrior = 9, warriorfire = 9, deathknightfrost = 9, roguepoison = 12, hunterwind = 13, warlockmoves = 3, druidmoves = 4, paladinmoves = 4, magemoves = 3, shamanmoves = 5, priestmoves = 3, evokermoves = 3, monkmoves = 4, demonhuntermoves = 4, warriorfight = 2, warlock = 8, warlockpet = 3, druid = 8, druidpet = 3, paladin = 9, paladinpet = 3, mage = 9, magepet = 3, hunter = 9, hunterpet = 3, shaman = 9, rogue = 9, priest = 9, priestpet = 3,
 		shamanpet = 3, roguepet = 3, evokerpet = 3, monkpet = 3, evoker = 9, monk = 9,
 		warriorpet = 3, deathknightpet = 3, demonhunterpet = 3, deathknight = 9, demonhunter = 9 }) do
 		local one

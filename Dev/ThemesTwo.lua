@@ -158,6 +158,8 @@ function ns.ApplyThemesTwo()
 		ns.ThemesTwoMage, ns.ThemesTwoHunter, ns.ThemesTwoShaman, ns.ThemesTwoRogue, ns.ThemesTwoPriest,
 		ns.ThemesTwoEvoker, ns.ThemesTwoMonk, ns.ThemesTwoDeathKnight, ns.ThemesTwoDemonHunter }) do if other ~= whole then other.Wear(false) end end
 	local ok, why = true, nil
+	-- (A class's look goes on your target and focus too; Honor has its own for them, so these go off first.)
+	ns.ThemesTwoTargets.Wear(whole ~= nil and whole ~= ns.ThemesTwoHonor)
 	if whole then ok, why = whole.Wear(true) end
 	if whole then theme = nil end -- (no crest, no panel)
 	if not ok then return false, why end

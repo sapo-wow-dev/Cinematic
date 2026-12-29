@@ -4,7 +4,9 @@ From the repo root: python Media/make_class_art.py [class ...]      (all of them
 Textures/<Class>Frame.tga (1024x512), <Class>FrameSmall.tga (512x256) and <Class>FrameTiny.tga (256x128): the frame, clear where
   the face and the two bars go; the game takes the one nearer its size on screen (Dev/ThemesTwoWarrior.lua).
 Textures/<Class>Holes.tga (512x256): those three holes in white, a hair wider: what's behind the frame is cut to it.
-The bars' fill is Textures/WarriorFill.tga (make_warrior_art.py).
+Textures/<Class>Target{Small,Tiny,Holes}.tga: your target's and focus's (python Media/make_class_art.py target [class ...]): flipped, still and plain
+  (make_class_plain.py). No big one: past 600 pixels wide the small one is a little soft.
+Textures/Class{Health,Power}Fill.tga: the bars' fill (python Media/make_class_art.py fills).
 It prints the boxes in points, for the Lua's numbers. Dev copy only (.pkgmeta).
 """
 import os
@@ -48,6 +50,54 @@ def at(x, y):
     return round(54 + (x - CX) * S, 2), round(49 + (y - CY) * S, 2)
 
 
+def bevel(pic, hole):
+    """The bars sunk in their frame, as the game's: rounded corners, and a dark edge inside all four sides, painted on the frame over the bar."""
+    from make_class_plain import rounded
+    for m in (hole['health'], hole['power']):
+        o = rounded(m)
+        d = nd.distance_transform_edt(o)
+        rim = np.where(o, np.clip(.86 * np.clip(1 - (d - 2) / 6, 0, 1) + .34 * np.clip(1 - d / 20, 0, 1), 0, .9), m)
+        top = np.where(m, .22 * np.clip(1 - (np.arange(len(m))[:, None] - np.where(m.any(1))[0][0]) / 22, 0, 1), 0)
+        rim = (1 - (1 - rim) * (1 - top)) * nd.binary_dilation(m, iterations=2)
+        a = pic[..., 3] + rim * (1 - pic[..., 3])
+        pic[..., :3] = np.where(m[..., None], (pic[..., :3] * pic[..., 3:] + .012 * (rim * (1 - pic[..., 3]))[..., None]) / np.maximum(a, 1 / 255)[..., None], pic[..., :3])
+        pic[..., 3] = np.where(m, a, pic[..., 3])
+
+
+def fills():
+    """The bars' fill, darker at its left end, as the game's: health's own greens, and a gray one tinted by what power it is."""
+    t, y = (np.arange(256) + .5) / 256, (np.arange(32) + .5) / 32
+    shade = (1.04 - .12 * abs(y - .45))[:, None, None] / 1.04
+    green = np.array([.145, .46, .10]) * (1 - t[:, None]) + np.array([.42, .74, .20]) * t[:, None]
+    gray = np.repeat((.58 + .42 * t)[:, None], 3, 1)
+    for c, name in ((green, 'ClassHealthFill'), (gray, 'ClassPowerFill')):
+        a = np.dstack([np.clip(c[None] * shade, 0, 1), np.ones((32, 256))])
+        Image.fromarray((a * 255 + .5).astype(np.uint8), 'RGBA').save(os.path.join(ROOT, 'Textures', name + '.tga'), compression=None)
+
+
+def target(key):
+    from make_class_plain import make as plain
+    pic, hole, name = plain(key, GROUND[key])
+    bevel(pic, hole)
+    y, x = np.where(pic[..., 3] > .02)
+    w, title = pic.shape[1], TITLE.get(key, key.capitalize())
+    box = (float(w - x.max() - 4), float(y.min() - 3), float(w - x.min() + 3), float(y.max() + 4))
+    wide = nd.distance_transform_edt(~(hole['health'] | hole['power'] | hole['face'])) < 5
+    tga(pic[:, ::-1], (512, 256), title + 'TargetSmall', box, 40)
+    tga(pic[:, ::-1], (256, 128), title + 'TargetTiny', box, 70)
+    tga(np.dstack([wide[:, ::-1].astype(np.float32)] * 4), (512, 256), title + 'TargetHoles', box)
+
+    def flat(x0, x1, y0, y1):                 # (pixels to points, on the target's side)
+        (a, b), (c, d) = at(x0 / PX + LEFT, y0 / PX + TOP), at(x1 / PX + LEFT, y1 / PX + TOP)
+        return '{ %s, %s, %s, %s }' % (round(232 - c, 2), b, round(c - a, 2), round(d - b, 2))
+    out = ['art = ' + flat(w - box[2], w - box[0], box[1], box[3])]
+    for k in ('health', 'power'):
+        y, x = np.where(hole[k])
+        out.append('%s = %s' % (k, flat(x.min(), x.max() + 1, y.min(), y.max() + 1)))
+    a, b = at(name[0] / PX + LEFT, 0)[0], at(name[1] / PX + LEFT, 0)[0]
+    print('%s aim = { %s, name = { %s, %s } },' % (key, ', '.join(out), round(232 - (a + b) / 2, 1), round(b - a, 1)))
+
+
 def make(key):
     art = np.asarray(Image.open(os.path.join(HERE, key + '_frame.png')).convert('RGBA')).astype(np.float32) / 255
     if key == 'warrior':
@@ -79,15 +129,16 @@ def make(key):
     a = art[..., 3:]
     pic = np.dstack([np.where(under[..., None], art[..., :3] * a + ground * (1 - a), art[..., :3]), np.where(under[..., None], 1, a)])
 
+    bevel(pic, hole)
     # What the texture holds: the art and its shadow, a pixel or two of nothing round it.
     y, x = np.where(pic[..., 3] > .02)
     box = (max(x.min() - 3, 0), max(y.min() - 3, 0), min(x.max() + 4, art.shape[1]), min(y.max() + 4, art.shape[0]))
     box = tuple(float(n) for n in box)
     name = TITLE.get(key, key.capitalize())
+    wide = (nd.distance_transform_edt(~holes) < 5).astype(np.float32)
     tga(pic, (1024, 512), name + 'Frame', box)
     tga(pic, (512, 256), name + 'FrameSmall', box, 40)
     tga(pic, (256, 128), name + 'FrameTiny', box, 70)
-    wide = (nd.distance_transform_edt(~holes) < 5).astype(np.float32)
     tga(np.dstack([wide] * 4), (512, 256), name + 'Holes', box)
 
     print(key, 'art', at(box[0] / PX + LEFT, box[1] / PX + TOP), round((box[2] - box[0]) / PX * S, 2), round((box[3] - box[1]) / PX * S, 2))
@@ -98,5 +149,9 @@ def make(key):
 
 
 if __name__ == '__main__':
-    for key in sys.argv[1:] or GROUND:
-        make(key)
+    draw = target if sys.argv[1:2] == ['target'] else make
+    if sys.argv[1:] == ['fills']:
+        fills()
+    else:
+        for key in sys.argv[2 if draw is target else 1:] or GROUND:
+            draw(key)

@@ -345,6 +345,104 @@ local function PiecesMove(r, key, Theme, moments)
 	r:Verdict(not mine:IsShown() and Playing() == 0, "None: hidden, nothing plays")
 end
 
+-- Your target and focus (you, both: one click): your class's frame flipped on each, the game's see-through, the texts yours; then every
+-- class in turn on your target, over your buffs and your target's target; a creature's way (none of ours); half faded; None.
+local function AimAtYou(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyThemesTwo()
+	local Targets, target, focus = ns.ThemesTwoTargets, _G.TargetFrame, _G.FocusFrame
+	local function Both() return UnitIsUnit("target", "player") and UnitIsUnit("focus", "player") end
+	if not Both() then r:WaitFor("Target and focus yourself", { check = Both, buttons = { { kind = "targetfocus" } } }) end
+	r:Sleep(0.5)
+	r:Shot("target, the game's", { behind = target, pad = 70 })
+	local content, contextual = target.TargetFrameContent.TargetFrameContentMain, target.TargetFrameContent.TargetFrameContentContextual
+	-- (An alpha the game keeps secret says nothing: the shot does. Rule forever.alpha.secret-sticks.)
+	local function Game(want)
+		local one, two = Steps.Num(target.TargetFrameContainer:GetAlpha()), Steps.Num(content:GetAlpha())
+		r:Log(("the game's target frame: alpha %s, %s"):format(Steps.Show(one), Steps.Show(two)))
+		return (one == nil or one == want) and (two == nil or two == want)
+	end
+	local _, class = UnitClass("player")
+	CinematicDB.devThemesTwo = { theme = class:lower(), tune = {} }
+	local began = debugprofilestop()
+	local ok, why = ns.ApplyThemesTwo()
+	r:Log(("yours, target and focus put on in %.2f ms"):format(debugprofilestop() - began))
+	if not ok then return r:Fail("your class didn't go on: " .. tostring(why)) end
+	r:Sleep(0.5)
+	for key, host in pairs({ target = target, focus = focus }) do
+		local f, on, o = Targets.State(key)
+		r:Verdict(on and f and f:IsVisible() and o.look.key == class:lower(), key .. ": your class's frame is on it")
+		if f then
+			r:Log(("%s: art %s; file %s; level %d, its icons %d; scale %s"):format(key, Rect(f.art), tostring(f.picture), f:GetFrameLevel(),
+				host.TargetFrameContent.TargetFrameContentContextual:GetFrameLevel(), Steps.Show(host:GetScale())))
+			r:Verdict(f.name:GetText() ~= nil and f.level:GetText() == tostring(UnitLevel("player")), key .. ": your name and level")
+		end
+	end
+	r:Verdict(Game(0), "the game's target frame is see-through")
+	r:Verdict((Steps.Num(contextual:GetAlpha()) or 0) > 0, "its icons and buffs stay")
+	r:Shot("target and focus, your class, over the world")
+	r:Shot("focus, your class", { behind = focus, pad = 70 })
+	-- (The game hides a target of target while you're the target: its own art drawn in its place, for the shots.)
+	local tot = target.totFrame
+	local stand = CreateFrame("Frame", nil, target)
+	stand:SetFrameLevel(tot:GetFrameLevel())
+	local function Copy(part, file, r1, g1, b1)
+		local copy = stand:CreateTexture(nil, file and "ARTWORK" or "BACKGROUND")
+		copy:SetAllPoints(part)
+		if file then copy:SetAtlas(file) elseif r1 then copy:SetColorTexture(r1, g1, b1) else SetPortraitTexture(copy, "player") end
+	end
+	Copy(tot.HealthBar, nil, 0.2, 0.6, 0.15)
+	Copy(tot.ManaBar, nil, 0.1, 0.25, 0.7)
+	Copy(tot.Portrait)
+	Copy(tot.FrameTexture, tot.FrameTexture:GetAtlas() or "UI-HUD-UnitFrame-TargetofTarget-PortraitOn")
+	r:Log(("target of target: %s; level %s; its art %s"):format(Rect(tot), tostring(tot:GetFrameLevel()), tostring(tot.FrameTexture:GetAtlas())))
+	local slow, wrong = 0, {}
+	for _, key in ipairs({ "WARRIOR", "WARLOCK", "DRUID", "PALADIN", "MAGE", "HUNTER", "SHAMAN", "ROGUE", "PRIEST", "EVOKER", "MONK", "DEATHKNIGHT", "DEMONHUNTER" }) do
+		-- (Yours too: every class's bars are new.)
+		CinematicDB.devThemesTwo = { theme = key:lower(), tune = {} }
+		ns.ApplyThemesTwo()
+		began = debugprofilestop()
+		Targets.Pretend(key)
+		slow = math.max(slow, debugprofilestop() - began)
+		local f = Targets.State("target")
+		if not (f and f:IsVisible() and f.look.key == key:lower() and f.art:GetTexture()) then wrong[#wrong + 1] = key end
+		r:Sleep(0.1)
+		r:Shot(key:lower() .. ", yours and the target", { behind = { _G.PlayerFrame, target }, pad = 70 })
+	end
+	-- (Not full: where the fill ends, on both. The next event puts the real numbers back.)
+	for _, f in ipairs({ (Targets.State("target")), (ns.ThemesTwoDemonHunter.State()) }) do
+		for _, bar in ipairs({ f.health, f.power }) do
+			bar:SetMinMaxValues(0, 100)
+			bar:SetValue(60)
+		end
+	end
+	r:Shot("demonhunter at 60%", { behind = { _G.PlayerFrame, target }, pad = 70 })
+	r:Verdict(#wrong == 0, "every class goes on your target " .. table.concat(wrong, ", "))
+	began = debugprofilestop()
+	for _ = 1, 20 do
+		Targets.Pretend("MAGE")
+		Targets.Pretend("ROGUE")
+	end
+	r:Log(("a class's first time on both: %.2f ms at most; a change after that: %.3f ms"):format(slow, (debugprofilestop() - began) / 40))
+	target:SetAlpha(0.5)
+	r:Shot("target rogue, faded to 50%", { behind = target, pad = 70 })
+	target:SetAlpha(1)
+	Targets.Pretend(false)
+	stand:Hide()
+	r:Verdict(Targets.State("target") == nil and Game(1), "a creature: the game's own frame, whole")
+	r:Shot("target, as a creature's", { behind = target, pad = 70 })
+	Targets.Pretend(nil)
+	r:Verdict(Targets.State("target") ~= nil, "and back on you: your class again")
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyThemesTwo()
+	r:Verdict(Targets.State("target") == nil and Game(1), "None: the game's target frame is back")
+	r:Shot("target, None", { behind = target, pad = 70 })
+end
+
 -- What moves on a class's frame (the Warrior's fire, the Death Knight's frost, the Rogue's poison, the Hunter's wind): its pictures turn, its bits drift, it goes with a
 -- fade, stops hidden, starts again, None; what a frame costs with it. loop: its seconds. seen: what earlier runs showed.
 local function Moves(r, key, Theme, loop, seen)
@@ -644,6 +742,7 @@ ns.TestKit.Define({
 		return ("Themes 2.0: %d looks, style theme %s"):format(#ns.THEMES_TWO, tostring(ns.db.styleTheme))
 	end,
 	putBack = function(extra)
+		ns.ThemesTwoTargets.pretend = nil
 		local said = {}
 		if extra.kept then
 			CinematicDB.devThemesTwo = type(extra.kept.was) == "table" and extra.kept.was or nil
@@ -1108,12 +1207,12 @@ ns.TestKit.Define({
 			r:Sleep(0.5)
 			r:Shot("screen, none")
 		end },
-		{ key = "warlockmoves", gameOnly = "the stand-in plays no animations", title = "the Warlock's green fire and looking eye", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "warlock", ns.ThemesTwoWarlock, { 5.68, 8.5 }) end },
+		{ key = "warlockmoves", gameOnly = "the stand-in plays no animations", title = "the Warlock's green fire and looking eye", proven = "themestwo q58b9, 2026-12-29, forever: every shot looked at", run = function(r) PiecesMove(r, "warlock", ns.ThemesTwoWarlock, { 12.96 }) end },
 		{ key = "druidmoves", gameOnly = "the stand-in plays no animations", title = "the Druid's moon, leaf and vines", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "druid", ns.ThemesTwoDruid, { 5, 9.8 }) end },
 		{ key = "paladinmoves", gameOnly = "the stand-in plays no animations", title = "the Paladin's holy light and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "paladin", ns.ThemesTwoPaladin, { 2.9, 7.5 }) end },
 		{ key = "magemoves", gameOnly = "the stand-in plays no animations", title = "the Mage's sparks, runes and crystals", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "mage", ns.ThemesTwoMage, { 2.7 }) end },
 		{ key = "shamanmoves", gameOnly = "the stand-in plays no animations", title = "the Shaman's rocks, gems and lightning", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "shaman", ns.ThemesTwoShaman, { 1.63, 1.74, 6.03 }) end },
-		{ key = "priestmoves", gameOnly = "the stand-in plays no animations", title = "the Priest's halo, motes and tassels", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "priest", ns.ThemesTwoPriest, { 3 }) end },
+		{ key = "priestmoves", gameOnly = "the stand-in plays no animations", title = "the Priest's halo, motes and tassels", proven = "themestwo q58b9, 2026-12-29, forever: every shot looked at", run = function(r) PiecesMove(r, "priest", ns.ThemesTwoPriest, { 4.3 }) end },
 		{ key = "evokermoves", gameOnly = "the stand-in plays no animations", title = "the Evoker's embers and gems", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "evoker", ns.ThemesTwoEvoker, { 4.2 }) end },
 		{ key = "monkmoves", gameOnly = "the stand-in plays no animations", title = "the Monk's mist, feathers and tassels", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "monk", ns.ThemesTwoMonk, { 4.4, 6.5 }) end },
 		{ key = "demonhuntermoves", gameOnly = "the stand-in plays no animations", title = "the Demon Hunter's fire and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "demonhunter", ns.ThemesTwoDemonHunter, { 2.1, 2.9 }) end },
@@ -1121,6 +1220,7 @@ ns.TestKit.Define({
 			OnYou(r, "warrior", ns.ThemesTwoWarrior)
 			AtTheTop(r, ns.ThemesTwoWarrior)
 		end },
+		{ key = "targets", gameOnly = "needs the game's own target and focus frames", title = "class frames on your target and focus", proven = "themestwo q02c4, 2026-12-29, forever: the plain frames, every shot looked at", run = AimAtYou },
 		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)
 			Moves(r, "warrior", ns.ThemesTwoWarrior, 1.6, "q6dc3 (2026-12-28): over the world, faded to 50% and 0%, 12.73 ms a frame with it, 12.75 without")
 		end },

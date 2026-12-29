@@ -296,6 +296,30 @@ The other nine (2026-12-28, the user approved each preview): Media/make_class_mo
 
 Q107 a box -> its edge's fade; too strong -> its alpha. Q108 a gap -> the layer, the lap under the art. Q109 a whole sheet -> a picture of its own at rest. Q110 only one plays -> the turn baked in the pictures. Q111 the mask turns along -> the still parts drawn over it. Q113 over 0.3 ms -> fewer embers and rune slices first.
 
+Your target and focus (2026-12-29, the user's OK on the plan): a player's own class frame, flipped and still; a creature keeps the game's. ns.ThemesTwoTargets in Dev/ThemesTwoWarrior.lua, pictures by make_class_art.py target.
+Known: the target's places are yours flipped to a point (Honor's stand-ins); SetAlpha on the game's parts is taken (Honor, runs 1 to 3); UnitClass is secret only where a unit's identity is restricted (the game's API notes), then the game's frame stays.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q115 | You as target and focus: your class's frame on both, name, level, bars and face in their places, the game's see-through? | forever | YES, both, by the shots; name, level, bars and face in place | run 35 |
+| Q116 | Every class flipped at game size: whole (no gap where yours moves), readable? | forever | YES, all 13 whole and readable, on the target and the smaller focus | run 35 |
+| Q117 | With your buffs and a target of target up: what do the hanging parts and the crests meet? | forever | Buffs: clear, the fifth touches the Rogue's and Paladin's lowest parts. Target of target: OPEN, it wasn't up | run 35 |
+| Q118 | A creature, None: the game's frame whole again; half faded: even? | forever | YES, all three | run 35 |
+| Q119 | What putting it on, a class's first time and a change of target cost? | forever | 2.6 ms for yours, target and focus once; a class's first time 0.84 ms at most; a change 0.06 ms | run 35 |
+| Q120 | The Warlock's blink and the Priest's calmer tassels at their new times? | forever | YES, the lower eye shut at 12.97 s, the tassels swung at 4.30 s | run 35 |
+| Q121 | A player targeted in a fight, a battleground: is the class readable? (Not asked in run 35: secret keeps the game's frame) | forever | open | |
+
+| Q122 | The plain target frames (the user, 2026-12-29: all the art was too much), all 13: whole, name, level, bars and face in place? | forever | YES, all 13, target and focus | run 36 |
+| Q123 | The bars' dark edge, round corners and shading on yours and theirs, full and at 60%: as the game's? | forever | YES, full and part full; energy was olive, its tint is whole now (offline since) | run 36 |
+| Q124 | A target of target's art in its place: does it touch the ring or the level? (Its own art drawn there: the game shows none while you're the target) | forever | NO, clear of both by a few points; its corner meets the fifth buff, as in the game's own places | run 36 |
+
+## Reevaluation before run 22 (this session's, the plain target frames)
+- Broke: nothing in the code; the user saw the full art on the target in run 35 and found it too much, and the bars flat beside the game's.
+- Unknown: Q122 to Q124; how a bar looks part full; Q121 (fights, battlegrounds, other players) stays open.
+- Covers: the step targets, each class on yours and the target at once (Q122, Q123), the target of target's art drawn in its place (Q124), 60% bars. Not Q121: it needs another player and a fight.
+
+Q115 off by a point -> WIDE. Q117 the target of target unreadable -> the hanging parts cut off the flipped pictures while one is up. Q118 parts missing -> Honor.PARTS. Q119 over 3 ms the first time -> made at login for your party's classes.
+
 ## Reevaluation before run 13 (this session's, the moving fire)
 - Broke: nothing: runs 10 to 12 passed. This is a new wish of the user's, a part that moves.
 - Unknown: Q87 to Q91. Known: the game's own player frame plays a FlipBook (its resting mark, PlayerFrame.xml), DemoEye's plays on Forever; the drawing code, names, bars, buffs, the pet frame and the Classic spot (runs before; the art's outline only got smaller).
@@ -304,6 +328,8 @@ Q107 a box -> its edge's fade; too strong -> its alpha. Q108 a gap -> the layer,
 ## Runs
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
+| 36 (q02c4) | 2026-12-29 | themestwo targets | Q122 to Q124; 10 pass | Q121: needs another player and a fight |
+| 35 (q58b9) | 2026-12-29 | themestwo warlockmoves priestmoves targets | Q115, Q116, Q118 to Q120, half of Q117; 16 pass | Q117's target of target: not up, and the step didn't make sure of it; Q121 not asked |
 | 34 (their moments, q7509) | 2026-12-28 | themestwo <class>moves x9 (forever, level 7 mage, 3440x1440) | Q107, Q109 to Q112: 16 held shots, each beside its drawing at the logged time, all alike; errors +0 | 7 FAILs of the test's own: it allowed 0.03 s, a frame took up to 0.05 s. Still never tried: a fight, the classes themselves, a vehicle, retail |
 | 33 (what moves on nine classes, qeaf1) | 2026-12-28 | themestwo <class>moves x9, monktile (forever, level 10 paladin, 3440x1440) | Q108, Q113, Q114; 50 pass, 0 fail, errors +0, every shot kind looked at | Q107, Q109 to Q112: the test's wait ended at once, so every held shot was the round's start |
 | 32 (the arrow on its ring, qb762) | 2026-12-28 | themestwo hunterwind huntertile (forever, level 7 warrior, 3440x1440) | Q103, Q105, Q106: 16 pass, 0 fail, errors +0, all 14 shots looked at | A fight, a hunter with a pet, a vehicle, retail |

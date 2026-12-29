@@ -9,7 +9,7 @@
 -- the Death Knight and the Demon Hunter (2026-12-28, the user's), retail's: a crowned skull in cold iron, frost under it; a horned skull, a fel glaive on each side.
 -- Your name is on the metal or wood, health and power are set into it. Only yours: target, pet and party stay the game's,
 -- but the Warlock's pet frame takes its violet: the game's own metal, gray and tinted.
--- The art is our own (Media/make_class_art.py; make_warrior_art.py for the bars' fill), not the game's.
+-- The art is our own (Media/make_class_art.py, make_class_plain.py), not the game's.
 --
 -- The picture lies over the face and bars, with holes for them; what's behind is cut to the holes (one mask), so nothing
 -- shows through it in a fade. The game's art, bars and texts are see-through while it's on, its icons stay; the click
@@ -23,7 +23,8 @@ local ADDON_NAME, ns = ...
 
 local FONT = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Fonts\\Marcellus-Regular.ttf"
 local CLAMP = "CLAMPTOBLACKADDITIVE"
-local HEALTH, MANA, TONE = { 0.22, 0.64, 0.19 }, { 0.14, 0.33, 0.72 }, 0.64
+-- (Health's fill has its own greens; power's is gray, tinted.)
+local HEALTH, MANA, TONE = { 1, 1, 1 }, { 0.16, 0.42, 0.86 }, 1 -- (0.8 made energy olive, q02c4)
 -- (Your name's sizes: the first it fits at. 11 filled the panels, a y hung over the edge, qb5f2.)
 local NAME_SIZES = { 10, 9.5, 9, 8.5 }
 local GOLD = { 1, 0.87, 0.45 }
@@ -32,13 +33,13 @@ local PIECES = {}
 -- (What make_class_moves.py writes, from here
 PIECES.priest = {
 	{ "PriestTasselLeft", { 17.13, 64.61, 15.54, 42.89 },
-		{ 11, 0,
-			{ "turn", 0, 1.283, 5.9, 0, "IN_OUT" }, { "turn", 1.283, 1.283, -6.4, 0, "IN_OUT" }, { "turn", 2.567, 1.192, 7.6, 0, "IN_OUT" }, { "turn", 3.758, 1.283, -8.2, 0, "IN_OUT" }, { "turn", 5.042, 1.283, 5.1, 0, "IN_OUT" },
-			{ "turn", 6.325, 1.283, -2.3, 0, "IN_OUT" }, { "turn", 7.608, 1.65, 2.1, 0, "IN_OUT" }, { "turn", 9.258, 1.742, -3.8, 0, "IN_OUT" } } },
+		{ 23, 0,
+			{ "turn", 0.958, 0.862, 2.6, 0, "IN_OUT" }, { "turn", 1.821, 1.246, -6.2, 0, "IN_OUT" }, { "turn", 3.067, 1.246, 5.8, 0, "IN_OUT" }, { "turn", 4.312, 1.246, -3.1, 0, "IN_OUT" }, { "turn", 5.558, 1.15, 0.9, 0, "IN_OUT" },
+			{ "turn", 13.896, 0.863, -1.8, 0, "IN_OUT" }, { "turn", 14.758, 1.246, 3.8, 0, "IN_OUT" }, { "turn", 16.004, 1.246, -2.8, 0, "IN_OUT" }, { "turn", 17.25, 0.958, 0.8, 0, "IN_OUT" } } },
 	{ "PriestTasselRight", { 73.38, 51.56, 18.02, 57.8 },
-		{ 13, 0,
-			{ "turn", 0, 1.733, -3, 0, "IN_OUT" }, { "turn", 1.733, 1.733, 4.4, 0, "IN_OUT" }, { "turn", 3.467, 1.842, -6, 0, "IN_OUT" }, { "turn", 5.308, 1.733, 7.2, 0, "IN_OUT" }, { "turn", 7.042, 1.733, -5.8, 0, "IN_OUT" },
-			{ "turn", 8.775, 1.408, 2.9, 0, "IN_OUT" }, { "turn", 10.183, 1.408, -1.8, 0, "IN_OUT" }, { "turn", 11.592, 1.408, 2.1, 0, "IN_OUT" } } },
+		{ 27, 0,
+			{ "turn", 9.562, 1.237, -2, 0, "IN_OUT" }, { "turn", 10.8, 1.8, 5, 0, "IN_OUT" }, { "turn", 12.6, 1.8, -4.9, 0, "IN_OUT" }, { "turn", 14.4, 1.8, 2.7, 0, "IN_OUT" }, { "turn", 16.2, 1.35, -0.8, 0, "IN_OUT" },
+			{ "turn", 22.5, 1.125, 1.4, 0, "IN_OUT" }, { "turn", 23.625, 1.688, -2.6, 0, "IN_OUT" }, { "turn", 25.312, 1.238, 1.2, 0, "IN_OUT" } } },
 	{ "PriestGlow", { 29.4, -32.35, 48.48, 28.59 }, layer = 2, add = true, alpha = 0.15,
 		{ 6, 0, { "fade", 0, 3, 0.15, 1, "IN_OUT" }, { "fade", 3, 3, 1, 0.15, "IN_OUT" } } },
 	{ "PriestMote", { 33.44, -17.43, 11.19, 11.19 }, layer = 3, alpha = 0,
@@ -336,13 +337,13 @@ PIECES.mage = {
 PIECES.warlock = {
 	{ "WarlockEyeball", { 45.25, 72.07, 22.38, 18.65 }, layer = -5 },
 	{ "WarlockIris", { 45.25, 72.07, 22.38, 18.65 }, layer = -4,
-		{ 12, 0,
-			{ "move", 1.8, 0.3, -1.049, 0, "IN_OUT" }, { "move", 3.7, 0.35, 1.049, 0, "IN_OUT" }, { "move", 7.6, 0.3, 0.991, 0.175, "IN_OUT" }, { "move", 9.1, 0.25, -0.291, -0.175, "IN_OUT" }, { "move", 10.2, 0.35, -0.699, 0, "IN_OUT" } } },
+		{ 24, 0,
+			{ "move", 5, 0.3, -1.049, 0, "IN_OUT" }, { "move", 6.9, 0.35, 1.049, 0, "IN_OUT" }, { "move", 18, 0.3, 0.991, 0.175, "IN_OUT" }, { "move", 19.5, 0.25, -0.291, -0.175, "IN_OUT" }, { "move", 20.6, 0.35, -0.699, 0, "IN_OUT" } } },
 	{ "WarlockPupil", { 45.25, 72.07, 22.38, 18.65 }, layer = -3,
-		{ 12, 0,
-			{ "move", 1.8, 0.3, -1.398, 0, "IN_OUT" }, { "move", 3.7, 0.35, 1.398, 0, "IN_OUT" }, { "move", 7.6, 0.3, 1.321, 0.233, "IN_OUT" }, { "move", 9.1, 0.25, -0.388, -0.233, "IN_OUT" }, { "move", 10.2, 0.35, -0.932, 0, "IN_OUT" } } },
+		{ 24, 0,
+			{ "move", 5, 0.3, -1.398, 0, "IN_OUT" }, { "move", 6.9, 0.35, 1.398, 0, "IN_OUT" }, { "move", 18, 0.3, 1.321, 0.233, "IN_OUT" }, { "move", 19.5, 0.25, -0.388, -0.233, "IN_OUT" }, { "move", 20.6, 0.35, -0.932, 0, "IN_OUT" } } },
 	{ "WarlockBlink", { 45.25, 72.07, 22.38, 18.65 }, layer = -2, alpha = 0,
-		{ 12, 0, { "flip", 5.3, 1 }, { "fade", 5.3, 1, 1, 1 }, { "fade", 6.3, 0.01, 0, 0 } } },
+		{ 24, 0, { "flip", 12.5, 1 }, { "fade", 12.5, 1, 1, 1 }, { "fade", 13.5, 0.01, 0, 0 } } },
 	{ "WarlockGlowEyes", { 39.03, 8.36, 31.7, 18.96 }, alpha = 0.634,
 		{ 6, 0,
 			{ "fade", 0, 0.5, 0.634, 0.963, "IN_OUT" }, { "fade", 0.5, 0.5, 0.963, 0.358, "IN_OUT" }, { "fade", 1, 0.5, 0.358, 0.961, "IN_OUT" }, { "fade", 1.5, 0.5, 0.961, 0.484, "IN_OUT" }, { "fade", 2, 0.5, 0.484, 0.567, "IN_OUT" },
@@ -450,9 +451,11 @@ PIECES.paladin = {
 -- to here.)
 -- A class's look. art, health, power: x, y down from the game's frame's top left, wide, high (its make_*_art.py prints them).
 -- pictures: the art at each size, the first whose { from this many pixels wide on screen, file } fits. tile: the page's small one.
+-- aim: the same boxes on your target and focus, the plain frame (name: its middle and room, and its height where that differs; the end of this file).
 -- name: x, y of its panel's clear middle, and how wide it may be. faceAt: its ring's middle, where it isn't the game's (54, 49).
 -- (The tallest: its sword stands 32 points over the game's frame's top.)
 local WARRIOR = {
+	aim = { art = { 10.23, 10.69, 209.93, 80.03 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 86.4, 126.2 } },
 	key = "warrior", art = { -6.34, -33.13, 237.43, 140.94 }, holes = "WarriorHoles",
 	pictures = { { 600, "WarriorFrame", "" }, { 300, "WarriorFrameSmall", "Small" }, { 0, "WarriorFrameTiny", "Tiny" } },
 	-- (Two moving flames on the sword's guard, Media/make_warrior_fire.py: file, box. Sparks: see Burn.)
@@ -468,6 +471,7 @@ local WARRIOR = {
 }
 -- (Its name starts right of the horn, in a panel of its own.)
 local WARLOCK = {
+	aim = { art = { 15.2, 10.69, 208.22, 83.29 }, health = { 21.73, 33.53, 123.38, 19.89 }, power = { 21.73, 54.98, 123.84, 10.1 }, name = { 87.2, 127.9 } },
 	key = "warlock", art = { -5.87, -0.5, 235.26, 109.86 }, holes = "WarlockHoles",
 	pictures = { { 600, "WarlockFrame", "" }, { 300, "WarlockFrameSmall", "Small" }, { 0, "WarlockFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.23, 33.53, 121.2, 20.04 }, power = { 93.42, 54.67, 117.01, 11.19 },
@@ -476,6 +480,7 @@ local WARLOCK = {
 }
 -- (Its leaf stands 24 points over the game's frame's top; its name starts right of the vine.)
 local DRUID = {
+	aim = { art = { 12.87, 10.69, 206.82, 79.56 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 86.6, 126.6 } },
 	key = "druid", art = { -5.87, -17.12, 232.77, 129.75 }, holes = "DruidHoles",
 	pictures = { { 600, "DruidFrame", "" }, { 300, "DruidFrameSmall", "Small" }, { 0, "DruidFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.69, 33.69, 120.43, 19.58 }, power = { 89.69, 55.13, 120.43, 9.79 },
@@ -483,6 +488,7 @@ local DRUID = {
 }
 -- (Its swords stand 15 points over the game's frame's top; its name starts right of the mane.)
 local PALADIN = {
+	aim = { art = { 15.36, 10.54, 207.91, 83.28 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.91, 10.1 }, name = { 87.1, 127.6 } },
 	key = "paladin", art = { -2.92, -16.5, 232.77, 138.76 }, holes = "PaladinHoles",
 	pictures = { { 600, "PaladinFrame", "" }, { 300, "PaladinFrameSmall", "Small" }, { 0, "PaladinFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.43, 33.38, 124, 20.2 }, power = { 86.12, 54.98, 124.31, 10.26 },
@@ -490,6 +496,7 @@ local PALADIN = {
 }
 -- (Its name has a panel of its own, a crystal at each end.)
 local MAGE = {
+	aim = { art = { 13.49, 10.38, 205.11, 80.65 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 86.0, 125.5 } },
 	key = "mage", art = { -2.45, -9.2, 233.55, 111.26 }, holes = "MageHoles",
 	pictures = { { 600, "MageFrame", "" }, { 300, "MageFrameSmall", "Small" }, { 0, "MageFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.27, 33.38, 124.15, 20.36 }, power = { 85.96, 54.82, 124.47, 10.41 },
@@ -497,6 +504,7 @@ local MAGE = {
 }
 -- (Its antlers stand 27 points over the game's frame's top; its name is on leather laced to the iron.)
 local HUNTER = {
+	aim = { art = { 15.05, 11.47, 203.55, 77.69 }, health = { 21.73, 33.53, 123.84, 19.89 }, power = { 21.73, 54.98, 124.0, 10.1 }, name = { 87.5, 128.4 } },
 	key = "hunter", art = { -6.18, -28.62, 236.81, 139.69 }, holes = "HunterHoles",
 	pictures = { { 600, "HunterFrame", "" }, { 300, "HunterFrameSmall", "Small" }, { 0, "HunterFrameTiny", "Tiny" } },
 	-- (Wind: four tufts of fur bend, the arrow swings from its ring; the red eyes glow. The claws and the fur round the skull and by
@@ -515,6 +523,7 @@ local HUNTER = {
 }
 -- (Its name strip ends at the hammer.)
 local SHAMAN = {
+	aim = { art = { 10.23, 12.87, 208.37, 76.45 }, health = { 21.73, 33.53, 125.55, 19.89 }, power = { 21.73, 54.98, 125.71, 10.1 }, name = { 87.8, 129.1, 25 } },
 	key = "shaman", art = { -3.7, -27.07, 232.46, 138.29 }, holes = "ShamanHoles",
 	pictures = { { 600, "ShamanFrame", "" }, { 300, "ShamanFrameSmall", "Small" }, { 0, "ShamanFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.69, 33.53, 120.74, 19.89 }, power = { 89.69, 55.13, 120.74, 9.94 },
@@ -522,6 +531,7 @@ local SHAMAN = {
 }
 -- (Its name is on a blade's sheath, from the poison to the steel tip.)
 local ROGUE = {
+	aim = { art = { 12.25, 11.31, 206.82, 78.32 }, health = { 21.73, 33.53, 123.53, 19.89 }, power = { 21.73, 54.98, 123.69, 10.1 }, name = { 87.2, 127.9 } },
 	key = "rogue", art = { -4.94, -17.43, 235.1, 125.24 }, holes = "RogueHoles",
 	pictures = { { 600, "RogueFrame", "" }, { 300, "RogueFrameSmall", "Small" }, { 0, "RogueFrameTiny", "Tiny" } },
 	-- (Poison drips off three blades, each in its own time, and lets a drop go; two short drips do now and then: Media/make_rogue_poison.py.)
@@ -538,6 +548,7 @@ local ROGUE = {
 }
 -- (Its halo stands 22 points over the game's frame's top; the name has a panel of its own.)
 local PRIEST = {
+	aim = { art = { 14.89, 12.71, 203.25, 75.99 }, health = { 21.73, 33.53, 125.4, 19.89 }, power = { 21.73, 54.98, 125.55, 10.1 }, name = { 87.7, 128.8 } },
 	key = "priest", art = { -5.56, -23.03, 235.26, 141.4 }, holes = "PriestHoles",
 	pictures = { { 600, "PriestFrame", "" }, { 300, "PriestFrameSmall", "Small" }, { 0, "PriestFrameTiny", "Tiny" } },
 	face = 28.67, health = { 89.54, 33.53, 120.89, 20.04 }, power = { 89.54, 54.98, 121.05, 10.1 },
@@ -545,6 +556,7 @@ local PRIEST = {
 }
 -- (Its health bar's end is under the gold claw.)
 local EVOKER = {
+	aim = { art = { 15.82, 10.07, 204.8, 81.11 }, health = { 21.73, 33.53, 122.29, 19.89 }, power = { 21.73, 54.98, 122.44, 10.1 }, name = { 85.8, 125.0 } },
 	key = "evoker", art = { -5.1, -21.78, 229.82, 128.66 }, holes = "EvokerHoles",
 	pictures = { { 600, "EvokerFrame", "" }, { 300, "EvokerFrameSmall", "Small" }, { 0, "EvokerFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.89, 33.84, 126.8, 19.42 }, power = { 86.89, 55.29, 126.8, 9.63 },
@@ -552,6 +564,7 @@ local EVOKER = {
 }
 -- (Its holes are a little smaller.)
 local MONK = {
+	aim = { art = { 8.68, 10.54, 210.23, 78.93 }, health = { 21.73, 33.53, 121.67, 19.27 }, power = { 21.73, 55.75, 121.36, 10.1 }, name = { 86.0, 125.5 } },
 	key = "monk", art = { -6.34, -15.72, 233.55, 110.48 }, holes = "MonkHoles",
 	pictures = { { 600, "MonkFrame", "" }, { 300, "MonkFrameSmall", "Small" }, { 0, "MonkFrameTiny", "Tiny" } },
 	face = 27, health = { 95.6, 33.53, 112.35, 19.42 }, power = { 95.6, 55.75, 112.35, 10.26 },
@@ -559,6 +572,7 @@ local MONK = {
 }
 -- (Its ring is smaller and 4 points further right, and its bars are shorter.)
 local DEATHKNIGHT = {
+	aim = { art = { 10.7, 14.11, 208.21, 76.45 }, health = { 21.73, 35.71, 121.04, 17.25 }, power = { 21.73, 55.44, 121.67, 9.33 }, name = { 86.1, 125.6 } },
 	key = "deathknight", art = { -2.61, -9.66, 229.97, 104.27 }, holes = "DeathKnightHoles",
 	pictures = { { 600, "DeathKnightFrame", "" }, { 300, "DeathKnightFrameSmall", "Small" }, { 0, "DeathKnightFrameTiny", "Tiny" } },
 	-- (Cold curls off the horns; mist sinks off the ice, a little rises off the horns, flakes fall: Media/make_deathknight_frost.py.)
@@ -578,6 +592,7 @@ local DEATHKNIGHT = {
 }
 -- (Its horns stand 27 points over the game's frame's top; its name ends at the glaive.)
 local DEMONHUNTER = {
+	aim = { art = { 15.51, 11.0, 204.18, 79.25 }, health = { 21.73, 33.53, 123.06, 19.89 }, power = { 21.73, 54.98, 123.22, 10.1 }, name = { 86.6, 126.6 } },
 	key = "demonhunter", art = { -7.58, -28.47, 235.72, 152.44 }, holes = "DemonHunterHoles",
 	pictures = { { 600, "DemonHunterFrame", "" }, { 300, "DemonHunterFrameSmall", "Small" }, { 0, "DemonHunterFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.12, 33.53, 124.31, 20.04 }, power = { 85.65, 54.98, 124.78, 10.1 },
@@ -625,12 +640,12 @@ local function Cut(f, on, ...)
 	for i = 1, select("#", ...) do select(i, ...):AddMaskTexture(mask) end
 end
 
-local function Bar(f, box, color)
+local function Bar(f, box, color, file)
 	local bar = CreateFrame("StatusBar", nil, f)
 	bar:SetFrameLevel(f:GetFrameLevel()) -- (the art's layer is over it)
 	bar:EnableMouse(false)
 	Place(bar, box)
-	bar:SetStatusBarTexture(ns.TEXTURES .. "WarriorFill") -- (gray, tinted: every class's)
+	bar:SetStatusBarTexture(ns.TEXTURES .. file) -- (darker at its left end; the dark edge round it is on the art)
 	bar:SetStatusBarColor(color[1], color[2], color[3])
 	bar.tone, bar.mana = TONE, MANA
 	local fill = bar:GetStatusBarTexture()
@@ -644,7 +659,7 @@ local function Bar(f, box, color)
 	bar.tip:SetWidth(1.2)
 	bar.tip:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
 	bar.tip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
-	bar.tip:SetColorTexture(1, 1, 0.9, 0.4)
+	bar.tip:SetColorTexture(1, 1, 0.9, 0.3) -- (a full bar's is under the art's dark edge)
 	Cut(f, bar, fill, bar.ground, bar.tip)
 	return bar
 end
@@ -848,8 +863,8 @@ local function Draw(look, on)
 	local at = look.faceAt
 	f.face:SetPoint("CENTER", f, "TOPLEFT", at and at[1] or 54, at and -at[2] or -49)
 	Cut(f, f, f.face)
-	f.health = Bar(f, look.health, HEALTH)
-	f.power = Bar(f, look.power, MANA)
+	f.health = Bar(f, look.health, HEALTH, "ClassHealthFill")
+	f.power = Bar(f, look.power, MANA, "ClassPowerFill")
 	local health, power, white = look.health, look.power, { 1, 1, 1 }
 	local middle = health[1] + health[3] / 2 + 1.5
 	f.name = Text(f, nil, NAME_SIZES[1], "CENTER", look.name[1], look.name[2], GOLD)
@@ -955,3 +970,105 @@ ns.ThemesTwoMage, ns.ThemesTwoHunter = Make(MAGE), Make(HUNTER)
 ns.ThemesTwoShaman, ns.ThemesTwoRogue, ns.ThemesTwoPriest = Make(SHAMAN), Make(ROGUE), Make(PRIEST)
 ns.ThemesTwoEvoker, ns.ThemesTwoMonk = Make(EVOKER), Make(MONK)
 ns.ThemesTwoDeathKnight, ns.ThemesTwoDemonHunter = Make(DEATHKNIGHT), Make(DEMONHUNTER)
+
+-- Your target and your focus while they're players: their own class's frame, flipped, still and plain (the user, 2026-12-29: all the art was too
+-- much there): the ring, the bars' frame, the name strip, the level. A creature, or a
+-- player whose class the game keeps secret (rule forever.plate.names-in-battleground), keeps the game's frame.
+-- (Runs on their own events only; each class's frame is made when first seen, and kept.)
+local BY_CLASS = {}
+for _, look in ipairs({ WARRIOR, WARLOCK, DRUID, PALADIN, MAGE, HUNTER, SHAMAN, ROGUE, PRIEST, EVOKER, MONK, DEATHKNIGHT, DEMONHUNTER }) do
+	BY_CLASS[look.key:upper()] = look
+end
+local WIDE = 232 -- (the game's frame, yours and theirs)
+local function Flip(look)
+	local file, at = look.holes:gsub("Holes$", "Target"), look.faceAt or { 54, 49 }
+	local aim = look.aim
+	return {
+		key = look.key, art = aim.art, holes = file .. "Holes", pictures = { { 300, file .. "Small", "Small" }, { 0, file .. "Tiny", "Tiny" } },
+		face = look.face, faceAt = { WIDE - at[1], at[2] }, health = aim.health, power = aim.power,
+		name = { aim.name[1], aim.name[3] or look.name[2], aim.name[2] }, level = { WIDE - look.level[1], look.level[2] },
+	}
+end
+local function Plain(value) return value ~= nil and not (issecretvalue and issecretvalue(value)) end
+local Targets = {}
+ns.ThemesTwoTargets = Targets
+local aims, aiming, flipped = {}, false, {}
+
+-- (UnitIsPlayer says no for a friend you just buffed: rule forever.unit.unitisplayer-false.)
+local function ClassOf(unit)
+	if Targets.pretend ~= nil then return Targets.pretend or nil end -- (the test's)
+	local player, guid = UnitIsPlayer(unit), UnitGUID(unit)
+	if not (Plain(player) and player or Plain(guid) and guid:find("^Player%-")) then return nil end
+	local _, class = UnitClass(unit)
+	return Plain(class) and class or nil
+end
+local function Aim(o)
+	if not (aiming and o.host:IsVisible()) then return end -- (shown again: OnShow brings it up to date)
+	local unit = o.host.unit or o.key
+	if not UnitExists(unit) then return end
+	local look = BY_CLASS[ClassOf(unit)]
+	if look ~= o.look then
+		if o.f then o.f:Hide() end
+		if (look == nil) ~= (o.look == nil) then Honor.PARTS[o.key](o.host, look ~= nil) end
+		o.look, o.f = look, look and o.made[look]
+		if look and not o.f then
+			flipped[look] = flipped[look] or Flip(look)
+			o.f = Draw(flipped[look], o.host)
+			o.f.spec = {} -- (its level as a target's: ??, and red for a stronger enemy)
+			o.made[look] = o.f
+		end
+		if o.f then o.f:Show() end
+	end
+	if not look then return end
+	Fit(o.f)
+	Honor.Refresh(o)
+	FitName(o.f)
+	-- (The game's strip of red for an enemy went with its frame: the name says it.)
+	local foe = UnitCanAttack("player", unit)
+	if Plain(foe) and foe then o.f.name:SetTextColor(1, 0.36, 0.28) else o.f.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+end
+local function OnAim(events, event, arg)
+	local o = events.o
+	if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
+		if o.f and o.host:IsVisible() then Honor.Health(o) end
+	elseif event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" then
+		if o.f and o.host:IsVisible() then Honor.Power(o) end
+	elseif event == "UNIT_PORTRAIT_UPDATE" or event == "PORTRAITS_UPDATED" then
+		if o.f and o.host:IsVisible() then SetPortraitTexture(o.f.face, o.host.unit or o.key) end
+	elseif event ~= "CVAR_UPDATE" or arg == "statusText" or arg == "statusTextDisplay" then Aim(o) end
+end
+function Targets.Wear(on)
+	on = on and true or false
+	if on == aiming then return end
+	aiming = on
+	for key, host in pairs({ target = _G.TargetFrame, focus = _G.FocusFrame }) do
+		local o = aims[key]
+		if on and not o and host.TargetFrameContainer then
+			o = { key = key, host = host, made = {}, events = CreateFrame("Frame") }
+			aims[key], o.events.o = o, o
+			o.events:SetScript("OnEvent", OnAim)
+			host:HookScript("OnShow", function() Aim(o) end)
+		end
+		if o and on then
+			for _, list in ipairs({ Honor.EVENTS, Honor.MORE[key], { "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" } }) do
+				for _, event in ipairs(list) do
+					if event:find("^UNIT_") then o.events:RegisterUnitEvent(event, key) else o.events:RegisterEvent(event) end
+				end
+			end
+			Aim(o)
+		elseif o then
+			o.events:UnregisterAllEvents()
+			if o.f then
+				o.f:Hide()
+				Honor.PARTS[key](host, false)
+			end
+			o.look, o.f = nil, nil
+		end
+	end
+end
+-- What a test reads: a frame's own, whether they're on, its record; and one class on every target (false: none, nil: their own).
+function Targets.State(key) return aims[key] and aims[key].f, aiming, aims[key] end
+function Targets.Pretend(class)
+	Targets.pretend = class
+	for _, o in pairs(aims) do Aim(o) end
+end

@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 from scipy import ndimage as nd
 from concurrent.futures import ThreadPoolExecutor
-ROOT=HERE; Q=.5; T=2*np.pi; LOOP=12.; N=32
+ROOT=HERE; Q=.5; T=2*np.pi; LOOP=24.; N=32
 raw=np.asarray(Image.open(ROOT+'Media/warlock_frame.png').convert('RGBA')).astype(np.float32)/255
 H,W=raw.shape[:2]; Y,X=np.mgrid[:H,:W].astype(np.float32); pre=lambda c,a:np.dstack([c*a[...,None],a]).astype(np.float32)
 half=lambda p:p.reshape(H//2,2,W//2,2,-1).mean((1,3)).astype(np.float32)
@@ -62,9 +62,10 @@ ART[z]=ART[z]*(1-k)+spread(c,out,3)*k; hA=A.copy(); hA[z]*=1-HOLE; LIDS=pre(ART,
 def key(t,ks):
     for (a,u),(b,v) in zip(ks,ks[1:]):
         if a<=t<=b: return u+(v-u)*sm((t-a)/(b-a))
-LOOKX=[(0,0),(1.8,0),(2.1,-9),(3.7,-9),(4.05,0),(7.6,0),(7.9,8.5),(9.1,8.5),(9.35,6),(10.2,6),(10.55,0),(12,0)]
-LOOKY=[(0,0),(7.6,0),(7.9,-1.5),(9.1,-1.5),(9.35,0),(12,0)]
-SHUT=[(0,0),(5.3,0),(5.62,1),(5.76,1),(6.3,0),(12,0)]
+# (one glance each way and one blink in 24 s, the user, 2026-12-29: "less often")
+LOOKX=[(0,0),(5,0),(5.3,-9),(6.9,-9),(7.25,0),(18,0),(18.3,8.5),(19.5,8.5),(19.75,6),(20.6,6),(20.95,0),(24,0)]
+LOOKY=[(0,0),(18,0),(18.3,-1.5),(19.5,-1.5),(19.75,0),(24,0)]
+SHUT=[(0,0),(12.5,0),(12.82,1),(12.96,1),(13.5,0),(24,0)]
 def eye(sec):
     dx,dy,s=key(sec,LOOKX),key(sec,LOOKY),key(sec,SHUT); o=np.zeros_like(BALL)
     for p,x,y in ((BALL,0,0),(IRIS,dx*.75,dy*.75),(PUPIL,dx,dy))+(((LOW,0,LOWWAY*(1-s)),(UP,0,-UPWAY*(1-s))) if s>0 else ()):

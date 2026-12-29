@@ -215,11 +215,11 @@ def demonhunter(o):
 
 def priest(o):
     m = mod('priest')
-    for n, per in (('left', 11), ('right', 13)):
+    for n, per in (('left', 23), ('right', 27)):
         pivot, _, _, keys = m.TASSEL[n]
         q, b = tight(m.PIECE[n], pivot)
-        by = (per if VARY else m.LOOP) / m.LOOP     # (rounds of their own, so the two never line up the same way)
-        o.piece('Tassel' + n.capitalize(), turned(q, -keys[0][1]), b, (m.LOOP * by, 0, turns([(t * by, v) for t, v in keys])), sharpen=True)
+        by = (per if VARY else m.SWAYLOOP) / m.SWAYLOOP     # (rounds of their own, so the two never line up the same way)
+        o.piece('Tassel' + n.capitalize(), turned(q, -keys[0][1]), b, (m.SWAYLOOP * by, 0, turns([(t * by, v) for t, v in keys])), sharpen=True)
     q, b = tight(m.GLOW)
     o.piece('Glow', q, b, breath(m.GLOWLOOP, .15, 1.), layer=2, add=True, alpha=.15)
     p = np.zeros((64, 64, 4), np.float32)
@@ -243,7 +243,7 @@ def warlock(o):
     for name, pic, layer, by in (('Iris', m.IRIS, -4, .75), ('Pupil', m.PUPIL, -3, 1.)):
         o.piece(name, pic, b, (m.LOOP, 0, [('move', a, e - a, (x1 - x0) * by * o.pt, -(y1 - y0) * by * o.pt, EASE) for (a, x0, y0), (e, x1, y1) in zip(look, look[1:]) if (x0, y0) != (x1, y1)]), layer=layer)
     # (a blink is a sheet, not two lids: they'd need a mask round the eye)
-    at, long = 5.3, 1.
+    at, long = m.SHUT[1][0], 1.
     lids = []
     for k in range(32):
         s, q = m.key(at + long * (k + .5) / 32, m.SHUT), np.zeros_like(m.BALL)
