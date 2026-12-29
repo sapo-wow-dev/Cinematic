@@ -3741,7 +3741,7 @@ return {
     fails = { "a mouse-button binding running its action over a frame" },
     status = "tested",
     tested = "2026-12-23",
-    proof = "/cine debug pinframe ctrlclick midclick button4 button5, queues q795b qa343 qc84a (Forever 71619, Tanaris); built click pin proven in q707b",
+    proof = "/cine debug pinframe ctrlclick midclick button4 button5, queues q795b qa343 qc84a (Forever 71619, Tanaris); built click pin proven in q707b; over the Options window too: /cine debug pageback q620b, Button4 heard, MOVEBACKWARD on it did not run",
     source = "Tools/tests/pinframe.md, Tools/click-pin-plan.md",
   },
   {

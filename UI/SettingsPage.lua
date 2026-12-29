@@ -963,6 +963,7 @@ function ns.MakeSettingsTab(host, page, canvas, open, general)
 		for _, view in pairs(tab.views) do view:SetShown(view == shown) end
 		if canvas.PlaceBack then canvas.PlaceBack() end -- (the window shut, a view fires no OnShow to it: Options.lua)
 		Fit()
+		if ns.NotePage then ns.NotePage() end -- (UI/PageBack.lua)
 	end
 	tab.Show = Show
 	local function Go(name)

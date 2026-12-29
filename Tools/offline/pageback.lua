@@ -1,0 +1,133 @@
+-- Mouse button 4 goes back a settings page (UI/PageBack.lua, 2026-12-29) in the Menu Lab's window: from every page back
+-- to the one before, several back in order, the Cinematic page's own places, and when a press must do nothing (a fight,
+-- a modifier, a Keybinds slot waiting, the mouse off the window, another button, the first page, the window shut).
+--   python -I Tools/offline/many.py --clients pageback
+-- luacheck: ignore 111 112 113 121 122 143
+local client = arg and arg[1] or "forever"
+local out = "Tools/style-lab/out/pageback-" .. client .. ".json"
+local Kit = dofile("Tools/offline/checkkit.lua")
+local Check, Is = Kit.Check, Kit.Is
+_G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
+	local warned = #wow.warnings
+	local trail, ears = ns.pageTrail, ns.pageBackEars
+	local over = CreateFrame("Frame", nil, SettingsPanel)
+	local focus, fight, shift = over, false, false
+	ns.MouseFocus = function() return focus end
+	_G.InCombatLockdown = function() return fight end
+	_G.IsShiftKeyDown = function() return shift end
+	_G.IsControlKeyDown = function() return false end
+	_G.IsAltKeyDown = function() return false end
+	local function Settle() Flush(SettingsPanel, 0.6) end
+	local function Open(name) ns.OpenOptions(name) Settle() end
+	local function Press(button)
+		ears:GetScript("OnEvent")(ears, "GLOBAL_MOUSE_DOWN", button or "Button4")
+		Settle()
+	end
+	local function Fresh() Settle() wipe(trail) ns.NotePage() Settle() end
+
+	-- In order, three back, and no further than the first.
+	ns.OpenCineModeOverview()
+	Fresh()
+	Is("starts on the overview", ns.SettingsPageNow(), "overview")
+	Open("Visions")
+	local visions = ns.SettingsPageNow()
+	Open("Heal Vision")
+	Is("Heal Vision is the page", ns.SettingsPageNow(), "Heal Vision")
+	Open("Camera")
+	Press()
+	Check("back: Heal Vision on screen", ns.PageOnScreen("Heal Vision"), ns.SettingsPageNow())
+	Press()
+	Is("back again: Visions", ns.SettingsPageNow(), visions)
+	Check("not the same page twice", visions ~= "Heal Vision" and visions ~= "overview", visions)
+	Press()
+	Is("back again: the overview", ns.SettingsPageNow(), "overview")
+	Press()
+	Is("the first page: a press leaves it", ns.SettingsPageNow(), "overview")
+
+	-- After going back, a new page counts from there.
+	Open("Heal Vision") Open("Camera") Press() Open("Duel Vision") Press()
+	Is("a page picked after going back returns there", ns.SettingsPageNow(), "Heal Vision")
+
+	-- When it does nothing.
+	local function Nothing(why)
+		Open("Heal Vision")
+		Open("Duel Vision")
+		Press()
+		Is(why, ns.SettingsPageNow(), "Duel Vision")
+	end
+	fight = true
+	ns.SettingsPageBack()
+	fight = false
+	Open("Heal Vision") Open("Duel Vision")
+	fight = true Press() fight = false
+	Is("in a fight: stays", ns.SettingsPageNow(), "Duel Vision")
+	shift = true Nothing("with Shift: stays") shift = false
+	focus = CreateFrame("Frame", nil, UIParent) Nothing("the mouse on another window: stays")
+	focus = nil Nothing("the mouse on nothing: stays")
+	local asked = false
+	focus = CreateFrame("Frame", nil, SettingsPanel)
+	focus.IsForbidden = function() return true end
+	focus.GetParent = function() asked = true return SettingsPanel end
+	Nothing("the mouse on a frame that refuses our code: stays")
+	Is("and its parent never asked", asked, false)
+	focus = over
+	local listening = ns.KeybindListening
+	Is("no Keybinds slot waits", listening(), false)
+	ns.KeybindListening = function() return true end
+	Nothing("a Keybinds slot waiting: stays")
+	ns.KeybindListening = listening
+	Open("Heal Vision") Open("Duel Vision") Press("Button5")
+	Is("button 5: stays", ns.SettingsPageNow(), "Duel Vision")
+	Press()
+	Is("and button 4 there: goes", ns.SettingsPageNow(), "Heal Vision")
+
+	-- The real slot: button 4 on it is the key.
+	Open("Keybinds")
+	local slot
+	local function Find(frame)
+		if not slot and rawget(frame, "slot") and rawget(frame, "action") and frame:IsVisible() then slot = frame end
+		for _, child in ipairs({ frame:GetChildren() }) do Find(child) end
+	end
+	Find(ns.settingsTab.views.keys)
+	if Check("a Keybinds slot found", slot ~= nil) then
+		Kit.Click(slot)
+		Is("clicked: it waits for its key", ns.KeybindListening(), true)
+		Press()
+		Is("button 4 there: the page stays", ns.SettingsPageNow(), "settings:keys")
+		slot:GetScript("OnKeyDown")(slot, "ESCAPE")
+		Is("Escape: no longer waiting", ns.KeybindListening(), false)
+	end
+
+	-- Every page, the Cinematic page's own places too: left for another, then back.
+	local places = { "Keybinds", "Profiles", "Favorites", "Keyboard Map", "Marker wheel" }
+	for _, page in ipairs(ns.SettingsPages()) do
+		if page.key ~= "CineMode" then places[#places + 1] = page.key end
+	end
+	local walked = 0
+	for _, name in ipairs(places) do
+		Open(name)
+		local at = ns.SettingsPageNow()
+		Check("known on screen: " .. name, at ~= nil)
+		local away = at == "Heal Vision" and "Letterbox" or "Heal Vision" -- (another area's: "Camera" from a camera page stays)
+		Open(away)
+		Is("left " .. name, ns.SettingsPageNow(), away)
+		Press()
+		Is("back to " .. name, ns.SettingsPageNow(), at)
+		walked = walked + 1
+	end
+	Check("pages walked", walked > 40, walked)
+	Check("at most 20 kept", #trail <= 20, #trail)
+
+	-- Shut: forgotten, and no ear on the mouse.
+	SettingsPanel:Hide()
+	for _ = 1, 3 do Flush(SettingsPanel, 0.6) end
+	Is("shut: the pages forgotten", #trail, 0)
+	Is("shut: the mouse not heard", ears:IsEventRegistered("GLOBAL_MOUSE_DOWN"), false)
+	SettingsPanel:Show()
+	Open("Heal Vision")
+	Is("open again: the mouse heard", ears:IsEventRegistered("GLOBAL_MOUSE_DOWN"), true)
+	for i = warned + 1, #wow.warnings do Check("a warning", false, wow.warnings[i]) end
+end
+assert(loadfile("Tools/style-lab/menu_dump.lua"))(client, out, "only=cinematic")
+os.remove(out)
+Kit.Done()

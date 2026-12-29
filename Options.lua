@@ -2180,11 +2180,13 @@ local function ClosedLater() -- (one function, no closure per close)
 	if next(ns.shownSettingsCanvases) then return end
 	ns.WatchEdits(false)
 	if ns.HearUndo then ns.HearUndo(false) end
+	if ns.HearPageBack then ns.HearPageBack(false) end
 	if ns.SettingsClosedAsk then ns.SettingsClosedAsk() end
 end
 local function Watch() -- (each page's edits, to undo: UI/Undo.lua)
 	ns.WatchEdits(true)
 	if ns.HearUndo then ns.HearUndo(true) end
+	if ns.HearPageBack then ns.HearPageBack(true) end -- (UI/PageBack.lua)
 end
 function ns.WatchSettingsCanvas(canvas)
 	local shown = ns.shownSettingsCanvases
@@ -5769,6 +5771,7 @@ do
 		if menu.MarkLine then menu.MarkLine(hub.name, tile.english, tile.tabOf) end
 		if ns.PadRescan then ns.PadRescan() end -- (the cursor's list, Skin.lua)
 		tile.made = true
+		if ns.NotePage then ns.NotePage() end -- (UI/PageBack.lua)
 	end
 	menu.held:SetScript("OnEvent", function(self)
 		self:UnregisterEvent("PLAYER_REGEN_ENABLED")
@@ -6956,6 +6959,13 @@ do
 		local tile = byName[name]
 		return tile ~= nil and tile.canvas ~= nil
 	end
+	-- The hub page on screen now, by its name; nil with none (UI/PageBack.lua).
+	function ns.HubPageNow()
+		for _, hub in ipairs(HUBS) do
+			local tile = hub.current
+			if tile and tile.canvas:IsVisible() then return tile.english end
+		end
+	end
 	-- Whether that page is the one on screen now (a hub tab: its tab picked).
 	-- /cine debug stylelinks: where a link's click landed.
 	function ns.PageOnScreen(name)
@@ -7953,6 +7963,7 @@ function PageMakers.CreateRevealPanel()
 		if i < SETTINGS_TAB and ns.Flag(canvas:IsVisible()) then FillOverview() end
 		FitContentHeight(content)
 		C_Timer.After(0, function() FitContentHeight(content) end)
+		if ns.NotePage then ns.NotePage() end
 	end
 	canvas.showFavorites = function() PickTab(SETTINGS_TAB + 1) end
 	-- (Another page picked in the left list: Cinematic opens on its Overview next. The window shut: where it was.)
@@ -16493,6 +16504,7 @@ local function RefreshKeybinds()
 	end
 end
 
+function ns.KeybindListening() return listening ~= nil end -- (a slot waits for its key: UI/PageBack.lua)
 ns.RefreshKeybindsPage = RefreshKeybinds -- (a frame's key pressed: its "hidden", Frames.lua)
 
 local function StopListening()

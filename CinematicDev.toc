@@ -561,6 +561,7 @@ Dev\AtmosphereTest.lua
 Dev\TintSwitchesTest.lua
 Dev\FolderTabSwitchTest.lua
 Dev\StyleLinksTest.lua
+Dev\PageBackTest.lua
 Dev\StyleOwnTest.lua
 Dev\WholeManaTest.lua
 Dev\GradientTest.lua
@@ -729,6 +730,7 @@ Camera\AutoCamsPage.lua
 LazyPageDefaults.lua
 Options.lua
 UI\Find.lua
+UI\PageBack.lua
 UI\Favorites.lua
 Changelog.lua
 ChangelogCommits.lua

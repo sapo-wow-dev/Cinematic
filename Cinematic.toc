@@ -390,6 +390,7 @@ Camera\AutoCamsPage.lua
 LazyPageDefaults.lua
 Options.lua
 UI\Find.lua
+UI\PageBack.lua
 UI\Favorites.lua
 Changelog.lua
 ChangelogCommits.lua
