@@ -1,4 +1,4 @@
-게임 설정: cut: 10 more
+게임 설정: cut: 9 more
 게임 설정: cut: CineMode 이름표 흐리게, 던전과 
 게임 설정: cut: Duel Vision, CineMode 이름표 흐리
 게임 설정: cut: Nameplate Style: buff and debuff padding
@@ -9,7 +9,7 @@
 게임 설정: cut: 던전과 공격대에서 CineMode, Cine
 게임 설정: cut: 흐려진 이름표는 클릭할 수 없
 고급 창 > Loaded: cut: 적을 대상으로 지정
-고급 창 > Not running: cut: 209 more
+고급 창 > Not running: cut: 218 more
 고급 창 > Not running: cut: Controller Forever missing buffs
 고급 창 > Not running: cut: On the personal resource display
 고급 창 > Not running: cut: 대화하거나 주울 수 있는 대상
@@ -25,13 +25,12 @@
 모듈 편집기: cut: 일반과 거래도
 모듈 편집기: cut: 카메라에 음악
 발동 조건: cut: You sit by a fire from its card or fire 
-유지 중인 게임 설정: cut: 345 more
+유지 중인 게임 설정: cut: 332 more
+유지 중인 게임 설정: cut: Corpse test: soft interact
+유지 중인 게임 설정: cut: Cursor Hide: software cursor
 유지 중인 게임 설정: cut: Game's low health flash off
 유지 중인 게임 설정: cut: SoftTargetIconGameObject
 유지 중인 게임 설정: cut: doNotFlashLowHealthWarning
-유지 중인 게임 설정: cut: enableFloatingCombatText
-유지 중인 게임 설정: cut: floatingCombatTextCombatDamage
-유지 중인 게임 설정: cut: floatingCombatTextCombatDamage_v2
 유지 중인 게임 설정: cut: nameplateForceShowUnitName
 유지 중인 게임 설정: cut: nameplateShowEnemyGuardians
 유지 중인 게임 설정: cut: nameplateShowEnemyMinions
@@ -40,6 +39,7 @@
 유지 중인 게임 설정: cut: nameplateShowEnemyPlayers
 유지 중인 게임 설정: cut: nameplateShowEnemyTotems
 유지 중인 게임 설정: cut: nameplateShowFriendlyNPCs
+유지 중인 게임 설정: cut: nameplateShowFriendlyPlayers
 유지 중인 게임 설정: cut: nameplateUseClassColorForFriendlyPlayerU
 이름표 스위치: cut: Battlegrounds
 이름표 스위치: cut: Critters, minor mobs

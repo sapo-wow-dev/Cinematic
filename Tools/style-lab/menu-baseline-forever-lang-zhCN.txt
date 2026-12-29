@@ -1,10 +1,9 @@
-保留的游戏设置: cut: 345 more
+保留的游戏设置: cut: 332 more
+保留的游戏设置: cut: Corpse test: soft interact
+保留的游戏设置: cut: Cursor Hide: software cursor
 保留的游戏设置: cut: Game's low health flash off
 保留的游戏设置: cut: SoftTargetIconGameObject
 保留的游戏设置: cut: doNotFlashLowHealthWarning
-保留的游戏设置: cut: enableFloatingCombatText
-保留的游戏设置: cut: floatingCombatTextCombatDamage
-保留的游戏设置: cut: floatingCombatTextCombatDamage_v2
 保留的游戏设置: cut: nameplateForceShowUnitName
 保留的游戏设置: cut: nameplateShowEnemyGuardians
 保留的游戏设置: cut: nameplateShowEnemyMinions
@@ -13,6 +12,7 @@
 保留的游戏设置: cut: nameplateShowEnemyPlayers
 保留的游戏设置: cut: nameplateShowEnemyTotems
 保留的游戏设置: cut: nameplateShowFriendlyNPCs
+保留的游戏设置: cut: nameplateShowFriendlyPlayers
 保留的游戏设置: cut: nameplateUseClassColorForFriendlyPlayerU
 姓名板开关: cut: Battlegrounds
 姓名板开关: cut: Critters, minor mobs
@@ -28,7 +28,7 @@
 模块编辑器: cut: 战斗中也保持
 模块编辑器: cut: 没有NPC闲聊
 模块编辑器: cut: 飞行、传送和暂离
-游戏设置: cut: 10 more
+游戏设置: cut: 9 more
 游戏设置: cut: CineMode淡姓名板, 地下城和团队
 游戏设置: cut: Duel Vision, CineMode淡姓名板
 游戏设置: cut: Nameplate Style: buff and debuff padding

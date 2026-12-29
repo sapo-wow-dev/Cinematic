@@ -39,3 +39,7 @@ ForeverDungeonJournalSettings its settings window
 ForeverDungeonJournalSettingsSearch its settings search box
 ForeverDungeonJournalUnlockToast a toast there to be read
 ForeverDungeonJournalSmallMap its small map, opened by the player in place of the World Map
+
+# v4.0.3, 2026-12-29 (read in its code, not run).
+ForeverDungeonJournalRouteReady a prompt at its arrow, up once you reach a dungeon it leads to: there to be answered (Systems/RouteReady.lua:88)
+ForeverDungeonJournalRouteNote a short note at the top of the screen, there to be read (Systems/RouteReady.lua:348)

@@ -1,10 +1,9 @@
-保留的遊戲設定: cut: 345 more
+保留的遊戲設定: cut: 332 more
+保留的遊戲設定: cut: Corpse test: soft interact
+保留的遊戲設定: cut: Cursor Hide: software cursor
 保留的遊戲設定: cut: Game's low health flash off
 保留的遊戲設定: cut: SoftTargetIconGameObject
 保留的遊戲設定: cut: doNotFlashLowHealthWarning
-保留的遊戲設定: cut: enableFloatingCombatText
-保留的遊戲設定: cut: floatingCombatTextCombatDamage
-保留的遊戲設定: cut: floatingCombatTextCombatDamage_v2
 保留的遊戲設定: cut: nameplateForceShowUnitName
 保留的遊戲設定: cut: nameplateShowEnemyGuardians
 保留的遊戲設定: cut: nameplateShowEnemyMinions
@@ -13,6 +12,7 @@
 保留的遊戲設定: cut: nameplateShowEnemyPlayers
 保留的遊戲設定: cut: nameplateShowEnemyTotems
 保留的遊戲設定: cut: nameplateShowFriendlyNPCs
+保留的遊戲設定: cut: nameplateShowFriendlyPlayers
 保留的遊戲設定: cut: nameplateUseClassColorForFriendlyPlayerU
 名條開關: cut: Battlegrounds
 名條開關: cut: Critters, minor mobs
@@ -31,7 +31,7 @@
 進階框架 > Not running: cut: Forever Enhanced Cooldown Manager (2)
 進階框架 > Not running: cut: On the personal resource display
 進階框架 > Not running: cut: 它在可對話或拾取對象上方的
-遊戲設定: cut: 8 more
+遊戲設定: cut: 7 more
 遊戲設定: cut: CineMode淡名條, 地城與團隊副本
 遊戲設定: cut: Duel Vision, CineMode淡名條
 遊戲設定: cut: Nameplate Style: buff and debuff padding
@@ -40,10 +40,10 @@
 遊戲設定: cut: nameplateMaxScaleDistance
 遊戲設定: cut: nameplateMinScaleDistance
 遊戲設定: cut: 地城與團隊副本中的 CineMode, Ci
+遊戲設定: cut: 戰鬥文字樣式, Game's damage number
 遊戲設定: cut: 淡出的名條無法點擊, CineMode淡
 遊戲設定: cut: 淡出的名條無法點擊, Duel Vision
 遊戲設定: cut: 淡出的名條無法點擊, 地城與
-遊戲設定: cut: 非戰鬥CineMode, 戰鬥文字樣式, G
 鏡頭設定 > RP 漫步鏡頭: past: 滑鼠轉向 (+92)
 鏡頭設定 > RP 漫步鏡頭: past: 聊天鏡頭 (+34)
 鏡頭設定 > 任務鏡頭: past: 滑鼠轉向 (+92)

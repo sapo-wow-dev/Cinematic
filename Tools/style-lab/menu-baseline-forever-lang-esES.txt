@@ -87,13 +87,12 @@ Ajustes de cámara > Giro con ratón: past: Frame 131x24 in Giro con ratón (+65
 Ajustes de cámara > Giro con ratón: past: Frame 131x44 in Frame (+657)
 Ajustes de cámara > Giro con ratón: past: Giro con ratón (+657)
 Ajustes del activador > Termina: cut: Según diga el código de su cámara, po
-Ajustes del juego retenidos: cut: 345 more
+Ajustes del juego retenidos: cut: 332 more
+Ajustes del juego retenidos: cut: Corpse test: soft interact
+Ajustes del juego retenidos: cut: Cursor Hide: software cursor
 Ajustes del juego retenidos: cut: Game's low health flash off
 Ajustes del juego retenidos: cut: SoftTargetIconGameObject
 Ajustes del juego retenidos: cut: doNotFlashLowHealthWarning
-Ajustes del juego retenidos: cut: enableFloatingCombatText
-Ajustes del juego retenidos: cut: floatingCombatTextCombatDamage
-Ajustes del juego retenidos: cut: floatingCombatTextCombatDamage_v2
 Ajustes del juego retenidos: cut: nameplateForceShowUnitName
 Ajustes del juego retenidos: cut: nameplateShowEnemyGuardians
 Ajustes del juego retenidos: cut: nameplateShowEnemyMinions
@@ -102,6 +101,7 @@ Ajustes del juego retenidos: cut: nameplateShowEnemyPets
 Ajustes del juego retenidos: cut: nameplateShowEnemyPlayers
 Ajustes del juego retenidos: cut: nameplateShowEnemyTotems
 Ajustes del juego retenidos: cut: nameplateShowFriendlyNPCs
+Ajustes del juego retenidos: cut: nameplateShowFriendlyPlayers
 Ajustes del juego retenidos: cut: nameplateUseClassColorForFriendlyPlayerU
 Cursor > Every camera: cut: Vuelo, AFK, Acogedora, Teletransporte, P
 Editor de módulos: cut: 21 more
@@ -131,7 +131,7 @@ Interruptores de placas: cut: Friendly pets, totems
 Interruptores de placas: cut: Open world
 Interruptores de placas: cut: Outside CineMode
 Marcos avanzados > Loaded: cut: Enemigo fijado
-Marcos avanzados > Not running: cut: 211 more
+Marcos avanzados > Not running: cut: 220 more
 Marcos avanzados > Not running: cut: Controller Forever missing buffs
 Marcos avanzados > Not running: cut: Enemigo fijado
 Marcos avanzados > Not running: cut: On the personal resource display
@@ -139,7 +139,7 @@ Marcos avanzados > Not running: cut: Su barra de progreso de vuelo (Show flig
 Marcos avanzados > Not running: cut: Su indicación de botón sobre lo que pu
 Marcos avanzados > Not running: cut: Sus alertas de procs alrededor del centr
 Nombres: cut: Un solo tamaño
-Opciones del juego: cut: 36 more
+Opciones del juego: cut: 35 more
 Opciones del juego: cut: CineMode atenúa las placas
 Opciones del juego: cut: CineMode atenúa las placas, CineMode en
 Opciones del juego: cut: CineMode en mazmorras y bandas, CineMode

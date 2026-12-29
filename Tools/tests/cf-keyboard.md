@@ -68,3 +68,8 @@ Code: Support/ControllerForever.lua, Frames.lua (ns.BarArtApart). Test: `cfkeybo
   1 s and only CinematicDev writes it; its picture went 1 to 0 between 0.5 and
   1 s later (its clock runs once a second while paused). q7f8a's shot was most
   likely taken inside that second. Both gone in the shot, both back after.
+
+- Open, for the next Controller Forever run (not worth one alone): with Keyboard Mode
+  turned on while CineMode hides the bars, do the game's invisible buttons let clicks
+  through all fight (card 2026-12-29-clicks-mouse-off)? Does any of its parts show for
+  a frame as its login fade ends (card 2026-12-29-cf-veil-end)? Offline: both fixed.

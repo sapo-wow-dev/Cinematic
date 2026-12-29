@@ -64,3 +64,14 @@ FlareUI_MicroMenuToggle its fold arrow, a child of the game's MicroMenuContainer
 FlareUI_TotemBarParked the hidden parent it puts the game's totem bar under: never shown (Modules/ActionBarsSmall.lua:211)
 FlareUI_LootRollWindow the window of its loot roll prompts, next to FlareUI_LootRolls above (a window that asks) (Modules/LootRolls.lua:1743)
 FlareUI_EditModeBox a secure button made for its Edit Mode only (Settings/Registry.lua:921), no art: nothing to fade; checked against v7.3.15, source read 2026-12-22
+
+# v7.4.8, 2026-12-29 (read in its code, not run). FlareUI_DataBar is not here: on the screen and not covered
+# yet, on the bug list.
+FlareUIDataBarClicks the full-screen holder of the data bar's click areas: draws nothing (Modules/DataBar.lua:1276)
+FlareUIDataBarClick* a secure click area over a data bar cell: draws nothing (Modules/DataBar.lua:1252)
+FlareUI_ChatCopyHeader its copy button, inside its chat header (Modules/Chat.lua:1531)
+FlareUI_VolumePanel its volume pop-out, opened by a click (Modules/Chat.lua:3949)
+FlareUI_DialogKey* hidden secure buttons its quest keys click: never shown (Modules/QuestRewards.lua:221)
+FlareUI_FishingCast* a hidden secure button its double click casts with: never shown (Modules/Fishing.lua:122)
+FlareUI_EditModeCollapse a button on the Edit Mode window (EditModeOverlays.lua:434)
+FlareUI_NextBuff a secure button a key clicks for the next missing buff, no size or art: draws nothing (Modules/BuffReminders.lua:2879)

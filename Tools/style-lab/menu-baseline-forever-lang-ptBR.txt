@@ -84,13 +84,12 @@ Configurações de câmera > Giro com o mouse: past: Frame 151x24 in Giro com o 
 Configurações de câmera > Giro com o mouse: past: Frame 151x44 in Frame (+710)
 Configurações de câmera > Giro com o mouse: past: Giro com o mouse (+710)
 Configurações do gatilho > Termina: cut: Como o código da câmera dele mandar, p
-Configurações do jogo retidas: cut: 345 more
+Configurações do jogo retidas: cut: 332 more
+Configurações do jogo retidas: cut: Corpse test: soft interact
+Configurações do jogo retidas: cut: Cursor Hide: software cursor
 Configurações do jogo retidas: cut: Game's low health flash off
 Configurações do jogo retidas: cut: SoftTargetIconGameObject
 Configurações do jogo retidas: cut: doNotFlashLowHealthWarning
-Configurações do jogo retidas: cut: enableFloatingCombatText
-Configurações do jogo retidas: cut: floatingCombatTextCombatDamage
-Configurações do jogo retidas: cut: floatingCombatTextCombatDamage_v2
 Configurações do jogo retidas: cut: nameplateForceShowUnitName
 Configurações do jogo retidas: cut: nameplateShowEnemyGuardians
 Configurações do jogo retidas: cut: nameplateShowEnemyMinions
@@ -99,8 +98,9 @@ Configurações do jogo retidas: cut: nameplateShowEnemyPets
 Configurações do jogo retidas: cut: nameplateShowEnemyPlayers
 Configurações do jogo retidas: cut: nameplateShowEnemyTotems
 Configurações do jogo retidas: cut: nameplateShowFriendlyNPCs
+Configurações do jogo retidas: cut: nameplateShowFriendlyPlayers
 Configurações do jogo retidas: cut: nameplateUseClassColorForFriendlyPlayerU
-Configurações do jogo: cut: 35 more
+Configurações do jogo: cut: 34 more
 Configurações do jogo: cut: CineMode em masmorras e raides, CineMode
 Configurações do jogo: cut: CineMode: placas somem, CineMode em masm
 Configurações do jogo: cut: Escala de bônus e penalidades nas placa

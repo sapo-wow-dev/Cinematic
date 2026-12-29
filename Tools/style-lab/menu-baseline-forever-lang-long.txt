@@ -29,7 +29,7 @@ AdvancedAdvaAdvan FramesFraFram > Loaded: cut: AlwaysAlw
 AdvancedAdvaAdvan FramesFraFram > Loaded: cut: EnemyEn targetedtarg
 AdvancedAdvaAdvan FramesFraFram > Loaded: cut: In combatcom
 AdvancedAdvaAdvan FramesFraFram > Loaded: over: AlwaysAlw / CombatCom
-AdvancedAdvaAdvan FramesFraFram > Not running: cut: 432 more
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: 450 more
 AdvancedAdvaAdvan FramesFraFram > Not running: cut: AlwaysAlw
 AdvancedAdvaAdvan FramesFraFram > Not running: cut: Controller Forever missing buffs
 AdvancedAdvaAdvan FramesFraFram > Not running: cut: EnemyEn targetedtarg
@@ -191,7 +191,7 @@ EmoteEm VisionVis > Moment Emote, full: cut: YouYo're welcomewel
 EmoteEm VisionVis > Moment Res: cut: YouYo're welcomewel
 EmoteEm VisionVis > Moment Trade, off: cut: YouYo're welcomewel
 EmoteEm VisionVis > More: cut: GamepadGam answerans buttonbut
-GameGa SettingsSett: cut: 66 more
+GameGa SettingsSett: cut: 62 more
 GameGa SettingsSett: cut: AlwaysAlw showsh nameplatesname
 GameGa SettingsSett: cut: AlwaysAlw showsh namesna on nameplatesna
 GameGa SettingsSett: cut: CineModeCine fadesfa nameplatesname
@@ -242,13 +242,12 @@ GamepadGam FramesFra > ReticleRetRetiReticl (centercencentcenter dotdododot): cu
 GamepadGam FramesFra > ReticleRetRetiReticl (centercencentcenter dotdododot): cut: SameSa as RaidRaRaiRaid framesfraframfra
 GamepadGam FramesFra: cut: In combatcom  ·  EnemyEnEne targetedtar
 GamepadGam FramesFra: cut: SameSa as RaidRaRaiRaid framesfraframfra
-HeldHe GameGa SettingsSett: cut: 345 more
+HeldHe GameGa SettingsSett: cut: 332 more
+HeldHe GameGa SettingsSett: cut: Corpse test: soft interact
+HeldHe GameGa SettingsSett: cut: Cursor Hide: software cursor
 HeldHe GameGa SettingsSett: cut: Game's low health flash off
 HeldHe GameGa SettingsSett: cut: SoftTargetIconGameObject
 HeldHe GameGa SettingsSett: cut: doNotFlashLowHealthWarning
-HeldHe GameGa SettingsSett: cut: enableFloatingCombatText
-HeldHe GameGa SettingsSett: cut: floatingCombatTextCombatDamage
-HeldHe GameGa SettingsSett: cut: floatingCombatTextCombatDamage_v2
 HeldHe GameGa SettingsSett: cut: nameplateForceShowUnitName
 HeldHe GameGa SettingsSett: cut: nameplateShowEnemyGuardians
 HeldHe GameGa SettingsSett: cut: nameplateShowEnemyMinions
@@ -257,6 +256,7 @@ HeldHe GameGa SettingsSett: cut: nameplateShowEnemyPets
 HeldHe GameGa SettingsSett: cut: nameplateShowEnemyPlayers
 HeldHe GameGa SettingsSett: cut: nameplateShowEnemyTotems
 HeldHe GameGa SettingsSett: cut: nameplateShowFriendlyNPCs
+HeldHe GameGa SettingsSett: cut: nameplateShowFriendlyPlayers
 HeldHe GameGa SettingsSett: cut: nameplateUseClassColorForFriendlyPlayerU
 LetterboxLett > All on > More: cut: AlwaysAlw
 LetterboxLett > All on > More: cut: OutOu of combatcom

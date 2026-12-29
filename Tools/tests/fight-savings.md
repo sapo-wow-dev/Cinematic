@@ -23,3 +23,5 @@ Q2 no: the log names the icons that differ; the old search back for that bar kin
 | 2 | 2026-12-28 | /cine debug perf cine fightsavings (q6cf6) | Q3 to Q6. 8 PASS, no errors | nothing. The name fade fix has no timing of its own (proven offline only) |
 
 Found offline after run 1 (fadecheap): in a fight, a minimap back up within 0.5 s of shrinking stayed small up to 5 s with fix 4. It books its own wake now (ns.SetEntryAlpha). It failed once before run 1 too and was put down to an edit under way; the swing bar's old timer then hid it.
+
+Open, for the next fight run (not worth one alone; card 2026-12-29-fight-look-gaps): does the game ever set a held power bar back up in a real fight, and is it down again within half a second? Offline yes (fight-powerbar).

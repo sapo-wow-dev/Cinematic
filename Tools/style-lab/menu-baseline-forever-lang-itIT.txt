@@ -35,13 +35,12 @@ Gruppo e incursione > Riquadri d'incursione: cut: Classico  ·  Combattendo  · 
 Gruppo e incursione > Riquadri del gruppo: cut: Classico  ·  Combattendo  ·  Istanze  
 Gruppo e incursione: cut: Classico  ·  Combattendo  ·  Istanze  
 Impostazioni attivatore > Finisce: cut: Come dice il codice della sua telecamera
-Impostazioni di gioco trattenute: cut: 345 more
+Impostazioni di gioco trattenute: cut: 332 more
+Impostazioni di gioco trattenute: cut: Corpse test: soft interact
+Impostazioni di gioco trattenute: cut: Cursor Hide: software cursor
 Impostazioni di gioco trattenute: cut: Game's low health flash off
 Impostazioni di gioco trattenute: cut: SoftTargetIconGameObject
 Impostazioni di gioco trattenute: cut: doNotFlashLowHealthWarning
-Impostazioni di gioco trattenute: cut: enableFloatingCombatText
-Impostazioni di gioco trattenute: cut: floatingCombatTextCombatDamage
-Impostazioni di gioco trattenute: cut: floatingCombatTextCombatDamage_v2
 Impostazioni di gioco trattenute: cut: nameplateForceShowUnitName
 Impostazioni di gioco trattenute: cut: nameplateShowEnemyGuardians
 Impostazioni di gioco trattenute: cut: nameplateShowEnemyMinions
@@ -50,8 +49,9 @@ Impostazioni di gioco trattenute: cut: nameplateShowEnemyPets
 Impostazioni di gioco trattenute: cut: nameplateShowEnemyPlayers
 Impostazioni di gioco trattenute: cut: nameplateShowEnemyTotems
 Impostazioni di gioco trattenute: cut: nameplateShowFriendlyNPCs
+Impostazioni di gioco trattenute: cut: nameplateShowFriendlyPlayers
 Impostazioni di gioco trattenute: cut: nameplateUseClassColorForFriendlyPlayerU
-Impostazioni di gioco: cut: 20 more
+Impostazioni di gioco: cut: 19 more
 Impostazioni di gioco: cut: Barre dissolte non cliccabili, CineMode 
 Impostazioni di gioco: cut: Barre dissolte non cliccabili, Duel Visi
 Impostazioni di gioco: cut: CineMode in spedizioni e incursioni, Cin
@@ -209,7 +209,7 @@ Range Vision > Home, More: cut: Evidenziazione di te stesso
 Range Vision: cut: Evidenziazione di te stesso
 Registro attivatori: cut: Ancora nulla. Fai qualcosa che uno dei t
 Riquadri avanzati > Loaded: cut: Nemico mirato
-Riquadri avanzati > Not running: cut: 211 more
+Riquadri avanzati > Not running: cut: 220 more
 Riquadri avanzati > Not running: cut: Controller Forever missing buffs
 Riquadri avanzati > Not running: cut: I suoi avvisi dei proc attorno al centro
 Riquadri avanzati > Not running: cut: La sua barra di avanzamento del volo (Sh

@@ -42,3 +42,7 @@ PolestarOpenProfession a secure button inside its guide window (fades with the P
 # Toasts: short alerts, up a few seconds.
 PolestarToastLine its toast anchor line
 PolestarRareCardTarget a secure button on its rare toast card
+
+# v0.5.1, 2026-12-29: no such frame. The check takes another file's NAME for Nav/Prompts.lua:313's, which is
+# PolestarTravelButton (Prompts.lua:68), a row since the Support file has it.
+PolestarTarget its travel button, misread: covered (Nav/Prompts.lua:313)

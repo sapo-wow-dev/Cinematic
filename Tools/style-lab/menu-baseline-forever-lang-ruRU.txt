@@ -27,7 +27,7 @@ Quest Vision > All on > Кнопка предмета задания: cut: Св�
 Имена: cut: Один размер
 Индикаторы: cut: По умолчанию
 Курсор > Every camera: cut: Полет, АФК, Уют, Телепо
-Настройки игры: cut: 54 more
+Настройки игры: cut: 53 more
 Настройки игры: cut: nameplateMaxScaleDistance
 Настройки игры: cut: nameplateMinScaleDistance
 Настройки игры: cut: Имена вражеских игрок
@@ -148,7 +148,7 @@ Quest Vision > All on > Кнопка предмета задания: cut: Св�
 Расширенные рамки > Loaded: cut: Враг в цели
 Расширенные рамки > Loaded: cut: Копировать во все
 Расширенные рамки > Loaded: over: По умолчанию / Копировать во все
-Расширенные рамки > Not running: cut: 211 more
+Расширенные рамки > Not running: cut: 220 more
 Расширенные рамки > Not running: cut: Controller Forever missing buffs
 Расширенные рамки > Not running: cut: On the personal resource display
 Расширенные рамки > Not running: cut: Враг в цели
@@ -193,13 +193,12 @@ Quest Vision > All on > Кнопка предмета задания: cut: Св�
 Триггеры: cut: Вы садитесь у костра ч
 Триггеры: cut: Стоять на месте
 Триггеры: cut: Те, кто дает задания
-Удерживаемые настройки игры: cut: 345 more
+Удерживаемые настройки игры: cut: 332 more
+Удерживаемые настройки игры: cut: Corpse test: soft interact
+Удерживаемые настройки игры: cut: Cursor Hide: software cursor
 Удерживаемые настройки игры: cut: Game's low health flash off
 Удерживаемые настройки игры: cut: SoftTargetIconGameObject
 Удерживаемые настройки игры: cut: doNotFlashLowHealthWarning
-Удерживаемые настройки игры: cut: enableFloatingCombatText
-Удерживаемые настройки игры: cut: floatingCombatTextCombatDamage
-Удерживаемые настройки игры: cut: floatingCombatTextCombatDamage_v2
 Удерживаемые настройки игры: cut: nameplateForceShowUnitName
 Удерживаемые настройки игры: cut: nameplateShowEnemyGuardians
 Удерживаемые настройки игры: cut: nameplateShowEnemyMinions
@@ -208,6 +207,7 @@ Quest Vision > All on > Кнопка предмета задания: cut: Св�
 Удерживаемые настройки игры: cut: nameplateShowEnemyPlayers
 Удерживаемые настройки игры: cut: nameplateShowEnemyTotems
 Удерживаемые настройки игры: cut: nameplateShowFriendlyNPCs
+Удерживаемые настройки игры: cut: nameplateShowFriendlyPlayers
 Удерживаемые настройки игры: cut: nameplateUseClassColorForFriendlyPlayerU
 Цветной оттенок: clash: Грезы / +
 Цветной оттенок: cut: Новый оттенок

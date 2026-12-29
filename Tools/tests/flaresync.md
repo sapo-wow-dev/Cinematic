@@ -20,3 +20,5 @@ Q2 no: the old way runs by itself, the setup step says so; read what differs in 
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
 | 1 q7f54 | 2026-12-28 | flaresync | Q2-Q7: 13 pass, 0 fail, 0 errors, 0 blocked | FlareUI's chat in the Gamepad UI itself (run had it off); a damage meter held by CineMode at a Fast/Slow Show Speed |
+
+Open, for the next FlareUI run (not worth one alone; card 2026-12-29-flare-held-hide): a bar on its Out of Combat Show, hidden by CineMode, a fight started, CineMode let go: no flash? With its real fader offline: none.

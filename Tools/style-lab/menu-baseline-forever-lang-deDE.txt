@@ -9,7 +9,7 @@ Auslöser: cut: Priorität
 Auslöser: cut: Rasten mit einem Lagerfeuer-Stärkungsza
 Auslöserprotokoll: cut: Noch nichts. Tu etwas, worauf einer dein
 Erweiterte Rahmen > Loaded: cut: Feind anvisiert
-Erweiterte Rahmen > Not running: cut: 211 more
+Erweiterte Rahmen > Not running: cut: 220 more
 Erweiterte Rahmen > Not running: cut: Controller Forever missing buffs
 Erweiterte Rahmen > Not running: cut: Feind anvisiert
 Erweiterte Rahmen > Not running: cut: On the personal resource display
@@ -18,13 +18,12 @@ Erweiterte Rahmen > Not running: cut: Seine Flugfortschrittsleiste (Show fligh
 Erweiterte Rahmen > Not running: cut: Seine Proc-Hinweise um die Bildschirmmit
 Farbtönung: cut: Dämmerungsverlauf
 Farbtönung: cut: Neue Tönung
-Gehaltene Spieleinstellungen: cut: 345 more
+Gehaltene Spieleinstellungen: cut: 332 more
+Gehaltene Spieleinstellungen: cut: Corpse test: soft interact
+Gehaltene Spieleinstellungen: cut: Cursor Hide: software cursor
 Gehaltene Spieleinstellungen: cut: Game's low health flash off
 Gehaltene Spieleinstellungen: cut: SoftTargetIconGameObject
 Gehaltene Spieleinstellungen: cut: doNotFlashLowHealthWarning
-Gehaltene Spieleinstellungen: cut: enableFloatingCombatText
-Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatDamage
-Gehaltene Spieleinstellungen: cut: floatingCombatTextCombatDamage_v2
 Gehaltene Spieleinstellungen: cut: nameplateForceShowUnitName
 Gehaltene Spieleinstellungen: cut: nameplateShowEnemyGuardians
 Gehaltene Spieleinstellungen: cut: nameplateShowEnemyMinions
@@ -33,6 +32,7 @@ Gehaltene Spieleinstellungen: cut: nameplateShowEnemyPets
 Gehaltene Spieleinstellungen: cut: nameplateShowEnemyPlayers
 Gehaltene Spieleinstellungen: cut: nameplateShowEnemyTotems
 Gehaltene Spieleinstellungen: cut: nameplateShowFriendlyNPCs
+Gehaltene Spieleinstellungen: cut: nameplateShowFriendlyPlayers
 Gehaltene Spieleinstellungen: cut: nameplateUseClassColorForFriendlyPlayerU
 Kameraeinstellungen > AFK-Kamera: past: Autolauf-Kamera (+106)
 Kameraeinstellungen > AFK-Kamera: past: Chat-Kamera (+365)
@@ -172,7 +172,7 @@ Plakettenschalter: cut: Open world
 Plakettenschalter: cut: Outside CineMode
 Skripte > Skript: cut: Innerhalb von 45° um den Pendelbeginn p
 Smart: over: Markierung / Aussehen
-Spieleinstellungen: cut: 20 more
+Spieleinstellungen: cut: 19 more
 Spieleinstellungen: cut: Ausgeblendete Plaketten nicht anklickbar
 Spieleinstellungen: cut: Duel Vision, Plaketten in CineMode
 Spieleinstellungen: cut: Feindliche Namensplaketten

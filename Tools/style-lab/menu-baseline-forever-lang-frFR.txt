@@ -45,7 +45,7 @@ Liens > Links: cut: Barres de vie et de puissance
 Liens > Links: cut: Gestionnaire de recharges
 Liens: cut: Affichage ressources perso
 Liens: cut: Barres de vie et de puissance
-Paramètres du jeu: cut: 31 more
+Paramètres du jeu: cut: 30 more
 Paramètres du jeu: cut: Afficher les barres hors écran
 Paramètres du jeu: cut: Barres de nom des PNJ alliés
 Paramètres du jeu: cut: Barres de nom des gardiens alliés
@@ -144,13 +144,12 @@ Réglages des caméras > Rotation à la souris: past: Frame 159x24 in Rotation �
 Réglages des caméras > Rotation à la souris: past: Frame 159x44 in Frame (+675)
 Réglages des caméras > Rotation à la souris: past: Rotation à la souris (+675)
 Réglages du déclencheur > Fin: cut: Selon le code de sa caméra, pour l'inst
-Réglages du jeu retenus: cut: 345 more
+Réglages du jeu retenus: cut: 332 more
+Réglages du jeu retenus: cut: Corpse test: soft interact
+Réglages du jeu retenus: cut: Cursor Hide: software cursor
 Réglages du jeu retenus: cut: Game's low health flash off
 Réglages du jeu retenus: cut: SoftTargetIconGameObject
 Réglages du jeu retenus: cut: doNotFlashLowHealthWarning
-Réglages du jeu retenus: cut: enableFloatingCombatText
-Réglages du jeu retenus: cut: floatingCombatTextCombatDamage
-Réglages du jeu retenus: cut: floatingCombatTextCombatDamage_v2
 Réglages du jeu retenus: cut: nameplateForceShowUnitName
 Réglages du jeu retenus: cut: nameplateShowEnemyGuardians
 Réglages du jeu retenus: cut: nameplateShowEnemyMinions
@@ -159,6 +158,7 @@ Réglages du jeu retenus: cut: nameplateShowEnemyPets
 Réglages du jeu retenus: cut: nameplateShowEnemyPlayers
 Réglages du jeu retenus: cut: nameplateShowEnemyTotems
 Réglages du jeu retenus: cut: nameplateShowFriendlyNPCs
+Réglages du jeu retenus: cut: nameplateShowFriendlyPlayers
 Réglages du jeu retenus: cut: nameplateUseClassColorForFriendlyPlayerU
 Scripts > Script: cut: Balancement dans les 45° autour de son 
 Teinte de couleur: cut: Nouvelle teinte
