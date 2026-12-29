@@ -6562,7 +6562,7 @@ end
 -- cinematic and elapsed, waiting for the second half. (At low frame rates, with a
 -- tick due every frame, both halves still run in one.)
 local tickRest = {}
-local framesPass = { elapsed = 0, stepped = 0, sinceFull = 0, fightWait = 0.125, fightSettledWait = 0.5, rowFreshAt = -math.huge } -- (sinceFull: seconds since the last whole pass)
+local framesPass = { elapsed = 0, stepped = 0, sinceFull = 0, fightWait = 0.125, fightSettledWait = 0.5, rowFreshAt = -math.huge, shortTill = 0 } -- (sinceFull: seconds since the last whole pass)
 local IDLE_PASS = 0.5 -- (seconds: the frames pass out of CineMode, all settled)
 local CINE_IDLE_PASS = 0.25 -- (seconds: in CineMode, out of fights, all settled and nothing changed)
 local CINE_SLOW_PASS = 1 -- (seconds: the same, and the Calm Timer over with the settings closed, ns.SlowChecks)
@@ -6575,7 +6575,8 @@ local CINE_SLOW_PASS = 1 -- (seconds: the same, and the Calm Timer over with the
 -- and the frame groups' own checks, waking the pass only on a change). The
 -- timer stays a long safety net: SAFE in CineMode, OFF_SAFE out of it, where
 -- a wake brings the pass no sooner than OFF_WOKEN after the last (the old
--- IDLE_PASS: as before for what changes). Fights as they were.)
+-- IDLE_PASS: as before for what changes). Fights as they were, till
+-- 2026-12-28: the watch there too, at fightSettledWait.)
 framesPass.SAFE, framesPass.OFF_SAFE, framesPass.OFF_WOKEN, framesPass.WATCH = 5, 2, 0.5, 0.25
 framesPass.watchAt = 0
 -- The pass again at t (GetTime seconds) at the latest: the soonest asked is
@@ -7708,9 +7709,29 @@ local function OnUpdate(_, elapsed)
 			if not framesRest then Step(ns.CheckRowWatchers, true) end -- (the facts just worked out: ns.WatchRow)
 		end
 	end
+	-- (In a fight too since 2026-12-28, once every frame's settled: the watch
+	-- at the pass's old pace there, fightSettledWait, with a look of its own
+	-- (Frames.lua's tickTables.FightLook), and the pass only when it found
+	-- something, or SAFE seconds on. The second half keeps the pace the passes
+	-- gave it: marked each look. Not while a frame needs the pass itself
+	-- (ns.framesFightShort: then no look either for SAFE seconds, shortTill), nor after a rare event that waits for the timer
+	-- (ns.framesSoftDue): the timer as it was. ns.perfOld.fightWatch: as before.)
+	local fightLong = fight and fadeOn and not immersive and not framesRest and not passOld and ns.framesSettled
+		and fight == pass.fight and ns.FramesWatch and not (ns.perfOld and ns.perfOld.fightWatch) or false
+	if fightLong then
+		if GetTime() >= pass.watchAt and GetTime() >= pass.shortTill then
+			pass.watchAt = GetTime() + pass.fightSettledWait
+			ns.framesFightShort = true -- (the look says otherwise as it ends: one that errors leaves the old timer)
+			Step(ns.FramesWatch, fadeOn, false, true)
+			if ns.framesFightShort then pass.shortTill = GetTime() + pass.SAFE end
+			Step(ns.CheckRowWatchers, true)
+			idleTick.rest.dirty = true
+		end
+		fightLong = pass.fightSeen and not ns.framesFightShort and not ns.framesSoftDue
+	end
 	local wait = not immersive and (not fadeOn and (passOld and IDLE_PASS or pass.OFF_SAFE) or (fight and ((ns.framesSettled
 		or (ns.framesFadeOnly and not (ns.perfOld and ns.perfOld.fightWait))) and fight == pass.fight
-		and pass.fightSettledWait or pass.fightWait)
+		and (fightLong and pass.SAFE or pass.fightSettledWait) or pass.fightWait)
 		or (passOld and (ns.SlowChecks() and CINE_SLOW_PASS or CINE_IDLE_PASS) or pass.SAFE))) or nil
 	-- (Out of CineMode nothing it goes by needs the pass at once: kept to its
 	-- IDLE_PASS whatever comes, as before. Now a wake there brings it once that
@@ -7778,7 +7799,17 @@ local function OnUpdate(_, elapsed)
 				ns.ProfileCount("frames pass not cheap: " .. stop)
 			end
 		end
-		ns.framesWake = nil
+		-- (In a fight: the watch's look first, so what its next one compares with
+		-- is what this pass draws. fightSeen: it did.)
+		pass.fightSeen = fight and fadeOn and not immersive and not passOld and ns.FramesWatch
+			and GetTime() >= pass.shortTill and not (ns.perfOld and ns.perfOld.fightWatch) or false
+		if pass.fightSeen and pass.watchAt ~= GetTime() + pass.fightSettledWait then
+			ns.framesFightShort = true
+			Step(ns.FramesWatch, fadeOn, false, true)
+			pass.watchAt = GetTime() + pass.fightSettledWait
+			if ns.framesFightShort then pass.shortTill = GetTime() + pass.SAFE end
+		end
+		ns.framesWake, ns.framesSoftDue = nil, nil
 		pass.wakeAt = nil -- (the pass asks again for what it still waits on: ns.WakeFramesAt)
 		pass.skip = true
 		pass.fadeOn, pass.fight, pass.immersive, pass.x, pass.y = fadeOn, fight, immersive, x, y

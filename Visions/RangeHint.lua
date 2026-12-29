@@ -485,10 +485,26 @@ local autoSpell -- the first of barSpells not skipped, else your first melee att
 local Yards = ns.RangeYards
 Yards.byTalents = nil
 
+-- (Each spell's name, ranges and whether it's an attack, kept till your spells
+-- or talents change (a talent can change a range): any button changing on your
+-- bars looks at all 180 again, and each look asked the game for a new table
+-- per attack (its checks: 83 KB a run, /perf 2026-12-28). Only whole, plain answers
+-- are kept: a spell the game doesn't know yet is asked again. One small table
+-- a spell, once. ns.perfOld.rangeKept: asked each time, as before.)
+Yards.kept = {}
 local function SpellInfo(id)
+	local kept = Yards.kept[id]
+	if kept and not (ns.perfOld and ns.perfOld.rangeKept) then return kept.name, kept.max, kept.min end
 	if C_Spell and C_Spell.GetSpellInfo then
 		local ok, info = pcall(C_Spell.GetSpellInfo, id)
-		if ok and type(info) == "table" then return info.name, info.maxRange, info.minRange end
+		if ok and type(info) == "table" then
+			local name, most, least = info.name, info.maxRange, info.minRange
+			if Plain(name) and Plain(most) and Plain(least) and type(name) == "string" and type(most) == "number"
+				and type(least) == "number" then
+				Yards.kept[id] = { name = name, max = most, min = least }
+			end
+			return name, most, least
+		end
 		return nil
 	end
 	if GetSpellInfo then
@@ -500,7 +516,11 @@ end
 local function IsHarmful(id)
 	local test = C_Spell and C_Spell.IsSpellHarmful or IsHarmfulSpell
 	if not test then return false end
+	-- (Kept beside its ranges, so only for a spell the game knows.)
+	local kept = not (ns.perfOld and ns.perfOld.rangeKept) and Yards.kept[id] or nil
+	if kept and kept.harmful ~= nil then return kept.harmful end
 	local ok, is = pcall(test, id)
+	if kept and ok and Plain(is) and type(is) == "boolean" then kept.harmful = is end
 	return ok and is == true
 end
 
@@ -2303,6 +2323,7 @@ function Wake()
 		macroBook = nil
 		wipe(nameOf)
 		wipe(leastOf)
+		wipe(Yards.kept)
 		wipe(attackKind)
 		wipe(pickSets)
 		Listen(true)
@@ -2368,6 +2389,7 @@ events:SetScript("OnEvent", function(_, event, id, inRange)
 	end
 	if Yards.TALENT_EVENTS[event] then
 		scanned = false -- (Auto by your talents: picked again when next asked)
+		wipe(Yards.kept) -- (a talent can change a range)
 		if eventMode and UnitExists("target") then CheckSoon() end
 		return
 	end
@@ -2378,6 +2400,7 @@ events:SetScript("OnEvent", function(_, event, id, inRange)
 		if event == "SPELLS_CHANGED" then
 			wipe(nameOf)
 			wipe(leastOf)
+			wipe(Yards.kept)
 			wipe(attackKind)
 			wipe(pickSets)
 		end

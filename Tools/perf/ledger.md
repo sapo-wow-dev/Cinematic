@@ -817,6 +817,12 @@ cursor.SpotCheck), the pass woken as it lets go. On the real tick offline: 56 ->
 while held. Old way: ns.perfOld.spotHold. Offline spothold.lua. Card 2026-12-28-minimap-spot-check.md. Measure: "frames pass ran: woken: end: minimap
 spot held" gone from the next recording by such a spot.
 
+Fights, four fixes (2026-12-28): Cooldown Manager icons from the game's own list (cdmWalk), Range Vision's bar spells kept (rangeKept),
+name rows fade only what's up (nameFadeAll), a small look in place of the 0.5 s whole frames pass (fightWatch). Old ways: ns.perfOld.<flag>.
+Expected 0.2 to 0.3 ms a frame in a fight. Measured, A/B in one fight (q6cf6, forever, 4 addons, 64 fps): 0.441 -> 0.382 ms a frame; icon search
+0.097 -> 0.059 ms; range scan 0.13 -> 0.09 ms, 7.0 -> 0.6 KB; whole passes 2.53 -> 0.86 a second, passes and looks 0.0718 -> 0.0524 ms a frame.
+Less than expected: the whole of us was only 0.44 ms there. Name fades not timed alone. Cards 2026-12-28-cooldown-icon-walk, -range-spells-kept, -name-row-fade, -fight-frames-pass.
+
 ## Ruled out
 
 - Support/ElvUI.lua's fade hook and scanner (2026-12-28, code not changed). In game (q8231, forever, solo, ElvUI the only UI suite, 77.7 fps,

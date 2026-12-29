@@ -41,6 +41,8 @@ local GAME_ONLY = {
 	{ "clickswalk", "the walk turned" },
 	-- (The stand-in draws no frames, so its recording has no Vitals row: keptanswers, 2026-12-28.)
 	{ "keptanswers", "edges drawing: 0%.0000 ms" },
+	-- (Its passes and calls stood in for cost and count alike: fightsavings, 2026-12-28.)
+	{ "fightsavings", "fewer whole frames passes" }, { "fightsavings", "cheaper" }, { "fightsavings", "less garbage" },
 }
 local function GameOnly(line)
 	for _, each in ipairs(GAME_ONLY) do

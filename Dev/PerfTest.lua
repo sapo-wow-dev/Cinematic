@@ -133,6 +133,10 @@
 --                 our whole ms a frame beside them; then 10 s recorded:
 --                 each part's ms a frame, calls a second, ms a call, KB a
 --                 second; which cast bars run their per-frame hook
+--  fightsavings  a fight you start: the four fixes of 2026-12-28 against
+--                 their old code (icon search, range scan, name fades, the
+--                 frames pass): ms and passes a second in 12 alternating
+--                 windows, the same icons found, what the fight's look missed
 -- Every timing is one call a frame (a frame's caches start fresh, as in
 -- play), with its garbage counted exactly (collection paused around the call).
 -- Results: CinematicDB.perfResults[step] (the latest) and perfHistory (every
@@ -4229,6 +4233,243 @@ ns.TestKit.Define({
 		-- with the profiler off (the game's own figure for us, a frame): the
 		-- rest-sleep fixes turned back (ns.perfOld, OLD below), then as they
 		-- are; then a CPU recording: each row's runs a second, and its wakes.
+		-- The four fixes of 2026-12-28 (the recording of 15:36; ledger
+		-- Tools/tests/fight-savings.md), in one fight you start: the icon walk
+		-- and Range Vision's scan of your bars timed old and new at the same
+		-- moment, with whether the walk finds the same icons; 12 short windows
+		-- alternating old and new code (our whole ms a frame, the whole frames
+		-- passes a second and the watch's time); at each new window's end the
+		-- whole pass run, and any frame it moves that the look hadn't seen;
+		-- then 10 s recorded.
+		{ key = "fightsavings", title = "the 12-28 fight fixes old against new: icon search, range scan, name fades, frames pass",
+			proven = "perf run q6cf6, 2026-12-28: 0.441 -> 0.382 ms a frame in a fight, passes 2.53 -> 0.86 a second",
+			seconds = 60,
+			say = "In a fight or not; if not, start one when asked (a training dummy, or any mob), "
+				.. "then hands off: auto attack keeps it going about 50 s.",
+			run = function(r)
+				if ns.loopAudit then return r:Skip("another loop measure is running") end
+				if ns.IsProfiling and ns.IsProfiling() then return r:Skip("a CPU recording is running: stop it first") end
+				if not ns.lastCinematic then return r:Skip("CineMode not on") end
+				local OLD = { cdmWalk = true, rangeKept = true, nameFadeAll = true, fightWatch = true }
+				local metric = C_AddOnProfiler and C_AddOnProfiler.GetAddOnMetric and Enum.AddOnProfilerMetric
+					and Enum.AddOnProfilerMetric.LastTime
+				-- (The kit's putBack puts the counters off again if the step is cut short.)
+				local update, watch = ns.UpdateFrames, ns.FramesWatch
+				local passes, passMs, looks, lookMs = 0, 0, 0, 0
+				ns.UpdateFrames = function(...)
+					local at = debugprofilestop()
+					update(...)
+					passes, passMs = passes + 1, passMs + debugprofilestop() - at
+				end
+				ns.FramesWatch = function(...)
+					local at = debugprofilestop()
+					local wake = watch(...)
+					looks, lookMs = looks + 1, lookMs + debugprofilestop() - at
+					return wake
+				end
+				ns.perfSplitUndo = function() ns.UpdateFrames, ns.FramesWatch = update, watch end
+				if not InCombatLockdown() then
+					r:Prompt("Your turn. Start a fight (a training dummy, or any mob), then hands off: auto attack keeps it going.")
+					if not Within(r, 300, InCombatLockdown) then return r:Skip("no fight started in 5 minutes") end
+				end
+				r:Prompt("Hands off: the fight measured about 50 s.", nil, 55, nil, true)
+				r:Sleep(2) -- (its fade in done)
+				-- (1) The same icons, old search and new, and each one's cost.
+				local function Icons(old)
+					ns.perfOld = old and OLD or nil
+					local set, n = {}, 0
+					local at = debugprofilestop()
+					for _ = 1, 20 do ns.EachCooldownIcon(function() end) end
+					local ms = (debugprofilestop() - at) / 20
+					ns.EachCooldownIcon(function(icon, id, bar) set[icon] = tostring(bar) .. " " .. tostring(id) n = n + 1 end)
+					ns.perfOld = nil
+					return set, n, ms
+				end
+				local icons = { same = true, times = 0, old = 0, new = 0, most = 0 }
+				local function CompareIcons()
+					local was, n, oldMs = Icons(true)
+					local is, m, newMs = Icons(false)
+					icons.times, icons.old, icons.new = icons.times + 1, icons.old + oldMs, icons.new + newMs
+					icons.most = math.max(icons.most, n)
+					if n ~= m then icons.same = false end
+					for icon, what in pairs(was) do
+						if is[icon] ~= what then
+							icons.same = false
+							r:Log(("  icon differs: old %s, new %s"):format(what, tostring(is[icon])))
+						end
+					end
+				end
+				CompareIcons()
+				-- (2) A look at your bars for the attack to go by.
+				local RH, scan = ns.RangeHint, {}
+				if RH and RH.Spells then
+					for _, side in ipairs({ "old", "new" }) do
+						ns.perfOld = side == "old" and OLD or nil
+						RH.Spells() -- (kept answers filled)
+						collectgarbage("stop")
+						local kb, at = collectgarbage("count"), debugprofilestop()
+						for _ = 1, 5 do RH.Spells() end
+						scan[side] = { ms = (debugprofilestop() - at) / 5, kb = (collectgarbage("count") - kb) / 5 }
+						collectgarbage("restart")
+						ns.perfOld = nil
+						r:Sleep(0.1)
+					end
+				end
+				-- (3) The windows; at a new one's end, what the whole pass finds.
+				local sides = { old = { us = 0, n = 0, passes = 0, passMs = 0, looks = 0, lookMs = 0, seconds = 0, windows = 0 },
+					new = { us = 0, n = 0, passes = 0, passMs = 0, looks = 0, lookMs = 0, seconds = 0, windows = 0 } }
+				local dropped, checks, missed, short, shortWhy = 0, 0, {}, 0, {}
+				local function Window(side)
+					ns.perfOld = side == "old" and OLD or nil
+					r:Sleep(0.6) -- (the switch settled: not counted)
+					local frames, fighting, sum, counted = 0, 0, 0, 0
+					local reader = CreateFrame("Frame")
+					ns.perfLoopsReader = reader
+					reader:SetScript("OnUpdate", function()
+						frames = frames + 1
+						if InCombatLockdown() then fighting = fighting + 1 end
+						if metric then
+							local ok, value = pcall(C_AddOnProfiler.GetAddOnMetric, ns.ADDON_NAME or addonName, metric)
+							if ok and type(value) == "number" and not (issecretvalue and issecretvalue(value)) then
+								sum, counted = sum + value, counted + 1
+							end
+						end
+					end)
+					passes, passMs, looks, lookMs = 0, 0, 0, 0
+					local from = GetTime()
+					r:Sleep(2.5)
+					reader:SetScript("OnUpdate", nil)
+					ns.perfLoopsReader = nil
+					if frames == 0 or fighting < frames then
+						dropped = dropped + 1
+					else
+						local s = sides[side]
+						s.windows, s.us, s.n, s.passes = s.windows + 1, s.us + sum, s.n + counted, s.passes + passes
+						s.passMs = s.passMs + passMs
+						s.looks, s.lookMs, s.seconds = s.looks + looks, s.lookMs + lookMs, s.seconds + GetTime() - from
+						if side == "new" and ns.framesFightShort then
+							short = short + 1
+							shortWhy[tostring(ns.framesFightShort)] = true
+						end
+					end
+					-- (Settled, nothing the look itself finds now: then the pass should move nothing.)
+					if side == "new" and InCombatLockdown() and ns.framesSettled and not ns.framesWake
+						and not watch(true, false, true) then
+						local targets = {}
+						-- (A target drawn by a secret can't be compared: left out.)
+						local function Plain(v) return type(v) == "number" and not (issecretvalue and issecretvalue(v)) end
+						for _, entry in ipairs(ns.managed) do
+							if Plain(entry.dirtyTarget) then targets[entry] = entry.dirtyTarget end
+						end
+						local n = passes
+						ns.framesWake = "bench"
+						if ns.WakeTick then ns.WakeTick("bench") end
+						for _ = 1, 20 do
+							if passes > n then break end
+							r:Sleep(0.02)
+						end
+						if passes > n then
+							checks = checks + 1
+							for entry, target in pairs(targets) do
+								if Plain(entry.dirtyTarget) and entry.dirtyTarget ~= target then
+									missed[#missed + 1] = ("%s %s -> %s"):format(tostring(entry.name or entry.group), tostring(target),
+										tostring(entry.dirtyTarget))
+								end
+							end
+						end
+					end
+					ns.perfOld = nil
+				end
+				for _, side in ipairs({ "old", "new", "new", "old", "old", "new", "new", "old", "old", "new", "new", "old" }) do
+					if not InCombatLockdown() then break end
+					Window(side)
+				end
+				if InCombatLockdown() then CompareIcons() end
+				for _, side in ipairs({ "old", "new" }) do
+					local s = sides[side]
+					local secs = math.max(0.001, s.seconds)
+					s.ms = s.n > 0 and s.us / s.n or nil
+					s.passRate = s.passes / secs
+					s.both = (s.passMs + s.lookMs) / math.max(1, s.n)
+					r:Log(("%s: %d windows, %.0f fps, us %s ms a frame (the game's profiler), %.2f whole frames passes a second, "
+						.. "%.2f ms each, %.2f watch looks a second, %.3f ms each; passes and looks together %.4f ms a frame"):format(side, s.windows, s.n / secs, s.ms and ("%.3f"):format(s.ms)
+						or "?", s.passRate, s.passMs / math.max(1, s.passes), s.looks / secs, s.looks > 0 and s.lookMs / s.looks or 0, s.both))
+				end
+				r:Log(("ANSWER icon search: %.3f -> %.3f ms a walk (%d icons shown, %d compares); range scan: %s"):format(
+					icons.old / icons.times, icons.new / icons.times, icons.most, icons.times, scan.old
+						and ("%.2f -> %.2f ms, %.1f -> %.1f KB"):format(scan.old.ms, scan.new.ms, scan.old.kb, scan.new.kb)
+						or "Range Vision not loaded"))
+				r:Log(("ANSWER frames pass: %.2f -> %.2f a second; the look missed %d frame(s) in %d checks%s; the old short timer "
+					.. "kept in %d new windows; windows dropped %d"):format(sides.old.passRate, sides.new.passRate, #missed, checks,
+					#missed > 0 and " (" .. table.concat(missed, ", ", 1, math.min(8, #missed)) .. ")" or "", short, dropped))
+				-- (The recording: what's left, by part. The counters off first: the
+				-- profiler knows the pass and the watch by their own functions.)
+				ns.perfSplitUndo() ns.perfSplitUndo = nil
+				if ns.StartProfile and InCombatLockdown() then
+					local before = ns.lastProfile
+					ns.StartProfile(15, true, false)
+					r:Sleep(10)
+					local summary = StopQuiet(before)
+					local fps, counts = summary and summary.fps or 0, {}
+					r:Log(("ANSWER recorded in the fight: %.3f ms a frame at %.0f fps, %.1f KB a second"):format(
+						summary and summary.total or 0, fps, summary and summary.kb or 0))
+					for _, row in ipairs(summary and summary.sections or {}) do
+						if (row.ms or 0) >= 0.01 then
+							r:Log(("  %s: %.4f ms a frame, %.1f calls a second, %.1f KB a second"):format(row.name, row.ms,
+								(row.calls or 0) * fps, row.kb or 0))
+						end
+					end
+					for name, perFrame in pairs(summary and summary.counts or {}) do
+						if name:find("^frames pass ran") or name:find("^frames watch") or name:find("^plates all redone")
+							or name:find("^plates of one kind") then
+							counts[#counts + 1] = ("%s %.2f"):format(name, perFrame * fps)
+						end
+					end
+					table.sort(counts)
+					r:Log("  counts a second: " .. (#counts > 0 and table.concat(counts, "; ") or "none"))
+				end
+				local client, build = Client()
+				Save({ step = "fightsavings", label = "the 12-28 fight fixes", at = time(), client = client, build = build,
+					oldMs = sides.old.ms, newMs = sides.new.ms, oldPasses = sides.old.passRate, newPasses = sides.new.passRate,
+					oldWalk = icons.old / icons.times, newWalk = icons.new / icons.times, scan = scan,
+					windows = { old = sides.old.windows, new = sides.new.windows, dropped = dropped } })
+				if icons.most > 0 then
+					r:Verdict(icons.same, ("in a fight, the new icon search finds the same icons (%d)"):format(icons.most))
+					r:Verdict(icons.new < icons.old, ("the icon search cheaper: %.3f vs %.3f ms"):format(icons.new / icons.times,
+						icons.old / icons.times))
+				else
+					r:Skip("no Cooldown Manager icon shown in this fight: the icon search not compared")
+				end
+				if scan.old and scan.old.kb > 1 then
+					r:Verdict(scan.new.kb < scan.old.kb, ("Range Vision's look at the bars makes less garbage: %.1f vs %.1f KB")
+						:format(scan.new.kb, scan.old.kb))
+				end
+				if sides.old.windows < 3 or sides.new.windows < 3 then
+					return r:Skip(("the fight held through %d old and %d new windows, 3 each needed"):format(sides.old.windows,
+						sides.new.windows))
+				end
+				if checks == 0 then
+					r:Skip("no new window ended with every frame settled: what the look misses not checked")
+				else
+					r:Verdict(#missed == 0, ("the fight look missed nothing the whole pass found (%d checks)"):format(checks))
+				end
+				if sides.old.passes == 0 then
+					r:Skip("no whole frames pass ran in the old windows: nothing to compare")
+				elseif short >= sides.new.windows then
+					local why = {}
+					for name in pairs(shortWhy) do why[#why + 1] = name end
+					r:Skip("the old short timer kept, no passes to save, for: " .. table.concat(why, ", "))
+				else
+					r:Verdict(sides.new.passRate < sides.old.passRate, ("fewer whole frames passes: %.2f vs %.2f a second"):format(
+						sides.new.passRate, sides.old.passRate))
+					r:Verdict(sides.new.both < sides.old.both, ("the passes and looks together cheaper: %.4f vs %.4f ms a frame")
+						:format(sides.new.both, sides.old.both))
+				end
+				if sides.old.ms and sides.new.ms then
+					r:Verdict(sides.new.ms < sides.old.ms, ("in a fight, all of us cheaper: %.3f vs %.3f ms a frame"):format(
+						sides.new.ms, sides.old.ms))
+				end
+			end },
 		-- The update tick asleep out of CineMode, 2026-12-03 (Core.lua's
 		-- idleTick.Sleep): reststill (run qa976) had its look ("Core.lua
 		-- timer") 9.7 times a second there, for what has no event. Now one

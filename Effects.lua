@@ -6675,6 +6675,32 @@ function ns.plates.RefreshFading()
 end
 ns.plates.RefreshFading = ns.Profiled("Plates fading refresh", ns.plates.RefreshFading)
 
+-- The Names rows tied to one kind of unit: as one fades, only plates of its
+-- kind go by it (PlateAlphas reads it by the plate's kind and nowhere else),
+-- so only those are done again, marked with the fading ones above. With none
+-- up it goes straight to the end: nothing to see fade. The Enemy minions row,
+-- up out of fights and down in them while flagged for PvP, had every plate
+-- done again 2.3 times a second, /perf 2026-12-28. The rows that can touch
+-- any plate (target, mouseover, group, service NPCs): every plate, as before.
+-- ns.perfOld.nameFadeAll: these too. Fix card Tools/audits/2026-12-28-name-row-fade.md.
+ns.plates.KIND_NAME_ROWS = {}
+for _, row in pairs(KIND_NAME_GROUP) do ns.plates.KIND_NAME_ROWS[row] = true end
+-- Marks the plates that go by a row; whether there were any. (One the game
+-- won't name the kind of: marked too.)
+function ns.plates.MarkNameRow(row)
+	if not (C_NamePlate and C_NamePlate.GetNamePlates) then return false end
+	local any = false
+	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		local kind = unit and PlateKind(unit)
+		if unit and (not kind or KIND_NAME_GROUP[kind] == row) then
+			ns.plates.fading[plate] = true
+			any = true
+		end
+	end
+	return any
+end
+
 -- Whether names are on their own here now (ns.NamesAlone): in CineMode, away
 -- from dungeons and raids; and on through a fight it ended in (CineMode off,
 -- the Names page or its last row off), till the plates kept on can be let go
@@ -6997,6 +7023,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 	ns.plates.NearCheckSkip()
 	-- Names kept on plates fade up and down likewise.
 	-- (The Target group's by its one row, YourTarget: the Target section's Names.)
+	local namesMoved = false -- (a kind's own row fading: its plates alone, marked)
 	for _, group in ipairs(ns.NAME_GROUPS) do
 		if group.plate then
 			for _, key in ipairs(group.keys) do
@@ -7016,6 +7043,16 @@ function ns.UpdatePlates(cinematic, elapsed)
 					-- Target row's fade, more than 10 frames after the click. Fading out stays.)
 					nameLevel[key] = nameTarget
 					changed = true
+				elseif level ~= nameTarget and ns.plates.KIND_NAME_ROWS[key] and not (ns.perfOld and ns.perfOld.nameFadeAll) then
+					-- (Only its kind's plates; none up: at its end at once, ns.plates.MarkNameRow.)
+					if ns.plates.MarkNameRow(key) then
+						nameLevel[key] = ns.Approach(level, nameTarget, elapsed,
+							nameTarget > level and ns.FadeInTime() or ns.FadeOutTime())
+						namesMoved = true
+						if ns.profiling then ns.ProfileCount("plates of one kind redone: a name row") end
+					else
+						nameLevel[key] = nameTarget
+					end
 				elseif level ~= nameTarget then
 					nameLevel[key] = ns.Approach(level, nameTarget, elapsed,
 						nameTarget > level and ns.FadeInTime() or ns.FadeOutTime())
@@ -7048,7 +7085,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 		if not changed then ns.plates.Moved(inputs == true and "place, fight, group or flags" or "filter on or off") end
 		RefreshAllPlates()
 	else
-		if fadeMoved then
+		if fadeMoved or namesMoved then
 			ns.plates.MarkFading()
 			ns.plates.RefreshFading()
 		end
@@ -7059,6 +7096,7 @@ function ns.UpdatePlates(cinematic, elapsed)
 	wipe(ns.plates.fading)
 	local rolling = ns.plates.RollStep()
 	platesWereFiltered = filtered
+	changed = changed or namesMoved
 	local setupChanged = changed -- (before the parts: their fades step in ns.plates.FadeStep too)
 	-- (Names on their own: the parts are the game's, as out of CineMode.)
 	if ns.UpdatePlateParts(platesActive and not alone, elapsed, cinematic) then changed = true end

@@ -3058,6 +3058,10 @@ function ns.SetEntryAlpha(entry, alpha)
 			-- (Blocked in combat: it stays shrunk, and grows back once the fight ends.)
 			if entry.shrunk and GetTime() - entry.shrunkAt >= MIN_SHRUNK_TIME and not ns.ScaleBlocked(entry.frame) then
 				UnshrinkEntry(entry)
+			elseif entry.shrunk and not ns.ScaleBlocked(entry.frame) then
+				-- (Not yet: the frames' pass again once it may. It came by its
+				-- half second timer in fights, which now waits 5 s, 2026-12-28.)
+				if ns.WakeFramesAt then ns.WakeFramesAt(entry.shrunkAt + MIN_SHRUNK_TIME + 0.02, "end: shrunk") end
 			elseif entry.parkedFullSize and not ns.ScaleBlocked(entry.frame) then
 				ns.UnparkFullSize(entry)
 			end
@@ -14129,7 +14133,11 @@ function EachCooldownIcon(visit, all, onlyBar)
 		-- (onlyBar: one bar's icons, for its own Layout hook.)
 		if (not onlyBar or name == onlyBar) and (COOLDOWN_VIEWERS[name] or ns.COOLDOWN_BUFF_GROUPS[name]) then
 			visitingBar = name
-			local pool = all and frame.itemFramePool
+			-- (The bar's own list of icons in use, the hidden ones skipped unless all:
+			-- looking for them through every icon's parts, 3 deep, was ~0.8 ms a walk,
+			-- 10 a second in fights, /perf 2026-12-28. ns.perfOld.cdmWalk: as before.
+			-- Fix card Tools/audits/2026-12-28-cooldown-icon-walk.md.)
+			local pool = (all or not (ns.perfOld and ns.perfOld.cdmWalk)) and frame.itemFramePool
 			-- (One by one with GetNextActive: on Forever the pool is the game's
 			-- secure one behind a proxy, whose EnumerateActive makes a new
 			-- iterator closure every walk, 0.75 KB a walk of the four bars at
@@ -14139,16 +14147,26 @@ function EachCooldownIcon(visit, all, onlyBar)
 			if type(pool) == "table" and type(pool.GetNextActive) == "function" then
 				local part = pool:GetNextActive(nil)
 				while part ~= nil do
-					Item(part, "item")
+					if all or not Hidden(part) then Item(part, "item") end
 					part = pool:GetNextActive(part)
 				end
 			elseif type(pool) == "table" and type(pool.EnumerateActive) == "function" then
-				for part in pool:EnumerateActive() do Item(part, "item") end
+				for part in pool:EnumerateActive() do
+					if all or not Hidden(part) then Item(part, "item") end
+				end
 			else
 				EachCooldownPart(frame, 3, Item, all)
 			end
 		end
 	end
+	visiting, visitingBar = outerVisit, outerBar
+end
+-- One icon already known, as the walk would hand it over (not a hidden one).
+function ns.VisitCooldownIcon(icon, bar, visit)
+	if Hidden(icon) then return end
+	local outerVisit, outerBar = visiting, visitingBar
+	visiting, visitingBar = visit, bar
+	Item(icon, "item")
 	visiting, visitingBar = outerVisit, outerBar
 end
 end
@@ -16186,17 +16204,29 @@ do
 			ready.Ready(icon)
 		end
 	end
-	function ready.Hook()
-		ready.at = GetTime()
+	-- (only: the one bar just laid out, its icons alone; nil: every bar. The
+	-- unhookable count is kept by bar, so one bar's walk leaves the others'.
+	-- Before, each bar's Layout walked all four. ns.perfOld.cdmWalk: as before.)
+	ready.loose, ready.barOf = {}, {} -- bar -> its count; viewer -> its bar's name
+	function ready.Hook(only)
+		if only and ns.perfOld and ns.perfOld.cdmWalk then only = nil end
+		if only then
+			ready.loose[only] = nil
+		else
+			ready.at = GetTime()
+			wipe(ready.loose)
+		end
 		ready.unhookable = 0
-		if not (ns.db and AnyFlash()) then return end
+		if not (ns.db and AnyFlash()) then wipe(ready.loose) return end
+		for _, n in pairs(ready.loose) do ready.unhookable = ready.unhookable + n end
 		-- (The bars laid out again, icons added or handed another spell: walked again.)
 		for bar in pairs(ns.COOLDOWN_BAR_GROUPS) do
 			local viewer = _G[bar]
 			if not ready.viewer[bar] and type(viewer) == "table" and type(viewer.Layout) == "function" then
 				ready.viewer[bar] = true
+				ready.barOf[viewer] = bar
 				ready.OnLayout = ready.OnLayout or ns.Profiled("Cooldown flash: bar laid out (hook)",
-					function() ready.Hook() end)
+					function(self) ready.Hook(ready.barOf[self]) end)
 				ns.TimedHook("Frames.lua", viewer, "Layout", ready.OnLayout)
 			end
 		end
@@ -16216,8 +16246,9 @@ do
 				ready.Read(icon) -- (one under way already)
 			else
 				ready.unhookable = ready.unhookable + 1
+				ready.loose[bar] = (ready.loose[bar] or 0) + 1
 			end
-		end)
+		end, nil, only)
 	end
 
 	local anyDrawn = true -- (a flash drawn last frame: hidden once it's done)
@@ -16234,7 +16265,15 @@ do
 			and ns.PageOn("handleCooldowns")
 			and ns.CooldownViewersShown() then
 			passNow = now
-			EachCooldownIcon(Look)
+			-- (Only the hooked icons left to this look: just those, not a walk of
+			-- every bar. One with no call to hook: found by the walk, as before.)
+			if ready.unhookable > 0 or (ns.perfOld and ns.perfOld.cdmWalk) then
+				EachCooldownIcon(Look)
+			else
+				for icon in pairs(ready.poll) do
+					if ready.bar[icon] then ns.VisitCooldownIcon(icon, ready.bar[icon], Look) end
+				end
+			end
 			if next(flashUntil) and ready.drawer then ns.WakeFeatureLoop(ready.drawer) end
 		else
 			wipe(wasRecharging) -- (a flash under way plays out: the page's Test needs none ticked)
@@ -17296,8 +17335,29 @@ do
 		end
 	end
 
+	-- (Its fade-out time: the frames' pass again then, Core.lua's ns.WakeFramesAt.)
+	-- (One table: the file is at Lua's 200 locals.)
+	tickTables.swing = { ends = {}, at = {}, answer = {} }
+	function tickTables.swing.EndsAt(name, t)
+		tickTables.swing.ends[name] = t
+		tickTables.WakeAt(t, "end: swing bar")
+	end
+
 	-- Whether the swing timer frame is to be faded out (it fades at the usual speed).
-	function ns.IsSwingBarUnused(name)
+	-- look: a settled fight's look asks (tickTables.FightLook). The bar's moves
+	-- are counted once a check, so a pass at that same moment takes its answer.
+	function ns.IsSwingBarUnused(name, look)
+		local swing = tickTables.swing
+		if not look and swing.at[name] == GetTime() then
+			if swing.ends[name] then tickTables.WakeAt(swing.ends[name], "end: swing bar") end -- (the pass forgot it)
+			return swing.answer[name]
+		end
+		swing.ends[name] = nil
+		local unused = swing.Unused(name)
+		if look then swing.at[name], swing.answer[name] = GetTime(), unused end
+		return unused
+	end
+	function tickTables.swing.Unused(name)
 		local weapon = BAR_WEAPON[name]
 		if not weapon then
 			return false
@@ -17326,8 +17386,7 @@ do
 			end
 			local previous = lastValue[name]
 			lastValue[name] = value
-			-- (Its fade-out time: the frames' pass again then, Core.lua's ns.WakeFramesAt.)
-			tickTables.WakeAt(usedAt[weapon] + ns.db.swingHideAfter + 0.05, "end: swing bar")
+			tickTables.swing.EndsAt(name, usedAt[weapon] + ns.db.swingHideAfter + 0.05)
 			return DebugSwing(name, GetTime() - usedAt[weapon] > ns.db.swingHideAfter, "bar %s -> %s", previous, value)
 		end
 		-- No bar to read: switched on and the target in reach: in use (and it holds on from
@@ -17338,7 +17397,7 @@ do
 			usedAt[weapon] = GetTime()
 			return DebugSwing(name, false, "no bar to read; switched on, in range %s", inRange)
 		end
-		tickTables.WakeAt(usedAt[weapon] + Speed(weapon) + ns.db.swingHideAfter + 0.05, "end: swing bar")
+		tickTables.swing.EndsAt(name, usedAt[weapon] + Speed(weapon) + ns.db.swingHideAfter + 0.05)
 		return DebugSwing(name, GetTime() - usedAt[weapon] > Speed(weapon) + ns.db.swingHideAfter,
 			"no bar to read; switched on %s, in range %s", inUse[weapon], inRange)
 	end
@@ -17759,9 +17818,109 @@ function tickTables.FactsLookDue(now)
 	end
 	return false
 end
+-- The watch in a fight, every frame settled (2026-12-28): the whole pass ran
+-- twice a second there, ~6 ms each, and in the recording none by its timer
+-- moved a frame: it only put back some the game had reset. This does that
+-- part, and asks what the events that wait in a fight (wake.soft below) can
+-- change for a frame; the pass comes at once when one did. Every
+-- framesPass.fightSettledWait, so nothing shows later than before.
+--   UNIT_HEALTH, UNIT_POWER_UPDATE, UNIT_AURA: your frames' and pet's Keep up
+--     and Fade to, Wait at pull, the Cine Mana Bar; a debuff's hold. (Aura
+--     words in a rule: the rule words' own look. Buff peeks wake it themselves.)
+--   SPELL_UPDATE_COOLDOWN, UNIT_SPELLCAST_SUCCEEDED: Stay up while recharging.
+--   no event: your target dying, ns.KEEP_UP's.
+--   UNIT_MAXHEALTH, BAG_UPDATE_DELAYED, QUEST_LOG_UPDATE: rare, the timer as
+--     it was for the pass after one (ns.framesSoftDue).
+-- Looked at right before each whole pass too (Core.lua): what the next look
+-- compares with is what the pass drew.
+-- A swing bar shown only while in use: asked here, at the pace the passes
+-- did. A hidden frame on the game's secret health curve: drawn again here, as
+-- the pass does (run qb413: either kept the old timer, and swing bars are on
+-- by default).
+-- ns.framesFightShort: what still needs the whole pass (your power bars'
+-- stand-in under a secret share, a curve not drawn yet): the frame's name.
+-- The timer as it was, and no look for framesPass.SAFE seconds (Core.lua).
+-- Fix card Tools/audits/2026-12-28-fight-frames-pass.md. Nothing made.
+tickTables.fightSeen = {}
+function tickTables.FightWord(word, value)
+	local seen = tickTables.fightSeen
+	local was = seen[word]
+	seen[word] = value
+	return was ~= nil and was ~= value
+end
+function tickTables.FightLook(now)
+	local Word, wake, short = tickTables.FightWord, nil, false
+	for _, entry in ipairs(ns.managed) do
+		local name = entry.name
+		if entry.ownAlpha then
+			SyncOwnAlpha(entry)
+		elseif entry.alpha == 0 and entry.dirtyTarget == 0 then
+			-- (As the pass keeps a faded frame faded.)
+			if entry.shrinkWhenFaded or entry.shrunk or LOOSE_PART_GROUPS[entry.group] or entry.frame == artStandIn then
+				ns.SetEntryAlpha(entry, 0)
+			else
+				ReapplyIfChanged(entry)
+			end
+		end
+		if entry.standInSecret or (entry.manaSecret and not entry.curveDrawn) then short = name or entry.group end
+		local setting, answer = PORTRAIT_FRAMES[name], nil
+		if setting or ns.PET_FRAMES[name] then
+			answer = ns.KeepYourFrameUp(setting, entry, true, true) and true or false
+			if not answer and setting then
+				if name ~= "CinematicPersonalPower" and name ~= "CinematicPersonalMana" then
+					answer = ns.KeepUpFadeLevel(setting, entry, true, true) or false
+				end
+				if not answer then
+					local spec = ns.ThresholdSecret(setting, entry)
+					if spec then
+						answer = "secret"
+						if entry.curveDrawn then
+							entry.manaSecret, entry.settingAlpha = spec, true
+							ns.DrawSecretCurve(entry)
+							entry.settingAlpha = nil
+						end
+					end
+				end
+			end
+		elseif entry.group == "swing" then
+			answer = ns.IsSwingBarUnused(name, true) and true or false
+		elseif name and ns.KEEP_UP[name] then
+			answer = ns.KEEP_UP[name]() ~= nil
+		end
+		if answer ~= nil then
+			if entry.fightSeen ~= nil and entry.fightSeen ~= answer then wake = wake or "a frame kept up" end
+			entry.fightSeen = answer
+		end
+	end
+	if Word("pull health", ns.FightHold("prd") and true or false) then wake = wake or "a bar held at the pull" end
+	if Word("pull power", ns.FightHold("prdpower") and true or false) then wake = wake or "a bar held at the pull" end
+	if Word("pull mana", ns.FightHold("prdmana") and true or false) then wake = wake or "a bar held at the pull" end
+	if Word("mana bar", ns.PersonalManaShown ~= nil and ns.PersonalManaShown() and true or false) then
+		wake = wake or "the mana bar"
+	end
+	if Word("gamepad", ns.IsGamePadOn() and true or false) then wake = wake or "gamepad mode" end
+	if Word("debuff held", debuffHeld and true or false) then wake = wake or "a debuff's hold" end
+	if ns.PageOn("handleCooldowns") then
+		if ns.db.cooldownWhileRecharging and Word("essential", AnyCooldownRecharging(now, "essential")) then
+			wake = wake or "a cooldown"
+		end
+		if ns.db.cooldownUtilityWhileRecharging and Word("utility", AnyCooldownRecharging(now, "utility")) then
+			wake = wake or "a cooldown"
+		end
+	end
+	local target = ns.HasTarget() and true or false
+	local dead = target and ns.Flag(UnitIsDeadOrGhost("target")) and true or false
+	if Word("target", target) or Word("target dead", dead)
+		or Word("target enemy", target and ns.IsEnemyUnit("target") and true or false) then
+		wake = wake or "your target"
+	end
+	ns.framesFightShort = short
+	return wake
+end
 -- framesRest: no row can fade a frame (Core.lua): only the rule words, for
 -- the tick's second half (its effects' rows), no pass woken.
-function ns.FramesWatch(_, framesRest)
+-- fightLook: in a fight, its own part too (tickTables.FightLook).
+function ns.FramesWatch(_, framesRest, fightLook)
 	local now = GetTime()
 	if ns.Flag(IsFalling()) then lastFallingAt = now end
 	-- (Faded frames found changed before: put back if changed again; let go
@@ -17776,6 +17935,7 @@ function ns.FramesWatch(_, framesRest)
 		end
 	end
 	local wake
+	if fightLook and not framesRest then wake = tickTables.FightLook(now) end
 	local Word = tickTables.WatchWord
 	if tickTables.FactsLookDue(now) then
 		tickTables.factsLookedAt = now
@@ -17955,6 +18115,7 @@ do
 	wake.soft = { UNIT_AURA = true, UNIT_HEALTH = true, UNIT_MAXHEALTH = true, UNIT_POWER_UPDATE = true,
 		SPELL_UPDATE_COOLDOWN = true, UNIT_SPELLCAST_SUCCEEDED = true, BAG_UPDATE_DELAYED = true,
 		QUEST_LOG_UPDATE = true }
+	wake.softRare = { UNIT_MAXHEALTH = true, BAG_UPDATE_DELAYED = true, QUEST_LOG_UPDATE = true }
 	-- (Core.lua's idle tick: these wake it, but don't keep it at the full pace after.)
 	ns.FRAMES_SOFT_WAKE = wake.soft
 	-- (A fight's end: the rows' ticks kept for it go, GetCombatShownFrames.)
@@ -17964,7 +18125,11 @@ do
 		-- fight stamp it as well, the last one up to an eighth of a second
 		-- before. Offline tests start one this way: combatshownhold.lua.)
 		if event == "PLAYER_REGEN_ENABLED" then tickTables.fightTicks, lastCombatAt = nil, GetTime() end
-		if self.soft[event] and InCombatLockdown() then return end
+		if self.soft[event] and InCombatLockdown() then
+			-- (The rare ones: the pass by its short timer after one, tickTables.FightLook.)
+			if self.softRare[event] then ns.framesSoftDue = true end
+			return
+		end
 		-- (The mouse on a new unit: only the mouse words go by it (ns.HoverWords). Turning in a crowd the unit
 		-- under a still mouse changes 3-5 times a second, and each woke the whole pass, ~1.5 ms: a third of
 		-- the passes there, the turning bench 2026-12-03. The faded frames' own hover goes by the cursor.)
