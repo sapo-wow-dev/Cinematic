@@ -2185,7 +2185,7 @@ local function HandleSlash(msg)
 	elseif (cmd == "rolls" or cmd == "roll") and ns.ToggleRollWindow then
 		if arg == "test" then
 			ns.TestRollWindow()
-		elseif ns.Setting("rollWindow") then
+		elseif ns.RollSwitchOn() then
 			ns.ToggleRollWindow()
 		else
 			ns.Print(L["Turn on the loot roll window first."])

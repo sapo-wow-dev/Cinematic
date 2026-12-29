@@ -48,6 +48,12 @@ local TRANSMOG_ATLAS = "lootroll-toast-icon-transmog-up"
 local function Enabled()
 	return ns.Setting("rollWindow")
 end
+-- Its switch alone: what you open yourself (Try it, Move, /cine rolls) comes up with CineMode off too, when Roll
+-- Vision is set to CineMode only. (B200; Tools/offline/rollaskedmatrix.lua)
+local function SwitchOn()
+	return ns.PageSetting("rollWindow")
+end
+ns.RollSwitchOn = SwitchOn
 
 -- Roll Vision on: the game's roll frames open in the top-left area
 -- (QoL/CenterPanels.lua PlaceRolls, ns.ROLLS_SPOT), with Quality of Life left
@@ -2573,7 +2579,9 @@ end
 -- The setting turned off: away it goes.
 function ns.RefreshRollWindow()
 	if ns.RollPadWatch then ns.RollPadWatch() end -- (the gamepad tooltip, below)
-	if not Enabled() or (Competing() and not pinned and not testing) then
+	-- (One you opened yourself stays, CineMode off or not.)
+	local on = Enabled() or ((pinned or testing) and SwitchOn())
+	if not on or (Competing() and not pinned and not testing) then
 		Close()
 	elseif window then
 		window.placedX = nil -- (put again: under or beside the game's frames)
@@ -2639,7 +2647,7 @@ end
 
 -- force: with the window's switch off too (Customize's Show me).
 function ns.TestRollWindow(force)
-	if not force and not Enabled() then
+	if not force and not SwitchOn() then
 		ns.Print(L["Turn on the loot roll window first."])
 		return
 	end
@@ -2898,7 +2906,7 @@ do
 	end
 
 	local function Hold(how, editMode)
-		if not Enabled() then
+		if not SwitchOn() then
 			ns.Print(L["Turn on the loot roll window first."])
 			return
 		end
