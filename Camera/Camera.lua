@@ -3873,7 +3873,8 @@ function m.Hold(moving)
 	end
 	m.heldAt, m.swingEnds, m.quietUntil = now, nil, 0
 	m.Style("0")
-	ns.Log("state", "follow while moving: your view held till you stop")
+	ns.Log("state", ns.db.followMoveKeys and "follow while moving: your view held till you turn"
+		or "follow while moving: your view held till you stop")
 end
 function m.HoldNow() m.Hold() end
 for name, set in pairs({
