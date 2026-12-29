@@ -288,7 +288,7 @@ function ns.CardPage(kit, canvas, content, spec)
 		return Keep(slider, how.key)
 	end
 	-- A few picks side by side in one rounded bar, the picked one raised. how: { key, get, set, choices = { { value,
-	-- text, tip }... }, tip, label, changed(value) }.
+	-- text (or fn), tip }... }, tip, label, changed(value) }.
 	local function Picks(row, how, at)
 		local bar = CreateFrame("Frame", nil, row)
 		bar:SetHeight(24)
@@ -312,7 +312,8 @@ function ns.CardPage(kit, canvas, content, spec)
 					button:SetFrameLevel(bar:GetFrameLevel() + 2)
 					button:SetHeight(20)
 					button.value = choice[1]
-					button.words = Text(button, font, choice[2], "CENTER")
+					button.says = type(choice[2]) == "function" and choice[2] or nil
+					button.words = Text(button, font, button.says and button.says() or choice[2], "CENTER")
 					button:SetScript("OnClick", function(self)
 						if how.set then how.set(self.value) else DB()[how.key] = self.value end
 						if how.changed then how.changed(self.value) end
@@ -333,12 +334,18 @@ function ns.CardPage(kit, canvas, content, spec)
 		Make("GameFontHighlightSmall", 22)
 		if bar:GetWidth() > (how.room or 340) then Make("GameFontHighlightSmall", 10) end
 		function bar:Refresh()
-			local now, found = Now(), nil
+			local now, found, moved = Now(), nil, false
 			for _, button in ipairs(self.buttons) do
+				local words = button.says and button.says()
+				if words and words ~= button.words:GetText() then
+					button.words:SetText(words)
+					moved = true
+				end
 				local picked = button.value == now
 				if picked then found = button end
 				button.words:SetTextColor(picked and 1 or 0.74, picked and 1 or 0.74, picked and 1 or 0.76)
 			end
+			if moved then Make("GameFontHighlightSmall", 22) end
 			on:SetShown(found ~= nil)
 			if found then
 				on:ClearAllPoints()

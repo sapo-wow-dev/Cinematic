@@ -2811,7 +2811,7 @@ local function BuildSearchIndex(pages, opts)
 				local ok, id = pcall(frame.RowId)
 				if ok and type(id) == "string" and not keyed["row:" .. id] then
 					keyed["row:" .. id] = { page = page, text = id,
-						edges = { top = frame, bottom = frame, left = frame, right = frame } }
+						edges = frame.searchEdges or { top = frame, bottom = frame, left = frame, right = frame } }
 				end
 			end
 			local settingKey = frame.settingKey
@@ -2869,7 +2869,7 @@ local function BuildSearchIndex(pages, opts)
 				local ok, rowId = pcall(frame.RowId)
 				if ok and type(rowId) == "string" and not keyed["row:" .. rowId] then
 					keyed["row:" .. rowId] = { page = page, text = rowId,
-						edges = { top = frame, bottom = frame, left = frame, right = frame } }
+						edges = frame.searchEdges or { top = frame, bottom = frame, left = frame, right = frame } }
 				end
 			end
 			if id and not keyed[id] then

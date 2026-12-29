@@ -201,7 +201,7 @@ One line in the left list, no tabs. Every setting stays its own: only the page i
 | Show within (yd) (`plateWithinFriendly`, `plateWithinNPCs`), Enemies in (`plateNearYards`) | One column, Range, with a pick on each of the three headings, in sight while folded: Enemy has Enemies in's yards (paler while that line is Never, as it does nothing then), Friendly and Friendly NPCs have Show within. Each keeps its own tip, as they differ: Enemies in brings near ones up, Show within fades far ones. By the person, not in either answer: it fades the plate and the name (`Effects.lua:3787`, `:3976`). Same steps as today, same reach: Minions, Recent allies and TRP3 players go by Friendly players', Service NPCs by Friendly NPCs'. Dimmed while Nameplate is off, as nothing runs then (`Effects.lua:6768`) |
 | Render distance: NPCs, Players | A line under Parts that says both ("NPCs 60 yd · Players 60 yd"); a click opens the two sliders |
 | Parts tab | The Parts line, chips each with a When, its switch the tab's |
-| Use custom parts (`plateOwnParts*`) | In the Nameplate answer of each of the nine kinds, with Never too: a targeted bandit's plate goes by Hostile NPCs' parts (`PlateKindOf`, `PlateParts.lua:2085`), whatever that line says. "Same as Parts" is the first chip and the parts are there beside it, dimmed. A click on one makes them this kind's own, starting from what was shown; "Same as Parts" takes them back |
+| Use custom parts (`plateOwnParts*`) | In the Nameplate answer of each of the nine kinds, with Never too: a targeted bandit's plate goes by Hostile NPCs' parts (`PlateKindOf`, `PlateParts.lua:2085`), whatever that line says. Two picks (the user, 2026-12-29: "i dont need to see all of them"): All, or the Parts line's count ("9 / 11"), and Custom, which has the parts under it. Custom starts from the Parts line's, or from the ones picked before |
 | "Using the Parts tab >" | The other way round: the Parts line has a Custom row with the kinds that have their own (a click goes to it) and + Add, a menu of the rest |
 | Service NPCs: Kinds, Show, Far behind walls; TRP3 lines | In their Name answer |
 | Settings tab | + More: Allow offscreen nameplates, and the gold frame with Show offscreen nameplates |
@@ -211,9 +211,8 @@ One line in the left list, no tabs. Every setting stays its own: only the page i
 | Always show nameplates off; names held back (`namesAlone`) | A line over the list, only while true, with the switch or button that fixes it |
 
 **The picture:** seven people at most, each with their line's name under them. It changes to the enemies, the friendly players or the NPCs when you open a line whose person isn't in it.
-**Parts, the write:** a click on a part while following copies the Parts line's rows over the kind's own, even over ones left from before (what you see is what you
-keep changing), so not `CopyDefaultPlateParts` as it is, which keeps old ones. Clicking Same as Parts off goes by `CopyDefaultPlateParts`, as Use custom parts does today.
-The same chips on Unit Frames' Same as target lines (Focus, Target of target): dimmed parts, a click makes them their own.
+**Parts, the write:** Custom goes by `CopyDefaultPlateParts`: a kind's picks from before are kept, else the Parts line's are copied. All only unticks `plateOwnParts*`.
+Unit Frames' Same as target lines keep the one row of chips (Focus, Target of target): dimmed parts, a click makes them their own.
 **Links:** both old page ids (`/cine find`, search, `handlePlates` and `handleNames` glows) open this page.
 **Check:** Respect on, a game option off: the picture asks `ns.follow.RowOff`, never a copy of its table. Nameplate off with names alone: a plate still shows where the
 game's own options show it (`Effects.lua:470`), which the mock doesn't draw.

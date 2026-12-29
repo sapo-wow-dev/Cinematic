@@ -142,17 +142,6 @@ local function PartList()
 	for _, part in ipairs(list) do part[3] = part[3]:match("^%s*(.*)$") end
 	return list
 end
--- A kind's own parts from the Parts line's, over what it had: what you see is what you go on changing.
-local PREFIXES = { "plateAlways", "plateCombat", "plateCombatPvP", "plateCinematic", "plateGroup", "plateTargetEnemy",
-	"plateTargetFriendly", "plateInCities", "plateInPvP", "plateInBGs", "plateInInstances" }
-local function TakeParts(kind)
-	local db = DB()
-	for _, part in ipairs(ns.PLATE_PARTS) do
-		for _, prefix in ipairs(PREFIXES) do db[prefix .. "Part" .. kind .. part] = db[prefix .. "Part" .. part] and true or false end
-		if type(db.frameRules) == "table" then db.frameRules["plate:Part" .. kind .. part] = db.frameRules["plate:Part" .. part] end
-	end
-end
-
 -- The game's own options, by column and group: { label, its settings (the first this client has), under = the one it's under }.
 local GAME = {
 	plates = {
@@ -1049,7 +1038,19 @@ ns.ShowPageTables["Nameplates"] = function()
 
 	-- The parts: the Parts line's rows, and each kind's own.
 	local parts, partRows, ownKinds, P = PartList(), {}, {}, nil
-	for _, part in ipairs(parts) do partRows[part[1]] = PlateRow("Part" .. part[1], part[2], { tip = part[3] }) end
+	local chips, partTab = {}, TAB .. "Parts"
+	for _, part in ipairs(parts) do
+		partRows[part[1]] = PlateRow("Part" .. part[1], part[2], { tip = part[3] })
+		chips[#chips + 1] = { text = part[2], tip = part[3], name = L["Parts"] .. ": " .. part[2], own = partRows[part[1]], part = part[1] }
+	end
+	page.parts = chips
+	local function Count(list)
+		local on = 0
+		for _, item in ipairs(list) do if S.Read(item.own) ~= "never" then on = on + 1 end end
+		return on == #list and L["All"] or ("%d / %d"):format(on, #list)
+	end
+	-- (What a kind without its own goes by: the Parts line's answer, in its words.)
+	local function SharedParts() return S.Held(partTab) and L["Off"] or Count(chips) end
 	local function OwnParts(kind, label, tab)
 		local items, own = {}, "plateOwnParts" .. kind
 		for _, part in ipairs(parts) do
@@ -1057,12 +1058,13 @@ ns.ShowPageTables["Nameplates"] = function()
 				own = PlateRow("Part" .. kind .. part[1], part[2], { locked = INSIDE[kind] ~= nil }) }
 		end
 		return { kind = "chips", label = L["Parts"], items = items, keep = true, records = { own }, need = function() return not S.Held(tab) end,
-			like = { text = L["Same as Parts"], key = own, tip = L["Gives these nameplates their own parts instead of the ones under Parts."],
+			-- (Custom: the ones picked before, else what the Parts line has now.)
+			like = { shared = SharedParts, key = own, tip = L["Gives these nameplates their own parts instead of the ones under Parts."],
 				get = function() return not DB()[own] end,
-				set = function(same, clicked)
+				set = function(same)
+					if same == not DB()[own] then return end
 					DB()[own] = not same
-					if same then return end
-					if clicked then TakeParts(kind) else ns.CopyDefaultPlateParts(kind) end
+					if not same then ns.CopyDefaultPlateParts(kind) end
 				end } }
 	end
 	-- (again: the same setting in a second line, without its key, so a search and /cine find go to the first.)
@@ -1211,16 +1213,6 @@ ns.ShowPageTables["Nameplates"] = function()
 	page.more[#page.more + 1] = page.marker
 
 	-- Parts, Icons.
-	local chips, partTab = {}, TAB .. "Parts"
-	for _, part in ipairs(parts) do
-		chips[#chips + 1] = { text = part[2], tip = part[3], name = L["Parts"] .. ": " .. part[2], own = partRows[part[1]], part = part[1] }
-	end
-	page.parts = chips
-	local function Count(list)
-		local on = 0
-		for _, item in ipairs(list) do if S.Read(item.own) ~= "never" then on = on + 1 end end
-		return on == #list and L["All"] or ("%d / %d"):format(on, #list)
-	end
 	page.brings[1] = { id = "plateparts", label = L["Parts"], flag = partTab, quiet = true, settingId = partTab, says = function() return Count(chips) end,
 		fields = { { kind = "chips", label = L["Show"], items = chips },
 			{ kind = "pills", label = L["Custom"], tip = L["Gives these nameplates their own parts instead of the ones under Parts."], items = function()

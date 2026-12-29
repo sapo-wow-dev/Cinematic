@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Nameplate parts, simpler</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*FONTS*/
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0c0d10;color:#eee;font:13px/1.25 MarcellusHere,Georgia,serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+main{width:611px;margin:0 auto;padding:24px 0;zoom:1.25}
+@media(max-width:790px){main{zoom:1}}
+@media(max-width:630px){main{width:auto;padding:16px 8px}}
+h2{font-size:13px;font-weight:400;color:#9a9a9e;margin:0 0 8px}
+.card{background:#1c1c1f;border:1.5px solid #575759;border-radius:8px;margin-bottom:28px;padding-bottom:5px}
+.top{height:38px;display:flex;align-items:center;padding:0 14px;font-size:15px;color:#ffd100}
+.top span{margin-left:auto;font-size:13px}
+.ln{position:relative;min-height:32px;padding:4px 12px 4px 146px}
+.ln>b{position:absolute;left:28px;top:9px;font-weight:400;color:#bdbdc2}
+.ln.in>b{left:42px}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:7px;background:#0f0f12}
+.seg button{height:20px;border-radius:6px;padding:0 12px;color:#b3b3b3;white-space:nowrap}
+.seg .on{background:#3b3b40;color:#fff}.seg button:hover:not(.on){color:#ffd100}
+.chips{display:flex;flex-wrap:wrap;gap:4px 6px;padding-top:1px}
+.chips button{height:23px;border:1px solid transparent;border-radius:9px;padding:0 9px;color:#777779;white-space:nowrap}
+.chips .on{background:#2c2c30;color:#e6e6eb}.chips .open{border-color:#9e9ea6}
+.chips button:hover{border-color:#5c5c61;color:#fff}
+.chips .pale{opacity:.55}
+.chips.ro button{pointer-events:none}
+.try{display:flex;align-items:center;gap:12px;color:#9a9a9e;padding-left:2px}
+</style></head><body><main>
+<h2>New</h2><div class="card" id="new"></div>
+<h2>Today</h2><div class="card" id="old"></div>
+<div class="try"><span>The page's own Parts line</span><div class="seg" id="shared"></div></div>
+</main><script>
+const PARTS=["Health bar","Name","Cast bar","Buffs","Debuffs","Raid marker","Elite/rare icon","Level","Threat glow","Target highlight","Quest/widget icons"];
+const $=i=>document.getElementById(i);
+let shared=PARTS.map(()=>1),custom=false,own=null,pick=-1;
+const count=l=>{const n=l.filter(Boolean).length;return n===l.length?"All":`${n} / ${l.length}`};
+const seg=(k,list,now)=>`<div class="seg">${list.map((t,i)=>`<button data-k="${k}" data-i="${i}" aria-pressed="${i===now}" class="${i===now?"on":""}">${t}</button>`).join("")}</div>`;
+const head='<div class="top">Hostile<span>Always</span></div><div class="ln"><b>Nameplate</b>'+seg("",["Always","When...","Same as...","Never"],0)+"</div>";
+function draw(){
+ let h=head+`<div class="ln"><b>Parts</b>${seg("mode",[count(shared),"Custom"],custom?1:0)}</div>`;
+ if(custom){
+  h+=`<div class="ln"><div class="chips">${PARTS.map((p,i)=>`<button data-k="part" data-i="${i}" aria-pressed="${!!own[i]}" class="${own[i]?"on":""} ${pick===i?"open":""}">${p}${own[i]===2?" ...":""}</button>`).join("")}</div></div>`;
+  if(pick>=0)h+=`<div class="ln in"><b>${PARTS[pick]}</b>${seg("ans",["With it","When...","Never"],[2,0,1][own[pick]])}</div>`;
+ }
+ $("new").innerHTML=h;
+ $("old").innerHTML=head+`<div class="ln"><b>Parts</b><div class="chips ro"><button tabindex="-1" class="on">Same as Parts</button>${PARTS.map((p,i)=>`<button tabindex="-1" class="pale ${shared[i]?"on":""}">${p}</button>`).join("")}</div></div>`;
+ $("shared").innerHTML=seg("shared",["All on","Two off"],shared.every(Boolean)?0:1).replace(/^<div class="seg">|<\/div>$/g,"");
+}
+document.onclick=e=>{
+ const b=e.target.closest("[data-k]");if(!b)return;
+ const k=b.dataset.k,i=+b.dataset.i;
+ if(k==="mode"){custom=i===1;pick=-1;if(custom&&!own)own=[...shared]}
+ if(k==="part"){if(own[i]===2)pick=pick===i?-1:i;else{own[i]=own[i]?0:1;pick=i}}
+ if(k==="ans")own[pick]=[1,2,0][i];
+ if(k==="shared")shared=PARTS.map((_,n)=>i&&(n===7||n===10)?0:1);
+ draw();
+ document.querySelector(`#${k==="shared"?"shared":"new"} [data-k="${k}"][data-i="${i}"]`)?.focus({preventScroll:true});
+};
+draw();
+</script></body></html>

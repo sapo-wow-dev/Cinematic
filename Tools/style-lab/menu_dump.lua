@@ -1189,6 +1189,19 @@ local function HeadCells(page, entry)
 			end
 		end
 	end
+	-- (A kind's own parts: Custom, one with a When of its own open under them.)
+	do
+		local db, key, part = ns.db, "plateOwnPartsEnemyNPCs", "plateAlwaysPartEnemyNPCsBuffs"
+		local own, always = db[key], db[part]
+		db[key], db[part] = true, false
+		ns.BumpSettings()
+		P.OpenSide(P.lineOf["plate:EnemyNPCs"] or P.lineOf.hostile, "plates", true)
+		P.asked["plate:PartEnemyNPCsBuffs"], P.pick = true, "plate:PartEnemyNPCsBuffs"
+		Show("Own parts")
+		db[key], db[part] = own, always
+		P.asked["plate:PartEnemyNPCsBuffs"], P.pick = nil, nil
+		ns.BumpSettings()
+	end
 	P.cards[2].open = nil
 	P.Fold(P.page.groups[1], false)
 	-- (Your own name set to show and off in the game's options: its line, then its folded heading.)

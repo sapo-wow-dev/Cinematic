@@ -8,6 +8,7 @@
 -- 5. What a page answers for: Reset page and the profiles.
 -- 6. A chip's look: on, off, a button, one that can't be picked, pointed at.
 -- 7. Buff running out's Always and Never: a suggestion clicked, a name typed, one list at a time, taken off, Add closed.
+-- 8. A nameplate kind's Parts: All (or the Parts line's count) and Custom, its parts only with Custom; picks kept, nothing else moved.
 -- luacheck: ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, nil, function()
@@ -193,6 +194,55 @@ for _, name in ipairs(names) do
 	end
 end
 Check(clicked > 150, "chips clicked: " .. clicked)
+
+-- 8. All / Custom. (After 2, which clicks every chip. A kind's bar: its setting's control.)
+do
+	local P, L, was = ns.showPages.Nameplates, ns.L, Settings()
+	local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
+	for _, kind in ipairs(ns.PLATE_OWN_PART_KINDS) do
+		local key = "plateOwnParts" .. kind
+		local bar = P.controls[key]
+		local all, custom = bar and bar.buttons and bar.buttons[1], bar and bar.buttons and bar.buttons[2]
+		Check(all and custom and #bar.buttons == 2, kind .. ": two picks")
+		if all and custom then
+			local shared, own = "plateAlwaysPartBuffs", "plateAlwaysPart" .. kind .. "Buffs"
+			local chip = P.controls["row:plate:Part" .. kind .. "Buffs"]
+			local line = P.lineOf["plate:" .. kind] or nil
+			for _, each in pairs(P.lineOf) do
+				if each.rows and each.rows.plates and each.rows.plates.key == "plate:" .. kind then line = each end
+			end
+			Check(line ~= nil and chip ~= nil, kind .. ": its line and its Buffs chip")
+			if P.OpenNow() ~= line then P.OpenSide(line, "plates") end
+			local function Look() bar:Refresh() P.kit.Refresh() P.Layout() end
+			local function Shows() return chip:GetParent():IsShown() and true or false end
+			Look()
+			Check(not db[key] and not Shows() and all.words:GetText() == L["All"], kind .. ": All to start with, no parts under it: " .. tostring(all.words:GetText()))
+			Check(chip.searchEdges and chip.searchEdges.top == bar, kind .. ": a part looked for glows the picks")
+			db[shared] = false
+			ns.BumpSettings()
+			Look()
+			local count = #ns.PLATE_PARTS - (ns.isRetail and 1 or 0)
+			Check(all.words:GetText() == ("%d / %d"):format(count - 1, count), kind .. ": one off in Parts is said: " .. tostring(all.words:GetText()))
+			Click(custom)
+			Look()
+			Check(db[key] == true and Shows() and db[own] == false, kind .. ": Custom has the parts, as they were")
+			Check(chip.searchEdges.top == chip, kind .. ": a part looked for glows itself")
+			Click(chip)
+			Check(db[own] == true and db[shared] == false, kind .. ": a part clicked is this kind's alone")
+			Click(P.controls["row:plate:Part" .. kind .. "Name"])
+			local before = Settings()
+			Click(custom)
+			local moved = Diff(before, Settings())
+			Check(#moved == 0, kind .. ": Custom clicked again wrote " .. table.concat(moved, ", "))
+			Click(all)
+			Look()
+			Check(db[key] == false and not Shows() and db["plateAlwaysPart" .. kind .. "Name"] == false, kind .. ": All puts them away, your picks kept")
+			Click(custom)
+			Check(db[key] == true and db["plateAlwaysPart" .. kind .. "Name"] == false and db[own] == true, kind .. ": and has them back")
+		end
+		PutBack(was)
+	end
+end
 
 -- 3. The old pages' names.
 for _, name in ipairs({ "Personal Resources", "PRD Keep Up", "Group Reveal", "HUD:raid", "Minimap", "Quest tracker", "Quest QoL", "Chat",

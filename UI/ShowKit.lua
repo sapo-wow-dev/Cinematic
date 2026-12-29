@@ -675,6 +675,7 @@ end
 
 -- The rest of what a line has, in its own order. ------------------------------------------------------------
 -- { kind = "chips", label, items, like = a first chip that takes the others' place, tip }: an item is a chip as above, or
+--   (like.shared = fn: two picks in place of that chip, its words and Custom; the chips only with Custom)
 --   { text, own = a row of its own (its Always is "With it") }: a click turns it on or off and opens its own When.
 -- { kind = "slider" | "switch" | "picks" | "menu", label, ... } the kit's own; { kind = "say", label, text = fn }
 -- { kind = "link", text, click, tip }; { kind = "list", label, items = fn, add = fn(button) or typed = { tip, add } }
@@ -714,7 +715,18 @@ end
 function Fields.chips(body, field, wanted)
 	local P, list, like = body.P, field.items, field.like
 	local made, first = {}, nil -- (item -> its chip, kept)
-	if like then
+	local picks -- (like.shared's line: its two picks)
+	if like and like.shared then
+		picks = body:Line(field.label, field.tip)
+		picks.bar = P.Picks(picks, { key = like.key, label = field.label, get = like.get, choices = { { true, like.shared }, { false, L["Custom"], like.tip } },
+			set = function(same)
+				P.pick = nil
+				like.set(same)
+			end }, CTRL_X)
+		body:Add(picks, wanted, nil, function() picks.bar:Refresh() end)
+		picks.asked = wanted
+		wanted = function() return picks.asked() and not like.get() end
+	elseif like then
 		first = { text = like.text, tip = like.tip, key = like.key, on = like.get, click = function(on)
 			P.pick = nil
 			like.set(on)
@@ -733,10 +745,22 @@ function Fields.chips(body, field, wanted)
 		end
 		return out
 	end
-	local line = body:Chips(field.label, type(list) == "function" and Chips or Chips(), { tip = field.tip, wanted = wanted })
+	local line = body:Chips(picks and "" or field.label, type(list) == "function" and Chips or Chips(), { tip = not picks and field.tip or nil, wanted = wanted })
 	line.settingKey = field.found -- (chips that are one setting between them: its name)
+	if picks then
+		-- (A part looked for while they're put away: the picks glow, nothing is changed.)
+		local function Aim()
+			local away = like.get()
+			for _, chip in ipairs(line.chips) do
+				local edges, at = chip.searchEdges or {}, away and picks.bar or chip
+				chip.searchEdges = edges
+				edges.top, edges.bottom, edges.left, edges.right = at, at, at, at
+			end
+		end
+		P.makers[#P.makers + 1] = Aim
+		body:Add(CreateFrame("Frame", nil, body.frame), picks.asked, function() return 0.1 end, Aim)
 	-- (While "Same as..." is lit the rest only show what that gives: paler, a click makes them its own.)
-	if like then
+	elseif like then
 		body:Add(CreateFrame("Frame", nil, body.frame), wanted, function() return 0.1 end, function()
 			local same = like.get()
 			for i, chip in ipairs(line.chips) do
