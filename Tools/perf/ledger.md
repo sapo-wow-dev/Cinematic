@@ -819,6 +819,12 @@ spot held" gone from the next recording by such a spot.
 
 ## Ruled out
 
+- Support/ElvUI.lua's fade hook and scanner (2026-12-28, code not changed). In game (q8231, forever, solo, ElvUI the only UI suite, 77.7 fps,
+  Cinematic 0.430 ms a frame): its scan part 105 us a round, 13 rounds in 60 s, 0.0003 ms a frame; own-alpha hook 1.09 us a call; plate hook
+  1.75 us a call, 2 calls. The fade hook itself wasn't exercised there (no frame hidden). Replayed on ElvUI's own code (elvuicost.lua): it
+  restarts only on frames whose own alpha we hold (target, target of target, pet), 13.8 a second solo and 17.1 in a raid of 40; ElvUI's code
+  and ours together 0.3 to 0.8 ms a SECOND. Skipping the second alpha write would save a part of that. Tools/tests/elvui-cost.md.
+
 - Skipping the detached parts walk for roots walked before and unchanged (fix 22's
   other half): a part that ignores its parent's alpha by its XML template, made under
   a root after its last walk, has no SetIgnoreParentAlpha call to mark the root and
