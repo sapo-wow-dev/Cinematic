@@ -1583,6 +1583,8 @@ function ns.SetPlateAlpha(plate, alpha, bodyAlpha)
 		KeepRaidMarker(frame, alpha, plate)
 		-- (PlateParts: Questie's or another addon's quest mark slides with it; only with one in.)
 		if ns.QuestiePlateFaded and (ns.plateQuestMarks.up or ns.AddonUp("Questie")) then ns.QuestiePlateFaded(plate, alpha) end
+		-- (Better Blizz Plates' icons that ignore their plate's fade; nil without it.)
+		if ns.RefreshPlateExtras then ns.RefreshPlateExtras(plate) end
 	end
 end
 

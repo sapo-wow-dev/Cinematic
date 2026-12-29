@@ -10557,10 +10557,10 @@ function PageMakers.CreateAddonSupportPanel()
 						RefreshPlates()
 					end), "check")
 			end },
-			-- (Its Quest Indicator, moved the same way.)
+			-- (Its Quest Indicator, moved the same way; its target and friend icons: Support/BetterBlizzPlates.lua.)
 			{ addon = "BetterBlizzPlates", label = "Better Blizz Plates", build = function(page, list)
-				list:Add(Check(page, "bbpMoveIcons", L["Move Better Blizz Plates' quest icons"],
-					L["Moves its quest icons beside the name when only the name shows."],
+				list:Add(Check(page, "bbpMoveIcons", L["Move Better Blizz Plates' icons"],
+					L["Moves its quest, target and friend icons beside the name when only the name shows."],
 					function(value)
 						KeyPut("bbpMoveIcons", value)
 						RefreshPlates()

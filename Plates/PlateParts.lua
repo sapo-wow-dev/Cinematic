@@ -2159,6 +2159,8 @@ local function ApplyPlate(plate, personal)
 	if nameOnly or crossfading or questieIcons[plate] or (ns.plateQuestMarks.up and ns.plateQuestMarks.Held(plate)) then
 		RefreshQuestIcon(plate)
 	end
+	-- (Better Blizz Plates' other icons: Support/BetterBlizzPlates.lua; nil without it.)
+	if ns.RefreshPlateExtras then ns.RefreshPlateExtras(plate) end
 	if next(held) then
 		ns.platePartsKept.Sync()
 	end
@@ -3015,6 +3017,20 @@ function RefreshQuestIcon(plate)
 		-- (Under our own mark where that shows: two "!" marks in one spot.)
 		ns.plateQuestMarks.Pin(plate, icon, level > 0, theirShare, nameOnly)
 	end
+end
+
+-- For another addon's icon on a plate: how much of the bar shows, how strong
+-- an icon by the bar or the name is (the name's while that shows alone, then
+-- the bar's, from nothing at the change, as a quest mark's above), and, with
+-- only the name showing, the text you see (nil with the bar there).
+function ns.PlateExtraShares(plate)
+	local body, kept = bodyShare[plate] or 1, nameShare[plate]
+	if kept == nil then return body, body, nil end
+	if body >= 0.5 then return body, 2 * body - 1, nil end
+	local unitFrame = plate.UnitFrame
+	local text = texts[unitFrame]
+	local line = (textShare[plate] or 1) < 0.5 and ns.PlateLine2Text and ns.PlateLine2Text(plate)
+	return body, kept * (1 - 2 * body) * (sight[plate] or 1), line or text and text.drawn and text or unitFrame.name
 end
 
 -- Other addons' quest marks on plates (EnhanceQoL's, Better Blizz Plates'):
@@ -5028,6 +5044,7 @@ function ns.RefreshPlateLook(plate)
 	RefreshClass(plate)
 	RefreshRoleIcon(plate)
 	RefreshQuestIcon(plate)
+	if ns.RefreshPlateExtras then ns.RefreshPlateExtras(plate) end
 	RefreshTargetArrow(plate)
 end
 -- (A plate woken: its parts, our name on it and its icons drawn again.)

@@ -10,6 +10,10 @@
 --   before   the switch off: on BBP's spot, as in the player's report; on again
 --   bar      CineMode off: back on BBP's own spot, at full
 --   gone     plates that came and went: no mark held on a plate that isn't up
+--   icons    its target and friend icons, drawn on every plate: on the name you see,
+--            on BBP's spot with the switch off and with CineMode off
+--   players  its class icon and party pointer on friendly players: gone with the
+--            plate and with its bar, back with them
 --   list     your addon list back (a Reload click)
 -- Yours: stand by a few NPCs with names (a vendor, a trainer). Into
 -- CinematicDB.bbpSupportTestLog.
@@ -41,6 +45,63 @@ local function DrawAll()
 	return drawn
 end
 
+-- The other four, on every plate that takes them, with nobody in a group or on
+-- the friends list: BBP's own code draws each, only its answers to "in your
+-- group?" and "in your guild?" are ours, for the moment of the draw.
+local ICONS = { "targetIndicator", "friendIndicator", "classIndicator", "partyPointer" }
+local function DrawIcons(r)
+	local bbp, db = Addon()
+	local kept = {}
+	for _, key in ipairs(ICONS) do kept[key] = db[key] and true or false end
+	r:Keep("bbpIcons", kept)
+	for _, key in ipairs(ICONS) do db[key] = true end
+	bbp.classIndicatorZoneOn, bbp.partyPointerZoneOn = true, true
+	local guild, group = bbp.isUnitGuildmate, bbp.VisibilityGroupRow
+	bbp.isUnitGuildmate, bbp.VisibilityGroupRow = function() return true end, function() return true end
+	local drawn, errors = 0, {}
+	local function Try(fn, ...)
+		local ok, err = pcall(fn, ...)
+		if not ok then errors[#errors + 1] = tostring(err) end
+	end
+	for _, plate in ipairs(Plates()) do
+		local uf = ns.Reachable(plate) and plate.UnitFrame
+		local own = uf and ns.Reachable(uf) and uf.unit and uf.BetterBlizzPlates
+		if type(own) == "table" and type(own.config) == "table" then
+			for _, key in ipairs(ICONS) do own.config[key] = true end
+			drawn = drawn + 1
+		end
+	end
+	Try(bbp.RefreshAllNameplates)
+	for _, plate in ipairs(Plates()) do
+		local uf = ns.Reachable(plate) and plate.UnitFrame
+		-- (Its arrow shows on your target alone, and the pointer by role: shown on all, to look at.)
+		if uf and ns.Reachable(uf) then
+			if uf.targetIndicator then uf.targetIndicator:Show() end
+			-- (Its quest mark, drawn on all by the recipe, stood over the friend icon in q96f8's shot: never both on one unit.)
+			if uf.questIndicator then uf.questIndicator:Hide() end
+			if uf.partyPointer and ns.Flag(UnitIsPlayer(uf.unit or "none")) then uf.partyPointer:Show() end
+		end
+	end
+	bbp.isUnitGuildmate, bbp.VisibilityGroupRow = guild, group
+	r:Log(("BBP drew its icons on %d plates%s"):format(drawn, errors[1] and ("; ERROR in its code: " .. errors[1]) or ""))
+	r:Sleep(1)
+end
+local function IconsBack(kept)
+	local bbp, db = Addon()
+	if not bbp or type(kept) ~= "table" then return end
+	for _, key in ipairs(ICONS) do db[key] = kept[key] end
+	for _, plate in ipairs(Plates()) do
+		local uf = ns.Reachable(plate) and plate.UnitFrame
+		if uf and ns.Reachable(uf) then
+			local own = uf.BetterBlizzPlates
+			for _, key in ipairs(ICONS) do
+				if type(own) == "table" and type(own.config) == "table" then own.config[key] = kept[key] end
+				if uf[key] and not kept[key] then uf[key]:Hide() end
+			end
+		end
+	end
+end
+
 ns.TestKit.DefineAddonReady(ADDON, {
 	about = "its Quest Indicator on, with its own Test option (a mark on every plate)",
 	ready = function()
@@ -59,6 +120,7 @@ ns.TestKit.DefineAddonReady(ADDON, {
 	end,
 	putBack = function(extra)
 		local bbp, db = Addon()
+		if type(extra) == "table" then IconsBack(extra.bbpIcons) end
 		if not bbp or type(extra) ~= "table" or extra.bbpQuest == nil then return nil end
 		db.questIndicator, db.questIndicatorTestMode = extra.bbpQuest, nil
 		for _, plate in ipairs(Plates()) do
@@ -148,6 +210,92 @@ local function Judge(r, label, seconds, on)
 		wrong, why and ", last: " .. why or ""))
 end
 
+-- Its target and friend icons by the texts you see: held on that text at full
+-- (on), or on BBP's own spot at full (not on).
+local function JudgeIcons(r, label, on)
+	if not Steps.Need(r, "stillByNames") then return r:Skip(label .. ": no NPC texts to look at") end
+	-- (Drawn now, standing still: drawn before, NPCs that came into view since had none, run qc4e2's three FAILs.)
+	DrawIcons(r)
+	local looks, wrong, why = { targetIndicator = 0, friendIndicator = 0 }, 0, nil
+	for _ = 1, 10 do
+		ns.PlateNameEach(function(plate, text)
+			if not text.drawn or not ns.Reachable(plate) then return end
+			local seen, alpha, kind = Seen(plate, text)
+			if alpha < 0.95 then return end
+			for key in pairs(looks) do
+				local icon = plate.UnitFrame and plate.UnitFrame[key]
+				if icon and ns.Flag(icon:IsShown()) then
+					looks[key] = looks[key] + 1
+					local held, set = ns.PlateExtraOf(icon)
+					local want = nil
+					if on then want = seen end
+					if held ~= want or not set or set < 0.9 then
+						wrong = wrong + 1
+						why = ("%s by a %s: held on %s, strength %s"):format(key, kind,
+							held == nil and "BBP's spot" or held == seen and "the text" or "another text", tostring(set))
+					end
+				end
+			end
+		end)
+		r:Sleep(0.2)
+	end
+	r:Log(("%s: %d looks at target icons, %d at friend icons"):format(label, looks.targetIndicator, looks.friendIndicator))
+	if looks.targetIndicator == 0 or looks.friendIndicator == 0 then return r:Fail(label .. ": one of the icons never showed: nothing proven") end
+	r:Verdict(wrong == 0, ("%s: every icon %s (%d wrong%s)"):format(label, on and "on the text you see" or "on BBP's own spot",
+		wrong, why and ", last: " .. why or ""))
+end
+
+-- Its class icon and pointer on friendly players, against how much of each
+-- plate's bar shows. want: "up" or "gone" = what at least one must be.
+-- names: at least one player's name must be up by itself.
+local function JudgePlayers(r, label, want, names)
+	local named = 0
+	local seen, right, wrong, why = { classIndicator = 0, partyPointer = 0 }, 0, 0, nil
+	for _, plate in ipairs(Plates()) do
+		local uf = ns.Reachable(plate) and plate.UnitFrame
+		if uf and ns.Reachable(uf) then
+			local body, name, text = ns.PlateExtraShares(plate)
+			if text and name > 0.9 and ns.Flag(UnitIsPlayer(uf.unit or "none")) then named = named + 1 end
+			local bar = body * (uf.cinematicAlpha or 1)
+			for key in pairs(seen) do
+				local icon = uf[key]
+				if icon and ns.Flag(icon:IsShown()) then
+					seen[key] = seen[key] + 1
+					local _, set, own = ns.PlateExtraOf(icon)
+					local now = Steps.Num(icon:GetAlpha()) or set -- (one the game won't say: as we set it)
+					if not now or math.abs(now - bar * (own or 1)) > 0.05 then
+						wrong = wrong + 1
+						why = ("%s at %s, its bar at %.2f"):format(key, tostring(now), bar)
+					elseif (want == "up" and bar > 0.95) or (want == "gone" and bar < 0.05) then
+						right = right + 1
+					end
+				end
+			end
+		end
+	end
+	r:Log(("%s: %d class icons, %d pointers, %d of them %s, %d players' names alone"):format(label, seen.classIndicator,
+		seen.partyPointer, right, want, named))
+	if names and named == 0 then return r:Fail(label .. ": no player's name up by itself: nothing proven") end
+	if seen.classIndicator == 0 or seen.partyPointer == 0 or right == 0 then
+		return r:Fail(label .. ": no class icon and pointer there on a plate that's " .. want .. ": nothing proven")
+	end
+	r:Verdict(wrong == 0, ("%s: class icons and pointers go with their bar (%d wrong%s)"):format(label, wrong, why and ", last: " .. why or ""))
+end
+
+Steps.DefineNeed("friendlyPlayerPlates", {
+	ask = "Stand near two or more friendly players (a bank, an auction house). It goes on by itself.",
+	read = function(opts, info)
+		info.players = 0
+		for _, plate in ipairs(Plates()) do
+			local unit = Steps.UnitOf(plate)
+			if unit and ns.Reachable(plate) and ns.Flag(UnitIsPlayer(unit)) and ns.Flag(UnitIsFriend("player", unit))
+				and not ns.Flag(UnitIsUnit(unit, "player")) then info.players = info.players + 1 end
+		end
+		return info.players >= (opts.count or 2)
+	end,
+	line = function(info) return ("%d friendly players' plates"):format(info.players or 0) end,
+})
+
 -- CineMode on with NPCs' names alone, BBP's marks drawn.
 local function Names(r)
 	if not Ready(r) then return false end
@@ -164,9 +312,9 @@ end
 ns.TestKit.Define({
 	name = "bbpsupport",
 	key = "bbpSupportTest",
-	title = "Better Blizz Plates' quest icons",
-	about = "its quest icons go beside the name when only the name shows, and back when the bar does",
-	needs = "A few NPCs with names near you (a vendor, a trainer)",
+	title = "Better Blizz Plates' icons",
+	about = "its quest, target and friend icons go by the name when only the name shows; its class icon and party pointer fade with the bar",
+	needs = "A few NPCs with names near you (a vendor, a trainer); for the players step, two friendly players",
 	gamepad = false,
 	files = { "Plates/PlateQuestMarks.lua", "Support/BetterBlizzPlates.lua", "Plates/PlateParts.lua",
 		"Dev/BetterBlizzPlatesSupportTest.lua" },
@@ -247,6 +395,67 @@ ns.TestKit.Define({
 			end
 			r:Verdict(double == 0 and stray == 0, ("no mark held on a plate that's gone (%d) or on two (%d)"):format(stray, double))
 			Steps.Cine(r, false)
+		end },
+		{ key = "icons", title = "target and friend icons", run = function(r)
+			r:Set(SETTING, true)
+			if not Names(r) then return end
+			JudgeIcons(r, "names alone", true)
+			r:Shot("CineMode: an arrow over each NPC's name or title, a friend icon left of it", { before = 0.3 })
+			r:Set(SETTING, false)
+			for _, plate in ipairs(Plates()) do ns.RefreshPlateLook(plate) end
+			JudgeIcons(r, "switch off", false)
+			r:Shot("switch off: as BBP puts them, by the bar that's gone", { before = 0.3 })
+			r:Set(SETTING, true)
+			for _, plate in ipairs(Plates()) do ns.RefreshPlateLook(plate) end
+			JudgeIcons(r, "switch on again", true)
+			if not Steps.Cine(r, false) then return end
+			DrawIcons(r)
+			local held, faint, count = 0, 0, 0
+			for _, plate in ipairs(Plates()) do
+				local uf = ns.Reachable(plate) and plate.UnitFrame
+				for _, key in ipairs({ "targetIndicator", "friendIndicator" }) do
+					local icon = uf and ns.Reachable(uf) and uf[key]
+					if icon and ns.Flag(icon:IsShown()) then
+						count = count + 1
+						local on, set = ns.PlateExtraOf(icon)
+						if on then held = held + 1 end
+						if not set or set < 0.99 then faint = faint + 1 end
+					end
+				end
+			end
+			if count == 0 then return r:Fail("CineMode off: no plate with its icons: nothing proven") end
+			r:Verdict(held == 0 and faint == 0, ("CineMode off: %d icons, %d not on BBP's own spot, %d not at full"):format(count, held, faint))
+		end },
+		{ key = "players", title = "class icon and party pointer", run = function(r)
+			if not Ready(r) or not r:PlateSetup("crowd") then return end
+			if not Steps.Cine(r, false) then return end
+			if not Steps.Need(r, "friendlyPlayerPlates") then
+				r:PlateSetupEnd()
+				return r:Skip("no friendly players' plates")
+			end
+			DrawIcons(r)
+			JudgePlayers(r, "CineMode off", "up")
+			r:Shot("CineMode off: class icons and pointers over players, plates up", { before = 0.3 })
+			if Steps.Cine(r, true) then
+				-- (Run q96f8 had no player's name up: these hold them back or ask for them.)
+				Steps.FriendRows(r, false, true)
+				for _, key in ipairs({ "nameAlwaysAllNames", "namesAlone" }) do r:Set(key, true) end
+				for _, key in ipairs({ "followFriendlyNames", "followFriends" }) do
+					if ns.db[key] ~= nil then r:Set(key, false) end
+				end
+				ns.follow.Changed()
+				if not Steps.Need(r, "playerName") then r:Fail("no player's name came up") end
+				DrawIcons(r)
+				JudgePlayers(r, "players' names alone", "gone", true)
+				r:Shot("CineMode, players' names alone: no class icon, no pointer over them", { before = 0.3 })
+				Steps.FriendRows(r, false, false)
+				DrawIcons(r)
+				JudgePlayers(r, "players' plates hidden", "gone")
+				r:Shot("CineMode, players' plates hidden: nothing left over them", { before = 0.3 })
+			end
+			Steps.Cine(r, false)
+			JudgePlayers(r, "CineMode off again", "up")
+			r:PlateSetupEnd()
 		end },
 		{ key = "list", title = "your addon list back", run = function(r)
 			if not CinematicDB.bbpSupportSolo then return r:Log("solo wasn't set by this test") end
