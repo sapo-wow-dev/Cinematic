@@ -529,7 +529,14 @@ do
 			if msg then
 				-- (A solo banner is a button: a click is /cine debug solo off, which
 				-- reloads or asks for the reload. Up longer, so there's time to click.)
+				-- (Not while a test runs: clicked for the test's own Reload under it, it
+				-- brought the other addons back mid-test, a wasted run, q7526 2026-12-28.)
 				local isSolo = type(solo) == "table"
+				local running = ns.TestKit and ns.TestKit.Running and ns.TestKit.Running()
+				if running and not running.stopped then
+					if #problems == 0 then return end
+					isSolo = false
+				end
 				if isSolo then msg = msg:gsub("%(/cine debug solo off brings the rest back%)", "(click here to bring the rest back)") end
 				ns.TestPrompt(msg, (#problems > 0 and 30) or (isSolo and 60) or 12,
 					isSolo and function() ns.SoloAddons("off") end or nil)

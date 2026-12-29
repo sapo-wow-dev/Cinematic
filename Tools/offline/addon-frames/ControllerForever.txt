@@ -2,7 +2,7 @@
 # name, each with why it needs no line there (Tools/addon-check.py check 3). A
 # new frame of its that's in neither = a MISS: decide it (a row, a fade, or
 # here with why). One per line: name or glob (*), a space, why. Files without
-# the ControllerForever_ prefix. Checked against v3.9.68, 2026-12-10.
+# the ControllerForever_ prefix. Checked against v3.9.68, 2026-12-10, and v4.2.8, 2026-12-28.
 
 # Inside a frame we fade or a game frame: fade with it
 ControllerForeverPad* its button picture's slots, inside ControllerForeverPadDisplay (PadDisplay.lua:1218, 1445)
@@ -208,3 +208,17 @@ ControllerForeverWin*Secure secure keys of its windows (Kit.lua:486)
 ControllerForeverGroundDropCast a 1 x 1 secure button parked off screen that Drop Circle With clicks to cast again: draws nothing (Forms.lua:3820)
 ControllerForeverSessionStats* 1 x 1 buttons parked off screen that a gamepad key clicks for its session stats (More, Less, Window, Reset, Done, bind): draw nothing (SessionStats.lua:1352, 1518)
 ControllerForeverLootFight a state-driver holder with no art or size of its own (ControllerForever_LootRoll.lua:765): nothing to fade; checked against v4.0, source read 2026-12-22
+
+# New by v4.2.8 (2026-12-28)
+ControllerForeverKeyBar*B* the buttons of its Keyboard Mode bars, inside their holders (KeyBars.lua:641)
+ControllerForeverMouseArea* click areas over its button pictures, no art of their own (MouseClicks.lua:576)
+ControllerForeverMouseHub a secure helper for those, no art (MouseClicks.lua:372)
+ControllerForeverMousePad* secure keys, 1x1 off screen (Stances.lua:1244)
+ControllerForeverInfoBar* its info bar's gamepad keys, 1x1 off screen (InfoBar.lua:1422)
+ControllerForeverGuideMenu* gamepad keys for its RestedXP guide menu, no art (RestedXPSkin.lua:789)
+ControllerForeverNoKey a hidden button a blocked key points at (KeyBinds.lua:402)
+ControllerForeverPossessHeader a secure header with no picture (Possess.lua:121)
+ControllerForeverRotationLook a secure state driver, 1x1 off screen (Rotation.lua:3072)
+ControllerForeverTalkCover an invisible mouse cover over the game's talk window while its talk box is up (TalkBox/TalkKeys.lua:237)
+ControllerForeverTalkWordPage a click area over the next-page word of its talk box, a glow only under the mouse (TalkBox/TalkKeys.lua:107)
+ControllerForeverWindowX* click areas over its windows' close buttons, up while the window is (WindowSkins/WindowStyle.lua:433)

@@ -65,6 +65,13 @@ EXTRA_PREFIXES = {
 NOT_CHECKED = {
     # (Views it names "EQOL" .. the game module's name.)
     "EnhanceQoLTracker": {"EQOLScenarioObjectiveTracker", "EQOLChallengeObjectiveTracker"},
+    # (Its Keyboard Mode bars: KB .. bar.id, KB .. "Leave", with
+    # KB = "ControllerForeverKeyBar" (KeyBars.lua:31, 713, 1168, 1196). Read from v4.2.8, 2026-12-28.)
+    "ControllerForever": {"ControllerForeverKeyBar1", "ControllerForeverKeyBar2", "ControllerForeverKeyBar3",
+                          "ControllerForeverKeyBar4", "ControllerForeverKeyBar5", "ControllerForeverKeyBar6",
+                          "ControllerForeverKeyBar7", "ControllerForeverKeyBar8", "ControllerForeverKeyBarstance",
+                          "ControllerForeverKeyBarpet", "ControllerForeverKeyBarmine", "ControllerForeverKeyBarLeave",
+                          "ControllerForeverKeyBarLeavePossess"},
     # (Its travel steps: its folder's name without the _ .. "TravelCard", UI/TravelCard.lua, v1.64.5.)
     "BlackthornesFarmer": {"BlackthornesFarmerTravelCard"},
     # (Its party and raid frames' holders: its Group's name .. "Holder"

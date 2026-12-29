@@ -14,6 +14,9 @@
 -- 4. A game frame it holds at 0 (its Off list) is left to it.
 -- 5. Quest talk stands aside while its talk box is on; Shoulder Cam only
 --    with one of its camera views.
+-- 6. Its aura containers fade with their rows. 7. Keyboard Mode: its bars with
+--    the game's rows, the game's held at 0. 8. Its parts on the screen itself.
+-- 9. Bar 1's art. 10. Its login veil over parts we hide.
 -- Says PASS or FAIL per check. (Optional first argument: another .toc, to run
 -- it on older code: 1-5 fail there.)
 
@@ -81,8 +84,11 @@ function skins.applyChat() rawset(tab, "crSkinAlpha", 0.7) end
 local layout = { _cfHook = true }
 function layout.gameWindowOff(name) return offList[name] == true end
 function layout.gameWindowToggle() end
+function layout.afterVeil() end
+local keyBars = { _cfHook = true, state = {} } -- (as KeyBars.lua:939 marks what it holds)
+function keyBars.gameBars(hide) keyBars.state.hid = { MainActionBar = hide or nil } end
 rawset(_G, "ControllerForever", {
-	Skins = skins, Layout = layout,
+	Skins = skins, Layout = layout, KeyBars = keyBars,
 	TalkBox = { style = function() return style end },
 	Camera = { view = function() return view end },
 })
@@ -147,10 +153,9 @@ for _, part in ipairs({ { "ControllerForeverFormIndicator", "stance" }, { "Contr
 		entry and entry.group)
 end
 
--- 2b. A button it keeps at 0 on purpose (run q6c32: LB, RB, L3, R3, ST and
--- SE at 0 with its Layout fade at 1 and no row of ours on them) stays at its
--- 0 through our row hiding and letting go: never brought up by us. (Runs
--- q4441 and q8576 took that 0 for ours and a fix brought it up; taken out.)
+-- 2b. A button it puts at 0 itself stays at its 0 through our row hiding and
+-- letting go: never brought up by us. (LB, RB, L3, R3, ST and SE at 0 after a
+-- login, run q6c32, were NOT that but our own 0: check 11, run qf3c4.)
 if shoulderEntry then
 	shoulder:SetAlpha(0) -- (its choice, through our hook)
 	layout.lastFadeAlpha = 1
@@ -219,5 +224,199 @@ ns.db.addonFrames.cfBuffsUp = false -- (its row Always)
 cf.MissingBuffs.up = { container = kept }
 pcall(ns.BuildManagedList)
 Check("6 a row set to Always leaves its container alone", Entry(kept) == nil)
+
+-- 7. Its Keyboard Mode (4.2.8): its own bars fade with the game bar each stands
+-- in for, and the game's, which it puts back at 0 twice a second, never show
+-- in between; bar 1's art goes with the bar meanwhile, apart from it otherwise.
+ns.db.handleActionBars = true
+local game = {}
+for _, name in ipairs({ "MainActionBar", "MultiBarBottomLeft", "MultiBarRight", "StanceBar", "PetActionBar", "BagsBar" }) do
+	game[name] = Track(Named("Frame", name), 1)
+end
+local STANDINS = { KeyBar1 = "bars", KeyBarLeave = "bars", KeyBarLeavePossess = "bars", KeyBar2 = "bars", KeyBar3 = "bars",
+	KeyBar4 = "sidebars", KeyBar5 = "sidebars", KeyBar6 = "bars", KeyBar7 = "bars", KeyBar8 = "bars",
+	KeyBarstance = "bars", KeyBarpet = "bars", CornerBag = "bars", KeyBarmine = "addon:cfMyKeys" }
+local made = {}
+for part in pairs(STANDINS) do made[part] = Track(CreateFrame("Frame", "ControllerForever" .. part, UIParent), 1) end
+pcall(ns.BuildManagedList)
+for part, group in pairs(STANDINS) do
+	local entry = Entry(made[part])
+	Check("7 its " .. part .. " fades in " .. group, entry ~= nil and entry.group == group, entry and entry.group)
+end
+for name, frame in pairs(game) do
+	local entry = Entry(frame)
+	Check("7 the game's " .. name .. " still managed", entry ~= nil)
+	if entry then
+		frame:SetAlpha(0) -- (its gameBars, through our hook)
+		local shown = 0
+		for step = 0, 10 do
+			ns.SetEntryAlpha(entry, step / 10)
+			if frame:GetAlpha() > 0.01 then shown = shown + 1 end
+		end
+		Check("7 the game's " .. name .. " held at 0 never shows as ours come up", shown == 0, shown .. " of 11")
+		frame:SetAlpha(1) -- (Keyboard Mode off)
+		Check("7 the game's " .. name .. " back with it", frame:GetAlpha() > 0.95, frame:GetAlpha())
+	end
+end
+
+-- 8. Its parts on the screen itself: each with its row, still at its own say.
+local arcs, glow, artLight, artMine, lock = Box(1), Box(1), Box(1), Box(1), Box(1)
+cf.BodyArcs = { frame = arcs }
+cf.DotGlow = { lights = { corruption = { c = glow }, none = {} } }
+cf.ProcArt = { lights = { a = { c = artLight } }, mine = { b = { f = artMine } } }
+cf.Lockouts = { state = { units = { { container = lock }, {} } } }
+local named = {}
+for name, key in pairs({ Compass = "cfCompass", InfoBar = "cfInfoBar", RotationStrip = "cfRotationStrip", HealthOrb = "cfHealthOrb",
+	PowerOrb = "cfPowerOrb", PlateMarker_target = "cfTargetMarker", PlateMarker_enemy = "cfTargetMarker",
+	PlateMarker_friend = "cfTargetMarker", PlateMarker_interact = "cfTargetMarker" }) do
+	named[name] = { Track(CreateFrame("Frame", "ControllerForever" .. name, UIParent), 1), "addon:" .. key }
+end
+named["health and power arcs"], named["DoT glow"] = { arcs, "addon:cfBodyArcs" }, { glow, "addon:cfDotGlow" }
+named["proc art (a buff)"], named["proc art (an ability)"] = { artLight, "addon:cfProcAlerts" }, { artMine, "addon:cfProcAlerts" }
+named["lockout icons"] = { lock, "gamepadbars" }
+pcall(ns.BuildManagedList)
+for name, each in pairs(named) do
+	local entry = Entry(each[1])
+	Check("8 its " .. name .. " fades in " .. each[2], entry ~= nil and entry.group == each[2], entry and entry.group)
+	if entry then
+		ns.SetEntryAlpha(entry, 0)
+		Check("8 its " .. name .. " hidden", each[1]:GetAlpha() < 0.05, each[1]:GetAlpha())
+		ns.SetEntryAlpha(entry, 1)
+		Check("8 its " .. name .. " back", each[1]:GetAlpha() > 0.95, each[1]:GetAlpha())
+	end
+end
+
+-- 9. Bar 1's art: apart from the bar, but not while its Keyboard Mode holds the bar.
+Check("9 bar 1's art fades apart from the bar", ns.BarArtApart() == true)
+local refreshed, Refresh = 0, ns.RefreshDetached
+ns.RefreshDetached = function(...) refreshed = refreshed + 1 return Refresh(...) end
+keyBars.gameBars(true)
+Check("9 not while its Keyboard Mode holds the bar at 0", ns.BarArtApart() == false)
+keyBars.gameBars(true)
+Check("9 told once, not each time it says so", refreshed == 1, refreshed)
+keyBars.gameBars(false)
+Check("9 apart again with Keyboard Mode off", ns.BarArtApart() == true and refreshed == 2, refreshed)
+ns.RefreshDetached = Refresh
+
+-- 10. Its login veil (Layout.lua:3289 holdDown, :3337 veilOthers) with CineMode
+-- hiding its parts: it took our 0 for their own alpha and put that back as it
+-- ended, so they never came up again (run qeca9: compass, info bar, orbs).
+local veil = 0
+local function VeilHook(f)
+	hooksecurefunc(f, "SetAlpha", function(self, alpha)
+		if veil >= 1 or rawget(self, "crVeilBusy") then return end
+		self.crVeilBase, self.crVeilBusy = alpha, true
+		self:SetAlpha(alpha * veil)
+		self.crVeilSet, self.crVeilBusy = self:GetAlpha(), nil
+	end)
+end
+local function VeilStep(f, finish)
+	local current = f:GetAlpha()
+	if rawget(f, "crVeilSet") == nil or math.abs(current - f.crVeilSet) > 0.01 then f.crVeilBase = current end
+	f.crVeilBusy = true
+	if finish then
+		f:SetAlpha(f.crVeilBase or 1)
+		f.crVeilSet, f.crVeilBase = nil, nil
+	else
+		f:SetAlpha((f.crVeilBase or 1) * veil)
+		f.crVeilSet = f:GetAlpha()
+	end
+	f.crVeilBusy = nil
+end
+-- (Its alpha, veiled before or after we take it, ours hidden or up meanwhile.)
+local veiled = {}
+for i, case in ipairs({ { "BuffRadar", 1, true, 0 }, { "FlightTimer", 1, false, 0 }, { "EnemyList", 0.8, true, 0 },
+	{ "PetAbilities", 0.8, false, 0 }, { "BuffRadar2", 1, true, 1 }, { "GatherList", 0.8, true, 1 } }) do
+	local f = Track(CreateFrame("Frame", "ControllerForever" .. case[1], UIParent), case[2])
+	veiled[i] = { f, case }
+	if case[3] then VeilHook(f) VeilStep(f) end
+end
+pcall(ns.BuildManagedList)
+for _, each in ipairs(veiled) do
+	local f, case = each[1], each[2]
+	if not case[3] then VeilHook(f) VeilStep(f) end
+	local entry = Entry(f)
+	Check("10 its " .. case[1] .. " managed", entry ~= nil)
+	if entry then
+		ns.SetEntryAlpha(entry, case[4])
+		for step = 1, 4 do
+			veil = step / 5
+			VeilStep(f)
+			ns.SyncOwnAlphas()
+		end
+		veil = 1
+		VeilStep(f, true)
+		each[3] = entry
+	end
+	veil = 0
+end
+veil = 1
+if cf.Layout.afterVeil then cf.Layout.afterVeil() end
+for _, each in ipairs(veiled) do
+	local f, case, entry = each[1], each[2], each[3]
+	if entry then
+		local name = ("10 its %s (own %.1f, %s, ours %d)"):format(case[1], case[2], case[3] and "veiled first" or "ours first", case[4])
+		ns.SyncOwnAlphas()
+		Check(name .. " as ours says once the veil ends", math.abs(f:GetAlpha() - case[2] * case[4]) < 0.02, f:GetAlpha())
+		ns.SetEntryAlpha(entry, 1)
+		Check(name .. " back at its own", math.abs(f:GetAlpha() - case[2]) < 0.02, f:GetAlpha())
+		f:SetAlpha(0.6)
+		ns.SyncOwnAlphas()
+		Check(name .. " its own writes followed after", math.abs(f:GetAlpha() - 0.6) < 0.02 and math.abs((entry.baseAlpha or 1) - 0.6) < 0.02,
+			entry.baseAlpha)
+	end
+end
+
+-- 11. Its bind buttons (LB, RB, the sticks...) through that login with CineMode
+-- hiding them: its Layout fade (Layout.lua:3168 fadeOne) leaves a piece alone
+-- that's at 0 and not by it, so our 0 kept them at 0 for good, CineMode off too
+-- (runs q6c32 and q7f8a: veilBase 0, dim nil, its fade at 1). One it dims to 0
+-- itself (crDim, its target icons off) stays at 0.
+local function FadeOne(f, alpha)
+	local current = f:GetAlpha()
+	if current <= 0.001 and not rawget(f, "crFadedOut") and alpha > 0.001 then return end
+	local want = alpha * (rawget(f, "crDim") or 1) * (rawget(f, "crBarDim") or 1)
+	if math.abs(current - want) > 0.000001 then
+		f.crVeilBusy = true
+		f:SetAlpha(want)
+		f.crVeilBusy = nil
+	end
+	if alpha <= 0.001 then
+		if current > 0.001 then f.crFadedOut = true end
+	else
+		f.crFadedOut = nil
+	end
+end
+cf.Layout.lastFadeAlpha = 0.8
+ns.beforeOwnAlpha = nil
+local pieces = {}
+for i, case in ipairs({ { "RB", 0, nil, 0.8 }, { "L3", 0, 0, 0 }, { "R3", 1, nil, 0.8 }, { "ST", 0, 0.5, 0.4 } }) do
+	local f = Track(CreateFrame("Button", "ControllerForeverShoulder" .. case[1], UIParent), 1)
+	f.crDim = case[3]
+	pieces[i] = { f, case }
+end
+veil = 0
+for _, each in ipairs(pieces) do FadeOne(each[1], 0) VeilHook(each[1]) end
+pcall(ns.BuildManagedList)
+for _, each in ipairs(pieces) do
+	local entry = Entry(each[1])
+	Check("11 its " .. each[2][1] .. " managed", entry ~= nil)
+	each[3] = entry
+	if entry then ns.SetEntryAlpha(entry, each[2][2]) end
+end
+for step = 0, 5 do
+	veil = step / 5
+	for _, each in ipairs(pieces) do FadeOne(each[1], 0.8 * veil) end
+	ns.SyncOwnAlphas()
+end
+cf.Layout.afterVeil()
+for _, each in ipairs(pieces) do
+	local f, case, entry = each[1], each[2], each[3]
+	if entry then
+		Check("11 its " .. case[1] .. " as ours says once the veil ends", math.abs(f:GetAlpha() - case[4] * case[2]) < 0.02, f:GetAlpha())
+		ns.SetEntryAlpha(entry, 1)
+		Check("11 its " .. case[1] .. " at its own look with CineMode off", math.abs(f:GetAlpha() - case[4]) < 0.02, f:GetAlpha())
+	end
+end
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))

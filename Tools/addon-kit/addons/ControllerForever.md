@@ -17,8 +17,12 @@ faded on top with no flicker and no clash, its 0.50 back with CineMode off
 (qf674); Show on Press 50%, Chat Skin followed, talk box with no Quest talk
 over it (q8b7e, q4441); addon kit 0 FAIL, every frame covered (q6dd5); our
 hidden Gamepad action bars row holds through its login veil (q4cfc).
-It keeps ShoulderLB, RB, L3, R3, ST and SE at 0 itself, and its missing-buffs
-row at its own 0 (q6c32, q4cfc): not ours, don't judge them as ours.
+Its ShoulderLB, RB, L3, R3, ST and SE are up after a login (1.00, qf3c4); found
+at 0 it's our bug (q6c32 read it as its own choice, wrongly). Its missing-buffs
+row is at its own 0 (q4cfc): not ours.
+Its picture of the game's gamepad bar (ControllerForeverPadDisplay) copies the
+bar's alpha, but only once a second while its controller side is paused
+(Version.lua clock.REST_EVERY): wait 1 s or more before judging it (qf3c4).
 
 ## What it is
 A whole controller layer on Forever's gamepad UI: conditional spells on the
@@ -80,6 +84,27 @@ face buttons, its own buttons and wheels around the game's gamepad bar, plus
 - Minimap children: `ControllerForeverTrackListButton/Mark` (TrackList.lua:597,
   836), `ControllerForeverGatherPins` (GatherLabels.lua:1079).
 
+### New by v4.2.8 (read 2026-12-28; line numbers above are v3.9.68's)
+- Keyboard Mode (Mode.lua:1-80): the gamepad UI off and
+  `ControllerForeverDB.__keyboardMode == true`; `Mode.now()` says "pad",
+  "keys" or "off". Its own bars over the same slots: `ControllerForeverKeyBar1`
+  to `8`, `...stance`, `...pet`, `...mine` (KeyBars.lua:43, 713), Leave buttons
+  (:1168, 1196), one bag `ControllerForeverCornerBag` (KeyCorner.lua:198). It
+  sets the game's bars to alpha 0 and does it again every 0.5 s (gameBars and
+  its clock), the bags row on changes (gameBags).
+- Off by default, by saved switch: compass (`compass`), info bar (`infoBar`),
+  rotation strip (`rotStrip`, shows with a rotation), orbs (`orbs`), arcs
+  (`bodyArcs`, unnamed: `BodyArcs.frame`), DoT glows (`dotGlow`, unnamed
+  containers: `DotGlow.lights[*].c`), proc art (`ProcArt.lights[*].c`,
+  `.mine[*].f`), target marker (`targetMark`; `ControllerForeverPlateMarker_target`
+  and `_enemy/_friend/_interact`, on the plate, ignoring its alpha).
+- Lockout icons: `Lockouts.state.units[*].container`, hung on the cooldown row.
+- Proven in game (qcc3a, 2026-12-28): its keyboard bars with the game's rows, no
+  game bar behind them; compass, info bar, orbs, arcs and target marker each hidden
+  and back, after a login with CineMode on. `__keysTour = "later"` skips its
+  Keyboard Mode welcome window.
+- Hide HUD Up Close (UpClose.lua, off): fades UIParent itself. Left to it.
+
 ## How a player starts it
 - Needs Forever's gamepad UI; everything steps aside while the controller is
   off (`RuleBar.isPaused`, RuleBar.lua:14546; reads InputDeviceInterfaceStyle
@@ -111,7 +136,9 @@ face buttons, its own buttons and wheels around the game's gamepad bar, plus
 ## Surprises
 - Login veil (Layout.lua:2990-3075): for about 5 s after login it hooks
   SetAlpha on every ControllerForever* UIParent child and holds it toward 0,
-  then puts back the alpha it remembered.
+  then puts back the alpha it remembered: ours, with CineMode on, so its
+  parts stayed at 0 (qeca9, 2026-12-28; fixed: VeilRule. The missing-buffs row
+  "at its own 0" above may have been this too).
 - Layout fade (Layout.lua:2880-2945, clock :3202): idle at Layout Opacity 100
   with no hide rules (0.5 s, touches nothing, :3204); otherwise every 0.1 s
   (0.05 s with Show on Press), every frame while gliding (:3216-3255). It

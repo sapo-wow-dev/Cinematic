@@ -56,13 +56,38 @@ local ROWS = {
 		L["its line for the dead party members you can bring back"] },
 	{ "cfGatherList", "ControllerForeverGatherList", "Controller Forever gather list", "CF gather list",
 		L["its list of the herbs and ore near you"] },
+	{ "cfCompass", "ControllerForeverCompass", "Controller Forever compass", "CF compass",
+		L["its strip with the way you face, and the way to your map pin or quest"] },
+	{ "cfInfoBar", "ControllerForeverInfoBar", "Controller Forever info bar", "CF info bar",
+		L["its slim bar with your gold, bags, clock and more"] },
+	{ "cfMyKeys", "ControllerForeverKeyBarmine", "Controller Forever My Keys", "CF My Keys",
+		L["its Keyboard Mode bar with what you put on keys yourself"], true },
+	{ "cfRotationStrip", "ControllerForeverRotationStrip", "Controller Forever rotation", "CF rotation",
+		L["its strip of the spells your rotation casts next"] },
+	{ "cfHealthOrb", "ControllerForeverHealthOrb", "Controller Forever health orb", "CF health orb",
+		L["its glass ball with your health"], true },
+	{ "cfPowerOrb", "ControllerForeverPowerOrb", "Controller Forever power orb", "CF power orb",
+		L["its glass ball with your mana, rage or energy"], true },
+	-- (One marker on a nameplate for each kind of target, one look. Each
+	-- ignores its plate's alpha, PlateMarker.lua:264: the plate's row can't fade it.)
+	{ "cfTargetMarker", { "ControllerForeverPlateMarker_target", "ControllerForeverPlateMarker_enemy",
+		"ControllerForeverPlateMarker_friend", "ControllerForeverPlateMarker_interact" },
+		"Controller Forever marker", "CF marker",
+		L["its marker over the nameplate of your target, or of who you'd target next"], true },
+	-- (No names: found by ScanFrames.)
+	{ "cfBodyArcs", nil, "Controller Forever arcs", "CF arcs",
+		L["its arcs of your health and power around your character"], true },
+	{ "cfDotGlow", nil, "Controller Forever DoT glows", "CF DoT glows",
+		L["its glowing pictures of your damage over time spells on your target"], true },
 }
+-- Mid-screen, or on a nameplate: the mouse there isn't the mouse on it (ns.HoverByRect).
+local NO_RECT = { cfProcAlerts = true, cfRotationStrip = true, cfTargetMarker = true, cfBodyArcs = true, cfDotGlow = true }
 for _, row in ipairs(ROWS) do
 	table.insert(ns.ADDON_FRAMES, {
-		key = row[1], addon = ADDON, names = { row[2] }, label = row[3], short = row[4], about = row[5],
+		key = row[1], addon = ADDON, names = type(row[2]) == "table" and row[2] or { row[2] }, label = row[3], short = row[4], about = row[5],
 		-- (Those that set their own alpha: followed at once.)
 		hookAlpha = row[6] or nil,
-		noRectHover = row[1] == "cfProcAlerts" or nil, -- (mid-screen: ns.HoverByRect)
+		noRectHover = NO_RECT[row[1]],
 	})
 end
 
@@ -179,11 +204,17 @@ end
 -- and only anchored to its row (MissingBuffs.lua:1013 lights, :1228 Buffs Up,
 -- ProcAlerts.lua:710), so fading the row left the icons up (the user,
 -- 2026-12-19). It sets their alpha itself (shown 1, idle 0): followed, hooked.
-local function AddContainer(owner, key)
-	local holder = type(owner) == "table" and rawget(owner, "container")
-	if type(holder) == "table" and not ns.IsFaded(holder) and ns.IsAddonFramesOn(key) then
-		ns.AddFoundFrame(holder, "addon:" .. key, true, true)
+local function AddOwn(frame, key)
+	if type(frame) == "table" and not ns.IsFaded(frame) and ns.IsAddonFramesOn(key) then
+		ns.AddFoundFrame(frame, "addon:" .. key, true, true)
 	end
+end
+local function AddContainer(owner, key)
+	AddOwn(type(owner) == "table" and rawget(owner, "container"), key)
+end
+local function AddEach(list, field, key)
+	if type(list) ~= "table" then return end
+	for _, item in pairs(list) do AddOwn(type(item) == "table" and rawget(item, field), key) end
 end
 local function ScanContainers()
 	local buffs = Part("MissingBuffs")
@@ -196,16 +227,39 @@ local function ScanContainers()
 	end
 	local procs = Part("ProcAlerts")
 	if procs then AddContainer(rawget(procs, "light"), "cfProcAlerts") end
+	-- Its proc art round you (Proc Alerts: Show As), a container a buff and a
+	-- frame of its own an ability (ProcArt.lua:533, 683): with its proc alerts.
+	local art = Part("ProcArt")
+	if art then
+		AddEach(rawget(art, "lights"), "c", "cfProcAlerts")
+		AddEach(rawget(art, "mine"), "f", "cfProcAlerts")
+	end
+	local glows = Part("DotGlow") -- (DotGlow.lua:301)
+	if glows then AddEach(rawget(glows, "lights"), "c", "cfDotGlow") end
+	local arcs = Part("BodyArcs") -- (BodyArcs.lua:350)
+	if arcs then AddOwn(rawget(arcs, "frame"), "cfBodyArcs") end
+	-- Its lockout icons, hung on its cooldown row, which fades with the gamepad
+	-- bars (Lockouts.lua:426).
+	local locks = Part("Lockouts")
+	local state = locks and rawget(locks, "state")
+	local units = type(state) == "table" and rawget(state, "units")
+	if type(units) == "table" then
+		for _, unit in pairs(units) do
+			local holder = type(unit) == "table" and rawget(unit, "container")
+			if type(holder) == "table" and not ns.IsFaded(holder) then
+				ns.AddFoundFrame(holder, "gamepadbars", true, true)
+			end
+		end
+	end
 end
 
 -- Frames with no name: its totem range covers over its totem bar's slots
 -- (TotemRange.lua:205, on UIParent), its enemy letters' holder
 -- (EnemyList.lua:1458) and its aura containers above. Picked up by the frames
 -- pass's search.
--- (No look of its buttons taken from its Layout state: it holds some of
--- them at 0 on purpose, LB, RB, L3, R3, ST and SE with no row of ours
--- on them (run q6c32), and its look would bring them up. Its own writes,
--- followed, are its look.)
+-- (No look of its buttons taken from its Layout state here: its own writes,
+-- followed, are its look. After its login fade alone it's given back once,
+-- VeilOver above.)
 local function ScanFrames()
 	ScanContainers()
 	local totems = Part("Totems")
@@ -248,6 +302,36 @@ local function CameraViewOn()
 	if view and view ~= "game" then return LABEL end
 	return nil
 end
+-- Keyboard Mode (4.2.7: the gamepad UI off): its own bars over the same slots
+-- (KeyBars.lua:43 LIST), each with the game's bar it stands in for; its Leave
+-- buttons with bar 1, as the game's; its one bag with the bags.
+local KEY_BARS = {
+	{ "mainbar", "bars", { "ControllerForeverKeyBar1", "ControllerForeverKeyBarLeave", "ControllerForeverKeyBarLeavePossess" } },
+	{ "bottomleft", "bars", { "ControllerForeverKeyBar2" } },
+	{ "bottomright", "bars", { "ControllerForeverKeyBar3" } },
+	{ "right1", "sidebars", { "ControllerForeverKeyBar4" } },
+	{ "right2", "sidebars", { "ControllerForeverKeyBar5" } },
+	{ "bar6", "bars", { "ControllerForeverKeyBar6" } },
+	{ "bar7", "bars", { "ControllerForeverKeyBar7" } },
+	{ "bar8", "bars", { "ControllerForeverKeyBar8" } },
+	{ "stance", "bars", { "ControllerForeverKeyBarstance" } },
+	{ "pet", "bars", { "ControllerForeverKeyBarpet" } },
+	{ "bags", "bars", { "ControllerForeverCornerBag" } },
+}
+-- The game's, which it puts back at 0 twice a second meanwhile (KeyBars.lua
+-- gameBars, its clock; KeyCorner.lua gameBags): followed, or ours brought them
+-- up in between.
+local GAME_BARS = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft",
+	"MultiBar5", "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "PossessActionBar", "MultiCastActionBarFrame",
+	"BagsBar" }
+-- Bar 1 held at 0 by it: its art isn't to fade apart from it (Frames.lua AddBarArt).
+local function MainBarHeld()
+	local bars = Part("KeyBars")
+	local state = bars and rawget(bars, "state")
+	local hid = type(state) == "table" and rawget(state, "hid")
+	return type(hid) == "table" and hid.MainActionBar and true or false
+end
+
 -- Its loot roll window (on to start with: lootRollWindow ~= "game",
 -- LootRoll.lua:102).
 local function RollsTheirs()
@@ -255,7 +339,56 @@ local function RollsTheirs()
 	return Call(loot, "isOn") and true or false
 end
 
+-- Its login veil (Layout.lua:3289 holdDown, :3337 veilOthers): for some 5 s
+-- after a login every piece it hangs on the screen is held toward 0, then put
+-- back at the alpha last set on it: ours, 0 with CineMode on, which we then
+-- followed as its own, so the piece never came up again (run qeca9: its
+-- compass, info bar and orbs). Its own alpha is kept here meanwhile, and what
+-- the veil writes isn't followed. The pieces of its Layout fade set theirs
+-- through the same mark (crVeilBusy, applyFade): followed, and set right once
+-- it's over. Nothing of this is left once the veil's done (its afterVeil).
+local veiledOwn, layoutFaded = {}, { GamepadMainActionBarFrame = true }
+local function VeilRule(frame, name)
+	if not name or veiledOwn[frame] or layoutFaded[name] or not name:find("^ControllerForever") then return end
+	local base = rawget(frame, "crVeilSet") ~= nil and rawget(frame, "crVeilBase") or nil
+	if not base then
+		base = frame:GetAlpha()
+		if issecretvalue and issecretvalue(base) then return end
+	end
+	veiledOwn[frame] = base -- (ours isn't on it yet: what the veil noted is its own)
+	ns.IgnoreOwnAlpha(frame, function(alpha)
+		local set = rawget(frame, "crVeilSet")
+		if rawget(frame, "crVeilBusy") or (set ~= nil and math.abs(alpha - set) < 0.01) then return veiledOwn[frame] end
+		if set ~= nil then veiledOwn[frame] = alpha end -- (its own write, under the veil)
+		return false
+	end)
+end
+local function VeilOver()
+	ns.beforeOwnAlpha = nil
+	for frame in pairs(veiledOwn) do ns.IgnoreOwnAlpha(frame, nil) end
+	wipe(veiledOwn)
+	-- Its Layout fade leaves a piece at 0 alone unless it faded it out itself
+	-- (fadeOne, Layout.lua:3168): one we had at 0 never got its look back, LB,
+	-- RB and the sticks gone with CineMode off too (run q7f8a). Given here, as
+	-- its fade would: ours stays on top.
+	local layout = Part("Layout")
+	local fade = layout and rawget(layout, "lastFadeAlpha") or 1
+	for name in pairs(layoutFaded) do
+		local frame = _G[name]
+		local entry = type(frame) == "table" and ns.managedOf[frame]
+		if entry and entry.alpha < 1 then
+			frame:SetAlpha(fade * (rawget(frame, "crDim") or 1) * (rawget(frame, "crBarDim") or 1))
+		end
+	end
+end
+
 ns.WhenAddonLoads(ADDON, function()
+	local veil = Part("Layout")
+	if veil and type(veil.afterVeil) == "function" then
+		for _, name in ipairs(LayoutFaded()) do layoutFaded[name] = true end
+		ns.beforeOwnAlpha = VeilRule
+		hooksecurefunc(veil, "afterVeil", VeilOver)
+	end
 	-- Its moving faces on the unit frames take their box's alpha ten times a
 	-- second by themselves (CFFrames.lua:2251, cf.fadeModel).
 	ns.AddModelFade(function(model) return model.cfUnit and "own" or nil end)
@@ -277,6 +410,20 @@ ns.WhenAddonLoads(ADDON, function()
 	-- run q9206: "stance" and "bags" aren't groups, so neither was taken over.)
 	ns.FadeWithRow("stance", "bars", { "ControllerForeverFormIndicator" })
 	ns.FadeWithRow("bags", "bars", { "ControllerForeverBagCounter" })
+	for _, each in ipairs(KEY_BARS) do ns.FadeWithRow(each[1], each[2], each[3], true, true) end
+	ns.FollowOwnAlpha(GAME_BARS, true)
+	local keyBars = Part("KeyBars")
+	if keyBars and type(keyBars.gameBars) == "function" then
+		ns.barArtHeld = MainBarHeld
+		local held = MainBarHeld()
+		hooksecurefunc(keyBars, "gameBars", function()
+			local now = MainBarHeld()
+			if now ~= held then
+				held = now
+				ns.RefreshDetached()
+			end
+		end)
+	end
 	-- What it holds at 0 itself while its own stands in: the game's cast bar
 	-- (CastBar.lua:146-185) and Questie's tracker on its Quests bind
 	-- (QuestTracker.lua:123, 130).
@@ -363,3 +510,5 @@ ns.AddonKitExpect("ControllerForever", "touch.SharedTooltip_SetBackdropStyle", "
 	"post-hooked: its tooltip skin, which only colors with its Dark tooltip look on (Skins.lua:7981)")
 ns.AddonKitExpect("ControllerForever", "touch.GameTooltip_SetDefaultAnchor", "sameAsLogin",
 	"post-hooked: its world tooltip look and spot (TargetTooltip.lua:764) and its meter's tooltip (Meter.lua:2659)")
+ns.AddonKitExpect("ControllerForever", "touch.PlayerFrame_ToPlayerArt", "sameAsLogin",
+	"post-hooked: its bar gap and its own player frames, after a vehicle (BarGap.lua:101, CFFrames.lua:2995)")

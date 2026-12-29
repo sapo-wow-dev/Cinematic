@@ -127,7 +127,8 @@ Not known: whether the picker opening here is meant.
 - q4441, q8576: "its buttons stay at 0 after a login with our row hidden" -
   a WRONG reading. q6c32's probe: it keeps LB, RB, L3, R3, ST, SE at 0 itself
   (its Layout fade at 1, no row of ours on them); the missing-buffs row is at
-  its own 0 too. The fix built on that reading (its Layout look forced while we
+  its own 0 too. (2026-12-28, qf3c4: q6c32's reading was itself wrong, that 0
+  was ours, see cf-keyboard.md Q6.) The fix built on that reading (its Layout look forced while we
   fade) was taken out: it would have brought those buttons up.
 
 ### Reevaluation at run 7

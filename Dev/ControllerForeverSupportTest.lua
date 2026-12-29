@@ -25,7 +25,33 @@
 --             listed, Ours stops each standing aside, your picks back
 --             (hands off; audit 2026-12-11)
 --   back      your addon list and its settings back (a Reload)
--- Into CinematicDB.cfSupportTestLog. Dev copy only.
+-- Into CinematicDB.cfSupportTestLog.
+--
+-- /cine debug cfkeyboard: its Keyboard Mode (the gamepad UI off), its own bars
+-- and the parts that came with 4.2 (its own test: the gamepad UI is on above).
+--   solo      as above
+--   turnon    Keyboard Mode, its compass, info bar, rotation strip, orbs, arcs
+--             and target marker on (your settings kept), a Reload
+--   bars      each of its bars up fades with its game row; every frame of the
+--             row hidden, then shown: the game's own bar never drawn, bar 1's
+--             art neither (hands off)
+--   cinemode  the same watch with CineMode on, then off (hands off)
+--   parts     each new row hidden, then shown (hands off)
+--   marker    target an enemy: its target marker hidden and shown, its plate
+--             up all along (your one action)
+--   back      its settings and your addon list back (a Reload)
+-- Into CinematicDB.cfKeyboardTestLog.
+--
+-- /cine debug cfpadrow: its gamepad buttons through a login, and under the
+-- Gamepad action bars row (run q7f8a: LB, RB and the sticks at 0 after a login
+-- with CineMode on, its D-pad and face buttons up with the row hidden).
+--   solo      as above
+--   loginoff  CineMode off, a Reload; then the look it gives each button itself
+--   loginon   CineMode on, a Reload; CineMode off: the same looks again
+--   row       the row hidden, then shown: the game's bar, its picture of it and
+--             its buttons, both sides of each logged (hands off)
+--   back      your CineMode and addon list back (a Reload)
+-- Into CinematicDB.cfPadRowTestLog. Dev copy only.
 local _, ns = ...
 
 local ADDON = "ControllerForever"
@@ -123,6 +149,21 @@ ns.TestKit.DefineAddonReady(ADDON, {
 			r:Keep("cf:tutorialPick", NIL)
 			db.tutorialPick = "later"
 		end
+		-- (Turning the gamepad UI on reloads the UI by itself: the pick-up
+		-- saved first, or the run ends there as cut off, run q2bb7. The addon
+		-- kit's probes run again in its next step: AddonKitTest.lua addonKitRetry.)
+		if not GamepadUI() then
+			CinematicDB.testPadWasOn = true -- (the end box offers to turn it off again)
+			r:SaveResume()
+			local _, label = r:WaitFor("Turn on your controller, then click Turn on the gamepad UI. The UI reloads by itself.", {
+				check = GamepadUI, buttons = { { kind = "padui" }, "Can't do it" } })
+			if label == "Can't do it" then
+				CinematicDB[r.def.key .. "Resume"] = nil
+				return
+			end
+			r:WaitFor("Reload, so its gamepad buttons are made", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end
 		r:Sleep(1)
 		MenuClosed()
 	end,
@@ -218,6 +259,25 @@ local function CineOff(r)
 	r.cineAllowed = nil
 end
 
+local function Solo(r)
+	if not ns.SoloAddons then return r:Skip("no solo here") end
+	local other = CinematicDB.soloAddons
+	if type(other) == "table" then
+		local ours = false
+		for _, name in ipairs(other.keep or {}) do if name == ADDON then ours = true end end
+		if not ours then
+			return r:Fail("another solo is on (" .. table.concat(other.keep or {}, ", ") ..
+				"): finish that test, or /cine debug solo off, then run this again")
+		end
+		if ns.AddonUp(ADDON) then return r:Log("already alone with Cinematic") end
+	end
+	ns.SoloAddons(ADDON, true)
+	CinematicDB.cfSupportSolo = true
+	r:Log("solo for " .. ADDON .. ": " .. table.concat(CinematicDB.soloAddons and CinematicDB.soloAddons.keep or {}, ", "))
+	r:WaitFor("Reload, for Controller Forever alone with Cinematic", { check = function() return false end,
+		buttons = { { kind = "reload" } } })
+end
+
 ns.TestKit.Define({
 	name = "cfsupport",
 	key = "cfSupportTest",
@@ -232,24 +292,7 @@ ns.TestKit.Define({
 	end,
 	putBack = PutBackAll,
 	steps = {
-		{ key = "solo", title = "Controller Forever and its parts alone with Cinematic", run = function(r)
-			if not ns.SoloAddons then return r:Skip("no solo here") end
-			local other = CinematicDB.soloAddons
-			if type(other) == "table" then
-				local ours = false
-				for _, name in ipairs(other.keep or {}) do if name == ADDON then ours = true end end
-				if not ours then
-					return r:Fail("another solo is on (" .. table.concat(other.keep or {}, ", ") ..
-						"): finish that test, or /cine debug solo off, then run this again")
-				end
-				if ns.AddonUp(ADDON) then return r:Log("already alone with Cinematic") end
-			end
-			ns.SoloAddons(ADDON, true)
-			CinematicDB.cfSupportSolo = true
-			r:Log("solo for " .. ADDON .. ": " .. table.concat(CinematicDB.soloAddons and CinematicDB.soloAddons.keep or {}, ", "))
-			r:WaitFor("Reload, for Controller Forever alone with Cinematic", { check = function() return false end,
-				buttons = { { kind = "reload" } } })
-		end },
+		{ key = "solo", title = "Controller Forever and its parts alone with Cinematic", run = Solo },
 		{ key = "setup", title = "set up; how we hold its parts", run = function(r)
 			if not ns.AddonUp(ADDON) then return r:Fail(LABEL .. " isn't loaded") end
 			r:AddonReady(ADDON)
@@ -524,6 +567,371 @@ ns.TestKit.Define({
 			ns.SoloAddons("off", true)
 			r:WaitFor("Reload, to get your addons back", { check = function() return false end,
 				buttons = { { kind = "reload" } } })
+		end },
+	},
+})
+
+-- Its Keyboard Mode test: see the top.
+local KEY_SETTINGS = {
+	__keyboardMode = true, compass = true, infoBar = true, rotStrip = true, orbs = true, bodyArcs = true, targetMark = true,
+	tutorialDone = true,
+	__keysTour = "later", -- (its Keyboard Mode welcome window 9 s after a login, over every shot: run qeca9)
+}
+-- Its bar, our row, the game's bar it stands in for.
+local KEY_PAIRS = {
+	{ "ControllerForeverKeyBar1", "mainbar", "MainActionBar" },
+	{ "ControllerForeverKeyBar2", "bottomleft", "MultiBarBottomLeft" },
+	{ "ControllerForeverKeyBar3", "bottomright", "MultiBarBottomRight" },
+	{ "ControllerForeverKeyBar4", "right1", "MultiBarRight" },
+	{ "ControllerForeverKeyBar5", "right2", "MultiBarLeft" },
+	{ "ControllerForeverKeyBar6", "bar6", "MultiBar5" },
+	{ "ControllerForeverKeyBar7", "bar7", "MultiBar6" },
+	{ "ControllerForeverKeyBar8", "bar8", "MultiBar7" },
+	{ "ControllerForeverKeyBarstance", "stance", "StanceBar" },
+	{ "ControllerForeverKeyBarpet", "pet", "PetActionBar" },
+	{ "ControllerForeverCornerBag", "bags", "BagsBar" },
+}
+-- The other parts: our row, its frame (by name, or found).
+local KEY_PARTS = {
+	{ "cfCompass", "ControllerForeverCompass" }, { "cfInfoBar", "ControllerForeverInfoBar" },
+	{ "cfMyKeys", "ControllerForeverKeyBarmine" }, { "cfRotationStrip", "ControllerForeverRotationStrip" },
+	{ "cfHealthOrb", "ControllerForeverHealthOrb" }, { "cfPowerOrb", "ControllerForeverPowerOrb" },
+	{ "cfBodyArcs", function() local arcs = Part("BodyArcs") return arcs and rawget(arcs, "frame") end },
+}
+
+local function KeysPutBack(extra)
+	ns.testFadeTime = nil
+	local said, db = {}, DB()
+	if db then
+		for key in pairs(KEY_SETTINGS) do
+			local was = extra["cfkey:" .. key]
+			if was ~= nil then db[key] = Was(was) said[#said + 1] = key end
+		end
+	end
+	if extra["cf:addonFrames"] ~= nil then
+		for key, was in pairs(extra["cf:addonFrames"]) do ns.db.addonFrames[key] = Was(was) end
+		said[#said + 1] = "Addons page rows"
+	end
+	for key, was in pairs(extra["cf:forces"] or {}) do Force(key, Was(was)) end
+	if extra["cf:forces"] then said[#said + 1] = "rows hidden or shown by key" end
+	if extra.cineWas ~= nil and ns.IsCineModeOn and Cinematic_ToggleCineMode
+		and (ns.IsCineModeOn() and true or false) ~= extra.cineWas then
+		Cinematic_ToggleCineMode()
+		said[#said + 1] = "CineMode"
+	end
+	return #said > 0 and ("put back: " .. table.concat(said, ", ")) or nil
+end
+
+-- Bar 1's art, as drawn: 0 with nothing of it on screen.
+local function ArtSeen()
+	local bar, most = rawget(_G, "MainActionBar"), 0
+	for _, key in ipairs({ "EndCaps", "BorderArt" }) do
+		local art = type(bar) == "table" and bar[key]
+		if type(art) == "table" and art.GetEffectiveAlpha and ns.Flag(art:IsVisible()) then
+			local alpha = art:GetEffectiveAlpha()
+			if not (issecretvalue and issecretvalue(alpha)) then most = math.max(most, alpha) end
+		end
+	end
+	return most
+end
+-- Every frame drawn while fn runs: how many had one of the game's bars, or bar
+-- 1's art, on screen. (Late: our driver's OnUpdate, after the fades'.)
+local watcher
+local function WatchGame(fn)
+	local frames, bad, worst, art = 0, 0, {}, 0
+	watcher = watcher or CreateFrame("Frame")
+	watcher:SetScript("OnUpdate", function()
+		frames = frames + 1
+		local any = false
+		for _, pair in ipairs(KEY_PAIRS) do
+			local seen = Seen(rawget(_G, pair[3]))
+			if seen and seen > 0.01 then
+				any = true
+				worst[pair[3]] = math.max(worst[pair[3]] or 0, seen)
+			end
+		end
+		if any then bad = bad + 1 end
+		if ArtSeen() > 0.01 then art = art + 1 end
+	end)
+	fn()
+	watcher:SetScript("OnUpdate", nil)
+	local list = {}
+	for name, seen in pairs(worst) do list[#list + 1] = ("%s %.2f"):format(name, seen) end
+	table.sort(list)
+	return frames, bad, table.concat(list, ", "), art
+end
+local function JudgeWatch(r, label, fn)
+	local frames, bad, worst, art = WatchGame(fn)
+	r:Verdict(frames > 10 and bad == 0, ("%s: the game's own bars never drawn (%d of %d frames%s)"):format(label, bad, frames,
+		worst ~= "" and (": " .. worst) or ""))
+	r:Verdict(frames > 10 and art == 0, ("%s: bar 1's art never drawn (%d of %d frames)"):format(label, art, frames))
+end
+
+-- One of its frames through its row: hidden, then shown.
+local function JudgeRow(r, f, key, name)
+	if type(f) ~= "table" or not ns.Flag(f:IsShown()) then
+		return r:Log(("%s: not shown here (made %s): not judged"):format(name, tostring(type(f) == "table")))
+	end
+	r:Verdict(ns.IsFaded(f), name .. ": faded by its row")
+	-- (None of these sets itself to 0: a 0 here is ours taken for its own by
+	-- its login veil, Support/ControllerForever.lua VeilRule. Run qeca9.)
+	if (OwnBase(f) or 1) < 0.05 then return r:Fail(name .. ": stuck at 0 as its own: " .. Probe(f)) end
+	-- (Waits for each fade to land: out of CineMode a row's key can take half a
+	-- second to start one, and the player's fade is 1.5 s. Run qeca9 read both at 1.2 s.)
+	local function Until(done)
+		local till = GetTime() + 4
+		repeat r:Sleep(0.1) until done(Seen(f)) or GetTime() > till
+		return Seen(f)
+	end
+	ns.testFadeTime = 0.3
+	Force(key, "hide")
+	local hidden = Until(function(seen) return seen and seen < 0.01 end)
+	Force(key, "show")
+	local want = 0.95 * (OwnBase(f) or 1) * UIParent:GetEffectiveAlpha()
+	local shown = Until(function(seen) return seen and seen >= want end)
+	Force(key, nil)
+	ns.testFadeTime = nil
+	r:Verdict(hidden ~= nil and hidden < 0.05 and shown ~= nil and shown > 0.2, ("%s: hidden %s, shown %s"):format(name,
+		tostring(hidden), tostring(shown)))
+end
+
+ns.TestKit.Define({
+	name = "cfkeyboard",
+	key = "cfKeyboardTest",
+	title = "Controller Forever: Keyboard Mode and its new parts",
+	about = "Controller Forever's own keyboard bars, compass, info bar, orbs, arcs and target marker with CineMode's fades",
+	needs = "WoW Forever, the gamepad UI off, out of a fight, an enemy to target nearby",
+	gamepad = false,
+	context = function()
+		local mode = Part("Mode")
+		return ("Controller Forever up %s, its mode %s, gamepad UI %s"):format(tostring(ns.AddonUp(ADDON)),
+			tostring(mode and type(mode.now) == "function" and mode.now()), tostring(GamepadUI()))
+	end,
+	putBack = KeysPutBack,
+	steps = {
+		{ key = "solo", title = "Controller Forever and its parts alone with Cinematic", run = Solo },
+		{ key = "turnon", title = "Keyboard Mode and its new parts on (a Reload)", run = function(r)
+			local db = DB()
+			if not db then return r:Fail("its settings not found") end
+			for key, value in pairs(KEY_SETTINGS) do
+				r:Keep("cfkey:" .. key, db[key] == nil and NIL or db[key])
+				db[key] = value
+			end
+			local rows, forces = {}, {}
+			for _, part in ipairs(KEY_PARTS) do rows[part[1]] = true end
+			rows.cfTargetMarker = true
+			for key in pairs(rows) do
+				rows[key] = ns.db.addonFrames[key] == nil and NIL or ns.db.addonFrames[key]
+				forces["addon:" .. key] = ns.db.frameForce["addon:" .. key] or NIL
+			end
+			for _, pair in ipairs(KEY_PAIRS) do forces[pair[2]] = ns.db.frameForce[pair[2]] or NIL end
+			r:Keep("cf:addonFrames", rows)
+			r:Keep("cf:forces", forces)
+			r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() and true or false)
+			for key in pairs(rows) do ns.db.addonFrames[key] = true end
+			r:WaitFor("Reload, for Controller Forever's Keyboard Mode", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+		{ key = "bars", title = "its keyboard bars with the game's rows (hands off)", seconds = 45, run = function(r)
+			local mode = Part("Mode")
+			local now = mode and type(mode.now) == "function" and mode.now()
+			if now ~= "keys" then return r:Fail("its Keyboard Mode isn't on (" .. tostring(now) .. ")") end
+			r:Sleep(math.max(3, 9 - (GetTime() - loadedAt))) -- (past its login veil)
+			MenuClosed()
+			CineOff(r)
+			local judged = 0
+			for _, pair in ipairs(KEY_PAIRS) do
+				local f = rawget(_G, pair[1])
+				if type(f) == "table" and ns.Flag(f:IsShown()) then
+					judged = judged + 1
+					JudgeWatch(r, pair[2], function() JudgeRow(r, f, pair[2], pair[1]) end)
+				else
+					r:Log(pair[1] .. ": not up here")
+				end
+			end
+			r:Verdict(judged >= 2, ("its own bars are up (%d)"):format(judged))
+			r:Shot("its keyboard bars, no game bar behind them")
+		end },
+		{ key = "cinemode", title = "CineMode on, then off (hands off)", seconds = 16, run = function(r)
+			JudgeWatch(r, "CineMode on", function() CineOn(r) r:Sleep(6) end)
+			for _, name in ipairs({ "ControllerForeverKeyBar1", "ControllerForeverCornerBag" }) do
+				local f = rawget(_G, name)
+				r:Log(("CineMode on: %s seen %s"):format(name, tostring(Seen(f))))
+			end
+			r:Shot("CineMode on: its bars faded")
+			JudgeWatch(r, "CineMode off", function() CineOff(r) r:Sleep(5) end)
+			r:Verdict((Seen(rawget(_G, "ControllerForeverKeyBar1")) or 0) > 0.2, "CineMode off: its bar 1 back")
+		end },
+		{ key = "parts", title = "each of its new parts hidden, then shown (hands off)", seconds = 25, run = function(r)
+			CineOff(r)
+			r:Shot("its compass, info bar, orbs and arcs on")
+			for _, part in ipairs(KEY_PARTS) do
+				local f = part[2]
+				if type(f) == "function" then f = f() else f = rawget(_G, f) end
+				JudgeRow(r, f, "addon:" .. part[1], part[1])
+			end
+		end },
+		{ key = "marker", title = "target an enemy: its target marker", run = function(r)
+			local function Marker()
+				local f = rawget(_G, "ControllerForeverPlateMarker_target")
+				return type(f) == "table" and ns.Flag(f:IsVisible()) and f or nil
+			end
+			if not ns.TestSteps.Need(r, "enemyTarget", { ask = "Target any enemy whose nameplate you can see" }) then
+				return r:Skip("no enemy to target")
+			end
+			CineOff(r)
+			r:Sleep(1.5)
+			local f = Marker()
+			if not f then return r:Fail("the marker went before it could be judged") end
+			r:Shot("its target marker up")
+			JudgeRow(r, f, "addon:cfTargetMarker", "its target marker")
+			local plate = f:GetParent()
+			r:Log("its plate still shown: " .. tostring(plate and ns.Flag(plate:IsShown())))
+		end },
+		{ key = "back", title = "its settings and your addon list back", run = function(r)
+			local undo = CinematicDB.cfKeyboardTestUndo
+			r:Log(tostring(KeysPutBack(undo and undo.extra or {})))
+			if not CinematicDB.cfSupportSolo then return r:Log("addon list left as it was") end
+			CinematicDB.cfSupportSolo = nil
+			ns.SoloAddons("off", true)
+			r:WaitFor("Reload, to get your addons back", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+	},
+})
+
+-- Its bind buttons' own look, by name: what's on screen with ours at full.
+local function ButtonLooks(r, when)
+	local looks, up = {}, 0
+	for _, f in ipairs(Shoulders()) do
+		looks[f:GetName()] = f:GetAlpha()
+		if f:GetAlpha() > 0.05 then up = up + 1 end
+		r:Log(when .. ": " .. Probe(f))
+	end
+	return looks, up
+end
+local function PadState(r, when)
+	local pad, own, close = rawget(_G, "ControllerForeverPadDisplay"), rawget(_G, "ControllerForeverPad1"), Part("UpClose")
+	local bar = Bar()
+	local shares = close and rawget(close, "shares")
+	r:Log(("%s: %s; left to %s, forced %s | its picture %s, a button of it %s, by its own count %s, its Up Close %s, UI %s"):format(
+		when, Probe(bar), tostring(bar and ns.FrameYieldedTo(bar)),
+		tostring(ns.managedOf[bar] and ns.FrameForced(ns.managedOf[bar])), tostring(pad and pad:GetAlpha()),
+		tostring(own and own:GetEffectiveAlpha()),
+		tostring(close and type(close.alphaOf) == "function" and bar and close.alphaOf(bar)),
+		tostring(type(shares) == "table" and shares.close), tostring(UIParent:GetAlpha())))
+	return Seen(bar) or 1, Seen(pad) or 1
+end
+local function PastVeil(r)
+	-- (Gone mid-test, q7526's three steps judged the game's bar alone.)
+	if not ns.AddonUp(ADDON) then r:Abort(LABEL .. " isn't loaded any more: its solo was undone") return false end
+	r:AddonReady(ADDON)
+	r:Sleep(math.max(2, 9 - (GetTime() - loadedAt)))
+	return true
+end
+local function PadRowPutBack(extra)
+	extra = extra or {}
+	local was = extra["force:gamepadbars"]
+	if was ~= nil then Force("gamepadbars", Was(was)) end
+	if extra.cineWas ~= nil and ns.IsCineModeOn and Cinematic_ToggleCineMode
+		and (ns.IsCineModeOn() and true or false) ~= extra.cineWas then
+		Cinematic_ToggleCineMode()
+	end
+	return "put back: the row, CineMode"
+end
+local function ReloadStep(r, why)
+	r:WaitFor(why, { check = function() return false end, buttons = { { kind = "reload" } } })
+end
+
+ns.TestKit.Define({
+	name = "cfpadrow",
+	key = "cfPadRowTest",
+	title = "Controller Forever: its gamepad buttons through a login and under their row",
+	about = "Controller Forever's bind buttons back after a login with CineMode on, and its D-pad and face buttons with the row",
+	needs = "WoW Forever, the gamepad UI, out of a fight",
+	gamepad = true,
+	cineMode = true, -- (each step sets it itself)
+	context = function()
+		return ("Controller Forever up %s, gamepad UI %s, CineMode %s"):format(tostring(ns.AddonUp(ADDON)),
+			tostring(GamepadUI()), tostring(ns.IsCineModeOn and ns.IsCineModeOn()))
+	end,
+	putBack = PadRowPutBack,
+	steps = {
+		{ key = "solo", title = "Controller Forever and its parts alone with Cinematic", run = Solo },
+		{ key = "loginoff", title = "CineMode off, a Reload", run = function(r)
+			r:AddonReady(ADDON)
+			r:Keep("cineWas", ns.IsCineModeOn and ns.IsCineModeOn() and true or false)
+			r:Keep("force:gamepadbars", ns.db.frameForce.gamepadbars or NIL)
+			-- (Its own switch: CineMode turned off by its key is back on at the next login, run q7526.)
+			r:Set("fadeUI", false)
+			ReloadStep(r, "Reload: a login with CineMode off")
+		end },
+		{ key = "looksoff", title = "the look it gives its buttons itself (hands off)", seconds = 12,
+			gameOnly = "its real login fade", run = function(r)
+			local atLogin = ns.IsCineModeOn() and true or false
+			if not PastVeil(r) then return end
+			if atLogin then return r:Abort("CineMode came on at this login: nothing to compare with") end
+			local looks, up = ButtonLooks(r, "CineMode off all along")
+			r:Keep("cf:looks", looks)
+			r:Log(("its bind buttons it has up itself: %d"):format(up))
+			r:Shot("CineMode off all along")
+			r:Set("fadeUI", true)
+			ReloadStep(r, "Reload: a login with CineMode on")
+		end },
+		{ key = "lookson", title = "the same after a login with CineMode on (hands off)", seconds = 16,
+			gameOnly = "its real login fade", run = function(r)
+			local atLogin = ns.IsCineModeOn() and true or false
+			r:Log("CineMode at this login: " .. tostring(atLogin))
+			if not PastVeil(r) then return end
+			PadState(r, "CineMode on")
+			r:Shot("CineMode on")
+			CineOff(r)
+			r:Sleep(3)
+			local before = CinematicDB.cfPadRowTestUndo and CinematicDB.cfPadRowTestUndo.extra["cf:looks"] or {}
+			local looks = ButtonLooks(r, "CineMode off again")
+			local wrong, judged = {}, 0
+			for name, want in pairs(before) do
+				judged = judged + 1
+				if math.abs((looks[name] or 0) - want) > 0.05 then
+					wrong[#wrong + 1] = ("%s %.2f, was %.2f"):format(name, looks[name] or 0, want)
+				end
+			end
+			r:Verdict(atLogin and judged > 0 and #wrong == 0, ("its bind buttons as without CineMode at login: %d of %d%s"):format(
+				judged - #wrong, judged, #wrong > 0 and (" (" .. table.concat(wrong, "; ") .. ")") or ""))
+			r:Shot("CineMode off again")
+		end },
+		{ key = "row", title = "the Gamepad action bars row hidden, then shown (hands off)", seconds = 14,
+			gameOnly = "its picture of the bar", run = function(r)
+			if not PastVeil(r) then return end
+			CineOff(r)
+			r:Sleep(2)
+			PadState(r, "before")
+			ns.CFWatchSetters("GamepadMainActionBarFrame", true)
+			Force("gamepadbars", "hide")
+			local bar, pad
+			for i = 1, 6 do
+				r:Sleep(0.5)
+				bar, pad = PadState(r, ("hidden %.1f s"):format(i / 2))
+			end
+			local by, handoffs = ns.CFWatchSetters("GamepadMainActionBarFrame", false)
+			r:Log("bar SetAlpha by: " .. (#by > 0 and table.concat(by, ", ") or "none") .. "; hand-offs " .. tostring(handoffs))
+			r:Verdict(bar < 0.05, ("the game's bar hidden with its row: %.2f"):format(bar))
+			r:Verdict(pad < 0.05, ("its picture of the bar hidden with it: %.2f"):format(pad))
+			r:Shot("the row hidden")
+			Force("gamepadbars", "show")
+			r:Sleep(3)
+			bar, pad = PadState(r, "shown")
+			r:Verdict(bar > 0.3 and pad > 0.3, ("both back: %.2f, %.2f"):format(bar, pad))
+			Force("gamepadbars", nil)
+			r:Shot("the row shown")
+		end },
+		{ key = "back", title = "your addon list back", run = function(r)
+			local undo = CinematicDB.cfPadRowTestUndo
+			r:Log(PadRowPutBack(undo and undo.extra or {}))
+			if not CinematicDB.cfSupportSolo then return r:Log("addon list left as it was") end
+			CinematicDB.cfSupportSolo = nil
+			ns.SoloAddons("off", true)
+			ReloadStep(r, "Reload, to get your addons back")
 		end },
 	},
 })

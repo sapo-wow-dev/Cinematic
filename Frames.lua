@@ -352,7 +352,7 @@ end
 
 -- Alpha sets an addon makes on a followed frame that are not the frame's own
 -- alpha: ns.IgnoreOwnAlpha(frame, fn) (a support file's), frame -> fn(alpha),
--- true = ignore this one. For an addon that holds a frame at 0 under a window
+-- true (or the frame's own alpha, a number) = ignore this one. For an addon that holds a frame at 0 under a window
 -- of its own (Polestar Tracker Dock under EllesmereUI's quest tracker): that
 -- 0 taken as the frame's own alpha made ours times 0 for good (the dock's
 -- content stayed hidden once the row had hidden it, qc530, 2026-12-17). One
@@ -1384,10 +1384,14 @@ local function AddFrame(frame, group)
 		or (entry.addonKey and ns.AddonFightHooked(entry.addonKey))
 	if hooked or OWN_ALPHA[group] or group:find("^addon:") or (name and ownAlphaNames[name])
 		or ownAlphaFrames[frame] then
+		-- (An addon's login fade over it: its rule first, Support/ControllerForever.lua.)
+		if ns.beforeOwnAlpha then ns.beforeOwnAlpha(frame, name) end
 		local alpha = frame:GetAlpha()
-		-- (Taken while an addon holds it at 0 for its own window: full.)
+		-- (Taken while an addon holds it at 0 for its own window: full, or what
+		-- the rule says is its own.)
 		local ignore = ns.ownAlphaIgnored[frame]
-		if ignore and not (issecretvalue and issecretvalue(alpha)) and ignore(alpha) then alpha = 1 end
+		local own = ignore and not (issecretvalue and issecretvalue(alpha)) and ignore(alpha)
+		if own then alpha = type(own) == "number" and own or 1 end
 		entry.baseAlpha = (issecretvalue and issecretvalue(alpha)) and 1 or alpha
 		entry.applied = entry.baseAlpha
 		entry.ownAlpha = true
@@ -2026,6 +2030,7 @@ local BAR_ART_KEYS = {
 local barArt, barArtSeen = {}, { off = false }
 local artStandIn
 -- (border: the band the buttons sit on, which round buttons take off: ns.SetBarBorderOff.)
+function ns.BarArtApart() return not (ns.barArtHeld and ns.barArtHeld()) end
 local function AddBarArt(region, border)
 	if type(region) ~= "table" or barArtSeen[region] or type(region.SetAlpha) ~= "function"
 		or IsForbidden(region) then
@@ -2038,7 +2043,9 @@ local function AddBarArt(region, border)
 	end
 	barArtSeen[region] = true
 	barArt[#barArt + 1] = { region = region, bar = bar and bar:GetName(), border = border }
-	ns.DetachWhileFading(region, "barart")
+	-- (barArtHeld: another addon keeps bar 1 at 0 with its own drawn over it: the art
+	-- goes with the bar then. Support/ControllerForever.lua.)
+	ns.DetachWhileFading(region, "barart", ns.BarArtApart)
 	if not artStandIn then
 		artStandIn = CreateFrame("Frame", nil, UIParent)
 		artStandIn:SetAllPoints(bar or region)

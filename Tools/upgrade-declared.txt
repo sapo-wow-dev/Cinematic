@@ -812,3 +812,39 @@ UPDATE helpersGoneV1 | takes out what the two removed helpers saved (the Reload 
 DROPPED reloadButton | the Reload button on the screen is gone (helpersGoneV1); the Reload key and Keep windows open stay. The user, 2026-12-28: "Remove both"
 DROPPED hideCombatText | CineMode's Hide combat text out of combat is gone (helpersGoneV1); the game's own combat text settings come back at login. The user, 2026-12-28: "Remove both"
 DROPPED reloadPoint | where the Reload button was dragged: gone with it (helpersGoneV1)
+NEW ON addonFrames.cfCompass | only for a player with Controller Forever installed who unticked Always on the Addons page's Default row: its new rows fade as they asked of newly supported addons (as addonFrames.bfKills, v2.1.79). The new rows: the plan the user OK'd 2026-12-28, "Updated, build it"
+NEW ON calmShow.addon:cfCompass | as addonFrames.cfCompass above
+NEW ON combatShow.addon:cfCompass | as addonFrames.cfCompass above
+NEW ON enemyShow.addon:cfCompass | as addonFrames.cfCompass above
+NEW ON addonFrames.cfInfoBar | as addonFrames.cfCompass above
+NEW ON calmShow.addon:cfInfoBar | as addonFrames.cfInfoBar above
+NEW ON combatShow.addon:cfInfoBar | as addonFrames.cfInfoBar above
+NEW ON enemyShow.addon:cfInfoBar | as addonFrames.cfInfoBar above
+NEW ON addonFrames.cfMyKeys | as addonFrames.cfCompass above
+NEW ON calmShow.addon:cfMyKeys | as addonFrames.cfMyKeys above
+NEW ON combatShow.addon:cfMyKeys | as addonFrames.cfMyKeys above
+NEW ON enemyShow.addon:cfMyKeys | as addonFrames.cfMyKeys above
+NEW ON addonFrames.cfRotationStrip | as addonFrames.cfCompass above
+NEW ON calmShow.addon:cfRotationStrip | as addonFrames.cfRotationStrip above
+NEW ON combatShow.addon:cfRotationStrip | as addonFrames.cfRotationStrip above
+NEW ON enemyShow.addon:cfRotationStrip | as addonFrames.cfRotationStrip above
+NEW ON addonFrames.cfHealthOrb | as addonFrames.cfCompass above
+NEW ON calmShow.addon:cfHealthOrb | as addonFrames.cfHealthOrb above
+NEW ON combatShow.addon:cfHealthOrb | as addonFrames.cfHealthOrb above
+NEW ON enemyShow.addon:cfHealthOrb | as addonFrames.cfHealthOrb above
+NEW ON addonFrames.cfPowerOrb | as addonFrames.cfCompass above
+NEW ON calmShow.addon:cfPowerOrb | as addonFrames.cfPowerOrb above
+NEW ON combatShow.addon:cfPowerOrb | as addonFrames.cfPowerOrb above
+NEW ON enemyShow.addon:cfPowerOrb | as addonFrames.cfPowerOrb above
+NEW ON addonFrames.cfTargetMarker | as addonFrames.cfCompass above
+NEW ON calmShow.addon:cfTargetMarker | as addonFrames.cfTargetMarker above
+NEW ON combatShow.addon:cfTargetMarker | as addonFrames.cfTargetMarker above
+NEW ON enemyShow.addon:cfTargetMarker | as addonFrames.cfTargetMarker above
+NEW ON addonFrames.cfBodyArcs | as addonFrames.cfCompass above
+NEW ON calmShow.addon:cfBodyArcs | as addonFrames.cfBodyArcs above
+NEW ON combatShow.addon:cfBodyArcs | as addonFrames.cfBodyArcs above
+NEW ON enemyShow.addon:cfBodyArcs | as addonFrames.cfBodyArcs above
+NEW ON addonFrames.cfDotGlow | as addonFrames.cfCompass above
+NEW ON calmShow.addon:cfDotGlow | as addonFrames.cfDotGlow above
+NEW ON combatShow.addon:cfDotGlow | as addonFrames.cfDotGlow above
+NEW ON enemyShow.addon:cfDotGlow | as addonFrames.cfDotGlow above
