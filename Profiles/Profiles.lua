@@ -41,6 +41,7 @@ local GLOBAL_KEYS = {
 	frameMethods = true, -- (Addon Conflicts: how a fought frame is held, Conflicts.lua)
 	frameMaps = true, -- (Scan frames: the frames you turned on per addon, FrameMaps.lua)
 	joinedFrames = true, -- (Addons: the boxes you added that fade with the row inside them, FrameGuess.lua)
+	addonLooks = true, -- (Addons: what each addon had when last looked at, FrameGuess.lua)
 	pinClick = true, pinClickSlot = true, -- (the pin key as a mouse click: a key binding, so the account's like the keys, Frames.lua)
 	frameForce = true, frameKeysReset = true, frameForceAt = true, keyGroups = true, keyGroupTop = true, hoverKeyTop = true, -- (hoverKeyTop: ids of Hover Group keys, one count for every profile)
 	keyGroupsSeeded = true, keyGroupsRowKeysMoved = true, keyGroupsFolded = true, tooltipKeysMoved = true, frameKeysResetV1 = true, -- (Keybinds page, Frames tab: rows hidden by their key, Frames.lua)
@@ -1336,7 +1337,7 @@ local RESET_KEEPS = {
 	"extraFrames", -- (frames you added)
 	"cvarsLeftAlone", -- (game settings you kept as yours: the Game Settings page)
 	"devEdits", -- (the dev copy's Module Editor)
-	"flightTimes", "questDrops", "frameAddons", "smartFindLooks", "goodSpeeds", "ownSpeeds", "selfTest",
+	"flightTimes", "questDrops", "frameAddons", "smartFindLooks", "addonLooks", "goodSpeeds", "ownSpeeds", "selfTest",
 	"slashUsage", -- (the /cine commands you use most: SlashComplete.lua)
 	"shoulderCamScales", "shoulderCalibrations", -- (Shoulder Cam size factors measured per race/sex)
 	"exploreIndex", -- (the game's Explore achievements' places, for this game build: CardMoments.lua)

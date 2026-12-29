@@ -963,3 +963,267 @@ ns.TestKit.Define({
 		end },
 	},
 })
+
+-- /cine debug addonsmart: the Addons page's judgment (FrameGuess.lua, UI/AddonsPage.lua). Hands off. Frames of our own
+-- named like two real addons' stand in for theirs, on copies of the saved finds (the player's come back at the end).
+--   1 look    the look for updates over every real frame: its cost by slice, and that a first one is only a note
+--   2 sort    BoatTimers' page (no support): Scan, Ready / Not sure / the fold, a row picked, Add all
+--   3 update  HealKit (supported) after a pretended update: one frame new, one gone, the list's line, its X
+-- Into CinematicDB.addonSmartTestLog.
+local smart = {} -- the stand-ins
+local function StandIn(name, x)
+	local frame = smart[name]
+	if not frame then
+		-- (made on nothing, then put on the screen: one made there is known as ours by the call that made it)
+		frame = CreateFrame("Frame", name)
+		frame:SetParent(UIParent)
+		frame:SetSize(120, 40)
+		frame.tex = frame:CreateTexture(nil, "ARTWORK")
+		frame.tex:SetAllPoints()
+		frame.tex:SetColorTexture(0.2, 0.5, 0.7, 1)
+		smart[name] = frame
+	end
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, -60)
+	frame:Show()
+	return frame
+end
+local SMART_KEYS = { "foundFrames", "extraFrames", "joinedFrames", "frameMaps", "frameAddons", "addonLooks", "smartFindLooks",
+	"frameRules", "ignoredFrames" }
+local function Copies(r)
+	for _, key in ipairs(SMART_KEYS) do
+		if type(ns.db[key]) == "table" then r:Set(key, _G.CopyTable(ns.db[key])) end
+	end
+end
+-- Starts the look and waits for its end; its stats, or nil.
+local function LookNow(r)
+	local started = Wait(r, function() return ns.CheckingAddonUpdates() or ns.CheckAddonUpdates() end, 30)
+	if not started then return nil end
+	local stats = ns.updateLookStats
+	return Wait(r, function() return not ns.CheckingAddonUpdates() end, 60) and stats or nil
+end
+-- The page's cards that are up, by name, and its headings and folds in one line.
+local function Cards()
+	local cards, words = {}, {}
+	for _, item in ipairs(ns.AddonsPage.detailView.pool) do
+		if item.kind == "row" and item.frame:IsShown() then cards[item.name:GetText() or "?"] = item end
+		if item.kind == "text" and item.fs:IsShown() then words[#words + 1] = item.fs:GetText() end
+		if item.kind == "link" and item.btn:IsShown() then words[#words + 1] = item.btn.text:GetText() end
+	end
+	return cards, table.concat(words, " | ")
+end
+local function CardFits(r, item, what)
+	local add, pick = item.b[3], item.b[2]
+	local right, left = Steps.Num(item.name:GetLeft()), Steps.Num(pick:IsShown() and pick:GetLeft() or add:GetLeft())
+	local wide = Steps.Num(item.sub:GetStringWidth())
+	r:Verdict(right and left and wide and right + math.min(wide, 300) <= left + 0.5 or false,
+		("%s: its words end before its buttons (%s from %s, buttons at %s)"):format(what, Steps.Show(wide), Steps.Show(right), Steps.Show(left)))
+end
+-- The page as players get it: Support Lab (dev only) calls an addon it knows "new" and draws a page of its own (run 1).
+local kindWas
+local function PlayersPage(on)
+	if on and not kindWas then
+		kindWas = SL.KindOf
+		SL.KindOf = function(name) return ns.IsSupportedAddon(name) and "ok" or "nodata" end
+	elseif not on and kindWas then
+		SL.KindOf, kindWas = kindWas, nil
+	end
+end
+local function PageUp(r)
+	local AP = ns.AddonsPage
+	AP.SetFilter("loaded", "all", "")
+	AP.Show()
+	Wait(r, function() local p = AP.Panel() return p and p:IsVisible() end, 10)
+	r:Sleep(0.5)
+	local up = AP.Panel() and AP.Panel():IsVisible() and (Steps.Num(AP.Panel():GetEffectiveAlpha()) or 0) > 0.9
+	r:Verdict(up or false, "the Addons page is up, nothing over it")
+	return up
+end
+
+ns.TestKit.Define({
+	name = "addonsmart",
+	key = "addonSmartTest",
+	title = "Addons page: sure finds, better guesses, updates",
+	about = "Sorts what a scan finds, guesses its rows, and notices what an addon's update changed; nothing to do",
+	addons = { "HealKit", "BoatTimers" },
+	gamepad = false,
+	files = { "UI/AddonsPage.lua", "FrameGuess.lua" },
+	settings = SMART_KEYS,
+	putBack = function()
+		PlayersPage(false)
+		for _, frame in pairs(smart) do frame:Hide() end
+		ns.BuildManagedList()
+	end,
+	steps = {
+		{ key = "look", title = "the look for updates: what it costs, a first one says nothing", handsOff = true,
+			proven = "addonsmart run 1 (q9b20, Forever): 142 ms over 76 slices, worst 8.9 ms, no find added",
+			gameOnly = "the stand-in game has no character id and no real globals; Tools/offline/addonsmart.lua plays it", run = function(r)
+			Copies(r)
+			r:Set("addonLooks", {})
+			local found = 0
+			for _ in pairs(ns.db.foundFrames) do found = found + 1 end
+			local stats = LookNow(r)
+			r:Verdict(stats ~= nil, "a first look starts and ends")
+			if not stats then return end
+			r:Log(("look: %.1f ms in all, %d slices, the worst %.1f ms"):format(stats.ms, stats.slices, stats.worst))
+			r:Verdict(stats.worst < 12, ("no slice over 12 ms: %.1f"):format(stats.worst))
+			local addons, after = 0, 0
+			for addon, look in pairs(ns.db.addonLooks) do
+				local roots, rows, mine = 0, 0, look.chars[UnitGUID("player")]
+				for _ in pairs(look.roots) do roots = roots + 1 end
+				for _ in pairs(mine and mine.rows or {}) do rows = rows + 1 end
+				addons = addons + 1
+				r:Log(("  %s %s: %d kinds of its own, %d of its rows"):format(addon, mine and mine.v or "?", roots, rows))
+				if mine and mine.gone then r:Fail(addon .. " says frames are gone on a first look") end
+			end
+			for _ in pairs(ns.db.foundFrames) do after = after + 1 end
+			r:Verdict(addons > 0 and after == found, ("%d addons noted, no find added (%d, was %d)"):format(addons, after, found))
+			r:Verdict(ns.db.addonLooks.HealKit ~= nil and ns.db.addonLooks.BoatTimers == nil, "HealKit (supported) noted, BoatTimers (not) isn't")
+			r:Verdict(ns.CheckAddonUpdates() == false, "same versions: no second look")
+		end },
+		{ key = "sort", title = "a scan sorted, a row picked, Add all", handsOff = true,
+			gameOnly = "real frames and the game's own word on who made them; Tools/offline/addonsmart.lua plays it", run = function(r)
+			local AP = ns.AddonsPage
+			Copies(r)
+			local db = ns.db
+			for name, known in pairs(db.foundFrames) do if known.addon == "BoatTimers" then db.foundFrames[name] = nil end end
+			PlayersPage(true)
+			StandIn("BoatTimersTargetBox", 40)
+			StandIn("BoatTimersThing", 200)
+			StandIn("BoatTimersSearchBox", 360)
+			if not PageUp(r) then return end
+			AP.Open("BoatTimers")
+			r:Sleep(0.3)
+			AP.detailView.scanBtn:Click()
+			r:Sleep(2.5)
+			AP.detailView.scanBtn:Click() -- (Stop)
+			r:Sleep(0.3)
+			local known = db.foundFrames
+			for name, f in pairs(known) do
+				if f.addon == "BoatTimers" then
+					r:Log(("  %s: %s, row %s, clue %s %s, byName %s"):format(name, tostring((ns.FoundSort(name, f))), tostring(f.follow),
+						tostring(f.clue), tostring(f.word), tostring(f.byName)))
+				end
+			end
+			local function Is(name) return known[name] and (ns.FoundSort(name, known[name])) or "not found" end
+			r:Verdict(Is("BoatTimersTargetBox") == "ready" and known.BoatTimersTargetBox.follow == "target", "a word in its name: Ready, Target: " .. Is("BoatTimersTargetBox"))
+			r:Verdict(Is("BoatTimersThing") == "unsure", "no clue: Not sure: " .. Is("BoatTimersThing"))
+			r:Verdict(Is("BoatTimersSearchBox") == "fold", "named like a window: folded: " .. Is("BoatTimersSearchBox"))
+			local cards, words = Cards()
+			r:Log("page: " .. words)
+			local ready, thing = cards.BoatTimersTargetBox, cards.BoatTimersThing
+			r:Verdict(ready ~= nil and thing ~= nil and cards.BoatTimersSearchBox == nil, "the two are cards, the folded one isn't")
+			if not (ready and thing) then return end
+			CardFits(r, ready, "a ready card")
+			CardFits(r, thing, "a not sure card")
+			r:Shot("addons page, Ready and Not sure", { behind = SettingsPanel })
+			thing.b[2]:Click()
+			r:Sleep(0.4)
+			local open = _G.Menu and Menu.GetManager and Menu.GetManager():GetOpenMenu()
+			r:Verdict(open ~= nil, "the row's button opens its menu")
+			r:Shot("addons page, the row menu", { behind = SettingsPanel })
+			if open then Menu.GetManager():CloseMenus() end
+			ns.SetFoundRow("BoatTimersThing", "minimap")
+			AP.Redraw()
+			r:Sleep(0.2)
+			thing = Cards().BoatTimersThing
+			r:Verdict(thing ~= nil and thing.b[2].text:GetText() == ns.RowLabel("minimap") and Is("BoatTimersThing") == "ready",
+				"a picked row shows on its card, and it is Ready")
+			if thing then CardFits(r, thing, "a picked card") end
+			known.BoatTimersThing.rowPicked, known.BoatTimersThing.follow, known.BoatTimersThing.clue = nil, nil, "none"
+			StandIn("BoatTimersFocusBox", 520)
+			ns.FindFoundFrames()
+			AP.Redraw()
+			r:Sleep(0.2)
+			r:Verdict(AP.detailView.addAll:IsShown(), "Add all is up for two ready ones")
+			-- (a heading's box is as wide as the page, run 2's false FAIL: one whose words end before Clear is clear of it)
+			local clear, heads = Steps.Num(AP.detailView.clearAll:GetLeft()), {}
+			for _, item in ipairs(AP.detailView.pool) do
+				if item.kind == "text" and item.fs:IsShown() and clear
+					and (Steps.Num(item.fs:GetLeft()) or clear) + (Steps.Num(item.fs:GetStringWidth()) or 0) < clear then
+					heads[#heads + 1] = item.fs
+				end
+			end
+			local over = r:Overlaps(AP.detailView.addAll, AP.detailView, heads)
+			r:Verdict(not over or #over == 0, "Add all covers nothing: " .. tostring(type(over) == "table" and table.concat(over, ", ") or over))
+			AP.detailView.addAll:Click()
+			r:Sleep(0.3)
+			r:Verdict(db.extraFrames.BoatTimersTargetBox and db.extraFrames.BoatTimersFocusBox and not db.extraFrames.BoatTimersThing
+				and not db.extraFrames.BoatTimersSearchBox or false, "Add all took the ready ones only")
+			r:Shot("addons page, after Add all", { behind = SettingsPanel })
+			for _, name in ipairs({ "BoatTimersTargetBox", "BoatTimersFocusBox" }) do ns.FrameMapRemove("BoatTimers", name) end
+			-- what a redraw is made of (run 1: 27 ms for HealKit's page)
+			local function Ms(times, fn)
+				local from = debugprofilestop()
+				for _ = 1, times do fn() end
+				return (debugprofilestop() - from) / times
+			end
+			for _, addon in ipairs({ "BoatTimers", "HealKit" }) do
+				AP.Open(addon)
+				r:Sleep(0.3)
+				local all = Ms(10, AP.Redraw)
+				local newWas, goneWas, scanWas = AP.NewOf, ns.AddonGone, AP.ScanOf
+				local scan, gone, new = Ms(10, function() scanWas(addon) end), Ms(10, function() goneWas(addon) end), Ms(10, function() newWas(addon) end)
+				AP.NewOf, ns.AddonGone = function() return 0 end, function() end
+				local without = Ms(10, AP.Redraw)
+				AP.NewOf, ns.AddonGone = newWas, goneWas
+				r:Log(("%s redraw %.2f ms, %.2f without the update parts; ScanOf %.2f, AddonGone %.2f, NewOf %.2f"):format(addon, all,
+					without, scan, gone, new))
+			end
+		end },
+		{ key = "update", title = "an addon after an update: one new, one gone", handsOff = true,
+			proven = "addonsmart run 1 (q9b20, Forever): Needs a look, 2 frames gone, 1 new, on the list and its page",
+			gameOnly = "real frames and the game's own word on who made them; Tools/offline/addonsmart.lua plays it", run = function(r)
+			local AP = ns.AddonsPage
+			Copies(r)
+			r:Set("addonLooks", {})
+			if not LookNow(r) then r:Fail("the first look didn't end") return end
+			local look = ns.db.addonLooks.HealKit
+			local mine = look and look.chars[UnitGUID("player")]
+			if not mine then r:Fail("HealKit wasn't noted") return end
+			-- pretend: the note is of an older version, whose rows had two frames this one hasn't
+			mine.v = "1.0"
+			mine.rows = { HealKitOldTarget = "HealKitOldTarget", HealKitOldFocus = "HealKitOldFocus" }
+			look.roots.HealKitTargetExtra = nil -- (left from a run before with no /reload between)
+			StandIn("HealKitTargetExtra", 40)
+			r:Verdict(LookNow(r) ~= nil, "a changed version starts a look")
+			local gone, from = ns.AddonGone("HealKit")
+			r:Verdict(gone and #gone == 2 and from == "1.0" or false, "gone: " .. (gone and table.concat(gone, ", ") or "none"))
+			r:Verdict(AP.NewOf("HealKit") == 1, "new: " .. AP.NewOf("HealKit"))
+			if not PageUp(r) then return end
+			AP.SetFilter("loaded", "all", "healkit")
+			AP.Home()
+			r:Sleep(0.3)
+			local row
+			for _, each in ipairs(AP.homeView.rows) do if each:IsShown() and each.addon == "HealKit" then row = each end end
+			r:Log("its line: " .. tostring(row and row.sub:GetText()) .. " / " .. tostring(row and row.pill:GetText()))
+			r:Verdict(row ~= nil and row.pill:GetText() == ns.L["Needs a look"], "the list says Needs a look")
+			if row then
+				r:Verdict((Steps.Num(row.sub:GetStringWidth()) or 999) <= 300, "its line fits: " .. Steps.Show(row.sub:GetStringWidth()))
+			end
+			r:Shot("addons list, an updated addon", { behind = SettingsPanel })
+			AP.Open("HealKit")
+			r:Sleep(0.4)
+			local cards, words = Cards()
+			r:Log("page: " .. words)
+			local said, new = cards[ns.L["%d frames gone"]:format(2)], cards.HealKitTargetExtra
+			r:Verdict(said ~= nil and new ~= nil, "its page has both cards")
+			if new then CardFits(r, new, "the new frame's card") end
+			local scroll = AP.Panel():GetParent()
+			while scroll and scroll:GetObjectType() ~= "ScrollFrame" do scroll = scroll:GetParent() end
+			if scroll and said then ScrollTo(said.frame) r:Sleep(0.3) end
+			r:Shot("an updated addon's page", { behind = SettingsPanel })
+			local from2 = debugprofilestop()
+			for _ = 1, 20 do AP.Redraw() end
+			r:Log(("a redraw of its page: %.2f ms"):format((debugprofilestop() - from2) / 20))
+			if said then
+				said = Cards()[ns.L["%d frames gone"]:format(2)]
+				said.dismiss:Click()
+				r:Sleep(0.2)
+				r:Verdict(ns.AddonGone("HealKit") == nil, "its X puts the gone ones away")
+			end
+			AP.SetFilter("loaded", "all", "")
+			AP.Home()
+		end },
+	},
+})

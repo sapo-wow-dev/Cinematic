@@ -220,8 +220,21 @@ local function HiddenGameFrames()
 	return list
 end
 
-local function NameGuess(name)
-	local lower = name:lower()
+-- A frame's name without its addon's own in front ("BagSyncPanel" -> "Panel"): that says
+-- whose it is, not what it is. (A folder's part before a _ or - counts too: BagSync_Forever.)
+local function Cut(name, own)
+	if own and #own >= 4 and name:sub(1, #own):lower() == own:lower() and not name:sub(#own + 1, #own + 1):find("%l") then
+		return name:sub(#own + 1)
+	end
+	return nil
+end
+local function WithoutAddon(name, addon)
+	if not addon then return name end
+	return Cut(name, addon) or Cut(name, addon:match("^(%a+)[_%-]")) or name
+end
+
+local function NameGuess(name, addon)
+	local lower = WithoutAddon(name, addon):lower()
 	for _, word in ipairs(NAME_WORDS) do
 		if lower:find(word[1], 1, true) then
 			return word[2], word[1]
@@ -230,8 +243,9 @@ local function NameGuess(name)
 	return nil
 end
 
--- The row a frame would follow, and why.
-local function RowGuess(name, rect, hiddenGame)
+-- The row a frame would follow, why (for the log), and the clue it goes by: "spot" and the
+-- hidden game frame it's on, or "name" and the word in it. addon: whose it is, when known.
+local function RowGuess(name, rect, hiddenGame, addon)
 	local best, bestShare = nil, SPOT_SHARE
 	for _, spot in ipairs(hiddenGame) do
 		local share = rect and Overlap(rect, spot.rect) or 0
@@ -240,11 +254,11 @@ local function RowGuess(name, rect, hiddenGame)
 		end
 	end
 	if best then
-		return best.row, ("on hidden %s (%d%%)"):format(best.name, bestShare * 100 + 0.5)
+		return best.row, ("on hidden %s (%d%%)"):format(best.name, bestShare * 100 + 0.5), "spot", best.name
 	end
-	local row, word = NameGuess(name)
+	local row, word = NameGuess(name, addon)
 	if row then
-		return row, ("name has \"%s\""):format(word)
+		return row, ("name has \"%s\""):format(word), "name", word
 	end
 	return "own row", "no clue"
 end
@@ -494,10 +508,10 @@ local function Collect(wantText)
 			byAddon[source] = entry
 			order[#order + 1] = source
 		end
-		local row, why = RowGuess(name or "", rect, hiddenGame)
+		local row, why, clue, word = RowGuess(name or "", rect, hiddenGame, source)
 		local alpha = frame:GetAlpha()
 		entry.frames[#entry.frames + 1] = {
-			name = name, row = row, why = why, kept = status == "you keep it shown", top = depth == 0, holder = big,
+			name = name, row = row, why = why, clue = clue, word = word, kept = status == "you keep it shown", top = depth == 0, holder = big,
 			text = wantText and ("  %s %s %dx%d at %d,%d strata=%s alpha=%s mouse=%s%s -> %s (%s)%s")
 				:format(name or ("(unnamed: %s) %s"):format(how, ns.DebugName(frame) or "?"), frame:GetObjectType(),
 				width, height, left, bottom, frame:GetFrameStrata(),
@@ -596,6 +610,23 @@ local function Follow(name, row)
 	if IsRowKey(row) then
 		ns.ROW_FALLBACK["extra:" .. name] = row
 	end
+end
+
+-- A found frame's guess, kept with it: the row, and the clue it goes by ("none": looked, no clue;
+-- nil: found by a version that didn't keep it).
+local function SetGuess(name, known, row, clue, word)
+	known.follow = IsRowKey(row) and row or nil
+	known.clue, known.word = known.follow and clue or "none", known.follow and word or nil
+	ns.ROW_FALLBACK["extra:" .. name] = known.follow
+end
+
+-- The row you picked for a found frame (its card on the Addons page), nil: its own row.
+-- Later scans leave it be.
+function ns.SetFoundRow(name, row)
+	local known = ns.db.foundFrames[name]
+	if not known then return end
+	SetGuess(name, known, row, "yours")
+	known.rowPicked = true
 end
 
 -- A Standard Frames row's name on the page, or nil.
@@ -813,11 +844,11 @@ function ns.NoteFoundFrame(name)
 	local known = db.foundFrames[name]
 	if not known then
 		local left, bottom, width, height = Rect(frame)
-		local row = RowGuess(name, left and { left, bottom, width, height }, HiddenGameFrames())
 		local addon = NamedOwner(frame, name)
-		known = { addon = addon ~= GAME and addon or nil, follow = IsRowKey(row) and row or nil }
+		known = { addon = addon ~= GAME and addon or nil }
+		local row, _, clue, word = RowGuess(name, left and { left, bottom, width, height }, HiddenGameFrames(), known.addon)
 		db.foundFrames[name] = known
-		Follow(name, known.follow)
+		SetGuess(name, known, row, clue, word)
 	end
 	known.dismissed, known.picked = nil, true
 	return true
@@ -856,12 +887,20 @@ function ns.FindFoundFrames()
 		local unnamed = 0
 		for _, item in ipairs(entry.frames) do
 			if item.name then
-				if not item.kept and not item.holder and not db.extraFrames[item.name] and not db.foundFrames[item.name]
-					and not db.joinedFrames[item.name] and (listed[addon] or 0) < MAX_PER_ADDON then
+				local known = db.foundFrames[item.name]
+				-- (yours already: its row stays as it was when you added it)
+				local yours = db.extraFrames[item.name] or db.joinedFrames[item.name]
+				if known and not yours then
+					-- (Guessed again only for a better reason: found before the clue was kept, or seen on a
+					-- hidden game frame's spot now. Never one whose row you picked.)
+					if not known.rowPicked and (known.clue == nil or (item.clue == "spot" and known.clue ~= "spot")) then
+						SetGuess(item.name, known, item.row, item.clue, item.word)
+					end
+				elseif not yours and not item.kept and not item.holder and (listed[addon] or 0) < MAX_PER_ADDON then
 					listed[addon] = (listed[addon] or 0) + 1
-					local follow = IsRowKey(item.row) and item.row or nil
-					db.foundFrames[item.name] = { addon = addon, follow = follow }
-					Follow(item.name, follow)
+					known = { addon = addon }
+					db.foundFrames[item.name] = known
+					SetGuess(item.name, known, item.row, item.clue, item.word)
 				end
 			elseif item.top and not item.holder then
 				unnamed = unnamed + 1
@@ -923,18 +962,13 @@ end
 -- ours is another addon's, shown or not (a target frame with no target), and
 -- however deep. Goes through all the globals, so once per Smart Find, not each
 -- look. Screen-sized frames are told by their names: their spot says nothing.
-function ns.FindNamedFrames()
-	if InCombatLockdown() then
-		return
-	end
-	local db = ns.db
-	local byAddon = {}
+-- The names of every global frame, for a look of its own at each; nil when the globals kept changing.
+local function GlobalFrames(inThread)
 	-- (First the names that could be frames, then the dear look at each,
 	-- both a slice a frame inside the background look's coroutine: all at
 	-- once it took 80 ms, the trip over the globals alone 30. Addons add
 	-- globals between slices, which can upset next(): then the trip starts
 	-- over, keeping the names already found, as it's only a guess anyway.)
-	local inThread = findThread ~= nil and coroutine.running() == findThread
 	local names, have = {}, {}
 	local key, count, restarts = nil, 0, 0
 	repeat
@@ -956,6 +990,18 @@ function ns.FindNamedFrames()
 			if inThread and count % GLOBALS_SLICE == 0 then coroutine.yield() end
 		end
 	until ok and key == nil
+	return names
+end
+
+function ns.FindNamedFrames()
+	if InCombatLockdown() then
+		return
+	end
+	local db = ns.db
+	local byAddon = {}
+	local inThread = findThread ~= nil and coroutine.running() == findThread
+	local names = GlobalFrames(inThread)
+	if not names then return end
 	if inThread then coroutine.yield() end
 	for i, name in ipairs(names) do
 		local frame = _G[name]
@@ -991,13 +1037,261 @@ function ns.FindNamedFrames()
 			local frame = _G[name]
 			local left, bottom, width, height = Rect(frame)
 			local rect = left and not IsBigHolder(frame) and { left, bottom, width, height } or nil
-			local row = RowGuess(name, rect, hiddenGame)
-			local follow = IsRowKey(row) and row or nil
-			db.foundFrames[name] = { addon = addon, follow = follow, byName = true }
-			Follow(name, follow)
+			local row, _, clue, word = RowGuess(name, rect, hiddenGame, addon)
+			local known = { addon = addon, byName = true }
+			db.foundFrames[name] = known
+			SetGuess(name, known, row, clue, word)
 		end
 	end
 	return true
+end
+
+-- How sure a find is ------------------------------------------------------------------------
+
+-- Words of a frame that's no part of the screen (the Support Lab's, Dev/SupportLab.lua, less two too
+-- wide for a player's list). Such a find is folded away, never dropped.
+local FOLD_WORDS = { "Options", "Settings", "Config", "Setup", "Window", "Dialog", "Popup", "Tooltip", "Welcome", "Wizard",
+	"Editor", "Panel", "Proxy", "Owner", "Catcher", "Capture", "Helper", "Template", "Gallery", "Tutorial", "Profiler",
+	"Search", "Report", "Sizer", "Diagram", "Integration", "Toast", "Pane", "Keybind", "Binding", "MinimapButton",
+	"AutoComplete", "Header", "Mover" }
+local function FoldWord(name, addon)
+	local rest = WithoutAddon(name, addon)
+	for _, word in ipairs(FOLD_WORDS) do
+		if rest:find(word, 1, true) then return true end
+	end
+	return false
+end
+
+-- Whether a frame's name starts as its addon's does (the first five letters).
+local function NamedForAddon(name, addon)
+	local own = addon and addon:gsub("^%A+", ""):sub(1, 5):lower() or "" -- utf8: ascii (a folder's name, only compared, never shown)
+	return own ~= "" and name:gsub("^%A+", ""):sub(1, #own):lower() == own
+end
+
+-- What a frame sits in: "window" (one of the game's), "game" (another of its frames) or "part" (an
+-- addon's own named frame), and that one's name; nil: the screen, or an addon's root (ComesWithParent's).
+local function SitsIn(frame)
+	local parent = type(frame) == "table" and type(frame.GetParent) == "function" and not IsForbidden(frame) and frame:GetParent()
+	while parent and parent ~= UIParent do
+		if IsForbidden(parent) then return "game" end
+		local name = ns.Name(parent)
+		if name then
+			if NamedOwner(parent, name) == GAME then
+				return ns.IsWindow(parent, name) and "window" or "game", name
+			end
+			local _, _, width, height = Rect(parent)
+			if not (parent:GetParent() == UIParent and (not width or width * height <= 0 or IsBigHolder(parent))) then
+				return "part", name
+			end
+		end
+		parent = parent:GetParent()
+	end
+	return nil
+end
+
+-- A find's place on the page and the words for it: "ready" (seen on screen, and something says which row it
+-- stands in for), "unsure", or "fold" (likely a window or a piece of another frame).
+-- joins: ns.HeldSays' answer (its row, false: can't be added, nil: holds no row's frames).
+-- Cost: a few names and its parents, per listed find (20 an addon at most), as the page draws it.
+function ns.FoundSort(name, known, joins)
+	local L = ns.L
+	if joins then return "ready" elseif joins == false then return "unsure" end
+	if known.rowPicked then return "ready", L["The row you picked"] end
+	local clue, word = known.clue, known.word
+	if clue == nil and known.follow then -- (found before the clue was kept)
+		local row, has = NameGuess(name, known.addon)
+		if row == known.follow then clue, word = "name", has end
+	end
+	local says = clue == "spot" and L["Covers the game's %s"]:format(word)
+		or clue == "name" and L["Its name has \"%s\""]:format(word) or L["No clue which row"]
+	local sits, holder = SitsIn(_G[name])
+	if not known.picked then -- (one you picked yourself is never folded)
+		if clue ~= "spot" and FoldWord(name, known.addon) then return "fold", L["Named like a window"] end
+		if sits == "part" then return "fold", L["Part of %s"]:format(holder) end
+		if sits == "window" then return "fold", L["Inside the game's %s"]:format(holder) end
+	end
+	if known.byName then return "unsure", L["Not seen on screen yet"] end
+	if clue ~= "spot" and clue ~= "name" then return "unsure", says end
+	if sits and sits ~= "part" then return "unsure", holder and L["Inside the game's %s"]:format(holder) or says end
+	if not NamedForAddon(name, known.addon) then return "unsure", L["Not named after its addon"] end
+	return "ready", says
+end
+
+-- An addon's update --------------------------------------------------------------------------
+-- What an addon had is kept, and looked at again once when its version changes: names it didn't
+-- have before are found frames (known.update), rows' frames that were there and are gone are said on
+-- its page. db.addonLooks[addon] = { roots = { [kind] = true }, chars = { [your GUID] = { v = its version,
+-- rows = { [kind] = a name }, gone = { names }, from = the version they were last there in } } }.
+-- A kind is a name with its numbers as # (one for a bar's twelve buttons). Rows are per character: a
+-- druid's frames aren't gone because you logged in on a mage. The first look only takes note.
+-- Cost: a version read per supported addon at login; the look itself (every global frame, in slices, out of
+-- fights) only when one is new or changed. Nothing per frame otherwise.
+local GONE_SHARE = 0.25 -- more than this share of the rows' frames gone: said (as FrameMaps.lua's)
+local MAX_ROOTS = 400 -- kinds kept an addon
+
+local function Kind(name) return (name:gsub("%d+", "#")) end
+local function Version(addon)
+	local get = C_AddOns and C_AddOns.GetAddOnMetadata or _G.GetAddOnMetadata
+	local ok, version = pcall(get, addon, "Version")
+	return ok and type(version) == "string" and version or ""
+end
+local function Me()
+	local guid = UnitGUID("player")
+	return type(guid) == "string" and not (issecretvalue and issecretvalue(guid)) and guid or nil
+end
+
+-- The loaded addons whose look is due, { [addon] = its version }, and the frames you added by addon's name; nil: none.
+local function DueForLook()
+	local db, me = ns.db, Me()
+	if not me then return nil end
+	local added = {}
+	for name in pairs(db.extraFrames) do
+		local addon = name:sub(1, #UNNAMED) ~= UNNAMED and ns.FrameAddon(name)
+		if addon then added[addon] = true end
+	end
+	local due
+	for _, addon in ipairs(LoadedFolders()) do
+		if addon ~= ADDON_NAME and (added[addon] or (ns.IsSupportedAddon(addon) and not ns.AddonSupportOffAtLoad(addon))) then
+			local look, version = db.addonLooks[addon], Version(addon)
+			local mine = look and look.chars[me]
+			if not mine or mine.v ~= version then
+				due = due or {}
+				due[addon] = version
+			end
+		end
+	end
+	return due
+end
+
+-- Whether a name an update brought is worth listing.
+local function WorthListing(frame, name)
+	local db = ns.db
+	return not (db.extraFrames[name] or db.joinedFrames[name] or db.ignoredFrames[name] or ns.IsFaded(frame)
+		or ns.IsLeftAlone(name) or ns.IsLeftAloneFrame(frame) or ns.IsWindow(frame, name) or NamedLikeWindow(name)
+		or Covered(frame, name)) and Draws(frame, 2)
+end
+
+local function LookForUpdates(due)
+	local db, me = ns.db, Me()
+	local inThread = findThread ~= nil and coroutine.running() == findThread
+	-- the due addons' rows: by name, and their patterns
+	local rowNames, patterns = {}, {}
+	for _, known in ipairs(ns.ADDON_FRAMES) do
+		if due[known.addon] then
+			for _, name in ipairs(known.names or {}) do rowNames[name] = known.addon end
+			for _, pattern in ipairs(known.patterns or {}) do patterns[#patterns + 1] = { pattern, known.addon } end
+		end
+	end
+	for name in pairs(db.extraFrames) do
+		local addon = name:sub(1, #UNNAMED) ~= UNNAMED and ns.FrameAddon(name)
+		if addon and due[addon] then rowNames[name] = addon end
+	end
+	local rows, roots = {}, {}
+	for addon in pairs(due) do rows[addon], roots[addon] = {}, {} end
+	local function Keep(list, name) -- (the first by name: the same one each look)
+		local kind = Kind(name)
+		if not list[kind] or name < list[kind] then list[kind] = name end
+	end
+	local function LookAt(name, frame)
+		if IsForbidden(frame) then return end
+		if rowNames[name] then return Keep(rows[rowNames[name]], name) end
+		if ns.Name(frame) ~= name then return end
+		local owner = NamedOwner(frame, name)
+		if not owner or owner == GAME then return end
+		for _, pattern in ipairs(patterns) do
+			if name:find(pattern[1]) then return Keep(rows[pattern[2]], name) end
+		end
+		if due[owner] and frame:IsObjectType("Frame") and not frame:IsObjectType("GameTooltip") and not ComesWithParent(frame) then
+			Keep(roots[owner], name)
+		end
+	end
+	local names = GlobalFrames(inThread)
+	if not names then return false end
+	for i, name in ipairs(names) do
+		-- (pcall: a mixin table can look like a frame and error on its methods.)
+		if type(_G[name]) == "table" then pcall(LookAt, name, _G[name]) end
+		if inThread and i % NAMED_SLICE == 0 then coroutine.yield() end
+	end
+	local hiddenGame
+	for addon, version in pairs(due) do
+		if inThread then coroutine.yield() end
+		local look = db.addonLooks[addon] or { roots = {}, chars = {} }
+		local mine = look.chars[me]
+		local gone, from, new = {}, nil, 0
+		if mine then
+			local had = 0
+			for kind, name in pairs(mine.rows) do
+				had = had + 1
+				if not rows[addon][kind] and type(_G[name]) ~= "table" then gone[#gone + 1] = name end
+			end
+			if #gone > 0 and #gone / had > GONE_SHARE then from = mine.v else gone = {} end
+			for _, name in ipairs(mine.gone or {}) do -- (gone since an earlier one, and still)
+				if type(_G[name]) ~= "table" then
+					gone[#gone + 1] = name
+					from = mine.from
+				end
+			end
+			table.sort(gone)
+			local fresh = {}
+			for kind, name in pairs(roots[addon]) do
+				if not look.roots[kind] then fresh[#fresh + 1] = name end
+			end
+			table.sort(fresh)
+			for _, name in ipairs(fresh) do
+				local frame = _G[name]
+				local ok, worth = pcall(WorthListing, frame, name)
+				if ok and worth and new < MAX_PER_ADDON then
+					new = new + 1
+					local known = db.foundFrames[name]
+					if not known then
+						known = { addon = addon, byName = not ns.Flag(frame:IsVisible()) or nil }
+						db.foundFrames[name] = known
+						hiddenGame = hiddenGame or HiddenGameFrames()
+						local left, bottom, width, height = Rect(frame)
+						local rect = left and not IsBigHolder(frame) and { left, bottom, width, height } or nil
+						local row, _, clue, word = RowGuess(name, rect, hiddenGame, addon)
+						SetGuess(name, known, row, clue, word)
+					end
+					known.update = true
+				end
+			end
+			if new > 0 or #gone > 0 then
+				ns.Log("support", ("%s updated (%s to %s): %d new frames, %d gone"):format(addon, mine.v, version, new, #gone))
+			end
+		end
+		local kept = 0
+		for _ in pairs(look.roots) do kept = kept + 1 end
+		for kind in pairs(roots[addon]) do
+			if not look.roots[kind] and kept < MAX_ROOTS then
+				look.roots[kind] = true
+				kept = kept + 1
+			end
+		end
+		look.chars[me] = { v = version, rows = rows[addon], gone = #gone > 0 and gone or nil, from = from }
+		db.addonLooks[addon] = look
+	end
+	if ns.AddonsPage then ns.AddonsPage.Redraw() end -- (only while it's open)
+	return true
+end
+
+-- The rows' frames an update took away and that are still not there: names, and the version that
+-- last had them; nil: none. (One made late, a target's or a group's, drops off as it comes.)
+function ns.AddonGone(addon)
+	local look = ns.db and ns.db.addonLooks and ns.db.addonLooks[addon]
+	local mine = look and look.chars[Me() or ""]
+	if not (mine and mine.gone) then return nil end
+	local names = {}
+	for _, name in ipairs(mine.gone) do
+		if type(_G[name]) ~= "table" then names[#names + 1] = name end
+	end
+	if #names == 0 then return nil end
+	return names, mine.from
+end
+
+function ns.ClearAddonGone(addon)
+	local look = ns.db.addonLooks[addon]
+	local mine = look and look.chars[Me() or ""]
+	if mine then mine.gone, mine.from = nil, nil end
 end
 
 -- The addon a found or added frame belongs to, or nil (the game's, or not
@@ -1203,21 +1497,52 @@ login:SetScript("OnEvent", function()
 		end
 	end
 	local driver = CreateFrame("Frame")
+	-- The addons whose version changed since they were last looked at (LookForUpdates): asked once after login,
+	-- and again when an addon that loads on demand comes in. stats: the last look's cost, for its test.
+	local checked, stats = false, nil
+	local loads = CreateFrame("Frame")
+	loads:RegisterEvent("ADDON_LOADED")
+	loads:SetScript("OnEvent", function(_, _, addon)
+		if type(addon) == "string" and not addon:find("^Blizzard_") then checked = false end
+	end)
 	local function Resume()
 		if InCombatLockdown() then return end -- (waits out a fight)
+		local from = stats and debugprofilestop()
 		local ok, err = coroutine.resume(findThread)
+		if from then
+			local ms = debugprofilestop() - from
+			stats.ms, stats.slices, stats.worst = stats.ms + ms, stats.slices + 1, math.max(stats.worst, ms)
+		end
 		if not ok then
 			ns.Log("guess", "background look failed: " .. tostring(err))
 		end
 		if not ok or coroutine.status(findThread) == "dead" then
 			findThread = nil
+			stats = nil
 			ns.SetOnUpdate(driver, nil)
 		end
 	end
+	-- Starts the look when one is due (its first slice next frame). Whether it did.
+	function ns.CheckAddonUpdates()
+		if findThread or InCombatLockdown() then return false end
+		checked = true
+		local due = DueForLook()
+		if not due then return false end
+		stats = { ms = 0, slices = 0, worst = 0 }
+		ns.updateLookStats = stats
+		findThread = coroutine.create(function()
+			-- (the globals kept changing under it: at the next tick)
+			if not LookForUpdates(due) then checked = false end
+		end)
+		ns.SetOnUpdate(driver, Resume)
+		return true
+	end
+	function ns.CheckingAddonUpdates() return stats ~= nil end
 	C_Timer.NewTicker(FIND_EVERY, ns.Profiled("Find found frames", function()
 		if findThread or not (ns.db.smartFindBackground and ns.db.handleAddonFrames) or InCombatLockdown() then
 			return
 		end
+		if not checked and ns.CheckAddonUpdates() then return end
 		local new = ns.NewAddons()
 		if #new > 0 then
 			findThread = coroutine.create(Look)

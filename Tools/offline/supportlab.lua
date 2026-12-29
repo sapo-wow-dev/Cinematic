@@ -372,7 +372,10 @@ for _, client in ipairs({ "forever", "retail" }) do
 			names[i], flags[i], guesses[i] = row.name, tostring(row.added), row.guess
 		end
 		Check("find frames: numbers in order, dismissed and not-loaded left out", table.concat(names, ","), "Raid2,Raid10")
-		Check("find frames: loaded ones marked, the rest to load", table.concat(flags, ",") .. "/" .. found.toAdd, "true,false/1")
+		Check("find frames: loaded ones marked, one with no clue is not in Load all", table.concat(flags, ",") .. "/" .. found.toAdd, "true,false/0")
+		db.foundFrames.Raid10.picked = true
+		Check("find frames: one you picked is", AP.FoundList().toAdd, 1)
+		db.foundFrames.Raid10.picked = nil
 		Check("find frames: the guess is its row, else Own row", table.concat(guesses, ","), "Row,Own row")
 		local frames = { { name = "MyFishFry", lower = "myfishfry" }, { name = "FishFryBar", lower = "fishfrybar", source = "FishFry" },
 			{ name = "Raid2Bar", lower = "raid2bar" }, { name = "Raid2", lower = "raid2" } }

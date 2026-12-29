@@ -8419,6 +8419,8 @@ function ns.EnsureTables()
 	ns.db.frameAddons = ns.db.frameAddons or {}
 	-- Smart Find in the background: addon -> how many looks it has had (FrameGuess.lua).
 	ns.db.smartFindLooks = ns.db.smartFindLooks or {}
+	-- What each addon had when last looked at, so an update of it shows (FrameGuess.lua; the account's).
+	ns.db.addonLooks = ns.db.addonLooks or {}
 	-- Options pages' sections opened or closed with a click: "page/section" -> true or false.
 	ns.db.sectionsOpen = ns.db.sectionsOpen or {}
 	ns.db.savedCVars = ns.db.savedCVars or {}

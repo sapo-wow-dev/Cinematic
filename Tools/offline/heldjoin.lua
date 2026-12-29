@@ -118,7 +118,11 @@ Check("two rows inside, one of many: quiet", #said, 0)
 
 -- The page: the cards, Add all's count, what was added.
 local AP = ns.AddonsPage
+-- (BoxAddon is supported here: its page lists what an update brought. Add all takes the sure ones, with a clue.)
 Found("BoxFree") Frame("BoxFree")
+db.foundFrames.BoxFree.update, db.foundFrames.BoxFree.follow, db.foundFrames.BoxFree.clue = true, "player", "name"
+db.foundFrames.BoxFree.rowPicked = true
+db.foundFrames.BoxOfNested.update = true
 local scan = AP.ScanOf("BoxAddon")
 local rows = {}
 for _, f in ipairs(scan.rows) do rows[f.name] = f end
