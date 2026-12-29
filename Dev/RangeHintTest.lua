@@ -6315,3 +6315,141 @@ do
 		C_Timer.After(DELAY, function() Read(mine, why) end)
 	end)
 end
+
+-- /cine debug rangereload: which part of Range Vision's new code (2026-12-29) crashes the game at the next /reload. Run qa494
+-- opened the page with its typing boxes and drew three icons under you; the game closed at the /reload after it, with no crash
+-- report. Each part alone, a /reload after each: a crash there names it (the next step starts from a fresh login, not a reload).
+do
+	local cameBy
+	local entered = CreateFrame("Frame")
+	entered:RegisterEvent("PLAYER_ENTERING_WORLD")
+	entered:SetScript("OnEvent", function(self, _, isLogin, isReload)
+		cameBy = isReload and "reload" or isLogin and "login" or cameBy
+		self:UnregisterAllEvents()
+	end)
+
+	local function Back(r)
+		local part = CinematicDB.rangeReloadPart
+		CinematicDB.rangeReloadPart = nil
+		if not part then return end
+		r:Verdict(cameBy == "reload", cameBy == "reload" and part .. ": a clean /reload"
+			or part .. ": back by a login, not a reload: the game CLOSED at its /reload")
+	end
+	local function ReloadAfter(r, part)
+		r:Log("the /reload after: " .. part)
+		CinematicDB.rangeReloadPart = part
+		r:WaitFor("Reload, to see if " .. part .. " crashes the game. If it closes, start it again and log in: the test carries on",
+			{ check = function() return false end, buttons = { { kind = "reload" } } })
+	end
+	-- (icons: 1, or 3 as run qa494 had them.)
+	local function Icons(r, icons)
+		r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+		RowsAsNew(r, "auto")
+		for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+		for i, slot in ipairs({ "You", "You2", "You3" }) do
+			if i > 1 then r:Set("rangeCopy" .. slot, i <= icons) end
+			r:Set("rangeLook" .. slot, i <= icons and "spell" or "none")
+			r:Set("rangePlaceWhen" .. slot, i == 2 and "out" or "always")
+			r:Set("rangePlaceKeep" .. slot, 0)
+		end
+		r:Set("rangeHintX", ns.DEFAULTS.rangeHintX) r:Set("rangeHintY", ns.DEFAULTS.rangeHintY) r:Set("rangeHintNudge", 0)
+		r:Set("shoulderCamFollowRangeHint", false)
+		r:Set("rangeHintStyle", true) r:Set("rangeHintScale", 2) r:Set("rangeHintText", "none")
+		r:Set("rangeHintBorder", "mark") r:Set("rangeHintBack", "panel") r:Set("rangeHintPad", 6)
+		r:Set("rangeIconYouClose", true) r:Set("rangeIconYouFlash", false)
+		ns.RangeHintRefresh() ns.RangeLooksRefresh()
+	end
+	local function Page(r)
+		pcall(ns.OpenOptions, "Range Vision")
+		r:Sleep(0.8)
+		local page = ns.rangePage
+		if page then page.Go("You") end
+		r:Sleep(1)
+		if not r:Verdict(page and page.View() == "You" and page.stage:IsVisible(), "Range Vision's page is up") then return end
+		return page
+	end
+	local function ClosePage(r)
+		if _G.SettingsPanel and _G.SettingsPanel:IsShown() then pcall(HideUIPanel, _G.SettingsPanel) end
+		r:Sleep(0.3)
+	end
+	local function PictureIcon(page) -- the picture's second icon, drawn the new way
+		local icon = page.stage.youBox and page.stage.youBox.icons[2]
+		return icon and icon.holder and icon.holder:IsVisible() and icon or nil
+	end
+
+	ns.TestKit.Define({
+		name = "rangereload", key = "rangeReloadTest", title = "Range Vision: which part crashes a /reload",
+		about = "Range Vision's typing boxes, its picture's three icons and the three icons under you, a /reload after each",
+		files = { "Visions/RangeMarks.lua", "Visions/RangeStage.lua", "Visions/RangePage.lua", "UI/CardKit.lua" },
+		settings = { "handleRangeHint", "visionsAll" },
+		needs = "an enemy you can target",
+		gamepad = false,
+		setup = function(r)
+			if not (ns.RangeHintLook and ns.RangeMarkAcross) then r:Abort("Range Vision isn't loaded, or is an older one") end
+		end,
+		steps = {
+			-- (Another test of the queue may have drawn the icons since the last /reload: part 1 alone needs them gone.)
+			{ key = "clean", title = "nothing of Range Vision's drawn yet", handsOff = true, seconds = 1, run = function(r)
+				CinematicDB.rangeReloadPart = nil
+				local world, youBox = ns.rangeMarkBoxes and ns.rangeMarkBoxes.You, ns.rangePage and ns.rangePage.stage.youBox
+				if (world and world.icons[2]) or (youBox and youBox.icons[2]) then ReloadAfter(r, "what ran before this test") end
+			end },
+			{ key = "box", title = "the typing boxes beside the sliders", seconds = 8, run = function(r)
+				Back(r)
+				Icons(r, 1)
+				local page = Page(r)
+				if not page then return end
+				if not page.P.moreOpen then page.P.moreButton:Click() end
+				r:Sleep(0.3)
+				local across, up = page.P.controls.rangeHintX, page.P.controls.rangeHintY
+				local shown = across and across.box and across.box:IsVisible() and up and up.box and up.box:IsVisible()
+				if not r:Verdict(shown, "both typing boxes are shown") then return end
+				r:Verdict(not PictureIcon(page), "the picture has one icon only, none of the new ones")
+				across:SetValue(12)
+				up:SetValue(75)
+				across.box:GetScript("OnMouseWheel")(across.box, 1)
+				r:Log(("one step of the wheel: %.4f"):format(ns.RangeHintSpot()))
+				r:Sleep(0.5)
+				ClosePage(r)
+				ReloadAfter(r, "the typing box")
+			end },
+			-- (The boxes are made with the page: a crash here with step 1 clean is the picture's.)
+			{ key = "picture", title = "the page's picture with three icons", seconds = 6, run = function(r)
+				Back(r)
+				Icons(r, 3)
+				local page = Page(r)
+				if not page then return end
+				if not r:Verdict(PictureIcon(page), "the picture draws the new icons") then return end
+				r:Sleep(1.5)
+				ClosePage(r)
+				ReloadAfter(r, "the page's picture")
+			end },
+			{ key = "world", title = "three icons under you, the page never opened", seconds = 8, run = function(r)
+				Back(r)
+				Icons(r, 3)
+				-- (Made with the settings window or not, its picture hasn't drawn the new icons.)
+				local youBox = ns.rangePage and ns.rangePage.stage.youBox
+				r:Log("the page is " .. (ns.rangePage and "made" or "not made") .. " since the /reload")
+				r:Verdict(not (youBox and youBox.icons[2]), "the page's picture hasn't drawn its icons since the /reload")
+				local function Near() return UnitExists("target") and not ns.RangeTargetWhyNot() end
+				r:WaitFor("Target an enemy, no attack yet", { handsOff = Near() or nil, check = Near })
+				local RH = ns.RangeHint
+				RH.Fake(false)
+				ns.RangeHintRefresh() ns.RangeLooksRefresh()
+				r:Sleep(1)
+				local box = ns.rangeMarkBoxes.You
+				local function Up(i) return box and box.icons[i] and box.icons[i]:IsVisible() end
+				local all = r:Verdict(Up(2) and Up(3), "the icons are up")
+				RH.Fake(true)
+				r:Sleep(1.5)
+				local slid = r:Verdict(ns.RangeMarksSlider() ~= nil and not Up(2), "the middle one gone, the others slid together")
+				RH.Fake(nil)
+				ns.RangeHintRefresh()
+				if all and slid then ReloadAfter(r, "the icons under you") end
+			end },
+			{ key = "after", title = "back from the last /reload", handsOff = true, seconds = 1, run = function(r)
+				Back(r)
+			end },
+		},
+	})
+end
