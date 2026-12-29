@@ -5339,6 +5339,22 @@ function ns.UseOurCVar(cvar)
 	return true
 end
 
+-- "Use ours" or "Keep yours" undone on a setting you had changed yourself while a set holds it: your value stands again, as
+-- when you changed it (the write is read as yours: CheckHeldCVar lets go of the hold). value, saved: the game's and
+-- savedCVars' from before the pick. False in a fight for plate and name settings. Cost: a click.
+function ns.PutBackYourChange(cvar, value, saved)
+	if SecureCVar(cvar) and InCombatLockdown() then
+		return false
+	end
+	ns.db.cvarsLeftAlone[cvar] = nil
+	if value ~= nil and not SameValue(GetCVar(cvar), value) then
+		ns.Log("cvar", ("%s: your change back (%s), undone on the Game Settings page"):format(cvar, tostring(value)))
+		SetCVar(cvar, value)
+	end
+	ns.db.savedCVars[cvar] = saved
+	return true
+end
+
 -- The Game Settings page's Yours column: your own value for a setting, set
 -- there. While a set holds it (ours written, yours saved to put back), the
 -- saved one becomes this: written now it would read as your own change and
