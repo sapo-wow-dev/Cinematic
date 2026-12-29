@@ -350,11 +350,35 @@ do
 		return false, held
 	end
 
+	-- A group gone to hidden while we hold its bar at 0: it reads our 0, finds it there already and writes
+	-- nothing, so the alpha we knew it to want stayed full, and the bar flashed as we let go, till its look a
+	-- second later (B300). Asked once each time a group settles, 5 to 20 times a second at most, no garbage.
+	local down = {}
+	local function SettledDown(fader)
+		for name in pairs(down) do
+			if fader.settled[name] ~= false then down[name] = nil end
+		end
+		for name, shown in pairs(fader.settled) do
+			if shown == false and not down[name] then
+				down[name] = true
+				local members = fader.groups[name]
+				for i = 1, members and #members or 0 do
+					local data = members[i]
+					if not data.external and not data.apply and not data.frame.FlareUI_FadeAlpha and type(data.minAlpha) == "number" then
+						local own, held = ns.SyncFrameAlpha(data.frame)
+						if held and own > data.minAlpha + EVEN then ns.SetOwnAlpha(data.frame, data.minAlpha) end
+					end
+				end
+			end
+		end
+	end
+
 	local function AfterFader(fader)
 		if Old() then
 			if next(hurried) then GiveSpeedsBack(true) end
 			return
 		end
+		if fader.updateTimer == 0 then SettledDown(fader) end
 		-- (updateTimer 0: it has just looked at its conditions, 5 to 20 times a second.)
 		if fader.updateTimer == 0 and next(hurried) then GiveSpeedsBack(false) end
 		if not fader.fading then return end

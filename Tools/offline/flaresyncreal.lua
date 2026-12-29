@@ -204,5 +204,38 @@ for _, speed in ipairs({ "instant", "fast", "slow" }) do
 		V.MarkAllDirty()
 	end
 end
+-- Gone to hidden, or not, while we hold the bar at 0, then we let go: hidden it stays so, no flash till its
+-- look a second later (B300).
+if not BEFORE then
+	dofile("Tools/offline/matrix.lua").Run({
+		name = "flare-held-hide",
+		fixed = { client = client },
+		dims = { { "speed", { "instant", "fast", "slow" } }, { "wants", { "hidden", "shown" } } },
+		cell = function(c)
+			flare.db.profile.visibility.elements.bar2 = { show = "nocombat", group = 0, fadeIn = c.speed, fadeOut = c.speed }
+			V.inFight = nil
+			Hold(1)
+			V:Refresh()
+			Run(2.5)
+			Hold(0)
+			Run(1.5)
+			V.inFight = c.wants == "hidden" or nil
+			V.MarkAllDirty()
+			Run(1.5)
+			local own = entry.baseAlpha or 1
+			Hold(1)
+			local top = bar._alpha
+			for _ = 1, 90 do Run(1 / 60) top = math.max(top, bar._alpha) end
+			V.inFight = nil
+			V.MarkAllDirty()
+			Run(2.5)
+			return ("own %.1f, up to %.1f as we let go, then %.1f"):format(own, top, bar._alpha)
+		end,
+		pins = {
+			{ "wants=hidden", "own 0.0, up to 0.0 as we let go, then 1.0" },
+			{ "wants=shown", "own 1.0, up to 1.0 as we let go, then 1.0" },
+		},
+	})
+end
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
 if fails > 0 then os.exit(1) end
