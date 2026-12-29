@@ -334,7 +334,8 @@ function ns.CardPage(kit, canvas, content, spec)
 			bar:SetWidth(x + 2)
 		end
 		Make("GameFontHighlightSmall", 22)
-		if bar:GetWidth() > (how.room or 340) then Make("GameFontHighlightSmall", 10) end
+		local pad = bar:GetWidth() > (how.room or 340) and 10 or 22
+		if pad == 10 then Make("GameFontHighlightSmall", pad) end
 		function bar:Refresh()
 			local now, found, moved = Now(), nil, false
 			for _, button in ipairs(self.buttons) do
@@ -347,7 +348,8 @@ function ns.CardPage(kit, canvas, content, spec)
 				if picked then found = button end
 				button.words:SetTextColor(picked and 1 or 0.74, picked and 1 or 0.74, picked and 1 or 0.76)
 			end
-			if moved then Make("GameFontHighlightSmall", 22) end
+			if moved then Make("GameFontHighlightSmall", pad) end
+			self.picked = found and found.value or nil
 			on:SetShown(found ~= nil)
 			if found then
 				on:ClearAllPoints()
@@ -455,7 +457,7 @@ function ns.CardPage(kit, canvas, content, spec)
 	-- when = function() shown at all end, opensWhen = function() it has something to open now end, button = function(row) one of its own, with .Wanted() end, at = true: it starts where the others' controls do,
 	-- dot = true: room for a dot before its name (row.dot); wide = true: its value may be as long as the room it has, in
 	-- its own colors, its switch between it and the arrow; opensOff: it opens with its switch off too (UI/ShowKit.lua).
-	-- go = function(row) end: a click on it leads elsewhere (a view of the page's); goWhen = function() it does now end }.
+	-- room: its name's, where its control is placed again; go = function(row) end: a click on it leads elsewhere (a view of the page's); goWhen = function() it does now end }.
 	-- A line that opens has .sub, the list under it.
 	function Methods.Line(list, label, o)
 		if ns.PageBuildStep then ns.PageBuildStep() end -- (a settings page made ahead: may stop here till the next frame)
@@ -483,7 +485,7 @@ function ns.CardPage(kit, canvas, content, spec)
 		-- (Found by its control's name; with none, its own. Not shown now: found all the same.)
 		if not (o.slider or o.switch or o.picks or o.colors) then row.text.searchSkip = nil end
 		row.searchAlways = o.when and true or nil
-		Fit(row.text, (o.slider or o.picks or o.colors or o.at) and AT - 10 - x or WIDTH - 110 - x)
+		Fit(row.text, o.room or (o.slider or o.picks or o.colors or o.at) and AT - 10 - x or WIDTH - 110 - x)
 		if o.opens or o.go then
 			row.opened = row:CreateTexture(nil, "BACKGROUND")
 			row.opened:SetAllPoints()

@@ -78,14 +78,17 @@ local PARTS = {
 	Hint = { L["Right-click hints"], L["The right-click hint lines on frames and items."] },
 }
 ns.OnLanguage(function() for _, words in pairs(PARTS) do words[1], words[2] = L[words[1]], L[words[2]] end end)
-local function PartKey(part, when) return "tooltipShow" .. part .. when end
-local function After() return tonumber(DB().tooltipFullAfter) or 0 end
-local function AfterWords() return L["After %d sec"]:format(math.max(1, After())) end
--- The After chips: as chips, their name the seconds'.
-function Fields.after(body, field, wanted)
-	local line = body:Chips(AfterWords(), field.items, { wanted = wanted })
-	body:Add(CreateFrame("Frame", nil, body.frame), wanted, function() return 0.1 end, function() line.text:SetText(AfterWords()) end)
+local KEYS = { First = {}, Later = {} } -- (each part's two saved settings)
+for _, part in ipairs(ns.TOOLTIP_PARTS) do
+	for when, keys in pairs(KEYS) do keys[part] = "tooltipShow" .. part .. when end
 end
+local function After() return tonumber(DB().tooltipFullAfter) or 0 end
+-- (Off: the seconds turning it on gives.)
+local function OnSeconds()
+	local start = tonumber(ns.DEFAULTS.tooltipFullAfter) or 0
+	return start > 0 and start or 2
+end
+local function AfterWords() return L["After %d sec"]:format(After() > 0 and math.max(1, After()) or OnSeconds()) end
 local function StillKey() return DB().tooltipStillMode == "show" and "tooltipShowStill" or "tooltipHideStill" end
 local function StillOn() return DB().tooltipStillMode ~= "off" and (tonumber(DB()[StillKey()]) or 0) > 0 end
 local function Never()
@@ -101,34 +104,256 @@ local function SaveNever(entries)
 	Bump()
 end
 
-Make["Tooltips"] = function()
-	local function Chips(when)
-		local list = {}
-		for _, part in ipairs(ns.TOOLTIP_PARTS) do
-			list[#list + 1] = { PartKey(part, when), PARTS[part][1], PARTS[part][2] }
-		end
-		return Kit.Flags(list)
+
+-- Its Parts, a view of the page's own (2026-12-29, Tools/tooltip-parts-mock.src.html): each part asked once, when it
+-- shows. An answer is the two settings a part always had, First and Later; a part a player had only at first says so till
+-- they pick (no row's color). Four rows hold several parts, one step in.
+-- Cost: made the first time it's opened (or a search asks). Pointing at a row or a pick: the picture's ~26 lines looked at
+-- once, no table made. Pointing at a tooltip in the picture: one timer, gone as the mouse leaves. Nothing while it's shut.
+local ANSWERS = { now = { First = true, Later = true }, later = { First = false, Later = true }, never = { First = false, Later = false } }
+local function AnswerOf(parts)
+	local db, all = DB(), nil
+	for _, part in ipairs(parts) do
+		local later = db[KEYS.Later[part]]
+		local answer = db[KEYS.First[part]] and (later and "now" or "only") or later and "later" or "never"
+		if all and all ~= answer then return "mix" end
+		all = answer
 	end
+	return all
+end
+local function SetAnswer(parts, answer)
+	local db = DB()
+	for _, part in ipairs(parts) do
+		db[KEYS.First[part]], db[KEYS.Later[part]] = ANSWERS[answer].First, ANSWERS[answer].Later
+	end
+	Bump()
+end
+local function Has(list, part)
+	for _, each in ipairs(list) do if each == part then return true end end
+	return false
+end
+local PART_H = 30 -- (all ten rows and the title over them, with no scrolling: 31 was 7 too tall in game, run q2fca)
+local function PartsView(P, page, event)
+	local kit, content, canvas, INSET = P.kit, P.content, P.canvas, 14
+	local bars, titles, head = {}, {}, nil
+	for _, part in ipairs(ns.TOOLTIP_PARTS) do
+		kit.RecordKey(content, KEYS.First[part])
+		kit.RecordKey(content, KEYS.Later[part])
+	end
+	kit.RecordKey(content, "tooltipNoWaitQuest")
+
+	-- The picture: what's right away; pointed at, a tooltip fills in after your seconds, as in the game.
+	local caption = P.Text(P.pic.stage, "GameFontHighlightSmall", "", "BOTTOMRIGHT", -12)
+	caption:SetPoint("BOTTOMRIGHT", -12, 9)
+	local function Caption()
+		local later = page.tryParts and page.tryAnswer ~= "now"
+		for _, f in ipairs(P.pic.stage.frames) do later = later or f.revealed end
+		caption:SetText(page.view and After() > 0 and (later and AfterWords() or L["Right away"]) or "")
+	end
+	local function Repaint()
+		P.pic.Paint()
+		Caption()
+	end
+	local function Try(parts, answer)
+		if not page.view or page.tryParts == parts and page.tryAnswer == answer then return end
+		page.tryParts, page.tryAnswer = parts, answer
+		Repaint()
+	end
+	local timer
+	local function Leave()
+		if timer then timer:Cancel() end
+		timer = nil
+		local was = false
+		for _, f in ipairs(P.pic.stage.frames) do was, f.revealed = was or f.revealed, nil end
+		return was
+	end
+	for _, f in ipairs(P.pic.stage.frames) do
+		f:HookScript("OnEnter", function()
+			if not page.view then return end
+			GameTooltip:Hide()
+			Leave()
+			if After() <= 0 then return end
+			timer = C_Timer.NewTimer(f.kind == "tipenemy" and DB().tooltipNoWaitQuest and 0 or After(), function()
+				timer, f.revealed = nil, true
+				Repaint()
+			end)
+		end)
+		f:HookScript("OnLeave", function() if Leave() and page.view then Repaint() end end)
+	end
+
+	local Build
+	function page.Go(view)
+		if view then Build() end
+		Leave()
+		page.view, page.tryParts, page.tryAnswer = view, nil, nil
+		content.fitTail = view and 0 or nil -- (the ten rows end at the page's end: no scroll bar)
+		if canvas.scroll then canvas.scroll:SetVerticalScroll(0) end
+		P.Layout()
+		kit.Refresh()
+	end
+	event.go = function() page.Go("parts") end
+	canvas:HookScript("OnHide", function()
+		Leave()
+		page.view, page.tryParts, page.tryAnswer, content.fitTail = nil, nil, nil, nil
+	end)
+	for _, card in ipairs(P.cards) do card.when = function() return not page.view end end
+
+	local function Head()
+		local card = P.Card({ bare = true, when = function() return page.view ~= nil end })
+		head = CreateFrame("Frame", nil, card.host)
+		card:Part(head)
+		head.label = event.label
+		head.edges = { top = head, bottom = head, left = head, right = head }
+		local back = CreateFrame("Button", nil, head)
+		back:SetPoint("LEFT")
+		back:SetHeight(28)
+		back.arrow = P.Text(back, "GameFontNormal", "<", "LEFT", 6)
+		back.words = P.Text(back, "GameFontHighlightLarge", "", "LEFT", 24)
+		back:SetScript("OnClick", function() page.Go(page.view ~= "parts" and "parts" or nil) end)
+		back:SetScript("OnEnter", function() back.words:SetTextColor(1, 0.82, 0) end)
+		back:SetScript("OnLeave", function() back.words:SetTextColor(1, 1, 1) end)
+		back.searchSkip = true
+		local on = P.Switch(head, { get = function() return S.EventOn(event) end, set = function(value) S.SetEvent(event, value) end,
+			label = event.label, tip = event.tip })
+		on:ClearAllPoints()
+		on:SetPoint("LEFT", back, "RIGHT", 10, 0)
+		local slider = P.Slider(head, { key = "tooltipFullAfter", min = 1, max = 10, step = 1, fmt = Kit.Seconds, label = L["After hovering for"],
+			tip = L["How long you hover before the rest of the tooltip shows."] })
+		slider:SetWidth(130)
+		slider:ClearAllPoints()
+		slider:SetPoint("RIGHT", head, "RIGHT", -62, 0)
+		local wait = P.Text(head, "GameFontHighlightSmall", L["After hovering for"], "RIGHT")
+		wait:ClearAllPoints()
+		wait:SetPoint("RIGHT", slider, "LEFT", -12, 0)
+		wait:SetTextColor(0.74, 0.74, 0.76)
+		head.back, head.power, head.secs, head.wait = back, on, slider, wait -- (not .switch, .slider: the list shows a line's own)
+		head.fit = function()
+			local top = page.view == "parts"
+			back.words:SetText(top and event.label or titles[page.view] or "")
+			back:SetWidth(back.words:GetStringWidth() + 28)
+			on:SetShown(top)
+			slider:SetShown(top and After() > 0)
+			slider.title:SetShown(slider:IsShown()) -- (its value is no part of it)
+			wait:SetShown(slider:IsShown())
+			return 30
+		end
+	end
+	-- A row: its name, and when. parts: what it answers for. view: where a click on it leads (several parts).
+	local function Row(card, label, parts, view)
+		local one = #parts == 1 and parts[1] or nil
+		local line = card:Line(label, { room = 1000, go = view and function() page.Go(view) end or nil,
+			picks = { key = one and KEYS.First[one], label = one and PARTS[one][1] or label, room = 280,
+				choices = { { "now", L["Right away"] }, { "later", AfterWords }, { "never", L["Never"] } },
+				get = function() return AnswerOf(parts) end, set = function(answer) SetAnswer(parts, answer) end } })
+		line:SetHeight(PART_H)
+		local bar = line.picks
+		bar:ClearAllPoints()
+		bar:SetPoint("RIGHT", line, "RIGHT", -INSET + 2, 0)
+		bar.parts = parts
+		-- (Every refresh of the page turns each control on: off with Parts all the same, run q2fca.)
+		local Enable = bar.SetEnabled
+		function bar:SetEnabled(on) Enable(self, on and After() > 0) end
+		bar.word = P.Text(line, "GameFontHighlightSmall", one and L["Only at first"] or L["Mixed"], "RIGHT")
+		bar.word:ClearAllPoints()
+		bar.word:SetPoint("RIGHT", bar, "LEFT", -10, 0)
+		bar.word:SetTextColor(0.74, 0.74, 0.76)
+		-- (Its name up to the picks, and a wider "After 10 sec"; up to that word while it's there.)
+		bar.room = line:GetWidth() - 12 - INSET - bar:GetWidth() - (view and 20 or 0) - 14
+		P.Fit(line.text, bar.room)
+		bar.name, bar.long = line.text, line.text:GetStringWidth()
+		if view then
+			line.chev:ClearAllPoints()
+			line.chev:SetPoint("LEFT", line.text, "RIGHT", 8, 0)
+		else
+			line:EnableMouse(true)
+			kit.Tooltip(line, PARTS[one][2])
+			-- (Its other setting: found at the same row.)
+			local spot = CreateFrame("Frame", nil, line)
+			spot:SetSize(1, 1)
+			spot:SetPoint("LEFT")
+			spot.settingKey, spot.searchEdges, spot.noSettingId = KEYS.Later[one], line.edges, true
+			P.controls[KEYS.Later[one]] = spot
+		end
+		line:HookScript("OnEnter", function() Try(parts) end)
+		line:HookScript("OnLeave", function() Try(nil) end)
+		for _, button in ipairs(bar.buttons) do
+			button:HookScript("OnEnter", function() Try(parts, After() > 0 and button.value or nil) end)
+			button:HookScript("OnLeave", function() Try(nil) end)
+		end
+		bars[#bars + 1] = bar
+		return line
+	end
+	local function List(view)
+		local card = P.Card({ when = function() return page.view == view end })
+		-- (A search's match in it opens it.)
+		card.frame.searchAlways = true
+		card.frame.openSection = function() page.Go(view) end
+		return card
+	end
+	function Build()
+		if head then return end
+		Head()
+		local list = List("parts")
+		local function Several(view, label, ...)
+			local parts = {}
+			titles[view] = label
+			local card = List(view)
+			for _, each in ipairs({ ... }) do
+				parts[#parts + 1] = each[2]
+				Row(card, each[1], { each[2] })
+			end
+			Row(list, label, parts, view)
+			return card
+		end
+		Row(list, L["Background and border"], { "Border" })
+		Row(list, L["Health bar"], { "Health" })
+		Several("level", L["Level"], { L["Friendly players"], "LevelPlayer" }, { L["Friendly NPCs"], "Level" }, { L["Enemies"], "LevelEnemy" })
+		Row(list, L["Guild and title"], { "Guild" })
+		Several("type", L["Class and type"], { L["Spec and class"], "Spec" }, { L["Creature type"], "Type" }, { L["Corpse"], "Corpse" })
+		Row(list, L["Location"], { "Location" })
+		Several("faction", L["Faction"], { L["Faction and PvP (yours)"], "Faction" }, { L["Faction and PvP (enemies)"], "FactionEnemy" },
+			{ L["Reputation faction"], "Rep" })
+		local quests = Several("quests", L["Quests"], { L["Quest lines"], "Quest" }, { L["Quest lines on objects"], "ObjQuest" })
+		local wait = quests:Line(L["No wait for quest objective mobs"], { switch = { key = "tooltipNoWaitQuest",
+			tip = L["The tooltips of mobs your quests need skip the wait."] } })
+		wait.switch:SetPoint("RIGHT", wait, "RIGHT", -INSET, 0)
+		Row(list, L["Threat"], { "Threat" })
+		Row(list, L["Right-click hints"], { "Hint" })
+		page.bars, page.head, page.views = bars, head, { "level", "type", "faction", "quests" } -- (the tests')
+	end
+	P.makers[#P.makers + 1] = Build
+	function page.paint()
+		Caption()
+		if not page.view then return end
+		local on = After() > 0
+		for _, bar in ipairs(bars) do
+			bar:Refresh()
+			bar:SetEnabled(on)
+			bar.name:SetAlpha(on and 1 or 0.5)
+			local answer = AnswerOf(bar.parts)
+			bar.word:SetShown(on and (answer == "mix" or answer == "only"))
+			local room = bar.room - (bar.word:IsShown() and bar.word:GetStringWidth() + 10 or 0)
+			if bar.long > room or bar.cut then
+				bar.cut = bar.long > room
+				bar.name:SetWidth(math.min(bar.long + 1, room))
+			end
+		end
+	end
+end
+
+Make["Tooltips"] = function()
 	local parts = { id = "parts", quiet = true, label = L["Parts"], shows = { "tooltipFullAfter" },
 		tip = L["Pick which parts of the tooltip show and when."],
 		reads = function() return After() > 0 end,
 		writes = function(_, on)
-			local start = tonumber(ns.DEFAULTS.tooltipFullAfter) or 0
-			DB().tooltipFullAfter = on and (start > 0 and start or 2) or 0
+			DB().tooltipFullAfter = on and OnSeconds() or 0
 		end,
 		says = function()
 			local n = 0
-			for _, part in ipairs(ns.TOOLTIP_PARTS) do if DB()[PartKey(part, "First")] then n = n + 1 end end
+			for _, part in ipairs(ns.TOOLTIP_PARTS) do if DB()[KEYS.First[part]] then n = n + 1 end end
 			return ("%d / %d"):format(n, #ns.TOOLTIP_PARTS) .. S.DOT .. Kit.Seconds(After())
 		end,
-		fields = {
-			{ kind = "chips", label = L["On first hover"], items = Chips("First") },
-			Kit.Slider("tooltipFullAfter", L["After hovering for"], 1, 10, 1, Kit.Seconds,
-				{ tip = L["How long you hover before the After column's parts show."] }),
-			{ kind = "after", items = Chips("Later") },
-			Kit.Switch("tooltipNoWaitQuest", L["No wait for quest objective mobs"],
-				L["These tooltips show the After column's parts right away."]),
-		} }
+	}
 	local still = { id = "still", quiet = true, label = L["Mouse still"], shows = { "tooltipStillMode" },
 		tip = L["Hides tooltips once the mouse is still, or shows them only once it's still."],
 		reads = StillOn,
@@ -188,6 +413,7 @@ Make["Tooltips"] = function()
 				tip = L["Where tooltips show: their usual corner or by your mouse."] } } } },
 		events = { parts, still, filtered },
 		extra = function(P, card)
+			PartsView(P, page, parts)
 			card:Line(L["Fade in/out"], { slider = { key = "tooltipFadeTime", min = 0, max = 3, step = 0.1, fmt = Kit.Zero(L["Off"], Kit.Tenths),
 				tip = L["How long tooltips take to fade in and out."] } })
 			card:Line(L["Show or hide tooltips"], { at = true, button = function(row)
@@ -202,17 +428,13 @@ Make["Tooltips"] = function()
 				return host
 			end })
 		end,
-		phase = "First",
-		-- (Its Parts open: the picture has their two sides in place of the moments.)
-		Editing = function()
-			local open = page.P.OpenNow and page.P.OpenNow()
-			return open ~= nil and open.event == parts and After() > 0
+		click = function(id) if not page.view then page.P.OpenLine(id) end end,
+		IsLit = function(f, hot, id)
+			if page.view then return page.tryParts ~= nil and Has(page.tryParts, "Border") end
+			return hot == f.id or id == f.id
 		end,
-		Phases = function() return page.Editing() and { { "First", L["On first hover"] }, { "Later", AfterWords() } } or nil end,
-		click = function(id) if not page.Editing() then page.P.OpenLine(id) end end,
-		IsLit = function(f, hot, id) return not page.Editing() and (hot == f.id or id == f.id) end,
 		Up = function(id, f)
-			if page.Editing() then return true end
+			if page.view then return true end
 			local facts = page.P.facts
 			facts[f.kind] = true
 			local up = S.Up(page.P.rowOf[id], facts)
@@ -238,6 +460,14 @@ local TIPS = {
 	{ kind = "tipquest", w = 148, { nil, "Palehill Runestone", WHITE }, { "ObjQuest", "Runes of the Hills", YELLOW },
 		{ "ObjQuest", " - Palehill Runestone: 0/1", WHITE } },
 }
+-- A thin gold line round a tooltip's line: the one its row is about.
+local function Mark(spot)
+	local mark = CreateFrame("Frame", nil, spot)
+	mark:SetPoint("TOPLEFT", -2, 1)
+	mark:SetPoint("BOTTOMRIGHT", 1, 0)
+	ns.CardBox(mark, { 1, 0.82, 0, 0.08 }, { 1, 0.82, 0, 0.8 }, 3)
+	return mark
+end
 Scenes["Tooltips"] = function(stage, D)
 	local P = stage.P
 	local page = P.page
@@ -250,11 +480,10 @@ Scenes["Tooltips"] = function(stage, D)
 		box:SetAllPoints()
 		ns.CardBox(box, { 0.02, 0.02, 0.05, 0.9 }, { 0.8, 0.8, 0.84, 0.9 }, 5)
 		local spots = {}
+		f.spots = spots
 		for i, each in ipairs(tip) do
-			-- (Each line a button of its own while Parts is open: on or off where its words are.)
-			local spot = CreateFrame("Button", nil, f.art)
+			local spot = CreateFrame("Frame", nil, f.art)
 			spot:SetSize(tip.w - 10, each[2] == "bar" and 7 or 12.5)
-			spot:SetFrameLevel(f:GetFrameLevel() + 4)
 			if each[2] == "bar" then
 				D.Fill(spot, 1, 1, tip.w - 12, 5, 0.14, 0.62, 0.18)
 				D.Fill(spot, 1, 1, tip.w - 12, 2, 1, 1, 1, 0.2, "OVERLAY")
@@ -262,36 +491,25 @@ Scenes["Tooltips"] = function(stage, D)
 				D.Words(spot, each[2], 1, 1, i == 1 and 10 or 9.5, each[3][1], each[3][2], each[3][3], tip.w - 11, "LEFT")
 			end
 			spot.part = each[1]
-			spot:SetScript("OnClick", function(self)
-				if not (self.part and P.On()) then return end
-				local key = PartKey(self.part, page.phase)
-				DB()[key] = not DB()[key]
-				Bump()
-				P.Touched()
-				P.kit.Refresh()
-			end)
-			spot:SetScript("OnEnter", function(self)
-				if not self.part then return end
-				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-				GameTooltip:SetText(PARTS[self.part][1], 1, 1, 1)
-				GameTooltip:AddLine(PARTS[self.part][2], nil, nil, nil, true)
-				GameTooltip:Show()
-			end)
-			spot:SetScript("OnLeave", GameTooltip_Hide)
-			spot.searchSkip = true
 			spots[i] = spot
 		end
 		local pointer = D.File(f.art, "Cursor\\Point", tip.w - 12, 4, 20, 20, "OVERLAY", 3)
 		f.Paint = function(facts)
-			local db, editing = DB(), page.Editing()
-			local which = editing and page.phase or page.demoPhase or "Later" -- (demoPhase: UI/InterfaceDemos.lua's)
-			local all = After() <= 0
-			local y = 5
+			local db, parts, answer = DB(), page.tryParts, page.tryAnswer
+			-- (Its Parts open: right away, till it's pointed at long enough or a row shows its parts. demoPhase: UI/InterfaceDemos.lua's.)
+			local which = page.demoPhase or "Later"
+			if page.view then which = (parts and answer ~= "now" or f.revealed) and "Later" or "First" end
+			local all, y = After() <= 0, 5
+			local function On(part, lit)
+				if all or not part then return true end
+				if lit and answer then return ANSWERS[answer][which] end
+				return db[KEYS[which][part]] and true or false
+			end
 			for _, spot in ipairs(spots) do
-				local on = all or spot.part == nil or db[PartKey(spot.part, which)]
-				spot:SetShown(editing or on and true or false)
-				spot:SetAlpha(on and 1 or 0.3)
-				spot:EnableMouse(editing)
+				local lit = parts and spot.part and Has(parts, spot.part) or false
+				spot:SetShown(On(spot.part, lit))
+				if lit and not spot.mark then spot.mark = Mark(spot) end
+				if spot.mark then spot.mark:SetShown(lit) end
 				if spot:IsShown() then
 					spot:ClearAllPoints()
 					spot:SetPoint("TOPLEFT", 5, -y)
@@ -299,7 +517,7 @@ Scenes["Tooltips"] = function(stage, D)
 				end
 			end
 			f:SetHeight(y + 5)
-			box:SetShown(all or db[PartKey("Border", which)] and true or false)
+			box:SetShown(On("Border", parts and Has(parts, "Border")))
 			local mode = db.tooltipCursorMode
 			pointer:SetShown(mode == "cursor" or mode == "combat" and facts.combat and true or false)
 			pointer:ClearAllPoints()

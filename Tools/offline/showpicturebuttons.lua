@@ -6,7 +6,7 @@
 --    next click on one of the three.
 -- 3. An event's line open: its button, and the mix from before back once it's closed.
 -- 4. Cursor's camera mode: a button for good, on and off.
--- 5. Tooltips' Parts: their two sides in place of the three.
+-- 5. Tooltips' Parts (a view of its own): no buttons under its picture.
 -- luacheck: ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, nil, function()
@@ -172,14 +172,10 @@ if cursor then Check(not cursor.pic.bar:IsShown(), "Cursor: one moment, no butto
 -- 5.
 local tips = ns.showPages.Tooltips
 if tips then
-	local Phases = tips.page.Phases
-	tips.page.Phases = function() return { { "First", "one" }, { "Later", "two" } } end
-	tips.page.phase = "Later"
-	tips.Paint()
-	Check(not tips.pic.choose[1]:IsShown() and not tips.pic.extra:IsShown(), "Tooltips' Parts: not the three")
-	tips.page.Phases = Phases
-	tips.Paint()
-	Check(tips.pic.choose[1]:IsShown(), "Tooltips: the three again")
+	tips.OpenLine("parts")
+	Check(tips.page.view == "parts" and not tips.pic.bar:IsShown(), "Tooltips' Parts: no buttons")
+	tips.page.Go(nil)
+	Check(tips.pic.bar:IsShown() and tips.pic.choose[1]:IsShown(), "Tooltips: the three again")
 end
 print(("%s: %d pages, %d checks, %d fail"):format(client, pages, checks, fails))
 print(fails == 0 and "ALL PASS" or "FAIL")

@@ -384,7 +384,7 @@ function ns.ShowPicture(P, page)
 	bar:SetPoint("BOTTOM", 0, 5)
 	bar:SetFrameLevel(stage:GetFrameLevel() + 20)
 	bar.searchSkip = true
-	local now, choose, own, phases, extra = { 1, 1, 1 }, {}, {}, {}, nil
+	local now, choose, own, extra = { 1, 1, 1 }, {}, {}, nil
 	local function Pill(click)
 		local pill = CreateFrame("Button", nil, bar)
 		pill:SetHeight(28)
@@ -445,16 +445,6 @@ function ns.ShowPicture(P, page)
 	end
 	local laid, stepper = {}, nil
 	local function LayBar()
-		-- (page.Phases: a line of its own that has the picture show something else while it's open: { id, words } each.)
-		local other = page.Phases and page.Phases()
-		for i, each in ipairs(other or {}) do
-			if not phases[i] then
-				phases[i] = Pill(function(self) page.phase = self.id end)
-				phases[i].text = P.Text(phases[i], "GameFontHighlightSmall", "", "CENTER")
-			end
-			phases[i].id = each[1]
-			phases[i].text:SetText(each[2])
-		end
 		local open = P.OpenNow and P.OpenNow()
 		local event = open and open.event and not open.event.quiet and open.event or nil
 		-- (Its line closed: back to the moment before, the picture with it.)
@@ -470,12 +460,9 @@ function ns.ShowPicture(P, page)
 				extra.text:SetText(event and event.label or MOMENTS[extra.id][1])
 			end
 		end
-		for _, pill in ipairs(phases) do pill:SetShown(other ~= nil) end
-		for _, pill in ipairs(choose) do pill:SetShown(other == nil) end
-		for _, pill in ipairs(own) do pill:SetShown(other == nil) end
-		extra:SetShown(aside and other == nil)
+		extra:SetShown(aside)
 		local steps = page.steps
-		local stepping = steps ~= nil and other == nil and steps.Shown() or false
+		local stepping = steps ~= nil and steps.Shown() or false
 		if stepping and not stepper then -- (made the first time it's asked for)
 			stepper = Dotted(steps.words, function() steps.now = steps.now % #steps.words + 1 end)
 			P.pic.stepper = stepper
@@ -483,12 +470,10 @@ function ns.ShowPicture(P, page)
 		if stepper then stepper:SetShown(stepping) end
 		if steps and not stepping then steps.now = 1 end
 		for i = #laid, 1, -1 do laid[i] = nil end
-		for _, pill in ipairs(other and phases or choose) do laid[#laid + 1] = pill end
-		if not other then
-			if stepping then laid[#laid + 1] = stepper end
-			for _, pill in ipairs(own) do laid[#laid + 1] = pill end
-			if aside then laid[#laid + 1] = extra end
-		end
+		for _, pill in ipairs(choose) do laid[#laid + 1] = pill end
+		if stepping then laid[#laid + 1] = stepper end
+		for _, pill in ipairs(own) do laid[#laid + 1] = pill end
+		if aside then laid[#laid + 1] = extra end
 		local stand, x = Stand(), 0
 		for i, pill in ipairs(laid) do
 			local wide = pill.dots and #pill.dots * 8 or 0
@@ -502,7 +487,7 @@ function ns.ShowPicture(P, page)
 				end
 			else
 				wide = pill.text:GetStringWidth()
-				pill.lit = pill.id == (other and page.phase or not other and P.moment)
+				pill.lit = pill.id == P.moment
 				local c = pill.lit and 1 or 0.74
 				pill.text:SetTextColor(c, c, c)
 			end
@@ -577,7 +562,14 @@ function ns.ShowPicture(P, page)
 		end
 	end
 	function pic.Paint()
-		if page.demo then bar:Hide() else LayBar() end
+		-- (page.view: a view of the page's own, the picture its alone.)
+		if page.demo or page.view then
+			bar.away = not page.demo or nil
+			bar:Hide()
+		else
+			if bar.away then bar.away = nil bar:Show() end -- (only what a view hid: Cursor's stays hidden)
+			LayBar()
+		end
 		if picture:IsVisible() or not pic.painted then
 			pic.painted = true
 			for _, f in ipairs(stage.frames) do

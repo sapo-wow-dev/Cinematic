@@ -6,7 +6,8 @@
 --   page: { name, sections, rows, events, more, extra = fn(P, card), game = fn(P, card), picture = fn(stage), open }
 --   row: ns.ShowRow's, with fields = { ... } (Fields below), when = fn (its line there at all), switches = { its folded
 --   switches' ids }. event: ns.ShowRow's, with label, fields, works = a row of its own (Works in), quiet = true (no
---   moment in the picture), plain = true (no switch: a line with something in it).
+--   moment in the picture), plain = true (no switch: a line with something in it), go = fn (it leads to a view of the
+--   page's own, page.view, in place of opening).
 --
 -- Cost: nothing outside an open page. A page opened makes its lines (about 8 pieces each); what a line opens is made at
 -- its first opening, or all of it when a search asks (P.MakeAll). A click: every line read again for the picture's
@@ -979,6 +980,11 @@ function ns.ShowPage(kit, canvas, content, page)
 			end
 			if row.event and not row.event.quiet then P.SetMoment("event") elseif P.moment == "event" then P.SetMoment(P.lastMoment) end
 			if P.Opened then P.Opened(row) end
+			-- (A line that leads to a view of the page's own: Tooltips' Parts.)
+			if row.event and row.event.go then
+				row.list.open = nil
+				row.event.go()
+			end
 		end,
 		paint = function() P.Paint() end,
 	}

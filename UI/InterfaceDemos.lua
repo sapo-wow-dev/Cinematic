@@ -341,7 +341,7 @@ local function TooltipSteps(page)
 	if after <= 0 then return steps end
 	for i, step in ipairs(steps) do
 		if next(step.rows) then
-			step.phase, step.name = "First", L["On first hover"]
+			step.phase, step.name = "First", L["Right away"]
 			table.insert(steps, i + 1, { moment = step.moment, rows = step.rows, secs = STEP, phase = "Later",
 				name = L["After %d sec"]:format(math.max(1, after)) })
 			break

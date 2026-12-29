@@ -1138,6 +1138,16 @@ local function CardRows(page, entry, P, before)
 					P.Open(row, true)
 					Flush(panel, SETTLE)
 					Look(page, name .. row.label, entry)
+					-- (A line that led to a view of the page's: its other views, then back.)
+					local own = P.page
+					if own and own.view and own.Go then
+						for _, view in ipairs(own.views or {}) do
+							own.Go(view)
+							Flush(panel, SETTLE)
+							Look(page, name .. row.label .. " > " .. view, entry)
+						end
+						own.Go(nil)
+					end
 					P.Open(row, false)
 				end
 			end

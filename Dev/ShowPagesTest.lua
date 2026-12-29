@@ -34,6 +34,8 @@
 --              picked, there and back changes nothing; a When choice clicked moves its own button and picks no target
 --   20 nearplate  your one act: target a red mob. Its real nameplate in CineMode and the picture say the same: kept by the
 --              nearby line with Target on Never, gone with both off (the control), up by its kind's line (offline: headstargetmatrix.lua)
+--   21 tipparts  Tooltips' Parts, a view of its own (2026-12-29; offline: tooltippartsmatrix.lua): its rows, its title's
+--              wait, the picture playing the wait, a pick, a row of several; what making it and pointing cost
 -- Into CinematicDB.showPagesTestLog. Dev copy only.
 local _, ns = ...
 local Steps, S = ns.TestSteps, ns.ShowRow
@@ -1276,6 +1278,134 @@ ns.TestKit.Define({
 			for i, npc in ipairs(list) do r:Log(("NPC %d: model %s"):format(npc, Steps.Show(strip[i]:GetModelFileID()))) end
 			r:Shot("who could stand there: friends 376 to 4138, then animals", { behind = strip })
 			strip:Hide()
+		end },
+		{ key = "tipparts", title = "Tooltips: its Parts, each asked once", handsOff = true, seconds = 25, run = function(r)
+			Steps.Need(r, "outOfFight", { ask = "Leave the fight first", handsOff = true })
+			for _, key in ipairs({ "handleTooltips", "mouseover" }) do r:Set(key, true) end
+			r:Set("tooltipFullAfter", 2)
+			r:Set("tooltipNoWaitQuest", false)
+			for _, part in ipairs(ns.TOOLTIP_PARTS) do
+				for _, when in ipairs({ "First", "Later" }) do
+					local key = "tooltipShow" .. part .. when
+					r:Set(key, ns.DEFAULTS[key])
+				end
+			end
+			ns.OpenOptions("Tooltips")
+			r:Sleep(1)
+			local P = ns.showPages.Tooltips
+			local page = P.page
+			if not r:Verdict(ns.PageOnScreen("Tooltips") and P.On(), "the page is on screen, on") then return end
+			local before = Settings()
+			local start = debugprofilestop()
+			P.OpenLine("parts")
+			local first = debugprofilestop() - start
+			page.Go(nil)
+			start = debugprofilestop()
+			P.OpenLine("parts")
+			r:Verdict(first < 100, ("made and opened in %.1f ms, opened again in %.1f ms"):format(first, debugprofilestop() - start))
+			r:Sleep(0.6)
+			r:Shot("Parts, as it opens", { behind = SettingsPanel })
+			r:Sleep(1)
+			local function Lines(f)
+				local n = 0
+				for _, spot in ipairs(f.spots) do if spot:IsShown() then n = n + 1 end end
+				return n
+			end
+			local function Look(view)
+				local bad, last = {}, nil
+				for _, bar in ipairs(page.bars) do
+					local row = bar:GetParent()
+					if row:IsVisible() then
+						if row.text:GetRight() > bar:GetLeft() - 4 then bad[#bad + 1] = tostring(row.text:GetText()) .. " runs into its picks" end
+						for _, button in ipairs(bar.buttons) do
+							if button.words:GetStringWidth() > button:GetWidth() - 4 then bad[#bad + 1] = tostring(button.words:GetText()) .. " wider than its pick" end
+						end
+						last = row
+					end
+				end
+				r:Verdict(last ~= nil and #bad == 0, view .. ": every row holds its words" .. (#bad > 0 and ": " .. table.concat(bad, " / ") or ""))
+				return last
+			end
+			Look("Parts")
+			local range = ns.ScrollRange(P.canvas.scroll) or 0
+			r:Verdict(range < 1, ("all ten rows with no scrolling: %.1f to scroll"):format(range))
+			local head = page.head
+			local over = r:Overlaps(head, P.content)
+			r:Verdict(#over == 0 and head.wait:GetLeft() > head.power:GetRight() and head.secs.title:GetRight() <= head:GetRight() + 1,
+				"the title: name, switch, wait in one line, over: " .. (#over == 0 and "nothing" or table.concat(over, "; ")))
+			r:Verdict(not P.pic.bar:IsShown(), "no buttons under the picture")
+			-- The picture plays the wait.
+			local gnoll = P.pic.stage.frames[3]
+			-- (Your mouse at rest on a row has the picture try that row: left first, run qfa61.)
+			for _, bar in ipairs(page.bars) do bar:GetParent():GetScript("OnLeave")(bar:GetParent()) end
+			local rest = Lines(gnoll)
+			gnoll:GetScript("OnEnter")(gnoll)
+			r:Sleep(1)
+			r:Verdict(rest == 1 and Lines(gnoll) == 1, "pointed at for 1 sec: its name alone")
+			r:Sleep(1.6)
+			r:Verdict(Lines(gnoll) == 7, "after 2 sec: all of it, lines: " .. Lines(gnoll))
+			r:Shot("The gnoll pointed at for 2 sec", { behind = SettingsPanel })
+			r:Sleep(1)
+			gnoll:GetScript("OnLeave")(gnoll)
+			r:Verdict(Lines(gnoll) == 1, "left: its name alone")
+			-- Pointing at a row: its lines marked, and what it costs.
+			local level, health
+			for _, bar in ipairs(page.bars) do
+				if #bar.parts == 3 and bar.parts[1] == "LevelPlayer" then level = bar end
+				if bar.parts[1] == "Health" then health = bar end
+			end
+			local row = level:GetParent()
+			local Enter, Gone = row:GetScript("OnEnter"), row:GetScript("OnLeave")
+			local kb = collectgarbage("count")
+			start = debugprofilestop()
+			for _ = 1, 50 do Enter(row) Gone(row) end
+			local ms = (debugprofilestop() - start) / 100
+			r:Verdict(ms < 2, ("pointing at a row: %.2f ms, %.1f KB"):format(ms, (collectgarbage("count") - kb) / 100))
+			Enter(row)
+			r:Sleep(0.3)
+			r:Shot("Level pointed at: its lines marked", { behind = SettingsPanel })
+			r:Sleep(1)
+			Gone(row)
+			local moved = Diff(before, Settings(), "", {})
+			r:Verdict(#moved == 0, "looking wrote: " .. (#moved == 0 and "nothing" or table.concat(moved, ", ")))
+			-- Picks.
+			health.buttons[1]:Click()
+			r:Verdict(ns.db.tooltipShowHealthFirst == true and ns.db.tooltipShowHealthLater == true and health.picked == "now" and Lines(gnoll) == 2,
+				"Health bar, Right away: saved, lit, in the picture")
+			row:Click()
+			r:Sleep(0.3)
+			r:Verdict(page.view == "level", "Level's name leads to its three")
+			Look("Level")
+			for _, bar in ipairs(page.bars) do
+				if #bar.parts == 1 and bar.parts[1] == "LevelEnemy" then bar.buttons[3]:Click() end
+			end
+			r:Verdict(not ns.db.tooltipShowLevelEnemyFirst and not ns.db.tooltipShowLevelEnemyLater and ns.db.tooltipShowLevelLater, "Enemies, Never: theirs alone")
+			r:Shot("Level's own rows", { behind = SettingsPanel })
+			r:Sleep(1)
+			head.back:Click()
+			-- (One a player had only at first: said, not lost.)
+			ns.db.tooltipShowHealthLater = false
+			P.kit.Refresh()
+			r:Verdict(level.word:IsVisible() and health.word:IsVisible() and health.picked == nil, "Level says Mixed, Health bar says Only at first")
+			page.Go("quests")
+			r:Verdict(not head.secs:IsVisible() and not head.secs.title:IsVisible(), "Quests: no wait in its title")
+			Look("Quests")
+			r:Shot("Quests' own rows", { behind = SettingsPanel })
+			r:Sleep(1)
+			page.Go("parts")
+			head.power:Click()
+			r:Verdict(ns.db.tooltipFullAfter == 0 and Lines(gnoll) == 7 and not head.secs:IsVisible(), "switched off: every part, no wait")
+			r:Verdict(not health.buttons[1]:IsEnabled() and health:GetAlpha() < 0.6, "switched off: the picks dimmed, no click taken")
+			r:Sleep(0.3)
+			r:Shot("Parts off", { behind = SettingsPanel })
+			r:Sleep(1)
+			head.power:Click()
+			r:Sleep(0.3)
+			r:Shot("On again: Mixed and Only at first", { behind = SettingsPanel })
+			r:Sleep(1)
+			head.back:Click()
+			r:Verdict(page.view == nil and P.lineOf.parts:IsVisible() and P.pic.bar:IsShown(), "back: the page, its buttons there")
+			ns.TestKit.CloseSettings()
 		end },
 		{ key = "nearline", title = "Nameplates & Names: enemies within a distance", handsOff = true, seconds = 20,
 			proven = "showpages run 21 (qd966, Forever): no line at Any, there at 20 yd, back again; a click picks no target", run = function(r)

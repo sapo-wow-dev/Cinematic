@@ -40,8 +40,10 @@ Code: UI/ShowRow.lua, ShowKit.lua, ShowPicture.lua, ShowScenes.lua, ShowPages.lu
 | Q33 | "Enemies, any distance" moved to Enemy players and Hostile NPCs on Always: does anyone see something else? | both | NO: nameplates and the game's own names the same in every place and mix; a rule, When ticks or a Target line that hides them keeps the line | nearbymovematrix.lua, offline |
 | Q34 | In game: the nearby line gone at Any, "Enemies within 20 yd" once picked with nothing over it, there and back changes nothing; In combat clicked picks no target? | forever | YES, all of it | run 21, qd966 |
 | Q35 | In game, CineMode: a red mob targeted with Target on Never keeps its nameplate by the nearby line, loses it with both off, has it by its kind's; the picture says the same each time? | forever | YES: nameplate at 1, 0 (its name alone), 1; the picture the same | run 21, qd966 |
+| Q36 | Tooltips' Parts as a view of its own (2026-12-29, Tools/tooltip-parts-mock.src.html): ten rows with no scrolling, words whole, the picture playing the wait, a pick, several in a row, Only at first kept; what it costs? | forever | YES offline on both (tooltippartsmatrix.lua; Menu Lab, both clients and six languages) | YES in game on Forever; retail not run in game: runs 22, 23 |
 
 ## Plan tree
+Q36 no -> scrolling: PART_H down; a word cut: Picks' room; over 100 ms to make: its four groups made as each is opened.
 Q28 no, the range still hidden -> the slider leaves its children out too (it worked in run 18). The bar hidden -> read which handler gave it that
 from the log's lines. A page with nothing to scroll to -> its notch isn't judged, the log says so.
 Q26 yes -> the arrow left out of the page's bounds, and the page's own handler for any other secret. Q26 no -> another part of the page:
@@ -74,6 +76,8 @@ Q3 no -> the line named in the log: its body's height or its cell's spot, from t
 | 19 | 2026-12-27 | showpages wheel (q35e9, Forever) | Q28: 11 pass, 1 fail, 0 errors; the shot opened: both arrows in place. The fail was the test's: no limit of Personal Resources was on, so no arrow there | nothing to rerun: that line is only logged now; retail not run in game |
 | 20 | 2026-12-27 | showpages wheel (qc48a, Forever, a shaman) | Q29: 12 pass, 0 fail, 0 errors; the shot opened | nothing; retail not run in game |
 | 21 | 2026-12-29 | showpages nearline nearplate (qd966, Forever, a druid in Feralas) | Q34, Q35: 15 pass, 0 fail, 0 errors; all 6 shots opened | nothing; retail not run in game |
+| 22 | 2026-12-29 | showpages tipparts (q2fca, Forever) | Q36: 19 pass, 1 fail, 0 errors; all 7 shots opened, as the mock. Made in 38.8 ms, opened again in 9.2 ms, pointing at a row 0.79 ms. The fail is real: 7 px to scroll | Fixed since: rows 30 high; the shot of Parts off showed picks still lit (the page's refresh turns every control on), and "After 1 sec" for 2: run 23 |
+| 23 | 2026-12-29 | showpages tipparts (qfa61, Forever) | Q36: 19 pass, 2 fail, 0 errors; 0 px to scroll, Parts off dims and takes no click; all 7 shots opened. The 2 fails are the test's: the real mouse rested on the Background and border row, so the picture tried that row (its outline is in the shots); both passed in run 22 | nothing to rerun: the test leaves every row first; retail not run in game |
 
 ## Reevaluation before run 4
 (Run 4 of the session "Distance preview option", run 12 here.)
