@@ -4303,8 +4303,9 @@ do
 		-- (Made on the first ask: the words and lists are all there by then.)
 		tickTests = {
 			{ ns.IsCombatShowOn, ns.RULE_WORDS.combat }, { ns.IsQuietShowOn, ns.RULE_WORDS.nocombat },
-			{ ns.IsCamShowOn, ns.RULE_WORDS.camera }, { ns.IsEnemyShowOn, ns.RULE_WORDS.enemy },
-			{ ns.IsFriendlyShowOn, ns.RULE_WORDS.friendly },
+			-- (true: out of fights only, the target ticks.)
+			{ ns.IsCamShowOn, ns.RULE_WORDS.camera }, { ns.IsEnemyShowOn, ns.RULE_WORDS.enemy, true },
+			{ ns.IsFriendlyShowOn, ns.RULE_WORDS.friendly, true },
 		}
 		for _, place in ipairs(ns.PLACE_SHOW) do
 			local field = ns.RULE_WORDS[place.list == "bgShow" and "bg" or place.list == "worldShow" and "world"
@@ -4357,7 +4358,7 @@ do
 		local facts = ns.RuleFacts(fight, fight)
 		if test then return test(facts) and true or false end
 		for _, each in ipairs(tickTests or TickTests()) do
-			if each[2] and facts[each[2]] and each[1](key) then return true end
+			if each[2] and facts[each[2]] and not (each[3] and facts.combat) and each[1](key) then return true end
 		end
 		return false
 	end
@@ -5804,7 +5805,7 @@ end
 ns.RULE_WORDS = {
 	always = "always", ["true"] = "always", never = "never", ["false"] = "never",
 	combat = "combat", fighting = "combat", calm = "calm", nocombat = "nocombat", camera = "camera", cam = "camera",
-	-- (Out of fights only, as the ticks have them: see SetTargetWords.)
+	-- (Your target, in fights and out: see SetTargetWords.)
 	enemy = "enemy", friendly = "friendly", target = "target",
 	-- (Your target by what it is, as Effects' TargetRow has it.)
 	targetdead = "targetdead", deadtarget = "targetdead", -- (your target dead: you looting, say)
@@ -6485,6 +6486,16 @@ do
 	-- own (names, plates, marks) give theirs by ns.TICKS_RULE (key pattern ->
 	-- function(key)).
 	ns.TICKS_RULE = {}
+	-- Ticked words as a rule's text. The Enemy and Friend targeted ticks count out of fights only and the words
+	-- don't, so it's written out; not beside combat, which is true in every fight anyway. ns.ReadGridRule reads both back.
+	function ns.TicksText(words)
+		local fights, out = false, {}
+		for _, word in ipairs(words) do fights = fights or word == "combat" end
+		for i, word in ipairs(words) do
+			out[i] = not fights and (word == "enemy" or word == "friendly") and "(" .. word .. " and not combat)" or word
+		end
+		return table.concat(out, " or ")
+	end
 	local PLACE_WORD = { bgShow = "bg", worldShow = "world", cityShow = "city", groupShow = "group",
 		instanceShow = "instance" }
 	function ns.RowTicksRule(key)
@@ -6503,7 +6514,7 @@ do
 		for _, place in ipairs(ns.PLACE_SHOW) do
 			Add(PLACE_WORD[place.list] and ns.IsPlaceShowOn(place.list, key), PLACE_WORD[place.list])
 		end
-		return #words > 0 and table.concat(words, " or ") or "never"
+		return #words > 0 and ns.TicksText(words) or "never"
 	end
 
 	-- The grids' Roles column is gone (2026-11-02): a row it kept hidden while
@@ -7979,24 +7990,15 @@ do
 	end
 	-- (target, enemy and friendly as worked out, before SetTargetWords.)
 	local anyTarget, enemyTarget = false, false -- (enemyTarget nil: the game won't say)
-	-- target, enemy and friendly mean what the grids' Enemy targeted and
-	-- Friend targeted ticks do: only out of a real fight (the Calm Timer
-	-- after one counts as out), as the In combat tick takes over in one. So a
-	-- row's ticks read the same once it's a rule (the Edit box, the old Roles
-	-- column's rules). At a fight's edge (the Cards page's and the combat
-	-- sounds' rows) they count either way. Your target in a fight: the kind
-	-- words (hostilenpc, enemyplayer...).
-	-- (fight: in a real fight now, as ns.RuleFacts read it a moment before:
-	-- asked again here, ~190 times a second each walking a city street, replay
-	-- bench 2026-12-06.)
-	local function SetTargetWords(fight)
-		if ns.perfOld and ns.perfOld.fightRead then
-			fight = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
-		end
-		local counts = ns.combatEdge ~= nil or not fight
-		facts.target = counts and anyTarget
-		facts.enemy = counts and enemyTarget == true
-		facts.friendly = counts and anyTarget and enemyTarget == false
+	-- target, enemy and friendly: your target, in fights and out (2026-12-29,
+	-- the user; out of fights only since 2026-11-04, as the ticks). The grids'
+	-- Enemy targeted and Friend targeted ticks still count out of fights only:
+	-- what reads a tick asks "not combat" with it, and as a rule they say so
+	-- (ns.TicksText). Rules from before: Migrations.lua's ns.TargetWordsForImport.
+	local function SetTargetWords()
+		facts.target = anyTarget
+		facts.enemy = enemyTarget == true
+		facts.friendly = anyTarget and enemyTarget == false
 		-- The stamp of the facts as handed out now (ns.factsStamp: not in facts,
 		-- whose fields are walked for changes): the last full working out, and
 		-- the words each call sets. ns.RuleShows keeps each row's answer till
@@ -8052,7 +8054,7 @@ do
 			end
 			-- (The mouse words: the unit under the mouse, checked once a frame.)
 			if ns.HoverWords(facts, now) then ns.factsGen = ns.factsGen + 1 end
-			SetTargetWords(fight)
+			SetTargetWords()
 			return facts
 		end
 		factsAt, factsFight = now, fight
@@ -8084,7 +8086,7 @@ do
 		facts.nocombat = not facts.combat and not facts.calm
 		anyTarget = hasTarget and true or false
 		if not hasTarget or dead then enemyTarget = false else enemyTarget = enemy end
-		SetTargetWords(fight)
+		SetTargetWords()
 		-- Your target by what it is: yourself, else as Effects' TargetRow has it (Effects.lua: players and NPCs, enemy, neutral or friendly; the dead friendly).
 		local targetSelf = selfStandIn or hasTarget and ns.Flag(UnitIsUnit("target", "player")) and true or false
 		local row = hasTarget and not targetSelf and ns.TargetNameRow and ns.TargetNameRow("target")
@@ -8234,7 +8236,7 @@ do
 		end
 		if changed then
 			ns.factsGen = ns.factsGen + 1
-			SetTargetWords(fight)
+			SetTargetWords()
 		end
 		tickTables.factsAll, tickTables.factsUsed = wasAll, wasUsed
 		return facts
@@ -8295,13 +8297,14 @@ end
 -- editor's "Right now" and dots: the nameplates', names', plate parts' (<kind>When)
 -- and Heal Vision's in a fight only while really in one (ns.RuleFactsNow); the
 -- rest (frames, ns.RowOnNow) with the Calm Timer as combat: the fight still.
-function ns.RuleFactsFor(key)
+function ns.RuleFightAlone(key)
 	-- (A Mouseover group's row too: "combat" the fight alone, as its old "Only
 	-- out of combat" was, ns.HoverGroupWorks.)
-	if type(key) == "string" and (key:find("^plate:") or key:find("^name:") or key == "healVision"
-		or key == ns.HEAL_VISION_PLATE_ROW or key:find("When$") or key:find("^hover:")) then
-		return ns.RuleFactsNow()
-	end
+	return type(key) == "string" and (key:find("^plate:") or key:find("^name:") or key == "healVision"
+		or key == ns.HEAL_VISION_PLATE_ROW or key:find("When$") or key:find("^hover:")) and true or false
+end
+function ns.RuleFactsFor(key)
+	if ns.RuleFightAlone(key) then return ns.RuleFactsNow() end
 	local fight = InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))
 	return ns.RuleFacts(fight or ns.InCalm(), fight and true or false)
 end

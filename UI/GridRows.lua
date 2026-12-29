@@ -152,7 +152,7 @@ end
 -- A row's ticks as a rule: the ticked words joined by OR, always first
 -- with Always on (the rest kept, for when it's off again); never with none.
 function ns.GridRule(always, words)
-	local text = table.concat(words, " or ")
+	local text = ns.TicksText(words)
 	if always then return text ~= "" and "always or " .. text or "always" end
 	return text ~= "" and text or "never"
 end
@@ -160,8 +160,16 @@ end
 -- A rule read back into a row: words joined by OR, each one of the grid's
 -- (grid: field -> true; target is enemy and friendly both), brackets
 -- allowed. Gives always, and the fields ticked (field -> true); or nil and why not.
-function ns.ReadGridRule(text, grid)
+-- (The target ticks count out of fights only: "(enemy and not combat)", as ns.TicksText writes them. A bare enemy
+-- counts in fights too, so it's a tick only beside combat or always, which cover those.)
+local TARGET_WORDS = { enemy = true, friendly = true, target = true }
+local QUIET_TARGET = "%(%s*(%a+)%s+[Aa][Nn][Dd]%s+[Nn][Oo][Tt]%s+[Cc][Oo][Mm][Bb][Aa][Tt]%s*%)"
+function ns.ReadGridRule(whole, grid)
 	local always, ticked, n = false, {}, 0
+	local bare
+	local text = whole:gsub(QUIET_TARGET, function(word)
+		return TARGET_WORDS[word:lower()] and " " .. word .. "_quiet " or nil
+	end)
 	local i = 1
 	while i <= #text do
 		local c = text:sub(i, i)
@@ -182,7 +190,9 @@ function ns.ReadGridRule(text, grid)
 			local isOr = lower == "or" or lower:find("^|+$") ~= nil
 			if (n % 2 == 1) == isOr then return nil, L["it isn't finished"] end
 			if not isOr then
-				local field = ns.RULE_WORDS[lower]
+				local quiet = lower:match("^(%a+)_quiet$")
+				local field = ns.RULE_WORDS[quiet or lower]
+				if TARGET_WORDS[field] and not quiet then bare = token end
 				if not field then
 					return nil, (L["\"%s\" isn't a word it knows"]):format(token)
 				elseif field == "always" then
@@ -190,7 +200,7 @@ function ns.ReadGridRule(text, grid)
 				elseif field == "target" and grid.enemy and grid.friendly then
 					ticked.enemy, ticked.friendly = true, true
 				elseif field ~= "never" then
-					if not grid[field] then return nil, (L["\"%s\" isn't in the dropdowns"]):format(token) end
+					if not grid[field] then return nil, (L["\"%s\" isn't in the dropdowns"]):format(quiet or token) end
 					ticked[field] = true
 				end
 			end
@@ -199,8 +209,11 @@ function ns.ReadGridRule(text, grid)
 	if n == 0 then return false, ticked end -- (blank: nothing ticked, so never)
 	if n % 2 == 0 then return nil, L["it isn't finished"] end
 	-- (Brackets matched, or the rules can't read it either.)
-	local _, err = ns.CompileRule(text)
+	local _, err = ns.CompileRule(whole)
 	if err then return nil, err end
+	if bare and not (always or ticked.combat) then
+		return nil, (L["\"%s\" counts in fights too, the dropdowns' doesn't"]):format(bare)
+	end
 	return always, ticked
 end
 

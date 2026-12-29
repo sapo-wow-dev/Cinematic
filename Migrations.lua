@@ -11149,6 +11149,134 @@ STEPS[#STEPS + 1] = function()
 	ns.db.buffEndingListsV1 = true
 end
 
+-- Rules' enemy, friendly and target count in fights too since 2026-12-29 (the user); before, out of real fights only, the
+-- Calm Timer after one counting as out. So a rule from before says it: "(enemy and not combat)" where combat is the fight
+-- alone (alone; ns.RuleFightAlone), "(enemy and (calm or not combat))" where it's the Calm Timer too. Left as it is where
+-- a fight settles the answer anyway: joined by and with "not combat", nocombat or calm, or by or with combat, there or
+-- round its brackets. enemy[secs:n]: counted from the fight's end in the Calm Timer too, as it was.
+-- Every place a rule is kept, but the fight cards' and combat sounds': read at a fight's edge, where they always counted.
+-- The live settings, saved profiles, reset points, backups and older shared codes (a camera trigger's: Camera/Shots.lua).
+-- Tools/offline/targetwords.lua. Cost: once ever.
+local TARGET_WORD = { enemy = true, friendly = true, target = true }
+local EDGE_CARD = { ["card:combatIn"] = true, ["card:combatPvp"] = true, ["card:combatOut"] = true, ["card:boss"] = true }
+local JOINS = { ["and"] = "and", ["&"] = "and", ["&&"] = "and", ["or"] = "or", ["|"] = "or", ["||"] = "or", ["not"] = "not", ["!"] = "not" }
+function ns.TargetWordsKept(text, alone)
+	if type(text) ~= "string" then return text end
+	-- The words: { what, from, to, held }, what a join, a bracket, or a word's field ("" for a value word).
+	local list, i, named = {}, 1, false
+	while i <= #text do
+		local from = text:find("%S", i)
+		if not from then break end
+		local each = text:match("^[()]", from) or text:match("^[&|]+", from) or text:match("^!", from)
+		if each then
+			i = from + #each
+			list[#list + 1] = { JOINS[each] or each, from, i - 1 }
+		else
+			each = text:match("^[%w_]+", from)
+			if not each then return text end -- (doesn't read: its ticks decide)
+			i = from + #each
+			local tail, held = text:match('^:"[^"]*"', i) or text:match("^:[%w_,%.%-']*", i), nil
+			if not tail then
+				tail = text:match("^%b[]", i)
+				held = tail
+			end
+			each = each:lower()
+			local what = JOINS[each] or (tail and not held) and "" or ns.RULE_WORDS[each] or ""
+			i = i + #(tail or "")
+			list[#list + 1] = { what, from, i - 1, held }
+			named = named or TARGET_WORD[what] or false
+		end
+	end
+	if not named then return text end
+	-- Whether a fight settles the brackets' level at place k (a word's, or a bracket's) or one round it.
+	local function Settled(k)
+		local first, last = k, k
+		while first and last do
+			local open, close
+			for _, step in ipairs({ -1, 1 }) do
+				local depth, at, sameAnd = 0, (step == 1 and last or first) + step, true
+				while list[at] do
+					local what = list[at][1]
+					if what == (step == 1 and "(" or ")") then depth = depth + 1
+					elseif what == (step == 1 and ")" or "(") then
+						if depth == 0 then
+							if step == -1 then open = at else close = at end
+							break
+						end
+						depth = depth - 1
+					elseif depth == 0 then
+						local before = list[at - 1] and list[at - 1][1]
+						if what == "or" then sameAnd = false
+						elseif list[at][4] then -- (held: it lags the fight)
+						elseif sameAnd and (what == "nocombat" and before ~= "not" or what == "calm" and before ~= "not"
+							or what == "combat" and before == "not" and (not list[at - 2] or list[at - 2][1] ~= "not")) then
+							return true
+						elseif what == "combat" and (before == nil or before == "or" or before == "(") then
+							local after = list[at + 1] and list[at + 1][1]
+							if after == nil or after == "or" or after == ")" then return true end
+						end
+					end
+					at = at + step
+				end
+			end
+			first, last = open, close
+		end
+		return false
+	end
+	local quiet = alone and "not combat" or "(calm or not combat)"
+	local out, last = {}, 1
+	for k, each in ipairs(list) do
+		-- (One it wrote itself is left: a store seen twice.)
+		if TARGET_WORD[each[1]] and (each[4] or not Settled(k)) and not text:find("^ and %(calm%[?[^%]()]*%]? or no[^()]*%)%)", each[3] + 1) then
+			local word = text:sub(each[2], each[3])
+			out[#out + 1] = text:sub(last, each[2] - 1)
+			out[#out + 1] = "(" .. word .. " and " .. (each[4] and "(calm" .. each[4] .. " or nocombat)" or quiet) .. ")"
+			last = each[3] + 1
+		end
+	end
+	return table.concat(out) .. text:sub(last)
+end
+function ns.TargetWordsForImport(store)
+	if type(store) ~= "table" then return end
+	local Kept = ns.TargetWordsKept
+	local function Rules(rules)
+		for key, text in pairs(type(rules) == "table" and rules or {}) do
+			if not EDGE_CARD[key] then rules[key] = Kept(text, ns.RuleFightAlone(key)) end
+		end
+	end
+	Rules(store.frameRules)
+	-- (What a line was before Never or its switch: "frameRules|<row>" -> its rule.)
+	for _, was in pairs(type(store.rowWas) == "table" and store.rowWas or {}) do
+		for path, text in pairs(type(was) == "table" and was or {}) do
+			local key = type(path) == "string" and path:match("^frameRules|(.+)$")
+			if key and not EDGE_CARD[key] then was[path] = Kept(text, ns.RuleFightAlone(key)) end
+		end
+	end
+	for key, text in pairs(type(store.cameraRows) == "table" and store.cameraRows or {}) do
+		if type(key) == "string" and key:find("%.cond$") then store.cameraRows[key] = Kept(text, true) end
+	end
+	for _, group in pairs(type(store.cooldownPlaceGroups) == "table" and store.cooldownPlaceGroups or {}) do
+		if type(group) == "table" then group.cql = Kept(group.cql, true) end
+	end
+	for key, text in pairs(store) do
+		if type(text) == "string" and type(key) == "string" and (key == "cardTimeSounds" or key:find("^cardSounds_")) then
+			local chunks = {}
+			for chunk in text:gmatch("[^;]+") do
+				local edge, rule, sounds = chunk:match("^(%a+)#([^#]*)#(.*)$")
+				chunks[#chunks + 1] = edge and edge .. "#" .. Kept(rule, true) .. "#" .. sounds or chunk
+			end
+			store[key] = table.concat(chunks, ";")
+		end
+	end
+	-- (The other input's kept copy: mouse or gamepad.)
+	for _, side in pairs(type(store.padStash) == "table" and store.padStash or {}) do ns.TargetWordsForImport(side) end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.targetWordsV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(ns.db, function(store) ns.TargetWordsForImport(store) end) end
+	ns.db.targetWordsV1 = true
+end
+
 -- Runs them all, each on its own: an error is logged and reported (the
 -- addon's error net, Diagnostics.lua), and the steps after it still run.
 -- (A new step that reads Visions code, ns.CARD_STYLES and the like: only

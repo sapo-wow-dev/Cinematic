@@ -758,7 +758,7 @@ local function NameKeptHere(key, inCombat)
 		return fightKept
 	end
 	-- (Its Target dropdown, out of fights: an enemy targeted, or anything else.)
-	if ns.db["nameTargetEnemy" .. key] and facts.enemy or ns.db["nameTargetFriendly" .. key] and facts.friendly then
+	if not facts.combat and (ns.db["nameTargetEnemy" .. key] and facts.enemy or ns.db["nameTargetFriendly" .. key] and facts.friendly) then
 		return true
 	end
 	local place = ns.PlateSuffix()
@@ -1709,9 +1709,9 @@ local function KeptHere(kind)
 	if ns.db[key] or ns.db["plateAlways" .. kind] or (ns.db["plateGroup" .. kind] and ns.InGroup()) then
 		return true
 	end
-	-- (Its Target dropdown: an enemy targeted, or anything else.)
+	-- (Its Target dropdown, out of fights: an enemy targeted, or anything else.)
 	local facts = ns.RuleFactsNow()
-	return (ns.db["plateTargetEnemy" .. kind] and facts.enemy or ns.db["plateTargetFriendly" .. kind] and facts.friendly)
+	return not facts.combat and (ns.db["plateTargetEnemy" .. kind] and facts.enemy or ns.db["plateTargetFriendly" .. kind] and facts.friendly)
 		and true or false
 end
 
@@ -5046,7 +5046,7 @@ function ns.PlateItemsWhy(only)
 				words[#words + 1] = L[placeSuffix and placeLabels[placeSuffix] or "Open world"]
 			end
 			local facts = ns.RuleFactsNow()
-			if (ns.db["plateTargetEnemy" .. row] and facts.enemy) or (ns.db["plateTargetFriendly" .. row] and facts.friendly) then
+			if not facts.combat and (ns.db["plateTargetEnemy" .. row] and facts.enemy or ns.db["plateTargetFriendly" .. row] and facts.friendly) then
 				words[#words + 1] = L["Target"]
 			end
 		end

@@ -400,6 +400,8 @@ function ns.ExportCameraTrigger(id)
 		shot = shot and ShotData(shot) or nil,
 		-- (Its conditions' npc means a targeted NPC: ReadCameraShare.)
 		npcWord = "target",
+		-- (Their enemy, friendly and target count in fights too, since 2026-12-29.)
+		targetWord = "fights",
 	})
 end
 function ns.ExportShot(id)
@@ -444,6 +446,8 @@ function ns.ReadCameraShare(text)
 				if def and data.npcWord == nil and ns.NpcWordToInteracting then
 					def.cond = ns.NpcWordToInteracting(def.cond)
 				end
+				-- (And one from before enemy, friendly and target counted in fights.)
+				if def and data.targetWord == nil then def.cond = ns.TargetWordsKept(def.cond, true) end
 			end
 		end
 		if #triggers == 0 then

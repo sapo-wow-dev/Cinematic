@@ -3979,7 +3979,9 @@ local function WhenFits(kind, facts)
 		return true
 	end
 	for _, word in ipairs(ns.MARK_WHEN_WORDS) do
-		if WhenStyle(kind, word[2]) and facts[ns.RULE_WORDS[word[1]]] then return true end
+		-- (Enemy and Friend targeted: out of fights only, as every row's ticks.)
+		if WhenStyle(kind, word[2]) and facts[ns.RULE_WORDS[word[1]]]
+			and not (facts.combat and (word[1] == "enemy" or word[1] == "friendly")) then return true end
 	end
 	return false
 end
@@ -3991,7 +3993,7 @@ ns.TICKS_RULE["When$"] = function(key)
 	for _, word in ipairs(ns.MARK_WHEN_WORDS) do
 		if WhenStyle(kind, word[2]) then words[#words + 1] = word[1] end
 	end
-	return #words > 0 and table.concat(words, " or ") or "never"
+	return #words > 0 and ns.TicksText(words) or "never"
 end
 -- (Gives whether any row's changed.)
 local function UpdateWhen()
