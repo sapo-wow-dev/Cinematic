@@ -14735,7 +14735,9 @@ do
 	-- locals are at Lua's cap.)
 	local barIcons, lineCross, wanted, shownIn = {}, {}, {}, {
 		hidden = setmetatable({}, { __mode = "k" }), wasHidden = setmetatable({}, { __mode = "k" }),
-		hooked = setmetatable({}, { __mode = "k" }), barOf = setmetatable({}, { __mode = "k" }) }
+		hooked = setmetatable({}, { __mode = "k" }), barOf = setmetatable({}, { __mode = "k" }),
+		laidIn = setmetatable({}, { __mode = "k" }), laidAs = setmetatable({}, { __mode = "k" }),
+		laidId = setmetatable({}, { __mode = "k" }), laidAt = {}, laidCount = {}, laidRun = {}, runs = 0, skipped = 0 }
 	local putting = false -- (our own SetPoint: not the game's place)
 
 	local function Movable(icon)
@@ -14752,6 +14754,10 @@ do
 			return false
 		end
 		local slot = slotOf[icon] or {}
+		-- (Another place than before: its bar is placed anew, shownIn.SameAsLaid.)
+		if slot[4] ~= x or slot[5] ~= y or slot[1] ~= point or slot[2] ~= relativeTo or slot[3] ~= relativePoint then
+			shownIn.laidIn[icon] = nil
+		end
 		slot[1], slot[2], slot[3], slot[4], slot[5] = point, relativeTo, relativePoint, x, y
 		slotOf[icon] = slot
 		return true
@@ -14940,13 +14946,81 @@ do
 	-- passes, 0.4 to 1.3 ms each. /perf 2026-12-17.)
 	local hooked, relaying = {}, false
 	local laidOut = {} -- [bar name] = its hook function, made once
+	-- (Once a frame while nothing changed, /perf 2026-12-29: the game lays each bar out again for every frame shown
+	-- in its bottom stack, several rounds in a pull's frame, 0.3-0.5 ms a bar each time. The icons are already back
+	-- where they showed (GameSetPoint), so a bar with the same icons, each as the pass this frame had it, is left.
+	-- ns.perfOld.barRelaid: placed each time, as before. Fix card Tools/audits/2026-12-29-bar-placed-once.md.)
+	-- How an icon stands for its bar's places: its place in the bar, hidden, faded, on its way somewhere.
+	function shownIn.StandsAs(icon)
+		local place = icon.layoutIndex
+		if Secret(place) or type(place) ~= "number" then place = 0 end
+		return place * 8 + (Hidden(icon) and 4 or 0) + (readyTargets[icon] == 0 and 2 or 0) + (goal[icon] and 1 or 0)
+	end
+	-- (The game's own list of the bar's icons only: one without it is placed each time.)
+	function shownIn.PoolOf(name)
+		local viewer = _G[name]
+		local pool = type(viewer) == "table" and viewer.itemFramePool
+		return type(pool) == "table" and type(pool.GetNextActive) == "function" and pool or nil
+	end
+	function shownIn.EditOpen()
+		local editMode = _G.EditModeManagerFrame
+		return editMode and editMode.IsEditModeActive and ns.Flag(editMode:IsEditModeActive()) or false
+	end
+	function shownIn.NoteLaid(name)
+		local pool = shownIn.PoolOf(name)
+		shownIn.laidAt[name] = nil
+		if not pool or shownIn.EditOpen() then return end
+		shownIn.runs = shownIn.runs + 1
+		local run, count = shownIn.runs, 0
+		local icon = pool:GetNextActive(nil)
+		while icon ~= nil do
+			local id = icon.cooldownID
+			shownIn.laidIn[icon], shownIn.laidAs[icon], shownIn.laidId[icon] = run, shownIn.StandsAs(icon), not Secret(id) and id or nil
+			count = count + 1
+			icon = pool:GetNextActive(icon)
+		end
+		shownIn.laidAt[name], shownIn.laidCount[name], shownIn.laidRun[name] = GetTime(), count, run
+	end
+	-- (Why a bar was placed again, counted by reason: the tests' log, and a recording's counts. A number, no garbage.)
+	shownIn.whyPlaced = {}
+	function shownIn.Placed(why)
+		shownIn.whyPlaced[why] = (shownIn.whyPlaced[why] or 0) + 1
+		if ns.profiling then ns.ProfileCount(why) end
+		return false
+	end
+	function shownIn.SameAsLaid(name)
+		if ns.perfOld and ns.perfOld.barRelaid then return false end
+		if shownIn.laidAt[name] ~= GetTime() then return shownIn.Placed("cooldown bar placed: first this frame") end
+		if shownIn.EditOpen() then return shownIn.Placed("cooldown bar placed: Edit Mode") end
+		local pool = shownIn.PoolOf(name)
+		if not pool then return false end
+		local run, count = shownIn.laidRun[name], 0
+		local icon = pool:GetNextActive(nil)
+		while icon ~= nil do
+			local id = icon.cooldownID
+			if shownIn.laidIn[icon] ~= run then return shownIn.Placed("cooldown bar placed: an icon new or moved") end
+			if shownIn.laidAs[icon] ~= shownIn.StandsAs(icon) then
+				return shownIn.Placed("cooldown bar placed: an icon shown, hidden or faded")
+			end
+			if not Secret(id) and shownIn.laidId[icon] ~= id then return shownIn.Placed("cooldown bar placed: an icon's spell") end
+			count = count + 1
+			icon = pool:GetNextActive(icon)
+		end
+		if count ~= shownIn.laidCount[name] then return shownIn.Placed("cooldown bar placed: an icon gone") end
+		shownIn.skipped = shownIn.skipped + 1
+		if ns.profiling then ns.ProfileCount("cooldown bar left as it was") end
+		return true
+	end
+	-- (Dev: bars placed by their Layout hook and left as they were, since the load.)
+	function ns.CooldownLaidCounts() return shownIn.runs, shownIn.skipped, shownIn.whyPlaced end
 	local function LaidOutFn(name)
 		local fn = laidOut[name]
 		if not fn then
 			fn = ns.Profiled("Cooldown bar laid out (hook)", function()
-				if relaying then return end
+				if relaying or shownIn.SameAsLaid(name) then return end
 				relaying = true
 				ns.CenterCooldownIcons(name)
+				shownIn.NoteLaid(name)
 				relaying = false
 			end)
 			laidOut[name] = fn

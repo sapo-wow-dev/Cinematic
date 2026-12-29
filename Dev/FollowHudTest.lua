@@ -314,6 +314,18 @@ local function EntryOf(frame)
 end
 -- What every step starts from: out of a fight (waited for: run q1ffb was started in
 -- one and quit at once), kept once, the Shoulder Cam on, the Follow HUD off.
+-- (Why the cooldown bars were placed again since `from`, a copy of the counts then: one line.)
+local function WhyPlaced(r, from)
+	local _, _, now = ns.CooldownLaidCounts()
+	local out = {}
+	for why, n in pairs(now or {}) do
+		local more = n - (from[why] or 0)
+		if more > 0 then out[#out + 1] = ("%s %d"):format(why:gsub("^cooldown bar placed: ", ""), more) end
+	end
+	table.sort(out)
+	r:Log("  bars placed again, why: " .. (#out > 0 and table.concat(out, "; ") or "never"))
+end
+
 local function Begin(r)
 	if InCombatLockdown() then
 		r:WaitFor("You're in a fight. It starts by itself once that's over.", { handsOff = true,
@@ -947,6 +959,190 @@ ns.TestKit.Define({
 			end
 			r:Verdict(awake, "our loop awake, as in a fight: no frame drawn off its place")
 			r:Verdict(asleep, "our loop asleep: no frame drawn off its place")
+			Follow(false)
+		end },
+		-- (/perf 2026-12-29: a pull's frame lays the stack out many times, and each was a whole look and a whole placing
+		-- of every cooldown bar. Eight rounds in one frame, old and new, in one session.)
+		{ key = "rounds", title = "the stack laid out eight times in a frame, old and new", handsOff = true,
+			gameOnly = "the game's own stack and Cooldown Manager laid out for real: the stand-ins have neither", run = function(r)
+			Begin(r)
+			local stack = _G.BottomManagedFrameContainer
+			local inner = stack and stack.BottomManagedLayoutContainer
+			if not (stack and stack.Layout and inner and inner.Layout) then return r:Skip("no stack of the game's on this client") end
+			if not (ns.ShoulderLaidCounts and ns.CooldownLaidCounts) then return r:Fail("the new code isn't loaded: /reload first") end
+			-- (Close the gaps on for every bar, the bars' other choices as they are.)
+			local defaults = Copy(ns.db.cooldownGroupDefaults or {})
+			for _, group in pairs(ns.COOLDOWN_CENTER_BARS) do
+				defaults[group] = defaults[group] or {}
+				defaults[group].center = true
+			end
+			r:Set("cooldownGroupDefaults", defaults)
+			Follow(true)
+			SetCine(true)
+			ns.ApplyShoulderCam()
+			ns.CenterCooldownIcons()
+			r:Sleep(2)
+			Slid(r)
+			State(r, "standing still")
+			local function Places()
+				local out = {}
+				for _, name in ipairs(HUD) do
+					local box = _G[name] and _G[name]:IsVisible() and Box(_G[name])
+					if box then out[#out + 1] = ("%s %.1f,%.1f"):format(name, box[1], box[2]) end
+				end
+				ns.EachCooldownIcon(function(icon, _, bar)
+					local ok, _, _, _, x, y = pcall(icon.GetPoint, icon, 1)
+					x, y = ok and ns.TestSteps.Num(x), ok and ns.TestSteps.Num(y)
+					if x and y then out[#out + 1] = ("%s %.1f,%.1f"):format(bar, x, y) end
+				end)
+				table.sort(out)
+				return table.concat(out, "; "), #out
+			end
+			local places, slept, counted = {}, {}, {}
+			local function Measure(flag)
+				return function(half)
+					local key, total, bursts = flag .. " " .. half, 0, 8
+					slept[key] = 0
+					local w0, a0 = ns.ShoulderLaidCounts()
+					local p0, s0, why = ns.CooldownLaidCounts()
+					why = Copy(why)
+					for _ = 1, bursts do
+						for _ = 1, 25 do
+							if ns.ShoulderDriveState().asleep then break end
+							r:Sleep(0.1)
+						end
+						if ns.ShoulderDriveState().asleep then slept[key] = slept[key] + 1 end
+						local from = debugprofilestop()
+						for _ = 1, 8 do
+							stack:Layout()
+							inner:Layout()
+						end
+						total = total + debugprofilestop() - from
+						places[key] = Places()
+						r:Sleep(0.2)
+					end
+					local w1, a1 = ns.ShoulderLaidCounts()
+					local p1, s1 = ns.CooldownLaidCounts()
+					counted[key] = { w1 - w0, a1 - a0, p1 - p0, s1 - s0 }
+					r:Log(("  %s: %.0f us a burst, asleep %d of %d; whole looks %d, put back %d; bars placed %d, left %d"):format(key,
+						1000 * total / bursts, slept[key], bursts, w1 - w0, a1 - a0, p1 - p0, s1 - s0))
+					WhyPlaced(r, why)
+					return 1000 * total / bursts
+				end
+			end
+			local _, seen = Places()
+			r:Verdict(seen > 0, ("%d followed frames and cooldown icons to compare"):format(seen))
+			for _, flag in ipairs({ "stackLooks", "barRelaid" }) do
+				ns.TestSteps.AB(r, { flag = flag, measure = Measure(flag),
+					what = (flag == "stackLooks" and "Shoulder Cam" or "Close the gaps") .. ": eight rounds cost less (microseconds)" })
+				local off, on = places[flag .. " off"], places[flag .. " on"]
+				r:Verdict(off == on, flag .. ": every frame and icon in the same place, old and new")
+				if off ~= on then r:Log("  old " .. tostring(off)) r:Log("  new " .. tostring(on)) end
+			end
+			local looks, bars = counted["stackLooks on"], counted["barRelaid on"]
+			r:Verdict(slept["stackLooks on"] >= 6 and looks[2] > looks[1], "most looks were put-backs")
+			r:Verdict(bars[4] > bars[3], "most bars were left as they were")
+			Follow(false)
+		end },
+		-- (Run qd905, 2026-12-29: as something joined the stack, two cooldown bars were drawn one frame on the game's
+		-- place, 152.8 across. Only the new code was tried: is it ours of 2026-12-29, or as before? One cast each way.)
+		{ key = "joins", title = "a cast bar joins the stack: no frame drawn off its place, old and new", run = function(r)
+			Begin(r)
+			if not ns.ShoulderLaidCounts then return r:Fail("the new code isn't loaded: /reload first") end
+			Follow(true)
+			SetCine(true)
+			ns.ApplyShoulderCam()
+			r:Sleep(2)
+			Slid(r)
+			State(r, "standing still")
+			local slide = math.abs((select(4, ns.ShoulderFollowDebug())) or 0)
+			local hadTable = ns.perfOld
+			local function Way(title, old)
+				ns.perfOld = Copy(hadTable or {})
+				ns.perfOld.stackLooks = old or nil
+				r:Sleep(1)
+				local home, off, frames, watching, lines = {}, 0, 0, true, 0
+				for _, name in ipairs(HUD) do
+					local box = name ~= "PlayerCastingBarFrame" and _G[name] and _G[name]:IsVisible() and Box(_G[name])
+					if box then home[name] = (box[1] + box[3]) / 2 end
+				end
+				-- (As drawn: read in a timer, before any OnUpdate of the next frame, as dips does.)
+				local function Look()
+					if not watching then return end
+					frames = frames + 1
+					local bad = false
+					for name, x in pairs(home) do
+						local box = _G[name]:IsVisible() and Box(_G[name])
+						local by = box and (box[1] + box[3]) / 2 - x or 0
+						if math.abs(by) > slide / 2 then
+							bad = true
+							if lines < 12 then
+								lines = lines + 1
+								r:Log(("    %s, frame %d: %s off by %.1f, casting %s, our loop asleep %s"):format(title, frames, name, by,
+									tostring(UnitCastingInfo("player") ~= nil), tostring(ns.ShoulderDriveState().asleep)))
+							end
+						end
+					end
+					if bad then off = off + 1 end
+					C_Timer.After(0, Look)
+				end
+				C_Timer.After(0, Look)
+				local w0, a0 = ns.ShoulderLaidCounts()
+				local cast = r:WaitFor("CAST ONE SPELL WITH A CAST TIME, standing still (" .. title .. ")",
+					{ events = { "UNIT_SPELLCAST_START" }, filter = function(_, unit) return unit == "player" end })
+				r:Sleep(4)
+				watching = false
+				ns.perfOld = hadTable
+				local w1, a1 = ns.ShoulderLaidCounts()
+				local seen = 0
+				for _ in pairs(home) do seen = seen + 1 end
+				r:Log(("  %s: %d frames drawn, %d followed frames watched, off their place in %d; whole looks %d, put back %d"):format(title,
+					frames, seen, off, w1 - w0, a1 - a0))
+				return cast ~= false and seen > 0 and frames > 60, off
+			end
+			local okOld, old = Way("the old way, 1 of 2", true)
+			local okNew, new = Way("the new way, 2 of 2", false)
+			r:Verdict(okOld and okNew and slide > 20, "both casts were watched, the frames slid over")
+			r:Verdict(new <= old, ("the new way flickers no more than the old (%d and %d frames)"):format(new, old))
+			r:Verdict(new == 0, "no followed frame drawn off its place as the cast bar comes and goes")
+			Follow(false)
+		end },
+		{ key = "pull", title = "one real pull: how often the stack is laid out in its frames", run = function(r)
+			Begin(r)
+			if not (ns.ShoulderLaidCounts and ns.CooldownLaidCounts) then return r:Fail("the new code isn't loaded: /reload first") end
+			Follow(true)
+			SetCine(true)
+			ns.ApplyShoulderCam()
+			r:Sleep(1)
+			local most, longest, started, watching = { 0, 0, 0, 0 }, 0, nil, true
+			local last = { 0, 0, 0, 0 }
+			last[1], last[2] = ns.ShoulderLaidCounts()
+			last[3], last[4] = ns.CooldownLaidCounts()
+			local from = Copy(last)
+			local whyFrom = Copy((select(3, ns.CooldownLaidCounts())))
+			local lastAt = debugprofilestop()
+			local function Look()
+				if not watching then return end
+				local at = debugprofilestop()
+				if InCombatLockdown() and not started then started = GetTime() end
+				local a, b = ns.ShoulderLaidCounts()
+				local c, d = ns.CooldownLaidCounts()
+				most[1], most[2] = math.max(most[1], a - last[1]), math.max(most[2], b - last[2])
+				most[3], most[4] = math.max(most[3], c - last[3]), math.max(most[4], d - last[4])
+				last[1], last[2], last[3], last[4] = a, b, c, d
+				if started and GetTime() - started < 0.3 then longest = math.max(longest, at - lastAt) end
+				lastAt = at
+				C_Timer.After(0, Look)
+			end
+			C_Timer.After(0, Look)
+			r:WaitFor("Pull one mob, CineMode on", { check = function() return InCombatLockdown() end })
+			r:Sleep(3)
+			watching = false
+			r:Log(("a pull: whole looks %d, put back %d; bars placed %d, left %d"):format(last[1] - from[1], last[2] - from[2],
+				last[3] - from[3], last[4] - from[4]))
+			WhyPlaced(r, whyFrom)
+			r:Log(("  the most in one frame: %d, %d; %d, %d; the pull's longest frame %.1f ms"):format(most[1], most[2], most[3], most[4], longest))
+			r:Verdict(last[2] - from[2] + last[4] - from[4] > 0, "repeated layouts were met and not worked out again")
 			Follow(false)
 		end },
 	},

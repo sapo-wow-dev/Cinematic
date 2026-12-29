@@ -848,3 +848,12 @@ Less than expected: the whole of us was only 0.44 ms there. Name fades not timed
 - A player's diff taken as written (Dylan.diff, 2026-12-23): the 20-30 Hz throttle on the tick, putting the tick to sleep, a deferred quest refresh and a combat restore. Measured, not guessed: a CineMode switch costs about 1.6 s of CPU once (fade work), a pull about 1.4 s over a 20 s fight, no quest-icon function in the top 25 of a deep run. The costs were the every-frame own-alpha loop and the rescan walks.
 
 - Comparing a before and after across recordings (2026-12-23): runs 8 and 9 had 14 and 2 addons loaded, so "355 to 22 ms" was a smaller UI as much as the gate. Take a before/after in one session with one switch (Steps.AB in Dev/TestSteps.lua) and the analyzer warns when the addon sets differ.
+
+2026-12-29 /perf (forever-1798548152, normal, CineMode, fights, 86 fps, 0.763 ms a frame): the frame a pull starts in. All five pulls
+in the worst frames: ours 25-55 ms, the game's 6.5-14.9 (why they differ is not known). The game lays its bottom stack
+out twice for each frame shown in it (ManagedFrameSystem.lua UpdateFrame), each layout laying the Cooldown Manager bars out too:
+568 Shoulder Cam looks (0.38 ms) and 852 bar placings (0.29 ms) in 120 s, 2 to 3 exactly, bunched in those frames. Two fixes, built:
+1. Shoulder Cam: one whole look a frame, then put-backs (ns.perfOld.stackLooks). Offline stack-rounds: 8 looks -> 1. Card 2026-12-29-stack-one-look.md.
+2. Close the gaps: a bar left while nothing changed that frame (ns.perfOld.barRelaid). Offline cdmlayouthook: 6 placings -> 1. Card 2026-12-29-bar-placed-once.md.
+Expected: over half of a pull frame by our timers, ~0.04 ms a frame on average. Measured, run qd905 (one session, at rest, 8 rounds in one frame, the game's own layout included): Shoulder Cam 44.5 -> 37.5 ms (16%), Close the gaps 49.2 -> 46.7 ms (5%). Most of what is left is not split up yet.
+Left: the update tick in that frame (3-10 ms, ~50 small parts); the enemy name settings (2.4 ms on the first pull, must land before lockdown).

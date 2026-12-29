@@ -271,6 +271,12 @@ local function Cell(c)
 end
 
 local Matrix = dofile("Tools/offline/matrix.lua")
+-- (Matrix names after the client, commas between: those alone, seconds instead of minutes; the plain checks run always.)
+local only = arg and arg[2]
+if only then
+	local run = Matrix.Run
+	Matrix = setmetatable({ Run = function(spec) if ("," .. only .. ","):find("," .. spec.name .. ",", 1, true) then return run(spec) end end }, { __index = Matrix })
+end
 Matrix.Run({
 	name = "shoulder-drive",
 	fixed = { client = client },
@@ -658,4 +664,123 @@ Matrix.Run({
 		{ "editmode=yes", "slid 0, off it 0 of 10; asleep 0" }, -- (it doesn't sleep there)
 	},
 })
+-- The stack laid out many times in one frame, as at a pull (/perf 2026-12-29, fix card
+-- Tools/audits/2026-12-29-stack-one-look.md): two frames in it, the loop asleep, eight layouts, one thing changed
+-- before the fifth. Each cell: both frames' places as that frame and the two after are drawn, then settled.
+-- Then how many whole looks it took (new code only).
+local swing
+local roundsLaid = {}
+local stackY, stackMore = 100, 0
+local function Stacked(name)
+	local f = {}
+	for key, value in pairs(cast) do f[key] = value end
+	f.name, f.n, f.pts, f.up, f.locked = name, 0, {}, true, false
+	f.ClearAllPoints, f.SetPoint = ns.castPlain.ClearAllPoints, ns.castPlain.SetPoint
+	function f.IsShown(self) return self.up end
+	function f.IsVisible(self) return self.up end
+	function f.IsProtected(self) return self.locked end
+	rawset(_G, name, f)
+	return f
+end
+local ROUND_CHANGES = {
+	nothing = function() end,
+	shown = function() swing.up = true end, -- (a swing timer coming up)
+	hidden = function() swing.up = false swing:ClearAllPoints() end,
+	moved = function() stackMore = 30 end, -- (the game stacks them higher)
+	stack = function() stackY = 140 end, -- (the stack itself moved)
+	zoom = function() zoom = 12 end, -- (with no wake)
+	unticked = function() end, -- (the swing timer unticked before: the game still moves it)
+	self = function() target = "self" wow.Fire("PLAYER_TARGET_CHANGED") end,
+	locked = function() swing.locked = true InCombatLockdown = function() return true end end, -- luacheck: ignore 121 122
+}
+Matrix.Run({
+	name = "stack-rounds",
+	fixed = { client = client },
+	dims = { { "change", { "nothing", "shown", "hidden", "moved", "stack", "zoom", "self", "locked", "unticked" } } },
+	cell = function(c)
+		local plain, lockdown = cast, InCombatLockdown
+		stackY, stackMore = 100, 0
+		local stack = { name = "BottomManagedFrameContainer" }
+		function stack.GetPoint() return "BOTTOM", UIParent, "BOTTOM", 0, stackY end
+		function stack.GetHeight() return swing.up and 60 or 30 end
+		function stack.Layout()
+			cast:ClearAllPoints()
+			cast:SetPoint("CENTER", UIParent, "CENTER", 0, -200 + stackMore)
+			if swing.up then
+				swing:ClearAllPoints()
+				swing:SetPoint("CENTER", UIParent, "CENTER", 0, -240 + stackMore)
+			end
+		end
+		rawset(_G, "BottomManagedFrameContainer", stack)
+		cast, swing = Stacked("PlayerCastingBarFrame"), Stacked("SwingTimerMainHandFrame")
+		db.shoulderCamFollowSwing, db.shoulderCamFollowSwingAcross = true, 0
+		swing.up = true
+		Setup(true)
+		stack.Layout()
+		if c.change == "shown" then swing.up = false swing:ClearAllPoints() end
+		for _ = 1, 400 do Tick() end
+		if c.change == "unticked" then
+			db.shoulderCamFollowSwing = false
+			ns.ShoulderUpdateFollow()
+			for _ = 1, 400 do Tick() end
+			swing:SetPoint("CENTER", UIParent, "CENTER", 0, -240)
+			for _ = 1, 100 do Tick() end
+		end
+		for _ = 1, 90 do
+			if ns.ShoulderDriveState().asleep then break end
+			Tick()
+		end
+		local slept = ns.ShoulderDriveState().asleep
+		Tick()
+		local wholes, again = 0, 0
+		if ns.ShoulderLaidCounts then wholes, again = ns.ShoulderLaidCounts() end
+		for i = 1, 8 do
+			if i == 5 then ROUND_CHANGES[c.change]() end
+			stack:Layout()
+		end
+		if ns.ShoulderLaidCounts then
+			local w, a = ns.ShoulderLaidCounts()
+			roundsLaid[c.change] = { w - wholes, a - again }
+		end
+		local out = { slept and "asleep" or "awake" }
+		local function Look(label)
+			local function At(f) return f.n > 0 and ("%.0f,%.0f"):format(f.pts[1][4], f.pts[1][5]) or "none" end
+			out[#out + 1] = label .. ":" .. At(cast) .. "/" .. At(swing)
+		end
+		Look("0")
+		Tick() Look("1")
+		Tick() Look("2")
+		for _ = 1, 400 do Tick() end
+		Look("end")
+		InCombatLockdown = lockdown -- luacheck: ignore 121 122
+		cast = plain
+		rawset(_G, "PlayerCastingBarFrame", cast)
+		rawset(_G, "SwingTimerMainHandFrame", false)
+		rawset(_G, "BottomManagedFrameContainer", false)
+		return table.concat(out, " ")
+	end,
+	pins = {
+		{ "change=nothing", "asleep 0:-180,-200/-180,-240 1:-180,-200/-180,-240 2:-180,-200/-180,-240 end:-180,-200/-180,-240" },
+		{ "change=shown", "asleep 0:-180,-200/-180,-240 1:-180,-200/-180,-240 2:-180,-200/-180,-240 end:-180,-200/-180,-240" },
+		{ "change=hidden", "asleep 0:-180,-200/none 1:-180,-200/none 2:-180,-200/none end:-180,-200/none" },
+		{ "change=moved", "asleep 0:-180,-170/-180,-210 1:-180,-170/-180,-210 2:-180,-170/-180,-210 end:-180,-170/-180,-210" },
+		{ "change=stack", "asleep 0:-180,-200/-180,-240 1:-180,-200/-180,-240 2:-180,-200/-180,-240 end:-180,-200/-180,-240" },
+		{ "change=zoom", "asleep 0:-180,-200/-180,-240 1:-178,-200/-178,-240 2:-175,-200/-175,-240 end:-120,-200/-120,-240" },
+		-- (Yourself targeted: the glide home at its own pace, as in shoulder-drive. Till 2026-12-29 each layout of the
+		-- frame moved it on by a frame: -74, -59, -47.)
+		{ "change=self", "asleep 0:-144,-200/-144,-240 1:-115,-200/-115,-240 2:-92,-200/-92,-240 end:0,-200/0,-240" },
+		{ "change=locked", "asleep 0:-180,-200/0,-240 1:-180,-200/0,-240 2:-180,-200/0,-240 end:-180,-200/0,-240" },
+		{ "change=unticked", "asleep 0:-180,-200/0,-240 1:-180,-200/0,-240 2:-180,-200/0,-240 end:-180,-200/0,-240" },
+	},
+})
+if ns.ShoulderLaidCounts and (not only or only:find("stack-rounds", 1, true)) then
+	local function Laid(change, wholes)
+		local got = roundsLaid[change]
+		print(("%s stack-rounds %s: %d whole looks for 8 layouts, %d put back (at most %d)"):format(
+			got[1] >= 1 and got[1] <= wholes and "PASS" or "FAIL", change, got[1], got[2], wholes))
+	end
+	Laid("nothing", 1)
+	Laid("unticked", 1)
+	for _, change in ipairs({ "shown", "hidden", "moved", "stack", "zoom" }) do Laid(change, 2) end
+end
 rawset(_G, "BottomManagedFrameContainer", false)

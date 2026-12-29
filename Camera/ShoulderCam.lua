@@ -5585,11 +5585,69 @@ end)
 -- (The game's stack laid out: what it moved back over in the same frame, when that woke our loop from its
 -- sleep; awake, the loop comes after the layout by itself. The look their move asked for still comes, next
 -- frame. Cost: a check at each layout, a look at those that wake it, standing still.)
+-- (One whole look a frame, /perf 2026-12-29: the game lays the stack out twice for each frame shown in it, and
+-- does that several times in a pull's frame, each a look of 0.4-0.8 ms. The later ones only put each frame back
+-- by what's on it already (PutAgain), while nothing a look goes by has changed. ns.perfOld.stackLooks: as before.
+-- Fix card Tools/audits/2026-12-29-stack-one-look.md.)
+followRest.laid = { shown = setmetatable({}, { __mode = "k" }), at = -1, wholes = 0, again = 0 }
+-- The stack's own place and height: x, y, height; nil if one can't be read plainly.
+function followRest.StackAt()
+	local stack = _G.BottomManagedFrameContainer
+	if type(stack) ~= "table" or not stack.GetPoint or not stack.GetHeight then return 0, 0, 0 end
+	local _, _, _, x, y = stack:GetPoint(1)
+	local height = stack:GetHeight()
+	if issecretvalue and (issecretvalue(x) or issecretvalue(y) or issecretvalue(height)) then return nil end
+	return x or 0, y or 0, height or 0
+end
+-- After a whole look: what it went by, for the layouts after it in this frame.
+function followRest.NoteLaid(now)
+	local laid = followRest.laid
+	laid.at, laid.wholes = now, laid.wholes + 1
+	followRest.Note()
+	laid.x, laid.y, laid.height = followRest.StackAt()
+	for frame in pairs(laid.shown) do laid.shown[frame] = nil end
+	for frame in pairs(followed) do laid.shown[frame] = ns.Flag(frame:IsVisible()) and 1 or 0 end
+end
+-- The frames this layout moved, back by what the whole look put on them. False: something is not as that look
+-- had it (a frame come, gone or placed elsewhere, the stack moved, the camera, one not ours to move now).
+function followRest.PutAgain(now)
+	local laid = followRest.laid
+	if laid.at ~= now or not laid.x or next(followRest.unhooked) or followRest.unhookedChain or not followRest.Same() then
+		return false
+	end
+	local x, y, height = followRest.StackAt()
+	if x ~= laid.x or y ~= laid.y or height ~= laid.height then return false end
+	for frame in pairs(followed) do
+		if laid.shown[frame] ~= (ns.Flag(frame:IsVisible()) and 1 or 0) then return false end
+	end
+	for frame in pairs(followRest.dirty) do
+		local name = NameOf(frame)
+		-- (Only those followed now: one unticked since stays marked, as nothing looks at it again.)
+		if FOLLOWS[name] and _G[name] == frame then
+			local entry = followed[frame]
+			if not entry then return false end -- (one with no place till now, a first cast's bar)
+			if not StillAt(frame, entry.ours) and not (StillAt(frame, entry.points)
+				and Place(frame, entry, entry.shift, entry.lift)) then
+				return false
+			end
+		end
+	end
+	laid.again = laid.again + 1
+	return true
+end
 function followRest.AtOnce()
 	if not (drive.roused and drive.follow and followRest.moved) or followRest.placing or EditModeOpen() then return end
-	FollowStep(nil, drive.FRAME)
+	local old = ns.perfOld and ns.perfOld.stackLooks
+	local now = GetTime()
+	if old or not followRest.PutAgain(now) then
+		FollowStep(nil, drive.FRAME)
+		if not old then followRest.NoteLaid(now) end
+	end
 	followRest.moved = true
 end
+followRest.AtOnce = ns.Profiled("Shoulder Cam: stack laid out", followRest.AtOnce)
+-- (Dev: whole looks and put-backs since the load, for the tests.)
+function ns.ShoulderLaidCounts() return followRest.laid.wholes, followRest.laid.again end
 ns.ShoulderFollowStep = FollowStep -- (Dev/PerfTest.lua's step 9)
 -- (Dev: each followed frame as the follower keeps it, one line each: its first
 -- point, where it was found across (homeX), the shift and lift on it now, and

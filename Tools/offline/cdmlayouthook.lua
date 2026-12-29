@@ -193,5 +193,88 @@ do
 	Check("the Utility hook leaves the Essential icons where they are", same and sets == 0, sets)
 end
 
+-- The same bar laid out again and again in one frame, as at a pull (/perf 2026-12-29, fix card
+-- Tools/audits/2026-12-29-bar-placed-once.md): the game sets every icon on its own place and calls Layout, six
+-- times, one thing changed before the third. Placed each time (ns.perfOld.barRelaid) or once and then only on a
+-- change: every icon must be in the same place right after, a pass later and slid to rest.
+do
+	local ESS = "EssentialCooldownViewer"
+	local order -- (the game's places: list position -> icon)
+	local function GameLays(bars, wide)
+		order = bars[ESS]
+		for i, icon in ipairs(order) do
+			icon.layoutIndex = i
+			icon:SetPoint("TOPLEFT", viewers[ESS], "TOPLEFT", (i - 1) * (wide or 40), 0)
+		end
+		viewers[ESS]:Layout()
+	end
+	local CHANGES = {
+		nothing = function() end,
+		gone = function(bars) table.remove(bars[ESS], 3) end,
+		new = function(bars)
+			nextId = nextId + 1
+			db.cooldownAlwaysShow[nextId] = true
+			bars[ESS][5] = Placed(viewers[ESS], 5, nextId)
+		end,
+		swapped = function(bars) local l = bars[ESS] l[1], l[4] = l[4], l[1] end,
+		hidden = function(bars) bars[ESS][4]:Hide() end,
+		wider = function() return 50 end,
+		edit = function() _G.EditModeManagerFrame.open = true end,
+		reused = function(bars) bars[ESS][3].cooldownID = 77 end,
+	}
+	_G.EditModeManagerFrame = { IsEditModeActive = function(self) return self and self.open or false end }
+	local function Rounds(change, old)
+		local _, bars = Run("new")
+		if old then ns.perfOld = { barRelaid = true } end
+		now = now + 1
+		local out, wide = {}, nil
+		local function Look()
+			local row = {}
+			for i = 1, 5 do
+				local icon = bars[ESS][i]
+				if icon then local _, _, _, x = icon:GetPoint() row[#row + 1] = ("%.1f"):format(x) end
+			end
+			out[#out + 1] = table.concat(row, ",")
+		end
+		walks = {}
+		local runs, skipped = 0, 0
+		if ns.CooldownLaidCounts then runs, skipped = ns.CooldownLaidCounts() end
+		for i = 1, 6 do
+			if i == 3 then wide = CHANGES[change](bars) end
+			GameLays(bars, wide)
+			Look()
+		end
+		local r, s = 0, 0
+		if ns.CooldownLaidCounts then r, s = ns.CooldownLaidCounts() end
+		now = now + 0.1
+		ns.CenterCooldownIcons()
+		Look()
+		for _ = 1, 40 do pcall(ns.SlideCooldownIcons, 10) end
+		Look()
+		_G.EditModeManagerFrame.open = false
+		ns.perfOld = nil
+		return table.concat(out, " | "), r - runs, s - skipped
+	end
+	local names = {}
+	for name in pairs(CHANGES) do names[#names + 1] = name end
+	table.sort(names)
+	for _, change in ipairs(names) do
+		local was, _, oldSkips = Rounds(change, true)
+		local is, runs, skips = Rounds(change, false)
+		Check(("six layouts in a frame, %s: every icon as when placed each time"):format(change), was == is,
+			was ~= is and (is .. "   OLD " .. was) or is)
+		Check(("%s: placed %d times, left %d"):format(change, runs, skips), oldSkips == 0
+			and (change == "edit" or runs == (change == "nothing" and 1 or 2) and skips == 6 - runs))
+	end
+	-- (The next frame: placed again, whatever the last one had.)
+	local _, bars = Run("new")
+	now = now + 1
+	GameLays(bars)
+	now = now + 0.02
+	local runs = ns.CooldownLaidCounts()
+	GameLays(bars)
+	Check("a layout in the next frame places the bar again", ns.CooldownLaidCounts() == runs + 1)
+end
+
 _G.EditModeManagerFrame = editMode
 print(fails == 0 and "ALL PASS" or (fails .. " FAIL"))
