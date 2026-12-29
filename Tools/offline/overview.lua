@@ -288,6 +288,10 @@ do
 		end
 	end
 	Check(have >= 8, ("eyes: %d rows have one"):format(have))
+	local at = {}
+	for i, card in ipairs(lists["UI Manager"].cards) do at[card.entry.open] = i end
+	Check(client == "retail" and at["Self Text Style"] == nil or client ~= "retail" and at["Self Text Style"] == at["Combat Text Style"] + 1,
+		"Interface: Text on You right under Combat Text, none on retail", at["Self Text Style"])
 	-- (Interface's: every row, each its own page's, with the window all the way out.)
 	for _, card in ipairs(lists["UI Manager"].cards) do
 		local page = card.entry.open

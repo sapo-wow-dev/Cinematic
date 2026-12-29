@@ -3,7 +3,8 @@ Text on You as one page each, the way Nameplate Style, Name Style and the Unit F
 taken from names-one-page-mock.src.html. The texts, their looks and moves are written in the .src.html by hand from
 Style/CombatTextTexts.lua, CombatTextStyle.lua and SelfTextStyle.lua; this checks the names still match.
 The plate, the mob, the friend and you come from the author's own game screenshots (missing: drawn plain, said so).
-python -I Tools/combat-text-one-page-mock-build.py; with combat-text-no-tabs-mock after it, the page without its tabs."""
+python -I Tools/combat-text-one-page-mock-build.py; with combat-text-no-tabs-mock after it, the page without its tabs;
+with text-on-you-own-page-mock, Text on You as its own line in Interface."""
 import base64, io, json, pathlib, re, struct, sys
 from PIL import Image, ImageDraw, ImageFilter
 from fontTools import subset
@@ -21,6 +22,13 @@ def blp(name):
         w, h = struct.unpack("<II", data[12:20])
         start = struct.unpack("<I", data[20:24])[0]
         return Image.frombytes("RGBA", (w, h), data[start:start + w * h * 4], "raw", "BGRA")
+    if data[8] == 1 and data[9] == 1:  # (a palette with 1-bit alpha: Pillow drops it)
+        w, h = struct.unpack("<II", data[12:20])
+        at, pal = struct.unpack("<I", data[20:24])[0], data[148:1172]
+        bits = data[at + w * h:]
+        return Image.frombytes("RGBA", (w, h), b"".join(
+            bytes((pal[i * 4 + 2], pal[i * 4 + 1], pal[i * 4], 255 * (bits[n // 8] >> n % 8 & 1)))
+            for n, i in enumerate(data[at:at + w * h])))
     return Image.open(ART / (name + ".blp")).convert("RGBA")
 
 
@@ -107,8 +115,12 @@ if friend:
     img["friend"] = uri(friend)
 
 src = (TOOLS / (MOCK + ".src.html")).read_text(encoding="utf-8")
-for name in set(re.findall(r'"(Spell_\w+)"', src)):
+for name in set(re.findall(r'"((?:Spell|INV|Ability)_\w+)"', src)):
     img[name] = uri(blp("ICONS/" + name).resize((32, 32), Image.LANCZOS))
+for name in set(re.findall(r'"tex:(\w+)"', src)):  # (the addon's own pictures, and the game's pointer)
+    img["tex:" + name] = uri(Image.open(ROOT / "Textures" / (name + ".tga")).convert("RGBA").resize((44, 44), Image.LANCZOS))
+if '"cursor:Point"' in src:
+    img["cursor:Point"] = uri(blp("CURSOR/Point"))
 
 # The names in the page, still the addon's?
 texts = (ROOT / "Style/CombatTextTexts.lua").read_text(encoding="utf-8")

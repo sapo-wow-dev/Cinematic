@@ -1,4 +1,4 @@
--- Cinematic: Interface > Combat Text > Text on You, one page (the mock the user OK'd 2026-12-25,
+-- Cinematic: Interface > Text on You, one page (the mock the user OK'd 2026-12-25,
 -- Tools/combat-text-one-page-mock.src.html), WoW Forever only. You from behind on top, the game's text about you round
 -- you in your look; under it the look every kind shares and each kind, or the one thing you opened, with Back.
 -- The texts: Style/SelfTextStyle.lua; the quick looks and positions: Style/SelfTextPage.lua; the page's scaffold:
@@ -248,7 +248,7 @@ local function KindLine(id, dead)
 end
 local function Dead() return Value("selfTextBy") ~= "ours" end
 function V.home(_, page)
-	page.box = K.Box(page, HEAD, 10)
+	page.box = K.Box(page, 0, 10)
 	K.Title(page.box, 0, L["Look"])
 	K.Title(page.box, K.COL_X, L["Change it for"])
 	page.looks = P.Lines(K.Column(page.box, TITLE_H, 4 * PART_H, 0, K.COL_W), function()
@@ -268,7 +268,6 @@ function V.home(_, page)
 		return list
 	end)
 	function page.Refresh()
-		page.head:Set(L["Text on You"])
 		page.box:SetHeight(TITLE_H + math.max(page.looks.Refresh(), page.parts.Refresh()) + 2)
 	end
 end
@@ -526,7 +525,6 @@ local function Corners()
 end
 
 P = T.New({ page = "Self Text Style", title = "Text on You Style", name = "Text on You", key = "selfTextStyle", frame = "self",
-	back = "Combat Text Style",
 	intro = "Your floating combat text, drawn beside you, with its own look for each kind.",
 	switchTip = "Turns this page's text on or off.", tip = "Copies the game's own combat text; a game patch can change how it's made.",
 	views = V, stage = MakeStage, corners = Corners,
@@ -550,11 +548,7 @@ P = T.New({ page = "Self Text Style", title = "Text on You Style", name = "Text 
 	end,
 })
 ns.selfTextMenu = P
--- (Its card on Combat Text: the look in use, or who draws it if not us.)
-function P.Sum()
-	local by = Value("selfTextBy")
-	return by == "ours" and TextSum() or NameIn(Words(WHO), by)
-end
+ns.SELF_TEXT_MIX = MIX -- (its row's demo: UI/InterfaceDemos.lua)
 P.ROWS, P.V, P.Owns, P.TitleOf = ROWS, V, Owns, TitleOf
 ns.CreateSelfTextStylePanel = P.Create
 end) -- (ns.Module "style")

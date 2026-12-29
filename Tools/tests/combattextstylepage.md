@@ -45,3 +45,16 @@ Open: Q7 is everything above the same in the game, in real letters? Q8 how do th
 |-----|------|---------|----------|---------------------------------------|
 | 5 (Forever) | 2026-12-28 08:40 | `/cine debug combattextstylepage views stage models you card` (q59ba) | 42 pass, 78 fail, no errors, all 37 shots looked at. Q7: the box, its switch, there and back, the skull, both pages off: all work, nothing cut. Q8: the figures stand clear of the plates, no number cut at the top | One cause for every fail: both pages scrolled by 17. Their hidden title was put 19 over the page's top (ns.DropPageHeader lifts it beside the tabs, and none show), and the game's range counts that. Fixed: content.titleInside, the page 8 shorter. combattextpage's "no scroll bar" now counts what's over the top: 18 of 18 views fail on the old build. Run 6: views |
 | 6 (Forever) | 2026-12-28 09:02 | `/cine debug combattextstylepage views` (q19df) | 6 pass, no errors: 57 and 18 views, none scrolls, all shots looked at | Nothing. Retail not run in the game (offline only) |
+
+## Text on You out of Combat Text (2026-12-29, the user: "idk if text on you makes sense inside combat text")
+Mock: Tools/text-on-you-own-page-mock.src.html (OK'd). Text on You a row of Interface's own right under Combat Text (Forever), with its switch and a demo eye (its page's texts on the real screen); the box and "< Text on You" gone; Combat Text off, all of its page pale; the friend healed is your own side's (Elwyna, or Takoda for the Horde), not you. No saved setting changed.
+
+Known: SetCreature 376 and 3032 load on Forever, a moment late when the game hasn't met them (runs q602f, q37bf; UI/ShowHeads.lua, ns.AskForModel).
+
+Offline: combattextpage use1 (the friend, the page pale), use2, use3, pagebar, overview, interfacedemos, hubcards, hordepeople, styletabs, stylebacklinks; Menu Lab 0 new, touched pages in six languages 0 new.
+
+Open: Q9 the row, its page and Combat Text off, in real letters? Q10 do both sides' friends sit right on the stage (130 high, cut at the waist), a tauren too, clear of the plate? Run 7 (Forever): models row.
+
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| 7 (Forever) | 2026-12-29 18:31 | `/cine debug combattextstylepage models row` (qc196) | 14 pass, no errors, all 6 shots looked at. Q9: the row 36 under Combat Text, its switch its own, its page with no way back over it, Combat Text off all pale. Q10: Elwyna and Takoda load, whole, clear of the plate | The row's demo eye on the real screen, and retail: offline only |

@@ -971,7 +971,7 @@ end
 -- redirectCategory a line cost gamepad blocked lines, stylelinepad): its pages
 -- opening by code under the page's Style tab with their path, the Cinematic
 -- line lit, the path's Cinematic back to the tab's overview; Combat Text an
--- Interface > Info icon, Text on You its tab (Forever); the Cinematic page's
+-- Interface icon, Text on You one of its own (Forever); the Cinematic page's
 -- Theme button opening Themes.
 local function StyleLine(r)
 	if not (ns.OpenOptions and ns.TestLineCategory) then

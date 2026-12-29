@@ -1,4 +1,4 @@
--- The Combat Text icon's two one-page tabs (Style/CombatTextMenu.lua, Style/SelfTextMenu.lua), in the Menu Lab's window:
+-- Combat Text and Text on You, a page each (Style/CombatTextMenu.lua, Style/SelfTextMenu.lua), in the Menu Lab's window:
 -- every view opens clean and fits; every control changes a saved setting, shows it, and Undo puts all of it back; a
 -- choice pointed at saves nothing; own values' gold dots; what a click on the stage opens; Reset page.
 --   python -I Tools/offline/many.py --all "combattextpage forever views ct" "combattextpage forever use1 ct" ...
@@ -366,50 +366,33 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			ns.CombatTextSample = sample
 			Check(n == 0, "damage None: no damage in the fight", n)
 			db[by] = was
-			-- Text on You's box: its own switch, whichever way Combat Text's is; none on retail; the first view's alone.
+			-- Text on You is a row of Interface's own (2026-12-29): nothing of it here, and all of this page pale with it off.
 			P.Home()
-			local card, you = P.card, ns.selfTextMenu
-			Check((card ~= nil) == (client ~= "retail"), "Text on You's box: on Forever alone")
-			if card then
-				local function Line() return card.lines.now[1] end
-				for _, ct in ipairs({ true, false }) do
-					for _, self in ipairs({ true, false }) do
-						db.combatTextStyle, db.selfTextStyle = ct, self
-						ns.PaintPageSwitches()
-						P.Draw()
-						local spot = ("its box, Combat Text %s, Text on You %s"):format(ct and "on" or "off", self and "on" or "off")
-						Check(not ns.PageOffCardWanted(P.PAGE) and P.shield:IsShown() == not ct and card:IsVisible(), spot .. ": the page's own, no off card")
-						Check(card:GetEffectiveAlpha() > 0.9 and card:GetFrameLevel() > P.shield:GetFrameLevel() and not Line().item.dead, spot .. ": lit, over the shield")
-						Check(Line().item.on == self, spot .. ": its switch says so")
-						Line().item.set(not self)
-						Check(db.selfTextStyle == not self and db.combatTextStyle == ct, spot .. ": its switch flips its own alone")
-						Check(Line().item.on == not self, spot .. ": ...and shows it")
-					end
-				end
-				-- (A new player's: Enable Style never touched, both off. Its switch can be flipped, so it's lit.)
-				local style = db.styleGeneral
-				db.styleGeneral, db.combatTextStyle, db.selfTextStyle = ns.DEFAULTS.styleGeneral, false, false
-				ns.PaintPageSwitches()
+			for _, line in ipairs(LinesOf(P.root)) do Check(line.item.name ~= ns.L["Text on You"], "no Text on You on the page") end
+			db.combatTextStyle, db.selfTextStyle = false, true
+			ns.PaintPageSwitches()
+			P.Draw()
+			for _, line in ipairs(LinesOf(P.root)) do Check(line:GetEffectiveAlpha() < 0.5, "Combat Text off: every line pale", line.item.name) end
+			db.combatTextStyle = true
+			ns.PaintPageSwitches()
+			P.Draw()
+			-- The friend: your own side's, never you; wanted again each time (a pandaren picks a side with the page made).
+			local Horde, wanted = ns.HordeHere
+			local figure = P.friend.figure
+			figure.SetCreature = function(_, id) wanted = id end
+			figure.SetUnit = function() wanted = "you" end
+			for _, horde in ipairs({ false, true, false }) do
+				ns.HordeHere = function() return horde end
+				wanted = nil
+				figure:Hide()
 				P.Draw()
-				if card:IsVisible() then
-					Check(not Line().item.dead, "its box, a new player's settings: lit")
-					Line().item.set(true)
-					Check(db.selfTextStyle == true, "...its switch turns it on")
-				end
-				db.styleGeneral = style
-				db.combatTextStyle, db.selfTextStyle = true, true
-				db.selfTextBy = "none"
-				P.Draw()
-				Check(Line().sum:GetText() == ns.L["None"], "its box says who draws it, if not us", Line().sum:GetText())
-				db.selfTextBy = nil
-				Open("shown")
-				Check(not card:IsShown(), "its box: gone on an inner view")
-				P.Home()
-				Line():Click()
-				Flush(SettingsPanel, 0.6)
-				Check(ns.ShownOptionsPage() == you.PAGE and you.under:IsVisible(), "its box clicked: Text on You", ns.ShownOptionsPage())
-				Start()
+				P.Figures({ [figure] = true })
+				local id, name = horde and ns.SHOW_HORDE_FRIEND or ns.SHOW_FRIEND, horde and ns.SHOW_HORDE_FRIEND_NAME or ns.SHOW_FRIEND_NAME
+				local said = false
+				for _, region in ipairs({ P.friend.drawn:GetRegions() }) do if region.GetText and region:GetText() == name then said = true end end
+				Check(wanted == id and said, "the friend healed, " .. (horde and "Horde" or "Alliance"), tostring(wanted) .. " " .. tostring(said))
 			end
+			ns.HordeHere, figure.SetCreature, figure.SetUnit = Horde, nil, nil
 			-- No spell on the list: no number.
 			local spells = db.combatTextSpells
 			db.combatTextSpells = {}
@@ -462,16 +445,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 			Open("kinds")
 			Check(KindsOn() == "alert low combat reward other", "...Spell alerts first under More", KindsOn())
 			P.Home()
-			-- "< Text on You": back to Combat Text.
-			db.selfTextStyle = false
-			P.Draw()
-			Check(P.shield:IsShown() and Page().head:GetFrameLevel() > P.shield:GetFrameLevel(), "< Text on You: over the shield, the page off")
-			db.selfTextStyle = true
-			P.Draw()
-			Page().head.back:Click()
-			Flush(SettingsPanel, 0.3)
-			Check(ns.ShownOptionsPage() == "Combat Text Style", "< Text on You goes back to Combat Text", ns.ShownOptionsPage())
-			Start()
+			-- (A row of Interface's own since 2026-12-29: no "< Text on You" to Combat Text.)
+			Check(Page().head == nil, "no way back over its first view")
 			for _, group in ipairs(ns.SELF_TEXT_GROUPS) do for _, tick in ipairs(group.id ~= "power" and group.tick or {}) do off[tick] = true end end
 			P.Home()
 			Check(KindsOn() == "damage heal shield power", "most off in the game: only the four it makes", KindsOn())

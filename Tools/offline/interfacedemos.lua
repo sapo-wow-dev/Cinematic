@@ -115,7 +115,9 @@ for name, key in pairs(ns.INTERFACE_DEMOS) do
 	count = count + 1
 	Check(key:match("^ui%w+$"), name .. ": its key", key)
 	fade, here = false, {}
-	if REAL_ONLY[name] then
+	if name == "Self Text Style" then
+		Check(ns.ShowMeBlocked(key, true) == nil, name .. ": can play") -- (its texts, no card: at the end)
+	elseif REAL_ONLY[name] then
 		Check(ns.ShowMeBlocked(key, true) ~= nil, name .. ": says why it can't, no level fading your UI")
 		fade = true
 		Check(ns.ShowMeBlocked(key, true) ~= nil, name .. ": says why it can't, nothing on the screen")
@@ -261,6 +263,26 @@ if ns.ShowMeAvailable("combatText") and ns.ShowCombatTextDemo(true, true) then
 	ns.ShowCombatTextDemo(false)
 	Check(ns.ShowCombatTextDemo(true) and ns.CombatTextDemoState(), "Combat Text: plays, as the welcome window has it")
 	ns.ShowCombatTextDemo(false)
+end
+
+-- Text on You: each of its page's texts once, over your own screen, with its page off too.
+if ns.selfTextMenu then
+	for _, on in ipairs({ true, false }) do
+		db.selfTextStyle = on
+		local Sample, n, drawn = ns.SelfTextSample, 0, 0
+		ns.SelfTextSample = function(...)
+			n = n + 1
+			local text = Sample(...)
+			if text and text:IsVisible() then drawn = drawn + 1 end
+			return text
+		end
+		was = Snapshot()
+		Click("uiSelfText")
+		Run(12)
+		ns.SelfTextSample = Sample
+		Check(n == #ns.SELF_TEXT_MIX and drawn > 0, "Text on You, its page " .. (on and "on" or "off") .. ": all its texts", n .. " asked, " .. drawn .. " seen")
+		Check(ns.DemoPlaying() == nil and Changed(was) == nil, "...over by itself, no setting changed", Changed(was))
+	end
 end
 
 print(fails == 0 and "ALL PASS" or ("FAILED: " .. fails))

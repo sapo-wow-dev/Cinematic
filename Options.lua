@@ -5074,7 +5074,7 @@ do
 				-- (Range Hint: in Info 2026-11-25 till it became Range Vision, a Vision, 2026-12-02.)
 				["HUD:swingtimer"] = "Combat", Gamepad = "Combat",
 				-- (Combat Text: its own icon since 2026-12-11, out of the Style hub, the user.)
-				["Combat Text Style"] = "Combat",
+				["Combat Text Style"] = "Combat", ["Self Text Style"] = "Combat",
 				Nameplates = "Nameplates" },
 			colors = {
 			["Combat"] = { 0.35, 0.6, 0.9 }, Nameplates = { 0.85, 0.55, 0.25 }, Info = { 0.45, 0.75, 0.45 },
@@ -5133,12 +5133,11 @@ do
 			-- (look: the one look of its frame's page, no tabs over it. The top line's last step, by that word, after
 			-- its frame's page, the way back; the On/Off there is the look's own. lookTabs: two looks, On/Off on their tabs. 2026-12-26.)
 			-- (Combat Text: your damage and healing numbers over heads, an icon of its own in
-			-- Combat (the user, 2026-12-11: it has no other page). Text on You, yours beside
-			-- you, opened from its card there (no tabs since 2026-12-28; forget: the icon opens Combat Text):
-			-- WoW Forever only (SelfTextMenu.lua makes no page on retail).)
+			-- Combat (the user, 2026-12-11: it has no other page). Text on You, what happens to you: a row of
+			-- its own under it since 2026-12-29 (a box on Combat Text before, the user: "idk if text on you makes sense
+			-- inside combat text"), WoW Forever only (SelfTextMenu.lua makes no page on retail).)
 			{ "Combat Text Style", "Interface\\Icons\\Ability_Warrior_Riposte", label = "Combat Text" },
-			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You",
-				tabOf = "Combat Text Style", look = "Text on You", forget = true },
+			{ "Self Text Style", "Interface\\Icons\\Spell_Holy_PowerWordShield", label = "Text on You" },
 			-- (Nameplates' looks: one Style tab, their row under it. Smart (Nameplate Marks)
 			-- a second icon of Nameplate Style's canvas, tabOf Nameplates too.)
 			{ "Nameplate Style", "Interface\\Icons\\Ability_Marksmanship", label = "Nameplates", tabOf = "Nameplates", look = "Nameplate Style" },

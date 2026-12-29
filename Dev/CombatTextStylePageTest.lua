@@ -1,13 +1,13 @@
--- /cine debug combattextstylepage: Interface > Combat Text's two one-page tabs (Style/CombatTextMenu.lua,
+-- /cine debug combattextstylepage: Interface > Combat Text and Text on You, a page each (Style/CombatTextMenu.lua,
 -- Style/SelfTextMenu.lua) in the game. Offline (Tools/offline/combattextpage.lua) every control changes a setting and
 -- Undo puts it back; here what only the game shows: real letters, the models, the numbers over real plates' copies.
 --   1 views      every view of both opened: fits, names and controls apart (PASS/FAIL), shots of the main ones
 --   2 stage      the fight: numbers on the stage in ours, their look, the game's with the page off (PASS/FAIL), shots
---   3 models     your figure and the mob's loaded (PASS/FAIL); other mobs side by side, one shot, to pick from
+--   3 models     the friend's figure (each side's) and the mob's loaded, neither you (PASS/FAIL, shots)
 --   4 pointed    a choice pointed at shows on the stage and saves nothing; a number clicked opens its text (PASS/FAIL)
 --   5 you        Text on You: each quick look, each place, crits staying (PASS/FAIL, a shot each); Play on screen
 --   6 controls   one control of each kind used on every view, then Undone (PASS/FAIL)
---   8 card       no tabs: Text on You's box under Combat Text's, there and back, both switches each way, the skull (PASS/FAIL, shots)
+--   8 row        Text on You's own row under Combat Text's in Interface, its page, Combat Text off all pale (PASS/FAIL, shots)
 --   7 cost       ms each view's draw, one setting's change and a frame of each stage take
 -- Hands off all along. Your settings are kept first and put back at the end. Into CinematicDB.combatTextStylePageTestLog.
 -- Dev copy only.
@@ -136,6 +136,7 @@ local function Over(P)
 	return worst, which
 end
 
+local hordeWas -- (which side's friends are shown, while the models step swaps it)
 ns.TestKit.Define({
 	name = "combattextstylepage",
 	key = "combatTextStylePageTest",
@@ -143,8 +144,9 @@ ns.TestKit.Define({
 	about = "every view of both, the fight on the stage, its figures, pointing and clicking, Undo, the pages' cost",
 	needs = "Out of a fight",
 	gamepad = false,
+	finish = function() if hordeWas then ns.HordeHere, hordeWas = hordeWas, nil end end,
 	files = { "Style/TextPageKit.lua", "Style/CombatTextMenu.lua", "Style/SelfTextMenu.lua", "Style/CombatTextStyle.lua",
-		"Style/CombatTextTexts.lua", "Style/SelfTextStyle.lua", "Style/RowKit.lua" },
+		"Style/CombatTextTexts.lua", "Style/SelfTextStyle.lua", "Style/RowKit.lua", "UI/InterfaceDemos.lua" },
 	putBack = function(extra)
 		if not (extra and extra.was) then return "nothing changed" end
 		for key in pairs(Snap()) do if extra.was[key] == nil then ns.db[key] = nil end end
@@ -232,16 +234,27 @@ ns.TestKit.Define({
 			Redraw()
 			P.Home()
 		end },
-		{ key = "models", title = "the figures", handsOff = true, run = function(r)
+		{ key = "models", title = "the figures", handsOff = true, gameOnly = "a model's file: offline has none", run = function(r)
 			KeepYours(r)
 			local P = Open(r, ns.combatTextPage)
 			if not P then return end
 			P.Home()
 			local function File(model) local ok, id = pcall(model.GetModelFileID, model) return ok and Steps.Num(id) or nil end
-			r:WaitStable(function() return File(P.foe.figure) and File(P.friend.figure) end, 0.3, 5, 0.1)
-			r:Verdict(File(P.friend.figure) ~= nil, "you, for a friend: model " .. tostring(File(P.friend.figure)))
+			-- (Both sides' friends, whichever yours is: the other's is asked for by the test alone.)
+			hordeWas = ns.HordeHere
+			for _, horde in ipairs({ false, true }) do
+				ns.HordeHere = function() return horde end
+				P.friend.figure:Hide()
+				P.Draw()
+				r:Sleep(0.3)
+				r:WaitStable(function() return File(P.foe.figure) and File(P.friend.figure) end, 0.3, 7, 0.1)
+				local side = horde and "Horde" or "Alliance"
+				r:Verdict(File(P.friend.figure) ~= nil, side .. "'s friend: model " .. tostring(File(P.friend.figure)))
+				r:Shot("the figures, " .. side, { behind = _G.SettingsPanel })
+			end
+			ns.HordeHere, hordeWas = hordeWas, nil
+			P.Draw()
 			r:Verdict(File(P.foe.figure) ~= nil, "the mob: model " .. tostring(File(P.foe.figure)))
-			r:Shot("the figures", { behind = _G.SettingsPanel })
 			Go(P, { "text", "all" })
 			r:Sleep(1.2)
 			r:Shot("one view's hits, spaced out", { behind = _G.SettingsPanel })
@@ -386,71 +399,51 @@ ns.TestKit.Define({
 				r:Verdict(used > 20 and bad == 0, ("%s: %d controls used, %d wrong"):format(P.PAGE, used, bad))
 			end
 		end },
-		{ key = "card", title = "no tabs: Text on You's box, there and back", handsOff = true, run = function(r)
+		{ key = "row", title = "Text on You's own row in Interface, there and back", handsOff = true, run = function(r)
 			KeepYours(r)
-			local P = Open(r, ns.combatTextPage)
-			if not P then return end
-			P.Home()
-			r:Sleep(0.3)
-			local function Tabs(page)
-				local n = 0
-				for _, tab in ipairs(page.content.pageTabs and page.content.pageTabs.frames or {}) do if tab:IsShown() then n = n + 1 end end
-				return n
+			local P, you = ns.combatTextPage, ns.selfTextMenu
+			if not P then return r:Skip("no page: Style left out") end
+			local list
+			local function List()
+				ns.OpenOptions("HUD:hud")
+				list = ns.hubCardsMade and ns.hubCardsMade["UI Manager"]
+				return r:WaitStable(function() return list and list:IsVisible() end, 0.3, 6, 0.1)
 			end
-			r:Verdict(Tabs(P) == 0, "no tab over Combat Text")
-			local mark = P.mark
-			local over = mark:IsVisible() and r:Overlaps(mark, _G.SettingsPanel) or { "not shown" }
-			r:Verdict(#over == 0, "the skull by the switch, on nothing: " .. table.concat(over, ", "))
-			local you = ns.selfTextMenu
-			if not you then
-				r:Verdict(P.card == nil, "retail: no Text on You box")
-				return r:Shot("Combat Text, no tabs", { behind = _G.SettingsPanel })
+			if not r:Verdict(List(), "Interface's list is up") then return end
+			local ct, mine
+			for _, card in ipairs(list.cards) do
+				if card.entry.open == P.PAGE then ct = card elseif card.entry.open == "Self Text Style" then mine = card end
 			end
-			local function Line() return P.card.lines.now[1] end
-			-- The window's bottom: all of the box is in it.
+			r:Shot("Interface's list", { behind = _G.SettingsPanel })
+			if not you then return r:Verdict(ct and not mine, "retail: Combat Text's row, none for Text on You") end
+			if not r:Verdict(ct and mine, "a row each") then return end
+			local gap = (Steps.Num(ct:GetTop()) or 0) - (Steps.Num(mine:GetTop()) or 0)
+			r:Verdict(math.abs((ct:GetLeft() or 0) - (mine:GetLeft() or 1e4)) < 1 and gap > 20 and gap < 50, ("Text on You right under it (%.0f)"):format(gap))
+			ns.FlipPageSwitch(you.PAGE)
+			r:Verdict(ns.db.selfTextStyle == false and ns.db.combatTextStyle == true, "its switch: its own alone")
+			ns.FlipPageSwitch(you.PAGE)
+			ns.PaintPageSwitches()
+			mine:Click()
+			r:WaitStable(function() return you.under and you.under:IsVisible() end, 0.3, 4, 0.1)
+			r:Verdict(ns.ShownOptionsPage() == you.PAGE and you.On(), "clicked: its page")
+			local over = you.mark:IsVisible() and r:Overlaps(you.mark, _G.SettingsPanel) or { "not shown" }
+			r:Verdict(#over == 0, "the skull by its switch, on nothing: " .. table.concat(over, ", "))
+			you.Home()
+			r:Verdict(Shown(you).head == nil, "no way back over its first view")
+			r:Sleep(0.8)
+			r:Shot("Text on You", { behind = _G.SettingsPanel })
+			if not Open(r, P) then return end
 			local range = Steps.Num(P.canvas.scroll:GetVerticalScrollRange())
-			r:Verdict(P.card:IsVisible() and range and range < 1, "its box is there, nothing to scroll (" .. tostring(range) .. ")")
-			r:Shot("Combat Text, Text on You's box", { behind = _G.SettingsPanel })
-			-- Combat Text off by the top line's switch: the box as before, and working.
+			r:Verdict(range and range < 1, "Combat Text: nothing to scroll (" .. tostring(range) .. ")")
 			ns.FlipPageSwitch(P.PAGE)
 			ns.PaintPageSwitches()
 			r:Sleep(0.4)
-			r:Verdict(not P.On() and P.under:IsVisible() and P.shield:IsShown(), "Combat Text off: the page paler, no card over it")
-			r:Verdict((Steps.Num(P.card:GetEffectiveAlpha()) or 0) > 0.9 and P.card:GetFrameLevel() > P.shield:GetFrameLevel(), "...Text on You's box not")
+			local bright = {}
+			for _, line in ipairs(LinesOf(P.root)) do if (Steps.Num(line:GetEffectiveAlpha()) or 0) > 0.5 then bright[#bright + 1] = line.item.name end end
+			r:Verdict(not P.On() and you.On() and #bright == 0, "Combat Text off: all of its page paler, Text on You still on " .. table.concat(bright, ", "))
 			r:Shot("Combat Text off", { behind = _G.SettingsPanel })
-			Line().switch:Click()
-			r:Verdict(ns.db.selfTextStyle == false and ns.db.combatTextStyle == false, "its switch: Text on You off, Combat Text left alone")
-			Line().switch:Click()
-			r:Verdict(ns.db.selfTextStyle == true and ns.db.combatTextStyle == false, "...and on again")
-			Line():Click()
-			r:WaitStable(function() return you.under and you.under:IsVisible() end, 0.3, 4, 0.1)
-			r:Verdict(ns.ShownOptionsPage() == you.PAGE and you.On(), "its box clicked: Text on You, on")
-			r:Verdict(Tabs(you) == 0, "no tab over it either")
-			over = you.mark:IsVisible() and r:Overlaps(you.mark, _G.SettingsPanel) or { "not shown" }
-			r:Verdict(#over == 0 and not mark:IsVisible(), "its own skull alone, on nothing: " .. table.concat(over, ", "))
-			local rest, first = false, false
-			for _, line in ipairs(LinesOf(Shown(you))) do if line.item.r == "alert" then first = true end end
-			for _, line in ipairs(LinesOf(Go(you, { "kinds" }))) do if line.item.r == "alert" then rest = true end end
-			r:Verdict(first ~= rest, "Spell alerts: under More, or on the page while the game makes few kinds (" .. (first and "page" or "More") .. ")")
-			you.Home()
-			r:Sleep(0.8)
-			r:Shot("Text on You, from its box", { behind = _G.SettingsPanel })
-			ns.db.selfTextStyle = false
-			ns.PaintPageSwitches()
-			you.Draw()
-			r:Sleep(0.3)
-			local head = Shown(you).head
-			r:Verdict(you.shield:IsShown() and head.back:GetFrameLevel() > you.shield:GetFrameLevel() and (Steps.Num(head:GetEffectiveAlpha()) or 0) > 0.9,
-				"Text on You off: its way back still works")
-			r:Shot("Text on You off", { behind = _G.SettingsPanel })
-			ns.db.selfTextStyle = true
-			you.Draw()
-			head.back:Click()
-			r:WaitStable(function() return P.under:IsVisible() end, 0.3, 4, 0.1)
-			r:Verdict(ns.ShownOptionsPage() == P.PAGE, "< Text on You: back on Combat Text")
 			ns.FlipPageSwitch(P.PAGE)
 			ns.PaintPageSwitches()
-			r:Verdict(P.On() and you.On(), "both on again")
 		end },
 		{ key = "cost", title = "what the pages cost", handsOff = true, run = function(r)
 			KeepYours(r)

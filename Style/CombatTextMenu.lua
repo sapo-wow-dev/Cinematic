@@ -1,4 +1,4 @@
--- Cinematic: Interface > Combat Text > Combat Text, one page (the mock the user OK'd 2026-12-25,
+-- Cinematic: Interface > Combat Text, one page (the mock the user OK'd 2026-12-25,
 -- Tools/combat-text-one-page-mock.src.html). A fight on top: your hits on a mob, your heals on a friend, in your look;
 -- under it the look every text shares and each one, or the one thing you opened, with Back. A number clicked opens its text.
 -- The numbers: Style/CombatTextStyle.lua; every text's settings: Style/CombatTextTexts.lua; the page's
@@ -385,23 +385,6 @@ function V.home(_, page)
 	end)
 	function page.Refresh() page.looks.Refresh() page.parts.Refresh() end
 end
--- Text on You, under the box: a page of its own with its own switch, so it works with this page off (the user,
--- 2026-12-28). None on retail.
-local function YouCard(_, root)
-	local you = ns.selfTextMenu
-	if not you then return nil end
-	local card = K.Box(root, T.STAGE + K.GAP + TITLE_H + 5 * PART_H + 2 + K.GAP, PART_H + 2)
-	card.lines = P.Lines(K.Column(card, 1, PART_H, 0, K.WIDTH), function()
-		local held = ns.PageOffCardWanted(you.PAGE) -- (off with a switch over it: nothing to flip here)
-		return { { name = L["Text on You"], sum = you.Sum(), on = you.On(), dead = held, click = function() ns.ShowHubPage(you.PAGE) end,
-			set = function()
-				ns.FlipPageSwitch(you.PAGE)
-				P.Draw()
-			end } }
-	end)
-	card.Refresh = card.lines.Refresh
-	return card
-end
 local TITLE = { shown = "Shown", text = "Text", place = "Place", motion = "Motion",
 	schools = "Spell colors", spells = "Your spells", add = "Add a spell" }
 -- ("Swings: Misses", where its own name alone doesn't say whose.)
@@ -731,20 +714,20 @@ local function Lane(stage, kind, name, bar, set)
 	back:SetColorTexture(0, 0, 0, 0.75)
 	local words = drawn:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 	words:SetPoint("BOTTOM", health, "TOP", 0, 4)
-	words:SetText(name)
 	words.searchSkip = true
 	lane.drawn = drawn
 	-- (All of it in the frame, the stage's edge cutting it at the waist. The camera on its face cut it at the frame's
 	-- sides, and a gnoll's head sways out: run qacde's five steps.)
 	lane.figure = P.Figure(156, 130, set)
 	function lane:Dress()
-		local live = self.game and ns.GamePlateReady(self.game)
+		local live, said = self.game and ns.GamePlateReady(self.game), name()
+		words:SetText(said)
 		self.drawn:SetShown(not live)
 		if self.game then self.game:SetShown(live and true or false) end
 		if live then
 			local look = ns.PlateRowLookFor and ns.PlateRowLookFor("others") or nil
 			if ns.PlateNameLook then ns.PlateNameLook(self.game.UnitFrame.name, look) end
-			ns.SetGamePlateUnit(self.game, kind, name)
+			ns.SetGamePlateUnit(self.game, kind, said)
 			ns.SetGamePlateLevel(self.game, not (look and look.level == false))
 			ns.SetGamePlateStates(self.game, {})
 			if ns.StylePlateBar then ns.StylePlateBar(self.game, look) end
@@ -760,15 +743,20 @@ local function Lane(stage, kind, name, bar, set)
 	return lane
 end
 local function MakeStage(_, stage)
-	-- (A gnoll and yourself for a friend: a model by its display, no creature of the game's asked for.)
-	P.foe = Lane(stage, "hostile", L["Gnoll Brute"], { 0.85, 0.12, 0.1 }, function(model)
+	-- (A gnoll, and a friend of your own side: Nameplates & Names' two, UI/ShowHeads.lua. Not yourself: a heal over you read
+	-- as Text on You's, the user 2026-12-29.)
+	P.foe = Lane(stage, "hostile", function() return L["Gnoll Brute"] end, { 0.85, 0.12, 0.1 }, function(model)
 		model:SetDisplayInfo(384)
 		model:SetFacing(-0.35)
 	end)
-	P.friend = Lane(stage, "friendly", UnitName("player") or L["Player"], { 0.1, 0.75, 0.15 }, function(model)
-		model:SetUnit("player")
+	local function Friend(model)
+		model:SetCreature(ns.HordeHere() and ns.SHOW_HORDE_FRIEND or ns.SHOW_FRIEND)
 		model:SetFacing(0.35)
-	end)
+	end
+	P.friend = Lane(stage, "friendly", function() return ns.HordeHere() and ns.SHOW_HORDE_FRIEND_NAME or ns.SHOW_FRIEND_NAME end,
+		{ 0.1, 0.75, 0.15 }, function(model) ns.AskForModel(model, Friend) end)
+	-- (One the game hasn't met yet comes a moment later, and a model lets go of what it shows as it hides: asked again.)
+	P.friend.figure:HookScript("OnShow", function(self) ns.AskForModel(self, Friend) end)
 	local layer = CreateFrame("Frame", nil, stage)
 	layer:SetAllPoints(stage)
 	layer:SetFrameLevel(stage:GetFrameLevel() + 40)
@@ -839,7 +827,7 @@ local function MakeStage(_, stage)
 end
 
 local ALL_VIEWS = { "shown", "text", "place", "motion" }
-P = T.New({ page = "Combat Text Style", title = "Combat Text Style", name = "Combat Text", key = "combatTextStyle", frame = "ct", card = YouCard,
+P = T.New({ page = "Combat Text Style", title = "Combat Text Style", name = "Combat Text", key = "combatTextStyle", frame = "ct",
 	intro = "Shows damage and healing numbers of our own in place of the game's.",
 	switchTip = "Turns this page's combat text on or off.", tip = "You may see other people's damage as your own.",
 	views = V, stage = MakeStage,

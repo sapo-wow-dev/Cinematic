@@ -1398,6 +1398,7 @@ end
 ns.ShowBody = ShowBody -- (Dev/ShowPagesTest.lua)
 ns.SHOW_FRIEND, ns.SHOW_ANIMAL, ns.SHOW_BODIES = 376, 6368, BODY -- (a priestess and a cat; NPCs by number: Dev/PlatesPageTest.lua)
 ns.SHOW_HORDE_FRIEND = 3032 -- (a tauren shaman)
+ns.SHOW_FRIEND_NAME, ns.SHOW_HORDE_FRIEND_NAME = "Elwyna", "Takoda" -- (Combat Text's preview has them too)
 -- (Whose place each takes. rival: an enemy player, the other side's friend.)
 local HORDE, ALLIANCE = { friend = "hordeFriend", npc = "hordeNpc", rival = "friend" }, { rival = "hordeFriend" }
 -- The NPCs, by ns.SERVICE_KINDS' keys (npcs: one with no service): number, name, title, how wide it stands. English, put in
@@ -1454,13 +1455,14 @@ function ns.FitWords(text, words, room)
 	text:SetWidth(room)
 	text:SetText(table.concat(said, " "))
 end
-local FRIEND, ANIMAL, GNOLL, HOST = "Elwyna", L["Cat"], L["Gnoll Brute"], L["Innkeeper Allison"]
+local FRIEND, TAUREN = ns.SHOW_FRIEND_NAME, ns.SHOW_HORDE_FRIEND_NAME
+local ANIMAL, GNOLL, HOST = L["Cat"], L["Gnoll Brute"], L["Innkeeper Allison"]
 ns.OnLanguage(function() ANIMAL, GNOLL, HOST = L[ANIMAL], L[GNOLL], L[HOST] end)
 -- person = { body, name = fn, color, the other kinds' lines that count for it as well }
 local function Foe() return GNOLL end
 local function Animal() return ANIMAL end
-local function Friend() return ns.HordeHere() and "Takoda" or FRIEND end
-local function Rival() return ns.HordeHere() and FRIEND or "Takoda" end
+local function Friend() return ns.HordeHere() and TAUREN or FRIEND end
+local function Rival() return ns.HordeHere() and FRIEND or TAUREN end
 local function Host() return ns.HordeHere() and L[ns.SHOW_HORDE_HOST_NAME] or HOST end
 local CROWD = {
 	near = { "foe", Foe, RED, { "hostile" } }, enemies = { "rival", Rival, RED, { "near" } }, eminions = { "animal", Animal, RED, {} },

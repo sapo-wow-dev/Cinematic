@@ -461,3 +461,24 @@ for _, name in ipairs(ROWS) do
 			end })
 	end
 end
+
+-- Text on You (Style/SelfTextMenu.lua, WoW Forever): its page's own mix of texts where yours show, in your look.
+-- (The page is made as Style's files run, after this one.)
+if not ns.isRetail then ns.INTERFACE_DEMOS["Self Text Style"] = "uiSelfText" end
+ns.Module("style", function()
+	if not ns.selfTextMenu then return end
+	local EVERY, AFTER = 0.38, 2 -- seconds: from one text to the next, and for the last to go
+	local mix = ns.SELF_TEXT_MIX
+	ns.DemoSay("uiSelfText", function() return L["Text on You"], L["Your floating combat text, drawn beside you, with its own look for each kind."] end)
+	ns.DemoAdd("uiSelfText", { seconds = function() return #mix * EVERY + AFTER end, switches = NONE,
+		begin = function()
+			local said = 0
+			return { draw = function(t)
+				while said < #mix and t >= said * EVERY do
+					said = said + 1
+					local each = mix[said]
+					ns.SelfTextSample(each[1], each[2], each[3])
+				end
+			end }
+		end })
+end)

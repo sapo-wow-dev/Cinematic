@@ -306,7 +306,10 @@ Check(HubOf("Style", "Combat Text Style") == nil and HubOf("Style", "Self Text S
 local combatIcon = HubOf("UI Manager", "Combat Text Style")
 Check(combatIcon ~= nil, "Combat Text: an Interface icon")
 Check(combatIcon and combatIcon.band == "Combat", "in Interface's Combat group: " .. tostring(combatIcon and combatIcon.band))
-Check(HubOf("UI Manager", "Self Text Style") == nil, "Text on You: no icon of its own (a tab)")
+-- (Text on You: a row of its own since 2026-12-29, right under Combat Text; none on retail.)
+local youIcon = HubOf("UI Manager", "Self Text Style")
+Check((youIcon ~= nil) == (client ~= "retail"), "Text on You: an Interface icon on Forever alone")
+Check(not youIcon or youIcon.band == "Combat", "Text on You: in Interface's Combat group")
 Open("Combat Text Style")
 local ctCanvas = ns.SettingsPageCanvas and ns.SettingsPageCanvas("Combat Text Style")
 local ctHub = ctCanvas and ctCanvas:GetParent()
@@ -319,7 +322,7 @@ if ctHub and ctHub.pageBar then
 		and path:sub(-#(L["Combat Text"] or "Combat Text")) == (L["Combat Text"] or "Combat Text"),
 		"Combat Text's path: " .. path)
 end
--- (No tabs since 2026-12-28: Text on You opens from its card there.)
+-- (No tabs since 2026-12-28.)
 local function TabsOn(canvas)
 	local n = 0
 	for _, tab in ipairs(canvas and canvas.content and canvas.content.pageTabs and canvas.content.pageTabs.frames or {}) do
@@ -332,7 +335,7 @@ if client ~= "retail" then
 	Open("Self Text Style")
 	Check(TabsOn(ns.SettingsPageCanvas("Self Text Style")) == 0, "Text on You: no tab over it")
 	local path = ns.TestHubPath("UI Manager")
-	Check(path[#path] == L["Text on You"] and path[#path - 1] == L["Combat Text"], "Text on You's path: " .. table.concat(path, " > "))
+	Check(path[#path] == L["Text on You"] and path[#path - 1] ~= L["Combat Text"], "Text on You's path: " .. table.concat(path, " > "))
 end
 Open("")
 local main = ns.settingsCanvases and ns.settingsCanvases.Cinematic

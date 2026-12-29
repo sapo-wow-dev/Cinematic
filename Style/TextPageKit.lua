@@ -1,4 +1,4 @@
--- Cinematic: what Combat Text and its Text on You page share (Style/CombatTextMenu.lua, Style/SelfTextMenu.lua): the
+-- Cinematic: what Combat Text and Text on You share (Style/CombatTextMenu.lua, Style/SelfTextMenu.lua): the
 -- stage that plays, the lines and rows under it, going round with Back, Undo. The mock the user OK'd 2026-12-25:
 -- Tools/combat-text-one-page-mock.src.html. The pieces: Style/RowKit.lua.
 -- Cost: frames made the first time a view is opened, kept; the stage's own clock runs only while the page is up.
@@ -62,8 +62,6 @@ function T.Plain(key, row)
 end
 
 -- The page. spec: page, title, intro, tip (Experimental's), key (its switch), frame (its Studio frame);
--- back: the page over it, its first view under "< Name"; card(P, root): a box of its own under the first view's, working
--- with the page off too (nil: none here);
 -- stage(P, stage) makes P.Restart(), P.Advance(dt), P.Under() -> a place to open; views[t](P, page, view): a page's
 -- parts; Title(view), Hot(id): a line pointed at; reset(); stands(P, Stand).
 function T.New(spec)
@@ -302,14 +300,6 @@ function T.New(spec)
 		page.view = view
 		page.searchSkip = view.t ~= "home" -- (the stands say them)
 		if view.t ~= "home" then page.head = K.Head(page, P.Back)
-		elseif spec.back then
-			-- (On the page's frame, over the shield: the way back works, and looks it, while the page is off.)
-			local over = CreateFrame("Frame", nil, P.root)
-			over:SetAllPoints(P.under)
-			over:SetFrameLevel(P.shield:GetFrameLevel() + 5)
-			page.head = K.Head(over, function() ns.ShowHubPage(spec.back) end)
-			page:SetScript("OnShow", function() over:Show() end)
-			page:SetScript("OnHide", function() over:Hide() end)
 		end
 		return page
 	end
@@ -331,10 +321,6 @@ function T.New(spec)
 		P.under:SetAlpha(on and 1 or 0.4)
 		P.shield:SetShown(not on)
 		P.note:SetShown(not on)
-		if P.card then
-			P.card:SetShown(view.t == "home")
-			if view.t == "home" then P.card.Refresh() end
-		end
 		P.play:SetShown(on)
 		P.play:Say(P.playing and L["Stop"] or L["Play"])
 		P.Restart()
@@ -347,7 +333,7 @@ function T.New(spec)
 		P.canvas, P.content = canvas, content
 		content.undoWith = K.UndoWith(P)
 		content.fitTail = 0
-		content.showsOff = true -- (off: itself, paler, not the "is off" card, which would cover Text on You's box)
+		content.showsOff = true -- (off: itself, paler, its stage showing the game's, not the "is off" card)
 		local title = kit.Label(content, "GameFontNormalLarge", Title())
 		-- (No tab over it: the top line names it and has its On/Off, as on every frame's one look.)
 		local top = ns.PageTabs(content, { { L[spec.name], spec.page, L[spec.intro] } }, 1)
@@ -417,9 +403,6 @@ function T.New(spec)
 			P.shield:SetAllPoints(under)
 			P.shield:SetFrameLevel(under:GetFrameLevel() + 60)
 			P.shield:Hide()
-			-- (On the page's frame, not under the shield: it works while the page is off.)
-			P.card = spec.card and spec.card(P, root) or nil
-			if P.card then P.card:SetFrameLevel(P.shield:GetFrameLevel() + 5) end
 			-- The stage's own clock: held while it's pointed at, so a text can be read and clicked. Per frame while the
 			-- page is up, no garbage of its own.
 			ns.SetOnUpdate(stage, function(_, elapsed)
