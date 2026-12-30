@@ -629,7 +629,7 @@ end
 
 -- The ends of bar 1 that are statues with no plank (the user, 2026-12-29: the plank's cut end was abrupt): over the bar's border, under the
 -- buttons and the page arrows, the arrows on a plain part of the art, no window at either end.
-local STATUES = { "shaman", "druid", "demonhunter" }
+local STATUES = { "shaman", "druid", "warrior", "mage", "demonhunter" }
 local function BarEnd(r)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
@@ -1694,6 +1694,20 @@ local function ThemeLook(r, key, title, own, close)
 				r:Shot("your frame, " .. look, { behind = _G.PlayerFrame, pad = 60 })
 				r:Shot("your target, " .. look, { behind = _G.TargetFrame, pad = 60 })
 				r:Shot("the minimap, " .. look, { behind = _G.MinimapCluster, pad = 30 })
+				if not ns.isRetail then -- (no square map there; our Minimap page's, for the shot)
+					for name, value in pairs({ mmSquareBorderSize = 2, mmBorderColor = "theme", mmHeaderInside = false, mmScale = 1 }) do r:Set(name, value) end
+					local function Square(on)
+						r:Set("mmSquare", on)
+						r:Set("minimapStyle", on)
+						ns.RefreshMinimapStyle()
+						r:Sleep(0.4)
+					end
+					Square(true)
+					local ring = select(2, Kit.State()).ring
+					r:Verdict(ring and ring.on and ring.square and ring:IsVisible() and There(title .. "MapSquare" .. (want and "SD" or "")), look .. ": its square frame is on a square map, its picture there")
+					r:Shot("the square minimap, " .. look, { behind = _G.MinimapCluster, pad = 30 })
+					Square(false)
+				end
 			end
 			bar:Hide()
 			local wrong = {}
@@ -1716,7 +1730,7 @@ local function ThemeLook(r, key, title, own, close)
 	for name, file in pairs(seen.HD) do if file == seen.SD[name] then same[#same + 1] = name end end
 	r:Verdict(#same == 0 and seen.HD.map and seen.HD.ends and true or false, "map ring, zone, cast bar and bar ends: another picture in SD " .. table.concat(same, ", "))
 	P.sets.tiles[1]:GetScript("OnLeave")(P.sets.tiles[1])
-	r:Verdict(main:IsShown() and Set.HasSD(key) and not Set.HasSD("mage"), "it has SD pictures, the Mage none yet")
+	r:Verdict(main:IsShown() and Set.HasSD(key), "it has SD pictures")
 	ns.TestKit.CloseSettings()
 	Targets.Pretend(nil)
 end

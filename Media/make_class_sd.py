@@ -42,9 +42,19 @@ SETS = dict(
     Creature=dict(
         Normal=(228.54, 105.57, (256, 128)), Little=(136, 60, (128, 64)),
         **{rank: (228.54, 105.57, (256, 128), (.585, .16, .085, .17)) for rank in ('Rare', 'RareElite', 'Elite')}))
-SHEETS = ('RockLeft', 'RockRight', 'LavaLeft', 'LavaRight', 'Leaf')
-SOFT = ('Lava',)            # (laid over the art, ending softly in it: its edge isn't made hard)
-GLOWS = ('Gem', 'Bolt', 'Moon')     # (light added over the art: only coarser)
+# A line for each class: its sheets (8 by 4 pictures); what is laid over the art, ending softly in it (its edge isn't made hard); what is light added
+# over the art (only coarser). By name, or how the name begins.
+SHEETS = dict(
+    Shaman=('RockLeft', 'RockRight', 'LavaLeft', 'LavaRight'),
+    Druid=('Leaf',),
+)
+SOFT = dict(
+    Shaman=('Lava',),
+)
+GLOWS = dict(
+    Shaman=('Gem', 'Bolt'),
+    Druid=('Gem', 'Moon'),
+)
 FROM = dict(Target='TargetSmall', Normal='NormalSmall', Rare='RareSmall', RareElite='RareEliteSmall', Elite='EliteSmall')
 
 
@@ -83,10 +93,10 @@ def make(title):
     for name, (w, h, size, *face) in SETS[title].items():
         a = np.asarray(Image.open(os.path.join(HERE, title + FROM.get(name, name) + '.tga')).convert('RGBA'), np.float32) / 255
         a = np.dstack([a[..., :3] * a[..., 3:], a[..., 3]])
-        glow = name.startswith(GLOWS)
-        if name in SHEETS:
+        glow, soft = name.startswith(GLOWS.get(title, ())), name.startswith(SOFT.get(title, ()))
+        if name in SHEETS.get(title, ()):
             tall, wide, cell = a.shape[0] // 4, a.shape[1] // 8, (size[0] // 8, size[1] // 4)
-            out = np.vstack([np.hstack([one(a[r * tall:(r + 1) * tall, c * wide:(c + 1) * wide], w, h, cell, soft=name.startswith(SOFT)) for c in range(8)]) for r in range(4)])
+            out = np.vstack([np.hstack([one(a[r * tall:(r + 1) * tall, c * wide:(c + 1) * wide], w, h, cell, soft=soft) for c in range(8)]) for r in range(4)])
         else:
             out = one(a, w, h, size, face[0] if face else None, glow)
         al = out[..., 3:]
