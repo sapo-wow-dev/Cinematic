@@ -311,6 +311,28 @@ ignore:
   - Textures/WarlockMapRing.tga
   - Textures/WarlockMapSquare.tga
   - Textures/WarlockZonePanel.tga
+  - Textures/WarlockBarEndSD.tga
+  - Textures/WarlockBlinkSD.tga
+  - Textures/WarlockCastBarSD.tga
+  - Textures/WarlockCrackFireLeftSD.tga
+  - Textures/WarlockCrackFireRightSD.tga
+  - Textures/WarlockCrackLightSD.tga
+  - Textures/WarlockEyeFireLeftSD.tga
+  - Textures/WarlockEyeFireRightSD.tga
+  - Textures/WarlockEyeballSD.tga
+  - Textures/WarlockFlareLeftSD.tga
+  - Textures/WarlockFlareRightSD.tga
+  - Textures/WarlockFrameSD.tga
+  - Textures/WarlockGlowEyesSD.tga
+  - Textures/WarlockGlowLeftSD.tga
+  - Textures/WarlockGlowRightSD.tga
+  - Textures/WarlockIrisSD.tga
+  - Textures/WarlockLittleSD.tga
+  - Textures/WarlockMapRingSD.tga
+  - Textures/WarlockMapSquareSD.tga
+  - Textures/WarlockPupilSD.tga
+  - Textures/WarlockTargetSD.tga
+  - Textures/WarlockZonePanelSD.tga
   - Textures/WarriorBarEnd.tga
   - Textures/WarriorCastBar.tga
   - Textures/WarriorMapRing.tga
@@ -702,6 +724,15 @@ ignore:
   - Textures/WarlockPupil.tga
   - Textures/WarlockPupilSmall.tga
   - Textures/WarlockPupilTiny.tga
+  - Textures/WarlockCrackLight.tga
+  - Textures/WarlockCrackLightSmall.tga
+  - Textures/WarlockCrackLightTiny.tga
+  - Textures/WarlockFlareLeft.tga
+  - Textures/WarlockFlareLeftSmall.tga
+  - Textures/WarlockFlareLeftTiny.tga
+  - Textures/WarlockFlareRight.tga
+  - Textures/WarlockFlareRightSmall.tga
+  - Textures/WarlockFlareRightTiny.tga
   - Textures/ShamanFrame.tga
   - Textures/ShamanFrameSmall.tga
   - Textures/ShamanFrameTiny.tga

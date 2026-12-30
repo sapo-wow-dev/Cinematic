@@ -100,6 +100,15 @@ SETS = dict(
         MapRing=(226.5, 225, (256, 256)), MapSquare=(228.4, 227.1, (256, 256)),
         ZonePanel=(186.9, 28.4, (256, 64)), CastBar=(230.3, 45.5, (256, 64)), BarEnd=(120.2, 113.4, (128, 128)),
         FireLeft=(14.92, 29.83, (128, 128)), FireRight=(14.92, 29.83, (128, 128))),       # (its spark is coarse as it is)
+    Warlock=dict(
+        Frame=(235.26, 109.86, (256, 128), (.258, .16, .08, .15)), Target=(219.46, 87.55, (256, 128)),
+        Little=(136, 60, (128, 64), (.129, .703, .062, .14)),
+        MapRing=(225.3, 227.8, (256, 256)), MapSquare=(227.4, 232.8, (256, 256)),
+        ZonePanel=(179.7, 27.1, (256, 64)), CastBar=(245.1, 43.2, (256, 64)), BarEnd=(79, 95.8, (128, 128)),
+        Eyeball=(22.38, 18.65, (32, 32)), Iris=(22.38, 18.65, (32, 32)), Pupil=(22.38, 18.65, (32, 32)), Blink=(22.38, 18.65, (256, 128)),
+        GlowEyes=(31.7, 18.96, (32, 16)), GlowLeft=(13.67, 30.15, (16, 32)), GlowRight=(17.71, 42.27, (16, 32)), CrackLight=(13.98, 19.58, (16, 16)),
+        EyeFireLeft=(16.16, 19.89, (128, 128)), EyeFireRight=(16.16, 19.89, (128, 128)), FlareLeft=(16.16, 19.89, (128, 128)), FlareRight=(16.16, 19.89, (128, 128)),
+        CrackFireLeft=(6.06, 12.12, (64, 64)), CrackFireRight=(6.06, 12.12, (64, 64))),
     # (No class's: they go with whichever is on. The face: the dragon's head.)
     Creature=dict(
         Normal=(228.54, 105.57, (256, 128)), Little=(136, 60, (128, 64)),
@@ -114,6 +123,7 @@ SHEETS = dict(
     Shaman=('RockLeft', 'RockRight', 'LavaLeft', 'LavaRight'),
     Druid=('Leaf',),
     Paladin=('GlintLeft', 'GlintRight', 'Shimmer'),
+    Warlock=('Blink', 'EyeFireLeft', 'EyeFireRight', 'FlareLeft', 'FlareRight', 'CrackFireLeft', 'CrackFireRight'),
 )
 SOFT = dict(
     Warrior=('Fire',),
@@ -121,6 +131,7 @@ SOFT = dict(
     DemonHunter=('Fire', 'Glint', 'Eyes'),
     Shaman=('Lava',),
     Paladin=('Glint', 'Shimmer', 'Eyes'),
+    Warlock=('EyeFire', 'Flare', 'CrackFire'),
 )
 GLOWS = dict(
     Monk=('Mist',),
@@ -130,6 +141,7 @@ GLOWS = dict(
     Shaman=('Gem', 'Bolt'),
     Druid=('Gem', 'Moon'),
     Paladin=('Halo',),
+    Warlock=('Glow', 'CrackLight', 'Iris'),
 )
 FROM = dict(Target='TargetSmall', Normal='NormalSmall', Rare='RareSmall', RareElite='RareEliteSmall', Elite='EliteSmall')
 

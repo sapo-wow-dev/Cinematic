@@ -91,12 +91,17 @@ def flame(src,k,tall,lean,wl,thin=0.):
     up=1-np.clip(src*1.5,0,1); g=f*(1-thin*up)+(n-.56)*(.35+1.35*up); a=sm((g-.16)/.20)*np.clip(f*6,0,1)
     heat=np.clip((g-.12)*.95,0,1); heat=heat*.6+.4*(np.floor(heat*6)+np.clip((heat*6%1)*4,0,1))/6
     return pre(np.dstack([np.interp(heat,FEL[:,0],FEL[:,i]) for i in (1,2,3)])/255,a*.95)
-# the left eye's cell, 64x128 at (330,232); the other eye is its mirror round x=402, 13 pictures on
-EYE0=(330,232); hot=sm((np.clip(R-B,0,1)*np.clip(R-.35,0,1)*1.6-.25)/.5)*poly([(334,324),(352,322),(372,328),(385,340),(378,349),(352,352),(338,344)],1.)
-srcE=nd.gaussian_filter(hot*sm((G-.22)/.4),1.2)[232:360,330:394]
-fade=np.clip(np.minimum(np.mgrid[:128,:64][1],63-np.mgrid[:128,:64][1])/5,0,1)[...,None]
+# the left eye's cell, 104x128 at EYE0; the other eye is its mirror round x=402, 13 pictures on
+EYE0,EYEW=(290,232),104; hot=sm((np.clip(R-B,0,1)*np.clip(R-.35,0,1)*1.6-.25)/.5)*poly([(334,324),(352,322),(372,328),(385,340),(378,349),(352,352),(338,344)],1.)
+srcE=nd.gaussian_filter(hot*sm((G-.22)/.4),1.2)[232:360,EYE0[0]:EYE0[0]+EYEW]
+up_,in_=np.mgrid[:128,:EYEW]; fade=(np.clip(np.minimum(in_,EYEW-1-in_)/8,0,1)*np.clip((up_-42-np.clip(40-in_,0,40)*.5)/14,0,1))[...,None]
+def burn(k,tall,lean):
+    """Three torn tongues sweeping out along the brow (the user, 2026-12-29: the first ones could hardly be seen at the frame's real size)."""
+    o=np.zeros((128,EYEW,4),np.float32)
+    for t_,l_,wl,ph,thin in ((tall*.55,-lean*.35,9,19,.10),(tall*.8,-lean*.75,12,9,.05),(tall,-lean,15,0,.0)): q=flame(srcE,(k+ph)%N,t_,l_,wl,thin); o=q+o*(1-q[...,3:])
+    return o*fade
 yy,xx=np.mgrid[:96,:48]; srcC=np.clip(1.25-np.hypot((xx-24)/8.5,(yy-80)/6),0,1)
-CE=[flame(srcE,k,36,-9,11,.16)*fade for k in range(N)]; CC=[flame(srcC,k,50,2,13) for k in range(N)]
+CE=[burn(k,58,34) for k in range(N)]; FLARE=[burn(k,92,56) for k in range(N)]; CC=[flame(srcC,k,50,2,13) for k in range(N)]
 # glows: soft light round the eyes, and round the cracks of each side
 soft=lambda m,s:(lambda q:q/q.max())(nd.gaussian_filter(m,s))
 nose=poly([(384,364),(394,345),(412,345),(420,364)],1)*red; both=np.maximum(hot,hot[:,(804-np.arange(W))%W])
@@ -109,6 +114,13 @@ solid=nd.gaussian_filter((raw[...,3]>.6).astype(float),2)
 GE=glow(np.maximum(both,nose*.5),7,.5,solid); GL=glow(crack*(X<402),6,.5,np.maximum(solid,.35)); GR=glow(crack*(X>402),6,.5,np.maximum(solid,.35))
 def beat(sec,seed,per):    # Alpha steps, uneven like fire, that end where they began
     v=np.random.default_rng(seed).uniform(.25,1,int(per/.48)); u=(sec%per)/per*len(v); i=int(u); f=sm(u-i); return float(v[i%len(v)]*(1-f)+v[(i+1)%len(v)]*f)
+# every 12 s a light climbs the cracks, both sides at once, from the winged eye to the skull; then the skull's eyes flare (the user, 2026-12-29)
+RUN,RUNAT,RUNSTEP=12.,2.,.38; EYESAT=RUNAT+4*RUNSTEP; TURNS=[3,2,1,0,2,1,0]     # (TURNS: each of CRACKS' place in the row)
+v_,u_=(np.mgrid[:64,:64]-31.5)/30; r_=np.hypot(u_,v_); a_=np.clip(np.clip(1-r_,0,1)**1.9*1.25,0,1); q_=np.clip(1-r_*2.2,0,1)[...,None]
+LIGHT=pre(np.array([.30,.95,.14])*(1-q_)+np.array([.85,1.,.50])*q_,a_)
+RUNS=[(x,y,w,h,RUNAT+n*RUNSTEP,.22,0.,1.1,1.) for (x,y,*_),n in zip(CRACKS,TURNS) for w,h in ([(90,126)] if n==1 else [(71,99)])]+[(x,322,141.6,115.8,EYESAT,.3,.6,1.5,.45) for x in (352,452)]     # middle, size, when, up, stays, down, how strong
+def swell(t,at,up,stays,down):
+    t=t%RUN-at; return 0. if t<0 else 1-(1-t/up)**2 if t<up else 1. if t<up+stays else (1+np.cos(np.pi*(t-up-stays)/down))/2 if t<up+stays+down else 0.
 def over(dst,p,k=1.): dst[:]=p*k+dst*(1-p[...,3:]*k)
 def place(dst,cell,x,y,wd,k=1.):   # a cell drawn wd wide with its top left at x, y
     s=cell.shape[1]/(wd*Q); hh=int(cell.shape[0]/s)+2; ww=int(wd*Q)+2; x0,y0=int(x*Q),int(y*Q); b=np.dstack([nd.gaussian_filter(cell[...,i],.4*s) for i in range(4)])
@@ -119,9 +131,15 @@ def frame(sec,parts='gef'):
     if 'g' in parts:
         
         for (b,q),seed,per in ((GE,1,6.),(GL,2,6.),(GR,3,4.)): over(p[b],q,beat(sec,seed,per))
+    if 'g' in parts:
+        for x,y,wd,h,at,up,stays,down,top in RUNS:
+            k=swell(sec,at,up,stays,down)*top
+            if k>0: c=np.dstack([np.asarray(Image.fromarray(LIGHT[...,i]).resize((int(wd*Q),int(h*Q)),Image.LANCZOS)) for i in range(4)]).clip(0,1); y0,x0=int((y-h/2)*Q),int((x-wd/2)*Q); over(p[y0:y0+c.shape[0],x0:x0+c.shape[1]],c,k)
     if 'f' in parts:
         i=lambda per,ph:int((sec/per+ph)*N+1e-6)%N
-        place(p,CE[i(4.,0)],330,232,64); place(p,CE[i(4.,13/32)][:,::-1],804-330-64,232,64)
+        place(p,CE[i(4.,0)],*EYE0,EYEW); place(p,CE[i(4.,13/32)][:,::-1],804-EYE0[0]-EYEW,EYE0[1],EYEW)
+        k=swell(sec,EYESAT,.3,.7,1.3)
+        if k>0: place(p,FLARE[i(3.,0)],*EYE0,EYEW,k); place(p,FLARE[i(3.,0)][:,::-1],804-EYE0[0]-EYEW,EYE0[1],EYEW,k)
         for x,y,r,wd,st,per,ph in CRACKS: place(p,CC[i(per,ph)] if x>402 else CC[i(per,ph)][:,::-1],x-wd*.75,y-wd*2.5+4,wd*1.5,st)
     return p
 STILL=frame(0,'')

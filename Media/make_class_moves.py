@@ -263,8 +263,16 @@ def warlock(o):
         o.piece(name, np.pad(p, ((2, 2), (2, 2), (0, 0))), (z[1].start * 2 - 4, z[0].start * 2 - 4, z[1].stop * 2 + 4, z[0].stop * 2 + 4), (per, 0, fades(keys)), alpha=keys[0][1])
     flip = lambda per, start: (per, start * per, [('flip', 0, per, 0, 0, None)])
     other = [c[:, ::-1] for c in m.CE]
-    o.piece('EyeFireLeft', m.CE, (330, 232, 394, 360), flip(4., 0), layer=2)
-    o.piece('EyeFireRight', other, (410, 232, 474, 360), flip(4., 13 / 32), layer=2)
+    (x, y), w = m.EYE0, m.EYEW
+    left, right = (x, y, x + w, y + 128), (804 - x - w, y, 804 - x, y + 128)
+    o.piece('EyeFireLeft', m.CE, left, flip(4., 0), layer=2)
+    o.piece('EyeFireRight', other, right, flip(4., 13 / 32), layer=2)
+    # The light that runs up the cracks, and the eyes' flare at its end.
+    for x, y, w, h, at, up, stays, down, top in m.RUNS:
+        o.piece('CrackLight', m.LIGHT, (x - w / 2, y - h / 2, x + w / 2, y + h / 2), (m.RUN, 0, [('fade', at, up, 0, top, OUT), ('fade', at + up + stays, down, top, 0, EASE)]), alpha=0)
+    flare = (m.RUN, 0, [('fade', m.EYESAT, .3, 0, 1, OUT), ('fade', m.EYESAT + 1, 1.3, 1, 0, EASE)])
+    o.piece('FlareLeft', m.FLARE, left, flare, flip(3., 0), layer=3, alpha=0)
+    o.piece('FlareRight', [c[:, ::-1] for c in m.FLARE], right, flare, flip(3., 0), layer=3, alpha=0)
     other = [c[:, ::-1] for c in m.CC]
     for x, y, r, wd, st, per, ph in m.CRACKS:
         o.piece('CrackFire' + ('Right' if x > 402 else 'Left'), m.CC if x > 402 else other, (x - wd * .75, y - wd * 2.5 + 4, x + wd * .75, y + wd * .5 + 4), flip(per, ph), layer=2, alpha=st)

@@ -18,7 +18,7 @@ Marks: **OK** you said yes · **?** not judged yet · **redo** you said no · **
 | Paladin | OK | liked | OK (repainted) | ? | OK (thin ring) | ? | OK: old art at 55% | ? |
 | Hunter | OK | OK: eyes and arrow, no fur | OK (repainted) | OK | OK (thin ring) | OK (fangs in the skull's color) | OK: new end at 100% (the user, 2026-12-29: "B: 100%"; it was 80%) | OK |
 | Rogue | liked | liked | ? | ? | ? | ? | pick: A or B at 75%, B suggested | ? |
-| Warlock | liked | liked | ? | ? | ? | ? | pick: ideas 1 to 11, 1 suggested | ? |
+| Warlock | OK | OK (taller eye fire; every 12 s a light runs up the cracks to the eyes) | OK (brighter violet, four green cracks, the great horn upright at the left end) | OK (the target's ring, slim, green eyes) | OK (thin ring, your frame's violet) | OK (your frame's violet) | OK (the tier 5 shoulder, 75 wide, violet, soft red tips) | OK |
 | Priest | liked | liked | ? | ? | ? | ? | waits for its Gemini picture | ? |
 | Demon Hunter | OK (no blade at the bars' end, a longer name plate) | OK (no glint there) | OK | OK | OK (thin ring) | OK | OK as it is | OK |
 | Monk | OK | OK | OK | OK | OK (thin ring) | OK | OK: three bamboo stalks behind the jade wave, full size | ? |
@@ -51,7 +51,7 @@ Already done for all 13: small emblems at 70%, see-through empty bars, bar ends 
 | Paladin | done: target frame, bar end size | done | done | done (2026-12-29, q6627); the bar end's HD file made smaller since | done | done |
 | Hunter | done: target frame, cast bar, bar end, fur still | done | done | done (2026-12-29, qcb81) | done | done |
 | Rogue | | to do | to do | | | |
-| Warlock | | to do | to do | | | |
+| Warlock | done: 2 to 7 | done | done | done (2026-12-29, q48b2) | done | done |
 | Priest | | to do | to do | | | |
 | Demon Hunter | done: your frame | done | done | done (2026-12-29, q46ba) | done | done |
 | Monk | done: bar end | done | done | done (2026-12-29, qdb01) | | |

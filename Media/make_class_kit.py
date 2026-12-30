@@ -389,6 +389,8 @@ def target(key, a, title):
         a = calmer(a)
     if key == 'deathknight':
         a = shorter(a, *(round((x - 178) / TARGET + 893.5) + PAD for x in (152, 188)), round((86 - 49) / TARGET + 276.4) - 45)
+    if key == 'warlock':
+        a = __import__('make_warlock_art').horned(a, pieces(key)['end'])
     pic = straight(a)
     face = (872 if key == 'deathknight' else 895, 279)
     seeds = {'face': face, 'health': (405, 250), 'power': (405, 336), 'level': (1025, 406)}
@@ -430,7 +432,9 @@ def target(key, a, title):
         gem = (pic[..., 0] > pic[..., 1] * 1.9) & (pic[..., 0] > .18) & (pic[..., 3] > .05) & (u < box[0] + .3 * (box[2] - box[0]))
         gem = nd.gaussian_filter(gem.astype(np.float32), .8)[..., None]
         pic = np.dstack([pic[..., :3] * (1 - gem + np.array([.934, .985, .498]) * gem), pic[..., 3]])
-    hard = key in ('shaman', 'druid', 'paladin', 'hunter')      # (painted over: hard enough as they are)
+    if key == 'warlock':
+        pic = __import__('make_warlock_art').lively(pic)
+    hard = key in ('shaman', 'druid', 'paladin', 'hunter', 'warlock')      # (painted over: hard enough as they are)
     A.tga(pic, (512, 256), title + 'TargetSmall', box, 20 if key == 'paladin' else 0 if hard else 40)
     A.tga(pic, (256, 128), title + 'TargetTiny', box, 30 if hard else 70)
     A.tga(np.dstack([wide] * 4), (512, 256), title + 'TargetHoles', box)
@@ -479,6 +483,7 @@ THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 
 THIN['deathknight'] = (14, 96.3, 119.2, [(180, 7.5), (133.5, 8), (313.5, 8)] + [(at, 3) for at in (16, 31, 60, 75, 105, 119.5, 149, 164, 196, 211, 240, 255, 284.5, 299.5, 329, 344)]
                        + [(at, 2) for at in (23.5, 68, 111.8, 156.5, 204, 248, 291.8, 336.5)])
 THIN['monk'] = (14, 94.1, 118.2, [(180, 8.5)] + [(at, 9.5) for at in (45, 135, 225.5, 314.5)])      # (its gem, its four jade blocks)
+THIN['warlock'] = (14, 96.6, 117.4, [(180, 15), (43.5, 7.5), (86, 10.5), (220, 10.5), (317, 10.5)])      # (its gem, its clamp, its three cracks)
 INNER = 96.5
 
 
@@ -641,6 +646,9 @@ def statue(key, title):
     dark[:8] = 0        # (the foot's, come round to the top)
     out = np.dstack([c, al + dark * (1 - al)])
     b = tight(out)
+    if key == 'warlock':        # (75 points wide: out of 256 it would be grainy, as the Paladin's was)
+        __import__('make_class_art').tga(straight(out), (128, 128), title + 'BarEnd', b, 40)
+        return 'bar = { %.1f, %.1f, %.1f, %.1f }' % ((b[2] - b[0]) / step, (b[3] - b[1]) / step, (b[3] - foot) / step, (b[2] - edge) / step)
     if key == 'shaman':
         out = tune(out, (b[2] - b[0]) / 256)
     A = __import__('make_class_art')
@@ -661,6 +669,8 @@ def make(key):
     if key == 'deathknight':
         a = frosted(straight(a))
         a[..., :3] *= a[..., 3:]
+    if key == 'warlock':
+        a = __import__('make_warlock_art').ringed(a, cx, cy)
     b = tight(a)
     A.tga(straight(a), (512, 512), title + 'MapRing', b, 30)
     flat, fb, said = square(key, a, cx, cy)
@@ -673,7 +683,7 @@ def make(key):
     row.append(said)
     hole = next((280 + i for i, n in enumerate(inside) if n > .5), 0) * RING
 
-    a = r['zone']
+    a = r['zone'] if key != 'warlock' else __import__('make_warlock_art').ended(r['zone'], .08, 256)
     b = tight(a, 2)
     k = ZONEBAR * (.6 * 1.13 / (W / 1248) / .3744 if key == 'druid' else 1)
     A.tga(frosted(straight(a)) if key == 'deathknight' else straight(a), (256, 64), title + 'ZonePanel', b, 40)
@@ -685,6 +695,8 @@ def make(key):
         c = straight(a)
         m = bones(c[..., :3], c[..., 3], (b[2] - b[0]) / 300)
         a = np.dstack([np.clip(c[..., :3] * (1 - m + BONE * m), 0, 1) * c[..., 3:], c[..., 3]])
+    if key == 'warlock':
+        a = __import__('make_warlock_art').ended(a, .12, 512)
     if key == 'druid':
         mid, name = 402 * W / 1248, 442 * W / 1248
     A.tga(frosted(straight(a)) if key == 'deathknight' else straight(a), (512, 128), title + 'CastBar', b, 40)

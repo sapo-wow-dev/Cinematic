@@ -52,13 +52,14 @@ def small(key,plain=False):
     # The ring: its own, small; the level's plate off (the other side, mirrored).
     k=FACE/(R-1)*(.93 if q['band']>60 else 1); rx,ry=(px-CX)/k,(py-CY)/k; r=np.hypot(rx,ry); near=np.hypot(cx+rx-M.LV[0],cy+ry-M.LV[1])<128
     ring=samp(pre,cx+np.where(near,-rx,rx),cy+ry); keep=r<R+q['band']+7; ring=ring*np.clip((R+q['band']+7-r)/3+.5,0,1)[...,None]; ring[r<R-3]=0
+    if key=='warlock': import make_warlock_art as W_; ring=W_.small_ring(px,py,CX,CY,FACE,samp)
     out=over(ring,np.where((r<R+q['band']-4)[...,None],0,bars))
     round_=(r<R+2)&(r>=0); bars_=(((py>Y[3]-.3)&(py<Y[4]+.3))|((py>Y[5]-.3)&(py<Y[6]+.3)))&(px<RIGHT+.4)&(px>CX)&(r>R+q['band']-4); back=(round_|bars_).astype(np.float32)
     if plain:
         c=out[...,:3]/np.maximum(out[...,3:],1/255); g=np.clip((c[...,0]-c[...,2]-.03)/.12,0,1)[...,None]*(r>R+22)[...,None]; l=(c@np.array([.4,.45,.15]))[...,None]
         out[...,:3]=(c*(1-g)+l*np.array([1.12,1.14,1.2])*g)*out[...,3:]; cut=st*(r>R+q['band'])[...,None]; lum=np.clip((bars[...,:3]@np.array([.4,.45,.15]))[...,None]*2.6,.35,.85); g=st*(r>R+6)[...,None]; small.strip=np.concatenate([np.repeat(lum,3,-1),g],-1); out=out*(1-cut)
     else:
-        art=np.asarray(Image.open(os.path.join(A.HERE,key+'_frame.png')).convert('RGBA')).astype(np.float32)/255; shape,big=D[key]; ms=Image.new('L',(1536*2,1024*2),0); dr=ImageDraw.Draw(ms)
+        art=np.asarray(Image.open(os.path.join(A.HERE,key+'_frame.png')).convert('RGBA')).astype(np.float32)/255; art=__import__('make_warlock_art').green_eyes(art) if key=='warlock' else art; shape,big=D[key]; ms=Image.new('L',(1536*2,1024*2),0); dr=ImageDraw.Draw(ms)
         if len(shape)==3: x,y,rr=shape; dr.ellipse([(x-rr)*2,(y-rr)*2,(x+rr)*2,(y+rr)*2],fill=255)
         else: dr.polygon([(x*2,y*2) for x,y in shape],fill=255)
         ms=np.asarray(ms.resize((1536,1024),Image.BOX)).astype(np.float32)/255*(art[...,3]>.6); ms=nd.binary_opening(ms>.5,iterations=2); lab,n=nd.label(ms); ms=lab==1+np.argmax(nd.sum(ms,lab,range(1,n+1)))
