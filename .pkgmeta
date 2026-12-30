@@ -211,6 +211,23 @@ ignore:
   - Textures/DruidVineLeftSD.tga
   - Textures/DruidVineRightSD.tga
   - Textures/DruidZonePanelSD.tga
+  - Textures/MonkBarEndSD.tga
+  - Textures/MonkCastBarSD.tga
+  - Textures/MonkFeathersLeftRestSD.tga
+  - Textures/MonkFeathersLeftSD.tga
+  - Textures/MonkFeathersRightRestSD.tga
+  - Textures/MonkFeathersRightSD.tga
+  - Textures/MonkFrameSD.tga
+  - Textures/MonkLittleSD.tga
+  - Textures/MonkMapRingSD.tga
+  - Textures/MonkMapSquareSD.tga
+  - Textures/MonkMistASD.tga
+  - Textures/MonkMistBSD.tga
+  - Textures/MonkMistCSD.tga
+  - Textures/MonkTargetSD.tga
+  - Textures/MonkTasselLeftSD.tga
+  - Textures/MonkTasselLowSD.tga
+  - Textures/MonkZonePanelSD.tga
   - Textures/HunterArrowSD.tga
   - Textures/HunterBarEndSD.tga
   - Textures/HunterCastBarSD.tga

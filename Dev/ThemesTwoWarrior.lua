@@ -564,8 +564,8 @@ local EVOKER = {
 -- (Its holes are a little smaller.)
 local MONK = {
 	aim = { art = { -4.22, 8.98, 223.13, 80.49 }, health = { 21.73, 33.53, 121.67, 19.27 }, power = { 21.73, 55.75, 121.36, 10.1 }, name = { 86.0, 125.5 } },
-	key = "monk", art = { -6.34, -15.72, 233.55, 110.48 }, holes = "MonkHoles",
-	pictures = { { 600, "MonkFrame", "" }, { 300, "MonkFrameSmall", "Small" }, { 0, "MonkFrameTiny", "Tiny" } },
+	key = "monk", art = { -6.34, -15.72, 233.55, 110.48 }, holes = "MonkHoles", sd = "MonkFrameSD",
+	pictures = { { 512, "MonkFrame", "" }, { 256, "MonkFrameSmall", "Small" }, { 0, "MonkFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 27, health = { 95.6, 33.53, 112.35, 19.42 }, power = { 95.6, 55.75, 112.35, 10.26 },
 	name = { 150.2, 26.0, 97.7 }, level = { 29.3, 73.5 }, tile = { scale = 0.83, x = -5, y = -16.3 },
 }

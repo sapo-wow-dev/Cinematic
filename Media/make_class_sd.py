@@ -107,6 +107,7 @@ SETS = dict(
 # A line for each class: its sheets (8 by 4 pictures); what is laid over the art, ending softly in it (its edge isn't made hard); what is light added
 # over the art (only coarser). By name, or how the name begins.
 SHEETS = dict(
+    Monk=('FeathersLeft', 'FeathersRight'),
     Warrior=('FireLeft', 'FireRight'),
     DeathKnight=('FrostLeft', 'FrostRight'),
     DemonHunter=('FireLeft', 'FireRight', 'GlintLow', 'GlintLeft', 'GlintRight'),
@@ -122,6 +123,7 @@ SOFT = dict(
     Paladin=('Glint', 'Shimmer', 'Eyes'),
 )
 GLOWS = dict(
+    Monk=('Mist',),
     Hunter=('Eyes',),
     Evoker=('Gem', 'Ember', 'Mouth'),
     Shaman=('Gem', 'Bolt'),
