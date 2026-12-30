@@ -231,6 +231,50 @@ if release then
 	ns.ThemesTwoMonk.Refresh()
 	Check(bar:IsShown() and ours.third == bar, "third bar: the same one again")
 
+	-- Numbers: the game's own words, left, right and middle, on yours and the third bar; gone with Class off.
+	local function Words(on, ...)
+		on.TextString, on.LeftText, on.RightText = on:CreateFontString(), on:CreateFontString(), on:CreateFontString()
+		on.TextString:SetText((select(1, ...)))
+		on.LeftText:SetText((select(2, ...)))
+		on.RightText:SetText((select(3, ...)))
+		return on
+	end
+	local function Read(texts) return ("%s|%s|%s"):format(texts[1]:GetText() or "", texts[2]:GetText() or "", texts[3]:GetText() or "") end
+	Check(ours.healthText:GetText() == "82 / 100" and not ours.copied, "numbers: a bar of the game's with no texts, ours by the setting")
+	db.styleClassOn = false
+	ns.ApplyClassSet(true)
+	frame.healthbar, frame.manabar = Words(CreateFrame("StatusBar"), "", "100%", "554 K"), Words(CreateFrame("StatusBar"), "", "", "26")
+	Words(stagger, "", "40%", "250 K")
+	db.styleClassOn = true
+	ns.ApplyClassSet(true)
+	Check(Read(ours.healthTexts) == "|100%|554 K" and Read(ours.powerTexts) == "||26", "numbers: the game's, left and right: " .. Read(ours.healthTexts))
+	Check(Read(ours.thirdTexts) == "|40%|250 K", "numbers: the third bar's too: " .. Read(ours.thirdTexts))
+	frame.healthbar.LeftText:SetText("")
+	frame.healthbar.RightText:SetText("")
+	frame.healthbar.TextString:SetText("277 K / 554 K")
+	stagger.RightText:SetText("90 K")
+	ns.ThemesTwoMonk.Refresh()
+	Check(Read(ours.healthTexts) == "277 K / 554 K||" and Read(ours.thirdTexts) == "|40%|90 K", "numbers: as the game writes them, a refresh of ours leaves them")
+	stagger:Hide()
+	ns.ThemesTwoMonk.Refresh()
+	stagger.RightText:SetText("80 K")
+	Check(Read(ours.thirdTexts) == "||", "numbers: none with the third bar gone, and no longer told")
+	stagger:Show()
+	ns.ThemesTwoMonk.Refresh()
+	Check(Read(ours.thirdTexts) == "|40%|80 K", "numbers: back with it")
+	db.styleClassTheme = "shaman"
+	ns.ApplyClassSet(true)
+	local other = ns.ThemesTwoShaman.State()
+	frame.healthbar.TextString:SetText("1 K / 554 K")
+	Check(Read(other.healthTexts) == "1 K / 554 K||" and Read(ours.healthTexts) == "||", "numbers: another class's look: on it, not on the one before")
+	db.styleClassOn = false
+	ns.ApplyClassSet(true)
+	frame.healthbar.TextString:SetText("2 K / 554 K")
+	Check(Read(other.healthTexts) == "||" and Read(other.thirdTexts) == "||", "numbers: Class off, no longer told")
+	frame.healthbar, frame.manabar, stagger.TextString, stagger.LeftText, stagger.RightText = nil, nil, nil, nil, nil
+	db.styleClassOn, db.styleClassTheme = true, "monk"
+	ns.ApplyClassSet(true)
+
 	-- Shields: on yours at once and as they change; none on the small quiet ones.
 	local shield
 	ours.shield.SetValue = function(_, v) shield = v end

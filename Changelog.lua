@@ -11,6 +11,9 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-30", page = "Style General", title = "Class themes",
+		text = "Dress your screen in your class's own art: unit frames, minimap ring, cast bar and action bar ends, for all 13 classes. " ..
+			"Click Class on the Style page to turn it on, then choose which parts to use. Off until you turn it on." },
 	{ date = "2026-12-29", page = "Range Vision", title = "Range Vision: a look for each icon",
 		text = "Pick one spell icon, a few or all of them, and change their size, border and spacing together. " ..
 			"Positions are in pixels now, and icons sit closer together." },

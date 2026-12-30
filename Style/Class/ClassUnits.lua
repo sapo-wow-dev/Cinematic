@@ -30,7 +30,29 @@ local function Fill(bar, value, most, snap)
 	bar:SetMinMaxValues(0, most)
 	Flow(bar, value, snap)
 end
--- Your bars' texts, as the game's Status Text setting has them: numbers, percent, or none. (They may be secret: only passed on.)
+-- The bars' numbers: the game's own words, as it writes them on its bar under ours (left, right and middle: its Status Text setting, 554 K,
+-- rounding, "Dead", the mouse on it). Its words may be secret: only passed on.
+-- Cost: a call or two more each time the game writes, on worn frames only.
+local FIELDS = { "TextString", "LeftText", "RightText" }
+local written = setmetatable({}, { __mode = "k" }) -- (the game's text: ours that say the same)
+function Units.Copy(bar, texts, on)
+	if not (bar and bar.TextString) then return false end
+	for i, field in ipairs(FIELDS) do
+		local theirs, ours = bar[field], texts[i]
+		if theirs then
+			local list = written[theirs]
+			if on and not list then
+				list = {}
+				written[theirs] = list
+				hooksecurefunc(theirs, "SetText", function(_, words) for text in pairs(list) do text:SetText(words) end end)
+			end
+			if list then list[ours] = on or nil end
+		end
+		if on and theirs then ours:SetText(theirs:GetText()) else ours:SetText("") end
+	end
+	return on
+end
+-- Where the game's bar has no such texts (f.copied is false): numbers, percent, or none, by the same setting.
 local says
 local function Says(text, value, most, percent)
 	if says == "PERCENT" and percent then text:SetFormattedText("%d%%", percent)
@@ -57,7 +79,7 @@ local function Health(o, snap)
 	end
 	local unit, f = Unit(o), o.f
 	Fill(f.health, UnitHealth(unit), UnitHealthMax(unit), snap)
-	if f.healthText then
+	if f.healthText and not f.copied then
 		Says(f.healthText, UnitHealth(unit), UnitHealthMax(unit), says == "PERCENT" and UnitHealthPercent and CurveConstants
 			and UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
 	end
@@ -66,7 +88,7 @@ local function Power(o, snap)
 	local unit, f = Unit(o), o.f
 	if not f.power then return end
 	Fill(f.power, UnitPower(unit), UnitPowerMax(unit), snap)
-	if f.powerText then
+	if f.powerText and not f.copied then
 		local most = UnitPowerMax(unit)
 		if Plain(most) and most <= 0 then f.powerText:SetText("") -- (no power at all: the game writes nothing)
 		elseif not Plain(most) and says and says ~= "PERCENT" and _G.C_StringUtil and _G.C_StringUtil.TruncateWhenZero then
@@ -143,7 +165,7 @@ end
 local function Refresh(o)
 	if not UnitExists(Unit(o)) then return end
 	if o.f.Follow then o.f:Follow() end
-	if o.f.healthText then says = GetCVar("statusText") == "1" and GetCVar("statusTextDisplay") or nil end
+	if o.f.healthText and not o.f.copied then says = GetCVar("statusText") == "1" and GetCVar("statusTextDisplay") or nil end
 	Who(o)
 	Health(o, true)
 	Kind(o)

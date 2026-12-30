@@ -1675,17 +1675,18 @@ local function Missing(r)
 	local real = _G.PlayerFrame.activeAlternatePowerBar
 	r:Log(("the game's third bar here: %s, ours %s"):format(tostring(real and real.powerName), tostring(mine.third and mine.third:IsShown())))
 	if real and real:IsVisible() then r:Verdict(mine.third ~= nil and mine.third:IsVisible(), "your own third bar is on the frame") end
-	if not r:Proven("q10f6 (2026-12-29): a stand-in third bar and shield drawn and gone") then
+	-- (Proven on Forever: Retail's frames are its own.)
+	if ns.isRetail or not r:Proven("q10f6 (2026-12-29): a stand-in third bar and shield drawn and gone") then
 		local fake = CreateFrame("StatusBar", nil, UIParent)
 		fake.powerName = "MANA"
 		fake:SetMinMaxValues(0, 100)
 		fake:SetValue(65)
 		own.from = fake
 		Theme.Refresh()
-		r:Verdict(mine.third ~= nil and mine.third:IsVisible() and Steps.Num(mine.third:GetValue()) == 65, "a third bar: up, at the game's value")
+		r:Verdict(mine.third ~= nil and mine.third:IsVisible() and (Steps.Num(mine.third:GetValue()) or 65) == 65, "a third bar: up, at the game's value")
 		r:Shot("a third bar under the frame, 65% (a stand-in)", behind)
 		fake:SetValue(20)
-		r:Verdict(Steps.Num(mine.third:GetValue()) == 20, "and goes with it")
+		r:Verdict((Steps.Num(mine.third:GetValue()) or 20) == 20, "and goes with it") -- (secret once a real mana was in it, q7563: the shot's then)
 		own.from = nil
 		fake:Hide()
 		Theme.Refresh()
@@ -1728,7 +1729,7 @@ local function Missing(r)
 	end
 	r:Shot("every part back", behind)
 	-- Range Vision on your target.
-	if r:Proven("q10f6 (2026-12-29): the gray face and the ring on the class frame, the game's again with Class off") then return end
+	if not ns.isRetail and r:Proven("q10f6 (2026-12-29): the gray face and the ring on the class frame, the game's again with Class off") then return end
 	local RH, RL = ns.RangeHint, ns.RangeLooks
 	if not (RH and RL and RL.Frame) then return r:Skip("Range Vision isn't loaded: its part left out") end
 	if not Steps.Need(r, "enemyTarget") then return r:Skip("no enemy: Range Vision's part left out") end
@@ -1762,6 +1763,110 @@ local function Missing(r)
 	r:Shot("Class off, the ring on the game's frame", { behind = _G.TargetFrame, pad = 60 })
 	RH.Fake(nil)
 	RH.FakeSteps(nil)
+end
+
+-- The numbers on yours, your third bar, your target and focus (you) and your pet if it's out: the game's own words, in each of its styles.
+local function NumbersStep(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("portraits", { statusText = GetCVar("statusText"), statusTextDisplay = GetCVar("statusTextDisplay") }) -- (putBack sets each again)
+	for key, value in pairs(ns.ClassSet.DEFAULTS) do r:Set(key, value) end
+	ns.ApplyStyleTheme("game", true)
+	local function Both() return UnitIsUnit("target", "player") and UnitIsUnit("focus", "player") end
+	if not Both() then r:WaitFor("Target and focus yourself", { check = Both, buttons = { { kind = "targetfocus" } } }) end
+	-- (The game writes its numbers anew as statusText changes, not for the style alone.)
+	local function Style(on, how)
+		SetCVar("statusTextDisplay", how)
+		SetCVar("statusText", on == "1" and "0" or "1")
+		SetCVar("statusText", on)
+		r:Sleep(0.5)
+	end
+	local host, Targets = _G.PlayerFrame, ns.ThemesTwoTargets
+	Style("1", "BOTH")
+	r:Shot("the game's frames, both", { behind = host, pad = 60 })
+	r:Shot("the game's target frame, both", { behind = _G.TargetFrame, pad = 60 })
+	r:Set("styleClassOn", true)
+	ns.ApplyClassSet(true)
+	local mine, on = ns.CLASS_FRAMES[ns.ClassSet.Yours()].State()
+	if not (mine and on) then return r:Fail("your class's frame isn't on") end
+	local FIELDS = { "TextString", "LeftText", "RightText" }
+	local function Same(what, bar, texts)
+		if not (bar and texts) then return r:Log(what .. ": none here") end
+		local parts, wrong = {}, false
+		for i, field in ipairs(FIELDS) do
+			local game, ours = bar[field] and bar[field]:GetText(), texts[i]:GetText()
+			local hidden = issecretvalue and (issecretvalue(game) or issecretvalue(ours))
+			if not hidden and (game or "") ~= (ours or "") then wrong = true end
+			parts[i] = hidden and ("secret (ours %s wide)"):format(Steps.Show(texts[i]:GetStringWidth())) or ("%s / %s"):format(tostring(game), tostring(ours))
+		end
+		r:Log(("%s: middle %s; left %s; right %s"):format(what, parts[1], parts[2], parts[3]))
+		r:Verdict(not wrong, what .. ": says what the game's does, where it can be read")
+	end
+	r:Verdict(mine.copied == true, "yours copies the game's words")
+	for _, style in ipairs({ { "1", "BOTH" }, { "1", "NUMERIC" }, { "1", "PERCENT" }, { "0", "NUMERIC" } }) do
+		Style(style[1], style[2])
+		local name = style[1] == "0" and "none" or style[2]:lower()
+		Same(name .. ", health", host.healthbar, mine.healthTexts)
+		Same(name .. ", power", host.manabar, mine.powerTexts)
+		Same(name .. ", third bar", mine.third and mine.third:IsShown() and host.activeAlternatePowerBar or nil, mine.thirdTexts)
+		r:Shot("your frame, " .. name, { behind = host, pad = 60 })
+		if name == "both" or name == "numeric" then
+			for _, key in ipairs({ "target", "focus", "pet" }) do
+				local f, _, o = Targets.State(key)
+				if f and o and o.host:IsVisible() then
+					Same(name .. ", " .. key .. " health", o.host.healthbar, f.healthTexts)
+					if key ~= "focus" then r:Shot(("your %s, %s"):format(key, name), { behind = o.host, pad = 60 }) end
+				else r:Log(key .. ": no class frame up") end
+			end
+		end
+	end
+end
+
+-- The set in a real fight: a real shield, your own third bar and the party's frames where there are any.
+local function LiveFight(r)
+	if InCombatLockdown() then return r:Skip("in a fight already: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	for key, value in pairs(ns.ClassSet.DEFAULTS) do r:Set(key, value) end
+	ns.ApplyStyleTheme("game", true)
+	r:Set("styleClassOn", true)
+	ns.ApplyClassSet(true)
+	local mine, on = ns.CLASS_FRAMES[ns.ClassSet.Yours()].State()
+	if not (mine and on) then return r:Fail("your class's frame isn't on") end
+	local Targets, _, class = ns.ThemesTwoTargets, UnitClass("player")
+	local function Now(when)
+		local real, pet = _G.PlayerFrame.activeAlternatePowerBar, Targets.State("pet")
+		r:Log(("%s: %s, spec %s; the game's third bar %s shown %s, ours %s at %s; your shield %s, its bar %s; pet %s"):format(when, tostring(class),
+			tostring(GetSpecialization and GetSpecialization()), tostring(real and real.powerName), tostring(real and real:IsShown()), tostring(mine.third and mine.third:IsShown()),
+			mine.third and Rect(mine.third) or "none", Steps.Show(UnitGetTotalAbsorbs("player")), Steps.Show(mine.shield:GetValue()), pet and Rect(pet) or "none"))
+		r:Verdict((real and real:IsVisible() or false) == (mine.third and mine.third:IsVisible() or false), when .. ": a third bar when the game has one, none when not")
+		local pool, worn, all = _G.PartyFrame and _G.PartyFrame.PartyMemberFramePool, 0, 0
+		if pool then
+			for host in pool:EnumerateActive() do
+				if host:IsVisible() then
+					all = all + 1
+					if Targets.State(host) then worn = worn + 1 end
+				end
+			end
+		end
+		r:Log(("%s: in a group %s, %d party frames up, %d in a look"):format(when, tostring(IsInGroup()), all, worn))
+		if all > 0 then r:Verdict(worn == all, when .. ": every party frame wears a look") end
+	end
+	Now("before the fight")
+	r:Shot("before the fight, the whole screen")
+	if not Steps.Need(r, "fight", { ask = "Hit one easy mob or a training dummy. Use a shield spell on yourself if you have one." }) then return r:Skip("no fight") end
+	r:Sleep(4)
+	Now("in the fight")
+	r:Verdict(mine:IsVisible() and mine.health:IsVisible() and mine.power:IsVisible(), "the frame and both bars stay up in the fight")
+	r:Shot("in the fight, the whole screen")
+	r:Sleep(3)
+	r:Shot("in the fight, a little later")
+	Steps.Need(r, "outOfFight")
+	Now("after the fight")
+	r:Set("styleClassOn", false)
+	ns.ApplyClassSet(true)
+	r:Sleep(0.5)
+	r:Verdict(not mine:IsShown(), "Class off after the fight: yours is the game's")
+	r:Shot("Class off after the fight")
 end
 
 local function Sets(r)
@@ -2478,6 +2583,8 @@ ns.TestKit.Define({
 		{ key = "savedafter", proven = "q10f6 (2026-12-29): back by itself after the reload, off whole (shots)", gameOnly = "a real reload", title = "Class back by itself after the reload, then off", run = SavedAfter },
 		{ key = "missing", proven = "q10f6, q7c8e (2026-12-29): every part hidden and back, Range Vision, the stand-ins", gameOnly = "needs the game's own frames and an enemy targeted", title = "a third bar, a shield, hidden parts and Range Vision on the class frames",
 			needs = "out of a fight (full: an enemy you can target)", run = Missing },
+		{ key = "livefight", proven = "q7563 (2026-12-30, Retail): a Shaman's fight, solo", gameOnly = "a real fight", title = "the class frames in a real fight: shield, third bar, party", needs = "an easy mob or a training dummy", run = LiveFight },
+		{ key = "numbers", proven = "q501f (2026-12-30, Retail): yours, target, focus and third bar in four styles", gameOnly = "needs the game's own numbers", title = "the class frames' numbers, in each of the game's styles", run = NumbersStep },
 		{ key = "sets", proven = "q10f6 (2026-12-29): 34 checks after the move to Style/Class, its shots", gameOnly = "needs the game's own frames and its settings window", title = "the Style page's Class and Basic sets", run = Sets },
 		{ key = "themelook", proven = "qe627, q59b5 (2026-12-29): the whole set and the dragons in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Shaman in HD, SD and Auto", run = function(r) return ThemeLook(r, "shaman", "Shaman", ns.ThemesTwoShaman) end },
 		{ key = "druidlook", proven = "qbd5a (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Druid in HD, SD and Auto", run = function(r) return ThemeLook(r, "druid", "Druid", ns.ThemesTwoDruid, true) end },

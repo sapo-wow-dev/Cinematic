@@ -991,12 +991,21 @@ local function Draw(look, on, kind)
 	if not (kind and kind.quiet) then
 		f.healthText = Text(f, "TextStatusBarText", nil, "CENTER", middle, health[2] + health[4] / 2, white)
 		f.powerText = Text(f, "TextStatusBarText", nil, "CENTER", middle, power[2] + power[4] / 2, white)
+		-- (Middle, left, right: where the game writes each, Units.Copy. Both bars' in line, clear of the ring.)
+		local left, right = math.max(health[1], power[1]) + 4, math.min(health[1] + health[3], power[1] + power[3]) - 4
+		f.healthTexts, f.powerTexts = { f.healthText }, { f.powerText }
+		for texts, box in pairs({ [f.healthTexts] = health, [f.powerTexts] = power }) do
+			texts[2] = Text(f, "TextStatusBarText", nil, "LEFT", left, box[2] + box[4] / 2, white)
+			texts[3] = Text(f, "TextStatusBarText", nil, "RIGHT", right, box[2] + box[4] / 2, white)
+		end
 	end
 	if kind then -- (no level on the small ones; their numbers a little smaller, for the lower bars)
 		if f.healthText then
 			local file, _, flags = f.healthText:GetFont()
-			f.healthText:SetFont(file, 9, flags)
-			f.powerText:SetFont(file, 8, flags)
+			for i = 1, 3 do
+				f.healthTexts[i]:SetFont(file, 9, flags)
+				f.powerTexts[i]:SetFont(file, 8, flags)
+			end
 		end
 		if look.creature then
 			f.strip = f:CreateTexture(nil, "ARTWORK", nil, -1)
@@ -1062,18 +1071,36 @@ local function MakeThird(f)
 		box:SetPoint("BOTTOMRIGHT", edge[1], -edge[1])
 		box:SetColorTexture(edge[2], edge[3], edge[4], 1)
 	end
+	-- (Its numbers, on the frame itself: over the art. A size less than the others, for its lower bar.)
+	local x, y, wide = power[1] + 8, power[2] + power[4] + RIM[f.look.key] + 4.1, power[3] - 16
+	f.thirdTexts = {}
+	for i, at in ipairs({ { "CENTER", wide / 2 }, { "LEFT", 3 }, { "RIGHT", wide - 3 } }) do
+		local text = Text(f, "TextStatusBarText", nil, at[1], x + at[2], y, { 1, 1, 1 })
+		local file, _, flags = text:GetFont()
+		text:SetFont(file, 8, flags)
+		f.thirdTexts[i] = text
+	end
 	return bar
 end
 local function Third(o)
 	local f, from, area = o.f, _G.PlayerFrame.activeAlternatePowerBar, _G.PlayerFrameAlternatePowerBarArea
 	if o.from then from, area = o.from, o.from end -- (the test's, for a class with none)
 	local on = from and area and from:IsShown() and area:IsShown() and true or false
-	for bar, ours in pairs(copies) do if ours == f.third and (bar ~= from or not on) then copies[bar] = nil end end
+	for bar, ours in pairs(copies) do
+		if ours == f.third and (bar ~= from or not on) then
+			copies[bar] = nil
+			Units.Copy(bar, f.thirdTexts, false)
+		end
+	end
 	if on then
 		f.third = f.third or MakeThird(f)
 		if f.parts and not f.parts.third then
 			f.parts.third = true
 			table.insert(f.parts.Power, f.third)
+			for _, text in ipairs(f.thirdTexts) do
+				table.insert(f.parts.Power, text)
+				table.insert(f.parts.Numbers, text)
+			end
 			HideAgain()
 		end
 		if copies[from] ~= f.third then
@@ -1082,6 +1109,7 @@ local function Third(o)
 			f.third:SetMinMaxValues(from:GetMinMaxValues())
 			f.third:SetValue(from:GetValue())
 			Paint(f.third, from)
+			Units.Copy(from, f.thirdTexts, true)
 		end
 	end
 	if f.third then f.third:SetShown(on) end
@@ -1106,12 +1134,27 @@ local function Parts(f)
 	end)
 	f.parts = {
 		Portrait = { f.face }, Name = { f.name, f.shade }, Level = { f.level, f.skull }, Art = { gate, f.strip },
-		Health = { f.health, f.healthText }, Power = { f.power, f.powerText }, Numbers = { f.healthText, f.powerText },
+		Health = { f.health }, Power = { f.power }, Numbers = {},
 	}
+	for part, texts in pairs({ Health = f.healthTexts or {}, Power = f.powerTexts or {} }) do
+		for _, text in ipairs(texts) do
+			table.insert(f.parts[part], text)
+			table.insert(f.parts.Numbers, text)
+		end
+	end
 	return f.parts
+end
+-- (Its numbers: the game's own words. The Shoulder Cam's stand-in is you: your frame's.)
+local function Numbers(f, host, on)
+	if not (f and f.healthTexts) then return end
+	local from = host.stand and _G.PlayerFrame or host
+	f.copied = Units.Copy(from.healthbar, f.healthTexts, on)
+	Units.Copy(from.manabar, f.powerTexts, on)
 end
 local function Wears(host, f)
 	if wornBy[host] == f then return end
+	Numbers(wornBy[host], host, false)
+	Numbers(f, host, true)
 	wornBy[host] = f
 	HideAgain()
 end
@@ -1191,7 +1234,12 @@ local function Make(look)
 		Units.PARTS.player(host, on)
 		if not on then
 			own.events:UnregisterAllEvents()
-			for bar, ours in pairs(copies) do if ours == own.f.third then copies[bar] = nil end end
+			for bar, ours in pairs(copies) do
+				if ours == own.f.third then
+					copies[bar] = nil
+					Units.Copy(bar, own.f.thirdTexts, false)
+				end
+			end
 			return true
 		end
 		for _, list in ipairs({ Units.EVENTS, Units.MORE.player, { "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" } }) do
