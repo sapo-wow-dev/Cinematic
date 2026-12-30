@@ -589,7 +589,10 @@ for _, class in ipairs({
 		title .. ": its bars are on its own level, under the art's layer")
 	-- (Its name in the panel's middle; a long one smaller, down to 8.5, and a short one back at 10. A stand-in's letter: half its size.)
 	local letters = 10
-	function blade.name:SetFont(_, size) self.size = size end
+	-- (Its font by ns.SetTextFont, every alphabet kept; SetFont alone shows a Russian, Korean or Chinese name as boxes.)
+	local SetTextFont, raw = ns.SetTextFont, false
+	function ns.SetTextFont(text, _, size) text.size = size end
+	function blade.name:SetFont() raw = true end
 	function blade.name:GetUnboundedStringWidth() return letters * (self.size or 10) / 2 end
 	local room, sizes = blade.look.name[3], {}
 	for i, wide in ipairs({ room - 1, room * 10 / 9.4, room * 2, room - 1 }) do
@@ -597,6 +600,8 @@ for _, class in ipairs({
 		Theme.FitName(blade)
 		sizes[i] = blade.nameSize
 	end
+	ns.SetTextFont = SetTextFont
+	Check(not raw, title .. ": its name is never sized with SetFont")
 	Check(table.concat(sizes, " ") == "10 9 8.5 10", title .. ": a long name gets smaller, a short one doesn't (" .. table.concat(sizes, " ") .. ")")
 	-- (Only the Warrior, the Death Knight, the Rogue and the Hunter have something that moves: its files are there at every size, and it goes with the picture's size.)
 	-- (The other nine play make_class_moves.py's pieces.)

@@ -667,7 +667,7 @@ local function FitName(f)
 	for _, size in ipairs(f.look.sizes or NAME_SIZES) do
 		if f.nameSize ~= size then
 			f.nameSize = size
-			f.name:SetFont(FONT, size, "")
+			ns.SetTextFont(f.name, FONT, size, "") -- (never SetFont: a Russian, Korean or Chinese name would be boxes)
 		end
 		local wide = f.name:GetUnboundedStringWidth()
 		if not wide or issecretvalue and issecretvalue(wide) or wide <= f.look.name[3] then return end
@@ -758,7 +758,7 @@ end
 -- (Numbers in the game's own font: Marcellus' 1 reads as an I, and its 3, 5 and 7 hang below the line. qd4fc.)
 local function Text(f, font, size, point, x, y, color)
 	local text = f:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall", 7)
-	if size then text:SetFont(FONT, size, "") end
+	if size then ns.SetTextFont(text, FONT, size, "") end
 	text:SetPoint(point, f, "TOPLEFT", x, -y)
 	text:SetTextColor(color[1], color[2], color[3])
 	if size or color == GOLD then
