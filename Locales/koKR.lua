@@ -391,7 +391,6 @@ L["Default position"] = "기본 위치"
 L["At the mouse cursor in combat"] = "전투 중 마우스 커서 옆"
 L["Fade in/out"] = "페이드 인/아웃"
 L["After hovering for"] = "마우스를 올린 시간"
-L["On first hover"] = "처음 올릴 때"
 L["After %d sec"] = "%d초 후"
 L["At the mouse cursor"] = "마우스 커서 옆"
 L["Health bar"] = "생명력 바"
@@ -4821,13 +4820,11 @@ L["Hides tooltips once the mouse is still, or shows them only once it's still."]
 L["Every tooltip, in the world and on the UI."] = "월드와 UI의 모든 툴팁."
 L["Pick which parts of the tooltip show and when."] = "툴팁의 어떤 부분을 언제 보일지 고르세요."
 L["Where tooltips show: their usual corner or by your mouse."] = "툴팁 위치: 평소 모서리 또는 마우스 옆."
-L["How long you hover before the After column's parts show."] = "이후 열의 부분이 보이기 전에 마우스를 올려 두는 시간."
 L["The box around the tooltip."] = "툴팁 둘레의 상자."
 L["Level (enemies)"] = "레벨 (적)"
 L["The level line of players and NPCs you can attack."] = "공격할 수 있는 플레이어와 NPC의 레벨 줄."
 L["Right-click hints"] = "오른쪽 클릭 안내"
 L["The right-click hint lines on frames and items."] = "창과 아이템의 오른쪽 클릭 안내 줄."
-L["These tooltips show the After column's parts right away."] = "이 툴팁은 이후 열의 부분을 바로 보여 줍니다."
 L["Filtered tooltips"] = "거른 툴팁"
 L["Type a tooltip's top line as the game shows it."] = "툴팁의 첫 줄을 게임에 표시되는 그대로 입력하세요."
 L["Turns fading of other addons' frames in CineMode on or off."] = "CineMode에서 다른 애드온 창을 흐리게 하는 기능을 켜거나 끕니다."
@@ -8450,11 +8447,7 @@ L["Past 28 yards, how much of a title still shows when the game thinks it's behi
 L["This page couldn't finish loading: the game stopped it partway. Type /reload to load it again."] = "이 페이지를 끝까지 불러오지 못했습니다: 게임이 도중에 멈췄습니다. /reload를 입력해 다시 불러오세요."
 L["no spell"] = "주문 없음"
 
--- Style/CombatTextPage.lua
-L["Ours look the way the Look tab sets them. The game's look as they always do."] = "Cinematic 숫자는 모양 탭 설정대로 보입니다. 게임 숫자는 늘 보이던 대로."
-
 -- Style/Studio/Frames/CombatBand.lua
-L["Follows Default. To give it a look of its own, change Look from in the Bar part."] = "기본을 따릅니다. 자체 모양을 주려면 바 부분에서 바라보는 쪽을 바꾸세요."
 L["Off: this cast bar page's Enable Page is off, so nothing here shows in the game."] = "꺼짐: 이 시전 바 페이지의 '페이지 사용'이 꺼져 있어 여기 설정은 게임에 보이지 않습니다."
 
 -- Style/Studio/Frames/FloatingText.lua
@@ -8471,9 +8464,6 @@ L["For rares, the Rare spotted card can show in its place (Addons > Conflicts)."
 
 -- UI/CooldownGrid.lua
 L["Shows only while you don't have the buff, or while your target doesn't have your DoT."] = "버프가 없는 동안, 또는 대상에 내 지속 피해가 없는 동안에만 나옵니다."
-
--- UI/RuleEditor.lua
-L["True if either side is true. If you pick it right after an AND that was added for you, it replaces that AND."] = "어느 한쪽이 참이면 참. 자동으로 추가된 AND 바로 뒤에서 고르면 그 AND를 대신합니다."
 
 -- UI/Why.lua
 L["Heal Vision fades it: they're dead (Dead opacity)"] = "Heal Vision이 흐리게 함: 죽음 (죽은 파티원 불투명도)"
@@ -11399,3 +11389,35 @@ L["Drag it in the picture too."] = "그림에서 드래그할 수도 있습니�
 L["One pixel less, ten with Shift."] = "1픽셀 줄이기, Shift와 함께 10픽셀."
 L["One pixel more, ten with Shift."] = "1픽셀 늘리기, Shift와 함께 10픽셀."
 L["Space between two icons."] = "두 아이콘 사이의 간격."
+L["Distance text"] = "거리 텍스트"
+
+-- Profiles/Welcome.lua
+L["Watch the tour \194\183 1\194\189 min"] = "둘러보기 보기 · 1분 30초"
+
+-- Style/Class/StyleBuilder.lua
+L["Basic"] = "기본형"
+L["Lightning Bolt"] = "번개 화살"
+L["Theme Look"] = "테마 모양"
+-- Style/Class/ClassSet.lua
+L["Cast Bar"] = "시전 바"
+L["Target & Focus"] = "대상 및 주시 대상"
+-- Visions/EmoteVision.lua
+L["Someone nearby levels up"] = "근처의 누군가가 레벨 업함"
+L["A player near you who isn't in your group reaches a new level, while their nameplate is up."] = "파티에 속하지 않은 근처 플레이어가 이름표가 보이는 동안 새 레벨에 오릅니다."
+L["Level ups nearby"] = "근처 레벨 업"
+L["Other Players"] = "다른 플레이어"
+L["Their Class"] = "상대 직업"
+L["Rares & Elites"] = "희귀 및 정예"
+L["Dragon"] = "용"
+
+-- UI/ShowMouse.lua
+L["How long you hover before the rest of the tooltip shows."] = "툴팁의 나머지가 보이기 전에 마우스를 올려 두는 시간."
+L["Only at first"] = "처음에만"
+L["Guild and title"] = "길드와 칭호"
+L["Class and type"] = "직업과 유형"
+L["Faction"] = "진영"
+L["The tooltips of mobs your quests need skip the wait."] = "퀘스트에 필요한 몹의 툴팁은 기다리지 않고 바로 다 보입니다."
+
+-- UI/ShowPages.lua
+L["Only if castable"] = "시전 가능할 때만"
+L["Never shows on a character who can't cast it."] = "이 효과를 시전할 수 없는 캐릭터에서는 표시되지 않습니다."

@@ -645,7 +645,6 @@ L["Default position"] = "Posición predeterminada"
 L["At the mouse cursor in combat"] = "Junto al cursor del ratón en combate"
 L["Fade in/out"] = "Aparecer/desaparecer"
 L["After hovering for"] = "Tras pasar el ratón"
-L["On first hover"] = "Al pasar el ratón"
 L["After %d sec"] = "Tras %d s"
 L["At the mouse cursor"] = "Junto al cursor del ratón"
 L["Health bar"] = "Barra de salud"
@@ -5753,13 +5752,11 @@ L["Hides tooltips once the mouse is still, or shows them only once it's still."]
 L["Every tooltip, in the world and on the UI."] = "Todos los tooltips, en el mundo y en la interfaz."
 L["Pick which parts of the tooltip show and when."] = "Elige qué partes del tooltip se muestran y cuándo."
 L["Where tooltips show: their usual corner or by your mouse."] = "Dónde se muestran los tooltips: en su esquina habitual o junto a tu ratón."
-L["How long you hover before the After column's parts show."] = "Cuánto tiempo pasas el ratón antes de que se muestren las partes de la columna Tras."
 L["The box around the tooltip."] = "El recuadro del tooltip."
 L["Level (enemies)"] = "Nivel (enemigos)"
 L["The level line of players and NPCs you can attack."] = "La línea de nivel de jugadores y PNJ a los que puedes atacar."
 L["Right-click hints"] = "Ayudas de clic derecho"
 L["The right-click hint lines on frames and items."] = "Las líneas de ayuda de clic derecho en marcos y objetos."
-L["These tooltips show the After column's parts right away."] = "Estos tooltips muestran al instante las partes de la columna Tras."
 L["Filtered tooltips"] = "Tooltips filtrados"
 L["Type a tooltip's top line as the game shows it."] = "Escribe la primera línea de un tooltip tal como la muestra el juego."
 L["Turns fading of other addons' frames in CineMode on or off."] = "Activa o desactiva el desvanecido de los marcos de otros addons en CineMode."
@@ -8628,12 +8625,6 @@ L["Past 28 yards, how much of a title still shows when the game thinks it's behi
 L["This page couldn't finish loading: the game stopped it partway. Type /reload to load it again."] = "Esta página no pudo terminar de cargar: el juego la detuvo a medias. Escribe /reload para cargarla de nuevo."
 L["no spell"] = "ningún hechizo"
 
--- Style/CombatTextPage.lua
-L["Ours look the way the Look tab sets them. The game's look as they always do."] = "Los nuestros se ven como los ajusta la pestaña Aspecto. Los del juego, como siempre."
-
--- Style/Studio/Frames/CombatBand.lua
-L["Follows Default. To give it a look of its own, change Look from in the Bar part."] = "Sigue a Predeterminado. Para darle un aspecto propio, cambia Aspecto desde en la parte Barra."
-
 -- Style/StylePages.lua
 L["All styles"] = "Todos los estilos"
 L["Every look in Cinematic, on one page."] = "Todos los aspectos de Cinematic, en una página."
@@ -8641,9 +8632,6 @@ L["How it looks."] = "Cómo se ve."
 
 -- UI/CooldownGrid.lua
 L["Shows only while you don't have the buff, or while your target doesn't have your DoT."] = "Solo se muestra mientras no tengas el beneficio, o mientras tu objetivo no tenga tu DoT."
-
--- UI/RuleEditor.lua
-L["True if either side is true. If you pick it right after an AND that was added for you, it replaces that AND."] = "Verdadero si cualquiera de los lados es verdadero. Si lo eliges justo después de un AND que se añadió por ti, sustituye a ese AND."
 
 -- UI/Why.lua
 L["Heal Vision fades it: they're dead (Dead opacity)"] = "Heal Vision lo atenúa: está muerto (Opacidad de los muertos)"
@@ -11637,6 +11625,35 @@ L["Pick it too"] = "Elegirlo también"
 L["Red when far"] = "Rojo si está lejos"
 L["Space between two icons."] = "Espacio entre dos iconos."
 L["The icon glows for a moment as your target comes into range."] = "El icono brilla un momento cuando tu objetivo entra en tu alcance."
+-- Style/Class/StyleBuilder.lua
+L["Basic"] = "Básico"
+L["Dragon"] = "Dragón"
+L["Lightning Bolt"] = "Descarga de relámpagos"
+L["Other Players"] = "Otros jugadores"
+L["Rares & Elites"] = "Raros y élites"
+L["Their Class"] = "Su clase"
+L["Theme Look"] = "Aspecto del tema"
+-- Style/Class/ClassSet.lua
+L["Cast Bar"] = "Barra de lanzamiento"
+L["Target & Focus"] = "Objetivo y foco"
+-- Visions/EmoteVision.lua
+L["Someone nearby levels up"] = "Alguien cercano sube de nivel"
+L["A player near you who isn't in your group reaches a new level, while their nameplate is up."] = "Un jugador cercano que no está en tu grupo sube de nivel mientras se ve su placa de nombre."
+L["Level ups nearby"] = "Subidas cercanas"
+-- Profiles/Welcome.lua
+L["Watch the tour \194\183 1\194\189 min"] = "Ver el recorrido · 1½ min"
+-- UI/ShowMouse.lua
+L["Class and type"] = "Clase y tipo"
+L["Faction"] = "Facción"
+L["Guild and title"] = "Hermandad y título"
+L["How long you hover before the rest of the tooltip shows."] = "Cuánto tiempo pasas el ratón antes de que se muestre el resto del tooltip."
+L["Only at first"] = "Solo al principio"
+L["The tooltips of mobs your quests need skip the wait."] = "Los tooltips de los monstruos que necesitas para tus misiones se saltan la espera."
+-- UI/ShowPages.lua
+L["Never shows on a character who can't cast it."] = "Nunca se muestra en un personaje que no puede lanzarlo."
+L["Only if castable"] = "Solo si puedes lanzarlo"
+-- Visions/RangePage.lua
+L["Distance text"] = "Texto de distancia"
 
 -- What's new (Changelog.lua), 2026-12-28
 L["Small changes in this update"] = "Pequeños cambios en esta actualización"

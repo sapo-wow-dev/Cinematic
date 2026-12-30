@@ -389,7 +389,6 @@ L["Default position"] = "Обычное место"
 L["At the mouse cursor in combat"] = "У курсора мыши в бою"
 L["Fade in/out"] = "Плавное появление"
 L["After hovering for"] = "После наведения на"
-L["On first hover"] = "При первом наведении"
 L["After %d sec"] = "Через %d с"
 L["At the mouse cursor"] = "У курсора мыши"
 L["Health bar"] = "Полоса здоровья"
@@ -4819,13 +4818,11 @@ L["Hides tooltips once the mouse is still, or shows them only once it's still."]
 L["Every tooltip, in the world and on the UI."] = "Все подсказки, в мире и в интерфейсе."
 L["Pick which parts of the tooltip show and when."] = "Выберите, какие части подсказки видны и когда."
 L["Where tooltips show: their usual corner or by your mouse."] = "Где показываются подсказки: в обычном углу или у курсора."
-L["How long you hover before the After column's parts show."] = "Сколько нужно навести курсор, чтобы показались части столбца «После»."
 L["The box around the tooltip."] = "Рамка вокруг подсказки."
 L["Level (enemies)"] = "Уровень (враги)"
 L["The level line of players and NPCs you can attack."] = "Строка уровня игроков и НИП, которых можно атаковать."
 L["Right-click hints"] = "Подсказки ПКМ"
 L["The right-click hint lines on frames and items."] = "Строки подсказок ПКМ на рамках и предметах."
-L["These tooltips show the After column's parts right away."] = "Эти подсказки сразу показывают части столбца «После»."
 L["Filtered tooltips"] = "Фильтруемые подсказки"
 L["Type a tooltip's top line as the game shows it."] = "Введите верхнюю строку подсказки так, как ее показывает игра."
 L["Turns fading of other addons' frames in CineMode on or off."] = "Включает или выключает скрытие рамок других аддонов в CineMode."
@@ -8470,10 +8467,8 @@ L["This page couldn't finish loading: the game stopped it partway. Type /reload 
 L["no spell"] = "нет заклинания"
 
 -- Style/CombatTextPage.lua
-L["Ours look the way the Look tab sets them. The game's look as they always do."] = "Наши выглядят так, как задано на вкладке «Вид». Игровые — как всегда."
 
 -- Style/Studio/Frames/CombatBand.lua
-L["Follows Default. To give it a look of its own, change Look from in the Bar part."] = "Как «По умолчанию». Чтобы дать ей свой вид, измените «Вид из» в части «Полоса»."
 L["Off: this cast bar page's Enable Page is off, so nothing here shows in the game."] = "Выкл.: «Включить страницу» этой страницы полос заклинаний выключено, поэтому ничего отсюда не видно в игре."
 
 -- Style/Studio/Frames/FloatingText.lua
@@ -8492,7 +8487,6 @@ L["For rares, the Rare spotted card can show in its place (Addons > Conflicts)."
 L["Shows only while you don't have the buff, or while your target doesn't have your DoT."] = "Показывается, только пока у вас нет баффа или пока на цели нет вашего периодического урона."
 
 -- UI/RuleEditor.lua
-L["True if either side is true. If you pick it right after an AND that was added for you, it replaces that AND."] = "Истинно, если истинна любая из сторон. Если выбрать это сразу после AND, добавленного за вас, оно заменит этот AND."
 
 -- UI/Why.lua
 L["Heal Vision fades it: they're dead (Dead opacity)"] = "Heal Vision приглушает ее: участник мертв («Непрозрачность мертвых»)"
@@ -11403,3 +11397,37 @@ L["its glowing pictures of your damage over time spells on your target"] = "ег
 -- What's new (Changelog.lua), 2026-12-28
 L["Small changes in this update"] = "Небольшие изменения в этом обновлении"
 L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "Кнопки перезагрузки на экране и настройки «Скрывать текст боя вне боя» больше нет; клавиша перезагрузки остается, и ваши окна по-прежнему открываются снова. Со «Следованием поворотам» обзор, повернутый мышью, теперь остается, пока вы не повернетесь клавишей."
+
+-- Style/Class/StyleBuilder.lua
+L["Basic"] = "Базовая"
+L["Lightning Bolt"] = "Молния"
+L["Theme Look"] = "Вид темы"
+-- Style/Class/ClassSet.lua
+L["Cast Bar"] = "Полоса заклинаний"
+L["Target & Focus"] = "Цель и фокус"
+-- Visions/EmoteVision.lua
+L["Someone nearby levels up"] = "Кто-то рядом получает уровень"
+L["A player near you who isn't in your group reaches a new level, while their nameplate is up."] = "Игрок рядом с вами не из вашей группы получает новый уровень, пока виден его индикатор."
+L["Level ups nearby"] = "Уровни рядом"
+L["Other Players"] = "Другие игроки"
+L["Their Class"] = "Их класс"
+L["Rares & Elites"] = "Редкие и элитные"
+L["Dragon"] = "Дракон"
+
+-- UI/ShowMouse.lua
+L["How long you hover before the rest of the tooltip shows."] = "Сколько нужно удерживать курсор, чтобы показалась остальная часть подсказки."
+L["Only at first"] = "Только сначала"
+L["Guild and title"] = "Гильдия и звание"
+L["Class and type"] = "Класс и тип"
+L["Faction"] = "Фракция"
+L["The tooltips of mobs your quests need skip the wait."] = "Подсказки существ, нужных для ваших заданий, показываются без ожидания."
+
+-- UI/ShowPages.lua
+L["Only if castable"] = "Только если доступно"
+L["Never shows on a character who can't cast it."] = "Никогда не показывается у персонажа, который не может это применить."
+
+-- Visions/RangePage.lua
+L["Distance text"] = "Текст расстояния"
+
+-- Profiles/Welcome.lua
+L["Watch the tour \194\183 1\194\189 min"] = "Смотреть обзор • 1,5 мин"

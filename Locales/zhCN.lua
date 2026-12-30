@@ -391,7 +391,6 @@ L["Default position"] = "默认位置"
 L["At the mouse cursor in combat"] = "战斗中在鼠标指针旁"
 L["Fade in/out"] = "淡入/淡出"
 L["After hovering for"] = "悬停时间"
-L["On first hover"] = "首次悬停"
 L["After %d sec"] = "%d秒后"
 L["At the mouse cursor"] = "在鼠标指针旁"
 L["Health bar"] = "生命条"
@@ -4819,13 +4818,11 @@ L["Hides tooltips once the mouse is still, or shows them only once it's still."]
 L["Every tooltip, in the world and on the UI."] = "所有鼠标提示，包括世界中和界面上的。"
 L["Pick which parts of the tooltip show and when."] = "选择鼠标提示的哪些部分显示以及何时显示。"
 L["Where tooltips show: their usual corner or by your mouse."] = "鼠标提示的显示位置：通常的角落或鼠标旁。"
-L["How long you hover before the After column's parts show."] = "悬停多久后显示“之后”列的部分。"
 L["The box around the tooltip."] = "鼠标提示周围的边框。"
 L["Level (enemies)"] = "等级（敌方）"
 L["The level line of players and NPCs you can attack."] = "你可以攻击的玩家和NPC的等级行。"
 L["Right-click hints"] = "右键提示"
 L["The right-click hint lines on frames and items."] = "框体和物品上的右键提示行。"
-L["These tooltips show the After column's parts right away."] = "这些鼠标提示会立即显示“之后”列的部分。"
 L["Filtered tooltips"] = "已过滤的鼠标提示"
 L["Type a tooltip's top line as the game shows it."] = "按游戏中的显示输入鼠标提示的第一行。"
 L["Turns fading of other addons' frames in CineMode on or off."] = "开启或关闭CineMode中其他插件框体的淡出。"
@@ -8469,10 +8466,8 @@ L["This page couldn't finish loading: the game stopped it partway. Type /reload 
 L["no spell"] = "无法术"
 
 -- Style/CombatTextPage.lua
-L["Ours look the way the Look tab sets them. The game's look as they always do."] = "我们的按外观标签页的设置显示。游戏的则照常显示。"
 
 -- Style/Studio/Frames/CombatBand.lua
-L["Follows Default. To give it a look of its own, change Look from in the Bar part."] = "跟随默认。要让它有自己的外观，请在“条”部分更改“外观来源”。"
 L["Off: this cast bar page's Enable Page is off, so nothing here shows in the game."] = "关闭：此施法条页面的“启用页面”已关闭，因此这里的内容不会在游戏中显示。"
 
 -- Style/Studio/Frames/FloatingText.lua
@@ -8491,7 +8486,6 @@ L["For rares, the Rare spotted card can show in its place (Addons > Conflicts)."
 L["Shows only while you don't have the buff, or while your target doesn't have your DoT."] = "仅在你没有该增益效果，或你的目标身上没有你的持续伤害效果时显示。"
 
 -- UI/RuleEditor.lua
-L["True if either side is true. If you pick it right after an AND that was added for you, it replaces that AND."] = "任一侧为真即为真。如果在为你自动添加的AND之后立即选择它，它会替换那个AND。"
 
 -- UI/Why.lua
 L["Heal Vision fades it: they're dead (Dead opacity)"] = "Heal Vision使其淡出：该成员已死亡（死亡时不透明度）"
@@ -11402,3 +11396,37 @@ L["its glowing pictures of your damage over time spells on your target"] = "其�
 -- What's new (Changelog.lua), 2026-12-28
 L["Small changes in this update"] = "本次更新的小改动"
 L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "屏幕上的重载按钮和“脱离战斗时隐藏战斗文字”已移除；重载按键保留，你的窗口仍会重新打开。使用跟随转向时，用鼠标拖动的视角现在会保持不变，直到你用按键转向。"
+
+-- Style/Class/StyleBuilder.lua
+L["Basic"] = "基础"
+L["Lightning Bolt"] = "闪电箭"
+L["Theme Look"] = "主题外观"
+-- Style/Class/ClassSet.lua
+L["Cast Bar"] = "施法条"
+L["Target & Focus"] = "目标和焦点"
+-- Visions/EmoteVision.lua
+L["Someone nearby levels up"] = "附近有人升级"
+L["A player near you who isn't in your group reaches a new level, while their nameplate is up."] = "附近不在你队伍中的玩家升级，且其姓名板正在显示时。"
+L["Level ups nearby"] = "附近升级"
+L["Other Players"] = "其他玩家"
+L["Their Class"] = "对方职业"
+L["Rares & Elites"] = "稀有和精英"
+L["Dragon"] = "龙"
+
+-- UI/ShowMouse.lua
+L["How long you hover before the rest of the tooltip shows."] = "悬停多久后显示鼠标提示的其余部分。"
+L["Only at first"] = "仅在开始时"
+L["Guild and title"] = "公会和头衔"
+L["Class and type"] = "职业和类型"
+L["Faction"] = "阵营"
+L["The tooltips of mobs your quests need skip the wait."] = "你的任务所需怪物的鼠标提示无需等待。"
+
+-- UI/ShowPages.lua
+L["Only if castable"] = "仅在可施放时"
+L["Never shows on a character who can't cast it."] = "在无法施放它的角色上从不显示。"
+
+-- Visions/RangePage.lua
+L["Distance text"] = "距离文字"
+
+-- Profiles/Welcome.lua
+L["Watch the tour \194\183 1\194\189 min"] = "观看导览 · 1.5分钟"
