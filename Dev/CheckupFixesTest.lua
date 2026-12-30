@@ -698,3 +698,283 @@ ns.TestKit.Define({
 			#left > 0 and ", NOT back: " .. table.concat(left, ", ") or "")
 	end,
 })
+
+-- /cine debug auditfixes: three fixes of the 2026-12-29 Visions audit, in game (cards Tools/audits/2026-12-29-ui-shown-fades.md,
+-- -title-color.md, -boss-card-no-bar.md; ledger Tools/tests/audit-fixes.md). CineMode on, put back after. Steps:
+--   1 uiback  hands off: three CineShots, the Cooldown Manager's bars hidden by their rows; each bar's alpha every frame from
+--             the UI's return, and each time the game brings a bar up: all down again within a second
+--   2 title   a vendor or trainer in view: the color our name goes by changed with nothing told, as a reputation does (never the
+--             game's own text on the plate: always white for an NPC, run q5b90): our name and its title both follow
+--   3 pull    one real fight: letterbox in fights only, the boss card in its top bar, No letterbox on Don't show. A made-up
+--             encounter starts with the fight (ns.combatWatcher): how long the bars take to count as up, and the card comes.
+--             Then the letterbox off: no card; then the card in the middle: it comes
+local Steps = ns.TestSteps
+local BARS = { { "EssentialCooldownViewer", "cooldowns" }, { "UtilityCooldownViewer", "cooldownsutility" },
+	{ "BuffIconCooldownViewer", "cooldownsbuffs" }, { "BuffBarCooldownViewer", "cooldownsbars" } }
+
+-- Rows' Show in rules for the run, the rest as yours.
+local function Rules(r, changes)
+	local rules = Copy(ns.db.frameRules or {})
+	for key, rule in pairs(changes) do rules[key] = rule end
+	r:Set("frameRules", rules)
+end
+-- fn(seconds since) every frame till it answers true or `most` seconds went by (each frame drawn, the UI hidden or not).
+local function Every(r, most, fn)
+	local start, over = GetTime(), false
+	local frame = CreateFrame("Frame")
+	frame:SetScript("OnUpdate", function(self)
+		local since = GetTime() - start
+		if over or fn(since) or since > most then
+			over = true
+			self:SetScript("OnUpdate", nil)
+		end
+	end)
+	r:WaitFor(nil, { handsOff = true, check = function() return over end })
+end
+
+-- The game (or anyone) bringing a watched bar up: counted while `up` is a table.
+local up, upHooked = nil, {}
+local function WatchBar(frame, name)
+	if upHooked[frame] then return end
+	upHooked[frame] = true
+	hooksecurefunc(frame, "SetAlpha", function(_, alpha)
+		if up and (Steps.Num(alpha) or 0) > 0.5 then up[name] = (up[name] or 0) + 1 end
+	end)
+end
+
+-- A service NPC with our name and a title in words under it: the plate, its texts, the game's name.
+local function TitledName()
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = Steps.UnitOf(plate)
+		if unit and ns.Reachable(plate) and ns.PlateServiceKind(plate, unit) then
+			local text, line = ns.PlateNameText(plate), ns.PlateLine2Text(plate)
+			local words = line and line:GetText()
+			if text and text.drawn and type(words) == "string" and not (issecretvalue and issecretvalue(words))
+				and words ~= "" and not words:find("|[AT]") and not ns.Flag(UnitIsUnit(unit, "target")) then
+				return plate, text, line, unit
+			end
+		end
+	end
+end
+Steps.DefineNeed("titledName", {
+	ask = "Face a vendor or trainer close by, so their name and title show, and stand still.",
+	read = function(_, info)
+		info.plates = #(C_NamePlate.GetNamePlates() or {})
+		info.found = TitledName() ~= nil
+		return info.found
+	end,
+	line = function(info)
+		return ("%d plates, one with our name and its title in words: %s"):format(info.plates or 0, tostring(info.found))
+	end,
+})
+local function Color(region)
+	local ok, red, green, blue = pcall(region.GetTextColor, region)
+	red, green, blue = ok and Steps.Num(red), ok and Steps.Num(green), ok and Steps.Num(blue)
+	return red and green and blue and { red, green, blue } or nil
+end
+local function ColorWords(c) return c and ("%.2f %.2f %.2f"):format(c[1], c[2], c[3]) or "unreadable" end
+local function Near(a, b)
+	if not (a and b) then return false end
+	for i = 1, 3 do if math.abs(a[i] - b[i]) > 0.05 then return false end end
+	return true
+end
+
+-- A made-up boss pulled now, through the addon's own event script.
+local encounters = 0
+local function Pull()
+	encounters = encounters + 1
+	ns.combatWatcher:GetScript("OnEvent")(ns.combatWatcher, "ENCOUNTER_START",
+		990000000 + math.floor(GetTime()) * 10 + encounters, "Test boss", 1, 5)
+end
+local function PullOver()
+	ns.combatWatcher:GetScript("OnEvent")(ns.combatWatcher, "ENCOUNTER_END", 0, "Test boss", 1, 5, 0)
+end
+
+ns.TestKit.Define({
+	name = "auditfixes",
+	key = "auditFixesTest",
+	title = "Cooldown bars, titles, boss card",
+	about = "bars hidden again after a CineShot, a title in its name's color, no boss card without a letterbox",
+	needs = "Out of a fight, a vendor or trainer in view, and a mob you can hit not far off",
+	cineMode = true,
+	files = { "UI/HideUI.lua", "Plates/PlateParts.lua", "Plates/PlateGuild.lua", "Visions/CombatVision.lua", "Visions/Cards.lua" },
+	cvars = { "cooldownViewerEnabled", "nameplateShowFriendlyNPCs" },
+	settings = { "frameRules" },
+	steps = {
+		{ key = "uiback", proven = "q5b90 (Forever): 9 bars brought up by the game, none seen up a frame later", title = "the cooldown bars after a CineShot", handsOff = true, seconds = 25, run = function(r)
+			if not Steps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			r:Require(ns.TakeScreenshot ~= nil and ns.framesResetWatch ~= nil, "CineShots and the frames' watch are here")
+			for _, key in ipairs({ "handleFrames", "showInInterface", "handleCooldowns", "showInCooldowns" }) do r:Set(key, true) end
+			for _, key in ipairs({ "cooldownWhileRecharging", "cooldownUtilityWhileRecharging", "cooldownAfterCombat",
+				"cooldownUtilityAfterCombat" }) do r:Set(key, false) end
+			local rules = {}
+			for _, bar in ipairs(BARS) do rules[bar[2]] = "never" end
+			Rules(r, rules)
+			if not Steps.Cine(r, true, { settle = 4 }) then return end
+			local bars = {}
+			for _, bar in ipairs(BARS) do
+				local frame = _G[bar[1]]
+				if frame and ns.Flag(frame:IsShown()) then
+					local alpha = Steps.Num(frame:GetAlpha())
+					r:Log(("%s: shown, alpha %s"):format(bar[1], tostring(alpha)))
+					if alpha and alpha < 0.05 then
+						bars[#bars + 1] = { name = bar[1], frame = frame }
+						WatchBar(frame, bar[1])
+					end
+				end
+			end
+			if #bars == 0 then return r:Skip("no Cooldown Manager bar shown by the game and hidden by us: nothing to watch") end
+			local raised, late, unseen = 0, 0, 0
+			for shot = 1, 3 do
+				r:Sleep(1.2) -- (screenshots: a file is named by the second)
+				-- (As the first time a bar is found brought up: once found, it's looked at every 0.25 s after.)
+				wipe(ns.framesResetWatch)
+				up = {}
+				local hid, back = false, nil
+				for _, bar in ipairs(bars) do bar.last, bar.most = nil, 0 end
+				ns.TakeScreenshot()
+				Every(r, 12, function(since)
+					if not UIParent:IsShown() then hid = true return false end
+					if not hid then return since > 5 end
+					back = back or since
+					for _, bar in ipairs(bars) do
+						local alpha = Steps.Num(bar.frame:GetAlpha())
+						if alpha and alpha > 0.05 then bar.last = since - back end
+						if alpha and alpha > bar.most then bar.most = alpha end
+					end
+					return since - back > 6
+				end)
+				if not back then unseen = unseen + 1 r:Log("CineShot " .. shot .. ": the UI's hide or return not seen") end
+				for _, bar in ipairs(bars) do
+					local ups = up[bar.name] or 0
+					raised = raised + ((ups > 0 or bar.last) and 1 or 0)
+					if bar.last and bar.last > 1 then late = late + 1 end
+					r:Log(("CineShot %d, %s: brought up %d time(s), seen up to alpha %.2f, last seen up %s after the UI came back"):format(
+						shot, bar.name, ups, bar.most, bar.last and ("%.2f s"):format(bar.last) or "never"))
+				end
+				up = nil
+			end
+			if unseen > 0 then return r:Fail(unseen .. " of 3 CineShots never hid the UI and brought it back") end
+			r:Verdict(late == 0, ("every bar hidden within 1 s of the UI's return, 3 CineShots (late: %d)"):format(late))
+			-- (Says whether the cause was the right one: the game bringing them up as the UI shows.)
+			r:Log(raised > 0 and ("the game did bring bars up as the UI came back: %d time(s)"):format(raised)
+				or "NOBODY brought a bar up as the UI came back: the report's cause isn't shown by this run")
+			r:Shot("the UI back after a CineShot, the cooldown bars hidden")
+		end },
+		{ key = "title", proven = "qefe4 (Forever): name and title together, 0.26 s and 0.23 s after the color changed", title = "a title in its name's color", gameOnly = "a real vendor's plate", run = function(r)
+			if not Steps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			for _, key in ipairs({ "handleNames", "plateNameStyle" }) do r:Set(key, true) end
+			for _, key in ipairs({ "nameServiceIcons", "healVisionNameFill" }) do
+				if ns.db[key] ~= nil then r:Set(key, false) end
+			end
+			if not Steps.ServiceNames(r) then return end
+			if not Steps.Need(r, "titledName") then return r:Skip("no vendor or trainer with a title in view") end
+			r:Sleep(1)
+			local plate, text, line, unit = TitledName()
+			if not plate then return r:Fail("the name went before it could be colored") end
+			local row = ns.NameRowOf(plate.UnitFrame, unit)
+			local okColor, red, green, blue = pcall(UnitSelectionColor, unit)
+			local reaction = okColor and Steps.Num(red) and Steps.Num(green) and Steps.Num(blue) and { red, green, blue } or nil
+			r:Log(("%s, title \"%s\", row %s: ours %s, title %s, its reaction's %s, the game's own text %s (always white: q5b90)"):format(
+				tostring(Steps.Show(text:GetText())), tostring(line:GetText()), tostring(row), ColorWords(Color(text)),
+				ColorWords(Color(line)), ColorWords(reaction), ColorWords(Color(plate.UnitFrame.name))))
+			-- (The row on one color, changed under the names' own look, 4 a second, with nothing told: the way a reaction
+			-- changes. Through r:Set once for the undo, then straight into the settings.)
+			r:Set(ns.NameLookKey(row, "Line2Color"), "name")
+			for i, part in ipairs({ "R", "G", "B" }) do r:Set(ns.NameLookKey(row, "Colour" .. part), i == 3 and 0 or 1) end
+			r:Set(ns.NameLookKey(row, "Colour"), "one")
+			r:Sleep(1.5)
+			for _, step in ipairs({ { "purple", { 0.8, 0.2, 1 } }, { "green", { 0, 1, 0 } } }) do
+				local want, nameAt, titleAt = step[2], nil, nil
+				if Near(Color(text), want) or Near(Color(line), want) then return r:Fail("already " .. step[1] .. ": proves nothing") end
+				for i, part in ipairs({ "R", "G", "B" }) do ns.db[ns.NameLookKey(row, "Colour" .. part)] = want[i] end
+				local start = GetTime()
+				while GetTime() - start < 3 and not (nameAt and titleAt) do
+					if not nameAt and Near(Color(text), want) then nameAt = GetTime() - start end
+					if not titleAt and Near(Color(line), want) then titleAt = GetTime() - start end
+					r:Sleep(0.05)
+				end
+				r:Log(("%s: our name after %s, title after %s; now name %s, title %s"):format(step[1],
+					nameAt and ("%.2f s"):format(nameAt) or "never", titleAt and ("%.2f s"):format(titleAt) or "never",
+					ColorWords(Color(text)), ColorWords(Color(line))))
+				r:Verdict(nameAt ~= nil, "our name turns " .. step[1])
+				r:Verdict(titleAt ~= nil and Near(Color(text), Color(line)), "its title turns " .. step[1] .. " with it")
+			end
+			r:Shot("the name and its title, both green")
+		end },
+		{ key = "pull", proven = "q5b90 (Forever): letterbox up after 0.055 s, the card 0.101 s; none with no letterbox", title = "the boss card and the letterbox, one fight", gameOnly = "a real fight's start", run = function(r)
+			r:Require(ns.Cards ~= nil and ns.LetterboxUp ~= nil and ns.combatWatcher ~= nil, "Visions and Atmosphere loaded")
+			if not Steps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+			for _, key in ipairs({ "visions", "cards", "cardBossOn", "combatBossPull", "visualEffects", "letterboxPage", "letterbox" }) do
+				r:Set(key, true)
+			end
+			for _, key in ipairs({ "letterboxOffInCombat", "letterboxAlways", "letterboxWorld", "letterboxOnDiscover" }) do r:Set(key, false) end
+			r:Set("letterboxSize", 0.05)
+			r:Set(ns.CardKey("Place", "boss"), "top")
+			r:Set(ns.CardKey("BarFallback", "boss"), "none")
+			Rules(r, { ["effect:letterbox"] = "combat", ["card:boss"] = "" })
+			if not Steps.Cine(r, true) then return end
+			local t = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function() return not ns.LetterboxUp() or GetTime() - t > 6 end })
+			local allowed, why = ns.CardAllowed("boss", "enter")
+			local look = ns.CardLook("boss")
+			r:Log(("letterbox up out of the fight %s; boss card allowed %s %s; place %s, no letterbox %s"):format(tostring(ns.LetterboxUp()),
+				tostring(allowed), tostring(why or ""), tostring(look.combatPlace), tostring(look.combatBarFallback)))
+			if ns.LetterboxUp() then return r:Fail("setup: the letterbox is up out of a fight") end
+			if not allowed or not ns.Cards.NoBar("boss") then return r:Fail("setup: the boss card isn't set as the test needs") end
+
+			local pulledAt, barsAt, cardAt
+			local frame = CreateFrame("Frame")
+			frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+			frame:SetScript("OnEvent", function(self)
+				self:UnregisterAllEvents()
+				pulledAt = GetTime()
+				Pull()
+			end)
+			frame:SetScript("OnUpdate", function()
+				if not pulledAt then return end
+				if not barsAt and ns.LetterboxUp() then barsAt = GetTime() - pulledAt end
+				if not cardAt and ns.Cards.Playing("boss") then cardAt = GetTime() - pulledAt end
+			end)
+			local fought = Steps.Need(r, "fight", { ask = "Hit any mob once, then keep fighting about 10 s" })
+			if fought then r:Sleep(1.5) end
+			frame:UnregisterAllEvents()
+			frame:SetScript("OnUpdate", nil)
+			if not fought then return r:Skip("no fight") end
+			r:Log(("the pull: letterbox counts as up after %s, the boss card after %s"):format(
+				barsAt and ("%.3f s"):format(barsAt) or "never in 1.5 s", cardAt and ("%.3f s"):format(cardAt) or "never in 1.5 s"))
+			r:Verdict(barsAt ~= nil, "a letterbox of fights only comes up with the fight (its time above: 0.1 s is allowed)")
+			r:Verdict(cardAt ~= nil, "the boss card comes with it")
+
+			-- One more pull, already fighting: whether the card came within a second.
+			local function Again(label, expect)
+				ns.Cards.Cut("boss")
+				r:Sleep(0.3)
+				if not InCombatLockdown() and not Steps.Need(r, "fight", { ask = "The fight ended: hit a mob again" }) then
+					return r:Skip(label .. ": no fight")
+				end
+				local bar = ns.LetterboxUp()
+				PullOver()
+				Pull()
+				local start, came = GetTime(), nil
+				while GetTime() - start < 1 do
+					if ns.Cards.Playing("boss") then came = came or GetTime() - start end
+					r:Sleep(0.05)
+				end
+				r:Log(("%s: letterbox up %s, still fighting %s, the card %s"):format(label, tostring(bar), tostring(InCombatLockdown()),
+					came and ("after %.2f s"):format(came) or "never in 1 s"))
+				r:Verdict(not bar and (came ~= nil) == expect, label)
+			end
+			r:Set("letterboxPage", false)
+			t = GetTime()
+			r:WaitFor(nil, { handsOff = true, check = function() return not ns.LetterboxUp() or GetTime() - t > 5 end })
+			Again("no letterbox: no boss card", false)
+			r:Set(ns.CardKey("Place", "boss"), "screen")
+			Again("no letterbox, the card in the middle: it comes", true)
+			ns.Cards.Cut("boss")
+			r:Set("cardBossOn", false) -- (no wipe sound as the made-up boss ends)
+			PullOver()
+		end },
+	},
+	finish = function() up = nil end,
+})

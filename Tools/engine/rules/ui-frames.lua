@@ -3938,4 +3938,17 @@ return {
     proof = "/cine debug buffending missing, queue q233b, Forever 1.60.1, a mage: Arcane Intellect yes; Thorns, Battle Shout, Mark of the Wild nil",
     source = "Tools/tests/buff-ending.md",
   },
+  {
+    id = "forever.cdm.alpha-raised-as-ui-shows",
+    area = "ui-frames",
+    clients = { "forever" },
+    api = { "UIParent:Show", "SetUIVisibility", "EssentialCooldownViewer:SetAlpha" },
+    when = "UIParent comes back (Hide UI off, a CineShot done), out of a fight",
+    rule = "As the UI comes back the game calls SetAlpha (over 0.5) once on the Cooldown Manager's Essential, Utility and Tracked Buffs viewers, whatever an addon had them at; not on Tracked Bars. An addon that fades them has to fade them again then: one pass from UIParent's OnShow left none seen up on a drawn frame.",
+    works = { "UIParent:HookScript(\"OnShow\", ...) then fading them again" },
+    status = "tested",
+    tested = "2026-12-29",
+    proof = "/cine debug auditfixes step 1, queue q5b90, Forever 1.60.1 (71619), Stormwind: 3 CineShots, 3 viewers each",
+    source = "Tools/tests/audit-fixes.md",
+  },
 }
