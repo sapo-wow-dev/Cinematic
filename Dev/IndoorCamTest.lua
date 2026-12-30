@@ -5,6 +5,7 @@
 --   2 in      you walk into a building: it zooms in to 4 yards, one way; every zoom ask and the path
 --   3 inside  (hands off) its distance slider moved: it follows; a scene of ours played: back to the indoors distance
 --   4 out     you walk out: back to the distance you had
+--   5 flight  you take a flight from an indoor flight master (Stormwind): back to your distance in the air (B317)
 -- Into CinematicDB.indoorCamTestLog. Dev copy only.
 local _, ns = ...
 local HOME, IN = 12, 4
@@ -106,7 +107,7 @@ ns.TestKit.Define({
 	about = "zooms in as you walk into a building, back out as you leave",
 	needs = "Stand near an inn or any building you can walk into, not in a fight or a dungeon",
 	gamepad = false,
-	files = { "Camera/IndoorCam.lua", "Camera/CameraRows.lua", "Camera/AutoCamsPage.lua" },
+	files = { "Camera/IndoorCam.lua", "Camera/CameraScripts.lua", "Camera/CameraRows.lua", "Camera/AutoCamsPage.lua" },
 	cvars = { "cameraZoomSpeed", "cameraDistanceMaxZoomFactor" },
 	putBack = function()
 		reader:SetScript("OnUpdate", nil)
@@ -198,6 +199,46 @@ ns.TestKit.Define({
 			Near(r, want, "back at your distance")
 			if home then Near(r, home, "the one you had before the door") end
 			r:Verdict(w.back < 0.15, ("one way, no bounce (%.2f back)"):format(w.back))
+		end },
+		-- (The flight's own slow zoom off: with it on, it pulls back by itself later, and hides a zoom that never came.)
+		{ key = "flight", proven = "run 2 (q08bc): 3.99 to 11.98 in the air, one way", title = "a flight from indoors", run = function(r)
+			if not Setup(r) then return end
+			r:Set("sceneOffIndoors", true)
+			r:Set("sceneOffFlight", false)
+			r:Set("taxiZoom", false)
+			ns.CameraRowsChanged()
+			r:Sleep(1)
+			local by = Zoom() - HOME
+			if by > 0 then CameraZoomIn(by) elseif by < 0 then CameraZoomOut(-by) end
+			r:Sleep(3)
+			local want = Zoom()
+			r:Log(("your distance: %.2f"):format(want))
+			if not On(r) then return end
+			local me = ns.IndoorCamState()
+			if not me.home then
+				r:WaitFor("Go to Stormwind's flight master, inside, and stop there. Don't scroll.",
+					{ check = function() return ns.IndoorCamState().home and "zoomed in" end })
+			end
+			Settled(r)
+			Near(r, IN, "zoomed in at the flight master")
+			State(r, "at the flight master")
+			r:WaitFor("Talk to the flight master and take any flight. Don't scroll or turn the camera after.",
+				{ check = function() return ns.OnTaxi() and "took off" end })
+			local since = GetTime()
+			Watch(1)
+			r:Sleep(5)
+			State(r, "5 s into the flight")
+			local w = Watched(r, "flight")
+			if ns.PlayerZoomedSince(since) or ns.FlightTakenOver() then
+				r:Skip("you moved the camera: the flight camera stood down")
+				return
+			end
+			r:Verdict(ns.activeCam == "flight" and ns.PlayingCameraScript() ~= nil,
+				("the flight camera plays (%s)"):format(tostring(ns.activeCam)))
+			r:Verdict(math.abs(Zoom() - want) < 0.5,
+				("back at your distance in the air: %.2f, yours %.2f"):format(Zoom(), want))
+			r:Verdict(w.back < 0.15, ("one way, no bounce (%.2f back)"):format(w.back))
+			r:Shot("in the air")
 		end },
 	},
 })

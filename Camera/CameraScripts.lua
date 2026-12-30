@@ -3020,13 +3020,16 @@ function zoomer.TakeStart()
 	return held or ns.IndoorCamHeading and ns.IndoorCamHeading() or distance
 end
 -- The distance the script playing goes back to (nil: none playing), or that changed: you went indoors or out
--- (IndoorCam.lua). The RP walk and auto-run cameras play on as you go through the door, so they zoom there now.
+-- (IndoorCam.lua). The RP walk and auto-run cameras play on as you go through the door, so they zoom there now. The
+-- flight camera too, taking off from an indoor flight master: it plays till you land (Stormwind, 2026-12-29).
 function ns.CameraScriptHome(to, secs)
 	if to and zoomer.left then zoomer.left.home = to end
 	if not run then return nil end
 	if to then
 		run.startZoom = to
-		if secs and run.rides and run.phase == "steps" and not run.pausedUntil then ZoomTo(to, secs) end
+		if secs and (run.rides or run.trigger == "Flight") and run.phase == "steps" and not run.pausedUntil then
+			ZoomTo(to, secs)
+		end
 	end
 	return run.startZoom
 end

@@ -188,6 +188,53 @@ Scene("a flight", function()
 	W.Done("flight")
 end)
 
+-- In the air, not only after landing (Stormwind's flight master is indoors: a player flew zoomed in, 2026-12-29).
+for _, slow in ipairs({ true, false }) do
+	local name = slow and "taking off, slow zoom on" or "taking off, slow zoom off"
+	Scene(name, function()
+		local W, ns, cam = World()
+		ns.db.taxiZoom = slow
+		W.Go(true)
+		At(name .. ": in at the flight master", cam, IN)
+		W.Taxi(true)
+		W.Run(4)
+		Ok(name .. ": the flight camera plays", ns.PlayingCameraScript() ~= nil and ns.activeCam == "flight", ns.activeCam)
+		At(name .. ": your distance 4 s into the flight", cam, HOME)
+		W.Go(false, 20)
+		if slow then
+			Ok(name .. ": then its slow zoom, from your distance", cam.zoom > HOME + 1, cam.zoom)
+		else
+			At(name .. ": and it stays there", cam, HOME)
+		end
+		W.Taxi(false)
+		W.Run(12)
+		At(name .. ": landed at your distance", cam, HOME, 0.6)
+		W.Done(name)
+	end)
+end
+Scene("taking off, then your camera", function()
+	local W, ns, cam = World()
+	ns.db.taxiZoom = false
+	W.Go(true)
+	W.Taxi(true)
+	W.Run(8)
+	W.Press("right", 1)
+	W.Go(false, 20)
+	At("you turn the camera in the air: still your distance", cam, HOME)
+	W.Done("flight, your camera")
+end)
+Scene("taking off after your scroll", function()
+	local W, ns, cam = World()
+	ns.db.taxiZoom = false
+	W.Go(true)
+	W.Scroll(4)
+	W.Run(4)
+	W.Taxi(true)
+	W.Run(6)
+	At("scrolled at the flight master: that distance in the air", cam, IN + 4)
+	W.Done("flight, your scroll")
+end)
+
 local function Script(ns, steps)
 	return ns.PlayCameraScript({ name = "check", steps = steps, ending = { { k = "putback", secs = 1, zoom = "yes" } } })
 end
