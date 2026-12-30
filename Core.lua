@@ -405,7 +405,7 @@ local DEFAULTS = {
 	buffEndingNever = "",     -- ...and these never
 	buffEndingInFights = false, -- ...in fights too (WoW Forever: UI/FightBuffs.lua)
 	buffEndingOwn = {},       -- ...one on Always, by its name in small letters: { under = seconds, missing = true (a gray icon
-	                          -- while you don't have it), any = { the others that count as it }, show = the gray icon picked,
+	                          -- while you don't have it), mine = true (only if you can cast it), any = { the others that count as it }, show = the gray icon picked,
 	                          -- last, icons, seen = what it learned (UI/BuffEnding.lua) }; "@main", "@off": a weapon's
 	debuffPeek = true,        -- ...and when a debuff is
 	debuffPeekAfterCombat = false, -- (any time: Hunter's Mark and the like matter out of fights too)

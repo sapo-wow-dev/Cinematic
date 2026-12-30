@@ -82,6 +82,8 @@ do
 	UnitAffectingCombat = function() return false end
 	local buffs = { { "Thorns", 600 }, { "Battle Shout", 120 }, { "Flash", 5 }, { "Aura", 0 } }
 	GetTime = function() return now end
+	local TextureWas, knows = C_Spell.GetSpellTexture, {} -- (by name: only a spell you know, as the game)
+	C_Spell.GetSpellTexture = function(spell) return type(spell) == "string" and knows[spell:lower()] or nil end
 	C_UnitAuras.GetAuraDataByIndex = function(_, i, filter)
 		local b = filter == "HELPFUL" and buffs[i]
 		return b and { auraInstanceID = i, name = b[1], spellId = 900 + i, icon = i, duration = b[2], expirationTime = b[2] > 0 and now + b[2] or 0 } or nil
@@ -94,7 +96,8 @@ do
 	local function Find(frame, depth)
 		if frame.settingKey and frame.chips and frame.suggested then lines[frame.settingKey] = frame end
 		if frame.slider and frame.label == L["When under"] and not frame.slider.settingKey then lines.under = frame end
-		if frame.switch and frame.switch.settingKey == "buffEndingOwn" then lines.missing = frame end
+		if frame.switch and frame.label == L["When missing"] then lines.missing = frame end
+		if frame.switch and frame.label == L["Only if castable"] then lines.mine = frame end
 		if frame.switch and frame.switch.settingKey == "buffEndingInFights" then lines.fights = frame end
 		if frame.chips and frame.label == L["Or"] then lines.any = frame end
 		if frame.chips and frame.label == L["Icon"] then lines.icon = frame end
@@ -243,8 +246,43 @@ do
 		Check(Own().any == nil, "Buff running out: and out of the group")
 		Click(any, more)
 		Is(Words(any.suggested), "", "one with a chip of its own isn't suggested for a group")
+		-- Only if you can cast it: off for one added by a character who can't, on by one who can.
+		local mine = lines.mine
+		Check(mine ~= nil, "Buff running out: its switch is there")
+		local function Thorns() return db.buffEndingOwn.thorns or {} end
+		local function Flip(line)
+			line.switch:GetScript("OnClick")(line.switch)
+			P.Paint() P.pic.Paint()
+		end
+		db.buffEndingAlways, db.buffEndingOwn = "", {}
+		ns.BumpSettings()
+		P.Paint()
+		Click(always, more)
+		Click(always.suggested, "+ Thorns")
+		Check(mine:IsShown() and Thorns().mine == nil, "Buff running out: added by one who can't cast it: off")
+		Flip(miss)
+		Is(table.concat((select(4, ns.BuffEndingOpen())), ","), "thorns", "missing, in the picture")
+		Flip(mine)
+		Check(Thorns().mine == true, "Buff running out: a click turns it on")
+		Is(Words(always), "|cff85858aThorns|r|" .. more, "its name gray where you can't")
+		Check(#select(4, ns.BuffEndingOpen()) == 0 and select(5, ns.BuffEndingOpen()) == true, "Buff running out: and out of the picture")
+		knows.thorns = 5
+		ns.BumpSettings() -- (another character: the page made anew)
+		P.Paint()
+		Is(Words(always), "Thorns|" .. more, "its name plain where you can")
+		Check(select(5, ns.BuffEndingOpen()) == false, "Buff running out: and in the picture")
+		Flip(miss)
+		Check(Thorns().mine == true, "Buff running out: kept with nothing else set")
+		always.chips[1].cut:GetScript("OnClick")(always.chips[1].cut)
+		P.Paint()
+		Click(always, more)
+		Click(always.suggested, "+ Thorns")
+		Check(Thorns().mine == true and not Thorns().missing, "Buff running out: added by one who can cast it: on")
+		Flip(mine)
+		Check(db.buffEndingOwn.thorns == nil, "Buff running out: off again, nothing kept")
 	end
-	GetTime, C_UnitAuras.GetAuraDataByIndex, UnitAffectingCombat = GetTimeWas, ByIndex, InFight
+	C_Spell.GetSpellTexture = TextureWas
+	GetTime,C_UnitAuras.GetAuraDataByIndex, UnitAffectingCombat = GetTimeWas, ByIndex, InFight
 	PutBack(was)
 	P.Paint()
 end

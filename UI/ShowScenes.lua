@@ -320,11 +320,11 @@ Scenes["HUD:buffs"] = function(stage, D)
 			good[i]:ClearAllPoints()
 			Put(good[i], one and db.buffPeekCollapse and 0 or i)
 		end
-		local name, its, isGray, missing
-		if ending then name, its, isGray, missing = ns.BuffEndingOpen() end
+		local name, its, isGray, missing, never -- (never: not on this character)
+		if ending then name, its, isGray, missing, never = ns.BuffEndingOpen() end
 		if fights then isGray, missing = false, nil end -- (nothing gray in a fight)
 		local at = db.buffPeekCollapse and 0 or 5
-		local inColor = ending and name and not isGray
+		local inColor = ending and name and not isGray and not never
 		if ending and name then good[5]:Hide() end
 		own:SetShown(inColor and true or false)
 		if inColor then
@@ -338,7 +338,7 @@ Scenes["HUD:buffs"] = function(stage, D)
 		if ending and (inColor or not name) then at = at + 1 end
 		-- (The open one first; not gray as well as in color.)
 		local list = {}
-		if name and isGray then list[1] = name end
+		if name and isGray and not never then list[1] = name end
 		for _, each in ipairs(missing or {}) do if each ~= name then list[#list + 1] = each end end
 		for i = 1, 3 do
 			gray[i]:SetShown(list[i] ~= nil)

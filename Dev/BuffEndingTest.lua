@@ -22,6 +22,8 @@
 --  14 friend  ONE fight and ONE cast in it: your cast taken for a friend's; the game takes the icon off, and brings it back
 --             8 s later, as its time is under what it's shown at. Your weapon's enchant beside it all along.
 --  15 look    ONE hit on something: both icons the same size, your weapon with its enchant's own picture. No cast.
+--  16 castable hands off, any class: a buff you can't cast, gray with the switch off, gone with it on; one of yours stays
+--  17 castpage hands off: that switch on the page (two shots)
 -- (The probe before it, run 5 q233b: Tools/tests/buff-ending.md.)
 -- Log: CinematicDB.buffEndingTestLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
@@ -890,6 +892,91 @@ ns.TestKit.Define({
 			r:Log("the picture asked for: " .. tostring(state.pictureSize) .. " to be 30")
 			r:Shot("in the fight, the game's display: the same two", { behind = _G.BuffFrame })
 			r:Verdict(not state.failed and not state.ownsOff and not state.weaponsOff, "no call refused")
+		end },
+		{ key = "castable", title = "only if you can cast it",
+			proven = "buffending run 15 (qd785): a mage, Thorns gray with the switch off, gone with it on; one of theirs stays gray", run = function(r)
+			if not Steps.Need(r, "outOfFight") then r:Skip("in a fight") return end
+			-- (A buff of another class, whoever you are: Thorns, or Battle Shout on a druid.)
+			local id = Thorns() and 6673 or 467
+			local name = C_Spell.GetSpellName(id)
+			if type(name) ~= "string" then r:Skip("no name for spell " .. id) return end
+			local key = name:lower()
+			local function On(what)
+				for i = 1, 40 do
+					local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+					if not ok or not aura then return false end
+					if not IsSecret(aura.name) and aura.name == what then return true end
+				end
+				return false
+			end
+			if On(name) then r:Skip(name .. " is on you") return end
+			-- One of yours, not on you: the first in your class's list you know. (Its name in small letters too, as typed.)
+			local yours
+			for _, each in ipairs({ 467, 1126, 6673, 1459, 168, 1243, 588, 687, 324, 19740, 465, 13163, 1066, 5171, 1784, 2580, 2383, 6603 }) do
+				local other = each ~= id and C_Spell.GetSpellName(each)
+				if not yours and other and Castable(other) and not On(other) then yours = other end
+			end
+			local function Line()
+				local out = {}
+				for _, gray in ipairs(ns.BuffMissingIcons()) do if gray:IsVisible() then out[#out + 1] = tostring(Steps.Num(gray.picture)) end end
+				return ("gray: %s; %s"):format(#out > 0 and table.concat(out, " ") or "none", DrawnLine()), out
+			end
+			local function Grays() return select(2, Line()) end
+			r:Prompt("Hands off: a gray " .. name .. " comes and goes", nil, 12, nil, true)
+			r:Log(("by name: %s %s, %s (yours) %s, in small letters %s"):format(name, Steps.Show(C_Spell.GetSpellTexture(name)), tostring(yours),
+				Steps.Show(yours and C_Spell.GetSpellTexture(yours)), Steps.Show(yours and C_Spell.GetSpellTexture(yours:lower()))))
+			r:Set("buffEndingLongMinutes", ns.BUFF_ENDING_ONLY_LIST)
+			r:Set("buffEndingAlways", tostring(id))
+			r:Set("buffEndingOwn", { [key] = { missing = true } })
+			r:Set("buffEnding", true)
+			r:Sleep(3)
+			r:Verdict(#Grays() == 1 and ns.buffEnding.up and Alpha("BuffFrame") > 0.9, name .. ", the switch off: gray, " .. Line())
+			r:Set("buffEndingOwn", { [key] = { missing = true, mine = true } })
+			r:Sleep(3)
+			r:Verdict(#Grays() == 0 and not ns.buffEnding.up and Alpha("BuffFrame") < 0.05, "the switch on: gone, " .. Line())
+			if yours then
+				r:Set("buffEndingAlways", yours:lower())
+				r:Set("buffEndingOwn", { [yours:lower()] = { missing = true, mine = true } })
+				r:Sleep(3)
+				r:Verdict(#Grays() == 1 and ns.buffEnding.up, yours .. ", yours to cast, the switch on: gray, " .. Line())
+			else
+				r:Log("no spell of yours to compare with")
+			end
+			r:Set("buffEndingAlways", "")
+			r:Set("buffEndingOwn", {})
+		end },
+		{ key = "castpage", title = "its switch on the page",
+			proven = "buffending run 15 (qd785): clicked, one line, the name gray, the picture empty (two shots)", gameOnly = "the settings window's own layout and pictures", run = function(r)
+			local id = Thorns() and 6673 or 467
+			local key = C_Spell.GetSpellName(id):lower()
+			r:Prompt("Hands off: the Buffs & Debuffs page opens and closes", nil, 10, nil, true)
+			r:Set("buffEnding", true)
+			r:Set("buffEndingAlways", tostring(id))
+			r:Set("buffEndingOwn", { [key] = { missing = true } })
+			ns.OpenOptions("HUD:buffs")
+			r:Sleep(1.2)
+			local P = ns.showPages["HUD:buffs"]
+			if not r:Verdict(ns.PageOnScreen("HUD:buffs") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright") then return end
+			local line = P.lineOf.buffending
+			if line.list.open ~= line then P.OpenLine("buffending") end
+			local list, mine
+			local function Find(frame, depth)
+				if frame.settingKey == "buffEndingAlways" and frame.chips then list = frame end
+				if frame.switch and frame.label == ns.L["Only if castable"] then mine = frame end
+				for _, child in ipairs(depth < 30 and { frame:GetChildren() } or {}) do Find(child, depth + 1) end
+			end
+			Find(P.content, 0)
+			if not r:Verdict(list ~= nil and mine ~= nil, "Always and the switch are there") then return end
+			if select(1, ns.BuffEndingOpen()) ~= key then list.chips[1]:Click() end
+			r:Sleep(0.6)
+			r:Shot("the switch off", { behind = SettingsPanel })
+			mine.switch:Click()
+			r:Sleep(0.6)
+			r:Verdict((ns.db.buffEndingOwn[key] or {}).mine == true and select(5, ns.BuffEndingOpen()) == true, "a click turns it on, and it's out of the picture")
+			local over = r:Overlaps(mine.switch, P.content, { mine.text })
+			r:Verdict(#over == 0, "the switch covers nothing: " .. table.concat(over, ", "))
+			r:Shot("the switch on: a gray name, nothing in the picture", { behind = SettingsPanel })
+			ns.TestKit.CloseSettings()
 		end },
 	},
 })

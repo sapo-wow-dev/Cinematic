@@ -13,6 +13,8 @@
 -- it (any: a shaman's shields), any one on you being enough; the gray icon is
 -- the last one used, or the one picked (show). And a weapon can be on Always
 -- ("@main", "@off"): whatever poison, oil, stone or imbue is on it counts.
+-- Only if you can cast it (mine; the user: no Thorns on alts that aren't
+-- druids): on a character who can't, it never shows, gray or running out.
 --
 -- Your long buffs are kept by their instance ID: read whole at login, after a
 -- fight and on a full refresh, else only what each aura change names. The
@@ -45,6 +47,7 @@ local state = ns.buffEnding -- { icons, up, enchant } (Frames.lua)
 local here = {} -- instance ID -> its name in small letters: every buff on you
 local wanted, present = {}, {} -- the ones with When missing: { name, own, id, names, hand }; the names on you now
 local groupOf, groups, groupsRead = {}, "", "" -- a group's other buffs -> its first, in small letters; as text, now and as last read
+local cant, cantNow, spellsHeard = {}, "", false -- the names not to show here (mine, and you can't cast it); as text; SPELLS_CHANGED listened to
 local cased = {} -- a buff's name in small letters -> as it's written on the page (what the game is asked by)
 local CAST_WINDOW = 0.5 -- seconds after a cast of yours in which a change can be its buff
 local HANDS = { ["@main"] = 16, ["@off"] = 17 } -- a weapon on Always -> its slot
@@ -164,24 +167,56 @@ local function ReadGroups()
 		end
 	end)
 end
+-- One's names: its own, its group's (any), and the others each goes by.
+local function NamesOf(name, any)
+	local names = {}
+	AddSame(names, name)
+	for _, other in ipairs(any or NONE) do AddSame(names, other:lower()) end
+	return names
+end
+-- Whether you know one of these spells. (By name the game answers only for those: rule forever.spell.texture-by-name.)
+local function KnowOne(names)
+	for _, name in ipairs(names) do
+		if Picture(cased[name] or name) then return true end
+	end
+	return false
+end
+-- For the page: whether you can cast it, or one of its group (any).
+function ns.BuffEndingCastable(name, any) return KnowOne(NamesOf(name:lower(), any)) end
+-- Your spells listened to only while one asks for it.
+local function HearSpells(on)
+	if spellsHeard == on or not watcher then return end
+	spellsHeard = on
+	if on then watcher:RegisterEvent("SPELLS_CHANGED") else watcher:UnregisterEvent("SPELLS_CHANGED") end
+end
 -- Read again as a setting changes and with all your buffs (spell names can come late at login); most have none.
 local function ReadWanted()
 	wipe(wanted)
-	handsWanted = false
+	wipe(cant)
+	handsWanted, cantNow = false, ""
 	ReadGroups()
 	local all = ns.db.buffEndingOwn
-	if type(all) ~= "table" or next(all) == nil then return end
-	local seen = {}
+	if type(all) ~= "table" or next(all) == nil then HearSpells(false) return end
+	local seen, mine = {}, false
 	EachAlways(function(name, id)
 		local own = all[name]
-		if not (own and own.missing) or seen[name] then return end
+		if not (own and (own.missing or own.mine)) or seen[name] then return end
 		seen[name] = true
-		local names = {}
-		AddSame(names, name)
-		for _, other in ipairs(own.any or {}) do AddSame(names, other:lower()) end
+		local names = NamesOf(name, own.any)
+		mine = mine or own.mine or false
+		if own.mine and not KnowOne(names) then
+			-- (Its group version too, unless that's on Always itself.)
+			for _, other in ipairs(names) do
+				if other == name or not Listed("buffEndingAlways", nil, other) then cant[other] = true end
+			end
+			cantNow = cantNow .. name .. ","
+			return
+		end
+		if not own.missing then return end
 		wanted[#wanted + 1] = { name = name, own = own, id = id, names = names, hand = HANDS[name] }
 		if HANDS[name] then handsWanted = true end
 	end)
+	HearSpells(mine)
 end
 
 -- One buff's data kept, or let go if it isn't a long one or on Always. False: secret.
@@ -466,6 +501,11 @@ local function OnEvent(_, event, _, info, spell)
 		-- (Its answer isn't right yet as the event comes: Checks.lua.)
 		ns.TimedAfter("UI/BuffEnding.lua", 0, HiddenChanged)
 		ns.TimedAfter("UI/BuffEnding.lua", 0.5, HiddenChanged)
+	elseif event == "SPELLS_CHANGED" then
+		-- (One learned, or your spells there only now at login.)
+		local was = cantNow
+		ReadWanted()
+		if cantNow ~= was then Changed() end
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		stale = true
 		ns.TimedAfter("UI/BuffEnding.lua", 0, ScanIfStale)
@@ -499,6 +539,7 @@ local function Watch(on)
 		watcher:SetScript("OnEvent", ns.Profiled("Buff running out", OnEvent))
 	end
 	watcher:UnregisterAllEvents()
+	spellsHeard = false
 	stale, enchantsRead = true, false
 	fightOn, carrying, hiddenRead, handsOnly = false, false, false, false
 	wipe(entries)
@@ -607,6 +648,7 @@ local function Times(entry, now)
 	local ends = entry.ends - (test and test.icon == entry.icon and test.shift or 0)
 	if ends <= now or not entry.icon then return end
 	local group = groupOf[entry.name]
+	if cant[group or entry.name] then return end
 	local always = group or Listed("buffEndingAlways", entry.spell, entry.name)
 	if not (always or LongEnough(entry.lasts)) or Listed("buffEndingNever", entry.spell, entry.name) then return end
 	local most, own = tonumber(ns.db.buffEndingSeconds) or 120, always and OwnOf(group or entry.name)

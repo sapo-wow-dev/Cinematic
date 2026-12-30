@@ -612,7 +612,7 @@ local function SaveOwn(name, change)
 		for each, was in pairs(all[name] or {}) do own[each] = was end
 		change(own)
 	end
-	all[name] = (own.under or own.missing or own.any or own.show) and own or nil
+	all[name] = (own.under or own.missing or own.mine or own.any or own.show) and own or nil
 	DB().buffEndingOwn = all
 	if ns.BumpSettings then ns.BumpSettings() end
 end
@@ -661,16 +661,21 @@ local function Named(text)
 	local name = id and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or text
 	return name:lower(), name, id
 end
--- For the picture (UI/ShowScenes.lua): the open one's key, its own settings, whether to show it gray; and the ones with
--- When missing, by key.
+-- Whether one never shows on this character: Only if you can cast it, and you can't.
+local function NotHere(key)
+	local own = OwnOf(key)
+	return own and own.mine and not ns.BuffEndingCastable(key, own.any) or false
+end
+-- For the picture (UI/ShowScenes.lua): the open one's key, its own settings, whether to show it gray; the ones with
+-- When missing, by key; and whether the open one never shows here.
 function ns.BuffEndingOpen()
 	local key = OpenBuff()
 	local missing = {}
 	for _, item in ipairs(Listed("buffEndingAlways")) do
 		local own = OwnOf(item.key)
-		if own and own.missing then missing[#missing + 1] = item.key end
+		if own and own.missing and not NotHere(item.key) then missing[#missing + 1] = item.key end
 	end
-	return key, OwnOf(key), openGray and true or false, missing
+	return key, OwnOf(key), openGray and true or false, missing, NotHere(key)
 end
 local UNDERS = { 0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300 } -- (seconds; 0: as the slider over the lists)
 local function UnderStop()
@@ -684,9 +689,9 @@ local function AlwaysItems()
 	for _, item in ipairs(list) do
 		local name, key = item.text, item.key
 		local own = OwnOf(key)
-		if own and (own.under or own.any) then
+		if own and (own.under or own.any or own.mine) then
 			item.text = function()
-				return name .. (own.any and "  |cff9a9a9e+" .. #own.any .. "|r" or "")
+				return (NotHere(key) and "|cff85858a" .. name .. "|r" or name) .. (own.any and "  |cff9a9a9e+" .. #own.any .. "|r" or "")
 					.. (own.under and "  |cffd9c36a" .. Kit.MinSec(own.under) .. "|r" or "")
 			end
 		end
@@ -718,8 +723,12 @@ local function EndingList(key, label, tip)
 				end
 				if free then others[#others + 1] = other end
 			end
+			-- (One you can cast is only for characters who can, to start.)
 			if words == name and ns.IsBuffHand(name) then SaveOwn(name, function(own) own.missing = true end)
-			elseif #others > 0 then SaveOwn(name, function(own) own.any = others end) end
+			else SaveOwn(name, function(own)
+				own.any = #others > 0 and others or nil
+				own.mine = ns.BuffEndingCastable(words, own.any) or nil
+			end) end
 		end
 		openBuff, openGray = name, OwnOf(name) and OwnOf(name).missing
 		OpenToAdd(nil)
@@ -732,7 +741,7 @@ local function EndingList(key, label, tip)
 		end },
 		suggest = function() return ns.BuffEndingSuggest(always) end } }
 end
--- The open one's own lines, under Always: When under, When missing, Or, Icon.
+-- The open one's own lines, under Always: When under, When missing, Only if you can cast it, Or, Icon.
 local function EndingOwn()
 	local function Open() return OpenBuff() ~= nil end
 	local function OpenGroup()
@@ -764,6 +773,14 @@ local function EndingOwn()
 				end
 			end)
 			openGray = on
+		end })
+	local mine = Kit.Switch("buffEndingOwn", L["Only if castable"], L["Never shows on a character who can't cast it."], { need = OpenGroup, inline = true,
+		get = function()
+			local own = OwnOf(OpenBuff())
+			return own and own.mine or false
+		end, set = function(on)
+			local name = OpenBuff()
+			if name then SaveOwn(name, function(own) own.mine = on or nil end) end
 		end })
 	local any = { kind = "list", label = L["Or"], tip = L["Any one of these is enough."], need = OpenGroup, items = function()
 		local lead, list = OpenBuff(), {}
@@ -817,7 +834,7 @@ local function EndingOwn()
 		end
 		return chips
 	end }
-	return under, missing, any, icon
+	return under, missing, mine, any, icon
 end
 Make["HUD:buffs"] = function()
 	local SW = "handleBuffs"
@@ -848,7 +865,7 @@ Make["HUD:buffs"] = function()
 				tip = L["Debuffs that last longer than this don't bring them up."] }),
 			Except() } }
 	debuff.says = Kit.EventSays(debuff, "debuffPeekTime")
-	local ownUnder, ownMissing, ownAny, ownIcon = EndingOwn()
+	local ownUnder, ownMissing, ownMine, ownAny, ownIcon = EndingOwn()
 	local ending = { id = "buffending", switch = SW, flag = "buffEnding", settingId = "buffEnding", of = { "buffs" }, label = L["Buff running out"],
 		tip = L["A long buff shows again when it's about to end, until you recast it."] .. " " .. (ns.isRetail
 			and L["Not in fights, PvP matches or Mythic+."] or L["In battlegrounds, only what's on your weapons."]), fields = {
@@ -860,7 +877,7 @@ Make["HUD:buffs"] = function()
 			ns.isForever and Kit.Switch("buffEndingInFights", L["In fights"],
 				L["Shows them in fights too."], { inline = true, moment = "combat" }) or false,
 			EndingList("buffEndingAlways", L["Always"], L["These count however short they are."]),
-			ownUnder, ownMissing, ownAny, ownIcon,
+			ownUnder, ownMissing, ownMine, ownAny, ownIcon,
 			EndingList("buffEndingNever", L["Never"], L["These never count."]) } }
 	if not ending.fields[3] then table.remove(ending.fields, 3) end
 	-- (The picture in a fight: just the one, where your buffs' own line leaves them out.)

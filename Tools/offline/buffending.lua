@@ -10,7 +10,7 @@
 -- low; secret buffs out of a fight; weapon enchants; beside a new buff's peek;
 -- one's own time, and When missing's gray icons: which, where, and never by mistake; groups, any one of them enough,
 -- with the last used gray or the one picked; a weapon on Always; in fights, by the game's own display, and a weapon in a
--- match with your buffs hidden.
+-- match with your buffs hidden; only if you can cast it.
 -- kit: the in-game test (Dev/BuffEndingTest.lua) rehearsed, pretend time.
 -- luacheck: push ignore 111 112 113 121 122 142 143 212
 local client, KIT = arg and arg[1] or "forever", arg and arg[2] == "kit"
@@ -458,13 +458,14 @@ if KIT then
 	db.fadeOutTime, db.fadeInTime = 0.5, 0.2
 	-- (Well-Rested has more left, and can't be cast: Thorns it must be.)
 	C_Spell = C_Spell or {}
-	C_Spell.GetSpellName = function(id) return id == 467 and "Thorns" or id == 6673 and "Battle Shout" or id == 19740 and "Blessing of Might" or nil end
-	C_Spell.GetSpellInfo = function(name) return name == "Thorns" and { name = name, spellID = 467 } or nil end
-	C_Spell.GetSpellTexture = function(of) return (of == 467 or of == "Thorns" or of == 1126) and 136104 or (of == 6673 or of == 19740) and 132333 or nil end
+	C_Spell.GetSpellName = function(id) return id == 467 and "Thorns" or id == 6673 and "Battle Shout" or id == 19740 and "Blessing of Might"
+		or id == 1126 and "Mark of the Wild" or nil end
+	C_Spell.GetSpellInfo = function(name) return (name == "Thorns" or name == "Mark of the Wild") and { name = name, spellID = 467 } or nil end
+	C_Spell.GetSpellTexture = function(of) return (of == 467 or of == "Thorns" or of == 1126 or type(of) == "string" and of:lower() == "mark of the wild") and 136104 or (of == 6673 or of == 19740) and 132333 or nil end
 	Gain("Well-Rested", 3600, 3500)
 	local fort = Gain("Thorns", 600, 600) -- (just cast, as in q543b)
 	-- (All but the weapon's and the settings page's: they need the game.)
-	ns.HandleSlash("debug buffending " .. (arg[3] and table.concat(arg, " ", 3) or "1 2 3 4 5 6 7 8 11 12 14 13 15"))
+	ns.HandleSlash("debug buffending " .. (arg[3] and table.concat(arg, " ", 3) or "1 2 3 4 5 6 7 8 11 12 14 13 15 16"))
 	local cast, begun, early
 	local function Recast()
 		fort.ends = W.now + fort.lasts
@@ -942,6 +943,84 @@ Is("Stone", "and runs out at the group's time")
 Cancel(stone)
 Set("buffEndingOwn", {})
 
+-- Only if you can cast it: by the name of a spell you know; one you can't never shows, gray or running out.
+do
+	Clear()
+	local TextureHere = C_Spell.GetSpellTexture
+	local knows, asked = {}, 0
+	C_Spell.GetSpellTexture = function(spell)
+		asked = asked + 1
+		return type(spell) == "string" and knows[spell:lower()] or spell == 71 and 571 or nil
+	end
+	local function Learn(name, icon)
+		knows[name] = icon
+		wow.Fire("SPELLS_CHANGED")
+		if ns.framesWake then Pass() end
+	end
+	db.buffEndingLongMinutes = 10
+	Set("buffEndingAlways", "Thorns")
+	Set("buffEndingOwn", { thorns = { missing = true, icons = { thorns = 81 } } })
+	Gray("81@1", "the switch off, not yours to cast: gray, as before")
+	asked = 0
+	Learn("other", 1)
+	Check(asked == 0, "the switch off: your spells aren't listened to", asked)
+	Set("buffEndingOwn", { thorns = { missing = true, mine = true, icons = { thorns = 81 } } })
+	Gray("", "Only if you can cast it, and you can't")
+	local cast = Gain("Thorns", 600, 60)
+	Is("none", "someone's Thorns on you running out, on Always")
+	Set("buffEndingAlways", "")
+	Is("Thorns", "off Always: by its length, as any")
+	Set("buffEndingAlways", "Thorns")
+	Is("none", "on it again")
+	local other = Gain("Mark", 3600, 60)
+	Is("Mark", "another one still does")
+	Cancel(other)
+	Learn("thorns", 82)
+	Is("Thorns", "learned: it counts at once")
+	Cancel(cast)
+	Gray("82@1", "learned: gray when missing")
+	asked, ns.framesWake = 0, nil
+	Wait(60)
+	Check(asked == 0, "nothing looked up while it waits", asked)
+	wow.Fire("SPELLS_CHANGED")
+	Check(ns.framesWake == nil, "your spells changed, nothing new for it: no pass woken")
+	Learn("thorns", nil)
+	Gray("", "unlearned: gone")
+	-- A group: one you know is enough. By its ID: known by the name, not the ID's picture. Its group version goes with it.
+	Set("buffEndingOwn", { thorns = { missing = true, mine = true, any = { "Bark" }, icons = { thorns = 81 } } })
+	Gray("", "a group, none of it yours")
+	Learn("bark", 83)
+	Gray("81@1", "a group, one of it yours")
+	Learn("bark", nil)
+	Set("buffEndingAlways", "71")
+	Set("buffEndingOwn", { fort = { missing = true, mine = true } })
+	Gray("", "on Always by its ID, not yours")
+	local version = Gain("Prayer", 3600, 60)
+	Is("none", "its group version on you, running out")
+	Set("buffEndingAlways", "71, Prayer")
+	Is("Prayer", "the group version on Always itself")
+	Cancel(version)
+	Set("buffEndingAlways", "71")
+	Learn("prayer", 84)
+	Gray("571@1", "you know its group version")
+	Learn("prayer", nil)
+	Learn("fort", 85)
+	Gray("571@1", "you know it")
+	-- After a fight, and the switch taken off again.
+	Learn("fort", nil)
+	Fight(true)
+	Learn("fort", 85)
+	Fight(false)
+	Wait(3)
+	Gray("571@1", "learned in a fight: gray after it")
+	Set("buffEndingOwn", {})
+	asked = 0
+	Learn("fort", nil)
+	Check(asked == 0, "nobody asks any more: your spells aren't listened to", asked)
+	C_Spell.GetSpellTexture = TextureHere
+	Set("buffEndingAlways", "")
+end
+
 -- A weapon on Always: whatever is on it counts; missing only while a weapon is in that hand; gray, the last one put on.
 Clear()
 local ItemWas, InstantWas = GetInventoryItemID, C_Item.GetItemInfoInstant
@@ -1254,6 +1333,23 @@ if client == "forever" then
 	Set("buffEndingOwn", {})
 	Set("buffEndingAlways", "")
 	Set("buffEndingNever", "")
+
+	-- Only if you can cast it, in a fight: not one you can't.
+	local HereWas = C_Spell.GetSpellTexture
+	C_Spell.GetSpellTexture = function() end
+	mark = Known(Gain("Mark", 1800, 100))
+	Set("buffEndingAlways", "Mark")
+	Set("buffEndingOwn", { mark = { under = 300, mine = true } })
+	Fight(true)
+	Shows("none", "low, and not yours to cast")
+	Set("buffEndingOwn", { mark = { under = 300 } })
+	Shows("Mark", "the switch off")
+	Fight(false)
+	Wait(3)
+	Cancel(mark)
+	C_Spell.GetSpellTexture = HereWas
+	Set("buffEndingOwn", {})
+	Set("buffEndingAlways", "")
 
 	-- Beside New buff's own in a fight: neither twice.
 	db.buffPeek, db.buffPeekAfterCombat, db.buffPeekTime = true, false, 3

@@ -129,3 +129,17 @@ anew. Never up -> the text's format refused: the log line says so. Q33 over 20 m
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
 | 14 qc76b | 2026-12-29 | buffending look | Q31 (3 pass, 0 errors) | The last 2 px, corrected by the numbers: glance at it in the next run that has a fight, none for it alone. |
+
+## Only if you can cast it (2026-12-29, Tools/buff-castable-plan.md)
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q34 | A buff you can't cast: gray with the switch off, gone with it on; one of yours stays gray? | forever | YES, all three | qd785 |
+| Q35 | A spell's picture by its name in small letters, as a player types it? | forever | YES: Attack and attack both 135145; Thorns nil | qd785 |
+| Q36 | The switch on the page: fits, covers nothing, the chip's name gray, the picture empty? | forever | YES: one line, covers nothing, name gray, picture empty | qd785, shots 220943, 220945 |
+
+Plan tree: Q35 no -> the name asked for as the game writes it (kept from the aura or the spell ID), else the switch is wrong for a typed name.
+Any class, hands off. Not covered: Retail (its GetSpellTexture by name untested); a spell learned while playing (offline only).
+
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| 15 qd785 | 2026-12-29 | buffending castable castpage | Q34, Q35, Q36 (7 pass, 0 errors) | Nothing on Forever. Might of Stormwind showed beside the gray Thorns for the first look: a buff of the city's, not ours to explain here. Retail not run. |
