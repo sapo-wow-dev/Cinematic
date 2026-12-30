@@ -12,7 +12,8 @@
 --   controls on controls by what they draw: two buttons crossing, found;
 --     a row's hover button holding its ticks, a text button's click box under
 --     the next one's, neither;
---   a grid column's cells off their heading, found; lined up, none.
+--   a grid column's cells off their heading, found; lined up, none;
+--   the top line's Style button hidden for want of room, found; shown, none.
 -- Says PASS or FAIL per check; exits 1 on any FAIL.
 local F = dofile("Tools/style-lab/frames.lua")
 local client = ... or "forever"
@@ -267,6 +268,36 @@ do
 	local found = Find(canvas)
 	Check("a row with a long rule stays in its box", #found.boxed == 0, table.concat(found.boxed, "; "))
 	ns.GetDB().frameRules.layoutRulesTest = nil
+end
+
+-- The top line's Style button: a path too long hides it (Options.lua's PlaceStar), the check says so.
+do
+	ns.OpenOptions("Nameplates")
+	local canvas = ns.PageCanvas("Nameplates")
+	local link = canvas and canvas.content and canvas.content.lookLink
+	local bar = link and link:GetParent().pageBar
+	Check("Nameplates & Names has its Style button and top line", link ~= nil and bar ~= nil)
+	if link and bar then
+		-- (On screen, the settings window's width: with no place, nothing measures.)
+		local window = link:GetParent()
+		window:SetParent(UIParent)
+		window:ClearAllPoints()
+		window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+		window:SetSize(660, 600)
+		window:Show()
+		local HIDDEN = "Style button is hidden"
+		bar.PlaceStar()
+		Check("the top line measures", link:GetLeft() ~= nil and bar.pageText:GetRight() ~= nil)
+		Check("the Style button shows, nothing found", link:IsShown() and not Has((ns.PageLayoutFindings(canvas)), HIDDEN))
+		local text = bar.pageText:GetText()
+		bar.pageText:SetText(("Long "):rep(120))
+		bar.PlaceStar()
+		Check("a path too long hides it, and that's found", not link:IsShown()
+			and Has((ns.PageLayoutFindings(canvas)), HIDDEN) ~= nil)
+		bar.pageText:SetText(text)
+		bar.PlaceStar()
+		Check("room again: back, nothing found", link:IsShown() and not Has((ns.PageLayoutFindings(canvas)), HIDDEN))
+	end
 end
 
 print(fails == 0 and ("layoutrules %s: all passed"):format(client) or ("layoutrules %s: %d failed"):format(client, fails))

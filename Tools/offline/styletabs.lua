@@ -179,13 +179,15 @@ for _, page in ipairs(made) do
 		RunTimers()
 		local content = Content(HOME[page])
 		local link
-		for _, each in ipairs(content and content.looks or {}) do if each.linkPage == page then link = each end end
+		local button = content and content.lookLink
+		for _, each in ipairs(button and button.Picks() or {}) do if each[1] == page then link = button end end
 		Check(link ~= nil, page .. ": a gold link on its frame's page")
 		for _, tab in ipairs(TabsShown(content)) do
 			Check(tab.switchPage ~= page, page .. ": no tab to it on its frame's page")
 		end
 		if link then
-			link:GetScript("OnClick")(link, "LeftButton")
+			-- (More than one look: a list, each entry opening its page: stylebacklinks.lua.)
+			if #link.Picks() > 1 then ns.OpenOptions(page) else link:GetScript("OnClick")(link, "LeftButton") end
 			RunTimers()
 			Check(ns.PageOnScreen(page), page .. ": its frame's gold link opens it")
 		end

@@ -155,6 +155,35 @@ local function Shown(content)
 	end
 	return n
 end
+-- What a click on the page's Style button does for that look: opens it, or lists it and it's picked there. Nil: neither.
+local listed
+MenuUtil.CreateContextMenu = function(_, generator) -- luacheck: ignore 122
+	listed = {}
+	local root = setmetatable({ elementDescriptions = {}, CreateButton = function(_, words, fn)
+		listed[#listed + 1] = { words = words, fn = fn }
+		return {}
+	end }, { __index = function() return function() end end })
+	generator(nil, root)
+end
+local function PickTo(content, look)
+	local link = content and content.lookLink
+	if not link then return end
+	for i, pick in ipairs(link.Picks()) do
+		if pick[1] == look then
+			return function()
+				listed = nil
+				link:GetScript("OnClick")(link, "LeftButton")
+				if #link.Picks() > 1 then
+					Check(listed and #listed == #link.Picks() and listed[i].words == pick[2],
+						("%s: its Style button lists %d looks, %s one"):format(look, listed and #listed or 0, pick[2]))
+					listed[i].fn()
+				else
+					Check(listed == nil, look .. ": one look, no list")
+				end
+			end
+		end
+	end
+end
 
 local opened, missing = 0, {}
 local function TabCheck(page, want)
@@ -184,12 +213,11 @@ for _, look in ipairs(Sorted(LINKS)) do
 	local page = LINKS[look]
 	local content = Open(page)
 	opened = opened + 1
-	local link
-	for _, each in ipairs(content and content.looks or {}) do if each.linkPage == look then link = each end end
+	local link = PickTo(content, look)
 	Check(link ~= nil and TabTo(content, look) == nil and Shown(content) == 0,
 		("%s: a gold link to %s, no tab, palette or gear (%d links)"):format(page, look, Shown(content)))
 	if link then
-		local ok, err = pcall(link:GetScript("OnClick"), link, "LeftButton")
+		local ok, err = pcall(link)
 		RunTimers()
 		Check(ok and ns.PageOnScreen(look), ("%s: its link opens %s%s"):format(page, look, ok and "" or " (" .. tostring(err) .. ")"))
 	end

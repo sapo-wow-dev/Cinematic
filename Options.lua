@@ -4800,30 +4800,24 @@ function menu.MakePageBar(parent, box, opts)
 		local last = bar.pageText
 		bar.PaintUndo()
 		local right = undo -- (what the line stays left of)
-		-- (The page's quiet ways to its look, content.looks: UI/ShowPages.lua's. Left of the dots, away while the search box is open.)
+		-- (The page's quiet way to its look, content.lookLink: UI/ShowPages.lua's. Left of the dots, away while the search
+		-- box is open. No room beside a long path: away too, and noRoom makes the layout check fail, Style/PageShots.lua.)
 		local shown = opts.content and opts.content()
-		local looks = shown and shown.looks
-		if bar.looks ~= looks then
-			for _, link in ipairs(bar.looks or {}) do link:Hide() end
-			bar.looks = looks
+		local link = shown and shown.lookLink
+		if bar.lookLink ~= link then
+			if bar.lookLink then bar.lookLink:Hide() end
+			bar.lookLink = link
 		end
-		for i, link in ipairs(looks or {}) do
+		if link then
 			link:SetParent(parent)
 			link:SetFrameLevel(more:GetFrameLevel())
 			link:ClearAllPoints()
-			link:SetPoint("RIGHT", right, "LEFT", i == 1 and -8 or -14, 0)
-			link:SetShown(not box:IsShown() and not (ns.PageMade and not ns.PageMade(link.linkPage)))
+			link:SetPoint("RIGHT", right, "LEFT", -8, 0)
+			link:SetShown(not box:IsShown() and #link.Picks() > 0)
+			local from, to = last and last:IsShown() and last:GetRight(), link:IsShown() and link:GetLeft()
+			link.noRoom = from and to and to < from + 12 or nil
+			if link.noRoom then link:Hide() end
 			if link:IsShown() then right = link end
-		end
-		-- (No room for them all beside a long path, as in some languages: the outermost go, one by one.
-		-- The left list has their pages too.)
-		for i = #(looks or {}), 1, -1 do
-			local link, from = looks[i], last and last:IsShown() and last:GetRight()
-			local to = from and link:IsShown() and link:GetLeft()
-			if to and to < from + 12 then
-				link:Hide()
-				right = i > 1 and looks[i - 1]:IsShown() and looks[i - 1] or undo
-			end
 		end
 		-- (The page's title line after the star while it's a favorite, else
 		-- after the page's step.)

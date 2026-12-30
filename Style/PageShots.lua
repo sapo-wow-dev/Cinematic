@@ -118,6 +118,13 @@ local function Measure(canvas)
 	local pageScroll = canvas.scroll and ns.Flag(canvas.scroll:IsShown()) and canvas.scroll or nil
 	local right = (pageScroll or root or canvas):GetRight()
 	local cut, over, past, under, covered, texts, bars = {}, {}, {}, {}, {}, {}, {}
+	-- (The top line's Style button, hidden for want of room beside the page's path (Options.lua's PlaceStar): nothing
+	-- overlaps then, so the other checks read clean. First, so a long list can't drop it.
+	-- French and German lost Nameplate Style so in v2.1.81.)
+	local link = root.lookLink
+	if link and link.noRoom then
+		Add(cut, ("the top line's %s button is hidden, no room for it"):format(tostring(link.words:GetText())))
+	end
 	-- (2026-12-06, the user's "obvious UI bugs": a row past its box (the
 	-- Nameplates Style tab's Location and Edit 75 px past its framed panel),
 	-- controls on top of each other, a box with nothing in it, a column's

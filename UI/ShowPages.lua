@@ -931,7 +931,8 @@ local PAGES = {
 	["HUD:combat"] = { L["Timers"], { "showInTimers" } },
 	["HUD:interface"] = { L["Menus & Info"], { "showInInterface" } },
 	-- (Two switches, each over its column: UI/ShowHeads.lua.)
-	["Nameplates"] = { L["Nameplates & Names"], nil, looks = { { "Name Style", L["Name Style"] }, { "Nameplate Style", L["Nameplate Style"] } } },
+	-- (Two looks, one Style button with a list: both links side by side lost one in French and German, 2026-12-30.)
+	["Nameplates"] = { L["Nameplates & Names"], nil, picks = { { "Nameplate Style", L["Nameplates"] }, { "Name Style", L["Names"] } } },
 	-- (UI/ShowMouse.lua.)
 	["Mouseover groups"] = { L["Mouseover"], { "mouseover" }, tip = L["Pointing at a faded frame shows it, along with the other frames in its groups."] },
 	["Tooltips"] = { L["Tooltips"], { "handleTooltips" }, "Tooltip Style", tip = L["Turns tooltip hiding in CineMode on or off."] },
@@ -943,24 +944,58 @@ ns.SHOW_PAGES = PAGES
 ns.OnLanguage(function()
 	for _, how in pairs(PAGES) do
 		how[1], how.tip = L[how[1]], how.tip and L[how.tip]
-		for _, look in ipairs(how.looks or {}) do look[2] = L[look[2]] end
+		for _, pick in ipairs(how.picks or {}) do pick[2] = L[pick[2]] end
 	end
 end)
--- The quiet way to a page's look, right of its title (the left list has it too). i: 1 the outermost.
-function Kit.GoldLink(kit, content, page, words, i)
-	content.looks = content.looks or {}
+-- The quiet way to a page's look, at the right of its top line (the left list has it too). picks: its looks, each
+-- { page, words }; more than one: a small arrow, and a click lists them. Cost: made with the page, the list on a click.
+function Kit.GoldLink(kit, content, picks)
 	local link = CreateFrame("Button", nil, content)
-	link.words = kit.Label(link, "GameFontHighlight", words .. " >")
-	link.words:SetTextColor(0.79, 0.73, 0.42)
-	link.words:SetPoint("CENTER")
-	link:SetSize(math.ceil(link.words:GetStringWidth()) + 6, 20)
+	local many = #picks > 1
+	link.words = kit.Label(link, "GameFontHighlight", L["Style"] .. (many and "" or " >"))
+	link.words:SetPoint("LEFT", 3, 0)
+	local wide = math.ceil(link.words:GetStringWidth()) + 6
+	if many then
+		link.arrow = link:CreateTexture(nil, "ARTWORK")
+		link.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+		link.arrow:SetRotation(-math.pi / 2)
+		link.arrow:SetSize(11, 11)
+		link.arrow:SetPoint("RIGHT", -2, 0)
+		wide = wide + 14
+	end
+	link:SetSize(wide, 20)
 	link:Hide() -- (put in the top line, left of the dots: Options.lua's PlaceStar)
-	link:SetScript("OnEnter", function() link.words:SetTextColor(1, 0.82, 0) end)
-	link:SetScript("OnLeave", function() link.words:SetTextColor(0.79, 0.73, 0.42) end)
-	link:SetScript("OnClick", function() ns.OpenOptions(page) end)
-	link.searchSkip, link.linkPage = true, page
+	local function Paint(r, g, b)
+		link.words:SetTextColor(r, g, b)
+		if link.arrow then link.arrow:SetVertexColor(r, g, b) end
+	end
+	Paint(0.79, 0.73, 0.42)
+	link:SetScript("OnEnter", function() Paint(1, 0.82, 0) end)
+	link:SetScript("OnLeave", function() Paint(0.79, 0.73, 0.42) end)
+	-- The looks this client and the loaded parts have.
+	function link.Picks()
+		local here = {}
+		for _, pick in ipairs(picks) do
+			if not ns.PageMade or ns.PageMade(pick[1]) then here[#here + 1] = pick end
+		end
+		return here
+	end
+	link:SetScript("OnClick", function(self)
+		local here = link.Picks()
+		if #here < 2 or not (MenuUtil and MenuUtil.CreateContextMenu) then
+			if here[1] then ns.OpenOptions(here[1][1]) end
+			return
+		end
+		link.menu = ns.ContextMenu(self, function(_, root) -- (kept: the tests')
+			for _, pick in ipairs(here) do
+				local entry = root:CreateButton(pick[2], function() ns.OpenOptions(pick[1]) end)
+				if entry and entry.SetResponse and MenuResponse then entry:SetResponse(MenuResponse.Close) end
+			end
+		end)
+	end)
+	link.searchSkip, link.picks = true, picks
 	link.words.searchSkip = true
-	content.looks[i] = link
+	content.lookLink = link
 end
 -- A page's canvas, its title, switch and its way to its look. make(content): its body, on the first opening.
 function Kit.Page(kit, name, how, make)
@@ -978,7 +1013,7 @@ function Kit.Page(kit, name, how, make)
 			if #sections > 1 then S.SetPage({ name = name, sections = sections }, value, flips) end
 			if how.apply then how.apply(value) end
 		end)
-	for i, look in ipairs(how.looks or how[3] and { { how[3], L["Style"] } } or {}) do Kit.GoldLink(kit, content, look[1], look[2], i) end
+	if how.picks or how[3] then Kit.GoldLink(kit, content, how.picks or { { how[3], L["Style"] } }) end
 	ns.LazyPageBody(canvas, name, function() make(canvas, content) end)
 	-- (More than one section behind its switch: it reads on while any is, by the first that's on.)
 	if sections and #sections > 1 then

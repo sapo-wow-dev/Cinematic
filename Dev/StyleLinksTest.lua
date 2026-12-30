@@ -2,6 +2,7 @@
 -- pages since 2026-12-26). A test kit test (Dev/TestKit.lua), nothing to do: CineMode off (the kit's). Steps:
 --   1 back      the Visions' looks: the tab back to their page, clicked
 --   2 forward   each settings page: its gold link or Style tab, nothing over it, clicked, its look on screen
+--               (Nameplates & Names, two looks: the button's list opens, each picked in it, 2026-12-30)
 --   openprobe   (before none) a page on another line opened 3 ways, the
 --               game's chain logged (OpenToCategory, SETTINGS_PANEL_OPEN,
 --               SelectCategory): q225b's clicks left the window on Cinematic
@@ -32,8 +33,9 @@ local function Panel() return _G.SettingsPanel or _G.InterfaceOptionsFrame or UI
 -- The shown tab going to want on page's rows; any link icon shown (none wanted).
 local function ShownLink(_, want, page)
 	local canvas = page and ns.PageCanvas and ns.PageCanvas(page)
-	for _, link in ipairs(canvas and canvas.content and canvas.content.looks or {}) do
-		if (not want or link.linkPage == want) and link:IsVisible() then return link end
+	local link = canvas and canvas.content and canvas.content.lookLink
+	for i, pick in ipairs(link and link:IsVisible() and link.Picks() or {}) do
+		if not want or pick[1] == want then return link, i end
 	end
 	for _, tab in ipairs(canvas and canvas.content and canvas.content.pageTabs and canvas.content.pageTabs.frames or {}) do
 		if (not want or tab.switchPage == want) and tab:IsVisible() then return tab end
@@ -79,7 +81,7 @@ local function Walk(r, page, kind, want, shot)
 	end
 	ns.OpenOptions(page)
 	r:Sleep(0.6)
-	local icon = ShownLink(kind, want, page)
+	local icon, nth = ShownLink(kind, want, page)
 	if not icon then
 		r:Verdict(false, ("%s: no link or tab to %s shown; %s"):format(page, want, ScreenNow()))
 		return
@@ -91,6 +93,21 @@ local function Walk(r, page, kind, want, shot)
 	if shot then r:Shot(page, { behind = Panel() }) end
 	icon:Click()
 	r:Sleep(0.6)
+	-- (Nameplates & Names' button lists its two looks: that one picked in the open menu, as a click on it does.)
+	if icon.Picks and #icon.Picks() > 1 then
+		local menu = icon.menu
+		local open = menu and menu.IsShown and menu:IsShown()
+		r:Verdict(open, ("%s: its Style button's list is %s"):format(page, open and "open" or "NOT open"))
+		if shot or nth == 1 then r:Shot(page .. ", the Style list", { behind = Panel() }) end
+		local entry
+		if open and menu.EnumerateElementDescriptions then
+			menu:EnumerateElementDescriptions(function(n, each) if n == nth then entry = each end end)
+		end
+		r:Verdict(entry ~= nil, ("%s: %s is entry %d of the list"):format(page, want, nth))
+		if entry then entry:Pick(_G.MenuInputContext and _G.MenuInputContext.MouseButton or 1, "LeftButton") end
+		if open and menu:IsShown() then menu:Close() end
+		r:Sleep(0.6)
+	end
 	-- (A row's Style tab opens the look last picked there: any look, then.)
 	local landed = ns.PageOnScreen(want)
 	if not landed and ns.STYLE_PAGES and ns.STYLE_PAGES[want] then

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>One Style button</title>
+<style>
+@font-face{font-family:Marcellus;src:url(data:font/ttf;base64,/*FACE*/)}
+*{box-sizing:border-box}
+body{margin:0;background:#0c0d10;color:#eee;font:15px/1.3 Marcellus,serif;padding:14px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.pick{display:flex;flex-wrap:wrap;gap:10px 26px;margin:0 auto 12px;max-width:920px}
+.pick div{display:flex;gap:6px;flex-wrap:wrap}
+.pick button{border:1px solid #3d3d42;border-radius:8px;background:#1c1c1f;padding:6px 13px}
+.pick [aria-pressed=true]{color:#ffd100;border-color:#ffd100}
+#fit{margin:0 auto;max-width:920px;position:relative;overflow:hidden}
+#win{position:relative;width:920px;height:724px;transform-origin:0 0;font-size:12px;user-select:none}
+canvas{display:block;width:920px;height:724px}
+#style{position:absolute;right:94px;top:84px;height:22px;padding:0 3px;display:flex;align-items:center;gap:4px;color:#c9b96b;white-space:nowrap}
+#style i{width:10px;height:10px;background:#c9b96b;transform:rotate(90deg)}
+#style:hover,#style[aria-expanded=true]{color:#ffd100}
+#style:hover i,#style[aria-expanded=true] i{background:#ffd100}
+#menu{position:absolute;right:94px;top:109px;min-width:120px;padding:7px 0;background:#0d0d0ff7;border:1px solid #55555b;border-radius:6px;box-shadow:0 6px 20px #000a;font-size:12.5px;z-index:3}
+#menu button{display:block;width:100%;text-align:left;padding:5px 16px;white-space:nowrap}
+#menu button:hover,#menu button:focus-visible{background:#ffffff17}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="pick"><div id="looks"></div><div id="langs"></div></div>
+<div id="fit"><div id="win"><canvas id="cv"></canvas><button id="style" aria-haspopup="menu" aria-expanded="false"><span></span><i></i></button><div id="menu" hidden></div></div></div>
+<script>
+const DATA = /*DATA*/null;
+/*PAINT*/
+const $=id=>document.getElementById(id);
+const LOOKS={new:"New",today:"Today"},LANGS={en:"English",frFR:"Français",deDE:"Deutsch",ruRU:"Русский"};
+// (The addon's own words for Style, Nameplates and Names.)
+const WORDS={en:["Style","Nameplates","Names"],frFR:["Style","Barres de nom","Noms"],deDE:["Stil","Namensplaketten","Namen"],ruRU:["Стиль","Индикаторы","Имена"]};
+const h=new URLSearchParams(location.hash.slice(1));
+let look=LOOKS[h.get("look")]?h.get("look"):"new",lang=LANGS[h.get("lang")]?h.get("lang"):"en";
+function shut(){$("menu").hidden=true;$("style").setAttribute("aria-expanded",false)}
+$("style").onclick=e=>{e.stopPropagation();if(!$("menu").hidden)return shut();$("menu").hidden=false;$("style").setAttribute("aria-expanded",true)};
+function picks(id,list,now,set){$(id).textContent="";for(const k in list){const b=document.createElement("button");b.textContent=list[k];b.setAttribute("aria-pressed",k===now);b.onclick=()=>{set(k);render()};$(id).append(b)}}
+function render(){shut();picks("looks",LOOKS,look,k=>look=k);picks("langs",LANGS,lang,k=>lang=k);
+const shot=DATA.pages[lang],links=new Set(shot.links);
+draw($("cv"),look==="today"?shot:{...shot,items:shot.items.filter(i=>!links.has(i.id))});
+const w=WORDS[lang];$("style").hidden=look==="today";$("style").firstChild.textContent=w[0];
+$("menu").textContent="";for(const t of w.slice(1)){const b=document.createElement("button");b.textContent=t;b.onclick=shut;$("menu").append(b)}
+fit()}
+function fit(){const s=Math.min(1,$("fit").clientWidth/920);$("win").style.transform=`scale(${s})`;$("fit").style.height=724*s+"px"}
+addEventListener("resize",fit);addEventListener("click",e=>{if(!e.target.closest("#menu"))shut()});
+addEventListener("keydown",e=>{if(e.key==="Escape")shut()});
+Promise.all([loadAssets(),document.fonts.load("16px Marcellus")]).then(()=>{
+const a=Object.keys(DATA.assets).find(k=>k.includes("ChatFrameExpandArrow"));
+if(a)$("style").lastChild.style.cssText=`-webkit-mask:url(${DATA.assets[a]}) center/contain no-repeat;mask:url(${DATA.assets[a]}) center/contain no-repeat`;
+render();if(h.has("menu"))$("style").click()});
+</script></body></html>
