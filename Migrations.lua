@@ -11137,7 +11137,8 @@ local function PlateRule(store, base, row)
 	return rule and rule ~= "" and rule or nil
 end
 -- Whether the Target line keeps up every target that line would.
-local function TargetCovers(store, base)
+-- (old: a store from before "enemy" counted in fights too, targetWordsV1 below: its own "enemy" doesn't cover, its base's does.)
+local function TargetCovers(store, base, old)
 	local rule = PlateRule(store, base, "YourTarget")
 	if not rule then
 		local always = store.plateAlwaysYourTarget
@@ -11153,10 +11154,12 @@ local function TargetCovers(store, base)
 		if word then said[each] = true end
 		word = not word
 	end
-	return not word and said.enemyplayer and said.neutralplayer and said.hostilenpc or false
+	if word then return false end
+	if said.enemy and not (old and type(store.frameRules) == "table") then return true end
+	return said.enemyplayer and said.neutralplayer and said.hostilenpc or false
 end
-function ns.NearbyIntoKinds(store, base)
-	if not store["plateAlways" .. NEAR_ROW] or PlateRule(store, base, NEAR_ROW) or not TargetCovers(store, base) then return false end
+function ns.NearbyIntoKinds(store, base, old)
+	if not store["plateAlways" .. NEAR_ROW] or PlateRule(store, base, NEAR_ROW) or not TargetCovers(store, base, old) then return false end
 	for kind in pairs(ns.plates.NEAR_WAS) do
 		if PlateRule(store, base, kind) then return false end
 	end
@@ -11198,7 +11201,7 @@ function ns.NearbyForImport(store, base)
 	if store["plateAlways" .. NEAR_ROW] == nil then store["plateAlways" .. NEAR_ROW] = true end
 	local yards = store.plateNearYards
 	if yards == nil and base then yards = base.plateNearYards end
-	if (yards or 0) == 0 then ns.NearbyIntoKinds(store, base) end
+	if (yards or 0) == 0 then ns.NearbyIntoKinds(store, base, true) end
 end
 STEPS[#STEPS + 1] = function()
 	if ns.db.nearbyIntoKindsV1 then return end

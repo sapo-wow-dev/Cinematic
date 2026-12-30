@@ -34,6 +34,9 @@ local CASES = {
 	KindRule = { { plateNearYards = 0, plateAlwaysNearbyEnemies = true, frameRules = { ["plate:EnemyNPCs"] = "combat" } }, LINE },
 	Target = { { plateNearYards = 0, plateAlwaysNearbyEnemies = true, plateAlwaysYourTarget = false }, LINE },
 	TargetRule = { { plateNearYards = 0, plateAlwaysNearbyEnemies = true, frameRules = { ["plate:YourTarget"] = "hostilenpc" } }, LINE },
+	-- ("enemy" in a store from before was out of fights only; as a built-in's own start, 2026-12-30, it covers.)
+	TargetEnemy = { { plateNearYards = 0, plateAlwaysNearbyEnemies = true, frameRules = { ["plate:YourTarget"] = "enemy" } }, LINE },
+	["Cinema"] = { { plateNearYards = 0, plateAlwaysNearbyEnemies = true }, MOVED },
 	TargetNot = { { plateNearYards = 0, plateAlwaysNearbyEnemies = true, frameRules = { ["plate:YourTarget"] = COVERS .. " and not combat" } }, LINE },
 }
 local function Copy(t) local out = {} for k, v in pairs(t) do out[k] = type(v) == "table" and Copy(v) or v end return out end

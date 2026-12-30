@@ -867,6 +867,9 @@ do
 		end
 		return true
 	end
+	-- (The Target line's rule as the Cinema nameplates wrote it till 2026-12-30: "enemy" now, the same targets.
+	-- Saved setups keep the old text and still match their choice.)
+	local TARGET_RULE_WAS = "enemyplayer or hostilenpc or neutralplayer or neutralnpc"
 	-- (keep: settings left out of it, key -> true; nil: none.)
 	function ns.SlotPartMatches(slot, part, keep)
 		local same = true
@@ -877,6 +880,7 @@ do
 				local list = live
 				live = nil
 				if type(list) == "table" then live = list[row] end
+				if live == TARGET_RULE_WAS and row == "plate:YourTarget" and k == "frameRules" then live = "enemy" end
 			end
 			if WHOLE_TABLES[k] then
 				-- (The hover groups as the game uses them, nil being the default

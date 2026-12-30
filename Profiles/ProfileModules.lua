@@ -440,8 +440,9 @@ ns.PROFILE_MODULES = {
 			end
 			set("plateCombatEnemies", true)
 			set("plateCombatEnemyMinions", true)
-			-- (Your target's plate kept up unless it's friendly.)
-			set("frameRules", { ["plate:YourTarget"] = "enemyplayer or hostilenpc or neutralplayer or neutralnpc" })
+			-- (Your target's plate kept up unless it's friendly. The four kind words till 2026-12-30, the same targets;
+			-- players from before keep that text: Profiles.lua's TARGET_RULE_WAS.)
+			set("frameRules", { ["plate:YourTarget"] = "enemy" })
 			-- Your target's name up always (the Target section's Names row).
 			set("nameAlwaysYourTarget", true)
 			-- (An arrow over your target's plate, with no target frame to show what you've
