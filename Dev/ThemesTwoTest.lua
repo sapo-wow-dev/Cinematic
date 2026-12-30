@@ -1612,6 +1612,158 @@ end
 
 -- The Style page's Class and Basic sets (StyleBuilder.lua, ClassSet.lua): the three cards, each part off and on by its own line with the
 -- game's frames read after each, the rules, standing still, then Basic and The game's, all by the page's own buttons.
+-- The choice as a player has it: saved in the settings, on again after a /reload by itself, and all of it off again.
+-- (What's on your screen, and that the Dev page's own pick has no part in it.)
+local function ClassOn()
+	local Set, _, parts, why = ns.ClassSet, ns.ThemesTwoKit.State()
+	local ours, on = ns.CLASS_FRAMES[Set.Yours()].State()
+	local main = _G.PlayerFrame.PlayerFrameContainer
+	-- (Its alpha can be secret under your frame, faded by its health: then our frame being up is what's checked, and the shot.)
+	return ours and on and ours:IsShown() and (Steps.Num(main:GetAlpha()) or 0) == 0 or false, parts, why, main
+end
+local function Saved(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	CinematicDB.devThemesTwo = nil
+	r:Verdict(ns.DEFAULTS.styleClassOn == false, "Class is off for a player who never picked it")
+	for key, value in pairs(ns.ClassSet.DEFAULTS) do r:Set(key, value) end
+	ns.ApplyStyleTheme("game", true)
+	ns.ApplyClassSet(true)
+	r:Verdict(not ClassOn(), "to start: the game's frame")
+	r:Set("styleClassOn", true)
+	ns.ApplyClassSet(true)
+	r:Sleep(0.5)
+	r:Verdict(ClassOn(), "Class picked: your class's frame is on")
+	r:WaitFor("Click Reload: it should come back by itself", { check = function() return false end, buttons = { { kind = "reload" } } })
+end
+local function SavedAfter(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Sleep(2)
+	local on, parts, why, main = ClassOn()
+	r:Verdict(not (CinematicDB.devThemesTwo or {}).theme and ns.db.styleClassOn == true, "after the reload: the choice is in your settings, none on the Dev page")
+	r:Verdict(on, "after the reload: your class's frame is on by itself")
+	for _, key in ipairs({ "ring", "zone", "cast", "ends" }) do
+		local part = parts[key]
+		if part and part.on then r:Pass(key .. " is on by itself") else r:Log(("%s: not worn here (%s)"):format(key, tostring(why[key]))) end
+	end
+	r:Shot("after the reload, the whole screen")
+	r:Set("styleClassOn", false)
+	ns.ApplyClassSet(true)
+	r:Sleep(0.5)
+	local left = {}
+	for key, part in pairs(select(2, ns.ThemesTwoKit.State())) do if type(part) == "table" and part.on then left[#left + 1] = key end end
+	r:Verdict(not ClassOn() and (Steps.Num(main:GetAlpha()) or 1) == 1 and #left == 0, "Class off: all of it the game's again" .. (#left > 0 and ", left: " .. table.concat(left, ", ") or ""))
+	r:Shot("Class off, the whole screen")
+end
+
+-- What the game's frames show that ours must too (the review of 2026-12-30): a third bar and a shield (stand-ins: most have neither here), the parts
+-- you hid, Range Vision's looks on your target. A party back from raid-style and a frame that can't be drawn: offline (themestwo.lua `release`).
+local HIDES = { { "Name", "name" }, { "Level", "level" }, { "Numbers", "healthText" }, { "Portrait", "face" }, { "Health", "health" }, { "Power", "power" }, { "Art", "art" } }
+local function Missing(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	for key, value in pairs(ns.ClassSet.DEFAULTS) do r:Set(key, value) end
+	ns.ApplyStyleTheme("game", true)
+	r:Set("styleClassOn", true)
+	ns.ApplyClassSet(true)
+	local Theme = ns.CLASS_FRAMES[ns.ClassSet.Yours()]
+	local mine, on, own = Theme.State()
+	if not (mine and on) then return r:Fail("your class's frame isn't on") end
+	local behind = { behind = _G.PlayerFrame, pad = 60 }
+	-- The third bar.
+	local real = _G.PlayerFrame.activeAlternatePowerBar
+	r:Log(("the game's third bar here: %s, ours %s"):format(tostring(real and real.powerName), tostring(mine.third and mine.third:IsShown())))
+	if real and real:IsVisible() then r:Verdict(mine.third ~= nil and mine.third:IsVisible(), "your own third bar is on the frame") end
+	if not r:Proven("q10f6 (2026-12-29): a stand-in third bar and shield drawn and gone") then
+		local fake = CreateFrame("StatusBar", nil, UIParent)
+		fake.powerName = "MANA"
+		fake:SetMinMaxValues(0, 100)
+		fake:SetValue(65)
+		own.from = fake
+		Theme.Refresh()
+		r:Verdict(mine.third ~= nil and mine.third:IsVisible() and Steps.Num(mine.third:GetValue()) == 65, "a third bar: up, at the game's value")
+		r:Shot("a third bar under the frame, 65% (a stand-in)", behind)
+		fake:SetValue(20)
+		r:Verdict(Steps.Num(mine.third:GetValue()) == 20, "and goes with it")
+		own.from = nil
+		fake:Hide()
+		Theme.Refresh()
+		r:Verdict(mine.third:IsShown() == (real and real:IsShown() or false), "gone with it")
+		-- The shield.
+		local shield = UnitGetTotalAbsorbs and UnitGetTotalAbsorbs("player")
+		r:Log(("your shield now %s, its bar's value %s"):format(Steps.Show(shield), Steps.Show(mine.shield and mine.shield:GetValue())))
+		if mine.shield then
+			mine.shield:SetMinMaxValues(0, 100)
+			mine.shield:SetValue(30)
+			r:Verdict(mine.shield:IsVisible(), "the shield's bar is up")
+			r:Shot("a shield of 30% on your health (a stand-in)", behind)
+			Theme.Refresh()
+		else r:Fail("no shield bar on your frame") end
+	end
+	-- The parts you hid.
+	r:Set("enabled", true)
+	r:Set("handleFrames", true)
+	r:Set("showInUnits", true)
+	for _, each in ipairs(HIDES) do r:Set("unitPartPlayer" .. each[1], true) end
+	ns.ApplyUnitFrameParts()
+	r:Sleep(1)
+	-- (GetAlpha is secret here, q10f6: the alpha each is told instead.)
+	local told = {}
+	for _, each in ipairs(HIDES) do
+		hooksecurefunc(mine[each[2]], "SetAlpha", function(_, alpha) told[each[2]] = Steps.Num(alpha) end)
+	end
+	for _, each in ipairs(HIDES) do
+		local key, part = "unitPartPlayer" .. each[1], each[2]
+		r:Set(key, false)
+		ns.ApplyUnitFrameParts()
+		r:WaitStable(function() return told[part] == 0 end, 0.4, 5)
+		local hid = told[part]
+		if each[1] ~= "Name" then r:Shot(each[1] .. " hidden", behind) end
+		r:Set(key, true)
+		ns.ApplyUnitFrameParts()
+		r:WaitStable(function() return told[part] == 1 end, 0.4, 5)
+		local back = told[part]
+		r:Verdict(hid == 0 and back == 1, ("%s: hidden %s, back %s"):format(each[1], Steps.Show(hid), Steps.Show(back)))
+	end
+	r:Shot("every part back", behind)
+	-- Range Vision on your target.
+	if r:Proven("q10f6 (2026-12-29): the gray face and the ring on the class frame, the game's again with Class off") then return end
+	local RH, RL = ns.RangeHint, ns.RangeLooks
+	if not (RH and RL and RL.Frame) then return r:Skip("Range Vision isn't loaded: its part left out") end
+	if not Steps.Need(r, "enemyTarget") then return r:Skip("no enemy: Range Vision's part left out") end
+	r:Sleep(0.5)
+	local theirs = ns.ThemesTwoTargets.State("target")
+	if not theirs then return r:Skip("the game's own frame on this one") end
+	for _, c in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(c.key, "none") end
+	for key, value in pairs({ handleRangeHint = true, outsideCineRange = true, rangePlaceWhenFrame = "out", rangePlaceAlwaysFrame = true, rangeLookClickRing = false,
+		rangeLookSelfHighlight = false, rangeLookFrame = "fade" }) do r:Set(key, value) end
+	local function Refresh()
+		ns.RangeHintRefresh()
+		ns.RangeLooksRefresh()
+	end
+	local gray = function() return theirs.face.GetDesaturation and Steps.Num(theirs.face:GetDesaturation()) or -1 end
+	RH.FakeSteps(3, 3)
+	RH.Fake(false)
+	Refresh()
+	r:Sleep(1.2)
+	r:Verdict(RL.Frame() ~= nil and RL.Frame().portrait == theirs.face, "Range Vision draws on your class frame's face")
+	r:Verdict(gray() > 0.95, "out of range: that face is gray (" .. Steps.Show(gray()) .. ")")
+	r:Shot("out of range, Faded portrait", { behind = _G.TargetFrame, pad = 60 })
+	r:Set("rangeLookFrame", "portraitring")
+	Refresh()
+	r:Sleep(1.2)
+	r:Verdict(gray() < 0.05, "the ring instead: its color back (" .. Steps.Show(gray()) .. ")")
+	r:Shot("out of range, Portrait ring", { behind = _G.TargetFrame, pad = 60 })
+	r:Set("styleClassOn", false)
+	ns.ApplyClassSet(true)
+	r:Sleep(0.6)
+	r:Verdict(RL.Frame() ~= nil and RL.Frame().portrait == _G.TargetFrame.TargetFrameContainer.Portrait, "Class off: on the game's portrait again")
+	r:Shot("Class off, the ring on the game's frame", { behind = _G.TargetFrame, pad = 60 })
+	RH.Fake(nil)
+	RH.FakeSteps(nil)
+end
+
 local function Sets(r)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	local P, Set, Targets, Kit, Panel = ns.stylePage, ns.ClassSet, ns.ThemesTwoTargets, ns.ThemesTwoKit, _G.SettingsPanel
@@ -1838,7 +1990,7 @@ ns.TestKit.Define({
 	title = "Themes 2.0 art",
 	gamepad = false,
 	about = "the crests drawn on a board and on your player frame, screenshots, nothing to do",
-	files = { "Camera/ShoulderCam.lua", "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoPanels.lua", "Dev/ThemesTwoKit.lua", "Dev/ClassSet.lua", "Dev/StyleBuilder.lua", "Style/StylePage.lua", "Dev/ThemesTwoTest.lua" },
+	files = { "Camera/ShoulderCam.lua", "Dev/ThemesTwo.lua", "Dev/ThemesTwoHonor.lua", "Style/Class/ClassUnits.lua", "Style/Class/ClassFrames.lua", "Dev/ThemesTwoPanels.lua", "Style/Class/ClassKit.lua", "Style/Class/ClassSet.lua", "Style/Class/StyleBuilder.lua", "Style/StylePage.lua", "Dev/ThemesTwoTest.lua" },
 	context = function()
 		return ("Themes 2.0: %d looks, style theme %s"):format(#ns.THEMES_TWO, tostring(ns.db.styleTheme))
 	end,
@@ -2322,7 +2474,11 @@ ns.TestKit.Define({
 		{ key = "evokermoves", gameOnly = "the stand-in plays no animations", title = "the Evoker's embers and gems", proven = "qf958 (2026-12-29, 1920x1200): bigger and brighter, HD and SD, every shot looked at", run = function(r) PiecesMove(r, "evoker", ns.ThemesTwoEvoker, { 3.1, 5.2 }, 5.2) end },
 		{ key = "monkmoves", gameOnly = "the stand-in plays no animations", title = "the Monk's mist, feathers and tassels", proven = "qdb01 (2026-12-29): held as drawn in HD and SD, the empty bars see-through", run = function(r) PiecesMove(r, "monk", ns.ThemesTwoMonk, { 4.4 }, 4.4) end }, -- (HD as at q7509; its SD pictures are new)
 		{ key = "demonhuntermoves", gameOnly = "the stand-in plays no animations", title = "the Demon Hunter's fire and glints, none at the bars' end", proven = "q46ba (2026-12-29): as drawn at each held moment, HD and SD, no glint at the bars' end", run = function(r) PiecesMove(r, "demonhunter", ns.ThemesTwoDemonHunter, { 2.9, 3.7 }, 1.05) end },
-		{ key = "sets", gameOnly = "needs the game's own frames and its settings window", title = "the Style page's Class and Basic sets", run = Sets },
+		{ key = "saved", proven = "q10f6 (2026-12-29): Class on, then the reload", gameOnly = "a real reload", title = "Class saved in the settings, to the reload", run = Saved },
+		{ key = "savedafter", proven = "q10f6 (2026-12-29): back by itself after the reload, off whole (shots)", gameOnly = "a real reload", title = "Class back by itself after the reload, then off", run = SavedAfter },
+		{ key = "missing", proven = "q10f6, q7c8e (2026-12-29): every part hidden and back, Range Vision, the stand-ins", gameOnly = "needs the game's own frames and an enemy targeted", title = "a third bar, a shield, hidden parts and Range Vision on the class frames",
+			needs = "out of a fight (full: an enemy you can target)", run = Missing },
+		{ key = "sets", proven = "q10f6 (2026-12-29): 34 checks after the move to Style/Class, its shots", gameOnly = "needs the game's own frames and its settings window", title = "the Style page's Class and Basic sets", run = Sets },
 		{ key = "themelook", proven = "qe627, q59b5 (2026-12-29): the whole set and the dragons in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Shaman in HD, SD and Auto", run = function(r) return ThemeLook(r, "shaman", "Shaman", ns.ThemesTwoShaman) end },
 		{ key = "druidlook", proven = "qbd5a (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Druid in HD, SD and Auto", run = function(r) return ThemeLook(r, "druid", "Druid", ns.ThemesTwoDruid, true) end },
 		{ key = "warlocklook", proven = "q48b2 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons, round and square map", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Warlock in HD, SD and Auto", run = function(r) return ThemeLook(r, "warlock", "Warlock", ns.ThemesTwoWarlock, true) end },

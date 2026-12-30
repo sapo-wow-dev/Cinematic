@@ -2736,16 +2736,11 @@ function YouArt.PaintPortrait(fr, gray, dim, again)
 end
 -- The target frame's, made the first time a look on it is on; nil while the
 -- frame's left alone (another addon's) or can't be reached.
-function YouArt.LiveFrame()
-	if ns.IsLeftAlone and ns.IsLeftAlone("TargetFrame") then return nil end
-	local fr = YouArt.frame
-	if fr then return fr end
-	local frame = _G.TargetFrame
-	local holder = frame and frame.TargetFrameContainer
-	local p = holder and holder.Portrait or frame and frame.portrait or _G.TargetFramePortrait
-	if not (p and p.SetVertexColor and ns.Reachable and ns.Reachable(p)) then return nil end
-	fr = YouArt.FrameRig(p, p:GetParent(), "BORDER", 52 / 58)
-	fr.unitFrame = frame
+local ownRigs = {} -- (a class look's face: its rig, made when first drawn on)
+local function Seen(a) return type(a) ~= "number" or Hidden(a) or a > 0.05 end
+-- What a live portrait is told by others, kept: its own color under ours, and whether its HUD row has it up.
+local function Follow(fr)
+	local p = fr.portrait
 	-- (The game's own color on it: half gray on a mob someone else tapped, set
 	-- again whenever that may have changed. Ours goes on top of it.)
 	local function Base(r, g, b)
@@ -2759,7 +2754,6 @@ function YouArt.LiveFrame()
 		if fr.dim ~= 1 then YouArt.PaintPortrait(fr, fr.gray, fr.dim, true) end
 	end)
 	-- (The portrait hidden or shown by its HUD row: the ring with it.)
-	local function Seen(a) return type(a) ~= "number" or Hidden(a) or a > 0.05 end
 	fr.seen = Seen(p:GetAlpha())
 	hooksecurefunc(p, "SetAlpha", function(_, a)
 		local seen = Seen(a)
@@ -2767,9 +2761,45 @@ function YouArt.LiveFrame()
 		fr.seen = seen
 		if Kick then Kick() end
 	end)
+end
+local gameRig
+-- (A class look on it, Style/Class/ClassFrames.lua: that frame's own face, the game's being see-through under it.)
+function YouArt.LiveFrame()
+	if ns.IsLeftAlone and ns.IsLeftAlone("TargetFrame") then return nil end
+	local fr
+	if ns.ClassTargetFace then
+		local face, on, size = ns.ClassTargetFace()
+		fr = face and ownRigs[face]
+		if face and not fr then
+			fr = YouArt.FrameRig(face, on, "BORDER", 52 / 58, size)
+			ownRigs[face] = fr
+			Follow(fr)
+		end
+	end
+	fr = fr or YouArt.GameRig()
+	if YouArt.frame and YouArt.frame ~= fr then YouArt.FrameOff(YouArt.frame) end
+	YouArt.frame = fr
+	return fr
+end
+-- (Another frame on your target: drawn anew. Nothing if no look has been drawn on it.)
+function ns.RangePortraitMoved()
+	if not YouArt.frame then return end
+	YouArt.LiveFrame()
+	Kick()
+end
+function YouArt.GameRig()
+	if gameRig then return gameRig end
+	local fr
+	local frame = _G.TargetFrame
+	local holder = frame and frame.TargetFrameContainer
+	local p = holder and holder.Portrait or frame and frame.portrait or _G.TargetFramePortrait
+	if not (p and p.SetVertexColor and ns.Reachable and ns.Reachable(p)) then return nil end
+	fr = YouArt.FrameRig(p, p:GetParent(), "BORDER", 52 / 58)
+	fr.unitFrame = frame
+	Follow(fr)
 	-- (Hidden and shown again at rest: its loops may have stopped, so drawn once.)
 	frame:HookScript("OnShow", function() if fr.ringLit and Kick then Kick() end end)
-	YouArt.frame = fr
+	gameRig = fr
 	return fr
 end
 -- Its pieces: the faint whole ring, the arcs that fill it (each a sixteenth,

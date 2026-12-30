@@ -4,7 +4,7 @@ for a normal one. Media/creature_elite.png and creature_rare.png are the paintin
 From the repo root: python Media/make_creature_art.py
 Textures/Creature{Normal,Rare,RareElite,Elite}{Small,Tiny}.tga (512x256, 256x128): clear where the face, the bars and the name strip go.
 Textures/CreatureHoles.tga: the face and bars, one for all. Textures/CreatureStrip.tga (256x32): the name strip, gray, tinted by its side.
-It prints the boxes in points, for Dev/ThemesTwoWarrior.lua. Dev copy only (.pkgmeta).
+It prints the boxes in points, for Style/Class/ClassFrames.lua. Dev copy only (.pkgmeta).
 """
 import os
 

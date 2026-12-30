@@ -71,6 +71,25 @@ Check(RH.Places().Frame.show and Is(1, 0.55), "the first look picked with an ene
 env.Only("rangeLookFrameFade")
 Run(1)
 Check(Is(1, 0.55), "out of range: gray and darker (" .. Now() .. ")")
+-- (A class's look on your target, Style/Class/ClassFrames.lua: its own face, the game's as it was; and back.)
+do
+	local Real, on = ns.ClassTargetFace, CreateFrame("Frame", nil, frame)
+	local face, look = on:CreateTexture(), {}
+	face.SetDesaturation = function(_, v) look.gray = v end
+	face.SetVertexColor = function(_, r) look.shade = r end
+	face.GetVertexColor = function() return 1, 1, 1, 1 end
+	face.GetAlpha = function() return 1 end
+	ns.ClassTargetFace = function() return face, on, 58 end
+	ns.RangePortraitMoved()
+	Run(1)
+	Check(Near(look.gray or -1, 1) and Near(look.shade or -1, 0.55) and Is(0, 1), "a class's frame on your target: its face gray, the game's as it was (" .. Now() .. ")")
+	Check(RL.Frame().portrait == face and RL.Frame().parent == on, "and the ring goes round that face")
+	ns.ClassTargetFace = function() end
+	ns.RangePortraitMoved()
+	Run(1)
+	Check(Is(1, 0.55) and Near(look.gray, 0) and Near(look.shade, 1), "off again: the game's gray, the class's as it was")
+	ns.ClassTargetFace = Real
+end
 Check(not RL.State().watching, "at rest: nothing drawn")
 Near1()
 Run(0.1)

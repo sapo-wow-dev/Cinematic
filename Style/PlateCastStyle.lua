@@ -1808,7 +1808,7 @@ local function LookChanges(id)
 	if sized == true then return NotOne(look.plateCastWidth) or NotOne(look.plateCastHeight) end
 	return false
 end
-ns.CastLookChanges = LookChanges -- (Dev/ThemesTwoKit.lua: whether your cast bar is the game's)
+ns.CastLookChanges = LookChanges -- (Style/Class/ClassKit.lua: whether your cast bar is the game's)
 -- (Your bar changes too while a Quick row isn't the game's, whatever its look.)
 local function Changes(id)
 	return LookChanges(id) or (id == "PLAYER" and PlayerQuickOn(ns.db))

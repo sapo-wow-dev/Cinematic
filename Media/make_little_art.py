@@ -3,7 +3,7 @@ The class's own ring and rails, small, and one emblem of its painting at the low
 emblem, its name strip cut out (Textures/CreatureLittleStrip.tga under it, tinted by its side).
 From the repo root: python Media/make_little_art.py [class ... creature]
 Textures/<Class>Little.tga (256x128), <Class>LittleTiny.tga (128x64), <Class>LittleHoles.tga (128x64: the face and the bars, less what lies over them).
-Points are the game's 120x49 frame's; the boxes are in Dev/ThemesTwoWarrior.lua (LITTLE). Dev copy only (.pkgmeta).
+Points are the game's 120x49 frame's; the boxes are in Style/Class/ClassFrames.lua (LITTLE). Dev copy only (.pkgmeta).
 """
 import os
 import sys

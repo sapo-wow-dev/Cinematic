@@ -43,6 +43,8 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | QW2 | The Warlock's taller eye fire, the light that runs up the cracks and the eyes' flare: as the preview, in HD and SD, and what do they cost a frame? | forever | Look YES. Cost: nothing to see, but the reading swung by 2 ms (28.4 ms a frame with it, 30.6 without, in Stormwind): the game plays it, no code of ours runs a frame | q48b2 |
 | Q29 | The 12 finished classes' pictures made small to ship (the user, 2026-12-29: "Do both steps": colors in steps of 4, the 1024 ones out; run-length TGA): does the game load every one, and do they look as before? | forever | YES at 1920x1200: all 12 at both sizes, every moving piece's file there, nothing wrong in 12 shots | q415a |
 | Q30 | The Priest's pictures made small as the other 12: does the game load every one, and does it look as before? | forever | YES at 1920x1200, at both sizes | q81cc |
+| Q31 | The class looks moved out of the dev copy (Style/Class/): saved in the settings, is your class's look on again by itself after a /reload, and all of it off again when Class is off? | forever | YES: back by itself, off whole (shots; its FAILs were the test's, alpha secret) | q10f6 |
+| Q32 | The six gaps of the review: a third bar, shields, the parts you hid, Range Vision on the target, a party back from raid-style, a frame that can't be drawn: right on the class frames? | forever | YES: every hidden part, Range Vision, a stand-in third bar and shield (shots); a party back from raid-style and a failed frame only offline YES on both clients (themestwo.lua `release`, rangeframe.lua) | q10f6, q7c8e |
 
 ## Runs
 | Run | Date | What | Result | Not covered |
@@ -71,6 +73,8 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | Hunter 2 | 2026-12-29 | themestwo hunterend, forever (q0815, level 7 mage, 1920x1200) | 10 pass, 0 fail, errors +0, all 4 shots looked at: QH2. The queue called it stale only for the Warlock's step, added meanwhile | 3440x1440, Retail |
 | Death Knight 2 | 2026-12-29 | themestwo deathknightend, forever (q1138, level 7 mage, 1920x1200) | 10 pass, 0 fail, errors +0, all 4 shots looked at: QDK2 | 3440x1440, Retail |
 | Priest 1 | 2026-12-29 | themestwo priestmoves priestlook, forever (q0596, level 25 shaman, 1920x1200) | 22 pass, 0 fail, errors +0, all 15 shots looked at: QPR1; put on in 1.7 ms, a click on HD, SD or Auto 5 to 8 ms | The bigger HD files of a 3440x1440 screen, a real pet and party, a fight, Retail |
+| 45 | 2026-12-29 | themestwo saved savedafter missing sets, forever (q10f6, level 16 warlock, 3440x1440) | 41 pass, 11 fail, errors +0, all 21 shots looked at. All 11 fails the test's: GetAlpha secret under your frame, and the Dev page's empty table counted as a choice. One real fault, seen in the shot: Art hidden left the face and bars cut to it, fixed. The stand-in third bar sat behind the pet's frame: the game moves the pet 10 down for a real one | Five hidden parts without a shot, a real third bar, party, vehicle, Retail |
+| 46 | 2026-12-29 | themestwo missing, forever (q7c8e, level 16 warlock, 3440x1440) | 7 pass, 0 fail, errors +0, all 7 shots looked at: each part hidden alone and back; Art hidden leaves a round face and whole bars | A real third bar, shield, party, vehicle, Retail |
 
 ## Reevaluation before run 37
 - Broke: the first motion was judged in an enlarged preview: its rocks rose 10 pixels of the painting, under 2 on the screen, and the shoulders had no motion of their own. No run measured how far a piece goes on the screen.
@@ -81,6 +85,11 @@ In game: `themestwo sets` (one click: target and focus yourself).
 - Broke: every run of the bar ends judged them by bar 1 alone, though the shots had bar 3 beside it and the right end on its buttons; no verdict looked at the neighbors.
 - Unknown: Q17: the ends round a row of bars, after a fade too (bars shrink to 1% then), and what re-placing costs.
 - Covers: barrow reads the row's end off the buttons themselves, before CineMode and after it hid and brought back the bars, with a shot each, and times the look. It can't cover: a bar switched on or off by hand (offline YES), a fight, Retail.
+
+## Reevaluation before run 46
+- Broke: run 45 read GetAlpha on your frame's parts, secret there; and only Name and Art had a shot, so five hidden parts were never shown.
+- Unknown: Q32's rest: Level, Numbers, Portrait, Health and Power hidden and back; Art hidden with the face round and the bars whole (fixed after run 45).
+- Covers: missing alone, the alpha each part is told and a shot of each hidden; the rest of it is proven and left out, so no target and no click. It can't cover: a real third bar or shield, a party, a vehicle, Retail.
 
 ## Reevaluation before run 43
 - Broke: nothing in the plan; run 42's fails were a check that took Steps.Gap for a signed number. This run's checks compare names and file ids only.

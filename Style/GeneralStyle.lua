@@ -411,6 +411,7 @@ function ns.CreateStyleThemesPanel(kit)
 	-- other page's own settings stay theirs.)
 	kit.OnReset(content, function()
 		ns.GetDB().styleTheme = ns.ResetBase().styleTheme
+		ns.GetDB().styleClassOn = ns.ResetBase().styleClassOn -- (else the class's look stays over it)
 		Changed()
 	end)
 

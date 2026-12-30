@@ -22145,6 +22145,10 @@ do
 								end
 							end
 						end
+						-- (A class's frame over the game's, Style/Class/ClassFrames.lua: its own piece goes with the row.)
+						for _, region in pairs(ns.ClassFrameParts and ns.ClassFrameParts(frame, part) or NO_DEFAULTS) do
+							FRAMES.Claim(region, entry[1], part, hide, keep, ruled)
+						end
 					end
 				end
 				-- (A style theme's ring and plate stand in for the frame art: hidden,

@@ -13,6 +13,7 @@
 -- or two and no table; no OnUpdate. A target of target: 5 looks a second while it's up. Off: every event let go.
 -- Dev copy only (CinematicDev.toc) until the release it goes in.
 local _, ns = ...
+ns.Module("style", function() -- (with the class frames it stands on)
 
 local HONOR = { "Interface\\PVPFrame\\PvPHonorSystem", 1024, 1024 }
 local STEEL = { "Interface\\FrameGeneral\\UIFrameVenthyr", 1024, 1024 }
@@ -25,7 +26,6 @@ local CLAMP = "CLAMPTOBLACKADDITIVE"
 
 local HEALTH = { 1, 0.17, 0.2 }
 local MANA = { 0.5, 0.6, 0.88 }
-local OFFLINE = { 0.5, 0.5, 0.5 }
 -- (The game's own frame, by atlas: another shape on each client. The second for a druid's third bar.)
 local FRAME, FRAME_MORE = "UI-HUD-UnitFrame-Player-PortraitOn", "UI-HUD-UnitFrame-Player-PortraitOn-ClassResource"
 local STEEL_TINT = { 1, 0.92, 0.98 }
@@ -58,8 +58,8 @@ local SPECS = {
 SPECS.target.side = true
 SPECS.focus = SPECS.target
 
-local Honor = { SPECS = SPECS }
-ns.ThemesTwoHonor = Honor
+local Honor = ns.ClassUnits -- (the class frames' shared code; this look's own goes on the same table)
+ns.ThemesTwoHonor, Honor.SPECS = Honor, SPECS
 
 local function Plain(value) return value ~= nil and not (issecretvalue and issecretvalue(value)) end
 
@@ -76,11 +76,7 @@ end
 -- dots (run qcbb5), and its files hold no smaller ones. So nx by ny copies, each reading a bit to the side, each weaker
 -- (1, 1/2, 1/3...) so they come out as their average. The top one is at sub, the others in the layer's levels under it.
 -- (Not SetTexture's filter: that crashes the game, see the rule in Tools/engine.)
-local function Dots(on) -- (screen pixels to a point)
-	local _, tall = GetPhysicalScreenSize()
-	local scale = on:GetEffectiveScale()
-	return Plain(scale) and type(tall) == "number" and math.max(scale * tall / 768, 0.1) or 1
-end
+local Dots = Honor.Dots
 local function Coords(tex, l, t, r, b)
 	local file = tex.file
 	local x = tex.dx * (r - l) / tex.w
@@ -156,9 +152,12 @@ end
 
 Honor.Band, Honor.RED, Honor.GREEN, Honor.GRAY = Band, RED, GREEN, GRAY -- (a test's board)
 
+local Follow, Second, Side
 local function Base(on, spec)
 	local f = CreateFrame("Frame", nil, on)
 	f.spec = spec
+	f.Follow, f.Side = Follow, Side
+	if spec.own then f.Second = Second end
 	f:SetAllPoints(on)
 	f:SetFrameLevel(on:GetFrameLevel() + spec.up)
 	f:EnableMouse(false)
@@ -286,7 +285,7 @@ local function Same(tex, from, mask)
 	tex:SetAtlas(atlas, true)
 	InSteel(tex)
 end
-local function Follow(f)
+function Follow(f)
 	local live = f.live
 	if not live then return end
 	local frame = Seen(live.vehicle) and live.vehicle or live.frame
@@ -424,93 +423,20 @@ end
 -- The real ones: one record for each of the game's frames, { key, host, f, events, fixed }.
 local worn, wearing = {}, false -- (worn: host -> its record)
 
-local function Unit(o) return o.fixed or o.host.unit or o.host.unitToken or o.key end -- (the vehicle driven, while driving one)
-
-local function Flow(bar, value, snap)
-	local ease = not snap and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
-	if ease then bar:SetValue(value, ease) else bar:SetValue(value) end
-end
-local function Fill(bar, value, most, snap)
-	-- (No power at all, as most beasts: a bar from 0 to 0 would be drawn full.)
-	if Plain(most) and most <= 0 then value, most = 0, 1 end
-	bar:SetMinMaxValues(0, most)
-	Flow(bar, value, snap)
-end
--- Your bars' texts, as the game's Status Text setting has them: numbers, percent, or none. (They may be secret: only passed on.)
-local says
-local function Says(text, value, most, percent)
-	if says == "PERCENT" and percent then text:SetFormattedText("%d%%", percent)
-	elseif says then text:SetFormattedText("%d / %d", value, most)
-	else text:SetText("") end
-end
--- The heals on their way, after the health bar's end (a class's frames have one: Draw in ThemesTwoWarrior.lua).
-local function Coming(o)
-	local bar, unit = o.f.coming, Unit(o)
-	if not bar then return end
-	local heal = UnitGetIncomingHeals(unit)
-	if type(heal) == "nil" then heal = 0 end -- (secret or not: only its type is asked)
-	Fill(bar, heal, UnitHealthMax(unit), true)
-end
-local function Health(o, snap)
-	if snap then Coming(o) end
-	local unit, f = Unit(o), o.f
-	Fill(f.health, UnitHealth(unit), UnitHealthMax(unit), snap)
-	if f.healthText then
-		Says(f.healthText, UnitHealth(unit), UnitHealthMax(unit), says == "PERCENT" and UnitHealthPercent and CurveConstants
-			and UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
+local Unit, Health, Power, Tint, Level, Online, Face, FOLLOWS, Refresh, PARTS = Honor.Unit, Honor.Health, Honor.Power, Honor.Tint, Honor.Level, Honor.Online,
+	Honor.Face, Honor.FOLLOWS, Honor.Refresh, Honor.PARTS
+-- Yours: the game's own second bar says whether you have a third one, and of what.
+function Second(o)
+	local second = _G.AlternatePowerBar
+	local on = second and second:IsShown() and type(second.powerType) == "number" or false
+	Honor.Grow(o.f, on)
+	if on then
+		o.secondType = second.powerType
+		Tint(o.f.second, second.powerName)
 	end
-end
-local function Power(o, snap)
-	local unit, f = Unit(o), o.f
-	if not f.power then return end
-	Fill(f.power, UnitPower(unit), UnitPowerMax(unit), snap)
-	if f.powerText then
-		local most = UnitPowerMax(unit)
-		if Plain(most) and most <= 0 then f.powerText:SetText("") -- (no power at all: the game writes nothing)
-		elseif not Plain(most) and says and says ~= "PERCENT" and _G.C_StringUtil and _G.C_StringUtil.TruncateWhenZero then
-			-- (A target's is secret, out of a fight too: these two take it, and give an empty text for a most of 0.)
-			f.powerText:SetText(_G.C_StringUtil.WrapString(_G.C_StringUtil.TruncateWhenZero(most), ("%d / "):format(UnitPower(unit))))
-		else Says(f.powerText, UnitPower(unit), most, says == "PERCENT" and UnitPowerPercent and CurveConstants
-			and UnitPowerPercent(unit, nil, false, CurveConstants.ScaleTo100)) end
-	end
-	if f.grown then Fill(f.second, UnitPower(unit, o.secondType), UnitPowerMax(unit, o.secondType), snap) end
-end
-local function Tint(bar, token)
-	local color = Plain(token) and token ~= "MANA" and _G.PowerBarColor and _G.PowerBarColor[token]
-	local tone, mana = bar.tone or 1, bar.mana or MANA -- (the Warrior's are duller)
-	if color and color.r then bar:SetStatusBarColor(color.r * tone, color.g * tone, color.b * tone) else bar:SetStatusBarColor(mana[1], mana[2], mana[3]) end
-end
-local function Kind(o)
-	if not o.f.power then return end
-	local _, token = UnitPowerType(Unit(o))
-	Tint(o.f.power, token)
-	if o.key == "player" then
-		-- (The game's own second bar says whether you have one, and of what.)
-		local second = _G.AlternatePowerBar
-		local on = second and second:IsShown() and type(second.powerType) == "number" or false
-		Honor.Grow(o.f, on)
-		if on then
-			o.secondType = second.powerType
-			Tint(o.f.second, second.powerName)
-		end
-	end
-	Power(o, true)
-end
-local function Level(o, now)
-	local text, unit = o.f.level, Unit(o)
-	if not text then return end
-	local level = now or UnitLevel(unit)
-	if o.key == "player" or o.f.spec.yours then return text:SetText(level) end
-	-- (The target's: the game's own skull and dragon are see-through, so ?? for a skull and + for an elite.)
-	local rank = UnitClassification(unit)
-	if Plain(level) and level <= 0 then text:SetText("??")
-	else text:SetFormattedText(not o.f.spec.bare and Plain(rank) and rank:find("elite") and "%d+" or "%d", level) end
-	local foe = UnitCanAttack("player", unit)
-	local color = Plain(foe) and foe and Plain(level) and _G.GetCreatureDifficultyColor and _G.GetCreatureDifficultyColor(level)
-	if color then text:SetTextColor(color.r, color.g, color.b) else text:SetTextColor(1, 0.82, 0) end
 end
 -- The target's band: red for an enemy, green for a friend, gray for neither or someone else's kill.
-local function Side(o)
+function Side(o)
 	if not o.f.spec.side then return end
 	local unit = Unit(o)
 	local taken, how = UnitIsTapDenied and UnitIsTapDenied(unit), UnitReaction(unit, "player")
@@ -518,115 +444,6 @@ local function Side(o)
 	elseif Plain(how) then Band(o.f, how >= 5 and GREEN or how == 4 and GRAY or RED)
 	else Band(o.f, RED) end
 end
-local function Online(o)
-	if o.key ~= "party" then return end
-	local on = UnitIsConnected(Unit(o))
-	local gone = Plain(on) and not on
-	local color = gone and OFFLINE or o.f.health.color or HEALTH -- (a class's own green)
-	o.f.health:SetStatusBarColor(color[1], color[2], color[3])
-	o.f.face:SetDesaturated(gone)
-end
--- The game's own two options: a class icon in place of a player's face, yours by one, anyone else's by the other. A creature, a pet or a
--- vehicle keeps its face. (Whether it's you can be secret: then only where both options say the same.)
-local function ByClass(unit)
-	local yours, theirs = GetCVar("ReplaceMyPlayerPortrait") == "1", GetCVar("ReplaceOtherPlayerPortraits") == "1"
-	if not (yours or theirs) then return nil end
-	if unit ~= "player" then
-		local human, you = (_G.UnitIsHumanPlayer or UnitIsPlayer)(unit), UnitIsUnit(unit, "player")
-		if not (Plain(human) and human) then return nil end
-		if not Plain(you) then yours = yours and theirs elseif not you then yours = theirs end
-	end
-	local _, class = UnitClass(unit)
-	return yours and Plain(class) and _G.GetClassAtlas and _G.GetClassAtlas(class) or nil
-end
-local function Face(face, unit)
-	local icon = ByClass(unit)
-	if icon then face:SetAtlas(icon) else SetPortraitTexture(face, unit) end
-end
--- The game's settings a frame of ours follows.
-local FOLLOWS = { statusText = true, statusTextDisplay = true, ReplaceMyPlayerPortrait = true, ReplaceOtherPlayerPortraits = true }
-Honor.Face, Honor.FOLLOWS = Face, FOLLOWS
-local function Who(o)
-	local unit = Unit(o)
-	local name, last = UnitName(unit)
-	-- (Forever's players have two names; retail's second is the realm.)
-	if last and not ns.isRetail then o.f.name:SetFormattedText("%s %s", name, last) else o.f.name:SetText(name) end
-	Level(o)
-	Side(o)
-	Online(o)
-	Face(o.f.face, unit)
-end
-local function Refresh(o)
-	if not UnitExists(Unit(o)) then return end
-	Follow(o.f)
-	if o.f.healthText then says = GetCVar("statusText") == "1" and GetCVar("statusTextDisplay") or nil end
-	Who(o)
-	Health(o, true)
-	Kind(o)
-end
-Honor.Refresh, Honor.Health, Honor.Coming, Honor.Power, Honor.Level, Honor.Dots = Refresh, Health, Coming, Power, Level, Dots -- (the Warrior's frame too)
-
--- The game's own parts, see-through while ours is on. The boxes stay at the alpha set; a texture's or a name's comes
--- back with a color or a blink of the game's, so those are held.
-local held, holding = setmetatable({}, { __mode = "k" }), false
-local function Hold(region)
-	if holding or not held[region] then return end
-	holding = true
-	region:SetAlpha(0)
-	holding = false
-end
-local function Clear(region, clear)
-	if not region then return end
-	if region.SetVertexColor then
-		if clear and held[region] == nil then
-			hooksecurefunc(region, "SetAlpha", Hold)
-			hooksecurefunc(region, "SetVertexColor", Hold)
-		end
-		held[region] = clear
-	end
-	region:SetAlpha(clear and 0 or 1)
-end
-local PARTS = {
-	player = function(host, clear)
-		local content = host.PlayerFrameContent
-		Clear(host.PlayerFrameContainer, clear)
-		Clear(content.PlayerFrameContentMain, clear)
-		Clear(content.PlayerFrameContentContextual and content.PlayerFrameContentContextual.PlayerPortraitCornerIcon, clear)
-	end,
-	target = function(host, clear)
-		local content = host.TargetFrameContent
-		Clear(host.TargetFrameContainer, clear)
-		Clear(content.TargetFrameContentMain, clear)
-		Clear(content.TargetFrameContentContextual and content.TargetFrameContentContextual.HighLevelTexture, clear)
-	end,
-	-- (The Shoulder Cam's stand-in for your target frame while it's you: its parts carry the game's names, its PvP icon stays.)
-	self = function(host, clear)
-		local stand = host.stand
-		local main = stand.TargetFrameContent.TargetFrameContentMain
-		for _, part in ipairs({ stand.TargetFrameContainer, stand.healthbar, stand.manabar, stand.name }) do Clear(part, clear) end
-		Clear(main.ReputationColor, clear)
-		Clear(main.LevelBackgroundCircle, clear)
-		Clear(main.LevelText, clear)
-	end,
-	pet = function(_, clear)
-		for _, name in ipairs({ "PetPortrait", "PetFrameTexture", "PetFrameFlash", "PetAttackModeTexture", "PetName", "PetFrameHealthBar",
-			"PetFrameManaBar" }) do Clear(_G[name], clear) end
-	end,
-	party = function(host, clear)
-		for _, key in ipairs({ "Portrait", "Texture", "VehicleTexture", "Flash", "Name", "HealthBarContainer", "ManaBar" }) do
-			Clear(host[key], clear)
-		end
-		Clear(host.PartyMemberOverlay and host.PartyMemberOverlay.Status, clear)
-	end,
-	tot = function(host, clear)
-		for _, key in ipairs({ "Portrait", "FrameTexture", "Name", "HealthBar", "ManaBar" }) do Clear(host[key], clear) end
-	end,
-	partypet = function(host, clear)
-		for _, key in ipairs({ "Portrait", "Texture", "Flash", "HealthBar" }) do Clear(host[key], clear) end
-	end,
-}
-PARTS.focus = PARTS.target
-Honor.PARTS = PARTS
 
 -- Action bar 1 in steel, a red rim round each button (its picture: Tools/style-lab/out/honor-bar.png). The steel goes
 -- where the game's own border is: under the XP line, beside the menu buttons, there's no more room. The game's border,
@@ -836,19 +653,6 @@ local function OnEvent(events, event, arg)
 	end
 end
 
--- Events every frame listens to, for its own units; then what only one kind needs.
-Honor.EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
-	"UNIT_PORTRAIT_UPDATE", "PORTRAITS_UPDATED", "UNIT_NAME_UPDATE", "PLAYER_ENTERING_WORLD", "CVAR_UPDATE" }
-Honor.MORE = {
-	player = { "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "PLAYER_LEVEL_UP" },
-	target = { "PLAYER_TARGET_CHANGED", "UNIT_FACTION", "UNIT_LEVEL" },
-	focus = { "PLAYER_FOCUS_CHANGED", "UNIT_FACTION", "UNIT_LEVEL" },
-	tot = { "UNIT_TARGET", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED" },
-	partypet = { "UNIT_PET" },
-	self = { "UNIT_FACTION", "UNIT_LEVEL" },
-	pet = { "UNIT_PET", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" },
-	party = { "UNIT_CONNECTION", "PLAYER_ROLES_ASSIGNED", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" },
-}
 local function Listen(o)
 	local one, two = o.key, nil
 	if o.key == "player" then two = "vehicle"
@@ -976,3 +780,4 @@ function Honor.State(key, host)
 	end
 	return nil, wearing
 end
+end) -- (ns.Module "style")

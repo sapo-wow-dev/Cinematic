@@ -112,7 +112,7 @@ local function Differs(part) -- (from the theme's: settings of its own, or a pla
 		or part.reach == "Plates" and (Set("plateTheme") or "main") ~= "main"
 end
 local function Own(part) return Set(REACH .. part.reach) == false or Differs(part) end
--- (P.sets: the Class and Basic sets, Dev/StyleBuilder.lua; without it the themes are the strip, as ever.)
+-- (P.sets: the Class and Basic sets, Style/Class/StyleBuilder.lua; without it the themes are the strip, as ever.)
 local function Takes(part) return P.sets ~= nil and P.sets.Takes(part) end -- (Class is on: it says what this part shows)
 local State
 local function AllOf(part, found) if State(part) ~= "theme" then found.own = true end end
@@ -1079,7 +1079,7 @@ function P.Draw(under)
 	if P.strip:IsShown() then P.DrawStrip() end
 	P.DrawStage()
 end
--- What the sets' file draws and writes with (Dev/StyleBuilder.lua).
+-- What the sets' file draws and writes with (Style/Class/StyleBuilder.lua).
 P.kit = { PAGES = PAGES, Word = Word, OpenMenu = OpenMenu, FitName = FitName, Write = Write, Held = Held, DrawCard = DrawCard, Get = Set, Differs = Differs,
 	Edited = Edited, Choose = Choose, State = State, Here = Here, REACH = REACH, STRIP = STRIP, CARD_W = CARD_W, SHOWN = SHOWN, WIDTH = WIDTH, GAP = GAP, ICONS = ICONS }
 -- Mouse button 4 on a view of ours: the first one before the page you came from (UI/PageBack.lua).

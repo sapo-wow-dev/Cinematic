@@ -7,10 +7,11 @@
 -- and /reload: x, y and scale are points from the portrait's middle, at the frame's size of 100%.
 --
 -- What's saved: CinematicDB.devThemesTwo (its own table: no profile, theme or My Theme holds it).
--- Cost: a few textures made the first time a theme is shown, placed again only when you change it. One event
--- (the login, to put the picked one back on), no OnUpdate.
+-- Cost: a few textures made the first time a theme is shown, placed again only when you change it. No event
+-- (ClassSet.lua puts the picked one back on at login), no OnUpdate.
 -- Dev copy only (CinematicDev.toc) until the release it goes in.
 local _, ns = ...
+ns.Module("style", function() -- (with the class frames it lists)
 
 local PORTRAIT_X, PORTRAIT_Y = 54, -49 -- (the portrait's middle in PlayerFrameContainer, Blizzard's PlayerFrame.xml)
 local CREDITS = "Interface\\Glues\\CREDITS\\"
@@ -60,7 +61,7 @@ local function Tentacle(left, right, top, bottom, x, y)
 end
 
 -- The themes, in the page's order. option: one of two tries of the same theme, not both to ship. whole: a frame of its
--- own in place of the game's (Dev/ThemesTwoHonor.lua, ThemesTwoWarrior.lua), not a crest behind it: no pieces, no size and place to tune.
+-- own in place of the game's (ThemesTwoHonor.lua, Style/Class/ClassFrames.lua), not a crest behind it: no pieces, no size and place to tune.
 local THEMES = {
 	{ key = "honor", name = "Honor", about = "The game's frame in steel and laurel for you, steel for the other frames, bars and panels", pieces = {}, whole = ns.ThemesTwoHonor },
 	{ key = "warrior", name = "Warrior", about = "Your own frame under a horned helmet, a sword and two shields", pieces = {}, whole = ns.ThemesTwoWarrior },
@@ -157,18 +158,11 @@ function ns.ApplyThemesTwo(pick)
 	local holder = _G.PlayerFrame and _G.PlayerFrame.PlayerFrameContainer
 	if not holder then return false, "no PlayerFrameContainer" end
 	local whole = theme and theme.whole
-	-- (Off before on: both take the game's look off your frame.)
-	for _, other in ipairs({ ns.ThemesTwoHonor, ns.ThemesTwoWarrior, ns.ThemesTwoWarlock, ns.ThemesTwoDruid, ns.ThemesTwoPaladin,
-		ns.ThemesTwoMage, ns.ThemesTwoHunter, ns.ThemesTwoShaman, ns.ThemesTwoRogue, ns.ThemesTwoPriest,
-		ns.ThemesTwoEvoker, ns.ThemesTwoMonk, ns.ThemesTwoDeathKnight, ns.ThemesTwoDemonHunter }) do if other ~= whole then other.Wear(false) end end
-	local ok, why = true, nil
-	-- (A class's look goes on your target, focus, pet and party too; Honor has its own for them, so these go off first.)
-	local class = whole ~= nil and whole ~= ns.ThemesTwoHonor
-	ns.ThemesTwoTargets.Wear(class, theme and theme.key, parts, pick)
-	if class then whole.Still(pick and pick.still) end
-	if whole and not yours then whole.Wear(false) elseif whole then ok, why = whole.Wear(true) end
-	-- (And the rest of the screen: the minimap, the zone's bar, the cast bar, the ends of bar 1. Not Honor's: it has its own.)
-	ns.ThemesTwoKit.Wear(ok and class, theme and theme.key, parts)
+	local honor = whole ~= nil and whole == ns.ThemesTwoHonor
+	if not honor then ns.ThemesTwoHonor.Wear(false) end
+	-- (A class's look and all that goes with it, or all of that off; Honor has its own for the other frames.)
+	local ok, why = ns.WearClass(whole and not honor and { key = key, parts = parts, others = pick and pick.others, rares = pick and pick.rares, still = pick and pick.still } or {})
+	if honor then ok, why = ns.ThemesTwoHonor.Wear(yours) end
 	if whole then theme = nil end -- (no crest, no panel)
 	if not ok then return false, why end
 	if not theme and #pool == 0 then return true end
@@ -187,12 +181,20 @@ end
 -- What a test reads: the textures in use and the panel.
 function ns.ThemesTwoState() return pool, panel, BY_KEY end
 
-local login = CreateFrame("Frame")
-login:RegisterEvent("PLAYER_LOGIN")
-login:SetScript("OnEvent", function(self)
-	self:UnregisterAllEvents()
-	ns.ApplyClassSet(true)
-end)
+-- This page's pick goes over the Style page's Class set, till a set is picked there.
+local Set = ns.ClassSet
+Set.Dress = ns.ApplyThemesTwo
+function Set.Over()
+	if not Saved().theme then return false end
+	Set.dressed = true
+	ns.ApplyThemesTwo()
+	return true
+end
+function Set.ClearDev()
+	if not Saved().theme then return end
+	Saved().theme = nil
+	Set.Again()
+end
 
 -- The page (the Dev hub): a small player frame per theme, a click puts it on your real one at once; under them the
 -- picked one's size and place. Made on first open.
@@ -367,3 +369,4 @@ function ns.CreateThemesTwoPage(kit)
 	canvas:Hide()
 	kit.RegisterSubpage(canvas, "Themes 2.0", "Themes 2.0")
 end
+end) -- (ns.Module "style")

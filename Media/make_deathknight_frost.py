@@ -3,7 +3,7 @@ From the repo root: python Media/make_deathknight_frost.py       (then make_clas
 Textures/DeathKnightFrostLeft.tga and ...Right.tga (512x512), ...Small, ...Tiny: 32 pictures, 8 across and 4 down, a loop;
   the right one is mirrored and 14 pictures ahead. DeathKnightMist1.tga, DeathKnightMist2.tga (32x16): white, tinted in the game.
 Textures/DeathKnightFlake.tga (4x4): as small as it's drawn.
-It prints the numbers in points, for Dev/ThemesTwoWarrior.lua. Dev copy only (.pkgmeta).
+It prints the numbers in points, for Style/Class/ClassFrames.lua. Dev copy only (.pkgmeta).
 """
 import os
 

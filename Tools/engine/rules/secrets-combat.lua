@@ -757,6 +757,8 @@ return {
     fails = { "frame:GetAlpha() > 0.3 after the frame once took a secret alpha", "frame:HasSecretAspect()" },
     status = "tested",
     tested = "2026-11-23",
+    -- (Under such a frame too: on PlayerFrame, faded by health, a class frame's own fresh texts, bars and portrait read secret, q10f6, 2026-12-29:
+    -- hook SetAlpha and keep what it's told.)
     proof = "/cine debug manavision run 2 (q3a4b, Forever, level 6 priest, out of combat): fresh 1 plain; after the curve SetAlpha secret; then SetAlpha(0.5) still secret. Run 1 (q422e) failed comparing it.",
     source = "test: Dev/ManaVisionTest.lua",
   },

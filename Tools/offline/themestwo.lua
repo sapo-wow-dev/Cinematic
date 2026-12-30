@@ -1,6 +1,7 @@
 -- Themes 2.0 (Dev/ThemesTwo.lua), offline: every piece's box lies inside its file, the crests' tiles meet with no gap or
 -- overlap, a theme shows its own pieces and None hides all of them, no texture made twice, live theme settings untouched.
---   python -I Tools/offline/run.py Tools/offline/themestwo.lua [forever|retail] < /dev/null
+--   python -I Tools/offline/run.py Tools/offline/themestwo.lua [forever|retail] [release] < /dev/null
+--   (release: only the files a player has, Cinematic.toc: every class on and off by the settings alone.)
 -- luacheck: push ignore 111 112 113 121 122 212
 local client = arg and arg[1] or "forever"
 local fails = 0
@@ -8,7 +9,8 @@ local function Check(ok, text)
 	print((ok and "PASS " or "FAIL ") .. text)
 	if not ok then fails = fails + 1 end
 end
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+local release = arg and arg[2] == "release"
+local ns = dofile("Tools/offline/load.lua")(client, release and "Cinematic.toc" or "CinematicDev.toc")
 local made = 0
 local function Texture()
 	made = made + 1
@@ -162,6 +164,172 @@ UnitIsPlayer = function() return world.player or false end -- (a creature, till 
 for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "BagsBar", "MicroMenu", "MinimapCluster",
 	"ContainerFrameCombinedBags", "Minimap", "PlayerCastingBarFrame", "ActionButton1", "MainActionBar" }) do _G[name] = false end
 for i = 1, 13 do _G["ContainerFrame" .. i] = false end
+
+if release then
+	local Set, db = ns.ClassSet, ns.db
+	raid = false
+	Check(ns.THEMES_TWO == nil and ns.ApplyThemesTwo == nil and ns.ThemesTwoHonor == nil, "release: no dev page, no Honor")
+	Check(db.styleClassOn == false and ns.DEFAULTS.styleClassOn == false, "release: Class is off to start")
+	db.styleGeneral, db.ufStyle, db.abStyle, db.styleTheme = true, false, false, "game"
+	ns.ApplyClassSet(true)
+	Check(holder:GetAlpha() == 1 and made == 0, "release: Class off, the game's frame, no texture made")
+	-- (Yours can't be drawn: the game's stays, the error told once; drawn the next time.)
+	local textures, told, Told = ns.TEXTURES, 0, geterrorhandler
+	geterrorhandler = function() return function() told = told + 1 end end
+	ns.TEXTURES = nil
+	ns.ThemesTwoWarrior.Wear(true)
+	Check(told == 1 and holder:GetAlpha() == 1 and not ns.ThemesTwoWarrior.State(), "yours can't be drawn: the game's frame stays, and the error's told")
+	ns.TEXTURES = textures
+	for _, key in ipairs(Set.CLASSES) do
+		db.styleClassOn, db.styleClassTheme = true, key
+		local worn, why = ns.ApplyClassSet(true)
+		local ours, on = ns.CLASS_FRAMES[key].State()
+		Check(worn and ours and on and ours:IsShown() and holder:GetAlpha() == 0 and _G.PetPortrait:GetAlpha() == 0, "release: " .. key .. " on" .. (why and ": " .. tostring(why) or ""))
+		for other, Theme in pairs(ns.CLASS_FRAMES) do
+			if other ~= key and Theme.State() then Check(not Theme.State():IsShown(), "release: " .. other .. "'s is gone") end
+		end
+		db.styleClassOn = false
+		ns.ApplyClassSet(true)
+		Check(not ours:IsShown() and holder:GetAlpha() == 1 and _G.PetPortrait:GetAlpha() == 1, "release: " .. key .. " off, the game's back")
+	end
+	Check(#Set.CLASSES == 13, "release: 13 classes")
+
+	-- What a frame of the game's shows that ours must too (the review of 2026-12-30): your third bar, shields, the parts you hid, a party
+	-- that comes back from raid-style, and the game's frame when one of ours can't be drawn.
+	local Targets, PartyFrame = ns.ThemesTwoTargets, _G.PartyFrame
+	PartyFrame.UpdatePartyFrames = function() end
+	local area, stagger = CreateFrame("Frame"), CreateFrame("StatusBar")
+	local low, high, value = 0, 100, 25
+	stagger.powerName, stagger.overrideArtInfo = "STAGGER", { r = 1, g = 0.5, b = 0.25 }
+	stagger.SetValue, stagger.GetValue = function(_, v) value = v end, function() return value end
+	stagger.SetMinMaxValues, stagger.GetMinMaxValues = function(_, a, b) low, high = a, b end, function() return low, high end
+	stagger.SetStatusBarColor = function() end
+	_G.PlayerFrameAlternatePowerBarArea = area
+	db.styleClassOn, db.styleClassTheme = true, "monk"
+	raid = true
+	UnitGetTotalAbsorbs = function() return 30 end
+	ns.ApplyClassSet(true)
+	local ours = ns.ThemesTwoMonk.State()
+	Check(ours.third == nil, "third bar: none made without one")
+	frame.activeAlternatePowerBar = stagger
+	ns.ThemesTwoMonk.Refresh()
+	local bar, got = ours.third, {}
+	Check(bar ~= nil and bar:IsShown(), "third bar: there with the game's")
+	bar.SetValue = function(_, v) got.value = v end
+	bar.SetMinMaxValues = function(_, _, most) got.most = most end
+	bar.SetStatusBarColor = function(_, r, g) got.r, got.g = r, g end
+	stagger:SetValue(60)
+	stagger:SetMinMaxValues(0, 400)
+	stagger:SetStatusBarColor(1, 1, 1)
+	Check(got.value == 60 and got.most == 400 and got.r > got.g, "third bar: what the game's is given, and its color")
+	stagger:Hide()
+	ns.ThemesTwoMonk.Refresh()
+	got = {}
+	stagger:SetValue(10)
+	Check(not bar:IsShown() and got.value == nil, "third bar: gone with the game's, and no longer told")
+	stagger:Show()
+	ns.ThemesTwoMonk.Refresh()
+	Check(bar:IsShown() and ours.third == bar, "third bar: the same one again")
+
+	-- Shields: on yours at once and as they change; none on the small quiet ones.
+	local shield
+	ours.shield.SetValue = function(_, v) shield = v end
+	ns.ThemesTwoMonk.Refresh()
+	Check(shield == 30, "shield: yours, as the frame's brought up to date")
+	UnitGetTotalAbsorbs = function() return 12 end
+	local _, _, own = ns.ThemesTwoMonk.State()
+	own.events:GetScript("OnEvent")(own.events, "UNIT_ABSORB_AMOUNT_CHANGED", "player")
+	Check(shield == 12, "shield: and as it changes")
+	Targets.Pretend("MAGE") -- (your target and the rest: a mage)
+	Check(Targets.State("target").shield ~= nil and Targets.State("pet").shield ~= nil and Targets.State("tot").shield == nil, "shield: your target's and pet's, not a target's target's")
+
+	-- The parts you hid: ours go with the game's, and come back.
+	db.enabled, db.handleFrames = true, true
+	local FRAMES
+	for i = 1, 20 do
+		local name, held = debug.getupvalue(ns.HoldUnitParts, i)
+		if name == "FRAMES" then FRAMES = held end
+	end
+	local alpha = {}
+	for _, key in ipairs({ "name", "level", "health", "healthText", "power", "powerText", "face", "art" }) do
+		local region = ours[key]
+		alpha[key] = 1
+		region.SetAlpha = function(_, a) alpha[key] = a end
+		region.GetAlpha = function() return alpha[key] end
+	end
+	local cut = ours.cuts
+	for _, mask in ipairs(cut) do
+		mask.file = "Holes"
+		mask.SetTexture = function(_, file) mask.file = file end
+	end
+	local function Cuts(what)
+		local n = 0
+		for _, mask in ipairs(cut) do if mask.file:find(what) then n = n + 1 end end
+		return n
+	end
+	for part, keys in pairs({ Name = { "name" }, Level = { "level" }, Numbers = { "healthText", "powerText" }, Health = { "health", "healthText" },
+		Power = { "power", "powerText" }, Portrait = { "face" }, Art = { "art" } }) do
+		db["unitPartPlayer" .. part] = false
+		ns.ApplyUnitFrameParts()
+		for _ = 1, 40 do FRAMES.StepFades(0.1) end -- (faded, as the game's)
+		local hid, others, mine = true, true, {}
+		for _, key in ipairs(keys) do hid, mine[key] = hid and alpha[key] == 0, true end
+		for key, a in pairs(alpha) do if not mine[key] then others = others and a == 1 end end
+		Check(hid and others, "hidden " .. part .. ": ours too, and nothing else")
+		if part == "Art" then
+			local up = 0
+			for _, flame in ipairs(ours.flames) do if flame:IsShown() then up = up + 1 end end
+			Check(#ours.flames > 0 and up == 0, "hidden Art: what moves on it too")
+			Check(#cut > 2 and Cuts("Holes") == 0, "hidden Art: the face and bars whole, not cut to it")
+		end
+		db["unitPartPlayer" .. part] = true
+		ns.ApplyUnitFrameParts()
+		for _ = 1, 40 do FRAMES.StepFades(0.1) end
+		local back = true
+		for _, a in pairs(alpha) do back = back and a == 1 end
+		Check(back, part .. " ticked again: back")
+		if part == "Art" then
+			local up = 0
+			for _, flame in ipairs(ours.flames) do if flame:IsShown() then up = up + 1 end end
+			Check(up == #ours.flames, "Art ticked again: what moves too")
+			Check(Cuts("Holes") == #cut, "Art ticked again: cut to it again")
+		end
+	end
+
+	-- Raid-style turned off with no one joining: the game puts its party frames up, ours go on.
+	Check(member.Portrait:GetAlpha() == 1, "raid-style: the party's left alone")
+	raid = false
+	PartyFrame:UpdatePartyFrames()
+	Check(Targets.State(member) ~= nil and member.Portrait:GetAlpha() == 0, "raid-style off: ours on the party at once")
+	member.PetFrame.unitToken = "partypet3"
+	PartyFrame:UpdatePartyFrames()
+	local _, _, theirs = Targets.State(member.PetFrame)
+	Check(theirs.listens == "partypet3", "a party pet dealt another number: listened to by it")
+	member.PetFrame.unitToken = "partypet1"
+
+	-- One of ours that can't be drawn: the game's frame stays, or comes back; and it's not tried over and over.
+	local main = target.TargetFrameContainer
+	Check(main:GetAlpha() == 0, "your target: ours on it")
+	ns.TEXTURES, told = nil, 0
+	Targets.Pretend("ROGUE")
+	Check(told > 1 and main:GetAlpha() == 1 and Targets.State("target") == nil, "frames that can't be drawn: the game's back, one doesn't stop the next (" .. told .. " told)")
+	told = 0
+	Targets.Pretend("ROGUE")
+	Check(told == 0 and main:GetAlpha() == 1, "and not tried again")
+	geterrorhandler = Told
+	ns.TEXTURES = textures
+	Targets.Pretend("MAGE")
+	Check(main:GetAlpha() == 0, "another look on it: drawn")
+	db.styleClassOn = false
+	ns.ApplyClassSet(true)
+	got = {}
+	stagger:SetValue(5)
+	Check(got.value == nil and main:GetAlpha() == 1, "Class off: the third bar's not told, the target the game's")
+	Targets.Pretend(nil)
+	frame.activeAlternatePowerBar = nil
+	print(fails == 0 and "ALL PASS" or fails .. " FAILED")
+	os.exit(fails == 0 and 0 or 1)
+end
 
 local seen = {}
 for _, theme in ipairs(ns.THEMES_TWO) do
@@ -485,13 +653,13 @@ for _, class in ipairs({
 		("%s: its picture by its size on screen, %s, %s, %s"):format(title, picked[1], picked[2], picked[3]))
 	Wear(nil)
 	Check(not blade:IsShown() and holder:GetAlpha() == 1 and main:GetAlpha() == 1, title .. " off: the game's frame back")
-	-- (A release must not carry its pictures.)
+	-- (A release must carry its pictures.)
 	local file = io.open(".pkgmeta", "rb")
 	local left = file:read("*a")
 	file:close()
 	for _, name in ipairs({ select(4, unpack(class)) }) do
 		local art = io.open("Textures/" .. name .. ".tga", "rb")
-		Check(art ~= nil and left:find("Textures/" .. name .. ".tga", 1, true) ~= nil, name .. ": there, and left out of a release")
+		Check(art ~= nil and not left:find("Textures/" .. name .. ".tga", 1, true), name .. ": there, and in a release")
 		if art then art:close() end
 	end
 end
@@ -1201,7 +1369,7 @@ do
 			local name = tostring(file):match("[^\\]+$")
 			local tga = io.open("Textures/" .. name .. ".tga", "rb")
 			local ignored = io.open(".pkgmeta"):read("*a"):find("Textures/" .. name .. ".tga", 1, true)
-			Check(tga ~= nil and ignored, key .. ": " .. name .. " is there, and left out of a release")
+			Check(tga ~= nil and not ignored, key .. ": " .. name .. " is there, and in a release")
 			if tga then tga:close() end
 		end
 		local ground = parts.cast.ground
@@ -1221,7 +1389,8 @@ do
 		Check(main.ActionBarPageNumber.at[4] == -4, key .. ": the page arrows stay beside the bar")
 		Check(-cluster.Tracking.at[4] >= look.zone[1] / 2 - 76 and _G.GameTimeFrame.at[4] + 4 >= 0, key .. ": the row's buttons are beside the panel")
 	end
-	for _, file in ipairs({ "Dev/ThemesTwoKit.lua", "Dev/ThemesTwoWarrior.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwo.lua" }) do
+	for _, file in ipairs({ "Style/Class/ClassKit.lua", "Style/Class/ClassFrames.lua", "Style/Class/ClassUnits.lua", "Style/Class/ClassSet.lua",
+		"Style/Class/StyleBuilder.lua", "Dev/ThemesTwoHonor.lua", "Dev/ThemesTwo.lua" }) do
 		Check(not io.open(file):read("*a"):find("AddOns\\\\Cinematic\\\\"), file .. ": no folder name written out (the dev copy's is another)")
 	end
 	Check(made == first, "from one class to another: nothing made twice")
@@ -1238,7 +1407,7 @@ do
 			Wear(key)
 			local name = tostring(parts.ring.file):match("[^\\]+$")
 			local tga, box = io.open("Textures/" .. name .. ".tga", "rb"), look.square
-			Check(name:find("MapSquare$") and tga and io.open(".pkgmeta"):read("*a"):find("Textures/" .. name .. ".tga", 1, true), key .. ": " .. name .. " is there, and left out of a release")
+			Check(name:find("MapSquare$") and tga and not io.open(".pkgmeta"):read("*a"):find("Textures/" .. name .. ".tga", 1, true), key .. ": " .. name .. " is there, and in a release")
 			if tga then tga:close() end
 			Check(box[1] < -110 and box[2] < -110 and box[1] + box[3] > 110 and box[2] + box[4] > 110, key .. ": the square frame goes round the map")
 		end

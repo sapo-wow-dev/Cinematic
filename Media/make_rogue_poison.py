@@ -2,7 +2,7 @@
 From the repo root: python Media/make_rogue_poison.py       (then make_class_art.py rogue, which calls Cut below)
 Textures/RoguePoison.tga (512x512), ...Small, ...Tiny: 32 pictures, 8 across and 4 down, a loop; the three drips share it, each at its
   own place in it. Textures/RoguePoisonDrop.tga (4x8): as small as it's drawn.
-It prints the numbers in points, for Dev/ThemesTwoWarrior.lua. Dev copy only (.pkgmeta).
+It prints the numbers in points, for Style/Class/ClassFrames.lua. Dev copy only (.pkgmeta).
 """
 import os
 

@@ -1676,7 +1676,7 @@ function ns.CustomizePanel(parent, width, onChange, skinned)
 			if vision then
 				option.active = option:IsShown() and ns.VisionOn(vision)
 			elseif option.choice.theme then
-				option.active = option:IsShown() and option.choice.theme == ns.ActiveStyleTheme().key
+				option.active = option:IsShown() and option.choice.theme == ns.ActiveStyleTheme().key and not ns.db.styleClassOn
 			elseif option.choice.custom then
 				-- (Custom, last: shown and gold only when no choice matches)
 				option.active = not any

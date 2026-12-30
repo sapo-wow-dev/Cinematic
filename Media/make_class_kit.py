@@ -5,7 +5,7 @@ Textures/<Class>Target{Small,Tiny,Holes}.tga for NINE (the other four keep make_
 laid along a square map's edge), <Class>ZonePanel.tga
 (256x64), <Class>CastBar.tga (512x128), <Class>BarEnd.tga (256: the left one, the right one is flipped;
 from Media/kit/<class>-end.jpg where there is one).
-It prints the numbers for Dev/ThemesTwoWarrior.lua (aim) and Dev/ThemesTwoKit.lua (LOOKS). Dev copy only (.pkgmeta).
+It prints the numbers for Style/Class/ClassFrames.lua (aim) and Style/Class/ClassKit.lua (LOOKS). Dev copy only (.pkgmeta).
 """
 import json
 import os

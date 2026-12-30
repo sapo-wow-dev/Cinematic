@@ -335,6 +335,11 @@ Style\PersonalPage.lua
 Style\TooltipPage.lua
 Style\ChatPage.lua
 Style\StylePage.lua
+Style\Class\ClassUnits.lua
+Style\Class\ClassFrames.lua
+Style\Class\ClassKit.lua
+Style\Class\ClassSet.lua
+Style\Class\StyleBuilder.lua
 Style\TextPageKit.lua
 Style\CombatTextMenu.lua
 Style\SelfTextMenu.lua
@@ -399,11 +404,7 @@ Dev\FakeNotch.lua
 Dev\DemoHub.lua
 Dev\ThemesTwoPanels.lua
 Dev\ThemesTwoHonor.lua
-Dev\ThemesTwoWarrior.lua
-Dev\ThemesTwoKit.lua
 Dev\ThemesTwo.lua
-Dev\ClassSet.lua
-Dev\StyleBuilder.lua
 Dev\MinimapTiles.lua
 Dev\MinimapCopy.lua
 Dev\MinimapCopyTest.lua

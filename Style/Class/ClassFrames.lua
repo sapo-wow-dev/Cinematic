@@ -1,4 +1,4 @@
--- Themes 2.0, your own player frame drawn whole for a class (2026-12-28, the user's own designs, all with a name panel of their own):
+-- The class looks, your own player frame drawn whole for a class (2026-12-28, the user's own designs, all with a name panel of their own):
 -- the Warrior, a horned helmet on a sword, two shields and fire; the Warlock, a horned demon's skull over the ring, wings and an eye under it;
 -- the Druid (2026-12-28, the user's second one), red bark, the moon between two antlers, leaves under it;
 -- the Paladin (2026-12-28, the user's second one), a steel lion's head as big as your face, its mane gold plates round the ring, two swords and indigo cloth;
@@ -18,8 +18,8 @@
 --
 -- Cost: nothing until picked. Then your own unit events (a few a second in a fight), a call or two each, no table, no
 -- OnUpdate. Off: every event let go. What moves (the Warrior's fire, the Death Knight's frost, the Rogue's poison, the Hunter's wind) is played by the game itself (animations), only while it's shown.
--- Dev copy only (CinematicDev.toc, .pkgmeta) until the release it goes in.
 local ADDON_NAME, ns = ...
+ns.Module("style", function()
 
 local FONT = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Fonts\\Marcellus-Regular.ttf"
 local CLAMP = "CLAMPTOBLACKADDITIVE"
@@ -622,7 +622,7 @@ local DEMONHUNTER = {
 	name = { 145.9, 26.6, 117.5 }, level = { 29, 73.6 }, tile = { scale = 0.69, x = 16.5, y = -29.9 },
 }
 
-local Honor = ns.ThemesTwoHonor
+local Units = ns.ClassUnits
 
 local function Place(region, box)
 	region:SetSize(box[3], box[4])
@@ -641,7 +641,7 @@ local function Fit(f)
 		for _, flame in ipairs(f.flames or {}) do flame:SetTexture(ns.TEXTURES .. flame.file .. "SD") end
 		return
 	end
-	local wide = Honor.Dots(f) * look.art[3]
+	local wide = Units.Dots(f) * look.art[3]
 	for _, picture in ipairs(look.pictures) do
 		if wide > picture[1] then
 			if f.picture == picture[2] then return end
@@ -673,10 +673,19 @@ local function FitName(f)
 	end
 end
 
+-- (The art hidden, the Unit Frames page's row: nothing to cut to, so the face is a plain round and the bars whole. Bitten at the art's
+-- horns before, q10f6.)
+local function Whole(f, mask, whole)
+	if whole then mask:SetTexture(mask.face and "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask" or "Interface\\Buttons\\WHITE8X8", CLAMP, CLAMP)
+	else mask:SetTexture(ns.TEXTURES .. f.look.holes, CLAMP, CLAMP) end
+	mask:SetAllPoints(whole and mask.face or f.art)
+end
 local function Cut(f, on, ...)
 	local mask = on:CreateMaskTexture()
-	mask:SetTexture(ns.TEXTURES .. f.look.holes, CLAMP, CLAMP)
-	mask:SetAllPoints(f.art)
+	mask.face = f.face and select(1, ...) == f.face and f.face or nil
+	f.cuts = f.cuts or {}
+	f.cuts[#f.cuts + 1] = mask
+	Whole(f, mask, false)
 	for i = 1, select("#", ...) do select(i, ...):AddMaskTexture(mask) end
 end
 
@@ -724,6 +733,24 @@ local function Coming(f, health)
 	box:SetTexture(ns.TEXTURES .. "ClassSolid", CLAMP, CLAMP)
 	box:SetAllPoints(health)
 	own:AddMaskTexture(box)
+	return bar
+end
+
+-- A shield (the game's own went see-through with its frame): a pale piece over the health bar, from its right end back, so it shows on full
+-- health too: how much is over can't be worked out, a shield's size being secret (rule forever.absorbs.secret-out-of-combat).
+local function Shield(f, health)
+	local bar = CreateFrame("StatusBar", nil, health)
+	bar:SetFrameLevel(health:GetFrameLevel())
+	bar:EnableMouse(false)
+	bar:SetAllPoints(health)
+	bar:SetReverseFill(true)
+	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+	bar:SetStatusBarColor(0.72, 0.9, 1, 0.5)
+	bar:SetMinMaxValues(0, 1)
+	bar:SetValue(0)
+	local own = bar:GetStatusBarTexture()
+	own:SetDrawLayer("ARTWORK", 3)
+	Cut(f, bar, own)
 	return bar
 end
 
@@ -927,8 +954,10 @@ local function Burn(f, moves)
 end
 
 -- (kind: a small frame's, KINDS below: quiet, no numbers; bare, no name; its scale.)
+local drawing -- (the one being drawn)
 local function Draw(look, on, kind)
 	local f = CreateFrame("Frame", nil, on)
+	drawing = f
 	f.look = look
 	f.spec = { yours = true } -- (no bands, no sides: Honor's calls ask)
 	if kind and kind.scale then f:SetScale(kind.scale) end
@@ -950,6 +979,7 @@ local function Draw(look, on, kind)
 	f.health = Bar(f, look.health, HEALTH, "ClassHealthFill")
 	f.power = Bar(f, look.power, MANA, "ClassPowerFill")
 	if not (kind and kind.quiet) then f.coming = Coming(f, f.health) end -- (the game's own quiet ones have none either)
+	if not (kind and kind.quiet) and UnitGetTotalAbsorbs then f.shield = Shield(f, f.health) end
 	local health, power, white = look.health, look.power, { 1, 1, 1 }
 	local middle = health[1] + health[3] / 2 + 1.5
 	f.name = Text(f, nil, NAME_SIZES[1], "CENTER", look.name[1], look.name[2], GOLD)
@@ -989,6 +1019,107 @@ local function Draw(look, on, kind)
 	return f
 end
 
+-- Drawn, or nil: an error in it is told as any other, what there was of it is hidden, and the game's frame stays (it was taken off first
+-- before, and an error left you with none). The frames after it go on.
+local function Drawn(look, on, kind)
+	drawing = nil
+	local ok, f = pcall(Draw, look, on, kind)
+	if ok then return f end
+	if drawing then drawing:Hide() end
+	geterrorhandler()(f)
+end
+
+-- Your third bar (a Shadow Priest's mana, a Brewmaster's stagger...), under the frame's lower rim. The game's own goes on by itself see-through:
+-- ours copies what it's given (its values may be secret: only passed on), so every kind of it works, one the game adds later too.
+-- Cost: nothing without one. With one, the game sets its bar each frame, and ours with it: one call.
+local RIM = { warrior = 8.3, warlock = 10, druid = 6.5, paladin = 3.7, mage = 5.7, hunter = 4.7, shaman = 8.7, rogue = 6.3, priest = 4.7,
+	evoker = 3.7, monk = 10, deathknight = 8, demonhunter = 3.3 } -- (how far the art goes under the power bar, measured on each)
+-- (Hidden parts put right on a piece that's new here, next frame, once for all of them. Nothing hidden: nothing done.)
+local function HideAgain() if ns.AnyUnitPartHidden and ns.AnyUnitPartHidden() then ns.UnitThemeArtMade() end end
+local copies, watched = {}, {} -- (the game's bar: ours that copies it now; hooked)
+local function Paint(bar, from)
+	local info = from.overrideArtInfo or _G.PowerBarColor and _G.PowerBarColor[from.powerName]
+	if from.powerName ~= "MANA" and type(info) == "table" and info.r then bar:SetStatusBarColor(info.r * TONE, info.g * TONE, info.b * TONE)
+	else bar:SetStatusBarColor(MANA[1], MANA[2], MANA[3]) end
+end
+local function Watch(from)
+	if watched[from] then return end
+	watched[from] = true
+	hooksecurefunc(from, "SetValue", function(_, value) if copies[from] then copies[from]:SetValue(value) end end)
+	hooksecurefunc(from, "SetMinMaxValues", function(_, low, high) if copies[from] then copies[from]:SetMinMaxValues(low, high) end end)
+	hooksecurefunc(from, "SetStatusBarColor", function() if copies[from] then Paint(copies[from], from) end end)
+end
+local function MakeThird(f)
+	local power = f.look.power
+	local bar = CreateFrame("StatusBar", nil, f)
+	bar:SetFrameLevel(f:GetFrameLevel()) -- (the art's layer is over it)
+	bar:EnableMouse(false)
+	Place(bar, { power[1] + 8, power[2] + power[4] + RIM[f.look.key] + 0.6, power[3] - 16, 7 })
+	bar:SetStatusBarTexture(ns.TEXTURES .. "ClassPowerFill")
+	for i, edge in ipairs({ { 2, 0.48, 0.44, 0.38 }, { 1.2, 0.03, 0.03, 0.03 } }) do
+		local box = bar:CreateTexture(nil, "BACKGROUND", nil, i)
+		box:SetPoint("TOPLEFT", -edge[1], edge[1])
+		box:SetPoint("BOTTOMRIGHT", edge[1], -edge[1])
+		box:SetColorTexture(edge[2], edge[3], edge[4], 1)
+	end
+	return bar
+end
+local function Third(o)
+	local f, from, area = o.f, _G.PlayerFrame.activeAlternatePowerBar, _G.PlayerFrameAlternatePowerBarArea
+	if o.from then from, area = o.from, o.from end -- (the test's, for a class with none)
+	local on = from and area and from:IsShown() and area:IsShown() and true or false
+	for bar, ours in pairs(copies) do if ours == f.third and (bar ~= from or not on) then copies[bar] = nil end end
+	if on then
+		f.third = f.third or MakeThird(f)
+		if f.parts and not f.parts.third then
+			f.parts.third = true
+			table.insert(f.parts.Power, f.third)
+			HideAgain()
+		end
+		if copies[from] ~= f.third then
+			Watch(from)
+			copies[from] = f.third
+			f.third:SetMinMaxValues(from:GetMinMaxValues())
+			f.third:SetValue(from:GetValue())
+			Paint(f.third, from)
+		end
+	end
+	if f.third then f.third:SetShown(on) end
+end
+
+-- The parts of a frame of ours, by the Unit Frames page's own names: hidden, faded and brought back with the game's (Frames.lua's
+-- ApplyUnitFrameParts asks here; nil for a frame that isn't worn). What moves plays its own alpha, so the art goes by a frame of its
+-- own that's only told the alpha.
+local wornBy = {} -- (the game's frame: ours on it)
+local function Parts(f)
+	local gate = CreateFrame("Frame", nil, f)
+	hooksecurefunc(gate, "SetAlpha", function(_, alpha)
+		if type(alpha) ~= "number" or issecretvalue and issecretvalue(alpha) then return end
+		f.art:SetAlpha(alpha)
+		local gone = alpha < 0.05
+		if gone == (f.gone or false) then return end
+		f.gone = gone
+		for _, mask in ipairs(f.cuts) do Whole(f, mask, gone) end
+		if not f.flames then return end
+		for _, list in ipairs({ f.flames, f.bits }) do for _, one in ipairs(list) do one:SetShown(not gone) end end
+		if not gone and f:IsVisible() then f.Burn() end
+	end)
+	f.parts = {
+		Portrait = { f.face }, Name = { f.name, f.shade }, Level = { f.level, f.skull }, Art = { gate, f.strip },
+		Health = { f.health, f.healthText }, Power = { f.power, f.powerText }, Numbers = { f.healthText, f.powerText },
+	}
+	return f.parts
+end
+local function Wears(host, f)
+	if wornBy[host] == f then return end
+	wornBy[host] = f
+	HideAgain()
+end
+function ns.ClassFrameParts(host, part)
+	local f = wornBy[host]
+	return f and (f.parts or Parts(f))[part]
+end
+
 -- One class's frame: Preview(on) the page's small one, Wear(on) your real one, State() what a test reads.
 local function Make(look)
 	local Theme, own, wearing, still = {}, nil, false, false
@@ -1010,26 +1141,31 @@ local function Make(look)
 		FitName(f)
 		f.level:SetText(UnitLevel("player"))
 		f.healthText:SetText("82%")
+		if f.shield then f.shield:Hide() end
 		return f
 	end
 
 	local function Refresh()
 		if not (wearing and own.host:IsVisible()) then return end -- (shown again: OnShow brings it up to date)
 		Fit(own.f)
-		Honor.Refresh(own)
+		Units.Refresh(own)
+		Third(own)
 		FitName(own.f)
 	end
+	Theme.Refresh = Refresh
 	local function OnEvent(_, event, arg)
 		if not (wearing and own.host:IsVisible()) then return end
 		if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
-			if arg == (own.host.unit or "player") then Honor.Health(own, event == "UNIT_MAXHEALTH") end
+			if arg == (own.host.unit or "player") then Units.Health(own, event == "UNIT_MAXHEALTH") end
 		elseif event == "UNIT_HEAL_PREDICTION" then
-			if arg == (own.host.unit or "player") then Honor.Coming(own) end
+			if arg == (own.host.unit or "player") then Units.Coming(own) end
+		elseif event == "UNIT_ABSORB_AMOUNT_CHANGED" then
+			if arg == (own.host.unit or "player") then Units.Shield(own) end
 		elseif event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" then
-			if arg == (own.host.unit or "player") then Honor.Power(own) end
-		elseif event == "PLAYER_LEVEL_UP" then Honor.Level(own, arg)
+			if arg == (own.host.unit or "player") then Units.Power(own) end
+		elseif event == "PLAYER_LEVEL_UP" then Units.Level(own, arg)
 		elseif event == "CVAR_UPDATE" then
-			if Honor.FOLLOWS[arg] then Refresh() end
+			if Units.FOLLOWS[arg] then Refresh() end
 		else -- (a form, a vehicle, a new zone or screen size: the game's own frame first, then ours by it)
 			Refresh()
 			C_Timer.After(0, Refresh)
@@ -1042,19 +1178,23 @@ local function Make(look)
 		local host = _G.PlayerFrame
 		if on and not own then
 			-- (fixed is nil: the unit is the frame's own, the vehicle while driving one.)
-			own = { key = look.key, host = host, f = Draw(look, host), events = CreateFrame("Frame") }
+			local f = Drawn(look, host)
+			if not f then return false end
+			own = { key = look.key, host = host, f = f, events = CreateFrame("Frame") }
 			own.events:SetScript("OnEvent", OnEvent)
 			host:HookScript("OnShow", Refresh)
 			if still and own.f.Still then own.f.Still(true) end
 		end
 		wearing = on
+		if on then Wears(host, own.f) elseif wornBy[host] == own.f then Wears(host, nil) end
 		own.f:SetShown(on)
-		Honor.PARTS.player(host, on)
+		Units.PARTS.player(host, on)
 		if not on then
 			own.events:UnregisterAllEvents()
+			for bar, ours in pairs(copies) do if ours == own.f.third then copies[bar] = nil end end
 			return true
 		end
-		for _, list in ipairs({ Honor.EVENTS, Honor.MORE.player, { "UNIT_HEAL_PREDICTION", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" } }) do
+		for _, list in ipairs({ Units.EVENTS, Units.MORE.player, { "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" } }) do
 			for _, event in ipairs(list) do
 				if event:find("^UNIT_") then own.events:RegisterUnitEvent(event, "player", "vehicle") else own.events:RegisterEvent(event) end
 			end
@@ -1080,6 +1220,19 @@ ns.ThemesTwoMage, ns.ThemesTwoHunter = Make(MAGE), Make(HUNTER)
 ns.ThemesTwoShaman, ns.ThemesTwoRogue, ns.ThemesTwoPriest = Make(SHAMAN), Make(ROGUE), Make(PRIEST)
 ns.ThemesTwoEvoker, ns.ThemesTwoMonk = Make(EVOKER), Make(MONK)
 ns.ThemesTwoDeathKnight, ns.ThemesTwoDemonHunter = Make(DEATHKNIGHT), Make(DEMONHUNTER)
+ns.CLASS_FRAMES = { warrior = ns.ThemesTwoWarrior, warlock = ns.ThemesTwoWarlock, druid = ns.ThemesTwoDruid, paladin = ns.ThemesTwoPaladin,
+	mage = ns.ThemesTwoMage, hunter = ns.ThemesTwoHunter, shaman = ns.ThemesTwoShaman, rogue = ns.ThemesTwoRogue, priest = ns.ThemesTwoPriest,
+	evoker = ns.ThemesTwoEvoker, monk = ns.ThemesTwoMonk, deathknight = ns.ThemesTwoDeathKnight, demonhunter = ns.ThemesTwoDemonHunter }
+
+-- (The game shows, swaps and hides its third bar here: a new spec, a form, a vehicle.)
+if type(_G.PlayerFrame_UpdateArt) == "function" then
+	hooksecurefunc("PlayerFrame_UpdateArt", function()
+		for _, Theme in pairs(ns.CLASS_FRAMES) do
+			local _, on, own = Theme.State()
+			if on then return Third(own) end
+		end
+	end)
+end
 
 -- Your target and your focus (the small frames: KINDS below) while they're players: their own class's frame, flipped, still and plain (the user, 2026-12-29: all the art was too
 -- much there): the ring, the bars' frame, the name strip, the level. A creature: the look you picked, a rare, an elite or a boss its dragon (CREATURES below). A
@@ -1178,6 +1331,10 @@ local function Named(f, color)
 		f.shade:SetVertexColor(0, 0, 0, 0.72)
 		f.shade:SetSize(name[3] + 8, f.look.sizes and 11 or 14) -- (sizes: a small frame's)
 		f.shade:SetPoint("CENTER", f, "TOPLEFT", name[1], -name[2])
+		if f.parts then
+			f.parts.Name[2] = f.shade
+			HideAgain()
+		end
 	end
 	if f.shade then f.shade:SetShown(on) end
 end
@@ -1205,22 +1362,27 @@ local function Aim(o)
 	if not UnitExists(unit) then return end
 	local look, creature = LookOf(unit, o)
 	if kind and look and look.creature then look = CREATURES.normal end -- (one for every rank)
+	if look and look == o.bad then look = nil end -- (it couldn't be drawn: the game's frame)
 	if look ~= o.look then
-		if o.f then o.f:Hide() end
-		if (look == nil) ~= (o.look == nil) then Honor.PARTS[o.key](o.host, look ~= nil) end
-		o.look, o.f = look, look and o.made[look]
-		if look and not o.f then
+		local f = look and o.made[look]
+		if look and not f then
 			if kind then little[look] = little[look] or Little(look)
 			else flipped[look] = flipped[look] or look.creature and look or Flip(look) end
-			o.f = Draw(kind and little[look] or flipped[look], o.host, kind)
-			o.f.spec = { bare = look.creature } -- (its level as a target's: ??, and red for a stronger enemy; no + beside a dragon)
-			o.made[look] = o.f
+			f = Drawn(kind and little[look] or flipped[look], o.host, kind)
+			if f then f.spec = { bare = look.creature } -- (its level as a target's: ??, and red for a stronger enemy; no + beside a dragon)
+			else o.bad, look = look, nil end -- (not met again)
+			if look then o.made[look] = f end
 		end
+		if o.f then o.f:Hide() end
+		if (look == nil) ~= (o.look == nil) then Units.PARTS[o.key](o.host, look ~= nil) end
+		o.look, o.f = look, f or nil
 		if o.f then o.f:Show() end
+		Wears(o.host, o.f)
+		if o.key == "target" and ns.RangePortraitMoved then ns.RangePortraitMoved() end
 	end
 	if not look then return end
 	Fit(o.f)
-	Honor.Refresh(o)
+	Units.Refresh(o)
 	if o.key == "party" then -- (its role icon sits at the end of the name's strip)
 		local icon = o.host.PartyMemberOverlay and o.host.PartyMemberOverlay.RoleIcon
 		local shown = icon and icon:IsShown()
@@ -1242,14 +1404,16 @@ end
 local function OnAim(events, event, arg)
 	local o = events.o
 	if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
-		if o.f and arg == Unit(o) and o.host:IsVisible() then Honor.Health(o, event == "UNIT_MAXHEALTH") end
+		if o.f and arg == Unit(o) and o.host:IsVisible() then Units.Health(o, event == "UNIT_MAXHEALTH") end
 	elseif event == "UNIT_HEAL_PREDICTION" then
-		if o.f and arg == Unit(o) and o.host:IsVisible() then Honor.Coming(o) end
+		if o.f and arg == Unit(o) and o.host:IsVisible() then Units.Coming(o) end
+	elseif event == "UNIT_ABSORB_AMOUNT_CHANGED" then
+		if o.f and arg == Unit(o) and o.host:IsVisible() then Units.Shield(o) end
 	elseif event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" then
-		if o.f and arg == Unit(o) and o.host:IsVisible() then Honor.Power(o) end
+		if o.f and arg == Unit(o) and o.host:IsVisible() then Units.Power(o) end
 	elseif event == "UNIT_PORTRAIT_UPDATE" or event == "PORTRAITS_UPDATED" then
-		if o.f and o.host:IsVisible() then Honor.Face(o.f.face, Unit(o)) end
-	elseif event ~= "CVAR_UPDATE" or Honor.FOLLOWS[arg] then
+		if o.f and o.host:IsVisible() then Units.Face(o.f.face, Unit(o)) end
+	elseif event ~= "CVAR_UPDATE" or Units.FOLLOWS[arg] then
 		Aim(o)
 		if KINDS[o.key] then C_Timer.After(0, o.Soon) end -- (a new pet, a vehicle: the game's own frame first, then ours by it)
 	end
@@ -1262,12 +1426,12 @@ local function Look(o)
 			o.looks:Cancel()
 			o.looks = nil
 		elseif o.f and UnitExists(Unit(o)) then
-			Honor.Health(o)
-			Honor.Power(o)
+			Units.Health(o)
+			Units.Power(o)
 		end
 	end)
 end
-local SIZED = { "UNIT_HEAL_PREDICTION", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_CLASSIFICATION_CHANGED" }
+local SIZED = { "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_CLASSIFICATION_CHANGED" }
 local TOT = { "CVAR_UPDATE", "UNIT_TARGET", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PORTRAITS_UPDATED", "PLAYER_ENTERING_WORLD", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }
 local function Listen(o)
 	local one, two, parent = o.key, nil, o.host:GetParent()
@@ -1278,7 +1442,7 @@ local function Listen(o)
 	elseif one == "tot" then one = parent and parent.unit end -- (whose target it is)
 	if not one or o.listens == one then return end
 	o.listens = one
-	for _, list in ipairs(o.key == "tot" and { TOT } or { Honor.EVENTS, Honor.MORE[o.key], SIZED }) do
+	for _, list in ipairs(o.key == "tot" and { TOT } or { Units.EVENTS, Units.MORE[o.key], SIZED }) do
 		for _, event in ipairs(list) do
 			if not event:find("^UNIT_") then o.events:RegisterEvent(event)
 			elseif two then o.events:RegisterUnitEvent(event, one, two)
@@ -1313,19 +1477,27 @@ end
 local function TakeOff(o)
 	if not (o and o.on) then return end
 	o.events:UnregisterAllEvents()
-	if o.f then
-		o.f:Hide()
-		Honor.PARTS[o.key](o.host, false)
-	end
-	o.look, o.f, o.on, o.listens = nil, nil, false, nil
+	if o.f then o.f:Hide() end
+	if o.look then Units.PARTS[o.key](o.host, false) end
+	o.look, o.f, o.on, o.listens, o.bad = nil, nil, false, nil, nil
+	Wears(o.host, nil)
+	if o.key == "target" and ns.RangePortraitMoved then ns.RangePortraitMoved() end
 end
 local function Members()
 	local members = _G.PartyFrame and _G.PartyFrame.PartyMemberFramePool
 	if not (members and Wanted("party")) or ns.RaidStyleParty and ns.RaidStyleParty() then return end
 	for host in members:EnumerateActive() do
 		PutOn(host, "party", host)
-		if host.PetFrame then PutOn(host.PetFrame, "partypet", host.PetFrame) end
+		-- (Its number may be another one since: the game deals the frames out anew. Listen asks again only then.)
+		if host.PetFrame then Listen(PutOn(host.PetFrame, "partypet", host.PetFrame)) end
 	end
+end
+-- (Raid-style turned off, in the options or Edit Mode: the game shows its party frames here, no roster event with it.)
+local dealt = false
+local function WatchParty()
+	if dealt or not (_G.PartyFrame and _G.PartyFrame.UpdatePartyFrames) then return end
+	dealt = true
+	hooksecurefunc(_G.PartyFrame, "UpdatePartyFrames", function() if aiming and Wanted("party") then Members() end end)
 end
 -- With the Shoulder Cam's "Keep the shoulder", selecting yourself clears your target and a stand-in of ours shows you (ShoulderCam.lua, which
 -- calls this as it comes up): dressed as your target frame would be with you in it, on a box where the game's frame round that art is.
@@ -1373,6 +1545,7 @@ function Targets.Wear(on, key, parts, says)
 	if Wanted("pet") and _G.PetFrame and _G.PetPortrait then PutOn("pet", "pet", _G.PetFrame) end
 	if Wanted("party") then
 		Members()
+		WatchParty()
 		roster:RegisterEvent("GROUP_ROSTER_UPDATE")
 	end
 end
@@ -1400,6 +1573,11 @@ function ns.ClassSample(host, kind, key)
 	Fit(f)
 	return f
 end
+-- Your target's face while a class's frame is on it, and that frame (Visions/RangeLooks.lua draws on it): nil, the game's own.
+function ns.ClassTargetFace()
+	local o = aims.target
+	if o and o.on and o.f then return o.f.face, o.f, 2 * o.f.look.face + 1 end
+end
 -- What a test reads: a frame's own, whether they're on, its record; and one class or rank on every target (false: none, nil: their own), a side.
 Targets.PutOn = PutOn -- (a test's stand-ins: its own id, a kind, a frame with a unit)
 function Targets.State(key) return aims[key] and aims[key].f, aiming, aims[key] end
@@ -1407,3 +1585,4 @@ function Targets.Pretend(class, side)
 	Targets.pretend, Targets.side = class, side
 	for _, o in pairs(aims) do Aim(o) end
 end
+end) -- (ns.Module "style")

@@ -3,7 +3,7 @@ From the repo root: python Media/make_warrior_fire.py       (then make_class_art
 Textures/WarriorFireLeft.tga and WarriorFireRight.tga (512x512), ...Small (256x256), ...Tiny (128x128): 32 pictures, 8 across
   and 4 down, a loop; the right one is mirrored and 13 pictures ahead, so the two are never in step.
 Textures/WarriorSpark.tga (4x4): a soft round spark, as small as it's drawn (16x16 came out as dashes, run q6dc3).
-It prints the flames' boxes in points, for Dev/ThemesTwoWarrior.lua. Dev copy only (.pkgmeta).
+It prints the flames' boxes in points, for Style/Class/ClassFrames.lua. Dev copy only (.pkgmeta).
 """
 import os
 

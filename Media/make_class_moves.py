@@ -2,7 +2,7 @@
 From the repo root: python Media/make_class_moves.py [class ...]      then make_class_art.py <class>, which calls Cut below.
 Media/moves/<class>.py is each preview's own script: the art, the timing, and frame(seconds), the approved picture this is held against
 (python Media/make_class_moves.py check <class>: draws the game's files by the drawer's numbers and compares).
-Textures/<Class><Piece>.tga, ...Small, ...Tiny. The numbers go between the marks in Dev/ThemesTwoWarrior.lua. Dev copy only (.pkgmeta).
+Textures/<Class><Piece>.tga, ...Small, ...Tiny. The numbers go between the marks in Style/Class/ClassFrames.lua. Dev copy only (.pkgmeta).
 
 A piece: file, box in points (its middle is what it turns and grows about), layer (over the art 1 and up, under it -1 and down), add (light),
 alpha (before its first step), mask, then its groups: { seconds a round, where in it it starts, steps }.
@@ -429,7 +429,7 @@ START, END = '-- (What make_class_moves.py writes, from here', '-- to here.)'
 
 
 def write(outs):
-    p = os.path.join(ROOT, 'Dev', 'ThemesTwoWarrior.lua')
+    p = os.path.join(ROOT, 'Style', 'Class', 'ClassFrames.lua')
     lock = os.path.join(HERE, 'moves', '.writing')
     for _ in range(300):                      # (several run at once: one writes at a time)
         try:

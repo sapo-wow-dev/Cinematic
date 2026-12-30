@@ -894,3 +894,11 @@ NEW ON enemyShow.addon:flareDataBar | as addonFrames.flareDataBar above
 
 since v2.1.81
 UPDATE nearLevelOnNewV1 | Emote Vision's Someone nearby levels up is on for new installs and a Reset; existing players' live settings, saved profiles, backups and older shared codes get it off (the user, 2026-12-29: "on by default for new installs/resets")
+NEW ON styleClassPlayer | part of the new Class set: does nothing until Class is picked, and it starts off (styleClassOn). The user OK'd these eight, 2026-12-29
+NEW ON styleClassTarget | as styleClassPlayer above
+NEW ON styleClassPet | as styleClassPlayer above
+NEW ON styleClassParty | as styleClassPlayer above
+NEW ON styleClassMinimap | as styleClassPlayer above
+NEW ON styleClassCast | as styleClassPlayer above
+NEW ON styleClassBars | as styleClassPlayer above
+NEW ON styleClassMoves | as styleClassPlayer above

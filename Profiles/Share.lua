@@ -629,6 +629,8 @@ function ns.ReadSharedProfile(text)
 		theme = type(data.theme) == "string" and ns.ReadSharedStyleTheme and ns.ReadSharedStyleTheme(data.theme) or nil
 		if not theme then settings.styleTheme = nil end
 	end
+	-- (The theme Basic keeps for later never comes along: by its number it would be another one, yours.)
+	if type(settings.styleBasicTheme) == "string" and settings.styleBasicTheme:find("^u:") then settings.styleBasicTheme = nil end
 	return {
 		theme = theme,
 		name = Clean(data.name, MAX_NAME) or L["Shared profile"],

@@ -1,5 +1,5 @@
 """Builds Tools/style-lab/out/theme-sets-mock.html (git-ignored: it holds game art): Style with The game's, Class and Basic, and the theme builder.
-Class art, its boxes and what moves are read from the addon itself (Textures/, Dev/ThemesTwoWarrior.lua, Dev/ThemesTwoKit.lua); the Basic looks and
+Class art, its boxes and what moves are read from the addon itself (Textures/, Style/Class/ClassFrames.lua, Style/Class/ClassKit.lua); the Basic looks and
 their pictures are Tools/style-one-page-mock-build.py's. From the repo root: python -X utf8 Tools/theme-sets-mock-build.py   (--page: art made before)"""
 import base64, io, json, os, re, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -35,11 +35,11 @@ def art():
 
     # The numbers, from the addon's own tables.
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-    text = open('Dev/ThemesTwoWarrior.lua', encoding='utf8').read()
-    tables = text[text.index('local PIECES = {}'):text.index('local Honor = ')]
+    text = open('Style/Class/ClassFrames.lua', encoding='utf8').read()
+    tables = text[text.index('local PIECES = {}'):text.index('local Units = ')]
     names = ','.join(k.upper() for k in ORDER)
     looks, pieces = lua.execute('local function Place() end ' + re.split(r'\nlocal function ', tables)[0] + '\nreturn {' + names + '},PIECES')
-    kit = open('Dev/ThemesTwoKit.lua', encoding='utf8').read()
+    kit = open('Style/Class/ClassKit.lua', encoding='utf8').read()
     kits = lua.execute('return ' + kit[kit.index('local LOOKS = ') + 14:kit.index('\n}\n', kit.index('local LOOKS = ')) + 2])
 
     def plain(t):

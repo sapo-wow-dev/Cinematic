@@ -1,4 +1,4 @@
--- Themes 2.0's kits (the user, 2026-12-29: "Build all 13"): with a class's look on your frame, the rest of the screen in the same art:
+-- The class looks' kits (the user, 2026-12-29: "Build all 13"): with a class's look on your frame, the rest of the screen in the same art:
 -- the minimap's ring, the zone's panel, the cast bar's frame and an ornament at each end of action bar 1. Still pictures over the
 -- game's own parts, which are see-through meanwhile and come back with None. Art and numbers: Media/make_class_kit.py.
 -- Each part is left alone, and Kit.State() says why, where something else dresses it: our Minimap or cast bar page, another addon's
@@ -7,8 +7,8 @@
 -- What moves out of the art's way: the zone's row (a little lower, its two buttons further out), the coordinates (into the map),
 -- on a square map the mail and the addons' count.
 -- Cost: 7 textures made once. No events but a fight's end, no OnUpdate: hooks on what the game or CineMode sets now and then.
--- Dev copy only (CinematicDev.toc).
 local ADDON_NAME, ns = ...
+ns.Module("style", function()
 
 local ART = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Textures\\" -- (never a name written out: the dev copy has its own folder, qd268)
 local FILES = { deathknight = "DeathKnight", demonhunter = "DemonHunter" } -- (the others: the key with a capital)
@@ -82,7 +82,7 @@ end
 local spots = {}
 local function Near(a, b) return math.abs(a - b) < 0.01 end
 local function Shift(frame, dx, dy)
-	if not frame or frame:GetNumPoints() ~= 1 then return end
+	if not frame or ns.NumPoints(frame) ~= 1 then return end
 	local point, to, toPoint, x, y = frame:GetPoint(1)
 	if not (Plain(x) and Plain(y)) then return end
 	local spot = spots[frame]
@@ -417,3 +417,4 @@ Kit.row = row -- (for the tests)
 Kit.MapTaken, Kit.CastTaken = MapTaken, CastTaken -- (why it would be left alone, by the settings now: the builder page)
 -- What a test reads: the look on, its parts (.on), why one is left alone, what's moved.
 function Kit.State() return want, parts, why, spots end
+end) -- (ns.Module "style")

@@ -1,10 +1,10 @@
-"""The class looks' SD pictures, out of their HD ones in Textures: <name>SD.tga beside <name>.tga (Dev/ClassSet.lua, Theme Look).
+"""The class looks' SD pictures, out of their HD ones in Textures: <name>SD.tga beside <name>.tga (Style/Class/ClassSet.lua, Theme Look).
 
     python -I Media/make_class_sd.py [shaman] [creature]
 
 Each is brought down to DOTS dots a point of its size on screen, its light and dark put back, in STEPS steps of each color, then spread softly
 over a file of the smallest size: the game reads it straight, and it takes a quarter of the memory. The masks (Holes) are shared.
-A new class: a line in SETS, with each picture's size in points as Dev/ThemesTwoKit.lua and Dev/ThemesTwoWarrior.lua have it."""
+A new class: a line in SETS, with each picture's size in points as Style/Class/ClassKit.lua and Style/Class/ClassFrames.lua have it."""
 import os
 import sys
 

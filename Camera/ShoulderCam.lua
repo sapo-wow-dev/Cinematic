@@ -2760,7 +2760,7 @@ do
 		stand.health:SetStatusBarColor(1, 1, 1)
 		Values()
 		if ns.RefreshUnitStyle then ns.RefreshUnitStyle() end
-		if ns.DressSelfTarget then ns.DressSelfTarget() end -- (Themes 2.0, dev copy only)
+		if ns.DressSelfTarget then ns.DressSelfTarget() end -- (a class look: Style/Class/ClassFrames.lua)
 	end
 	local LOOK_EVENTS = { UNIT_DISPLAYPOWER = true, UNIT_PORTRAIT_UPDATE = true, UNIT_LEVEL = true, UNIT_FACTION = true }
 	-- Where the game's target frame art is (its top-left, in its own units) and

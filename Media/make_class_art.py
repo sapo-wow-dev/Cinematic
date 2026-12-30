@@ -2,7 +2,7 @@
 edge and shadow, a little stronger colors. The Evoker's and the Hunter's snouts are shortened, off your face.
 From the repo root: python Media/make_class_art.py [class ...]      (all of them without one)
 Textures/<Class>Frame.tga (1024x512), <Class>FrameSmall.tga (512x256) and <Class>FrameTiny.tga (256x128): the frame, clear where
-  the face and the two bars go; the game takes the one nearer its size on screen (Dev/ThemesTwoWarrior.lua).
+  the face and the two bars go; the game takes the one nearer its size on screen (Style/Class/ClassFrames.lua).
 Textures/<Class>Holes.tga (512x256): those three holes in white, a hair wider: what's behind the frame is cut to it.
 Textures/<Class>Target{Small,Tiny,Holes}.tga: your target's and focus's (python Media/make_class_art.py target [class ...]): flipped, still and plain
   (make_class_plain.py), four of them dressed (make_class_dress.py). No big one: past 600 pixels wide the small one is a little soft.

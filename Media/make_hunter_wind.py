@@ -1,7 +1,7 @@
 """The Hunter frame's wind (Themes 2.0): the arrow swings from its ring, the red eyes glow. All its fur is still (the user, 2026-12-29).
 From the repo root: python Media/make_hunter_wind.py       (then make_class_art.py hunter, which calls Cut below)
 Textures/HunterArrow.tga (64x256), ...Small, ...Tiny: the painted arrow, turned by the game. HunterEyes.tga (256x128), ...Small, ...Tiny.
-It prints the numbers in points, for Dev/ThemesTwoWarrior.lua. Dev copy only (.pkgmeta).
+It prints the numbers in points, for Style/Class/ClassFrames.lua. Dev copy only (.pkgmeta).
 """
 import os
 

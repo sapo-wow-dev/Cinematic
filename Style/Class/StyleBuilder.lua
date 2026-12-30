@@ -5,7 +5,6 @@
 -- Every change is one step of Undo. Esc, mouse button 4 and the path on top go back to the first view.
 -- Cost: made as each view is first opened, and kept; drawn on a change or a hover, nothing a frame. Only your own frame moves in the
 -- picture, by the game's own animations, and only while it's shown.
--- Dev copy only (CinematicDev.toc) until the release it goes in.
 local _, ns = ...
 ns.Module("style", function()
 local P, Set, K = ns.stylePage, ns.ClassSet, ns.RowKit
@@ -74,7 +73,7 @@ function S.Basic(key, writes) Set.Writes("basic", key, writes) end
 function S.Use(set)
 	local now = Set.Now()
 	if not ns.StyleThemeOutOfFights() then return end
-	Set.ClearDev()
+	if Set.ClearDev then Set.ClearDev() end -- (the dev copy's page)
 	if now ~= set or set == "game" and X.Get("styleTheme") ~= "game" then
 		if set == "basic" then P.PickTheme(BasicTheme().key)
 		else X.Write(set == "class" and L["Class"] or L["The game's"], Set.Writes(set, nil, ns.StyleThemeWrites("game", X.Held()))) end
@@ -128,7 +127,8 @@ local function Fill(f, who, still)
 		f.healthText:SetText(who.numbers or "2433 / 2433")
 		f.powerText:SetText("1840 / 1840")
 	end
-	if f.coming then f.coming:Hide() end -- (no heal on its way here)
+	if f.coming then f.coming:Hide() end -- (no heal on its way here, no shield)
+	if f.shield then f.shield:Hide() end
 	if f.strip then f.strip:SetVertexColor(0.71, 0.08, 0.06) end
 	if f.Still then f.Still(still) end
 end

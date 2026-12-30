@@ -271,7 +271,7 @@ for _, page in ipairs({ "Interface Recolor", "Style Overrides", "Visions Style" 
 	Check(page .. " opens", ns.PageOnScreen(page))
 end
 
--- The sets (Dev/StyleBuilder.lua): The game's, Class, Basic, the builder's switches, and one Undo each back to the start.
+-- The sets (Style/Class/StyleBuilder.lua): The game's, Class, Basic, the builder's switches, and one Undo each back to the start.
 if P.sets then
 	local S, Class = P.sets, ns.ClassSet
 	OpenPage("Style General")
