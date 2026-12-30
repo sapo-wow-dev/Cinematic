@@ -38,6 +38,12 @@ SETS = dict(
         ZonePanel=(185.8, 36.3, (256, 64)), CastBar=(246.1, 52.1, (256, 64)), BarEnd=(149.1, 97.3, (128, 128)),
         Leaf=(25.48, 50.66, (256, 256)), VineLeft=(24.24, 41.64, (32, 64)), VineRight=(24.86, 28.49, (32, 32)),
         Moon=(35.43, 36.05, (32, 32)), Gem=(24.55, 23, (32, 32))),
+    Warrior=dict(
+        Frame=(237.43, 141.09, (256, 128), (.252, .327, .07, .13)), Target=(226.09, 80.03, (256, 128)),
+        Little=(136, 60, (128, 64), (.129, .703, .062, .14)),
+        MapRing=(226.5, 225, (256, 256)), MapSquare=(228.4, 227.1, (256, 256)),
+        ZonePanel=(186.9, 28.4, (256, 64)), CastBar=(230.3, 45.5, (256, 64)), BarEnd=(120.2, 113.4, (128, 128)),
+        FireLeft=(14.92, 29.83, (128, 128)), FireRight=(14.92, 29.83, (128, 128))),       # (its spark is coarse as it is)
     # (No class's: they go with whichever is on. The face: the dragon's head.)
     Creature=dict(
         Normal=(228.54, 105.57, (256, 128)), Little=(136, 60, (128, 64)),
@@ -45,10 +51,12 @@ SETS = dict(
 # A line for each class: its sheets (8 by 4 pictures); what is laid over the art, ending softly in it (its edge isn't made hard); what is light added
 # over the art (only coarser). By name, or how the name begins.
 SHEETS = dict(
+    Warrior=('FireLeft', 'FireRight'),
     Shaman=('RockLeft', 'RockRight', 'LavaLeft', 'LavaRight'),
     Druid=('Leaf',),
 )
 SOFT = dict(
+    Warrior=('Fire',),
     Shaman=('Lava',),
 )
 GLOWS = dict(

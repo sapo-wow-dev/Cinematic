@@ -13,7 +13,7 @@ Marks: **OK** you said yes · **?** not judged yet · **redo** you said no · **
 |---|---|---|---|---|---|---|---|---|
 | **Shaman** | OK | OK | OK | OK | OK | OK | OK | OK |
 | Druid | OK | OK | OK (repainted) | OK | OK (thin ring) | OK | OK as it is today (149 wide; smaller and curled shapes looked at, not taken) | OK |
-| Warrior | liked | liked | ? | ? | ? | ? | liked (80% size) | ? |
+| **Warrior** | OK (the sword a straight blade) | OK | OK (your frame's own rails, the axe) | OK | OK (thin ring, your frame's red) | OK (your frame's red) | OK (80% size) | OK |
 | Mage | liked | liked | ? | ? | ? | ? | pick: size, 80% suggested | ? |
 | Paladin | liked | liked | ? | ? | ? | ? | pick: old art, 85% suggested | ? |
 | Hunter | liked | liked | ? | ? | ? | ? | pick: new end, 80% suggested | ? |
@@ -46,7 +46,7 @@ Already done for all 13: small emblems at 70%, see-through empty bars, bar ends 
 |---|---|---|---|---|---|---|
 | **Shaman** | done | done | done | all but the newest target frame | done | done |
 | Druid | done: target frame | done | done | done (2026-12-29, qbd5a) | done | done |
-| Warrior | | to do | to do | | | |
+| **Warrior** | done: 1's sword, 3, 5, 6 | done | done | done (2026-12-29, q03f1) | done | done |
 | Mage | | to do | to do | | | |
 | Paladin | | to do | to do | | | |
 | Hunter | | to do | to do | | | |

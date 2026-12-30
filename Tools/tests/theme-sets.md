@@ -25,6 +25,7 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | Q16 | The Shaman's frame without the hammer (the user, 2026-12-29), its name in the longer strip, in HD and SD; every small frame's emblem at 70% ("too big")? | forever | YES, both | q24b3 shots |
 | Q17 | A bar beside bar 1 (the Cinematic layout's bar 3): the bar ends at the row's two ends, not on its buttons (the user, 2026-12-29), also after CineMode hid the bars? | forever | YES, CineMode on and off too; a bar shrunk away: offline YES (at 4 s in CineMode both bars were still at full scale) | qc8e7 shots |
 | Q18 | The Druid as the Shaman: its repainted target frame, its thin map ring (14 points, the wood was 20) round and square, its whole set in HD and SD by the buttons, every moving piece with its SD picture (the user, 2026-12-29: "Add them")? | forever | YES, at 1920x1200 (it takes the smallest HD files there); the bigger HD target file a 3440x1440 screen takes: open | qbd5a |
+| Q26 | The Warrior as the Shaman: its sword a straight blade, its target frame from its own rails with the axe at the end, its thin map ring round and square, the cast bar's and zone's plates in its red, its whole set in HD and SD by the buttons, the fire with its SD picture (the user, 2026-12-29: "C2", "Yes, all three", "A, the axe")? | forever | YES, at 1920x1200 (it takes the smallest HD files there) | q03f1 |
 
 ## Runs
 | Run | Date | What | Result | Not covered |
@@ -36,6 +37,7 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | 5 | 2026-12-29 | themestwo themelook littles, forever (q24b3, the same character) | 18 pass, 0 fail, errors +0, the frame, the small frames and both whole-screen shots looked at: Q16 | Its shots showed Q17; Retail |
 | 6 | 2026-12-29 | themestwo barrow, forever (qc8e7, Retail Inspired layout) | 6 pass, 0 fail, errors +0, both shots looked at: Q17; the look put on again 0.093 ms | A bar shrunk away by CineMode, Retail |
 | 7 | 2026-12-29 | themestwo druidlook squaremap, forever (qbd5a, level 45 druid, 1920x1200) | 25 pass, 0 fail, errors +0, all 16 shots looked at: Q18; a click on HD, SD or Auto 7 to 11 ms | The HD target file for 3440x1440, a real pet and party, square in SD, a fight, Retail |
+| 9 | 2026-12-29 | themestwo warriorlook, forever (q03f1, level 7 mage, 1920x1200) | 18 pass, 0 fail, errors +0, all 12 shots looked at: the Warrior in HD and SD, round and square map; a click on HD, SD or Auto 7 to 8 ms | The bigger HD files of a 3440x1440 screen, a real pet and party, a fight, Retail |
 
 ## Reevaluation before run 37
 - Broke: the first motion was judged in an enlarged preview: its rocks rose 10 pixels of the painting, under 2 on the screen, and the shoulders had no motion of their own. No run measured how far a piece goes on the screen.

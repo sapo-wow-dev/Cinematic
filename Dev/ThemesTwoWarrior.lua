@@ -459,9 +459,9 @@ PIECES.paladin = {
 -- name: x, y of its panel's clear middle, and how wide it may be. faceAt: its ring's middle, where it isn't the game's (54, 49).
 -- (The tallest: its sword stands 32 points over the game's frame's top.)
 local WARRIOR = {
-	aim = { art = { -7.48, 10.69, 227.64, 80.03 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 86.4, 126.2 } },
-	key = "warrior", art = { -6.34, -33.13, 237.43, 140.94 }, holes = "WarriorHoles",
-	pictures = { { 600, "WarriorFrame", "" }, { 300, "WarriorFrameSmall", "Small" }, { 0, "WarriorFrameTiny", "Tiny" } },
+	aim = { art = { -5.93, 10.69, 226.09, 80.03 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 90.8, 112 } },
+	key = "warrior", art = { -6.34, -33.13, 237.43, 141.09 }, holes = "WarriorHoles", sd = "WarriorFrameSD",
+	pictures = { { 512, "WarriorFrame", "" }, { 256, "WarriorFrameSmall", "Small" }, { 0, "WarriorFrameTiny", "Tiny" } },
 	-- (Two moving flames on the sword's guard, Media/make_warrior_fire.py: file, box. Sparks: see Burn.)
 	moves = {
 		loop = 1.6, flames = { { "WarriorFireLeft", { 20.08, -19.92, 14.92, 29.83 } }, { "WarriorFireRight", { 72.6, -19.92, 14.92, 29.83 } } },

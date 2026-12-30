@@ -209,6 +209,16 @@ ignore:
   - Textures/WarriorMapRing.tga
   - Textures/WarriorMapSquare.tga
   - Textures/WarriorZonePanel.tga
+  - Textures/WarriorBarEndSD.tga
+  - Textures/WarriorCastBarSD.tga
+  - Textures/WarriorFireLeftSD.tga
+  - Textures/WarriorFireRightSD.tga
+  - Textures/WarriorFrameSD.tga
+  - Textures/WarriorLittleSD.tga
+  - Textures/WarriorMapRingSD.tga
+  - Textures/WarriorMapSquareSD.tga
+  - Textures/WarriorTargetSD.tga
+  - Textures/WarriorZonePanelSD.tga
   - Textures/CreatureLittle.tga
   - Textures/CreatureLittleHoles.tga
   - Textures/CreatureLittleTiny.tga

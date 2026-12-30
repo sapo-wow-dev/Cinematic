@@ -77,10 +77,10 @@ def fills():
 
 def target(key):
     from make_class_plain import make as plain
-    pic, hole, name = plain(key, GROUND[key])
+    pic, hole, name = plain(key, GROUND[key]) if key != 'warrior' else __import__('make_warrior_target').frame(GROUND[key])
     bevel(pic, hole)
     from make_class_dress import DRESS, ROOM, dress
-    if key in DRESS:                          # (room for what sticks out at the bars' end)
+    if key in DRESS and key != 'warrior':     # (room for what sticks out at the bars' end)
         pic = np.pad(pic, ((0, 0), (0, ROOM), (0, 0)))
         hole = {k: np.pad(m, ((0, 0), (0, ROOM))) for k, m in hole.items()}
         pic = dress(key, pic[:, ::-1], hole, S / PX)[:, ::-1]

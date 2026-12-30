@@ -69,6 +69,7 @@ def pieces(key):
     if key=='hunter': cols(p,161,306,98,207,306,680)
     if key=='evoker':
         t=np.linspace(0,6.283,40); pts=[(92+76*np.cos(i),333+76*np.sin(i)) for i in t]; move(p,pts,44,[(84,175,255,296,220,600),(84,175,296,388,220,600)]); p[388:410,PAD+70:PAD+180]=0
+    if key=='warrior': __import__('make_warrior_target').red(p,PAD)
     r=dict(map=crop(p,1160,1975,312,1160),cast=crop(p,55,1065,*((560,800) if key in FULL else (160,415))))
     a,b=ZONE.get(key,(1255,1870)); r['zone']=crop(p,a,b,198,310)
     if key in ZONE:
@@ -302,6 +303,7 @@ CORNER = dict(warrior={325: 315, 215: 225})
 # ring begins and ends as painted; its ornaments (degrees from the top, clockwise: middle, half as wide): they get smaller by as much both ways, so a
 # round one stays round, and the plain stone between them is drawn out. The new ring begins at INNER, over the map's edge.
 THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 10), (38, 7), (206, 5)]),
+            warrior=(14, 96.8, 117.5, [(180, 8), (90, 8), (214.5, 8), (325, 8)] + [(at, 3) for at in (0, 28.5, 59, 121, 151, 239.5, 270, 300)]),      # (its knob, blocks, studs)
             druid=(14, 96.4, 116.8, [(180, 8.5), (45, 10.5), (224.5, 10.5), (125, 24), (261.5, 16), (341.5, 17.5)]))     # (its gem, ropes, vines)
 INNER = 96.5
 
