@@ -595,7 +595,7 @@ local MONK = {
 }
 -- (Its ring is smaller and 4 points further right, and its bars are shorter.)
 local DEATHKNIGHT = {
-	aim = { art = { 8.37, 13.02, 210.82, 82.94 }, health = { 22.38, 36.25, 120.77, 16.51 }, power = { 22.58, 56.22, 121.34, 8.64 }, name = { 83.2, 119.0, 27.8 }, faceAt = { 173.7, 49.7 }, face = 24.70, level = { 203.2, 73.9 } },
+	aim = { art = { 8.37, 13.02, 210.82, 78.34 }, health = { 22.38, 36.25, 120.77, 16.51 }, power = { 22.58, 56.22, 121.34, 8.64 }, name = { 83.2, 119.0, 27.8 }, faceAt = { 173.7, 49.7 }, face = 24.70, level = { 203.2, 73.9 } },
 	key = "deathknight", art = { -2.61, -9.66, 229.97, 104.27 }, holes = "DeathKnightHoles", sd = "DeathKnightFrameSD",
 	pictures = { { 256, "DeathKnightFrameSmall", "Small" }, { 0, "DeathKnightFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	-- (Cold curls off the horns; mist sinks off the ice, a little rises off the horns, flakes fall: Media/make_deathknight_frost.py.)
@@ -613,13 +613,13 @@ local DEATHKNIGHT = {
 	face = 26.5, faceAt = { 58.2, 50 }, health = { 89.23, 35.71, 106.6, 17.4 }, power = { 88.91, 55.44, 96.81, 9.48 },
 	name = { 137.0, 26.2, 91.0 }, level = { 29.9, 73.5 }, tile = { scale = 0.89, x = -14.1, y = -17.9 },
 }
--- (Its horns stand 27 points over the game's frame's top; its name ends at the glaive.)
+-- (Its horns stand 27 points over the game's frame's top; its name runs to the copper corner: no blade there, the user, 2026-12-29.)
 local DEMONHUNTER = {
 	aim = { art = { 10.48, 6.11, 207.74, 82.94 }, health = { 24.30, 34.14, 121.15, 19.39 }, power = { 23.73, 55.45, 121.92, 9.79 }, name = { 91.5, 111, 27.2 }, faceAt = { 178.0, 49.3 }, face = 28.25, level = { 203.2, 73.9 } },
 	key = "demonhunter", art = { -7.58, -28.47, 229.82, 152.44 }, holes = "DemonHunterHoles", sd = "DemonHunterFrameSD",
 	pictures = { { 256, "DemonHunterFrameSmall", "Small" }, { 0, "DemonHunterFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 86.12, 33.53, 124.31, 20.04 }, power = { 85.65, 54.98, 124.78, 10.1 },
-	name = { 137.7, 26.6, 101.2 }, level = { 29, 73.6 }, tile = { scale = 0.69, x = 16.5, y = -29.9 },
+	name = { 145.9, 26.6, 117.5 }, level = { 29, 73.6 }, tile = { scale = 0.69, x = 16.5, y = -29.9 },
 }
 
 local Honor = ns.ThemesTwoHonor
