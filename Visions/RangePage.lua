@@ -144,6 +144,13 @@ local function SetColor(slot, keys, inside, r, g, b)
 	if not page then db[keys.r], db[keys.g], db[keys.b] = r, g, b end
 end
 
+-- Whether a row's look draws in its in range color alone: a Click's or the Distance's, up only in range. (Every other
+-- look up only in range draws in its one color.)
+local IN_ONLY = { ["in"] = true, arrive = true, pressin = true }
+local function InsideOnly(slot)
+	return (TypeOf(slot) == "Click" or Look(slot) == "yards") and IN_ONLY[Saved("rangePlaceWhen" .. slot)] or false
+end
+
 -- A row's look on a small picture (Visions/RangeLooks.lua's scenes), in its color.
 local function DrawScene(scene, slot, look)
 	local r, g, b
@@ -152,7 +159,7 @@ local function DrawScene(scene, slot, look)
 	if look == "spell" then return scene:Draw("spell", ns.RangeSpellTexture(ns.RangeHintChosenSpell(slot))) end
 	if look == Look(slot) then
 		local keys = ColorKeys(slot)
-		if keys then r, g, b = ColorOf(slot, keys) end
+		if keys then r, g, b = ColorOf(slot, keys, InsideOnly(slot)) end
 	else
 		local id = STYLE_ID[look]
 		local def = id and ns.RANGE_LOOK_STYLE[id]
@@ -1142,20 +1149,25 @@ function ns.CreateRangePage(kit)
 			end
 			return false
 		end
+		-- (inside: true, false, or nil: the one its look is up in.)
 		local function RowDots(inside)
+			local function Inside()
+				if inside == nil then return InsideOnly(picks[1]) end
+				return inside
+			end
 			return Dots(function()
 				local keys = #picks == 1 and ColorKeys(picks[1])
-				if keys then return ColorOf(picks[1], keys, inside) end
+				if keys then return ColorOf(picks[1], keys, Inside()) end
 			end, function(r, g, b)
 				local keys = #picks == 1 and ColorKeys(picks[1])
-				if keys then SetColor(picks[1], keys, inside, r, g, b) end
+				if keys then SetColor(picks[1], keys, Inside(), r, g, b) end
 			end, function()
-				local keys = not inside and #picks == 1 and ColorKeys(picks[1])
+				local keys = #picks == 1 and not Inside() and ColorKeys(picks[1])
 				return keys and keys.tint ~= nil or false
 			end)
 		end
 		local function Colored() return InPlace() and view ~= "Self" and view ~= "Sound" and #picks == 1 and ColorKeys(picks[1]) ~= nil end
-		card:Line(L["Color"], { at = true, when = function() return Colored() and not Both() end, button = RowDots(false) })
+		card:Line(L["Color"], { at = true, when = function() return Colored() and not Both() end, button = RowDots() })
 		card:Line(L["Out of range color"], { at = true, when = function() return Colored() and Both() end, button = RowDots(false) })
 		card:Line(L["In range color"], { at = true, when = function() return Colored() and Both() and ColorKeys(picks[1]).inR ~= nil end,
 			button = RowDots(true) })
