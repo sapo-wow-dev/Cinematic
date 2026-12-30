@@ -31,13 +31,20 @@ SETS = dict(
         Gem5=(16.16, 21.44, (16, 32)),
         BoltRight0=(25.17, 17.09, (32, 16)), BoltRight1=(26.11, 18.96, (32, 32)), BoltRight2=(27.35, 28.59, (32, 32)),
         BoltRight3=(25.17, 21.13, (32, 32)), BoltLeft3=(18.65, 24.86, (32, 32)), BoltLeft4=(27.35, 18.65, (32, 32))),
+    Druid=dict(
+        Frame=(232.77, 129.75, (256, 128)), Target=(210.43, 81.6, (256, 128)),
+        Little=(136, 60, (128, 64), (.129, .703, .062, .14)),
+        MapRing=(227.1, 228.4, (256, 256)), MapSquare=(230.6, 232.1, (256, 256)),
+        ZonePanel=(185.8, 36.3, (256, 64)), CastBar=(246.1, 52.1, (256, 64)), BarEnd=(149.1, 97.3, (128, 128)),
+        Leaf=(25.48, 50.66, (256, 256)), VineLeft=(24.24, 41.64, (32, 64)), VineRight=(24.86, 28.49, (32, 32)),
+        Moon=(35.43, 36.05, (32, 32)), Gem=(24.55, 23, (32, 32))),
     # (No class's: they go with whichever is on. The face: the dragon's head.)
     Creature=dict(
         Normal=(228.54, 105.57, (256, 128)), Little=(136, 60, (128, 64)),
         **{rank: (228.54, 105.57, (256, 128), (.585, .16, .085, .17)) for rank in ('Rare', 'RareElite', 'Elite')}))
-SHEETS = ('RockLeft', 'RockRight', 'LavaLeft', 'LavaRight')
+SHEETS = ('RockLeft', 'RockRight', 'LavaLeft', 'LavaRight', 'Leaf')
 SOFT = ('Lava',)            # (laid over the art, ending softly in it: its edge isn't made hard)
-GLOWS = ('Gem', 'Bolt')     # (light added over the art: only coarser)
+GLOWS = ('Gem', 'Bolt', 'Moon')     # (light added over the art: only coarser)
 FROM = dict(Target='TargetSmall', Normal='NormalSmall', Rare='RareSmall', RareElite='RareEliteSmall', Elite='EliteSmall')
 
 

@@ -1603,8 +1603,8 @@ do
 		if tga then tga:close() end
 		return tga ~= nil
 	end
-	local function Coarse(want, words)
-		local own, wrong = ns.ThemesTwoShaman.State(), {}
+	local function Coarse(want, words, key, look)
+		local own, wrong = (look or ns.ThemesTwoShaman).State(), {}
 		local function Is(name, file)
 			if type(file) ~= "string" or (file:find("SD$") ~= nil) ~= want or not There(file) then wrong[#wrong + 1] = name .. "=" .. tostring(file) end
 		end
@@ -1618,7 +1618,7 @@ do
 		Is("pet", ART_ .. tostring(Targets.State("pet").picture))
 		Is("party", ART_ .. tostring(Targets.State(member).picture))
 		if want then for _, flame in ipairs(own.flames) do Is(flame.file, ART_ .. flame.file .. "SD") end end
-		for _, part in ipairs({ "MapRing", "MapSquare", "ZonePanel", "CastBar", "BarEnd" }) do Is(part, Kit.Art(Kit.LOOKS.shaman, part)) end
+		for _, part in ipairs({ "MapRing", "MapSquare", "ZonePanel", "CastBar", "BarEnd" }) do Is(part, Kit.Art(Kit.LOOKS[key or "shaman"], part)) end
 		Check(#wrong == 0 and #own.flames > 0, words .. " (" .. table.concat(wrong, ", ") .. ")")
 		Check(not Kit.Art(Kit.LOOKS.mage, "BarEnd"):find("SD$"), words .. ": a class with none stays HD")
 	end
@@ -1632,6 +1632,13 @@ do
 	ns.ApplyClassSet()
 	Coarse(true, "Theme Look, SD")
 	db.styleClassTheme = "druid"
+	ns.ApplyClassSet()
+	Coarse(true, "Theme Look, SD, the Druid", "druid", ns.ThemesTwoDruid)
+	db.styleClassLook = "HD"
+	ns.ApplyClassSet()
+	Coarse(false, "Theme Look, HD, the Druid", "druid", ns.ThemesTwoDruid)
+	db.styleClassLook = "SD"
+	db.styleClassTheme = "mage"
 	ns.ApplyClassSet()
 	Targets.Pretend("elite", "foe")
 	Check(not ns.ClassSD() and not Targets.State("target").picture:find("SD$"), "Theme Look on SD, a class with none: the creatures stay HD beside it")

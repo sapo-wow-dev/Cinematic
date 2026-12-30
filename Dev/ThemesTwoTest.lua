@@ -629,7 +629,7 @@ end
 
 -- The ends of bar 1 that are statues with no plank (the user, 2026-12-29: the plank's cut end was abrupt): over the bar's border, under the
 -- buttons and the page arrows, the arrows on a plain part of the art, no window at either end.
-local STATUES = { "shaman", "demonhunter" }
+local STATUES = { "shaman", "druid", "demonhunter" }
 local function BarEnd(r)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
@@ -915,7 +915,7 @@ local function SquareMap(r)
 	local letter, icon = mail.MailFrame:IsShown(), mail.MailFrame.MailIcon:IsShown()
 	mail.MailFrame:Show() -- (as with mail waiting; back at the end)
 	mail.MailFrame.MailIcon:Show()
-	for _, key in ipairs(r:Proven("q4bb4 (2026-12-29): all 13 square frames sit on the map's edge") and { "shaman" } or KITS) do
+	for _, key in ipairs(r:Proven("q4bb4 (2026-12-29): all 13 square frames sit on the map's edge") and { "druid" } or KITS) do -- (the thinner ones: the Shaman's q59b5, then the Druid's)
 		local began = debugprofilestop()
 		Wear(key)
 		slow = math.max(slow, debugprofilestop() - began)
@@ -1621,20 +1621,21 @@ local function Sets(r)
 	r:Shot("the whole screen, The game's")
 end
 
--- Theme Look on the Class page, by its own buttons: the Shaman's whole set in HD, in SD, in Auto, on your screen and in the page's picture.
-local function ThemeLook(r)
+-- Theme Look on the Class page, by its own buttons: a class's whole set in HD, in SD, in Auto, on your screen and in the page's picture.
+-- (key, title: the class's, as its files are named; own: its frame's look; close: a shot of each part of its own too.)
+local function ThemeLook(r, key, title, own, close)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	local P, Set, Targets, Kit, Panel = ns.stylePage, ns.ClassSet, ns.ThemesTwoTargets, ns.ThemesTwoKit, _G.SettingsPanel
 	r:Keep("snapshot", ns.StyleSnapshot())
 	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
 	for key, value in pairs(Set.DEFAULTS) do r:Set(key, value) end
 	for _, key in ipairs({ "ufStyle", "abStyle", "minimapStyle", "plateCastOn_PLAYER" }) do if ns.DEFAULTS[key] ~= nil then r:Set(key, false) end end
-	r:Set("styleClassTheme", "shaman")
+	r:Set("styleClassTheme", key)
 	CinematicDB.devThemesTwo = {}
 	ns.ApplyStyleTheme("game", true)
 	local function You() return UnitIsUnit("target", "player") end
 	if not You() then r:WaitFor("Target yourself", { check = You, buttons = { { kind = "targetself" } } }) end
-	Targets.Pretend("SHAMAN")
+	Targets.Pretend(key:upper())
 	pcall(ns.OpenOptions, "Style General")
 	r:Sleep(1)
 	if not (P.root and P.root:IsVisible()) then return r:Fail("the Style page didn't open") end
@@ -1659,7 +1660,7 @@ local function ThemeLook(r)
 		local clicked = debugprofilestop() - began
 		r:Sleep(0.4)
 		local want = look == "SD" or look == "auto" and auto
-		local you, target = ns.ThemesTwoShaman.State(), Targets.State("target")
+		local you, target = own.State(), Targets.State("target")
 		local _, parts, apart = Kit.State()
 		local said = {}
 		for name, region in pairs({ map = parts.ring, zone = parts.zone, cast = parts.cast, ends = parts.ends and parts.ends.left }) do
@@ -1668,8 +1669,16 @@ local function ThemeLook(r)
 		end
 		seen[look] = said
 		r:Verdict(Set.Get("styleClassLook") == look and button.on, look .. ": picked by its button")
-		r:Verdict(you and target and (you.picture == "ShamanFrameSD") == want and (target.picture == "ShamanTargetSD") == want,
+		r:Verdict(you and target and (you.picture == title .. "FrameSD") == want and (target.picture == title .. "TargetSD") == want
+			and you.picture:find("^" .. title) and target.picture:find("^" .. title) and you.art:GetTexture() and target.art:GetTexture() and true or false,
 			("%s: your frame %s, your target's %s"):format(look, tostring(you and you.picture), tostring(target and target.picture)))
+		local gone = {}
+		local function There(file) return (_G.GetFileIDFromPath(ns.TEXTURES .. file) or 0) ~= 0 end -- (a texture reads as set with no file there: rule forever.texture.missing-file-tell)
+		for _, flame in ipairs(you and you.flames or {}) do if not There(flame.file .. (want and "SD" or "")) then gone[#gone + 1] = tostring(flame.file) end end
+		for _, part in ipairs({ "Frame", "Target", "Little", "MapRing", "MapSquare", "ZonePanel", "CastBar", "BarEnd" }) do
+			if want and not There(title .. part .. "SD") then gone[#gone + 1] = part end
+		end
+		r:Verdict(#gone == 0, look .. ": each moving piece has its picture " .. table.concat(gone, ", "))
 		r:Log(("%s: the click %.1f ms"):format(look, clicked))
 		if i < 3 then
 			r:Shot("the Class page, " .. look, { behind = Panel })
@@ -1681,17 +1690,22 @@ local function ThemeLook(r)
 			bar:Show()
 			r:Sleep(0.4)
 			r:Shot("the whole screen, " .. look)
+			if close then
+				r:Shot("your frame, " .. look, { behind = _G.PlayerFrame, pad = 60 })
+				r:Shot("your target, " .. look, { behind = _G.TargetFrame, pad = 60 })
+				r:Shot("the minimap, " .. look, { behind = _G.MinimapCluster, pad = 30 })
+			end
 			bar:Hide()
 			local wrong = {}
-			for _, rank in ipairs({ "rare", "rareelite", "elite" }) do
+			for _, rank in ipairs(close and {} or { "rare", "rareelite", "elite" }) do -- (the dragons are no class's: seen with the Shaman, q59b5)
 				Targets.Pretend(rank, "foe")
 				r:Sleep(0.1)
 				local f = Targets.State("target")
 				if not (f and f:IsVisible() and f.art:GetTexture() and f.look.key == rank and (f.picture:find("SD$") ~= nil) == want) then wrong[#wrong + 1] = rank .. "=" .. tostring(f and f.picture) end
 				r:Shot(("%s, %s"):format(rank, look), { behind = _G.TargetFrame, pad = 60 })
 			end
-			Targets.Pretend("SHAMAN")
-			r:Verdict(#wrong == 0, look .. ": the dragons on your target " .. table.concat(wrong, ", "))
+			Targets.Pretend(key:upper())
+			if not close then r:Verdict(#wrong == 0, look .. ": the dragons on your target " .. table.concat(wrong, ", ")) end
 			pcall(ns.OpenOptions, "Style General")
 			r:Sleep(0.6)
 			if P.view ~= "class" then P.Go("class") end
@@ -1702,7 +1716,7 @@ local function ThemeLook(r)
 	for name, file in pairs(seen.HD) do if file == seen.SD[name] then same[#same + 1] = name end end
 	r:Verdict(#same == 0 and seen.HD.map and seen.HD.ends and true or false, "map ring, zone, cast bar and bar ends: another picture in SD " .. table.concat(same, ", "))
 	P.sets.tiles[1]:GetScript("OnLeave")(P.sets.tiles[1])
-	r:Verdict(main:IsShown() and Set.HasSD("shaman") and not Set.HasSD("mage"), "only the Shaman has SD pictures yet")
+	r:Verdict(main:IsShown() and Set.HasSD(key) and not Set.HasSD("mage"), "it has SD pictures, the Mage none yet")
 	ns.TestKit.CloseSettings()
 	Targets.Pretend(nil)
 end
@@ -2198,7 +2212,8 @@ ns.TestKit.Define({
 		{ key = "monkmoves", gameOnly = "the stand-in plays no animations", title = "the Monk's mist, feathers and tassels", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "monk", ns.ThemesTwoMonk, { 4.4, 6.5 }) end },
 		{ key = "demonhuntermoves", gameOnly = "the stand-in plays no animations", title = "the Demon Hunter's fire and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "demonhunter", ns.ThemesTwoDemonHunter, { 2.1, 2.9 }) end },
 		{ key = "sets", gameOnly = "needs the game's own frames and its settings window", title = "the Style page's Class and Basic sets", run = Sets },
-		{ key = "themelook", proven = "qe627, q59b5 (2026-12-29): the whole set and the dragons in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Shaman in HD, SD and Auto", run = ThemeLook },
+		{ key = "themelook", proven = "qe627, q59b5 (2026-12-29): the whole set and the dragons in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Shaman in HD, SD and Auto", run = function(r) return ThemeLook(r, "shaman", "Shaman", ns.ThemesTwoShaman) end },
+		{ key = "druidlook", proven = "qbd5a (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Druid in HD, SD and Auto", run = function(r) return ThemeLook(r, "druid", "Druid", ns.ThemesTwoDruid, true) end },
 		{ key = "warrior", title = "Warrior on your player frame", proven = "qb5f2 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "warrior", ns.ThemesTwoWarrior)
 			AtTheTop(r, ns.ThemesTwoWarrior)

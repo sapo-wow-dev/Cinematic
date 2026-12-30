@@ -186,6 +186,19 @@ ignore:
   - Textures/ShamanRockRightSD.tga
   - Textures/ShamanTargetSD.tga
   - Textures/ShamanZonePanelSD.tga
+  - Textures/DruidBarEndSD.tga
+  - Textures/DruidCastBarSD.tga
+  - Textures/DruidFrameSD.tga
+  - Textures/DruidGemSD.tga
+  - Textures/DruidLeafSD.tga
+  - Textures/DruidLittleSD.tga
+  - Textures/DruidMapRingSD.tga
+  - Textures/DruidMapSquareSD.tga
+  - Textures/DruidMoonSD.tga
+  - Textures/DruidTargetSD.tga
+  - Textures/DruidVineLeftSD.tga
+  - Textures/DruidVineRightSD.tga
+  - Textures/DruidZonePanelSD.tga
   - Textures/WarlockBarEnd.tga
   - Textures/WarlockCastBar.tga
   - Textures/WarlockMapRing.tga

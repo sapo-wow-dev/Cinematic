@@ -484,8 +484,8 @@ local WARLOCK = {
 -- (Its leaf stands 24 points over the game's frame's top; its name starts right of the vine.)
 local DRUID = {
 	aim = { art = { 8.94, 8.22, 210.43, 81.60 }, health = { 24.88, 35.29, 118.66, 18.24 }, power = { 24.69, 55.64, 119.62, 9.79 }, name = { 85.6, 109, 26.9 }, faceAt = { 178.0, 49.0 }, face = 27.68, level = { 203.2, 73.9 } },
-	key = "druid", art = { -5.87, -17.12, 232.77, 129.75 }, holes = "DruidHoles",
-	pictures = { { 600, "DruidFrame", "" }, { 300, "DruidFrameSmall", "Small" }, { 0, "DruidFrameTiny", "Tiny" } },
+	key = "druid", art = { -5.87, -17.12, 232.77, 129.75 }, holes = "DruidHoles", sd = "DruidFrameSD",
+	pictures = { { 512, "DruidFrame", "" }, { 256, "DruidFrameSmall", "Small" }, { 0, "DruidFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 89.69, 33.69, 120.43, 19.58 }, power = { 89.69, 55.13, 120.43, 9.79 },
 	name = { 149.0, 25.7, 86.0 }, level = { 28.9, 73.6 }, tile = { scale = 0.75, x = 6.2, y = -25.8 },
 }

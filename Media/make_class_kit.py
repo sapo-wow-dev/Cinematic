@@ -209,6 +209,37 @@ def harder(pic, px, plate):
     return np.dstack([np.clip(c, 0, 1), al])
 
 
+def livelier(pic, box, px, plate):
+    """The Druid's finished target frame painted over to match its player frame (the user, 2026-12-29: "Repaint 3"): harder light and shadow and a dark
+    outline, each thing in its own color, fresher green, a brighter gem. pic, px, plate: as harder's; box: round what's drawn."""
+    # The white paper left in the gaps between the vines and the ring: out, its rim in the color beside it. (Not the pale rope at the ring's foot.)
+    q, (v, u) = pic[..., :3], np.mgrid[:pic.shape[0], :pic.shape[1]]
+    x, y = (u - box[0]) / (box[2] - box[0]), (v - box[1]) / (box[3] - box[1])
+    pale = lambda least, most: (q.min(2) > least) & (q.max(2) - q.min(2) < most)
+    paper = (x > .653) & ~((x > .767) & (x < .86) & (y > .783)) & pale(.5, .17) & (pic[..., 3] > .05)
+    lab, n = nd.label(nd.binary_dilation(paper, iterations=2))
+    gap = (nd.sum(paper, lab, range(n + 1)) >= 5)[lab] & (lab > 0) & pale(.3, .22)
+    at = nd.distance_transform_edt(nd.binary_dilation(gap, iterations=2), return_distances=False, return_indices=True)
+    al = (pic[..., 3] * (1 - np.clip(nd.gaussian_filter(gap.astype(np.float32), .7) * 1.5, 0, 1))).astype(np.float32)
+    o, grays = q[at[0], at[1]], np.array([.3, .59, .11], np.float32)
+
+    def rough(n, s):
+        return nd.gaussian_filter(n.astype(np.float32), s)[..., None]
+
+    def near(n):
+        return rough(n[..., 0] * al, 3 * px) / np.maximum(rough(al, 3 * px), .05)
+    y0 = (o @ grays)[..., None]
+    c = match((o * al[..., None]).astype(np.float32), al, px, .55, .45, .30) / np.maximum(al, .02)[..., None]
+    light = (c @ grays)[..., None] * .6 + y0 * .4
+    c = np.clip(o * np.minimum(light / np.maximum(y0, .03), 2.4), 0, 1) * .7 + c * .3
+    c = np.clip(c * np.clip(near(y0) / np.maximum(near((c @ grays)[..., None]), .02), 1, 1.8) * 1.03, 0, 1)      # (as bright as it was)
+    green = rough(np.clip((o[..., 1] - o[..., 0] * .98) * 14, 0, 1) * (o[..., 1] > o[..., 2] * 1.25), .35 * px)
+    gem = rough(np.clip((o[..., 2] - o[..., 1] - .12) * 8, 0, 1), .3 * px)
+    for m, more in ((green, (1.08, 1.12, .96)), (gem, (1.18, 1.05, 1.18))):
+        c = c * (1 - m) + np.clip(c * np.array(more), 0, 1) * m
+    return np.where(plate[..., None], np.dstack([o, al]), np.dstack([np.clip(c, 0, 1), al]))
+
+
 def target(key, a, title):
     import make_class_art as A
     pic = straight(a)
@@ -231,8 +262,11 @@ def target(key, a, title):
     wide = (nd.distance_transform_edt(~(hole['health'] | hole['power'] | hole['face'])) < 4).astype(np.float32)
     if key == 'shaman':
         pic = harder(pic, (box[2] - box[0]) / 270, np.hypot(u - PAD - 1025, v + 45 - 406) < 54)
-    A.tga(pic, (512, 256), title + 'TargetSmall', box, 0 if key == 'shaman' else 40)      # (the Shaman's is hard enough as it is)
-    A.tga(pic, (256, 128), title + 'TargetTiny', box, 30 if key == 'shaman' else 70)
+    if key == 'druid':
+        pic = livelier(pic, box, (box[2] - box[0]) / 252.5, np.hypot(u - PAD - 1025, v + 45 - 406) < 50)
+    hard = key in ('shaman', 'druid')      # (painted over: hard enough as they are)
+    A.tga(pic, (512, 256), title + 'TargetSmall', box, 0 if hard else 40)
+    A.tga(pic, (256, 128), title + 'TargetTiny', box, 30 if hard else 70)
     A.tga(np.dstack([wide] * 4), (512, 256), title + 'TargetHoles', box)
 
     def X(x):
@@ -267,7 +301,8 @@ CORNER = dict(warrior={325: 315, 215: 225})
 # A ring drawn thinner (the user, 2026-12-29: "make the minimap art thinner", 25 points beside the game's 10): how thick, in points; where its plain
 # ring begins and ends as painted; its ornaments (degrees from the top, clockwise: middle, half as wide): they get smaller by as much both ways, so a
 # round one stays round, and the plain stone between them is drawn out. The new ring begins at INNER, over the map's edge.
-THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 10), (38, 7), (206, 5)]))
+THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 10), (38, 7), (206, 5)]),
+            druid=(14, 96.4, 116.8, [(180, 8.5), (45, 10.5), (224.5, 10.5), (125, 24), (261.5, 16), (341.5, 17.5)]))     # (its gem, ropes, vines)
 INNER = 96.5
 
 
@@ -326,7 +361,7 @@ def square(key, a, cx, cy):
 # The bar's end as a statue of its own, no plank (Media/kit/<class>-end.jpg, on its own layout: the bar's left edge at 1354, its bottom at 1211, 9.9 pixels
 # a point; two blue blocks stand for the buttons). CLAWS: from where to the right it is drawn narrower, and how much, so its claws end on the bar's border.
 # No window for the page arrows: they lie on the dark leather, as on the game's griffin, and the right end is the same picture mirrored (the user, 2026-12-29).
-EDGE, FOOT, STEP, CLAWS = 1354, 1211, 7.6 * W / 1536, dict(demonhunter=(1312, .69), shaman=(1900, 1))
+EDGE, FOOT, STEP, CLAWS = 1354, 1211, 7.6 * W / 1536, dict(demonhunter=(1312, .69), shaman=(1900, 1), druid=(1651, .38))
 # AT: an older end with only its plank painted over, on a sheet of its own: the bar's edge (a little right of the sheet's: the plain part
 # under the arrows), the bar's foot, pixels a point.
 AT = dict(shaman=(EDGE, FOOT, STEP / .85), druid=(1692, 1171.9, 8 * W / 1536))     # (the step: 5.6 as painted, drawn at 70%, so its gem and antler are about as small as the frame's)
