@@ -43,9 +43,8 @@ Status: 2026-12-29, mock and plan only. Nothing built. The user's own words are 
 
 ## Before it can ship
 **Marked for release (the user, 2026-12-29: "mark this for release"): all 13 classes, once the Priest is committed.** In this order:
-1. The Priest committed; then `python Media/pack_textures.py <Class>...`, last, after anything that draws a picture. The other 12 packed 2026-12-29:
-   181 MB to 30 MB on disk, 33.5 to 13 MB zipped: colors in steps of 4, the 1024 pictures out (the user: "Do both steps"). The Priest's `pictures` line
-   in `Dev/ThemesTwoWarrior.lua` and its `.pkgmeta` lines lose the largest size then too.
+1. The Priest committed; then `python Media/pack_textures.py <Class>...`, last, after anything that draws a picture. All 13 packed 2026-12-29:
+   31 MB on disk, 14 MB zipped: colors in steps of 4, the largest pictures out (the user: "Do both steps"). Pack a class again after redrawing it.
 2. The code out of `Dev/` into `Style/`, both .toc files, the art and code off the `.pkgmeta` ignore list.
 3. The choice out of `CinematicDB.devThemesTwo` into the settings, with a migration: nobody's look changes, no one is put on Class. `Tools/upgrade-check.py`.
 4. Menu Lab on both clients, long languages; one game run on Forever and one on Retail, with a fight, a pet and a party.

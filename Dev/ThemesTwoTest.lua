@@ -740,7 +740,7 @@ end
 -- a real cast, half faded, in CineMode, the zone's bar under the map, None. Every part logged by its place.
 local KITS = { "paladin", "priest", "demonhunter", "evoker", "shaman", "warlock", "hunter", "deathknight", "druid", "rogue", "monk", "mage", "warrior" }
 -- The pictures made small to ship (Media/pack_textures.py): every class's frame, target and moving pieces load, at both sizes left. Target yourself, then nothing to do.
-local function Packed(r)
+local function Packed(r, only)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
 	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
@@ -755,7 +755,7 @@ local function Packed(r)
 	end
 	local function There(file) return (_G.GetFileIDFromPath(ns.TEXTURES .. file) or 0) ~= 0 end
 	for _, key in ipairs(KITS) do
-		if key ~= "priest" then -- (still being made)
+		if key == only or not only and key ~= "priest" then -- (the Priest was made after the others: a step of its own)
 			local title = Kit.File(Kit.LOOKS[key]):match("(%a+)$")
 			local own = ns["ThemesTwo" .. title]
 			ns.ThemesTwoTargets.Pretend(key:upper())
@@ -2351,6 +2351,7 @@ ns.TestKit.Define({
 		{ key = "iconsself", proven = "q8cff (2026-12-29): the class icon at once and back, on yours, the stand-in in your look and the plain one, and the page", gameOnly = "the tryout has no portrait options, no class icons and no click (played whole in Tools/offline/themestwo.lua)", title = "the game's portrait options, and selecting yourself with Keep the shoulder", run = IconsAndSelf },
 		{ key = "barrow", proven = "qc8e7 (2026-12-29): round bar 3 beside bar 1, CineMode on and off", gameOnly = "needs the game's own bars", title = "the ends of bar 1 round a row of bars", run = BarRow },
 		{ key = "packed", proven = "q415a (2026-12-29, 1920x1200): all 12 load at both sizes and look as before", gameOnly = "whether the game loads the packed pictures", title = "the packed pictures, 12 classes", run = Packed },
+		{ key = "packedpriest", proven = "q81cc (2026-12-29, 1920x1200): loads at both sizes and looks as before", gameOnly = "whether the game loads the packed pictures", title = "the packed pictures, the Priest", run = function(r) Packed(r, "priest") end },
 		{ key = "castground", gameOnly = "needs the game's own cast bar", title = "the cast bar's empty part, all 13", run = CastGround },
 		{ key = "hunterend", proven = "q0815 (2026-12-29, 1920x1200): both ends whole and clean in HD and SD, the arrows on the leather", gameOnly = "needs the game's own bar 1", title = "the Hunter's bar ends at full size, HD and SD", run = function(r) return BarEnd(r, "hunter") end },
 		{ key = "deathknightend", proven = "q1138 (2026-12-29, 1920x1200): both ends whole and clean in HD and SD, the arrows on the dark stone", gameOnly = "needs the game's own bar 1", title = "the Death Knight's taller bar ends, HD and SD", run = function(r) return BarEnd(r, "deathknight") end },

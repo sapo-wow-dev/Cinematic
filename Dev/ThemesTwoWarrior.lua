@@ -573,7 +573,7 @@ local ROGUE = {
 local PRIEST = {
 	aim = { art = { 14.51, 5.92, 211.78, 81.60 }, health = { 22.38, 33.95, 124.61, 19.58 }, power = { 22.38, 55.45, 124.61, 9.79 }, name = { 88, 116, 27.4 }, faceAt = { 178.5, 49.5 }, face = 28.54, level = { 203.2, 73.9 } },
 	key = "priest", art = { -5.56, -23.03, 226.24, 141.4 }, holes = "PriestHoles", sd = "PriestFrameSD",
-	pictures = { { 512, "PriestFrame", "" }, { 256, "PriestFrameSmall", "Small" }, { 0, "PriestFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
+	pictures = { { 256, "PriestFrameSmall", "Small" }, { 0, "PriestFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 89.54, 33.53, 121.67, 20.04 }, power = { 89.54, 54.98, 121.05, 10.1 },
 	name = { 144.2, 25.7, 91.3 }, level = { 28.9, 73.6 }, tile = { scale = 0.75, x = 4.6, y = -23.5 },
 }
