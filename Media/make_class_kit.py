@@ -485,6 +485,7 @@ THIN['deathknight'] = (14, 96.3, 119.2, [(180, 7.5), (133.5, 8), (313.5, 8)] + [
 THIN['rogue'] = (14, 96.5, 117.4, [(42, 15.5), (140, 27), (180, 8.5), (225, 16.5), (273, 25.5)])      # (its four straps with the poison on them, its gem)
 THIN['monk'] = (14, 94.1, 118.2, [(180, 8.5)] + [(at, 9.5) for at in (45, 135, 225.5, 314.5)])      # (its gem, its four jade blocks)
 THIN['warlock'] = (14, 96.6, 117.4, [(180, 15), (43.5, 7.5), (86, 10.5), (220, 10.5), (317, 10.5)])      # (its gem, its clamp, its three cracks)
+THIN['priest'] = (14, 96.8, 116.7, [(180, 7), (95, 29.5), (265, 29.5)])      # (its gem, its two bands of feathers)
 INNER = 96.5
 
 
@@ -645,6 +646,8 @@ def statue(key, title):
     # A soft shadow round it, a little down and to the right: it stands in front of the bar.
     dark = np.roll(nd.gaussian_filter(al, 16), (8, 8), (0, 1)) * .6
     dark[:8] = 0        # (the foot's, come round to the top)
+    if key == 'priest':         # (its banner's shadow ends before the buttons)
+        dark *= np.clip((edge + 8.6 * step - np.arange(W)) / (1.5 * step), 0, 1)
     out = np.dstack([c, al + dark * (1 - al)])
     b = tight(out)
     if key == 'warlock':        # (75 points wide: out of 256 it would be grainy, as the Paladin's was)
@@ -656,6 +659,8 @@ def statue(key, title):
     # (The Hunter's, 95 points wide: out of 256 its feathers came out jagged, as the Paladin's did.)
     A.tga(straight(out), (128, 128) if key == 'hunter' else (256, 256), title + 'BarEnd', b, 40)
     if key == 'deathknight':    # (78 points wide)
+        A.tga(straight(out), (128, 128), title + 'BarEnd', b, 40)
+    if key == 'priest':         # (95 points wide)
         A.tga(straight(out), (128, 128), title + 'BarEnd', b, 40)
     if key == 'rogue':          # (92 points wide: out of 256 its bottle was grainy in the game, qb8b4)
         A.tga(straight(out), (128, 128), title + 'BarEnd', b, 40)
@@ -709,6 +714,8 @@ def make(key):
     y, x = np.where((a[..., 3] < .5) & (nd.label(a[..., 3] < .5)[0] == nd.label(a[..., 3] < .5)[0][int(mid - cy), int(560 - cx)]))
     bar = tuple(round(float(n) * CAST, 1) for n in (x.min() + cx - 560, x.max() + 1 + cx - 560, y.min() + cy - mid, y.max() + 1 + cy - mid))
 
+    if key == 'priest':
+        __import__('make_priest_art').repaint()
     if key in CLAWS or os.path.exists(os.path.join(HERE, 'kit', key + '-end.png')):
         row.append(statue(key, title))
         out.append('\t%s = { %s },' % (key, ', '.join(row)))

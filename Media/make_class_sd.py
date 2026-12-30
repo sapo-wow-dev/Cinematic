@@ -85,6 +85,13 @@ SETS = dict(
         MapRing=(224, 227.8, (256, 256)), MapSquare=(225.9, 229.6, (256, 256)),
         ZonePanel=(184.7, 32.1, (256, 64)), CastBar=(229.8, 52.7, (256, 64)), BarEnd=(84.1, 113.3, (128, 128)),
         FrostLeft=(12.43, 24.86, (128, 128)), FrostRight=(12.43, 24.86, (128, 128))),       # (its mist and flakes are coarse as they are)
+    Priest=dict(
+        Frame=(226.24, 141.4, (256, 128), (.263, .22, .08, .15)), Target=(211.78, 81.6, (256, 128)),
+        Little=(136, 60, (128, 64), (.129, .703, .062, .14)),
+        MapRing=(224, 224.6, (256, 256)), MapSquare=(226.2, 226.5, (256, 256)),
+        ZonePanel=(182.8, 27.1, (256, 64)), CastBar=(234.4, 42.9, (256, 64)), BarEnd=(97.6, 121.2, (128, 128)),
+        TasselLeft=(15.54, 42.89, (16, 64)), TasselRight=(18.02, 57.8, (32, 64)),
+        Glow=(48.48, 28.59, (64, 32)), Mote=(11.19, 11.19, (16, 16))),
     Monk=dict(
         Frame=(233.55, 110.48, (256, 128), (.261, .253, .08, .15)), Target=(223.13, 80.49, (256, 128)),
         Little=(136, 60, (128, 64), (.129, .703, .062, .14)),
@@ -143,6 +150,7 @@ SOFT = dict(
 )
 GLOWS = dict(
     Monk=('Mist',),
+    Priest=('Glow', 'Mote'),
     Mage=('Rune', 'Glow', 'Spark'),      # (the runes' slices fade into each other: made harder, their seams show)
     Hunter=('Eyes',),
     Evoker=('Gem', 'Ember', 'Mouth'),

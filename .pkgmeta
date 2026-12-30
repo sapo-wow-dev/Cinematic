@@ -228,6 +228,18 @@ ignore:
   - Textures/HunterMapSquareSD.tga
   - Textures/HunterTargetSD.tga
   - Textures/HunterZonePanelSD.tga
+  - Textures/PriestBarEndSD.tga
+  - Textures/PriestCastBarSD.tga
+  - Textures/PriestFrameSD.tga
+  - Textures/PriestGlowSD.tga
+  - Textures/PriestLittleSD.tga
+  - Textures/PriestMapRingSD.tga
+  - Textures/PriestMapSquareSD.tga
+  - Textures/PriestMoteSD.tga
+  - Textures/PriestTasselLeftSD.tga
+  - Textures/PriestTasselRightSD.tga
+  - Textures/PriestTargetSD.tga
+  - Textures/PriestZonePanelSD.tga
   - Textures/MageBarEndSD.tga
   - Textures/MageCastBarSD.tga
   - Textures/MageCrystalBelowSD.tga

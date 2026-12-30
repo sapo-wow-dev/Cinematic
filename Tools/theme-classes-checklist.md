@@ -19,7 +19,7 @@ Marks: **OK** you said yes · **?** not judged yet · **redo** you said no · **
 | Hunter | OK | OK: eyes and arrow, no fur | OK (repainted) | OK | OK (thin ring) | OK (fangs in the skull's color) | OK: new end at 100% (the user, 2026-12-29: "B: 100%"; it was 80%) | OK |
 | Rogue | OK (without the right knife) | OK | OK | OK | OK (thin ring) | OK | OK: a fan of three knives, all curving toward the bar, a green and a violet poison bottle before them | OK |
 | Warlock | OK | OK (taller eye fire; every 12 s a light runs up the cracks to the eyes) | OK (brighter violet, four green cracks, the great horn upright at the left end) | OK (the target's ring, slim, green eyes) | OK (thin ring, your frame's violet) | OK (your frame's violet) | OK (the tier 5 shoulder, 75 wide, violet, soft red tips) | OK |
-| Priest | liked | liked | ? | ? | ? | ? | waits for its Gemini picture | ? |
+| Priest | OK (without the winged staff) | OK | OK (your frame's silver and navy) | OK | OK (thin ring, same silver) | OK (same silver) | OK: a blindfolded head under one wing, a blue banner (Gemini) | OK |
 | Demon Hunter | OK (no blade at the bars' end, a longer name plate) | OK (no glint there) | OK | OK | OK (thin ring) | OK | OK as it is | OK |
 | Monk | OK | OK | OK | OK | OK (thin ring) | OK | OK: three bamboo stalks behind the jade wave, full size | ? |
 | Death Knight | OK | OK | OK (your frame's steel, shorter icicles) | OK | OK (thin ring, same steel) | OK (same steel) | OK: taller, the sword behind the shoulder, a chain down into the ice (3C) | OK |
@@ -52,7 +52,7 @@ Already done for all 13: small emblems at 70%, see-through empty bars, bar ends 
 | Hunter | done: target frame, cast bar, bar end, fur still | done | done | done (2026-12-29, qcb81) | done | done |
 | Rogue | done: 1's knife off, bar end | done | done | done (2026-12-29, qb8b4); the second bottle and the smaller HD file of the bar end since | done | |
 | Warlock | done: 2 to 7 | done | done | done (2026-12-29, q48b2) | done | done |
-| Priest | | to do | to do | | | |
+| Priest | done: 1's staff, 3, 5, 6, 7 | done | done | done (2026-12-29, q0596) | done | done |
 | Demon Hunter | done: your frame | done | done | done (2026-12-29, q46ba) | done | done |
 | Monk | done: bar end | done | done | done (2026-12-29, qdb01) | | |
 | Death Knight | done: 3, 5, 6, 7 | done | done | done (2026-12-29, q79b4; the taller bar end q1138) | done | done |
