@@ -33,6 +33,7 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | Q24 | The Mage as the Shaman: its name strip run on to the right (A), its runes deep purple till the light comes (the user, 2026-12-29: "B, deep purple"), its thin map ring round and square, its bar ends at 80%, its whole set in HD and SD by the buttons, every moving piece with its SD picture? | forever | YES, at 1920x1200 (the smallest HD files); the light over the runes is slight at that size; a 3440x1440 screen: open | q9a83 |
 | Q25 | The Monk as the Shaman: its thin map ring, its new bar ends at full size (three bamboo stalks behind the jade wave, the page arrows on the jade), its whole set in HD and SD by the buttons, its mist, feathers and tassels in SD too (the user, 2026-12-29: "Rest good, build")? | forever | YES, at 1920x1200, round and square; the bigger HD files a 3440x1440 screen takes: open | qdb01 |
 | Q26 | The Warrior as the Shaman: its sword a straight blade, its target frame from its own rails with the axe at the end, its thin map ring round and square, the cast bar's and zone's plates in its red, its whole set in HD and SD by the buttons, the fire with its SD picture (the user, 2026-12-29: "C2", "Yes, all three", "A, the axe")? | forever | YES, at 1920x1200 (it takes the smallest HD files there) | q03f1 |
+| QH2 | The Hunter's bar ends at 100% (the user, 2026-12-29: "lets scale up hunter bar art", "B: 100%"; they were at 80%), their file 128 not 256: whole and clean in HD and SD, the page arrows on the leather, both ends in place? | forever | YES, HD and SD, at 1920x1200; with two rows of buttons the arrow tips just clear the top row | q0815 |
 
 ## Runs
 | Run | Date | What | Result | Not covered |
@@ -52,6 +53,7 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | 13 | 2026-12-29 | themestwo paladinlook, forever (q6627, level 7 mage, 1920x1200) | 18 pass, 0 fail, errors +0, all 12 shots looked at: Q19; a click on HD, SD or Auto 6 to 9 ms | The smaller bar end file in game, the HD target file for 3440x1440, a real pet and party, a fight, Retail |
 | Evoker 1 | 2026-12-29 | themestwo evokermoves evokerlook, forever (qf958, level 7 mage, 1920x1200) | 23 pass, 0 fail, errors +0, all 16 shots looked at: Q22; a click on HD, SD or Auto 9 to 11 ms | The bigger HD files for 3440x1440, a real pet and party, a fight, Retail |
 | Hunter 1 | 2026-12-29 | themestwo hunterlook hunterwind, forever (qcb81, level 7 mage, 1920x1200) | 25 pass, 0 fail, errors +0, all 25 shots looked at: Q20; a click on HD, SD or Auto 6 to 8 ms | The bigger HD files of a 3440x1440 screen, a real pet and party, a fight, Retail |
+| Hunter 2 | 2026-12-29 | themestwo hunterend, forever (q0815, level 7 mage, 1920x1200) | 10 pass, 0 fail, errors +0, all 4 shots looked at: QH2. The queue called it stale only for the Warlock's step, added meanwhile | 3440x1440, Retail |
 
 ## Reevaluation before run 37
 - Broke: the first motion was judged in an enlarged preview: its rocks rose 10 pixels of the painting, under 2 on the screen, and the shoulders had no motion of their own. No run measured how far a piece goes on the screen.

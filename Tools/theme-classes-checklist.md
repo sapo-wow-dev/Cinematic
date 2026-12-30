@@ -16,7 +16,7 @@ Marks: **OK** you said yes · **?** not judged yet · **redo** you said no · **
 | **Warrior** | OK (the sword a straight blade) | OK | OK (your frame's own rails, the axe) | OK | OK (thin ring, your frame's red) | OK (your frame's red) | OK (80% size) | OK |
 | Mage | OK, with the longer name strip A | OK, runes deep purple till the light comes (B) | OK | OK | OK, thin ring | OK | OK at 80% | OK, with 5 and 7 in |
 | Paladin | OK | liked | OK (repainted) | ? | OK (thin ring) | ? | OK: old art at 55% | ? |
-| Hunter | OK | OK: eyes and arrow, no fur | OK (repainted) | OK | OK (thin ring) | OK (fangs in the skull's color) | OK: new end at 80% | OK |
+| Hunter | OK | OK: eyes and arrow, no fur | OK (repainted) | OK | OK (thin ring) | OK (fangs in the skull's color) | OK: new end at 100% (the user, 2026-12-29: "B: 100%"; it was 80%) | OK |
 | Rogue | liked | liked | ? | ? | ? | ? | pick: A or B at 75%, B suggested | ? |
 | Warlock | liked | liked | ? | ? | ? | ? | pick: ideas 1 to 11, 1 suggested | ? |
 | Priest | liked | liked | ? | ? | ? | ? | waits for its Gemini picture | ? |

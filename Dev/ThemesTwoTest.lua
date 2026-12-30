@@ -630,15 +630,21 @@ end
 -- The ends of bar 1 that are statues with no plank (the user, 2026-12-29: the plank's cut end was abrupt): over the bar's border, under the
 -- buttons and the page arrows, the arrows on a plain part of the art, no window at either end.
 local STATUES = { "shaman", "druid", "warrior", "mage", "deathknight", "monk", "demonhunter" }
-local function BarEnd(r)
+local function BarEnd(r, only)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
 	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
 	ns.ApplyStyleTheme("game", true)
 	local Kit, main, button, pages = ns.ThemesTwoKit, _G.MainActionBar, _G.ActionButton1, _G.MainActionBar.ActionBarPageNumber
-	local proven = r:Proven("the Demon Hunter's: q0d77")
-	for _, key in ipairs(STATUES) do
+	local proven, i = r:Proven("the Demon Hunter's: q0d77"), 1
+	for _, key in ipairs(only and { only, only } or STATUES) do
 		if key == "demonhunter" and proven then break end
+		local sd = only and i == 2
+		i = i + 1
+		if only then
+			r:Set("styleClassTheme", key)
+			r:Set("styleClassLook", sd and "SD" or "HD")
+		end
 		CinematicDB.devThemesTwo = { theme = key, tune = {} }
 		ns.ApplyThemesTwo()
 		r:Sleep(0.3)
@@ -660,8 +666,14 @@ local function BarEnd(r)
 			r:Verdict(mid and math.abs(mid + 14.4) < 2.5 and top and bottom and top - low < 42 and bottom - low > 11,
 				("%s: the page arrows lie on its plain part: middle %s from the bar (-14.4 wanted), up %s, down %s over its foot (8.7 to 44.5)"):format(key, Steps.Show(mid), Steps.Show(top and top - low), Steps.Show(bottom and bottom - low)))
 		end
-		if key == "demonhunter" then r:Shot(key .. ", its left end", { behind = { main, ends }, pad = 130 }) end
-		r:Shot(key .. ", over the world") -- (what it's about: the art against the ground, both ends)
+		if only then
+			local file = key:gsub("^%l", string.upper) .. "BarEnd" .. (sd and "SD" or "")
+			r:Verdict(ends.left:GetTexture() == _G.GetFileIDFromPath(ns.TEXTURES .. file) and ends.right:GetTexture() == ends.left:GetTexture(), file .. ": its picture, at both ends")
+			local wide, high = Steps.Num(ends.left:GetWidth()), Steps.Num(ends.left:GetHeight())
+			r:Verdict(wide and high and math.abs(wide - look.bar[1]) < 0.2 and math.abs(high - look.bar[2]) < 0.2, ("%s: %s by %s"):format(file, Steps.Show(wide), Steps.Show(high)))
+		end
+		if key == "demonhunter" or only then r:Shot(key .. ", its left end" .. (sd and ", SD" or ""), { behind = { main, ends }, pad = 130 }) end
+		r:Shot(key .. ", over the world" .. (sd and ", SD" or "")) -- (what it's about: the art against the ground, both ends)
 	end
 end
 
@@ -2250,6 +2262,7 @@ ns.TestKit.Define({
 		{ key = "healcoming", proven = "qa206 (2026-12-29): on you and your target, cut at the bar's end, gone when it lands", gameOnly = "needs a real heal", title = "the heal on its way, on your health bar", run = HealComing },
 		{ key = "iconsself", proven = "q8cff (2026-12-29): the class icon at once and back, on yours, the stand-in in your look and the plain one, and the page", gameOnly = "the tryout has no portrait options, no class icons and no click (played whole in Tools/offline/themestwo.lua)", title = "the game's portrait options, and selecting yourself with Keep the shoulder", run = IconsAndSelf },
 		{ key = "barrow", proven = "qc8e7 (2026-12-29): round bar 3 beside bar 1, CineMode on and off", gameOnly = "needs the game's own bars", title = "the ends of bar 1 round a row of bars", run = BarRow },
+		{ key = "hunterend", proven = "q0815 (2026-12-29, 1920x1200): both ends whole and clean in HD and SD, the arrows on the leather", gameOnly = "needs the game's own bar 1", title = "the Hunter's bar ends at full size, HD and SD", run = function(r) return BarEnd(r, "hunter") end },
 		{ key = "barend", gameOnly = "needs the game's own bar 1", title = "the new ends of bar 1", run = BarEnd },
 		{ key = "kits", proven = "qe7f0 (2026-12-29): all 13 drawn, a real cast, fades, None", gameOnly = "needs the game's own minimap, cast bar and bar 1", title = "the kits: minimap, zone, cast bar and bar ends, all 13, with their target frames", run = Kits },
 		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)
