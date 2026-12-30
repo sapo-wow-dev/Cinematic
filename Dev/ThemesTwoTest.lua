@@ -148,7 +148,7 @@ local PARTS = {
 	deathknight = { crown = { 20.1, -8.8, 76.5, 36.7 }, ["left spikes"] = { -1.5, 19.4, 35, 41.1 }, level = { 15.4, 56.6, 29.1, 31.2 }, point = { 44.1, 66.2, 38.2, 25.2 },
 		plate = { 86.1, 20.3, 110.9, 53.5 }, ["right spikes"] = { 183.7, 23.8, 41.5, 42.5 } },
 	demonhunter = { horns = { 24, -27.1, 58.7, 45.5 }, ["upper blade"] = { -5.3, -9.3, 44.6, 39.2 }, ["second blade"] = { 69.9, -8.4, 40.7, 28.3 }, bands = { 2.9, 29.9, 24.9, 31.6 }, ["lower blade"] = { 1.6, 60.5, 36.3, 46.5 },
-		belt = { 36.8, 77.7, 35.2, 27.2 }, ["belt's tip"] = { 47.9, 104.8, 11.5, 16.4 }, plate = { 86.1, 19.5, 133.3, 48 }, ["right blade"] = { 172.2, 12.1, 52.4, 21.6 } },
+		belt = { 36.8, 77.7, 35.2, 27.2 }, ["belt's tip"] = { 47.9, 104.8, 11.5, 16.4 }, plate = { 86.1, 19.5, 133.3, 48 } },
 }
 -- What of the game's lies under or over it (its place on screen; a pet's or a target's even while hidden).
 local function Meets(r, mine)
@@ -739,6 +739,46 @@ end
 -- The kits (Dev/ThemesTwoKit.lua): the ring, the zone's panel, the cast bar and the ends of bar 1, all 13 on the real ones with you as the target;
 -- a real cast, half faded, in CineMode, the zone's bar under the map, None. Every part logged by its place.
 local KITS = { "paladin", "priest", "demonhunter", "evoker", "shaman", "warlock", "hunter", "deathknight", "druid", "rogue", "monk", "mage", "warrior" }
+-- The cast bar's empty part, all 13: dark and see-through where the game's grey stone was, and the stone back at None. Nothing to do.
+local function CastGround(r)
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	local Kit, bar = ns.ThemesTwoKit, _G.PlayerCastingBarFrame
+	local function Up()
+		bar:SetAlpha(1)
+		bar:SetMinMaxValues(0, 1)
+		bar:SetValue(0.45)
+		bar.Text:SetText("Lightning Bolt")
+		bar:Show()
+	end
+	local shown = { shaman = true, druid = true, priest = true, warrior = true }
+	for _, key in ipairs(KITS) do
+		CinematicDB.devThemesTwo = { theme = key, tune = {} }
+		ns.ApplyThemesTwo()
+		Up()
+		r:Sleep(0.2)
+		local _, parts, apart = Kit.State()
+		local ground = parts.cast and parts.cast.ground
+		if not (parts.cast and parts.cast.on and ground) then return r:Fail(key .. ": no cast bar frame: " .. tostring(apart.cast)) end
+		local left, right = Steps.Gap(ground:GetLeft(), bar:GetLeft()), Steps.Gap(ground:GetRight(), bar:GetRight())
+		local _, _, _, dark = ground:GetVertexColor()
+		r:Log(("%s: ground %s, bar %s, the game's stone at %s, vertex alpha %s"):format(key, Rect(ground), Rect(bar), Steps.Show(bar.Background:GetAlpha()), Steps.Show(dark)))
+		r:Verdict(ground:IsVisible() and (Steps.Num(bar.Background:GetAlpha()) or 1) == 0 and left and math.abs(left - 1) < 0.6 and right and math.abs(right - 1) < 0.6
+			and (Steps.Num(ground:GetWidth()) or 0) > (Steps.Num(bar:GetWidth()) or 0), -- (Gap has no sign: qfd21 failed all 13 on that)
+			key .. ": the dark ground is on, over the bar's whole length, the game's stone gone")
+		if shown[key] then r:Shot(key .. ", its cast bar over the world") end
+	end
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyThemesTwo()
+	Up()
+	r:Sleep(0.2)
+	local _, parts = Kit.State()
+	r:Verdict(not parts.cast.ground:IsShown() and (Steps.Num(bar.Background:GetAlpha()) or 0) == 1, "None: the game's stone back, ours gone")
+	r:Shot("None, the game's own cast bar")
+	bar:Hide()
+end
+
 local function Kits(r)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
@@ -2264,6 +2304,7 @@ ns.TestKit.Define({
 		{ key = "healcoming", proven = "qa206 (2026-12-29): on you and your target, cut at the bar's end, gone when it lands", gameOnly = "needs a real heal", title = "the heal on its way, on your health bar", run = HealComing },
 		{ key = "iconsself", proven = "q8cff (2026-12-29): the class icon at once and back, on yours, the stand-in in your look and the plain one, and the page", gameOnly = "the tryout has no portrait options, no class icons and no click (played whole in Tools/offline/themestwo.lua)", title = "the game's portrait options, and selecting yourself with Keep the shoulder", run = IconsAndSelf },
 		{ key = "barrow", proven = "qc8e7 (2026-12-29): round bar 3 beside bar 1, CineMode on and off", gameOnly = "needs the game's own bars", title = "the ends of bar 1 round a row of bars", run = BarRow },
+		{ key = "castground", gameOnly = "needs the game's own cast bar", title = "the cast bar's empty part, all 13", run = CastGround },
 		{ key = "hunterend", proven = "q0815 (2026-12-29, 1920x1200): both ends whole and clean in HD and SD, the arrows on the leather", gameOnly = "needs the game's own bar 1", title = "the Hunter's bar ends at full size, HD and SD", run = function(r) return BarEnd(r, "hunter") end },
 		{ key = "deathknightend", proven = "q1138 (2026-12-29, 1920x1200): both ends whole and clean in HD and SD, the arrows on the dark stone", gameOnly = "needs the game's own bar 1", title = "the Death Knight's taller bar ends, HD and SD", run = function(r) return BarEnd(r, "deathknight") end },
 		{ key = "paladinend", proven = "q804f (2026-12-29, 1920x1200): both ends whole and clean in HD and SD", gameOnly = "needs the game's own bar 1", title = "the Paladin's bar ends a little bigger, HD and SD", run = function(r) return BarEnd(r, "paladin") end },

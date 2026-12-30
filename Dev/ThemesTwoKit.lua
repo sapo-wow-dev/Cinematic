@@ -237,6 +237,11 @@ local function Cast(look)
 	if look and not frame then
 		frame = bar:CreateTexture(nil, "ARTWORK", nil, 4)
 		parts.cast = frame
+		if bar.Background then -- (the game's grey stone, too light and of no frame's make: see-through black, as the health bars' empty part, the user, 2026-12-29)
+			frame.ground = bar:CreateTexture(nil, "BACKGROUND", nil, 2)
+			frame.ground:SetColorTexture(0, 0, 0, 0.5)
+			frame.ground:SetAllPoints(bar.Background)
+		end
 		Hook(bar, "SetLook", Soon)
 	end
 	if not frame then return end
@@ -245,6 +250,8 @@ local function Cast(look)
 	frame:SetShown(frame.on)
 	Veil(bar.Border, frame.on)
 	Veil(bar.TextBorder, frame.on)
+	Veil(bar.Background, frame.on)
+	if frame.ground then frame.ground:SetShown(frame.on) end
 	local classic = not bar.look or bar.look == "CLASSIC" -- (locked to your frame, its name has another place: the game's to set)
 	if classic and (was or frame.on) then
 		bar.Text:ClearAllPoints()

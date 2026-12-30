@@ -1107,6 +1107,8 @@ do
 		function o:SetTexture(file) self.file = file end
 		function o:GetTexture() return self.file end
 		function o:SetTexCoord() end
+		function o:SetColorTexture(...) self.color = { ... } end
+		function o:SetAllPoints(on) self.over = on end
 		function o:SetIgnoreParentAlpha() end
 		function o:SetText() end
 		for _, side in ipairs({ "GetLeft", "GetRight", "GetTop", "GetBottom" }) do o[side] = function() return 0 end end
@@ -1139,6 +1141,7 @@ do
 	Global("GetMinimapShape", nil)
 	local bar = Real("Frame")
 	bar.Border, bar.TextBorder, bar.Text = Real("Texture"), Real("Texture"), Real("Texture", { "TOP", UIParent, "TOP", 0, -10 })
+	bar.Background = Real("Texture")
 	bar.look, bar.attachedToPlayerFrame, bar.classicStyleCastBar = "CLASSIC", false, false
 	bar.SetLook = function(self, look) self.look = look end
 	Global("PlayerCastingBarFrame", bar)
@@ -1169,7 +1172,7 @@ do
 		for _, fn in ipairs(now) do fn() end
 	end
 	local movers = { button, cluster.Tracking, _G.GameTimeFrame, cluster.MinimapContainer.PlayerCoords, _G.MinimapZoneText, _G.TimeManagerClockButton, main.ActionBarPageNumber, bar.Text }
-	local ghosts = { _G.MinimapCompassTexture, _G.MinimapCompassTextureUnderlay, button.StateTexture, bar.Border, bar.TextBorder, main.EndCaps.LeftEndCap.Texture, main.EndCaps.RightEndCap.Texture }
+	local ghosts = { _G.MinimapCompassTexture, _G.MinimapCompassTextureUnderlay, button.StateTexture, bar.Border, bar.TextBorder, bar.Background, main.EndCaps.LeftEndCap.Texture, main.EndCaps.RightEndCap.Texture }
 	local function Places()
 		local out = {}
 		for i, frame in ipairs(movers) do out[i] = ("%s %.2f %.2f"):format(frame.at[1], frame.at[4], frame.at[5]) end
@@ -1201,6 +1204,8 @@ do
 			Check(tga ~= nil and ignored, key .. ": " .. name .. " is there, and left out of a release")
 			if tga then tga:close() end
 		end
+		local ground = parts.cast.ground
+		Check(ground and ground:IsShown() and ground.over == bar.Background and ground.color[4] == 0.5, key .. ": the cast bar's empty part dark and see-through, where the game's stone was")
 		-- (The art round the game's own: the ring over the map's edge, the cast bar's hole on the bar, the coordinates inside it.)
 		local ring, cast = look.ring, look.cast
 		Check(ring[1] < -99 and ring[2] < -99 and ring[1] + ring[3] > 99 and ring[2] + ring[4] > 99, key .. ": the ring goes round the map")
@@ -1321,6 +1326,7 @@ do
 	bar.Text:SetPoint("TOPLEFT", 0, 3)
 	Later()
 	Check(not parts.cast.on and why.cast and bar.Border:GetAlpha() == 1 and bar.Text.at[1] == "TOPLEFT" and parts.ring.on, "the cast bar locked to your frame: the game's, the rest stays")
+	Check(not parts.cast.ground:IsShown() and bar.Background:GetAlpha() == 1, "the cast bar locked to your frame: its own stone back")
 	bar.attachedToPlayerFrame = false
 	bar.Text:SetPoint("TOP", 0, -10)
 	bar:SetLook("CLASSIC")
@@ -1378,6 +1384,7 @@ do
 	Wear("mage")
 	Wear("glade")
 	Check(Places() == home and Ghosts(1) and not (parts.ring:IsShown() or parts.zone:IsShown() or parts.cast:IsShown() or parts.ends:IsShown()), "None: all the game's, each in its place")
+	Check(not parts.cast.ground:IsShown() and bar.Background:GetAlpha() == 1, "None: the cast bar's own stone back")
 	-- (The game's own step, start to end.)
 	local step_
 	for _, s in ipairs(tests.themestwo.steps) do if s.key == "kits" then step_ = s end end
