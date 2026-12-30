@@ -432,7 +432,7 @@ local function AddMember(frame, kind, found, whole)
 	if whole and KeepAuras() then whole = nil end -- (by its parts: see KeepAuras)
 	-- (Found afresh each time: the game adds parts as it needs them.)
 	-- (mark: its ready check mark, raid-style frames: see ReadyMark.)
-	local mark = whole and ns.RaidReadyCheckIcon and ns.RaidReadyCheckIcon(frame)
+	local mark = raid and ns.RaidReadyCheckIcon and ns.RaidReadyCheckIcon(frame)
 	if mark and (Forbidden(mark) or not mark.SetAlpha) then mark = nil end
 	-- (outline: your target's outline, raid-style frames: see Outline.)
 	local outline = rawget(frame, "selectionHighlight")
@@ -1014,6 +1014,7 @@ local function Update(frame)
 				touched[part] = true
 			end
 		end
+		ReadyMark(member, alpha)
 		settingPart = false
 	end
 	Outline(member, alpha)
