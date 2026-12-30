@@ -1153,7 +1153,7 @@ local function RunPending(late)
 	end
 	local kind, name = pending.kind, pending.name
 	pending = nil
-	if not HasMeter() then return end
+	if not (ns.Setting("damageVision") and HasMeter()) then return end -- (turned off since)
 	if kind == "boss" then
 		local id = BossSession(name)
 		local rows = id and Rows(nil, MeterType(), id) or Rows(Enum.DamageMeterSessionType.Current, MeterType())
@@ -1166,7 +1166,8 @@ end
 
 -- Hold a recap until the fight's over (the totals plain again, mostly).
 local function Queue(kind, name)
-	if not (db.damageVision and HasMeter()) then return end
+	-- (As the ladder: Enable Visions and Allow outside CineMode count too.)
+	if not (ns.Setting("damageVision") and HasMeter()) then return end
 	if kind == "boss" and not db.damageVisionRecapBoss then return end
 	if kind == "run" and not db.damageVisionRecapRun then return end
 	pending = { kind = kind, name = name }

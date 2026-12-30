@@ -9,6 +9,8 @@
 -- with (none: titled Boss). The rule: a recap for a win the addon can read,
 -- with the row on; a secret value never handed on (a secret name titles it
 -- Boss). (bdb2e1d: the secret name was handed to the recap.)
+-- Since 2026-12-29 (card Tools/audits/2026-12-29-damage-recap-switches.md) also: the switches over the page, all on, Enable
+-- Visions off, or out of CineMode with Allow outside CineMode off. (Turned off between the kill and the recap: RunPending's.)
 -- (Comparing a secret in the game errors; here it's a plain table, so the
 -- old code's compare doesn't: only what it hands on shows.)
 
@@ -47,9 +49,13 @@ Matrix.Run({
 		{ "name", { "plain", "secret", "missing" } },
 		{ "result", { "win", "wipe", "secret" } },
 		{ "recapRow", { "on", "off" } },
+		{ "switches", { "on", "visions-off", "outside-cine" } },
 	},
 	cell = function(c)
 		ns.db.damageVisionRecapBoss = c.recapRow == "on"
+		ns.db.visionsAll = c.switches ~= "visions-off"
+		ns.db.outsideCineDamage = c.switches ~= "outside-cine"
+		ns.BumpSettings()
 		queued = nil
 		wow.Fire("ENCOUNTER_START", 1, NAMES[c.name], 1, 20)
 		wow.Fire("ENCOUNTER_END", 1, NAMES[c.name], 1, 20, RESULTS[c.result])
@@ -62,5 +68,7 @@ Matrix.Run({
 		{ "", "recap=none" },
 		{ "result=win recapRow=on", "recap=boss name=none" },
 		{ "name=plain result=win recapRow=on", "recap=boss name=Ragnaros" },
+		{ "switches=visions-off", "recap=none" },
+		{ "switches=outside-cine", "recap=none" },
 	},
 })
