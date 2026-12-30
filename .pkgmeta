@@ -74,18 +74,6 @@ ignore:
   - Textures/HunterFrameSmall.tga
   - Textures/HunterFrameTiny.tga
   - Textures/HunterHoles.tga
-  - Textures/HunterFur1.tga
-  - Textures/HunterFur1Small.tga
-  - Textures/HunterFur1Tiny.tga
-  - Textures/HunterFur2.tga
-  - Textures/HunterFur2Small.tga
-  - Textures/HunterFur2Tiny.tga
-  - Textures/HunterFur3.tga
-  - Textures/HunterFur3Small.tga
-  - Textures/HunterFur3Tiny.tga
-  - Textures/HunterFur4.tga
-  - Textures/HunterFur4Small.tga
-  - Textures/HunterFur4Tiny.tga
   - Textures/HunterArrow.tga
   - Textures/HunterArrowSmall.tga
   - Textures/HunterArrowTiny.tga
@@ -223,6 +211,16 @@ ignore:
   - Textures/DruidVineLeftSD.tga
   - Textures/DruidVineRightSD.tga
   - Textures/DruidZonePanelSD.tga
+  - Textures/HunterArrowSD.tga
+  - Textures/HunterBarEndSD.tga
+  - Textures/HunterCastBarSD.tga
+  - Textures/HunterEyesSD.tga
+  - Textures/HunterFrameSD.tga
+  - Textures/HunterLittleSD.tga
+  - Textures/HunterMapRingSD.tga
+  - Textures/HunterMapSquareSD.tga
+  - Textures/HunterTargetSD.tga
+  - Textures/HunterZonePanelSD.tga
   - Textures/EvokerBarEndSD.tga
   - Textures/EvokerCastBarSD.tga
   - Textures/EvokerEmberCoolSD.tga

@@ -2302,8 +2302,8 @@ ns.TestKit.Define({
 			OnYou(r, "hunter", ns.ThemesTwoHunter)
 			AtTheTop(r, ns.ThemesTwoHunter)
 		end },
-		{ key = "hunterwind", gameOnly = "the stand-in plays no animations", title = "the Hunter's wind and glowing eyes", proven = "qb762 (2026-12-28): the arrow swings from its ring, no seam at the fur, soft glow, fades, stops and starts, None, no cost to measure", run = function(r)
-			Moves(r, "hunter", ns.ThemesTwoHunter, 4)
+		{ key = "hunterwind", gameOnly = "the stand-in plays no animations", title = "the Hunter's swinging arrow and glowing eyes, its fur still", proven = "qcb81 (2026-12-29): the arrow swings, the eyes glow, no seam where the fur moved, fades, stops and starts, None", run = function(r)
+			Moves(r, "hunter", ns.ThemesTwoHunter, 8)
 		end },
 		{ key = "huntertile", title = "the Hunter tile", proven = "qb762 (2026-12-28): inside its tile, a click on, None off", run = function(r) return OnPage(r, "hunter", ns.ThemesTwoHunter) end },
 		{ key = "shaman", title = "Shaman on your player frame", proven = "qcf6c (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)

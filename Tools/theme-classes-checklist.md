@@ -16,7 +16,7 @@ Marks: **OK** you said yes · **?** not judged yet · **redo** you said no · **
 | **Warrior** | OK (the sword a straight blade) | OK | OK (your frame's own rails, the axe) | OK | OK (thin ring, your frame's red) | OK (your frame's red) | OK (80% size) | OK |
 | Mage | liked | liked | ? | ? | ? | ? | pick: size, 80% suggested | ? |
 | Paladin | OK | liked | OK (repainted) | ? | OK (thin ring) | ? | OK: old art at 55% | ? |
-| Hunter | liked | liked | ? | ? | ? | ? | pick: new end, 80% suggested | ? |
+| Hunter | OK | OK: eyes and arrow, no fur | OK (repainted) | OK | OK (thin ring) | OK (fangs in the skull's color) | OK: new end at 80% | OK |
 | Rogue | liked | liked | ? | ? | ? | ? | pick: A or B at 75%, B suggested | ? |
 | Warlock | liked | liked | ? | ? | ? | ? | pick: ideas 1 to 11, 1 suggested | ? |
 | Priest | liked | liked | ? | ? | ? | ? | waits for its Gemini picture | ? |
@@ -49,7 +49,7 @@ Already done for all 13: small emblems at 70%, see-through empty bars, bar ends 
 | **Warrior** | done: 1's sword, 3, 5, 6 | done | done | done (2026-12-29, q03f1) | done | done |
 | Mage | | to do | to do | | | |
 | Paladin | done: target frame, bar end size | done | done | done (2026-12-29, q6627); the bar end's HD file made smaller since | done | done |
-| Hunter | | to do | to do | | | |
+| Hunter | done: target frame, cast bar, bar end, fur still | done | done | done (2026-12-29, qcb81) | done | done |
 | Rogue | | to do | to do | | | |
 | Warlock | | to do | to do | | | |
 | Priest | | to do | to do | | | |

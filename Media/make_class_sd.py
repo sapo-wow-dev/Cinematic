@@ -122,6 +122,7 @@ SOFT = dict(
     Paladin=('Glint', 'Shimmer', 'Eyes'),
 )
 GLOWS = dict(
+    Hunter=('Eyes',),
     Evoker=('Gem', 'Ember', 'Mouth'),
     Shaman=('Gem', 'Bolt'),
     Druid=('Gem', 'Moon'),

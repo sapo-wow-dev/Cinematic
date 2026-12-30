@@ -472,6 +472,7 @@ THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 
             demonhunter=(14, 97.4, 116.7, [(180, 11), (46.5, 17.5), (229, 18.5), (315, 42)]),      # (its gem, two straps, the horn)
             evoker=(14, 96.4, 117.1, [(180, 8.5), (94.5, 26), (265.5, 26)]),      # (its gem, two bands of scales)
             warrior=(14, 96.8, 117.5, [(180, 8), (90, 8), (214.5, 8), (325, 8)] + [(at, 3) for at in (0, 28.5, 59, 121, 151, 239.5, 270, 300)]),      # (its knob, blocks, studs)
+            hunter=(14, 96.2, 117, [(180, 9), (35, 12.5), (140, 15.5), (250.5, 13), (304.5, 28.5)]),      # (its knob, three straps, the fang)
             druid=(14, 96.4, 116.8, [(180, 8.5), (45, 10.5), (224.5, 10.5), (125, 24), (261.5, 16), (341.5, 17.5)]))     # (its gem, ropes, vines)
 # (The Death Knight's gem, the middle of its ice, its rivets and its plates' joints.)
 THIN['deathknight'] = (14, 96.3, 119.2, [(180, 7.5), (133.5, 8), (313.5, 8)] + [(at, 3) for at in (16, 31, 60, 75, 105, 119.5, 149, 164, 196, 211, 240, 255, 284.5, 299.5, 329, 344)]
@@ -678,6 +679,10 @@ def make(key):
 
     a, (cx, cy) = r['cast'], r.get('castat', (55, 560 if key in FULL else 160))
     b, mid, name = tight(a), 646 if full else 269, 709 if full else 332
+    if key == 'hunter':
+        c = straight(a)
+        m = bones(c[..., :3], c[..., 3], (b[2] - b[0]) / 300)
+        a = np.dstack([np.clip(c[..., :3] * (1 - m + BONE * m), 0, 1) * c[..., 3:], c[..., 3]])
     if key == 'druid':
         mid, name = 402 * W / 1248, 442 * W / 1248
     A.tga(frosted(straight(a)) if key == 'deathknight' else straight(a), (512, 128), title + 'CastBar', b, 40)

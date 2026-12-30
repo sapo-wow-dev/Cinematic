@@ -506,14 +506,11 @@ local MAGE = {
 -- (Its antlers stand 27 points over the game's frame's top; its name is on leather laced to the iron.)
 local HUNTER = {
 	aim = { art = { 10.86, 13.21, 208.70, 77.38 }, health = { 22.58, 34.14, 123.07, 19.39 }, power = { 22.58, 55.84, 123.26, 9.41 }, name = { 92.5, 109, 26 }, faceAt = { 178.3, 49.5 }, face = 28.16, level = { 203.2, 73.9 } },
-	key = "hunter", art = { -6.18, -28.62, 236.81, 139.69 }, holes = "HunterHoles",
-	pictures = { { 600, "HunterFrame", "" }, { 300, "HunterFrameSmall", "Small" }, { 0, "HunterFrameTiny", "Tiny" } },
-	-- (Wind: four tufts of fur bend, the arrow swings from its ring; the red eyes glow. The claws and the fur round the skull and by
-	-- the name bar stay still, the user's wish: Media/make_hunter_wind.py.)
+	key = "hunter", art = { -6.18, -28.62, 236.81, 139.69 }, holes = "HunterHoles", sd = "HunterFrameSD",
+	pictures = { { 512, "HunterFrame", "" }, { 256, "HunterFrameSmall", "Small" }, { 0, "HunterFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
+	-- (The arrow swings from its ring, the red eyes glow. All its fur stays still, the user's wish, 2026-12-29: Media/make_hunter_wind.py.)
 	moves = {
 		flames = {
-			{ "HunterFur1", { 32.82, 79.22, 18.02, 19.58 }, 4 }, { "HunterFur2", { 57.37, 76.73, 20.51, 22.07 }, 4 },
-			{ "HunterFur3", { 3.3, 38.51, 19.58, 29.83 }, 4 }, { "HunterFur4", { 79.44, 58.39, 12.43, 15.23 }, 4 },
 			{ "HunterArrow", { 45.25, 60.88, 16.47, 60.91 }, 8, swing = { { 1.4, 7.5 }, { 1.4, -8.5 }, { 1.3, 6.7 }, { 1.4, -6.2 }, { 1.3, 4.2 }, { 1.2, -3.7 } } },
 			{ "HunterEyes", { 34.06, 6.81, 39.78, 19.89 }, 4, glow = 0.12 },
 		},

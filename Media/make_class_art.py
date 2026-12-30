@@ -115,7 +115,7 @@ def make(key):
         from make_rogue_poison import Cut   # (its three painted drips off the blades)
         art = Cut(art)
     elif key == 'hunter':
-        from make_hunter_wind import Cut   # (its four tufts and the arrow that move)
+        from make_hunter_wind import Cut   # (its arrow, that swings)
         art = Cut(art)
     else:
         from make_class_moves import Cut   # (what moves on the other nine)
