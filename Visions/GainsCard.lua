@@ -64,6 +64,7 @@ local moving = false
 local open = {} -- windows open now: loot, mail, merchant, trade, bank
 local fightAt, lootAt, lootKind, lastSpell -- what was last going on
 local ranks, upAt = {}, {} -- each skill's last rank and when it went up
+local lastUp = {} -- each skill's last gain (the chat filter's: its line may come after the card's)
 
 local function Plain(value)
 	if value ~= nil and not (issecretvalue and issecretvalue(value)) then return value end
@@ -592,23 +593,32 @@ local function Start()
 	ticker = C_Timer.NewTicker(TICK, ns.Profiled("Gains card", Tick))
 end
 
+-- A merchant's items are bought, a bank's items and money your own: no gain.
+local function NoGain(kind)
+	return open.bank and (kind == "item" or kind == "money") or open.merchant and kind == "item"
+end
+-- Whether a skill's new rank is worth a line of its own, and whether it's a
+-- milestone. (One that goes up in a fight is a weapon's or Defense:
+-- milestones only.)
+local function SkillWorth(gain, now, fighting)
+	local milestone = gain.amount % MILESTONE == 0 or gain.amount == gain.cap
+	return milestone or (not fighting and now - (upAt[gain.name] or -LONG_AGO) >= LONG_AGO), milestone
+end
+
 -- gain: { kind, amount, name, quality, made }.
 local function Add(gain)
 	if not Wanted(gain.kind) then return false end
 	if gain.kind == "item" and gain.quality < (ns.Setting("gainsQuality") or 0) then return false end
-	-- (A mailbox or a trade counts its items from the bags, once; a merchant's
-	-- are bought, a bank's your own.)
-	local own = gain.kind == "item" or gain.kind == "money"
-	if open.bank and own then return false end
-	if gain.kind == "item" and (open.merchant or open.mail or open.trade or (tally and tally.bags)) then return false end
+	-- (A mailbox or a trade counts its items from the bags, once.)
+	if NoGain(gain.kind) then return false end
+	if gain.kind == "item" and (open.mail or open.trade or (tally and tally.bags)) then return false end
 	local now = GetTime()
 	local fighting = InCombatLockdown and InCombatLockdown()
 	if gain.kind == "skill" then
-		-- (A skill that goes up in a fight is a weapon's or Defense: milestones only.)
-		local milestone = gain.amount % MILESTONE == 0 or gain.amount == gain.cap
+		local milestone
 		gain.up = math.max(1, gain.amount - (ranks[gain.name] or gain.amount - 1))
-		gain.worth = milestone or (not fighting and now - (upAt[gain.name] or -LONG_AGO) >= LONG_AGO)
-		ranks[gain.name], upAt[gain.name] = gain.amount, now
+		gain.worth, milestone = SkillWorth(gain, now, fighting)
+		ranks[gain.name], upAt[gain.name], lastUp[gain.name] = gain.amount, now, gain
 		if fighting and not milestone then return false end
 	end
 	Put(Tally(), gain)
@@ -710,16 +720,29 @@ local function Read(event, message)
 end
 
 ----------------------------------------------------------------------------
+-- Whether a skill's line comes up on the card: worth one of its own, or
+-- beside something else already gathering (Finish drops it alone).
+local function SkillTaken(gain)
+	local last = lastUp[gain.name]
+	local worth
+	if last and last.amount == gain.amount then worth = last.worth else worth = SkillWorth(gain, GetTime()) end
+	if worth then return true end
+	for _, other in ipairs(tally and tally.gains or {}) do
+		if other.kind ~= "skill" then return true end
+	end
+	return false
+end
 -- Keep these lines out of chat: only the ones the card takes.
 local HIDDEN = { CHAT_MSG_LOOT = "item", CHAT_MSG_MONEY = "money", CHAT_MSG_COMBAT_FACTION_CHANGE = "rep",
 	CHAT_MSG_SKILL = "skill", CHAT_MSG_COMBAT_XP_GAIN = "xp" }
 local function ChatFilter(_, event, message)
 	local kind = HIDDEN[event]
-	if not (kind and ns.Setting("gainsHideChat") and Wanted(kind)) then return false end
+	if not (kind and ns.Setting("gainsHideChat") and Wanted(kind)) or NoGain(kind) then return false end
 	if event == "CHAT_MSG_MONEY" or event == "CHAT_MSG_COMBAT_XP_GAIN" then return Plain(message) ~= nil end
 	-- (A skill line in a fight stays: the card only says a fight's milestones.)
 	if kind == "skill" and InCombatLockdown and InCombatLockdown() then return false end
 	local gain = Read(event, message)
+	if gain and kind == "skill" then return SkillTaken(gain) end
 	-- (An item under Items' quality stays in chat: the card leaves it out.)
 	return gain ~= nil and not (kind == "item" and gain.quality < (ns.Setting("gainsQuality") or 0))
 end
