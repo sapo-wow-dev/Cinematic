@@ -1526,9 +1526,15 @@ end
 -- anew takes the title or guild under it along (PlateGuild.lua copies the
 -- name's font). Left out, the title kept its old size past 28 yards from you,
 -- bigger than its name, or smaller coming back (the user, 2026-12-15).
+-- (Its color too, which the line can take from the name: a reputation gone up
+-- turned the name green, its title still yellow, 2026-12-29.)
 -- (On ns: this file's main chunk is near Lua's 200 locals.)
 function ns.platePartsDrawLines(text, name, unit)
-	if DrawName(text, name, unit) and text.plate then ns.RefreshPlateGuild(text.plate) end
+	local r, g, b = text.baseR, text.baseG, text.baseB
+	local resized = DrawName(text, name, unit)
+	if text.plate and (resized or text.baseR ~= r or text.baseG ~= g or text.baseB ~= b) then
+		ns.RefreshPlateGuild(text.plate)
+	end
 end
 
 -- Your target's name one size, targeted or not (the user, 2026-12-01: a
