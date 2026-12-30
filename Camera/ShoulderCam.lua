@@ -3226,10 +3226,12 @@ do
 		stand.buffsOnTop = onTop
 		-- (top: the row's edge nearest the frame, from the art's top: its top
 		-- under the frame, its bottom over it.)
-		local lift = onTop and ns.UnitAuraLiftNow and ns.UnitAuraLiftNow(frame) or 0
+		-- (In a class's frame: flush against it, as the game's.)
+		local lift = ns.UnitAuraEdgeLift and ns.UnitAuraEdgeLift(f, onTop)
+			or onTop and ns.UnitAuraLiftNow and ns.UnitAuraLiftNow(frame) or 0
 		if type(lift) ~= "number" or (issecretvalue and issecretvalue(lift)) then lift = 0 end
 		stand.auraLift = lift
-		local n, top = 0, onTop and AURA_ON_TOP - lift or AURA_TOP
+		local n, top = 0, (onTop and AURA_ON_TOP or AURA_TOP) - lift
 		local step = onTop and -1 or 1
 		for _, list in ipairs({ buffs, debuffs }) do
 			local x, tallest = 0, 0

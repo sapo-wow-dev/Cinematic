@@ -902,6 +902,7 @@ do
 		world.rank = rank
 		Now()
 		local f, _, o = Targets.State("target")
+		Check(ns.UnitAuraEdgeLift(target, false) == nil, rank .. ": its buffs where the game has them")
 		Check(f and f:IsShown() and o.look.creature and o.look.key == want and target.TargetFrameContainer:GetAlpha() == 0, rank .. " targeted: the " .. want .. " frame, the game's see-through")
 		Check(f.skull:IsShown() == (rank == "worldboss") and f.level:IsShown() ~= f.skull:IsShown(), ("%s: the skull for a boss only, or its level (%s, %s)"):format(rank, tostring(f.skull:IsShown()), tostring(f.level:IsShown())))
 		for _, name in ipairs({ f.look.holes, f.look.pictures[1][2], f.look.pictures[2][2], "CreatureStrip" }) do
@@ -1023,6 +1024,11 @@ do
 		-- (Plain: inside the game's own box but for the ring and the level's plate, nothing hanging off it.)
 		local art = f.look.art
 		Check(art[1] > -8 and art[1] + art[3] < 232 and art[2] > 0 and art[2] + art[4] < 100 and f.look.moves == nil and f.flames == nil, key .. ": plain, still, inside the game's frame")
+		-- (Its buffs flush against it: its edges told, the lift up to them, the bars from one line.)
+		local edge, bars = f.look.auras, f.look.power
+		Check(edge and edge[1] > bars[2] + bars[4] and edge[1] < 72 and edge[2] < f.look.name[2] - 5
+			and math.abs((ns.UnitAuraEdgeLift(target, false) or 0) - (75 - edge[1])) < 0.6, key .. ": its buffs up to its lower edge")
+		Check(f.look.health[1] == bars[1], key .. ": health and power start on one line")
 		local inside = true
 		for _, box in ipairs({ f.look.health, f.look.power }) do inside = inside and box[1] > art[1] and box[1] + box[3] < 178 end
 		Check(inside and f.look.name[1] < 100 and f.look.level[1] > 190, key .. ": bars and name left of the face, the level right")
@@ -1046,6 +1052,9 @@ do
 	UnitGUID = GUID
 	Now()
 	Check(Targets.State("target") == creature and creature:IsShown() and not before:IsShown(), "a creature after a player: its own again, the same frame")
+	-- (In your look here: flush against that. On a dragon's frame, below: where the game has them.)
+	local lift = ns.UnitAuraEdgeLift(target, false)
+	Check((creature.look.creature and lift == nil) or (creature.look.auras and math.abs(lift - (75 - creature.look.auras[1])) < 0.6), "a creature after a player: its buffs by its own frame")
 	world.player = true
 	issecretvalue = function(value) return value == "DEMONHUNTER" end
 	Now()
@@ -1058,6 +1067,7 @@ do
 	Check(before:IsShown(), "and back to a class: ours")
 	Wear("glade")
 	Check(Its() and not before:IsShown(), "to a crest: the game's")
+	Check(ns.UnitAuraEdgeLift(target, false) == nil and ns.UnitAuraEdgeLift(focus, false) == nil, "and the buffs back in the game's place, focus too")
 	local _, _, o = Targets.State("target")
 	Check(next(o.events._events) == nil, "and it listens to nothing")
 	world.player, UnitClass = false, Class

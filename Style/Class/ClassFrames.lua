@@ -477,11 +477,12 @@ PIECES.paladin = {
 -- to here.)
 -- A class's look. art, health, power: x, y down from the game's frame's top left, wide, high (its make_*_art.py prints them).
 -- pictures: the art at each size, the first whose { from this many pixels wide on screen, file } fits. tile: the page's small one.
--- aim: the same boxes on your target and focus, the plain frame (name: its middle and room, and its height where that differs; the end of this file).
+-- aim: the same boxes on your target and focus, the plain frame (name: its middle and room, and its height where that differs; the end of this file;
+-- auras: its solid lower and upper edges, the buffs sit flush against them: Style/UnitAuraLift.lua).
 -- name: x, y of its panel's clear middle, and how wide it may be. faceAt: its ring's middle, where it isn't the game's (54, 49).
 -- (The tallest: its sword stands 32 points over the game's frame's top.)
 local WARRIOR = {
-	aim = { art = { -5.93, 10.69, 226.09, 80.03 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 90.8, 112 } },
+	aim = { art = { -5.93, 10.69, 226.09, 80.03 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, auras = { 69.1, 17.9 }, name = { 90.8, 112 } },
 	key = "warrior", art = { -6.34, -33.13, 237.43, 141.09 }, holes = "WarriorHoles", sd = "WarriorFrameSD",
 	pictures = { { 256, "WarriorFrameSmall", "Small" }, { 0, "WarriorFrameTiny", "Tiny" } },
 	-- (Two moving flames on the sword's guard, Media/make_warrior_fire.py: file, box. Sparks: see Burn.)
@@ -497,7 +498,7 @@ local WARRIOR = {
 }
 -- (Its name starts right of the horn, in a panel of its own.)
 local WARLOCK = {
-	aim = { art = { 1.84, 4.76, 219.46, 87.55 }, health = { 22.58, 34.33, 123.46, 19.20 }, power = { 22.58, 55.64, 123.84, 9.60 }, name = { 86.1, 122.9, 25.7 }, faceAt = { 178.4, 48.9 }, face = 28.44, level = { 203.2, 73.9 } },
+	aim = { art = { 1.84, 4.76, 219.46, 87.55 }, health = { 22.58, 34.33, 123.46, 19.20 }, power = { 22.58, 55.64, 123.84, 9.60 }, auras = { 68.7, 15.7 }, name = { 86.1, 122.9, 25.7 }, faceAt = { 178.4, 48.9 }, face = 28.44, level = { 203.2, 73.9 } },
 	key = "warlock", art = { -5.87, -0.5, 235.26, 109.86 }, holes = "WarlockHoles", sd = "WarlockFrameSD",
 	pictures = { { 256, "WarlockFrameSmall", "Small" }, { 0, "WarlockFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 89.23, 33.53, 121.2, 20.04 }, power = { 93.42, 54.67, 117.01, 11.19 },
@@ -505,7 +506,7 @@ local WARLOCK = {
 }
 -- (Its leaf stands 24 points over the game's frame's top; its name starts right of the vine.)
 local DRUID = {
-	aim = { art = { 8.94, 8.22, 210.43, 81.60 }, health = { 24.88, 35.29, 118.66, 18.24 }, power = { 24.69, 55.64, 119.62, 9.79 }, name = { 85.6, 109, 26.9 }, faceAt = { 178.0, 49.0 }, face = 27.68, level = { 203.2, 73.9 } },
+	aim = { art = { 8.94, 8.22, 210.43, 81.60 }, health = { 24.69, 35.29, 118.85, 18.24 }, power = { 24.69, 55.64, 119.62, 9.79 }, auras = { 71.3, 17.8 }, name = { 85.6, 109, 26.9 }, faceAt = { 178.0, 49.0 }, face = 27.68, level = { 203.2, 73.9 } },
 	key = "druid", art = { -5.87, -17.12, 232.77, 129.75 }, holes = "DruidHoles", sd = "DruidFrameSD",
 	pictures = { { 256, "DruidFrameSmall", "Small" }, { 0, "DruidFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 89.69, 33.69, 120.43, 19.58 }, power = { 89.69, 55.13, 120.43, 9.79 },
@@ -513,7 +514,7 @@ local DRUID = {
 }
 -- (Its swords stand 15 points over the game's frame's top; its name starts right of the mane.)
 local PALADIN = {
-	aim = { art = { 4.14, 8.99, 214.85, 83.90 }, health = { 21.62, 34.52, 123.07, 18.82 }, power = { 22.77, 56.03, 121.73, 8.83 }, name = { 90.5, 113, 25.3 }, faceAt = { 178.5, 49.6 }, face = 28.35, level = { 203.2, 73.9 } },
+	aim = { art = { 4.14, 8.99, 214.85, 83.90 }, health = { 21.62, 34.52, 123.07, 18.82 }, power = { 21.62, 56.03, 122.88, 8.83 }, auras = { 69.6, 15.2 }, name = { 90.5, 113, 25.3 }, faceAt = { 178.5, 49.6 }, face = 28.35, level = { 203.2, 73.9 } },
 	key = "paladin", art = { -2.92, -16.5, 232.77, 138.76 }, holes = "PaladinHoles", sd = "PaladinFrameSD",
 	pictures = { { 256, "PaladinFrameSmall", "Small" }, { 0, "PaladinFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 86.43, 33.38, 124, 20.2 }, power = { 86.12, 54.98, 124.31, 10.26 },
@@ -521,7 +522,7 @@ local PALADIN = {
 }
 -- (Its name has a panel of its own, a crystal at each end.)
 local MAGE = {
-	aim = { art = { -2.67, 10.38, 221.27, 82.2 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, name = { 86.0, 125.5 } },
+	aim = { art = { -2.67, 10.38, 221.27, 82.2 }, health = { 21.73, 33.53, 122.75, 19.89 }, power = { 21.73, 54.98, 122.75, 10.1 }, auras = { 70.7, 17.8 }, name = { 86.0, 125.5 } },
 	key = "mage", art = { -2.45, -9.2, 233.55, 111.26 }, holes = "MageHoles", sd = "MageFrameSD",
 	pictures = { { 256, "MageFrameSmall", "Small" }, { 0, "MageFrameTiny", "Tiny" } },
 	face = 28.67, health = { 86.27, 33.38, 124.15, 20.36 }, power = { 85.96, 54.82, 124.47, 10.41 },
@@ -529,7 +530,7 @@ local MAGE = {
 }
 -- (Its antlers stand 27 points over the game's frame's top; its name is on leather laced to the iron.)
 local HUNTER = {
-	aim = { art = { 10.86, 13.21, 208.70, 77.38 }, health = { 22.58, 34.14, 123.07, 19.39 }, power = { 22.58, 55.84, 123.26, 9.41 }, name = { 92.5, 109, 26 }, faceAt = { 178.3, 49.5 }, face = 28.16, level = { 203.2, 73.9 } },
+	aim = { art = { 10.86, 13.21, 208.70, 77.38 }, health = { 22.58, 34.14, 123.07, 19.39 }, power = { 22.58, 55.84, 123.26, 9.41 }, auras = { 69.7, 16.5 }, name = { 92.5, 109, 26 }, faceAt = { 178.3, 49.5 }, face = 28.16, level = { 203.2, 73.9 } },
 	key = "hunter", art = { -6.18, -28.62, 236.81, 139.69 }, holes = "HunterHoles", sd = "HunterFrameSD",
 	pictures = { { 256, "HunterFrameSmall", "Small" }, { 0, "HunterFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	-- (The arrow swings from its ring, the red eyes glow. All its fur stays still, the user's wish, 2026-12-29: Media/make_hunter_wind.py.)
@@ -545,7 +546,7 @@ local HUNTER = {
 }
 -- (Its name strip ends at the corner's bracket; a hammer's head was there, off since 2026-12-29, the user.)
 local SHAMAN = {
-	aim = { art = { -7.38, 14.36, 224.64, 74.11 }, health = { 21.81, 34.91, 125.38, 18.24 }, power = { 22.58, 56.41, 124.42, 8.45 }, name = { 88.0, 119.0, 25.7 }, faceAt = { 178.1, 49.7 }, face = 27.77, level = { 203.2, 73.9 } },
+	aim = { art = { -7.38, 14.36, 224.64, 74.11 }, health = { 21.81, 34.91, 125.38, 18.24 }, power = { 21.81, 56.41, 125.19, 8.45 }, auras = { 68.2, 18.1 }, name = { 88.0, 119.0, 25.7 }, faceAt = { 178.1, 49.7 }, face = 27.77, level = { 203.2, 73.9 } },
 	key = "shaman", art = { -3.7, -27.07, 229.82, 138.29 }, holes = "ShamanHoles", sd = "ShamanFrameSD",
 	-- (The smaller file only while the frame is no wider than it: stretched, it was softer than the bar's ends, the user, 2026-12-29.)
 	pictures = { { 256, "ShamanFrameSmall", "Small" }, { 0, "ShamanFrameTiny", "Tiny" } },
@@ -554,7 +555,7 @@ local SHAMAN = {
 }
 -- (Its name is on a blade's sheath, from the poison to the steel tip.)
 local ROGUE = {
-	aim = { art = { -0.18, 6.81, 219.25, 82.82 }, health = { 21.73, 33.53, 123.53, 19.89 }, power = { 21.73, 54.98, 123.69, 10.1 }, name = { 87.2, 127.9 } },
+	aim = { art = { -0.18, 6.81, 219.25, 82.82 }, health = { 21.73, 33.53, 123.53, 19.89 }, power = { 21.73, 54.98, 123.69, 10.1 }, auras = { 70.2, 16.2 }, name = { 87.2, 127.9 } },
 	key = "rogue", art = { -4.94, -17.43, 226.71, 125.24 }, holes = "RogueHoles", sd = "RogueFrameSD",
 	pictures = { { 256, "RogueFrameSmall", "Small" }, { 0, "RogueFrameTiny", "Tiny" } },
 	-- (Poison drips off three blades, each in its own time, and lets a drop go; two short drips do now and then: Media/make_rogue_poison.py.)
@@ -571,7 +572,7 @@ local ROGUE = {
 }
 -- (Its halo stands 22 points over the game's frame's top; the name has a panel of its own.)
 local PRIEST = {
-	aim = { art = { 14.51, 5.92, 211.78, 81.60 }, health = { 22.38, 33.95, 124.61, 19.58 }, power = { 22.38, 55.45, 124.61, 9.79 }, name = { 88, 116, 27.4 }, faceAt = { 178.5, 49.5 }, face = 28.54, level = { 203.2, 73.9 } },
+	aim = { art = { 14.51, 5.92, 211.78, 81.60 }, health = { 22.38, 33.95, 124.61, 19.58 }, power = { 22.38, 55.45, 124.61, 9.79 }, auras = { 70.0, 18.0 }, name = { 88, 116, 27.4 }, faceAt = { 178.5, 49.5 }, face = 28.54, level = { 203.2, 73.9 } },
 	key = "priest", art = { -5.56, -23.03, 226.24, 141.4 }, holes = "PriestHoles", sd = "PriestFrameSD",
 	pictures = { { 256, "PriestFrameSmall", "Small" }, { 0, "PriestFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 89.54, 33.53, 121.67, 20.04 }, power = { 89.54, 54.98, 121.05, 10.1 },
@@ -579,7 +580,7 @@ local PRIEST = {
 }
 -- (Its health bar's end is under the gold claw.)
 local EVOKER = {
-	aim = { art = { 2.99, 9.76, 216.58, 80.26 }, health = { 22.58, 34.33, 121.15, 19.01 }, power = { 24.69, 55.84, 119.23, 9.02 }, name = { 86.1, 122.9, 27.2 }, faceAt = { 178.3, 49.5 }, face = 27.58, level = { 203.2, 73.9 } },
+	aim = { art = { 2.99, 9.76, 216.58, 80.26 }, health = { 22.58, 34.33, 121.15, 19.01 }, power = { 22.58, 55.84, 121.34, 9.02 }, auras = { 69.3, 19.5 }, name = { 86.1, 122.9, 27.2 }, faceAt = { 178.3, 49.5 }, face = 27.58, level = { 203.2, 73.9 } },
 	key = "evoker", art = { -5.1, -21.78, 229.82, 128.66 }, holes = "EvokerHoles", sd = "EvokerFrameSD",
 	pictures = { { 256, "EvokerFrameSmall", "Small" }, { 0, "EvokerFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 86.89, 33.84, 126.8, 19.42 }, power = { 86.89, 55.29, 126.8, 9.63 },
@@ -587,7 +588,7 @@ local EVOKER = {
 }
 -- (Its holes are a little smaller.)
 local MONK = {
-	aim = { art = { -4.22, 8.98, 223.13, 80.49 }, health = { 21.73, 33.53, 121.67, 19.27 }, power = { 21.73, 55.75, 121.36, 10.1 }, name = { 86.0, 125.5 } },
+	aim = { art = { -4.22, 8.98, 223.13, 80.49 }, health = { 21.73, 33.53, 121.67, 19.27 }, power = { 21.73, 55.75, 121.36, 10.1 }, auras = { 69.0, 17.8 }, name = { 86.0, 125.5 } },
 	key = "monk", art = { -6.34, -15.72, 233.55, 110.48 }, holes = "MonkHoles", sd = "MonkFrameSD",
 	pictures = { { 256, "MonkFrameSmall", "Small" }, { 0, "MonkFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 27, health = { 95.6, 33.53, 112.35, 19.42 }, power = { 95.6, 55.75, 112.35, 10.26 },
@@ -595,7 +596,7 @@ local MONK = {
 }
 -- (Its ring is smaller and 4 points further right, and its bars are shorter.)
 local DEATHKNIGHT = {
-	aim = { art = { 8.37, 13.02, 210.82, 78.34 }, health = { 22.38, 36.25, 120.77, 16.51 }, power = { 22.58, 56.22, 121.34, 8.64 }, name = { 83.2, 119.0, 27.8 }, faceAt = { 173.7, 49.7 }, face = 24.70, level = { 203.2, 73.9 } },
+	aim = { art = { 8.37, 13.02, 210.82, 78.34 }, health = { 22.38, 36.25, 120.77, 16.51 }, power = { 22.38, 56.22, 121.54, 8.64 }, auras = { 69.3, 17.9 }, name = { 83.2, 119.0, 27.8 }, faceAt = { 173.7, 49.7 }, face = 24.70, level = { 203.2, 73.9 } },
 	key = "deathknight", art = { -2.61, -9.66, 229.97, 104.27 }, holes = "DeathKnightHoles", sd = "DeathKnightFrameSD",
 	pictures = { { 256, "DeathKnightFrameSmall", "Small" }, { 0, "DeathKnightFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	-- (Cold curls off the horns; mist sinks off the ice, a little rises off the horns, flakes fall: Media/make_deathknight_frost.py.)
@@ -615,7 +616,7 @@ local DEATHKNIGHT = {
 }
 -- (Its horns stand 27 points over the game's frame's top; its name runs to the copper corner: no blade there, the user, 2026-12-29.)
 local DEMONHUNTER = {
-	aim = { art = { 10.48, 6.11, 207.74, 82.94 }, health = { 24.30, 34.14, 121.15, 19.39 }, power = { 23.73, 55.45, 121.92, 9.79 }, name = { 91.5, 111, 27.2 }, faceAt = { 178.0, 49.3 }, face = 28.25, level = { 203.2, 73.9 } },
+	aim = { art = { 10.48, 6.11, 207.74, 82.94 }, health = { 23.73, 34.14, 121.72, 19.39 }, power = { 23.73, 55.45, 121.92, 9.79 }, auras = { 69.0, 19.1 }, name = { 91.5, 111, 27.2 }, faceAt = { 178.0, 49.3 }, face = 28.25, level = { 203.2, 73.9 } },
 	key = "demonhunter", art = { -7.58, -28.47, 229.82, 152.44 }, holes = "DemonHunterHoles", sd = "DemonHunterFrameSD",
 	pictures = { { 256, "DemonHunterFrameSmall", "Small" }, { 0, "DemonHunterFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 86.12, 33.53, 124.31, 20.04 }, power = { 85.65, 54.98, 124.78, 10.1 },
@@ -1316,7 +1317,7 @@ local function Flip(look)
 	return {
 		key = look.key, art = aim.art, holes = file .. "Holes", sd = look.sd and file .. "SD", pictures = { { look.pictures[2][1], file .. "Small", "Small" }, { 0, file .. "Tiny", "Tiny" } },
 		face = aim.face or look.face, faceAt = aim.faceAt or { WIDE - at[1], at[2] }, health = aim.health, power = aim.power,
-		name = { aim.name[1], aim.name[3] or look.name[2], aim.name[2] }, level = aim.level or { WIDE - look.level[1], look.level[2] },
+		auras = aim.auras, name = { aim.name[1], aim.name[3] or look.name[2], aim.name[2] }, level = aim.level or { WIDE - look.level[1], look.level[2] },
 	}
 end
 local function Plain(value) return value ~= nil and not (issecretvalue and issecretvalue(value)) end
@@ -1426,6 +1427,9 @@ local function Aim(o)
 		o.look, o.f = look, f or nil
 		if o.f then o.f:Show() end
 		Wears(o.host, o.f)
+		if (o.key == "target" or o.key == "focus" or o.key == "self") and ns.UnitAuraEdges then
+			ns.UnitAuraEdges(o.host.stand or o.host, o.f and o.f.look.auras) -- (its buffs flush against it; a creature's: the game's place)
+		end
 		if o.key == "target" and ns.RangePortraitMoved then ns.RangePortraitMoved() end
 	end
 	if not look then return end
@@ -1529,6 +1533,7 @@ local function TakeOff(o)
 	if o.look then Units.PARTS[o.key](o.host, false) end
 	o.look, o.f, o.on, o.listens, o.bad = nil, nil, false, nil, nil
 	Wears(o.host, nil)
+	if ns.UnitAuraEdges then ns.UnitAuraEdges(o.host.stand or o.host, nil) end
 	if o.key == "target" and ns.RangePortraitMoved then ns.RangePortraitMoved() end
 end
 local function Members()

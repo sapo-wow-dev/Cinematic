@@ -12,6 +12,8 @@
 --   * Forever: one container (GetAuraContainer). Retail: each aura button not
 --     hung on another aura of the frame (the start of each row).
 -- Called from UnitStyle.lua each time it lays out a frame's plate.
+-- And flush against a class's frame (Style/Class/ClassFrames.lua, the user, 2026-12-30), under it or over it: the game hangs the row on
+-- its own see-through picture, 4 to 7 units off ours. Worked out from that picture's height and our art's solid edges (aim.auras).
 local _, ns = ...
 local _, hooksecurefunc = ns.TimedFile("Style/UnitAuraLift.lua")
 ns.Module("style", function() -- (the rest of this file: only with Style loaded, Modules.lua)
@@ -23,6 +25,7 @@ local lifts = setmetatable({}, { __mode = "k" })   -- frame -> its lift now (fra
 local plates = setmetatable({}, { __mode = "k" })  -- frame -> its theme plate
 local lifted = setmetatable({}, { __mode = "k" })  -- moved region -> what's on it now (its units)
 local hooked = setmetatable({}, { __mode = "k" })  -- region -> its frame
+local edges = setmetatable({}, { __mode = "k" })   -- frame -> a class's art on it: { its lower edge, its upper }, down from the frame's top
 local framesHooked = setmetatable({}, { __mode = "k" })
 
 local function Readable(v)
@@ -49,8 +52,23 @@ local function PlateTop(plate)
 	return top * plate:GetEffectiveScale()
 end
 
+-- To a class's edge, or nil with none on. (The game's row: 9 over its picture's bottom, 6 under its top; the picture is in the middle
+-- of the frame, 68 high of 100.)
+local function EdgeLift(frame, onTop)
+	local edge = edges[frame]
+	if not edge then return nil end
+	local holder = frame.TargetFrameContainer
+	local picture = holder and holder.FrameTexture
+	local high = picture and picture.GetHeight and picture:GetHeight()
+	if not Readable(high) or high < 30 or high > 99 then high = 68 end
+	if onTop then return 50 - high / 2 + 6 - edge[2] end
+	return 50 + high / 2 - 9 - edge[1]
+end
+
 -- What to lift by, in the frame's units: 0 with buffs under it or no plate.
 local function Need(frame)
+	local flush = EdgeLift(frame, frame.buffsOnTop == true)
+	if flush then return flush end
 	local plate = plates[frame]
 	if not (frame.buffsOnTop == true and plate and plate:IsShown()) then return 0 end
 	local strip = Strip(frame)
@@ -70,10 +88,12 @@ local function Need(frame)
 	return math.min(over + GAP, MAX_LIFT)
 end
 
--- The regions the game places for the row.
+-- The regions the game places for the row. (One list, filled again: this runs on every aura change of a target in a class's frame.)
+local list = {}
+local function Container(frame) return frame.GetAuraContainer and frame:GetAuraContainer() end
 local function Rows(frame)
-	local list = {}
-	local ok, container = pcall(function() return frame.GetAuraContainer and frame:GetAuraContainer() end)
+	wipe(list)
+	local ok, container = pcall(Container, frame)
 	if ok and type(container) == "table" and container.AdjustPointsOffset then
 		list[1] = container
 		return list
@@ -90,8 +110,9 @@ local function Rows(frame)
 end
 
 -- One region to the frame's lift: by the difference from what's on it.
+local function Ratio(frame, region) return frame:GetEffectiveScale() / region:GetEffectiveScale() end
 local function Lift(region, frame)
-	local okS, ratio = pcall(function() return frame:GetEffectiveScale() / region:GetEffectiveScale() end)
+	local okS, ratio = pcall(Ratio, frame, region)
 	if not (okS and Readable(ratio) and ratio > 0) then return end
 	local want = (lifts[frame] or 0) * ratio
 	local delta = want - (lifted[region] or 0)
@@ -100,6 +121,11 @@ local function Lift(region, frame)
 	-- fresh one, the other ours already: left alone rather than doubled.)
 	local okN, points = pcall(region.GetNumPoints, region)
 	if okN and Readable(points) and points > 1 then return end
+	-- (Never a protected one in a fight: the next aura change after it does it.)
+	if InCombatLockdown() then
+		local okP, locked = pcall(region.IsProtected, region)
+		if okP and Readable(locked) and locked then return end
+	end
 	local ok = pcall(region.AdjustPointsOffset, region, 0, delta)
 	if ok then lifted[region] = want end
 end
@@ -123,10 +149,7 @@ local function Apply(frame)
 	end
 end
 
--- From UnitStyle.lua's plate layout: frame, its plate (nil or hidden: no lift).
-function ns.UnitAuraLift(frame, plate)
-	if frame ~= _G.TargetFrame and frame ~= _G.FocusFrame then return end
-	plates[frame] = plate
+local function Watch(frame)
 	if not framesHooked[frame] and type(frame.UpdateAuras) == "function" then
 		framesHooked[frame] = true
 		-- (Auras come and go, and Buffs On Top flips: the row again after the game's layout.)
@@ -144,8 +167,26 @@ function ns.UnitAuraLift(frame, plate)
 			Apply(self)
 		end)
 	end
+end
+
+-- From UnitStyle.lua's plate layout: frame, its plate (nil or hidden: no lift).
+function ns.UnitAuraLift(frame, plate)
+	if frame ~= _G.TargetFrame and frame ~= _G.FocusFrame then return end
+	plates[frame] = plate
+	Watch(frame)
 	Apply(frame)
 end
+
+-- From ClassFrames.lua as a class's frame goes on or off: its edges, or nil for the game's own place. (Any other frame, the Shoulder
+-- Cam's stand-in: kept for UnitAuraEdgeLift, it lays out its own icons.)
+function ns.UnitAuraEdges(frame, edge)
+	if edges[frame] == edge then return end
+	edges[frame] = edge
+	if frame ~= _G.TargetFrame and frame ~= _G.FocusFrame then return end
+	Watch(frame)
+	Apply(frame)
+end
+ns.UnitAuraEdgeLift = EdgeLift
 
 -- For the dev copy's test (Dev/AuraPlateTest.lua): the lift now, in frame units.
 function ns.UnitAuraLiftNow(frame)

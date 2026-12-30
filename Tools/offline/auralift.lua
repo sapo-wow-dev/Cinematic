@@ -191,5 +191,42 @@ Check("no theme: row back to the game's place", math.abs(Px(row, "bottom") - gam
 Place()
 Check("no theme, game places it again: untouched", math.abs(Px(row, "bottom") - gameBottom) < 0.01)
 
+-- A class's frame on it (Style/Class/ClassFrames.lua): the row flush against its edges, under it or over it, once however often it's laid out.
+local BELOW, OVER = { 69.1, 17.9 }, { 68.2, 18.1 }
+local px = frame:GetEffectiveScale()
+local function Raised() return (Px(row, "bottom") - gameBottom) / px end
+local function Is(want, name) Check(name, math.abs(Raised() - want) < 0.01, ("raised %.2f, want %.2f"):format(Raised(), want)) end
+frame.buffsOnTop = false
+Place()
+ns.UnitAuraEdges(frame, BELOW)
+Is(75 - 69.1, "a class's frame, buffs under it: up to its edge")
+Place()
+frame:UpdateAuras()
+frame:UpdateAuras()
+Is(75 - 69.1, "placed and laid out again: once")
+ns.UnitAuraEdges(frame, OVER)
+Is(75 - 68.2, "another class: its own edge")
+frame.buffsOnTop = true
+frame:UpdateAuras()
+Is(22 - 18.1, "buffs on top: down to the upper edge's height")
+holder.FrameTexture.GetHeight = function() return 67 end
+frame:UpdateAuras()
+Is(22.5 - 18.1, "a picture 67 high: from its own height")
+holder.FrameTexture.GetHeight = function() return SECRET end
+frame:UpdateAuras()
+Is(22 - 18.1, "its height secret: from the usual one")
+-- (A protected row in a fight: left alone, right after it.)
+row.IsProtected = function() return true end
+InCombatLockdown = function() return true end -- luacheck: ignore 121
+ns.UnitAuraEdges(frame, nil)
+Is(22 - 18.1, "a protected row in a fight: not touched")
+InCombatLockdown = function() return false end -- luacheck: ignore 121
+frame:UpdateAuras()
+ns.UnitAuraEdges(frame, BELOW)
+ns.UnitAuraEdges(frame, nil)
+Is(0, "off (a creature, the game's frame): back to the game's place")
+Place()
+Is(0, "off, placed again: untouched")
+
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end
