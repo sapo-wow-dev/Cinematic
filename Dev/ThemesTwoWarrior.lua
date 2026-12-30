@@ -394,8 +394,6 @@ PIECES.demonhunter = {
 		{ 8, 0, { "flip", 1.55, 1.1 }, { "fade", 1.55, 1.1, 1, 1 }, { "fade", 2.65, 0.01, 0, 0 } } },
 	{ "DemonHunterGlintRight", { 97.46, -9.66, 15.54, 31.08 }, layer = 2, alpha = 0,
 		{ 8, 0, { "flip", 2.5, 0.95 }, { "fade", 2.5, 0.95, 1, 1 }, { "fade", 3.45, 0.01, 0, 0 } } },
-	{ "DemonHunterGlintEnd", { 209.34, 8.98, 16.78, 33.56 }, layer = 2, alpha = 0,
-		{ 8, 0, { "flip", 3.35, 0.85 }, { "fade", 3.35, 0.85, 1, 1 }, { "fade", 4.2, 0.01, 0, 0 } } },
 }
 PIECES.monk = { mask = { 7.65, -16.81, 93.85, 112.5 },
 	{ "MonkFeathersLeftRest", { -6.03, -9.98, 53.45, 60.91 }, layer = -1, alpha = 1,
@@ -597,8 +595,8 @@ local DEATHKNIGHT = {
 -- (Its horns stand 27 points over the game's frame's top; its name ends at the glaive.)
 local DEMONHUNTER = {
 	aim = { art = { 10.48, 6.11, 207.74, 82.94 }, health = { 24.30, 34.14, 121.15, 19.39 }, power = { 23.73, 55.45, 121.92, 9.79 }, name = { 91.5, 111, 27.2 }, faceAt = { 178.0, 49.3 }, face = 28.25, level = { 203.2, 73.9 } },
-	key = "demonhunter", art = { -7.58, -28.47, 235.72, 152.44 }, holes = "DemonHunterHoles",
-	pictures = { { 600, "DemonHunterFrame", "" }, { 300, "DemonHunterFrameSmall", "Small" }, { 0, "DemonHunterFrameTiny", "Tiny" } },
+	key = "demonhunter", art = { -7.58, -28.47, 229.82, 152.44 }, holes = "DemonHunterHoles", sd = "DemonHunterFrameSD",
+	pictures = { { 512, "DemonHunterFrame", "" }, { 256, "DemonHunterFrameSmall", "Small" }, { 0, "DemonHunterFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 86.12, 33.53, 124.31, 20.04 }, power = { 85.65, 54.98, 124.78, 10.1 },
 	name = { 137.7, 26.6, 101.2 }, level = { 29, 73.6 }, tile = { scale = 0.69, x = 16.5, y = -29.9 },
 }

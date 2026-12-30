@@ -372,9 +372,6 @@ ignore:
   - Textures/DemonHunterFireRight.tga
   - Textures/DemonHunterFireRightSmall.tga
   - Textures/DemonHunterFireRightTiny.tga
-  - Textures/DemonHunterGlintEnd.tga
-  - Textures/DemonHunterGlintEndSmall.tga
-  - Textures/DemonHunterGlintEndTiny.tga
   - Textures/DemonHunterGlintLeft.tga
   - Textures/DemonHunterGlintLeftSmall.tga
   - Textures/DemonHunterGlintLeftTiny.tga

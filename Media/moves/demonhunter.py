@@ -1,4 +1,4 @@
-"""The Demon Hunter frame's moving parts (preview): fel fire on the two big horns, a glint along the four blades.
+"""The Demon Hunter frame's moving parts (preview): fel fire on the two big horns, a glint along the three blades.
 Coordinates are Media/demonhunter_frame.png's pixels. Everything is a FlipBook: 32 pictures, 8 across, 4 down, cells 1:2 (64x128).
   FIRE[horn]    box, 32 pictures, one round = FIRELOOP seconds, always playing
   GLINT[blade]  box, 32 pictures, played once from START for LONG seconds each LOOP, empty in the first and last picture
@@ -53,8 +53,7 @@ def fire(side,k,ss=1):
 # ---- glint: the sharp edge it runs along, where the blade may be lit, its box, when, how long, and the point that sparks
 BLADES={'low':([(288,911),(262,908),(230,902),(200,890),(172,872),(146,848),(118,818),(100,790),(88,762),(74,728),(66,698),(61,668)],[(50,655),(108,600),(130,600),(128,680),(150,770),(225,870),(200,790),(215,790),(300,905),(296,922),(230,920),(120,850)],(52,520,204*1+44,496),.5,1.15,(284,909)),
         'left':([(117,414),(96,399),(72,378),(52,352),(33,330),(17,319),(15,300),(18,268),(25,238),(38,210),(56,186),(79,169)],[(5,160),(90,160),(78,215),(70,245),(80,290),(110,318),(160,325),(150,345),(170,362),(122,375),(122,425),(100,415),(5,330)],(-16,160,136,272),1.55,1.1,(78,171)),
-        'right':([(700,177),(716,186),(731,206),(745,232),(753,256),(758,284),(760,308),(756,326),(740,338),(733,351)],[(692,170),(770,240),(770,335),(745,352),(630,352),(650,325),(700,300),(712,250),(705,215)],(676,164,100,200),2.5,.95,(702,179)),
-        'end':([(1450,438),(1466,422),(1480,400),(1489,376),(1493,348),(1492,326),(1488,307)],[(1335,385),(1395,372),(1440,355),(1485,300),(1500,300),(1500,400),(1452,448),(1415,405),(1340,415)],(1396,284,108,216),3.35,.85,(1489,310))}
+        'right':([(700,177),(716,186),(731,206),(745,232),(753,256),(758,284),(760,308),(756,326),(740,338),(733,351)],[(692,170),(770,240),(770,335),(745,352),(630,352),(650,325),(700,300),(712,250),(705,215)],(676,164,100,200),2.5,.95,(702,179))}
 START={n:v[3] for n,v in BLADES.items()}; LONG={n:v[4] for n,v in BLADES.items()}; GLINTBOX={n:v[2] for n,v in BLADES.items()}
 def blade(n):
     """The blade's own green paint, how far along its edge each pixel lies, and how far in from it."""

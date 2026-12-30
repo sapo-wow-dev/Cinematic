@@ -20,7 +20,7 @@ Marks: **OK** you said yes · **?** not judged yet · **redo** you said no · **
 | Rogue | liked | liked | ? | ? | ? | ? | pick: A or B at 75%, B suggested | ? |
 | Warlock | liked | liked | ? | ? | ? | ? | pick: ideas 1 to 11, 1 suggested | ? |
 | Priest | liked | liked | ? | ? | ? | ? | waits for its Gemini picture | ? |
-| Demon Hunter | liked | liked | ? | ? | ? | ? | liked | ? |
+| Demon Hunter | OK (no blade at the bars' end, a longer name plate) | OK (no glint there) | OK | OK | OK (thin ring) | OK | OK as it is | OK |
 | Monk | liked | liked | ? | ? | ? | ? | pick: C or a rerun, C suggested | ? |
 | Death Knight | OK | OK | OK (your frame's steel, shorter icicles) | OK | OK (thin ring, same steel) | OK (same steel) | OK (the sword, chain and shoulder in ice, no stone, 70%) | OK |
 | Evoker | OK | OK (stronger) | OK (gem in the frame's red) | OK | OK (thin ring) | OK | OK (Gemini, no board, 85% size) | OK |
@@ -53,7 +53,7 @@ Already done for all 13: small emblems at 70%, see-through empty bars, bar ends 
 | Rogue | | to do | to do | | | |
 | Warlock | | to do | to do | | | |
 | Priest | | to do | to do | | | |
-| Demon Hunter | | to do | to do | | | |
+| Demon Hunter | done: your frame | done | done | done (2026-12-29, q46ba) | done | done |
 | Monk | | to do | to do | | | |
 | Death Knight | done: 3, 5, 6, 7 | done | done | done (2026-12-29, q79b4) | done | done |
 | Evoker | done: bar end, target gem, embers and gems | done | done | done (2026-12-29, qf958) | done | done |
