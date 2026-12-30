@@ -577,8 +577,8 @@ local MONK = {
 -- (Its ring is smaller and 4 points further right, and its bars are shorter.)
 local DEATHKNIGHT = {
 	aim = { art = { 8.37, 13.02, 210.82, 82.94 }, health = { 22.38, 36.25, 120.77, 16.51 }, power = { 22.58, 56.22, 121.34, 8.64 }, name = { 83.2, 119.0, 27.8 }, faceAt = { 173.7, 49.7 }, face = 24.70, level = { 203.2, 73.9 } },
-	key = "deathknight", art = { -2.61, -9.66, 229.97, 104.27 }, holes = "DeathKnightHoles",
-	pictures = { { 600, "DeathKnightFrame", "" }, { 300, "DeathKnightFrameSmall", "Small" }, { 0, "DeathKnightFrameTiny", "Tiny" } },
+	key = "deathknight", art = { -2.61, -9.66, 229.97, 104.27 }, holes = "DeathKnightHoles", sd = "DeathKnightFrameSD",
+	pictures = { { 512, "DeathKnightFrame", "" }, { 256, "DeathKnightFrameSmall", "Small" }, { 0, "DeathKnightFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	-- (Cold curls off the horns; mist sinks off the ice, a little rises off the horns, flakes fall: Media/make_deathknight_frost.py.)
 	moves = {
 		loop = 2.4, flames = { { "DeathKnightFrostLeft", { 21.32, -10.91, 12.43, 24.86 } }, { "DeathKnightFrostRight", { 83.01, -10.91, 12.43, 24.86 } } },

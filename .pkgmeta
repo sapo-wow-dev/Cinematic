@@ -112,6 +112,30 @@ ignore:
   - Textures/DeathKnightMapRing.tga
   - Textures/DeathKnightMapSquare.tga
   - Textures/DeathKnightZonePanel.tga
+  - Textures/DeathKnightBarEndSD.tga
+  - Textures/DeathKnightCastBarSD.tga
+  - Textures/DeathKnightFrameSD.tga
+  - Textures/DeathKnightFrostLeftSD.tga
+  - Textures/DeathKnightFrostRightSD.tga
+  - Textures/DeathKnightLittleSD.tga
+  - Textures/DeathKnightMapRingSD.tga
+  - Textures/DeathKnightMapSquareSD.tga
+  - Textures/DeathKnightTargetSD.tga
+  - Textures/DeathKnightZonePanelSD.tga
+  - Textures/DemonHunterBarEndSD.tga
+  - Textures/DemonHunterCastBarSD.tga
+  - Textures/DemonHunterEyesSD.tga
+  - Textures/DemonHunterFireLeftSD.tga
+  - Textures/DemonHunterFireRightSD.tga
+  - Textures/DemonHunterFrameSD.tga
+  - Textures/DemonHunterGlintLeftSD.tga
+  - Textures/DemonHunterGlintLowSD.tga
+  - Textures/DemonHunterGlintRightSD.tga
+  - Textures/DemonHunterLittleSD.tga
+  - Textures/DemonHunterMapRingSD.tga
+  - Textures/DemonHunterMapSquareSD.tga
+  - Textures/DemonHunterTargetSD.tga
+  - Textures/DemonHunterZonePanelSD.tga
   - Textures/DemonHunterBarEnd.tga
   - Textures/DemonHunterCastBar.tga
   - Textures/DemonHunterMapRing.tga

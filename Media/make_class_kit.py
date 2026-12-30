@@ -241,8 +241,154 @@ def livelier(pic, box, px, plate):
     return np.where(plate[..., None], np.dstack([o, al]), np.dstack([np.clip(c, 0, 1), al]))
 
 
+def polar(a, cx, cy):
+    v, u = np.mgrid[:a.shape[0], :a.shape[1]].astype(np.float32)
+    return np.hypot(u - cx, v - cy), np.degrees(np.arctan2(u - cx, cy - v)) % 360
+
+
+def calmer(a):
+    """The Paladin's target frame, premultiplied, with four studs on its ring in place of eight and none on the level's (the user, 2026-12-29): plain
+    arcs of the same ring drawn over them, mirrored in from both sides."""
+    def at(a, cx, cy, r, t):
+        t = np.radians(t)
+        return np.dstack([nd.map_coordinates(a[..., i], [cy - r * np.cos(t), cx + r * np.sin(t)], order=1) for i in range(4)])
+
+    def plain(a, cx, cy, where, half, r0, r1):
+        r, t = polar(a, cx, cy)
+        d = (t - where + 180) % 360 - 180
+        w = np.clip(d / 6 + .5, 0, 1)[..., None]
+        new = at(a, cx, cy, r, where - 2 * half - d) * (1 - w) + at(a, cx, cy, r, where + 2 * half - d) * w
+        m = (np.clip((half - abs(d)) / 1.5 + .5, 0, 1) * np.clip(r - r0, 0, 1) * np.clip(r1 - r, 0, 1))[..., None]
+        return a * (1 - m) + new * m
+    ring, level = (1015, 234), (1145, 361)
+    a = a.copy()
+    for where, to in ((45, 200), (225, 200), (315, 191.5)):
+        a = plain(a, *ring, where, 10.5, 128, to)
+    r, t = polar(a, *ring)
+    tip = (r > 190.5) & (r < 215)                   # (the studs' tips, past the ring: out, or the name's panel over them)
+    a[tip & (((t > 30) & (t < 60)) | ((t > 212) & (t < 235.5)))] = 0
+    m = (nd.gaussian_filter((tip & (t > 303) & (t < 327)).astype(np.float32), .7) * (r > 190.5))[..., None]
+    a = a * (1 - m) + np.roll(a, 45, 1) * m
+    badge, far = a.copy(), polar(a, *level)[0]
+    for where in (0, 90, 180, 270):
+        badge = plain(badge, *level, where, 17, 50, 69)
+    # Behind the level: the ring's other side.
+    m = (np.clip((t - 101) / 2, 0, 1) * np.clip((170 - t) / 2, 0, 1) * (r > 125) * (r < 193))[..., None]
+    a = a * (1 - m) + at(a, *ring, r, 360 - t) * m
+    a = np.where((far < 95)[..., None] & (r > 192)[..., None], 0, a)
+    m = np.clip(69.5 - far, 0, 1)[..., None]
+    return (badge * m + a * (1 - m)).astype(np.float32)
+
+
+def royal(pic, box, px, plate):
+    """The Paladin's finished target frame in its player frame's own gold, silver and blue (the user, 2026-12-29: "Build it"): each metal takes the
+    colors that one has there, dark for dark and light for light. pic, px, plate: as harder's; box: round what's drawn."""
+    grays = np.array([.3, .59, .11], np.float32)
+
+    def kinds(c):
+        most = c.max(2)
+        sat = (most - c.min(2)) / np.maximum(most, .02)
+        gold = np.clip((sat - .30) * 8, 0, 1) * (c[..., 0] > c[..., 2] * 1.25)
+        blue = np.clip((c[..., 2] / np.maximum(c[..., 0], .02) - 1.18) * 8, 0, 1) * (sat > .15)
+        return gold, blue, np.clip(1 - gold - blue, 0, 1)
+    own = np.asarray(Image.open(os.path.join(HERE, 'paladin_frame.png')).convert('RGBA'), np.float32) / 255
+    solid, own = nd.binary_erosion(own[..., 3] > .95, iterations=6), own[..., :3]
+    v, u = np.mgrid[:own.shape[0], :own.shape[1]]
+    strip = (u > 745) & (u < 1350) & (v > 352) & (v < 408)      # (its name's panel)
+
+    def colors(m):
+        c = own[m]
+        return np.stack([q.mean(0) for q in np.array_split(c[np.argsort(c @ grays)], 64)])
+    (gold, blue, steel), (g, b, s) = kinds(own), kinds(pic[..., :3])
+    looks = ((g, colors(solid & (gold > .8) & (u > 150)), .9), (b, colors(strip & (blue > .5)), .85),
+             (s, colors(solid & (steel > .9) & (own.max(2) > .12)), .55))
+    o, al = pic[..., :3], pic[..., 3].astype(np.float32)
+    y = (match((o * al[..., None]).astype(np.float32), al, px, .55, .45, .30) / np.maximum(al, .02)[..., None]) @ grays * .5 + (o @ grays) * .5
+    c = o.copy()
+    for m, look, much in looks:
+        there = np.sort(y[(m > .6) & (al > .95) & (o.max(2) > .10)])
+        rank = np.searchsorted(there, y) / len(there) * 63
+        new = np.dstack([np.interp(rank, np.arange(64), look[:, i]) for i in range(3)])
+        t = (nd.gaussian_filter(m, .5) * much * np.clip((o.max(2) - .06) / .08, 0, 1))[..., None]
+        c = c * (1 - t) + new * t
+    gem = nd.gaussian_filter(((polar(pic, 158.5, 197)[0] < 22) & (g > .5)).astype(np.float32), .8)[..., None]
+    c = c * (1 - gem) + np.clip(o * np.array([1.12, 1.06, .9]), 0, 1) * gem
+    edge = np.clip(nd.distance_transform_edt(al > .5) / px, 0, 1.4)
+    c = c * (.4 + .6 * np.clip((edge - .6) / .6, 0, 1))[..., None]
+    return np.where(plate[..., None], pic, np.dstack([np.clip(c, 0, 1), al]))
+
+
+# The Hunter's bones in its skull's yellow-green, and its rails and level ring in the gray steel of its player frame: the colors measured there.
+BONE, IRON = np.array([1.003, 1.087, 1.05]), np.array([1.07, .98, .915])
+
+
+def bones(o, al, px):
+    """-> where the painted bones and fangs are, ending softly. o: straight colors."""
+    hi, lo = o.max(2), o.min(2)
+    s = (hi - lo) / np.maximum(hi, .02)
+    m = (o[..., 0] >= o[..., 1]) & (o[..., 1] > o[..., 2] * 1.08) & (o[..., 1] > o[..., 0] * .82) & (s > .12) & (s < .58) & (hi > .42) & (al > .5)
+    lab, n = nd.label(nd.binary_closing(m, iterations=2))
+    big = nd.sum(m, lab, range(n + 1)) > 900
+    return nd.gaussian_filter(nd.binary_fill_holes(big[lab] & (lab > 0)).astype(np.float32), .25 * px)[..., None]
+
+
+def rugged(pic, px, iron, plate):
+    """The Hunter's finished target frame painted over to match its player frame (the user, 2026-12-29: "Yes, your picks"): harder light and shadow, each
+    thing in its own color; BONE and IRON. iron: where the green becomes steel (the portrait's ring stays green); px, plate: as harder's."""
+    o, al, grays = pic[..., :3], pic[..., 3].astype(np.float32), np.array([.3, .59, .11], np.float32)
+
+    def rough(n, s):
+        return nd.gaussian_filter(n.astype(np.float32), s)[..., None]
+
+    def light(c):
+        return (c @ grays)[..., None]
+
+    def near(n):
+        return rough(n[..., 0] * al, 3 * px) / np.maximum(rough(al, 3 * px), .05)
+    y0 = light(o)
+    c = match((o * al[..., None]).astype(np.float32), al, px, .55, .45, .30) / np.maximum(al, .02)[..., None]
+    y = light(c) * .6 + y0 * .4
+    c = np.clip(o * np.minimum(y / np.maximum(y0, .03), 2.4), 0, 1) * .7 + c * .3
+    c = np.clip(c * np.clip(near(y0) / np.maximum(near(light(c)), .02), 1, 1.8) * 1.03, 0, 1)      # (as bright as it was)
+    m = bones(o, al, px)
+    c = c * (1 - m) + np.clip(c * BONE, 0, 1) * m
+    m = rough(np.clip((o[..., 1] - o[..., 0]) * 14, 0, 1) * iron, .3 * px)
+    c = c * (1 - m) + np.clip(light(c) * 1.18 * IRON, 0, 1) * m
+    return np.where(plate[..., None], pic, np.dstack([np.clip(c, 0, 1), al]))
+
+
+STEEL = np.array([84, 82, 95], np.float32) / 255        # the Death Knight's player frame's, measured there
+
+
+def frosted(a, name=''):
+    """The Death Knight's piece in its player frame's purple-gray steel; the ice and the gem keep their blue, and the dark strips behind the names stay as
+    dark (the user, 2026-12-29: "Build them"). a: straight colors."""
+    c, al = a[..., :3], a[..., 3]
+    steel = 1 - np.clip(((c[..., 2] - c[..., 0]) / np.maximum(c.max(2), .05) - .33) / .17, 0, 1)
+    k = STEEL / c[(al > .8) & (steel > .95) & (c.mean(2) > 35 / 255)].mean(0)
+    light = np.clip((c.mean(2, keepdims=True) - .2) / .12, 0, 1)
+    k = k / k.mean() * (1 + (k.mean() - 1) * light)
+    return np.dstack([np.clip(c * (1 + (k - 1) * steel[..., None]), 0, 1), al]).astype(np.float32)
+
+
+def shorter(a, x0, x1, y0):
+    """Premultiplied: what hangs under y0 between x0 and x1, half as long (the Death Knight's icicles under the target's face)."""
+    a, part = a.copy(), a[y0:, x0:x1]
+    n = part.shape[0]
+    at = np.arange(n) * 2.
+    low = np.clip(at.astype(int), 0, n - 2)
+    new = part[low] * (1 - at + low)[:, None, None] + part[low + 1] * (at - low)[:, None, None]
+    new[at >= n - 1] = 0
+    a[y0:, x0:x1] = new
+    return a
+
+
 def target(key, a, title):
     import make_class_art as A
+    if key == 'paladin':
+        a = calmer(a)
+    if key == 'deathknight':
+        a = shorter(a, *(round((x - 178) / TARGET + 893.5) + PAD for x in (152, 188)), round((86 - 49) / TARGET + 276.4) - 45)
     pic = straight(a)
     face = (872 if key == 'deathknight' else 895, 279)
     seeds = {'face': face, 'health': (405, 250), 'power': (405, 336), 'level': (1025, 406)}
@@ -265,8 +411,20 @@ def target(key, a, title):
         pic = harder(pic, (box[2] - box[0]) / 270, np.hypot(u - PAD - 1025, v + 45 - 406) < 54)
     if key == 'druid':
         pic = livelier(pic, box, (box[2] - box[0]) / 252.5, np.hypot(u - PAD - 1025, v + 45 - 406) < 50)
-    hard = key in ('shaman', 'druid')      # (painted over: hard enough as they are)
-    A.tga(pic, (512, 256), title + 'TargetSmall', box, 0 if hard else 40)
+    if key == 'paladin':
+        pic = royal(pic, box, (box[2] - box[0]) / 261, np.hypot(u - PAD - 1025, v + 45 - 406) < 50)
+    if key == 'hunter':
+        level, x, y = np.hypot(u - PAD - 1025, v + 45 - 406), abs(u - PAD - 1025), abs(v + 45 - 406)
+        iron = ((np.hypot(u - PAD - 895, v + 45 - 279) > 186) & (u - PAD < 760)) | (level < 72) | (((x < 9) | (y < 9)) & (level < 90))
+        pic = rugged(pic, (box[2] - box[0]) / 250, iron, level < 50)
+    if key == 'deathknight':
+        pic = frosted(pic)
+    if key == 'evoker':         # (its gem: the red of the one on its player frame, it was pinker: the user, 2026-12-29)
+        gem = (pic[..., 0] > pic[..., 1] * 1.9) & (pic[..., 0] > .18) & (pic[..., 3] > .05) & (u < box[0] + .3 * (box[2] - box[0]))
+        gem = nd.gaussian_filter(gem.astype(np.float32), .8)[..., None]
+        pic = np.dstack([pic[..., :3] * (1 - gem + np.array([.934, .985, .498]) * gem), pic[..., 3]])
+    hard = key in ('shaman', 'druid', 'paladin', 'hunter')      # (painted over: hard enough as they are)
+    A.tga(pic, (512, 256), title + 'TargetSmall', box, 20 if key == 'paladin' else 0 if hard else 40)
     A.tga(pic, (256, 128), title + 'TargetTiny', box, 30 if hard else 70)
     A.tga(np.dstack([wide] * 4), (512, 256), title + 'TargetHoles', box)
 
@@ -305,6 +463,10 @@ CORNER = dict(warrior={325: 315, 215: 225})
 THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 10), (38, 7), (206, 5)]),
             warrior=(14, 96.8, 117.5, [(180, 8), (90, 8), (214.5, 8), (325, 8)] + [(at, 3) for at in (0, 28.5, 59, 121, 151, 239.5, 270, 300)]),      # (its knob, blocks, studs)
             druid=(14, 96.4, 116.8, [(180, 8.5), (45, 10.5), (224.5, 10.5), (125, 24), (261.5, 16), (341.5, 17.5)]))     # (its gem, ropes, vines)
+# (The Death Knight's gem, the middle of its ice, its rivets and its plates' joints.)
+THIN['deathknight'] = (14, 96.3, 119.2, [(180, 7.5), (133.5, 8), (313.5, 8)] + [(at, 3) for at in (16, 31, 60, 75, 105, 119.5, 149, 164, 196, 211, 240, 255, 284.5, 299.5, 329, 344)]
+                       + [(at, 2) for at in (23.5, 68, 111.8, 156.5, 204, 248, 291.8, 336.5)])
+THIN['monk'] = (14, 94.1, 118.2, [(180, 8.5)] + [(at, 9.5) for at in (45, 135, 225.5, 314.5)])      # (its gem, its four jade blocks)
 INNER = 96.5
 
 
@@ -483,6 +645,9 @@ def make(key):
 
     a, (mx, my) = r['map'], r.get('mapat', (1160, 312))
     a, cx, cy = thin(key, a, MAPMID[0] - mx, MAPMID[1] - my)
+    if key == 'deathknight':
+        a = frosted(straight(a))
+        a[..., :3] *= a[..., 3:]
     b = tight(a)
     A.tga(straight(a), (512, 512), title + 'MapRing', b, 30)
     flat, fb, said = square(key, a, cx, cy)
@@ -498,14 +663,14 @@ def make(key):
     a = r['zone']
     b = tight(a, 2)
     k = ZONEBAR * (.6 * 1.13 / (W / 1248) / .3744 if key == 'druid' else 1)
-    A.tga(straight(a), (256, 64), title + 'ZonePanel', b, 40)
+    A.tga(frosted(straight(a)) if key == 'deathknight' else straight(a), (256, 64), title + 'ZonePanel', b, 40)
     row.append('zone = { %.1f, %.1f }' % ((b[2] - b[0]) * k, (b[3] - b[1]) * k))
 
     a, (cx, cy) = r['cast'], r.get('castat', (55, 560 if key in FULL else 160))
     b, mid, name = tight(a), 646 if full else 269, 709 if full else 332
     if key == 'druid':
         mid, name = 402 * W / 1248, 442 * W / 1248
-    A.tga(straight(a), (512, 128), title + 'CastBar', b, 40)
+    A.tga(frosted(straight(a)) if key == 'deathknight' else straight(a), (512, 128), title + 'CastBar', b, 40)
     row.append('cast = { %.1f, %.1f, %.1f, %.1f, %.1f }' % ((b[0] + cx - 560) * CAST, (b[1] + cy - mid) * CAST, (b[2] - b[0]) * CAST, (b[3] - b[1]) * CAST, (name - mid) * CAST))
     y, x = np.where((a[..., 3] < .5) & (nd.label(a[..., 3] < .5)[0] == nd.label(a[..., 3] < .5)[0][int(mid - cy), int(560 - cx)]))
     bar = tuple(round(float(n) * CAST, 1) for n in (x.min() + cx - 560, x.max() + 1 + cx - 560, y.min() + cy - mid, y.max() + 1 + cy - mid))

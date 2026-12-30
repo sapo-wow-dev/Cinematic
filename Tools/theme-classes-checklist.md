@@ -22,7 +22,7 @@ Marks: **OK** you said yes · **?** not judged yet · **redo** you said no · **
 | Priest | liked | liked | ? | ? | ? | ? | waits for its Gemini picture | ? |
 | Demon Hunter | liked | liked | ? | ? | ? | ? | liked | ? |
 | Monk | liked | liked | ? | ? | ? | ? | pick: C or a rerun, C suggested | ? |
-| Death Knight | liked | liked | ? | ? | ? | ? | waits for its Gemini picture | ? |
+| Death Knight | OK | OK | OK (your frame's steel, shorter icicles) | OK | OK (thin ring, same steel) | OK (same steel) | OK (the sword, chain and shoulder in ice, no stone, 70%) | OK |
 | Evoker | liked | liked | ? | ? | ? | ? | waits for its Gemini picture | ? |
 
 Rare and elite frames are shared by all classes: done, HD and SD.
@@ -55,7 +55,7 @@ Already done for all 13: small emblems at 70%, see-through empty bars, bar ends 
 | Priest | | to do | to do | | | |
 | Demon Hunter | | to do | to do | | | |
 | Monk | | to do | to do | | | |
-| Death Knight | | to do | to do | | | |
+| Death Knight | done: 3, 5, 6, 7 | done | done | done (2026-12-29, q79b4) | done | done |
 | Evoker | | to do | to do | | | |
 
 ## How each class goes

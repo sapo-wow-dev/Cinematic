@@ -629,7 +629,7 @@ end
 
 -- The ends of bar 1 that are statues with no plank (the user, 2026-12-29: the plank's cut end was abrupt): over the bar's border, under the
 -- buttons and the page arrows, the arrows on a plain part of the art, no window at either end.
-local STATUES = { "shaman", "druid", "warrior", "mage", "demonhunter" }
+local STATUES = { "shaman", "druid", "warrior", "mage", "deathknight", "monk", "demonhunter" }
 local function BarEnd(r)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
@@ -2228,6 +2228,13 @@ ns.TestKit.Define({
 		{ key = "sets", gameOnly = "needs the game's own frames and its settings window", title = "the Style page's Class and Basic sets", run = Sets },
 		{ key = "themelook", proven = "qe627, q59b5 (2026-12-29): the whole set and the dragons in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Shaman in HD, SD and Auto", run = function(r) return ThemeLook(r, "shaman", "Shaman", ns.ThemesTwoShaman) end },
 		{ key = "druidlook", proven = "qbd5a (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Druid in HD, SD and Auto", run = function(r) return ThemeLook(r, "druid", "Druid", ns.ThemesTwoDruid, true) end },
+		{ key = "monklook", proven = "qdb01 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons, round and square map", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Monk in HD, SD and Auto", run = function(r) return ThemeLook(r, "monk", "Monk", ns.ThemesTwoMonk, true) end },
+		{ key = "paladinlook", proven = "q6627 (2026-12-29, 1920x1200): the whole set in HD and SD, round and square map, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Paladin in HD, SD and Auto", run = function(r) return ThemeLook(r, "paladin", "Paladin", ns.ThemesTwoPaladin, true) end },
+		{ key = "hunterlook", proven = "qcb81 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Hunter in HD, SD and Auto", run = function(r) return ThemeLook(r, "hunter", "Hunter", ns.ThemesTwoHunter, true) end },
+		{ key = "evokerlook", proven = "qf958 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Evoker in HD, SD and Auto", run = function(r) return ThemeLook(r, "evoker", "Evoker", ns.ThemesTwoEvoker, true) end },
+		{ key = "magelook", proven = "q9a83 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Mage in HD, SD and Auto", run = function(r) return ThemeLook(r, "mage", "Mage", ns.ThemesTwoMage, true) end },
+		{ key = "demonhunterlook", proven = "q46ba (2026-12-29, 1920x1200): the whole set in HD and SD, round and square map, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Demon Hunter in HD, SD and Auto", run = function(r) return ThemeLook(r, "demonhunter", "DemonHunter", ns.ThemesTwoDemonHunter, true) end },
+		{ key = "deathknightlook", proven = "q79b4 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons, round and square map", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Death Knight in HD, SD and Auto", run = function(r) return ThemeLook(r, "deathknight", "DeathKnight", ns.ThemesTwoDeathKnight, true) end },
 		{ key = "warriorlook", proven = "q03f1 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Warrior in HD, SD and Auto", run = function(r) return ThemeLook(r, "warrior", "Warrior", ns.ThemesTwoWarrior, true) end },
 		{ key = "warrior", title = "Warrior on your player frame", proven = "qb5f2 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "warrior", ns.ThemesTwoWarrior)
