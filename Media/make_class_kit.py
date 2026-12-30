@@ -461,6 +461,7 @@ CORNER = dict(warrior={325: 315, 215: 225})
 # ring begins and ends as painted; its ornaments (degrees from the top, clockwise: middle, half as wide): they get smaller by as much both ways, so a
 # round one stays round, and the plain stone between them is drawn out. The new ring begins at INNER, over the map's edge.
 THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 10), (38, 7), (206, 5)]),
+            evoker=(14, 96.4, 117.1, [(180, 8.5), (94.5, 26), (265.5, 26)]),      # (its gem, two bands of scales)
             warrior=(14, 96.8, 117.5, [(180, 8), (90, 8), (214.5, 8), (325, 8)] + [(at, 3) for at in (0, 28.5, 59, 121, 151, 239.5, 270, 300)]),      # (its knob, blocks, studs)
             druid=(14, 96.4, 116.8, [(180, 8.5), (45, 10.5), (224.5, 10.5), (125, 24), (261.5, 16), (341.5, 17.5)]))     # (its gem, ropes, vines)
 # (The Death Knight's gem, the middle of its ice, its rivets and its plates' joints.)

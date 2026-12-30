@@ -24,4 +24,4 @@ for n,((x,y),m,c) in GEMS.items():
     lum=raw[...,:3].max(-1); hot=np.clip((lum-.45)/.5,0,1)*s                                            # its own facets, lit from inside
     halo=nd.gaussian_filter(g.astype(np.float32),8); halo=halo/halo.max()*.85*(1-nd.gaussian_filter(CRYSTAL.astype(np.float32),1.2))*~CRYSTAL*np.clip((34-np.hypot(X-x,Y-y))/12,0,1)
     body=s*.88; a=np.maximum(body,halo)*raw[...,3]
-    k=(hot*.7)[...,None]; col=np.clip(np.array(c)*(.72+.5*lum[...,None]),0,1)*(1-k)+k; q=np.where(s[...,None]>halo[...,None],col,np.array(c)); PIC[n]=half(np.dstack([q*a[...,None],a]))
+    k=(hot*.7)[...,None]; col=np.clip(np.array(c)*(.72+.5*lum[...,None]),0,1)*(1-k)+k; q=np.where(s[...,None]>halo[...,None],col,np.array(c)); PIC[n]=np.clip(1.7*half(np.dstack([q*a[...,None],a])),0,1)      # (1.7: seen at the frame's real size, the user, 2026-12-29)

@@ -17,12 +17,12 @@ EMBERS=[
  # out of the mouth's corners, round the jaw and up between horn and wing (never over the crystal); small in the mouth, they grow as they come out
  (356,394, -118,192, -14, 21, 6, 0.0,4.6,1.), (437,394, 115,198, 14, 18, 6, 2.7,4.8,1.),
  (359,393, -128,142,  -8, 14,12, 7.4,4.2,.95),(434,394, 124,142,   8, 15,12, 9.0,4.2,.95),
- # off the brow, up between crest and horns
- (328,218,  -8,156,  13, 19, 6, 1.6,4.4,1.), (465,218,   8,162, -13, 21, 6, 4.4,4.6,1.),
- (318,212,   10,120, -10, 13,12, 5.0,3.8,.9),
+ # off the brow, up between crest and horns (these six 1.45 times as big as first drawn, to be seen at the frame's real size: the user, 2026-12-29)
+ (328,218,  -8,156,  13, 27.5, 6, 1.6,4.4,1.), (465,218,   8,162, -13, 30.5, 6, 4.4,4.6,1.),
+ (318,212,   10,120, -10, 19,12, 5.0,3.8,.9),
  # off the crest's own edges
- (366,176,  -20,132, -10, 16,12, 2.2,4.0,1.), (432,170,   20,138,  11, 17,12, 8.3,4.2,1.),
- (399,104,   10, 84,   9, 14,12,10.9,3.6,.95)]
+ (366,176,  -20,132, -10, 23,12, 2.2,4.0,1.), (432,170,   20,138,  11, 24.5,12, 8.3,4.2,1.),
+ (399,104,   10, 84,   9, 20.5,12,10.9,3.6,.95)]
 def soft(core,rim,halo):
     """A small glowing bit: a slightly long, uneven grain with a soft glow round it. Premultiplied, 48 square, the grain a third of it."""
     y,x=(np.mgrid[:48,:48]+.5-24)/24; a=np.arctan2(y,x); r=np.hypot(x*1.18,y*.88); grain=np.clip((.33-r*(1+.07*np.sin(2*a+1)+.05*np.sin(5*a)))/.12,0,1); g=np.clip(1-r/.98,0,1)**1.9*halo

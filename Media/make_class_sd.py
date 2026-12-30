@@ -120,6 +120,7 @@ SOFT = dict(
     Shaman=('Lava',),
 )
 GLOWS = dict(
+    Evoker=('Gem', 'Ember', 'Mouth'),
     Shaman=('Gem', 'Bolt'),
     Druid=('Gem', 'Moon'),
 )

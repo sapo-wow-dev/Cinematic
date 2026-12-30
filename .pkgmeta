@@ -223,6 +223,22 @@ ignore:
   - Textures/DruidVineLeftSD.tga
   - Textures/DruidVineRightSD.tga
   - Textures/DruidZonePanelSD.tga
+  - Textures/EvokerBarEndSD.tga
+  - Textures/EvokerCastBarSD.tga
+  - Textures/EvokerEmberCoolSD.tga
+  - Textures/EvokerEmberHotSD.tga
+  - Textures/EvokerFrameSD.tga
+  - Textures/EvokerGemBlueSD.tga
+  - Textures/EvokerGemGreenSD.tga
+  - Textures/EvokerGemOrangeSD.tga
+  - Textures/EvokerGemPurpleSD.tga
+  - Textures/EvokerGemRedSD.tga
+  - Textures/EvokerLittleSD.tga
+  - Textures/EvokerMapRingSD.tga
+  - Textures/EvokerMapSquareSD.tga
+  - Textures/EvokerMouthSD.tga
+  - Textures/EvokerTargetSD.tga
+  - Textures/EvokerZonePanelSD.tga
   - Textures/WarlockBarEnd.tga
   - Textures/WarlockCastBar.tga
   - Textures/WarlockMapRing.tga
