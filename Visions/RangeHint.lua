@@ -157,7 +157,10 @@ for _, place in ipairs(RANGED) do WHEN_KEY[place] = "rangePlaceWhen" .. place en
 local KEEP = { key = {}, moment = 0.5,
 	-- (Another enemy targeted: these two finish their time, a tab from a far
 	-- enemy to a near one jolts the same; the rest are about the target itself.)
-	stays = { Camera = true, Edge = true } }
+	stays = {} }
+for _, type in ipairs({ "Camera", "Edge" }) do
+	for _, slot in ipairs(ns.RANGE_SLOTS_OF[type]) do KEEP.stays[slot] = true end
+end
 for _, place in ipairs(RANGED) do
 	KEEP.key[place] = "rangePlaceKeep" .. place
 	DEFAULTS[KEEP.key[place]] = ARRIVE_HOLD
@@ -1644,6 +1647,7 @@ end
 function ns.RangeClickAnswer(slot)
 	local spell = ChosenSpell(slot or "Click")
 	if not spell then return nil, nil end
+	Yards.NextCheck(GetTime()) -- (a range set for it too: its kept answer is from the last check)
 	return AskReach(spell), spell
 end
 local checkSerial = 0
@@ -1804,7 +1808,7 @@ local function Motion(elapsed)
 	-- picked, or none, it's hidden.)
 	local markOff = not editing and db and ns.RangeLookOn and not ns.RangeLookOn("rangeLookSpell")
 	-- (Its Show in row says not here: hidden, as CineMode's fade did for its HUD row.)
-	if not ns.RangeVisionHere() then markOff = true end
+	if not ns.RangeVisionHere(markRow) then markOff = true end
 	SetMarkAlpha(markOff and 0 or alpha * (tonumber(ns.RangeIconSetting(markRow, "alpha")) or 1) * pulse)
 	-- (On screen or gone: the icons and the distance beside it move only then, Visions/RangeMarks.lua.)
 	if (markAlpha > 0) ~= state.markUp then
@@ -2448,6 +2452,7 @@ local function OnPress(event, id)
 			if not asked then
 				asked = true
 				if not ns.RangeHintOn() or TargetWhyNot() then return end
+				Yards.NextCheck(now) -- (a range set for it: as you press, not the last check's)
 				local reaches = AskReach(id)
 				stats.presses = stats.presses + 1
 				-- (Failed for being too close, Charge: not too far.)
