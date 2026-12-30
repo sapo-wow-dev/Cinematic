@@ -482,6 +482,7 @@ THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 
 # (The Death Knight's gem, the middle of its ice, its rivets and its plates' joints.)
 THIN['deathknight'] = (14, 96.3, 119.2, [(180, 7.5), (133.5, 8), (313.5, 8)] + [(at, 3) for at in (16, 31, 60, 75, 105, 119.5, 149, 164, 196, 211, 240, 255, 284.5, 299.5, 329, 344)]
                        + [(at, 2) for at in (23.5, 68, 111.8, 156.5, 204, 248, 291.8, 336.5)])
+THIN['rogue'] = (14, 96.5, 117.4, [(42, 15.5), (140, 27), (180, 8.5), (225, 16.5), (273, 25.5)])      # (its four straps with the poison on them, its gem)
 THIN['monk'] = (14, 94.1, 118.2, [(180, 8.5)] + [(at, 9.5) for at in (45, 135, 225.5, 314.5)])      # (its gem, its four jade blocks)
 THIN['warlock'] = (14, 96.6, 117.4, [(180, 15), (43.5, 7.5), (86, 10.5), (220, 10.5), (317, 10.5)])      # (its gem, its clamp, its three cracks)
 INNER = 96.5
@@ -655,6 +656,8 @@ def statue(key, title):
     # (The Hunter's, 95 points wide: out of 256 its feathers came out jagged, as the Paladin's did.)
     A.tga(straight(out), (128, 128) if key == 'hunter' else (256, 256), title + 'BarEnd', b, 40)
     if key == 'deathknight':    # (78 points wide)
+        A.tga(straight(out), (128, 128), title + 'BarEnd', b, 40)
+    if key == 'rogue':          # (92 points wide: out of 256 its bottle was grainy in the game, qb8b4)
         A.tga(straight(out), (128, 128), title + 'BarEnd', b, 40)
     return 'bar = { %.1f, %.1f, %.1f, %.1f }' % ((b[2] - b[0]) / step, (b[3] - b[1]) / step, (b[3] - foot) / step, (b[2] - edge) / step)
 

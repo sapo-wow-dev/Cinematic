@@ -382,6 +382,15 @@ ignore:
   - Textures/RogueLittle.tga
   - Textures/RogueLittleHoles.tga
   - Textures/RogueLittleTiny.tga
+  - Textures/RogueBarEndSD.tga
+  - Textures/RogueCastBarSD.tga
+  - Textures/RogueFrameSD.tga
+  - Textures/RogueLittleSD.tga
+  - Textures/RogueMapRingSD.tga
+  - Textures/RogueMapSquareSD.tga
+  - Textures/RoguePoisonSD.tga
+  - Textures/RogueTargetSD.tga
+  - Textures/RogueZonePanelSD.tga
   - Textures/ShamanLavaLeft.tga
   - Textures/ShamanLavaLeftSD.tga
   - Textures/ShamanLavaLeftSmall.tga

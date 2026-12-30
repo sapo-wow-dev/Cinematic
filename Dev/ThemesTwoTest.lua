@@ -136,7 +136,7 @@ local PARTS = {
 		hammer = { 199, 10.4, 26.8, 28.1 } },
 	rogue = { hood = { 29.7, -16.4, 48.8, 38.6 }, ["left blade"] = { -2.8, -10.7, 29.6, 41.5 }, ["right blade"] = { 80.4, -10.7, 30, 41.5 }, dagger = { -2.8, 31.4, 23.9, 19.1 },
 		["lower blade"] = { -1.5, 77.7, 28.3, 26.8 }, ["right lower blade"] = { 76.6, 71.9, 32.5, 32.5 }, key = { 64.1, 81.5, 10.1, 20.1 }, strap = { 36.8, 81.5, 7.3, 18.2 },
-		plate = { 86.1, 20.3, 132, 52.6 }, knife = { 199, 21.8, 28.3, 18.6 } },
+		plate = { 86.1, 20.3, 132, 52.6 } },
 	priest = { halo = { 44.5, -21.9, 18.5, 5.4 }, head = { 35.3, -15.1, 37.3, 45.4 }, wing = { -4.5, -13.1, 39.8, 63.9 }, ["wing's tip"] = { -4.2, 50.8, 20.4, 32.8 },
 		["right wing"] = { 72.6, -13.1, 33, 33.4 }, ["left tassel"] = { 20.4, 85.6, 10.3, 17.2 }, banners = { 30.6, 79.5, 45.8, 36 }, ["right scroll"] = { 76.5, 67.1, 14.3, 14.8 },
 		["right tassel"] = { 76.5, 81.9, 10.4, 21.1 }, plate = { 83.3, 18.3, 127.1, 50.2 }, staff = { 202.3, 10.1, 24.7, 63.6 } },
@@ -629,7 +629,7 @@ end
 
 -- The ends of bar 1 that are statues with no plank (the user, 2026-12-29: the plank's cut end was abrupt): over the bar's border, under the
 -- buttons and the page arrows, the arrows on a plain part of the art, no window at either end.
-local STATUES = { "shaman", "druid", "warrior", "mage", "deathknight", "monk", "demonhunter" }
+local STATUES = { "shaman", "druid", "warrior", "mage", "deathknight", "monk", "rogue", "demonhunter" }
 local function BarEnd(r, only)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	r:Keep("snapshot", ns.StyleSnapshot())
@@ -2249,6 +2249,7 @@ ns.TestKit.Define({
 		{ key = "demonhunterlook", proven = "q46ba (2026-12-29, 1920x1200): the whole set in HD and SD, round and square map, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Demon Hunter in HD, SD and Auto", run = function(r) return ThemeLook(r, "demonhunter", "DemonHunter", ns.ThemesTwoDemonHunter, true) end },
 		{ key = "deathknightlook", proven = "q79b4 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons, round and square map", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Death Knight in HD, SD and Auto", run = function(r) return ThemeLook(r, "deathknight", "DeathKnight", ns.ThemesTwoDeathKnight, true) end },
 		{ key = "warriorlook", proven = "q03f1 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Warrior in HD, SD and Auto", run = function(r) return ThemeLook(r, "warrior", "Warrior", ns.ThemesTwoWarrior, true) end },
+		{ key = "roguelook", proven = "qb8b4 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons, round and square map", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Rogue in HD, SD and Auto", run = function(r) return ThemeLook(r, "rogue", "Rogue", ns.ThemesTwoRogue, true) end },
 		{ key = "warrior", title = "Warrior on your player frame", proven = "qb5f2 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "warrior", ns.ThemesTwoWarrior)
 			AtTheTop(r, ns.ThemesTwoWarrior)

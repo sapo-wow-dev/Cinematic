@@ -94,6 +94,12 @@ SETS = dict(
         FeathersRight=(45.99, 41.33, (512, 128)), FeathersRightRest=(45.99, 41.33, (64, 32)),
         TasselLeft=(16.16, 91.99, (16, 128)), TasselLow=(22.38, 58.43, (32, 64)),
         MistA=(59.05, 59.05, (64, 64)), MistB=(59.05, 59.05, (64, 64)), MistC=(90.12, 90.12, (128, 128))),
+    Rogue=dict(
+        Frame=(226.71, 125.24, (256, 128), (.26, .19, .08, .15)), Target=(219.25, 82.82, (256, 128)),
+        Little=(136, 60, (128, 64), (.129, .703, .062, .14)),
+        MapRing=(223.7, 226.2, (256, 256)), MapSquare=(226.5, 229.3, (256, 256)),
+        ZonePanel=(181, 29.6, (256, 64)), CastBar=(254.6, 62.4, (256, 64)), BarEnd=(91.9, 110.9, (128, 128)),
+        Poison=(9.94, 19.89, (128, 128))),       # (its drop is coarse as it is)
     Warrior=dict(
         Frame=(237.43, 141.09, (256, 128), (.252, .327, .07, .13)), Target=(226.09, 80.03, (256, 128)),
         Little=(136, 60, (128, 64), (.129, .703, .062, .14)),
@@ -124,6 +130,7 @@ SHEETS = dict(
     Druid=('Leaf',),
     Paladin=('GlintLeft', 'GlintRight', 'Shimmer'),
     Warlock=('Blink', 'EyeFireLeft', 'EyeFireRight', 'FlareLeft', 'FlareRight', 'CrackFireLeft', 'CrackFireRight'),
+    Rogue=('Poison',),
 )
 SOFT = dict(
     Warrior=('Fire',),
@@ -132,6 +139,7 @@ SOFT = dict(
     Shaman=('Lava',),
     Paladin=('Glint', 'Shimmer', 'Eyes'),
     Warlock=('EyeFire', 'Flare', 'CrackFire'),
+    Rogue=('Poison',),
 )
 GLOWS = dict(
     Monk=('Mist',),
