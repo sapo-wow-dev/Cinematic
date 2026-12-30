@@ -28,6 +28,7 @@ for _, family in ipairs(FAMILIES) do
 	-- (A distance's colors: the page's till it has its own.)
 	local yards = "rangeYards" .. family
 	DEFAULTS[yards .. "Size"] = 1
+	DEFAULTS[yards .. "Text"] = "range" -- ("20–25 yd"; "over": "> 20 yd"; "bare": "> 20", RangeYards.lua's Words)
 	DEFAULTS[yards .. "Own"], DEFAULTS[yards .. "InOwn"] = false, false
 	DEFAULTS[yards .. "R"], DEFAULTS[yards .. "G"], DEFAULTS[yards .. "B"] = 1, 0.82, 0
 	DEFAULTS[yards .. "InR"], DEFAULTS[yards .. "InG"], DEFAULTS[yards .. "InB"] = 0.36, 0.72, 1
@@ -37,7 +38,7 @@ for _, family in ipairs(FAMILIES) do
 	local icon, yards = "rangeIcon" .. family, "rangeYards" .. family
 	KEYS[family] = { size = family == "You" and "rangeHintScale" or icon .. "Size", red = family == "You" and "rangeHintRed" or icon .. "Red",
 		cooldown = family == "You" and "rangeHintCooldown" or icon .. "Cooldown", flash = icon .. "Flash", close = icon .. "Close", gap = icon .. "Gap",
-		ySize = yards .. "Size", own = yards .. "Own",
+		ySize = yards .. "Size", yText = yards .. "Text", own = yards .. "Own",
 		r = yards .. "R", g = yards .. "G", b = yards .. "B", inOwn = yards .. "InOwn", inR = yards .. "InR", inG = yards .. "InG",
 		inB = yards .. "InB", spot = family ~= "You" and "rangeSpot" .. family or nil,
 		spotX = "rangeSpot" .. family .. "X", spotY = "rangeSpot" .. family .. "Y",
@@ -400,11 +401,12 @@ local function Beside(key, way, within)
 	local there = not part.to or within and ON_BAR[part.to] and part.side == (way > 0 and "inright" or "inleft")
 	return there and (tonumber(part.y) or 0) == 0 and (tonumber(part.x) or 0) * way >= 0
 end
+-- (Moved down there still counts: PlateRow sees whether they still reach past where the marks stand.)
 local function StillOver()
 	local part = LayoutPart("debuffs")
 	if not part then return true end
 	local over = not part.to or (part.to == "name" or ON_BAR[part.to]) and type(part.side) == "string" and part.side:find("^above")
-	return over and (tonumber(part.y) or 0) >= 0
+	return over and true or false
 end
 local RowChanged
 local function Watch(frame, plate, a, b)
@@ -434,7 +436,13 @@ local function PlateRow(plate, side, box, gap)
 		-- (The game's own gap under the row, a setting of its nameplates.)
 		local cvar = _G.NamePlateConstants and _G.NamePlateConstants.DEBUFF_PADDING_CVAR
 		local pad = cvar and tonumber(GetCVar(cvar)) or 0
-		return row, more + ROW_GAP, math.max(0, (tall + pad) * scale + more + ROW_GAP - gap)
+		-- (Moved down on the Layout tab, by 1 px too: it was taken as gone from there, 2026-12-30. Down so far that the marks
+		-- clear it where they stand: the bar.)
+		local part = LayoutPart("debuffs")
+		local down = math.min(0, part and tonumber(part.y) or 0) * scale
+		local over = (tall + pad) * scale + more + ROW_GAP - gap + down
+		if down < 0 and over <= 0 then return nil end
+		return row, more + ROW_GAP, math.max(0, over)
 	elseif side == "right" then
 		local level = Beside("level", 1, true)
 		local crowd, stun = auras.CrowdControlListFrame, auras.LossOfControlFrame
@@ -451,6 +459,43 @@ local function PlateRow(plate, side, box, gap)
 		if Up(auras.BuffListFrame) and Beside("buffs", -1) then return auras.BuffListFrame, 4, 0 end
 		if uf.ClassificationFrame then return uf.ClassificationFrame, 10, 0 end
 	end
+end
+-- A spot of your own (dragged there) over the bar: the debuffs' row while the marks there would lie on it, how far off it they
+-- go, and how much higher that is; nil: your spot (none up, beside them, over them already, or a spot not over the bar).
+-- (A player, 2026-12-30: a dragged distance on the debuffs. box.down, box.half: how far the marks reach, Reach below.)
+-- Cost: as PlateRow's, and only for a spot of your own over the bar.
+local function FreeRow(plate, box)
+	local spot, bar = spots.Plate, box.bar
+	if not (bar and box.down) then return nil end
+	local mine, its = Read(box, "GetEffectiveScale"), Read(bar, "GetEffectiveScale")
+	local scale = mine and its and mine > 0 and its / mine or 1
+	local top = (Read(bar, "GetHeight") or 20) * scale / 2
+	if spot.y <= top then return nil end
+	local row, off, over = PlateRow(plate, "above", box, 0)
+	if not row then return nil end
+	-- (Hung on the bar, Name in bar's: no name under them. Moved up on the Layout tab: that much higher.)
+	local part = LayoutPart("debuffs")
+	local theirs = Read(row, "GetEffectiveScale")
+	local by = mine and theirs and mine > 0 and theirs / mine or 1
+	local lift = part and ON_BAR[part.to] and 0 or box.lift
+	local rise = top + lift + over + math.max(0, part and tonumber(part.y) or 0) * by - (spot.y - box.down)
+	if rise <= ROW_GAP then return nil end -- (over them already)
+	-- (Beside them: by the row's width and the end it's lined up with. Crowd control in it, or a width kept secret: all along
+	-- the bar.)
+	local half = (Read(bar, "GetWidth") or 0) * scale / 2
+	local wide = Read(row, "GetWidth")
+	if half > 0 then
+		local left, right = -half, half
+		if wide and not (ns.PlateCrowdHeight and ns.PlateCrowdHeight(plate.UnitFrame.AurasFrame)) then
+			local align, x = part and part.align, (part and tonumber(part.x) or 0) * by
+			wide = wide * by
+			if align == "center" then left = -wide / 2 elseif align == "right" then left = half - wide end
+			left = left + x
+			right = left + wide
+		end
+		if spot.x + box.half <= left or spot.x - box.half >= right then return nil end
+	end
+	return row, off, rise
 end
 -- The same for the looks on the plate (Visions/RangeLooks.lua): how much higher the beacon stands over your debuffs; what each
 -- arrow hangs on past the bar's end (nil: the bar), and how far in it goes there. (2026-12-28: they lay on those icons.)
@@ -486,9 +531,23 @@ local function PlatePlace(box)
 	box.gap = lift > 0 and 14 or 6 -- (clear of the name: at 6 they touched it, run q1a6a)
 	local side, ok = spot.side
 	local dx, dy = spot.x, spot.y -- (moved from its side; free: from the bar's middle)
-	local row, off, over = PlateRow(plate, side, box, box.gap)
+	box.bar, box.lift = bar, lift
+	local row, off, over
+	if side == "free" then row, off, over = FreeRow(plate, box) else row, off, over = PlateRow(plate, side, box, box.gap) end
 	if row then
-		if side == "above" then
+		if side == "free" then
+			-- (Its middle is what it's hung by: over a perch on the row, as far across as you put it.)
+			local perch = box.perch
+			if not perch then
+				perch = CreateFrame("Frame", nil, box:GetParent())
+				perch:SetSize(1, 1)
+				perch:EnableMouse(false)
+				box.perch = perch
+			end
+			perch:ClearAllPoints()
+			ok = pcall(perch.SetPoint, perch, "LEFT", bar, "LEFT", dx, 0) and pcall(perch.SetPoint, perch, "RIGHT", bar, "RIGHT", dx, 0)
+				and pcall(perch.SetPoint, perch, "BOTTOM", row, "TOP", 0, off) and pcall(box.SetPoint, box, "CENTER", perch, "BOTTOM", 0, box.down)
+		elseif side == "above" then
 			ok = pcall(box.SetPoint, box, "LEFT", bar, "LEFT", dx, 0) and pcall(box.SetPoint, box, "RIGHT", bar, "RIGHT", dx, 0)
 				and pcall(box.SetPoint, box, "BOTTOM", row, "TOP", 0, off + dy)
 		elseif side == "left" then ok = pcall(box.SetPoint, box, "RIGHT", row, "LEFT", dx - off, dy)
@@ -510,6 +569,17 @@ local function PlatePlace(box)
 	return true
 end
 
+-- How far the marks at a spot of your own reach down and to each side of it (ns.RangeIconAt, ns.RangeWordsAt); the box placed
+-- again when that changed. (The words by their size, not their letters: "< 5 yd" to "10–15 yd" doesn't move them.)
+local function Reach(box, all, high, words)
+	if all == 0 and words == 0 then return end
+	local down = all > 0 and high / 2 + (words > 0 and 4 + words or 0) or words / 2
+	local half = math.max(all / 2, words * 2)
+	if box.down == down and box.half == half then return end
+	box.down, box.half, box.plate = down, half, nil
+	PlatePlace(box)
+end
+
 -- Drawing ----------------------------------------------------------------------------------------------------------------
 local textures = {}
 local function Icon(spell)
@@ -521,7 +591,8 @@ local function Icon(spell)
 	return file or 134400 -- (the question mark)
 end
 local cooldowns = false -- (a cooldown on screen now)
-local distance -- (the words last asked for)
+local near, far, known = nil, nil, false -- (how far the target was last found: Y.Bracket's)
+local function Distance(family) return Y.Words(near, far, known, Get(family, "yText")) end
 local markSwipe
 local stats = { draws = 0, ticks = 0, slides = 0 }
 ns.rangeMarksStats = stats -- (the speed bench)
@@ -772,7 +843,7 @@ local function DrawFamily(family, foe, here)
 			elseif not inside and Get(family, "own") then cr, cg, cb = Get(family, "r"), Get(family, "g"), Get(family, "b")
 			else cr, cg, cb = ns.RangeHintMarkColor(from.spell, inside) end
 			line.text:SetTextColor(cr, cg, cb)
-			line.text:SetText(distance or "")
+			line.text:SetText(Distance(family) or "")
 			line.text:ClearAllPoints()
 			if side then
 				local point, x, y = ns.RangeWordsAt(side, all, high)
@@ -783,6 +854,7 @@ local function DrawFamily(family, foe, here)
 		end
 		Put(line, from ~= nil)
 	end
+	if side == "free" and family == "Plate" then Reach(box, all, high, from and line.size or 0) end
 	local tall = (all > 0 and high + 5 or 0) + (from and line.size + 3 or 0)
 	if side and side ~= "above" then return 0 end -- (nothing of it over the bar)
 	return tall > 0 and tall + (box.gap or 6) - 6 + (box.over or 0) + (side and math.max(0, spots[family].y) or 0) or 0
@@ -833,7 +905,7 @@ function Draw()
 	local state = ns.RangeState
 	local frame = _G.CinematicRangeHint
 	local here = frame ~= nil and frame:IsVisible() -- (CineMode's own row for all of Range Vision)
-	if anyYards and state.foe and not distance then distance = Y.Words(Y.Bracket()) end
+	if anyYards and state.foe and not known then near, far, known = Y.Bracket() end
 	Arrivals()
 	DrawFamily("You", state.foe, here)
 	MarkCooldown()
@@ -853,7 +925,9 @@ function RowChanged(frame)
 	if ns.RangeLooksRow then ns.RangeLooksRow(rowPlate[frame]) end -- (the beacon and the arrows)
 	local box = boxes.Plate
 	if not (box and box.plate and box:IsShown()) or rowPlate[frame] ~= box.plate then return end
-	local row, off, over = PlateRow(box.plate, spots.Plate.side, box, box.gap)
+	local row, off, over
+	if spots.Plate.side == "free" then row, off, over = FreeRow(box.plate, box)
+	else row, off, over = PlateRow(box.plate, spots.Plate.side, box, box.gap) end
 	if row == box.row and math.abs((off or 0) - (box.off or 0)) < 0.5 and math.abs((over or 0) - box.over) < 0.5 then return end
 	box.plate = nil
 	Draw()
@@ -873,16 +947,16 @@ function ns.RangeMarksTick()
 	if not (anyYards and ns.RangeState.foe) then return end
 	stats.ticks = stats.ticks + 1
 	Y.NextCheck(GetTime())
-	local words = Y.Words(Y.Bracket())
-	if words == distance then return end
-	distance = words
+	local nearNow, farNow, knownNow = Y.Bracket()
+	if nearNow == near and farNow == far and knownNow == known then return end
+	near, far, known = nearNow, farNow, knownNow
 	for _, family in ipairs(FAMILIES) do
 		local line = boxes[family] and boxes[family].words[1]
-		if line and line.on then line.text:SetText(words or "") end
+		if line and line.on then line.text:SetText(Distance(family) or "") end
 	end
 end
 function ns.RangeMarksNewTarget()
-	distance = nil
+	near, far, known = nil, nil, false
 	wipe(wasIn)
 	if markGlow then Glow(markGlow, false) end
 	for _, family in ipairs(FAMILIES) do

@@ -158,3 +158,32 @@ After run 2: on retail the marks sat a bar too high, on the next plate: the name
 - The two shots came as the glow ended (a shot waits its turn): the first icon lit, another fading. The watch each 0.03 s is the proof.
   The step did not check that the second icon was still up the second time (offline does). Next time: a shot first, or none.
 - Offline only: another spell, the nameplate's, retail.
+
+## Reevaluation before run 20
+- A player, 2026-12-30: "< 5 m" on the debuffs, on a version with P18's fix. The user's own shots the same day: Above clears them.
+- Cause: a dragged spot never looked at the debuffs, and debuffs moved down on the Layout tab, by 1 px too, were taken as gone from
+  over the bar. Which of the two the player has is not known. Card: Tools/audits/2026-12-30-range-free-spot.md (504 cells a client).
+- Unknown: P38: in the game, a dragged distance lifts by itself as a debuff lands, really clear of the row (measured), in a fight; the same with the debuffs 6 down.
+- Covers: dragspot alone, one debuff. Not: Retail, more rows of debuffs, an icon with it (offline).
+- Added before it was run: P39: Distance text (each place's: "10–15 yd", "> 10 yd", "> 10"), picked in the nameplate's Fine tuning,
+  changes the real plate's words at once, and its line and list look right. Offline: rangetextmatrix, 264 cells a client.
+
+## Run 20 (q3325, Forever, 2026-12-30): 0 pass, 1 fail, 0 errors
+- FAIL P38: not lifted, and in the shot the distance isn't on the plate at all. Cause not known: the step logged neither its box nor
+  its place. Not it, by offline replay: going straight from one enemy to another.
+- The step's own faults: at -30 one debuff at the bar's left end doesn't reach it (the bar is about 208 wide in the shot, taken as
+  120), so not lifting was right; Settings can't open in a fight, so P39 wasn't judged; the Layout tab was off (handlePlateStyle).
+
+## Reevaluation before run 21
+- Now: the page first, out of a fight; the spot over the bar's left end; the Layout tab on for the test; the box, words, plate, sizes
+  and scales logged as you target, as the debuff lands and, if it isn't shown, after a refresh.
+- Unknown: P38, P39, and why nothing was drawn in run 20: which of box, words, place or gate says no.
+- Covers: all three in one run, one debuff. Not: Retail, more rows of debuffs, an icon with it (offline).
+
+## Run 21 (qb0f6, Forever, 2026-12-30): 8 pass, 0 errors, all six shots opened
+- P38 YES: over the bar's left end, the distance went over the debuff by itself as it landed, in a fight; still over it with the
+  debuffs 6 down, dragged and with Above; with them 60 down, back where it was put.
+- P39 YES: "> 10" and "> 10 yd" picked in Fine tuning, the page's picture and the real plate both followed.
+- Run 20's missing distance did not come back, and its cause is NOT known: this run turned the place's own switch on, had the page
+  opened first and another spot. If a player reports it: the State lines of dragspot say which part says no.
+- Offline only: Retail, more rows of debuffs, an icon with it.

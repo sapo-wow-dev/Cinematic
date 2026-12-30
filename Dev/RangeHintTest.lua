@@ -6420,6 +6420,130 @@ ns.TestKit.Define({
 			ns.PlateLayoutChanged()
 			At("left", { buffs = true, ["the elite mark"] = true }, "your layout")
 		end },
+		-- A dragged distance lifts over the debuffs, and debuffs moved down on the Layout tab still count (a player, 2026-12-30; card
+		-- Tools/audits/2026-12-30-range-free-spot.md). What offline can't say: the game's real row and bar, measured, in a fight.
+		-- (Run 20, q3325: the text wasn't on the plate at all and nothing said why; its spot was past a lone debuff; the page can't open
+		-- in a fight; the Layout tab was off. Now the page first, each state logged, and nothing refreshed till it's been judged.)
+		{ key = "dragspot", title = "Distance text on its page, then a dragged distance clear of the debuffs", seconds = 25,
+			needs = "an enemy you can put a debuff on, its nameplate showing, out of a fight to start", run = function(r)
+			if not (ns.rangeMarkBoxes and ns.RangePlateBar) then return r:Skip("Range Vision not loaded") end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			for _, look in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(look.key, "none") end
+			r:Set(ns.RANGE_OFF_KEY.Plate, false)
+			r:Set("rangeLookPlate", "yards")
+			r:Set("rangePlaceWhenPlate", "always")
+			r:Set("rangeYardsPlateText", "range")
+			-- 1. The page, before any fight.
+			local opened, err = pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(1)
+			local page = ns.rangePage
+			if not (opened and page) then r:Fail("the page didn't open: " .. tostring(err))
+			else
+				page.Go("Plate")
+				r:Sleep(0.3)
+				page.SetDeep(true)
+				r:Sleep(0.4)
+				local line
+				for _, each in ipairs(page.deepCard.lines) do if each.label == ns.L["Distance text"] then line = each end end
+				if not (line and line:IsVisible() and line.button.Pick) then r:Fail("Distance text isn't in the nameplate's Fine tuning")
+				else
+					for _, how in ipairs({ "bare", "over" }) do
+						line.button.Pick(how)
+						r:Sleep(0.4)
+						r:Verdict(ns.db.rangeYardsPlateText == how and line.button.Get() == how, "Distance text " .. how .. ": picked and saved")
+						r:Shot("Fine tuning, Distance text " .. how, { behind = _G.SettingsPanel })
+					end
+				end
+				page.back:Click()
+				ns.TestKit.CloseSettings()
+			end
+			-- 2. The plate.
+			local function Plate() return C_NamePlate.GetNamePlateForUnit("target") end
+			local function Near() return UnitExists("target") and not ns.RangeTargetWhyNot() and Plate() ~= nil end
+			local function List() local plate = Plate() local auras = plate and plate.UnitFrame and plate.UnitFrame.AurasFrame return auras and auras.DebuffListFrame end
+			local function Box() return ns.rangeMarkBoxes.Plate end
+			local function Ask(frame, method, ...)
+				if not (frame and frame[method]) then return "none" end
+				local ok, value = pcall(frame[method], frame, ...)
+				if not ok then return "refused" end
+				if issecretvalue and issecretvalue(value) then return "secret" end
+				return type(value) == "number" and ("%.1f"):format(value) or tostring(value)
+			end
+			local function Line() local box = Box() return box and box.words[1] end
+			local function Said() local line = Line() return line and line.text:GetText() or "nothing" end
+			local function State(what)
+				local box, line, plate, list = Box(), Line(), Plate(), List()
+				local bar, lift = nil, nil
+				if plate then bar, lift = ns.RangePlateBar(plate) end
+				r:Log(("%s: box %s, on this plate %s, hangs on %s, its middle known %s; words %s, on %s, visible %s, alpha %s"):format(what,
+					Ask(box, "IsVisible"), tostring(box and box.plate == plate), box and box.row and (box.row == list and "the debuffs" or "another row") or "its spot",
+					box and tostring((pcall(box.GetCenter, box))) or "none", Said(), tostring(line and line.on), Ask(line, "IsVisible"), Ask(line, "GetEffectiveAlpha")))
+				r:Log(("%s: bar %s by %s, scale %s; name's room %s; debuffs %s by %s, scale %s; ours %s; the marks reach %s down, %s aside; enemy %s, Range Hint's frame %s, its row here %s, in a fight %s"):format(
+					what, Ask(bar, "GetWidth"), Ask(bar, "GetHeight"), Ask(bar, "GetEffectiveScale"), tostring(lift), Ask(list, "GetWidth"), Ask(list, "GetHeight"),
+					Ask(list, "GetEffectiveScale"), Ask(box, "GetEffectiveScale"), tostring(box and box.down), tostring(box and box.half), tostring(ns.RangeState.foe),
+					Ask(_G.CinematicRangeHint, "IsVisible"), tostring(ns.RangeVisionHere("Plate")), tostring(InCombatLockdown())))
+			end
+			-- (The name in the bar, the debuffs right over it, moved by y: your saved layout is left out of it.)
+			local function Layout(y)
+				r:Set("plateLayoutData", { all = { parts = { name = { inbar = true }, debuffs = { to = "healthBar", side = "aboveleft", gap = 4, y = y } } } })
+				ns.PlateLayoutChanged()
+				r:Sleep(0.3)
+			end
+			local yours = ns.db.plateLayoutData
+			r:Set("handlePlateStyle", true)
+			r:Set("plateLayout", true)
+			Layout(nil)
+			-- (Over the bar's left end, where one debuff lands: the bar is about 208 wide, a debuff 32.)
+			r:Set("rangeSpotPlate", "free")
+			r:Set("rangeSpotPlateX", -88) r:Set("rangeSpotPlateY", 22)
+			ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			local nearAt
+			r:WaitFor("Target an enemy, wait two seconds, then put a lasting debuff on it", { check = function()
+				if not Near() then nearAt = nil return false end
+				nearAt = nearAt or GetTime()
+				if nearAt ~= true and GetTime() - nearAt > 0.8 then nearAt = true State("targeted, no refresh") end
+				local list = List()
+				local ok, tall = pcall(function() return list:GetHeight() end)
+				return ok and not (issecretvalue and issecretvalue(tall)) and tall > 10
+			end })
+			r:Sleep(0.4)
+			State("a debuff landed")
+			local applied = ns.PlateLayoutActive and ns.PlateLayoutActive()
+			if not (Line() and Line():IsVisible()) then
+				r:Fail("the distance isn't on the plate")
+				r:Shot("not on the plate")
+				ns.RangeHintRefresh() ns.RangeLooksRefresh()
+				r:Sleep(0.4)
+				State("after a refresh")
+			end
+			local function Look(what, lifted)
+				State(what)
+				local line, box = Line(), Box()
+				r:Verdict(line and line:IsVisible() and (box.row ~= nil) == lifted, what .. (lifted and ": shown, over the debuffs" or ": shown, where it was put"))
+				r:Shot(what)
+			end
+			Look("dragged, a debuff landed", true)
+			r:Verdict(Said():find("^[<>] %d+ %S+$") ~= nil, "Distance text over, on the plate: " .. Said())
+			r:Set("rangeYardsPlateText", "bare")
+			ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			r:Sleep(0.3)
+			r:Verdict(Said():find("^[<>] %d+$") ~= nil, "Distance text bare, on the plate: " .. Said())
+			if applied then
+				Layout(-6)
+				Look("dragged, the debuffs 6 down", true)
+				r:Set("rangeSpotPlate", "above")
+				ns.RangeHintRefresh() ns.RangeLooksRefresh()
+				r:Sleep(0.3)
+				Look("Above, the debuffs 6 down", true)
+				r:Set("rangeSpotPlate", "free")
+				ns.RangeHintRefresh() ns.RangeLooksRefresh()
+				Layout(-60)
+				Look("dragged, the debuffs far under it", false)
+			else r:Log("moved debuffs not judged: the Layout tab is off here") end
+			r:Set("plateLayoutData", yours)
+			ns.PlateLayoutChanged()
+		end },
 		-- The 14 fixes of 2026-12-28's audit (Tools/audits/2026-12-28-range-*.md): what offline can't say, the game's own rows and
 		-- layout, a real fade, real pixels. The rows first, while the root lasts; the rest hands off.
 		{ key = "auditfixes", title = "the 14 fixes: looks clear of the nameplate's icons, icons in their place, looks at their time", seconds = 40,

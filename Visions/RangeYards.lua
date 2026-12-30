@@ -83,15 +83,23 @@ function Y.Bracket()
 end
 -- As words: "20–30 yd", "< 5 yd", "> 40 yd"; nil: nothing known. (Each made once. Signs, not words, 2026-12-28: "moins de 5 m"
 -- was wider than most nameplates' room.)
-local words = {}
-function Y.Words(near, far, known)
+-- how: "over", only what it's past ("> 20 yd"), or "bare", that without its unit ("> 20"): a place's Distance text (the user,
+-- 2026-12-30). Past 8, which only Retail can ask, says 5: the same steps on both games.
+local words, wordsOver, wordsBare = {}, {}, {}
+function Y.Words(near, far, known, how)
 	if not known or not (near or far) then return nil end
+	local over, bare = how == "over", how == "bare"
+	if over or bare then
+		if near == 8 then near = 5 end
+		if near then far = nil end
+	end
 	local key = (near or 0) * 1000 + (far or 0)
-	local text = words[key]
+	local made = over and wordsOver or bare and wordsBare or words
+	local text = made[key]
 	if not text then
 		local L = ns.L
-		text = not near and "< " .. L["%d yd"]:format(far) or not far and "> " .. L["%d yd"]:format(near) or L["%d–%d yd"]:format(near, far)
-		words[key] = text
+		text = bare and (near and "> " .. near or "< " .. far) or not near and "< " .. L["%d yd"]:format(far) or not far and "> " .. L["%d yd"]:format(near) or L["%d–%d yd"]:format(near, far)
+		made[key] = text
 	end
 	return text
 end

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Range Vision distance mock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:14px/1.25 "Friz Quadrata TT",Georgia,serif;padding:18px}
+button,select{font:inherit;color:inherit}
+.wrap{width:560px;max-width:100%;margin:0 auto}
+.pic{height:190px;border-radius:12px;border:1px solid #ffffff14;background:linear-gradient(#1b2023,#161a1d 60%,#22271c);position:relative;margin-bottom:10px;overflow:hidden}
+.plate{position:absolute;left:50%;top:78px;width:150px;height:18px;margin-left:-75px;background:linear-gradient(90deg,#b3221c 70%,#2a1110 70%);border:1px solid #000;outline:1px solid #6b6b70;border-radius:3px;font-size:11px;line-height:16px;text-align:center;text-shadow:1px 1px #000}
+.yd{position:absolute;left:0;right:0;top:55px;text-align:center;font-size:14px;text-shadow:1px 1px 0 #000,-1px 0 #000,0 -1px #000}
+.walk{position:absolute;left:24px;right:24px;bottom:16px;display:flex;gap:12px;align-items:center;color:#8a8a90;font-size:12px}
+.walk input{flex:1;accent-color:#c99700}
+.head{display:flex;align-items:center;gap:10px;height:28px;margin-bottom:10px}
+h1{font-size:18px;font-weight:400;color:#ffd100;margin:0}
+.sw{width:36px;height:18px;border-radius:9px;background:#3b8f4a;border:1px solid #6bc77a;position:relative;margin-left:auto}
+.sw:after{content:"";position:absolute;top:1px;left:19px;width:14px;height:14px;border-radius:50%;background:#ebf7eb}
+.seg{display:flex;height:32px;background:#111112;border:1px solid #3d3d42;border-radius:9px;padding:2px;margin-bottom:10px;color:#9a9aa0;text-align:center;line-height:26px}
+.seg span{flex:1;border-radius:7px}.seg .on{background:#35301c;color:#ffd100}
+.card{background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:3px}
+.row{min-height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;position:relative}
+.row+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.up{color:#ffd100;justify-content:flex-start;gap:12px}
+select{background:#101011;border:1px solid #4a4230;border-radius:7px;height:28px;padding:0 8px;width:230px}
+.new{border-color:#ffd100}
+table{border-collapse:collapse;width:100%;margin-top:18px;font-size:13px;color:#c9c9cd}
+td,th{padding:5px 8px;border-bottom:1px solid #ffffff14;text-align:center;font-weight:400}th{color:#8a8a90}tr.now td{color:#ffd100}
+button:focus-visible,select:focus-visible{outline:2px solid #ffd100}
+</style></head><body><div class="wrap">
+<div class="pic"><div class="yd" id="yd"></div><div class="plate">Training Dummy</div>
+<label class="walk">Walk closer<input id="d" type="range" min="1" max="45" value="12" style="direction:rtl"><span id="at"></span></label></div>
+<div class="head"><span style="color:#ffd100;font-size:20px">&lt;</span><h1>Nameplate</h1><span class="sw"></span></div>
+<div class="seg"><span class="on">Look</span><span>Spell</span><span>Position</span></div>
+<div class="card">
+<div class="row up"><span>&lt;</span><span>Fine tuning</span></div>
+<div class="row"><label for="how">Distance text</label><select id="how" class="new"><option value="range">10–15 yd</option><option value="over" selected>&gt; 10 yd</option><option value="bare">&gt; 10</option></select></div>
+<div class="row"><span>Color by</span><select aria-label="Color by"><option>Custom</option><option>Theme</option><option>Class</option><option>Spell school</option></select></div>
+</div>
+<table id="t"></table>
+</div>
+<script>
+const S=[5,10,15,20,25,30,35,40],$=i=>document.getElementById(i);
+function say(how,d){let n=0,f=0;for(const s of S){if(d>s)n=s;else if(!f)f=s}
+ const u=how==="bare"?"":" yd";
+ if(!n)return "< "+f+u;if(!f)return "> "+n+u;return how==="range"?n+"–"+f+" yd":"> "+n+u}
+function draw(){const d=+$("d").value,how=$("how").value,y=$("yd"),now=say("range",d);
+ y.textContent=say(how,d);y.style.color=d>30?"#ffd100":"#5cb8ff";$("at").textContent=d+" yd away";
+ $("t").innerHTML="<tr><th>10–15 yd (today)</th><th>&gt; 10 yd</th><th>&gt; 10</th></tr>"+[3,...S.map(s=>s+1)].map(x=>`<tr class="${say("range",x)===now?"now":""}"><td>${say("range",x)}</td><td>${say("over",x)}</td><td>${say("bare",x)}</td></tr>`).join("")}
+$("d").oninput=$("how").onchange=draw;draw();
+</script></body></html>

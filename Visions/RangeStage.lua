@@ -640,7 +640,7 @@ function ns.MakeRangeStage(picture, how)
 				for _, stop in ipairs(Y.STOPS) do
 					if d > stop then near = stop elseif not far then far = stop end
 				end
-				local text = Y.Words(near, far, true)
+				local text = Y.Words(near, far, true, Setting(keys.yText))
 				if box.said ~= text then
 					box.said = text
 					box.words:SetText(text or "")

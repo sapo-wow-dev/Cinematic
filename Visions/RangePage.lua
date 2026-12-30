@@ -923,6 +923,8 @@ function ns.CreateRangePage(kit)
 				if tile.words:GetStringWidth() > width - 2 then tile.words:SetWidth(width - 2) end
 				tile.words:SetTextColor(picked and 1 or 0.72, picked and 0.82 or 0.72, picked and 0 or 0.74)
 				tile.scene:SetShown(DrawScene(tile.scene, slot, look) ~= false)
+				local keys = look == "yards" and ns.RANGE_MARK_KEYS[view]
+				if keys and tile.scene.Words then tile.scene:Words(Y.Words(30, 35, true, Saved(keys.yText))) end
 				tile:SetAlpha((tile.other or cant) and 0.35 or 1)
 				tile:Show()
 			end
@@ -1238,6 +1240,14 @@ function ns.CreateRangePage(kit)
 		end
 		deepCard:Line(L["Out of range color"], { at = true, when = IconColored, button = IconDots(false) })
 		deepCard:Line(L["In range color"], { at = true, when = IconColored, button = IconDots(true) })
+		-- (Each choice as it looks.)
+		deepCard:Line(L["Distance text"], { at = true, when = Distance, button = Drop(
+			One(function() local keys = ns.RANGE_MARK_KEYS[view] return keys and Saved(keys.yText) or "range" end),
+			function(value) if Distance() then DB()[ns.RANGE_MARK_KEYS[view].yText] = value end end,
+			function()
+				return { { value = "range", text = Y.Words(10, 15, true) }, { value = "over", text = Y.Words(10, 15, true, "over") },
+					{ value = "bare", text = Y.Words(10, 15, true, "bare") } }
+			end) })
 		deepCard:Line(L["Color by"], { at = true, when = function() return IconColored() or Colored() end, button = Drop(
 			One(function() return Saved("rangeHintColorBy") end), function(value) DB().rangeHintColorBy = value end,
 			function()
