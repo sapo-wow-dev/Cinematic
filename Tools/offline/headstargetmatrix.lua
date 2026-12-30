@@ -3,7 +3,7 @@
 -- What the picture has over a person is what Effects.lua's own PlateAlpha and PlateAlphasOnce give a nameplate of that kind
 -- (reached as upvalues: never a copy of their rules), in every mix of its three buttons, targeted or not:
 -- 1. the start; 2. one line on Always, the rest Never; 3. the same with a rule on the Target line's name; 4. random mixes;
--- 5. an option off in the game's own options. 6. A clicked choice moves only the button it's about, and picks no target.
+-- 5. an option off in the game's own options; 7. Grouped alone, or a rule on group. 6. A clicked choice moves only the button it's about, and picks no target.
 -- Not compared: names in dungeons and raids (the game draws those itself), a friendly nameplate there (all on or all off:
 -- headsplacesmatrix.lua), critters, TRP3 players, your own name.
 -- luacheck: ignore 111 112 113 121 122 143
@@ -148,12 +148,13 @@ local function Compare(label)
 		if place ~= 2 or key == "Enemy" then
 			P.pic.now[1], P.pic.now[2], P.pic.now[3] = fight, target, place
 			P.SetMoment("mix")
+			for _, other in ipairs({ "Enemy", "Friendly", "NPCs" }) do page.Stand(other, nil) end -- (one of your group left there: you're grouped)
 			page.Stand(key, id == "service" and "service:Inn" or id)
 			page.tgt = target == 2 and key == "NPCs" and "NPCs" or nil
 			W = { place = ({ "world", "dungeon", "pvp" })[place], combat = fight == 1, enemy = target == 1, friendly = target == 2,
 				group = place ~= 1, flagged = place == 3 }
 			W.mine = target == 1 and key == "Enemy" or target == 2 and key ~= "Enemy" or false
-			if (id == "gminions" or id == "group") and place == 1 then W.group, P.facts.group = true, true end
+			if (id == "gminions" or id == "group") and place == 1 then W.group = true end -- (the picture says so itself)
 			local want, got = Game(id), page.Over(key) or "nothing"
 			if place == 2 then want, got = want == "plates", got == "plates" end
 			Check(want == got, ("%s: %s%s, %s, %s, %s: the picture %s, the game %s"):format(label, id, W.mine and " (your target)" or "",
@@ -210,6 +211,14 @@ for _, rule in ipairs({ "enemyplayer", "hostilenpc", "friendlyplayer" }) do
 		S.SetAlways(line[2])
 		db.frameRules["name:YourTarget"] = rule
 		Compare("only " .. line[1] .. ", Target's name: " .. rule)
+	end
+end
+-- 7. (Grouped, by a tick and by a rule.)
+for _, line in ipairs(LINES) do
+	for _, how in ipairs({ "Grouped", "group", "not group" }) do
+		AllNever()
+		if how ~= "Grouped" then db.frameRules[line[2].key] = how elseif line[2].ticks.group then db[line[2].ticks.group] = true end
+		Compare("only " .. line[1] .. ": " .. how)
 	end
 end
 -- 4. (The same ones each run.)

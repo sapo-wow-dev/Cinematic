@@ -41,6 +41,7 @@ Code: UI/ShowRow.lua, ShowKit.lua, ShowPicture.lua, ShowScenes.lua, ShowPages.lu
 | Q34 | In game: the nearby line gone at Any, "Enemies within 20 yd" once picked with nothing over it, there and back changes nothing; In combat clicked picks no target? | forever | YES, all of it | run 21, qd966 |
 | Q35 | In game, CineMode: a red mob targeted with Target on Never keeps its nameplate by the nearby line, loses it with both off, has it by its kind's; the picture says the same each time? | forever | YES: nameplate at 1, 0 (its name alone), 1; the picture the same | run 21, qd966 |
 | Q36 | Tooltips' Parts as a view of its own (2026-12-29, Tools/tooltip-parts-mock.src.html): ten rows with no scrolling, words whole, the picture playing the wait, a pick, several in a row, Only at first kept; what it costs? | forever | YES offline on both (tooltippartsmatrix.lua; Menu Lab, both clients and six languages) | YES in game on Forever; retail not run in game: runs 22, 23 |
+| Q37 | A Group member (or a minion of one) picked in the open world (2026-12-30): do Grouped and a group rule hold in the picture, and end once someone else stands there? | both | NO before, 44 of 480 cells wrong on each client. YES since; not run in game | groupstandmatrix.lua, headstargetmatrix.lua part 7, offline |
 
 ## Plan tree
 Q36 no -> scrolling: PART_H down; a word cut: Picks' room; over 100 ms to make: its four groups made as each is opened.

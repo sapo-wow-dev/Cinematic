@@ -1533,6 +1533,14 @@ ns.ShowScenes.Nameplates = function(stage, D)
 		if place[1] == "Friendly" and P.facts.group and P.lineOf.group then return "group" end
 		for _, id in ipairs(place[2]) do if P.lineOf[id] then return id end end
 	end
+	-- One of your group stands there, or a minion of one: you're in a group, for everyone in the picture. standGroup: the
+	-- place didn't say it, so it goes with them (a new moment wipes both). Cost: a few table reads a person, on a repaint.
+	local function TellGroup()
+		local facts = P.facts
+		if facts.standGroup then facts.group, facts.standGroup = nil, nil end
+		local id = WhoOf(PLACES[2])
+		if (id == "group" or id == "gminions") and not facts.group then facts.group, facts.standGroup = true, true end
+	end
 	-- Whose place your target is in. (The button's Friend targeted: the friend, or the NPC once clicked.)
 	local function Target()
 		if not P.facts.friendly then page.tgt = nil end
@@ -1583,6 +1591,7 @@ ns.ShowScenes.Nameplates = function(stage, D)
 	-- PlateAlphasOnce, held together by Tools/offline/headstargetmatrix.lua). In dungeons and raids a friendly kind's go by
 	-- their own pick there.
 	local function Over(place)
+		TellGroup()
 		TellKind()
 		local id = WhoOf(place)
 		local at, over = Target() == place[1], Pointed() == place[1]
