@@ -76,6 +76,16 @@ local function Detach()
 	end
 end
 
+-- The UI back on screen, from our key, Alt+Z or a CineShot: the game puts
+-- every frame it lays out itself (the Cooldown Manager's bars, where it puts
+-- them) at full alpha as UIParent shows. The frames' pass at once, not at its
+-- 5 s timer. One pass a time the UI comes back.
+UIParent:HookScript("OnShow", function()
+	ns.framesWake = ns.framesWake or "UI shown"
+	if ns.readyPace then ns.readyPace.due = true end
+	if ns.WakeTick then ns.WakeTick("UI shown") end
+end)
+
 -- Called by each overlay when it's created (some are made on demand, perhaps
 -- while the UI is already hidden).
 function ns.AddOverlay(frame)
