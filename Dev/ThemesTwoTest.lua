@@ -1765,6 +1765,137 @@ local function Missing(r)
 	RH.FakeSteps(nil)
 end
 
+-- (Your name was gone from your frame and from the focus frame with you in it, in a party, Edit Mode opened once, q0e43: what the game
+-- says it is, what our text holds and how it's drawn, at each point.)
+local function NameRead(r, mine, when)
+	local Targets = ns.ThemesTwoTargets
+	local first, last = UnitName("player")
+	r:Log(("name, %s: UnitName %s, %s; the game's text %s; in a group %s, edit mode %s"):format(when, Steps.Show(first), Steps.Show(last),
+		Steps.Show(_G.PlayerName and _G.PlayerName:GetText()), tostring(IsInGroup()), tostring(_G.EditModeManagerFrame and _G.EditModeManagerFrame:IsShown())))
+	for _, one in ipairs({ { "yours", mine }, { "focus", (Targets.State("focus")) }, { "target", (Targets.State("target")) } }) do
+		local text = one[2] and one[2].name
+		if text then
+			local red, green, blue, alpha = text:GetTextColor()
+			local font, size = text:GetFont()
+			r:Log(("  %s: %s, wide %s, shown %s, alpha %s, color %s %s %s %s, font %s %s, at %s"):format(one[1], Steps.Show(text:GetText()), Steps.Show(text:GetStringWidth()),
+				tostring(text:IsShown()), Steps.Show(text:GetAlpha()), Steps.Show(red), Steps.Show(green), Steps.Show(blue), Steps.Show(alpha), tostring(font), Steps.Show(size), Rect(text)))
+		end
+	end
+end
+
+-- Your name through Edit Mode, solo, your class's icon for a face as in q0e43: before it, while it's open, after it.
+local function EditName(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("portraits", { ReplaceMyPlayerPortrait = GetCVar("ReplaceMyPlayerPortrait") }) -- (putBack sets it again)
+	for key, value in pairs(ns.ClassSet.DEFAULTS) do r:Set(key, value) end
+	ns.ApplyStyleTheme("game", true)
+	local function Both() return UnitIsUnit("target", "player") and UnitIsUnit("focus", "player") end
+	if not Both() then r:WaitFor("Target and focus yourself", { check = Both, buttons = { { kind = "targetfocus" } } }) end
+	r:Set("styleClassOn", true)
+	ns.ApplyClassSet(true)
+	local mine, on = ns.CLASS_FRAMES[ns.ClassSet.Yours()].State()
+	if not (mine and on) then return r:Fail("your class's frame isn't on") end
+	local edit, host = _G.EditModeManagerFrame, _G.PlayerFrame
+	local function Look(when)
+		NameRead(r, mine, when)
+		r:Shot("your frame, " .. when, { behind = host, pad = 60 })
+		r:Shot("the whole screen, " .. when)
+	end
+	r:Sleep(1)
+	Look("as it was")
+	SetCVar("ReplaceMyPlayerPortrait", "1")
+	r:Sleep(1)
+	Look("your class icon on")
+	r:WaitFor("Open Edit Mode", { check = function() return edit:IsShown() end, buttons = { { kind = "editmode" } } })
+	NameRead(r, mine, "Edit Mode just opened")
+	r:Sleep(1)
+	Look("Edit Mode open")
+	r:WaitFor("Close Edit Mode", { check = function() return not edit:IsShown() end })
+	NameRead(r, mine, "Edit Mode just closed")
+	r:Sleep(1)
+	Look("Edit Mode closed")
+	ns.CLASS_FRAMES[ns.ClassSet.Yours()].Refresh()
+	r:Sleep(0.5)
+	Look("brought up to date again")
+	r:Set("styleClassOn", false)
+	ns.ApplyClassSet(true)
+	r:Sleep(0.5)
+	r:Set("styleClassOn", true)
+	ns.ApplyClassSet(true)
+	r:Sleep(0.5)
+	Look("Class off and on")
+end
+
+-- Your name the first time Class comes on after the game is started (blank then in q0e43), and beside it five texts in the
+-- same font and size, written in the same moment, each then written again another way. (All drawn in q6598: not the cause.)
+local function ColdName(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Log(("in the game for %.0f s, since the game started %s s"):format(GetTime(), _G.GetSessionTime and Steps.Show(_G.GetSessionTime()) or "?"))
+	-- (Run in a game open for 37 minutes, qe22d: nothing to learn, the font was used already.)
+	local open = _G.GetSessionTime and Steps.Num(_G.GetSessionTime())
+	if open and open > 600 then
+		return r:Skip(("setup not met: this game has been open for %d min. Close it fully, start it again, and run this first"):format(open / 60))
+	end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	for key, value in pairs(ns.ClassSet.DEFAULTS) do r:Set(key, value) end
+	ns.ApplyStyleTheme("game", true)
+	local function Both() return UnitIsUnit("target", "player") and UnitIsUnit("focus", "player") end
+	if not Both() then r:WaitFor("Target and focus yourself", { check = Both, buttons = { { kind = "targetfocus" } } }) end
+	local FILE = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Fonts\\Marcellus-Regular.ttf"
+	local board = CreateFrame("Frame", nil, UIParent)
+	board:SetSize(260, 130)
+	board:SetPoint("CENTER", 0, 120)
+	board:SetFrameStrata("HIGH")
+	local WAYS = {
+		{ "Left Alone" },
+		{ "Written Again", function(text, words) text:SetText(words) end },
+		{ "Emptied First", function(text, words) text:SetText("") text:SetText(words) end },
+		{ "Font Again", function(text) text:SetFont(FILE, 8.5, "") text:SetFont(FILE, 10, "") end },
+		{ "Other Words", function(text) text:SetText("Something Else") end },
+	}
+	r:Set("styleClassOn", true)
+	ns.ApplyClassSet(true)
+	for i, way in ipairs(WAYS) do
+		local mark = board:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		mark:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 24)
+		mark:SetText(i .. ".")
+		way.text = board:CreateFontString(nil, "OVERLAY")
+		way.took = way.text:SetFont(FILE, 10, "")
+		way.text:SetPoint("TOPLEFT", 30, -6 - (i - 1) * 24)
+		way.text:SetTextColor(1, 0.87, 0.45)
+		way.text:SetText(way[1])
+	end
+	local function Wide(when)
+		local said = {}
+		for i, way in ipairs(WAYS) do said[i] = ("%s %s"):format(way[1], Steps.Show(way.text:GetStringWidth())) end
+		r:Log(("controls, %s: %s"):format(when, table.concat(said, ", ")))
+	end
+	Wide("written")
+	for _, way in ipairs(WAYS) do r:Log(("  %s: SetFont %s"):format(way[1], tostring(way.took))) end
+	local mine, on = ns.CLASS_FRAMES[ns.ClassSet.Yours()].State()
+	if not (mine and on) then
+		board:Hide()
+		return r:Fail("your class's frame isn't on")
+	end
+	NameRead(r, mine, "Class just on")
+	r:Sleep(0.1)
+	Wide("0.1 s")
+	r:Shot("the controls as written", { behind = board })
+	r:Shot("your frame, the first time", { behind = _G.PlayerFrame, pad = 60 })
+	r:Sleep(2.5)
+	for _, way in ipairs(WAYS) do
+		if way[2] then way[2](way.text, way[1]) end
+	end
+	r:Sleep(0.5)
+	Wide("each its own way")
+	r:Shot("the controls, each its own way", { behind = board })
+	NameRead(r, mine, "after the last write")
+	r:Shot("your frame, after the last write", { behind = _G.PlayerFrame, pad = 60 })
+	r:Shot("the whole screen")
+	board:Hide()
+end
+
 -- The numbers on yours, your third bar, your target and focus (you) and your pet if it's out: the game's own words, in each of its styles.
 local function NumbersStep(r)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
@@ -1803,20 +1934,50 @@ local function NumbersStep(r)
 		r:Verdict(not wrong, what .. ": says what the game's does, where it can be read")
 	end
 	r:Verdict(mine.copied == true, "yours copies the game's words")
+	r:Sleep(0.5)
+	NameRead(r, mine, "class on, before a party")
+	r:Shot("your frame, before a party", { behind = host, pad = 60 })
+	-- (The small ones, the tightest: your pet and one party member, waited for, never skipped unseen.)
+	local function Up(key)
+		local f, _, o = Targets.State(key)
+		return f and o and o.host:IsVisible() and f or nil
+	end
+	local function Member()
+		local pool = _G.PartyFrame and _G.PartyFrame.PartyMemberFramePool
+		if not pool then return end
+		for member in pool:EnumerateActive() do if Up(member) then return member end end
+	end
+	if not Up("pet") then r:WaitFor("Call your pet out", { check = function() return Up("pet") ~= nil end, buttons = { "No pet" } }) end
+	if not Member() then
+		r:WaitFor("Be in a party with another player, raid-style party frames off (Edit Mode, Party Frames)",
+			{ check = function() return Member() ~= nil end, buttons = { "No party", { kind = "editmode" } } })
+	end
+	NameRead(r, mine, "with a party")
+	local edit = _G.EditModeManagerFrame
+	if edit and edit:IsShown() then
+		r:WaitFor("Close Edit Mode", { check = function() return not edit:IsShown() end })
+		r:Sleep(1)
+		NameRead(r, mine, "Edit Mode closed")
+	end
+	r:Log(("pet frame %s, party member %s, raid-style %s, in a group %s"):format(tostring(Up("pet") ~= nil), tostring(Member() ~= nil),
+		tostring(ns.RaidStyleParty and ns.RaidStyleParty()), tostring(IsInGroup())))
 	for _, style in ipairs({ { "1", "BOTH" }, { "1", "NUMERIC" }, { "1", "PERCENT" }, { "0", "NUMERIC" } }) do
 		Style(style[1], style[2])
 		local name = style[1] == "0" and "none" or style[2]:lower()
+		NameRead(r, mine, name)
 		Same(name .. ", health", host.healthbar, mine.healthTexts)
 		Same(name .. ", power", host.manabar, mine.powerTexts)
 		Same(name .. ", third bar", mine.third and mine.third:IsShown() and host.activeAlternatePowerBar or nil, mine.thirdTexts)
 		r:Shot("your frame, " .. name, { behind = host, pad = 60 })
 		if name == "both" or name == "numeric" then
-			for _, key in ipairs({ "target", "focus", "pet" }) do
-				local f, _, o = Targets.State(key)
+			for _, one in ipairs({ { "target", "target" }, { "focus", "focus" }, { "pet", "pet" }, { "party member", Member() } }) do
+				local what, f, _, o = one[1], Targets.State(one[2])
 				if f and o and o.host:IsVisible() then
-					Same(name .. ", " .. key .. " health", o.host.healthbar, f.healthTexts)
-					if key ~= "focus" then r:Shot(("your %s, %s"):format(key, name), { behind = o.host, pad = 60 }) end
-				else r:Log(key .. ": no class frame up") end
+					Same(name .. ", " .. what .. " health", o.host.healthbar, f.healthTexts)
+					Same(name .. ", " .. what .. " power", o.host.manabar, f.powerTexts)
+					r:Log(("%s at %s"):format(what, Rect(f)))
+					if what ~= "focus" then r:Shot(("your %s, %s"):format(what, name), { behind = o.host, pad = 60 }) end
+				else r:Log(what .. ": no class frame up") end
 			end
 		end
 	end
@@ -2584,7 +2745,9 @@ ns.TestKit.Define({
 		{ key = "missing", proven = "q10f6, q7c8e (2026-12-29): every part hidden and back, Range Vision, the stand-ins", gameOnly = "needs the game's own frames and an enemy targeted", title = "a third bar, a shield, hidden parts and Range Vision on the class frames",
 			needs = "out of a fight (full: an enemy you can target)", run = Missing },
 		{ key = "livefight", proven = "q7563 (2026-12-30, Retail): a Shaman's fight, solo", gameOnly = "a real fight", title = "the class frames in a real fight: shield, third bar, party", needs = "an easy mob or a training dummy", run = LiveFight },
-		{ key = "numbers", proven = "q501f (2026-12-30, Retail): yours, target, focus and third bar in four styles", gameOnly = "needs the game's own numbers", title = "the class frames' numbers, in each of the game's styles", run = NumbersStep },
+		{ key = "coldname", proven = "themestwo q6598, Forever: the font's first use after a game start leaves nothing blank", gameOnly = "needs the game just started", title = "your name the first time Class comes on after a game start", run = ColdName },
+		{ key = "editname", proven = "themestwo qcd65, Forever: your name stays through Edit Mode and with your class icon on", gameOnly = "needs Edit Mode", title = "your name on the class frame through Edit Mode", run = EditName },
+		{ key = "numbers", needs = "a pet out, and a party with another player, raid-style party frames off", proven = "q501f (2026-12-30, Retail): yours, target, focus and third bar in four styles", gameOnly = "needs the game's own numbers", title = "the class frames' numbers, in each of the game's styles", run = NumbersStep },
 		{ key = "sets", proven = "q10f6 (2026-12-29): 34 checks after the move to Style/Class, its shots", gameOnly = "needs the game's own frames and its settings window", title = "the Style page's Class and Basic sets", run = Sets },
 		{ key = "themelook", proven = "qe627, q59b5 (2026-12-29): the whole set and the dragons in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Shaman in HD, SD and Auto", run = function(r) return ThemeLook(r, "shaman", "Shaman", ns.ThemesTwoShaman) end },
 		{ key = "druidlook", proven = "qbd5a (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Druid in HD, SD and Auto", run = function(r) return ThemeLook(r, "druid", "Druid", ns.ThemesTwoDruid, true) end },
