@@ -42,6 +42,15 @@ Status: 2026-12-29, mock and plan only. Nothing built. The user's own words are 
 3. Rares & Elites: keep the rule, or always the dragon.
 
 ## Before it can ship
+**Marked for release (the user, 2026-12-29: "mark this for release"): all 13 classes, once the Priest is committed.** In this order:
+1. The Priest committed; then `python Media/pack_textures.py <Class>...`, last, after anything that draws a picture. The other 12 packed 2026-12-29:
+   181 MB to 30 MB on disk, 33.5 to 13 MB zipped: colors in steps of 4, the 1024 pictures out (the user: "Do both steps"). The Priest's `pictures` line
+   in `Dev/ThemesTwoWarrior.lua` and its `.pkgmeta` lines lose the largest size then too.
+2. The code out of `Dev/` into `Style/`, both .toc files, the art and code off the `.pkgmeta` ignore list.
+3. The choice out of `CinematicDB.devThemesTwo` into the settings, with a migration: nobody's look changes, no one is put on Class. `Tools/upgrade-check.py`.
+4. Menu Lab on both clients, long languages; one game run on Forever and one on Retail, with a fight, a pet and a party.
+5. What's new and the translations, at the release.
+
 - **Size**: the class art is 174 MB on disk, 33 MB zipped (all our other textures: 18 MB on disk, 2 MB zipped). Find a smaller form first: smaller
   pictures of what moves, no 1024 picture where the 512 one looks the same, a compressed file type. Then check it in game.
 - The class code is in `Dev/`, left out by `CinematicDev.toc` and `.pkgmeta`: it moves to `Style/`, its art comes off the ignore list, its choice out of

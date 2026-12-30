@@ -345,19 +345,19 @@ Check(ns.GetDB().styleTheme == was, "the live theme is untouched")
 
 -- Every class's: your own frame only, over the game's; from and to Honor; its values, its events, and all of it back.
 for _, class in ipairs({
-	{ "warrior", "Warrior", ns.ThemesTwoWarrior, "WarriorFrame", "WarriorFrameSmall", "WarriorFrameTiny", "WarriorHoles", "ClassHealthFill", "ClassPowerFill" },
-	{ "warlock", "Warlock", ns.ThemesTwoWarlock, "WarlockFrame", "WarlockFrameSmall", "WarlockFrameTiny", "WarlockHoles" },
-	{ "druid", "Druid", ns.ThemesTwoDruid, "DruidFrame", "DruidFrameSmall", "DruidFrameTiny", "DruidHoles" },
-	{ "paladin", "Paladin", ns.ThemesTwoPaladin, "PaladinFrame", "PaladinFrameSmall", "PaladinFrameTiny", "PaladinHoles" },
-	{ "mage", "Mage", ns.ThemesTwoMage, "MageFrame", "MageFrameSmall", "MageFrameTiny", "MageHoles" },
-	{ "hunter", "Hunter", ns.ThemesTwoHunter, "HunterFrame", "HunterFrameSmall", "HunterFrameTiny", "HunterHoles" },
-	{ "shaman", "Shaman", ns.ThemesTwoShaman, "ShamanFrame", "ShamanFrameSmall", "ShamanFrameTiny", "ShamanHoles" },
-	{ "rogue", "Rogue", ns.ThemesTwoRogue, "RogueFrame", "RogueFrameSmall", "RogueFrameTiny", "RogueHoles" },
+	{ "warrior", "Warrior", ns.ThemesTwoWarrior, "WarriorFrameSmall", "WarriorFrameSmall", "WarriorFrameTiny", "WarriorHoles", "ClassHealthFill", "ClassPowerFill" },
+	{ "warlock", "Warlock", ns.ThemesTwoWarlock, "WarlockFrameSmall", "WarlockFrameSmall", "WarlockFrameTiny", "WarlockHoles" },
+	{ "druid", "Druid", ns.ThemesTwoDruid, "DruidFrameSmall", "DruidFrameSmall", "DruidFrameTiny", "DruidHoles" },
+	{ "paladin", "Paladin", ns.ThemesTwoPaladin, "PaladinFrameSmall", "PaladinFrameSmall", "PaladinFrameTiny", "PaladinHoles" },
+	{ "mage", "Mage", ns.ThemesTwoMage, "MageFrameSmall", "MageFrameSmall", "MageFrameTiny", "MageHoles" },
+	{ "hunter", "Hunter", ns.ThemesTwoHunter, "HunterFrameSmall", "HunterFrameSmall", "HunterFrameTiny", "HunterHoles" },
+	{ "shaman", "Shaman", ns.ThemesTwoShaman, "ShamanFrameSmall", "ShamanFrameSmall", "ShamanFrameTiny", "ShamanHoles" },
+	{ "rogue", "Rogue", ns.ThemesTwoRogue, "RogueFrameSmall", "RogueFrameSmall", "RogueFrameTiny", "RogueHoles" },
 	{ "priest", "Priest", ns.ThemesTwoPriest, "PriestFrame", "PriestFrameSmall", "PriestFrameTiny", "PriestHoles" },
-	{ "evoker", "Evoker", ns.ThemesTwoEvoker, "EvokerFrame", "EvokerFrameSmall", "EvokerFrameTiny", "EvokerHoles" },
-	{ "monk", "Monk", ns.ThemesTwoMonk, "MonkFrame", "MonkFrameSmall", "MonkFrameTiny", "MonkHoles" },
-	{ "deathknight", "Death Knight", ns.ThemesTwoDeathKnight, "DeathKnightFrame", "DeathKnightFrameSmall", "DeathKnightFrameTiny", "DeathKnightHoles" },
-	{ "demonhunter", "Demon Hunter", ns.ThemesTwoDemonHunter, "DemonHunterFrame", "DemonHunterFrameSmall", "DemonHunterFrameTiny", "DemonHunterHoles" },
+	{ "evoker", "Evoker", ns.ThemesTwoEvoker, "EvokerFrameSmall", "EvokerFrameSmall", "EvokerFrameTiny", "EvokerHoles" },
+	{ "monk", "Monk", ns.ThemesTwoMonk, "MonkFrameSmall", "MonkFrameSmall", "MonkFrameTiny", "MonkHoles" },
+	{ "deathknight", "Death Knight", ns.ThemesTwoDeathKnight, "DeathKnightFrameSmall", "DeathKnightFrameSmall", "DeathKnightFrameTiny", "DeathKnightHoles" },
+	{ "demonhunter", "Demon Hunter", ns.ThemesTwoDemonHunter, "DemonHunterFrameSmall", "DemonHunterFrameSmall", "DemonHunterFrameTiny", "DemonHunterHoles" },
 }) do
 	local key, title, Theme = class[1], class[2], class[3]
 	local function Wear(key)
@@ -444,10 +444,10 @@ for _, class in ipairs({
 		local suffixes = {}
 		for i, picture in ipairs(blade.look.pictures) do
 			local tga = io.open("Textures/" .. flame.file .. picture[3] .. ".tga", "rb")
-			suffixes[i] = tga and picture[2] == blade.look.pictures[1][2] .. picture[3] and picture[3] or "missing"
+			suffixes[i] = tga and picture[2] == blade.look.holes:gsub("Holes$", "Frame") .. picture[3] and picture[3] or "missing"
 			if tga then tga:close() end
 		end
-		Check(table.concat(suffixes, ",") == ",Small,Tiny", title .. ": " .. flame.file .. " in the frame's three sizes")
+		Check(table.concat(suffixes, ",") == (#suffixes == 3 and ",Small,Tiny" or "Small,Tiny"), title .. ": " .. flame.file .. " in the frame's sizes") -- (the largest is out once a class is packed: Media/pack_textures.py)
 		local box, art = pieces and pieces[at][2] or blade.look.moves.flames[at][2], blade.look.art
 		-- (The nine's halos, leaf, fire and glints reach out of it: 16 points over its top and 3 past its left at most.)
 		Check(box[1] > art[1] - (pieces and 3 or 0) and box[2] > art[2] - (pieces and 16 or 3) and box[1] + box[3] < art[1] + art[3], title .. ": " .. flame.file .. " lies inside the picture")

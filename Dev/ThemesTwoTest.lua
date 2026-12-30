@@ -739,6 +739,51 @@ end
 -- The kits (Dev/ThemesTwoKit.lua): the ring, the zone's panel, the cast bar and the ends of bar 1, all 13 on the real ones with you as the target;
 -- a real cast, half faded, in CineMode, the zone's bar under the map, None. Every part logged by its place.
 local KITS = { "paladin", "priest", "demonhunter", "evoker", "shaman", "warlock", "hunter", "deathknight", "druid", "rogue", "monk", "mage", "warrior" }
+-- The pictures made small to ship (Media/pack_textures.py): every class's frame, target and moving pieces load, at both sizes left. Target yourself, then nothing to do.
+local function Packed(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	local function You() return UnitIsUnit("target", "player") end
+	if not You() then r:WaitFor("Target yourself", { check = You, buttons = { { kind = "targetself" } } }) end
+	local Honor, Kit = ns.ThemesTwoHonor, ns.ThemesTwoKit
+	local Dots = Honor.Dots
+	local function Wear(key)
+		CinematicDB.devThemesTwo = key and { theme = key, tune = {} } or {}
+		ns.ApplyThemesTwo()
+	end
+	local function There(file) return (_G.GetFileIDFromPath(ns.TEXTURES .. file) or 0) ~= 0 end
+	for _, key in ipairs(KITS) do
+		if key ~= "priest" then -- (still being made)
+			local title = Kit.File(Kit.LOOKS[key]):match("(%a+)$")
+			local own = ns["ThemesTwo" .. title]
+			ns.ThemesTwoTargets.Pretend(key:upper())
+			-- (As on a big screen first: the larger picture left. Then as yours is.)
+			Honor.Dots = function() return 3 end
+			local fine, err = pcall(Wear, key)
+			Honor.Dots = Dots
+			local you = own.State()
+			local large, gone = you and you.picture, {}
+			for _, flame in ipairs(you and you.flames or {}) do
+				for _, size in ipairs({ "Small", "Tiny", "SD" }) do if not There(flame.file .. size) then gone[#gone + 1] = flame.file .. size end end
+			end
+			r:Verdict(fine and large == title .. "FrameSmall" and you.art:GetTexture() == _G.GetFileIDFromPath(ns.TEXTURES .. large), ("%s, on a big screen: %s %s"):format(key, tostring(large), tostring(err or "")))
+			r:Verdict(#gone == 0, key .. ": its moving pieces' pictures are there " .. table.concat(gone, ", "))
+			Wear(nil)
+			Wear(key)
+			r:Sleep(0.3)
+			you = own.State()
+			local target = ns.ThemesTwoTargets.State("target")
+			r:Log(("%s: yours %s, your target's %s, %.2f dots a point"):format(key, tostring(you.picture), tostring(target and target.picture), Dots(you)))
+			r:Verdict(There(you.picture) and target and There(target.picture) and you.art:IsVisible() and target.art:IsVisible(), key .. ": yours and your target's are on, their pictures there")
+			r:Shot(key .. ", packed")
+		end
+	end
+	ns.ThemesTwoTargets.Pretend(nil)
+	Wear(nil)
+end
+
 -- The cast bar's empty part, all 13: dark and see-through where the game's grey stone was, and the stone back at None. Nothing to do.
 local function CastGround(r)
 	r:Keep("snapshot", ns.StyleSnapshot())
@@ -1726,7 +1771,7 @@ local function ThemeLook(r, key, title, own, close)
 			("%s: your frame %s, your target's %s"):format(look, tostring(you and you.picture), tostring(target and target.picture)))
 		local gone = {}
 		local function There(file) return (_G.GetFileIDFromPath(ns.TEXTURES .. file) or 0) ~= 0 end -- (a texture reads as set with no file there: rule forever.texture.missing-file-tell)
-		for _, flame in ipairs(you and you.flames or {}) do if not There(flame.file .. (want and "SD" or "")) then gone[#gone + 1] = tostring(flame.file) end end
+		for _, flame in ipairs(you and you.flames or {}) do if not There(flame.file .. (want and "SD" or "Small")) then gone[#gone + 1] = tostring(flame.file) end end
 		for _, part in ipairs({ "Frame", "Target", "Little", "MapRing", "MapSquare", "ZonePanel", "CastBar", "BarEnd" }) do
 			if want and not There(title .. part .. "SD") then gone[#gone + 1] = part end
 		end
@@ -2304,6 +2349,7 @@ ns.TestKit.Define({
 		{ key = "healcoming", proven = "qa206 (2026-12-29): on you and your target, cut at the bar's end, gone when it lands", gameOnly = "needs a real heal", title = "the heal on its way, on your health bar", run = HealComing },
 		{ key = "iconsself", proven = "q8cff (2026-12-29): the class icon at once and back, on yours, the stand-in in your look and the plain one, and the page", gameOnly = "the tryout has no portrait options, no class icons and no click (played whole in Tools/offline/themestwo.lua)", title = "the game's portrait options, and selecting yourself with Keep the shoulder", run = IconsAndSelf },
 		{ key = "barrow", proven = "qc8e7 (2026-12-29): round bar 3 beside bar 1, CineMode on and off", gameOnly = "needs the game's own bars", title = "the ends of bar 1 round a row of bars", run = BarRow },
+		{ key = "packed", proven = "q415a (2026-12-29, 1920x1200): all 12 load at both sizes and look as before", gameOnly = "whether the game loads the packed pictures", title = "the packed pictures, 12 classes", run = Packed },
 		{ key = "castground", gameOnly = "needs the game's own cast bar", title = "the cast bar's empty part, all 13", run = CastGround },
 		{ key = "hunterend", proven = "q0815 (2026-12-29, 1920x1200): both ends whole and clean in HD and SD, the arrows on the leather", gameOnly = "needs the game's own bar 1", title = "the Hunter's bar ends at full size, HD and SD", run = function(r) return BarEnd(r, "hunter") end },
 		{ key = "deathknightend", proven = "q1138 (2026-12-29, 1920x1200): both ends whole and clean in HD and SD, the arrows on the dark stone", gameOnly = "needs the game's own bar 1", title = "the Death Knight's taller bar ends, HD and SD", run = function(r) return BarEnd(r, "deathknight") end },

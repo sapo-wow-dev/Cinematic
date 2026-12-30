@@ -40,6 +40,7 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | QP2 | The Paladin's bar ends at 70% (the user, 2026-12-29: "lets just make todays a little bigger", "70%"; they were at 55%), the same art, file 128: whole and clean in HD and SD, both ends in place? | forever | YES, HD and SD, at 1920x1200, no grain; the page number still lies partly on gold | q804f |
 | QW1 | The Warlock as the Shaman: its violet target frame with the great horn upright at the end and four green cracks, its slim small ring, its thin map ring round and square, its new bar ends (the tier 5 shoulder, the page arrows on a plain part), its whole set in HD and SD by the buttons (the user, 2026-12-29: "Build B")? | forever | YES, at 1920x1200, round and square; the bigger HD files a 3440x1440 screen takes: open | q48b2 |
 | QW2 | The Warlock's taller eye fire, the light that runs up the cracks and the eyes' flare: as the preview, in HD and SD, and what do they cost a frame? | forever | Look YES. Cost: nothing to see, but the reading swung by 2 ms (28.4 ms a frame with it, 30.6 without, in Stormwind): the game plays it, no code of ours runs a frame | q48b2 |
+| Q29 | The 12 finished classes' pictures made small to ship (the user, 2026-12-29: "Do both steps": colors in steps of 4, the 1024 ones out; run-length TGA): does the game load every one, and do they look as before? | forever | YES at 1920x1200: all 12 at both sizes, every moving piece's file there, nothing wrong in 12 shots | q415a |
 
 ## Runs
 | Run | Date | What | Result | Not covered |
@@ -58,6 +59,7 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | 12 | 2026-12-29 | themestwo demonhuntermoves demonhunterlook, forever (q46ba, level 7 mage, 1920x1200) | 23 pass, 0 fail, errors +0, all 16 shots looked at: the Demon Hunter's question; a click on HD, SD or Auto 10 to 11 ms, put on in 1.3 ms | The bigger HD files a 3440x1440 screen takes, a real pet and party, a fight, Retail |
 | 13 | 2026-12-29 | themestwo paladinlook, forever (q6627, level 7 mage, 1920x1200) | 18 pass, 0 fail, errors +0, all 12 shots looked at: Q19; a click on HD, SD or Auto 6 to 9 ms | The smaller bar end file in game, the HD target file for 3440x1440, a real pet and party, a fight, Retail |
 | 14 | 2026-12-29 | themestwo castground, forever (qfd21, 1920x1200) | 1 pass, 13 fail, errors +0, all 5 shots looked at: Q27. The fails were the check's sign (Steps.Gap gives a distance), fixed; not run again: the logged numbers pass the fixed check | A real cast; the bar ends' and square map's own steps |
+| 15 | 2026-12-29 | themestwo packed, forever (q415a, level 7 mage, 1920x1200) | 36 pass, 0 fail, errors +0, all 12 shots looked at: Q29 | A real 3440x1440 or 4K screen (the larger picture loads, by a stand-in, not in a shot), SD's pictures in a shot, the cast bar and small frames, Retail |
 | Evoker 1 | 2026-12-29 | themestwo evokermoves evokerlook, forever (qf958, level 7 mage, 1920x1200) | 23 pass, 0 fail, errors +0, all 16 shots looked at: Q22; a click on HD, SD or Auto 9 to 11 ms | The bigger HD files for 3440x1440, a real pet and party, a fight, Retail |
 | Paladin 2 | 2026-12-29 | themestwo paladinend, forever (q804f, level 7 mage, 1920x1200) | 8 pass, 0 fail, errors +0, all 4 shots looked at: QP2 | 3440x1440, Retail |
 | Warlock 1 | 2026-12-29 | themestwo warlockmoves warlockcost warlocklook, forever (q48b2, level 7 mage, 1920x1200) | 24 pass, 0 fail, errors +0, all 16 shots looked at: QW1, QW2; a click on HD, SD or Auto 6 to 8 ms, put on in 1.8 ms. warlockcost's pass proved nothing (noise over its limit): the step is out again | The bigger HD files for 3440x1440, a real pet and party, a fight, Retail |
@@ -75,3 +77,8 @@ In game: `themestwo sets` (one click: target and focus yourself).
 - Broke: every run of the bar ends judged them by bar 1 alone, though the shots had bar 3 beside it and the right end on its buttons; no verdict looked at the neighbors.
 - Unknown: Q17: the ends round a row of bars, after a fade too (bars shrink to 1% then), and what re-placing costs.
 - Covers: barrow reads the row's end off the buttons themselves, before CineMode and after it hid and brought back the bars, with a shot each, and times the look. It can't cover: a bar switched on or off by hand (offline YES), a fight, Retail.
+
+## Reevaluation before run 43
+- Broke: nothing in the plan; run 42's fails were a check that took Steps.Gap for a signed number. This run's checks compare names and file ids only.
+- Unknown: Q29: whether the game draws the packed files (offline can't tell), at the size a big screen takes and at yours, and whether any class looks different.
+- Covers: packed puts on all 12: the larger picture by a stand-in for a big screen, then the real size, each moving piece's file at three sizes, a shot a class with your frame, target, map ring, cast-free bars and bar ends. It can't cover: a real 4K screen, Retail, the Priest (not built yet).
