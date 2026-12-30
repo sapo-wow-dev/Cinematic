@@ -22,7 +22,7 @@ Marks: **OK** you said yes · **?** not judged yet · **redo** you said no · **
 | Priest | liked | liked | ? | ? | ? | ? | waits for its Gemini picture | ? |
 | Demon Hunter | OK (no blade at the bars' end, a longer name plate) | OK (no glint there) | OK | OK | OK (thin ring) | OK | OK as it is | OK |
 | Monk | OK | OK | OK | OK | OK (thin ring) | OK | OK: three bamboo stalks behind the jade wave, full size | ? |
-| Death Knight | OK | OK | OK (your frame's steel, shorter icicles) | OK | OK (thin ring, same steel) | OK (same steel) | OK (the sword, chain and shoulder in ice, no stone, 70%) | OK |
+| Death Knight | OK | OK | OK (your frame's steel, shorter icicles) | OK | OK (thin ring, same steel) | OK (same steel) | OK: taller, the sword behind the shoulder, a chain down into the ice (3C) | OK |
 | Evoker | OK | OK (stronger) | OK (gem in the frame's red) | OK | OK (thin ring) | OK | OK (Gemini, no board, 85% size) | OK |
 
 Rare and elite frames are shared by all classes: done, HD and SD.
@@ -55,7 +55,7 @@ Already done for all 13: small emblems at 70%, see-through empty bars, bar ends 
 | Priest | | to do | to do | | | |
 | Demon Hunter | done: your frame | done | done | done (2026-12-29, q46ba) | done | done |
 | Monk | done: bar end | done | done | done (2026-12-29, qdb01) | | |
-| Death Knight | done: 3, 5, 6, 7 | done | done | done (2026-12-29, q79b4) | done | done |
+| Death Knight | done: 3, 5, 6, 7 | done | done | done (2026-12-29, q79b4; the taller bar end q1138) | done | done |
 | Evoker | done: bar end, target gem, embers and gems | done | done | done (2026-12-29, qf958) | done | done |
 
 ## How each class goes

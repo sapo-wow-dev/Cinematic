@@ -667,7 +667,7 @@ local function BarEnd(r, only)
 				("%s: the page arrows lie on its plain part: middle %s from the bar (-14.4 wanted), up %s, down %s over its foot (8.7 to 44.5)"):format(key, Steps.Show(mid), Steps.Show(top and top - low), Steps.Show(bottom and bottom - low)))
 		end
 		if only then
-			local file = key:gsub("^%l", string.upper) .. "BarEnd" .. (sd and "SD" or "")
+			local file = (key == "deathknight" and "DeathKnight" or key:gsub("^%l", string.upper)) .. "BarEnd" .. (sd and "SD" or "")
 			r:Verdict(ends.left:GetTexture() == _G.GetFileIDFromPath(ns.TEXTURES .. file) and ends.right:GetTexture() == ends.left:GetTexture(), file .. ": its picture, at both ends")
 			local wide, high = Steps.Num(ends.left:GetWidth()), Steps.Num(ends.left:GetHeight())
 			r:Verdict(wide and high and math.abs(wide - look.bar[1]) < 0.2 and math.abs(high - look.bar[2]) < 0.2, ("%s: %s by %s"):format(file, Steps.Show(wide), Steps.Show(high)))
@@ -2264,6 +2264,7 @@ ns.TestKit.Define({
 		{ key = "iconsself", proven = "q8cff (2026-12-29): the class icon at once and back, on yours, the stand-in in your look and the plain one, and the page", gameOnly = "the tryout has no portrait options, no class icons and no click (played whole in Tools/offline/themestwo.lua)", title = "the game's portrait options, and selecting yourself with Keep the shoulder", run = IconsAndSelf },
 		{ key = "barrow", proven = "qc8e7 (2026-12-29): round bar 3 beside bar 1, CineMode on and off", gameOnly = "needs the game's own bars", title = "the ends of bar 1 round a row of bars", run = BarRow },
 		{ key = "hunterend", proven = "q0815 (2026-12-29, 1920x1200): both ends whole and clean in HD and SD, the arrows on the leather", gameOnly = "needs the game's own bar 1", title = "the Hunter's bar ends at full size, HD and SD", run = function(r) return BarEnd(r, "hunter") end },
+		{ key = "deathknightend", proven = "q1138 (2026-12-29, 1920x1200): both ends whole and clean in HD and SD, the arrows on the dark stone", gameOnly = "needs the game's own bar 1", title = "the Death Knight's taller bar ends, HD and SD", run = function(r) return BarEnd(r, "deathknight") end },
 		{ key = "barend", gameOnly = "needs the game's own bar 1", title = "the new ends of bar 1", run = BarEnd },
 		{ key = "kits", proven = "qe7f0 (2026-12-29): all 13 drawn, a real cast, fades, None", gameOnly = "needs the game's own minimap, cast bar and bar 1", title = "the kits: minimap, zone, cast bar and bar ends, all 13, with their target frames", run = Kits },
 		{ key = "warriorfire", gameOnly = "the stand-in plays no animations", title = "the Warrior's moving fire", proven = "qa4bc (2026-12-28): flames turn, round sparks, no seam, stops and starts, None", run = function(r)

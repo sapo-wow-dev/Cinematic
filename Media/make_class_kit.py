@@ -654,6 +654,8 @@ def statue(key, title):
     A = __import__('make_class_art')
     # (The Hunter's, 95 points wide: out of 256 its feathers came out jagged, as the Paladin's did.)
     A.tga(straight(out), (128, 128) if key == 'hunter' else (256, 256), title + 'BarEnd', b, 40)
+    if key == 'deathknight':    # (78 points wide)
+        A.tga(straight(out), (128, 128), title + 'BarEnd', b, 40)
     return 'bar = { %.1f, %.1f, %.1f, %.1f }' % ((b[2] - b[0]) / step, (b[3] - b[1]) / step, (b[3] - foot) / step, (b[2] - edge) / step)
 
 
