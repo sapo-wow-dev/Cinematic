@@ -141,6 +141,7 @@ local function PartsView(P, page, event)
 		kit.RecordKey(content, KEYS.Later[part])
 	end
 	kit.RecordKey(content, "tooltipNoWaitQuest")
+	kit.RecordKey(content, "tooltipFullAfter") -- (its slider is only made with the view: Reset page left it before that)
 
 	-- The picture: what's right away; pointed at, a tooltip fills in after your seconds, as in the game.
 	local caption = P.Text(P.pic.stage, "GameFontHighlightSmall", "", "BOTTOMRIGHT", -12)
@@ -200,6 +201,9 @@ local function PartsView(P, page, event)
 
 	local function Head()
 		local card = P.Card({ bare = true, when = function() return page.view ~= nil end })
+		-- (A search's match in it, the seconds, opens the view.)
+		card.frame.searchAlways = true
+		card.frame.openSection = function() page.Go("parts") end
 		head = CreateFrame("Frame", nil, card.host)
 		card:Part(head)
 		head.label = event.label
