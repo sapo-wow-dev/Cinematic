@@ -127,7 +127,10 @@ for from = 1, #list, #P.cards do
 	Check(("cards from %d: the sample too"):format(from), Sample() == before, Sample() ~= before and before .. " -> " .. Sample() or nil)
 	RunTimers()
 end
-Check("every theme was tried, the game's too", tried.game and tried.codex ~= nil or false)
+-- (The game's is a card of its own since the sets, 2026-12-29, not on the strip: pointed at below.)
+local missed = {}
+for _, theme in ipairs(list) do if theme.key ~= "game" and not tried[theme.key] then missed[#missed + 1] = theme.key end end
+Check("every theme on the strip was tried", tried.codex and #missed == 0, table.concat(missed, ", "))
 
 -- One pointed at.
 for _, key in ipairs({ "game", "codex", "hearth" }) do

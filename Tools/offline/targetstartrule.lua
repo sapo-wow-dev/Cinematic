@@ -96,5 +96,5 @@ for mix = 0, 15 do
 	end
 end
 Is("some targets are enemies", yes > 0, true)
-print(("targetstartrule %s%s: %d checks, %d failed, %d choices with the rule, %d yes"):format(client, new and " new" or "", checks, fails, found, yes))
+print(("targetstartrule %s%s: %d choices with the rule, %d yes, %d checks, %d failed"):format(client, new and " new" or "", found, yes, checks, fails))
 os.exit(fails == 0 and 0 or 1)

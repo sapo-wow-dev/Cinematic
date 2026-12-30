@@ -644,6 +644,9 @@ function Bench:Install()
 
 	local onInstall = function(wow, ns)
 		bench.wow = wow
+		-- (A buff row's anchors, a number as the game's: the stub's table broke Style/UnitAuraLift.lua's compare once the
+		-- saved settings had a Class theme on, 2026-12-30.)
+		rawset(wow.Stub, "GetNumPoints", function() return 0 end)
 		-- (Nil on a frame without them, as in the game; the stub said yes: a
 		-- plate just gone kept a unit frame, and every faded frame had Status
 		-- Bars' drift function, 9.69 calls a frame. 2026-12-12.)

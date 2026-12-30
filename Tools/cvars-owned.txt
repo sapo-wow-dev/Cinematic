@@ -382,4 +382,5 @@ name | questPOI | read
 name | ShowQuestUnitCircles | hold
 name | nameplateMaxAlphaDistance | read
 name | nameplateMinAlphaDistance | read
+name | ReplaceOtherPlayerPortraits | read
 write | UI/GroupFrames.lua | return (pcall(SetCVar, CVAR, on and "1" or "0")), nil | player the Raid-style pick on the Party frames page: the player's own, meant to stay
