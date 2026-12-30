@@ -15,7 +15,7 @@ Marks: **OK** you said yes · **?** not judged yet · **redo** you said no · **
 | Druid | OK | OK | OK (repainted) | OK | OK (thin ring) | OK | OK as it is today (149 wide; smaller and curled shapes looked at, not taken) | OK |
 | **Warrior** | OK (the sword a straight blade) | OK | OK (your frame's own rails, the axe) | OK | OK (thin ring, your frame's red) | OK (your frame's red) | OK (80% size) | OK |
 | Mage | OK, with the longer name strip A | OK, runes deep purple till the light comes (B) | OK | OK | OK, thin ring | OK | OK at 80% | OK, with 5 and 7 in |
-| Paladin | OK | liked | OK (repainted) | ? | OK (thin ring) | ? | OK: old art at 55% | ? |
+| Paladin | OK | liked | OK (repainted) | ? | OK (thin ring) | ? | OK: old art at 70% (the user, 2026-12-29; it was 55%) | ? |
 | Hunter | OK | OK: eyes and arrow, no fur | OK (repainted) | OK | OK (thin ring) | OK (fangs in the skull's color) | OK: new end at 100% (the user, 2026-12-29: "B: 100%"; it was 80%) | OK |
 | Rogue | OK (without the right knife) | OK | OK | OK | OK (thin ring) | OK | OK: a fan of three knives, all curving toward the bar, a green and a violet poison bottle before them | OK |
 | Warlock | OK | OK (taller eye fire; every 12 s a light runs up the cracks to the eyes) | OK (brighter violet, four green cracks, the great horn upright at the left end) | OK (the target's ring, slim, green eyes) | OK (thin ring, your frame's violet) | OK (your frame's violet) | OK (the tier 5 shoulder, 75 wide, violet, soft red tips) | OK |
@@ -48,7 +48,7 @@ Already done for all 13: small emblems at 70%, see-through empty bars, bar ends 
 | Druid | done: target frame | done | done | done (2026-12-29, qbd5a) | done | done |
 | **Warrior** | done: 1's sword, 3, 5, 6 | done | done | done (2026-12-29, q03f1) | done | done |
 | Mage | done: name strip, runes, bar ends | done | done | done (2026-12-29, q9a83) | | |
-| Paladin | done: target frame, bar end size | done | done | done (2026-12-29, q6627); the bar end's HD file made smaller since | done | done |
+| Paladin | done: target frame, bar end size | done | done | done (2026-12-29, q6627; the bar ends at 70%, q804f) | done | done |
 | Hunter | done: target frame, cast bar, bar end, fur still | done | done | done (2026-12-29, qcb81) | done | done |
 | Rogue | done: 1's knife off, bar end | done | done | done (2026-12-29, qb8b4); the second bottle and the smaller HD file of the bar end since | done | |
 | Warlock | done: 2 to 7 | done | done | done (2026-12-29, q48b2) | done | done |
