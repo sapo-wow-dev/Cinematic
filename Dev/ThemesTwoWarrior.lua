@@ -491,9 +491,9 @@ local DRUID = {
 }
 -- (Its swords stand 15 points over the game's frame's top; its name starts right of the mane.)
 local PALADIN = {
-	aim = { art = { 4.14, 8.99, 217.54, 83.90 }, health = { 21.62, 34.52, 123.07, 18.82 }, power = { 22.77, 56.03, 121.73, 8.83 }, name = { 90.5, 113, 25.3 }, faceAt = { 178.5, 49.6 }, face = 28.35, level = { 203.2, 73.9 } },
-	key = "paladin", art = { -2.92, -16.5, 232.77, 138.76 }, holes = "PaladinHoles",
-	pictures = { { 600, "PaladinFrame", "" }, { 300, "PaladinFrameSmall", "Small" }, { 0, "PaladinFrameTiny", "Tiny" } },
+	aim = { art = { 4.14, 8.99, 214.85, 83.90 }, health = { 21.62, 34.52, 123.07, 18.82 }, power = { 22.77, 56.03, 121.73, 8.83 }, name = { 90.5, 113, 25.3 }, faceAt = { 178.5, 49.6 }, face = 28.35, level = { 203.2, 73.9 } },
+	key = "paladin", art = { -2.92, -16.5, 232.77, 138.76 }, holes = "PaladinHoles", sd = "PaladinFrameSD",
+	pictures = { { 512, "PaladinFrame", "" }, { 256, "PaladinFrameSmall", "Small" }, { 0, "PaladinFrameTiny", "Tiny" } }, -- (as the Shaman's: never stretched)
 	face = 28.67, health = { 86.43, 33.38, 124, 20.2 }, power = { 86.12, 54.98, 124.31, 10.26 },
 	name = { 155.5, 24.2, 93.6 }, level = { 29, 73.6 }, tile = { scale = 0.76, x = 1.7, y = -17.7 },
 }

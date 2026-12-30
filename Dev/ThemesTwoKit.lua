@@ -16,7 +16,7 @@ local FILES = { deathknight = "DeathKnight", demonhunter = "DemonHunter" } -- (t
 -- the spell's name goes. bar: w, h, how far it hangs under the bar's lower edge, and how far it reaches
 -- over the bar (a statue holding the bar's border: drawn over it, under the buttons).
 local LOOKS = {
-	paladin = { ring = { -118.7, -118.6, 237.4, 238.4 }, square = { -120.7, -120.4, 241.5, 241.5 }, zone = { 182.2, 30.3 }, cast = { -115.8, -14.6, 231.6, 45.5, 16.1 }, bar = { 167.6, 126.3, 17 } },
+	paladin = { ring = { -111.7, -111.7, 223.4, 224.3 }, square = { -112.9, -112.6, 226.2, 225.9 }, zone = { 182.2, 30.3 }, cast = { -115.8, -14.6, 231.6, 45.5, 16.1 }, bar = { 92.2, 69.5, 9.3 }, sd = true },
 	priest = { ring = { -118.1, -117.9, 235.9, 237.4 }, square = { -118.9, -118.6, 237.7, 238.7 }, zone = { 182.8, 27.1 }, cast = { -117.3, -13.3, 234.4, 42.9, 16.1 }, bar = { 135, 78.4, 1 } },
 	demonhunter = { ring = { -122.1, -127.9, 239.9, 253.7 }, square = { -134.8, -128.5, 255.5, 254.3 }, zone = { 175.7, 27.1 }, cast = { -123.7, -14.3, 247.4, 44, 16.1 }, bar = { 109.5, 124.8, 10.3, 7.6 } },
 	evoker = { ring = { -113.6, -111.7, 227.1, 226.5 }, square = { -114.2, -112.9, 228.7, 228.4 }, zone = { 190.3, 33.1 }, cast = { -125, -18.4, 250.7, 48.3, 16.1 }, bar = { 120.5, 100.6, 9.1, 4.1 }, sd = true },

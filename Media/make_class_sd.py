@@ -112,17 +112,20 @@ SHEETS = dict(
     DemonHunter=('FireLeft', 'FireRight', 'GlintLow', 'GlintLeft', 'GlintRight'),
     Shaman=('RockLeft', 'RockRight', 'LavaLeft', 'LavaRight'),
     Druid=('Leaf',),
+    Paladin=('GlintLeft', 'GlintRight', 'Shimmer'),
 )
 SOFT = dict(
     Warrior=('Fire',),
     DeathKnight=('Frost',),
     DemonHunter=('Fire', 'Glint', 'Eyes'),
     Shaman=('Lava',),
+    Paladin=('Glint', 'Shimmer', 'Eyes'),
 )
 GLOWS = dict(
     Evoker=('Gem', 'Ember', 'Mouth'),
     Shaman=('Gem', 'Bolt'),
     Druid=('Gem', 'Moon'),
+    Paladin=('Halo',),
 )
 FROM = dict(Target='TargetSmall', Normal='NormalSmall', Rare='RareSmall', RareElite='RareEliteSmall', Elite='EliteSmall')
 

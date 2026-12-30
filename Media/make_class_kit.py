@@ -404,7 +404,14 @@ def target(key, a, title):
     ground = np.array(A.GROUND[key][0]) * (1 - far) + np.array(A.GROUND[key][1]) * far
     under = nd.binary_dilation(hole['level'], iterations=3)[..., None]
     pic = np.dstack([np.where(under, pic[..., :3] * pic[..., 3:] + ground * (1 - pic[..., 3:]), pic[..., :3]), np.where(under[..., 0], 1, pic[..., 3])])
-    A.bevel(pic, hole)
+    if key == 'paladin':        # (the bars' dark edge follows its plate's curve: the straight one left a black corner)
+        import make_class_plain as plain
+        straight_one, disc = plain.rounded, np.hypot(*np.mgrid[-9:10, -9:10]) <= 9
+        plain.rounded = lambda m: nd.binary_opening(m, disc)
+        A.bevel(pic, hole)
+        plain.rounded = straight_one
+    else:
+        A.bevel(pic, hole)
     box = tight(pic)
     wide = (nd.distance_transform_edt(~(hole['health'] | hole['power'] | hole['face'])) < 4).astype(np.float32)
     if key == 'shaman':
@@ -461,6 +468,7 @@ CORNER = dict(warrior={325: 315, 215: 225})
 # ring begins and ends as painted; its ornaments (degrees from the top, clockwise: middle, half as wide): they get smaller by as much both ways, so a
 # round one stays round, and the plain stone between them is drawn out. The new ring begins at INNER, over the map's edge.
 THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 10), (38, 7), (206, 5)]),
+            paladin=(14, 96.2, 117.5, [(45.5, 19), (135, 19), (180, 7.5), (225.5, 19), (314.7, 19)]),
             evoker=(14, 96.4, 117.1, [(180, 8.5), (94.5, 26), (265.5, 26)]),      # (its gem, two bands of scales)
             warrior=(14, 96.8, 117.5, [(180, 8), (90, 8), (214.5, 8), (325, 8)] + [(at, 3) for at in (0, 28.5, 59, 121, 151, 239.5, 270, 300)]),      # (its knob, blocks, studs)
             druid=(14, 96.4, 116.8, [(180, 8.5), (45, 10.5), (224.5, 10.5), (125, 24), (261.5, 16), (341.5, 17.5)]))     # (its gem, ropes, vines)
@@ -680,10 +688,11 @@ def make(key):
         row.append(statue(key, title))
         out.append('\t%s = { %s },' % (key, ', '.join(row)))
         return key, '\n'.join(out)
-    a, k = r['end'], (.3838 if full else .2706) / Q
+    a, k = r['end'], (.3838 if full else .2706) / Q * (.55 if key == 'paladin' else 1)      # (the user, 2026-12-29: "55%")
     b = tight(a, 2)
     b = (b[0], b[1], float(a.shape[1]), b[3])                   # (its right edge meets the bar)
-    A.tga(straight(a), (256, 256), title + 'BarEnd', b, 40)
+    # (The Paladin's, about 95 pixels wide on the screen: out of 256 it was grainy in the game, q6627.)
+    A.tga(straight(a), (128, 128) if key == 'paladin' else (256, 256), title + 'BarEnd', b, 25 if key == 'paladin' else 40)
     row.append('bar = { %.1f, %.1f, %.1f }' % ((b[2] - b[0]) * k, (b[3] - b[1]) * k, (b[3] - r['endbase']) * k))
     out.append('\t%s = { %s },' % (key, ', '.join(row)))
     out.append('   (hole of the ring %.1f points; the cast bar\'s: %s)' % (hole, bar))

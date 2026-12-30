@@ -239,6 +239,20 @@ ignore:
   - Textures/EvokerMouthSD.tga
   - Textures/EvokerTargetSD.tga
   - Textures/EvokerZonePanelSD.tga
+  - Textures/PaladinBarEndSD.tga
+  - Textures/PaladinCastBarSD.tga
+  - Textures/PaladinEyesSD.tga
+  - Textures/PaladinFrameSD.tga
+  - Textures/PaladinGlintLeftSD.tga
+  - Textures/PaladinGlintRightSD.tga
+  - Textures/PaladinHalo1SD.tga
+  - Textures/PaladinHalo2SD.tga
+  - Textures/PaladinLittleSD.tga
+  - Textures/PaladinMapRingSD.tga
+  - Textures/PaladinMapSquareSD.tga
+  - Textures/PaladinShimmerSD.tga
+  - Textures/PaladinTargetSD.tga
+  - Textures/PaladinZonePanelSD.tga
   - Textures/WarlockBarEnd.tga
   - Textures/WarlockCastBar.tga
   - Textures/WarlockMapRing.tga
