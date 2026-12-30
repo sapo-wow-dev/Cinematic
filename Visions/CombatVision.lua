@@ -1442,6 +1442,21 @@ local function BossCard(card, quiet)
 	ns.Cards.Fire("boss", card, true)
 end
 
+-- A boss's card at the pull. In a letterbox bar with none up and No letterbox
+-- on Don't show: asked again a moment on, as a letterbox of a fight's own
+-- comes up with the fight; still none, no card. usual: Entering combat's
+-- plays in its place (it hasn't yet).
+local BAR_WAIT = 0.1
+local function PullCard(card, usual)
+	bossRun.cardAt = GetTime()
+	if not ns.Cards.NoBar("boss", card) then return BossCard(card) end
+	ns.TimedAfter("Visions/CombatVision.lua", BAR_WAIT, function()
+		if not ns.Cards.NoBar("boss", card) then return BossCard(card) end
+		BossLog("no boss card: it goes in the letterbox's bar, and no letterbox is up")
+		if usual and (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))) then ns.CardFightStart() end
+	end)
+end
+
 -- A card before the pull, for unit (target, a plate): once until a boss dies.
 local function CardBeforePull(unit, tick)
 	local db = ns.db
@@ -1463,7 +1478,8 @@ local function CardBeforePull(unit, tick)
 	end
 	if not why then
 		local allowed, no = BossAllowed(db, tick)
-		if not allowed then why = no end
+		if not allowed then why = no
+		elseif ns.Cards.NoBar("boss") then why = "no letterbox is up for its bar" end
 	end
 	if why then
 		BossLog(("no card for %s: %s"):format(who, why))
@@ -1553,15 +1569,15 @@ local function EncounterStart(db, encounterID, name)
 	if InCombatLockdown() or ns.Flag(UnitAffectingCombat("player")) then
 		-- (Already fighting, a pull from range: over the card playing.)
 		BossLog(("card at the pull of %s, already in combat: plays now (%s)"):format(who, card.meta))
-		bossRun.cardAt = GetTime()
-		BossCard(card)
+		PullCard(card)
 	else
 		BossLog(("card at the pull of %s: waits for combat to start (%s)"):format(who, card.meta))
 		bossRun.pending = card
 	end
 end
 
-local watcher = CreateFrame("Frame")
+local watcher = CreateFrame("Frame") -- (on ns: /cine debug auditfixes plays a pull through it)
+ns.combatWatcher = watcher
 watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -1585,8 +1601,7 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 				GetTime() - card.at < PULL_GAP and "its card plays" or "too late for its card, the usual card"))
 		end
 		if card and GetTime() - card.at < PULL_GAP then
-			bossRun.cardAt = GetTime()
-			BossCard(card)
+			PullCard(card, true)
 		elseif GetTime() - bossRun.cardAt >= PULL_GAP then
 			ns.CardFightStart()
 		else
