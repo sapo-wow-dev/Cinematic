@@ -238,6 +238,44 @@ ignore:
   - Textures/HunterMapSquareSD.tga
   - Textures/HunterTargetSD.tga
   - Textures/HunterZonePanelSD.tga
+  - Textures/MageBarEndSD.tga
+  - Textures/MageCastBarSD.tga
+  - Textures/MageCrystalBelowSD.tga
+  - Textures/MageCrystalChipSD.tga
+  - Textures/MageCrystalDotSD.tga
+  - Textures/MageCrystalLeftSD.tga
+  - Textures/MageCrystalRightSD.tga
+  - Textures/MageFrameSD.tga
+  - Textures/MageGlowBelowSD.tga
+  - Textures/MageGlowChipSD.tga
+  - Textures/MageGlowDotSD.tga
+  - Textures/MageGlowLeftSD.tga
+  - Textures/MageGlowRightSD.tga
+  - Textures/MageLittleSD.tga
+  - Textures/MageMapRingSD.tga
+  - Textures/MageMapSquareSD.tga
+  - Textures/MageRune10SD.tga
+  - Textures/MageRune11SD.tga
+  - Textures/MageRune12SD.tga
+  - Textures/MageRune13SD.tga
+  - Textures/MageRune1SD.tga
+  - Textures/MageRune2SD.tga
+  - Textures/MageRune3SD.tga
+  - Textures/MageRune4SD.tga
+  - Textures/MageRune5SD.tga
+  - Textures/MageRune6SD.tga
+  - Textures/MageRune7SD.tga
+  - Textures/MageRune8SD.tga
+  - Textures/MageRune9SD.tga
+  - Textures/MageSpark1SD.tga
+  - Textures/MageSpark2SD.tga
+  - Textures/MageSpark3SD.tga
+  - Textures/MageSpark4SD.tga
+  - Textures/MageSpark5SD.tga
+  - Textures/MageSpark6SD.tga
+  - Textures/MageSpark7SD.tga
+  - Textures/MageTargetSD.tga
+  - Textures/MageZonePanelSD.tga
   - Textures/EvokerBarEndSD.tga
   - Textures/EvokerCastBarSD.tga
   - Textures/EvokerEmberCoolSD.tga

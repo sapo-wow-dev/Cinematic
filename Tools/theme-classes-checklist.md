@@ -14,7 +14,7 @@ Marks: **OK** you said yes · **?** not judged yet · **redo** you said no · **
 | **Shaman** | OK | OK | OK | OK | OK | OK | OK | OK |
 | Druid | OK | OK | OK (repainted) | OK | OK (thin ring) | OK | OK as it is today (149 wide; smaller and curled shapes looked at, not taken) | OK |
 | **Warrior** | OK (the sword a straight blade) | OK | OK (your frame's own rails, the axe) | OK | OK (thin ring, your frame's red) | OK (your frame's red) | OK (80% size) | OK |
-| Mage | liked | liked | ? | ? | ? | ? | pick: size, 80% suggested | ? |
+| Mage | OK, with the longer name strip A | OK, runes deep purple till the light comes (B) | OK | OK | OK, thin ring | OK | OK at 80% | OK, with 5 and 7 in |
 | Paladin | OK | liked | OK (repainted) | ? | OK (thin ring) | ? | OK: old art at 55% | ? |
 | Hunter | OK | OK: eyes and arrow, no fur | OK (repainted) | OK | OK (thin ring) | OK (fangs in the skull's color) | OK: new end at 80% | OK |
 | Rogue | liked | liked | ? | ? | ? | ? | pick: A or B at 75%, B suggested | ? |
@@ -47,7 +47,7 @@ Already done for all 13: small emblems at 70%, see-through empty bars, bar ends 
 | **Shaman** | done | done | done | all but the newest target frame | done | done |
 | Druid | done: target frame | done | done | done (2026-12-29, qbd5a) | done | done |
 | **Warrior** | done: 1's sword, 3, 5, 6 | done | done | done (2026-12-29, q03f1) | done | done |
-| Mage | | to do | to do | | | |
+| Mage | done: name strip, runes, bar ends | done | done | done (2026-12-29, q9a83) | | |
 | Paladin | done: target frame, bar end size | done | done | done (2026-12-29, q6627); the bar end's HD file made smaller since | done | done |
 | Hunter | done: target frame, cast bar, bar end, fur still | done | done | done (2026-12-29, qcb81) | done | done |
 | Rogue | | to do | to do | | | |

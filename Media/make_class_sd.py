@@ -124,6 +124,7 @@ SOFT = dict(
 )
 GLOWS = dict(
     Monk=('Mist',),
+    Mage=('Rune', 'Glow', 'Spark'),      # (the runes' slices fade into each other: made harder, their seams show)
     Hunter=('Eyes',),
     Evoker=('Gem', 'Ember', 'Mouth'),
     Shaman=('Gem', 'Bolt'),

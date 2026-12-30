@@ -1603,6 +1603,8 @@ do
 		if tga then tga:close() end
 		return tga ~= nil
 	end
+	local none -- (a class with no SD pictures yet, while there is one)
+	for _, key in ipairs(ns.ClassSet.CLASSES) do if not Kit.LOOKS[key].sd then none = key end end
 	local function Coarse(want, words, key, look)
 		local own, wrong = (look or ns.ThemesTwoShaman).State(), {}
 		local function Is(name, file)
@@ -1620,7 +1622,7 @@ do
 		if want then for _, flame in ipairs(own.flames) do Is(flame.file, ART_ .. flame.file .. "SD") end end
 		for _, part in ipairs({ "MapRing", "MapSquare", "ZonePanel", "CastBar", "BarEnd" }) do Is(part, Kit.Art(Kit.LOOKS[key or "shaman"], part)) end
 		Check(#wrong == 0 and #own.flames > 0, words .. " (" .. table.concat(wrong, ", ") .. ")")
-		Check(not Kit.Art(Kit.LOOKS.mage, "BarEnd"):find("SD$"), words .. ": a class with none stays HD")
+		if none then Check(not Kit.Art(Kit.LOOKS[none], "BarEnd"):find("SD$"), words .. ": a class with none stays HD") end
 	end
 	UnitIsPlayer = function() return true end
 	UnitGUID = function() return "Player-1-1" end
@@ -1631,18 +1633,30 @@ do
 	db.styleClassLook = "SD"
 	ns.ApplyClassSet()
 	Coarse(true, "Theme Look, SD")
-	db.styleClassTheme = "druid"
-	ns.ApplyClassSet()
-	Coarse(true, "Theme Look, SD, the Druid", "druid", ns.ThemesTwoDruid)
-	db.styleClassLook = "HD"
-	ns.ApplyClassSet()
-	Coarse(false, "Theme Look, HD, the Druid", "druid", ns.ThemesTwoDruid)
+	-- (Every class that has them: a new one is checked by itself.)
+	local made = 0
+	for _, key in ipairs(ns.ClassSet.CLASSES) do
+		local look
+		for name, one in pairs(ns) do if type(name) == "string" and name:lower() == "themestwo" .. key then look = one end end
+		if Kit.LOOKS[key].sd then
+			made = made + 1
+			db.styleClassTheme = key
+			for _, want in ipairs({ "SD", "HD" }) do
+				db.styleClassLook = want
+				ns.ApplyClassSet()
+				Coarse(want == "SD", "Theme Look, " .. want .. ", " .. key, key, look)
+			end
+		end
+	end
+	Check(made >= 2, "Theme Look: the classes with SD pictures looked at (" .. made .. ")")
 	db.styleClassLook = "SD"
-	db.styleClassTheme = "mage"
-	ns.ApplyClassSet()
-	Targets.Pretend("elite", "foe")
-	Check(not ns.ClassSD() and not Targets.State("target").picture:find("SD$"), "Theme Look on SD, a class with none: the creatures stay HD beside it")
-	Targets.Pretend(nil)
+	if none then
+		db.styleClassTheme = none
+		ns.ApplyClassSet()
+		Targets.Pretend("elite", "foe")
+		Check(not ns.ClassSD() and not Targets.State("target").picture:find("SD$"), "Theme Look on SD, a class with none: the creatures stay HD beside it")
+		Targets.Pretend(nil)
+	end
 	db.styleClassTheme = "shaman"
 	ns.ApplyClassSet()
 	db.styleClassLook = "HD"

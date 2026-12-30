@@ -69,6 +69,7 @@ def spark(k,sec):
 # Runes (the user, 2026-12-28: all of them glow, and it goes left to right). RUNES: the brown ink ones lit like the painted
 # pink ones, always there. RUN: a brighter light through them all, cut in soft upright slices, each with its own Alpha
 # (in, out, wait) a little later than the one to its left: the left page first, then the right one.
+# Between two lights all of them are a deep purple, like ink, so the light is seen at real size (the user, 2026-12-29: "B, deep purple").
 from runes import stroke,ink
 ROUND=5.333; UP,DOWN=.35,1.25; ZR=(48,160,336,368)                # ZR: the box they're in, in half pixels
 def lit(m,stroke,haze,wide,ka,kb):
@@ -77,8 +78,9 @@ def lit(m,stroke,haze,wide,ka,kb):
 page=np.clip(nd.gaussian_filter((raw[...,3]>.95).astype(np.float32),1.5)*2-1,0,1)[...,None]      # (no haze past the paper's edge)
 ringy=np.hypot(X-397,Y-543)<229; page=page*(1-nd.gaussian_filter((ringy).astype(np.float32),1.5))[...,None]
 hz=lambda p:half(p*page)[ZR[1]:ZR[3],ZR[0]:ZR[2]].astype(np.float32)
-LIT=lit(ink,(.90,.70,1.),(.66,.36,.98),3.5,.92,.55)*page; CUT=LIT+CUT*(1-LIT[...,3:]); RUNES=hz(lit(ink,(.90,.70,1.),(.66,.36,.98),3.5,.92,.55))
-full=hz(lit(ink|stroke,(1.,.93,1.),(.58,.16,1.),4.5,1.,.85))
+LIT=lit(ink,(.90,.70,1.),(.66,.36,.98),3.5,.92,.55); REST=lit(ink|stroke,(.38,.17,.58),(.40,.20,.55),2.5,.95,.22); RUNES=0
+for q in (LIT,REST): CUT=q*page+CUT*(1-(q*page)[...,3:]); RUNES=hz(q)+RUNES*(1-hz(q)[...,3:])
+full=hz(lit(ink|stroke,(1.,.97,1.),(.47,.10,.93),6.5,1.,1.))
 def slices(xa,xb,n,t0,t1):
     xs=(np.arange(ZR[0],ZR[2])*2+1.); c=np.linspace(xa,xb,n); w=np.stack([np.clip(1-np.abs(xs-k)/(c[1]-c[0]),0,1) for k in c])
     w[0][xs<xa]=1 if xa<300 else 0; w[-1][(xs>xb)&(xs<450 if xa<300 else True)]=1; w[0][(xs<xa)&(xs>450)]=1

@@ -349,9 +349,13 @@ if P.sets then
 	Check("Class: SD picked", db.styleClassLook == "SD" and look.buttons[3].on and not look.buttons[1].on and ns.ClassSD() == true)
 	Undone("Class: Theme Look", shaman)
 	Check("Class: and its pictures back", ns.ClassSD() == false and look.buttons[1].on)
-	db.styleClassTheme = "mage"
-	P.Draw()
-	Check("Class: no SD pictures, Theme Look grey", page.quality:GetAlpha() < 1)
+	local none -- (a class with no SD pictures yet, while there is one)
+	for _, key in ipairs(ns.ClassSet.CLASSES) do if not ns.ClassSet.HasSD(key) then none = key end end
+	if none then
+		db.styleClassTheme = none
+		P.Draw()
+		Check("Class: no SD pictures, Theme Look grey", page.quality:GetAlpha() < 1)
+	end
 	db.styleClassTheme = "auto"
 	P.Draw()
 	Same("Class: Auto first, then all 13", #S.tiles, 14)
