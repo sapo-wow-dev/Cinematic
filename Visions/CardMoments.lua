@@ -158,10 +158,11 @@ function ns.SkipLevelToast(manager)
 	-- (WoW Forever only, as made; and only when the card may show here and
 	-- now, its Show in row read: else no card comes and the game's stays.
 	-- Release review 2026-12-03.)
-	if ns.isRetail or ns.IsSuspended() or not ns.CardAllowed("levelUp") then return false end
-	-- (In a fight with its In a fight on Don't show, no card comes: the game's stays.)
+	-- (Its letterbox bar too, with none up and No letterbox on Don't show: no card. Audit 2026-12-29.)
+	if ns.isRetail or ns.Cards.Refusal("levelUp") then return false end
+	-- (In a fight, or just out of one, with its In a fight on Don't show, no card comes: the game's stays.)
 	local fight = ns.db.cardFight_levelUp
-	if fight ~= "show" and fight ~= "wait" and ns.Flag(UnitAffectingCombat("player")) then return false end
+	if fight ~= "show" and fight ~= "wait" and ns.Cards.Unsettled() then return false end
 	skippingToast = true
 	local ok, err = pcall(manager.DisplayToast, manager)
 	skippingToast = nil

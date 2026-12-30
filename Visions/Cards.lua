@@ -1248,6 +1248,8 @@ local function NoBar(id, card)
 	return look.combatBarFallback == "none" and (look.combatPlace == "top" or look.combatPlace == "bottom")
 		and not (ns.LetterboxUp and ns.LetterboxUp()) or false
 end
+-- (Asked by the ones firing a card by force, or skipping the game's own for it.)
+ns.Cards.NoBar, ns.Cards.Unsettled = NoBar, Unsettled
 -- Why an event's card can't show here and now, or nil: Cinematic stopped for
 -- the session, its row or Show in row, its look's letterbox bar with none up.
 -- Fire's own refusals, asked before firing (ZoneCard.lua: the game's zone
