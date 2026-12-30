@@ -1,6 +1,7 @@
 -- The Flight departure card's progress line (the Cards page's departure
 -- row, its Show a line as you fly: cardDepartureLine). On a route flown
--- before (ns.FlightDuration, Camera.lua), a thin line across the top (or
+-- before, or whose time the game's path lengths give (ns.FlightDuration,
+-- Camera.lua), a thin line across the top (or
 -- bottom) letterbox bar fills up from the left as you fly, the time left at
 -- its end ("2 min"). With no bar up: just inside that edge of the screen. It shows
 -- while the UI is faded (CineMode) and the card's row allows it, and fades

@@ -103,6 +103,7 @@ local function RunClient(client)
 		onTaxi = true
 		ns.departureTrace = { text = "fired: Sentinel Hill, route known", at = now }
 		ns.flight = { route = "Stormwind > Sentinel Hill", start = now }
+		ns.FlightLineFrame = { IsShown = function() return true end, GetAlpha = function() return 1 end } -- (its look: flightlinedefault.lua)
 		fire[#fire + 1] = { at = now + FLY, fn = function()
 			onTaxi = false
 			ns.db.flightTimes["Stormwind > Sentinel Hill"] = FLY + 0.5
@@ -125,7 +126,7 @@ local function RunClient(client)
 	Check("finished, no FAIL", done and done:find(", 0 fail", 1, true) ~= nil and Has(log, "verdict FAIL") == nil, done)
 	Check("the estimate was made at the pick", Has(log, "verdict PASS flight: the estimate was made") ~= nil)
 	Check("the flight knew its time left", Has(log, "verdict PASS flight: the flight knew its time left") ~= nil, Has(log, "flight knows"))
-	Check("the line shows no estimate", Has(log, "verdict PASS flight: the flight line shows no estimate") ~= nil)
+	Check("the line has the path's time", Has(log, "verdict PASS flight: the flight line has the path") ~= nil)
 	Check("the card has the path's time", Has(log, "verdict PASS flight: the departure card has the path") ~= nil, Has(log, "card time"))
 	Check("the flight took what the card said", Has(log, "verdict PASS flight: the flight took what the card said") ~= nil,
 		Has(log, "flight took"))

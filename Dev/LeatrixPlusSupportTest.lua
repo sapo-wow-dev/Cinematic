@@ -689,7 +689,11 @@ ns.TestKit.Define({
 			r:Shot("its bar back under our line", { before = 0.3 })
 			-- (The setting, both ways, in the same flight.)
 			r:Set("cardDepartureLeatrix", false)
-			r:Verdict(duration ~= nil and ns.FlightDuration() == nil, "setting off: the time is unknown again")
+			-- (Then a first flight's time from the path lengths, if they have it.)
+			local path = ns.flightFromPath[route or ""] and ns.FlightTimeLeft() + (GetTime() - ns.flight.start) or nil
+			local without = ns.FlightDuration()
+			r:Verdict(duration ~= nil and (path == nil and without == nil or path ~= nil and without ~= nil
+				and math.abs(without - path) < 0.1), "setting off: its bar's time is no longer used")
 			r:Set("cardDepartureLeatrix", true)
 			r:Verdict(duration ~= nil and ns.FlightDuration() == duration, "and back with it on")
 			local began, total = ns.flight.start, duration

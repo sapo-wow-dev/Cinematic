@@ -6,7 +6,7 @@
 --   2 flight    one flight: the shortest route from here with more than one hop (else
 --               the shortest of all); a time saved for it is held out, you fly it:
 --               the flight must take what the card says (3%, Retail 4.5%), the estimate must be made as it is picked, the flight must know its
---               time left from it, the departure card must say it (the line not), the real time
+--               time left from it, the departure card and the line must say it, the real time
 --               against the estimate is logged; your time is put back at the end
 -- Into CinematicDB.flightEstimateTestLog. Dev copy only.
 local _, ns = ...
@@ -52,7 +52,8 @@ ns.TestKit.Define({
 		end
 	end,
 	steps = {
-		{ key = "compare", title = "the estimate against our timed flights", run = function(r)
+		{ key = "compare", title = "the estimate against our timed flights",
+			gameOnly = "needs a flight master's map (played on a pretend one by Tools/offline/flightestimatetest.lua)", run = function(r)
 			if not ns.EstimateFlightSeconds then return r:Fail("ns.EstimateFlightSeconds is not there") end
 			if (NumTaxiNodes and NumTaxiNodes() or 0) == 0 then
 				r:WaitFor("Open a flight master's map (click the flight master). This only reads the map.",
@@ -95,15 +96,15 @@ ns.TestKit.Define({
 					#errors, Median(errors) * 100, errors[math.max(1, math.ceil(#errors * 0.75))] * 100, errors[#errors] * 100))
 			end
 			r:Verdict(made > 0, ("estimates made: %d routes (%d with none)"):format(made, none))
-			r:Verdict(#errors == 0 or (Median(errors) <= 0.02 and errors[#errors] <= 0.05),
-				("estimates within 2%% at the median and 5%% at worst of our timed flights (%d compared)"):format(#errors))
-			if #errors == 0 and ns.isRetail then
-				r:Log("no timed route to compare here yet (Retail has none saved): the flight below gives the speed")
+			if #errors > 0 then
+				r:Verdict(Median(errors) <= 0.02 and errors[#errors] <= 0.05,
+					("estimates within 2%% at the median and 5%% at worst of our timed flights (%d compared)"):format(#errors))
 			else
-				r:Verdict(#errors > 0, ("this master has timed routes to compare (%d)"):format(#errors))
+				r:Log("no timed route to compare from this master yet: the flight below gives the speed")
 			end
 		end },
-		{ key = "flight", title = "one flight on an estimate alone", run = function(r)
+		{ key = "flight", title = "one flight on an estimate alone",
+			gameOnly = "needs a real flight (played on a pretend one by Tools/offline/flightestimatetest.lua)", run = function(r)
 			if not held then return r:Skip("step 1 found no route with a path estimate here") end
 			if held.saved then
 				r:Keep("heldRoute", held.key)
@@ -138,14 +139,18 @@ ns.TestKit.Define({
 			r:Verdict(left ~= nil and math.abs(left - (held.estimate - elapsed)) < 3,
 				("the flight knew its time left from the estimate (%s against %.1f)"):format(left and ("%.1f"):format(left) or "nil",
 				held.estimate - elapsed))
-			r:Verdict(ns.FlightDuration == nil or ns.FlightDuration() == nil, "the flight line shows no estimate (FlightDuration is nil)")
+			local line = ns.FlightDuration and ns.FlightDuration()
+			r:Verdict(line ~= nil and math.abs(line - held.estimate) < 1, "the flight line has the path's time (" .. tostring(line) .. ")")
+			local shown = ns.FlightLineFrame
+			r:Verdict(shown ~= nil and shown:IsShown() and shown:GetAlpha() > 0.5, ("the flight line is on screen (alpha %s)"):format(
+				shown and ("%.2f"):format(shown:GetAlpha()) or "none"))
 			local card = ns.FlightCardTime and ns.FlightCardTime()
 			r:Log(("card time %s s, from the path lengths %s; departure card: %s"):format(tostring(card),
 				tostring(ns.flightFromPath[held.key]), tostring(ns.departureTrace and ns.departureTrace.text)))
 			r:Verdict(ns.flightFromPath[held.key] == true and card ~= nil and math.abs(card - held.estimate) < 1,
 				("the departure card has the path's time (%s against %.1f)"):format(tostring(card), held.estimate))
-			local shown = ns.departureTrace and ns.departureTrace.text
-			r:Verdict(type(shown) == "string" and shown:find("^fired") ~= nil, "the departure card fired: " .. tostring(shown))
+			local card_said = ns.departureTrace and ns.departureTrace.text
+			r:Verdict(type(card_said) == "string" and card_said:find("^fired") ~= nil, "the departure card fired: " .. tostring(card_said))
 			r:Shot("departure card with a first flight's time")
 			local start = ns.flight.start
 			-- Read the position all the way (as flighttrace does), so a miss says path or speed (Retail, q64d7:

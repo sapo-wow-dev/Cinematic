@@ -5,7 +5,8 @@
 -- x 1.27 / 30.3; two hops add; no hops listed, a map-crossing node or a throwing API give nil, and
 -- the hook never throws. Your own timed flight wins over the estimate; the estimate takes the
 -- speed scale and the talent like a timed one; the departure card and line (FlightDuration)
--- show only a timed flight; nothing is saved. PASS or FAIL per check.
+-- show a timed flight or the path lengths' estimate, never the straight line's; a /reload in the
+-- air keeps the path estimate; no time is saved for an estimate. PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212 431
 local fails = 0
 local function Check(name, ok, detail)
@@ -69,7 +70,7 @@ local function RunClient(client)
 	ns.flight = { route = "A > B", start = now }
 	local left = ns.FlightTimeLeft()
 	Check("the flight knows when it lands from the estimate", forever and Near(left, one) or (not forever and left == nil), left)
-	Check("the card and line show no estimate (FlightDuration nil)", ns.FlightDuration() == nil)
+	Check("the card and line show no straight-line estimate (FlightDuration nil)", ns.FlightDuration() == nil)
 	now = now + 20
 	left = ns.FlightTimeLeft()
 	Check("time left counts down", forever and Near(left, one - 20) or (not forever and left == nil), left)
@@ -123,7 +124,7 @@ local function RunClient(client)
 	taxi(3)
 	ns.flight = { route = "A > C", start = now }
 	Check("the card says the path's time", Near(ns.FlightCardTime(), 7500 / 30.3), ns.FlightCardTime())
-	Check("the line still shows none", ns.FlightDuration() == nil)
+	Check("the line has the same time", ns.FlightDuration() == ns.FlightCardTime(), ns.FlightDuration())
 	talent = true
 	Check("the card's takes the talent", Near(ns.FlightCardTime(), 7500 / 30.3 / 1.2), ns.FlightCardTime())
 	talent = false
@@ -140,6 +141,48 @@ local function RunClient(client)
 	end
 	taxi(3)
 	Check("and the card says nothing of it", ns.FlightCardTime() == nil, ns.FlightCardTime())
+	Check("nor the line", ns.FlightDuration() == nil, ns.FlightDuration())
+
+	-- The real takeoff and a /reload on the way (UpdateTaxi): the path estimate is saved with the
+	-- flight and read back; a straight-line one isn't; landing forgets it and saves the real time.
+	local onTaxi = false
+	ns.OnTaxi = function() return onTaxi end
+	local function Fly(slot)
+		onTaxi, ns.wasOnTaxi, ns.flight = false, false, {}
+		taxi(slot)
+		onTaxi = true
+		ns.UpdateTaxi()
+	end
+	local function Reload()
+		local fresh = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc")
+		GetTime = function() return now end
+		fresh.db.flightTimes, fresh.db.currentFlight = ns.db.flightTimes, ns.db.currentFlight
+		fresh.OnTaxi = function() return onTaxi end
+		fresh.wasOnTaxi = true -- (what login sets)
+		fresh.UpdateTaxi()
+		return fresh
+	end
+	Fly(3)
+	Check("a rough estimate isn't saved with the flight", ns.db.currentFlight and ns.db.currentFlight.route == "A > C"
+		and ns.db.currentFlight.estimate == nil)
+	now = now + 30
+	Check("after a /reload the rough one still shows no line", Reload().FlightDuration() == nil)
+	ns.FLIGHT_YARDS[20003] = 4400
+	Fly(3)
+	Check("the path estimate is saved with the flight", ns.db.currentFlight and Near(ns.db.currentFlight.estimate, 7500 / 30.3),
+		ns.db.currentFlight and ns.db.currentFlight.estimate)
+	now = now + 30
+	local back = Reload()
+	local total, gone = back.FlightDuration()
+	Check("after a /reload the line goes on from there", Near(total, 7500 / 30.3) and gone == 30, total)
+	now = now + 220
+	onTaxi = false
+	back.UpdateTaxi()
+	Check("landing saves the real time", Near(back.db.flightTimes["A > C"], 250), back.db.flightTimes["A > C"])
+	Check("and forgets the flight", back.db.currentFlight == nil)
+	ns.db.currentFlight = { route = "A > C", start = now - 10, estimate = 999 }
+	onTaxi = true
+	Check("a timed route wins over a saved estimate", Reload().FlightDuration() == 250)
 	C_TaxiMap.GetAllTaxiNodes = get
 end
 

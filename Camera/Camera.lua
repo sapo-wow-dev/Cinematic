@@ -5760,26 +5760,23 @@ function ns.FlightDuration()
 	local start = ns.flight.start
 	if not start then return nil end
 	local gone = GetTime() - start
-	-- (Only a timed flight, yours or else Leatrix Plus's: the card and the line
-	-- give an exact time, not an estimate.)
+	-- (A timed flight, yours or else Leatrix Plus's; else the estimate from the
+	-- game's path lengths. The straight-line estimate is too rough to show.)
 	if ns.db.flightTimes[ns.flight.route or ""] then
 		return KnownFlightTime(ns.flight.route), gone
 	end
 	local duration = ns.LeatrixFlightDuration and ns.LeatrixFlightDuration(start, gone)
+	if not duration and ns.flightFromPath[ns.flight.route or ""] then
+		duration = KnownFlightTime(ns.flight.route)
+	end
 	if not duration then return nil end
 	return duration, gone
 end
 
--- The flight's length as the departure card words it ("about 4 min"): a timed
--- one (FlightDuration), else the estimate from the game's path lengths. The
--- straight-line estimate is too rough to say. nil: not known.
+-- The flight's length as the departure card words it ("about 4 min"): the
+-- line's (FlightDuration). nil: not known.
 function ns.FlightCardTime()
-	local duration = ns.FlightDuration()
-	if duration then return duration end
-	local route = ns.flight.start and ns.flight.route
-	if route and ns.flightFromPath[route] then
-		return KnownFlightTime(route)
-	end
+	return (ns.FlightDuration())
 end
 
 -- On flights the fly-by and the arrival are moves of the flight camera itself
@@ -5959,8 +5956,9 @@ function ns.UpdateTaxi()
 		end
 		pendingRoute = nil
 		ns.db.currentFlight = ns.flight.route
-			and { route = ns.flight.route, start = ns.flight.start } or nil
-		-- (Saved, so a /reload on the way still knows it.)
+			and { route = ns.flight.route, start = ns.flight.start,
+				estimate = ns.flightFromPath[ns.flight.route] and ns.flightEstimates[ns.flight.route] or nil } or nil
+		-- (Saved, so a /reload on the way still knows it, a first flight's path estimate too.)
 		ns.db.takeoffZoom = ns.PlayerZoom()
 		ns.db.takeoffInCity = ns.IsInCity() and true or nil -- (for the Flight Cam's "Turn off in: Cities")
 		flightSince, flightCamStarted = ns.flight.start or now, false
@@ -6002,6 +6000,9 @@ function ns.UpdateTaxi()
 		-- Carry on with the saved flight so it still knows when it'll land.
 		-- (GetTime carries on across reloads, so its start still lines up.)
 		local saved = ns.db.currentFlight
+		if saved and saved.route and saved.estimate and not ns.db.flightTimes[saved.route] then
+			ns.flightEstimates[saved.route], ns.flightFromPath[saved.route] = saved.estimate, true
+		end
 		if not ns.flight.route and saved and saved.route and saved.start and now >= saved.start
 			and now - saved.start < (KnownFlightTime(saved.route) or 600) + 60 then
 			ns.flight.route, ns.flight.start = saved.route, saved.start
