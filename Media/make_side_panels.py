@@ -3,7 +3,9 @@
     python Media/make_side_panels.py [Druid ...]      (from the repo root; numpy, Pillow)
 
 Reads each class's own panel off Textures/<Class>TargetSmall.tga and TargetSD.tga, its grain kept: Textures/<Class>TargetPanel.tga (256x32) and
-<Class>TargetPanelSD.tga (128x16), laid over the frame. A class's target art made again: this again after it. Prints each one's box in points."""
+<Class>TargetPanelSD.tga (128x16), laid over the frame. A class's target art made again: this again after it. Prints each one's box in points.
+The small frames' too (a creature in your target's target): off <Class>LittleBare.tga and its SD, LittleBarePanel (128x16) and LittleBarePanelSD
+(64x16), one box for all (LITTLE_BOX). After Media/make_little_bare.py."""
 import os
 import re
 import sys
@@ -24,6 +26,12 @@ FIT = dict(
     Mage=(21.7, 22.4, 29, [(148.8, 22.4), (147.2, 26), (147.4, 29)]), Warlock=(22.4, 20, 30.9, [(146.4, 20), (146, 23), (147.6, 25.5), (147, 30.9)]),
     Druid=(24.6, 22.1, 31.8, [(134.6, 22.1), (137.2, 25), (139.3, 28), (140, 30.6), (136, 31.8)]), DeathKnight=(22.3, 22.4, 32.9, 37.6),
     Monk=(21.8, 22.7, 29.7, 36.6), DemonHunter=(23.8, 23.1, 31.6, 37.6), Evoker=(22.4, 24.6, 30.7, [(148.4, 24.6), (144.8, 30.7)]))
+# The small frames': the strip's top and bottom, the ring's outer edge from its middle; the right rail is the same on all.
+LITTLE = dict(
+    Warrior=(6.9, 16.4, 23.1), Paladin=(6.7, 15.2, 22.8), Hunter=(7.2, 17.2, 22.1), Rogue=(5.9, 15.6, 22.4), Priest=(5.9, 14.1, 21.6), Shaman=(6.9, 14.2, 21.8),
+    Mage=(6.2, 14.1, 22.8), Warlock=(6.4, 14.1, 22.1), Druid=(6.6, 16.4, 23.0), DeathKnight=(7.8, 14.1, 23.4), Monk=(8.3, 15.5, 23.8), DemonHunter=(7.0, 17.1, 22.4),
+    Evoker=(6.9, 16.9, 23.4))
+LITTLE_ART, LITTLE_BOX, LITTLE_RING, LITTLE_RIGHT = (-8, -5, 136, 60), (35, 5, 83, 13), (23.5, 23.5), 117.2
 LUA = open(os.path.join(ROOT, 'Style', 'Class', 'ClassFrames.lua'), encoding='utf-8').read()
 
 
@@ -41,22 +49,14 @@ def box_of(name):
     return [round(v, 2) for v in (left - 1, top - 1, right - left + 2, bottom - top + 2)]
 
 
-def panel(name, source, size):
-    ax, ay, aw, ah = art_of(name)
-    bx, by, bw, bh = box_of(name)
-    left, top, bottom, end = FIT[name]
-    im = Image.open(os.path.join(TEX, name + source)).convert('RGBA')
+def panel(path, art, box, top, bottom, size, inside):
+    (ax, ay, aw, ah), (bx, by, bw, bh) = art, box
+    im = Image.open(path).convert('RGBA')
     sx, sy = im.width / aw, im.height / ah
     w, h = size[0] * OVER, size[1] * OVER
     a = np.asarray(im.transform((w, h), Image.AFFINE, (bw / w * sx, 0, (bx - ax) * sx, 0, bh / h * sy, (by - ay) * sy), Image.BICUBIC), np.float32)
     px, py = (np.arange(w) + .5) / w * bw + bx, (np.arange(h) + .5) / h * bh + by
-    m = Image.new('L', (w, h))
-    q = lambda x, y: ((x - bx) / bw * w, (y - by) / bh * h)
-    if isinstance(end, list):
-        ImageDraw.Draw(m).polygon([q(left, top), *[q(*p) for p in end], q(left, bottom)], fill=1)
-        m = np.asarray(m) > 0
-    else:
-        m = (px >= left) & (py[:, None] >= top) & (py[:, None] <= bottom) & (np.hypot(px - RING[0], py[:, None] - RING[1]) >= end)
+    m = inside(px, py[:, None])
     light = a[..., :3] @ np.array([.35, .45, .2]) / 255
     g = np.clip(.92 + (light / np.median(light[m]) - 1) * .45, .3, 1.35)
     g = g * np.interp((py - top) / (bottom - top), [0, .22, .8, 1], [.62, .95, 1.04, .84])[:, None]
@@ -71,12 +71,36 @@ def panel(name, source, size):
     return Image.fromarray((np.dstack([g, g, g, m]) * 255 + .5).astype(np.uint8), 'RGBA')
 
 
+def big(name, source, size):
+    left, top, bottom, end = FIT[name]
+    box = box_of(name)
+
+    def inside(px, py):
+        if not isinstance(end, list):
+            return (px >= left) & (py >= top) & (py <= bottom) & (np.hypot(px - RING[0], py - RING[1]) >= end)
+        w, h = len(px), len(py)
+        m = Image.new('L', (w, h))
+        q = lambda x, y: ((x - box[0]) / box[2] * w, (y - box[1]) / box[3] * h)
+        ImageDraw.Draw(m).polygon([q(left, top), *[q(*p) for p in end], q(left, bottom)], fill=1)
+        return np.asarray(m) > 0
+    return panel(os.path.join(TEX, name + source), art_of(name), box, top, bottom, size, inside)
+
+
+def little(name, source, size):
+    top, bottom, ring = LITTLE[name]
+    x, y = LITTLE_RING
+    return panel(os.path.join(TEX, name + source), LITTLE_ART, LITTLE_BOX, top, bottom, size,
+                 lambda px, py: (px > x) & (px <= LITTLE_RIGHT) & (py >= top) & (py <= bottom) & (np.hypot(px - x, py - y) >= ring))
+
+
 if __name__ == '__main__':
     for name in sys.argv[1:] or FIT:
         kb = 0
-        for source, size, end in (('TargetSmall.tga', (256, 32), ''), ('TargetSD.tga', (128, 16), 'SD')):
-            path = os.path.join(TEX, name + 'TargetPanel' + end + '.tga')
-            panel(name, source, size).save(path, compression=None)
+        for draw, source, size, to in (
+                (big, 'TargetSmall.tga', (256, 32), 'TargetPanel'), (big, 'TargetSD.tga', (128, 16), 'TargetPanelSD'),
+                (little, 'LittleBare.tga', (128, 16), 'LittleBarePanel'), (little, 'LittleBareSD.tga', (64, 16), 'LittleBarePanelSD')):
+            path = os.path.join(TEX, name + to + '.tga')
+            draw(name, source, size).save(path, compression=None)
             _, after, wrong = pack(path)
             assert not wrong, (path, wrong)
             kb += after / 1024

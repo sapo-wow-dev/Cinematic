@@ -1331,6 +1331,7 @@ local NAMES = { foe = { 1, 0.5, 0.4 }, neutral = { 1, 0.86, 0.16 }, friend = { 0
 -- (A class's target frame: its own name panel takes the color, the name white on it, the user's pick, 2026-12-31. A quarter lighter than they
 -- look: the panel's gray is that much darker.)
 local PANELS = { foe = { 1, 0.14, 0.09 }, neutral = { 1, 0.75, 0.09 }, friend = { 0.19, 0.68, 0.14 }, taken = { 0.53, 0.53, 0.55 } }
+local LITTLE_NEUTRAL = { 0.87, 0.63, 0.07 } -- (a small frame's: darker, for its smaller white name)
 local WHITE = { 1, 0.97, 0.91 }
 local WIDE = 232 -- (the game's frame, yours and theirs)
 local function Flip(look)
@@ -1361,7 +1362,7 @@ local function Little(look)
 	return {
 		key = look.key, creature = look.creature, art = { -8, -5, 136, 60 }, holes = file .. "Holes", sd = look.sd and file .. "SD", pictures = { { 128, file, "" }, { 0, file .. "Tiny", "" } },
 		face = 17.4, faceAt = { 23.5, 23.5 }, health = { 42.6, 18.6, 75.5, 11.4 }, power = { 37.8, 30.7, 80.3, 7.1 },
-		name = { 82, 11.2, 68 }, sizes = { 9, 8, 7 },
+		name = { 82, 11.2, 68 }, sizes = { 9, 8, 7 }, panel = look.noEmblem and { 35, 5, 83, 13 } or nil, panelFile = file .. "Panel",
 	}
 end
 -- (A creature's in a target's target: your look with no emblem, which read as the creature's class; the user, 2026-12-31. Media/make_little_bare.py.)
@@ -1395,7 +1396,7 @@ local function LookOf(unit, o)
 	local dragon = not KINDS[o.key] and rank ~= "normal" and not (rules and rules.rares == "mine")
 	return dragon and CREATURES[rank] or mine, true -- (trivial, minus: as a normal one)
 end
--- A creature on a class's target frame: the name panel in its side's color, over the art and under the name (nil: a player, the panel as painted).
+-- A creature on a class's target frame, or in your target's target: the name panel in its side's color, over the art and under the name (nil: a player, the panel as painted).
 -- True if it's colored. Made at the first creature; then a color when your target or its side changes.
 local function Paneled(f, side)
 	if not f.look.panel then return false end
@@ -1412,7 +1413,10 @@ local function Paneled(f, side)
 	end
 	if not f.panel then return false end
 	f.panel:SetShown(side ~= nil)
-	if side then f.panel:SetVertexColor(PANELS[side][1], PANELS[side][2], PANELS[side][3]) end
+	if side then
+		local color = side == "neutral" and f.look.sizes and LITTLE_NEUTRAL or PANELS[side]
+		f.panel:SetVertexColor(color[1], color[2], color[3])
+	end
 	return side ~= nil
 end
 -- A name in its side's color on a class's frame, a soft dark behind it (red on the Druid's bark couldn't be read, qc92c); a plain one in gold, nothing

@@ -1241,12 +1241,25 @@ do
 			Check(f and f:IsShown() and f.side ~= nil and f.look.key == mine and f.look.pictures[1][2]:find("LittleBare$") ~= nil and f.look.holes == f.look.pictures[1][2] .. "Holes",
 				("a target's target, a creature (%s): %s, no class's emblem"):format(one, tostring(f and f.look.pictures[1][2])))
 		end
+		do -- (its name strip in its side's color, the name white on it, as on the big one)
+			local f, side, tint, words = Targets.State("tot"), world.reaction, nil, nil
+			f.panel.SetVertexColor = function(_, red, green, blue) tint = ("%.2f %.2f %.2f"):format(red, green, blue) end
+			f.name.SetTextColor = function(_, red, green, blue) words = ("%.2f %.2f %.2f"):format(red, green, blue) end
+			for _, one in ipairs({ { 2, "foe", "1.00 0.14 0.09" }, { 4, "neutral", "0.87 0.63 0.07" }, { 5, "friend", "0.19 0.68 0.14" } }) do
+				world.reaction = one[1]
+				Again()
+				Check(f.side == one[2] and f.panel:IsShown() and tint == one[3] and words == "1.00 0.97 0.91" and not (f.shade and f.shade:IsShown()),
+					("a target's target, %s: its name strip says it (%s), the name white"):format(one[2], tostring(tint)))
+			end
+			world.reaction, f.panel.SetVertexColor, f.name.SetTextColor = side, nil, nil
+		end
+		Check(not Targets.State("pet").look.panel, "your pet's: no colored strip")
 		Check(not Targets.State("pet").look.pictures[1][2]:find("Bare"), "your pet: your look's emblem stays")
 		world.player, world.rank, UnitGUID = was, rank, Guid
-		Check(Again().look.pictures[1][2] == "ShamanLittle", "a player there after it: their class's, with its emblem")
+		Check(Again().look.pictures[1][2] == "ShamanLittle" and not Targets.State("tot").panel, "a player there after it: their class's, with its emblem")
 	end
 	for _, class in ipairs({ "Warrior", "Warlock", "Druid", "Paladin", "Mage", "Hunter", "Shaman", "Rogue", "Priest", "Evoker", "Monk", "DeathKnight", "DemonHunter" }) do
-		for _, one in ipairs({ "", "Tiny", "SD", "Holes" }) do
+		for _, one in ipairs({ "", "Tiny", "SD", "Holes", "Panel", "PanelSD" }) do
 			local tga = io.open("Textures/" .. class .. "LittleBare" .. one .. ".tga", "rb")
 			if not tga then Check(false, class .. "LittleBare" .. one .. " is missing") else tga:close() end
 		end
