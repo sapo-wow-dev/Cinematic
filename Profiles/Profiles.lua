@@ -1533,9 +1533,44 @@ local FROM_BEFORE = { plateNearYards = 30, nameAlwaysEnemies = false }
 -- (With that distance kept, the nearby line is still what's on Always: Migrations.lua's nearbyIntoKindsV1.)
 local WITH_30 = { plateAlwaysNearbyEnemies = true, plateAlwaysEnemies = false, plateAlwaysEnemyNPCs = false,
 	plateNearWasPlayers = false, plateNearWasMobs = false }
+-- (And what is on for new installs only, kept off for them: Migrations.lua's ns.CardsOnForNewOnly and its lists. Not one
+-- the profile had on before that too, nor one off while others of its list are on: those are the player's. Each base's
+-- lists worked out once, only when one differs; a list is walked till the first one on.)
+local keptOff, keptOffBase
+local function KeptOff(k)
+	if ns.db[k] ~= false then return false end
+	local base = ns.ProfileBase()
+	if keptOffBase ~= base then
+		local lists, old, byKey = { ns.CARDS_ON_NEW or {}, ns.NEW_ZONE_ON_NEW or {}, ns.BOAT_CARDS_ON_NEW or {},
+			ns.GAINS_CARD_ON_NEW or {}, ns.PET_CARD_ON_NEW or {}, ns.POWER_LINES_ON_NEW or {}, ns.NEAR_LEVEL_ON_NEW or {} }, {}, {}
+		for _, list in ipairs(lists) do
+			for _, key in ipairs(list) do
+				if ns.DEFAULTS[key] ~= nil then old[key] = false end
+			end
+		end
+		local raw = ns.RawProfileBase(ns.ActiveProfile(), old)
+		for _, list in ipairs(lists) do
+			local kept = {}
+			for _, key in ipairs(list) do
+				if old[key] == false and raw[key] == false then
+					kept[#kept + 1] = key
+					byKey[key] = kept
+				end
+			end
+		end
+		keptOff, keptOffBase = byKey, base
+	end
+	local kept = keptOff[k]
+	if not kept then return false end
+	for _, key in ipairs(kept) do
+		if ns.db[key] ~= false then return false end
+	end
+	return true
+end
 local function IdleKept(k)
 	if WITH_30[k] ~= nil then return ns.db.startsFromBefore and ns.db.plateNearYards == 30 and ns.db[k] == WITH_30[k] end
 	if FROM_BEFORE[k] ~= nil then return ns.db.startsFromBefore and ns.db[k] == FROM_BEFORE[k] end
+	if ns.db.startsFromBefore and KeptOff(k) then return true end
 	return FOLLOW_IDLE[k] and not ns.db.shoulderCam
 end
 
