@@ -1445,15 +1445,17 @@ end
 -- A boss's card at the pull. In a letterbox bar with none up and No letterbox
 -- on Don't show: asked again a moment on, as a letterbox of a fight's own
 -- comes up with the fight; still none, no card. usual: Entering combat's
--- plays in its place (it hasn't yet).
+-- plays in its place (it hasn't yet; bossRun.usual, as the fight may start
+-- during the wait). Starting after it, the fight has its usual card.
 local BAR_WAIT = 0.1
 local function PullCard(card, usual)
-	bossRun.cardAt = GetTime()
+	bossRun.cardAt, bossRun.usual = GetTime(), usual
 	if not ns.Cards.NoBar("boss", card) then return BossCard(card) end
 	ns.TimedAfter("Visions/CombatVision.lua", BAR_WAIT, function()
 		if not ns.Cards.NoBar("boss", card) then return BossCard(card) end
 		BossLog("no boss card: it goes in the letterbox's bar, and no letterbox is up")
-		if usual and (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))) then ns.CardFightStart() end
+		bossRun.cardAt = -math.huge
+		if bossRun.usual and (InCombatLockdown() or ns.Flag(UnitAffectingCombat("player"))) then ns.CardFightStart() end
 	end)
 end
 
@@ -1605,7 +1607,8 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 		elseif GetTime() - bossRun.cardAt >= PULL_GAP then
 			ns.CardFightStart()
 		else
-			BossLog("combat started: no Entering combat card, a boss card just played")
+			bossRun.usual = true -- (the boss's still waiting for a letterbox, and none comes: this one then, PullCard)
+			BossLog("combat started: no Entering combat card, a boss card just played or waits for its letterbox")
 		end
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		-- (Entering combat's card or a boss's still showing: cut short; one

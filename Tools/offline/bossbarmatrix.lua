@@ -2,17 +2,18 @@
 -- Tools/audits/2026-12-29-boss-card-no-bar.md):
 --   python -I Tools/offline/run.py Tools/offline/bossbarmatrix.lua [forever|retail] < /dev/null
 --   python -I Tools/audit.py diff Tools/offline/bossbarmatrix.lua forever --base <ref>
--- when: you pull with the encounter first, then combat; pulled from range, combat already on; or the boss targeted before the
+-- when: you pull with the encounter first, then combat; pulled from range, combat already on; the combat flag
+-- on before the encounter, combat's event right after it (flag-first) or half a second on (flag-early); or the boss targeted before the
 -- pull. spot: the bar or the middle. letterbox: up, none, or one that comes up with the fight. Each cell: the cards that play.
 local client = arg and arg[1] or "forever"
 local Kit = dofile("Tools/offline/checkkit.lua")
 local clock = Kit.Clock(5000)
-local fight, letterbox, target = false, false, false
+local fight, flagged, letterbox, target = false, false, false, false
 -- luacheck: push ignore 111 112 113 121 122
 local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function()
 	clock.Install()
 	InCombatLockdown = function() return fight end
-	UnitAffectingCombat = function() return fight end
+	UnitAffectingCombat = function() return fight or flagged end
 	IsInInstance = function() return true, "raid" end
 	GetInstanceInfo = function() return "Molten Core", "raid", 9, "40 Player", 40, 0, false, 409 end
 	UnitExists = function(unit) return unit == "player" or unit == "target" and target end
@@ -43,13 +44,13 @@ local encounter = 700
 Matrix.Run({
 	name = "boss-card-bar",
 	fixed = { client = client },
-	dims = { { "when", { "pull", "in-combat", "target" } }, { "spot", { "middle", "bar" } },
+	dims = { { "when", { "pull", "in-combat", "flag-first", "flag-early", "target" } }, { "spot", { "middle", "bar" } },
 		{ "letterbox", { "up", "none", "with-the-fight" } } },
 	cell = function(c)
 		db[ns.CardKey("Place", "boss")] = c.spot == "bar" and "top" or "screen"
 		db[ns.CardKey("BarFallback", "boss")] = "none"
 		ns.BumpSettings()
-		fight, target, letterbox = false, false, c.letterbox == "up"
+		fight, flagged, target, letterbox = false, false, false, c.letterbox == "up"
 		encounter = encounter + 1
 		wow.Fire("ENCOUNTER_END", encounter - 1, "Ragnaros", 9, 40, 1)
 		wow.Fire("PLAYER_REGEN_ENABLED")
@@ -67,8 +68,11 @@ Matrix.Run({
 				clock.Advance(3)
 				played = {}
 			end
+			local early = c.when == "flag-early"
+			flagged = early or c.when == "flag-first"
 			wow.Fire("ENCOUNTER_START", encounter, "Ragnaros", 9, 40)
-			if c.when == "pull" then
+			if early then clock.Advance(0.5) end
+			if c.when ~= "in-combat" then
 				fight = true
 				wow.Fire("PLAYER_REGEN_DISABLED")
 			end
@@ -82,6 +86,9 @@ Matrix.Run({
 		{ "", "boss" },
 		{ "spot=bar letterbox=none", "none" },
 		{ "spot=bar letterbox=none when=pull", "combatIn" },
+		{ "spot=bar letterbox=none when=flag-first", "combatIn" },
+		{ "spot=bar letterbox=none when=flag-early", "combatIn" },
+		{ "spot=bar letterbox=with-the-fight when=flag-early", "combatIn" }, -- (the letterbox came too late for the boss's)
 		{ "spot=bar letterbox=with-the-fight when=target", "none" }, -- (no fight yet: no letterbox)
 	},
 })
