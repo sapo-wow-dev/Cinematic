@@ -908,3 +908,5 @@ NEW ON addonFrames.cfPurgeRadar | only for a player with Controller Forever inst
 NEW ON calmShow.addon:cfPurgeRadar | as addonFrames.cfPurgeRadar above
 NEW ON combatShow.addon:cfPurgeRadar | as addonFrames.cfPurgeRadar above
 NEW ON enemyShow.addon:cfPurgeRadar | as addonFrames.cfPurgeRadar above
+UPDATE talentLinkGoneV1 | takes out what Talents button when inspecting saved; nothing else is written. The user, 2026-12-31: "Remove it all"
+DROPPED talentLink | Talents button when inspecting is gone (talentLinkGoneV1): it made the action bars vanish in fights (issue 9). The user, 2026-12-31: "saved values are cleared"

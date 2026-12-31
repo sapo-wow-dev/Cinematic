@@ -1057,8 +1057,6 @@ L["Camera and nameplates"] = "镜头和姓名板"
 L["Cameras"] = "镜头"
 L["Can now reach %d"] = "现在可达%d"
 L["Can't be interrupted"] = "无法打断"
-L["Can't find them now: target them, or get them on screen, to see their talents."] = "现在找不到他们：选中他们，或让他们出现在屏幕上，才能查看他们的天赋。"
-L["Can't inspect them from here: too far away, or gone."] = "无法从这里观察他们：距离太远，或已离开。"
 L["Cancel"] = "取消"
 L["Card Types"] = "卡片类型"
 L["Card Vision"] = "Card Vision"
@@ -5193,7 +5191,6 @@ L["Story Vision"] = "Story Vision"
 L["Story cards"] = "剧情卡片"
 L["Style hub"] = "风格中心"
 L["Support for 7 more addons"] = "新增支持7个插件"
-L["Talents button when inspecting"] = "观察时的天赋按钮"
 L["Talking to a quest giver brings the camera in close, drifting gently once settled."] = "与任务NPC对话时镜头会拉近，就位后轻轻漂移。"
 L["Target Arrow"] = "目标箭头"
 L["Ten languages"] = "十种语言"
@@ -5623,7 +5620,6 @@ L["A key to reload the UI in one go, and after any reload the windows you had op
 L["A boss down in a dungeon or raid with your group (each one, not just the last): the emotes go to everyone."] = "与你的队伍在地下城或团队副本中击败首领（每一个，不只是最后一个）：表情会发给所有人。"
 L["A boss's name as a title card, as its fight starts or as you first target it or come near: on the screen, in a letterbox bar or low on the left like a film, with its dungeon and which boss it is. Its look has its own tab on Battle Vision's Style page."] = "首领的名字作为标题卡片，在战斗开始、你第一次选中它或靠近时显示：在屏幕上、宽银幕黑边中，或像电影一样显示在左下方，并附上其地下城和是第几个首领。其外观在 Battle Vision 风格页面上有自己的标签页。"
 L["A buff of a minute or more someone else puts on you (Fortitude, Arcane Intellect, a blessing...). Not heals over time."] = "别人给你施加的持续一分钟或更久的增益（坚韧、奥术智慧、祝福……）。不包括持续治疗。"
-L["A button on the inspect window opens the player's talents, and one on the talents window takes you back."] = "观察窗口上的按钮可打开该玩家的天赋，天赋窗口上的按钮可带你返回。"
 L["A calculator button on your talents window opens a talent planner that looks just like it, starting from your talents. Plan a build, see the level it needs, then copy it over to your talents window to apply."] = "天赋窗口上的计算器按钮会打开一个外观完全相同的天赋规划器，从你当前的天赋开始。规划一套天赋，查看所需等级，然后复制到天赋窗口中应用。"
 L["A card you drag now stays where you put it, even with its Look tab off. Its X, Y, Move and Reset are on the Works Everywhere tab, and Style Studio's Emote editor now sets only its size."] = "你拖动的卡片现在会停在你放的位置，即使其外观标签页已关闭。其 X、Y、移动和重置位于“随处可用”标签页，风格工作室的表情编辑器现在只设置其大小。"
 L["A cue as you go into a fight and come out of it: a word on the screen or in a letterbox bar, a pulse around the edges, an icon, and sounds you pick for each kind of fight, like horns for a raid boss. Its look has a page in the Style hub, with presets and a preview."] = "进入和离开战斗时的提示：屏幕上或宽银幕黑边中的文字、屏幕边缘的脉冲、图标，以及为每种战斗挑选的音效，比如团队首领的号角声。其外观在风格中心有一个页面，带预设和预览。"
@@ -8465,8 +8461,6 @@ L["Past 28 yards, how much of a title still shows when the game thinks it's behi
 L["This page couldn't finish loading: the game stopped it partway. Type /reload to load it again."] = "此页面未能加载完成：游戏中途停止了它。输入/reload重新加载。"
 L["no spell"] = "无法术"
 
--- Style/CombatTextPage.lua
-
 -- Style/Studio/Frames/CombatBand.lua
 L["Off: this cast bar page's Enable Page is off, so nothing here shows in the game."] = "关闭：此施法条页面的“启用页面”已关闭，因此这里的内容不会在游戏中显示。"
 
@@ -8484,8 +8478,6 @@ L["For rares, the Rare spotted card can show in its place (Addons > Conflicts)."
 
 -- UI/CooldownGrid.lua
 L["Shows only while you don't have the buff, or while your target doesn't have your DoT."] = "仅在你没有该增益效果，或你的目标身上没有你的持续伤害效果时显示。"
-
--- UI/RuleEditor.lua
 
 -- UI/Why.lua
 L["Heal Vision fades it: they're dead (Dead opacity)"] = "Heal Vision使其淡出：该成员已死亡（死亡时不透明度）"

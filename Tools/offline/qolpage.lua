@@ -76,7 +76,7 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		loginZoom = "Login and reload", loginZoomDistance = "Login and reload",
 		addonListAll = "Login and reload", xpLeft = "Text on screen" }) do Kept("Quality Settings", key, section) end
 	-- (Gone since 2026-12-28, the user: "get rid of these 2".)
-	for _, key in ipairs({ "reloadButton", "hideCombatText" }) do
+	for _, key in ipairs({ "reloadButton", "hideCombatText", "talentLink" }) do
 		Check(pages["Quality Settings"].keys[key] == nil and ns.DEFAULTS[key] == nil, "gone: " .. key)
 	end
 	for _, key in ipairs({ "handleFishing", "fishRightClickCast", "fishInteractCast", "fishJumpCast", "fishMouse3Cast", "fishMouse4Cast",

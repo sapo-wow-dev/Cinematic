@@ -320,15 +320,89 @@ local function BagsShown()
 	return false
 end
 
+-- Bar 1's place in the game's own bottom layout (GitHub issue 9: a druid's bars gone as a fight began; the
+-- field and why: Dev/BarTaintCatch.lua, ns.barSnap). Only a bar 1 in the game's default place is laid out that
+-- way, so these steps run on one of the game's own layouts (ours moves it: a run there passes for nothing).
+local function SnapSay(r, label)
+	local secure, who = ns.BarSnapState()
+	local bar = _G.MainActionBar
+	local Steps = ns.TestSteps -- (points can be secret in a fight: rule forever.frame.numpoints-secret-in-fight)
+	local ok, place = pcall(function() return (select(2, bar:GetPoint(1))):GetName() end)
+	r:Log(("%s: snappedToFrame secure=%s by %s; bar 1 has %s point(s), on %s, default place %s; stance bar shown %s, pet bar shown %s"):format(
+		label, tostring(secure), tostring(who), Steps.Show(bar:GetNumPoints()), ok and Steps.Show(place) or "nothing",
+		tostring(bar:IsInDefaultPosition()), tostring(_G.StanceBar and _G.StanceBar:IsShown()),
+		tostring(_G.PetActionBar and _G.PetActionBar:IsShown())))
+	if ns.barSnap.who then r:Log(("  first made %s's by:\n%s"):format(ns.barSnap.who, ns.barSnap.stack)) end
+	return secure
+end
+-- The game's own mouse and keyboard layouts' numbers (its presets come first).
+local function SnapPresets()
+	local list, pad = {}, Enum.InputDeviceInterfaceType and Enum.InputDeviceInterfaceType.Gamepad
+	for i, preset in ipairs(_G.EditModePresetLayoutManager:GetCopyOfPresetLayouts()) do
+		if pad == nil or preset.interfaceStyle ~= pad then list[#list + 1] = i end
+	end
+	return list
+end
+-- As Profiles/Layouts.lua's SetActive does it.
+local function SnapSwitch(r, index)
+	if ns.UnshrinkForLayout then ns.UnshrinkForLayout() end
+	C_EditMode.SetActiveLayout(index)
+	r:Sleep(1.5)
+	r:Log(("switched to layout %d; the game says %s"):format(index, tostring(C_EditMode.GetLayouts().activeLayout)))
+end
+-- Off the layout on now and onto one of the game's (two switches when it's on one already).
+local function SnapToPreset(r)
+	local list, now = SnapPresets(), C_EditMode.GetLayouts().activeLayout
+	if #list == 0 then return false end
+	if now == list[1] and list[2] then SnapSwitch(r, list[2]) end
+	SnapSwitch(r, list[1])
+	return _G.MainActionBar:IsInDefaultPosition() and true or false
+end
+-- Every field of ours on the bars and the spellbook now, counted and the first ones named (no verdict).
+local function SnapScan(r, label)
+	local n, names = 0, {}
+	for path, who in pairs(Scan(3) or {}) do
+		if who:find("^Cinematic") then n = n + 1 names[#names + 1] = path end
+	end
+	table.sort(names)
+	r:Log(("%s: %d field(s) ours on the bars and the spellbook: %s"):format(label, n, table.concat(names, ", ", 1, math.min(#names, 25))))
+end
+-- With a pet's bar up a target change lays nothing out (PetActionBar:Update only hides it, and so runs the
+-- layout, with none): q34ce fought beside a voidwalker and tested nothing.
+local function SnapNoPet(r)
+	if not _G.PetHasActionBar() then return end
+	r:WaitFor("Dismiss your pet, or do this one on a character without one (the druid): with a pet out the fight tests nothing.",
+		{ check = function() return not _G.PetHasActionBar() end })
+end
+local function SnapReady(r)
+	if InCombatLockdown() then r:Skip("in a fight") return false end
+	if not (ns.BarSnapState and C_EditMode and _G.EditModePresetLayoutManager) or ns.BarSnapState() == nil then
+		r:Skip("no bar 1, Edit Mode or issecurevariable here")
+		return false
+	end
+	return true
+end
+
 ns.TestKit.Define({
 	name = "bartaint", key = "barTaintTest", title = "Action bars: fields we tainted",
 	about = "opening the spellbook in a fight blocked every action bar call as ours: which bar or spellbook field we wrote",
-	settings = { "loadQoL", "talentLink", "talentCalc", "reloadKeepWindows", "dragPanels" },
+	settings = { "loadQoL", "talentCalc", "reloadKeepWindows", "dragPanels", "editModeLayout" },
 	cvars = { "threatShowNumeric", "threatWarning" },
 	putBack = function(extra)
-		if extra[THREAT] == nil then return end
-		SetCVar(THREAT, extra[THREAT])
-		return THREAT .. " back to " .. tostring(GetCVar(THREAT))
+		local said = {}
+		if type(extra.snapBars) == "table" and not InCombatLockdown() then
+			SetActionBarToggles(unpack(extra.snapBars, 1, extra.snapBars.n))
+			said[#said + 1] = "the action bars' switches back"
+		end
+		if type(extra.snapLayout) == "number" and not InCombatLockdown() then
+			if C_EditMode.GetLayouts().activeLayout ~= extra.snapLayout then C_EditMode.SetActiveLayout(extra.snapLayout) end
+			said[#said + 1] = "Edit Mode layout back to number " .. extra.snapLayout
+		end
+		if extra[THREAT] ~= nil then
+			SetCVar(THREAT, extra[THREAT])
+			said[#said + 1] = THREAT .. " back to " .. tostring(GetCVar(THREAT))
+		end
+		return #said > 0 and table.concat(said, "; ") or nil
 	end,
 	cineMode = true, -- (left on: the bars fade in CineMode, which may be what taints them)
 	steps = {
@@ -485,7 +559,6 @@ ns.TestKit.Define({
 			if InCombatLockdown() then return r:Skip("in a fight") end
 			r:Verdict(Control(r), "control: the scan sees a field we wrote as tainted")
 			r:Fields("setup", {
-				talentLink = function() return ns.Setting("talentLink") end,
 				talentCalc = function() return ns.Setting("talentCalc") end,
 				reloadKeepWindows = function() return ns.Setting("reloadKeepWindows") end,
 				dragPanels = function() return ns.Setting("dragPanels") end,
@@ -553,7 +626,7 @@ ns.TestKit.Define({
 			r:Verdict(errors == 0, "the character key opened the window with no secret-compare error after our settings, talents and Game Menu opens")
 		end },
 		-- Run 1 (q0ea6) was clean but the Quality of life page was OFF (handleQuality is
-		-- off in every profile), so talentLink, talentCalc, reloadKeepWindows and
+		-- off in every profile), so talentCalc, reloadKeepWindows and
 		-- dragPanels read false and their code never ran. Run 2: the page and those
 		-- features on (put back at the end), their own entry points where we can call
 		-- them, then the same key press, then the one call known to taint
@@ -575,12 +648,11 @@ ns.TestKit.Define({
 			if not (ns.ModuleLoaded and ns.ModuleLoaded("qol")) then
 				return r:Abort("Quality of Life not loaded (charload first): none of its features exist")
 			end
-			for _, key in ipairs({ "talentLink", "talentCalc", "reloadKeepWindows", "dragPanels" }) do
+			for _, key in ipairs({ "talentCalc", "reloadKeepWindows", "dragPanels" }) do
 				r:Set(key, true)
 			end
 			r:Sleep(0.5)
 			r:Fields("setup now", {
-				talentLink = function() return ns.Setting("talentLink") end,
 				talentCalc = function() return ns.Setting("talentCalc") end,
 				reloadKeepWindows = function() return ns.Setting("reloadKeepWindows") end,
 				dragPanels = function() return ns.Setting("dragPanels") end,
@@ -938,6 +1010,265 @@ ns.TestKit.Define({
 			text:SetText("49%")
 			r:Shot("a stand-in at the threat number's spot, your look", { behind = TargetFrame })
 			mock:Hide()
+		end },
+		{ key = "snaplayout", title = "switch Edit Mode's layout as a profile does, then one Reload (your one click)",
+			proven = "q21d4 2026-12-31: the field stays the game's",
+			gameOnly = "taint and Edit Mode's own layout code", run = function(r)
+			if not SnapReady(r) then return end
+			r:Verdict(Control(r), "control: a field we wrote reads as ours")
+			local before = SnapSay(r, "at the start (the login's own path)")
+			r:Keep("snapLayout", C_EditMode.GetLayouts().activeLayout)
+			r:Set("editModeLayout", ns.LAYOUT_PRESET) -- (so the login leaves the preset on)
+			if not SnapToPreset(r) then return r:Abort("bar 1 isn't in the game's default place on its own layout: nothing here would show it") end
+			local after = SnapSay(r, "after our layout switch")
+			if before == false then
+				r:Log("INFO: ours before the switch already: the stack above says from what")
+			else
+				r:Verdict(after == true, "our layout switch leaves bar 1's snappedToFrame the game's")
+			end
+			r:WaitFor("Click Reload: the next steps need a fresh start on this layout.",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "snapui", title = "a fresh login, then our Hide UI key twice (nothing to do)",
+			proven = "q21d4 2026-12-31: the field stays the game's",
+			gameOnly = "taint and Edit Mode's own layout code", run = function(r)
+			if not SnapReady(r) then return end
+			if not _G.MainActionBar:IsInDefaultPosition() then return r:Abort("bar 1 isn't in the game's default place (snaplayout first)") end
+			r:Sleep(3) -- (past the login's own layout pass, 1 s in)
+			local fresh = SnapSay(r, "a fresh login on the game's layout, no switch")
+			r:Verdict(fresh == true, "a login with no layout switch leaves the field the game's")
+			if not fresh then return end
+			ns.ToggleUI()
+			r:Sleep(0.5)
+			ns.ToggleUI()
+			r:Sleep(1)
+			r:Log("UI shown again: " .. tostring(UIParent:IsShown()))
+			r:Verdict(SnapSay(r, "after Hide UI on and off") == true, "our Hide UI key leaves the field the game's (counts for the stance bar only if it's shown)")
+		end },
+		{ key = "snaptoggles", title = "an action bar switched on and off as a layout of ours does (nothing to do)",
+			proven = "q21d4 2026-12-31: the field stays the game's",
+			gameOnly = "taint and Edit Mode's own layout code", run = function(r)
+			if not SnapReady(r) then return end
+			if not ns.BarSnapState() then return r:Skip("the field is ours already: can't tell") end
+			local was = { GetActionBarToggles() }
+			was.n = select("#", GetActionBarToggles())
+			r:Keep("snapBars", was)
+			local other = { unpack(was, 1, was.n) }
+			other[1] = not other[1]
+			SetActionBarToggles(unpack(other, 1, was.n))
+			r:Sleep(1)
+			SnapSay(r, "bar 2 switched")
+			SetActionBarToggles(unpack(was, 1, was.n))
+			r:Sleep(1)
+			r:Verdict(SnapSay(r, "bar 2 back") == true, "our switching an action bar leaves the field the game's")
+		end },
+		-- (q21d4: the layout switch, a login, Hide UI and the bars' switches all left the field the game's, with
+		-- Quality of Life left out; the player has it. The spellbook's OnShow shows every bar's grid
+		-- (Blizzard_PlayerSpellsFrame.lua:53), and that lays the bottom bars out: opened from our code, as ours.)
+		{ key = "snapload", title = "Quality of Life loaded, on the game's own layout (one Reload)",
+			gameOnly = "taint and Edit Mode's own layout code", run = function(r)
+			if not SnapReady(r) then return end
+			SnapNoPet(r)
+			r:Keep("snapLayout", C_EditMode.GetLayouts().activeLayout)
+			r:Set("editModeLayout", ns.LAYOUT_PRESET)
+			r:Set("loadQoL", true)
+			if not SnapToPreset(r) then return r:Abort("bar 1 isn't in the game's default place on its own layout") end
+			r:WaitFor("Click Reload: Quality of Life loads, on a fresh start.",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "snapbook", title = "our reopen after a reload: every other window, then the spellbook (nothing to do)",
+			proven = "qc57c 2026-12-31: the field stays the game's, every window",
+			gameOnly = "taint and Edit Mode's own layout code", run = function(r)
+			if not SnapReady(r) then return end
+			if not (ns.ReloadOpenWindows and ns.ReloadWindows) then return r:Abort("Quality of Life not loaded (snapload first)") end
+			if not _G.MainActionBar:IsInDefaultPosition() then return r:Abort("bar 1 isn't in the game's default place (snapload first)") end
+			for _, key in ipairs({ "reloadKeepWindows", "talentCalc", "dragPanels" }) do r:Set(key, true) end
+			r:Sleep(3) -- (past the login's own layout pass)
+			if not SnapSay(r, "a fresh login with Quality of Life") then return r:Fail("ours already at login: the stack above says from what") end
+			local function Reopen(name)
+				ns.ReloadOpenWindows({ windows = { name } })
+				r:Sleep(0.6)
+				local frame = _G[name]
+				local shown = frame and frame.IsShown and ns.Flag(frame:IsShown()) and true or false
+				if shown and not InCombatLockdown() then pcall(HideUIPanel, frame) end
+				r:Sleep(0.3)
+				local secure, who = ns.BarSnapState()
+				r:Log(("reopened %s: shown %s; snappedToFrame secure=%s by %s"):format(name, tostring(shown), tostring(secure), tostring(who)))
+				return shown
+			end
+			for _, window in ipairs(ns.ReloadWindows) do
+				if window[1] ~= "PlayerSpellsFrame" and not window[1]:find("^Cinematic") then Reopen(window[1]) end
+			end
+			ns.ToggleTalentCalc()
+			r:Sleep(0.6)
+			ns.ToggleTalentCalc()
+			if not r:Verdict(SnapSay(r, "after every other window, and the Talent calculator") == true,
+				"control: the other windows and the calculator leave the field the game's") and not ns.BarSnapState() then return end
+			local shown = Reopen("PlayerSpellsFrame")
+			if not shown then return r:Abort("the spellbook did not show: nothing tested") end
+			r:Verdict(SnapSay(r, "after the spellbook, reopened by us") == true, "the spellbook reopened by us leaves the field the game's (a FAIL is the cause)")
+		end },
+		-- (qc57c: ShowUIPanel hands the show to the game's own code, so the restore is clean. Setting the window's
+		-- tab or who it inspects from our code isn't: its OnShow reads both (UpdateTabs) before the bars' grids.)
+		{ key = "snapinspect", title = "the inspect window's talents button, as our code opens it, then one Reload",
+			proven = "q5919 2026-12-31: it makes the field ours (why Talents button when inspecting is gone)",
+			gameOnly = "taint and Edit Mode's own layout code", run = function(r)
+			if not SnapReady(r) then return end
+			if not _G.MainActionBar:IsInDefaultPosition() then return r:Abort("bar 1 isn't in the game's default place (snapload first)") end
+			r:Sleep(3)
+			if not SnapSay(r, "a fresh login") then return r:Fail("ours already at login: the stack above says from what") end
+			if not _G.PlayerSpellsFrame then pcall(_G.PlayerSpellsFrame_LoadUI) end
+			local frame = _G.PlayerSpellsFrame
+			if not (frame and frame.SetInspecting) then return r:Abort("no talents window here") end
+			-- (As TalentLink.lua's OpenTalents did, gone since, on yourself: no one else needed.)
+			local ok, err = pcall(frame.SetInspecting, frame, "player")
+			if ok and not frame:IsShown() then ok, err = pcall(ShowUIPanel, frame) end
+			r:Sleep(1)
+			local shown = frame:IsShown()
+			r:Log(("opened on you: ok %s %s, shown %s"):format(tostring(ok), tostring(err), tostring(shown)))
+			pcall(HideUIPanel, frame)
+			r:Sleep(0.5)
+			local clean = SnapSay(r, "after the inspect window's talents button")
+			SnapScan(r, "after it")
+			if shown then
+				r:Verdict(clean == true, "our inspect talents button leaves the field the game's (a FAIL is a cause)")
+			else
+				r:Log("INFO: the window didn't show: this way isn't answered")
+			end
+			r:WaitFor("Click Reload: the calculator's own button gets a fresh start.",
+				{ check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "snaptalents", title = "the Talent calculator's own way back to your talents (nothing to do)",
+			proven = "q34ce, qfce7 2026-12-31: clean since the plain ShowUIPanel",
+			gameOnly = "taint and Edit Mode's own layout code", run = function(r)
+			if not SnapReady(r) then return end
+			if not ns.ToggleTalentCalc then return r:Abort("Quality of Life not loaded (snapload first)") end
+			if not _G.MainActionBar:IsInDefaultPosition() then return r:Abort("bar 1 isn't in the game's default place (snapload first)") end
+			r:Set("talentCalc", true)
+			r:Sleep(3)
+			if not SnapSay(r, "a fresh login") then return r:Fail("ours already at login: the stack above says from what") end
+			ns.ToggleTalentCalc()
+			r:Sleep(0.6)
+			local calc = _G.CinematicTalentCalc
+			if not (calc and calc.back) then return r:Abort("the calculator has no back button to click") end
+			calc.back:Click()
+			r:Sleep(1)
+			local frame = _G.PlayerSpellsFrame
+			local shown = frame and frame:IsShown()
+			local util = _G.PlayerSpellsUtil
+			r:Log(("your talents shown by it: %s, on the Talents tab: %s"):format(tostring(shown),
+				tostring(frame and util and frame:IsFrameTabActive(util.FrameTabs.ClassTalents))))
+			if frame then pcall(HideUIPanel, frame) end
+			r:Sleep(0.5)
+			local clean = SnapSay(r, "after the calculator's back button")
+			SnapScan(r, "after it")
+			if not shown then return r:Abort("the talents window did not show: nothing tested") end
+			r:Verdict(clean == true, "the calculator's back button leaves the field the game's (a FAIL is a cause)")
+		end },
+		{ key = "snapfight", title = "with the field ours: one mob, and a target change in the fight (your one action)",
+			proven = "q5919 2026-12-31: 210 bar calls blocked, the player's 7",
+			gameOnly = "a fight", run = function(r)
+			if not SnapReady(r) then return end
+			-- (The positive control: the game's bottom layout run by us for sure. Clean still: the wrong field.)
+			if ns.BarSnapState() then
+				_G.EditModeManagerFrame:UpdateBottomActionBarPositions()
+				r:Log("control: the game's bottom bar layout run from our code")
+				SnapScan(r, "after the control")
+			end
+			if SnapSay(r, "before the fight") ~= false then
+				return r:Fail("control: a layout run by us leaves the field the game's, so this field isn't the one")
+			end
+			local bar, calls, clear, place = _G.MainActionBar, {}, 0, 0
+			local counter = CreateFrame("Frame")
+			counter:RegisterEvent("ADDON_ACTION_BLOCKED")
+			counter:SetScript("OnEvent", function(_, _, addon, fn)
+				if not (type(fn) == "string" and ns.BarTaintCall(fn)) then return end
+				if fn:find("^MainActionBar:ClearAllPoints") then clear = clear + 1 end
+				if fn:find("^MainActionBar:SetPoint") then place = place + 1 end
+				if #calls < 12 then calls[#calls + 1] = tostring(addon) .. " " .. fn end
+			end)
+			if not ns.TestSteps.Need(r, "fight", { ask = "Pull one mob. In the fight, drop your target (Escape) and target it again. Your bars may vanish: that is the bug." }) then
+				counter:UnregisterAllEvents()
+				return r:Skip("no fight")
+			end
+			local lost
+			r:WaitFor("In the fight: drop your target (Escape), then target the mob again. Then finish it.", { check = function()
+				-- (Cleared but not placed again: gone, whether its points can be read or not.)
+				if ns.TestSteps.Num(bar:GetNumPoints()) == 0 or (place > 0 and clear == 0) then lost = true end
+				return lost or not InCombatLockdown()
+			end })
+			r:Sleep(1)
+			SnapSay(r, "in the fight")
+			r:Shot("the bars after the target change")
+			counter:UnregisterAllEvents()
+			for _, line in ipairs(calls) do r:Log("    blocked: " .. line) end
+			r:Log(("bar 1: clear blocked %d, place blocked %d (the player's log: 0 and 5)"):format(clear, place))
+			if not lost and #calls == 0 then r:Log("INFO: nothing blocked: did the target change in the fight?") end
+			r:Verdict(not lost, "bar 1 keeps its place through the fight (a FAIL is the player's bug, seen here)")
+			ns.TestSteps.Need(r, "outOfFight", { ask = "Finish the fight" })
+			r:Sleep(1)
+			SnapSay(r, "after the fight")
+		end },
+		-- (After snaptalents, with the window opened by our fixed code: the player's fight again, nothing blocked.)
+		{ key = "snapclean", title = "the player's fight again: one mob, and a target change in it (your one action)",
+			proven = "qfce7 2026-12-31: 7 passes in the fight, 0 blocked",
+			gameOnly = "a fight", run = function(r)
+			if not SnapReady(r) then return end
+			SnapNoPet(r)
+			if not _G.MainActionBar:IsInDefaultPosition() then return r:Abort("bar 1 isn't in the game's default place (snapload first)") end
+			if SnapSay(r, "before the fight") ~= true then return r:Fail("the field is ours before the fight: snaptalents says from what") end
+			local calls, drops, takes, passes = {}, 0, 0, 0
+			local blocked, on = 0, true
+			local watch = CreateFrame("Frame")
+			watch:RegisterEvent("ADDON_ACTION_BLOCKED")
+			watch:RegisterEvent("PLAYER_TARGET_CHANGED")
+			watch:SetScript("OnEvent", function(_, event, addon, fn)
+				if event == "PLAYER_TARGET_CHANGED" then
+					if not InCombatLockdown() then return end
+					if not UnitExists("target") then drops = drops + 1 elseif drops > 0 then takes = takes + 1 end
+				elseif type(fn) == "string" and ns.BarTaintCall(fn) then
+					blocked = blocked + 1
+					if #calls < 12 then calls[#calls + 1] = tostring(addon) .. " " .. fn end
+				end
+			end)
+			-- (The game's own layout pass in the fight, counted: with none, no block proves nothing.)
+			hooksecurefunc(_G.EditModeManagerFrame, "UpdateBottomActionBarPositions", function()
+				if on and InCombatLockdown() then passes = passes + 1 end
+			end)
+			local fought = ns.TestSteps.Need(r, "fight", { ask = "Pull one mob. In the fight, drop your target (Escape) and target it again." })
+			if fought then
+				local began = GetTime()
+				r:WaitFor("In the fight: drop your target (Escape), then target the mob again.", { check = function()
+					return takes > 0 or (GetTime() - began > 3 and not InCombatLockdown())
+				end })
+				r:Sleep(1)
+				r:Shot("the bars after the target change")
+			end
+			on = false
+			watch:UnregisterAllEvents()
+			if not fought then return r:Skip("no fight") end
+			for _, line in ipairs(calls) do r:Log("    blocked: " .. line) end
+			r:Log(("target dropped %d, taken again %d; the game's bottom bar layout ran %d time(s) in the fight; bar calls blocked %d"):format(
+				drops, takes, passes, blocked))
+			local clean = SnapSay(r, "after the target change")
+			if passes == 0 and blocked == 0 then return r:Skip("the game never laid the bars out in the fight: nothing tested") end
+			r:Verdict(blocked == 0 and clean == true, "the bars are laid out in a fight with nothing blocked")
+			ns.TestSteps.Need(r, "outOfFight", { ask = "Finish the fight" })
+		end },
+		-- (Last, as it may leave a value of ours. TalentLink.lua's portrait button, gone since, called InspectUnit from our code;
+		-- the game's own Talents button there reads InspectFrame.unit as it opens their talents.)
+		{ key = "snapback", title = "the portrait button's way back to the inspect window (nothing to do)",
+			proven = "qfce7 2026-12-31: InspectFrame.unit is ours after it, so the button is gone",
+			gameOnly = "taint", run = function(r)
+			if not SnapReady(r) then return end
+			pcall(_G.InspectUnit, "player")
+			r:Sleep(1)
+			local frame = _G.InspectFrame
+			if not (frame and frame.unit) then return r:Abort("the inspect window took no unit: not answered") end
+			local secure, who = issecurevariable(frame, "unit")
+			r:Log(("InspectFrame.unit: secure=%s by %s, shown %s"):format(tostring(secure), tostring(who), tostring(frame:IsShown())))
+			pcall(HideUIPanel, frame)
+			r:Verdict(secure == true, "our way back leaves who's inspected the game's (a FAIL: the game's Talents button then opens them as ours, so the portrait button goes too)")
 		end },
 	},
 })

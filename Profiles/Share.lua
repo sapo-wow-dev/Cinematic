@@ -610,6 +610,7 @@ function ns.ReadSharedProfile(text)
 	end
 	-- (The Reload button and Hide combat text out of combat, gone since 2026-12-28: not a newer version's either. Migrations.lua.)
 	if ns.HelpersGoneForImport then ns.HelpersGoneForImport(data.settings) end
+	if ns.TalentLinkGoneForImport then ns.TalentLinkGoneForImport(data.settings) end -- (gone since 2026-12-31)
 	data.settings.whySorted = nil -- (the /cine why window's Sort by status, gone since v2.1.75: not a newer version's, B220)
 	for key, value in pairs(data.settings) do
 		if ns.KnownProfileSetting(key, value) then

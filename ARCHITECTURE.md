@@ -145,7 +145,7 @@ and stop together on a safety stop (`ns.Suspend`), till `/cine resume`.
   per page (`*Style.lua`), InterfaceRecolor, StyleOverrides, the personal
   mana bar, ThemeShots, PageShots, and `Studio/` (Style Studio: the
   editor window and its per-frame recipes, `ns.OpenStyleStudio`).
-- **`QoL/`:** Campfire, Hunter, HunterAmmo, DragEquip, TalentLink,
+- **`QoL/`:** Campfire, Hunter, HunterAmmo, DragEquip,
   TalentCalc, CenterPanels, AhDressUp, XpLeft, KeyboardMap, IconBrowser,
   Reload, AddonListAll, the wheels.
 - **`Profiles/`:** ProfileChoices (what players pick), ProfileModules (the

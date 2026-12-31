@@ -7,7 +7,7 @@
 -- the item's own switch clicked on Settings > Quality of Life (own; Graphics+ and
 -- Fill have none there), Hunter helpers' switch clicked.
 -- What's asked: Graphics+ applied again, the XP bar's "(N left)", the
--- inspect Talents buttons, the talent calculator link, the dressing room by
+-- talent calculator link, the dressing room by
 -- the auction house, an open vendor's Fill buttons. Each cell: refreshed (the
 -- feature's refresh ran) or not.
 -- The rule (page off = every setting on it off, at once): each refresh runs
@@ -36,9 +36,9 @@ local button = wow.CreateFrame("Button", "MerchantItem1ItemButton", item)
 rawset(button, "GetID", function() fillReads = fillReads + 1; return 1 end)
 -- luacheck: pop
 
-local WRAPPED = { graphics = "ApplyGraphicsPlus", xp = "RefreshXpLeft", talentlink = "RefreshTalentLink",
+local WRAPPED = { graphics = "ApplyGraphicsPlus", xp = "RefreshXpLeft",
 	talentcalc = "RefreshTalentCalc", ahdressup = "RefreshAhDressUp" }
-local OWN = { xp = "xpLeft", talentlink = "talentLink", talentcalc = "talentCalc", ahdressup = "ahDressUp" }
+local OWN = { xp = "xpLeft", talentcalc = "talentCalc", ahdressup = "ahDressUp" }
 local calls = {}
 for item_, name in pairs(WRAPPED) do
 	local fn = ns[name]
@@ -56,7 +56,7 @@ Matrix.Run({
 	fixed = { client = client },
 	dims = {
 		{ "via", { "profile", "own", "hunter" } },
-		{ "item", { "graphics", "xp", "talentlink", "talentcalc", "ahdressup", "fill" } },
+		{ "item", { "graphics", "xp", "talentcalc", "ahdressup", "fill" } },
 	},
 	cell = function(c)
 		db.handleHunter = true
@@ -94,13 +94,11 @@ Matrix.Run({
 		{ "via=own item=graphics", "no row" },
 		{ "via=own item=fill", "no row" },
 		{ "via=hunter item=fill", "refreshed" },
-		-- (No Hunter page, and no vendor Fill buttons, on retail; nor the Talents
-		-- buttons, the talent calculator link or the AH dressing room there.)
+		-- (No Hunter page, and no vendor Fill buttons, on retail; nor the
+		-- talent calculator link or the AH dressing room there.)
 		{ "client=retail item=fill", "not" },
-		{ "client=retail item=talentlink", "not" },
 		{ "client=retail item=talentcalc", "not" },
 		{ "client=retail item=ahdressup", "not" },
-		{ "client=retail via=own item=talentlink", "no row" },
 		{ "client=retail via=own item=talentcalc", "no row" },
 		{ "client=retail via=own item=ahdressup", "no row" },
 		{ "client=retail via=own item=fill", "no row" },

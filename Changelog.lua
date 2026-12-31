@@ -653,9 +653,6 @@ ns.CHANGELOG_FEATURES = {
 	{ date = "2026-10-17", page = "UI Manager", title = "Settings in hubs",
 		text = "Interface, Camera and Quality of life hold their pages behind a row of icons, " ..
 		"with one search box for all of them." },
-	{ date = "2026-10-16", page = "Quality Settings", client = "forever", title = "Talents button when inspecting",
-		text = "A button on the inspect window opens the player's talents, and one on the talents " ..
-		"window takes you back." },
 	{ date = "2026-10-16", page = "Graphics+", title = "Graphics+",
 		text = "The game's own graphics settings one by one, past what its Graphics menu allows: " ..
 		"ground clutter, view distance and more." },

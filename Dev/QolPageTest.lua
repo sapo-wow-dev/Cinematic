@@ -15,7 +15,7 @@
 -- Into CinematicDB.qolPageTest. Dev copy only.
 local _, ns = ...
 
-local HELPERS = { "dragEquipCharacter", "talentLink", "talentCalc", "ahDressUp", "centerPanels", "centerPanelsMiddle", "dragPanels", "chatCopyButton",
+local HELPERS = { "dragEquipCharacter", "talentCalc", "ahDressUp", "centerPanels", "centerPanelsMiddle", "dragPanels", "chatCopyButton",
 	"chatHistory", "chatHistoryTime", "chatKeepTab", "loginZoom", "reloadKeepWindows", "addonListAll", "xpLeft" }
 local SWITCHES = { "handleFishing", "handleHunter", "handleDruid", "keyboardMap", "wheelsOn" }
 local WHEELS = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }

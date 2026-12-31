@@ -15,8 +15,8 @@ local function Check(ok, text)
 	if not ok then fails = fails + 1 print("FAIL " .. text) end
 end
 -- (The old defaults, from v2.1.78's Core.lua: written here, not read from the update. The Reload button and Hide combat
--- text out of combat are gone since: helpersgonematrix.lua.)
-local OLD = { dragEquipCharacter = issecretvalue == nil, talentLink = true, talentCalc = true, ahDressUp = false, centerPanels = false,
+-- text out of combat are gone since, and Talents button when inspecting: helpersgonematrix.lua.)
+local OLD = { dragEquipCharacter = issecretvalue == nil, talentCalc = true, ahDressUp = false, centerPanels = false,
 	dragPanels = true, chatCopyButton = false, chatHistory = false, chatKeepTab = false, loginZoom = false,
 	reloadKeepWindows = true, addonListAll = false, xpLeft = false }
 local WHEELS = { "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }

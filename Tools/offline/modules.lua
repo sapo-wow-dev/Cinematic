@@ -124,7 +124,7 @@ local SPECS = {
 		label = "Quality of Life",
 		files = { "QoL/AddonListAll.lua", "QoL/AhDressUp.lua", "QoL/CustomWheels.lua", "QoL/DragEquip.lua",
 			"QoL/Druid.lua", "QoL/Hunter.lua", "QoL/HunterAmmo.lua", "QoL/KeyboardMap.lua", "QoL/MarkerWheel.lua",
-			"QoL/MenuWheel.lua", "QoL/TalentCalc.lua", "QoL/TalentLink.lua", "QoL/WheelsPage.lua", "QoL/XpLeft.lua",
+			"QoL/MenuWheel.lua", "QoL/TalentCalc.lua", "QoL/WheelsPage.lua", "QoL/XpLeft.lua",
 			"UI/ChatCopy.lua" },
 		allowed = {},
 		pages = {}, views = { "Quality Settings", "Keyboard Map", "Fishing", "Your wheels" },

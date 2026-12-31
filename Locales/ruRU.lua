@@ -1057,8 +1057,6 @@ L["Camera and nameplates"] = "Камера и индикаторы"
 L["Cameras"] = "Камеры"
 L["Can now reach %d"] = "Теперь можно достать до %d"
 L["Can't be interrupted"] = "Нельзя прервать"
-L["Can't find them now: target them, or get them on screen, to see their talents."] = "Сейчас их не найти: возьмите их в цель или поймайте на экране, чтобы увидеть их таланты."
-L["Can't inspect them from here: too far away, or gone."] = "Отсюда их не осмотреть: слишком далеко или их нет."
 L["Cancel"] = "Отмена"
 L["Card Types"] = "Типы карточек"
 L["Card Vision"] = "Card Vision"
@@ -5193,7 +5191,6 @@ L["Story Vision"] = "Story Vision"
 L["Story cards"] = "Сюжетные карточки"
 L["Style hub"] = "Раздел «Стиль»"
 L["Support for 7 more addons"] = "Поддержка еще 7 аддонов"
-L["Talents button when inspecting"] = "Кнопка талантов при осмотре"
 L["Talking to a quest giver brings the camera in close, drifting gently once settled."] = "При разговоре с тем, кто дает задание, камера приближается и, успокоившись, мягко плывет."
 L["Target Arrow"] = "Стрелка цели"
 L["Ten languages"] = "Десять языков"
@@ -5623,7 +5620,6 @@ L["A key to reload the UI in one go, and after any reload the windows you had op
 L["A boss down in a dungeon or raid with your group (each one, not just the last): the emotes go to everyone."] = "Босс побежден в подземелье или рейде с вашей группой (каждый, не только последний): эмоции идут всем."
 L["A boss's name as a title card, as its fight starts or as you first target it or come near: on the screen, in a letterbox bar or low on the left like a film, with its dungeon and which boss it is. Its look has its own tab on Battle Vision's Style page."] = "Имя босса как титр в начале боя или когда вы впервые берете его в цель или подходите близко: на экране, в полосе кадра или внизу слева, как в кино, с подземельем и номером босса. Его вид — на своей вкладке страницы «Стиль» Battle Vision."
 L["A buff of a minute or more someone else puts on you (Fortitude, Arcane Intellect, a blessing...). Not heals over time."] = "Бафф на минуту и дольше, который на вас наложил кто-то другой (Стойкость, Чародейский интеллект, благословение...). Не исцеление со временем."
-L["A button on the inspect window opens the player's talents, and one on the talents window takes you back."] = "Кнопка в окне осмотра открывает таланты игрока, а кнопка в окне талантов возвращает обратно."
 L["A calculator button on your talents window opens a talent planner that looks just like it, starting from your talents. Plan a build, see the level it needs, then copy it over to your talents window to apply."] = "Кнопка-калькулятор в окне талантов открывает планировщик талантов, который выглядит точно так же и начинает с ваших талантов. Составьте сборку, посмотрите нужный уровень и перенесите ее в окно талантов, чтобы применить."
 L["A card you drag now stays where you put it, even with its Look tab off. Its X, Y, Move and Reset are on the Works Everywhere tab, and Style Studio's Emote editor now sets only its size."] = "Перетащенная карточка теперь остается там, куда вы ее поставили, даже с выключенной вкладкой «Вид». Ее X, Y, «Переместить» и «Сброс» — на вкладке «Работают везде», а редактор эмоций Style Studio теперь задает только ее размер."
 L["A cue as you go into a fight and come out of it: a word on the screen or in a letterbox bar, a pulse around the edges, an icon, and sounds you pick for each kind of fight, like horns for a raid boss. Its look has a page in the Style hub, with presets and a preview."] = "Сигнал при входе в бой и выходе из него: слово на экране или в полосе кадра, пульсация по краям, значок и звуки на выбор для каждого вида боя, например рога для босса рейда. Его вид — на странице в разделе «Стиль», с наборами и предпросмотром."
@@ -8466,8 +8462,6 @@ L["Past 28 yards, how much of a title still shows when the game thinks it's behi
 L["This page couldn't finish loading: the game stopped it partway. Type /reload to load it again."] = "Эта страница не смогла загрузиться до конца: игра остановила ее на полпути. Введите /reload, чтобы загрузить ее снова."
 L["no spell"] = "нет заклинания"
 
--- Style/CombatTextPage.lua
-
 -- Style/Studio/Frames/CombatBand.lua
 L["Off: this cast bar page's Enable Page is off, so nothing here shows in the game."] = "Выкл.: «Включить страницу» этой страницы полос заклинаний выключено, поэтому ничего отсюда не видно в игре."
 
@@ -8485,8 +8479,6 @@ L["For rares, the Rare spotted card can show in its place (Addons > Conflicts)."
 
 -- UI/CooldownGrid.lua
 L["Shows only while you don't have the buff, or while your target doesn't have your DoT."] = "Показывается, только пока у вас нет баффа или пока на цели нет вашего периодического урона."
-
--- UI/RuleEditor.lua
 
 -- UI/Why.lua
 L["Heal Vision fades it: they're dead (Dead opacity)"] = "Heal Vision приглушает ее: участник мертв («Непрозрачность мертвых»)"

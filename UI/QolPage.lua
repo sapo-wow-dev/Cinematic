@@ -78,7 +78,7 @@ function ns.PartSwitched(name, on)
 		local calc = _G.CinematicTalentCalc
 		if calc and calc:IsShown() then calc:Hide() end
 	end
-	for _, refresh in ipairs({ "RefreshTalentLink", "RefreshTalentCalc", "RefreshAhDressUp", "RefreshXpLeft", "RefreshPanelStrips",
+	for _, refresh in ipairs({ "RefreshTalentCalc", "RefreshAhDressUp", "RefreshXpLeft", "RefreshPanelStrips",
 		"RefreshHunterFill", "RefreshHunterPull", "RefreshDruidProwl", "ApplyWheelSwitches" }) do
 		if ns[refresh] then ns[refresh]() end
 	end
@@ -322,12 +322,11 @@ function ns.MakeQolView(view, page, kit, Go)
 			L["Ctrl+Click an auction to see it on you without the Auction House closing."], Now("RefreshAhDressUp"))
 	end
 
-	keys = { "dragEquipCharacter", not ns.isRetail and "talentLink" or nil, not ns.isRetail and "talentCalc" or nil }
+	keys = { "dragEquipCharacter", not ns.isRetail and "talentCalc" or nil }
 	sub = Group(L["Gear and talents"], L["Gear and talents"], keys)
 	Tick(sub, "dragEquipCharacter", L["Character window when dragging gear"], L["Opens the character window when you drag gear out of your bags."]
 		.. (issecretvalue and "\n\n" .. L["Off by default because it can cause harmless errors in error-catching addons."] or ""))
 	if not ns.isRetail then
-		Tick(sub, "talentLink", L["Talents button when inspecting"], nil, Now("RefreshTalentLink"))
 		Tick(sub, "talentCalc", L["Talent calculator"], L["A button on your talents window, to plan a build."], Now("RefreshTalentCalc"))
 	end
 
@@ -382,7 +381,7 @@ function ns.MakeQolView(view, page, kit, Go)
 	function view.OpenRow(name) if name and rows[name] and rows[name].switch.On() then P.Open(rows[name], true) end end
 	-- (A Reset puts the ticks back: what each draws, drawn again.)
 	kit.OnReset(view.rec, function()
-		for _, name in ipairs({ "RefreshTalentLink", "RefreshTalentCalc", "RefreshAhDressUp", "RefreshXpLeft", "RefreshPanelStrips",
+		for _, name in ipairs({ "RefreshTalentCalc", "RefreshAhDressUp", "RefreshXpLeft", "RefreshPanelStrips",
 			"RefreshHunterFill", "RefreshHunterPull", "RefreshDruidProwl" }) do Now(name)() end
 	end)
 	P.Done("Quality of Life")

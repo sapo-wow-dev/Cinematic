@@ -136,3 +136,29 @@ catcher:SetScript("OnEvent", function(_, _, addon, fn)
 	if caught then return catcher:UnregisterAllEvents() end -- (once a session: the rest of a burst costs nothing)
 	pcall(ns.BarTaintCatch, addon, fn)
 end)
+
+-- Who first makes bar 1's snappedToFrame ours (GitHub issue 9, 2026-12-31; bugs B4, B66). The game's bottom
+-- bar layout (EditModeManager.lua UpdateBottomActionBarPositions) clears bar 1's place, then reads that field
+-- (ClearFrameSnap), then places it. Ours, the run is tainted from there: in a fight the clear goes through
+-- and SetPointBase is blocked, so bar 1, and every bar hung on it, has no place. Each later layout reads the
+-- field and writes it back tainted, till a /reload. Every SetPoint of the bar comes by here; the first one
+-- that leaves the field an addon's is kept with its stack. Cost: one issecurevariable per layout of bar 1
+-- (rare), nothing once caught.
+local snap = {}
+ns.barSnap = snap
+function ns.BarSnapState()
+	local bar = _G.MainActionBar
+	if not bar or type(issecurevariable) ~= "function" then return nil end
+	local secure, who = issecurevariable(bar, "snappedToFrame")
+	return secure and true or false, who
+end
+if _G.MainActionBar and type(issecurevariable) == "function" and _G.MainActionBar.SetPoint then
+	hooksecurefunc(_G.MainActionBar, "SetPoint", function()
+		if snap.who then return end
+		local secure, who = ns.BarSnapState()
+		if secure then return end
+		snap.who, snap.at = tostring(who), GetTime()
+		snap.stack = (debugstack(2, 30, 0) or "?"):gsub("\n$", "")
+		ns.Log("bartaint", ("bar 1's snappedToFrame is now by %s, from:\n%s"):format(snap.who, snap.stack))
+	end)
+end

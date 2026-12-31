@@ -165,7 +165,6 @@ QoL\Hunter.lua
 QoL\HunterAmmo.lua
 QoL\Druid.lua
 QoL\DragEquip.lua
-QoL\TalentLink.lua
 QoL\TalentCalc.lua
 QoL\CenterPanels.lua
 QoL\AhDressUp.lua

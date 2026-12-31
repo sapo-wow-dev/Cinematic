@@ -575,7 +575,6 @@ local DEFAULTS = {
 	-- (Settings > Quality of Life's helpers: each off till it's turned on, since 2026-12-28. Their page had a switch over
 	-- them all till then, off, with most of them on under it: Migrations.lua's ns.QolPageForImport.)
 	dragEquipCharacter = false, -- dragging something you can wear out of the bags opens the character window (DragEquip.lua)
-	talentLink = false,        -- Forever: inspecting someone, a button to their talents, and one back on the talents window (TalentLink.lua)
 	talentCalc = false,        -- Forever: a Talent calculator button on the talents window (TalentCalc.lua)
 	ahDressUp = false,         -- Forever: Ctrl+Click on an auction dresses you in a small dressing room beside the AH, which stays open (AhDressUp.lua)
 	talentCalcTalented = false, -- ...counting the Legacy Tree's Talented (points from level 5) for the level a build needs
@@ -2493,7 +2492,7 @@ end)
 -- and login zoom (in the cameras' code), the wheels' and the keyboard map's.)
 -- (Switched with no reload, Modules.lua's ns.LivePart: on, each reads as saved again.)
 ns.LivePart("qol", function(on)
-	for _, key in ipairs({ "dragEquipCharacter", "talentLink", "talentCalc", "ahDressUp", "centerPanels", "centerPanelsMiddle",
+	for _, key in ipairs({ "dragEquipCharacter", "talentCalc", "ahDressUp", "centerPanels", "centerPanelsMiddle",
 		"dragPanels", "chatCopyButton", "chatHistory", "chatHistoryTime", "chatKeepTab", "loginZoom",
 		"reloadKeepWindows", "addonListAll", "xpLeft",
 		"handleHunter", "handleDruid", "handleFishing", "keyboardMap", "wheelsOn", "wheelMasterOn", "wheelYoursOn", "wheelCameraOn", "wheelMenuOn", "wheelMarkerOn", "wheelWorldOn" }) do

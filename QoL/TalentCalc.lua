@@ -994,14 +994,19 @@ end
 
 -- Back to your talents: the calculator closes and the talents window opens.
 -- (Not in a fight: the calculator only closes then.)
+-- (A plain ShowUIPanel, which the game runs as its own. Never PlayerSpellsUtil's openers or the
+-- window's SetTab/SetInspecting from here: its OnShow then lays the action bars out as ours, and in
+-- the next fight they're cleared and can't be placed: issue 9, bartaint q5919. So it opens on the tab
+-- it was on last.)
 local function BackToTalents()
 	window:Hide()
 	if InCombatLockdown() then
 		return
 	end
-	if PlayerSpellsUtil and PlayerSpellsUtil.OpenToClassTalentsTab then
-		pcall(PlayerSpellsUtil.OpenToClassTalentsTab)
-	elseif PlayerSpellsFrame then
+	if not PlayerSpellsFrame then
+		pcall(C_AddOns and C_AddOns.LoadAddOn or LoadAddOn, "Blizzard_PlayerSpells")
+	end
+	if PlayerSpellsFrame then
 		pcall(ShowUIPanel, PlayerSpellsFrame)
 	end
 end

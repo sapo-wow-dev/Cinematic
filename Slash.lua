@@ -1625,8 +1625,6 @@ local function HandleSlash(msg)
 		end
 	elseif cmd == "debug" and arg == "talentcalc" then
 		if ns.PrintTalentCalcDebug then ns.PrintTalentCalcDebug() else ns.Print("talent calculator not loaded (retail, or TalentCalc.lua missing)") end
-	elseif cmd == "debug" and arg:find("^talents?%p*$") then
-		if ns.PrintTalentLinkDebug then ns.PrintTalentLinkDebug() else ns.Print("talents link not loaded (retail, or TalentLink.lua missing)") end
 	elseif cmd == "debug" and arg == "panels" then
 		ns.PrintPanelsDebug()
 	elseif cmd == "debug" and (arg == "modules" or arg == "slots") then

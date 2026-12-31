@@ -41,9 +41,6 @@ QoL/TalentCalc.lua | script | OnHide | function()
 QoL/TalentCalc.lua | script | OnShow | function()
 QoL/TalentCalc.lua | script | OnShow | function(self)
 QoL/TalentCalc.lua | script | OnSizeChanged | function()
-QoL/TalentLink.lua | script | OnHide | function()
-QoL/TalentLink.lua | script | OnShow | ShowBackButton
-QoL/TalentLink.lua | script | OnShow | function()
 Skin.lua | script | OnDisable | function() bg:SetAlpha(0.5) end
 Skin.lua | script | OnEnable | function()
 Skin.lua | script | OnShow | Place

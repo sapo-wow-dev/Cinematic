@@ -11041,8 +11041,8 @@ function ns.HelpersGoneForImport(store)
 	local held = type(store.offUntilPicked) == "table" and store.offUntilPicked or nil
 	if held then held.reloadButton, held.hideCombatText = nil, nil end
 end
-function ns.HelpersGoneForOld(db)
-	local Drop = ns.HelpersGoneForImport
+function ns.HelpersGoneForOld(db, Drop)
+	Drop = Drop or ns.HelpersGoneForImport
 	Drop(db)
 	for _, list in ipairs({ db.profiles or false, db.profileResetPoints or false }) do
 		for _, copy in pairs(type(list) == "table" and list or {}) do
@@ -11497,6 +11497,20 @@ STEPS[#STEPS + 1] = function()
 		ns.CardsOnForNewOnly(ns.db, ns.NEAR_LEVEL_ON_NEW)
 	end
 	ns.db.nearLevelOnNewV1 = true
+end
+
+-- Talents button when inspecting is gone (the user, 2026-12-31: "Remove it all"): its two buttons ran the game's talents
+-- and inspect windows as ours, and the action bars vanished in the next fight (issue 9, B4). Its switch out of the live
+-- settings, saved profiles, reset points, backups and shared codes. Tools/offline/helpersgonematrix.lua. Cost: once ever.
+function ns.TalentLinkGoneForImport(store)
+	if type(store) ~= "table" then return end
+	store.talentLink = nil
+	if type(store.offUntilPicked) == "table" then store.offUntilPicked.talentLink = nil end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.talentLinkGoneV1 then return end
+	if not ns.newInstall then ns.HelpersGoneForOld(ns.db, ns.TalentLinkGoneForImport) end
+	ns.db.talentLinkGoneV1 = true
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the

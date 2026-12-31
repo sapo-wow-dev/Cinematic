@@ -189,10 +189,10 @@ return {
     dont = "Don't open a game window from our code unless a test has shown it leaves no shared field ours (/cine debug bartaint winscan, winother, winkey); the files below are the ones that did. A new window or a new file: run that test for it first, then add the file here with its queue id.",
     -- (Allowed, each with the run that showed it clean on Forever: Options.lua, our settings
     -- window (q0ea6); QoL/Reload.lua, the restore's windows (q1e62, q055d; the character window is
-    -- out of it); QoL/TalentCalc.lua and QoL/TalentLink.lua, talents and Inspect (q0ea6, q4ce5, q1e62);
+    -- out of it); QoL/TalentCalc.lua, talents by a plain ShowUIPanel (qfce7; Inspect is not: talents-opened-by-us);
     -- QoL/MenuWheel.lua, the Game Menu (q0ea6). Retail's windows were not run.)
     check = { pattern = [=[(?<![\w"'.:])(ToggleWorldMap|ToggleQuestLog|ToggleSpellBook|ToggleFriendsFrame|ToggleAchievementFrame|ToggleCollectionsJournal|ToggleEncounterJournal|ToggleTalentFrame|TogglePlayerSpellsFrame|PVEFrame_ToggleFrame|ToggleGameMenu|InspectUnit|ShowUIPanel)\s*[(,]]=],
-      allow = { "Options.lua", "QoL/Reload.lua", "QoL/TalentCalc.lua", "QoL/TalentLink.lua", "QoL/MenuWheel.lua", "Dev/" } },
+      allow = { "Options.lua", "QoL/Reload.lua", "QoL/TalentCalc.lua", "QoL/MenuWheel.lua", "Dev/" } },
     fix = "2026-12-21, e3d922f7: the character window is out of the restore's list (B115); a9332d67: the test that opens every other one and found them clean",
     engine = { "forever.taint.character-window-from-addon" },
     seen = { "2026-12-21" },
@@ -1621,7 +1621,7 @@ Lua Taint: CinematicDev
     id = "bar-calls-blocked-tainted",
     status = "open",
     title = "Every action bar's own calls blocked as CinematicDev's in a fight: the spellbook's grid (18:48), then slot changes (Forever)",
-    match = { all = { "Blizzard_ActionBar/Shared/ActionBar.lua" }, any = { "UpdateShownButtons", "SetShowGrid", "UpdateVisibility", "UpdateFrameStrata" } },
+    match = { all = { "Blizzard_ActionBar/Shared/ActionBar.lua" }, any = { "UpdateShownButtons", "SetShowGrid", "UpdateVisibility", "UpdateFrameStrata" }, none = { "UpdateBottomActionBarPositions" } },
     why = {
       call = "the bars' protected calls from Blizzard's own code: SetFrameStrata, buttons' and containers' SetShown, HideBase/ShowBase, and Edit Mode's SetPoint/SetScale of MultiBarLeft/Right, all blocked as an addon's in a fight",
       caller = "unknown: no Cinematic frame in any stack. 18:48 = the spellbook micro button's own click (MainMenuBarMicroButtons.lua:957) > TogglePlayerSpellsFrame > ShowUIPanel's center branch (UIParentPanelManager.lua:294) > SetUIPanel > Show > PlayerSpellsFrame OnShow > MultiActionBar_ShowAllGrids, already tainted at the first bar's SetFrameStrata. 18:50/18:53 = ACTIONBAR_SLOT_CHANGED > UpdateAction > MultiBarBottomLeft:UpdateShownButtons, an event handler that starts clean: a field it reads on that bar was ours then",
@@ -1644,6 +1644,31 @@ Lua Taint: CinematicDev
 [Blizzard_ActionBar/Shared/MultiActionBars.lua]:108: in function 'MultiActionBar_ShowAllGrids'
 [Blizzard_PlayerSpells/Blizzard_PlayerSpellsFrame.lua]:53: in function <...Blizzard_PlayerSpells/Blizzard_PlayerSpellsFrame.lua:42>]],
     source = "pasted 2026-11-24 18:48-18:53 (Forever, a fight, spellbook not opened by hand)",
+  },
+
+  {
+    id = "talents-opened-by-us",
+    status = "fixed",
+    title = "Action bars vanish in a fight till a /reload, after one of our buttons opened the talents window (Forever)",
+    match = { all = { "Blizzard_EditMode/Shared/EditModeManager.lua", "UpdateBottomActionBarPositions" }, any = { "MainActionBar:SetPointBase", "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar" } },
+    why = {
+      call = "MainActionBar:SetPointBase(), then MultiBarBottomRight, MultiBarBottomLeft and StanceBar's ClearAllPointsBase and SetPointBase, blocked as ours in a fight",
+      caller = "the game's own layout pass: PetActionBar:Update > Hide on a target change with no pet, or the stance bar's update",
+      path = "PlayerSpellsUtil.OpenToClassTalentsTab (TalentCalc.lua) or SetInspecting/InspectUnit (TalentLink.lua) from our click wrote the window's tab or inspected unit; its OnShow read them, then showed every bar's grid, which laid the bars out: MainActionBar.snappedToFrame became ours",
+      rule = "a field written from our code taints the run that reads it, and what that run writes; ShowUIPanel hands the show to the game's own code, so it stays clean",
+      pattern = "calling a game window's own tab, unit or toggle functions from our code, instead of a plain ShowUIPanel",
+    },
+    dont = "Open the talents window with ShowUIPanel(PlayerSpellsFrame) only. Never PlayerSpellsUtil's openers, SetTab, SetInspecting or InspectUnit from our code.",
+    check = { pattern = [=[PlayerSpellsUtil\.(Open|Toggle)|\bSetInspecting\s*,|:SetInspecting\(|\bInspectUnit\s*[,(]]=], allow = { "Dev/" } },
+    fix = "2026-12-31: TalentCalc.lua's way back is a plain ShowUIPanel; TalentLink.lua is gone. /cine debug bartaint snapload snaptalents snapclean (q5919 before: 210 blocked; qfce7 after: 0, the bars laid out 7 times in the fight).",
+    seen = { "2026-12-31" },
+    example = [[blocked  (Blizzard_EditMode)
+  Cinematic: MainActionBar:SetPointBase() (in combat)
+[Blizzard_EditMode/Shared/EditModeManager.lua]:313: in function 'SetToLayoutAnchor'
+[Blizzard_EditMode/Shared/EditModeManager.lua]:712: in function 'UpdateBottomActionBarPositions'
+[Blizzard_EditMode/Shared/EditModeManager.lua]:595: in function 'UpdateActionBarLayout'
+[Blizzard_ActionBar/Shared/ActionBar.lua]:373: in function 'UpdateVisibility']],
+    source = "issue 9, v2.1.82 (Forever, a druid)",
   },
 
   -- Style Studio --------------------------------------------------------------
