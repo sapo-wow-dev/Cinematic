@@ -1044,8 +1044,17 @@ end
 -- Cost: nothing without one. With one, the game sets its bar each frame, and ours with it: one call.
 local RIM = { warrior = 8.3, warlock = 10, druid = 6.5, paladin = 3.7, mage = 5.7, hunter = 4.7, shaman = 8.7, rogue = 6.3, priest = 4.7,
 	evoker = 3.7, monk = 10, deathknight = 8, demonhunter = 3.3 } -- (how far the art goes under the power bar, measured on each)
--- (Hidden parts put right on a piece that's new here, next frame, once for all of them. Nothing hidden: nothing done.)
-local function HideAgain() if ns.AnyUnitPartHidden and ns.AnyUnitPartHidden() then ns.UnitThemeArtMade() end end
+-- (Hidden parts on a piece that's new here: as the game's own are, at once; put right by the rows next frame, once for all of them.
+-- Nothing hidden: nothing done.)
+local function HideAgain(f)
+	if not (ns.AnyUnitPartHidden and ns.AnyUnitPartHidden()) then return end
+	if f then
+		local host = f:GetParent()
+		ns.ClassFrameParts(host, "Art") -- (its parts, made if they weren't)
+		if f.parts then ns.HideClassParts(host, f.parts) end
+	end
+	ns.UnitThemeArtMade()
+end
 local copies, watched = {}, {} -- (the game's bar: ours that copies it now; hooked)
 local function Paint(bar, from)
 	local info = from.overrideArtInfo or _G.PowerBarColor and _G.PowerBarColor[from.powerName]
@@ -1102,7 +1111,7 @@ local function Third(o)
 				table.insert(f.parts.Power, text)
 				table.insert(f.parts.Numbers, text)
 			end
-			HideAgain()
+			HideAgain(f)
 		end
 		if copies[from] ~= f.third then
 			Watch(from)
@@ -1154,11 +1163,13 @@ local function Numbers(f, host, on)
 	Units.Copy(from.manabar, f.powerTexts, on)
 end
 local function Wears(host, f)
-	if wornBy[host] == f then return end
-	Numbers(wornBy[host], host, false)
+	local was = wornBy[host]
+	if was == f then return end
+	Numbers(was, host, false)
 	Numbers(f, host, true)
+	if was and was.parts then ns.LetGoClassParts(was.parts) end
 	wornBy[host] = f
-	HideAgain()
+	HideAgain(f)
 end
 function ns.ClassFrameParts(host, part)
 	local f = wornBy[host]
@@ -1383,7 +1394,7 @@ local function Named(f, color)
 		f.shade:SetPoint("CENTER", f, "TOPLEFT", name[1], -name[2])
 		if f.parts then
 			f.parts.Name[2] = f.shade
-			HideAgain()
+			HideAgain(f)
 		end
 	end
 	if f.shade then f.shade:SetShown(on) end

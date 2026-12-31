@@ -396,6 +396,46 @@ if release then
 	})
 	_G.TargetFrameToT = ToT
 
+	-- A hidden part as the class on your target changes: the new frame's at once, no pass between; the old one's let go, so nothing
+	-- counts as hidden once the row's back (card 2026-12-31-class-parts-swap).
+	local fresh = { "PRIEST", "WARRIOR", "DRUID", "WARLOCK" }
+	States({
+		name = "class-parts-swap",
+		dims = { { "portrait", { "hidden", "shown" } }, { "then", { "new-class", "class-worn-before", "class-off" } } },
+		cell = function(c)
+			local function Held(f) return ns.unitPartsHidden[f.face] ~= nil end
+			wipe(ns.unitPartsHidden)
+			db.styleClassOn, db.unitPartTargetPortrait = true, true
+			ns.ApplyClassSet(true)
+			local next_ = c["then"] == "new-class" and table.remove(fresh, 1) or "SHAMAN"
+			if c["then"] == "class-worn-before" then Targets.Pretend(next_) end
+			Targets.Pretend("MAGE")
+			db.unitPartTargetPortrait = c.portrait == "shown"
+			Settled()
+			local mage = Targets.State("target")
+			local before = Held(mage)
+			if c["then"] == "class-off" then
+				db.styleClassOn = false
+				ns.ApplyClassSet(true)
+			else Targets.Pretend(next_) end
+			local now = c["then"] ~= "class-off" and Targets.State("target")
+			local out = ("worn %s, new %s, old %s"):format(before and "hidden" or "shown", now and (Held(now) and "hidden" or "shown") or "gone",
+				Held(mage) and "held" or "let go")
+			if now == mage then out = "the same frame" end
+			db.unitPartTargetPortrait = true
+			Settled()
+			return out .. (ns.AnyUnitPartHidden() and ", something held for good" or ", nothing held after")
+		end,
+		pins = { { "portrait=shown", "worn shown, new shown, old let go, nothing held after" },
+			{ "portrait=shown then=class-off", "worn shown, new gone, old let go, nothing held after" },
+			{ "portrait=hidden", "worn hidden, new hidden, old let go, nothing held after" },
+			{ "portrait=hidden then=class-off", "worn hidden, new gone, old let go, nothing held after" } },
+	})
+	wipe(ns.unitPartsHidden)
+	db.styleClassOn = true
+	ns.ApplyClassSet(true)
+	Targets.Pretend("MAGE")
+
 	-- Raid-style turned off with no one joining: the game puts its party frames up, ours go on.
 	Check(member.Portrait:GetAlpha() == 1, "raid-style: the party's left alone")
 	raid = false

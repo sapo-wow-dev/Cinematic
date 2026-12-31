@@ -22084,6 +22084,30 @@ do
 		end
 		return numbers
 	end
+	-- A class's frame changing over a game frame between two passes (Style/Class/ClassFrames.lua): the parts of the one gone are let go,
+	-- or they'd count as hidden for good; the new one's go as the game's own went at the last pass, at once, not drawn for a frame.
+	-- (passed[frame]: its name, and what that pass hid, by part.)
+	FRAMES.passed = {}
+	function ns.LetGoClassParts(parts)
+		for _, regions in pairs(parts) do
+			for _, region in pairs(type(regions) == "table" and regions or NO_DEFAULTS) do
+				local alpha = hidden[region]
+				-- (applied too: or, worn again, a part with a rule would start whole and fade out.)
+				hidden[region], FRAMES.fade[region], FRAMES.applied[region] = nil, nil, nil
+				if alpha then region:SetAlpha(alpha) end
+			end
+		end
+	end
+	function ns.HideClassParts(frame, parts)
+		local passed = FRAMES.passed[frame]
+		for part, hide in pairs(passed and passed.hid or NO_DEFAULTS) do
+			for _, region in pairs(hide and parts[part] or NO_DEFAULTS) do
+				FRAMES.Claim(region, passed.name, part, true)
+				FRAMES.want[region] = nil -- (the pass's own list: only its owner and part were wanted here)
+				SetHidden(region, true)
+			end
+		end
+	end
 	function ns.ApplyUnitFrameParts()
 		if not ns.db then
 			return
@@ -22101,6 +22125,11 @@ do
 			if frame then
 				local number = numbers[entry[1]]
 				local held = FRAMES.held[entry[1]]
+				local passed = FRAMES.passed[frame]
+				if not passed then
+					passed = { name = entry[1], hid = {} }
+					FRAMES.passed[frame] = passed
+				end
 				local artHide, artKeep, artRuled = false, false, false
 				for _, part in ipairs(ns.UNIT_PARTS) do
 					-- (The threat percent by its own row only while that's in use: asked
@@ -22146,6 +22175,7 @@ do
 							end
 						end
 						-- (A class's frame over the game's, Style/Class/ClassFrames.lua: its own piece goes with the row.)
+						passed.hid[part] = hide or keep or false
 						for _, region in pairs(ns.ClassFrameParts and ns.ClassFrameParts(frame, part) or NO_DEFAULTS) do
 							FRAMES.Claim(region, entry[1], part, hide, keep, ruled)
 						end
