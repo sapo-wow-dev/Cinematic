@@ -9,6 +9,7 @@ local _, ns = ...
 ns.Module("style", function()
 local P, Set, K = ns.stylePage, ns.ClassSet, ns.RowKit
 if not (P and P.kit and Set and ns.ClassSample) then return end
+if not (ns.isForever or ns.isRetail) then return end -- (the older Classic clients' frames can't wear a class, ns.WearClass: the strip of themes there, as before the sets)
 local L, C, X = ns.L, ns.Studio.C, P.kit
 local LOOK, Kit = ns.LOOK_C, ns.ThemesTwoKit
 local WIDTH, STRIP, CARD_W, SHOWN = X.WIDTH, X.STRIP, X.CARD_W, X.SHOWN
