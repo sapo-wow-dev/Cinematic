@@ -89,7 +89,7 @@ HARNESS = ("Tools/offline/run.py", "Tools/offline/wow.lua", "Tools/offline/load.
            "Tools/offline/rollkit.lua")
 # Tools/offline files that are no test (the stand-in game and helpers).
 NOT_TESTS = {"wow.lua", "addonspagestage.lua", "checkkit.lua", "load.lua", "matrix.lua", "check.lua", "export.lua", "upgrade-dump.lua", "migrate-test.lua"}
-ARCHIVE_PATHS = ["*.lua", "*.toc", "*.xml", "Tools/offline"]
+ARCHIVE_PATHS = [".pkgmeta", "*.lua", "*.toc", "*.xml", "Tools/offline"]
 OK_RE = re.compile(r"ok'?d by the user\b.*\b20\d\d-\d\d-\d\d", re.I)
 AUDIT_RE = re.compile(r"code audit|audit fix|from an? audit|^audit\b|^audit:", re.I | re.M)
 
