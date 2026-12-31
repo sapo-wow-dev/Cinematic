@@ -27,3 +27,7 @@ HealKitShotPanel its author's screenshot tool (Showcase.lua:863)
 
 # A tooltip, up only with the mouse on one of its frames.
 HealKitBindingCard its tooltip of what each click casts (Bindings.lua:1035)
+
+# New by v1.34.0 (2026-12-31, read in its code). Its missing-buff marks (GameMarks.lua, unnamed) sit
+# inside its group frames and fade with them.
+HealKitCardAnchor 1x1 anchor of its spell tooltip, only a Move bar while its settings are open (CardSpot.lua:36)

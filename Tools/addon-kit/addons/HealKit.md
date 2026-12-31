@@ -52,3 +52,7 @@ State drivers show and hide the holders, in fights too (Frames.lua:1361-1390).
 - Heal Vision now fades HealKit's party/raid cells by health: Addon Conflicts row "healVisionFrames" defaults to Both (Theirs = stands aside, Ours = game's frames only). Proven: rule "health" and the faded shot (q26d0, qfd56). Cell alpha reads secret in game, so tests use the rule plus a shot. The `content` range-fade part is left alone (not proven by value).
 - Cooldown icons set their alpha every frame by design. Conflicts.lua let them be after 30 sets a second (3043dcef), showing them at 1.00 while hidden (q26d0, qfd56). The row has `noBackoff` now: all 6 icons at 0.00, no let-be line (q9689).
 - Not tested: a real raid, raid pets, other players' frames. "Keep auras shown" can't be honored on cells (auras sit inside the cell).
+
+## 2026-12-31 (v1.34.0, read in its code)
+- Missing-buff marks (GameMarks.lua) sit inside its cells' content: they fade with the frames.
+- `HealKitCardAnchor`, 1x1, holds its spell tooltip; it draws only a Move bar while its settings are open.
