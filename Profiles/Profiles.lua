@@ -471,7 +471,8 @@ local function Wanted(db, switch)
 end
 local function ApplyProfileSwitches()
 	local db = ns.db
-	if not db then return end
+	-- (None between a reset and its reload: they're back off, ns.ResetAddon.)
+	if not db or ns.resetUnderWay then return end
 	local marks = Marks()
 	if InCombatLockdown() then
 		switchFrame:RegisterEvent("PLAYER_REGEN_ENABLED")

@@ -331,7 +331,8 @@ function ns.NoteOwnCVar(cvar, value, forget)
 end
 
 local function SetOwnValue(cvar, value)
-	if GetCVar(cvar) == nil then
+	-- (None between a reset and its reload: yours is back, ns.PutBackOwnCVars.)
+	if ns.resetUnderWay or GetCVar(cvar) == nil then
 		return
 	end
 	if ns.db then

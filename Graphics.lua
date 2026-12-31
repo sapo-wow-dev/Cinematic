@@ -199,7 +199,9 @@ end
 
 function ns.ApplyGraphicsPlus()
 	local db = ns.db
-	if not db then return end
+	-- (Nor between a reset and its reload: put back, and the notes wiped. Written again there, as a
+	-- fight ended say, ours stayed for good: Tools/audits/2026-12-31-reset-no-new-holds.md.)
+	if not db or ns.resetUnderWay then return end
 	borrowed = false
 	for _, setting in ipairs(ns.GRAPHICS_PLUS) do
 		if Exists(setting.cvar) and not (setting.secure and InCombatLockdown()) then

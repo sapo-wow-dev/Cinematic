@@ -5202,6 +5202,8 @@ function ns.ApplyCVarSet(set, want)
 	if set.secure and InCombatLockdown() then
 		return -- try again once combat ends
 	end
+	-- (None taken between a reset and its reload: yours is back, and its note wiped, ns.ResetAddon.)
+	if want and ns.resetUnderWay then return end
 	set.active = want
 	-- (For the page: when it last took hold or let go, and how often.)
 	ns.CVarSet(nil, nil, set)
