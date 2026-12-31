@@ -130,6 +130,9 @@ CLEANUP_SCRIPTS = {"Tools/style-lab/build.py", "Tools/uncovered.py", "Tools/addo
         "simbench", "simcalibrate", "simcoverage", "simgarbage", "simprobe", "simrecorder", "simturn",
         "simturnchurn", "perftest", "pullframe", "walkreal", "pagecosttest", "panelpagematrix",
         "rangecopiescost")}
+# Judged on the wall clock, so run with nothing beside them, last (perftest: about 5 s alone; 16 at a time its steps
+# read 25 ms for 4-7 ms of work and it failed after v2.1.84).
+ALONE_SCRIPTS = {"Tools/offline/perftest.lua"}
 
 
 def light_only(paths):
@@ -1504,7 +1507,9 @@ def main():
         # looked at are in Tools/sim/inert-known.txt, a new one fails. The sweeps,
         # the setting-change runs and the tests: all in lua_checks.)
         for name, argv, judge, cores, limit in lua_checks():
-            jobs.append(Job(name, [PY, "-I"] + argv, judge, cores=cores, limit=limit, key=check_key(argv)))
+            alone = not ALONE_SCRIPTS.isdisjoint(argv)
+            jobs.append(Job(name, [PY, "-I"] + argv, judge, cores=CORES + 1 if alone else cores, last=alone, limit=limit,
+                            key=check_key(argv)))
         jobs.append(Job("switch against reload's own checks (Tools/offline/switchreload.py --selftest)",
                         [PY, "-I", "Tools/offline/switchreload.py", "--selftest"], judge_test))
         jobs.append(Job("prerelease's own checks (the in-game gate)", [PY, "-I", "Tools/prerelease.py", "--selftest"],

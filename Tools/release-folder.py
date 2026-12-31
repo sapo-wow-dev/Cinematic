@@ -168,7 +168,8 @@ def start(root, version):
         raise Stop("a release folder is already open (%s): land or drop it first" % read_state(root)["version"])
     on_main(root)
     folder, branch = os.path.join(root, FOLDER), "release/" + version
-    if os.path.exists(folder):
+    # (An empty one, left by a remove that couldn't take the folder itself (v2.1.83): git adds the worktree into it.)
+    if os.path.exists(folder) and not (os.path.isdir(folder) and not os.listdir(folder)):
         raise Stop("%s is there with no record of a release: look at it first" % folder)
     if rev(root, "refs/heads/" + branch):
         raise Stop("the branch %s is already there: look at it first" % branch)
@@ -779,6 +780,16 @@ def t_drop(r):
         and rev(r.root, "refs/release-backup/v1.0.1/commits") is not None)
     start(r.root, "v1.0.1")
     yield "and another can start", os.path.exists(r.folder)
+    drop(r.root)
+    os.makedirs(r.folder)
+    start(r.root, "v1.0.1")
+    yield "in an empty folder left behind too", os.path.exists(os.path.join(r.folder, "c.lua"))
+    drop(r.root)
+    os.makedirs(r.folder)
+    with open(os.path.join(r.folder, "mine.txt"), "w") as f:
+        f.write("mine")
+    yield "a folder with a file in it stops it, the file kept", refused(
+        lambda: start(r.root, "v1.0.1"), "no record") and os.path.exists(os.path.join(r.folder, "mine.txt"))
 
 
 def selftest():

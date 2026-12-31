@@ -51,19 +51,21 @@ ns.ProfileAdd = function(name, ms, ...)
 	if ms > (longest[name] or 0) then longest[name] = ms end
 	return ProfileAdd(name, ms, ...)
 end
--- (The hover probe made slow: PROBE_MS each, so whichever row holds it shows it.)
+-- (The hover probe made slow: PROBE_MS each, so whichever row holds it shows it. On a clock of the test's own, moved
+-- by the probe and a hair by each look at it: on the real one a busy PC gave the pace's row 3 ms once, v2.1.84.)
+local clock = 0
 local probes, probe = 0, ns.HoverProbe
 ns.HoverProbe = function(...)
 	probes = probes + 1
-	local stop = os.clock() + PROBE_MS / 1000
-	while os.clock() < stop do end -- luacheck: ignore 541
+	clock = clock + PROBE_MS
 	return probe(...)
 end
 
--- (The bench's debugprofilestop is its own clock, which a busy wait doesn't
--- move: the real one while probing.)
 local benchClock = _G.debugprofilestop
-_G.debugprofilestop = function() return os.clock() * 1000 end
+_G.debugprofilestop = function()
+	clock = clock + 0.001
+	return clock
+end
 ns.profiling = true
 for i = 1, 8 do
 	bench.state.cursor = { (bench.state.cursor[1] or 0) + (i % 2 == 0 and -300 or 300), (bench.state.cursor[2] or 0) + 40 }
