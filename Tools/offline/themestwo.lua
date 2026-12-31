@@ -1022,17 +1022,49 @@ do
 		Check(f and f:IsShown() and o.look.key == "mage" and not o.look.creature and not f.strip and f.side == "foe" and target.TargetFrameContainer:GetAlpha() == 0, ("%s targeted: your look, the game's see-through (%s, %s, %s, %s, %s)"):format(rank, tostring(f and f:IsShown()), tostring(o.look and o.look.key), type(f and f.strip), tostring(f and f.side), tostring(target.TargetFrameContainer:GetAlpha())))
 	end
 	world.rank = "normal"
-	local names, colors = {}, 0
+	local names, colors, tints, tint = {}, 0, {}, nil
+	Targets.State("target").panel.SetVertexColor = function(_, red, green, blue) tint = ("%.2f %.2f %.2f"):format(red, green, blue) end
 	Targets.State("target").name.SetTextColor = function(_, red, green, blue) color = ("%.2f %.2f %.2f"):format(red, green, blue) end
 	for _, want in ipairs({ { 2, false, "foe" }, { 4, false, "neutral" }, { 5, false, "friend" }, { 2, true, "taken" } }) do
 		world.reaction, world.tapped = want[1], want[2]
 		Now()
 		local f = Targets.State("target")
 		if not names[color] then names[color], colors = true, colors + 1 end
-		Check(f.side == want[3] and f.shade and f.shade:IsShown(), "a normal creature, " .. want[3] .. ": its name says it, the dark behind it")
+		Check(f.side == want[3] and f.panel and f.panel:IsShown() and not (f.shade and f.shade:IsShown()), "a normal creature, " .. want[3] .. ": its name panel says it, no dark over it")
+		Check(color == "1.00 0.97 0.91", want[3] .. ": the name white on it")
+		tints[tint or "none"] = true
 	end
-	Check(colors == 4, "four sides, four colors")
-	do -- (dark right to the ends of a long name: qa206's Gordunni Battlemaster)
+	local said = 0
+	for _ in pairs(tints) do said = said + 1 end
+	Check(said == 4 and colors == 1, ("four sides, four colors of panel, one of name (%d, %d)"):format(said, colors))
+	do -- (what it costs: the same side again makes nothing new)
+		local f, made = Targets.State("target"), 0
+		local Make = f.CreateTexture
+		f.CreateTexture = function(...) made = made + 1 return Make(...) end
+		for _ = 1, 5 do Now() end
+		f.CreateTexture = Make
+		Check(made == 0, "a creature looked at again: no new picture")
+	end
+	for _, key in ipairs({ "warrior", "warlock", "druid", "paladin", "mage", "hunter", "shaman", "rogue", "priest", "evoker", "monk", "deathknight", "demonhunter" }) do
+		Wear(key)
+		Now()
+		local f = Targets.State("target")
+		local box, art = f.look.panel, f.look.art
+		Check(box and f.panel and f.panel:IsShown() and box[1] > art[1] and box[2] > art[2] and box[1] + box[3] < f.look.faceAt[1] and box[2] + box[4] < f.look.health[2] + 1,
+			key .. ": its own panel, over its health bar and left of the face")
+		Check(box and f.look.name[2] > box[2] and f.look.name[2] < box[2] + box[4], key .. ": the name on it")
+		for _, look in ipairs({ "", "SD" }) do
+			local tga = io.open("Textures/" .. f.look.panelFile .. look .. ".tga", "rb")
+			Check(tga ~= nil, key .. ": " .. f.look.panelFile .. look .. " is there")
+			if tga then tga:close() end
+		end
+	end
+	Wear("mage")
+	world.player, world.reaction, world.tapped = false, 2, false
+	Now()
+	do -- (dark right to the ends of a long name, an enemy player's: qa206's Gordunni Battlemaster)
+		local Kept, Attack = UnitClass, UnitCanAttack
+		UnitClass, UnitCanAttack, world.player = function() return "Mage", "MAGE", 8 end, function() return true end, true
 		local f = Targets.State("target")
 		local was, Make, wide, high = f.shade, f.CreateTexture, nil, nil
 		f.shade = nil -- (made again, its size caught: the stand-in's textures keep none)
@@ -1043,7 +1075,9 @@ do
 		end
 		Now()
 		Check(f.shade and wide and wide >= f.look.name[3] and high <= 14, ("the dark is as wide as the name's room, no higher than its panel (%s x %s, room %s)"):format(tostring(wide), tostring(high), tostring(f.look.name[3])))
-		f.shade, f.CreateTexture = was, Make
+		f.shade, f.CreateTexture = was or f.shade, Make
+		UnitClass, UnitCanAttack, world.player = Kept, Attack, false
+		Now()
 	end
 	world.reaction, world.tapped = 2, false
 	local worn = Targets.State("target")
@@ -1057,10 +1091,10 @@ do
 	local Attack = UnitCanAttack
 	UnitCanAttack = function() return true end
 	Now()
-	Check(worn.shade:IsShown(), "an enemy player: the dark behind the red name")
+	Check(worn.shade:IsShown() and not worn.panel:IsShown(), "an enemy player: the dark behind the red name, the panel as painted")
 	UnitCanAttack = function() return false end
 	Now()
-	Check(not worn.shade:IsShown(), "a friend: gold, no dark behind it")
+	Check(not worn.shade:IsShown() and not worn.panel:IsShown(), "a friend: gold, no dark behind it, the panel as painted")
 	UnitCanAttack = Attack
 	Now()
 	Check(Targets.State("target") == worn and worn.side == nil and (color == "1.00 0.87 0.45" or UnitCanAttack("player", "target")), "a mage after it, in the same frame: no side")

@@ -1145,7 +1145,7 @@ local function Mobs(r)
 	for _, side in ipairs({ "neutral", "friend", "taken", "foe" }) do
 		Targets.Pretend(nil, side)
 		f = Targets.State("target")
-		r:Verdict(f.shade ~= nil and f.shade:IsVisible(), side .. ": the dark is behind the name")
+		r:Verdict(f.panel ~= nil and f.panel:IsVisible(), side .. ": the name panel in its color")
 		r:Shot("a creature, " .. side, { behind = target, pad = 70 })
 	end
 	for _, key in ipairs({ "monk", "warrior", "hunter" }) do -- (the other red and brown panels)
@@ -1163,7 +1163,79 @@ local function Mobs(r)
 	r:Sleep(0.3)
 	f = Targets.State("target")
 	r:Verdict(f ~= nil and f:IsVisible() and f.side == nil and not (f.shade and f.shade:IsShown()), "you after it, in the same frame: no side left, nothing behind the name")
+	r:Verdict(not (f.panel and f.panel:IsShown()), "and the name panel as painted")
 	r:Shot("you after it", { behind = target, pad = 70 })
+end
+
+-- The name panel in a creature's side color (the user, 2026-12-31: "could we do anything to indicate hostile vs neutral"), all 13: hostile and neutral, then a
+-- friend, someone else's kill and SD on three, its parts, and you after it.
+local function SidePanels(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	-- (New files: the game sees them only after a full restart, and reads as if they were drawn before it: rule forever.texture.missing-file-tell.)
+	local function There(file) return (_G.GetFileIDFromPath(ns.TEXTURES .. file) or 0) ~= 0 end
+	for _, file in ipairs({ "DruidTargetPanel", "EvokerTargetPanelSD" }) do
+		if not There(file) then return r:Skip("setup not met: restart the game fully, it doesn't know the new pictures yet (" .. file .. ")") end
+	end
+	-- (An addon with a target frame of its own puts the game's away, and ours with it: qb8d0 stopped there.)
+	if ns.AddonUp("EllesmereUIUnitFrames") then return r:Skip("setup not met: EllesmereUI's unit frames are on, the game's target frame is gone. Turn that addon off and /reload") end
+	local Targets, target = ns.ThemesTwoTargets, _G.TargetFrame
+	local was = ns.ClassSD()
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	local function Wear(key)
+		CinematicDB.devThemesTwo = { theme = key, tune = {} }
+		ns.ApplyThemesTwo()
+		r:Sleep(0.3)
+	end
+	Wear("druid")
+	r:WaitFor("Target any normal creature or villager near you (no elite)", { check = function()
+		return UnitExists("target") and not UnitPlayerControlled("target") and UnitClassification("target") == "normal"
+	end })
+	r:Sleep(0.3)
+	local f = Targets.State("target")
+	if not (f and target:IsVisible()) then return r:Skip("setup not met: no class frame on the game's target frame (shown " .. tostring(target:IsVisible()) .. "): another addon's in its place?") end
+	local how = UnitReaction("target", "player")
+	r:Log(("reaction %s, side %s, dots a point %s"):format(Steps.Show(how), tostring(f and f.side), Steps.Show(ns.ClassUnits.Dots(f))))
+	r:Verdict(f.panel ~= nil and f.panel:IsVisible() and f.side ~= nil, "a real creature: the panel is colored")
+	r:Shot("a real creature, over the world")
+	local function See(key, side, words)
+		Targets.Pretend(nil, side)
+		r:Sleep(0.1)
+		local one, _, o = Targets.State("target")
+		local red, green, blue = one.panel:GetVertexColor()
+		r:Verdict(o.look.key == key and one.side == side and one.panel:IsVisible() and one.panel:GetTexture() == _G.GetFileIDFromPath(ns.TEXTURES .. one.look.panelFile .. (words and "SD" or "")) and not (one.shade and one.shade:IsShown()),
+			("%s, %s: colored (%s %s %s), nothing dark over it"):format(key, side, Steps.Show(red), Steps.Show(green), Steps.Show(blue)))
+		r:Shot(("%s, %s%s"):format(key, side, words or ""), { behind = target, pad = 40 })
+	end
+	ns.SetClassSD(false)
+	for _, key in ipairs(KITS) do
+		Wear(key)
+		See(key, "foe")
+		See(key, "neutral")
+	end
+	for _, key in ipairs({ "druid", "paladin", "shaman" }) do
+		ns.SetClassSD(false)
+		Wear(key)
+		See(key, "friend")
+		See(key, "taken")
+		ns.SetClassSD(true)
+		See(key, "foe", ", SD")
+		See(key, "neutral", ", SD")
+	end
+	ns.SetClassSD(was)
+	Targets.Pretend(nil)
+	f = Targets.State("target")
+	local with = false
+	for _, region in pairs(ns.ClassFrameParts(target, "Art") or {}) do with = with or region == f.panel end
+	r:Verdict(with, "the panel goes with the frame's art when that's hidden")
+	local _, class = UnitClass("player")
+	Wear(class:lower())
+	r:WaitFor("Target yourself", { check = function() return UnitIsUnit("target", "player") end, buttons = { { kind = "targetself" } } })
+	r:Sleep(0.3)
+	f = Targets.State("target")
+	r:Verdict(f ~= nil and f:IsVisible() and f.side == nil and not (f.panel and f.panel:IsShown()), "you after it, in the same frame: the panel as painted")
+	r:Shot("you after it", { behind = target, pad = 40 })
 end
 
 -- A long name on every class's target frame, as an enemy's: whole, clear of the art, dark behind all of it (the user, 2026-12-29: "kind of hard to read long
@@ -1186,8 +1258,8 @@ local function LongNames(r)
 		f.name:SetText("Gordunni Battlemaster")
 		ns.ThemesTwoPaladin.FitName(f)
 		local wide, room = Steps.Num(f.name:GetUnboundedStringWidth()), f.look.name[3]
-		r:Verdict(o.look.key == key and wide ~= nil and wide <= room and f.shade:IsVisible() and (Steps.Num(f.shade:GetWidth()) or 0) >= room,
-			("%s: Gordunni Battlemaster whole, %s of %s points at size %s, dark behind all of it"):format(key, Steps.Show(wide), room, tostring(f.nameSize)))
+		r:Verdict(o.look.key == key and wide ~= nil and wide <= room and f.panel:IsVisible(),
+			("%s: Gordunni Battlemaster whole, %s of %s points at size %s, on its colored panel"):format(key, Steps.Show(wide), room, tostring(f.nameSize)))
 		r:Shot("a long name, " .. key, { behind = target, pad = 40 })
 	end
 	Targets.Pretend(nil)
@@ -2770,6 +2842,7 @@ ns.TestKit.Define({
 		{ key = "creatures", proven = "q10c8, qee46 (2026-12-29): ranks, sides, no 0 / 0, target of target clear of the dragon, None", gameOnly = "needs the game's own target frame", title = "creature frames on your target, by rank and side", run = AimAtCreature },
 		{ key = "littles", proven = "q10c8, qee46 (2026-12-29): every class and side, names off the rail, long names, fades, None", title = "the small frames on a board: every class, a creature of each side, a party pet", run = Littles },
 		{ key = "mobs", proven = "qc92c, qae1e (2026-12-29): your look on a normal creature, four name colors, the dark behind them", gameOnly = "needs the game's own target frame and a real creature", title = "a normal creature on your target wears your look", run = Mobs },
+		{ key = "sidepanels", proven = "qa392 (2026-12-31, 3440x1440): all 13 inside their rails, four colors, HD and SD, you after it as painted", gameOnly = "needs the game's own target frame", title = "a creature's side on the name panel, all 13", run = SidePanels },
 		{ key = "longnames", proven = "qf684, q024a (2026-12-29): whole and readable on all 13", gameOnly = "needs the game's own target frame and its font", title = "a long name on your target, all 13", run = LongNames },
 		{ key = "rogueknife", proven = "q3d77 (2026-12-29): against the frame, a long name, bars and buffs clear", gameOnly = "needs the game's own target frame", title = "the Rogue's knife against its target frame", run = RogueKnife },
 		{ key = "squaremap", proven = "q4bb4, qa206, q59b5 (2026-12-29): all 13 and the Shaman's thinner one, the count and mail clear of it, your border color kept, None", gameOnly = "needs the game's own minimap", title = "the square map's frame, all 13", run = SquareMap },

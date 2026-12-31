@@ -123,7 +123,8 @@ local function Fill(f, who, still)
 	f.face:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	f.name:SetText(who.name)
 	f.FitName(f)
-	f.Named(f, who.foe and FOE or nil)
+	if f.look.panel then f.Side(who.foe and "foe" or nil) -- (a class's target frame: its name panel in the side's color)
+	else f.Named(f, who.foe and FOE or nil) end
 	if f.level then f.level:SetText(who.level or "60") end
 	if f.healthText then
 		f.healthText:SetText(who.numbers or "2433 / 2433")

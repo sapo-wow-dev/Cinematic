@@ -49,6 +49,7 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | Q34 | Do the class frames' numbers read as the game's in each Status Text style, fit left and right on the bars, and does the third bar's number read? | retail | YES: yours, target, focus, third bar, all four styles; pet and party not seen | q501f |
 | Q35 | On Forever: do the numbers read as the game's, and do they fit on the pet's and a party member's small bars? | forever | YES, all | q0e43 |
 | Q36 | Why was your own name blank on your class frame and on the focus frame with you in it? | forever | open: in a party and Edit Mode opened once; there solo on 12-29 (q7c8e) and on Retail (q501f); no setting hides it. Not the party (qa9c7: there solo and in one). Left: Edit Mode opened in the run (not in qa9c7), your class icon for a face (a face in qa9c7, but q7c8e had the icon and the name) | qa9c7, qcd65: not the party, not the class icon, not Edit Mode. Not the font's first use after a game start either (q6598, game 49 s old: five texts without the fix all drawn). Not found: seen in one run only (q0e43), blank for its whole 30 s on yours, target and focus, all size 10 and written as Class came on, while the size 9 party frame showed the same name. If it's seen again: read the name (NameRead) before any /reload |
+| Q37 | A creature's side on the name panel (the user, 2026-12-31: "could we do anything to indicate hostile vs neutral"): the whole panel in its color on all 13, inside its rails, HD and SD, the white name readable, gone when a player is next in the frame? | forever | YES, on your target: all 13 hostile and neutral in HD; friend, taken and SD on three. The focus frame, an enemy player, a living creature: offline YES | qa392 |
 
 ## Runs
 | Run | Date | What | Result | Not covered |
@@ -86,6 +87,13 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | 51 | 2026-12-30 | themestwo editname, forever (qcd65, the same warlock, in a party of two) | no verdicts in the step, errors +0, blocked +0, all 12 shots looked at: your name there with the class icon on, Edit Mode open and closed, Class off and on | Q36: the game hadn't been started anew |
 | 52 | 2026-12-30 | themestwo coldname, forever (qe22d, the same warlock) | setup not met: the game wasn't restarted (Wow.exe still from 08:15:01, session time 2253 s, `targets` run just before). All 6 shots looked at: names and all five controls there, with the fix on; errors +0 | Q36: the font had been used already. The step now stops by itself in a game open over 10 min |
 | 53 | 2026-12-30 | themestwo coldname, forever (q6598, the same warlock, Wow.exe started 08:53:22, run at 08:54:53) | the cause isn't the font: all five controls drawn from the first shot (about 1 s after they were written), names on yours, target and focus; errors +0, blocked +0, all 5 shots looked at | Q36: it didn't happen, so the fix (the name written afresh, font and all, at 0, 1 and 4 s) proved nothing either way: taken out again, the user's OK |
+| 54 | 2026-12-31 | themestwo sidepanels, forever (qb8d0, level 16 warlock, 3440x1440) | stopped at its first check, errors +0, blocked +0, no shots: EllesmereUI's unit frames were loaded and put the game's target frame away, so no class frame was up. The new pictures were found | Q37, all of it. The step now stops before it asks anything with that addon on |
+| 55 | 2026-12-31 | themestwo sidepanels, forever (qa392, level 16 warlock, 3440x1440) | 41 pass, 0 fail, errors +0, blocked +0, all 40 shots looked at: Q37. The creature was a dead boar the game called tapped: gray, as it should be; the other colors were set by the test | The focus frame, an enemy player, Retail |
+
+## Reevaluation before run 55
+- Broke: that the game's own target frame would be there. Run 54 came with EllesmereUI's unit frames on, and the step didn't look first.
+- Unknown: Q37, all of it: the panel inside each class's rails, HD and SD, the white name readable, the four colors, gone when you're next in the frame.
+- Covers: sidepanels, all of it, on your target. It can't cover: the focus frame (the same code), another player as an enemy (offline YES), Retail.
 
 ## Reevaluation before run 52
 - Broke: that the party, the class icon or Edit Mode blanked your name (runs 50, 51: it stayed through all three). Both ran in a game session where the font had been used.
