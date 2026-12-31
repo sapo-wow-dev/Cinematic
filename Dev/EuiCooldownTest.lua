@@ -468,17 +468,105 @@ steps[#steps + 1] = { key = "bars", title = "a verdict per bar", handsOff = true
 	if Wanted(r, "bars") then BarVerdicts(r) end
 end }
 
+-- /cine debug euicd rowsout rowsfight: the game's cooldown rows following EllesmereUI's
+-- while nothing is saved for them (Support/EllesmereUI.lua FollowItsRow, B346). For the
+-- run nothing is saved for either: a player who never touched them. rowsout: out of a
+-- fight, CineMode on, the bars hidden (the control). rowsfight: up in the fight. (The
+-- following can't be switched off in the fight to compare: a fight keeps the ticks it
+-- started with, q4027. Before the fix: Tools/offline/euicdfight.lua.)
+local Steps = ns.TestSteps
+local GAME_ROWS = { { "cooldowns", "EssentialCooldownViewer" }, { "cooldownsutility", "UtilityCooldownViewer" },
+	{ "cooldownsbuffs", "BuffIconCooldownViewer" } }
+local EUI_ROW = "addon:euiCooldowns"
+local ROW_LISTS = { "cineShow", "combatShow", "quietShow", "camShow", "enemyShow", "friendlyShow", "bgShow",
+	"worldShow", "cityShow", "groupShow", "instanceShow", "frameRules", "rowFollow", "rowHiddenAlpha" }
+
+local function Unsaved(r)
+	for _, list in ipairs(ROW_LISTS) do
+		local copy = {}
+		for key, value in pairs(ns.db[list] or {}) do copy[key] = value end
+		for _, row in ipairs(GAME_ROWS) do copy[row[1]] = nil end
+		copy.cooldownsbars, copy[EUI_ROW] = nil, nil
+		-- (An enemy targeted brings EllesmereUI's row up too: the fight alone is asked here.)
+		if list == "enemyShow" then copy[EUI_ROW] = false end
+		r:Set(list, copy)
+	end
+	local frames = {}
+	for key, value in pairs(ns.db.addonFrames or {}) do frames[key] = value end
+	frames.euiCooldowns = true
+	r:Set("addonFrames", frames)
+	r:Set("handleFrames", true)
+	r:Set("showInCooldowns", true)
+	r:Set("stayInCombat", true)
+end
+-- Our fade on each game viewer holding icons: { name = entry.alpha }, how many, and a line.
+-- (entry.alpha is ours, plain in a fight; the frame's own may read secret, logged.)
+local function Viewers()
+	local out, n, parts = {}, 0, {}
+	for _, row in ipairs(GAME_ROWS) do
+		local f = BarFacts(row[2], row[1])
+		parts[#parts + 1] = BarLine(f)
+		if f.made and f.entry and f.icons > 0 and row[1] ~= "cooldownsbuffs" then
+			out[row[2]], n = f.entry.alpha, n + 1
+		end
+	end
+	local eui = BarFacts("ECME_CDMBar_cooldowns", EUI_ROW)
+	parts[#parts + 1] = BarLine(eui)
+	return out, n, parts
+end
+local function LogViewers(r, label)
+	local out, n, parts = Viewers()
+	for _, line in ipairs(parts) do r:Log(label .. ": " .. line) end
+	return out, n
+end
+local function AllAt(r, label, want)
+	local out, n = LogViewers(r, label)
+	if n == 0 then r:Skip(label .. ": no icons in the game's Essential or Utility bar on this character") return false end
+	for name, alpha in pairs(out) do
+		local ok
+		if want == 1 then ok = alpha > 0.95 else ok = alpha < 0.05 end
+		r:Verdict(ok, ("%s: %s %s (our fade %.2f)"):format(label, name, want == 1 and "up" or "hidden", alpha))
+	end
+	return true
+end
+steps[#steps + 1] = { key = "rowsout", title = "the game's cooldown rows, out of a fight", handsOff = true,
+	proven = "q4027: hidden, all following EllesmereUI's row", gameOnly = "EllesmereUI's bars", run = function(r)
+	if not Wanted(r, "rows") then return end
+	if not Steps.Need(r, "outOfFight") then return r:Skip("in a fight") end
+	Unsaved(r)
+	if not Steps.Cine(r, true) then return end
+	for _, row in ipairs(GAME_ROWS) do
+		r:Verdict(ns.RowLeader(row[1]) == EUI_ROW, row[1] .. " follows EllesmereUI's row: " .. tostring(ns.RowLeader(row[1])))
+	end
+	AllAt(r, "out of a fight", 0)
+end }
+steps[#steps + 1] = { key = "rowsfight", title = "the game's cooldown rows, in a fight",
+	proven = "q4027: Essential and Utility up, icons on its bar (shot)",
+	gameOnly = "EllesmereUI's bars and a real fight", run = function(r)
+	if not Wanted(r, "rows") then return end
+	Unsaved(r)
+	if not Steps.Cine(r, true) then return end
+	if not Steps.Need(r, "fight") then return r:Skip("no fight") end
+	r:Sleep(2)
+	if not (InCombatLockdown() and ns.lastCinematic) then
+		return r:Skip("the fight or CineMode was over before the look")
+	end
+	if not AllAt(r, "in the fight", 1) then return end
+	r:Shot("fight, following", { behind = _G.ECME_CDMBar_cooldowns })
+end }
+
 ns.TestKit.Define({
 	name = "euicd",
 	key = "euiCdTest",
 	title = "EllesmereUI cooldowns",
 	about = "icons missing from EllesmereUI's cooldown bar (bars: whole bars hidden in or out of CineMode)",
 	needs = "EllesmereUI Cooldown Manager, a target dummy or an enemy to attack",
+	addons = { "EllesmereUI", "EllesmereUICooldownManager" },
 	cineMode = true, -- (icons: as you have it; bars: it switches it itself)
 	files = { "Support/EllesmereUI.lua", "Frames.lua" },
 	setup = function(r)
 		local words = r.arg or ""
-		mode = words:find("bars") and "bars" or words:find("%d") and "steps" or "icons"
+		mode = words:find("rows") and "rows" or words:find("bars") and "bars" or words:find("%d") and "steps" or "icons"
 		r:Keep("cine", ns.lastCinematic and true or false)
 		run = nil
 		local isLoaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded

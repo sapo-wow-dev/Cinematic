@@ -835,6 +835,57 @@ ns.AddFeatureYield("cooldownCenter", CooldownsTheirs)
 -- bar's mode set on the page still fades it.
 ns.AddFeatureYield("cooldownDefaults", CooldownsTheirs)
 
+-- Its icons stay children of the game's cooldown viewers (it only moves them onto
+-- its bars), so they show only while the game's rows do too. Those start with In
+-- combat off and its own row with it on: its bars never came up in fights (B346,
+-- 2026-12-31). So the game's rows follow its row, ticks, rule and Always, while
+-- they have nothing saved of their own; one that has keeps it, and the other
+-- three then follow Essential Cooldowns, as without it.
+-- Cost: ~50 table reads per settings change and frame scan, no garbage.
+do
+	local LEADER = "addon:euiCooldowns"
+	local ROWS = { "cooldowns", "cooldownsutility", "cooldownsbuffs", "cooldownsbars" }
+	local LISTS = { "cineShow", "combatShow", "quietShow", "camShow", "enemyShow", "friendlyShow", "bgShow",
+		"worldShow", "cityShow", "groupShow", "instanceShow" }
+	local function HasOwn(db, key)
+		if db.rowFollow and db.rowFollow[key] ~= nil then return true end
+		local rule = db.frameRules and db.frameRules[key]
+		if type(rule) == "string" and rule:find("%S") then return true end
+		for i = 1, #LISTS do
+			local list = db[LISTS[i]]
+			if type(list) == "table" and list[key] ~= nil then return true end
+		end
+		return false
+	end
+	-- Its row set to follow one of the game's, itself or through others: not back again.
+	local function FollowsOurs(db)
+		local at = db.rowFollow and db.rowFollow[LEADER]
+		for _ = 1, 10 do
+			if not at then return false end
+			if ns.FOLLOW_WHILE_UNSET[at] then return true end
+			at = db.rowFollow[at]
+		end
+		return true
+	end
+	local function FollowItsRow()
+		local db = ns.db
+		if not db then return end
+		local essentialOwn = FollowsOurs(db) or HasOwn(db, "cooldowns")
+		for i = 1, #ROWS do
+			local key = ROWS[i]
+			local follows = not essentialOwn and not HasOwn(db, key)
+			ns.FOLLOW_DEFAULTS[key] = follows and LEADER or nil
+		end
+	end
+	ns.WhenAddonLoads("EllesmereUICooldownManager", function()
+		ns.ADDON_LEADERS[LEADER] = "euiCooldowns"
+		for _, key in ipairs(ROWS) do ns.FOLLOW_WHILE_UNSET[key] = true end
+		FollowItsRow()
+		ns.Listen("SETTINGS_CHANGED", FollowItsRow)
+		ns.AddScanner(FollowItsRow)
+	end)
+end
+
 -- Its resource bars ("Main Resources" on WoW Forever) stand in for the
 -- personal bars, so they follow those rows on the Interface page's Personal Resources icon, as its unit
 -- frames do theirs: its health bar the personal health bar, its power bar

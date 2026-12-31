@@ -105,7 +105,10 @@ local function EveryRow(bars, value)
 	local list = {}
 	for _, item in ipairs(ns.COMBAT_SHOW) do
 		-- (Not one that follows another to start with: that row's value is its.)
-		if IsBarRow(item) == bars and not ns.FOLLOW_DEFAULTS[item.key] then list[item.key] = value end
+		-- (Following only while unset, the Cooldown Manager's with EllesmereUI's: written as ever.)
+		if IsBarRow(item) == bars and (not ns.FOLLOW_DEFAULTS[item.key] or ns.FOLLOW_WHILE_UNSET[item.key]) then
+			list[item.key] = value
+		end
 	end
 	return list
 end

@@ -4549,6 +4549,19 @@ ns.ROW_FALLBACK = ROW_FALLBACK
 -- its own; elsewhere, ns.StartTotemTimers). Nothing's saved for it; false in
 -- db.rowFollow: its own settings.
 ns.FOLLOW_DEFAULTS = { totemtimers = "player" }
+-- Rows in FOLLOW_DEFAULTS only while they have nothing saved of their own (key -> true): a
+-- profile still writes their values (ProfileModules.lua). Set by Support/EllesmereUI.lua.
+ns.FOLLOW_WHILE_UNSET = {}
+-- The turns for a fallback to leader (ns.FOLLOW_TURNS). One following only while unset is
+-- asked for itself: a row with some ticks of its own (Utility) had the rest from it as
+-- they were, and mustn't get EllesmereUI's through it.
+function ns.FallbackTurns(leader, turns)
+	if ns.FOLLOW_WHILE_UNSET[leader] and ns.FOLLOW_DEFAULTS[leader] then return ns.FOLLOW_TURNS end
+	return (turns or 0) + 1
+end
+-- Other addons' rows that a row of ours follows ("addon:<key>" -> <key>): their Always is
+-- kept in db.addonFrames, not cineShow (ns.IsCineShowOn).
+ns.ADDON_LEADERS = {}
 -- The row it follows, or nil: the one way to read db.rowFollow.
 function ns.RowLeader(key)
 	local follow = ns.db.rowFollow
@@ -5580,7 +5593,7 @@ function ns.IsCombatShowOn(key, turns)
 	local on = ns.db.combatShow[key]
 	if on == nil then
 		if ROW_FALLBACK[key] then
-			return ns.IsCombatShowOn(ROW_FALLBACK[key], (turns or 0) + 1)
+			return ns.IsCombatShowOn(ROW_FALLBACK[key], ns.FallbackTurns(ROW_FALLBACK[key], turns))
 		end
 		if IsExtraKey(key) then
 			return false
@@ -5612,7 +5625,7 @@ local function IsListOn(list, key, defaults, turns)
 		-- (A default of its own wins over the row it follows: NPCs chatting nearby's Cities.)
 		local more = ns.LIST_DEFAULTS[list]
 		if ROW_FALLBACK[key] and not (more and more[key] ~= nil) then
-			return IsListOn(list, ROW_FALLBACK[key], defaults, (turns or 0) + 1)
+			return IsListOn(list, ROW_FALLBACK[key], defaults, ns.FallbackTurns(ROW_FALLBACK[key], turns))
 		end
 		if IsExtraKey(key) then
 			return false
@@ -5640,6 +5653,7 @@ function ns.IsCineShowOn(key, turns)
 		return ns.db[setting] or false
 	end
 	local on = ns.db.cineShow[key]
+	if on == nil and ns.ADDON_LEADERS[key] then return not ns.IsAddonFramesOn(ns.ADDON_LEADERS[key]) end
 	-- (A default of its own wins over the row it follows: the focus's target of target.)
 	if on == nil and CINE_SHOW_DEFAULT[key] then
 		return true
@@ -5649,7 +5663,7 @@ function ns.IsCineShowOn(key, turns)
 		return true
 	end
 	if on == nil and ROW_FALLBACK[key] then
-		return ns.IsCineShowOn(ROW_FALLBACK[key], (turns or 0) + 1)
+		return ns.IsCineShowOn(ROW_FALLBACK[key], ns.FallbackTurns(ROW_FALLBACK[key], turns))
 	end
 	if on == nil then
 		return CINE_SHOW_DEFAULT[key] or false
