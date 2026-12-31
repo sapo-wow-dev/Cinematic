@@ -6,7 +6,7 @@
 -- ring laid along a square, in place of our Minimap page's plain border; a border color picked there is kept.
 -- What moves out of the art's way: the zone's row (a little lower, its two buttons further out), the coordinates (into the map),
 -- on a square map the mail and the addons' count.
--- Cost: 7 textures made once. No events but a fight's end, no OnUpdate: hooks on what the game or CineMode sets now and then.
+-- Cost: 7 textures made once. No events but a fight's end, no OnUpdate: hooks on what the game, CineMode or our pages set now and then.
 local ADDON_NAME, ns = ...
 ns.Module("style", function()
 
@@ -133,7 +133,6 @@ local function Ring(look)
 	if look and not ring then
 		ring = _G.MinimapBackdrop:CreateTexture(nil, "OVERLAY", nil, 2)
 		parts.ring = ring
-		Hook(_G.MinimapCluster, "UpdateMinimapConfig", Soon)
 	end
 	if not ring then return end
 	ring.on = look ~= nil
@@ -179,7 +178,6 @@ local function Zone(look)
 		panel:SetPoint("CENTER")
 		parts.zone = panel
 		if ns.DetachWhileFading then ns.DetachWhileFading(panel, "minimapheader") end
-		Hook(cluster, "SetHeaderUnderneath", Soon)
 	end
 	if not panel then return end
 	panel.on = look ~= nil
@@ -242,7 +240,6 @@ local function Cast(look)
 			frame.ground:SetColorTexture(0, 0, 0, 0.5)
 			frame.ground:SetAllPoints(bar.Background)
 		end
-		Hook(bar, "SetLook", Soon)
 	end
 	if not frame then return end
 	local was = frame.on
@@ -322,7 +319,6 @@ local function Ends(look)
 		parts.ends = ends
 		if ns.DetachWhileFading then ns.DetachWhileFading(ends, "barart", ns.BarArtApart) end
 		hooksecurefunc(host.EndCaps, "SetAlpha", function(_, alpha) if ends.on then ends:SetAlpha(alpha) end end)
-		Hook(host, "EditModeSetScale", Soon)
 		Hook(host, "ApplySystemAnchor", RowSoon)
 		for _, name in ipairs(BARS) do -- (a bar shown, hidden, moved, resized, or back from CineMode)
 			local bar = _G[name]
@@ -397,14 +393,34 @@ function Soon() -- (the game laid a part out again: after it's done, once)
 	end)
 end
 
+-- What can free a part, or take it: heard from the first look on, whether the part could be worn then or not (a map that turned at login never
+-- got its ring back). Each frame's once.
+local heard = {}
+local function Hear(frame, ...)
+	if not frame or heard[frame] then return end
+	heard[frame] = true
+	for i = 1, select("#", ...) do Hook(frame, (select(i, ...)), Soon) end
+end
+-- (Our cast bar page: dressed again only if it took the bar or gave it back, not at each step of a slider.)
+local function CastAgain()
+	if not want or picked and not picked.cast then return end
+	local on = parts.cast ~= nil and parts.cast.on
+	if (CastTaken() == nil) ~= on then Soon() end
+end
 local follows = false
 -- (only: the Class set's parts, { minimap =, cast =, bar = }; nil, all.)
 function Kit.Wear(on, key, only)
 	on = on and (not only or only.minimap or only.cast or only.bar) and true or false
 	picked = only
-	if on and not follows and ns.RefreshMinimapStyle then -- (our Minimap page: the map made square, round again)
+	if on and not follows then
 		follows = true
-		hooksecurefunc(ns, "RefreshMinimapStyle", Soon)
+		if ns.RefreshMinimapStyle then hooksecurefunc(ns, "RefreshMinimapStyle", Soon) end -- (our Minimap page: the map made square, round again)
+		if ns.RefreshPlateCastStyle then hooksecurefunc(ns, "RefreshPlateCastStyle", CastAgain) end
+	end
+	if on then
+		Hear(_G.MinimapCluster, "UpdateMinimapConfig", "SetHeaderUnderneath")
+		Hear(_G.PlayerCastingBarFrame, "SetLook")
+		Hear(_G.MainActionBar, "EditModeSetScale", "UpdateSystemSettingOrientation")
 	end
 	local look = on and LOOKS[key] or nil
 	if look == want and not look then return end

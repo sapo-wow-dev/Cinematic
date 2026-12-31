@@ -1474,7 +1474,7 @@ do
 	main.EndCaps.LeftEndCap, main.EndCaps.RightEndCap = Real("Frame"), Real("Frame", { "LEFT", main, "RIGHT", -30, 5 })
 	main.EndCaps.LeftEndCap.Texture, main.EndCaps.RightEndCap.Texture = Real("Texture"), Real("Texture")
 	main.ActionBarPageNumber = Real("Frame", { "BOTTOMRIGHT", main, "BOTTOMLEFT", -4, 9 })
-	main.EditModeSetScale = function() end
+	main.EditModeSetScale, main.UpdateSystemSettingOrientation = function() end, function() end
 	main.GetFrameLevel = function() return 1 end
 	holder.GetParent = function() return main end
 	Global("MainActionBar", main)
@@ -1514,6 +1514,42 @@ do
 	Check(select(2, Kit.State()).ring == nil and Places() == home, "picked in a fight: waits for its end")
 	InCombatLockdown = InFight
 	Wear("glade")
+	-- A part the class can't wear as it goes on, or later: it follows as that changes, by the game's own calls alone
+	-- (card 2026-12-31-class-kit-listens). Blocked first: nothing was worn, or heard, before.
+	local own = false
+	ns.CastLookChanges = function() return own end
+	local BLOCK = {
+		map = { "ring", function(on) turns = on end, function() cluster.UpdateMinimapConfig() end },
+		cast = { "cast", function(on) bar.attachedToPlayerFrame = on end, function() bar:SetLook("CLASSIC") end },
+		page = { "cast", function(on) own = on end, function() ns.RefreshPlateCastStyle() end },
+		bar1 = { "ends", function(on) main.isHorizontal = not on end, function() main:UpdateSystemSettingOrientation() end },
+	}
+	States({
+		name = "class-kit-listens",
+		dims = { { "starts", { "blocked", "free" } }, { "by", { "map", "cast", "page", "bar1" } }, { "then", { "blocked", "free" } } },
+		cell = function(c)
+			local part, Set_, Tell = unpack(BLOCK[c.by])
+			-- (The other parts too, so no other cell has one worn first; the cast bar by one way at a time.)
+			for by, each in pairs(BLOCK) do each[2](c.starts == "blocked" and (by == c.by or each[1] ~= part)) end
+			Wear("mage")
+			Set_(c["then"] == "blocked")
+			Tell()
+			Later()
+			local _, had = Kit.State()
+			local out = had[part] and had[part].on and "ours" or "the game's"
+			for _, each in pairs(BLOCK) do each[2](false) end
+			Wear("glade")
+			return out
+		end,
+		pins = { { "then=blocked", "the game's" }, { "then=free", "ours" } },
+	})
+	Check(Places() == home, "None after it: everything in its place")
+	Wear("mage")
+	local waits = #soon
+	ns.RefreshPlateCastStyle()
+	Check(#soon == waits, "a change on the cast bar page with the same answer: nothing dressed again")
+	Wear("glade")
+	ns.CastLookChanges = function() return false end
 	local first, ended
 	for key, look in pairs(Kit.LOOKS) do
 		Wear(key)
