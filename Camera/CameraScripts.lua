@@ -2529,6 +2529,7 @@ function STEP.zoom(step)
 	if step.of == "yours" and run.rides and ns.IndoorCamIn and ns.IndoorCamIn() then
 		yards = math.min(yards, tonumber(ns.db.indoorZoomOut) or 1)
 	end
+	run.lastZoom, run.lastYards = step, yards -- (ns.CameraScriptHome)
 	ZoomStep(step, ZoomGoal(step, yards, run.startZoom), secs)
 end
 -- (Its middle: where the camera was as this sway first ran in the scene,
@@ -3021,14 +3022,20 @@ function zoomer.TakeStart()
 end
 -- The distance the script playing goes back to (nil: none playing), or that changed: you went indoors or out
 -- (IndoorCam.lua). The RP walk and auto-run cameras play on as you go through the door, so they zoom there now. The
--- flight camera too, taking off from an indoor flight master: it plays till you land (Stormwind, 2026-12-29).
+-- flight camera too, taking off from an indoor flight master: it plays till you land (Stormwind, 2026-12-29). A flight
+-- script that has zoomed by then keeps its zoom: to a distance of its own, left alone; from yours, counted from the new one.
 function ns.CameraScriptHome(to, secs)
 	if to and zoomer.left then zoomer.left.home = to end
 	if not run then return nil end
 	if to then
 		run.startZoom = to
 		if secs and (run.rides or run.trigger == "Flight") and run.phase == "steps" and not run.pausedUntil then
-			ZoomTo(to, secs)
+			local zoomed = run.trigger == "Flight" and run.lastZoom
+			if not zoomed then
+				ZoomTo(to, secs)
+			elseif zoomed.of == "yours" then
+				ZoomTo(ZoomGoal(zoomed, run.lastYards, to), secs)
+			end
 		end
 	end
 	return run.startZoom
