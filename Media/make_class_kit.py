@@ -472,12 +472,12 @@ CORNER = dict(warrior={325: 315, 215: 225})
 # ring begins and ends as painted; its ornaments (degrees from the top, clockwise: middle, half as wide): they get smaller by as much both ways, so a
 # round one stays round, and the plain stone between them is drawn out. The new ring begins at INNER, over the map's edge.
 THIN = dict(shaman=(14, 94.3, 119.5, [(180, 12.5), (90, 10), (318, 10.5), (228, 10), (38, 7), (206, 5)]),
+            hunter=(14, 96.2, 117, [(180, 9), (35, 12.5), (140, 15.5), (250.5, 13), (304.5, 28.5)]),      # (its knob, three straps, the fang)
             paladin=(14, 96.2, 117.5, [(45.5, 19), (135, 19), (180, 7.5), (225.5, 19), (314.7, 19)]),
             demonhunter=(14, 97.4, 116.7, [(180, 11), (46.5, 17.5), (229, 18.5), (315, 42)]),      # (its gem, two straps, the horn)
             mage=(14, 97.3, 117.2, [(180, 21), (45, 9.5), (134.5, 9.5), (225.5, 9.5), (314.5, 9.5)]),      # (its crystal, four straps)
             evoker=(14, 96.4, 117.1, [(180, 8.5), (94.5, 26), (265.5, 26)]),      # (its gem, two bands of scales)
             warrior=(14, 96.8, 117.5, [(180, 8), (90, 8), (214.5, 8), (325, 8)] + [(at, 3) for at in (0, 28.5, 59, 121, 151, 239.5, 270, 300)]),      # (its knob, blocks, studs)
-            hunter=(14, 96.2, 117, [(180, 9), (35, 12.5), (140, 15.5), (250.5, 13), (304.5, 28.5)]),      # (its knob, three straps, the fang)
             druid=(14, 96.4, 116.8, [(180, 8.5), (45, 10.5), (224.5, 10.5), (125, 24), (261.5, 16), (341.5, 17.5)]))     # (its gem, ropes, vines)
 # (The Death Knight's gem, the middle of its ice, its rivets and its plates' joints.)
 THIN['deathknight'] = (14, 96.3, 119.2, [(180, 7.5), (133.5, 8), (313.5, 8)] + [(at, 3) for at in (16, 31, 60, 75, 105, 119.5, 149, 164, 196, 211, 240, 255, 284.5, 299.5, 329, 344)]

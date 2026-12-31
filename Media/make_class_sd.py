@@ -129,12 +129,12 @@ SETS = dict(
 # A line for each class: its sheets (8 by 4 pictures); what is laid over the art, ending softly in it (its edge isn't made hard); what is light added
 # over the art (only coarser). By name, or how the name begins.
 SHEETS = dict(
-    Monk=('FeathersLeft', 'FeathersRight'),
     Warrior=('FireLeft', 'FireRight'),
     DeathKnight=('FrostLeft', 'FrostRight'),
     DemonHunter=('FireLeft', 'FireRight', 'GlintLow', 'GlintLeft', 'GlintRight'),
     Shaman=('RockLeft', 'RockRight', 'LavaLeft', 'LavaRight'),
     Druid=('Leaf',),
+    Monk=('FeathersLeft', 'FeathersRight'),
     Paladin=('GlintLeft', 'GlintRight', 'Shimmer'),
     Warlock=('Blink', 'EyeFireLeft', 'EyeFireRight', 'FlareLeft', 'FlareRight', 'CrackFireLeft', 'CrackFireRight'),
     Rogue=('Poison',),
@@ -149,13 +149,13 @@ SOFT = dict(
     Rogue=('Poison',),
 )
 GLOWS = dict(
-    Monk=('Mist',),
-    Priest=('Glow', 'Mote'),
     Mage=('Rune', 'Glow', 'Spark'),      # (the runes' slices fade into each other: made harder, their seams show)
     Hunter=('Eyes',),
     Evoker=('Gem', 'Ember', 'Mouth'),
     Shaman=('Gem', 'Bolt'),
     Druid=('Gem', 'Moon'),
+    Monk=('Mist',),
+    Priest=('Glow', 'Mote'),
     Paladin=('Halo',),
     Warlock=('Glow', 'CrackLight', 'Iris'),
 )
