@@ -29,7 +29,7 @@ AdvancedAdvaAdvan FramesFraFram > Loaded: cut: AlwaysAlw
 AdvancedAdvaAdvan FramesFraFram > Loaded: cut: EnemyEn targetedtarg
 AdvancedAdvaAdvan FramesFraFram > Loaded: cut: In combatcom
 AdvancedAdvaAdvan FramesFraFram > Loaded: over: AlwaysAlw / CombatCom
-AdvancedAdvaAdvan FramesFraFram > Not running: cut: 450 more
+AdvancedAdvaAdvan FramesFraFram > Not running: cut: 460 more
 AdvancedAdvaAdvan FramesFraFram > Not running: cut: AlwaysAlw
 AdvancedAdvaAdvan FramesFraFram > Not running: cut: Controller Forever missing buffs
 AdvancedAdvaAdvan FramesFraFram > Not running: cut: EnemyEn targetedtarg
@@ -48,15 +48,15 @@ BuffsBu & DebuffsDeb > All on > BuffBu runningrun outou: cut: In combatcom  ·  
 BuffsBu & DebuffsDeb > All on > BuffsBuBufBuff andananand debuffsdebdebudebuff: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > All on > NewNe buffbu: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > All on > NewNe debuffdeb: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > Buff running out, a group opened: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > Buff running out, adding one: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > Buff running out, one opened: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > Buff running out: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > BuffBu runningrun outou: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > BuffsBuBufBuff andananand debuffsdebdebudebuff: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > NewNe buffbu: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > NewNe debuffdeb: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb: cut: In combatcom  ·  EnemyEnEne targetedtar
-BuffsBu & DebuffsDeb > Buff running out, adding one: cut: In combatcom  ·  EnemyEnEne targetedtar
-BuffsBu & DebuffsDeb > Buff running out: cut: In combatcom  ·  EnemyEnEne targetedtar
-BuffsBu & DebuffsDeb > Buff running out, one opened: cut: In combatcom  ·  EnemyEnEne targetedtar
-BuffsBu & DebuffsDeb > Buff running out, a group opened: cut: In combatcom  ·  EnemyEnEne targetedtar
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: AutoAuAut-runruru CamCaCa (+416)
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: ChatCh CamCa (+730)
 CameraCam SettingsSett > AFKAFAF CamCaCa: past: DeathDe CamCa (+522)
@@ -733,7 +733,6 @@ MouseoverMous: cut: PersonalPersPerso resourceresoresou bars
 MouseoverMous: cut: PersonalPersPersoPersona healthheahealhe
 MouseoverMous: cut: RaidRaRai FrameFrFra ManagerManMana
 MouseoverMous: cut: RaidRaRaiRaid FrameFrFraFram ManagerManM
-NamesNa: cut: OneOn sizesi
 PartyPa & RaidRa > All on > GroupGr changescha: cut: ClassicCla  ·  In combatcom  ·  Instan
 PartyPa & RaidRa > All on > GroupGr changescha: cut: In combatcom  ·  InstancesInstInstan  
 PartyPa & RaidRa > All on > PartyPaParPart framesfraframframes: cut: ClassicCla  ·  In combatcom  ·  Instan

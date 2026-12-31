@@ -154,7 +154,6 @@ Interruptores das placas: cut: Open world
 Interruptores das placas: cut: Outside CineMode
 Melhoria gráfica > All on > Câmera e placas de identificação: cut: Distância das placas de identificação
 Melhoria gráfica > Câmera e placas de identificação: cut: Distância das placas de identificação
-Nomes: cut: Um só tamanho
 Quadros avançados > Not running: cut: A barra de progresso de voo dele (Show f
 Quadros avançados > Not running: cut: Controller Forever missing buffs
 Quadros avançados > Not running: cut: Forever Enhanced Cooldown Manager (2)

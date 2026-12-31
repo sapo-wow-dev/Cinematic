@@ -157,7 +157,6 @@ Interruttori barre: cut: Enemy + neutral NPCs
 Interruttori barre: cut: Friendly pets, totems
 Interruttori barre: cut: Open world
 Interruttori barre: cut: Outside CineMode
-Nomi: cut: Una sola dimensione
 Ora del giorno: cut: Clicca la barra per vedere l'anteprima d
 Ora del giorno: cut: Ora del giorno  Giorno (12:00)
 Ora del giorno: cut: Tinta colorata  Calda / ora dorata
@@ -205,11 +204,9 @@ Passaggio del mouse > Riquadri d'incursione: cut: Gestore dei riquadri d'incursi
 Passaggio del mouse > Riquadri del gruppo: cut: Gestore dei riquadri d'incursione  ·  n
 Passaggio del mouse > Tempi di recupero: cut: Gestore dei riquadri d'incursione  ·  n
 Passaggio del mouse: cut: Gestore dei riquadri d'incursione  ·  n
-Range Vision > Home, More: cut: Evidenziazione di te stesso
-Range Vision: cut: Evidenziazione di te stesso
 Registro attivatori: cut: Ancora nulla. Fai qualcosa che uno dei t
 Riquadri avanzati > Loaded: cut: Nemico mirato
-Riquadri avanzati > Not running: cut: 220 more
+Riquadri avanzati > Not running: cut: 225 more
 Riquadri avanzati > Not running: cut: Controller Forever missing buffs
 Riquadri avanzati > Not running: cut: I suoi avvisi dei proc attorno al centro
 Riquadri avanzati > Not running: cut: La sua barra di avanzamento del volo (Sh

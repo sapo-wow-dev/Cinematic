@@ -131,14 +131,13 @@ Interruptores de placas: cut: Friendly pets, totems
 Interruptores de placas: cut: Open world
 Interruptores de placas: cut: Outside CineMode
 Marcos avanzados > Loaded: cut: Enemigo fijado
-Marcos avanzados > Not running: cut: 220 more
+Marcos avanzados > Not running: cut: 225 more
 Marcos avanzados > Not running: cut: Controller Forever missing buffs
 Marcos avanzados > Not running: cut: Enemigo fijado
 Marcos avanzados > Not running: cut: On the personal resource display
 Marcos avanzados > Not running: cut: Su barra de progreso de vuelo (Show flig
 Marcos avanzados > Not running: cut: Su indicación de botón sobre lo que pu
 Marcos avanzados > Not running: cut: Sus alertas de procs alrededor del centr
-Nombres: cut: Un solo tamaño
 Opciones del juego: cut: 35 more
 Opciones del juego: cut: CineMode atenúa las placas
 Opciones del juego: cut: CineMode atenúa las placas, CineMode en
