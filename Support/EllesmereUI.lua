@@ -879,7 +879,7 @@ do
 	end
 	ns.WhenAddonLoads("EllesmereUICooldownManager", function()
 		ns.ADDON_LEADERS[LEADER] = "euiCooldowns"
-		for _, key in ipairs(ROWS) do ns.FOLLOW_WHILE_UNSET[key] = true end
+		for _, key in ipairs(ROWS) do ns.FOLLOW_WHILE_UNSET[key] = LEADER end
 		FollowItsRow()
 		ns.Listen("SETTINGS_CHANGED", FollowItsRow)
 		ns.AddScanner(FollowItsRow)

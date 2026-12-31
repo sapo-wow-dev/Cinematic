@@ -1935,6 +1935,8 @@ local function ShowRow(key)
 	local choices = {}
 	for _, row in ipairs(ns.COMBAT_SHOW) do
 		if row.key == key then label = row.label end
+		-- (The row of another addon it follows till set: EllesmereUI's.)
+		if row.key == ns.FOLLOW_WHILE_UNSET[key] then choices[#choices + 1] = { row.key, row.label } end
 		for _, tab in ipairs(BARS) do if ROW_KEY[tab] == row.key then choices[#choices + 1] = { row.key, row.label } end end
 	end
 	show = { key = key, label = label or key, parts = parts, SetAlways = SetAlways }
@@ -2031,6 +2033,13 @@ do -- (P's, not locals of the file: it has near all the 200 Lua allows)
 	-- A bar with its own shows when the rest do.
 	local function Join(key)
 		local db, lead = DB(), Lead()
+		-- (The lead follows a row while nothing is saved for it, EllesmereUI's: so does this one with nothing saved. B348.)
+		if ns.FOLLOW_WHILE_UNSET[lead] and ns.RowLeader(lead) and (db.rowFollow or {})[lead] == nil then
+			for _, name in ipairs(ALL_SHOW) do
+				if type(db[name]) == "table" then db[name][key] = Copy(db[name][lead]) end
+			end
+			return
+		end
 		for _, name in ipairs({ "rowFollow", "frameRules", "rowHiddenAlpha" }) do
 			if type(db[name]) == "table" then db[name][key] = db[name][lead] end
 		end

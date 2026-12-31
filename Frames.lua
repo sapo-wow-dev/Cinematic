@@ -4549,7 +4549,7 @@ ns.ROW_FALLBACK = ROW_FALLBACK
 -- its own; elsewhere, ns.StartTotemTimers). Nothing's saved for it; false in
 -- db.rowFollow: its own settings.
 ns.FOLLOW_DEFAULTS = { totemtimers = "player" }
--- Rows in FOLLOW_DEFAULTS only while they have nothing saved of their own (key -> true): a
+-- Rows in FOLLOW_DEFAULTS only while they have nothing saved of their own (key -> the row): a
 -- profile still writes their values (ProfileModules.lua). Set by Support/EllesmereUI.lua.
 ns.FOLLOW_WHILE_UNSET = {}
 -- The turns for a fallback to leader (ns.FOLLOW_TURNS). One following only while unset is
@@ -4571,12 +4571,24 @@ function ns.RowLeader(key)
 end
 -- Sets it (nil: none). A row that followed one to start with takes that row's
 -- rule and opacity along the first time, as it takes its ticks (ROW_FALLBACK).
+-- One that follows only while unset has no such fallback: the ticks are written,
+-- and false kept however often None is picked, or it followed again (B349).
 function ns.SetRowLeader(key, leader)
-	local db, start = ns.db, ns.FOLLOW_DEFAULTS[key]
-	if leader == nil and start then
-		if db.rowFollow[key] == nil then
-			local from = ns.FollowKey(key)
+	local db, start, unset = ns.db, ns.FOLLOW_DEFAULTS[key], ns.FOLLOW_WHILE_UNSET[key]
+	local was = db.rowFollow[key]
+	if leader == nil and (start or (unset and was ~= nil)) then
+		-- (Or it followed another since, with nothing of its own to go back to.)
+		local blank = unset and was and db.cineShow[key] == nil and db.combatShow[key] == nil
+		local from = blank and ns.FollowKey(unset) or ns.FollowKey(key)
+		if (was == nil or blank) and from ~= key then
 			for _, list in ipairs({ "frameRules", "rowHiddenAlpha" }) do
+				if db[list][key] == nil then db[list][key] = db[list][from] end
+			end
+			for _, column in ipairs(unset and ns.FRAME_COLUMNS or {}) do
+				local list = db[column[3]]
+				if list[key] == nil then list[key] = column[2](from) and true or false end
+			end
+			for _, list in ipairs(unset and { "quietShow", "camShow" } or {}) do
 				if db[list][key] == nil then db[list][key] = db[list][from] end
 			end
 		end
