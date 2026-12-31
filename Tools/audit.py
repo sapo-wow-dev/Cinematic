@@ -158,8 +158,32 @@ def cleanup():
     _trees.clear()
 
 
+def with_pictures(code, test):
+    """The working tree's Textures in code's folder, for a test that opens them
+    (75 MB: hard links, and only then). Both sides get the same ones."""
+    into = os.path.join(code, "Textures")
+    if os.path.abspath(code) == os.path.abspath(ROOT) or os.path.isdir(into) or not os.path.exists(test):
+        return
+    with open(test, encoding="utf-8", errors="replace") as f:
+        if 'open("Textures/' not in f.read():
+            return
+
+    def link(src, dst):
+        try:
+            os.link(src, dst)
+        except OSError: # (another drive)
+            shutil.copyfile(src, dst)
+
+    with _trees_lock:
+        if not os.path.isdir(into):
+            half = into + ".half" # (named as whole only once it is: another thread looks)
+            shutil.copytree(os.path.join(ROOT, "Textures"), half, copy_function=link)
+            os.rename(half, into)
+
+
 def with_harness(code, test, harness_from):
     """code, with the harness and the test from harness_from (both sides alike)."""
+    with_pictures(code, os.path.join(harness_from, test))
     if os.path.abspath(code) == os.path.abspath(harness_from):
         return code
     for rel in list(HARNESS) + [test]:
@@ -945,6 +969,7 @@ def cmd_oldtests(base_ref, new, tests):
             # (All written before the first run: none changes while one reads it.)
             with open(os.path.join(folder, parts[0]), "w", encoding="utf-8", newline="") as f:
                 f.write(old.stdout)
+            with_pictures(folder, os.path.join(folder, parts[0]))
             runs += [(parts[0], client) for client in (parts[1:] and [parts[1:]] or clients)]
         outputs = side_by_side(lambda r: run_lua(folder, r[0], r[1])[1], runs)
         for (name, client), out in zip(runs, outputs):
