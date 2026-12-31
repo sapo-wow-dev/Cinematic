@@ -720,11 +720,17 @@ local function BuffRows()
 	local list, seen = {}, {}
 	for _, from in ipairs({ "buffEndingNever", "buffEndingAlways" }) do
 		for _, item in ipairs(Listed(from)) do
-			-- (There twice, by hand or from a shared code: one row. On both, Never counts.)
-			if not seen[item.key] then list[#list + 1] = BuffRow(from, item) end
-			seen[item.key] = true
+			-- (There twice, by hand or from a shared code: one row, whose switch takes them all. On both, Never counts.)
+			local first = seen[item.key]
+			if first then
+				for entry in pairs(item.entries) do first.entries[entry] = true end
+			else
+				seen[item.key], item.from = item, from
+				list[#list + 1] = item
+			end
 		end
 	end
+	for i, item in ipairs(list) do list[i] = BuffRow(item.from, item) end
 	table.sort(list, function(a, b)
 		local handA, handB = ns.IsBuffHand(a.key), ns.IsBuffHand(b.key)
 		if handA ~= handB then return handA end
