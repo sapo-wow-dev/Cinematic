@@ -682,7 +682,8 @@ local function Times(entry, now)
 	local group = groupOf[entry.name]
 	if cant[group or entry.name] then return end
 	local always = group or Listed("buffEndingAlways", entry.spell, entry.name)
-	if not (always or LongEnough(entry.lasts)) or neverToo[entry.name] or Listed("buffEndingNever", entry.spell, entry.name) then return end
+	-- (In two groups, one of them switched off: the one that's on counts.)
+	if not always and (neverToo[entry.name] or not LongEnough(entry.lasts)) or Listed("buffEndingNever", entry.spell, entry.name) then return end
 	if not (always or entry.enchant or CastableOne(entry.name)) then return end
 	local most, own = tonumber(ns.db.buffEndingSeconds) or 120, always and OwnOf(group or entry.name)
 	return ends - (own and own.under or always and math.min(most, entry.lasts / 2) or most), ends

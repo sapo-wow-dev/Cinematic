@@ -645,14 +645,11 @@ local function TakeOut(key, keep)
 		end
 	end
 	if not keep and OwnOf(key) then SaveOwn(key) end
+	local groups = {} -- (found first: each SaveAny makes the table anew)
 	for lead, own in pairs(type(DB().buffEndingOwn) == "table" and DB().buffEndingOwn or {}) do
-		for _, each in ipairs(own.any or {}) do
-			if each:lower() == key then
-				SaveAny(lead, nil, each)
-				return -- (the table is a new one now, and it's in one place)
-			end
-		end
+		for _, each in ipairs(own.any or {}) do if each:lower() == key then groups[lead] = each end end
 	end
+	for lead, each in pairs(groups) do SaveAny(lead, nil, each) end
 end
 -- What was typed or clicked: its key, its name, and its spell ID if it was one.
 local function Named(text)
@@ -745,13 +742,17 @@ local function AddBuff(text)
 	SaveListed("buffEndingAlways", ns.IsBuffHand(words) and words or (text:gsub(",", " ")))
 	if not OwnOf(name) then
 		-- (A weapon is there to be missed; an armor or a shield comes with the others you could have instead.)
-		local others = {}
-		for _, other in ipairs(ns.BuffEndingChoices(name) or {}) do
-			local free = true
-			for _, list in ipairs({ "buffEndingAlways", "buffEndingNever" }) do
-				for _, item in ipairs(Listed(list)) do if item.key == other:lower() then free = false end end
+		-- (Not one with a row, or in another row's group.)
+		local others, taken = {}, {}
+		for _, list in ipairs({ "buffEndingAlways", "buffEndingNever" }) do
+			for _, item in ipairs(Listed(list)) do
+				taken[item.key] = true
+				local own = OwnOf(item.key)
+				for _, each in ipairs(own and own.any or {}) do taken[each:lower()] = true end
 			end
-			if free then others[#others + 1] = other end
+		end
+		for _, other in ipairs(ns.BuffEndingChoices(name) or {}) do
+			if not taken[other:lower()] then others[#others + 1] = other end
 		end
 		-- (One you can cast is only for characters who can, to start.)
 		if words == name and ns.IsBuffHand(name) then SaveOwn(name, function(own) own.missing = true end)

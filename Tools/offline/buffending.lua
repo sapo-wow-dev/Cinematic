@@ -1039,6 +1039,37 @@ do
 	Cancel(theirs)
 	Cancel(mark)
 	Set("buffEndingOwn", {})
+	-- In two groups, one of them switched off, or with a row of its own: on wins over a group that's off, its own Never over all.
+	-- (Card 2026-12-31-buff-two-groups.)
+	local matrix = dofile("Tools/offline/matrix.lua").Run({
+		name = "buff-two-groups", fixed = { client = client },
+		dims = { { "groupA", { "none", "on", "off" } }, { "groupB", { "none", "on", "off" } }, { "own", { "none", "on", "off" } },
+			{ "lasts", { "long", "short" } } },
+		cell = function(c)
+			local lists = { on = {}, off = {} }
+			local function Put(where, name) if lists[where] then table.insert(lists[where], name) end end
+			Put(c.groupA, "Frost") Put(c.groupB, "Ice") Put(c.own, "Molten")
+			db.buffEndingOwn = { frost = { any = { "Molten" } }, ice = { any = { "Molten" } } }
+			db.buffEndingAlways, db.buffEndingNever = table.concat(lists.on, ", "), table.concat(lists.off, ", ")
+			ns.BumpSettings()
+			local one = Gain("Molten", c.lasts == "long" and 1800 or 90, 20)
+			Pass()
+			local up = Up()
+			Cancel(one)
+			Pass()
+			return up == "Molten" and "shows" or up
+		end,
+		expect = function(c)
+			if c.own == "off" then return "none" end
+			if c.own == "on" or c.groupA == "on" or c.groupB == "on" then return "shows" end
+			if c.groupA == "off" or c.groupB == "off" then return "none" end
+			return c.lasts == "long" and "shows" or "none"
+		end,
+	})
+	fails = fails + (matrix.fails or 0)
+	Set("buffEndingOwn", {})
+	Set("buffEndingAlways", "")
+	Set("buffEndingNever", "")
 	Set("buffEndingAlways", "Thorns")
 	-- A group: one you know is enough. By its ID: known by the name, not the ID's picture. Its group version goes with it.
 	Set("buffEndingOwn", { thorns = { missing = true, mine = true, any = { "Bark" }, icons = { thorns = 81 } } })
