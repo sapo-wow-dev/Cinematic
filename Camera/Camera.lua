@@ -823,7 +823,12 @@ do
 			-- Both mouse buttons together runs you forward: no cast then. (Out
 			-- of combat, so the spell can be taken off just for this click.)
 			castButton:SetScript("PreClick", function(self)
-				self.clickedAt = GetTime() -- (a cast from here isn't "your own": see miss.OnSpell)
+				local now = GetTime()
+				-- (For the Interact key's quick recast: nothing was near to interact with at this click,
+				-- or at the one it recasts over, whose bobber may be the pick by now. B352.)
+				local again = self.castFree and now - self.castAt < (ns.db and tonumber(ns.db.fishQuickRecast) or 0)
+				self.clickedFree = again or not InteractNear()
+				self.clickedAt = now -- (a cast from here isn't "your own": see miss.OnSpell)
 				local both = IsMouseButtonDown("LeftButton") or GetTime() - leftDownAt < BOTH_BUTTONS_WINDOW
 				if not InCombatLockdown() then
 					local id = not both and lure.Next() or nil
@@ -955,7 +960,10 @@ do
 		if event == "UNIT_SPELLCAST_CHANNEL_START" then
 			miss.chanStart, miss.shortEnd = now, nil
 			miss.castAt = now -- (Quick recast counts from here; a recast's late stop leaves it)
-			miss.castOurs = castButton and castButton.clickedAt and now - castButton.clickedAt < 1 or false
+			if castButton then -- (for its next click, and the Interact key's quick recast)
+				castButton.castAt = now
+				castButton.castFree = castButton.clickedAt and now - castButton.clickedAt < 1 and castButton.clickedFree or false
+			end
 			if not (castButton and castButton.clickedAt and now - castButton.clickedAt < 1) then
 				miss.Clear("you cast Fishing yourself")
 			end
@@ -1237,9 +1245,9 @@ do
 		end
 		local keyWant = ready and poleEquipped and ((fishCam and settled) or poleReady)
 		if next(interactKeys) then
-			-- (Quick: the bobber may be the pick by now. Only after a cast from
-			-- these keys, when nothing was near.)
-			local interactWant = (keyWant and not InteractNear()) or (quick and miss.castOurs)
+			-- (Quick: the bobber may be the pick by now. Only after a cast from our
+			-- button with nothing near: by an NPC the key talks to them.)
+			local interactWant = (keyWant and not InteractNear()) or (quick and castButton.castFree)
 			for key in pairs(interactKeys) do
 				if not IsKeyHeld(key) then SetRecast(key, interactWant and "cast") end
 			end
