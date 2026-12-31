@@ -317,6 +317,42 @@ if P.sets then
 		Studio.Undo()
 		Same("Class: two Undos, " .. row.id, Now(), on)
 	end
+	-- (Your own cast bar, its width or its look: the class's switch still takes it, one Undo gives it back; card
+	-- 2026-12-31-class-cast-width.md. The stand-in has no real cast bar: its page's answer alone.)
+	do
+		local ClassKit, cast = ns.ThemesTwoKit, nil
+		local Taken, unit = ClassKit.CastTaken, db.ufStyle
+		ClassKit.CastTaken = function() return ns.CastLookChanges("PLAYER") and "our cast bar page dresses it" or nil end
+		for _, row in ipairs(rows) do if row.id == "cast" then cast = row end end
+		local WIDTH = { game = { "pct", 1, 0 }, percent = { "pct", 1.5, 0 }, pixels = { "px", 1, 300 } }
+		local ran = dofile("Tools/offline/matrix.lua").Run({
+			name = "class-cast-width",
+			dims = { { "width", { "game", "percent", "pixels" } }, { "look", { "game", "own" } } },
+			cell = function(c)
+				local wide = WIDTH[c.width]
+				db.ufStyle = true
+				db.plateCastPlayerWidthUnit, db.plateCastPlayerWidth, db.plateCastPlayerWidthPx = wide[1], wide[2], wide[3]
+				db.plateCastGameAs_PLAYER = c.look == "own"
+				ns.BumpSettings()
+				P.Draw()
+				local mine = cast.mine:GetText() ~= ""
+				cast:Click()
+				local out = ("%s, clicked %s, page %s, look %s"):format(mine and "yours" or "the class's", cast.switch.value and "the class's" or mine and "yours" or "off",
+					db.playerCastStyle == false and "off" or "on", db.plateCastOn_PLAYER == false and "off" or "on")
+				if db.plateCastPlayerWidth ~= wide[2] or db.plateCastPlayerWidthPx ~= wide[3] then out = out .. ", width lost" end
+				Studio.Undo()
+				if (cast.mine:GetText() ~= "") ~= mine or db.playerCastStyle == false or db.plateCastOn_PLAYER == false then out = out .. ", not undone" end
+				return out
+			end,
+			pins = { { "", "yours, clicked the class's, page off, look on" }, { "width=game", "yours, clicked the class's, page on, look off" },
+				{ "width=game look=game", "the class's, clicked off, page on, look on" } },
+		})
+		Check("Class: its cast bar switch takes yours, whatever its width", (ran.fails or 0) == 0)
+		for _, key in ipairs({ "plateCastPlayerWidthUnit", "plateCastPlayerWidth", "plateCastPlayerWidthPx", "plateCastGameAs_PLAYER" }) do db[key] = ns.DEFAULTS[key] end
+		db.ufStyle, ClassKit.CastTaken = unit, Taken
+		ns.BumpSettings()
+		P.Draw()
+	end
 	for _, each in ipairs(Class.PARTS) do db[each.key] = false end
 	P.Draw()
 	Is("Class: every frame off, Unit Frames off", "Unit Frames", "off")

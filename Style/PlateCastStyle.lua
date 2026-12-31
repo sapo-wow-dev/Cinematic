@@ -1782,11 +1782,16 @@ local function NotOne(value)
 	return math.abs((tonumber(value) or 1) - 1) > 0.001
 end
 ns.CastLookForTest = Look -- (Tools/offline/unitpage.lua: a bar's look as it's drawn)
+-- (Your bar has a width of its own: Style/Class/StyleBuilder.lua asks too.)
+local function PlayerSized(db)
+	local yours = SizedAs("PLAYER", db)
+	return yours and (yours.px or NotOne(yours.scale)) and true or false
+end
+function ns.CastPlayerSized() return PlayerSized(ns.db) end
 local function LookChanges(id)
 	local db = ns.db
 	if not db then return false end
-	local yours = id == "PLAYER" and SizedAs(id, db)
-	if yours and (yours.px or NotOne(yours.scale)) then return true end
+	if id == "PLAYER" and PlayerSized(db) then return true end
 	if not Active(id, db) then return false end
 	if GameAs(id, db) or FrameLooked(id, db) then return true end
 	if id == "PLATE" and ns.PlateTypesOn and ns.PlateTypesOn() then

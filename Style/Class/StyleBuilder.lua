@@ -523,7 +523,8 @@ local function FlipClass(part)
 	local words, writes = L["Class"] .. " > " .. L[part.name], {}
 	if Yours(part) then -- (the class again: yours is kept beside, as Theme's on the first view)
 		if part.row then return P.Pick(PART[part.row], "theme") end
-		writes[1] = part.id == "minimap" and { "minimapStyle", false } or { "plateCastOn_PLAYER", false }
+		-- (A cast bar with a width of its own: its page off, the width kept; the look alone off, the width would still make it yours.)
+		writes[1] = { part.id == "minimap" and "minimapStyle" or ns.CastPlayerSized() and "playerCastStyle" or "plateCastOn_PLAYER", false }
 		writes[2] = { part.key, true }
 		return X.Write(words, writes)
 	end
