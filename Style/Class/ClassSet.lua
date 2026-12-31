@@ -106,8 +106,10 @@ end
 
 -- Put on, if it came out different from what's on (or always). (Set.Over, Set.Dress: the dev copy's own page of looks not to ship.)
 local worn = ""
+local OFF = "off" -- (Class off, and nothing of it on)
 local fight = CreateFrame("Frame")
 local function Sign(pick)
+	if not pick.key then return OFF end
 	local sign = ("%s %s %s %s"):format(tostring(pick.key), tostring(pick.others), tostring(pick.rares), tostring(pick.still))
 	for _, part in ipairs(PARTS) do sign = sign .. (pick.parts[part.id] and "1" or "0") end
 	return sign .. (ns.ClassSD() and " SD" or "")
@@ -115,6 +117,7 @@ end
 function ns.ApplyClassSet(always)
 	if not ns.db then return end
 	ns.SetClassSD(Set.SD()) -- (the frames at once, a fight too: only their pictures; the rest with what's put on below)
+	if worn == OFF and not always and not Set.On() then return end -- (off, as it was: no table, no text)
 	local pick = Set.Pick()
 	local sign = Sign(pick)
 	if sign == worn and not always then return end

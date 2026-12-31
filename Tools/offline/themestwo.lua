@@ -2074,6 +2074,18 @@ do
 	ns.ApplyClassSet()
 	Check(holder:GetAlpha() == 1 and target.TargetFrameContainer:GetAlpha() == 1 and _G.PetPortrait:GetAlpha() == 1 and member.Portrait:GetAlpha() == 1
 		and Kit.State() == nil, "Class set off: all of it the game's again")
+	-- (Off and as it was: nothing worked out; on again and off again still go through.)
+	local picks, Pick = 0, Set.Pick
+	Set.Pick = function() picks = picks + 1 return Pick() end
+	for _ = 1, 3 do ns.ApplyClassSet() end
+	Check(picks == 0, "Class off, other settings changed: nothing worked out (" .. picks .. ")")
+	db.styleClassOn = true
+	ns.ApplyClassSet()
+	Check(picks > 0 and Kit.State() ~= nil, "Class on again: put on")
+	db.styleClassOn = false
+	ns.ApplyClassSet()
+	Check(Kit.State() == nil, "and off again: taken off")
+	Set.Pick = Pick
 	ns.ApplyThemesTwo = real
 	UnitGUID, UnitClass, UnitIsPlayer = GUID, Class, Is
 end
