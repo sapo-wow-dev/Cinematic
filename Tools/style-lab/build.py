@@ -194,11 +194,46 @@ def git_out(*args):
                           errors="replace", stdin=subprocess.DEVNULL).stdout
 
 
+def made_pages(source, lines):
+    """The page keys a file with several pages in it (Make["HUD:buffs"] = function ... end) changed at these line
+    numbers touches: the page a line is in; with one outside them all, a helper they share, every page the file makes."""
+    spans, start, key = [], None, None
+    for n, line in enumerate(source.splitlines(), 1):
+        m = re.match(r'Make\["([^"]+)"\]\s*=', line)
+        if m:
+            start, key = n, m[1]
+            if not re.search(r"\bfunction\b", line):
+                spans.append((n, n, key))
+                start = None
+        elif start and re.match(r"end\b", line):
+            spans.append((start, n, key))
+            start = None
+    hit = set()
+    for n in lines:
+        inside = {k for a, b, k in spans if a <= n <= b}
+        hit |= inside or {k for _, _, k in spans}
+    return hit
+
+
+def changed_lines(diff):
+    """{file: its changed line numbers now} from a git diff -U0."""
+    out, name = {}, None
+    for line in diff.splitlines():
+        if line.startswith("+++ "):
+            name = line[6:] if line.startswith("+++ b/") else None
+        m = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)
+        if m and name:
+            first, count = int(m[1]), int(m[2] or 1)
+            out.setdefault(name, []).extend(range(first, first + max(count, 1)))
+    return out
+
+
 def changed_pages(client):
     """The settings pages the work since the last commit (HEAD to the tree, and new
     files) touches, as their keys, plus
     "welcome" for the welcome window. A page is touched when its key or label, quoted, is in a
-    changed Lua line, or its name is in a changed file's name. A change to the lab's
+    changed Lua line, its name is in a changed file's name, or the line is in the part of a file that
+    makes it (made_pages). A change to the lab's
     own layout check or window (menu_dump, frames, PageShots) touches every page."""
     files = [f for f in git_out("diff", "HEAD", "--name-only", "--ignore-cr-at-eol").splitlines() if f.endswith(".lua")]
     new = [f for f in git_out("ls-files", "--others", "--exclude-standard").splitlines() if f.endswith(".lua")]
@@ -222,10 +257,16 @@ def changed_pages(client):
     squash = lambda w: re.sub(r"[^a-z0-9]", "", w.lower())
     stems = [squash(os.path.splitext(os.path.basename(f))[0]) for f in filter(own, names)]
     low = text.lower()
+    made = set()
+    for f, at in changed_lines(text).items():
+        try:
+            made |= made_pages(open(os.path.join(ROOT, f), encoding="utf-8", errors="replace").read(), at)
+        except OSError:
+            pass
     hit = []
     for page in pages:
         words = {w for w in (page["label"], page["key"], page["name"]) if len(w) >= 5 and w != "Cinematic"}
-        if everything or any(('"%s"' % w).lower() in low or ("'%s'" % w).lower() in low for w in words) or any(
+        if everything or page["key"] in made or any(('"%s"' % w).lower() in low or ("'%s'" % w).lower() in low for w in words) or any(
                 (len(squash(w)) >= 4 and squash(w) in stem) or (len(stem) >= 6 and stem in squash(w))
                 for w in words for stem in stems):
             hit.append(page)
