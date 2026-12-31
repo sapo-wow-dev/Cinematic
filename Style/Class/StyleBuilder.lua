@@ -82,7 +82,8 @@ function S.Use(set)
 		ns.ApplyClassSet(true)
 	end
 	if set == "game" then return end
-	S.at = nil -- (its strip at the theme in use)
+	S.at = nil -- (its strip at the theme in use; Basic's the same)
+	if set == "basic" then X.ToPicked() end
 	P.Go(set)
 end
 function S.Reset(db, base) for key in pairs(Set.DEFAULTS) do db[key] = base[key] end end

@@ -415,6 +415,28 @@ if P.sets then
 	Check("put back: Class again", Class.Now() == "class" and Class.On())
 	ns.ApplyStyleTheme("codex", true)
 	P.Go("home")
+	-- (Basic opened from its card: its strip at the theme it has, wherever it was left; card 2026-12-31-basic-strip-picked.)
+	local list = S.List()
+	local ran = dofile("Tools/offline/matrix.lua").Run({
+		name = "basic-strip",
+		dims = { { "theme", { "first", "last" } }, { "left", { "first", "last" } }, { "from", { "game", "basic" } } },
+		cell = function(c)
+			local want = list[c.theme == "first" and 1 or #list].key
+			P.PickTheme(want)
+			if c.from == "game" then S.Use("game") end
+			P.from = c.left == "first" and 1 or #list
+			S.Use("basic")
+			local seen = false
+			for _, card in ipairs(P.cards) do seen = seen or card:IsShown() and card.theme.key == want end
+			local out = db.styleTheme == want and (seen and "in view" or "out of sight") or "another theme"
+			P.Go("home")
+			return out
+		end,
+		pins = { { "", "in view" } },
+	})
+	Check("Basic opens with its theme in view", (ran.fails or 0) == 0)
+	P.PickTheme("codex")
+	P.Go("home")
 end
 
 -- Who had the theme kept off several parts by one setting.

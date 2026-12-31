@@ -1081,7 +1081,7 @@ function P.Draw(under)
 end
 -- What the sets' file draws and writes with (Style/Class/StyleBuilder.lua).
 P.kit = { PAGES = PAGES, Word = Word, OpenMenu = OpenMenu, FitName = FitName, Write = Write, Held = Held, DrawCard = DrawCard, Get = Set, Differs = Differs,
-	Edited = Edited, Choose = Choose, State = State, Here = Here, REACH = REACH, STRIP = STRIP, CARD_W = CARD_W, SHOWN = SHOWN, WIDTH = WIDTH, GAP = GAP, ICONS = ICONS }
+	Edited = Edited, Choose = Choose, State = State, Here = Here, ToPicked = ToPicked, REACH = REACH, STRIP = STRIP, CARD_W = CARD_W, SHOWN = SHOWN, WIDTH = WIDTH, GAP = GAP, ICONS = ICONS }
 -- Mouse button 4 on a view of ours: the first one before the page you came from (UI/PageBack.lua).
 function ns.PageInnerBack()
 	if not (P.root and P.root:IsVisible()) or P.view == "home" then return false end
