@@ -62,8 +62,9 @@ ns.PadTestBoxHide = function() end
 -- them: those two are checked as kit tests only.)
 local TESTS = {
 	{ cmd = "shelf", old = "ShelfTest", key = "shelfTest", noRun = true },
-	{ cmd = "euicd", old = "EuiCooldownTest", key = "euiCdTest" },
-	{ cmd = "euicd", args = "bars", old = "EuiCooldownTest", key = "euiCdTest" },
+	-- (noGate: it stops at the start without EllesmereUI, which the stand-in hasn't got; its own steps are what's run here.)
+	{ cmd = "euicd", old = "EuiCooldownTest", key = "euiCdTest", noGate = true },
+	{ cmd = "euicd", args = "bars", old = "EuiCooldownTest", key = "euiCdTest", noGate = true },
 	{ cmd = "npcnames", old = "NpcNamesTest", key = "npcNames" },
 	-- (Name Style on vs off, 2026-12-06: Style loaded, both states read.)
 	{ cmd = "npcnames", args = "namestyleload namestyle", old = "NpcNamesTest", key = "npcNames" },
@@ -95,6 +96,7 @@ for _, t in ipairs(TESTS) do
 	if def and t.noRun then keys[def.key] = (keys[def.key] or 0) + 1 end
 	if def and not t.noRun then
 		keys[def.key] = (keys[def.key] or 0) + 1
+		if t.noGate then def.addons = nil end
 		ns.TestKitRun(t.cmd .. (t.args and (" " .. t.args) or ""))
 		for _ = 1, 400 do
 			Advance(2)
