@@ -1,4 +1,4 @@
-# version 3.4
+# version 3.5.2
 EnableMouse(false or a variable) in DaylightUI/Achievements/Rows.lua
 EnableMouse(false or a variable) in DaylightUI/Book/Fight.lua
 EnableMouse(false or a variable) in DaylightUI/Book/Groups.lua
@@ -160,6 +160,7 @@ frame DaylightUIChatCopy
 frame DaylightUIChatDrawer
 frame DaylightUIChatKey
 frame DaylightUIChatKey*
+frame DaylightUIChatLogPage
 frame DaylightUIChatPanel
 frame DaylightUIChatSide
 frame DaylightUIChatSidePanel
@@ -183,6 +184,10 @@ frame DaylightUIFishScene
 frame DaylightUIFlightTimer
 frame DaylightUIFlightWelcome
 frame DaylightUIFlightWelcomeHolder
+frame DaylightUIFlyout
+frame DaylightUIFlyoutButton
+frame DaylightUIFlyoutButton*
+frame DaylightUIFlyoutClose
 frame DaylightUIFrame_
 frame DaylightUIFrame_*
 frame DaylightUIGuildInvite
@@ -212,10 +217,13 @@ frame DaylightUIPadBind*
 frame DaylightUIPadBindCLEAR
 frame DaylightUIPadClicks
 frame DaylightUIPadCollectionBind
+frame DaylightUIPadExtra*
 frame DaylightUIPadHudNext
 frame DaylightUIPadKey*
 frame DaylightUIPadLeft
+frame DaylightUIPadPass*
 frame DaylightUIPadSecure*
+frame DaylightUIPadTrigger*
 frame DaylightUIParkedBars
 frame DaylightUIPersonal
 frame DaylightUIPluginParked
@@ -331,5 +339,7 @@ sets CVar pendingInviteInfoShown
 sets CVar questPOI
 state driver in DaylightUI/Social/Raid.lua
 state driver in DaylightUI_ActionBars/Bars.lua
+state driver in DaylightUI_ActionBars/Flyouts.lua
+state driver in DaylightUI_ActionBars/PadExtra.lua
 state driver in DaylightUI_ActionBars/Paging.lua
 state driver in DaylightUI_UnitFrames/Group.lua

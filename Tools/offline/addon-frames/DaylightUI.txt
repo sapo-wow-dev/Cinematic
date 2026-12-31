@@ -103,7 +103,7 @@ DaylightUIGuildInvite a hidden secure button its guild menu clicks: never shown 
 DaylightUILfgSearchKey a key button for its group finder search, no size or art: draws nothing (DaylightUI/Lfg/Window.lua:91)
 DaylightUIPadHudNext a hidden button a gamepad key clicks: never shown (DaylightUI/Pad.lua:1334)
 DaylightUIPluginParked the hidden parent it puts replaced game frames under: never shown (DaylightUI/API.lua:3146)
-DaylightUIPadBars the full-screen, mouse-off holder of its gamepad action bar copies, which stand in for the game's gamepad bars (PadBars.lua:350); not yet checked in game for how our fades treat those copies
+DaylightUIPadBars the full-screen, mouse-off holder of its drawing of the gamepad bars, over the game's: fades with the Gamepad action bars row (PadBars.lua:541)
 DaylightUIPadClicks an art-less secure click holder over UIParent (DaylightUI_ActionBars/PadClicks.lua:119): nothing to fade; checked against v3.0.4, source read 2026-12-22
 
 # v3.4, 2026-12-29 (read in its code). This check can't see two frames named through a variable, both
@@ -112,3 +112,12 @@ DaylightUIPadClicks an art-less secure click holder over UIParent (DaylightUI_Ac
 DaylightUIPadCollectionBind a button a gamepad key clicks in the collections journal, no size or art: draws nothing (DaylightUI/Pad.lua:1167)
 DaylightUISwap* a button a gamepad key clicks to swap to its window, no size or art: draws nothing (DaylightUI/Windows/Swap.lua:89)
 DaylightUIResource_* a resource row's holder, one of the player frame's pieces: in the player's fade area, UnitFrames.player (DaylightUI_UnitFrames/Resources.lua:178), or with its own fade on in UnitFrames.res.<id>, which takes the player's row too (Support PieceSpot)
+
+# v3.5.2, 2026-12-31 (read in its code).
+DaylightUIFlyout the tray a grouped spell (portals, poisons) opens on a bar button: a child of that button while open, so it fades with it (DaylightUI_ActionBars/Flyouts.lua:213)
+DaylightUIFlyoutButton* the spells in that tray (Flyouts.lua:182)
+DaylightUIFlyoutClose a hidden button Escape clicks to close the tray: draws nothing (Flyouts.lua:225)
+DaylightUIPadExtra* secure buttons L3, R3, LB and RB click, no size or art: draw nothing. Their pictures are unnamed, on DaylightUIPadBars (PadExtra.lua:480, 1001)
+DaylightUIPadPass* secure buttons the D-pad and face buttons click, no size or art: draw nothing (PadExtra.lua:810)
+DaylightUIPadTrigger* secure buttons the triggers click, no size or art: draw nothing (PadExtra.lua:827)
+DaylightUIChatLogPage a hidden secure button its chat menu clicks for the combat log's settings: never shown (DaylightUI_Chat/Tabs.lua:373)

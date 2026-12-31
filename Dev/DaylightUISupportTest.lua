@@ -1062,3 +1062,152 @@ ns.TestKit.Define({
 	},
 	lastInQueue = true,
 })
+
+-- /cine debug dlpad (dev copy only): its drawing of the gamepad bars, and the
+-- extra buttons on it (3.5), with the Gamepad action bars row. All hands off;
+-- a button press bringing them up is Tools/offline/daylightuiown.lua's.
+--   solo/back  DaylightUI alone for the run, then your addons back
+--   bars       the row shown, hidden and shown: the buttons it draws, and the game's bar
+--   cine       CineMode on with the row on its own settings: its drawing always as the game's bar
+-- Into CinematicDB.dlPadTestLog.
+local function PadForce(state)
+	ns.db.frameForce.gamepadbars = state
+	if ns.db.frameForceAt then ns.db.frameForceAt.gamepadbars = state and GetTime() or nil end
+	ns.RefreshFrameForce()
+end
+-- The most any button it draws shows on screen, and how many are up. (Its
+-- holder > a frame a set > the buttons, PadBars.lua:541-556, PadExtra.lua:1001.)
+local function PadDrawn(holder)
+	local most, up = 0, 0
+	for _, set in ipairs({ holder:GetChildren() }) do
+		for _, button in ipairs({ set:GetChildren() }) do
+			local alpha = OnScreen(button)
+			if alpha then most, up = math.max(most, alpha), up + (alpha > 0.05 and 1 or 0) end
+		end
+	end
+	return most, up
+end
+local function PadPutBack(extra)
+	local said = {}
+	PutItsBack(extra, said)
+	local dui = DUI()
+	if extra["dl:set:ActionBars:padBars.extra"] ~= nil and dui and type(dui.Fire) == "function" then
+		pcall(dui.Fire, "SettingChanged", "ActionBars", "padBars.extra")
+	end
+	if extra.dlPadForce ~= nil then
+		PadForce(extra.dlPadForce ~= "<nil>" and extra.dlPadForce or nil)
+		said[#said + 1] = "the Gamepad action bars row"
+	end
+	if extra.dlPadCine ~= nil and (ns.IsCineModeOn() and true or false) ~= extra.dlPadCine then
+		Cinematic_ToggleCineMode()
+		said[#said + 1] = "CineMode"
+	end
+	return #said > 0 and table.concat(said, "; ") or nil
+end
+
+ns.TestKit.Define({
+	name = "dlpad",
+	key = "dlPadTest",
+	title = "DaylightUI gamepad bars",
+	about = "its drawing of the gamepad bars, and its extra buttons, fade with the Gamepad action bars row",
+	needs = "WoW Forever, the gamepad UI, out of a fight",
+	gamepad = true,
+	cineMode = true, -- (each step sets it itself)
+	context = function()
+		return ("its gamepad bars made %s, CineMode %s"):format(tostring(rawget(_G, "DaylightUIPadBars") ~= nil),
+			tostring(ns.IsCineModeOn()))
+	end,
+	putBack = PadPutBack,
+	steps = {
+		{ key = "solo", title = "DaylightUI loaded", run = function(r)
+			if ns.AddonUp("DaylightUI_ActionBars") then return r:Log("DaylightUI's action bars already loaded") end
+			if type(CinematicDB.soloAddons) == "table" then
+				r:Log("an earlier solo was still on: turned off first")
+				ns.SoloAddons("off", true)
+			end
+			ns.SoloAddons("DaylightUI", true)
+			if type(CinematicDB.soloAddons) ~= "table" then return r:Fail("solo for DaylightUI didn't take") end
+			CinematicDB.dlPadSolo = true
+			r:WaitFor("Reload, for DaylightUI alone with Cinematic", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+		{ key = "bars", title = "its gamepad bars with their row (hands off)", seconds = 25,
+			gameOnly = "its real gamepad bars", run = function(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return end
+			if not Module("ActionBars") then return r:Fail("DaylightUI's action bars aren't up") end
+			r:Sleep(3) -- (its setup guide comes 1 s after a login)
+			if Shown("DaylightUIInstaller") then
+				r:WaitFor("Close DaylightUI's setup guide with its X. It goes on by itself.", {
+					check = function() return not Shown("DaylightUIInstaller") end })
+			end
+			r:Keep("dlPadForce", ns.db.frameForce.gamepadbars or "<nil>")
+			r:Keep("dlPadCine", ns.IsCineModeOn() and true or false)
+			if ns.IsCineModeOn() then Cinematic_ToggleCineMode() end
+			SetItsFade(r, "ActionBars", "padBarsFade.mode", "never")
+			SetItsFade(r, "ActionBars", "padBars.enabled", true)
+			SetItsFade(r, "ActionBars", "padBars.extra", true)
+			pcall(DUI().Fire, "SettingChanged", "ActionBars", "padBars.extra", true)
+			r:Sleep(2)
+			local holder, game = rawget(_G, "DaylightUIPadBars"), rawget(_G, "GamepadMainActionBarFrame")
+			if not (holder and game) then return r:Fail("its gamepad bars weren't made") end
+			r:Verdict(rawget(_G, "DaylightUIPadExtraL3") ~= nil, "its extra buttons are on")
+			-- (The scan for frames comes round every few seconds: run qfaaa looked before it.)
+			local start, took = GetTime(), {}
+			while GetTime() - start < 15 and not (took.drawing and took.bar) do
+				if not took.drawing and ns.IsFaded(holder) then took.drawing = GetTime() - start end
+				if not took.bar and ns.IsFaded(game) then took.bar = GetTime() - start end
+				r:Sleep(0.1)
+			end
+			r:Verdict(took.drawing, ("its drawing is ours to fade (after %s s)"):format(tostring(took.drawing)))
+			r:Verdict(took.bar, ("the game's bar is ours to fade (after %s s)"):format(tostring(took.bar)))
+			r:Log(("shown: its drawing %s, the game's bar %s; Gamepad page on %s"):format(tostring(ns.Flag(holder:IsVisible())),
+				tostring(ns.Flag(game:IsVisible())), tostring(ns.PageOn("handleGamepad"))))
+			PadForce("show")
+			local up, how = Faded(r, holder, true)
+			local most, count = PadDrawn(holder)
+			r:Verdict(up and most > 0.9 and count > 8, ("row shown: %s, %d buttons drawn (most %.2f)"):format(how, count, most))
+			r:Shot("DaylightUI gamepad bars, up")
+			PadForce("hide")
+			local gone, goneHow = Faded(r, holder, false)
+			local worst, till = 0, GetTime() + 3
+			while GetTime() < till do
+				worst = math.max(worst, (PadDrawn(holder)), OnScreen(game) or 0)
+				r:Sleep(0.05)
+			end
+			r:Verdict(gone and worst < 0.05, ("row hidden: %s, and nothing drawn after (most %.2f)"):format(goneHow, worst))
+			r:Shot("DaylightUI gamepad bars, hidden")
+			PadForce("show")
+			local back, backHow = Faded(r, holder, true)
+			r:Verdict(back and PadDrawn(holder) > 0.9, "row shown again: " .. backHow)
+			PadForce(nil)
+		end },
+		{ key = "cine", title = "CineMode on: its drawing goes with the game's bar (hands off)", seconds = 14,
+			gameOnly = "its real gamepad bars", run = function(r)
+			local holder, game = rawget(_G, "DaylightUIPadBars"), rawget(_G, "GamepadMainActionBarFrame")
+			if not (holder and game) then return r:Fail("its gamepad bars weren't made") end
+			PadForce(nil)
+			if not ns.IsCineModeOn() then Cinematic_ToggleCineMode() end
+			local apart, frames, till = 0, 0, GetTime() + 10
+			while GetTime() < till do
+				frames = frames + 1
+				apart = math.max(apart, math.abs((OnScreen(holder) or 0) - (OnScreen(game) or 0)))
+				r:Sleep(0.05)
+			end
+			r:Log(("CineMode on 10 s: its drawing %.2f, the game's bar %.2f"):format(OnScreen(holder) or 0, OnScreen(game) or 0))
+			r:Verdict(frames > 50 and apart < 0.05, ("never apart from the game's bar: %.2f at most, %d looks"):format(apart, frames))
+			r:Shot("DaylightUI gamepad bars, CineMode on")
+		end },
+		{ key = "back", title = "your addon list back", run = function(r)
+			if not CinematicDB.dlPadSolo then return r:Log("solo wasn't set by this test") end
+			CinematicDB.dlPadSolo = nil
+			ns.SoloAddons("off", true)
+			local queue = ns.TestQueue
+			if queue and queue.FoldReload and queue.FoldReload("get your addons back") then
+				return r:Log("your addons come back at the test queue's Reload at the end")
+			end
+			r:WaitFor("Reload, to get your addons back", { check = function() return false end,
+				buttons = { { kind = "reload" } } })
+		end },
+	},
+	lastInQueue = true,
+})

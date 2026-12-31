@@ -76,3 +76,9 @@ Advanced Frames rows cover (Support/DaylightUI.lua):
 - The quest marker hides the game's own marker pieces (alpha 0) while on (Nav.lua:15-18).
 - The threat window frame is always shown, empty unless `at = "free"`.
 - Its parts can be turned off per character (each is its own addon): the recipe skips a part that isn't up.
+
+## 2026-12-31 (v3.5.2, read in its code)
+- Gamepad bars (`padBars.enabled`, on to start with, only with the gamepad UI on): `DaylightUIPadBars`, a full-screen holder, draws
+  its own copies over the game's bar, whose buttons it keeps at alpha 0. Goes with our Gamepad action bars row.
+- Extra pad buttons (`padBars.extra`, off to start with): L3, R3, LB, RB. Pictures on that holder; their secure buttons draw nothing.
+- Grouped spells (portals, poisons) open a tray, `DaylightUIFlyout`, a child of the bar button: fades with its bar.

@@ -79,7 +79,9 @@ NOT_CHECKED = {
     # Seen made by the addon kit's rows stage, run qded2, 2026-11-25, v2.2.7.)
     # (Its buff reminder's holder before v2.5 renamed it DaylightUIBuffRemindersHolder:
     # still retail's v1.9.5, gone from Forever's v2.5.3. Both are in the row.)
-    "DaylightUI": {"DaylightUIPartyHolder", "DaylightUIRaidHolder", "DaylightUIBuffReminderHolder"},
+    # (DaylightUIPadBars: Forever's gamepad bars, from v2.9.0 (PadBars.lua:541); not in retail's v1.9.5.)
+    "DaylightUI": {"DaylightUIPartyHolder", "DaylightUIRaidHolder", "DaylightUIBuffReminderHolder",
+                    "DaylightUIPadBars"},
     # (Its scroll areas: "BattleTextForever" .. def.label, the labels in its AREAS
     # table, Core.lua. Read from v1.29.0, 2026-11-22.)
     "BattleTextForever": {"BattleTextForeverIncoming", "BattleTextForeverHealing",

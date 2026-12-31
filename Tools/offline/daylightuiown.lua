@@ -11,7 +11,10 @@
 --  * a battle res icon part faded doesn't dip as DaylightUI asks for full
 --    alpha again each second;
 --  * a class resource, power bar or portrait with its own fade, on at login or
---    turned on later, goes and comes with its unit's row, a secret alpha too.
+--    turned on later, goes and comes with its unit's row, a secret alpha too;
+--  * its drawing of the gamepad bars (Forever, on to start with) fades with the
+--    Gamepad action bars row, as the game's bar under it, and a button press
+--    brings both up.
 -- PASS or FAIL per check.
 -- luacheck: push ignore 111 112 113 121 122 212 431 432
 local client = arg and arg[1] or "forever"
@@ -24,8 +27,9 @@ end
 local now = 100
 local F = dofile("Tools/style-lab/frames.lua")
 local made = {}
-local LOADED = { DaylightUI = true, DaylightUI_UnitFrames = true, DaylightUI_QoL = true }
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
+local LOADED = { DaylightUI = true, DaylightUI_UnitFrames = true, DaylightUI_QoL = true,
+	DaylightUI_ActionBars = true }
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
 	F.Install(w)
 	w.Methods.IsIgnoringParentAlpha = function(self) return self._ignore or false end
 	w.Methods.IsMouseOver = function() return false end
@@ -59,7 +63,7 @@ local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function
 	DaylightUI = { Fade = { Register = function() end } }
 	for i, name in ipairs({ "DaylightUIHealerMana", "DaylightUIBattleRes", "DaylightUIBossHolder",
 		"DaylightUIBossWarnings", "DaylightUIBossTimeline", "DaylightUIResource_runes", "DaylightUIPowerBar_player",
-		"DaylightUIPowerBar_target", "DaylightUIPortrait_player" }) do
+		"DaylightUIPowerBar_target", "DaylightUIPortrait_player", "DaylightUIPadBars", "GamepadMainActionBarFrame" }) do
 		local frame = CreateFrame("Frame", name, UIParent)
 		frame:SetSize(60, 40)
 		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20 + 70 * i, -100)
@@ -106,6 +110,7 @@ Area("UnitFrames.healermana", made.DaylightUIHealerMana)
 Area("UnitFrames.res.runes", made.DaylightUIResource_runes)
 Area("UnitFrames.power.target", made.DaylightUIPowerBar_target)
 Area("UnitFrames.portrait.player", made.DaylightUIPortrait_player)
+Area("ActionBars.padBars", made.GamepadMainActionBarFrame, made.DaylightUIPadBars)
 Area("UnitFrames.unknown.player", CreateFrame("Frame", "DaylightUIUnknownPiece", UIParent))
 
 local ROWS = {
@@ -244,6 +249,52 @@ do
 	issecretvalue = function() return false end
 end
 Check("an area we don't know: left alone", EntryOf(DaylightUIUnknownPiece) == nil)
+
+-- Its gamepad bars.
+if client == "forever" then
+	local known
+	ns.EachGroupName(function(name, group) known = known or name == "DaylightUIPadBars" and group end)
+	Check("its gamepad bars: known from its load, not a scan later", known == "gamepadbars", known)
+	ns.GamepadUIOn = function() return true end
+	local game, copies = made.GamepadMainActionBarFrame, made.DaylightUIPadBars
+	Rebuild()
+	Run(12)
+	for name, frame in pairs({ ["the game's gamepad bar"] = game, ["its drawing of it"] = copies }) do
+		local entry = EntryOf(frame)
+		Check(name .. ": in the Gamepad action bars row", entry and entry.group == "gamepadbars", entry and entry.group)
+		Check(name .. ": gone in CineMode", frame:GetAlpha() == 0, frame:GetAlpha())
+		frame:SetAlpha(1) -- (its own fade, through our hook)
+		Check(name .. ": its own fade doesn't bring it up", frame:GetAlpha() == 0, frame:GetAlpha())
+	end
+	db.frameForce.gamepadbars = "show"
+	ns.RefreshFrameForce()
+	Run(4)
+	Check("the row shown: both up", game:GetAlpha() > 0.99 and copies:GetAlpha() > 0.99, copies:GetAlpha())
+	db.frameForce.gamepadbars = nil
+	ns.RefreshFrameForce()
+	Run(12)
+	Check("the row let go: both gone", game:GetAlpha() == 0 and copies:GetAlpha() == 0, copies:GetAlpha())
+	db.gamepadPressReveal = true
+	db["tabOn:Gamepad/tab:2"] = true
+	GetBindingAction = function() return "ACTIONBUTTON1" end
+	ns.IsFishingNow = function() return false end
+	ns.IsGamePadOn = function() return false end -- (the pad's state not read: the stand-in's held every button)
+	IsFalling = function() return false end
+	LootFrame = CreateFrame("Frame", nil, UIParent)
+	LootFrame:Hide()
+	local pad
+	for _, frame in ipairs(wow.frames) do
+		if (rawget(frame, "_events") or {}).GAME_PAD_BUTTON_DOWN then pad = frame end
+	end
+	pad:GetScript("OnEvent")(pad, "GAME_PAD_BUTTON_DOWN", "PAD1")
+	local top, topCopies = 0, 0
+	Run(3, function()
+		pad:GetScript("OnUpdate")(pad, 0.05)
+		top, topCopies = math.max(top, game:GetAlpha()), math.max(topCopies, copies:GetAlpha())
+	end)
+	Check("a button press: the game's bar and its drawing come up", top > 0.99 and topCopies > 0.99,
+		top .. ", " .. topCopies)
+end
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 -- luacheck: pop

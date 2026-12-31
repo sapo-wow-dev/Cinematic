@@ -377,6 +377,12 @@ ns.WhenAddonLoads("DaylightUI_ActionBars", function()
 		rows[num] = row
 	end
 	ns.FadeWithRows(rows)
+	-- Its drawing of the gamepad bars, over the game's, whose buttons it keeps at
+	-- alpha 0 (on to start with in gamepad mode). Named here, not through its fade
+	-- area (ActionBars.padBars): that way it stayed up seconds longer after a login
+	-- (run qfaaa). The game's bar, whose alpha that area sets too: followed at once.
+	ns.FadeWithRow("gamepadbars", "gamepadbars", { "DaylightUIPadBars" }, true, true)
+	ns.FollowOwnAlpha({ "GamepadMainActionBarFrame" }, true)
 end)
 
 -- Its own Edit Mode layout: once a character's set up with it (or is on
