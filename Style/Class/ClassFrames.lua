@@ -1135,8 +1135,9 @@ local function Parts(f)
 	end)
 	f.parts = {
 		Portrait = { f.face }, Name = { f.name, f.shade }, Level = { f.level, f.skull }, Art = { gate, f.strip },
-		Health = { f.health }, Power = { f.power }, Numbers = {},
+		Health = { f.health }, Power = { f.power }, Numbers = {}, DeadText = f.fallen,
 	}
+	for _, text in ipairs(f.fallen or {}) do table.insert(f.parts.Health, text) end -- (the game's go with its health bar too)
 	for part, texts in pairs({ Health = f.healthTexts or {}, Power = f.powerTexts or {} }) do
 		for _, text in ipairs(texts) do
 			table.insert(f.parts[part], text)
@@ -1405,6 +1406,22 @@ local function Dress(f, unit, own)
 	f.skull:SetShown(skull)
 	f.level:SetShown(not skull)
 end
+-- DEAD and UNCONSCIOUS, in the game's own words and font, in the middle of the health bar as its are.
+local function Fallen(f, o)
+	local bar
+	if o.key == "tot" then bar = o.host.HealthBar
+	elseif o.key == "target" or o.key == "focus" then bar = o.host.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer end
+	local dead, out = bar and bar.DeadText, bar and bar.UnconsciousText
+	if not (dead and out) then return end
+	local box = f.look.health
+	f.fell, f.fallen = { dead, out }, {}
+	for i, theirs in ipairs(f.fell) do
+		local text = Text(f, "GameFontNormalSmall", nil, "CENTER", box[1] + box[3] / 2, box[2] + box[4] / 2, GOLD)
+		text:SetText(theirs:GetText())
+		text:Hide()
+		f.fallen[i] = text
+	end
+end
 local function Aim(o)
 	if not (aiming and o.on and o.host:IsVisible()) then return end -- (shown again: OnShow brings it up to date)
 	local unit, kind = Unit(o), KINDS[o.key]
@@ -1420,7 +1437,10 @@ local function Aim(o)
 			f = Drawn(kind and little[look] or flipped[look], o.host, kind)
 			if f then f.spec = { bare = look.creature } -- (its level as a target's: ??, and red for a stronger enemy; no + beside a dragon)
 			else o.bad, look = look, nil end -- (not met again)
-			if look then o.made[look] = f end
+			if look then
+				o.made[look] = f
+				Fallen(f, o)
+			end
 		end
 		if o.f then o.f:Hide() end
 		if (look == nil) ~= (o.look == nil) then Units.PARTS[o.key](o.host, look ~= nil) end
@@ -1435,6 +1455,7 @@ local function Aim(o)
 	if not look then return end
 	Fit(o.f)
 	Units.Refresh(o)
+	Units.Fallen(o)
 	if o.key == "party" then -- (its role icon sits at the end of the name's strip)
 		local icon = o.host.PartyMemberOverlay and o.host.PartyMemberOverlay.RoleIcon
 		local shown = icon and icon:IsShown()
@@ -1480,6 +1501,7 @@ local function Look(o)
 		elseif o.f and UnitExists(Unit(o)) then
 			Units.Health(o)
 			Units.Power(o)
+			Units.Fallen(o)
 		end
 	end)
 end
@@ -1511,6 +1533,10 @@ local function PutOn(id, key, host)
 		o.events:SetScript("OnEvent", OnAim)
 		host:HookScript("OnShow", o.Soon)
 		if key == "tot" then host:HookScript("OnShow", function() Look(o) end) end
+		-- (After the game's own look at whether it's dead: ours may hear the event first. A target's target asks every frame: its ticker, Look.)
+		if (key == "target" or key == "focus") and type(host.CheckDead) == "function" then
+			hooksecurefunc(host, "CheckDead", function() Units.Fallen(o) end)
+		end
 		if key == "party" and host.UpdateArt then -- (the game deals its party frames out anew here)
 			hooksecurefunc(host, "UpdateArt", function()
 				if not (aiming and o.on) then return end

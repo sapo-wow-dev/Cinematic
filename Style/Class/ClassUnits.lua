@@ -52,6 +52,16 @@ function Units.Copy(bar, texts, on)
 	end
 	return on
 end
+-- DEAD and UNCONSCIOUS (f.fallen, by the game's own two texts, f.fell): ours is up while the game's is, see-through under us.
+-- Cost: two looks each time the game checks (a target's health, a new target), 5 times a second for a target's target. No garbage.
+function Units.Fallen(o)
+	local f = o.f
+	if not (f and f.fallen) then return end
+	for i, ours in ipairs(f.fallen) do
+		local up = f.fell[i]:IsShown()
+		ours:SetShown(Plain(up) and up)
+	end
+end
 -- Where the game's bar has no such texts (f.copied is false): numbers, percent, or none, by the same setting.
 local says
 local function Says(text, value, most, percent)

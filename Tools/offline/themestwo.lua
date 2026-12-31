@@ -11,6 +11,12 @@ local function Check(ok, text)
 end
 local release = arg and arg[2] == "release"
 local ns = dofile("Tools/offline/load.lua")(client, release and "Cinematic.toc" or "CinematicDev.toc")
+ns.RefreshPlateCastStyle = function() end -- (the cast bar page's own work: not checked here, only that the kit hears it)
+local Matrix = dofile("Tools/offline/matrix.lua")
+local function States(spec) -- (the audit kit's cells, their pins counted with the rest)
+	spec.fixed = { client = client }
+	fails = fails + (Matrix.Run(spec).fails or 0)
+end
 local made = 0
 local function Texture()
 	made = made + 1
@@ -123,6 +129,15 @@ target.totFrame, tot.unit = tot, "targettarget"
 for _, key in ipairs({ "Portrait", "FrameTexture", "Name", "HealthBar", "ManaBar" }) do Art(tot, key) end
 Art(tot.HealthBar, "HealthBarMask")
 Art(tot.ManaBar, "ManaBarMask")
+-- (The game's DEAD and UNCONSCIOUS, on the target and its target.)
+for _, on in ipairs({ inner.HealthBarsContainer, tot.HealthBar }) do
+	on.DeadText, on.UnconsciousText = on:CreateFontString(), on:CreateFontString()
+	on.DeadText:SetText("DEAD")
+	on.UnconsciousText:SetText("UNCONSCIOUS")
+	on.DeadText:Hide()
+	on.UnconsciousText:Hide()
+end
+target.CheckDead = function() end
 local pet = Host("PetFrame", "pet")
 for _, name in ipairs({ "PetPortrait", "PetFrameTexture", "PetFrameFlash", "PetAttackModeTexture", "PetName", "PetFrameHealthBar", "PetFrameManaBar",
 	"PetFrameHappiness", "PetFrameHealthBarMask", "PetFrameManaBarMask" }) do _G[name] = Art(pet, nil, name) end
@@ -339,6 +354,47 @@ if release then
 			Check(Cuts("Holes") == #cut, "Art ticked again: cut to it again")
 		end
 	end
+
+	-- DEAD and UNCONSCIOUS on your target and its target: the game's word, gone with the rows that hide it (card 2026-12-31-class-dead-words).
+	local function Settled()
+		ns.ApplyUnitFrameParts()
+		for _ = 1, 40 do FRAMES.StepFades(0.1) end
+	end
+	local ToT = _G.TargetFrameToT
+	_G.TargetFrameToT = tot
+	States({
+		name = "class-dead-words",
+		dims = { { "on", { "target", "tot" } }, { "is", { "alive", "dead", "unconscious" } }, { "hidden", { "nothing", "word", "health" } } },
+		cell = function(c)
+			local small = c.on == "tot"
+			local f, _, o = Targets.State(c.on)
+			local theirs = small and tot.HealthBar or inner.HealthBarsContainer
+			for _, text in ipairs(f.fallen or {}) do
+				if not text.faint then -- (the stand-in's texts keep no alpha)
+					text.faint = 1
+					text.SetAlpha = function(self, a) self.faint = a end
+					text.GetAlpha = function(self) return self.faint end
+				end
+			end
+			db.unitPartTargetDeadText, db.unitPartTargetHealth = c.hidden ~= "word", c.hidden ~= "health"
+			Settled()
+			theirs.DeadText:SetShown(c.is == "dead")
+			theirs.UnconsciousText:SetShown(c.is == "unconscious")
+			if small then o.Soon() else target:CheckDead() end
+			local out = {}
+			for _, text in ipairs(f.fallen or {}) do
+				if text:IsShown() and text.faint > 0 then out[#out + 1] = text:GetText() end
+			end
+			theirs.DeadText:Hide()
+			theirs.UnconsciousText:Hide()
+			db.unitPartTargetDeadText, db.unitPartTargetHealth = true, true
+			Settled()
+			return #out > 0 and table.concat(out, " ") or "no word"
+		end,
+		pins = { { "", "no word" }, { "is=dead", "DEAD" }, { "is=unconscious", "UNCONSCIOUS" },
+			{ "on=target hidden=word", "no word" }, { "hidden=health", "no word" } }, -- (a target's target has no row for the word)
+	})
+	_G.TargetFrameToT = ToT
 
 	-- Raid-style turned off with no one joining: the game puts its party frames up, ours go on.
 	Check(member.Portrait:GetAlpha() == 1, "raid-style: the party's left alone")
