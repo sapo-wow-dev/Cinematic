@@ -37,6 +37,7 @@ CELL addon:cfMyKeys none=----- always=+++++ combat=-+--- enemy=---+- friendly=--
 CELL addon:cfPetAbilities none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:cfPowerOrb none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:cfProcAlerts none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
+CELL addon:cfPurgeRadar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:cfRezRadar none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:cfRotationStrip none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+
 CELL addon:cfTargetMarker none=----- always=+++++ combat=-+--- enemy=---+- friendly=----+

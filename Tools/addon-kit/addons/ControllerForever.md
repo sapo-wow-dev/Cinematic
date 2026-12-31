@@ -160,3 +160,8 @@ face buttons, its own buttons and wheels around the game's gamepad bar, plus
 - The user's own copy (LORDZEPPELIN, 2026-12-10): it and every part are off
   in AddOns.txt for the Sapo characters; skins {}, gameWindowsOff {}, every
   fade setting at its default.
+
+## 2026-12-31 (v4.2.12, read in its code)
+- Purge radar (`purgeRadar`): a picture mid-screen of the Magic buff you can take off your target. Row cfPurgeRadar, not hovered by
+  rect. By code: `ControllerForever.PurgeRadar.preview(true)` shows its sample on any class, out of a fight; `preview(false)` ends it.
+- Gear Sets tab on the character window, and secure keys with no art (gear sets, Mind Control, bags in fights): nothing to fade.

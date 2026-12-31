@@ -13,6 +13,8 @@
 --   parts     its parts that are off to start with turned on (your settings
 --             kept), a Reload: each of its own rows on the Addons page
 --             hidden and shown (hands off)
+--   purge     (4.2.12) its purge radar's own sample, on any class: hidden and
+--             shown by its row, not brought up by the mouse (hands off)
 --   veil      the Gamepad action bars row hidden, a Reload: its login veil
 --             (5 s of its own alpha on its buttons) mustn't undo our fade,
 --             and they come back when the row's let go (hands off)
@@ -238,6 +240,12 @@ local function PutBackAll(extra)
 		local was = extra["force:" .. key]
 		if was ~= nil then Force(key, Was(was)) said[#said + 1] = "row " .. key end
 	end
+	if extra["cf:purgePreview"] then
+		local purge = Part("PurgeRadar")
+		if purge and type(purge.preview) == "function" then pcall(purge.preview, false) end
+		Force("addon:cfPurgeRadar", nil)
+		said[#said + 1] = "purge radar sample"
+	end
 	if extra["cf:frameKeysReset"] ~= nil then
 		ns.db.frameKeysReset = Was(extra["cf:frameKeysReset"])
 		said[#said + 1] = "Reset frame keys after a reload"
@@ -431,6 +439,51 @@ ns.TestKit.Define({
 				end
 			end
 			r:Shot("its parts on")
+		end },
+		{ key = "purge", title = "its purge radar's sample hidden, then shown (hands off)", seconds = 20,
+			gameOnly = "its real frame and sample", run = function(r)
+			if not ns.TestSteps.Need(r, "outOfFight") then return end
+			r:AddonReady(ADDON)
+			r:Sleep(math.max(1, 9 - (GetTime() - loadedAt))) -- (past its login veil)
+			local purge = Part("PurgeRadar")
+			if not (purge and type(purge.preview) == "function") then return r:Fail("its purge radar isn't in this version") end
+			r:Keep("cf:addonFrames", { cfPurgeRadar = ns.db.addonFrames.cfPurgeRadar == nil and NIL or ns.db.addonFrames.cfPurgeRadar })
+			r:Keep("cf:purgePreview", true)
+			ns.db.addonFrames.cfPurgeRadar = true
+			pcall(purge.preview, true)
+			local f = rawget(_G, "ControllerForeverPurgeRadar")
+			if type(f) ~= "table" then return r:Fail("its purge radar wasn't made: " .. tostring(purge.problem)) end
+			local till = GetTime() + 8
+			while not ns.IsFaded(f) and GetTime() < till do r:Sleep(0.25) end
+			r:Verdict(ns.IsFaded(f), "faded by its own row")
+			local entry = ns.managedOf[f]
+			r:Verdict(entry and entry.group == "addon:cfPurgeRadar" and not ns.HoverByRect(entry),
+				"the mouse at its spot doesn't bring it up")
+			-- (Till it's there, our fade time and a second over: a fixed wait failed good rows, qeca9.)
+			local function Wait(up)
+				local limit = GetTime() + (up and ns.FadeInTime() or ns.FadeOutTime()) + 3
+				repeat r:Sleep(0.1) until (up and f:GetEffectiveAlpha() > 0.95) or (not up and f:GetEffectiveAlpha() < 0.05)
+					or GetTime() > limit
+				return f:GetEffectiveAlpha()
+			end
+			Force("addon:cfPurgeRadar", "show")
+			local first = Wait(true)
+			r:Shot("purge radar sample, up")
+			Force("addon:cfPurgeRadar", "hide")
+			Wait(false)
+			local most, stop = 0, GetTime() + 2.5
+			while GetTime() < stop do
+				most = math.max(most, f:GetEffectiveAlpha())
+				r:Sleep(0.05)
+			end
+			r:Log("hidden: " .. Probe(f))
+			r:Shot("purge radar sample, hidden")
+			Force("addon:cfPurgeRadar", "show")
+			local back = Wait(true)
+			r:Verdict(first > 0.95 and most < 0.05 and back > 0.95,
+				("up %.2f, hidden and stays hidden (most %.2f), back %.2f"):format(first, most, back))
+			Force("addon:cfPurgeRadar", nil)
+			pcall(purge.preview, false)
 		end },
 		{ key = "veil", title = "the Gamepad action bars row hidden, then a Reload", run = function(r)
 			-- (Rows hidden by their key come back at every login unless Reset

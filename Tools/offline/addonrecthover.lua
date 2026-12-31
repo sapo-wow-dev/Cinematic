@@ -39,7 +39,7 @@ local LEFT_OUT = { dlCursorRing = 1, euiCursor = 1, euiCursorTrail = 1, euiCurso
 	euiCursorReminders = 1, weakaurasMouse = 1, foreveraurasMouse = 1, euiCrosshair = 1, naowhCrosshair = 1,
 	spellActivationOverlay = 1, procDocAlerts = 1, dlProcs = 1, cfProcAlerts = 1,
 	-- (Controller Forever's mid-screen parts and its marker on a nameplate, 2026-12-28.)
-	cfRotationStrip = 1, cfTargetMarker = 1, cfBodyArcs = 1, cfDotGlow = 1,
+	cfPurgeRadar = 1, cfRotationStrip = 1, cfTargetMarker = 1, cfBodyArcs = 1, cfDotGlow = 1,
 	bfHUD = 1 } -- (Blackthornes Farmer's Farm HUD: a ring around you)
 local seen, missed = 0, {}
 for _, known in ipairs(ns.ADDON_FRAMES) do

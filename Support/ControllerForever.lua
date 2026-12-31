@@ -52,6 +52,8 @@ local ROWS = {
 		L["its third buff radar line"] },
 	{ "cfDispelRadar", "ControllerForeverDispelRadar", "Controller Forever dispel radar", "CF dispel radar",
 		L["its line for the party members you can dispel"] },
+	{ "cfPurgeRadar", "ControllerForeverPurgeRadar", "Controller Forever purge radar", "CF purge radar",
+		L["its picture of the Magic buff you can take off your target"] },
 	{ "cfRezRadar", "ControllerForeverRezRadar", "Controller Forever rez radar", "CF rez radar",
 		L["its line for the dead party members you can bring back"] },
 	{ "cfGatherList", "ControllerForeverGatherList", "Controller Forever gather list", "CF gather list",
@@ -81,7 +83,7 @@ local ROWS = {
 		L["its glowing pictures of your damage over time spells on your target"], true },
 }
 -- Mid-screen, or on a nameplate: the mouse there isn't the mouse on it (ns.HoverByRect).
-local NO_RECT = { cfProcAlerts = true, cfRotationStrip = true, cfTargetMarker = true, cfBodyArcs = true, cfDotGlow = true }
+local NO_RECT = { cfProcAlerts = true, cfPurgeRadar = true, cfRotationStrip = true, cfTargetMarker = true, cfBodyArcs = true, cfDotGlow = true }
 for _, row in ipairs(ROWS) do
 	table.insert(ns.ADDON_FRAMES, {
 		key = row[1], addon = ADDON, names = type(row[2]) == "table" and row[2] or { row[2] }, label = row[3], short = row[4], about = row[5],

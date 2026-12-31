@@ -222,3 +222,10 @@ ControllerForeverRotationLook a secure state driver, 1x1 off screen (Rotation.lu
 ControllerForeverTalkCover an invisible mouse cover over the game's talk window while its talk box is up (TalkBox/TalkKeys.lua:237)
 ControllerForeverTalkWordPage a click area over the next-page word of its talk box, a glow only under the mouse (TalkBox/TalkKeys.lua:107)
 ControllerForeverWindowX* click areas over its windows' close buttons, up while the window is (WindowSkins/WindowStyle.lua:433)
+
+# New by v4.2.12 (2026-12-31, read in its code)
+ControllerForeverGearSetsTab its Gear Sets tab on the side bar of the character window (GearSets.lua:1210)
+ControllerForeverGearSetsBind a secure key, 1x1 off screen (GearSets.lua:1335)
+ControllerForeverGearSetsKey a secure key, 1x1 off screen (GearSets.lua:1342)
+ControllerForeverPossessKey* secure keys while you control something (Mind Control), no art (Possess.lua:123)
+ControllerForeverBagsFightWatch* 1x1 secure helpers on the game's bag windows, no art (Bags/Inv_Fight.lua:468, 484)

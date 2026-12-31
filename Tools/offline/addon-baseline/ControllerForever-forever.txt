@@ -1,4 +1,4 @@
-# version 4.2.8
+# version 4.2.12
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_AKBView.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_ActionBars.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_ButtonNotes.lua
@@ -8,6 +8,7 @@ EnableMouse(false or a variable) in ControllerForever/ControllerForever_Forms.lu
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_HealFocus.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_Host.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_KeyBars.lua
+EnableMouse(false or a variable) in ControllerForever/ControllerForever_Kit.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_Kit_Look.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_Layout.lua
 EnableMouse(false or a variable) in ControllerForever/ControllerForever_LongPress.lua
@@ -62,6 +63,7 @@ frame ControllerForeverBagsFightItem*
 frame ControllerForeverBagsFightMouseClose
 frame ControllerForeverBagsFightStep
 frame ControllerForeverBagsFightWatch
+frame ControllerForeverBagsFightWatch*
 frame ControllerForeverBagsPlayBack
 frame ControllerForeverBagsReagentClose
 frame ControllerForeverBankMoveLegend
@@ -153,6 +155,9 @@ frame ControllerForeverGameTipSample
 frame ControllerForeverGamepadUIMover
 frame ControllerForeverGatherList
 frame ControllerForeverGatherPins
+frame ControllerForeverGearSetsBind
+frame ControllerForeverGearSetsKey
+frame ControllerForeverGearSetsTab
 frame ControllerForeverGroundDropCast
 frame ControllerForeverGuideMenu
 frame ControllerForeverGuideMenu*
@@ -259,7 +264,9 @@ frame ControllerForeverPointerClick
 frame ControllerForeverPointerToggle
 frame ControllerForeverPointerUse
 frame ControllerForeverPossessHeader
+frame ControllerForeverPossessKey
 frame ControllerForeverProcAlerts
+frame ControllerForeverPurgeRadar
 frame ControllerForeverQfgHandoff
 frame ControllerForeverQuestFocus
 frame ControllerForeverQuestFocusBox

@@ -266,7 +266,7 @@ cf.DotGlow = { lights = { corruption = { c = glow }, none = {} } }
 cf.ProcArt = { lights = { a = { c = artLight } }, mine = { b = { f = artMine } } }
 cf.Lockouts = { state = { units = { { container = lock }, {} } } }
 local named = {}
-for name, key in pairs({ Compass = "cfCompass", InfoBar = "cfInfoBar", RotationStrip = "cfRotationStrip", HealthOrb = "cfHealthOrb",
+for name, key in pairs({ Compass = "cfCompass", PurgeRadar = "cfPurgeRadar", InfoBar = "cfInfoBar", RotationStrip = "cfRotationStrip", HealthOrb = "cfHealthOrb",
 	PowerOrb = "cfPowerOrb", PlateMarker_target = "cfTargetMarker", PlateMarker_enemy = "cfTargetMarker",
 	PlateMarker_friend = "cfTargetMarker", PlateMarker_interact = "cfTargetMarker" }) do
 	named[name] = { Track(CreateFrame("Frame", "ControllerForever" .. name, UIParent), 1), "addon:" .. key }
@@ -283,6 +283,11 @@ for name, each in pairs(named) do
 		Check("8 its " .. name .. " hidden", each[1]:GetAlpha() < 0.05, each[1]:GetAlpha())
 		ns.SetEntryAlpha(entry, 1)
 		Check("8 its " .. name .. " back", each[1]:GetAlpha() > 0.95, each[1]:GetAlpha())
+	end
+end
+for _, each in ipairs(ns.ADDON_FRAMES) do
+	if each.key == "cfPurgeRadar" then
+		Check("8 its purge radar, mid-screen: not brought up by the mouse there", each.noRectHover == true)
 	end
 end
 
