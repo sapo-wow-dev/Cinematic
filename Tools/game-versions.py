@@ -1,4 +1,5 @@
-"""Every live game version is in our .toc files, or the game calls Cinematic
+"""Every live game version, and the next ones expected, are in our .toc files,
+or the game calls Cinematic
 out of date and doesn't load it (B353: retail went to 12.1.7, we listed
 12.1.0; the user's own client had "Load out of date AddOns" on, so no test
 here could show it).
@@ -10,9 +11,14 @@ here could show it).
 
 The live versions: Blizzard's public list (what the launcher reads), all
 regions, as a patch can be out in one before another, plus the games installed
-here. A test realm's newer version is only named ("coming"), never a problem.
+here.
 
-Exit 0: all listed. 1: one is missing. 2: none missing, but a client's version
+The next ones (ahead()): the game takes a .toc's numbers one by one, with no
+"any version", so the numbers a patch will likely have are listed before it is
+out, and it doesn't stop Cinematic from loading. Guesses, but for a retail test
+realm's version. A test realm's other newer versions are only named ("coming").
+
+Exit 0: all listed. 1: one is missing, live or expected. 2: none missing, but a client's version
 couldn't be read (no network and not installed here).
 """
 import concurrent.futures
@@ -29,6 +35,7 @@ LIVE = {"wow": "Retail", "wowf": "Forever", "wow_classic_era": "Classic Era", "w
         "wow_classic": "Classic", "wow_classic_titan": "Titan (China)"}
 TEST = {"wowt": "Retail PTR", "wowxptr": "Retail PTR 2", "wow_classic_ptr": "Classic PTR",
         "wow_classic_era_ptr": "Classic Era PTR"}
+RETAIL_PATCHES = (0, 5, 7)  # retail's usual numbering: 12.1.0, 12.1.5, 12.1.7, 12.2.0
 INTERFACE = re.compile(r"^(## Interface: *)([\d, ]+)", re.M)
 
 
@@ -36,6 +43,32 @@ def number(version):
     """12.1.7.71586 -> 120107, the way a .toc writes it."""
     major, minor, patch = version.split(".")[:3]
     return int(major) * 10000 + int(minor) * 100 + int(patch)
+
+
+def ahead(product, newest):
+    """The numbers this client's next patches will likely have, from its newest live one."""
+    if product == "wow":
+        minor, patch = newest // 100, newest % 100
+        coming = [minor * 100 + p for p in RETAIL_PATCHES if p > patch]
+        return (coming + [(minor + 1) * 100 + p for p in RETAIL_PATCHES])[:3]
+    if product == "wowf":  # (a young game: its small patches, and the next bigger one)
+        return [newest + 1, newest + 2, (newest // 100 + 1) * 100]
+    return [newest + 1]
+
+
+def expected(live):
+    """{number: client name} not live yet: ahead() of each client read, and a retail test realm's version."""
+    out = {}
+    for product, name in LIVE.items():
+        if live.get(product):
+            for n in ahead(product, max(map(number, live[product]))):
+                out[n] = name
+    newest = max(map(number, live.get("wow", ())), default=0)
+    for product in ("wowt", "wowxptr"):
+        for n in map(number, live.get(product, ())):
+            if newest and n > newest:
+                out[n] = "Retail"
+    return out
 
 
 def table(text, column):
@@ -76,7 +109,7 @@ def with_added(text, missing):
     """The .toc text with each missing number put before the first of its own game (same major version)."""
     listed = interfaces(text)
     for n in sorted(missing):
-        at = next((i for i, have in enumerate(listed) if have // 10000 == n // 10000), len(listed))
+        at = next((i for i, have in enumerate(listed) if have // 10000 == n // 10000 and have < n), len(listed))
         listed.insert(at, n)
     return INTERFACE.sub(lambda m: m.group(1) + ", ".join(map(str, listed)), text, count=1)
 
@@ -90,6 +123,10 @@ def judge(live, tocs):
             if files:
                 problems.append((number(version), "%s is on %s: %d is missing from %s"
                                  % (name, version, number(version), ", ".join(files))))
+    for n, name in sorted(expected(live).items()):
+        files = [f for f, have in tocs.items() if n not in have]
+        if files:
+            problems.append((n, "%s's next version, expected: %d is missing from %s" % (name, n, ", ".join(files))))
     return problems, [LIVE[p] for p in LIVE if not live.get(p)]
 
 
@@ -150,15 +187,24 @@ def selftest():
     old = "## Interface: 120100, 38000, 16001\r\n## Title: X\r\n"
     alive = {p: {"1.60.1.1"} for p in LIVE}
     alive["wow"] = {"12.1.7.71586"}
+    full = [120107, 16001] + list(expected(alive))
     checks = [
         ("a version as a .toc writes it", number("12.1.7.71586") == 120107 and number("1.15.9.7") == 11509),
         ("every region's version is read", versions_in(answer) == {"12.1.7.71586", "12.1.5.71000"}),
         ("an error page is no answer", versions_in("<html>not found</html>") == set()),
         ("the installed games are read", installed(info) == {"wowf": {"1.60.1.71619"}, "wow": {"12.1.7.71586"}}),
-        ("B353: 12.1.7 live, 120100 listed: found", [n for n, _ in judge(alive, {"a": interfaces(old)})[0]] == [120107]),
-        ("listed: no problem", judge(alive, {"a": [120107, 16001]}) == ([], [])),
-        ("missing from one file of two: found", len(judge(alive, {"a": [120107, 16001], "b": [16001]})[0]) == 1),
-        ("a client with no answer is said", judge({**alive, "wow_classic": set()}, {"a": [120107, 16001]})[1] == ["Classic"]),
+        ("B353: 12.1.7 live, 120100 listed: found", 120107 in [n for n, _ in judge(alive, {"a": interfaces(old)})[0]]),
+        ("listed: no problem", judge(alive, {"a": full}) == ([], [])),
+        ("missing from one file of two: found", [n for n, _ in judge(alive, {"a": full, "b": full[1:]})[0]] == [120107]),
+        ("a client with no answer is said", judge({**alive, "wow_classic": set()}, {"a": full})[1] == ["Classic"]),
+        ("retail's next three", ahead("wow", 120107) == [120200, 120205, 120207]
+         and ahead("wow", 120100) == [120105, 120107, 120200]),
+        ("Forever's and Classic Era's next", ahead("wowf", 16001) == [16002, 16003, 16100]
+         and ahead("wow_classic_era", 11509) == [11510]),
+        ("an expected one missing: found", [n for n, _ in judge(alive, {"a": [n for n in full if n != 120205]})[0]] == [120205]),
+        ("a test realm's new expansion is expected, its old build isn't",
+         130000 in expected({**alive, "wowxptr": {"13.0.0.1"}}) and 120105 not in expected({**alive, "wowt": {"12.1.5.1"}})),
+        ("no answer for a client: nothing expected of it", expected({}) == {}),
         ("--fix puts it by its own game, line ends kept",
          with_added(old, {120107, 38002}) == "## Interface: 120107, 120100, 38002, 38000, 16001\r\n## Title: X\r\n"),
     ]

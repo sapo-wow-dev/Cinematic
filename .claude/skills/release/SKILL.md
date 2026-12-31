@@ -115,8 +115,8 @@ in that feature's commit. For a dev-only feature:
      `sapowowdev+git@gmail.com` (the public identity: the plus address is
      meant), never the real name or the personal Gmail (see the
      public-identity memory).
-   - `python -I Tools/game-versions.py` (~2 s): every live game version is in
-     the `.toc` files. A FAIL is fixed first, before the release folder is
+   - `python -I Tools/game-versions.py` (~2 s): every live game version, and
+     the next ones expected, are in the `.toc` files. A FAIL is fixed first, before the release folder is
      made: "A new game version" below. A `coming:` line goes in the review.
    - Latest tag: `git tag --sort=-v:refname | head -1`. Next version = last
      number + 1 (v2.0.7 -> v2.0.8) unless the user gave one.
@@ -626,13 +626,18 @@ The user's own client has it ticked, so no test here shows it.
 here or not) and says:
 - **`<number> is missing`** (exit 1): blocks the release.
   `python -I Tools/game-versions.py --fix` adds it to every `.toc` (older
-  numbers stay). Same first two parts (12.1.0 -> 12.1.7): commit it and go
-  on. A new one (12.1 -> 12.2) means a bigger patch: ask the user whether
-  Cinematic has been played on it before saying it supports it.
+  numbers stay). Commit it and go on. A live version with a new second part
+  (12.1 -> 12.2) means a bigger patch: ask the user whether Cinematic has been
+  played on it before saying it supports it.
+- **`next version, expected: <number> is missing`** (exit 1, the same `--fix`,
+  no asking: the user, 2026-12-31): the next patches' likely numbers are
+  listed ahead, so a patch doesn't stop Cinematic from loading before we
+  release. Bigger ones (12.2) too, though untested. Each release fills the
+  list up again. Never a What's new line: listed isn't tested.
   At step 14, run `python -I Tools/prerelease.py --fast` after the commit.
 - **`NOT CHECKED`** (exit 2): no answer for that client. Run it again once;
   still none, ask the user whether to go without it.
-- **`coming:`**: a test realm has a newer version. Not a problem: one line in
+- **`coming:`**: a test realm has a newer version we don't list. Not a problem: one line in
   the review, so the user can add it before that patch is out.
 
 ## After a failed check (release and checkup)

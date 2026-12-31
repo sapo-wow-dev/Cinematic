@@ -198,7 +198,7 @@ files, except the offline check's per-client lists.
   on once per clone with
   `git config core.hooksPath Tools/hooks`.
 - `Tools/check-toc.py`: the dev TOC matches the release TOC.
-- `Tools/game-versions.py`: every live game version is in the TOCs (`--fix` adds one).
+- `Tools/game-versions.py`: every live game version and the next ones expected are in the TOCs (`--fix` adds them).
 - `Tools/offline/`: the addon loaded outside the game on a stand-in
   (`wow.lua`), with a few hundred checks; `check.lua` is the main one.
   `run.py` runs one; `many.py` runs several, three at a time (never a loop
