@@ -456,7 +456,7 @@ function ns.EditWords(desc)
 end
 
 -- Keys heard while a page asks (keys: a frame, up with it): On() and Off(); onKey(key) gives true for a key it took.
--- The rest go on to the game. Never touched in a fight. (Style/RowKit.lua's K.Keys is this.)
+-- The rest go on to the game. Never touched in a fight. (Style/RowKit.lua's K.Keys is this, and button 4's.)
 function ns.HearKeys(keys, onKey)
 	local function Off()
 		if InCombatLockdown() then return end

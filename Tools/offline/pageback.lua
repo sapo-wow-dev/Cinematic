@@ -130,6 +130,91 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	})
 	Open("Heal Vision")
 
+	-- The Style pages' own views: a view back at a time, as Esc and their "<", then the page before (card
+	-- 2026-12-31-style-pages-back). inner: a view opened from the first; deeper: one opened from there.
+	local function Opens(view) return function(P) P.Open(view, "all") end end
+	local function Goes(view, id) return function(P) P.Go(view, id) end end
+	local STYLE = {
+		{ "action", ns.actionPage, inner = Goes("border") },
+		{ "minimap", ns.minimapPage, inner = Goes("buttons") },
+		{ "chat", ns.chatPage, inner = Goes("text") },
+		{ "personal", ns.personalPage, inner = Goes("power") },
+		{ "tooltip", ns.tooltipPage, inner = Goes("text"), deeper = Goes("textMore") },
+		{ "unit", ns.unitPage, inner = Opens("name"), deeper = Opens("nameMore") },
+		{ "cast", ns.castPage, inner = Opens("text"), deeper = Opens("textMore") },
+		{ "raid", ns.raidPage, inner = Opens("bars"), deeper = Opens("byHealth") },
+		{ "names", ns.namePage, inner = Opens("theme"), deeper = Opens("name") },
+		{ "cooldown", ns.cooldownPage, inner = Goes("flash"), deeper = Goes("showin", "all") },
+		{ "combattext", ns.combatTextPage, inner = function(P) P.Open("spells") end, deeper = function(P) P.Open("add") end },
+		{ "selftext", ns.selfTextMenu, inner = function(P) P.Open("kinds") end, deeper = function(P) P.Open("shown") end },
+		{ "plates", ns.platePage, inner = function(P) P.Go({ t = "parts" }) end, deeper = function(P) P.OpenPart("name", nil, "parts") end },
+	}
+	local byId, ats = {}, {}
+	if client == "retail" then -- (Text on You is Forever's)
+		Is("retail: no Text on You page", table.remove(STYLE, 12)[2], nil)
+	end
+	for _, page in ipairs(STYLE) do
+		byId[page[1]] = page
+		for _, view in ipairs({ "first", "inner", "deeper" }) do
+			if view == "first" or page[view] then ats[#ats + 1] = page[1] .. "." .. view end
+		end
+	end
+	local function ViewOf(P)
+		local view = P.stack and P.stack[#P.stack] or P.view
+		if type(view) ~= "table" then return tostring(view) end
+		return table.concat({ view.t, tostring(view.r), tostring(view.part), tostring(P.stack and #P.stack) }, "|")
+	end
+	-- (Esc as the game gives it: to the frame on the page that hears keys.)
+	local function Escape(frame)
+		local heard = frame:IsVisible() and frame:GetScript("OnKeyDown")
+		if heard then heard(frame, "ESCAPE") return true end
+		for _, child in ipairs({ frame:GetChildren() }) do if Escape(child) then return true end end
+	end
+	dofile("Tools/offline/matrix.lua").Run({
+		name = "style-pages-back",
+		fixed = { client = client },
+		dims = { { "at", ats }, { "press", { "once", "twice", "list-open", "esc", "in-a-fight", "after-leaving" } } },
+		cell = function(c)
+			local id, view = c.at:match("^(%w+)%.(%w+)$")
+			local page = byId[id]
+			local P = page[2]
+			Open("Heal Vision")
+			Open("Letterbox")
+			Open(P.PAGE)
+			local here, seen = ns.SettingsPageNow(), { [ViewOf(P)] = "first" }
+			for _, step in ipairs({ "inner", "deeper" }) do
+				if view == step or view == "deeper" then
+					page[step](P)
+					Settle()
+					if seen[ViewOf(P)] then return "no view of its own: " .. step .. " " .. ViewOf(P) end
+					seen[ViewOf(P)] = step
+				end
+			end
+			if c.press == "after-leaving" then Open("Duel Vision") end
+			if c.press == "list-open" then
+				ns.Studio.C.OpenList(P.under, { { value = 1, text = "One" } }, 1, function() end)
+				if not ns.Studio.C.ListShown() then return "no list" end
+			end
+			fight = c.press == "in-a-fight"
+			if c.press == "esc" then Escape(SettingsPanel) Settle() else Press() end
+			fight = false
+			if c.press == "twice" then Press() end
+			local at = ns.SettingsPageNow()
+			local list = ns.Studio.C.ListShown() and ", its list open" or ""
+			return (at == here and "its " .. (seen[ViewOf(P)] or ViewOf(P)) .. " view" or tostring(at)) .. list
+		end,
+		expect = function(c)
+			local view = c.at:match("%.(%w+)$")
+			if c.press == "after-leaving" then return "its first view" end
+			if c.press == "in-a-fight" then return "its " .. view .. " view" end
+			if c.press == "esc" and view == "first" then return "its first view" end
+			local steps = { deeper = "its inner view", inner = "its first view", first = "Letterbox" }
+			if c.press == "twice" then return ({ deeper = "its first view", inner = "Letterbox", first = "Heal Vision" })[view] end
+			return steps[view]
+		end,
+	})
+	Open("Heal Vision")
+
 	-- Every page, the Cinematic page's own places too: left for another, then back.
 	local places = { "Keybinds", "Profiles", "Favorites", "Keyboard Map", "Marker wheel" }
 	for _, page in ipairs(ns.SettingsPages()) do

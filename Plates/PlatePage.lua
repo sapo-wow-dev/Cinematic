@@ -1233,6 +1233,11 @@ function ns.CreatePlatePage(kit)
 			selected = Outlined, tooltip = kit.Tooltip, onDown = DragStart, onUp = DragEnd })
 		P.keys = CreateFrame("Frame", nil, root)
 		P.keys:SetAllPoints(root)
+		ns.OnPageInnerBack(function() -- (mouse button 4: as Esc, UI/PageBack.lua)
+			if P.view.t == "home" or not P.keys:IsVisible() then return false end
+			P.Back()
+			return true
+		end)
 		-- (Heard only while the page is up.)
 		P.keys:SetScript("OnEvent", function(_, event)
 			if event == "PLAYER_REGEN_DISABLED" then KeysOff() elseif P.view.t ~= "home" then KeysOn() end

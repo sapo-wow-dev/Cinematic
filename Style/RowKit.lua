@@ -549,7 +549,16 @@ end
 
 -- Keys heard while a page asks (keys: a frame, up with it): On() and Off(); onKey(key) gives true for a key it took.
 -- The rest go on to the game. Never touched in a fight.
-K.Keys = ns.HearKeys
+-- Mouse button 4 does what the page's Esc does (UI/PageBack.lua): a view back, a list still open closed with it.
+-- Cost: one closure a page, asked on a press of button 4 only.
+function K.Keys(keys, onKey)
+	ns.OnPageInnerBack(function()
+		if not keys:IsVisible() then return false end
+		C.CloseList()
+		return onKey("ESCAPE")
+	end)
+	return ns.HearKeys(keys, onKey)
+end
 -- A page's own part in the arrow's undo (Options.lua's bar.Undo): drawn again after it. Its step on, for the glow.
 function K.UndoWith(P)
 	return function(run)
