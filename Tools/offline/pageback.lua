@@ -98,6 +98,38 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Is("Escape: no longer waiting", ns.KeybindListening(), false)
 	end
 
+	-- Tooltips' Parts: a view back at a time, as its "<", then the page before (card 2026-12-31-tooltip-parts-back).
+	Open("Tooltips")
+	local tips, parts = ns.SettingsPageNow(), ns.showPages.Tooltips.page
+	dofile("Tools/offline/matrix.lua").Run({
+		name = "tooltip-parts-back",
+		fixed = { client = client },
+		dims = { { "view", { "lines", "parts", "level", "type" } }, { "press", { "once", "twice", "in-a-fight", "after-leaving" } } },
+		cell = function(c)
+			Open("Heal Vision")
+			Open("Letterbox")
+			Open("Tooltips")
+			if c.view ~= "lines" then parts.Go(c.view) end
+			Settle()
+			if c.press == "after-leaving" then Open("Duel Vision") end
+			fight = c.press == "in-a-fight"
+			Press()
+			fight = false
+			if c.press == "twice" then Press() end
+			local at = ns.SettingsPageNow()
+			return at == tips and "Tooltips, " .. (parts.view or "lines") or tostring(at)
+		end,
+		expect = function(c)
+			if c.press == "after-leaving" then return "Tooltips, lines" end
+			if c.press == "in-a-fight" then return "Tooltips, " .. c.view end
+			local steps = { type = "parts", level = "parts", parts = "lines", lines = "Letterbox", Letterbox = "Heal Vision" }
+			local at = steps[c.view]
+			if c.press == "twice" then at = steps[at] end
+			return (at == "parts" or at == "lines") and "Tooltips, " .. at or at
+		end,
+	})
+	Open("Heal Vision")
+
 	-- Every page, the Cinematic page's own places too: left for another, then back.
 	local places = { "Keybinds", "Profiles", "Favorites", "Keyboard Map", "Marker wheel" }
 	for _, page in ipairs(ns.SettingsPages()) do

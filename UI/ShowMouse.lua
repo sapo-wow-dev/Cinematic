@@ -193,6 +193,12 @@ local function PartsView(P, page, event)
 		kit.Refresh()
 	end
 	event.go = function() page.Go("parts") end
+	local function Back() page.Go(page.view ~= "parts" and "parts" or nil) end
+	ns.OnPageInnerBack(function() -- (mouse button 4: as the "<", UI/PageBack.lua)
+		if not (page.view and canvas:IsVisible()) then return false end
+		Back()
+		return true
+	end)
 	canvas:HookScript("OnHide", function()
 		Leave()
 		page.view, page.tryParts, page.tryAnswer, content.fitTail = nil, nil, nil, nil
@@ -213,7 +219,7 @@ local function PartsView(P, page, event)
 		back:SetHeight(28)
 		back.arrow = P.Text(back, "GameFontNormal", "<", "LEFT", 6)
 		back.words = P.Text(back, "GameFontHighlightLarge", "", "LEFT", 24)
-		back:SetScript("OnClick", function() page.Go(page.view ~= "parts" and "parts" or nil) end)
+		back:SetScript("OnClick", Back)
 		back:SetScript("OnEnter", function() back.words:SetTextColor(1, 0.82, 0) end)
 		back:SetScript("OnLeave", function() back.words:SetTextColor(1, 1, 1) end)
 		back.searchSkip = true

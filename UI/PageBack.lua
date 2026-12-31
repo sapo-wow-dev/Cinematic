@@ -66,10 +66,15 @@ function ns.NotePage()
 	C_Timer.After(0, Note)
 end
 
+-- A page with views of its own: back() goes one back, or gives false (not on screen, or at its first).
+local inner = {}
+function ns.OnPageInnerBack(back) inner[#inner + 1] = back end
+
 -- One page back; false with none.
 function ns.SettingsPageBack()
 	if InCombatLockdown() then return false end
 	if ns.PageInnerBack and ns.PageInnerBack() then return true end -- (a view inside the page: back to the page first)
+	for _, back in ipairs(inner) do if back() then return true end end
 	if #trail < 2 then return false end
 	trail[#trail] = nil
 	Open(trail[#trail])
