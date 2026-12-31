@@ -1,4 +1,4 @@
-## Interface: 120100, 50504, 40402, 38000, 20506, 16001, 11509, 11508
+## Interface: 120107, 120100, 50504, 40402, 38002, 38000, 20506, 16001, 11509, 11508
 ## Title: Cinematic
 ## Notes: Brings Azeroth to life: fades your UI between fights and adds cinematic cameras, letterbox bars, weather, Visions and more.
 ## Notes-deDE: Erweckt Azeroth zum Leben: blendet dein UI zwischen Kämpfen aus und bringt filmische Kameras, Kinobalken, Wetter, Visions und mehr.

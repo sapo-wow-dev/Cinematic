@@ -9,6 +9,12 @@ so a release doesn't carry it in context every run).
 Cinematic.toc, or player code calling `ns.TestKit`, is a finding (check-toc and
 the packaged build would ship it).
 
+## "TOCs: every live game version listed" (`Tools/game-versions.py`)
+
+A live client's version isn't in the `.toc` files, so the game wouldn't load
+Cinematic there. SKILL.md, "A new game version". NOT CHECKED in a passing line:
+that client gave no answer; step 14 asks again.
+
 ## Game settings (CVars) put back (the "game settings" line, `Tools/cvarcheck.py`)
 
 USER RULE (2026-12-12): anything we touch gets put back, and a new one is

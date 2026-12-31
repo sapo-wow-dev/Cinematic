@@ -26,6 +26,8 @@ PASS or FAIL line with its own time, then one line for all of it:
 - luacheck (baseline 0 warnings) and the Lua 5.1 compile of every .lua (the
   200-local cap and syntax, which luacheck misses);
 - check-toc.py (dev TOC = release TOC + dev files, packaging);
+- game-versions.py: every live game version is in the TOCs (else the game calls
+  the addon out of date and doesn't load it);
 - local-room.py: files near Lua's 200-local cap (named, never a FAIL);
 - the full offline check (Tools/offline/check.lua: the profile modules, the
   built-in profiles' settings, setting ids);
@@ -805,6 +807,15 @@ def last_line(output, starts=None):
     return lines[-1].strip() if lines else ""
 
 
+def judge_versions(ok, output):
+    """Tools/game-versions.py: a missing version fails; a client that gave no answer is said, not failed (the
+    release asks again right before its tag, and stops there)."""
+    lines = [l.replace("game versions: ", "", 1) for l in output.splitlines()
+             if " is missing from " in l or "NOT CHECKED" in l]
+    total = last_line(output, "game versions:").replace("game versions: ", "", 1)
+    return total.startswith("0 missing"), "; ".join([total] + lines)
+
+
 def judge_luacheck(ok, output):
     total = last_line(output, "Total:")
     return ok and "0 warnings / 0 errors" in total, total
@@ -1501,6 +1512,9 @@ def main():
             name = "Lua 5.1 compile" if len(parts) == 1 else "Lua 5.1 compile (%d/%d)" % (i, len(parts))
             jobs.append(Job(name, compile_cmd + part, judge_compile))
         jobs.append(Job("TOCs", [PY, "-I", "Tools/check-toc.py"], lambda ok, out: (ok, last_line(out))))
+        jobs.append(Job("TOCs: every live game version listed", [PY, "-I", "Tools/game-versions.py"], judge_versions))
+        jobs.append(Job("game version check's own checks (Tools/game-versions.py selftest)",
+                        [PY, "-I", "Tools/game-versions.py", "selftest"], judge_test))
         jobs.append(Job("locals to spare (Lua's 200 cap)", [PY, "-I", "Tools/local-room.py"], judge_room))
         # (On but unchanged = off, Tools/inert-plan.md: each hub's pages on with
         # nothing picked cost what the part left out does; leftovers already

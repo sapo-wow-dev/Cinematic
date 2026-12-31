@@ -115,6 +115,9 @@ in that feature's commit. For a dev-only feature:
      `sapowowdev+git@gmail.com` (the public identity: the plus address is
      meant), never the real name or the personal Gmail (see the
      public-identity memory).
+   - `python -I Tools/game-versions.py` (~2 s): every live game version is in
+     the `.toc` files. A FAIL is fixed first, before the release folder is
+     made: "A new game version" below. A `coming:` line goes in the review.
    - Latest tag: `git tag --sort=-v:refname | head -1`. Next version = last
      number + 1 (v2.0.7 -> v2.0.8) unless the user gave one.
    - `git status --short`, `git diff --stat`, and the untracked files.
@@ -551,9 +554,12 @@ in that feature's commit. For a dev-only feature:
    it goes in.
 
 14. **Push and tag**, from the release folder, in one atomic push (never a tag
-    out without its commits):
+    out without its commits). **The game versions first, every release** (the
+    fast path and quick too: they skip the other checks, and a patch can come
+    out after a checkup). It reads the committed files; the tag is made only on
+    exit 0, else "A new game version" below:
     ```
-    git tag -a vX.Y.Z -m "vX.Y.Z"
+    python -I Tools/game-versions.py --ref HEAD && git tag -a vX.Y.Z -m "vX.Y.Z"
     git push --atomic origin release/vX.Y.Z:main vX.Y.Z
     ```
     (The fast path, and quick: `git push --atomic origin main vX.Y.Z`.)
@@ -565,7 +571,7 @@ in that feature's commit. For a dev-only feature:
     step 15 (the bug list is /cleanup's).
 
     **If the workflow can't run** (GitHub down again): tag locally
-    (`git tag -a vX.Y.Z -m "vX.Y.Z"`), then
+    (the same first line, game versions and tag), then
     `python -I Tools/build-zip.py vX.Y.Z` builds
     `Release/Cinematic-vX.Y.Z.zip` from the tag, like the packager. The user
     uploads it on CurseForge (Files > Add File): display name `vX.Y.Z`,
@@ -610,6 +616,24 @@ in that feature's commit. For a dev-only feature:
     (`use_worktree: false`), prompt `/cleanup vX.Y.Z` plus the findings left
     for it. Without that tool, tell the user to type `/cleanup`. The
     release is done either way; never wait for it.
+
+## A new game version (B353)
+
+A game version missing from the `.toc` files makes the game call Cinematic out
+of date: it doesn't load for anyone without "Load out of date AddOns" ticked.
+The user's own client has it ticked, so no test here shows it.
+`Tools/game-versions.py` asks Blizzard's public list (every client, installed
+here or not) and says:
+- **`<number> is missing`** (exit 1): blocks the release.
+  `python -I Tools/game-versions.py --fix` adds it to every `.toc` (older
+  numbers stay). Same first two parts (12.1.0 -> 12.1.7): commit it and go
+  on. A new one (12.1 -> 12.2) means a bigger patch: ask the user whether
+  Cinematic has been played on it before saying it supports it.
+  At step 14, run `python -I Tools/prerelease.py --fast` after the commit.
+- **`NOT CHECKED`** (exit 2): no answer for that client. Run it again once;
+  still none, ask the user whether to go without it.
+- **`coming:`**: a test realm has a newer version. Not a problem: one line in
+  the review, so the user can add it before that patch is out.
 
 ## After a failed check (release and checkup)
 
@@ -663,7 +687,7 @@ offline check still runs (step 2a): GitHub runs it on every push.
 4. **One commit** with everything: `git add <files>` (never `-A`), subject in
    the house style ("Area: what changed, for players", American English,
    dev-only work only in the body, no "Fixes #N"), no Co-Authored-By line.
-5. Push, tag, push the tag (step 14, atomic; while GitHub is down, its manual
+5. Push, tag, push the tag (step 14, its game version check included, atomic; while GitHub is down, its manual
    zip instead), then report the version, the commit,
    the Actions link, and what was left out; start /cleanup as step 15 does.
    Mention that translations
