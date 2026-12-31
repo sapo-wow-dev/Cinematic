@@ -19,7 +19,7 @@ rule, so it can be controlled by zone name. Session "Sway show-in by zone name".
   on in a session where it loaded off.
 - CQL already has `zone:<uiMapID>` (a zone and what it holds) and
   `subzone:"name"` (RuleAxes.lua), with ZONE_CHANGED* events. The Shoulder Cam's
-  own row is `shoulder:cam` (default "not indoors or instance"), read with
+  own row is `shoulder:cam` (default "not indoors"), read with
   ns.RuleFactsNow + ns.RuleShows.
 - Why not a plain "Show in" row for sway: it was dropped on 2026-12-11 because
   off was one-way. That reason is gone for off/on writes of 0.01 and the loaded

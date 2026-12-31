@@ -120,11 +120,11 @@ local POLL = 0.2 -- seconds between checks for a pause (mounting, a camera start
 -- into the rule once (MovePauseBoxes).
 local ROW_KEY = "shoulder:cam"
 ns.CINE_SHOW_SETTING[ROW_KEY] = "shoulderCamAlways"
--- (Since 2026-12-03, user: on mounts too, "not indoors or instance"; it was
--- "(not indoors and not mounted) or instance" from 2026-11-17. A row's default
--- is saved into the settings as they load (Core.lua), so players who had the
--- old one keep it till they reset; no update moves them.)
-ns.RULE_DEFAULTS[ROW_KEY] = "not indoors or instance"
+-- (Since 2026-12-31, user: "not indoors", off inside dungeons too; it was
+-- "not indoors or instance" from 2026-12-03 and "(not indoors and not mounted)
+-- or instance" from 2026-11-17. For new installs and a Reset: a player from
+-- before keeps theirs, Migrations.lua's shoulderNotIndoorsV1.)
+ns.RULE_DEFAULTS[ROW_KEY] = "not indoors"
 local function MovePauseBoxes(db)
 	if db.shoulderPauseMoved then return end
 	db.shoulderPauseMoved = true

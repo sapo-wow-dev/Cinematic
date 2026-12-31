@@ -251,7 +251,7 @@ WorldFrame.GetEffectiveScale = function() return 1 end
 ns.ActiveEvent = function() return me.camera and "Sim", me.camera end
 -- (The Shoulder Cam row's rule it was built with, (not indoors and not mounted)
 -- or instance (the sim never enters an instance), unless a variant takes one
--- out. Its default since 2026-12-03, "not indoors or instance": the "mounted"
+-- out. Its default since 2026-12-31, "not indoors": the "mounted"
 -- variant.)
 local pauseMounted, pauseIndoors = variant ~= "mounted", variant ~= "indoors"
 ns.RowOnNow = function()

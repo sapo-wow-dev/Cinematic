@@ -10787,6 +10787,7 @@ end
 -- for outside it off), and the Glow's rule just "inn". A player from before keeps the old start wherever nothing's said:
 -- live settings, saved profiles and reset points (by their built-in's old base), backups and older shared codes (stored
 -- against the defaults). Tools/offline/atmospherestart.lua. Cost: once ever, a base per copy.
+ns.SHOULDER_RULE_OLD = "not indoors or instance" -- (the Shoulder Cam's start rule till 2026-12-31)
 local ATMOSPHERE_OLD = { weatherPage = true, outsideCineMusic = true }
 local GLOW_ROW, GLOW_OLD = "effect:inn", "inn and indoors"
 function ns.AtmosphereStartForImport(store, base)
@@ -10801,6 +10802,7 @@ function ns.AtmosphereStartForImport(store, base)
 		local rules = {}
 		for key, rule in pairs(base and type(base.frameRules) == "table" and base.frameRules or ns.RULE_DEFAULTS) do rules[key] = rule end
 		rules[GLOW_ROW] = GLOW_OLD
+		rules["shoulder:cam"] = ns.SHOULDER_RULE_OLD -- (changed since, shoulderNotIndoorsV1 below: not today's written as theirs)
 		store.frameRules = rules
 	elseif store.frameRules[GLOW_ROW] == nil then
 		store.frameRules[GLOW_ROW] = GLOW_OLD
@@ -11511,6 +11513,28 @@ STEPS[#STEPS + 1] = function()
 	if ns.db.talentLinkGoneV1 then return end
 	if not ns.newInstall then ns.HelpersGoneForOld(ns.db, ns.TalentLinkGoneForImport) end
 	ns.db.talentLinkGoneV1 = true
+end
+
+-- The Shoulder Cam's Show in row starts as "not indoors" since 2026-12-31 (the user: new installs and Resets only; it was
+-- "not indoors or instance"). The live settings hold the old rule already (Core.lua saves a row's start rule as they load);
+-- a saved profile, reset point, backup or older shared code with none gets it written. A rule of the player's own, or a
+-- cleared one (""), stays. Tools/offline/shoulderdefaultrule.lua. Cost: once ever, a base per saved profile.
+function ns.ShoulderRuleOldForImport(store, base)
+	if type(store) ~= "table" then return end
+	if type(store.frameRules) ~= "table" then
+		-- (With no rules of its own it went by its base's: those, all of them.)
+		local rules = {}
+		for key, rule in pairs(base and type(base.frameRules) == "table" and base.frameRules or ns.RULE_DEFAULTS) do rules[key] = rule end
+		rules["shoulder:cam"] = ns.SHOULDER_RULE_OLD
+		store.frameRules = rules
+	elseif store.frameRules["shoulder:cam"] == nil then
+		store.frameRules["shoulder:cam"] = ns.SHOULDER_RULE_OLD
+	end
+end
+STEPS[#STEPS + 1] = function()
+	if ns.db.shoulderNotIndoorsV1 then return end
+	if not ns.newInstall then ns.PersonalFormForOld(ns.db, ns.ShoulderRuleOldForImport) end
+	ns.db.shoulderNotIndoorsV1 = true
 end
 
 -- Runs them all, each on its own: an error is logged and reported (the

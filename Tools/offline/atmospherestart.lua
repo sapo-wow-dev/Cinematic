@@ -53,7 +53,9 @@ else
 	Is("a profile that says nothing: the old start", saved.Unset, true, true, OLD_RULE)
 	Is("...loaded, the same", ns.ProfileSettings("Unset"), true, true, OLD_RULE)
 	local missing
-	for key, rule in pairs(all) do if key ~= GLOW and saved.Unset.frameRules[key] ~= rule then missing = key end end
+	-- (The Shoulder Cam's start rule changed on 2026-12-31: theirs is the one before, shoulderdefaultrule.lua.)
+	local was = { ["shoulder:cam"] = "not indoors or instance" }
+	for key, rule in pairs(all) do if key ~= GLOW and saved.Unset.frameRules[key] ~= (was[key] or rule) then missing = key end end
 	Check("...every other row's rule as it was", missing == nil, missing)
 	Check("...the defaults' own list untouched", all[GLOW] == "inn")
 	Is("...in a wrapped copy", saved.Wrapped.settings, true, true, OLD_RULE)
@@ -84,6 +86,6 @@ local function Read(since, settings)
 end
 Is("a code from before: the old start", Read(20270119, Store()), true, true, "inn and not taxi and indoors")
 Is("...its own picks kept", Read(20270119, Store(false, false, { [GLOW] = "city" })), false, false, "city and not taxi") -- (city: on a flight path too since 2026-12-29)
-Is("a code from now: nothing filled in", Read(20270120, Store()), nil, nil, nil)
+Is("a code from now: nothing filled in", Read(20270202, Store()), nil, nil, nil)
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 if fails > 0 then os.exit(1) end
