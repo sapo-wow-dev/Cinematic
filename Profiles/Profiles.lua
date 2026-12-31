@@ -1342,7 +1342,7 @@ local RESET_KEEPS = {
 	"extraFrames", -- (frames you added)
 	"cvarsLeftAlone", -- (game settings you kept as yours: the Game Settings page)
 	"devEdits", -- (the dev copy's Module Editor)
-	"flightTimes", "questDrops", "frameAddons", "smartFindLooks", "addonLooks", "goodSpeeds", "ownSpeeds", "selfTest",
+	"flightTimes", "questDrops", "fishGotAway", "frameAddons", "smartFindLooks", "addonLooks", "goodSpeeds", "ownSpeeds", "selfTest",
 	"slashUsage", -- (the /cine commands you use most: SlashComplete.lua)
 	"shoulderCamScales", "shoulderCalibrations", -- (Shoulder Cam size factors measured per race/sex)
 	"exploreIndex", -- (the game's Explore achievements' places, for this game build: CardMoments.lua)

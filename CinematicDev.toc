@@ -645,6 +645,7 @@ Dev\DuelTargetTest.lua
 Dev\EuiSwingTest.lua
 Dev\EuiCastTest.lua
 Dev\ElvFishBarTest.lua
+Dev\FishCastTest.lua
 Dev\ElvUIPartyTest.lua
 Dev\FlareUISupportTest.lua
 Dev\FlareUIHealthClickTest.lua

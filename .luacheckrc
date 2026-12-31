@@ -289,7 +289,7 @@ read_globals = {
 	"Quit",
 	"ResetView",
 	"SERVER_MESSAGE_PREFIX",
-	"SPELL_FAILED_NOT_FISHABLE",
+	"SPELL_FAILED_NOT_FISHABLE", "ERR_FISH_ESCAPED", "ERR_FISH_NOT_HOOKED",
 	"SaveAddOns",
 	"SaveBindings",
 	"SetBinding",

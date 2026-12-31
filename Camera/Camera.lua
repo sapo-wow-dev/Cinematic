@@ -532,7 +532,12 @@ do
 			elseif ns.db and ns.db.fishHeldVolume then
 				local mine = token
 				C_Timer.After(RESTORE_AFTER, function()
-					if mine == token then Restore() end
+					-- (Cast again over a cast: the old one's stop can come after the
+					-- new one's start, so a bobber still out keeps it loud.)
+					local channel = select(8, UnitChannelInfo("player"))
+					local out = type(channel) == "number" and not (issecretvalue and issecretvalue(channel))
+						and IsFishingSpell(channel)
+					if mine == token and not out then Restore() end
 				end)
 			end
 		end))
@@ -670,6 +675,66 @@ do
 		return false
 	end
 
+	-- Use a lure when needed (fishLure): no game call says how much skill a
+	-- place wants, but a fish only gets away when yours is too low. So the skill
+	-- it got away at is kept per place (CinematicDB.fishGotAway, for all your
+	-- characters), and the next casting click there puts a lure on the pole
+	-- first, until your skill is higher than that. Worked out in the click
+	-- alone, never per frame.
+	-- Strongest first. (One that twice didn't go on, too high for your skill
+	-- say, is left out until the next login or /reload.)
+	local lure = { ids = { 6533, 6532, 7307, 6530, 6811, 6529 }, fails = {}, triedAt = -math.huge }
+	local LURE_AGAIN = 10 -- seconds: a click this soon after a lure's casts Fishing, whatever became of the lure
+	ns.canFishLure = not ns.isRetail and GetProfessions and C_Item and C_Item.GetWeaponEnchantInfo and true or false
+	function lure.Place()
+		return (GetRealZoneText() or "") .. "/" .. (GetSubZoneText() or "")
+	end
+	function lure.Skill()
+		local fishing = select(4, GetProfessions())
+		if not fishing then return nil end
+		local _, _, rank, _, _, _, _, bonus = GetProfessionInfo(fishing)
+		if issecretvalue and (issecretvalue(rank) or issecretvalue(bonus)) then return nil end
+		return type(rank) == "number" and rank + (tonumber(bonus) or 0) or nil
+	end
+	function lure.PoleHasOne()
+		local ok, enchants = pcall(C_Item.GetWeaponEnchantInfo, 0) -- (0: Enum.WeaponSlot's main hand)
+		if not ok or type(enchants) ~= "table" then return true end -- (can't tell: none used)
+		for _, enchant in ipairs(enchants) do
+			if ns.Flag(enchant.hasEnchant) then return true end
+		end
+		return false
+	end
+	function lure.GotAway()
+		if not ns.canFishLure or not ns.db or not ns.db.fishLure or not ns.db.handleFishing
+			or ns.LEFT_OUT_SWITCHES.handleFishing then return end
+		local skill, place = lure.Skill(), lure.Place()
+		if not skill then return end
+		if type(CinematicDB.fishGotAway) ~= "table" then CinematicDB.fishGotAway = {} end
+		CinematicDB.fishGotAway[place] = math.max(skill, tonumber(CinematicDB.fishGotAway[place]) or 0)
+		ns.Log("fishing", ("a fish got away at skill %d in %s"):format(skill, place))
+	end
+	-- The lure this click should put on, or nil: cast Fishing.
+	function lure.Next()
+		if not ns.canFishLure or not ns.db or not ns.db.fishLure or GetTime() - lure.triedAt < LURE_AGAIN then return nil end
+		-- (How the last one went, before anything else: with it on, your skill
+		-- is higher, so nothing below would look.)
+		if lure.tried then
+			lure.fails[lure.tried], lure.tried = not lure.PoleHasOne() and (lure.fails[lure.tried] or 0) + 1 or nil, nil
+		end
+		local lost = type(CinematicDB.fishGotAway) == "table" and tonumber(CinematicDB.fishGotAway[lure.Place()])
+		if not lost or ns.Flag(UnitChannelInfo("player")) or ns.Flag(UnitCastingInfo("player")) then return nil end
+		local skill = lure.Skill()
+		if not skill or skill > lost or lure.PoleHasOne() then return nil end
+		for _, id in ipairs(lure.ids) do
+			if (lure.fails[id] or 0) < 2 and (C_Item.GetItemCount(id) or 0) > 0 then
+				lure.tried, lure.triedAt = id, GetTime()
+				ns.Log("fishing", ("lure %d: this click puts it on"):format(id))
+				return id
+			end
+		end
+		return nil
+	end
+
 	-- For /cine debug fishing.
 	-- (Objects aren't units to UnitExists: their name and GUID are asked
 	-- straight, and the game's own event for the pick changing is noted.)
@@ -754,7 +819,10 @@ do
 				self.clickedAt = GetTime() -- (a cast from here isn't "your own": see miss.OnSpell)
 				local both = IsMouseButtonDown("LeftButton") or GetTime() - leftDownAt < BOTH_BUTTONS_WINDOW
 				if not InCombatLockdown() then
-					self:SetAttribute("type", not both and "spell" or nil)
+					local id = not both and lure.Next() or nil
+					self:SetAttribute("item", id and "item:" .. id or nil)
+					self:SetAttribute("target-slot", id and 16 or nil) -- (the pole)
+					self:SetAttribute("type", not both and (id and "item" or "spell") or nil)
 				end
 			end)
 		elseif event == "PLAYER_REGEN_DISABLED" then
@@ -877,6 +945,8 @@ do
 		local now = GetTime()
 		if event == "UNIT_SPELLCAST_CHANNEL_START" then
 			miss.chanStart, miss.shortEnd = now, nil
+			miss.castAt = now -- (Quick recast counts from here; a recast's late stop leaves it)
+			miss.castOurs = castButton and castButton.clickedAt and now - castButton.clickedAt < 1 or false
 			if not (castButton and castButton.clickedAt and now - castButton.clickedAt < 1) then
 				miss.Clear("you cast Fishing yourself")
 			end
@@ -929,7 +999,12 @@ do
 			return
 		end
 		local taken
-		if (poleEquipped or ns.FishCamOn()) and IsSkillError(message, typeName) then
+		if typeName == "ERR_FISH_ESCAPED" or message == ERR_FISH_ESCAPED then
+			lure.GotAway()
+			taken = "got away"
+		elseif typeName == "ERR_FISH_NOT_HOOKED" or message == ERR_FISH_NOT_HOOKED then
+			taken = "reeled in early" -- (the bobber was in the water: no miss)
+		elseif (poleEquipped or ns.FishCamOn()) and IsSkillError(message, typeName) then
 			skillBlockedUntil = GetTime() + SKILL_PAUSE
 			taken = "skill"
 		elseif IsMissError(message, typeName) or miss.JustCast() then
@@ -1120,16 +1195,23 @@ do
 			end
 			ns.ApplyCVarSet(REEL_CVARS, holdReel)
 		end
+		-- Quick recast (fishQuickRecast): this soon after a cast, what casts
+		-- casts again (one click: the game drops the old cast for the new one).
+		local quick = fishing and poleEquipped and not inCombat and ns.db and ns.db.handleFishing
+			and not ns.LEFT_OUT_SWITCHES.handleFishing
+			and now - (miss.castAt or -math.huge) < (tonumber(ns.db.fishQuickRecast) or 0)
 		local reel = reelAny
 		local reelMouse = reel and not IsMouseButtonDown("LeftButton") and not ns.Flag(UnitExists("mouseover"))
 		if not rightHeld then
-			SetRecast("BUTTON2", (want and "cast") or (reelMouse and "reel"))
+			local again = quick and ns.db.fishRightClickCast and not IsMouseButtonDown("LeftButton")
+				and not ns.Flag(UnitExists("mouseover"))
+			SetRecast("BUTTON2", ((want or again) and "cast") or (reelMouse and "reel"))
 		end
 		-- The keys that cast Fishing from the bars (held ones stay as pressed).
 		local reelKeys = reelAny
 		for key in pairs(fishKeys) do
 			if not IsKeyHeld(key) then
-				SetRecast(key, reelKeys and "reel")
+				SetRecast(key, reelKeys and not quick and "reel") -- (quick: the bar's own Fishing)
 			end
 		end
 		-- The gamepad button: no mouse to be on things, so just the camera or the pole.
@@ -1146,7 +1228,9 @@ do
 		end
 		local keyWant = ready and poleEquipped and ((fishCam and settled) or poleReady)
 		if next(interactKeys) then
-			local interactWant = keyWant and not InteractNear()
+			-- (Quick: the bobber may be the pick by now. Only after a cast from
+			-- these keys, when nothing was near.)
+			local interactWant = (keyWant and not InteractNear()) or (quick and miss.castOurs)
 			for key in pairs(interactKeys) do
 				if not IsKeyHeld(key) then SetRecast(key, interactWant and "cast") end
 			end
@@ -1174,7 +1258,7 @@ do
 			local held = IsKeyHeld(key) or (kind ~= "jump" and IsMouseButtonDown(kind))
 			if not held then
 				local free = kind == "jump" or mouseFree
-				SetRecast(key, (keyWant and free and "cast") or (reel and free and "reel"))
+				SetRecast(key, ((keyWant or quick) and free and "cast") or (reel and free and "reel"))
 			end
 		end
 		for key in pairs(bound) do
@@ -1186,7 +1270,7 @@ do
 		if padKey and not IsKeyHeld(padKey) and not (reelKeys and fishKeys[padKey]) then
 			local padOn = ns.db.fishGamepadCast and ns.IsGamePadOn()
 			local padWant = ready and padOn and poleEquipped and ((fishCam and settled) or poleReady)
-			SetRecast(padKey, (padWant and "cast") or (reel and padOn and "reel"))
+			SetRecast(padKey, ((padWant or (quick and padOn)) and "cast") or (reel and padOn and "reel"))
 		end
 	end), function()
 		-- (The pole, the fish camera or a cast only with the Fishing page on; what

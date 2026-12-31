@@ -80,8 +80,9 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		Check(pages["Quality Settings"].keys[key] == nil and ns.DEFAULTS[key] == nil, "gone: " .. key)
 	end
 	for _, key in ipairs({ "handleFishing", "fishRightClickCast", "fishInteractCast", "fishJumpCast", "fishMouse3Cast", "fishMouse4Cast",
-		"fishMouse5Cast", "fishRecastDelay", "fishMissPause", "fishRightClickReel", "hideFishingCastBar", "fishVolume", "fishMasterVolume",
+		"fishMouse5Cast", "fishRecastDelay", "fishQuickRecast", "fishMissPause", "fishRightClickReel", "hideFishingCastBar", "fishVolume", "fishMasterVolume",
 		"fishSfxVolume", "fishVolumeBackground" }) do Kept("Fishing", key) end
+	if ns.isRetail then Check(pages.Fishing.keys.fishLure == nil, "no lure row on retail") else Kept("Fishing", "fishLure") end
 	for _, key in ipairs({ "keyboardMap", "kbLayout", "kbExtended", "kbMouse", "kbRound", "kbKeySize", "kbWidth", "kbHeight", "kbTextScale",
 		"kbHideUnbound", "kbHideEmpty", "kbHideCommands", "kbSplitWords", "kbColorAction", "kbColorActionR", "kbColorUnbound" }) do
 		Kept("Keyboard Map", key)

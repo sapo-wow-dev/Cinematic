@@ -219,11 +219,18 @@ local function FishingLines(P, kit, body, view, sub)
 	else
 		for _, each in ipairs(CAST_WITH) do sub:Line(L[each[2]], { switch = { key = each[1], tip = castTip } }) end
 	end
+	sub:Line(L["Quick recast"], { when = Casts, slider = { key = "fishQuickRecast", min = 0, max = 3, step = 0.1,
+		tip = L["This soon after a cast, the same click or key casts again."],
+		fmt = function(value) return value == 0 and L["Off"] or L["%.1f sec"]:format(value) end } })
 	sub:Line(L["Wait after a cast"], { when = Casts, slider = { key = "fishRecastDelay", min = 0, max = 3, step = 0.1, fmt = L["%.1f sec"] } })
 	sub:Line(L["Pause after a miss"], { when = Casts, slider = { key = "fishMissPause", min = 0, max = 30, step = 1,
 		tip = L["After a failed cast, right-click goes back to normal for this long."],
 		fmt = function(value) return value == 0 and L["Off"] or L["%d sec"]:format(value) end } })
 	sub:Line(L["Reel in the same way"], { switch = { key = "fishRightClickReel", tip = L["Reels in with the same click or key you cast with."] } })
+	if ns.canFishLure then
+		sub:Line(L["Use a lure when needed"], { when = Casts, switch = { key = "fishLure",
+			tip = L["Your next click puts one on after a fish gets away, until your skill is higher."] } })
+	end
 	sub:Line(L["Hide the cast bar"], { switch = { key = "hideFishingCastBar" } })
 	if C_GamePad then
 		local function Pad() return DB().fishGamepadCast end
