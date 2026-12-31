@@ -143,3 +143,21 @@ Any class, hands off. Not covered: Retail (its GetSpellTexture by name untested)
 | Run | Date | Command | Answered | Still open, and why this run couldn't |
 |-----|------|---------|----------|---------------------------------------|
 | 15 qd785 | 2026-12-29 | buffending castable castpage | Q34, Q35, Q36 (7 pass, 0 errors) | Nothing on Forever. Might of Stormwind showed beside the gray Thorns for the first look: a buff of the city's, not ours to explain here. Retail not run. |
+
+## One list, and long buffs only if castable (2026-12-31, mock Tools/buff-list-mock.src.html)
+Papyrus, 2026-12-30: "only if castable" for the general long buffs too, and the page is confusing. Always and Never are one list on the page
+(saved as before, nothing to migrate), each buff's settings in its own row; buffEndingCastable, off to start.
+
+| # | Question | Client | Answer | From |
+|---|----------|--------|--------|------|
+| Q37 | A long buff on no list: the switch on leaves the ones you can cast, and lets the others go? | forever | YES: Mark of the Wild stayed, Well-Rested went | qc212 |
+| Q38 | The list on the page: icons, names and what's set drawn right, an open row's settings inside its box, nothing covered? | forever | rows, icons, pale ones, adding: YES (three shots). An open row ran under the window's end: the page now goes down to it: YES | q4940, qc212 |
+| Q39 | A row switched off is Never and closed, on again with all it had, in the same place? | forever | YES | q4940 |
+
+Plan tree: Q37 a buff of yours goes -> its aura's name isn't its spell's: match by the aura's spell ID as well. Q38 by the shots.
+Not covered: Retail (its GetSpellTexture by name is untested still).
+
+| Run | Date | Command | Answered | Still open, and why this run couldn't |
+|-----|------|---------|----------|---------------------------------------|
+| 16 q4940 | 2026-12-31 | buffending longcast listpage | Q39, most of Q38 (8 pass, 4 fail) | Q37: run on a flight path, where nothing shows by design; the step now asks to land. The page's one fail was the test's: "+1" is part of the row's own line. |
+| 17 qc212 | 2026-12-31 | buffending longcast listpage | Q37, Q38 (13 pass, 0 errors) | Nothing on Forever. Retail not run. |

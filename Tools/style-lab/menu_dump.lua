@@ -1260,13 +1260,13 @@ local function HeadCells(page, entry)
 	P.Layout()
 end
 
--- Buffs & Debuffs' Buff running out (UI/ShowPages.lua), open, with buffs of yours on: as it starts, and with both its lists
--- filled and open to add to.
+-- Buffs & Debuffs' Buff running out (UI/ShowPages.lua), open, with buffs of yours on: as it starts, a buff of its list opened,
+-- a group opened (one off, one not castable beside it), and open to add to.
 local function BuffEndingViews(page, entry)
 	local P, db, was = ns.showPages and ns.showPages[page.key], ns.db, {}
 	local line = P and P.lineOf.buffending
 	if not line then entry.error = "no Buff running out line" return end
-	for _, key in ipairs({ "buffEnding", "buffEndingLongMinutes", "buffEndingAlways", "buffEndingNever", "buffEndingOwn", "buffEndingInFights", "handleBuffs",
+	for _, key in ipairs({ "buffEnding", "buffEndingLongMinutes", "buffEndingAlways", "buffEndingNever", "buffEndingOwn", "buffEndingInFights", "buffEndingCastable", "handleBuffs",
 		"showInBuffs" }) do
 		was[key] = db[key]
 	end
@@ -1290,35 +1290,37 @@ local function BuffEndingViews(page, entry)
 	Look(page, "Buff running out", entry)
 	db.buffEndingAlways, db.buffEndingNever = "Battle Shout, Renewed Hope, Slice and Dice", "Well Fed"
 	P.kit.Refresh()
-	local function List(key, frame, depth)
-		if frame.settingKey == key and frame.suggested then return frame end
+	local function List(frame, depth)
+		if frame.rows and frame.held then return frame end
 		for _, child in ipairs(depth < 30 and { frame:GetChildren() } or {}) do
-			local found = List(key, child, depth + 1)
+			local found = List(child, depth + 1)
 			if found then return found end
 		end
 	end
-	-- (One on Always opened: its own time, gray when missing.)
-	db.buffEndingOwn = { ["battle shout"] = { under = 15 }, ["renewed hope"] = { under = 90, missing = true, icons = { ["renewed hope"] = 135920 } },
-		["slice and dice"] = { under = 30, missing = true, any = { "Well Fed Too", "Thorns" }, icons = { ["slice and dice"] = 132306, thorns = 136104 } } }
+	-- (One opened: its own time, gray when missing. One not castable here: the lab knows no spell by its name.)
+	db.buffEndingOwn = { ["battle shout"] = { under = 15, missing = true }, ["renewed hope"] = { mine = true, icons = { ["renewed hope"] = 135920 } },
+		["slice and dice"] = { under = 90, missing = true, any = { "Well Fed Too", "Thorns" }, icons = { ["slice and dice"] = 132306, thorns = 136104 } } }
 	P.kit.Refresh()
-	local first = List("buffEndingAlways", P.content, 0).chips[1]
-	first:GetScript("OnClick")(first)
-	Flush(panel, SETTLE)
+	P.Layout()
+	local list = List(P.content, 0)
+	local function Press(button)
+		button:GetScript("OnClick")(button)
+		Flush(panel, SETTLE)
+	end
+	local function Row(key)
+		for _, row in ipairs(list.rows) do if row.item.key == key then return row.top end end
+	end
+	Press(Row("battle shout"))
 	Look(page, "Buff running out, one opened", entry)
-	first:GetScript("OnClick")(first)
-	-- (A group opened: Or, and its Icon line. In fights on, the picture in one.)
+	-- (A group opened: Gray icon and Any one of. In fights on, the picture in one.)
 	db.buffEndingInFights = ns.isForever or false
 	P.SetMoment("combat")
-	local group = List("buffEndingAlways", P.content, 0).chips[3]
-	group:GetScript("OnClick")(group)
-	Flush(panel, SETTLE)
+	Press(Row("slice and dice"))
 	Look(page, "Buff running out, a group opened", entry)
-	group:GetScript("OnClick")(group)
-	-- (Never's "+ Add", the last chip on its line.)
-	local chips = List("buffEndingNever", P.content, 0).chips
-	chips[2]:GetScript("OnClick")(chips[2])
-	Flush(panel, SETTLE)
-	Look(page, "Buff running out, lists filled", entry)
+	Press(Row("slice and dice"))
+	Press(list.adder)
+	Look(page, "Buff running out, adding one", entry)
+	Press(list.adder)
 	C_UnitAuras.GetAuraDataByIndex, UnitAffectingCombat = ByIndex, InFight
 	-- luacheck: pop
 	for key, value in pairs(was) do db[key] = value end

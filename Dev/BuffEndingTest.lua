@@ -28,6 +28,23 @@
 -- Log: CinematicDB.buffEndingTestLog. Dev copy only (CinematicDev.toc).
 local _, ns = ...
 local Steps = ns.TestSteps
+-- The page's one list (UI/ShowKit.lua's rows), a buff's row in it, and the open one's Remove.
+local function BuffList(P)
+	local function Find(frame, depth)
+		if frame.rows and frame.held then return frame end
+		for _, child in ipairs(depth < 30 and { frame:GetChildren() } or {}) do
+			local found = Find(child, depth + 1)
+			if found then return found end
+		end
+	end
+	return Find(P.content, 0)
+end
+local function BuffRow(list, name)
+	for _, row in ipairs(list.rows) do if row:IsShown() and row.item.key == name:lower() then return row end end
+end
+local function ListLink(list)
+	for _, part in ipairs(list.held.parts) do if part.frame.link then return part.frame.link end end
+end
 
 local function IsSecret(value) return issecretvalue and issecretvalue(value) or false end
 local UNDER = 120 -- seconds: the slider's start
@@ -201,7 +218,7 @@ ns.TestKit.Define({
 	files = { "UI/BuffEnding.lua", "UI/FightBuffs.lua" },
 	cvars = { "addonPvPMatchRestrictionsForced", "displayTemporaryEnchantIcon" },
 	settings = { "handleFrames", "handleBuffs", "mouseover", "buffPeek", "debuffPeek", "buffPeekCollapse", "buffEnding",
-		"buffEndingInFights", "buffEndingSeconds", "buffEndingLongMinutes", "buffEndingAlways", "buffEndingNever", "buffEndingOwn",
+		"buffEndingInFights", "buffEndingCastable", "buffEndingSeconds", "buffEndingLongMinutes", "buffEndingAlways", "buffEndingNever", "buffEndingOwn",
 		"buffPeekOnlyNew", "buffPeekTime", "frameRules" },
 	context = function()
 		local _, stale, nextAt, upUntil, watching = ns.BuffEndingState()
@@ -223,7 +240,7 @@ ns.TestKit.Define({
 		-- (New buff off: the recast's own peek would hide whether the reminder went.)
 		for key, value in pairs({ handleFrames = true, handleBuffs = true, mouseover = true, buffPeek = false,
 			debuffPeek = false, buffPeekCollapse = true, buffEnding = false, buffEndingSeconds = UNDER,
-			buffEndingInFights = false, buffEndingLongMinutes = 5, buffEndingAlways = "", buffEndingNever = "",
+			buffEndingInFights = false, buffEndingCastable = false, buffEndingLongMinutes = 5, buffEndingAlways = "", buffEndingNever = "",
 			buffEndingOwn = {} }) do
 			r:Set(key, value)
 		end
@@ -289,29 +306,28 @@ ns.TestKit.Define({
 			proven = "buffending run 4 (q5654): only the list, Always, Never, and what each suggests", run = function(r)
 			local buff = r.longBuff
 			if not buff then r:Skip("no long buff") return end
-			local function Suggested(always)
-				for _, name in ipairs(ns.BuffEndingSuggest(always)) do if name == buff.name then return true end end
+			local function Suggested()
+				for _, name in ipairs(ns.BuffEndingSuggest()) do if name == buff.name then return true end end
 				return false
 			end
-			local function Names(always) return table.concat(ns.BuffEndingSuggest(always), ", ") end
 			r:Prompt("Hands off: " .. tostring(buff.name) .. " comes up and goes on its own", nil, 14, nil, true)
 			LeftIs(buff, 60)
 			r:Set("buffEndingLongMinutes", ns.BUFF_ENDING_ONLY_LIST)
 			r:Set("buffEnding", true)
 			r:Sleep(3)
 			r:Verdict(not ns.buffEnding.up, "only my list, on neither: not up: " .. DrawnLine())
-			r:Verdict(Suggested(true) and not Suggested(false), ("suggested for Always (%s), not for Never (%s)"):format(Names(true), Names(false)))
+			r:Verdict(Suggested(), "suggested: " .. table.concat(ns.BuffEndingSuggest(), ", "))
 			r:Set("buffEndingAlways", buff.name)
 			r:Sleep(2.5)
 			r:Verdict(ns.buffEnding.up and Alpha("BuffFrame") > 0.9, "on Always: up: " .. DrawnLine())
-			r:Verdict(not Suggested(true), "on Always: not suggested any more")
+			r:Verdict(not Suggested(), "on Always: not suggested any more")
 			r:Set("buffEndingAlways", "")
 			r:Set("buffEndingLongMinutes", 5)
 			r:Sleep(1)
-			r:Verdict(ns.buffEnding.up and Suggested(false), ("counted by its length: up, suggested for Never (%s)"):format(Names(false)))
+			r:Verdict(ns.buffEnding.up, "counted by its length: up")
 			r:Set("buffEndingNever", buff.name)
 			r:Sleep(3)
-			r:Verdict(not ns.buffEnding.up and Alpha("BuffFrame") < 0.05, "on Never: gone: " .. DrawnLine())
+			r:Verdict(not ns.buffEnding.up and Alpha("BuffFrame") < 0.05 and not Suggested(), "on Never: gone, and not suggested: " .. DrawnLine())
 			r:Set("buffEndingNever", "")
 		end },
 		{ key = "recast", title = "cast it again: it goes",
@@ -526,7 +542,7 @@ ns.TestKit.Define({
 				for _, gray in ipairs(ns.BuffMissingIcons()) do if gray:IsVisible() then return Steps.Num(gray.picture) end end
 			end
 			local hand = ns.BUFF_HANDS[1][2]
-			if ns.BuffEndingSuggest(true)[1] ~= hand then r:Skip("no weapon in your main hand") return end
+			if ns.BuffEndingSuggest()[1] ~= hand then r:Skip("no weapon in your main hand") return end
 			r:Pass(hand .. " is suggested")
 			r:Set("buffEndingLongMinutes", ns.BUFF_ENDING_ONLY_LIST)
 			r:Set("buffEndingAlways", "@main")
@@ -577,34 +593,29 @@ ns.TestKit.Define({
 			if not r:Verdict(ns.PageOnScreen("HUD:buffs") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright") then return end
 			local line = P.lineOf.buffending
 			if line.list.open ~= line then P.OpenLine("buffending") end
-			local list
-			local function Find(frame, depth)
-				if frame.settingKey == "buffEndingAlways" and frame.chips then list = frame end
-				for _, child in ipairs(depth < 30 and { frame:GetChildren() } or {}) do Find(child, depth + 1) end
-			end
-			Find(P.content, 0)
-			r:Verdict(list ~= nil and #list.chips >= 3, "Always has its two buffs and + Add")
+			local list = BuffList(P)
+			if not r:Verdict(list ~= nil and #list.rows >= 2, "Your buffs has its two rows") then return end
 			for i, name in ipairs({ shout, shield }) do
-				list.chips[i]:Click()
+				BuffRow(list, name).top:Click()
 				r:Sleep(0.6)
-				r:Verdict(select(1, ns.BuffEndingOpen()) == name:lower(), name .. " opened by a click on its name")
+				r:Verdict(select(1, ns.BuffEndingOpen()) == name:lower(), name .. " opened by a click on its row")
 				r:Verdict(Steps.Num(ns.BuffEndingPicture(name)) == C_Spell.GetSpellTexture(i == 1 and 6673 or 17), name .. ": its own picture")
 				r:Shot(name .. " opened", { behind = SettingsPanel })
 				r:Sleep(0.5)
 			end
-			list.chips[2].cut:Click()
+			ListLink(list):Click()
 			r:Sleep(0.4)
-			r:Verdict(ns.db.buffEndingAlways == "6673" and ns.db.buffEndingOwn[shield:lower()] == nil, "its x takes it off, with its time")
+			r:Verdict(ns.db.buffEndingAlways == "6673" and ns.db.buffEndingOwn[shield:lower()] == nil, "Remove takes it off, with its time")
 			local kept = {}
 			for id, name in pairs({ [467] = C_Spell.GetSpellName(467), [17] = shield }) do kept[name:lower()] = C_Spell.GetSpellTexture(id) end
 			r:Set("buffEndingOwn", { [shout:lower()] = { missing = true, under = 60, any = { C_Spell.GetSpellName(467), shield },
 				show = shield:lower(), icons = kept } })
-			list.chips[1]:Click()
+			BuffRow(list, shout).top:Click()
 			P.kit.Refresh()
 			P.Layout()
 			r:Sleep(0.6)
 			r:Verdict(ns.BuffEndingIcon(shout:lower(), true) == C_Spell.GetSpellTexture(17), "a group opened: its gray icon is the one picked")
-			r:Shot("a group opened: Or, and Icon at the third picture", { behind = SettingsPanel })
+			r:Shot("a group opened: Any one of, and Gray icon at the third picture", { behind = SettingsPanel })
 			ns.TestKit.CloseSettings()
 		end },
 		{ key = "match", title = "a battleground's rules",
@@ -959,15 +970,14 @@ ns.TestKit.Define({
 			if not r:Verdict(ns.PageOnScreen("HUD:buffs") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright") then return end
 			local line = P.lineOf.buffending
 			if line.list.open ~= line then P.OpenLine("buffending") end
-			local list, mine
-			local function Find(frame, depth)
-				if frame.settingKey == "buffEndingAlways" and frame.chips then list = frame end
-				if frame.switch and frame.label == ns.L["Only if castable"] then mine = frame end
-				for _, child in ipairs(depth < 30 and { frame:GetChildren() } or {}) do Find(child, depth + 1) end
+			local list = BuffList(P)
+			if not r:Verdict(list ~= nil and #list.rows > 0, "the list has its row") then return end
+			if select(1, ns.BuffEndingOpen()) ~= key then list.rows[1].top:Click() end
+			local mine
+			for _, part in ipairs(list.held.parts) do
+				if part.frame.switch and part.frame.label == ns.L["Only if castable"] then mine = part.frame end
 			end
-			Find(P.content, 0)
-			if not r:Verdict(list ~= nil and mine ~= nil, "Always and the switch are there") then return end
-			if select(1, ns.BuffEndingOpen()) ~= key then list.chips[1]:Click() end
+			if not r:Verdict(mine ~= nil, "its switch is there") then return end
 			r:Sleep(0.6)
 			r:Shot("the switch off", { behind = SettingsPanel })
 			mine.switch:Click()
@@ -976,6 +986,99 @@ ns.TestKit.Define({
 			local over = r:Overlaps(mine.switch, P.content, { mine.text })
 			r:Verdict(#over == 0, "the switch covers nothing: " .. table.concat(over, ", "))
 			r:Shot("the switch on: a gray name, nothing in the picture", { behind = SettingsPanel })
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "longcast", title = "long buffs only if castable", gameOnly = "your spells and buffs, by the game's own names", run = function(r)
+			if not Steps.Need(r, "offFlight") then r:Skip("on a flight: nothing shows there") return end
+			if not Steps.Need(r, "outOfFight") then r:Skip("in a fight") return end
+			-- (Any long buff on you, yours to cast or not: whichever it is, the switch must say the same as the game does.)
+			local yours, theirs
+			for i = 1, 40 do
+				local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+				if not ok or not aura then break end
+				if not IsSecret(aura.name) and not IsSecret(aura.duration) and aura.duration >= 2 * UNDER and aura.expirationTime - GetTime() > 30 then
+					local one = { name = aura.name, icon = aura.icon, lasts = aura.duration, ends = aura.expirationTime }
+					if ns.BuffEndingCastable(aura.name) then yours = yours or one else theirs = theirs or one end
+				end
+			end
+			r:Log(("yours to cast: %s; not yours: %s"):format(yours and yours.name or "none", theirs and theirs.name or "none"))
+			if not (yours or theirs) then r:Skip("no long buff on you") return end
+			r:Prompt("Hands off: a buff comes up and goes", nil, 16, nil, true)
+			r:Set("buffEndingAlways", "")
+			r:Set("buffEndingNever", "")
+			r:Set("buffEndingOwn", {})
+			r:Set("buffEndingLongMinutes", 1)
+			r:Set("buffEnding", true)
+			for _, each in ipairs({ yours or false, theirs or false }) do
+				if each then
+					LeftIs(each, 30)
+					r:Set("buffEndingCastable", false)
+					r:Sleep(2.5)
+					-- (Not up with it off: the switch on would prove nothing.)
+					if r:Verdict(ns.buffEnding.running and ns.buffEnding.icons[each.icon] ~= nil, each.name .. ", the switch off: up, " .. DrawnLine()) then
+						r:Set("buffEndingCastable", true)
+						r:Sleep(2.5)
+						local up = (ns.buffEnding.icons[each.icon] or 0) > GetTime()
+						r:Verdict(up == (each == yours), ("%s, the switch on: %s, %s"):format(each.name, up and "up" or "gone", DrawnLine()))
+					end
+				end
+			end
+			r:Set("buffEndingCastable", false)
+		end },
+		{ key = "listpage", title = "the page's one list", gameOnly = "the settings window's own layout and pictures", run = function(r)
+			local names = {}
+			for _, id in ipairs({ 467, 324, 6673, 17, 1126 }) do names[id] = C_Spell.GetSpellName(id) end
+			r:Prompt("Hands off: the Buffs & Debuffs page opens and closes", nil, 14, nil, true)
+			r:Set("buffEnding", true)
+			r:Set("buffEndingLongMinutes", 10)
+			r:Set("buffEndingAlways", "324, 467")
+			r:Set("buffEndingNever", "6673")
+			r:Set("buffEndingOwn", { [names[467]:lower()] = { missing = true, mine = true }, [names[324]:lower()] = { under = 60, missing = true,
+				any = { names[17] }, icons = { [names[324]:lower()] = C_Spell.GetSpellTexture(324), [names[17]:lower()] = C_Spell.GetSpellTexture(17) } } })
+			ns.OpenOptions("HUD:buffs")
+			r:Sleep(1.2)
+			local P = ns.showPages["HUD:buffs"]
+			if not r:Verdict(ns.PageOnScreen("HUD:buffs") and P.pictureFrame:GetEffectiveAlpha() > 0.9, "the page is on screen, its picture bright") then return end
+			local line = P.lineOf.buffending
+			if line.list.open ~= line then P.OpenLine("buffending") end
+			local list, open = BuffList(P), ns.BuffEndingOpen()
+			if open then BuffRow(list, open).top:Click() end
+			P.RevealLine(line)
+			r:Sleep(0.6)
+			local shown = 0
+			for _, row in ipairs(list.rows) do if row:IsShown() then shown = shown + 1 end end
+			r:Verdict(shown == 3, "a row for each, the one on Never too: " .. shown)
+			local off = BuffRow(list, names[6673])
+			r:Verdict(off ~= nil and not off.switch.On() and off.item.faint, "the one on Never: its switch off, pale")
+			r:Shot("three rows, all closed", { behind = SettingsPanel })
+			BuffRow(list, names[324]).top:Click()
+			r:Sleep(0.6)
+			local row = BuffRow(list, names[324])
+			r:Verdict(row.item.open and list.held.frame:IsVisible(), "a click on a row opens it")
+			local bottom = list.held.frame:GetTop() and row:GetBottom()
+			local inside = bottom ~= nil
+			for _, part in ipairs(list.held.parts) do
+				if part.frame:IsVisible() and part.frame:GetBottom() < bottom - 1 then inside = false end
+			end
+			r:Verdict(inside, "all it holds is inside its box")
+			local scroll = P.canvas.scroll
+			r:Verdict(row:GetBottom() >= scroll:GetBottom() - 1 and row.top:GetTop() <= scroll:GetTop() + 1, ("the page went down to it: its end %.0f over the window's, its top %.0f under")
+				:format(row:GetBottom() - scroll:GetBottom(), scroll:GetTop() - row.top:GetTop()))
+			local over = r:Overlaps(row.switch, P.content, { row.says, row.name, row.more }) -- (all of its line: judged as one box)
+			r:Verdict(#over == 0, "its switch covers nothing: " .. table.concat(over, ", "))
+			r:Shot("a group opened in its row", { behind = SettingsPanel })
+			row.switch:Click()
+			r:Sleep(0.5)
+			r:Verdict(ns.db.buffEndingNever:find("324", 1, true) ~= nil and not list.held.frame:IsVisible(), "switched off: on Never, and closed")
+			BuffRow(list, names[324]).switch:Click()
+			r:Sleep(0.5)
+			r:Verdict(ns.db.buffEndingAlways:find("324", 1, true) ~= nil and (ns.db.buffEndingOwn[names[324]:lower()] or {}).under == 60,
+				"switched on: back, with its own time")
+			list.adder:Click()
+			P.RevealLine(line)
+			r:Sleep(0.6)
+			r:Shot("open to adding", { behind = SettingsPanel })
+			list.adder:Click()
 			ns.TestKit.CloseSettings()
 		end },
 	},

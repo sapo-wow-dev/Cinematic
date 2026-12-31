@@ -608,7 +608,7 @@ local function Set(key, value)
 	ns.BumpSettings()
 	Pass()
 end
-local function Suggests(always) return table.concat(ns.BuffEndingSuggest(always), ", ") end
+local function Suggests() return table.concat(ns.BuffEndingSuggest(), ", ") end
 Clear()
 db.buffEndingLongMinutes = 10
 Gain("Ten", 600, 50)
@@ -617,23 +617,22 @@ Gain("Song", 90, 50)
 Gain("Blip", 10, 8)
 Gain("Forever", 0)
 Is("Ten", "10 minutes or longer: exactly 10 counts, 9 doesn't")
-Check(Suggests(true) == "Ten, Nine, Song", "Always suggests every one, not a blip or one with no timer", Suggests(true))
-Check(Suggests(false) == "Ten", "Never suggests the ones that do", Suggests(false))
+Check(Suggests() == "Ten, Nine, Song", "suggests every one, not a blip or one with no timer", Suggests())
 W.looks = 0
-for _ = 1, 50 do ns.BuffEndingSuggest(true) end
+for _ = 1, 50 do ns.BuffEndingSuggest() end
 Check(W.looks == 0, "asked again in the same second: nothing read", W.looks)
 Set("buffEndingAlways", "nine")
 Is("Ten, Nine", "9 minutes on Always, by name in any case")
-Check(Suggests(true) == "Ten, Song", "on Always: not suggested", Suggests(true))
+Check(Suggests() == "Ten, Song", "on Always: not suggested", Suggests())
 Set("buffEndingNever", "Ten")
 Is("Nine", "Ten on Never")
+Check(Suggests() == "Song", "on Never: not suggested either", Suggests())
 Set("buffEndingNever", "")
 Set("buffEndingLongMinutes", 61)
 Is("Nine", "only the list")
-Check(Suggests(true) == "Ten, Song", "only the list: Always suggests the long one too", Suggests(true))
-Check(Suggests(false) == "", "only the list: nothing for Never", Suggests(false))
+Check(Suggests() == "Ten, Song", "only the list: suggests the long one too", Suggests())
 Fight(true)
-Check(Suggests(true) == "Ten, Song", "in a fight: the ones last read", Suggests(true))
+Check(Suggests() == "Ten, Song", "in a fight: the ones last read", Suggests())
 Fight(false)
 Wait(1)
 
@@ -933,7 +932,7 @@ Gray(lightning.icon .. "@1", "Lightning gone: now it was the last")
 db.buffEndingOwn.lightning.show = "water"
 ns.BumpSettings()
 Gray(water.icon .. "@1", "Water picked as its icon")
-Check(not Suggests(true):find("Water"), "one in a group isn't suggested", Suggests(true))
+Check(not Suggests():find("Water"), "one in a group isn't suggested", Suggests())
 local stone = Gain("Stone", 40)
 Gray(water.icon .. "@2", "Stone's no part of it")
 Set("buffEndingOwn", { lightning = { missing = true, under = 20, any = { "Water", "Stone" }, icons = db.buffEndingOwn.lightning.icons } })
@@ -986,6 +985,61 @@ do
 	Check(ns.framesWake == nil, "your spells changed, nothing new for it: no pass woken")
 	Learn("thorns", nil)
 	Gray("", "unlearned: gone")
+	-- The long ones only if you can cast them (buffEndingCastable): by their length alone, not the ones on Always.
+	Set("buffEndingAlways", "")
+	Set("buffEndingOwn", {})
+	local theirs, mark = Gain("Thorns", 600, 60), Gain("Mark", 3600, 60)
+	Check(Up():find("Thorns") and Up():find("Mark"), "the long ones' switch off: both", Up())
+	Learn("mark", 90)
+	Set("buffEndingCastable", true)
+	Is("Mark", "on: just the one you can cast")
+	asked = 0
+	Wait(5)
+	Recast(theirs)
+	theirs.ends = W.now + 60
+	wow.Fire("UNIT_AURA", "player", { updatedAuraInstanceIDs = { theirs.id } })
+	Pass()
+	Is("Mark", "cast on you again: still not")
+	Check(asked == 0, "on: each name asked once, not as buffs change", asked)
+	Set("buffEndingAlways", "Thorns")
+	Check(Up():find("Thorns") ~= nil, "on Always: shows whoever can cast it", Up())
+	Set("buffEndingAlways", "")
+	Learn("thorns", 82)
+	Check(Up():find("Thorns") ~= nil, "learned, on no list: it counts at once", Up())
+	ns.framesWake = nil
+	wow.Fire("SPELLS_CHANGED")
+	Check(ns.framesWake == nil, "your spells changed, no answer did: no pass woken")
+	Learn("thorns", nil)
+	Is("Mark", "unlearned: gone")
+	Cancel(theirs)
+	local prayer = Gain("Prayer", 3600, 60)
+	Is("Mark", "a group version you can't cast")
+	Learn("fort", 85)
+	Check(Up():find("Prayer") ~= nil, "you know the one it stands for: it counts", Up())
+	Learn("fort", nil)
+	Cancel(prayer)
+	W.enchant = W.now + 100
+	wow.Fire("WEAPON_ENCHANT_CHANGED", 16)
+	Pass()
+	local enchantOn = Up()
+	Set("buffEndingCastable", false)
+	Check(Up() == enchantOn, "what's on a weapon: the same with it on and off", Up() .. " / " .. enchantOn)
+	W.enchant = nil
+	wow.Fire("WEAPON_ENCHANT_CHANGED", 16)
+	asked = 0
+	Learn("mark", nil)
+	Check(asked == 0, "off again: your spells aren't listened to", asked)
+	-- A group on Never: none of it, though each is long.
+	theirs = Gain("Thorns", 600, 60)
+	Set("buffEndingOwn", { mark = { any = { "Thorns" } } })
+	Set("buffEndingNever", "Mark")
+	Is("none", "a group switched off: all of it")
+	Set("buffEndingNever", "")
+	Check(Up():find("Thorns") and Up():find("Mark"), "back off Never", Up())
+	Cancel(theirs)
+	Cancel(mark)
+	Set("buffEndingOwn", {})
+	Set("buffEndingAlways", "Thorns")
 	-- A group: one you know is enough. By its ID: known by the name, not the ID's picture. Its group version goes with it.
 	Set("buffEndingOwn", { thorns = { missing = true, mine = true, any = { "Bark" }, icons = { thorns = 81 } } })
 	Gray("", "a group, none of it yours")
@@ -1032,7 +1086,7 @@ GetInventoryItemID = function(_, slot) return hands[slot] and slot end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, hands[id] end
 local function Weapons() wow.Fire("UNIT_INVENTORY_CHANGED", "player") Pass() end
 W.now = W.now + 2
-Check(Suggests(true):find("^Main hand") and not Suggests(true):find("Off hand"), "a weapon suggested, a shield not", Suggests(true))
+Check(Suggests():find("^Main hand") and not Suggests():find("Off hand"), "a weapon suggested, a shield not", Suggests())
 Set("buffEndingAlways", "@main, @off")
 Set("buffEndingOwn", { ["@main"] = { missing = true, under = 30 }, ["@off"] = { missing = true } })
 Gray("777@1", "nothing on the weapon, none seen yet: the weapon's own picture; the shield misses nothing")

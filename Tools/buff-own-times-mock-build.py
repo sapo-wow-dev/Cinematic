@@ -1,4 +1,4 @@
-"""Builds Tools/style-lab/out/buff-own-times-mock.html buff-groups-mock.html buff-fights-mock.html and buff-castable-mock.html (git-ignored: they hold the game's art): Buff
+"""Builds Tools/style-lab/out/buff-own-times-mock.html buff-groups-mock.html buff-fights-mock.html buff-castable-mock.html and buff-list-mock.html (git-ignored: they hold the game's art): Buff
 running out with a time of its own for each buff on Always, with groups, in fights, and only if you can cast it. The window around it is the Menu Lab's own drawing of the page.
 python -I Tools/buff-own-times-mock-build.py"""
 import base64, io, json, pathlib
@@ -23,10 +23,10 @@ for key, name in {"mark": "spell_nature_regeneration", "shield": "spell_holy_pow
                   "shout": "ability_warrior_battleshout", "renew": "spell_holy_renew", "ward": "spell_holy_excorcism",
                   "light": "spell_nature_lightningshield", "water": "ability_shaman_watershield", "earth": "spell_nature_skinofearth",
                   "deadly": "ability_rogue_dualweild", "instant": "ability_poisons", "cripple": "ability_poisonsting",
-                  "thorns": "spell_nature_thorns"}.items():
+                  "thorns": "spell_nature_thorns", "intellect": "spell_holy_magicalsentry"}.items():
     data[key] = uri(Image.open(files[name]).convert("RGB").crop((5, 5, 59, 59)))
 font = base64.b64encode((TOOLS.parent / "Fonts/Marcellus-Regular.ttf").read_bytes()).decode()
-for page in ("buff-own-times-mock", "buff-groups-mock", "buff-fights-mock", "buff-castable-mock"):
+for page in ("buff-own-times-mock", "buff-groups-mock", "buff-fights-mock", "buff-castable-mock", "buff-list-mock"):
     src = (TOOLS / (page + ".src.html")).read_text(encoding="utf-8")
     for mark, text in (("/*FONT*/", "@font-face{font-family:Marcellus;src:url(data:font/ttf;base64,%s)}" % font), ("/*DATA*/null", json.dumps(data))):
         assert src.count(mark) == 1, mark

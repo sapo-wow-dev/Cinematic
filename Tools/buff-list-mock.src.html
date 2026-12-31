@@ -1,0 +1,136 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Buff running out, one list of buffs: mock</title>
+<style>
+/*FONT*/
+*{box-sizing:border-box}
+html{overflow-y:scroll}
+body{margin:0;padding:14px;background:#0b0b0c;color:#fff;font:12px/1.15 Marcellus}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0}
+button{cursor:pointer}
+:focus-visible{outline:1px solid #ffd100;outline-offset:2px}
+#win{position:relative;width:920px;height:724px;margin:0 auto;zoom:var(--z,1)}
+#page{position:absolute;left:246px;top:120px;width:584px;height:558px;overflow-y:auto;padding:7px 4px;scrollbar-width:thin;scrollbar-color:#555 #0000}
+#stage{position:relative;width:558px;height:177px}
+#stage i{position:absolute;top:10px;width:22px;height:22px;background-size:cover}
+#stage i.gone{filter:grayscale(1);opacity:.65}
+#stage b{position:absolute;left:-9px;top:24px;width:40px;text-align:center;font:400 10px/1 Marcellus;color:#ffd100;text-shadow:1px 1px 1px #000}
+.sw{width:36px;height:18px;border-radius:9px;background:#3a3a3d;border:1.5px solid #59595d;position:relative;margin-top:0}
+.sw:after{content:"";position:absolute;left:0;top:0;width:15px;height:15px;border-radius:50%;background:#c9c9cc}
+.sw.on{background:#3d8f4b;border-color:#6fb77b}.sw.on:after{left:auto;right:0;background:#eef5ee}
+#row{width:558px;height:43px;margin:13px 0 11px}
+#card{width:558px;border:2px solid #3a3a3d;border-radius:9px;background:#161618}
+.h{display:flex;align-items:center;height:36px;padding:0 14px 0 29px;font-size:13px}
+.h.open{background:#2c2719}
+.h span{margin-left:auto;margin-right:10px;color:#88888c;font-size:11px}
+.h u{width:36px;height:18px;border-radius:9px;background:#3d8f4b;border:1.5px solid #6fb77b;position:relative;margin-right:15px}
+.h u:after{content:"";position:absolute;right:0;top:0;width:15px;height:15px;border-radius:50%;background:#eef5ee}
+.h em{font-style:normal;color:#ffd100;width:8px}
+.f{display:flex;padding:4px 14px 4px 29px;min-height:32px;font-size:11px}
+.f>label,.f>.l{width:119px;flex:none;color:#bdbdc2;line-height:24px}
+.c{display:flex;flex-wrap:wrap;gap:6px 7px;align-items:center;flex:1}
+.chip{display:flex;height:22px;border-radius:7px;background:#2f2f33;border:1px solid #2f2f33;align-items:center;white-space:nowrap}
+.chip button{height:20px;padding:0 0 0 10px}.chip button.t{padding-right:2px}
+.chip .x{padding:0 10px 0 7px;color:#c9c9cc}.chip .x:hover{color:#ffd100}
+.chip s{text-decoration:none;color:#d9c36a;margin-left:6px}
+.chip.on{border-color:#c9a227;background:#3a3422}
+.add{height:22px;border-radius:7px;background:#0e0e10;border:1px solid #46464a;padding:0 10px}
+.chip:hover,.add:hover{border-color:#77777c}.chip.on:hover{border-color:#c9a227}
+input[type=range]{-webkit-appearance:none;appearance:none;width:170px;height:16px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:5px;background:linear-gradient(90deg,#c9a00c var(--p),#3a3a3d var(--p));border:1px solid #000}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7px;height:13px;margin-top:-5px;background:#e6e6e6;border:1px solid #777}
+output{margin-left:5px;font-size:12px}
+input[type=text]{width:230px;height:24px;border-radius:7px;background:#0e0e10;border:1px solid #46464a;padding:0 10px}
+.go{width:70px;height:24px;border:1px solid #46464a;background:#131315;color:#ffd100;font-size:12px}
+.ic{width:24px;height:24px;border-radius:4px;background-size:cover;border:1px solid #000;opacity:.75}.ic:hover{opacity:1}.ic.on{opacity:1;outline:2px solid #c9a227;outline-offset:1px}
+.add.on{border-color:#c9a227;background:#3a3422}
+.chip em{font-style:normal;color:#9a9a9e;margin-left:5px}
+.line{height:1px;background:#333336;margin:6px 12px 0}
+.chip.off .t{color:#85858a}
+#who{width:920px;margin:0 auto 12px;zoom:var(--z,1);display:flex;justify-content:center;gap:7px}
+#who button{height:28px;border-radius:8px;background:#161618;border:1px solid #46464a;padding:0 18px;font-size:13px}
+#who button.on{border-color:#c9a227;background:#3a3422}
+.h2{display:flex;align-items:center;padding:10px 14px 6px 29px;font-size:12px;color:#ffd100}
+.h2 .add{color:#fff;font-size:11px;margin-left:auto}
+.b{margin:0 14px 5px 29px;border:1px solid #333336;border-radius:8px;background:#1c1c1f}
+.b.open{border-color:#6b5a22}
+.b .top{display:flex;align-items:center;height:32px;padding:0 10px 0 6px;font-size:12px;cursor:pointer}
+.b.open .top{background:#2c2719;border-radius:7px 7px 0 0}
+.b .top i{width:20px;height:20px;border-radius:4px;background-size:cover;margin-right:4px;flex:none}
+.b .top .n{margin-left:5px;padding:0;height:30px;text-align:left}
+.b .top small{margin-left:auto;margin-right:10px;color:#88888c;font-size:11px}
+.b .top em{font-style:normal;color:#ffd100;width:8px;margin-left:12px}
+.b.off .n{color:#85858a}.b.off i{filter:grayscale(1);opacity:.5}
+.b .in{padding:5px 0 6px}.b .in .f{padding-left:12px}.b .in input[type=range]{width:150px}
+.rm{color:#ffd100}.rm:hover{color:#fff}
+</style></head><body><div id="who"></div><div id="win"><div id="page"><div id="stage"></div><div id="row"></div><div id="card"></div></div></div>
+<script>
+const D=/*DATA*/null,$=i=>document.getElementById(i);
+const STOPS=[0,5,10,15,20,30,45,60,90,120,180,240,300]; // (0: Default, the page's own When under)
+const PIC={"Lightning Shield":"light","Water Shield":"water","Earth Shield":"earth","Power Word: Shield":"shield","Mark of the Wild":"mark","Battle Shout":"shout","Renew":"renew","Fear Ward":"ward","Thorns":"thorns","Arcane Intellect":"intellect","Main hand":"deadly","Off hand":"cripple"};
+const low=s=>s.toLowerCase(),HANDS=["Main hand","Off hand"];
+// on: 0 is today's Never. any: the others that count as it. show: the gray icon picked ("" last used)
+const B=(n,o={})=>({n,on:1,t:0,miss:0,mine:0,any:[],show:"",...o});
+const KNOWS={Druid:["thorns","mark of the wild"],Shaman:["lightning shield","water shield","earth shield"]};
+const S={who:"Druid",under:120,least:10,cast:0,fights:0,pick:"Mark of the Wild",add:"",see:"time",
+ list:[B("Mark of the Wild",{mine:1,miss:1}),B("Lightning Shield",{mine:1,miss:1,t:60,any:["Water Shield"]}),B("Battle Shout",{on:0})]};
+const ONYOU=["Arcane Intellect"]; // (a mage's, running out: a long buff that's on no list)
+const YOURS=["Arcane Intellect","Thorns","Renew","Power Word: Shield"];
+const can=n=>KNOWS[S.who].includes(low(n)),hand=b=>HANDS.includes(b.n);
+const here=b=>b.on&&(!b.mine||hand(b)||[b.n,...b.any].some(can));
+const time=s=>s<60?s+" sec":s%60?Math.floor(s/60)+" min "+s%60+" sec":s/60+" min",short=s=>s<60?s+" s":Math.ceil(s/60)+" m";
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const least=v=>v>60?"Off":v+" min or longer",own=v=>v?time(v):"Default";
+const pic=n=>D[PIC[n]]||D.mark,picked=()=>S.list.find(b=>b.n===S.pick);
+const line=(l,c,tip="")=>`<div class="f"><span class="l" title="${tip}">${l}</span><div class="c">${c}</div></div>`;
+const slide=(id,l,a,b,v,w,st=1)=>line(l,`<input type="range" id="${id}" aria-label="${l}" min="${a}" max="${b}" step="${st}" value="${v}" style="--p:${(v-a)/(b-a)*100}%"><output>${w}</output>`);
+const sw=(k,on,l)=>`<button class="sw ${on?"on":""}" data-sw="${k}" role="switch" aria-checked="${!!on}" aria-label="${l}"></button>`;
+const taken=()=>S.list.flatMap(b=>[b.n,...b.any]).map(low);
+const offers=any=>[...(any?[]:HANDS),...YOURS].filter(n=>!taken().includes(low(n)));
+const adder=k=>S.add!==k?"":line("",offers(k==="any").map(n=>`<button class="add" data-new="${n}">+ ${n}</button>`).join(""))+line("",`<input type="text" id="name" aria-label="Buff"><button class="go" data-go>Add</button>`);
+const more=k=>`<button class="add" data-add="${k}">${S.add===k?"-":"+"} Add</button>`;
+const says=b=>!b.on?"Never":!here(b)?"Not castable":[b.t?time(b.t):"",b.miss?"When missing":""].filter(Boolean).join(" \u00b7 ");
+function inside(b){const all=[b.n,...b.any];
+ return `<div class="in">`+slide("own","When under",0,STOPS.length-1,STOPS.indexOf(b.t),own(b.t))+
+ line("When missing",sw("miss",b.miss,"When missing"))+
+ (b.miss&&all.length>1?line("Gray icon",`<button class="add ${b.show?"":"on"}" data-show="">Last used</button>`+all.map(n=>`<button class="ic ${b.show===n?"on":""}" data-show="${esc(n)}" aria-label="${esc(n)}" title="${esc(n)}" style="background-image:url(${pic(n)})"></button>`).join("")):"")+
+ (hand(b)?"":line("Only if castable",sw("mine",b.mine,"Only if castable"))+
+ line("Any one of",all.map((n,i)=>`<span class="chip"><button class="t" style="padding-right:${i?2:10}px;cursor:default">${esc(n)}</button>${i?`<button class="x" data-out="${esc(n)}" aria-label="Remove ${esc(n)}">x</button>`:""}</span>`).join("")+more("any"))+adder("any"))+
+ line("",`<button class="rm" data-rm>Remove</button>`)+`</div>`}
+function row(b){const open=S.pick===b.n&&b.on;
+ return `<div class="b ${open?"open":""} ${here(b)?"":"off"}"><div class="top" data-pick="${esc(b.n)}">${[b.n,...b.any].slice(0,4).map(n=>`<i style="background-image:url(${pic(n)})"></i>`).join("")}<button class="n" aria-expanded="${!!open}">${esc(b.n)}${b.any.length?` <span style="color:#9a9a9e">+${b.any.length}</span>`:""}</button><small>${says(b)}</small><button class="sw ${b.on?"on":""}" data-on="${esc(b.n)}" role="switch" aria-checked="${!!b.on}" aria-label="${esc(b.n)}"></button><em>${b.on?open?"v":"&gt;":""}</em></div>${open?inside(b):""}</div>`}
+function look(){const p=picked(),list=[];
+ if(p&&here(p)&&S.see==="time")list.push([pic(p.n),p.t||S.under]);
+ if(S.least<=60)for(const n of ONYOU)if(!taken().includes(low(n))&&(!S.cast||can(n)))list.push([pic(n),S.under]);
+ for(const b of S.list)if(b.miss&&here(b)&&!(b===p&&S.see==="time"))list.push([pic(b.show||b.n)]);
+ $("stage").innerHTML=list.map((e,i)=>`<i class="${e[1]?"":"gone"}" style="right:${10+i*27}px;background-image:url(${e[0]})">${e[1]?`<b>${short(e[1])}</b>`:""}</i>`).join("")}
+function draw(){
+ $("card").innerHTML=`<div class="h">New buff<span>3 sec</span><u></u><em>&gt;</em></div><div class="h open">Buff running out<span id="says">Under ${time(S.under)}</span><u></u><em>v</em></div>`+
+ slide("under","When under",10,300,S.under,time(S.under),10)+line("In fights",sw("fights",S.fights,"In fights"))+
+ `<div class="line"></div><div class="h2">Long buffs</div>`+slide("least","Lasting",1,61,S.least,least(S.least))+
+ (S.least>60?"":line("Only if castable",sw("cast",S.cast,"Only if castable")))+
+ `<div class="line"></div><div class="h2">Your buffs${more("list")}</div>`+adder("list")+S.list.map(row).join("")+
+ `<div class="line"></div><div class="h">New debuff<span>3 sec</span><u></u><em>&gt;</em></div>`;look()}
+function drop(n){S.list=S.list.filter(b=>low(b.n)!==low(n));for(const b of S.list){b.any=b.any.filter(o=>low(o)!==low(n));if(low(b.show)===low(n))b.show=""}}
+function add(n){n=n.trim();const p=picked(),any=S.add==="any";if(!n||any&&(!p||low(p.n)===low(n)))return;drop(n);
+ if(any)p.any.push(n);else{S.list.push(B(n,{mine:can(n)?1:0,miss:HANDS.includes(n)?1:0}));S.pick=n;S.see="time"}S.add="";draw()}
+$("card").onclick=e=>{const b=e.target.closest("[data-sw],[data-on],[data-show],[data-out],[data-rm],[data-add],[data-new],[data-go],[data-pick]");if(!b)return;const d=b.dataset,p=picked();
+ if("sw" in d){const k=d.sw;if(k==="fights"||k==="cast")S[k]=S[k]?0:1;else{p[k]=p[k]?0:1;S.see=k==="miss"&&p.miss?"missing":"time"}}
+ else if("on" in d){const o=S.list.find(o=>o.n===d.on);o.on=o.on?0:1}
+ else if("show" in d){p.show=d.show;S.see="missing"}
+ else if("out" in d)drop(d.out);
+ else if("rm" in d){drop(p.n);S.pick=""}
+ else if("add" in d){S.add=S.add===d.add?"":d.add;if(d.add==="list")S.pick=""}
+ else if("new" in d)return add(d.new);
+ else if("go" in d)return add($("name").value);
+ else{const o=S.list.find(o=>o.n===d.pick);if(!o.on)return;S.pick=S.pick===o.n?"":o.n;S.add="";S.see="time"}
+ draw();if(d.add&&S.add)$("name").focus()};
+$("card").onkeydown=e=>{if(e.key==="Enter"&&e.target.id==="name")add(e.target.value)};
+$("card").oninput=e=>{const t=e.target;if(t.type!=="range")return;const v=+t.value;t.style.setProperty("--p",(v-t.min)/(t.max-t.min)*100+"%");let w;
+ if(t.id==="own"){const p=picked();p.t=STOPS[v];w=own(p.t);S.see="time";document.querySelector(".b.open small").textContent=says(p)}
+ else if(t.id==="under"){S.under=v;w=time(v);$("says").textContent="Under "+w}else{S.least=v;w=least(v)}
+ t.nextElementSibling.textContent=w;look()};
+$("card").onchange=e=>{if(e.target.id==="least")draw()};
+$("win").style.background=`url(${D.win})`;$("stage").style.background=`url(${D.stage})`;$("row").style.background=`url(${D.row})`;
+const fit=()=>document.body.style.setProperty("--z",Math.max(.4,Math.min(1.35,(document.documentElement.clientWidth-28)/920)));addEventListener("resize",fit);fit();
+const who=()=>$("who").innerHTML=Object.keys(KNOWS).map(n=>`<button class="${S.who===n?"on":""}" data-who="${n}" aria-pressed="${S.who===n}">${n}</button>`).join("");
+$("who").onclick=e=>{const n=e.target.dataset.who;if(n){S.who=n;who();draw()}};who();draw();
+</script></body></html>

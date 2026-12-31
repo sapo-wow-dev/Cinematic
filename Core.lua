@@ -401,8 +401,9 @@ local DEFAULTS = {
 	buffEnding = false,       -- a long buff shows again as it runs out (UI/BuffEnding.lua)...
 	buffEndingSeconds = 120,  -- ...with less than this many seconds left
 	buffEndingLongMinutes = 10, -- ...one lasting at least this many minutes in full (61: only the ones on Always)
-	buffEndingAlways = "",    -- ...these however short, by name or spell ID
-	buffEndingNever = "",     -- ...and these never
+	buffEndingCastable = false, -- ...those only if you can cast them (not the ones on Always, nor what's on a weapon)
+	buffEndingAlways = "",    -- ...these however short, by name or spell ID (Your buffs on the page, switched on)
+	buffEndingNever = "",     -- ...and these never (switched off there: what buffEndingOwn has for one is kept)
 	buffEndingInFights = false, -- ...in fights too (WoW Forever: UI/FightBuffs.lua)
 	buffEndingOwn = {},       -- ...one on Always, by its name in small letters: { under = seconds, missing = true (a gray icon
 	                          -- while you don't have it), mine = true (only if you can cast it), any = { the others that count as it }, show = the gray icon picked,

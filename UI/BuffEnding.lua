@@ -15,6 +15,11 @@
 -- ("@main", "@off"): whatever poison, oil, stone or imbue is on it counts.
 -- Only if you can cast it (mine; the user: no Thorns on alts that aren't
 -- druids): on a character who can't, it never shows, gray or running out.
+-- The same for the ones that count by their length (buffEndingCastable; a
+-- player, 2026-12-30): food and others' buffs don't, a weapon's always do.
+--
+-- On the page Always and Never are one list, Your buffs, each with a switch:
+-- off is Never. A group switched off is never shown, all of it.
 --
 -- Your long buffs are kept by their instance ID: read whole at login, after a
 -- fight and on a full refresh, else only what each aura change names. The
@@ -48,6 +53,8 @@ local here = {} -- instance ID -> its name in small letters: every buff on you
 local wanted, present = {}, {} -- the ones with When missing: { name, own, id, names, hand }; the names on you now
 local groupOf, groups, groupsRead = {}, "", "" -- a group's other buffs -> its first, in small letters; as text, now and as last read
 local cant, cantNow, spellsHeard = {}, "", false -- the names not to show here (mine, and you can't cast it); as text; SPELLS_CHANGED listened to
+local neverToo = {} -- the other buffs of a group on Never, in small letters
+local canCast = {} -- a long buff's name in small letters -> whether you can cast it: asked once, again as your spells change
 local cased = {} -- a buff's name in small letters -> as it's written on the page (what the game is asked by)
 local CAST_WINDOW = 0.5 -- seconds after a cast of yours in which a change can be its buff
 local HANDS = { ["@main"] = 16, ["@off"] = 17 } -- a weapon on Always -> its slot
@@ -141,9 +148,9 @@ local function AddSame(names, name)
 	names[#names + 1] = name
 	for _, other in ipairs(SetOf(name, false) or {}) do names[#names + 1] = other:lower() end
 end
--- Each on Always: call(its name in small letters, its spell ID if it's there by it).
-local function EachAlways(call)
-	for entry in (ns.db.buffEndingAlways or ""):gmatch("[^,]+") do
+-- Each on Always (or on another list, key): call(its name in small letters, its spell ID if it's there by it).
+local function EachAlways(call, key)
+	for entry in (ns.db[key or "buffEndingAlways"] or ""):gmatch("[^,]+") do
 		entry = entry:match("^%s*(.-)%s*$")
 		local id = tonumber(entry)
 		local name = id and C_Spell.GetSpellName(id) or entry
@@ -157,6 +164,7 @@ end
 -- The groups, from the settings.
 local function ReadGroups()
 	wipe(groupOf)
+	wipe(neverToo)
 	groups = ""
 	local all = ns.db.buffEndingOwn
 	if type(all) ~= "table" or next(all) == nil then return end
@@ -166,6 +174,9 @@ local function ReadGroups()
 			groups = groups .. other .. ","
 		end
 	end)
+	EachAlways(function(name)
+		for _, other in ipairs(all[name] and all[name].any or NONE) do neverToo[other:lower()] = true end
+	end, "buffEndingNever")
 end
 -- One's names: its own, its group's (any), and the others each goes by.
 local function NamesOf(name, any)
@@ -183,10 +194,31 @@ local function KnowOne(names)
 end
 -- For the page: whether you can cast it, or one of its group (any).
 function ns.BuffEndingCastable(name, any) return KnowOne(NamesOf(name:lower(), any)) end
--- Your spells listened to only while one asks for it.
+-- Whether one that counts by its length may show: with buffEndingCastable, only one you can cast (its group version too).
+local function CastableOne(name)
+	if not ns.db.buffEndingCastable or not name then return true end
+	local can = canCast[name]
+	if can == nil then
+		can = KnowOne(NamesOf(name))
+		canCast[name] = can
+	end
+	return can
+end
+-- Your spells changed: whether any answer did.
+local function CastableAgain()
+	local moved = false
+	for name, was in pairs(canCast) do
+		local can = KnowOne(NamesOf(name))
+		if can ~= was then canCast[name], moved = can, true end
+	end
+	return moved
+end
+-- Your spells listened to only while one asks for it, or the long ones do.
 local function HearSpells(on)
+	on = on or ns.db.buffEndingCastable == true
 	if spellsHeard == on or not watcher then return end
 	spellsHeard = on
+	wipe(canCast) -- (not listened to till now: they may have changed)
 	if on then watcher:RegisterEvent("SPELLS_CHANGED") else watcher:UnregisterEvent("SPELLS_CHANGED") end
 end
 -- Read again as a setting changes and with all your buffs (spell names can come late at login); most have none.
@@ -505,7 +537,7 @@ local function OnEvent(_, event, _, info, spell)
 		-- (One learned, or your spells there only now at login.)
 		local was = cantNow
 		ReadWanted()
-		if cantNow ~= was then Changed() end
+		if CastableAgain() or cantNow ~= was then Changed() end
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		stale = true
 		ns.TimedAfter("UI/BuffEnding.lua", 0, ScanIfStale)
@@ -650,7 +682,8 @@ local function Times(entry, now)
 	local group = groupOf[entry.name]
 	if cant[group or entry.name] then return end
 	local always = group or Listed("buffEndingAlways", entry.spell, entry.name)
-	if not (always or LongEnough(entry.lasts)) or Listed("buffEndingNever", entry.spell, entry.name) then return end
+	if not (always or LongEnough(entry.lasts)) or neverToo[entry.name] or Listed("buffEndingNever", entry.spell, entry.name) then return end
+	if not (always or entry.enchant or CastableOne(entry.name)) then return end
 	local most, own = tonumber(ns.db.buffEndingSeconds) or 120, always and OwnOf(group or entry.name)
 	return ends - (own and own.under or always and math.min(most, entry.lasts / 2) or most), ends
 end
@@ -796,8 +829,8 @@ function ns.BuffEndingPass(now, cinematic, fighting)
 end
 
 -- The page's suggestions: your buffs with a timer now, by name, on neither
--- list: for Always any of them (one that counts already can have a time of its
--- own there, and When missing), your weapons first; for Never the ones that count; for a group (inGroup) any buff. Only while the page draws its line, and read at
+-- list nor in a group (one that counts already can have a time of its own
+-- there, and When missing), your weapons first; not for a group (inGroup). Only while the page draws its line, and read at
 -- most once a second (a slider's drag draws it each step); in a fight, or kept
 -- secret, the ones last read.
 local yours, yoursAt = {}, -math.huge
@@ -815,20 +848,22 @@ local function ReadYours()
 	end
 	yours = found
 end
-function ns.BuffEndingSuggest(always, inGroup)
+function ns.BuffEndingSuggest(inGroup)
 	if GetTime() - yoursAt >= 1 and not Fighting() then
 		yoursAt = GetTime()
 		pcall(ReadYours)
 	end
 	local out = {}
 	ReadGroups()
-	for _, hand in ipairs(always and not inGroup and ns.BUFF_HANDS or NONE) do
-		if Weapon(HANDS[hand[1]]) and not Listed("buffEndingAlways", nil, hand[1]) then out[#out + 1] = hand[2] end
+	for _, hand in ipairs(inGroup and NONE or ns.BUFF_HANDS) do
+		if Weapon(HANDS[hand[1]]) and not Listed("buffEndingAlways", nil, hand[1]) and not Listed("buffEndingNever", nil, hand[1]) then
+			out[#out + 1] = hand[2]
+		end
 	end
 	for _, buff in ipairs(yours) do
 		local name = buff.name:lower()
 		-- (A comma parts the list's entries: one with it in its name can't be on it.)
-		if (always or LongEnough(buff.lasts)) and not buff.name:find(",", 1, true) and not groupOf[name]
+		if not buff.name:find(",", 1, true) and not groupOf[name] and not neverToo[name]
 			and not Listed("buffEndingAlways", buff.spell, name) and not Listed("buffEndingNever", buff.spell, name) then
 			out[#out + 1] = buff.name
 		end

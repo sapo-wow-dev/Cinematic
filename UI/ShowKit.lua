@@ -157,7 +157,7 @@ end
 
 -- A chip: { text (or fn), on = fn, click = fn(on now), tip, dim = fn (why it can't be picked now, or nil), dots = fn (it has
 -- a When of its own), picked = fn (the one opened under the chips), key, rowId, x = true (a click takes it off), remove = fn
--- (its own "x" does, beside what a click on it does), icon = a picture in place of its words (title: its tooltip's), button = true (it does something, it isn't on or off; so is one with
+-- (its own "x" does, beside what a click on it does: Hover Groups' frames), icon = a picture in place of its words (title: its tooltip's), button = true (it does something, it isn't on or off; so is one with
 -- no on) }. Its look: ns.PaintSoftChip (UI/CardKit.lua).
 local function ChipAlpha(chip) chip:SetAlpha(chip.dimmed and ns.CHIP_DIM or chip.pale and 0.55 or 1) end
 local function PaintChip(chip)
@@ -275,7 +275,7 @@ function Body:Chips(label, items, o)
 			chip:SetShown(here and true or false)
 			if here then
 				local width = PaintChip(chip)
-				if x > left and x + width > INNER - 12 then x, y = left, y + 27 end
+				if x > left and x + width > (self.inner or INNER) - 12 then x, y = left, y + 27 end
 				chip:ClearAllPoints()
 				chip:SetPoint("TOPLEFT", x, -y)
 				x, n = x + width + 6, n + 1
@@ -873,28 +873,33 @@ function Fields.link(body, field, wanted)
 	local link = CreateFrame("Button", nil, line)
 	link.words = P.Text(link, "GameFontHighlightSmall", "", "LEFT", 0)
 	link.words:SetTextColor(0.79, 0.73, 0.42)
-	link:SetPoint("LEFT", LABEL_X, 0)
+	-- (does: it does something here, among the controls; else it leads somewhere.)
+	link:SetPoint("LEFT", field.does and CTRL_X or LABEL_X, 0)
 	link:SetFrameLevel(line:GetFrameLevel() + 2)
-	link:SetScript("OnClick", field.click)
+	link:SetScript("OnClick", field.does and function()
+		if not P.On() then return end
+		field.click()
+		P.Touched()
+		P.kit.Refresh()
+	end or field.click)
 	Tip(P.kit, link, field.tip)
 	line.link = link
 	body:Add(line, wanted, nil, function()
-		link.words:SetText((type(field.text) == "function" and field.text() or field.text) .. " >")
+		link.words:SetText((type(field.text) == "function" and field.text() or field.text) .. (field.does and "" or " >"))
 		link:SetSize(math.ceil(link.words:GetStringWidth()) + 4, 24)
 	end)
 	return line
 end
 -- What a player adds and takes off: a chip each with its x, then "+ Add" or a box to type in. field.typed.open, { get, set }:
--- the box waits behind a "+ Add" chip, under field.typed.suggest's names (a function), a chip each that adds it. An item's
--- open (a function): a click on its name calls it, only its x takes it off; picked: whether it's the open one.
+-- the box waits behind a "+ Add" chip, under field.typed.suggest's names (a function), a chip each that adds it. An item
+-- with no remove stays: no x.
+local Typed
 function Fields.list(body, field, wanted)
-	local P = body.P
 	local open = field.typed and field.typed.open
 	local line = body:Chips(field.label, function()
 		local list = {}
 		for _, item in ipairs(field.items()) do
-			list[#list + 1] = { text = item.text, tip = item.tip, x = not item.open, on = function() return true end,
-				click = item.open or item.remove, remove = item.open and item.remove, picked = item.picked }
+			list[#list + 1] = { text = item.text, tip = item.tip, x = item.remove ~= nil, on = function() return true end, click = item.remove }
 		end
 		if field.add then
 			list[#list + 1] = { text = function() return "+ " .. (type(field.addText) == "function" and field.addText() or field.addText or L["Add"]) end,
@@ -907,7 +912,12 @@ function Fields.list(body, field, wanted)
 		return list
 	end, { tip = open and field.tip, wanted = function() return wanted() and (field.add ~= nil or open ~= nil or #field.items() > 0) end })
 	if field.key then line.settingKey, line.searchLabel = field.key, field.label end
-	if not field.typed then return line end
+	if field.typed then Typed(body, field, line, wanted) end
+	return line
+end
+-- What a list is added to with, under its line: the names suggested, the box to type in.
+function Typed(body, field, line, wanted)
+	local P, open = body.P, field.typed.open
 	-- (The box's own answer: the line above goes by wanted.)
 	local function Adding() return wanted() and (not open or open.get()) end
 	if field.typed.suggest then
@@ -951,7 +961,172 @@ function Fields.list(body, field, wanted)
 	add.searchSkip = true
 	line.box, line.add = box, add
 	body:Add(type_, Adding, nil, function() name:SetShown(not open and #field.items() == 0) end)
+end
+-- A name over the ones under it, a hairline over it. field.add, { get, set }: "+ Add" at its end.
+function Fields.heading(body, field, wanted)
+	local P, line = body.P, body:Line("", field.tip)
+	local hair = line:CreateTexture(nil, "ARTWORK")
+	hair:SetColorTexture(0.2, 0.2, 0.21, 1)
+	hair:SetPoint("TOPLEFT", 12, -5)
+	hair:SetPoint("TOPRIGHT", -12, -5)
+	hair:SetHeight(1)
+	line.label = field.label
+	line.text = P.Text(line, "GameFontNormalSmall", field.label, "TOPLEFT", LABEL_X)
+	line.text:SetPoint("TOPLEFT", LABEL_X, -17)
+	line.settingKey, line.searchLabel = field.key, field.key and field.label
+	if field.add then
+		local chip = MakeChip(P, line)
+		BindChip(P, chip, { text = function() return (field.add.get() and "- " or "+ ") .. L["Add"] end, click = function() field.add.set(not field.add.get()) end })
+		chip:SetPoint("TOPRIGHT", -14, -11)
+		line.adder = chip
+	end
+	body:Add(line, wanted, function() return 36 end, function() if line.adder then PaintChip(line.adder) end end)
 	return line
+end
+-- A list of a player's own, a row each: its pictures, its name, what's set, a switch; a click opens its settings in it.
+-- { kind = "rows", key, label, tip, typed (as a list's, with open), rows = fn giving each { key, text, more ("+1"), icons, says,
+-- faint, on = fn, set = fn(on), open (now), click = fn (nil: nothing to open) }, fields = what an open one holds }.
+-- Cost: a row's frames made as it's first there (a rounded box, a switch, a picture for each of its icons), what one
+-- holds made once and moved to the open one. Drawn again as the page is laid out.
+local ROW_W, ROW_H, ROW_ICONS = INNER - LABEL_X - 14, 34, 4
+local ROW, ROW_EDGE, ROW_OVER = { 0.11, 0.11, 0.12 }, { 0.2, 0.2, 0.21, 1 }, { 0.36, 0.36, 0.38, 1 }
+local ROW_OPEN_EDGE, ROW_LIT = { 0.42, 0.35, 0.13, 1 }, { 0.173, 0.153, 0.098 }
+local function RowBox(row)
+	local edge = row.item.open and ROW_OPEN_EDGE or row.over and row.item.click and ROW_OVER or ROW_EDGE
+	if row.edge == edge then return end
+	row.edge = edge
+	ns.CardBox(row, ROW, edge, 8)
+end
+local function MakeRow(P, holder, owner)
+	if ns.PageBuildStep then ns.PageBuildStep() end -- (a settings page made ahead: may stop here till the next frame)
+	local row = CreateFrame("Frame", nil, holder)
+	row:SetFrameLevel(holder:GetFrameLevel() + 1)
+	row:SetWidth(ROW_W)
+	local top = CreateFrame("Button", nil, row)
+	top:SetFrameLevel(holder:GetFrameLevel() + 3)
+	top:SetSize(ROW_W, ROW_H)
+	top:SetPoint("TOPLEFT")
+	top.label, top.list, top.searchSkip = "", owner.sub, true
+	top.edges = { top = top, bottom = top, left = top, right = top }
+	row.top, row.icons = top, {}
+	row.name = P.Text(top, "GameFontHighlightSmall", "", "LEFT", 0)
+	row.name:SetWordWrap(false)
+	row.name:SetJustifyH("LEFT")
+	row.more = P.Text(top, "GameFontHighlightSmall", "", "LEFT", 0)
+	row.more:ClearAllPoints()
+	row.more:SetPoint("LEFT", row.name, "RIGHT", 6, 0)
+	row.more:SetTextColor(0.6, 0.6, 0.62)
+	row.says = P.Text(top, "GameFontHighlightSmall", "", "RIGHT", -76)
+	row.says:SetTextColor(0.53, 0.53, 0.55)
+	row.arrow = P.Text(top, "GameFontNormalSmall", ">", "RIGHT", -12)
+	row.switch = P.Switch(top, { get = function() return row.item and row.item.on() end, set = function(on) row.item.set(on) end })
+	row.switch:ClearAllPoints()
+	row.switch:SetPoint("RIGHT", -30, 0)
+	row.switch.searchSkip, row.switch.noSettingId = true, true
+	top:SetScript("OnClick", function()
+		if not P.On() or not row.item.click then return end
+		row.item.click()
+		P.Touched()
+		P.kit.Refresh()
+	end)
+	top:SetScript("OnEnter", function() row.over = true RowBox(row) end)
+	top:SetScript("OnLeave", function() row.over = nil RowBox(row) end)
+	return row
+end
+local function PaintRow(row)
+	local item, x = row.item, 7
+	for i = 1, math.max(#row.icons, math.min(#item.icons, ROW_ICONS)) do
+		local icon, picture = row.icons[i], i <= ROW_ICONS and item.icons[i] or nil
+		if picture and not icon then
+			icon = row.top:CreateTexture(nil, "ARTWORK")
+			icon:SetSize(20, 20)
+			icon:SetPoint("LEFT", 7 + (i - 1) * 23, 0)
+			icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+			row.icons[i] = icon
+		end
+		if picture then
+			icon:SetTexture(picture)
+			icon:SetDesaturated(item.faint)
+			icon:SetAlpha(item.faint and 0.5 or 1)
+			x = x + 23
+		end
+		if icon then icon:SetShown(picture ~= nil) end
+	end
+	row.name:ClearAllPoints()
+	row.name:SetPoint("LEFT", x + 5, 0)
+	row.says:SetText(item.says)
+	row.more:SetText(item.more or "")
+	row.name:SetText(item.text)
+	-- (A long name is cut, not drawn over what's set.)
+	row.name:SetWidth(0)
+	local room = ROW_W - x - 5 - 76 - 12 - row.says:GetStringWidth() - (item.more and row.more:GetStringWidth() + 6 or 0)
+	row.name:SetWidth(math.max(40, math.min(math.ceil(row.name:GetStringWidth()) + 1, room)))
+	local pale = item.faint and 0.52 or 1
+	row.name:SetTextColor(pale, pale, pale)
+	row.arrow:SetText(item.open and "v" or ">")
+	row.arrow:SetShown(item.click ~= nil)
+	row.switch:Refresh()
+	RowBox(row)
+end
+function Fields.rows(body, field, wanted)
+	local P = body.P
+	local head = Fields.heading(body, { label = field.label, tip = field.tip, key = field.key, add = field.typed.open }, wanted)
+	Typed(body, field, head, wanted)
+	local holder = CreateFrame("Frame", nil, body.frame)
+	holder:SetSize(INNER, 1)
+	local held = CreateFrame("Frame", nil, holder)
+	held:SetSize(INNER, 1)
+	held:SetFrameLevel(holder:GetFrameLevel() + 3)
+	local lit = CreateFrame("Frame", nil, holder)
+	lit:SetSize(ROW_W - 2, ROW_H - 1)
+	lit:SetFrameLevel(holder:GetFrameLevel() + 2)
+	ns.CardBox(lit, ROW_LIT, ROW_LIT, 8)
+	local inner, made = setmetatable({ P = P, frame = held, parts = {}, owner = body.owner, inner = INNER - 22 }, Body), false
+	local function Make()
+		if made then return end
+		made = true
+		for _, each in ipairs(field.fields) do Fields[each.kind](inner, each, each.need or function() return true end) end
+	end
+	P.makers[#P.makers + 1] = Make
+	head.rows, head.held = {}, inner
+	local laid, openKey = false, nil
+	body:Add(holder, wanted, function()
+		local list, y, open, opened = field.rows(), 2, false, nil
+		for i, item in ipairs(list) do
+			local row = head.rows[i]
+			if not row then
+				row = MakeRow(P, holder, body.owner)
+				head.rows[i] = row
+			end
+			row.item = item
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", LABEL_X, -y)
+			local height = ROW_H
+			if item.open then
+				open = true
+				Make()
+				held:ClearAllPoints()
+				held:SetPoint("TOPLEFT", 12, -(y + ROW_H))
+				lit:ClearAllPoints()
+				lit:SetPoint("TOPLEFT", LABEL_X + 1, -(y + 1))
+				height = ROW_H + inner:Fit() + 2
+				opened = row
+			end
+			row:SetHeight(height)
+			row:Show()
+			PaintRow(row)
+			y = y + height + 5
+		end
+		for i = #list + 1, #head.rows do head.rows[i]:Hide() end
+		held:SetShown(open)
+		lit:SetShown(open)
+		-- (Another one opened, by a click or as it's added: the page down to what it holds, its name still in view.)
+		local key = opened and opened.item.key
+		if laid and key and key ~= openKey then P.Reveal({ frame = opened }, opened.top) end
+		laid, openKey = true, key
+		return y + 2
+	end)
+	return head
 end
 -- Chips that lead somewhere, or change as you add to them. field.items: a function giving them.
 function Fields.pills(body, field, wanted) body:Chips(field.label, field.items, { tip = field.tip, wanted = wanted }) end
@@ -1042,6 +1217,7 @@ function ns.ShowPage(kit, canvas, content, page)
 			if field.row then RecordRow(field.row) end
 			if field.like and field.like.key then kit.RecordKey(content, field.like.key) end
 			for _, path in ipairs(field.records or {}) do Record(path) end
+			if field.fields then P.RecordFields(field.fields) end
 			for _, item in ipairs(type(field.items) == "table" and field.items or {}) do
 				if item.own then RecordRow(item.own) end
 				if item.key then kit.RecordKey(content, item.key) end

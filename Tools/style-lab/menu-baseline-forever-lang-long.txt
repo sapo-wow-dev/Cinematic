@@ -53,7 +53,7 @@ BuffsBu & DebuffsDeb > BuffsBuBufBuff andananand debuffsdebdebudebuff: cut: In c
 BuffsBu & DebuffsDeb > NewNe buffbu: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > NewNe debuffdeb: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb: cut: In combatcom  ·  EnemyEnEne targetedtar
-BuffsBu & DebuffsDeb > Buff running out, lists filled: cut: In combatcom  ·  EnemyEnEne targetedtar
+BuffsBu & DebuffsDeb > Buff running out, adding one: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > Buff running out: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > Buff running out, one opened: cut: In combatcom  ·  EnemyEnEne targetedtar
 BuffsBu & DebuffsDeb > Buff running out, a group opened: cut: In combatcom  ·  EnemyEnEne targetedtar

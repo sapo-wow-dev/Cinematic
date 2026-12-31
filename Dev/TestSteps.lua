@@ -316,6 +316,12 @@ Steps.DefineNeed("outOfFight", {
 	read = function(_, info) info.fight = InCombatLockdown() and true or false return not info.fight end,
 	line = function(info) return info.fight and "in a fight" or "out of a fight" end,
 })
+-- offFlight: not on a flight path (much of CineMode rests on one: a buff test ran on one and proved nothing, q4940).
+Steps.DefineNeed("offFlight", {
+	ask = "Land first. It goes on by itself.",
+	read = function(_, info) info.taxi = ns.OnTaxi() and true or false return not info.taxi end,
+	line = function(info) return info.taxi and "on a flight" or "not on a flight" end,
+})
 Steps.DefineNeed("fight", {
 	ask = "Hit any mob once, then keep fighting about 10 s",
 	read = function(_, info) info.fight = InCombatLockdown() and true or false return info.fight end,

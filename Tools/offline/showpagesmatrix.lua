@@ -7,8 +7,9 @@
 -- 4. What only some clients or addons have: Nearby Dots, the party frames another addon draws.
 -- 5. What a page answers for: Reset page and the profiles.
 -- 6. A chip's look: on, off, a button, one that can't be picked, pointed at.
--- 7. Buff running out's Always and Never: a suggestion clicked, a name typed, one list at a time, taken off, Add closed.
+-- 7. Buff running out's one list: a suggestion clicked, a name typed, a row opened, switched off (Never) and on, removed, a group.
 -- 8. A nameplate kind's Parts: All (or the Parts line's count) and Custom, its parts only with Custom; picks kept, nothing else moved.
+-- 9. Hover Groups: a frame's chip has its own x, which takes it out.
 -- luacheck: ignore 111 112 113 121 122 143
 local client = arg and arg[1] or "forever"
 local ns = dofile("Tools/offline/load.lua")(client, nil, function()
@@ -75,7 +76,7 @@ Check(#names >= 14, "the pages made: " .. #names)
 local wrote = Diff(first, Settings())
 Check(#wrote == 0, "opening wrote " .. table.concat(wrote, ", ", 1, math.min(8, #wrote)))
 
--- 7. Buff running out's two lists, by clicks alone (before 2: its clicks move the page's settings).
+-- 7. Buff running out's list, by clicks alone (before 2: its clicks move the page's settings).
 do
 	local was, P, L, now = Settings(), ns.showPages["HUD:buffs"], ns.L, GetTime() + 100
 	local GetTimeWas, ByIndex, InFight = GetTime, C_UnitAuras.GetAuraDataByIndex, UnitAffectingCombat
@@ -94,34 +95,62 @@ do
 	P.OpenLine("buffending")
 	local lines = {}
 	local function Find(frame, depth)
-		if frame.settingKey and frame.chips and frame.suggested then lines[frame.settingKey] = frame end
+		if frame.rows and frame.held then lines.list = frame end
 		if frame.slider and frame.label == L["When under"] and not frame.slider.settingKey then lines.under = frame end
 		if frame.switch and frame.label == L["When missing"] then lines.missing = frame end
-		if frame.switch and frame.label == L["Only if castable"] then lines.mine = frame end
+		if frame.switch and frame.label == L["Only if castable"] then lines[frame.switch.settingKey == "buffEndingCastable" and "long" or "mine"] = frame end
 		if frame.switch and frame.switch.settingKey == "buffEndingInFights" then lines.fights = frame end
-		if frame.chips and frame.label == L["Or"] then lines.any = frame end
-		if frame.chips and frame.label == L["Icon"] then lines.icon = frame end
+		if frame.chips and frame.label == L["Any one of"] then lines.any = frame end
+		if frame.chips and frame.label == L["Gray icon"] then lines.icon = frame end
+		if frame.link and lines.list and frame:GetParent() == lines.list.held.frame then lines.remove = frame end
 		if depth < 30 then for _, child in ipairs({ frame:GetChildren() }) do Find(child, depth + 1) end end
 	end
 	Find(P.content, 0)
-	local always, never = lines.buffEndingAlways, lines.buffEndingNever
-	Check(always and never, "Buff running out has its two lists")
+	local yours = lines.list
+	Check(yours and lines.long and lines.remove, "Buff running out has its one list, the long ones' switch and Remove")
 	local function Words(line)
 		local out = {}
 		for _, chip in ipairs(line:IsShown() and line.chips or {}) do
-			if chip:IsShown() then out[#out + 1] = type(chip.how.text) == "function" and chip.how.text() or chip.how.text end
+			if chip:IsShown() then
+				out[#out + 1] = (type(chip.how.text) == "function" and chip.how.text() or chip.how.text) .. (chip.how.x and " x" or "")
+			end
 		end
 		return table.concat(out, "|")
 	end
+	-- (On screen: it and all it's in, up to the page.)
+	local function Seen(frame)
+		while frame and frame ~= P.content do
+			if not frame:IsShown() then return false end
+			frame = frame:GetParent()
+		end
+		return true
+	end
+	local function Press(button)
+		button:GetScript("OnClick")(button)
+		P.Paint() P.pic.Paint()
+	end
 	local function Click(line, words)
 		for _, chip in ipairs(line.chips) do
-			if chip:IsShown() and (type(chip.how.text) == "function" and chip.how.text() or chip.how.text) == words then
-				chip:GetScript("OnClick")(chip)
-				P.Paint()
-				return
-			end
+			if chip:IsShown() and (type(chip.how.text) == "function" and chip.how.text() or chip.how.text) == words then return Press(chip) end
 		end
 		Check(false, "Buff running out: no chip " .. words .. " in " .. Words(line))
+	end
+	-- Each row as it's drawn: "Thorns +1 [15 sec] on open", from its own texts and switch.
+	local function Rows()
+		local out = {}
+		for _, row in ipairs(yours.rows) do
+			if row:IsShown() then
+				local more, says = row.more:GetText() or "", row.says:GetText() or ""
+				out[#out + 1] = row.name:GetText() .. (more ~= "" and " " .. more or "") .. (says ~= "" and " [" .. says .. "]" or "")
+					.. (row.switch.On() and "" or " off") .. (row.item.open and " open" or "")
+			end
+		end
+		return table.concat(out, "|")
+	end
+	local function Row(name)
+		for _, row in ipairs(yours.rows) do if row:IsShown() and row.name:GetText() == name then return row end end
+		Check(false, "Buff running out: no row " .. name .. " in " .. Rows())
+		return yours.rows[1]
 	end
 	local function Is(got, want, what) Check(got == want, ("Buff running out, %s: got '%s', want '%s'"):format(what, tostring(got), want)) end
 	-- In fights: WoW Forever only; its click takes the picture to a fight, which shows it there only when on.
@@ -148,141 +177,186 @@ do
 		db.frameRules.buffs = rules
 		ns.BumpSettings()
 	end
-	if always and never then
+	if yours then
 		P.Paint()
-		Is(table.concat(ns.BuffEndingSuggest(true), "|"), "Thorns|Battle Shout", "your buffs are read")
-		local more, less = "+ " .. L["Add"], "- " .. L["Add"]
-		Is(Words(always), more, "Always starts closed")
-		Click(always, more)
-		Is(Words(always.suggested), "+ Thorns|+ Battle Shout", "Always suggests the short one and the long one")
-		Is(Words(never), more, "Never starts closed")
-		Is(Words(never.suggested), "", "closed: nothing suggested")
-		Click(always.suggested, "+ Battle Shout")
-		Is(db.buffEndingAlways, "Battle Shout", "a suggestion clicked")
-		Is(Words(always), "Battle Shout|" .. more, "its chip, and closed to adding")
-		-- The buff's own two lines: open once it's added, a click on its name closes and opens them.
-		local slide, miss = lines.under, lines.missing
-		Check(slide and miss, "Buff running out: a buff's own two lines are there")
-		local function Lines(shown, what) Check(slide:IsShown() == shown and miss:IsShown() == shown, "Buff running out, own lines: " .. what) end
-		local function Kept() local own = db.buffEndingOwn["battle shout"] return own and tostring(own.under) .. " " .. tostring(own.missing) or "none" end
-		Lines(true, "open for the one just added")
-		Is(Kept(), "none", "nothing kept to start")
-		slide.slider:GetScript("OnValueChanged")(slide.slider, 4)
-		P.Paint()
-		Is(Kept(), "15 nil", "its own time")
-		Check(Words(always):find("Battle Shout  |cffd9c36a", 1, true) == 1, "Buff running out: the time on its chip")
-		miss.switch:GetScript("OnClick")(miss.switch)
-		P.Paint()
-		Is(Kept(), "15 true", "When missing on")
-		Check(ns.DEFAULTS.buffEndingOwn["battle shout"] == nil, "Buff running out: the defaults left alone")
-		local chip = always.chips[1]
-		chip:GetScript("OnClick")(chip)
-		P.Paint()
-		Lines(false, "a click on its name closes them")
-		Is(db.buffEndingAlways, "Battle Shout", "and leaves it on the list")
-		chip:GetScript("OnClick")(chip)
-		P.Paint()
-		Lines(true, "and opens them again")
-		slide.slider:GetScript("OnValueChanged")(slide.slider, 1)
-		miss.switch:GetScript("OnClick")(miss.switch)
-		P.Paint()
-		Is(Kept(), "none", "back at Default and off: nothing kept")
-		miss.switch:GetScript("OnClick")(miss.switch)
-		P.Paint()
-		Click(never, more)
-		Is(Words(never.suggested), "+ Thorns", "Never opened: suggests the long one")
-		Lines(false, "closed by a + Add")
-		never.box:SetText(" battle shout ")
-		never.add:GetScript("OnClick")(never.add)
-		P.Paint()
-		Is(db.buffEndingNever, "battle shout", "typed on Never")
-		Is(db.buffEndingAlways, "", "so off Always")
-		Is(Kept(), "none", "and its own settings gone")
-		Click(never, "battle shout")
-		Is(db.buffEndingNever, "", "taken off again")
-		Click(never, less)
-		Is(Words(never), more, "Never closed again")
-		Click(always, more)
-		Click(always.suggested, "+ Thorns")
-		miss.switch:GetScript("OnClick")(miss.switch)
-		P.Paint()
-		always.chips[1].cut:GetScript("OnClick")(always.chips[1].cut)
-		P.Paint()
-		Is(db.buffEndingAlways, "", "its x takes it off")
-		Check(next(db.buffEndingOwn) == nil, "Buff running out: and its own settings with it")
-		Lines(false, "none open")
-		-- A group, by clicks: Battle Shout with Thorns and one typed; its icon; each buff in one place.
-		local any, icon = lines.any, lines.icon
-		local function Own() return db.buffEndingOwn["battle shout"] or {} end
-		Click(always, more)
-		Click(always.suggested, "+ Battle Shout")
-		Is(Words(any), more, "Or starts empty and closed")
-		Check(not icon:IsShown(), "Buff running out: no Icon line for one alone")
-		Click(never, more)
-		Click(never.suggested, "+ Thorns")
-		Is(db.buffEndingNever, "Thorns", "Thorns on Never")
-		always.chips[1]:GetScript("OnClick")(always.chips[1])
-		P.Paint()
-		Click(any, more)
-		Is(Words(never), "Thorns|" .. more, "one box open at a time")
-		any.box:SetText("thorns")
-		any.add:GetScript("OnClick")(any.add)
-		P.Paint()
-		Is(table.concat(Own().any or {}, ","), "thorns", "typed into the group")
-		Is(db.buffEndingNever, "", "so off Never")
-		Check(Words(always):find("Battle Shout  |cff9a9a9e+1|r", 1, true) == 1, "Buff running out: +1 on its chip")
-		Check(icon:IsShown() and icon.chips[1].how.picked(), "Buff running out: two pictures: an Icon line, at Last used")
-		icon.chips[3]:GetScript("OnClick")(icon.chips[3])
-		P.Paint()
-		Check(Own().show == "thorns" and Own().missing == true, "Buff running out: Thorns' picture picked, When missing on with it")
-		icon.chips[1]:GetScript("OnClick")(icon.chips[1])
-		P.Paint()
-		Check(Own().show == nil, "Buff running out: back at Last used")
-		Click(always, more)
-		always.box:SetText("Thorns")
-		always.add:GetScript("OnClick")(always.add)
-		P.Paint()
-		Is(db.buffEndingAlways, "Battle Shout, Thorns", "typed on Always: a chip of its own")
-		Check(Own().any == nil, "Buff running out: and out of the group")
-		Click(any, more)
-		Is(Words(any.suggested), "", "one with a chip of its own isn't suggested for a group")
-		-- Only if you can cast it: off for one added by a character who can't, on by one who can.
-		local mine = lines.mine
-		Check(mine ~= nil, "Buff running out: its switch is there")
-		local function Thorns() return db.buffEndingOwn.thorns or {} end
-		local function Flip(line)
-			line.switch:GetScript("OnClick")(line.switch)
-			P.Paint() P.pic.Paint()
+		local slide, miss, mine, any, icon, long = lines.under, lines.missing, lines.mine, lines.any, lines.icon, lines.long
+		local function Own(name) return db.buffEndingOwn[name] or {} end
+		local function Kept(name) local own = db.buffEndingOwn[name] return own and tostring(own.under) .. " " .. tostring(own.missing) or "none" end
+		local function Slide(to)
+			slide.slider:GetScript("OnValueChanged")(slide.slider, to)
+			P.Paint()
 		end
+		local function Adder() return yours.adder.how.text() end
+		local function Type(line, words)
+			line.box:SetText(words)
+			Press(line.add)
+		end
+		local more, less = "+ " .. L["Add"], "- " .. L["Add"]
+		local dot, missing = ns.DOT, L["When missing"]
+		-- The long ones: only if castable, there while any counts by its length.
+		Check(db.buffEndingCastable == false and long:IsShown(), "Buff running out: Only if castable, off to start")
+		Press(long.switch)
+		Check(db.buffEndingCastable == true, "Buff running out: a click turns it on")
+		Press(long.switch)
+		db.buffEndingLongMinutes = ns.BUFF_ENDING_ONLY_LIST
+		P.kit.Refresh() P.Layout()
+		Check(db.buffEndingCastable == false and not long:IsShown(), "Buff running out: no long ones, no switch for them")
+		db.buffEndingLongMinutes = 10
+		P.kit.Refresh() P.Layout()
+		-- Added, opened, its own settings.
+		Is(table.concat(ns.BuffEndingSuggest(), "|"), "Thorns|Battle Shout", "your buffs are read")
+		Is(Rows(), "", "no buffs to start")
+		Is(Adder(), more, "closed to adding")
+		Check(not yours.suggested:IsShown() and not Seen(yours.box), "Buff running out: closed, nothing suggested")
+		Press(yours.adder)
+		Is(Words(yours.suggested), "+ Thorns|+ Battle Shout", "suggests the short one and the long one")
+		Is(Adder(), less, "open to adding")
+		Click(yours.suggested, "+ Battle Shout")
+		Is(db.buffEndingAlways, "Battle Shout", "a suggestion clicked")
+		Is(Rows(), "Battle Shout open", "its row, opened")
+		Is(Adder(), more, "and closed to adding")
+		Check(Seen(slide) and Seen(miss) and slide:GetParent() == yours.held.frame, "Buff running out: its settings in its row")
+		Is(Kept("battle shout"), "none", "nothing kept to start")
+		Slide(4)
+		Is(Kept("battle shout"), "15 nil", "its own time")
+		Is(Rows(), "Battle Shout [15 sec] open", "said on its row")
+		Press(miss.switch)
+		Is(Rows(), "Battle Shout [15 sec" .. dot .. missing .. "] open", "When missing too")
+		Check(ns.DEFAULTS.buffEndingOwn["battle shout"] == nil, "Buff running out: the defaults left alone")
+		Press(Row("Battle Shout").top)
+		Is(Rows(), "Battle Shout [15 sec" .. dot .. missing .. "]", "a click closes it")
+		Check(not Seen(slide), "Buff running out: closed, its settings away")
+		-- Its switch: Never, and back with all it had.
+		Press(Row("Battle Shout").top)
+		Press(Row("Battle Shout").switch)
+		Is(db.buffEndingAlways .. "/" .. db.buffEndingNever, "/Battle Shout", "switched off: Never")
+		Is(Rows(), "Battle Shout [" .. L["Never"] .. "] off", "and closed")
+		Is(Kept("battle shout"), "15 true", "what it had kept")
+		Press(Row("Battle Shout").top)
+		Is(Rows(), "Battle Shout [" .. L["Never"] .. "] off", "nothing to open while off")
+		Press(yours.adder)
+		Is(Words(yours.suggested), "+ Thorns", "one switched off isn't suggested")
+		Type(yours, " thorns ")
+		Is(Rows(), "Battle Shout [" .. L["Never"] .. "] off|thorns open", "one typed, by name")
+		Press(Row("Battle Shout").switch)
+		Is(db.buffEndingNever, "", "switched on again")
+		Is(Rows(), "Battle Shout [15 sec" .. dot .. missing .. "]|thorns open", "in the same place, with all it had")
+		Press(lines.remove.link)
+		Is(db.buffEndingAlways, "Battle Shout", "Remove takes the open one off")
+		-- Typed while it's off: on, one row.
+		Press(Row("Battle Shout").switch)
+		Press(yours.adder)
+		Type(yours, "battle shout")
+		Is(db.buffEndingAlways .. "/" .. db.buffEndingNever, "battle shout/", "typed while off: on, once")
+		Is(Kept("battle shout"), "15 true", "what it had still there")
+		-- As saved before this page: both lists, by name and ID, a buff on both. Nothing written by looking.
+		local AsText = function() return db.buffEndingAlways .. "/" .. db.buffEndingNever end
+		db.buffEndingAlways, db.buffEndingNever = "Thorns, @main, Renew", "Well Fed, Renew"
+		db.buffEndingOwn = { thorns = { under = 30 } }
+		P.kit.Refresh() P.Layout()
+		Is(Rows(), L["Main hand"] .. "|Renew [Never] off|Thorns [30 sec]|Well Fed [Never] off", "both old lists, as they were")
+		Is(AsText(), "Thorns, @main, Renew/Well Fed, Renew", "and nothing written")
+		Press(Row("Renew").switch)
+		Is(AsText(), "Thorns, @main, Renew/Well Fed", "one on both, switched on: just Always")
+		Press(Row(L["Main hand"]).switch)
+		Is(AsText(), "Thorns, Renew/Well Fed, @main", "a weapon switched off")
+		Press(Row(L["Main hand"]).switch)
+		Press(Row(L["Main hand"]).top)
+		Check(Seen(miss) and not Seen(any) and not Seen(mine), "Buff running out: a weapon has no group and no castable")
+		-- A group.
+		db.buffEndingAlways, db.buffEndingNever, db.buffEndingOwn = "Battle Shout", "Thorns", {}
+		P.kit.Refresh() P.Layout()
+		Press(Row("Battle Shout").top)
+		Is(Words(any), "Battle Shout|" .. more, "Any one of: itself, with no x")
+		Check(not Seen(icon), "Buff running out: no Gray icon for one alone")
+		Press(yours.adder)
+		Is(Rows(), "Battle Shout|Thorns [Never] off", "open to adding: none open")
+		Press(Row("Battle Shout").top)
+		Is(Adder(), more, "one opened: closed to adding")
+		Click(any, more)
+		Type(any, "thorns")
+		Is(Words(any), "Battle Shout|thorns x|" .. more, "typed into the group")
+		Is(db.buffEndingNever, "", "so off Never")
+		Is(Rows(), "Battle Shout +1 open", "+1 on its row")
+		Check(yours.rows[1].icons[2] and yours.rows[1].icons[2]:IsShown(), "Buff running out: a picture for each on its row")
+		Check(not Seen(icon), "Buff running out: no Gray icon with When missing off")
+		Press(miss.switch)
+		Check(Seen(icon) and icon.chips[1].how.picked(), "Buff running out: When missing on, two pictures: Gray icon, at Last used")
+		Press(icon.chips[3])
+		Check(Own("battle shout").show == "thorns" and Own("battle shout").missing == true, "Buff running out: Thorns' picture picked")
+		Press(icon.chips[1])
+		Check(Own("battle shout").show == nil, "Buff running out: back at Last used")
+		-- (Switched off, all of the group is Never.)
+		Press(Row("Battle Shout").switch)
+		Press(yours.adder)
+		Is(Words(yours.suggested), "", "a group switched off: none of it suggested")
+		Press(yours.adder)
+		Press(Row("Battle Shout").switch)
+		Press(yours.adder)
+		Type(yours, "Thorns")
+		Is(db.buffEndingAlways, "Battle Shout, Thorns", "typed on its own: a row of its own")
+		Check(Own("battle shout").any == nil, "Buff running out: and out of the group")
+		Press(Row("Battle Shout").top)
+		Click(any, more)
+		Is(Words(any.suggested), "", "one with a row of its own isn't suggested for a group")
+		-- One's own Only if castable: off for one added by a character who can't, on by one who can.
 		db.buffEndingAlways, db.buffEndingOwn = "", {}
 		ns.BumpSettings()
-		P.Paint()
-		Click(always, more)
-		Click(always.suggested, "+ Thorns")
-		Check(mine:IsShown() and Thorns().mine == nil, "Buff running out: added by one who can't cast it: off")
-		Flip(miss)
+		P.kit.Refresh() P.Layout()
+		Press(yours.adder)
+		Click(yours.suggested, "+ Thorns")
+		Check(Seen(mine) and Own("thorns").mine == nil, "Buff running out: added by one who can't cast it: off")
+		Press(miss.switch)
 		Is(table.concat((select(4, ns.BuffEndingOpen())), ","), "thorns", "missing, in the picture")
-		Flip(mine)
-		Check(Thorns().mine == true, "Buff running out: a click turns it on")
-		Is(Words(always), "|cff85858aThorns|r|" .. more, "its name gray where you can't")
+		Press(mine.switch)
+		Check(Own("thorns").mine == true, "Buff running out: a click turns it on")
+		Is(Rows(), "Thorns [" .. L["Not castable"] .. "] open", "said where you can't")
+		Check(yours.rows[1].item.faint == true, "Buff running out: and pale")
 		Check(#select(4, ns.BuffEndingOpen()) == 0 and select(5, ns.BuffEndingOpen()) == true, "Buff running out: and out of the picture")
 		knows.thorns = 5
 		ns.BumpSettings() -- (another character: the page made anew)
-		P.Paint()
-		Is(Words(always), "Thorns|" .. more, "its name plain where you can")
+		P.kit.Refresh() P.Layout()
+		Is(Rows(), "Thorns [" .. missing .. "] open", "as any where you can")
 		Check(select(5, ns.BuffEndingOpen()) == false, "Buff running out: and in the picture")
-		Flip(miss)
-		Check(Thorns().mine == true, "Buff running out: kept with nothing else set")
-		always.chips[1].cut:GetScript("OnClick")(always.chips[1].cut)
-		P.Paint()
-		Click(always, more)
-		Click(always.suggested, "+ Thorns")
-		Check(Thorns().mine == true and not Thorns().missing, "Buff running out: added by one who can cast it: on")
-		Flip(mine)
+		Press(miss.switch)
+		Check(Own("thorns").mine == true, "Buff running out: kept with nothing else set")
+		Press(lines.remove.link)
+		Check(next(db.buffEndingOwn) == nil and Rows() == "", "Buff running out: removed, its own settings with it")
+		Press(yours.adder)
+		Click(yours.suggested, "+ Thorns")
+		Check(Own("thorns").mine == true and not Own("thorns").missing, "Buff running out: added by one who can cast it: on")
+		Press(mine.switch)
 		Check(db.buffEndingOwn.thorns == nil, "Buff running out: off again, nothing kept")
 	end
 	C_Spell.GetSpellTexture = TextureWas
 	GetTime,C_UnitAuras.GetAuraDataByIndex, UnitAffectingCombat = GetTimeWas, ByIndex, InFight
+	PutBack(was)
+	P.Paint()
+end
+
+-- 9. Hover Groups: each frame's chip has an x of its own, and it takes that frame out (dropped by mistake, 2026-12-31).
+do
+	local P, was, found = ns.showPages["Mouseover groups"], Settings(), nil
+	for id in pairs(P.lineOf) do
+		if P.lineOf[id].list.open ~= P.lineOf[id] then P.OpenLine(id) end
+		local function Walk(frame, depth)
+			local how = rawget(frame, "how")
+			if not found and type(how) == "table" and how.remove and frame:IsShown() then found = frame end
+			for _, child in ipairs(depth < 30 and { frame:GetChildren() } or {}) do Walk(child, depth + 1) end
+		end
+		if not found then Walk(P.content, 0) end
+	end
+	Check(found and found.cut and found.cut:IsShown(), "Hover Groups: a frame's chip has its x")
+	if found and found.cut then
+		local function Members()
+			local n = 0
+			for _, group in ipairs(ns.GetHoverGroups()) do n = n + #(group.members or {}) end
+			return n
+		end
+		local before = Members()
+		found.cut:GetScript("OnClick")(found.cut)
+		Check(before > 0 and Members() == before - 1, ("Hover Groups: the x takes one out: %d -> %d"):format(before, Members()))
+	end
 	PutBack(was)
 	P.Paint()
 end
