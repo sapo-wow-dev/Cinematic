@@ -13,6 +13,9 @@ Code: Camera/Camera.lua (right-click cast watch), UI/QolPage.lua (FishingLines),
 | Q6 | Does the game say "fish got away", and under which name? | forever | ERR_FISH_ESCAPED "Your fish got away!", ERR_FISH_NOT_HOOKED "No fish are hooked."; the message itself not seen yet | run 1 facts |
 | Q7 | The skill each zone needs for no getaways | forever | no game call found; other addons' tables are not ours to use | not needed: the skill a fish got away at is kept per place (CinematicDB.fishGotAway) |
 | Q8 | Why did right-click take 46.8 s to cast at the start of run 2, clicked many times from 15:31:26 to 15:31:47? | forever | open. Not the loop asleep (swept once a second). Suspect: MouseOnSomething, 30 s after a tooltip near the pointer; old behavior, not the new code | next run (the reason is logged every 5 s) |
+| Q9 | Does UNIT_SPELLCAST_START come for a lure's cast, and never for one too high for your skill? (B351's fix counts on it) | forever | open: offline only (fishluresmatrix) | next run with a lure |
+| Q10 | Does a permanent enchant on a pole (a fishing line) read enchantType 1, and does a lure go on beside it? | forever | open: the type is as on weapons (rule forever.weapon-enchant.imbue-second-entry's code) | next run with one |
+| Q11 | Quick recast with the Interact key: by an NPC it talks to them; in open water it casts again with the bobber as the pick | both | offline: yes, 32 cells (fishinteractmatrix) | next run |
 
 ## Plan tree
 Q1 yes, Q2 no block -> the keys stay on "cast" for the window, then "reel".

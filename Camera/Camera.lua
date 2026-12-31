@@ -700,7 +700,10 @@ do
 		local ok, enchants = pcall(C_Item.GetWeaponEnchantInfo, 0) -- (0: Enum.WeaponSlot's main hand)
 		if not ok or type(enchants) ~= "table" then return true end -- (can't tell: none used)
 		for _, enchant in ipairs(enchants) do
-			if ns.Flag(enchant.hasEnchant) then return true end
+			-- (1: a permanent one, a fishing line say, which a lure goes on top of. B350.)
+			local kind = enchant.enchantType
+			local permanent = not (issecretvalue and issecretvalue(kind)) and kind == 1
+			if not permanent and ns.Flag(enchant.hasEnchant) then return true end
 		end
 		return false
 	end
@@ -718,8 +721,11 @@ do
 		if not ns.canFishLure or not ns.db or not ns.db.fishLure or GetTime() - lure.triedAt < LURE_AGAIN then return nil end
 		-- (How the last one went, before anything else: with it on, your skill
 		-- is higher, so nothing below would look.)
+		-- (One whose cast began is no failure, whatever the pole says now: it may
+		-- have run out since, or you walked off. One too high never begins. B351.)
 		if lure.tried then
-			lure.fails[lure.tried], lure.tried = not lure.PoleHasOne() and (lure.fails[lure.tried] or 0) + 1 or nil, nil
+			local went = lure.began or lure.PoleHasOne()
+			lure.fails[lure.tried], lure.tried = not went and (lure.fails[lure.tried] or 0) + 1 or nil, nil
 		end
 		local lost = type(CinematicDB.fishGotAway) == "table" and tonumber(CinematicDB.fishGotAway[lure.Place()])
 		if not lost or ns.Flag(UnitChannelInfo("player")) or ns.Flag(UnitCastingInfo("player")) then return nil end
@@ -727,7 +733,7 @@ do
 		if not skill or skill > lost or lure.PoleHasOne() then return nil end
 		for _, id in ipairs(lure.ids) do
 			if (lure.fails[id] or 0) < 2 and (C_Item.GetItemCount(id) or 0) > 0 then
-				lure.tried, lure.triedAt = id, GetTime()
+				lure.tried, lure.triedAt, lure.began = id, GetTime(), nil
 				ns.Log("fishing", ("lure %d: this click puts it on"):format(id))
 				return id
 			end
@@ -805,6 +811,7 @@ do
 	recastWatcher:RegisterEvent("PLAYER_LOGIN")
 	recastWatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 	recastWatcher:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player")
+	if ns.canFishLure then recastWatcher:RegisterUnitEvent("UNIT_SPELLCAST_START", "player") end
 	recastWatcher:SetScript("OnEvent", function(_, event)
 		if event == "PLAYER_LOGIN" then
 			castButton = CreateFrame("Button", "CinematicFishingCastButton", UIParent, "SecureActionButtonTemplate")
@@ -828,6 +835,8 @@ do
 		elseif event == "PLAYER_REGEN_DISABLED" then
 			combatSeenAt = GetTime()
 			ClearRecast() -- a fight: right-click attacks as usual (cleared just before lockdown)
+		elseif event == "UNIT_SPELLCAST_START" then
+			if lure.tried and GetTime() - lure.triedAt < LURE_AGAIN then lure.began = true end
 		else
 			channelEndedAt = GetTime()
 		end
