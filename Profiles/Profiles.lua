@@ -1396,6 +1396,12 @@ function ns.ResetAddon(settingsOnly)
 	for _, set in ipairs(ns.cvarSets or {}) do
 		if set.active then pcall(ns.ApplyCVarSet, set, false) end
 	end
+	-- (The Style pages' nameplate ticks too, kept apart in savedCVarBits: left to the reload's logout,
+	-- one in a fight couldn't write them, and yours were wiped below. The mark: not held again before
+	-- the reload. The picks stay as they are: ns.SaveProfile, below, saves them in your own profile.
+	-- Fix card Tools/audits/2026-12-31-plate-holds-reset.md.)
+	ns.resetUnderWay = true
+	if ns.ReleaseStyleHolds then pcall(ns.ReleaseStyleHolds, "reset") end
 	if ns.db.savedCVars then
 		local held = {}
 		for cvar in pairs(ns.db.savedCVars) do held[#held + 1] = cvar end

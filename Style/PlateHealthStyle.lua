@@ -74,7 +74,8 @@ STYLE_SET.onPlayerChange = TurnToGames("stylePlate")
 local function HoldPlateStyle()
 	local db = ns.db
 	-- (Stopped for the session: let go, not held again till /cine resume.)
-	if ns.IsSuspended and ns.IsSuspended() then return end
+	-- (Nor after a reset, its reload still to come: ns.ResetAddon gave yours back.)
+	if ns.resetUnderWay or (ns.IsSuspended and ns.IsSuspended()) then return end
 	if not (db and ns.GamePlateStyles()) then return end
 	-- (In a fight the game won't change it: left as held, worked out again at its end (the watcher's
 	-- PLAYER_REGEN_ENABLED, heard while held or picked: Rewatch). A pick changed meanwhile went into
@@ -163,7 +164,7 @@ do
 	local function Wanted(entry, key)
 		local db = ns.db
 		local value = db and db[key]
-		if value == nil or value == "game" then return nil end
+		if value == nil or value == "game" or ns.resetUnderWay then return nil end
 		if (ns.IsSuspended and ns.IsSuspended()) or not ns.StyleOn(nil) or ns.MasterOff(key) or not Has(entry) then
 			return nil
 		end
