@@ -649,7 +649,7 @@ function ns.MakeRangeStage(picture, how)
 				box.words:ClearAllPoints()
 				if family == "You" then box.words:SetPoint("TOP", box, "CENTER", 0, any and -tall / 2 - 3 or 5)
 				else
-					local point, x, y = ns.RangeWordsAt(box.side, all, tall)
+					local point, x, y = ns.RangeWordsAt(box.side, all, tall, Setting(keys.yAlign), 12 * max(0.4, tonumber(Setting(keys.ySize)) or 1))
 					box.words:SetPoint(point, box, box.at[box.side] and point or "CENTER", x, y)
 				end
 			end
@@ -661,6 +661,9 @@ function ns.MakeRangeStage(picture, how)
 			if box.grab then
 				local wide, high = all, tall
 				if not any then wide, high = words and box.words:GetStringWidth() or 0, 12 * max(0.4, tonumber(Setting(keys.ySize)) or 1) end
+				-- (The words alone, lined up by an end: held where they're drawn.)
+				local align, aside = words and not any and box.side ~= "left" and box.side ~= "right" and Setting(keys.yAlign), 0
+				if align == "left" then aside = wide / 2 - 2 * high elseif align == "right" then aside = 2 * high - wide / 2 end
 				local held_ = dragging == box
 				if wide > 0 then box.wide, box.tall = wide, high end
 				local show = held_ or (wide > 0 and how.place ~= nil and how.place() == family)
@@ -668,12 +671,13 @@ function ns.MakeRangeStage(picture, how)
 					box.grab.up = show
 					box.grab:SetShown(show)
 				end
-				if show and (box.grab.side ~= box.side or box.grab.wide ~= box.wide or box.grab.tall ~= box.tall) then
-					box.grab.side, box.grab.wide, box.grab.tall = box.side, box.wide, box.tall
+				if show and (box.grab.side ~= box.side or box.grab.wide ~= box.wide or box.grab.tall ~= box.tall
+					or box.grab.aside ~= aside) then
+					box.grab.side, box.grab.wide, box.grab.tall, box.grab.aside = box.side, box.wide, box.tall, aside
 					local mx, my = Middle(box, box.side)
 					box.grab:SetSize(box.wide + 6, box.tall + 6)
 					box.grab:ClearAllPoints()
-					box.grab:SetPoint("CENTER", box, "CENTER", mx, my)
+					box.grab:SetPoint("CENTER", box, "CENTER", mx + aside, my)
 				end
 			end
 		end

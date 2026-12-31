@@ -168,3 +168,71 @@ Matrix.Run({
 		return c.nudge == "30" and c.align == c.x and "lifted" or "where you put it"
 	end,
 })
+-- (Moved off a side with Left / right and Up / down, B332: as a dragged one, clear of the debuffs; Above always was. Where the marks
+-- stand, worked out from what they hang on: their middle's height, their bottom, and their two ends, off the bar's middle.)
+parts, nudge = nil, 0
+local function Stands(box, side, marks)
+	local p = at[box].last
+	local function X(frame, to)
+		if frame == bar then return to:find("LEFT") and -WIDE / 2 or to:find("RIGHT") and WIDE / 2 or 0 end
+		if frame == auras.BuffListFrame then return -WIDE / 2 - 20 - 6 end -- (past the elite mark, 6 off the bar; none in it)
+		local l, r = at[frame].LEFT, at[frame].RIGHT
+		return (X(l.on, l.to) + l.x + X(r.on, r.to) + r.x) / 2
+	end
+	local function Y(frame, to)
+		if frame == auras.BuffListFrame then return 0 end
+		return Height(frame, to)
+	end
+	local x, y = at[box].LEFT and at[box].RIGHT and X(box) or X(p.on, p.to) + p.x, Y(p.on, p.to) + p.y
+	local size = box.words[1].size
+	local icon = marks == "icon" and box.icons[1].room or 0
+	local half = math.max(icon / 2, size * 2)
+	local wide = icon + size * 4 + (icon > 0 and 3 or 0)
+	local tall = icon > 0 and icon + 5 + size or size
+	if side == "above" then return x - half, x + half, y, y + tall / 2 end
+	-- (Lifted, it's hung by its middle: the box is 1 high.)
+	if side == "below" then return x - half, x + half, y - tall, y - tall / 2 end
+	if side == "right" then return x, x + wide, y - math.max(icon, size) / 2, y end
+	if side == "left" then return x - wide, x, y - math.max(icon, size) / 2, y end
+	return x - half, x + half, y - (icon > 0 and icon / 2 + 4 + size or size / 2), y
+end
+local function Moved(c, row, lands)
+	db.rangeSpotPlateOffX, db.rangeSpotPlateOffY = tonumber(c.x), tonumber(c.y)
+	Up(c.marks, c.side, 0, 0, lands, row)
+	local l, r, bottom, mid = Stands(ns.rangeMarkBoxes.Plate, c.side, c.marks)
+	db.rangeSpotPlateOffX, db.rangeSpotPlateOffY = nil, nil
+	return l, r, bottom, mid
+end
+local function OnRow(l, r, bottom, mid) return mid > HALF and bottom < RowTop() - 0.01 and l < -WIDE / 2 + debuffs.w and r > -WIDE / 2 end
+Matrix.Run({
+	name = "range-moved-sides", fixed = { client = client },
+	dims = { { "side", { "on", "right", "left", "below", "above" } }, { "y", { "-24", "-3", "0", "24", "60" } }, { "x", { "-60", "0", "60" } },
+		{ "marks", { "distance", "icon" } }, { "row", { "one", "four" } }, { "lands", { "before", "after", "gone" } } },
+	cell = function(c)
+		local l0, r0, b0, m0 = Moved(c, "none", "before")
+		local l, r, b, m = Moved(c, c.row, c.lands)
+		local on = debuffs.h > 3 and OnRow(l, r, b, m)
+		local would = debuffs.h > 3 and OnRow(l0, r0, b0, m0)
+		if math.abs(l - l0) > 1.01 or math.abs(r - r0) > 1.01 then return ("across %.1f"):format(l - l0) end
+		local up = math.abs(b - b0) < 0.01 and "where you put it" or b >= RowTop() - 0.01 and b <= RowTop() + 6.01 + (c.side == "above" and math.max(0, tonumber(c.y)) or 0) and "over the debuffs"
+			or ("%.1f"):format(b - b0)
+		return up .. (on and ", ON THE DEBUFFS" or "") .. (would and "" or c.side ~= "above" and up ~= "where you put it" and ", for nothing" or "")
+	end,
+	expect = function(c)
+		if c.lands == "gone" then return "where you put it" end
+		local x, y, icon = tonumber(c.x), tonumber(c.y), c.marks == "icon"
+		-- (Above goes over them wherever it was moved across, but for one down on the bar: the distance 24 down.)
+		if c.side == "above" then return y == -24 and not icon and "where you put it" or "over the debuffs" end
+		if y < 24 then return "where you put it" end
+		-- (The icon is 26 wide, the distance 13 high and taken as 52 wide; the bar 120, one debuff 25, four 106.)
+		local right = c.row == "one" and -35 or 46
+		local l, r, bottom, mid
+		if c.side == "on" then l, r, bottom, mid = x - 26, x + 26, y - (icon and 30 or 6.5), y
+		elseif c.side == "below" then
+			local tall = icon and 44 or 13
+			l, r, bottom, mid = x - 26, x + 26, y - 28 - tall, y - 28 - tall / 2
+		elseif c.side == "right" then l, r, bottom, mid = x + 70, x + 70 + (icon and 81 or 52), y - (icon and 13 or 6.5), y
+		else l, r, bottom, mid = x - 90 - (icon and 81 or 52), x - 90, y - (icon and 13 or 6.5), y end
+		return mid > 10 and bottom < 35 and l < right and r > -60 and "over the debuffs" or "where you put it"
+	end,
+})

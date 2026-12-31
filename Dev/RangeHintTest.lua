@@ -76,6 +76,37 @@ local function RowsAsNew(r, spell, keep)
 	end
 	if ns.RangeHintRefresh then ns.RangeHintRefresh() end
 end
+-- (Position's Align text on the nameplate, On it: the page open, its lines and choices. Steps aligntext and alignends.)
+local function AlignPage(r)
+	if not ns.RANGE_MARK_KEYS.Plate.yAlign then r:Skip("Range Vision without Align text") return end
+	r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+	RowsAsNew(r, "auto")
+	for _, look in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(look.key, "none") end
+	for _, slot in ipairs({ "Plate2", "Plate3" }) do r:Set("rangeCopy" .. slot, false) end
+	r:Set(ns.RANGE_OFF_KEY.Plate, false)
+	r:Set("rangeLookPlate", "yards") r:Set("rangePlaceWhenPlate", "always")
+	r:Set("rangeYardsPlateText", "range") r:Set("rangeYardsPlateSize", 1) r:Set("rangeYardsPlateAlign", "center")
+	for _, key in ipairs({ "X", "Y", "OffX", "OffY" }) do r:Set("rangeSpotPlate" .. key, 0) end
+	r:Set("rangeSpotPlate", "on")
+	ns.RangeHintRefresh() ns.RangeLooksRefresh()
+	local opened, err = pcall(ns.OpenOptions, "Range Vision")
+	r:Sleep(1)
+	local page = ns.rangePage
+	if not (opened and page) then r:Fail("the page didn't open: " .. tostring(err)) return end
+	page.Go("Plate", nil, "Position")
+	r:Sleep(0.5)
+	local function Line(label)
+		for _, line in ipairs(page.spotCard.lines) do if line.label == ns.L[label] and line:IsVisible() then return line end end
+	end
+	local function Choose(label, value)
+		local line = Line(label)
+		for _, button in ipairs(line and line.picks and line.picks.buttons or {}) do
+			if button.value == value then Press(button) r:Sleep(0.3) return true end
+		end
+		return false
+	end
+	return page, Line, Choose
+end
 
 -- Each place's row in the Show in table: here now? (Under you's by default.)
 local function RowSays(place)
@@ -6481,7 +6512,7 @@ ns.TestKit.Define({
 					box and tostring((pcall(box.GetCenter, box))) or "none", Said(), tostring(line and line.on), Ask(line, "IsVisible"), Ask(line, "GetEffectiveAlpha")))
 				r:Log(("%s: bar %s by %s, scale %s; name's room %s; debuffs %s by %s, scale %s; ours %s; the marks reach %s down, %s aside; enemy %s, Range Hint's frame %s, its row here %s, in a fight %s"):format(
 					what, Ask(bar, "GetWidth"), Ask(bar, "GetHeight"), Ask(bar, "GetEffectiveScale"), tostring(lift), Ask(list, "GetWidth"), Ask(list, "GetHeight"),
-					Ask(list, "GetEffectiveScale"), Ask(box, "GetEffectiveScale"), tostring(box and box.down), tostring(box and box.half), tostring(ns.RangeState.foe),
+					Ask(list, "GetEffectiveScale"), Ask(box, "GetEffectiveScale"), tostring(box and box.down), tostring(box and box.toRight), tostring(ns.RangeState.foe),
 					Ask(_G.CinematicRangeHint, "IsVisible"), tostring(ns.RangeVisionHere("Plate")), tostring(InCombatLockdown())))
 			end
 			-- (The name in the bar, the debuffs right over it, moved by y: your saved layout is left out of it.)
@@ -6541,6 +6572,154 @@ ns.TestKit.Define({
 				Layout(-60)
 				Look("dragged, the debuffs far under it", false)
 			else r:Log("moved debuffs not judged: the Layout tab is off here") end
+			r:Set("plateLayoutData", yours)
+			ns.PlateLayoutChanged()
+		end },
+		-- The distance lined up by an end, the first icon in its place after a login, and a distance moved off its side clear of the
+		-- debuffs (a player, 2026-12-30: B331, B332; cards Tools/audits/2026-12-31-range-*.md). What offline can't say: real text's
+		-- width, a real login, the game's own row and bar. One Reload, one enemy, one debuff.
+		{ key = "aligntext", title = "Position > Align text, on its page", seconds = 12,
+			proven = "q0c6e 2026-12-31 7/7 (Forever)", run = function(r)
+			local page, Line, Choose = AlignPage(r)
+			if not page then return end
+			local line = Line("Align text")
+			if not r:Verdict(line ~= nil, "On it: Align text is there") then return ns.TestKit.CloseSettings() end
+			r:Verdict(#(r:Overlaps(line.picks, _G.SettingsPanel, { line.text }) or {}) == 0, "Align text covers nothing on its page")
+			for _, how in ipairs({ "left", "right", "center" }) do
+				Choose("Align text", how)
+				r:Verdict(ns.db.rangeYardsPlateAlign == how, "clicked " .. how .. ": saved")
+			end
+			Choose("Side", "right")
+			r:Verdict(ns.db.rangeSpotPlate == "right" and Line("Align text") == nil, "Side Right: Align text is gone")
+			Choose("Side", "above")
+			r:Verdict(Line("Align text") ~= nil, "Side Above: it's back")
+			page.back:Click()
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "alignends", title = "the chosen end stays put as the distance changes", seconds = 12,
+			gameOnly = "real text's width: offline every frame is 0 to 100", run = function(r)
+			local page, _, Choose = AlignPage(r)
+			if not page then return end
+			local words = page.stage.boxes.Plate.words
+			for _, how in ipairs({ "center", "left", "right" }) do
+				Choose("Align text", how)
+				local at = {}
+				for _, yards in ipairs({ 3, 12, 44 }) do
+					page.stage.At(yards, 1)
+					r:Sleep(0.1)
+					local middle, left, right = words:GetCenter(), words:GetLeft(), words:GetRight()
+					-- (The enemy walks: off its own bar, whose scale isn't the words'. Not counted in run q0c6e: every end "moved" 94.30.)
+					local on = page.stage.boxes.Plate.on
+					local bar = on:GetCenter() * on:GetEffectiveScale() / words:GetEffectiveScale()
+					at[#at + 1] = { center = middle - bar, left = left - bar, right = right - bar, said = words:GetText(), wide = right - left }
+				end
+				local moved, wider = 0, 0
+				for i = 2, 3 do
+					moved = math.max(moved, math.abs(at[i][how] - at[1][how]))
+					wider = math.max(wider, math.abs(at[i].wide - at[1].wide))
+				end
+				r:Log(("%s: %s %.1f wide, %s %.1f, %s %.1f; its %s end moved %.2f"):format(how, at[1].said, at[1].wide, at[2].said, at[2].wide,
+					at[3].said, at[3].wide, how, moved))
+				r:Verdict(wider > 3 and moved < 0.6, how .. ": that end stays put as the words change")
+				page.stage.At(12, 1)
+				r:Shot("Align text " .. how, { behind = _G.SettingsPanel })
+			end
+			page.back:Click()
+			ns.TestKit.CloseSettings()
+		end },
+		{ key = "keptlogin", title = "a row of icons kept from before v2.1.81, then a Reload", seconds = 4,
+			proven = "q0c6e 2026-12-31 (Forever), with kepticons", run = function(r)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			for _, look in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(look.key, "none") end
+			for i, slot in ipairs({ "You", "You2", "You3" }) do
+				if i > 1 then r:Set("rangeCopy" .. slot, true) end
+				r:Set("rangeLook" .. slot, "spell") r:Set("rangePlaceWhen" .. slot, "always") r:Set("rangeIconLook" .. slot, "")
+				if i > 1 then r:Set(ns.RangeHintSpellKey(slot), "auto") end
+				r:Set("rangePlaceAlways" .. slot, true)
+			end
+			for i = 4, 7 do r:Set("rangeCopyYou" .. i, false) end
+			r:Set(ns.RANGE_OFF_KEY.You, false)
+			r:Set("rangeHintStyle", true) r:Set("rangeHintEnter", "fade") r:Set("rangeHintScale", 1.5) r:Set("rangeIconYouGap", 1)
+			r:Set("rangeHintX", 0.5) r:Set("rangeHintY", 0.3) r:Set("rangeHintNudge", 39.5)
+			r:WaitFor("Reload, so the icons come up as after a login", { check = function() return false end, buttons = { { kind = "reload" } } })
+		end },
+		{ key = "kepticons", title = "the three icons side by side after the login", seconds = 5,
+			proven = "q0c6e 2026-12-31 (Forever): 36.7 and 36.7 apart", needs = "an enemy to target",
+			gameOnly = "the login itself: offline is rangefirstspotmatrix.lua", run = function(r)
+			if not r:Verdict(ns.db.rangeHintNudge == 39.5, "the kept row is still set after the Reload") then return end
+			r:WaitFor("Target an enemy", { check = function()
+				local box = ns.rangeMarkBoxes.You
+				return UnitExists("target") and not ns.RangeTargetWhyNot() and box and box:IsVisible() and box.icons[3] and box.icons[3]:IsVisible()
+			end })
+			r:Sleep(1)
+			local box, at = ns.rangeMarkBoxes.You, {}
+			for i, frame in ipairs({ ns.RangeHintParts.shape, box.icons[2], box.icons[3] }) do
+				local x, scale = frame:GetCenter(), frame:GetEffectiveScale()
+				at[i] = x * scale
+			end
+			local one = box:GetEffectiveScale()
+			local first, second = (at[2] - at[1]) / one, (at[3] - at[2]) / one
+			r:Log(("apart: first to second %.1f, second to third %.1f; the first's alpha %.2f"):format(first, second, ns.RangeHint.mark:GetAlpha()))
+			r:Verdict(ns.RangeHint.mark:GetAlpha() > 0.9 and first > 30 and math.abs(first - second) < 1.5, "the first icon stands as far from the second as the third does")
+			r:Shot("three icons under you after the Reload", { behind = box, pad = 90 })
+		end },
+		{ key = "sidespots", title = "a distance moved off each side, clear of the debuffs", seconds = 15,
+			proven = "q0c6e 2026-12-31 (Forever): 6/6, clear in all five shots, one to four debuffs",
+			needs = "an enemy you can put a debuff on, its nameplate showing", run = function(r)
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, "auto")
+			for _, look in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(look.key, "none") end
+			for _, slot in ipairs({ "You2", "You3", "Plate2", "Plate3" }) do r:Set("rangeCopy" .. slot, false) end
+			r:Set(ns.RANGE_OFF_KEY.Plate, false)
+			r:Set("rangeLookPlate", "yards") r:Set("rangePlaceWhenPlate", "always")
+			r:Set("rangeYardsPlateText", "range") r:Set("rangeYardsPlateSize", 1) r:Set("rangeYardsPlateAlign", "center")
+			r:Set("handlePlateStyle", true) r:Set("plateLayout", true)
+			local yours = ns.db.plateLayoutData
+			r:Set("plateLayoutData", { all = { parts = { name = { inbar = true }, debuffs = { to = "healthBar", side = "aboveleft", gap = 4 } } } })
+			ns.PlateLayoutChanged()
+			local function Plate() return C_NamePlate.GetNamePlateForUnit("target") end
+			local function List() local plate = Plate() local auras = plate and plate.UnitFrame and plate.UnitFrame.AurasFrame return auras and auras.DebuffListFrame end
+			local function Ask(frame, method)
+				local ok, value = pcall(function() return frame[method](frame) end)
+				return ok and ns.TestSteps.Num(value) or nil
+			end
+			-- (Over the bar's left end, where one debuff lands: the bar is about 208 wide, a debuff 32.)
+			local function Put(side, x, y)
+				r:Set("rangeSpotPlate", side) r:Set("rangeSpotPlateOffX", x) r:Set("rangeSpotPlateOffY", y)
+				ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			end
+			Put("on", -80, 22)
+			local before
+			r:WaitFor("Target an enemy, wait two seconds, then put a lasting debuff on it", { check = function()
+				if not (UnitExists("target") and not ns.RangeTargetWhyNot() and Plate()) then before = nil return false end
+				local box, tall = ns.rangeMarkBoxes.Plate, Ask(List(), "GetHeight")
+				if box and box:IsVisible() and tall and tall < 5 and before == nil then before = box.row == nil end
+				return tall and tall > 10
+			end })
+			r:Sleep(0.4)
+			-- (Nothing refreshed: it has to have moved by itself.)
+			local function Judge(what, lifted)
+				local box, list = ns.rangeMarkBoxes.Plate, List()
+				local text = box and box.words[1] and box.words[1].text
+				local bottom, top = text and Ask(text, "GetBottom"), list and Ask(list, "GetTop")
+				local mine, its = text and Ask(text, "GetEffectiveScale"), list and Ask(list, "GetEffectiveScale")
+				r:Log(("%s: hangs on %s; its bottom over the debuffs' top by %s; reaches %s down, %s left, %s right; bar %s wide"):format(what,
+					box and box.row and (box.row == list and "the debuffs" or "another row") or "its spot",
+					bottom and top and mine and its and ("%.1f"):format(bottom * mine - top * its) or "unreadable",
+					tostring(box and box.down), tostring(box and box.toLeft), tostring(box and box.toRight), tostring(box and box.bar and Ask(box.bar, "GetWidth"))))
+				-- (Hung on them isn't enough: Above moved down was, and lay on them.)
+				local clear = not (lifted and bottom and top and mine and its) or bottom * mine - top * its > -0.6
+				r:Verdict(text and text:IsVisible() and (box.row == list) == lifted and clear, what .. (lifted and ": shown, over the debuffs" or ": shown, where it was put"))
+				r:Shot(what)
+			end
+			if before ~= nil then r:Verdict(before, "On it, no debuff yet: where it was put") else r:Log("no look before the debuff: it was there already") end
+			Judge("On it, a debuff landed", true)
+			for _, each in ipairs({ { "right", -230, 22, true }, { "below", -80, 62, true }, { "above", -80, -8, true }, { "on", 60, 22, false } }) do
+				Put(each[1], each[2], each[3])
+				r:Sleep(0.3)
+				Judge(("%s, moved %d, %d"):format(each[1], each[2], each[3]), each[4])
+			end
 			r:Set("plateLayoutData", yours)
 			ns.PlateLayoutChanged()
 		end },

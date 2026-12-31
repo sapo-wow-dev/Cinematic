@@ -187,3 +187,22 @@ After run 2: on retail the marks sat a bar too high, on the next plate: the name
 - Run 20's missing distance did not come back, and its cause is NOT known: this run turned the place's own switch on, had the page
   opened first and another spot. If a player reports it: the State lines of dragspot say which part says no.
 - Offline only: Retail, more rows of debuffs, an icon with it.
+
+## Reevaluation before run 22
+- A player, 2026-12-30: an icon slipped under the next one (B331), the distance still on the debuffs (B332), and its ends moving as
+  its words change (new: Position > Align text). Cards: Tools/audits/2026-12-31-range-first-spot, -moved-sides, -align.
+- Broke: run 21 only lifted a dragged spot and Above; a distance moved off On it, Right, Left or Below never looked at the debuffs.
+  No test ever looked at the icons right after a login with a row kept from before v2.1.81.
+- Unknown: P40: the first icon stands apart from the second after a real login. P41: On it lifts by itself as a debuff lands, and
+  Right, Below and Above moved down are clear of it, measured. P42: with real text the chosen end stays put; the line fits its page.
+- Covers: P40 keptlogin + kepticons (one Reload, one target), P41 sidespots (one debuff), P42 aligntext + alignends. Not: Retail,
+  Left, more rows of debuffs, an icon with it, the level box and elite mark (offline: range-moved-sides).
+
+## Run 22 (q0c6e, Forever, 2026-12-31): 15 pass, 3 fail (the test's own), 0 errors, all nine shots opened
+- P40 YES: after the Reload the icons stood 36.7 and 36.7 apart.
+- P41 YES: On it lifted by itself as the debuff landed; Right, Below and Above moved down clear of the row in the shots; one beside the
+  row (four debuffs by then) stayed where it was put. The places are secret on a plate in a fight: the shots are the proof.
+- P42 YES, though alignends said FAIL three times: it took the bar's place off the words' without the bar's own scale. Each choice's
+  own end gave the same 94.30 while the words went from 36.7 to 53.3 and 44.2 wide: a wrong end would have differed by 4 to 8. The step
+  counts the scale now, not run again. The line fits its page and covers nothing.
+- Offline only: Retail, Left, an icon with it, the elite mark.

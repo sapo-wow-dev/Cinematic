@@ -29,6 +29,7 @@ for _, family in ipairs(FAMILIES) do
 	local yards = "rangeYards" .. family
 	DEFAULTS[yards .. "Size"] = 1
 	DEFAULTS[yards .. "Text"] = "range" -- ("20–25 yd"; "over": "> 20 yd"; "bare": "> 20", RangeYards.lua's Words)
+	DEFAULTS[yards .. "Align"] = "center" -- (the side that stays put as the words change: "left", "center" or "right")
 	DEFAULTS[yards .. "Own"], DEFAULTS[yards .. "InOwn"] = false, false
 	DEFAULTS[yards .. "R"], DEFAULTS[yards .. "G"], DEFAULTS[yards .. "B"] = 1, 0.82, 0
 	DEFAULTS[yards .. "InR"], DEFAULTS[yards .. "InG"], DEFAULTS[yards .. "InB"] = 0.36, 0.72, 1
@@ -38,7 +39,7 @@ for _, family in ipairs(FAMILIES) do
 	local icon, yards = "rangeIcon" .. family, "rangeYards" .. family
 	KEYS[family] = { size = family == "You" and "rangeHintScale" or icon .. "Size", red = family == "You" and "rangeHintRed" or icon .. "Red",
 		cooldown = family == "You" and "rangeHintCooldown" or icon .. "Cooldown", flash = icon .. "Flash", close = icon .. "Close", gap = icon .. "Gap",
-		ySize = yards .. "Size", yText = yards .. "Text", own = yards .. "Own",
+		ySize = yards .. "Size", yText = yards .. "Text", yAlign = yards .. "Align", own = yards .. "Own",
 		r = yards .. "R", g = yards .. "G", b = yards .. "B", inOwn = yards .. "InOwn", inR = yards .. "InR", inG = yards .. "InG",
 		inB = yards .. "InB", spot = family ~= "You" and "rangeSpot" .. family or nil,
 		spotX = "rangeSpot" .. family .. "X", spotY = "rangeSpot" .. family .. "Y",
@@ -78,14 +79,19 @@ function ns.RangeIconAt(side, along, wide, all, pixel)
 	if side == "left" then x = x - all elseif side ~= "right" then x = x - ns.RangeWhole(all / 2, pixel) end
 	return ICON_POINT[side] or "CENTER", x
 end
-function ns.RangeWordsAt(side, all, tall)
+-- (align, px: the words' and their size. Left and right: that end of the room the longest words take in the middle, so the
+-- words stay about where they were. Beside the icons they start there anyway.)
+local ENDS = { left = "LEFT", right = "RIGHT" }
+function ns.RangeWordsAt(side, all, tall, align, px)
 	local up = all > 0
 	if side == "right" then return "LEFT", up and all + GAP or 0, 0 end
 	if side == "left" then return "RIGHT", up and -all - GAP or 0, 0 end
-	if side == "above" then return "BOTTOM", 0, up and tall + 5 or 0 end
-	if side == "below" then return "TOP", 0, up and -tall - 5 or 0 end
-	if up then return "TOP", 0, -tall / 2 - 4 end
-	return "CENTER", 0, 0
+	local at = ENDS[align]
+	local x = at and (align == "left" and -2 or 2) * px or 0
+	if side == "above" then return at and "BOTTOM" .. at or "BOTTOM", x, up and tall + 5 or 0 end
+	if side == "below" then return at and "TOP" .. at or "TOP", x, up and -tall - 5 or 0 end
+	if up then return at and "TOP" .. at or "TOP", x, -tall / 2 - 4 end
+	return at or "CENTER", x, 0
 end
 -- An icon's room in its row: its size, and its background's edge round it; then how far a border stands out past that. All in
 -- whole pixels, as ns.RangeHintDraw draws them.
@@ -460,17 +466,42 @@ local function PlateRow(plate, side, box, gap)
 		if uf.ClassificationFrame then return uf.ClassificationFrame, 10, 0 end
 	end
 end
--- A spot of your own (dragged there) over the bar: the debuffs' row while the marks there would lie on it, how far off it they
--- go, and how much higher that is; nil: your spot (none up, beside them, over them already, or a spot not over the bar).
--- (A player, 2026-12-30: a dragged distance on the debuffs. box.down, box.half: how far the marks reach, Reach below.)
--- Cost: as PlateRow's, and only for a spot of your own over the bar.
-local function FreeRow(plate, box)
+-- How far under the bar its cast bar reaches, 18 at least (the game's Medium; to 29 at Huge, more on a plate drawn bigger).
+local function CastBelow(box, bar)
+	local setup = _G.NamePlateSetupOptions
+	local tall = setup and tonumber(setup.castBarHeight)
+	if not tall then return 18 end
+	tall = tall + (tonumber(setup.castBarToHealthBarSpacing) or 2) + (setup.spellNameInsideCastBar and 0 or tonumber(setup.castIconHeight) or 0)
+	local mine, its = Read(box, "GetEffectiveScale"), Read(bar, "GetEffectiveScale")
+	return math.max(18, tall * (mine and its and mine > 0 and its / mine or 1))
+end
+-- How wide one of the plate's frames is in ours; 0: not up.
+local function Wide(box, frame)
+	if not (frame and Holds(frame, "GetWidth")) then return 0 end
+	local mine, its = Read(box, "GetEffectiveScale"), Read(frame, "GetEffectiveScale")
+	return (Read(frame, "GetWidth") or 25) * (mine and its and mine > 0 and its / mine or 1)
+end
+-- The marks moved over the bar, dragged there or off a side: the debuffs' row while they would lie on it there, how far off it
+-- they go, and how much higher that is; nil: their spot (none up, beside them, over them already, or not over the bar).
+-- (A player, 2026-12-30: a dragged distance on the debuffs; then one moved off its side, B332. box.down, box.toLeft, box.toRight:
+-- how far the marks reach from what they hang by, Reach below. base: what a side's marks hang on past the bar's end.)
+-- Cost: as PlateRow's, and only for marks moved up over the bar.
+local function FreeRow(plate, box, side, base)
 	local spot, bar = spots.Plate, box.bar
-	if not (bar and box.down) then return nil end
+	if not (bar and box.down) or spot.y <= 0 then return nil end
 	local mine, its = Read(box, "GetEffectiveScale"), Read(bar, "GetEffectiveScale")
 	local scale = mine and its and mine > 0 and its / mine or 1
 	local top = (Read(bar, "GetHeight") or 20) * scale / 2
-	if spot.y <= top then return nil end
+	local half = (Read(bar, "GetWidth") or 0) * scale / 2
+	local x, y = spot.x, spot.y
+	if side == "below" then y = y - top - CastBelow(box, bar) end
+	if y - (side == "below" and box.down / 2 or 0) <= top then return nil end
+	if side == "right" then x = x + half + 10 + (box.far ~= bar and Wide(box, box.far) or 0) + Wide(box, base)
+	elseif side == "left" then
+		local uf = plate.UnitFrame
+		x = x - half - 10 - Wide(box, uf and uf.RaidTargetFrame) - Wide(box, uf and uf.ClassificationFrame)
+			- (base and base ~= uf.ClassificationFrame and Wide(box, base) or 0)
+	end
 	local row, off, over = PlateRow(plate, "above", box, 0)
 	if not row then return nil end
 	-- (Hung on the bar, Name in bar's: no name under them. Moved up on the Layout tab: that much higher.)
@@ -478,11 +509,10 @@ local function FreeRow(plate, box)
 	local theirs = Read(row, "GetEffectiveScale")
 	local by = mine and theirs and mine > 0 and theirs / mine or 1
 	local lift = part and ON_BAR[part.to] and 0 or box.lift
-	local rise = top + lift + over + math.max(0, part and tonumber(part.y) or 0) * by - (spot.y - box.down)
+	local rise = top + lift + over + math.max(0, part and tonumber(part.y) or 0) * by - (y - box.down)
 	if rise <= ROW_GAP then return nil end -- (over them already)
 	-- (Beside them: by the row's width and the end it's lined up with. Crowd control in it, or a width kept secret: all along
 	-- the bar.)
-	local half = (Read(bar, "GetWidth") or 0) * scale / 2
 	local wide = Read(row, "GetWidth")
 	if half > 0 then
 		local left, right = -half, half
@@ -493,9 +523,25 @@ local function FreeRow(plate, box)
 			left = left + x
 			right = left + wide
 		end
-		if spot.x + box.half <= left or spot.x - box.half >= right then return nil end
+		if x + box.toRight <= left or x - box.toLeft >= right then return nil end
 	end
 	return row, off, rise
+end
+-- What the marks hang on now: the row (nil: the bar), how far off it, how much higher for it, whether they were lifted onto it
+-- from where they were moved, and what they'd hang on past the bar's end, and how far off that.
+local function RowFor(plate, box)
+	local spot = spots.Plate
+	local side = spot.side
+	if side == "above" then
+		-- (Moved down onto the bar: under the debuffs there, not on them.)
+		if spot.y < 0 and box.lift + box.gap + spot.y + (box.tall or 13) / 2 <= 0 then return nil end
+		return PlateRow(plate, side, box, box.gap)
+	end
+	local base, off
+	if side == "right" or side == "left" then base, off = PlateRow(plate, side, box, box.gap) end
+	local row, up, rise = FreeRow(plate, box, side, base)
+	if row then return row, up, rise, true, base, off end
+	return base, off, base and 0 or nil, false, base, off
 end
 -- The same for the looks on the plate (Visions/RangeLooks.lua): how much higher the beacon stands over your debuffs; what each
 -- arrow hangs on past the bar's end (nil: the bar), and how far in it goes there. (2026-12-28: they lay on those icons.)
@@ -511,15 +557,6 @@ function ns.RangePlateEnd(plate, side, holder)
 	-- (Left, with nothing there: the empty row's own 6 off the bar taken back.)
 	return row, side == "left" and not (row == buffs and Holds(buffs, "GetWidth")) and 10 - off or 0
 end
--- How far under the bar its cast bar reaches, 18 at least (the game's Medium; to 29 at Huge, more on a plate drawn bigger).
-local function CastBelow(box, bar)
-	local setup = _G.NamePlateSetupOptions
-	local tall = setup and tonumber(setup.castBarHeight)
-	if not tall then return 18 end
-	tall = tall + (tonumber(setup.castBarToHealthBarSpacing) or 2) + (setup.spellNameInsideCastBar and 0 or tonumber(setup.castIconHeight) or 0)
-	local mine, its = Read(box, "GetEffectiveScale"), Read(bar, "GetEffectiveScale")
-	return math.max(18, tall * (mine and its and mine > 0 and its / mine or 1))
-end
 local function PlatePlace(box)
 	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
 	if not plate or not (ns.Reachable and ns.Reachable(plate)) then return false end
@@ -531,11 +568,10 @@ local function PlatePlace(box)
 	box.gap = lift > 0 and 14 or 6 -- (clear of the name: at 6 they touched it, run q1a6a)
 	local side, ok = spot.side
 	local dx, dy = spot.x, spot.y -- (moved from its side; free: from the bar's middle)
-	box.bar, box.lift = bar, lift
-	local row, off, over
-	if side == "free" then row, off, over = FreeRow(plate, box) else row, off, over = PlateRow(plate, side, box, box.gap) end
+	box.bar, box.lift, box.far = bar, lift, far
+	local row, off, over, lifted, base, baseOff = RowFor(plate, box)
 	if row then
-		if side == "free" then
+		if lifted then
 			-- (Its middle is what it's hung by: over a perch on the row, as far across as you put it.)
 			local perch = box.perch
 			if not perch then
@@ -545,19 +581,23 @@ local function PlatePlace(box)
 				box.perch = perch
 			end
 			perch:ClearAllPoints()
-			ok = pcall(perch.SetPoint, perch, "LEFT", bar, "LEFT", dx, 0) and pcall(perch.SetPoint, perch, "RIGHT", bar, "RIGHT", dx, 0)
+			-- (Off a side: that far past the same end.)
+			local from, to, on, x = "LEFT", "RIGHT", bar, dx
+			if side == "right" then from, on, x = "RIGHT", base or far, dx + (base and baseOff or 10)
+			elseif side == "left" then to, on, x = "LEFT", base or bar, dx - (base and baseOff or 10) end
+			ok = pcall(perch.SetPoint, perch, "LEFT", on, from, x, 0) and pcall(perch.SetPoint, perch, "RIGHT", on, to, from == to and x + 1 or x, 0)
 				and pcall(perch.SetPoint, perch, "BOTTOM", row, "TOP", 0, off) and pcall(box.SetPoint, box, "CENTER", perch, "BOTTOM", 0, box.down)
 		elseif side == "above" then
 			ok = pcall(box.SetPoint, box, "LEFT", bar, "LEFT", dx, 0) and pcall(box.SetPoint, box, "RIGHT", bar, "RIGHT", dx, 0)
-				and pcall(box.SetPoint, box, "BOTTOM", row, "TOP", 0, off + dy)
+				and pcall(box.SetPoint, box, "BOTTOM", row, "TOP", 0, off + math.max(dy, -ROW_GAP)) -- (moved down: no further than onto them)
 		elseif side == "left" then ok = pcall(box.SetPoint, box, "RIGHT", row, "LEFT", dx - off, dy)
 		else ok = pcall(box.SetPoint, box, "LEFT", row, "RIGHT", off + dx, dy) end
 		if not ok then
-			row, off, over = nil, nil, nil
+			row, off, over, base = nil, nil, nil, nil
 			box:ClearAllPoints()
 		end
 	end
-	box.row, box.off, box.over = row, off, over or 0
+	box.row, box.off, box.over, box.base = row, off, over or 0, base
 	if row then -- (hung above)
 	elseif side == "above" then ok = pcall(box.SetPoint, box, "BOTTOM", bar, "TOP", dx, lift + box.gap + dy)
 	elseif side == "below" then ok = pcall(box.SetPoint, box, "TOP", bar, "BOTTOM", dx, dy - CastBelow(box, bar)) -- (its cast bar between)
@@ -569,14 +609,24 @@ local function PlatePlace(box)
 	return true
 end
 
--- How far the marks at a spot of your own reach down and to each side of it (ns.RangeIconAt, ns.RangeWordsAt); the box placed
--- again when that changed. (The words by their size, not their letters: "< 5 yd" to "10–15 yd" doesn't move them.)
-local function Reach(box, all, high, words)
+-- How far the marks reach down and to each side of what they hang by (ns.RangeIconAt, ns.RangeWordsAt); the box placed again
+-- when that changed and they're moved. (The words by their size, not their letters: "< 5 yd" to "10–15 yd" doesn't move them.)
+local function Reach(box, side, all, high, words)
 	if all == 0 and words == 0 then return end
+	local tall = all > 0 and high + (words > 0 and 5 + words or 0) or words
 	local down = all > 0 and high / 2 + (words > 0 and 4 + words or 0) or words / 2
 	local half = math.max(all / 2, words * 2)
-	if box.down == down and box.half == half then return end
-	box.down, box.half, box.plate = down, half, nil
+	local toLeft, toRight = half, half
+	if side == "below" then down = tall
+	elseif side == "right" or side == "left" then
+		down = math.max(high, words) / 2
+		local wide = all + (words > 0 and words * 4 + (all > 0 and GAP or 0) or 0)
+		toLeft, toRight = side == "left" and wide or 0, side == "right" and wide or 0
+	end
+	if box.down == down and box.toLeft == toLeft and box.toRight == toRight and box.tall == tall then return end
+	box.down, box.toLeft, box.toRight, box.tall = down, toLeft, toRight, tall
+	if side ~= "free" and spots.Plate.y == 0 then return end
+	box.plate = nil
 	PlatePlace(box)
 end
 
@@ -846,7 +896,7 @@ local function DrawFamily(family, foe, here)
 			line.text:SetText(Distance(family) or "")
 			line.text:ClearAllPoints()
 			if side then
-				local point, x, y = ns.RangeWordsAt(side, all, high)
+				local point, x, y = ns.RangeWordsAt(side, all, high, Get(family, "yAlign"), px)
 				line.text:SetPoint(point, box, side ~= "on" and side ~= "free" and point or "CENTER", x, y)
 			-- (Under the first icon, as the page's picture has it: it was beside it, on it when long.)
 			elseif MarkUp() then line.text:SetPoint("TOP", _G.CinematicRangeHint, "BOTTOM", -(tonumber(ns.GetDB().rangeHintNudge) or 0), -4)
@@ -854,7 +904,7 @@ local function DrawFamily(family, foe, here)
 		end
 		Put(line, from ~= nil)
 	end
-	if side == "free" and family == "Plate" then Reach(box, all, high, from and line.size or 0) end
+	if family == "Plate" then Reach(box, side, all, high, from and line.size or 0) end
 	local tall = (all > 0 and high + 5 or 0) + (from and line.size + 3 or 0)
 	if side and side ~= "above" then return 0 end -- (nothing of it over the bar)
 	return tall > 0 and tall + (box.gap or 6) - 6 + (box.over or 0) + (side and math.max(0, spots[family].y) or 0) or 0
@@ -925,10 +975,8 @@ function RowChanged(frame)
 	if ns.RangeLooksRow then ns.RangeLooksRow(rowPlate[frame]) end -- (the beacon and the arrows)
 	local box = boxes.Plate
 	if not (box and box.plate and box:IsShown()) or rowPlate[frame] ~= box.plate then return end
-	local row, off, over
-	if spots.Plate.side == "free" then row, off, over = FreeRow(box.plate, box)
-	else row, off, over = PlateRow(box.plate, spots.Plate.side, box, box.gap) end
-	if row == box.row and math.abs((off or 0) - (box.off or 0)) < 0.5 and math.abs((over or 0) - box.over) < 0.5 then return end
+	local row, off, over, _, base = RowFor(box.plate, box)
+	if row == box.row and base == box.base and math.abs((off or 0) - (box.off or 0)) < 0.5 and math.abs((over or 0) - box.over) < 0.5 then return end
 	box.plate = nil
 	Draw()
 end

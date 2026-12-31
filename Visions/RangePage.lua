@@ -1583,6 +1583,17 @@ function ns.CreateRangePage(kit)
 		local offAcross = Pixels(L["Left / right"], nil, 250, getX, setX, Marks)
 		local getY, setY = Off("Y")
 		local offUp = Pixels(L["Up / down"], nil, 250, getY, setY, Marks)
+		-- (The end of the distance that stays put as it gets longer; beside the icons it's the one by them.)
+		spotCard:Line(L["Align text"], { when = function()
+			if not Marks() then return false end
+			local side = ns.RangeSpot(view)
+			if side == "left" or side == "right" then return false end
+			for _, slot in ipairs(Rows(view)) do if Look(slot) == "yards" then return true end end
+			return false
+		end, picks = { get = function() return Marks() and Saved(ns.RANGE_MARK_KEYS[view].yAlign) or nil end,
+			set = function(value) if P.On() and Marks() then DB()[ns.RANGE_MARK_KEYS[view].yAlign] = value end end,
+			choices = { { "left", L["Left"], L["The distance's left end stays put as it changes."] }, { "center", L["Center"] },
+				{ "right", L["Right"], L["The distance's right end stays put as it changes."] } } } })
 		offAcross.slider.noSettingId, offUp.slider.noSettingId = true, true -- (the open place's own setting)
 		-- (These two with two icons or more in the place.)
 		local function InRow()
@@ -1615,7 +1626,7 @@ function ns.CreateRangePage(kit)
 				db.rangeHintX, db.rangeHintY, db.rangeHintNudge = ns.DEFAULTS.rangeHintX, ns.DEFAULTS.rangeHintY, 0
 			else
 				local keys = ns.RANGE_MARK_KEYS[view]
-				for _, name in ipairs({ "spot", "spotX", "spotY", "offX", "offY" }) do db[keys[name]] = ns.DEFAULTS[keys[name]] end
+				for _, name in ipairs({ "spot", "spotX", "spotY", "offX", "offY", "yAlign" }) do db[keys[name]] = ns.DEFAULTS[keys[name]] end
 			end
 			Touched()
 		end)
