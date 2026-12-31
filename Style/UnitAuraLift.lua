@@ -27,6 +27,7 @@ local lifted = setmetatable({}, { __mode = "k" })  -- moved region -> what's on 
 local hooked = setmetatable({}, { __mode = "k" })  -- region -> its frame
 local edges = setmetatable({}, { __mode = "k" })   -- frame -> a class's art on it: { its lower edge, its upper }, down from the frame's top
 local framesHooked = setmetatable({}, { __mode = "k" })
+local owed = setmetatable({}, { __mode = "k" })    -- frame -> true: a row of it left alone in a fight, to put right after
 
 local function Readable(v)
 	return v ~= nil and not (issecretvalue and issecretvalue(v))
@@ -124,7 +125,10 @@ local function Lift(region, frame)
 	-- (Never a protected one in a fight: the next aura change after it does it.)
 	if InCombatLockdown() then
 		local okP, locked = pcall(region.IsProtected, region)
-		if okP and Readable(locked) and locked then return end
+		if okP and Readable(locked) and locked then
+			owed[frame] = true
+			return
+		end
 	end
 	local ok = pcall(region.AdjustPointsOffset, region, 0, delta)
 	if ok then lifted[region] = want end
@@ -142,6 +146,7 @@ local function Hook(region, frame)
 end
 
 local function Apply(frame)
+	owed[frame] = nil
 	lifts[frame] = Need(frame)
 	for _, region in ipairs(Rows(frame)) do
 		Hook(region, frame)
@@ -160,7 +165,7 @@ local function Watch(frame)
 		-- first. It ran on every aura change with the page on at the game's look.
 		-- 2026-12-03, Tools/audits/2026-12-03-inert-unit-styles.md.)
 		hooksecurefunc(frame, "UpdateAuras", function(self)
-			if (lifts[self] or 0) == 0 then
+			if (lifts[self] or 0) == 0 and not (owed[self] and not InCombatLockdown()) then
 				local up = plates[self]
 				if not (up and up:IsShown()) then return end
 			end

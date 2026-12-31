@@ -228,5 +228,41 @@ Is(0, "off (a creature, the game's frame): back to the game's place")
 Place()
 Is(0, "off, placed again: untouched")
 
+-- A class's art off the frame, or another's on it, in a fight or not, the row protected or not: where the row is as it changes and at the
+-- first aura change after the fight (the audit kit's cells; card Tools/audits/2026-12-31-aura-lift-after-fight.md).
+local fighting, guarded = false, false
+row.IsProtected = function() return guarded end
+InCombatLockdown = function() return fighting end -- luacheck: ignore 121
+local function At()
+	local up = Raised()
+	return math.abs(up) < 0.01 and "the game's place" or math.abs(up - (22 - 17.9)) < 0.01 and "one class's edge"
+		or math.abs(up - (22 - 18.1)) < 0.01 and "the other's edge" or ("raised %.2f"):format(up)
+end
+fails = fails + (dofile("Tools/offline/matrix.lua").Run({
+	name = "aura-lift-after-fight",
+	fixed = { client = client },
+	dims = { { "to", { "none", "other-class" } }, { "fight", { "yes", "no" } }, { "protected", { "yes", "no" } } },
+	cell = function(c)
+		fighting, guarded = false, false
+		ns.UnitAuraEdges(frame, nil)
+		Place()
+		ns.UnitAuraEdges(frame, BELOW)
+		fighting, guarded = c.fight == "yes", c.protected == "yes"
+		ns.UnitAuraEdges(frame, c.to == "other-class" and OVER or nil)
+		frame:UpdateAuras()
+		local during = At()
+		fighting = false
+		frame:UpdateAuras()
+		frame:UpdateAuras()
+		return during .. ", then " .. At()
+	end,
+	pins = {
+		{ "to=none", "the game's place, then the game's place" },
+		{ "to=other-class", "the other's edge, then the other's edge" },
+		{ "to=none fight=yes protected=yes", "one class's edge, then the game's place" },
+		{ "to=other-class fight=yes protected=yes", "one class's edge, then the other's edge" },
+	},
+}).fails or 0)
+
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end
