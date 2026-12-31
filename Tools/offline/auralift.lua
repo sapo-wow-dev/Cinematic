@@ -16,7 +16,7 @@ local client = ... or "forever"
 
 -- luacheck: push ignore 111 112 113 121 122 212
 local SECRET = setmetatable({}, { __tostring = function() return "secret" end })
-local ns = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
+local ns, wow = dofile("Tools/offline/load.lua")(client, "CinematicDev.toc", function(w)
 	F.Install(w)
 	rawset(_G, "CreateFontFamily", false)
 	issecretvalue = function(value) return value == SECRET end
@@ -263,6 +263,35 @@ fails = fails + (dofile("Tools/offline/matrix.lua").Run({
 		{ "to=other-class fight=yes protected=yes", "one class's edge, then the other's edge" },
 	},
 }).fails or 0)
+
+-- The same, and the fight's end alone, with no aura or target change after it (card Tools/audits/2026-12-31-aura-lift-fight-end.md).
+fails = fails + (dofile("Tools/offline/matrix.lua").Run({
+	name = "aura-lift-fight-end",
+	fixed = { client = client },
+	dims = { { "to", { "none", "other-class" } }, { "fight", { "yes", "no" } }, { "protected", { "yes", "no" } } },
+	cell = function(c)
+		fighting, guarded = false, false
+		ns.UnitAuraEdges(frame, nil)
+		Place()
+		ns.UnitAuraEdges(frame, BELOW)
+		fighting, guarded = c.fight == "yes", c.protected == "yes"
+		if fighting then wow.Fire("PLAYER_REGEN_DISABLED") end
+		ns.UnitAuraEdges(frame, c.to == "other-class" and OVER or nil)
+		local during = At()
+		if fighting then
+			fighting = false
+			wow.Fire("PLAYER_REGEN_ENABLED")
+		end
+		return during .. ", then " .. At()
+	end,
+	pins = {
+		{ "to=none", "the game's place, then the game's place" },
+		{ "to=other-class", "the other's edge, then the other's edge" },
+		{ "to=none fight=yes protected=yes", "one class's edge, then the game's place" },
+		{ "to=other-class fight=yes protected=yes", "one class's edge, then the other's edge" },
+	},
+}).fails or 0)
+fighting, guarded = false, false
 
 print(fails == 0 and "all passed" or (fails .. " failed"))
 if fails > 0 then os.exit(1) end

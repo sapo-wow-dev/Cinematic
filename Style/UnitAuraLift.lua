@@ -29,6 +29,8 @@ local edges = setmetatable({}, { __mode = "k" })   -- frame -> a class's art on 
 local framesHooked = setmetatable({}, { __mode = "k" })
 local owed = setmetatable({}, { __mode = "k" })    -- frame -> true: a row of it left alone in a fight, to put right after
 
+local afterFight = CreateFrame("Frame") -- (listens only while a row is owed)
+
 local function Readable(v)
 	return v ~= nil and not (issecretvalue and issecretvalue(v))
 end
@@ -122,11 +124,12 @@ local function Lift(region, frame)
 	-- fresh one, the other ours already: left alone rather than doubled.)
 	local okN, points = pcall(region.GetNumPoints, region)
 	if okN and Readable(points) and points > 1 then return end
-	-- (Never a protected one in a fight: the next aura change after it does it.)
+	-- (Never a protected one in a fight: put right as it ends.)
 	if InCombatLockdown() then
 		local okP, locked = pcall(region.IsProtected, region)
 		if okP and Readable(locked) and locked then
 			owed[frame] = true
+			afterFight:RegisterEvent("PLAYER_REGEN_ENABLED")
 			return
 		end
 	end
@@ -153,6 +156,13 @@ local function Apply(frame)
 		Lift(region, frame)
 	end
 end
+
+afterFight:SetScript("OnEvent", function(self)
+	self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+	for _, frame in ipairs({ _G.TargetFrame, _G.FocusFrame }) do
+		if owed[frame] then Apply(frame) end
+	end
+end)
 
 local function Watch(frame)
 	if not framesHooked[frame] and type(frame.UpdateAuras) == "function" then
