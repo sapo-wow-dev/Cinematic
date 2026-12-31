@@ -53,12 +53,15 @@ def decode(body):
             j = i + 1
             while j < len(body) and j < i + 4 and body[j].isdigit():
                 j += 1
-            out.append(chr(int(body[i + 1:j])))
+            # (A byte, not a letter: \194\183 is one "·". Read as two, a live key looked unused and --fix took its
+            # nine translations, e527bcea, 2026-12-30.)
+            byte = int(body[i + 1:j])
+            out.append(chr(byte) if byte < 128 else chr(0xDC00 + byte))
             i = j
         else:
             out.append(ESCAPES.get(n, n))
             i += 2
-    return "".join(out)
+    return "".join(out).encode("utf-8", "surrogateescape").decode("utf-8", "surrogateescape")
 
 
 LONG_OPEN = re.compile(r"\[(=*)\[")
