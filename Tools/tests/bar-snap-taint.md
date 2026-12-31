@@ -26,7 +26,7 @@ Code: Dev/BarTaintCatch.lua (ns.barSnap), Dev/BarTaintTest.lua steps snaplayout,
 | Q11 | With TalentCalc's back button on a plain ShowUIPanel, does the field stay the game's, and which tab opens? | forever | YES, the game's: 0 fields ours; the Talents tab (fresh login) | run 4 snaptalents |
 | Q12 | After it, does the game lay the bars out in a fight with nothing blocked? (its passes counted: none = nothing proven) | forever | YES: 7 passes in the fight, 0 blocked, bars on screen in the shot (warlock, no pet, no stance bar) | run 5 snapclean |
 | Q13 | Does the portrait button's InspectUnit leave InspectFrame.unit ours, which the game's own Talents button reads? | forever | YES, ours (secure=false by CinematicDev), so the portrait button has to go too | run 5 snapback |
-| Q14 | The calculator's way back reads the window's tab first (GetTab, B338): do the bars stay the game's, and does the Spellbook left last give the line in chat? | forever | open: offline yes for the line (talentbackmatrix), the taint not run | snaptalents, with the next run of this ledger |
+| Q14 | The calculator's way back reads the window's tab first (GetTab, B338): do the bars stay the game's, and does the Spellbook left last give the line in chat? | forever | YES to both: 0 fields ours with Talents or the Spellbook last; with the Spellbook last the line shows and no window opens | run 6 snaptalents, snapspell |
 
 ## Plan tree
 Q1 yes: no switch from our code without a /reload after it, or one that runs in the game's own code; Q5 proves the effect. Q1 no: the recorder's stack names the writer (Q2 to Q4); none of them: ask the player what they did before, the recorder stays in the dev copy.
@@ -39,8 +39,14 @@ Q1 yes: no switch from our code without a /reload after it, or one that runs in 
 | 3 q5919 | 2026-12-31 | snapload snapinspect snaptalents snapfight | Q5 yes, Q8 yes, Q9 yes | The fix. snapfight stuck: its wait was already true as the fight began, then `lost` latched before the kit saw it change, so no verdict and no shot of the bars; the box must be left for the confirm run to end by itself |
 | 4 q34ce | 2026-12-31 | snapload snaptalents snapclean snapback | Q11 yes, clean | Q12: a level 16 warlock with a pet out, so a target change never lays the bars out (0 passes). The test should have asked for no pet: PetActionBar.lua's Update hides only without one. Its Abort also stopped snapback (Q13) |
 | 5 qfce7 | 2026-12-31 | snapload snaptalents snapclean snapback | Q12 yes, Q13 ours | Nothing. Not run: Copy over changes' rank buying, and the fight on a druid with a stance bar |
+| 6 q2415 | 2026-12-31 | snapload snaptalents snapspell | Q14 yes, clean (shaman 25) | Nothing. Not run: Copy over changes' rank buying |
 
 ## Reevaluation before run 4
 - Broke: runs 1 and 2 tested openings that go through ShowUIPanel, taken for the same as the calculator's back button; it calls the window's SetTab from our code, which isn't. Run 3 found that, and reproduced the blocks, but its fight step got stuck on its own wait, so it has no verdict and no shot of the bars.
 - Unknown: Q11 is the plain ShowUIPanel way back clean, and on which tab does it open? Q12 are the bars then laid out in a fight with nothing blocked, and still on screen? Q13 does the portrait button leave InspectFrame.unit ours? Also: does "Copy over changes" stay clean (it buys ranks first, then takes the same way back)? Which of the two ways the player used?
 - Covers: Q11 snaptalents, Q12 snapclean (with the game's layout passes counted, and a shot), Q13 snapback. Not covered: Copy over changes (it needs unspent points and stages talents on the character; same way back, its rank buying untested), and the player's own way in (only they know; both are fixed).
+
+## Before run 6
+- Q14 yes (clean, a line, no window): done, B338 proven. Ours after snaptalents or snapspell: the tab read taints, so drop it and say the line never (back to a7cdd711's parent), as the scan names the fields.
+- Left out: the fight again. Q5 showed blocks come only with the field ours, Q12 none with it the game's; this run asks only whether the field stays the game's.
+- Not covered: Copy over changes' rank buying (stages talents on the character); its way back is this same code.

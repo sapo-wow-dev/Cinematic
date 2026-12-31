@@ -1139,7 +1139,7 @@ ns.TestKit.Define({
 				{ check = function() return false end, buttons = { { kind = "reload" } } })
 		end },
 		{ key = "snaptalents", title = "the Talent calculator's own way back to your talents (nothing to do)",
-			proven = "q34ce, qfce7 2026-12-31: clean since the plain ShowUIPanel",
+			proven = "q34ce, qfce7, q2415 2026-12-31: clean, the window's tab read first too (B338)",
 			gameOnly = "taint and Edit Mode's own layout code", run = function(r)
 			if not SnapReady(r) then return end
 			if not ns.ToggleTalentCalc then return r:Abort("Quality of Life not loaded (snapload first)") end
@@ -1164,6 +1164,43 @@ ns.TestKit.Define({
 			SnapScan(r, "after it")
 			if not shown then return r:Abort("the talents window did not show: nothing tested") end
 			r:Verdict(clean == true, "the calculator's back button leaves the field the game's (a FAIL is a cause)")
+		end },
+		-- (B338: with the Spellbook the window's last tab, a line in chat and no window. Opened by your own key: from our
+		-- code its tab would be ours, the very bug.)
+		{ key = "snapspell", title = "the same way back with your Spellbook open last (your one action)",
+			proven = "q2415 2026-12-31: the line, no window, and the field stays the game's",
+			gameOnly = "taint and the game's own window tabs", run = function(r)
+			if not SnapReady(r) then return end
+			if not ns.ToggleTalentCalc then return r:Abort("Quality of Life not loaded (snapload first)") end
+			if SnapSay(r, "before the Spellbook") ~= true then return r:Fail("ours already: the stack above says from what") end
+			local util = _G.PlayerSpellsUtil
+			local function OnSpells()
+				local frame = _G.PlayerSpellsFrame
+				return frame and frame:IsShown() and frame:IsFrameTabActive(util.FrameTabs.SpellBook) and true or false
+			end
+			r:WaitFor("Open your Spellbook (your own key, or its button on the menu bar).", { check = OnSpells })
+			r:Sleep(1)
+			local frame = _G.PlayerSpellsFrame
+			if SnapSay(r, "your Spellbook opened by you") ~= true then return r:Fail("ours from your own open: not the calculator's doing") end
+			pcall(HideUIPanel, frame)
+			r:Sleep(0.6)
+			ns.ToggleTalentCalc()
+			r:Sleep(0.6)
+			local calc = _G.CinematicTalentCalc
+			if not (calc and calc:IsShown() and calc.back) then return r:Abort("the calculator did not open") end
+			local lines, Print = {}, ns.Print
+			ns.Print = function(text, ...) lines[#lines + 1] = tostring(text) return Print(text, ...) end
+			local ok, err = pcall(calc.back.Click, calc.back)
+			ns.Print = Print
+			r:Sleep(1)
+			r:Log(("back clicked: ok %s %s; window shown %s, calculator shown %s, said: %s"):format(tostring(ok), tostring(err),
+				tostring(frame:IsShown()), tostring(calc:IsShown()), table.concat(lines, " / ")))
+			r:Shot("after the way back, the Spellbook last")
+			r:Verdict(ok and not frame:IsShown() and not calc:IsShown(), "the calculator closes and the Spellbook doesn't open")
+			r:Verdict(#lines == 1 and lines[1] == ns.L["Open your talents with the game's own button."], "the line in chat says what to do")
+			local clean = SnapSay(r, "after the way back, the Spellbook last")
+			SnapScan(r, "after it")
+			r:Verdict(clean == true, "reading the window's tab leaves the field the game's (a FAIL is a cause)")
 		end },
 		{ key = "snapfight", title = "with the field ours: one mob, and a target change in the fight (your one action)",
 			proven = "q5919 2026-12-31: 210 bar calls blocked, the player's 7",
