@@ -2176,6 +2176,7 @@ L["Your place"] = "Ваше место"
 L["Your portrait"] = "Ваш портрет"
 L["Your story so far"] = "Ваша история до сих пор"
 L["Your talents"] = "Ваши таланты"
+L["Open your talents with the game's own button."] = "Откройте таланты кнопкой самой игры."
 L["Your target's"] = "Как у вашей цели"
 L["Your target."] = "Ваша цель."
 L["Your themes"] = "Ваши темы"
@@ -11240,6 +11241,10 @@ L["Its box on DaylightUI's tracker fades with the Polestar guide row."] = "Ег�
 
 -- UI/QolPage.lua
 L["Wait after a cast"] = "Ожидание после заброса"
+L["Quick recast"] = "Быстрый повторный заброс"
+L["This soon after a cast, the same click or key casts again."] = "Столько времени после заброса тот же щелчок или клавиша забрасывают снова."
+L["Use a lure when needed"] = "Использовать приманку при необходимости"
+L["Your next click puts one on after a fish gets away, until your skill is higher."] = "Если рыба сорвалась, следующий щелчок насадит приманку, пока ваш навык не станет выше."
 L["Pause after a miss"] = "Пауза после неудачи"
 L["Reel in the same way"] = "Подсекать так же"
 L["Hide the cast bar"] = "Скрыть полосу заклинаний"

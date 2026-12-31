@@ -12,7 +12,7 @@ local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
 	{ date = "2026-12-31", page = "Fishing", title = "Fishing: quick recast and lures",
-		text = "Cast again with one click just after a cast. On Forever, your next click can put a lure on after a fish gets away." },
+		text = "Cast again with one click just after a cast. On Forever, your next click can put a lure on after a fish gets away. Both are off until you turn them on." },
 	{ date = "2026-12-31", title = "Small changes to know about",
 		text = "Talents button when inspecting is gone: it could make your action bars vanish in the next fight. " ..
 			"Buff running out now has one list, Your buffs: switch a buff off and it never shows. " ..

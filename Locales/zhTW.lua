@@ -2176,6 +2176,7 @@ L["Your place"] = "你的名次"
 L["Your portrait"] = "你的頭像"
 L["Your story so far"] = "你目前的故事"
 L["Your talents"] = "你的天賦"
+L["Open your talents with the game's own button."] = "請用遊戲內建的按鈕開啟你的天賦。"
 L["Your target's"] = "你目標的"
 L["Your target."] = "你的目標。"
 L["Your themes"] = "你的主題"
@@ -11239,6 +11240,10 @@ L["Its box on DaylightUI's tracker fades with the Polestar guide row."] = "它�
 
 -- UI/QolPage.lua
 L["Wait after a cast"] = "拋竿後的等待"
+L["Quick recast"] = "快速重新拋竿"
+L["This soon after a cast, the same click or key casts again."] = "拋竿後的這段時間內，同一個點擊或按鍵會再次拋竿。"
+L["Use a lure when needed"] = "需要時使用魚餌"
+L["Your next click puts one on after a fish gets away, until your skill is higher."] = "有魚逃脫後，你的下一次點擊會裝上魚餌，直到你的技能更高。"
 L["Pause after a miss"] = "失敗後的暫停"
 L["Reel in the same way"] = "用相同方式收竿"
 L["Hide the cast bar"] = "隱藏施法條"
