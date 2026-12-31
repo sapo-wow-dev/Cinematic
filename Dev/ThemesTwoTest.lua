@@ -1167,6 +1167,35 @@ local function Mobs(r)
 	r:Shot("you after it", { behind = target, pad = 70 })
 end
 
+-- The Druid's vines, livelier (the user, 2026-12-31: they "dont seem to be animated"). Let run by itself, never held or started again: every run
+-- before looked within 10 s of a start, and a round is 24 s. A shot now and then in rounds 1, 2 and 3, each with its second, to lay beside the
+-- drawing (Tools/theme-motion.py draws a moment); SD in the third.
+local function VinesRun(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	ns.ApplyStyleTheme("game", true)
+	CinematicDB.devThemesTwo = { theme = "druid", tune = {} }
+	local ok, why = ns.ApplyThemesTwo()
+	local mine, on = ns.ThemesTwoDruid.State()
+	if not (ok and on) then return r:Fail("the Druid didn't go on: " .. tostring(why)) end
+	local was, all = ns.ClassSD(), #mine.burning
+	ns.SetClassSD(false)
+	for _, one in ipairs(mine.burning) do one[1]:Stop() end
+	local from = GetTime()
+	mine.Burn()
+	for _, at in ipairs({ 2, 6, 22, 26, 30, 34, 50, 54 }) do
+		if at == 50 then ns.SetClassSD(true) end
+		r:Prompt("The Druid's two curls under the leaves should swing the whole time", "Hands off", nil, nil, true)
+		while GetTime() - from < at - 1.7 do r:Sleep(0.1) end -- (a shot settles for 1.5 s)
+		r:Shot(("the vines about %d s after they began%s"):format(at, at >= 50 and ", SD" or ""), { behind = _G.PlayerFrame, pad = 60 })
+		local playing = 0
+		for _, one in ipairs(mine.burning) do if one[1]:IsPlaying() then playing = playing + 1 end end
+		r:Verdict(playing == all and mine:IsVisible(), ("shot by %.2f s, round %d: %d of %d playing"):format(GetTime() - from, math.floor((GetTime() - from) / 24) + 1, playing, all))
+	end
+	ns.SetClassSD(was)
+end
+
 -- A creature in your target's target: your look with no class's emblem (the user, 2026-12-31: a Firemane Scout with a Druid's), its name strip in
 -- its side's color, all 13 on a stand-in for that
 -- frame with your real target in it, HD and SD on two; a party member of that class beside it keeps the emblem.
@@ -2860,6 +2889,7 @@ ns.TestKit.Define({
 		end },
 		{ key = "warlockmoves", proven = "q48b2 (2026-12-29, 1920x1200): the light at 2.6 s and the flare at 4.2 as drawn, HD and SD", gameOnly = "the stand-in plays no animations", title = "the Warlock's taller green fire, the light up its cracks and the eyes' flare", run = function(r) PiecesMove(r, "warlock", ns.ThemesTwoWarlock, { 2.6, 4.2 }, 4.2) end },
 		{ key = "druidmoves", proven = "q024a (2026-12-29): the stronger vines, moon and gem: eight playing, seen at 5 and 9.8 s", gameOnly = "the stand-in plays no animations", title = "the Druid's moon, leaf and vines", run = function(r) PiecesMove(r, "druid", ns.ThemesTwoDruid, { 5, 9.8 }) end },
+		{ key = "druidvines", proven = "q1ed0 (2026-12-31, 1920x1200): swinging as drawn at 2 to 54 s, rounds 1 to 3, HD and SD", gameOnly = "the stand-in plays no animations", title = "the Druid's livelier vines, past their first round", run = VinesRun },
 		{ key = "paladinmoves", gameOnly = "the stand-in plays no animations", title = "the Paladin's holy light and glints", proven = "qeaf1, q7509 (2026-12-28): as drawn at each held moment, soft light, stops and starts, None, no cost to measure", run = function(r) PiecesMove(r, "paladin", ns.ThemesTwoPaladin, { 2.9, 7.5 }) end },
 		{ key = "magemoves", gameOnly = "the stand-in plays no animations", title = "the Mage's sparks, runes and crystals, the runes purple till the light comes", proven = "q9a83 (2026-12-29, 1920x1200): all playing, the runes lit at 1.1 s and purple at 4.9, SD too", run = function(r) PiecesMove(r, "mage", ns.ThemesTwoMage, { 1.1, 4.9 }, 1.1) end },
 		{ key = "shamanmoves", gameOnly = "the stand-in plays no animations", title = "the Shaman's shoulders, rocks, gems and lightning", proven = "qe627 (2026-12-29): each held moment as drawn in HD and SD, the empty bars see-through", run = function(r) PiecesMove(r, "shaman", ns.ThemesTwoShaman, { 0.1, 1.9, 4.4 }, 3.4) end },

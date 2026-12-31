@@ -52,6 +52,7 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | Q37 | A creature's side on the name panel (the user, 2026-12-31: "could we do anything to indicate hostile vs neutral"): the whole panel in its color on all 13, inside its rails, HD and SD, the white name readable, gone when a player is next in the frame? | forever | YES, on your target: all 13 hostile and neutral in HD; friend, taken and SD on three. The focus frame, an enemy player, a living creature: offline YES | qa392 |
 | Q38 | A creature in your target's target wears your look with no class's emblem (the user, 2026-12-31: a Firemane Scout with a Druid's): the ring closed cleanly on all 13, HD and SD, a party member's still with its emblem? | forever | YES, on a stand-in for that frame with a real creature in it; the game's own target of target: offline YES | q7eb9 |
 | Q39 | The small frame's name strip in a creature's side color, the name white on it, its yellow darker (the user, 2026-12-31): inside the rails on all 13, HD and SD, readable in both colors? | forever | YES, on a stand-in for that frame with a real creature in it: white on red clear, on the darker yellow readable but softer | q4e44 |
+| Q40 | The Druid's bottom vines (the user, 2026-12-31: "dont seem to be animated"): they played, but rested over half the time (Tools/theme-motion.py: 47 and 29% of the round at 1 px a second or more; what the user sees moves 70% and up). Livelier: do they swing as drawn, in rounds 2 and 3 too, HD and SD? | forever | YES: every shot fits the drawing (the left within 0.1 s, the right within 0.7), round 3 as round 1; how it feels is the user's | q1ed0 |
 
 ## Runs
 | Run | Date | What | Result | Not covered |
@@ -93,6 +94,12 @@ In game: `themestwo sets` (one click: target and focus yourself).
 | 55 | 2026-12-31 | themestwo sidepanels, forever (qa392, level 16 warlock, 3440x1440) | 41 pass, 0 fail, errors +0, blocked +0, all 40 shots looked at: Q37. The creature was a dead boar the game called tapped: gray, as it should be; the other colors were set by the test | The focus frame, an enemy player, Retail |
 | 56 | 2026-12-31 | themestwo totcreature, forever (q7eb9, level 45 druid, 1920x1200) | 15 pass, 0 fail, errors +0, blocked +0, all 15 shots looked at: Q38. Seen in the shots: an enemy's red name is dim on the small frames | The game's own target of target, Retail |
 | 57 | 2026-12-31 | themestwo totcreature, forever (q4e44, level 45 druid, 1920x1200) | 30 pass, 0 fail, errors +0, blocked +0, all 30 shots looked at: Q39 | The game's own target of target, Retail |
+| 58 | 2026-12-31 | themestwo druidvines, forever (q1ed0, level 45 druid, 1920x1200) | 8 pass, 0 fail, errors +0, blocked +0, all 8 shots looked at and fitted: Q40 | How it feels in play; Retail; the other classes' pieces theme-motion.py calls hard to see |
+
+## Reevaluation before run 58
+- Broke: "it plays" and a held shot were taken for "it's seen to move" (Q152 of themes2-page.md, q024a). Nothing measured how much of the time a piece moves, and every shot was within 10 s of a start.
+- Unknown: Q40: whether the game goes on past the first 24 s round, and whether the new swing is drawn as Tools/theme-motion.py has it.
+- Covers: druidvines, let run by itself: shots at 2 to 54 s, rounds 1 to 3, SD in the third, each fitted to the drawing afterwards. It can't cover: how it feels in play (the user's eye), the other flagged classes (not changed), Retail.
 
 ## Reevaluation before run 55
 - Broke: that the game's own target frame would be there. Run 54 came with EllesmereUI's unit frames on, and the step didn't look first.
