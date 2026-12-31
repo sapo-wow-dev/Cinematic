@@ -997,7 +997,11 @@ end
 -- (A plain ShowUIPanel, which the game runs as its own. Never PlayerSpellsUtil's openers or the
 -- window's SetTab/SetInspecting from here: its OnShow then lays the action bars out as ours, and in
 -- the next fight they're cleared and can't be placed: issue 9, bartaint q5919. So it opens on the tab
--- it was on last.)
+-- it was on last: read first, and with another there, the Spellbook say, a line in chat in its place.)
+local function OnTalents(frame)
+	local ok, tab = pcall(function() return frame:GetTab() end)
+	return not ok or tab == nil or frame.talentTabID == nil or tab == frame.talentTabID
+end
 local function BackToTalents()
 	window:Hide()
 	if InCombatLockdown() then
@@ -1006,7 +1010,9 @@ local function BackToTalents()
 	if not PlayerSpellsFrame then
 		pcall(C_AddOns and C_AddOns.LoadAddOn or LoadAddOn, "Blizzard_PlayerSpells")
 	end
-	if PlayerSpellsFrame then
+	if PlayerSpellsFrame and not OnTalents(PlayerSpellsFrame) then
+		ns.Print(ns.L["Open your talents with the game's own button."])
+	elseif PlayerSpellsFrame then
 		pcall(ShowUIPanel, PlayerSpellsFrame)
 	end
 end

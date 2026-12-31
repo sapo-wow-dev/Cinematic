@@ -26,6 +26,7 @@ Code: Dev/BarTaintCatch.lua (ns.barSnap), Dev/BarTaintTest.lua steps snaplayout,
 | Q11 | With TalentCalc's back button on a plain ShowUIPanel, does the field stay the game's, and which tab opens? | forever | YES, the game's: 0 fields ours; the Talents tab (fresh login) | run 4 snaptalents |
 | Q12 | After it, does the game lay the bars out in a fight with nothing blocked? (its passes counted: none = nothing proven) | forever | YES: 7 passes in the fight, 0 blocked, bars on screen in the shot (warlock, no pet, no stance bar) | run 5 snapclean |
 | Q13 | Does the portrait button's InspectUnit leave InspectFrame.unit ours, which the game's own Talents button reads? | forever | YES, ours (secure=false by CinematicDev), so the portrait button has to go too | run 5 snapback |
+| Q14 | The calculator's way back reads the window's tab first (GetTab, B338): do the bars stay the game's, and does the Spellbook left last give the line in chat? | forever | open: offline yes for the line (talentbackmatrix), the taint not run | snaptalents, with the next run of this ledger |
 
 ## Plan tree
 Q1 yes: no switch from our code without a /reload after it, or one that runs in the game's own code; Q5 proves the effect. Q1 no: the recorder's stack names the writer (Q2 to Q4); none of them: ask the player what they did before, the recorder stays in the dev copy.
