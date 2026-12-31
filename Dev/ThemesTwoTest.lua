@@ -1167,6 +1167,55 @@ local function Mobs(r)
 	r:Shot("you after it", { behind = target, pad = 70 })
 end
 
+-- A creature in your target's target: your look with no class's emblem (the user, 2026-12-31: a Firemane Scout with a Druid's), all 13 on a stand-in for that
+-- frame with your real target in it, HD and SD on two; a party member of that class beside it keeps the emblem.
+local function TotCreature(r)
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local function Id(file) return _G.GetFileIDFromPath(ns.TEXTURES .. file) end
+	for _, file in ipairs({ "DruidLittleBareTiny", "EvokerLittleBareSD" }) do
+		if (Id(file) or 0) == 0 then return r:Skip("setup not met: restart the game fully, it doesn't know the new pictures yet (" .. file .. ")") end
+	end
+	local Targets, was = ns.ThemesTwoTargets, ns.ClassSD()
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	r:WaitFor("Target any creature or villager near you", { check = function()
+		return UnitExists("target") and not UnitPlayerControlled("target") and not UnitIsUnit("target", "player")
+	end })
+	local board = CreateFrame("Frame", nil, UIParent)
+	board:SetSize(290, 70)
+	board:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+	board:SetFrameStrata("HIGH")
+	local hosts = {}
+	for i = 1, 2 do
+		local host = CreateFrame("Frame", nil, board)
+		host:SetSize(120, 49)
+		host:SetPoint("TOPLEFT", 14 + (i - 1) * 142, -10)
+		host.unit = "target"
+		host:Hide()
+		hosts[i] = host
+	end
+	local function See(key, sd)
+		ns.SetClassSD(sd)
+		CinematicDB.devThemesTwo = { theme = key, tune = {} }
+		ns.ApplyThemesTwo()
+		local tot, mate = Targets.PutOn("test bare", "tot", hosts[1]), Targets.PutOn("test emblem", "party", hosts[2])
+		mate.pretend = key:upper()
+		for i, o in ipairs({ tot, mate }) do
+			hosts[i]:Show()
+			o.Soon()
+		end
+		r:Sleep(0.3)
+		local f, with = tot.f, mate.f
+		local file = f and f.picture
+		r:Verdict(f ~= nil and f:IsVisible() and f.look.key == key and file:find("LittleBare") ~= nil and f.art:GetTexture() == Id(file) and with ~= nil and with.picture:find("Bare") == nil,
+			("%s%s: a creature's %s, a member's %s, side %s"):format(key, sd and ", SD" or "", tostring(file), tostring(with and with.picture), tostring(f and f.side)))
+		r:Shot("a creature in your target's target, and a party member: " .. key .. (sd and ", SD" or ""), { behind = board, pad = 10 })
+	end
+	for _, key in ipairs(KITS) do See(key, false) end
+	for _, key in ipairs({ "druid", "warlock" }) do See(key, true) end
+	ns.SetClassSD(was)
+	board:Hide()
+end
+
 -- The name panel in a creature's side color (the user, 2026-12-31: "could we do anything to indicate hostile vs neutral"), all 13: hostile and neutral, then a
 -- friend, someone else's kill and SD on three, its parts, and you after it.
 local function SidePanels(r)
@@ -2842,6 +2891,7 @@ ns.TestKit.Define({
 		{ key = "creatures", proven = "q10c8, qee46 (2026-12-29): ranks, sides, no 0 / 0, target of target clear of the dragon, None", gameOnly = "needs the game's own target frame", title = "creature frames on your target, by rank and side", run = AimAtCreature },
 		{ key = "littles", proven = "q10c8, qee46 (2026-12-29): every class and side, names off the rail, long names, fades, None", title = "the small frames on a board: every class, a creature of each side, a party pet", run = Littles },
 		{ key = "mobs", proven = "qc92c, qae1e (2026-12-29): your look on a normal creature, four name colors, the dark behind them", gameOnly = "needs the game's own target frame and a real creature", title = "a normal creature on your target wears your look", run = Mobs },
+		{ key = "totcreature", proven = "q7eb9 (2026-12-31, 1920x1200): no emblem and a whole ring on all 13, SD on two, a party member's kept", gameOnly = "whether the game loads the new pictures", title = "a creature in your target's target: no class emblem, all 13", run = TotCreature },
 		{ key = "sidepanels", proven = "qa392 (2026-12-31, 3440x1440): all 13 inside their rails, four colors, HD and SD, you after it as painted", gameOnly = "needs the game's own target frame", title = "a creature's side on the name panel, all 13", run = SidePanels },
 		{ key = "longnames", proven = "qf684, q024a (2026-12-29): whole and readable on all 13", gameOnly = "needs the game's own target frame and its font", title = "a long name on your target, all 13", run = LongNames },
 		{ key = "rogueknife", proven = "q3d77 (2026-12-29): against the frame, a long name, bars and buffs clear", gameOnly = "needs the game's own target frame", title = "the Rogue's knife against its target frame", run = RogueKnife },

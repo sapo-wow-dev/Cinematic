@@ -1230,6 +1230,27 @@ do
 	Check(dog and dog.look.creature and not dog.name:IsShown() and dog.healthText == nil and member.PetFrame.Portrait:GetAlpha() == 0, "its pet: plain, no name, no numbers")
 	local his = Targets.State("tot")
 	Check(his and his.look.key == "shaman" and his.healthText == nil and tot.Portrait:GetAlpha() == 0, "a target's target: its own class, no numbers")
+	do -- (a creature there: your look with no class's emblem, the player's own after it; the user, 2026-12-31: a Firemane Scout with a Druid's)
+		local _, _, his = Targets.State("tot")
+		local was, rank, mine, Guid = world.player, world.rank, Targets.State("pet").look.key, UnitGUID
+		UnitGUID = function() return "Creature-0-1" end
+		local function Again() his.events:GetScript("OnEvent")(his.events, "PLAYER_TARGET_CHANGED") return Targets.State("tot") end
+		for _, one in ipairs({ "normal", "minus", "elite" }) do
+			world.player, world.rank = false, one
+			local f = Again()
+			Check(f and f:IsShown() and f.side ~= nil and f.look.key == mine and f.look.pictures[1][2]:find("LittleBare$") ~= nil and f.look.holes == f.look.pictures[1][2] .. "Holes",
+				("a target's target, a creature (%s): %s, no class's emblem"):format(one, tostring(f and f.look.pictures[1][2])))
+		end
+		Check(not Targets.State("pet").look.pictures[1][2]:find("Bare"), "your pet: your look's emblem stays")
+		world.player, world.rank, UnitGUID = was, rank, Guid
+		Check(Again().look.pictures[1][2] == "ShamanLittle", "a player there after it: their class's, with its emblem")
+	end
+	for _, class in ipairs({ "Warrior", "Warlock", "Druid", "Paladin", "Mage", "Hunter", "Shaman", "Rogue", "Priest", "Evoker", "Monk", "DeathKnight", "DemonHunter" }) do
+		for _, one in ipairs({ "", "Tiny", "SD", "Holes" }) do
+			local tga = io.open("Textures/" .. class .. "LittleBare" .. one .. ".tga", "rb")
+			if not tga then Check(false, class .. "LittleBare" .. one .. " is missing") else tga:close() end
+		end
+	end
 	Check(Targets.State("pet").look.key == "mage", "your pet: the look you picked")
 	local count = 0
 	f.health.SetValue = function() count = count + 1 end

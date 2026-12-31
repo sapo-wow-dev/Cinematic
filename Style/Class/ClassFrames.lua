@@ -1357,12 +1357,18 @@ local wants, rules
 local PART = { focus = "target", tot = "target", self = "target", partypet = "party" } -- (the others by their own name)
 local function Wanted(kind) return not wants or wants[PART[kind] or kind] and true or false end
 local function Little(look)
-	local file = (look.creature and "Creature" or look.holes:gsub("Holes$", "")) .. "Little"
+	local file = (look.creature and "Creature" or look.holes:gsub("Holes$", "")) .. (look.noEmblem and "LittleBare" or "Little")
 	return {
 		key = look.key, creature = look.creature, art = { -8, -5, 136, 60 }, holes = file .. "Holes", sd = look.sd and file .. "SD", pictures = { { 128, file, "" }, { 0, file .. "Tiny", "" } },
 		face = 17.4, faceAt = { 23.5, 23.5 }, health = { 42.6, 18.6, 75.5, 11.4 }, power = { 37.8, 30.7, 80.3, 7.1 },
 		name = { 82, 11.2, 68 }, sizes = { 9, 8, 7 },
 	}
+end
+-- (A creature's in a target's target: your look with no emblem, which read as the creature's class; the user, 2026-12-31. Media/make_little_bare.py.)
+local noEmblem = {}
+local function NoEmblem(look)
+	noEmblem[look] = noEmblem[look] or setmetatable({ noEmblem = true }, { __index = look })
+	return noEmblem[look]
 end
 local function Unit(o) return o.fixed or o.host.unit or o.host.unitToken or o.key end -- (as Honor's: the vehicle while in one)
 
@@ -1470,6 +1476,7 @@ local function Aim(o)
 	if not UnitExists(unit) then return end
 	local look, creature = LookOf(unit, o)
 	if kind and look and look.creature then look = CREATURES.normal end -- (one for every rank)
+	if o.key == "tot" and creature and look and not look.creature then look = NoEmblem(look) end
 	if look and look == o.bad then look = nil end -- (it couldn't be drawn: the game's frame)
 	if look ~= o.look then
 		local f = look and o.made[look]
