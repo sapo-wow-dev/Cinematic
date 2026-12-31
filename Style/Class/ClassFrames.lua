@@ -1148,8 +1148,10 @@ local function Parts(f)
 		for _, list in ipairs({ f.flames, f.bits }) do for _, one in ipairs(list) do one:SetShown(not gone) end end
 		if not gone and f:IsVisible() then f.Burn() end
 	end)
+	-- (Its side's color behind the name goes as the game's strip does: with the name, by the name background's row, and with the art.)
+	local side = f.strip or f.panel
 	f.parts = {
-		Portrait = { f.face }, Name = { f.name, f.shade }, Level = { f.level, f.skull }, Art = { gate, f.strip or f.panel },
+		Portrait = { f.face }, Name = { f.name, f.shade, [3] = side }, NameBack = { side }, Level = { f.level, f.skull }, Art = { gate, side },
 		Health = { f.health }, Power = { f.power }, Numbers = {}, DeadText = f.fallen,
 	}
 	for _, text in ipairs(f.fallen or {}) do table.insert(f.parts.Health, text) end -- (the game's go with its health bar too)
@@ -1407,7 +1409,7 @@ local function Paneled(f, side)
 		Place(f.panel, f.look.panel)
 		PanelArt(f)
 		if f.parts then
-			f.parts.Art[2] = f.panel
+			f.parts.Art[2], f.parts.Name[3], f.parts.NameBack[1] = f.panel, f.panel, f.panel
 			HideAgain(f)
 		end
 	end

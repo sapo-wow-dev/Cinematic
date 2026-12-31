@@ -434,6 +434,52 @@ if release then
 	wipe(ns.unitPartsHidden)
 	db.styleClassOn = true
 	ns.ApplyClassSet(true)
+
+	-- Its side's color behind a creature's name (a class's panel, a dragon's strip): gone with the name, by the name background's own row
+	-- and with the art, as the game's strip is (card 2026-12-31-class-name-panel). made: the row hidden before or after the panel's made.
+	do
+		local Guid, Rank, was, name = UnitGUID, UnitClassification, world.player, _G.TargetFrameToT
+		_G.TargetFrameToT = tot
+		UnitGUID, world.player = function() return "Creature-0-1" end, false
+		Targets.Pretend(nil)
+		local looks = { "priest", "warrior", "druid", "warlock", "paladin", "hunter", "rogue", "monk", "evoker" }
+		local function Aimed(on)
+			local _, _, o = Targets.State(on)
+			o.events:GetScript("OnEvent")(o.events, "PLAYER_TARGET_CHANGED")
+			return (Targets.State(on))
+		end
+		States({
+			name = "class-name-panel",
+			dims = { { "on", { "class", "dragon", "tot" } }, { "row", { "none", "Name", "NameBack", "Art", "Portrait" } }, { "made", { "before", "after" } } },
+			cell = function(c)
+				local on = c.on == "tot" and "tot" or "target"
+				for _, part in ipairs({ "Name", "NameBack", "Art", "Portrait" }) do db["unitPartTarget" .. part] = true end
+				Settled()
+				UnitClassification = function() return c.on == "dragon" and "elite" or "normal" end
+				if c.made == "after" and #looks > 0 then db.styleClassTheme = table.remove(looks, 1) end
+				if c.made == "after" then
+					if c.row ~= "none" then db["unitPartTarget" .. c.row] = false end
+					Settled()
+				end
+				ns.ApplyClassSet(true)
+				local f = Aimed(on)
+				if c.made == "before" and c.row ~= "none" then db["unitPartTarget" .. c.row] = false end
+				Settled()
+				local side = f.strip or f.panel
+				local out = ("name %s, color %s"):format(ns.unitPartsHidden[f.name] and "hidden" or "shown", ns.unitPartsHidden[side] and "hidden" or "shown")
+				if c.row ~= "none" then db["unitPartTarget" .. c.row] = true end
+				Settled()
+				return out .. (ns.AnyUnitPartHidden() and ", something held for good" or ", nothing held after")
+			end,
+			pins = { { "", "name shown, color shown, nothing held after" }, { "row=Name", "name hidden, color hidden, nothing held after" },
+				{ "row=NameBack", "name shown, color hidden, nothing held after" }, { "row=Art", "name shown, color hidden, nothing held after" },
+				{ "on=tot row=NameBack", "name shown, color shown, nothing held after" } }, -- (a target's target has no row for it)
+		})
+		UnitGUID, UnitClassification, world.player, _G.TargetFrameToT = Guid, Rank, was, name
+		db.styleClassTheme = "auto"
+		wipe(ns.unitPartsHidden)
+		ns.ApplyClassSet(true)
+	end
 	Targets.Pretend("MAGE")
 
 	-- Raid-style turned off with no one joining: the game puts its party frames up, ours go on.
