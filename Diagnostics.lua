@@ -935,6 +935,28 @@ local function Summary()
 		end
 	end
 
+	-- (A world "too bright" with CineMode off: the game's own brightness, glow and HDR
+	-- settings, only those not at its default. Once per log.)
+	do
+		local GetDefault = C_CVar and C_CVar.GetCVarDefault or GetCVarDefault
+		-- (Some on/off ones read "true" and "false" for 1 and 0.)
+		local function Plain(value)
+			return value == "true" and 1 or value == "false" and 0 or tonumber(value) or value
+		end
+		local found = {}
+		for _, cvar in ipairs({ "Brightness", "Contrast", "Gamma", "ffxGlow", "HDROutput", "useHDRPeakBrightness",
+			"HDRPeakBrightness", "HDRFactor", "useHDRBrightness", "HDRBrightness" }) do
+			local ok, value = pcall(GetCVar, cvar)
+			local okDefault, default = pcall(GetDefault, cvar)
+			if ok and okDefault and value ~= nil and default ~= nil and Plain(value) ~= Plain(default) then
+				found[#found + 1] = ("%s=%s (default %s)"):format(cvar, tostring(value), tostring(default))
+			end
+		end
+		if #found > 0 then
+			add("game brightness settings changed: " .. table.concat(found, ", "))
+		end
+	end
+
 	-- (B75: the game's settings behind the minimap's quest areas and ? marks.)
 	if ns.MinimapGameSettings then
 		local ok, found = pcall(ns.MinimapGameSettings)
