@@ -181,12 +181,17 @@ local function DressOwn(own)
 	end
 end
 
--- The holder follows the buff frame's opacity, every frame it's up.
+-- The holder follows the buff frame's opacity, every frame it's up: none while
+-- an addon with a bar of its own hides that frame (ns.BuffRowHidden, Frames.lua).
 local Step
 local function OnUpdate(self)
 	local frame = _G.BuffFrame
 	local ok, alpha = pcall(frame.GetEffectiveAlpha, frame)
-	if ok and not IsSecret(alpha) then self:SetAlpha(alpha / UIParent:GetEffectiveAlpha()) end
+	if ns.BuffRowHidden() then
+		self:SetAlpha(0)
+	elseif ok and not IsSecret(alpha) then
+		self:SetAlpha(alpha / UIParent:GetEffectiveAlpha())
+	end
 	if GetTime() >= nextAt then Step() end
 end
 

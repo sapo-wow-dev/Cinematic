@@ -400,6 +400,14 @@ ns.WhenAddonLoads("EllesmereUIUnitFrames", function()
 		custom[#custom + 1] = "EllesmereUIPlayerAuraBars_CustomDebuff" .. i
 	end
 	ns.FadeWithRow("buffs", "buffs", custom, true, true)
+	-- Their icons are the game's AuraContainer buttons, whose IsVisible is secret
+	-- even out of a fight, so the buffs' icon check never found one under the
+	-- mouse: the tooltip came up, the bar didn't (B333, run qcfad 2026-12-31).
+	-- Hovered by the bar's rect instead, as FlareUI's. Cost: one rect asked per
+	-- bar, where every icon's was.
+	ns.HOVER_BY_RECT.EllesmereUIPlayerAuraBars_Buffs = true
+	ns.HOVER_BY_RECT.EllesmereUIPlayerAuraBars_Debuffs = true
+	for _, name in ipairs(custom) do ns.HOVER_BY_RECT[name] = true end
 	ns.AddPortraitFrame("EllesmereUIUnitFrames_Player")
 end)
 

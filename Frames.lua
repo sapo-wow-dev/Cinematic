@@ -10298,8 +10298,16 @@ ns.buffIconLayout = {} -- part -> where it sat on a buff icon when last measured
 do
 	local layout = ns.buffIconLayout
 	local MIRROR_PARTS = { "Icon", "Duration", "Count" }
+	-- (Hidden by an addon whose own bar stands in, EllesmereUI's: a copy was drawn over that bar, its timer
+	-- standing still, run qcfad 2026-12-31. A secret or refused answer isn't hidden: a fight's copies stay.)
+	function ns.BuffRowHidden()
+		local frame = _G.BuffFrame
+		if not (frame and frame.IsVisible) then return false end
+		local ok, visible = pcall(frame.IsVisible, frame)
+		return ok and not (issecretvalue and issecretvalue(visible)) and not visible
+	end
 	local function FollowBuffFrame(holder)
-		holder:SetAlpha(_G.BuffFrame:GetEffectiveAlpha() / UIParent:GetEffectiveAlpha())
+		holder:SetAlpha(ns.BuffRowHidden() and 0 or _G.BuffFrame:GetEffectiveAlpha() / UIParent:GetEffectiveAlpha())
 	end
 	local function FollowSourceAlpha(mirror)
 		mirror.Inner:SetAlpha(mirror.source:GetAlpha())
@@ -10525,7 +10533,7 @@ do
 	end
 	function ns.MirrorBuffs(slots, shownNew)
 		local holder = ns.buffMirrorHolder
-		if not slots then
+		if not slots or ns.BuffRowHidden() then
 			if holder then holder:Hide() end
 			ns.buffMirrorDebugDone = nil
 			return

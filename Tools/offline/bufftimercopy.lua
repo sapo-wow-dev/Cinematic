@@ -46,6 +46,8 @@ local ns = dofile("Tools/offline/load.lua")(client, nil, function()
 		return "%d s", s
 	end
 end)
+-- (The game's row, in view: no copies while an addon hides it, ns.BuffRowHidden.)
+BuffFrame.IsVisible = function() return true end
 local function Time(left) return (SecondsToTimeAbbrev(left)):format(select(2, SecondsToTimeAbbrev(left))) end
 
 local format = Time -- (an addon's own way of writing timers, in its case)
