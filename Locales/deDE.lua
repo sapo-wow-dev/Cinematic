@@ -11349,14 +11349,8 @@ L["Any one of these is enough."] = "Einer davon genügt."
 L["In battlegrounds, only what's on your weapons."] = "Auf Schlachtfeldern nur, was auf deinen Waffen ist."
 L["Its icon shows gray while you don't have it."] = "Sein Symbol erscheint grau, solange du ihn nicht hast."
 L["Last used"] = "Zuletzt benutzt"
-L["Lasting at least"] = "Dauer mindestens"
 L["Not in fights, PvP matches or Mythic+."] = "Nicht im Kampf, in PvP-Matches oder in Mythisch+."
-L["Only my list"] = "Nur meine Liste"
-L["Or"] = "Oder"
 L["Shows them in fights too."] = "Zeigt sie auch im Kampf."
-L["The gray icon."] = "Das graue Symbol."
-L["These count however short they are."] = "Diese zählen, egal wie kurz sie sind."
-L["These never count."] = "Diese zählen nie."
 L["This buff's own time."] = "Die eigene Zeit dieses Stärkungszaubers."
 L["When missing"] = "Wenn er fehlt"
 -- UI/Why.lua
@@ -11407,8 +11401,22 @@ L["The tooltips of mobs your quests need skip the wait."] = "Die Tooltips von Mo
 -- UI/ShowPages.lua
 L["Never shows on a character who can't cast it."] = "Erscheint nie auf einem Charakter, der ihn nicht wirken kann."
 L["Only if castable"] = "Nur wenn wirkbar"
+L["%s or longer"] = "%s oder länger"
+L["Any one of"] = "Einer von"
+L["Gray icon"] = "Graues Symbol"
+L["Lasting"] = "Dauer"
+L["Leaves out food, flasks and buffs only others can cast."] = "Lässt Essen, Fläschchen und Stärkungszauber weg, die nur andere wirken können."
+L["Long buffs"] = "Lange Stärkungszauber"
+L["Not castable"] = "Nicht wirkbar"
+L["These count however short they are. Off: never."] = "Diese zählen, egal wie kurz sie sind. Aus: nie."
+L["Your buffs"] = "Deine Stärkungszauber"
 -- Visions/RangePage.lua
 L["Distance text"] = "Entfernungstext"
+L["Align text"] = "Text ausrichten"
+L["The distance's left end stays put as it changes."] = "Das linke Ende der Entfernung bleibt an seinem Platz, wenn sie sich ändert."
+L["The distance's right end stays put as it changes."] = "Das rechte Ende der Entfernung bleibt an seinem Platz, wenn sie sich ändert."
+-- Support/ControllerForever.lua
+L["its picture of the Magic buff you can take off your target"] = "sein Bild des magischen Stärkungszaubers, den du von deinem Ziel entfernen kannst"
 
 -- What's new (Changelog.lua), 2026-12-28
 L["Small changes in this update"] = "Kleine Änderungen in diesem Update"

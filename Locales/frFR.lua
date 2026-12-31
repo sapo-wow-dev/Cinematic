@@ -11349,14 +11349,8 @@ L["Any one of these is enough."] = "Une seule de celles-ci suffit."
 L["In battlegrounds, only what's on your weapons."] = "En champ de bataille, seulement ce qui est sur vos armes."
 L["Its icon shows gray while you don't have it."] = "Son icône s'affiche en gris tant que vous ne l'avez pas."
 L["Last used"] = "Dernier utilisé"
-L["Lasting at least"] = "Durée minimale"
 L["Not in fights, PvP matches or Mythic+."] = "Pas en combat, en match JcJ ni en Mythique+."
-L["Only my list"] = "Ma liste seule"
-L["Or"] = "Ou"
 L["Shows them in fights too."] = "Les affiche aussi en combat."
-L["The gray icon."] = "L'icône grise."
-L["These count however short they are."] = "Celles-ci comptent, même très courtes."
-L["These never count."] = "Celles-ci ne comptent jamais."
 L["This buff's own time."] = "Le temps propre à cette amélioration."
 L["When missing"] = "Si elle manque"
 -- UI/Why.lua
@@ -11407,8 +11401,22 @@ L["The tooltips of mobs your quests need skip the wait."] = "Les infobulles des 
 -- UI/ShowPages.lua
 L["Never shows on a character who can't cast it."] = "Ne s'affiche jamais sur un personnage qui ne peut pas la lancer."
 L["Only if castable"] = "Seulement si lançable"
+L["%s or longer"] = "%s ou plus"
+L["Any one of"] = "L'une de"
+L["Gray icon"] = "Icône grise"
+L["Lasting"] = "Durée"
+L["Leaves out food, flasks and buffs only others can cast."] = "Exclut la nourriture, les flacons et les améliorations que seuls les autres peuvent lancer."
+L["Long buffs"] = "Améliorations longues"
+L["Not castable"] = "Non lançable"
+L["These count however short they are. Off: never."] = "Celles-ci comptent, même très courtes. Désactivé : jamais."
+L["Your buffs"] = "Vos améliorations"
 -- Visions/RangePage.lua
 L["Distance text"] = "Texte de distance"
+L["Align text"] = "Aligner le texte"
+L["The distance's left end stays put as it changes."] = "L'extrémité gauche de la distance reste en place quand elle change."
+L["The distance's right end stays put as it changes."] = "L'extrémité droite de la distance reste en place quand elle change."
+-- Support/ControllerForever.lua
+L["its picture of the Magic buff you can take off your target"] = "son image de l'amélioration magique que vous pouvez retirer à votre cible"
 
 -- What's new (Changelog.lua), 2026-12-28
 L["Small changes in this update"] = "Petits changements de cette mise à jour"

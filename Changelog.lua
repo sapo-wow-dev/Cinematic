@@ -11,6 +11,10 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2026-12-31", title = "Small changes to know about",
+		text = "Talents button when inspecting is gone: it could make your action bars vanish in the next fight. " ..
+			"Buff running out now has one list, Your buffs: switch a buff off and it never shows. " ..
+			"With a Class theme on, a creature's name panel shows its side: red, yellow, green or gray." },
 	{ date = "2026-12-30", page = "Style General", title = "Class themes",
 		text = "Dress your screen in your class's own art: unit frames, minimap ring, cast bar and action bar ends, for all 13 classes. " ..
 			"Click Class on the Style page to turn it on, then choose which parts to use. Off until you turn it on." },

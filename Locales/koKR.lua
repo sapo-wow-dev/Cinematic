@@ -11277,6 +11277,7 @@ L["its glass ball with your mana, rage or energy"] = "마나, 분노 또는 기�
 L["its marker over the nameplate of your target, or of who you'd target next"] = "현재 대상 또는 다음에 선택될 대상의 이름표 위 표시"
 L["its arcs of your health and power around your character"] = "캐릭터 주위의 생명력과 자원 호"
 L["its glowing pictures of your damage over time spells on your target"] = "대상에게 걸린 내 지속 피해 주문의 빛나는 그림"
+L["its picture of the Magic buff you can take off your target"] = "대상에게서 제거할 수 있는 마법 강화 효과 그림"
 
 -- What's new (Changelog.lua), 2026-12-28
 L["Small changes in this update"] = "이번 업데이트의 작은 변경"
@@ -11349,19 +11350,22 @@ L["A buff's name, or its spell ID."] = "강화 효과의 이름이나 주문 ID.
 L["This buff's own time."] = "이 강화 효과만의 시간."
 L["When missing"] = "없을 때"
 L["Its icon shows gray while you don't have it."] = "효과가 없는 동안 아이콘이 회색으로 표시됩니다."
-L["Or"] = "또는"
+L["Any one of"] = "다음 중 하나"
 L["Any one of these is enough."] = "이 중 하나만 있어도 됩니다."
-L["The gray icon."] = "회색 아이콘."
+L["Gray icon"] = "회색 아이콘"
 L["Last used"] = "마지막 사용"
 L["Not in fights, PvP matches or Mythic+."] = "전투, PvP 경기, 쐐기돌 던전에서는 제외."
 L["In battlegrounds, only what's on your weapons."] = "전장에서는 무기에 걸린 효과만."
 L["A buff has to last at least twice this long to count."] = "이 시간의 두 배 이상 지속되는 강화 효과만 해당됩니다."
-L["Lasting at least"] = "최소 지속 시간"
-L["Only my list"] = "내 목록만"
+L["Long buffs"] = "긴 강화 효과"
+L["Lasting"] = "지속 시간"
+L["%s or longer"] = "%s 이상"
 L["A buff's full time, not what's left of it."] = "남은 시간이 아니라 강화 효과의 전체 지속 시간."
 L["Shows them in fights too."] = "전투 중에도 표시합니다."
-L["These count however short they are."] = "아무리 짧아도 해당됩니다."
-L["These never count."] = "절대 해당되지 않습니다."
+L["Your buffs"] = "내 강화 효과"
+L["These count however short they are. Off: never."] = "아무리 짧아도 해당됩니다. 끄면 절대 해당되지 않습니다."
+L["Not castable"] = "시전 불가"
+L["Leaves out food, flasks and buffs only others can cast."] = "음식, 영약, 다른 사람만 시전할 수 있는 강화 효과는 제외합니다."
 
 -- UI/Why.lua
 L["A buff you asked for is missing"] = "요청한 강화 효과가 없습니다"
@@ -11386,6 +11390,9 @@ L["One pixel less, ten with Shift."] = "1픽셀 줄이기, Shift와 함께 10픽
 L["One pixel more, ten with Shift."] = "1픽셀 늘리기, Shift와 함께 10픽셀."
 L["Space between two icons."] = "두 아이콘 사이의 간격."
 L["Distance text"] = "거리 텍스트"
+L["Align text"] = "텍스트 정렬"
+L["The distance's left end stays put as it changes."] = "거리가 바뀌어도 왼쪽 끝은 그대로 있습니다."
+L["The distance's right end stays put as it changes."] = "거리가 바뀌어도 오른쪽 끝은 그대로 있습니다."
 
 -- Profiles/Welcome.lua
 L["Watch the tour \194\183 1\194\189 min"] = "둘러보기 보기 · 1분 30초"

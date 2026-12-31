@@ -11590,14 +11590,8 @@ L["Any one of these is enough."] = "Basta con uno de estos."
 L["In battlegrounds, only what's on your weapons."] = "En campos de batalla, solo lo que llevan tus armas."
 L["Its icon shows gray while you don't have it."] = "Su icono se muestra en gris mientras no lo tienes."
 L["Last used"] = "Último usado"
-L["Lasting at least"] = "Duración mínima"
 L["Not in fights, PvP matches or Mythic+."] = "No en combate, partidas JcJ ni M+."
-L["Only my list"] = "Solo mi lista"
-L["Or"] = "O"
 L["Shows them in fights too."] = "Los muestra también en combate."
-L["The gray icon."] = "El icono gris."
-L["These count however short they are."] = "Estos cuentan por cortos que sean."
-L["These never count."] = "Estos nunca cuentan."
 L["This buff's own time."] = "El tiempo propio de este beneficio."
 L["When missing"] = "Cuando falta"
 -- UI/Why.lua
@@ -11648,8 +11642,22 @@ L["The tooltips of mobs your quests need skip the wait."] = "Los tooltips de los
 -- UI/ShowPages.lua
 L["Never shows on a character who can't cast it."] = "Nunca se muestra en un personaje que no puede lanzarlo."
 L["Only if castable"] = "Solo si puedes lanzarlo"
+L["%s or longer"] = "%s o más"
+L["Any one of"] = "Uno de"
+L["Gray icon"] = "Icono gris"
+L["Lasting"] = "Duración"
+L["Leaves out food, flasks and buffs only others can cast."] = "Deja fuera la comida, los frascos y los beneficios que solo otros pueden lanzar."
+L["Long buffs"] = "Beneficios largos"
+L["Not castable"] = "No puedes lanzarlo"
+L["These count however short they are. Off: never."] = "Estos cuentan por cortos que sean. Desactivado: nunca."
+L["Your buffs"] = "Tus beneficios"
 -- Visions/RangePage.lua
 L["Distance text"] = "Texto de distancia"
+L["Align text"] = "Alinear texto"
+L["The distance's left end stays put as it changes."] = "El extremo izquierdo de la distancia no se mueve cuando esta cambia."
+L["The distance's right end stays put as it changes."] = "El extremo derecho de la distancia no se mueve cuando esta cambia."
+-- Support/ControllerForever.lua
+L["its picture of the Magic buff you can take off your target"] = "su imagen del beneficio mágico que puedes quitarle a tu objetivo"
 
 -- What's new (Changelog.lua), 2026-12-28
 L["Small changes in this update"] = "Pequeños cambios en esta actualización"
@@ -11661,3 +11669,4 @@ L["Pick one spell icon, a few or all of them, and change their size, border and 
 L["Name Style's sizes are real pixels now, so a number may read differently; your names look the same. Saved rules may read longer, like combat or calm, and work as before. If Buff running out is on, WoW Forever battlegrounds now show your weapon enchants too."] = "Los tamaños de Estilo de nombres son ahora píxeles reales, así que un número puede leerse distinto; tus nombres se ven igual. Las reglas guardadas pueden leerse más largas, como combat or calm, y funcionan como antes. Si Beneficio a punto de acabar está activado, los campos de batalla de WoW Forever muestran ahora también los encantamientos de tus armas."
 L["Class themes"] = "Temas de clase"
 L["Dress your screen in your class's own art: unit frames, minimap ring, cast bar and action bar ends, for all 13 classes. Click Class on the Style page to turn it on, then choose which parts to use. Off until you turn it on."] = "Viste tu pantalla con el arte propio de tu clase: marcos de unidad, anillo del minimapa, barra de lanzamiento y extremos de la barra de acción, para las 13 clases. Haz clic en Clase en la página Estilo para activarlo y elige qué partes usar. Desactivado hasta que lo actives."
+L["Talents button when inspecting is gone: it could make your action bars vanish in the next fight. Buff running out now has one list, Your buffs: switch a buff off and it never shows. With a Class theme on, a creature's name panel shows its side: red, yellow, green or gray."] = "El botón de talentos al inspeccionar ya no está: podía hacer que tus barras de acción desaparecieran en el siguiente combate. Beneficio a punto de acabar tiene ahora una sola lista, Tus beneficios: desactiva un beneficio y no se mostrará nunca. Con un tema de clase activado, el panel del nombre de una criatura muestra su bando: rojo, amarillo, verde o gris."
