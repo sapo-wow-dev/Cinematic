@@ -4638,7 +4638,14 @@ do
 		for _ = 1, 10 do
 			if not key then return nil end
 			if force[key] then return force[key], key end
-			key = ns.RowLeader(key) or ROW_FALLBACK[key]
+			local up = ns.RowLeader(key)
+			-- (Following only while unset, the cooldown rows with EllesmereUI's: still with the row it
+			-- stands in for too, whose key took it along before. B347.)
+			if up and ns.FOLLOW_WHILE_UNSET[key] and up == ns.FOLLOW_DEFAULTS[key] then
+				local first = ROW_FALLBACK[key]
+				if first and force[first] then return force[first], first end
+			end
+			key = up or ROW_FALLBACK[key]
 		end
 		return nil
 	end
