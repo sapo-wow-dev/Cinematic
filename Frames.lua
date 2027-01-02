@@ -18126,7 +18126,10 @@ function tickTables.KeepFaded(entry)
 end
 function tickTables.LookEntries(now)
 	local list = tickTables.lookList
-	if tickTables.lookVersion == ns.managedVersion and now - tickTables.lookListAt < 5 then return list end
+	-- (lookListAt asked first: with every frame page off no frame was ever managed, both versions nil. B355.)
+	if tickTables.lookListAt and tickTables.lookVersion == ns.managedVersion and now - tickTables.lookListAt < 5 then
+		return list
+	end
 	tickTables.lookVersion, tickTables.lookListAt = ns.managedVersion, now
 	wipe(list)
 	for _, entry in ipairs(ns.managed) do

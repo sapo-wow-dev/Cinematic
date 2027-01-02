@@ -99,6 +99,15 @@ ns.KEEP_UP.CalmLookBar = function() return kept end
 ns.BuildManagedList = function() end
 ns.BuildManagedListStep = function() return true end
 wipe(ns.managed)
+-- No frames: every frame page off, none ever managed, so ns.managedVersion was never set (B355: an error at each look,
+-- CineMode stopped). Asked before the frames below, and twice: the list made, then kept.
+local noFrames = { unset = ns.managedVersion == nil, ok = true }
+if ns.CalmLook then
+	for _ = 1, 2 do
+		local ok, err = pcall(ns.CalmLook)
+		if not ok then noFrames.ok, noFrames.err = false, err end
+	end
+end
 for i, entry in ipairs({ bar, you, pet, viewer }) do ns.managed[i] = entry end
 ns.managedVersion = (ns.managedVersion or 0) + 1
 
@@ -225,5 +234,7 @@ Matrix.Run({
 })
 local function Check(ok, text) print((ok and "PASS " or "FAIL ") .. text) end
 if look then Check(saved > 0, ("passes in all the cells: %d before, %d saved, %d looks"):format(oldPasses, saved, looks)) end
+Check(noFrames.unset, "no frames: ns.managedVersion not set yet, as with every frame page off")
+Check(noFrames.ok, "no frames: the look runs without an error: " .. tostring(noFrames.err))
 Check(#errors == 0, "no Lua error on the way: " .. tostring(errors[1]))
 -- luacheck: pop
