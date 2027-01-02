@@ -521,14 +521,24 @@ ns.TestKit.Define({
 			Hung("a spell icon and the distance, set in the fight", true)
 			r:Shot("a spell icon and the distance, clear over the debuffs", { before = 0.3 })
 			-- (Moved up over the bar off its side, and dragged there: a frame between it and the row, refused or not.)
-			r:Set("rangeSpotPlateOffY", 24) r:Set("rangeSpotPlateY", 24)
+			-- (Where the debuffs' middle is, and over the first ones: at 24 it stood under them, nothing to clear, run qcd7e.)
+			local box, plate = ns.rangeMarkBoxes.Plate, Plate()
+			local row, foot, tall = nil, nil, nil
+			if plate then row, foot, tall = ns.PlateOwnDebuffs(plate) end
+			if not (row and box.bar) then return r:Skip("the target or its debuffs are gone: a longer fight needed") end
+			local by = row:GetEffectiveScale() / box:GetEffectiveScale()
+			local barBy = box.bar:GetEffectiveScale() / box:GetEffectiveScale()
+			local up = math.floor(box.bar:GetHeight() * barBy / 2 + (foot + tall / 2) * by + 0.5)
+			local across = -math.floor(box.bar:GetWidth() * barBy / 4)
+			r:Log(("the debuffs' middle: %d over the bar's, moved %d across"):format(up, across))
+			for key, value in pairs({ OffY = up, Y = up, OffX = across, X = across }) do r:Set("rangeSpotPlate" .. key, value) end
 			Show("on")
-			Hung("On it, moved 24 up")
-			r:Shot("On it, moved 24 up: the distance clear over the debuffs", { before = 0.3 })
+			Hung("On it, moved up onto them")
+			r:Shot("On it, moved up onto them: the distance clear over the debuffs", { before = 0.3 })
 			Show("free")
-			Hung("dragged 24 over the bar")
-			r:Shot("dragged over the bar: the distance clear over the debuffs", { before = 0.3 })
-			r:Set("rangeSpotPlateOffY", 0) r:Set("rangeSpotPlateY", 0)
+			Hung("dragged onto them")
+			r:Shot("dragged onto them: the distance clear over the debuffs", { before = 0.3 })
+			for _, key in ipairs({ "X", "Y", "OffX", "OffY" }) do r:Set("rangeSpotPlate" .. key, 0) end
 			-- (Only looked at.)
 			Show("above", true)
 			r:Set("rangeLookPlate", "beacon")

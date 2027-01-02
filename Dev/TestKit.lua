@@ -1383,6 +1383,7 @@ local function Took(run, label)
 	Box(run, run.boxText, run.boxDefault, run.boxR, run.boxG, run.boxB, run.boxMode)
 end
 
+local buttonWatch
 function Run:Buttons(extra)
 	local run, entries = self, {}
 	self.lastButtons = extra -- (drawn again once the test queue hooks in after a reload: TestQueue's Q.Login)
@@ -1453,6 +1454,18 @@ function Run:Buttons(extra)
 		for _, entry in ipairs(menu) do entries[#entries + 1] = entry end
 	end
 	self.buttons = Kit.ShowButtons(entries)
+	-- (A secure button, Reload say, can't be made or shown in a fight: a prompt begun in one had none, and stayed without it after
+	-- (qcd7e, the user: "no reload button?"). Drawn again once the fight is over, if this prompt is still up.)
+	local lacks = false
+	for _, entry in ipairs(extra or {}) do lacks = lacks or type(entry) == "table" and SECURE[entry.kind or ""] ~= nil end
+	if lacks and InCombatLockdown() then
+		buttonWatch = buttonWatch or CreateFrame("Frame")
+		buttonWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
+		buttonWatch:SetScript("OnEvent", function(watch)
+			watch:UnregisterAllEvents()
+			if current == run and not run.stopped and run.lastButtons == extra then run:Buttons(extra) end
+		end)
+	end
 	local labels = {}
 	for label in pairs(self.buttons) do labels[#labels + 1] = label end
 	table.sort(labels)

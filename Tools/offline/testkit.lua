@@ -200,6 +200,23 @@ local function RunClient(client)
 				r:Verdict(ns.db.kitCheckProbe == "before reload", "the undo kept: " .. tostring(ns.db.kitCheckProbe))
 			end },
 		} })
+	-- (A Reload asked for in a fight: none can be made there; it comes once the fight is over, run qcd7e.)
+	ns.TestKit.Define({ name = "kitfight", key = "kitFightTest", title = "Kit fight", steps = {
+		{ key = "ask", run = function(r) r:WaitFor("Reload", { check = function() return false end, buttons = { { kind = "reload" } } }) end } } })
+	local lockdownWas, fighting = InCombatLockdown, true
+	InCombatLockdown = function() return fighting end
+	ns.HandleSlash("debug kitfight")
+	Advance(2.2)
+	local inFight = ns.TestKit.Running().buttons.Reload
+	Advance(3)
+	fighting = false
+	wow.Fire("PLAYER_REGEN_ENABLED")
+	local later = ns.TestKit.Running().buttons.Reload
+	Check("Reload asked for in a fight: none there, shown once it's over", inFight == nil and later ~= nil and later:IsShown())
+	InCombatLockdown = lockdownWas
+	Click(ns.TestKit.Running().buttons.Stop)
+	Advance(1)
+	ns.TestKit.ResetLogin()
 	ns.HandleSlash("debug kitbuttons")
 	Advance(2.2)
 	local run = ns.TestKit.Running()
