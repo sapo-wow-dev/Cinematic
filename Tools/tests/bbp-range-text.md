@@ -16,6 +16,7 @@ Code: Visions/RangeMarks.lua (PlateRow, PlatePlace), Support/BetterBlizzPlates.l
 | Q5 | Does the allowed kind go back on the bar? | forever | YES, in a fight (q6422) |
 | Q6 | The fix: do the real distance and a spell icon hang clear over BBP's debuffs, before and in a fight? | forever | YES (q1410, druid 45, name in the bar): 4/4; by the shots the distance, and an icon with it, stand over the debuff's top. One debuff, at the bar's left end; BBP's buff row not in use |
 | Q7 | Do Right, Left and the beacon lie on BBP's other icons? (looked at only) | forever | Beacon with the distance: clear (shot 095904). Right: open, likely yes: the distance hangs on the bar's end, where BBP's crowd control icons stand. Left: open. The target was out of view in both shots |
+| Q8 | Moved 24 up off On it, and dragged there: does the distance hang over BBP's debuffs, by a frame between them, in a fight? | forever | open; offline yes (rangebbpmovedmatrix). Refused: it goes back where it was put |
 
 ## Plan tree
 Q2 yes: the marks' box is made of the allowed kind and hangs on BBP's row whenever it's up. Q3 no: only the distance goes there, the icons stay. Q4 too high: a smaller gap with BBP's row. Q2 no: a set room over the bar from BBP's own debuff size settings, always left free.

@@ -155,8 +155,8 @@ end
 
 -- The top row of BBP's own over a plate's bar (its debuffs, or the buffs it
 -- stands on them), how high over the bar that row starts with no debuff up,
--- and how tall a line of debuffs is, in BBP's units; nil: none, the game's own
--- are there.
+-- how tall a line of debuffs is, in BBP's units, and how many such lines stand
+-- there with one of each up; nil: none, the game's own are there.
 local function OwnDebuffs(plate)
 	local db, uf = rawget(_G, "BetterBlizzPlatesDB"), plate.UnitFrame
 	if not (type(db) == "table" and db.enableNameplateAuraCustomisation and uf and ns.Reachable(uf)) then return nil end
@@ -167,8 +167,8 @@ local function OwnDebuffs(plate)
 	for _, group in pairs(row.bbpApplied or {}) do tall = math.max(tall, tonumber(group.cellH) or 0) end
 	if tall == 0 then tall = 20 end
 	local foot, buffs = tonumber(row.bbpY) or 0, set.buffrow
-	if buffs and buffs.bbpWanted and buffs.bbpRelTo == row then return buffs, foot + (tonumber(buffs.bbpY) or 0), tall end
-	return row, foot, tall
+	if buffs and buffs.bbpWanted and buffs.bbpRelTo == row then return buffs, foot + (tonumber(buffs.bbpY) or 0), tall, 2 end
+	return row, foot, tall, 1
 end
 local function OnBound(_, unitFrame)
 	if ns.RangePlateTheirs then ns.RangePlateTheirs(unitFrame) end

@@ -330,6 +330,15 @@ local function SetCooldown(swipe, spell)
 	end
 end
 
+-- A frame for the nameplate's marks. With an addon in that draws its own debuffs there: of the one kind the game lets hang on
+-- them, rule forever.auracontainer.who-may-hang-on-it (a client without it: an ordinary one).
+local function Hanger(parent)
+	if ns.PlateOwnDebuffs then
+		local ok, made = pcall(CreateFrame, "Frame", nil, parent, "DisableUntrustedLayoutScriptsTemplate")
+		if ok and made then return made end
+	end
+	return CreateFrame("Frame", nil, parent)
+end
 -- Where each family's icons and words go: its box, set in place. nil: nowhere now (no plate, no frame).
 local function BoxOf(family)
 	local box = boxes[family]
@@ -345,13 +354,8 @@ local function BoxOf(family)
 		parent, boxes.portrait = frame, portrait
 	elseif family == "You" then
 		parent = _G.CinematicRangeHint or UIParent
-	elseif ns.PlateOwnDebuffs then
-		-- (The one kind the game lets hang on another addon's debuffs, rule forever.auracontainer.who-may-hang-on-it. Only with such
-		-- an addon in; a client without it: an ordinary one.)
-		local ok, made = pcall(CreateFrame, "Frame", nil, parent, "DisableUntrustedLayoutScriptsTemplate")
-		box = ok and made or nil
 	end
-	box = box or CreateFrame("Frame", nil, parent)
+	box = family == "Plate" and Hanger(parent) or CreateFrame("Frame", nil, parent)
 	box:SetSize(1, 1)
 	box:EnableMouse(false)
 	box:Hide()
@@ -486,6 +490,19 @@ local function Wide(box, frame)
 	local mine, its = Read(box, "GetEffectiveScale"), Read(frame, "GetEffectiveScale")
 	return (Read(frame, "GetWidth") or 25) * (mine and its and mine > 0 and its / mine or 1)
 end
+-- Another addon's own debuffs over the bar, in place of the game's (Better Blizz Plates, Support/BetterBlizzPlates.lua): that row,
+-- how high over the bar it starts, how tall a line of it is, in ours, and how many lines; nil: none. Its size is the game's
+-- secret, so whether a debuff is up can't be asked: marks hung there all the time ride up as one lands.
+-- Cost: as the marks are placed, a few field reads.
+local THEIR_GAP = 3 -- (an empty row stands off the bar already; never lower than with no such addon, so clear of the name)
+local function OwnRow(plate, box)
+	local row, foot, tall, lines
+	if ns.PlateOwnDebuffs then row, foot, tall, lines = ns.PlateOwnDebuffs(plate) end
+	if not row then return nil end
+	local mine, its = Read(box, "GetEffectiveScale"), Read(row, "GetEffectiveScale")
+	local scale = mine and its and mine > 0 and its / mine or 1
+	return row, foot * scale, tall * scale, lines or 1
+end
 -- The marks moved over the bar, dragged there or off a side: the debuffs' row while they would lie on it there, how far off it
 -- they go, and how much higher that is; nil: their spot (none up, beside them, over them already, or not over the bar).
 -- (A player, 2026-12-30: a dragged distance on the debuffs; then one moved off its side, B332. box.down, box.toLeft, box.toRight:
@@ -506,6 +523,16 @@ local function FreeRow(plate, box, side, base)
 		local uf = plate.UnitFrame
 		x = x - half - 10 - Wide(box, uf and uf.RaidTargetFrame) - Wide(box, uf and uf.ClassificationFrame)
 			- (base and base ~= uf.ClassificationFrame and Wide(box, base) or 0)
+	end
+	local own, foot, tall, lines = OwnRow(plate, box)
+	if own then
+		-- (Another addon's: over an empty row they stand where they were put, or 3 over it, and ride up as a debuff lands; clear of
+		-- one line of each already, or under the row (where the name is): left alone. How wide it is can't be asked: all along the bar.)
+		local over = y - box.down - top - foot
+		local high = (side == "right" or side == "left") and 2 * box.down or box.tall -- (side by side there)
+		if over >= tall * lines or over + high <= 0 or half > 0 and (x + box.toRight <= -half or x - box.toLeft >= half) then return nil end
+		local off = math.max(THEIR_GAP, over)
+		return own, off, tall + off - over
 	end
 	local row, off, over = PlateRow(plate, "above", box, 0)
 	if not row then return nil end
@@ -532,20 +559,13 @@ local function FreeRow(plate, box, side, base)
 	end
 	return row, off, rise
 end
--- Another addon's own debuffs over the bar, in place of the game's (Better Blizz Plates, Support/BetterBlizzPlates.lua): that row,
--- how far off it, how much higher the marks stand for it. Its size is the game's secret, so whether a debuff is up can't be asked:
--- hung there all the time, the marks ride up as one lands, and the height is taken with one line of debuffs in it.
--- Cost: as the marks are placed, a few field reads.
-local THEIR_GAP = 3 -- (an empty row stands off the bar already; never lower than with no such addon, so clear of the name)
+-- Above, with such a row: it, how far off it, how much higher the marks stand for it, with one line of debuffs in it.
 local function TheirRow(plate, box)
-	local row, foot, tall
-	if ns.PlateOwnDebuffs then row, foot, tall = ns.PlateOwnDebuffs(plate) end
+	local row, foot, tall = OwnRow(plate, box)
 	if not row then return nil end
-	local mine, its = Read(box, "GetEffectiveScale"), Read(row, "GetEffectiveScale")
-	local scale = mine and its and mine > 0 and its / mine or 1
 	local rest = box.lift + box.gap
-	local off = math.max(THEIR_GAP, rest - foot * scale)
-	return row, off, math.max(0, (foot + tall) * scale + off - rest)
+	local off = math.max(THEIR_GAP, rest - foot)
+	return row, off, math.max(0, foot + tall + off - rest)
 end
 -- What the marks hang on now: the row (nil: the bar), how far off it, how much higher for it, whether they were lifted onto it
 -- from where they were moved, and what they'd hang on past the bar's end, and how far off that.
@@ -597,7 +617,7 @@ local function PlatePlace(box)
 			-- (Its middle is what it's hung by: over a perch on the row, as far across as you put it.)
 			local perch = box.perch
 			if not perch then
-				perch = CreateFrame("Frame", nil, box:GetParent())
+				perch = Hanger(box:GetParent())
 				perch:SetSize(1, 1)
 				perch:EnableMouse(false)
 				box.perch = perch
@@ -1029,7 +1049,7 @@ end
 function ns.RangePlateTheirs(unitFrame)
 	local box = boxes.Plate
 	local plate = box and box.plate
-	if not plate or plate.UnitFrame ~= unitFrame or spots.Plate.side ~= "above" or not box:IsShown() then return end
+	if not plate or plate.UnitFrame ~= unitFrame or spots.Plate.side ~= "above" and spots.Plate.y <= 0 or not box:IsShown() then return end
 	if RowFor(plate, box) == box.row then return end
 	box.plate = nil
 	Draw()

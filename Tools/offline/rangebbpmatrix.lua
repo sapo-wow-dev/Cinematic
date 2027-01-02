@@ -146,6 +146,15 @@ Matrix.Run({
 	expect = function(c)
 		local y = tonumber(c.y)
 		local lift = c.name == "over" and 15 or 0 -- (its height, and the 3 it stands off)
+		-- (On it, moved up over the bar: clear of their row too; rangebbpmovedmatrix.lua has the rest of the moved ones.)
+		if c.side == "on" and y > HALF and c.bbp ~= "not in" and c.bbp ~= "debuffs off" and c.frame ~= "no template" then
+			local tall, down = c.marks == "icon" and 44 or 13, c.marks == "icon" and 30 or 6.5
+			local foot = HALF + (c.name == "over" and 22 or 4) + (c.bbp == "buffs too" and GAP or 0)
+			local over = y - down - foot
+			if over + tall > 0 then
+				return ("%.0f off the bar's middle"):format(foot + math.max(3, over) + down + (c.up == "one" and (c.bbp == "buffs too" and 2 or 1) * CELL or 0))
+			end
+		end
 		if c.side == "on" or c.side == "right" or c.side == "left" then return ("%.0f off the bar's middle"):format(y) end
 		if c.side == "below" then return ("%.0f off the bar's middle"):format(y - HALF - 18) end
 		local rest = HALF + lift + (lift > 0 and 14 or 6) + y
