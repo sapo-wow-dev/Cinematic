@@ -39,6 +39,11 @@ ignore:
   - Textures/CursorTestRed.tga
   - Textures/HonorLeavesMask.tga
   - Textures/HonorHoleMask.tga
+  # (The races' frames, the Style page's Race card: Dev/RaceCard.lua)
+  - Textures/OrcFrame.tga
+  - Textures/OrcFrameSmall.tga
+  - Textures/OrcFrameTiny.tga
+  - Textures/OrcHoles.tga
   # (Vitals Vision's old sprites: only make_wind_guide.py reads them now)
   - Textures/LowHealth/Effects.tga
   # (Vitals edges no theme or edge list names: only make_lowhealth.py made them.

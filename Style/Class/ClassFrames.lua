@@ -1081,7 +1081,7 @@ local function MakeThird(f)
 	local bar = CreateFrame("StatusBar", nil, f)
 	bar:SetFrameLevel(f:GetFrameLevel()) -- (the art's layer is over it)
 	bar:EnableMouse(false)
-	Place(bar, { power[1] + 8, power[2] + power[4] + RIM[f.look.key] + 0.6, power[3] - 16, 7 })
+	Place(bar, { power[1] + 8, power[2] + power[4] + (f.look.rim or RIM[f.look.key]) + 0.6, power[3] - 16, 7 })
 	bar:SetStatusBarTexture(ns.TEXTURES .. "ClassPowerFill")
 	for i, edge in ipairs({ { 2, 0.48, 0.44, 0.38 }, { 1.2, 0.03, 0.03, 0.03 } }) do
 		local box = bar:CreateTexture(nil, "BACKGROUND", nil, i)
@@ -1090,7 +1090,7 @@ local function MakeThird(f)
 		box:SetColorTexture(edge[2], edge[3], edge[4], 1)
 	end
 	-- (Its numbers, on the frame itself: over the art. A size less than the others, for its lower bar.)
-	local x, y, wide = power[1] + 8, power[2] + power[4] + RIM[f.look.key] + 4.1, power[3] - 16
+	local x, y, wide = power[1] + 8, power[2] + power[4] + (f.look.rim or RIM[f.look.key]) + 4.1, power[3] - 16
 	f.thirdTexts = {}
 	for i, at in ipairs({ { "CENTER", wide / 2 }, { "LEFT", 3 }, { "RIGHT", wide - 3 } }) do
 		local text = Text(f, "TextStatusBarText", nil, at[1], x + at[2], y, { 1, 1, 1 })
@@ -1285,6 +1285,7 @@ local function Make(look)
 	return Theme
 end
 
+ns.MakeClassFrame = Make -- (a look that's no class's: its own rim on it, Dev/RaceCard.lua)
 ns.ThemesTwoWarrior, ns.ThemesTwoWarlock = Make(WARRIOR), Make(WARLOCK)
 ns.ThemesTwoDruid, ns.ThemesTwoPaladin = Make(DRUID), Make(PALADIN)
 ns.ThemesTwoMage, ns.ThemesTwoHunter = Make(MAGE), Make(HUNTER)

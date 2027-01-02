@@ -294,9 +294,22 @@ if P.sets then
 	end
 	local start = Now()
 	local function Undone(name, before) Studio.Undo() Same(name .. ": one Undo", Now(), before) end
-	Same("sets: three cards", #S.list, 3)
-	Check("sets: Basic is on", Class.Now() == "basic" and S.list[3].theme_:GetText() ~= "")
-	S.list[2]:Click()
+	-- (The dev copy has one more, Race after Class: Dev/RaceCard.lua, never the release.)
+	local race = S.list.race
+	Same("sets: its cards", table.concat(S.order, " "), race and "game class race basic" or "game class basic")
+	Same("sets: a card each", #S.list, #S.order)
+	if race then
+		local before = Now()
+		race:GetScript("OnEnter")(race)
+		race:GetScript("OnLeave")(race)
+		race:Click()
+		Check("Race: on, the page as it was", ns.ThemesTwoSaved().theme == "orc" and P.view == "home")
+		race:Click()
+		Check("Race: off again", ns.ThemesTwoSaved().theme == nil)
+		if Now() ~= before then Undone("Race", before) end
+	end
+	Check("sets: Basic is on", Class.Now() == "basic" and S.list.basic.theme_:GetText() ~= "")
+	S.list.class:Click()
 	Check("Class: its builder opens", P.view == "class" and S.stage:IsVisible() and S.strip:IsShown() and not S.cards:IsShown() and not P.strip:IsShown())
 	Check("Class: on, the game's look under it, Basic's theme kept", Class.On() and db.styleTheme == "game" and db.styleBasicTheme == "codex")
 	Is("Class: Unit Frames wears it", "Unit Frames", "theme")
@@ -410,12 +423,12 @@ if P.sets then
 	Check("mouse button 4 goes to the first view", ns.PageInnerBack() and P.view == "home" and S.cards:IsShown())
 	Check("and from there it's not ours", ns.PageInnerBack() == false)
 	-- (Looking a setting up never changes the set.)
-	S.list[1]:Click()
+	S.list.game:Click()
 	Check("The game's: on, no builder", Class.Now() == "game" and P.view == "home" and not Class.On())
 	local game = Now()
 	for _, f in ipairs({ P.stands:GetChildren() }) do if f.settingKey == "styleClassMoves" then f.openSection() end end
 	Check("found by search: the set stays", Now() == game and P.view == "home")
-	S.list[3]:Click()
+	S.list.basic:Click()
 	Check("Basic: its builder, its own theme again", P.view == "basic" and db.styleTheme == "codex" and P.strip:IsShown() and not S.strip:IsShown())
 	Is("Basic: yours still yours", "Tooltips", "own")
 	local basic = Now()

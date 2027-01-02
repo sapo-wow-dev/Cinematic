@@ -60,7 +60,7 @@ local function Tentacle(left, right, top, bottom, x, y)
 	return Piece(POWER .. "NZoth_Horizontal_Frame", 256, 64, left, right, top, bottom, x, y, 0.62)
 end
 
--- The themes, in the page's order. option: one of two tries of the same theme, not both to ship. whole: a frame of its
+-- The themes, in the page's order. option: one of two tries of the same theme, not both to ship. yours: it has art for your own frame alone. whole: a frame of its
 -- own in place of the game's (ThemesTwoHonor.lua, Style/Class/ClassFrames.lua), not a crest behind it: no pieces, no size and place to tune.
 local THEMES = {
 	{ key = "honor", name = "Honor", about = "The game's frame in steel and laurel for you, steel for the other frames, bars and panels", pieces = {}, whole = ns.ThemesTwoHonor },
@@ -77,6 +77,7 @@ local THEMES = {
 	{ key = "monk", name = "Monk", about = "Your own frame in bamboo and jade, a bear's paw over it", pieces = {}, whole = ns.ThemesTwoMonk },
 	{ key = "deathknight", name = "Death Knight", about = "Your own frame under a crowned skull, cold iron and frost", pieces = {}, whole = ns.ThemesTwoDeathKnight },
 	{ key = "demonhunter", name = "Demon Hunter", about = "Your own frame under a horned skull, fel glaives round it", pieces = {}, whole = ns.ThemesTwoDemonHunter },
+	{ key = "orc", name = "Orc (race)", about = "Your own frame between two tusks and two axes", pieces = {}, whole = ns.RACE_FRAMES and ns.RACE_FRAMES.orc, yours = true },
 	{ key = "adventurer", name = "Adventurer", about = "The elite golden dragon", pieces = {
 		Piece("Interface\\HUD\\UIUnitFrameBoss2x", 512, 512, 1, 198, 1, 162, -14, 2, 0.6, { front = true, flip = true }) } },
 	{ key = "glade", name = "Moonlit Glade", about = "Night Elf crest", pieces = Crest("Nightelfcrest", 128, -3, 0) },
@@ -154,6 +155,7 @@ function ns.ApplyThemesTwo(pick)
 	local key, parts = saved.theme, pick and pick.parts
 	if pick then key = pick.key end
 	local theme = key and BY_KEY[key]
+	if theme and theme.yours then parts = { player = not (ns.StyleOn and ns.StyleOn("ufStyle")) } end -- (never over a look of your own)
 	local yours = not parts or parts.player
 	local holder = _G.PlayerFrame and _G.PlayerFrame.PlayerFrameContainer
 	if not holder then return false, "no PlayerFrameContainer" end

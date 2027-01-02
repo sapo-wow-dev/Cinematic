@@ -341,6 +341,7 @@ Style\Class\ClassFrames.lua
 Style\Class\ClassKit.lua
 Style\Class\ClassSet.lua
 Style\Class\StyleBuilder.lua
+Dev\RaceCard.lua
 Style\TextPageKit.lua
 Style\CombatTextMenu.lua
 Style\SelfTextMenu.lua

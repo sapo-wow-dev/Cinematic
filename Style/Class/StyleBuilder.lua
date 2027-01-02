@@ -81,7 +81,7 @@ function S.Use(set)
 	else
 		ns.ApplyClassSet(true)
 	end
-	if set == "game" then return end
+	if set == "game" then return S.DrawCards() end
 	S.at = nil -- (its strip at the theme in use; Basic's the same)
 	if set == "basic" then X.ToPicked() end
 	P.Go(set)
@@ -231,19 +231,25 @@ function S.Piece(id, box)
 	return true
 end
 
--- The three cards ---------------------------------------------------------------------------------------------------------
+-- The cards -----------------------------------------------------------------------------------------------------------------
+-- (order, own: a file of the dev copy's adds a card of its own here before they're made, Dev/RaceCard.lua: its width, whether it's on, what draws it, what a click does.)
+S.order, S.own = { "game", "class", "basic" }, {}
 local cards
 local function MakeCard(i, set)
-	local wide = math.floor((WIDTH - 16) / 3)
+	local room, shared, left = WIDTH - 8 * (#S.order - 1), #S.order, (i - 1) * 8
+	for _, own in pairs(S.own) do room, shared = room - own.wide, shared - 1 end
+	local each = math.floor(room / shared)
+	for before = 1, i - 1 do left = left + (S.own[S.order[before]] and S.own[S.order[before]].wide or each) end
+	local wide = S.own[set] and S.own[set].wide or each
 	local card = CreateFrame("Button", nil, S.cards)
-	card:SetPoint("TOPLEFT", (i - 1) * (wide + 8), 0)
+	card:SetPoint("TOPLEFT", left, 0)
 	card:SetSize(wide, STRIP)
 	card.set = set
 	if set == "class" then
 		card.sample = Host(card, 0.5)
 		card.sample:ClearAllPoints()
 		card.sample:SetPoint("CENTER", card, "TOP", 0, -76)
-	else
+	elseif not S.own[set] then
 		card.sample = ns.MakeUnitFrameSample(card, "PLAYER")
 		card.sample:SetScript("OnShow", nil) -- (its own refresh would draw it in the theme in use)
 	end
@@ -256,6 +262,7 @@ local function MakeCard(i, set)
 	card.more = K.Text(card.over, K.WORD_FONT, set ~= "game" and ">" or "", "BOTTOM", 0, { 1, 0.82, 0 })
 	function card:Paint(hover)
 		local on = Set.Now() == self.set
+		for key, own in pairs(S.own) do if own.On() then on = key == self.set end end
 		ns.RoundBox(self, LOOK.RAISED, on and { 1, 0.82, 0 } or { 0.34, 0.34, 0.36 }, 10)
 		local gold = on or hover
 		self.name:SetTextColor(1, gold and 0.82 or 1, gold and 0 or 1)
@@ -277,22 +284,26 @@ local function MakeCard(i, set)
 	end
 	card:SetScript("OnEnter", function(self) self:Paint(true) end)
 	card:SetScript("OnLeave", function(self) self:Paint() end)
-	card:SetScript("OnClick", function(self) S.Use(self.set) end)
+	card:SetScript("OnClick", function(self) (S.own[self.set] and S.own[self.set].Use or S.Use)(self.set) end)
 	return card
 end
 function S.DrawCards()
 	if not cards then
 		cards = {}
-		for i, set in ipairs({ "game", "class", "basic" }) do cards[i] = MakeCard(i, set) end
+		for i, set in ipairs(S.order) do
+			cards[i] = MakeCard(i, set)
+			cards[set] = cards[i]
+		end
 		S.list = cards
 	end
 	local basic = BasicTheme()
-	cards[1]:Say(L["The game's"])
-	cards[2]:Say(L["Class"], Set.NameOf(Set.Get("styleClassTheme")))
-	cards[3]:Say(L["Basic"], basic.name)
+	cards.game:Say(L["The game's"])
+	cards.class:Say(L["Class"], Set.NameOf(Set.Get("styleClassTheme")))
+	cards.basic:Say(L["Basic"], basic.name)
 	for _, card in ipairs(cards) do
 		local key = card.set == "class" and Class() or card.set == "basic" and basic.key or "game"
-		if card.drawn ~= key then
+		if S.own[card.set] then S.own[card.set].Draw(card)
+		elseif card.drawn ~= key then
 			card.drawn = key
 			if card.set == "class" then
 				Fill(ns.ClassSample(card.sample, "own", key), YOU, true)
@@ -786,7 +797,7 @@ end
 function S.Stands(Stand)
 	local function Open()
 		P.Go(Set.Now() == "class" and "class" or "home")
-		return P.view == "class" and P.pages.class or cards and cards[2]
+		return P.view == "class" and P.pages.class or cards and cards.class
 	end
 	for _, part in ipairs(Set.PARTS) do Stand(L["Class"] .. " > " .. L[part.name], part.key, Open) end
 	Stand(L["Class"] .. " > " .. L["Theme"], "styleClassTheme", Open)

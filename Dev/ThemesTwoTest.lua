@@ -2186,6 +2186,54 @@ local function LiveFight(r)
 	r:Shot("Class off after the fight")
 end
 
+local function NoOrc(r) -- (why the Orc's steps can't run: said, and the step left)
+	local why = not ns.RACE_FRAMES and "the game wasn't restarted, Dev/RaceCard.lua isn't loaded"
+		or ns.AddonUp("EllesmereUIUnitFrames") and "EllesmereUI's unit frames are on, the game's are gone"
+	if why then r:Skip("setup not met: " .. why) return true end
+	-- (Waited for, never skipped: q5ed0 came up in a dungeon fight and checked nothing.)
+	if not Steps.Need(r, "outOfFight") then r:Skip("still in a fight") return true end
+end
+-- The Style page's Race card, clicked: the Orc on your own frame and nothing else, off by a second click, off too as Class is picked.
+local function RaceCard(r)
+	if NoOrc(r) then return end
+	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
+	local P, Set, Targets, Panel = ns.stylePage, ns.ClassSet, ns.ThemesTwoTargets, _G.SettingsPanel
+	r:Keep("snapshot", ns.StyleSnapshot())
+	r:Keep("kept", { was = CinematicDB.devThemesTwo and _G.CopyTable(CinematicDB.devThemesTwo) or false })
+	for key, value in pairs(Set.DEFAULTS) do r:Set(key, value) end
+	CinematicDB.devThemesTwo = {}
+	ns.ApplyStyleTheme("game", true)
+	ns.ApplyClassSet(true)
+	pcall(ns.OpenOptions, "Style General")
+	r:Sleep(1)
+	if not (P.root and P.root:IsVisible()) then return r:Fail("the Style page didn't open") end
+	P.Go("home")
+	local cards, frame = P.sets.list, _G.PlayerFrame
+	local function Worn()
+		local mine, on = ns.CLASS_FRAMES.orc.State()
+		return on and mine ~= nil and mine:IsVisible()
+	end
+	r:Shot("the four cards, the game's on", { behind = Panel })
+	local began = debugprofilestop()
+	cards.race:Click()
+	r:Log(("Race clicked: put on in %.1f ms"):format(debugprofilestop() - began))
+	r:Sleep(0.7)
+	local _, aiming = Targets.State("target")
+	r:Verdict(Worn() and not aiming and ns.ThemesTwoKit.State() == nil, "a click: the Orc on your frame, the target, map and bars the game's")
+	r:Shot("Race picked, its card lit", { behind = Panel })
+	cards.race:Click()
+	r:Sleep(0.5)
+	r:Verdict(not Worn(), "a second click: off")
+	r:Shot("off again", { behind = { Panel, frame } })
+	cards.race:Click()
+	r:Sleep(0.3)
+	cards.class:Click()
+	r:Sleep(0.7)
+	local _, class = ns.CLASS_FRAMES[Set.Yours()].State()
+	r:Verdict(not Worn() and class and Set.On(), "Class picked over it: your class's frame, the Orc gone")
+	r:Shot("Class picked over Race", { behind = Panel })
+end
+
 local function Sets(r)
 	if InCombatLockdown() then return r:Skip("in a fight: run it out of one") end
 	local P, Set, Targets, Kit, Panel = ns.stylePage, ns.ClassSet, ns.ThemesTwoTargets, ns.ThemesTwoKit, _G.SettingsPanel
@@ -2206,7 +2254,7 @@ local function Sets(r)
 	r:Shot("the three cards", { behind = Panel })
 	local S, cards = P.sets, P.sets.list
 	local began = debugprofilestop()
-	cards[2]:Click()
+	cards.class:Click()
 	r:Log(("Class clicked: its builder made and the look put on in %.1f ms"):format(debugprofilestop() - began))
 	r:Sleep(1)
 	r:Verdict(P.view == "class" and Set.On(), "Class: on, its builder open")
@@ -2279,12 +2327,12 @@ local function Sets(r)
 	r:Sleep(0.5)
 	r:Verdict(P.view == "home", "opened again: the first view")
 	r:Shot("the cards, Class on", { behind = Panel })
-	cards[3]:Click()
+	cards.basic:Click()
 	r:Sleep(1)
 	r:Verdict(P.view == "basic" and not Set.On() and ns.db.styleTheme == "codex" and not select(2, whole.State()), "Basic: its own theme again, the class's off")
 	r:Shot("the Basic builder", { behind = Panel })
 	r:Verdict(ns.SettingsPageBack() and P.view == "home", "mouse button 4's way back: the first view")
-	cards[1]:Click()
+	cards.game:Click()
 	r:Sleep(0.5)
 	r:Verdict(Set.Now() == "game" and P.view == "home" and Targets.State("target") == nil and Kit.State() == nil, "The game's: nothing of ours left on")
 	ns.TestKit.CloseSettings()
@@ -2311,7 +2359,7 @@ local function ThemeLook(r, key, title, own, close)
 	r:Sleep(1)
 	if not (P.root and P.root:IsVisible()) then return r:Fail("the Style page didn't open") end
 	P.Go("home")
-	P.sets.list[2]:Click()
+	P.sets.list.class:Click()
 	r:Sleep(1)
 	local row = P.pages.class.quality
 	local over = r:Overlaps(row.pick, P.root, { row.name }) or {}
@@ -2919,6 +2967,12 @@ ns.TestKit.Define({
 		{ key = "warriorlook", proven = "q03f1 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Warrior in HD, SD and Auto", run = function(r) return ThemeLook(r, "warrior", "Warrior", ns.ThemesTwoWarrior, true) end },
 		{ key = "roguelook", proven = "qb8b4 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons, round and square map", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Rogue in HD, SD and Auto", run = function(r) return ThemeLook(r, "rogue", "Rogue", ns.ThemesTwoRogue, true) end },
 		{ key = "priestlook", proven = "q0596 (2026-12-29, 1920x1200): the whole set in HD and SD, by its buttons, round and square map", gameOnly = "needs the game's own frames and its settings window", title = "Theme Look: the Priest in HD, SD and Auto", run = function(r) return ThemeLook(r, "priest", "Priest", ns.ThemesTwoPriest, true) end },
+		{ key = "orc", title = "Orc on your player frame", run = function(r)
+			if NoOrc(r) then return end
+			OnYou(r, "orc", ns.RACE_FRAMES.orc)
+			AtTheTop(r, ns.RACE_FRAMES.orc)
+		end },
+		{ key = "orccard", gameOnly = "needs the game's own frames and its settings window", title = "the Race card: on, off, Class over it", run = RaceCard },
 		{ key = "warrior", title = "Warrior on your player frame", proven = "qb5f2 (2026-12-28): as the picture, texts readable, even fades, low bars, None", run = function(r)
 			OnYou(r, "warrior", ns.ThemesTwoWarrior)
 			AtTheTop(r, ns.ThemesTwoWarrior)
