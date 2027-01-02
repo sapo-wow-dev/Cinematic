@@ -81,6 +81,15 @@ local function DistanceSlot(type)
 		if ns.RangeRowListed(slot) and Look(slot) == "yards" then return slot end
 	end
 end
+-- Every Distance row of it: a player from before the group can have several, all in the one text. Its Show, Show in and least
+-- time are given to them all (only the first had them: the rest kept showing, with no control to reach them).
+local function DistanceRows(type)
+	local list = {}
+	for _, slot in ipairs(ns.RANGE_MARK_KEYS[type] and ns.RANGE_SLOTS_OF[type] or {}) do
+		if ns.RangeRowListed(slot) and Look(slot) == "yards" then list[#list + 1] = slot end
+	end
+	return list
+end
 local function LookRows(type)
 	local list = Rows(type)
 	if ns.RANGE_MARK_KEYS[type] then
@@ -241,7 +250,7 @@ function ns.CreateRangePage(kit)
 		-- (The rows its controls are about: the looks', or the distance's.)
 		local function Here(where)
 			if group ~= "Distance" then return LookRows(where) end
-			return { DistanceSlot(where) }
+			return DistanceRows(where)
 		end
 		local function Touched()
 			P.Touched()
@@ -532,7 +541,7 @@ function ns.CreateRangePage(kit)
 			groups:ClearAllPoints()
 			groups:SetPoint("LEFT", head, "LEFT", 42 + math.ceil(headName:GetStringWidth()) + 14, 0)
 			canvas.scroll:SetVerticalScroll(0)
-			picks = Home() and {} or which and { which } or Here(where)
+			picks = Home() and {} or which and group == "Looks" and { which } or Here(where)
 			Settle()
 		end
 		head.edges = { top = head, bottom = head, left = head, right = head }
@@ -1349,7 +1358,7 @@ function ns.CreateRangePage(kit)
 
 		-- Distance, the place's other group; its More goes on with Spell's and Position's lines that are its own too. ------------
 		distance = Group.MakePage({ P = P, kit = kit, content = content, at = AT, when = WHEN, colors = COLORS, same = Same, saved = Saved,
-			view = function() return view end, open = InDistance, deep = function() return deep end, slot = DistanceSlot,
+			view = function() return view end, open = InDistance, deep = function() return deep end, slot = DistanceSlot, slots = DistanceRows,
 			distance = function() return stage and stage.Distance() or 0 end, setDeep = SetDeep, settle = Settle, touched = Touched,
 			tip = Tip, button = TextButton, drop = Drop, dots = Dots, colorOf = ColorOf, setColor = SetColor, colorBy = ColorBy,
 			newRow = function(type)

@@ -418,7 +418,7 @@ function D.MakePage(o)
 		local slot = Slot() or o.newRow(view)
 		if not slot then return end
 		db[offKeys[view]], db[ns.RANGE_OFF_KEY[view]] = false, false
-		db["rangePlaceWhen" .. slot] = value
+		for _, each in ipairs(o.slots(view)) do db["rangePlaceWhen" .. each] = value end
 	end
 	local function Plain() local when = When() return when == "off" or PLAIN[when] or false end
 	local show = rest:Line(L["Show"], { when = Plain, picks = { get = When, set = SetWhen,
