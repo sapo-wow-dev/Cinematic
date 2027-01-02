@@ -20605,7 +20605,7 @@ local function GetTopLevelFrameUnderCursor(accept)
 			if issecretvalue and (issecretvalue(width) or issecretvalue(height)) then
 				if not ns.pickSecretSkipLogged then
 					ns.pickSecretSkipLogged = true
-					ns.Log("safety", "Frame picker: a frame with a secret size was skipped (once a session)")
+					ns.Log("safety", "Frame picker: a frame with a secret size was skipped (once a session)", true)
 				end
 			else
 				local area = (width or 0) * (height or 0)

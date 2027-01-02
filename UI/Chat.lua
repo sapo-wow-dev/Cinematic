@@ -1604,7 +1604,7 @@ do
 				if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then
 					if not skipLogged and type(text) == "string" then
 						skipLogged = true
-						ns.Log("safety", "Tooltip hint removal: a secret tooltip line was left as it is (once a session)")
+						ns.Log("safety", "Tooltip hint removal: a secret tooltip line was left as it is (once a session)", true)
 					end
 					return
 				end

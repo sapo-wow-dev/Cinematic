@@ -77,12 +77,13 @@ local function Stamp()
 	return date("%H:%M:%S", math.floor(now)) .. (".%02d"):format(math.floor(now % 1 * 100))
 end
 
-function ns.Log(category, text)
+-- quiet: a designed note, not trouble: in the log as ever, never in the dev copy's error box.
+function ns.Log(category, text, quiet)
 	-- (What's printed to chat is caught at print, below; this adds what only goes in the log.)
 	if captured and category ~= "chat" and category ~= "cmd" then
 		captured[#captured + 1] = Plain(text)
 	end
-	if ns.DevTap and (category == "warning" or category == "safety") then pcall(ns.DevTap, category, Plain(text)) end
+	if ns.DevTap and not quiet and (category == "warning" or category == "safety") then pcall(ns.DevTap, category, Plain(text)) end
 	local line = ("%s %s: %s"):format(Stamp(), category, Plain(text))
 	pcall(LiveLine, category, line) -- (a chat window's trouble never stops the log)
 	local log = ns.db and ns.db.log
@@ -663,7 +664,7 @@ local secretSkips = {}
 function ns.NoteSecretSkip(place)
 	if secretSkips[place] then return end
 	secretSkips[place] = true
-	ns.Log("safety", place .. ": a secret value was skipped (said once a session)")
+	ns.Log("safety", place .. ": a secret value was skipped (said once a session)", true)
 end
 
 -- State held by a game event that may never come (a cast's end, a key let go)
