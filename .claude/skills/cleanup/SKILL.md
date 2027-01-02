@@ -33,7 +33,9 @@ uncommitted files of others the checks ran with.
 4. **The bug list** (`Tools/bugs.md`, through `Tools/bugs.py` only):
    - each listed bug the release's commits fixed:
      `python -I Tools/bugs.py fixed <id> <commit>`. After a release with no
-     checkup, also `fixes <prev tag>`, as in the checkup skill's step 8;
+     checkup, also `fixes <prev tag>`, as in the checkup skill's step 8.
+     One never marked fixed before is refused until its two questions are
+     answered (`.claude/skills/bug/two-questions.md`): do the search;
    - `python -I Tools/bugs.py ship vX.Y.Z`: bugs fixed in the tag go to "Fix
      shipped" (a player reported it) or Closed. Read the rows it says stay: a
      fix in the release under another hash gets its own, then `ship` again;

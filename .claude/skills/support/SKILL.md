@@ -276,10 +276,14 @@ Short, in chat:
 
 ## Phase 2: on the user's OK
 
-- A fix: make it here (luacheck, the offline checks, the whats-new skill
-  before any commit), then `python -I Tools/bugs.py fixed <id> <commit>` (or
-  `uncommitted`) and update the reply to "fixed in the next update
-  (vX.Y.Z)".
+- A fix: first read `.claude/skills/bug/two-questions.md` and search where
+  else the same mistake is, as more places can mean another fix. Make it
+  here with what stops it coming back (luacheck, the offline checks, the
+  whats-new skill before any commit), then `python -I Tools/bugs.py fixed
+  <id> <commit>` (or `uncommitted`) with its `--searched`, `--where` and
+  `--guard`: refused without them. Update the reply to "fixed in the next
+  update (vX.Y.Z)". Tell the user **Where else** and **Never again**; the
+  player's reply gets neither.
 - Other addon support: /addon-support.
 - Never post the reply, never close a GitHub issue, never write
   "Fixes #N" in a commit: the user replies to the player first.

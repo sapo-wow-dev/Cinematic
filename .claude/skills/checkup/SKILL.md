@@ -180,7 +180,9 @@ later: change its line to `fixed <hash>`.
   in `checkups.md`;
 - each listed bug fixed since: `fixed <id> <commit>`, or `uncommitted` when
   its fix is in the release plan (name the id in that planned commit, so
-  the release can give its hash);
+  the release can give its hash). Refused until its two questions are
+  answered (`.claude/skills/bug/two-questions.md`): really search, don't
+  fill them in to get past it;
 - `fixes <start>`: the player commits no row names. Read the ones whose
   subject says something was wrong ("no longer", "instead of"): a bug that
   was in a released version gets a row and `fixed`. Features, and bugs that

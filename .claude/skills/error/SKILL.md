@@ -61,7 +61,11 @@ The user hit an error in game. The aim is never "make this line go away": it's t
    - a test (an offline Tools/offline/*.lua test with the error's stack where possible, else a /cine debug test);
    - the engine rule (Tools/engine/rules) when a test showed game behavior;
    - for a secret-value error: search for every other read of that same call, fix those too, and add the shape to
-     `Tools/offline/secretlint.py` when it didn't catch this one.
+     `Tools/offline/secretlint.py` when it didn't catch this one;
+   - **the two questions, for every error**: read `.claude/skills/bug/two-questions.md` and answer both, where else the
+     same mistake is (start from `why.pattern`) and what stops it coming back (the `check` or test above, seen failing
+     on the old code). Do question 1 before writing the fix: more places can mean another fix. A row in the bug list
+     (players could hit it: `python -I Tools/bugs.py list --all`, else `add`) gets them with `bugs.py fixed`.
    Then `python -I Tools/errors/errors.py selftest`, luacheck and `~/bin/luacompile.py` on the changed files.
 
 6. Any other words after /error are what the user was doing when it happened: use them to narrow it down. An error
@@ -69,5 +73,5 @@ The user hit an error in game. The aim is never "make this line go away": it's t
    state lines (combat, zone, addons) around the error. A test-kit test's own Lua error is its
    `verdict FAIL Lua error in the test` line, with the stack.
 
-Don't commit. Report: the entry (known or new) and its root in a line or two, the fix, the don't and its check, and
-how it's tested.
+Don't commit. Report: the entry (known or new) and its root in a line or two, the fix, **Where else** and
+**Never again** (two-questions.md, "Tell the user"), and how it's tested.

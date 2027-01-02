@@ -8,7 +8,7 @@ Order: 1 crash, freeze, lost settings · 2 errors, blocked actions · 3 UI stuck
 Players = how many reported it, as far as we know. No player names: this file is public with the repo.
 State = open, or fixed with its commit ("uncommitted" while it has none) until a release has it.
 
-Kept by /checkup, /release and /support through `python -I Tools/bugs.py` (its first lines list the commands), not by hand.
+Kept by /bug, /checkup, /release and /support through `python -I Tools/bugs.py` (its first lines list the commands), not by hand.
 
 ## Open
 
@@ -387,6 +387,14 @@ Newest first: confirmed gone, shipped with no player waiting, or not a bug.
 | B21 | Logging out in the middle of a Shoulder Cam calibration left chat bubbles, Keep Character Centered and the motion sickness option as the run had them | both | Fixed in v2.1.56 (23dad23f), no player reported it | 2026-12-13 |
 | B3 | Gamepad UI on: Hide object icons hid nothing, and the player's own soft targeting settings were lost | Forever | Fixed in v2.1.56 (f32fd53e), no player reported it | 2026-12-13 |
 | B20 | Logging out with CineMode on left its nameplate settings in the game, so they stayed on after removing Cinematic | both | Fixed in v2.1.56 (4ff0d999), no player reported it | 2026-12-13 |
+
+## Where else, never again
+
+Each bug fixed since 2027-01-02: what was searched for the same mistake, where else it was, and what stops it
+coming back. `bugs.py fixed` refuses a fix without them (.claude/skills/bug/two-questions.md).
+
+| # | Searched | Where else | Never again |
+|---|---|---|---|
 
 ## Where bugs have clustered
 

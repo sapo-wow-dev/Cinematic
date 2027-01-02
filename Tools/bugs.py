@@ -1,5 +1,5 @@
-"""The bug list, Tools/bugs.md: one row per bug players could hit. /checkup,
-/release and /support change it through this script, never by hand. From the
+"""The bug list, Tools/bugs.md: one row per bug players could hit. /bug,
+/checkup, /release and /support change it through this script, never by hand. From the
 repo root:
 
     python -I Tools/bugs.py list [--p 1,2] [--all]
@@ -8,7 +8,7 @@ repo root:
     python -I Tools/bugs.py add --suspected --bug "..." [--new]
     python -I Tools/bugs.py seen B4 --when "2026-12-12, v2.1.54"
     python -I Tools/bugs.py set B4 [--p 1] [--bug ...] [--client ...] [--players ...] [--know ...] [--next ...]
-    python -I Tools/bugs.py fixed B4 <commit> | uncommitted
+    python -I Tools/bugs.py fixed B4 <commit>|uncommitted --searched "..." --where "..." --guard "test: Tools/..."
     python -I Tools/bugs.py ship v2.1.56
     python -I Tools/bugs.py close B4 --why "the player says it's gone"
     python -I Tools/bugs.py open B4 --p 2 [--know ...] [--next ...]
@@ -24,13 +24,24 @@ add    a new row. Refused when a row anywhere in the list looks like the same
 seen   one more player has it: their date and version join the row, the count
        goes up. Only on an open bug: a report of a fixed one is either an
        older version (nothing to do) or the fix didn't hold (open).
-fixed  the fix is made: its commit, or "uncommitted" while it has none.
+fixed  the fix is made: its commit, or "uncommitted" while it has none. Refused
+       until the bug's two questions are answered (the user, 2027-01-02;
+       how: .claude/skills/bug/two-questions.md):
+         --searched  the mistake looked for, and where
+         --where     where else it is: each place broken, safe (why) or not
+                     checked (why); "nowhere else" when there is none
+         --guard     what stops it coming back, "<kind>: <what>". Kinds, best
+                     first: code, check, test (each names its file), then
+                     note, none (each says "because ...")
+       Kept in the list, so giving the commit later needs none of them again.
 ship   run after the release's tag: each bug whose fix commit is in that tag
        leaves Open, to "Fix shipped" when a player reported it, else to
        Closed. One still "uncommitted", or with a commit not in the tag,
        stays and is named.
-close  confirmed gone, not a bug, or a suspicion that came to nothing.
-open   back to Open, from any other part: a suspicion proved, a fix that didn't hold.
+close  confirmed gone, not a bug, or a suspicion that came to nothing. Not a
+       way around fixed: "Fixed ..." as the why of an open bug is refused.
+open   back to Open, from any other part: a suspicion proved, a fix that didn't
+       hold (its answers go too: what was meant to stop it didn't).
 fixes  the commits REF..REF2 (default HEAD) that aren't "Dev:" and aren't in
        the list: read them for bugs fixed without a row.
 check  the list is well formed and its commits are in the history. Exit 1 on a FAIL.
@@ -54,7 +65,15 @@ PARTS = {
     "shipped": ("## Fix shipped", ("#", "Bug", "Client", "Reported", "Fixed in")),
     "suspected": ("## Suspected", None),
     "closed": ("## Closed", ("#", "Bug", "Client", "Why", "Date")),
+    "answers": ("## Where else, never again", ("#", "Searched", "Where else", "Never again")),
 }
+# The parts that hold bugs (the answers' rows are about bugs in these).
+BUG_PARTS = ("open", "shipped", "suspected", "closed")
+# A fixed bug's answers: column -> the option that gives it.
+ANSWERS = {"Searched": "--searched", "Where else": "--where", "Never again": "--guard"}
+RE_GUARD = re.compile(r"^(code|check|test|note|none): (.+)$")
+RE_PATH = re.compile(r"[\w.\-/\\]+\.(?:lua|py|toc|xml|sh|txt)\b|Tools/hooks/[\w-]+")
+RE_FILLER = re.compile(r"^(not checked|not known|to do|no idea|see above|n/?a)\W*$", re.I)
 RE_ID = re.compile(r"^B\d+$")
 RE_BULLET = re.compile(r"^- (B\d+): (.*)$")
 RE_STATE = re.compile(r"^(open|fixed uncommitted|fixed [0-9a-f]{7,40})$")
@@ -91,6 +110,30 @@ class Git:
         if code != 0:
             raise Refused("no such range: %s..%s" % (start, end))
         return [l.split(" ", 1) for l in out.splitlines()]
+
+    def file(self, path):
+        return os.path.isfile(os.path.join(ROOT, path))
+
+
+def answer_problem(column, text, vcs):
+    """What's wrong with one answer of a fixed bug, or None."""
+    if RE_FILLER.match(text):
+        return "says nothing"
+    if column == "Searched":
+        return None if len(text.split()) >= 3 else "say what was looked for and where"
+    if column == "Where else":
+        return None if len(text.split()) >= 2 else 'name the places, or "nowhere else"'
+    m = RE_GUARD.match(text)
+    if not m:
+        return 'starts with its kind: "code: ", "check: ", "test: ", "note: " or "none: "'
+    kind, what = m.groups()
+    if kind in ("note", "none"):
+        return None if re.search(r"\bbecause \w+ \w+", what) else '%s says why nothing better: "because ..."' % kind
+    paths = RE_PATH.findall(what)
+    if not paths:
+        return "%s names its file" % kind
+    gone = [p for p in paths if not vcs.file(p)]
+    return "no such file (from the repo root): %s" % ", ".join(gone) if gone else None
 
 
 def cells(line):
@@ -170,12 +213,19 @@ class Bugs:
                                else "- %s: %s" % (r["#"], clean(r["Bug"])) for r in self.rows[part]]
         return "\n".join(out)
 
+    def bugs(self):
+        """Every bug, with its part."""
+        return [(part, r) for part in BUG_PARTS for r in self.rows[part]]
+
     def find(self, ident):
-        for part, rows in self.rows.items():
-            for r in rows:
-                if r["#"] == ident.upper():
-                    return part, r
+        for part, r in self.bugs():
+            if r["#"] == ident.upper():
+                return part, r
         raise Refused("no bug %s in the list" % ident)
+
+    def answers(self, ident):
+        """A fixed bug's two questions, answered, or None."""
+        return next((r for r in self.rows["answers"] if r["#"] == ident), None)
 
     def open_row(self, ident):
         part, r = self.find(ident)
@@ -185,7 +235,7 @@ class Bugs:
         return r
 
     def next_id(self):
-        return "B%d" % (1 + max([int(r["#"][1:]) for rows in self.rows.values() for r in rows
+        return "B%d" % (1 + max([int(r["#"][1:]) for _, r in self.bugs()
                                  if RE_ID.match(r["#"])] or [0]))
 
     def put_open(self, row):
@@ -201,7 +251,7 @@ class Bugs:
         if not clean(bug):
             raise Refused("--bug is empty")
         if not new:
-            like = [(part, r) for part, rows in self.rows.items() for r in rows if same_bug(bug, r["Bug"])]
+            like = [(part, r) for part, r in self.bugs() if same_bug(bug, r["Bug"])]
             if like:
                 raise Refused("looks like one already in the list (--new if it's another):\n" + "\n".join(
                     "  %s (%s) %s" % (r["#"], PARTS[part][0][3:], r["Bug"]) for part, r in like))
@@ -239,13 +289,31 @@ class Bugs:
             self.put_open(r)
         return "%s: %s set" % (r["#"], ", ".join(fields))
 
-    def fixed(self, ident, commit):
+    def fixed(self, ident, commit, searched=None, where=None, guard=None):
         r = self.open_row(ident)
         if commit != "uncommitted":
             short = self.vcs.commit(commit)
             if not short:
                 raise Refused("no such commit: %s" % commit)
             commit = short
+        kept = self.answers(r["#"])
+        now, wrong = dict(kept or {"#": r["#"]}), []
+        for (column, option), given in zip(ANSWERS.items(), (searched, where, guard)):
+            if given is not None:
+                now[column] = clean(given)
+                problem = answer_problem(column, now[column], self.vcs)
+            else:
+                problem = None if now.get(column) else "missing"
+            if problem:
+                wrong.append("  %s (%s): %s" % (option, column, problem))
+        if wrong:
+            raise Refused("%s isn't fixed until its two questions are answered: where else is this an issue, and what "
+                          "stops it coming back? (how: .claude/skills/bug/two-questions.md)\n%s"
+                          % (r["#"], "\n".join(wrong)))
+        if kept:
+            kept.update(now)
+        else:
+            self.rows["answers"].insert(0, now)
         r["State"] = "fixed " + commit
         return "%s: fixed %s" % (r["#"], commit)
 
@@ -285,6 +353,9 @@ class Bugs:
             raise Refused("%s is closed already" % r["#"])
         if not clean(why):
             raise Refused("--why is empty")
+        if part != "shipped" and re.match(r"\W*fixed\b", why, re.I) and not self.answers(r["#"]):
+            raise Refused("%s: a bug we fixed goes through bugs.py fixed (open it first if it's only suspected), then "
+                          "ship. Not our fix? Start --why with whose it was" % r["#"])
         self.rows[part].remove(r)
         if r.get("Fixed in"):
             why = "%s. Fixed in %s" % (why.rstrip("."), r["Fixed in"])
@@ -299,6 +370,10 @@ class Bugs:
         was = {"shipped": "Came back: the fix in %s didn't hold" % r.get("Fixed in"),
                "closed": "Was closed: %s" % r.get("Why"), "suspected": ""}[part]
         players = r.get("Reported", "0")
+        kept = self.answers(r["#"])
+        if kept:  # (The next fix answers again: this guard let it back.)
+            self.rows["answers"].remove(kept)
+            was += ". Its guard didn't stop it: %s" % kept["Never again"]
         self.rows[part].remove(r)
         self.put_open({"#": r["#"], "P": p, "State": "open", "Bug": r["Bug"], "Client": r.get("Client", "?"),
                        "Players": players if re.match(r"^\d", players) and not re.match(r"^\d{4}-", players)
@@ -319,7 +394,9 @@ class Bugs:
                 continue
             out.append("%-4s P%s  %-16s %s [%s, players: %s]%s" % (
                 r["#"], r["P"], r["State"], r["Bug"], r["Client"], r["Players"],
-                "" if r["Next"] == "-" else "\n        next: " + r["Next"]))
+                ("" if r["Next"] == "-" else "\n        next: " + r["Next"])
+                + ("\n        fixed before the two questions were asked: where else, never again"
+                   if r["State"] != "open" and not self.answers(r["#"]) else "")))
         waiting = sum(1 for r in self.rows["open"] if r["State"] != "open" and (not only or r["P"] in only))
         out.append("%d open, %d of them fixed and waiting for a release" % (len(out), waiting))
         if everything:
@@ -331,13 +408,19 @@ class Bugs:
     def check(self):
         fails = list(self.problems)
         seen = set()
-        for part, rows in self.rows.items():
-            for r in rows:
-                if not RE_ID.match(r["#"]):
-                    fails.append('%s: "%s" isn\'t a number like B12' % (PARTS[part][0], r["#"]))
-                elif r["#"] in seen:
-                    fails.append("%s is in the list twice" % r["#"])
-                seen.add(r["#"])
+        for part, r in self.bugs():
+            if not RE_ID.match(r["#"]):
+                fails.append('%s: "%s" isn\'t a number like B12' % (PARTS[part][0], r["#"]))
+            elif r["#"] in seen:
+                fails.append("%s is in the list twice" % r["#"])
+            seen.add(r["#"])
+        answered = set()
+        for r in self.rows["answers"]:
+            if r["#"] not in seen or r["#"] in answered:
+                fails.append("%s: answers for %s" % (r["#"], "no bug in the list" if r["#"] not in seen else
+                                                     "it twice"))
+            answered.add(r["#"])
+            fails += ["%s: no answer under %s" % (r["#"], c) for c in ANSWERS if r[c] in ("", "-")]
         for r in self.rows["open"]:
             if r["P"] not in PRIORITIES:
                 fails.append('%s: priority "%s"' % (r["#"], r["P"]))
@@ -422,6 +505,12 @@ Read from the code.
 | # | Bug | Client | Why | Date |
 |---|---|---|---|---|
 
+## Where else, never again
+
+| # | Searched | Where else | Never again |
+|---|---|---|---|
+| B5 | letterbox heights, both clients | nowhere else | test: Tools/offline/a.lua |
+
 ## Where bugs have clustered
 
 | Area | All |
@@ -438,6 +527,9 @@ class FakeGit:
 
     def inside(self, commit, ref):
         return self.commits[commit] <= self.commits[ref]
+
+    def file(self, path):
+        return path in ("Tools/offline/a.lua", "Core.lua", "Tools/hooks/pre-commit")
 
     def log(self, start, end):
         return [["aaaaaaa1", "Quests: glow"], ["ddddddd4", "Dev: a test"], ["eeeeeee5", "Chat: no longer jumps"]]
@@ -504,9 +596,45 @@ def selftest():
     b.set("B4", P="1")
     check("set: a new priority moves the row", ids(b, "open") == ["B1", "B4", "B2", "B3", "B5"])
     check("set: nothing given, refused", refused(b.set, "B4", P=None) is not None)
-    check("fixed: an unknown commit is refused", refused(b.fixed, "B1", "nope") is not None)
-    b.fixed("B1", "uncommitted")
-    check("fixed: uncommitted", b.find("B1")[1]["State"] == "fixed uncommitted" and b.check() == [])
+    good = {"searched": "every page's first open", "where": "nowhere else", "guard": "test: Tools/offline/a.lua, 1 | 2"}
+    check("fixed: an unknown commit is refused", "commit" in (refused(b.fixed, "B1", "nope", **good) or ""))
+    said = refused(b.fixed, "B1", "uncommitted") or ""
+    check("fixed: no answers, refused, each named", all(o in said for o in ANSWERS.values())
+          and b.find("B1")[1]["State"] == "open" and b.answers("B1") is None)
+    for name, option, bad in (
+            ("an empty search", "searched", " "), ("a search that says nothing", "searched", "n/a"),
+            ("a place not looked at", "where", "not checked"), ("a guard of no kind", "guard", "be careful next time"),
+            ("a test with no file", "guard", "test: an offline one"),
+            ("a test that isn't there", "guard", "test: Tools/offline/gone.lua"),
+            ("one file of two that isn't there", "guard", "code: Core.lua, Gone.lua"),
+            ("a note with no reason", "guard", "note: in the engine rules"), ("none with no reason", "guard", "none: no")):
+        said = refused(fresh().fixed, "B1", "uncommitted", **dict(good, **{option: bad})) or ""
+        check("fixed: %s is refused, only that one named" % name, said.count("\n") == 1 and "--" + option in said)
+    for guard in ("code: Core.lua:12 takes no nil", "check: Tools/hooks/pre-commit runs it",
+                  "none: because the game gives no sign of it"):
+        check('fixed: "%s" will do' % guard,
+              refused(fresh().fixed, "B1", "uncommitted", **dict(good, guard=guard)) is None)
+    b.fixed("B1", "uncommitted", **good)
+    check("fixed: uncommitted, its answers kept", b.find("B1")[1]["State"] == "fixed uncommitted" and b.check() == []
+          and fresh(b.text()).answers("B1")["Never again"] == good["guard"])
+    b = fresh(b.text())
+    b.fixed("B1", "aaaaaaa1")
+    check("fixed: the commit later needs no answers again", b.find("B1")[1]["State"] == "fixed aaaaaaa1"
+          and len(b.rows["answers"]) == 2)
+    b.fixed("B1", "aaaaaaa1", where="Minimap page: broken, fixed too")
+    check("fixed: one answer can be changed alone", b.answers("B1")["Where else"].startswith("Minimap")
+          and b.answers("B1")["Searched"] == good["searched"] and len(b.rows["answers"]) == 2)
+    b.ship("v1.0.1", "2026-12-12")
+    check("ship: the answers stay", b.find("B1")[0] == "closed" and b.answers("B1") and fresh(b.text()).check() == [])
+    b.reopen("B1", "1")
+    check("open: came back, its answers go and the guard that let it is said", b.answers("B1") is None
+          and "a.lua" in b.find("B1")[1]["What we know"] and refused(b.fixed, "B1", "uncommitted") is not None)
+    check("close: an open or suspected bug we fixed goes through fixed",
+          refused(fresh().close, "B1", "Fixed in aaaaaaa1", "x") is not None
+          and refused(fresh().close, "B7", "fixed", "x") is not None
+          and refused(fresh().close, "B1", "the game's patch fixed it", "x") is None)
+    check("list: a fix from before the questions says so", fresh().listing().count("two questions") == 3)
+    check("fixed rows from before the questions pass the check and ship", fresh().check() == [])
 
     b = fresh()
     said = b.ship("v1.0.1", "2026-12-12")
@@ -546,7 +674,8 @@ def selftest():
     for name, old, new in (
             ("a number twice", "| B3 | 4", "| B2 | 4"), ("a state no one knows", "| open |", "| maybe |"),
             ("a fix not in the history", "fixed ccccccc3", "fixed fffffff9"), ("a missing cell", "| x | ship |", "| x |"),
-            ("a missing part", "## Closed", "## Gone"), ("a shipped row with no version", "v2.1.28", "soon")):
+            ("a missing part", "## Closed", "## Gone"), ("answers for no bug", "| B5 | letterbox", "| B99 | letterbox"),
+            ("an empty answer", "| nowhere else |", "| - |"), ("a shipped row with no version", "v2.1.28", "soon")):
         check("check finds %s" % name, fresh(SAMPLE.replace(old, new, 1)).check() != [])
     print("bugs selftest: %s" % ("all passed" if not fails else "%d FAILED" % len(fails)))
     return not fails
@@ -571,7 +700,7 @@ def parse(argv):
     s.add_argument("--new", action="store_true")
     command("seen", "id").add_argument("--when", required=True)
     command("set", "id", fields=("p", "bug", "client", "players", "know", "next"))
-    command("fixed", "id", "commit")
+    command("fixed", "id", "commit", fields=("searched", "where", "guard"))
     command("ship", "version")
     command("close", "id").add_argument("--why", required=True)
     command("open", "id", fields=("p", "know", "next"))
@@ -619,7 +748,7 @@ def main():
             said = bugs.set(a.id, **{"P": a.p, "Bug": a.bug, "Client": a.client, "Players": a.players,
                                      "What we know": a.know, "Next": a.next_})
         elif a.cmd == "fixed":
-            said = bugs.fixed(a.id, a.commit)
+            said = bugs.fixed(a.id, a.commit, a.searched, a.where, a.guard)
         elif a.cmd == "ship":
             said = bugs.ship(a.version, today)
         elif a.cmd == "close":
