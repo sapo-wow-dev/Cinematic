@@ -21845,7 +21845,7 @@ do
 	-- side-by-side run, 2026-11-21.)
 	-- (A field, not a local: this chunk is at Lua's cap of 200.)
 	function FRAMES.GivenAlpha(region, alpha)
-		if hidden[region] and not setting and type(alpha) == "number"
+		if hidden[region] and not setting and not ns.DetachedWriting() and type(alpha) == "number"
 			and not (issecretvalue and issecretvalue(alpha)) then
 			hidden[region] = alpha
 		end
@@ -21855,7 +21855,7 @@ do
 	local function SetHidden(region, hide)
 		if hide and not hidden[region] then
 			-- (WoW Forever can keep a cast bar's alpha secret: full put back then.)
-			local alpha = region:GetAlpha()
+			local alpha = ns.OwnAlpha(region)
 			hidden[region] = not (issecretvalue and issecretvalue(alpha)) and alpha or 1
 			if not hooked[region] then
 				hooked[region] = true

@@ -71,7 +71,7 @@ local hidden, hooked, follows = {}, {}, {}
 local hiding = false
 local function HideAgain(texture, alpha)
 	if hiding or not hidden[texture] then return end
-	if type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)) then
+	if not ns.DetachedWriting() and type(alpha) == "number" and not (issecretvalue and issecretvalue(alpha)) then
 		hidden[texture] = alpha -- (what it goes back to: hidden while faded out, it'd come back at 0)
 		local follower = follows[texture]
 		if follower then follower:SetAlpha(alpha) end
@@ -84,7 +84,7 @@ local function SetHidden(texture, hide)
 	if type(texture) ~= "table" or type(texture.SetAlpha) ~= "function" then return end
 	if hide then
 		if not hidden[texture] then
-			local alpha = texture:GetAlpha()
+			local alpha = ns.OwnAlpha(texture)
 			hidden[texture] = (issecretvalue and issecretvalue(alpha)) and 1 or alpha
 			if follows[texture] then follows[texture]:SetAlpha(hidden[texture]) end
 		end

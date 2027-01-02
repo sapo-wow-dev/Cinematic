@@ -31,6 +31,12 @@
 --                 its range update run while hidden (it sets the background
 --                 back to 1), read again at once and a second later. Each
 --                 background must be at 0 on screen; the row put back after.
+--   opacity       (a player, 2027-01-02, B360: one action bar slot more
+--                 see-through over time) action bar 1 hidden as its key does,
+--                 Action Bar Style's Opacity at 80%, ActionButton1 detached
+--                 and let go by the stand-in addon as Glowing Bars does while
+--                 a button glows, 4 times (once fading the button itself, once
+--                 with our look refreshed meanwhile): 80% again each time
 -- Into CinematicDB.detachedFadeTestLog. Dev copy only.
 local _, ns = ...
 
@@ -142,10 +148,10 @@ ns.TestKit.Define({
 	title = "Detached parts test",
 	about = "parts that ignore their frame's alpha follow our fade; BetterBlizzFrames' party range fade without errors",
 	needs = "Step 4: in a group (a follower dungeon works) with raid-style party frames and BetterBlizzFrames on",
-	files = { "FadeDetached.lua", "Checks.lua", "Frames.lua" },
+	files = { "FadeDetached.lua", "Checks.lua", "Frames.lua", "Style/ActionBarStyle.lua" },
 	-- (Mouse mode: the party frames come back while the mouse is over them.)
 	gamepad = false,
-	settings = { "styleGeneral", "styleOverrides", "tabOn:Style Overrides:5", "styleOver_barArt" },
+	settings = { "styleGeneral", "styleOverrides", "tabOn:Style Overrides:5", "styleOver_barArt", "abStyle", "abAlpha" },
 	context = function()
 		local bbf = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("BetterBlizzFrames")
 		local flare = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("FlareUI")
@@ -163,6 +169,19 @@ ns.TestKit.Define({
 			end
 		end
 		if ns.ApplyBarArtOverride then ns.ApplyBarArtOverride() end
+		-- (The opacity step's button and bar.)
+		if extra.opacityButton ~= nil and _G.ActionButton1 then
+			theirs(_G.ActionButton1, false)
+			said[#said + 1] = "ActionButton1 follows its bar"
+		end
+		local bar = extra["force:mainbar"]
+		if bar ~= nil and ns.db and ns.db.frameForce then
+			ns.db.frameForce.mainbar = bar ~= "<nil>" and bar or nil
+			if ns.db.frameForceAt then ns.db.frameForceAt.mainbar = nil end
+			if ns.RefreshFrameForce then ns.RefreshFrameForce() end
+			said[#said + 1] = "action bar 1's row " .. tostring(bar)
+		end
+		if ns.RefreshActionBarStyle then ns.RefreshActionBarStyle() end
 		-- (The Players row's forced state, as the bbfhide step found it.)
 		local force = extra["force:raidplayers"]
 		if force ~= nil and ns.db and ns.db.frameForce then
@@ -571,6 +590,57 @@ ns.TestKit.Define({
 			ns.SoloAddons("off", true)
 			-- (No reload of its own: the queue's Reload at the end loads your list.)
 			r:Log("addon list put back: your addons load at the next reload (the queue's Reload)")
+		end },
+		{ key = "opacity", title = "a glowing button on a hidden bar, Opacity 80%", seconds = 15,
+			proven = "detached q92e2 (Forever 2027-01-02): 8 PASS", run = function(r)
+			local button = _G.ActionButton1
+			if not (button and ns.RefreshActionBarStyle and ns.db.frameForce and ns.RefreshFrameForce) then
+				return r:Fail("no ActionButton1, or the action bar look or the row's key isn't there")
+			end
+			if not ns.TestSteps.Need(r, "outOfFight") then return end
+			r:Set("styleGeneral", true)
+			r:Set("abStyle", true)
+			r:Set("abAlpha", 0.8)
+			if ns.BumpSettings then ns.BumpSettings() end
+			ns.RefreshActionBarStyle()
+			local function At(want)
+				local alpha = Plain(button:GetAlpha())
+				return alpha ~= nil and math.abs(alpha - want) < 0.01
+			end
+			r:Log(("  Opacity on: %s | skinned by %s"):format(Describe(button), tostring(ns.ActionBarsSkinnedBy and ns.ActionBarsSkinnedBy())))
+			if not At(0.8) then return r:Fail("setup not met: the button isn't at 80% with Opacity at 80%") end
+			r:Keep("opacityButton", true)
+			r:Keep("force:mainbar", ns.db.frameForce.mainbar)
+			local function Row(force)
+				ns.db.frameForce.mainbar = force
+				ns.db.frameForceAt = ns.db.frameForceAt or {}
+				ns.db.frameForceAt.mainbar = force and GetTime() or nil
+				ns.RefreshFrameForce()
+				local want, till = force == "hide" and 0 or 1, GetTime() + 8
+				r:WaitFor("Hands off: action bar 1 goes and comes back", { handsOff = true, check = function()
+					local alpha = Plain(button:GetParent():GetEffectiveAlpha())
+					return (alpha ~= nil and math.abs(alpha - want) < 0.01) or GetTime() >= till or nil
+				end })
+				local alpha = Plain(button:GetParent():GetEffectiveAlpha())
+				return alpha ~= nil and math.abs(alpha - want) < 0.01
+			end
+			for round = 1, 4 do
+				if not Row("hide") then return r:Fail("setup not met: action bar 1 never went, " .. Describe(button:GetParent())) end
+				theirs(button, true)
+				r:Sleep(0.3)
+				r:Verdict(At(0), ("round %d: glowing on the hidden bar, it's hidden with it: %s"):format(round, Describe(button)))
+				if round == 3 then
+					theirs(button, nil, 0.5)
+					theirs(button, nil, 1)
+				elseif round == 4 then
+					ns.RefreshActionBarStyle()
+				end
+				r:Sleep(0.3)
+				theirs(button, false)
+				if not Row("show") then return r:Fail("setup not met: action bar 1 never came back, " .. Describe(button:GetParent())) end
+				r:Verdict(At(0.8), ("round %d: glow over, bar back: at 80%% again: %s"):format(round, Describe(button)))
+			end
+			r:Shot("action bar 1 after 4 glows", { behind = button:GetParent() })
 		end },
 	},
 })

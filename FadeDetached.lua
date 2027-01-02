@@ -181,6 +181,20 @@ local function Release(region)
 	end
 	busy = false
 end
+-- For code of ours that keeps what a part's alpha was given, to put back or
+-- multiply by. This fade's writes aren't the part's own: kept as such, the
+-- Opacity of an action button another addon detaches (Glowing Bars, as it
+-- glows) went on it again each glow, a slot fading away till a /reload (B360,
+-- 2027-01-02). Tools/offline/glowopacity.lua.
+-- Whether the SetAlpha a hook is in now is this fade's: not to be kept.
+function ns.DetachedWriting() return busy end
+-- A part's own alpha to read, its faded one never (a secret one as it comes).
+function ns.OwnAlpha(region)
+	local info = taken[region]
+	if not info then return region:GetAlpha() end
+	if info.secret ~= nil then return info.secret end
+	return info.own
+end
 -- What a part gets under a parent at this alpha.
 local function Want(info, alpha)
 	local how = info.how
@@ -232,6 +246,9 @@ local function OnOwnAlpha(region, alpha)
 	-- (Its own alpha, as another addon sets it: kept, to hand back and to fade by.)
 	local plain = Plain(alpha)
 	if plain then
+		-- (An action button: the page's Opacity goes on what it's given, by its
+		-- own hook, before or after this one: with it here either way.)
+		if ns.ButtonOpacityOver then plain = plain * ns.ButtonOpacityOver(region) end
 		info.own, info.secret = plain, nil
 	elseif info.how then
 		info.secret = alpha -- (a model's: handed back as it came, no math on it)

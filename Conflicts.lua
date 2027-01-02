@@ -58,10 +58,10 @@ end
 local function Hook(frame)
 	if hooked[frame] then return end
 	hooked[frame] = true
-	local alpha = frame:GetAlpha()
+	local alpha = ns.OwnAlpha(frame)
 	own[frame] = Known(alpha) and alpha or nil
 	hooksecurefunc(frame, "SetAlpha", ns.Profiled("Addon Conflicts hide", function(self, value)
-		if applying then return end
+		if applying or ns.DetachedWriting() then return end
 		own[self] = Known(value) and value or nil
 		if held[self] then Zero(self) end
 	end))

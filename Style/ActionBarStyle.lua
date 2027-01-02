@@ -1050,10 +1050,12 @@ end
 local opacityNow = 1
 local gameAlpha = setmetatable({}, { __mode = "k" })
 local settingOpacity = false
-local function KeepOpacity(button)
-	if settingOpacity then return end
-	local alpha = button:GetAlpha()
-	if issecretvalue and issecretvalue(alpha) then return end
+-- (Not FadeDetached.lua's writes, on a button another addon detached from its
+-- bar: kept as the game's, each glow put the Opacity on once more, B360. What
+-- it was given, not read back: that fade may have written since.)
+local function KeepOpacity(button, alpha)
+	if settingOpacity or ns.DetachedWriting() then return end
+	if issecretvalue and issecretvalue(alpha) or type(alpha) ~= "number" then return end
 	gameAlpha[button] = alpha
 	if opacityNow < 1 then
 		settingOpacity = true
@@ -1061,10 +1063,14 @@ local function KeepOpacity(button)
 		settingOpacity = false
 	end
 end
+-- What FadeDetached.lua has to put on an alpha a button was just given.
+function ns.ButtonOpacityOver(button)
+	return not settingOpacity and gameAlpha[button] ~= nil and opacityNow or 1
+end
 local function SetOpacity(button)
 	if gameAlpha[button] == nil then
 		if opacityNow >= 1 then return end -- (nothing's touched until the page asks)
-		local alpha = button:GetAlpha()
+		local alpha = ns.OwnAlpha(button)
 		if issecretvalue and issecretvalue(alpha) then return end
 		gameAlpha[button] = alpha
 		hooksecurefunc(button, "SetAlpha", KeepOpacity)

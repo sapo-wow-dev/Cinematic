@@ -59,14 +59,14 @@ local function Veil(region, on, stand)
 	if on then
 		if asked[region] == nil then
 			hooksecurefunc(region, "SetAlpha", function(self, alpha)
-				if veiling or not Plain(alpha) then return Again(self) end
+				if veiling or ns.DetachedWriting() or not Plain(alpha) then return Again(self) end
 				asked[self] = alpha
 				if veiled[self] and stands[self] then stands[self]:SetAlpha(alpha) end
 				Again(self)
 			end)
 			if region.SetVertexColor then hooksecurefunc(region, "SetVertexColor", Again) end
 		end
-		local now = region:GetAlpha()
+		local now = ns.OwnAlpha(region)
 		asked[region] = Plain(now) and now or 1
 		if stands[region] then stands[region]:SetAlpha(asked[region]) end
 		veiled[region] = true
