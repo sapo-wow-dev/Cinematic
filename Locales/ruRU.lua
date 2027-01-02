@@ -11435,3 +11435,17 @@ L["The distance's right end stays put as it changes."] = "Правый край 
 
 -- Profiles/Welcome.lua
 L["Watch the tour \194\183 1\194\189 min"] = "Смотреть обзор • 1,5 мин"
+
+-- Support/Skycoat.lua
+L["Follows your frames"] = "Следует за вашими рамками"
+L["Its weather fades and comes back with the frame it's on."] = "Его погода скрывается и возвращается вместе с рамкой, на которой она показана."
+
+-- Visions/RangeDistance.lua
+L["Add a range"] = "Добавить дистанцию"
+L["Distances"] = "Расстояния"
+L["How far your target is, in a color for each range."] = "Насколько далеко ваша цель: свой цвет для каждой дистанции."
+L["The words have this color up to here."] = "До этого расстояния текст такого цвета."
+
+-- FrameMaps.lua
+L["no name"] = "нет имени"
+L["can't be faded"] = "нельзя скрыть"

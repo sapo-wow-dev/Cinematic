@@ -11429,3 +11429,17 @@ L["The tooltips of mobs your quests need skip the wait."] = "퀘스트에 필요
 -- UI/ShowPages.lua
 L["Only if castable"] = "시전 가능할 때만"
 L["Never shows on a character who can't cast it."] = "이 효과를 시전할 수 없는 캐릭터에서는 표시되지 않습니다."
+
+-- Support/Skycoat.lua
+L["Follows your frames"] = "내 창을 따름"
+L["Its weather fades and comes back with the frame it's on."] = "날씨 효과가 표시된 창과 함께 흐려지고 다시 나타납니다."
+
+-- Visions/RangeDistance.lua
+L["Add a range"] = "사거리 추가"
+L["Distances"] = "거리"
+L["How far your target is, in a color for each range."] = "대상과의 거리를 사거리마다 다른 색으로 표시합니다."
+L["The words have this color up to here."] = "여기까지 글자가 이 색으로 표시됩니다."
+
+-- FrameMaps.lua
+L["no name"] = "이름 없음"
+L["can't be faded"] = "흐리게 할 수 없음"

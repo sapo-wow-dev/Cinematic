@@ -11432,3 +11432,17 @@ L["The tooltips of mobs your quests need skip the wait."] = "As dicas dos monstr
 -- UI/ShowPages.lua
 L["Only if castable"] = "Só se puder lançar"
 L["Never shows on a character who can't cast it."] = "Nunca aparece em um personagem que não pode lançá-lo."
+
+-- Support/Skycoat.lua
+L["Follows your frames"] = "Segue os seus quadros"
+L["Its weather fades and comes back with the frame it's on."] = "O clima dele esmaece e volta com o quadro em que está."
+
+-- Visions/RangeDistance.lua
+L["Add a range"] = "Adicionar um alcance"
+L["Distances"] = "Distâncias"
+L["How far your target is, in a color for each range."] = "A que distância está o seu alvo, com uma cor para cada alcance."
+L["The words have this color up to here."] = "O texto tem esta cor até aqui."
+
+-- FrameMaps.lua
+L["no name"] = "sem nome"
+L["can't be faded"] = "não pode esmaecer"

@@ -11,6 +11,8 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2027-01-02", page = "Range Vision", title = "Range Vision: a color for each range",
+		text = "Give the distance to your target up to five ranges, each with its own color, by spell or plain yards. Open Distance on Under you, Nameplate or Target frame, and click + to add one." },
 	{ date = "2027-01-02", page = "Addon Support", client = "forever", title = "Skycoat support",
 		text = "Skycoat's snow, rain and sand now show on your player frame too, and fade and come back with the frame they're on." },
 	{ date = "2026-12-31", page = "Fishing", title = "Fishing: quick recast and lures",

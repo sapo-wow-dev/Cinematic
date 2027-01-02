@@ -11426,3 +11426,17 @@ L["its picture of the Magic buff you can take off your target"] = "sein Bild des
 -- What's new (Changelog.lua), 2026-12-28
 L["Small changes in this update"] = "Kleine Änderungen in diesem Update"
 L["The Reload button on the screen and Hide combat text out of combat are gone; the Reload key stays, and your windows still reopen. With Follow Turns, a view you drag with the mouse now stays until you turn with a key."] = "Der Knopf Neu laden auf dem Bildschirm und Kampftext außerhalb des Kampfes ausblenden sind weg; die Neuladen-Taste bleibt, und deine Fenster öffnen sich weiter wieder. Mit Drehungen folgen bleibt eine mit der Maus gezogene Sicht jetzt, bis du dich mit einer Taste drehst."
+
+-- Support/Skycoat.lua
+L["Follows your frames"] = "Folgt deinen Fenstern"
+L["Its weather fades and comes back with the frame it's on."] = "Sein Wetter blendet mit dem Fenster aus und wieder ein, auf dem es liegt."
+
+-- Visions/RangeDistance.lua
+L["Add a range"] = "Reichweite hinzufügen"
+L["Distances"] = "Entfernungen"
+L["How far your target is, in a color for each range."] = "Wie weit dein Ziel entfernt ist, mit einer Farbe für jede Reichweite."
+L["The words have this color up to here."] = "Bis hierher hat der Text diese Farbe."
+
+-- FrameMaps.lua
+L["no name"] = "kein Name"
+L["can't be faded"] = "kann nicht ausgeblendet werden"

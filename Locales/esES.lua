@@ -11681,3 +11681,21 @@ L["Cast again with one click just after a cast. On Forever, your next click can 
 -- What's new: Skycoat support (Changelog.lua, 2027-01-02)
 L["Skycoat support"] = "Compatibilidad con Skycoat"
 L["Skycoat's snow, rain and sand now show on your player frame too, and fade and come back with the frame they're on."] = "La nieve, la lluvia y la arena de Skycoat se ven ahora también en tu marco de jugador, y se desvanecen y vuelven con el marco en el que están."
+
+-- Support/Skycoat.lua
+L["Follows your frames"] = "Sigue a tus marcos"
+L["Its weather fades and comes back with the frame it's on."] = "Su clima se desvanece y vuelve con el marco en el que está."
+
+-- Visions/RangeDistance.lua
+L["Add a range"] = "Añadir un alcance"
+L["Distances"] = "Distancias"
+L["How far your target is, in a color for each range."] = "A qué distancia está tu objetivo, con un color para cada alcance."
+L["The words have this color up to here."] = "El texto tiene este color hasta aquí."
+
+-- FrameMaps.lua
+L["no name"] = "sin nombre"
+L["can't be faded"] = "no se puede desvanecer"
+
+-- What's new: Range Vision's ranges (Changelog.lua, 2027-01-02)
+L["Range Vision: a color for each range"] = "Range Vision: un color para cada alcance"
+L["Give the distance to your target up to five ranges, each with its own color, by spell or plain yards. Open Distance on Under you, Nameplate or Target frame, and click + to add one."] = "Dale a la distancia hasta tu objetivo hasta cinco alcances, cada uno con su color, por hechizo o en yardas. Abre Distancia en Bajo ti, Placa de nombre o Marco del objetivo y pulsa + para añadir uno."

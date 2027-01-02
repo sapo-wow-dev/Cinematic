@@ -11434,3 +11434,17 @@ L["The distance's right end stays put as it changes."] = "距離變化時，其�
 
 -- Profiles/Welcome.lua
 L["Watch the tour \194\183 1\194\189 min"] = "觀看導覽 · 1.5 分鐘"
+
+-- Support/Skycoat.lua
+L["Follows your frames"] = "跟隨你的框架"
+L["Its weather fades and comes back with the frame it's on."] = "它的天氣效果會隨所在的框架一起淡出和恢復。"
+
+-- Visions/RangeDistance.lua
+L["Add a range"] = "新增一個距離"
+L["Distances"] = "距離"
+L["How far your target is, in a color for each range."] = "顯示目標有多遠，每個距離用一種顏色。"
+L["The words have this color up to here."] = "到這裡為止，文字都用這個顏色。"
+
+-- FrameMaps.lua
+L["no name"] = "沒有名稱"
+L["can't be faded"] = "無法淡出"
