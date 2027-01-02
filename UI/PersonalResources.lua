@@ -520,6 +520,8 @@ local function LineUp(line, entry)
 	if powerType == nil then return false end
 	local share = Share(UnitPower("player", powerType), UnitPowerMax("player", powerType))
 	if share then return share < line.share end
+	-- (No curve for a frame whose alpha has to stay readable: up while it still changes, as Not full.)
+	if ns.NO_SECRET_ALPHA[entry.name] then return not RestedNow(powerType == 0 and "mana" or "power", GetTime()) end
 	return nil
 end
 
@@ -586,8 +588,10 @@ function ns.KeepYourFrameUp(setting, entry, afterFight, fighting)
 	end
 	-- (WoW Forever's personal health bar is your nameplate, faded through a
 	-- stand-in whose alpha the plates work with: no curve for it. Secret
-	-- health there: up while it isn't full, as at 99%.)
-	if health == "below" and entry.name == "CinematicPersonalResource" and not HealthShare("player") then
+	-- health there: up while it isn't full, as at 99%. The same for a frame an
+	-- addon has to read the alpha of: NO_SECRET_ALPHA.)
+	if health == "below" and not pet and (entry.name == "CinematicPersonalResource" or ns.NO_SECRET_ALPHA[entry.name])
+		and not HealthShare("player") then
 		nfHealth = true
 	end
 	if not nfHealth then

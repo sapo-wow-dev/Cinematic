@@ -8,8 +8,9 @@
 --    unreadable for good once the game's secret health or power had set it (rules
 --    forever.alpha.secret-sticks, forever.alpha.effective-nil): snow on the target
 --    frame, none on yours. So with its player part on, the player frame never
---    takes a secret alpha (ns.NO_SECRET_ALPHA): it goes by health's change events
---    instead, as it does for ElvUI's player frame.
+--    takes a secret alpha (ns.NO_SECRET_ALPHA): it goes by health's and power's
+--    change events instead, as it does for ElvUI's player frame (a share the game
+--    won't say, below 50%: up while it still changes).
 --  * its setup window (SkycoatOnboarding) and its minimap button: a window, and a
 --    button the minimap's own rows take.
 -- Cost: one check as it loads; nothing per frame.
