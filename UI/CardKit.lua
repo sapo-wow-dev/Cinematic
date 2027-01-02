@@ -934,3 +934,292 @@ function ns.EffectShowRow(fx, label, tip, changed, shownAs)
 			changed()
 		end }
 end
+
+-- A long list to pick one from, with a search on top (the mock, 2027-01-02): what you type narrows it, Up and Down
+-- move the light, Enter or a click picks, Escape or a click off it closes. The pick now is gold with a check.
+--   ns.OpenPickList(owner, entries, current, onPick)   owner: the button it opens under (again on it: closes)
+--   entries: { { label =, where = <dim words on the right, searched too>, value = }, ... }; the first stays apart from
+--   the rest by a line. current: the value picked now (nil: an entry with none).
+-- Not with the gamepad UI on: ns.ContextMenu's menu of ours is made for a controller.
+-- Cost: one window, made at the first open, with 13 rows used again; nothing while closed (its event and loop only run
+-- while it shows). An open folds each entry's words once; a letter typed looks through those (about 90), no new tables.
+do
+	local ROWS, PICK_H, GAP, PICK_W, TOP = 13, 24, 9, 300, 42
+	local win, owner, pickFn
+	local all, shown, words = {}, {}, {}
+	local query, offset, lit = "", 0, 1
+	local stillX, stillY -- (the mouse where it was at the last draw: a row coming up under it isn't pointed at)
+
+	-- Small letters, also Russian's and the accented Latin ones (string.lower leaves those).
+	local function Small(text)
+		return (text:gsub("[A-Z]", string.lower):gsub("\208([\144-\175])", function(c)
+			local b = c:byte()
+			return b < 160 and "\208" .. string.char(b + 32) or "\209" .. string.char(b - 32)
+		end):gsub("\208\129", "\209\145"):gsub("\195([\128-\158])", function(c) return "\195" .. string.char(c:byte() + 32) end))
+	end
+	-- (why: kept for the tests, so a list gone says what closed it.)
+	local function Close(why)
+		if not (win and win:IsShown()) then return end
+		win.closedBy = why
+		win:Hide()
+	end
+	local function ByRank(a, b) return a.rank < b.rank end
+	local function MaxOffset() return math.max(0, #shown - ROWS) end
+
+	local function Paint()
+		stillX, stillY = GetCursorPosition()
+		offset = math.max(0, math.min(offset, MaxOffset()))
+		local apart = query == "" and offset == 0
+		win.line:SetShown(apart and #shown > 1)
+		win.none:SetShown(#shown == 0)
+		win.hot:Hide()
+		for i, row in ipairs(win.rows) do
+			local entry = shown[i + offset]
+			row.entry = entry
+			if entry then
+				local picked = entry.value == win.current
+				row.words:SetText(entry.label)
+				row.words:SetTextColor(1, picked and 0.82 or 1, picked and 0 or 1)
+				row.where:SetText(entry.where or "")
+				row.check:SetShown(picked)
+				row:SetPoint("TOPLEFT", win, "TOPLEFT", 8, -(TOP + (i - 1) * PICK_H + (apart and i > 1 and GAP or 0)))
+				if i + offset == lit then
+					win.hot:ClearAllPoints()
+					win.hot:SetAllPoints(row)
+					win.hot:Show()
+				end
+			end
+			row:SetShown(entry ~= nil)
+		end
+		win.bar:SetShown(MaxOffset() > 0)
+		win.bar.quiet = true
+		win.bar:SetMinMaxValues(0, MaxOffset())
+		win.bar:SetValue(offset)
+		win.bar.quiet = nil
+	end
+	local function Light(index)
+		lit = math.max(1, math.min(index, #shown))
+		if lit <= offset then offset = lit - 1 elseif lit > offset + ROWS then offset = lit - ROWS end
+		Paint()
+	end
+	-- Each word typed must be in the name or its dim words. First the names that start with it all, then those with a
+	-- word that does, then the rest, each in the list's own order.
+	local function Typed() return Small((win.box:GetText() or ""):match("^%s*(.-)%s*$")) end
+	local function Filter()
+		query = Typed()
+		win.clear:SetShown(query ~= "")
+		win.hint:SetShown((win.box:GetText() or "") == "")
+		wipe(shown)
+		wipe(words)
+		for word in query:gmatch("%S+") do words[#words + 1] = word end
+		for i, entry in ipairs(all) do
+			local fits = true
+			for _, word in ipairs(words) do fits = fits and entry.find:find(word, 1, true) ~= nil end
+			if fits then
+				local at = query ~= "" and entry.small:find(query, 1, true)
+				entry.rank = i + (query == "" and 0 or at == 1 and 0 or entry.small:find(" " .. query, 1, true) and 1000 or at and 2000 or 3000)
+				shown[#shown + 1] = entry
+			end
+		end
+		if query ~= "" then table.sort(shown, ByRank) end
+		offset, lit = 0, 1
+		Paint()
+	end
+	local function Pick(entry)
+		if not entry then return end
+		local fn = pickFn
+		Close("pick")
+		fn(entry.value)
+	end
+
+	local function MakeRow()
+		local row = CreateFrame("Button", nil, win)
+		row:SetSize(PICK_W - 24, PICK_H)
+		row:SetFrameLevel(win:GetFrameLevel() + 3)
+		row.check = row:CreateTexture(nil, "OVERLAY")
+		row.check:SetSize(16, 16)
+		row.check:SetPoint("RIGHT", -4, 0)
+		row.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+		row.where = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		row.where:SetPoint("RIGHT", -24, 0)
+		row.where:SetTextColor(0.55, 0.55, 0.57)
+		row.words = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		row.words:SetPoint("LEFT", 8, 0)
+		row.words:SetPoint("RIGHT", row.where, "LEFT", -6, 0)
+		row.words:SetJustifyH("LEFT")
+		row.words:SetWordWrap(false)
+		row:SetScript("OnClick", function(self) Pick(self.entry) end)
+		row:SetScript("OnEnter", function(self)
+			local x, y = GetCursorPosition()
+			if x == stillX and y == stillY then return end
+			for i, each in ipairs(win.rows) do
+				if each == self and each.entry and lit ~= i + offset then
+					lit = i + offset
+					Paint()
+				end
+			end
+		end)
+		return row
+	end
+	local function Make()
+		local C = ns.CardColors()
+		win = CreateFrame("Frame", "CinematicPickList", UIParent)
+		win:Hide()
+		win:SetFrameStrata("FULLSCREEN_DIALOG")
+		win:SetSize(PICK_W, TOP + ROWS * PICK_H + GAP + 8)
+		win:SetClampedToScreen(true)
+		win:EnableMouse(true)
+		win:EnableMouseWheel(true)
+		ns.CardBox(win, C.GROUND, C.EDGE, 8)
+
+		local field = CreateFrame("Frame", nil, win)
+		field:SetPoint("TOPLEFT", 8, -8)
+		field:SetPoint("TOPRIGHT", -8, -8)
+		field:SetHeight(28)
+		ns.CardBox(field, C.RAISED, C.PICK_EDGE, 8)
+		local icon = field:CreateTexture(nil, "OVERLAY")
+		icon:SetSize(14, 14)
+		icon:SetPoint("LEFT", 8, -1)
+		icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+		icon:SetVertexColor(0.6, 0.6, 0.62)
+		local box = CreateFrame("EditBox", nil, field)
+		box:SetPoint("TOPLEFT", 28, 0)
+		box:SetPoint("BOTTOMRIGHT", -28, 0)
+		box:SetFontObject("GameFontHighlight")
+		box:SetAutoFocus(false)
+		box:SetMaxLetters(60)
+		if box.SetAltArrowKeyMode then box:SetAltArrowKeyMode(false) end -- (Up and Down come to it)
+		win.box = box
+		win.hint = field:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		win.hint:SetPoint("LEFT", box, "LEFT", 1, 0)
+		win.hint:SetTextColor(C.DIM[1], C.DIM[2], C.DIM[3])
+		win.hint:SetText(L["Search"])
+		local clear = CreateFrame("Button", nil, field)
+		clear:SetSize(24, 24)
+		clear:SetPoint("RIGHT", -2, 0)
+		clear.art = clear:CreateTexture(nil, "OVERLAY")
+		clear.art:SetSize(16, 16)
+		clear.art:SetPoint("CENTER")
+		clear.art:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
+		clear.art:SetAlpha(0.6)
+		clear:SetScript("OnEnter", function(self) self.art:SetAlpha(1) end)
+		clear:SetScript("OnLeave", function(self) self.art:SetAlpha(0.6) end)
+		clear:SetScript("OnClick", function()
+			box:SetText("")
+			box:SetFocus()
+		end)
+		win.clear = clear
+		-- (The same words: no new look. The game says an open's emptied search a frame late, and the light would go from
+		-- the pick back to the top: run q9a24.)
+		box:SetScript("OnTextChanged", function()
+			if not win:IsShown() then return end
+			win.hint:SetShown((box:GetText() or "") == "")
+			if Typed() ~= query then Filter() end
+		end)
+		box:SetScript("OnArrowPressed", function(_, key)
+			if key == "UP" then Light(lit - 1) elseif key == "DOWN" then Light(lit + 1) end
+		end)
+		box:SetScript("OnEnterPressed", function()
+			-- (OnTextChanged comes a frame after the letter: the list may still be the one before it.)
+			if Typed() ~= query then Filter() end
+			Pick(shown[lit])
+		end)
+		box:SetScript("OnEscapePressed", function() Close("escape") end)
+
+		-- (The light: one box moved about, a rounded one is 18 textures.)
+		win.hot = CreateFrame("Frame", nil, win)
+		win.hot:SetFrameLevel(win:GetFrameLevel() + 1)
+		ns.CardBox(win.hot, C.PICK, { 0, 0, 0, 0 }, 6)
+		win.line = win:CreateTexture(nil, "ARTWORK")
+		win.line:SetColorTexture(1, 1, 1, 0.1)
+		win.line:SetHeight(1)
+		win.line:SetPoint("TOPLEFT", 16, -(TOP + PICK_H + 4))
+		win.line:SetPoint("TOPRIGHT", -24, -(TOP + PICK_H + 4))
+		win.none = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		win.none:SetPoint("TOP", 0, -(TOP + 20))
+		win.none:SetTextColor(C.DIM[1], C.DIM[2], C.DIM[3])
+		win.none:SetText(L["Nothing found"])
+		win.rows = {}
+		for i = 1, ROWS do win.rows[i] = MakeRow() end
+
+		local bar = CreateFrame("Slider", nil, win)
+		bar:SetOrientation("VERTICAL")
+		bar:SetPoint("TOPRIGHT", -5, -TOP)
+		bar:SetPoint("BOTTOMRIGHT", -5, 8)
+		bar:SetWidth(8)
+		bar:SetValueStep(1)
+		local thumb = bar:CreateTexture(nil, "ARTWORK")
+		thumb:SetColorTexture(0.3, 0.3, 0.32, 1)
+		thumb:SetSize(4, 48)
+		bar:SetThumbTexture(thumb)
+		bar:SetScript("OnValueChanged", function(self, value)
+			if self.quiet then return end
+			offset = math.floor(value + 0.5)
+			Paint()
+		end)
+		win.bar = bar
+		win:SetScript("OnMouseWheel", function(_, delta)
+			offset = offset - delta * 3
+			Paint()
+		end)
+		-- (A click off it closes it; on its button, the button's own click does. A fight closes it too: the search
+		-- would keep the keys.)
+		win:SetScript("OnEvent", function(self, event)
+			if event == "GLOBAL_MOUSE_DOWN" and (self:IsMouseOver() or owner and owner:IsMouseOver()) then return end
+			Close(event)
+		end)
+		win:SetScript("OnShow", function(self)
+			self:RegisterEvent("GLOBAL_MOUSE_DOWN")
+			self:RegisterEvent("PLAYER_REGEN_DISABLED")
+		end)
+		win:SetScript("OnHide", function(self)
+			self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+			self:UnregisterEvent("PLAYER_REGEN_DISABLED")
+			box:ClearFocus()
+			owner, pickFn = nil, nil
+		end)
+		ns.SetOnUpdate(win, function() if owner and not owner:IsVisible() then Close("its button is gone") end end)
+	end
+
+	function ns.OpenPickList(from, entries, current, onPick)
+		if win and win:IsShown() then
+			local same = owner == from
+			Close("its button")
+			if same then return end
+		end
+		if not win then Make() end
+		owner, pickFn, all, win.current = from, onPick, entries, current
+		for _, entry in ipairs(entries) do
+			entry.small = Small(entry.label)
+			entry.find = entry.where and entry.small .. " " .. Small(entry.where) or entry.small
+		end
+		-- (As big as the page it's opened from, and where its button is now: the page may be laid out again under it.)
+		local scale = from:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		win:SetScale(scale)
+		win:ClearAllPoints()
+		local right, bottom, top = from:GetRight() or 0, from:GetBottom() or 0, from:GetTop() or 0
+		local high = win:GetHeight() + 4
+		if bottom < high and top + high <= UIParent:GetHeight() / scale then
+			win:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", right, top + 4)
+		else
+			win:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right, bottom - 4)
+		end
+		win.box:SetText("")
+		win:Show()
+		win:Raise()
+		Filter()
+		for i, entry in ipairs(shown) do
+			if entry.value == current then
+				if i > ROWS then offset = i - math.ceil(ROWS / 2) end
+				Light(i)
+				break
+			end
+		end
+		win.box:SetFocus()
+	end
+	ns.ClosePickList = Close
+	-- (The tests': the window while it's up, what it lists, which one is lit.)
+	function ns.PickListShown()
+		if win and win:IsShown() then return win, shown, lit, offset end
+	end
+end

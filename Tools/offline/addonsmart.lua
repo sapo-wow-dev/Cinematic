@@ -149,25 +149,108 @@ Check("page: the row on its button", cards.BagSyncQuestList and cards.BagSyncQue
 Check("page: why, under its name", cards.BagSyncQuestList and cards.BagSyncQuestList.sub:GetText(), "Its name has \"quest\"")
 Check("page: an unsure one still has Add", cards.BagSyncThing and cards.BagSyncThing.b[3]:IsShown(), true)
 Check("page: Add all is up for the two ready ones", D.addAll:IsShown(), true)
--- the row button's menu: every row, a pick moves the find to Ready
+-- the row button's list with a search: every row, a pick moves the find to Ready
 do
-	local entries = {}
-	local was = ns.ContextMenu
-	ns.ContextMenu = function(_, make)
-		make(nil, { padMenu = true, CreateTitle = function() end, CreateRadio = function(_, label, is, pick)
-			entries[#entries + 1] = { label = label, is = is, pick = pick }
-		end })
+	local function Names()
+		local _, shown = ns.PickListShown()
+		local out = {}
+		for i, e in ipairs(shown or {}) do out[i] = e.label .. (e.where and " (" .. e.where .. ")" or "") end
+		return out
 	end
-	Click(cards.BagSyncThing.b[2])
-	ns.ContextMenu = was
-	Check("menu: its own row first, picked now", entries[1].label .. "/" .. tostring(entries[1].is()), "Own row/true")
-	local buffs
-	for _, e in ipairs(entries) do if e.label == ns.RowLabel("buffs") then buffs = e end end
-	buffs.pick()
+	local function Type(text)
+		local win = ns.PickListShown()
+		win.box:SetText(text)
+		win.box:GetScript("OnTextChanged")(win.box, true)
+	end
+	local function Key(script, ...)
+		local win = ns.PickListShown()
+		win.box:GetScript(script)(win.box, ...)
+	end
+	local function Button() return select(2, Page()).BagSyncThing.b[2] end
+	Click(Button())
+	local win, shown, lit = ns.PickListShown()
+	local rows = 1
+	for _, row in ipairs(ns.COMBAT_SHOW) do
+		if row.label and (not row.key:find("^addon:") or up[row.addon]) then rows = rows + 1 end
+	end
+	Check("list: its own row, the game's and the loaded addons', no other addon's", #shown .. "/" .. tostring(rows < 150), rows .. "/true")
+	Check("list: its own row first, picked now and lit", shown[1].label .. "/" .. tostring(win.rows[1].check:IsShown()) .. "/" .. lit, "Own row/true/1")
+	local seen, twice = {}, {}
+	for _, name in ipairs(Names()) do
+		if seen[name] then twice[#twice + 1] = name end
+		seen[name] = true
+	end
+	Check("list: no two rows read the same", table.concat(twice, ", "), "")
+	Type("minimap")
+	Check("search: the name that starts with it first, and lit", Names()[1] .. "/" .. select(3, ns.PickListShown()), "Minimap/1")
+	Type("RAID role")
+	Check("search: words in any case, the dim ones too", table.concat(Names(), "|"):find("Role icons (Raid)", 1, true), 1)
+	Type("zzqx")
+	Check("search: nothing fits says so", #Names() .. "/" .. tostring(win.none:IsShown()) .. "/" .. tostring(win.rows[1]:IsShown()), "0/true/false")
+	Key("OnEnterPressed")
+	Check("search: Enter on nothing picks nothing, stays up", tostring(ns.PickListShown() ~= nil) .. "/" .. tostring(f.BagSyncThing.follow), "true/nil")
+	Type("")
+	Check("search: emptied, every row again", #Names(), rows)
+	for _ = 1, 20 do Key("OnArrowPressed", "DOWN") end
+	local _, _, at, offset = ns.PickListShown()
+	Check("keys: Down 20 times lights the 21st, scrolled into view", at .. "/" .. tostring(at > offset and at <= offset + 13), "21/true")
+	Key("OnArrowPressed", "UP")
+	Check("keys: Up goes back one", (select(3, ns.PickListShown())), 20)
+	for _ = 1, 100 do win:GetScript("OnMouseWheel")(win, -1) end
+	Check("wheel: stops at the last row", win.rows[13].entry == shown[#shown], true)
+	Key("OnEscapePressed")
+	Check("Escape closes it, nothing picked", tostring((ns.PickListShown())) .. "/" .. tostring(f.BagSyncThing.follow), "nil/nil")
+	local b = Button()
+	Click(b)
+	Click(b)
+	Check("its button again closes it", ns.PickListShown(), nil)
+	Click(Button())
+	win:GetScript("OnEvent")(win, "PLAYER_REGEN_DISABLED")
+	Check("a fight closes it", ns.PickListShown(), nil)
+	Click(Button())
+	local overWas = rawget(win, "IsMouseOver")
+	rawset(win, "IsMouseOver", function() return true end)
+	win:GetScript("OnEvent")(win, "GLOBAL_MOUSE_DOWN")
+	Check("a click on it leaves it up", ns.PickListShown() == win, true)
+	local b2 = Button()
+	local overWas2 = rawget(b2, "IsMouseOver")
+	rawset(win, "IsMouseOver", function() return false end)
+	rawset(b2, "IsMouseOver", function() return false end)
+	win:GetScript("OnEvent")(win, "GLOBAL_MOUSE_DOWN")
+	Check("a click off it closes it, and it says so", tostring((ns.PickListShown())) .. "/" .. tostring(win.closedBy), "nil/GLOBAL_MOUSE_DOWN")
+	rawset(win, "IsMouseOver", overWas)
+	rawset(b2, "IsMouseOver", overWas2)
+	-- (typed and Enter at once, before the game says the text changed)
+	Click(Button())
+	local want = ns.RowLabel("buffs")
+	win.box:SetText(want)
+	Key("OnEnterPressed")
+	Check("Enter picks the best match and closes", tostring((ns.PickListShown())) .. "/" .. tostring(f.BagSyncThing.follow), "nil/buffs")
 	local _, now = Page()
-	Check("menu: the pick shows on its card", now.BagSyncThing.b[2].text:GetText() .. "/" .. now.BagSyncThing.sub:GetText(),
-		ns.RowLabel("buffs") .. "/The row you picked")
-	Check("menu: and it is ready", AP.ScanOf("BagSync").ready, 3)
+	Check("list: the pick shows on its card", now.BagSyncThing.b[2].text:GetText() .. "/" .. now.BagSyncThing.sub:GetText(),
+		want .. "/The row you picked")
+	Check("list: and it is ready", AP.ScanOf("BagSync").ready, 3)
+	Click(Button())
+	Key("OnTextChanged", false) -- (the emptied search, said a frame late as the game does)
+	local _, list, on, from = ns.PickListShown()
+	Check("open again: the pick is lit and in view", list[on].value .. "/" .. tostring(on > from and on <= from + 13), "buffs/true")
+	Key("OnEscapePressed")
+	-- letters string.lower leaves as they are
+	local picked
+	ns.OpenPickList(b, { { label = "Own" }, { label = "\208\166\208\181\208\187\209\140", value = "ru" }, { label = "\195\137quipe", value = "fr" } }, nil,
+		function(value) picked = value end)
+	Type("\209\134\208\181\208\187")
+	Check("search: Russian in small letters", #Names(), 1)
+	Type("\195\169q")
+	win.rows[1]:GetScript("OnClick")(win.rows[1])
+	Check("search: an accented capital, picked with a click", picked, "fr")
+	-- the gamepad UI on: our gamepad menu, as it was
+	local was, menus = ns.ContextMenu, 0
+	ns.padMenuForce = true
+	ns.ContextMenu = function() menus = menus + 1 end
+	Click(Button())
+	ns.ContextMenu, ns.padMenuForce = was, nil
+	Check("gamepad UI on: the gamepad menu, not the list", menus .. "/" .. tostring((ns.PickListShown())), "1/nil")
 	f.BagSyncThing = { addon = "BagSync", clue = "none" }
 	AP.Redraw()
 end

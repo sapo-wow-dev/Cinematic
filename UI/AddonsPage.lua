@@ -2127,6 +2127,10 @@ local function BuildDetail(v)
 					ns.SetFoundRow(f.name, row)
 					AP.Redraw()
 				end
+				-- (some 80 rows: a list with a search; a controller keeps our gamepad menu)
+				if not ns.PadMenuOn() then
+					return ns.OpenPickList(owner, AP.RowEntries(f.follow), f.follow, Pick)
+				end
 				ns.ContextMenu(owner, function(_, root)
 					ns.MenuTitle(root, L["The row it fades with"])
 					root:CreateRadio(L["Own row"], function() return f.follow == nil end, function() Pick(nil) end)
@@ -2608,6 +2612,23 @@ function AP.Lab(addon)
 		if ns.OpenOptions then ns.OpenOptions("Advanced Frames") end
 		C_Timer.After(0.3, Go)
 	end
+end
+
+-- The rows a found frame can fade with, for the list its row button opens: its own first, then the game's and the
+-- loaded addons' (the ones supported have 270 rows, most not here), and the one picked now whatever it is. Names used
+-- twice or more (Role icons: party, raid) say whose they are. Made at each open.
+function AP.RowEntries(current)
+	local whose = { party = L["Party"], raid = L["Raid"], rsparty = L["Party frames (raid-style)"], gamepad = L["Gamepad"] }
+	local entries = { { label = L["Own row"] } }
+	for _, row in ipairs(ns.COMBAT_SHOW) do
+		if row.label and (row.key == current or row.key:sub(1, 6) ~= "addon:" or ns.AddOnLoaded(row.addon)) then
+			local where = whose[row.page]
+			-- (not "Raid frames   Raid")
+			if where and row.label:find(where, 1, true) then where = nil end
+			entries[#entries + 1] = { label = row.label, where = where, value = row.key }
+		end
+	end
+	return entries
 end
 
 -- Open the settings on the part (the dev test and the slash command).

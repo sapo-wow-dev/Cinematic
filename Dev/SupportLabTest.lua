@@ -969,7 +969,8 @@ ns.TestKit.Define({
 -- named like two real addons' stand in for theirs, on copies of the saved finds (the player's come back at the end).
 --   1 look    the look for updates over every real frame: its cost by slice, and that a first one is only a note
 --   2 sort    BoatTimers' page (no support): Scan, Ready / Not sure / the fold, a row picked, Add all
---   3 update  HealKit (supported) after a pretended update: one frame new, one gone, the list's line, its X
+--   3 rowlist the row button's list with a search (ns.OpenPickList): typed, the keys, a pick, its shots
+--   4 update  HealKit (supported) after a pretended update: one frame new, one gone, the list's line, its X
 -- Into CinematicDB.addonSmartTestLog.
 local smart = {} -- the stand-ins
 local function StandIn(name, x)
@@ -1120,10 +1121,8 @@ ns.TestKit.Define({
 			r:Shot("addons page, Ready and Not sure", { behind = SettingsPanel })
 			thing.b[2]:Click()
 			r:Sleep(0.4)
-			local open = _G.Menu and Menu.GetManager and Menu.GetManager():GetOpenMenu()
-			r:Verdict(open ~= nil, "the row's button opens its menu")
-			r:Shot("addons page, the row menu", { behind = SettingsPanel })
-			if open then Menu.GetManager():CloseMenus() end
+			r:Verdict(ns.PickListShown() ~= nil, "the row's button opens its list")
+			ns.ClosePickList()
 			ns.SetFoundRow("BoatTimersThing", "minimap")
 			AP.Redraw()
 			r:Sleep(0.2)
@@ -1171,6 +1170,104 @@ ns.TestKit.Define({
 				r:Log(("%s redraw %.2f ms, %.2f without the update parts; ScanOf %.2f, AddonGone %.2f, NewOf %.2f"):format(addon, all,
 					without, scan, gone, new))
 			end
+		end },
+		{ key = "rowlist", title = "the row button's list: search, keys, a pick", handsOff = true,
+			gameOnly = "real frames and the game's own word on who made them; Tools/offline/addonsmart.lua plays it", run = function(r)
+			local AP = ns.AddonsPage
+			Copies(r)
+			local known = ns.db.foundFrames
+			for name, f in pairs(known) do if f.addon == "BoatTimers" then known[name] = nil end end
+			PlayersPage(true)
+			StandIn("BoatTimersThing", 200)
+			if not PageUp(r) then return end
+			AP.Open("BoatTimers")
+			ns.FindFoundFrames()
+			AP.Redraw()
+			r:Sleep(0.3)
+			local thing = Cards().BoatTimersThing
+			r:Verdict(thing ~= nil, "the find is a card")
+			if not thing then return end
+			-- (Your mouse doesn't count while this runs: a click off the list closes it, as it should, and steering the
+			-- camera lost runs qe683 and likely qcb59. The list keeps what closed it: anything else is a FAIL.)
+			local function OpenList()
+				thing.b[2]:Click()
+				local up = ns.PickListShown()
+				if up then up:UnregisterEvent("GLOBAL_MOUSE_DOWN") end
+				return up
+			end
+			local from = debugprofilestop()
+			local win = OpenList()
+			r:Log(("first open, the window made: %.2f ms"):format(debugprofilestop() - from))
+			r:Verdict(win ~= nil, "the row's button opens its list")
+			if not win then return end
+			r:Sleep(0.3)
+			local function StillUp(what)
+				if ns.PickListShown() then return true end
+				return r:Fail(("%s: the list closed: %s, its button visible %s"):format(what, tostring(win.closedBy),
+					tostring(thing.b[2]:IsVisible()))) and false
+			end
+			if not StillUp("0.3 s after the open") then return end
+			local _, shown, lit = ns.PickListShown()
+			r:Verdict(win.box:HasFocus(), "the search has the keys at once")
+			r:Verdict(#shown > 60 and lit == 1, ("%d rows, row %d lit"):format(#shown, lit))
+			local function ListShot(label)
+				if not StillUp(label) then return false end
+				r:Shot(label, { behind = SettingsPanel })
+				return StillUp(label .. ", after the shot")
+			end
+			local function Inside(what)
+				local left, right, top, bottom = Steps.Num(win:GetLeft()), Steps.Num(win:GetRight()), Steps.Num(win:GetTop()), Steps.Num(win:GetBottom())
+				r:Verdict(left and left >= 0 and bottom >= 0 and top * win:GetScale() <= UIParent:GetHeight() + 1 or false, what .. ": all on the screen")
+				local out, cut = 0, {}
+				for _, row in ipairs(win.rows) do
+					if row:IsShown() then
+						if row:GetBottom() < bottom or row:GetRight() > right then out = out + 1 end
+						if row.words:IsTruncated() then cut[#cut + 1] = row.words:GetText() end
+					end
+				end
+				r:Verdict(out == 0 and #cut == 0, ("%s: rows inside, no name cut (%d out, cut: %s)"):format(what, out, table.concat(cut, ", ")))
+			end
+			Inside("opened")
+			if not ListShot("row list, opened") then return end
+			r:Type(win.box, "raid", "the search")
+			local _, raid = ns.PickListShown()
+			r:Verdict(#raid > 5 and raid[1].label:lower():find("^raid") ~= nil, ("raid: %d rows, first %s"):format(#raid, raid[1] and raid[1].label or "none"))
+			Inside("raid typed")
+			if not ListShot("row list, raid typed") then return end
+			r:Type(win.box, "zzqx", "the search")
+			r:Verdict(win.none:IsShown(), "nothing fits: it says so")
+			if not ListShot("row list, nothing found") then return end
+			win.clear:Click()
+			r:Sleep(0.2)
+			r:Verdict(#select(2, ns.PickListShown()) > 60 and win.box:HasFocus(), "the X empties it and keeps the keys")
+			win:GetScript("OnMouseWheel")(win, -100)
+			r:Sleep(0.1)
+			Inside("scrolled to its end")
+			if not ListShot("row list, scrolled to its end") then return end
+			-- a letter's cost, and what it leaves behind
+			collectgarbage("collect")
+			local kb = collectgarbage("count")
+			from = debugprofilestop()
+			for i = 1, 20 do
+				win.box:SetText(i % 2 == 0 and "ra" or "min")
+				win.box:GetScript("OnTextChanged")(win.box, true)
+			end
+			r:Log(("a letter typed: %.3f ms, %.2f KB"):format((debugprofilestop() - from) / 20, (collectgarbage("count") - kb) / 20))
+			r:Type(win.box, "minimap", "the search")
+			win.box:GetScript("OnEnterPressed")(win.box)
+			r:Sleep(0.3)
+			r:Verdict(ns.PickListShown() == nil and known.BoatTimersThing.follow == "minimap", "Enter picks Minimap and closes: " .. tostring(known.BoatTimersThing.follow))
+			thing = Cards().BoatTimersThing
+			r:Verdict(thing ~= nil and thing.b[2].text:GetText() == ns.RowLabel("minimap"), "the card shows it")
+			if not thing then return end
+			OpenList()
+			r:Sleep(0.2)
+			local _, list, on = ns.PickListShown()
+			r:Verdict(list ~= nil and list[on].value == "minimap", "opened again: Minimap is lit")
+			if not ListShot("row list, Minimap picked") then return end
+			SettingsPanel:Hide()
+			r:Sleep(0.2)
+			r:Verdict(ns.PickListShown() == nil, "the settings closed: the list goes with them")
 		end },
 		{ key = "update", title = "an addon after an update: one new, one gone", handsOff = true,
 			proven = "addonsmart run 1 (q9b20, Forever): Needs a look, 2 frames gone, 1 new, on the list and its page",
