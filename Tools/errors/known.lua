@@ -2249,4 +2249,25 @@ Interface/AddOns/CinematicDev/Options.lua:1454: attempt to call a nil value]],
       [Blizzard_SharedXMLBase/CvarUtil.lua]:13: in function <Blizzard_SharedXMLBase/CvarUtil.lua:9>]],
     source = "the user, Retail, 2026-12-29 13:26:10; in v2.1.77 since abee065c (the search), the page's own since 2026-12-12",
   },
+  {
+    id = "kept-answer-time-unset-no-frames",
+    status = "fixed",
+    title = "Every frame page off: an error a few seconds after login, and CineMode stops (Frames.lua, LookEntries)",
+    match = { all = { "Frames.lua", "field 'lookListAt' (a nil value)" } },
+    why = {
+      call = "now - tickTables.lookListAt, lookListAt nil: the list was never made",
+      caller = "tickTables.LookEntries (Frames.lua), from ns.CalmLook before a frames pass, out of fights",
+      path = "every frame page off -> no frame ever held, so ns.managedVersion never set -> the kept list's version, unset too, equals it -> the list taken as kept -> its time read -> 5 errors in 3 s, the safety stop",
+      rule = "nil == nil is true in Lua: two versions that were never set look like the same version",
+      pattern = "a kept answer's check, kept.version == version and now - kept.at < n, with no start value for kept.at",
+    },
+    dont = "Give a kept answer's time a start value (-math.huge), or ask that it's there first; never take equal versions as proof it was made.",
+    fix = "2027-01-02, 408a8621: lookListAt asked first. Tools/offline/everythingoff.lua plays with every frame page off; calmlookmatrix.lua has a no-frames case",
+    seen = { "2027-01-02" },
+    example = [[Interface/AddOns/Cinematic/Frames.lua:18129: attempt to perform arithmetic on field 'lookListAt' (a nil value)
+[Cinematic/Frames.lua]:18129: in function <Cinematic/Frames.lua:18127>
+[Cinematic/Frames.lua]:18153: in function 'FightLook'
+[Cinematic/Frames.lua]:18229: in function <Cinematic/Frames.lua:18228>]],
+    source = "a player, Retail, v2.1.85 (GitHub issue 10, B355); since v2.1.81 (28dc116c)",
+  },
 }
