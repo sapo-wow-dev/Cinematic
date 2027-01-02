@@ -1257,6 +1257,31 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
     source = "test queue q9c83, rangehint step 13 sections, Forever, 2026-12-03 06:53:33",
   },
   {
+    id = "pin-hover-mouseover-refused",
+    status = "fixed",
+    title = "Can't measure restricted regions: the pin asked every managed frame whether the mouse is on it (Frames.lua)",
+    match = { all = { "Can't measure restricted regions", "Frame:IsMouseOver()", "Frames.lua" } },
+    why = {
+      call = "frame:IsMouseOver() in Under (Frames.lua), a managed frame; which one the log didn't say",
+      caller = "the pin click or key (ns.PinFrameUnderMouse), the mouse on no managed frame the game names",
+      path = "Ctrl+Right click over the world or a gap -> PinPick -> Smallest(Under) asks every managed frame -> one refuses -> nothing pinned (x1)",
+      rule = "engine rule forever.plate.region-restricted: a region on a nameplate can't be measured, and the restriction passes through an anchor; that this frame hung on one is a guess",
+      pattern = "IsMouseOver (a measuring read) unguarded on frames that aren't ours",
+    },
+    dont = "Ask ns.MouseOver(frame, ...) for a frame that isn't ours, never frame:IsMouseOver() bare.",
+    fix = "2027-01-02 (B356): ns.MouseOver skips a frame that refuses and logs its name once (\"mouse check: ...\"); the pin and ns.IsEntryHovered use it. Offline pinframe.lua has a refusing frame in each.",
+    seen = { "2027-01-01" },
+    example = [[Frame:IsMouseOver(): Action[FrameMeasurement] failed because[Can't measure restricted regions]: attempted from: Frame:IsMouseOver().
+Lua Taint: Cinematic
+[C]: ?
+[C]: in function 'IsMouseOver'
+[Cinematic/Frames.lua]:5001: in function 'inside'
+[Cinematic/Frames.lua]:4978: in function <Cinematic/Frames.lua:4974>
+[Cinematic/Frames.lua]:5012: in function 'PinPick'
+[Cinematic/Frames.lua]:5235: in function 'PinFrameUnderMouse']],
+    source = "a player's /cine log, v2.1.85, Forever, 2027-01-01",
+  },
+  {
     id = "quest-light-own-point",
     status = "fixed",
     title = "Can't measure restricted regions: Quest Vision's light read its own point under a nameplate",

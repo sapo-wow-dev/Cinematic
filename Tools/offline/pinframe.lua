@@ -485,6 +485,69 @@ do
 	GetBindingKey, GetBindingAction, SetBinding, SaveBindings, GetCurrentBindingSet, GetBindingText = gk, gba, sb, sv, gcs, gbt
 end
 
+-- A frame that can't be measured ("Can't measure restricted regions", what hangs on a nameplate): the pin and the
+-- hover checks skip it and the rest still work, its name logged once (B356, a player's log, v2.1.85).
+do
+	local logged = {}
+	local logWas = ns.Log
+	ns.Log = function(kind, text, ...)
+		if tostring(text):find("^mouse check") then logged[#logged + 1] = kind .. ": " .. text end
+		return logWas(kind, text, ...)
+	end
+	local function Refuse() error("Can't measure restricted regions") end
+	local bad = Fake("PinRefuses", 50, 50)
+	bad.IsMouseOver = Refuse
+	map.IsMouseOver = function() return true end
+	for _, each in ipairs({ clock, bar1, art, bar2 }) do each.IsMouseOver = function() return false end end
+	local entry = { frame = bad, name = "PinRefuses", group = "extra:PinRefuses" }
+	table.insert(ns.managed, 1, entry)
+	ns.db.frameForce = {}
+	local ok, got = pcall(ns.PinPick, nil)
+	Check("a frame refuses: the pin takes the next one under the mouse", ok and got and got.targets[1] == "minimap", got)
+	focus = nil
+	ok, got = pcall(ns.PinFrameUnderMouse, true)
+	Check("a frame refuses: the press pins", ok and ns.db.frameForce.minimap == "show", got)
+	Check("its name is logged, once", #logged == 1 and logged[1]:find("^safety: .*PinRefuses") ~= nil, #logged .. ": " .. tostring(logged[1]))
+	-- The hover check: something else has the mouse, then its own child has. (It keeps the
+	-- mouse's frame for the moment, so the clock moves with each.)
+	local timeWas, focusWas, now = GetTime, ns.MouseFocus, 200
+	GetTime = function() return now end
+	ns.MouseFocus = function() return focus end
+	local function On(frame) focus, now = frame, now + 1 end
+	On(stray)
+	ok, got = pcall(ns.IsEntryHovered, entry)
+	Check("a frame refuses: not hovered, no error", ok and got == false, got)
+	local child = Fake("PinRefusesChild", 10, 10)
+	child:SetParent(bad)
+	On(child)
+	ok, got = pcall(ns.IsEntryHovered, entry)
+	Check("a frame refuses, the mouse on its own button: hovered", ok and got == true, got)
+	-- (By its rect, its scroll bar, a quest section: each has its own ask.)
+	On(nil)
+	local byRect = ns.HoverByRect
+	ns.HoverByRect = function() return true end
+	ok, got = pcall(ns.IsEntryHovered, entry)
+	ns.HoverByRect = byRect
+	Check("a frame hovered by its rect refuses: not hovered, no error", ok and got == false, got)
+	local chat = Fake("PinChat", 300, 200)
+	chat.ScrollBar = Fake("PinChatBar", 10, 200)
+	chat.ScrollBar.IsMouseOver, chat.IsMouseOver = Refuse, function() return true end
+	ok, got = pcall(ns.IsEntryHovered, { frame = chat, name = "PinChat", group = "chat" })
+	Check("a chat window's scroll bar refuses: the window still counts", ok and got == true, got)
+	local trackerWas, tracker = _G.ObjectiveTrackerFrame, Fake("PinTracker", 200, 400)
+	local first, second = Fake("PinQuests1", 200, 50), Fake("PinQuests2", 200, 50)
+	first.IsMouseOver = Refuse
+	local pads
+	second.IsMouseOver = function(_, ...) pads = table.concat({ ... }, ",") return true end
+	tracker.GetChildren = function() return first, second end
+	_G.ObjectiveTrackerFrame = tracker
+	ok, got = pcall(ns.IsEntryHovered, { frame = tracker, name = "ObjectiveTrackerFrame", group = "quests" })
+	_G.ObjectiveTrackerFrame = trackerWas
+	Check("a quest section refuses: the next one counts, with its reach", ok and got == true and pads == "4,-4,-4,4", tostring(got) .. " " .. tostring(pads))
+	table.remove(ns.managed, 1)
+	ns.Log, GetTime, ns.MouseFocus = logWas, timeWas, focusWas
+end
+
 ns.managed = saved
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

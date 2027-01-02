@@ -3202,6 +3202,30 @@ local function IsInside(frame, ancestor)
 	return false
 end
 
+-- Whether the mouse is over a frame's rect (the offsets as IsMouseOver's). A frame that
+-- can't be measured right now ("Can't measure restricted regions": what hangs on a
+-- nameplate) errors when asked: it counts as not under the mouse, and its name is logged
+-- once a session, so a player's /cine log says which (B356). Asked many times a second:
+-- nothing is made unless one refuses.
+do
+	local refused = setmetatable({}, { __mode = "k" })
+	function ns.MouseOver(frame, ...)
+		local ok, over = pcall(frame.IsMouseOver, frame, ...)
+		if ok then return ns.Flag(over) end
+		if not refused[frame] then
+			refused[frame] = true
+			local name = ns.Name(frame)
+			if not name and frame.GetDebugName then
+				local okName, path = pcall(frame.GetDebugName, frame)
+				if okName and not (issecretvalue and issecretvalue(path)) then name = path end
+			end
+			ns.Log("safety", "mouse check: " .. tostring(name or "a frame with no name")
+				.. " refused to say if the mouse is on it, skipped: " .. tostring(over))
+		end
+		return false
+	end
+end
+
 -- The mouse on one of an action bar's own buttons (frame.actionButtons) that
 -- an addon moved into a frame of its own (ClassicUI Forever's holders): it
 -- isn't inside the bar any more, but it's still the bar's. (Each bar's
@@ -3380,7 +3404,7 @@ function ns.IsEntryHovered(entry)
 		for i = 1, select("#", tracker:GetChildren()) do
 			local child = select(i, tracker:GetChildren())
 			if child ~= tracker.NineSlice and not IsForbidden(child) and ns.Flag(child:IsVisible())
-				and ns.Flag(child:IsMouseOver(4, -4, -4, 4)) then
+				and ns.MouseOver(child, 4, -4, -4, 4) then
 				return true
 			end
 		end
@@ -3395,7 +3419,7 @@ function ns.IsEntryHovered(entry)
 			return ns.Flag(entry.frame:IsVisible())
 		end
 		local focus = MouseFocus()
-		if not (ns.Flag(entry.frame:IsVisible()) and ns.Flag(entry.frame:IsMouseOver())
+		if not (ns.Flag(entry.frame:IsVisible()) and ns.MouseOver(entry.frame)
 			and (not focus or focus == WorldFrame or IsInside(focus, entry.frame))) then
 			return false
 		end
@@ -3417,7 +3441,7 @@ function ns.IsEntryHovered(entry)
 		local name = entry.frame:GetName()
 		for _, key in ipairs(ns.CHAT_SCROLL_PARTS) do
 			local part = entry.frame[key] or (name and _G[name .. key])
-			if part and part.IsMouseOver and ns.Flag(part:IsVisible()) and ns.Flag(part:IsMouseOver()) then
+			if part and part.IsMouseOver and ns.Flag(part:IsVisible()) and ns.MouseOver(part) then
 				return true
 			end
 		end
@@ -3432,7 +3456,7 @@ function ns.IsEntryHovered(entry)
 	-- some addons' frames are 1x1 with all they draw around it, Bartender4's
 	-- bars and ClassicUI Forever's quest watch. Not chat windows, which go
 	-- by their rect.)
-	if not ns.Flag(entry.frame:IsMouseOver())
+	if not ns.MouseOver(entry.frame)
 		and (entry.group == "chat" or not IsInside(MouseFocus(), entry.frame)) then
 		return false
 	end
@@ -4998,7 +5022,7 @@ do
 		-- (ns.pinOver: the in-game test stands in for the mouse's place.)
 		if ns.pinOver then
 			if not ns.pinOver(frame) then return false end
-		elseif not ns.Flag(frame:IsMouseOver()) then
+		elseif not ns.MouseOver(frame) then
 			return false
 		end
 		local area, screen = Area(frame), UIParent:GetWidth() * UIParent:GetHeight()
