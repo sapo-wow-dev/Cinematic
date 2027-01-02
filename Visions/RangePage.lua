@@ -408,7 +408,13 @@ function ns.CreateRangePage(kit)
 			if view == "You" then return Used("You") and #Here("You") > 0 end
 			return (view == "Plate" or view == "Frame") and HasMark(view)
 		end
-		local function MoreOpen() return InDistance() and deep and #picks > 0 end -- (the distance's)
+		-- (The distance's. Closed by itself with no distance on any more, a reset's or a profile's: nothing was left to show.)
+		local function DistanceDeep()
+			local slot = deep and DistanceSlot(view)
+			if deep and not (slot and not Group.Off(slot)) then deep = false end
+			return deep
+		end
+		local function MoreOpen() return InDistance() and DistanceDeep() and #picks > 0 end
 		local function OnPosition() return (MoreOpen() or InLooks() and tab == "Position") and HasPosition() end
 		local Pick, distance -- (below)
 		local eyeWalks = false
@@ -1362,7 +1368,7 @@ function ns.CreateRangePage(kit)
 
 		-- Distance, the place's other group; its More goes on with Spell's and Position's lines that are its own too. ------------
 		distance = Group.MakePage({ P = P, kit = kit, content = content, at = AT, when = WHEN, colors = COLORS, same = Same, saved = Saved,
-			view = function() return view end, open = InDistance, deep = function() return deep end, slot = DistanceSlot, slots = DistanceRows,
+			view = function() return view end, open = InDistance, deep = DistanceDeep, slot = DistanceSlot, slots = DistanceRows,
 			distance = function() return stage and stage.Distance() or 0 end, setDeep = SetDeep, settle = Settle, touched = Touched,
 			tip = Tip, button = TextButton, drop = Drop, dots = Dots, colorOf = ColorOf, setColor = SetColor, colorBy = ColorBy,
 			newRow = function(type)
