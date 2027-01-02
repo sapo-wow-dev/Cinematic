@@ -4,8 +4,8 @@
 -- The farthest range is the distance's row itself (Visions/RangeHint.lua: its spell, its two colors, its When), so with no
 -- other one it's as it always was. The closer ones: one setting a place and class, "id:color" joined by commas. An id is an
 -- attack's, "melee", "talents" or "auto" as a row's own, or a plain distance (-20: 20 yd).
--- Cost: nothing with no closer range. With some: each asked till one says yes, 4 times a second with the distance, 0.0034 ms a
--- question; the list read again only after a setting or your bars changed.
+-- Cost: nothing with no closer range. With some: each asked till one says yes, 4 times a second with the distance (10 with a
+-- plain distance as the farthest), 0.0034 ms a question; the list read again only after a setting or your bars changed.
 local _, ns = ...
 ns.Module("visions", function()
 local DEFAULTS = ns.DEFAULTS

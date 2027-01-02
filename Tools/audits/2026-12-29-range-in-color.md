@@ -27,6 +27,12 @@ Test: Tools/offline/rangecolormatrix.lua retail
 | range-in-color | look=distance when=in | out of range color | in range color |
 | range-in-color | look=distance when=arrive | out of range color | in range color |
 | range-in-color | look=distance when=pressin | out of range color | in range color |
+| range-in-color | look=distance when=always | out of range color | in range color |
+| range-in-color | look=distance when=out | out of range color | in range color |
+| range-in-color | look=distance when=leave | out of range color | in range color |
+| range-in-color | look=distance when=pressout | out of range color | in range color |
+
+(The last four: 2027-01-02, ab07b267. The Distance has its own group, which opens on its closest range, whatever its When.)
 
 ## Expectations changed
 | File | Check | Was | Now | OK'd |

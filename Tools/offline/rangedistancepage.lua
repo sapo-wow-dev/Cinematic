@@ -195,6 +195,23 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	Kit.Check("a look picked beside it: a row of its own", #R.Picks() == 1 and Value("rangeLookPlate") == "yards" and Value(ns.RANGE_ROW_CHOICE[R.Picks()[1]]) == "brackets",
 		tostring(R.Picks()[1]))
 	Kit.Is("the distance kept", Said(), "2136 116*")
+	-- No attack on your bars: the picture goes by the farthest range given, as the game does (Evaluate, Visions/RangeHint.lua).
+	for key in pairs(db) do if type(key) == "string" and key:find("^range") then db[key] = nil end end
+	for i = #BAR, 1, -1 do BAR[i] = nil end
+	wow.Fire("ACTIONBAR_SLOT_CHANGED")
+	wow.Fire("SPELLS_CHANGED")
+	db.rangeOffPlate, db.rangeLookPlate, db.rangePlaceWhenPlate = false, "yards", "out"
+	db[D.Key("Plate")] = "-20:ffff00"
+	ns.RangeHintRefresh() ns.RangeLooksRefresh()
+	R.Go("Plate")
+	P.Touched()
+	local function Words(yards)
+		R.stage.At(yards, 1)
+		local box = R.stage.boxes.Plate
+		return box.words:GetAlpha() > 0.5
+	end
+	Kit.Is("no attack, 20 yd given, Out of range: nothing at 12 yd in the picture", Words(12), false)
+	Kit.Is("and there at 30", Words(30), true)
 	Flush(SettingsPanel, 0.3)
 	for i = warned + 1, #wow.warnings do Kit.Check("no error", false, wow.warnings[i]) end
 	Kit.Check("Y can", Y.Can())

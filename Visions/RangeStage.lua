@@ -440,7 +440,7 @@ function ns.MakeRangeStage(picture, how)
 				if when ~= pl.when then pl.upAt, pl.heldUntil, pl.wasIn, pl.kept = nil, 0, nil, false end
 				pl.when = when
 				pl.keep = ns.RANGE_KEEP_KEY[slot] and tonumber(Setting(ns.RANGE_KEEP_KEY[slot]))
-				pl.spell = ns.RangeHintChosenSpell(slot)
+				pl.spell = ns.RangeHintChosenSpell(slot) or ns.RangeDistance.Farthest(slot) -- (as in play: RangeHint.lua's Evaluate)
 				pl.yards = Yards(pl.spell)
 				pl.choice = ns.RANGE_ROW_CHOICE[slot] and Setting(ns.RANGE_ROW_CHOICE[slot])
 				Use(pl.spell)
