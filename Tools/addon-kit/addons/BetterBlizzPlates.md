@@ -38,3 +38,4 @@ More features on the game's own nameplates. Unlike Plater or Platynator, it draw
 - Parts that ignore the plate's alpha: class icon (classIcon.lua:767), party pointer (partyPointer.lua:138), raid marker with its "full alpha" option (:5663).
 - It sets the plate unit frame's alpha itself: non-target alpha (:5550-5590), a hidden NPC kept at 0 by a SetAlpha hook (:4369).
 - It skips its login settings writes when Plater is loaded with its `skipCVarsPlater` (:3318).
+- Its own nameplate debuffs (`enableNameplateAuraCustomisation`): the game's are turned off and its own drawn in `UnitFrame.bbpAuraSet` (`.debuffs`, `.buffrow`, `.buffs`, `.cc`), set up by `BBP.BindNameplateAuras`. Their size is secret and an ordinary frame can't hang on them (engine rule forever.auracontainer.who-may-hang-on-it). Range Vision's Above marks do since 2027-01-02 (B358).

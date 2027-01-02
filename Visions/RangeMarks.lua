@@ -345,8 +345,13 @@ local function BoxOf(family)
 		parent, boxes.portrait = frame, portrait
 	elseif family == "You" then
 		parent = _G.CinematicRangeHint or UIParent
+	elseif ns.PlateOwnDebuffs then
+		-- (The one kind the game lets hang on another addon's debuffs, rule forever.auracontainer.who-may-hang-on-it. Only with such
+		-- an addon in; a client without it: an ordinary one.)
+		local ok, made = pcall(CreateFrame, "Frame", nil, parent, "DisableUntrustedLayoutScriptsTemplate")
+		box = ok and made or nil
 	end
-	box = CreateFrame("Frame", nil, parent)
+	box = box or CreateFrame("Frame", nil, parent)
 	box:SetSize(1, 1)
 	box:EnableMouse(false)
 	box:Hide()
@@ -527,6 +532,21 @@ local function FreeRow(plate, box, side, base)
 	end
 	return row, off, rise
 end
+-- Another addon's own debuffs over the bar, in place of the game's (Better Blizz Plates, Support/BetterBlizzPlates.lua): that row,
+-- how far off it, how much higher the marks stand for it. Its size is the game's secret, so whether a debuff is up can't be asked:
+-- hung there all the time, the marks ride up as one lands, and the height is taken with one line of debuffs in it.
+-- Cost: as the marks are placed, a few field reads.
+local THEIR_GAP = 3 -- (an empty row stands off the bar already; never lower than with no such addon, so clear of the name)
+local function TheirRow(plate, box)
+	local row, foot, tall
+	if ns.PlateOwnDebuffs then row, foot, tall = ns.PlateOwnDebuffs(plate) end
+	if not row then return nil end
+	local mine, its = Read(box, "GetEffectiveScale"), Read(row, "GetEffectiveScale")
+	local scale = mine and its and mine > 0 and its / mine or 1
+	local rest = box.lift + box.gap
+	local off = math.max(THEIR_GAP, rest - foot * scale)
+	return row, off, math.max(0, (foot + tall) * scale + off - rest)
+end
 -- What the marks hang on now: the row (nil: the bar), how far off it, how much higher for it, whether they were lifted onto it
 -- from where they were moved, and what they'd hang on past the bar's end, and how far off that.
 local function RowFor(plate, box)
@@ -535,6 +555,8 @@ local function RowFor(plate, box)
 	if side == "above" then
 		-- (Moved down onto the bar: under the debuffs there, not on them.)
 		if spot.y < 0 and box.lift + box.gap + spot.y + (box.tall or 13) / 2 <= 0 then return nil end
+		local theirs, up, rise = TheirRow(plate, box)
+		if theirs then return theirs, up, rise end
 		return PlateRow(plate, side, box, box.gap)
 	end
 	local base, off
@@ -589,7 +611,7 @@ local function PlatePlace(box)
 				and pcall(perch.SetPoint, perch, "BOTTOM", row, "TOP", 0, off) and pcall(box.SetPoint, box, "CENTER", perch, "BOTTOM", 0, box.down)
 		elseif side == "above" then
 			ok = pcall(box.SetPoint, box, "LEFT", bar, "LEFT", dx, 0) and pcall(box.SetPoint, box, "RIGHT", bar, "RIGHT", dx, 0)
-				and pcall(box.SetPoint, box, "BOTTOM", row, "TOP", 0, off + math.max(dy, -ROW_GAP)) -- (moved down: no further than onto them)
+				and pcall(box.SetPoint, box, "BOTTOM", row, "TOP", 0, off + math.max(dy, -math.min(ROW_GAP, off))) -- (moved down: no further than onto them)
 		elseif side == "left" then ok = pcall(box.SetPoint, box, "RIGHT", row, "LEFT", dx - off, dy)
 		else ok = pcall(box.SetPoint, box, "LEFT", row, "RIGHT", off + dx, dy) end
 		if not ok then
@@ -985,6 +1007,15 @@ function ns.RangePlateMoved()
 	if ns.RangeLooksPlateMoved then ns.RangeLooksPlateMoved() end
 	if not (boxes.Plate and boxes.Plate.plate) then return end
 	boxes.Plate.plate = nil
+	Draw()
+end
+-- (Another addon set up its own debuffs on a nameplate, or took them off: Support/BetterBlizzPlates.lua.)
+function ns.RangePlateTheirs(unitFrame)
+	local box = boxes.Plate
+	local plate = box and box.plate
+	if not plate or plate.UnitFrame ~= unitFrame or spots.Plate.side ~= "above" or not box:IsShown() then return end
+	if RowFor(plate, box) == box.row then return end
+	box.plate = nil
 	Draw()
 end
 -- (Crowd control came into the debuffs' row, or left it: Plates/PlateLayout.lua.)

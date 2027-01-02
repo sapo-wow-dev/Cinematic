@@ -14,6 +14,10 @@
 --   Target Indicator, Friend/Guildie: on the plate, not its bar, so with only
 --     the name up they stayed where the bar or the game's hidden name is. They
 --     go on the name you see, at the side picked in BBP, and back with the bar.
+--
+-- BBP turns the game's debuffs on a nameplate off and draws its own, so Range
+-- Vision's distance and icons over the bar lay on them (a player, 2027-01-02,
+-- B358): ns.PlateOwnDebuffs says where they are (Visions/RangeMarks.lua).
 -- Cost: only with BBP in, as a plate's fade moves or BBP draws one of them; a
 -- few field reads a plate, a call only for what changed, no garbage.
 local _, ns = ...
@@ -149,6 +153,27 @@ function ns.PlateExtraOf(icon)
 	if info then return info.on, info.set, info.alpha end
 end
 
+-- The top row of BBP's own over a plate's bar (its debuffs, or the buffs it
+-- stands on them), how high over the bar that row starts with no debuff up,
+-- and how tall a line of debuffs is, in BBP's units; nil: none, the game's own
+-- are there.
+local function OwnDebuffs(plate)
+	local db, uf = rawget(_G, "BetterBlizzPlatesDB"), plate.UnitFrame
+	if not (type(db) == "table" and db.enableNameplateAuraCustomisation and uf and ns.Reachable(uf)) then return nil end
+	local set = rawget(uf, "bbpAuraSet")
+	local row = set and set.debuffs
+	if not (row and row.bbpWanted) then return nil end
+	local tall = 0
+	for _, group in pairs(row.bbpApplied or {}) do tall = math.max(tall, tonumber(group.cellH) or 0) end
+	if tall == 0 then tall = 20 end
+	local foot, buffs = tonumber(row.bbpY) or 0, set.buffrow
+	if buffs and buffs.bbpWanted and buffs.bbpRelTo == row then return buffs, foot + (tonumber(buffs.bbpY) or 0), tall end
+	return row, foot, tall
+end
+local function OnBound(_, unitFrame)
+	if ns.RangePlateTheirs then ns.RangePlateTheirs(unitFrame) end
+end
+
 ns.WhenAddonLoads("BetterBlizzPlates", function()
 	ns.plateQuestMarks.Start({
 		setting = "bbpMoveIcons",
@@ -163,6 +188,10 @@ ns.WhenAddonLoads("BetterBlizzPlates", function()
 		end,
 	})
 	local bbp = rawget(_G, "BBP")
+	if type(bbp) == "table" and type(bbp.BindNameplateAuras) == "function" then
+		ns.PlateOwnDebuffs = OwnDebuffs
+		ns.TimedHook(FILE, bbp, "BindNameplateAuras", OnBound)
+	end
 	if type(bbp) ~= "table" or type(bbp.PlaceTargetIndicator) ~= "function"
 		or type(bbp.PositionFriendIndicator) ~= "function" then return end
 	ns.RefreshPlateExtras = Refresh

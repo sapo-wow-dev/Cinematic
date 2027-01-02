@@ -14,6 +14,7 @@
 --            on BBP's spot with the switch off and with CineMode off
 --   players  its class icon and party pointer on friendly players: gone with the
 --            plate and with its bar, back with them
+--   rangetext  Range Vision's distance and icon over BBP's own debuffs; Right, Left and the beacon only looked at
 --   list     your addon list back (a Reload click)
 -- Yours: stand by a few NPCs with names (a vendor, a trainer). Into
 -- CinematicDB.bbpSupportTestLog.
@@ -456,6 +457,83 @@ ns.TestKit.Define({
 			Steps.Cine(r, false)
 			JudgePlayers(r, "CineMode off again", "up")
 			r:PlateSetupEnd()
+		end },
+		-- Range Vision's distance and icons over BBP's own debuffs (a player, 2027-01-02, B358; ledger Tools/tests/bbp-range-text.md).
+		-- What may hang on BBP's row was proven by run q6422 (rule forever.auracontainer.who-may-hang-on-it). Their size is secret, so
+		-- clear or not is judged by the shots. Right, Left and the beacon are only looked at: not part of the fix.
+		{ key = "rangetext", title = "Range Vision's distance and icon over its debuffs", seconds = 35,
+			proven = "q1410 2027-01-02 (Forever): distance and icon clear over BBP's debuffs, in a fight too",
+			needs = "an enemy you can put a debuff on, its nameplate showing",
+			gameOnly = "the game's own aura container: its secret size and who may hang on it", run = function(r)
+			if not ns.AddonUp(ADDON) then return r:Skip("BetterBlizzPlates isn't loaded") end
+			if not ns.rangeMarkBoxes then return r:Skip("Range Vision not loaded") end
+			if not r:Verdict(ns.PlateOwnDebuffs ~= nil, "its support for BBP's debuffs is on") then return end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			for _, look in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(look.key, "none") end
+			r:Set("rangeCopyPlate3", false)
+			r:Set(ns.RANGE_OFF_KEY.Plate, false)
+			for _, place in ipairs({ "Plate", "Plate2" }) do
+				r:Set("rangePlaceAlways" .. place, true) r:Set("rangePlaceWhen" .. place, "always")
+				r:Set(ns.RangeHintSpellKey(place), "auto")
+			end
+			r:Set("rangeYardsPlateText", "range") r:Set("rangeYardsPlateSize", 1) r:Set("rangeYardsPlateAlign", "center")
+			for _, key in ipairs({ "X", "Y", "OffX", "OffY" }) do r:Set("rangeSpotPlate" .. key, 0) end
+			local function Show(side, icon)
+				r:Set("rangeSpotPlate", side)
+				r:Set("rangeLookPlate", icon and "spell" or "yards")
+				r:Set("rangeCopyPlate2", icon and true or false) r:Set("rangeLookPlate2", icon and "yards" or "none")
+				ns.RangeHintRefresh() ns.RangeLooksRefresh()
+				r:Sleep(0.4)
+			end
+			local function Plate() return C_NamePlate.GetNamePlateForUnit("target") end
+			local function Set()
+				local plate = Plate()
+				local uf = plate and ns.Reachable(plate) and plate.UnitFrame
+				return uf and ns.Reachable(uf) and rawget(uf, "bbpAuraSet") or nil
+			end
+			local function Ready()
+				return ns.Flag(UnitExists("target")) and not ns.RangeTargetWhyNot() and Plate() ~= nil and Set() ~= nil
+			end
+			-- Shown, and hung on BBP's top row: its debuffs, or the buffs it stacks on them.
+			local function Hung(label, icon)
+				local box, set = ns.rangeMarkBoxes.Plate, Set()
+				local plate = Plate()
+				local want = plate and ns.PlateOwnDebuffs(plate)
+				local words, art = box and box.words[1], box and box.icons[1]
+				local up = words and words:IsVisible() and (not icon or art and art:IsVisible()) or false
+				r:Log(("%s: on %s, %s off it, counted %s higher, the buff row %s, in a fight %s"):format(label,
+					box and box.row and set and (box.row == set.debuffs and "BBP's debuffs" or box.row == set.buffrow and "BBP's buffs over them" or "another row") or "the bar",
+					Steps.Show(box and box.off), Steps.Show(box and box.over), set and set.buffrow and tostring(set.buffrow.bbpWanted) or "none", tostring(InCombatLockdown())))
+				r:Verdict(up and want ~= nil and box.row == want, label .. ": shown, and hung over BBP's row")
+			end
+			Show("above")
+			r:WaitFor("Target an enemy whose nameplate shows, no attack yet", { handsOff = Ready() or nil, check = Ready })
+			r:Sleep(0.6)
+			Hung("no debuff yet")
+			r:Shot("no debuff yet: the distance a little over the bar", { before = 0.3 })
+			r:WaitFor("Put a lasting debuff on your target (two or three if you can)", { events = { "UNIT_AURA" }, filter = function(_, unit)
+				return unit == "target" and InCombatLockdown()
+			end })
+			r:Sleep(0.8)
+			Hung("a debuff landed")
+			r:Shot("a debuff landed: the distance clear over the icons", { before = 0.3 })
+			Show("above", true)
+			Hung("a spell icon and the distance, set in the fight", true)
+			r:Shot("a spell icon and the distance, clear over the debuffs", { before = 0.3 })
+			-- (Only looked at.)
+			Show("above", true)
+			r:Set("rangeLookPlate", "beacon")
+			ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			r:Sleep(0.4)
+			r:Shot("LOOK ONLY: the beacon with the distance", { before = 0.3 })
+			for _, side in ipairs({ "right", "left" }) do
+				Show(side)
+				local box = ns.rangeMarkBoxes.Plate
+				local set = Set()
+				r:Log(("%s: on %s; BBP's buffs %s, crowd control %s"):format(side, box and box.row and "a row of the game's" or "the bar",
+					set and set.buffs and tostring(set.buffs.bbpWanted) or "none", set and set.cc and tostring(set.cc.bbpWanted) or "none"))
+				r:Shot("LOOK ONLY: the distance " .. side, { before = 0.3 })
+			end
 		end },
 		{ key = "list", title = "your addon list back", run = function(r)
 			if not CinematicDB.bbpSupportSolo then return r:Log("solo wasn't set by this test") end
