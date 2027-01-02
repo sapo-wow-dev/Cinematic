@@ -1075,7 +1075,9 @@ function AP.FoundList()
 	local names = {}
 	for name, known in pairs(db.foundFrames) do
 		-- (one whose addon isn't loaded now stays off: its row is with the addon when it's back)
-		if not known.dismissed and (not known.addon or ns.AddOnLoaded(known.addon)) then names[#names + 1] = name end
+		-- (nor one that has no frame now, but for one you added: Add could do nothing for it)
+		if not known.dismissed and (not known.addon or ns.AddOnLoaded(known.addon))
+			and (db.extraFrames[name] or ns.JoinedRow(name) or ns.FoundIsThere(name)) then names[#names + 1] = name end
 	end
 	table.sort(names, function(a, b) return NameKey(a) < NameKey(b) end)
 	local held = HeldOf(names)
@@ -1151,7 +1153,7 @@ function AP.ScanOf(addon)
 	local supported = ns.IsSupportedAddon(addon)
 	for name, known in pairs(db.foundFrames) do
 		if known.addon == addon and not known.dismissed and (known.update or not supported)
-			and not db.extraFrames[name] and not ns.JoinedRow(name) then
+			and not db.extraFrames[name] and not ns.JoinedRow(name) and ns.FoundIsThere(name) then
 			if ns.UNNAMED_PREFIX and name:sub(1, #ns.UNNAMED_PREFIX) == ns.UNNAMED_PREFIX then
 				out.skipped = out.skipped + 1
 			else
@@ -1222,6 +1224,7 @@ local function ClearedNames(addon)
 	local supported = ns.IsSupportedAddon(addon)
 	for name, known in pairs(db.foundFrames) do
 		if known.addon == addon and known.dismissed and (known.update or not supported) and not db.extraFrames[name]
+			and ns.FoundIsThere(name)
 			and not (ns.UNNAMED_PREFIX and name:sub(1, #ns.UNNAMED_PREFIX) == ns.UNNAMED_PREFIX) then
 			out[#out + 1] = name
 		end
@@ -2160,11 +2163,14 @@ local function BuildDetail(v)
 				b:SetLabel(L["Add"])
 				b:Paint(false, false)
 				b:SetScript("OnClick", function()
-					if ns.FrameMapAccept(f.addon, f.name, f.follow) then
+					local ok, why = ns.FrameMapAccept(f.addon, f.name, f.follow)
+					if ok then
 						S.scanFlash[f.name] = true
 						if AP.refreshExtras then AP.refreshExtras() end
-						AP.Redraw()
+					elseif why ~= "held by a row" then -- (that one the chat has said: ns.AdoptFoundFrame)
+						ns.Print(L["%s can't be turned on: %s."]:format(f.name, why or "?"))
 					end
+					AP.Redraw()
 				end)
 				b:SetShown(not f.blocked) -- (several rows' frames inside: its line names them)
 				-- the row it would follow: a menu of them all (a box that holds a row's frames goes with that one)

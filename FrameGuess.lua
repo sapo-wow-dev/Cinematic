@@ -594,6 +594,14 @@ end
 -- from until it has its own (ns.ROW_FALLBACK), when there was a guess.
 local UNNAMED = "@"
 ns.UNNAMED_PREFIX = UNNAMED
+-- Whether a found frame is there now. A name stays on file across logins, and a window an addon makes
+-- only when it opens (Skycoat's first setup) has no frame after a /reload: Add could do nothing for it,
+-- and said nothing. Kept on file, so it's listed again once its addon makes it.
+-- Cost: one global read a listed find, as a list is drawn.
+function ns.FoundIsThere(name)
+	local unnamed = ns.UNNAMED_PREFIX
+	return type(rawget(_G, name)) == "table" or name:sub(1, #unnamed) == unnamed
+end
 
 local rowKeys -- (the Standard Frames rows' keys, made when first needed)
 local function IsRowKey(key)

@@ -315,6 +315,10 @@ for _, client in ipairs({ "forever", "retail" }) do
 	do
 		local realGetDB, realPrefix = ns.GetDB, ns.UNNAMED_PREFIX
 		ns.UNNAMED_PREFIX = "@@"
+		-- (a find is listed while its frame is there: each stand-in name has one)
+		for _, name in ipairs({ "MysteryAlpha", "MysteryBar", "MysteryHidden", "MysteryTwo", "FishFryOwn", "Raid10", "Raid2" }) do
+			rawset(_G, name, CreateFrame("Frame", nil, UIParent)) -- (this client's own)
+		end
 		local fake = { frameMaps = {}, extraFrames = {}, foundFrames = {
 			MysteryBar = { addon = "Mystery" }, MysteryAlpha = { addon = "Mystery" }, ["@@Mystery"] = { addon = "Mystery", count = 3 },
 			OtherThing = { addon = "Other" }, MysteryGone = { addon = "Mystery", dismissed = true },

@@ -394,6 +394,7 @@ ns.TestKit.Define({
 					db.foundFrames[name] = { addon = "SomeUnreadAddon" }
 				end
 				-- (one known by its name only, never seen: it goes to the closed fold, not the list)
+				if not _G.SomeUnreadAddonNeverSeen then CreateFrame("Frame", "SomeUnreadAddonNeverSeen", UIParent):Hide() end
 				db.foundFrames["SomeUnreadAddonNeverSeen"] = { addon = "SomeUnreadAddon", byName = true }
 				AP.Redraw()
 				r:Sleep(0.4)

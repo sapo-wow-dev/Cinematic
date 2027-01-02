@@ -11677,3 +11677,7 @@ L["Dress your screen in your class's own art: unit frames, minimap ring, cast ba
 L["Talents button when inspecting is gone: it could make your action bars vanish in the next fight. Buff running out now has one list, Your buffs: switch a buff off and it never shows. With a Class theme on, a creature's name panel shows its side: red, yellow, green or gray."] = "El botón de talentos al inspeccionar ya no está: podía hacer que tus barras de acción desaparecieran en el siguiente combate. Beneficio a punto de acabar tiene ahora una sola lista, Tus beneficios: desactiva un beneficio y no se mostrará nunca. Con un tema de clase activado, el panel del nombre de una criatura muestra su bando: rojo, amarillo, verde o gris."
 L["Fishing: quick recast and lures"] = "Pesca: relanzamiento rápido y cebos"
 L["Cast again with one click just after a cast. On Forever, your next click can put a lure on after a fish gets away. Both are off until you turn them on."] = "Vuelve a lanzar con un clic justo después de un lanzamiento. En Forever, tu siguiente clic puede poner un cebo cuando se te escapa un pez. Ambas opciones están desactivadas hasta que las actives."
+
+-- What's new: Skycoat support (Changelog.lua, 2027-01-02)
+L["Skycoat support"] = "Compatibilidad con Skycoat"
+L["Skycoat's snow, rain and sand now show on your player frame too, and fade and come back with the frame they're on."] = "La nieve, la lluvia y la arena de Skycoat se ven ahora también en tu marco de jugador, y se desvanecen y vuelven con el marco en el que están."

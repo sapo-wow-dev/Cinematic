@@ -1,0 +1,6 @@
+# Skycoat's named frames that Support/Skycoat.lua doesn't name, each with why
+# it needs no line there (Tools/addon-check.py check 3). A new frame of its
+# that's in neither = a MISS: decide it. One per line: name or glob (*), a
+# space, why. Read against v1.0.5 (Forever), 2027-01-02.
+
+SkycoatMinimapButton its minimap button: the minimap's addon buttons take it

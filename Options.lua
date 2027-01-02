@@ -16046,7 +16046,7 @@ function PageMakers.CreateExtrasPanel()
 		local db = ns.GetDB()
 		local names = {}
 		for name, known in pairs(db.foundFrames) do
-			if FoundListed(known) and not db.extraFrames[name] and not ns.JoinedRow(name) then names[#names + 1] = name end
+			if FoundListed(known) and not db.extraFrames[name] and not ns.JoinedRow(name) and ns.FoundIsThere(name) then names[#names + 1] = name end
 		end
 		for _, name in ipairs(names) do ns.AdoptFoundFrame(name, true) end
 		RefreshExtras()
@@ -16093,7 +16093,9 @@ function PageMakers.CreateExtrasPanel()
 		local db = ns.GetDB()
 		local names = {}
 		for name, known in pairs(db.foundFrames) do
-			if FoundListed(known) then names[#names + 1] = name end
+			if FoundListed(known) and (db.extraFrames[name] or ns.JoinedRow(name) or ns.FoundIsThere(name)) then
+				names[#names + 1] = name
+			end
 		end
 		-- (Hover Find's picks so far, at the top: on the list once it stops.)
 		local picking = {}

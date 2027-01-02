@@ -176,6 +176,25 @@ Check("Add all: the ready ones only", tostring(db.extraFrames.BagSyncQuestList) 
 	.. tostring(db.extraFrames.BagSyncThing) .. tostring(db.extraFrames.OddlyNamedTarget) .. tostring(db.extraFrames.BagSyncSearchBox),
 	"truetruenilnilnil")
 Check("Find by name's Load all: the same rule", AP.FoundList().toAdd, 0)
+-- A find on file whose frame isn't there now (a window made only when it opens, Skycoat's setup,
+-- 2027-01-02): not offered, its Add could do nothing; listed again once it's there.
+do
+	local function Named()
+		local n, m = 0, 0
+		for _, each in ipairs(AP.ScanOf("BagSync").named) do if each.name == "BagSyncSetup" then n = n + 1 end end
+		for _, each in ipairs(AP.FoundList().rows) do if each.name == "BagSyncSetup" then m = m + 1 end end
+		return n .. "/" .. m .. "/" .. AP.ClearedOf("BagSync")
+	end
+	f.BagSyncSetup = { addon = "BagSync", byName = true, clue = "none" }
+	Check("no frame for it now: on neither list", Named(), "0/0/0")
+	f.BagSyncSetup.dismissed = true
+	Check("... nor counted as cleared", Named(), "0/0/0")
+	f.BagSyncSetup.dismissed = nil
+	Frame("BagSyncSetup", "BagSync")
+	Check("its frame made: listed again", Named(), "1/1/0")
+	f.BagSyncSetup = nil
+	Drop("BagSyncSetup")
+end
 
 -- Updates -----------------------------------------------------------------------------------
 local driver

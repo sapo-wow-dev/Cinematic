@@ -124,6 +124,7 @@ Support\ShamanPower.lua
 Support\SpellActivationOverlay.lua
 Support\ActionBarAuras.lua
 Support\ForeverFaces.lua
+Support\Skycoat.lua
 Support\FishFry.lua
 Support\WhisperMessenger.lua
 Frames.lua
@@ -686,6 +687,7 @@ Dev\HealKitSupportTest.lua
 Dev\FishFrySupportTest.lua
 Dev\ForeverImmersionSupportTest.lua
 Dev\ForeverFacesSupportTest.lua
+Dev\SkycoatSupportTest.lua
 Dev\TotalRP3SupportTest.lua
 Dev\WhisperMessengerSupportTest.lua
 Dev\LeatrixPlusSupportTest.lua

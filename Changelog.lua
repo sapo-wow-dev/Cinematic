@@ -11,6 +11,8 @@
 local _, ns = ...
 
 ns.CHANGELOG_FEATURES = {
+	{ date = "2027-01-02", page = "Addon Support", client = "forever", title = "Skycoat support",
+		text = "Skycoat's snow, rain and sand now show on your player frame too, and fade and come back with the frame they're on." },
 	{ date = "2026-12-31", page = "Fishing", title = "Fishing: quick recast and lures",
 		text = "Cast again with one click just after a cast. On Forever, your next click can put a lure on after a fish gets away. Both are off until you turn them on." },
 	{ date = "2026-12-31", title = "Small changes to know about",

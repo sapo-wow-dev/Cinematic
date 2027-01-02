@@ -23,7 +23,11 @@ Matrix.Run({
 			reason = c.state == "ondemand" and "DEMAND_LOADED" or c.state == "off" and "DISABLED" or nil } }
 		db.foundFrames, db.extraFrames, db.frameMaps = {}, {}, {}
 		if c.found ~= "none" then
-			for i = 1, 3 do db.foundFrames[name .. "Found" .. i] = { addon = name, byName = c.found == "byname" or nil } end
+			-- (each has its frame: one without isn't listed, addonsmart.lua)
+			for i = 1, 3 do
+				rawset(_G, name .. "Found" .. i, {})
+				db.foundFrames[name .. "Found" .. i] = { addon = name, byName = c.found == "byname" or nil }
+			end
 		end
 		if c.who == "added" then db.foundFrames.UnreadMine, db.extraFrames.UnreadMine = { addon = name }, true end
 		AP.state.homeScanned = c.scanned == "yes"

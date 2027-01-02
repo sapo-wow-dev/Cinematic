@@ -35,6 +35,7 @@ KNOWN_REPOS = {
     "totalrp3": "Total-RP/Total-RP-3",
     "questie": "Questie/Questie",
     "rxpguides": "RestedXP/RXPGuides",
+    "skycoat": "simonjacknine/skycoat",
     "spellactivationoverlay": "ennvina/spellactivationoverlay",
     "whispermessenger": "F0rty-Tw0/WhisperMessenger",
 }
