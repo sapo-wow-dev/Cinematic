@@ -276,7 +276,7 @@ Short, in chat:
 
 ## Phase 2: on the user's OK
 
-- A fix: first read `.claude/skills/bug/two-questions.md` and search where
+- A fix: first read `.claude/skills/fixbug/two-questions.md` and search where
   else the same mistake is, as more places can mean another fix. Make it
   here with what stops it coming back (luacheck, the offline checks, the
   whats-new skill before any commit), then `python -I Tools/bugs.py fixed

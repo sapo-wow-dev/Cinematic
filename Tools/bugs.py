@@ -1,4 +1,4 @@
-"""The bug list, Tools/bugs.md: one row per bug players could hit. /bug,
+"""The bug list, Tools/bugs.md: one row per bug players could hit. /fixbug,
 /checkup, /release and /support change it through this script, never by hand. From the
 repo root:
 
@@ -26,7 +26,7 @@ seen   one more player has it: their date and version join the row, the count
        older version (nothing to do) or the fix didn't hold (open).
 fixed  the fix is made: its commit, or "uncommitted" while it has none. Refused
        until the bug's two questions are answered (the user, 2027-01-02;
-       how: .claude/skills/bug/two-questions.md):
+       how: .claude/skills/fixbug/two-questions.md):
          --searched  the mistake looked for, and where
          --where     where else it is: each place broken, safe (why) or not
                      checked (why); "nowhere else" when there is none
@@ -308,7 +308,7 @@ class Bugs:
                 wrong.append("  %s (%s): %s" % (option, column, problem))
         if wrong:
             raise Refused("%s isn't fixed until its two questions are answered: where else is this an issue, and what "
-                          "stops it coming back? (how: .claude/skills/bug/two-questions.md)\n%s"
+                          "stops it coming back? (how: .claude/skills/fixbug/two-questions.md)\n%s"
                           % (r["#"], "\n".join(wrong)))
         if kept:
             kept.update(now)

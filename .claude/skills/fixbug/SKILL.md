@@ -1,10 +1,10 @@
 ---
-name: bug
-description: The user typed /bug, or describes something in Cinematic that's wrong (a wrong look, a frame stuck hidden or up, a setting that does nothing, a bug they or a test spotted), or asks where else a bug is an issue or how to stop it happening again. Finds the root cause, searches the whole addon for the same mistake, fixes every place, and adds what stops it coming back (a code change, a commit check or a test, seen failing on the old code). A player's message goes to /support and a Lua error or blocked line to /error; both answer the same two questions.
+name: fixbug
+description: The user typed /fixbug, or describes something in Cinematic that's wrong (a wrong look, a frame stuck hidden or up, a setting that does nothing, a bug they or a test spotted), or asks where else a bug is an issue or how to stop it happening again. Finds the root cause, searches the whole addon for the same mistake, fixes every place, and adds what stops it coming back (a code change, a commit check or a test, seen failing on the old code). A player's message goes to /support and a Lua error or blocked line to /error; both answer the same two questions.
 argument-hint: "[what's wrong, or a bug list id like B354]"
 ---
 
-# /bug
+# /fixbug
 
 A bug is done when three things are: its cause is fixed, **every other place with the same mistake** is known, and
 **something stops it coming back**. The last two are [two-questions.md](two-questions.md): read it before step 3.

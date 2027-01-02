@@ -3,7 +3,7 @@ Fix: enemy players (and some friends) whose ID the game hides were colored, sort
 Found by: the user 2027-01-02, from the tooltip's "a secret value was skipped" note
 Code: Core.lua: ns.IsPlayerUnit (new); Plates/PlateParts.lua: TintUnit, PaintGameFriend, ColourBy, PlateKinds.Unit; Effects.lua: PlateKind; Plates/PlateGuild.lua: IsPlayer; UI/TooltipParts.lua: IsPlayerUnit
 Clients: both
-Base: HEAD
+Base: e332e5d9^
 
 ## Before / after
 - Before: in battlegrounds an enemy player's nameplate took the Hostile NPCs color, and a friend with a hidden ID the Friendly NPCs one; a class-colored name or mark fell back to red, yellow or green. A friend just buffed, ID hidden, counted as a minion (plate rows) or an NPC (guild line, tooltip). Every mob's tooltip in a dungeon logged a note once a session.

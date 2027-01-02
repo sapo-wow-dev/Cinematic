@@ -62,7 +62,7 @@ The user hit an error in game. The aim is never "make this line go away": it's t
    - the engine rule (Tools/engine/rules) when a test showed game behavior;
    - for a secret-value error: search for every other read of that same call, fix those too, and add the shape to
      `Tools/offline/secretlint.py` when it didn't catch this one;
-   - **the two questions, for every error**: read `.claude/skills/bug/two-questions.md` and answer both, where else the
+   - **the two questions, for every error**: read `.claude/skills/fixbug/two-questions.md` and answer both, where else the
      same mistake is (start from `why.pattern`) and what stops it coming back (the `check` or test above, seen failing
      on the old code). Do question 1 before writing the fix: more places can mean another fix. A row in the bug list
      (players could hit it: `python -I Tools/bugs.py list --all`, else `add`) gets them with `bugs.py fixed`.

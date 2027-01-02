@@ -1,7 +1,7 @@
 # The two questions every bug fix answers
 
 The user (2027-01-02): "when we get a bug i often find myself having to ask 1 where else is this an issue 2 how do we
-prevent this from happening again". So they're answered without being asked, by /bug, /support and /error alike.
+prevent this from happening again". So they're answered without being asked, by /fixbug, /support and /error alike.
 `python -I Tools/bugs.py fixed` refuses a fix that lacks them.
 
 Both start from the root cause. Not known yet: find it first, the search would look for the wrong thing.
