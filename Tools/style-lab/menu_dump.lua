@@ -870,7 +870,32 @@ local function RangeViews(page, entry)
 		if each[4] then db["rangeSpot" .. type] = each[4] end -- (its Position, its icon or distance there)
 		R.Go(type)
 		Each(type .. " " .. look .. (each[4] and " " .. each[4] or ""))
+		-- (The Distance's own group: its More.)
+		if look == "yards" and R.distance then
+			R.SetDeep(true)
+			At(type .. " yards" .. (each[4] and " " .. each[4] or "") .. ", More")
+			R.SetDeep(false)
+		end
 		ns.RangePressChoices = choices
+	end
+	-- (A color for each range: three, the most, past them all, and Off beside another look.)
+	if R.distance then
+		db[ns.RANGE_ROW_CHOICE.Plate], db.rangePlaceWhenPlate = "yards", "always"
+		db[ns.RangeDistance.Key("Plate")] = "-20:ffd100,-5:ff4533"
+		R.Go("Plate")
+		R.distance.Choose(2)
+		R.stage.At(18, 1)
+		At("Plate yards, three ranges")
+		R.distance.plus:Click()
+		R.distance.plus:Click()
+		At("Plate yards, five ranges")
+		R.distance.Choose(6)
+		At("Plate yards, out of range picked")
+		R.distance.SetWhen("arrive")
+		At("Plate yards, another When")
+		R.distance.SetWhen("off")
+		At("Plate yards, off")
+		db[ns.RANGE_ROW_CHOICE.Plate] = "spell"
 	end
 	db.rangeLookSelfHighlight = true
 	R.Go("Self")

@@ -147,6 +147,7 @@ Visions\RangeYards.lua
 Visions\RangeHint.lua
 Visions\RangeArrive.lua
 Visions\RangeLooks.lua
+Visions\RangeDistance.lua
 Visions\RangeMarks.lua
 Visions\RangeStage.lua
 Visions\RangePage.lua

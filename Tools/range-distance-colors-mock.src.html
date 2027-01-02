@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Range Vision: Distance colors mock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font:14px/1.25 "Friz Quadrata TT",Georgia,serif;padding:14px}
+button{font:inherit;color:inherit}
+.bar{display:flex;gap:6px;margin-bottom:10px;align-items:center;color:#8a8a90;font-size:12px}
+.bar button{background:#24211a;color:#cfc9b8;border:1px solid #3a3528;border-radius:8px;padding:5px 10px;cursor:pointer}
+.bar button.on{color:#ffd100;border-color:#ffd100}
+/* the game's options window at its own pixels: 920 x 724, its list 199 wide */
+.win{width:920px;height:724px;background:#1a1a1b;border:2px solid #5a4c2a;border-radius:6px;position:relative;overflow:hidden}
+.ttl{height:26px;text-align:center;color:#ffd100;line-height:26px;font-size:13px}
+.tree{position:absolute;left:18px;top:64px;width:199px;bottom:46px;background:#111112;padding:8px 0;font-size:13px}
+.tree div{height:22px;line-height:22px;padding-left:26px}.tree .t{color:#ffd100;padding-left:14px}
+.tree .sel{background:linear-gradient(90deg,#0000,#6a5a1a99 40%,#0000)}
+.main{position:absolute;left:236px;top:44px;width:665px;bottom:46px;overflow:hidden auto;padding-left:8px;scrollbar-width:thin;scrollbar-color:#5a4c2a #0000}
+.crumb{display:flex;align-items:center;gap:9px;height:38px;color:#ffd100;border-bottom:1px solid #5a4c2a;margin:0 14px 12px 0;font-size:13px}
+.crumb b{font-weight:400;color:#fff}.crumb i{color:#777;font-style:normal}
+.sw{width:36px;height:18px;border-radius:9px;background:#4a4a50;border:1px solid #6c6c73;position:relative;flex:none;cursor:pointer;padding:0}
+.sw:after{content:"";position:absolute;top:1px;left:1px;width:14px;height:14px;border-radius:50%;background:#c4c4c8}
+.sw.on{background:#3b8f4a;border-color:#6bc77a}.sw.on:after{left:19px;background:#ebf7eb}
+.pic{width:560px;height:140px;border-radius:12px;overflow:hidden;background:#1a232a;border:1px solid #ffffff14;margin-bottom:8px;position:relative;touch-action:none;cursor:grab;user-select:none}
+.me{position:absolute;left:28px;top:56px;width:44px;height:44px;border-radius:50%;border:2px solid #5cb8ff}
+.foe{position:absolute;top:0;width:0;height:100%}
+.foe img{position:absolute;left:-22px;top:82px;width:44px;height:44px;border-radius:50%;border:2px solid #ff4632}
+.plate{position:absolute;left:-55px;top:60px;width:110px;height:13px;background:#c22a20;border:1px solid #000;border-radius:3px}
+.nm{position:absolute;left:-80px;width:160px;top:41px;text-align:center;font-size:12px;color:#ff7a6a;text-shadow:1px 1px 0 #000}
+.txt{position:absolute;left:-100px;width:200px;text-align:center;bottom:101px;white-space:nowrap;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000,1px 1px #000}
+.head{display:flex;align-items:center;gap:10px;width:560px;height:30px;margin-bottom:10px}
+.head h1{font-size:18px;font-weight:400;color:#ffd100;margin:0}.sp{flex:1}
+.back{border:1px solid #3d3d42;background:#1c1c1f;border-radius:7px;width:30px;height:26px;color:#ffd100;cursor:pointer;padding:0}
+.seg{display:flex;height:28px;background:#111112;border:1px solid #3d3d42;border-radius:9px;padding:2px}
+.seg button{border:0;background:none;border-radius:7px;color:#9a9aa0;cursor:pointer;padding:0 13px;font-size:13px}.seg .on{background:#35301c;color:#ffd100}
+.card{width:560px;background:#1c1c1f;border:1px solid #3d3d42;border-radius:10px;padding:3px;margin-bottom:10px}
+.row{min-height:38px;display:flex;align-items:center;padding:0 12px;position:relative;gap:10px;width:100%;border:0;background:none;text-align:left}
+.row+.row:before{content:"";position:absolute;top:0;left:10px;right:10px;height:1px;background:#ffffff12}
+.go{cursor:pointer;border-radius:7px}.go:hover{background:#ffffff0c}.ch{color:#ffd100;width:10px;text-align:center}
+.ic{width:24px;height:24px;border-radius:4px;display:block;flex:none}
+.adds{display:flex;flex-wrap:wrap;gap:6px;width:560px}.adds button{height:28px;padding:0 12px;border-radius:7px;background:#1c1c1f;border:1px solid #3d3d42;color:#bbb;cursor:pointer}.adds button:hover{color:#ffd100}
+/* the range line: 0 to 45 yd, a color up to each spell, the last one past them all */
+.line{position:relative;height:88px;margin:0 14px}
+.z{position:absolute;top:40px;height:16px;border:0;padding:0;cursor:pointer}
+.z:first-of-type{border-radius:8px 0 0 8px}.z.last{border-radius:0 8px 8px 0}
+.z.on:after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:3px;border-radius:2px;background:#ffd100}
+.st{position:absolute;top:8px;width:28px;height:28px;margin-left:-14px;padding:1px;border-radius:6px;background:#1c1c1f;border:1px solid #3d3d42;cursor:pointer;font-size:12px;color:#d8d8dc}
+.st.on{border-color:#ffd100}.st img{width:24px;height:24px;border-radius:4px;display:block}
+.yd{position:absolute;top:66px;width:60px;margin-left:-30px;text-align:center;font-size:11px;color:#9a9aa0}
+.now{position:absolute;top:36px;width:2px;height:24px;margin-left:-1px;background:#fff;pointer-events:none}
+.plus{position:absolute;right:0;top:8px;width:28px;height:28px;border-radius:7px;background:#141416;border:1px solid #3d3d42;color:#ffd100;cursor:pointer;padding:0;font-size:17px;line-height:24px}
+select{background:#101011;border:1px solid #4a4230;border-radius:7px;color:#fff;font:inherit;height:28px;padding:0 8px;width:230px}
+.dot{width:20px;height:20px;border-radius:50%;border:0;outline:1px solid #555;cursor:pointer;padding:0;margin-left:8px;vertical-align:middle}.dot.on{outline:2px solid #ffd100;outline-offset:1px}
+input.dot{appearance:none;background:conic-gradient(#f44,#fd0,#4c4,#4bf,#a5f,#f44)}input.dot::-webkit-color-swatch{opacity:0}
+.tx{background:none;border:0;color:#9a9aa0;cursor:pointer;padding:4px 6px;font-size:13px}.tx:hover{color:#fff}
+input[type=range]{width:190px;accent-color:#c99700}.val{width:44px;text-align:right;color:#e6e6e8}
+.show{display:flex;gap:3px;align-items:center}.show span{height:24px;width:78px;border-radius:4px;padding:0 8px;color:#ffffffb0;font-size:12px;line-height:24px}.show i{width:16px;height:16px;background:#ffd100;border:4px solid #111;outline:1px solid #777;margin-right:8px}
+.strip{display:flex;gap:8px;margin-bottom:10px}.pk{width:38px;height:38px;padding:3px;border-radius:8px;background:#201d12;border:1px solid #ffd100}.pk img{width:30px;height:30px;border-radius:4px;display:block}.pk.p{background:#111112;border-color:#3d3d42;color:#ffd100;font-size:18px}
+.tiles{display:flex;gap:5px;padding:8px}.tiles div{flex:1;height:50px;background:#141416;border:1px solid #0000;border-radius:8px;color:#b8b8bc;font-size:12px;display:flex;align-items:center;justify-content:center}.tiles .on{border-color:#ffd100;color:#ffd100;background:#201d12}
+.off{opacity:.4;pointer-events:none}
+.close{position:absolute;right:18px;bottom:12px;width:92px;height:22px;background:#6a1414;border:1px solid #c8a24a;border-radius:4px;color:#ffd100;text-align:center;line-height:20px;font-size:12px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffd100}
+</style></head><body>
+<div class="bar">Start with <button data-p="three">Blue, yellow, red</button><button data-p="new">As today</button><button data-p="many">Five spells</button></div>
+<div class="win"><div class="ttl">Options</div>
+<div class="tree"><div class="t">Cinematic</div><div>Interface</div><div>Camera</div><div>Atmosphere</div><div class="sel">Visions</div><div>Style</div><div>Help &amp; Community</div></div>
+<div class="main"><div class="crumb">Cinematic <i>&gt;</i> Visions <i>&gt;</i> <b>Range Vision</b><span class="sw on"></span></div>
+<div class="pic" id="pic"><img class="me" id="me" alt="You"><div class="foe" id="foe"><div class="txt" id="txt"></div><div class="nm">Ashpaw</div><div class="plate"></div><img id="bear" alt="Enemy"></div></div>
+<div id="body"></div></div><div class="close">Close</div></div>
+<script>
+const ART=/*ART*/{};
+const $=i=>document.getElementById(i),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const STOPS=[5,10,15,20,25,30,35,40],MAX=45,MOST=5;
+const SP={Melee:["Melee",5],FireBlast:["Fire Blast",20],Frostbolt:["Frostbolt",30],Fireball:["Fireball",35],Scorch:["Scorch",30]};
+const COL={Gold:"#ffd100",White:"#f0f0f0",Red:"#ff4633",Blue:"#5cb8ff",Green:"#5fd35f",Black:"#000000"};
+const yd=r=>SP[r]?SP[r][1]:+r,name=r=>SP[r]?SP[r][0]:r+" yd";
+let S,view,group,sel,d=42,dir=-1,drag=false,rest=0;
+function start(k){
+ S={k,on:true,show:"always",size:140,text:"range",side:"Above",align:"Center",out:"#5cb8ff",steps:[]};
+ if(k==="new"){S.out="#ffd100";S.size=100;S.steps=[["Frostbolt","#5cb8ff"]]}
+ if(k==="three")S.steps=[["Melee","#ff4633"],["FireBlast","#ffd100"]];
+ if(k==="many"){S.out="#f0f0f0";S.steps=[["Melee","#ff4633"],["10","#ff9a3c"],["FireBlast","#ffd100"],["Frostbolt","#5fd35f"],["Fireball","#5cb8ff"]]}
+ view="Plate";group="Distance";sel=0;draw()}
+const sorted=()=>S.steps.sort((a,b)=>yd(a[0])-yd(b[0]));
+// the rule: the color of the shortest range the enemy is inside; past them all, the last one
+const inside=()=>sorted().findIndex(s=>d<=yd(s[0]));
+const colorNow=()=>{const i=inside();return i<0?S.out:S.steps[i][1]};
+const words=()=>{const far=STOPS.find(v=>d<=v),near=[...STOPS].reverse().find(v=>d>v);
+ if(S.text!=="range"&&near)return "> "+near+(S.text==="over"?" yd":"");
+ return !near?"< 5"+(S.text==="bare"?"":" yd"):!far?"> 40 yd":near+"\u2013"+far+" yd"};
+const up=()=>S.on&&S.show!=="off"&&(S.show==="always"||(S.show==="in")===(inside()>=0));
+const row=(l,c)=>`<div class="row"><span>${l}</span><span class="sp"></span>${c}</div>`;
+const seg=(k,list)=>`<div class="seg">${list.map(([v,t])=>`<button class="${S[k]===v?"on":""}" data-set="${k}" data-v="${v}">${t}</button>`).join("")}</div>`;
+const X=v=>v/MAX*100;
+function rangeLine(){
+ const s=sorted(),out=sel>=s.length;let at=0,z="",t="";
+ s.forEach(([r,c],i)=>{const y=yd(r);
+  z+=`<button class="z ${i===sel?"on":""}" style="left:${X(at)}%;width:${X(y-at)}%;background:${c}" data-sel="${i}" aria-label="${name(r)}"></button>`;
+  t+=`<button class="st ${i===sel?"on":""}" style="left:${X(y)}%" data-sel="${i}" title="${name(r)}">${SP[r]?`<img src="${ART[r]}" alt="${name(r)}">`:r}</button><span class="yd" style="left:${X(y)}%">${y} yd</span>`;at=y});
+ z+=`<button class="z last ${out?"on":""}" style="left:${X(at)}%;width:${X(MAX-at)}%;background:${S.out}" data-sel="${s.length}" aria-label="Out of range"></button>`;
+ return `<div class="line">${z}${t}<span class="now" id="now"></span>${s.length<MOST?`<button class="plus" data-new title="Add a range">+</button>`:""}</div>`}
+function pane(){
+ const s=sorted(),out=sel>=s.length,c=out?S.out:s[sel][1],r=out?null:s[sel][0];
+ const taken=v=>s.some((x,i)=>i!==sel&&yd(x[0])===yd(v));
+ const opt=v=>`<option value="${v}" ${v===r?"selected":""} ${v!==r&&taken(v)?"disabled":""}>${SP[v]?name(v)+", "+yd(v)+" yd":name(v)}</option>`;
+ const known=Object.values(COL).includes(c);
+ return `<div class="card">${rangeLine()}`+
+ row("Range",out?`<span>Out of range</span>`:`${s.length>1?`<button class="tx" data-del>Remove</button>`:""}<select id="range" aria-label="Range"><optgroup label="Spells">${Object.keys(SP).map(opt).join("")}</optgroup><optgroup label="Distances">${STOPS.map(v=>opt(""+v)).join("")}</optgroup></select>`)+
+ row("Color",`<span>${Object.entries(COL).map(([n,h])=>`<button class="dot ${h===c?"on":""}" style="background:${h}" data-color="${h}" aria-label="${n}"></button>`).join("")}<input type="color" class="dot ${known?"":"on"}" id="any" value="${c}" aria-label="Any color"></span>`)+`</div>
+ <div class="card">`+row("Show",seg("show",[["off","Off"],["always","Always"],["out","Out of range"],["in","In range"]]))+
+ row("Size",`<input type="range" id="size" min="50" max="300" step="5" value="${S.size}" aria-label="Size"><span class="val">${S.size}%</span>`)+
+ `<button class="row go" data-view="More"><span>More</span><span class="sp"></span><span class="ch">&gt;</span></button></div>`}
+function more(){return `<div class="card"><button class="row go" data-view="Plate"><span class="ch">&lt;</span><span style="color:#ffd100">More</span></button>`+
+ row("Text",seg("text",[["range","10\u201315 yd"],["over","&gt; 10 yd"],["bare","&gt; 10"]]))+
+ row("Side",seg("side",["Above","Below","Left","Right"].map(v=>[v,v])))+
+ row("Line up",seg("align",["Left","Center","Right"].map(v=>[v,v])))+
+ row("Show in",`<span class="show"><i></i><span style="background:#4a2020">Combat</span><span style="background:#4a3a1c">Target</span><span style="background:#20364a">Location</span></span>`)+`</div>`}
+function looks(){return `<div class="strip"><span class="pk"><img src="${ART.Frostbolt}" alt="Frostbolt"></span><button class="pk p">+</button></div><div class="card"><div class="tiles"><div class="on">Icon</div><div>Brackets</div><div>Arrows</div><div>Beacon</div><div>Claws</div></div></div>`}
+function home(){return `<div class="card"><button class="row go" data-view="Plate"><span>Nameplate</span><span class="sp"></span><img class="ic" src="${ART.Frostbolt}" alt=""><span id="homeText"></span><span class="ch">&gt;</span></button></div><div class="adds">${["Under you","Target frame","Screen edge","Camera","Click","Self highlight","Sound"].map(v=>`<button>+ ${v}</button>`).join("")}</div>`}
+function draw(){
+ document.querySelectorAll("[data-p]").forEach(b=>b.classList.toggle("on",b.dataset.p===S.k));
+ let b=view==="Home"?home():`<div class="head"><button class="back" data-view="Home" aria-label="Back">&lt;</button><h1>Nameplate</h1><div class="seg">${["Looks","Distance"].map(g=>`<button class="${g===group?"on":""}" data-group="${g}">${g}</button>`).join("")}</div><span class="sp"></span><button class="sw ${S.on?"on":""}" data-on role="switch" aria-checked="${S.on}" aria-label="Nameplate"></button></div><div class="${S.on?"":"off"}">${group==="Looks"?looks():view==="More"?more():pane()}</div>`;
+ $("body").innerHTML=b;paint()}
+function paint(){
+ $("foe").style.left=90+d/MAX*400+"px";const t=$("txt");t.textContent=up()?words():"";t.style.color=colorNow();t.style.fontSize=13*S.size/100+"px";
+ const pos={Above:"auto 101px",Below:"78px auto",Left:"58px auto",Right:"58px auto"}[S.side].split(" ");t.style.top=pos[0];t.style.bottom=pos[1];
+ t.style.left=S.side==="Left"?"-262px":S.side==="Right"?"62px":"-100px";t.style.textAlign=S.side==="Left"?"right":S.side==="Right"?"left":S.align.toLowerCase();
+ if($("now"))$("now").style.left=X(d)+"%";
+ const h=$("homeText");if(h){h.textContent=words();h.style.color=colorNow()}}
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;const a=t.dataset;
+ if(a.p)return start(a.p);
+ if(a.view)view=a.view;else if(a.group){group=a.group;view="Plate"}else if("on"in a)S.on=!S.on;
+ else if(a.sel)sel=+a.sel;else if(a.set)S[a.set]=a.v;
+ else if(a.color)sel>=S.steps.length?S.out=a.color:S.steps[sel][1]=a.color;
+ else if("del"in a){S.steps.splice(sel,1);sel=Math.max(0,sel-1)}
+ else if("new"in a){const has=v=>S.steps.some(s=>yd(s[0])===yd(v)),r=[...Object.keys(SP),...STOPS.map(String)].find(v=>!has(v)),used=[S.out,...S.steps.map(s=>s[1])];
+  const n=[r,Object.values(COL).find(c=>!used.includes(c))||"#f0f0f0"];S.steps.push(n);sel=sorted().indexOf(n)}
+ else return;draw()});
+document.addEventListener("change",e=>{if(e.target.id==="range"){const s=S.steps[sel];s[0]=e.target.value;sel=sorted().indexOf(s);draw()}else if(e.target.id==="any")draw()});
+document.addEventListener("input",e=>{const v=e.target.value;if(e.target.id==="size"){S.size=+v;e.target.nextSibling.textContent=v+"%";paint()}
+ else if(e.target.id==="any"){sel>=S.steps.length?S.out=v:S.steps[sel][1]=v;paint()}});
+const at=e=>{const b=$("pic").getBoundingClientRect();d=clamp((e.clientX-b.left-90)/400*MAX,1,MAX);paint()};
+$("pic").onpointerdown=e=>{drag=true;$("pic").setPointerCapture(e.pointerId);at(e)};
+$("pic").onpointermove=e=>drag&&at(e);$("pic").onpointerup=$("pic").onpointercancel=()=>{drag=false;rest=2};
+// an enemy walks in to you and back out, 7 yd a second as in the game; still for 2 s after you drag it
+let last=performance.now();
+setInterval(()=>{const n=performance.now(),s=Math.min(.1,(n-last)/1000);last=n;if(drag||matchMedia("(prefers-reduced-motion:reduce)").matches)return;if(rest>0){rest-=s;return}
+ d+=dir*7*s;if(d<=2){d=2;dir=1;rest=1}if(d>=44){d=44;dir=-1;rest=1}paint()},33);
+$("me").src=ART.me;$("bear").src=ART.bear;start("three");
+</script></body></html>

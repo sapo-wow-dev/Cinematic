@@ -335,13 +335,14 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 	end
 	Check(not Has((function() R.Go("Camera") Tile("breathe"):Click() return On("Spell", "When").button.List() end)(), "always"), "Breathes: no Always")
 
-	-- Where an icon or a distance sits: its side and pixels off it, and dragged in the picture. (Their other looks sit on the bar.)
+	-- Where an icon sits: its side and pixels off it, and dragged in the picture. (Their other looks sit on the bar. A distance:
+	-- its own group's More, rangedistancepage.lua.)
 	for _, place in ipairs({ "Plate", "Frame" }) do
 		local key = "rangeSpot" .. place
 		R.Go(place)
 		Tile(place == "Plate" and "brackets" or "fade"):Click()
 		Check(not R.tabs.buttons.Position:IsShown(), place .. ": no Position for a look on the bar or portrait itself")
-		for _, look in ipairs({ "spell", "yards" }) do
+		for _, look in ipairs({ "spell" }) do
 			R.SetTab("Look")
 			Tile(look):Click()
 			On("Spell", "When").button.Pick("always")

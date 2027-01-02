@@ -620,6 +620,7 @@ Yards.byTalents = nil
 -- a spell, once. ns.perfOld.rangeKept: asked each time, as before.)
 Yards.kept = {}
 local function SpellInfo(id)
+	if id < 0 then return nil end -- (a plain distance, Visions/RangeYards.lua's Y.Of: no spell to ask for)
 	local kept = Yards.kept[id]
 	if kept and not (ns.perfOld and ns.perfOld.rangeKept) then return kept.name, kept.max, kept.min end
 	if C_Spell and C_Spell.GetSpellInfo then
@@ -656,7 +657,7 @@ end
 -- layout and the too-close check asked several times a second.)
 local nameOf, leastOf = {}, {}
 local function SpellName(id)
-	if not id then return nil end
+	if not id or id < 0 then return nil end
 	local known = nameOf[id]
 	if known then return known end
 	local name
@@ -746,6 +747,7 @@ local function Scan()
 	wipe(meleeKnown)
 	wipe(fromMacro)
 	scanned = true
+	Yards.scans = (Yards.scans or 0) + 1
 	if not GetActionInfo then return end
 	local function Add(id, macro)
 		if not macro then fromMacro[id] = nil end
@@ -824,6 +826,19 @@ function Yards.PageKey()
 	Yards.pageKey = key
 	return key
 end
+-- A pick as a spell: its id, or what it stands for now ("melee", "talents", else the longest attack on your bars).
+function Yards.SpellOf(picked)
+	if type(picked) == "number" then return picked end
+	if not scanned then Scan() end
+	if picked == "melee" then return meleeSpells[1] end
+	if picked == "talents" then return Yards.byTalents end
+	return autoSpell
+end
+-- Your bars' count: another number once they were read again.
+function Yards.Bars()
+	if not scanned then Scan() end
+	return Yards.scans
+end
 -- The spell a row asks now: its own pick; "page" (as it starts): the page's; that "talents": your talents' main attack.
 -- "auto": the longest attack on your bars (no ranged one: your melee's), as every row had before 2026-12-25.
 local function ChosenSpell(place)
@@ -833,11 +848,7 @@ local function ChosenSpell(place)
 		picked = db and db[Yards.PageKey()]
 		if picked == nil then picked = "talents" end
 	end
-	if type(picked) == "number" then return picked end
-	if not scanned then Scan() end
-	if picked == "melee" then return meleeSpells[1] end
-	if picked == "talents" then return Yards.byTalents end
-	return autoSpell
+	return Yards.SpellOf(picked)
 end
 ns.RangeHintChosenSpell = ChosenSpell -- (the page's preview: Under you's spell icon)
 
@@ -895,6 +906,7 @@ ns.RangeSpellName = SpellName
 -- How far an attack reaches by the game (its set range apart); nil: it doesn't say.
 function ns.RangeSpellReach(spell)
 	if not spell then return nil end
+	if spell < 0 then return Yards.Of(spell) end
 	if not scanned then Scan() end
 	if barYards[spell] then return barYards[spell] end
 	local _, far = SpellInfo(spell)
@@ -1506,7 +1518,7 @@ local state = { out = false, spell = nil, reaches = nil, why = "off", steps = 0,
 -- state above stays Under you's (the spell-icon mark and the tests read it).
 local places = {}
 for _, place in ipairs(RANGED) do
-	places[place] = { spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0, show = false, want = 0,
+	places[place] = { slot = place, spell = nil, reaches = nil, why = "off", steps = 0, stepsMax = 0, show = false, want = 0,
 		wasIn = nil, heldUntil = 0, on = false, pressed = nil, when = nil, upAt = nil, kept = false, keptWant = 0 }
 end
 state.places = places
@@ -1642,6 +1654,7 @@ local function AskReach(spell)
 	end
 	return reaches
 end
+Yards.Ask = AskReach -- (the distance's closer ranges: Visions/RangeDistance.lua)
 -- Click's: its own spell asked afresh, once as you click (your target may have
 -- changed this instant, before the next check). Gives the answer (nil: none
 -- yet) and the spell (nil: none to ask).

@@ -121,7 +121,12 @@ local function Read()
 	return setOf
 end
 -- The range set for an attack, or nil: the game's own.
-function Y.Of(spell) return spell and ask and Read()[spell] or nil end
+-- (A plain distance, picked in place of an attack: its yards below 0, -20 is 20 yd. One this game can't check: the nearest.)
+function Y.Of(spell)
+	if not (spell and ask) then return nil end
+	if spell < 0 then return ITEMS[-spell] and -spell or Y.Nearest(-spell) end
+	return Read()[spell]
+end
 function Y.Set(spell, yards)
 	if not spell then return end
 	local list = {}

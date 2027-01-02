@@ -79,7 +79,7 @@ end
 -- picture: UI/CardKit.lua's (its .fx, .width, .height). how: { drag(spell, yards) a spell dragged to a new range, also() one
 -- more spell to show on the ground (the page's, on its own list), place() the place on the page whose icon or distance can be
 -- dragged there, spot(place, side, x, y) it dropped at a side or a spot of its own, pick(slot, add) an icon clicked, picked(slot)
--- whether it's lit as one of those picked }.
+-- whether it's lit as one of those picked, moved(yards) the enemy is somewhere else now }.
 function ns.MakeRangeStage(picture, how)
 	local fx, W, H = picture.fx, picture.width, picture.height
 	local stage = CreateFrame("Frame", nil, fx)
@@ -413,7 +413,7 @@ function ns.MakeRangeStage(picture, how)
 		lit:SetWidth(max(1, min(d, reach) * PX))
 	end
 	local function Use(spell)
-		if spell and not used[spell] then
+		if spell and spell > 0 and not used[spell] then -- (a plain distance: no icon)
 			used[spell] = true
 			used[#used + 1] = spell
 		end
@@ -632,7 +632,17 @@ function ns.MakeRangeStage(picture, how)
 			if words then
 				local inside = words.reaches == true
 				local r, g, b
-				if inside and Setting(keys.inOwn) then r, g, b = Setting(keys.inR), Setting(keys.inG), Setting(keys.inB)
+				if ns.RangeDistance.Has(family) then
+					if box.stepStamp ~= lookStamp then
+						box.stepStamp = lookStamp
+						box.steps = ns.RangeDistance.Read(family, words.slot, box.steps)
+					end
+					local step = ns.RangeDistance.At(box.steps, d)
+					inside = step and true or false
+					if step and not step.base then r, g, b = step.r, step.g, step.b end
+				end
+				if r then -- (one of its closer ranges')
+				elseif inside and Setting(keys.inOwn) then r, g, b = Setting(keys.inR), Setting(keys.inG), Setting(keys.inB)
 				elseif not inside and Setting(keys.own) then r, g, b = Setting(keys.r), Setting(keys.g), Setting(keys.b)
 				else r, g, b = ns.RangeHintMarkColor(words.spell, inside) end
 				box.words:SetTextColor(r, g, b)
@@ -694,6 +704,7 @@ function ns.MakeRangeStage(picture, how)
 		drop:ClearAllPoints()
 		drop:SetPoint("BOTTOM", world, "BOTTOMLEFT", x, GROUND)
 		drop:SetHeight(max(1, H - GROUND - 112))
+		if how.moved then how.moved(d) end
 	end
 	local function Click()
 		local line, rng = ns.RangeLookHolder("rangeLookClickLine"), ns.RangeLookHolder("rangeLookClickRing")

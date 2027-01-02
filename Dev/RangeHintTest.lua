@@ -6476,14 +6476,15 @@ ns.TestKit.Define({
 				page.SetDeep(true)
 				r:Sleep(0.4)
 				local line
-				for _, each in ipairs(page.deepCard.lines) do if each.label == ns.L["Distance text"] then line = each end end
-				if not (line and line:IsVisible() and line.button.Pick) then r:Fail("Distance text isn't in the nameplate's Fine tuning")
+				-- (In the Distance group's More since 2027-01-02.)
+				for _, each in ipairs(page.distance and page.distance.deep.lines or {}) do if each.label == ns.L["Distance text"] then line = each end end
+				if not (line and line:IsVisible() and line.picks) then r:Fail("Distance text isn't in the nameplate's Distance, More")
 				else
 					for _, how in ipairs({ "bare", "over" }) do
-						line.button.Pick(how)
+						for _, button in ipairs(line.picks.buttons) do if button.value == how then button:Click() end end
 						r:Sleep(0.4)
-						r:Verdict(ns.db.rangeYardsPlateText == how and line.button.Get() == how, "Distance text " .. how .. ": picked and saved")
-						r:Shot("Fine tuning, Distance text " .. how, { behind = _G.SettingsPanel })
+						r:Verdict(ns.db.rangeYardsPlateText == how, "Distance text " .. how .. ": picked and saved")
+						r:Shot("Distance, More, Distance text " .. how, { behind = _G.SettingsPanel })
 					end
 				end
 				page.back:Click()
@@ -6947,6 +6948,147 @@ ns.TestKit.Define({
 			-- (The row is checked ten times a second, as this is: a read either side of the line may differ.)
 			r:Verdict(agree > 0 and differ <= math.max(4, agree * 0.05), ("20 yd set: the row and the distance agree (%d of %d reads)"):format(agree, agree + differ))
 			r:Shot("Distance under you, in the fight")
+		end },
+		-- The Distance's own group and a color for each range (Papyrus, 2027-01-02; ledger range-distance-colors.md). The page by its own
+		-- clicks, on each place.
+		{ key = "rangegroup", title = "the page's Distance: ranges added, colored, shown", handsOff = true, seconds = 30,
+			proven = "q6e58 2027-01-02: 21 pass on Forever, its shots opened", run = function(r)
+			if not ns.RangeDistance then return r:Skip("Range Vision without its Distance group") end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, -30) -- (a plain 30 yd: whoever runs it, with or without an attack on their bars)
+			for _, look in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(look.key, "none") end
+			local opened, err = pcall(ns.OpenOptions, "Range Vision")
+			r:Sleep(1)
+			local page = ns.rangePage
+			if not (opened and page and page.distance) then return r:Fail("the page didn't open: " .. tostring(err)) end
+			local G, panel = page.distance, _G.SettingsPanel
+			for _, place in ipairs({ "You", "Plate", "Frame" }) do
+				for _, slot in ipairs(ns.RANGE_SLOTS_OF[place]) do if ns.RANGE_BASE_OF_SLOT[slot] then r:Set("rangeCopy" .. slot, false) end end
+				r:Set(ns.RANGE_OFF_KEY[place], false)
+				r:Set("rangeLook" .. place, "yards") r:Set("rangePlaceWhen" .. place, "always")
+				r:Set(ns.RangeDistance.Key(place), "") r:Set("rangeYards" .. place .. "Off", false)
+				page.Go(place)
+				r:Sleep(0.4)
+				r:Verdict(page.Group() == "Distance" and G.line:IsVisible() and G.line:GetEffectiveAlpha() > 0.9, place .. ": opens at its Distance, the line seen")
+				r:Verdict(#(r:Overlaps(page.groups, panel, {}) or {}) == 0, place .. ": Looks and Distance cover nothing beside its name")
+				G.plus:Click()
+				r:Sleep(0.2)
+				G.plus:Click()
+				r:Sleep(0.3)
+				r:Verdict(#G.Steps() == 3, place .. ": two ranges added, " .. #G.Steps() .. " now")
+				G.Choose(1)
+				r:Sleep(0.2)
+				G.color.button.dots[3]:Click()
+				r:Sleep(0.3)
+				r:Verdict((ns.db[ns.RangeDistance.Key(place)] or ""):find("ff4533", 1, true) ~= nil, place .. ": its closest red: " .. tostring(ns.db[ns.RangeDistance.Key(place)]))
+				if place ~= "You" then
+					for _, line in ipairs({ G.range, G.color, G.show, G.size }) do
+						local control = line.button or line.picks or line.slider
+						if control then
+							local hits = r:Overlaps(control, panel, { line.text }) or {}
+							r:Verdict(#hits == 0, place .. ": " .. tostring(line.label) .. " covers nothing" .. (#hits > 0 and ": " .. table.concat(hits, ", ") or ""))
+						end
+					end
+				end
+				page.stage.At(4, 0.5)
+				r:Shot(place .. ": its Distance, the closest picked", { behind = panel })
+				G.Choose(4)
+				r:Sleep(0.2)
+				r:Verdict(G.range.out:IsVisible(), place .. ": past them all says Out of range")
+			end
+			page.SetDeep(true)
+			r:Sleep(0.3)
+			r:Verdict(G.text:IsVisible() and not G.line:IsVisible(), "More: its text and side")
+			r:Shot("Target frame: Distance, More", { behind = panel })
+			ns.TestKit.CloseSettings()
+		end },
+		-- In play: each color as its range is crossed, on all three places, CineMode on as it's played, then in the fight.
+		{ key = "rangecolors", title = "walk up to an enemy, then hit it: the distance's color at each range",
+			proven = "q6e58 2027-01-02: 173 of 173 reads right on each place, 56 in the fight, on Forever",
+			needs = "an enemy over 35 yards away you can walk up to and fight", run = function(r)
+			local RH, Y, D = ns.RangeHint, ns.RangeYards, ns.RangeDistance
+			if not (RH and D and Y.Can()) then return r:Skip("no item range answers on this client, or no Distance group") end
+			r:Set("handleRangeHint", true) r:Set("outsideCineRange", true)
+			RowsAsNew(r, -30)
+			for _, look in ipairs(ns.RANGE_LOOK_CHOICES) do r:Set(look.key, "none") end
+			local OUT, BASE = { 0.36, 0.72, 1 }, { 0.94, 0.94, 0.94 }
+			local WANT = { { 5, 1, 0.27, 0.2, "red" }, { 20, 1, 0.82, 0, "yellow" }, { 30, BASE[1], BASE[2], BASE[3], "white" } }
+			local PLACES = { "You", "Plate", "Frame" }
+			for _, place in ipairs(PLACES) do
+				for _, slot in ipairs(ns.RANGE_SLOTS_OF[place]) do if ns.RANGE_BASE_OF_SLOT[slot] then r:Set("rangeCopy" .. slot, false) end end
+				r:Set(ns.RANGE_OFF_KEY[place], false)
+				r:Set("rangeLook" .. place, "yards") r:Set("rangePlaceWhen" .. place, "always")
+				r:Set("rangeYards" .. place .. "Off", false) r:Set(D.Key(place), "-20:ffd100,-5:ff4533")
+				local keys = ns.RANGE_MARK_KEYS[place]
+				r:Set(keys.own, true) r:Set(keys.r, OUT[1]) r:Set(keys.g, OUT[2]) r:Set(keys.b, OUT[3])
+				r:Set(keys.inOwn, true) r:Set(keys.inR, BASE[1]) r:Set(keys.inG, BASE[2]) r:Set(keys.inB, BASE[3])
+				r:Set(keys.ySize, 1.5)
+			end
+			ns.RangeHintRefresh() ns.RangeLooksRefresh()
+			if not ns.TestSteps.Cine(r, true) then return end
+			-- What it should be: asked here, apart from the code that colors it.
+			local function Should()
+				for _, each in ipairs(WANT) do
+					local within = Y.Within(each[1])
+					if within == nil then return nil end
+					if within then return each[5] end
+				end
+				return "blue"
+			end
+			local function Is(place)
+				local box = ns.rangeMarkBoxes[place]
+				local line = box and box.words[1]
+				if not (line and line.on and line.text:IsVisible()) then return nil end
+				local red, green, blue = line.text:GetTextColor()
+				if issecretvalue and issecretvalue(red) then return "secret" end
+				local best, off
+				for _, each in ipairs({ WANT[1], WANT[2], WANT[3], { 0, OUT[1], OUT[2], OUT[3], "blue" } }) do
+					local d = math.abs(red - each[2]) + math.abs(green - each[3]) + math.abs(blue - each[4])
+					if not off or d < off then best, off = each[5], d end
+				end
+				return off < 0.05 and best or ("another, %.2f %.2f %.2f"):format(red, green, blue)
+			end
+			local seen, order, fight = {}, {}, 0
+			for _, place in ipairs(PLACES) do seen[place] = { same = 0, other = 0, none = 0, fight = 0 } end
+			local last, since
+			local function Read()
+				if not UnitExists("target") or ns.RangeTargetWhyNot() then return end
+				local want = Should()
+				if not want then return end
+				if want ~= last then
+					last, since = want, GetTime()
+					order[#order + 1] = want
+					r:Log(("%s%s"):format(want, InCombatLockdown() and " (in the fight)" or ""))
+				end
+				if InCombatLockdown() then fight = fight + 1 end
+				-- (It's asked 4 times a second: half a second to follow.)
+				if GetTime() - since < 0.5 then return end
+				for _, place in ipairs(PLACES) do
+					local has, tally = Is(place), seen[place]
+					if not has then tally.none = tally.none + 1
+					elseif has == want then
+						tally.same, tally[want] = tally.same + 1, true
+						if InCombatLockdown() then tally.fight = tally.fight + 1 end
+					else
+						tally.other = tally.other + 1
+						if tally.other <= 5 then r:Log(("%s: %s, it should be %s"):format(place, has, want)) end
+					end
+				end
+			end
+			local ticker = C_Timer.NewTicker(0.1, Read)
+			r:WaitFor("Target an enemy over 35 yards away and walk up to it", { check = function() return seen.You.blue and seen.You.yellow and "yellow" end })
+			r:Shot("yellow: inside 20 yards")
+			r:WaitFor("Now walk up close and hit it a few times", { check = function() return fight >= 40 and seen.You.red and "fought" end })
+			r:Shot("red: in the fight, under you, its nameplate and the target frame")
+			ticker:Cancel()
+			r:Log("colors in order: " .. table.concat(order, " > "))
+			for _, place in ipairs(PLACES) do
+				local t = seen[place]
+				r:Verdict(t.same > 0 and t.other <= math.max(2, t.same * 0.03), ("%s: the color its range says (%d of %d reads, %d with no text up)"):format(place, t.same, t.same + t.other, t.none))
+				r:Verdict(t.blue and t.yellow and t.red, ("%s: blue %s, white %s, yellow %s, red %s"):format(place, tostring(t.blue or false), tostring(t.white or false), tostring(t.yellow or false), tostring(t.red or false)))
+				r:Verdict(t.fight > 0, ("%s: right in the fight too (%d reads)"):format(place, t.fight))
+			end
+			ns.TestSteps.Cine(r, false)
 		end },
 	},
 	finish = function()

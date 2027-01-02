@@ -13,10 +13,10 @@ local HEIGHT, HEAD = 140, 34 -- (the picture, and a view's name under it)
 local AT, INNER = 200, 552 -- (where a line's control starts, a card's inside: UI/CardKit.lua's)
 
 local TILES = {
-	You = { "spell", "yards", "trail:chevrons", "trail:dots", "reticle", "ripple", "march", "halo", "cone" },
+	You = { "spell", "trail:chevrons", "trail:dots", "reticle", "ripple", "march", "halo", "cone" },
 	Self = { "Circle", "Outline", "Icon" },
-	Plate = { "spell", "yards", "brackets", "arrows", "beacon", "claws" },
-	Frame = { "spell", "yards", "fade", "portraitring" },
+	Plate = { "spell", "brackets", "arrows", "beacon", "claws" },
+	Frame = { "spell", "fade", "portraitring" },
 	Edge = { "vignette", "letterbox" },
 	Camera = { "breathe", "lean" },
 	Click = { "ring", "tracer", "bolt", "lightning", "beam" },
@@ -73,12 +73,27 @@ local function Rows(type)
 	if #list == 0 then list[1] = type end
 	return list
 end
+-- Its Distance's row, the group of its own on the page (Visions/RangeDistance.lua), or nil; and the rest of its rows, none
+-- with only a distance there.
+local Group = ns.RangeDistance
+local function DistanceSlot(type)
+	for _, slot in ipairs(ns.RANGE_MARK_KEYS[type] and ns.RANGE_SLOTS_OF[type] or {}) do
+		if ns.RangeRowListed(slot) and Look(slot) == "yards" then return slot end
+	end
+end
+local function LookRows(type)
+	local list = Rows(type)
+	if ns.RANGE_MARK_KEYS[type] then
+		for i = #list, 1, -1 do if Look(list[i]) == "yards" then table.remove(list, i) end end
+	end
+	return list
+end
 local function Used(type)
 	if type == "Self" then return Saved(SELF) and true or false end
 	for _, slot in ipairs(ns.RANGE_SLOTS_OF[type]) do
 		if type == "Sound" then
 			if ns.RangeSoundOn(slot, true) then return true end
-		elseif ns.RangeSlotAdded(slot) and Look(slot) ~= "none" then
+		elseif ns.RangeSlotAdded(slot) and Look(slot) ~= "none" and not (Look(slot) == "yards" and Group.Off(slot)) then
 			return true
 		end
 	end
@@ -91,6 +106,7 @@ local function SetPlace(type, on)
 	if not on or Used(type) then return end
 	if type == "Self" then db[SELF] = true
 	elseif type == "Sound" then db[ns.RANGE_SOUND_KEYS.into.Sound] = SOUND_FIRST
+	elseif DistanceSlot(type) then db[Group.OFF_KEY[type]] = false -- (only its distance, its Show on Off)
 	else db[CHOICE[type]] = FIRST[type] end
 end
 
@@ -201,7 +217,8 @@ function ns.CreateRangePage(kit)
 	kit.PageSwitch(content, "handleRangeHint", L["Enable Page"], L["Turns Range Vision on or off."], title, Woken)
 
 	ns.LazyPageBody(canvas, "Range hint", function()
-		local view, tab, deep = "home", "Look", false -- ("home" or a place; its tab; Fine tuning open)
+		local view, tab, deep = "home", "Look", false -- ("home" or a place; its tab; Fine tuning open, or Distance's More)
+		local group = "Looks" -- (a place's two: its looks, or "Distance")
 		local picks = {} -- (the rows picked in it, in the page's order; never none in a place)
 		local stage, screen
 		local Clean -- (below)
@@ -218,6 +235,14 @@ function ns.CreateRangePage(kit)
 		end)
 		local function Home() return view == "home" end
 		local function InPlace() return view ~= "home" end
+		local function InDistance() return InPlace() and group == "Distance" end
+		local function InLooks() return InPlace() and group == "Looks" end
+		local function HasGroups() return InPlace() and ns.RANGE_MARK_KEYS[view] ~= nil and Y.Can() end
+		-- (The rows its controls are about: the looks', or the distance's.)
+		local function Here(where)
+			if group ~= "Distance" then return LookRows(where) end
+			return { DistanceSlot(where) }
+		end
 		local function Touched()
 			P.Touched()
 			kit.Refresh()
@@ -235,7 +260,8 @@ function ns.CreateRangePage(kit)
 		-- (Rows gone since, by a reset or another profile: let go; none left, all of them.)
 		function Clean()
 			if Home() then return end
-			local list, kept = Rows(view), {}
+			if not HasGroups() then group = "Looks" end
+			local list, kept = Here(view), {}
 			for _, slot in ipairs(list) do if IsPicked(slot) then kept[#kept + 1] = slot end end
 			picks = #kept > 0 and kept or list
 		end
@@ -256,7 +282,7 @@ function ns.CreateRangePage(kit)
 		-- (Every icon of the place picked: a setting is then the place's own.)
 		local function AllIcons()
 			local count = 0
-			for _, slot in ipairs(Rows(view)) do if Look(slot) == "spell" then count = count + 1 end end
+			for _, slot in ipairs(LookRows(view)) do if Look(slot) == "spell" then count = count + 1 end end
 			return count == #picks
 		end
 		local function Icon(name) return Common(function(slot) return ns.RangeIconSetting(slot, name) end) end
@@ -361,16 +387,17 @@ function ns.CreateRangePage(kit)
 
 		-- The picture ----------------------------------------------------------------------------------------------------
 		local function HasMark(type)
-			for _, slot in ipairs(Rows(type)) do if MARKS[Look(slot)] then return true end end
+			for _, slot in ipairs(Here(type)) do if MARKS[Look(slot)] then return true end end
 			return false
 		end
 		-- (A place whose icons or distance can stand elsewhere. Under you: every look of it.)
 		local function HasPosition()
-			if view == "You" then return Used("You") end
+			if view == "You" then return Used("You") and #Here("You") > 0 end
 			return (view == "Plate" or view == "Frame") and HasMark(view)
 		end
-		local function OnPosition() return InPlace() and tab == "Position" and HasPosition() end
-		local Pick -- (below)
+		local function MoreOpen() return InDistance() and deep and #picks > 0 end -- (the distance's)
+		local function OnPosition() return (MoreOpen() or InLooks() and tab == "Position") and HasPosition() end
+		local Pick, distance -- (below)
 		local eyeWalks = false
 		local picture = P.Picture({ height = HEIGHT, key = "rangePage", name = L["Range Vision"],
 			tip = L["An enemy walks in to you and back out."], seconds = function() return (stage and stage.seconds or 13) + 0.5 end,
@@ -390,8 +417,9 @@ function ns.CreateRangePage(kit)
 						db[keys.offX], db[keys.offY] = 0, 0
 						Touched()
 					end,
-					pick = function(slot, add) if InPlace() and not OnPosition() and TypeOf(slot) == view then Pick(slot, add) end end,
-					picked = function(slot) return InPlace() and not OnPosition() and #Rows(view) > 1 and IsPicked(slot) end })
+					pick = function(slot, add) if InLooks() and not OnPosition() and TypeOf(slot) == view then Pick(slot, add) end end,
+					picked = function(slot) return InLooks() and not OnPosition() and #LookRows(view) > 1 and IsPicked(slot) end,
+					moved = function(yards) if distance then distance.Moved(yards) end end })
 				screen = ns.MakeRangeScreen(pic, { get = ns.RangeHintPixels,
 					set = function(x, y)
 						if not P.On() then return end
@@ -460,7 +488,7 @@ function ns.CreateRangePage(kit)
 		function Pick(which, add)
 			if add then
 				local list = {}
-				for _, slot in ipairs(Rows(view)) do
+				for _, slot in ipairs(LookRows(view)) do
 					if IsPicked(slot) ~= (slot == which) then list[#list + 1] = slot end
 				end
 				if #list > 0 then picks = list end
@@ -470,11 +498,11 @@ function ns.CreateRangePage(kit)
 			Settle()
 		end
 		local function PickAll()
-			picks = Rows(view)
+			picks = LookRows(view)
 			Settle()
 		end
 		local function Tabs()
-			if view == "Sound" then return {} end
+			if view == "Sound" or #picks == 0 then return {} end
 			return HasPosition() and { "Look", "Spell", "Position" } or { "Look", "Spell" }
 		end
 		local function SetTab(which)
@@ -488,15 +516,33 @@ function ns.CreateRangePage(kit)
 			Settle()
 		end
 		-- A place opened with every row of it picked (which: that one), or home.
-		local function Go(where, which, onTab)
+		-- (It opens at its looks; one with only a distance, at that.)
+		local groups
+		local function Go(where, which, onTab, onGroup)
 			view, tab, deep = where, onTab or "Look", false
+			group = onGroup or which and Look(which) == "yards" and "Distance" or "Looks"
+			if not onGroup and not which and not Home() and #LookRows(where) == 0 then group = "Distance" end
+			if not HasGroups() then group = "Looks" end
+			if distance then distance.sel = 1 end
+			if group == "Distance" and onTab == "Position" then deep = true end -- (its side: in its More)
 			canvas.PinTop(picture, HEIGHT + (Home() and 0 or HEAD), 16)
 			head:SetShown(not Home())
 			headName:SetText(NAME[where] or "")
+			groups:SetShown(HasGroups())
+			groups:ClearAllPoints()
+			groups:SetPoint("LEFT", head, "LEFT", 42 + math.ceil(headName:GetStringWidth()) + 14, 0)
 			canvas.scroll:SetVerticalScroll(0)
-			picks = Home() and {} or which and { which } or Rows(where)
+			picks = Home() and {} or which and { which } or Here(where)
 			Settle()
 		end
+		head.edges = { top = head, bottom = head, left = head, right = head }
+		groups = P.Picks(head, { label = L["Distance"], get = function() return group end, set = function(value)
+			group, deep, tab = value, false, "Look"
+			canvas.scroll:SetVerticalScroll(0)
+			picks = Here(view)
+			Settle()
+		end, choices = { { "Looks", L["Looks"] }, { "Distance", L["Distance"], L["How far your target is, in a color for each range."] } } }, 42)
+		groups.searchSkip = true
 		back:SetScript("OnClick", function() if deep then SetDeep(false) else Go("home") end end)
 
 		-- Home: the places that are on, then a button for each other one -----------------------------------------------------
@@ -524,9 +570,11 @@ function ns.CreateRangePage(kit)
 		end
 		local function DrawCell(type, cell)
 			local names, count = {}, 0
+			local said = false
 			for _, slot in ipairs(Rows(type)) do
 				local look = Look(slot)
-				if look == "spell" then
+				if look == "yards" and (said or Group.Off(slot)) then -- (one line of words, however many rows have it)
+				elseif look == "spell" then
 					count = count + 1
 					local icon = cell.icons[count] or Spell(cell, 24)
 					cell.icons[count] = icon
@@ -537,6 +585,7 @@ function ns.CreateRangePage(kit)
 					if id == 0 then id = tonumber(Saved(ns.RANGE_SOUND_KEYS.out[slot])) or 0 end
 					if id ~= 0 and #names == 0 then names[1] = ns.CombatSoundName(id) end
 				elseif LOOKS[look] then
+					said = said or look == "yards"
 					names[#names + 1] = LOOKS[look]
 				end
 			end
@@ -599,7 +648,7 @@ function ns.CreateRangePage(kit)
 		end
 
 		-- A place: its rows in a strip ----------------------------------------------------------------------------------------
-		local function HasStrip() return InPlace() and view ~= "Self" and (view ~= "Sound" or #Rows("Sound") > 1) end
+		local function HasStrip() return InLooks() and #picks > 0 and view ~= "Self" and (view ~= "Sound" or #Rows("Sound") > 1) end
 		local strip = P.Card({ when = HasStrip, bare = true, gap = 0 }):Part(CreateFrame("Frame", nil, content))
 		strip:SetParent(strip.list.host)
 		strip.buttons = {}
@@ -607,11 +656,11 @@ function ns.CreateRangePage(kit)
 		local function FreeLook(type)
 			if type ~= "Click" and TILES[type] and TILES[type][1] == "spell" then return "spell" end
 			local held = {}
-			for _, each in ipairs(Rows(type)) do held[Kind(type, Look(each))] = true end
+			for _, each in ipairs(LookRows(type)) do held[Kind(type, Look(each))] = true end
 			for _, look in ipairs(TILES[type] or {}) do if not held[Kind(type, look)] then return look end end
 		end
 		local function CanAdd()
-			if view == "Self" or view == "Sound" or not FreeLook(view) or Look(picks[1]) == "none" then return false end
+			if view == "Self" or view == "Sound" or not picks[1] or not FreeLook(view) or Look(picks[1]) == "none" then return false end
 			return #Rows(view) < math.min(6, #ns.RANGE_SLOTS_OF[view]) and #ns.RangeRowList() < ns.RANGE_MAX_ROWS
 		end
 		-- A row's Show in, its ticks, rule and Always, given to another.
@@ -640,7 +689,7 @@ function ns.CreateRangePage(kit)
 			local type, look, like = view, FreeLook(view), nil
 			for _, each in ipairs(picks) do if not like and Look(each) == "spell" then like = each end end
 			local taken, spell = {}, nil
-			for _, each in ipairs(Rows(type)) do taken[ns.RangeHintChosenSpell(each) or 0] = true end
+			for _, each in ipairs(LookRows(type)) do taken[ns.RangeHintChosenSpell(each) or 0] = true end
 			for _, each in ipairs(ns.RangeHintChoices("page")) do
 				if not spell and _G.type(each.value) == "number" and not taken[each.value] then spell = each.value end
 			end
@@ -666,9 +715,9 @@ function ns.CreateRangePage(kit)
 		local function Remove(which)
 			if not P.On() then return end
 			local gone = which and { which } or picks
-			if #gone >= #Rows(view) then return end
+			if #gone >= #LookRows(view) then return end
 			for _, slot in ipairs(gone) do ns.RangeRowRemove(slot) end
-			picks = { Rows(view)[1] }
+			picks = { LookRows(view)[1] }
 			P.Touched()
 			Settle()
 		end
@@ -740,7 +789,7 @@ function ns.CreateRangePage(kit)
 			return button
 		end
 		function strip.fit()
-			local list = Rows(view)
+			local list = LookRows(view)
 			local several, position = #list > 1, OnPosition()
 			local every = position or #picks == #list
 			all:SetShown(several)
@@ -780,7 +829,7 @@ function ns.CreateRangePage(kit)
 
 		-- Its tabs -------------------------------------------------------------------------------------------------------------
 		local TAB = { Look = L["Look"], Spell = L["Spell"], Position = L["Position"] }
-		local tabs = P.Card({ when = function() return InPlace() and #Tabs() > 1 end, bare = true, gap = 0 }):Part(CreateFrame("Frame", nil, content))
+		local tabs = P.Card({ when = function() return InLooks() and #Tabs() > 1 end, bare = true, gap = 0 }):Part(CreateFrame("Frame", nil, content))
 		tabs:SetParent(tabs.list.host)
 		tabs.buttons = {}
 		local well = CreateFrame("Frame", nil, tabs)
@@ -814,15 +863,20 @@ function ns.CreateRangePage(kit)
 			end
 			return 30
 		end
-		local function OnLook() return InPlace() and view ~= "Sound" and (tab == "Look" or tab == "Position" and not HasPosition()) end
-		local function OnSpell() return view == "Sound" or InPlace() and tab == "Spell" end
+		local function OnLook() return InLooks() and view ~= "Sound" and (tab == "Look" or tab == "Position" and not HasPosition()) end
+		local function OnSpell() return view == "Sound" or MoreOpen() or InLooks() and tab == "Spell" and #picks > 0 end
 		-- A card of one tab: a search's match opens it (a place that's open and has it, else Under you).
 		local function TabCard(id, when)
 			local card = P.Card({ when = when, gap = 4 })
 			card.frame.searchAlways = true
 			function card.frame.openSection()
 				if not InPlace() or view == "Sound" and id ~= "Spell" or id == "Position" and not HasPosition() then return Go("You", nil, id) end
-				if tab ~= id then SetTab(id) end
+				if MoreOpen() and id ~= "Look" then return end -- (the distance's has it)
+				if group ~= "Looks" and #LookRows(view) > 0 then
+					group = "Looks"
+					picks = LookRows(view)
+				end
+				if tab ~= id or not InLooks() then SetTab(id) end
 			end
 			return card
 		end
@@ -853,6 +907,11 @@ function ns.CreateRangePage(kit)
 				db[SELF .. look] = not (Saved(SELF) and Saved(SELF .. look)) or not others
 				db[SELF] = true
 			else
+				if #picks == 0 then -- (the first, beside a distance)
+					local new = ns.RangeRowAdd(view)
+					if not new then return end
+					picks = { new }
+				end
 				for _, slot in ipairs(picks) do
 					db[CHOICE[slot]] = look
 					local whenKey = "rangePlaceWhen" .. slot
@@ -881,7 +940,7 @@ function ns.CreateRangePage(kit)
 		end
 		function tiles.fit()
 			local list = {}
-			for _, look in ipairs(TILES[view] or {}) do if look ~= "yards" or Y.Can() then list[#list + 1] = look end end
+			for _, look in ipairs(TILES[view] or {}) do list[#list + 1] = look end
 			-- One row of them; two where a name wouldn't fit under its picture, even in smaller letters (Russian's Distance).
 			local function Wide(count) return math.min(104, (INNER - 16 - (count - 1) * TILE_GAP) / math.max(1, count)) end
 			local across, rows = #list, 1
@@ -896,13 +955,13 @@ function ns.CreateRangePage(kit)
 			end
 			measure:Hide()
 			local width = Wide(across)
-			local now, slot = PickedLook(), picks[1]
+			local now, slot = PickedLook(), picks[1] or view
 			for n, look in ipairs(list) do
 				local tile = tiles.buttons[n] or Tile(n)
 				tile.look, tile.other = look, nil
 				if view ~= "Self" then
 					if #picks > 1 and look ~= "spell" then tile.other = "several" end
-					for _, each in ipairs(not MARKS[look] and not tile.other and Rows(view) or {}) do
+					for _, each in ipairs(not MARKS[look] and not tile.other and LookRows(view) or {}) do
 						if not IsPicked(each) and Kind(view, Look(each)) == Kind(view, look) then tile.other = each break end
 					end
 				end
@@ -923,8 +982,6 @@ function ns.CreateRangePage(kit)
 				if tile.words:GetStringWidth() > width - 2 then tile.words:SetWidth(width - 2) end
 				tile.words:SetTextColor(picked and 1 or 0.72, picked and 0.82 or 0.72, picked and 0 or 0.74)
 				tile.scene:SetShown(DrawScene(tile.scene, slot, look) ~= false)
-				local keys = look == "yards" and ns.RANGE_MARK_KEYS[view]
-				if keys and tile.scene.Words then tile.scene:Words(Y.Words(30, 35, true, Saved(keys.yText))) end
 				tile:SetAlpha((tile.other or cant) and 0.35 or 1)
 				tile:Show()
 			end
@@ -984,10 +1041,6 @@ function ns.CreateRangePage(kit)
 		MixedSlider(card, L["Size"], { key = "rangeHintScale", min = 50, max = 300, step = 5, scale = 100,
 			get = function() if Icons() then return Icon("scale") end return 1, false end,
 			set = function(value) if Icons() then SetIcon("scale", value) end end }, Icons)
-		local function Distance() return InPlace() and PickedLook() == "yards" end
-		card:Line(L["Size"], { when = Distance, slider = { min = 50, max = 300, step = 5, scale = 100,
-			get = function() local keys = ns.RANGE_MARK_KEYS[view] return keys and Saved(keys.ySize) or 1 end,
-			set = function(value) if Distance() then DB()[ns.RANGE_MARK_KEYS[view].ySize] = value end end } }).slider.noSettingId = true -- (each place's own)
 		local function Seg(label, name, key, choices)
 			local function Now()
 				if not Icons() then return nil end
@@ -1185,7 +1238,7 @@ function ns.CreateRangePage(kit)
 			return false
 		end
 		local function HasFine()
-			if Icons() or Distance() then return true end
+			if Icons() then return true end
 			local id = StyleNow()
 			return id ~= nil and (FineCount(id) or Colored())
 		end
@@ -1240,15 +1293,8 @@ function ns.CreateRangePage(kit)
 		end
 		deepCard:Line(L["Out of range color"], { at = true, when = IconColored, button = IconDots(false) })
 		deepCard:Line(L["In range color"], { at = true, when = IconColored, button = IconDots(true) })
-		-- (Each choice as it looks.)
-		deepCard:Line(L["Distance text"], { at = true, when = Distance, button = Drop(
-			One(function() local keys = ns.RANGE_MARK_KEYS[view] return keys and Saved(keys.yText) or "range" end),
-			function(value) if Distance() then DB()[ns.RANGE_MARK_KEYS[view].yText] = value end end,
-			function()
-				return { { value = "range", text = Y.Words(10, 15, true) }, { value = "over", text = Y.Words(10, 15, true, "over") },
-					{ value = "bare", text = Y.Words(10, 15, true, "bare") } }
-			end) })
-		deepCard:Line(L["Color by"], { at = true, when = function() return IconColored() or Colored() end, button = Drop(
+		local function ColorBy(list, shown)
+		list:Line(L["Color by"], { at = true, when = shown, button = Drop(
 			One(function() return Saved("rangeHintColorBy") end), function(value) DB().rangeHintColorBy = value end,
 			function()
 				return { { value = "custom", text = L["Custom"], tip = L["The color you pick."] },
@@ -1256,10 +1302,12 @@ function ns.CreateRangePage(kit)
 					{ value = "class", text = L["Class"], tip = L["Your class's color."] },
 					{ value = "school", text = L["Spell school"], tip = L["Fire orange, frost blue and so on; a spell it doesn't know keeps your custom color."] } }
 			end, L["Every out of range color you haven't picked yourself."], "rangeHintColorBy") })
-		deepCard:Line(L["Custom color"], { when = function()
+		list:Line(L["Custom color"], { when = function()
 			local by = Saved("rangeHintColorBy")
-			return (IconColored() or Colored()) and (by == "custom" or by == "school")
+			return shown() and (by == "custom" or by == "school")
 		end, colors = { { keys = { "rangeHintR", "rangeHintG", "rangeHintB" }, tip = L["Click to choose the mark's custom color."] } } })
+		end
+		ColorBy(deepCard, function() return IconColored() or Colored() end)
 		-- A fine setting as a line.
 		local UNIT = { ["%"] = "%d%%", px = "%d px", ms = "%d ms", s = "%d " .. L["sec"] }
 		local function Fine(list, prop, here)
@@ -1299,6 +1347,27 @@ function ns.CreateRangePage(kit)
 			end
 		end
 
+		-- Distance, the place's other group; its More goes on with Spell's and Position's lines that are its own too. ------------
+		distance = Group.MakePage({ P = P, kit = kit, content = content, at = AT, when = WHEN, colors = COLORS, same = Same, saved = Saved,
+			view = function() return view end, open = InDistance, deep = function() return deep end, slot = DistanceSlot,
+			distance = function() return stage and stage.Distance() or 0 end, setDeep = SetDeep, settle = Settle, touched = Touched,
+			tip = Tip, button = TextButton, drop = Drop, dots = Dots, colorOf = ColorOf, setColor = SetColor, colorBy = ColorBy,
+			newRow = function(type)
+				local new = ns.RangeRowAdd(type)
+				if new then DB()[CHOICE[new]] = "yards" end
+				return new
+			end,
+			-- (A place's other Distance rows that show when its first does: taken into it one by one.)
+			others = function(type)
+				local first, rest = DistanceSlot(type), {}
+				for _, slot in ipairs(Rows(type)) do
+					if slot ~= first and Look(slot) == "yards" and Saved("rangePlaceWhen" .. slot) == Saved("rangePlaceWhen" .. first)
+						and SameShow(slot, first) then rest[#rest + 1] = slot end
+				end
+				return rest
+			end,
+			dropRow = ns.RangeRowRemove })
+
 		-- Spell: which one, how far, when, where ------------------------------------------------------------------------------
 		local spellCard = TabCard("Spell", OnSpell)
 		-- (Sound: one coming in, one going out.)
@@ -1326,7 +1395,7 @@ function ns.CreateRangePage(kit)
 				return pick
 			end })
 		end
-		local spellLine = spellCard:Line(L["Spell"], { at = true, button = Drop(
+		local spellLine = spellCard:Line(L["Spell"], { at = true, when = function() return not InDistance() end, button = Drop(
 			function() return Common(ns.RangeRowSpell) end,
 			function(value) for _, slot in ipairs(picks) do ns.SetRangeRowSpell(slot, value) end end,
 			function()
@@ -1373,7 +1442,7 @@ function ns.CreateRangePage(kit)
 				local stops = Stops(Spells())
 				return L["%d yd"]:format(stops[math.floor(value + 0.5)] or stops[1])
 			end,
-			changed = function() kit.Refresh() end }, function() return InPlace() and Y.Can() and #Spells() > 0 end)
+			changed = function() kit.Refresh() end }, function() return InLooks() and Y.Can() and #Spells() > 0 end)
 		do
 			local slider = rangeLine.slider
 			slider.noSettingId = true -- (a spell's own distance: no one setting for /cine find)
@@ -1405,7 +1474,7 @@ function ns.CreateRangePage(kit)
 		end
 		local function Placed() return InPlace() and view ~= "Sound" end
 		local function When() return Common(function(slot) return Saved("rangePlaceWhen" .. slot) end) end
-		local whenLine = spellCard:Line(L["When"], { at = true, when = Placed, button = Drop(When,
+		local whenLine = spellCard:Line(L["When"], { at = true, when = function() return Placed() and not InDistance() end, button = Drop(When,
 			function(value) for _, slot in ipairs(picks) do DB()["rangePlaceWhen" .. slot] = value end end,
 			function()
 				local always = view ~= "Self"
@@ -1588,8 +1657,7 @@ function ns.CreateRangePage(kit)
 			if not Marks() then return false end
 			local side = ns.RangeSpot(view)
 			if side == "left" or side == "right" then return false end
-			for _, slot in ipairs(Rows(view)) do if Look(slot) == "yards" then return true end end
-			return false
+			return InDistance()
 		end, picks = { get = function() return Marks() and Saved(ns.RANGE_MARK_KEYS[view].yAlign) or nil end,
 			set = function(value) if P.On() and Marks() then DB()[ns.RANGE_MARK_KEYS[view].yAlign] = value end end,
 			choices = { { "left", L["Left"], L["The distance's left end stays put as it changes."] }, { "center", L["Center"] },
@@ -1597,7 +1665,7 @@ function ns.CreateRangePage(kit)
 		offAcross.slider.noSettingId, offUp.slider.noSettingId = true, true -- (the open place's own setting)
 		-- (These two with two icons or more in the place.)
 		local function InRow()
-			if not OnPosition() then return false end
+			if not OnPosition() or InDistance() then return false end
 			local count = 0
 			for _, slot in ipairs(Rows(view)) do if Look(slot) == "spell" then count = count + 1 end end
 			return count > 1
@@ -1680,7 +1748,7 @@ function ns.CreateRangePage(kit)
 		local _, class = UnitClass("player")
 		for key in pairs(ns.DEFAULTS) do
 			if key:find("^range%u") and key ~= "rangeVisionAlways" then
-				local spells_ = key:match("^rangeHintSpell(%u+)$") or key:match("^rangePlaceSpell.-(%u%u%u+)$")
+				local spells_ = key:match("^rangeYards%a-Ranges(%u+)$") or key:match("^rangeHintSpell(%u+)$") or key:match("^rangePlaceSpell.-(%u%u%u+)$")
 					or key:match("^rangePlacePress.-(%u%u%u+)$")
 				if not spells_ or spells_:sub(-#(class or "?")) == class then kit.RecordKey(content, key) end
 			end
@@ -1700,7 +1768,7 @@ function ns.CreateRangePage(kit)
 		-- Search and /cine find: each place's words by their tab, hidden over its line on home (or its button); a match opens it.
 		for _, type in ipairs(places) do
 			stands[type] = {}
-			for _, id in ipairs({ "Look", "Spell", "Position" }) do
+			for _, id in ipairs({ "Look", "Spell", "Position", ns.RANGE_MARK_KEYS[type] and Y.Can() and "Distance" or nil }) do
 				local stand = CreateFrame("Frame", nil, home)
 				stand:SetAllPoints(cells[type])
 				stand:Hide()
@@ -1723,6 +1791,8 @@ function ns.CreateRangePage(kit)
 							for _, prop in ipairs(PropsOf(STYLE_ID[look])) do Word(prop.label) end
 						end
 					end
+				elseif id == "Distance" then
+					Word(L["Distance"])
 				elseif id == "Spell" then
 					if type == "Sound" then
 						Word(L["Coming in"])
@@ -1733,7 +1803,10 @@ function ns.CreateRangePage(kit)
 				elseif ns.RANGE_MARK_KEYS[type] then
 					Word(L["Position"])
 				end
-				stand.openSection = function() Go(type, nil, id) end
+				stand.openSection = function()
+					if id == "Distance" then return Go(type, nil, nil, id) end
+					Go(type, nil, id, ns.RANGE_MARK_KEYS[type] and #LookRows(type) == 0 and "Distance" or nil)
+				end
 				stands[type][#stands[type] + 1] = stand
 			end
 		end
@@ -1742,7 +1815,7 @@ function ns.CreateRangePage(kit)
 		ns.rangePage = { P = P, stage = stage, screen = screen, picture = picture, head = head, headSwitch = headSwitch, home = home, cells = cells,
 			adds = adds, strip = strip, plus = plus, tabs = tabs, tiles = tiles, card = card, deepCard = deepCard, spellCard = spellCard, spotCard = spotCard,
 			shows = shows, fineLine = fineLine, presses = presses, spellLine = spellLine, rangeLine = rangeLine, whenLine = whenLine,
-			acrossLine = acrossLine, upLine = upLine, offAcross = offAcross, offUp = offUp, center = center, reset = reset, back = back,
+			distance = distance, groups = groups, Group = function() return group end, acrossLine = acrossLine, upLine = upLine, offAcross = offAcross, offUp = offUp, center = center, reset = reset, back = back,
 			Go = Go, Pick = Pick, PickAll = PickAll, Add = Add, Remove = Remove, PickLook = PickLook, SetTab = SetTab, SetDeep = SetDeep,
 			Picks = function() return picks end, View = function() return view, picks[1], tab, deep end }
 		P.Done("Range Vision")

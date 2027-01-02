@@ -786,6 +786,26 @@ local function Line(family, box, spells, side, close, markOn, fresh, pixel)
 	return all, tall
 end
 
+-- The distance's color: its closest range you're inside (Visions/RangeDistance.lua), else the row's own two.
+local function Color(line, family, from)
+	local Ranges, inside = ns.RangeDistance, from.reaches == true
+	local cr, cg, cb
+	if Ranges.Has(family) then
+		local step = Ranges.Inside(family, from)
+		if step == nil and line.cr then return end -- (no answer yet: as it was)
+		inside = step and true or false
+		if step and not step.base then cr, cg, cb = step.r, step.g, step.b end
+	end
+	if cr == nil then
+		if inside and Get(family, "inOwn") then cr, cg, cb = Get(family, "inR"), Get(family, "inG"), Get(family, "inB")
+		elseif not inside and Get(family, "own") then cr, cg, cb = Get(family, "r"), Get(family, "g"), Get(family, "b")
+		else cr, cg, cb = ns.RangeHintMarkColor(from.spell, inside) end
+	end
+	if cr == line.cr and cg == line.cg and cb == line.cb then return end
+	line.cr, line.cg, line.cb = cr, cg, cb
+	line.text:SetTextColor(cr, cg, cb)
+end
+
 -- One family's row of icons and its line of words. Gives how high it stands (the plate's beacon goes over it).
 local function DrawFamily(family, foe, here)
 	local r = rows[family]
@@ -909,12 +929,8 @@ local function DrawFamily(family, foe, here)
 				line.size = px
 				line.text:SetFont(line.file, px, "OUTLINE")
 			end
-			local inside = from.reaches == true
-			local cr, cg, cb
-			if inside and Get(family, "inOwn") then cr, cg, cb = Get(family, "inR"), Get(family, "inG"), Get(family, "inB")
-			elseif not inside and Get(family, "own") then cr, cg, cb = Get(family, "r"), Get(family, "g"), Get(family, "b")
-			else cr, cg, cb = ns.RangeHintMarkColor(from.spell, inside) end
-			line.text:SetTextColor(cr, cg, cb)
+			line.from = from
+			Color(line, family, from)
 			line.text:SetText(Distance(family) or "")
 			line.text:ClearAllPoints()
 			if side then
@@ -1026,6 +1042,11 @@ function ns.RangeMarksTick()
 	if not (anyYards and ns.RangeState.foe) then return end
 	stats.ticks = stats.ticks + 1
 	Y.NextCheck(GetTime())
+	-- (Its closer ranges: no event for them.)
+	for _, family in ipairs(FAMILIES) do
+		local line = ns.RangeDistance.Has(family) and boxes[family] and boxes[family].words[1]
+		if line and line.on then Color(line, family, line.from) end
+	end
 	local nearNow, farNow, knownNow = Y.Bracket()
 	if nearNow == near and farNow == far and knownNow == known then return end
 	near, far, known = nearNow, farNow, knownNow
@@ -1042,6 +1063,7 @@ function ns.RangeMarksNewTarget()
 		local box = boxes[family]
 		if box then
 			box.plate = nil
+			if box.words[1] then box.words[1].cr = nil end
 			for _, icon in pairs(box.icons) do Glow(icon, false) end
 		end
 	end
@@ -1049,6 +1071,7 @@ end
 local hooked = false
 function ns.RangeMarksRefresh()
 	lookStamp = lookStamp + 1
+	ns.RangeDistance.Refresh()
 	ReadRows()
 	if any and not hooked and _G.CinematicRangeHint then
 		hooked = true

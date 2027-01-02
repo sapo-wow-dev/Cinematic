@@ -66,7 +66,8 @@ _G.MENU_DUMP_AFTER = function(ns, wow, _, Flush)
 		expect = function(c)
 			local click = c.look:find("click")
 			if click and not (c.when == "in" or c.when == "out" or c.when == "any") or not click and c.when == "any" then return "no such When" end
-			if c.look ~= "brackets" and (c.when == "in" or c.when == "arrive" or c.when == "pressin") then return "in range color" end
+			-- (The Distance's group opens on its closest range, whatever its When, since 2027-01-02.)
+			if c.look == "distance" or c.look ~= "brackets" and (c.when == "in" or c.when == "arrive" or c.when == "pressin") then return "in range color" end
 			return "out of range color"
 		end,
 	})

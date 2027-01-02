@@ -387,6 +387,7 @@ function ns.RangePlaceOn(place, page)
 	-- (An icon or a distance: on by itself, whichever other rows have one.)
 	local key = COPY.key[place]
 	if key and ns.RANGE_MARK_LOOKS[Choice(key)] then
+		if Choice(key) == "yards" and ns.RangeDistance.Off(place) then return false end -- (its group's Show: Off)
 		local Gate = page and ns.RangeHintPageOn or ns.RangeHintOn
 		return Gate ~= nil and Gate() and not ns.RangePlaceOff(place)
 	end
