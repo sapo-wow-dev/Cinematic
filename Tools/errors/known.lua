@@ -1269,7 +1269,7 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
       pattern = "IsMouseOver (a measuring read) unguarded on frames that aren't ours",
     },
     dont = "Ask ns.MouseOver(frame, ...) for a frame that isn't ours, never frame:IsMouseOver() bare.",
-    fix = "2027-01-02 (B356): ns.MouseOver skips a frame that refuses and logs its name once (\"mouse check: ...\"); the pin and ns.IsEntryHovered use it. Offline pinframe.lua has a refusing frame in each.",
+    fix = "2027-01-02 (B356): ns.MouseOver skips a frame that refuses and logs its name once (\"mouse check: ...\"); the pin and ns.IsEntryHovered use it. Offline pinframe.lua has a refusing frame in each. Then (B357) the frame picker and Inspect use it too, and RowPeek.lua guards GetRect and GetPoint.",
     seen = { "2027-01-01" },
     example = [[Frame:IsMouseOver(): Action[FrameMeasurement] failed because[Can't measure restricted regions]: attempted from: Frame:IsMouseOver().
 Lua Taint: Cinematic

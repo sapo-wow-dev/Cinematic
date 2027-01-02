@@ -164,6 +164,37 @@ over = "bare"
 Look()
 Check("a unit with no plate: a box by the cursor", box.entry and box.entry.unit and not box.entry.plate and box.entry.x == 700,
 	box.entry and box.entry.x)
+-- (Another addon's frame under the mouse, with one in front of it that can't be measured, "Can't measure restricted
+-- regions", what hangs on a nameplate: that one is skipped, the other named. B357.)
+do
+	local function Addon(name, size)
+		local f = CreateFrame("Frame", name, UIParent)
+		f.IsVisible, f.IsMouseOver = function() return true end, function() return true end
+		f.GetSize = function() return size, size end
+		f.GetEffectiveAlpha = function() return 1 end
+		f.GetRect = function() return 650, 450, size, size end
+		return f
+	end
+	local refuses, other = Addon("WhyRefuses", 20), Addon("WhyOther", 100)
+	refuses.IsMouseOver = function() error("Can't measure restricted regions") end
+	local childrenWas, secureWas = UIParent.GetChildren, issecurevariable
+	rawset(UIParent, "GetChildren", function() return refuses, other end)
+	issecurevariable = function() return false, "SomeAddon" end
+	over = nil
+	Look()
+	Check("an addon's frame refuses: the other one is still found", box.entry and box.entry.frame == other,
+		box.entry and (box.entry.name or box.entry.group) or "nothing")
+	local said, printWas, overWas = {}, print, rawget(UIParent, "IsMouseOver")
+	rawset(UIParent, "IsMouseOver", function() return true end)
+	print = function(text) said[#said + 1] = tostring(text) end
+	pcall(ns.DebugInspect)
+	print = printWas
+	rawset(UIParent, "IsMouseOver", overWas)
+	Check("an addon's frame refuses: the debug print lists the other", table.concat(said, "\n"):find("visible: WhyOther", 1, true) ~= nil,
+		table.concat(said, " / "))
+	rawset(UIParent, "GetChildren", childrenWas)
+	issecurevariable = secureWas
+end
 -- (The Mouseover rows are paused while picking.)
 ns.db.plateAlwaysYourMouseover = true
 ns.BumpSettings()

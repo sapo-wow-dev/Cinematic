@@ -20599,7 +20599,7 @@ local function GetTopLevelFrameUnderCursor(accept)
 	local best, bestArea
 	for _, frame in ipairs({ UIParent:GetChildren() }) do
 		if not IsForbidden(frame) and frame ~= ns.letterbox and frame:GetName()
-			and ns.Flag(frame:IsVisible()) and ns.Flag(frame:IsMouseOver()) and (not accept or accept(frame)) then
+			and ns.Flag(frame:IsVisible()) and ns.MouseOver(frame) and (not accept or accept(frame)) then
 			local width, height = frame:GetSize()
 			-- (Asked before the multiply: a secret size errored there, and the frame is skipped.)
 			if issecretvalue and (issecretvalue(width) or issecretvalue(height)) then

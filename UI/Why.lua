@@ -1100,7 +1100,7 @@ local function AddonFrameUnderCursor()
 	local best, bestArea, bestSource
 	local function Consider(frame, depth)
 		if not ns.Reachable(frame) or managed[frame] or not ns.Flag(frame:IsVisible())
-			or not ns.Flag(frame:IsMouseOver()) then
+			or not ns.MouseOver(frame) then
 			return
 		end
 		local width, height = frame:GetSize()
@@ -1670,7 +1670,7 @@ function ns.DebugInspect()
 	local seenAny = 0
 	local function Look(frame, depth, parentName)
 		if seenAny >= 12 or not ns.Reachable(frame) then return end
-		if not (ns.Flag(frame:IsVisible()) and ns.Flag(frame:IsMouseOver())) then return end
+		if not (ns.Flag(frame:IsVisible()) and ns.MouseOver(frame)) then return end
 		local name = frame:GetName()
 		local alpha = frame:GetEffectiveAlpha()
 		local width, height = frame:GetSize()

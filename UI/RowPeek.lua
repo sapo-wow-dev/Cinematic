@@ -36,10 +36,11 @@ ns.peekFrames = nil      -- { [frame name] = true } while a row is hovered, else
 local peekSet = {}       -- the table behind it, kept and reused
 
 -- A frame's place: left, bottom, width, height as whole pixels, or nil (no anchors
--- yet, or a value the game keeps secret).
+-- yet, a value the game keeps secret, or a frame that refuses to be measured: what
+-- hangs on a nameplate errors when asked, "Can't measure restricted regions").
 local function Place(frame)
-	local left, bottom, width, height = frame:GetRect()
-	if type(left) ~= "number" or type(bottom) ~= "number" or type(width) ~= "number" or type(height) ~= "number"
+	local ok, left, bottom, width, height = pcall(frame.GetRect, frame)
+	if not ok or type(left) ~= "number" or type(bottom) ~= "number" or type(width) ~= "number" or type(height) ~= "number"
 		or (issecretvalue and (issecretvalue(left) or issecretvalue(bottom) or issecretvalue(width) or issecretvalue(height))) then
 		return nil
 	end
@@ -51,8 +52,8 @@ end
 -- the pet's anchored to the player's). A frame hung on another hidden frame is
 -- as unplaced as that one. A value it won't tell: not trusted either.
 local function Unplaced(frame, depth)
-	local point, relative, _, x, y = frame:GetPoint(1)
-	if not point then return true end
+	local ok, point, relative, _, x, y = pcall(frame.GetPoint, frame, 1)
+	if not ok or not point then return true end
 	if type(x) ~= "number" or type(y) ~= "number" or (issecretvalue and (issecretvalue(x) or issecretvalue(y))) then
 		return true
 	end

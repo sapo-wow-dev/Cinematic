@@ -100,5 +100,21 @@ do
 	Check("4 a secret size logs one 'safety' skip line over the whole run (once-only)", #safetyLines == 1, #safetyLines .. " lines")
 end
 
+-- 5. A frame that can't be measured ("Can't measure restricted regions", what hangs on a nameplate): skipped, the
+-- smallest of the others picked, its name logged (B357).
+do
+	local refuses = Make("CinePickRefuses", 10, 10)
+	rawset(refuses, "IsMouseOver", function() error("Can't measure restricted regions") end)
+	local small3 = Make("CinePickSmall3", 50, 50)
+	local before = #safetyLines
+	ok, err, _, picked = Pick({ refuses, big, small3 })
+	Check("5 a frame that refuses: no error", ok, not ok and tostring(err):match("^[^\n]*") or nil)
+	Check("5 a frame that refuses: the smallest other frame is picked", picked == "CinePickSmall3", picked)
+	Check("5 a frame that refuses: its name is logged", #safetyLines == before + 1
+		and safetyLines[#safetyLines]:find("CinePickRefuses", 1, true) ~= nil, safetyLines[#safetyLines])
+	ok, err, _, picked = Pick({ refuses })
+	Check("5 only a frame that refuses: nothing picked, no error", ok and picked == nil, not ok and tostring(err):match("^[^\n]*") or picked)
+end
+
 print(fails == 0 and ("all passed") or (fails .. " failed"))
 if fails > 0 then os.exit(1) end

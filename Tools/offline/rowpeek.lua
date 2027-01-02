@@ -224,5 +224,32 @@ do
 	Check("hover callback: false when the row is let go", log[4], false)
 end
 
+-- A frame that can't be measured ("Can't measure restricted regions", what hangs on a nameplate): no error, and the
+-- row's other frames still get their outline (B357).
+do
+	local function Refuse() error("Can't measure restricted regions") end
+	local function Shown(name, x)
+		local f = CreateFrame("Frame", name, UIParent)
+		f.IsShown = function() return true end
+		f.GetRect = function() return x, 10, 100, 50 end
+		f.GetPoint = function() return "CENTER", UIParent, "CENTER", x, 10 end
+		return f
+	end
+	local refuses, other = Shown("PeekRefuses", 0), Shown("PeekOther", 300)
+	refuses.GetRect, refuses.GetPoint = Refuse, Refuse
+	ns.PeekSet(nil)
+	local ok, err = pcall(ns.PeekSet, { key = "refuses", frames = { "PeekRefuses", "PeekOther" } })
+	Check("a frame refuses: no error" .. (ok and "" or ": " .. tostring(err)), ok, true)
+	Check("a frame refuses: the row's other frame is kept up", ns.peekFrames and ns.peekFrames.PeekOther, true)
+	local okPlace, has = pcall(ns.PeekHasPlace, refuses)
+	Check("a frame refuses: no place for a ghost", okPlace and has == false, true)
+	-- (Its rect told, its anchor not.)
+	refuses.GetRect = other.GetRect
+	okPlace, has = pcall(ns.PeekHasPlace, refuses)
+	Check("only its anchor refuses: no place for a ghost", okPlace and has == false, true)
+	Check("one that answers has its place", ns.PeekHasPlace(other), true)
+	pcall(ns.PeekSet, nil)
+end
+
 print(fails == 0 and "ALL PASS" or ("FAILS: " .. fails))
 os.exit(fails == 0 and 0 or 1)
