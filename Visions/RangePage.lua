@@ -1769,7 +1769,8 @@ function ns.CreateRangePage(kit)
 			if key:find("^range%u") and key ~= "rangeVisionAlways" then
 				local spells_ = key:match("^rangeYards%a-Ranges(%u+)$") or key:match("^rangeHintSpell(%u+)$") or key:match("^rangePlaceSpell.-(%u%u%u+)$")
 					or key:match("^rangePlacePress.-(%u%u%u+)$")
-				if not spells_ or spells_:sub(-#(class or "?")) == class then kit.RecordKey(content, key) end
+				-- (A Demon Hunter's end in HUNTER too: not a hunter's.)
+				if not spells_ or spells_:sub(-#(class or "?")) == class and not (class == "HUNTER" and spells_:find("DEMONHUNTER$")) then kit.RecordKey(content, key) end
 			end
 		end
 		do
