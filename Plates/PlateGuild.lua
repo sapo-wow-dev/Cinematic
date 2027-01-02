@@ -89,17 +89,6 @@ local function GuildText(unit)
 	return guild ~= "" and ("<" .. guild .. ">") or nil
 end
 
--- Whether a unit is a player (by its GUID: on WoW Forever UnitIsPlayer can
--- say no for players after a buff).
-local function IsPlayer(unit)
-	local ok, guid = pcall(UnitGUID, unit)
-	if ok and Known(guid) and type(guid) == "string" then
-		return guid:find("^Player%-") ~= nil
-	end
-	local okPlayer, player = pcall(UnitIsPlayer, unit)
-	return okPlayer and Known(player) and player and true or false
-end
-
 -- Where the game has no tooltip data (Classic Era): a hidden tooltip of our
 -- own, its second line read straight after.
 local scanTip
@@ -261,6 +250,10 @@ local function PlateAuctioneer(plate, unit)
 		auctioneers[plate] = is
 	end
 	return is
+end
+
+local function IsPlayer(unit)
+	return ns.IsPlayerUnit(unit) == true
 end
 
 -- The line under a plate's name: its player's guild or its NPC's title, and

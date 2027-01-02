@@ -601,8 +601,7 @@ end
 -- "white", "custom"), or false for the plate's own (class colours). An enemy player's:
 -- false where its row has them in class colours.
 local function TintUnit(unit, row)
-	local okGuid, guid = pcall(UnitGUID, unit)
-	if okGuid and Known(guid) and type(guid) == "string" and guid:find("^Player%-") then
+	if ns.IsPlayerUnit(unit) then
 		local mode = NameStyle(row, "Colour")
 		if mode == "class" or mode == "game" then return false end
 		if Ask(UnitCanAttack, "player", unit) then
@@ -691,11 +690,10 @@ end
 -- colors, as the game draws the names over their heads (Cinematic off, shots 2026-12-22, run q9eb1):
 -- 0.667, 0.667, 1 (a pale lavender) for a party member, 0.376, 0.376, 1 for another friendly player,
 -- green while PvP flagged. Rule forever.unit.party-selection-type. Forever only (not read on retail or Classic Era) and
--- not a pet or minion (theirs is the dark 0, 0, 1 above). One GUID read and one color read, per draw.
+-- not a pet or minion (theirs is the dark 0, 0, 1 above). One player check and one color read, per draw.
 function ns.PaintGameFriend(text, unit) -- (on ns: this file's main chunk is at Lua's 200 locals)
 	if not ns.isForever or not UnitSelectionColor then return false end -- (the rule is Forever's: Classic Era's read untested, B130)
-	local okGuid, guid = pcall(UnitGUID, unit)
-	if not (okGuid and Known(guid) and type(guid) == "string" and guid:find("^Player%-")) then return false end
+	if not ns.IsPlayerUnit(unit) then return false end
 	local ok, r, g, b = pcall(UnitSelectionColor, unit, true)
 	if not (ok and Known(r) and Known(g) and Known(b) and type(r) == "number") then return false end
 	text:SetTextColor(r, g, b)
@@ -3225,11 +3223,8 @@ local function ColourBy(how, unit, r, g, b)
 	if how == "custom" then
 		return r, g, b
 	elseif how == "class" and unit then
-		-- (By GUID: Forever's UnitIsPlayer can say no for a player.)
-		local okGuid, guid = pcall(UnitGUID, unit)
 		local ok, _, class = pcall(UnitClass, unit)
-		local colour = okGuid and Known(guid) and type(guid) == "string" and guid:find("^Player%-")
-			and ok and Known(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+		local colour = ns.IsPlayerUnit(unit) and ok and Known(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
 		if colour then
 			return colour.r, colour.g, colour.b
 		end
@@ -3251,8 +3246,7 @@ ns.PlateKinds = {}
 function ns.PlateKinds.Unit(unit)
 	if not unit then return "hostileNpcs" end
 	if Ask(UnitIsTapDenied, unit) then return "tapped" end
-	local okGuid, guid = pcall(UnitGUID, unit)
-	if okGuid and Known(guid) and type(guid) == "string" and guid:find("^Player%-") then
+	if ns.IsPlayerUnit(unit) then
 		return Ask(UnitCanAttack, "player", unit) and "enemyPlayers" or "friendlyPlayers"
 	end
 	local ok, reaction = pcall(UnitReaction, unit, "player")

@@ -1,5 +1,21 @@
 # Lines a known.lua check with baseline = true found when it was made: id, file, line. They only go
 # down: python -I Tools/errors/errors.py baseline drops the ones that are gone.
+player-by-guid-only	Frames.lua	if type(guid) == "string" and (guid:find("^Player%-") or guid:find("^Pet%-")) then
+player-by-guid-only	Plates/PlateParts.lua	if unit and ((okGuid and Known(guid) and type(guid) == "string" and guid:find("^Player%-"))
+player-by-guid-only	Style/Class/ClassFrames.lua	if Plain(player) and player or Plain(guid) and guid:find("^Player%-") then
+player-by-guid-only	UI/TooltipParts.lua	return ns.Flag(UnitIsPlayer(unit)) or tostring(UnitGUID(unit)):find("^Player%-") ~= nil
+player-by-guid-only	Visions/CardMoments.lua	if source == UnitGUID("player") and type(dest) == "string" and dest:find("^Player%-") then
+player-by-guid-only	Visions/CombatVision.lua	return guid:find("^Player%-") ~= nil
+player-by-guid-only	Visions/EmoteVision.lua	if guid and not guid:find("^Player%-") then return end
+player-by-guid-only	Visions/EmoteVision.lua	if not (guid and guid:find("^Player%-")) or guid == Plain(UnitGUID("player")) then return end
+player-by-guid-only	Visions/EmoteVision.lua	if not (guid and guid:find("^Player%-")) or guid == nameLink.MyGuid() then guid = nil end
+player-by-guid-only	Visions/EmoteVision.lua	if not (guid and guid:find("^Player%-")) then return Skip("not a player") end
+player-by-guid-only	Visions/EmoteVision.lua	if not (guid and guid:find("^Player%-")) then return end
+player-by-guid-only	Visions/EmoteVision.lua	if not (on and target and target:find("^Player%-")) then
+player-by-guid-only	Visions/EmoteVision.lua	if not guid:find("^Player%-") then stalk[guid] = nil return end
+player-by-guid-only	Visions/EmoteVision.lua	if target and target:find("^Player%-") and not gazeTicker and ns.Setting("emoteVision")
+player-by-guid-only	Visions/EmoteVision.lua	if who and not (moment.test and not moment.tried) and (not guid or guid:find("^Player%-")) then return who end
+player-by-guid-only	Visions/EmoteVision.lua	moment.class = guid and guid:find("^Player%-") and ClassOf(guid, "target") or nil
 range-click-test-plate-center	AddonSupport.lua	local barBottom = bar.GetBottom and Plain(bar:GetBottom())
 range-click-test-plate-center	AddonSupport.lua	local barLeft, barRight = Plain(bar:GetLeft()), Plain(bar:GetRight())
 range-click-test-plate-center	AddonSupport.lua	local barTop = Plain(bar:GetTop())

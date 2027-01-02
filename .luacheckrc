@@ -238,7 +238,7 @@ read_globals = {
 	"IsInInstance", "GetInstanceInfo", "strsplit", "C_RaidLocks", "EJ_GetCreatureInfo", "EJ_GetCurrentInstance",
 	"GetPlayerInfoByGUID", "UnitAura", "C_SummonInfo", "GetSummonConfirmSummoner", "ConfirmSummon",
 	"ERR_TRADE_COMPLETE", "CancelEmote",
-	"EJ_GetEncounterInfoByIndex", "EJ_GetEncounterInfo", "UnitIsTapDenied", "UnitIsOwnerOrControllerOfUnit", "EJ_GetInstanceForMap", "EJ_SelectInstance", "C_EncounterJournal", "INSTANCE_RESET_SUCCESS", "UnitEffectiveLevel",
+	"EJ_GetEncounterInfoByIndex", "EJ_GetEncounterInfo", "UnitIsTapDenied", "UnitIsOwnerOrControllerOfUnit", "UnitIsOtherPlayersPet", "EJ_GetInstanceForMap", "EJ_SelectInstance", "C_EncounterJournal", "INSTANCE_RESET_SUCCESS", "UnitEffectiveLevel",
 	"IsInRaid",
 	"IsIndoors",
 	"IsOutdoors",

@@ -375,14 +375,9 @@ local NO_QUESTIE_LINES = {} -- (Questie not in: no lines of its own. Read only.)
 local facts = {}
 local function IsPlayerUnit(unit)
 	if ns.Flag(UnitIsPlayer(unit)) then return true end
-	-- (A secret GUID: tostring of it is secret, so :find errors. False, as the error the caller's pcall
-	-- swallowed gave; said once.)
-	local guid = UnitGUID(unit)
-	if issecretvalue and issecretvalue(guid) then
-		ns.NoteSecretSkip("Tooltip player unit")
-		return false
-	end
-	return tostring(guid):find("^Player%-") ~= nil
+	local is = ns.IsPlayerUnit(unit, true)
+	if is == nil then ns.NoteSecretSkip("Tooltip player unit") end -- (the game won't say: as an NPC's, said once)
+	return is or false
 end
 local function CanAttackUnit(unit)
 	return ns.Flag(UnitCanAttack("player", unit))

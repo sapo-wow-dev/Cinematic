@@ -631,6 +631,13 @@ do
 		Check("14b secret GUID: issecretvalue asked", asked > 0)
 		print(("CELL eventunitsecret | client=%s handler=%s event=IsPlayerUnit unit=secret: %s"):format(client, section,
 			not ok2 and "error" or (asked > 0 and "skipped" or "used")))
+		-- (Said only when nothing tells, 2027-01-02, B363: a mob's hidden GUID with the rest readable is a plain no. playerunitmatrix.lua.)
+		local realControlled = UnitPlayerControlled
+		UnitPlayerControlled = function() return Secret.New("boolean") end
+		ok2, res2, asked, touches = Run(Secret.New("string"), Secret.New("boolean"))
+		Check("14b nothing readable: no error, answers false", ok2 and res2 == false, tostring(res2))
+		Check("14b nothing readable: nothing used the secret", touches == 0 and asked > 0, touches .. " uses")
+		UnitPlayerControlled = realControlled
 		UnitGUID, UnitIsPlayer = realGuid, realIsPlayer
 	end
 

@@ -1022,7 +1022,7 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
     why = {
       call = "ns.NoteSecretSkip(\"Tooltip player unit\") in IsPlayerUnit (UI/TooltipParts.lua:382), Diagnostics.lua:666 logs it under 'safety'",
       caller = "a tooltip on a unit whose GUID is secret (a fight on Forever), the tooltip parts' player check",
-      path = "tooltip built for a unit in a fight -> UnitIsPlayer unreadable -> UnitGUID secret -> the check answers false and says so once (q99bd, bartaint bagfight, 2026-12-23 14:01, x1: the tooltip of a bag item hovered in a fight; no Cinematic line in the dev box)",
+      path = "a tooltip whose unit has a secret GUID (any mob in a dungeon) -> UnitIsPlayer a plain no -> the check took the secret GUID as no and said so once, a false alarm for a mob; since 2027-01-02 (B363) only when UnitPlayerControlled can't be read either (q99bd, bartaint bagfight, 2026-12-23 14:01, x1: the tooltip of a bag item hovered in a fight; no Cinematic line in the dev box)",
       rule = "a secret GUID can't be tostring'd and searched; skipping it is the designed answer, and the once-a-session line is the insurance that shows a quiet feature (Diagnostics.lua:661)",
       pattern = "a ns.NoteSecretSkip line counted as a dev error by the kit",
     },
@@ -1031,6 +1031,26 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
     seen = { "2026-12-23", "2027-01-02" },
     example = [[safety x1: Tooltip player unit: a secret value was skipped (said once a session) | at nil | (no Cinematic line: ?)]],
     source = "test queue q99bd, /cine debug bartaint bagfight, Forever, 2026-12-23 14:01",
+  },
+  {
+    id = "player-by-guid-only",
+    status = "fixed",
+    title = "B363: a unit whose ID the game hides was taken as no player (an enemy player in the Hostile NPCs color)",
+    match = { all = { "B363", "hidden ID", "not a player" } },
+    why = {
+      call = "no error: UnitGUID gives a secret value, skipped, and the answer falls to 'not a player'",
+      caller = "PlateKinds.Unit, ColourBy, TintUnit, PaintGameFriend (PlateParts.lua), PlateKind (Effects.lua), IsPlayer (PlateGuild.lua), IsPlayerUnit (TooltipParts.lua)",
+      path = "a plate or tooltip of a player in a battleground -> their GUID secret -> the GUID test fails -> colored, sorted and cut as an NPC",
+      rule = "forever.plate.names-in-battleground: enemy plates' GUID secret 18 of 18, friends' 124 of 877; UnitIsPlayer, UnitPlayerControlled and UnitReaction stay readable; UnitIsPlayer says no for a friend just buffed (forever.unit.unitisplayer-false)",
+      pattern = "guid:find(\"^Player%-\") as the whole test for a player, a secret guid going down the 'no' path",
+    },
+    dont = "Ask ns.IsPlayerUnit(unit): true, false, or nil when the game won't say. Only a GUID with no unit (a combat log's, a chat line's) is read by its text.",
+    -- (The lines there on 2027-01-02, read one by one, are in baseline.txt: they need the GUID itself, or ask another way too.)
+    check = { pattern = [=[["']\^Player|==\s*["']Player-["']]=], allow = { "Dev/" }, baseline = true },
+    fix = "2027-01-02: one shared check, ns.IsPlayerUnit (Core.lua), in all seven places. Tools/offline/playerunitmatrix.lua: 168 cells, both clients.",
+    seen = { "2027-01-02" },
+    example = [[B363: a plate with a hidden ID colored as not a player]],
+    source = "the user, 2027-01-02, from the tooltip's secret note; shown offline, not seen in game",
   },
   -- Taint -------------------------------------------------------------------
   {

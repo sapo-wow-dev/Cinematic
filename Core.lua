@@ -8963,6 +8963,27 @@ function ns.DropCineModeWord(t)
 end
 ns.GetStillSince = function() return ns.stillSince end
 ns.Flag = Flag
+-- Whether a unit is a player: true, false, or nil when the game won't say. The one check for it (bug B363): a hidden
+-- (secret) ID is no proof it isn't one, and UnitIsPlayer alone says no for a friend you just buffed (rule
+-- forever.unit.unitisplayer-false). That friend with a hidden ID: a player's, friendly by reaction, yet "not your
+-- friend", and no one's pet. saidNo: UnitIsPlayer was asked already and said no. No garbage.
+do
+	local function Read(fn, ...)
+		local ok, value = pcall(fn, ...)
+		if ok and not (issecretvalue and issecretvalue(value)) then return value end
+	end
+	function ns.IsPlayerUnit(unit, saidNo)
+		local guid = Read(UnitGUID, unit)
+		if type(guid) == "string" then return guid:find("^Player%-") ~= nil end -- dont-ok: player-by-guid-only (the shared check)
+		if not saidNo and Read(UnitIsPlayer, unit) then return true end
+		local controlled = Read(UnitPlayerControlled, unit)
+		if controlled == nil then return nil end
+		if not controlled then return false end
+		local reaction = Read(UnitReaction, unit, "player")
+		return type(reaction) == "number" and reaction >= 5 and Read(UnitIsFriend, "player", unit) == false
+			and not (UnitIsOtherPlayersPet and Read(UnitIsOtherPlayersPet, unit))
+	end
+end
 ns.GetLetterbox = function() return ns.letterbox end
 -- Keep a built-in frame visible, or let it fade again (re-added immediately).
 ns.SetFrameKept = function(name, keep)

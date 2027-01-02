@@ -1621,12 +1621,9 @@ local function PlateKind(unit)
 		return nil
 	end
 	-- (WoW Forever: after you buff a player, UnitIsPlayer and UnitIsFriend can
-	-- say no for players, tested; their GUID still says Player, and their
+	-- say no for players, tested; ns.IsPlayerUnit knows them, and their
 	-- reaction still says friendly.)
-	if not isPlayer then
-		local okGuid, guid = pcall(UnitGUID, unit)
-		isPlayer = okGuid and Known(guid) and type(guid) == "string" and guid:find("^Player%-") ~= nil
-	end
+	if not isPlayer then isPlayer = ns.IsPlayerUnit(unit, true) end
 	if isPlayer then
 		if not friend then
 			local okReaction, reaction = pcall(UnitReaction, unit, "player")
