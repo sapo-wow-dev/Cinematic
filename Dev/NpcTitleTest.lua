@@ -22,6 +22,8 @@
 --  10 auctioneer in an auction house: an auctioneer by its name, in the three rows (2026-12-11)
 --  11 one plate in a place like step 1's: ONE NPC's plate hidden, the rest left up:
 --                does the game's own name and title come back over it? (2026-12-14)
+--  14 names none  the game's NPC Names None, its friendly NPC plates off, our defaults: the mouse on an NPC, off
+--                it, a click; who draws its title; then Respect Blizzard setting off (2026-12-31)
 -- (Steps 7 and 8 with your own Names and Nameplates rows: their Service NPCs
 -- and Friendly NPCs ones and rules logged at the start. The pages' switches
 -- put back by the kit.)
@@ -654,6 +656,163 @@ local function RunPagesOff(r)
 	ns.ApplyCVarSet(OFF, false)
 end
 
+-- Step 14, names none (a player, 2026-12-31: the game's NPC Names on None and its friendly NPC nameplates off,
+-- Cinematic at its defaults. In Stormwind nothing over heads; the mouse on an NPC brings up a gold <Innkeeper> that
+-- stays till the NPC is out of view; targeted, no name). His game options written as yours, as the game's window
+-- does (not held by a set: ns.follow.Own reads through a hold), every name and plate setting at its default. One NPC:
+-- the mouse on it, off it, a click on it. Each moment: its plate, our title line, and every text on screen with its
+-- title in it, whoever drew it (none found: the game's own, over the head). Then what should give him what he wants:
+-- Respect Blizzard setting off for NPC names. Undo: r:Set, and the options in the step's own Keep.
+local NONE_CVARS = { "UnitNameFriendlySpecialNPCName", "UnitNameHostleNPC", "UnitNameInteractiveNPC", "UnitNameNPC",
+	"ShowQuestUnitCircles", "nameplateShowFriendlyNPCs", "nameplateShowAll" }
+local function OwnCVar(cvar)
+	local saved = ns.db.savedCVars and ns.db.savedCVars[cvar]
+	if saved ~= nil then return tostring(saved) end
+	return GetCVar(cvar)
+end
+local function SetOwnCVar(cvar, value)
+	if ns.db.savedCVars and ns.db.savedCVars[cvar] ~= nil then ns.db.savedCVars[cvar] = value
+	else pcall(SetCVar, cvar, value) end
+end
+-- Every visible text with a word in it, whose frame it is; tooltips left out.
+local function TextsWith(word)
+	local found, frame = {}, EnumerateFrames()
+	while frame do
+		local okForbidden, forbidden = pcall(frame.IsForbidden, frame)
+		if okForbidden and not forbidden and Ask(frame.IsVisible, frame) and Ask(frame.GetObjectType, frame) ~= "GameTooltip" then
+			local regions = { pcall(frame.GetRegions, frame) }
+			for i = 2, regions[1] and #regions or 0 do
+				local region = regions[i]
+				if region.GetText and Ask(region.IsVisible, region) then
+					local text = Ask(region.GetText, region)
+					if type(text) == "string" and text:find(word, 1, true) then
+						local r, g, b = region:GetTextColor()
+						found[#found + 1] = ("'%s' alpha %s color %s %s %s, frame %s, made by %s"):format(text, Alpha(region),
+							tostring(Plain(r)), tostring(Plain(g)), tostring(Plain(b)), tostring(Ask(frame.GetDebugName, frame)),
+							tostring(Ask(region.GetSourceLocation, region)))
+					end
+				end
+			end
+		end
+		frame = EnumerateFrames(frame)
+	end
+	return found
+end
+local function TitleOf(unit)
+	local line = select(1, TipLines(unit))[2]
+	line = line and line:match("^2=(.+)$")
+	if not line or line == "(secret)" or line:find(LEVEL or "Level", 1, true) then return nil end
+	return line
+end
+local function RunNamesNone(r)
+	if InCombatLockdown() then return r:Skip("in a fight: the game won't change plate settings then") end
+	local Steps = ns.TestSteps
+	r:Keep("cineWas", CineOn())
+	if not Steps.Cine(r, false) then return end
+	local own = {}
+	for _, cvar in ipairs(NONE_CVARS) do own[cvar] = OwnCVar(cvar) end
+	r:Keep("noneCVars", own)
+	for key, value in pairs(ns.DEFAULTS) do
+		if type(key) == "string" and type(value) ~= "table" and ns.db[key] ~= value and (key:find("^name") or key:find("^plate")
+			or key:find("^hide") and key:find("HeadNames") or key:find("^follow%u%l+N") or key:find("^followFriendly")
+			or key:find("^followEnemy") or key == "handlePlates" or key == "handleNames" or key == "namesAlone") then
+			r:Set(key, value)
+		end
+	end
+	for key, value in pairs(ns.db) do
+		if type(key) == "string" and key:find("^tabOn:Nameplates") and value == false then r:Set(key, true) end
+	end
+	local rules = {}
+	for key, value in pairs(ns.db.frameRules or {}) do
+		if not (key:find("^name:") or key:find("^plate:")) then rules[key] = value end
+	end
+	r:Set("frameRules", rules)
+	ns.ServiceKindsChanged()
+	ns.follow.SetNPCNames(5)
+	SetOwnCVar("nameplateShowFriendlyNPCs", "0")
+	SetOwnCVar("nameplateShowAll", "1")
+	ns.follow.Changed()
+	if not Steps.Cine(r, true) then return end
+	local none = true
+	for i = 1, 4 do none = none and OwnCVar(NONE_CVARS[i]) == "0" end
+	r:Log(("setup: yours NPC Names none %s, friendly NPC plates %s; now %s; names held %s, target names held %s; soft target %s"):format(
+		tostring(none), tostring(OwnCVar("nameplateShowFriendlyNPCs")), CVarLine(), tostring(ns.follow.HoldsName("ServiceNPCs")),
+		tostring(ns.follow.TargetNameHeld("FriendlyNPCs")), tostring(GetCVar("SoftTargetInteract"))))
+	if not (none and OwnCVar("nameplateShowFriendlyNPCs") == "0" and ns.follow.HoldsName("ServiceNPCs")) then
+		return r:Fail("setup not met: his game options aren't in place")
+	end
+	local guid, name, title
+	local function Look(label, unit)
+		local there = Ask(UnitGUID, unit) == guid
+		local plate
+		for _, one in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			if Ask(UnitGUID, UnitOf(one)) == guid then plate = one end
+		end
+		local line = plate and ns.PlateLine2Text and ns.PlateLine2Text(plate)
+		local token = plate and UnitOf(plate)
+		local level, text = 0, 0
+		if plate then level, text = ns.PlateNameLevel(token, plate) end
+		r:Log(("%s: %s is it %s; plate %s, frame alpha %s, asleep %s; name level %.2f (its own text %.2f); our title line %s"):format(
+			label, unit, tostring(there), tostring(plate ~= nil), Alpha(plate and plate.UnitFrame),
+			tostring(plate and ns.PlateAsleep(plate)), level, text,
+			line and ("'" .. tostring(Plain(line:GetText())) .. "' alpha " .. Alpha(line)) or "none"))
+		if plate then r:Log("  " .. ns.DescribePlateNameKept(token, plate)) end
+		return level, text
+	end
+	local function Drawn(label)
+		local found = TextsWith(title)
+		for _, one in ipairs(found) do r:Log(("  %s TEXT %s"):format(label, one)) end
+		if #found == 0 then r:Log(("  %s: no addon or game frame has '%s' in it: if the shot shows it, the game draws it over the head"):format(label, title)) end
+		return #found
+	end
+	r:Shot("none: before, nothing pointed at")
+	r:WaitFor("Put the MOUSE on a friendly NPC with a title (innkeeper, vendor, trainer) 5 to 20 yards away. Keep it there.",
+		{ check = function()
+			if not Ask(UnitExists, "mouseover") or Ask(UnitIsUnit, "mouseover", "target") or not FriendlyNPC("mouseover") then return false end
+			title = TitleOf("mouseover")
+			guid, name = Ask(UnitGUID, "mouseover"), tostring(Ask(UnitName, "mouseover"))
+			return title ~= nil and guid ~= nil
+		end })
+	r:Log(("PICKED %s, '%s'"):format(name, tostring(title)))
+	r:Prompt("Keep the mouse on " .. name .. ".", "Recording.", 4)
+	for i = 1, 4 do r:Sleep(0.5) Look("mouse on " .. i, "mouseover") end
+	local onTexts = Drawn("mouse on")
+	r:Shot("none: mouse on " .. name)
+	r:WaitFor("Now move the mouse OFF " .. name .. ", onto the empty ground. Leave them in view.",
+		{ check = function() return Ask(UnitGUID, "mouseover") ~= guid end })
+	for i = 1, 4 do r:Sleep(1) Look("mouse off " .. i, "mouseover") end
+	local offTexts = Drawn("mouse off")
+	r:Shot("none: mouse off " .. name)
+	r:Verdict(onTexts == 0 and offTexts == 0, ("the title held back by NPC Names None: %d texts with it with the mouse on, %d after"
+		.. " (needed: none; his gold title is one of them, or the game's, by the shots)"):format(onTexts, offTexts))
+	r:WaitFor("LEFT CLICK " .. name .. " to target them.", { check = function() return Ask(UnitGUID, "target") == guid end })
+	r:Sleep(3)
+	local level = Look("targeted", "target")
+	Drawn("targeted")
+	r:Shot("none: targeted " .. name)
+	r:Log(("RESULT targeted, Respect ticked: its name level %.2f (his report: no name)"):format(level))
+	-- What he wants: titles alone, your target's name too.
+	r:Set("followFriendlyNPCNames", false)
+	ns.follow.SetBox("followFriendlyNPCNames", false)
+	r:Prompt("Hands off: keep " .. name .. " targeted.", "Recording.", 8, nil, true)
+	r:Sleep(5)
+	local text
+	level, text = Look("respect off, targeted", "target")
+	Drawn("respect off")
+	local titles, names = 0, 0
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = UnitOf(plate)
+		if FriendlyNPC(unit) and Ask(UnitGUID, unit) ~= guid and ns.PlateServiceMatch(plate, unit) then
+			local up, own = ns.PlateNameLevel(unit, plate)
+			if up > 0.9 and own < 0.1 then titles = titles + 1 elseif up > 0.1 then names = names + 1 end
+		end
+	end
+	r:Shot("respect off: titles alone, the target's name")
+	r:Verdict(level > 0.9 and text > 0.9, ("respect off: your target's own name shows (%.2f, its text %.2f)"):format(level, text))
+	r:Log(("respect off: %d other service NPCs with the title alone, %d with a name"):format(titles, names))
+	if titles + names > 0 then r:Verdict(names == 0, "respect off: the others show the title alone") end
+end
+
 ns.TestKit.Define({
 	name = "npctitle",
 	key = "npcTitle",
@@ -673,6 +832,11 @@ ns.TestKit.Define({
 		GiveBackPlate()
 		if ns.ServiceKindsChanged then ns.ServiceKindsChanged() end
 		for i = #SETS, 1, -1 do ns.ApplyCVarSet(SETS[i], false) end
+		if extra and type(extra.noneCVars) == "table" then
+			SetCine(nil, false)
+			for cvar, value in pairs(extra.noneCVars) do SetOwnCVar(cvar, value) end
+			ns.follow.Changed()
+		end
 		local was = extra and extra.cineWas
 		if was ~= nil and was ~= "<nil>" then SetCine(nil, was) end
 		return "the test's plate and name settings let go, CineMode " .. (CineOn() and "on" or "off") .. " as it was"
@@ -769,5 +933,8 @@ ns.TestKit.Define({
 			seconds = 26, proven = "q6c6a 2026-12-14: it doesn't, the plate or its unit frame hidden", run = RunOnePlate },
 		{ key = "pages off", title = "Nameplates and Names pages off: the game's own NPC names back", handsOff = true,
 			seconds = 20, run = RunPagesOff },
+		{ key = "names none", title = "the game's NPC Names on None: a title that stays after the mouse",
+			proven = "qf52a 2026-12-31 3/3, Forever: no title by the mouse; Respect off gives titles and the target's name",
+			run = RunNamesNone },
 	},
 })
