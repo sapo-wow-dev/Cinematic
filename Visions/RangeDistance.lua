@@ -47,8 +47,9 @@ local function Text(family)
 end
 
 -- A place's ranges, the closest first: { ask, spell, yards, r, g, b }, the row's own with base = true and no color here (its
--- settings have it). One with no attack now (melee, none on your bars) is left out, kept in list.lost to be written back; the
--- row's own then stays, last, its yards nil. Filled into list.
+-- settings have it). One with no attack now (melee, none on your bars) is left out, kept in list.lost to be written back; so is
+-- one past the most (five picked while it had none: it was dropped as it came back). The row's own stays, last, its yards nil.
+-- Filled into list.
 local function Closer(a, b)
 	if a.yards ~= b.yards then
 		if not a.yards then return false end
@@ -70,12 +71,10 @@ function D.Read(family, slot, list)
 		return true
 	end
 	for id, color in Text(family):gmatch("([%w%-]+):(%x%x%x%x%x%x)") do
-		if count < D.MOST - 1 then
-			local ask = tonumber(id) or id
-			local r, g, b = color:match("(..)(..)(..)")
-			if not Add(ask, Y.SpellOf(ask), nil, tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255) then
-				list.lost = (list.lost and list.lost .. "," or "") .. id .. ":" .. color
-			end
+		local ask = tonumber(id) or id
+		local r, g, b = color:match("(..)(..)(..)")
+		if count >= D.MOST - 1 or not Add(ask, Y.SpellOf(ask), nil, tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255) then
+			list.lost = (list.lost and list.lost .. "," or "") .. id .. ":" .. color
 		end
 	end
 	Add(ns.RangeRowSpell(slot), ns.RangeHintChosenSpell(slot), true)
