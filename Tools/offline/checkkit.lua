@@ -16,6 +16,7 @@
 -- Time:    Kit.Clock(start): clock.now, .Install, .Advance(seconds, opts), .RunWaiting(rounds)
 -- Frames:  Kit.Click(button, which) ; Kit.Visible(frame) ; Kit.Update(frame, elapsed)
 --          Kit.FindSetting(root, key) ; Kit.FindText(root, text)
+--          Kit.Refuse(frame): it errors when measured, as what hangs on a nameplate does
 -- Looking: Kit.Has(lines, text) ; Kit.Count(lines, text) ; Kit.Upvalue(fn, name)
 --
 -- States that combine (a setting, CineMode, the client...) go on matrix.lua,
@@ -190,6 +191,22 @@ function Kit.Visible(frame)
 		frame, depth = frame:GetParent(), depth + 1
 	end
 	return depth > 0
+end
+
+-- A frame the game won't measure ("Can't measure restricted regions": a nameplate's parts, and anything
+-- anchored to one, rule all.plate.position-unreadable): shown, its size told, and every read of its place an
+-- error. Put one among the frames a feature walks (refusingframe.lua does, for the main ones).
+Kit.PLACE_READS = { "IsMouseOver", "GetRect", "GetScaledRect", "GetBoundsRect", "GetCenter", "GetLeft", "GetRight",
+	"GetTop", "GetBottom", "GetPoint" }
+function Kit.Refuse(frame)
+	for _, method in ipairs(Kit.PLACE_READS) do
+		rawset(frame, method, function()
+			error(("Frame:%s(): Action[FrameMeasurement] failed because[Can't measure restricted regions]"):format(method), 2)
+		end)
+	end
+	rawset(frame, "IsVisible", function() return true end)
+	rawset(frame, "IsShown", function() return true end)
+	return frame
 end
 
 -- One OnUpdate, when the frame is visible. Whether it ran.

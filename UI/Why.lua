@@ -591,7 +591,7 @@ end
 
 -- Its size, when it's on screen under the cursor (a frame or a text).
 local function OwnArea(frame)
-	if not (ns.Flag(frame:IsVisible()) and ns.Flag(frame:IsMouseOver())) then return end
+	if not (ns.Flag(frame:IsVisible()) and ns.MouseOver(frame)) then return end
 	local parent = frame:GetParent()
 	local alpha = frame.GetEffectiveAlpha and frame:GetEffectiveAlpha()
 		or frame:GetAlpha() * (parent and parent:GetEffectiveAlpha() or 1)

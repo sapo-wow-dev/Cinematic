@@ -555,7 +555,7 @@ local function OnUpdate(_, elapsed)
 	end
 	-- It shows under the cursor, so once it's up the cursor leaving it puts it
 	-- away (and the REST wait after starts as it's gone).
-	if alpha > 0 and button:IsShown() and not button:IsMouseOver() then
+	if alpha > 0 and button:IsShown() and not button:IsMouseOver() then -- dont-ok: pin-hover-mouseover-refused (ours)
 		leftIcon = true
 	end
 	-- (Up already: stays while the cursor's on it. Not up: needs a fresh
@@ -563,7 +563,7 @@ local function OnUpdate(_, elapsed)
 	-- (CanSit last: it's the dear one, and most frames no fire's been seen.)
 	local want = not dismissed and not walkedOff and not leftIcon
 		and (alpha > 0 or now >= restUntil)
-		and (now - lastSeen < LINGER or (button:IsShown() and button:IsMouseOver()))
+		and (now - lastSeen < LINGER or (button:IsShown() and button:IsMouseOver())) -- dont-ok: pin-hover-mouseover-refused (ours)
 		and CanSit()
 	if want then
 		fadingLogged = false

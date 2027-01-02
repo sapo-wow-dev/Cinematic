@@ -253,7 +253,7 @@ local function MakePadMenu()
 	-- only while it's up.
 	f:SetScript("OnEvent", function(self)
 		-- (Not on the button itself: its own click toggles it.)
-		if not self:IsMouseOver() and not (button and button:IsMouseOver()) then self:Hide() end
+		if not self:IsMouseOver() and not (button and button:IsMouseOver()) then self:Hide() end -- dont-ok: pin-hover-mouseover-refused (ours)
 	end)
 	f:SetScript("OnShow", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
 	f:SetScript("OnHide", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)

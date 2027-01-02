@@ -171,6 +171,17 @@ Check("Upvalue: not another function's", value == nil and found == false)
 local fn = Inner
 Check("Upvalue: through a wrapper", Kit.Upvalue(function() return fn() end, "deep") == 7)
 
+-- A frame that can't be measured: shown, its size told, each read of its place an error.
+do
+	local refuses = Kit.Refuse({ GetWidth = function() return 50 end })
+	local told = 0
+	for _, method in ipairs(Kit.PLACE_READS) do if pcall(refuses[method], refuses) then told = told + 1 end end
+	local _, err = pcall(refuses.GetRect, refuses)
+	Check("Refuse: every read of its place errors, as the game's", told == 0 and #Kit.PLACE_READS == 10
+		and tostring(err):find("Can't measure restricted regions", 1, true) ~= nil, err)
+	Check("Refuse: shown, its size told", refuses:IsShown() and refuses:IsVisible() and refuses:GetWidth() == 50)
+end
+
 -- The real addon, loaded with the kit's clock.
 clock.Install()
 Check("the addon loaded, its own timers kept", ns.db ~= nil and #clock.waiting > 0, #clock.waiting)

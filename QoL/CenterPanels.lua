@@ -239,7 +239,7 @@ local function Held(frame)
 	if moving[frame] then
 		return true
 	end
-	return IsMouseButtonDown and IsMouseButtonDown("LeftButton") and ns.Flag(frame:IsMouseOver()) and true or false
+	return IsMouseButtonDown and IsMouseButtonDown("LeftButton") and ns.MouseOver(frame) or false
 end
 
 -- For /cine debug panels: once it has run, each drag of an open window is

@@ -3325,7 +3325,7 @@ do
 			-- never came up under the mouse though their tooltip did, 2026-12-17.)
 			local takesMouse = (child.IsMouseMotionEnabled and ns.Flag(child:IsMouseMotionEnabled()))
 				or ns.Flag(child:IsMouseEnabled())
-			if takesMouse and ns.Flag(child:IsMouseOver(padY, -padY, -padX, padX)) then
+			if takesMouse and ns.Flag(child:IsMouseOver(padY, -padY, -padX, padX)) then -- dont-ok: pin-hover-mouseover-refused (IsNearIcon's pcall)
 				return true
 			end
 			if depth > 1 and IsNearIcon(depth - 1, padX, padY, child:GetChildren()) then

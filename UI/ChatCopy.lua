@@ -452,7 +452,7 @@ local function Update(enabled)
 			local button = buttons[chatFrame]
 			local place = enabled and LinesFrame(chatFrame)
 			local show = place
-				and (ns.Flag(place:IsMouseOver()) or button and ns.Flag(button:IsMouseOver()))
+				and (ns.MouseOver(place) or button and ns.Flag(button:IsMouseOver())) -- dont-ok: pin-hover-mouseover-refused (the button is ours)
 			if show then
 				button = button or CreateButton(chatFrame)
 				PlaceButton(button, chatFrame, place)

@@ -1250,7 +1250,9 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
       rule = "engine rule forever.plate.region-restricted: any region under a nameplate, the plate itself too, can't be measured",
       pattern = "a measuring read (GetCenter, GetPoint, GetRect, GetLeft, GetScaledRect...) on a nameplate or anything parented to one",
     },
-    dont = "Don't read where a nameplate is to place something of ours: anchor to it, or use a spot of our own on UIParent.",
+    dont = "Don't read where a nameplate is to place something of ours: anchor to it, or use a spot of our own on UIParent. The place of any frame that may not be ours: ns.FrameRect(frame) (nil when it refuses), or a pcall.",
+    -- (The lines there on 2027-01-02 are in Tools/errors/baseline.txt: only a new one stops a commit.)
+    check = { pattern = [[\b(?:frame|child|part|region|object|window|button|focus|parent|place|plate|bar|kid|other|relative|popup|tip|tooltip):Get(?:Rect|ScaledRect|BoundsRect|Center|Left|Right|Top|Bottom|Point)\(]], unless = "pcall", allow = { "Dev/" }, baseline = true },
     fix = "2026-12-03: the Test plays its click at a fixed spot up and to the right of you (UIParent), never the plate.",
     seen = { "2026-12-03" },
     example = [[Lua Error: NamePlate2:GetCenter(): Action[FrameMeasurement] failed because[Can't measure restricted regions]: attempted from: NamePlate2:GetCenter(). | Lua Taint: CinematicDev | [C]: ? | [C]: in function 'GetCenter' | [CinematicDev/Visions/RangeLooks.lua]:1502: in function 'ClickTest']],
@@ -1269,6 +1271,7 @@ Interface/AddOns/Blizzard_BuffFrame/BuffFrame.lua:1234: attempt to perform arith
       pattern = "IsMouseOver (a measuring read) unguarded on frames that aren't ours",
     },
     dont = "Ask ns.MouseOver(frame, ...) for a frame that isn't ours, never frame:IsMouseOver() bare.",
+    check = { pattern = [[\b(?:frame|child|part|region|object|window|button|focus|parent|place|plate|bar|kid|other|relative|popup|tip|tooltip):IsMouseOver\(]], unless = "pcall", allow = { "Dev/" } },
     fix = "2027-01-02 (B356): ns.MouseOver skips a frame that refuses and logs its name once (\"mouse check: ...\"); the pin and ns.IsEntryHovered use it. Offline pinframe.lua has a refusing frame in each. Then (B357) the frame picker and Inspect use it too, and RowPeek.lua guards GetRect and GetPoint.",
     seen = { "2027-01-01" },
     example = [[Frame:IsMouseOver(): Action[FrameMeasurement] failed because[Can't measure restricted regions]: attempted from: Frame:IsMouseOver().

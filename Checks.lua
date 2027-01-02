@@ -159,6 +159,20 @@ function Check.Name(object) return ReadName(object, "GetName") end
 function Check.DebugName(object) return ReadName(object, "GetDebugName") end
 ns.Name, ns.DebugName = Check.Name, Check.DebugName
 
+-- A frame's place, whoever's frame it is: left, bottom, width, height in its own units.
+-- nil when the game hasn't placed it, keeps a number secret, or refuses ("Can't measure
+-- restricted regions": what hangs on a nameplate errors when asked). One guarded call,
+-- nothing made. (The mouse on it: ns.MouseOver, Frames.lua.)
+function Check.FrameRect(frame)
+	local ok, left, bottom, width, height = pcall(frame.GetRect, frame)
+	if not ok or type(left) ~= "number" or type(bottom) ~= "number" or type(width) ~= "number" or type(height) ~= "number"
+		or (issecretvalue and (issecretvalue(left) or issecretvalue(bottom) or issecretvalue(width) or issecretvalue(height))) then
+		return nil
+	end
+	return left, bottom, width, height
+end
+ns.FrameRect = Check.FrameRect
+
 -- A frame's name to show or log, whoever's frame it is (what ns.MouseFocus
 -- gives can be any: while you ping, the game's forbidden PingListenerFrame is
 -- over the whole screen). Always text; nil for no frame.

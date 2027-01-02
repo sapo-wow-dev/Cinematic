@@ -2,11 +2,13 @@
 
     python -I Tools/errors/errors.py match [file]   which entries an error matches (stdin or a file)
     python -I Tools/errors/errors.py check [root]   the don't-checks over our Lua (pre-commit runs it)
+    python -I Tools/errors/errors.py baseline [root]  drop the lines that are gone from baseline.txt
     python -I Tools/errors/errors.py selftest       fields, ids, regexes, examples
     python -I Tools/errors/errors.py list           one line per entry
 
 Needs lupa (pip install lupa), as Tools/offline/run.py does.
 """
+import collections
 import os
 import re
 import subprocess
@@ -151,14 +153,65 @@ def check(root, entries=None, files=None):  # (files: only these, relative to ro
                 if not code.strip():
                     continue
                 for e, rx in mine:
-                    if rx.search(code) and ("dont-ok: " + e["id"]) not in raw:
+                    if (rx.search(code) and ("dont-ok: " + e["id"]) not in raw
+                            and not (e["check"].get("unless") and e["check"]["unless"] in code)):
                         hits.append((rel, n, e, raw.strip()))
     return hits
 
 
+def _baseline_path(root):
+    return os.path.join(root, "Tools", "errors", "baseline.txt")
+
+
+def read_baseline(root):
+    """{(id, file, line text): how many} of the lines that were there when a check with baseline = true was made."""
+    known = collections.Counter()
+    if os.path.isfile(_baseline_path(root)):
+        with open(_baseline_path(root), encoding="utf-8") as f:
+            for line in f:
+                if line.strip() and not line.startswith("#"):
+                    known[tuple(line.rstrip("\r\n").split("\t", 2))] += 1
+    return known
+
+
+def new_hits(hits, known):
+    """The hits a commit answers for: all of a plain check's, and a baseline check's that the list doesn't hold.
+    By the line's text, so a line that only moves stays known and a changed one is asked about."""
+    left, out = collections.Counter(known), []
+    for hit in hits:
+        rel, _, e, line = hit
+        key = (e["id"], rel, line)
+        if e["check"].get("baseline") and left[key] > 0:
+            left[key] -= 1
+        else:
+            out.append(hit)
+    return out
+
+
+def cmd_baseline(args):
+    """Only shrinks: a new line is guarded or marked dont-ok, never added. A check with no lines yet is filled."""
+    root = args[0] if args else ROOT
+    hits = [h for h in check(root) if h[2]["check"].get("baseline")]
+    known = read_baseline(root)
+    started = {key[0] for key in known}
+    extra = [h for h in new_hits(hits, known) if h[2]["id"] in started]
+    now = collections.Counter((e["id"], rel, line) for rel, _, e, line in hits)
+    keep = sorted((now if not started else collections.Counter(
+        {k: n if k[0] not in started else min(n, known[k]) for k, n in now.items()})).elements())
+    with open(_baseline_path(root), "w", encoding="utf-8", newline="\n") as f:
+        f.write("# Lines a known.lua check with baseline = true found when it was made: id, file, line. They only go\n"
+                "# down: python -I Tools/errors/errors.py baseline drops the ones that are gone.\n")
+        for key in keep:
+            f.write("\t".join(key) + "\n")
+    print("baseline: %d lines (were %d)" % (len(keep), sum(known.values())))
+    for rel, n, e, line in extra:
+        print("not added, a new line: %s:%d [%s]: %s" % (rel, n, e["id"], line))
+    return 1 if extra else 0
+
+
 def cmd_check(args):
     root = args[0] if args else ROOT
-    hits = check(root)
+    hits = new_hits(check(root), read_baseline(root))
     for rel, n, e, line in hits:
         print("%s:%d: don't [%s]: %s\n    %s" % (rel, n, e["id"], e["dont"], line))
     if hits:
@@ -239,6 +292,14 @@ def selftest():
         got = bool(re.search(fake["check"]["pattern"], code)) and "dont-ok: x" not in line
         if got != want:
             problems.append("checker: %r gave %s" % (line, got))
+    # (The baseline: a known line passes once per copy, a new or changed one doesn't, a plain check never looks.)
+    based = {"id": "b", "dont": "d", "check": {"pattern": r"Bad\(", "baseline": True}}
+    known = collections.Counter({("b", "A.lua", "Bad(1)"): 1, ("x", "A.lua", "Bad(1)"): 1})
+    got = [(h[0], h[1], h[2]["id"]) for h in new_hits([
+        ("A.lua", 9, based, "Bad(1)"), ("A.lua", 10, based, "Bad(1)"), ("A.lua", 11, based, "Bad(2)"),
+        ("B.lua", 1, based, "Bad(1)"), ("A.lua", 9, fake, "Bad(1)")], known)]
+    if got != [("A.lua", 10, "b"), ("A.lua", 11, "b"), ("B.lua", 1, "b"), ("A.lua", 9, "x")]:
+        problems.append("baseline: gave %s" % got)
     for p in problems:
         print("FAIL " + p)
     print("%d entries, %s" % (len(entries), "ALL PASS" if not problems else "%d FAILED" % len(problems)))
@@ -252,12 +313,12 @@ def cmd_list(_):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("match", "check", "selftest", "list"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("match", "check", "baseline", "selftest", "list"):
         sys.exit(__doc__)
     cmd = sys.argv[1]
     if cmd == "selftest":
         return selftest()
-    return {"match": cmd_match, "check": cmd_check, "list": cmd_list}[cmd](sys.argv[2:])
+    return {"match": cmd_match, "check": cmd_check, "baseline": cmd_baseline, "list": cmd_list}[cmd](sys.argv[2:])
 
 
 if __name__ == "__main__":

@@ -47,6 +47,8 @@ Not packaged (`.pkgmeta` leaves `Tools` out).
   check = {                                 -- optional: how code shows it (Python regex per code line, comments cut)
     pattern = [[:SelectCategory\(]],
     allow = { "Options.lua", "Dev/" },      -- files or folders where it's the one sanctioned place
+    unless = "pcall",                       -- optional: a line with this text in its code is fine
+    baseline = true,                        -- optional: the lines already there (baseline.txt) pass, a new one doesn't
   },                                        -- a line can also carry "-- dont-ok: <id>" with a reason
   fix = "what was done, commit",            -- for fixed / accepted
   engine = { "forever.settings...." },      -- engine rule ids (Tools/engine/rules)

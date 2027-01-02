@@ -3979,7 +3979,7 @@ do
 		if height <= 0 then height = 20 end
 		local thin = button.cineEndThin or 1
 		local on = menu.endLine ~= nil and menu.endLine == menu.endShown
-		if not on and button.IsMouseOver then on = button:IsMouseOver() and true or false end
+		if not on and button.IsMouseOver then on = button:IsMouseOver() and true or false end -- dont-ok: pin-hover-mouseover-refused (the menu's own line)
 		local drop = on and (height - thin) or (height + 1)
 		tex:SetDrawLayer(on and "OVERLAY" or "ARTWORK", 7)
 		tex:ClearAllPoints()

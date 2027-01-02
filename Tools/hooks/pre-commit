@@ -67,7 +67,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 # (What's staged, not the working tree. GIT_INDEX_FILE, when a commit uses a
 # temporary index, is honoured by both commands.)
-git ls-files -z -- '*.lua' '*.toc' '*.xml' .luacheckrc .pkgmeta 'Tools/*.py' 'Tools/offline/*' 'Fonts/*' \
+git ls-files -z -- '*.lua' '*.toc' '*.xml' .luacheckrc .pkgmeta 'Tools/*.py' 'Tools/offline/*' 'Tools/errors/*' 'Fonts/*' \
 	| (cd "$root" && xargs -0 git checkout-index --prefix="$tmp/" --) || { echo "pre-commit: couldn't copy the staged files"; exit 1; }
 
 luacheck=$(command -v luacheck 2>/dev/null || command -v luacheck.exe 2>/dev/null)

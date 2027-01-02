@@ -44,6 +44,8 @@ looks for `lua5.1`. (Don't put a `lua5.1` stand-in on PATH: Windows asks what to
   - Check: `templatepartscheck.lua`. It covers a hand-made recipe, then the game's recipes when they're there (else
     SKIP): TargetSpellBarTemplate's parts, and the addon's player, unit and plate cast samples built from their game
     templates instead of the drawn fallback.
+- `refusingframe.lua`: one frame that can't be measured (`Kit.Refuse`, checkkit.lua) among the others, through the fades,
+  hover, pin, picker, row outline and Inspect. A feature that walks frames that aren't ours gets a step there.
 - `check.lua`: `lua5.1 Tools/offline/check.lua` runs the profile modules' checks (ProfileModules.lua) on both clients
   and both builds. It exits 1 on any problem. CI runs it on every push (`.github/workflows/checks.yml`).
   It also compares each built-in profile's settings, retired ones too, with `profile-settings-<client>.txt`, so a

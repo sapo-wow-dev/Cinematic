@@ -39,11 +39,8 @@ local peekSet = {}       -- the table behind it, kept and reused
 -- yet, a value the game keeps secret, or a frame that refuses to be measured: what
 -- hangs on a nameplate errors when asked, "Can't measure restricted regions").
 local function Place(frame)
-	local ok, left, bottom, width, height = pcall(frame.GetRect, frame)
-	if not ok or type(left) ~= "number" or type(bottom) ~= "number" or type(width) ~= "number" or type(height) ~= "number"
-		or (issecretvalue and (issecretvalue(left) or issecretvalue(bottom) or issecretvalue(width) or issecretvalue(height))) then
-		return nil
-	end
+	local left, bottom, width, height = ns.FrameRect(frame)
+	if not left then return nil end
 	return math.floor(left + 0.5), math.floor(bottom + 0.5), math.floor(width + 0.5), math.floor(height + 0.5)
 end
 -- A hidden frame the game hasn't placed yet sits at its default anchor, one point
