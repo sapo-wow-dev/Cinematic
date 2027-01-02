@@ -22,7 +22,7 @@ for _, family in ipairs(FAMILIES) do
 	end
 end
 
-local keys, offKeys = {}, {}
+local keys, offKeys, familyOf = {}, {}, {}
 function D.Key(family)
 	local key = keys[family]
 	if key then return key end
@@ -33,7 +33,7 @@ function D.Key(family)
 	return key
 end
 for _, family in ipairs(FAMILIES) do
-	for _, slot in ipairs(ns.RANGE_SLOTS_OF[family]) do offKeys[slot] = "rangeYards" .. family .. "Off" end
+	for _, slot in ipairs(ns.RANGE_SLOTS_OF[family]) do offKeys[slot], familyOf[slot] = "rangeYards" .. family .. "Off", family end
 end
 D.OFF_KEY = offKeys
 function D.Off(slot)
@@ -100,8 +100,22 @@ end
 
 -- In play ------------------------------------------------------------------------------------------------------------------
 local live = { You = {}, Plate = {}, Frame = {} }
-function D.Refresh() for _, family in ipairs(FAMILIES) do live[family].bars = nil end end
+function D.Refresh() for _, family in ipairs(FAMILIES) do live[family].bars, live[family].farBars = nil, nil end end
 function D.Has(family) return Text(family) ~= "" end
+-- The farthest of a distance's closer ranges, for a row with no attack of its own; nil: not a distance, or none. Read again only
+-- after a setting or your bars changed.
+function D.Farthest(slot)
+	local family = familyOf[slot]
+	local db = ns.db
+	if not (family and db and db[ns.RANGE_ROW_CHOICE[slot]] == "yards") then return nil end
+	local own, bars = live[family], Y.Bars()
+	if own.farBars ~= bars then
+		own.farBars, own.far = bars, nil
+		own.farList = D.Read(family, slot, own.farList)
+		for _, step in ipairs(own.farList) do if not step.base then own.far = step.spell end end
+	end
+	return own.far
+end
 -- The closest range your target is inside: it, false (past them all), or nil (no answer yet). from: the row that shows the
 -- words (ns.RangeState.places).
 function D.Inside(family, from)

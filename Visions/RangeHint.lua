@@ -1708,6 +1708,8 @@ local function Evaluate(whyNot, place)
 	if not ns.RangeHintOn() then if pl then pl.sureAt = nil end return false, "off", nil, nil end
 	if whyNot then if pl then pl.sureAt = nil end return false, whyNot, nil, nil end
 	local spell = ChosenSpell(place)
+	-- (No attack for it: a distance goes by the farthest range you gave it. It never showed, 20 yd picked or not.)
+	if not spell and place then spell = ns.RangeDistance.Farthest(place) end
 	if not spell then if pl then pl.sureAt = nil end return false, "no spell", nil, nil end
 	local reaches = Reach(spell)
 	if reaches == false then
