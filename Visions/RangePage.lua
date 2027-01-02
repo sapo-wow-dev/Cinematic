@@ -181,7 +181,11 @@ local function DrawScene(scene, slot, look)
 	local r, g, b
 	local type = TypeOf(slot)
 	if type == "Self" then return scene:Draw(look:lower()) end
-	if look == "spell" then return scene:Draw("spell", ns.RangeSpellTexture(ns.RangeHintChosenSpell(slot))) end
+	if look == "spell" then
+		local spell = ns.RangeHintChosenSpell(slot)
+		if spell and spell < 0 then spell = ns.RangeHintChosenSpell("page") end -- (the distance's row, on a plain one: no icon of its own)
+		return scene:Draw("spell", ns.RangeSpellTexture(spell))
+	end
 	if look == Look(slot) then
 		local keys = ColorKeys(slot)
 		if keys then r, g, b = ColorOf(slot, keys, InsideOnly(slot)) end

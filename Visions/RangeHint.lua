@@ -892,7 +892,8 @@ function ns.RangeHintChoices(place)
 		seen[id] = true
 		Add(id, id, SpellName(id) or tostring(id))
 	end
-	if type(picked) == "number" and not seen[picked] then
+	-- (Not a plain distance, below 0: no attack, the page lists those apart. It was there as "-20, 20 yd".)
+	if type(picked) == "number" and picked > 0 and not seen[picked] then
 		local _, far = SpellInfo(picked)
 		Add(picked, picked, SpellName(picked) or tostring(picked))
 		if type(far) == "number" and Plain(far) and far > 0 then
