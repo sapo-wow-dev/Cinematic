@@ -2135,7 +2135,7 @@ local function BuildDetail(v)
 					ns.MenuTitle(root, L["The row it fades with"])
 					root:CreateRadio(L["Own row"], function() return f.follow == nil end, function() Pick(nil) end)
 					for _, row in ipairs(ns.COMBAT_SHOW) do
-						if row.label then
+						if AP.RowHere(row, f.follow) then
 							root:CreateRadio(row.label, function() return f.follow == row.key end, function() Pick(row.key) end)
 						end
 					end
@@ -2614,6 +2614,14 @@ function AP.Lab(addon)
 	end
 end
 
+-- Whether a row is one to offer: this client's, its addon loaded, or the one picked now.
+function AP.RowHere(row, current)
+	if not row.label then return false end
+	if row.key == current then return true end
+	if row.retail ~= nil and row.retail ~= ns.isRetail then return false end
+	return row.key:sub(1, 6) ~= "addon:" or ns.AddOnLoaded(row.addon) or false
+end
+
 -- The rows a found frame can fade with, for the list its row button opens: its own first, then the game's and the
 -- loaded addons' (the ones supported have 270 rows, most not here), and the one picked now whatever it is. Names used
 -- twice or more (Role icons: party, raid) say whose they are. Made at each open.
@@ -2621,7 +2629,7 @@ function AP.RowEntries(current)
 	local whose = { party = L["Party"], raid = L["Raid"], rsparty = L["Party frames (raid-style)"], gamepad = L["Gamepad"] }
 	local entries = { { label = L["Own row"] } }
 	for _, row in ipairs(ns.COMBAT_SHOW) do
-		if row.label and (row.key == current or row.key:sub(1, 6) ~= "addon:" or ns.AddOnLoaded(row.addon)) then
+		if AP.RowHere(row, current) then
 			local where = whose[row.page]
 			-- (not "Raid frames   Raid")
 			if where and row.label:find(where, 1, true) then where = nil end

@@ -1215,7 +1215,7 @@ do
 				break
 			end
 		end
-		win.box:SetFocus()
+		if not InCombatLockdown() then win.box:SetFocus() end -- (in a fight your keys stay yours: a click on it still types)
 	end
 	ns.ClosePickList = Close
 	-- (The tests': the window while it's up, what it lists, which one is lit.)

@@ -152,7 +152,7 @@ function ns.BuildFrameScanPanel(parent, width)
 				local ok, why = ns.FrameMapAccept(item.addon, rec.name, rec.row)
 				if not ok then
 					self:SetChecked(false)
-					ns.Print(L["%s can't be turned on: %s."]:format(rec.name, why or "?"))
+					if why ~= "held by a row" then ns.Print(L["%s can't be turned on: %s."]:format(rec.name, why or "?")) end -- (that one the chat has said)
 				end
 			else
 				ns.FrameMapRemove(item.addon, rec.name)

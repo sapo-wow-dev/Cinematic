@@ -171,10 +171,13 @@ do
 	local win, shown, lit = ns.PickListShown()
 	local rows = 1
 	for _, row in ipairs(ns.COMBAT_SHOW) do
-		if row.label and (not row.key:find("^addon:") or up[row.addon]) then rows = rows + 1 end
+		if row.label and (row.retail == nil or row.retail == ns.isRetail) and (not row.key:find("^addon:") or up[row.addon]) then rows = rows + 1 end
 	end
 	Check("list: its own row, the game's and the loaded addons', no other addon's", #shown .. "/" .. tostring(rows < 150), rows .. "/true")
 	Check("list: its own row first, picked now and lit", shown[1].label .. "/" .. tostring(win.rows[1].check:IsShown()) .. "/" .. lit, "Own row/true/1")
+	local values = {}
+	for _, entry in ipairs(shown) do values[entry.value or "own"] = true end
+	Check("list: this client's rows only", tostring(values.extra) .. "/" .. tostring(values.gamepadbars), ns.isRetail and "true/nil" or "nil/true")
 	local seen, twice = {}, {}
 	for _, name in ipairs(Names()) do
 		if seen[name] then twice[#twice + 1] = name end
@@ -207,6 +210,18 @@ do
 	Click(Button())
 	win:GetScript("OnEvent")(win, "PLAYER_REGEN_DISABLED")
 	Check("a fight closes it", ns.PickListShown(), nil)
+	-- (opened in a fight: your keys stay yours)
+	local lockWas, focusWas, focused = InCombatLockdown, rawget(win.box, "SetFocus"), 0
+	rawset(win.box, "SetFocus", function() focused = focused + 1 end)
+	InCombatLockdown = function() return true end
+	Click(Button())
+	local inFight = focused
+	Key("OnEscapePressed")
+	InCombatLockdown = lockWas
+	Click(Button())
+	Check("opened in a fight the search doesn't take the keys, out of one it does", inFight .. "/" .. focused, "0/1")
+	Key("OnEscapePressed")
+	rawset(win.box, "SetFocus", focusWas)
 	Click(Button())
 	local overWas = rawget(win, "IsMouseOver")
 	rawset(win, "IsMouseOver", function() return true end)

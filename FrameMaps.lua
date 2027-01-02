@@ -115,10 +115,10 @@ end
 -- to save). Fades as an added frame, following the row the scan guessed, or the
 -- one you picked. Returns true, or false and why.
 function ns.FrameMapAccept(addon, name, row)
-	if type(name) ~= "string" or name == "" then return false, "no name" end
+	if type(name) ~= "string" or name == "" then return false, L["no name"] end
 	local db = ns.db
 	if db.extraFrames[name] or ns.JoinedRow(name) then return true end
-	if not ns.NoteFoundFrame(name) then return false, "can't be faded" end
+	if not ns.NoteFoundFrame(name) then return false, L["can't be faded"] end
 	if row and ns.RowLabel(row) then
 		db.foundFrames[name].follow = row
 		ns.ROW_FALLBACK["extra:" .. name] = row
